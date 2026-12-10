@@ -1,0 +1,7 @@
+PASS silence-after-prepare=-240.00 dBFS, silence-after-resetRealtime=-240.00 dBFS
+FAIL byMp573 1->0 max single-block latency 1755.33 us >= 1000 us
+00
+PASS sc_check
+PASS silence-after-prepare=-240.00 dBFS, silence-after-resetRealtime=-240.00 dBFS
+FAIL byMp573 1->0 max single-block latency 2355.15 us >= 1000 us
+NATIVE_CHECK_ASAN_RC=9

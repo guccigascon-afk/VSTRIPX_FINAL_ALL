@@ -1,0 +1,3 @@
+Params: ['gain=10', 'compression=70', 'timing=2', 'scFilter=2', 'drive=0'] (+output as stated)
+
+=== output=0 dB

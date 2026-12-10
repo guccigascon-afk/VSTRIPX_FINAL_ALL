@@ -1,0 +1,5 @@
+# dsp sha256 dsp/source/gmk_dk_runtime.h=b5580878 dsp/source/mp573_dk.h=e94bc347 dsp/source/mp573_trim.h=156f821e spice/models.lib=bcbf996b
+# /tmp/vsx_m3_b/bench Linux x86_64 (-O2 -mavx2 -mfma), 5s program, stereo realtime % of 1 core:
+#   48000 Hz full strip   : 47.089% (23.54% mono, 4905 ns/mono_spl)
+#   48000 Hz MP573 only   : 24.853% (12.43% mono, 2589 ns/mono_spl)
+#   96000 Hz MP573 only   : 26.274% (13.14% mono, 1368 ns/mono_spl)
