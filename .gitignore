@@ -1,0 +1,25 @@
+# Build directories & compiled binaries
+build/
+vstripx_src/build/
+vstripx_src/build*/
+*.o
+*.obj
+*.so
+*.dylib
+*.dll
+*.vst3/
+
+# Python caches
+__pycache__/
+*.pyc
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Agent / scratch / temporary files
+.agents/
+scratch/
+*.tmp
+gearmodkit/kit/gmk_st*/
+gearmodkit/kit/tmp*/
+gearmodkit/dist/
