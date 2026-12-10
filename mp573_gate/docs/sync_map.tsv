@@ -1,0 +1,14 @@
+# name	expr	source	status	value
+VP	-	setup guide MP573 rev2.1 bước 3: V+ so TP2 ≈ 24,0 V khi đã cắm T2	số đo hãng (hướng dẫn)	24
+T1_DCR_P	-	Carnhill Design Guide 1e VTB9045: 24+24 Ω (mỗi nửa); CJ đo 10468: 23,7/24,0 Ω	hãng (preliminary)	24
+T1_DCR_S	-	Carnhill Design Guide 1e VTB9045: 130+130 Ω; CJ đo 10468: 139,5/136 Ω	hãng (preliminary)	130
+T2_DCR_P	-	Carnhill Design Guide 1e VTB1847 (S016) ghi ~6:6 Ω approximate; đo thực tế Woods 2019 Table 3 VTB1148 (S015) = 8:8 Ω, Dolbah VTB1847 (S019) = 8.2/6.9 Ω (ear GHI 0,18 dB @20k)	đo phòng lab (Woods S015 / SS S019)	8
+T2_DCR_S	-	Carnhill Design Guide 1e VTB1847 (S016) ghi ~20:20 Ω approximate; đo thực tế Woods 2019 Table 3 VTB1148 (S015) = 21:21 Ω, Dolbah VTB1847 (S019) = 21.9/21.8 Ω	đo phòng lab (Woods S015 / SS S019)	21
+T1_LM	-	H mỗi nửa sơ cấp (kit: L cuộn = T1_LM·(vòng/a)²). CJ đo Marinair 10468 (GroupDIY t.13601, LCR 1 kHz mức nhỏ): 2-4 9,46 H, 3-5 9,55 H, sec 7-9/8-10 35,3 H; VTB9045 = bản Carnhill của 10468 (GroupDIY t.58307 + DCR khớp ≤3 %)	đo DIY part tương đương, bậc 3, UNVERIFIED	9.5
+T1_K	-	ghép mọi cặp cuộn T1: CJ đo leakage 6,00 mH (2-5, 7-10 chập) / Lp 32 H → 1−k² = 1,9e-4	đo DIY bậc 3, UNVERIFIED	0.99991
+T2_LM	-	H mỗi nửa sơ cấp (tổng nối tiếp 1,31 H), lõi gapped có 63,8 mA DC. FIT một tham số (bậc 4): giá trị nhỏ nhất cho spec hãng MP573 "10 Hz–50 kHz, −1 dB, gain 40, Zs 150 Ω" trong ±1 dB, cũng thỏa 1073LB ±0,5 dB 20 Hz–20 kHz (SOS). Kraft-Werk 1166VT (LO1166 repro, 1:2,1) ghi Lp 180 mH → mâu thuẫn, xem DECISIONS G3	FIT bậc 4, UNVERIFIED, NHẠY ở 20 Hz	0.33
+T2_K	-	ghép mọi cặp cuộn T2: chọn để −1 dB HF = 48 kHz ≈ spec hãng 50 kHz (gain 40); phù hợp Woods 2019 Fig.28 (S015) đo VTB1148 phẳng 0,00 dBr @20 kHz (bác bỏ đọc rò 20 Hz 14 mH gây rớt −10,6 dB @20 kHz)	FIT bậc 4, UNVERIFIED	0.9999
+RL	-	tải vi sai ngõ vào Palette/LA502 (THAT125x ~24k)	PROXY	24k
+P2_x	-	bias Q6 3,00 V trên R47 (setup guide bước 4) → x = 0,12039 (SPICE .op với Nexperia BC550C S017 + 2N6488 S013 + T2_DCR=8/21 S015 -> 3,000001 V, I(Q6)=63,83 mA; trước đó 0,11287); dùng --set P2=0.12039	fit một lần theo số hãng	
+T1_SAT	-	FIT bac 3-4 (lop target-fit): dk fit @20 Hz, so cap T1 +7 dBu -> 0,499 % (dich 0,5 %, JLM 10468, nguon 200 ohm); kiem +9 dBu -> 0,874 % vs 1 % (ear GHI -1,2 dB); reports/fit_T1.csv	FIT, UNVERIFIED	0.0055123
+T2_SAT	-	FIT tran (lop target-fit): dk fit @50 Hz, ra +20 dBu tai 24k, nguon 150 ohm -> 0,0697 % <= 0,07 % (AMS 1073); mau toi da cho phep; reports/fit_T2.csv	FIT, UNVERIFIED	0.0288539

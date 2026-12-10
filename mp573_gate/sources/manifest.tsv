@@ -1,0 +1,16 @@
+# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+mp573_sch	file	sources/ref/mp573-schematic-04.pdf	2026-12-10	f54ed2742ce009af8bf764adfbb39a480466394a4cbcdbc4370c88845b8a3da5	1-4	Sound Skulptor MP573 Sch Rev 2.3 (golden netlist)
+mp573_parts	file	sources/ref/mp573-partslist-04.pdf	2026-12-10	cd8d245979e7df78108e49c8892f83bcd04073e692ec17edf990dc6acbb70b6c	1	partslist PCB 2.3: 76/76 R/C/Q
+mp573_setup	file	sources/ref/mp573-setup-guide-02.pdf	2026-12-10	97296be588e60bd6bfdf9ec31f4f4f2d5345e088efb08aaf8991eb7225b95d80	1	setup guide 2.1: V+ 24.0 V, 3.0 V on R47
+mp573_manual	file	sources/ref/mp573-usermanual-02.pdf	2026-12-10	a60c9269bed485d53cc5074ed9a932bef26c6d488a088a75ff25baa00777f535	1	user manual 2.1: gain 10-60, trim +-10, FR/THD spec
+cordell	file	sources/ref/Cordell-Models.txt	2026-12-10	efe0150bcf2c835b10fe8c7b84cbb59e3e3f5bd4cf4fe974f8284e96dafda573	BC550C,MJE15032C,BD139C	Cordell-Models.txt 2011-04-20 (not manufacturer cards)
+onsemi_2n6487d	file	sources/ds/onsemi_2N6487D_rev16.pdf	2026-12-10	f12056bc3422270385acfe10375228337e2e0a5f1ce8120b489c1711c7186aed	p2 table, p4 Fig.7-8, p5 Fig.10	onsemi 2N6487/D Rev.16 Nov 2014, via CERN EPC mirror
+on_2n6487_old	file	sources/ds/on_2N6487_old_rev.pdf	2026-12-10	715a2487f1d5123f0bd1634a8fcc41a153b48c528dadb91548a5cb8cf46001b4	p1-2	older ON/Motorola revision via electrokit; cross-check hFE 20-150 @5A, fT>=5MHz
+S015	url	https://eprints.hud.ac.uk/id/eprint/35000/1/FINAL%20THESIS%20-%20Louis%20Woods.pdf	2026-12-10	-	pp.51-53 Table 3, pp.81-89, App.D pp.135-140	Louis Woods 2019 MSc Thesis: Carnhill VTB1148 DCR 8+8/21+21, VTB9045 25+25/140+140, 20Hz-22kHz FR 0dBr, -10deg@20Hz, THD+N 0.08%@20Hz 0.04%@50Hz
+S016	file	sources/ds/carnhill_design_guide.pdf	2026-12-10	5c5f7c144dde002ccebdf01ff9a1c889d90412647c7a7730a18131b9f5343466	p.2 VTB1148, p.3 VTB1847, p.8 VTB9045	Carnhill Design Guide Issue 1e: VTB1148/VTB1847 1+1:1.7+1.7 approx 6:6:20:20R, VTB9045 1+1:2+2 24+24:130+130R
+S017	file	sources/ds/nexperia_BC850C.txt	2026-12-10	f3f86c825e9715ba83f3f285826edc20b0995ad6b4443c37307cd98d0ca6c951	Ext 42/2018 Date 2026-03-10; cross Philips BC549_BC550 p.4 @2mA/5V	Nexperia official BC850C SPICE model (assets.nexperia.com, browser-verified), Q1 core verified vs Philips BC549/BC550 datasheet typ Vbe=660mV (-1.73% Ic), hFE=496.8 vs 520 (-4.46%)
+S018	url	https://www.soundonsound.com/reviews/sound-skulptor-mp573-lunchbox	2026-12-10	-	SOS Apr 2012 Hugh Robjohns bench	MP573 hardware bench: THD 0.008% @1kHz +40dB, max in +20dBu@1kHz/+17dBu@50Hz/+3dBu@20Hz, clip +30dBu, LED +27dBu, BW 10Hz->40kHz +-1dB
+S019	url	https://www.soundskulptor.com/forum/index.php?topic=101.0	2026-12-10	-	Reply #2 Dolbah DMM	Measured VTB1847 DCR 8.2+6.9/21.9+21.8R and VTB9045 DCR 25.5+25.5/135.8+135.4R
+S020	file	sources/ds/ll5402.pdf	2026-12-10	b13bf3513d1447185e93517aa3961ddf91a73e5e014878326167f40c422bbc12	LL5402 datasheet	Lundahl LL5402 static R 30/7R/coil (60/14R series), sec Ls 0.2mH, 2+2:1+1, 20Hz-40kHz +-0.3dB
+S021	file	sources/ds/BC549_NPN_LowNoise_Philips.pdf	2026-12-10	0c1378a0505c4ee16e6f7b85fabe4386bbc00d307461d328e6747bcdca4f5868	1999 Apr 22 p.4 Table & Fig	Philips Semiconductors BC549; BC550 official datasheet: typ Vbe=660mV, hFE=520 @2mA/5V, hFE=270 @10uA

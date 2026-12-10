@@ -1,0 +1,8 @@
+# gmk 0.10.0 ear | A reports/oracle.wav | B reports/product_step1.wav
+Align: B trễ -0.00 mẫu (-0.000 ms), gain B/A -0.000 dB (chưa bù; --align để bù)
+Null (B-A re A rms)           -176.6 dB  PASS (ngưỡng -80)
+Gain/FR rộng băng (1 oct)      0.000 @     248 Hz  BỎ QUA
+Đỉnh hẹp                       0.000 @     170 Hz  BỎ QUA
+Dip hẹp                        0.000 @    5062 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.000 @    4928 Hz  BỎ QUA
+=> BỎ QUA

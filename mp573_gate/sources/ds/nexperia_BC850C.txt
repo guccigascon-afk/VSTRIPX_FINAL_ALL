@@ -1,0 +1,20 @@
+* Source: https://assets.nexperia.com/documents/spice-model/BC850C.txt
+* Date: 2026-03-10 | Extraction: 42/2018 | Browser-verified (Host: assets.nexperia.com)
+*BC850C
+*Nexperia
+*45V 100mA NPN general-purpose transistor
+.SUBCKT BC850C 1 2 3
+Q1 1 2 3 Transistor 0.9342
+Q2 11 2 3 Transistor 0.0658
+RQ 1 11 662.1
+D1 2 1 Diode
+.MODEL Transistor NPN(
++ IS=1.641e-14 NF=0.9969 ISE=1.151e-16 NE=1.208 BF=509
++ IKF=0.0863 VAF=66.64 NR=0.9953 ISC=1.068e-14 NC=1.357
++ BR=9.832 IKR=0.1524 VAR=25 RB=360 IRB=2.5e-5 RBM=0.8
++ RE=0.6403 RC=0.5461 XTB=1.595 EG=1.11 XTI=6.27
++ CJE=1.119e-11 VJE=0.6755 MJE=0.3391
++ TF=5.25e-10 XTF=22.74 VTF=2 ITF=0.368
++ CJC=3.693e-12 VJC=0.5083 MJC=0.3642 XCJC=1 TR=0.0008 FC=0.9552)
+.MODEL Diode D(IS=4.418e-16 N=0.9799 BV=1000 IBV=0.001 RS=3460 EG=1.11 XTI=3)
+.ENDS BC850C

@@ -1,0 +1,21 @@
+* MP573 SPICE models — BC550C: Nexperia official BC850C SPICE model (S017, Date 2026-03-10, Ext 42/2018, SOT-23 sibling sharing Philips BC550C die),
+*   verified vs Philips Semiconductors BC549; BC550 1999-04-22 datasheet p.4 (S021, @Ic=2mA/Vce=5V: Vbe=660mV typ -> Ic err 1.73%, hFE=496.8 vs 520 -> err 4.46%);
+*   replaces Cordell 2011 (167% Ic err, VAF=162 vs Nexperia VAF=66.64).
+* 2N6488 (Q6): 2026-12-10 fit từ datasheet onsemi 2N6487/D Rev.16 (Fig.8 hFE, Fig.10 VBE @ VCE=2 V, số hóa tay -> spice/2N6488_onsemi_fig8_fig10.csv),
+*   fit_curve bjt + ngspice: hFE median 10,6 %, Ic@Vbe median 15 % (~8 mV Vbe). CJE/CJC từ Fig.7 (Cib/Cob NPN); TF=3,8 ns giữ như card cũ (fT >= 5 MHz min thỏa;
+*   TF 31,8 ns = fT 5 MHz cho khác biệt dưới ngưỡng tai, reports/q6_card_swap.txt). Fit range Ic 0,2-10 A; điểm làm việc 63,8 mA ngoài range (ngoại suy), bias do P2 trim.
+* gmk: VERIFIED src=S017 fit_range=BC549_BC550_2mA_5V_Vbe660mV_hFE497
+.MODEL BC550C npn
++IS=1.641e-14 NF=0.9969 ISE=1.151e-16 NE=1.208 BF=509 IKF=0.0863 VAF=66.64
++NR=0.9953 ISC=1.068e-14 NC=1.357 BR=9.832 IKR=0.1524 VAR=25
++RB=360 IRB=2.5e-5 RBM=0.8 RE=0.6403 RC=0.5461
++XTB=1.595 EG=1.11 XTI=6.27
++CJE=1.119e-11 VJE=0.6755 MJE=0.3391
++TF=5.25e-10 XTF=22.74 VTF=2 ITF=0.368
++CJC=3.693e-12 VJC=0.5083 MJC=0.3642 XCJC=1 TR=0.0008 FC=0.9552
+* gmk: UNVERIFIED src=onsemi_2n6487d fit_range=Ic[0.2,10]A_Vce2V plot-read
+.MODEL 2N6488 npn
++IS=1.2573e-11 BF=234.1 VAF=100 IKF=0.90086 NF=1.0039 ISE=5.5377e-12 NE=1.5044
++RB=0.0635 RE=0.05499
++CJE=556e-12 VJE=0.65 MJE=0.37 CJC=273e-12 VJC=0.75 MJC=0.25 FC=0.5
++TF=3.8e-9

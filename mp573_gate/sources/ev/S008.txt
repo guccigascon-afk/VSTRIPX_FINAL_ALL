@@ -1,0 +1,78 @@
+# source: https://patents.google.com/?q=(transformer+coupled+class+A+microphone+preamplifier)&before=priority:20200101#browser
+# class: patent  fetched: 2026-12-10  plan: P8E5B
+# capture: tool=browser text_bytes=5625 shots=0 body_sha=2e93e26cc7b3983ace463ed0843f81ee01ba6d2212a1d8e52911feae18d029e4
+# quote: (transformer coupled class A microphone preamplifier); Before: priority 2020-01-01;
+# ---
+# browser capture (built-in browser get_page_text), 2026-12-10
+# url: https://patents.google.com/?q=(transformer+coupled+class+A+microphone+preamplifier)&before=priority:20200101
+Patents
+(transformer coupled class A microphone preamplifier); Before: priority 2020-01-01;
+About 2,003 results
+ Download
+ Side-by-side
+Sort by · Relevance
+ Group by · None
+ Deduplicate by · Family
+ Results / page · 10
+High-fidelity loudspeaker.
+GB GB2268356A Itzhak Chavet Itzhak Chavet
+Priority 1992-06-23 • Filed 1992-06-23 • Published 1994-01-05
+A integral high-fidelity loudspeaker, comprising a primary transducer element 10 for transducing a primary electrical signal 12 to a mechanical vibration and a sound producing element 11 coupled to the primary transducer element and responsive to the mechanical vibration thereof for producing …
+Method and Apparatus for Cooperative Usage of Multiple Distance Meters
+WO US US20250085104A1 Yehuda Binder May Patents Ltd.
+Priority 2016-03-04 • Filed 2024-11-26 • Published 2025-03-13
+A method and apparatus for an angle meter cooperatively using two or more non-contact distance meters for measuring distances to a surface along substantially parallel lines. The measured distances are used for estimating or calculating the angle to the surface and the distance to the surface. The …
+Data and power network of a facility
+US US20230074720A1 Stephen Clark Brown View, Inc.
+Priority 2014-06-30 • Filed 2021-02-12 • Published 2023-03-09
+A data communications network in or on a building facilitates wired and wireless connectivity. The network may include wiring that convey electrical power, and two type of communication signals. The network may facilitate control of a plurality of devices in an enclosure (e.g., facility) such as …
+Switched capacitor DC-DC converter comprising external and internal flying …
+EP US CN JP US11190096B2 Dennis Øland Larsen Gn Hearing A/S
+Priority 2017-11-14 • Filed 2018-11-13 • Granted 2021-11-30 • Published 2021-11-30
+The present disclosure relates to an integrated circuit switched capacitor DC-DC converter which comprises a first switched capacitor converter based on at least one external flying capacitor and a second switched capacitor converter which comprises a plurality of internal flying capacitors. A …
+Smart glasses with multi-modal generative artifical intelligence assistant
+US US20260215689A1 Mohammed N. Islam Omni Medsci, Inc.
+Priority 2012-12-31 • Filed 2026-02-20 • Published 2026-07-30
+Smart glasses have an outward side and an inward side facing a user. A light source is attached to the outward side emits a light beam. One or more cameras are attached to the outward side to capture images or videos. The smart glasses include a processor, speakers, and one or more microphones …
+Asset monitoring with content discrepancy detection
+US US9082103B2 David S. Breed Intelligent Technologies International, Inc.
+Priority 2000-09-08 • Filed 2013-11-20 • Granted 2015-07-14 • Published 2015-07-14
+Method for monitoring assets that include a sensor system that obtains data about contents thereof, a processor that derives information about the contents from the sensor data, and a communication system that, when linked to a communications network, wirelessly transmits the information derived …
+Environmental monitor device
+US US9311807B2 Richard Douglas Schultz Oberon, Inc.
+Priority 2014-09-03 • Filed 2014-09-03 • Granted 2016-04-12 • Published 2016-04-12
+An environmental monitoring device comprises a data bus, a multitude of sensors, at least one processing unit, input/output device(s); communications interface(s), and memory. Communications interface(s) communicate with at least one environmental sensor device comprising with a multitude of …
+Environmental monitor device with database
+US US9729945B2 Richard Douglas Schultz Oberon, Inc.
+Priority 2014-09-03 • Filed 2014-09-03 • Granted 2017-08-08 • Published 2017-08-08
+An environmental monitor device with a database comprises a data bus, a multitude of sensors, at least one processing unit, input/output device(s); communications interface(s), and memory. Communications interface(s) communicate with at least one environmental sensor device comprising with a multitude of …
+Environmental sensor device with alarms
+US US9280884B1 Richard Douglas Schultz Oberon, Inc.
+Priority 2014-09-03 • Filed 2014-09-03 • Granted 2016-03-08 • Published 2016-03-08
+An environmental sensor device with alarms comprises a data bus, a multitude of sensors, at least one processing unit, a communications interface, and memory. The multitude of sensors may include particle counter(s), pressure sensor(s) and/or the like. The memory is configured to hold data and …
+Force and/or motion measurement system and a method of testing a subject
+US US9526443B1 Necip Berme Bertec Corporation
+Priority 2013-01-19 • Filed 2015-07-12 • Granted 2016-12-27 • Published 2016-12-27
+A force measurement system includes a force measurement assembly configured to receive a subject thereon, at least one visual display device having an output screen, and one or more data processing devices configured to generate a screen image comprising a plurality of substantially concentric …
+Next
+ About 2,003 results
+Top 1000 results by filing date
+Relative count of top 5 values
+Assignees
+Inventors
+CPCs
+Automotive Technologies International, Inc.
+2.4%
+Ronald Quan
+2.3%
+Intelligent Technologies International, Inc.
+1.8%
+Bertec Corporation
+1.3%
+Bell Telephone Labor Inc
+1%
+Related landscapes
+Engineering & Computer Science
+Physics & Mathematics
+Signal Processing
+About Send Feedback Public Datasets Terms Privacy Policy Help

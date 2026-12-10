@@ -1,0 +1,22 @@
+﻿Mutation                  RC  Crash? Target         Result
+M01 dup ref                1   False R1             CAUGHT
+M02 floating net           1   False MUT_ORPHAN     CAUGHT
+M03 bad R value            1   False RMUT_B         CAUGHT
+M04 missing pins           1   False RMUT_P         CAUGHT
+M05 bad pin syntax         1   False RMUT_S         CAUGHT
+M06 wrong C++ const        1   False R1             CAUGHT
+M07 SHADOW literal         1   False FAIL SHADOW    CAUGHT
+M08 #define ref            1   False R1             CAUGHT
+M09 gmk:off no reason      1   False gmk marker     CAUGHT
+M10 STALE header           1   False STALE          CAUGHT
+M11 bom-diff val           1   False R1             CAUGHT
+M12 bom-diff bad qty       1   False invalid qty    CAUGHT
+M13 bom-diff missing       1   False missing in BOM CAUGHT
+M14 wire-diff extra pin    1   False MUT_EXTRA      CAUGHT
+M15 wire-diff open throw   1   False R1             CAUGHT
+M16 op-compare +0.15V      1   False TP1            CAUGHT
+M17 ac bad --set           1   False NO_SUCH_REF    CAUGHT
+M18 ac bad --close         1   False R1             CAUGHT
+M19 ac --f 0:1k:5          1   False f0 > 0         CAUGHT
+M20 dk missing model       1   False MISSING_MOD    CAUGHT
+Mutation score: 20/20
