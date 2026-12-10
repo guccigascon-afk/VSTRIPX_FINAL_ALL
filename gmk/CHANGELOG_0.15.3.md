@@ -1,0 +1,15 @@
+# Gear Mod Kit 0.15.3 — changelog
+
+## 0.15.3 (10/12, Vá bug kit tái hiện khi làm V-STRIP X, nguồn: vstripx/work/CASE_STUDY.md)
+Mỗi mục: test đỏ trên 0.15.2 → sửa → xanh (`kit/tests/test_v0153.py`, nối vào selftest). Thứ tự = mức ảnh hưởng tới độ đúng.
+- `ear --thd` (**sai số đo**): `harmonics()` không fit bậc h·f0 ≥ fs/2 (H7/H9 của 15 kHz @48k cùng gập về 9 kHz → ma trận suy biến, ra −22…−37 dBc rác, `audit-4b` SỬA giả ở mọi bài 15 kHz). Thêm dòng `Spur không hài (alias)` (Blackman-Harris 4 term, che DC + bậc trong băng): BỎ QUA < −80 dBc (THEORY) hoặc B−A < 1 dB, SỬA khi B−A > 6 dB. F1a–d.
+- Oracle ≠ mạch sản phẩm (**kết quả sai**): `spice thd/ac/op` có `--rs`; `dk verify-cpp --oracle-spice` truyền `--load/--rs` (trước: bỏ qua, so hai mạch khác nhau); `dk --load A=R` một đầu nối vào net đầu tiên của `--gnd` (trước: cứng `GND`, tải treo khi gnd là `0V`); `dk emit` ghi `// gmk dk circuit | rs | load | gnd`; `audit-4b --dsp` FAIL khi `--rs/--load` khác header; dòng `Oracle config` in `--rs`; `-h` liệt kê `--load/--rs`. Thread V-STRIP X xác nhận: MP573 50 Hz +20 dBu gain B/A −0,251 → −0,000 dB khi truyền rs 150 + 24k. F2a–d.
+- Sổ ở `docs/` hoặc tên `DECISIONS_X.md` (**gate sai**): `find_ledger` tìm thêm `root/docs/DECISIONS*.md`; `sources` (ACCEPT_SRC, plan, grep) đọc sổ của Gate thay vì cứng `root/DECISIONS.md`; `check` truyền sổ cho `sources audit`; `study digest --decisions`, `CASE_STUDY.md` ở `docs/`. Trước: evidence ghi `# dsp stamp: none (FAIL no DECISIONS*.md)` rồi gate coi chính dòng đó là FAIL. F3a–c.
+- `gmk_dk_runtime.h` (**CPU**): fast path tuyến tính quanh điểm DC port từ MP573DK, opt-in `GMK_DK_FASTPATH 1` (mặc định 0 = 0.15.2 bit-identical), `GMK_DK_NEWTON_TOL` (mặc định 1e-10). Chỉ bật cho mạch toàn BJT: thread X phát hiện bản port tuyến tính hoá lõi biến áp, mất H2 LF (−55,6 → −170 dBc @20 Hz +4 dBu). BJT CE −40 dBu: Newton 19200 → 0 lần lặp, null −94,8 dB. Bản core-exact (X r3b) chưa port. `dk emit` gặp runtime sửa tay: WARN + giữ `.bak-<sha8>` thay vì ghi đè im lặng. F4a–d, `evidence/fastpath_mp573_2026-12-10.txt`.
+- `lock` cập nhật dòng Gate `- netlist:` sang file mới; `check` khi Gate trỏ netlist cũ đã lock báo đúng nguyên nhân (trước: "changed after lock"). `.include "<path>"` có ngoặc kép (path có dấu cách làm ngspice FAIL). F5a–c.
+- `doctor`: tìm `cl.exe` + cmake của Visual Studio dưới Program Files (không cần PATH/vswhere), cây JUCE (`JUCE_DIR`, `C:\JUCE`, `~/JUCE`, `<root>/../JUCE`, `/opt/JUCE`), ghi chú ngspice GUI vs `ngspice_con` trên Windows. F6a.
+- Hook Claude Code: thêm `hooks/hooks.json` (matcher `Write|Edit|MultiEdit|Bash|PowerShell`, đường dẫn `${CLAUDE_PLUGIN_ROOT}`); `gmk_hooks.py` đọc payload `tool_name/tool_input`, trả `hookSpecificOutput` (deny / SessionStart additionalContext). `hooks.json` gốc (Antigravity) giữ nguyên. F6b–d.
+- Không làm (cần Thang duyệt vì là tính năng): lệnh migrate project 0.8–0.10 → 0.15; mặc định `audit-4b` tự thêm 20–50 Hz khi có lõi (mới ghi vào `-h`); template strip nhiều donor; lint "hai lời gọi có state trong một biểu thức".
+
+
+Selftest: xem evidence/selftest_0.15.3_2026-12-10.txt trong zip full.

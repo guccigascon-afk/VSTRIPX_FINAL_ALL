@@ -1,0 +1,24 @@
+== 44100 Hz
+sine1k -18 g0                      null(20-20k)   -153.1 dB  HF(>20k) re audio  -163.3  floor ref -157.5 new -157.5 dBc
+sine1k -3 gain10                   null(20-20k)   -153.3 dB  HF(>20k) re audio  -163.9  floor ref -72.2 new -72.2 dBc
+sine15k -8 gain10                  null(20-20k)   -152.0 dB  HF(>20k) re audio  -163.0  floor ref -23.6 new -23.6 dBc
+sine50 -8 gain10                   null(20-20k)   -153.3 dB  HF(>20k) re audio  -163.4  floor ref -36.9 new -36.9 dBc
+prog 0dB                           null(20-20k)   -156.6 dB  HF(>20k) re audio  -166.8
+prog +10 gain10 comp100 drive10    null(20-20k)   -149.7 dB  HF(>20k) re audio  -160.5
+prog +10 gain10 timing1            null(20-20k)   -135.0 dB  HF(>20k) re audio  -151.2
+== 48000 Hz
+sine1k -18 g0                      null(20-20k)   -154.0 dB  HF(>20k) re audio  -161.6  floor ref -164.2 new -164.1 dBc
+sine1k -3 gain10                   null(20-20k)   -151.4 dB  HF(>20k) re audio  -158.8  floor ref -136.8 new -136.8 dBc
+sine15k -8 gain10                  null(20-20k)   -153.2 dB  HF(>20k) re audio  -161.4  floor ref -33.7 new -33.7 dBc
+sine50 -8 gain10                   null(20-20k)   -150.8 dB  HF(>20k) re audio  -157.9  floor ref -36.9 new -36.9 dBc
+prog 0dB                           null(20-20k)   -154.2 dB  HF(>20k) re audio  -162.2
+prog +10 gain10 comp100 drive10    null(20-20k)   -147.1 dB  HF(>20k) re audio  -154.9
+prog +10 gain10 timing1            null(20-20k)   -136.1 dB  HF(>20k) re audio  -148.8
+== 96000 Hz
+sine1k -18 g0                      null(20-20k)    -99.0 dB  HF(>20k) re audio  -142.2  floor ref -151.7 new -151.9 dBc
+sine1k -3 gain10                   null(20-20k)    -70.9 dB  HF(>20k) re audio   -60.7  floor ref -56.4 new -55.5 dBc
+sine15k -8 gain10                  null(20-20k)    -29.2 dB  HF(>20k) re audio   -34.2  floor ref -32.8 new -33.7 dBc
+sine50 -8 gain10                   null(20-20k)    -94.8 dB  HF(>20k) re audio   -90.4  floor ref -36.9 new -36.9 dBc
+prog 0dB                           null(20-20k)    -52.2 dB  HF(>20k) re audio   -31.0
+prog +10 gain10 comp100 drive10    null(20-20k)    -41.3 dB  HF(>20k) re audio   -29.5
+prog +10 gain10 timing1            null(20-20k)    -48.8 dB  HF(>20k) re audio   -29.2

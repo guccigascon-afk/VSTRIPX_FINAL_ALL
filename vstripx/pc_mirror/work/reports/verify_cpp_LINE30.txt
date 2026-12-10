@@ -1,0 +1,7 @@
+﻿gear_dk.h: 1 configs, pot groups ['P1'] -> C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\vcpp
+# netlist netlist\MP573_R2.net sha256 42b27d1c
+# dsp stamp: none (FAIL no DECISIONS*.md in .)
+check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 18 lines skipped (gmk:off))
+compile     : PASS (g++.EXE -std=c++17 -O2 -Wall -Wextra -Werror)
+MAIN        : null -167.31 dB (PASS <= -120 dB) | dc 6.8e-09 V (PASS <= 1e-4) | CPU  4431.4 ns/spl (42.54% @ 96k,   2.4x RT) | nl=14 state=35 newton=3.29/7 | alias@15k  -87.8 dBc (re max(15k, 1k out))
+oracle ngspice: gain -0.391 vs -0.141 dB (diff 0.2504 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -300.0 dBc (FAIL: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)

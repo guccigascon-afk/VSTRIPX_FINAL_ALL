@@ -1,0 +1,33 @@
+30 Hz 10 dBu kit 2937.3ns | th0.35 404.2ns -59.1 | th0.2 838.2ns -56.4
+30 Hz 14 dBu kit 2818.9ns | th0.35 491.7ns -53.6 | th0.2 2473.0ns -72.2
+30 Hz 16 dBu kit 2785.5ns | th0.35 1498.7ns -58.0 | th0.2 2666.0ns -77.0
+30 Hz 18 dBu kit 2774.3ns | th0.35 2227.5ns -58.6 | th0.2 3343.1ns -82.4
+30 Hz 20 dBu kit 3793.3ns | th0.35 2797.7ns -67.9 | th0.2 2795.0ns -92.4
+30 Hz 22 dBu kit 2758.3ns | th0.35 2716.1ns -71.9 | th0.2 3126.5ns -163.1
+30 Hz 24 dBu kit 2783.4ns | th0.35 2958.0ns -73.9 | th0.2 2770.9ns -167.8
+50 Hz 10 dBu kit 2852.5ns | th0.35 366.8ns -73.4 | th0.2 427.0ns -73.4
+50 Hz 14 dBu kit 2853.1ns | th0.35 365.9ns -68.8 | th0.2 2785.1ns -68.7
+50 Hz 16 dBu kit 2803.8ns | th0.35 444.0ns -66.2 | th0.2 2293.1ns -69.6
+50 Hz 18 dBu kit 2768.3ns | th0.35 1549.3ns -63.7 | th0.2 2866.4ns -81.3
+50 Hz 20 dBu kit 2760.2ns | th0.35 2174.1ns -67.4 | th0.2 2960.3ns -87.9
+50 Hz 22 dBu kit 2749.9ns | th0.35 2627.8ns -65.9 | th0.2 3132.4ns -135.7
+50 Hz 24 dBu kit 2736.5ns | th0.35 2756.2ns -73.8 | th0.2 2779.4ns -185.8
+100 Hz 10 dBu kit 2883.4ns | th0.35 368.4ns -91.6 | th0.2 364.2ns -91.6
+100 Hz 14 dBu kit 2815.4ns | th0.35 365.7ns -87.4 | th0.2 1315.3ns -86.4
+100 Hz 16 dBu kit 2938.7ns | th0.35 364.7ns -85.2 | th0.2 1778.0ns -84.8
+100 Hz 18 dBu kit 2789.3ns | th0.35 1063.5ns -81.9 | th0.2 2099.5ns -83.4
+100 Hz 20 dBu kit 2816.6ns | th0.35 1748.2ns -80.1 | th0.2 2363.1ns -77.6
+100 Hz 22 dBu kit 2755.9ns | th0.35 2124.2ns -78.4 | th0.2 2697.0ns -80.1
+100 Hz 24 dBu kit 2778.8ns | th0.35 2388.2ns -76.8 | th0.2 2863.9ns -89.7
+== 30 Hz 10 dBu (3 s) kit: -inf dB  H2-5 [np.float64(-60.7), np.float64(-92.1), np.float64(-130.6), np.float64(-161.5)]
+  th 0.35 488.3ns: null   -59.4 dB  H2-5 [np.float64(-170.2), np.float64(-183.6), np.float64(-191.8), np.float64(-197.8)]
+  th 0.2 634.8ns: null   -59.5 dB  H2-5 [np.float64(-76.2), np.float64(-91.8), np.float64(-82.9), np.float64(-97.7)]
+  th 0.1 2736.0ns: null   -83.9 dB  H2-5 [np.float64(-60.4), np.float64(-89.6), np.float64(-92.8), np.float64(-99.9)]
+== 30 Hz 14 dBu (3 s) kit: -inf dB  H2-5 [np.float64(-57.0), np.float64(-84.3), np.float64(-118.9), np.float64(-146.0)]
+  th 0.35 453.9ns: null   -54.1 dB  H2-5 [np.float64(-170.2), np.float64(-183.6), np.float64(-191.8), np.float64(-197.8)]
+  th 0.2 2457.8ns: null   -72.4 dB  H2-5 [np.float64(-56.4), np.float64(-79.4), np.float64(-83.2), np.float64(-85.2)]
+  th 0.1 3206.5ns: null  -204.0 dB  H2-5 [np.float64(-57.0), np.float64(-84.3), np.float64(-118.9), np.float64(-146.0)]
+== 50 Hz 16 dBu (3 s) kit: -inf dB  H2-5 [np.float64(-68.3), np.float64(-97.3), np.float64(-140.1), np.float64(-151.0)]
+  th 0.35 382.0ns: null   -66.6 dB  H2-5 [np.float64(-179.2), np.float64(-192.6), np.float64(-201.0), np.float64(-207.1)]
+  th 0.2 2339.6ns: null   -75.3 dB  H2-5 [np.float64(-68.4), np.float64(-86.9), np.float64(-86.4), np.float64(-89.9)]
+  th 0.1 2835.1ns: null  -191.5 dB  H2-5 [np.float64(-68.3), np.float64(-97.3), np.float64(-140.1), np.float64(-151.0)]

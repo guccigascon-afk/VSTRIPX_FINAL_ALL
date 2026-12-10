@@ -1,0 +1,57 @@
+# netlist netlist/MP573_R2.net sha256 42b27d1c
+# dsp stamp: none (dsp/MP573DK/Source/*: matches no file)
+Oracle config: board None | --set SW4?30=HI,RLY1?=LO,SW1=LO,RLY2?=HI,RLY3?=LO,P2=0.11287,P1=0.5 | --load OUT_P,OUT_N=24k | --close - | core on | product controls {}
+=== 4B vs 4A ORACLE (96000 samples @ 96000 Hz, 15000 Hz @ 14 dBu, Oracle 8x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.15.2 ear | A /home/claude/w/mpx/gmk_4b_j2heuik_/oracle_4a_0.wav | B a4b/r3b_15000_14.wav
+# diag Align: B trễ +0.04 mẫu (+0.000 ms), gain B/A -0.039 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.039 dB  BỎ QUA
+# diag Null (B-A re A rms)            -71.0 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @15000 Hz -0.039 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -71.0 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.15.2 ear | A /home/claude/w/mpx/gmk_4b_j2heuik_/oracle_4a_0_lp.wav | B a4b/r3b_15000_14_lp.wav
+Align: B trễ +0.04 mẫu (+0.000 ms), gain B/A -0.039 dB (đã bù)
+Gain tuyệt đối B/A -0.039 dB  BỎ QUA
+Null (B-A re A rms)           -107.8 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @15000 Hz -0.039 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -133.9 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.15.2 ear | A /home/claude/w/mpx/gmk_4b_j2heuik_/oracle_4a_0.wav | B a4b/r3b_15000_14.wav
+f0 15000.00 Hz | order: A dBc / B dBc
+H2    -71.0 /  -169.6 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -93.6 /  -185.4 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -168.5 /  -187.5 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -186.9 /  -187.6 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -179.3 /  -183.8 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -174.8 /  -190.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -190.1 /  -182.6 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -177.1 /  -197.4 dBc  (bỏ qua < -86.1)  BỎ QUA
+=> BỎ QUA
+=== 4B vs 4A ORACLE (96000 samples @ 96000 Hz, 15000 Hz @ 20 dBu, Oracle 8x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.15.2 ear | A /home/claude/w/mpx/gmk_4b_j2heuik_/oracle_4a_1.wav | B a4b/r3b_15000_20.wav
+# diag Align: B trễ +0.04 mẫu (+0.000 ms), gain B/A -0.039 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.039 dB  BỎ QUA
+# diag Null (B-A re A rms)            -67.0 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @15000 Hz -0.039 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -67.0 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.15.2 ear | A /home/claude/w/mpx/gmk_4b_j2heuik_/oracle_4a_1_lp.wav | B a4b/r3b_15000_20_lp.wav
+Align: B trễ +0.04 mẫu (+0.000 ms), gain B/A -0.039 dB (đã bù)
+Gain tuyệt đối B/A -0.039 dB  BỎ QUA
+Null (B-A re A rms)            -89.7 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @15000 Hz -0.039 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -89.8 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.15.2 ear | A /home/claude/w/mpx/gmk_4b_j2heuik_/oracle_4a_1.wav | B a4b/r3b_15000_20.wav
+f0 15000.00 Hz | order: A dBc / B dBc
+H2    -64.4 /   -61.7 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -80.4 /   -73.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -148.3 /   -72.7 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -180.2 /  -112.7 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -177.8 /   -92.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -173.2 /  -109.4 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -182.6 /   -92.3 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -179.2 /   -90.8 dBc  (bỏ qua < -86.1)  BỎ QUA
+=> BỎ QUA

@@ -1,0 +1,6 @@
+# gmk ear G3_fr_LINE30.csv vs G3_fr_LINE30_old.csv | netlist MP573_R1.net sha256 b0908cc7
+# gmk 0.6.0 ear | A G3_fr_LINE30.csv | B G3_fr_LINE30_old.csv
+Gain/FR rộng băng (1 oct)      0.252 @      20 Hz  GHI (ABX nếu cần)
+Đỉnh hẹp                       0.016 @      28 Hz  BỎ QUA
+Dip hẹp                        0.099 @      20 Hz  BỎ QUA
+=> GHI

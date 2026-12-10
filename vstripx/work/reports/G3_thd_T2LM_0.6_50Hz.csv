@@ -1,0 +1,7 @@
+# gmk 0.6.0 spice thd | netlist netlist/MP573_R1.net sha256 b0908cc7 | set SW4?30=HI,RLY1?=LO,SW1=LO,RLY2?=HI,RLY3?=LO,P2=0.11162 | models spice/models.lib 48f99a8d | map /tmp/claude-0/-home-claude/68ada813-aa76-5c47-9bd0-14e59eee4607/scratchpad/lm/m_0.6.tsv | load OUT_P,OUT_N=24k
+# f 50 Hz | in IN_P,IN_N out OUT_P,OUT_N | 30 periods, last 10 analysed | OPEN: -
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+14,13.863,-0.137,-89.63,-92.53,-94.75,-96.70,-98.28,-99.62
+20,19.862,-0.138,-90.28,-93.45,-94.61,-96.68,-98.29,-99.62
+24,23.862,-0.138,-89.83,-96.05,-93.95,-96.50,-98.42,-99.63
+26,25.862,-0.138,-87.42,-98.27,-92.43,-95.79,-99.11,-99.70

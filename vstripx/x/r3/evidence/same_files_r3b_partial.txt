@@ -1,0 +1,8 @@
+OK  ts500/ModelData.h
+OK  ts500/Ts500Circuit.h
+OK  ts500/CubicAdaa.h
+OK  ts500/RawBlocks.h
+OK  mp573/gmk_dk_runtime.h 9d37f681
+OK  mp573/mp573_dk.h fac5c508
+OK  mp573/mp573_trim.h 156f821e
+NOT RUN: 12 TGL 1.3.3 files + 2 MU524 1.2.1 files + OutputDriver.h (donor folders are on the PC only)

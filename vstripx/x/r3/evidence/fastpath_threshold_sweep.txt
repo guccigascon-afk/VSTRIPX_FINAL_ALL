@@ -1,0 +1,40 @@
+/home/claude/w/tools/cmp.py:3: RuntimeWarning: divide by zero encountered in log10
+  n=20*np.log10(np.sqrt(np.mean((a[s]-b[s])**2))/np.sqrt(np.mean(b[s]**2)))
+== 50 Hz 20 dBu  kitrt 2767.2 ns/spl fails 0  -inf dB  H2-5 [np.float64(-64.6), np.float64(-89.4), np.float64(-126.2), np.float64(-134.2)]
+  th 0.35: 2138.4 ns/spl fails 0 | null   -67.9 dB  H2-5 [np.float64(-66.9), np.float64(-77.3), np.float64(-89.1), np.float64(-84.4)]
+  th 0.2: 2897.8 ns/spl fails 0 | null   -93.2 dB  H2-5 [np.float64(-64.6), np.float64(-88.4), np.float64(-108.0), np.float64(-109.7)]
+  th 0.1: 2817.2 ns/spl fails 0 | null  -218.5 dB  H2-5 [np.float64(-64.6), np.float64(-89.4), np.float64(-126.2), np.float64(-134.2)]
+  th 0.05: 2827.1 ns/spl fails 0 | null  -232.0 dB  H2-5 [np.float64(-64.6), np.float64(-89.4), np.float64(-126.2), np.float64(-134.2)]
+  th 0: 2812.3 ns/spl fails 0 | null  -237.8 dB  H2-5 [np.float64(-64.6), np.float64(-89.4), np.float64(-126.2), np.float64(-134.2)]
+/home/claude/w/tools/cmp.py:3: RuntimeWarning: divide by zero encountered in log10
+  n=20*np.log10(np.sqrt(np.mean((a[s]-b[s])**2))/np.sqrt(np.mean(b[s]**2)))
+== 50 Hz 26 dBu  kitrt 2726.4 ns/spl fails 0  -inf dB  H2-5 [np.float64(-60.2), np.float64(-77.4), np.float64(-97.5), np.float64(-101.6)]
+  th 0.35: 2811.5 ns/spl fails 0 | null   -85.7 dB  H2-5 [np.float64(-60.3), np.float64(-77.2), np.float64(-114.8), np.float64(-97.9)]
+  th 0.2: 2773.7 ns/spl fails 0 | null  -209.1 dB  H2-5 [np.float64(-60.2), np.float64(-77.4), np.float64(-97.5), np.float64(-101.6)]
+  th 0.1: 2819.7 ns/spl fails 0 | null  -225.6 dB  H2-5 [np.float64(-60.2), np.float64(-77.4), np.float64(-97.5), np.float64(-101.6)]
+  th 0.05: 2785.4 ns/spl fails 0 | null  -240.0 dB  H2-5 [np.float64(-60.2), np.float64(-77.4), np.float64(-97.5), np.float64(-101.6)]
+  th 0: 2770.1 ns/spl fails 0 | null  -244.3 dB  H2-5 [np.float64(-60.2), np.float64(-77.4), np.float64(-97.5), np.float64(-101.6)]
+/home/claude/w/tools/cmp.py:3: RuntimeWarning: divide by zero encountered in log10
+  n=20*np.log10(np.sqrt(np.mean((a[s]-b[s])**2))/np.sqrt(np.mean(b[s]**2)))
+== 20 Hz 20 dBu  kitrt 2766.6 ns/spl fails 0  -inf dB  H2-5 [np.float64(-43.3), np.float64(-60.2), np.float64(-84.4), np.float64(-106.9)]
+  th 0.35: 2590.4 ns/spl fails 0 | null   -67.3 dB  H2-5 [np.float64(-43.2), np.float64(-59.2), np.float64(-76.8), np.float64(-81.9)]
+  th 0.2: 2802.9 ns/spl fails 0 | null  -128.6 dB  H2-5 [np.float64(-43.3), np.float64(-60.2), np.float64(-84.4), np.float64(-106.9)]
+  th 0.1: 2792.1 ns/spl fails 0 | null  -194.6 dB  H2-5 [np.float64(-43.3), np.float64(-60.2), np.float64(-84.4), np.float64(-106.9)]
+  th 0.05: 2800.2 ns/spl fails 0 | null  -220.0 dB  H2-5 [np.float64(-43.3), np.float64(-60.2), np.float64(-84.4), np.float64(-106.9)]
+  th 0: 2795.7 ns/spl fails 0 | null  -238.8 dB  H2-5 [np.float64(-43.3), np.float64(-60.2), np.float64(-84.4), np.float64(-106.9)]
+/home/claude/w/tools/cmp.py:3: RuntimeWarning: divide by zero encountered in log10
+  n=20*np.log10(np.sqrt(np.mean((a[s]-b[s])**2))/np.sqrt(np.mean(b[s]**2)))
+== 1000 Hz 4 dBu  kitrt 3604.3 ns/spl fails 0  -inf dB  H2-5 [np.float64(-111.5), np.float64(-139.7), np.float64(-172.6), np.float64(-203.6)]
+  th 0.35: 364.5 ns/spl fails 0 | null  -111.5 dB  H2-5 [np.float64(-202.6), np.float64(-216.1), np.float64(-224.5), np.float64(-230.7)]
+  th 0.2: 381.6 ns/spl fails 0 | null  -111.5 dB  H2-5 [np.float64(-202.6), np.float64(-216.1), np.float64(-224.5), np.float64(-230.7)]
+  th 0.1: 374.4 ns/spl fails 0 | null  -111.5 dB  H2-5 [np.float64(-202.6), np.float64(-216.1), np.float64(-224.5), np.float64(-230.7)]
+  th 0.05: 2019.7 ns/spl fails 0 | null  -100.0 dB  H2-5 [np.float64(-109.8), np.float64(-137.5), np.float64(-121.0), np.float64(-164.9)]
+  th 0: 3640.7 ns/spl fails 0 | null  -222.8 dB  H2-5 [np.float64(-111.5), np.float64(-139.7), np.float64(-172.6), np.float64(-203.6)]
+/home/claude/w/tools/cmp.py:3: RuntimeWarning: divide by zero encountered in log10
+  n=20*np.log10(np.sqrt(np.mean((a[s]-b[s])**2))/np.sqrt(np.mean(b[s]**2)))
+== 1000 Hz 20 dBu  kitrt 3489.4 ns/spl fails 0  -inf dB  H2-5 [np.float64(-94.9), np.float64(-107.0), np.float64(-123.4), np.float64(-137.9)]
+  th 0.35: 1918.3 ns/spl fails 0 | null   -81.4 dB  H2-5 [np.float64(-93.2), np.float64(-103.9), np.float64(-97.5), np.float64(-118.1)]
+  th 0.2: 2686.5 ns/spl fails 0 | null   -91.7 dB  H2-5 [np.float64(-94.2), np.float64(-106.6), np.float64(-127.6), np.float64(-136.1)]
+  th 0.1: 3085.2 ns/spl fails 0 | null  -105.1 dB  H2-5 [np.float64(-94.8), np.float64(-107.0), np.float64(-124.2), np.float64(-138.9)]
+  th 0.05: 3335.8 ns/spl fails 0 | null  -121.2 dB  H2-5 [np.float64(-94.9), np.float64(-107.0), np.float64(-122.7), np.float64(-137.9)]
+  th 0: 3603.1 ns/spl fails 0 | null  -238.7 dB  H2-5 [np.float64(-94.9), np.float64(-107.0), np.float64(-123.4), np.float64(-137.9)]

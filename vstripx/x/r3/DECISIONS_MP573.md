@@ -1,0 +1,135 @@
+# MP573 → V-STRIP X front | Quyết định (GĐ1 xong, GĐ2 gần xong, G3 đóng phần tuyến tính 2026-12-03)
+
+## Gate
+
+- netlist: netlist/MP573_R2.net
+- golden: netlist/MP573_R1.net
+- reports:
+- board: MP573
+- lib: spice/models.lib
+- map: docs/sync_map.tsv
+- sources: sources/manifest.tsv
+- dsp: dsp/source/mp573_dk.h
+- dsp_src: dsp/source/*
+
+## Netlist (nguồn duy nhất)
+
+| Tên | File | sha256 (8) | Ngày | Từ |
+|---|---|---|---|---|
+| MP573_R1 | `netlist/MP573_R1.net` | b0908cc7 | 2026-12-03 | golden |
+| MP573_R2 | `netlist/MP573_R2.net` | 42b27d1c | 2026-12-04 | MP573_R1 |
+
+- MP573_R1 (golden): đường tín hiệu + bias (xem header file). Audit PASS 105 row/62 net. 76/76 trị số R/C/Q khớp partslist-04 (script); T1/T2 theo Carnhill (T2 1:1.7, partslist SS ghi 1:1.5, theo hãng).
+
+
+## Quyết định tự chốt (Thang: "tự duyệt", tiêu chí minimal mod/build/netlist/CPU)
+
+1. X = `MP573 -> Palette (CTX -> SS VCA 2181 + G2 Derr det -> 15IPS -> JFT)`. Bỏ S1 (chèn giữa tầng), bỏ relay K1, bỏ FA38/Toneloc/Mojo (CPU), Blend và FATSO clamp để sau (ngoài phạm vi minimal).
+2. Xây trên ColourStrip 0.5.3 (netlist G4b 8a73ebaa): thêm board MP573, không đổi trị số Palette.
+3. Sound brief v1 mục 7, bỏ dòng 4 (HF clamp).
+
+## Đích và cách đo
+
+- Tham chiếu: Sound Skulptor MP573 schematic Rev 2.3, partslist PCB 2.3, setup guide 2.1 (bias 3,0 V trên R47; V+ 24,0 V), user manual 2.1 (gain 10–60 dB, trim ±10 dB, Imp +6/−26 dB). Capture máy thật: NOT AVAILABLE.
+- Điều kiện: LINE (pad −26 dB) ở mọi lần đo nếu không ghi khác; trim giữa; RLY3 1200 Ω; 48V off; phase normal.
+- Mức neo Palette: 0 dBFS = +22 dBu (StripEngine, chốt 2026-11-23) hoặc +18 dBu (STRIP_PLAN Colour Strip 4); hai project lệch nhau → hỏi Thang một lần khi ghép (gap G5). ĐÓNG theo PLAN v3 §0.2: X v3 fork TGL Levels, 0 dBFS = +22 dBu.
+- Sound brief: (1) preamp kiểu 1073 sạch ở mức thường: H2 ≤ −80 dBc tới +26 dBu ra (LINE30); (2) màu nằm ở LF: biến áp T1 bão hòa ở MIC10/20 mức cao, T2 + Q6 class A cắt LF khi nóng (@20 Hz THD > 1 % từ +24 dBu); (3) "LF bloom" nhẹ: bướu ≈ +0,3 dB @20 Hz, HF −0,3…−0,4 dB @20 kHz; (4) clip cứng ở +30 dBu (LINE30) và ở A1 khi gain 60; (5) trim ±10 dB đơn điệu, đổi gain/source không click (crossfade).
+
+## Bản đồ linh hồn
+
+| Khối | Sinh tiếng gì | Đo bằng | Dữ liệu cần | Trạng thái |
+|---|---|---|---|---|
+| T1 VTB9045 (≈ Marinair 10468) | méo LF theo mức ở MIC thấp gain, FR LF | `spice thd` 20 Hz + lõi target-fit T1_SAT | tỉ số, DCR, Lm, leakage, THD@20 Hz | Lm/K số đo DIY bậc 3; lõi FIT theo JLM 0,5 %@+7 (Block 2) |
+| T2 VTB1847 + Q6 class A (63,8 mA) | clip LF bất đối xứng, H3 ≥ H2 nhẹ, bướu LF với C29 | `spice thd` 20/50 Hz, `ac` | Lm T2 có DC, K, cận THD 50 Hz | Lm FIT bậc 4 (0,33 H/nửa), lõi = cận trên 0,07 % (Block 2) |
+| A1/A2 (BC550C discrete) | clip ở gain 60 khi A1 ≳ +15 dBu | `spice thd` gain 60 | card BC550C | proxy Cordell UNVERIFIED; THD gain 60 NOT RUN |
+| Pad/RFI/zobel, mạng gain SW4 | FR, gain từng nấc (không phải linh hồn) | `ac` | trị số partslist | khớp 76/76 |
+
+## Gap
+
+| Gap | Ảnh hưởng | Cần gì để đóng | Proxy đang dùng |
+|---|---|---|---|
+| G1 2N6488 card hãng | H2/H3 Q6, bias | card onsemi/Central (không tải được: 403/binary) | Cordell MJE15032C; ALT BD139C: lệch bias 1,6 mV |
+| G2 BC550C card | Q1–Q5 | card Nexperia BC850C (không lấy được) | Cordell BC550C (cùng file đã dùng ở FA38) |
+| G3 Lm, leakage, lõi T1/T2 | FR 10–30 Hz, headroom LF của tầng class A, méo lõi | ĐÓNG phần tuyến tính (Block 2). Lõi: T1 có đích fit + kiểm; T2 chỉ có cận trên | T1: số đo 10468 (bậc 3). T2: FIT bậc 4, NHẠY (Block 2) |
+| G4 ánh xạ tiếp điểm RLY3 (300/1200) | mode 300 Ω | đọc ảnh chưa chắc | UNVERIFIED-ảnh, chỉ mode 1200/LINE được dùng |
+| G5 mức neo dBFS Palette | ghép | Thang chọn +18 hay +22 | — |
+| G6 chiều CW P1 (trim) | trim | UNVERIFIED | giả định CW = tăng gain |
+| G7 SW3 phase, SW1 phantom, DI, VU, PSU | ngoài đường | — | cố ý bỏ khỏi netlist |
+
+## Block
+
+### 1. MP573 golden — PASS (MP573_R1)
+- Kết quả: audit PASS; trị số khớp partslist; .op với P2 x=0,11162 → V(R47)=3,000 V, I(Q6)=63,8 mA (setup guide: ≈65 mA, 3,0 V). Gain 1 kHz LINE, trim giữa, SW4: 30→−0,16 dB, 20→−10,25, 40→+9,84, 50→+19,12, 60→+29,40 (manual: 10…60 dB − 26 dB LINE, tức −16…+34; số đo thấp hơn 4 dB ở 60 dB do A1: ghi nhận, chưa so được thêm). FR 30 Hz: −0,04 dB, 10 kHz −0,13, 20 kHz −0,31, 40 kHz −0,78 (dưới ngưỡng tai trong dải nghe).
+- THD (1 kHz, gain 30, vi sai ra): H2 −96,5 dBc @0 dBu, −87,6 @+20, −80,8 @+26; clip cứng ở +30 dBu (H3 −24 dBc). Gain 60 clip ở A1 khi ngõ ra A1 ≳ +15 dBu.
+- NOT RUN: so với manual ở mọi vị trí SW4, mode 300 Ω, NOT AVAILABLE: capture thật.
+- 2026-12-10 (MP573_R2, ngspice 47 Windows, `gmk spice thd`, tải 24k): LINE60 1 kHz gain 29,40 dB, H2 −91,7 dBc @−0,6 dBu ra … −78,1 @+26,4 dBu ra; gối clip giữa +26,4 và +28,4 dBu ra (H2…H7 nhảy lên −58…−53 dBc @+28,4; H3 −28,9 @+29,0) (`reports/thd_LINE60_1k.csv`, `reports/thd_LINE60_1k_hot.csv`). Tức là gain 60 vẫn clip ở tầng ra gần như gain 30 (+30 dBu); dòng "A1 ≳ +15 dBu" ở trên là mức tại ngõ ra A1, chưa đo lại node này. MIC 1 kHz (Rs 0, tải 24k): MIC30 28,75 dB, MIC60 58,55 dB (manual 30/60: −1,3/−1,4 dB). LINE thấp hơn "danh định −26 dB" của manual ≈ 4,2 dB ở mọi nấc (pad 4k7/470/4k7 không tải = −26,4 dB, cộng tải của sơ cấp T1): GHI, không phải lỗi netlist (manual ghi số danh định, không ghi điều kiện đo); X v4 hiệu chỉnh mức ở bước strip (−18 dBFS → 0 VU) nên không chặn.
+- 2026-12-10 `audit-diff` (dk vs ngspice): LINE30 OP lệch tối đa 0,163 mV (≤ 1 mV), THD −10…+20 dBu dGain 0,000 dB, dH ≤ 0,04 (solver)/0,14 dB (model) (`reports/audit_diff_LINE30.txt`); LINE60 −30…−5 dBu dGain ≤ 0,001 dB, dH ≤ 0,08 dB, PASS (`reports/audit_diff_LINE60.txt`). LINE30 báo FAIL do một nút G60 chỉ nối hai công tắc hở (một solver bỏ nút trống): lỗi kit, không phải lệch model.
+
+### 2. G3 lõi T1/T2 — fixture tuyến tính + đích lõi (netlist không đổi, MP573_R1 b0908cc7)
+- Phạm vi: chỉ fixture `sync_map.tsv` (cột 5) và đích cho lớp target-fit DSP. Không đổi netlist nên không lock. FR: deck sinh bằng `gmk spice deck`, chỉ thay dòng analysis bằng `.ac` (gmk ac coi XFMR lý tưởng, không thấy Lm). THD: `gmk spice thd`.
+- Dây chuyền (SOUL §3b):
+  - bậc 1 datasheet: Carnhill Design Guide 1e chỉ có tỉ số + DCR (đã dùng); trang Carnhill ở Audio Maintenance, Don Audio: không có Lm, leakage, THD.
+  - bậc 3 T1: VTB9045 = bản Carnhill của Neve/Marinair 10468 (GroupDIY t.58307; DCR CJ đo 23,7/24,0 và 139,5/136 Ω khớp Carnhill 24/130 Ω trong 3 %). CJ đo 10468 (GroupDIY t.13601, LCR 1 kHz): mỗi nửa sơ cấp 9,46/9,55 H, sơ cấp nối tiếp 32 H, thứ cấp 125,6 H, leakage 6,00 mH (sơ cấp đủ, thứ cấp chập), C sơ–thứ ≈ 110 pF, thứ–thứ 142 pF, cộng hưởng 125 kHz, bão hòa sine 2,68 Vrms. JLM Audio: 10468 THD @20 Hz 0,5 % @ +7 và 1 % @ +9 "dBM" (đo trong module 1073, nguồn 50/200 Ω).
+  - bậc 3 T2: VTB1847 = output gapped cho tầng class A kiểu 1073 (Don Audio), tỉ số 1:1,7 ≈ LO1166 (215:600 Ω). Kraft-Werk 1166VT (repro LO1166, 1:2,1, EI57 gapped) ghi Lp 180 mH (không ghi DC/mức đo). Marinair LO1166 datasheet: link idoc.pub chết; GroupDIY LO1166 threads: không có số đo.
+  - bậc 4 (số của máy chứa part): Sound Skulptor MP573: FR 10 Hz–50 kHz (−1 dB) @ gain 40, Zs 150 Ω; THD 1 kHz gain 40 dưới 0,008 %; max +27 dBu @1 kHz. AMS Neve 1073/1073SPX: THD dưới 0,07 % 50 Hz–10 kHz @ +20 dBu ra 600 Ω; 1073SPX ±0,25 dB 20 Hz–20 kHz. SOS 1073LB: ±0,5 dB 20 Hz–20 kHz, −3 dB ≈ 8 Hz/40 kHz full gain, "very subtle LF bloom" ở gain thấp, H3 hơi lớn hơn H2, THD dưới 0,07 % @ +20 dBu.
+  - bậc 5 số đo VTB9045/VTB1847 thật: không tìm thấy. GroupDIY t.52339, Gearspace 1432800, prosoundweb: chặn bot, chưa đọc.
+- Fixture chốt (sync_map.tsv, kit: L cuộn = REF_LM·(vòng/a)², K chung mọi cặp cuộn):
+  - T1_LM 9,5 H/nửa, T1_K 0,99991: số đo 10468 (bậc 3, UNVERIFIED). Lm T1 ÷2: BỎ QUA. C cuộn thứ 142 pF: BỎ QUA ở LINE30, GHI 0,12 dB @20 kHz ở MIC40 → không thêm vào netlist (ghi nhận).
+  - T2_LM 0,33 H/nửa (1,31 H tổng), T2_K 0,9999: FIT bậc 4 = giá trị nhỏ nhất cho FR MIC40 nằm trong ±1 dB từ 10 Hz–50 kHz (spec hãng MP573), đồng thời ±0,5 dB 20 Hz–20 kHz (1073LB). −1 dB HF 48 kHz ≈ spec 50 kHz. K 0,9995: GHI 0,11 dB @20 kHz.
+  - Kiểm độc lập T2_LM bằng tầng class A (spice thd, LINE30): dòng từ hóa T2 đi qua Q6 (63,8 mA) → Q6 cắt ở LF. THD @50 Hz +20 dBu: 0,045 H → 20,8 %; 0,1 → 0,022 %; 0,33 → 0,002 % (spec 1073 dưới 0,07 %). → Lp 180 mH của 1166VT mâu thuẫn với spec (đo không DC hoặc khác thiết kế): loại; T2_LM ≥ 0,1 H/nửa là bắt buộc.
+- Kết quả FR (fixture mới, so 1 kHz): LINE30 10 Hz +0,92, 20 Hz +0,30, 20 kHz −0,38, 50 kHz −1,43 dB; MIC40 10 Hz +0,99, 20 Hz +0,32, 20 kHz −0,30, 50 kHz −1,17. Bướu LF ≈ 10–15 Hz = cộng hưởng Lm T2 với C29 330 µF (C29×10 thì mất bướu). So fixture cũ (10 H/10 H): ear GHI 0,25 dB @20 Hz.
+- NHẠY (ghi một lần, không đuổi): T2_LM trong dải bằng chứng 0,1…1,5 H/nửa đổi FR 20 Hz +0,3…+1,1 dB (0,045 → ear SỬA 0,70 dB; 1,5 → GHI 0,21 dB) và đổi mức clip LF của Q6: @20 Hz THD trên 1 % từ +24 dBu (0,33), +20 dBu (0,2), +26 dBu (0,6); @50 Hz sạch tới +26 dBu với 0,33. Bench nâng lên VERIFIED: LCR sơ cấp VTB1847 có 64 mA DC ở 20–50 Hz.
+- Lõi (lớp target-fit DSP, một tham số mỗi biến áp, AGENTS › Fit):
+  - T1: FIT điểm 20 Hz +7 dBu → 0,5 %, KIỂM điểm 20 Hz +9 dBu → 1 % (mức ở sơ cấp T1, reports/G3_T1core_20Hz_target.csv; bậc 3, UNVERIFIED; "dBM" đọc là dBu). Vùng chạm tới (spice AC, ngõ ra +27 dBu): sơ cấp T1 −2,3 dBu ở LINE/MIC ≥ 30, +7,7 ở MIC20, +17,4 ở MIC10 @20 Hz → lõi T1 chỉ nghe ra ở MIC10/20 mức cao; LINE thấp hơn điểm fit ≥ 9 dB (THEORY: với độ dốc 2 điểm JLM ≈ V³, THD ≈ 0,02 % ở +27 dBu ra; nếu thấp mức là Rayleigh thì tới 0,17 %: DSP kiểm lại bằng chính model đã fit).
+  - T2: không có điểm THD@LF của VTB1847/LO1166, chỉ cận trên: THD @50 Hz +20 dBu ra ≤ 0,07 % (reports/G3_T2core_50Hz_bound.csv, AMS 1073, bậc 3); đặc tính kiểm: H3 ≥ H2 nhẹ (SOS 1073LB). Lớp mạch đã cho 0,002 % ở điểm này → tham số lõi T2 bị chặn trên bởi cận đó; mặc định = cận trên (màu tối đa cho phép), UNVERIFIED. Lõi gapped mang 63,8 mA DC.
+- Cho DSP: Lm T2 phải nằm trong tầng class A (dòng từ hóa qua Q6), không tách thành bộ lọc sau, vì nó quyết định clip LF.
+- Bằng chứng: reports/G3_fr_LINE30.csv, reports/G3_fr_MIC40.csv, reports/ear_G3_LINE30_old.txt, reports/ear_G3_LINE30_T2lo.txt, reports/ear_G3_LINE30_T2hi.txt, reports/ear_G3_MIC40_T1C.txt, reports/ear_G3_MIC40_T2k.txt, reports/G3_thd_LINE30_20Hz.csv, reports/G3_thd_LINE30_1000Hz.csv, reports/G3_thd_T2LM_0.045_50Hz.csv, reports/G3_thd_T2LM_0.1_50Hz.csv, reports/G3_thd_T2LM_0.33_50Hz.csv, reports/G3_thd_T2LM_0.33_20Hz.csv, reports/G3_T1core_20Hz_target.csv, reports/G3_T2core_50Hz_bound.csv.
+- Kết quả: THEORY + FIT bậc 4 (không có capture máy thật). Phần tuyến tính G3 đóng; lõi chuyển sang DSP 4a với đích trên.
+- Phương án đã bỏ: Lp 180 mH (1166VT) vì vi phạm spec THD 50 Hz; Lm 20 H placeholder; mô phỏng lõi phi tuyến trong SPICE (kit: SPICE giữ biến áp tuyến tính).
+
+### MP573_R2 · Trim P1 (chiều rheostat P1B) — PASS so manual, làm tròn (netlist MP573_R2 42b27d1c, từ MP573_R1)
+
+| Ref | Cũ → mới | Pin | Lý do / nguồn |
+|---|---|---|---|
+| P1B | 1k → 1k | 1: P1B_T→—; 2: GND→—; HI: —→P1B_T; LO: —→GND; W: —→GND | R1 mô hình rheostat = x·1k, trái với chính ghi chú R1 "wiper nối đầu dưới (GND)": wiper nối LO thì điện trở là đoạn HI = (1−x)·1k. Cùng trục x với P1A (pot đôi một trục) |
+
+- Kết quả: trim LINE30 1 kHz, trục P1 từ 0→1: −10,13 … +10,26 dB quanh giữa, đơn điệu (`reports/trim_R2_LINE30_1k.csv`). Manual: ±10 dB (số làm tròn): lệch 0,13/0,26 dB ở hai đầu. R1 chỉ cho −2,26 … +2,39 dB (lệch quá cột Sửa so manual: lỗi netlist, phát hiện ở DSP 4a khi dựng bảng trim). Gap G6 (chiều CW) còn UNVERIFIED: giả định CW = x tăng = gain tăng.
+- Phương án đã bỏ: giữ R1 và đảo trục P1B trong DSP (DSP không sửa netlist; vá ở DSP làm lệch mọi tool khác).
+- Bằng chứng DSP trên MP573_R2 (chi tiết ở mục DSP 4a/4b): `reports/verify_cpp_LINE30_noload.txt`, `reports/audit4b_LINE30_1k_2x.txt`, `reports/audit4b_LINE30_15k_2x.txt`, `reports/cpu_LINE30_win.txt`, `reports/pluginval_strict10_mp573_win_2x.log`.
+- Nguồn (S0, 2026-12-10): `sources/search_log.tsv` 10 dòng đủ 8 lớp, `sources audit` PASS khi chạy ở thư mục staging có sổ đặt ở gốc (kit chỉ đọc sổ ở gốc root, không đọc docs/). S005 (onsemi 2N6488 PDF) và S007 (FPO) BLOCKED. S010: "output stage… Class A with 70mA" khớp `.op` 63,8 mA trong dung sai P2.
+- ACCEPT_SRC S002, S003: GroupDIY page images opened in the built-in browser 2026-12-10, all are avatars/emoji/dead 32x32 placeholders, no circuit data
+- ACCEPT_SRC S004: GroupDIY 10468 thread images opened in the built-in browser 2026-12-10, avatars/emoji/dead placeholders only, the measurements are in the text
+- (2026-12-10, đóng audit) Hai dòng ACCEPT_SRC trên là chấp nhận nguồn dạng text cho S002–S004: ảnh trên trang không chứa số liệu mạch, số đo T1 nằm trong text đã lưu ở `sources/ev/S002.txt`, `sources/ev/S003.txt`, `sources/ev/S004.txt`. Thang (2026-12-10): "không việc gì cần tôi cả", không cần duyệt riêng. Gate tính ACCEPT là thông báo, không phải FAIL.
+
+## Thứ tự block còn lại
+
+1. (PLAN v4.1) Thread "Chốt chain" cắt netlist MP573_X (Line, SW4 30, knob = P1); DSP phải `dk emit` lại từ MP573_X.
+2. Khi emit lại: giữ fast-path 4b (xem DSP bên dưới), OS 2x khi host < 88,2 kHz, glide P1 32 mẫu.
+
+## DSP 4a/4b (MP573_R2 42b27d1c) · sản phẩm `dsp/MP573DK` (từ MP573DK_plugin_updated.zip 2026-12-04)
+
+- Lịch sử (zip, kit 0.10, Linux): 4a emit `mp573_dk.h` (target-fit) + `mp573_circuit_dk.h` (--core off), param targetFit; 4b: tái dùng LU (null −176,6 dB), 1x 48 kHz lat 0 (null −66,2 dB), fast-path tuyến tính khi `dvNorm < 0.35` trong `gmk_dk_runtime.h` (sửa tay); CPU 2,00 %/8,79 % (nominal/+20 dBu, Linux); pluginval strictness 10 SUCCESS (`reports/pluginval_strict10_mp573.log`). Sổ zip ghi "ear 4a GHI 0,09 dB @20k": SAI, file `reports/ear_4a_LINE30.txt` ghi 0,401 dB @20 kHz (GHI), chạy lại kit 0.15.2 ra đúng 0,401.
+- Kiểm lại 2026-12-10 bằng kit 0.15.2 `audit-4b` (oracle DK 8x, `--rs 150 --load OUT_P,OUT_N=24k` = điều kiện emit; LINE30, P1 0,5, targetFit on), product = `mp573_render` build MSVC trên máy BATROC:
+  - 1x (bản zip): 1 kHz −10/0/+10/+20/+26 dBu null −111…−83 dB PASS, THD BỎ QUA (`reports/audit4b_LINE30_1k_1x.txt`, không tải: gain −0,256 dB là do thiếu `--load`; có tải −0,005 dB `reports/audit4b_LINE30_1k_1x_load.txt`); 50 Hz +20 dBu null −63,1 PASS (`reports/audit4b_LINE30_50Hz_1x.txt`). **15 kHz +20 dBu: alias thật 18 kHz −60,3 dBc** (H2 gập, `reports/spur_15k_1x_vs_2x.txt`) → 1x bị loại.
+  - Sửa (DSP, không đổi netlist): `Engine.h` OS 2x khi host < 88,2 kHz (lat 49 mẫu @48k, báo PDC). 15 kHz +20 dBu: spur tệ nhất −90,5 dBc, null −87,5 dB PASS (`reports/audit4b_LINE30_15k_2x.txt`); 1 kHz 0/+20 null −111,1/−86,2 PASS (`reports/audit4b_LINE30_1k_2x.txt`). Verdict "SỬA H7–H9" trong file 15 kHz là lỗi đo của `ear --thd` (bậc hài vượt Nyquist, xem CASE_STUDY), không phải tín hiệu: FFT không có gì trên −90 dBc.
+  - P1 (knob Gain v4.1) min/mid/max @ 0/+10 dBu: null −119/−113, −111/−101, −99/−86 dB PASS (`reports/audit4b_P1min_2x.txt`, `reports/audit4b_P1mid_2x.txt`, `reports/audit4b_P1max_2x.txt`).
+  - P1 realtime: không cấp phát (setPots dùng buffer có sẵn, đọc code). Glide cũ (bước 0,01 mỗi 256 mẫu) cho xung HF −35,4 dB so rms khi vặn 0 → +10 dB; sửa thành 0,00125 mỗi 32 mẫu (cùng tốc độ 0,27 s cả hành trình): −52,1 dB, sau glide trùng bản cố định −156 dB (`reports/glide_P1_0_to_max.txt`). Ngưỡng −50 dB là THEORY (bị che bởi đổi mức 20 dB), chưa ABX.
+  - CPU máy BATROC (MSVC, mono, 48 kHz, LINE30): 1x 2,95 %/15,1 % (nominal/+20 dBu); 2x 6,2 %/28,4 %; 15 kHz +20 dBu 2x 54,9 %. Lệch so Linux zip vì khác máy/compiler. Đo lại máy rảnh, 3 lần: 2x @48k 6,3 %/29,2–29,9 %, 96k (1x nội) 6,4 %/31,8 % (`reports/cpu_LINE30_win.txt`). +20 dBu liên tục là trường hợp xấu (Newton chạy mỗi mẫu, fast-path tắt).
+  - `dk verify-cpp` (kit 0.15.2, g++ 16.2 -Werror, LINE30, 48 kHz ×2): C++ vs DK Python null −161,7 dB, alias@15k −87,7 dBc, CPU runtime kit (không fast-path) 4306 ns/mẫu = 41 % @96k; `--oracle-spice` gain −0,140 vs −0,141 dB PASS (`reports/verify_cpp_LINE30_noload.txt`). Có `--load 24k`/`--rs 150` thì oracle ngspice vẫn ra −0,141 (bỏ qua hai cờ này) → FAIL giả 0,25 dB (`reports/verify_cpp_LINE30.txt`, `reports/verify_cpp_LINE30_rs0.txt`): lỗi kit.
+  - VST3 bản 2x (MSVC, JUCE C:\JUCE) + pluginval (Tracktion, Windows) `--strictness-level 10 --validate-in-process --skip-gui-tests`: SUCCESS (`reports/pluginval_strict10_mp573_win_2x.log`).
+  - `gmk check` với `dsp:` = FAIL STALE (header kit 0.10 không có stamp `// gmk dk inputs`): đóng khi emit lại từ MP573_X. Kit runtime 0.15.2 KHÔNG có fast-path → emit lại sẽ xóa tối ưu 4b nếu không port lại.
+
+- **2026-12-10 · X r3 (cloud, kit 0.15.2) · offset −0,25 dB + fast-path lõi.**
+  - Offset −0,25 dB product/oracle (audit-4b X r2) = lệnh audit thiếu điều kiện emit. `dk thd` 1 kHz 0 dBu: không tải −0,138 dB, `--rs 150 --load OUT_P,OUT_N=24k` −0,390 dB; product −0,389. audit-4b 50 Hz +20 có tải: gain −0,000 dB (không tải −0,251) (`x/r3/evidence/audit4b_50_load_vs_noload.txt`). `audit-4b -h` không liệt kê `--load/--rs` dù nhận: lỗi tài liệu kit. Không phải lỗi DSP.
+  - **Lỗi thật (DSP, không đổi netlist):** fast-path port tay (dvNorm < 0,35, lõi chia LS) tuyến tính hóa luôn lõi T1/T2 → mất H2 lõi LF: runtime kit 20 Hz +4 dBu H2 −55,6 dBc, fast-path −170; null program bass +4 dBu RMS −53 dB, 30 Hz +14 dBu −54 dB. Audit trước chỉ có 1 kHz + 50 Hz +20 (ở đó Newton chạy) nên lọt. Negative control: audit-4b r2 30 Hz +14 dBu = FAIL SỬA (null −49,8, H2 −57,2/−89,1) (`audit4b_r2neg_30.txt`). Lỗi này cũng có trong MP573DK độc lập (cùng runtime).
+  - Sửa r3b (`gmk_dk_runtime.h` 9d37f681): trong fast-path lõi giải chính xác (Newton ncore×ncore trên cổng lõi, BJT tuyến tính quanh DC; v = vLin − M x, M = (I+Km Ji0)^-1 Km[:,lõi]); guard chỉ còn mối nối BJT. Phương án loại: siết guard lõi 0,05 LS (đúng, null −72 dB program, nhưng CPU X 48k gain+10 22 → 54 %, 96k 63 → 149 %).
+  - audit-4b r3b (oracle DK 8x, có tải, P1 0,5, product 96 kHz): 1 kHz −10/0/10/20/26 dBu null −119,1/−115,3/−105,4/−89,5/−96,6; 20 Hz 4/10/20 −100,5/−94,9/−91,5; 30 Hz 4/14 −107,1/−97,6; 15 kHz 14/20 −107,8/−89,7; 50 Hz 4/16/20/26 −114,1/−101,1/−99,3/−102,6 (r2: 50 Hz +20 −59,9 thô). Gain ≤ 0,001 dB, THD mọi bậc BỎ QUA. So runtime kit (`nt` sine + program): LF −94…−108 dB, program −6/+4/+10/+16 dBu −100,8/−90,7/−79,8/−76,0 dB, 0 Newton fail.
+  - CPU (ns/mẫu @96k mono, Xeon cloud): nominal 1 kHz 517 (r2 371, kit 3593); program +4 dBu 562 (r2 363, kit 4837). X stereo 48k nominal 22,8 % (r2 17,8 %).
+  - Ghi chú đích: lõi target-fit cho H2 −43,6 dBc @20 Hz +20 dBu (oracle DK), khác SPICE G3 −79 dBc (deck SPICE không có lõi bão hòa). PLAN v4.1 "20 Hz H2 −79 dBc @+20" là số SPICE không lõi; màu LF thực trong X đến từ lõi T1/T2 UNVERIFIED (T2 chỉ chặn trên 0,07 % @50 Hz +20).
+
+## Trả lại từ DSP
+
+- 2026-12-04 · DSP 4a (bảng trim) · trim R1 chỉ ±2,4 dB so manual ±10 dB → HW sửa chiều P1B, lock MP573_R2 (đóng).
+
+- 2026-12-10 · Q6 2N6488: card PROXY Cordell thay bằng fit datasheet onsemi 2N6487/D Rev.16 (S013, chéo S014; Fig.8/10 số hóa tay spice/2N6488_onsemi_fig8_fig10.csv, UNVERIFIED plot-read), bỏ 2N6488_ALT; P2 trim lại 0,11287 (3,000 V R47). Đổi card dưới ngưỡng tai mọi bài (gain ≤ 0,009 dB, clip LINE60 trùng): 
+eports/q6_card_swap.txt. DSP emit từ MP573_X phải dùng P2=0.11287.

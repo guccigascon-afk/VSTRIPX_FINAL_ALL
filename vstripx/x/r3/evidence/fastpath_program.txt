@@ -1,0 +1,3 @@
+program RMS -6 dBu: kit 4548.7ns | fp_0.35 358.3ns null -63.0 | fc_0.1 361.9ns null -63.0 | fc_0.05 374.8ns null -65.2
+program RMS 4 dBu: kit 4823.2ns | fp_0.35 361.2ns null -53.2 | fc_0.1 453.9ns null -59.4 | fc_0.05 943.2ns null -72.1
+program RMS 10 dBu: kit 4958.4ns | fp_0.35 403.3ns null -49.3 | fc_0.1 953.6ns null -66.0 | fc_0.05 2456.0ns null -77.7

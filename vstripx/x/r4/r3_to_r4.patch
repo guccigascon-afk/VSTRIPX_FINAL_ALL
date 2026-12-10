@@ -1,0 +1,348 @@
+diff -ru -x tests -x docs -x evidence src/vsx/CMakeLists.txt pkg/vsx/CMakeLists.txt
+--- src/vsx/CMakeLists.txt	2026-12-09 22:40:27.000000000 +0000
++++ pkg/vsx/CMakeLists.txt	2026-12-10 11:42:28.934775678 +0000
+@@ -3,6 +3,9 @@
+ option(VDL_BUILD_PLUGIN "Build the JUCE VST3" ON)
+ set(VDL_JUCE_DIR "" CACHE PATH "Local JUCE source directory (JUCE 8.0.12 used for TGL Levels 1.3.3)")
+ include(CTest)
++if(MSVC)
++    add_compile_definitions(_USE_MATH_DEFINES)   # M_PI etc. (as the PC build dir)
++endif()
+ 
+ if(BUILD_TESTING)
+     add_executable(native_check tests/native_check.cpp)
+diff -ru -x tests -x docs -x evidence src/vsx/source/Params.h pkg/vsx/source/Params.h
+--- src/vsx/source/Params.h	2026-12-09 22:39:54.000000000 +0000
++++ pkg/vsx/source/Params.h	2026-12-10 11:42:28.933952325 +0000
+@@ -3,22 +3,22 @@
+ #pragma once
+ 
+ namespace vtrc {
+-enum Param { gain, compression, timing, scFilter, drive, output, parameterCount };
++enum Param { gain, compression, timing, scFilter, drive, output, byMp573, byLa502, byMu524, byTs500, byDriver, parameterCount };   // r4: per-block bypass appended (Thang 2026-12-10)
+ 
+ enum Timing { timingFast, timingSlow, timingAuto };
+-enum ScFilter { scStock, scHpf90, scHpf90Emph6k };   // plan v4.1 S2: Stock 235 / 90 / 90+6k
++enum ScFilter { scStock, scHpf90, scHpf90Emph6k, scOff };   // plan v4.1 S2: Stock 235 / 90 / 90+6k; r4: Off = flat (MU524 HPF released, no HPF/bell)
+ 
+-inline constexpr const char* kId[parameterCount] = {"gain", "compression", "timing", "scFilter", "drive", "output"};
+-inline constexpr const char* kName[parameterCount] = {"Gain", "Compress", "Auto/Fast/Slow", "Side-chain", "TS500 Drive", "Output"};
+-inline constexpr float kMin[parameterCount] = {-10, 0, 0, 0, 0, -24};
+-inline constexpr float kMax[parameterCount] = {10, 100, 2, 2, 10, 12};
++inline constexpr const char* kId[parameterCount] = {"gain", "compression", "timing", "scFilter", "drive", "output", "byMp573", "byLa502", "byMu524", "byTs500", "byDriver"};
++inline constexpr const char* kName[parameterCount] = {"Gain", "Compress", "Auto/Fast/Slow", "Side-chain", "TS500 Drive", "Output", "Bypass MP573", "Bypass LA502", "Bypass MU524", "Bypass TS500", "Bypass Output driver"};
++inline constexpr float kMin[parameterCount] = {-10, 0, 0, 0, 0, -24, 0, 0, 0, 0, 0};
++inline constexpr float kMax[parameterCount] = {10, 100, 2, 3, 10, 12, 1, 1, 1, 1, 1};
+ // Calibrated default: -18 dBFS in -> 0 VU at PREAMP and OUTPUT -> -18 dBFS out (verify_x.py cal). TS500 Drive = P1
+ // rotation 0..10, centre 5 = 0 dB (VDLTS500 outNorm); no loudness compensation (kReferenceGainDb = 0), OUTPUT is the trim.
+-inline constexpr float kDefault[parameterCount] = {0, 0, 2, 0, 5, 0};
+-inline constexpr float kStep[parameterCount] = {0.1f, 0.1f, 1, 1, 0.01f, 0.1f};
++inline constexpr float kDefault[parameterCount] = {0, 0, 2, 0, 5, 0, 0, 0, 0, 0, 0};
++inline constexpr float kStep[parameterCount] = {0.1f, 0.1f, 1, 1, 0.01f, 0.1f, 1, 1, 1, 1, 1};
+ 
+ inline constexpr const char* kTimingNames[] = {"Fast", "Slow", "Auto"};
+-inline constexpr const char* kScNames[] = {"Stock 235 Hz", "HPF 90 Hz", "HPF 90 Hz + 6 kHz"};
++inline constexpr const char* kScNames[] = {"Stock 235 Hz", "HPF 90 Hz", "HPF 90 Hz + 6 kHz", "Off"};
+ 
+ // Fixed (LOCK): MP573 LINE, SW4 30, phase 0; opto + vari tube in; stereo link on; OUTPUT driver in;
+ // TS500 (VDLTS500 0.1.6) 15 ips, Sat ~ (Mid), Bias/EQ ~, OUTPUT P2 0 dB, POST (after the comp feedback tap).
+diff -ru -x tests -x docs -x evidence src/vsx/source/PluginProcessor.cpp pkg/vsx/source/PluginProcessor.cpp
+--- src/vsx/source/PluginProcessor.cpp	2026-12-09 22:07:12.000000000 +0000
++++ pkg/vsx/source/PluginProcessor.cpp	2026-12-10 11:42:28.934014842 +0000
+@@ -18,9 +18,12 @@
+                                                                         static_cast<int>(kDefault[i])));
+                 break;
+             case scFilter:
+-                result.add(std::make_unique<juce::AudioParameterChoice>(id(i), kName[i], names(kScNames, 3),
++                result.add(std::make_unique<juce::AudioParameterChoice>(id(i), kName[i], names(kScNames, 4),
+                                                                         static_cast<int>(kDefault[i])));
+                 break;
++            case byMp573: case byLa502: case byMu524: case byTs500: case byDriver:
++                result.add(std::make_unique<juce::AudioParameterBool>(id(i), kName[i], false));
++                break;
+             default: {
+                 const char* label = i == compression ? "%" : i == drive ? "" : "dB";
+                 result.add(std::make_unique<juce::AudioParameterFloat>(id(i), kName[i],
+diff -ru -x tests -x docs -x evidence src/vsx/source/Strip.h pkg/vsx/source/Strip.h
+--- src/vsx/source/Strip.h	2026-12-09 22:39:54.000000000 +0000
++++ pkg/vsx/source/Strip.h	2026-12-10 11:42:28.933727051 +0000
+@@ -62,6 +62,9 @@
+     std::array<float, 128> dry{};
+     static_assert(kLatency < 128);
+     double preampOut = 0, trimX = 0.5, wHpf = 0, wEmph = 0;
++    double wPre = 0, wTape = 0, wDrv = 0;   // r4 bypass weights 0..1 (1 = block bypassed), faded by Engine
++    bool preIdle = false;                  // MP573 not running (fully bypassed): states frozen, reset to DC on re-entry
++    double tapeD1 = 0, tapeD2 = 0;         // bypass path of TS500: same 2-sample (4x) latency as the block
+     vsx::DynTargets settings;
+     double outputGain = 1, inverseOutputGain = 1;
+     double compOut = 0;
+@@ -82,7 +85,8 @@
+         upA.reset(); upB.reset(); downB.reset(); downA.reset();
+         use4 = rate < kTwoXFrom;
+         const double inner = rate * (use4 ? 4 : 2);
+-        preamp.prepare(rate * 2, trimDb);
++        // MP573 internal rate >= 88.2 kHz (alias gate 15 kHz +20 dBu, DECISIONS_MP573): 2x host below, 1x host from 88.2 kHz.
++        preamp.prepare(use4 ? rate * 2 : rate, trimDb);
+         trimX = preamp.xApplied;
+         sc.prepare(inner);
+         dynamics.prepare(inner, use4);
+@@ -108,7 +112,14 @@
+ #ifdef VSX_ABLATE_PREAMP   // test build only (alias identity gate): MP573 removed
+         preampOut = x * kVfs;
+ #else
+-        preampOut = kMp573LineUp * preamp.process(x * kVfs, trimX);
++        if (wPre >= 1.0) {
++            preIdle = true;                        // fully bypassed: skip the Newton solver (CPU), keep the signal path
++            preampOut = x * kVfs;
++        } else {
++            if (preIdle) { preamp.model.resetToDC(); preIdle = false; }   // re-entry inside the fade, from the DC point
++            const double wet = kMp573LineUp * preamp.process(x * kVfs, trimX);
++            preampOut = wet + wPre * (x * kVfs - wet);
++        }
+ #endif
+         return preampOut / kVfs;
+     }
+@@ -134,7 +145,10 @@
+ #ifdef VSX_ABLATE_TAPE   // test build only (alias gate): TS500 removed, chain transport kept
+         return x;
+ #else
+-        return kTapeLineUp * tape.process(static_cast<float>(x), tapeDrive, kMw, kBw, kLw);
++        const double wet = kTapeLineUp * tape.process(static_cast<float>(x), tapeDrive, kMw, kBw, kLw);
++        const double dry = tapeD2;                // TS500 latency = 2 samples at its rate (RawBlocks.h)
++        tapeD2 = tapeD1; tapeD1 = x;
++        return wet + wTape * (dry - wet);
+ #endif
+     }
+     float drive2x(double fs) noexcept {
+@@ -143,15 +157,20 @@
+ #ifdef VSX_ABLATE_DRIVER   // test build only (alias gate): output driver removed
+         (void)b; return static_cast<float>(fs);
+ #else
+-        return static_cast<float>(outputDriver.process(b * outputGain) * inverseOutputGain / kVfs);
++        const double wet = outputDriver.process(b * outputGain) * inverseOutputGain / kVfs;
++        return static_cast<float>(wet + wDrv * (fs - wet));
+ #endif
+     }
+ 
+     void upsamplePreamp2x(float input, float (&inner)[4]) noexcept {
+-        float a, b;
+-        upA.process(input, a, b);
+-        const float pa = static_cast<float>(stage(a));
+-        const float pb = static_cast<float>(stage(b));
++        float a, b, pa, pb;
++        if (use4) {   // host < 88.2 kHz: MP573 at 2x host, between the A halfbands
++            upA.process(input, a, b);
++            pa = static_cast<float>(stage(a));
++            pb = static_cast<float>(stage(b));
++        } else {      // host >= 88.2 kHz: MP573 at host rate (already >= 88.2 kHz), then A up to the 2x comp rate
++            upA.process(static_cast<float>(stage(input)), pa, pb);
++        }
+         if (use4) {
+             upB.process(pa, inner[0], inner[1]);
+             upB.process(pb, inner[2], inner[3]);
+@@ -186,7 +205,7 @@
+     bool tapeBankReady = false;
+     std::array<Voice, 2> voices;
+     vdl::Smooth1 sDrive, sAmount, sFast, sSlow, sOutput;
+-    vdl::Fade fHpf, fEmph, fBypass;
++    vdl::Fade fHpf, fEmph, fStock, fBypass, fPre, fOpto, fVari, fTape, fDrv;
+     std::array<Vu, 2> preampVu, outputVu;
+     double rate = 48000;
+     float lastOutDb = 1e9f, lastTrimDb = 1e9f, lastDriveDb = 1e9f, out = 1, driveGain = 1;
+@@ -210,8 +229,10 @@
+         sFast.setTime(5, rate);
+         sSlow.setTime(5, rate);
+         fHpf.setTime(kRouteFadeMs, rate);
++        fStock.setTime(kRouteFadeMs, rate);
+         fEmph.setTime(kRouteFadeMs, rate);
+         fBypass.setTime(vdl::kBypassFadeMs, rate);
++        for (auto* f : {&fPre, &fOpto, &fVari, &fTape, &fDrv}) f->setTime(kRouteFadeMs, rate);
+         for (auto* m : {&preampVu, &outputVu})
+             for (auto& vu : *m) vu.prepare(rate);
+         lastOutDb = 1e9f;
+@@ -236,22 +257,27 @@
+         const int mode = choice(timing), scPos = choice(scFilter);
+         const float tAmount = p[compression] * 0.01f;
+         const float tFast = mode == timingFast ? 1.0f : 0.0f, tSlow = mode == timingSlow ? 1.0f : 0.0f;
+-        const float tHpf = scPos != scStock ? 1.0f : 0.0f, tEmph = scPos == scHpf90Emph6k ? 1.0f : 0.0f;
++        const float tHpf = (scPos == scHpf90 || scPos == scHpf90Emph6k) ? 1.0f : 0.0f, tEmph = scPos == scHpf90Emph6k ? 1.0f : 0.0f;
++        const float tStock = scPos == scStock ? 1.0f : 0.0f;   // r4: Off = neither stock HPF nor ours
++        const float tPre = p[byMp573] >= 0.5f ? 1.0f : 0.0f, tOpto = p[byLa502] >= 0.5f ? 1.0f : 0.0f, tVari = p[byMu524] >= 0.5f ? 1.0f : 0.0f;
++        const float tTape = p[byTs500] >= 0.5f ? 1.0f : 0.0f, tDrv = p[byDriver] >= 0.5f ? 1.0f : 0.0f;
+         const float tOut = p[output], tBypass = bypassOn ? 1.0f : 0.0f;
+         const float tDrive = static_cast<float>(vdl::ts500::driveDbFromPosition(p[drive] * 0.1));   // P1 rotation -> dB
+         if (p[gain] != lastTrimDb) { lastTrimDb = p[gain]; trimX = mp573trim::fractionForDb(p[gain]); }   // pot glides in Mp573Line
+         if (first) {
+             sAmount.snap(tAmount); sFast.snap(tFast); sSlow.snap(tSlow); sOutput.snap(tOut); sDrive.snap(tDrive);
+-            fHpf.pos = tHpf; fEmph.pos = tEmph; fBypass.pos = tBypass;
++            fHpf.pos = tHpf; fEmph.pos = tEmph; fBypass.pos = tBypass; fStock.pos = tStock;
++            fPre.pos = tPre; fOpto.pos = tOpto; fVari.pos = tVari; fTape.pos = tTape; fDrv.pos = tDrv;
+             first = false;
+         }
+         const double link = channels == 2 ? kFixedLink : 0.0;
+ 
+         for (int i = 0; i < samples; ++i) {
+             const double fw = sFast.next(tFast), sw = sSlow.next(tSlow);
+-            const vsx::DynTargets settings{sAmount.next(tAmount), kFixedOpto, kFixedVari,
++            const double wPre = fPre.next(tPre), wTape = fTape.next(tTape), wDrv = fDrv.next(tDrv);
++            const vsx::DynTargets settings{sAmount.next(tAmount), kFixedOpto * (1.0 - fOpto.next(tOpto)), kFixedVari * (1.0 - fVari.next(tVari)),
+                                            fw, sw, std::max(0.0, 1.0 - fw - sw)};
+-            const double wHpf = fHpf.next(tHpf), wEmph = fEmph.next(tEmph);
++            const double wHpf = fHpf.next(tHpf), wEmph = fEmph.next(tEmph), wStock = fStock.next(tStock);
+             if (const float o = sOutput.next(tOut); o != lastOutDb) { lastOutDb = o; out = vdl::dbToGain(o); inverseOut = 1. / out; }
+             const float bp = fBypass.next(tBypass);
+             if (const float dd = sDrive.next(tDrive); dd != lastDriveDb) { lastDriveDb = dd; driveGain = vdl::dbToGain(dd); }
+@@ -260,7 +286,8 @@
+             for (int c = 0; c < channels; ++c) {
+                 auto& v = voices[c];
+                 v.trimX = trimX; v.settings = settings; v.wHpf = wHpf; v.wEmph = wEmph;
+-                v.dynamics.stockWeight = 1.0 - wHpf;   // Stock = MU524 HPF in; 90 / 90+6k = HPF released + G2
++                v.dynamics.stockWeight = wStock;   // Stock = MU524 HPF in; 90 / 90+6k / Off = HPF released (+ G2 for 90 / 90+6k)
++                v.wPre = wPre; v.wTape = wTape; v.wDrv = wDrv;
+                 v.outputGain = out; v.inverseOutputGain = inverseOut;
+                 v.tapeDrive = driveGain;
+                 inputSample[c] = sanitize(data[c][i]);
+diff -ru -x tests -x docs -x evidence src/vsx/source/mp573/gmk_dk_runtime.h pkg/vsx/source/mp573/gmk_dk_runtime.h
+--- src/vsx/source/mp573/gmk_dk_runtime.h	2026-12-10 06:40:13.000000000 +0000
++++ pkg/vsx/source/mp573/gmk_dk_runtime.h	2026-12-10 11:42:28.934433292 +0000
+@@ -103,6 +103,7 @@
+         pot.assign(std::max(cfg.npotgroups, 1), 0.5);                       // potx == nullptr: the positions the config was emitted with
+         for (int g = 0; g < cfg.npotgroups; ++g) pot[g] = potx ? potx[g] : (size_t(g) < cfg.pot0.size() ? cfg.pot0[g] : 0.5);
+         fs = sampleRate;
++        smwReserve();                                                          // r4: all SMW storage here, none on the audio thread
+         dcok = dc(); dcStale = false;
+     }
+ 
+@@ -111,7 +112,17 @@
+     void resetToDC() { if (dcStale) { dcok = dc(); dcStale = false; return; } s = sdc; v = vdc; vprev = vdc; dev = devdc; luValid = false; }
+ 
+     // pot change: matrices only; states stay (the circuit settles to the new bias itself, as the hardware does)
+-    void setPots(const double* potx) { for (int g = 0; g < c->npotgroups; ++g) pot[g] = potx[g]; rebuild(2 * fs); buildLinear(); luValid = false; dcStale = true; }
++    // r4: a pot move is a rank-<=npots change of A (conductance stamps), so X, Pu..SN follow from the last full rebuild by a
++    // Sherman-Morrison-Woodbury update (exact; ~10k cycles instead of ~900k). Full rebuild (new reference) when the shaft is
++    // more than kSmwSpan away from the reference or the update is ill-conditioned.
++    static constexpr double kSmwSpan = 0.25;
++    void setPots(const double* potx) {
++        for (int g = 0; g < c->npotgroups; ++g) pot[g] = potx[g];
++        bool near = smwReady;
++        for (int g = 0; near && g < c->npotgroups; ++g) near = std::fabs(pot[g] - potRef[g]) <= kSmwSpan;
++        if (!(near && smwUpdate())) rebuild(2 * fs);
++        buildLinear(); luValid = false; dcStale = true;
++    }
+ 
+     // Small-signal gain |H(e^jw)| at f (Hz) of the recursion linearised at the last DC operating point
+     // (device Jacobians at vdc of prepare()/resetToDC(), current pots; a bias pot moved since then is seen after resetToDC()). Same discretisation as process(): the level-free reference for
+@@ -303,6 +314,95 @@
+             for (int j = 0; j < ns; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + j); SU[a * ns + j] = acc - (a == j ? 1.0 : 0.0); }
+             for (int j = 0; j < nv; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + ns + j); SN[a * nv + j] = acc; }
+         }
++        makeSmwRef();
++    }
++
++    // ---- r4 pot-move update (see setPots) ----
++    bool smwReady = false;
++    int npe = 0;
++    std::vector<double> rhsS, zS;
++    void smwReserve() {   // prepare(): fixes every size used by makeSmwRef()/smwUpdate()
++        const int m = (int)c->pots.size();
++        potRef.assign(std::max(c->npotgroups, 1), 0.0); gRef.assign(std::max(m, 1), 0.0);
++        Wm.assign((size_t)M * std::max(m, 1), 0.0); Zm = Wm; rhsS.assign(M, 0.0); zS.assign(M, 0.0);
++        WtZ.assign((size_t)std::max(m, 1) * std::max(m, 1), 0.0); WtX0.assign((size_t)std::max(m, 1) * nr, 0.0);
++        LZp.assign((size_t)nv * std::max(m, 1), 0.0); LZd.assign(std::max(m, 1), 0.0); LZs.assign((size_t)ns * std::max(m, 1), 0.0);
++        Pu0 = Pu; Pdc0 = Pdc; PU0 = PU; Km0 = Km; DU0 = DU; DN0 = DN; Su0 = Su; Sdc0 = Sdc; SU0 = SU; SN0 = SN;
++        Ysm.assign((size_t)std::max(m, 1) * nr, 0.0); Ssm.assign((size_t)std::max(m, 1) * std::max(m, 1), 0.0);
++    }
++    std::vector<double> potRef, gRef, Wm, Zm, WtZ, WtX0, LZp, LZd, LZs, Pu0, Pdc0, PU0, Km0, DU0, DN0, Su0, Sdc0, SU0, SN0, Ysm, Ssm, tmpv;
++    double Du0 = 0, Ddc0 = 0;
++    static double potG(const Pot& p, double x) { return 1.0 / std::max(p.tot * (p.hi ? 1 - x : x), 1e-3); }
++    void solveRhs(const double* rhs, double* out) {   // A (equilibrated LU from the last factorSolve) \ rhs, same steps as factorSolve's column loop
++        for (int i = 0; i < M; ++i) out[i] = rhs[piv[i]] * eqr[piv[i]];
++        for (int i = 0; i < M; ++i) { double acc = out[i]; for (int j = 0; j < i; ++j) acc -= A[i * M + j] * out[j]; out[i] = acc; }
++        for (int i = M - 1; i >= 0; --i) { double acc = out[i]; for (int j = i + 1; j < M; ++j) acc -= A[i * M + j] * out[j]; out[i] = acc / A[i * M + i]; }
++        for (int i = 0; i < M; ++i) out[i] *= eqc[i];
++    }
++    void makeSmwRef() {
++        npe = (int)c->pots.size();
++        smwReady = false;
++        if (npe == 0 || npe > 8) return;
++        const int m = npe;
++        potRef.assign(c->npotgroups, 0.0); for (int g = 0; g < c->npotgroups; ++g) potRef[g] = pot[g];
++        gRef.assign(m, 0.0); Wm.assign((size_t)M * m, 0.0); Zm.assign((size_t)M * m, 0.0);
++        std::vector<double>& rhs = rhsS; std::vector<double>& z = zS;
++        for (int k = 0; k < m; ++k) {
++            const Pot& p = c->pots[k]; gRef[k] = potG(p, pot[p.group]);
++            std::fill(rhs.begin(), rhs.end(), 0.0);
++            if (p.a >= 0) rhs[p.a] += 1.0;
++            if (p.b >= 0) rhs[p.b] -= 1.0;
++            for (int i = 0; i < M; ++i) Wm[(size_t)i * m + k] = rhs[i];
++            solveRhs(rhs.data(), z.data());
++            for (int i = 0; i < M; ++i) Zm[(size_t)i * m + k] = z[i];
++        }
++        WtZ.assign((size_t)m * m, 0.0); WtX0.assign((size_t)m * nr, 0.0);
++        for (int a = 0; a < m; ++a) {
++            for (int k = 0; k < m; ++k) { double acc = 0; for (int i = 0; i < M; ++i) acc += Wm[(size_t)i * m + a] * Zm[(size_t)i * m + k]; WtZ[a * m + k] = acc; }
++            for (int col = 0; col < nr; ++col) { double acc = 0; for (int i = 0; i < M; ++i) acc += Wm[(size_t)i * m + a] * X[i * nr + col]; WtX0[a * nr + col] = acc; }
++        }
++        LZp.assign((size_t)nv * m, 0.0); LZd.assign(m, 0.0); LZs.assign((size_t)ns * m, 0.0);
++        for (int k = 0; k < m; ++k) {
++            for (int q = 0; q < nv; ++q) { double acc = 0; for (int i = 0; i < M; ++i) acc += NvM[q * M + i] * Zm[(size_t)i * m + k]; LZp[q * m + k] = acc; }
++            { double acc = 0; for (int i = 0; i < M; ++i) acc += dd[i] * Zm[(size_t)i * m + k]; LZd[k] = acc; }
++            for (int a = 0; a < ns; ++a) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Zm[(size_t)i * m + k]; LZs[a * m + k] = acc; }
++        }
++        Pu0 = Pu; Pdc0 = Pdc; PU0 = PU; Km0 = Km; DU0 = DU; DN0 = DN; Su0 = Su; Sdc0 = Sdc; SU0 = SU; SN0 = SN; Du0 = Du; Ddc0 = Ddc;
++        Ysm.assign((size_t)m * nr, 0.0); Ssm.assign((size_t)m * m, 0.0);
++        smwReady = true;
++    }
++    bool smwUpdate() {
++        const int m = npe;
++        double D[8];
++        for (int k = 0; k < m; ++k) { const Pot& p = c->pots[k]; D[k] = potG(p, pot[p.group]) - gRef[k]; }
++        // S Y = D WtX0, S = I + D WtZ  (Gauss, partial pivoting; m <= 8)
++        for (int a = 0; a < m; ++a) for (int k = 0; k < m; ++k) Ssm[a * m + k] = (a == k ? 1.0 : 0.0) + D[a] * WtZ[a * m + k];
++        for (int a = 0; a < m; ++a) for (int col = 0; col < nr; ++col) Ysm[a * nr + col] = D[a] * WtX0[a * nr + col];
++        for (int k = 0; k < m; ++k) {
++            int pv = k; for (int i = k + 1; i < m; ++i) if (std::fabs(Ssm[i * m + k]) > std::fabs(Ssm[pv * m + k])) pv = i;
++            if (std::fabs(Ssm[pv * m + k]) < 1e-9) return false;   // ill-conditioned: full rebuild
++            if (pv != k) { for (int j = 0; j < m; ++j) std::swap(Ssm[k * m + j], Ssm[pv * m + j]); for (int col = 0; col < nr; ++col) std::swap(Ysm[k * nr + col], Ysm[pv * nr + col]); }
++            for (int i = k + 1; i < m; ++i) { const double f = Ssm[i * m + k] / Ssm[k * m + k]; for (int j = k; j < m; ++j) Ssm[i * m + j] -= f * Ssm[k * m + j]; for (int col = 0; col < nr; ++col) Ysm[i * nr + col] -= f * Ysm[k * nr + col]; }
++        }
++        for (int i = m - 1; i >= 0; --i) for (int col = 0; col < nr; ++col) { double acc = Ysm[i * nr + col]; for (int j = i + 1; j < m; ++j) acc -= Ssm[i * m + j] * Ysm[j * nr + col]; Ysm[i * nr + col] = acc / Ssm[i * m + i]; }
++        const double* Y = Ysm.data();
++        auto upd = [&](const double* lz, int col) { double a = 0; for (int k = 0; k < m; ++k) a += lz[k] * Y[k * nr + col]; return a; };
++        for (int q = 0; q < nv; ++q) {
++            const double* lz = &LZp[q * m];
++            Pu[q] = Pu0[q] - upd(lz, 0); Pdc[q] = Pdc0[q] - upd(lz, 1);
++            for (int j = 0; j < ns; ++j) PU[q * ns + j] = PU0[q * ns + j] - upd(lz, 2 + j);
++            for (int j = 0; j < nv; ++j) Km[q * nv + j] = Km0[q * nv + j] - upd(lz, 2 + ns + j);
++        }
++        Du = Du0 - upd(LZd.data(), 0); Ddc = Ddc0 - upd(LZd.data(), 1);
++        for (int j = 0; j < ns; ++j) DU[j] = DU0[j] - upd(LZd.data(), 2 + j);
++        for (int j = 0; j < nv; ++j) DN[j] = DN0[j] - upd(LZd.data(), 2 + ns + j);
++        for (int a = 0; a < ns; ++a) {
++            const double* lz = &LZs[a * m];
++            Su[a] = Su0[a] - upd(lz, 0); Sdc[a] = Sdc0[a] - upd(lz, 1);
++            for (int j = 0; j < ns; ++j) SU[a * ns + j] = SU0[a * ns + j] - upd(lz, 2 + j);
++            for (int j = 0; j < nv; ++j) SN[a * nv + j] = SN0[a * nv + j] - upd(lz, 2 + ns + j);
++        }
++        return true;
+     }
+ 
+     void eval(const double* vv, double* i, double* Jo) {
+@@ -672,7 +772,7 @@
+     bool newton(const double* p, int maxiter, double tol, bool damped = false) {
+         double prev = 1e300;
+         for (int it = 1; it <= maxiter; ++it) {
+-            const bool needJ = it == 1 || !luValid || damped;
++            const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
+             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
+             double rmax = 0; bool finite = true;
+             for (int q = 0; q < nv; ++q) {
+@@ -698,7 +798,7 @@
+             for (int q = 0; q < nv; ++q) { fin2 &= std::isfinite(vn[q]); dmax = std::max(dmax, std::fabs(vn[q] - v[q])); }
+             if (!fin2) { ++samples; iters += it; ++fails; return false; }
+             std::swap(v, vn);
+-            if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
++            if (dmax < tol && rmax < 1e-7) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
+             if (clamped || dmax > 0.25 * prev) luValid = false;
+             prev = dmax;
+         }

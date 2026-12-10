@@ -1,0 +1,19 @@
+# same_files r3 src (VDLVStripX_0_1_0r3_src.zip 90ab95fd) 2026-12-10 handoff thread, cloud
+# TGL = pc_mirror/work/TGL_Levels_1.3.3.zip (4be897f9, staged from BATROC), TS500 = gearmodkit_0.15.3_full.zip VDLTS500_0_1_6, MP573 = x/r3/MP573X
+OK  Transport.h 0342bbd1
+OK  io/OutputConstants.h b9eb5888
+OK  preamp/Simd2.h 2c852a35
+OK  dynamics/La502.h 03f3fb96
+OK  dynamics/R3Timing.h f1800d34
+OK  dynamics/Mu524Circuit.h 8fdcecca
+OK  dynamics/VtrcLa502Constants.h 4db81ecf
+OK  dynamics/VtrcMu524Constants.h 67ed6565
+OK  dynamics/VtrcRackConstants.h 2dfdb358
+OK  ts500/ModelData.h 9d6166dd
+OK  ts500/Ts500Circuit.h 032fcc56
+OK  ts500/CubicAdaa.h 1814a790
+OK  ts500/RawBlocks.h 8f3713d1
+OK  mp573/gmk_dk_runtime.h 9d37f681 | mp573_dk.h fac5c508 | mp573_trim.h 156f821e (sha compare, script aborted at missing MU524 before reaching these)
+OK  io/OutputDriver.h (same rule as script: only include line differs)
+NOT RUN: mu524/Mu524Net.h, mu524/CompModel.h (VDLMU524_Hardware 1.2.1 not on cloud, not in the PC V STRIP folder)
+RESULT: 17/19 OK, 0 DIFF, 2 NOT RUN

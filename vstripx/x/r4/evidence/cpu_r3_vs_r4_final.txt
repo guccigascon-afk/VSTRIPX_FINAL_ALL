@@ -1,0 +1,22 @@
+# r3 vs r4 CPU (cloud Xeon 2.3 GHz, g++ -O2, % of one core, stereo). jitter ~ +-10 %
+44100 [] r3 19.489 r4 21.022
+48000 [] r3 28.191 r4 24.647
+96000 [] r3 41.712 r4 30.742
+44100 [gain=10 level=5] r3 41.721 r4 34.637
+48000 [gain=10 level=5] r3 49.011 r4 36.259
+96000 [gain=10 level=5] r3 71.037 r4 44.568
+44100 [gain=10 level=10] r3 65.048 r4 56.578
+48000 [gain=10 level=10] r3 67.682 r4 68.478
+96000 [gain=10 level=10] r3 133.602 r4 73.899
+# kick drum program, per-block (512) load, Gain 10, Out 11.5, comp 0.7, Auto, SC 90+6k; first 8 blocks skipped; includes the glide from default gain
+r3 rate 44100 peak -12 dBFS block 512: mean 25.1% p99 43.9% max 252.9%
+r4 rate 44100 peak -12 dBFS block 512: mean 23.9% p99 43.7% max 59.2%
+r3 rate 44100 peak -3 dBFS block 512: mean 36.6% p99 90.0% max 283.8%
+r4 rate 44100 peak -3 dBFS block 512: mean 35.0% p99 78.8% max 103.0%
+r3 rate 44100 peak 0 dBFS block 512: mean 45.4% p99 112.1% max 306.7%
+r4 rate 44100 peak 0 dBFS block 512: mean 41.5% p99 84.9% max 143.9%
+# steady (glide over)
+r3 rate 44100 peak -6 dBFS block 512: mean 33.1% p99 88.8% max 97.3%
+r4 rate 44100 peak -6 dBFS block 512: mean 30.7% p99 62.3% max 80.5%
+r3 rate 44100 peak 0 dBFS block 512: mean 52.3% p99 120.0% max 125.8%
+r4 rate 44100 peak 0 dBFS block 512: mean 44.3% p99 108.5% max 119.6%

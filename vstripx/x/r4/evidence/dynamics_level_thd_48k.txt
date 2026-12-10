@@ -1,0 +1,21 @@
+# LA502+MU524 only (MP573, TS500, driver bypassed), 48k, SC stock, Auto. in = dynamics input peak (0 dBFS = +22 dBu). H2/H3 dBc
+1000 Hz comp 0  in   4 dBu pk: H2  -55.0 H3  -86.1
+1000 Hz comp 0  in  10 dBu pk: H2  -49.0 H3  -74.1
+1000 Hz comp 0  in  14 dBu pk: H2  -47.3 H3  -45.7
+1000 Hz comp 0  in  20 dBu pk: H2  -35.1 H3  -17.2
+1000 Hz comp 0  in  26 dBu pk: H2  -30.4 H3  -11.4
+1000 Hz comp 30 in   4 dBu pk: H2  -45.6 H3  -67.6
+1000 Hz comp 30 in  10 dBu pk: H2  -37.1 H3  -50.4
+1000 Hz comp 30 in  14 dBu pk: H2  -31.3 H3  -38.6
+1000 Hz comp 30 in  20 dBu pk: H2  -23.2 H3  -22.0
+1000 Hz comp 30 in  26 dBu pk: H2  -19.1 H3  -13.5
+60 Hz comp 0  in   4 dBu pk: H2  -55.0 H3  -86.0
+60 Hz comp 0  in  10 dBu pk: H2  -49.0 H3  -40.2
+60 Hz comp 0  in  14 dBu pk: H2  -44.8 H3  -10.9
+60 Hz comp 0  in  20 dBu pk: H2  -43.0 H3   -5.4
+60 Hz comp 0  in  26 dBu pk: H2  -29.9 H3   -3.5
+60 Hz comp 30 in   4 dBu pk: H2  -51.9 H3  -70.1
+60 Hz comp 30 in  10 dBu pk: H2  -41.8 H3  -58.8
+60 Hz comp 30 in  14 dBu pk: H2  -36.2 H3  -45.9
+60 Hz comp 30 in  20 dBu pk: H2  -25.9 H3  -16.6
+60 Hz comp 30 in  26 dBu pk: H2  -17.7 H3   -8.6

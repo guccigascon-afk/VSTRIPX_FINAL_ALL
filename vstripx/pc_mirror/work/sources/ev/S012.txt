@@ -1,0 +1,6 @@
+# source: https://www.tme.com/Document/8d69724172487f45f23772776af62597/2N6487_88_90_91.PDF
+# class: datasheet  fetched: 2026-12-10  plan: -
+# capture: tool=kit-fetch status=BLOCKED attempts=direct:200:0B browser-ua:200:0B wayback:404:0B body_sha=c9fff1ea87f81939c783c78cadd6f4eabcc51157bb4dc7e0b0dcaf0214e6085c
+# ---
+URL https://www.tme.com/Document/8d69724172487f45f23772776af62597/2N6487_88_90_91.PDF
+all attempts failed: direct:200:0B browser-ua:200:0B wayback:404:0B

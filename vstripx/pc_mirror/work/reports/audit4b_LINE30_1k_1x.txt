@@ -1,0 +1,138 @@
+﻿# netlist C:\Users\batroc\Desktop\DSP Proj in prog\V STRIP NAVY BLUE DSP\work\netlist\MP573_R2.net sha256 42b27d1c
+# dsp stamp: none (FAIL no DECISIONS*.md in .)
+Oracle config: board None | --set SW4?30=HI,RLY1?=LO,SW1=LO,RLY2?=HI,RLY3?=LO,P2=0.11162,P1=0.5 | --load - | --close - | core on | product controls {}
+=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 1000 Hz @ -10 dBu, Oracle 8x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_0.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_-10.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+# diag Null (B-A re A rms)           -111.0 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -120.2 dB
+# diag verdict GHI
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_0_lp.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_-10_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+Null (B-A re A rms)           -111.0 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -120.2 dB
+=> GHI
+--- THD (4a vs 4b) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_0.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_-10.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2   -121.4 /  -151.1 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -156.4 /  -157.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -156.8 /  -156.9 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -158.5 /  -165.2 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -160.4 /  -160.6 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -161.6 /  -161.2 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -162.7 /  -163.0 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -163.5 /  -160.7 dBc  (bỏ qua < -86.1)  BỎ QUA
+=> BỎ QUA
+=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 1000 Hz @ 0 dBu, Oracle 8x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_1.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+# diag Null (B-A re A rms)           -108.8 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -111.4 dB
+# diag verdict GHI
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_1_lp.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+Null (B-A re A rms)           -108.8 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -111.4 dB
+=> GHI
+--- THD (4a vs 4b) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_1.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_0.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2   -111.5 /  -151.1 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -147.7 /  -152.1 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -157.3 /  -157.1 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -158.8 /  -161.2 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -160.2 /  -160.0 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -161.6 /  -164.4 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -162.7 /  -163.0 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -163.4 /  -162.2 dBc  (bỏ qua < -86.1)  BỎ QUA
+=> BỎ QUA
+=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 1000 Hz @ 10 dBu, Oracle 8x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_2.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_10.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+# diag Null (B-A re A rms)           -101.2 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -101.5 dB
+# diag verdict GHI
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_2_lp.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_10_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+Null (B-A re A rms)           -101.2 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -101.5 dB
+=> GHI
+--- THD (4a vs 4b) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_2.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_10.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2   -101.5 /  -151.1 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -125.6 /  -153.8 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -155.2 /  -157.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -158.0 /  -163.7 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -160.4 /  -160.4 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -161.8 /  -159.6 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -162.4 /  -162.7 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -163.2 /  -160.2 dBc  (bỏ qua < -86.1)  BỎ QUA
+=> BỎ QUA
+=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 1000 Hz @ 20 dBu, Oracle 8x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_3.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_20.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+# diag Null (B-A re A rms)            -80.6 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -80.6 dB
+# diag verdict GHI
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_3_lp.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_20_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+Null (B-A re A rms)            -83.1 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -83.1 dB
+=> GHI
+--- THD (4a vs 4b) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_3.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_20.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -91.0 /   -89.3 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -104.7 /  -101.5 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -120.9 /   -95.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -135.3 /  -119.2 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -148.6 /   -94.8 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -165.4 /  -107.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -163.6 /   -95.9 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -163.3 /  -127.4 dBc  (bỏ qua < -86.1)  BỎ QUA
+=> BỎ QUA
+=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 1000 Hz @ 26 dBu, Oracle 8x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_4.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_26.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+# diag Null (B-A re A rms)            -84.4 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -84.4 dB
+# diag verdict GHI
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_4_lp.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_26_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.256 dB (đã bù)
+Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)
+Null (B-A re A rms)            -88.8 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.256 dB, pha +0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -88.9 dB
+=> GHI
+--- THD (4a vs 4b) ---
+# gmk 0.15.2 ear | A C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\gmk_4b__1g3j0ku\oracle_4a_4.wav | B C:\Users\batroc\AppData\Local\Temp\claude\s\046217019682\scratchpad\r1k\prod_26.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -82.6 /   -82.0 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -89.7 /   -89.2 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -98.2 /   -99.7 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -105.8 /  -106.8 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -113.2 /  -112.0 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -120.5 /  -113.6 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -127.7 /  -102.3 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -134.4 /  -121.4 dBc  (bỏ qua < -86.1)  BỎ QUA
+=> BỎ QUA

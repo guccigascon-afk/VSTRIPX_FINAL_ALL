@@ -1,0 +1,4 @@
+r4b = r4 + bypass + staging pad -16 dB/make-up (work_p) + AVX2 gemv MP573 (work_q), cloud Linux
+ctest 3/3 (native_check alloc=0); pluginval strict 10 SUCCESS; VST3 validator 47/47
+null q vs p (float render): -145..-178 dB (rounding only) at 44.1k and 96k
+CPU cloud % q vs p: 44.1k nom 17.1/20.0; 48k 18.3/21.7; 96k 26.0/29.0; 44.1k g10l5 28.1/32.9; 48k g10l10 54.9/60.5; 96k g10l10 65.4/71.8

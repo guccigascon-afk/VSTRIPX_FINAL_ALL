@@ -1,0 +1,10 @@
+MSVC (Thang PC, Release, min of 3, CPU % of one core stereo), r3 vs r4b (same flags), ctest r4b 3/3
+case | r3 | r4b
+48000 nominal | 37.5 | 28.3
+44100 nominal | 32.8 | 25.8
+96000 nominal | 68.8 | 39.6
+44100 g10 l5 | 59.8 | 42.2
+48000 g10 l10 | 111.5 | 94.7
+96000 g10 l5 | 141.6 | 63.5
+96000 g10 l10 | 253.5 | 108.2
+Original PC file msvc_r4b_results.txt copied here by value (table only); r4b .vst3 not copied (rebuild from VDLVStripX_0_1_0r4b_src.zip).

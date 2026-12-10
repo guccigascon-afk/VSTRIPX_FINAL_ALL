@@ -1,0 +1,8 @@
+# CPU bench (cloud Xeon 2.3GHz, g++ -O2, bench.cpp, % one core stereo). r3 = canonical src zip, e = r4 step1 (A: MP573 1x host >=88.2k; B: Newton LU refresh it<=2, residual gate 1e-7)
+96000 [] r3 46.458 r4s1 38.050
+96000 [gain=10] r3 45.339 r4s1 35.195
+96000 [gain=10 level=5] r3 101.599 r4s1 49.308
+96000 [gain=10 level=10] r3 128.935 r4s1 78.730
+48000 [] r3 20.959 r4s1 21.532
+48000 [gain=10 level=5] r3 40.266 r4s1 40.327
+48000 [gain=10 level=10] r3 69.271 r4s1 73.445
