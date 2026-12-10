@@ -1,0 +1,28 @@
+{
+  "description": "Gear Mod Kit stage guard + telemetry (Claude Code). Antigravity uses the root hooks.json.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {"type": "command", "command": "python -X utf8 -I \"${CLAUDE_PLUGIN_ROOT}/kit/tools/gmk_hooks.py\" session-start || python3 -X utf8 -I \"${CLAUDE_PLUGIN_ROOT}/kit/tools/gmk_hooks.py\" session-start", "timeout": 10}
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash|PowerShell",
+        "hooks": [
+          {"type": "command", "command": "python -X utf8 -I \"${CLAUDE_PLUGIN_ROOT}/kit/tools/gmk_hooks.py\" pre-tool-use || python3 -X utf8 -I \"${CLAUDE_PLUGIN_ROOT}/kit/tools/gmk_hooks.py\" pre-tool-use", "timeout": 10}
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash|PowerShell",
+        "hooks": [
+          {"type": "command", "command": "python -X utf8 -I \"${CLAUDE_PLUGIN_ROOT}/kit/tools/gmk_hooks.py\" post-tool-use || python3 -X utf8 -I \"${CLAUDE_PLUGIN_ROOT}/kit/tools/gmk_hooks.py\" post-tool-use", "timeout": 10}
+        ]
+      }
+    ]
+  }
+}

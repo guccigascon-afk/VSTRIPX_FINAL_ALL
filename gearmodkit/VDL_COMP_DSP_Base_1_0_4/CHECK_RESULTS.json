@@ -1,0 +1,22 @@
+{
+  "status": "FAIL",
+  "scope": "Native implementation infrastructure; not sound, hardware fidelity or release acceptance.",
+  "checks": [],
+  "limitations": [
+    "JUCE callback, Windows/MSVC and DAW not verified by this check",
+    "Locks/I/O not instrumented; no alias test",
+    "Silence/reset and exact delayed bypass are base contracts; document justified device-specific changes"
+  ],
+  "source_sha256": {
+    "source/Block.h": "f52c5fefe953b874e33a2016c25d19af37ffbad816c3c1a24dc53c95114a9713",
+    "source/CompModel.h": "807507f57fe8031172616f17eb0857d24251da371ecf97676e098d03779b7585",
+    "source/CompRuntime.h": "5c7fca2d880c8aab23e9917741c8d046663bb0d15670e1c68121768188590efb",
+    "source/DspCore.h": "4c7de9168ad559f8281dcf19e2d7428f78f038939443b72c71448c4e70240e5b",
+    "source/Params.h": "c8f89137d489849990777cc86b71f067cecd9eea10eebe0625f4622931b6cdcb",
+    "source/PluginProcessor.cpp": "2779a9f1f855a618be8dbaa0fa2937161a51edb133329d8ad549c6d2ce4932f9",
+    "source/PluginProcessor.h": "f369524445b5ce97f9d073e891071a2f729e4bf2561e735a017a9d1a619459b8",
+    "source/Transport.h": "efdfe119a1a76942eb342e6dcc194174193b06e375028d7808ce9146ca134510"
+  },
+  "C_heap_instrumentation": "NOT AVAILABLE; C++ new/delete only",
+  "error": "Missing C++ compiler. Windows: install Visual Studio C++ workload; macOS: Xcode command-line tools; Linux: g++. Capture analysis does not need a compiler."
+}

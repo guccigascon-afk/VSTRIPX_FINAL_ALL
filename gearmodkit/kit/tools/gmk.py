@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""gmk.py — Gear Mod Kit single entry point (version in ../VERSION). Python 3 + numpy (scipy for WAV only).
+
+  gmk.py check [--root DIR] [--decisions FILE]
+                                     machine-checkable gate + handoff: kit MANIFEST, netlist sha = last ledger row,
+                                     structural audit, check_sync, files cited in the last block (exist, made on a
+                                     ledger netlist, their verdict line). Paste the block in the reply. FAIL = not done.
+                                     Ledger: --decisions FILE, else the only DECISIONS*.md in DIR (0 or 2+ = FAIL).
+                                     Gate `dsp:` entry = header[+sync_map][@BOARD]; no @BOARD = the Gate `board:`.
+  gmk.py lock <net> [--name R3] [--root DIR] [--decisions FILE]
+                                     after a block passes: audit, append sha row + generated change table (vs the
+                                     previous row's file) to the ledger. First lock = golden. No hand-typed sha.
+  gmk.py ac <net> --in N[,M] --out N[,M] [--map sync_map.tsv] [--board B] [--set SW1=HI,P1=0.5] [--close U7:2-3[=25]]
+            [--gnd 0V,V+,V-] [--f 10:40000:240] [--csv out.csv] [--sens 5%]
+                                     small-signal FR from the netlist itself (MNA), no hand-written deck, no ngspice.
+                                     FAIL when --out is not reached from --in through modelled parts (OPEN on the path).
+                                     --sens TOL: every R/C/L moved +-TOL at this --set; ear verdict per ref. Refs below
+                                     "ignore" need no tuning and no measurement (gap triage).
+  gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--ch N]
+                                     B against reference A, verdict per row of the ear table (AGENTS.md):
+                                     A,B = FR csv (f,dB[,deg]) or WAV pair (same input, same rate) or --thd WAV pair.
+                                     THD sweep csv (in_dbu,h2..h7 from `spice thd`, or a target typed from a manual:
+                                     in_dbu,thd_pct | in_dbu,thd_max_pct): harmonic rule per level, even/odd flip, THD vs spec.
+                                     WAV: always prints lag, gain and polarity of B; --align removes lag + gain first
+                                     (captures, oversampled DSP); --lag N: known latency, no search (sine stimulus).
+                                     --abs-gain: B/A gain is part of the verdict (same stimulus, same units: 4b vs 4a).
+                                     --no-fr: no FR rows (sine stimulus: B/A at harmonic bins is not a response).
+                                     Polarity is reported, never removed.
+  gmk.py spice deck|op|thd|ac <net> [--set ..] [--models lib] [--map sync_map.tsv] [--load A,B=24k] [--in A,B] [--out C,D]
+            [--f 1000] [--levels -10,0,10,20] [--csv f.csv] [--print N1,N2]
+                                     ngspice deck generated from the netlist (no hand deck). Fixtures = sync_map rows
+                                     `NAME - source status value` (rails named as nodes, REF_LM/REF_DCR_P/REF_DCR_S/REF_K).
+                                     thd: transient per level, H2..H7 dBc csv stamped with netlist sha. Needs ngspice.
+                                     ac: small-signal FR at the .op point (transistors linearised), csv like gmk ac;
+                                     --f F0:F1:PER_DECADE (default 10:40000:48). No hand-swapped analysis line.
+  gmk.py dk fr|ir|op|thd|fit|match|emit <net|lib> ...
+                                     nodal DK from netlist: linear H(z)/IR, nonlinear op/thd/fit/match, C++ emit.
+  gmk.py abx make A.wav B.wav DIR [--n 16] | abx score DIR ABBA...
+                                     blind level-matched ABX files + one-sided binomial p (12/16 -> p 0.038).
+  gmk.py sources init|add|check [--root DIR]
+                                     WP1 source ledger (`sources/manifest.tsv`): init, add file (auto-sha) or url, verify.
+  tools/extra/ (lệnh hiếm, chạy bằng script riêng: python3 kit/tools/extra/<file> <cmd> ...):
+    s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--allow SPEC,...]   S1: netlist vs BOM
+    s1_check.py wire-diff <net> <groups.txt> [--board B] [--pins PINS.csv] [--modes MODES.tsv]   S1: netlist vs nhóm dây
+    s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib] [--map m] [--gnd GND,0V] [--tol 0.1]   S1: DC vs test point
+    audit_mutate.py audit-mutate <net> [--board B]   Lớp 2: 20 ca đột biến
+    import_cir.py import-cir <cir> <net> [--map m.tsv]
+  gmk.py init <DIR> [--no-study] | stage [check S0|S1|S2 | next] | study [check|digest] | anchor <net> --targets ... | audit-diff <net> ...
+  gmk.py audit-4b <net> ... | curve-check <lib> ... | capability-audit [--root DIR] | doctor | dsp-stamp [--root DIR]
+  gmk.py dk verify-cpp|bridge|gr ... | spice gr ... | sources plan|log|grep|fetch|attach|audit
+  gmk.py version | selftest [--fast]
+
+ac model (state it in the report): R/C/L as drawn; POT HI-W-LO split x = R(LO-W)/R (circuit fraction, no taper);
+RHEOSTAT x*R; TRIMMER `10k@1k5` at nominal; gang `P3=0.3` sets P3A, P3B...; SWITCH sections take position HI/MID/LO
+(MID and unset = open); XFMR a:b ideal, every winding 1 mOhm (with --map: coupled windings REF_LM, REF_DCR_P/S, REF_K, same as spice); dual/single op-amps from OPAMP below as VCVS
+A0 1e6, GBW 10 MHz (spice uses the same one-pole model), rails = AC ground. Everything else (diodes, transistors, DG412, heads, regulators) is OPEN and listed:
+close a path explicitly with --close REF:pinA-pinB[=ohms]. --in on an op-amp output replaces that output.
+"""
+
+import os, subprocess, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)                      # -I không tự thêm thư mục script
+from gmk.core import EXIT_TOOL_ERROR, EXTRA, set_cli_timeout
+from gmk.ac import cmd_ac
+from gmk.admin import cmd_capability_audit, cmd_doctor, cmd_dsp_stamp, cmd_version
+from gmk.anchor import cmd_anchor
+from gmk.audit import cmd_audit_4b, cmd_audit_diff, cmd_curve_check
+from gmk.dkcmd import cmd_dk
+from gmk.ear import cmd_abx, cmd_ear
+from gmk.gate import cmd_check, cmd_init, cmd_lock
+from gmk.selftest import cmd_selftest
+from gmk.sources import cmd_sources
+from gmk.spice import cmd_spice
+from gmk.stage import cmd_stage
+from gmk.study import cmd_study
+
+if __name__ == '__main__':
+    for _s in (sys.stdout, sys.stderr):
+        if hasattr(_s, 'reconfigure'):
+            _s.reconfigure(encoding='utf-8', errors='replace')
+    argv = list(sys.argv[1:])
+    if '--timeout' in argv:
+        ti = argv.index('--timeout')
+        if ti + 1 >= len(argv):
+            print('FAIL --timeout requires a value in seconds', file=sys.stderr)
+            sys.exit(EXIT_TOOL_ERROR)
+        set_cli_timeout(argv[ti + 1])
+        del argv[ti:ti + 2]
+    cmds = {'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'abx': cmd_abx, 'version': cmd_version, 'capability-audit': cmd_capability_audit, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'selftest': cmd_selftest}
+    if argv and argv[0] in EXTRA:
+        print(f'moved: python3 kit/tools/extra/{EXTRA[argv[0]]} {argv[0]}'); sys.exit(2)
+    if not argv or argv[0] not in cmds: sys.exit(__doc__)
+    try:
+        cmds[argv[0]](argv[1:])
+    except subprocess.TimeoutExpired as e:
+        t_s = f'{e.timeout:g}' if getattr(e, 'timeout', None) is not None else '?'
+        print(f'FAIL timeout after {t_s}s', file=sys.stderr)
+        sys.exit(EXIT_TOOL_ERROR)
+    except FileNotFoundError as e:
+        print(f'FAIL tool not found: {e}', file=sys.stderr)
+        sys.exit(EXIT_TOOL_ERROR)

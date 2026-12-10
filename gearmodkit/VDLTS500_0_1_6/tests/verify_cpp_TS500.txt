@@ -1,0 +1,7 @@
+# netlist netlist/TS500.net sha256 278d31f2
+# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=bfe2355c source/ModelData.h=9d6166dd source/PluginProcessor.cpp=c5f2fd1a source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=8f3713d1 source/Transport.h=00d29d2a source/Ts500Circuit.h=032fcc56 spice/models.lib=4102a86a
+# cmd (0.14.1, re-run for dsp stamp): python3 -I ../kit/tools/gmk.py dk verify-cpp netlist/TS500.net --board MAIN --models spice/models.lib --map sync_map.tsv --gnd 0V --set SW1=MID,SW2=HI,SW3=MID,SW4=MID --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --load OUT_HOT,OUT_COLD=10k --level -10 --oracle-spice
+check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 18 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+MAIN        : null -198.10 dB (PASS <= -120 dB) | dc 7.7e-11 V (PASS <= 1e-4) | CPU 19896.0 ns/spl (382.00% @ 192k,   0.3x RT) | nl=51 state=69 newton=5.04/100 | alias@15k  -72.4 dBc (re max(15k, 1k out))
+oracle ngspice: gain +10.483 vs +10.565 dB (diff 0.0823 dB) | max harm diff (> -90 dBc) 0.56 dB, max residual -107.8 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)

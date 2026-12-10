@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""0.15.0 test: `gmk.py anchor` (Layer 5 External Reality Anchor):
+- held-out validation mandatory (0 holdout -> FAIL; fit passes + holdout fails -> FAIL)
+- provenance check (unknown src_id -> FAIL)
+- metrics: thd_pct, thd_max_pct, out_dbu, fr_db, tp_v, gr_db, tau_atk_ms
+- optional `targets:` in Gate (`check --release` requires valid non-stale anchor*.txt)
+Usage: test_anchor.py <gmk.py>"""
+import json, os, shutil, subprocess, sys, tempfile
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
+
+GMK = os.path.abspath(sys.argv[1])
+KIT = os.path.dirname(os.path.dirname(GMK))
+LIB = os.path.join(KIT, 'models', 'audio_std.lib')
+fails = []
+
+
+def chk(name, cond, extra=''):
+    if not cond:
+        fails.append(f'{name} ({extra})' if extra else name)
+
+
+def run_gmk(*args, cwd=None):
+    r = subprocess.run(
+        [sys.executable, '-X', 'utf8', '-I', GMK, *args],
+        capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=cwd,
+    timeout=180)
+    return r.returncode, r.stdout, r.stderr
+
+
+tmp = tempfile.mkdtemp(prefix='gmk_anchor_')
+try:
+    # --- Part A: Nonlinear Diode Clipper + Bias + RC Filter ---
+    proj = os.path.join(tmp, 'ClipperProj')
+    rc, o, e = run_gmk('init', proj, '--name', 'Clipper', '--code', 'Cl01', '--no-study')
+    chk('init ClipperProj', rc == 0, o + e)
+
+    os.makedirs(os.path.join(proj, 'spice'), exist_ok=True)
+    shutil.copy2(LIB, os.path.join(proj, 'spice', 'models.lib'))
+    open(os.path.join(proj, 'sync_map.tsv'), 'w', encoding='utf-8').write(
+        'V+\t-\tbench\tVERIFIED\t10\n'
+    )
+    net1 = os.path.join(proj, 'netlist', 'CLIP_R1.net')
+    open(net1, 'w', encoding='utf-8').write(
+        '.section MAIN 1\n'
+        'R0 R 100k 1=IN 2=0V\n'
+        'R1 R 10k 1=IN 2=OUT\n'
+        'D1 DIODE 1N4148 A=OUT K=0V\n'
+        'D2 DIODE 1N4148 A=0V K=OUT\n'
+        'C1 C 1n 1=OUT 2=0V\n'
+        'C2 C 100n 1=V+ 2=0V\n'
+        'R2 R 10k 1=V+ 2=BIAS\n'
+        'R3 R 10k 1=BIAS 2=0V\n'
+    )
+    rc, o, e = run_gmk('lock', 'netlist/CLIP_R1.net', '--root', proj)
+    chk('lock CLIP_R1.net', rc == 0, o + e)
+
+    # Measure true reference values on CLIP_R1 to populate a realistic sourced targets.tsv
+    rc, thd_o, thd_e = run_gmk(
+        'dk', 'thd', net1, '--models', os.path.join(proj, 'spice', 'models.lib'),
+        '--map', os.path.join(proj, 'sync_map.tsv'),
+        '--in', 'IN', '--out', 'OUT', '--f', '1000', '--levels', '-10,0,10', '--at', 'IN',
+    )
+    chk('baseline dk thd runs', rc == 0, thd_o + thd_e)
+    pts = {}
+    for l in thd_o.splitlines():
+        if l and (l[0].isdigit() or l[0] == '-'):
+            c = l.split(',')
+            pts[float(c[0])] = (float(c[1]), float(c[9]))  # (out_dbu, thd_pct)
+
+    # Build targets.tsv with fit (+10 dBu) and holdout (-10, 0 dBu, fr_db @16kHz, tp_v BIAS)
+    tgt_p = os.path.join(proj, 'targets.tsv')
+    rows_tsv = [
+        '# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote',
+        f'T1\tthd_pct\tfit\tf=1000\t10\t{pts[10.0][1]:.5f}\t1.0\tds_vishay_1n4148\tap_bench\tfit point +10 dBu',
+        f'T2\tthd_pct\tholdout\tf=1000\t0\t{pts[0.0][1]:.5f}\t1.0\tds_vishay_1n4148\tap_bench\theld-out 0 dBu',
+        f'T3\tthd_max_pct\tholdout\tf=1000\t-10\t{max(pts[-10.0][1] * 1.5, 0.05):.5f}\t-\tds_vishay_1n4148\tspec_ceiling\tclean ceiling at -10 dBu',
+        f'T4\tout_dbu\tholdout\tf=1000\t0\t{pts[0.0][0]:.3f}\t0.3\tds_vishay_1n4148\tap_bench\theld-out output level',
+        'T5\tfr_db\tholdout\tf=15915;ref_f=1000\t-\t-3.01\t0.5\tds_vishay_1n4148\tap_bench\tRC pole -3 dB',
+        'T6\ttp_v\tholdout\tnode=BIAS\t-\t5.0\t0.05\tds_vishay_1n4148\tservice_manual\tDC divider 5V',
+    ]
+    open(tgt_p, 'w', encoding='utf-8').write('\n'.join(rows_tsv) + '\n')
+
+    ev_anchor = os.path.join(proj, 'evidence', 'anchor_main.txt')
+    rc, o, e = run_gmk(
+        'anchor', 'netlist/CLIP_R1.net', '--targets', 'targets.tsv',
+        '--root', proj, '--in', 'IN', '--out', 'OUT', '--save', ev_anchor,
+    )
+    chk('anchor PASS on clean circuit (all 6 fit+holdout)', rc == 0 and '=> PASS' in o, o + e)
+
+    # Negative control 1: 0 holdout rows -> FAIL
+    tgt_no_hold = os.path.join(proj, 'targets_no_hold.tsv')
+    open(tgt_no_hold, 'w', encoding='utf-8').write('\n'.join(rows_tsv[:2]) + '\n')
+    rc, o, e = run_gmk('anchor', 'netlist/CLIP_R1.net', '--targets', tgt_no_hold, '--root', proj, '--in', 'IN', '--out', 'OUT')
+    chk('0 holdout rows -> FAIL', rc == 1 and '0 holdout' in (o + e), o + e)
+
+    # Negative control 2: unknown src_id -> FAIL
+    tgt_bad_src = os.path.join(proj, 'targets_bad_src.tsv')
+    open(tgt_bad_src, 'w', encoding='utf-8').write('\n'.join(rows_tsv).replace('ds_vishay_1n4148', 'invented_src_99', 1) + '\n')
+    rc, o, e = run_gmk('anchor', 'netlist/CLIP_R1.net', '--targets', tgt_bad_src, '--root', proj, '--in', 'IN', '--out', 'OUT')
+    chk('unknown src_id -> FAIL', rc == 1 and 'invented_src_99' in (o + e), o + e)
+
+    # Negative control 3: overfit / wrong holdout behavior (swap R1 10k->22k and tweak T1 tol or holdout fails!)
+    net_bad = os.path.join(proj, 'netlist', 'CLIP_BAD.net')
+    open(net_bad, 'w', encoding='utf-8').write(
+        '.section MAIN 1\nR0 R 100k 1=IN 2=0V\nR1 R 22k 1=IN 2=OUT\nD1 DIODE 1N4148 A=OUT K=0V\nD2 DIODE 1N4148 A=0V K=OUT\n'
+        'C1 C 1n 1=OUT 2=0V\nC2 C 100n 1=V+ 2=0V\nR2 R 10k 1=V+ 2=BIAS\nR3 R 10k 1=BIAS 2=0V\n'
+    )
+    rc, o, e = run_gmk('anchor', net_bad, '--targets', 'targets.tsv', '--root', proj, '--in', 'IN', '--out', 'OUT')
+    chk('wrong resistor passes fit T1 yet fails holdout T4/T5', rc == 1 and 'PASS T1' in o and 'FAIL T4' in o and 'FAIL T5' in o, o + e)
+
+    # --- Part B: Gate --release integration (`targets:` in DECISIONS.md) ---
+    dec_p = os.path.join(proj, 'DECISIONS.md')
+    os.makedirs(os.path.join(proj, 'source'), exist_ok=True)
+    open(os.path.join(proj, 'source', 'Clip.h'), 'w', encoding='utf-8').write(
+        '// gmk\n#pragma once\nnamespace net { constexpr double R1 = 10000.0; }\n'
+    )
+    open(os.path.join(proj, 'sources', 'search_log.tsv'), 'w', encoding='utf-8').write(
+        open(os.path.join(KIT, 'templates', 'search_log.tsv'), encoding='utf-8').read()
+    )
+    # Create minimal release artifacts stamped cleanly
+    dec_old = open(dec_p, encoding='utf-8').read()
+    net_sec = dec_old.split('## Netlist (nguồn duy nhất)')[1].split('## Đích')[0].strip()
+    open(dec_p, 'w', encoding='utf-8').write(
+        '# Clipper | Sổ\n\n## Gate\n\n'
+        '- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n- sources: sources/manifest.tsv\n'
+        '- targets: targets.tsv\n- dsp: source/Clip.h\n- dsp_src: source/*\n\n'
+        '## Netlist (nguồn duy nhất)\n\n'
+        + net_sec
+        + '\n\n## Block\n\n### CLIP_R1 · Core — PASS\n- Kết quả: evidence/anchor_main.txt\n'
+    )
+    # Re-run anchor so evidence/anchor_main.txt has the dsp sha256 stamp too
+    rc, o, e = run_gmk(
+        'anchor', 'netlist/CLIP_R1.net', '--targets', 'targets.tsv',
+        '--root', proj, '--in', 'IN', '--out', 'OUT', '--save', ev_anchor,
+    )
+    chk('anchor with Gate dsp_src writes stamp', rc == 0 and '# dsp sha256' in open(ev_anchor, encoding='utf-8').read(), o + e)
+
+    # Tamper targets.tsv -> check must detect STALE anchor evidence
+    open(tgt_p, 'a', encoding='utf-8').write(f'T7\ttp_v\tholdout\tnode=BIAS\t-\t5.0\t0.1\tds_vishay_1n4148\tservice_manual\textra\n')
+    rc_stale, o_stale, _ = run_gmk('check', '--root', proj, '--release')
+    chk('check --release catches STALE anchor when targets.tsv edited', rc_stale == 1 and 'FAIL STALE anchor_main.txt' in o_stale, o_stale)
+
+    # Spoof targets filename in anchor_main.txt ('targets fake.tsv') -> check --release MUST FAIL
+    ev_txt = open(ev_anchor, encoding='utf-8').read()
+    open(ev_anchor, 'w', encoding='utf-8').write(ev_txt.replace('targets targets.tsv', 'targets fake.tsv'))
+    rc_spoof, o_spoof, _ = run_gmk('check', '--root', proj, '--release')
+    chk('check --release rejects spoofed targets filename in anchor_main.txt', rc_spoof == 1 and 'not declared in Gate' in o_spoof, o_spoof)
+
+    # 0.15.2 P0: two Gate targets with the same basename in different folders. Anchor run only on blkB must NOT
+    # cover blkA (gate keyed targets by basename -> false PASS). Positive control: anchor on both -> no missing line.
+    clean_tgt = ''.join(l for l in open(tgt_p, encoding='utf-8') if not l.startswith('T7\t'))
+    for sub in ('blkA', 'blkB'):
+        os.makedirs(os.path.join(proj, sub), exist_ok=True)
+        open(os.path.join(proj, sub, 'targets.tsv'), 'w', encoding='utf-8').write(clean_tgt)
+    dec_cur = open(dec_p, encoding='utf-8').read()
+    open(dec_p, 'w', encoding='utf-8').write(
+        dec_cur.replace('- targets: targets.tsv\n', '- targets: blkA/targets.tsv blkB/targets.tsv\n')
+        .replace('- Kết quả: evidence/anchor_main.txt\n', '- Kết quả: evidence/anchor_main.txt evidence/anchor_a.txt\n'))
+    rc_b1, o_b1, e_b1 = run_gmk('anchor', 'netlist/CLIP_R1.net', '--targets', 'blkB/targets.tsv',
+                                '--root', proj, '--in', 'IN', '--out', 'OUT', '--save', ev_anchor)
+    chk('anchor header writes targets path relative to --root', rc_b1 == 0 and 'targets blkB/targets.tsv sha256' in open(ev_anchor, encoding='utf-8').read(), o_b1 + e_b1)
+    chk('anchor evidence records `# cmd: gmk.py anchor`', '# cmd: gmk.py anchor netlist/CLIP_R1.net' in open(ev_anchor, encoding='utf-8').read())
+    if os.path.exists(os.path.join(proj, 'evidence', 'anchor_a.txt')):
+        os.remove(os.path.join(proj, 'evidence', 'anchor_a.txt'))
+    rc_col, o_col, _ = run_gmk('check', '--root', proj, '--release')
+    chk('check --release: anchor for blkB/targets.tsv does not cover blkA/targets.tsv (same basename)',
+        rc_col == 1 and 'missing passing anchor evidence for Gate targets: blkA/targets.tsv' in o_col, o_col)
+    rc_a1, o_a1, e_a1 = run_gmk('anchor', 'netlist/CLIP_R1.net', '--targets', 'blkA/targets.tsv', '--root', proj,
+                                '--in', 'IN', '--out', 'OUT', '--save', os.path.join(proj, 'evidence', 'anchor_a.txt'))
+    _, o_both, _ = run_gmk('check', '--root', proj, '--release')
+    chk('check --release: anchor on both same-basename targets -> no missing-anchor line (positive control)',
+        rc_a1 == 0 and 'missing passing anchor evidence' not in o_both and 'not declared in Gate' not in o_both, o_a1 + e_a1 + o_both)
+    # Same Gate written as two `- targets:` lines: both must be required (gate_cfg used to keep only the last line)
+    os.remove(os.path.join(proj, 'evidence', 'anchor_a.txt'))
+    d_ = open(dec_p, encoding='utf-8').read()
+    open(dec_p, 'w', encoding='utf-8').write(d_.replace('- targets: blkA/targets.tsv blkB/targets.tsv\n', '- targets: blkA/targets.tsv\n- targets: blkB/targets.tsv\n'))
+    _, o_dup, _ = run_gmk('check', '--root', proj, '--release')
+    chk('check --release: repeated `- targets:` lines are all required (no silent drop)',
+        'anchor      blkA/targets.tsv' in o_dup and 'missing passing anchor evidence for Gate targets: blkA/targets.tsv' in o_dup, o_dup)
+
+    # Negative controls for 0.15.1 anchor validation: positive gr_db, missing tp_v node, bad tol, missing in_dbu for tau_atk_ms
+    for tag, row in (
+        ('positive gr_db', 'X1\tgr_db\tholdout\tf=1000;lo=-30\t0\t4.2\t0.5\tds_vishay_1n4148\tap_bench\tpos gr\n'),
+        ('missing tp_v node', 'X2\ttp_v\tholdout\tnode=DOES_NOT_EXIST\t-\t0.0\t0.1\tds_vishay_1n4148\tservice_manual\tghost\n'),
+        ('bad tol inf', 'X3\tfr_db\tholdout\tf=1000\t-\t0.0\tinf\tds_vishay_1n4148\tap_bench\tinf tol\n'),
+        ('tau_atk_ms missing in_dbu', 'X4\ttau_atk_ms\tholdout\tf=1000\t-\t10.0\t20%\tds_vishay_1n4148\tap_bench\tno level\n'),
+    ):
+        tp_bad = os.path.join(proj, f'bad_{tag.replace(" ", "_")}.tsv')
+        open(tp_bad, 'w', encoding='utf-8').write('# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n' + row)
+        rc_b, o_b, e_b = run_gmk('anchor', 'netlist/CLIP_R1.net', '--targets', tp_bad, '--root', proj, '--in', 'IN', '--out', 'OUT')
+        chk(f'anchor rejects {tag}', rc_b == 1, o_b + e_b)
+
+    # --- Part C: Compressor GR Anchor (arXiv:2606.18573 principle) ---
+    comp = os.path.join(tmp, 'OptoComp')
+    run_gmk('init', comp, '--name', 'OptoComp', '--code', 'Oc01', '--no-study')
+    os.makedirs(os.path.join(comp, 'spice'), exist_ok=True)
+    shutil.copy2(LIB, os.path.join(comp, 'spice', 'models.lib'))
+    open(os.path.join(comp, 'sync_map.tsv'), 'w', encoding='utf-8').write('')
+    cnet = os.path.join(comp, 'netlist', 'OPTO_R1.net')
+    # Simple opto shunt attenuator: signal R_SERIES -> OUT, VTL5C3 cell OUT-0V, sidechain LED driven by OUT via R_SC + diode
+    open(cnet, 'w', encoding='utf-8').write(
+        '.section MAIN 1\n'
+        'R1 R 4k7 1=IN 2=OUT\n'
+        'R2 R 100k 1=OUT 2=0V\n'
+        'D1 DIODE 1N4148 A=OUT K=SC\n'
+        'R3 R 220R 1=SC 2=LED_P\n'
+        'U1 OPTO VTL5C3 CP=LED_P CN=0V A=OUT B=0V\n'
+    )
+    rc, gr_o, gr_e = run_gmk(
+        'dk', 'gr', cnet, '--models', os.path.join(comp, 'spice', 'models.lib'),
+        '--map', os.path.join(comp, 'sync_map.tsv'),
+        '--in', 'IN', '--out', 'OUT', '--f', '1000', '--lo', '-30', '--hi', '10',
+        '--pre', '0.03', '--atk', '0.1', '--rel', '0.1',
+    )
+    chk('opto dk gr runs', rc == 0 and 'gr_ss' in gr_o, gr_o + gr_e)
+    import re
+    m_gr = re.search(r'gr_ss\s+([-0-9.]+)\s+dB\s+\|\s+tau63_atk\s+([-0-9.]+)\s+ms', gr_o)
+    chk('parsed gr_ss & tau63_atk', m_gr is not None, gr_o)
+    if m_gr:
+        gr10, tau10 = float(m_gr.group(1)), float(m_gr.group(2))
+        chk('opto compressor actually compresses at +10 dBu', gr10 < -1.0, gr_o)
+        ctgt = os.path.join(comp, 'targets.tsv')
+        open(ctgt, 'w', encoding='utf-8').write(
+            '# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n'
+            f'G1\tgr_db\tfit\tf=1000;lo=-30;pre=0.03;atk=0.1;rel=0.1\t10\t{gr10:.3f}\t0.5\tds_pe_vtl5c3\tap_bench\tGR at +10 dBu\n'
+            f'G2\ttau_atk_ms\tholdout\tf=1000;lo=-30;pre=0.03;atk=0.1;rel=0.1\t10\t{tau10:.2f}\t25%\tds_pe_vtl5c3\tap_bench\tattack tau63\n'
+            f'G3\tgr_db\tholdout\tf=1000;lo=-30;pre=0.03;atk=0.1;rel=0.1\t-20\t0.0\t0.5\tds_pe_vtl5c3\tap_bench\tbelow threshold no GR\n'
+        )
+        rc, ao, ae = run_gmk('anchor', cnet, '--targets', ctgt, '--root', comp, '--in', 'IN', '--out', 'OUT')
+        chk('compressor GR + tau_atk anchor PASS', rc == 0 and '=> PASS' in ao, ao + ae)
+
+        # Mutate R3 (220R -> 22k) -> GR collapses -> anchor MUST catch GR error!
+        cnet_bad = os.path.join(comp, 'netlist', 'OPTO_BAD.net')
+        open(cnet_bad, 'w', encoding='utf-8').write(open(cnet).read().replace('220R', '22k'))
+        rc, ao2, ae2 = run_gmk('anchor', cnet_bad, '--targets', ctgt, '--root', comp, '--in', 'IN', '--out', 'OUT')
+        chk('wrong compressor threshold/drive caught by GR anchor', rc == 1 and 'FAIL G1' in ao2, ao2 + ae2)
+
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_anchor (17 checks)')
+sys.exit(1 if fails else 0)

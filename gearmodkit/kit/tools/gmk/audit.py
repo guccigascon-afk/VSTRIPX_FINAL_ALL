@@ -1,0 +1,320 @@
+"""gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+import math, os, re, shutil, subprocess, sys
+from gmk.core import EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
+from gmk.ear import cmd_ear, read_fr
+from gmk.spice import fixtures
+from gmk.ac import elaborate
+from gmk.dkcmd import dk_setup
+import audit_netlist
+
+def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
+    """L29. -> text if `node` is the output of an op-amp half whose output has NO DC resistive path (R/L) back to either input and whose
+    |v(+) - v(-)| < tol in BOTH engines: the output of a precision rectifier at zero signal. Its DC value is set by input offset and
+    rounding (here dk 0.0 V, ngspice -12.4 V from a 9.5 uV difference), not by the circuit, so a dk-vs-ngspice delta says nothing about the model.
+    A closed resistive loop (any amplifier with feedback) never qualifies: its delta stays a FAIL."""
+    rows, _ = audit_netlist.read(net)
+    rows = {r: v for (b_, r), v in rows.items() if not board or b_ in (board, None)}
+    el = elaborate(net, board, sets, [], gnd, fx)[0]
+    adj = {}
+    for e in el:
+        if e[0] in ('R', 'L') and e[2] not in gnd and e[3] not in gnd: adj.setdefault(e[2], set()).add(e[3]); adj.setdefault(e[3], set()).add(e[2])
+    val_ = lambda d, n: 0.0 if n in gnd else d.get(n.lower())
+    for ref, (typ, val, pins) in rows.items():
+        dual = typ in OPAMP2 or val in OPAMP2
+        if not (dual or typ in OPAMP1 or val in OPAMP1): continue
+        for o, a, b in (HALVES2 if dual else HALVES1):
+            if pins.get(o) != node or a not in pins or b not in pins: continue
+            ins = (pins[a], pins[b]); seen, todo = {node}, [node]
+            while todo:
+                for m_ in adj.get(todo.pop(), ()):
+                    if m_ not in seen: seen.add(m_); todo.append(m_)
+            if seen & set(ins): return None                  # resistive feedback: determinate
+            diffs = [abs(val_(d, ins[0]) - val_(d, ins[1])) if None not in (val_(d, ins[0]), val_(d, ins[1])) else None for d in (v_dk, v_sp)]
+            if None in diffs or max(diffs) >= tol: return None
+            return f'{ref} open loop (output reaches {ins[0]}/{ins[1]} only through diodes), |v+-v-| {diffs[0] * 1e6:.1f} uV dk / {diffs[1] * 1e6:.1f} uV ngspice'
+    return None
+
+
+def cmd_audit_diff(a):
+    """gmk.py audit-diff <net> [--board B] [--models L] [--map M] [--set S] [--close C] [--gnd 0V,GND]
+         --in A[,B] --out C[,D] [--levels -10,0,10] [--f 1000] [--ppc 512] [--per 15] [--ana 4] [--fr-f 20:20000:24] [--load L]
+    Layer 1 Differential Testing (dk vs ngspice): raw comparison tables for OP, FR (.ac), and THD (.tran)."""
+    import tempfile, numpy as np
+    if not shutil.which('ngspice'):
+        print('NOT RUN: ngspice not installed', file=sys.stderr)
+        sys.exit(EXIT_TOOL_ERROR)
+    a = list(a)
+    opt = {'--board': None, '--models': None, '--map': '', '--set': '', '--close': '', '--gnd': '0V,GND',
+           '--in': None, '--out': None, '--levels': '0', '--f': '1000', '--ppc': '512', '--per': '15',
+           '--ana': '4', '--fr-f': '20:20000:24', '--load': ''}
+    for k in opt:
+        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: sys.exit(cmd_audit_diff.__doc__)
+    net = a[0]; bad = 0
+    td = tempfile.mkdtemp(prefix='gmk_diff_')
+    try:
+        common = [*(['--board', opt['--board']] if opt['--board'] else []),
+                  *(['--models', opt['--models']] if opt['--models'] else []),
+                  *(['--map', opt['--map']] if opt['--map'] else []),
+                  *(['--set', opt['--set']] if opt['--set'] else []),
+                  '--gnd', opt['--gnd']]
+        # 1. DC OP differential
+        rows_n, _ = audit_netlist.read(net)
+        gnd = set(opt['--gnd'].split(','))
+        nodes = sorted({nd for (b_, _), (_, _, p_) in rows_n.items()
+                        if (not opt['--board'] or b_ in (opt['--board'], None))
+                        for nd in p_.values() if nd != '-' and not nd.startswith('?') and nd not in gnd})
+        if nodes:
+            pr = ','.join(nodes)
+            r_dk = run_cmd([sys.executable, GMK, 'dk', 'op', net, *common, '--print', pr], default_timeout=180.0)
+            r_sp = run_cmd([sys.executable, GMK, 'spice', 'op', net, *common, '--print', pr], default_timeout=180.0)
+            p_v = lambda o: {m.group(1).lower(): float(m.group(2)) for l in o.splitlines()
+                             for m in [re.match(r'^\s*v\(([^)]+)\)\s*=\s*([-+0-9.eE]+)', l.strip(), re.I)] if m}
+            v_dk, v_sp = p_v(r_dk.stdout), p_v(r_sp.stdout)
+            print('=== LAYER 1A: DC OP (dk vs ngspice, tol 1.0 mV) ===')
+            print(f'{"Node":16s} {"DK (V)":>12s} {"ngspice (V)":>12s} {"Delta (mV)":>12s}')
+            if r_dk.returncode or r_sp.returncode or not any(x.lower() in v_dk and x.lower() in v_sp for x in nodes):
+                bad += 1; print(f'FAIL DC OP did not run or compared no node (dk_rc={r_dk.returncode}, sp_rc={r_sp.returncode})')
+            for nd in nodes:
+                k = nd.lower()
+                if (k in v_dk) != (k in v_sp):
+                    bad += 1; print(f'{nd:16s}  FAIL value present on one side only')
+                if k in v_dk and k in v_sp:
+                    dmv = (v_dk[k] - v_sp[k]) * 1e3
+                    ind = None
+                    if abs(dmv) > 1.0:
+                        ind = openloop_balanced(net, opt['--board'], dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv),
+                                                fixtures([q for q in opt['--map'].split(',') if q])[0] if opt['--map'] else None, gnd, nd, v_dk, v_sp)
+                        if ind is None: bad += 1
+                    print(f'{nd:16s} {v_dk[k]:12.6f} {v_sp[k]:12.6f} {dmv:+12.4f}' + (('  INDETERMINATE: ' + ind) if ind else '  FAIL' if abs(dmv) > 1.0 else ''))
+        # 2. Small-signal FR differential (ac --map vs spice ac)
+        c_ac = os.path.join(td, 'ac.csv'); c_sp = os.path.join(td, 'sp_ac.csv')
+        r1 = run_cmd([sys.executable, GMK, 'ac', net, *(['--board', opt['--board']] if opt['--board'] else []),
+                      *(['--map', opt['--map']] if opt['--map'] else []),
+                      *(['--set', opt['--set']] if opt['--set'] else []),
+                      *(['--close', opt['--close']] if opt['--close'] else []),
+                      '--gnd', opt['--gnd'], '--in', opt['--in'], '--out', opt['--out'], '--f', opt['--fr-f'], '--csv', c_ac],
+                     default_timeout=180.0)
+        r2 = run_cmd([sys.executable, GMK, 'spice', 'ac', net, *common,
+                      *(['--load', opt['--load']] if opt['--load'] else []),
+                      '--in', opt['--in'], '--out', opt['--out'], '--f', opt['--fr-f'], '--csv', c_sp],
+                     default_timeout=180.0)
+        if r1.returncode == 0 and r2.returncode == 0 and os.path.exists(c_ac) and os.path.exists(c_sp):
+            if 'OPEN (not modelled' in open(c_ac).read() and '*' in open(c_ac).read().split('OPEN (not modelled')[1].splitlines()[0]:
+                print('\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: nonlinear device on signal path (gmk ac leaves Q/J/V/D OPEN; use spice ac)')
+            else:
+                fa, da, pa = read_fr(c_ac); fb, db, pb = read_fr(c_sp)
+                max_db = max(abs(a_ - b_) for a_, b_ in zip(da, db))
+                max_ph = max(abs((a_ - b_ + 180) % 360 - 180) for a_, b_ in zip(pa, pb))
+                if max_db > 0.05 or max_ph > 0.5: bad += 1
+                print(f'\n=== LAYER 1B: FR (gmk ac vs ngspice .ac, {len(fa)} pts, tol 0.05 dB / 0.5 deg) ===')
+                print(f'max |dB_diff| = {max_db:.5f} dB | max |deg_diff| = {max_ph:.4f} deg' + ('  FAIL' if (max_db > 0.05 or max_ph > 0.5) else ''))
+        elif r2.returncode == 0 and 'OPEN parts on nodes reached from --in' in r1.stdout + r1.stderr:
+            print('\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: linear ac cannot reach --out through an unmodelled (nonlinear) part')
+        else:
+            bad += 1
+            print(f'\n=== LAYER 1B: FR FAILED TO RUN (ac_rc={r1.returncode}, sp_rc={r2.returncode}) ===')
+        # 3. Nonlinear THD differential
+        c_dk = os.path.join(td, 'dk_thd.csv'); c_st = os.path.join(td, 'sp_thd.csv')
+        r3 = run_cmd([sys.executable, GMK, 'dk', 'thd', net, *common,
+                      *(['--load', opt['--load']] if opt['--load'] else []),
+                      '--in', opt['--in'], '--out', opt['--out'], '--levels', opt['--levels'],
+                      '--f', opt['--f'], '--ppc', opt['--ppc'], '--per', opt['--per'], '--ana', opt['--ana'], '--csv', c_dk],
+                     default_timeout=300.0)
+        r4 = run_cmd([sys.executable, GMK, 'spice', 'thd', net, *common,
+                      *(['--load', opt['--load']] if opt['--load'] else []),
+                      '--in', opt['--in'], '--out', opt['--out'], '--levels', opt['--levels'],
+                      '--f', opt['--f'], '--ppc', opt['--ppc'], '--per', opt['--per'], '--ana', opt['--ana'], '--csv', c_st],
+                     default_timeout=600.0)
+        if r3.returncode == 0 and r4.returncode == 0 and os.path.exists(c_dk) and os.path.exists(c_st):
+            rd = lambda p_: [[float(x) for x in l.split(',')] for l in open(p_) if l[:1].isdigit() or l[:1] == '-']
+            dr, sr = rd(c_dk), rd(c_st)
+            # solver row: ngspice on the cards reduced to what dk implements (`dk match`: diode CJO/TT, op-amp .SUBCKT macromodels dropped -> same generic op-amp as dk);
+            # that pair differs only by the solver. The raw row (full cards, op-amp subckt) shows the model difference dk does not implement.
+            sm = None
+            if opt['--models']:
+                lib_m = os.path.join(td, 'matched.lib'); c_sm = os.path.join(td, 'sp_matched.csv')
+                run_cmd([sys.executable, GMK, 'dk', 'match', opt['--models'], lib_m], default_timeout=60.0)
+                cm = [q if q != opt['--models'] else lib_m for q in common]
+                r5 = run_cmd([sys.executable, GMK, 'spice', 'thd', net, *cm, *(['--load', opt['--load']] if opt['--load'] else []),
+                              '--in', opt['--in'], '--out', opt['--out'], '--levels', opt['--levels'], '--f', opt['--f'], '--ppc', opt['--ppc'],
+                              '--per', opt['--per'], '--ana', opt['--ana'], '--csv', c_sm], default_timeout=600.0)
+                sm = rd(c_sm) if r5.returncode == 0 and os.path.exists(c_sm) else None
+            print('\n=== LAYER 1C: THD (dk thd vs ngspice .tran, tol 0.05 dB gain / 0.2 dBc harm > -90 dBc) ===')
+            if sm is not None:
+                print('solver row = ngspice on `dk match` cards (decides); model row = ngspice on the full cards (diode caps, op-amp macromodel): reported, FAIL only above 1.0 dB')
+            print(f'{"Level":>7s} {"Gain DK":>9s} {"Gain SP":>9s} {"dGain":>8s} {"Max dH":>8s}')
+            if not dr or len(dr) != len(sr) or (sm is not None and len(sm) != len(dr)):
+                bad += 1; print(f'FAIL THD rows: dk {len(dr)}, ngspice {len(sr)}' + (f', matched {len(sm)}' if sm is not None else ''))
+            def cmpr(ra, rb):
+                dh = max((abs(x - y) for x, y in zip(ra[3:], rb[3:]) if max(x, y) > -90.0), default=0.0)
+                return abs(ra[2] - rb[2]), dh
+            for q, (ra, rb) in enumerate(zip(dr, sr)):
+                if sm is not None and q < len(sm):
+                    dg, dh = cmpr(ra, sm[q]); f_ = dg > 0.05 or dh > 0.2; bad += f_
+                    print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {sm[q][2]:+9.3f} {dg:8.4f} {dh:8.3f}  solver' + ('  FAIL' if f_ else ''))
+                    dg2, dh2 = cmpr(ra, rb); f2 = dg2 > 0.05 or dh2 > 1.0; bad += f2
+                    print(f'{"":7s} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg2:8.4f} {dh2:8.3f}  model' + ('  FAIL' if f2 else '  (differs: op-amp macromodel / diode caps)' if (dg2 > 0.05 or dh2 > 0.2) else ''))
+                else:
+                    dg, dh = cmpr(ra, rb); f_ = dg > 0.05 or dh > 0.2; bad += f_
+                    print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg:8.4f} {dh:8.3f}' + ('  FAIL' if f_ else ''))
+        else:
+            bad += 1
+            print(f'\n=== LAYER 1C: THD FAILED TO RUN (dk_rc={r3.returncode}, sp_rc={r4.returncode}) ===')
+        sys.exit(1 if bad else 0)
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+
+
+
+
+def cmd_curve_check(a):
+    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P] [--t 27] [--json]
+    Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv."""
+    r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *a], default_timeout=180.0, capture_output=False)
+    sys.exit(r.returncode)
+
+
+
+
+def dk_circuit_mismatch(dsp_dir, opt):
+    """0.15.3: `// gmk dk circuit | rs R | load L | gnd G` lines of every *_dk.h under dsp_dir vs the Oracle's --rs/--load.
+    -> text of the first mismatch, or None (no header with the line = nothing to compare)."""
+    import glob, re
+    for h in sorted(glob.glob(os.path.join(dsp_dir, '**', '*_dk.h'), recursive=True)):
+        m = re.search(r'(?m)^// gmk dk circuit \| rs (\S+) \| load (\S+)', open(h, encoding='utf8', errors='replace').read())
+        if not m: continue
+        rs_h, ld_h = float(m.group(1)), ('' if m.group(2) == '-' else m.group(2))
+        if abs(rs_h - float(opt['--rs'] or 0)) > 1e-9 or ld_h != (opt['--load'] or ''):
+            return f'{os.path.relpath(h, dsp_dir)} emitted with --rs {rs_h:g} --load {ld_h or "-"}, Oracle --rs {float(opt["--rs"] or 0):g} --load {opt["--load"] or "-"}'
+    return None
+
+ORACLE_OS = 8                               # audit-4b reference: DK at 8x fs (8x vs 16x differs <= -99 dB on a clipping BJT stage)
+
+def cmd_audit_4b(a):
+    """gmk.py audit-4b <net> --models lib --map m --in A[,B] --out C[,D] (--product <4b.wav[,...]> | --dsp <dir> [--params JSON] [--fs 48000] [--sec 1] [--vfs-in 1 --vfs-out 1])
+                [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--abx-approved] [--sum] [--band 20000] [--json]
+    --rs/--load: the SAME source impedance / load as `dk emit` of the product (header line `// gmk dk circuit`); --dsp FAILs on a mismatch.
+    A netlist with a transformer core: add a 20-50 Hz run at nominal level (core H2 lives there; 1 kHz levels cannot see it).
+    --band HZ (default 20000, 0 = off): the null is judged on both signals through the same phase-linear low-pass (a sharper 4b anti-alias filter than the
+    4a resampler is not a defect above the audible band); the full-band null is printed as a diagnostic. THD/aliasing is NOT filtered (gate alias test stays independent).
+    --json: last output line = {"pass":bool,"levels":[{"level","null","thd"}]}
+    Render 4a DK Oracle to WAV matching <4b.wav> sample rate and compare 4b vs 4a via ear --align --null + THD.
+    --dsp: the product is rendered here through the plugin's own Engine (dsp/tools/diagnostics.Probe: Params.h controls,
+    oversampling, Block), same sine and units as the Oracle (dBu -> V, 1.0 FS = 1 V); --params '{"drive":0,...}' sets controls."""
+    import tempfile, numpy as np
+    from scipy.io import wavfile
+    from scipy.signal import resample_poly
+    abx_ok = '--abx-approved' in a
+    use_sum = '--sum' in a
+    want_json = '--json' in a
+    a = [x for x in a if x not in ('--abx-approved', '--sum', '--json')]
+    opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '',
+           '--in': None, '--out': None, '--product': None, '--f': '1000', '--level': '0', '--levels': None, '--null': '-60',
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': '1', '--vfs-out': '1', '--band': '20000'}
+    for k in opt:
+        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): sys.exit(cmd_audit_4b.__doc__)
+    null_thr = float(opt['--null'])
+    if null_thr > -60.0 and not abx_ok:
+        sys.exit(f'FAIL audit-4b: --null {null_thr:g} > -60 dB forbidden without --abx-approved')
+    net = a[0]
+    circ = dk_circuit_mismatch(opt['--dsp'], opt) if opt['--dsp'] else None
+    if circ: sys.exit(f'FAIL audit-4b: Oracle circuit != product header ({circ}); pass the same --rs/--load as dk emit')
+    levs = [l.strip() for l in (opt['--levels'] or opt['--level']).split(',') if l.strip()]
+    f_sig = float(opt['--f'])
+    sine = lambda lev_s, n, fs_: math.sqrt(2.0) * 0.7745966692414834 * 10.0 ** (float(lev_s) / 20.0) * np.sin(2.0 * math.pi * f_sig * np.arange(n) / fs_)
+    lag = None
+    td = tempfile.mkdtemp(prefix='gmk_4b_')
+    bad_4b = False; lv_res = []
+    try:
+        vin, vout = float(opt['--vfs-in']), float(opt['--vfs-out'])   # volts per full scale at --in / --out (bridge: 1, 1)
+        if opt['--dsp'] and os.path.isfile(os.path.join(opt['--dsp'], 'tests', 'render_wav.cpp')):
+            # VDL SAT base: its own offline renderer (stdin/stdout f32), measurement=1 (no loudness reference gain),
+            # latency = vdl::kLatencySamples read from the compiled source
+            import importlib.util, json as _json
+            dd = os.path.abspath(opt['--dsp']); spec = importlib.util.spec_from_file_location('vdl_cc', os.path.join(dd, 'tools', 'compiler.py'))
+            cc_ = importlib.util.module_from_spec(spec); spec.loader.exec_module(cc_)
+            rnd = cc_.compile_cpp(os.path.join(dd, 'tests', 'render_wav.cpp'), os.path.join(td, 'render'), [os.path.join(dd, 'source')])
+            open(os.path.join(td, 'lat.cpp'), 'w').write('#include "DspCore.h"\n#include <cstdio>\nint main(){std::printf("%d",vdl::kLatencySamples);}\n')
+            r_lat = run_cmd([str(cc_.compile_cpp(os.path.join(td, 'lat.cpp'), os.path.join(td, 'lat'), [os.path.join(dd, 'source')]))], default_timeout=60.0, exit_on_error=True)
+            L = int(r_lat.stdout)
+            fs_p = int(opt['--fs']); n_p = int(round(float(opt['--sec']) * fs_p)); prods = []
+            ctl = [f'{k}={v:g}' for k, v in {'measurement': 1, **_json.loads(opt['--params'])}.items()]
+            for idx, lev_s in enumerate(levs):
+                x = (sine(lev_s, n_p + L, fs_p) / vin).astype('<f4')
+                r_ = run_cmd([str(rnd), str(fs_p), *ctl], input=x.tobytes(), text=False, default_timeout=180.0, exit_on_error=True)
+                if r_.returncode: sys.exit(f'FAIL audit-4b: SAT renderer rc {r_.returncode} (controls {ctl})')
+                prods.append(os.path.join(td, f'product_4b_{idx}.wav')); wavfile.write(prods[-1], fs_p, np.frombuffer(r_.stdout, '<f4')[L:] * vout)
+            print(f'product: {opt["--dsp"]} SAT renderer @ {fs_p} Hz, latency {L} samples removed, controls {ctl}, V/FS in {vin:g} out {vout:g}'); lag = 0
+        elif opt['--dsp']:                  # render the product here: no hand-written harness, no stimulus mismatch
+            import importlib.util, json as _json
+            dg = os.path.join(os.path.abspath(opt['--dsp']), 'tools', 'diagnostics.py')
+            if not os.path.isfile(dg): sys.exit(f'FAIL audit-4b: {dg} not found (--dsp = the VDL base folder of the product)')
+            spec = importlib.util.spec_from_file_location('vdl_diag', dg); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+            fs_p = int(opt['--fs']); n_p = int(round(float(opt['--sec']) * fs_p)); prods = []
+            pr = mod.Probe(os.path.dirname(os.path.dirname(dg)), _json.loads(opt['--params']))
+            try:
+                for idx, lev_s in enumerate(levs):             # the Engine's reported latency (PDC) is removed: lag 0
+                    h = pr.create(float(fs_p)); L = pr.lib.probeLatency(h)
+                    y = pr.process(h, (sine(lev_s, n_p + L, fs_p) / vin).astype(np.float32)[:, None])[L:, 0]; pr.free(h)
+                    prods.append(os.path.join(td, f'product_4b_{idx}.wav')); wavfile.write(prods[-1], fs_p, y * vout)
+                print(f'product: {opt["--dsp"]} Engine @ {fs_p} Hz, latency {L} samples removed, controls {pr.settings}'); lag = 0
+            finally:
+                pr.close()
+        else:
+            prods = [p.strip() for p in opt['--product'].split(',') if p.strip()]
+        if len(prods) != len(levs):
+            sys.exit(f'FAIL audit-4b: {len(prods)} --product files != {len(levs)} levels')
+        S = dk_setup(net, opt)
+        if getattr(S['model'], 'unsup', None):
+            sys.exit(f'FAIL audit-4b: unsupported elements in Oracle: {S["model"].unsup}')
+        print(f'# netlist {net} sha256 {sha(net, 8)}')
+        print(dsp_stamp_line('.'))
+        print(f'Oracle config: board {opt["--board"]} | --set {opt["--set"] or "-"} | --load {opt["--load"] or "-"} | --rs {float(opt["--rs"] or 0):g} | --close {opt["--close"] or "-"} | core {opt["--core"]} | product controls {opt["--params"]}')   # L38b/#74/#77: the switch/DG412 state is part of every result
+        for idx, (prod_wav, lev_s) in enumerate(zip(prods, levs)):
+            if not os.path.isfile(prod_wav): sys.exit(f'FAIL product wav not found: {prod_wav}')
+            fs, x_prod = wavfile.read(prod_wav)
+            n_spl = len(x_prod)
+            S['model'].set_fs(float(fs) * ORACLE_OS)             # alias-free reference: 8x, then band-limited to fs
+            y_4a = resample_poly(S['model'].run(sine(lev_s, n_spl * ORACLE_OS, fs * ORACLE_OS)), 1, ORACLE_OS)
+            if not getattr(S['model'], 'dc_ok', True) or S['model'].stats.get('fail', 0) > 0:
+                sys.exit(f'FAIL audit-4b: Oracle failed to converge (dc_ok={getattr(S["model"], "dc_ok", None)}, newton_fails={S["model"].stats.get("fail", 0)})')
+            if np.sqrt(np.mean(y_4a ** 2)) < 1e-6 * 0.7745966692414834 * 10.0 ** (float(lev_s) / 20.0):
+                sys.exit('FAIL audit-4b: no signal at --out in the Oracle (switch in MUTE/OFF, or a differential output on one leg: --out A,B)')
+            w4a = os.path.join(td, f'oracle_4a_{idx}.wav')
+            wavfile.write(w4a, int(fs), y_4a.astype(np.float32))
+            print(f'=== 4B vs 4A ORACLE ({n_spl} samples @ {fs} Hz, {f_sig:g} Hz @ {lev_s} dBu, Oracle {ORACLE_OS}x) ===')
+            ear_args = [w4a, prod_wav] + (['--lag', str(lag)] if lag is not None else ['--align']) + ['--abs-gain', '--no-fr', '--null', opt['--null']] + (['--sum'] if use_sum else [])
+            band = float(opt['--band'])
+            if 0 < band < 0.49 * fs:
+                from scipy.signal import firwin, oaconvolve
+                hlp = firwin(1025, band, fs=fs)                       # linear phase; mode='same' removes the 512-sample delay
+                def _lp(x):
+                    x = np.asarray(x, dtype=float)
+                    if x.dtype.kind == 'i': x = x / float(np.iinfo(np.asarray(x_prod).dtype).max)
+                    return oaconvolve(x, hlp, mode='same', axes=0)
+                import contextlib, io
+                _buf = io.StringIO()
+                with contextlib.redirect_stdout(_buf): cmd_ear(ear_args)
+                print('--- full-band null (diagnostic, not gated) ---')
+                for _l in _buf.getvalue().splitlines(): print('# diag ' + _l.replace('=>', 'verdict').replace('FAIL', 'over'))   # keeps the evidence verdict reader (=> SỬA / FAIL) on the gated lines only
+                w4a_b, prod_b = w4a[:-4] + '_lp.wav', prod_wav[:-4] + '_lp.wav'
+                wavfile.write(w4a_b, int(fs), _lp(y_4a).astype(np.float32))
+                xp = np.asarray(x_prod, dtype=float) / (float(np.iinfo(x_prod.dtype).max) if x_prod.dtype.kind == 'i' else 1.0)
+                wavfile.write(prod_b, int(fs), oaconvolve(xp, hlp, mode='same', axes=0).astype(np.float32))
+                print(f'--- null band-limited to {band:g} Hz (gated) ---')
+                v_null = cmd_ear([w4a_b, prod_b] + ear_args[2:])
+            else:
+                v_null = cmd_ear(ear_args)
+            print('--- THD (4a vs 4b) ---')
+            v_thd = cmd_ear(['--thd', '--band', str(band), w4a, prod_wav])
+            lv_res.append({'level': lev_s, 'null': v_null, 'thd': v_thd})
+            if 'SỬA' in (v_null, v_thd):
+                bad_4b = True
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+    if want_json:
+        import json; print(json.dumps({'pass': not bad_4b, 'levels': lv_res}))
+    if bad_4b:                              # gate: 4b must not need a fix vs the 4a Oracle (rc != 0 for scripts/CI)
+        sys.exit('FAIL audit-4b: 4b product differs from 4a Oracle above the ear thresholds (verdict SỬA)')

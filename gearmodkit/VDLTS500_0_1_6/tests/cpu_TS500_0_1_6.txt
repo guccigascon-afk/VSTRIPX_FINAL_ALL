@@ -1,0 +1,9 @@
+# netlist netlist/TS500.net sha256 278d31f2
+# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=bfe2355c source/ModelData.h=9d6166dd source/PluginProcessor.cpp=c5f2fd1a source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=8f3713d1 source/Transport.h=00d29d2a source/Ts500Circuit.h=032fcc56 spice/models.lib=4102a86a
+# CPU TS500 0.1.6 (09/12, kit 0.14.1 re-run for the dsp stamp; sandbox Linux g++ -O2 -std=c++17; stereo 5 s noise -12 dBFS, block 512, min of 3 runs)
+# cmd: g++ -O2 -std=c++17 -Isource tests/cpu_bench.cpp -o cpu_bench && ./cpu_bench   (hand-run; the stamp line above = `gmk.py dsp-stamp` at run time)
+# Product Ts500Circuit.h is closed-form (0 Newton iterations). Oracle DK (gmk_dk_runtime.h) is offline only.
+# Oracle DK reference, same session: tests/verify_cpp_TS500.txt (CPU 19896.0 ns/spl, newton=5.04/100)
+CPU stereo 48 kHz:   1043.6 ns/stereo_spl | 0.0501 s/s |  5.01% CPU | Newton: 0 (closed-form)
+CPU stereo 96 kHz:   1054.8 ns/stereo_spl | 0.1013 s/s | 10.13% CPU | Newton: 0 (closed-form)
+CPU stereo 192 kHz:   1086.2 ns/stereo_spl | 0.2086 s/s | 20.86% CPU | Newton: 0 (closed-form)

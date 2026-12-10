@@ -1,0 +1,9 @@
+# 0.15.3 F4: kit runtime GMK_DK_FASTPATH vs V-STRIP X hand-ported runtime (vstripx/x/mp573_reemit, mp573_dk.h 42b27d1c, cfg_LINE30, P1 0.5)
+# driver nt.cpp (1 kHz sine, 1 s @ 96 kHz), g++ -O2 -std=c++17, Linux cloud. cmp = byte compare of the 96000 double outputs.
+Step 1 (port as-is, BJT + core): kit -DGMK_DK_FASTPATH=1 -DGMK_DK_NEWTON_TOL=1e-7 == hand port, bit-identical at -10/+10/+20 dBu; default == kit 0.15.2 bit-identical.
+Step 2 (V-STRIP X thread, 06:48): the hand port linearises the T1/T2 cores and deletes their LF H2 (kit runtime H2 -55.6 dBc @20 Hz +4 dBu,
+  fast path -170; null -54 dB on bass programme). audit-4b at 1 kHz levels + 50 Hz +20 dBu missed it (Newton engages there).
+  -> kit fast path restricted to BJT-only circuits (any core/diode/op-amp/tube/opto = off). MP573 (has cores): FASTPATH=1 == kit 0.15.2, bit-identical at -10/+20 dBu.
+  -> BJT-only CE stage (test_v0153 F4d, -40 dBu 1 kHz @96k): Newton iterations 19200 -> 0, null -94.8 dB vs Newton.
+  Core-exact fast path (X r3b: core ports solved by Newton inside the fast path) NOT ported: wait for its evidence in vstripx/x/r3/.
+=> PASS (default unchanged; opt-in only where it was shown harmless)

@@ -1,0 +1,9 @@
+# src=onsemi_2n6488_2n6487d page=Fig.8/10 method=plot
+# 2N6488 typical @ TJ=25C, VCE=2.0V. Hand-digitised from onsemi 2N6487/D Rev.16 Fig.8 DC Current Gain (hFE) and Fig.10 "On" Voltages (VBE @ VCE=2V).
+vbe_v,vce_v,ic_a,ib_a
+0.64,2.0,0.2,0.001258
+0.66,2.0,0.5,0.003086
+0.70,2.0,1.0,0.006993
+0.83,2.0,2.0,0.024096
+1.07,2.0,5.0,0.151515
+1.39,2.0,10.0,0.645161

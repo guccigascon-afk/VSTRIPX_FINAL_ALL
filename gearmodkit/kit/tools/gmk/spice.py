@@ -1,0 +1,478 @@
+"""gmk.spice — deck ngspice, spice op/ac/thd/gr. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+import cmath, math, os, re, shutil, subprocess, sys
+from gmk.core import A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION, ngspice_bin, run_cmd, setpos, sha, xfmr_params
+import audit_netlist, check_sync
+
+# ---------------------------------------------------------------- spice (ngspice deck from the netlist + THD sweep)
+def fixtures(paths):
+    """sync_map rows `NAME  -  source  status  value`: non-netlist constants with a number in column 5."""
+    fx, st = {}, {}
+    for p in paths:
+        if not p or not os.path.exists(p): continue
+        for l in open(p, encoding='utf8'):
+            c = l.rstrip('\n').split('\t')
+            if len(c) >= 5 and c[1].strip() == '-' and not c[0].startswith('#') and c[4].strip():
+                v = check_sync.si(c[4].strip())
+                if v is None: raise SystemExit(f'FAIL {p}: value "{c[4]}" of {c[0]} is not a number')
+                fx[c[0].strip()] = v; st[c[0].strip()] = c[3].strip()
+    return fx, st
+
+def subckts(models):
+    """-> ({.model names}, {subckt name: [ports]}) from a SPICE library file."""
+    mods, subs = set(), {}
+    if models and os.path.exists(models):
+        for l in open(models, encoding='utf8', errors='replace'):
+            f = l.split()
+            if len(f) >= 2 and f[0].lower() == '.model': mods.add(f[1].upper())
+            if len(f) >= 2 and f[0].lower() == '.subckt': subs[f[1].upper()] = [x for x in f[2:] if '=' not in x]
+    return mods, subs
+
+TAG = re.compile(r'\*\s*gmk:\s*(VERIFIED|UNVERIFIED|PROXY)\b(.*)', re.I)
+
+def lib_tags(path):
+    """-> {MODEL or SUBCKT NAME: dict(status, src, line)} from the `* gmk: STATUS src=<source>` comment right above each
+    .model/.subckt (one tag per model). status None = untagged, src None = tag without src=. Provenance of every parameter set:
+    a model whose numbers have no named source is never used (AGENTS: no invented parameters)."""
+    out, pend = {}, None
+    for raw in open(path, encoding='utf8', errors='replace'):
+        l = raw.strip()
+        if not l: continue
+        if l.startswith('*'):
+            m = TAG.match(l)
+            if m:
+                s = re.search(r'src=(\S+)', m.group(2))
+                pend = dict(status=m.group(1).upper(), src=s.group(1) if s else None, line=l)
+            continue
+        if l.startswith('+'): continue
+        f = l.replace('(', ' ').split()
+        if len(f) >= 2 and f[0].lower() in ('.model', '.subckt'):
+            out[f[1].upper()] = pend or dict(status=None, src=None, line=None)
+        pend = None
+    return out
+
+def lib_gate(path, used):
+    """Exit with FAIL when a USED model has no tag or no src=. -> note naming used models that are not VERIFIED, or None."""
+    tags = lib_tags(path)
+    bad = sorted(n for n in used if n in tags and (tags[n]['status'] is None or tags[n]['src'] is None))
+    if bad: raise SystemExit(f'FAIL models without a `* gmk: VERIFIED|UNVERIFIED|PROXY src=<source>` tag in {path}: {", ".join(bad)}. '
+                             f'Add the tag with the real source (datasheet, measurement, fit); never fill parameters from memory.')
+    soft = sorted(f'{n} {tags[n]["status"]}' for n in used if n in tags and tags[n]['status'] != 'VERIFIED')
+    return ('models not VERIFIED (source and fit range in the .lib): ' + ', '.join(soft)) if soft else None
+
+def _single_sub_on_dip8(typ, val, subs):
+    """True when an 8-pin op-amp package (dual or single) maps to a single 5-pin macromodel (1=+in 2=-in 3=V+ 4=V- 5=out)."""
+    sc = val.upper() if val.upper() in subs else typ.upper()
+    return (typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1) and sc in subs and sorted(subs[sc]) == ['1', '2', '3', '4', '5']
+
+
+ZENER_KNEE_MIN = 0.1                                      # V; ngspice .tran is reliable above this (NBV 2.9 -> +0.08 V ran, 3.0 -> +0.003 V stopped)
+
+
+def zener_knee(p):
+    """BV - NBV*Vt*ln(IBV/IS) of a diode card with BV, IBV and NBV (ngspice's effective breakdown knee); None when the card has no breakdown."""
+    import dk as _dk
+    if not p or not p.get('BV') or not p.get('IBV') or not p.get('IS'): return None
+    return p['BV'] - (p.get('NBV') or p.get('N', 1.0)) * _dk.VT * math.log(max(p['IBV'], 1e-30) / p['IS'])
+
+
+def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
+    rows, err = audit_netlist.read(net)
+    if err: raise SystemExit('FAIL netlist structure:\n' + '\n'.join(err))
+    rows = {r: v for (b, r), v in rows.items() if not board or b in (board, None)}
+    import dk as _dk
+    mods, subs = subckts(models)
+    cards = _dk.parse_models(models) if models and os.path.exists(models) else {}
+    used, notes, open_, missing = set(), [], [], []
+    def pos(ref, default):
+        v = setpos(sets, ref, used)
+        return default if v is None else v
+    n = lambda x: '0' if x in gnd else x
+    si = check_sync.si
+    inc_lines = []
+    if models:
+        if any(k_ in ('triode', 'opamp', 'opto', 'vca', 'ota', 'pentode') for k_, _ in cards.values()):
+            skip_cont = False
+            for raw_l in open(models, encoding='utf8', errors='replace'):
+                st_l = raw_l.strip()
+                if st_l.startswith('+') and skip_cont:
+                    inc_lines.append('* ' + raw_l.rstrip())
+                    continue
+                skip_cont = False
+                toks = st_l.replace('(', ' ').split()
+                if len(toks) >= 3 and toks[0].lower() == '.model' and toks[2].lower() in ('triode', 'opamp', 'opto', 'vca', 'ota', 'pentode'):
+                    inc_lines.append('* ' + raw_l.rstrip())
+                    skip_cont = True
+                else:
+                    inc_lines.append(raw_l.rstrip())
+        else:
+            inc_lines.append(f'.include "{os.path.abspath(models)}"')
+    L = [f'* gmk {VERSION} spice | netlist {os.path.basename(net)} sha256 {sha(net, 8)} | board {board or "-"}',
+         *inc_lines,
+         '.options gmin=1e-12 rshunt=1e12 reltol=1e-4 abstol=1e-12 vntol=1e-7']
+    for ref, (typ, val, pins) in sorted(rows.items()):
+        P = {p: v for p, v in pins.items() if v != '-'}
+        if typ in ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET'): continue
+        if typ == 'BUSSED_RN' and 'COM' in P:
+            if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
+            for pk, pn in sorted(P.items()):
+                if pk != 'COM': L.append(f'R{ref}_{pk} {n(P["COM"])} {n(pn)} {si(val)}')
+        elif re.fullmatch(r'R(_\w+)?', typ) and len(P) == 2: L.append(f'R{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
+        elif re.fullmatch(r'C(_\w+)?', typ) and len(P) == 2:
+            a, b = (P['p'], P['n']) if {'p', 'n'} <= set(P) else list(P.values()); L.append(f'C{ref} {n(a)} {n(b)} {si(val)}')
+        elif re.fullmatch(r'L(_\w+)?', typ) and len(P) == 2: L.append(f'L{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
+        elif typ == 'SWITCH':
+            p = pos(ref, 'MID')
+            if p not in ('HI', 'MID', 'LO'): raise SystemExit(f'FAIL {ref}: position {p} is not HI/MID/LO')
+            if p != 'MID' and p in P and 'C' in P and n(P[p]) != n(P['C']): L.append(f'RSW_{ref} {n(P["C"])} {n(P[p])} 1e-3')
+        elif typ in ('POT', 'TRIMMER') and {'HI', 'W', 'LO'} <= set(P):
+            tot = si(val.split('@')[0]); x = si(val.split('@')[1]) / tot if '@' in val else float(pos(ref, 0.5))
+            L += [f'R{ref}_LO {n(P["W"])} {n(P["LO"])} {max(tot * x, 1e-3)}', f'R{ref}_HI {n(P["HI"])} {n(P["W"])} {max(tot * (1 - x), 1e-3)}']
+        elif typ in ('RHEOSTAT', 'TRIMMER') and len(P) == 2:
+            x = 1.0 if '@' in val else float(pos(ref, 0.5)); L.append(f'R{ref} {" ".join(n(v) for v in P.values())} {max(si(val.split("@")[-1]) * x, 1e-3)}')
+        elif typ in ('NPN', 'PNP', 'BJT') and {'C', 'B', 'E'} <= set(P):
+            if val.upper() not in mods: missing.append(f'{ref} .model {val}')
+            L.append(f'Q{ref} {n(P["C"])} {n(P["B"])} {n(P["E"])} {val}')
+        elif typ in ('NJF', 'PJF', 'JFET', 'NMOS', 'PMOS') and {'D', 'G', 'S'} <= set(P):
+            if val.upper() not in mods: missing.append(f'{ref} .model {val}')
+            L.append(f'{"J" if "J" in typ else "M"}{ref} {n(P["D"])} {n(P["G"])} {n(P["S"])}' + ('' if 'J' in typ else f' {n(P["S"])}') + f' {val}')
+        elif typ in ('D', 'DIODE', 'ZENER', 'LED') and {'A', 'K'} <= set(P):
+            if val.upper() not in mods: missing.append(f'{ref} .model {val}')
+            cd_ = cards.get(val.upper(), (None, {}))[1]
+            xb_ = zener_knee(cd_)
+            if xb_ is not None and xb_ <= ZENER_KNEE_MIN and os.environ.get('GMK_ZENER_SPLIT') != '0':   # '0' = test hook: reproduce the raw single-card abort (K6/L11)
+                # L31: BV - NBV*Vt*ln(IBV/IS) <= 0 means the breakdown current already exceeds IS at 0 V; ngspice's single-diode breakdown branch then makes
+                # .tran stop with 'Timestep too small' (Z2V4 IS 1e-14 NBV 8.6: knee -4.1 V). The reverse current is IBV*exp(-(V+BV)/(NBV*Vt)) whatever IS is, so the
+                # same I-V is a forward diode (IS,N,RS) plus an anti-parallel diode with IS_r = IBV*exp(-BV/(NBV*Vt)), N = NBV, RS.
+                isr_ = cd_['IBV'] * math.exp(-cd_['BV'] / (cd_['NBV'] * _dk.VT))
+                rs_ = cd_.get("RS", 0.0); vb_ = cd_["NBV"] * _dk.VT
+                # L43: the reverse branch is a behavioural source that conducts only for V(K,A) > 0 (a diode D_R would also leak IS_r*(1-exp(-V/vb)) ~ 1 uA at +0.2 V forward, which
+                # neither the datasheet nor ngspice's own breakdown has; dk.py applies the breakdown term only for v < 0 too). RS stays in series (internal node {ref}_zr).
+                kn_, an_ = n(P["K"]), n(P["A"]); mid_ = f'{ref}_zr' if rs_ > 0.0 else kn_
+                L += [f'.model {ref}_ZF D (IS={cd_["IS"]:g} N={cd_.get("N", 1.0):g} RS={cd_.get("RS", 0.0):g})',
+                      f'D{ref}_F {an_} {kn_} {ref}_ZF']
+                if rs_ > 0.0: L.append(f'R{ref}_ZRS {kn_} {mid_} {rs_:g}')
+                L.append(f'B{ref}_R {mid_} {an_} I=({isr_:.6g})*(exp(min(max(V({mid_},{an_}),0),{40 * vb_:.6g})/{vb_:.8g})-1)')
+                notes.append(f'{ref} {val}: ngspice breakdown knee {xb_:+.2f} V <= {ZENER_KNEE_MIN:g} -> emitted as forward diode + reverse-only breakdown source (L43)')
+            else:
+                L.append(f'D{ref} {n(P["A"])} {n(P["K"])} {val}')
+        elif typ == 'HEAD_COIL' and len(P) == 2:
+            ns_h = list(P.values()); hv_l = fx.get(f'{ref}_L', 0.1); hv_r = fx.get(f'{ref}_R', 100.0)
+            L += [f'R{ref}_H {n(ns_h[0])} {ref}_hm {hv_r:g}', f'L{ref}_H {ref}_hm {n(ns_h[1])} {hv_l:g}']
+        elif typ == 'REG_ADJ' and {'IN', 'OUT', 'ADJ'} <= set(P):
+            L += [f'V{ref}_REF {n(P["OUT"])} {n(P["ADJ"])} {REG_VREF:g}', f'F{ref}_PASS {n(P["IN"])} {n(P["ADJ"])} V{ref}_REF -1']
+        elif typ in ('DG411', 'DG412', 'DG413'):
+            mask = pos(ref, '0000')
+            if not re.fullmatch(r'[01]{4}', str(mask)): raise SystemExit(f'FAIL {ref}: DG412 mask {mask} must be 4 bits e.g. 1010')
+            for ch_i, (pa, pb) in enumerate((('2', '3'), ('6', '7'), ('10', '11'), ('14', '15'))):
+                if mask[ch_i] == '1' and pa in P and pb in P and n(P[pa]) != n(P[pb]): L.append(f'RDG_{ref}_{ch_i+1} {n(P[pa])} {n(P[pb])} 25.0')
+        elif typ == 'VCA' and {'IN', 'OUT'} <= set(P) and ('ECP' in P or 'EC' in P):
+            if val.upper() not in cards: missing.append(f'{ref} .model {val}')
+            else:
+                vp = dict(_dk.VCA_DEF); vp.update(cards[val.upper()][1])
+                nin, nout = n(P['IN']), n(P['OUT'])
+                necp, necn = n(P.get('ECP') or P['EC']), n(P.get('ECN', '0V'))
+                ngnd = n(P.get('GND', '0V'))
+                alpha = math.log(10.0) / (20.0 * vp['EC_MV'])
+                L.append(f'R{ref}_IN {nin} {ngnd} {vp["R_IN"]:g}')
+                gain_e = f'exp(min(max({alpha:.12g}*V({necp},{necn}),-10),10))'
+                if vp['I_MAX'] > 0:
+                    L.append(f'B{ref}_OUT {nout} {ngnd} I={{ {vp["I_MAX"]:g}*tanh(-(V({nin},{ngnd})/{vp["R_IN"]:g})*{gain_e}/{vp["I_MAX"]:g}) }}')
+                else:
+                    L.append(f'B{ref}_OUT {nout} {ngnd} I={{ -(V({nin},{ngnd})/{vp["R_IN"]:g})*{gain_e} }}')
+        elif typ == 'OTA' and {'IP', 'IM', 'IABC', 'OUT'} <= set(P):
+            if val.upper() not in cards: missing.append(f'{ref} .model {val}')
+            else:
+                op = dict(_dk.OTA_DEF); op.update(cards[val.upper()][1])
+                nip, nim, niabc, nout = n(P['IP']), n(P['IM']), n(P['IABC']), n(P['OUT'])
+                nvee, ngnd = n(P.get('VEE', '0V')), n(P.get('GND', '0V'))
+                vt_a = op['N_ABC'] * _dk.VT
+                L.append(f'B{ref}_ABC {niabc} {nvee} I={{ {op["IS_ABC"]:g}*(exp(min(V({niabc},{nvee})/{vt_a:.12g},200))-1) }}')
+                L.append(f'B{ref}_OUT {nout} {ngnd} I={{ -({op["IS_ABC"]:g}*(exp(min(V({niabc},{nvee})/{vt_a:.12g},200))-1))*tanh(V({nip},{nim})/{2*op["VT_OTA"]:.12g}) }}')
+        elif typ == 'OPTO' and {'CP', 'CN', 'A', 'B'} <= set(P):
+            if val.upper() not in cards: missing.append(f'{ref} .model {val}')
+            else:
+                op = dict(_dk.OPTO_DEF); op.update(cards[val.upper()][1])
+                cp, cn, pa, pb = n(P['CP']), n(P['CN']), n(P['A']), n(P['B'])
+                cp_i = f'{ref}_CP' if op['R_LED'] > 0 else cp
+                if op['R_LED'] > 0: L.append(f'R{ref}_LED {cp} {cp_i} {op["R_LED"]:g}')
+                L += [f'V{ref}_S {cp_i} {ref}_DA 0', f'.MODEL {ref}_DMOD D (IS={op["IS_LED"]:g} N={op["N_LED"]:g})',
+                      f'D{ref}_LED {ref}_DA {cn} {ref}_DMOD',
+                      f'C{ref}_CELL {ref}_CELL 0 1',
+                      f'B{ref}_TAU 0 {ref}_CELL I={{(I(V{ref}_S) - V({ref}_CELL)) / ((I(V{ref}_S) > V({ref}_CELL)) ? {op["TAU_A"]:g} : {op["TAU_R"]:g})}}',
+                      f'B{ref}_LDR {pa} {pb} I={{V({pa},{pb}) * (1/{op["R_DARK"]:g} + pwr(max(V({ref}_CELL), 0) / {op["I_REF"]:g}, {op["GAMMA"]:g}) / ({op["R_ON"]:g} + {op.get("R_MIN", 0.0):g} * pwr(max(V({ref}_CELL), 0) / {op["I_REF"]:g}, {op["GAMMA"]:g})))}}']
+        elif typ == 'PENTODE' and {'P', 'G2', 'G', 'K'} <= set(P):
+            if val.upper() not in cards: missing.append(f'{ref} .model {val}')
+            else:
+                pp = dict(_dk.PENTODE_DEF); pp.update(cards[val.upper()][1])
+                vp, vg2, vg1, vk = n(P['P']), n(P['G2']), n(P['G']), n(P['K'])
+                L.append(f'B{ref}_P {vp} {vk} I={{ (V({vp},{vk}) > 0 && V({vg2},{vk}) > 1e-6) ? (1/{pp["KG1"]:g})*pwr(max((V({vg2},{vk})/{pp["KP"]:g})*ln(1+exp(min({pp["KP"]:g}*(1/{pp["MU"]:g}+V({vg1},{vk})/V({vg2},{vk})),50))),0),{pp["EX"]:g})*atan(V({vp},{vk})/{pp["KVB"]:g}) : 0 }}')
+                L.append(f'B{ref}_G2 {vg2} {vk} I={{ (V({vg2},{vk}) > 0) ? pwr(max(V({vg2},{vk})/{pp["MU"]:g}+V({vg1},{vk}),0),{pp["EX"]:g})/{pp["KG2"]:g} : 0 }}')
+                if pp['ISG'] > 0:
+                    L += [f'.MODEL {ref}_GMOD D (IS={pp["ISG"]:g} N={pp["NG"]:g})', f'D{ref}_G {vg1} {vk} {ref}_GMOD']
+        elif typ in ('TRIODE', 'V', 'TUBE') and ('P' in P or 'A' in P) and {'G', 'K'} <= set(P):
+            if val.upper() not in cards: missing.append(f'{ref} .model {val}')
+            else:
+                tp = dict(_dk.TRIODE_DEF); tp.update(cards[val.upper()][1])
+                vp, vg, vk = n(P.get('P') or P['A']), n(P['G']), n(P['K'])
+                L.append(f'B{ref}_P {vp} {vk} I={{ (V({vp},{vk}) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V({vp},{vk})/{tp["KP"]:g})*ln(1+exp(min({tp["KP"]:g}*(1/{tp["MU"]:g}+V({vg},{vk})/sqrt({tp["KVB"]:g}+V({vp},{vk})*V({vp},{vk}))),50))),0),{tp["EX"]:g}) : 0 }}')
+                if tp['ISG'] > 0:
+                    L += [f'.MODEL {ref}_GMOD D (IS={tp["ISG"]:g} N={tp["NG"]:g})', f'D{ref}_G {vg} {vk} {ref}_GMOD']
+        elif typ == 'XFMR':
+            m = re.fullmatch(r'(\d*\.?\d+):(\d*\.?\d+)', val)
+            w = {}
+            for p, node in pins.items():
+                k, _, end = p.rpartition('_')
+                if end in ('TOP', 'BOTTOM'): w.setdefault(k, {})[end] = n(node)
+            if not m or any(len(e) != 2 for e in w.values()): raise SystemExit(f'FAIL {ref}: cannot read transformer {val} {pins}')
+            a, b, lm, k_, dcp, dcs = xfmr_params(ref, val, fx, notes)
+            names = []
+            for kk, e in sorted(w.items()):
+                t = a if kk.startswith('P') else b
+                dcr = dcp if kk.startswith('P') else dcs
+                L += [f'R{ref}_{kk} {e["TOP"]} {ref}_{kk}_m {dcr}', f'L{ref}_{kk} {ref}_{kk}_m {e["BOTTOM"]} {lm * (t / a) ** 2}']
+                names.append(f'L{ref}_{kk}')
+            L += [f'K{ref}_{i}{j} {names[i]} {names[j]} {k_}' for i in range(len(names)) for j in range(i + 1, len(names))]
+        elif (val.upper() in subs or typ.upper() in subs) and not _single_sub_on_dip8(typ, val, subs):
+            sc = val.upper() if val.upper() in subs else typ.upper(); ports = subs[sc]
+            miss = [q for q in ports if q not in pins]
+            if miss: raise SystemExit(f'FAIL {ref}: subckt {sc} ports {ports}, netlist pins lack {miss}')
+            L.append(f'X{ref} {" ".join(n(pins[q]) if pins[q] != "-" else f"{ref}_nc_{q}" for q in ports)} {sc}')
+        elif typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
+            is_dual = (typ in OPAMP2 or val in OPAMP2)
+            vpp_pin = '8' if is_dual else '7'
+            op_p = dict(_dk.OPAMP_DEF); op_p['A0'] = A0; op_p['GBW'] = GBW
+            if val.upper() in cards and cards[val.upper()][0] == 'opamp':
+                op_p.update(cards[val.upper()][1])
+            a0_, gbw_, vhr_ = op_p['A0'], op_p['GBW'], op_p['VHR']
+            has_rails = P.get(vpp_pin) in fx and P.get('4') in fx and fx[P[vpp_pin]] > fx[P['4']] + 2 * vhr_
+            sc = val.upper() if val.upper() in subs else typ.upper()
+            if _single_sub_on_dip8(typ, val, subs):
+                for i, (o, pp, nn) in enumerate(HALVES2 if is_dual else HALVES1):
+                    if all(P.get(k) for k in (o, pp, nn)):
+                        h = f'{ref}{"AB"[i]}'
+                        port = {'1': P[pp], '2': P[nn], '3': P.get(vpp_pin), '4': P.get('4'), '5': P[o]}
+                        if not port['3'] or not port['4']: raise SystemExit(f'FAIL {ref}: subckt {sc} needs supply pins {vpp_pin} and 4')
+                        L.append(f'X{h} {" ".join(n(port[q]) for q in subs[sc])} {sc}')
+                continue
+            for i, (o, pp, nn) in enumerate(HALVES2 if is_dual else HALVES1):
+                if all(P.get(k) for k in (o, pp, nn)):
+                    h = f'{ref}{"AB"[i]}'
+                    if has_rails:
+                        vhi, vlo = fx[P[vpp_pin]] - vhr_, fx[P['4']] + vhr_
+                        vmid, vhalf = 0.5 * (vhi + vlo), 0.5 * (vhi - vlo)
+                        vsl_ = op_p['SR'] * a0_ / (2 * math.pi * gbw_)          # stage 1 current limit: slew rate SR into the pole (tau = A0 / 2 pi GBW)
+                        L += [f'B{h} 0 {h}_i I={{{vsl_:g} * tanh({a0_:g} * V({n(P[pp])},{n(P[nn])}) / {vsl_:g}) / {a0_:g}}}',
+                              f'R{h}_i {h}_i 0 {a0_:g}', f'C{h}_i {h}_i 0 {1 / (2 * math.pi * gbw_):.6e}',
+                              f'E{h} {n(P[o])} 0 vol={{{vmid:g} + {vhalf:g} * tanh((V({h}_i) - {vmid:g}) / {vhalf:g})}}']
+                    else:
+                        L += [f'G{h} 0 {h}_i {n(P[pp])} {n(P[nn])} 1', f'R{h}_i {h}_i 0 {a0_:g}', f'C{h}_i {h}_i 0 {1 / (2 * math.pi * gbw_):.6e}',
+                              f'E{h} {n(P[o])} 0 {h}_i 0 1']
+            if not has_rails:
+                notes.append(f'{ref} op-amp linear (A0 {a0_:g}, GBW {gbw_:g}, no rails): add .subckt {val} to models or rails in map for clipping')
+        else: open_.append(f'{ref} {typ}')
+    if missing: raise SystemExit('FAIL models missing in ' + str(models) + ': ' + ', '.join(missing))
+    if models and os.path.exists(models):
+        w = lib_gate(models, {x.upper() for t_, v_, _ in rows.values() for x in (t_, v_)} & (mods | set(subs)))
+        if w: notes.append(w)
+    nodes = {v for _, (_, _, p) in rows.items() for v in p.values()}
+    for k, v in fx.items():
+        if k in nodes and k not in gnd: L.append(f'V_{k} {k} 0 {v}')
+    for ld in load:
+        nn_, _, r = ld.partition('='); a, _, b = nn_.partition(','); L.append(f'RLOAD_{a} {n(a)} {n(b or "0")} {si(r)}')
+    L += [src, analysis, '.end']
+    unk = set(sets) - used
+    if unk: raise SystemExit(f'FAIL --set names not found: {", ".join(sorted(unk))}')
+    return '\n'.join(L), open_, notes
+
+def run_ngspice(text):
+    import tempfile
+    ng = ngspice_bin()
+    if not ng:
+        print('NOT RUN: ngspice not installed (apt-get install ngspice)', file=sys.stderr)
+        sys.exit(EXIT_TOOL_ERROR)
+    d = tempfile.mkdtemp(prefix='gmk_')
+    try:
+        p = os.path.join(d, 'x.cir'); open(p, 'w').write(text)
+        r = run_cmd([ng, '-b', p], default_timeout=600.0, cwd=d, exit_on_error=True)
+        return r.stdout + r.stderr
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _harm_res_dbc(a, b):
+    """Residual |a - b| of two harmonic levels (dBc re fundamental), in dBc."""
+    return 20.0 * math.log10(max(abs(10 ** (a / 20) - 10 ** (b / 20)), 1e-15))
+
+
+def _harm_ok(a, b):
+    """verify-cpp --oracle-spice harmonic gate: within 1.0 dB (ear table), or residual <= -70 dBc (10 dB under the H2 ear floor)."""
+    return abs(a - b) <= 1.0 or _harm_res_dbc(a, b) <= -70.0
+
+
+def ng_tran(o, path, t_tot):
+    """Column 1 of a .tran wrdata file; FAIL if ngspice aborted or the data stop short of t_tot
+    (ngspice writes the partial run after 'Timestep too small', which would otherwise be analysed as a result)."""
+    import numpy as np
+    bad = [l.strip() for l in o.splitlines() if 'aborted' in l or 'imestep too small' in l]
+    if not os.path.exists(path) or bad: raise SystemExit('FAIL ngspice tran:\n' + '\n'.join(bad)[:800])
+    d = np.loadtxt(path, ndmin=2)
+    if len(d) < 2 or d[-1, 0] < t_tot * (1 - 1e-6): raise SystemExit(f'FAIL ngspice tran stopped at {d[-1, 0] if len(d) else 0:.6g} s of {t_tot:.6g} s')
+    return d[:, 1]
+
+
+def gr_measure(y, f, ppc, t_pre, t_atk, t_rel, lo_dbu, hi_dbu):
+    """Measure steady-state GR (dB) and tau63 attack/release (ms) from modulated carrier y."""
+    import numpy as np
+    fs = f * ppc
+    n_pre = int(round(t_pre * f))
+    n_atk = int(round(t_atk * f))
+    n_rel = int(round(t_rel * f))
+    n_tot = min(len(y) // ppc, n_pre + n_atk + n_rel)
+    blk = y[:n_tot * ppc].reshape(n_tot, ppc)
+    rms = np.sqrt(np.mean(blk ** 2, axis=1))
+    amp_lo = 0.7745966692414834 * (10.0 ** (lo_dbu / 20.0))
+    amp_hi = 0.7745966692414834 * (10.0 ** (hi_dbu / 20.0))
+    in_rms = np.empty(n_tot)
+    in_rms[:min(n_pre, n_tot)] = amp_lo
+    if n_tot > n_pre:
+        in_rms[n_pre:min(n_pre + n_atk, n_tot)] = amp_hi
+    if n_tot > n_pre + n_atk:
+        in_rms[n_pre + n_atk:] = amp_lo
+    gain_db = 20.0 * np.log10(np.maximum(rms, 1e-30) / in_rms)
+    g0 = float(np.median(gain_db[max(0, n_pre // 2):n_pre]))
+    gr_db = gain_db - g0
+    a0, a1 = n_pre, min(n_pre + n_atk, n_tot)
+    gr_ss = float(np.median(gr_db[a0 + max(1, (a1 - a0) * 3 // 4):a1]))
+    # Attack tau63: 63.2% of gr_ss (gr_ss is negative for compression)
+    tgt_atk = 0.6321205588 * gr_ss
+    atk_seg = gr_db[a0:a1]
+    idx_a = np.where(atk_seg <= tgt_atk if gr_ss < 0 else atk_seg >= tgt_atk)[0]
+    tau_atk_ms = (float(idx_a[0]) + 0.5) / f * 1000.0 if len(idx_a) else float('nan')
+    # Release tau63: recover 63.2% from gr_ss back toward 0 (i.e. remaining <= 0.367879 * gr_ss)
+    r0 = a1
+    rel_seg = gr_db[r0:n_tot]
+    tgt_rel = 0.3678794412 * gr_ss
+    idx_r = np.where(rel_seg >= tgt_rel if gr_ss < 0 else rel_seg <= tgt_rel)[0]
+    tau_rel_ms = (float(idx_r[0]) + 0.5) / f * 1000.0 if len(idx_r) else float('nan')
+    t_ms = (np.arange(n_tot) + 0.5) / f * 1000.0
+    in_dbu = np.where(np.arange(n_tot) < n_pre, lo_dbu, np.where(np.arange(n_tot) < n_pre + n_atk, hi_dbu, lo_dbu))
+    return dict(gr_ss_db=gr_ss, tau_atk_ms=tau_atk_ms, tau_rel_ms=tau_rel_ms, t_ms=t_ms, in_dbu=in_dbu, gain_db=gain_db, gr_db=gr_db)
+
+def cmd_spice(a):
+    """gmk.py spice deck|op|thd <net> [--board B] [--set K=V,..] [--models F] [--map sync_map.tsv[,..]] [--gnd 0V,GND]
+         [--load A,B=24k] [--rs 150] [--in A[,B]] [--out C[,D]] [--f 1000] [--levels -10,0,10] [--per 30] [--ana 10] [--ppc 256] [--csv F] [--print N1,N2]
+         --ppc: max time step = 1/(f ppc). Solver-vs-solver tests use a step where both are converged (hard clipping: >= 2048)."""
+    import numpy as np
+    if len(a) < 2 or a[0] not in ('deck', 'op', 'thd', 'ac', 'gr'): sys.exit(cmd_spice.__doc__)
+    mode, a = a[0], list(a[1:])
+    opt = {'--board': None, '--set': '', '--models': None, '--map': '', '--gnd': '0V,GND', '--load': '', '--in': None, '--out': None,
+           '--rs': '0', '--f': '1000', '--levels': '0', '--per': '30', '--ana': '10', '--csv': None, '--print': '', '--ppc': '256',
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': '4', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5'}
+    for k in opt:
+        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if len(a) != 1: sys.exit(cmd_spice.__doc__)
+    net = a[0]; gnd = set(opt['--gnd'].split(','))
+    sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv)
+    fx, st = fixtures([p for p in opt['--map'].split(',') if p])
+    load = [x for x in opt['--load'].split(';') if x]
+    ng = lambda x: ('0' if x in gnd else x) if x else None
+    pin = [ng(x) for x in ((opt['--in'] or '').split(',') + [None])[:2]]
+    rs = float(opt['--rs'] or 0); rs_txt = ''
+    if rs and pin[0]:                                   # 0.15.3: source impedance split over the legs, same as dk (dkcmd dk_setup RSRC)
+        legs = [x for x in pin[:2] if x and x != '0']
+        rs_txt = ''.join(f'R_GMKSRC{q} gmk_src{q} {x} {rs / len(legs):g}\n' for q, x in enumerate(legs))
+        pin = [f'gmk_src{q}' for q in range(len(legs))] + [None]
+    head = lambda: (f'# gmk {VERSION} spice {mode} | netlist {net} sha256 {sha(net, 8)} | set {opt["--set"] or "-"} | models '
+                    f'{opt["--models"] or "-"} {sha(opt["--models"], 8) if opt["--models"] else ""} | map {opt["--map"] or "-"} | load {opt["--load"] or "-"} | rs {opt["--rs"]}')
+    quiet = '\n'.join(f'V_IN{i} {x} 0 0' for i, x in enumerate(pin[:2]) if x and x != '0')
+    if mode in ('deck', 'op'):
+        an = '.op'
+        if mode == 'op' and opt['--print']:
+            an = '.control\nop\n' + ''.join(f'print v({x})\n' for x in opt['--print'].split(',')) + '.endc'
+        text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + quiet, an)
+        if mode == 'deck': print(text); return
+        o = run_ngspice(text)
+        print(head()); print(f'# OPEN (not modelled): {", ".join(open_) or "-"}'); [print('# ' + x) for x in notes]
+        for l in o.splitlines():
+            if re.match(r'\s*v\(', l.lower()) or 'error' in l.lower(): print(l.strip())
+        return
+    if not opt['--in'] or not opt['--out']: sys.exit(f'FAIL {mode} needs --in and --out')
+    po = [ng(x) for x in (opt['--out'].split(',') + [None])[:2]]
+    expr = f'v({po[0]})-v({po[1]})' if (po[1] and po[1] != '0') else f'v({po[0]})'
+    lin_vecs = f'v({po[0]}) v({po[1]})' if (po[1] and po[1] != '0') else f'v({po[0]})'
+    if mode == 'ac':                                      # small-signal FR at the .op point: same csv as gmk ac
+        import tempfile
+        rng = opt['--f'] if ':' in opt['--f'] else '10:40000:48'
+        f0, f1, nd = rng.split(':')
+        src = (f'V_IN0 {pin[0]} 0 dc 0 ac 0.5\nV_IN1 {pin[1]} 0 dc 0 ac 0.5 180' if (pin[1] and pin[1] != '0') else f'V_IN0 {pin[0]} 0 dc 0 ac 1')
+        td = tempfile.mkdtemp(prefix='gmk_ac_')
+        try:
+            out = os.path.join(td, 'h.txt')
+            an = f'.control\nac dec {int(nd)} {f0} {f1}\nlet h = {expr}\nwrdata {out} h\n.endc'
+            text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
+            o = run_ngspice(text)
+            if not os.path.exists(out): raise SystemExit('FAIL ngspice:\n' + '\n'.join(l for l in o.splitlines() if 'rror' in l)[:800])
+            d = np.loadtxt(out); h = d[:, 1] + 1j * d[:, 2]
+        finally:
+            shutil.rmtree(td, ignore_errors=True)
+        rows = [head(), f'# in {opt["--in"]} out {opt["--out"]} | .ac at the .op point | OPEN: {", ".join(open_) or "-"}'
+                + (f' | {"; ".join(notes)}' if notes else ''), 'f_hz,db,deg']
+        rows += [f'{f:.6g},{20 * math.log10(max(abs(x), 1e-30)):.5f},{math.degrees(cmath.phase(x)):.3f}' for f, x in zip(d[:, 0], h)]
+        txt = '\n'.join(rows) + '\n'
+        if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+        k = int(np.argmin(np.abs(d[:, 0] - 1000)))
+        print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(abs(h[k])):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+        if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
+        return
+    if mode == 'gr':
+        import tempfile
+        f = float(opt['--f']); ppc = int(opt['--ppc']) if opt['--ppc'] != 'auto' else max(64, math.ceil(48000 / f))
+        lo, hi = float(opt['--lo']), float(opt['--hi'])
+        t_pre, t_atk, t_rel = float(opt['--pre']), float(opt['--atk']), float(opt['--rel'])
+        A_lo = math.sqrt(2) * 0.7745966692414834 * 10 ** (lo / 20)
+        A_hi = math.sqrt(2) * 0.7745966692414834 * 10 ** (hi / 20)
+        env_e = f'(time < {t_pre:g} ? {A_lo:g} : (time < {t_pre + t_atk:g} ? {A_hi:g} : {A_lo:g})) * sin(2 * {math.pi:.15g} * {f:g} * time)'
+        src = (f'B_IN0 {pin[0]} 0 V={{0.5 * ({env_e})}}\nB_IN1 {pin[1]} 0 V={{-0.5 * ({env_e})}}' if (pin[1] and pin[1] != '0')
+               else f'B_IN0 {pin[0]} 0 V={{{env_e}}}')
+        td = tempfile.mkdtemp(prefix='gmk_gr_')
+        try:
+            out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc); t_tot = t_pre + t_atk + t_rel
+            an = f'.tran {dt} {t_tot} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out} {expr}\n.endc'
+            text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
+            o = run_ngspice(text)
+            y = ng_tran(o, out, t_tot)
+        finally:
+            shutil.rmtree(td, ignore_errors=True)
+        res = gr_measure(y, f, ppc, t_pre, t_atk, t_rel, lo, hi)
+        out_l = [head(), f'# f {f:g} Hz | lo {lo:g} hi {hi:g} dBu | pre {t_pre:g} atk {t_atk:g} rel {t_rel:g} s | ppc {ppc}',
+                 f'# gr_ss {res["gr_ss_db"]:.3f} dB | tau63_atk {res["tau_atk_ms"]:.2f} ms | tau63_rel {res["tau_rel_ms"]:.2f} ms',
+                 't_ms,in_dbu,gain_db,gr_db']
+        out_l += [f'{t:.3f},{idb:.2f},{gdb:.3f},{gr:.3f}' for t, idb, gdb, gr in zip(res['t_ms'], res['in_dbu'], res['gain_db'], res['gr_db'])]
+        txt = '\n'.join(out_l) + '\n'
+        if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+        print('\n'.join(out_l[:3]) + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+        return
+    f = float(opt['--f']); per, ana, ppc = int(opt['--per']), int(opt['--ana']), int(opt['--ppc'])
+    rows = [head(), f'# f {f:g} Hz | in {opt["--in"]} out {opt["--out"]} | {per} periods, last {ana} analysed', 'in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7']
+    open_ = []; notes = []
+    for lev in [float(x) for x in opt['--levels'].split(',')]:
+        A = math.sqrt(2) * 0.7746 * 10 ** (lev / 20)
+        src = (f'V_IN0 {pin[0]} 0 dc 0 sin(0 {A / 2} {f})\nV_IN1 {pin[1]} 0 dc 0 sin(0 {-A / 2} {f})' if (pin[1] and pin[1] != '0')
+               else f'V_IN0 {pin[0]} 0 dc 0 sin(0 {A} {f})')
+        import tempfile
+        td = tempfile.mkdtemp(prefix='gmk_thd_')
+        try:
+            out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc)
+            an = f'.tran {dt} {per / f} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out} {expr}\n.endc'
+            text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
+            o = run_ngspice(text)
+            y = ng_tran(o, out, per / f); N = ana * ppc; y = y[-N:]; Y = np.abs(np.fft.rfft(y)) / N * 2
+        finally:
+            shutil.rmtree(td, ignore_errors=True)
+        h = [Y[ana * k] for k in range(1, 8)]
+        rows.append(f'{lev:g},{20 * math.log10(h[0] / (math.sqrt(2) * 0.7746)):.3f},{20 * math.log10(h[0] / A):.3f},'
+                    + ','.join(f'{20 * math.log10(max(x, 1e-15) / h[0]):.2f}' for x in h[1:]))
+    rows[1] += f' | OPEN: {", ".join(open_) or "-"}' + (f' | {"; ".join(notes)}' if notes else '')
+    txt = '\n'.join(rows) + '\n'
+    if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+    print(txt, end='')
