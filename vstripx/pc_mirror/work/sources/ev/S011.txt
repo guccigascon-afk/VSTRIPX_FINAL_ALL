@@ -1,6 +1,0 @@
-# source: https://sy-dep-epc-lpc.web.cern.ch/components/datasheets/epc-lpc%20(converters)/2N6487%202N6488%202N6490%202N6491-TO220%20BJT-On%20semi.pdf
-# class: datasheet  fetched: 2026-12-10  plan: -
-# capture: tool=kit-fetch status=BLOCKED attempts=direct:200:0B browser-ua:200:0B wayback:404:0B body_sha=ba1375b398ddf4290e89297d2e07679e484570d61fded9f165d4bc75d7bbdc5e
-# ---
-URL https://sy-dep-epc-lpc.web.cern.ch/components/datasheets/epc-lpc%20(converters)/2N6487%202N6488%202N6490%202N6491-TO220%20BJT-On%20semi.pdf
-all attempts failed: direct:200:0B browser-ua:200:0B wayback:404:0B

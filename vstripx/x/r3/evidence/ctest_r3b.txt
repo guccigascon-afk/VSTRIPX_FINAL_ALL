@@ -1,3 +1,0 @@
-100% tests passed, 0 tests failed out of 3
-
-Total Test time (real) =  63.79 sec

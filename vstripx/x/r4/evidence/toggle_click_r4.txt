@@ -1,7 +1,0 @@
-byMp573    steady max|dy| 0.0705  after toggle 0.0705  ratio 1.00
-byLa502    steady max|dy| 0.0705  after toggle 0.0709  ratio 1.01
-byMu524    steady max|dy| 0.0705  after toggle 0.0705  ratio 1.00
-byTs500    steady max|dy| 0.0705  after toggle 0.0709  ratio 1.01
-byDriver   steady max|dy| 0.0705  after toggle 0.0707  ratio 1.00
-sc->Off    steady max|dy| 0.0705  after toggle 0.0705  ratio 1.00
-sc->90+6k  steady max|dy| 0.0705  after toggle 0.0705  ratio 1.00

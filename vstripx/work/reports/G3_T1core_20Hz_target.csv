@@ -1,4 +1,0 @@
-# G3 target T1 core | netlist MP573_R1.net sha256 b0908cc7 | Neve 10468 (=VTB9045, bac 3) THD @20 Hz, muc tai so cap T1, nguon 50/200 ohm (JLM Audio). Dong 7 dBu = FIT, dong 9 dBu = KIEM
-in_dbu,thd_pct
-7,0.5
-9,1.0

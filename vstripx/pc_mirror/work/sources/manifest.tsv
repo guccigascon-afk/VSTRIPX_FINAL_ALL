@@ -1,9 +1,0 @@
-# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
-# id	kind	target	date	sha256	page	note
-mp573_sch	file	../../SoundSkulptor DSP builds/mic pres/MP573 neve pre/mp573-schematic-04.pdf	2026-12-10	f54ed2742ce009af8bf764adfbb39a480466394a4cbcdbc4370c88845b8a3da5	1-4	Sound Skulptor MP573 Sch Rev 2.3 (golden netlist)
-mp573_parts	file	../../SoundSkulptor DSP builds/mic pres/MP573 neve pre/mp573-partslist-04.pdf	2026-12-10	cd8d245979e7df78108e49c8892f83bcd04073e692ec17edf990dc6acbb70b6c	1	partslist PCB 2.3: 76/76 R/C/Q
-mp573_setup	file	../../SoundSkulptor DSP builds/mic pres/MP573 neve pre/mp573-setup-guide-02.pdf	2026-12-10	97296be588e60bd6bfdf9ec31f4f4f2d5345e088efb08aaf8991eb7225b95d80	1	setup guide 2.1: V+ 24.0 V, 3.0 V on R47
-mp573_manual	file	../../SoundSkulptor DSP builds/mic pres/MP573 neve pre/mp573-usermanual-02.pdf	2026-12-10	a60c9269bed485d53cc5074ed9a932bef26c6d488a088a75ff25baa00777f535	1	user manual 2.1: gain 10-60, trim +-10, FR/THD spec
-cordell	file	../../DIYRE DSP/Colour Strip 4 - V Doan Customized/FA38/spice/models/Cordell-Models.txt	2026-12-10	efe0150bcf2c835b10fe8c7b84cbb59e3e3f5bd4cf4fe974f8284e96dafda573	BC550C,MJE15032C,BD139C	Cordell-Models.txt 2011-04-20 (not manufacturer cards)
-onsemi_2n6487d	file	sources/ds/onsemi_2N6487D_rev16.pdf	2026-12-10	f12056bc3422270385acfe10375228337e2e0a5f1ce8120b489c1711c7186aed	p2 table, p4 Fig.7-8, p5 Fig.10	onsemi 2N6487/D Rev.16 Nov 2014, via CERN EPC mirror
-on_2n6487_old	file	sources/ds/on_2N6487_old_rev.pdf	2026-12-10	715a2487f1d5123f0bd1634a8fcc41a153b48c528dadb91548a5cb8cf46001b4	p1-2	older ON/Motorola revision via electrokit; cross-check hFE 20-150 @5A, fT>=5MHz

@@ -1,5 +1,0 @@
-# gmk 0.10.0 ear | A reports/G3_fr_LINE30.csv | B reports/4a_dk_LINE30.csv
-Gain/FR rộng băng (1 oct)      0.401 @   20000 Hz  GHI (ABX nếu cần)
-Đỉnh hẹp                       0.001 @   14151 Hz  BỎ QUA
-Dip hẹp                        0.003 @   19320 Hz  BỎ QUA
-=> GHI

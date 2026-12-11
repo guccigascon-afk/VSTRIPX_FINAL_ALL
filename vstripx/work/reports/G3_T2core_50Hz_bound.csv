@@ -1,3 +1,0 @@
-# G3 bound T2 core | netlist MP573_R1.net sha256 b0908cc7 | LO1166 trong 1073/1073SPX (AMS Neve spec, bac 3): THD <0.07% 50 Hz-10 kHz @ +20 dBu ra 600 ohm, 80 kHz BW. Muc = ngo ra MP573
-in_dbu,thd_max_pct
-20,0.07
