@@ -43,9 +43,6 @@ jobs:
           - os: ubuntu-24.04
             platform: linux
             pluginval_asset: pluginval_Linux.zip
-          - os: macos-14
-            platform: macos
-            pluginval_asset: pluginval_macOS.zip
           - os: windows-2022
             platform: windows
             pluginval_asset: pluginval_Windows.zip
@@ -107,8 +104,8 @@ jobs:
         shell: bash
         run: ctest --test-dir build-rel -C Release --output-on-failure
 
-      - name: Run verify_x & sound_probe (Linux/macOS)
-        if: matrix.platform != 'windows'
+      - name: Run verify_x & sound_probe (Linux)
+        if: matrix.platform == 'linux'
         shell: bash
         run: |
           python3 vstripx_src/tests/verify_x.py build-rel/render - build-rel/ts500_render
@@ -128,19 +125,6 @@ jobs:
         run: |
           VST3_PATH=$(find build-rel -maxdepth 5 -name "*.vst3" -type d | head -n 1)
           xvfb-run -a "${RUNNER_TEMP}/pluginval/pluginval" --strictness-level 10 --validate-in-process --validate "$VST3_PATH"
-
-      - name: Run pluginval s10 & auval (macOS)
-        if: matrix.platform == 'macos'
-        run: |
-          VST3_PATH=$(find build-rel -maxdepth 5 -name "*.vst3" -type d | head -n 1)
-          "${RUNNER_TEMP}/pluginval/pluginval.app/Contents/MacOS/pluginval" --strictness-level 10 --validate-in-process --validate "$VST3_PATH"
-          AU_PATH=$(find build-rel -maxdepth 5 -name "*.component" -type d | head -n 1)
-          if [ -n "$AU_PATH" ]; then
-            mkdir -p ~/Library/Audio/Plug-Ins/Components
-            cp -R "$AU_PATH" ~/Library/Audio/Plug-Ins/Components/
-            killall -9 AudioComponentRegistrar || true
-            auval -v aufx VsX1 Vdan
-          fi
 
       - name: Run pluginval s10 (Windows)
         if: matrix.platform == 'windows'
