@@ -1,0 +1,244 @@
+ac VO   max |error| vs closed form 9.73e-08 dB
+ac SEC  max |error| vs closed form 7.24e-05 dB
+ac WIP  max |error| vs closed form 7.94e-08 dB
+check demo PASS (kit/MANIFEST line not judged here)
+check_sync 542 0.8.2 expects 44 checked + 22 SHADOW: PASS
+check_sync local R3/C1 in function bodies ignored: PASS
+check_sync struct-scope constant still checked: PASS
+check_sync array brace-init still SHADOW: PASS
+check_sync gmk:off hides + reports lines: PASS
+check_sync gmk marker no reason = FAIL: PASS
+check_sync gmk marker unclosed = FAIL: PASS
+check_sync gmk marker stray on = FAIL: PASS
+check auto-detects the only DECISIONS*.md: PASS
+check --decisions FILE: PASS
+check two ledgers without --decisions = FAIL: PASS
+check --decisions picks among several: PASS
+check --decisions missing file = FAIL: PASS
+check Gate board WRONG without @ = FAIL: PASS
+check dsp header@BOARD overrides Gate board: PASS
+ac FAIL when OPEN D1 cuts --in -> --out: PASS
+ac --sens R2 5% = closed form: PASS
+ac singular = FAIL message, no traceback: PASS
+ear --align: lag 37.4, gain -1.5 dB, null < -80: PASS
+ear reports inverted polarity (SỬA with --sum): PASS
+L38b ear: 3 deg phase = null raw -25.6 dB but PASS (phase < 5 deg is BỎ QUA, residual after phase fit below -60): PASS
+L38b ear: 8 deg phase stays FAIL and phase row GHI: PASS
+L38b ear: 1 % 3rd harmonic with no phase error stays Null FAIL (the exemption cannot hide distortion): PASS
+abx 12/16 -> p 0.0384 NGHE RA: PASS
+lock golden writes sha row: PASS
+lock R2: generated change table, only R2: PASS
+lock same file twice = refused: PASS
+check: placeholders listed as CHƯA LÀM, not FAIL: PASS
+check evidence: cited file missing: PASS
+check evidence: made on netlist not in ledger: PASS
+check evidence: real csv on the locked netlist: PASS
+check: netlist edited after lock = FAIL: PASS
+ear sweep: H2 +12 dB at +20 = SỬA, even/odd flip found, 0 dBu ignored: PASS
+ear sweep: 9 dB apart but both below floor = BỎ QUA, no even/odd flip: PASS
+ear sweep vs spec ceiling (thd_max_pct): PASS
+check prints fixture quality line: PASS
+spice op: rail fixture VP=10 V through 10k/10k = 5 V: PASS
+spice thd: 1:2 transformer gain +6.02 dB, diodes off at -40 dBu (H3 < -80 dBc): PASS
+spice thd: symmetric diode clamp at 0 dBu -> H3 above H2 by > 20 dB: PASS
+spice: missing .model = FAIL naming the part: PASS
+plugin.json version 0.16.1 = kit VERSION 0.16.1: PASS
+ac glob --set SW?=HI closes SWA (same matcher as spice): PASS
+ac --map = spice ac (coupled XFMR, one-pole op-amp): 5.0e-06 dB, 5.0e-04 deg: PASS
+ac without --map stays ideal (old results unchanged): differs 3.28 dB: PASS
+dk descriptor H(s) = gmk ac, ideal XFMR: 4.5e-14 dB: PASS
+dk H(z) = ac at bilinear-warped f, ideal XFMR, fs 44100: 1.1e-13 dB, radius 0.998576: PASS
+dk H(z) = ac at bilinear-warped f, ideal XFMR, fs 192000: 3.5e-13 dB, radius 0.999673: PASS
+dk descriptor H(s) = gmk ac, coupled XFMR: 6.8e-13 dB: PASS
+dk H(z) = ac at bilinear-warped f, coupled XFMR, fs 44100: 7.8e-09 dB, radius 1.000000: PASS
+dk H(z) = ac at bilinear-warped f, coupled XFMR, fs 192000: 2.6e-07 dB, radius 1.000000: PASS
+parallel C3+C4 merged into one state: PASS
+dk time recursion = bilinear RC (scipy lfilter), 4000 samples: max |diff| 1.9e-10: PASS
+dk match keeps DC params, drops charges (CJO, CJE, TF): PASS
+dk op = ngspice op, CE stage (B, C, E): max 0.0000 mV: PASS
+dk thd = ngspice thd, diode clipper: harmonics > -90 dBc within 0.00 dB, gain 0.000 dB; newton: 73728 samples, mean 2.68 it, max 4, not converged 0 | op ok | equilibrated cond(Aw) 6.40e+03: PASS
+dk thd = ngspice thd, CE stage into clipping: harmonics > -90 dBc within 0.21 dB, gain 0.000 dB; newton: 73728 samples, mean 3.00 it, max 5, not converged 0 | op ok | equilibrated cond(Aw) 1.00e+05: PASS
+P3 CORE small-signal LF gain unchanged under DC bias: 0.0000 dB: PASS
+P4 dk emit passes check_sync (no SHADOW): PASS
+P4 check_sync catches STALE dk emit header: PASS
+P4 gmk_dk_runtime.h + dk emit compiles with -Wall -Wextra -Werror: PASS
+P4 C++ binary runs without Newton fails: PASS
+P4 C++ vs Python null <= -120 dB (-164.9 dB): PASS
+spice deck: model without tag = FAIL naming DX: PASS
+dk op: model without tag = FAIL: PASS
+spice deck: model tag without src= = FAIL naming DX: PASS
+dk op: model tag without src= = FAIL: PASS
+spice deck: tagged model accepted: PASS
+dk op: tagged UNVERIFIED model runs and is reported: PASS
+dk match carries the tag to the matched card: PASS
+check Gate lib: n.lib -> FAIL: `* gmk: STATUS s: PASS
+check Gate lib: t.lib -> UNVERIFIED 1 (DX): PASS
+fixtures accepts scientific notation 2e0: PASS
+fixtures rejects "24 k": PASS
+dk.parse_models: 1M=1e-3, 1meg=1e6, 4p=4e-12: PASS
+dk.parse_models rejects non-number: PASS
+ac --f 1000:1000:1 single point without ZeroDivisionError: PASS
+dk emit missing --outdir gives FAIL message: PASS
+dk fit --param without _SAT gives FAIL message: PASS
+check_sync safe parser rejects code injection: PASS
+WP1 sources add file computes sha: PASS
+WP1 file + VERIFIED + page -> PASS: PASS
+WP1 src= missing id -> FAIL: PASS
+WP1 url + VERIFIED -> FAIL: PASS
+WP1 url + UNVERIFIED -> PASS: PASS
+WP1 modified source file -> sha FAIL: PASS
+WP1 open gap without semicolon theater -> PASS: PASS
+WP2 bom-diff clean -> PASS: PASS
+WP2 bom-diff SI equiv (1k2=1.2K, 100n=0.1uF) -> PASS: PASS
+WP2 bom-diff tampered R1 -> FAIL MAIN.R1: PASS
+WP2 wire-diff clean -> PASS: PASS
+WP2 wire-diff tampered R2.1 -> FAIL R2.1: PASS
+WP2 wire-diff --modes clean -> PASS: PASS
+WP2 wire-diff --modes tampered SW1b.HI -> FAIL SW1b.HI: PASS
+WP2 op-compare clean -> PASS: PASS
+WP2 op-compare wrong TP1 -> FAIL TP1: PASS
+WP4 finite-diff Jacobian (JFET+Triode+Opamp): PASS
+WP4 NJF 2N5484 dk vs ngspice (0 dBu): PASS
+WP4 NJF 2N5484 C++ -Werror null <= -120 dB (-242.5 dB): PASS
+WP4 PJF 2N5460 dk vs ngspice (0 dBu): PASS
+WP4 PJF 2N5460 C++ -Werror null <= -120 dB (-246.3 dB): PASS
+WP4 Triode 12AX7 dk vs ngspice (0 dBu): PASS
+WP4 Triode 12AX7 C++ -Werror null <= -120 dB (-261.9 dB): PASS
+WP4 Opamp OPA2134 clip dk vs ngspice (10 dBu): PASS
+WP4 Opamp OPA2134 clip C++ -Werror null <= -120 dB (-253.9 dB): PASS
+WP5 FET comp dk gr vs spice gr: PASS
+WP5 OPTO comp dk gr vs spice gr: PASS
+WP5 OPTO C++ -Werror null <= -120 dB (-211.8 dB): PASS
+WP3 S0_init.md (<=2KB, 5 sections): PASS
+WP3 S1_golden_netlist.md (<=2KB, 5 sections): PASS
+WP3 S2_mod_block.md (<=2KB, 5 sections): PASS
+WP3 S3_dsp_oracle.md (<=2KB, 5 sections): PASS
+WP3 S4_dsp_product.md (<=2KB, 5 sections): PASS
+WP3 S5_release_gate.md (<=2KB, 5 sections): PASS
+WP3 S2 workflow (sens -> ac -> ear -> lock): PASS
+v0.13.1 every <kit>/<path> in AGENTS/stages/skills exists: PASS
+v0.13.1 every `gmk.py <cmd>` in docs is a real subcommand: PASS
+v0.13.1 AGENTS keeps evidence rule (chắc chưa -> giữ đáp án, đổi khi có output): PASS
+v0.13.1 AGENTS: UNVERIFIED/PROXY does not halt work: PASS
+AGENTS không chứa quy trình bảo trì nội bộ (Một lượt / `- [ ] Ln`): PASS
+v0.13.1 audio_std.lib header does not claim curve fidelity from VERIFIED: PASS
+v0.13.3 OPA2134 dual package on 5-pin subckt gives +20 dB: PASS
+v0.13.3 dk emit preset POT is fixed: PASS
+v0.13.3 spice deck models BUSSED_RN: PASS
+v0.13.3 bom-diff without board column: PASS
+v0.13.3 check_sync STALE detected below a leading comment: PASS
+v0.13.3 fit_curve jfet --pol P positive-magnitude CSV: PASS
+v0.13.3 curve-check with no ngspice result = non-zero exit: PASS
+v0.13.3 12AU7 Ia(250 V, -8.5 V) = 10.5 mA: PASS
+v0.13.3 OPTO DC bias consistent and resetToDC repeatable (C++): PASS
+v0.13.3 curve-check BJT checks hFE when ib_a present (wrong BF -> FAIL): PASS
+v0.13.3 VTL5C3 with R_MIN audit-diff vs ngspice: PASS
+v0.13.3 VTL5C3 with R_MIN C++ -Werror null <= -120 dB: PASS
+dut_dk.h: 1 configs, pot groups - -> /tmp/gmk_vcpp_445gf10x
+# netlist /tmp/gmk_st__3w27fi1/jfet.net sha256 d6a23a94
+# dsp stamp: none (FAIL no DECISIONS*.md in .)
+check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+A           : null -241.91 dB (PASS <= -120 dB) | dc 1.7e-12 V (PASS <= 1e-4) | CPU   476.9 ns/spl ( 9.16% @ 192k,  10.9x RT) | nl=2 state=3 newton=3.97/18 | alias@15k  -44.6 dBc (re max(15k, 1k out))
+WP6 dk verify-cpp (emit -> check_sync -> -Werror -> null -> CPU -> alias): PASS
+0.16.0 reference project VDLTS500_0_1_6: check --release unapproved ACCEPT -> rc 2: PASS
+0.13.8 reference project VDLTS500_0_1_6: check --release --allow-accept rc 0: PASS
+v0.12 Zener BV/IBV audit-diff vs ngspice: PASS
+v0.12 Zener C++ -Werror null <= -120 dB: PASS
+v0.12 VCA THAT2181 audit-diff vs ngspice: PASS
+v0.12 OTA LM13700 audit-diff vs ngspice: PASS
+v0.12 DG412 ac --set U6=1000: PASS
+v0.12 audit-mutate 20/20: PASS
+v0.12 import-cir: PASS
+v0.12 audit-4b vs 4a oracle: PASS
+v0.13.1 audit-4b exits non-zero when 4b differs (null FAIL): PASS
+v0.13 PENTODE 6V6GT audit-diff vs ngspice: PASS
+v0.13 PENTODE 6V6GT C++ -Werror null <= -120 dB: PASS
+v0.13.2 audit-4b refuses --null > -60 without --abx-approved: PASS
+v0.13.2 audit-4b multi-level suite: PASS
+v0.13.2 curve-check --max-err fails when median > max_err: PASS
+v0.13.2 fit_curve single-VCE locks VAF=100 (no VAF=5 collapse): PASS
+v0.13.2 fit_curve single-VDS locks LAMBDA=0.01: PASS
+v0.13.2 dk bridge + VDL_COMP_DSP_Base run.py check 5/5: PASS
+v0.13.2 dk verify-cpp --set applies switch without --config: PASS
+v0.13.2 fit_curve bjt --pol P handles positive-magnitude CSV: PASS
+v0.13.2 audio_std BC547B curve-check <= 5% median: PASS
+v0.13.2 bom-diff --allow MAIN.R1..MAIN.R2: PASS
+v0.12 doc version README.md == 0.16.1: PASS
+v0.12 doc version kit/AGENTS.md == 0.16.1: PASS
+v0.12 doc version docs/HANDOFF.md == 0.16.1: PASS
+v0.13.5 init -> check: only "no netlist" fails (Gate comment, example map rows, kit model sources): PASS
+v0.13.5 C6 curve-check --max-err 10 on 16 kit curves (declared > 10 % excluded): PASS
+v0.13.5 B2/B7 dk bridge on a biased BJT stage: dsp/run.py check 5/5 (silence <= -120 dBFS, small-signal grDb ~ 0): PASS
+v0.13.5 check PASS with the bridged header in Gate dsp:: PASS
+v0.13.5 S5 check --release FAILs when the last block cites no verify_cpp/audit4b/cpu evidence (0.13.5: PASS, rc 0): PASS
+v0.13.5 0.14.1 dsp_stamp_line lists the Gate dsp_src files + models.lib: PASS
+v0.13.5 S5 check --release FAILs on an EMPTY evidence file (cpu): PASS
+v0.13.5 C4 check --release PASS, and FAIL on a PLACEHOLDER fixture: PASS
+v0.13.5 C2/H7 check --release FAILs on dummy verify_cpp.txt ("hello"): PASS
+v0.13.5 0.14.1 check --release FAILs STALE when a DSP file changes after the evidence, and on a cpu file without stamp: PASS
+v0.13.5 C4 check_sync FAILs when net:: only appears in comments (0 constants): PASS
+v0.13.5 C4 check_sync FAILs when net:: only appears in string literals (0 constants): PASS
+v0.13.5 L39 PROXY on the Gate board -> release FAIL; only on another board -> listed, no PROXY FAIL; unused -> FAIL: PASS
+v0.13.5 B3 check FAILs STALE when models changes after dk emit: PASS
+v0.13.5 B3 check FAILs STALE when map changes after dk emit: PASS
+v0.13.5 B7 gainAt(1 kHz) == dk thd gain at -40 dBu (0.01 dB): PASS
+v0.13.5 B4/B5 verify-cpp --outdir relative + --oracle-spice PASS: PASS
+v0.13.5 B5 negative control: RB modulation (dropped by dk) -> --oracle-spice FAIL: PASS
+v0.13.5 B8 verify-cpp --config P1=0.1 null <= -120 dB: PASS
+v0.13.5 B8 verify-cpp --config LO=P1=0.1;HI=P1=0.9: both configs null <= -120 dB: PASS
+v0.13.5 B9 bias pot moved (0.2 -> 0.5), reset: silence <= 1 uV and meter gain == dk thd at P1=0.5 (0.01 dB): PASS
+v0.13.5 K4 verify-cpp: silent --out -> FAIL no signal (0.13.5: "null 0.00 dB"): PASS
+v0.13.5 init --help: usage, rc != 0, no "--help" directory created: PASS
+v0.13.5 K4 boundary: -100 dB attenuator is not "no signal" (null PASS): PASS
+v0.13.5 harm gate: FAIL -50/-44, -65/-59, -30/-28.5 dBc; PASS -30/-29.9, -50/-49.5, -80/-74 dBc: PASS
+v0.13.5 K5 alias@15k re programme level: clipper + 160 Hz LP <= -80 dBc (0.13.5: -65.3 re the filtered 15 kHz tone): PASS
+v0.13.5 K6 spice thd FAILs on an aborted ngspice tran (0.13.5: gain -85 dB, H2..H7 0.00, rc 0): PASS
+v0.13.5 L11 spice gr FAILs on an aborted ngspice tran (no GR numbers from a partial run): PASS
+v0.13.5 NBV zener clamp dk vs spice gain at 0/+10 dBu within 0.05 dB ([-1.85, -7.838] vs [-1.85, -7.838]): PASS
+v0.13.5 K1 audit-4b --dsp SAT base: demo at -20 dBu (linear) PASS with latency 76 removed, Output +1 dB FAIL: PASS
+v0.13.5 K4 audit-4b: silent Oracle --out -> FAIL no signal (mutation-checked): PASS
+v0.13.5 K3 TS500 verify-cpp: null <= -120 dB, dc <= 1e-4 V, no Newton failure (before 9c6153b: -100 dB; before the 1e-8 floor: newton fails=19): PASS
+v0.13.5 L5 K3 negative control: residual floor 1e-9 -> verify-cpp FAILs with Newton failures (the 1e-8 floor is what K3 depends on): PASS
+v0.13.5 L36 TS500 project netlist (Q1 + REG_ADJ sink): C++ dc() converges, null <= -120 dB, dc <= 1e-4 V (before: FAIL config 0 dcok=0): PASS
+v0.13.5 L36 negative control: no damped rescue in dc() -> verify-cpp FAIL dcok=0 (mutation really changed the runtime): PASS
+v0.13.5 B1 audit-4b: exact product PASS, +6 dB and -20 dB products FAIL: PASS
+v0.13.5 B10 audit-4b --dsp: bridged Engine PASS at -20/+10 dBu (latency removed), Output +1 dB FAIL: PASS
+L8 text LF == CRLF (full and 8-char): PASS
+L8 binary stays raw (CR kept): PASS
+L8 real change still changes sha: PASS
+L8 gen_consts sha256 stamp LF == CRLF: PASS
+L8 VERSION CRLF copy sha == MANIFEST: PASS
+L8 models/audio_std.lib CRLF copy sha == MANIFEST: PASS
+gate verdict PASS -> không lỗi: PASS
+gate verdict => FAIL -> báo lỗi: PASS
+gate verdict FAIL đầu dòng -> báo lỗi: PASS
+gate verdict NOT RUN -> báo lỗi: PASS
+gate verdict => SỬA -> báo lỗi: PASS
+gate verdict rc=1 -> báo lỗi: PASS
+gate verdict compile FAIL -> báo lỗi: PASS
+gate verdict Mutation score thiếu -> báo lỗi: PASS
+gate ACCEPT đúng sha -> cho qua: PASS
+gate ACCEPT sai sha -> vẫn báo lỗi: PASS
+gate ACCEPT lý do quá ngắn -> vẫn báo lỗi: PASS
+gate file sửa sau ACCEPT (sha đổi) -> báo lỗi: PASS
+tests mọi kit/tests/test_*.py đều được selftest gọi (file mới chưa nối = FAIL): PASS
+tests sources plan/log/grep: plan OPENs topic URLs from the Project docs, log gates on gap keywords: PASS
+tests sources fetch/attach: kit captures the page, quote must be in it, 403 chain, BLOCKED never concludes, audit refuses WebFetch/manual rows: PASS
+tests REG_ADJ: dk op / ngspice / gmk ac agree with the hand-calculated current sink: PASS
+tests spice deck: zener knee <= 0 split, spice thd runs and agrees with dk: PASS
+tests audit-diff: open-loop balanced op-amp output = INDETERMINATE, closed loop / unbalanced stay FAIL: PASS
+tests dk op-amp: rail clamp after the pole, slew-limited stage 1 (unity stage +10 dBu at 1 kHz, hard clip vs ngspice): PASS
+tests dk thd: Newton converges on the zener clamp (0 failures, < 10 iterations mean, gain/h3 vs spice thd): PASS
+tests zener: no forward leak from the breakdown term (dk.py eval, ngspice deck): PASS
+tests check --release: evidence with a SỬA/FAIL verdict blocks unless ACCEPTed in DECISIONS: PASS
+tests adversarial attack matrix: every release/sync/source attack FAILs: PASS
+tests 0.14.1 audit-4b --band 20000 default: out-of-band spur is not SỬA, in-band spur and --band 0 still FAIL, --json: PASS
+tests 0.14.1 stamp/curve/S1: product DSP edited after the evidence (X1) / stamp missing / file added / models.lib edited -> check --release FAIL STALE: PASS
+tests 0.14.2 stage (S0-S2) gates and SessionStart/PreToolUse hooks: PASS
+tests 0.14.3 beta CASE_STUDY template, PostToolUse telemetry, and study check/digest: PASS
+tests 0.15.0 anchor: held-out bench validation (THD/GR/FR/TP), provenance, and stale targets gate: PASS
+tests 0.15.3 V-STRIP X beta bugs: ear --thd > fs/2 + spur, rs/load oracle parity, docs/ ledger, runtime fast path opt-in, Gate netlist line, doctor MSVC/JUCE, Claude Code hooks: PASS
+tests 0.16.0 C++ DK runtime header hygiene (<immintrin.h> before/after) & 0 RT allocs in resetStatesToDC/setPots/processSample: PASS
+tests 0.16.1 audio_std.lib BJT models (BC850C/BC550C Nexperia/Philips <=5%, 2N6488 ON Semi Fig.8/10) + manifest provenance: PASS
+selftest PASS

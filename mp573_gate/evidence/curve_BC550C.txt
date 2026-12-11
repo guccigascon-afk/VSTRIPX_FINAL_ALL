@@ -1,0 +1,5 @@
+# curve-check BC550C card sha256 e3f33697 csv spice/BC550C_philips_ds.csv sha256 920d6c53 method table
+# kind bjt | max-err 5 | 1 points | models spice/models.lib
+# max_rel_err = 1.73% | median_rel_err = 1.73%
+# hFE: max_rel_err = 4.46% | median_rel_err = 4.46%
+=> PASS

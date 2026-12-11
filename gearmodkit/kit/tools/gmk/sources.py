@@ -1,0 +1,554 @@
+"""gmk.sources — sources init/add/check/plan/log/grep/fetch/attach/audit. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+import hashlib, os, re, shutil, subprocess, sys
+from gmk.core import KIT, find_ledger, load_manifest, sha
+
+def _sources_audit(root, dec=None):
+    """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
+    classes = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0
+    if not os.path.isfile(lp): bad.append('sources/search_log.tsv missing')
+    else:
+        for ln, l in enumerate(open(lp, encoding='utf8').read().splitlines(), 1):
+            if not l.strip() or l.lstrip().startswith('#'): continue
+            c = (l.split('\t') + [''] * 9)[:9]; sid, cls, q, act, dt, ev, h, res, note = [x.strip() for x in c]; n += 1; t = f'row {ln} ({sid})'
+            if cls not in classes: bad.append(f'{t}: unknown class {cls!r}')
+            elif act == 'OPENED': seen.add(cls)   # BLOCKED / SNIPPET_ONLY rows do not cover a class (L50)
+            if act not in ('OPENED', 'SNIPPET_ONLY', 'BLOCKED', 'NONE'): bad.append(f'{t}: unknown action {act!r}')
+            if res not in ('FOUND', 'NOT_FOUND') and not (act in ('BLOCKED', 'SNIPPET_ONLY', 'NONE') and res == '-'): bad.append(f'{t}: unknown result {res!r}')
+            if res in ('FOUND', 'NOT_FOUND') and act != 'OPENED': bad.append(f'{t}: result={res} but action={act} (only OPENED may conclude)')
+            if act == 'OPENED':
+                fp = os.path.join(root, ev.replace('\\', '/'))
+                if not ev or not os.path.isfile(fp) or os.path.getsize(fp) == 0: bad.append(f'{t}: OPENED but evidence_file missing/empty: {ev}'); continue
+                if len(h) < 12 or not sha(fp).startswith(h.lower()): bad.append(f'{t}: evidence sha mismatch')
+                body = open(fp, encoding='utf8', errors='replace').read().lower()
+                bad += _src_strength(root, sid, cls, q, res, note, fp, ln, dec)
+                toks = [w for w in re.findall(r'[a-z0-9]{4,}', q.lower()) if w not in ('http', 'https', 'www')]
+                if toks and not any(w in body for w in toks): bad.append(f'{t}: evidence contains none of the query tokens {toks[:4]}')
+                if cls == 'repo' and not re.search(r'^\$ grep', body, re.M): bad.append(f'{t}: class=repo evidence has no "$ grep" line')
+                mp_ = re.search(r'plan=(P[0-9A-F]+)', note); mk_ = re.search(r'kw=(\S+)', note)
+                if mp_ and res == 'FOUND':
+                    kws_ = mk_.group(1).split(',') if mk_ else next((r['kws'] for r in _src_plan(root)[2] if r['id'] == mp_.group(1)), [])   # stored at log time; live plan only for rows logged without kw=
+                    if kws_ and not any(k.lower() in body for k in kws_): bad.append(f'{t}: evidence holds none of the gap keywords of {mp_.group(1)} {kws_[:6]}')
+        for c_ in classes:
+            if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv')
+    return n, bad
+
+# ---- L50: the kit, not the agent, owns the page capture. A conclusion needs tool=kit-fetch | browser | kit-grep | project_search; WebFetch/WebSearch/manual text is weak ----
+_STRONG_TOOLS = ('kit-fetch', 'browser', 'kit-grep', 'project_search')
+_IMG_CLASSES = ('designer-forum', 'build-thread', 'bench')
+
+def _src_accept(root, sid, dec=None):
+    dp = dec or find_ledger(root, None)[0]           # 0.15.3: the Gate's ledger (DECISIONS_X.md, docs/), not only root/DECISIONS.md
+    if not dp or not os.path.isfile(dp): return False
+    for l in open(dp, encoding='utf8', errors='replace').read().splitlines():
+        m = re.match(r'^\s*[-*]?\s*ACCEPT_SRC\s+((?:S\d+\s*,\s*)*S\d+)\s*[:—-]\s*\S.{14,}$', l)
+        if m and sid in re.findall(r'S\d+', m.group(1)): return True
+    return False
+
+def _src_split(text):
+    """kit evidence file -> (header dict-ish lines, body after '# ---')."""
+    if '\n# ---\n' not in text: return text.splitlines(), None
+    h, b = text.split('\n# ---\n', 1); return h.splitlines(), b
+
+def _src_strength(root, sid, cls, q, res, note, fp, ln, dec=None):
+    """problems for one OPENED row about HOW the evidence was captured (L50)."""
+    bad = []; t = f'row {ln} ({sid})'
+    m = re.search(r'tool=([\w-]+)', note); tool = m.group(1).lower() if m else {'repo': 'kit-grep', 'project': 'project_search'}.get(cls, '')   # untagged legacy repo/project rows: the "$ grep" check below / the tool itself is the capture
+    if tool not in _STRONG_TOOLS:
+        if not _src_accept(root, sid, dec): bad.append(f'{t}: tool={tool or "?"} is condensed/snippet/pasted text, not a capture -> redo with `sources fetch` or `sources attach` (or a DECISIONS line `ACCEPT_SRC {sid}: <reason >=15 chars>`)')
+        return bad
+    if tool not in ('kit-fetch', 'browser'): return bad
+    raw = open(fp, encoding='utf8', errors='replace').read(); hd, body = _src_split(raw)
+    if body is None: return bad + [f'{t}: tool={tool} but evidence has no kit header / "# ---" separator']
+    hh = {k: v for k, v in re.findall(r'^# (\w+): ?(.*)$', '\n'.join(hd), re.M)}
+    mb = re.search(r'body_sha=([0-9a-f]{64})', raw)
+    if not mb or hashlib.sha256(body.encode('utf8')).hexdigest() != mb.group(1): bad.append(f'{t}: body_sha mismatch (evidence edited after capture)')
+    if res == 'NOT_FOUND' and len(body) < 4000:
+        qt0 = re.sub(r'\s+', ' ', hh.get('quote', '')).strip().lower()
+        if tool != 'browser' or len(body) < 800 or len(qt0) < 20 or qt0 not in re.sub(r'\s+', ' ', body).lower(): bad.append(f'{t}: NOT_FOUND from a {len(body)}-char page (<4000: only a browser capture >=800 chars with a verbatim quote may conclude)')
+    if res == 'FOUND':
+        qt = re.sub(r'\s+', ' ', hh.get('quote', '')).strip().lower()
+        if len(qt) < 20 or qt not in re.sub(r'\s+', ' ', body).lower(): bad.append(f'{t}: FOUND without a verbatim >=20-char quote present in the captured page')
+    if tool == 'kit-fetch' and cls in _IMG_CLASSES and res in ('FOUND', 'NOT_FOUND'):
+        mi = re.search(r'img_content=(\d+)', raw)
+        nsaved = len(re.findall(r'^# img: ', raw, re.M))
+        if mi and int(mi.group(1)) > 0 and nsaved < min(int(mi.group(1)), 12) and not _src_accept(root, sid, dec):
+            lp = os.path.join(root, 'sources', 'search_log.tsv'); paired = False
+            for l in open(lp, encoding='utf8').read().splitlines():
+                c = (l.split('\t') + [''] * 9)[:9]
+                if c[2].strip() == q + '#browser' and 'tool=browser' in c[8] and c[3].strip() == 'OPENED':
+                    e = os.path.join(root, c[5].strip().replace('\\', '/'))
+                    if os.path.isfile(e) and '# shot:' in open(e, encoding='utf8', errors='replace').read(): paired = True
+            if not paired: bad.append(f'{t}: page has {mi.group(1)} content image(s) (data may live in images) and only {nsaved} saved by the kit: `sources fetch` must download them, or `sources attach {cls} {q} --shot`')
+    return bad
+
+# ---- K-A.9 `sources plan|log|grep`: search plan generated from the Gap tables + repo leads (exhaust the internet, class by class) ----
+_SRC_CLASSES = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
+_ID_RE = re.compile(r'\b(?=[A-Za-z0-9]*\d)[A-Za-z][A-Za-z0-9]+\b|\b[A-Z]{3,}\b')
+_ID_STOP = {'PASS', 'FAIL', 'UNVERIFIED', 'PROXY', 'VERIFIED', 'NOT', 'AVAILABLE', 'PLACEHOLDER', 'TODO', 'DECISIONS', 'VAC', 'DMM', 'XLR', 'THE', 'AND', 'NOTE', 'GAP', 'DSP', 'CSV', 'TSV', 'MAIN', 'JPK'}
+
+def _id_tokens(text, gear=''):
+    g = {w.upper() for w in re.findall(r'[A-Za-z0-9]+', gear)}
+    return [w for w in dict.fromkeys(x.upper() for x in _ID_RE.findall(text)) if w not in _ID_STOP and w not in g]
+
+def _gap_items(root):
+    """-> (gear, [dict(name, text, toks)]) from DECISIONS.md '## Gap*' tables + sync_map rows UNVERIFIED/PROXY/PLACEHOLDER."""
+    dp = find_ledger(root, None)[0]; gear = ''; items = []
+    if dp and os.path.isfile(dp):
+        sec = ''
+        for l in open(dp, encoding='utf8', errors='replace').read().splitlines():
+            if l.startswith('# ') and not gear:
+                g = re.split(r'\s[(|→—-]', l[2:].strip())[0].strip()
+                gear = '' if '<' in g else g
+            if l.startswith('## '): sec = l[3:].strip(); continue
+            if re.match(r'Gap', sec) and l.startswith('|'):
+                cells = [c.strip() for c in l.strip().strip('|').split('|')]
+                if not cells or re.fullmatch(r'[-: |]+', l.strip()) or cells[0] in ('Gap', 'Khối của đích') or '<' in cells[0]: continue
+                items.append(dict(name=cells[0], text=' '.join(cells)))
+    mp = os.path.join(root, 'sync_map.tsv')
+    if os.path.isfile(mp):
+        for l in open(mp, encoding='utf8', errors='replace').read().splitlines():
+            c = l.split('\t')
+            if len(c) >= 4 and not l.lstrip().startswith('#') and c[3].strip() in ('UNVERIFIED', 'PROXY', 'PLACEHOLDER'):
+                items.append(dict(name=c[0].strip(), text=c[0].replace('_', ' ') + ' ' + c[2]))
+    if not gear: gear = os.path.basename(os.path.abspath(root))
+    for it in items: it['toks'] = _id_tokens(it['text'], gear)
+    return gear, items
+
+def _src_leads(root):
+    """Topic / URL leads already named in the Project's own text (docs, DECISIONS, sources notes) -> [dict(url, ctx, file)]."""
+    skip = {'.git', 'ev', 'node_modules', 'build', '__pycache__', 'netlist', 'spice', 'source', 'dsp', 'results', 'libs'}
+    files = []
+    for dp, dns, fns in os.walk(root):
+        dns[:] = [d for d in dns if d not in skip]
+        for f in fns:
+            if f.lower().endswith(('.md', '.txt', '.tsv')) and f not in ('search_plan.tsv', 'search_log.tsv', 'manifest.tsv') and os.path.getsize(os.path.join(dp, f)) < 2_000_000: files.append(os.path.join(dp, f))
+    base_re = re.compile(r'(https?://[^\s)\]>"\'`]*?/index\.php)(?=[?\s)\]>"\'`.,;]|$)')
+    texts = {f: open(f, encoding='utf8', errors='replace').read() for f in sorted(files)}
+    bases = [m for t in texts.values() for m in base_re.findall(t)]
+    gbase = max(set(bases), key=bases.count) if bases else ''
+    leads = []; seen = set()
+    for f, t in texts.items():
+        fb = (base_re.findall(t) or [gbase])[0]; head = ''; sect = {}; cur = ''
+        for l in t.splitlines():   # section body = context of every topic/URL named inside it
+            if l.startswith('#'): cur = l
+            sect[cur] = (sect.get(cur, '') + ' ' + l)[:1500]
+        for l in t.splitlines():
+            if l.startswith('#'): head = l
+            for m in re.finditer(r'topics?\s*[=#]?\s*(\d{1,7}(?:\s*[,/&]\s*\d{1,7})*)', l, re.I):
+                for n in re.findall(r'\d+', m.group(1)):
+                    if not fb: continue
+                    u = f'{fb}?topic={n}.0'
+                    if u in seen:   # same page cited elsewhere: pool what every file says about it
+                        d_ = next(x for x in leads if x['url'] == u); d_['ctx'] += ' ' + sect.get(head, '') + ' ' + l; d_['own'] += ' ' + l + ' ' + sect.get(head, '')[:400]; continue
+                    seen.add(u); leads.append(dict(url=u, ctx=sect.get(head, '') + ' ' + l, own=l + ' ' + sect.get(head, '')[:400], file=os.path.relpath(f, root).replace('\\', '/')))
+            for u in re.findall(r'https?://[^\s)\]>"\'`|]+', l):
+                u = u.rstrip('.,;')
+                if u.lower().endswith(('.pdf', '.png', '.jpg')) or u in seen or 'topic=' in u and u.split('=')[-1] in seen: continue
+                seen.add(u); leads.append(dict(url=u, ctx=sect.get(head, '') + ' ' + l, own=l + ' ' + sect.get(head, '')[:400], file=os.path.relpath(f, root).replace('\\', '/')))
+    return leads
+
+def _src_plan(root):
+    """-> (gear, items, rows). row = dict(id, cls, kind, target, domain, gap, kws, lead). kind: grep|search|open|project."""
+    gear, items = _gap_items(root); leads = _src_leads(root)
+    allt = list(dict.fromkeys(t for it in items for t in it['toks']))
+    rows = []
+    def add(cls, kind, target, domain='-', gap='-', kws=None, lead='-'):
+        rows.append(dict(cls=cls, kind=kind, target=target, domain=domain, gap=gap, kws=list(kws if kws is not None else allt), lead=lead))
+    qk = ' '.join(allt[:8])
+    add('repo', 'grep', '|'.join(allt[:12]) or gear, '-', 'all gaps')
+    add('project', 'project', f'{gear} {qk}'.strip(), 'Claude Project knowledge (project_search)', 'all gaps')
+    def cls_of(u):
+        d = u.lower()
+        if 'patent' in d: return 'patent'
+        if re.search(r'forum|groupdiy|gearspace|diyaudio|lynx|index\.php', d): return 'designer-forum'
+        if 'datasheet' in d: return 'datasheet'
+        return 'web'
+    scored = []
+    for ld in leads:
+        ct = set(_id_tokens(ld['ctx'], gear)); best = max(items, key=lambda it: len(ct & set(it['toks'])), default=None)
+        ov = sorted(ct & set(best['toks'])) if best else []
+        own = _id_tokens(ld.get('own', ''), gear)   # terms the Project itself cites for this page (its line + section head)
+        ovall = sorted(ct & set(allt))   # every Gap term this page's context shares (not only the best-matching gap: stable when docs grow)
+        scored.append((len(ov), ld, best['name'] if best and ov else '-', list(dict.fromkeys(ovall + own)) or allt))
+    scored.sort(key=lambda x: -x[0])
+    hosts = []
+    for sc, ld, gname, kws in scored[:14]:
+        add(cls_of(ld['url']), 'open', ld['url'], re.sub(r'https?://([^/]+).*', r'\1', ld['url']), gname, kws, ld['file'])
+        h = re.sub(r'https?://([^/]+).*', r'\1', ld['url'])
+        if h not in hosts: hosts.append(h)
+    for h in hosts[:2]: add('designer-forum', 'search', f'site:{h} "{gear}" {qk}'.strip(), h)
+    for h in ('groupdiy.com', 'diyaudio.com', 'gearspace.com'): add('designer-forum', 'search', f'site:{h} "{gear}" {qk}'.strip(), h)
+    for h in ('groupdiy.com', 'diyaudio.com', 'gearspace.com'): add('build-thread', 'search', f'site:{h} "{gear}" build OR clone OR DIY OR schematic', h)
+    for h in (hosts[:1] + ['audiosciencereview.com', 'groupdiy.com']): add('bench', 'search', f'"{gear}" measurement OR "test point" OR DCR OR bench {qk}'.strip(), h)
+    add('patent', 'search', f'"{gear}" patent {" ".join(allt[:4])}'.strip(), 'patents.google.com')
+    parts = [t for t in allt if re.fullmatch(r'[A-Z]{1,3}\d{3,}[A-Z0-9]*', t)][:6]
+    for pt in parts: add('datasheet', 'search', f'{pt} datasheet', 'manufacturer site / alldatasheet.com / octopart.com', pt, [pt])
+    if not parts: add('datasheet', 'search', f'{gear} datasheet {qk}'.strip(), 'manufacturer site / alldatasheet.com')
+    add('web', 'search', f'"{gear}" {qk} schematic manual service manual'.strip(), 'web')
+    import hashlib as _h
+    for r in rows: r['id'] = 'P' + _h.sha1(f"{r['cls']}|{r['kind']}|{r['target']}".encode('utf8')).hexdigest()[:4].upper()   # stable: ids do not shift when rows are added/removed
+    return gear, items, rows
+
+def _src_done(root):
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); done = set()
+    if os.path.isfile(lp):
+        for l in open(lp, encoding='utf8').read().splitlines():
+            c = (l.split('\t') + [''] * 9)[:9]
+            if c[3].strip() == 'OPENED': done.add(c[2].strip())
+            m = re.search(r'plan=(P[0-9A-F]+)', c[8])
+            if m and c[3].strip() == 'OPENED': done.add(m.group(1))
+    return done
+
+def _src_plan_cmd(root):
+    gear, items, rows = _src_plan(root); done = _src_done(root)
+    pp = os.path.join(root, 'sources', 'search_plan.tsv'); os.makedirs(os.path.dirname(pp), exist_ok=True)
+    with open(pp, 'w', encoding='utf8') as f:
+        f.write('# id\tclass\tkind\ttarget\tdomain\tgap\tkeywords\tlead\tstatus  (generated by `gmk.py sources plan`; keywords = gate for `sources log --plan`)\n')
+        for r in rows:
+            st = 'DONE' if (r['target'] in done or r['id'] in done) else 'TODO'; r['st'] = st
+            f.write('\t'.join([r['id'], r['cls'], r['kind'], r['target'], r['domain'], r['gap'], ','.join(r['kws']), r['lead'], st]) + '\n')
+    todo = [r for r in rows if r['st'] == 'TODO']
+    print(f'sources plan: gear={gear} gaps={len(items)} rows={len(rows)} TODO={len(todo)} -> sources/search_plan.tsv')
+    for r in todo:
+        if r['kind'] == 'open': print(f'OPEN {r["id"]} [{r["cls"]}] {r["target"]}  gap={r["gap"]}  from={r["lead"]}')
+    for r in todo:
+        if r['kind'] == 'grep': print(f'GREP {r["id"]} [repo] gmk.py sources grep --root <P> --plan {r["id"]}   (pattern: {r["target"]})')
+    for r in todo:
+        if r['kind'] in ('search', 'project'): print(f'SEARCH {r["id"]} [{r["cls"]}] {r["target"]}   @ {r["domain"]}')
+    print('Then per row: open the page (WebFetch / built-in browser), save its text to a file, and run `gmk.py sources log <class> <url> --evidence <file> --result FOUND|NOT_FOUND --plan <id> --root <P>`; the gate refuses evidence that holds none of the row keywords.')
+    return 0
+
+def _src_next_id(lp):
+    n = 0
+    if os.path.isfile(lp):
+        for l in open(lp, encoding='utf8').read().splitlines():
+            m = re.match(r'S(\d+)\t', l)
+            if m: n = max(n, int(m.group(1)))
+    return f'S{n + 1:03d}'
+
+def _src_append(root, cls, target, evfile_rel, res, note, act='OPENED'):
+    import datetime
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); os.makedirs(os.path.dirname(lp), exist_ok=True)
+    lines = open(lp, encoding='utf8').read().splitlines() if os.path.isfile(lp) else []
+    lines = [l for l in lines if not (l.strip() and not l.startswith('#') and (l.split('\t') + [''] * 3)[1:3] == [cls, target])]
+    sid = _src_next_id(lp)
+    lines.append('\t'.join([sid, cls, target, act, datetime.date.today().isoformat(), evfile_rel, sha(os.path.join(root, evfile_rel)), res, note or '-']))
+    open(lp, 'w', encoding='utf8').write('\n'.join(lines) + '\n'); return sid
+
+def _src_log_cmd(root, rest):
+    opt = {'--evidence': None, '--result': None, '--plan': None, '--note': ''}
+    for k in list(opt):
+        if k in rest: i = rest.index(k); opt[k] = rest[i + 1]; del rest[i:i + 2]
+    if len(rest) != 2 or not opt['--evidence'] or opt['--result'] not in ('FOUND', 'NOT_FOUND'): sys.exit(cmd_sources.__doc__)
+    cls, target = rest
+    if cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} must be one of {_SRC_CLASSES}')
+    if not os.path.isfile(opt['--evidence']) or os.path.getsize(opt['--evidence']) == 0: sys.exit(f'FAIL evidence file missing/empty: {opt["--evidence"]}')
+    body = open(opt['--evidence'], encoding='utf8', errors='replace').read()
+    low = body.lower(); kws = []
+    if opt['--plan']:
+        _, _, rows = _src_plan(root); row = next((r for r in rows if r['id'] == opt['--plan']), None)
+        if not row: sys.exit(f'FAIL plan id {opt["--plan"]} not in the plan (run `sources plan`)')
+        kws = row['kws']
+        if opt['--result'] == 'FOUND' and kws and not any(k.lower() in low for k in kws):
+            sys.exit(f'FAIL evidence holds none of the gap keywords {kws[:8]} (empty/blocked/unrelated page?) -> not logged')
+    elif not any(w in low for w in re.findall(r'[a-z0-9]{4,}', target.lower()) if w not in ('http', 'https', 'www', 'index', 'topic')):
+        sys.exit('FAIL evidence holds none of the target tokens -> not logged')
+    if re.search(r'^(\$ grep|# source:)', body, re.M) is None and cls == 'repo': sys.exit('FAIL class=repo evidence must come from `sources grep` ("$ grep" line)')
+    evd = os.path.join(root, 'sources', 'ev'); os.makedirs(evd, exist_ok=True)
+    sid = _src_next_id(os.path.join(root, 'sources', 'search_log.tsv'))
+    dst = os.path.join(evd, f'{sid}.txt')
+    import datetime
+    hdr = f'# source: {target}\n# class: {cls}  fetched: {datetime.date.today().isoformat()}  plan: {opt["--plan"] or "-"}\n'
+    open(dst, 'w', encoding='utf8', newline='\n').write(body if body.startswith('# source:') or cls == 'repo' else hdr + body)
+    tool_ = 'kit-grep' if cls == 'repo' else 'project_search' if cls == 'project' else 'manual'   # manual = agent-pasted text: weak, audit refuses it (L50)
+    note = f'tool={tool_} ' + (opt['--note'] + ' ' if opt['--note'] else '') + (f'plan={opt["--plan"]} kw={",".join(kws[:24])}' if opt['--plan'] else '')   # kw: the gate list accepted NOW (docs may change later)
+    sid2 = _src_append(root, cls, target, f'sources/ev/{sid}.txt', opt['--result'], note.strip())
+    print(f'logged {sid2} [{cls}] {target} {opt["--result"]} evidence=sources/ev/{sid}.txt sha={sha(dst)[:12]}')
+    return 0
+
+def _src_grep_cmd(root, rest):
+    plan = None
+    if '--plan' in rest: i = rest.index('--plan'); plan = rest[i + 1]; del rest[i:i + 2]
+    _, _, rows = _src_plan(root)
+    if rest: pat = rest[0]
+    else:
+        row = next((r for r in rows if r['id'] == plan), None) if plan else next((r for r in rows if r['kind'] == 'grep'), None)
+        if not row: sys.exit('FAIL no grep row in plan')
+        pat = row['target']; plan = plan or row['id']
+    rx = re.compile(pat, re.I); hits = []; scanned = 0
+    led = find_ledger(root, None)[0]
+    for sub in ('docs', 'sources', *([os.path.relpath(led, root)] if led and os.path.dirname(os.path.abspath(led)) == os.path.abspath(root) else ['DECISIONS.md']), 'sync_map.tsv', 'README.md', 'START_HERE.md', 'HANDOFF_TS500.md', 'tests'):
+        base = os.path.join(root, sub)
+        fl = [base] if os.path.isfile(base) else [os.path.join(dp, f) for dp, dns, fns in os.walk(base) if os.path.basename(dp) != 'ev' for f in fns] if os.path.isdir(base) else []
+        for fp in sorted(fl):
+            if not fp.lower().endswith(('.md', '.txt', '.tsv', '.csv', '.json', '.cpp', '.h', '.py')): continue
+            scanned += 1
+            for n, l in enumerate(open(fp, encoding='utf8', errors='replace').read().splitlines(), 1):
+                if rx.search(l): hits.append(f'{os.path.relpath(fp, root).replace(chr(92), "/")}:{n}:{l.strip()[:200]}')
+    evd = os.path.join(root, 'sources', 'ev'); os.makedirs(evd, exist_ok=True)
+    tmp = os.path.join(evd, '_grep.tmp')
+    open(tmp, 'w', encoding='utf8', newline='\n').write(f"$ grep -rniE '{pat}' docs sources DECISIONS.md sync_map.tsv tests\n" + '\n'.join(hits) + f'\n[{len(hits)} match(es) in {scanned} file(s)]\n')
+    res = 'FOUND' if hits else 'NOT_FOUND'
+    rc = _src_log_cmd(root, ['repo', f'grep:{pat}', '--evidence', tmp, '--result', res] + (['--plan', plan] if plan else []))
+    os.remove(tmp); return rc
+
+# ---- L50 `sources fetch|attach`: the kit captures the page itself; the agent only names the URL and supplies a verbatim quote ----
+_UA_DEFAULT = 'gmk-sources/1.0'
+_UA_BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+_WALL_RX = re.compile(r'(please (log ?in|sign ?in)|you (must|need to) (be )?(logged|log ?in|sign)|captcha|verify you are human|access denied|enable javascript|403 forbidden|just a moment|attention required)', re.I)   # NOT bare 'login': every forum page has a LOGIN link in its nav
+
+def _src_save_imgs(root, sid, base, imgs, cap=12):
+    """download the content images of a captured page next to its evidence (so the agent can LOOK at them with Read); -> [header lines]"""
+    import urllib.parse; out = []; evd = os.path.join(root, 'sources', 'ev')
+    for k, u in enumerate(imgs[:cap], 1):
+        st, ct, b = _http_get(urllib.parse.urljoin(base, u), _UA_BROWSER)
+        d = _png_dims(b) if st == 200 else None
+        if st != 200 or not d or len(b) < 2000: continue
+        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{k}{ext}'; open(os.path.join(evd, fn), 'wb').write(b)
+        out.append(f'# img: sources/ev/{fn} sha={hashlib.sha256(b).hexdigest()} dims={d[0]}x{d[1]}')
+    return out
+
+def _html_text(raw):
+    from html.parser import HTMLParser
+    class P(HTMLParser):
+        def __init__(s): super().__init__(); s.o = []; s.skip = 0; s.imgs = []
+        def handle_starttag(s, t, a):
+            if t in ('script', 'style'): s.skip += 1
+            if t == 'img':
+                src = dict(a).get('src') or ''
+                if src and not re.search(r'avatar|smilie|emoji|icon|logo|spacer|button|Themes/|/Smileys/|/images/(misc|buttons|statusicon)|\.gif(\?|$)|sprite', src, re.I): s.imgs.append(src)
+            if t in ('br', 'p', 'div', 'tr', 'li', 'h1', 'h2', 'h3'): s.o.append('\n')
+        def handle_endtag(s, t):
+            if t in ('script', 'style') and s.skip: s.skip -= 1
+        def handle_data(s, d):
+            if not s.skip: s.o.append(d)
+    p = P(); p.feed(raw); txt = re.sub(r'[ \t\r\f\v]+', ' ', ''.join(p.o)); txt = re.sub(r'\n\s*\n+', '\n', txt).strip()
+    return txt, p.imgs
+
+def _http_get(url, ua, timeout=40):
+    import urllib.request, urllib.error
+    rq = urllib.request.Request(url, headers={'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml,text/plain,*/*;q=0.8', 'Accept-Language': 'en'})
+    try:
+        with urllib.request.urlopen(rq, timeout=timeout) as r: return r.status, r.headers.get('Content-Type', ''), r.read()
+    except urllib.error.HTTPError as e: return e.code, '', b''
+    except Exception as e: return 0, '', str(e).encode()
+
+def _src_kw(root, cls, target, plan):
+    if plan:
+        row = next((r for r in _src_plan(root)[2] if r['id'] == plan), None)
+        if not row: sys.exit(f'FAIL plan id {plan} not in the plan (run `sources plan`)')
+        return row['kws']
+    return [w for w in re.findall(r'[a-z0-9]{4,}', target.lower()) if w not in ('http', 'https', 'www', 'index', 'topic', 'php')]
+
+def _src_store(root, cls, target, hdr, body, res, tool, plan, kws, act='OPENED', extra=''):
+    import datetime
+    evd = os.path.join(root, 'sources', 'ev'); os.makedirs(evd, exist_ok=True)
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); sid = _src_next_id(lp); dst = os.path.join(evd, f'{sid}.txt')
+    bsha = hashlib.sha256(body.encode('utf8')).hexdigest()
+    head = f'# source: {target}\n# class: {cls}  fetched: {datetime.date.today().isoformat()}  plan: {plan or "-"}\n# capture: tool={tool} {hdr} body_sha={bsha}\n'
+    open(dst, 'w', encoding='utf8', newline='\n').write(head + '# ---\n' + body)
+    note = f'tool={tool} {extra} ' + (f'plan={plan} kw={",".join(kws[:24])}' if plan else '')
+    sid2 = _src_append(root, cls, target, f'sources/ev/{sid}.txt', res, note.strip(), act)
+    print(f'logged {sid2} [{cls}] {target} {act} {res} tool={tool} evidence=sources/ev/{sid}.txt sha={sha(dst)[:12]}')
+    return sid2
+
+def _src_fetch_cmd(root, rest):
+    opt = {'--plan': None, '--quote': None}
+    for k in list(opt):
+        if k in rest: i = rest.index(k); opt[k] = rest[i + 1]; del rest[i:i + 2]
+    if len(rest) != 2: sys.exit(cmd_sources.__doc__)
+    cls, url = rest
+    if cls not in _SRC_CLASSES or cls in ('repo', 'project'): sys.exit(f'FAIL class {cls!r}: fetch is for designer-forum|build-thread|bench|patent|datasheet|web (repo -> `sources grep`, project -> `sources log`)')
+    kws = _src_kw(root, cls, url, opt['--plan']); wb = os.environ.get('GMK_WAYBACK', 'https://web.archive.org/web/2/')
+    chain = [('direct', url, _UA_DEFAULT), ('browser-ua', url, _UA_BROWSER), ('wayback', wb + url, _UA_BROWSER)]
+    log = []; text = None; imgs = []; used = None
+    for name, u, ua in chain:
+        st, ct, raw = _http_get(u, ua)
+        if st == 200 and 'pdf' in ct.lower():
+            import tempfile
+            with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as ntf:
+                ntf.write(raw); tf = ntf.name
+            try:
+                rp = subprocess.run(['pdftotext', '-layout', tf, '-'], capture_output=True, text=True, timeout=30)
+                tx = rp.stdout if rp.returncode == 0 else ''
+            except Exception: tx = ''
+            finally:
+                try: os.remove(tf)
+                except OSError: pass
+            im = []
+        elif st == 200:
+            tx, im = _html_text(raw.decode('utf8', errors='replace')) if ('html' in ct.lower() or raw.lstrip()[:1] == b'<') else (raw.decode('utf8', errors='replace'), [])
+        else: tx, im = '', []
+        wall = st == 200 and len(tx) < 6000 and bool(_WALL_RX.search(tx)) and not any(k.lower() in tx.lower() for k in kws)   # a real page that mentions the gap keywords is not a wall
+        log.append(f'{name}:{st}:{len(tx)}B' + (':wall' if wall else ''))
+        if st == 200 and len(tx) >= 1500 and not wall: text, imgs, used = tx, im, name; break
+    attempts = ' '.join(log)
+    if text is None:
+        body = f'URL {url}\nall attempts failed: {attempts}\n'
+        _src_store(root, cls, url, f'status=BLOCKED attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
+        print(f'BLOCKED {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
+    hit = [k for k in kws if k.lower() in text.lower()]
+    if hit:
+        qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
+        if len(qt) < 20 or qt.lower() not in re.sub(r'\s+', ' ', text).lower():
+            sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Read the page, copy one real line (>=20 chars). Capture NOT logged.')
+        res = 'FOUND'
+    else:
+        if len(text) < 4000: sys.exit(f'FAIL page has only {len(text)} chars and none of the keywords {kws[:6]}: too small to conclude NOT_FOUND. Capture NOT logged.')
+        res = 'NOT_FOUND'; qt = ''
+    hdr = f'status=200 via={used} attempts={attempts} text_bytes={len(text)} img_content={len(imgs)}'
+    body = (f'# quote: {qt}\n' if False else '') + text
+    sid = _src_store(root, cls, url, hdr, body, res, 'kit-fetch', opt['--plan'], kws, extra=f'img_content={len(imgs)}')
+    if res == 'FOUND':   # quote line goes in the header so audit can re-verify it
+        fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = open(fp, encoding='utf8').read()
+        raw = raw.replace('# ---\n', f'# quote: {qt}\n# ---\n', 1); open(fp, 'w', encoding='utf8', newline='\n').write(raw)
+        lp = os.path.join(root, 'sources', 'search_log.tsv'); L = open(lp, encoding='utf8').read().splitlines()
+        for i, l in enumerate(L):
+            if l.startswith(sid + '\t'): c = l.split('\t'); c[6] = sha(fp); L[i] = '\t'.join(c)
+        open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n')
+    if imgs:
+        fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); sv = _src_save_imgs(root, sid, url, imgs)
+        if sv:
+            raw = open(fp, encoding='utf8').read().replace('# ---\n', '\n'.join(sv) + '\n# ---\n', 1); open(fp, 'w', encoding='utf8', newline='\n').write(raw)
+            lp = os.path.join(root, 'sources', 'search_log.tsv'); L = open(lp, encoding='utf8').read().splitlines()
+            for i, l in enumerate(L):
+                if l.startswith(sid + '\t'): c = l.split('\t'); c[6] = sha(fp); L[i] = '\t'.join(c)
+            open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n')
+            print(f'saved {len(sv)}/{len(imgs)} content image(s) next to the evidence: LOOK at them (Read) before concluding')
+    if imgs and cls in _IMG_CLASSES: print(f'NOTE {len(imgs)} content image(s) on the page: data may live in them -> `sources attach {cls} {url} --text FILE --shot PNG` (audit FAILs without it)')
+    return 0
+
+def _png_dims(b):
+    if b[:8] == b'\x89PNG\r\n\x1a\n': import struct; return struct.unpack('>II', b[16:24])
+    if b[:2] == b'\xff\xd8':   # JPEG: scan SOF
+        import struct; i = 2
+        while i < len(b) - 9:
+            if b[i] != 0xFF: i += 1; continue
+            mk = b[i + 1]
+            if mk in (0xC0, 0xC1, 0xC2): return struct.unpack('>HH', b[i + 5:i + 9])[::-1]
+            i += 2 + struct.unpack('>H', b[i + 2:i + 4])[0]
+    return None
+
+def _src_attach_cmd(root, rest):
+    opt = {'--plan': None, '--quote': None, '--text': None}; shots = []
+    while '--shot' in rest: i = rest.index('--shot'); shots.append(rest[i + 1]); del rest[i:i + 2]
+    for k in list(opt):
+        if k in rest: i = rest.index(k); opt[k] = rest[i + 1]; del rest[i:i + 2]
+    if len(rest) != 2 or not opt['--text']: sys.exit(cmd_sources.__doc__)
+    cls, url = rest
+    if cls in ('repo', 'project') or cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} not attachable')
+    if not os.path.isfile(opt['--text']): sys.exit(f'FAIL --text file missing: {opt["--text"]}')
+    text = open(opt['--text'], encoding='utf8', errors='replace').read()
+    if len(text) < 800: sys.exit(f'FAIL page text only {len(text)} chars (<800): the browser did not give the page (login wall / lazy load). Not logged.')
+    shot_info = []
+    for sp in shots:
+        b = open(sp, 'rb').read() if os.path.isfile(sp) else b''; d = _png_dims(b)
+        if len(b) < 10000 or not d or d[0] < 300 or d[1] < 300: sys.exit(f'FAIL screenshot {sp}: need a real PNG/JPEG >=10 KB and >=300x300 (got {len(b)} B, dims {d})')
+        shot_info.append((sp, b, d))
+    kws = _src_kw(root, cls, url, opt['--plan']); hit = [k for k in kws if k.lower() in text.lower()]; qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
+    if not hit and _WALL_RX.search(text) and len(text) < 6000: sys.exit('FAIL text looks like a login/captcha wall (no gap keyword on it). Not logged.')
+    if hit:
+        if len(qt) < 20 or qt.lower() not in re.sub(r'\s+', ' ', text).lower(): sys.exit(f'FAIL keyword(s) {hit[:4]} on the page but --quote missing/short/not verbatim in the text. Not logged.')
+        res = 'FOUND'
+    else:
+        if len(text) < 800 or (len(text) < 4000 and (len(qt) < 20 or qt.lower() not in re.sub(r'\s+', ' ', text).lower())): sys.exit('FAIL no keyword and the page is <4000 chars: NOT_FOUND needs --quote (verbatim >=20 chars of the real thread text, proves the right page loaded) when 800<=len<4000. Not logged.')
+        res = 'NOT_FOUND'
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); sid_next = _src_next_id(lp); evd = os.path.join(root, 'sources', 'ev'); os.makedirs(evd, exist_ok=True)
+    shot_lines = ''
+    for k, (sp, b, d) in enumerate(shot_info, 1):
+        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; dst = os.path.join(evd, f'{sid_next}_shot{k}{ext}'); open(dst, 'wb').write(b)
+        shot_lines += f'# shot: sources/ev/{sid_next}_shot{k}{ext} sha={hashlib.sha256(b).hexdigest()} dims={d[0]}x{d[1]}\n'
+    hdr = f'text_bytes={len(text)} shots={len(shot_info)}'
+    sid = _src_store(root, cls, url + '#browser', hdr, text, res, 'browser', opt['--plan'], kws)
+    fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = open(fp, encoding='utf8').read()
+    raw = raw.replace('# ---\n', (f'# quote: {qt}\n' if qt and (res == 'FOUND' or len(text) < 4000) else '') + shot_lines + '# ---\n', 1); open(fp, 'w', encoding='utf8', newline='\n').write(raw)
+    L = open(lp, encoding='utf8').read().splitlines()
+    for i, l in enumerate(L):
+        if l.startswith(sid + '\t'): c = l.split('\t'); c[6] = sha(fp); L[i] = '\t'.join(c)
+    open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n'); return 0
+
+def cmd_sources(a):
+    """gmk.py sources init|add|check [--root DIR]
+      sources init [--root DIR]
+      sources add <id> <file_or_url> --page <p> [--note <txt>] [--root DIR]
+      sources check [--root DIR]
+      sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
+        id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
+        FAIL: a required class has no row; result=NOT_FOUND or FOUND without action=OPENED; OPENED with evidence_file missing/empty/sha mismatch;
+        evidence lacking every >=4-char token of query_or_url; class=repo evidence without a '$ grep' line. Proves a page was opened and saved,
+        not that it was read correctly.
+      sources plan [--root DIR]    K-A.9: build sources/search_plan.tsv from the Gap tables (DECISIONS.md '## Gap*', sync_map UNVERIFIED/PROXY rows) and from
+        the topic/URL leads already named in the Project's own text (e.g. 'topic 83' + forum index.php -> index.php?topic=83.0); one+ rows per class
+        (repo|project|designer-forum|build-thread|bench|patent|datasheet|web) with concrete query + domain; prints OPEN/GREP/SEARCH lines still TODO.
+      sources grep [PATTERN] [--plan Pnn] [--root DIR]   run the repo grep (docs, sources, DECISIONS, sync_map, tests) and log it (evidence has the '$ grep' line)
+      sources log <class> <url_or_query> --evidence FILE --result FOUND|NOT_FOUND [--plan Pnn] [--note TXT] [--root DIR]
+        copy the saved page text to sources/ev/, add the sha256 row to search_log.tsv; with --plan the evidence must contain a keyword of that row's gap.
+        L50: for every class except repo/project this stamps tool=manual (agent-pasted text) which `sources audit` REFUSES -> use fetch/attach.
+      sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> browser UA -> Wayback), strips HTML,
+        records status/bytes/attempts/body_sha, decides FOUND/NOT_FOUND itself (keyword on page => --quote must be a real line of the captured text;
+        NOT_FOUND only from a >=4000-char page). All attempts fail => BLOCKED row (counts for nothing) + rc 2: go to the browser and `attach`.
+      sources attach <class> <url> --text FILE [--shot PNG ...] [--quote ".."] [--plan Pnn]   browser capture (built-in browser / Chrome page text + screenshots):
+        text >=2000 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.
+        `sources audit` (so check --release): tool must be kit-fetch|browser|kit-grep|project_search; body_sha re-verified; FOUND needs the quote inside the
+        page; a kit-fetch page with content images in designer-forum|build-thread|bench needs them downloaded by the kit (`# img:` lines) or a paired attach with a shot. Escape: DECISIONS.md line
+        `ACCEPT_SRC S0nn: reason >=15 chars`."""
+    import datetime
+    a = list(a)
+    root = '.'
+    if '--root' in a:
+        i = a.index('--root'); root = a[i + 1]; del a[i:i + 2]
+    if not a or a[0] not in ('init', 'add', 'check', 'audit', 'plan', 'log', 'grep', 'fetch', 'attach'): sys.exit(cmd_sources.__doc__)
+    mode = a[0]; rest = a[1:]
+    if mode == 'plan': sys.exit(_src_plan_cmd(root))
+    if mode == 'log': sys.exit(_src_log_cmd(root, rest))
+    if mode == 'grep': sys.exit(_src_grep_cmd(root, rest))
+    if mode == 'fetch': sys.exit(_src_fetch_cmd(root, rest))
+    if mode == 'attach': sys.exit(_src_attach_cmd(root, rest))
+    if mode == 'audit':
+        n, bad = _sources_audit(root)
+        for b in bad: print('FAIL ' + b)
+        print(f'sources audit {"FAIL" if bad else "PASS"}: {n} row(s), {len(bad)} problem(s)' + (f'  NEXT: gmk.py sources plan --root {root}' if bad else ''))
+        sys.exit(1 if bad else 0)
+    mp = os.path.join(root, 'sources', 'manifest.tsv')
+    if mode == 'init':
+        os.makedirs(os.path.dirname(mp), exist_ok=True)
+        if not os.path.exists(mp):
+            shutil.copy(os.path.join(KIT, 'templates', 'sources_manifest.tsv'), mp)
+        sl = os.path.join(root, 'sources', 'search_log.tsv')
+        if not os.path.exists(sl): shutil.copy(os.path.join(KIT, 'templates', 'search_log.tsv'), sl)
+        print(f'sources manifest ready: {mp} (do not package sources/ binaries into releases)')
+        return
+    if mode == 'check':
+        entries, errs = load_manifest(mp, root)
+        if errs: sys.exit('FAIL sources: ' + ' | '.join(errs))
+        print(f'sources PASS ({len(entries)} entries)')
+        return
+    page, note = '-', ''
+    if '--page' in rest:
+        i = rest.index('--page'); page = rest[i + 1]; del rest[i:i + 2]
+    if '--note' in rest:
+        i = rest.index('--note'); note = rest[i + 1]; del rest[i:i + 2]
+    if len(rest) != 2: sys.exit(cmd_sources.__doc__)
+    sid, tgt = rest
+    if not os.path.exists(mp):
+        os.makedirs(os.path.dirname(mp), exist_ok=True)
+        shutil.copy(os.path.join(KIT, 'templates', 'sources_manifest.tsv'), mp)
+    if re.match(r'https?://', tgt, re.I):
+        kind, h, rel = 'url', '-', tgt
+    else:
+        fp = tgt if os.path.isabs(tgt) else os.path.join(root, tgt.replace('\\', '/'))
+        if not os.path.isfile(fp): sys.exit(f'FAIL source file not found: {fp}')
+        kind, h, rel = 'file', sha(fp), os.path.relpath(fp, root).replace('\\', '/')
+    dt = datetime.date.today().isoformat()
+    row = f'{sid}\t{kind}\t{rel}\t{dt}\t{h}\t{page}\t{note or "-"}\n'
+    lines = open(mp, encoding='utf8').readlines() if os.path.exists(mp) else []
+    replaced = False
+    for idx, ln in enumerate(lines):
+        if ln.strip() and not ln.lstrip().startswith('#') and ln.split('\t', 1)[0].strip() == sid:
+            lines[idx] = row; replaced = True; break
+    if not replaced:
+        lines.append(row)
+    with open(mp, 'w', encoding='utf8') as f:
+        f.writelines(lines)
+    print(f'{"updated" if replaced else "added"} {sid} ({kind}, sha={h[:8]}) -> {mp}')

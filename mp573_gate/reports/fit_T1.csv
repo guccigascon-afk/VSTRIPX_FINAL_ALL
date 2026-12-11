@@ -1,0 +1,5 @@
+# gmk 0.9.0 dk fit T1_SAT = 0.0055123 | netlist MP573_R1.net sha256 b0908cc7 | target G3_T1core_20Hz_target.csv 23053fbf | fit row 7 -> 0.5 % (point); other rows = check
+# set SW4?10=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.11162 | rs 200 | load - | f 20 Hz | level at PA_P,PA_N | circuit without core at 7: 0.00000 % | 60 periods, settled
+in_dbu,thd_pct
+7,0.49910
+9,0.87444

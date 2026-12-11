@@ -1,0 +1,22 @@
+product: . SAT renderer @ 48000 Hz, latency 76 samples removed, controls ['measurement=1', 'mode=1'], V/FS in 13.7908 out 25.95
+Oracle config: board MAIN | --set SW2a=HI,SW2b=HI,U6=1001,U7=1100,U8=1100 | --load - | --close - | core on | product controls {"mode":1}
+=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 1000 Hz @ -10 dBu, Oracle 8x) ===
+# gmk 0.13.5 ear | A /working_dir/c_fc7f972008f00623/repo/gearmodkit_0.13.6_geminifull-e67e1882d5e156dfa330d96f2dfd4358122ac9c9/VDLTS500_0_1_6/gmk_4b_nz4ii8vv/oracle_4a_0.wav | B /working_dir/c_fc7f972008f00623/repo/gearmodkit_0.13.6_geminifull-e67e1882d5e156dfa330d96f2dfd4358122ac9c9/VDLTS500_0_1_6/gmk_4b_nz4ii8vv/product_4b_0.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -6.054 dB (đã bù)
+Gain tuyệt đối B/A -6.054 dB  SỬA
+Null (B-A re A rms)            -36.1 dB  PASS (ngưỡng -60; lệch pha +0.90° < 5° = BỎ QUA, dư sau bù gain+pha -87.8 dB)
+Tỉ số phức B/A @1000 Hz -6.053 dB, pha +0.90°  pha BỎ QUA (< 5°); null sau bù gain+pha -87.8 dB
+=> SỬA
+--- THD (4a vs 4b) ---
+# gmk 0.13.5 ear | A /working_dir/c_fc7f972008f00623/repo/gearmodkit_0.13.6_geminifull-e67e1882d5e156dfa330d96f2dfd4358122ac9c9/VDLTS500_0_1_6/gmk_4b_nz4ii8vv/oracle_4a_0.wav | B /working_dir/c_fc7f972008f00623/repo/gearmodkit_0.13.6_geminifull-e67e1882d5e156dfa330d96f2dfd4358122ac9c9/VDLTS500_0_1_6/gmk_4b_nz4ii8vv/product_4b_0.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2   -132.9 /   -95.1 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -121.9 /   -89.6 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -156.7 /  -100.1 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -137.0 /  -107.4 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -166.0 /  -111.0 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -152.4 /  -117.1 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -168.1 /  -116.1 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -164.9 /  -124.6 dBc  (bỏ qua < -86.1)  BỎ QUA
+=> BỎ QUA
+FAIL audit-4b: 4b product differs from 4a Oracle above the ear thresholds (verdict SỬA)

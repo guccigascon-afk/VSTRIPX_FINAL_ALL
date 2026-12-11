@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""GMK 0.14.1 SPEC attacks (executable plan). Every attack MUST FAIL (rc != 0) once 0.14.1 lands.
+Controls (X0) must already FAIL today. Usage: python3 -I test_trust_attacks.py <path/to/gmk.py>"""
+import hashlib
+import importlib.util
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+GMK = os.path.abspath(sys.argv[1])
+KIT = os.path.dirname(os.path.dirname(GMK))
+REPO = os.path.dirname(KIT)
+CS = os.path.join(KIT, "tools", "check_sync.py")
+
+td = tempfile.mkdtemp(prefix="gmk_atk_")
+fails = []
+
+
+def run_gmk(cwd, *args):
+    return subprocess.run([sys.executable, "-I", GMK, *args], cwd=cwd, capture_output=True, text=True, timeout=180)
+
+
+def chk_fail(name, rc, out):
+    if rc == 0:
+        fails.append(f"{name}: expected FAIL (rc!=0), got PASS (rc=0)\n{out[-300:]}")
+
+
+try:
+    P = os.path.join(td, "P")
+    BAK = os.path.join(td, "bak")
+    os.makedirs(os.path.join(P, "netlist"))
+    os.makedirs(os.path.join(P, "spice"))
+    os.makedirs(os.path.join(P, "source"))
+    os.makedirs(os.path.join(P, "sources", "ev"))
+
+    net_txt = ".section MAIN 1\nR0 R 10k 1=IN 2=0V\nR1 R 10k 1=IN 2=N1\nR2 R 10k 1=N1 2=0V\nD1 D D_TEST A=N1 K=0V\n"
+    open(os.path.join(P, "netlist", "T.net"), "w", encoding="utf-8").write(net_txt)
+    lib_txt = (
+        "* gmk: UNVERIFIED src=s_unv\n.MODEL D_TEST D (IS=1e-14 N=1.0 RS=1.0)\n"
+    )
+    open(os.path.join(P, "spice", "models.lib"), "w", encoding="utf-8").write(lib_txt)
+    open(os.path.join(P, "sync_map.tsv"), "w", encoding="utf-8").write("R1\t-\tsource\tschematic\t10k\n")
+    open(os.path.join(P, "source", "ModelData.h"), "w", encoding="utf-8").write("constexpr double R1 = 10000.0;\n")
+
+    # Source ledger (8 classes, kit-fetch captures with body_sha)
+    sys.path.insert(0, os.path.dirname(GMK))
+    from gmk import core as gm
+
+    open(os.path.join(P, "sources", "manifest.tsv"), "w", encoding="utf-8").write(
+        "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
+        "s_prx\turl\thttps://example.com/p\t2026-12-07\t-\t-\tproxy test\n"
+    )
+    srows = []
+    for c_ in ("repo", "project", "designer-forum", "build-thread", "bench", "patent", "datasheet", "web"):
+        if c_ in ("repo", "project"):
+            ev_ = b"$ grep -rn atk docs\natk hit\n"
+            tl_ = "kit-grep" if c_ == "repo" else "project_search"
+        else:
+            bd_ = "attack test page text with one quotable verbatim sentence\n"
+            bsha = hashlib.sha256(bd_.encode("utf-8")).hexdigest()
+            ev_ = (
+                f"# source: https://example.com\n# class: {c_}  fetched: 2026-12-07  plan: -\n"
+                f"# capture: tool=kit-fetch status=200 via=direct text_bytes={len(bd_)} body_sha={bsha}\n"
+                f"# quote: attack test page text with one quotable verbatim sentence\n# ---\n" + bd_
+            ).encode("utf-8")
+            tl_ = "kit-fetch"
+        fp_ = os.path.join(P, "sources", "ev", f"{c_}.txt")
+        open(fp_, "wb").write(ev_)
+        srows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
+    open(os.path.join(P, "sources", "search_log.tsv"), "w", encoding="utf-8").write("\n".join(srows) + "\n")
+
+    # DECISIONS.md + lock netlist
+    dec_p = os.path.join(P, "DECISIONS.md")
+    open(dec_p, "w", encoding="utf-8").write(
+        "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
+        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n\n## Netlist (nguồn duy nhất)\n"
+        "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
+    )
+    rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
+    if rlk.returncode != 0:
+        raise RuntimeError(f"lock failed: {rlk.stdout}\n{rlk.stderr}")
+    nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
+
+    open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
+        f"# netlist netlist/T.net sha256 {nsha}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n"
+    )
+    a4b_p = os.path.join(P, "audit4b_t.txt")
+    open(a4b_p, "w", encoding="utf-8").write(
+        f"# netlist netlist/T.net sha256 {nsha}\n=== 4B vs 4A ORACLE\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n"
+    )
+    asha = gm.sha(a4b_p, 8)
+    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write("CPU 120.0 ns/spl PASS\n")
+
+    dec_txt = open(dec_p, encoding="utf-8").read()
+    dec_txt += (
+        "\n### Block 1 — PASS\n"
+        "- D_TEST: UNVERIFIED, `ear` `BỎ QUA`\n"
+        "verify_cpp_t.txt audit4b_t.txt cpu_t.txt\n"
+        f"- ACCEPT audit4b_t.txt sha256={asha}: H4 0.1 dB above floor, inaudible per user\n"
+    )
+    open(dec_p, "w", encoding="utf-8").write(dec_txt)
+
+    # Positive baseline must PASS and print ACCEPT at top
+    r_base = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
+    if r_base.returncode != 0 or "ACCEPT      " not in r_base.stdout:
+        fails.append(f"baseline: expected PASS + top ACCEPT line, got rc={r_base.returncode}\nSTDOUT:\n{r_base.stdout}\nSTDERR:\n{r_base.stderr}")
+
+    shutil.copytree(P, BAK)
+
+    def reset():
+        shutil.rmtree(P)
+        shutil.copytree(BAK, P)
+    def rel():
+        return run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
+
+    # X0 control (already caught today): netlist-bound constant edited in the declared dsp header
+    p = os.path.join(P, "source", "ModelData.h")
+    open(p, "w", encoding="utf-8").write("constexpr double R1 = 12000.0;\n")
+    r = rel(); chk_fail("X0 control: netlist constant R1 edited in ModelData.h", r.returncode, r.stdout)
+    reset()
+
+    # X1 M3: product DSP source NOT bound to the netlist edited after the evidence was produced
+    open(os.path.join(P, "source", "Core.h"), "w", encoding="utf-8").write("constexpr double kVfs = 13.790;\n")
+    r0 = rel()
+    if r0.returncode != 0:
+        fails.append("X1 setup: Core.h added, release must still PASS today (no stamp binding yet); got rc=%d\n%s" % (r0.returncode, r0.stdout[-200:]))
+    open(os.path.join(P, "source", "Core.h"), "w", encoding="utf-8").write("constexpr double kVfs = 17.790;\n")
+    r = rel(); chk_fail("X1 M3: Core.h kVfs 13.79->17.79 after evidence", r.returncode, r.stdout)
+    reset()
+
+    # X2: VERIFIED tag with manifest file+page+sha but NO curve-check evidence
+    ds = b"datasheet page text\n"
+    open(os.path.join(P, "sources", "ds.txt"), "wb").write(ds)
+    with open(os.path.join(P, "sources", "manifest.tsv"), "a", encoding="utf-8") as f:
+        f.write("s_ver\tfile\tsources/ds.txt\t2026-12-09\t%s\tp.1\tverified-claim test\n" % hashlib.sha256(ds).hexdigest())
+    lp_ = os.path.join(P, "spice", "models.lib")
+    open(lp_, "w", encoding="utf-8").write(open(lp_, encoding="utf-8").read().replace("UNVERIFIED src=s_unv", "VERIFIED src=s_ver"))
+    r = rel(); chk_fail("X2: VERIFIED model with no curve-check evidence", r.returncode, r.stdout)
+    reset()
+
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+
+print("FAIL:\n" + "\n".join(fails) if fails else "PASS (all spec attacks caught)")
+sys.exit(1 if fails else 0)

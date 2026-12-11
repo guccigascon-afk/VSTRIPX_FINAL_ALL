@@ -1,0 +1,9 @@
+# targets.tsv — Gear Mod Kit Layer 5 External Reality Anchor (do not invent targets; cite src_id in sources/manifest.tsv)
+# Keep at least 1 row with role=holdout (never used in fit, checked by `gmk.py anchor`).
+# id	metric	role	cond	in_dbu	target	tol	src_id	grade	note
+# Example (uncomment and fill with real sourced numbers):
+# T01	thd_pct	fit	f=1000	10	0.50	1.5	src_ap_01	ap_bench	SOS review THD at +10 dBu (assumed 1 kHz, 10k load)
+# T02	thd_pct	holdout	f=1000	4	0.15	1.5	src_ap_01	ap_bench	held-out level check
+# T03	gr_db	holdout	f=1000;lo=-30	0	-4.2	0.5	src_ap_01	ap_bench	steady-state gain reduction vs -30 dBu (negative dB: -4.2 = 4.2 dB GR)
+# T04	fr_db	holdout	f=40;ref_f=1000	-	-0.4	0.5	src_bench	forum	LF response relative to 1 kHz
+# T05	tp_v	holdout	node=TP1	-	5.0	0.2	src_sm_01	service_manual	DC bias test point

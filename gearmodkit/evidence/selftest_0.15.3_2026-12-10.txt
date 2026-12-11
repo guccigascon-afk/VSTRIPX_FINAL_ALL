@@ -1,0 +1,5 @@
+# 0.15.3 selftest, Linux cloud 4 cores, python 3.13, ngspice 42, g++ 13 (2026-12-10)
+selftest --fast: 0.15.2 PASS (147 ok, rc 0) | 0.15.3 PASS (148 ok, rc 0)
+selftest full 0.15.3: 233 PASS, 1 FAIL = K3 TS500 verify-cpp: verify_dk run > 120 s timeout (not a null/DC verdict).
+K3 rerun standalone on idle machine: 0.15.2 timeout 124 s, 0.15.3 timeout 124 s, identical -> machine speed, not a 0.15.3 regression.
+test_v0153.py: 23 checks, all PASS on 0.15.3; on 0.15.2: 20 FAIL, 3 PASS (F1d in-band regression guard, F4c compile x2 = controls).

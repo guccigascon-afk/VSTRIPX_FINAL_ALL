@@ -1,0 +1,5 @@
+# src=S021 page=p.4 method=table
+# Philips Semiconductors BC549; BC550 datasheet (1999 Apr 22) printed Table p.4 DC Characteristics @Tj=25C:
+# VCE=5V, IC=2.0mA -> VBE typ 660 mV (range 580..700 mV), hFE C-bin typ 520 (range 420..800), ib = 2e-3 / 520 = 3.84615e-6 A
+vbe_v,vce_v,ic_a,ib_a
+0.660,5.0,0.002,3.84615e-6

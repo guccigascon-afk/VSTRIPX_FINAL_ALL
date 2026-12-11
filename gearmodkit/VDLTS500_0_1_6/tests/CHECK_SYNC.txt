@@ -1,0 +1,2 @@
+netlist netlist/TS500.net sha256 278d31f2 board MAIN
+PASS 58 constants checked, 0 shadow, 0 mismatch

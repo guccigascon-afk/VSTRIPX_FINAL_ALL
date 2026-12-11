@@ -1,0 +1,8 @@
+# gmk 0.10.0 ear | A reports/oracle_hot.wav | B reports/product_step6_hot.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.002 dB (đã bù)
+Null (B-A re A rms)            -61.7 dB  PASS (ngưỡng -60)
+Gain/FR rộng băng (1 oct)      0.016 @     197 Hz  BỎ QUA
+Đỉnh hẹp                       0.022 @    1055 Hz  BỎ QUA
+Dip hẹp                        0.022 @     111 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.338 @     111 Hz  BỎ QUA
+=> BỎ QUA

@@ -1,0 +1,313 @@
+"""gmk.ear — ear, abx, so FR/THD/WAV theo ngưỡng tai. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+import math, os, sys
+from gmk.core import VERSION, sha
+
+# ---------------------------------------------------------------- ear
+EAR = [  # row, ignore below, fix above (AGENTS.md table; reference values, ABX decides the middle)
+    ('Gain/FR rộng băng (1 oct)', 0.1, 0.5),
+    ('Đỉnh hẹp', 0.3, 1.0),
+    ('Dip hẹp', 0.6, 2.0),
+    ('Pha (20 Hz-20 kHz)', 5.0, None),
+]
+SPUR_FLOOR = -80.0   # 0.15.3 THEORY: inharmonic, so no n^2/4 masking credit; B must not add a spur > 6 dB above A once either is above it
+def verdict(x, lo, hi):
+    if x < lo: return 'BỎ QUA'
+    if hi is not None and x > hi: return 'SỬA'
+    return 'GHI (ABX nếu cần)'
+
+def read_fr(p):
+    f, d, ph = [], [], []
+    for line in open(p):
+        if line.startswith('#') or not line.strip() or line[0].isalpha(): continue
+        c = [float(x) for x in line.replace(';', ',').split(',')[:3]]
+        f.append(c[0]); d.append(c[1]); ph.append(c[2] if len(c) > 2 else None)
+    return f, d, ph
+
+def fr_dev(fa, da, fb, db):
+    import numpy as np
+    lo, hi = max(20, fa[0], fb[0]), min(20000, fa[-1], fb[-1])
+    g = np.geomspace(lo, hi, 600); L = np.log2(g)
+    A = np.interp(L, np.log2(fa), da); B = np.interp(L, np.log2(fb), db); d = B - A
+    broad = np.array([d[np.abs(L - l) <= 0.5].mean() for l in L])   # 1-octave box
+    return g, L, broad, d - broad
+
+def worst(vs):
+    return 'SỬA' if 'SỬA' in vs else ('GHI (ABX nếu cần)' if any(v.startswith('GHI') for v in vs) else 'BỎ QUA')
+
+def compare_fr(fa, da, pa, fb, db, pb, out):
+    import numpy as np
+    g, L, broad, nar = fr_dev(fa, da, fb, db)
+    rows = [(EAR[0], np.abs(broad).max(), g[np.abs(broad).argmax()]),
+            (EAR[1], max(nar.max(), 0), g[nar.argmax()]),
+            (EAR[2], max(-nar.min(), 0), g[nar.argmin()])]
+    if pa[0] is not None and pb[0] is not None:
+        ph = (np.interp(L, np.log2(fa), np.unwrap(np.radians(pa))) - np.interp(L, np.log2(fb), np.unwrap(np.radians(pb))))
+        ph = np.degrees((ph + np.pi) % (2 * np.pi) - np.pi)
+        rows.append((EAR[3], np.abs(ph).max(), g[np.abs(ph).argmax()]))
+    for (name, l, h), x, at in rows:
+        v = verdict(x, l, h)
+        if name.startswith('Pha') and v != 'BỎ QUA': v = 'SỬA (--sum)' if out.get('sum') else 'GHI (sửa nếu nhánh này cộng Blend)'
+        out['rows'].append(f'{name:28s} {x:7.3f} @ {at:7.0f} Hz  {v}')
+
+CH = 0
+def wav(p):
+    from scipy.io import wavfile
+    import numpy as np
+    r, x = wavfile.read(p)
+    x = x.astype(float) / (np.iinfo(x.dtype).max + 1 if x.dtype.kind == 'i' else 1)
+    if x.ndim > 1: print(f'# {p}: kênh {CH} của {x.shape[1]} (--ch N để kiểm kênh khác)')
+    return r, x if x.ndim == 1 else x[:, CH]
+
+def align(xa, xb):
+    """Lag of B behind A in samples (parabolic sub-sample peak of the cross-correlation) and LS gain B = g*A."""
+    import numpy as np
+    n = len(xa); N = 1 << (2 * n - 1).bit_length()
+    c = np.fft.irfft(np.fft.rfft(xb, N) * np.conj(np.fft.rfft(xa, N)), N)
+    k = int(np.argmax(np.abs(c))); y0, y1, y2 = abs(c[k - 1]), abs(c[k]), abs(c[(k + 1) % N])
+    den = y0 - 2 * y1 + y2; frac = 0.5 * (y0 - y2) / den if den else 0.0
+    lag = (k if k < N // 2 else k - N) + frac
+    for _ in range(3):                                     # refine: weighted phase slope of the residual cross-spectrum
+        ya, yb = shift(xa, xb, lag, 1.0)
+        S = np.sign(c[k]) * np.fft.rfft(yb) * np.conj(np.fft.rfft(ya)); f = np.fft.rfftfreq(len(ya))
+        w = np.abs(S) * (f < 0.45); w[w < w.max() * 1e-4] = 0
+        lag += float(-(w * f * np.angle(S)).sum() / (2 * np.pi * (w * f * f).sum()))
+    xs = shift(xa, xb, lag, 1.0)
+    return lag, float(xs[0] @ xs[1] / max(xs[0] @ xs[0], 1e-30))
+
+def shift(xa, xb, lag, gain):
+    """Advance B by lag samples (FFT fractional delay), divide by gain, trim both to the overlap."""
+    import numpy as np
+    n = len(xb); N = 1 << (n + int(abs(lag)) + 2).bit_length()
+    f = np.fft.rfftfreq(N); t = np.arange(n)
+    R = max(1, min(2048, n // 8))                          # raised-cosine ends: no sinc tails from the fractional delay
+    w = np.minimum(1, np.minimum(t, n - 1 - t) / R); w = 0.5 - 0.5 * np.cos(np.pi * w)
+    yb = np.fft.irfft(np.fft.rfft(xb * w, N) * np.exp(2j * np.pi * f * lag), N)[:n] / gain
+    ya = xa * np.interp(t + lag, t, w, left=0, right=0)    # same window, moved with B
+    m = int(math.ceil(abs(lag))) + 1
+    return (ya[:n - m], yb[:n - m]) if lag >= 0 else (ya[m:], yb[m:])
+
+def harmonics(x, r, n=9):
+    """Least-squares fit of orders 1..n. 0.15.3: an order with h*f0 >= fs/2 is not fitted (its alias lands on another bin, so a fit of it
+    measures some other order's fold, e.g. H7/H9 of 15 kHz @48k both at 9 kHz) and is returned as None; folds are judged by spur()."""
+    import numpy as np
+    seg = x[len(x) // 4: len(x) // 4 + min(len(x) // 2, r)]
+    w = np.hanning(len(seg)); X = np.abs(np.fft.rfft(seg * w))
+    k = int(np.argmax(X[5:])) + 5; a, b, c = X[k - 1], X[k], X[k + 1]
+    f0 = (k + 0.5 * (a - c) / (a - 2 * b + c)) * r / len(seg)
+    hs = [h for h in range(1, n + 1) if h == 1 or h * f0 < 0.5 * r]
+    t = np.arange(len(seg)) / r
+    M = np.column_stack([fn(2 * np.pi * h * f0 * t) for h in hs for fn in (np.cos, np.sin)] + [np.ones_like(t)])
+    co = np.linalg.lstsq(M, seg, rcond=None)[0]
+    amp = {h: math.hypot(co[2 * i], co[2 * i + 1]) for i, h in enumerate(hs)}
+    ph = {h: math.atan2(-co[2 * i + 1], co[2 * i]) for i, h in enumerate(hs)}
+    return (f0, [20 * math.log10(max(amp[h] / amp[1], 1e-12)) if h in amp else None for h in range(2, n + 1)],
+            [ph[h] - h * ph[1] if h in ph else None for h in range(2, n + 1)])
+
+def spur(x, r, f0, n=9, band=20000.0):
+    """0.15.3+/0.16.0: largest non-harmonic component (dBc re the fundamental) = aliasing / folded harmonics / tones. 4-term Blackman-Harris
+    (sidelobes < -92 dB); bins within +-6 of DC (< 20 Hz) and of every in-band order h*f0 < fs/2 are masked.
+    When band > 0, gates in [max(20, 6*df), min(band, fs/2)]; band <= 0 gates to full Nyquist. -> (dBc, Hz)."""
+    import numpy as np
+    seg = x[len(x) // 4: len(x) // 4 + min(len(x) // 2, r)]; L = len(seg)
+    i = np.arange(L); w = 0.35875 - 0.48829 * np.cos(2 * np.pi * i / L) + 0.14128 * np.cos(4 * np.pi * i / L) - 0.01168 * np.cos(6 * np.pi * i / L)
+    X = np.abs(np.fft.rfft(seg * w)); fb = np.arange(len(X)) * r / L; db = r / L
+    p0 = X[np.abs(fb - f0) <= 6 * db].max()
+    m = fb >= max(20.0, 6 * db)
+    h = 1
+    while h * f0 < 0.5 * r:
+        m &= np.abs(fb - h * f0) > 6 * db; h += 1
+    if band is not None and band > 0:
+        m &= fb <= min(float(band), 0.5 * r)
+    if not m.any(): return -300.0, 0.0
+    j = int(np.argmax(np.where(m, X, 0)))
+    return 20 * math.log10(max(X[j] / max(p0, 1e-30), 1e-15)), float(fb[j])
+
+def spur_ultrasonic(x, r, f0, band=20000.0):
+    """Peak non-harmonic spur strictly above `band` (up to fs/2) for diagnostic logging. -> (dBc, Hz) or None."""
+    if band is None or band <= 0 or 0.5 * r <= band:
+        return None
+    import numpy as np
+    seg = x[len(x) // 4: len(x) // 4 + min(len(x) // 2, r)]; L = len(seg)
+    i = np.arange(L); w = 0.35875 - 0.48829 * np.cos(2 * np.pi * i / L) + 0.14128 * np.cos(4 * np.pi * i / L) - 0.01168 * np.cos(6 * np.pi * i / L)
+    X = np.abs(np.fft.rfft(seg * w)); fb = np.arange(len(X)) * r / L; db = r / L
+    p0 = X[np.abs(fb - f0) <= 6 * db].max()
+    m = fb > float(band)
+    h = 1
+    while h * f0 < 0.5 * r:
+        m &= np.abs(fb - h * f0) > 6 * db; h += 1
+    if not m.any(): return -300.0, 0.0
+    j = int(np.argmax(np.where(m, X, 0)))
+    return 20 * math.log10(max(X[j] / max(p0, 1e-30), 1e-15)), float(fb[j])
+
+def lin_split(xa, xb, r, g0=1.0):
+    """Single tone, B already aligned and divided by its LS gain g0 (so g0 restores the raw level): complex ratio B/A at f0 and the null left
+    after removing it (L38b). -> (gain dB, phase deg (B leads +), null depth dB after the best a*A + b*quadrature(A) fit, f0).
+    The raw null of two sines with a phase error p is 20 log10|sin p|: 1 deg = -35 dB, 5 deg = -21 dB, so a -60 dB gate alone cannot tell a phase offset from distortion."""
+    import numpy as np
+    from scipy.signal import hilbert
+    n = len(xa); lo, hi = n // 4, n - n // 4
+    f0 = harmonics(xa, r)[0]
+    xq = np.imag(hilbert(xa))                                # A delayed by 90 degrees (cos -> sin)
+    Q = np.column_stack([xa, xq])[lo:hi]; co = np.linalg.lstsq(Q, xb[lo:hi], rcond=None)[0]
+    res = xb[lo:hi] - Q @ co
+    depth = 10 * math.log10(max((res ** 2).mean(), 1e-30) / max((xa[lo:hi] ** 2).mean(), 1e-30))
+    return 20 * math.log10(max(math.hypot(co[0], co[1]) * g0, 1e-30)), math.degrees(math.atan2(-co[1], co[0])), depth, f0
+
+def read_sweep(p):
+    """THD-vs-level csv: header with in_dbu + h2..h7 (dBc) and/or thd_pct / thd_max_pct (target typed from a manual)."""
+    rows, head = {}, None
+    for l in open(p, encoding='utf8'):
+        if l.startswith('#') or not l.strip(): continue
+        c = [x.strip() for x in l.strip().split(',')]
+        if head is None: head = c; continue
+        d = {k: float(v) for k, v in zip(head, c) if v not in ('', '-')}
+        rows[round(d['in_dbu'], 2)] = d
+    return rows
+
+def compare_sweep(A, B, out):
+    for lev in sorted(A):
+        a = A[lev]; b = B.get(lev)
+        if b is None: out['rows'].append(f'{lev:+.1f} dBu  không có trong B  GHI'); continue
+        if 'gain_db' in a and 'gain_db' in b:
+            g = abs(b['gain_db'] - a['gain_db'])
+            out['rows'].append(f'{lev:+6.1f} dBu gain {a["gain_db"]:+.3f} / {b["gain_db"]:+.3f} dB  {verdict(g, EAR[0][1], EAR[0][2])}')
+        for k in range(2, 8):
+            x, y = a.get(f'h{k}'), b.get(f'h{k}')
+            if x is None or y is None: continue
+            floor = -60 - 20 * math.log10(k * k / 4)
+            v = 'BỎ QUA' if max(x, y) < floor or abs(x - y) < 1 else 'SỬA' if abs(x - y) > 6 else 'GHI (ABX nếu cần)'
+            out['rows'].append(f'{lev:+6.1f} dBu H{k}  {x:7.1f} / {y:7.1f} dBc  (bỏ qua < {floor:5.1f})  {v}')
+        ev = lambda d: (sum(10 ** (d[f'h{k}'] / 10) for k in (2, 4, 6) if f'h{k}' in d), sum(10 ** (d[f'h{k}'] / 10) for k in (3, 5, 7) if f'h{k}' in d))
+        audible = any(d.get(f'h{k}', -999) > -60 - 20 * math.log10(k * k / 4) for d in (a, b) for k in range(2, 8))
+        if audible and all(f'h{k}' in a and f'h{k}' in b for k in (2, 3)):
+            (ea, oa), (eb, ob) = ev(a), ev(b)
+            if max(ea, oa) > 1e-6 and (ea > oa) != (eb > ob): out['rows'].append(f'{lev:+6.1f} dBu chẵn/lẻ trội đổi chiều  SỬA')
+        tb = 100 * math.sqrt(sum(10 ** (b[f'h{k}'] / 10) for k in range(2, 8) if f'h{k}' in b)) if any(f'h{k}' in b for k in range(2, 8)) else b.get('thd_pct')
+        if tb is None: continue
+        if 'thd_max_pct' in a:
+            out['rows'].append(f'{lev:+6.1f} dBu THD {tb:.4f}% vs spec ≤ {a["thd_max_pct"]:g}%  ' + ('BỎ QUA (trong spec; spec là trần, không phải trị số)' if tb <= a['thd_max_pct'] else 'SỬA (vượt spec)'))
+        if 'thd_pct' in a:
+            dd = 20 * math.log10(max(tb, 1e-9) / a['thd_pct'])
+            out['rows'].append(f'{lev:+6.1f} dBu THD {a["thd_pct"]:g}% / {tb:.4f}% ({dd:+.1f} dB, quy tắc bậc hài)  '
+                               + ('SỬA' if abs(dd) > 6 else 'BỎ QUA' if abs(dd) < 1 else 'GHI (ABX nếu cần)'))
+
+def cmd_ear(a):
+    o = {'rows': [], 'sum': '--sum' in a}
+    thd = '--thd' in a; null = None; al = '--align' in a; absg = '--abs-gain' in a; lag_fix = None; no_fr = '--no-fr' in a; band = 20000.0
+    a = [x for x in a if x not in ('--sum', '--thd', '--align', '--abs-gain', '--no-fr')]
+    if '--null' in a: i = a.index('--null'); null = float(a[i + 1]); del a[i:i + 2]
+    if '--lag' in a: i = a.index('--lag'); lag_fix = float(a[i + 1]); al = True; del a[i:i + 2]   # known latency: no search (a sine is ambiguous by T/2)
+    if '--band' in a: i = a.index('--band'); band = float(a[i + 1]); del a[i:i + 2]
+    global CH
+    if '--ch' in a: i = a.index('--ch'); CH = int(a[i + 1]); del a[i:i + 2]
+    if len(a) != 2: sys.exit(__doc__)
+    print(f'# gmk {VERSION} ear | A {a[0]} | B {a[1]}')
+    if a[0].lower().endswith('.csv') and 'in_dbu' in open(a[0], encoding='utf8').read():
+        compare_sweep(read_sweep(a[0]), read_sweep(a[1]), o)
+    elif a[0].lower().endswith('.csv'):
+        compare_fr(*read_fr(a[0]), *read_fr(a[1]), o)
+    else:
+        import numpy as np
+        ra, xa = wav(a[0]); rb, xb = wav(a[1])
+        if ra != rb: sys.exit('FAIL sample rates differ')
+        n = min(len(xa), len(xb)); xa, xb = xa[:n], xb[:n]
+        if not thd:
+            if lag_fix is None: lag, gain = align(xa, xb)
+            else: lag = lag_fix; xs = shift(xa, xb, lag, 1.0); gain = float(xs[0] @ xs[1] / max(xs[0] @ xs[0], 1e-30))
+            flip = gain < 0
+            o['rows'].append(f'Align: B trễ {lag:+.2f} mẫu ({1000 * lag / ra:+.3f} ms), gain B/A {20 * math.log10(max(abs(gain), 1e-30)):+.3f} dB'
+                             + (' (đã bù)' if al else ' (chưa bù; --align để bù)'))
+            if absg:                                       # same stimulus, same units (4b vs 4a): gain is part of the verdict
+                gd = 20 * math.log10(max(abs(gain), 1e-30))
+                o['rows'].append(f'Gain tuyệt đối B/A {gd:+.3f} dB  {verdict(abs(gd), EAR[0][1], EAR[0][2])}')
+            if flip: o['rows'].append('Cực tính B đảo  ' + ('SỬA (--sum)' if o['sum'] else 'GHI (sửa nếu nhánh này cộng Blend)'))
+            if al: xa, xb = shift(xa, xb, lag, abs(gain))
+        if thd:
+            f0, ha, pa = harmonics(xa, ra); _, hb, pb = harmonics(xb, rb)
+            print(f'f0 {f0:.2f} Hz | order: A dBc / B dBc')
+            for i, (x, y) in enumerate(zip(ha, hb)):
+                h = i + 2; floor = -60 - 20 * math.log10(h * h / 4)      # Shorter n^2/4 order weighting, H2/H3 ~ -60
+                if x is None:                                              # 0.15.3: above Nyquist, folds are judged by the spur row
+                    o['rows'].append(f'H{h:<2d}  > fs/2 ({h * f0 / 1000:.1f} kHz), không đo bậc này; xem dòng Spur'); continue
+                sign = h % 2 == 0 and max(x, y) > floor and math.cos(pa[i] - pb[i]) < 0
+                v = ('BỎ QUA' if max(x, y) < floor or abs(x - y) < 1 else 'SỬA' if abs(x - y) > 6 or sign
+                     else 'GHI (ABX nếu cần)')                                       # below the floor = inaudible, first
+                o['rows'].append(f'H{h:<2d} {x:7.1f} / {y:7.1f} dBc  (bỏ qua < {floor:5.1f}){"  lệch dấu" if sign else ""}  {v}')
+            (sa, fa_), (sb, fb_) = spur(xa, ra, f0, band=band), spur(xb, rb, f0, band=band)
+            v = 'BỎ QUA' if max(sa, sb) < SPUR_FLOOR or sb - sa < 1 else 'SỬA' if sb - sa > 6 else 'GHI (ABX nếu cần)'
+            o['rows'].append(f'Spur không hài (alias) {sa:7.1f} @{fa_:.0f} Hz / {sb:7.1f} @{fb_:.0f} Hz dBc  (bỏ qua < {SPUR_FLOOR:g})  {v}')
+            ua_res = spur_ultrasonic(xa, ra, f0, band=band)
+            ub_res = spur_ultrasonic(xb, rb, f0, band=band)
+            if ua_res is not None and ub_res is not None:
+                o['rows'].append(f'# diag ultrasonic spur (> {band:g} Hz): {ua_res[0]:7.1f} @{ua_res[1]:.0f} Hz / {ub_res[0]:7.1f} @{ub_res[1]:.0f} Hz dBc')
+            ha = [x for x in ha if x is not None]; hb = [x for x in hb if x is not None]
+            ea = sum(10 ** (x / 10) for x in ha[::2]); oa = sum(10 ** (x / 10) for x in ha[1::2])
+            eb = sum(10 ** (x / 10) for x in hb[::2]); ob = sum(10 ** (x / 10) for x in hb[1::2])
+            loud = any(max(x, y) > -60 - 20 * math.log10((i + 2) ** 2 / 4) for i, (x, y) in enumerate(zip(ha, hb)))
+            if loud and (ea > oa) != (eb > ob): o['rows'].append('Chẵn/lẻ trội đổi chiều  SỬA')
+        else:
+            from scipy import signal
+            res = xb - xa
+            depth = 10 * math.log10(max((res ** 2).mean(), 1e-30) / max((xa ** 2).mean(), 1e-30))
+            split = lin_split(xa, xb, ra, abs(gain) if not thd else 1.0) if (no_fr and al) else None     # L38b: sine stimulus, aligned: judge phase by the ear table, distortion by the null
+            ph_ok = split is not None and abs(split[1]) < 5.0
+            if null is not None and depth > null and ph_ok and split[2] <= null:
+                o['rows'].append(f'Null (B-A re A rms)          {depth:7.1f} dB  PASS (ngưỡng {null:g}; lệch pha {split[1]:+.2f}° < 5° = BỎ QUA, dư sau bù gain+pha {split[2]:.1f} dB)')
+            else:
+                o['rows'].append(f'Null (B-A re A rms)          {depth:7.1f} dB' + (f'  {"PASS" if depth <= null else "FAIL"} (ngưỡng {null:g})' if null is not None else ''))
+            if split is not None:
+                o['rows'].append(f'Tỉ số phức B/A @{split[3]:.0f} Hz {split[0]:+.3f} dB, pha {split[1]:+.2f}°  pha ' + ('BỎ QUA (< 5°)' if ph_ok else ('SỬA (--sum)' if o['sum'] else 'GHI (ABX nếu cần; ≥ 5°)')) + f'; null sau bù gain+pha {split[2]:.1f} dB')
+            if no_fr: f, Pab, Paa = np.zeros(1), np.zeros(1), np.zeros(1)   # sine stimulus: harmonics are judged by --thd
+            else: f, Pab = signal.csd(xa, xb, ra, nperseg=8192); _, Paa = signal.welch(xa, ra, nperseg=8192)
+            coh = np.zeros(1) if no_fr else signal.coherence(xa, xb, ra, nperseg=8192)[1]
+            ok = (coh > 0.99) & (Paa > Paa.max() * 1e-8) & (f >= 20)
+            if no_fr: pass
+            elif ok.sum() < 20: o['rows'].append('FR: không đủ băng có coherence > 0.99 (cần tín hiệu băng rộng)')
+            else:
+                Hh = Pab[ok] / Paa[ok]
+                compare_fr(list(f[ok]), [0.0] * ok.sum(), [0.0] * ok.sum(), list(f[ok]),
+                           list(20 * np.log10(np.abs(Hh))), list(np.degrees(np.angle(Hh))), o)
+    print('\n'.join(o['rows']))
+    worst = 'SỬA' if any('SỬA' in r or 'FAIL' in r for r in o['rows']) else ('GHI' if any('GHI' in r for r in o['rows']) else 'BỎ QUA')
+    print(f'=> {worst}')
+    return worst
+
+# ---------------------------------------------------------------- abx
+def cmd_abx(a):
+    import json, secrets
+    import numpy as np
+    from scipy.io import wavfile
+    def load(p):
+        r, x = wavfile.read(p)
+        return r, x.astype(float) / (np.iinfo(x.dtype).max + 1 if x.dtype.kind == 'i' else 1)
+    if a[:1] == ['make'] and len(a) in (4, 6):
+        n = int(a[a.index('--n') + 1]) if '--n' in a else 16
+        A, B, d = a[1:4]
+        ra, xa = load(A); rb, xb = load(B)
+        if ra != rb or xa.ndim != xb.ndim: sys.exit('FAIL A/B differ in rate or channel count')
+        m = min(len(xa), len(xb)); xa, xb = xa[:m], xb[:m]
+        g = math.sqrt((xa ** 2).mean() / max((xb ** 2).mean(), 1e-30)); xb = xb * g     # RMS match (not loudness)
+        f = np.minimum(1, np.minimum(np.arange(m), np.arange(m)[::-1]) / (0.01 * ra))  # 10 ms fades
+        xa, xb = (xa.T * f).T, (xb.T * f).T
+        peak = max(np.abs(xa).max(), np.abs(xb).max())
+        if peak > 1: xa, xb = xa / peak, xb / peak
+        os.makedirs(d, exist_ok=True)
+        seq = ''.join(secrets.choice('AB') for _ in range(n))
+        wavfile.write(os.path.join(d, 'A.wav'), ra, xa.astype('float32')); wavfile.write(os.path.join(d, 'B.wav'), ra, xb.astype('float32'))
+        for i, c in enumerate(seq, 1): wavfile.write(os.path.join(d, f'X{i:02d}.wav'), ra, (xa if c == 'A' else xb).astype('float32'))
+        json.dump({'A': A, 'B': B, 'sha_A': sha(A, 8), 'sha_B': sha(B, 8), 'gain_B_db': 20 * math.log10(g), 'seq': seq},
+                  open(os.path.join(d, '.key.json'), 'w'))
+        print(f'# gmk {VERSION} abx | A {A} {sha(A, 8)} | B {B} {sha(B, 8)} | B {20 * math.log10(g):+.2f} dB (RMS match)')
+        print(f'{n} trials -> {d}/X01..X{n:02d}.wav. Nghe A.wav, B.wav, mỗi X ghi A hoặc B; không mở .key.json.')
+        print(f'Rồi: gmk.py abx score {d} <{n} chữ A/B>')
+    elif a[:1] == ['score'] and len(a) == 3:
+        d, ans = a[1], a[2].upper()
+        k = json.load(open(os.path.join(d, '.key.json')))
+        if len(ans) != len(k['seq']) or set(ans) - set('AB'): sys.exit(f'FAIL need {len(k["seq"])} letters A/B')
+        n, c = len(ans), sum(x == y for x, y in zip(ans, k['seq']))
+        p = sum(math.comb(n, i) for i in range(c, n + 1)) / 2 ** n
+        txt = (f'# gmk {VERSION} abx | A {k["A"]} {k["sha_A"]} | B {k["B"]} {k["sha_B"]} | B {k["gain_B_db"]:+.2f} dB\n'
+               f'{c}/{n} đúng, p = {p:.4f} (một phía) => {"NGHE RA" if p <= 0.05 else "KHÔNG NGHE RA"}\n')
+        open(os.path.join(d, 'abx_result.txt'), 'w', encoding='utf8').write(txt); print(txt, end='')
+        return p
+    else: sys.exit(__doc__)

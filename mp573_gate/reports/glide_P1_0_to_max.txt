@@ -1,0 +1,3 @@
+﻿null glide-vs-fixed last 1 s: -156.1 dB
+level before switch -2.61 dBFS-V, after 7.65, fixed 7.65
+HF (>4 kHz) peak re signal rms: glide window -52.1 dB, steady before -141.0 dB

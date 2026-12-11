@@ -1,0 +1,6 @@
+# source: https://www.onsemi.com/download/data-sheet/pdf/2n6487-d.pdf
+# class: datasheet  fetched: 2026-12-10  plan: P1B0A
+# capture: tool=kit-fetch status=BLOCKED attempts=direct:200:0B browser-ua:200:0B wayback:200:259B body_sha=697e17912aaf4c86e3eda020203203df3fc52fe45b676c3d4bdab0fef9f6488c
+# ---
+URL https://www.onsemi.com/download/data-sheet/pdf/2n6487-d.pdf
+all attempts failed: direct:200:0B browser-ua:200:0B wayback:200:259B

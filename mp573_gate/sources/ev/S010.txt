@@ -1,0 +1,161 @@
+# source: https://500-series.fandom.com/wiki/Sound_Skulptor_MP573
+# class: web  fetched: 2026-12-10  plan: P3FC5
+# capture: tool=kit-fetch status=200 via=wayback attempts=direct:403:0B browser-ua:403:0B wayback:200:3800B text_bytes=3800 img_content=5 body_sha=ee2338e45e773e276405f80e61818ece40365bcc8034119cb301467631cbb44a
+# quote: The output stage is biased in a rich Class A with 70mA of iddle current
+# ---
+Sound Skulptor MP573 | 500 Series Wiki | Fandom
+ 2 captures
+15 Nov 2024 - 15 Dec 2025
+ Nov
+ DEC
+ Jan
+ 15
+ 2024
+ 2025
+ 2026
+success
+fail
+ About this capture
+TIMESTAMPS
+The Wayback Machine - https://web.archive.org/web/20251215122019/https://500-series.fandom.com/wiki/Sound_Skulptor_MP573
+ Sign In 
+ Register 
+ 500 Series Wiki
+ Explore
+ Main Page
+ Discuss
+ All Pages
+ Community
+ Interactive Maps
+ Recent Blog Posts
+ Popular pages
+ Most visited articles
+ FiveFish Audio X-72
+ API 512C
+ Chandler Limited Germ 500
+ Rascal Audio Two-V
+ Sound Skulptor CP5176
+ Community
+ Recent blog posts
+ Forum
+ Sign In 
+ Don't have an account? 
+ Register 
+ Sign In 
+ Menu
+ Explore
+ More
+ History
+ Advertisement
+ Skip to content
+ 500 Series Wiki 
+218
+pages 
+ Explore
+ Main Page
+ Discuss
+ All Pages
+ Community
+ Interactive Maps
+ Recent Blog Posts
+ Popular pages
+ Most visited articles
+ FiveFish Audio X-72
+ API 512C
+ Chandler Limited Germ 500
+ Rascal Audio Two-V
+ Sound Skulptor CP5176
+ Community
+ Recent blog posts
+ Forum
+ in:
+ 500 series modules, Pre-amps, Pre-amps with D.I., 
+ and
+ 4 more
+ Pre-amps with Carnhill transformers 
+ Sound Skulptor 
+ 2010 releases 
+ DIY 
+ Sound Skulptor MP573 
+ Sign in to edit 
+ History 
+ Purge 
+ Talk (0) 
+Sound Skulptor MP573 is a pre-amp for the 500 series, manufactured by Sound Skulptor.
+Contents
+1 History
+2 Official description
+3 External links
+4 References
+History[]
+The Sound Skulptor MP573 was released in 2010.[1]
+Official description[]
+The MP573 is a two stages, single ended class A preamp, based on the design that was originally used in the Neve 1290/1073 modules, that has been adapted to the '500' format of API.
+Just install it in your API* compatible LunchboxTM rack and start recording.
+The sound of the MP573, like its model is full, silky, detailed and musical, slightly larger than life, very complimentary to a digital recording environment.
+The MP573 is great on vocals, acoustic instruments and generally all close miked sources that need to be pushed forward in the mix.
+Highlights
+Single ended class A design
+Carnhill/St. Ives transformers on input and output
+0 to 70 dB of gain
+Switchable 300 & 1200 Ohms and line level input impedance
+Switchable first stage
+The output stage is biased in a rich Class A with 70mA of iddle current
+Fet DI input, relay switched, the signal passes through the input transformer
+Signal/Clip LED monitors clipping in both stages
+24V supply built from the +/-16V with a linear regulator
+Controlled inrush current for lunchboxes with sensitive power supply
+Golden contacts on relays and switches
+High quality Grayhill gain switch
+High precision aluminium knobs
+Tantalum capacitors in the audio path (as in original)
+High grade 105°C low ESR electrolytic capacitors
+WIMA film capacitors
+High grade double sided PCB with plated holes
+Easy build, dense but straightforward
+Available assembled or as a full kit (everything included)
+External links[]
+Official product page
+References[]
+↑ https://www.gearslutz.com/board/so-much-gear-so-little-time/526489-sound-skulptor-ships-mp573-classic-mic-preamp-ported-lunchbox-format.html
+ Categories 
+Categories: 
+ 500 series modules
+ Pre-amps
+ Pre-amps with D.I.
+ Pre-amps with Carnhill transformers
+ Sound Skulptor
+ 2010 releases
+ DIY
+ Community content is available under CC-BY-SA unless otherwise noted. 
+ Advertisement
+Explore properties
+ Fandom 
+ Fanatical 
+ GameSpot 
+ Metacritic 
+ TV Guide 
+ Honest Entertainment 
+Follow Us
+Overview
+ What is Fandom? 
+ About 
+ Careers 
+ Press 
+ Contact 
+ Terms of Use 
+ Privacy Policy 
+ Digital Services Act 
+ Global Sitemap 
+ Local Sitemap 
+Community
+ Community Central 
+ Support 
+ Help 
+Advertise
+ Media Kit 
+ Contact 
+Fandom Apps
+ Take your favorite fandoms with you and never miss a beat. 
+500 Series Wiki is a Fandom Music Community.
+ View Mobile Site

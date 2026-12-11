@@ -1,0 +1,5 @@
+# netlist netlist/MP573_R2.net sha256 42b27d1c
+# dsp sha256 dsp/source/gmk_dk_runtime.h=b5580878 dsp/source/mp573_dk.h=e94bc347 dsp/source/mp573_trim.h=156f821e spice/models.lib=bcbf996b
+# /tmp/vsx_m3_b/bench Linux x86_64 (-O2 -mavx2 -mfma), 5s program, MP573-only (byLa502=1,byMu524=1,byTs500=1,byDriver=1), mono:
+48000 Hz (2x OS): 12.43% @ 48k | 2589 ns/spl
+96000 Hz (2x host): 13.14% @ 96k | 1368 ns/spl

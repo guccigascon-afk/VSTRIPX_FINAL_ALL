@@ -1,0 +1,3 @@
+# curve-check 2N6488 card sha256 25dbc012 csv spice/2N6488_onsemi_fig8_fig10.csv sha256 e7940fc5 method missing
+# kind bjt | max-err - | 6 points | models spice\models.lib
+=> PASS

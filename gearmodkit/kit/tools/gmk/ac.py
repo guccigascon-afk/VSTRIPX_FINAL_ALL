@@ -1,0 +1,249 @@
+"""gmk.ac — netlist -> MNA, gmk ac, reach, sens. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+import cmath, math, re, sys
+from gmk.core import A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION, setpos, sha, xfmr_params
+from gmk.ear import EAR, fr_dev, verdict, worst
+from gmk.spice import fixtures
+import audit_netlist, check_sync
+
+def elaborate(net, board, sets, closes, gnd, fx=None):
+    rows, err = audit_netlist.read(net)
+    if err: raise SystemExit('FAIL netlist structure:\n' + '\n'.join(err))
+    rows = {r: v for (b, r), v in rows.items() if not board or b in (board, None)}
+    used, el, open_, notes = set(), [], [], []
+    def pos(ref, default):
+        v = setpos(sets, ref, used)
+        if v is None: notes.append(f'{ref} default {default}'); return default
+        return v
+    for ref, (typ, val, pins) in sorted(rows.items()):
+        P = {p: n for p, n in pins.items() if n != '-'}
+        v = check_sync.si(val) if val != '-' else None
+        if typ in ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET'): continue
+        if re.fullmatch(r'R(_\w+)?|RHEOSTAT|TRIMMER|POT|C(_\w+)?|L(_\w+)?', typ) and v is None:
+            raise SystemExit(f'FAIL {ref}: unreadable value {val}')
+        two = list(P.values())[:2]
+        if re.fullmatch(r'R(_\w+)?', typ) and len(P) == 2: el.append(('R', ref, *two, v))
+        elif re.fullmatch(r'C(_\w+)?', typ) and len(P) == 2: el.append(('C', ref, *two, v))
+        elif re.fullmatch(r'L(_\w+)?', typ) and len(P) == 2: el.append(('L', ref, *two, v))
+        elif typ in ('RHEOSTAT', 'TRIMMER') and len(P) == 2:
+            x = 1.0 if '@' in val else float(pos(ref, 0.5))
+            el.append(('R', ref, *two, max(v * x, RW)))
+        elif typ in ('POT', 'TRIMMER') and {'HI', 'W', 'LO'} <= set(P):
+            tot = check_sync.si(val.split('@')[0])
+            x = v / tot if '@' in val else float(pos(ref, 0.5))
+            el += [('R', ref + '.LO', P['LO'], P['W'], max(tot * x, RW)), ('R', ref + '.HI', P['W'], P['HI'], max(tot * (1 - x), RW))]
+        elif typ == 'SWITCH':
+            p = pos(ref, 'MID')
+            if p not in ('HI', 'MID', 'LO'): raise SystemExit(f'FAIL {ref}: position {p} is not HI/MID/LO')
+            if p != 'MID' and 'C' in P and p in P: el.append(('R', ref, P['C'], P[p], RW))
+        elif typ == 'BUSSED_RN' and 'COM' in P:
+            if v is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
+            for pk, pn in sorted(P.items()):
+                if pk != 'COM': el.append(('R', f'{ref}.{pk}', P['COM'], pn, v))
+        elif typ == 'HEAD_COIL' and len(P) == 2:
+            ns_h = list(P.values()); hv_l = (fx or {}).get(f'{ref}_L', 0.1); hv_r = (fx or {}).get(f'{ref}_R', 100.0)
+            el += [('R', f'{ref}.R', ns_h[0], f'{ref}_m', hv_r), ('L', f'{ref}.L', f'{ref}_m', ns_h[1], hv_l)]
+        elif typ == 'REG_ADJ' and {'IN', 'OUT', 'ADJ'} <= set(P):
+            # Adjustable regulator (LM1086/LM317): ideal one-way pass. OUT is held REG_VREF above ADJ (ADJ pin draws no current); every
+            # amp that leaves OUT is drawn from IN and enters ADJ (L28: the old 10R pass + 1e4 ADJ resistor did neither).
+            el.append(('REG', ref, P['IN'], P['OUT'], P['ADJ'], REG_VREF))
+        elif typ in ('DG411', 'DG412', 'DG413'):
+            mask = pos(ref, '0000')
+            if not re.fullmatch(r'[01]{4}', str(mask)): raise SystemExit(f'FAIL {ref}: DG412 mask {mask} must be 4 bits e.g. 1010')
+            for ch_i, (pa, pb) in enumerate((('2', '3'), ('6', '7'), ('10', '11'), ('14', '15'))):
+                if mask[ch_i] == '1' and pa in P and pb in P: el.append(('R', f'{ref}.CH{ch_i+1}', P[pa], P[pb], 25.0))
+        elif typ == 'XFMR':
+            m = re.fullmatch(r'(\d*\.?\d+):(\d*\.?\d+)', val)
+            w = {}
+            for p, n in pins.items():
+                k, _, end = p.rpartition('_')
+                if end in ('TOP', 'BOTTOM'): w.setdefault(k, {})[end] = n
+            if not m or any(len(e) != 2 for e in w.values()): raise SystemExit(f'FAIL {ref}: cannot read transformer {val} {pins}')
+            wl = [(e['TOP'], e['BOTTOM'], float(m.group(1) if k.startswith('P') else m.group(2))) for k, e in sorted(w.items())]
+            if fx is None: el.append(('X', ref, wl))
+            else:
+                a_, _, lm, kc, dp, ds = xfmr_params(ref, val, fx, notes)
+                el.append(('XL', ref, [(t, b_, lm * (n_ / a_) ** 2, dp if k.startswith('P') else ds) for (t, b_, n_), k in zip(wl, sorted(w))], kc))
+        elif typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
+            for i, (o, a, b) in enumerate(HALVES2 if (typ in OPAMP2 or val in OPAMP2) else HALVES1):
+                if all(k in pins for k in (o, a, b)): el.append(('A', f'{ref}{"AB"[i]}', pins[o], pins[a], pins[b]))
+        else:
+            open_.append(f'{ref} {typ}')
+    for c in closes:
+        m = re.fullmatch(r'(\w+):(\w+)-(\w+)(?:=(\S+))?', c)
+        if not m or m.group(1) not in rows: raise SystemExit(f'FAIL --close {c}: use REF:pinA-pinB[=ohms] with a ref of this board')
+        pins = rows[m.group(1)][2]
+        if m.group(2) not in pins or m.group(3) not in pins or pins[m.group(2)] == '-' or pins[m.group(3)] == '-':
+            raise SystemExit(f'FAIL --close {c}: pin not found or open on {m.group(1)}')
+        rv = check_sync.si(m.group(4)) if m.group(4) else RW
+        if rv is None: raise SystemExit(f'FAIL --close {c}: invalid resistance {m.group(4)}')
+        el.append(('R', c, pins[m.group(2)], pins[m.group(3)], rv))
+        open_ = [o for o in open_ if o.split()[0] != m.group(1)]
+    unk = set(sets) - used
+    if unk: raise SystemExit(f'FAIL --set names not found: {", ".join(sorted(unk))}')
+    return el, open_, notes
+
+def solve(el, src, out, freqs, gnd):
+    nodes = {}
+    def ix(n):
+        if n in gnd or n is None: return -1
+        return nodes.setdefault(n, len(nodes))
+    drop = {e[1] for e in el if e[0] == 'A' and e[2] == src[0]}
+    el = [e for e in el if e[1] not in drop]
+    for e in el:
+        if e[0] in 'RCL': ix(e[2]); ix(e[3])
+        elif e[0] == 'A': [ix(n) for n in e[2:]]
+        elif e[0] == 'X': [ix(n) for a, b, _ in e[2] for n in (a, b)]
+        elif e[0] == 'XL': [ix(n) for a, b, _, _ in e[2] for n in (a, b)]
+        elif e[0] == 'REG': [ix(n) for n in e[2:5]]
+    for n in (*src, *out):
+        if n and n not in gnd and n not in nodes: raise SystemExit(f'FAIL node {n} is not on the modelled circuit')
+    ex = []                                               # extra unknowns: source, op-amp outputs, windings
+    ex.append(('V', src))
+    ex += [('A', e) for e in el if e[0] == 'A']
+    ex += [('G', e) for e in el if e[0] == 'REG']
+    for e in el:
+        if e[0] == 'X': ex += [('W', (e, k)) for k in range(len(e[2]))]
+        if e[0] == 'XL': ex += [('M', (e, k)) for k in range(len(e[2]))]
+    import numpy as np
+    N = len(nodes); M = N + len(ex); H = []
+    for f in freqs:
+        s = 2j * math.pi * f
+        Y = np.zeros((M, M), complex); rhs = np.zeros(M, complex)
+        for k in range(N): Y[k, k] += GMIN
+        def stamp(a, b, y):
+            ia, ib = ix(a), ix(b)
+            if ia >= 0: Y[ia, ia] += y
+            if ib >= 0: Y[ib, ib] += y
+            if ia >= 0 and ib >= 0: Y[ia, ib] -= y; Y[ib, ia] -= y
+        for e in el:
+            if e[0] == 'R': stamp(e[2], e[3], 1 / e[4])
+            elif e[0] == 'C': stamp(e[2], e[3], s * e[4])
+            elif e[0] == 'L': stamp(e[2], e[3], 1 / (s * e[4]) if f else 1e12)
+        def vs(k, p, n):
+            ip, in_ = ix(p), ix(n)
+            if ip >= 0: Y[ip, k] += 1; Y[k, ip] += 1
+            if in_ >= 0: Y[in_, k] -= 1; Y[k, in_] -= 1
+        winding, coupled = {}, {}
+        for j, (kind, d) in enumerate(ex):
+            k = N + j
+            if kind == 'V': vs(k, d[0], d[1]); rhs[k] = 1
+            elif kind == 'G':                             # REG_ADJ: v(out) = v(adj) (small signal); i_k (out->adj) is drawn from IN into ADJ
+                vs(k, d[3], d[4])
+                if ix(d[2]) >= 0: Y[ix(d[2]), k] -= 1
+                if ix(d[4]) >= 0: Y[ix(d[4]), k] += 1
+            elif kind == 'A':
+                _, _, o, a, b = d; vs(k, o, None)
+                A = A0 / (1 + s * A0 / (2 * math.pi * GBW))
+                if ix(a) >= 0: Y[k, ix(a)] -= A
+                if ix(b) >= 0: Y[k, ix(b)] += A
+            elif kind == 'M':
+                coupled.setdefault(d[0][1], (d[0], []))[1].append(k)
+            else:
+                winding.setdefault(d[0][1], []).append((k, d[0][2][d[1]]))
+        for ref, (e, ks) in coupled.items():              # coupled windings (ac --map, dk)
+            w, kc = e[2], e[3]
+            for i, k in enumerate(ks):
+                a, b, L, R = w[i]
+                if ix(a) >= 0: Y[ix(a), k] += 1; Y[k, ix(a)] += 1
+                if ix(b) >= 0: Y[ix(b), k] -= 1; Y[k, ix(b)] -= 1
+                Y[k, k] -= R + s * L
+                for j, kj in enumerate(ks):
+                    if j != i: Y[k, kj] -= s * kc * math.sqrt(L * w[j][2])
+        for ref, ws in winding.items():                   # ideal multi-winding transformer, RW per winding
+            (k1, (a1, b1, n1)) = ws[0]
+            for k, (a, b, nk) in ws:
+                if ix(a) >= 0: Y[ix(a), k] += 1
+                if ix(b) >= 0: Y[ix(b), k] -= 1
+            for k, (a, b, nk) in ws[1:]:                  # n1 (Va-Vb-RW ik) - nk (Va1-Vb1-RW i1) = 0
+                for node, sg in ((a, n1), (b, -n1), (a1, -nk), (b1, nk)):
+                    if ix(node) >= 0: Y[k, ix(node)] += sg
+                Y[k, k] -= n1 * RW; Y[k, k1] += nk * RW
+            for k, (a, b, nk) in ws: Y[k1, k] += nk       # ampere-turns sum = 0, on the first winding's row
+        try: x = np.linalg.solve(Y, rhs)
+        except np.linalg.LinAlgError:
+            sys.exit('FAIL singular circuit: two sources drive one node (op-amp outputs tied, parked half wired to a '
+                     'used node, transformer winding across a source) or a part loop with no reference to ground')
+        V = lambda n: 0 if (n is None or ix(n) < 0) else x[ix(n)]
+        H.append((V(out[0]) - V(out[1])) / (V(src[0]) - V(src[1])))
+    return H, sorted(drop)
+
+def cmd_ac(a):
+    opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-',
+           '--f': '10:40000:240', '--csv': None, '--sens': None, '--map': None}
+    a = list(a)
+    for k in opt:
+        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: sys.exit(__doc__)
+    sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv)
+    gnd = set(opt['--gnd'].split(','))
+    pair = lambda s: (s.split(',') + [None])[:2]
+    f0, f1, n = opt['--f'].split(':'); f0, f1, n = float(f0), float(f1), int(n)
+    if n < 1 or f0 <= 0 or f1 <= 0: sys.exit('FAIL --f requires f0 > 0, f1 > 0, N >= 1')
+    freqs = [f0] if n == 1 else [f0 * (f1 / f0) ** (i / (n - 1)) for i in range(n)]
+    fx = fixtures([p for p in opt['--map'].split(',') if p])[0] if opt['--map'] is not None else None
+    el, open_, notes = elaborate(a[0], opt['--board'], sets, [c for c in opt['--close'].split(',') if c], gnd, fx)
+    src, dst = pair(opt['--in']), pair(opt['--out'])
+    seen = reach(el, src, gnd)
+    rows = {r: v for (b, r), v in audit_netlist.read(a[0])[0].items() if not opt['--board'] or b in (opt['--board'], None)}
+    touch = [o.split()[0] for o in open_ if set(rows[o.split()[0]][2].values()) & seen]
+    if not any(n in seen for n in dst if n and n not in gnd):
+        sys.exit(f'FAIL --out {opt["--out"]} is not reached from --in {opt["--in"]} through modelled parts.\n'
+                 f'OPEN parts on nodes reached from --in: {", ".join(touch) or "-"} -> --close the ones on the signal path, '
+                 f'or the op-amp type is not in OPAMP1/OPAMP2.')
+    if touch: open_ = [o + (' *' if o.split()[0] in touch else '') for o in open_]
+    H, drop = solve(el, src, dst, freqs, gnd)
+    lines = [f'# gmk {VERSION} ac | netlist {a[0]} sha256 {sha(a[0], 8)} | board {opt["--board"] or "-"}',
+             f'# in {opt["--in"]} out {opt["--out"]} | set {opt["--set"] or "-"} | close {opt["--close"] or "-"} | gnd {opt["--gnd"]}'
+             f' | map {opt["--map"] or "-"} (XFMR {"coupled L, DCR, K" if fx is not None else "ideal"}) | op-amp A0 {A0:g} GBW {GBW:g}',
+             f'# defaults: {"; ".join(notes) or "-"}', f'# replaced by source: {", ".join(drop) or "-"}',
+             f'# OPEN (not modelled; * = on a node reached from --in): {", ".join(open_) or "-"}', 'f_hz,db,deg']
+    lines += [f'{f:.6g},{20 * math.log10(max(abs(h), 1e-30)):.5f},{math.degrees(cmath.phase(h)):.3f}' for f, h in zip(freqs, H)]
+    txt = '\n'.join(lines) + '\n'
+    if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+    k = min(range(n), key=lambda i: abs(freqs[i] - 1000))
+    db = [20 * math.log10(max(abs(h), 1e-30)) for h in H]
+    print('\n'.join(lines[:5]) + f'\n1 kHz {db[k]:+.3f} dB | min {min(db):+.3f} max {max(db):+.3f} dB ({f0:g}-{f1:g} Hz)'
+          + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+    if opt['--sens']: return sens(el, src, dst, freqs, gnd, opt['--sens'], db)
+    if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
+
+def reach(el, src, gnd):
+    """Nodes reached from the source through modelled parts (ground does not conduct here)."""
+    adj = {}
+    def link(a, b):
+        if a and b and a not in gnd and b not in gnd: adj.setdefault(a, set()).add(b); adj.setdefault(b, set()).add(a)
+    for e in el:
+        if e[0] in 'RCL': link(e[2], e[3])
+        elif e[0] == 'A': link(e[3], e[2]); link(e[4], e[2])
+        elif e[0] == 'REG': link(e[2], e[3]); link(e[3], e[4])
+        elif e[0] in ('X', 'XL'):
+            ns = [n for a, b, *_ in e[2] for n in (a, b) if n not in gnd]
+            for n in ns[1:]: link(ns[0], n)
+    seen = {n for n in src if n and n not in gnd}; todo = list(seen)
+    while todo:
+        for m in adj.get(todo.pop(), ()):
+            if m not in seen: seen.add(m); todo.append(m)
+    return seen
+
+def sens(el, src, dst, freqs, gnd, tol, base):
+    """Move each R/C/L by +-tol, rank by the ear table. Knob halves (P1.LO) and --close links are not moved."""
+    import numpy as np
+    try: t = float(tol.rstrip('%')) / (100 if tol.endswith('%') else 1)
+    except ValueError: sys.exit(f'FAIL --sens {tol}: invalid tolerance')
+    res = []
+    for i, e in enumerate(el):
+        if e[0] not in 'RCL' or '.' in e[1] or ':' in e[1]: continue
+        m = [0.0, 0.0, 0.0]
+        for k in (1 + t, 1 - t):
+            H, _ = solve(el[:i] + [e[:4] + (e[4] * k,)] + el[i + 1:], src, dst, freqs, gnd)
+            _, _, broad, nar = fr_dev(freqs, base, freqs, [20 * math.log10(max(abs(h), 1e-30)) for h in H])
+            m = [max(m[0], float(np.abs(broad).max())), max(m[1], float(max(nar.max(), 0))), max(m[2], float(max(-nar.min(), 0)))]
+        v = worst([verdict(x, lo, hi) for x, (_, lo, hi) in zip(m, EAR[:3])])
+        res.append((max(m[0] / EAR[0][1], m[1] / EAR[1][1], m[2] / EAR[2][1]), e[1], e[4], m, v))
+    res.sort(reverse=True)
+    low = [r for r in res if r[4] == 'BỎ QUA']
+    print(f'# sens +-{tol} at this --set: {len(res)} refs, {len(low)} below "ignore" (no tuning, no measurement needed)')
+    print(f'{"ref":10s} {"value":>10s} {"broad":>7s} {"peak":>7s} {"dip":>7s}  verdict')
+    for _, r, v, m, vd in [x for x in res if x[4] != 'BỎ QUA'] + low[:5]:
+        print(f'{r:10s} {v:10.4g} {m[0]:7.3f} {m[1]:7.3f} {m[2]:7.3f}  {vd}')
+    if len(low) > 5: print(f'... {len(low) - 5} more below ignore: {" ".join(x[1] for x in low[5:])}')

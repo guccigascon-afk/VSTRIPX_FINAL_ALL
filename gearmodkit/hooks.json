@@ -1,0 +1,35 @@
+{
+  "gmk-stage-guard": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python -X utf8 -I kit/tools/gmk_hooks.py session-start || python3 -X utf8 -I kit/tools/gmk_hooks.py session-start",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 -I kit/tools/gmk_hooks.py pre-tool-use || python3 -X utf8 -I kit/tools/gmk_hooks.py pre-tool-use",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 -I kit/tools/gmk_hooks.py post-tool-use || python3 -X utf8 -I kit/tools/gmk_hooks.py post-tool-use",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

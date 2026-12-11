@@ -1,0 +1,4 @@
+# gmk 0.9.0 dk fit T2_SAT = 0.0288539 | netlist MP573_R1.net sha256 b0908cc7 | target G3_T2core_50Hz_bound.csv f5554188 | fit row 20 -> 0.07 % (ceiling); other rows = check
+# set SW4?30=HI,RLY1?=LO,SW1=LO,RLY2?=HI,RLY3?=LO,P2=0.11162 | rs 150 | load OUT_P,OUT_N=24k | f 50 Hz | level at OUT_P,OUT_N | circuit without core at 20: 0.00243 % | 75 periods, settled
+in_dbu,thd_pct
+20,0.06971

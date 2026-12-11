@@ -1,0 +1,83 @@
+# V-STRIP X r5 sound_probe & kDynPadDb before/after comparison (2026-12-10)
+# Commands:
+#   python3 -I vstripx_src/tests/sound_probe.py /tmp/vsx_rel/render
+#   python3 -I /tmp/probe_h3.py /tmp/vsx_rel/render "FINAL r5 (kDynPadDb=-16.0, cvFtScale=kDynPad)"
+
+## Before / After Comparison (same 2-core Xeon VM, Release -O3 -DNDEBUG)
+
+| Metric | pad=0.0 (initial r5) | pad=-16.0 (uncomp CV) | pad=-16.0 + cvFtScale=kDynPad (final r5) |
+|---|---|---|---|
+| `native_check` (d2) stereo-link silent-R thump | -49.55 dBFS (PASS) | -33.57 dBFS (FAIL rc=11) | -49.55 dBFS (PASS) |
+| `native_check` (d1) byMu524 1->0 thump | -89.12 dBFS (PASS) | -89.48 dBFS (PASS) | -89.43 dBFS (PASS) |
+| `sound_probe` FULL 60 Hz -6 dBFS (THD / H2 / H3 dBc) | -18.5 / -24.1 / -19.9 | -34.5 / -35.2 / -43.4 | -34.8 / -35.4 / -43.8 |
+| `sound_probe` FULL 100 Hz -6 dBFS (THD / H2 / H3 dBc) | -14.5 / -21.7 / -15.5 | -33.6 / -34.4 / -41.8 | -33.7 / -34.4 / -41.7 |
+| `sound_probe` FULL 1000 Hz -6 dBFS (THD / H2 / H3 dBc) | -13.6 / -19.8 / -14.9 | -32.2 / -32.7 / -41.8 | -32.2 / -32.7 / -41.8 |
+| `sound_probe` FULL 5000 Hz -6 dBFS (THD / H2 / H3 dBc) | -15.0 / -20.5 / -16.5 | -33.5 / -33.9 / -44.1 | -33.5 / -33.9 / -44.1 |
+| Dyn-only 60 Hz comp=0 +14/+20/+26 dBu H3 (dBc) | -10.9 / -5.4 / -3.5 | -98.0 / -86.0 / -40.2 | -98.0 / -86.0 / -40.2 |
+| Dyn-only 1000 Hz comp=0 +14/+20/+26 dBu H3 (dBc) | -45.7 / -17.2 / -11.4 | -98.1 / -86.1 / -74.1 | -98.1 / -86.1 / -74.1 |
+| Dyn-only 60 Hz comp=30 +20/+26 dBu H3 (dBc) | -16.5 / -8.5 | -60.6 / -46.2 | -60.6 / -46.2 |
+| `verify_x` alias-chain / alias-strip | -67.2 dBc / +0.21 dB | -82.4 dBc / +0.08 dB | -82.4 dBc / +0.08 dB |
+| `verify_x` alias +20 dB (INFO, not gated) | -15.31 dBc | -12.10 dBc | -12.10 dBc |
+| `bench` 48k nominal / gain=10 level=5 | 40.087% / 69.358% | 39.664% / 65.882% | 40.118% / 66.709% |
+
+## sound_probe.py (final r5: kDynPadDb=-16.0, cvFtScale=kDynPad)
+Params: ['gain=10', 'compression=70', 'timing=2', 'scFilter=2', 'drive=0'] (+output as stated)
+
+=== output=0 dB
+   60 Hz  -18 dBFS | _PREONLY THD  -73.6 H2  -73.6 spur  -97.6 pk  -7.5 | _NODRV   THD  -51.5 H2  -52.1 spur -157.0 pk -35.3 | _NOPRE   THD  -59.5 H2  -60.1 spur -160.1 pk -38.8 | FULL     THD  -50.0 H2  -50.4 spur -159.7 pk -35.3
+   60 Hz   -6 dBFS | _PREONLY THD  -62.7 H2  -62.7 spur  -86.2 pk   4.5 | _NODRV   THD  -35.1 H2  -35.8 spur -141.6 pk -32.7 | _NOPRE   THD  -47.7 H2  -48.0 spur -159.3 pk -34.8 | FULL     THD  -34.8 H2  -35.4 spur -163.6 pk -32.8
+  100 Hz   -6 dBFS | _PREONLY THD  -74.8 H2  -74.9 spur  -95.4 pk   4.5 | _NODRV   THD  -33.8 H2  -34.5 spur -142.9 pk -41.0 | _NOPRE   THD  -44.5 H2  -44.7 spur -153.2 pk -43.1 | FULL     THD  -33.7 H2  -34.4 spur -152.9 pk -41.0
+ 1000 Hz  -18 dBFS | _PREONLY THD -143.1 H2 -143.1 spur -133.3 pk  -7.6 | _NODRV   THD  -44.5 H2  -44.5 spur -138.9 pk -45.3 | _NOPRE   THD  -57.8 H2  -57.8 spur -138.0 pk -47.9 | FULL     THD  -44.3 H2  -44.3 spur -138.8 pk -45.3
+ 1000 Hz   -6 dBFS | _PREONLY THD  -84.3 H2  -85.6 spur -113.2 pk   4.4 | _NODRV   THD  -32.2 H2  -32.8 spur -114.0 pk -43.0 | _NOPRE   THD  -42.0 H2  -42.0 spur -139.6 pk -44.9 | FULL     THD  -32.2 H2  -32.7 spur -114.0 pk -43.0
+ 5000 Hz   -6 dBFS | _PREONLY THD  -67.4 H2  -68.7 spur -102.9 pk   4.4 | _NODRV   THD  -33.6 H2  -34.0 spur -105.3 pk -47.4 | _NOPRE   THD  -42.1 H2  -42.2 spur -107.3 pk -49.1 | FULL     THD  -33.5 H2  -33.9 spur -104.9 pk -47.5
+10000 Hz   -6 dBFS | _PREONLY THD  -57.5 H2  -57.5 spur  -89.5 pk   4.2 | _NODRV   THD  -34.3 H2  -34.3 spur  -87.0 pk -46.1 | _NOPRE   THD  -42.6 H2  -42.6 spur  -95.9 pk -47.8 | FULL     THD  -34.2 H2  -34.2 spur  -87.0 pk -46.1
+
+=== output=11.5 dB
+   60 Hz  -18 dBFS | _PREONLY THD  -73.6 H2  -73.6 spur  -97.6 pk   4.0 | _NODRV   THD  -51.5 H2  -52.1 spur -157.0 pk -23.8 | _NOPRE   THD  -51.3 H2  -51.4 spur -158.3 pk -27.3 | FULL     THD  -45.6 H2  -45.7 spur -157.9 pk -23.8
+   60 Hz   -6 dBFS | _PREONLY THD  -62.7 H2  -62.7 spur  -86.2 pk  16.0 | _NODRV   THD  -35.1 H2  -35.8 spur -141.6 pk -21.2 | _NOPRE   THD  -44.2 H2  -44.3 spur -158.7 pk -23.3 | FULL     THD  -33.8 H2  -34.4 spur -163.3 pk -21.2
+  100 Hz   -6 dBFS | _PREONLY THD  -74.8 H2  -74.9 spur  -95.4 pk  16.0 | _NODRV   THD  -33.8 H2  -34.5 spur -142.9 pk -29.5 | _NOPRE   THD  -43.6 H2  -43.7 spur -153.3 pk -31.5 | FULL     THD  -33.3 H2  -34.0 spur -153.2 pk -29.5
+ 1000 Hz  -18 dBFS | _PREONLY THD -143.0 H2 -143.1 spur -133.3 pk   3.9 | _NODRV   THD  -44.5 H2  -44.5 spur -138.9 pk -33.8 | _NOPRE   THD  -56.0 H2  -56.0 spur -138.0 pk -36.4 | FULL     THD  -43.7 H2  -43.8 spur -139.0 pk -33.8
+ 1000 Hz   -6 dBFS | _PREONLY THD  -84.3 H2  -85.6 spur -113.2 pk  15.9 | _NODRV   THD  -32.2 H2  -32.8 spur -114.0 pk -31.5 | _NOPRE   THD  -41.5 H2  -41.6 spur -139.7 pk -33.4 | FULL     THD  -32.0 H2  -32.5 spur -114.0 pk -31.5
+ 5000 Hz   -6 dBFS | _PREONLY THD  -67.4 H2  -68.7 spur -102.9 pk  15.9 | _NODRV   THD  -33.6 H2  -34.0 spur -105.3 pk -35.9 | _NOPRE   THD  -41.8 H2  -41.9 spur -107.2 pk -37.6 | FULL     THD  -33.4 H2  -33.8 spur -105.3 pk -35.9
+10000 Hz   -6 dBFS | _PREONLY THD  -57.5 H2  -57.5 spur  -89.5 pk  15.7 | _NODRV   THD  -34.3 H2  -34.3 spur  -87.0 pk -34.6 | _NOPRE   THD  -42.3 H2  -42.3 spur  -95.9 pk -36.2 | FULL     THD  -34.1 H2  -34.1 spur  -87.0 pk -34.6
+
+## Full H2/H3/THD Matrix (final r5: kDynPadDb=-16.0, cvFtScale=kDynPad)
+=== FINAL r5 (kDynPadDb=-16.0, cvFtScale=kDynPad) ===
+--- Matrix (a): sound_probe @44100 gain=10 compression=70 timing=2 scFilter=2 drive=0 ---
+output=0 dB:
+     60 Hz  -18 dBFS | _PREONLY THD  -73.6 H2  -73.6 H3 -108.2 spur  -97.6 pk  -7.5 | _NODRV   THD  -51.5 H2  -52.1 H3  -61.5 spur -157.0 pk -35.3 | _NOPRE   THD  -59.5 H2  -60.1 H3  -69.4 spur -160.1 pk -38.8 | FULL     THD  -50.0 H2  -50.4 H3  -61.4 spur -159.7 pk -35.3
+     60 Hz   -6 dBFS | _PREONLY THD  -62.7 H2  -62.7 H3  -81.8 spur  -86.2 pk   4.5 | _NODRV   THD  -35.1 H2  -35.8 H3  -43.8 spur -141.6 pk -32.7 | _NOPRE   THD  -47.7 H2  -48.0 H3  -59.4 spur -159.3 pk -34.8 | FULL     THD  -34.8 H2  -35.4 H3  -43.8 spur -163.6 pk -32.8
+    100 Hz   -6 dBFS | _PREONLY THD  -74.8 H2  -74.9 H3  -91.0 spur  -95.4 pk   4.5 | _NODRV   THD  -33.8 H2  -34.5 H3  -41.7 spur -142.9 pk -41.0 | _NOPRE   THD  -44.5 H2  -44.7 H3  -58.8 spur -153.2 pk -43.1 | FULL     THD  -33.7 H2  -34.4 H3  -41.7 spur -152.9 pk -41.0
+   1000 Hz  -18 dBFS | _PREONLY THD -143.1 H2 -143.1 H3 -174.3 spur -133.3 pk  -7.6 | _NODRV   THD  -44.5 H2  -44.5 H3  -66.7 spur -138.9 pk -45.3 | _NOPRE   THD  -57.8 H2  -57.8 H3  -81.0 spur -138.0 pk -47.9 | FULL     THD  -44.3 H2  -44.3 H3  -66.6 spur -138.8 pk -45.3
+   1000 Hz   -6 dBFS | _PREONLY THD  -84.3 H2  -85.6 H3  -90.8 spur -113.2 pk   4.4 | _NODRV   THD  -32.2 H2  -32.8 H3  -41.8 spur -114.0 pk -43.0 | _NOPRE   THD  -42.0 H2  -42.0 H3  -61.5 spur -139.6 pk -44.9 | FULL     THD  -32.2 H2  -32.7 H3  -41.8 spur -114.0 pk -43.0
+   5000 Hz   -6 dBFS | _PREONLY THD  -67.4 H2  -68.7 H3  -74.2 spur -102.9 pk   4.4 | _NODRV   THD  -33.6 H2  -34.0 H3  -44.1 spur -105.3 pk -47.4 | _NOPRE   THD  -42.1 H2  -42.2 H3  -60.7 spur -107.3 pk -49.1 | FULL     THD  -33.5 H2  -33.9 H3  -44.1 spur -104.9 pk -47.5
+  10000 Hz   -6 dBFS | _PREONLY THD  -57.5 H2  -57.5 H3 -999.0 spur  -89.5 pk   4.2 | _NODRV   THD  -34.3 H2  -34.3 H3 -999.0 spur  -87.0 pk -46.1 | _NOPRE   THD  -42.6 H2  -42.6 H3 -999.0 spur  -95.9 pk -47.8 | FULL     THD  -34.2 H2  -34.2 H3 -999.0 spur  -87.0 pk -46.1
+output=11.5 dB:
+     60 Hz  -18 dBFS | _PREONLY THD  -73.6 H2  -73.6 H3 -108.2 spur  -97.6 pk   4.0 | _NODRV   THD  -51.5 H2  -52.1 H3  -61.5 spur -157.0 pk -23.8 | _NOPRE   THD  -51.3 H2  -51.4 H3  -68.9 spur -158.3 pk -27.3 | FULL     THD  -45.6 H2  -45.7 H3  -60.9 spur -157.9 pk -23.8
+     60 Hz   -6 dBFS | _PREONLY THD  -62.7 H2  -62.7 H3  -81.8 spur  -86.2 pk  16.0 | _NODRV   THD  -35.1 H2  -35.8 H3  -43.8 spur -141.6 pk -21.2 | _NOPRE   THD  -44.2 H2  -44.3 H3  -58.9 spur -158.7 pk -23.3 | FULL     THD  -33.8 H2  -34.4 H3  -43.6 spur -163.3 pk -21.2
+    100 Hz   -6 dBFS | _PREONLY THD  -74.8 H2  -74.9 H3  -91.0 spur  -95.4 pk  16.0 | _NODRV   THD  -33.8 H2  -34.5 H3  -41.7 spur -142.9 pk -29.5 | _NOPRE   THD  -43.6 H2  -43.7 H3  -58.8 spur -153.3 pk -31.5 | FULL     THD  -33.3 H2  -34.0 H3  -41.7 spur -153.2 pk -29.5
+   1000 Hz  -18 dBFS | _PREONLY THD -143.0 H2 -143.1 H3 -171.0 spur -133.3 pk   3.9 | _NODRV   THD  -44.5 H2  -44.5 H3  -66.7 spur -138.9 pk -33.8 | _NOPRE   THD  -56.0 H2  -56.0 H3  -81.0 spur -138.0 pk -36.4 | FULL     THD  -43.7 H2  -43.8 H3  -66.6 spur -139.0 pk -33.8
+   1000 Hz   -6 dBFS | _PREONLY THD  -84.3 H2  -85.6 H3  -90.8 spur -113.2 pk  15.9 | _NODRV   THD  -32.2 H2  -32.8 H3  -41.8 spur -114.0 pk -31.5 | _NOPRE   THD  -41.5 H2  -41.6 H3  -61.4 spur -139.7 pk -33.4 | FULL     THD  -32.0 H2  -32.5 H3  -41.7 spur -114.0 pk -31.5
+   5000 Hz   -6 dBFS | _PREONLY THD  -67.4 H2  -68.7 H3  -74.2 spur -102.9 pk  15.9 | _NODRV   THD  -33.6 H2  -34.0 H3  -44.1 spur -105.3 pk -35.9 | _NOPRE   THD  -41.8 H2  -41.9 H3  -60.7 spur -107.2 pk -37.6 | FULL     THD  -33.4 H2  -33.8 H3  -44.1 spur -105.3 pk -35.9
+  10000 Hz   -6 dBFS | _PREONLY THD  -57.5 H2  -57.5 H3 -999.0 spur  -89.5 pk  15.7 | _NODRV   THD  -34.3 H2  -34.3 H3 -999.0 spur  -87.0 pk -34.6 | _NOPRE   THD  -42.3 H2  -42.3 H3 -999.0 spur  -95.9 pk -36.2 | FULL     THD  -34.1 H2  -34.1 H3 -999.0 spur  -87.0 pk -34.6
+--- Matrix (b): dynamics-only @48000 (byMp573=1 byTs500=1 byDriver=1 scFilter=0 timing=2) ---
+    60 Hz comp= 0 in= 4 dBu (-18 dBFS): THD  -71.0 H2  -71.0 H3 -118.0 spur -166.9 pk -18.1
+    60 Hz comp= 0 in=10 dBu (-12 dBFS): THD  -65.0 H2  -65.0 H3 -106.0 spur -166.8 pk -12.1
+    60 Hz comp= 0 in=14 dBu ( -8 dBFS): THD  -61.0 H2  -61.0 H3  -98.0 spur -166.8 pk  -8.1
+    60 Hz comp= 0 in=20 dBu ( -2 dBFS): THD  -55.0 H2  -55.0 H3  -86.0 spur -166.9 pk  -2.1
+    60 Hz comp= 0 in=26 dBu ( +4 dBFS): THD  -38.3 H2  -49.0 H3  -40.2 spur -165.5 pk   3.9
+  1000 Hz comp= 0 in= 4 dBu (-18 dBFS): THD  -71.0 H2  -71.0 H3 -117.9 spur -153.9 pk -18.0
+  1000 Hz comp= 0 in=10 dBu (-12 dBFS): THD  -65.0 H2  -65.0 H3 -106.1 spur -165.5 pk -12.0
+  1000 Hz comp= 0 in=14 dBu ( -8 dBFS): THD  -61.0 H2  -61.0 H3  -98.1 spur -159.2 pk  -8.0
+  1000 Hz comp= 0 in=20 dBu ( -2 dBFS): THD  -55.0 H2  -55.0 H3  -86.1 spur -164.3 pk  -2.0
+  1000 Hz comp= 0 in=26 dBu ( +4 dBFS): THD  -49.0 H2  -49.0 H3  -74.1 spur -159.9 pk   4.0
+    60 Hz comp=30 in= 4 dBu (-18 dBFS): THD  -65.8 H2  -67.7 H3  -70.8 spur -102.6 pk -21.8
+    60 Hz comp=30 in=10 dBu (-12 dBFS): THD  -57.2 H2  -57.7 H3  -67.2 spur  -93.8 pk -19.0
+    60 Hz comp=30 in=14 dBu ( -8 dBFS): THD  -52.0 H2  -52.1 H3  -67.4 spur  -90.1 pk -17.2
+    60 Hz comp=30 in=20 dBu ( -2 dBFS): THD  -43.7 H2  -43.8 H3  -60.6 spur  -78.7 pk -14.9
+    60 Hz comp=30 in=26 dBu ( +4 dBFS): THD  -34.8 H2  -35.2 H3  -46.2 spur  -65.4 pk -12.8
+  1000 Hz comp=30 in= 4 dBu (-18 dBFS): THD  -61.5 H2  -61.6 H3  -85.9 spur -115.3 pk -28.3
+  1000 Hz comp=30 in=10 dBu (-12 dBFS): THD  -53.1 H2  -53.1 H3  -81.5 spur -104.0 pk -26.1
+  1000 Hz comp=30 in=14 dBu ( -8 dBFS): THD  -47.3 H2  -47.3 H3  -71.8 spur  -96.6 pk -24.9
+  1000 Hz comp=30 in=20 dBu ( -2 dBFS): THD  -38.9 H2  -39.0 H3  -54.4 spur  -86.8 pk -23.4
+  1000 Hz comp=30 in=26 dBu ( +4 dBFS): THD  -31.5 H2  -32.1 H3  -40.3 spur  -79.1 pk -21.9

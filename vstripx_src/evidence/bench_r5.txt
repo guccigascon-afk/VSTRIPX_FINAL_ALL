@@ -1,0 +1,15 @@
+# dsp sha256 dsp/source/gmk_dk_runtime.h=b5580878 dsp/source/mp573_dk.h=e94bc347 dsp/source/mp573_trim.h=156f821e spice/models.lib=bcbf996b
+# Same-VM Release bench (2-core Xeon 2.30 GHz, cmake Release -O3 -DNDEBUG, 5s program, stereo % of 1 core)
+# Note: 10%/25% CPU targets remain unmet on this CPU; no regression vs r4b on identical hardware.
+=== r5 final (kDynPadDb=-16.0, cvFtScale=kDynPad) ===
+  48000 5                                                 : 40.118%
+  48000 5 byLa502=1 byMu524=1 byTs500=1 byDriver=1        : 22.140%
+  48000 5 gain=10 level=5                                 : 66.709%
+  96000 5                                                 : 55.466%
+  96000 5 byLa502=1 byMu524=1 byTs500=1 byDriver=1        : 23.106%
+=== r4b baseline (same VM, g++ -O3 -DNDEBUG) ===
+  48000 5                                                 : 39.119%
+  48000 5 byLa502=1 byMu524=1 byTs500=1 byDriver=1        : 35.300%
+  48000 5 gain=10 level=5                                 : 67.345%
+  96000 5                                                 : 54.465%
+  96000 5 byLa502=1 byMu524=1 byTs500=1 byDriver=1        : 51.264%
