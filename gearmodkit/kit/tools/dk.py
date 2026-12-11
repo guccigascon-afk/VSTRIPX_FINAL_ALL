@@ -662,3 +662,61 @@ class NLModel:
             if probe is not None: y2[n] = probe @ x
             s = Q2 @ x - s
         return (y, y2) if probe is not None else y
+
+
+def partition_graph(el, devs, src_nodes, dst_nodes, cut_nodes, gnd, rails):
+    """Split circuit into strictly unidirectional Stage 1 (upstream) and Stage 2 (downstream) at cut_nodes.
+    Raises ValueError if any feedback/bypass path connects Stage 1 and Stage 2 outside cut_nodes."""
+    common = set(gnd) | set(rails)
+    cut = set(cut_nodes)
+    items = []
+    for e in el:
+        r = e[1].split(':', 1)[0]
+        ns = set(element_nodes(e)) - common
+        items.append((r, ns))
+    for dv in devs:
+        if dv['kind'] == 'CORE':
+            continue
+        ns = set(dv['n'].values()) - common
+        items.append((dv['ref'], ns))
+    adj = {}
+    for idx, (_, ns) in enumerate(items):
+        for n in ns:
+            adj.setdefault(n, []).append(idx)
+
+    def bfs(starts):
+        vis_n = {n for n in starts if n and n not in common and n not in cut}
+        vis_i = set()
+        q = list(vis_n)
+        while q:
+            u = q.pop()
+            for ii in adj.get(u, ()):
+                vis_i.add(ii)
+                for v in items[ii][1]:
+                    if v not in cut and v not in vis_n:
+                        vis_n.add(v)
+                        q.append(v)
+        return vis_n, vis_i
+
+    up_n, up_i = bfs(src_nodes)
+    dn_n, dn_i = bfs(dst_nodes)
+    overlap_n = sorted(up_n & dn_n)
+    overlap_e = sorted({items[i][0] for i in (up_i & dn_i)})
+    if overlap_n or overlap_e:
+        raise ValueError(f'feedback/bypass loop crosses cut {sorted(cut)}: nodes={overlap_n} refs={overlap_e}')
+    # Shunt elements touching only cut_nodes + common stay on Stage 1
+    for i, (_, ns) in enumerate(items):
+        if i not in up_i and i not in dn_i and (ns & cut):
+            up_i.add(i)
+
+    def expand_refs(idxs):
+        out = set()
+        for i in idxs:
+            r = items[i][0]
+            out.add(r)
+            for suf in ('_HI', '_LO', '_hi', '_lo', '.HI', '.LO', 'a', 'b'):
+                if r.endswith(suf) and len(r) > len(suf):
+                    out.add(r[:-len(suf)])
+        return out
+
+    return expand_refs(up_i), expand_refs(dn_i), up_n, dn_n

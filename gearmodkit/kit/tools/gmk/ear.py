@@ -1,6 +1,6 @@
 """gmk.ear — ear, abx, so FR/THD/WAV theo ngưỡng tai. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, sys
-from gmk.core import VERSION, sha
+from gmk.core import json_schema_v1, usage_exit, VERSION, sha
 
 # ---------------------------------------------------------------- ear
 EAR = [  # row, ignore below, fix above (AGENTS.md table; reference values, ABX decides the middle)
@@ -193,14 +193,14 @@ def compare_sweep(A, B, out):
 
 def cmd_ear(a):
     o = {'rows': [], 'sum': '--sum' in a}
-    thd = '--thd' in a; null = None; al = '--align' in a; absg = '--abs-gain' in a; lag_fix = None; no_fr = '--no-fr' in a; band = 20000.0
-    a = [x for x in a if x not in ('--sum', '--thd', '--align', '--abs-gain', '--no-fr')]
+    thd = '--thd' in a; null = None; al = '--align' in a; absg = '--abs-gain' in a; lag_fix = None; no_fr = '--no-fr' in a; band = 20000.0; want_json = '--json' in a
+    a = [x for x in a if x not in ('--sum', '--thd', '--align', '--abs-gain', '--no-fr', '--json')]
     if '--null' in a: i = a.index('--null'); null = float(a[i + 1]); del a[i:i + 2]
     if '--lag' in a: i = a.index('--lag'); lag_fix = float(a[i + 1]); al = True; del a[i:i + 2]   # known latency: no search (a sine is ambiguous by T/2)
     if '--band' in a: i = a.index('--band'); band = float(a[i + 1]); del a[i:i + 2]
     global CH
     if '--ch' in a: i = a.index('--ch'); CH = int(a[i + 1]); del a[i:i + 2]
-    if len(a) != 2: sys.exit(__doc__)
+    if len(a) != 2: usage_exit('usage: gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--thd] [--ch N] [--json]')
     print(f'# gmk {VERSION} ear | A {a[0]} | B {a[1]}')
     if a[0].lower().endswith('.csv') and 'in_dbu' in open(a[0], encoding='utf8').read():
         compare_sweep(read_sweep(a[0]), read_sweep(a[1]), o)
@@ -270,6 +270,11 @@ def cmd_ear(a):
     print('\n'.join(o['rows']))
     worst = 'SỬA' if any('SỬA' in r or 'FAIL' in r for r in o['rows']) else ('GHI' if any('GHI' in r for r in o['rows']) else 'BỎ QUA')
     print(f'=> {worst}')
+    if want_json:
+        import json
+        v_en = {'BỎ QUA': 'IGNORE', 'GHI': 'LOG', 'SỬA': 'FIX'}.get(worst, worst)
+        passed = (worst != 'SỬA')
+        print(json.dumps(json_schema_v1('ear', passed, status=('PASS' if passed else 'FAIL'), verdict=v_en, worst=worst, a=a[0], b=a[1], rows=o['rows']), ensure_ascii=False))
     return worst
 
 # ---------------------------------------------------------------- abx
@@ -310,4 +315,4 @@ def cmd_abx(a):
                f'{c}/{n} đúng, p = {p:.4f} (một phía) => {"NGHE RA" if p <= 0.05 else "KHÔNG NGHE RA"}\n')
         open(os.path.join(d, 'abx_result.txt'), 'w', encoding='utf8').write(txt); print(txt, end='')
         return p
-    else: sys.exit(__doc__)
+    else: usage_exit('usage: gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--thd] [--ch N] [--json]')

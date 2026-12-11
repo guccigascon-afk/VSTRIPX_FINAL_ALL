@@ -1,6 +1,6 @@
 """gmk.dkcmd — dk fr/ir/op/thd/fit/emit/bridge/verify-cpp. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, fnmatch, math, os, re, shutil, subprocess, sys
-from gmk.core import A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HALVES1, HALVES2, HERE, KIT, OPAMP1, OPAMP2, RW, VERSION, dsp_stamp_line, run_cmd, setpos, sha
+from gmk.core import json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HALVES1, HALVES2, HERE, KIT, OPAMP1, OPAMP2, RW, VERSION, dsp_stamp_line, run_cmd, setpos, sha
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_gate, lib_tags
 from gmk.ac import elaborate, reach, solve
@@ -13,14 +13,14 @@ def cmd_dk(a):
     fr: H(e^jw) of the DK state space (the recursion the plugin runs), checked against gmk ac at the bilinear-warped
         frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay)."""
     import numpy as np, dk
-    if a and a[0] in ('op', 'thd', 'match', 'fit', 'emit', 'gr', 'verify-cpp', 'bridge'): return dk_nl(a)
-    if len(a) < 2 or a[0] not in ('fr', 'ir'): sys.exit(cmd_dk.__doc__)
+    if a and a[0] in ('op', 'thd', 'match', 'fit', 'emit', 'gr', 'verify-cpp', 'bridge', 'partition'): return dk_nl(a)
+    if len(a) < 2 or a[0] not in ('fr', 'ir'): usage_exit(cmd_dk.__doc__)
     mode, a = a[0], list(a[1:])
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-', '--map': None,
            '--fs': '48000', '--os': '1', '--f': '10:20000:240', '--n': '65536', '--csv': None, '--wav': None}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or not opt['--in'] or not opt['--out']: sys.exit(cmd_dk.__doc__)
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_dk.__doc__)
     net = a[0]; sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv); gnd = set(opt['--gnd'].split(','))
     pair = lambda x: (x.split(',') + [None])[:2]
     src, dst = pair(opt['--in']), pair(opt['--out'])
@@ -287,10 +287,11 @@ def dk_nl(a):
     import numpy as np, dk
     mode, a = a[0], list(a[1:])
     _or_sp = '--oracle-spice' in a
+    _or_mono = '--oracle-monolithic' in a
     _want_json = '--json' in a
-    a = [x for x in a if x not in ('--oracle-spice', '--json')]
+    a = [x for x in a if x not in ('--oracle-spice', '--oracle-monolithic', '--json')]
     if mode == 'match':
-        if len(a) != 2: sys.exit(dk_nl.__doc__)
+        if len(a) != 2: usage_exit(dk_nl.__doc__)
         cards = dk.parse_models(a[0]); tg = lib_tags(a[0]); out = [f'* gmk {VERSION} dk match | from {a[0]} sha256 {sha(a[0], 8)} | parameters dk implements only']
         for name, (kind, p) in cards.items():
             if kind not in ('npn', 'pnp', 'd', 'njf', 'pjf', 'triode', 'opamp', 'opto', 'vca', 'ota', 'pentode'): out.append(f'* {name} {kind}: not implemented in dk'); continue
@@ -300,11 +301,15 @@ def dk_nl(a):
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': '4', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': '4', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--test-freqs': '50,1000,15000'}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1: sys.exit(dk_nl.__doc__)
+    if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
+    if mode == 'partition':
+        opt['--oracle-monolithic'] = _or_mono
+        opt['--json'] = _want_json
+        return dk_partition(net, opt)
     if mode == 'op':
         S = dk_setup(net, opt); x, ok = S['model'].dc()
         print('\n'.join(S['head'])); print(f'# op {"converged" if ok else "FAIL not converged"} | equilibrated cond(G) {dk.eq_cond(S["m"]["G"]):.2e}')
@@ -333,7 +338,7 @@ def dk_nl(a):
         if st['fail'] or not model.dc_ok or S['unsup']: sys.exit(1)
         return
     if mode == 'fit':
-        if not opt['--param'] or not opt['--target']: sys.exit(dk_nl.__doc__)
+        if not opt['--param'] or not opt['--target']: usage_exit(dk_nl.__doc__)
         if not opt['--param'].endswith('_SAT'): sys.exit('FAIL dk fit --param must end with _SAT (e.g. T1_SAT)')
         tg = [[float(x_) for x_ in l.split(',')] for l in open(opt['--target']) if l[:1].isdigit() or l[:1] == '-']
         ceiling = 'thd_max_pct' in open(opt['--target']).read()
@@ -399,7 +404,7 @@ def dk_nl(a):
         return dk_verify_cpp(net, opt)
     if mode == 'bridge':
         return dk_bridge(net, opt)
-    sys.exit(dk_nl.__doc__)
+    usage_exit(dk_nl.__doc__)
 
 
 def dk_emit(net, opt):
@@ -606,11 +611,14 @@ def dk_verify_cpp(net, opt):
     cfgs_str = opt.get('--config') or ('MAIN=' + (opt.get('--set') or ''))
     o_emit = dict(opt); o_emit['--outdir'] = outdir; o_emit['--name'] = ns_; o_emit['--config'] = cfgs_str
     j_cfgs = []; j_oracle = {}
+    hdr = os.path.join(outdir, f'{ns_}_dk.h')
+    is_partitioned = keep_out and os.path.exists(hdr) and ('dk partition' in open(hdr, encoding='utf-8').readline())
+    null_lim = float(opt.get('--null') or -60.0) if is_partitioned else -120.0
     try:
-        dk_emit(net, o_emit)
+        if not is_partitioned:
+            dk_emit(net, o_emit)
         print(f'# netlist {net} sha256 {sha(net, 8)}')
         print(dsp_stamp_line('.'))
-        hdr = os.path.join(outdir, f'{ns_}_dk.h')
         # 1. check_sync (no SHADOW)
         cs_cmd = [sys.executable, os.path.join(HERE, 'check_sync.py'), net, hdr]
         if opt.get('--map'): cs_cmd += [opt['--map']]
@@ -682,13 +690,13 @@ int main() {{
         if rc_c.returncode != 0:
             print(rc_c.stderr)
             if want_json:
-                import json; print(json.dumps({'pass': False, 'compile': False, 'configs': []}))
+                import json; print(json.dumps(json_schema_v1('dk verify-cpp', False, compile=False, configs=[])))
             sys.exit(rc_c.returncode if rc_c.returncode == EXIT_TOOL_ERROR else 1)
         rc_r = run_cmd([binp], cwd=outdir, default_timeout=300.0)
         if rc_r.returncode != 0:
             print(f'run         : FAIL ({rc_r.stderr.strip()})')
             if want_json:
-                import json; print(json.dumps({'pass': False, 'compile': True, 'run_rc': rc_r.returncode, 'configs': []}))
+                import json; print(json.dumps(json_schema_v1('dk verify-cpp', False, compile=True, run_rc=rc_r.returncode, configs=[])))
             sys.exit(rc_r.returncode if rc_r.returncode == EXIT_TOOL_ERROR else 1)
         bench = {}
         for l in rc_r.stdout.splitlines():
@@ -734,10 +742,10 @@ int main() {{
             for h_k in range(1, int(0.5 * fs_eff / f_alias) + 1):
                 mask &= np.abs(fb - h_k * f_alias) > (4.0 * fs_eff / len(ay))
             spur_db = 20.0 * math.log10(max(float(np.max(spec[mask])) if np.any(mask) else 1e-30, 1e-30) / fund)
-            ok_c = null_db <= -120.0 and dc_err <= 1e-4
+            ok_c = null_db <= null_lim and dc_err <= 1e-4
             all_ok &= ok_c
             j_cfgs.append({'name': cname, 'pass': ok_c, 'null_db': round(null_db, 4), 'dc_err_v': dc_err, 'ns_per_spl': round(ns_ps, 3), 'cpu_pct': round(cpu_pct, 3), 'alias_dbc': round(spur_db, 2)})
-            print(f'{cname:12s}: null {null_db:7.2f} dB ({"PASS" if null_db <= -120.0 else "FAIL"} <= -120 dB) | dc {dc_err:.1e} V ({"PASS" if dc_err <= 1e-4 else "FAIL"} <= 1e-4) | CPU {ns_ps:7.1f} ns/spl ({cpu_pct:5.2f}% @ {fs_eff/1000:g}k, {xrt:5.1f}x RT) | nl={nv_c} state={st_c} newton={mit_c:.2f}/{mx_c} | alias@{f_alias/1000:g}k {spur_db:6.1f} dBc (re max(15k, 1k out))')
+            print(f'{cname:12s}: null {null_db:7.2f} dB ({"PASS" if null_db <= null_lim else "FAIL"} <= {null_lim:g} dB) | dc {dc_err:.1e} V ({"PASS" if dc_err <= 1e-4 else "FAIL"} <= 1e-4) | CPU {ns_ps:7.1f} ns/spl ({cpu_pct:5.2f}% @ {fs_eff/1000:g}k, {xrt:5.1f}x RT) | nl={nv_c} state={st_c} newton={mit_c:.2f}/{mx_c} | alias@{f_alias/1000:g}k {spur_db:6.1f} dBc (re max(15k, 1k out))')
         if '--oracle-spice' in sys.argv or opt.get('--oracle-spice'):
             if shutil.which('ngspice'):
                 ng_csv = os.path.join(outdir, 'ng_thd.csv')
@@ -823,8 +831,236 @@ int main() {{
                     }
                     print(f'oracle wav  : null {nd_w:7.2f} dB ({"PASS" if ok_w else "FAIL"} <= -60 dB) | lag {lag:+.2f} spl | gain_diff {20*math.log10(max(abs(gain),1e-30)):+.3f} dB')
         if want_json:
-            import json; print(json.dumps({'pass': bool(all_ok), 'compile': True, 'check_sync': bool(cs_ok), 'configs': j_cfgs, 'oracle': j_oracle}))
+            import json; print(json.dumps(json_schema_v1('dk verify-cpp', bool(all_ok), compile=True, check_sync=bool(cs_ok), configs=j_cfgs, oracle=j_oracle)))
         if not all_ok: sys.exit(1)
     finally:
         if not keep_out:
             shutil.rmtree(outdir, ignore_errors=True)
+
+
+def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
+    import numpy as np
+    m = S['m']; model = S['model']
+    tri = lambda Mx: [(i, j, float(Mx[i, j])) for i, j in zip(*np.nonzero(Mx))]
+    fmt = lambda T: '{' + ','.join(f'{{{i},{j},{v!r}}}' for i, j, v in T) + '}'
+    vec = lambda v: fmt([(i, 0, float(v[i])) for i in np.nonzero(v)[0]])
+    G = m['G'].copy(); pots = []
+    for e in S['el']:
+        if e[0] != 'R': continue
+        base = e[1].split('.')[0]
+        if base not in livepots: continue
+        ia, ib = m['ix'](e[2]), m['ix'](e[3])
+        if ia < 0 and ib < 0: continue
+        g = 1 / e[4]
+        if ia >= 0: G[ia, ia] -= g
+        if ib >= 0: G[ib, ib] -= g
+        if ia >= 0 and ib >= 0: G[ia, ib] += g; G[ib, ia] += g
+        grp = base[:-1] if base[-1].isalpha() and len(base) > 2 and base[-2].isdigit() else base
+        tot = check_sync.si(rows[base][1].split('@')[0])
+        pots.append((ia, ib, tot, 1 if e[1].endswith('.HI') else 0, groups.index(grp)))
+    devs = []; dev_mask = 0
+    for dv in S['devs']:
+        p = dv['p']
+        if dv['kind'] == 'Q': kind, pv = 1, [p[k_] for k_ in ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE')]
+        elif dv['kind'] == 'D': kind, pv = 0, [p['IS'], p['N'], p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
+        elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
+        elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG')]
+        elif dv['kind'] == 'OPAMP': kind, pv = 5, [p['A0'], p['VSL'], p['VMID'], p['VHALF']]
+        elif dv['kind'] == 'OPAMP_O': kind, pv = 10, [p['VMID'], p['VHALF']]
+        elif dv['kind'] == 'OPTO': kind, pv = 6, [p[k_] for k_ in ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R')] + [p.get('R_MIN', 0.0), 0.0]
+        elif dv['kind'] == 'VCA': kind, pv = 7, [p[k_] for k_ in ('EC_MV', 'R_IN', 'I_MAX')]
+        elif dv['kind'] == 'OTA': kind, pv = 8, [p[k_] for k_ in ('VT_OTA', 'IS_ABC', 'N_ABC')]
+        elif dv['kind'] == 'PENTODE': kind, pv = 9, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG')]
+        else: kind, pv = 2, [p['LS'], p['LM'], 0.0, p.get('HYST', 0.0), 0.0]
+        dev_mask |= (1 << kind)
+        pv += [0.0] * (17 - len(pv))
+        devs.append(f'{{{kind},{dv["k"]},{{{",".join(repr(float(x)) for x in pv)}}},{{{",".join(str(x) for x in dv.get("wpos", []))}}},'
+                    f'{{{",".join(repr(float(x)) for x in dv.get("wratio", []))}}}}}')
+    npg = len(groups) if pots else 0
+    p0_str = ','.join(repr(x) for x in (pot0 if pots else []))
+    expr = (
+        f'{{"{name}", {m["M"]}, {m["U"].shape[1]}, {model.Nv.shape[0]},\n'
+        f'  {fmt(tri(G))},\n  {fmt(tri(m["U"]))},\n  {fmt(tri(m["Q"]))},\n  {fmt(tri(model.Nv))},\n  {fmt(tri(model.Ni))},\n'
+        f'  {vec(m["bu"])}, {vec(m["bdc"])}, {vec(m["d"])},\n  {{{",".join(devs)}}},\n'
+        f'  {{{",".join(f"{{{a},{b},{t!r},{h},{g}}}" for a, b, t, h, g in pots)}}}, {npg},\n'
+        f'  {{{p0_str}}}, {{}}, {dc_out_sub!r}}}'
+    )
+    return expr, dev_mask, int(m['M']), int(m['U'].shape[1]), int(model.Nv.shape[0])
+
+
+def dk_partition(net, opt):
+    """dk partition <net> --cut NODE --models lib --map m --in A[,B] --out C[,D] [--board B]
+       --config NAME=SET[;...] --name ns [--outdir DIR] [--linearize-stage1 Q1,Q2,Q3]
+       [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]"""
+    import fnmatch, json, tempfile
+    import numpy as np, dk
+    cut_nodes = [c.strip() for c in opt.get('--cut', '').split(',') if c.strip()]
+    if not cut_nodes or not opt.get('--in') or not opt.get('--out'):
+        usage_exit(dk_partition.__doc__)
+    cut_node = cut_nodes[0]
+    want_json = bool(opt.get('--json'))
+    do_oracle = bool(opt.get('--oracle-monolithic'))
+    fs_test = float(opt.get('--fs') or 96000.0)
+    level_dbu = float(opt.get('--level') or 20.0)
+    null_lim = float(opt.get('--null') or -60.0)
+    test_freqs = [float(x) for x in opt.get('--test-freqs', '50,1000,15000').split(',') if x.strip()]
+    cfgs = [c.split('=', 1) for c in opt['--config'].split(';') if c] if opt.get('--config') else [('CFG', opt.get('--set', ''))]
+    rows = {r: v for (b, r), v in audit_netlist.read(net)[0].items() if not opt['--board'] or b in (opt['--board'], None)}
+    livepots = sorted({r for r, (t, v, p) in rows.items() if t in ('POT', 'RHEOSTAT') and '@' not in v})
+    groups = sorted({r[:-1] if r[-1].isalpha() and len(r) > 2 and r[-2].isdigit() else r for r in livepots})
+    gnd = set(opt['--gnd'].split(','))
+    src_nodes = [x for x in opt['--in'].split(',') if x]
+    dst_nodes = [x for x in opt['--out'].split(',') if x]
+
+    def write_subnet(orig_path, keep_refs, out_path):
+        out_l = []; refs_p = set()
+        for l in open(orig_path, encoding='utf-8').read().splitlines():
+            s = l.strip()
+            if not s or s.startswith('#') or s.startswith('.'):
+                out_l.append(l)
+            elif s.split()[0] in keep_refs:
+                out_l.append(l); refs_p.add(s.split()[0])
+        open(out_path, 'w', encoding='utf-8').write('\n'.join(out_l) + '\n')
+        return refs_p
+
+    def filter_set(set_str, refs_p):
+        kept = []
+        for tok in set_str.split(','):
+            if '=' not in tok: continue
+            k, v = tok.split('=', 1)
+            if any(r == k or (r[:-1] == k and r[-1].isalpha() and len(r) > 2 and r[-2].isdigit()) or fnmatch.fnmatchcase(r, k) for r in refs_p):
+                kept.append(f'{k}={v}')
+        return ','.join(kept)
+
+    outdir = opt.get('--outdir')
+    ns_ = opt.get('--name') or 'gear'
+    lines = []
+    if outdir:
+        os.makedirs(outdir, exist_ok=True)
+        lines = [
+            f'// GENERATED by gmk {VERSION} dk partition | netlist {os.path.basename(net)} sha256 {sha(net)} | cut {cut_node} | models {opt["--models"]} '
+            f'{sha(opt["--models"], 8) if opt.get("--models") else "-"} | map {opt.get("--map") or "-"} | do not edit',
+            '// gmk dk inputs' + ''.join(f' | {k} {os.path.relpath(os.path.abspath(f), os.path.abspath(outdir))} sha256 {sha(f)}'
+                                         for k, fl in (('models', opt.get('--models')), ('map', opt.get('--map'))) for f in (fl or '').split(',') if f),
+            f'// gmk dk circuit | rs {float(opt.get("--rs") or 0):g} | load {opt.get("--load") or "-"} | gnd {opt.get("--gnd") or "-"}',
+            '#pragma once', '#include "gmk_dk_runtime.h"',
+            '// gmk:off generated by gmk dk partition',
+            f'namespace {ns_} {{',
+            f'inline const char* potGroups[] = {{{", ".join(chr(34) + g + chr(34) for g in groups) or "nullptr"}}};',
+            f'constexpr int nPotGroups = {len(groups)};',
+        ]
+
+    names = []; dev_mask = 0; max_M = 0; max_NS = 0; max_NV = 0
+    oracle_rows = []; all_ok = True; stage_summary = []
+    td = tempfile.mkdtemp(prefix='gmk_part_')
+    try:
+        for name, st in cfgs:
+            set_keys = {kv.split('=', 1)[0].strip() for kv in st.split(',') if '=' in kv}
+            full_set = st + (',' if st else '') + ','.join(f'{g}=0.5' for g in groups if g not in set_keys)
+            o_mono = dict(opt, **{'--set': full_set, '--f': '1000', '--ppc': str(max(16, int(round(fs_test / 1000.0))))})
+            S_mono = dk_setup(net, o_mono)
+            if S_mono['unsup']:
+                sys.exit(f'FAIL {name}: not modelled in dk: {S_mono["unsup"]}')
+            rails = {v[1] for v in S_mono['vs']} - set(src_nodes) - set(dst_nodes)
+            try:
+                up_refs, dn_refs, _, _ = dk.partition_graph(S_mono['el'], S_mono['devs'], src_nodes, dst_nodes, cut_nodes, gnd, rails)
+            except ValueError as e:
+                if want_json:
+                    print(json.dumps(json_schema_v1('dk partition', False, error=str(e), cut=cut_node)))
+                sys.exit(f'FAIL dk partition: {e}')
+
+            n1, n2 = os.path.join(td, f'{name}_s1.net'), os.path.join(td, f'{name}_s2.net')
+            r1 = write_subnet(net, up_refs, n1)
+            r2 = write_subnet(net, dn_refs, n2)
+            set1, set2 = filter_set(full_set, r1), filter_set(full_set, r2)
+
+            o1 = dict(o_mono, **{'--set': set1, '--out': cut_node, '--load': '', '--linearize': opt.get('--linearize-stage1', '')})
+            S1 = dk_setup(n1, o1); M1 = S1['model']; x1_dc, ok1 = M1.dc()
+            if not ok1:
+                sys.exit(f'FAIL dk partition Stage 1 DC failed for {name}')
+            # Exact small-signal MNA Thevenin output impedance Z_out at 1 kHz
+            _, J1 = M1.dev.eval(M1.v_dc)
+            Y1 = S1['m']['G'] + 1j * 2 * math.pi * 1000.0 * (S1['m']['U'] @ S1['m']['Q']) + M1.Ni @ J1 @ M1.Nv
+            e_cut = np.zeros(S1['m']['M'], dtype=complex); e_cut[S1['ix'](cut_node)] = 1.0
+            z_out = np.linalg.solve(Y1, e_cut)[S1['ix'](cut_node)]
+            rs2 = max(1e-3, float(z_out.real))
+            v1_dc = float(x1_dc[S1['ix'](cut_node)])
+
+            o2 = dict(o_mono, **{'--set': set2, '--in': cut_node, '--rs': f'{rs2:.8g}', '--linearize': ''})
+            S2 = dk_setup(n2, o2); M2 = S2['model']; _, ok2 = M2.dc()
+            if not ok2:
+                sys.exit(f'FAIL dk partition Stage 2 DC failed for {name}')
+
+            st_info = {
+                'config': name, 'cut': cut_node, 'z_out_ohm': round(float(z_out.real), 4), 'v1_dc': round(v1_dc, 6),
+                'stage1': {'M': int(S1['m']['M']), 'ns': int(S1['m']['U'].shape[1]), 'nv': int(M1.Nv.shape[0])},
+                'stage2': {'M': int(S2['m']['M']), 'ns': int(S2['m']['U'].shape[1]), 'nv': int(M2.Nv.shape[0])},
+            }
+            stage_summary.append(st_info)
+            print(f'partition {name} @ {cut_node}: Z_out={z_out.real:.3f}{z_out.imag:+.3f}j Ohm (rs2={rs2:.3f} Ohm, v1_dc={v1_dc:.4f} V) | '
+                  f'S1(M={st_info["stage1"]["M"]},ns={st_info["stage1"]["ns"]},nv={st_info["stage1"]["nv"]}) -> '
+                  f'S2(M={st_info["stage2"]["M"]},ns={st_info["stage2"]["ns"]},nv={st_info["stage2"]["nv"]})')
+
+            if do_oracle:
+                pot_vals = [float(x) for x in opt['--test-pots'].split(',') if x.strip()] if opt.get('--test-pots') else ([0.0, 0.5, 1.0] if groups else [0.5])
+                vpk = 0.7746 * (10.0 ** (level_dbu / 20.0)) * math.sqrt(2.0)
+                for pv in pot_vals:
+                    s_p = st + (',' if st else '') + ','.join(f'{g}={pv:g}' for g in groups if g not in set_keys)
+                    Sm = dk_setup(net, dict(o_mono, **{'--set': s_p}))
+                    S2p = dk_setup(n2, dict(o2, **{'--set': filter_set(s_p, r2)}))
+                    for f0 in test_freqs:
+                        dur = max(0.01, min(0.12, 6.0 / f0))
+                        N = int(round(fs_test * dur))
+                        t = np.arange(N) / fs_test
+                        u = vpk * np.sin(2.0 * np.pi * f0 * t)
+                        ym = Sm['model'].run(u)
+                        y1 = M1.run(u) - v1_dc
+                        y2 = S2p['model'].run(y1)
+                        sl = slice(N // 2, N)
+                        ndb = float(10.0 * np.log10(max(np.mean((y2[sl] - ym[sl]) ** 2), 1e-30) / max(np.mean(ym[sl] ** 2), 1e-30)))
+                        ok_case = ndb <= null_lim
+                        all_ok &= ok_case
+                        oracle_rows.append({'config': name, 'pot': pv, 'freq_hz': f0, 'level_dbu': level_dbu, 'null_db': round(ndb, 2), 'pass': ok_case})
+                        print(f'  oracle {name} pot={pv:g} f={f0:7.1f} Hz {level_dbu:+g} dBu -> null {ndb:7.2f} dB {"PASS" if ok_case else "FAIL"} (lim {null_lim:g} dB)')
+
+            if outdir:
+                sets_c = dict(kv.split('=', 1) for kv in full_set.split(',') if '=' in kv)
+                pot0 = []
+                for g_ in groups:
+                    v_ = next((setpos(sets_c, r_, set()) for r_ in livepots if (r_[:-1] if r_[-1].isalpha() and len(r_) > 2 and r_[-2].isdigit() else r_) == g_), None)
+                    pot0.append(min(max(float(v_ if v_ is not None else 0.5), 0.0), 1.0))
+                e1, dm1, m1, ns1, nv1 = _config_cpp_literal(f'{name}_S1', S1, rows, livepots, groups, pot0, dc_out_sub=v1_dc)
+                e2, dm2, m2, ns2, nv2 = _config_cpp_literal(f'{name}_S2', S2, rows, livepots, groups, pot0, dc_out_sub=0.0)
+                dev_mask |= dm1 | dm2
+                max_M = max(max_M, m1, m2); max_NS = max(max_NS, ns1, ns2); max_NV = max(max_NV, nv1, nv2)
+                cid = 'cfg_' + re.sub(r'\W', '_', name)
+                p0_str = ','.join(repr(x) for x in pot0)
+                lines += [
+                    f'// {name}: --set {st} | partitioned @ {cut_node} (rs2={rs2:.4g} Ohm) | S1(M={m1},ns={ns1},nv={nv1}) -> S2(M={m2},ns={ns2},nv={nv2})',
+                    f'inline const gmkdk::Config {cid} = {{"{name}", {max(m1, m2)}, {ns1 + ns2}, {nv1 + nv2},',
+                    f'  {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {len(groups)}, {{{p0_str}}},',
+                    f'  {{{e1}, {e2}}}, 0.0}};',
+                ]
+                names.append((name, cid))
+
+        if outdir and all_ok:
+            lines += [
+                f'constexpr int M = {max_M};',
+                f'constexpr int NS = {max_NS};',
+                f'constexpr int NV = {max_NV};',
+                f'constexpr unsigned kDevMask = 0x{dev_mask:x}u;',
+                f'inline const gmkdk::Config* configs[] = {{{", ".join("&" + c for _, c in names)}}};',
+                f'constexpr int nConfigs = {len(names)};',
+                f'inline const char* configNames[] = {{{", ".join(chr(34) + n + chr(34) for n, _ in names)}}};',
+                '}', '// gmk:on', '',
+            ]
+            open(os.path.join(outdir, f'{ns_}_dk.h'), 'w', encoding='utf-8').write('\n'.join(lines))
+            shutil.copy(os.path.join(KIT, 'templates', 'gmk_dk_runtime.h'), outdir)
+            print(f'{ns_}_dk.h (partitioned @ {cut_node}): {len(names)} configs -> {outdir}')
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+
+    if want_json:
+        print(json.dumps(json_schema_v1('dk partition', all_ok, cut=cut_node, stages=stage_summary, oracle=oracle_rows)))
+    if not all_ok:
+        sys.exit(1)

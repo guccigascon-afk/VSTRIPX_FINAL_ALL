@@ -67,7 +67,7 @@ from gmk.anchor import cmd_anchor
 from gmk.audit import cmd_audit_4b, cmd_audit_diff, cmd_curve_check
 from gmk.dkcmd import cmd_dk
 from gmk.ear import cmd_abx, cmd_ear
-from gmk.gate import cmd_check, cmd_init, cmd_lock
+from gmk.gate import cmd_check, cmd_init, cmd_lock, cmd_manifest
 from gmk.selftest import cmd_selftest
 from gmk.sources import cmd_sources
 from gmk.spice import cmd_spice
@@ -86,10 +86,12 @@ if __name__ == '__main__':
             sys.exit(EXIT_TOOL_ERROR)
         set_cli_timeout(argv[ti + 1])
         del argv[ti:ti + 2]
-    cmds = {'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'abx': cmd_abx, 'version': cmd_version, 'capability-audit': cmd_capability_audit, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'selftest': cmd_selftest}
+    cmds = {'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'abx': cmd_abx, 'manifest': cmd_manifest, 'version': cmd_version, 'capability-audit': cmd_capability_audit, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'selftest': cmd_selftest}
     if argv and argv[0] in EXTRA:
         print(f'moved: python3 kit/tools/extra/{EXTRA[argv[0]]} {argv[0]}'); sys.exit(2)
-    if not argv or argv[0] not in cmds: sys.exit(__doc__)
+    if not argv or argv[0] not in cmds:
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
     try:
         cmds[argv[0]](argv[1:])
     except subprocess.TimeoutExpired as e:

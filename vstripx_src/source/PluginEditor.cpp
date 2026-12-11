@@ -12,15 +12,25 @@ const juce::Colour kHot{0xffe04f4f};
 }
 
 VsxMeter::VsxMeter(juce::String labelText, float minVal, float maxVal, bool invertedGr)
-    : label(std::move(labelText)), lo(minVal), hi(maxVal), value(invertedGr ? 0.0f : minVal), isGr(invertedGr) {}
+    : label(std::move(labelText)), lo(minVal), hi(maxVal),
+      value(invertedGr ? 0.0f : minVal), peakHold(invertedGr ? 0.0f : minVal), isGr(invertedGr) {}
 
 void VsxMeter::setValue(float v) noexcept {
     if (!std::isfinite(v)) v = isGr ? 0.0f : lo;
     const float clamped = std::clamp(v, lo, hi);
-    if (std::abs(clamped - value) > 0.05f) {
-        value = clamped;
-        repaint();
+    bool dirty = std::abs(clamped - value) > 0.05f;
+    value = clamped;
+    if (clamped >= peakHold) {
+        peakHold = clamped;
+        peakHoldTicks = 30;   // ~1s hold at 30 Hz
+        dirty = true;
+    } else if (peakHoldTicks > 0) {
+        --peakHoldTicks;
+    } else if (peakHold > value + 0.05f) {
+        peakHold = std::max(value, peakHold - (hi - lo) * 0.025f);
+        dirty = true;
     }
+    if (dirty) repaint();
 }
 
 void VsxMeter::paint(juce::Graphics& g) {
@@ -30,23 +40,53 @@ void VsxMeter::paint(juce::Graphics& g) {
     g.setColour(kBorder);
     g.drawRoundedRectangle(r, 4.0f, 1.0f);
 
-    auto bar = r.reduced(6.0f, 18.0f);
+    auto barArea = r.reduced(5.0f, 18.0f);
+    auto bar = barArea.withTrimmedRight(14.0f);
     g.setColour(juce::Colour(0xff232a35));
     g.fillRect(bar);
 
-    const float norm = std::clamp((value - lo) / std::max(hi - lo, 1e-3f), 0.0f, 1.0f);
+    const float span = std::max(hi - lo, 1e-3f);
+    const float norm = std::clamp((value - lo) / span, 0.0f, 1.0f);
+    const float pkNorm = std::clamp((peakHold - lo) / span, 0.0f, 1.0f);
+
     if (isGr) {
         const float h = bar.getHeight() * norm;
         g.setColour(norm > 0.65f ? kHot : kWarm);
         g.fillRect(bar.getX(), bar.getY(), bar.getWidth(), h);
+        if (pkNorm > 0.01f) {
+            const float py = bar.getY() + bar.getHeight() * pkNorm;
+            g.setColour(kText);
+            g.fillRect(bar.getX(), py - 1.0f, bar.getWidth(), 2.0f);
+        }
     } else {
         const float h = bar.getHeight() * norm;
         g.setColour(value > 0.0f ? kHot : (value > -3.0f ? kWarm : juce::Colour(0xff44c77b)));
         g.fillRect(bar.getX(), bar.getBottom() - h, bar.getWidth(), h);
+        if (pkNorm > 0.01f) {
+            const float py = bar.getBottom() - bar.getHeight() * pkNorm;
+            g.setColour(peakHold > 0.0f ? kHot : kText);
+            g.fillRect(bar.getX(), py - 1.0f, bar.getWidth(), 2.0f);
+        }
+    }
+
+    // dB scale ticks
+    g.setFont(juce::FontOptions(8.5f));
+    const float vuTicks[] = {3.0f, 0.0f, -3.0f, -6.0f, -12.0f, -20.0f};
+    const float grTicks[] = {0.0f, 4.0f, 8.0f, 12.0f, 16.0f, 20.0f};
+    const float* ticks = isGr ? grTicks : vuTicks;
+    for (int i = 0; i < 6; ++i) {
+        const float tn = std::clamp((ticks[i] - lo) / span, 0.0f, 1.0f);
+        const float ty = isGr ? (bar.getY() + bar.getHeight() * tn) : (bar.getBottom() - bar.getHeight() * tn);
+        g.setColour(kBorder);
+        g.drawHorizontalLine(static_cast<int>(ty), bar.getRight(), bar.getRight() + 3.0f);
+        g.setColour(kMuted);
+        g.drawText(juce::String(static_cast<int>(ticks[i])),
+                   static_cast<int>(bar.getRight() + 2.0f), static_cast<int>(ty - 5.0f), 14, 10,
+                   juce::Justification::centredLeft);
     }
 
     g.setColour(kMuted);
-    g.setFont(juce::FontOptions(10.0f));
+    g.setFont(juce::FontOptions(9.5f));
     g.drawText(label, r.removeFromTop(16.0f).toNearestInt(), juce::Justification::centred);
     const juce::String valStr = isGr ? juce::String(value, 1) : (value <= lo + 0.1f ? "-inf" : juce::String(value, 1));
     g.setColour(kText);
@@ -54,37 +94,57 @@ void VsxMeter::paint(juce::Graphics& g) {
 }
 
 VsxEditor::VsxEditor(VsxProcessor& processor) : AudioProcessorEditor(&processor), proc(processor) {
-    setSize(780, 360);
+    setResizable(true, true);
+    setResizeLimits(820, 390, 1280, 680);
+    setSize(860, 410);
 
     setupKnob(gainKnob, gainLabel, "GAIN (dB)");
     setupKnob(compKnob, compLabel, "COMPRESS (%)");
     setupKnob(driveKnob, driveLabel, "DRIVE");
     setupKnob(outputKnob, outputLabel, "OUTPUT (dB)");
+    setupKnob(mixKnob, mixLabel, "MIX (%)");
     setupCombo(timingBox, timingLabel, "TIMING", vtrc::kTimingNames, 3);
     setupCombo(scBox, scLabel, "SIDE-CHAIN", vtrc::kScNames, 4);
+    setupCombo(qualBox, qualLabel, "QUALITY", vtrc::kQualityNames, 3);
 
-    for (auto* b : {&bypassBtn, &byPreBtn, &byLaBtn, &byMuBtn, &byTapeBtn, &byDrvBtn}) {
+    for (auto* b : {&bypassBtn, &byPreBtn, &byLaBtn, &byMuBtn, &byTapeBtn, &byDrvBtn, &polarityBtn, &linkBtn, &extScBtn}) {
         b->setColour(juce::ToggleButton::textColourId, kText);
         b->setColour(juce::ToggleButton::tickColourId, kWarm);
         addAndMakeVisible(*b);
     }
+    for (auto* b : {&undoBtn, &redoBtn, &abBtn, &copyAbBtn}) setupSmallBtn(*b);
+
+    undoBtn.onClick = [this] { proc.undoManager.undo(); };
+    redoBtn.onClick = [this] { proc.undoManager.redo(); };
+    abBtn.onClick = [this] {
+        proc.toggleAB();
+        abBtn.setButtonText(proc.isSlotB() ? "B" : "A");
+        copyAbBtn.setButtonText(proc.isSlotB() ? "B>A" : "A>B");
+    };
+    copyAbBtn.onClick = [this] { proc.copyAB(); };
+
     addAndMakeVisible(preampMeter);
     addAndMakeVisible(grMeter);
     addAndMakeVisible(outputMeter);
 
     auto& s = proc.state;
-    gainAtt   = std::make_unique<SA>(s, vtrc::kId[vtrc::gain], gainKnob);
-    compAtt   = std::make_unique<SA>(s, vtrc::kId[vtrc::compression], compKnob);
-    driveAtt  = std::make_unique<SA>(s, vtrc::kId[vtrc::drive], driveKnob);
-    outputAtt = std::make_unique<SA>(s, vtrc::kId[vtrc::output], outputKnob);
-    timingAtt = std::make_unique<CA>(s, vtrc::kId[vtrc::timing], timingBox);
-    scAtt     = std::make_unique<CA>(s, vtrc::kId[vtrc::scFilter], scBox);
-    bypassAtt = std::make_unique<BA>(s, "bypass", bypassBtn);
-    byPreAtt  = std::make_unique<BA>(s, vtrc::kId[vtrc::byMp573], byPreBtn);
-    byLaAtt   = std::make_unique<BA>(s, vtrc::kId[vtrc::byLa502], byLaBtn);
-    byMuAtt   = std::make_unique<BA>(s, vtrc::kId[vtrc::byMu524], byMuBtn);
-    byTapeAtt = std::make_unique<BA>(s, vtrc::kId[vtrc::byTs500], byTapeBtn);
-    byDrvAtt  = std::make_unique<BA>(s, vtrc::kId[vtrc::byDriver], byDrvBtn);
+    gainAtt     = std::make_unique<SA>(s, vtrc::kId[vtrc::gain], gainKnob);
+    compAtt     = std::make_unique<SA>(s, vtrc::kId[vtrc::compression], compKnob);
+    driveAtt    = std::make_unique<SA>(s, vtrc::kId[vtrc::drive], driveKnob);
+    outputAtt   = std::make_unique<SA>(s, vtrc::kId[vtrc::output], outputKnob);
+    mixAtt      = std::make_unique<SA>(s, vtrc::kId[vtrc::mix], mixKnob);
+    timingAtt   = std::make_unique<CA>(s, vtrc::kId[vtrc::timing], timingBox);
+    scAtt       = std::make_unique<CA>(s, vtrc::kId[vtrc::scFilter], scBox);
+    qualAtt     = std::make_unique<CA>(s, vtrc::kId[vtrc::quality], qualBox);
+    bypassAtt   = std::make_unique<BA>(s, "bypass", bypassBtn);
+    byPreAtt    = std::make_unique<BA>(s, vtrc::kId[vtrc::byMp573], byPreBtn);
+    byLaAtt     = std::make_unique<BA>(s, vtrc::kId[vtrc::byLa502], byLaBtn);
+    byMuAtt     = std::make_unique<BA>(s, vtrc::kId[vtrc::byMu524], byMuBtn);
+    byTapeAtt   = std::make_unique<BA>(s, vtrc::kId[vtrc::byTs500], byTapeBtn);
+    byDrvAtt    = std::make_unique<BA>(s, vtrc::kId[vtrc::byDriver], byDrvBtn);
+    polarityAtt = std::make_unique<BA>(s, vtrc::kId[vtrc::polarity], polarityBtn);
+    linkAtt     = std::make_unique<BA>(s, vtrc::kId[vtrc::stereoLink], linkBtn);
+    extScAtt    = std::make_unique<BA>(s, vtrc::kId[vtrc::extSidechain], extScBtn);
 
     startTimerHz(30);
 }
@@ -93,7 +153,7 @@ VsxEditor::~VsxEditor() { stopTimer(); }
 
 void VsxEditor::setupKnob(juce::Slider& s, juce::Label& l, const juce::String& text) {
     s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 18);
+    s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 60, 17);
     s.setColour(juce::Slider::rotarySliderFillColourId, kAccent);
     s.setColour(juce::Slider::thumbColourId, kText);
     s.setColour(juce::Slider::textBoxTextColourId, kText);
@@ -102,7 +162,7 @@ void VsxEditor::setupKnob(juce::Slider& s, juce::Label& l, const juce::String& t
     l.setText(text, juce::dontSendNotification);
     l.setJustificationType(juce::Justification::centred);
     l.setColour(juce::Label::textColourId, kMuted);
-    l.setFont(juce::FontOptions(11.0f));
+    l.setFont(juce::FontOptions(10.5f));
     addAndMakeVisible(l);
 }
 
@@ -115,74 +175,120 @@ void VsxEditor::setupCombo(juce::ComboBox& c, juce::Label& l, const juce::String
     l.setText(text, juce::dontSendNotification);
     l.setJustificationType(juce::Justification::centredLeft);
     l.setColour(juce::Label::textColourId, kMuted);
-    l.setFont(juce::FontOptions(10.5f));
+    l.setFont(juce::FontOptions(10.0f));
     addAndMakeVisible(l);
+}
+
+void VsxEditor::setupSmallBtn(juce::TextButton& b) {
+    b.setColour(juce::TextButton::buttonColourId, kPanel);
+    b.setColour(juce::TextButton::textColourOffId, kText);
+    addAndMakeVisible(b);
 }
 
 void VsxEditor::timerCallback() {
     preampMeter.setValue(proc.preampVu.load(std::memory_order_relaxed));
     grMeter.setValue(proc.compressGr.load(std::memory_order_relaxed));
     outputMeter.setValue(proc.outputVu.load(std::memory_order_relaxed));
+    undoBtn.setEnabled(proc.undoManager.canUndo());
+    redoBtn.setEnabled(proc.undoManager.canRedo());
 }
 
 void VsxEditor::paint(juce::Graphics& g) {
     g.fillAll(kBg);
-    auto top = getLocalBounds().removeFromTop(46);
+    const int W = getWidth(), H = getHeight();
+    auto top = getLocalBounds().removeFromTop(48);
     g.setColour(juce::Colour(0xff10141a));
     g.fillRect(top);
     g.setColour(kBorder);
-    g.drawHorizontalLine(top.getBottom() - 1, 0.0f, static_cast<float>(getWidth()));
+    g.drawHorizontalLine(top.getBottom() - 1, 0.0f, static_cast<float>(W));
 
     g.setColour(kText);
     g.setFont(juce::FontOptions(18.0f, juce::Font::bold));
-    g.drawText("V-STRIP X", 16, 6, 160, 22, juce::Justification::centredLeft);
+    g.drawText("V-STRIP X", 14, 6, 130, 22, juce::Justification::centredLeft);
     g.setColour(kMuted);
-    g.setFont(juce::FontOptions(11.0f));
-    g.drawText("0.1.0-r5   |   MP573  ->  LA502 / MU524  ->  TS500  ->  G9 SRPP", 16, 26, 480, 16, juce::Justification::centredLeft);
+    g.setFont(juce::FontOptions(10.5f));
+    g.drawText("MP573 -> LA502/MU524 -> TS500 -> G9", 14, 27, 260, 15, juce::Justification::centredLeft);
 
+    const int pad = 10, cardY = 58, cardH = H - cardY - 12;
+    const int availW = W - pad * 5;
+    const int w1 = static_cast<int>(availW * 0.22f);
+    const int w2 = static_cast<int>(availW * 0.31f);
+    const int w3 = static_cast<int>(availW * 0.17f);
+    const int w4 = availW - w1 - w2 - w3;
+    const int xs[4] = {pad, pad * 2 + w1, pad * 3 + w1 + w2, pad * 4 + w1 + w2 + w3};
+    const int ws[4] = {w1, w2, w3, w4};
     const char* titles[4] = {"1. PREAMP (MP573)", "2. DYNAMICS (LA502 + MU524)", "3. TAPE (TS500)", "4. OUTPUT (G9 SRPP)"};
-    const int xs[4] = {12, 198, 456, 608};
-    const int ws[4] = {178, 250, 144, 160};
+
     for (int i = 0; i < 4; ++i) {
-        juce::Rectangle<float> card(static_cast<float>(xs[i]), 58.0f, static_cast<float>(ws[i]), 290.0f);
+        juce::Rectangle<float> card(static_cast<float>(xs[i]), static_cast<float>(cardY),
+                                    static_cast<float>(ws[i]), static_cast<float>(cardH));
         g.setColour(kPanel);
         g.fillRoundedRectangle(card, 6.0f);
         g.setColour(kBorder);
         g.drawRoundedRectangle(card, 6.0f, 1.0f);
         g.setColour(kAccent);
-        g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-        g.drawText(titles[i], xs[i] + 10, 66, ws[i] - 20, 18, juce::Justification::centredLeft);
+        g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+        g.drawText(titles[i], xs[i] + 10, cardY + 7, ws[i] - 20, 18, juce::Justification::centredLeft);
     }
 }
 
 void VsxEditor::resized() {
-    bypassBtn.setBounds(getWidth() - 96, 11, 84, 24);
+    const int W = getWidth(), H = getHeight();
+    // Top bar controls (right-aligned)
+    int rx = W - 12;
+    rx -= 80; bypassBtn.setBounds(rx, 12, 80, 24); rx -= 8;
+    rx -= 108; qualBox.setBounds(rx, 12, 108, 24);
+    qualLabel.setBounds(rx - 52, 12, 50, 24); rx -= 60;
+    rx -= 42; copyAbBtn.setBounds(rx, 12, 42, 24); rx -= 4;
+    rx -= 30; abBtn.setBounds(rx, 12, 30, 24); rx -= 8;
+    rx -= 46; redoBtn.setBounds(rx, 12, 46, 24); rx -= 4;
+    rx -= 46; undoBtn.setBounds(rx, 12, 46, 24);
 
-    // 1. PREAMP (x=12, w=178)
-    gainLabel.setBounds(22, 92, 100, 16);
-    gainKnob.setBounds(22, 110, 100, 110);
-    byPreBtn.setBounds(28, 312, 80, 24);
-    preampMeter.setBounds(132, 96, 46, 236);
+    const int pad = 10, cardY = 58, cardH = H - cardY - 12;
+    const int availW = W - pad * 5;
+    const int w1 = static_cast<int>(availW * 0.22f);
+    const int w2 = static_cast<int>(availW * 0.31f);
+    const int w3 = static_cast<int>(availW * 0.17f);
+    const int w4 = availW - w1 - w2 - w3;
+    const int x1 = pad, x2 = pad * 2 + w1, x3 = pad * 3 + w1 + w2, x4 = pad * 4 + w1 + w2 + w3;
+    const int meterW = 54, innerY = cardY + 32, innerH = cardH - 42;
 
-    // 2. DYNAMICS (x=198, w=250)
-    compLabel.setBounds(208, 92, 108, 16);
-    compKnob.setBounds(208, 110, 108, 110);
-    timingLabel.setBounds(210, 228, 160, 14);
-    timingBox.setBounds(210, 244, 166, 24);
-    scLabel.setBounds(210, 272, 160, 14);
-    scBox.setBounds(210, 288, 166, 24);
-    byLaBtn.setBounds(210, 318, 80, 22);
-    byMuBtn.setBounds(296, 318, 86, 22);
-    grMeter.setBounds(388, 96, 48, 236);
+    // 1. PREAMP
+    const int c1W = w1 - meterW - 18;
+    gainLabel.setBounds(x1 + 8, innerY, c1W, 16);
+    gainKnob.setBounds(x1 + 8, innerY + 18, c1W, std::min(116, innerH - 74));
+    polarityBtn.setBounds(x1 + 10, cardY + cardH - 56, c1W, 22);
+    byPreBtn.setBounds(x1 + 10, cardY + cardH - 30, c1W, 22);
+    preampMeter.setBounds(x1 + w1 - meterW - 8, innerY, meterW, innerH);
 
-    // 3. TAPE (x=456, w=144)
-    driveLabel.setBounds(474, 92, 108, 16);
-    driveKnob.setBounds(474, 110, 108, 110);
-    byTapeBtn.setBounds(486, 312, 84, 24);
+    // 2. DYNAMICS
+    const int c2W = w2 - meterW - 18;
+    compLabel.setBounds(x2 + 8, innerY, c2W, 16);
+    compKnob.setBounds(x2 + 8, innerY + 18, c2W, std::min(106, innerH - 134));
+    const int rowY = innerY + 18 + std::min(106, innerH - 134) + 6;
+    timingLabel.setBounds(x2 + 10, rowY, c2W, 14);
+    timingBox.setBounds(x2 + 10, rowY + 15, c2W, 22);
+    scLabel.setBounds(x2 + 10, rowY + 41, c2W, 14);
+    scBox.setBounds(x2 + 10, rowY + 56, c2W, 22);
+    const int half2 = c2W / 2;
+    linkBtn.setBounds(x2 + 10, cardY + cardH - 56, half2, 22);
+    extScBtn.setBounds(x2 + 10 + half2, cardY + cardH - 56, half2, 22);
+    byLaBtn.setBounds(x2 + 10, cardY + cardH - 30, half2, 22);
+    byMuBtn.setBounds(x2 + 10 + half2, cardY + cardH - 30, half2, 22);
+    grMeter.setBounds(x2 + w2 - meterW - 8, innerY, meterW, innerH);
 
-    // 4. OUTPUT (x=608, w=160)
-    outputLabel.setBounds(614, 92, 94, 16);
-    outputKnob.setBounds(614, 110, 94, 110);
-    byDrvBtn.setBounds(622, 312, 80, 24);
-    outputMeter.setBounds(714, 96, 44, 236);
+    // 3. TAPE
+    driveLabel.setBounds(x3 + 8, innerY, w3 - 16, 16);
+    driveKnob.setBounds(x3 + 8, innerY + 18, w3 - 16, std::min(116, innerH - 54));
+    byTapeBtn.setBounds(x3 + 12, cardY + cardH - 30, w3 - 24, 22);
+
+    // 4. OUTPUT + MIX
+    const int c4W = w4 - meterW - 18;
+    const int knobH = std::min(108, (innerH - 58) / 2);
+    outputLabel.setBounds(x4 + 8, innerY, c4W, 15);
+    outputKnob.setBounds(x4 + 8, innerY + 16, c4W, knobH);
+    mixLabel.setBounds(x4 + 8, innerY + 20 + knobH, c4W, 15);
+    mixKnob.setBounds(x4 + 8, innerY + 36 + knobH, c4W, knobH);
+    byDrvBtn.setBounds(x4 + 10, cardY + cardH - 30, c4W, 22);
+    outputMeter.setBounds(x4 + w4 - meterW - 8, innerY, meterW, innerH);
 }

@@ -746,7 +746,7 @@ def selftest_v131():
     bad_paths = sorted({m for t_ in txt.values() for m in re.findall(r'<kit>/([\w./-]+)', t_) if not os.path.exists(os.path.join(KIT, m))})
     ok('v0.13.1 every <kit>/<path> in AGENTS/stages/skills exists', not bad_paths, str(bad_paths))
     known = {'check', 'lock', 'ac', 'ear', 'abx', 'spice', 'dk', 'sources', 'bom-diff', 'wire-diff', 'op-compare', 'init', 'stage', 'study', 'anchor', 'import-cir',
-             'audit-4b', 'audit-diff', 'audit-mutate', 'curve-check', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
+             'audit-4b', 'audit-diff', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
     bad_cmds = sorted({m for t_ in txt.values() for m in re.findall(r'gmk\.py ([a-z][a-z0-9-]+)', t_) if m not in known})
     ok('v0.13.1 every `gmk.py <cmd>` in docs is a real subcommand', not bad_cmds, str(bad_cmds))
     ag = txt[docs[0]]
@@ -841,7 +841,7 @@ def selftest_v120():
         ok('v0.13.2 audit-4b refuses --null > -60 without --abx-approved', r4n.returncode != 0 and 'forbidden' in r4n.stderr, r4n.stderr)
         r4m = subprocess.run([sys.executable, GMK, 'audit-4b', j('z.net'), '--models', j('z.lib'), '--in', 'IN', '--out', 'X', '--product', f"{j('4b.wav')},{j('4b.wav')}", '--levels', '0,0'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.13.2 audit-4b multi-level suite', r4m.returncode == 0, r4m.stdout + r4m.stderr)
-        rc_me = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', os.path.join(KIT, 'models', 'audio_std.lib'), '1N4148', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode', '--max-err', '1'], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+        rc_me = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', os.path.join(KIT, 'models', 'audio_std.lib'), '1N4148', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode', '--max-err', '1', '--out', os.path.join(d, 'ev_1n4148.txt')], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.13.2 curve-check --max-err fails when median > max_err', rc_me.returncode != 0, rc_me.stdout + rc_me.stderr)
         ok('v0.13.2 fit_curve single-VCE locks VAF=100 (no VAF=5 collapse)', 'VAF=100' in rfb.stdout, rfb.stdout + rfb.stderr)
         open(j('jfet1.csv'), 'w', encoding='utf-8').write('vgs_v,vds_v,id_a\n0,15,10e-3\n-1,15,4.4e-3\n-2,15,1.1e-3\n')
@@ -861,7 +861,7 @@ def selftest_v120():
         open(j('pnp_pos.csv'), 'w', encoding='utf-8').write('vbe_v,vce_v,ic_a\n0.65,5,1e-3\n0.72,5,1e-2\n0.79,5,1e-1\n')
         rpnp = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'bjt', j('pnp_pos.csv'), '--name', 'QP', '--src', 't', '--pol', 'P', '--verify-spice'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.13.2 fit_curve bjt --pol P handles positive-magnitude CSV', rpnp.returncode == 0 and 'PNP' in rpnp.stdout and 'max_rel_err' in rpnp.stdout, rpnp.stdout + rpnp.stderr)
-        r_bc = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', os.path.join(KIT, 'models', 'audio_std.lib'), 'BC547B', os.path.join(KIT, 'models', 'curves', 'BC547B_vbe_hfe.csv'), '--kind', 'bjt', '--pol', 'N', '--max-err', '5'], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+        r_bc = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', os.path.join(KIT, 'models', 'audio_std.lib'), 'BC547B', os.path.join(KIT, 'models', 'curves', 'BC547B_vbe_hfe.csv'), '--kind', 'bjt', '--pol', 'N', '--max-err', '5', '--out', os.path.join(d, 'ev_bc547b.txt')], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.13.2 audio_std BC547B curve-check <= 5% median', r_bc.returncode == 0, r_bc.stdout + r_bc.stderr)
         open(j('b1.net'), 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 10k 1=A 2=B\nR2 R 10k 1=B 2=0V\n')
         open(j('b1.csv'), 'w', encoding='utf-8').write('board,refs,value_effective,status,qty\nMAIN,R1 R2,12k,fitted,2\n')
@@ -913,7 +913,7 @@ def selftest_v133():
         ok('fit_curve jfet --pol P positive-magnitude CSV', r.returncode == 0 and bool(m) and float(m.group(1)) < 1.0, r.stdout + r.stderr)
         if shutil.which('ngspice'):
             open(j('bad.lib'), 'w', encoding='utf-8').write('* gmk: UNVERIFIED src=x\n.MODEL BADD D (IS=1e-14 N=0)\n')
-            r = run(os.path.join(HERE, 'fit_curve.py'), 'verify', j('bad.lib'), 'BADD', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode')
+            r = run(os.path.join(HERE, 'fit_curve.py'), 'verify', j('bad.lib'), 'BADD', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode', '--out', '-')
             ok('curve-check with no ngspice result = non-zero exit', r.returncode != 0, r.stdout + r.stderr)
         import dk as _dk
         p = dict(_dk.TRIODE_DEF); p.update(_dk.parse_models(lib)['12AU7'][1])
@@ -937,7 +937,7 @@ def selftest_v133():
         if shutil.which('ngspice'):
             open(j('hfe.lib'), 'w', encoding='utf-8').write('* gmk: UNVERIFIED src=t\n.MODEL QHFE NPN (IS=1e-14 BF=500 VAF=100)\n')
             open(j('hfe.csv'), 'w', encoding='utf-8').write('vbe_v,vce_v,ic_a,ib_a\n0.65,5.0,8.2e-4,4.1e-6\n0.70,5.0,5.6e-3,2.8e-5\n')
-            rh = run(os.path.join(HERE, 'fit_curve.py'), 'verify', j('hfe.lib'), 'QHFE', j('hfe.csv'), '--kind', 'bjt', '--pol', 'N', '--max-err', '10')
+            rh = run(os.path.join(HERE, 'fit_curve.py'), 'verify', j('hfe.lib'), 'QHFE', j('hfe.csv'), '--kind', 'bjt', '--pol', 'N', '--max-err', '10', '--out', '-')
             ok('curve-check BJT checks hFE when ib_a present (wrong BF -> FAIL)', rh.returncode != 0 and 'hFE median_rel_err' in rh.stdout, rh.stdout + rh.stderr)
             open(j('vtl.net'), 'w', encoding='utf-8').write('.section T 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\nR3 R 75 1=VP 2=LED\n')
             open(j('vtl.tsv'), 'w', encoding='utf-8').write('VP\t-\tt\tt\t4.0\n')
@@ -981,7 +981,7 @@ def selftest_v135():
             mname, _, suf = f_[:-4].partition('_')
             if suf not in kinds or '> max 10%' in (tags.get(mname, {}).get('line') or ''): continue
             pol = 'P' if cards[mname][0] in ('pnp', 'pjf') else 'N'; n_c += 1
-            r = run(os.path.join(HERE, 'fit_curve.py'), 'verify', lib, mname, os.path.join(cdir, f_), '--kind', kinds[suf], '--pol', pol, '--max-err', '10')
+            r = run(os.path.join(HERE, 'fit_curve.py'), 'verify', lib, mname, os.path.join(cdir, f_), '--kind', kinds[suf], '--pol', pol, '--max-err', '10', '--out', '-')
             if r.returncode: bad_c.append(mname)
         ok(f'C6 curve-check --max-err 10 on {n_c} kit curves (declared > 10 % excluded)', n_c > 0 and not bad_c, bad_c)
         # biased BJT stage: the case 0.13.4 never exercised (all bridge tests had a zero operating point)
@@ -1265,6 +1265,7 @@ def selftest_standalone():
         ('test_v0153.py', '0.15.3 V-STRIP X beta bugs: ear --thd > fs/2 + spur, rs/load oracle parity, docs/ ledger, runtime fast path opt-in, Gate netlist line, doctor MSVC/JUCE, Claude Code hooks'),
         ('test_dk_rt_safety.py', '0.16.0 C++ DK runtime header hygiene (<immintrin.h> before/after) & 0 RT allocs in resetStatesToDC/setPots/processSample'),
         ('test_bjt_models.py', '0.16.1 audio_std.lib BJT models (BC850C/BC550C Nexperia/Philips <=5%, 2N6488 ON Semi Fig.8/10) + manifest provenance'),
+        ('test_phase2_hil_partition.py', 'Phase 2: dk partition (0-loop, MNA boundary Z, oracle-monolithic) & anchor HIL wav_null_db/wav_fr_db/fit-physical'),
     ]
     tdir = os.path.join(KIT, 'tests')
     on_disk = sorted(f for f in os.listdir(tdir) if f.startswith('test_') and f.endswith('.py')) if os.path.isdir(tdir) else []
@@ -1342,12 +1343,7 @@ def selftest_l8():
         shutil.rmtree(d, ignore_errors=True)
     return bad
 
-def cmd_selftest(a=()):
-    fast = bool(a) and a[0] == '--fast'   # bỏ các khối cần g++/ngspice/chạy lâu (>7 s): v090, v100, wp4, wp5, v120, v135
-    if a and a[0] == 'l8':
-        b = selftest_l8(); print('selftest l8 ' + ('PASS' if not b else 'FAIL')); sys.exit(1 if b else 0)
-    if a and a[0] == 'wp2':
-        b = selftest_wp2(); print('selftest wp2 ' + ('PASS' if not b else 'FAIL')); sys.exit(1 if b else 0)
+def _selftest_ac():
     """Analytic checks of ac (no fixture needed): non-inverting RC stage, ideal 1:2 transformer, inverting summer."""
     import tempfile
     net = """.section T 1
@@ -1362,9 +1358,9 @@ P1 POT 10k HI=VO W=WIP LO=0V
 R4 R 100k 1=WIP 2=0V
 """
     td = tempfile.mkdtemp(prefix='gmk_st_'); p = os.path.join(td, 't.net'); open(p, 'w', encoding='utf-8').write(net)
-    fs = [10, 100, 1e3, 1e4, 3e4]; bad = 0; not_run = 0
+    fs = [10, 100, 1e3, 1e4, 3e4]; bad = 0
     try:
-        def g(s):                                             # same finite-gain op-amp as the solver: A / (1 + A / G)
+        def g(s):
             G = 1 + 5600 / (1 + s * 5600 * 220e-12) / (1000 + 1 / (s * 10e-9)); A = A0 / (1 + s * A0 / (2 * math.pi * GBW))
             return A / (1 + A / G)
         par = 1 / (1 / 3000 + 1 / 1e5)
@@ -1372,43 +1368,102 @@ R4 R 100k 1=WIP 2=0V
             el, _, _ = elaborate(p, 'T', {'P1': x}, [], {'0V', 'V+', 'V-'})
             H, _ = solve(el, ('IN', None), (out, None), fs, {'0V', 'V+', 'V-'})
             err = max(abs(20 * math.log10(abs(h) / abs(ref(2j * math.pi * f)))) for h, f in zip(H, fs))
-            print(f'ac {out:4s} max |error| vs closed form {err:.2e} dB'); bad += err > 1e-3
+            print(f'ac {out:4s} max |error| vs closed form {err:.2e} dB', flush=True); bad += err > 1e-3
     finally:
         shutil.rmtree(td, ignore_errors=True)
+    return bad, 0
+
+def _selftest_fixtures():
     fx = os.path.join(os.path.dirname(KIT), 'fixtures')
-    if os.path.isdir(os.path.join(fx, 'demo')):           # regression on the shipped fixtures (kit line ignored)
+    bad = 0; not_run = 0
+    if os.path.isdir(os.path.join(fx, 'demo')):
         r = subprocess.run([sys.executable, GMK, 'check', '--root', os.path.join(fx, 'demo')], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         f = [l for l in r.stdout.splitlines() if 'FAIL' in l and not l.startswith(('kit', '=>'))]
-        print(f'check demo {"PASS" if not f else "FAIL " + "; ".join(f)} (kit/MANIFEST line not judged here)'); bad += bool(f)
+        print(f'check demo {"PASS" if not f else "FAIL " + "; ".join(f)} (kit/MANIFEST line not judged here)', flush=True); bad += bool(f)
         r = subprocess.run([sys.executable, os.path.join(HERE, 'check_sync.py'), os.path.join(fx, 'ts500_r2/TS500.net'),
                             os.path.join(fx, 'vdl542t_0_8_2/ModelData.h'), os.path.join(fx, 'vdl542t_0_8_2/sync_map.tsv'),
                             '--board', 'MAIN'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         last = r.stdout.strip().splitlines()[-1]
         ok = r.returncode == 1 and last.endswith('44 constants checked, 22 shadow, 22 mismatch')
-        print(f'check_sync 542 0.8.2 expects 44 checked + 22 SHADOW: {"PASS" if ok else "FAIL (" + last + ")"}'); bad += not ok
+        print(f'check_sync 542 0.8.2 expects 44 checked + 22 SHADOW: {"PASS" if ok else "FAIL (" + last + ")"}', flush=True); bad += not ok
     else:
-        print('regression on shipped fixtures (demo, TS500 R2, VDL542T 0.8.2): NOT RUN (fixtures/ not in this package)'); not_run += 1
-    bad += selftest_v041(fx)
-    bad += selftest_v042()
-    b6, n6 = selftest_v060(); bad += b6; not_run += n6
-    b7, n7 = selftest_v070(); bad += b7; not_run += n7
-    bad += selftest_v080()
-    if not fast: b9, n9 = selftest_v090(); bad += b9; not_run += n9
-    if not fast: b10, n10 = selftest_v100(); bad += b10; not_run += n10
-    bad += selftest_v101()
-    bad += selftest_v102()
-    bad += selftest_wp1()
-    bad += selftest_wp2()
-    if not fast: b4, n4 = selftest_wp4(); bad += b4; not_run += n4
-    if not fast: b5, n5 = selftest_wp5(); bad += b5; not_run += n5
-    bad += selftest_wp3()
-    bad += selftest_v131()
-    bad += selftest_v133()
-    b6, n6 = selftest_wp6(); bad += b6; not_run += n6
-    if not fast: b12, n12 = selftest_v120(); bad += b12; not_run += n12
-    if not fast: b135, n135 = selftest_v135(); bad += b135; not_run += n135
-    bad += selftest_l8()
-    bad += selftest_gate()
-    bad += selftest_standalone()
-    print('selftest ' + ('--fast ' if fast else '') + ('PASS' if not bad else 'FAIL') + (f' (NOT RUN: {not_run})' if not_run else '') + ('; BỎ QUA khối chậm: '+'v090, v100, wp4, wp5, v120, v135'+' (chạy `selftest` đầy đủ trước khi bump version)' if fast else ''))
+        print('regression on shipped fixtures (demo, TS500 R2, VDL542T 0.8.2): NOT RUN (fixtures/ not in this package)', flush=True); not_run += 1
+    return bad, not_run
+
+def cmd_selftest(a=()):
+    """gmk.py selftest [--fast] [--list] [--only s1,s2,...] [l8|wp2]"""
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(line_buffering=True)
+    if hasattr(sys.stderr, 'reconfigure'):
+        sys.stderr.reconfigure(line_buffering=True)
+    args = list(a)
+    fx = os.path.join(os.path.dirname(KIT), 'fixtures')
+    SLOW = {'v090', 'v100', 'wp4', 'wp5', 'v120', 'v135'}
+    SUITES = [
+        ('ac', _selftest_ac),
+        ('fixtures', _selftest_fixtures),
+        ('v041', lambda: (selftest_v041(fx), 0)),
+        ('v042', lambda: (selftest_v042(), 0)),
+        ('v060', selftest_v060),
+        ('v070', selftest_v070),
+        ('v080', lambda: (selftest_v080(), 0)),
+        ('v090', selftest_v090),
+        ('v100', selftest_v100),
+        ('v101', lambda: (selftest_v101(), 0)),
+        ('v102', lambda: (selftest_v102(), 0)),
+        ('wp1', lambda: (selftest_wp1(), 0)),
+        ('wp2', lambda: (selftest_wp2(), 0)),
+        ('wp4', selftest_wp4),
+        ('wp5', selftest_wp5),
+        ('wp3', lambda: (selftest_wp3(), 0)),
+        ('v131', lambda: (selftest_v131(), 0)),
+        ('v133', lambda: (selftest_v133(), 0)),
+        ('wp6', selftest_wp6),
+        ('v120', selftest_v120),
+        ('v135', selftest_v135),
+        ('l8', lambda: (selftest_l8(), 0)),
+        ('gate', lambda: (selftest_gate(), 0)),
+        ('standalone', lambda: (selftest_standalone(), 0)),
+    ]
+    suite_map = dict(SUITES)
+    if '--list' in args:
+        for name, _ in SUITES:
+            tag = 'slow' if name in SLOW else 'fast'
+            print(f'{name}	{tag}', flush=True)
+        return
+    if args and args[0] in ('l8', 'wp2') and len(args) == 1:
+        b, _ = suite_map[args[0]]()
+        print(f'selftest {args[0]} ' + ('PASS' if not b else 'FAIL'), flush=True)
+        sys.exit(1 if b else 0)
+    fast = '--fast' in args
+    only = None
+    if '--only' in args:
+        oi = args.index('--only')
+        if oi + 1 >= len(args):
+            print('FAIL --only requires comma-separated suite names (see --list)', file=sys.stderr)
+            sys.exit(2)
+        only = [s.strip() for s in args[oi + 1].split(',') if s.strip()]
+        del args[oi:oi + 2]
+        unknown = [s for s in only if s not in suite_map]
+        if unknown:
+            print(f'FAIL unknown selftest suite(s): {", ".join(unknown)} (valid: {", ".join(suite_map)})', file=sys.stderr)
+            sys.exit(2)
+    rest = [x for x in args if x not in ('--fast',)]
+    if rest:
+        print(f'FAIL unknown selftest arguments: {" ".join(rest)}', file=sys.stderr)
+        sys.exit(2)
+    selected = [(n, suite_map[n]) for n in only] if only is not None else [
+        (n, fn) for n, fn in SUITES if not (fast and n in SLOW)
+    ]
+    bad = 0; not_run = 0
+    for name, fn in selected:
+        print(f'--- selftest [{name}] ---', flush=True)
+        b, nr = fn()
+        bad += b; not_run += nr
+        sys.stdout.flush()
+    mode_lbl = ('--only ' + ','.join(only) + ' ') if only is not None else ('--fast ' if fast else '')
+    print('selftest ' + mode_lbl + ('PASS' if not bad else 'FAIL')
+          + (f' (NOT RUN: {not_run})' if not_run else '')
+          + ('; BỎ QUA khối chậm: v090, v100, wp4, wp5, v120, v135 (chạy `selftest` đầy đủ trước khi bump version)' if (fast and only is None) else ''),
+          flush=True)
     sys.exit(1 if (bad or not_run) else 0)

@@ -73,9 +73,14 @@ if(VDL_BUILD_PLUGIN)
     if(CMAKE_CROSSCOMPILING)
         set(vst3Manifest FALSE)
     endif()
+    if(APPLE)
+        set(VDL_PLUGIN_FORMATS VST3 AU)
+    else()
+        set(VDL_PLUGIN_FORMATS VST3)
+    endif()
     juce_add_plugin(VDLVStripX COMPANY_NAME "V Doan Audio" BUNDLE_ID "audio.vdoan.vstripx"
         PLUGIN_MANUFACTURER_CODE Vdan PLUGIN_CODE VsX1 PRODUCT_NAME "V-STRIP X"
-        FORMATS VST3 IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE
+        FORMATS ${VDL_PLUGIN_FORMATS} IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE
         VST3_CATEGORIES Fx Dynamics COPY_PLUGIN_AFTER_BUILD FALSE VST3_AUTO_MANIFEST ${vst3Manifest})
     juce_generate_juce_header(VDLVStripX)
     target_sources(VDLVStripX PRIVATE source/PluginProcessor.cpp source/PluginEditor.cpp)

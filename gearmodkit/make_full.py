@@ -11,6 +11,13 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 
+EXCLUDE_EXACT = {
+    "STATE.md",
+    "AUDIT_HANDOFF.md",
+    "docs/AGENT_ERRORS.md",
+    "docs/AUDIT_HANDOFF.md",
+}
+
 EXCLUDE_PREFIXES = (
     "dist/",
     ".git/",
@@ -26,6 +33,8 @@ ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 
 
 def should_include(rel: str) -> bool:
+    if rel in EXCLUDE_EXACT:
+        return False
     if any(rel.startswith(p) for p in EXCLUDE_PREFIXES):
         return False
     parts = rel.split("/")
@@ -47,7 +56,7 @@ def _sha_file(path: Path) -> str:
 
 def validate_full(ver: str) -> list[str]:
     errs: list[str] = []
-    for rel in ("README.md", "SKILL.md", "STATE.md", "kit/AGENTS.md", "docs/HANDOFF.md"):
+    for rel in ("README.md", "SKILL.md", "kit/AGENTS.md", "docs/HANDOFF.md"):
         p = ROOT / rel
         if p.is_file():
             head = p.read_text(encoding="utf-8", errors="replace")[:500]

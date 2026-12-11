@@ -3,13 +3,14 @@ Evaluates netlist (ac / dk op / dk thd / dk gr) against sourced public bench tar
 with mandatory `holdout` rows and netlist/targets/DSP sha stamping."""
 import shlex, json, math, os, re, sys
 from gmk.core import (
+    json_schema_v1, usage_exit,
     HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, sha,
 )
 from gmk.ac import elaborate, reach, solve
 from gmk.dkcmd import dk_setup, dk_sweep, per_auto, thd_pct
 from gmk.spice import fixtures, gr_measure
 
-METRICS = {'thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms', 'fr_db', 'tp_v'}
+METRICS = {'thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms', 'fr_db', 'tp_v', 'wav_null_db', 'wav_fr_db'}
 ROLES = {'fit', 'holdout'}
 GRADES = {'capture', 'ap_bench', 'service_manual', 'forum', 'spec_ceiling'}
 
@@ -81,6 +82,8 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
                     errs.append(f'{tid}: non-finite in_dbu {in_s!r}')
             except ValueError:
                 errs.append(f'{tid}: non-numeric in_dbu {in_s!r}')
+        if metric in ('wav_null_db', 'wav_fr_db') and grade != 'capture':
+            errs.append(f'{tid}: metric {metric} requires grade=capture (got {grade!r})')
         if metric in ('thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms') and in_dbu is None:
             errs.append(f'{tid}: metric {metric} requires numeric in_dbu')
         cond_d = _parse_cond(cond_s)
@@ -146,6 +149,16 @@ def _tol_check(metric, meas, target, tol_raw):
         diff = meas - target
         return abs(diff) <= t_num, f'{diff:+.2f} ms', f'±{t_num:g} ms', ''
 
+    if metric == 'wav_null_db':
+        lim = target + (t_num or 0.0)
+        ok = meas <= lim
+        return ok, f'{meas - target:+.2f} dB', f'<= {lim:g} dB', ''
+
+    if metric == 'wav_fr_db':
+        lim = target + (t_num or 0.0)
+        ok = meas <= lim
+        return ok, f'{meas - target:+.3f} dB', f'<= {lim:g} dB', ''
+
     # tp_v
     tol = (abs(target) * t_num / 100.0) if is_pct else (max(0.1, 0.05 * abs(target)) if t_num is None else t_num)
     diff = meas - target
@@ -190,6 +203,7 @@ def evaluate_anchor(net, targets_path, opt):
     ac_cache = {}
     op_cache = {}
     gr_cache = {}
+    wav_cache = {}
     thd_groups = {}
     row_meta = {}
 
@@ -229,7 +243,7 @@ def evaluate_anchor(net, targets_path, opt):
             '--models': base_models, '--load': ld, '--in': ni, '--out': no,
             '--f': str(f_hz), '--per': 'auto', '--ana': '10', '--ppc': 'auto',
             '--rs': str(rs), '--core': core, '--at': no if at_mode == 'out' else '',
-            '--linearize': '', '--fit': '',
+            '--linearize': '', '--fit': opt.get('--fit', ''),
         }
         S = dk_setup(net, dk_opt)
         per = per_auto(f_hz, 'auto')
@@ -246,7 +260,9 @@ def evaluate_anchor(net, targets_path, opt):
 
     results = []
     gnd_set = set(base_gnd.split(','))
-    fx = fixtures([p for p in base_map.split(',') if p])[0] if base_map else {}
+    fx = dict(fixtures([p for p in base_map.split(',') if p])[0]) if base_map else {}
+    for kv in [x for x in opt.get('--fit', '').split(',') if x]:
+        k_, _, v_ = kv.partition('='); fx[k_] = float(v_)
 
     for r in rows:
         c = r['cond']
@@ -311,7 +327,7 @@ def evaluate_anchor(net, targets_path, opt):
                     '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
                     '--models': base_models, '--load': ld, '--in': ni, '--out': no,
                     '--f': '1000', '--ppc': 'auto', '--rs': str(rs), '--core': core,
-                    '--linearize': '', '--fit': '',
+                    '--linearize': '', '--fit': opt.get('--fit', ''),
                 }
                 S = dk_setup(net, dk_opt)
                 x, ok_dc = S['model'].dc()
@@ -327,6 +343,59 @@ def evaluate_anchor(net, targets_path, opt):
                 continue
             else:
                 meas = float(x[S['m']['nodes'][node]])
+        elif m in ('wav_null_db', 'wav_fr_db'):
+            if not ni or not no:
+                errs.append(f'{r["id"]}: {m} needs --in and --out')
+                continue
+            in_w = c.get('in_wav', '')
+            out_w = c.get('out_wav', '')
+            if not in_w or not out_w:
+                errs.append(f'{r["id"]}: {m} requires cond in_wav=<path>;out_wav=<path>')
+                continue
+            in_wp = in_w if os.path.isfile(in_w) else os.path.join(root, in_w)
+            out_wp = out_w if os.path.isfile(out_w) else os.path.join(root, out_w)
+            if not os.path.isfile(in_wp) or not os.path.isfile(out_wp):
+                errs.append(f'{r["id"]}: missing capture wav ({in_w} / {out_w})')
+                continue
+            vfs = float(c.get('vfs', '1.0'))
+            wk = (b, s, cl, ni, no, ld, rs, core, os.path.abspath(in_wp), os.path.abspath(out_wp), vfs, opt.get('--fit', ''))
+            if wk not in wav_cache:
+                import numpy as np
+                from scipy.io import wavfile
+                from gmk.ear import wav as _ear_wav, align as _ear_align, shift as _ear_shift
+                fs_in, x_in = _ear_wav(in_wp)
+                fs_out, y_ref = _ear_wav(out_wp)
+                if fs_in != fs_out:
+                    errs.append(f'{r["id"]}: in_wav fs {fs_in} != out_wav fs {fs_out}')
+                    continue
+                dk_opt = {
+                    '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
+                    '--models': base_models, '--load': ld, '--in': ni, '--out': no,
+                    '--f': '1000', '--ppc': 'auto', '--rs': str(rs), '--core': core,
+                    '--linearize': '', '--fit': opt.get('--fit', ''),
+                }
+                S = dk_setup(net, dk_opt)
+                S['model'].set_fs(float(fs_in))
+                y_dut = S['model'].run(np.asarray(x_in, dtype=np.float64) * vfs) / vfs
+                n_min = min(len(y_dut), len(y_ref))
+                a_ref = np.asarray(y_ref[:n_min], dtype=np.float64)
+                b_dut = np.asarray(y_dut[:n_min], dtype=np.float64)
+                lag, gain = _ear_align(a_ref, b_dut)
+                a_al, b_al = _ear_shift(a_ref, b_dut, lag, gain)
+                a_al = a_al - np.mean(a_al); b_al = b_al - np.mean(b_al)
+                rms_a = max(float(np.sqrt(np.mean(a_al ** 2))), 1e-30)
+                rms_e = max(float(np.sqrt(np.mean((b_al - a_al) ** 2))), 1e-30)
+                null_db = 20.0 * math.log10(rms_e / rms_a)
+                win = np.hanning(len(a_al))
+                Fa = np.abs(np.fft.rfft(a_al * win))
+                Fb = np.abs(np.fft.rfft(b_al * win))
+                fb = np.fft.rfftfreq(len(a_al), 1.0 / fs_in)
+                pk = max(float(np.max(Fa)), 1e-30)
+                msk = (fb >= 20.0) & (fb <= 20000.0) & (Fa >= pk * 1e-3)
+                fr_dev = float(np.max(np.abs(20.0 * np.log10(np.maximum(Fb[msk], 1e-30) / np.maximum(Fa[msk], 1e-30))))) if np.any(msk) else 0.0
+                wav_cache[wk] = (null_db, fr_dev)
+            null_db, fr_dev = wav_cache[wk]
+            meas = null_db if m == 'wav_null_db' else fr_dev
         else:
             # gr_db / tau_atk_ms / tau_rel_ms
             if not ni or not no:
@@ -346,7 +415,7 @@ def evaluate_anchor(net, targets_path, opt):
                     '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
                     '--models': base_models, '--load': ld, '--in': ni, '--out': no,
                     '--f': str(f_hz), '--ppc': str(ppc), '--rs': str(rs), '--core': core,
-                    '--linearize': '', '--fit': '',
+                    '--linearize': '', '--fit': opt.get('--fit', ''),
                 }
                 S = dk_setup(net, dk_opt)
                 n_pre, n_atk, n_rel = int(round(t_pre * f_hz)) * ppc, int(round(t_atk * f_hz)) * ppc, int(round(t_rel * f_hz)) * ppc
@@ -405,7 +474,93 @@ def _resolve_root_defaults(opt):
         opt['--map'] = os.path.join(root, cfg['map'][0])
 
 
+
+def _cmd_anchor_fit_physical(a):
+    """gmk.py anchor fit-physical <net> --targets targets.tsv --bounds K=lo:hi[,K2=lo2:hi2] [--root DIR]
+                 [--board B] [--models L] [--map M] [--set S] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]]
+                 [--load L] [--rs 0] [--core on|off] [--maxiter 30] [--json]
+    Bounded physical parameter fit strictly on role=fit rows, with mandatory role=holdout verification."""
+    import numpy as np
+    from scipy.optimize import minimize
+    a = list(a)
+    json_out = '--json' in a
+    a = [x for x in a if x != '--json']
+    opt = {
+        '--targets': None, '--bounds': None, '--root': '.', '--board': None, '--models': None, '--map': '',
+        '--set': '', '--close': '', '--gnd': '0V,GND', '--in': None, '--out': None,
+        '--load': '', '--rs': '0', '--core': 'on', '--maxiter': '30', '--fit': '',
+    }
+    for k in opt:
+        if k in a:
+            i = a.index(k)
+            if i + 1 >= len(a): usage_exit(_cmd_anchor_fit_physical.__doc__)
+            opt[k] = a[i + 1]; del a[i:i + 2]
+    if len(a) != 1 or not opt['--targets'] or not opt['--bounds']:
+        usage_exit(_cmd_anchor_fit_physical.__doc__)
+    net = a[0]
+    if not os.path.isfile(net):
+        cand = os.path.join(opt['--root'], net)
+        if os.path.isfile(cand): net = cand
+        else: sys.exit(f'FAIL netlist not found: {net}')
+    tpath = opt['--targets']
+    if not os.path.isfile(tpath):
+        cand = os.path.join(opt['--root'], tpath)
+        if os.path.isfile(cand): tpath = cand
+    _resolve_root_defaults(opt)
+    bounds = []
+    for tok in opt['--bounds'].split(','):
+        tok = tok.strip()
+        if not tok: continue
+        if '=' not in tok or ':' not in tok:
+            usage_exit(_cmd_anchor_fit_physical.__doc__)
+        k_, rng = tok.split('=', 1)
+        lo_s, hi_s = rng.split(':', 1)
+        lo_v, hi_v = float(lo_s), float(hi_s)
+        if not (math.isfinite(lo_v) and math.isfinite(hi_v) and lo_v < hi_v):
+            sys.exit(f'FAIL invalid bound for {k_}: {lo_v}..{hi_v}')
+        bounds.append((k_.strip(), lo_v, hi_v))
+    if not bounds:
+        usage_exit(_cmd_anchor_fit_physical.__doc__)
+
+    def _score(vec):
+        clamped = [min(max(float(v), lo), hi) for v, (_, lo, hi) in zip(vec, bounds)]
+        o2 = dict(opt)
+        o2['--fit'] = ','.join(f'{k}={v:.8g}' for (k, _, _), v in zip(bounds, clamped))
+        res = evaluate_anchor(net, tpath, o2)
+        if res['errors']:
+            return 1e9
+        fit_rows = [r for r in res['results'] if r['role'] == 'fit']
+        if not fit_rows:
+            return 1e9
+        loss = 0.0
+        for r in fit_rows:
+            err = r['measured'] - r['target']
+            scale = max(abs(r['target']), 1.0)
+            loss += (err / scale) ** 2
+        return float(loss)
+
+    x0 = np.array([0.5 * (lo + hi) for _, lo, hi in bounds], dtype=np.float64)
+    res_opt = minimize(_score, x0, method='Nelder-Mead',
+                       options={'maxiter': int(opt['--maxiter']), 'xatol': 1e-4, 'fatol': 1e-6})
+    best_vals = [min(max(float(v), lo), hi) for v, (_, lo, hi) in zip(res_opt.x, bounds)]
+    opt['--fit'] = ','.join(f'{k}={v:.8g}' for (k, _, _), v in zip(bounds, best_vals))
+    final = evaluate_anchor(net, tpath, opt)
+    fitted = {k: round(v, 8) for (k, _, _), v in zip(bounds, best_vals)}
+    at_bound = [k for (k, lo, hi), v in zip(bounds, best_vals) if abs(v - lo) <= 1e-6 * (hi - lo) or abs(v - hi) <= 1e-6 * (hi - lo)]
+    ok_all = bool(final.get('ok'))
+    if json_out:
+        print(json.dumps(json_schema_v1('anchor fit-physical', ok_all, exit_code=(0 if ok_all else 1),
+                                        fitted=fitted, at_bound=at_bound, **final), ensure_ascii=False))
+        sys.exit(0 if ok_all else 1)
+    print(f'anchor fit-physical: fitted={fitted}' + (f' (at_bound={at_bound})' if at_bound else ''))
+    for x in final.get('results', []):
+        print(f'  {"PASS" if x["pass"] else "FAIL"} [{x["role"]:7s}] {x["id"]} {x["metric"]} meas={x["measured"]:.4g} target={x["target"]:.4g} ({x["delta"]})')
+    print(f'=> {"PASS" if ok_all else "FAIL"} (fit={final.get("fit_count",0)}, holdout={final.get("holdout_count",0)})')
+    sys.exit(0 if ok_all else 1)
+
 def cmd_anchor(a):
+    if a and a[0] == 'fit-physical':
+        return _cmd_anchor_fit_physical(a[1:])
     """gmk.py anchor <net> --targets targets.tsv [--root DIR] [--board B] [--models L] [--map M]
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
                  [--save evidence/anchor_main.txt] [--json]
@@ -424,11 +579,11 @@ def cmd_anchor(a):
         if k in a:
             i = a.index(k)
             if i + 1 >= len(a):
-                sys.exit(cmd_anchor.__doc__)
+                usage_exit(cmd_anchor.__doc__)
             opt[k] = a[i + 1]
             del a[i:i + 2]
     if len(a) != 1 or not opt['--targets']:
-        sys.exit(cmd_anchor.__doc__)
+        usage_exit(cmd_anchor.__doc__)
     net = a[0]
     if not os.path.isfile(net):
         cand = os.path.join(opt['--root'], net)
@@ -457,7 +612,7 @@ def cmd_anchor(a):
     ]
 
     if json_out:
-        out_obj = dict(res, netlist=net, netlist_sha=net_sha, targets=tpath, targets_sha=tgt_sha)
+        out_obj = json_schema_v1('anchor', bool(res.get('ok')), exit_code=(0 if res.get('ok') else 1), **dict(res, netlist=net, netlist_sha=net_sha, targets=tpath, targets_sha=tgt_sha))
         txt_j = json.dumps(out_obj, ensure_ascii=False)
         if opt['--save']:
             os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)

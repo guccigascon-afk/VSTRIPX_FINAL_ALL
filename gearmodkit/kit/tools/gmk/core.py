@@ -10,6 +10,27 @@ EXIT_FAIL = 1
 EXIT_ACCEPT_PENDING = 2
 EXIT_TOOL_ERROR = 3
 
+def usage_exit(msg=None, rc=2):
+    """Exit non-zero (default rc=2) with a usage/error message on stderr (never rc=0 on missing args)."""
+    txt = (msg or 'FAIL missing or invalid arguments').strip()
+    print(txt, file=sys.stderr)
+    sys.exit(rc)
+
+def json_schema_v1(command, passed, *, status=None, exit_code=None, **extra):
+    """Build a standardized English JSON schema v1 payload (`pass` first for backward compatibility)."""
+    ok = bool(passed)
+    out = {
+        'pass': ok,
+        'schema_version': 1,
+        'tool': 'gmk',
+        'version': VERSION,
+        'command': command,
+        'status': status if status is not None else ('PASS' if ok else 'FAIL'),
+        'exit_code': int(exit_code) if exit_code is not None else (EXIT_PASS if ok else EXIT_FAIL),
+    }
+    out.update(extra)
+    return out
+
 _CLI_TIMEOUT = None
 
 def set_cli_timeout(val):

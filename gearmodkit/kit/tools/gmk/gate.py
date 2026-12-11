@@ -1,6 +1,7 @@
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shutil, subprocess, sys
-from gmk.core import (CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, EXIT_TOOL_ERROR,
+from gmk.core import (
+    json_schema_v1, usage_exit,CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, EXIT_TOOL_ERROR,
                       curve_evidence_err, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger,
                       gate_cfg, last_block, load_manifest, net_rows, parse_dsp_stamp, run_cmd, section, sha)
 from gmk.anchor import parse_targets
@@ -544,7 +545,7 @@ def cmd_lock(a):
     a = list(a)
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1: sys.exit(__doc__)
+    if len(a) != 1: usage_exit('usage: gmk.py lock <net> [--name R3] [--root DIR] [--decisions FILE]')
     root = opt['--root']; net = os.path.relpath(os.path.join(root, a[0]), root) if not os.path.isabs(a[0]) else a[0]
     netp = os.path.join(root, net)
     dec, err = find_ledger(root, opt['--decisions'])
@@ -614,9 +615,9 @@ def finish(out, bad, todo, accept_pending=0):
     n_acc = sum(1 for l in out if l.startswith('ACCEPT'))
     if JSON_OUT:
         import json
-        print(json.dumps({'version': VERSION, 'pass': rc == EXIT_PASS, 'status': status, 'exit_code': rc,
-                          'fails': bad, 'accept_total': n_acc, 'accept_pending': accept_pending,
-                          'todo': todo, 'lines': out}, ensure_ascii=False))
+        print(json.dumps(json_schema_v1('check', rc == EXIT_PASS, status=status, exit_code=rc,
+                                        fails=bad, accept_total=n_acc, accept_pending=accept_pending,
+                                        todo=todo, lines=out), ensure_ascii=False))
         sys.exit(rc)
     print(f'== gmk {VERSION} check')
     if todo: print('CHƯA LÀM / KHÁC YÊU CẦU:\n  ' + '\n  '.join(todo))
@@ -645,7 +646,7 @@ def cmd_init(a):
     opt = {'--name': None, '--code': None}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or a[0].startswith('-'): sys.exit(cmd_init.__doc__)   # `init --help` used to create a directory named --help
+    if len(a) != 1 or a[0].startswith('-'): usage_exit(cmd_init.__doc__)   # `init --help` used to create a directory named --help
     dest = os.path.abspath(a[0])
     for sub in ('netlist', 'sources', 'spice', 'results'):
         os.makedirs(os.path.join(dest, sub), exist_ok=True)
@@ -683,3 +684,59 @@ def cmd_init(a):
                 txt = re.sub(r'set\(VDL_PLUGIN_CODE "[^"]+"', f'set(VDL_PLUGIN_CODE "{opt["--code"]}"', txt)
             open(cm, 'w', encoding='utf8').write(txt)
     print(f'initialized project -> {dest}' + (' (with VDL_COMP_DSP_Base -> dsp/)' if comp else ''))
+
+
+def cmd_manifest(a):
+    """gmk.py manifest [--check | --update] [--json]
+    Check or deterministically regenerate kit/MANIFEST SHA-256 entries."""
+    want_json = '--json' in a
+    do_update = '--update' in a
+    rest = [x for x in a if x not in ('--check', '--update', '--json')]
+    if rest:
+        usage_exit(cmd_manifest.__doc__)
+    man_p = os.path.join(KIT, 'MANIFEST')
+    if do_update:
+        entries = []
+        for root_d, dirs, files in os.walk(KIT):
+            dirs[:] = sorted(d for d in dirs if d not in ('__pycache__', '.pytest_cache', 'tests'))
+            for fn in sorted(files):
+                if fn in ('MANIFEST',) or fn.endswith(('.pyc', '.pyo')):
+                    continue
+                fp = os.path.join(root_d, fn)
+                rel = os.path.relpath(fp, KIT).replace(os.sep, '/')
+                if rel in ('VERSION',) or rel.startswith(('models/', 'templates/', 'tools/')):
+                    entries.append((rel, sha(fp)))
+        entries.sort(key=lambda kv: kv[0])
+        with open(man_p, 'w', encoding='utf-8', newline='\n') as f:
+            for rel, h in entries:
+                f.write(f'{rel} {h}\n')
+        if want_json:
+            import json
+            print(json.dumps(json_schema_v1('manifest', True, action='update', count=len(entries), path=man_p)))
+        else:
+            print(f'manifest updated: {len(entries)} entries -> {man_p}')
+        return
+    if not os.path.isfile(man_p):
+        if want_json:
+            import json
+            print(json.dumps(json_schema_v1('manifest', False, action='check', missing=['MANIFEST'])))
+        else:
+            print('FAIL kit/MANIFEST missing', file=sys.stderr)
+        sys.exit(EXIT_FAIL)
+    diff = []
+    count = 0
+    for l in open(man_p, encoding='utf-8'):
+        if not l.strip():
+            continue
+        p, h = l.split()
+        count += 1
+        fp = os.path.join(KIT, p)
+        if not os.path.exists(fp) or sha(fp) != h:
+            diff.append(p)
+    ok = not diff
+    if want_json:
+        import json
+        print(json.dumps(json_schema_v1('manifest', ok, action='check', count=count, changed=diff)))
+    else:
+        print(f'manifest check: {"PASS" if ok else "FAIL"} ({count} entries' + (f', changed: {", ".join(diff)}' if diff else '') + ')')
+    sys.exit(EXIT_PASS if ok else EXIT_FAIL)
