@@ -17,6 +17,8 @@ EXCLUDE_EXACT = {
     "CLAUDE.md",
     "docs/USER_PROMPTS.md",
     "docs/AGENT_ERRORS.md",
+    "AUDIT_HANDOFF.md",
+    "docs/AUDIT_HANDOFF.md",
     "docs/AUDIT_BRIEF.md",
     "make_slim.py",
     "make_full.py",

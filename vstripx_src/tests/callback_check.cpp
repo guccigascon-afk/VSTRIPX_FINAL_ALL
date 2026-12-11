@@ -54,6 +54,8 @@ int main(int argc, char**) {
                         audio.setSample(c, i, 0.25f * std::sin(0.1f * static_cast<float>(i + b * 257 + c)));
                 if (b == 20) parameter(p, "scFilter")->setValueNotifyingHost(0.0f);
                 if (b == 30) parameter(p, "timing")->setValueNotifyingHost(0.0f);
+                if (b == 35) parameter(p, "quality")->setValue(0.0f); // H1: RT quality automation (Live) must do 0 allocs // H1: quality automation must not call setLatencySamples on RT thread
+                if (b == 40) parameter(p, "quality")->setValue(0.5f); // H1: back to HQ with 0 allocs
                 if (b == 45) p.reset();   // F16(a): VsxProcessor::reset() MUST do 0 heap allocations
                 if (b % 5 == 0) p.processBlockBypassed(audio, midi);
                 else p.processBlock(audio, midi);
@@ -95,6 +97,88 @@ int main(int argc, char**) {
         for (int i = 0; i < 128; ++i)
             if (wide.getSample(2, i) != 0.0f || !std::isfinite(narrow.getSample(0, i))) return 13;
     }
+    // Phase 3: stateVersion=2 (r5) -> stateVersion=3 migration with defaults matching r5
+    {
+        juce::XmlElement v2("VSX_STATE");
+        v2.setAttribute("stateVersion", 2);
+        auto addP = [&](const char* id, double val) {
+            auto* el = v2.createNewChildElement("PARAM");
+            el->setAttribute("id", id);
+            el->setAttribute("value", val);
+        };
+        addP("gain", 3.5);
+        addP("compression", 45.0);
+        addP("timing", 0.0);
+        addP("scFilter", 1.0);
+        addP("drive", 6.5);
+        addP("output", -2.0);
+        addP("byMp573", 0.0); addP("byLa502", 0.0); addP("byMu524", 0.0); addP("byTs500", 0.0); addP("byDriver", 0.0);
+        addP("bypass", 0.0);
+        juce::MemoryBlock mb;
+        juce::AudioProcessor::copyXmlToBinary(v2, mb);
+
+        VsxProcessor mig;
+        // Dirty Phase 3 params first to prove v2 migration resets them to r5 defaults
+        parameter(mig, "mix")->setValueNotifyingHost(0.25f);
+        parameter(mig, "polarity")->setValueNotifyingHost(1.0f);
+        parameter(mig, "stereoLink")->setValueNotifyingHost(0.0f);
+        parameter(mig, "extSidechain")->setValueNotifyingHost(1.0f);
+        parameter(mig, "quality")->setValueNotifyingHost(1.0f); // Zero-Latency
+        mig.setStateInformation(mb.getData(), static_cast<int>(mb.getSize()));
+
+        auto valOf = [&](const char* id) {
+            auto* pr = parameter(mig, id);
+            return pr->convertFrom0to1(pr->getValue());
+        };
+        if (std::abs(valOf("gain") - 3.5f) > 1e-2f ||
+            std::abs(valOf("mix") - 100.0f) > 1e-2f ||
+            std::abs(valOf("polarity") - 0.0f) > 1e-2f ||
+            std::abs(valOf("stereoLink") - 1.0f) > 1e-2f ||
+            std::abs(valOf("extSidechain") - 0.0f) > 1e-2f ||
+            std::abs(valOf("quality") - 1.0f) > 1e-2f ||
+            mig.getLatencySamples() != vtrc::kLatency) {
+            std::printf("FAIL v2->v3 state migration mismatch\n");
+            return 14;
+        }
+        // Verify A/B toggle & Live/HQ PDC stability (76 -> 76) vs Zero-Latency (0) via deferred AsyncUpdater
+        parameter(mig, "quality")->setValueNotifyingHost(0.0f); // Live
+        mig.flushPendingLatencyUpdate();
+        if (mig.getLatencySamples() != 76) return 15;
+        parameter(mig, "quality")->setValueNotifyingHost(0.5f); // HQ
+        mig.flushPendingLatencyUpdate();
+        if (mig.getLatencySamples() != 76) return 16;
+        parameter(mig, "quality")->setValueNotifyingHost(1.0f); // Zero-Latency
+        mig.flushPendingLatencyUpdate();
+        if (mig.getLatencySamples() != 0) return 17;
+        mig.copyAB();
+        mig.toggleAB();
+        if (!mig.isSlotB()) return 18;
+        mig.toggleAB();
+        if (mig.isSlotB()) return 19;
+    }
+
+    // Phase 3: Optional Sidechain bus enabled + processBlock 0 heap allocs + isNonRealtime() -> HQ
+    {
+        VsxProcessor scProc;
+        auto scLay = scProc.getBusesLayout();
+        scLay.inputBuses.set(0, juce::AudioChannelSet::stereo());
+        scLay.outputBuses.set(0, juce::AudioChannelSet::stereo());
+        scLay.inputBuses.set(1, juce::AudioChannelSet::stereo());
+        if (!scProc.setBusesLayout(scLay)) return 20;
+        scProc.setNonRealtime(true);
+        scProc.prepareToPlay(48000.0, 128);
+        if (scProc.getLatencySamples() != 76) return 21;
+        juce::AudioBuffer<float> scBuf(4, 128);
+        scBuf.clear();
+        for (int i = 0; i < 128; ++i) scBuf.setSample(2, i, 0.5f * std::sin(0.1f * static_cast<float>(i)));
+        parameter(scProc, "extSidechain")->setValueNotifyingHost(1.0f);
+        parameter(scProc, "compression")->setValueNotifyingHost(1.0f);
+        armed = true;
+        scProc.processBlock(scBuf, midi);
+        armed = false;
+        if (allocations || frees) return 22;
+    }
+
     std::printf("PASS callback, state, defaults, reset alloc=0, ch-clamp, bypass %d-sample PDC, alloc %lu / free %lu\n",
                 latency, allocations, frees);
     return 0;

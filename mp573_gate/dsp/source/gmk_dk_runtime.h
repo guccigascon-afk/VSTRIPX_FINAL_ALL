@@ -38,6 +38,9 @@
 #include <immintrin.h>
 #define GMK_X64_AVX2 1
 #define GMK_AVX2_FN __attribute__((target("avx2,fma")))
+#elif defined(__aarch64__) || defined(_M_ARM64)
+#include <arm_neon.h>
+#define GMK_ARM64_NEON 1
 #endif
 
 namespace gmkdk {
@@ -56,6 +59,8 @@ struct Config {
     std::vector<Trip> bu, bdc, d;                                   // c = 0
     std::vector<Dev> dev; std::vector<Pot> pots; int npotgroups;
     std::vector<double> pot0;                                       // pot group positions of this config (`--set`), 0..1
+    std::vector<Config> stages = {};                                // optional partitioned sub-stages (empty = monolithic)
+    double dcOutSubtract = 0.0;                                     // optional DC offset removed at stage output
 };
 
 constexpr double VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
@@ -139,14 +144,94 @@ GMK_AVX2_FN inline void gemvAvx2(const double* A, int rows, int cols, const doub
 }
 #endif
 
+#ifdef GMK_ARM64_NEON
+inline void gemvNeon(const double* A, int rows, int cols, const double* x, double* y) noexcept {
+    const int c4 = cols & ~3, c2 = cols & ~1;
+    int i = 0;
+    for (; i + 4 <= rows; i += 4) {
+        const double* a0 = A + (size_t)i * cols; const double* a1 = a0 + cols;
+        const double* a2 = a1 + cols; const double* a3 = a2 + cols;
+        float64x2_t s00 = vdupq_n_f64(0.0), s01 = s00, s10 = s00, s11 = s00;
+        float64x2_t s20 = s00, s21 = s00, s30 = s00, s31 = s00;
+        int j = 0;
+        for (; j < c4; j += 4) {
+            const float64x2_t xa = vld1q_f64(x + j), xb = vld1q_f64(x + j + 2);
+            s00 = vfmaq_f64(s00, vld1q_f64(a0 + j), xa); s01 = vfmaq_f64(s01, vld1q_f64(a0 + j + 2), xb);
+            s10 = vfmaq_f64(s10, vld1q_f64(a1 + j), xa); s11 = vfmaq_f64(s11, vld1q_f64(a1 + j + 2), xb);
+            s20 = vfmaq_f64(s20, vld1q_f64(a2 + j), xa); s21 = vfmaq_f64(s21, vld1q_f64(a2 + j + 2), xb);
+            s30 = vfmaq_f64(s30, vld1q_f64(a3 + j), xa); s31 = vfmaq_f64(s31, vld1q_f64(a3 + j + 2), xb);
+        }
+        if (j < c2) {
+            const float64x2_t xa = vld1q_f64(x + j);
+            s00 = vfmaq_f64(s00, vld1q_f64(a0 + j), xa); s10 = vfmaq_f64(s10, vld1q_f64(a1 + j), xa);
+            s20 = vfmaq_f64(s20, vld1q_f64(a2 + j), xa); s30 = vfmaq_f64(s30, vld1q_f64(a3 + j), xa);
+            j += 2;
+        }
+        double t0 = vaddvq_f64(vaddq_f64(s00, s01)), t1 = vaddvq_f64(vaddq_f64(s10, s11));
+        double t2 = vaddvq_f64(vaddq_f64(s20, s21)), t3 = vaddvq_f64(vaddq_f64(s30, s31));
+        for (; j < cols; ++j) {
+            const double xj = x[j];
+            t0 += a0[j] * xj; t1 += a1[j] * xj; t2 += a2[j] * xj; t3 += a3[j] * xj;
+        }
+        y[i] = t0; y[i + 1] = t1; y[i + 2] = t2; y[i + 3] = t3;
+    }
+    for (; i < rows; ++i) {
+        const double* a = A + (size_t)i * cols;
+        float64x2_t s = vdupq_n_f64(0.0); int j = 0;
+        for (; j < c2; j += 2) s = vfmaq_f64(s, vld1q_f64(a + j), vld1q_f64(x + j));
+        double acc = vaddvq_f64(s);
+        for (; j < cols; ++j) acc += a[j] * x[j];
+        y[i] = acc;
+    }
+}
+#endif
+
 inline void gemv(const double* A, int rows, int cols, const double* x, double* y, bool useAvx2) noexcept {
 #ifdef GMK_X64_AVX2
     if (useAvx2) { gemvAvx2(A, rows, cols, x, y); return; }
+#elif defined(GMK_ARM64_NEON)
+    (void)useAvx2;
+    gemvNeon(A, rows, cols, x, y);
+    return;
 #else
     (void)useAvx2;
 #endif
     for (int i = 0; i < rows; ++i) y[i] = dot(A + (size_t)i * cols, x, cols);
 }
+
+// RT-safe second-order section (Direct Form II Transposed) cascade for LTI partitioned stages.
+struct BiquadSec { double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0; };
+
+class BiquadCascade {
+public:
+    void prepare(const std::vector<BiquadSec>& sections, double g = 1.0) {
+        secs = sections;
+        gain = g;
+        z1.assign(secs.size(), 0.0);
+        z2.assign(secs.size(), 0.0);
+    }
+    void reset() noexcept {
+        std::fill(z1.begin(), z1.end(), 0.0);
+        std::fill(z2.begin(), z2.end(), 0.0);
+    }
+    double processSample(double x) noexcept {
+        double y = x * gain;
+        const size_t n = secs.size();
+        for (size_t i = 0; i < n; ++i) {
+            const auto& s = secs[i];
+            const double out = s.b0 * y + z1[i];
+            z1[i] = s.b1 * y - s.a1 * out + z2[i];
+            z2[i] = s.b2 * y - s.a2 * out;
+            y = out;
+        }
+        return y;
+    }
+    bool empty() const noexcept { return secs.empty(); }
+private:
+    std::vector<BiquadSec> secs;
+    std::vector<double> z1, z2;
+    double gain = 1.0;
+};
 
 class Model {
 public:
@@ -165,7 +250,25 @@ public:
 
     void prepare(const Config& cfg, double sampleRate, const double* potx) {
         hasAvx2 = detectAvx2Fma();
-        c = &cfg; M = cfg.M; ns = cfg.ns; nv = cfg.nv; nr = 2 + ns + nv;
+        c = &cfg; fs = sampleRate; dcOutOff = cfg.dcOutSubtract;
+        if (!cfg.stages.empty()) {
+            hasChain = true;
+            M = cfg.M; ns = cfg.ns; nv = cfg.nv; nr = 0;
+            subStages.clear();
+            subStages.resize(cfg.stages.size());
+            bool ok = true;
+            for (size_t i = 0; i < cfg.stages.size(); ++i) {
+                const double* px = (cfg.stages[i].npotgroups > 0) ? potx : nullptr;
+                subStages[i].prepare(cfg.stages[i], sampleRate, px);
+                ok &= subStages[i].dcok;
+                dcCalls += subStages[i].dcCalls;
+            }
+            dcok = ok; dcStale = false;
+            fails = 0; maxit = 0; samples = 0; iters = 0;
+            return;
+        }
+        hasChain = false; subStages.clear();
+        M = cfg.M; ns = cfg.ns; nv = cfg.nv; nr = 2 + ns + nv;
         dev = cfg.dev;
         blk.assign(nv, 0); bsz.assign(nv, 1);                                 // Ji is block diagonal: 2x2 per BJT, 1x1 otherwise
         for (auto& d : dev) {
@@ -233,6 +336,7 @@ public:
 
     // Strictly real-time safe state reset: 0 heap allocations, 0 dc() / M x M LU calls.
     void resetStatesToDC() noexcept {
+        if (hasChain) { for (auto& st : subStages) st.resetStatesToDC(); return; }
         s = sdc;
         v = vdc;
         vprev = vdc;
@@ -247,6 +351,7 @@ public:
 
     // Off-thread only: full DC operating-point re-solve (e.g. after moving a DC bias pot during prepare).
     bool recomputeDC() {
+        if (hasChain) { bool ok = true; for (auto& st : subStages) { ok &= st.recomputeDC(); dcCalls += 1; } dcok = ok; dcStale = false; return ok; }
         dcok = dc();
         dcStale = false;
         return dcok;
@@ -255,6 +360,11 @@ public:
     // Pot change: uses SMW low-rank update (0 allocs, 0 full M x M LU) when an anchor covers potx.
     // Pass allowRebuild=false on the audio thread to forbid full M x M LU fallback.
     void setPots(const double* potx, bool allowRebuild = true) {
+        if (hasChain) {
+            for (auto& st : subStages) if (st.c && st.c->npotgroups > 0) st.setPots(potx, allowRebuild);
+            dcStale = true;
+            return;
+        }
         for (int g = 0; g < c->npotgroups; ++g) pot[g] = potx[g];
         bool ok = false;
         if (nAnchors > 0) {
@@ -279,6 +389,7 @@ public:
     }
 
     double gainAt(double f) {
+        if (hasChain) { double g = 1.0; for (auto& st : subStages) g *= st.gainAt(f); return g; }
         if (!gainAtReady) prepareGainAt();
         eval(vdc.data(), cur.data(), Ji.data());
         const int n = nv;
@@ -331,6 +442,19 @@ public:
     double processSample(double u) noexcept { return process(u); }
 
     double process(double u) noexcept {
+        if (hasChain) {
+            double x = u;
+            long f = 0, it = 0, stepIt = 0;
+            for (auto& st : subStages) {
+                const long it0 = st.iters;
+                x = st.process(x) - st.dcOutOff;
+                stepIt += (st.iters - it0);
+                f += st.fails;
+                it += st.iters;
+            }
+            fails = f; iters = it; if (stepIt > maxit) maxit = stepIt; ++samples;
+            return x;
+        }
         if (linReady) {
             for (int i = 0; i < ns; ++i) ds[i] = s[i] - sdc[i];
             gemv(Av.data(), nv, ns, ds.data(), gtmp.data(), hasAvx2);
@@ -398,6 +522,9 @@ private:
         double Du0 = 0, Ddc0 = 0;
     };
 
+    bool hasChain = false;
+    double dcOutOff = 0.0;
+    std::vector<Model> subStages;
     std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, dd, pot, eqr, eqc;
     std::vector<int> piv, blk, bsz;
     std::vector<double> vprev, vsave, vcrit, Jlu, sdc;
@@ -943,7 +1070,7 @@ private:
         for (int q = 0; q < nv; ++q) if (act[q]) idx[na++] = q;
         if (na == 0 || na >= nv) return false;
 
-        double va[kMaxActive], vnew[kMaxActive], dx[kMaxActive], F[kMaxActive];
+        double va[kMaxActive], dx[kMaxActive], F[kMaxActive];
         double J[kMaxActive * kMaxActive];
         for (int a = 0; a < na; ++a) {
             const int q = idx[a];
@@ -1005,10 +1132,32 @@ private:
                 double acc = F[i]; for (int j = i + 1; j < na; ++j) acc -= J[i * na + j] * F[j];
                 F[i] = acc / J[i * na + i];
             }
-            for (int a = 0; a < na; ++a) vnew[a] = va[a] - F[a];
-            for (int a = 0; a < na; ++a) vn[idx[a]] = vnew[a];
-            for (int a = 0; a < na; ++a) rfp[idx[a]] = va[a];
-            limit(vn.data(), rfp.data());
+            double stepMax = 0.0;
+            for (int a = 0; a < na; ++a) stepMax = std::max(stepMax, std::fabs(F[a]));
+            double alpha = 1.0;
+            for (int ls = 0; ls < 4; ++ls) {
+                for (int a = 0; a < na; ++a) { vn[idx[a]] = va[a] - alpha * F[a]; rfp[idx[a]] = va[a]; }
+                limit(vn.data(), rfp.data());
+                if (stepMax <= 0.05 || ls == 3) break;
+                eval(vn.data(), cur.data(), nullptr);
+                double rtry = 0.0;
+                bool okTry = true;
+                for (int a = 0; a < na; ++a) {
+                    const int q = idx[a];
+                    double lin_i = curDc[q];
+                    for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) lin_i += JiDc[q * nv + l] * (vn[l] - vdc[l]);
+                    dx[a] = cur[q] - lin_i;
+                }
+                for (int a = 0; a < na; ++a) {
+                    const int qa = idx[a];
+                    double acc = (vdc[qa] + dvLin[qa]) - vn[qa];
+                    for (int b = 0; b < na; ++b) acc -= Mschur[qa * nv + idx[b]] * dx[b];
+                    if (!std::isfinite(acc)) { okTry = false; break; }
+                    rtry = std::max(rtry, std::fabs(acc));
+                }
+                if (okTry && (rtry < rmax || rtry < 1e-8)) break;
+                alpha *= 0.5;
+            }
             double dmax = 0.0;
             for (int a = 0; a < na; ++a) {
                 const double nv_a = vn[idx[a]];
@@ -1016,7 +1165,7 @@ private:
                 dmax = std::max(dmax, std::fabs(nv_a - va[a]));
                 va[a] = nv_a;
             }
-            if (dmax < GMK_DK_NEWTON_TOL && rmax < 1e-7) { converged = true; break; }
+            if (dmax < GMK_DK_NEWTON_TOL && rmax < 1e-8) { converged = true; break; }
         }
         if (!converged) return false;
 
@@ -1171,7 +1320,7 @@ private:
             for (int q = 0; q < nv; ++q) { fin2 &= std::isfinite(vn[q]); dmax = std::max(dmax, std::fabs(vn[q] - v[q])); }
             if (!fin2) { ++samples; iters += it; ++fails; return false; }
             std::swap(v, vn);
-            if (dmax < tol && rmax < 1e-7) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
+            if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
             if (clamped || dmax > 0.25 * prev) luValid = false;
             prev = dmax;
         }
@@ -1220,6 +1369,68 @@ private:
         buildLinear();
         return ok;
     }
+};
+
+// RT-safe multi-stage chain combining optional LTI BiquadCascade and nonlinear DK Model stages.
+class StageChain {
+public:
+    int nv = 0, ns = 0;
+    long fails = 0, maxit = 0, samples = 0, iters = 0;
+    bool dcok = false;
+
+    void prepare(const std::vector<const Config*>& cfgs, double sampleRate, const double* potx = nullptr,
+                 const std::vector<BiquadSec>& preSos = {}, double preGain = 1.0) {
+        pre.prepare(preSos, preGain);
+        stages.clear();
+        stages.resize(cfgs.size());
+        bool ok = !cfgs.empty();
+        nv = 0; ns = 0;
+        for (size_t i = 0; i < cfgs.size(); ++i) {
+            const double* px = (cfgs[i]->npotgroups > 0) ? potx : nullptr;
+            stages[i].prepare(*cfgs[i], sampleRate, px);
+            ok &= stages[i].dcok;
+            nv += stages[i].nv;
+            ns += stages[i].ns;
+        }
+        dcok = ok;
+        fails = 0; maxit = 0; samples = 0; iters = 0;
+    }
+    void prepare(const Config& cfg, double sampleRate, const double* potx = nullptr,
+                 const std::vector<BiquadSec>& preSos = {}, double preGain = 1.0) {
+        std::vector<const Config*> cfgs;
+        if (!cfg.stages.empty()) {
+            cfgs.reserve(cfg.stages.size());
+            for (const auto& s : cfg.stages) cfgs.push_back(&s);
+        } else {
+            cfgs.push_back(&cfg);
+        }
+        prepare(cfgs, sampleRate, potx, preSos, preGain);
+    }
+    void resetStatesToDC() noexcept {
+        pre.reset();
+        for (auto& st : stages) st.resetStatesToDC();
+    }
+    void resetToDC() noexcept { resetStatesToDC(); }
+    void setPots(const double* potx, bool allowRebuild = true) {
+        for (auto& st : stages) if (st.c && st.c->npotgroups > 0) st.setPots(potx, allowRebuild);
+    }
+    double process(double u) noexcept { return processSample(u); }
+    double processSample(double u) noexcept {
+        double x = pre.empty() ? u : pre.processSample(u);
+        long f = 0, it = 0, stepIt = 0;
+        for (auto& st : stages) {
+            const long it0 = st.iters;
+            x = st.process(x) - (st.c ? st.c->dcOutSubtract : 0.0);
+            stepIt += (st.iters - it0);
+            f += st.fails;
+            it += st.iters;
+        }
+        fails = f; iters = it; if (stepIt > maxit) maxit = stepIt; ++samples;
+        return x;
+    }
+private:
+    BiquadCascade pre;
+    std::vector<Model> stages;
 };
 
 } // namespace gmkdk

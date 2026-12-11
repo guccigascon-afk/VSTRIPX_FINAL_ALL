@@ -1,6 +1,6 @@
 """gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shutil, subprocess, sys
-from gmk.core import EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
+from gmk.core import json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
 from gmk.ear import cmd_ear, read_fr
 from gmk.spice import fixtures
 from gmk.ac import elaborate
@@ -49,7 +49,7 @@ def cmd_audit_diff(a):
            '--ana': '4', '--fr-f': '20:20000:24', '--load': ''}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or not opt['--in'] or not opt['--out']: sys.exit(cmd_audit_diff.__doc__)
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_audit_diff.__doc__)
     net = a[0]; bad = 0
     td = tempfile.mkdtemp(prefix='gmk_diff_')
     try:
@@ -169,9 +169,33 @@ def cmd_audit_diff(a):
 
 
 def cmd_curve_check(a):
-    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P] [--t 27] [--json]
+    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode [--out FILE|-] [--pol N|P] [--t 27] [--json]
     Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv."""
-    r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *a], default_timeout=180.0, capture_output=False)
+    args = list(a)
+    if len(args) < 3:
+        usage_exit(cmd_curve_check.__doc__)
+    if '--out' not in args:
+        pos = []
+        i = 0
+        val_opts = {'--kind', '--pol', '--t', '--max-err', '--out', '--root'}
+        root = '.'
+        while i < len(args):
+            if args[i] == '--root' and i + 1 < len(args):
+                root = args[i + 1]; del args[i:i + 2]; continue
+            if args[i] in val_opts and i + 1 < len(args):
+                i += 2; continue
+            if args[i].startswith('-'):
+                i += 1; continue
+            pos.append(args[i]); i += 1
+        if len(pos) < 3:
+            usage_exit(cmd_curve_check.__doc__)
+        mname = pos[1].upper()
+        is_proj = os.path.isdir(os.path.join(root, 'evidence')) or any(
+            f.startswith('DECISIONS') and f.endswith('.md') for f in os.listdir(root) if os.path.isfile(os.path.join(root, f))
+        )
+        if is_proj:
+            args.extend(['--out', os.path.join(root, 'evidence', f'curve_{mname}.txt')])
+    r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *args], default_timeout=180.0, capture_output=False)
     sys.exit(r.returncode)
 
 
@@ -214,7 +238,7 @@ def cmd_audit_4b(a):
            '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': '1', '--vfs-out': '1', '--band': '20000'}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): sys.exit(cmd_audit_4b.__doc__)
+    if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): usage_exit(cmd_audit_4b.__doc__)
     null_thr = float(opt['--null'])
     if null_thr > -60.0 and not abx_ok:
         sys.exit(f'FAIL audit-4b: --null {null_thr:g} > -60 dB forbidden without --abx-approved')
@@ -315,6 +339,6 @@ def cmd_audit_4b(a):
     finally:
         shutil.rmtree(td, ignore_errors=True)
     if want_json:
-        import json; print(json.dumps({'pass': not bad_4b, 'levels': lv_res}))
+        import json; print(json.dumps(json_schema_v1('audit-4b', not bad_4b, levels=lv_res)))
     if bad_4b:                              # gate: 4b must not need a fix vs the 4a Oracle (rc != 0 for scripts/CI)
         sys.exit('FAIL audit-4b: 4b product differs from 4a Oracle above the ear thresholds (verdict SỬA)')

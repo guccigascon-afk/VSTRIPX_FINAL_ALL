@@ -93,7 +93,7 @@ try:
     )
     a4b_p = os.path.join(P, "audit4b_t.txt")
     open(a4b_p, "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -82.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
     )
     asha = gm.sha(a4b_p, 8)
     open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 120.0 ns/spl PASS\n")

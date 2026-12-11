@@ -1,0 +1,160 @@
+name: CI (Gear Mod Kit + V-STRIP X)
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JUCE_VERSION: "8.0.12"
+  PLUGINVAL_VERSION: "v1.0.4"
+
+jobs:
+  kit-selftest:
+    name: Gear Mod Kit selftest (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install toolchain & ngspice
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice g++
+          python3 -m pip install --upgrade pip numpy scipy
+      - name: Check kit MANIFEST
+        run: python3 -I gearmodkit/kit/tools/gmk.py manifest --check
+      - name: Run full gmk.py selftest
+        run: python3 -u -I gearmodkit/kit/tools/gmk.py selftest
+      - name: Run MP573 release gate
+        run: python3 -I gearmodkit/kit/tools/gmk.py check --root mp573_gate --release --allow-accept
+
+  vstripx-build:
+    name: V-STRIP X (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            pluginval_asset: pluginval_Linux.zip
+          - os: windows-2022
+            platform: windows
+            pluginval_asset: pluginval_Windows.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: python -m pip install --upgrade pip numpy scipy
+
+      - name: Install Linux dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build xvfb libasound2-dev libfreetype6-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev \
+            libxrender-dev libwebkit2gtk-4.1-dev libcurl4-openssl-dev mesa-common-dev
+
+      - name: Cache JUCE ${{ env.JUCE_VERSION }}
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/JUCE
+          key: juce-${{ env.JUCE_VERSION }}
+
+      - name: Fetch JUCE ${{ env.JUCE_VERSION }}
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "${RUNNER_TEMP}/JUCE"
+
+      - name: Cache pluginval ${{ env.PLUGINVAL_VERSION }}
+        id: cache-pluginval
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/pluginval
+          key: pluginval-${{ matrix.platform }}-${{ env.PLUGINVAL_VERSION }}
+
+      - name: Fetch pluginval ${{ env.PLUGINVAL_VERSION }}
+        if: steps.cache-pluginval.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/pluginval"
+          curl -fSL "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/${{ matrix.pluginval_asset }}" -o "${RUNNER_TEMP}/pluginval.zip"
+          unzip -q -o "${RUNNER_TEMP}/pluginval.zip" -d "${RUNNER_TEMP}/pluginval"
+          if [ "${{ matrix.platform }}" = "linux" ]; then chmod +x "${RUNNER_TEMP}/pluginval/pluginval"; fi
+
+      - name: Configure & Build Release
+        shell: bash
+        run: |
+          cmake -S vstripx_src -B build-rel -DCMAKE_BUILD_TYPE=Release -DVDL_JUCE_DIR="${RUNNER_TEMP}/JUCE"
+          cmake --build build-rel --config Release --parallel
+
+      - name: Run CTest (Release)
+        shell: bash
+        run: ctest --test-dir build-rel -C Release --output-on-failure
+
+      - name: Run verify_x, sound_probe & same_files (Linux)
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 vstripx_src/tests/verify_x.py build-rel/render - build-rel/ts500_render
+          python3 vstripx_src/tests/sound_probe.py build-rel/render > /tmp/sound_probe.txt
+          head -n 30 /tmp/sound_probe.txt
+          cmp gearmodkit/kit/templates/gmk_dk_runtime.h mp573_gate/dsp/source/gmk_dk_runtime.h
+          cmp gearmodkit/kit/templates/gmk_dk_runtime.h mp573_gate/dsp/MP573DK/Source/gmk_dk_runtime.h
+          cmp gearmodkit/kit/templates/gmk_dk_runtime.h vstripx_src/source/mp573/gmk_dk_runtime.h
+          cmp mp573_gate/dsp/source/mp573_dk.h mp573_gate/dsp/MP573DK/Source/mp573_dk.h
+          cmp mp573_gate/dsp/source/mp573_dk.h vstripx_src/source/mp573/mp573_dk.h
+          cmp mp573_gate/dsp/source/mp573_trim.h mp573_gate/dsp/MP573DK/Source/mp573_trim.h
+          cmp mp573_gate/dsp/source/mp573_trim.h vstripx_src/source/mp573/mp573_trim.h
+
+      - name: Run bench
+        shell: bash
+        run: |
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            ./build-rel/Release/bench.exe 48000 5
+          else
+            ./build-rel/bench 48000 5
+          fi
+
+      - name: Run pluginval s10 (Linux under xvfb-run)
+        if: matrix.platform == 'linux'
+        run: |
+          VST3_PATH=$(find build-rel -maxdepth 5 -name "*.vst3" -type d | head -n 1)
+          xvfb-run -a "${RUNNER_TEMP}/pluginval/pluginval" --strictness-level 10 --validate-in-process --validate "$VST3_PATH"
+
+      - name: Run pluginval s10 (Windows)
+        if: matrix.platform == 'windows'
+        shell: bash
+        run: |
+          VST3_PATH=$(find build-rel -maxdepth 6 -name "*.vst3" -type d | head -n 1)
+          "${RUNNER_TEMP}/pluginval/pluginval.exe" --strictness-level 10 --validate-in-process --validate "$VST3_PATH"
+
+      - name: Upload Windows VST3 artifact
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: V-STRIP-X-Windows-VST3
+          path: build-rel/VDLVStripX_artefacts/Release/VST3
+          if-no-files-found: error
+
+      - name: Configure & Test ASAN/UBSAN (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          cmake -S vstripx_src -B build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVDL_JUCE_DIR="${RUNNER_TEMP}/JUCE" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build-asan --target native_check callback_check sc_check --parallel
+          ctest --test-dir build-asan -R "native_check|callback_check|sc_check" --output-on-failure

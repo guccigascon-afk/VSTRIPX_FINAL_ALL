@@ -310,6 +310,110 @@ int main() {
         }
     }
 
+    // (f1) Phase 3: Polarity null <= -100 dB, Mix 50% phase-sum <= 0.1 dB, Dual-Mono independence, Ext Sidechain, Quality PDC.
+    {
+        static vtrc::Engine e0, e1;
+        static float l0[2048], r0[2048], l1[2048], r1[2048];
+        float* ch0[] = {l0, r0}; float* ch1[] = {l1, r1};
+        float p0[vtrc::parameterCount], p1[vtrc::parameterCount];
+        for (int i = 0; i < vtrc::parameterCount; ++i) p0[i] = p1[i] = vtrc::kDefault[i];
+        p0[vtrc::compression] = p1[vtrc::compression] = 40.0f;
+        p0[vtrc::polarity] = 0.0f; p1[vtrc::polarity] = 1.0f;
+        e0.prepare(48000.0); e1.prepare(48000.0);
+        for (int i = 0; i < 2048; ++i) {
+            const float x = 0.25f * std::sin(2.0f * 3.14159265f * 1000.0f * static_cast<float>(i) / 48000.0f);
+            l0[i] = r0[i] = l1[i] = r1[i] = x;
+        }
+        e0.process(ch0, 2, 2048, p0, false);
+        e1.process(ch1, 2, 2048, p1, false);
+        double sigSq = 0.0, sumSq = 0.0;
+        for (int i = 512; i < 2048; ++i) {
+            sigSq += static_cast<double>(l0[i]) * l0[i];
+            const double d = static_cast<double>(l0[i]) + l1[i];
+            sumSq += d * d;
+        }
+        const double polNullDb = 10.0 * std::log10(std::max(sumSq, 1e-30) / std::max(sigSq, 1e-30));
+        if (polNullDb > -100.0) {
+            std::printf("FAIL polarity null %.2f dB > -100 dB\n", polNullDb);
+            return 13;
+        }
+
+        // Mix 50% phase-aligned sum on clean unity path (<= 0.1 dB deviation from dry)
+        for (int i = 0; i < vtrc::parameterCount; ++i) p0[i] = p1[i] = vtrc::kDefault[i];
+        p0[vtrc::mix] = 0.0f; p1[vtrc::mix] = 50.0f;
+        e0.prepare(48000.0); e1.prepare(48000.0);
+        for (int i = 0; i < 2048; ++i) {
+            const float x = 0.125f * std::sin(2.0f * 3.14159265f * 1000.0f * static_cast<float>(i) / 48000.0f);
+            l0[i] = r0[i] = l1[i] = r1[i] = x;
+        }
+        e0.process(ch0, 2, 2048, p0, false);
+        e1.process(ch1, 2, 2048, p1, false);
+        double rmsDry = 0.0, rmsMix = 0.0;
+        for (int i = 512; i < 2048; ++i) { rmsDry += static_cast<double>(l0[i]) * l0[i]; rmsMix += static_cast<double>(l1[i]) * l1[i]; }
+        const double mixDiffDb = std::abs(10.0 * std::log10(std::max(rmsMix, 1e-30) / std::max(rmsDry, 1e-30)));
+        if (mixDiffDb > 0.1) {
+            std::printf("FAIL mix 50%% phase-sum deviation %.3f dB > 0.1 dB\n", mixDiffDb);
+            return 14;
+        }
+
+        // Dual-Mono independence (stereoLink = 0): loud L must not compress silent R
+        for (int i = 0; i < vtrc::parameterCount; ++i) p0[i] = vtrc::kDefault[i];
+        p0[vtrc::compression] = 100.0f; p0[vtrc::timing] = static_cast<float>(vtrc::timingFast); p0[vtrc::stereoLink] = 0.0f;
+        e0.prepare(48000.0);
+        for (int i = 0; i < 2048; ++i) {
+            l0[i] = 0.5f * std::sin(2.0f * 3.14159265f * 1000.0f * static_cast<float>(i) / 48000.0f);
+            r0[i] = 0.0f;
+        }
+        e0.process(ch0, 2, 2048, p0, false);
+        const double grL = e0.voices[0].dynamics.meterDb(), grR = e0.voices[1].dynamics.meterDb();
+        if (grL < 3.0 || grR > 0.05) {
+            std::printf("FAIL dual-mono independence grL=%.2f dB grR=%.2f dB\n", grL, grR);
+            return 15;
+        }
+
+        // External sidechain: (a) silent main + loud SC -> GR > 3 dB; (b) loud main + silent SC -> GR < 0.05 dB
+        static float scL[2048], scR[2048];
+        const float* scCh[] = {scL, scR};
+        for (int i = 0; i < vtrc::parameterCount; ++i) p0[i] = vtrc::kDefault[i];
+        p0[vtrc::compression] = 100.0f; p0[vtrc::timing] = static_cast<float>(vtrc::timingFast); p0[vtrc::extSidechain] = 1.0f;
+        e0.prepare(48000.0);
+        for (int i = 0; i < 2048; ++i) {
+            l0[i] = r0[i] = 0.0f;
+            scL[i] = scR[i] = 0.5f * std::sin(2.0f * 3.14159265f * 1000.0f * static_cast<float>(i) / 48000.0f);
+        }
+        auto mExtTrig = e0.process(ch0, 2, 2048, p0, false, scCh, 2);
+        e0.prepare(48000.0);
+        for (int i = 0; i < 2048; ++i) {
+            l0[i] = r0[i] = 0.5f * std::sin(2.0f * 3.14159265f * 1000.0f * static_cast<float>(i) / 48000.0f);
+            scL[i] = scR[i] = 0.0f;
+        }
+        auto mExtIgn = e0.process(ch0, 2, 2048, p0, false, scCh, 2);
+        if (mExtTrig.compressGr < 3.0f || mExtIgn.compressGr > 0.05f) {
+            std::printf("FAIL extSidechain trig=%.2f dB ign=%.2f dB\n", mExtTrig.compressGr, mExtIgn.compressGr);
+            return 16;
+        }
+
+        // Quality PDC policy: Live==76, HQ==76, Zero-Latency==0 (and exact 0-sample bypass delay in Zero-Latency)
+        if (vtrc::Engine::latencyForQuality(vtrc::qualityLive) != 76 ||
+            vtrc::Engine::latencyForQuality(vtrc::qualityHq) != 76 ||
+            vtrc::Engine::latencyForQuality(vtrc::qualityZeroLatency) != 0) {
+            std::printf("FAIL quality PDC policy\n");
+            return 17;
+        }
+        for (int i = 0; i < vtrc::parameterCount; ++i) p0[i] = vtrc::kDefault[i];
+        p0[vtrc::quality] = static_cast<float>(vtrc::qualityZeroLatency);
+        e0.prepare(48000.0, 0.0f, vtrc::qualityZeroLatency);
+        std::fill(l0, l0 + 256, 0.0f); std::fill(r0, r0 + 256, 0.0f);
+        l0[0] = 1.0f; r0[0] = -0.5f;
+        e0.process(ch0, 2, 256, p0, true);
+        if (l0[0] != 1.0f || r0[0] != -0.5f || l0[76] != 0.0f) {
+            std::printf("FAIL Zero-Latency bypass is not exact 0-sample delay\n");
+            return 18;
+        }
+        std::printf("PASS Phase3: polNull=%.1f dB, mix50=%.3f dB, dualMono=%.1f/%.2f dB, extSC=%.1f/%.2f dB, PDC(76/76/0)\n",
+                    polNullDb, mixDiffDb, grL, grR, mExtTrig.compressGr, mExtIgn.compressGr);
+    }
+
     std::printf("alloc=%lu free=%lu checksum=%.6g\n", allocations, frees, checksum);
     if (allocations || frees || !std::isfinite(checksum)) return 1;
     std::printf("PASS native: realtime heap, automation, invalid input, bypass PDC %d, all r5 regressions\n", vtrc::kLatency);

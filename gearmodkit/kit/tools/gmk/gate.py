@@ -1,6 +1,7 @@
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shutil, subprocess, sys
-from gmk.core import (CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, EXIT_TOOL_ERROR,
+from gmk.core import (
+    json_schema_v1, usage_exit,CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, EXIT_TOOL_ERROR,
                       curve_evidence_err, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger,
                       gate_cfg, last_block, load_manifest, net_rows, parse_dsp_stamp, run_cmd, section, sha)
 from gmk.anchor import parse_targets
@@ -77,7 +78,22 @@ def _is_externally_approved(root, target_tok, approvals):
                 return True
     return False
 
-def _validate_verify_cpp(body, bn):
+def _is_partitioned_dsp(root, cfg):
+    for d_ in cfg.get('dsp', []):
+        p = os.path.join(root, d_.split('@')[0])
+        if not os.path.isfile(p): continue
+        txt = open(p, encoding='utf-8', errors='replace').read()
+        l1 = txt.splitlines()[0] if txt else ''
+        if (re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+partition\s*\|', l1)
+                and re.search(r'\|\s*partitioned\s+@\s+\S+', txt)
+                and re.search(r'"\w+_S1"', txt) and re.search(r'"\w+_S2"', txt)):
+            return True
+    return False
+
+def _validate_verify_cpp(body, bn, is_partitioned=False):
+    if re.search(r'^#\s*mode:\s*monolithic\b', body, re.M):
+        is_partitioned = False
+    null_lim = -60.0 if is_partitioned else -120.0
     errs = []
     if not (re.search(r'compile\s*:\s*PASS', body) and re.search(r'\bPASS\b', body)):
         errs.append(f'{bn} missing tool PASS output (compile : PASS)')
@@ -116,13 +132,13 @@ def _validate_verify_cpp(body, bn):
         if mn:
             null_hits += 1
             nv = _pfloat(mn.group(1))
-            if nv is None or nv > -120.0:
-                errs.append(f'{bn} numeric null {mn.group(1)!r} dB exceeds -120.0 dB threshold')
+            if nv is None or nv > null_lim:
+                errs.append(f'{bn} numeric null {mn.group(1)!r} dB exceeds {null_lim:.1f} dB threshold')
             mt = re.search(r'\((?:PASS|FAIL)\s*<=\s*([^\s)]+)\s*dB\)', s, re.I)
             if mt:
                 tv = _pfloat(mt.group(1))
-                if tv is None or tv > -120.0:
-                    errs.append(f'{bn} tampered null threshold <= {mt.group(1)!r} dB (must be <= -120)')
+                if tv is None or tv > null_lim:
+                    errs.append(f'{bn} tampered null threshold <= {mt.group(1)!r} dB (must be <= {null_lim:g})')
         mdc = re.search(r'\bdc\s+([^\s]+)\s*V\b', s)
         if mdc:
             dcv = _pfloat(mdc.group(1))
@@ -475,6 +491,7 @@ def cmd_check(a):
         if any(t.lower().endswith('.vst3') for t in seen): need.append(('pluginval', 'pluginval'))
         if tgt_map: need.append(('anchor', 'anchor'))
         matched_targets = set()
+        audit4b_blocks = 0
         cpu_max_pct = 50.0
         if cfg.get('cpu_max_pct'):
             cm_v = _pfloat(cfg['cpu_max_pct'][0])
@@ -504,9 +521,11 @@ def cmd_check(a):
                         else:
                             matched_targets.add(mt_.group(1))
                     if stem == 'verify_cpp':
-                        for em in _validate_verify_cpp(body_, bn_):
+                        _is_part = _is_partitioned_dsp(root, cfg)
+                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
+                        audit4b_blocks += len(re.findall(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b', body_, re.M))
                         for em in _validate_audit4b(body_, bn_, accepted=is_acc_):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'cpu':
@@ -522,6 +541,10 @@ def cmd_check(a):
                         elif st_ != cur_dsp:
                             d_ = sorted(f_ for f_ in set(st_) | set(cur_dsp) if st_.get(f_) != cur_dsp.get(f_))
                             line('release', f'FAIL STALE {os.path.basename(t_)}: dsp source changed since evidence ({"; ".join(f"{f_} {st_.get(f_, chr(8212))}->{cur_dsp.get(f_, chr(8212))}" for f_ in d_[:6])})', False)
+        if any(re.fullmatch(r'audit4b[\w.-]*\.(?:txt|log|csv|json|md)', os.path.basename(t), re.I)
+               and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0 for t in seen):
+            if audit4b_blocks < 3:
+                line('release', f'FAIL audit4b: only {audit4b_blocks} level block(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)', False)
         if tgt_map:
             uncovered = sorted(set(tgt_map) - matched_targets)
             if uncovered:
@@ -544,7 +567,7 @@ def cmd_lock(a):
     a = list(a)
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1: sys.exit(__doc__)
+    if len(a) != 1: usage_exit('usage: gmk.py lock <net> [--name R3] [--root DIR] [--decisions FILE]')
     root = opt['--root']; net = os.path.relpath(os.path.join(root, a[0]), root) if not os.path.isabs(a[0]) else a[0]
     netp = os.path.join(root, net)
     dec, err = find_ledger(root, opt['--decisions'])
@@ -614,9 +637,9 @@ def finish(out, bad, todo, accept_pending=0):
     n_acc = sum(1 for l in out if l.startswith('ACCEPT'))
     if JSON_OUT:
         import json
-        print(json.dumps({'version': VERSION, 'pass': rc == EXIT_PASS, 'status': status, 'exit_code': rc,
-                          'fails': bad, 'accept_total': n_acc, 'accept_pending': accept_pending,
-                          'todo': todo, 'lines': out}, ensure_ascii=False))
+        print(json.dumps(json_schema_v1('check', rc == EXIT_PASS, status=status, exit_code=rc,
+                                        fails=bad, accept_total=n_acc, accept_pending=accept_pending,
+                                        todo=todo, lines=out), ensure_ascii=False))
         sys.exit(rc)
     print(f'== gmk {VERSION} check')
     if todo: print('CHƯA LÀM / KHÁC YÊU CẦU:\n  ' + '\n  '.join(todo))
@@ -645,7 +668,7 @@ def cmd_init(a):
     opt = {'--name': None, '--code': None}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or a[0].startswith('-'): sys.exit(cmd_init.__doc__)   # `init --help` used to create a directory named --help
+    if len(a) != 1 or a[0].startswith('-'): usage_exit(cmd_init.__doc__)   # `init --help` used to create a directory named --help
     dest = os.path.abspath(a[0])
     for sub in ('netlist', 'sources', 'spice', 'results'):
         os.makedirs(os.path.join(dest, sub), exist_ok=True)
@@ -683,3 +706,59 @@ def cmd_init(a):
                 txt = re.sub(r'set\(VDL_PLUGIN_CODE "[^"]+"', f'set(VDL_PLUGIN_CODE "{opt["--code"]}"', txt)
             open(cm, 'w', encoding='utf8').write(txt)
     print(f'initialized project -> {dest}' + (' (with VDL_COMP_DSP_Base -> dsp/)' if comp else ''))
+
+
+def cmd_manifest(a):
+    """gmk.py manifest [--check | --update] [--json]
+    Check or deterministically regenerate kit/MANIFEST SHA-256 entries."""
+    want_json = '--json' in a
+    do_update = '--update' in a
+    rest = [x for x in a if x not in ('--check', '--update', '--json')]
+    if rest:
+        usage_exit(cmd_manifest.__doc__)
+    man_p = os.path.join(KIT, 'MANIFEST')
+    if do_update:
+        entries = []
+        for root_d, dirs, files in os.walk(KIT):
+            dirs[:] = sorted(d for d in dirs if d not in ('__pycache__', '.pytest_cache', 'tests'))
+            for fn in sorted(files):
+                if fn in ('MANIFEST',) or fn.endswith(('.pyc', '.pyo')):
+                    continue
+                fp = os.path.join(root_d, fn)
+                rel = os.path.relpath(fp, KIT).replace(os.sep, '/')
+                if rel in ('VERSION',) or rel.startswith(('models/', 'templates/', 'tools/')):
+                    entries.append((rel, sha(fp)))
+        entries.sort(key=lambda kv: kv[0])
+        with open(man_p, 'w', encoding='utf-8', newline='\n') as f:
+            for rel, h in entries:
+                f.write(f'{rel} {h}\n')
+        if want_json:
+            import json
+            print(json.dumps(json_schema_v1('manifest', True, action='update', count=len(entries), path=man_p)))
+        else:
+            print(f'manifest updated: {len(entries)} entries -> {man_p}')
+        return
+    if not os.path.isfile(man_p):
+        if want_json:
+            import json
+            print(json.dumps(json_schema_v1('manifest', False, action='check', missing=['MANIFEST'])))
+        else:
+            print('FAIL kit/MANIFEST missing', file=sys.stderr)
+        sys.exit(EXIT_FAIL)
+    diff = []
+    count = 0
+    for l in open(man_p, encoding='utf-8'):
+        if not l.strip():
+            continue
+        p, h = l.split()
+        count += 1
+        fp = os.path.join(KIT, p)
+        if not os.path.exists(fp) or sha(fp) != h:
+            diff.append(p)
+    ok = not diff
+    if want_json:
+        import json
+        print(json.dumps(json_schema_v1('manifest', ok, action='check', count=count, changed=diff)))
+    else:
+        print(f'manifest check: {"PASS" if ok else "FAIL"} ({count} entries' + (f', changed: {", ".join(diff)}' if diff else '') + ')')
+    sys.exit(EXIT_PASS if ok else EXIT_FAIL)

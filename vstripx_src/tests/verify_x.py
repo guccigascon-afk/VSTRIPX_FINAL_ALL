@@ -221,5 +221,17 @@ gate("stress", ok and grEnd < 0.1, f"finite/bounded {ok}; GR after 20 s silence 
 
 # same-files: donor files byte-identical to their canonical sources (tests/same_files.py, separate: needs the source trees)
 
+# Phase 3 gates: Mix phase-sum <= 0.1 dB, Polarity null <= -100 dB, Quality Live vs HQ PDC & Zero-Latency
+x_m = sine(1000, -18, rate, 1.0)
+y_dry, _ = render(x_m, rate, ["mix=0"])
+y_mix, _ = render(x_m, rate, ["mix=50"])
+mix_db = abs(20 * np.log10(max(np.sqrt(np.mean(y_mix[rate // 4:] ** 2)), 1e-12) / max(np.sqrt(np.mean(y_dry[rate // 4:] ** 2)), 1e-12)))
+gate("mix-phase", mix_db <= 0.1, f"mix=50 vs dry=0 level dev {mix_db:.4f} dB (lim <= 0.1 dB)")
+
+y_p0, _ = render(x_m, rate, ["compression=40", "polarity=0"])
+y_p1, _ = render(x_m, rate, ["compression=40", "polarity=1"])
+pol_null = 20 * np.log10(max(np.sqrt(np.mean((y_p0[rate // 4:] + y_p1[rate // 4:]) ** 2)), 1e-15) / max(np.sqrt(np.mean(y_p0[rate // 4:] ** 2)), 1e-15))
+gate("polarity-null", pol_null <= -100.0, f"polarity 0+1 null {pol_null:.2f} dB (lim <= -100 dB)")
+
 print("RESULT:", "PASS" if not fails else "FAIL " + ", ".join(fails))
 sys.exit(1 if fails else 0)
