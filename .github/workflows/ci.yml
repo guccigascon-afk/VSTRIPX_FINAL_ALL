@@ -133,6 +133,14 @@ jobs:
           VST3_PATH=$(find build-rel -maxdepth 6 -name "*.vst3" -type d | head -n 1)
           "${RUNNER_TEMP}/pluginval/pluginval.exe" --strictness-level 10 --validate-in-process --validate "$VST3_PATH"
 
+      - name: Upload Windows VST3 artifact
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: V-STRIP-X-Windows-VST3
+          path: build-rel/VDLVStripX_artefacts/Release/VST3
+          if-no-files-found: error
+
       - name: Configure & Test ASAN/UBSAN (Linux)
         if: matrix.platform == 'linux'
         run: |
