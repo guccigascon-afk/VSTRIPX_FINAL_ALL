@@ -7,7 +7,7 @@
 // optional Sidechain bus, UndoManager, A/B comparison, stateVersion=3 migration.
 class VsxProcessor final : public juce::AudioProcessor,
                            private juce::AudioProcessorValueTreeState::Listener,
-                           private juce::AsyncUpdater {
+                           private juce::Timer {
 public:
     VsxProcessor();
     ~VsxProcessor() override;
@@ -38,7 +38,7 @@ public:
     void toggleAB();
     void copyAB();
     bool isSlotB() const noexcept { return activeSlot == 1; }
-    void flushPendingLatencyUpdate() { handleUpdateNowIfNeeded(); }
+    void flushPendingLatencyUpdate() { timerCallback(); }
 
     juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState state;
@@ -47,7 +47,7 @@ public:
 
 private:
     void parameterChanged(const juce::String& parameterID, float newValue) override;
-    void handleAsyncUpdate() override;
+    void timerCallback() override;
     void updateLatencyForQuality(int qual, bool deferToMessageThread);
     void run(juce::AudioBuffer<float>&, bool bypassed);
 

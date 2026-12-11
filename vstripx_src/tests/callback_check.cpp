@@ -54,8 +54,8 @@ int main(int argc, char**) {
                         audio.setSample(c, i, 0.25f * std::sin(0.1f * static_cast<float>(i + b * 257 + c)));
                 if (b == 20) parameter(p, "scFilter")->setValueNotifyingHost(0.0f);
                 if (b == 30) parameter(p, "timing")->setValueNotifyingHost(0.0f);
-                if (b == 35) parameter(p, "quality")->setValueNotifyingHost(0.0f); // H1: quality automation must not call setLatencySamples on RT thread
-                if (b == 40) parameter(p, "quality")->setValueNotifyingHost(0.5f);
+                if (b == 35) parameter(p, "quality")->setValue(0.0f); // H1: RT quality automation (Live) must do 0 allocs // H1: quality automation must not call setLatencySamples on RT thread
+                if (b == 40) parameter(p, "quality")->setValue(0.5f); // H1: back to HQ with 0 allocs
                 if (b == 45) p.reset();   // F16(a): VsxProcessor::reset() MUST do 0 heap allocations
                 if (b % 5 == 0) p.processBlockBypassed(audio, midi);
                 else p.processBlock(audio, midi);

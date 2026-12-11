@@ -65,10 +65,11 @@ VsxProcessor::VsxProcessor()
     setLatencySamples(vtrc::kLatency);
     slotA = state.copyState();
     slotB = state.copyState();
+    startTimerHz(20);
 }
 
 VsxProcessor::~VsxProcessor() {
-    cancelPendingUpdate();
+    stopTimer();
     state.removeParameterListener(vtrc::kId[vtrc::quality], this);
 }
 
@@ -82,7 +83,7 @@ void VsxProcessor::parameterChanged(const juce::String& parameterID, float newVa
     }
 }
 
-void VsxProcessor::handleAsyncUpdate() {
+void VsxProcessor::timerCallback() {
     const int want = desiredLatency.load(std::memory_order_acquire);
     if (reportedLatency.exchange(want, std::memory_order_acq_rel) != want) {
         setLatencySamples(want);
@@ -93,8 +94,7 @@ void VsxProcessor::updateLatencyForQuality(int qual, bool deferToMessageThread) 
     const int want = vtrc::Engine::latencyForQuality(qual);
     desiredLatency.store(want, std::memory_order_release);
     if (deferToMessageThread) {
-        if (reportedLatency.load(std::memory_order_acquire) != want)
-            triggerAsyncUpdate();
+        // Message-thread timerCallback() will pick up desiredLatency with 0 RT allocations.
     } else if (reportedLatency.exchange(want, std::memory_order_acq_rel) != want) {
         setLatencySamples(want);
     }
