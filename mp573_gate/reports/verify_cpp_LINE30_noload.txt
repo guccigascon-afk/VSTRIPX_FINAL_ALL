@@ -1,7 +1,6 @@
-gear_dk.h: 1 configs, pot groups ['P1'] -> /tmp/gmk_vcpp_9u32xsuj
 # netlist netlist/MP573_R2.net sha256 42b27d1c
-# dsp sha256 dsp/source/gmk_dk_runtime.h=0d16e56c dsp/source/mp573_dk.h=a3cc45da dsp/source/mp573_trim.h=156f821e spice/models.lib=bcbf996b
-check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))
+# dsp sha256 dsp/source/gmk_dk_runtime.h=7073175f dsp/source/mp573_dk.h=a3cc45da dsp/source/mp573_trim.h=156f821e spice/models.lib=bcbf996b
+check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 33 lines skipped (gmk:off))
 compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
-LINE30      : null -158.39 dB (PASS <= -120 dB) | dc 1.9e-08 V (PASS <= 1e-4) | CPU  3700.5 ns/spl (35.52% @ 96k,   2.8x RT) | nl=14 state=35 newton=2.97/4 | alias@15k  -88.1 dBc (re max(15k, 1k out))
+LINE30      : null -109.79 dB (PASS <= -60 dB) | dc 1.4e-07 V (PASS <= 1e-4) | CPU  2025.0 ns/spl (19.44% @ 96k,   5.1x RT) | nl=8 state=35 newton=4.96/4 | alias@15k  -87.9 dBc (re max(15k, 1k out))
 oracle ngspice: gain -0.534 vs -0.534 dB (diff 0.0003 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -300.0 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)

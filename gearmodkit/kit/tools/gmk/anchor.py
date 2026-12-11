@@ -377,11 +377,17 @@ def evaluate_anchor(net, targets_path, opt):
                 S = dk_setup(net, dk_opt)
                 S['model'].set_fs(float(fs_in))
                 y_dut = S['model'].run(np.asarray(x_in, dtype=np.float64) * vfs) / vfs
+                if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']:
+                    errs.append(f'{r["id"]}: dk run failed or non-convergent for {m}')
+                    continue
                 n_min = min(len(y_dut), len(y_ref))
                 a_ref = np.asarray(y_ref[:n_min], dtype=np.float64)
                 b_dut = np.asarray(y_dut[:n_min], dtype=np.float64)
                 lag, gain = _ear_align(a_ref, b_dut)
-                a_al, b_al = _ear_shift(a_ref, b_dut, lag, gain)
+                if gain <= 0.0:
+                    errs.append(f'{r["id"]}: inverted polarity detected in {m} (gain={gain:.4g})')
+                    continue
+                a_al, b_al = _ear_shift(a_ref, b_dut, lag, abs(gain))
                 a_al = a_al - np.mean(a_al); b_al = b_al - np.mean(b_al)
                 rms_a = max(float(np.sqrt(np.mean(a_al ** 2))), 1e-30)
                 rms_e = max(float(np.sqrt(np.mean((b_al - a_al) ** 2))), 1e-30)

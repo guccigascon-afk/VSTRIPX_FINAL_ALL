@@ -614,6 +614,8 @@ def dk_verify_cpp(net, opt):
     hdr = os.path.join(outdir, f'{ns_}_dk.h')
     is_partitioned = keep_out and os.path.exists(hdr) and ('dk partition' in open(hdr, encoding='utf-8').readline())
     null_lim = float(opt.get('--null') or -60.0) if is_partitioned else -120.0
+    work_dir = tempfile.mkdtemp(prefix='gmk_vcpp_run_')
+    model_cls = 'gmkdk::StageChain' if is_partitioned else 'gmkdk::Model'
     try:
         if not is_partitioned:
             dk_emit(net, o_emit)
@@ -634,7 +636,7 @@ def dk_verify_cpp(net, opt):
         M_bench = max(4096, int(round(float(opt.get('--bench-sec') or 0.5) * fs_eff)))
         f_alias = min(15000.0, 0.35 * fs_base)
         N_alias = max(4096, 1 << int(math.ceil(math.log2(max(4096, int(0.05 * fs_eff))))))
-        drv = os.path.join(outdir, 'verify_dk.cpp'); binp = os.path.join(outdir, 'verify_dk')
+        drv = os.path.join(work_dir, 'verify_dk.cpp'); binp = os.path.join(work_dir, 'verify_dk')
         open(drv, 'w').write(f"""#include "{ns_}_dk.h"
 #include <cstdio>
 #include <cmath>
@@ -646,7 +648,7 @@ int main() {{
     const double fs = {fs_eff!r}, f = {f_sig!r}, amp = {amp!r}, fa = {f_alias!r};
     const int N = {N}, Mb = {M_bench}, Na = {N_alias};
     for (int c = 0; c < {ns_}::nConfigs; ++c) {{
-        gmkdk::Model m;
+        {model_cls} m;
         m.prepare(*{ns_}::configs[c], fs, nullptr);
         if (!m.dcok) {{ std::fprintf(stderr, "FAIL config %d dcok=0\\n", c); return 2; }}
         char fn[64]; std::snprintf(fn, sizeof(fn), "y_%d.f64", c);
@@ -685,14 +687,14 @@ int main() {{
     return 0;
 }}
 """)
-        rc_c = run_cmd([cc, '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', drv, '-o', binp], default_timeout=120.0)
+        rc_c = run_cmd([cc, '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', f'-I{outdir}', drv, '-o', binp], default_timeout=120.0)
         print(f'compile     : {"PASS" if rc_c.returncode == 0 else "FAIL"} ({os.path.basename(cc)} -std=c++17 -O2 -Wall -Wextra -Werror)')
         if rc_c.returncode != 0:
             print(rc_c.stderr)
             if want_json:
                 import json; print(json.dumps(json_schema_v1('dk verify-cpp', False, compile=False, configs=[])))
             sys.exit(rc_c.returncode if rc_c.returncode == EXIT_TOOL_ERROR else 1)
-        rc_r = run_cmd([binp], cwd=outdir, default_timeout=300.0)
+        rc_r = run_cmd([binp], cwd=work_dir, default_timeout=300.0)
         if rc_r.returncode != 0:
             print(f'run         : FAIL ({rc_r.stderr.strip()})')
             if want_json:
@@ -715,7 +717,7 @@ int main() {{
             o2 = dict(opt); o2['--set'] = st + (',' if st else '') + ','.join(f'{g}=0.5' for g in groups if g not in set_keys)
             S = dk_setup(net, o2); S['model'].set_fs(fs_eff)
             py = S['model'].run(u)
-            cy = np.fromfile(os.path.join(outdir, f'y_{idx}.f64'), '<f8')
+            cy = np.fromfile(os.path.join(work_dir, f'y_{idx}.f64'), '<f8')
             rms_py = max(float(np.sqrt(np.mean(py ** 2))), 1e-30)
             if rms_py < 1e-6 * amp:                     # a null against silence measures nothing
                 print(f'{cname:12s}: FAIL no signal at --out (rms {rms_py:.1e} V, -120 dB re input): switch in MUTE/OFF, '
@@ -729,7 +731,7 @@ int main() {{
             cpu_pct = ns_ps * fs_eff / 1e9 * 100.0
             xrt = 1e9 / max(ns_ps * fs_eff, 1e-9)
             # Aliasing FFT on second half of alias buffer
-            ay = np.fromfile(os.path.join(outdir, f'alias_{idx}.f64'), '<f8')[N_alias // 2:]
+            ay = np.fromfile(os.path.join(work_dir, f'alias_{idx}.f64'), '<f8')[N_alias // 2:]
             win = np.hanning(len(ay))
             spec = np.abs(np.fft.rfft((ay - np.mean(ay)) * win))
             fb = np.fft.rfftfreq(len(ay), 1.0 / fs_eff)
@@ -748,7 +750,7 @@ int main() {{
             print(f'{cname:12s}: null {null_db:7.2f} dB ({"PASS" if null_db <= null_lim else "FAIL"} <= {null_lim:g} dB) | dc {dc_err:.1e} V ({"PASS" if dc_err <= 1e-4 else "FAIL"} <= 1e-4) | CPU {ns_ps:7.1f} ns/spl ({cpu_pct:5.2f}% @ {fs_eff/1000:g}k, {xrt:5.1f}x RT) | nl={nv_c} state={st_c} newton={mit_c:.2f}/{mx_c} | alias@{f_alias/1000:g}k {spur_db:6.1f} dBc (re max(15k, 1k out))')
         if '--oracle-spice' in sys.argv or opt.get('--oracle-spice'):
             if shutil.which('ngspice'):
-                ng_csv = os.path.join(outdir, 'ng_thd.csv')
+                ng_csv = os.path.join(work_dir, 'ng_thd.csv')
                 r_ng = run_cmd([sys.executable, GMK, 'spice', 'thd', net,
                                 *(['--board', opt['--board']] if opt.get('--board') else []),
                                 *(['--models', opt['--models']] if opt.get('--models') else []),
@@ -764,7 +766,7 @@ int main() {{
                                default_timeout=600.0)
                 if r_ng.returncode == 0 and os.path.exists(ng_csv):
                     sr = [l.split(',') for l in open(ng_csv) if l[:1].isdigit() or l[:1] == '-']
-                    cy0 = np.fromfile(os.path.join(outdir, 'y_0.f64'), '<f8')
+                    cy0 = np.fromfile(os.path.join(work_dir, 'y_0.f64'), '<f8')
                     ppc_c = int(round(fs_eff / f_sig))
                     N_c = 4 * ppc_c                                    # same window as spice thd: periods 11..15 after the op
                     if len(cy0) >= 15 * ppc_c and sr:
@@ -809,7 +811,7 @@ int main() {{
                 rw, xw = wavfile.read(opt['--oracle-wav'])
                 xw = xw.astype(float) / (np.iinfo(xw.dtype).max + 1 if xw.dtype.kind == 'i' else 1)
                 if xw.ndim > 1: xw = xw[:, 0]
-                cy0 = np.fromfile(os.path.join(outdir, 'y_0.f64'), '<f8')
+                cy0 = np.fromfile(os.path.join(work_dir, 'y_0.f64'), '<f8')
                 m_len = min(len(xw), len(cy0))
                 if rw != int(round(fs_eff)):
                     j_oracle['wav'] = {'pass': False, 'error': 'sample_rate_mismatch'}
@@ -834,6 +836,7 @@ int main() {{
             import json; print(json.dumps(json_schema_v1('dk verify-cpp', bool(all_ok), compile=True, check_sync=bool(cs_ok), configs=j_cfgs, oracle=j_oracle)))
         if not all_ok: sys.exit(1)
     finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
         if not keep_out:
             shutil.rmtree(outdir, ignore_errors=True)
 

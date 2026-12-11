@@ -1266,6 +1266,7 @@ def selftest_standalone():
         ('test_dk_rt_safety.py', '0.16.0 C++ DK runtime header hygiene (<immintrin.h> before/after) & 0 RT allocs in resetStatesToDC/setPots/processSample'),
         ('test_bjt_models.py', '0.16.1 audio_std.lib BJT models (BC850C/BC550C Nexperia/Philips <=5%, 2N6488 ON Semi Fig.8/10) + manifest provenance'),
         ('test_phase2_hil_partition.py', 'Phase 2: dk partition (0-loop, MNA boundary Z, oracle-monolithic) & anchor HIL wav_null_db/wav_fr_db/fit-physical'),
+        ('test_verify_cpp_partitioned.py', 'Phase 2 fix: dk verify-cpp --outdir StageChain + real Newton stats + clean outdir + anchor HIL polarity check'),
     ]
     tdir = os.path.join(KIT, 'tests')
     on_disk = sorted(f for f in os.listdir(tdir) if f.startswith('test_') and f.endswith('.py')) if os.path.isdir(tdir) else []

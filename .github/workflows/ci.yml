@@ -111,16 +111,16 @@ jobs:
         if: matrix.platform != 'windows'
         shell: bash
         run: |
-          python3 vstripx_src/tests/verify_x.py build-rel/render
+          python3 vstripx_src/tests/verify_x.py build-rel/render - build-rel/ts500_render
           python3 vstripx_src/tests/sound_probe.py build-rel/render | head -n 30
 
       - name: Run bench
         shell: bash
         run: |
           if [ "${{ matrix.platform }}" = "windows" ]; then
-            ./build-rel/Release/bench.exe
+            ./build-rel/Release/bench.exe 48000 5
           else
-            ./build-rel/bench
+            ./build-rel/bench 48000 5
           fi
 
       - name: Run pluginval s10 (Linux under xvfb-run)
@@ -138,7 +138,8 @@ jobs:
           if [ -n "$AU_PATH" ]; then
             mkdir -p ~/Library/Audio/Plug-Ins/Components
             cp -R "$AU_PATH" ~/Library/Audio/Plug-Ins/Components/
-            auval -v aufx VsX1 Vdan || true
+            killall -9 AudioComponentRegistrar || true
+            auval -v aufx VsX1 Vdan
           fi
 
       - name: Run pluginval s10 (Windows)

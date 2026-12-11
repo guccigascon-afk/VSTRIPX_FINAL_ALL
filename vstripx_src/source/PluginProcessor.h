@@ -52,7 +52,7 @@ private:
     std::array<std::atomic<float>*, vtrc::parameterCount> params{};
     std::atomic<float>* bypass = nullptr;
     std::atomic<bool> pendingSnap{false};
-    int reportedLatency = vtrc::kLatency;
+    std::atomic<int> reportedLatency{vtrc::kLatency};
     juce::ValueTree slotA, slotB;
     int activeSlot = 0;
 };

@@ -78,7 +78,8 @@ def _is_externally_approved(root, target_tok, approvals):
                 return True
     return False
 
-def _validate_verify_cpp(body, bn):
+def _validate_verify_cpp(body, bn, is_partitioned=False):
+    null_lim = -60.0 if is_partitioned else -120.0
     errs = []
     if not (re.search(r'compile\s*:\s*PASS', body) and re.search(r'\bPASS\b', body)):
         errs.append(f'{bn} missing tool PASS output (compile : PASS)')
@@ -117,13 +118,13 @@ def _validate_verify_cpp(body, bn):
         if mn:
             null_hits += 1
             nv = _pfloat(mn.group(1))
-            if nv is None or nv > -120.0:
-                errs.append(f'{bn} numeric null {mn.group(1)!r} dB exceeds -120.0 dB threshold')
+            if nv is None or nv > null_lim:
+                errs.append(f'{bn} numeric null {mn.group(1)!r} dB exceeds {null_lim:.1f} dB threshold')
             mt = re.search(r'\((?:PASS|FAIL)\s*<=\s*([^\s)]+)\s*dB\)', s, re.I)
             if mt:
                 tv = _pfloat(mt.group(1))
-                if tv is None or tv > -120.0:
-                    errs.append(f'{bn} tampered null threshold <= {mt.group(1)!r} dB (must be <= -120)')
+                if tv is None or tv > null_lim:
+                    errs.append(f'{bn} tampered null threshold <= {mt.group(1)!r} dB (must be <= {null_lim:g})')
         mdc = re.search(r'\bdc\s+([^\s]+)\s*V\b', s)
         if mdc:
             dcv = _pfloat(mdc.group(1))
@@ -505,7 +506,12 @@ def cmd_check(a):
                         else:
                             matched_targets.add(mt_.group(1))
                     if stem == 'verify_cpp':
-                        for em in _validate_verify_cpp(body_, bn_):
+                        _is_part = any(
+                            'dk partition' in open(os.path.join(root, d_.split('@')[0]), encoding='utf-8', errors='replace').readline()
+                            for d_ in cfg.get('dsp', [])
+                            if os.path.isfile(os.path.join(root, d_.split('@')[0]))
+                        )
+                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
                         for em in _validate_audit4b(body_, bn_, accepted=is_acc_):

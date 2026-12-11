@@ -61,8 +61,8 @@ VsxProcessor::VsxProcessor()
     for (int i = 0; i < vtrc::parameterCount; ++i) params[i] = state.getRawParameterValue(vtrc::kId[i]);
     bypass = state.getRawParameterValue("bypass");
     state.addParameterListener(vtrc::kId[vtrc::quality], this);
-    reportedLatency = vtrc::kLatency;
-    setLatencySamples(reportedLatency);
+    reportedLatency.store(vtrc::kLatency, std::memory_order_relaxed);
+    setLatencySamples(vtrc::kLatency);
     slotA = state.copyState();
     slotB = state.copyState();
 }
@@ -76,15 +76,15 @@ void VsxProcessor::parameterChanged(const juce::String& parameterID, float newVa
         const int q = std::clamp(static_cast<int>(newValue + 0.5f),
                                  static_cast<int>(vtrc::qualityLive),
                                  static_cast<int>(vtrc::qualityZeroLatency));
-        updateLatencyForQuality(q);
+        const int effQ = isNonRealtime() ? static_cast<int>(vtrc::qualityHq) : q;
+        updateLatencyForQuality(effQ);
     }
 }
 
 void VsxProcessor::updateLatencyForQuality(int qual) {
     const int want = vtrc::Engine::latencyForQuality(qual);
-    if (want != reportedLatency) {
-        reportedLatency = want;
-        setLatencySamples(reportedLatency);
+    if (reportedLatency.exchange(want, std::memory_order_acq_rel) != want) {
+        setLatencySamples(want);
     }
 }
 
@@ -189,7 +189,8 @@ void VsxProcessor::setStateInformation(const void* data, int size) {
         const int q = std::clamp(static_cast<int>(params[vtrc::quality]->load(std::memory_order_relaxed) + 0.5f),
                                  static_cast<int>(vtrc::qualityLive),
                                  static_cast<int>(vtrc::qualityZeroLatency));
-        updateLatencyForQuality(q);
+        const int effQ = isNonRealtime() ? static_cast<int>(vtrc::qualityHq) : q;
+        updateLatencyForQuality(effQ);
         pendingSnap.store(true, std::memory_order_release);
     }
 }
