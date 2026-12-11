@@ -32,9 +32,10 @@ inline constexpr double kMp573LineUp = 1.0631;   // +0.532 dB (PREAMP VU 0.00 at
 // itself (VDLTS500 0.1.6 standalone, kReferenceGainDb = 0) and the strip 1.844 dB in total -> unity default. CALIBRATION,
 // measured by verify_x.py cal (48 kHz), not from a netlist.
 inline constexpr double kTapeLineUp = 1.2363;   // +1.844 dB
-// r5: reverted kDynPadDb to 0.0 (restoring canonical hardware staging; r4's -16 dB pad amplified MU524 CV feedthrough
-// by +16 dB and degraded stereo-link silent-R thump, H3, and alias +20 dB).
-inline constexpr double kDynPadDb = 0.0;
+// r4/r5 staging (DECISIONS_X S5 + r5 fix): -16 dB pad keeps LA502/MU524 inside MU524's NAT-verified <= +10 dBu window
+// (eliminating +23..+28 dB overload H3), while dynamics.vari.cvFtScale = kDynPad keeps post-makeup MU524 CV feedthrough
+// at canonical 1x hardware level (avoiding +16 dB amplification of stereo-link silent-R thump).
+inline constexpr double kDynPadDb = -16.0;
 inline const double kDynPad = std::pow(10.0, kDynPadDb / 20.0), kDynMakeup = 1.0 / kDynPad;
 inline constexpr float kRouteFadeMs = 10.0f;
 inline constexpr float kTapeDriveSmoothMs = 30.0f;   // = VDLTS500 0.1.6 kDriveSmoothMs (Transport.h)
@@ -117,6 +118,7 @@ struct Voice {
         trimX = preamp.xApplied;
         sc.prepare(inner);
         dynamics.prepare(inner, use4);
+        dynamics.vari.cvFtScale = kDynPad;
         dynamics.sidechain = &sideHook;
         dynamics.sidechainUser = this;
         tape.prepare(rate * 4, bank);   // TS500 at 4x host = VDLTS500 0.1.6 (2x cap tested in r5: +28.5 dB alias FAIL @96k)

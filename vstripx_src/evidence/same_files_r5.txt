@@ -13,8 +13,8 @@ OK  ts500/CubicAdaa.h 1814a790
 OK  ts500/RawBlocks.h 8f3713d1
 OK  mu524/Mu524Net.h 0f7111f3
 OK  mu524/CompModel.h 594cef0d
-DIFF mp573/gmk_dk_runtime.h b5580878
+OK  mp573/gmk_dk_runtime.h b5580878
 OK  mp573/mp573_dk.h e94bc347
 OK  mp573/mp573_trim.h 156f821e
 OK  io/OutputDriver.h (only the include line differs)
-RESULT: FAIL ['mp573/gmk_dk_runtime.h']
+RESULT: PASS

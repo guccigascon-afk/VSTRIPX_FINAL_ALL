@@ -34,6 +34,7 @@ struct MuCell {
     static constexpr double kNodeAVolts = MuCv::kAlpha * MuCv::kVfs;
     CM m;
     double nodeA = 0;
+    double cvFtScale = 1.0;   // set by Strip when wrapping DynamicsX with kDynPad so CV feedthrough keeps canonical 1x level after makeup
     void prepare(double rate) noexcept { m.prepare(rate); m.setOutputGain(1.0f); nodeA = 0; }
     void resetAudioStates() noexcept {
         m.t1[0].phi = 0;
@@ -54,7 +55,7 @@ struct MuCell {
         const double x = volts / kMuVfs;
         const double g = std::exp(-m.G[0]);
         const CM::PairG pg = CM::pairG(m.G[0], g);
-        const double e = CM::pairGridV(m.t1[0].process(x), pg) + CM::kKappa * m.vft[0];
+        const double e = CM::pairGridV(m.t1[0].process(x), pg) + cvFtScale * CM::kKappa * m.vft[0];
         const double d = m.db * (e - m.dx[0]) + m.da * m.dy[0];
         m.dx[0] = e; m.dy[0] = std::abs(d) < 1e-25 ? 0 : d;
         const double a = g * d;
