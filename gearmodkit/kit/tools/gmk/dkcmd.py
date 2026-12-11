@@ -76,7 +76,7 @@ def S_ok(n, el):
     return any(n in dk.element_nodes(e) for e in el)
 
 
-def dk_setup(net, opt):
+def dk_setup(net, opt, prune_dead=True):
     """elaborated netlist -> (dk.NLModel, head lines, ix, model dict, devices). Shared by op / thd / fit / emit."""
     import numpy as np, dk
     sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv); gnd = set(opt['--gnd'].split(','))
@@ -183,6 +183,23 @@ def dk_setup(net, opt):
                         devs.append(dict(kind='OPAMP_O', ref=h, k=k + 1, p=dict(VMID=0.5 * (vhi + vlo), VHALF=0.5 * (vhi - vlo)),
                                          pol=1, n={'O': pins[o]}))
                         k += 2; dnodes += [pins[o], pins[a], pins[b]]
+    dead_refs = []
+    if prune_dead and po[0]:
+        at_nodes = [x_ for x_ in (opt.get('--at') or '').split(',') if x_]
+        pr_nodes = [x_ for x_ in (opt.get('--print') or '').split(',') if x_]
+        roots = [x_ for x_ in (pin[0], pin[1], po[0], po[1], *at_nodes, *pr_nodes) if x_]
+        roots += [n_ for _, p_, n_, cu, _ in vs if cu != 0.0 for n_ in (p_, n_) if n_]
+        el, devs, dead_refs = dk.prune_signal_dead(el, devs, roots, gnd, vs)
+        if dead_refs:
+            k = 0
+            for dv in devs:
+                dv['k'] = k
+                k += 3 if dv['kind'] == 'PENTODE' else 2 if dv['kind'] in ('Q', 'J', 'V', 'OPTO', 'VCA', 'OTA') else 1
+            dnodes = [n_ for dv in devs for n_ in dv['n'].values()]
+            live_a = {e[1] for e in el if e[0] == 'A'}
+            nl_opamps = {h for h in nl_opamps if h in live_a}
+            used_nodes = set(roots) | set(dnodes) | {n_ for e in el for n_ in dk.element_nodes(e)}
+            vs = [v_ for v_ in vs if v_[3] != 0.0 or v_[1] in used_nodes or (v_[2] is not None and v_[2] in used_nodes)]
     m = dk.build(el, (pin[0] or anyn, None), (po[0] or anyn, po[1]), gnd, A0, GBW, GMIN, RW, vsrc=vs, extra_nodes=dnodes, nl_opamps=nl_opamps)
     nv = k; Nv = np.zeros((nv, m['M'])); Ni = np.zeros((m['M'], nv)); u = m['unit']; ix = m['ix']
     for dv in devs:
@@ -237,7 +254,8 @@ def dk_setup(net, opt):
                 el, [[v[1], None] for v in vs] + [list(dv['n'].values()) for dv in devs], gnd)) or '-'),
             f'# devices {len(devs)} (nl dims {nv}) | states {m["U"].shape[1]} | core (target-fit, UNVERIFIED): {" ".join(cores) or "off"}'
             f' | ignored params (axis b): ' + ('; '.join(f'{k_}: {" ".join(v) or "-"}' for k_, v in ignored.items()) or '-')
-            + (f' | linearized at op (4b): {" ".join(d_["ref"] for d_ in lin)}' if lin else '')]
+            + (f' | linearized at op (4b): {" ".join(d_["ref"] for d_ in lin)}' if lin else '')
+            + (f' | pruned signal-dead: {len(dead_refs)}' if dead_refs else '')]
     if wm: head.append('# ' + wm)
     if unsup: head.append(f'# FAIL not modelled in dk (OPEN): {", ".join(unsup)}')
     return dict(model=model, head=head, ix=ix, m=m, devs=devs, el=el, vs=vs, unsup=unsup, ppc=ppc, f=f, po=po)
@@ -311,7 +329,7 @@ def dk_nl(a):
         opt['--json'] = _want_json
         return dk_partition(net, opt)
     if mode == 'op':
-        S = dk_setup(net, opt); x, ok = S['model'].dc()
+        S = dk_setup(net, opt, prune_dead=False); x, ok = S['model'].dc()
         print('\n'.join(S['head'])); print(f'# op {"converged" if ok else "FAIL not converged"} | equilibrated cond(G) {dk.eq_cond(S["m"]["G"]):.2e}')
         for dv in S['devs']:
             if dv['kind'] == 'CORE': print(f'# core {dv["ref"]}: DC flux offset {dv["p"]["L0"]:.4g} V.s (LS {dv["p"]["LS"]:g})')
@@ -612,7 +630,14 @@ def dk_verify_cpp(net, opt):
     o_emit = dict(opt); o_emit['--outdir'] = outdir; o_emit['--name'] = ns_; o_emit['--config'] = cfgs_str
     j_cfgs = []; j_oracle = {}
     hdr = os.path.join(outdir, f'{ns_}_dk.h')
-    is_partitioned = keep_out and os.path.exists(hdr) and ('dk partition' in open(hdr, encoding='utf-8').readline())
+    def _hdr_is_partitioned(p):
+        if not os.path.exists(p): return False
+        txt = open(p, encoding='utf-8', errors='replace').read()
+        l1 = txt.splitlines()[0] if txt else ''
+        return (bool(re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+partition\s*\|', l1))
+                and bool(re.search(r'\|\s*partitioned\s+@\s+\S+', txt))
+                and bool(re.search(r'"\w+_S1"', txt)) and bool(re.search(r'"\w+_S2"', txt)))
+    is_partitioned = keep_out and _hdr_is_partitioned(hdr)
     null_lim = float(opt.get('--null') or -60.0) if is_partitioned else -120.0
     work_dir = tempfile.mkdtemp(prefix='gmk_vcpp_run_')
     model_cls = 'gmkdk::StageChain' if is_partitioned else 'gmkdk::Model'
@@ -620,6 +645,7 @@ def dk_verify_cpp(net, opt):
         if not is_partitioned:
             dk_emit(net, o_emit)
         print(f'# netlist {net} sha256 {sha(net, 8)}')
+        print(f'# mode: {"partitioned" if is_partitioned else "monolithic"}')
         print(dsp_stamp_line('.'))
         # 1. check_sync (no SHADOW)
         cs_cmd = [sys.executable, os.path.join(HERE, 'check_sync.py'), net, hdr]

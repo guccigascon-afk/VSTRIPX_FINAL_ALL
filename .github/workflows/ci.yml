@@ -104,12 +104,21 @@ jobs:
         shell: bash
         run: ctest --test-dir build-rel -C Release --output-on-failure
 
-      - name: Run verify_x & sound_probe (Linux)
+      - name: Run verify_x, sound_probe & same_files (Linux)
         if: matrix.platform == 'linux'
         shell: bash
         run: |
+          set -euo pipefail
           python3 vstripx_src/tests/verify_x.py build-rel/render - build-rel/ts500_render
-          python3 vstripx_src/tests/sound_probe.py build-rel/render | head -n 30
+          python3 vstripx_src/tests/sound_probe.py build-rel/render > /tmp/sound_probe.txt
+          head -n 30 /tmp/sound_probe.txt
+          cmp gearmodkit/kit/templates/gmk_dk_runtime.h mp573_gate/dsp/source/gmk_dk_runtime.h
+          cmp gearmodkit/kit/templates/gmk_dk_runtime.h mp573_gate/dsp/MP573DK/Source/gmk_dk_runtime.h
+          cmp gearmodkit/kit/templates/gmk_dk_runtime.h vstripx_src/source/mp573/gmk_dk_runtime.h
+          cmp mp573_gate/dsp/source/mp573_dk.h mp573_gate/dsp/MP573DK/Source/mp573_dk.h
+          cmp mp573_gate/dsp/source/mp573_dk.h vstripx_src/source/mp573/mp573_dk.h
+          cmp mp573_gate/dsp/source/mp573_trim.h mp573_gate/dsp/MP573DK/Source/mp573_trim.h
+          cmp mp573_gate/dsp/source/mp573_trim.h vstripx_src/source/mp573/mp573_trim.h
 
       - name: Run bench
         shell: bash

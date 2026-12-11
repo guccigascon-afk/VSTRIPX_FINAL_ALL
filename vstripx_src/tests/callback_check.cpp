@@ -54,6 +54,8 @@ int main(int argc, char**) {
                         audio.setSample(c, i, 0.25f * std::sin(0.1f * static_cast<float>(i + b * 257 + c)));
                 if (b == 20) parameter(p, "scFilter")->setValueNotifyingHost(0.0f);
                 if (b == 30) parameter(p, "timing")->setValueNotifyingHost(0.0f);
+                if (b == 35) parameter(p, "quality")->setValueNotifyingHost(0.0f); // H1: quality automation must not call setLatencySamples on RT thread
+                if (b == 40) parameter(p, "quality")->setValueNotifyingHost(0.5f);
                 if (b == 45) p.reset();   // F16(a): VsxProcessor::reset() MUST do 0 heap allocations
                 if (b % 5 == 0) p.processBlockBypassed(audio, midi);
                 else p.processBlock(audio, midi);
@@ -138,12 +140,15 @@ int main(int argc, char**) {
             std::printf("FAIL v2->v3 state migration mismatch\n");
             return 14;
         }
-        // Verify A/B toggle & Live/HQ PDC stability (76 -> 76) vs Zero-Latency (0)
+        // Verify A/B toggle & Live/HQ PDC stability (76 -> 76) vs Zero-Latency (0) via deferred AsyncUpdater
         parameter(mig, "quality")->setValueNotifyingHost(0.0f); // Live
+        mig.flushPendingLatencyUpdate();
         if (mig.getLatencySamples() != 76) return 15;
         parameter(mig, "quality")->setValueNotifyingHost(0.5f); // HQ
+        mig.flushPendingLatencyUpdate();
         if (mig.getLatencySamples() != 76) return 16;
         parameter(mig, "quality")->setValueNotifyingHost(1.0f); // Zero-Latency
+        mig.flushPendingLatencyUpdate();
         if (mig.getLatencySamples() != 0) return 17;
         mig.copyAB();
         mig.toggleAB();

@@ -6,7 +6,8 @@
 // Phase 3: append-only Mix / Polarity / Stereo Link / Ext Sidechain / Quality (Live/HQ/Zero-Latency),
 // optional Sidechain bus, UndoManager, A/B comparison, stateVersion=3 migration.
 class VsxProcessor final : public juce::AudioProcessor,
-                           private juce::AudioProcessorValueTreeState::Listener {
+                           private juce::AudioProcessorValueTreeState::Listener,
+                           private juce::AsyncUpdater {
 public:
     VsxProcessor();
     ~VsxProcessor() override;
@@ -37,6 +38,7 @@ public:
     void toggleAB();
     void copyAB();
     bool isSlotB() const noexcept { return activeSlot == 1; }
+    void flushPendingLatencyUpdate() { handleUpdateNowIfNeeded(); }
 
     juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState state;
@@ -45,13 +47,15 @@ public:
 
 private:
     void parameterChanged(const juce::String& parameterID, float newValue) override;
-    void updateLatencyForQuality(int qual);
+    void handleAsyncUpdate() override;
+    void updateLatencyForQuality(int qual, bool deferToMessageThread);
     void run(juce::AudioBuffer<float>&, bool bypassed);
 
     vtrc::Engine engine;
     std::array<std::atomic<float>*, vtrc::parameterCount> params{};
     std::atomic<float>* bypass = nullptr;
     std::atomic<bool> pendingSnap{false};
+    std::atomic<int> desiredLatency{vtrc::kLatency};
     std::atomic<int> reportedLatency{vtrc::kLatency};
     juce::ValueTree slotA, slotB;
     int activeSlot = 0;

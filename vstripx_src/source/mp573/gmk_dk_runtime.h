@@ -444,14 +444,15 @@ public:
     double process(double u) noexcept {
         if (hasChain) {
             double x = u;
-            long f = 0, it = 0, mx = 0;
+            long f = 0, it = 0, stepIt = 0;
             for (auto& st : subStages) {
+                const long it0 = st.iters;
                 x = st.process(x) - st.dcOutOff;
+                stepIt += (st.iters - it0);
                 f += st.fails;
                 it += st.iters;
-                if (st.maxit > mx) mx = st.maxit;
             }
-            fails = f; iters = it; maxit = mx; ++samples;
+            fails = f; iters = it; if (stepIt > maxit) maxit = stepIt; ++samples;
             return x;
         }
         if (linReady) {
@@ -1069,7 +1070,7 @@ private:
         for (int q = 0; q < nv; ++q) if (act[q]) idx[na++] = q;
         if (na == 0 || na >= nv) return false;
 
-        double va[kMaxActive], vnew[kMaxActive], dx[kMaxActive], F[kMaxActive];
+        double va[kMaxActive], dx[kMaxActive], F[kMaxActive];
         double J[kMaxActive * kMaxActive];
         for (int a = 0; a < na; ++a) {
             const int q = idx[a];
@@ -1131,10 +1132,32 @@ private:
                 double acc = F[i]; for (int j = i + 1; j < na; ++j) acc -= J[i * na + j] * F[j];
                 F[i] = acc / J[i * na + i];
             }
-            for (int a = 0; a < na; ++a) vnew[a] = va[a] - F[a];
-            for (int a = 0; a < na; ++a) vn[idx[a]] = vnew[a];
-            for (int a = 0; a < na; ++a) rfp[idx[a]] = va[a];
-            limit(vn.data(), rfp.data());
+            double stepMax = 0.0;
+            for (int a = 0; a < na; ++a) stepMax = std::max(stepMax, std::fabs(F[a]));
+            double alpha = 1.0;
+            for (int ls = 0; ls < 4; ++ls) {
+                for (int a = 0; a < na; ++a) { vn[idx[a]] = va[a] - alpha * F[a]; rfp[idx[a]] = va[a]; }
+                limit(vn.data(), rfp.data());
+                if (stepMax <= 0.05 || ls == 3) break;
+                eval(vn.data(), cur.data(), nullptr);
+                double rtry = 0.0;
+                bool okTry = true;
+                for (int a = 0; a < na; ++a) {
+                    const int q = idx[a];
+                    double lin_i = curDc[q];
+                    for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) lin_i += JiDc[q * nv + l] * (vn[l] - vdc[l]);
+                    dx[a] = cur[q] - lin_i;
+                }
+                for (int a = 0; a < na; ++a) {
+                    const int qa = idx[a];
+                    double acc = (vdc[qa] + dvLin[qa]) - vn[qa];
+                    for (int b = 0; b < na; ++b) acc -= Mschur[qa * nv + idx[b]] * dx[b];
+                    if (!std::isfinite(acc)) { okTry = false; break; }
+                    rtry = std::max(rtry, std::fabs(acc));
+                }
+                if (okTry && (rtry < rmax || rtry < 1e-8)) break;
+                alpha *= 0.5;
+            }
             double dmax = 0.0;
             for (int a = 0; a < na; ++a) {
                 const double nv_a = vn[idx[a]];
@@ -1394,14 +1417,15 @@ public:
     double process(double u) noexcept { return processSample(u); }
     double processSample(double u) noexcept {
         double x = pre.empty() ? u : pre.processSample(u);
-        long f = 0, it = 0, mx = 0;
+        long f = 0, it = 0, stepIt = 0;
         for (auto& st : stages) {
+            const long it0 = st.iters;
             x = st.process(x) - (st.c ? st.c->dcOutSubtract : 0.0);
+            stepIt += (st.iters - it0);
             f += st.fails;
             it += st.iters;
-            if (st.maxit > mx) mx = st.maxit;
         }
-        fails = f; iters = it; maxit = mx; ++samples;
+        fails = f; iters = it; if (stepIt > maxit) maxit = stepIt; ++samples;
         return x;
     }
 private:

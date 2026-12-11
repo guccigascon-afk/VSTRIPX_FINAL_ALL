@@ -68,6 +68,7 @@ VsxProcessor::VsxProcessor()
 }
 
 VsxProcessor::~VsxProcessor() {
+    cancelPendingUpdate();
     state.removeParameterListener(vtrc::kId[vtrc::quality], this);
 }
 
@@ -77,13 +78,24 @@ void VsxProcessor::parameterChanged(const juce::String& parameterID, float newVa
                                  static_cast<int>(vtrc::qualityLive),
                                  static_cast<int>(vtrc::qualityZeroLatency));
         const int effQ = isNonRealtime() ? static_cast<int>(vtrc::qualityHq) : q;
-        updateLatencyForQuality(effQ);
+        updateLatencyForQuality(effQ, true);
     }
 }
 
-void VsxProcessor::updateLatencyForQuality(int qual) {
-    const int want = vtrc::Engine::latencyForQuality(qual);
+void VsxProcessor::handleAsyncUpdate() {
+    const int want = desiredLatency.load(std::memory_order_acquire);
     if (reportedLatency.exchange(want, std::memory_order_acq_rel) != want) {
+        setLatencySamples(want);
+    }
+}
+
+void VsxProcessor::updateLatencyForQuality(int qual, bool deferToMessageThread) {
+    const int want = vtrc::Engine::latencyForQuality(qual);
+    desiredLatency.store(want, std::memory_order_release);
+    if (deferToMessageThread) {
+        if (reportedLatency.load(std::memory_order_acquire) != want)
+            triggerAsyncUpdate();
+    } else if (reportedLatency.exchange(want, std::memory_order_acq_rel) != want) {
         setLatencySamples(want);
     }
 }
@@ -94,7 +106,7 @@ void VsxProcessor::prepareToPlay(double rate, int) {
                              static_cast<int>(vtrc::qualityZeroLatency));
     const int effQ = isNonRealtime() ? static_cast<int>(vtrc::qualityHq) : q;
     engine.prepare(rate, params[vtrc::gain]->load(std::memory_order_relaxed), effQ);
-    updateLatencyForQuality(effQ);
+    updateLatencyForQuality(effQ, false);
 }
 
 void VsxProcessor::reset() {
@@ -147,6 +159,11 @@ void VsxProcessor::run(juce::AudioBuffer<float>& buffer, bool bypassed) {
     for (int i = 0; i < vtrc::parameterCount; ++i) values[i] = params[i]->load(std::memory_order_relaxed);
     if (isNonRealtime())
         values[vtrc::quality] = static_cast<float>(vtrc::qualityHq);
+    const int effQ = std::clamp(static_cast<int>(values[vtrc::quality] + 0.5f),
+                                static_cast<int>(vtrc::qualityLive),
+                                static_cast<int>(vtrc::qualityZeroLatency));
+    if (desiredLatency.load(std::memory_order_relaxed) != vtrc::Engine::latencyForQuality(effQ))
+        updateLatencyForQuality(effQ, true);
 
     const auto m = engine.process(buffer.getArrayOfWritePointers(), mainCh,
                                   numSamples, values, bypassed, scPtrs, scCh);
@@ -190,7 +207,7 @@ void VsxProcessor::setStateInformation(const void* data, int size) {
                                  static_cast<int>(vtrc::qualityLive),
                                  static_cast<int>(vtrc::qualityZeroLatency));
         const int effQ = isNonRealtime() ? static_cast<int>(vtrc::qualityHq) : q;
-        updateLatencyForQuality(effQ);
+        updateLatencyForQuality(effQ, false);
         pendingSnap.store(true, std::memory_order_release);
     }
 }

@@ -1011,7 +1011,7 @@ def selftest_v135():
         dsp_st = dsp_stamp_line(P)                        # 0.14.1: the stamp line the tools write (hand-run cpu evidence: `gmk.py dsp-stamp`)
         ok('0.14.1 dsp_stamp_line lists the Gate dsp_src files + models.lib', dsp_st.startswith('# dsp sha256 ') and 'dsp/source/ce_dk.h=' in dsp_st and 'spice/models.lib=' in dsp_st, dsp_st)
         open(os.path.join(P, 'verify_cpp.txt'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n')
-        open(os.path.join(P, 'audit4b.log'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n')
+        open(os.path.join(P, 'audit4b.log'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -88.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n')
         open(os.path.join(P, 'cpu.txt'), 'w', encoding='utf-8').write(dsp_st + '\nCPU 100.0 ns/spl PASS\n')
         open(os.path.join(P, 'cpu_empty.txt'), 'w', encoding='utf-8').close()
         dec_ = os.path.join(P, 'DECISIONS.md'); t_ = open(dec_, encoding='utf8').read()
@@ -1267,6 +1267,7 @@ def selftest_standalone():
         ('test_bjt_models.py', '0.16.1 audio_std.lib BJT models (BC850C/BC550C Nexperia/Philips <=5%, 2N6488 ON Semi Fig.8/10) + manifest provenance'),
         ('test_phase2_hil_partition.py', 'Phase 2: dk partition (0-loop, MNA boundary Z, oracle-monolithic) & anchor HIL wav_null_db/wav_fr_db/fit-physical'),
         ('test_verify_cpp_partitioned.py', 'Phase 2 fix: dk verify-cpp --outdir StageChain + real Newton stats + clean outdir + anchor HIL polarity check'),
+        ('test_prune_signal_dead.py', 'exact signal-dead stage pruning (bypassed stage on ideal DC rail -> null < -170 dB)'),
     ]
     tdir = os.path.join(KIT, 'tests')
     on_disk = sorted(f for f in os.listdir(tdir) if f.startswith('test_') and f.endswith('.py')) if os.path.isdir(tdir) else []

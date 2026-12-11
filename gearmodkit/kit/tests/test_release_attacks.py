@@ -92,7 +92,7 @@ try:
     )
     a4b_p = os.path.join(P, "audit4b_t.txt")
     open(a4b_p, "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -82.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
     )
     asha = gm.sha(a4b_p, 8)
     open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 120.0 ns/spl PASS\n")
@@ -344,8 +344,36 @@ try:
         fails.append(f"F4i APPROVALS.tsv valid reports/./audit4b_t.txt: expected rc=0, got rc={r_ok_norm.returncode}\nSTDOUT:\n{r_ok_norm.stdout}")
     reset()
 
+    # Attack 16 (C1): Spoofing '// dk partition' comment in monolithic DSP file must NOT relax verify_cpp null limit from -120 to -60 dB
+    dsp_p = os.path.join(P, "source", "ModelData.h")
+    orig_dsp = open(dsp_p, encoding="utf-8").read()
+    open(dsp_p, "w", encoding="utf-8").write("// fake dk partition comment\n" + orig_dsp)
+    stamp_spoof = gm.dsp_stamp_line(P)
+    open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp_spoof}\ncompile : PASS\nMAIN : null -75.0 dB (PASS <= -60 dB)\n"
+    )
+    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp_spoof + "\nCPU 120.0 ns/spl PASS\n")
+    a4b_spoof = open(os.path.join(P, "audit4b_t.txt"), encoding="utf-8").read().replace(stamp, stamp_spoof)
+    open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8").write(a4b_spoof)
+    r_c1 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
+    chk_rc1("A16 (C1) spoofed '// dk partition' comment cannot relax -120 dB null limit", r_c1.returncode, r_c1.stdout)
+    reset()
+
+    # Attack 17 (H3): Single-level audit4b evidence (< 3 operating levels) must FAIL --release
+    open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8").write(
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
+    )
+    r_h3 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
+    chk_rc1("A17 (H3) single-level audit4b (< 3 levels) FAILs --release", r_h3.returncode, r_h3.stdout)
+    reset()
+
+    # Attack 18 (H4): gmk.py anchor with no args must print usage docstring (not 'missing or invalid arguments')
+    r_h4 = run_gmk(P, "anchor")
+    if "Layer 5 External Reality Anchor" not in (r_h4.stdout + r_h4.stderr):
+        fails.append(f"A18 (H4) gmk.py anchor missing docstring:\n{r_h4.stdout}\n{r_h4.stderr}")
+
 finally:
     shutil.rmtree(td, ignore_errors=True)
 
-print("FAIL:\n" + "\n".join(fails) if fails else "PASS (37/37 adversarial & governance checks caught)")
+print("FAIL:\n" + "\n".join(fails) if fails else "PASS (40/40 adversarial & governance checks caught)")
 sys.exit(1 if fails else 0)

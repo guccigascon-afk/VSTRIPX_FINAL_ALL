@@ -185,6 +185,52 @@ def prune(el, keep, gnd):
     return out, sorted(e[1] for e in el if e not in out)
 
 
+def prune_signal_dead(el, devs, roots, gnd, vs):
+    """Exact graph pruning of stages disconnected from the signal path (connected only via GND and ideal
+    zero-impedance DC voltage rails where cu == 0). Mathematically identical to the full circuit (null < -170 dB)
+    because ideal DC rails enforce constant voltage regardless of current drawn by isolated/bypassed stages.
+    Returns (elements, devs, removed refs)."""
+    boundary = set(gnd) | {None}
+    for _, p_, n_, cu, _ in (vs or ()):
+        if cu == 0.0 and (n_ is None or n_ in gnd) and p_ is not None:
+            boundary.add(p_)
+    par = {}
+    def f(n):
+        while par.setdefault(n, n) != n:
+            par[n] = par[par[n]]
+            n = par[n]
+        return n
+    def link(ns):
+        nb = [n for n in ns if n not in boundary]
+        for n in nb[1:]:
+            par[f(nb[0])] = f(n)
+    for e in el:
+        link(element_nodes(e))
+    for dv in devs:
+        link(dv['n'].values())
+    for _, p_, n_, cu, _ in (vs or ()):
+        if cu != 0.0 or (n_ is not None and n_ not in gnd):
+            link((p_, n_))
+    live = {f(n) for n in roots if n not in boundary}
+    if not live:
+        return el, devs, []
+    out_el, drop = [], []
+    for e in el:
+        nb = [n for n in element_nodes(e) if n not in boundary]
+        if nb and any(f(n) in live for n in nb):
+            out_el.append(e)
+        else:
+            drop.append(e[1])
+    out_devs = []
+    for dv in devs:
+        nb = [n for n in dv['n'].values() if n not in boundary]
+        if nb and any(f(n) in live for n in nb):
+            out_devs.append(dv)
+        else:
+            drop.append(dv['ref'])
+    return out_el, out_devs, sorted(set(drop))
+
+
 def fr_s(m, freqs):
     """H(s) of the descriptor system (consistency with gmk.solve)."""
     return np.array([m['d'] @ np.linalg.solve(m['G'] + 2j * math.pi * f * m['Cd'], m['b']) for f in freqs])

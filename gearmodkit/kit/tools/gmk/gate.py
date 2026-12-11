@@ -78,7 +78,21 @@ def _is_externally_approved(root, target_tok, approvals):
                 return True
     return False
 
+def _is_partitioned_dsp(root, cfg):
+    for d_ in cfg.get('dsp', []):
+        p = os.path.join(root, d_.split('@')[0])
+        if not os.path.isfile(p): continue
+        txt = open(p, encoding='utf-8', errors='replace').read()
+        l1 = txt.splitlines()[0] if txt else ''
+        if (re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+partition\s*\|', l1)
+                and re.search(r'\|\s*partitioned\s+@\s+\S+', txt)
+                and re.search(r'"\w+_S1"', txt) and re.search(r'"\w+_S2"', txt)):
+            return True
+    return False
+
 def _validate_verify_cpp(body, bn, is_partitioned=False):
+    if re.search(r'^#\s*mode:\s*monolithic\b', body, re.M):
+        is_partitioned = False
     null_lim = -60.0 if is_partitioned else -120.0
     errs = []
     if not (re.search(r'compile\s*:\s*PASS', body) and re.search(r'\bPASS\b', body)):
@@ -477,6 +491,7 @@ def cmd_check(a):
         if any(t.lower().endswith('.vst3') for t in seen): need.append(('pluginval', 'pluginval'))
         if tgt_map: need.append(('anchor', 'anchor'))
         matched_targets = set()
+        audit4b_blocks = 0
         cpu_max_pct = 50.0
         if cfg.get('cpu_max_pct'):
             cm_v = _pfloat(cfg['cpu_max_pct'][0])
@@ -506,14 +521,11 @@ def cmd_check(a):
                         else:
                             matched_targets.add(mt_.group(1))
                     if stem == 'verify_cpp':
-                        _is_part = any(
-                            'dk partition' in open(os.path.join(root, d_.split('@')[0]), encoding='utf-8', errors='replace').readline()
-                            for d_ in cfg.get('dsp', [])
-                            if os.path.isfile(os.path.join(root, d_.split('@')[0]))
-                        )
+                        _is_part = _is_partitioned_dsp(root, cfg)
                         for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
+                        audit4b_blocks += len(re.findall(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b', body_, re.M))
                         for em in _validate_audit4b(body_, bn_, accepted=is_acc_):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'cpu':
@@ -529,6 +541,10 @@ def cmd_check(a):
                         elif st_ != cur_dsp:
                             d_ = sorted(f_ for f_ in set(st_) | set(cur_dsp) if st_.get(f_) != cur_dsp.get(f_))
                             line('release', f'FAIL STALE {os.path.basename(t_)}: dsp source changed since evidence ({"; ".join(f"{f_} {st_.get(f_, chr(8212))}->{cur_dsp.get(f_, chr(8212))}" for f_ in d_[:6])})', False)
+        if any(re.fullmatch(r'audit4b[\w.-]*\.(?:txt|log|csv|json|md)', os.path.basename(t), re.I)
+               and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0 for t in seen):
+            if audit4b_blocks < 3:
+                line('release', f'FAIL audit4b: only {audit4b_blocks} level block(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)', False)
         if tgt_map:
             uncovered = sorted(set(tgt_map) - matched_targets)
             if uncovered:
