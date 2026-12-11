@@ -20,7 +20,7 @@ inline constexpr double kVuVolts = kDbuVolts * 1.5848931924611136;              
 inline constexpr int kLatency = vdl::kLatencySamples;                                  // 76 host samples (Live & HQ)
 inline constexpr double kTwoXFrom = 88200.0;
 inline constexpr double kOptoLineUp = 1.0525676060825209;   // TGL 1.3.3: 10^(0.445/20), LA502 insertion loss
-inline constexpr double kMp573LineUp = 1.0631;   // +0.532 dB (PREAMP VU 0.00 at 1.0)
+inline constexpr double kMp573LineUp = 0.400442; // -7.949 dB (MIC10: PREAMP VU 0.00 at 1.0)
 inline constexpr double kTapeLineUp = 1.2363;    // +1.844 dB
 inline constexpr double kDynPadDb = -16.0;
 inline const double kDynPad = std::pow(10.0, kDynPadDb / 20.0), kDynMakeup = 1.0 / kDynPad;

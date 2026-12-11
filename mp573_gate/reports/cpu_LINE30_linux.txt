@@ -1,5 +1,5 @@
 # netlist netlist/MP573_R2.net sha256 42b27d1c
-# dsp sha256 dsp/source/gmk_dk_runtime.h=7073175f dsp/source/mp573_dk.h=a3cc45da dsp/source/mp573_trim.h=156f821e spice/models.lib=bcbf996b
-# /tmp/build-vstripx-rel/bench Linux x86_64 (-O2), 5s program, MP573-only (byLa502=1,byMu524=1,byTs500=1,byDriver=1), partitioned @ A1_E3 (S1 M=48/ns=20/nv=1 -> S2 M=40/ns=15/nv=7):
-48000 Hz (2x OS, stereo): 8.37% @ 48k | 1743 ns/spl (mono: 4.18% @ 48k | 871 ns/spl)
-96000 Hz (2x host, stereo): 8.84% @ 96k | 920 ns/spl (mono: 4.42% @ 96k | 460 ns/spl)
+# dsp sha256 dsp/source/gmk_dk_runtime.h=7073175f dsp/source/mp573_dk.h=5eb1c5f4 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
+# /tmp/build-mic10/bench Linux x86_64 (-O2), 5s program, MP573-only (MIC10, byLa502=1,byMu524=1,byTs500=1,byDriver=1):
+48000 Hz (2x OS, stereo): 9.35% @ 48k | 1948 ns/spl (mono: 4.67% @ 48k | 974 ns/spl)
+96000 Hz (2x host, stereo): 9.49% @ 96k | 989 ns/spl (mono: 4.75% @ 96k | 495 ns/spl)
