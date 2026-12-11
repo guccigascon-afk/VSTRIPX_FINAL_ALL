@@ -215,8 +215,7 @@ VLN   0 92 DC 40
 .MODEL TL072 OPAMP (A0=2e5 GBW=3e6 VHR=1.5)
 * gmk: UNVERIFIED src=ti_lm4562_snas326k range="25C,VS=+-15V,GBW=55MHz,SR=20V/us,VOM=+-14V"
 .MODEL LM4562 OPAMP (A0=1e6 GBW=55e6 VHR=1.0)
-* verified_ngspice: curve-check [0.2..10]A Vce=2V median Ic=14.97% hFE=10.56% | onsemi 2N6487/D Fig.7/8/10 (<0.2A extrapolated)
-* gmk: UNVERIFIED src=onsemi_2n6488_2n6487d range="25C,IC=0.2-10A,VCE=2V(Fig.7/8/10 fit; quiescent 64mA extrapolated)"
+* gmk: UNVERIFIED src=onsemi_2n6488_2n6487d range="25C,IC=0.2-10A,VCE=2V(Fig.8/10 vector-extracted from PDF; curve-check Ic max=71.56%,median=20.24%,hFE max=10.82%,median=3.96% > max 10%; Ic-at-Vbe error is ill-conditioned: 1 px of Fig.10 = 19 mV = x2 in Ic; quiescent 64mA extrapolated)"
 .MODEL 2N6488 NPN (IS=1.2573e-11 BF=234.1 VAF=100 IKF=0.90086 NF=1.0039 ISE=5.5377e-12 NE=1.5044 RB=0.0635 RE=0.05499 CJE=556e-12 VJE=0.65 MJE=0.37 CJC=273e-12 VJC=0.75 MJC=0.25 FC=0.5 TF=3.8e-9)
 * gmk: UNVERIFIED src=cc_12au7 range="Va=250V,Vg=-8.5V->10.5mA,mu=17 (circuit-codex CC0)"
 .MODEL 12AU7 TRIODE (MU=17 EX=1.5 KG1=3147.24 KP=92.0856 KVB=300)

@@ -3,10 +3,10 @@
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
 ## 0.16.1 (10/12, Sửa thư viện BJT dùng chung từ kiểm chứng V-STRIP X r5)
-- `kit/models/audio_std.lib`: thêm `BC850C` & `BC550C` (Nexperia `BC850C` Ext 42/2018 Date 2026-03-10, kiểm chứng ngspice `@2 mA, 5 V` vs datasheet Philips `BC549; BC550` p.4: `VBE=660.0 mV`, `Ic=-1.73%`, `hFE=496.8 vs 520 -4.46%`); thay `2N6488` thô (`10^7%` sai số theo `fit_curve.py`) bằng bản fit ON Semi `2N6487/D` Fig.7/8/10 (`median Ic 14.97%`, `hFE 10.56%` trong `[0.2, 10] A`).
-- `kit/models/curves/`: thêm `BC550C_vbe_hfe.csv` (`method=table`) và `2N6488_vbe_hfe.csv` (`method=plot`) để `gmk curve-check` kiểm tự động.
+- `kit/models/audio_std.lib`: thêm `BC850C` & `BC550C` (Nexperia `BC850C` Ext 42/2018 Date 2026-03-10, kiểm chứng ngspice `@2 mA, 5 V` vs datasheet Philips `BC549; BC550` p.4: `VBE=660.0 mV`, `Ic=-1.73%`, `hFE=496.8 vs 520 -4.46%`); thay `2N6488` thô (`10^7%` sai số theo `fit_curve.py`) bằng bản fit ON Semi `2N6487/D` Fig.7/8/10, khai báo `> max 10%` và giữ `UNVERIFIED` (trên 12 điểm trích từ vector PDF: `Ic max=71.56%, median=20.24%` do 1 px Fig.10 ≈ 19 mV ≈ 2× `Ic`, `hFE max=10.82%, median=3.96%`).
+- `kit/models/curves/`: thêm `BC550C_vbe_hfe.csv` (`method=table`) và `2N6488_vbe_hfe.csv` (`method=vector`, sinh bởi `evidence/extract_2n6488_vector.py`) để `gmk curve-check` kiểm tự động.
 - `kit/tools/sources/manifest.tsv`: thêm `ds_nexperia_bc850c`, `ds_philips_bc550` cho 2 model BJT mới trong `audio_std.lib`.
-- `kit/tests/test_bjt_models.py`: kiểm chứng hồi quy curve + provenance của `BC850C`/`BC550C`/`2N6488`, nối vào `selftest_standalone()`. (Các ghi chú riêng theo mạch Neve/Carnhill giữ ở Project `mp573_gate/`, không nhồi vào kit dùng chung.)
+- `kit/tests/test_bjt_models.py`: kiểm chứng hồi quy curve + provenance của `BC850C`/`BC550C`/`2N6488`, nối vào `selftest_standalone()`; `kit/tools/gmk/selftest.py` cập nhật fixture `audit4b.log` trong test `C4` thêm dòng số đo `Null`/`Gain` theo yêu cầu 0.16.x. (Các ghi chú riêng theo mạch Neve/Carnhill giữ ở Project `mp573_gate/`, không nhồi vào kit dùng chung.)
 
 ## 0.15.3 (10/12, Vá bug kit tái hiện khi làm V-STRIP X, nguồn: vstripx/work/CASE_STUDY.md)
 Mỗi mục: test đỏ trên 0.15.2 → sửa → xanh (`kit/tests/test_v0153.py`, nối vào selftest). Thứ tự = mức ảnh hưởng tới độ đúng.
