@@ -176,3 +176,7 @@ Mở đủ file (qua proxy phiên, môi trường `vstripx-final-all` có thêm 
 - **Lệch đo được:** GR của LA502 thật phụ thuộc tần số (10 dB @1 kHz → 5,5 dB @10 kHz → 2,5 dB @20 kHz; designer xác nhận do C14, cực 7,2 kHz của U5b). Strip: 12,4 / 12,5 / 12,5 dB (phẳng). Nguyên nhân đọc trong source: opto được điều khiển bằng side-chain MU524 (`DynamicsX.h`), không có U5b/C14/HPF/ATTK/ratio của LA502. Là quyết định kiến trúc của bản lai X, chưa sửa.
 - Mốc chưa đối chiếu với model: MP573 Zout 66 Ω @1 kHz; LA502 GR meter 15 V→10,6 V (−3 dB)/1,5 V (−20 dB); decay 200–300 ms.
 - Môi trường: tạo `vstripx-final-all` (personal) để mở host nghiên cứu; Default không đổi.
+
+## A7. Bổ sung 13/12 (kiểm kê repo, lệnh + số: `vstripx_src/evidence/inventory_20261213.txt`)
+- A3 ghi "không có số đo máy thật cho chuỗi strip": đúng cho cả chuỗi, LA502, MP573; SAI cho lõi MU524: `donors/VDLMU524_Hardware_1_2_1_Source.zip/reports/` có số đo NAT thật R0/R1 (350 dòng mỗi file, 5 tần số). Model MU524 1.2.0 vs số đo, theo bảng ngưỡng tai: 315 BỎ QUA / 854 ABX / 140 SỬA (hài).
+- A2: số 8 kHz +7,07° nay có file (`VDLTS500_0_1_6/evidence/diag_audit4b_TS500_8k_100Hz_20261213.txt`): không đổi theo mức, tỉ lệ theo tần số, TS500 không có đường dry/wet.

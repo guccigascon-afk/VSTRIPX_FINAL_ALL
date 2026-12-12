@@ -9,6 +9,7 @@ Từ thư mục Project, `NL="<net> --models spice/models.lib --map sync_map.tsv
 2. `gmk.py dk verify-cpp $NL --fs 48000 --os 4 --oracle-spice` (`-Werror`, null `<= -120 dB`, `fails == 0`, gain/H2..H7 vs ngspice).
 3. `gmk.py dk bridge $NL --outdir dsp --name <ns>` → `python3 dsp/run.py check` (5/5). Gate: `- dsp: dsp/source/<ns>_dk.h@<B>` (STALE khi netlist/`.model`/map đổi). DSP tay theo `net::`: `gen_consts.py` → `net_consts.h`, khai vào `dsp:`.
 4. FR `dk ir` vs `ac` (`ear`); THD `dk thd` vs `spice thd` (biến áp `dk fit --param T1_SAT`); comp `dk gr` vs `spice gr`; có `targets.tsv` thì `gmk.py anchor <net> --targets targets.tsv --save <project>/evidence/anchor_main.txt`. Mức: 1.0 FS = 1 V tại `--in`/`--out`, 0 dBFS ↔ dBu chốt ở S4. (Nếu có `CASE_STUDY.md`, ghi ngắn mục `## S3`.)
+5. Strip: ghi gain từng gear, bù digital, headroom dBu; đổi vị trí/config thì so `spice thd` với `dk thd` trước khi gọi là lỗi.
 
 ## Ra
 - `dsp/source/<ns>_dk.h`, `gmk_dk_runtime.h`, `CompModel.h`; `check` PASS (0 `SHADOW`, không STALE); `dsp/run.py check` 5/5; `verify-cpp` PASS.
