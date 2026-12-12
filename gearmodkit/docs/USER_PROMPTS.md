@@ -43,6 +43,7 @@ Nguồn: (a) tin nhắn sau compact, trích gần nguyên văn kèm giờ NZ; (b
 | Đang kiệt sức, lo lắng, tinh thần suy sụp; muốn đi ăn/nghỉ mà việc vẫn chạy | [tóm tắt] + 19:20, 19:38 'im sick of this', 19:47 | Ủy quyền + CHỐT (Bảo vệ user) |
 | Khiếu nại/refund đã gửi; lo ảnh hưởng người dùng khác | [tóm tắt] | KHÔNG ghi (không phải việc kỹ thuật) |
 | 07/12 15:00 | "Có làm bước diggin, nhưng luật bằng text thì không ăn thua. Đọc phần ép agent browse, cấm bỏ cuộc khi gặp 403, cấm sử dụng snippet" + "Giữ V/FS ra 51,9, hay đặt theo chuẩn mức? … làm sao mà tôi biết được? exhaust the internet" | L50 gate ép browse bằng máy (07/12, test_sources_fetch); V/FS ra 51,9 = hệ số đổi FS→volt của audit, sản phẩm unity ở DRIVE giữa, không đổi âm thanh |
+| 12/12 (phiên kiểm toán) | Kiểm toàn bộ kit và vstripx. Kit: minimal work, maximum accuracy; bộ kit dùng cho NHÂN VIÊN circuit modelling, output phải ra CHUẨN NGÀNH cả về tiếng lẫn CPU (nhìn như head of UAD). Strip: trải nghiệm 1:1 replica hardware từ tiếng đến mọi thứ khác. Sửa 'goal' tôi nói sai ('kit đủ tốt để nhóm xây 1 plugin'). Đừng làm mỗi strip mà quên cải thiện kit; cái gì đúng, đáng mới làm; hỏi thẳng, không dùng thuật ngữ, đừng duyệt cho xong | /gmk-adversarial-audit args + 3 tin sau | chưa vào STATE §2 (STATE ghi 'nhóm white-box'; tin user thắng) |
 
 ## E. Câu hỏi user hay hỏi (để agent trả lời trước)
 Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc lại toàn bộ chat chưa? Vì sao agent khác tìm được (bench, measurement) còn bạn không? File viết ra có được dùng không? Giờ tôi phải làm gì?
