@@ -197,6 +197,29 @@ try:
 finally:
     shutil.rmtree(td2, ignore_errors=True)
 
+# F12 (0.16.3): gmk replay -- forged number / flipped verdict = DRIFT; evil `# cmd` is refused, never executed
+sys.path.insert(0, os.path.join(KIT, "tools"))
+from gmk.replay import compare
+_old = "H4   -71.9 /  -83.3 dBc  (bỏ qua < -72.0)  SỬA\nNull -36.1 dB  PASS (ngưỡng -60)\n"
+_new = "# diag x 1\nH4   -71.9 /  -83.3 dBc  (bỏ qua < -72.0)  SỬA\nNull -36.1 dB  PASS (ngưỡng -60)\nextra line from a newer tool\n"
+for _name, _o, _n, _want in (("same numbers + extra line", _old, _new, 0), ("forged -71.9 -> -75.9", _old.replace("-71.9", "-75.9"), _new, 1),
+                              ("verdict flipped", _old.replace("SỬA", "BỎ QUA"), _new, 1), ("line missing in re-run", _old, "Null -36.1 dB  PASS (ngưỡng -60)\n", 1)):
+    ran += 1
+    if bool(compare(_o, _n)[0]) != bool(_want):
+        fails.append("F12 replay compare: " + _name)
+td3 = tempfile.mkdtemp()
+try:
+    ev = os.path.join(td3, "evil.txt"); mark = os.path.join(td3, "pwned")
+    open(ev, "w", encoding="utf8").write(f"# cmd (x): python3 -I ../kit/tools/gmk.py ear a b; touch {mark}\nNull -1 dB\n")
+    open(os.path.join(td3, "evil2.txt"), "w", encoding="utf8").write(f"# cmd (x): sh -c 'touch {mark}'\n")
+    for e in ("evil.txt", "evil2.txt"):
+        r = subprocess.run([sys.executable, "-I", GMK, "replay", os.path.join(td3, e)], capture_output=True, text=True)
+        ran += 1
+        if r.returncode == 0 or os.path.exists(mark):
+            fails.append("F12 replay ran or accepted an evil # cmd: " + e)
+finally:
+    shutil.rmtree(td3, ignore_errors=True)
+
 if fails:
     print(f"FAIL ({len(fails)}/{ran})")
     for f in fails:

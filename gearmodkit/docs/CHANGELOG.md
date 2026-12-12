@@ -2,6 +2,11 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.3 (12/12, replay + sửa lỗi phát hiện khi xem lại 4b)
+- Mới `gmk.py replay <evidence.txt> [--tol 0.2]`: chạy lại dòng `# cmd` (chỉ `python3 -I <kit>/gmk.py audit-4b|audit-diff|dk verify-cpp|ear`, đường dẫn thay bằng kit đang chạy; lệnh khác bị từ chối, không chạy) và so từng dòng không-`#`: cùng khung chữ (kể cả verdict), số lệch ≤ tol. Số bịa, verdict đổi, dòng mất = `DRIFT` rc 1. Evidence TS500 audit4b r5: các dòng H2–H9 khớp ≤0.1 dB, chỉ lệch dòng `Oracle config` (tool cũ chưa in `--rs 0`) → cần sinh lại evidence trước khi nối vào CI (sinh lại đổi sha ACCEPT = quyết định của người duyệt).
+- `ear --thd`: hết traceback `TypeError` khi f0 của A và B nằm hai bên ranh giới fs/2 (audit-4b ở 8 kHz); test F11, F12 trong `test_audit_fixes.py`.
+- Phát hiện (chưa sửa, cần quyết): 4b TS500 ở 8 kHz product lệch Oracle pha +7.07° (≈2.5 µs, tỉ lệ theo f; null sau bù −104.5 dB) nên gate pha 5° báo `SỬA`; 100 Hz gain −0.32 dB.
+
 ## 0.16.2 (12/12, Sửa theo kiểm toán đối kháng `AUDIT_REPORT.md`; test đỏ trên 0.16.1 → xanh: `kit/tests/test_audit_fixes.py`)
 - `check --release`: đếm ACCEPT chờ duyệt không phân biệt hoa/thường (trước: `accept` viết thường qua mặt rc 2); không đọc `APPROVALS.tsv` trong Project (chỉ `--approvals FILE` ngoài cây Project; file trong cây bị báo FAIL).
 - `check --release`: tiêu đề block cuối phải có `PASS`; chạy S0–S2 (`gmk stage`); regex verdict rộng hơn (`rc=-11`, `FAILED:`, `Segmentation fault`, `Mutation score: a / b`); trần CPU mặc định 25 % (Gate chỉ hạ được, tối đa 50 %), đọc cả dòng `x% CPU`; `negctrl*` phải chứa dòng FAIL, `audit_diff*` phải có LAYER 1A/1C + dGain.

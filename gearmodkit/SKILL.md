@@ -3,7 +3,7 @@ name: gear-mod-kit
 description: Dựng và kiểm chứng mô hình DSP analog-modeling (C++/JUCE/VST3) từ netlist gear thật — netlist → ngspice + nodal DK → C++, gate máy kiểm (gmk.py check/lock/audit-diff/curve-check/audit-4b/dk bridge). Dùng khi làm white/grey-box emulation, mod mạch donor, kiểm model linh kiện, rút gọn CPU, hoặc người dùng nhắc gmk, gate, Gear Mod Kit, VDL, ROLE: HW, ROLE: DSP.
 ---
 
-# Gear Mod Kit 0.16.2
+# Gear Mod Kit 0.16.3
 
 ## Vào việc
 1. Đọc `kit/AGENTS.md` (luật, 4 lớp Oracle). Không đọc cả chat.
