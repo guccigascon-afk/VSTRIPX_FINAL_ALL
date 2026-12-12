@@ -142,7 +142,7 @@ Mọi dòng dưới đây có lệnh chạy lại được trên commit `438bbb2
 | Neo hardware im lặng khi Gate không khai `targets:` | `check --release` in `UNANCHORED` (không đổi PASS/FAIL) | F13, `test_anchor.py` |
 | CI không chạy release gate / same_files / trần CPU | thêm 3 bước vào `.github/workflows/ci.yml` (trần CPU Linux 35% @48k) | YAML parse; chưa chạy trên runner |
 
-Ma trận tấn công cũ chạy lại trên 0.16.2: 28 FAIL, 11 vẫn PASS (A3, A8, A9d, A15, A22b, A23, A27, A28, A30, A31 + baseline). Cả 10 đều thuộc lớp "evidence là chữ do agent viết" (không chữ ký, kit không giữ khoá); `gmk replay` chỉ chặn được nếu evidence có `# cmd` và người chạy gọi nó (chưa nối CI).
+Ma trận tấn công cũ chạy lại trên 0.16.2: 28 FAIL, 11 vẫn PASS (A3, A8, A9d, A15, A22b, A23, A27, A28, A30, A31 + baseline). 8 trong 10 (A3, A15, A22b, A23, A27, A28, A30, A31) thuộc lớp "evidence là chữ do agent viết" (không chữ ký, kit không giữ khoá); `gmk replay` chỉ chặn được nếu evidence có `# cmd` và người chạy gọi nó (chưa nối CI). **A8 (đổi tên bảng D2) và A9d (bỏ dòng `- sources:`) là lỗ cấu trúc của gate, chưa sửa trong 0.16.x** — việc kế tiếp của kit.
 
 ## A2. Phát hiện khi xem lại 4b (chưa sửa, cần quyết)
 - TS500 `audit-4b` ở 8 kHz: product lệch Oracle pha +7,07° (≈2,5 µs, tỉ lệ theo tần số: 0,90° @1 kHz), null sau bù gain+pha −104,5 dB; ngưỡng pha 5° nên báo `SỬA`. Nguyên nhân (delay phân số hay frequency warping) CHƯA xác định.
