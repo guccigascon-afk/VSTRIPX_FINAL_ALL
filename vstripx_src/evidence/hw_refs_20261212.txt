@@ -24,3 +24,12 @@
 ## E. Strip measurement against B (vstripx_src/tests/gr_freq.py, b6/render, 96 kHz, LA502 only: byMp573=byMu524=byTs500=byDriver=1)
 - compression=30, -10 dBFS: GR 1 kHz 12.39 dB | 10 kHz 12.53 dB | 20 kHz 12.53 dB. compression=60: 16.03 | 16.17 | 16.17 dB.
 - Hardware (B): 10 | 5.5 | 2.5 dB. Strip GR is frequency independent. Cause (read in source, not a guess): V-STRIP X drives the opto from the MU524-derived sidechain (DynamicsX.h: muScGain, senseHpf with MU524 R18/C15, R3Timing); LA502 U5b/C14/R20/R21 and the LA502 attack/HPF/ratio networks are not in the signal path (C14, R20, R21 exist only as unused constants in VtrcLa502Constants.h).
+
+## F. MU524 (Sound Skulptor, designer JPK) — added 2026-12-12, opened by curl (full files)
+- PDFs (sha256 first 16): mu524_usermanual_01 39c6b8fbc08dd97b (rev 1.1: GR meter 0..-20 dB, IN/BYPASS/LINK, LIMIT, OUT, HPF, REC, FAST ATTK) | mu524_setup-guide_01 5dc45a25014b8e16 (rev 1.1) | mu524_schematic_01 29992ab1aa65effd | mu524_partslist_01 567a626d4291451b. URLs: soundskulptor.com/skdocs/mu524-*.pdf (not committed; re-download).
+- Setup guide: B+ 45..48 V; step 6: 1.0 VAC in -> 3..4 VAC out compressor on; step 8: 6.0 VAC out (OUT pot), TR4 Vref; step 9: TP6 = -2 VDC <-> -3 dB (6.0 VAC -> 4.25 VAC); step 10: TP6 = -3.6 VDC <-> -6 dB (6.0 -> 3.00 VAC); step 11: meter reads -6 dB.
+- JPK forum, topic 349 (ref/b24_t349.txt): "A 1.5 VAC signal (+6 dBu) should give more than 15 dB attenuation." (R16 lower -> more max gain.) topic 7354 (ref/b24_t7354.txt): both setup points (-3 dB@-2 V AND -6 dB@-3.6 V) must be set; OUT pot set for 6.0 VAC with jumper removed. topic 482 (ref/b24_t482.txt): healthy-ish build numbers V+/V- 15.2-15.3, B+ 46.3, TP1/TP2 ~31 VDC (healthy values are builder-reported, not designer-certified).
+- Other board-24 topics are troubleshooting of faulty builds: no extra healthy numbers (no attack/release/THD published for MU524 in 46 topics grep'd for release|attack|ratio|THD|dBu).
+## G. Strip vs F (tests/cal_mu.cpp, run 2026-12-12, host g++ -O1)
+- cell gain 1 kHz -0.001 dB; TP6 -2.0 V -> GR 2.958 dB; -3.6 V -> 6.000; -8.0 V -> 20.000 dB. Model was already calibrated to these setup points (not independent evidence: it IS the calibration source). 
+- NOT checked: topic 349 (1.5 VAC -> >15 dB): needs whole-chain test with input-pot/gain mapping unknown; recorded as open.
