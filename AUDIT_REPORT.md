@@ -166,3 +166,7 @@ Kết luận trung thực: số "null −161…−179 dB" là code so với mô 
 5. `gmk anchor` chưa bắt buộc trong release; CI vẫn dùng `--allow-accept`.
 6. Chưa chạy: ABX, build Windows/macOS, ASAN/UBSAN và `sound_probe` r6.
 7. Plugin cài sẵn trong môi trường là 0.15.2 (khác repo 0.16.4): dựng lại slim `gearmodkit/dist/gearmodkit_0.16.4_slim.zip` rồi upload để hết lẫn lộn bản.
+
+## A5. Đối chiếu số đo máy thật của TS500, chạy lại 12/12
+- `g++ -O2 -std=c++17 -Isource tests/bench_jpk.cpp` rồi chạy trong `gearmodkit/VDLTS500_0_1_6` trên DSP hiện tại: rc 0, `RESULT PASS (0 gate failures)`, 23/23 dòng PASS; output giống hệt `tests/BENCH_JPK.txt` đã lưu (diff rỗng). Tham chiếu: số đo JPK + builder trên forum Sound Skulptor (`docs/TS500_HW_EVIDENCE_FORUM.md`), dung sai 0,5–1 dB, 10 kHz chỉ INFO (băng thông DMM).
+- Gate `check --release` KHÔNG đọc kết quả này: không có loại evidence nào cho bench máy thật, và repo không có `targets.tsv` của TS500 (lần chạy `anchor` 10/12 không được lưu). Khai `targets:` không phải một dòng: cần viết hàng số đo + ánh xạ điều kiện JPK (pot, SAT, BIAS) sang `--set` của netlist. Chưa làm; nếu làm thì là một thiết kế cổng riêng, không vá thêm luật.
