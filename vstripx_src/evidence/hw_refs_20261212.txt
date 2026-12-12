@@ -1,0 +1,26 @@
+# Hardware references found 2026-12-12 for V-STRIP X (LA502 + MP573), no real unit needed. Opened by curl through the session proxy (full files, not summaries).
+# Downloads (sha256 first 16): la502_usermanual01.pdf d585bcd10f55ce58 | la502_setup04.pdf 7b1616291bdd161c | la502_schematic04.pdf 1cdd760d4b124e10 | mp573_usermanual01.pdf f5fd7df34bb6e829 | mp573_setup02.pdf 97296be588e60bd6 | moore_aes.pdf c3fe9998d39ea019
+# Forum text saved under evidence/ref/ (Sound Skulptor forum: board 7 LA502, board 30 LA502T, board 14 MP573): b7_t285 b30_t7437 b30_t7438 b14_t520 b14_t536.
+# NOT opened (blocked): groupdiy.com (HTTP 403), 500-series.fandom.com (403), dafx.de DAFx26 paper 30 (connection failed). arXiv 2606.18573 = SSL bus compressor dataset (not LA502/MP573).
+
+## A. Official LA502 specs (soundskulptor.com/skdocs/la502-usermanual-01.pdf rev 1.1; la502-setup-guide-04.pdf rev 1.2)
+- Ratio: 3 positions Ratio 3 / 20 / 6. HPF in sidechain: 0 / 100 Hz / 200 Hz. ATTK: 5 mS (natural opto attack) / 10 mS / 20 mS (sidechain delay). Meter: GR -3 dB to -20 dB. PEAK: "from zero to more than 40 dB of gain reduction".
+- Setup step 6: GAIN for exactly 15 VAC out; PEAK until 10.6 V -> -3 LED lit (20*log10(10.6/15) = -3.01 dB); PEAK until 1.5 V -> -20 LED lit (20*log10(1.5/15) = -20.00 dB). Step 3: V+ 15..16 V, V- -15..-16 V. Step 5: output up to 20 VAC at least; PEAK clockwise takes 15 VAC down to 1 VAC or less.
+
+## B. LA502 forum measurements (JPK = designer)
+- topic 285 (RuudNL, 2022-09-27): 1 kHz, GR 10 dB (10:1, 10 mS); same level at 10 kHz GR 5.5 dB; at 20 kHz GR 2.5 dB. JPK 2022-09-28: "this effect is caused by C14. It mimics the limited bandwidth of the tube sidechain of the LA2A."
+- topic 7437: JPK: decay "set by the cell itself ... about 200-300 ms"; 5 ms vs 10/20 ms attack "should only change the gain by 0.5 dB" on a steady sine. Builder: 1.000 V in, 0.924 V out with no GR; after meter recal at 10 mS attack: 1 kHz 1.000 V in, 0.711 V out -> -3 dB LED just lit.
+- topic 7438: TP8 DC at meter points: 0 V (15 VAC out), 0.03..0.05 VDC (10.6 V, -3 dB), 0.39..0.592 VDC (1.5 V, -20 dB); JPK: "values ... are correct"; TP4/TP5 should be 11-12 VAC for Vout 15 VAC.
+- Schematic (la502-schematic-04.pdf page 2): U5b non-inverting, feedback R21 47k || C14 470p, R20 470R + C13 100u to ground: gain 1+R21/R20 = 101 (40 dB) with a pole at 1/(2*pi*R21*C14) = 7205 Hz. Computed sidechain drive vs LF: 1 kHz -0.08 dB, 10 kHz -4.66 dB, 20 kHz -9.39 dB.
+
+## C. MP573 (JPK, Sound Skulptor forum board 14)
+- topic 536: "The real output impedance at 1kHz (just measured) is 66 ohms."
+- topic 520 (2024-10-16): "With the impedance set to 1200, the gain should be just a little under unity, around -0.7dB." (gain-switch position not stated in the post; AMBIGUOUS, not used as a gate)
+- Official: gain 10..60 dB in 6 steps, TRIM +-10 dB; 10 and 20 dB positions bypass the first stage (user manual rev 1.1). Setup: V+ about 24.2 V (24.0 V with output transformer), 3.0 V across R39 (TP4-TP2) = about 65 mA bias.
+
+## D. Similar-unit reference (NOT LA502): Moore et al., AES 140th Conv. 2016, real LA-2A, Prism ADA8, Snap Studios
+- THD % at 0 / +9 / +16 dBu: LA2A 0.20 / 0.50 / 0.90. During compression, 125 Hz in-comp 2.13 / release 1.18; 1 kHz in-comp 2.64 / release 2.38. LA502 is solid-state with a different signal path: use only as an order-of-magnitude reference, never as a target.
+
+## E. Strip measurement against B (vstripx_src/tests/gr_freq.py, b6/render, 96 kHz, LA502 only: byMp573=byMu524=byTs500=byDriver=1)
+- compression=30, -10 dBFS: GR 1 kHz 12.39 dB | 10 kHz 12.53 dB | 20 kHz 12.53 dB. compression=60: 16.03 | 16.17 | 16.17 dB.
+- Hardware (B): 10 | 5.5 | 2.5 dB. Strip GR is frequency independent. Cause (read in source, not a guess): V-STRIP X drives the opto from the MU524-derived sidechain (DynamicsX.h: muScGain, senseHpf with MU524 R18/C15, R3Timing); LA502 U5b/C14/R20/R21 and the LA502 attack/HPF/ratio networks are not in the signal path (C14, R20, R21 exist only as unused constants in VtrcLa502Constants.h).

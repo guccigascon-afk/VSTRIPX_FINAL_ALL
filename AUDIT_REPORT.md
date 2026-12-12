@@ -170,3 +170,9 @@ Kết luận trung thực: số "null −161…−179 dB" là code so với mô 
 ## A5. Đối chiếu số đo máy thật của TS500, chạy lại 12/12
 - `g++ -O2 -std=c++17 -Isource tests/bench_jpk.cpp` rồi chạy trong `gearmodkit/VDLTS500_0_1_6` trên DSP hiện tại: rc 0, `RESULT PASS (0 gate failures)`, 23/23 dòng PASS; output giống hệt `tests/BENCH_JPK.txt` đã lưu (diff rỗng). Tham chiếu: số đo JPK + builder trên forum Sound Skulptor (`docs/TS500_HW_EVIDENCE_FORUM.md`), dung sai 0,5–1 dB, 10 kHz chỉ INFO (băng thông DMM).
 - Gate `check --release` KHÔNG đọc kết quả này: không có loại evidence nào cho bench máy thật, và repo không có `targets.tsv` của TS500 (lần chạy `anchor` 10/12 không được lưu). Khai `targets:` không phải một dòng: cần viết hàng số đo + ánh xạ điều kiện JPK (pot, SAT, BIAS) sang `--set` của netlist. Chưa làm; nếu làm thì là một thiết kế cổng riêng, không vá thêm luật.
+
+## A6. Tìm tham chiếu hardware không cần máy thật (12/12)
+Mở đủ file (qua proxy phiên, môi trường `vstripx-final-all` có thêm host): manual, setup guide, schematic LA502/MP573, forum Sound Skulptor board 7/14/30, Moore et al. 2016 (LA-2A thật). Chặn: groupdiy (403), fandom (403), DAFx26 (lỗi kết nối). Chi tiết có hash và trích nguyên văn: `vstripx_src/evidence/hw_refs_20261212.txt`.
+- **Lệch đo được:** GR của LA502 thật phụ thuộc tần số (10 dB @1 kHz → 5,5 dB @10 kHz → 2,5 dB @20 kHz; designer xác nhận do C14, cực 7,2 kHz của U5b). Strip: 12,4 / 12,5 / 12,5 dB (phẳng). Nguyên nhân đọc trong source: opto được điều khiển bằng side-chain MU524 (`DynamicsX.h`), không có U5b/C14/HPF/ATTK/ratio của LA502. Là quyết định kiến trúc của bản lai X, chưa sửa.
+- Mốc chưa đối chiếu với model: MP573 Zout 66 Ω @1 kHz; LA502 GR meter 15 V→10,6 V (−3 dB)/1,5 V (−20 dB); decay 200–300 ms.
+- Môi trường: tạo `vstripx-final-all` (personal) để mở host nghiên cứu; Default không đổi.
