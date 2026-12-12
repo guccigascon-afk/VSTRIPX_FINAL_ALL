@@ -181,6 +181,17 @@ try:
 finally:
     shutil.rmtree(td, ignore_errors=True)
 
+# F13 (0.16.4): a Gate without `targets:` is announced as UNANCHORED (not a FAIL: rc stays 0 with --allow-accept)
+td4 = tempfile.mkdtemp()
+try:
+    b4 = setup(td4, TS, "u"); P4 = fresh(b4)
+    ru = subprocess.run([sys.executable, "-I", os.path.join(b4, "kit", "tools", "gmk.py"), "check", "--root", P4, "--release", "--allow-accept"], capture_output=True, text=True)
+    ran += 1
+    if ru.returncode != 0 or "UNANCHORED" not in ru.stdout:
+        fails.append(f"F13 TS500 without targets: expected rc 0 + UNANCHORED, got rc {ru.returncode}")
+finally:
+    shutil.rmtree(td4, ignore_errors=True)
+
 # F11 (0.16.3): ear --thd crashed (TypeError, traceback) when f0 of A and B sit on both sides of fs/2 / n (8 kHz audit-4b)
 import math, struct, wave
 td2 = tempfile.mkdtemp()

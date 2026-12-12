@@ -136,6 +136,9 @@ try:
     )
     chk('anchor with Gate dsp_src writes stamp', rc == 0 and '# dsp sha256' in open(ev_anchor, encoding='utf-8').read(), o + e)
 
+    # 0.16.4: with `targets:` declared there is no UNANCHORED notice (the notice must not print unconditionally)
+    _rc_a, o_a, _ = run_gmk('check', '--root', proj, '--release')
+    chk('check --release: no UNANCHORED notice when Gate declares targets:', 'UNANCHORED' not in o_a, o_a)
     # Tamper targets.tsv -> check must detect STALE anchor evidence
     open(tgt_p, 'a', encoding='utf-8').write(f'T7\ttp_v\tholdout\tnode=BIAS\t-\t5.0\t0.1\tds_vishay_1n4148\tservice_manual\textra\n')
     rc_stale, o_stale, _ = run_gmk('check', '--root', proj, '--release')
@@ -239,5 +242,5 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_anchor (17 checks)')
+print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_anchor (18 checks)')
 sys.exit(1 if fails else 0)

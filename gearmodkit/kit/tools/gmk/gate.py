@@ -625,6 +625,8 @@ def cmd_check(a):
             uncovered = sorted(set(tgt_map) - matched_targets)
             if uncovered:
                 line('release', f'FAIL missing passing anchor evidence for Gate targets: {" ".join(uncovered)}', False)
+        else:   # 0.16.4: not a FAIL (Gate `targets:` stays optional), but never silent: no external hardware number gates this release
+            out.append(f'{"anchor":11s} UNANCHORED: Gate has no `targets:`; no published/own hardware measurement is checked by this release (see `gmk.py anchor`, kit/templates/targets.tsv)')
     lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
     n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
     if rel_gate or (n_ and os.path.isfile(lp)):

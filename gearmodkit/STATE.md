@@ -1,5 +1,6 @@
-# STATE — Gear Mod Kit 0.16.3 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.3` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.4 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.4` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+- 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).
 - 0.16.2: sửa theo kiểm toán đối kháng (xem `docs/CHANGELOG.md`).
 - 0.16.1: Shared silicon library & curve fixes surfaced during V-STRIP X r5 audit (`audio_std.lib`: added Nexperia `BC850C`/`BC550C` verified vs Philips datasheet `1.73% Ic`/`4.46% hFE`, replaced crude `2N6488` placeholder with ON Semi `2N6487/D` Fig.7/8/10 fit, keeping `UNVERIFIED` and declaring `> max 10%` on 12 vector-extracted PDF points — `Ic median 20.24%` due to Fig.10 `Vbe` sensitivity, `hFE median 3.96%`; added `kit/models/curves/{BC550C,2N6488}_vbe_hfe.csv`, `ds_nexperia_bc850c` + `ds_philips_bc550` in kit `manifest.tsv`, and `kit/tests/test_bjt_models.py`). Gear-specific notes kept in Project ledgers rather than bloating the general kit.

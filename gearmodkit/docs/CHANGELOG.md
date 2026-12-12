@@ -2,6 +2,10 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.4 (12/12, neo hardware không còn im lặng)
+- `check --release`: Gate không khai `targets:` (Lớp 5 External Reality Anchor) thì in `UNANCHORED: …` thay vì im lặng. Vẫn không FAIL (khai `targets:` là tùy chọn; biến thành bắt buộc là quyết định của user). Test: `test_audit_fixes.py` F13 (TS500 hiện chưa khai `targets:` → có dòng), `test_anchor.py` (có `targets:` → không có dòng). Negative control: bỏ dòng → chỉ F13 FAIL.
+- Hiện trạng (đối chiếu 12/12): TS500 tham chiếu số đo máy thật JPK + 4 builder (`bench_jpk` 23/23) nhưng chưa khai `targets:` trong Gate; MP573 và strip không có capture/số đo máy thật, chỉ schematic + manual.
+
 ## 0.16.3 (12/12, replay + sửa lỗi phát hiện khi xem lại 4b)
 - Mới `gmk.py replay <evidence.txt> [--tol 0.2]`: chạy lại dòng `# cmd` (chỉ `python3 -I <kit>/gmk.py audit-4b|audit-diff|dk verify-cpp|ear`, đường dẫn thay bằng kit đang chạy; lệnh khác bị từ chối, không chạy) và so từng dòng không-`#`: cùng khung chữ (kể cả verdict), số lệch ≤ tol. Số bịa, verdict đổi, dòng mất = `DRIFT` rc 1. Evidence TS500 audit4b r5: các dòng H2–H9 khớp ≤0.1 dB, chỉ lệch dòng `Oracle config` (tool cũ chưa in `--rs 0`) → cần sinh lại evidence trước khi nối vào CI (sinh lại đổi sha ACCEPT = quyết định của người duyệt).
 - `ear --thd`: hết traceback `TypeError` khi f0 của A và B nằm hai bên ranh giới fs/2 (audit-4b ở 8 kHz); test F11, F12 trong `test_audit_fixes.py`.
