@@ -49,3 +49,9 @@
 
 ## J. MU524 "1.5 VAC (+6 dBu) -> >15 dB GR" (JPK topic 349) — status per user, 2026-12-12
 - User (Thang) states this point was already checked in the standalone MU524 module. Not re-measured in the strip (not needed). No evidence file for that check is in THIS repo (grep: only this file mentions topic 349), so it is recorded as "checked per user, evidence outside this repo", not as a repo-verified result.
+
+## K. MU524 standalone module VDLMU524_Hardware 1.2.1 (zip uploaded by user 2026-12-12, sha256 c83e025237b6c733) — REAL-UNIT data exists
+- Module DECISIONS.md line 2: "dữ liệu NAT R0/R1 (MU524 thật)": swept-level measurements of a real MU524 (R0 = LIMIT off, R1 = LIMIT on; 30/100/1k/10k Hz; levels -0.1 .. -30 dBFS, IN 10 = unity = 0 dBFS = +10 dBu): columns relgain, H2, H3. Raw capture files are NOT in the zip; only the scorecard printout (research/scorecard/scorecard_1.2.1/SCORECARD.txt) holds "data" numbers.
+- MEAS model vs real unit (module scorecard, model 1.2.0, per block max|err|): relgain 0.19-0.47 dB at every f and R0/R1 (e.g. R1 1 kHz 0.19, R0 30 Hz 0.34, R1 10 kHz 0.47); H2 up to 11.2 dB (R0 30 Hz), 4.6 dB (R1 1 kHz); H3 up to 21.0 dB (R0 100 Hz), 8.8 dB (R1 1 kHz). Harmonics are the weak part, gain law is tight. All blocks status NOT RUN (tolerance NONE).
+- MEAS strip uses the same model: vstripx_src/source/mu524/CompModel.h is byte-identical (cmp) to the module's source/CompModel.h. NOT covered: the strip's fused chain (DynamicsX muScGain / senseHpf / R3Timing driving the LA502 opto): the NAT data constrains the MU524 audio cell, not the sidechain-to-opto use.
+- NOTE JPK topic 349 (1.5 VAC = +6 dBu = -4 dBFS at IN 10 -> >15 dB GR): the scorecard prints relgain (level-dependent gain vs -30 dBFS), not GR in dB; R1 1 kHz relgain at -4.1 dBFS is data +6.14 / model +6.15. The GR value itself is not printed in the files I have, so topic 349 is not confirmed from this zip by me.
