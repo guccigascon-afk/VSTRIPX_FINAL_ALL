@@ -78,7 +78,7 @@ try:
     dec_p = os.path.join(P, "DECISIONS.md")
     open(dec_p, "w", encoding="utf-8").write(
         "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Netlist (nguồn duy nhất)\n"
+        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n## Netlist (nguồn duy nhất)\n"
         "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
     )
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")

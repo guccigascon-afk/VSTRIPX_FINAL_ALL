@@ -3,7 +3,7 @@ import math, os, re, shutil, subprocess, sys
 from gmk.core import (
     json_schema_v1, usage_exit,CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, EXIT_TOOL_ERROR,
                       curve_evidence_err, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger,
-                      gate_cfg, last_block, load_manifest, net_rows, parse_dsp_stamp, run_cmd, section, sha)
+                      gate_cfg, last_block, load_manifest, manifest_scan, net_rows, parse_dsp_stamp, run_cmd, section, sha)
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
 from gmk.sources import _sources_audit
@@ -29,14 +29,16 @@ def _has_valid_accept(path, decisions_text):
     )
     return bool(m_acc and m_acc.group(1)[:8].lower() == fsha.lower())
 
+def _inside(root, path):
+    r = os.path.realpath(root); p = os.path.realpath(path)
+    return p == r or p.startswith(r + os.sep)
+
 def _load_approvals(root, path_arg=None):
     """Load external APPROVALS.tsv -> list of (target_norm, sha_hex_lower)."""
-    ap = path_arg if path_arg else os.path.join(root, 'APPROVALS.tsv')
-    if path_arg and not os.path.isabs(ap):
-        cand = os.path.join(root, ap)
-        if os.path.isfile(cand): ap = cand
-    if not os.path.isfile(ap):
-        return []
+    if not path_arg: return []     # 0.16.2: no implicit <root>/APPROVALS.tsv (the agent writes inside the Project); the human passes --approvals FILE
+    ap = path_arg
+    if not os.path.isfile(ap): return []
+    if _inside(root, ap): return []     # a file inside the Project tree is agent-writable: ignored (check reports it)
     rows = []
     for raw in open(ap, encoding='utf8', errors='replace'):
         l = raw.strip()
@@ -232,7 +234,8 @@ def _validate_cpu(body, bn, max_pct=50.0):
     ns_vals = re.findall(r'([^\s(]+)\s*ns/(?:stereo_)?spl\b', data_body)
     pct_vals = re.findall(r'([^\s(]+)%\s*@\s*([0-9.]+)\s*k', data_body)
     ss_vals = re.findall(r'([^\s(]+)\s*s/s\b', data_body)
-    if not (ns_vals or pct_vals or ss_vals):
+    cpu_vals = re.findall(r'([0-9.]+)\s*%\s*CPU\b', data_body)      # `5.01% CPU` (cpu_bench output): was never read
+    if not (ns_vals or pct_vals or ss_vals or cpu_vals):
         errs.append(f'{bn} missing CPU measurement (ns/spl, % @ fs, or s/s)')
         return errs
     for raw in ns_vals:
@@ -243,6 +246,10 @@ def _validate_cpu(body, bn, max_pct=50.0):
         vp = _pfloat(raw_p)
         if vp is None or vp < 0.0 or vp > max_pct:
             errs.append(f'{bn} CPU {raw_p}% @ {raw_fs}k invalid or exceeds {max_pct:g}% ceiling')
+    for raw_c in cpu_vals:
+        vc = _pfloat(raw_c)
+        if vc is None or vc < 0.0 or vc > max_pct:
+            errs.append(f'{bn} CPU {raw_c}% CPU invalid or exceeds {max_pct:g}% ceiling')
     for raw_s in ss_vals:
         vs = _pfloat(raw_s)
         if vs is None or vs <= 0.0 or vs > (max_pct / 100.0):
@@ -267,12 +274,14 @@ def release_verdict_bad(path, decisions_text):
         s = l.strip()
         if (re.match(r'=>\s*(S[ỬUƯ]A|FAIL)\b', s, re.I) or re.match(r'FAIL\b', s)
                 or re.search(r'\(FAIL[:)\s]', s) or re.search(r':\s*FAIL\b', s)
-                or re.match(r'rc=[1-9]', s) or 'verdict SỬA' in s
+                or re.match(r'rc=-?[1-9]', s) or 'verdict SỬA' in s
+                or re.match(r'FAILED\b', s) or re.search(r'(?<!\d )\bFAILED:', s) or re.search(r'\bFailed to run\b', s, re.I)
+                or re.search(r'\bsegmentation fault\b|\bcore dumped\b|AddressSanitizer|runtime error:', s, re.I)
                 or re.search(r'oracle\s+\w+\s*:\s*(?:FAIL|NOT RUN)\b', s, re.I)
                 or re.search(r'\bNOT RUN\b', s)):
             hits.append(s)
         else:
-            mm = re.search(r'Mutation score:\s*(\d+)/(\d+)', s)
+            mm = re.search(r'Mutation score:\s*(\d+)\s*/\s*(\d+)', s)
             if mm and mm.group(1) != mm.group(2):
                 hits.append(s)
     if not hits: return []
@@ -288,6 +297,56 @@ def release_verdict_bad(path, decisions_text):
     if m_acc and m_acc.group(1)[:8].lower() == fsha.lower():
         return []
     return [f'{bn} holds {len(hits)} failing verdict line(s) (e.g. {hits[0][:60]!r}); fix it or write `ACCEPT {bn} sha256={fsha}: <reason>` in the last block of DECISIONS.md']
+
+def _regen_generated(root, cfg, netp):
+    """0.16.2: a DSP header written by `gmk dk emit` is re-emitted from the netlist and compared line by line (line 2 = relative
+    paths, and the kit version in line 1, are ignored; the sha of models/map in line 2 are compared with the files on disk).
+    Needs Gate `- emit: <header> --in A,B --out C,D [--board B] [--close ..]`. -> [error]."""
+    import tempfile
+    errs = []
+    emit = cfg.get('emit') or []
+    for d_ in cfg.get('dsp', []):
+        rel = d_.split('+')[0].split('@')[0]; hp = os.path.join(root, rel)
+        if not os.path.isfile(hp): continue
+        lines = open(hp, encoding='utf-8', errors='replace').read().splitlines()
+        if not lines or not re.match(r'^//\s*GENERATED by gmk \S+ dk emit\b', lines[0]): continue
+        if rel not in emit:
+            errs.append(f'{rel} is generated by dk emit but Gate has no `- emit: {rel} --in A,B --out C,D` (a release re-emits it from the netlist and compares)'); continue
+        args = emit[emit.index(rel) + 1:]
+        for i, x in enumerate(args):
+            if x.endswith('.h') and i: args = args[:i]; break
+        m1 = re.search(r'\|\s*models\s+(\S+)\s+([0-9a-f]{8})\s*\|\s*map\s+(\S+)\s*\|', lines[0])
+        if not m1: errs.append(f'{rel}: header line 1 has no `models <lib> <sha8> | map <file>` fields'); continue
+        lib_p, lib_s, map_p = m1.group(1), m1.group(2), m1.group(3)
+        if not os.path.isfile(os.path.join(root, lib_p)) or not os.path.isfile(os.path.join(root, map_p)):
+            errs.append(f'{rel}: models/map named in the header are missing ({lib_p}, {map_p})'); continue
+        if sha(os.path.join(root, lib_p), 8) != lib_s: errs.append(f'{rel}: STALE models {lib_p} changed since emit ({lib_s}->{sha(os.path.join(root, lib_p), 8)})')
+        circ = {k: v for k, v in re.findall(r'\|\s*(rs|load|gnd)\s+([^|]+?)\s*(?=\||$)', lines[2] if len(lines) > 2 else '')}
+        cfgs = [f'{n}={s}' for n, s in re.findall(r'^//\s*(\w+):\s*--set\s+(.*?)\s*\|\s*M\s', '\n'.join(lines[:60]), re.M)]
+        if not cfgs: errs.append(f'{rel}: no `// NAME: --set ...` config line in the header'); continue
+        stem = os.path.basename(rel)
+        name = stem[:-5] if stem.endswith('_dk.h') else stem[:-2]
+        cmd = [sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'dk', 'emit', os.path.relpath(netp, root), '--models', lib_p, '--map', map_p,
+               '--config', ';'.join(cfgs), '--name', name] + args
+        for k in ('rs', 'load', 'gnd'):
+            if k in circ: cmd += [f'--{k}', circ[k]]
+        with tempfile.TemporaryDirectory(prefix='gmk_regen_') as td:
+            r = subprocess.run(cmd + ['--outdir', td], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, cwd=root)
+            gp = os.path.join(td, stem)
+            if r.returncode != 0 or not os.path.isfile(gp):
+                errs.append(f'{rel}: re-emit failed rc={r.returncode}: {(r.stderr or r.stdout).strip()[-160:]}'); continue
+            new = open(gp, encoding='utf-8', errors='replace').read().splitlines()
+        norm = lambda L: [re.sub(r'gmk \S+ dk emit', 'gmk X dk emit', L[0])] + L[2:]
+        if norm(new) != norm(lines):
+            n_diff = next((i for i, (x, y) in enumerate(zip(norm(new), norm(lines))) if x != y), min(len(new), len(lines)))
+            errs.append(f'{rel}: differs from a fresh `dk emit` of the netlist (first difference at line {n_diff + 2}); the header was edited or is stale')
+    return errs
+
+def _release_stages(root, dec):
+    """S0-S2 stage gate (gmk stage) as part of --release: -> [error]."""
+    from gmk.stage import evaluate_stages
+    res = evaluate_stages(root, dec)
+    return [f'stage {k} FAIL: {"; ".join(map(str, v.get("issues") or ["not passed"]))[:200]}' for k, v in res['stages'].items() if not v.get('pass')]
 
 def cmd_check(a):
     """gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json]
@@ -310,6 +369,9 @@ def cmd_check(a):
     man = os.path.join(KIT, 'MANIFEST')
     diff = [p for p, h in (l.split() for l in open(man) if l.strip())
             if not os.path.exists(os.path.join(KIT, p)) or sha(os.path.join(KIT, p)) != h] if os.path.exists(man) else ['MANIFEST']
+    if os.path.exists(man):
+        listed = {l.split()[0] for l in open(man) if l.strip()}
+        diff += sorted(f'{u} (unlisted)' for u in manifest_scan() - listed)
     line('kit', f'{VERSION} ' + ('MANIFEST ok' if not diff else f'FAIL changed: {" ".join(diff)}'), not diff)
     if os.path.exists(os.path.join(root, 'AGENTS.md')):
         out.append(f'{"note":11s} AGENTS.md trong Project là bản sao cũ; luật nằm ở plugin, xoá được')
@@ -319,7 +381,9 @@ def cmd_check(a):
     text = open(dec, encoding='utf8').read()
     text_no_fence = re.sub(r'```.*?```', '', text, flags=re.S)
     approvals = _load_approvals(root, approvals_path)
-    for acc_l in re.findall(r'^\s*[-*]?\s*(ACCEPT(?:_SRC)?\b.*)$', text_no_fence, re.M):
+    if approvals_path and os.path.isfile(approvals_path) and _inside(root, approvals_path):
+        line('ACCEPT', f'FAIL --approvals {approvals_path} is inside the Project tree (agent-writable); keep it outside {root}', False)
+    for acc_l in re.findall(r'^\s*[-*]?\s*(ACCEPT(?:_SRC)?\b.*)$', text_no_fence, re.M | re.I):
         acc_s = acc_l.strip()
         m_a = re.match(r'ACCEPT\s+(\S+)\s+sha256=([0-9a-f]{8,64})\b', acc_s, re.I)
         approved = bool(m_a and _is_externally_approved(root, m_a.group(1), approvals))
@@ -472,7 +536,7 @@ def cmd_check(a):
         out.append(f'{"bằng chứng":11s} {tok}' + (f'  {v[-1].strip()}' if v else ''))
     if rel_gate:   # S5 step 3 + C2/H1/H2/H8: verify evidence content, latest netlist sha, UNVERIFIED D2 docs, and last block status
         latest_sha = rows[-1]['sha'] if rows else None
-        if head and ('GAP' in head.upper() or ('chờ ABX' in blk and 'ACCEPT' not in blk)):
+        if head and ('GAP' in head.upper() or not re.search(r'\bPASS\b', head) or ('chờ ABX' in blk and 'ACCEPT' not in blk)):
             line('release', f'FAIL last block status is not PASS ({head[:60]})', False)
         if os.path.exists(netp) and any(u for u in (cfg.get('lib') or [])):
             rows_n, _e = audit_netlist.read(netp); gb = set(cfg.get('board') or [])
@@ -492,10 +556,10 @@ def cmd_check(a):
         if tgt_map: need.append(('anchor', 'anchor'))
         matched_targets = set()
         audit4b_blocks = 0
-        cpu_max_pct = 50.0
+        cpu_max_pct = 25.0
         if cfg.get('cpu_max_pct'):
             cm_v = _pfloat(cfg['cpu_max_pct'][0])
-            if cm_v is not None and cm_v > 0: cpu_max_pct = cm_v
+            if cm_v is not None and cm_v > 0: cpu_max_pct = min(cm_v, 50.0)   # Gate may only tighten the ceiling
         for stem, what in need:
             hit = [t for t in seen if re.fullmatch(stem + r'[\w.-]*\.(?:txt|log|csv|json|md)', os.path.basename(t), re.I)
                    and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0]
@@ -545,6 +609,18 @@ def cmd_check(a):
                and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0 for t in seen):
             if audit4b_blocks < 3:
                 line('release', f'FAIL audit4b: only {audit4b_blocks} level block(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)', False)
+        for t_ in sorted(seen):      # 0.16.2: cited negative-control / audit-diff evidence is read, not just checked for existence
+            fp_ = os.path.join(root, t_); bn_ = os.path.basename(t_)
+            if not os.path.isfile(fp_) or not bn_.lower().endswith(('.txt', '.log', '.md')): continue
+            if re.match(r'negctrl', bn_, re.I):
+                if not re.search(r'^(?:=>\s*(?:S[ỬUƯ]A|FAIL)\b|FAIL\b)', open(fp_, encoding='utf8', errors='replace').read(), re.M):
+                    line('release', f'FAIL {bn_}: a negative control must show the gate FAILing (`=> SỬA` / `FAIL ...`); this file has none', False)
+            elif re.match(r'audit_diff', bn_, re.I):
+                b_ = open(fp_, encoding='utf8', errors='replace').read()
+                if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
+                    line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
+        for em in _regen_generated(root, cfg, netp): line('release', f'FAIL {em}', False)
+        for em in _release_stages(root, dec): line('release', f'FAIL {em}', False)
         if tgt_map:
             uncovered = sorted(set(tgt_map) - matched_targets)
             if uncovered:

@@ -40,7 +40,7 @@ _IMG_CLASSES = ('designer-forum', 'build-thread', 'bench')
 def _src_accept(root, sid, dec=None):
     dp = dec or find_ledger(root, None)[0]           # 0.15.3: the Gate's ledger (DECISIONS_X.md, docs/), not only root/DECISIONS.md
     if not dp or not os.path.isfile(dp): return False
-    for l in open(dp, encoding='utf8', errors='replace').read().splitlines():
+    for l in re.sub(r'```.*?```', '', open(dp, encoding='utf8', errors='replace').read(), flags=re.S).splitlines():   # 0.16.2: a fenced ACCEPT_SRC is not a decision (check ignores fences too)
         m = re.match(r'^\s*[-*]?\s*ACCEPT_SRC\s+((?:S\d+\s*,\s*)*S\d+)\s*[:—-]\s*\S.{14,}$', l)
         if m and sid in re.findall(r'S\d+', m.group(1)): return True
     return False

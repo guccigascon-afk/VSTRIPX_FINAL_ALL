@@ -2,6 +2,13 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.2 (12/12, Sửa theo kiểm toán đối kháng `AUDIT_REPORT.md`; test đỏ trên 0.16.1 → xanh: `kit/tests/test_audit_fixes.py`)
+- `check --release`: đếm ACCEPT chờ duyệt không phân biệt hoa/thường (trước: `accept` viết thường qua mặt rc 2); không đọc `APPROVALS.tsv` trong Project (chỉ `--approvals FILE` ngoài cây Project; file trong cây bị báo FAIL).
+- `check --release`: tiêu đề block cuối phải có `PASS`; chạy S0–S2 (`gmk stage`); regex verdict rộng hơn (`rc=-11`, `FAILED:`, `Segmentation fault`, `Mutation score: a / b`); trần CPU mặc định 25 % (Gate chỉ hạ được, tối đa 50 %), đọc cả dòng `x% CPU`; `negctrl*` phải chứa dòng FAIL, `audit_diff*` phải có LAYER 1A/1C + dGain.
+- Header sinh bởi `dk emit` được emit lại từ netlist và so từng dòng khi `--release` (Gate `- emit: <header> --in A,B --out C,D`); sửa tay hệ số trong khối `gmk:off` + sửa stamp không còn qua.
+- `dsp_src: source/*` stamp cả thư mục con; MANIFEST bắt file chưa liệt kê (vd `tools/glob.py` che stdlib); `version --write` dùng chung bộ ghi với `manifest --update`; netlist dòng thiếu giá trị = audit FAIL; `capability` quét cả ledger của Gate; `ACCEPT_SRC` trong code fence không có hiệu lực.
+- Chưa sửa (ghi ở AUDIT_REPORT): evidence là chữ, không chữ ký (kit không giữ khoá); `check_sync` miễn kiểm khi có stamp DK giả, bỏ sót biến không `const`.
+
 ## 0.16.1 (10/12, Sửa thư viện BJT dùng chung từ kiểm chứng V-STRIP X r5)
 - `kit/models/audio_std.lib`: thêm `BC850C` & `BC550C` (Nexperia `BC850C` Ext 42/2018 Date 2026-03-10, kiểm chứng ngspice `@2 mA, 5 V` vs datasheet Philips `BC549; BC550` p.4: `VBE=660.0 mV`, `Ic=-1.73%`, `hFE=496.8 vs 520 -4.46%`); thay `2N6488` thô (`10^7%` sai số theo `fit_curve.py`) bằng bản fit ON Semi `2N6487/D` Fig.7/8/10, khai báo `> max 10%` và giữ `UNVERIFIED` (trên 12 điểm trích từ vector PDF: `Ic max=71.56%, median=20.24%` do 1 px Fig.10 ≈ 19 mV ≈ 2× `Ic`, `hFE max=10.82%, median=3.96%`).
 - `kit/models/curves/`: thêm `BC550C_vbe_hfe.csv` (`method=table`) và `2N6488_vbe_hfe.csv` (`method=vector`, sinh bởi `evidence/extract_2n6488_vector.py`) để `gmk curve-check` kiểm tự động.

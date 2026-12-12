@@ -77,7 +77,7 @@ try:
     dec_p = os.path.join(P, "DECISIONS.md")
     open(dec_p, "w", encoding="utf-8").write(
         "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Netlist (nguồn duy nhất)\n"
+        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n## Netlist (nguồn duy nhất)\n"
         "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
     )
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
@@ -117,21 +117,27 @@ try:
         fails.append(f"F4b baseline --allow-accept: expected rc=0 + top ACCEPT line, got rc={r_base.returncode}\nSTDOUT:\n{r_base.stdout}\nSTDERR:\n{r_base.stderr}")
     # 3) ACCEPT with matching external APPROVALS.tsv -> rc=0
     asha64 = gm.sha(a4b_p, 64)
-    appr_p = os.path.join(P, "APPROVALS.tsv")
+    appr_p = os.path.join(td, "APPROVALS.tsv")   # 0.16.2: approvals live OUTSIDE the Project and are passed with --approvals
     open(appr_p, "w", encoding="utf-8").write(f"file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t{asha64}\tengineer\t2026-12-10\tverified\n")
-    r_appr = run_gmk(P, "check", "--root", ".", "--release")
+    r_appr = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
     if r_appr.returncode != 0 or "APPROVED via APPROVALS.tsv" not in r_appr.stdout:
         fails.append(f"F4c matching APPROVALS.tsv: expected rc=0, got rc={r_appr.returncode}\nSTDOUT:\n{r_appr.stdout}")
     # 4) ACCEPT with mismatched/tampered APPROVALS.tsv SHA -> rc=2
     open(appr_p, "w", encoding="utf-8").write("file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t0000000000000000\tengineer\t2026-12-10\tbad\n")
-    r_bad_appr = run_gmk(P, "check", "--root", ".", "--release")
+    r_bad_appr = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
     if r_bad_appr.returncode != 2:
         fails.append(f"F4d mismatched APPROVALS.tsv SHA: expected rc=2, got rc={r_bad_appr.returncode}\nSTDOUT:\n{r_bad_appr.stdout}")
     # 5) ACCEPT with mismatched directory path in APPROVALS.tsv (DEFECT-4) -> rc=2
     open(appr_p, "w", encoding="utf-8").write(f"file\tsha256\tapprover\tdate\tnote\nwrong_dir/audit4b_t.txt\t{asha64}\tengineer\t2026-12-10\tmismatched_dir\n")
-    r_bad_dir = run_gmk(P, "check", "--root", ".", "--release")
+    r_bad_dir = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
     if r_bad_dir.returncode != 2:
         fails.append(f"F4e mismatched APPROVALS.tsv dir: expected rc=2, got rc={r_bad_dir.returncode}\nSTDOUT:\n{r_bad_dir.stdout}")
+    # 0.16.2: an APPROVALS.tsv written inside the Project is never read
+    open(os.path.join(P, "APPROVALS.tsv"), "w", encoding="utf-8").write(f"file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t{asha64}\tagent\t2026-12-10\tself\n")
+    r_impl = run_gmk(P, "check", "--root", ".", "--release")
+    if r_impl.returncode != 2:
+        fails.append(f"F4j implicit <Project>/APPROVALS.tsv: expected rc=2 (ignored), got rc={r_impl.returncode}\nSTDOUT:\n{r_impl.stdout}")
+    os.remove(os.path.join(P, "APPROVALS.tsv"))
     os.remove(appr_p)
 
     shutil.copytree(P, BAK)
@@ -333,13 +339,13 @@ try:
         open(appr_p, "w", encoding="utf-8").write(
             f"file\tsha256\tapprover\tdate\tnote\n{bad_path}\t{asha64}\tengineer\t2026-12-10\tpath_bypass\n"
         )
-        r_esc = run_gmk(P, "check", "--root", ".", "--release")
+        r_esc = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
         if r_esc.returncode != 2 or "ACCEPT_PENDING" not in r_esc.stdout:
             fails.append(f"{lbl}: expected rc=2 ACCEPT_PENDING, got rc={r_esc.returncode}\nSTDOUT:\n{r_esc.stdout}")
     open(appr_p, "w", encoding="utf-8").write(
         f"file\tsha256\tapprover\tdate\tnote\nreports/./audit4b_t.txt\t{asha64}\tengineer\t2026-12-10\tvalid_norm\n"
     )
-    r_ok_norm = run_gmk(P, "check", "--root", ".", "--release")
+    r_ok_norm = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
     if r_ok_norm.returncode != 0 or "APPROVED via APPROVALS.tsv" not in r_ok_norm.stdout:
         fails.append(f"F4i APPROVALS.tsv valid reports/./audit4b_t.txt: expected rc=0, got rc={r_ok_norm.returncode}\nSTDOUT:\n{r_ok_norm.stdout}")
     reset()

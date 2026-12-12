@@ -11,6 +11,7 @@
 - sources: sources/manifest.tsv
 - dsp: dsp/source/mp573_dk.h
 - dsp_src: dsp/source/*
+- emit: dsp/source/mp573_dk.h --in IN_P,IN_N --out OUT_P,OUT_N
 
 ## Netlist (nguồn duy nhất)
 
@@ -41,7 +42,7 @@
 |---|---|---|---|---|
 | T1 VTB9045 (≈ Marinair 10468) | méo LF theo mức ở MIC thấp gain, FR LF | `spice thd` 20 Hz + lõi target-fit T1_SAT | tỉ số, DCR, Lm, leakage, THD@20 Hz | Lm/K số đo DIY bậc 3; lõi FIT theo JLM 0,5 %@+7 (Block 2) |
 | T2 VTB1847 + Q6 class A (63,8 mA) | clip LF bất đối xứng, H3 ≥ H2 nhẹ, bướu LF với C29 | `spice thd` 20/50 Hz, `ac` | Lm T2 có DC, K, cận THD 50 Hz | Lm FIT bậc 4 (0,33 H/nửa), lõi = cận trên 0,07 % (Block 2) |
-| A1/A2 (BC550C discrete) | clip ở gain 60 khi A1 ≳ +15 dBu | `spice thd` gain 60 | card BC550C | proxy Cordell UNVERIFIED; THD gain 60 NOT RUN |
+| A1/A2 (BC550C discrete) | clip ở gain 60 khi A1 ≳ +15 dBu | `spice thd` gain 60 | card BC550C | proxy Cordell UNVERIFIED; THD gain 60 chưa làm (công cụ có sẵn: evidence/probe_2026-12-10.txt) |
 | Pad/RFI/zobel, mạng gain SW4 | FR, gain từng nấc (không phải linh hồn) | `ac` | trị số partslist | khớp 76/76 |
 
 ## Gap
@@ -61,7 +62,7 @@
 ### 1. MP573 golden — PASS (MP573_R1)
 - Kết quả: audit PASS; trị số khớp partslist; .op với P2 x=0,11162 → V(R47)=3,000 V, I(Q6)=63,8 mA (setup guide: ≈65 mA, 3,0 V). Gain 1 kHz LINE, trim giữa, SW4: 30→−0,16 dB, 20→−10,25, 40→+9,84, 50→+19,12, 60→+29,40 (manual: 10…60 dB − 26 dB LINE, tức −16…+34; số đo thấp hơn 4 dB ở 60 dB do A1: ghi nhận, chưa so được thêm). FR 30 Hz: −0,04 dB, 10 kHz −0,13, 20 kHz −0,31, 40 kHz −0,78 (dưới ngưỡng tai trong dải nghe).
 - THD (1 kHz, gain 30, vi sai ra): H2 −96,5 dBc @0 dBu, −87,6 @+20, −80,8 @+26; clip cứng ở +30 dBu (H3 −24 dBc). Gain 60 clip ở A1 khi ngõ ra A1 ≳ +15 dBu.
-- NOT RUN: so với manual ở mọi vị trí SW4, mode 300 Ω, NOT AVAILABLE: capture thật.
+- Chưa làm (công cụ có sẵn, evidence/probe_2026-12-10.txt): so với manual ở mọi vị trí SW4, mode 300 Ω. NOT AVAILABLE: capture thật.
 - 2026-12-10 (MP573_R2, ngspice 47 Windows, `gmk spice thd`, tải 24k): LINE60 1 kHz gain 29,40 dB, H2 −91,7 dBc @−0,6 dBu ra … −78,1 @+26,4 dBu ra; gối clip giữa +26,4 và +28,4 dBu ra (H2…H7 nhảy lên −58…−53 dBc @+28,4; H3 −28,9 @+29,0) (`reports/thd_LINE60_1k.csv`, `reports/thd_LINE60_1k_hot.csv`). Tức là gain 60 vẫn clip ở tầng ra gần như gain 30 (+30 dBu); dòng "A1 ≳ +15 dBu" ở trên là mức tại ngõ ra A1, chưa đo lại node này. MIC 1 kHz (Rs 0, tải 24k): MIC30 28,75 dB, MIC60 58,55 dB (manual 30/60: −1,3/−1,4 dB). LINE thấp hơn "danh định −26 dB" của manual ≈ 4,2 dB ở mọi nấc (pad 4k7/470/4k7 không tải = −26,4 dB, cộng tải của sơ cấp T1): GHI, không phải lỗi netlist (manual ghi số danh định, không ghi điều kiện đo); X v4 hiệu chỉnh mức ở bước strip (−18 dBFS → 0 VU) nên không chặn.
 - 2026-12-10 `audit-diff` (dk vs ngspice): LINE30 OP lệch tối đa 0,163 mV (≤ 1 mV), THD −10…+20 dBu dGain 0,000 dB, dH ≤ 0,04 (solver)/0,14 dB (model) (`reports/audit_diff_LINE30.txt`); LINE60 −30…−5 dBu dGain ≤ 0,001 dB, dH ≤ 0,08 dB, PASS (`reports/audit_diff_LINE60.txt`). LINE30 báo FAIL do một nút G60 chỉ nối hai công tắc hở (một solver bỏ nút trống): lỗi kit, không phải lệch model.
 

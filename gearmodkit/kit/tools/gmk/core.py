@@ -196,10 +196,28 @@ def dsp_stamp(root, cfg):
     if not pats: return None, ['no dsp_src: in Gate']
     files, errs = {}, []
     for pat in pats + list(cfg.get('lib') or []):
-        hits = [h for h in sorted(glob.glob(os.path.join(root, pat), recursive=True)) if os.path.isfile(h)]
+        hits = []
+        for h in sorted(glob.glob(os.path.join(root, pat), recursive=True)):
+            if os.path.isfile(h): hits.append(h)
+            elif os.path.isdir(h):   # `source/*` also stamps files in sub-folders (a change there must make evidence STALE)
+                for dp, dn, fn in os.walk(h):
+                    dn[:] = sorted(d for d in dn if d != '__pycache__')
+                    hits.extend(os.path.join(dp, f) for f in sorted(fn) if not f.endswith(('.pyc', '.pyo')))
+        hits = sorted(set(hits))
         if not hits: errs.append(f'{pat}: matches no file'); continue
         for h in hits: files[os.path.relpath(h, root).replace(os.sep, '/')] = sha(h, 8)
     return files, errs
+
+def manifest_scan():
+    """Files that kit/MANIFEST must list: VERSION, models/, templates/, tools/ (same rule as `manifest --update`)."""
+    out = set()
+    for root_d, dirs, files in os.walk(KIT):
+        dirs[:] = sorted(d for d in dirs if d not in ('__pycache__', '.pytest_cache', 'tests'))
+        for fn in sorted(files):
+            if fn == 'MANIFEST' or fn.endswith(('.pyc', '.pyo')): continue
+            rel = os.path.relpath(os.path.join(root_d, fn), KIT).replace(os.sep, '/')
+            if rel == 'VERSION' or rel.startswith(('models/', 'templates/', 'tools/')): out.add(rel)
+    return out
 
 STAMP_PREFIX = '# dsp sha256 '
 

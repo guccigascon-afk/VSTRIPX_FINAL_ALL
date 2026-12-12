@@ -33,6 +33,8 @@ jobs:
         run: python3 -u -I gearmodkit/kit/tools/gmk.py selftest
       - name: Run MP573 release gate
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root mp573_gate --release --allow-accept
+      - name: Run TS500 release gate
+        run: python3 -I gearmodkit/kit/tools/gmk.py check --root gearmodkit/VDLTS500_0_1_6 --release --allow-accept
 
   vstripx-build:
     name: V-STRIP X (${{ matrix.os }})
@@ -119,6 +121,10 @@ jobs:
           cmp mp573_gate/dsp/source/mp573_dk.h vstripx_src/source/mp573/mp573_dk.h
           cmp mp573_gate/dsp/source/mp573_trim.h mp573_gate/dsp/MP573DK/Source/mp573_trim.h
           cmp mp573_gate/dsp/source/mp573_trim.h vstripx_src/source/mp573/mp573_trim.h
+          mkdir -p /tmp/donors
+          unzip -q -o donors/TGL_Levels_1.3.3.zip -d /tmp/donors
+          unzip -q -o donors/VDLMU524_Hardware_1_2_1_Source.zip -d /tmp/donors
+          python3 -I vstripx_src/tests/same_files.py /tmp/donors/TGL_Levels_1.3.3 gearmodkit/VDLTS500_0_1_6 /tmp/donors/VDLMU524_Hardware mp573_gate/dsp/MP573DK
 
       - name: Run bench
         shell: bash
@@ -127,6 +133,10 @@ jobs:
             ./build-rel/Release/bench.exe 48000 5
           else
             ./build-rel/bench 48000 5
+          fi
+          if [ "${{ matrix.platform }}" = "linux" ]; then
+            # CPU ceiling (stereo, % of one core @48k nominal): 35 % catches a return to the 40 % of r5; target is still 10 %
+            ./build-rel/bench 48000 5 | tail -n 1 | awk '{ if ($1 > 35.0) { print "bench 48k nominal " $1 "% > 35%"; exit 1 } }'
           fi
 
       - name: Run pluginval s10 (Linux under xvfb-run)

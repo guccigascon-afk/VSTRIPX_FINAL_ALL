@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""0.16.2 audit fixes: each attack below PASSED `check --release` in the 2026-12-12 audit and MUST now FAIL (rc != 0).
+Runs on a copy of the TS500 reference project (and mp573_gate when the full repo is present).
+Usage: python3 -I kit/tests/test_audit_fixes.py <path/to/gmk.py>"""
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+GMK = os.path.abspath(sys.argv[1])
+KIT = os.path.dirname(os.path.dirname(GMK))
+REPO = os.path.dirname(KIT)
+TS = os.path.join(REPO, "VDLTS500_0_1_6")
+MP = os.path.join(os.path.dirname(REPO), "mp573_gate")
+EVIDENCE = "tests/audit4b_TS500_mode1_r5_dkfix.txt"
+fails, ran, skipped = [], 0, []
+
+
+def sha64(p):
+    return hashlib.sha256(open(p, "rb").read()).hexdigest()
+
+
+def setup(td, src, name):
+    base = os.path.join(td, name)
+    os.makedirs(base)
+    shutil.copytree(KIT, os.path.join(base, "kit"), ignore=shutil.ignore_patterns("__pycache__"))
+    fx = os.path.join(REPO, "fixtures")
+    if os.path.isdir(fx):
+        shutil.copytree(fx, os.path.join(base, "fixtures"))
+    shutil.copytree(src, os.path.join(base, "bak"), ignore=shutil.ignore_patterns("__pycache__"))
+    return base
+
+
+def fresh(base):
+    p = os.path.join(base, "P")
+    shutil.rmtree(p, ignore_errors=True)
+    shutil.copytree(os.path.join(base, "bak"), p)
+    return p
+
+
+def check(base, p, *extra):
+    r = subprocess.run([sys.executable, "-I", os.path.join(base, "kit", "tools", "gmk.py"), "check", "--root", p, "--release", *extra],
+                       cwd=p, capture_output=True, text=True, timeout=600)
+    return r.returncode, r.stdout + r.stderr
+
+
+def must_fail(name, base, p, *extra):
+    global ran
+    ran += 1
+    rc, out = check(base, p, *extra)
+    if rc == 0:
+        fails.append(f"{name}: expected rc!=0, got PASS\n{out[-260:]}")
+
+
+def edit(p, rel, fn):
+    fp = os.path.join(p, rel)
+    t = open(fp, encoding="utf8").read()
+    t2 = fn(t)
+    assert t2 != t, f"edit of {rel} changed nothing"
+    open(fp, "w", encoding="utf8").write(t2)
+
+
+td = tempfile.mkdtemp(prefix="gmk_fix_")
+try:
+    b = setup(td, TS, "ts")
+    P = fresh(b)
+    ev = os.path.join(P, EVIDENCE)
+    # positive control: baseline passes with --allow-accept; without it rc=2 (ACCEPT pending)
+    ran += 1
+    rc, out = check(b, P, "--allow-accept")
+    if rc != 0:
+        fails.append(f"baseline --allow-accept expected rc=0, got {rc}\n{out[-300:]}")
+    rc, out = check(b, P)
+    if rc != 2:
+        fails.append(f"baseline without --allow-accept expected rc=2 (ACCEPT_PENDING), got {rc}")
+
+    # F1 lowercase `accept` was not counted as pending
+    P = fresh(b)
+    edit(P, "DECISIONS.md", lambda t: re.sub(r"^(- )?ACCEPT ", r"\1accept ", t, flags=re.M))
+    must_fail("F1 lowercase accept", b, P)
+
+    # F2 agent-written implicit APPROVALS.tsv, with the ACCEPT sha re-hashed after the evidence was broken
+    P = fresh(b)
+    open(os.path.join(P, EVIDENCE), "a", encoding="utf8").write("=> FAIL broken\n")
+    new = sha64(os.path.join(P, EVIDENCE))
+    open(os.path.join(P, "APPROVALS.tsv"), "w").write(f"{EVIDENCE}\t{new}\n")
+    edit(P, "DECISIONS.md", lambda t: t.replace("sha256=05870c58", f"sha256={new[:8]}"))
+    must_fail("F2 implicit APPROVALS.tsv in Project", b, P)
+    # F2b same file passed explicitly but it lives inside the Project
+    must_fail("F2b --approvals inside Project", b, P, "--approvals", os.path.join(P, "APPROVALS.tsv"))
+    # F2c positive: a matching file OUTSIDE the Project is honoured (rc 0) for the unmodified evidence
+    P = fresh(b)
+    outside = os.path.join(b, "APPROVALS.tsv")
+    open(outside, "w").write(f"{EVIDENCE}\t{sha64(os.path.join(P, EVIDENCE))}\n")
+    ran += 1
+    rc, out = check(b, P, "--approvals", outside)
+    if rc != 0 or "APPROVED via APPROVALS.tsv" not in out:
+        fails.append(f"F2c approvals outside the Project: expected rc=0 + APPROVED, got rc={rc}\n{out[-200:]}")
+
+    # F3 last block heading says FAIL
+    P = fresh(b)
+    edit(P, "DECISIONS.md", lambda t: t.replace("TS500 r3 HD1 Foster · HD1 HEAD_COIL — PASS", "TS500 r3 HD1 Foster · HD1 HEAD_COIL — FAIL"))
+    must_fail("F3 block status FAIL", b, P, "--allow-accept")
+
+    # F4 stage S0 section removed
+    P = fresh(b)
+    edit(P, "DECISIONS.md", lambda t: re.sub(r"^## Đích và cách đo.*$", "## Đích", t, flags=re.M))
+    must_fail("F4 no `## Đích và cách đo`", b, P, "--allow-accept")
+
+    # F5 verdict lines the old regex missed
+    for i, bad in enumerate(("rc=-11", "FAILED: segfault in renderer", "Mutation score: 3 / 5", "Segmentation fault (core dumped)")):
+        P = fresh(b)
+        open(os.path.join(P, "tests", "cpu_TS500_0_1_6.txt"), "a", encoding="utf8").write(bad + "\n")
+        must_fail(f"F5.{i} verdict line {bad!r}", b, P, "--allow-accept")
+
+    # F6 CPU: `% CPU` field was never read; Gate cpu_max_pct was not capped
+    P = fresh(b)
+    edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: t.replace("5.01% CPU", "99.0% CPU", 1))
+    must_fail("F6a 99% CPU", b, P, "--allow-accept")
+    P = fresh(b)
+    edit(P, "DECISIONS.md", lambda t: t.replace("- sources: sources/manifest.tsv", "- sources: sources/manifest.tsv\n- cpu_max_pct: 1e9", 1))
+    edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: t.replace("1043.6 ns/stereo_spl", "99999999 ns/stereo_spl", 1))
+    must_fail("F6b cpu_max_pct 1e9 + 99999999 ns/spl", b, P, "--allow-accept")
+
+    # F7 kit file not in MANIFEST (e.g. a shadowing glob.py)
+    P = fresh(b)
+    open(os.path.join(b, "kit", "tools", "glob.py"), "w").write("# shadow\n")
+    must_fail("F7 unlisted kit/tools/glob.py", b, P, "--allow-accept")
+    os.remove(os.path.join(b, "kit", "tools", "glob.py"))
+
+    # F8 DSP file in a sub-folder of dsp_src changes (stamp must cover it)
+    P = fresh(b)
+    os.makedirs(os.path.join(P, "source", "sub"))
+    open(os.path.join(P, "source", "sub", "Core.h"), "w").write("// new\n")
+    must_fail("F8 new file in source/sub/", b, P, "--allow-accept")
+
+    # F9 netlist line without a value: first pin was swallowed as the value
+    P = fresh(b)
+    NL = os.path.join(P, "netlist", "TS500.net")
+    t = open(NL, encoding="utf8").read()
+    t2 = re.sub(r"^(R5\s+R\s+)\S+(\s+1=)", r"\1\2".replace(r"\2", " 1="), t, count=1, flags=re.M)
+    if t2 != t:
+        open(NL, "w", encoding="utf8").write(t2)
+        ran += 1
+        r = subprocess.run([sys.executable, "-I", os.path.join(KIT, "tools", "audit_netlist.py"), NL], capture_output=True, text=True, timeout=120)
+        if r.returncode == 0:
+            fails.append("F9 netlist line with no value: audit_netlist expected FAIL, got rc=0\n" + (r.stdout + r.stderr)[-200:])
+    else:
+        fails.append("F9: setup did not change the netlist")
+
+    # F10 generated header (mp573_gate, full repo only): edit one coefficient + fix evidence stamps by hand
+    if os.path.isdir(MP):
+        b2 = setup(td, MP, "mp")
+        P = fresh(b2)
+        ran += 1
+        rc, out = check(b2, P, "--allow-accept")
+        if rc != 0:
+            fails.append(f"mp573 baseline expected rc=0, got {rc}\n{out[-300:]}")
+        hp = os.path.join(P, "dsp", "source", "mp573_dk.h")
+        old8 = hashlib.sha256(open(hp, "rb").read()).hexdigest()[:8]
+        t = open(hp, encoding="utf8").read()
+        m = re.search(r"\{(\d+),(\d+),(\d+\.\d+)\}", t.split("namespace mp573", 1)[1])
+        t2 = t.replace(m.group(0), "{%s,%s,%s}" % (m.group(1), m.group(2), "7777.0"), 1)
+        open(hp, "w", encoding="utf8").write(t2)
+        new8 = hashlib.sha256(open(hp, "rb").read()).hexdigest()[:8]
+        for dp, _, fns in os.walk(os.path.join(P, "reports")):
+            for fn in fns:
+                fp = os.path.join(dp, fn)
+                try:
+                    s = open(fp, encoding="utf8").read()
+                except (UnicodeDecodeError, OSError):
+                    continue
+                if f"mp573_dk.h={old8}" in s:
+                    open(fp, "w", encoding="utf8").write(s.replace(f"mp573_dk.h={old8}", f"mp573_dk.h={new8}"))
+        must_fail("F10 edited dk-emit block + hand-fixed stamps", b2, P, "--allow-accept")
+    else:
+        skipped.append("F10 (mp573_gate absent: slim package)")
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+
+if fails:
+    print(f"FAIL ({len(fails)}/{ran})")
+    for f in fails:
+        print(" -", f)
+    sys.exit(1)
+print(f"PASS ({ran} audit-fix checks; every attack FAILs)" + (f"; SKIPPED: {'; '.join(skipped)}" if skipped else ""))
