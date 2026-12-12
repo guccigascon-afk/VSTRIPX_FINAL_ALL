@@ -181,6 +181,22 @@ try:
 finally:
     shutil.rmtree(td, ignore_errors=True)
 
+# F11 (0.16.3): ear --thd crashed (TypeError, traceback) when f0 of A and B sit on both sides of fs/2 / n (8 kHz audit-4b)
+import math, struct, wave
+td2 = tempfile.mkdtemp()
+try:
+    def _w(n, f):
+        with wave.open(os.path.join(td2, n), "wb") as o:
+            o.setnchannels(1); o.setsampwidth(3); o.setframerate(48000)
+            o.writeframes(b"".join(struct.pack("<i", int(8388607 * (0.3 * math.sin(2 * math.pi * f * i / 48000) + 0.0003 * math.sin(6 * math.pi * f * i / 48000))))[:3] for i in range(48000)))
+    _w("a.wav", 7999.7); _w("b.wav", 8000.0)
+    r = subprocess.run([sys.executable, "-I", GMK, "ear", "--thd", os.path.join(td2, "a.wav"), os.path.join(td2, "b.wav")], capture_output=True, text=True)
+    ran += 1
+    if r.returncode not in (0, 1) or "Traceback" in r.stderr:
+        fails.append("F11 ear --thd traceback at f0 ~ fs/6 boundary")
+finally:
+    shutil.rmtree(td2, ignore_errors=True)
+
 if fails:
     print(f"FAIL ({len(fails)}/{ran})")
     for f in fails:

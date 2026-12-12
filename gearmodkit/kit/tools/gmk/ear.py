@@ -227,6 +227,8 @@ def cmd_ear(a):
             print(f'f0 {f0:.2f} Hz | order: A dBc / B dBc')
             for i, (x, y) in enumerate(zip(ha, hb)):
                 h = i + 2; floor = -60 - 20 * math.log10(h * h / 4)      # Shorter n^2/4 order weighting, H2/H3 ~ -60
+                if x is None or y is None:                                 # 0.16.3: either side above Nyquist (f0 on the fs/2 boundary) -> skip, never crash
+                    x = y = None
                 if x is None:                                              # 0.15.3: above Nyquist, folds are judged by the spur row
                     o['rows'].append(f'H{h:<2d}  > fs/2 ({h * f0 / 1000:.1f} kHz), không đo bậc này; xem dòng Spur'); continue
                 sign = h % 2 == 0 and max(x, y) > floor and math.cos(pa[i] - pb[i]) < 0
