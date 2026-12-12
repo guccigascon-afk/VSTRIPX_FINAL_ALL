@@ -2,7 +2,7 @@
 import subprocess, sys, numpy as np
 R = sys.argv[1]; RATE = 96000; comp = sys.argv[2]; f = 1000
 def render(x):
-    a = [R, str(RATE), 'channels=1', f'compression={comp}', 'byMp573=1', 'byMu524=1', 'byTs500=1', 'byDriver=1', 'byLa502=0', 'quality=1']
+    a = [R, str(RATE), 'channels=1', f'compression={comp}', 'byMp573=1', 'byMu524=1', 'byTs500=1', 'byDriver=1', 'byLa502=0', 'quality=1'] + sys.argv[3:]
     return np.frombuffer(subprocess.run(a, input=x.astype(np.float32).tobytes(), capture_output=True).stdout, dtype=np.float32)
 t = np.arange(int(RATE*8)) / RATE
 tb = 4.0                                        # burst 0..4 s at -10 dBFS, probe -50 dBFS after
