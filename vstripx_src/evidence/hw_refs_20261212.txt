@@ -33,3 +33,8 @@
 ## G. Strip vs F (tests/cal_mu.cpp, run 2026-12-12, host g++ -O1)
 - cell gain 1 kHz -0.001 dB; TP6 -2.0 V -> GR 2.958 dB; -3.6 V -> 6.000; -8.0 V -> 20.000 dB. Model was already calibrated to these setup points (not independent evidence: it IS the calibration source). 
 - NOT checked: topic 349 (1.5 VAC -> >15 dB): needs whole-chain test with input-pot/gain mapping unknown; recorded as open.
+
+## H. Strip release vs JPK "decay about 200-300 ms" (tests/gr_decay.py, b6/render, 96 kHz, LA502 only, timing/other params default; 2026-12-12)
+- Burst 1 kHz -10 dBFS 4 s, then probe -50 dBFS. compression=30: GR 12.29 dB at 30 ms; falls to 50% of the step after 862 ms, 37% after 1165 ms, 10% after 2332 ms. compression=60: 15.76 dB; 50% 941 ms, 37% 1263 ms, 10% 2441 ms.
+- Hardware (B, topic 7437): decay "about 200-300 ms". Strip is ~3-4x slower on 50%/63% points. CAVEAT: JPK did not define the metric (time to what %), and the strip 'timing' param was left at default (value not recorded) -> deviation LIKELY but definition mismatch possible. Not changed.
+- Not applicable as anchors: LA502 setup steps 15 V -> 10.6 V (-3 dB) / 1.5 V (-20 dB) are METER CALIBRATION points (PEAK knob until LED), not a GR-vs-level curve; no strip test made.
