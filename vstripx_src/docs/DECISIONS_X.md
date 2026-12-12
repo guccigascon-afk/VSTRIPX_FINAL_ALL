@@ -91,7 +91,7 @@ the MP573 4b pass if the clip region must be realtime at 96 k.
   - HQ `+14 dBu`: `82.29% -> 55.04%` (`-33.1%`)
   - HQ `+20 dBu`: `126.01% -> 80.80%` (`-35.9%`, từ vượt 100% RT xuống chạy mượt real-time)
   - Live `0 dBu`: `18.56% -> 17.36%` | Zero-Latency `0 dBu`: `9.52% -> 8.57%`
-- **Verification**: `ctest` Release 2/2 PASS (`native_check`, `sc_check`), ASAN+UBSAN 2/2 PASS (0 leak, 0 UB), `verify_x.py` PASS (`mix-phase 0.0039 dB`, `polarity-null -137.76 dB`), `sound_probe.py` PASS.
+- **Verification**: `ctest` Release 2/2 PASS (`native_check`, `sc_check`), ASAN+UBSAN 2/2 PASS (0 leak, 0 UB), `verify_x.py` PASS (`mix-phase 0.0039 dB`, `polarity-null -137.76 dB`), `sound_probe.py` đã chạy nhưng KHÔNG có tiêu chí pass (sửa 2026-12-12; kết quả r6 khác r5 do MIC10, giải thích trong `evidence/hw_refs_20261212.txt` mục I).
 
 ## r6 status (2026-12-12, kiểm toán đối kháng; r5 trong `evidence/*_r5.txt` là CŨ: MIC10, hash mới)
 
