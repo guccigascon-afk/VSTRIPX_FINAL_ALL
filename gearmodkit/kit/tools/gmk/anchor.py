@@ -329,7 +329,7 @@ def evaluate_anchor(net, targets_path, opt):
                     '--f': '1000', '--ppc': 'auto', '--rs': str(rs), '--core': core,
                     '--linearize': '', '--fit': opt.get('--fit', ''),
                 }
-                S = dk_setup(net, dk_opt)
+                S = dk_setup(net, dk_opt, prune_dead=False)
                 x, ok_dc = S['model'].dc()
                 if not ok_dc or S['unsup']:
                     errs.append(f'{r["id"]}: dk op failed to converge')
@@ -540,7 +540,10 @@ def _cmd_anchor_fit_physical(a):
             return 1e9
         loss = 0.0
         for r in fit_rows:
-            err = r['measured'] - r['target']
+            if r['metric'] in ('wav_null_db', 'wav_fr_db', 'thd_max_pct'):
+                err = max(0.0, r['measured'] - r['target'])
+            else:
+                err = r['measured'] - r['target']
             scale = max(abs(r['target']), 1.0)
             loss += (err / scale) ** 2
         return float(loss)
@@ -565,13 +568,13 @@ def _cmd_anchor_fit_physical(a):
     sys.exit(0 if ok_all else 1)
 
 def cmd_anchor(a):
-    if a and a[0] == 'fit-physical':
-        return _cmd_anchor_fit_physical(a[1:])
     """gmk.py anchor <net> --targets targets.tsv [--root DIR] [--board B] [--models L] [--map M]
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
                  [--save evidence/anchor_main.txt] [--json]
     Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
     with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps."""
+    if a and a[0] == 'fit-physical':
+        return _cmd_anchor_fit_physical(a[1:])
     a = list(a)
     argv_cmd = 'gmk.py anchor ' + ' '.join(shlex.quote(x) for x in a)   # 0.15.2: evidence records how to re-run it
     json_out = '--json' in a

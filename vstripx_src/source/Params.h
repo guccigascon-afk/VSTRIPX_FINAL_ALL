@@ -50,7 +50,7 @@ inline constexpr const char* kTimingNames[] = {"Fast", "Slow", "Auto"};
 inline constexpr const char* kScNames[] = {"Stock 235 Hz", "HPF 90 Hz", "HPF 90 Hz + 6 kHz", "Off"};
 inline constexpr const char* kQualityNames[] = {"Live", "HQ", "Zero-Latency"};
 
-// Fixed (LOCK): MP573 LINE, SW4 30; opto + vari tube in; OUTPUT driver in;
+// Fixed (LOCK): MP573 MIC10 (RLY2=LO, SW4=10); opto + vari tube in; OUTPUT driver in;
 // TS500 (VDLTS500 0.1.6) 15 ips, Sat ~ (Mid), Bias/EQ ~, OUTPUT P2 0 dB, POST (after the comp feedback tap).
-inline constexpr double kFixedOpto = 1, kFixedVari = 1, kFixedLink = 1;
+inline constexpr double kFixedOpto = 1, kFixedVari = 1;
 }

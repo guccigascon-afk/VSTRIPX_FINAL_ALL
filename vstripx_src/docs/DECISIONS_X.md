@@ -81,3 +81,14 @@ the MP573 4b pass if the clip region must be realtime at 96 k.
 - **r5 scope (documented beyond commit `a7e94ed` subject):** added custom `VsxEditor` (`PluginEditor.{h,cpp}`, replacing generic editor note above), `stateVersion=2` XML persistence (`PluginProcessor.cpp`), realtime reset paths (`resetWetRealtime`, `resetTape`, `tapeIdle`), per-block bypass idle/re-entry resets, TS500 2x bypass delay path (`tape2xDelay`), `GMK_DK_FASTPATH=1`/`GMK_DK_NEWTON_TOL=1e-7`/`GMK_DEV_MASK` in `Mp573Line.h`, and `MuCell::cvFtScale` in `DynamicsX.h` — verified via `ctest` 3/3 (`native_check` + `callback_check`), `verify_x` 16/16, ASAN/UBSAN 2/2, and `pluginval` s10 (GUI incl.).
 - **Kit stamp & out-of-scope caveats:** `mp573_dk.h` (`e94bc347`) and `audit4b_r5_*.txt` carry `0.16.0` stamps (`dk emit`/`ear` code unchanged in `0.16.1`), while `gmk check --release --allow-accept` passes under `0.16.1` (`kit 0.16.1 MANIFEST ok`, `evidence/gmk_check_release_r5.txt`). Windows MSVC build/`pluginval` and DAW ABX listening remain outside this Linux container.
 
+## 2026-12-12 · Final Release Audit (H1 / M2 / M3 + Exact Pruned MIC10 CPU Floor)
+
+- **H1 (RT-safe PDC reporting)**: `VsxProcessor` kế thừa `juce::AsyncUpdater`; `parameterChanged()` và `run()` (khi `isNonRealtime()` đổi trạng thái) chỉ cập nhật `desiredLatency` atomic và gọi `triggerAsyncUpdate()`, trì hoãn `setLatencySamples()` về message thread (`handleAsyncUpdate()`), hủy trong destructor (`cancelPendingUpdate()`). `callback_check.cpp` bổ sung test tự động hóa `quality` trong vòng RT `armed = true` (`allocations == 0 && frees == 0`) và gọi `flushPendingLatencyUpdate()` trước khi kiểm `getLatencySamples()`.
+- **M2 (Dead code cleanup)**: bỏ `kFixedLink = 1` không dùng trong `source/Params.h:55` và cập nhật chú thích sang `MP573 MIC10 (RLY2=LO, SW4=10)`.
+- **M3 (CI hardening)**: thêm `set -euo pipefail`, tách `sound_probe.py` khỏi pipe `| head -n 30`, và thêm bước `cmp` kiểm tra đồng bộ byte-for-byte giữa `gearmodkit`, `mp573_gate`, và `vstripx_src/source/mp573/` trong `.github/workflows/ci.yml`.
+- **CPU Floor (`mp573_dk.h` `dc8fd130`, `gmk_dk_runtime.h` `88c3afed`)**: nhờ `dk.prune_signal_dead()` cắt chính xác tầng `A1` bị bypass trong `MIC10` (`M=92->61, ns=35->24, nv=14->8`, `null -170.36 dB`), CPU toàn chuỗi V-STRIP X stereo 48 kHz (Linux Release `-O2`) giảm:
+  - HQ `0 dBu`: `25.00% -> 20.96%` (`-16.2%`)
+  - HQ `+14 dBu`: `82.29% -> 55.04%` (`-33.1%`)
+  - HQ `+20 dBu`: `126.01% -> 80.80%` (`-35.9%`, từ vượt 100% RT xuống chạy mượt real-time)
+  - Live `0 dBu`: `18.56% -> 17.36%` | Zero-Latency `0 dBu`: `9.52% -> 8.57%`
+- **Verification**: `ctest` Release 2/2 PASS (`native_check`, `sc_check`), ASAN+UBSAN 2/2 PASS (0 leak, 0 UB), `verify_x.py` PASS (`mix-phase 0.0039 dB`, `polarity-null -137.76 dB`), `sound_probe.py` PASS.
