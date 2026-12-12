@@ -117,3 +117,52 @@ Chỉ đọc kết quả subagent báo; chưa chạy lại và không chạy sel
 - Xanh sau đột biến (nghi thiếu negative control): ngưỡng null/dc/oracle gain của `_validate_verify_cpp`; chênh H-diff và even-order sign flip của audit4b; `claims_ok`; nhánh `%@fs` và "thiếu số đo" của cpu; strictness pluginval (`\d+`); các nhánh release (sha netlist mới nhất, trạng thái block, "no evidence file"); 5 điểm của `check_sync.py` (STALE, SHADOW, mismatch, EDITED). Có thể selftest phủ một phần; chưa xác nhận.
 - `chk_rc1` / `chk_fail` chỉ kiểm rc, không kiểm thông điệp lỗi, nên attack có thể đỏ vì lý do khác nhánh định kiểm.
 - `tests/spec/test_trust_attacks.py` không được selftest gọi, chạy ra rc=1 (spec đóng băng, có chủ đích theo CHANGELOG/STATE).
+
+---
+
+# Phụ lục A — Sau sửa (kit 0.16.2 → 0.16.4, 2026-12-12)
+
+Mọi dòng dưới đây có lệnh chạy lại được trên commit `438bbb2` (selftest rc 0 ở 0.16.4: `gearmodkit/kit/tools/gmk.py selftest`).
+
+## A1. Đã sửa (negative control: test đỏ trên 0.16.1/cũ, xanh trên mới)
+| Lỗ | Cách sửa | Test |
+|---|---|---|
+| B1 `accept` viết thường qua mặt rc 2 | đếm ACCEPT không phân biệt hoa/thường | `test_audit_fixes.py` F1 |
+| A3b `APPROVALS.tsv` agent tự ghi | không đọc approvals trong Project; chỉ `--approvals` ngoài Project | F2, F2b, F2c, `test_release_attacks.py` F4j |
+| B2 block cuối FAIL vẫn qua | tiêu đề block phải có `PASS` | F3 |
+| B3 xoá `## Đích và cách đo` | chạy `gmk stage` S0–S2 khi `--release` | F4 |
+| B4 regex verdict hẹp | thêm `rc=-N`, `FAILED`, segfault, `Mutation score a / b` | F5.x |
+| B5 `cpu_max_pct: 1e9` | mặc định 25, Gate chỉ được hạ (≤ 50) | F6a/b |
+| M1 sửa tay khối `gmk:off` của mp573 + sửa stamp | `dk emit` lại header từ netlist, so từng dòng; Gate cần `- emit:` | F10 |
+| MANIFEST không liệt kê file lạ (vd `tools/glob.py`) | `check` bắt file chưa liệt kê | F7 |
+| `dsp_src: source/*` không đệ quy | stamp cả thư mục con | F8 |
+| netlist dòng thiếu giá trị | `audit_netlist.read()` báo lỗi | F9 |
+| `ear --thd` traceback ở ranh giới fs/2 (audit-4b 8 kHz) | bỏ qua bậc khi một phía vượt Nyquist | F11 |
+| Evidence bịa số nhưng stamp hợp lệ | `gmk replay` chạy lại `# cmd` (chỉ lệnh gmk cho phép), so số | F12 |
+| Neo hardware im lặng khi Gate không khai `targets:` | `check --release` in `UNANCHORED` (không đổi PASS/FAIL) | F13, `test_anchor.py` |
+| CI không chạy release gate / same_files / trần CPU | thêm 3 bước vào `.github/workflows/ci.yml` (trần CPU Linux 35% @48k) | YAML parse; chưa chạy trên runner |
+
+Ma trận tấn công cũ chạy lại trên 0.16.2: 28 FAIL, 11 vẫn PASS (A3, A8, A9d, A15, A22b, A23, A27, A28, A30, A31 + baseline). Cả 10 đều thuộc lớp "evidence là chữ do agent viết" (không chữ ký, kit không giữ khoá); `gmk replay` chỉ chặn được nếu evidence có `# cmd` và người chạy gọi nó (chưa nối CI).
+
+## A2. Phát hiện khi xem lại 4b (chưa sửa, cần quyết)
+- TS500 `audit-4b` ở 8 kHz: product lệch Oracle pha +7,07° (≈2,5 µs, tỉ lệ theo tần số: 0,90° @1 kHz), null sau bù gain+pha −104,5 dB; ngưỡng pha 5° nên báo `SỬA`. Nguyên nhân (delay phân số hay frequency warping) CHƯA xác định.
+- 100 Hz: gain −0,32 dB, pha −1,66°. H4 ở 0 dBu: Oracle −70,5/−71,9 dBc, product −80,9/−83,3 dBc (đã ACCEPT 1 kHz; 100 Hz chưa có ACCEPT).
+- `replay` TS500 `audit4b_TS500_mode1_r5_dkfix.txt`: số khớp ≤ 0,1 dB, chỉ lệch dòng `Oracle config` (tool mới in `--rs 0`) → sinh lại evidence đổi sha ACCEPT (quyết định của người duyệt).
+
+## A3. Tham chiếu hardware thật của từng project (đối chiếu 12/12)
+| Project | Nguồn "máy thật" | Vào cổng `targets:` | Ghi chú |
+|---|---|---|---|
+| TS500 | số đo JPK + 4 builder (forum Sound Skulptor), `docs/TS500_HW_EVIDENCE_FORUM.md`; `bench_jpk` 23/23 | chưa (Gate không khai `targets:`) | `anchor` đã chạy tay 10/12 (TP3/TP2 +0,055 dB @1 kHz) nhưng không nằm trong `check --release` |
+| MP573 | schematic Rev 2.3 + partslist + setup guide + manual; gain 30/20/40/50/60 theo manual | chưa | `DECISIONS_MP573.md`: "Capture máy thật: NOT AVAILABLE"; lõi T1 fit theo số đo DIY bậc 3, T2 chỉ cận trên |
+| V-STRIP X | LA502 schematic Rev 2.1 (78/78 hằng số), MP573 như trên | chưa | không có số đo/capture máy thật cho chuỗi strip; không có Project gate |
+
+Kết luận trung thực: số "null −161…−179 dB" là code so với mô hình nội bộ (Oracle), không phải so với máy thật. Bằng chứng 1:1 hardware hiện chỉ có ở TS500 (bench công bố) và chưa nằm trong cổng release.
+
+## A4. Còn lại (không sửa được/không nên tự sửa)
+1. Evidence là chữ, không ký (kit không giữ khoá): `replay` giảm nhưng chưa loại.
+2. `check_sync` miễn kiểm khi có stamp DK giả; bỏ sót biến không `const`.
+3. CPU strip 17–19% @48 k stereo (bench_r6: 44.1 k 16,3%, 48 k 19,3%, 96 k 28,0%), mục tiêu tài liệu 10%; profile callgrind: không có điểm nóng (Model::process 13,6%, RawBlock 9,9%, gemv 8,0%, solveCores 7,0%, OutputDriver 6,6%, libm exp/expm1/log1p/sinh/cosh ≈ 23%). Không tìm thấy chuẩn công khai để định "chuẩn ngành".
+4. Aliasing strip: −32 dBc @19,1 kHz (trim +10), −6,47 dBc ở +20 dB trên 0 VU: chưa có cổng.
+5. `gmk anchor` chưa bắt buộc trong release; CI vẫn dùng `--allow-accept`.
+6. Chưa chạy: ABX, build Windows/macOS, ASAN/UBSAN và `sound_probe` r6.
+7. Plugin cài sẵn trong môi trường là 0.15.2 (khác repo 0.16.4): dựng lại slim `gearmodkit/dist/gearmodkit_0.16.4_slim.zip` rồi upload để hết lẫn lộn bản.

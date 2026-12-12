@@ -92,3 +92,13 @@ the MP573 4b pass if the clip region must be realtime at 96 k.
   - HQ `+20 dBu`: `126.01% -> 80.80%` (`-35.9%`, từ vượt 100% RT xuống chạy mượt real-time)
   - Live `0 dBu`: `18.56% -> 17.36%` | Zero-Latency `0 dBu`: `9.52% -> 8.57%`
 - **Verification**: `ctest` Release 2/2 PASS (`native_check`, `sc_check`), ASAN+UBSAN 2/2 PASS (0 leak, 0 UB), `verify_x.py` PASS (`mix-phase 0.0039 dB`, `polarity-null -137.76 dB`), `sound_probe.py` PASS.
+
+## r6 status (2026-12-12, kiểm toán đối kháng; r5 trong `evidence/*_r5.txt` là CŨ: MIC10, hash mới)
+
+Cây: git `438bbb2^` (sau commit `2762cc3`), `mp573_dk.h` `dc8fd130`, `gmk_dk_runtime.h` `88c3afed`. Mỗi file `evidence/*_r6.txt` có dòng đầu = hash danh sách nguồn + dòng `# cmd`.
+- `ctest_r6.txt`: 3/3 PASS (`native_check`, `sc_check`, `callback_check`).
+- `verify_x_r6.txt`: `RESULT: PASS` (19 dòng PASS; cal −18.002 dBFS @44.1/48/96k).
+- `same_files_r6.txt`: `RESULT: PASS`, `mp573_dk.h` `dc8fd130`, `mp573_trim.h` `33a50951`, runtime = bản template (cmp OK).
+- `pluginval_s10_r6.txt`: strictness 10, `--validate-in-process`, `SUCCESS`, rc 0 (Linux, xvfb).
+- `bench_r6.txt` (4 nhân, VM nhiễu: 20–27% @48 k trong các lần chạy khác): 44.1 k 16.3%, 48 k 19.3%, 96 k 28.0% stereo % 1 nhân.
+- **Chưa đạt / chưa đo:** CPU 48 k vẫn trên mục tiêu 10% ghi trong tài liệu (mục tiêu tự đặt; không có chuẩn ngành công khai để so). Aliasing ở trim +10 (−32 dBc @19,1 kHz) và +20 dB trên 0 VU (−6,47 dBc) chưa có cổng. ASAN/UBSAN và `sound_probe` r6 chưa chạy lại trên cây này. Strip chưa có Project gate (`gmk check` báo "no netlist"). Tham chiếu hardware: schematic + manual (LA502 78/78, MP573 partslist/manual), không có capture máy thật; xem `AUDIT_REPORT.md` addendum.
