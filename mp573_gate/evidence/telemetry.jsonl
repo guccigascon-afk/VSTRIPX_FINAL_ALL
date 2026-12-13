@@ -26,3 +26,12 @@
 {"ts": "2026-12-13T15:51:38Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "dk fr", "ok": true}
 {"ts": "2026-12-13T15:51:42Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "dk fr", "ok": true}
 {"ts": "2026-12-13T15:51:56Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "dk fr", "ok": true}
+{"ts": "2026-12-13T17:08:38Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "shell", "ok": true}
+{"ts": "2026-12-13T17:08:42Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "shell", "ok": true}
+{"ts": "2026-12-13T17:08:48Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "shell", "ok": true}
+{"ts": "2026-12-13T17:08:53Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "ac", "ok": true}
+{"ts": "2026-12-13T17:08:57Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "ac", "ok": true}
+{"ts": "2026-12-13T17:09:27Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "dk verify-cpp", "ok": true}
+{"ts": "2026-12-13T17:10:32Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "shell", "ok": true}
+{"ts": "2026-12-13T17:10:56Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "shell", "ok": true}
+{"ts": "2026-12-13T17:11:02Z", "step": null, "stage": "S3+", "tool": "run_command", "subcmd": "shell", "ok": true}
