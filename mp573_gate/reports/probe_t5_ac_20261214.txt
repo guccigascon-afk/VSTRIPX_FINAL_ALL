@@ -1,0 +1,8 @@
+# MP573_R2 (netlist sha256 42b27d1c) vs JPK topic 5 msg 5 trace: 0.5 VAC at XLR pins 2-3 (measured with preamp connected -> ideal source, --rs 0), Gain=40, TRIM=Min, ref TP2/ground, unloaded DMM.
+# cmd: gmk.py spice ac netlist/MP573_R2.net --models spice/models.lib --map docs/sync_map.tsv --gnd GND --in IN_P,IN_N --out <NODE> --rs 0 --f 1000 --set SW4A40=HI,SW4B40=HI,SW4C40=HI,RLY1A=LO,RLY1B=LO,SW1=LO,RLY2A=LO,RLY2B=LO,RLY3A=LO,RLY3B=LO,P2=0.11162,P1A=0,P1B=0   (P1A=P1B=0 = trim min; P1=1 gives A2_OUT +45.19 dB, so 0 is the low-gain end)
+# row nearest 1 kHz, gain re input, dB; unit = 20log10(VAC/0.5)
+node               model_dB   unit_dB   diff
+T1_SEC (T1 pin 7)    5.26       5.11    +0.15   (unit 0.9 VAC)
+A1_OUT (TP1)        19.98      19.65    +0.33   (unit 4.8 VAC; TP1 = A1 output is an assumption from the gain split, not read from the board)
+A2_OUT (yellow)     24.81      24.51    +0.30   (unit 8.4 VAC; yellow wire = T2 primary side (VTB1847 yellow-orange 7.6 ohm), assumption)
+Resolution of the unit numbers: 2 digits (0.9 VAC = +-5 % = +-0.4 dB) -> all three inside reading resolution. UNVERIFIED beyond one forum post, one unit.
