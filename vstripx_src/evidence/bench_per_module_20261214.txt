@@ -1,0 +1,20 @@
+# Per-module CPU 2026-12-14, same VM (2-core Xeon 2.30 GHz), Linux g++ 
+# build: g++ -O3 -DNDEBUG -std=c++17 -DNOMINMAX -Ivstripx_src/source vstripx_src/tests/bench.cpp -o bench   (git 6a486da tree; tests/bench.cpp unchanged)
+# cmd: ./bench <rate> 4 [level=<dB>] [byX=1 ...]; stereo, % of 1 core (thread CPU time); MIN of 3 runs; noisy VM (r6 notes 20-27 % seen at 48k): treat +-2 points as noise.
+# "only X" = the other four modules bypassed (byMp573 byLa502 byMu524 byTs500 byDriver). "all bypassed" = shell overhead.
+48 kHz, program level 0 dB (-22.8 dBFS rms):
+  all on        15.903
+  all bypassed   0.201
+  only Mp573     6.71
+  only Ts500     4.824
+  only Driver    3.148
+  only Mu524     2.35
+  only La502     1.183
+  (sum of "only" 18.2 vs all-on 15.9: min-of-3 noise + per-module fixed overhead; not additive to better than ~2 points)
+96 kHz, level 0 dB:  all on 22.729 | only Mp573 7.423 | only Ts500 9.826
+48 kHz, level +12 dB (hot program): all on 36.458 | only Mp573 24.837 | only Ts500 5.22
+Cross-check against each module's own evidence:
+  TS500 gearmodkit/VDLTS500_0_1_6/tests/cpu_TS500_0_1_6.txt: 5.01 % @48k stereo (-O2, noise -12 dBFS) vs here 4.82 %  -> consistent.
+  MP573 mp573_gate/reports/cpu_LINE30_linux.txt: 8.72 % @48k 0 dBu, +14 dBu 40.16 %, +20 dBu 65.54 % (older dsp stamp 88c3afed, -O2, own harness) vs here 6.71 % @0 dB, 24.8 % @+12 dB (strip dsp stamp differs; NOT reconciled).
+  vstripx_src/evidence/bench_r5.txt (40.1 % @48k) and bench_r6.txt (19.3 % @48k) were taken on different VMs/trees; this run 15.9 % is the only same-machine, same-tree set.
+NOT measured: Windows/macOS, plugin host overhead, 10 % target on reference hardware, MU524/LA502 at hot level separately.
