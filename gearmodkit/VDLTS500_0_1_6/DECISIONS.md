@@ -89,13 +89,12 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - ACCEPT tests/audit4b_TS500_mode1_r5_dkfix.txt sha256=05870c58: H4 ở 0 dBu, Oracle −71,9 dBc so với sàn −72,0 (lệch 0,1 dB, sản phẩm −83,3 thấp hơn); Thang quyết bỏ qua ngày 07/12, không ABX; ký lại 09/12 cho evidence chạy lại với dsp stamp (cùng số đo).
 - Phương án đã bỏ (L43): đổi card Z2V4 (BV 2,6512 NBV 8,3976) + hằng kD914/kZf trong source cho khớp nhau (patch thử nghiệm L43 trong bản lưu trữ nội bộ): audit-4b 0 dBu chạy lại 07/12 = SỬA H3 (Oracle −75,2 / sản phẩm −66,9 dBc) và chẵn/lẻ đổi chiều, tệ hơn vá dk.py một mình; còn đổi baseline Oracle bằng số khớp với hằng sản phẩm (vòng tròn). Không áp.
 - Phương án đã bỏ: giữ HD1 R+L cố định (lệch pha 18,2° @1 kHz, null −9,7 dB, L34); tự thêm H2 cho sản phẩm trước khi biết nguồn H2 của Oracle (L43, tránh "bù" số không nghe ra).
-
-### 4b mở rộng 14/12 (mọi mode, 15 kHz, THD theo mức) — SỬA, chưa đạt, chưa sửa DSP
-- Bằng chứng + lệnh: `tests/diag_4b_modes_alias_20261214.txt`. Trước đây audit-4b TS500 chỉ chạy mode Mid ở 1 kHz (−20/−10/0 dBu). Oracle = ngspice (DK khớp ≤0,1 dB ở H3/H5 mode Mid/Hi).
-- Lo 1 kHz −20/−10/0: BỎ QUA. Hi 1 kHz: −20/−10 BỎ QUA; **0 dBu SỬA**: H3 Oracle −46,9 / sản phẩm −56,2; H5 −67,1 / −91,8 dBc; null sau bù gain+pha −50,4 dB.
-- THD theo mức (0/3/6 dBu, 36 ô H2–H5): BỎ QUA 17 / ABX 5 / SỬA 14. Hi: H3 sản phẩm sạch hơn 6–9 dB ở 0–6 dBu. Mid: H2 sạch hơn 8,1/7,7 dB và H4 10,8/6,9 dB ở 3/6 dBu (H4 0 dBu = ACCEPT cũ). Lo: H3 sản phẩm −61,1 vs Oracle −103,9 dBc ở 3 dBu (sản phẩm bẩn hơn 43 dB, trên sàn −67); vùng hard-clip 6 dBu sản phẩm mềm hơn Oracle.
-- **15 kHz Mid 0 dBu: audit-4b SỬA** (spur alias sản phẩm −67,4 dBc @3 kHz so với Oracle −82,1; ngưỡng −80). −20/−10 dBu BỎ QUA. Chênh pha 15 kHz +12,8° = trễ cố định ≈2,4 µs (0,9° @1 kHz, 7,1° @8 kHz): ≈0,115 mẫu @48 kHz, TS500 không có đường dry/wet nên là GHI, chưa nghe.
-- Nguyên nhân gốc CHƯA xác lập: tập trung ở đường cong tĩnh kẹp SW1 của sản phẩm (`source/Ts500Circuit.h` stringNode/clampCurve + hằng Z2V4 trong `source/ModelData.h`). Chuỗi D1+D2 cô lập không chạy được trong ngspice (nút nổi) nên chưa so được I-V. Sửa DSP = đổi baseline, cần user duyệt.
+- 4b mở rộng 14/12 (mọi mode, 15 kHz, THD theo mức) — **SỬA, chưa đạt, chưa sửa DSP**:
+  - Bằng chứng + lệnh: `tests/diag_4b_modes_alias_20261214.txt`. Trước đây audit-4b TS500 chỉ chạy mode Mid ở 1 kHz (−20/−10/0 dBu). Oracle = ngspice (DK khớp ≤0,1 dB ở H3/H5 mode Mid/Hi).
+  - Lo 1 kHz −20/−10/0: BỎ QUA. Hi 1 kHz: −20/−10 BỎ QUA; **0 dBu SỬA**: H3 Oracle −46,9 / sản phẩm −56,2; H5 −67,1 / −91,8 dBc; null sau bù gain+pha −50,4 dB.
+  - THD theo mức (0/3/6 dBu, 36 ô H2–H5): BỎ QUA 17 / ABX 5 / SỬA 14. Hi: H3 sản phẩm sạch hơn 6–9 dB ở 0–6 dBu. Mid: H2 sạch hơn 8,1/7,7 dB và H4 10,8/6,9 dB ở 3/6 dBu (H4 0 dBu = ACCEPT cũ). Lo: H3 sản phẩm −61,1 vs Oracle −103,9 dBc ở 3 dBu (sản phẩm bẩn hơn 43 dB, trên sàn −67); vùng hard-clip 6 dBu sản phẩm mềm hơn Oracle.
+  - **15 kHz Mid 0 dBu: audit-4b SỬA** (spur alias sản phẩm −67,4 dBc @3 kHz so với Oracle −82,1; ngưỡng −80). −20/−10 dBu BỎ QUA. Chênh pha 15 kHz +12,8° = trễ cố định ≈2,4 µs (0,9° @1 kHz, 7,1° @8 kHz): ≈0,115 mẫu @48 kHz, TS500 không có đường dry/wet nên là GHI, chưa nghe.
+  - Nguyên nhân gốc CHƯA xác lập: tập trung ở đường cong tĩnh kẹp SW1 của sản phẩm (hàm stringNode/clampCurve và hằng Z2V4 của sản phẩm). Chuỗi D1+D2 cô lập không chạy được trong ngspice (nút nổi) nên chưa so được I-V. Sửa DSP = đổi baseline, cần user duyệt.
 
 ## Thứ tự block còn lại
 
