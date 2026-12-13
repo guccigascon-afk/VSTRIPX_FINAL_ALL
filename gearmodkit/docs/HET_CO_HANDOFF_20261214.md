@@ -50,7 +50,7 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 7. **Nghe/ABX, 4b**: việc của người. Agent chỉ chuẩn bị `abx make`.
 
 ## 5. Phát hiện mở (không đổi baseline khi chưa duyệt)
-- TS500 T2: netlist S1+S2 series → +5 dB ở mức XLR so bảng hãng; S1‖S2 khớp hơn và khớp tỉ TP7→XLR = 1,88 của phần cứng. Việc của người: đối chiếu dây S1/S2 trên schematic. Nếu đúng, V/FS out cao ~5,7 dB. `T2_LM` = 10 H là placeholder → LF TP7/XLR giới hạn.
+- TS500 T2: schematic Rev 1.4 (đã đọc ảnh 14/12) = sơ cấp song song, thứ cấp NỐI TIẾP, đúng netlist; tỉ số HW TP7→XLR 1,88 cũng khớp nối tiếp → giả thuyết S1‖S2 BỊ BÁC. Chênh +4,9…+7,0 dB so bảng hãng t83 còn chưa giải thích (nghi điều kiện đo của bảng: mức vào, tải, điểm đo); trace JPK t134 khớp ≤0,18 dB tới TP7. Agent: đọc lại post t83 m377 và các post trả lời để tìm điều kiện đo; không đổi baseline. `T2_LM` = 10 H là placeholder.
 - TS500 4b SỬA: Hi 0 dBu H3/H5, Mid 15 kHz alias, Lo H3 3 dBu (trong DECISIONS).
 - MU524 T1 ratio −1,6 dB so với "2:1" (chưa xác minh, 1 post).
 - MP573: điểm K lệch +0,91 V; ánh xạ chữ→node theo vai trò linh kiện, chưa xác minh từng linh kiện; TP1=A1_OUT, dây vàng=A2_OUT là giả định.
@@ -97,4 +97,4 @@ Kiểm thử/kit (việc của agent, không đổi tool thì không cần bump)
 - [ ] `gmk selftest` không chạy trong phiên 14/12 (không sửa tool); chạy khi sửa tool.
 - [ ] `vstripx_src` không có Gate (`gmk check` FAIL "no netlist" là đúng như thiết kế).
 - [ ] TS500 4b SỬA: Hi 0 dBu H3/H5, Mid 15 kHz alias, Lo H3 3 dBu.
-Việc của người (agent KHÔNG làm): ABX/nghe; build Windows/macOS/CI; ký ACCEPT (`APPROVALS.tsv`); đối chiếu dây S1/S2 T2 TS500 trên schematic; quyết định merge PR #2 (hiện: không merge, chờ người khác kiểm).
+Việc của người (agent KHÔNG làm): ABX/nghe; build Windows/macOS/CI; ký ACCEPT (`APPROVALS.tsv`); quyết định merge PR #2 (hiện: không merge, chờ người khác kiểm).
