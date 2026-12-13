@@ -1,5 +1,6 @@
 # HẾT CỠ — bàn giao cho agent sau (14/12/2026)
 
+Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT_HET_CO.md`. Trạng thái 14/12: **CHƯA hết cỡ**: 219 post staff có số chưa vào FACTS (`refs/soundskulptor/QUEUE_staff_numeric_posts.tsv`), 20/22 unit chưa anchored (`COVERAGE.tsv`).
 Đọc cùng: `STATE.md`, `kit/AGENTS.md`, `docs/AUDIT_BRIEF.md`, `docs/AGENT_ERRORS.md` (#107, #108), `docs/USER_PROMPTS.md`.
 
 ## 0. Ràng buộc từ Thang (không bàn lại)
