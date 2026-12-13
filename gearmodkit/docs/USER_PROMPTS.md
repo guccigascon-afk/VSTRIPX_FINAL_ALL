@@ -51,3 +51,4 @@ Nguồn: (a) tin nhắn sau compact, trích gần nguyên văn kèm giờ NZ; (b
 
 ## E. Câu hỏi user hay hỏi (để agent trả lời trước)
 Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc lại toàn bộ chat chưa? Vì sao agent khác tìm được (bench, measurement) còn bạn không? File viết ra có được dùng không? Giờ tôi phải làm gì?
+- 14/12/2026 NZ: "Ok, hết cỡ luôn" (đồng ý kiểm mask 30"/15" TS500 hết mức) → quét 9 trạng thái speed×BIAS + bảng test chính thức t83 + trace t134/t246 qua spice ac: `VDLTS500_0_1_6/tests/probe_sweep_20261214.txt`.

@@ -1,0 +1,61 @@
+# gmk spice ac, netlist netlist/TS500.net sha256 278d31f2 (project TS500 r3); ngspice small-signal, DMM = no load beyond R43 1k in the netlist
+# A) JPK t134 m597 trace (0.4 VAC, 1 kHz, SAT left, BIAS right, pots 10; speed irrelevant at BIAS right): model vs unit, by SAT switch position
+## SAT=LO  --set SW2a=HI,SW2b=HI,SW1a=LO,SW1b=LO,SW3a=HI,SW3b=HI,SW4a=HI,SW4b=HI,U6=0000,U7=0000,U8=0000,P1=1,P2=1
+  TP1  model   10.71 dB  unit   10.88 dB  diff  -0.17
+  TP2  model   23.51 dB  unit   23.52 dB  diff  -0.01
+  TP3  model   16.63 dB  unit   16.59 dB  diff  +0.04
+  TP6  model   15.92 dB  unit   15.92 dB  diff  +0.00
+  TP7  model   21.94 dB  unit   21.76 dB  diff  +0.18
+  TP2/TP1 model 12.80 unit 12.64 | TP3/TP1 model 5.91 unit 5.70 | TP7/TP6 model 6.02 unit 5.85
+## SAT=MID  --set SW2a=HI,SW2b=HI,SW1a=MID,SW1b=MID,SW3a=HI,SW3b=HI,SW4a=HI,SW4b=HI,U6=0000,U7=0000,U8=0000,P1=1,P2=1
+  TP1  model   10.71 dB  unit   10.88 dB  diff  -0.17
+  TP2  model   21.93 dB  unit   23.52 dB  diff  -1.59
+  TP3  model   15.04 dB  unit   16.59 dB  diff  -1.54
+  TP6  model   14.34 dB  unit   15.92 dB  diff  -1.58
+  TP7  model   20.36 dB  unit   21.76 dB  diff  -1.41
+  TP2/TP1 model 11.22 unit 12.64 | TP3/TP1 model 4.33 unit 5.70 | TP7/TP6 model 6.02 unit 5.85
+# B) Sound Skulptor official test table (forum t83 m377, cell order read from the page HTML 14/12/2026), output XLR (OUT_HOT,OUT_COLD), SAT left, pots 10
+## AS LOCKED (T2 S1+S2 in series)
+  7.5 ips BIAS MID    40 Hz  unit  9.4 V/0.25 =  31.50 dB  model  36.39  diff +4.89
+   15 ips BIAS MID    40 Hz  unit  8.5 V/0.25 =  30.63 dB  model  35.57  diff +4.94
+   30 ips BIAS MID    40 Hz  unit  7.5 V/0.25 =  29.54 dB  model  34.44  diff +4.90
+  7.5 ips BIAS MID    60 Hz  unit  7.5 V/0.25 =  29.54 dB  model  34.43  diff +4.89
+   15 ips BIAS MID    60 Hz  unit  9.3 V/0.25 =  31.41 dB  model  36.51  diff +5.10
+   30 ips BIAS MID    60 Hz  unit  8.7 V/0.25 =  30.83 dB  model  35.87  diff +5.04
+  7.5 ips BIAS MID    80 Hz  unit  5.4 V/0.25 =  26.69 dB  model  31.64  diff +4.95
+   15 ips BIAS MID    80 Hz  unit  7.9 V/0.25 =  29.99 dB  model  35.12  diff +5.12
+   30 ips BIAS MID    80 Hz  unit  9.3 V/0.25 =  31.41 dB  model  36.65  diff +5.24
+   30 ips BIAS HI     80 Hz  unit  6.1 V/0.25 =  27.75 dB  model  33.11  diff +5.36
+  7.5 ips BIAS LO  10000 Hz  unit  2.5 V/0.25 =  20.00 dB  model  26.79  diff +6.79
+   15 ips BIAS LO  10000 Hz  unit  4.1 V/0.25 =  24.30 dB  model  31.28  diff +6.98
+   30 ips BIAS LO  10000 Hz  unit  5.1 V/0.25 =  26.19 dB  model  32.78  diff +6.58
+  7.5 ips BIAS HI  10000 Hz  unit  5.1 V/0.25 =  26.19 dB  model  32.78  diff +6.59
+   30 ips BIAS HI   1000 Hz  unit  9.2 V/0.4 =  27.23 dB  model  33.10  diff +5.87
+  diff range: LF/80 Hz rows +4.89..+5.36 | 10 kHz rows +6.58..+6.98 | 1 kHz +5.87
+## DIAGNOSTIC copy: T2 S1 || S2 (parallel), nothing else changed; NOT locked
+  7.5 ips BIAS MID    40 Hz  unit  9.4 V/0.25 =  31.50 dB  model  31.02  diff -0.48
+   15 ips BIAS MID    40 Hz  unit  8.5 V/0.25 =  30.63 dB  model  30.20  diff -0.43
+   30 ips BIAS MID    40 Hz  unit  7.5 V/0.25 =  29.54 dB  model  29.07  diff -0.47
+  7.5 ips BIAS MID    60 Hz  unit  7.5 V/0.25 =  29.54 dB  model  29.06  diff -0.48
+   15 ips BIAS MID    60 Hz  unit  9.3 V/0.25 =  31.41 dB  model  31.13  diff -0.28
+   30 ips BIAS MID    60 Hz  unit  8.7 V/0.25 =  30.83 dB  model  30.50  diff -0.33
+  7.5 ips BIAS MID    80 Hz  unit  5.4 V/0.25 =  26.69 dB  model  26.27  diff -0.42
+   15 ips BIAS MID    80 Hz  unit  7.9 V/0.25 =  29.99 dB  model  29.75  diff -0.25
+   30 ips BIAS MID    80 Hz  unit  9.3 V/0.25 =  31.41 dB  model  31.28  diff -0.13
+   30 ips BIAS HI     80 Hz  unit  6.1 V/0.25 =  27.75 dB  model  27.73  diff -0.01
+  7.5 ips BIAS LO  10000 Hz  unit  2.5 V/0.25 =  20.00 dB  model  21.46  diff +1.46
+   15 ips BIAS LO  10000 Hz  unit  4.1 V/0.25 =  24.30 dB  model  25.95  diff +1.65
+   30 ips BIAS LO  10000 Hz  unit  5.1 V/0.25 =  26.19 dB  model  27.45  diff +1.25
+  7.5 ips BIAS HI  10000 Hz  unit  5.1 V/0.25 =  26.19 dB  model  27.45  diff +1.26
+   30 ips BIAS HI   1000 Hz  unit  9.2 V/0.4 =  27.23 dB  model  27.73  diff +0.50
+  diff range: LF/80 Hz rows -0.48..-0.01 | 10 kHz rows +1.25..+1.65 | 1 kHz +0.50
+# C) JPK t246 m1247 trace (0.25 VAC, all switches left except bypass right, pots max; 1 kHz assumed, +-15 %): model with speed left=7.5, BIAS left, SAT left
+## SW2a=HI,SW2b=HI,SW1a=LO,SW1b=LO,SW3a=LO,SW3b=LO,SW4a=LO,SW4b=LO,U6=1111,U7=1111,U8=1111,P1=1,P2=1
+  TP1  model   10.71 dB  unit   11.13 dB  diff  -0.41
+  TP2  model   23.51 dB  unit   23.64 dB  diff  -0.13
+  TP3  model   16.63 dB  unit   15.56 dB  diff  +1.06
+  TP4  model   16.53 dB  unit   15.56 dB  diff  +0.97
+  TP5  model   16.45 dB  unit   15.56 dB  diff  +0.88
+  TP6  model   15.75 dB  unit   14.32 dB  diff  +1.43
+  TP7  model   21.77 dB  unit   25.67 dB  diff  -3.89
+  note: t246 TP7 4.8 V is 11.3 dB above its own TP6 1.3 V; netlist (R40/R39) and t134 (4.9/2.5) give +6 dB. 4.8 is probably the 0.4 V-trace number copied (t134 TP7 = 4.9); UNVERIFIED
