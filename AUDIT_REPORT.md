@@ -1,3 +1,5 @@
+> **ĐÃ THAY THẾ (14/12, kit 0.16.5).** Báo cáo này là bản 0.16.1 ngày 12/12. 0.16.2 đã sửa các lỗ Critical/High liệt kê dưới đây (xem `gearmodkit/docs/CHANGELOG.md` 0.16.2); `gearmodkit/kit/tests/test_release_attacks.py` chạy lại trên 0.16.5: 40/40 đòn bị chặn. Còn mở có chủ ý: evidence là chữ không chữ ký (kit không giữ khoá). Trạng thái hiện hành: `gearmodkit/STATE.md`. Nội dung bên dưới giữ nguyên để tra bằng chứng.
+
 # AUDIT_REPORT — Gear Mod Kit 0.16.1 + V-STRIP X (HEAD 86272b5)
 
 Ngày 2026-12-12. Sandbox: Linux, python 3.13, ngspice-42, g++/cmake, JUCE 8.0.12, pluginval 1.0.4. Chạy trên bản sao, `python3 -I`, cwd sạch. Cây gốc không bị sửa.
