@@ -95,7 +95,7 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - Lo 1 kHz −20/−10/0: BỎ QUA. Hi 1 kHz: −20/−10 BỎ QUA; **0 dBu SỬA**: H3 Oracle −46,9 / sản phẩm −56,2; H5 −67,1 / −91,8 dBc; null sau bù gain+pha −50,4 dB.
 - THD theo mức (0/3/6 dBu, 36 ô H2–H5): BỎ QUA 17 / ABX 5 / SỬA 14. Hi: H3 sản phẩm sạch hơn 6–9 dB ở 0–6 dBu. Mid: H2 sạch hơn 8,1/7,7 dB và H4 10,8/6,9 dB ở 3/6 dBu (H4 0 dBu = ACCEPT cũ). Lo: H3 sản phẩm −61,1 vs Oracle −103,9 dBc ở 3 dBu (sản phẩm bẩn hơn 43 dB, trên sàn −67); vùng hard-clip 6 dBu sản phẩm mềm hơn Oracle.
 - **15 kHz Mid 0 dBu: audit-4b SỬA** (spur alias sản phẩm −67,4 dBc @3 kHz so với Oracle −82,1; ngưỡng −80). −20/−10 dBu BỎ QUA. Chênh pha 15 kHz +12,8° = trễ cố định ≈2,4 µs (0,9° @1 kHz, 7,1° @8 kHz): ≈0,115 mẫu @48 kHz, TS500 không có đường dry/wet nên là GHI, chưa nghe.
-- Nguyên nhân gốc CHƯA xác lập: tập trung ở đường cong tĩnh kẹp SW1 của sản phẩm (`Ts500Circuit.h` stringNode/clampCurve + hằng Z2V4 `ModelData.h`). Chuỗi D1+D2 cô lập không chạy được trong ngspice (nút nổi) nên chưa so được I-V. Sửa DSP = đổi baseline, cần user duyệt.
+- Nguyên nhân gốc CHƯA xác lập: tập trung ở đường cong tĩnh kẹp SW1 của sản phẩm (`source/Ts500Circuit.h` stringNode/clampCurve + hằng Z2V4 trong `source/ModelData.h`). Chuỗi D1+D2 cô lập không chạy được trong ngspice (nút nổi) nên chưa so được I-V. Sửa DSP = đổi baseline, cần user duyệt.
 
 ## Thứ tự block còn lại
 
