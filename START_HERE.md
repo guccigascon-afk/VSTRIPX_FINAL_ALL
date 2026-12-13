@@ -11,7 +11,10 @@ Gear Mod Kit (GMK): netlist → ngspice + nodal DK Oracle → C++/JUCE VST3 cho 
 | `mp573_gate/` | Project MP573 (Gate, netlist, targets.tsv, reports/) |
 | `vstripx_src/` | Mã V-STRIP X (không có Gate) |
 | `donors/` | Zip donor: MU524 (có capture thật của Thang trong `reports/`), TGL Levels |
-| `AUDIT_REPORT.md` | Bản 0.16.1 ĐÃ THAY THẾ; chỉ lịch sử |
+| `gearmodkit/docs/archive/` | Bản cũ (AGENTS/SOUL 0.13.8, STATE history, AUDIT_REPORT 0.16.1 đã thay thế): chỉ lịch sử |
 
 Lệnh nền: `python3 -I gearmodkit/kit/tools/gmk.py check --root <Project>`.
 Không commit `*/evidence/telemetry.jsonl`; `dist/` bị gitignore.
+
+Bản sao Project (claude.ai): `TrueGrit_R4_S5_fixed.zip` chỉ nằm trong Project, KHÔNG có trong repo (đọc bằng `project_read`).
+Telemetry: `*/evidence/telemetry.jsonl` bị gitignore, không commit.
