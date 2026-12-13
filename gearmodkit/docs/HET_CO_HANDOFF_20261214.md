@@ -1,0 +1,64 @@
+# HẾT CỠ — bàn giao cho agent sau (14/12/2026)
+
+Đọc cùng: `STATE.md`, `kit/AGENTS.md`, `docs/AUDIT_BRIEF.md`, `docs/AGENT_ERRORS.md` (#107, #108), `docs/USER_PROMPTS.md`.
+
+## 0. Ràng buộc từ Thang (không bàn lại)
+- **KHÔNG có máy thật.** Không bao giờ đề nghị "đo máy thật". Dữ liệu "máy thật" chỉ là: bench của builder/staff trên forum, tài liệu hãng, capture MU524 của chính Thang.
+- **"Hết cỡ" = tự đào hết nguồn có thể, tự so với netlist, báo số.** Không kết bằng danh sách "chưa làm / chưa đọc / mới chỉ…". Việc chưa làm được phải nói rõ vì sao (tool/nguồn chặn) và đã thử gì.
+- Không hỏi lại khi đã có hướng: quyết và làm. Không liệt kê option. Không "xong/khớp" thiếu lệnh + số. "Chắc chưa?" = chạy lại lệnh.
+- Không đổi baseline DSP khi chưa duyệt. Không PR mới, không merge (PR #2 giữ OPEN). Không commit `*/evidence/telemetry.jsonl`. Agent không ký ACCEPT.
+- Không tắt TLS, không giả danh/vượt chặn. groupdiy 403 từ shell: dùng Claude in Chrome (Chrome thật của Thang).
+- Trước khi viết "không có dữ liệu": kiểm kê mục 2 (lỗi #108).
+
+## 1. Đã làm (có lệnh + số, đã push, nhánh `feat/v1-kit-and-vstripx`)
+| Unit | So với | Kết quả | Evidence |
+|---|---|---|---|
+| TS500 | JPK t134 TP1..TP7 (0,4 VAC, SAT left, BIAS right, pots 10) | TP1 −0,17, TP2 −0,01, TP3 +0,04, TP6 0,00, TP7 +0,18 dB; `anchor` PASS fit=2 holdout=3 | `VDLTS500_0_1_6/tests/probe_sweep_20261214.{py,txt}`, `tests/anchor_main_20261214.txt`, `targets.tsv` |
+| TS500 | Bảng hãng t83 m377 (speed/BIAS) | hình dạng ≤0,2 dB; tuyệt đối T2 series +4,9…+7,0 dB, giả thuyết S1‖S2 → −0,5…+1,6 dB | `DECISIONS.md` (Trả lại từ DSP) — chưa đổi gì |
+| TS500 | JPK t246 | TP7 −3,9 dB nhưng 4,8 V tự mâu thuẫn (copy t134?) | cùng file sweep, UNVERIFIED |
+| MP573 | JPK t5 m5 DC A..L (REV2.2) | `anchor` PASS fit=1 holdout=11 fails=0; ≤0,15 V, K +0,91 V | `mp573_gate/targets.tsv`, `reports/anchor_MP573_20261214.txt` |
+| MP573 | JPK t5 m5 AC (0,5 VAC) | T1 pin7 +0,15, TP1 +0,33, dây vàng +0,30 dB | `reports/probe_t5_ac_20261214.txt` |
+| MU524 | SS t352 m1950 | T1 pin2-5/7-10 = −7,63 dB vs netlist 2:1 = −6,02 → lệch −1,6 dB | `refs/soundskulptor/probe_mu524_t1_20261214.txt`, FACTS SS045 |
+
+## 2. Kho nguồn (kiểm kê trước khi nói "không có")
+- `gearmodkit/refs/soundskulptor/FACTS.tsv` (87 dòng SS001–SS085, 11 cột, mỗi dòng có URL gốc), `images/` (ảnh post, `mp573_t5_a75.jpg` = ảnh board điểm A..L), IMAGES.tsv (sha).
+- `gearmodkit/VDLTS500_0_1_6/docs/TS500_HW_EVIDENCE_FORUM.md`: bảng test, TP trace (cả máy Christoph), SAT L/C/R 5 máy, bypass H3 ≈ −60 dBc, T2 out/TP7 = 1,88, fit `kCoreSatH`.
+- `donors/VDLMU524_Hardware_1_2_1_Source.zip` → `VDLMU524_Hardware/reports/newgreenmu_R0|R1.wav_ch1_REPORT.txt` = capture MU524 thật của Thang (UR22 mkII, 70 sweep, H1/H2/H3/H5; R0 comp, R1 limit), `session.txt`; `netlist/mu524.net` (MU524-G0 9faf3753), `DECISIONS.md`, `HANDOFF_MU524.md`.
+- `mp573_gate/`: `sources/manifest.tsv` + `sources/ev/*` (S001.., `mp573_jpk_t5_m5.txt`), `docs/DECISIONS_MP573.md`, `reports/gain_12pos_vs_manual_20261214.txt` (gain MP573 theo vị trí switch), `reports/anchor_trial_MP573_20261214.txt`.
+- Ngoài repo (có thể mất, tải lại được): forum SMF `soundskulptor.com` (curl được; `posts.json` 3442 post trong `/tmp/ss_raw/`), `skdocs/*.pdf`, product pages.
+- groupdiy (Chrome thật): thread 33492 đã đọc hết (quảng cáo); 38353 (STS, 83 post) và 40941 (quad TS500, 41 post) tải về, đọc một phần; 40529 (MP573), 53081 (CP5176), 72027 (tape harmonics ~3 %) mới thấy tiêu đề/snippet.
+- Số THD/hài máy Sound Skulptor trên mạng: **không có bảng** (đã quét 162 post TS500, manual, product pages, WebSearch groupdiy/gearspace). Chỉ có: manual STS "chủ yếu hài 3", CP5176 "Distortion mode ≈ 3 % hài 2", TS500 bypass H3 ≈ −60 dBc (builder), MU524 capture của Thang.
+
+## 3. Phương pháp (lặp lại cho mọi unit)
+1. Lấy điểm test của hãng/staff (TP, điện áp DC, tỉ số VAC, bảng gain) kèm URL post + cấu hình công tắc/pot nêu trong post.
+2. Dựng cấu hình trong netlist. `--set`: SWITCH HI/MID/LO (MID=open), POT/TRIMMER = phân số x. DG412 mask 4 chữ số theo cặp pin (2,3)(6,7)(10,11)(14,15), 1 = đóng.
+3. AC: **`gmk.py spice ac`** (ngspice, có Q/J/D/XFMR thật), KHÔNG dùng `gmk ac`/`anchor fr_db` qua transistor hoặc biến áp (Q/J/D/V để hở, XFMR lý tưởng, tube hở). Cú pháp: `spice ac <net> --models <lib> --map <sync_map> --gnd <nodes> --in A,B --out C[,D] --board B --set K=V,.. --f 1000 [--rs R]`; in dòng 1 kHz rồi CSV; gain = dB so với input vi sai; nội suy log-f.
+4. DC: `anchor` với metric `tp_v` (cond `node=<NODE>`) chạy DK op. Mỗi `targets.tsv` phải có ≥1 hàng `holdout`; khai `- targets: targets.tsv` trong Gate.
+5. Lưu script + kết quả `.txt` tái chạy được (`python3 -I`), DECISIONS/FACTS dòng có ngày, `gmk check --root .` PASS, commit + push.
+6. Độ phân giải máy: DMM 2 chữ số ≈ ±0,2 dB; sai khác đơn vị ±10 % (0,8 dB); 10 kHz do đồng hồ → bỏ. Ngưỡng tai trong kit: 0,1 dB. Chỉ coi là phát hiện khi vượt độ phân giải.
+
+## 4. Việc tiếp theo (agent sau tự làm, theo thứ tự giá trị)
+1. **MU524 qua DK/tube model** (tool riêng trong zip: `run.py`, `tools/compiler.py`, `tools/diagnostics.py`; `gmk ac` không đủ): điểm GR SS072 (TP6 −2 V → −3 dB @ 4,25 VAC; TP6 −3,6 V → −6 dB @ 3,00 VAC; OUT 6,0 VAC JMP1 off; B+ 45–48 V; heater), SS045 TP3 1,8 VAC (±20 %), SS046 (1,5 VAC → > 15 dB GR). Ghi chú: input level của SS045 không nêu → chỉ so tỉ lệ. Đối chiếu bổ sung với capture R0/R1 (đã fit alpha_eff 1.2.1).
+2. **MP573 thêm cấu hình**: `reports/gain_12pos_vs_manual_20261214.txt` đã có gain từng vị trí (vd MIC40 +37,625 dB); tìm điểm số máy khác (SS001, SS002, các post trả lời builder) cho vị trí gain/Z/pad khác, thêm hàng `targets.tsv` — chỉ khi có số nguồn.
+3. **Đọc ảnh trong post** (đồ thị, ảnh scope/DMM) cho TS500/MP573/MU524/CP554/LA502: ảnh đã tải ở `refs/soundskulptor/images/`, các post chưa tải ảnh thì lấy bằng curl từ SMF; `attach=14` t85 trả 404 (đã ghi).
+4. **groupdiy qua Chrome**: đọc đủ 38353, 40941, 40529 (MP573), 53081 (CP5176). Mẹo: `fetch` cùng origin trong `javascript_tool`, selector XenForo `article.message .bbWrapper`; output bị cắt ~1000 ký tự và hỏng quanh `{ [` → bỏ `[]{}"`, trả từng mảnh nhỏ. Có ảnh/đính kèm thì tải bằng fetch trong trang.
+5. **SS-forum ~3000 post chưa đọc**: quét bằng grep trên `posts.json` theo từ khóa (VAC, volt, dB, THD, harmonic, TP, measured) rồi đọc những post có số; thêm vào FACTS (cột 11, UNVERIFIED) với URL gốc.
+6. **Donor chưa có netlist** (CP554, CP5176, LA502/T, EQ573): chỉ dựng netlist khi có schematic trong `skdocs`; điểm hiệu chuẩn hiện có ở FACTS SS034–SS082. Không dựng từ trí nhớ.
+7. **Nghe/ABX, 4b**: việc của người. Agent chỉ chuẩn bị `abx make`.
+
+## 5. Phát hiện mở (không đổi baseline khi chưa duyệt)
+- TS500 T2: netlist S1+S2 series → +5 dB ở mức XLR so bảng hãng; S1‖S2 khớp hơn và khớp tỉ TP7→XLR = 1,88 của phần cứng. Việc của người: đối chiếu dây S1/S2 trên schematic. Nếu đúng, V/FS out cao ~5,7 dB. `T2_LM` = 10 H là placeholder → LF TP7/XLR giới hạn.
+- TS500 4b SỬA: Hi 0 dBu H3/H5, Mid 15 kHz alias, Lo H3 3 dBu (trong DECISIONS).
+- MU524 T1 ratio −1,6 dB so với "2:1" (chưa xác minh, 1 post).
+- MP573: điểm K lệch +0,91 V; ánh xạ chữ→node theo vai trò linh kiện, chưa xác minh từng linh kiện; TP1=A1_OUT, dây vàng=A2_OUT là giả định.
+
+## 6. Bẫy đã dính
+- #108: nói "không có số hardware" sau khi chỉ tìm SS-forum TS500; bỏ qua `TS500_HW_EVIDENCE_FORUM.md` và MU524 `reports/`.
+- #107 (họ lỗi): kết luận từ một phần dữ liệu.
+- Config anchor TS500 cũ sai (SAT mặc định MID, U6=1001, P1 mặc định); "mask 1100 sai cho 15 ips" là kết luận sai, mask đúng.
+- Đề nghị "đo máy thật" nhiều lần dù Thang đã nói không có máy.
+- Kết thúc bằng câu hỏi quyết định ("lại hỏi").
+- Nói repo có CP554/CP5176 netlist (không có; chỉ TS500, MP573, MU524, V-STRIP X).
+
+## 7. Mẫu báo cáo cuối phiên
+Đầu câu: kết luận một dòng. Sau đó bảng `unit | nguồn (URL/post) | lệnh | số model vs số máy | PASS/lệch`. Dưới: "không làm được" chỉ ghi kèm lý do kỹ thuật + đã thử gì. Không nhắc máy thật, không hỏi lại.
