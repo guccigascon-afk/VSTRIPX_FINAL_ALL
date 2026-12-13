@@ -1,5 +1,5 @@
 # ĐANG Ở ĐÂU (14/12 NZ) — đọc 12 dòng này trước
-- Kit 0.16.5 (runtime DK nhanh hơn ~19–23 %, cùng nghiệm ≤ 2.3e-9 V). selftest/check PASS. CPU strip: `vstripx_src/evidence/bench_runtime_0165_20261214.txt`. MP573 `audit4b_LINE30_*` STALE: cần chạy lại trên máy BATROC (JUCE).
+- Kit 0.16.5 (runtime DK nhanh hơn ~19–23 %, cùng nghiệm ≤ 2.3e-9 V). selftest/check PASS. CPU strip: `vstripx_src/evidence/bench_runtime_0165_20261214.txt`. MP573 `audit4b_LINE30_*` đã chạy lại 14/12 (JUCE 8.0.4 dựng trong container): `check --release` PASS.
 - Project = V-STRIP X. Việc theo thứ tự: (1) MU524 H3 — đã điều tra, KHÔNG sửa model (vstripx_src/evidence/mu524_h3_investigation_20261213.txt: không núm đơn nào chữa được, tốt nhất SUA 140→132); (2) đo lại CPU strip (bench_r5 = 40,1 % nominal 48k, mục tiêu 10 %); (3) TP2/TP1 netlist TS500 lệch 1,4 dB.
 - 4b TS500 mở rộng 14/12: Hi 0 dBu H3/H5, Mid 15 kHz 0 dBu alias, Lo H3 3 dBu = SỬA (DECISIONS_TS500 "4b mở rộng"); chưa sửa DSP.
 - Cần người: ACCEPT TS500 100 Hz H4 0 dBu; ABX; Windows/macOS/CI.
