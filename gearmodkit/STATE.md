@@ -1,3 +1,9 @@
+# ĐANG Ở ĐÂU (13/12 23:30 NZ) — đọc 12 dòng này trước
+- Kit 0.16.4: đóng băng. selftest/check PASS. Chỉ sửa khi project lộ lỗi thật của kit.
+- Project = V-STRIP X. Việc theo thứ tự: (1) MU524 H3 — đã điều tra, KHÔNG sửa model (vstripx_src/evidence/mu524_h3_investigation_20261213.txt: không núm đơn nào chữa được, tốt nhất SUA 140→132); (2) đo lại CPU strip (bench_r5 = 40,1 % nominal 48k, mục tiêu 10 %); (3) TP2/TP1 netlist TS500 lệch 1,4 dB.
+- Cần người: ACCEPT TS500 100 Hz H4 0 dBu; ABX; Windows/macOS/CI.
+- "Xong" = không SỬA trên đường âm chính theo bảng ngưỡng tai + CPU đạt + ABX + mục sai lệch đã biết ghi rõ (không gọi "1:1").
+---
 # STATE — Gear Mod Kit 0.16.4 (Pro Audio Commercial Release; tin file này hơn chat)
 Phiên bản hiện hành: `0.16.4` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
