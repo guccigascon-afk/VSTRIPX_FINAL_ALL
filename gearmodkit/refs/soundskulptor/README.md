@@ -20,4 +20,4 @@ Known gaps: the pictures for EQ573/EQ573-II DC points are 404 as guest; eq573-ii
 ## Rebuild corpus (posts.json is NOT in the repo: third-party text, lives in /tmp/ss_raw/forum)
 `python3 -I scripts/crawl_forum.py` (curl, soundskulptor.com is fetchable; ~600 topics) then `python3 -I scripts/parse_forum.py` -> `/tmp/ss_raw/forum/posts.json` (keys topic, board, msg, subject, author, date, text, images, attach). Paths are hardcoded to /tmp/ss_raw. Check counts: 573 topics / 3442 posts (FORUM_TOPICS.tsv).
 ## Work queue
-`QUEUE_staff_numeric_posts.tsv`: 219 staff posts with numbers not yet in FACTS.tsv (14/12/2026). FACTS.tsv now has 95 rows (SS001-SS095) (header text above says 82).
+`QUEUE_staff_numeric_posts.tsv`: 219 staff posts with numbers not yet in FACTS.tsv (14/12/2026). FACTS.tsv now has 99 rows (SS001-SS099) (header text above says 82).
