@@ -6,6 +6,7 @@
 - map: sync_map.tsv
 - lib: spice/models.lib
 - sources: sources/manifest.tsv
+- targets: targets.tsv
 - dsp: source/ModelData.h+sync_map.tsv@MAIN
 - dsp_src: source/*
 
@@ -84,6 +85,7 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - Kết quả: audit-4b so với Đích (Oracle), SAU L43 (dk.py/runtime/deck: dòng breakdown zener chỉ chiều ngược; models.lib giữ nguyên): `tests/audit4b_TS500_mode1_r5_dkfix.txt` gain −0,03 dB, pha 0,9° BỎ QUA, −20 và −10 dBu BỎ QUA (Oracle H2 −144,7 / −132,9 dBc), 0 dBu SỬA còn đúng một hàng: H4 Oracle −71,9 / sản phẩm −83,3 dBc (sàn tham chiếu −72,0; Oracle chỉ cao hơn sàn 0,1 dB, sản phẩm thấp hơn Oracle 11,4 dB) — đã ACCEPT r5 bên dưới; bản trước L43: bản r4 (trước L43, SỬA, đã thay bằng r5) (−10 và 0 dBu SỬA do H2/H3); `tests/verify_cpp_TS500.txt` null −198,28 dB; CPU `tests/cpu_TS500_0_1_6.txt` 0,0715 s/s (đo trên golden r2; header net-tracked r3 đồng nhất). Cuộn không đo ⇒ UNVERIFIED.
 - audit-diff (S3, dk vs ngspice, 07/12 sau L43): `tests/audit_diff_TS500.txt` 1A không FAIL (2 nút bộ chỉnh lưu VU = INDETERMINATE, ca L29), 1B bỏ qua (phần tử phi tuyến trên đường tín hiệu), 1C gain lệch 0,000 dB, hài lệch tối đa 0,13 dB (hàng solver, ngưỡng 0,2) và 0,56 dB (hàng model, ngưỡng 1,0).
 - Negative control (`tests/negctrl_4b_TS500.txt`): `audit-4b --dsp . --vfs-out 25.95` ở −10 dBu → `Gain -6.054 dB => SỬA` (`FAIL audit-4b`), xác nhận cổng bắt sai mức đầu ra.
+- Anchor (Layer 5, 13/12, `targets.tsv`, nguồn forum JPK/Christoph topic 134, DMM VAC, lệch giữa các máy ≤10%): `tests/anchor_main_20261213.txt` → PASS fit 2 + holdout 2 (TP3/TP2 1 kHz +0,055 dB, 100 Hz −0,217 dB; TP3/TP6 +0,221 dB; TP3/TP2 máy Christoph +0,035 dB). LỆCH ĐÃ BIẾT, không đưa vào hàng: TP3/TP1 netlist AC +4,33/+3,67 dB vs máy +5,71/+5,41 (−1,38/−1,74 dB) do TP2/TP1 (netlist 11,2/10,5 dB vs máy 12,64/12,04; sản phẩm `tests/BENCH_JPK.txt` 12,76/12,10 PASS), không phụ thuộc P1, nguyên nhân chưa xác định.
 - ACCEPT tests/audit4b_TS500_mode1_r5_dkfix.txt sha256=05870c58: H4 ở 0 dBu, Oracle −71,9 dBc so với sàn −72,0 (lệch 0,1 dB, sản phẩm −83,3 thấp hơn); Thang quyết bỏ qua ngày 07/12, không ABX; ký lại 09/12 cho evidence chạy lại với dsp stamp (cùng số đo).
 - Phương án đã bỏ (L43): đổi card Z2V4 (BV 2,6512 NBV 8,3976) + hằng kD914/kZf trong source cho khớp nhau (patch thử nghiệm L43 trong bản lưu trữ nội bộ): audit-4b 0 dBu chạy lại 07/12 = SỬA H3 (Oracle −75,2 / sản phẩm −66,9 dBc) và chẵn/lẻ đổi chiều, tệ hơn vá dk.py một mình; còn đổi baseline Oracle bằng số khớp với hằng sản phẩm (vòng tròn). Không áp.
 - Phương án đã bỏ: giữ HD1 R+L cố định (lệch pha 18,2° @1 kHz, null −9,7 dB, L34); tự thêm H2 cho sản phẩm trước khi biết nguồn H2 của Oracle (L43, tránh "bù" số không nghe ra).

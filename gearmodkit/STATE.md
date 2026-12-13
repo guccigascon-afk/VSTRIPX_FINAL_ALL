@@ -197,3 +197,8 @@ Dọn: `_RECOVERY\` ở gốc do Claude ghi; Thang tự xóa nếu không cần.
 - `gmk anchor`: `test_anchor.py` 18/18 PASS, gồm `gr_db` (opto VTL5C3) và `tp_v`. Anchor chạy trên NETLIST qua DK; model hành vi C++ (CompModel.h, opto LA502 trong strip) không có netlist nên anchor không với tới được. MU524 netlist: `dk op` FAIL vì ECC189 không có trong `audio_std.lib` (chỉ 12AX7/12AU7) → cần models.lib riêng của project MU524.
 - TS500 audit-4b 8 kHz/100 Hz chạy lại (`VDLTS500_0_1_6/evidence/diag_audit4b_TS500_8k_100Hz_20261213.txt`): 8 kHz pha +7,07/+7,08/+7,10° ở −20/−10/0 dBu (không đổi theo mức, ≈2,45 µs; 1 kHz 0,90°); gain +0,013…+0,161 dB; TS500 không có đường dry/wet nên bảng tai không coi pha là lỗi; nguyên nhân chưa xác định. 100 Hz 0 dBu: H4 −70,5/−80,9 dBc SỬA (Oracle cao hơn sàn −72 chỉ 1,5 dB), chẵn/lẻ đổi chiều do H2/H3 cách nhau 0,8 dB. Cần Thang: ACCEPT hay không (agent không tự ký).
 - Còn: CPU 19% vs 10% tự đặt, alias không cổng, CI chưa chạy runner, Windows/macOS, ABX, TS500 `targets:` (thiết kế cổng riêng), sửa H3 MU524.
+
+## 2026-12-13 · TS500 Layer 5 anchor
+- `VDLTS500_0_1_6/targets.tsv` (4 hàng fr_db, fit 2 + holdout 2, nguồn `ts500_jpk_t134` = S014 forum topic 134) + Gate `- targets:`; `tests/anchor_main_20261213.txt` PASS; `check --release`: hết UNANCHORED, còn `ACCEPT_PENDING` (ACCEPT cũ).
+- Cấu hình bắt buộc P2=1 (pot output ở 10); mặc định pot cho TP3/TP6 sai +7,5 dB.
+- LỆCH ĐÃ BIẾT: TP3/TP1 netlist −1,38/−1,74 dB so với máy (TP2/TP1 netlist 11,2/10,5 vs máy 12,64/12,04); sản phẩm BENCH_JPK khớp, netlist AC không; chưa rõ nguyên nhân. Không chỉnh tol để che.

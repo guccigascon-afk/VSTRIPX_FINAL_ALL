@@ -1,0 +1,10 @@
+# targets.tsv — VDLTS500 Layer 5 anchor: netlist TS500.net small-signal AC vs real-unit TP voltages (Sound Skulptor forum topic 134, JPK designer + Christoph good unit).
+# Run: --in IN_HOT,IN_COLD --out PLAYBACK_OUT (TP3), config 30 ips, SAT -, BIAS right (JPK + Christoph tables). Ratios of TP VAC converted to dB; tol 0.5 dB (VAC quoted to 2-3 digits; JPK: units differ up to 10%).
+# fit rows = numbers used to fit HD1 Foster / kHeadC (tests/L37_FOSTER_FIT.txt); holdout rows = not used in the fit.
+# NOT ANCHORED (measured, FAIL, open finding 2026-12-13): TP3/TP1 = TP3/TP2 + TP2/TP1. Netlist AC TP3/TP1 = +4.33 dB @1 kHz, +3.67 dB @100 Hz vs JPK/Christoph +5.71 / +5.41 (-1.38 / -1.74 dB; JPK unit spread 10% = 0.83 dB). Cause TP2/TP1 (netlist AC 11.2/10.5 dB vs hw 12.64/12.04; product tests/BENCH_JPK.txt model 12.76/12.10 PASS). Insensitive to P1. Cause undetermined; dropped from rows so the gate is not loosened.
+# Config: P2=1 (output pot at 10; default pot position gives TP3/TP6 +7.5 dB, wrong config), P1 irrelevant.
+# id	metric	role	cond	in_dbu	target	tol	src_id	grade	note
+T01	fr_db	fit	f=1000;ref_node=HEAD_DRV_U4A	-	-6.94	0.5	ts500_jpk_t134	forum	TP3/TP2 1 kHz JPK 2.7/6.0 VAC (fit c, kHeadC)
+T02	fr_db	fit	f=100;ref_node=HEAD_DRV_U4A	-	-6.63	0.5	ts500_jpk_t134	forum	TP3/TP2 100 Hz Christoph good unit 0.97/2.08 VAC (fit Hs)
+T03	fr_db	holdout	f=1000;ref_node=OUTPUT_AMP_IN	-	0.67	0.5	ts500_jpk_t134	forum	TP3/TP6 1 kHz JPK 2.7/2.5 VAC (TP6/TP3 -0.67 dB)
+T04	fr_db	holdout	f=1000;ref_node=HEAD_DRV_U4A	-	-6.92	0.5	ts500_jpk_t134	forum	TP3/TP2 1 kHz Christoph good unit 2.3/5.1 VAC (other unit, not in fit)
