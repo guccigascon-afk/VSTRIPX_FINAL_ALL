@@ -12,3 +12,9 @@ MP573-only         old      new     change
 verify-cpp (kit, MIC10 monolithic, 48k x4, 1 s bench): 1135.6 ns/spl (21.80% @ 192k, 4.6x RT) vs 1647.7 ns/spl (31.64%) in the 12/12 report (different VM/day: indicative only; the alternating table above is the comparison).
 Equivalence (scratch, mono 96 kHz, 8 stimuli + 16-case battery incl. rates 48..192k, glide, click, step, hot overdrive): max |diff| 2.26e-9 V, rms -238..-248 dB vs 88c3afed; Newton fails identical (0; 1 on the two unphysical overdrive cases, same as old).
 Strip render (48k stereo, 4 s) new vs old: program 0 dB null -155.2 dB, +12 dB -170.3 dB, sine 1k 0.5FS -169.1 dB; program +20 dB (input clipped, ~50 V events) null -57.9 dB but old vs tight-tolerance reference is -53.3 dB and new vs reference -51.1 dB: this overdrive is tolerance-sensitive in the old runtime too.
+
+# --- previous report 12/12 (dsp stamp 88c3afed, older runtime; kept because DECISIONS_MP573.md bullets of 12/12 cite these numbers) ---
+# prev bench Linux x86_64 (-O2), 5s program, MP573-only (MIC10 exact signal-dead pruned M=61,ns=24,nv=8; byLa502=1,byMu524=1,byTs500=1,byDriver=1):
+48000 Hz (2x OS, stereo, 0 dBu): 8.72% @ 48k | 1817 ns/spl (mono: 4.36% @ 48k | 908 ns/spl)
+96000 Hz (2x host, stereo, 0 dBu): 8.49% @ 96k | 884 ns/spl (mono: 4.25% @ 96k | 442 ns/spl)
+# Worst-case continuous nonlinear drive (stereo 48 kHz 2x OS): +14 dBu = 40.16% (was 66.65%, -39.8%), +20 dBu = 65.54% (was 111.02%, -41.0%)
