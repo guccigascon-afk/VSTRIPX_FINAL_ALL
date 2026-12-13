@@ -1,0 +1,13 @@
+# netlist netlist/TS500.net sha256 278d31f2 | root-cause probe of 4b Hi/Mid SUA, 2026-12-14 (scratch copies in /tmp; repo source/spice NOT modified)
+# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=bfe2355c source/ModelData.h=9d6166dd source/PluginProcessor.cpp=c5f2fd1a source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=8f3713d1 source/Transport.h=00d29d2a source/Ts500Circuit.h=032fcc56 spice/models.lib=4102a86a 
+# cmds: gmk.py spice deck (Hi: SW1a=HI,SW1b=HI) -> deck + SIN sources 4.5 V + .tran + wrdata v(VU1_A) v(SAT_CLAMP); string current I=(A-N1)/R9 - N1/(R10+R11), string V = N1 (D3 shorted)
+#       product: Ts500Circuit.h stringV(2,i) compiled from source/ (scratch exe). THD: tests/render_wav.cpp + gmk.py spice thd --ppc 2048 --per 60.
+RESULT 1 (measured) Hi string V(I), ngspice real circuit vs product stringV:
+   I=1e-6  0.633 / 0.874 (+0.241) | 1e-5 1.070 / 1.422 (+0.352) | 3e-5 1.327 / 1.690 (+0.364) | 1e-4 1.622 / 1.987 (+0.366) | 3e-4 1.897 / 2.261 (+0.364)  [V, ngspice / product (diff)]
+   Card formula check (IS=1e-14 N=1 RS=10 BV=2.2 IBV=20m NBV=8.6): 100 uA fwd 0.595 + rev 1.022 = 1.617 V = ngspice 1.622. Product constants (kZfIs 4e-12, kZfN 1.1, kZrI0 1e-7, kZrVn 0.2172) are ~0.36 V stiffer.
+RESULT 2 (scratch) product with card-derived constants (kZfIs 1e-14, kZfN 1.0, kZrI0 1.0082e-6, kZrVn 0.22233): THD vs ngspice, 36 cells: BO 18 / ABX 13 / SUA 5 (was 17/5/14); Mid+Hi SUA 9 -> 0; Lo unchanged (5 SUA, separate rail curve).
+   BUT tests/bench_jpk (hardware fit): SAT Hi/Lo 1 kHz model -3.33 dB vs hw -2.50 (tol 0.5) = FAIL (old -2.38 PASS); 22/23. product_test 19/19 PASS. fit3 refit: Hs 2.727 -> 0.840, c 0.5099 -> 0.5593, J 0.126 -> 0.281 (tilt +0.19 mid +0.30 hi -0.39).
+   5 hardware units Hi/Lo per unit: -2.25 -2.80 -2.18 -2.58 -2.70 (mean -2.50): the card-derived curve (-3.33) is outside all units; the old product curve (-2.38) is inside.
+RESULT 3 (scratch) Oracle with card BV 2.2 -> 2.564 (only change): Hi H3 -58.8/-50.4/-39.8 vs old product -56.2/-47.8/-37.3 (0/3/6 dBu; gap 9.3 -> 2.6 dB); Mid H2 -67.9/-58.6/-49.2 vs -65.4/-57.7/-47.9; Mid H3 -72.0/-65.0/-55.6 vs -65.5/-58.5/-50.0 (gap 0.4 -> 6.5 dB at 0 dBu).
+CONCLUSION: the Hi/Mid 4b gap is the Z2V4 card (UNVERIFIED, BV 2.2 from datasheet limits, no curve) vs the product string tuned to hardware SAT ratios, NOT a product defect. Changing the product to follow the card breaks the hardware-fit gate. Right place to act = card (HW role), driven by hardware SAT ratios, with ACCEPT; single BV value fits Hi (2.6 dB) and Mid H2/H4 but Mid H3 then 6.5 dB off -> BV/NBV need a 2-parameter fit.
+NOT done: Lo (rail curve) root cause; fit of card; ABX; any repo change.
