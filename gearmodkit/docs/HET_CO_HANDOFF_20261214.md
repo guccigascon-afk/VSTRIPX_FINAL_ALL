@@ -43,7 +43,8 @@
 3. **Đọc ảnh trong post** (đồ thị, ảnh scope/DMM) cho TS500/MP573/MU524/CP554/LA502: ảnh đã tải ở `refs/soundskulptor/images/`, các post chưa tải ảnh thì lấy bằng curl từ SMF; `attach=14` t85 trả 404 (đã ghi).
 4. **groupdiy qua Chrome**: đọc đủ 38353, 40941, 40529 (MP573), 53081 (CP5176). Mẹo: `fetch` cùng origin trong `javascript_tool`, selector XenForo `article.message .bbWrapper`; output bị cắt ~1000 ký tự và hỏng quanh `{ [` → bỏ `[]{}"`, trả từng mảnh nhỏ. Có ảnh/đính kèm thì tải bằng fetch trong trang.
 5. **SS-forum ~3000 post chưa đọc**: quét bằng grep trên `posts.json` theo từ khóa (VAC, volt, dB, THD, harmonic, TP, measured) rồi đọc những post có số; thêm vào FACTS (cột 11, UNVERIFIED) với URL gốc.
-6. **Donor chưa có netlist** (CP554, CP5176, LA502/T, EQ573): chỉ dựng netlist khi có schematic trong `skdocs`; điểm hiệu chuẩn hiện có ở FACTS SS034–SS082. Không dựng từ trí nhớ.
+6. **Donor chưa có netlist = đường mở rộng chính của logic TS500.** `COVERAGE.tsv` cho thấy chỉ TS500/MP573 anchored; 20 unit còn lại NO. Schematic + partslist + setup/test guide của mọi unit có trong `skdocs` (URLS.tsv, 258 PDF; tải bằng curl, kiểm sha256). Quy trình: golden netlist từ schematic (theo mẫu `mp573_gate/netlist/MP573_R2.net`, ghi UNVERIFIED chỗ không đọc rõ) → `gmk check` → so điểm test của hãng/staff trong FACTS + QUEUE. Thứ tự gợi ý theo lượng số có sẵn: CP4500 (queue 33), LA502 (19), CP5176 (14), CP554 (12), MP566 (14), EQP501 (10), EQ573 (6). Không dựng từ trí nhớ; ảnh schematic không đọc được thì ghi UNVERIFIED, không đoán.
+6b. **Hàng đợi 219 post staff** `refs/soundskulptor/QUEUE_staff_numeric_posts.tsv`: đọc từng post, trích số vào FACTS, đặt cột status. Mẫu đã thấy trong MP573: DCR vào/ra XLR (48 Ω / 42 Ω), DCR cuộn T2, LED đỏ ≈ +24 dBu (3 dB dưới clip), điểm J/K, TP2 = −9 V so 0V.
 7. **Nghe/ABX, 4b**: việc của người. Agent chỉ chuẩn bị `abx make`.
 
 ## 5. Phát hiện mở (không đổi baseline khi chưa duyệt)
@@ -62,3 +63,10 @@
 
 ## 7. Mẫu báo cáo cuối phiên
 Đầu câu: kết luận một dòng. Sau đó bảng `unit | nguồn (URL/post) | lệnh | số model vs số máy | PASS/lệch`. Dưới: "không làm được" chỉ ghi kèm lý do kỹ thuật + đã thử gì. Không nhắc máy thật, không hỏi lại.
+
+## 8. Vượt 403 (quy trình hợp lệ, đã dùng được)
+- Cấm: tắt TLS (`--ignore-certificate-errors`, `curl -k`), giả danh, mirror/cache lách chặn. Đã bị chặn một lần; không thử lại.
+- soundskulptor.com: curl trực tiếp được (UA trình duyệt thường).
+- groupdiy.com: 403 từ shell. Dùng **Claude in Chrome** (Chrome thật của Thang): nạp tool bằng MỘT lần ToolSearch `select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__javascript_tool,mcp__claude-in-chrome__get_page_text,mcp__claude-in-chrome__read_page,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__tabs_close_mcp` → `tabs_context_mcp` → mở tab mới → `navigate` thread → `javascript_tool` chạy `fetch(url)` cùng origin các trang `/page-N`, đọc `article.message .bbWrapper`, trả từng mảnh ≤ ~900 ký tự (bỏ `[]{}"`). Ảnh: `fetch` blob trong trang rồi đọc bằng ảnh chụp/`get_page_text`.
+- Nếu extension không kết nối: nói rõ, dùng browser khác theo thứ tự session cho phép (built-in, cloud browser), không dừng. Nếu mọi browser đều không có: ghi `BLOCKED:<lý do>` vào queue/COVERAGE, làm tiếp phần khác.
+- Chặn khác (PDF 404, guest không thấy ảnh): thang 403 ở `kit/AGENTS.md` dòng 73 (retry → Wayback → distributor → browser → …), ghi mỗi lần thử vào `sources/search_log`.
