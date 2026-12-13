@@ -4,7 +4,7 @@ Curated, sourced reference set for every Sound Skulptor donor (fetched 2026-12-1
 
 | File | Content |
 |---|---|
-| FACTS.tsv | 64 numeric/design facts, each with original URL (post/page), locator, grade, status=UNVERIFIED |
+| FACTS.tsv | 82 numeric/design facts, each with original URL (post/page), locator, grade, status=UNVERIFIED |
 | SPECS.tsv | manufacturer "Specs" tab of each product page (grade=spec) |
 | URLS.tsv | 31 product pages, 258 skdocs PDFs (schematic, parts list, setup/test guide, manual), 573 forum topics, with sha256 of fetched bytes |
 | FORUM_TOPICS.tsv | 573 topics, 25 boards, 3442 posts (id, board, posts, first date, JPK posts, title) |
