@@ -5,6 +5,7 @@
 - Cần người: ACCEPT TS500 100 Hz H4 0 dBu; ABX; Windows/macOS/CI.
 - 14/12 đã thử và KHÔNG làm (có số, `mp573_gate/docs/DECISIONS_MP573.md`): vá active-set `solveActiveSet` (bug thật nhưng MP573 NV=8: −2…−23 % CPU, không cùng nghiệm, test vẫn FAIL); neo MP573 bằng `targets.tsv` (`anchor fr_db` dùng `gmk ac` sai với Q/biến áp; số SOS thiếu điều kiện) → MP573 giữ UNANCHORED.
 - 14/12 tài liệu donor Sound Skulptor: `refs/soundskulptor/` (FACTS 82 dòng (gồm điểm hiệu chỉnh chính thức từ setup guide) có URL gốc, SPECS, URLS 258 PDF + 573 topic forum, ảnh DC-point của staff). Mọi dòng UNVERIFIED; chưa map node→netlist (việc kế: MP573 A..L, TS500 TP1..7, CP554 A..G làm anchor tp_v).
+- 14/12 TS500 netlist r4 (T2 XFMR tỉ số MỖI cuộn 1:1 = 1:2 tổng) đã khóa: XLR/TP7 1,916 (máy 1,878), 1 kHz +0,35 dB (trước +5,87); DK vs ngspice gain 0,0006 dB; sản phẩm C++ không đổi; V/FS ra audit 27,61. 4b SỬA Hi/Lo/Mid/15 kHz không do T2. `VDLTS500_0_1_6/DECISIONS.md` block r4. CHỜ Thang: ACCEPT audit4b r6 (H4 0 dBu, cùng số đã ACCEPT ở r5).
 - 14/12 TS500 vs số đo thật (`VDLTS500_0_1_6/tests/probe_sweep_20261214.txt`): TP1..7 JPK t134 khớp ±0,2 dB khi SAT left+pots 10 (FAIL TP2/TP1 cũ = config anchor sai, không phải model); bảng test chính thức t83: speed/BIAS khớp ≤0,2 dB tương đối, nhưng XLR lệch +5 dB với T2 nối tiếp, khớp nếu S1‖S2 → cần HW xem T2 (chưa sửa; targets.tsv chưa đổi, chờ duyệt).
 - "Xong" = không SỬA trên đường âm chính theo bảng ngưỡng tai + CPU đạt + ABX + mục sai lệch đã biết ghi rõ (không gọi "1:1").
 ---

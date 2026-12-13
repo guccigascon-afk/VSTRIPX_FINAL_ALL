@@ -41,7 +41,7 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 6. Độ phân giải máy: DMM 2 chữ số ≈ ±0,2 dB; sai khác đơn vị ±10 % (0,8 dB); 10 kHz do đồng hồ → bỏ. Ngưỡng tai trong kit: 0,1 dB. Chỉ coi là phát hiện khi vượt độ phân giải.
 
 ## 4. Việc tiếp theo (agent sau tự làm, theo thứ tự giá trị)
-0. **TS500 T2 ratio** (mục 5): sửa, lock, sinh lại DK/DSP, 4b, số trước/sau. Làm đầu tiên.
+0. ~~TS500 T2 ratio~~ XONG 14/12 (netlist r4, `VDLTS500_0_1_6/DECISIONS.md` block r4; DSP không cần sinh lại; 4b SỬA còn lại không do T2).
 1. **MU524**: lõi là mô hình hành vi C++ (`source/CompModel.h`, đã fit capture R0/R1), KHÔNG phải netlist-DK, nên điểm TP của mạch gốc (bảng 13 điểm SS100 t347 m1907, GR SS072, SS045 TP3) chỉ so được nếu thêm lớp so sánh (probe `tools/block_probe.cpp` hoặc mô phỏng tube riêng). Cân nhắc giá trị trước khi làm: model đã khớp capture thật ≤0,34–0,47 dB. Điểm đã có: SS072 (TP6 −2 V → −3 dB @ 4,25 VAC; TP6 −3,6 V → −6 dB @ 3,00 VAC; OUT 6,0 VAC JMP1 off; B+ 45–48 V; heater), SS045 TP3 1,8 VAC (±20 %), SS046 (1,5 VAC → > 15 dB GR). Ghi chú: input level của SS045 không nêu → chỉ so tỉ lệ. Đối chiếu bổ sung với capture R0/R1 (đã fit alpha_eff 1.2.1).
 2. **MP573 thêm cấu hình**: `reports/gain_12pos_vs_manual_20261214.txt` đã có gain từng vị trí (vd MIC40 +37,625 dB); tìm điểm số máy khác (SS001, SS002, các post trả lời builder) cho vị trí gain/Z/pad khác, thêm hàng `targets.tsv` — chỉ khi có số nguồn.
 3. **Đọc ảnh trong post** (đồ thị, ảnh scope/DMM) cho TS500/MP573/MU524/CP554/LA502: ảnh đã tải ở `refs/soundskulptor/images/`, các post chưa tải ảnh thì lấy bằng curl từ SMF; `attach=14` t85 trả 404 (đã ghi).

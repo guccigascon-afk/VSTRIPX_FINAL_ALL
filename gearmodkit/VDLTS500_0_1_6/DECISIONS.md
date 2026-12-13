@@ -15,7 +15,8 @@
 | Tên | File | sha256 (8) | Ngày | Từ |
 |---|---|---|---|---|
 | TS500 golden r2 | `../fixtures/ts500_r2/TS500.net` | 1331c01e | 2026-12-01 | golden (Project, sha text Project; DSP khớp: VDLTS500 0.1.4 `ModelData.h`: PASS 36 hằng, `--board MAIN`; bản chép nguyên = `../fixtures/ts500_r2/TS500.net`) |
-| TS500 r3 HD1 Foster | `netlist/TS500.net` | 278d31f2 | 2026-12-06 | TS500 golden r2 |
+| TS500 r3 HD1 Foster | `../fixtures/ts500_r3/TS500.net` | 278d31f2 | 2026-12-06 | TS500 golden r2 |
+| TS500 r4 T2 ratio | `netlist/TS500.net` | 0cf0dfe4 | 2026-12-14 | TS500 r3 HD1 Foster |
 
 Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên.
 
@@ -95,6 +96,20 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
   - THD theo mức (0/3/6 dBu, 36 ô H2–H5): BỎ QUA 17 / ABX 5 / SỬA 14. Hi: H3 sản phẩm sạch hơn 6–9 dB ở 0–6 dBu. Mid: H2 sạch hơn 8,1/7,7 dB và H4 10,8/6,9 dB ở 3/6 dBu (H4 0 dBu = ACCEPT cũ). Lo: H3 sản phẩm −61,1 vs Oracle −103,9 dBc ở 3 dBu (sản phẩm bẩn hơn 43 dB, trên sàn −67); vùng hard-clip 6 dBu sản phẩm mềm hơn Oracle.
   - **15 kHz Mid 0 dBu: audit-4b SỬA** (spur alias sản phẩm −67,4 dBc @3 kHz so với Oracle −82,1; ngưỡng −80). −20/−10 dBu BỎ QUA. Chênh pha 15 kHz +12,8° = trễ cố định ≈2,4 µs (0,9° @1 kHz, 7,1° @8 kHz): ≈0,115 mẫu @48 kHz, TS500 không có đường dry/wet nên là GHI, chưa nghe.
   - Nguyên nhân Hi/Mid (đo 14/12, `tests/diag_zener_string_20261214.txt`): chuỗi zener của sản phẩm cứng hơn card Z2V4 ≈ +0,36 V (10 µA–0,3 mA). Sản phẩm theo hằng đã fit số đo 5 máy thật (SAT Hi/Lo −2,38 vs máy −2,50 dB); ép sản phẩm theo card cho Hi/Lo −3,33 dB = FAIL bench_jpk. Vậy lệch 4b ở Hi/Mid chủ yếu do card UNVERIFIED (BV 2,2), không phải lỗi sản phẩm; hướng đúng là fit card bằng tỷ số SAT máy thật (HW, cần ACCEPT), chưa làm. Lo (đường cong rail) chưa tìm nguyên nhân.
+
+### TS500 r4 T2 ratio · T2 output transformer — PASS (netlist TS500 r4 T2 ratio 0cf0dfe4, từ TS500 r3 HD1 Foster)
+
+| Ref | Cũ → mới | Pin | Lý do / nguồn |
+|---|---|---|---|
+| MAIN.T2 | 1:2 → 1:1 | — | T2 tỉ số mỗi cuộn: schematic Rev 1.4 p3 (P song song, S nối tiếp) + partslist 04 tổng 1:2; JPK XLR/TP7 1.88; tests/probe_t2_ratio_20261214.txt |
+
+- Kết quả so Đích (forum): `tests/probe_r4_table.txt` XLR/TP7 1,916 (máy 1,878; r3 3,616); 1 kHz +0,35 dB (r3 +5,87); 40/60/80 Hz −0,63…−0,16 dB (một máy, DMM 2 chữ số, JPK: các máy lệch nhau tới 10 % ≈ 0,8 dB: không phân xử được phần > 0,5 dB); 10 kHz +1,11…+1,51 dB (JPK: meter đo 10 kHz thấp).
+- Sản phẩm C++ KHÔNG đổi: ModelData/RawBlocks của sản phẩm đã dùng 1:2 TỔNG từ trước; chỉ netlist/Oracle sai.
+- Oracle: `tests/verify_cpp_TS500.txt` null −209,33 dB, ngspice gain lệch 0,0006 dB (r3: 0,0826 dB, mục L44 hết); `tests/audit_diff_TS500.txt` (hàng solver max 0,120 dB). Anchor: `tests/anchor_main_r4.txt` PASS fit 2 + holdout 3. CPU: `tests/cpu_TS500_0_1_6.txt` (mã sản phẩm không đổi).
+- V/FS ngõ ra (hằng quy đổi của audit, không nằm trong plugin): 51,9 → 27,61. `tests/audit4b_TS500_mode1_r6_t2.txt`: gain B/A +0,002/+0,002/0,000 dB, pha 0,48°; −20/−10 dBu BỎ QUA; 0 dBu còn đúng H4 Oracle −71,9 / sản phẩm −83,3 dBc (cùng số với r5). Evidence mới nên ACCEPT r5 không áp; CHỜ Thang ký ACCEPT cho r6 (agent không ký).
+- Negative control `tests/negctrl_4b_TS500.txt`: V/FS cũ 51,9 → gain +5,48 dB SỬA.
+- 4b mở rộng r4 `tests/diag_4b_modes_r4_20261214.txt`: danh sách SỬA KHÔNG do T2. Hi H3 0 dBu −46,9/−56,2, Lo H3 3 dBu sản phẩm −61,1 vs −97,3, Mid H2/H4 3 và 6 dBu, alias 15 kHz −67,4 dBc: giữ nguyên; riêng pha 15 kHz +12,8° → +6,6°. Chưa sửa DSP.
+- Hàng 2026-12-14 'T2 NGUYÊN NHÂN' ở mục Trả lại từ DSP: ĐÃ XỬ LÝ bằng r4. `tests/probe_t2_*`, `probe_sweep_*` đọc fixture r3 (trạng thái trước sửa).
 
 ## Thứ tự block còn lại
 

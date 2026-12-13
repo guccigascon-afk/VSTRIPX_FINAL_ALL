@@ -9,7 +9,7 @@ src = open(os.path.join(D, 'tests', 'probe_sweep_20261214.py'), encoding='utf-8'
 ns = {'__file__': os.path.join(D, 'tests', 'probe_sweep_20261214.py')}
 exec(src, ns)
 run, at, cfg = ns['run'], ns['at'], ns['cfg']
-net = open(os.path.join(D, 'netlist', 'TS500.net'), encoding='utf-8').read()
+net = open(os.path.join(D, ns['NET']), encoding='utf-8').read()
 assert re.search(r'^T2 XFMR 1:2 ', net, re.M)
 tmp = tempfile.NamedTemporaryFile('w', suffix='.net', delete=False, dir=D); tmp.write(re.sub(r'^T2 XFMR 1:2 ', 'T2 XFMR 1:1 ', net, flags=re.M)); tmp.close()
 s = cfg('HI', 'HI', 'LO')

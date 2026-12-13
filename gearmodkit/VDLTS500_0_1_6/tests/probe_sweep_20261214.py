@@ -9,7 +9,7 @@ State -> DG412 masks (derived from netlist/TS500.net, mask digit order = tool or
 import subprocess, math, os, sys, tempfile, re
 D = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIT = os.path.join(D, '..', 'kit', 'tools', 'gmk.py')
-NET = 'netlist/TS500.net'
+NET = '../fixtures/ts500_r3/TS500.net'   # r3 (T2 1:2 per winding, superseded by r4); this probe documents the state before the fix
 def run(sets, out='OUT_HOT,OUT_COLD', net=None):
     cmd = ['python3', '-I', KIT, 'spice', 'ac', net or NET, '--models', 'spice/models.lib', '--map', 'sync_map.tsv', '--gnd', '0V,GND',
            '--in', 'IN_HOT,IN_COLD', '--out', out, '--board', 'MAIN', '--set', sets, '--f', '1000']
