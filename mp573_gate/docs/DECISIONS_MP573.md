@@ -102,6 +102,7 @@
 - ACCEPT_SRC S002, S003: GroupDIY page images opened in the built-in browser 2026-12-10, all are avatars/emoji/dead 32x32 placeholders, no circuit data
 - ACCEPT_SRC S004: GroupDIY 10468 thread images opened in the built-in browser 2026-12-10, avatars/emoji/dead placeholders only, the measurements are in the text
 - (2026-12-10, đóng audit) Hai dòng ACCEPT_SRC trên là chấp nhận nguồn dạng text cho S002–S004: ảnh trên trang không chứa số liệu mạch, số đo T1 nằm trong text đã lưu ở `sources/ev/S002.txt`, `sources/ev/S003.txt`, `sources/ev/S004.txt`. Thang (2026-12-10): "không việc gì cần tôi cả", không cần duyệt riêng. Gate tính ACCEPT là thông báo, không phải FAIL.
+- Bằng chứng anchor (14/12): `reports/anchor_MP573_20261214.txt` (PASS fit=1 holdout=13 fails=0; điểm DC JPK topic 5 msg 5 + t7359 m10615 vs DK op).
 
 ## Thứ tự block còn lại
 

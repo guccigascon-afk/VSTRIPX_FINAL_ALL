@@ -51,6 +51,8 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 
 ## 5. Phát hiện mở (không đổi baseline khi chưa duyệt)
 - **TS500 T2 ratio (tìm ra 14/12, chờ Thang duyệt sửa):** schematic = sơ cấp song song, thứ cấp nối tiếp (đúng dây), nhưng netlist `T2 XFMR 1:2` làm bộ giải hiểu theo từng cuộn, tổng 1:4 (XLR/TP7 = 3,62; phần cứng 1,88). Với 1:1 chẩn đoán, 6 ô bảng hãng t83 lệch ≤1,0 dB (trước +4,9…+6,5 dB). Evidence `VDLTS500_0_1_6/tests/probe_t2_ratio_20261214.{py,txt}`, DECISIONS (Trả lại từ DSP). Chưa đổi netlist/baseline; sửa cần duyệt + lock + sinh lại DK/DSP + 4b. `T2_LM` = 10 H là placeholder.
+
+- T2 THD (14/12): `VDLTS500_0_1_6/tests/probe_t2_thd_20261214.txt` — T2 khóa (1:4 hiệu dụng) làm TP7 nén 1,75 dB ở −10 dBu và 4,6 dB ở 0 dBu, H2 −15,8 dBc ở −10 dBu (1:1: −88,4). Không chỉ lệch mức: ảnh hưởng méo. Chưa kiểm liên hệ với danh sách SỬA của 4b. Quyết sửa: Thang (chưa trả lời sau số này).
 - TS500 4b SỬA: Hi 0 dBu H3/H5, Mid 15 kHz alias, Lo H3 3 dBu (trong DECISIONS).
 - MU524 T1 ratio −1,6 dB so với "2:1" (chưa xác minh, 1 post).
 - MP573: điểm K lệch +0,91 V; ánh xạ chữ→node theo vai trò linh kiện, chưa xác minh từng linh kiện; TP1=A1_OUT, dây vàng=A2_OUT là giả định.
