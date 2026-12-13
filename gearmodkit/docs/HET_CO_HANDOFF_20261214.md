@@ -7,7 +7,7 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 - **KHÔNG có máy thật.** Không bao giờ đề nghị "đo máy thật". Dữ liệu "máy thật" chỉ là: bench của builder/staff trên forum, tài liệu hãng, capture MU524 của chính Thang.
 - **"Hết cỡ" = tự đào hết nguồn có thể, tự so với netlist, báo số.** Không kết bằng danh sách "chưa làm / chưa đọc / mới chỉ…". Việc chưa làm được phải nói rõ vì sao (tool/nguồn chặn) và đã thử gì.
 - Không hỏi lại khi đã có hướng: quyết và làm. Không liệt kê option. Không "xong/khớp" thiếu lệnh + số. "Chắc chưa?" = chạy lại lệnh.
-- Thang đã giao toàn quyền kỹ thuật (14/12): KHÔNG có việc nào chờ Thang, không hỏi lại. Mục tiêu duy nhất: mô hình khớp phần cứng thật tới mức dữ liệu công khai cho phép. Đổi baseline được phép khi có evidence máy/schematic + số trước/sau (log vào DECISIONS). Không PR mới, không merge (PR #2 giữ OPEN). Không commit `*/evidence/telemetry.jsonl`. Agent không ký ACCEPT.
+- Thang đã giao toàn quyền kỹ thuật (14/12): KHÔNG có việc nào chờ Thang, không hỏi lại. Mục tiêu: (1) BỘ KIT dùng được cho nhân sự white-box không biết C++, mọi dòng/.py/gate/test đều có giá trị đúng tinh thần GMK, mọi 'xong' có lệnh + số; (2) 'hết cỡ' trên các unit sản phẩm (TS500, MP573, MU524, TrueGrit) là phương tiện: neo netlist bằng số công khai để kiểm chứng kit và sửa lỗi kit/netlist. Việc nào không phục vụ (1) hoặc (2) thì bỏ. Đổi baseline được phép khi có evidence máy/schematic + số trước/sau (log vào DECISIONS). Không PR mới, không merge (PR #2 giữ OPEN). Không commit `*/evidence/telemetry.jsonl`. Agent không ký ACCEPT.
 - Không tắt TLS, không giả danh/vượt chặn. groupdiy 403 từ shell: dùng Claude in Chrome (Chrome thật của Thang).
 - Trước khi viết "không có dữ liệu": kiểm kê mục 2 (lỗi #108).
 
