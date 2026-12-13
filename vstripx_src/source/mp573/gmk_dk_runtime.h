@@ -52,6 +52,7 @@ struct Dev {
     int k;         // first port index
     double p[17];  // diode: IS N RS | BJT: 17 params | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
+    double c[12] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR), filled in Model::prepare; not emitted
 };
 struct Config {
     const char* name; int M, ns, nv;
@@ -70,6 +71,12 @@ constexpr double GMIN_DEV = 1e-12;
 #endif
 constexpr double kActiveTheta = GMK_DK_FAST_THETA;                  // 0.35 * Vt (~9 mV) fast-path / active-set threshold
 
+// sinh(a) - a and cosh(a) - 1 by Taylor series for |a| < 1 (error < 5e-19): no libm call and no cancellation in the saturable-core current
+inline void sinhCoshM1(double a, double& shm, double& chm) noexcept {
+    const double a2 = a * a;
+    shm = a * a2 * (1.0 / 6 + a2 * (1.0 / 120 + a2 * (1.0 / 5040 + a2 * (1.0 / 362880 + a2 * (1.0 / 39916800 + a2 * (1.0 / 6227020800.0 + a2 * (1.0 / 1307674368000.0 + a2 * (1.0 / 355687428096000.0 + a2 * (1.0 / 121645100408832000.0)))))))));
+    chm = a2 * (0.5 + a2 * (1.0 / 24 + a2 * (1.0 / 720 + a2 * (1.0 / 40320 + a2 * (1.0 / 3628800 + a2 * (1.0 / 479001600 + a2 * (1.0 / 87178291200.0 + a2 * (1.0 / 20922789888000.0 + a2 * (1.0 / 6402373705728000.0))))))))); 
+}
 inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept {
     if (vnew > vcrit && std::fabs(vnew - vold) > 2 * vt) {
         if (vold > 0) { double arg = 1 + (vnew - vold) / vt; return arg > 0 ? vold + vt * std::log(arg) : vcrit; }
@@ -270,6 +277,14 @@ public:
         hasChain = false; subStages.clear();
         M = cfg.M; ns = cfg.ns; nv = cfg.nv; nr = 2 + ns + nv;
         dev = cfg.dev;
+        for (auto& d : dev) if (d.kind == 1) {                                // BJT: reciprocals once instead of ~14 divisions per eval
+            const double* p = d.p;
+            d.c[0] = 1.0 / (p[3] * VT); d.c[1] = 1.0 / (p[4] * VT);
+            d.c[2] = p[9] != 0 ? 1.0 / (p[10] * VT) : 0.0; d.c[3] = p[11] != 0 ? 1.0 / (p[12] * VT) : 0.0;
+            d.c[4] = 1.0 / p[1]; d.c[5] = 1.0 / p[2];
+            d.c[6] = p[5] != 0 ? 1.0 / p[5] : 0.0; d.c[7] = p[6] != 0 ? 1.0 / p[6] : 0.0;
+            d.c[8] = p[7] != 0 ? 1.0 / p[7] : 0.0; d.c[9] = p[8] != 0 ? 1.0 / p[8] : 0.0;
+        }
         blk.assign(nv, 0); bsz.assign(nv, 1);                                 // Ji is block diagonal: 2x2 per BJT, 1x1 otherwise
         for (auto& d : dev) {
             blk[d.k] = d.k;
@@ -286,7 +301,7 @@ public:
             if (d.kind == 8) { double vt = d.p[2] * VT; vcrit[d.k + 1] = vt * std::log(vt / (std::sqrt(2.0) * std::max(d.p[1], 1e-30))); }
             if (d.kind == 9 && d.p[6] > 0.0) { double vt = d.p[7] * VT; vcrit[d.k + 2] = vt * std::log(vt / (std::sqrt(2.0) * d.p[6])); }
         }
-        Jlu.assign(nv * nv, 0); jpiv.assign(nv, 0); luValid = false;
+        Jlu.assign(nv * nv, 0); invd.assign(nv, 0); jpiv.assign(nv, 0); luValid = false;
         G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0);
         Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); dd.assign(M, 0);
         for (auto& t : cfg.U) Um[t.r * ns + t.c] += t.v;
@@ -474,7 +489,14 @@ public:
                 double y = ydc + Dlin * u + dot(Clin.data(), ds.data(), ns);
                 for (int ci = 0; ci < ncore; ++ci) y += Yc[ci] * x[ci];
                 gemv(Alin.data(), ns, ns, ds.data(), gtmp.data(), hasAvx2);
-                for (int i = 0; i < ns; ++i) {
+                if (ncore == 2) {                                              // same operation order as the generic loop below
+                    const double x0 = x[0], x1 = x[1];
+                    for (int i = 0; i < ns; ++i) {
+                        double a = sdc[i] + Blin[i] * u + gtmp[i];
+                        a += ScV[i * kMaxCore] * x0; a += ScV[i * kMaxCore + 1] * x1;
+                        s2[i] = a;
+                    }
+                } else for (int i = 0; i < ns; ++i) {
                     double a = sdc[i] + Blin[i] * u + gtmp[i];
                     for (int ci = 0; ci < ncore; ++ci) a += ScV[i * kMaxCore + ci] * x[ci];
                     s2[i] = a;
@@ -528,6 +550,7 @@ private:
     std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, dd, pot, eqr, eqc;
     std::vector<int> piv, blk, bsz;
     std::vector<double> vprev, vsave, vcrit, Jlu, sdc;
+    std::vector<double> invd;                                              // 1 / diag(U) of Jlu (luSolve multiplies instead of dividing)
     std::vector<int> jpiv;
     bool luValid = false;
     std::vector<Dev> dev, devdc;
@@ -747,8 +770,10 @@ private:
             int k = d.k; const double* p = d.p;
             if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (d.kind == 2) {
                 double ls = p[0], L = p[1], l0 = p[2], a = (vv[k] + l0) / ls;
-                double a0 = std::max(-50.0, std::min(50.0, l0 / ls)), c0 = std::cosh(a0), s0 = std::sinh(a0);
-                double ac = std::max(-50.0, std::min(50.0, a)), ch = std::cosh(ac), sh = std::sinh(ac) + (a - ac) * ch;
+                if (l0 == 0.0 && p[3] <= 0.0 && std::fabs(a) < 1.0) {   // small signal: series, no libm
+                    double shm, chm; sinhCoshM1(a, shm, chm); i[k] = ls / L * shm; if (Jo) Jo[k * nv + k] = chm / L; continue; }
+                double a0 = std::max(-50.0, std::min(50.0, l0 / ls)), c0 = (l0 == 0.0) ? 1.0 : std::cosh(a0), s0 = (l0 == 0.0) ? 0.0 : std::sinh(a0);   // cosh(0) = 1, sinh(0) = 0
+                double ac = std::max(-50.0, std::min(50.0, a)), ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = std::exp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
                 double ik = ls / L * (sh - s0) - c0 * vv[k] / L, gk = (ch - c0) / L;
                 if (p[3] > 0.0) { double th = std::tanh((vv[k] - p[4]) / ls); ik += p[3] * th; gk += p[3] * (1.0 - th * th) / ls; }
                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
@@ -916,33 +941,33 @@ private:
                 continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 1)) != 0) if (d.kind == 1) {
-                const double IS = p[0], BF = p[1], BR = p[2], NF = p[3], NR = p[4], VAF = p[5], VAR = p[6], IKF = p[7], IKR = p[8],
-                             ISE = p[9], NE = p[10], ISC = p[11], NC = p[12], NKF = p[13];
+                const double IS = p[0], ISE = p[9], ISC = p[11], NKF = p[13];
+                const double* c = d.c;
                 double vbe = vv[k], vbc = vv[k + 1];
-                double ef = std::exp(std::min(vbe / (NF * VT), 200.0)), er = std::exp(std::min(vbc / (NR * VT), 200.0));
-                double cbe = IS * (ef - 1) + g * vbe, gbe = IS * ef / (NF * VT) + g;
-                double cbc = IS * (er - 1) + g * vbc, gbc = IS * er / (NR * VT) + g;
+                double ef = std::exp(std::min(vbe * c[0], 200.0)), er = std::exp(std::min(vbc * c[1], 200.0));
+                double cbe = IS * (ef - 1) + g * vbe, gbe = IS * ef * c[0] + g;
+                double cbc = IS * (er - 1) + g * vbc, gbc = IS * er * c[1] + g;
                 double cben = 0, gben = 0, cbcn = 0, gbcn = 0;
-                if (ISE != 0) { double en = std::exp(std::min(vbe / (NE * VT), 200.0)); cben = ISE * (en - 1); gben = ISE * en / (NE * VT); }
-                if (ISC != 0) { double en = std::exp(std::min(vbc / (NC * VT), 200.0)); cbcn = ISC * (en - 1); gbcn = ISC * en / (NC * VT); }
-                double ova = VAF != 0 ? 1 / VAF : 0, ovb = VAR != 0 ? 1 / VAR : 0;
+                if (ISE != 0) { double en = std::exp(std::min(vbe * c[2], 200.0)); cben = ISE * (en - 1); gben = ISE * en * c[2]; }
+                if (ISC != 0) { double en = std::exp(std::min(vbc * c[3], 200.0)); cbcn = ISC * (en - 1); gbcn = ISC * en * c[3]; }
+                const double ova = c[6], ovb = c[7];
                 double den = 1 - ova * vbc - ovb * vbe; if (std::fabs(den) < 1e-12) den = (den >= 0) ? 1e-12 : -1e-12;
                 double q1 = 1 / den, dq1be = q1 * q1 * ovb, dq1bc = q1 * q1 * ova;
-                double oik = IKF != 0 ? 1 / IKF : 0, oikr = IKR != 0 ? 1 / IKR : 0;
-                double q2 = oik * cbe + oikr * cbc;
+                double q2 = c[8] * cbe + c[9] * cbc;
                 double arg = std::max(1 + 4 * q2, 1e-30), sq = (NKF == 0.5) ? std::sqrt(arg) : std::pow(arg, NKF);
                 double qb = q1 * (1 + sq) / 2;
                 double dsq = (1 + 4 * q2 > 0) ? ((NKF == 0.5) ? 2.0 / sq : NKF * 4 * std::pow(arg, NKF - 1)) : 0.0;
-                double dqbbe = dq1be * (1 + sq) / 2 + q1 * dsq * oik * gbe / 2;
-                double dqbbc = dq1bc * (1 + sq) / 2 + q1 * dsq * oikr * gbc / 2;
-                double it = (cbe - cbc) / qb;
-                i[k] = it - cbc / BR - cbcn;
-                i[k + 1] = cbe / BF + cben + cbc / BR + cbcn;
+                const double iqb = 1.0 / qb;
+                double dqbbe = dq1be * (1 + sq) / 2 + q1 * dsq * c[8] * gbe / 2;
+                double dqbbc = dq1bc * (1 + sq) / 2 + q1 * dsq * c[9] * gbc / 2;
+                double it = (cbe - cbc) * iqb;
+                i[k] = it - cbc * c[5] - cbcn;
+                i[k + 1] = cbe * c[4] + cben + cbc * c[5] + cbcn;
                 if (Jo) {
-                    Jo[k * nv + k] = gbe / qb - it / qb * dqbbe;
-                    Jo[k * nv + k + 1] = -gbc / qb - it / qb * dqbbc - gbc / BR - gbcn;
-                    Jo[(k + 1) * nv + k] = gbe / BF + gben;
-                    Jo[(k + 1) * nv + k + 1] = gbc / BR + gbcn;
+                    Jo[k * nv + k] = gbe * iqb - it * iqb * dqbbe;
+                    Jo[k * nv + k + 1] = -gbc * iqb - it * iqb * dqbbc - gbc * c[5] - gbcn;
+                    Jo[(k + 1) * nv + k] = gbe * c[4] + gben;
+                    Jo[(k + 1) * nv + k + 1] = gbc * c[5] + gbcn;
                 }
             }
         }
@@ -993,8 +1018,9 @@ private:
 
     static double coreI(double vv, double ls, double L, double l0, double& gk) noexcept {
         const double a = (vv + l0) / ls;
-        const double a0 = std::max(-50.0, std::min(50.0, l0 / ls)), c0 = std::cosh(a0), s0 = std::sinh(a0);
-        const double ac = std::max(-50.0, std::min(50.0, a)), ch = std::cosh(ac), sh = std::sinh(ac) + (a - ac) * ch;
+        if (l0 == 0.0 && std::fabs(a) < 1.0) { double shm, chm; sinhCoshM1(a, shm, chm); gk = chm / L; return ls / L * shm; }
+        const double a0 = std::max(-50.0, std::min(50.0, l0 / ls)), c0 = (l0 == 0.0) ? 1.0 : std::cosh(a0), s0 = (l0 == 0.0) ? 0.0 : std::sinh(a0);
+        const double ac = std::max(-50.0, std::min(50.0, a)); double ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = std::exp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
         gk = (ch - c0) / L;
         return ls / L * (sh - s0) - c0 * vv / L;
     }
@@ -1202,21 +1228,31 @@ private:
     }
 
     void refreshJ() noexcept {
-        const double* Kp = Km.data(); const double* Jp = Ji.data(); double* Jm = Jlu.data(); const int n = nv;
-        for (int q = 0; q < n; ++q) for (int j = 0; j < n; ++j) {
-            double a2 = 0; const int l0 = blk[j], l1 = l0 + bsz[j];
-            for (int l = l0; l < l1; ++l) a2 += Kp[q * n + l] * Jp[l * n + j];
-            Jm[q * n + j] = -a2 - (q == j ? 1.0 : 0.0);
+        const double* __restrict Kp = Km.data(); const double* __restrict Jp = Ji.data(); double* __restrict Jm = Jlu.data(); const int n = nv;
+        const int* __restrict bk = blk.data(); const int* __restrict bz = bsz.data();
+        for (int q = 0; q < n; ++q) {
+            const double* __restrict kq = Kp + q * n; double* __restrict jq = Jm + q * n;
+            for (int j = 0; j < n; ++j) {
+                const int l0 = bk[j];
+                double a2 = kq[l0] * Jp[l0 * n + j];
+                for (int l = l0 + 1; l < l0 + bz[j]; ++l) a2 += kq[l] * Jp[l * n + j];
+                jq[j] = -a2 - (q == j ? 1.0 : 0.0);
+            }
         }
         for (int k = 0; k < n; ++k) {
-            int pv = k; double best = std::fabs(Jm[k * n + k]);
-            for (int i = k + 1; i < n; ++i) if (std::fabs(Jm[i * n + k]) > best) { best = std::fabs(Jm[i * n + k]); pv = i; }
+            double* rk = Jm + k * n;
+            int pv = k; double best = std::fabs(rk[k]);
+            for (int i = k + 1; i < n; ++i) { const double a = std::fabs(Jm[i * n + k]); if (a > best) { best = a; pv = i; } }
             jpiv[k] = pv;
-            if (pv != k) for (int j = 0; j < n; ++j) std::swap(Jm[k * n + j], Jm[pv * n + j]);
-            double pivv = Jm[k * n + k]; if (pivv == 0.0) Jm[k * n + k] = pivv = 1e-30;
+            if (pv != k) { double* rp = Jm + pv * n; for (int j = 0; j < n; ++j) std::swap(rk[j], rp[j]); }
+            double pivv = rk[k]; if (pivv == 0.0) rk[k] = pivv = 1e-30;
             const double inv = 1.0 / pivv;
-            for (int i = k + 1; i < n; ++i) { double f = (Jm[i * n + k] *= inv); if (f != 0) for (int j = k + 1; j < n; ++j) Jm[i * n + j] -= f * Jm[k * n + j]; }
+            for (int i = k + 1; i < n; ++i) {
+                double* __restrict ri = Jm + i * n; const double* __restrict rkk = rk; const double f = (ri[k] *= inv);
+                if (f != 0) for (int j = k + 1; j < n; ++j) ri[j] -= f * rkk[j];
+            }
         }
+        for (int k = 0; k < n; ++k) invd[k] = 1.0 / Jm[k * n + k];
         luValid = true;
     }
 
@@ -1281,7 +1317,7 @@ private:
         const int n = nv; const double* Jm = Jlu.data();
         for (int k = 0; k < n; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
         for (int i = 0; i < n; ++i) { double acc = b[i]; for (int j = 0; j < i; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc; }
-        for (int i = n - 1; i >= 0; --i) { double acc = b[i]; for (int j = i + 1; j < n; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc / Jm[i * n + i]; }
+        for (int i = n - 1; i >= 0; --i) { double acc = b[i]; for (int j = i + 1; j < n; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc * invd[i]; }
     }
 
     double resid(const double* p, const double* vv) noexcept {

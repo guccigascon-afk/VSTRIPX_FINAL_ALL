@@ -1,12 +1,13 @@
-# ĐANG Ở ĐÂU (13/12 23:30 NZ) — đọc 12 dòng này trước
-- Kit 0.16.4: đóng băng. selftest/check PASS. Chỉ sửa khi project lộ lỗi thật của kit.
+# ĐANG Ở ĐÂU (14/12 NZ) — đọc 12 dòng này trước
+- Kit 0.16.5 (runtime DK nhanh hơn ~19–23 %, cùng nghiệm ≤ 2.3e-9 V). selftest/check PASS. CPU strip: `vstripx_src/evidence/bench_runtime_0165_20261214.txt`. MP573 `audit4b_LINE30_*` STALE: cần chạy lại trên máy BATROC (JUCE).
 - Project = V-STRIP X. Việc theo thứ tự: (1) MU524 H3 — đã điều tra, KHÔNG sửa model (vstripx_src/evidence/mu524_h3_investigation_20261213.txt: không núm đơn nào chữa được, tốt nhất SUA 140→132); (2) đo lại CPU strip (bench_r5 = 40,1 % nominal 48k, mục tiêu 10 %); (3) TP2/TP1 netlist TS500 lệch 1,4 dB.
 - 4b TS500 mở rộng 14/12: Hi 0 dBu H3/H5, Mid 15 kHz 0 dBu alias, Lo H3 3 dBu = SỬA (DECISIONS_TS500 "4b mở rộng"); chưa sửa DSP.
 - Cần người: ACCEPT TS500 100 Hz H4 0 dBu; ABX; Windows/macOS/CI.
 - "Xong" = không SỬA trên đường âm chính theo bảng ngưỡng tai + CPU đạt + ABX + mục sai lệch đã biết ghi rõ (không gọi "1:1").
 ---
-# STATE — Gear Mod Kit 0.16.4 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.4` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.5 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.5` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+- 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).
 - 0.16.2: sửa theo kiểm toán đối kháng (xem `docs/CHANGELOG.md`).

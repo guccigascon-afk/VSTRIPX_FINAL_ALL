@@ -2,6 +2,10 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.5 (14/12, CPU runtime DK, cùng nghiệm)
+- `kit/templates/gmk_dk_runtime.h`: BJT dùng nghịch đảo tính sẵn (`Dev::c[]`, 1 phép chia `1/qb`), lõi bão hòa dùng chuỗi Taylor cho |a|<1 (không `sinh/cosh`) và 1 `exp` cho |a|≥1, `refreshJ` dùng con trỏ + `invd`, fast path unroll khi ncore==2. Không đổi thuật toán/ngưỡng Newton. MP573 mono 96 kHz: −21…−24 % CPU; lệch so với 0.16.4 ≤ 4.4e-9 V (rms −238…−248 dB), `fails` giống bản cũ.
+- Đã thử và bỏ (nghiệm sai hoặc không lợi): thoát Newton theo tốc độ hội tụ, bỏ refreshJ ở it==1, predictor bậc 2, thoát solveCores sớm (sai −28 V vs −24.29 V ở hot_glide).
+
 ## 0.16.4 (12/12, neo hardware không còn im lặng)
 - `check --release`: Gate không khai `targets:` (Lớp 5 External Reality Anchor) thì in `UNANCHORED: …` thay vì im lặng. Vẫn không FAIL (khai `targets:` là tùy chọn; biến thành bắt buộc là quyết định của user). Test: `test_audit_fixes.py` F13 (TS500 hiện chưa khai `targets:` → có dòng), `test_anchor.py` (có `targets:` → không có dòng). Negative control: bỏ dòng → chỉ F13 FAIL.
 - Hiện trạng (đối chiếu 12/12): TS500 tham chiếu số đo máy thật JPK + 4 builder (`bench_jpk` 23/23) nhưng chưa khai `targets:` trong Gate; MP573 và strip không có capture/số đo máy thật, chỉ schematic + manual.

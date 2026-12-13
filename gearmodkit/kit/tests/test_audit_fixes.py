@@ -185,6 +185,10 @@ finally:
 td4 = tempfile.mkdtemp()
 try:
     b4 = setup(td4, TS, "u"); P4 = fresh(b4)
+    # TS500 now declares `targets:` (Layer 5); this case needs a Gate WITHOUT it, so drop the line in the throw-away copy.
+    _dp = os.path.join(P4, "DECISIONS.md")
+    _tx = open(_dp, encoding="utf-8").read().splitlines(True)
+    open(_dp, "w", encoding="utf-8").write("".join(l for l in _tx if not l.lstrip("- ").startswith("targets:")))
     ru = subprocess.run([sys.executable, "-I", os.path.join(b4, "kit", "tools", "gmk.py"), "check", "--root", P4, "--release", "--allow-accept"], capture_output=True, text=True)
     ran += 1
     if ru.returncode != 0 or "UNANCHORED" not in ru.stdout:
