@@ -1,0 +1,7 @@
+# MU524 vs SS t352 m1950 (staff): pins 7-10 of T1 = 0.65 VAC (IN pot max), pins 2-5 = 0.27 VAC, TP3 = 1.8 VAC +-20 %. Input level of the test not stated.
+# netlist: donors/VDLMU524_Hardware_1_2_1_Source.zip -> VDLMU524_Hardware/netlist/mu524.net (MU524-G0 sha 9faf3753); T1 written "XFMR 2:1" (per-winding ratio not stated in schematic, DECISIONS Gap).
+# gmk 0.16.5 `ac` keeps XFMR ideal and leaves tubes/Q/J open, so only the ratio is checkable, by arithmetic, not by a spice run:
+unit  pins(2-5)/pins(7-10) = 0.27/0.65 = 0.4154 = -7.63 dB  (2 digits: 0.27 +-0.005 -> +-0.16 dB; 0.65 +-0.005 -> +-0.07 dB)
+model ideal 2:1 = 0.500 = -6.02 dB
+diff  -1.6 dB (unit lower) -> effective ratio 2.41:1 if the secondary is read with a DMM (loaded only by R5 10k || C4 1n5 || C-grid): winding loss/leakage can not explain 1.6 dB at 10k load on a UTM2545 -> T1 ratio is probably not 2:1, or the meter/pin reading differs. UNVERIFIED (one post, one unit).
+TP3/pins(7-10) = 1.8/0.65 = +8.8 dB (+-20 % on TP3 -> +-1.6 dB): includes vari-mu gain at the operating GR; tubes open in gmk ac -> not comparable without the DK/tube model. Not anchored.
