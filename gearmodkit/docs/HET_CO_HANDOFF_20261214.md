@@ -1,6 +1,6 @@
 # HẾT CỠ — bàn giao cho agent sau (14/12/2026)
 
-Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT_HET_CO.md`. Trạng thái 14/12: **CHƯA hết cỡ**: QUEUE: 31 DONE, 92 SKIMMED (mới đọc 330-520 ký tự đầu, phải đọc lại đủ), 96 TODO (`refs/soundskulptor/QUEUE_staff_numeric_posts.tsv`), 20/22 unit chưa anchored (`COVERAGE.tsv`).
+Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT_HET_CO.md`. Trạng thái 14/12: **CHƯA hết cỡ**: QUEUE: MP573, MU524, LA502, LA502T, TS500 đã đọc đủ (xem cột status); các board còn lại (CP4500, CP5176, CP554, MP566, EQP501, EQ573, AB528, MC624…) còn SKIMMED/TODO. MU524 có bảng 13 điểm t347 m1907 (SS100) chờ anchor qua DK/tube (`refs/soundskulptor/QUEUE_staff_numeric_posts.tsv`), 20/22 unit chưa anchored (`COVERAGE.tsv`).
 Đọc cùng: `STATE.md`, `kit/AGENTS.md`, `docs/AUDIT_BRIEF.md`, `docs/AGENT_ERRORS.md` (#107, #108), `docs/USER_PROMPTS.md`.
 
 ## 0. Ràng buộc từ Thang (không bàn lại)
