@@ -4,6 +4,7 @@
 - 4b TS500 mở rộng 14/12: Hi 0 dBu H3/H5, Mid 15 kHz 0 dBu alias, Lo H3 3 dBu = SỬA (DECISIONS_TS500 "4b mở rộng"); chưa sửa DSP.
 - Cần người: ACCEPT TS500 100 Hz H4 0 dBu; ABX; Windows/macOS/CI.
 - 14/12 đã thử và KHÔNG làm (có số, `mp573_gate/docs/DECISIONS_MP573.md`): vá active-set `solveActiveSet` (bug thật nhưng MP573 NV=8: −2…−23 % CPU, không cùng nghiệm, test vẫn FAIL); neo MP573 bằng `targets.tsv` (`anchor fr_db` dùng `gmk ac` sai với Q/biến áp; số SOS thiếu điều kiện) → MP573 giữ UNANCHORED.
+- 14/12 tài liệu donor Sound Skulptor: `refs/soundskulptor/` (FACTS 64 dòng có URL bài gốc, SPECS, URLS 258 PDF + 573 topic forum, ảnh DC-point của staff). Mọi dòng UNVERIFIED; chưa map node→netlist (việc kế: MP573 A..L, TS500 TP1..7, CP554 A..G làm anchor tp_v).
 - "Xong" = không SỬA trên đường âm chính theo bảng ngưỡng tai + CPU đạt + ABX + mục sai lệch đã biết ghi rõ (không gọi "1:1").
 ---
 # STATE — Gear Mod Kit 0.16.5 (Pro Audio Commercial Release; tin file này hơn chat)
