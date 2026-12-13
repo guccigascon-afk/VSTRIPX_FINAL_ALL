@@ -14,7 +14,7 @@ Gear Mod Kit (GMK): netlist → ngspice + nodal DK Oracle → C++/JUCE VST3 cho 
 | `gearmodkit/docs/archive/` | Bản cũ (AGENTS/SOUL 0.13.8, STATE history, AUDIT_REPORT 0.16.1 đã thay thế): chỉ lịch sử |
 
 Lệnh nền: `python3 -I gearmodkit/kit/tools/gmk.py check --root <Project>`.
-Không commit `*/evidence/telemetry.jsonl`; `dist/` bị gitignore.
+`dist/` bị gitignore.
 
 Bản sao Project (claude.ai): `TrueGrit_R4_S5_fixed.zip` chỉ nằm trong Project, KHÔNG có trong repo (đọc bằng `project_read`).
 Telemetry: `*/evidence/telemetry.jsonl` bị gitignore, không commit.

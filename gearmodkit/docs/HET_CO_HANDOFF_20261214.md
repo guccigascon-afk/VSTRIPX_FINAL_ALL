@@ -7,7 +7,9 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 - **KHÔNG có máy thật.** Không bao giờ đề nghị "đo máy thật". Dữ liệu "máy thật" chỉ là: bench của builder/staff trên forum, tài liệu hãng, capture MU524 của chính Thang.
 - **"Hết cỡ" = tự đào hết nguồn có thể, tự so với netlist, báo số.** Không kết bằng danh sách "chưa làm / chưa đọc / mới chỉ…". Việc chưa làm được phải nói rõ vì sao (tool/nguồn chặn) và đã thử gì.
 - Không hỏi lại khi đã có hướng: quyết và làm. Không liệt kê option. Không "xong/khớp" thiếu lệnh + số. "Chắc chưa?" = chạy lại lệnh.
-- Thang đã giao toàn quyền kỹ thuật (14/12): KHÔNG có việc nào chờ Thang, không hỏi lại. Mục tiêu: (1) BỘ KIT dùng được cho nhân sự white-box không biết C++, mọi dòng/.py/gate/test đều có giá trị đúng tinh thần GMK, mọi 'xong' có lệnh + số; (2) 'hết cỡ' trên các unit sản phẩm (TS500, MP573, MU524, TrueGrit) là phương tiện: neo netlist bằng số công khai để kiểm chứng kit và sửa lỗi kit/netlist. Việc nào không phục vụ (1) hoặc (2) thì bỏ. Đổi baseline được phép khi có evidence máy/schematic + số trước/sau (log vào DECISIONS). Không PR mới, không merge (PR #2 giữ OPEN). Không commit `*/evidence/telemetry.jsonl`. Agent không ký ACCEPT.
+- Thang đã giao toàn quyền kỹ thuật (14/12): KHÔNG có việc nào chờ Thang, không hỏi lại.
+- Mục tiêu: (1) BỘ KIT dùng được cho nhân sự white-box không biết C++, mọi dòng/.py/gate/test có giá trị đúng tinh thần GMK, mọi "xong" có lệnh + số; (2) "hết cỡ" trên unit sản phẩm (TS500, MP573, MU524, TrueGrit) là phương tiện: neo netlist bằng số công khai để kiểm chứng kit và sửa lỗi kit/netlist. Việc không phục vụ (1) hoặc (2) thì bỏ.
+- Đổi baseline được phép khi có evidence máy/schematic + số trước/sau (ghi DECISIONS). Không PR mới, không merge (PR #2 giữ OPEN). Không commit `*/evidence/telemetry.jsonl`. Agent không ký ACCEPT (chữ ký người, không chặn việc của agent).
 - Không tắt TLS, không giả danh/vượt chặn. groupdiy 403 từ shell: dùng Claude in Chrome (Chrome thật của Thang).
 - Trước khi viết "không có dữ liệu": kiểm kê mục 2 (lỗi #108).
 
@@ -15,9 +17,9 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 | Unit | So với | Kết quả | Evidence |
 |---|---|---|---|
 | TS500 | JPK t134 TP1..TP7 (0,4 VAC, SAT left, BIAS right, pots 10) | TP1 −0,17, TP2 −0,01, TP3 +0,04, TP6 0,00, TP7 +0,18 dB; `anchor` PASS fit=2 holdout=3 | `VDLTS500_0_1_6/tests/probe_sweep_20261214.{py,txt}`, `tests/anchor_main_20261214.txt`, `targets.tsv` |
-| TS500 | Bảng hãng t83 m377 (speed/BIAS) | hình dạng ≤0,2 dB; tuyệt đối T2 series +4,9…+7,0 dB, giả thuyết S1‖S2 → −0,5…+1,6 dB | `DECISIONS.md` (Trả lại từ DSP) — chưa đổi gì |
+| TS500 | Bảng hãng t83 m377 (speed/BIAS) | hình dạng ≤0,2 dB; tuyệt đối lệch +4,9…+7,0 dB, nguyên nhân = ratio T2 (mục 5); giả thuyết S1‖S2 đã bị bác | `DECISIONS.md` (Trả lại từ DSP), `tests/probe_t2_ratio_20261214.txt` |
 | TS500 | JPK t246 | TP7 −3,9 dB nhưng 4,8 V tự mâu thuẫn (copy t134?) | cùng file sweep, UNVERIFIED |
-| MP573 | JPK t5 m5 DC A..L (REV2.2) | `anchor` PASS fit=1 holdout=11 fails=0; ≤0,15 V, K +0,91 V | `mp573_gate/targets.tsv`, `reports/anchor_MP573_20261214.txt` |
+| MP573 | JPK t5 m5 DC A..L (REV2.2) | `anchor` PASS fit=1 holdout=13 fails=0 (14 hàng, T13/T14 = VPM/VP; K = dây vàng A2_OUT 22,15 vs 22,3 V) | `mp573_gate/targets.tsv`, `reports/anchor_MP573_20261214.txt` |
 | MP573 | JPK t5 m5 AC (0,5 VAC) | T1 pin7 +0,15, TP1 +0,33, dây vàng +0,30 dB | `reports/probe_t5_ac_20261214.txt` |
 | MU524 | SS t352 m1950 | T1 pin2-5/7-10 = −7,63 dB vs netlist 2:1 = −6,02 → lệch −1,6 dB | `refs/soundskulptor/probe_mu524_t1_20261214.txt`, FACTS SS045 |
 
@@ -39,6 +41,7 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 6. Độ phân giải máy: DMM 2 chữ số ≈ ±0,2 dB; sai khác đơn vị ±10 % (0,8 dB); 10 kHz do đồng hồ → bỏ. Ngưỡng tai trong kit: 0,1 dB. Chỉ coi là phát hiện khi vượt độ phân giải.
 
 ## 4. Việc tiếp theo (agent sau tự làm, theo thứ tự giá trị)
+0. **TS500 T2 ratio** (mục 5): sửa, lock, sinh lại DK/DSP, 4b, số trước/sau. Làm đầu tiên.
 1. **MU524**: lõi là mô hình hành vi C++ (`source/CompModel.h`, đã fit capture R0/R1), KHÔNG phải netlist-DK, nên điểm TP của mạch gốc (bảng 13 điểm SS100 t347 m1907, GR SS072, SS045 TP3) chỉ so được nếu thêm lớp so sánh (probe `tools/block_probe.cpp` hoặc mô phỏng tube riêng). Cân nhắc giá trị trước khi làm: model đã khớp capture thật ≤0,34–0,47 dB. Điểm đã có: SS072 (TP6 −2 V → −3 dB @ 4,25 VAC; TP6 −3,6 V → −6 dB @ 3,00 VAC; OUT 6,0 VAC JMP1 off; B+ 45–48 V; heater), SS045 TP3 1,8 VAC (±20 %), SS046 (1,5 VAC → > 15 dB GR). Ghi chú: input level của SS045 không nêu → chỉ so tỉ lệ. Đối chiếu bổ sung với capture R0/R1 (đã fit alpha_eff 1.2.1).
 2. **MP573 thêm cấu hình**: `reports/gain_12pos_vs_manual_20261214.txt` đã có gain từng vị trí (vd MIC40 +37,625 dB); tìm điểm số máy khác (SS001, SS002, các post trả lời builder) cho vị trí gain/Z/pad khác, thêm hàng `targets.tsv` — chỉ khi có số nguồn.
 3. **Đọc ảnh trong post** (đồ thị, ảnh scope/DMM) cho TS500/MP573/MU524/CP554/LA502: ảnh đã tải ở `refs/soundskulptor/images/`, các post chưa tải ảnh thì lấy bằng curl từ SMF; `attach=14` t85 trả 404 (đã ghi).
@@ -51,11 +54,10 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 
 ## 5. Phát hiện mở
 - **TS500 T2 ratio (tìm ra 14/12; VIỆC ĐẦU TIÊN CỦA BẠN, đã được giao quyền sửa):** schematic = sơ cấp song song, thứ cấp nối tiếp (đúng dây), nhưng netlist `T2 XFMR 1:2` làm bộ giải hiểu theo từng cuộn, tổng 1:4 (XLR/TP7 = 3,62; phần cứng 1,88). Với 1:1 chẩn đoán, 6 ô bảng hãng t83 lệch ≤1,0 dB (trước +4,9…+6,5 dB). Evidence `VDLTS500_0_1_6/tests/probe_t2_ratio_20261214.{py,txt}`, DECISIONS (Trả lại từ DSP). Chưa đổi netlist. Làm: sửa ratio 1:1 mỗi cuộn, `lock`, sinh lại DK/DSP, 4b, ghi số trước/sau (XLR −6 dB, méo tầng ra giảm: `tests/probe_t2_thd_20261214.txt`), kiểm lại các mục SỬA của 4b có đổi không. `T2_LM` = 10 H là placeholder.
-
-- T2 THD (14/12): `VDLTS500_0_1_6/tests/probe_t2_thd_20261214.txt` — T2 khóa (1:4 hiệu dụng) làm TP7 nén 1,75 dB ở −10 dBu và 4,6 dB ở 0 dBu, H2 −15,8 dBc ở −10 dBu (1:1: −88,4). Không chỉ lệch mức: ảnh hưởng méo. Chưa kiểm liên hệ với danh sách SỬA của 4b. Quyết sửa: Thang (chưa trả lời sau số này).
+- T2 THD (14/12): `VDLTS500_0_1_6/tests/probe_t2_thd_20261214.txt` — T2 khóa (1:4 hiệu dụng) làm TP7 nén 1,75 dB ở −10 dBu và 4,6 dB ở 0 dBu, H2 −15,8 dBc ở −10 dBu (1:1: −88,4). Không chỉ lệch mức: ảnh hưởng méo. Chưa kiểm liên hệ với danh sách SỬA của 4b.
 - TS500 4b SỬA: Hi 0 dBu H3/H5, Mid 15 kHz alias, Lo H3 3 dBu (trong DECISIONS).
 - MU524 T1 ratio −1,6 dB so với "2:1" (chưa xác minh, 1 post).
-- MP573: điểm K lệch +0,91 V; ánh xạ chữ→node theo vai trò linh kiện, chưa xác minh từng linh kiện; TP1=A1_OUT, dây vàng=A2_OUT là giả định.
+- MP573: ánh xạ chữ→node theo vai trò linh kiện, chưa xác minh từng linh kiện; TP1=A1_OUT, dây vàng=A2_OUT là giả định.
 
 ## 6. Bẫy đã dính
 - #108: nói "không có số hardware" sau khi chỉ tìm SS-forum TS500; bỏ qua `TS500_HW_EVIDENCE_FORUM.md` và MU524 `reports/`.
