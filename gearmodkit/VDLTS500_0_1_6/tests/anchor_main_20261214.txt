@@ -1,0 +1,12 @@
+# gmk 0.16.5 anchor | netlist TS500.net sha256 278d31f2 | targets targets.tsv sha256 c9ad27b5
+# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=bfe2355c source/ModelData.h=9d6166dd source/PluginProcessor.cpp=c5f2fd1a source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=8f3713d1 source/Transport.h=00d29d2a source/Ts500Circuit.h=032fcc56 spice/models.lib=4102a86a
+# cmd: gmk.py anchor netlist/TS500.net --targets targets.tsv --root . --board MAIN --models spice/models.lib --map sync_map.tsv --gnd 0V,GND --in IN_HOT,IN_COLD --out PLAYBACK_OUT --set SW2a=HI,SW2b=HI,SW1a=LO,SW1b=LO,SW3a=HI,SW3b=HI,U6=0000,P1=1,P2=1 --save tests/anchor_main_20261214.txt
+=== FIT: 2 row(s) ===
+PASS T01  fr_db                meas=-6.885 target=-6.94 (+0.055 dB, tol ±0.5 dB) [forum:ts500_jpk_t134] TP3/TP2 1 kHz JPK 2.7/6.0 VAC (fit c, kHeadC)
+PASS T02  fr_db                meas=-6.847 target=-6.63 (-0.217 dB, tol ±0.5 dB) [forum:ts500_jpk_t134] TP3/TP2 100 Hz Christoph good unit 0.97/2.08 VAC (fit Hs)
+=== HOLDOUT (never used for fit): 3 row(s) ===
+PASS T03  fr_db                meas=0.706 target=0.67 (+0.036 dB, tol ±0.5 dB) [forum:ts500_jpk_t134] TP3/TP6 1 kHz JPK 2.7/2.5 VAC (TP6/TP3 -0.67 dB)
+PASS T04  fr_db                meas=-6.885 target=-6.92 (+0.035 dB, tol ±0.5 dB) [forum:ts500_jpk_t134] TP3/TP2 1 kHz Christoph good unit 2.3/5.1 VAC (other unit, not in fit)
+PASS T05  fr_db                meas=5.914 target=5.7 (+0.214 dB, tol ±0.5 dB) [forum:ts500_jpk_t134] TP3/TP1 1 kHz JPK 2.7/1.4 VAC (SAT left, BIAS right, pots 10)
+Assumptions: load: unloaded (no --load or cond load= specified)
+=> PASS (fit=2, holdout=3, fails=0)
