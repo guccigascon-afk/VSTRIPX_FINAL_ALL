@@ -1,0 +1,28 @@
+# Active-set (solveActiveSet) bug report from other chat, re-measured on this tree (kit 0.16.5, runtime sha8 78c54df5)
+# 14/12/2026. Reported: BE ports (sc>0, vdc~0.6 V) fall through to the BC-forward test `vdc+d > 0.3` in solveActiveSet
+# (template lines 1089, 1212) -> always flagged hot. Read in code: CONFIRMED (fast path guards it with `if (sc > 0) ... else if`).
+# Their numbers (-40..-60 % CPU, test 41.9 % -> 0 %) were measured on tree d6085a1 / runtime b5580878 with nv=14 (not in this repo).
+# This tree: Mp573Line LINE30 has NV=8 (3 BJT blocks + 2 saturable cores).
+#
+# test_active_set_engages (LINE30 1 kHz +20 dBu, full-Newton fraction, limit 5 %):
+#   0.16.5 as shipped : 80.91 %  rc 1
+#   B1+B2+B4 patch    : 72.97 %  rc 1    (na = 6 of nv = 8 at that level: cores x2 + Q6 + one more BJT; 2*na > nv -> full Newton)
+# Why: with nv=8 the two cores + Q6 already make na>nv/2 at +20 dBu, so the reduced system cannot be smaller.
+#
+# CPU, MP573 line alone, mono 96 kHz, % of 1 core, min of 5 alternating runs, g++ -O3 -march=native
+# (A = 0.16.5, B12 = sc==0 fix + eval(only) with na>=nv, B4 = B12 + 2*na>nv -> full Newton)
+sin1k -30 dBFS: A=1.653  B12=1.682  B4=1.697
+sin1k -12 dBFS: A=5.661  B12=4.244  B4=4.334   (B4 -23 %)
+sin1k  -9 dBFS: A=9.866  B12=8.928  B4=8.453   (-14 %)
+sin1k  -6 dBFS: A=11.182 B12=11.798 B4=10.532  (-6 %)
+sin1k  -3 dBFS: A=12.616 B12=14.384 B4=12.147  (-4 %)
+sin1k   0 dBFS: A=19.984 B12=30.089 B4=19.666  (-2 %; B12 +51 % worse)
+sin100 -3 dBFS: A=9.52   B12=10.939 B4=9.816   (+3 %)
+prog 0 / +12 / +20 dB: A=2.262/10.935/23.254  B4=2.293/10.322/22.284  (+1 / -6 / -4 %)
+#
+# Exactness B4 vs A (null RMS dB / max |diff| V): -30: bit-identical; -12: -91.7/8.4e-4; -9: -87.3/1.6e-3; -6: -91.4/1.7e-3;
+#   -3: -94.7/1.6e-3; 0: -95.9/2.7e-3; sin100 -3: -103.5/2.2e-3; sin10k -6: -87.9/2.4e-3; prog 0/12/20: -111.3/-87.4/-78.3 (max 7.1e-2 V).
+#   The 0.16.5 CPU change was <=2.3e-9 V (same solution); B4 is NOT the same solution (active set holds inactive ports at the DC tangent).
+# DECISION: not applied (runtime/template unchanged, sha8 78c54df5). Gain on this product is 0..23 % only in the -12..-6 dBFS region,
+#   4-6 % on kick/program, in exchange for a -78..-96 dB approximation on a path never exercised before and an evidence-stale
+#   re-run for every gear. Bug is real; revisit only for a gear with large nv (>= ~14) where na << nv.
