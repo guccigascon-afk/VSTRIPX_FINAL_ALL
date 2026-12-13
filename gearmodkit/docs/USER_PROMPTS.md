@@ -55,3 +55,5 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 14/12/2026: "Tìm mọi cách vượt chặn 403 groupdiy, sao chỉ tìm mỗi ts500 mà đã bảo không có hardware rồi, đọc lại user prompt, agents.md cũ các thứ" → groupdiy mở được bằng Claude in Chrome; thread 33492 (555 post) chỉ quảng cáo, không có số đo; STS 38353 / quad TS500 40941 đã tải, chưa có số THD. Lỗi #108.
 - 14/12/2026 10:28 NZ: "không có máy thật, đây là lần thứ bao nhiêu nói rồi ? … agent cũ tìm ra dc bench ts500 đó, bạn có tìm logic tương tự sang các unit khác được không, có làm hết cỡ được không" → áp bench-logic sang MP573 (anchor DC 12/12 + AC) và MU524 (T1 ratio); bàn giao `docs/HET_CO_HANDOFF_20261214.md`.
 - 14/12/2026 10:44 NZ: "kiểm chat, nguồn, đường đi, hướng đào, hướng làm, hướng 'hết cỡ' cho V Doan hài lòng để agent sau làm. Người dùng đã nhắc không có hardware, hết cỡ" → `docs/HET_CO_HANDOFF_20261214.md` + dòng H1 trong STATE.
+
+- 2026-12-14: "cho vào hand off chả có gì chờ tôi cả, goal chỉ có một, vẫn hỏi đi hỏi lại" -> Thang giao toàn quyền kỹ thuật, không việc nào chờ duyệt, không hỏi lại (T2 TS500 giao agent kế tiếp sửa).

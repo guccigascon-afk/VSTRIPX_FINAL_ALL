@@ -7,7 +7,7 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 - **KHÔNG có máy thật.** Không bao giờ đề nghị "đo máy thật". Dữ liệu "máy thật" chỉ là: bench của builder/staff trên forum, tài liệu hãng, capture MU524 của chính Thang.
 - **"Hết cỡ" = tự đào hết nguồn có thể, tự so với netlist, báo số.** Không kết bằng danh sách "chưa làm / chưa đọc / mới chỉ…". Việc chưa làm được phải nói rõ vì sao (tool/nguồn chặn) và đã thử gì.
 - Không hỏi lại khi đã có hướng: quyết và làm. Không liệt kê option. Không "xong/khớp" thiếu lệnh + số. "Chắc chưa?" = chạy lại lệnh.
-- Không đổi baseline DSP khi chưa duyệt. Không PR mới, không merge (PR #2 giữ OPEN). Không commit `*/evidence/telemetry.jsonl`. Agent không ký ACCEPT.
+- Thang đã giao toàn quyền kỹ thuật (14/12): KHÔNG có việc nào chờ Thang, không hỏi lại. Mục tiêu duy nhất: mô hình khớp phần cứng thật tới mức dữ liệu công khai cho phép. Đổi baseline được phép khi có evidence máy/schematic + số trước/sau (log vào DECISIONS). Không PR mới, không merge (PR #2 giữ OPEN). Không commit `*/evidence/telemetry.jsonl`. Agent không ký ACCEPT.
 - Không tắt TLS, không giả danh/vượt chặn. groupdiy 403 từ shell: dùng Claude in Chrome (Chrome thật của Thang).
 - Trước khi viết "không có dữ liệu": kiểm kê mục 2 (lỗi #108).
 
@@ -49,8 +49,8 @@ Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT
 6b. **Hàng đợi 219 post staff** `refs/soundskulptor/QUEUE_staff_numeric_posts.tsv`: đọc từng post, trích số vào FACTS, đặt cột status. Mẫu đã thấy trong MP573: DCR vào/ra XLR (48 Ω / 42 Ω), DCR cuộn T2, LED đỏ ≈ +24 dBu (3 dB dưới clip), điểm J/K, TP2 = −9 V so 0V.
 7. **Nghe/ABX, 4b**: việc của người. Agent chỉ chuẩn bị `abx make`.
 
-## 5. Phát hiện mở (không đổi baseline khi chưa duyệt)
-- **TS500 T2 ratio (tìm ra 14/12, chờ Thang duyệt sửa):** schematic = sơ cấp song song, thứ cấp nối tiếp (đúng dây), nhưng netlist `T2 XFMR 1:2` làm bộ giải hiểu theo từng cuộn, tổng 1:4 (XLR/TP7 = 3,62; phần cứng 1,88). Với 1:1 chẩn đoán, 6 ô bảng hãng t83 lệch ≤1,0 dB (trước +4,9…+6,5 dB). Evidence `VDLTS500_0_1_6/tests/probe_t2_ratio_20261214.{py,txt}`, DECISIONS (Trả lại từ DSP). Chưa đổi netlist/baseline; sửa cần duyệt + lock + sinh lại DK/DSP + 4b. `T2_LM` = 10 H là placeholder.
+## 5. Phát hiện mở
+- **TS500 T2 ratio (tìm ra 14/12; VIỆC ĐẦU TIÊN CỦA BẠN, đã được giao quyền sửa):** schematic = sơ cấp song song, thứ cấp nối tiếp (đúng dây), nhưng netlist `T2 XFMR 1:2` làm bộ giải hiểu theo từng cuộn, tổng 1:4 (XLR/TP7 = 3,62; phần cứng 1,88). Với 1:1 chẩn đoán, 6 ô bảng hãng t83 lệch ≤1,0 dB (trước +4,9…+6,5 dB). Evidence `VDLTS500_0_1_6/tests/probe_t2_ratio_20261214.{py,txt}`, DECISIONS (Trả lại từ DSP). Chưa đổi netlist. Làm: sửa ratio 1:1 mỗi cuộn, `lock`, sinh lại DK/DSP, 4b, ghi số trước/sau (XLR −6 dB, méo tầng ra giảm: `tests/probe_t2_thd_20261214.txt`), kiểm lại các mục SỬA của 4b có đổi không. `T2_LM` = 10 H là placeholder.
 
 - T2 THD (14/12): `VDLTS500_0_1_6/tests/probe_t2_thd_20261214.txt` — T2 khóa (1:4 hiệu dụng) làm TP7 nén 1,75 dB ở −10 dBu và 4,6 dB ở 0 dBu, H2 −15,8 dBc ở −10 dBu (1:1: −88,4). Không chỉ lệch mức: ảnh hưởng méo. Chưa kiểm liên hệ với danh sách SỬA của 4b. Quyết sửa: Thang (chưa trả lời sau số này).
 - TS500 4b SỬA: Hi 0 dBu H3/H5, Mid 15 kHz alias, Lo H3 3 dBu (trong DECISIONS).
@@ -86,7 +86,7 @@ Dữ liệu đã có, chưa so với netlist:
 - [ ] MP573: DCR T2 (vàng-cam 7,6; đỏ-nâu 6,4; xanh-lục 21; tím-đen 21 Ω, SS086..) và DCR XLR vào 48 Ω / ra 42 Ω vs `T2_DCR`/`T1_DCR` trong `MP573_R2.net`. Chạy `gmk spice op` hoặc đọc giá trị trong netlist.
 - [ ] MP573: LED đỏ ≈ +24 dBu, clip ≈ +27 dBu vs `dk thd`/ngưỡng clip của model.
 - [ ] MP573: thêm cấu hình gain/Z/pad khác vào `targets.tsv` (hiện chỉ MIC40, trim min); TP1=`A1_OUT` và dây vàng=`A2_OUT` chưa xác minh từng linh kiện; chữ C→`VPM` là ứng viên.
-- [ ] TS500: DCR TP7-0V 5,2 Ω và hot-cold 23 Ω (SS099) vs T2 DCR trong netlist; `T2_LM` 10 H placeholder; sau khi Thang duyệt: sửa T2 ratio (mục 5), lock, sinh lại DK/DSP, 4b. Kiểm cùng lỗi 'ratio mỗi cuộn vs tổng' cho biến áp nhiều cuộn khác: MP573 T1 (1:2) và T2 (1:1.7), MU524 T1/T2, mọi netlist mới.
+- [ ] TS500: DCR TP7-0V 5,2 Ω và hot-cold 23 Ω (SS099) vs T2 DCR trong netlist; `T2_LM` 10 H placeholder; sửa T2 ratio (mục 5, làm đầu tiên), lock, sinh lại DK/DSP, 4b. Kiểm cùng lỗi 'ratio mỗi cuộn vs tổng' cho biến áp nhiều cuộn khác: MP573 T1 (1:2) và T2 (1:1.7), MU524 T1/T2, mọi netlist mới.
 - [ ] MU524: bảng 13 điểm SS100 (t347 m1907), SS072 GR, SS045 TP3 — cần lớp so sánh với `CompModel.h` (mô hình hành vi), cân nhắc giá trị; T1 ratio −1,6 dB chưa xác minh.
 - [ ] LA502/LA502T/CP4500/CP554/CP5176...: số trong FACTS chưa có netlist, chỉ dựng khi Thang nêu tên unit làm donor.
 Dữ liệu chưa đọc:
