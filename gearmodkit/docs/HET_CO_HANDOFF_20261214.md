@@ -1,6 +1,6 @@
 # HẾT CỠ — bàn giao cho agent sau (14/12/2026)
 
-Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT_HET_CO.md`. Trạng thái 14/12: **CHƯA hết cỡ**: 188 post staff có số còn TODO (31 đã DONE, 92 SKIMMED cần đọc lại đủ) (`refs/soundskulptor/QUEUE_staff_numeric_posts.tsv`), 20/22 unit chưa anchored (`COVERAGE.tsv`).
+Vào bằng `START_HERE.md` (gốc repo); prompt giao việc: `docs/PROMPT_AGENT_HET_CO.md`. Trạng thái 14/12: **CHƯA hết cỡ**: QUEUE: 31 DONE, 92 SKIMMED (mới đọc 330-520 ký tự đầu, phải đọc lại đủ), 96 TODO (`refs/soundskulptor/QUEUE_staff_numeric_posts.tsv`), 20/22 unit chưa anchored (`COVERAGE.tsv`).
 Đọc cùng: `STATE.md`, `kit/AGENTS.md`, `docs/AUDIT_BRIEF.md`, `docs/AGENT_ERRORS.md` (#107, #108), `docs/USER_PROMPTS.md`.
 
 ## 0. Ràng buộc từ Thang (không bàn lại)
