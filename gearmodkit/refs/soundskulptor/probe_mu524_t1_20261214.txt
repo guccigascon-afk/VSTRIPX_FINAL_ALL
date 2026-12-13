@@ -5,3 +5,11 @@ unit  pins(2-5)/pins(7-10) = 0.27/0.65 = 0.4154 = -7.63 dB  (2 digits: 0.27 +-0.
 model ideal 2:1 = 0.500 = -6.02 dB
 diff  -1.6 dB (unit lower) -> effective ratio 2.41:1 if the secondary is read with a DMM (loaded only by R5 10k || C4 1n5 || C-grid): winding loss/leakage can not explain 1.6 dB at 10k load on a UTM2545 -> T1 ratio is probably not 2:1, or the meter/pin reading differs. UNVERIFIED (one post, one unit).
 TP3/pins(7-10) = 1.8/0.65 = +8.8 dB (+-20 % on TP3 -> +-1.6 dB): includes vari-mu gain at the operating GR; tubes open in gmk ac -> not comparable without the DK/tube model. Not anchored.
+
+# Addendum 14/12/2026 (setup guide mu524-setup-guide-01 step 6: source 1.0 VAC 1 kHz at input; staff posts t352 m1950, t7362 m10698, t7385 m10829, t7406 m10967)
+# (a) DC input resistance XLR 2-3, IN pot max (staff 4.6 k): R1+R2 + (P1 10k || T1 pri DCR 194 ohm [t7385 m10829: pin7-pin10 194]) = 4590 ohm
+# (b) 1 kHz level at T1 pins 7-10 for 1.0 VAC in (staff 0.65 VAC): divider R1+R2 vs P1 10k || reflected R5 (10k across secondary, ratio n:1 -> n^2*10k); grid load infinite, C4 1n5 ignored (reflected 1n5/n^2 = reactance >50k at 1 kHz)
+#     n=2.0: Rp=8000 ohm -> V(7-10)=0.645 VAC
+#     n=2.41: Rp=8531 ohm -> V(7-10)=0.660 VAC
+#     n=3.0: Rp=9000 ohm -> V(7-10)=0.672 VAC
+# unit 0.65: pot P1 is +-20 % (staff t509 m3108), so the primary-side level does NOT discriminate n (n=2.41 with P1 = 8k..12k spans 0.615..0.67). Only the secondary/primary ratio 0.27/0.65 = -7.63 dB points to n ~ 2.4 (ideal 2:1 = -6.02 dB). Result: (a) PASS, R1/R2 2k2 and T1 DCR 194 ohm consistent with staff 4.6 k; (b) level at pins 7-10 consistent with the netlist for n = 2..2.4; T1 ratio gap stays UNVERIFIED (one unit, ideal-XFMR arithmetic, leakage/Lm ignored).
