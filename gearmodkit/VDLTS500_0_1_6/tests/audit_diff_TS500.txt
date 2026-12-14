@@ -1,5 +1,5 @@
 # cmd (cwd VDLTS500_0_1_6/, 14/12, kit 0.16.6, netlist r4, Z2V4 card models.lib e906ae4e): python3 -I ../kit/tools/gmk.py audit-diff netlist/TS500.net --board MAIN --models spice/models.lib --map sync_map.tsv --set SW2a=HI,SW2b=HI,U6=1001,U7=1100,U8=1100 --gnd 0V,GND --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --levels -10,0 --load OUT_HOT,OUT_COLD=10k
-# netlist netlist/TS500.net sha256 0cf0dfe4
+# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=bfe2355c source/ModelData.h=a697e4a4 source/PluginProcessor.cpp=c5f2fd1a source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=8f3713d1 source/Transport.h=00d29d2a source/Ts500Circuit.h=032fcc56 spice/models.lib=e906ae4e
 === LAYER 1A: DC OP (dk vs ngspice, tol 1.0 mV) ===
 Node                   DK (V)  ngspice (V)   Delta (mV)
 B                    0.000000     0.000005      -0.0051

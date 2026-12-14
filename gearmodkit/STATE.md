@@ -108,3 +108,4 @@ L51 ĐÃ LÀM 07/12 15:5x: TS500 `sources audit` PASS 13 dòng (topic 304/134/83
 Mục 3–3d (số đo 07/12) và nhật ký phiên bản/phiên cũ: `docs/archive/STATE_history_until_20261214.md`. Trạng thái hiện hành chỉ ở file này.
 
 - 14/12 (kit 0.16.6): `gmk check` PASS; TS500 `check --release` FAIL (Mid H3); `gmk selftest` FAIL 3 mục vì cùng nguyên nhân.
+- 14/12 19h: `kHd1CoreFit=false`; 4b 1 kHz mọi mode sạch méo; `check --release` còn FAIL vì CPU 192k 27 % > 25 % trên VM hiện tại (VM trước 20,5 %). Còn mở: alias 15 kHz, null Hi 6 dBu.

@@ -75,7 +75,9 @@ inline constexpr double kInputDcHz=1.0;   // unused since 0.1.6 (T1 magnetising 
 inline constexpr double kCoreRayleigh=0.0;
 inline constexpr double kHeadC=0.5099;
 inline constexpr double kCoreSatH=2.725;
-inline constexpr bool kHd1CoreFit=true;
+// 14/12/2026: OFF. With the BZX55C2V4 Z2V4 card the hardware SAT rows match without it (bench_jpk off: Mid/Lo -1.74 hw -1.94,
+// Hi/Lo -2.43 hw -2.50), and its tanh added Mid H3 7 dB above the netlist Oracle. No hardware THD data exists to support it.
+inline constexpr bool kHd1CoreFit=false;
 inline constexpr int kCoreBins=16;
 inline constexpr double kCoreRangeLo=0.008,kCoreRangeHi=1.25;
 }}

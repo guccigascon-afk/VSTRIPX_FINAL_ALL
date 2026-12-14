@@ -108,13 +108,17 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - **Card D1/D2 `Z2V4` đổi (models.lib, netlist không đổi)**: cũ = 1N5221B (2,4 V ở 20 mA, BV 2,2) → Oracle SAT Hi/Lo −3,34 dB, ngoài cả 5 máy (−2,18…−2,80). Mới = BZX55C2V4 (2,4 V ở 5 mA; đạt đủ giới hạn datasheet, BOM chỉ ghi "zener 2.4V") → −2,39 dB (máy −2,50; sản phẩm −2,38). Mid/Lo −1,93 → −1,73 (máy −1,94): xấu đi 0,20 dB, trong tol 0,5. `tests/zener_sat_20261214.txt` (`tests/probe_zener_sat.py`). Trị đường cong giữa các điểm datasheet = hiệu chỉnh theo máy (cùng hằng sản phẩm), UNVERIFIED. Sản phẩm C++ không đổi.
 - 4b mọi mode 0/3/6 dBu `tests/diag_4b_modes_zener_20261214.txt` (so card cũ `tests/diag_4b_modes_r4_20261214.txt`): Hi: hết SỬA méo, lệch H3 9,3 → 3,3 dB. Mid: H2 lệch 8 → 1,5 dB, H4 11 → 2,5 dB; **H3 nay SỬA** (sản phẩm cao hơn 6–7 dB; 0 dBu −72,8/−65,5). Lo: không đổi (H3 3/6 dBu SỬA, không qua zener; chưa rõ nguyên nhân). 15 kHz alias −67,4 dBc không đổi. Đổi card 1N914 sang trị của sản phẩm: H3 Mid đổi ≤1,3 dB, không phải nguyên nhân.
 - Oracle: `tests/verify_cpp_TS500.txt` null −209,43 dB, ngspice gain lệch 0,0006 dB; `tests/audit_diff_TS500.txt` (solver max 0,020 dB, chạy `--per 60`: mặc định 15 chu kỳ ngắn hơn τ 47 ms nên FAIL giả 1,11 dB). Anchor: `tests/anchor_main_r5.txt` PASS fit 2 + holdout 3. CPU: `tests/cpu_TS500_0_1_6.txt`.
-- V/FS ngõ ra 27,61 (trước r4: 51,9; không nằm trong plugin). `tests/audit4b_TS500_mode1_r7_zener.txt` (Mid 1 kHz): gain +0,002/+0,003/−0,004 dB, pha 0,48°; −20/−10 dBu BỎ QUA; 0 dBu còn một SỬA: H3 Oracle −72,8 / sản phẩm −65,5 dBc (r6: H4). CHỜ Thang ký ACCEPT (agent không ký).
+- V/FS ngõ ra 27,61 (trước r4: 51,9; không nằm trong plugin). audit-4b r7 (lưu `tests/superseded/`, trước khi tắt lớp fit; Mid 1 kHz): gain +0,002/+0,003/−0,004 dB, pha 0,48°; −20/−10 dBu BỎ QUA; 0 dBu còn một SỬA: H3 Oracle −72,8 / sản phẩm −65,5 dBc (r6: H4). CHỜ Thang ký ACCEPT (agent không ký).
 - Negative control `tests/negctrl_4b_TS500.txt`: V/FS 51,9 → gain +5,49 dB SỬA.
 - Hàng 2026-12-14 'T2 NGUYÊN NHÂN' ở mục Trả lại từ DSP: ĐÃ XỬ LÝ bằng r4. `tests/probe_t2_*`, `probe_sweep_*` đọc fixture r3 (trạng thái trước sửa).
 
+- **14/12 · `kHd1CoreFit` true → false** (đổi âm có chủ đích). Gốc của Mid H3: tanh target-fit không có trong netlist. `bench_jpk` tắt lớp: PASS, Mid/Lo −1,71 → −1,74 (máy −1,94), Hi/Lo −2,38 → −2,43 (máy −2,50), TP3/TP2 1 kHz −6,94 → −6,84 (máy −6,94, tol 0,5), tilt Christoph +0,05 → 0,00 (máy +0,29). Không có số đo THD máy thật để giữ lớp. Giả thuyết DC trên C6: đã thử, H3 không đổi, loại.
+  `tests/audit4b_TS500_mode1_r8_nofit.txt` (Mid 1 kHz −20/−10/0 dBu: BỎ QUA; 0 dBu H3 −72,8/−72,7), `tests/negctrl_4b_TS500.txt`.
+  Còn mở: Mid 15 kHz alias −67,4 dBc (ngưỡng −80); Hi 6 dBu null −41,1 dB (ngưỡng −60). Chi tiết: `tests/diag_4b_nofit_*.txt`.
+
 ## Thứ tự block còn lại
 
-1. ~~Nghe thử A/B → chốt lớp target-fit HD1~~ **CHỐT 2026-12-01: `kHd1CoreFit=true` (bật).** Lý do: goal = giống máy thật; lớp fit theo số đo máy thật, tắt thì SAT Mid/Lo, Hi/Lo lệch khỏi dữ liệu. Không cần tai để quyết. Việc còn lại của người dùng: nghe kiểm, báo nếu nghe ra lỗi (chỉ khi đó mới đổi).
+1. ~~Nghe thử A/B → chốt lớp target-fit HD1~~ **CHỐT 2026-12-01: `kHd1CoreFit=true` (bật).** Lý do: goal = giống máy thật; lớp fit theo số đo máy thật, tắt thì SAT Mid/Lo, Hi/Lo lệch khỏi dữ liệu. Không cần tai để quyết. Việc còn lại của người dùng: nghe kiểm, báo nếu nghe ra lỗi (chỉ khi đó mới đổi). **THAY 14/12: `kHd1CoreFit=false`** (lý do 01/12 không còn: với card BZX55C2V4, tắt lớp fit vẫn khớp SAT; xem block r4).
 2. 4b CPU: tanh, HeadError (8 nhánh R-L/R-C), class A.
 3. T1/T2 — bị chặn bởi gap part.
 
@@ -162,4 +166,4 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 | `1N4004` | D6, D7 (MAIN, kẹp nguồn `0V→V+`, `V-→0V`) | UNVERIFIED (`ds_onsemi_1n4001`) | Ngoài đường tín hiệu (phân cực ngược ±15 V); `ear` khi đổi `IS` `5,2e-9→1e-6`: `=> BỎ QUA` (lệch 0,000 dB) | Ngoài đường âm |
 | `GRN`, `RED`, `YEL` | LED1–LED10 (METER) | PROXY (`ts500_bom_led`) | Ngoài đường tín hiệu (board `METER`), `check --release` cho phép | Ngoài đường âm |
 
-- 14/12 (kit 0.16.6): `check --release` FAIL 2 dòng; "numeric H3 diff 7.30 dB > 6.0 dB" là chặn cứng, `ACCEPT` chỉ gỡ dòng verdict, không gỡ dòng này. TS500 chưa release được; điều tra Mid H3 tạm dừng theo yêu cầu (16:47).
+- 14/12 (kit 0.16.6): (trước khi tắt lớp fit) `check --release` FAIL 2 dòng; "numeric H3 diff 7.30 dB > 6.0 dB" là chặn cứng, `ACCEPT` chỉ gỡ dòng verdict, không gỡ dòng này. TS500 chưa release được; điều tra Mid H3 tạm dừng theo yêu cầu (16:47).
