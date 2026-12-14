@@ -85,20 +85,20 @@ Regex THD/harmonic/dBc/FFT/REW + số trong post không phải JPK: 33 post, 14 
 
 ## 11. CHƯA LÀM — danh sách đầy đủ (14/12/2026, tick khi xong kèm lệnh + số)
 Dữ liệu đã có, chưa so với netlist:
-- [ ] MP573: DCR T2 (vàng-cam 7,6; đỏ-nâu 6,4; xanh-lục 21; tím-đen 21 Ω, SS086..) và DCR XLR vào 48 Ω / ra 42 Ω vs `T2_DCR`/`T1_DCR` trong `MP573_R2.net`. Chạy `gmk spice op` hoặc đọc giá trị trong netlist.
-- [ ] MP573: LED đỏ ≈ +24 dBu, clip ≈ +27 dBu vs `dk thd`/ngưỡng clip của model.
+- [x] MP573 DCR: T2 7,6|6,4 / 21 Ω vs sync_map 8/21; XLR 48 / 42 Ω = 24+24 / 21+21 → khớp (FACTS SS087, SS088).
+- [x] MP573 clip: model LINE30 1 kHz H3 −83 dBc ở +27,7, −35 dBc ở +28,7 dBu vs máy "≈ +27" (`mp573_gate/reports/clip_LINE30_1k_20261214.txt`); không sửa (điều kiện máy không nêu). LED không mô hình.
 - [ ] MP573: thêm cấu hình gain/Z/pad khác vào `targets.tsv` (hiện chỉ MIC40, trim min); TP1=`A1_OUT` và dây vàng=`A2_OUT` chưa xác minh từng linh kiện; chữ C→`VPM` là ứng viên.
-- [ ] TS500: DCR TP7-0V 5,2 Ω và hot-cold 23 Ω (SS099) vs T2 DCR trong netlist; `T2_LM` 10 H placeholder; sửa T2 ratio (mục 5, làm đầu tiên), lock, sinh lại DK/DSP, 4b. Kiểm cùng lỗi 'ratio mỗi cuộn vs tổng' cho biến áp nhiều cuộn khác: MP573 T1 (1:2) và T2 (1:1.7), MU524 T1/T2, mọi netlist mới.
+- [x] TS500: DCR 5,2/23 Ω = sync_map 10,4‖10,4 / 11,5+11,5; T2 ratio sửa (netlist r4); MP573 T1/T2 đúng tỉ số mỗi cuộn; MU524 T1 2:1 chưa rõ per-winding, T2 UNVERIFIED (model MU524 là hành vi, không dùng tỉ số này).
 - [ ] MU524: bảng 13 điểm SS100 (t347 m1907), SS072 GR, SS045 TP3 — cần lớp so sánh với `CompModel.h` (mô hình hành vi), cân nhắc giá trị; T1 ratio −1,6 dB chưa xác minh.
 - [ ] LA502/LA502T/CP4500/CP554/CP5176...: số trong FACTS chưa có netlist, chỉ dựng khi Thang nêu tên unit làm donor.
 Dữ liệu chưa đọc:
 - [ ] QUEUE: 28 SKIMMED + 89 TODO (CP4500 28, CP5176 14, CP554 12, MP566 14, EQP501 10, AB528 9, MC624 7, EQ573 6, MP512 5…); post staff có <2 token số và post người dùng (Dolbah, PACO, egelmett…) ngoài 33 post đã quét.
 - [ ] Ảnh imgur/attachment trong post (mục 4.3b), ảnh EQ573/EQ573-II 404 khi khách, `attach=14` t85 404.
-- [ ] groupdiy 38353 (còn lại), 40941 (còn lại), 40529 MP573, 53081 CP5176, 72027: đọc đủ + ảnh, qua Chrome.
+- [x] groupdiy 38353, 40941, 40529, 53081 đọc qua Chrome 14/12 (lọc bài có số + danh sách ảnh: ảnh build), 72027 (tape thật, không phải kit): không có số đo THD/level của máy SS.
 - [ ] Ngoài SS/groupdiy: gearspace, reddit, YouTube/Facebook mô tả bản build, diyaudio, forum tiếng khác; thử cả tên sản phẩm + "THD", "harmonics", "scope".
 - [ ] TrueGrit (`TrueGrit_R4_S5_fixed.zip` chỉ ở Project): chưa mở, chưa có số bench.
 Kiểm thử/kit (việc của agent, không đổi tool thì không cần bump):
 - [ ] `gmk selftest` không chạy trong phiên 14/12 (không sửa tool); chạy khi sửa tool.
 - [ ] `vstripx_src` không có Gate (`gmk check` FAIL "no netlist" là đúng như thiết kế).
-- [ ] TS500 4b SỬA: Hi 0 dBu H3/H5, Mid 15 kHz alias, Lo H3 3 dBu.
+- [ ] TS500 4b SỬA: Hi 0 dBu H3/H5, Mid 15 kHz alias, Lo H3 3 dBu. Lo 3 dBu: đổi `kRailKnee` 0,9→0,98 (bản tạm) không đổi H3 (−61,1 dBc) → KHÔNG do đầu gối rail; chưa xác định nguyên nhân.
 Việc của người (agent KHÔNG làm): ABX/nghe; build Windows/macOS/CI; ký ACCEPT (`APPROVALS.tsv`); quyết định merge PR #2 (hiện: không merge, chờ người khác kiểm).
