@@ -1,0 +1,29 @@
+# 15/12: strip old (1e253cf) vs synced, python3 nul.py (program 7 tones; -30 dBFS sines); CPU bench 48000 5 alternating
+48000 program -18: null   -53.1 dB rel, level +0.014 dB
+48000 program -6: null   -34.8 dB rel, level +0.135 dB
+48000 program +0: null   -30.0 dB rel, level +0.244 dB
+  FR    20 Hz new-old +0.001 dB
+  FR   100 Hz new-old +0.001 dB
+  FR  1000 Hz new-old +0.002 dB
+  FR  5000 Hz new-old +0.014 dB
+  FR 10000 Hz new-old +0.038 dB
+  FR 15000 Hz new-old +0.045 dB
+  FR 20000 Hz new-old -0.005 dB
+  oldb: TS500 engaged-vs-bypass delay -0.359 host samples
+  new: TS500 engaged-vs-bypass delay -0.359 host samples
+96000 program -18: null   -57.0 dB rel, level +0.010 dB
+96000 program -6: null   -37.8 dB rel, level +0.095 dB
+96000 program +0: null   -34.0 dB rel, level +0.155 dB
+  FR    20 Hz new-old +0.001 dB
+  FR   100 Hz new-old +0.001 dB
+  FR  1000 Hz new-old +0.001 dB
+  FR  5000 Hz new-old +0.006 dB
+  FR 10000 Hz new-old +0.017 dB
+  FR 15000 Hz new-old +0.030 dB
+  FR 20000 Hz new-old +0.042 dB
+  oldb: TS500 engaged-vs-bypass delay -0.709 host samples
+  new: TS500 engaged-vs-bypass delay -0.709 host samples
+old 17.739  new 16.978
+old 17.064  new 17.170
+old 17.445  new 17.179
+old 17.131  new 16.990

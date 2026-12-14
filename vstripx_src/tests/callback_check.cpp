@@ -1,5 +1,5 @@
 // JUCE wrapper checks (adapted from TGL 1.3.3): parameter set, defaults, state round trip, junk state, mono/stereo,
-// no heap in the callback, exact host bypass after 76 samples, generic editor construction (argument "editor").
+// no heap in the callback, exact host bypass after 77 samples, generic editor construction (argument "editor").
 #define VDL_RT_GUARD_ONLY
 #include "rt_guard.h"
 #include "PluginProcessor.h"
@@ -140,13 +140,13 @@ int main(int argc, char**) {
             std::printf("FAIL v2->v3 state migration mismatch\n");
             return 14;
         }
-        // Verify A/B toggle & Live/HQ PDC stability (76 -> 76) vs Zero-Latency (0) via deferred AsyncUpdater
+        // Verify A/B toggle & Live/HQ PDC stability (77 -> 77) vs Zero-Latency (0) via deferred AsyncUpdater
         parameter(mig, "quality")->setValueNotifyingHost(0.0f); // Live
         mig.flushPendingLatencyUpdate();
-        if (mig.getLatencySamples() != 76) return 15;
+        if (mig.getLatencySamples() != vtrc::kLatency) return 15;
         parameter(mig, "quality")->setValueNotifyingHost(0.5f); // HQ
         mig.flushPendingLatencyUpdate();
-        if (mig.getLatencySamples() != 76) return 16;
+        if (mig.getLatencySamples() != vtrc::kLatency) return 16;
         parameter(mig, "quality")->setValueNotifyingHost(1.0f); // Zero-Latency
         mig.flushPendingLatencyUpdate();
         if (mig.getLatencySamples() != 0) return 17;
@@ -167,7 +167,7 @@ int main(int argc, char**) {
         if (!scProc.setBusesLayout(scLay)) return 20;
         scProc.setNonRealtime(true);
         scProc.prepareToPlay(48000.0, 128);
-        if (scProc.getLatencySamples() != 76) return 21;
+        if (scProc.getLatencySamples() != vtrc::kLatency) return 21;
         juce::AudioBuffer<float> scBuf(4, 128);
         scBuf.clear();
         for (int i = 0; i < 128; ++i) scBuf.setSample(2, i, 0.5f * std::sin(0.1f * static_cast<float>(i)));

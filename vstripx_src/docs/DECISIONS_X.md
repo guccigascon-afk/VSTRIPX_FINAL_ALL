@@ -110,3 +110,11 @@ Cây: git `438bbb2^` (sau commit `2762cc3`), `mp573_dk.h` `dc8fd130`, `gmk_dk_ru
 
 ## 2026-12-12 · Quyết định: giữ thiết kế lai (user)
 LA502 GR theo tần số: hardware 10 / 5,5 / 2,5 dB ở 1 / 10 / 20 kHz (cực U5b ~7,2 kHz); strip phẳng ~12,5 dB (đo bằng tests/gr_freq.py). User quyết: GIỮ thiết kế lai (opto do sidechain MU524), KHÔNG thêm cực 7,2 kHz. Đây là sai lệch đã biết so với hardware, không phải lỗi chưa phát hiện; không claim 1:1 ở mục này.
+
+## 2026-12-15 · Đồng bộ TS500 donor (PDC 76 → 77)
+- CI đỏ từ 14/12 (`ab8a035`): donor TS500 đổi (tắt kHd1CoreFit, ADAA Mid) mà `source/ts500/` giữ bản cũ. Đã chép lại `RawBlocks.h`, `ModelData.h`; dry 4x 2 → 6 mẫu, dry 2x 14 → 16, Zero-Latency pad 0 (4 mẫu 1x, trước 2).
+- Trước/sau (`evidence/ts500_sync_null_20261215.txt`): FR -30 dBFS lệch ≤0,045 dB (20 Hz–20 kHz, 48/96k); null chương trình -53 / -35 / -30 dB rel ở -18 / -6 / 0 dBFS (mức ra +0,01 / +0,14 / +0,24 dB, do tắt core-fit); lệch pha TS500 bật/bypass không đổi; CPU 48k 17,1–17,7 % → 17,0–17,2 %.
+- Alias OUTPUT +12 19,1 kHz @48k: -49,2 → -79,5 dBc. Gate `alias-driver` thêm sàn -60 dBc (như `alias-strip`): driver cộng +2,9 dB ở -79,5 dBc, trước đây bị che bởi alias TS500.
+- Gates: ctest 3/3, `verify_x_sync_20261215.txt` RESULT PASS, `same_files` PASS.
+- Luật: đổi `gearmodkit/VDLTS500_0_1_6/source/` thì đồng bộ strip + chạy `verify_x` trong cùng commit.
+- TS500 donor còn X3/X4 FAIL (`gearmodkit/STATE.md`); strip thừa hưởng đến khi donor sửa xong.

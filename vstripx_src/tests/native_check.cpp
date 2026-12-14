@@ -1,6 +1,6 @@
 // V-STRIP X engine checks (from TGL 1.3.3 native_check, Magflux block removed: no Magflux in X).
 // Engine checks without JUCE: no heap use in process(), finite output under random automation of every parameter,
-// exact 76-sample bypass, mono/stereo, odd block sizes, 44.1-192 kHz, invalid input samples.
+// exact 77-sample bypass, mono/stereo, odd block sizes, 44.1-192 kHz, invalid input samples.
 #include "rt_guard.h"
 #include "Strip.h"
 #include <chrono>
@@ -69,7 +69,7 @@ int main() {
         }
         armed = false;
 
-        // (e1) Exact host bypass PDC = 76 samples across 44.1-192 kHz.
+        // (e1) Exact host bypass PDC = 77 samples across 44.1-192 kHz.
         e.prepare(rate);
         for (int i = 0; i < vtrc::parameterCount; ++i) p[i] = vtrc::kDefault[i];
         std::fill(l, l + 4099, 0.0f); std::fill(r, r + 4099, 0.0f);
@@ -83,7 +83,7 @@ int main() {
                 return 3;
             }
 
-        // (e2) Exact 76-sample PDC for all-5-bypassed and every individual block bypass combination.
+        // (e2) Exact 77-sample PDC for all-5-bypassed and every individual block bypass combination.
         const int combos[][5] = {
             {1, 1, 1, 1, 1},   // all-5-bypassed
             {1, 0, 0, 0, 0},   // byMp573
@@ -120,7 +120,7 @@ int main() {
                     if (std::abs(l[i]) > peakVal) { peakVal = std::abs(l[i]); peakIdx = i; }
                 }
                 // Active analog blocks (MP573/TS500/Driver) have ~10-15 us of minimum-phase analog group delay
-                // (scales linearly with fs: ~1 smp @48k, ~2 smp @96k, ~3 smp @192k); exact 76-sample linear-phase
+                // (scales linearly with fs: ~1 smp @48k, ~2 smp @96k, ~3 smp @192k); exact 77-sample linear-phase
                 // PDC is verified above on host bypass and all-5-bypassed (ci == 0).
                 const int maxAnalogDelay = std::max(1, static_cast<int>(std::ceil(rate * 20e-6)));
                 if (peakIdx < vtrc::kLatency || peakIdx > vtrc::kLatency + maxAnalogDelay) {
@@ -393,9 +393,9 @@ int main() {
             return 16;
         }
 
-        // Quality PDC policy: Live==76, HQ==76, Zero-Latency==0 (and exact 0-sample bypass delay in Zero-Latency)
-        if (vtrc::Engine::latencyForQuality(vtrc::qualityLive) != 76 ||
-            vtrc::Engine::latencyForQuality(vtrc::qualityHq) != 76 ||
+        // Quality PDC policy: Live==77, HQ==77, Zero-Latency==0 (and exact 0-sample bypass delay in Zero-Latency)
+        if (vtrc::Engine::latencyForQuality(vtrc::qualityLive) != vtrc::kLatency ||
+            vtrc::Engine::latencyForQuality(vtrc::qualityHq) != vtrc::kLatency ||
             vtrc::Engine::latencyForQuality(vtrc::qualityZeroLatency) != 0) {
             std::printf("FAIL quality PDC policy\n");
             return 17;
@@ -406,11 +406,11 @@ int main() {
         std::fill(l0, l0 + 256, 0.0f); std::fill(r0, r0 + 256, 0.0f);
         l0[0] = 1.0f; r0[0] = -0.5f;
         e0.process(ch0, 2, 256, p0, true);
-        if (l0[0] != 1.0f || r0[0] != -0.5f || l0[76] != 0.0f) {
+        if (l0[0] != 1.0f || r0[0] != -0.5f || l0[vtrc::kLatency] != 0.0f) {
             std::printf("FAIL Zero-Latency bypass is not exact 0-sample delay\n");
             return 18;
         }
-        std::printf("PASS Phase3: polNull=%.1f dB, mix50=%.3f dB, dualMono=%.1f/%.2f dB, extSC=%.1f/%.2f dB, PDC(76/76/0)\n",
+        std::printf("PASS Phase3: polNull=%.1f dB, mix50=%.3f dB, dualMono=%.1f/%.2f dB, extSC=%.1f/%.2f dB, PDC(77/77/0)\n",
                     polNullDb, mixDiffDb, grL, grR, mExtTrig.compressGr, mExtIgn.compressGr);
     }
 

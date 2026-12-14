@@ -1,7 +1,7 @@
 // V-STRIP X engine (plan v4.1 LOCK + Phase 3: Mix, Polarity, Stereo Link, Ext Sidechain, Quality Live/HQ/Zero-Latency):
 //   MP573 LINE30 (trim) -> LA502 opto -> MU524 vari-mu [side-chain filter] -> TS500 (POST) -> OUTPUT driver.
 // Kept byte-locked unchanged from donors: Transport.h, dynamics/*, io/*, ts500/*, mu524/*, preamp/Simd2.h.
-// PDC policy: Live and HQ both report exact 76 host samples (zero DAW PDC jump); Zero-Latency reports 0 samples.
+// PDC policy: Live and HQ both report exact 77 host samples (zero DAW PDC jump); Zero-Latency reports 0 samples.
 #pragma once
 #include "Params.h"
 #include "Transport.h"
@@ -17,7 +17,9 @@ namespace vtrc {
 inline constexpr double kDbuVolts = 0.7745966692414834;
 inline constexpr double kVfs = 1.4142135623730951 * kDbuVolts * 12.589254117941673;   // 13.794 V peak
 inline constexpr double kVuVolts = kDbuVolts * 1.5848931924611136;                    // +4 dBu rms
-inline constexpr int kLatency = vdl::kLatencySamples;                                  // 76 host samples (Live & HQ)
+// TS500 (donor, pad=2) = 6 samples at 4x, 4 more than before 15/12: one host sample on top of the FIR chain.
+inline constexpr int kTapeDelay4x = 6;
+inline constexpr int kLatency = vdl::kLatencySamples + 1;                              // 77 host samples (Live & HQ)
 inline constexpr double kTwoXFrom = 88200.0;
 inline constexpr double kOptoLineUp = 1.0525676060825209;   // TGL 1.3.3: 10^(0.445/20), LA502 insertion loss
 inline constexpr double kMp573LineUp = 0.400442; // -7.949 dB (MIC10: PREAMP VU 0.00 at 1.0)
@@ -47,7 +49,7 @@ struct Voice {
     vdl::Down2<2 * vdl::kBM + 2, vdl::kBM> downB{vdl::kBE};
     vdl::Down2<2 * vdl::kAM + 2, vdl::kAM> downA{vdl::kAE};
     vsx::Mp573Line preamp;
-    vsx::Mp573Line preamp1x;          // 1x host-rate MP573 for Live (PDC=76) & Zero-Latency (PDC=0), 0 alloc on switch
+    vsx::Mp573Line preamp1x;          // 1x host-rate MP573 for Live (PDC=77) & Zero-Latency (PDC=0), 0 alloc on switch
     vsx::ScFilter sc;
     vsx::ScFilter sc1x;               // 1x host-rate sidechain filter for Zero-Latency
     OutputDriver outputDriver;
@@ -64,8 +66,9 @@ struct Voice {
     bool pre1xIdle = false;
     bool tapeIdle = false;
     bool tape1xIdle = false;
-    double tapeD1 = 0, tapeD2 = 0;
-    std::array<double, 16> tape2xDelay{};
+    std::array<double, 8> tapeDry{};   // dry path of the TS500 bypass crossfade at 4x (kTapeDelay4x)
+    int tapeDryPos = 0;
+    std::array<double, 32> tape2xDelay{};
     int tape2xPos = 0;
     vsx::DynTargets settings;
     double outputGain = 1, inverseOutputGain = 1;
@@ -104,7 +107,9 @@ struct Voice {
         t.adaa[0] = {}; if (t.stage[0]) t.adaa[0].prime(*t.stage[0], 0.0, 0.0);
         t.adaa[2] = {}; if (t.stage[2]) t.adaa[2].prime(*t.stage[2], 0.0, 0.0);
         t.adaa[1] = {}; if (t.railBuf) t.adaa[1].prime(*t.railBuf, 0.0, 0.0);
-        t.fir = {};
+        t.aMid = {}; if (t.stage[1]) t.aMid.prime(*t.stage[1], 0.0, 0.0);
+        t.fir = {}; t.firMid = {};
+        t.loZ[0] = t.loZ[1] = t.hiZ[0] = t.hiZ[1] = 0; t.padZ[0] = t.padZ[1] = 0;
     }
 
     void prepare(double rate, const vdl::ts500::ClampBank& bank, double trimDb) {   // off the audio thread
@@ -125,7 +130,7 @@ struct Voice {
         dynamics1x.sidechain = &sideHook1x;
         dynamics1x.sidechainUser = this;
         tape.prepare(rate * 4, bank);
-        tape1x.prepare(rate, bank);
+        tape1x.prepare(rate, bank, 0);
         outputDriver.prepare(rate * 2);
         outputDriver1x.prepare(rate);
         driverLive = false;
@@ -137,7 +142,7 @@ struct Voice {
         pre1xIdle = false;
         tapeIdle = false;
         tape1xIdle = false;
-        tapeD1 = tapeD2 = 0;
+        tapeDry.fill(0); tapeDryPos = 0;
         tape2xDelay.fill(0);
         tape2xPos = 0;
         dryPos = 0;
@@ -165,7 +170,7 @@ struct Voice {
         pre1xIdle = false;
         tapeIdle = false;
         tape1xIdle = false;
-        tapeD1 = tapeD2 = 0;
+        tapeDry.fill(0); tapeDryPos = 0;
         tape2xDelay.fill(0);
         tape2xPos = 0;
     }
@@ -229,8 +234,8 @@ struct Voice {
         const double x = compOut * (1.0 + settings.optoIn * (kOptoLineUp - 1.0)) / kVfs;
         if (use4) return tapeAt(x);
         tape2xDelay[tape2xPos] = x;
-        const double dry2x = tape2xDelay[(tape2xPos - 14 + 16) & 15];
-        tape2xPos = (tape2xPos + 1) & 15;
+        const double dry2x = tape2xDelay[(tape2xPos - 16 + 32) & 31];
+        tape2xPos = (tape2xPos + 1) & 31;
 #ifdef VSX_ABLATE_TAPE
         (void)dry2x;
         float u0, u1;
@@ -244,7 +249,7 @@ struct Voice {
         if (tapeIdle) {
             upB.reset(); downB.reset();
             resetTape(tape);
-            tapeD1 = tapeD2 = 0;
+            tapeDry.fill(0); tapeDryPos = 0;
             tapeIdle = false;
         }
         float u0, u1;
@@ -260,8 +265,9 @@ struct Voice {
 #ifdef VSX_ABLATE_TAPE
         return x;
 #else
-        const double dryS = tapeD2;
-        tapeD2 = tapeD1; tapeD1 = x;
+        tapeDry[tapeDryPos] = x;
+        const double dryS = tapeDry[(tapeDryPos - kTapeDelay4x + 8) & 7];
+        tapeDryPos = (tapeDryPos + 1) & 7;
         if (wTape >= 1.0) {
             tapeIdle = true;
             return dryS;
@@ -333,7 +339,7 @@ struct Voice {
 #endif
     }
 
-    // Live mode runs MP573 at 1x host rate before upA (preserving exact 76-sample PDC).
+    // Live mode runs MP573 at 1x host rate before upA (preserving the Live/HQ PDC).
     void upsamplePreamp2x(float input, float (&inner)[4], bool livePre1x = false) noexcept {
         float a, b, pa, pb;
         if (use4 && !livePre1x) {
@@ -436,7 +442,7 @@ struct Engine {
     }
     void requestSnap() noexcept { first = true; }
 
-    // Live (0) and HQ (1) both report exact 76 samples PDC; Zero-Latency (2) reports 0 samples.
+    // Live (0) and HQ (1) both report exact 77 samples PDC; Zero-Latency (2) reports 0 samples.
     static int latencyForQuality(int qual) noexcept {
         return qual == qualityZeroLatency ? 0 : kLatency;
     }
