@@ -5,6 +5,7 @@
 
 ## Bước
 1. Dựng `netlist/<MÁY>_R1.net` đúng `.section <BOARD> 1` và pin.
+   - `XFMR a:b` là tỉ số **mỗi cuộn** (mỗi cặp `P*`/`S*` là một cuộn). Partslist thường ghi tỉ số **tổng**: thứ cấp 2 cuộn nối tiếp + sơ cấp song song, tổng 1:2 → khai `1:1`. Đối chiếu bằng `spice ac` một điểm trước/sau biến áp (lỗi TS500 T2 lọt mọi gate, tổng thành 1:4).
 2. Đối chiếu bằng `python3 -I <kit>/tools/extra/s1_check.py`:
    - `bom-diff <net> <BOM.csv> --board <B> [--allow REF:NET=BOM,..] [--ignore REF,..]`
    - `wire-diff <net> <groups.txt> --board <B> [--pins PINS.csv] [--modes MODES.tsv]`

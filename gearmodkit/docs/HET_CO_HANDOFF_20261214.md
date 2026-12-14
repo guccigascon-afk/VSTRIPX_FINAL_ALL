@@ -98,7 +98,7 @@ Dữ liệu chưa đọc:
 - [ ] Ngoài SS/groupdiy: gearspace, reddit, YouTube/Facebook mô tả bản build, diyaudio, forum tiếng khác; thử cả tên sản phẩm + "THD", "harmonics", "scope".
 - [ ] TrueGrit (`TrueGrit_R4_S5_fixed.zip` chỉ ở Project): chưa mở, chưa có số bench.
 Kiểm thử/kit (việc của agent, không đổi tool thì không cần bump):
-- [ ] `gmk selftest` không chạy trong phiên 14/12 (không sửa tool); chạy khi sửa tool.
+- [x] `gmk selftest` (kit 0.16.6, 14/12): FAIL, 3 mục, cả 3 do TS500 `check --release` chưa qua (H3 numeric 7,30 > 6 dB, chặn cứng, ACCEPT không gỡ): test 0.16.0, 0.13.8, test_audit_fixes F13. Bản 0a924db cũng FAIL 3 mục (0.16.0, 0.13.8, F2c; do anchor STALE).
 - [ ] `vstripx_src` không có Gate (`gmk check` FAIL "no netlist" là đúng như thiết kế).
 - [ ] TS500 4b SỬA còn lại (sau card BZX55C2V4, `tests/diag_4b_modes_zener_20261214.txt`): Mid H3 0/3/6 dBu (sản phẩm cao hơn 6–7 dB), Lo H3 3/6 dBu (không do đầu gối rail, không qua zener), alias 15 kHz −67,4 dBc. Chưa xác định nguyên nhân.
 Việc của người (agent KHÔNG làm): ABX/nghe; build Windows/macOS/CI; ký ACCEPT (`APPROVALS.tsv`); quyết định merge PR #2 (hiện: không merge, chờ người khác kiểm).

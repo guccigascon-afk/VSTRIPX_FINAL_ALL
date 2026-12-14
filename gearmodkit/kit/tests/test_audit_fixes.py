@@ -118,11 +118,11 @@ try:
 
     # F6 CPU: `% CPU` field was never read; Gate cpu_max_pct was not capped
     P = fresh(b)
-    edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: t.replace("5.01% CPU", "99.0% CPU", 1))
+    edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: re.sub(r"[0-9.]+% CPU", "99.0% CPU", t, count=1))
     must_fail("F6a 99% CPU", b, P, "--allow-accept")
     P = fresh(b)
     edit(P, "DECISIONS.md", lambda t: t.replace("- sources: sources/manifest.tsv", "- sources: sources/manifest.tsv\n- cpu_max_pct: 1e9", 1))
-    edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: t.replace("1043.6 ns/stereo_spl", "99999999 ns/stereo_spl", 1))
+    edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: re.sub(r"[0-9.]+ ns/stereo_spl", "99999999 ns/stereo_spl", t, count=1))
     must_fail("F6b cpu_max_pct 1e9 + 99999999 ns/spl", b, P, "--allow-accept")
 
     # F7 kit file not in MANIFEST (e.g. a shadowing glob.py)

@@ -43,7 +43,7 @@ def cmd_audit_diff(a):
     if not shutil.which('ngspice'):
         print('NOT RUN: ngspice not installed', file=sys.stderr)
         sys.exit(EXIT_TOOL_ERROR)
-    a = list(a)
+    a = list(a); argv0 = list(a); settle_given = '--per' in a or '--ana' in a
     opt = {'--board': None, '--models': None, '--map': '', '--set': '', '--close': '', '--gnd': '0V,GND',
            '--in': None, '--out': None, '--levels': '0', '--f': '1000', '--ppc': '512', '--per': '15',
            '--ana': '4', '--fr-f': '20:20000:24', '--load': ''}
@@ -114,6 +114,7 @@ def cmd_audit_diff(a):
         else:
             bad += 1
             print(f'\n=== LAYER 1B: FR FAILED TO RUN (ac_rc={r1.returncode}, sp_rc={r2.returncode}) ===')
+        thd_bad = False
         # 3. Nonlinear THD differential
         c_dk = os.path.join(td, 'dk_thd.csv'); c_st = os.path.join(td, 'sp_thd.csv')
         r3 = run_cmd([sys.executable, GMK, 'dk', 'thd', net, *common,
@@ -151,16 +152,21 @@ def cmd_audit_diff(a):
                 return abs(ra[2] - rb[2]), dh
             for q, (ra, rb) in enumerate(zip(dr, sr)):
                 if sm is not None and q < len(sm):
-                    dg, dh = cmpr(ra, sm[q]); f_ = dg > 0.05 or dh > 0.2; bad += f_
+                    dg, dh = cmpr(ra, sm[q]); f_ = dg > 0.05 or dh > 0.2; bad += f_; thd_bad = thd_bad or f_
                     print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {sm[q][2]:+9.3f} {dg:8.4f} {dh:8.3f}  solver' + ('  FAIL' if f_ else ''))
-                    dg2, dh2 = cmpr(ra, rb); f2 = dg2 > 0.05 or dh2 > 1.0; bad += f2
+                    dg2, dh2 = cmpr(ra, rb); f2 = dg2 > 0.05 or dh2 > 1.0; bad += f2; thd_bad = thd_bad or f2
                     print(f'{"":7s} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg2:8.4f} {dh2:8.3f}  model' + ('  FAIL' if f2 else '  (differs: op-amp macromodel / diode caps)' if (dg2 > 0.05 or dh2 > 0.2) else ''))
                 else:
-                    dg, dh = cmpr(ra, rb); f_ = dg > 0.05 or dh > 0.2; bad += f_
+                    dg, dh = cmpr(ra, rb); f_ = dg > 0.05 or dh > 0.2; bad += f_; thd_bad = thd_bad or f_
                     print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg:8.4f} {dh:8.3f}' + ('  FAIL' if f_ else ''))
         else:
             bad += 1
             print(f'\n=== LAYER 1C: THD FAILED TO RUN (dk_rc={r3.returncode}, sp_rc={r4.returncode}) ===')
+        # 0.16.6: 15 periods can end inside a coupling-cap/clamp transient (TS500 C6*R11 = 47 ms): THD FAIL 1.11 dB, 0.02 dB settled.
+        # A THD FAIL with default --per/--ana is re-judged once with 240 periods; a real solver mismatch still FAILs there.
+        if thd_bad and not settle_given:
+            print('\nTHD FAIL at --per 15: re-running settled (--per 240 --ana 10); the result below decides.', flush=True)
+            sys.exit(subprocess.run([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10']).returncode)
         sys.exit(1 if bad else 0)
     finally:
         shutil.rmtree(td, ignore_errors=True)
