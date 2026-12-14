@@ -25,7 +25,7 @@ struct Voice {
     RawBlock raw;float dry[128]{};int dp=0,lat=kLatencySamples;bool os2=false;
     void prepare(double sr,const ClampBank& bank) noexcept {
         os2=useOs2(sr);lat=latencySamplesFor(sr);
-        upA.reset();upB.reset();dnA.reset();dnB.reset();raw.prepare((os2?2:4)*sr,bank);dp=0;std::fill(dry,dry+128,0.0f);
+        upA.reset();upB.reset();dnA.reset();dnB.reset();raw.prepare((os2?2:4)*sr,bank,os2?0:2);dp=0;std::fill(dry,dry+128,0.0f);
     }
     float process(float x,float drive,const float* mw,const float* bw,const float* lw,float p2=1.0f) noexcept {
         float a,b,s[4];upA.process(x,a,b);

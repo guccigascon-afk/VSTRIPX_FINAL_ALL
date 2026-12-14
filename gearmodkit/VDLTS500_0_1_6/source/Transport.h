@@ -32,10 +32,10 @@ namespace vdl {
 
     // Latency in input samples: 2*M_A + M_B + 2. The "+2" is a 2-sample delay at the 4x
     // rate that makes the total group delay an exact integer.
-    inline constexpr int kLatencySamples = 2 * kAM + kBM + 2;   // = 76
+    inline constexpr int kLatencySamples = 2 * kAM + kBM + 3;   // = 77 (RawBlock: 4 + 2 pad samples at 4x)
     // Host rates >= 176.4 kHz run 2x only (internal >= 352.8 kHz, above the 4x rate used at 44.1/48 kHz).
-    // Filter delay 69 + 2 samples at 2x = 70 (tests/probe_os2x.cpp).
-    inline constexpr int kLatencySamples2x = 2 * kAM + 2;            // = 70
+    // Filter delay 69 + 4 samples at 2x = 71 (tests/probe_os2x.cpp).
+    inline constexpr int kLatencySamples2x = 2 * kAM + 3;            // = 71 (RawBlock: 4 samples at 2x)
     inline bool useOs2 (double sr) { return sr > 100000.0 * 1.7; }
     inline int latencySamplesFor (double sr) { return useOs2 (sr) ? kLatencySamples2x : kLatencySamples; }
 

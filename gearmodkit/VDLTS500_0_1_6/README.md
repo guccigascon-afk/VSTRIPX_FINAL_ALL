@@ -17,7 +17,7 @@ Double-click without arguments shows command help and leaves the error window op
 | Kept byte-for-byte from 2.3.0 | Removed from this base |
 |---|---|
 | Transport, 4x halfband filters, ADAA/FIR, DspCore, JUCE processor | Capture/stimulus/analyzer |
-| Drive/Output smoothing, mode fade, bypass fade, 76-sample PDC | Fitting, optimizer and model selection |
+| Drive/Output smoothing, mode fade, bypass fade, 77-sample PDC (71 at >=176.4 kHz) | Fitting, optimizer and model selection |
 | Existing bounded-curve / cubic / FIR runtime implementations | Automatic model/compensation generation and design/deliver orchestration |
 | RT probes, callback probe, renderer, compiler helper | Raw capture handoff import and fixed device calibration assumptions |
 
