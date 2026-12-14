@@ -6,6 +6,8 @@ int main(){
     juce::ScopedJuceInitialiser_GUI init;
     for(double sr:{44100.,48000.,96000.,192000.}){
         VdlProcessor processor;processor.prepareToPlay(sr,8193);
+        const int wantLat=sr>=176400.0?71:77;   // PDC the host is told (engine delay checked by probe_fr_delay.cpp)
+        std::printf("fs %.0f latency %d\n",sr,processor.getLatencySamples());if(processor.getLatencySamples()!=wantLat)return 4;
         juce::AudioBuffer<float> buffer(2,8193);juce::MidiBuffer midi;
         for(int n:{0,1,17,64,257,8193})for(int b=0;b<16;++b){
             buffer.setSize(2,n,false,false,true);

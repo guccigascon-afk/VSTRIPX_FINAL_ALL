@@ -169,3 +169,4 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 | `GRN`, `RED`, `YEL` | LED1–LED10 (METER) | PROXY (`ts500_bom_led`) | Ngoài đường tín hiệu (board `METER`), `check --release` cho phép | Ngoài đường âm |
 
 - 14/12 (kit 0.16.6): (trước khi tắt lớp fit) `check --release` FAIL 2 dòng; "numeric H3 diff 7.30 dB > 6.0 dB" là chặn cứng, `ACCEPT` chỉ gỡ dòng verdict, không gỡ dòng này. TS500 chưa release được; điều tra Mid H3 tạm dừng theo yêu cầu (16:47).
+- 15/12: VST3 Linux build + `ctest` 3/3 + pluginval strictness 10 SUCCESS; latency processor báo 77 (71 ở ≥176,4k): `evidence/pluginval_ts500_2026-12-15.txt`. Không phủ: Windows/MSVC, DAW, nghe.
