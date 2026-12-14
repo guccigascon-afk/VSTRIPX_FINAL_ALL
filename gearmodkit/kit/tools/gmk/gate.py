@@ -721,7 +721,9 @@ def finish(out, bad, todo, accept_pending=0):
         sys.exit(rc)
     print(f'== gmk {VERSION} check')
     if todo: print('CHƯA LÀM / KHÁC YÊU CẦU:\n  ' + '\n  '.join(todo))
-    acc = f' ({accept_pending} ACCEPT chờ người duyệt)' if accept_pending else (f' ({n_acc} ACCEPT đã duyệt)' if n_acc else '')
+    n_wait = sum(1 for l in out if l.startswith('ACCEPT') and '[APPROVED' not in l)
+    acc = (f' ({accept_pending} ACCEPT chờ người duyệt)' if accept_pending else
+           f' ({n_wait} ACCEPT CHƯA duyệt)' if n_wait else f' ({n_acc} ACCEPT đã duyệt)' if n_acc else '')
     print('\n'.join(out))
     if bad:
         print(f'=> FAIL ({bad}){acc}')

@@ -780,7 +780,7 @@ def selftest_v120():
         rts_p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', ts_, '--release'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
         ok('0.16.0 reference project VDLTS500_0_1_6: check --release unapproved ACCEPT -> rc 2', rts_p.returncode == 2, rts_p.stdout[-600:] + rts_p.stderr)
         rts = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', ts_, '--release', '--allow-accept'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
-        ok('0.13.8 reference project VDLTS500_0_1_6: check --release --allow-accept rc 0', rts.returncode == 0 and '=> PASS' in rts.stdout, rts.stdout[-600:] + rts.stderr)
+        ok('0.13.8 reference project VDLTS500_0_1_6: check --release --allow-accept rc 0', rts.returncode == 0 and '=> PASS' in rts.stdout and 'ACCEPT CHƯA duyệt' in rts.stdout, rts.stdout[-600:] + rts.stderr)
     lib = os.path.join(KIT, 'models', 'audio_std.lib')
     try:
         # 1. Zener BV/IBV dk vs ngspice + C++ verify-cpp

@@ -24,6 +24,8 @@ EXCLUDE_EXACT = {
     "make_full.py",
     "docs/CHANGELOG.md",
     "docs/HANDOFF.md",
+    "docs/HET_CO_HANDOFF_20261214.md",
+    "docs/PROMPT_AGENT_HET_CO.md",
 }
 
 EXCLUDE_PREFIXES = (

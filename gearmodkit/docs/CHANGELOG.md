@@ -2,6 +2,9 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.8 (15/12)
+- `check`: ACCEPT chưa được người duyệt không còn in là "đã duyệt" khi dùng `--allow-accept` (in "ACCEPT CHƯA duyệt"); selftest kiểm chuỗi này.
+
 ## 0.16.5 (14/12, CPU runtime DK, cùng nghiệm)
 - `kit/templates/gmk_dk_runtime.h`: BJT dùng nghịch đảo tính sẵn (`Dev::c[]`, 1 phép chia `1/qb`), lõi bão hòa dùng chuỗi Taylor cho |a|<1 (không `sinh/cosh`) và 1 `exp` cho |a|≥1, `refreshJ` dùng con trỏ + `invd`, fast path unroll khi ncore==2. Không đổi thuật toán/ngưỡng Newton. MP573 mono 96 kHz: −21…−24 % CPU; lệch so với 0.16.4 ≤ 4.4e-9 V (rms −238…−248 dB), `fails` giống bản cũ.
 - Đã thử và bỏ (nghiệm sai hoặc không lợi): thoát Newton theo tốc độ hội tụ, bỏ refreshJ ở it==1, predictor bậc 2, thoát solveCores sớm (sai −28 V vs −24.29 V ở hot_glide).
