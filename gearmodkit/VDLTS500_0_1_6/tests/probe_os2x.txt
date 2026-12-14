@@ -1,0 +1,16 @@
+# cmd: g++ -O2 -std=c++17 -I<source> tests/probe_os2x.cpp (OLD = ab8a035 source, NEW = 2x at >=176.4k)
+OLD_4x
+fs 176400 mode 0 |   100 Hz  +0.580 dB     -8.9 deg |  1000 Hz  +0.602 dB   -156.1 deg | 10000 Hz  +0.399 dB   -127.1 deg | 20000 Hz  -0.177 dB   +106.7 deg | H3 1k -6dBFS   -15.6 dB | 15k alias worst  -108.2 dB
+fs 176400 mode 1 |   100 Hz  -1.004 dB     -9.3 deg |  1000 Hz  -0.983 dB   -156.1 deg | 10000 Hz  -1.186 dB   -127.1 deg | 20000 Hz  -1.763 dB   +106.7 deg | H3 1k -6dBFS   -19.6 dB | 15k alias worst   -73.5 dB
+fs 176400 mode 2 |   100 Hz  -1.003 dB     -9.3 deg |  1000 Hz  -0.982 dB   -156.1 deg | 10000 Hz  -1.190 dB   -127.1 deg | 20000 Hz  -1.775 dB   +106.7 deg | H3 1k -6dBFS   -17.9 dB | 15k alias worst  -115.6 dB
+fs 192000 mode 0 |   100 Hz  +0.580 dB     -7.7 deg |  1000 Hz  +0.602 dB   -143.5 deg | 10000 Hz  +0.398 dB     -1.1 deg | 20000 Hz  -0.179 dB     -1.3 deg | H3 1k -6dBFS   -15.6 dB | 15k alias worst  -111.4 dB
+fs 192000 mode 1 |   100 Hz  -1.004 dB     -8.0 deg |  1000 Hz  -0.983 dB   -143.5 deg | 10000 Hz  -1.187 dB     -1.1 deg | 20000 Hz  -1.765 dB     -1.3 deg | H3 1k -6dBFS   -19.6 dB | 15k alias worst   -78.6 dB
+fs 192000 mode 2 |   100 Hz  -1.003 dB     -8.0 deg |  1000 Hz  -0.982 dB   -143.5 deg | 10000 Hz  -1.191 dB     -1.1 deg | 20000 Hz  -1.776 dB     -1.3 deg | H3 1k -6dBFS   -17.9 dB | 15k alias worst  -121.1 dB
+NEW_2x
+fs 176400 mode 0 |   100 Hz  +0.580 dB     -7.7 deg |  1000 Hz  +0.602 dB   -143.8 deg | 10000 Hz  +0.409 dB     -4.6 deg | 20000 Hz  -0.158 dB     -8.5 deg | H3 1k -6dBFS   -15.5 dB | 15k alias worst  -104.3 dB
+fs 176400 mode 1 |   100 Hz  -1.004 dB     -8.0 deg |  1000 Hz  -0.983 dB   -143.8 deg | 10000 Hz  -1.176 dB     -4.6 deg | 20000 Hz  -1.744 dB     -8.5 deg | H3 1k -6dBFS   -19.6 dB | 15k alias worst   -57.6 dB
+fs 176400 mode 2 |   100 Hz  -1.003 dB     -8.0 deg |  1000 Hz  -0.982 dB   -143.8 deg | 10000 Hz  -1.180 dB     -4.6 deg | 20000 Hz  -1.754 dB     -8.5 deg | H3 1k -6dBFS   -17.8 dB | 15k alias worst   -93.5 dB
+fs 192000 mode 0 |   100 Hz  +0.580 dB     -6.5 deg |  1000 Hz  +0.602 dB   -132.2 deg | 10000 Hz  +0.407 dB   +111.5 deg | 20000 Hz  -0.160 dB   -136.3 deg | H3 1k -6dBFS   -15.5 dB | 15k alias worst  -101.2 dB
+fs 192000 mode 1 |   100 Hz  -1.004 dB     -6.9 deg |  1000 Hz  -0.983 dB   -132.2 deg | 10000 Hz  -1.178 dB   +111.5 deg | 20000 Hz  -1.746 dB   -136.3 deg | H3 1k -6dBFS   -19.6 dB | 15k alias worst   -62.4 dB
+fs 192000 mode 2 |   100 Hz  -1.003 dB     -6.9 deg |  1000 Hz  -0.982 dB   -132.2 deg | 10000 Hz  -1.182 dB   +111.5 deg | 20000 Hz  -1.757 dB   -136.3 deg | H3 1k -6dBFS   -17.8 dB | 15k alias worst   -99.2 dB
+# 44.1/48/88.2/96k: render 3 mode, sha256 OLD = NEW = 4d294d53 (bit-identical)

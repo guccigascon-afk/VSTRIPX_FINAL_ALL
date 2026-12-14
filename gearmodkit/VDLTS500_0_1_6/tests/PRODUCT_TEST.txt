@@ -1,5 +1,5 @@
 # netlist netlist/TS500.net sha256 0cf0dfe4
-# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=bfe2355c source/ModelData.h=a697e4a4 source/PluginProcessor.cpp=c5f2fd1a source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=8f3713d1 source/Transport.h=00d29d2a source/Ts500Circuit.h=032fcc56 spice/models.lib=e906ae4e
+# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=cde963b0 source/ModelData.h=a697e4a4 source/PluginProcessor.cpp=af8b04ae source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=8f3713d1 source/Transport.h=54551764 source/Ts500Circuit.h=032fcc56 spice/models.lib=e906ae4e
 PASS DRIVE min = network end point (kDriveMinDb)                      -15.0678 dB
 PASS DRIVE max = network end point (kDriveMaxDb)                       13.8789 dB
 PASS DRIVE inverse round trip, max |pos error|                          0.0000 
@@ -134,5 +134,5 @@ INFO Switch EQ- -> EQ+: max |dy| after/before                           0.1729 d
 INFO Switch mode Lo -> Hi: max |dy| after/before                       -0.0000 dB
 PASS Finite output: 4 rates x 5 block sizes x random automation + NaN/1e6 input     1.0000 
 PASS Silence after 2 s full-scale 50 Hz (Hi, DRIVE max): last-second RMS     0.0000 FS
-INFO CPU: stereo 48 kHz, wall time per second of audio (g++ -O2, this container)     0.0698 s
+INFO CPU: stereo 48 kHz, wall time per second of audio (g++ -O2, this container)     0.0388 s
 RESULT PASS (0 implementation check failures)

@@ -1,5 +1,5 @@
 # gmk 0.16.6 anchor | netlist TS500.net sha256 0cf0dfe4 | targets targets.tsv sha256 c9ad27b5
-# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=bfe2355c source/ModelData.h=a697e4a4 source/PluginProcessor.cpp=c5f2fd1a source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=8f3713d1 source/Transport.h=00d29d2a source/Ts500Circuit.h=032fcc56 spice/models.lib=e906ae4e
+# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=cde963b0 source/ModelData.h=a697e4a4 source/PluginProcessor.cpp=af8b04ae source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=8f3713d1 source/Transport.h=54551764 source/Ts500Circuit.h=032fcc56 spice/models.lib=e906ae4e
 # cmd: gmk.py anchor netlist/TS500.net --targets targets.tsv --root . --board MAIN --models spice/models.lib --map sync_map.tsv --gnd 0V,GND --in IN_HOT,IN_COLD --out PLAYBACK_OUT --set SW2a=HI,SW2b=HI,SW1a=LO,SW1b=LO,SW3a=HI,SW3b=HI,U6=0000,P1=1,P2=1 --save tests/anchor_main_r5.txt
 === FIT: 2 row(s) ===
 PASS T01  fr_db                meas=-6.885 target=-6.94 (+0.055 dB, tol ±0.5 dB) [forum:ts500_jpk_t134] TP3/TP2 1 kHz JPK 2.7/6.0 VAC (fit c, kHeadC)

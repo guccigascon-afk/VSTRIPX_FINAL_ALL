@@ -1,4 +1,4 @@
-# Gear Mod Kit 0.16.6
+# Gear Mod Kit 0.16.7
 
 Gear Mod Kit 0.16.6 — Hardware-faithful analog-to-DSP modeling (`netlist -> ngspice + nodal DK -> C++/JUCE VST3`) with 5-layer Oracle & External Anchor verification.
 

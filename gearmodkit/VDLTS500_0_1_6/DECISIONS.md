@@ -113,7 +113,8 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - Hàng 2026-12-14 'T2 NGUYÊN NHÂN' ở mục Trả lại từ DSP: ĐÃ XỬ LÝ bằng r4. `tests/probe_t2_*`, `probe_sweep_*` đọc fixture r3 (trạng thái trước sửa).
 
 - **14/12 · `kHd1CoreFit` true → false** (đổi âm có chủ đích). Gốc của Mid H3: tanh target-fit không có trong netlist. `bench_jpk` tắt lớp: PASS, Mid/Lo −1,71 → −1,74 (máy −1,94), Hi/Lo −2,38 → −2,43 (máy −2,50), TP3/TP2 1 kHz −6,94 → −6,84 (máy −6,94, tol 0,5), tilt Christoph +0,05 → 0,00 (máy +0,29). Không có số đo THD máy thật để giữ lớp. Giả thuyết DC trên C6: đã thử, H3 không đổi, loại.
-  `tests/audit4b_TS500_mode1_r8_nofit.txt` (Mid 1 kHz −20/−10/0 dBu: BỎ QUA; 0 dBu H3 −72,8/−72,7), `tests/negctrl_4b_TS500.txt`.
+  `tests/audit4b_TS500_mode1_r9_os2x.txt` (Mid 1 kHz −20/−10/0 dBu: BỎ QUA; 0 dBu H3 −72,8/−72,7), `tests/negctrl_4b_TS500.txt`.
+- **14/12 · Host ≥176,4 kHz chạy 2x thay 4x** (`tests/probe_os2x.txt`): latency 76 → 70 samples; gain lệch ≤0,02 dB, H3 ≤0,1 dB; CPU 192k 15 → 7,9 %; 44,1–96k trùng bit. Đổi lại: alias xấu nhất của Mid (15 kHz −6 dBFS) −73,5 → −57,6 dB @176,4k, −78,6 → −62,4 @192k (vẫn tốt hơn 48k: −37…−49). Gốc: nhánh Mid tính đường cong tĩnh không ADAA (file RawBlocks, lời gọi stage[1]->f(P)).
   Còn mở: Mid 15 kHz alias −67,4 dBc (ngưỡng −80); Hi 6 dBu null −41,1 dB (ngưỡng −60). Chi tiết: `tests/diag_4b_nofit_*.txt`.
 
 ## Thứ tự block còn lại

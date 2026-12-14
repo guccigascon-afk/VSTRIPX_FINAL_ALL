@@ -109,3 +109,5 @@ Mục 3–3d (số đo 07/12) và nhật ký phiên bản/phiên cũ: `docs/arch
 
 - 14/12 (kit 0.16.6): `gmk check` PASS; TS500 `check --release` FAIL (Mid H3); `gmk selftest` FAIL 3 mục vì cùng nguyên nhân.
 - 14/12 19h: `kHd1CoreFit=false`; 4b 1 kHz mọi mode sạch méo; `check --release` còn FAIL vì CPU 192k 27 % > 25 % trên VM hiện tại (VM trước 20,5 %). Còn mở: alias 15 kHz, null Hi 6 dBu.
+- 14/12 20h: host >=176,4 kHz chạy 2x (CPU 192k 15 → 7,9 %, alias Mid 15k xấu đi 16 dB nhưng vẫn hơn 48k). Việc kế: ADAA cho nhánh Mid (alias 48k −37…−49 dB ở 15 kHz −6 dBFS).
+- 14/12 21h: kit 0.16.7 selftest PASS; TS500 check --release PASS.

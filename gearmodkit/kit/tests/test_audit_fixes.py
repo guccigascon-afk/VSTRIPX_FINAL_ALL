@@ -102,7 +102,7 @@ try:
 
     # F3 last block heading says FAIL
     P = fresh(b)
-    edit(P, "DECISIONS.md", lambda t: t.replace("TS500 r3 HD1 Foster · HD1 HEAD_COIL — PASS", "TS500 r3 HD1 Foster · HD1 HEAD_COIL — FAIL"))
+    edit(P, "DECISIONS.md", lambda t: " — FAIL (netlist".join(t.rsplit(" — PASS (netlist", 1)))   # the LAST block heading, whatever its name
     must_fail("F3 block status FAIL", b, P, "--allow-accept")
 
     # F4 stage S0 section removed
