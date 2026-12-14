@@ -57,3 +57,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 14/12/2026 10:44 NZ: "kiểm chat, nguồn, đường đi, hướng đào, hướng làm, hướng 'hết cỡ' cho V Doan hài lòng để agent sau làm. Người dùng đã nhắc không có hardware, hết cỡ" → `docs/HET_CO_HANDOFF_20261214.md` + dòng H1 trong STATE.
 
 - 2026-12-14: "cho vào hand off chả có gì chờ tôi cả, goal chỉ có một, vẫn hỏi đi hỏi lại" -> Thang giao toàn quyền kỹ thuật, không việc nào chờ duyệt, không hỏi lại (T2 TS500 giao agent kế tiếp sửa).
+- 15/12 10:02 NZ: "Được, cảm ơn nhé. Rồi làm nốt, hết cỡ" (đồng ý gỡ dòng ACCEPT r5; làm nốt list mục 11).

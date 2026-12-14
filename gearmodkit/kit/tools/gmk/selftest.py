@@ -778,9 +778,14 @@ def selftest_v120():
     ts_ = os.path.join(os.path.dirname(KIT), 'VDLTS500_0_1_6')   # 0.13.8: the shipped reference project must pass its own release gate
     if need_test(os.path.join(ts_, 'DECISIONS.md')):
         rts_p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', ts_, '--release'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
-        ok('0.16.0 reference project VDLTS500_0_1_6: check --release unapproved ACCEPT -> rc 2', rts_p.returncode == 2, rts_p.stdout[-600:] + rts_p.stderr)
+        ok('0.16.9 reference project VDLTS500_0_1_6: check --release (no flag) rc 0', rts_p.returncode == 0 and '=> PASS' in rts_p.stdout, rts_p.stdout[-600:] + rts_p.stderr)
         rts = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', ts_, '--release', '--allow-accept'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
-        ok('0.13.8 reference project VDLTS500_0_1_6: check --release --allow-accept rc 0', rts.returncode == 0 and '=> PASS' in rts.stdout and 'ACCEPT CHƯA duyệt' in rts.stdout, rts.stdout[-600:] + rts.stderr)
+        ok('0.13.8 reference project VDLTS500_0_1_6: check --release --allow-accept rc 0', rts.returncode == 0 and '=> PASS' in rts.stdout, rts.stdout[-600:] + rts.stderr)
+        acc_ = os.path.join(d, 'ts_acc'); shutil.copytree(ts_, acc_)
+        with open(os.path.join(acc_, 'DECISIONS.md'), 'a', encoding='utf-8') as f_: f_.write('\n- ACCEPT tests/none.txt sha256=00000000: selftest dummy entry, never signed\n')
+        for flags_, want_, rc_ in ((['--allow-accept'], 'ACCEPT CHƯA duyệt', 0), ([], 'ACCEPT_PENDING', 2)):
+            r_ = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', acc_, '--release', *flags_], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
+            ok(f'0.16.9 unsigned ACCEPT is never reported as approved ({" ".join(flags_) or "no flag"})', r_.returncode == rc_ and want_ in r_.stdout and 'ACCEPT đã duyệt' not in r_.stdout, r_.stdout[-600:] + r_.stderr)
     lib = os.path.join(KIT, 'models', 'audio_std.lib')
     try:
         # 1. Zener BV/IBV dk vs ngspice + C++ verify-cpp

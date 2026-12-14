@@ -1,8 +1,9 @@
 # ĐANG Ở ĐÂU (15/12 NZ) — đọc mục này trước; các dòng 14/12 bên dưới là lịch sử
-- Kit 0.16.8. X1 selftest PASS (full và slim), X2 check PASS, X6 VST3 Linux + pluginval 10 (DSP không đổi từ lần chạy), X7 make_slim + selftest slim + claude plugin validate PASS.
+- Kit 0.16.9. X1 selftest PASS (full và slim), X2 check PASS, X6 VST3 Linux + pluginval 10 (DSP không đổi từ lần chạy), X7 make_slim + selftest slim + claude plugin validate PASS.
 - X4 TS500: 4b Mid, Lo không SỬA; Hi không SỬA ở −20…0 dBu, 6 dBu SỬA null −41 dB.
-- X5: `check --release` không cờ = ACCEPT_PENDING: dòng ACCEPT r5 chưa có chữ ký người; r5 đã bị r10 thay (bỏ dòng đó thì PASS, đã thử trên bản copy).
-- Còn mở: X8 phiên độc lập; Windows build, DAW, nghe (người); TrueGrit không có zip trong repo lẫn Project; nguồn ngoài SS/groupdiy + ảnh imgur chưa đào cho TS500/MP573/MU524.
+- X5: TS500 `check --release` không cờ PASS (dòng ACCEPT r5 gỡ 15/12, Thang đồng ý).
+- 15/12 đã đào thêm: MP573 đạt spec hãng FR/THD/Zin; forum không cho số đo mới; imgur/gearspace không đọc được (không lách).
+- Còn mở: X8 phiên độc lập; Windows build, DAW, nghe (người); TrueGrit không có zip trong repo lẫn Project; ảnh imgur MP573 t339 m1879/t228 m1199 (cần người mở).
 
 # ĐANG Ở ĐÂU (14/12 NZ) — đọc 12 dòng này trước
 - Kit 0.16.5 (runtime DK nhanh hơn ~19–23 %, cùng nghiệm ≤ 2.3e-9 V). selftest/check PASS. CPU strip: `vstripx_src/evidence/bench_runtime_0165_20261214.txt`; `verify_x` 18/18 PASS với runtime mới (`vstripx_src/evidence/verify_x_runtime_0165_20261214.txt`). Dừng việc CPU (Thang 14/12). MP573 `audit4b_LINE30_*` đã chạy lại 14/12 (JUCE 8.0.4 dựng trong container): `check --release` PASS.
@@ -17,7 +18,7 @@
 - "Xong" = không SỬA trên đường âm chính theo bảng ngưỡng tai + CPU đạt + ABX + mục sai lệch đã biết ghi rõ (không gọi "1:1").
 ---
 # STATE — Gear Mod Kit 0.16.5 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.8` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+Phiên bản hiện hành: `0.16.9` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).

@@ -1,4 +1,4 @@
-# Gear Mod Kit 0.16.8
+# Gear Mod Kit 0.16.9
 
 Từ netlist của gear thật → ngspice + nodal DK → C++/JUCE (VST3), có gate máy kiểm (`netlist -> ngspice + nodal DK -> C++/JUCE VST3`).
 Dành cho người làm mạch (white-box), không cần biết C++ để chạy gate; agent AI làm phần viết code theo `SKILL.md`.
@@ -11,10 +11,10 @@ Dành cho người làm mạch (white-box), không cần biết C++ để chạy
 sudo apt install ngspice g++ python3-pip
 pip install --break-system-packages numpy scipy
 cd gearmodkit                      # thư mục chứa README này
-python3 -I kit/tools/gmk.py check --root VDLTS500_0_1_6 --release --allow-accept   # gear mẫu, mong đợi: => PASS (1 ACCEPT CHƯA duyệt)
+python3 -I kit/tools/gmk.py check --root VDLTS500_0_1_6 --release   # gear mẫu, mong đợi: => PASS
 ```
 
-Không có `--allow-accept` thì kết quả là `ACCEPT_PENDING`: có mục phải do người duyệt, không phải lỗi.
+Gear của bạn mà ra `ACCEPT_PENDING` nghĩa là có mục phải do người duyệt (`--approvals FILE` nằm ngoài Project), không phải lỗi.
 
 ## Bắt đầu gear của bạn
 

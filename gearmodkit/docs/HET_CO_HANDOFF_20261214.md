@@ -102,3 +102,10 @@ Kiểm thử/kit (việc của agent, không đổi tool thì không cần bump)
 - [ ] `vstripx_src` không có Gate (`gmk check` FAIL "no netlist" là đúng như thiết kế).
 - [ ] TS500 4b SỬA còn lại (sau card BZX55C2V4, `tests/diag_4b_modes_zener_20261214.txt`): Mid H3 0/3/6 dBu (sản phẩm cao hơn 6–7 dB), Lo H3 3/6 dBu (không do đầu gối rail, không qua zener), alias 15 kHz −67,4 dBc. Chưa xác định nguyên nhân.
 Việc của người (agent KHÔNG làm): ABX/nghe; build Windows/macOS/CI; ký ACCEPT (`APPROVALS.tsv`); quyết định merge PR #2 (hiện: không merge, chờ người khác kiểm).
+
+## 12. Cập nhật 15/12 (thắng các dòng mục 11 khi khác)
+- TS500 4b: Mid H3, Lo H3, alias 15 kHz Mid đã xử lý; còn Hi 6 dBu null −41 dB.
+- MP573 vs thông số hãng: FR, THD, input impedance trong spec (`mp573_gate/reports/spec_vs_netlist_20261215.txt`). Không phủ: EIN, DI, 40–50 kHz.
+- Forum TS500/MP573/MU524 crawl lại 15/12: bài có từ khóa đo đã lọc; ảnh tải được (ibb, attachment) là phổ nhạc/ảnh board/báo lỗi, không có số THD/FR dùng được. imgur và gearspace bị công cụ đọc web từ chối, postimg bị chặn từ shell: không lách. Chưa đọc: ảnh imgur MP573 t339 m1879, t228 m1199.
+- TrueGrit zip: không có trong repo lẫn Project.
+

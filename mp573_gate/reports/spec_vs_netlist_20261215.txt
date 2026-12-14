@@ -1,0 +1,18 @@
+# 15/12 MP573_R2 netlist vs maker spec (refs/soundskulptor/SPECS.tsv, product page 1-1-mp573). Netlist, not a hardware measurement.
+# common: --models spice/models.lib --map docs/sync_map.tsv --gnd GND --in IN_P,IN_N --out OUT_P,OUT_N --load OUT_P,OUT_N=24k --f 1000 --set SW4?40=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.11162,P1A/B=x
+## spice ac --rs 150, P1=0
+# gmk 0.16.9 spice ac | netlist netlist/MP573_R2.net sha256 42b27d1c | set SW4A40=HI,SW4B40=HI,SW4C40=HI,RLY1A=LO,RLY1B=LO,SW1=LO,RLY2A=LO,RLY2B=LO,RLY3A=LO,RLY3B=LO,P2=0.11162,P1A=0,P1B=0 | models spice/models.lib bcbf996b | map docs/sync_map.tsv | load OUT_P,OUT_N=24k | rs 150
+1 kHz +27.495 dB
+10 Hz +0.74 ; 20 Hz +0.27 ; 101 Hz +0.01 ; 9880 Hz -0.17 ; 20364 Hz -0.35 ; 40000 Hz -0.76 | sweep 10-40000 Hz, max dev 0.76 dB
+## spice ac --rs 150, P1=0.5
+# gmk 0.16.9 spice ac | netlist netlist/MP573_R2.net sha256 42b27d1c | set SW4A40=HI,SW4B40=HI,SW4C40=HI,RLY1A=LO,RLY1B=LO,SW1=LO,RLY2A=LO,RLY2B=LO,RLY3A=LO,RLY3B=LO,P2=0.11162,P1A=0.5,P1B=0.5 | models spice/models.lib bcbf996b | map docs/sync_map.tsv | load OUT_P,OUT_N=24k | rs 150
+1 kHz +37.625 dB
+10 Hz +0.86 ; 20 Hz +0.30 ; 101 Hz +0.01 ; 9880 Hz -0.17 ; 20364 Hz -0.35 ; 40000 Hz -0.78 | sweep 10-40000 Hz, max dev 0.86 dB
+## spice ac --rs 150, P1=1
+# gmk 0.16.9 spice ac | netlist netlist/MP573_R2.net sha256 42b27d1c | set SW4A40=HI,SW4B40=HI,SW4C40=HI,RLY1A=LO,RLY1B=LO,SW1=LO,RLY2A=LO,RLY2B=LO,RLY3A=LO,RLY3B=LO,P2=0.11162,P1A=1,P1B=1 | models spice/models.lib bcbf996b | map docs/sync_map.tsv | load OUT_P,OUT_N=24k | rs 150
+1 kHz +47.884 dB
+10 Hz +1.21 ; 20 Hz +0.38 ; 101 Hz +0.02 ; 9880 Hz -0.17 ; 20364 Hz -0.35 ; 40000 Hz -0.76 | sweep 10-40000 Hz, max dev 1.21 dB
+spec: deviation < 1 dB 10 Hz-50 kHz at +40 dB, Zin 150 -> P1=0 (+27.5) and 0.5 (+37.6) inside up to 40 kHz (40-50 kHz not swept); P1=1 (+47.9) 10 Hz +1.21 is above the spec gain.
+## spice thd --rs 150, P1=0.5, levels -33.6,-23.6,-17.6,-13.6 dBu in (+4..+24 out): H2 -96.4,-93.1,-89.5,-86.1 dBc, H3 <= -97 -> <= 0.005 % ; spec < 0.008 % at +40 dB (level not stated) => inside
+## input impedance: 1 kHz gain rs=0 +38.625, rs=1200 +32.711 dB -> |Zin| = 1200/(10^(5.914/20)-1) = 1230 ohm ; spec 1200 ohm (+2.5 %)
+## not covered: EIN (no noise model in the kit), DI path, max gain 70 dB (see gain_12pos_vs_manual_20261214.txt, about -2 dB), 40-50 kHz.

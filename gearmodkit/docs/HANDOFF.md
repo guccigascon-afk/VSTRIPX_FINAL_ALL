@@ -1,4 +1,4 @@
-# HANDOFF — Gear Mod Kit 0.16.8 (chỉ dành cho bảo trì/phát triển bộ kit)
+# HANDOFF — Gear Mod Kit 0.16.9 (chỉ dành cho bảo trì/phát triển bộ kit)
 
 > Luật làm gear (`HW`, `DSP`, `Gate`, 4 lớp Oracle, `ANTI_SYCOPHANCY`) nằm duy nhất ở `kit/AGENTS.md` — không lặp lại ở đây. Người dùng bộ kit để làm gear mới bắt đầu từ `SKILL.md` → `kit/AGENTS.md` → `skills/gmk-*/SKILL.md`.
 
@@ -31,6 +31,16 @@ Selftest đầy đủ chạy trước 3 sửa chỉ-tài-liệu cuối (README g
 | `test_release_attacks.py` | 16/16 caught | 16/16 caught |
 | `check --root fixtures/demo` | `=> PASS` | `=> PASS` |
 Slim = full bỏ tài liệu dev (STATE, CLAUDE, CHANGELOG, AGENT_ERRORS, AUDIT_BRIEF, USER_PROMPTS, docs/L43, evidence/, make_slim.py); mọi file chung trùng byte (`diff -rq` sạch). Không có code riêng cho slim.
+
+## 1a. Trạng thái 15/12 (kit 0.16.9) — thay cho mọi số cũ hơn ở dưới
+| Mục | Kết quả | Bằng chứng / lệnh |
+|---|---|---|
+| TS500 `check --release` (không cờ) | PASS, không còn dòng ACCEPT | `gmk.py check --release` trong `VDLTS500_0_1_6/` |
+| TS500 4b | Mid, Lo không SỬA; Hi không SỬA ở −20…0 dBu; Hi 6 dBu null −41 dB | `VDLTS500_0_1_6/tests/diag_4b_current_{Lo,Hi}_20261215.txt`, audit4b r10 |
+| VST3 Linux + ctest + pluginval 10 | PASS (PDC 77, 71 ở ≥176,4k) | `VDLTS500_0_1_6/evidence/pluginval_ts500_2026-12-15.txt` |
+| Alias | giữ OS 4x, quyết định có số | `VDLTS500_0_1_6/tests/probe_nmr.py` |
+| Gói slim | `make_slim.py` PASS; `claude plugin validate` PASS | |
+| Còn mở | phiên độc lập (D4) trên cây 0.16.9; Windows/macOS; DAW; nghe; người không biết C++ chạy thử | |
 
 ## 1b. Checklist phát hành 1.0 — nghiệm thu bằng TS500 (`VDLTS500_0_1_6/`), phương án B
 Trạng thái nằm ở đây, không ở chat: session mới đọc bảng này, làm mục `[ ]` đầu tiên, đánh `[x]` kèm bằng chứng.

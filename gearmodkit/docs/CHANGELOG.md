@@ -2,6 +2,9 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.9 (15/12)
+- Gear mẫu TS500 không còn dòng ACCEPT chờ ký (r5 đã bị r10 thay); selftest và `test_audit_fixes.py` kiểm ACCEPT chưa ký trên bản copy có mục giả.
+
 ## 0.16.8 (15/12)
 - `check`: ACCEPT chưa được người duyệt không còn in là "đã duyệt" khi dùng `--allow-accept` (in "ACCEPT CHƯA duyệt"); selftest kiểm chuỗi này.
 

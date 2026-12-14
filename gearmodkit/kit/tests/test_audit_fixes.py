@@ -66,6 +66,9 @@ def edit(p, rel, fn):
 td = tempfile.mkdtemp(prefix="gmk_fix_")
 try:
     b = setup(td, TS, "ts")
+    # 0.16.9: the reference gear no longer carries an ACCEPT line; this test adds its own to the copy it attacks.
+    with open(os.path.join(b, "bak", "DECISIONS.md"), "a", encoding="utf8") as f:
+        f.write(f"\n- ACCEPT {EVIDENCE} sha256=05870c58: test-only entry, never signed\n")
     P = fresh(b)
     ev = os.path.join(P, EVIDENCE)
     # positive control: baseline passes with --allow-accept; without it rc=2 (ACCEPT pending)
