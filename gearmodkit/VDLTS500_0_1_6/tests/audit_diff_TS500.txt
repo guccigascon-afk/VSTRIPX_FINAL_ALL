@@ -1,4 +1,6 @@
-# cmd (cwd VDLTS500_0_1_6/, 14/12, netlist r4 0cf0dfe4): python3 -I ../kit/tools/gmk.py audit-diff netlist/TS500.net --board MAIN --models spice/models.lib --map sync_map.tsv --set SW2a=HI,SW2b=HI,U6=1001,U7=1100,U8=1100 --gnd 0V,GND --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --levels -10,0 --load OUT_HOT,OUT_COLD=10k
+# cmd (cwd VDLTS500_0_1_6/, 14/12, netlist r4 0cf0dfe4, Z2V4 card models.lib e906ae4e): python3 -I ../kit/tools/gmk.py audit-diff netlist/TS500.net --board MAIN --models spice/models.lib --map sync_map.tsv --set SW2a=HI,SW2b=HI,U6=1001,U7=1100,U8=1100 --gnd 0V,GND --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --levels -10,0 --load OUT_HOT,OUT_COLD=10k --per 60 --ana 10
+# --per 60 --ana 10: default 15/4 is shorter than the C6*R11 = 47 ms (47 periods) clamp time constant and fails on transient (1.11 dB); 200/10 gives 0.010 dB.
+# netlist netlist/TS500.net sha256 0cf0dfe4
 === LAYER 1A: DC OP (dk vs ngspice, tol 1.0 mV) ===
 Node                   DK (V)  ngspice (V)   Delta (mV)
 B                    0.000000     0.000005      -0.0051
@@ -42,9 +44,9 @@ HB_B_C34             0.000000     0.000000      +0.0000
 HB_B_IN             -0.000000     0.000013      -0.0127
 HB_B_SEND            0.000000     0.000013      -0.0127
 HB_B_SENSE           0.000000    -0.000007      +0.0070
-HD1_A                0.000000     0.000000      +0.0000
-HD1_B                0.000000    -0.000000      +0.0000
-HD1_C                0.000000     0.000000      +0.0000
+HD1_A                0.000000     0.000000      -0.0000
+HD1_B                0.000000     0.000000      -0.0000
+HD1_C                0.000000     0.000000      -0.0000
 HD1_D                0.000000     0.000000      +0.0000
 HEAD_DRV_U3A         0.000000     0.000009      -0.0087
 HEAD_DRV_U4A         0.000000     0.000009      -0.0087
@@ -110,7 +112,7 @@ SKIPPED: nonlinear device on signal path (gmk ac leaves Q/J/V/D OPEN; use spice 
 === LAYER 1C: THD (dk thd vs ngspice .tran, tol 0.05 dB gain / 0.2 dBc harm > -90 dBc) ===
 solver row = ngspice on `dk match` cards (decides); model row = ngspice on the full cards (diode caps, op-amp macromodel): reported, FAIL only above 1.0 dB
   Level   Gain DK   Gain SP    dGain   Max dH
-  -10.0    +4.825    +4.825   0.0000    0.010  solver
-           +4.825    +4.824   0.0010    0.040  model
-   +0.0    +4.810    +4.810   0.0000    0.120  solver
-           +4.810    +4.810   0.0000    0.590  model  (differs: op-amp macromodel / diode caps)
+  -10.0    +4.829    +4.829   0.0000    0.010  solver
+           +4.829    +4.829   0.0000    0.040  model
+   +0.0    +4.820    +4.819   0.0010    0.020  solver
+           +4.820    +4.819   0.0010    0.160  model

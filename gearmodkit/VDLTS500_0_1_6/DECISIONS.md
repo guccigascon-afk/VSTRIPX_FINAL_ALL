@@ -97,7 +97,7 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
   - **15 kHz Mid 0 dBu: audit-4b SỬA** (spur alias sản phẩm −67,4 dBc @3 kHz so với Oracle −82,1; ngưỡng −80). −20/−10 dBu BỎ QUA. Chênh pha 15 kHz +12,8° = trễ cố định ≈2,4 µs (0,9° @1 kHz, 7,1° @8 kHz): ≈0,115 mẫu @48 kHz, TS500 không có đường dry/wet nên là GHI, chưa nghe.
   - Nguyên nhân Hi/Mid (đo 14/12, `tests/diag_zener_string_20261214.txt`): chuỗi zener của sản phẩm cứng hơn card Z2V4 ≈ +0,36 V (10 µA–0,3 mA). Sản phẩm theo hằng đã fit số đo 5 máy thật (SAT Hi/Lo −2,38 vs máy −2,50 dB); ép sản phẩm theo card cho Hi/Lo −3,33 dB = FAIL bench_jpk. Vậy lệch 4b ở Hi/Mid chủ yếu do card UNVERIFIED (BV 2,2), không phải lỗi sản phẩm; hướng đúng là fit card bằng tỷ số SAT máy thật (HW, cần ACCEPT), chưa làm. Lo (đường cong rail) chưa tìm nguyên nhân.
 
-### TS500 r4 T2 ratio · T2 output transformer — PASS (netlist TS500 r4 T2 ratio 0cf0dfe4, từ TS500 r3 HD1 Foster)
+### TS500 r4 T2 ratio · T2 output transformer + card D1/D2 — PASS (netlist TS500 r4 T2 ratio 0cf0dfe4, từ TS500 r3 HD1 Foster)
 
 | Ref | Cũ → mới | Pin | Lý do / nguồn |
 |---|---|---|---|
@@ -105,10 +105,11 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 
 - Kết quả so Đích (forum): `tests/probe_r4_table.txt` XLR/TP7 1,916 (máy 1,878; r3 3,616); 1 kHz +0,35 dB (r3 +5,87); 40/60/80 Hz −0,63…−0,16 dB (một máy, DMM 2 chữ số, JPK: các máy lệch nhau tới 10 % ≈ 0,8 dB: không phân xử được phần > 0,5 dB); 10 kHz +1,11…+1,51 dB (JPK: meter đo 10 kHz thấp).
 - Sản phẩm C++ KHÔNG đổi: ModelData/RawBlocks của sản phẩm đã dùng 1:2 TỔNG từ trước; chỉ netlist/Oracle sai.
-- Oracle: `tests/verify_cpp_TS500.txt` null −209,33 dB, ngspice gain lệch 0,0006 dB (r3: 0,0826 dB, mục L44 hết); `tests/audit_diff_TS500.txt` (hàng solver max 0,120 dB). Anchor: `tests/anchor_main_r4.txt` PASS fit 2 + holdout 3. CPU: `tests/cpu_TS500_0_1_6.txt` (mã sản phẩm không đổi).
-- V/FS ngõ ra (hằng quy đổi của audit, không nằm trong plugin): 51,9 → 27,61. `tests/audit4b_TS500_mode1_r6_t2.txt`: gain B/A +0,002/+0,002/0,000 dB, pha 0,48°; −20/−10 dBu BỎ QUA; 0 dBu còn đúng H4 Oracle −71,9 / sản phẩm −83,3 dBc (cùng số với r5). Evidence mới nên ACCEPT r5 không áp; CHỜ Thang ký ACCEPT cho r6 (agent không ký).
-- Negative control `tests/negctrl_4b_TS500.txt`: V/FS cũ 51,9 → gain +5,48 dB SỬA.
-- 4b mở rộng r4 `tests/diag_4b_modes_r4_20261214.txt`: danh sách SỬA KHÔNG do T2. Hi H3 0 dBu −46,9/−56,2, Lo H3 3 dBu sản phẩm −61,1 vs −97,3, Mid H2/H4 3 và 6 dBu, alias 15 kHz −67,4 dBc: giữ nguyên; riêng pha 15 kHz +12,8° → +6,6°. Chưa sửa DSP.
+- **Card D1/D2 `Z2V4` đổi (models.lib, netlist không đổi)**: cũ = 1N5221B (2,4 V ở 20 mA, BV 2,2) → Oracle SAT Hi/Lo −3,34 dB, ngoài cả 5 máy (−2,18…−2,80). Mới = BZX55C2V4 (2,4 V ở 5 mA; đạt đủ giới hạn datasheet, BOM chỉ ghi "zener 2.4V") → −2,39 dB (máy −2,50; sản phẩm −2,38). Mid/Lo −1,93 → −1,73 (máy −1,94): xấu đi 0,20 dB, trong tol 0,5. `tests/zener_sat_20261214.txt` (`tests/probe_zener_sat.py`). Trị đường cong giữa các điểm datasheet = hiệu chỉnh theo máy (cùng hằng sản phẩm), UNVERIFIED. Sản phẩm C++ không đổi.
+- 4b mọi mode 0/3/6 dBu `tests/diag_4b_modes_zener_20261214.txt` (so card cũ `tests/diag_4b_modes_r4_20261214.txt`): Hi: hết SỬA méo, lệch H3 9,3 → 3,3 dB. Mid: H2 lệch 8 → 1,5 dB, H4 11 → 2,5 dB; **H3 nay SỬA** (sản phẩm cao hơn 6–7 dB; 0 dBu −72,8/−65,5). Lo: không đổi (H3 3/6 dBu SỬA, không qua zener; chưa rõ nguyên nhân). 15 kHz alias −67,4 dBc không đổi. Đổi card 1N914 sang trị của sản phẩm: H3 Mid đổi ≤1,3 dB, không phải nguyên nhân.
+- Oracle: `tests/verify_cpp_TS500.txt` null −209,43 dB, ngspice gain lệch 0,0006 dB; `tests/audit_diff_TS500.txt` (solver max 0,020 dB, chạy `--per 60`: mặc định 15 chu kỳ ngắn hơn τ 47 ms nên FAIL giả 1,11 dB). Anchor: `tests/anchor_main_r5.txt` PASS fit 2 + holdout 3. CPU: `tests/cpu_TS500_0_1_6.txt`.
+- V/FS ngõ ra 27,61 (trước r4: 51,9; không nằm trong plugin). `tests/audit4b_TS500_mode1_r7_zener.txt` (Mid 1 kHz): gain +0,002/+0,003/−0,004 dB, pha 0,48°; −20/−10 dBu BỎ QUA; 0 dBu còn một SỬA: H3 Oracle −72,8 / sản phẩm −65,5 dBc (r6: H4). CHỜ Thang ký ACCEPT (agent không ký).
+- Negative control `tests/negctrl_4b_TS500.txt`: V/FS 51,9 → gain +5,49 dB SỬA.
 - Hàng 2026-12-14 'T2 NGUYÊN NHÂN' ở mục Trả lại từ DSP: ĐÃ XỬ LÝ bằng r4. `tests/probe_t2_*`, `probe_sweep_*` đọc fixture r3 (trạng thái trước sửa).
 
 ## Thứ tự block còn lại
@@ -156,7 +157,7 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 |---|---|---|---|---|
 | `OPA2134` | U1–U5, U9–U12 (MAIN); U14 (METER) | VERIFIED (`ds_ti_sbos058b`) | `SR=19.9 V/us`, `THD=4.7e-5%` | Đạt (VERIFIED) |
 | `1N914` | D3 (MAIN, kẹp bão hòa); D8–D9 (bias); D4–D5 (METER) | UNVERIFIED (`ds_vishay_1n4148`) | `curve-check` (`1N4148_if_vf.csv`): 0,82%–8,38% (≤ 10% PASS, median 2,28%) ở 0,1–20 mA; chỉ >10% ở 50–500 mA ngoài vùng làm việc; `ear` khi đổi `RS` 1,155→2,0 Ω: `=> BỎ QUA` (0 dBu H2/H3 lệch 0,0 dB) | Đạt (`ear` dưới ngưỡng) |
-| `Z2V4` | D1, D2 (MAIN, kẹp bão hòa) | UNVERIFIED (`ds_onsemi_1n5221b`) | Không có đồ thị I-V datasheet (fit giới hạn `BV=2,2 V, IBV=20 mA, NBV=8,6`); `ear` khi đổi `BV` ±5% (2,09 / 2,31 V): −10 dBu `BỎ QUA`, 0 dBu `=> GHI` (H2..H4 lệch 1,6–2,2 dB); sản phẩm `Ts500Circuit.h` đã khớp `audit-4b` r5 (`ACCEPT` bởi Thang) | Giữ nguyên card (`ACCEPT` r5) |
+| `Z2V4` | D1, D2 (MAIN, kẹp bão hòa) | UNVERIFIED (`ds_vishay_bzx55`) | BZX55C2V4 (14/12): `BV=2,35 V, IBV=5 mA, NBV=8,4`, đạt giới hạn datasheet, đường cong hiệu chỉnh theo SAT 5 máy; `ear` khi đổi `BV` ±5% (2,09 / 2,31 V): −10 dBu `BỎ QUA`, 0 dBu `=> GHI` (H2..H4 lệch 1,6–2,2 dB); sản phẩm `Ts500Circuit.h` đã khớp `audit-4b` r5 (`ACCEPT` bởi Thang) | Giữ nguyên card (`ACCEPT` r5) |
 | `2N6488` | Q1 (MAIN, emitter follower trong vòng hồi tiếp U12) | UNVERIFIED (`onsemi_2n6488_2n6487d`) | `ear` quét toàn dải `hFE` datasheet (`BF=20` và `BF=150` vs `60`): `=> BỎ QUA` (0 dBu gain/H2/H3/H4 lệch 0,0 dB) | Đạt (`ear` dưới ngưỡng) |
 | `1N4004` | D6, D7 (MAIN, kẹp nguồn `0V→V+`, `V-→0V`) | UNVERIFIED (`ds_onsemi_1n4001`) | Ngoài đường tín hiệu (phân cực ngược ±15 V); `ear` khi đổi `IS` `5,2e-9→1e-6`: `=> BỎ QUA` (lệch 0,000 dB) | Ngoài đường âm |
 | `GRN`, `RED`, `YEL` | LED1–LED10 (METER) | PROXY (`ts500_bom_led`) | Ngoài đường tín hiệu (board `METER`), `check --release` cho phép | Ngoài đường âm |

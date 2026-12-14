@@ -100,5 +100,5 @@ Dữ liệu chưa đọc:
 Kiểm thử/kit (việc của agent, không đổi tool thì không cần bump):
 - [ ] `gmk selftest` không chạy trong phiên 14/12 (không sửa tool); chạy khi sửa tool.
 - [ ] `vstripx_src` không có Gate (`gmk check` FAIL "no netlist" là đúng như thiết kế).
-- [ ] TS500 4b SỬA: Hi 0 dBu H3/H5, Mid 15 kHz alias, Lo H3 3 dBu. Lo 3 dBu: đổi `kRailKnee` 0,9→0,98 (bản tạm) không đổi H3 (−61,1 dBc) → KHÔNG do đầu gối rail; chưa xác định nguyên nhân.
+- [ ] TS500 4b SỬA còn lại (sau card BZX55C2V4, `tests/diag_4b_modes_zener_20261214.txt`): Mid H3 0/3/6 dBu (sản phẩm cao hơn 6–7 dB), Lo H3 3/6 dBu (không do đầu gối rail, không qua zener), alias 15 kHz −67,4 dBc. Chưa xác định nguyên nhân.
 Việc của người (agent KHÔNG làm): ABX/nghe; build Windows/macOS/CI; ký ACCEPT (`APPROVALS.tsv`); quyết định merge PR #2 (hiện: không merge, chờ người khác kiểm).
