@@ -1,7 +1,34 @@
 # Gear Mod Kit 0.16.7
 
-Gear Mod Kit 0.16.6 — Hardware-faithful analog-to-DSP modeling (`netlist -> ngspice + nodal DK -> C++/JUCE VST3`) with 5-layer Oracle & External Anchor verification.
+Từ netlist của gear thật → ngspice + nodal DK → C++/JUCE (VST3), có gate máy kiểm (`netlist -> ngspice + nodal DK -> C++/JUCE VST3`).
+Dành cho người làm mạch (white-box), không cần biết C++ để chạy gate; agent AI làm phần viết code theo `SKILL.md`.
 
-- Entry point: `SKILL.md` / `kit/AGENTS.md`
-- Maintainer checklist: chỉ ở bản full
-- Reference gear: `VDLTS500_0_1_6/`
+## Chạy thử (5 phút)
+
+Đã kiểm trên Ubuntu 24.04 (ngspice 42, g++ 13, numpy 2.5, scipy 1.18). Windows/macOS chưa kiểm.
+
+```bash
+sudo apt install ngspice g++ python3-pip
+pip install --break-system-packages numpy scipy
+cd gearmodkit                      # thư mục chứa README này
+python3 -I kit/tools/gmk.py check --root VDLTS500_0_1_6 --release --allow-accept   # gear mẫu, mong đợi: => PASS (1 ACCEPT đã duyệt)
+```
+
+Không có `--allow-accept` thì kết quả là `ACCEPT_PENDING`: có mục phải do người duyệt, không phải lỗi.
+
+## Bắt đầu gear của bạn
+
+```bash
+python3 -I kit/tools/gmk.py init ../MyComp --name MyComp --code MyC1 --comp-base
+python3 -I kit/tools/gmk.py stage next --root ../MyComp     # in đúng việc kế tiếp
+```
+
+Project mới `check` sẽ FAIL "no netlist" cho tới khi bạn `gmk.py lock <netlist.net>`: đó là bước đầu, không phải hỏng.
+Làm theo `kit/stages/S0_init.md` → `S5_release_gate.md`. Làm với agent: mở chat bằng `ROLE: HW` hoặc `ROLE: DSP`.
+
+## Tra cứu
+
+- Luật làm việc: `SKILL.md`, `kit/AGENTS.md`. Lệnh và cờ: `kit/README.md`.
+- Gear mẫu: `VDLTS500_0_1_6/`. Build VST3 cần CMake + JUCE 9.0.4 (xem `CMakeLists.txt`).
+- Kiểm chính kit (chỉ khi sửa tool, ~10 phút): `python3 -I kit/tools/gmk.py selftest`.
+- Gate PASS **không** chứng minh giống máy thật hay không còn alias: xem mục "Còn mở" trong `DECISIONS.md` của gear.
