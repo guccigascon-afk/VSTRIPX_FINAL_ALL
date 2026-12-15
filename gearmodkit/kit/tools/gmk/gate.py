@@ -348,6 +348,25 @@ def _release_stages(root, dec):
     res = evaluate_stages(root, dec)
     return [f'stage {k} FAIL: {"; ".join(map(str, v.get("issues") or ["not passed"]))[:200]}' for k, v in res['stages'].items() if not v.get('pass')]
 
+def _bridge_gate(root):
+    """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
+    (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product."""
+    import glob
+    cm = [f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True) if 'GMK_DK_BRIDGE' in open(f, encoding='utf8', errors='replace').read(400)]
+    if not cm: return 0, []
+    m = re.search(r'kOs\s*=\s*(\d+)', open(cm[0], encoding='utf8', errors='replace').read()); k_os = int(m.group(1)) if m else 0
+    bad = []; ev = os.path.join(root, 'evidence')
+    picks = sorted(glob.glob(os.path.join(ev, 'os_pick*.txt')))
+    use = [int(x) for f in picks for x in re.findall(r'=> os-pick: use --os (\d+)', open(f, encoding='utf8', errors='replace').read())]
+    if not use: bad.append('bridge product without evidence/os_pick*.txt holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
+    elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
+    fq = set()
+    for f in glob.glob(os.path.join(ev, '**', 'audit4b*.txt'), recursive=True):
+        if os.sep + 'superseded' + os.sep in f: continue
+        fq |= set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', open(f, encoding='utf8', errors='replace').read()))
+    if len(fq) < 2: bad.append(f'audit-4b evidence covers {len(fq)} test frequency (need >= 2, e.g. --f 1000 and --f 5000)')
+    return 1, bad
+
 def cmd_check(a):
     """gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json]
     Machine gate + handoff block. --release adds: no PROXY model in lib:, no PLACEHOLDER fixture, dsp: declared,
@@ -627,6 +646,8 @@ def cmd_check(a):
                 line('release', f'FAIL missing passing anchor evidence for Gate targets: {" ".join(uncovered)}', False)
         else:   # 0.16.4: not a FAIL (Gate `targets:` stays optional), but never silent: no external hardware number gates this release
             out.append(f'{"anchor":11s} UNANCHORED: Gate has no `targets:`; no published/own hardware measurement is checked by this release (see `gmk.py anchor`, kit/templates/targets.tsv)')
+    n_b, b_b = _bridge_gate(root)
+    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(b_b)[:300], not b_b)
     lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
     n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
     if rel_gate or (n_ and os.path.isfile(lp)):

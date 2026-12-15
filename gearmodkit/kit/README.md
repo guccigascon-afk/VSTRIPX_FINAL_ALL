@@ -1,4 +1,4 @@
-# Gear Mod Kit 0.16.13
+# Gear Mod Kit 0.16.14
 
 Phiên bản: file `VERSION`. Đây là tài liệu tra lệnh và gate; luật làm việc ở `AGENTS.md`. Kit sống trong plugin/skill gear-mod-kit; Project không chứa kit hay AGENTS. Cần Python 3 + numpy, scipy (WAV), ngspice, g++.
 
@@ -24,9 +24,12 @@ NL="netlist/<MÁY>_R1.net --models spice/models.lib --map sync_map.tsv --in IN -
 gmk.py dk bridge $NL --set P1=1 --outdir dsp --name ns [--config "OFF=SW1=LO;ON=SW1=HI"] [--os 8|4|2]
 python3 dsp/run.py check                      # 5/5
 gmk.py audit-4b $NL --set P1=0.3 --dsp dsp --params pot_P1=0.3 --levels 0 --f 1000   # và --f 5000
+gmk.py os-pick $NL --set P1=0.3 --levels -6,6   # chọn OS thấp nhất dưới ngưỡng che (NMR) + CPU; ghi kết quả vào evidence/os_pick_<ngày>.txt
 python3 dsp/run.py build --juce <JUCE>        # VST3
+python3 kit/tools/extra/bridge_suite.py       # 4 mạch mẫu (BJT, JFET, biến áp+lõi, opto) qua bridge, ~8 phút ở 8x
 ```
-Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, Mix, một núm mỗi pot (`pot_<ref>`), chọn config (file demo cũ giữ thành `.bak-*`). Phải đo cả `--f 5000`: ở 1 kHz alias trùng lên hài nên không thấy. Mặc định 8x; đo trên clipper RC+op-amp+2 diode, máy cloud 2 nhân, stereo 48k: 8x ≈ 40% một nhân, 4x ≈ 26%; 4x alias −52 dBc ở 5 kHz / −36 ở 10 kHz (8x: −79 / −57). Chỉ hạ `--os` khi mạch tuyến tính hoặc đã đo và chấp nhận.
+`check --release` của một project dùng bridge đòi: `evidence/os_pick*.txt` có dòng `=> os-pick: use --os N` với N ≤ kOs của sản phẩm, và audit-4b ở ≥ 2 tần số (1 kHz che alias).
+Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, Mix, một núm mỗi pot (`pot_<ref>`), chọn config (file demo cũ giữ thành `.bak-*`). Phải đo cả `--f 5000`: ở 1 kHz alias trùng lên hài nên không thấy. Mặc định 8x; đo trên clipper RC+op-amp+2 diode, máy cloud 2 nhân, stereo 48k: 8x ≈ 40% một nhân, 4x ≈ 26%; 4x alias −52 dBc ở 5 kHz / −36 ở 10 kHz (8x: −79 / −57). Đo 15/12 (`evidence/os_pick_bridge_suite_20261215.txt`, NMR vs mask mô hình nghiêm, không phải nghe thử): 4 mạch mẫu đều cần 8x (2x/4x vượt ngưỡng 5–33 dB); CPU stereo 48k 15–23% một nhân ở 8x. Biến áp+lõi ở 8x còn +1,1 dB (chưa tìm ra nguyên nhân): quyết bằng ABX. Hạ `--os` chỉ khi `os-pick` cho phép.
 
 ## Dựng Project (một lần mỗi gear)
 

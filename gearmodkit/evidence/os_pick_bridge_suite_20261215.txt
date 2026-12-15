@@ -1,0 +1,23 @@
+# os-pick on the bridge suite, 2026-12-15, kit 0.16.13, 2-core cloud box
+os-pick ce_bjt.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    21.7 dB @    943 Hz (5 kHz @ 6 dBu) | CPU 7.30 % | over
+  4x: worst NMR    18.9 dB @   1886 Hz (5 kHz @ 6 dBu) | CPU 12.64 % | over
+  8x: worst NMR    -2.9 dB @   3491 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 20.56 % | PASS
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)
+os-pick jfet_cs.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    23.0 dB @    943 Hz (5 kHz @ -6 dBu) | CPU 5.40 % | over
+  4x: worst NMR    17.2 dB @   3117 Hz (5 kHz @ 6 dBu) | CPU 12.20 % | over
+  8x: worst NMR    -3.5 dB @    779 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 17.94 % | PASS
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)
+os-pick xfmr_amp.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    33.3 dB @   4997 Hz (cymbal 9+11 kHz @ 6 dBu) | CPU 8.28 % | over
+  4x: worst NMR    17.7 dB @   2963 Hz (cymbal 9+11 kHz @ 6 dBu) | CPU 10.75 % | over
+  8x: worst NMR     1.1 dB @   3501 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 22.82 % | over
+=> os-pick: no tested OS reaches the limit (closest: --os 8, +1.1 dB); decide by ABX (gmk.py abx) at that OS, or fix the circuit model
+# note 15/12: xfmr_amp 8x +1.1 dB = marginal over a deliberately strict model. Tried 70-tap filters on the 4x<->8x stage: same +1.1 dB, CPU 23 -> 31 %, reverted. Oracle 8x vs 16x NMR -33 dB, so the reference is converged. Cause not found; not pursued (below the stop rule).
+os-pick opto_comp.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 10.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    18.7 dB @    943 Hz (5 kHz @ 10 dBu) | CPU 4.43 % | over
+  4x: worst NMR     5.8 dB @    961 Hz (cymbal 9+11 kHz @ 10 dBu) | CPU 9.94 % | over
+  8x: worst NMR    -2.9 dB @   3483 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 15.10 % | PASS
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)
+done

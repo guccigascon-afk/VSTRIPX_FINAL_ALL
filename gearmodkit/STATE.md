@@ -1,4 +1,4 @@
-# ĐANG Ở ĐÂU (15/12 tối NZ, kit 0.16.13) — đọc mục này trước
+# ĐANG Ở ĐÂU (15/12 tối NZ, kit 0.16.14) — đọc mục này trước
 **Goal (Thang 15/12):** kit chỉ phát cho nhân viên V Doan (circuit modelling, không cần C++): netlist → plugin chuẩn công nghiệp về âm và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit. Xong = X1–X10, mỗi dòng có lệnh + số; chỉ đạt khi Thang hài lòng.
 - Xong: sync strip + CI; anti-windup Oracle; crash MP573DK; tầng ra class-A TS500 (r11); audit-4b bắt buộc khai POT, nhận `--params k=v`; doc TS500 viết lại.
 - 0.16.13 (agent độc lập tìm 2 lỗi chặn, đã sửa): plugin từ `dk bridge` không có núm nào của mạch; alias 2x (−34 dBc 5 kHz, −23 dBc 10 kHz). Nay núm = pot/config, mạch giải 8x: null clipper −75…−79 dB (1/5/10 kHz), 2 pot + 1 switch −75 dB, run.py check 5/5, pluginval 10 SUCCESS. CPU clipper stereo 48k ≈ 40 % một nhân (4x ≈ 26 %) — **chưa tối ưu**, mạch nhiều phần tử phi tuyến sẽ nặng hơn.
@@ -7,28 +7,11 @@
 - **X3:** Z2V4 (±5 % BV nghe ra ở Hi), 2N6488 curve-check xấu: UNVERIFIED, hết nguồn công khai.
 - X10: Thang nghe / DAW.
 
-# ĐANG Ở ĐÂU (15/12 NZ) — đọc mục này trước; các dòng 14/12 bên dưới là lịch sử
-- **X8 (15/12, agent độc lập chỉ đọc slim): X3 và X4 FAIL, chưa phát hành.** (1) 4b chỉ sạch tới +6 dBu: +12 dBu SỬA cả 3 mode; 40 Hz +10 dBu và null 15 kHz 0 dBu SỬA. (2) Audit đặt Oracle P2=0,5 trong khi sản phẩm P2=1, `--vfs-out 27.61` che chênh lệch; P2=1 + vfs-out 55.22: Lo 0 dBu gain −0,45 dB, Mid +12 dBu vẫn SỬA, Lo +12 dBu DK Oracle hỏng (ngspice H2 −27,9/H3 −29,5, sản phẩm −21,9/−24,2). (3) Z2V4 mode Hi ±5 % = GHI. (4) Gói slim còn PDF/schematic/ảnh bên thứ ba, ghi chú nội bộ, không LICENSE.
-- Kit 0.16.9. X1 selftest PASS (full và slim), X2 check PASS, X6 VST3 Linux + pluginval 10 (DSP không đổi từ lần chạy), X7 make_slim + selftest slim + claude plugin validate PASS.
-- X4 TS500: 4b Mid, Lo không SỬA; Hi không SỬA ở −20…0 dBu, 6 dBu SỬA null −41 dB.
-- X5: TS500 `check --release` không cờ PASS (dòng ACCEPT r5 gỡ 15/12, Thang đồng ý).
-- 15/12 đã đào thêm: MP573 đạt spec hãng FR/THD/Zin; forum không cho số đo mới; imgur/gearspace không đọc được (không lách).
-- Còn mở: X8 phiên độc lập; Windows build, DAW, nghe (người); TrueGrit không có zip trong repo lẫn Project; ảnh imgur MP573 t339 m1879/t228 m1199 (cần người mở).
 
-# ĐANG Ở ĐÂU (14/12 NZ) — đọc 12 dòng này trước
-- Kit 0.16.5 (runtime DK nhanh hơn ~19–23 %, cùng nghiệm ≤ 2.3e-9 V). selftest/check PASS. CPU strip: `vstripx_src/evidence/bench_runtime_0165_20261214.txt`; `verify_x` 18/18 PASS với runtime mới (`vstripx_src/evidence/verify_x_runtime_0165_20261214.txt`). Dừng việc CPU (Thang 14/12). MP573 `audit4b_LINE30_*` đã chạy lại 14/12 (JUCE 8.0.4 dựng trong container): `check --release` PASS.
-- Project = V-STRIP X. Việc theo thứ tự: (1) MU524 H3 — đã điều tra, KHÔNG sửa model (vstripx_src/evidence/mu524_h3_investigation_20261213.txt: không núm đơn nào chữa được, tốt nhất SUA 140→132); (2) đo lại CPU strip (bench_r5 = 40,1 % nominal 48k, mục tiêu 10 %); (3) TP2/TP1 netlist TS500 lệch 1,4 dB.
-- 4b TS500 mở rộng 14/12: Hi 0 dBu H3/H5, Mid 15 kHz 0 dBu alias, Lo H3 3 dBu = SỬA (DECISIONS_TS500 "4b mở rộng"); chưa sửa DSP.
-- Cần người: ACCEPT TS500 100 Hz H4 0 dBu; ABX; Windows/macOS/CI.
-- 14/12 đã thử và KHÔNG làm (có số, `mp573_gate/docs/DECISIONS_MP573.md`): vá active-set `solveActiveSet` (bug thật nhưng MP573 NV=8: −2…−23 % CPU, không cùng nghiệm, test vẫn FAIL); neo MP573 bằng `targets.tsv` (`anchor fr_db` dùng `gmk ac` sai với Q/biến áp; số SOS thiếu điều kiện) → MP573 giữ UNANCHORED.
-- 14/12 tài liệu donor Sound Skulptor: `refs/soundskulptor/` (FACTS 82 dòng (gồm điểm hiệu chỉnh chính thức từ setup guide) có URL gốc, SPECS, URLS 258 PDF + 573 topic forum, ảnh DC-point của staff). Mọi dòng UNVERIFIED; chưa map node→netlist (việc kế: MP573 A..L, TS500 TP1..7, CP554 A..G làm anchor tp_v).
-- 14/12 TS500 netlist r4 (T2 XFMR tỉ số MỖI cuộn 1:1 = 1:2 tổng) đã khóa: XLR/TP7 1,916 (máy 1,878), 1 kHz +0,35 dB (trước +5,87); DK vs ngspice gain 0,0006 dB; sản phẩm C++ không đổi; V/FS ra audit 27,61. 4b SỬA Hi/Lo/Mid/15 kHz không do T2. `VDLTS500_0_1_6/DECISIONS.md` block r4. CHỜ Thang: ACCEPT audit4b r6 (H4 0 dBu, cùng số đã ACCEPT ở r5).
-- 14/12 TS500 card `Z2V4` → BZX55C2V4: Oracle SAT Hi/Lo −3,34 → −2,39 dB (máy −2,50); 4b Hi hết SỬA méo, Mid còn H3 6–7 dB, Lo H3 và alias 15 kHz không đổi. ACCEPT chờ Thang nay là `audit4b_TS500_mode1_r7_zener.txt` (H3 0 dBu), thay r6.
-- 14/12 TS500 vs số đo thật (`VDLTS500_0_1_6/tests/probe_sweep_20261214.txt`): TP1..7 JPK t134 khớp ±0,2 dB khi SAT left+pots 10 (FAIL TP2/TP1 cũ = config anchor sai, không phải model); bảng test chính thức t83: speed/BIAS khớp ≤0,2 dB tương đối, nhưng XLR lệch +5 dB với T2 nối tiếp, khớp nếu S1‖S2 → cần HW xem T2 (chưa sửa; targets.tsv chưa đổi, chờ duyệt).
-- "Xong" = không SỬA trên đường âm chính theo bảng ngưỡng tai + CPU đạt + ABX + mục sai lệch đã biết ghi rõ (không gọi "1:1").
----
-# STATE — Gear Mod Kit 0.16.13 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.13` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+**Project đóng băng** (TS500, V-STRIP X, MP573): trạng thái cuối ở `docs/FROZEN_PROJECTS.md`. Chỉ giữ CI xanh; không đuổi số mới.
+
+# STATE — Gear Mod Kit 0.16.14 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.14` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).
@@ -72,6 +55,15 @@ KHÔNG phải "xong": chat đóng; selftest xanh một mình; `check --release` 
 Sau khi xong: đóng băng. Chỉ mở lại khi có lỗi đo được, lỗi kỹ thuật, hoặc hành vi nghe cụ thể.
 
 ## ĐANG LÀM DỞ (mục 4: việc mở; làm theo thứ tự, agent tự quyết, không chờ Thang; hook continuity đọc đúng tiêu đề này)
+
+**KẾ HOẠCH KIT (15/12 tối, Thang duyệt auto pilot).** Mỗi bước dừng khi đạt ngưỡng đã định; không đo vượt ngưỡng.
+- [x] K1 tách STATE: project đóng băng sang `docs/FROZEN_PROJECTS.md`.
+- [x] K2 bộ 4 mạch mẫu `fixtures/bridge_suite` (BJT, JFET, biến áp+lõi, opto) + `kit/tools/extra/bridge_suite.py`: 8x PASS cả 4 (null −70…−110 dB, CPU 17–26 %); 2x FAIL 3/4 ở 5 kHz (phép thử nhạy).
+- [x] K3 `gmk.py os-pick` (NMR vs mask, CPU, chọn OS thấp nhất, `--wav` xuất cặp ABX): 4 mạch mẫu, `evidence/os_pick_bridge_suite_20261215.txt`: BJT/JFET/opto cần 8x (2x/4x vượt 5–33 dB), biến áp+lõi 8x còn +1,1 dB (nguyên nhân chưa rõ; lọc 70 tap cho tầng ngoài không đổi; không đuổi tiếp). CPU stereo 48k 15–23 % một nhân ở 8x.
+- [x] K4 gate (0.16.14): `check --release` của project dùng bridge đòi evidence os-pick (OS ≤ kOs) + audit-4b ≥ 2 tần số; `kit/tests/test_bridge_gate.py` có 3 negative control.
+- [ ] K5 phiên độc lập lần 2 trên bộ 4 mạch (sau K3–K4).
+- [ ] K6 gói ABX cho Thang (OS chọn vs 8x) — U1.
+- [ ] K7 slim sạch + selftest slim + CI xanh.
 - [x] L43 (→X4) đã làm 07/12 14:25: vá dk.py/runtime/deck, test mới, selftest 198 PASS; audit-4b −20/−10 BỎ QUA, 0 dBu còn H4 SỬA (xem 3b). CÒN: ABX của Thang cho H4 0 dBu; bench_jpk 23/23, product_test, CPU chạy lại sau vá (chưa chạy).
 - [x] L45 (→X5) xong 07/12 14:5x: `check --release` đọc verdict trong evidence audit4b*/verify_cpp* (`release_verdict_bad`); `=> SỬA`/`=> FAIL`/`FAIL` mà không có dòng `ACCEPT <file>: <lý do ≥15 ký tự>` trong DECISIONS.md → FAIL. Test `kit/tests/test_release_verdict.py` FAIL trên gmk cũ, PASS trên gmk mới; trên cây TS500 thật gate đã chặn r4 (6 dòng SỬA) trước khi sửa DECISIONS. H4 0 dBu: Thang quyết BỎ QUA (lệch 0,1 dB so với sàn), ghi `ACCEPT tests/audit4b_TS500_mode1_r5_dkfix.txt` trong DECISIONS.md; không ABX.
 - [x] L46 (→X4) xong 07/12: đo cùng máy @48/96/192k (`tests/cpu_TS500_0_1_6.txt` & `DECISIONS.md ## CPU`): 1296,9 / 1296,0 / 1295,0 ns/stereo_spl (6,23% / 12,44% / 24,86% CPU, Newton 0 closed-form; Oracle DK 36221,6 ns/spl, newton=7,75/100).

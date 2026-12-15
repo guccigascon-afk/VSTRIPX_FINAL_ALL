@@ -1,0 +1,7 @@
+VCC	-	bridge suite rail	UNVERIFIED	15
+V+	-	bridge suite rail	UNVERIFIED	15
+V-	-	bridge suite rail	UNVERIFIED	-15
+T1_LM	-	selftest value	PLACEHOLDER	2
+T1_DCR_P	-	selftest value	PLACEHOLDER	50
+T1_DCR_S	-	selftest value	PLACEHOLDER	200
+T1_K	-	selftest value	PLACEHOLDER	0.999

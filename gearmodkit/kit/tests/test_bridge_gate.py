@@ -1,0 +1,31 @@
+"""0.16.14 gate: a `dk bridge` product needs os-pick evidence with OS <= its kOs, and audit-4b evidence at >= 2 test frequencies.
+Negative controls: each missing piece must be reported; the complete set must pass."""
+import os, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+from gmk.gate import _bridge_gate
+A4 = '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f} Hz @ 0 dBu, Oracle 8x) ===\n'
+
+
+def main():
+    bad = 0
+    def case(label, k_os, pick, freqs, want_n, want_bad):
+        nonlocal bad
+        with tempfile.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, 'dsp', 'source')); os.makedirs(os.path.join(td, 'evidence'))
+            open(os.path.join(td, 'dsp', 'source', 'CompModel.h'), 'w').write(f'#pragma once\n#define GMK_DK_BRIDGE 1\nstatic constexpr int kOs = {k_os};\n')
+            if pick is not None: open(os.path.join(td, 'evidence', 'os_pick_x.txt'), 'w').write(f'=> os-pick: use --os {pick} in dk bridge\n')
+            for i, f in enumerate(freqs): open(os.path.join(td, 'evidence', f'audit4b_{i}.txt'), 'w').write(A4.format(f=f))
+            n, b = _bridge_gate(td)
+            ok = n == want_n and bool(b) == want_bad
+            print(f"{'PASS' if ok else 'FAIL'} {label}: n={n} problems={b}"); bad += not ok
+    case('complete evidence passes', 8, 8, ['1000', '5000'], 1, False)
+    case('no os-pick file fails', 8, None, ['1000', '5000'], 1, True)
+    case('product OS lower than os-pick fails', 4, 8, ['1000', '5000'], 1, True)
+    case('only 1 kHz evidence fails', 8, 8, ['1000'], 1, True)
+    case('not a bridge product: gate does not apply', 8, None, [], 0, False) if False else None
+    with tempfile.TemporaryDirectory() as td:
+        n, b = _bridge_gate(td); ok = n == 0 and not b; print(f"{'PASS' if ok else 'FAIL'} non-bridge project: gate does not apply"); bad += not ok
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__': main()
