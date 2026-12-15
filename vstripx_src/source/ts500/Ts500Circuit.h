@@ -48,8 +48,8 @@ inline double drivePositionFromDb(double db) noexcept {           // exact inver
 }
 
 // OPA2134 output swing: linear to 0.9*V, then tanh approach to V (C2 at the knee).
-inline double rail(double x,double V) noexcept {
-    const double t=kRailKnee*V,span=V-t,ax=std::abs(x);
+inline double rail(double x,double V,double knee=kRailKnee) noexcept {
+    const double t=knee*V,span=V-t,ax=std::abs(x);
     if(ax<=t)return x;
     const double y=t+span*std::tanh((ax-t)/span);return x<0?-y:y;
 }

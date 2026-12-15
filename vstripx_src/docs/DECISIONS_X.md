@@ -118,3 +118,6 @@ LA502 GR theo tần số: hardware 10 / 5,5 / 2,5 dB ở 1 / 10 / 20 kHz (cực 
 - Gates: ctest 3/3, `verify_x_sync_20261215.txt` RESULT PASS, `same_files` PASS.
 - Luật: đổi `gearmodkit/VDLTS500_0_1_6/source/` thì đồng bộ strip + chạy `verify_x` trong cùng commit.
 - TS500 donor còn X3/X4 FAIL (`gearmodkit/STATE.md`); strip thừa hưởng đến khi donor sửa xong.
+
+## 2026-12-15 · TS500 class-A output (đồng bộ donor)
+Tầng ra TS500 đổi theo donor (xem VDLTS500 DECISIONS 15/12). ctest 3/3, verify_x PASS (`evidence/verify_x_classA_20261215.txt`). Âm ở mức nóng đổi: hết kẹp một phía.

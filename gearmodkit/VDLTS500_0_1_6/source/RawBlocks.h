@@ -23,9 +23,11 @@ struct RawBlock {
     bool coreFit=ts500::kHd1CoreFit;   // target-fit layer switch (HD1 core saturation)
     double coreEta=ts500::kCoreRayleigh,coreSat=ts500::kCoreSatH,headC=ts500::kHeadC,g1b=1,headGain=1,outNorm=1;
     double* tap=nullptr;
+    double im=0,imStep=0;   // T2 magnetising current [A] and T/L of one internal sample
     bool on[3]{},bon[3]{},lon[3]{};   // 0.1.5 idle-branch skip: branch runs only while its switch weight > 0   // bench only (tests/bench_jpk.cpp): TP1..TP6 volts; null in the product, no effect on output
     static void clr(ts500::Bq& b) noexcept {b.z1=b.z2=0;}
     void prepare(double fs,const ClampBank& bank,int padSamples=2) noexcept {
+        im=0;imStep=1.0/(fs*ts500::kT2Lm);
         pad=padSamples;loZ[0]=loZ[1]=hiZ[0]=hiZ[1]=0;padZ[0]=padZ[1]=0;firMid={};
         using namespace ts500;
         t1.prepare(fs);
@@ -88,7 +90,10 @@ struct RawBlock {
         const double tp6=de.run(l);                                // U11a
         if(tap){tap[0]=v;tap[1]=vu2;tap[2]=pb;tap[3]=bump;tap[4]=l;tap[5]=tp6;}
         const double tp7=2.0*double(p2)*tp6;                       // P2 (OUTPUT) + U12a x2
-        const double ca=tp7>=0?rail(tp7,kClassAPosV):-rail(-tp7,kClassANegV);   // Q1 / U13 class-A limits
+        constexpr double kZ=kT2PriDcr+kT2SecRefl,kK=1.0+kT2PriDcr/kT2SecRefl;   // T2 seen from TP7
+        const double vneg=std::max((kClassAIq+im/kK)/(1.0/kZ+1.0/R40),0.5);      // Q1 cut-off level with the stored current
+        const double ca=tp7>=0?rail(tp7,kClassAPosV,kClassAKnee):-rail(-tp7,vneg,kClassAKnee);          // Q1 / U13 class-A limits
+        im+=imStep*(ca-kT2PriDcr*(ca/kZ+im/kK));                                // L dim/dt = voltage on the T2 core
         float y=float(ca*(kOutStageGain/2.0)*outNorm);
         if(pad>0){const float o=padZ[pad-1];padZ[1]=padZ[0];padZ[0]=y;y=o;}
         return y;          // T2 1:2

@@ -1,10 +1,9 @@
 # cmd: python3 -I ../kit/tools/gmk.py dk verify-cpp netlist/TS500.net --board MAIN --models spice/models.lib --map sync_map.tsv --gnd 0V --set SW1=MID,SW2=HI,SW3=MID,SW4=MID --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --load OUT_HOT,OUT_COLD=10k --level -10 --oracle-spice
-# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=a1a4461a source/ModelData.h=a697e4a4 source/PluginProcessor.cpp=af8b04ae source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=4058877f source/Transport.h=3c183adb source/Ts500Circuit.h=032fcc56 spice/models.lib=e906ae4e
-gear_dk.h: 1 configs, pot groups ['P1', 'P2'] -> /tmp/gmk_vcpp_xhiu1q_v
+gear_dk.h: 1 configs, pot groups ['P1', 'P2'] -> /tmp/gmk_vcpp_qejdouyb
 # netlist netlist/TS500.net sha256 0cf0dfe4
 # mode: monolithic
-# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=a1a4461a source/ModelData.h=a697e4a4 source/PluginProcessor.cpp=af8b04ae source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=4058877f source/Transport.h=3c183adb source/Ts500Circuit.h=032fcc56 spice/models.lib=e906ae4e
+# dsp sha256 source/Compensation.h=ab667638 source/CubicAdaa.h=1814a790 source/DspCore.h=a1a4461a source/ModelData.h=2e5b6341 source/PluginProcessor.cpp=af8b04ae source/PluginProcessor.h=8cad3e74 source/RawBlocks.h=406c7e39 source/Transport.h=3c183adb source/Ts500Circuit.h=83c281ee spice/models.lib=e906ae4e
 check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))
 compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
-MAIN        : null -209.43 dB (PASS <= -120 dB) | dc 5.0e-12 V (PASS <= 1e-4) | CPU 15692.8 ns/spl (301.30% @ 192k,   0.3x RT) | nl=41 state=50 newton=4.75/54 | alias@15k  -80.4 dBc (re max(15k, 1k out))
+MAIN        : null -209.36 dB (PASS <= -120 dB) | dc 5.3e-12 V (PASS <= 1e-4) | CPU 16527.9 ns/spl (317.34% @ 192k,   0.3x RT) | nl=41 state=50 newton=5.22/200 | alias@15k  -80.1 dBc (re max(15k, 1k out))
 oracle ngspice: gain +5.013 vs +5.012 dB (diff 0.0006 dB) | max harm diff (> -90 dBc) 0.50 dB, max residual -108.6 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)
