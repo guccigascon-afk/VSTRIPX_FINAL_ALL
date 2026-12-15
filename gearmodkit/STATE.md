@@ -1,15 +1,16 @@
-# ĐANG Ở ĐÂU (15/12 khuya NZ, kit 0.16.15) — đọc mục này trước
-**Auditor tổng 15/12 (chạy lại mọi lệnh trên bản sao sạch, HEAD 18f72fb):** selftest 0.16.14 rc 0; TS500 `check --release` PASS; MP573 ACCEPT_PENDING (2 dòng cần người ký); 24 đòn vào gate: 2 đòn lọt, cả hai ở gate bridge. Lỗi tìm được và trạng thái:
+# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.16) — đọc mục này trước
+**Auditor tổng 15/12 (chạy lại mọi lệnh trên bản sao sạch, HEAD 18f72fb):** selftest 0.16.14 rc 0; TS500 `check --release` PASS; MP573 ACCEPT_PENDING (2 dòng cần người ký); 25 đòn vào gate: 2 đòn lọt, cả hai ở gate bridge. Lỗi tìm được và trạng thái:
 | Mức | Lỗi | Trạng thái |
 |---|---|---|
 | High | Plugin từ `dk bridge` giải 8x ở mọi host rate: 192k = 129–146 % một nhân | sửa 0.16.15: 13–22 % |
 | High | Gate bridge nhận os-pick của mạch khác và 4b kết bằng `=> SỬA` | sửa 0.16.15, 4 negative control mới |
 | High | CPU vượt trần 25 % với mạch nhỏ (fuzz 38 %, 12AX7 40 % ở 48k) | sửa 0.16.15: 24 % / 17 % |
-| High | Card đèn của kit không có dòng lưới: overdrive sai khoảng 1,6 dB mức, 10 dB H2, kit im lặng | nay có WARN; **còn mở A1** |
+| High | Card đèn của kit không có dòng lưới: tầng 12AX7 ở +10 dBu sai 2,6 dB mức ra, 11 dB H2, kit im lặng | sửa 0.16.16 cho 12AX7, 12AU7 (số đo thật); đèn khác có WARN |
 | High | Solver C++ gần như không hội tụ ở TS500 toàn mạch (`verify-cpp`, fixtures/ts500_r2): 131 vòng Newton/mẫu, alias +3,9 dBc (null 1 kHz vẫn PASS) | sửa 0.16.15: 6,6 vòng, −52,9 dBc |
 | Medium | os-pick báo +1,1 dB giả ở mạch biến áp | sửa 0.16.15: −22 dB |
-Sau sửa: selftest 0.16.15 rc 0, VST3 từ netlist mới pluginval 10 SUCCESS (Linux), V-STRIP X `verify_x` PASS. Số: `evidence/audit_tong_20261215.txt`.
-Việc mở, theo thứ tự: **A1** `ISG`/`NG` cho 12AX7, 12AU7, 6V6GT từ đường Ig(Vgk) có nguồn. **A2** MP573 ở +20 dB drive 36–42 % một nhân. **A3** os-pick chạy Oracle Python 3–5 phút/mạch. **A4** `verify-cpp` in alias@15k và số vòng Newton nhưng không chấm: hỏng như trên vẫn PASS. **K6**, **X10** (Thang nghe/DAW).
+Sau sửa: selftest 0.16.16 rc 0, VST3 từ netlist mới pluginval 10 SUCCESS (Linux), V-STRIP X `verify_x` PASS. Số: `evidence/audit_tong_20261215.txt`.
+Nguồn đèn (Thang gửi 16/12): manual + trang uTracer (đường cong đo thật), circuit-codex (24 card CC0, hơn 40 mạch ampli có netlist + bảng điện áp in trên schematic, dùng làm donor hoặc điểm neo DC).
+Việc mở, theo thứ tự: **A1** dòng lưới cho đèn công suất (6V6, EL84, EL34, 6L6GC) và 12AY7, 12AT7: chưa thấy số đo; anode 12AU7 của kit thấp hơn ECC82 đo trong manual uTracer 15–28 % (một đèn, card bám datasheet RCA). **A2** MP573 ở +20 dB drive 36–42 % một nhân. **A3** os-pick chạy Oracle Python 3–5 phút/mạch. **A4** `verify-cpp` in alias@15k và số vòng Newton nhưng không chấm: hỏng như trên vẫn PASS. **K6**, **X10** (Thang nghe/DAW).
 **Goal (Thang 15/12):** kit chỉ phát cho nhân viên V Doan (circuit modelling, không cần C++): netlist → plugin chuẩn công nghiệp về âm và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit. Xong = X1–X10, mỗi dòng có lệnh + số; chỉ đạt khi Thang hài lòng.
 - Xong: sync strip + CI; anti-windup Oracle; crash MP573DK; tầng ra class-A TS500 (r11); audit-4b bắt buộc khai POT, nhận `--params k=v`; doc TS500 viết lại.
 - 0.16.13 (agent độc lập tìm 2 lỗi chặn, đã sửa): plugin từ `dk bridge` không có núm nào của mạch; alias 2x (−34 dBc 5 kHz, −23 dBc 10 kHz). Nay núm = pot/config, mạch giải 8x: null clipper −75…−79 dB (1/5/10 kHz), 2 pot + 1 switch −75 dB, run.py check 5/5, pluginval 10 SUCCESS. (CPU: xem bảng auditor tổng.)
@@ -21,8 +22,8 @@ Việc mở, theo thứ tự: **A1** `ISG`/`NG` cho 12AX7, 12AU7, 6V6GT từ đ�
 
 **Project phụ** (TS500, V-STRIP X, MP573, TrueGrit): chưa xong, xếp sau kit; lịch sử + việc mở ở `docs/SECONDARY_PROJECTS.md`. Làm khi kit đạt hoặc khi kit làm chúng hỏng.
 
-# STATE — Gear Mod Kit 0.16.15 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.15` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.16 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.16` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).

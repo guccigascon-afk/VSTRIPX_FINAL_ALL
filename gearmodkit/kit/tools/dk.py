@@ -282,7 +282,7 @@ VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15          # ngspice-42 constants 
 BJT_KEYS = ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE')
 DIODE_KEYS = ('IS', 'N', 'RS', 'BV', 'IBV', 'NBV')   # NBV: breakdown emission (ngspice); absent = N
 JFET_KEYS = ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')
-TRIODE_KEYS = ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG')
+TRIODE_KEYS = ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG: grid current Ig = GG (ln(1+exp(CG Vgk))/CG)^XI (Dempwolf & Zoelzer, DAFx-11 eq. 11 without Ig0)
 OPAMP_KEYS = ('A0', 'GBW', 'VHR', 'SR')
 AW_SPAN, AW_OVER = 3.0, 0.5            # op-amp pole-node clamp: start and maximum overrun, in VHALF units
 OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R', 'R_MIN')
@@ -292,7 +292,7 @@ PENTODE_KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG')
 BJT_DEF = dict(IS=1e-16, BF=100, BR=1, NF=1, NR=1, VAF=0, VAR=0, IKF=0, IKR=0, ISE=0, NE=1.5, ISC=0, NC=2, NKF=0.5, RB=0, RC=0, RE=0)
 DIODE_DEF = dict(IS=1e-14, N=1, RS=0, BV=0, IBV=1e-3)
 JFET_DEF = dict(VTO=-2.0, BETA=1e-4, LAMBDA=0.0, IS=1e-14, N=1.0, RD=0.0, RS=0.0)
-TRIODE_DEF = dict(MU=100.0, EX=1.4, KG1=1060.0, KP=600.0, KVB=300.0, ISG=0.0, NG=1.5)
+TRIODE_DEF = dict(MU=100.0, EX=1.4, KG1=1060.0, KP=600.0, KVB=300.0, ISG=0.0, NG=1.5, GG=0.0, XI=1.5, CG=10.0)
 OPAMP_DEF = dict(A0=1e5, GBW=1e7, VHR=1.5, SR=1e7)   # SR in V/s (default 10 V/us, generic; datasheet value in the .MODEL OPAMP card)
 OPTO_DEF = dict(IS_LED=1e-12, N_LED=2.0, R_LED=100.0, I_REF=0.01, R_DARK=1e6, R_ON=200.0, GAMMA=1.0, TAU_A=0.005, TAU_R=0.050, R_MIN=0.0, U_CELL=0.0)
 VCA_DEF = dict(EC_MV=6.1e-3, R_IN=1.0, I_MAX=2e-3)
@@ -343,6 +343,16 @@ def matched_card(name, kind, p):
     else: keys = DIODE_KEYS
     kept = {k: p[k] for k in keys if k in p}
     return f'.MODEL {name} {kind} (' + ' '.join(f'{k}={v:g}' for k, v in kept.items()) + ')', sorted(set(p) - set(kept))
+
+
+def grid_current(vg, gg, xi, cg):
+    """-> (Ig, dIg/dVg) of the GG/XI/CG grid law; smooth through 0 V, ~GG Vg^XI above, exponential below."""
+    a = cg * vg
+    if a > 40.0: s, sig = vg, 1.0
+    elif a < -40.0: return 0.0, 0.0
+    else: ea = math.exp(a); s, sig = math.log1p(ea) / cg, ea / (1.0 + ea)
+    ig = gg * s ** xi
+    return ig, xi * ig / s * sig
 
 
 def pnjlim(vnew, vold, vt, vcrit):
@@ -447,7 +457,10 @@ class Devices:
                         i[k] = coef + g * vpk
                         J[k, k] = dcoef * de1_pk + g
                         J[k, k + 1] = dcoef * de1_gk
-                if p['ISG'] > 0.0:
+                if p.get('GG', 0.0) > 0.0:
+                    ig, dig = grid_current(vgk, p['GG'], p['XI'], p['CG'])
+                    i[k + 1] = ig + g * vgk; J[k + 1, k + 1] = dig + g
+                elif p['ISG'] > 0.0:
                     vt = p['NG'] * VT; eg = math.exp(min(vgk / vt, 200.0))
                     i[k + 1] = p['ISG'] * (eg - 1.0) + g * vgk
                     J[k + 1, k + 1] = p['ISG'] * eg / vt + g
@@ -590,7 +603,7 @@ class Devices:
                 vt = p['N'] * VT; vc = vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30)))
                 out[k] = pnjlim(vnew[k], vold[k], vt, vc); out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vc)
             elif dv['kind'] == 'V':
-                if p['ISG'] > 0.0:
+                if p['ISG'] > 0.0 and not p.get('GG', 0.0) > 0.0:
                     vt = p['NG'] * VT; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
             elif dv['kind'] == 'OPTO':
                 vt = p['N_LED'] * VT; out[k] = pnjlim(vnew[k], vold[k], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS_LED'], 1e-30))))
@@ -695,8 +708,8 @@ class NLModel:
     def grid_warn(self):
         """0.16.15 -> '' or a WARN line: the grid went positive on a tube card without ISG (no grid conduction: blocking and H2 are then wrong by dBs)."""
         hot = {r: g for r, g in self.grid_pos.items() if g > 0.1}
-        return '' if not hot else ('WARN tube grid driven positive but its .MODEL has no grid current (ISG): ' + ', '.join(f'{r} Vgk max +{g:.2f} V' for r, g in sorted(hot.items()))
-                                   + '; level and harmonics above this drive are NOT the real tube. Add ISG/NG from a sourced Ig(Vgk) curve, or stay below this level')
+        return '' if not hot else ('WARN tube grid driven positive but its .MODEL has no grid current (GG/XI/CG or ISG): ' + ', '.join(f'{r} Vgk max +{g:.2f} V' for r, g in sorted(hot.items()))
+                                   + '; level and harmonics above this drive are NOT the real tube. Add GG/XI/CG from a sourced Ig(Vgk) curve, or stay below this level')
 
     def run(self, u, probe=None):
         """time domain from the operating point; returns y (= d x) per sample (and probe . x when probe is given)."""
@@ -705,7 +718,7 @@ class NLModel:
         s = K * (m['Q'] @ x0)
         v = self.v_dc.copy(); y = np.empty(len(u)); y2 = np.empty(len(u)); Q2 = 2 * K * m['Q']
         Pu, Pdc, PU = self.P; Xu, Xdc, XU, XN = self.Xu, self.Xdc, self.XU, self.XN; d = m['d']
-        bare = [(dv['ref'], dv['k'] + (1 if dv['kind'] == 'V' else 2)) for dv in self.dev.d if dv['kind'] in ('V', 'PENTODE') and not dv['p'].get('ISG', 0.0) > 0.0]   # tubes whose card has no grid current
+        bare = [(dv['ref'], dv['k'] + (1 if dv['kind'] == 'V' else 2)) for dv in self.dev.d if dv['kind'] in ('V', 'PENTODE') and not dv['p'].get('ISG', 0.0) > 0.0 and not dv['p'].get('GG', 0.0) > 0.0]   # tubes whose card has no grid current
         for n, un in enumerate(u):
             p = Pu * un + Pdc + PU @ s
             v, it, conv = self.newton(p, v)

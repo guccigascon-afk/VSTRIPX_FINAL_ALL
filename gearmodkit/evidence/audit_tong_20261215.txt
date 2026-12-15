@@ -75,3 +75,28 @@ SUCCESS
 # dk verify-cpp fixtures/ts500_r2 -10 dBu: 0.16.14 newton 130.98/200 alias@15k +3.9 dBc ; 0.16.15 newton 6.56/200 alias@15k -52.9 dBc; null -176 dB ca hai
 # pluginval strictness 10, VST3 tu evidence/bridge_cpu_fuzz (Linux): SUCCESS
 # selftest 0.16.15: selftest PASS rc=0 
+
+# 2026-12-16, kit 0.16.16: dong luoi den. evidence/bridge_cpu_tube_20261215.net, P1=0.8, gmk dk thd --levels 0,10,16,24
+# cot: in_dbu,out_dbu,gain_db,h2..h7 ; truoc (khong GG):
+10,37.830,27.830,-21.53,-15.94,-53.56,-28.77,-44.05,-44.65
+# 0.16.16 dk / ngspice / den EHX-1:
+10,35.213,25.213,-10.26,-18.59,-17.69,-38.33,-31.26,-40.70
+10,35.213,25.213,-10.27,-18.59,-17.70,-38.35,-31.29,-40.73
+10,35.319,25.319,-10.39,-18.43,-17.83,-39.74,-31.49,-41.82
+# fit ECC82 va anode kit vs do (mA): Va,Vg,do,kit
+<=10V GG 3.5893e-04 XI 1.361 err max 9.4% med 3.7%
+Ia 12AU7 kit vs measured (mA), Vg=0..+10
+100 0 11.9 9.1
+150 0 20.9 16.7
+190 0 28.5 23.8
+100 5 31.5 22.6
+150 5 43.1 32.5
+100 10 46.5 39.7
+150 10 60.4 51.6
+# selftest 0.16.16: selftest PASS rc=0 
+# bridge_suite 0.16.15:
+ce_bjt     bridge ok | run.py check PASS | worst null  -109.9 dB (limit -60) | 1000:ok 5000:ok | CPU stereo 48k 13.52 % of one core, 8x
+jfet_cs    bridge ok | run.py check PASS | worst null   -70.3 dB (limit -60) | 1000:ok 5000:ok | CPU stereo 48k 12.90 % of one core, 8x
+xfmr_amp   bridge ok | run.py check PASS | worst null   -95.6 dB (limit -60) | 1000:ok 5000:ok | CPU stereo 48k 13.38 % of one core, 8x
+opto_comp  bridge ok | run.py check PASS | worst null   -75.3 dB (limit -60) | 1000:ok 5000:ok | CPU stereo 48k 9.41 % of one core, 8x
+bridge_suite: PASS (4 circuits, 0 problems)

@@ -2,6 +2,12 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.16 (16/12, dòng lưới đèn; test: `kit/tests/test_tube_grid.py`)
+- Triode có dòng lưới: `GG`, `XI`, `CG` trong `.MODEL … TRIODE`, `Ig = GG·(ln(1+exp(CG·Vgk))/CG)^XI` (Dempwolf & Zölzer, DAFx-11), trong dk, deck ngspice và C++. `12AX7`: tham số đo thật (Table 1, đèn RSD-1). `12AU7`: fit một ECC82 đo bằng uTracer (manual tr. 52, `models/curves/12AU7_ig_vg.csv`, sai lớn nhất 9,4 % ở +5/+10 V); `CG` mượn của 12AX7.
+- Tầng 12AX7 (lưới 68k, +10 dBu): mức ra −2,6 dB, H2 −21,5 → −10,3 dBc so với card cũ. dk và ngspice lệch 0,001 dB, C++ null −223 dB. Ba đèn 12AX7 trong paper khác nhau khoảng 0,1 dB mức ra.
+- Deck ngspice của triode: dòng anode bị giữ ở exp(50) khi lưới dương mạnh, lệch dk 0,12 dB ở +24 dBu. Đã sửa, còn ≤ 0,001 dB.
+- Thêm 14 card đèn từ circuit-codex (CC0): 12AY7, 12AT7, 6SL7GT, 6CG7, 6AT6, EL84, EL34, 6L6GC, KT66, EF86, 6SJ7, 5879, 6973, 7591. UNVERIFIED, mỗi card fit một điểm datasheet, chưa có dòng lưới.
+
 ## 0.16.15 (15/12, auditor tổng; test: `kit/tests/test_bridge_rates.py`, `test_bridge_gate.py`)
 - `dk bridge`: hệ số oversampling giảm nửa mỗi octave host rate (8x @44.1/48k, 4x @88.2/96k, 2x @176.4/192k), latency không đổi (79 mẫu). Trước: 8x ở mọi rate, 1 tầng 12AX7 stereo = 129 % một nhân ở 192k.
 - `gmk_dk_runtime.h`: Newton dừng theo ước lượng sai số còn lại (`GMK_DK_STEP_TOL` 1e-7 V), dòng linh kiện lấy từ chính bước đó (không eval lại), đoán bậc 2, triode/pentode chỉ một `pow`. So nghiệm cũ ≤ −160 dB. Fuzz BJT+2 diode 48k: 37,9 → 24,4 %; 12AX7: 40,0 → 17,3 % (stereo, một nhân, Xeon 2,3 GHz).

@@ -55,7 +55,7 @@ struct Pot { int a, b; double tot; int hi; int group; };            // R = tot*x
 struct Dev {
     int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode
     int k;         // first port index
-    double p[17];  // diode: IS N RS | BJT: 17 params | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
+    double p[17];  // diode: IS N RS | BJT: 17 params | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[12] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR), filled in Model::prepare; not emitted
 };
@@ -303,7 +303,7 @@ public:
             if (d.kind == 0) { double vt = d.p[1] * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[0])); }
             if (d.kind == 1) for (int j = 0; j < 2; ++j) { double vt = d.p[3 + j] * VT; vcrit[d.k + j] = vt * std::log(vt / (std::sqrt(2.0) * d.p[0])); }
             if (d.kind == 3) { double vt = d.p[4] * VT; double vc = vt * std::log(vt / (std::sqrt(2.0) * d.p[3])); vcrit[d.k] = vc; vcrit[d.k + 1] = vc; }
-            if (d.kind == 4 && d.p[5] > 0.0) { double vt = d.p[6] * VT; vcrit[d.k + 1] = vt * std::log(vt / (std::sqrt(2.0) * d.p[5])); }
+            if (d.kind == 4 && d.p[5] > 0.0 && !(d.p[7] > 0.0)) { double vt = d.p[6] * VT; vcrit[d.k + 1] = vt * std::log(vt / (std::sqrt(2.0) * d.p[5])); }
             if (d.kind == 6) { double vt = d.p[1] * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[0])); }
             if (d.kind == 8) { double vt = d.p[2] * VT; vcrit[d.k + 1] = vt * std::log(vt / (std::sqrt(2.0) * std::max(d.p[1], 1e-30))); }
             if (d.kind == 9 && d.p[6] > 0.0) { double vt = d.p[7] * VT; vcrit[d.k + 2] = vt * std::log(vt / (std::sqrt(2.0) * d.p[6])); }
@@ -316,7 +316,7 @@ public:
                 case 1: curv[k] = 1.0 / (p[3] * VT); curv[k + 1] = 1.0 / (p[4] * VT); break;
                 case 2: curv[k] = 1.0 / p[0]; break;
                 case 3: curv[k] = curv[k + 1] = 1.0 / (p[4] * VT); break;
-                case 4: curv[k] = curv[k + 1] = 1.0 + p[3] / std::sqrt(p[4] > 1.0 ? p[4] : 1.0); if (p[5] > 0.0) curv[k + 1] = std::max(curv[k + 1], 1.0 / (p[6] * VT)); break;
+                case 4: curv[k] = curv[k + 1] = 1.0 + p[3] / std::sqrt(p[4] > 1.0 ? p[4] : 1.0); if (p[7] > 0.0) curv[k + 1] = std::max(curv[k + 1], p[9]); else if (p[5] > 0.0) curv[k + 1] = std::max(curv[k + 1], 1.0 / (p[6] * VT)); break;
                 case 5: curv[k] = 2.0 * p[0] / p[1]; curv[k + 1] = 2.0 / p[3]; break;
                 case 10: curv[k] = 2.0 / p[1]; break;
                 case 6: curv[k] = 1.0 / (p[1] * VT); break;
@@ -885,7 +885,16 @@ private:
                         if (Jo) { Jo[k * nv + k] = dcoef * de1_pk + g; Jo[k * nv + k + 1] = dcoef * de1_gk; }
                     }
                 }
-                if (isg > 0.0) {
+                if (p[7] > 0.0) {                                             // GG XI CG: Ig = GG (ln(1+exp(CG Vgk))/CG)^XI
+                    const double a = p[9] * vgk; double ig = 0.0, dig = 0.0;
+                    if (a > -40.0) {
+                        double s_ = vgk, sg = 1.0;
+                        if (a <= 40.0) { const double ea = std::exp(a); s_ = std::log1p(ea) / p[9]; sg = ea / (1.0 + ea); }
+                        ig = p[7] * std::pow(s_, p[8]); dig = p[8] * ig / s_ * sg;
+                    }
+                    i[k + 1] = ig + g * vgk;
+                    if (Jo) { Jo[(k + 1) * nv + k] = 0.0; Jo[(k + 1) * nv + k + 1] = dig + g; }
+                } else if (isg > 0.0) {
                     double vt = ng * VT, eg = std::exp(std::min(vgk / vt, 200.0));
                     i[k + 1] = isg * (eg - 1.0) + g * vgk;
                     if (Jo) { Jo[(k + 1) * nv + k] = 0.0; Jo[(k + 1) * nv + k + 1] = isg * eg / vt + g; }
@@ -1028,7 +1037,7 @@ private:
                 hit |= (vnew[k] != a) || (vnew[k + 1] != b); continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 4)) != 0) if (d.kind == 4) {
-                if (p[5] > 0.0) { double vt = p[6] * VT, b = vnew[k + 1]; vnew[k + 1] = pnjlim(b, vold[k + 1], vt, vcrit[k + 1]); hit |= vnew[k + 1] != b; }
+                if (p[5] > 0.0 && !(p[7] > 0.0)) { double vt = p[6] * VT, b = vnew[k + 1]; vnew[k + 1] = pnjlim(b, vold[k + 1], vt, vcrit[k + 1]); hit |= vnew[k + 1] != b; }
                 continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (d.kind == 6) { double vt = p[1] * VT, a = vnew[k]; vnew[k] = pnjlim(a, vold[k], vt, vcrit[k]); hit |= vnew[k] != a; continue; }

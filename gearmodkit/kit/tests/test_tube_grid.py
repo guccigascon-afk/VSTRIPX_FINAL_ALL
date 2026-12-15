@@ -1,0 +1,39 @@
+"""0.16.16: grid current of triodes (card keys GG, XI, CG). (1) kit 12AU7 card vs the measured ECC82 grid current (curves/12AU7_ig_vg.csv, +5/+10 V);
+(2) a 12AX7 stage driven into grid conduction: dk = ngspice = C++ (verify-cpp); (3) negative control: the same card without GG is > 1 dB off and prints the WARN."""
+import os, re, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(HERE); sys.path.insert(0, os.path.join(KIT, 'tools'))
+GMK = os.path.join(KIT, 'tools', 'gmk.py'); LIB = os.path.join(KIT, 'models', 'audio_std.lib')
+NET = ('.section MAIN 1\nC1 C 22n 1=IN 2=G0\nRG R 1M 1=G0 2=0V\nRGS R 68k 1=G0 2=G\nV1 TRIODE 12AX7 P=P G=G K=K\nRP R 100k 1=BPLUS 2=P\nRK R 1k5 1=K 2=0V\n'
+       'CK C 22u 1=K 2=0V\nC2 C 22n 1=P 2=OUT\nRL R 1M 1=OUT 2=0V\n')
+
+
+def main():
+    import dk
+    bad = 0
+    def say(ok, t):
+        nonlocal bad
+        print(f"{'PASS' if ok else 'FAIL'} {t}"); bad += not ok
+    p = dict(dk.TRIODE_DEF); p.update(dk.parse_models(LIB)['12AU7'][1])
+    rows = [[float(x) for x in l.split(',')] for l in open(os.path.join(KIT, 'models', 'curves', '12AU7_ig_vg.csv')) if l[0].isdigit()]
+    e = [abs(dk.grid_current(vg, p['GG'], p['XI'], p['CG'])[0] / ig - 1) * 100 for vg, _va, ig in rows if vg <= 10]
+    say(len(e) == 10 and max(e) < 10, f'12AU7 grid current vs measured ECC82 at +5/+10 V: max {max(e):.1f} %')
+    fd = max(abs((dk.grid_current(v + 1e-6, 6.177e-4, 1.314, 9.901)[0] - dk.grid_current(v - 1e-6, 6.177e-4, 1.314, 9.901)[0]) / 2e-6 / dk.grid_current(v, 6.177e-4, 1.314, 9.901)[1] - 1) for v in (-2.0, -0.5, 0.0, 0.3, 2.0, 5.0, 12.0))
+    say(fd < 1e-5, f'dIg/dVg = finite difference from -2 to +12 V: max relative error {fd:.1e}')
+    with tempfile.TemporaryDirectory() as td:
+        j = lambda f: os.path.join(td, f)
+        open(j('t.net'), 'w').write(NET); open(j('m.tsv'), 'w').write('BPLUS\t-\tt\tt\t250\n')
+        open(j('bare.lib'), 'w', encoding='utf8').write(re.sub(r' GG=\S+ XI=\S+ CG=[0-9.]+', '', open(LIB, encoding='utf8').read()))
+        def thd(eng, lib):
+            r = subprocess.run([sys.executable, '-I', GMK, eng, 'thd', j('t.net'), '--models', lib, '--map', j('m.tsv'), '--in', 'IN', '--out', 'OUT', '--levels', '0,10,24', '--per', '240', '--ppc', '512'], capture_output=True, text=True, encoding='utf-8')
+            return r.stdout, [[float(x) for x in l.split(',')] for l in r.stdout.splitlines() if l[:1].isdigit()]
+        o, a = thd('dk', LIB); _, b = thd('spice', LIB); ob, c = thd('dk', j('bare.lib')); _, d = thd('spice', j('bare.lib'))
+        diff = lambda x, y: (max(abs(q[2] - r[2]) for q, r in zip(x, y)), max(abs(m - n) for q, r in zip(x, y) for m, n in zip(q[3:], r[3:]) if max(m, n) > -60))
+        say(len(a) == len(b) == 3 and diff(a, b)[0] < 0.02 and diff(a, b)[1] < 0.2, f'dk = ngspice at 0/+10/+24 dBu with grid conduction: gain {diff(a, b)[0]:.4f} dB, harmonics {diff(a, b)[1]:.3f} dB')
+        say(len(c) == len(d) == 3 and diff(c, d)[0] < 0.02, f'dk = ngspice without it (plate law no longer held at exp(50)): gain {diff(c, d)[0]:.4f} dB')
+        say(len(a) == len(c) == 3 and c[1][1] - a[1][1] > 1 and 'WARN tube grid' in ob and 'WARN tube grid' not in o, f'negative control: no GG = {c[1][1] - a[1][1]:+.2f} dB at +10 dBu, and WARN is printed only there')
+        r = subprocess.run([sys.executable, '-I', GMK, 'dk', 'verify-cpp', j('t.net'), '--models', LIB, '--map', j('m.tsv'), '--in', 'IN', '--out', 'OUT', '--level', '16', '--bench-sec', '0.05'], capture_output=True, text=True, encoding='utf-8')
+        m = re.search(r'null\s+(-?[\d.]+) dB', r.stdout); say(r.returncode == 0 and m is not None, f'C++ = dk at +16 dBu: null {m.group(1) if m else r.stdout[-300:] + r.stderr[-200:]} dB')
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__': main()

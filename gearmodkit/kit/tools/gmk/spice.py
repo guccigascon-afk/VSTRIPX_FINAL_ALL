@@ -214,8 +214,13 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             else:
                 tp = dict(_dk.TRIODE_DEF); tp.update(cards[val.upper()][1])
                 vp, vg, vk = n(P.get('P') or P['A']), n(P['G']), n(P['K'])
-                L.append(f'B{ref}_P {vp} {vk} I={{ (V({vp},{vk}) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V({vp},{vk})/{tp["KP"]:g})*ln(1+exp(min({tp["KP"]:g}*(1/{tp["MU"]:g}+V({vg},{vk})/sqrt({tp["KVB"]:g}+V({vp},{vk})*V({vp},{vk}))),50))),0),{tp["EX"]:g}) : 0 }}')
-                if tp['ISG'] > 0:
+                a_ = f'{tp["KP"]:g}*(1/{tp["MU"]:g}+V({vg},{vk})/sqrt({tp["KVB"]:g}+V({vp},{vk})*V({vp},{vk})))'
+                # 0.16.15: ln(1+exp(a)) -> a above 50 (it was held at 50: the plate current stopped rising under heavy positive grid drive, dk did not)
+                L.append(f'B{ref}_P {vp} {vk} I={{ (V({vp},{vk}) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V({vp},{vk})/{tp["KP"]:g})*(ln(1+exp(min({a_},50)))+max({a_}-50,0)),0),{tp["EX"]:g}) : 0 }}')
+                if tp['GG'] > 0:
+                    c_ = f'{tp["CG"]:g}*V({vg},{vk})'
+                    L.append(f'B{ref}_G {vg} {vk} I={{ {tp["GG"]:g}*pwr(max((ln(1+exp(min({c_},40)))+max({c_}-40,0))/{tp["CG"]:g},1e-30),{tp["XI"]:g}) }}')
+                elif tp['ISG'] > 0:
                     L += [f'.MODEL {ref}_GMOD D (IS={tp["ISG"]:g} N={tp["NG"]:g})', f'D{ref}_G {vg} {vk} {ref}_GMOD']
         elif typ == 'XFMR':
             m = re.fullmatch(r'(\d*\.?\d+):(\d*\.?\d+)', val)

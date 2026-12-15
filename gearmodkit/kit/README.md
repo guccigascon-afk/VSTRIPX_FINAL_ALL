@@ -1,4 +1,4 @@
-# Gear Mod Kit 0.16.15
+# Gear Mod Kit 0.16.16
 
 Phiên bản: file `VERSION`. Đây là tài liệu tra lệnh và gate; luật làm việc ở `AGENTS.md`. Kit sống trong plugin/skill gear-mod-kit; Project không chứa kit hay AGENTS. Cần Python 3 + numpy, scipy (WAV), ngspice, g++.
 
@@ -29,7 +29,7 @@ python3 dsp/run.py build --juce <JUCE>        # VST3
 python3 kit/tools/extra/bridge_suite.py       # 4 mạch mẫu (BJT, JFET, biến áp+lõi, opto) qua bridge, ~8 phút ở 8x
 ```
 `check --release` của một project dùng bridge đòi: `evidence/os_pick*.txt` có dòng `=> os-pick: use --os N` với N ≤ kOs của sản phẩm, và audit-4b ở ≥ 2 tần số (1 kHz che alias); cả hai phải làm trên netlist đã lock, audit-4b phải đúng DSP source hiện tại và không có `SỬA`.
-Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, Mix, một núm mỗi pot (`pot_<ref>`), chọn config (file demo cũ giữ thành `.bak-*`). Phải đo cả `--f 5000`: ở 1 kHz alias trùng lên hài nên không thấy. Mặc định 8x ở 44.1/48k, tự giảm còn 4x ở 88.2/96k và 2x ở 176.4/192k (cùng tốc độ giải, latency không đổi). CPU stereo đo trên máy cloud 2,3 GHz, % một nhân: 12AX7 một tầng 11–19%, BJT + 2 diode 19–24%, như nhau ở 48/96/192k. 4x ở 48k: alias −52 dBc ở 5 kHz / −36 ở 10 kHz (8x: −79 / −57). Đo 15/12 (log trong repo phát triển, NMR vs mask mô hình nghiêm, không phải nghe thử): 4 mạch mẫu đều cần 8x (2x/4x vượt ngưỡng 5–33 dB); ở 8x cả 4 đạt −22 dB (dưới ngưỡng). os-pick mất khoảng 3–5 phút mỗi mạch. Đèn: thấy `WARN tube grid driven positive` nghĩa là card thiếu dòng lưới, kết quả overdrive không giống đèn thật (12AX7, lưới 68k, +10 dBu: lệch ra khoảng 1,6 dB, H2 khoảng 10 dB với ISG thử nghiệm); thêm `ISG`/`NG` có nguồn hoặc giữ mức dưới đó. Hạ `--os` chỉ khi `os-pick` cho phép.
+Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, Mix, một núm mỗi pot (`pot_<ref>`), chọn config (file demo cũ giữ thành `.bak-*`). Phải đo cả `--f 5000`: ở 1 kHz alias trùng lên hài nên không thấy. Mặc định 8x ở 44.1/48k, tự giảm còn 4x ở 88.2/96k và 2x ở 176.4/192k (cùng tốc độ giải, latency không đổi). CPU stereo đo trên máy cloud 2,3 GHz, % một nhân: 12AX7 một tầng 11–19%, BJT + 2 diode 19–24%, như nhau ở 48/96/192k. 4x ở 48k: alias −52 dBc ở 5 kHz / −36 ở 10 kHz (8x: −79 / −57). Đo 15/12 (log trong repo phát triển, NMR vs mask mô hình nghiêm, không phải nghe thử): 4 mạch mẫu đều cần 8x (2x/4x vượt ngưỡng 5–33 dB); ở 8x cả 4 đạt −22 dB (dưới ngưỡng). os-pick mất khoảng 3–5 phút mỗi mạch. Đèn: thấy `WARN tube grid driven positive` nghĩa là card thiếu dòng lưới, overdrive không giống đèn thật (tầng 12AX7, lưới 68k, +10 dBu: lệch 2,6 dB mức ra, 11 dB H2). `12AX7` và `12AU7` đã có (`GG`/`XI`/`CG`, số đo thật); đèn khác: thêm ba tham số này từ đường Ig(Vgk) có nguồn, hoặc giữ mức dưới đó. Hạ `--os` chỉ khi `os-pick` cho phép.
 
 ## Dựng Project (một lần mỗi gear)
 
