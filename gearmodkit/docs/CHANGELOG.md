@@ -2,6 +2,9 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.18 (16/12, B3)
+- `gmk_dk_runtime.h` biên dịch được bằng clang trên Windows (trước: 20 lỗi `requires target feature 'avx'`; `dsp/run.py check` chọn clang nếu có trong PATH). CI có job Windows đi từ netlist tới pluginval.
+
 ## 0.16.17 (16/12, B1)
 - `dk verify-cpp` đếm Newton fail cả ở lần chạy 15 kHz (trước chỉ 1 kHz). TS500 toàn mạch, runtime 0.16.14: 11480/16384 mẫu không hội tụ mà vẫn PASS; nay FAIL.
 - C++ và Oracle Python có bước cứu cuối khi Newton thường và Newton damped đều hỏng: đi từ nghiệm mẫu trước theo 4 rồi 32 nấc. Trước đó cả hai cho số sai (tới 1,1 V) ở 3–4 mẫu đầu của sine 15 kHz bật từ im lặng; nay khớp nhau 1,8e-7 V. Mẫu phải cứu tốn thời gian hơn bình thường, mạch lớn cần đo riêng.

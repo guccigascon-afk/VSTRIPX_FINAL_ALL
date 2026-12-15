@@ -38,7 +38,13 @@
 #include <intrin.h>
 #include <immintrin.h>
 #define GMK_X64_AVX2 1
+#if defined(__clang__)                                                  // clang on Windows also defines _MSC_VER but needs the target attribute (0.16.18)
+#define GMK_AVX2_FN __attribute__((target("avx2,fma")))
+#define GMK_XSAVE_FN __attribute__((target("xsave")))
+#else
 #define GMK_AVX2_FN
+#define GMK_XSAVE_FN
+#endif
 #elif (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__)
 #include <immintrin.h>
 #define GMK_X64_AVX2 1
@@ -99,7 +105,10 @@ inline double dot(const double* a, const double* b, int n) noexcept {
 }
 
 // Called strictly off-thread inside prepare() — never lazy-static on the audio thread.
-inline bool detectAvx2Fma() noexcept {
+#ifndef GMK_XSAVE_FN
+#define GMK_XSAVE_FN
+#endif
+GMK_XSAVE_FN inline bool detectAvx2Fma() noexcept {
 #ifdef GMK_X64_AVX2
 #if defined(_MSC_VER)
     int r[4]; __cpuid(r, 0); if (r[0] < 7) return false;
