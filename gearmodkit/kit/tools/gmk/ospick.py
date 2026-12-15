@@ -2,7 +2,7 @@
 Measure (not a listening test): error = product - Oracle (everything the product adds: alias, filter, gain), noise-to-mask ratio per Bark band against
 a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
 import os, shutil, subprocess, sys, tempfile
-from gmk.core import VERSION, sha, usage_exit
+from gmk.core import VERSION, build_cpp, sha, usage_exit
 from gmk.dkcmd import dk_setup
 
 def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
@@ -82,11 +82,12 @@ def _os_pick(a):
     print(f'os-pick {net}: NMR limit {lim:g} dB, host {fs} Hz, levels {levels} dBu, loudest tone = 85 dB SPL (assumption), error = product - {ORACLE_OS}x Oracle')
     best = None; results = []; cpu_src = r'''#include "DspCore.h"
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
  for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
  double ph=0; auto t0=std::chrono::steady_clock::now(); int N=48000*4/64;
- for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=0.5f*std::sin(ph);ph+=2*M_PI*1000/48000;} e.process(ch,2,64,p,false);}
+ for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=0.5f*std::sin(ph);ph+=6.283185307179586*1000/48000;} e.process(ch,2,64,p,false);}
  std::printf("%.2f\n", std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()/4*100);}'''
     for osf in [int(v) for v in opt['--os-list'].split(',')]:
         d = tempfile.mkdtemp(prefix='gmk_ospick_'); dsp = os.path.join(d, 'dsp'); shutil.copytree(base, dsp)
@@ -110,8 +111,9 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
             wavfile.write(os.path.join(opt['--wav'], f'{tag}_product_{osf}x.wav'), fs, (wv[2] / max(1.0, np.abs(wv[3]).max() * 1.05)).astype(np.float32))
         open(os.path.join(d, 'cpu.cpp'), 'w').write(cpu_src)
         cpu = '-'
-        if subprocess.run(['g++', '-std=c++17', '-O3', '-I', os.path.join(dsp, 'source'), os.path.join(d, 'cpu.cpp'), '-o', os.path.join(d, 'cpu')], capture_output=True).returncode == 0:
-            cpu = subprocess.run([os.path.join(d, 'cpu')], capture_output=True, text=True).stdout.strip()
+        exe = os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else ''))
+        if build_cpp(os.path.join(d, 'cpu.cpp'), exe, [os.path.join(dsp, 'source')], opt='-O3')[0] == 0:
+            cpu = subprocess.run([exe], capture_output=True, text=True).stdout.strip()
         ok = worst[0] <= lim
         print(f'  {osf}x: worst NMR {worst[0]:7.1f} dB @ {worst[1]:6.0f} Hz ({worst[2]}) | CPU {cpu} % | {"PASS" if ok else "over"}', flush=True)
         results.append((worst[0], osf))

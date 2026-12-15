@@ -79,6 +79,13 @@ jobs:
         run: |
           $f = "gearmodkit/fixtures/bridge_suite"
           python gearmodkit/kit/tools/gmk.py audit-4b "$f/ce_bjt.net" --models "$f/models.lib" --map "$f/sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --dsp "$env:RUNNER_TEMP/p/dsp" --levels "-6" --f 5000 --sec 0.2
+      - name: verify-cpp and os-pick (required by check --release)
+        shell: pwsh
+        run: |
+          $f = "gearmodkit/fixtures/bridge_suite"; $n = "$f/ce_bjt.net","--models","$f/models.lib","--map","$f/sync_map.tsv","--in","IN","--out","OUT","--gnd","0V,GND"
+          python gearmodkit/kit/tools/gmk.py dk verify-cpp @n
+          if ($LASTEXITCODE) { exit 1 }
+          python gearmodkit/kit/tools/gmk.py os-pick @n --levels "-6" --os-list 8 --save "$env:RUNNER_TEMP/os_pick.txt"
       - name: Build VST3
         shell: pwsh
         run: python "$env:RUNNER_TEMP/p/dsp/run.py" build --juce "$env:RUNNER_TEMP/JUCE"

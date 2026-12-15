@@ -25,6 +25,6 @@
   "tests/runtime_check.cpp": "3386100a05bf1056f191bbf520323fd847f1b5e2bd1ab44edb8d62e6a222b860",
   "tools/READER_CONTRACT.json": "06c3f593acf44b7d8c5152211f4c072bda10cf0e1f5e6b2fa49779dcae534c5f",
   "tools/block_probe.cpp": "776fc1caad0b24edfdfb9b7b40876a5aa115e0c98dc2109173d28fd06a100b73",
-  "tools/compiler.py": "00ad3aa77137ae1f9dc246bbf6cd1547ead7e0d73fcd1f43c7071c5aeec93f3c",
+  "tools/compiler.py": "8ed74c43854617919374be49bf45906d076e536d733ff237b5c655c079746d50",
   "tools/diagnostics.py": "0175e3fc86e038146024bae9fca678f53a0d4d92c2ce0b15bb06f5e904be5eb4"
 }

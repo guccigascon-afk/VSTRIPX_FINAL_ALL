@@ -1,6 +1,6 @@
 """gmk.dkcmd — dk fr/ir/op/thd/fit/emit/bridge/verify-cpp. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, fnmatch, math, os, re, shutil, subprocess, sys
-from gmk.core import json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HALVES1, HALVES2, HERE, KIT, OPAMP1, OPAMP2, RW, VERSION, dsp_stamp_line, run_cmd, setpos, sha
+from gmk.core import json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HALVES1, HALVES2, HERE, KIT, OPAMP1, OPAMP2, RW, VERSION, build_cpp, dsp_stamp_line, run_cmd, setpos, sha
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_gate, lib_tags
 from gmk.ac import elaborate, reach, solve
@@ -783,10 +783,6 @@ def dk_verify_cpp(net, opt):
        [--fs 48000] [--os 4] [--f 1000] [--level 0] [--dur 0.05] [--bench-sec 0.5]
     Automated WP6 pipeline: emit -> check_sync -> g++ -Werror -> null <= -120 dB -> CPU benchmark -> aliasing floor."""
     import tempfile, numpy as np
-    cc = shutil.which('g++') or shutil.which('clang++')
-    if not cc:
-        print('NOT RUN: g++ or clang++ not installed', file=sys.stderr)
-        sys.exit(EXIT_TOOL_ERROR)
     keep_out = bool(opt.get('--outdir'))
     want_json = bool(opt.get('--json'))
     outdir = os.path.abspath(opt['--outdir'] or tempfile.mkdtemp(prefix='gmk_vcpp_'))
@@ -828,7 +824,7 @@ def dk_verify_cpp(net, opt):
         M_bench = max(4096, int(round(float(opt.get('--bench-sec') or 0.5) * fs_eff)))
         f_alias = min(15000.0, 0.35 * fs_base)
         N_alias = max(4096, 1 << int(math.ceil(math.log2(max(4096, int(0.05 * fs_eff))))))
-        drv = os.path.join(work_dir, 'verify_dk.cpp'); binp = os.path.join(work_dir, 'verify_dk')
+        drv = os.path.join(work_dir, 'verify_dk.cpp'); binp = os.path.join(work_dir, 'verify_dk' + ('.exe' if os.name == 'nt' else ''))
         open(drv, 'w').write(f"""#include "{ns_}_dk.h"
 #include <cstdio>
 #include <cmath>
@@ -881,13 +877,15 @@ int main() {{
     return 0;
 }}
 """)
-        rc_c = run_cmd([cc, '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', f'-I{outdir}', drv, '-o', binp], default_timeout=120.0)
-        print(f'compile     : {"PASS" if rc_c.returncode == 0 else "FAIL"} ({os.path.basename(cc)} -std=c++17 -O2 -Wall -Wextra -Werror)')
-        if rc_c.returncode != 0:
-            print(rc_c.stderr)
+        cc_rc, cc_log, cc_label = build_cpp(drv, binp, [outdir], warn=True)
+        if cc_rc is None:
+            print('NOT RUN: ' + cc_log, file=sys.stderr); sys.exit(EXIT_TOOL_ERROR)
+        print(f'compile     : {"PASS" if cc_rc == 0 else "FAIL"} ({cc_label})')
+        if cc_rc != 0:
+            print(cc_log)
             if want_json:
                 import json; print(json.dumps(json_schema_v1('dk verify-cpp', False, compile=False, configs=[])))
-            sys.exit(rc_c.returncode if rc_c.returncode == EXIT_TOOL_ERROR else 1)
+            sys.exit(1)
         rc_r = run_cmd([binp], cwd=work_dir, default_timeout=300.0)
         if rc_r.returncode != 0:
             print(f'run         : FAIL ({rc_r.stderr.strip()})')

@@ -13,7 +13,9 @@ def exec_tmp():
 @functools.lru_cache(maxsize=1)
 def toolchain():
     env = dict(os.environ)
-    compiler = next((shutil.which(n) for n in [env.get('CXX',''),'cl','clang++','g++','c++'] if n and shutil.which(n)), None)
+    find = lambda names: next((shutil.which(n) for n in names if n and shutil.which(n)), None)
+    # Windows: Visual Studio first (it also builds the VST3); clang/g++ only when there is no Visual Studio
+    compiler = find([env.get('CXX',''),'cl'] + ([] if os.name == 'nt' else ['clang++','g++','c++']))
     if not compiler and os.name == 'nt':
         where = Path(env.get('ProgramFiles(x86)',r'C:\Program Files (x86)'))/'Microsoft Visual Studio/Installer/vswhere.exe'
         if where.is_file():
@@ -32,6 +34,7 @@ def toolchain():
                             if existing.upper()==key.upper():del env[existing]
                         env[key]=value
                 compiler=shutil.which('cl',path=next((v for k,v in env.items() if k.upper()=='PATH'),''))
+    compiler = compiler or find(['clang++','g++','c++'])
     if not compiler:raise RuntimeError('Missing C++ compiler. Windows: install Visual Studio C++ workload; macOS: Xcode command-line tools; Linux: g++. Capture analysis does not need a compiler.')
     return compiler,env
 
@@ -43,7 +46,7 @@ def compile_cpp(source,out,include,shared=False,extra=()):
             cmd=[c,'/nologo','/O2','/DNOMINMAX',*lang,*['/I'+str(Path(p).resolve()) for p in include],str(source),'/Fo:'+str(Path(td)/'unit.obj')]
             cmd+=['/LD','/link','/OUT:'+str(out)] if shared else ['/Fe:'+str(out)]
         else:
-            cmd=[c,'-O2',*([] if source.suffix.lower()=='.c' else ['-std=c++17']),*(['-shared','-fPIC'] if shared else []),*['-I'+str(Path(p).resolve()) for p in include],str(source),'-o',str(out)]
+            cmd=[c,'-O2',*([] if source.suffix.lower()=='.c' else ['-std=c++17']),*((['-shared'] if os.name == 'nt' else ['-shared','-fPIC']) if shared else []),*['-I'+str(Path(p).resolve()) for p in include],str(source),'-o',str(out)]
         cmd+=list(extra)
         p=subprocess.run(cmd,cwd=td,env=env,capture_output=True,text=True,errors='replace')
         if p.returncode:raise RuntimeError(p.stdout+p.stderr)
