@@ -4,6 +4,7 @@
 
 ## 0.16.18 (16/12, B3)
 - Windows: kit dùng Visual Studio trước, rồi mới clang/g++, ở mọi lệnh (`run.py check`, `audit-4b`, `os-pick`, `dk verify-cpp`). Trước: `verify-cpp` chỉ nhận g++/clang++, nên máy chỉ có Visual Studio không qua được `check --release`.
+- Project ở ổ khác với thư mục tạm (D: và C:): `dk verify-cpp` hết crash. Đường dẫn có dấu cách: `check_sync` trước đây bỏ qua im lặng việc kiểm models/map, nay kiểm.
 - `gmk_dk_runtime.h` biên dịch được bằng clang trên Windows (trước: 20 lỗi `requires target feature 'avx'`; `dsp/run.py check` chọn clang nếu có trong PATH). CI có job Windows đi từ netlist tới pluginval.
 
 ## 0.16.17 (16/12, B1)

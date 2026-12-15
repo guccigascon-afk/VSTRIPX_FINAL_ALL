@@ -299,6 +299,12 @@ def csv_method(path):
     return 'missing'
 
 
+def rel_or_abs(path, start):
+    """os.path.relpath, but a path on another Windows drive stays absolute (relpath raises ValueError: project on D:, temp folder on C:)."""
+    try: return os.path.relpath(os.path.abspath(path), os.path.abspath(start))
+    except ValueError: return os.path.abspath(path)
+
+
 def build_cpp(src, out, include=(), warn=False, opt='-O2'):
     """0.16.18: compile one C++17 file with the compiler this computer has. Linux/macOS: g++, then clang++. Windows: Visual Studio first (found without a
     Developer prompt, same code as dsp/tools/compiler.py), then clang++/g++. -> (rc or None when no compiler, log, label)."""

@@ -241,7 +241,7 @@ def main():
         if not inp:
             print(f'FAIL STALE {hdr}: no `// gmk dk inputs` stamp (made before 0.13.5): models/map cannot be checked, run gmk.py dk emit again'); bad += 1
         else:
-            for kind, rel, fsha in re.findall(r'\| (\w+) (\S+) sha256 ([0-9a-f]{64})', inp.group(1)):
+            for kind, rel, fsha in re.findall(r'\| (\w+) (.+?) sha256 ([0-9a-f]{64})', inp.group(1)):
                 fp = os.path.join(os.path.dirname(os.path.abspath(hdr)), rel)
                 if not os.path.exists(fp):
                     print(f'FAIL STALE {hdr}: {kind} file {rel} (relative to the header) not found, cannot verify'); bad += 1
