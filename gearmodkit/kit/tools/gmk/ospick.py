@@ -30,6 +30,7 @@ def nmr(ref, err, fs, spl_loud=85.0):
     return worst
 
 def cmd_os_pick(a):
+    if '--cpu-only' in a: return _os_pick(a)      # writes evidence/cpu_product.txt only, never the os_pick file
     import io, contextlib, datetime
     save = a[a.index('--save') + 1] if '--save' in a else os.path.join('evidence', f'os_pick_{datetime.date.today():%Y%m%d}.txt')
     buf = io.StringIO(); code = 0
@@ -46,6 +47,7 @@ def cmd_os_pick(a):
 
 def _os_pick(a):
     """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--levels -6,6] [--params JSON] [--os-list 2,4,8] [--nmr-limit 0] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
+    gmk.py os-pick --cpu-only --dsp dsp      only the CPU of the product (20 s)
     For each OS: dk bridge into a copy of VDL_COMP_DSP_Base, render 3 music-like signals (3 tones 1245/2637/6007 Hz, 5003 Hz, 9001+11003 Hz) per level through the product Engine,
     compare with the 8x Oracle, report NMR (dB, <= limit = pass) and CPU (% of one core, stereo 48 kHz). Prints the lowest passing OS.
     --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
@@ -58,7 +60,10 @@ def _os_pick(a):
            '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_os_pick.__doc__)
+    cpu_only = '--cpu-only' in a and bool(opt['--dsp'])
+    a = [x for x in a if x != '--cpu-only']
+    if not cpu_only and (len(a) != 1 or not opt['--in'] or not opt['--out']): usage_exit(_os_pick.__doc__)
+    if cpu_only: return _cpu_product(opt['--dsp'])
     net = a[0]; fs = 48000; sec = 1.5; lim = float(opt['--nmr-limit']); params = json.loads(params_json(opt['--params']))
     here = os.path.dirname(os.path.abspath(__file__)); kit = os.path.dirname(os.path.dirname(here))
     base = opt['--base'] or os.path.join(os.path.dirname(kit), 'VDL_COMP_DSP_Base_1_0_4')
@@ -132,17 +137,26 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
 
 CPU_PRODUCT = r'''#include "DspCore.h"
 #include <chrono>
+#include <ctime>
 #include <cmath>
 #include <cstdio>
-int main(){ for(double fs:{48000.,96000.,192000.}) for(float A:{0.05f,0.5f}){ double best=1e9; for(int q=0;q<10;++q){ static vdl_comp::Engine e; e.prepare(fs); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
+// CPU time of this process, not wall time: other programs on the computer must not count (Windows has no such std clock: wall time there)
+#ifdef _WIN32
+static double now(){ return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+#else
+static double now(){ return double(std::clock())/CLOCKS_PER_SEC; }
+#endif
+// rounds outside, settings inside: a slow second of the computer then hits one round of every setting, not all rounds of one
+int main(){ const double F[]={48000.,96000.,192000.}; const float V[]={0.05f,0.5f}; double best[6]; for(double& b:best)b=1e9;
+ for(int q=0;q<20;++q) for(int s=0;s<6;++s){ const double fs=F[s/2]; const float A=V[s%2]; static vdl_comp::Engine e; e.prepare(fs); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
  for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
- double ph=0; auto t0=std::chrono::steady_clock::now(); int N=int(fs*.3/64);
+ double ph=0; const double t0=now(); int N=int(fs*.3/64);
  for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=A*float(std::sin(ph));ph+=6.283185307179586*1000/fs;} e.process(ch,2,64,p,false);}
- best=std::min(best,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()/(N*64/fs)*100);}
- std::printf("stereo product, 1 kHz at %.2f FS: %.2f%% @ %gk\n",double(A),best,fs/1000);} }'''
+ best[s]=std::min(best[s],(now()-t0)/(N*64/fs)*100);}
+ for(int s=0;s<6;++s) std::printf("stereo product, 1 kHz at %.2f FS: %.2f%% @ %gk\n",double(V[s%2]),best[s],F[s/2]/1000); }'''
 
 def _cpu_product(dsp):
-    """CPU of the shipped product Engine, stereo, default knobs, best of 10 runs -> evidence/cpu_product.txt (no C++ to write by hand)."""
+    """CPU of the shipped product Engine, stereo, default knobs, best of 20 runs -> evidence/cpu_product.txt (no C++ to write by hand)."""
     from gmk.core import dsp_stamp_line
     with tempfile.TemporaryDirectory(prefix='gmk_cpu_') as d:
         src, exe = os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else '')); open(src, 'w').write(CPU_PRODUCT)
@@ -150,7 +164,7 @@ def _cpu_product(dsp):
         if rc != 0: print(f'  CPU of {dsp}: NOT RUN ({log.strip()[-200:]})'); return
         out = subprocess.run([exe], capture_output=True, text=True).stdout
     os.makedirs('evidence', exist_ok=True)
-    open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, best of 10 x 0.3 s, default knobs\n{out}')
+    open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of 20 x 0.3 s, default knobs\n{out}')
     print('\n'.join('  ' + l for l in out.splitlines()) + '\n  (saved evidence/cpu_product.txt)')
 
 

@@ -1,4 +1,4 @@
-# AGENTS — Gear Mod Kit v0.16.19
+# AGENTS — Gear Mod Kit v0.16.20
 
 Yêu cầu mới nhất của người dùng quyết định đích và phạm vi. Kit nằm trong plugin; Project chỉ giữ `netlist/`, `DECISIONS.md` (sổ duy nhất), `sources/`, `dsp/`, file kết quả. Không copy `AGENTS.md` hay tool vào Project. Trả lời tiếng Việt, ngắn, kết luận trước, một bước tiếp theo.
 

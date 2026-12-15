@@ -2,6 +2,12 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.20 (16/12, những gì B5 vấp; test: `kit/tests/test_bridge_gate.py`)
+- Card `BC550C`, `BC850C`: bỏ `TR=800us` của vendor. Transistor tín hiệu nhỏ không có thời gian tích trữ cỡ đó (2N3904: 250 ns); nó làm ngspice mất 14,6 dB ở BA283 +10 dBu khi clip. DK không dùng `TR` nên âm thanh plugin không đổi.
+- `audit-diff` in verdict cuối: `PASS` / `FAIL` / `MODEL GAP` (solver khớp, card có tham số DK không mô hình; liệt kê tên). Ngưỡng và exit code không đổi. `stage next` không đi tiếp khi FAIL; `MODEL GAP` phải ghi vào DECISIONS.md, release kiểm file được trích.
+- CPU sản phẩm: đo thời gian CPU của tiến trình (Windows: đồng hồ thường), 20 vòng xen kẽ các mức. Trước: cùng plugin dao động 17-39 % nên gate FAIL oan. Đo riêng: `os-pick --cpu-only --dsp dsp` (khoảng 15 giây, không đụng file os-pick).
+- `ac --sens` từ chối khi transistor/đèn mang tín hiệu (trước: vẫn chấm SỬA trên mạch đã bỏ transistor). `spice op` thiếu `--print` thì nói rõ. `sources plan` không còn tìm bằng chữ verdict (QUA, GHI, H2).
+
 ## 0.16.19 (16/12, B4: những gì B2 vấp)
 - CPU runtime DK: ước lượng sai số tính đúng độ cong của anode (yếu hơn lưới μ lần), bỏ tính dòng lưới khi lưới âm sâu, vòng Newton/LU biết trước cỡ ma trận. Plugin AB763 (2 đèn, 3 núm, stereo 48k): 35,3 → 22,6 % một nhân.
 - `dk bridge`: `--vfs-in/--vfs-out` (V ứng 1.0 FS; `audit-4b`, `os-pick` tự đọc lại), `--names "P1=Volume"`, pot đuôi A/C có hành trình log/antilog ở núm host (giá trị tham số không đổi).

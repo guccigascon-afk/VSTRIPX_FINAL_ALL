@@ -1,7 +1,7 @@
 {
   "name": "gear-mod-kit",
-  "version": "0.16.19",
-  "description": "Gear Mod Kit 0.16.19 — Hardware-faithful analog-to-DSP modeling (netlist -> ngspice + nodal DK -> C++/JUCE VST3) with 5-layer Oracle & External Anchor verification.",
+  "version": "0.16.20",
+  "description": "Gear Mod Kit 0.16.20 — Hardware-faithful analog-to-DSP modeling (netlist -> ngspice + nodal DK -> C++/JUCE VST3) with 5-layer Oracle & External Anchor verification.",
   "author": {
     "name": "V Doan Audio"
   },

@@ -35,6 +35,15 @@ def main():
     case('audit-4b with a -20 dB null is not evidence', 8, 8, ['1000', '5000'], 1, True, null='-20.0')
     with tempfile.TemporaryDirectory() as td:
         n, b = _bridge_gate(td); ok = n == 0 and not b; print(f"{'PASS' if ok else 'FAIL'} non-bridge project: gate does not apply"); bad += not ok
+    # 0.16.20 stage guide: audit-diff FAIL does not move on; MODEL GAP moves on only once DECISIONS.md states it
+    from gmk.stage import _next_dsp
+    for label, body, dec, want in (('PASS moves on', '=> PASS audit-diff', '', False), ('FAIL stays at audit-diff', '=> FAIL audit-diff (2 row(s) above tolerance)', '', True),
+                                   ('old file without a verdict stays', 'model  FAIL', '', True), ('MODEL GAP not recorded stays', '=> MODEL GAP audit-diff: solver PASS', '', True),
+                                   ('MODEL GAP recorded moves on', '=> MODEL GAP audit-diff: solver PASS', '- MODEL GAP: 1.86 dB\n', False)):
+        with tempfile.TemporaryDirectory() as td:
+            open(os.path.join(td, 'audit_diff.txt'), 'w', encoding='utf-8').write(body + '\n'); open(os.path.join(td, 'DECISIONS.md'), 'w', encoding='utf-8').write('# X\n' + dec)
+            s = _next_dsp(td, [{'file': 'netlist/x.net', 'sha': SHA}]); ok = ('audit-diff' in s) == want
+            print(f"{'PASS' if ok else 'FAIL'} stage next, {label}"); bad += not ok
     from gmk.gate import release_verdict_bad
     with tempfile.TemporaryDirectory() as td:
         for label, body, want in (('diag-only verdict SỬA is not a failing line', '# diag verdict SỬA\n=> BỎ QUA\n', False), ('gated => SỬA still fails', '=> SỬA\n', True)):

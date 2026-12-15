@@ -1,4 +1,4 @@
-# Gear Mod Kit 0.16.19
+# Gear Mod Kit 0.16.20
 
 Phiên bản: file `VERSION`. Đây là tài liệu tra lệnh và gate; luật làm việc ở `AGENTS.md`. Kit sống trong plugin/skill gear-mod-kit; Project không chứa kit hay AGENTS. Cần Python 3 + numpy, scipy (WAV), ngspice, g++.
 
@@ -22,7 +22,7 @@ Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không 
 ```
 NL="netlist/<MÁY>_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT"
 gmk.py dk bridge $NL --set P1=1 --outdir dsp --name ns [--config "OFF=SW1=LO;ON=SW1=HI"] [--os 8|4|2] [--names "P1=Volume"] [--vfs-out 50]
-python3 dsp/run.py check                      # 5/5. Gate của project cần thêm dòng `- emit: dsp/source/ns_dk.h` (thông báo của check nói rõ)
+python3 dsp/run.py check                      # 5/5. Gate của project cần thêm dòng `- emit: dsp/source/ns_dk.h --in IN --out OUT` (kèm `--linearize …` nếu bridge có dùng) (thông báo của check nói rõ)
 gmk.py audit-4b $NL --set P1=0.3 --dsp dsp --params pot_P1=0.3 --levels 0 --f 1000   # và --f 5000
 gmk.py os-pick $NL --set P1=0.3 --levels -6,6 --dsp dsp   # thêm CPU stereo của plugin vào <Project>/evidence/cpu_product.txt; chọn OS thấp nhất dưới ngưỡng che (NMR) + CPU; tự ghi kết quả vào evidence/os_pick_<ngày>.txt
 python3 dsp/run.py build --juce <JUCE>        # VST3

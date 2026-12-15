@@ -151,6 +151,8 @@ def _src_leads(root):
 def _src_plan(root):
     """-> (gear, items, rows). row = dict(id, cls, kind, target, domain, gap, kws, lead). kind: grep|search|open|project."""
     gear, items = _gap_items(root); leads = _src_leads(root)
+    verdict_words = {'BỎ', 'QUA', 'GHI', 'SỬA', 'FAIL', 'PASS', 'GAP', 'ACCEPT', 'UNVERIFIED', 'VERIFIED', 'PROXY', *(f'H{k}' for k in range(1, 10))}   # 0.16.20: words of the kit, not of the part
+    for it in items: it['toks'] = [t for t in it['toks'] if t.upper() not in verdict_words]
     allt = list(dict.fromkeys(t for it in items for t in it['toks']))
     rows = []
     def add(cls, kind, target, domain='-', gap='-', kws=None, lead='-'):

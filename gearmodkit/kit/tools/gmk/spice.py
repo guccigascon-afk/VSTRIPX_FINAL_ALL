@@ -399,6 +399,7 @@ def cmd_spice(a):
         if mode == 'deck': print(text); return
         o = run_ngspice(text)
         print(head()); print(f'# OPEN (not modelled): {", ".join(open_) or "-"}'); [print('# ' + x) for x in notes]
+        if not opt['--print']: print('# no node voltage asked: add --print N1,N2 (node names of the netlist)')
         for l in o.splitlines():
             if re.match(r'\s*v\(', l.lower()) or 'error' in l.lower(): print(l.strip())
         return

@@ -114,7 +114,7 @@ def cmd_audit_diff(a):
         else:
             bad += 1
             print(f'\n=== LAYER 1B: FR FAILED TO RUN (ac_rc={r1.returncode}, sp_rc={r2.returncode}) ===')
-        thd_bad = False
+        thd_bad = False; gap = []
         # 3. Nonlinear THD differential
         c_dk = os.path.join(td, 'dk_thd.csv'); c_st = os.path.join(td, 'sp_thd.csv')
         r3 = run_cmd([sys.executable, GMK, 'dk', 'thd', net, *common,
@@ -155,6 +155,7 @@ def cmd_audit_diff(a):
                     dg, dh = cmpr(ra, sm[q]); f_ = dg > 0.05 or dh > 0.2; bad += f_; thd_bad = thd_bad or f_
                     print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {sm[q][2]:+9.3f} {dg:8.4f} {dh:8.3f}  solver' + ('  FAIL' if f_ else ''))
                     dg2, dh2 = cmpr(ra, rb); f2 = dg2 > 0.05 or dh2 > 1.0; bad += f2; thd_bad = thd_bad or f2
+                    if f2: gap.append(f'{ra[0]:+g} dBu: gain {dg2:.3f} dB, harmonics {dh2:.2f} dB')
                     print(f'{"":7s} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg2:8.4f} {dh2:8.3f}  model' + ('  FAIL' if f2 else '  (differs: op-amp macromodel / diode caps)' if (dg2 > 0.05 or dh2 > 0.2) else ''))
                 else:
                     dg, dh = cmpr(ra, rb); f_ = dg > 0.05 or dh > 0.2; bad += f_; thd_bad = thd_bad or f_
@@ -167,6 +168,13 @@ def cmd_audit_diff(a):
         if thd_bad and not settle_given:
             print('\nTHD FAIL at --per 15: re-running settled (--per 240 --ana 10); the result below decides.', flush=True)
             sys.exit(subprocess.run([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10']).returncode)
+        if bad and bad == len(gap):      # 0.16.20: same thresholds and exit code; the solver agrees, the card holds parameters dk does not implement
+            used = {m_.upper() for (_b, _r), (_t, m_, _p) in rows_n.items() if m_}
+            drops = [l[2:].replace(' dropped (axis b)', '') for l in open(lib_m, encoding='utf-8', errors='replace') if ' dropped (axis b): ' in l and l.split()[1].upper() in used and not l.rstrip().endswith(': -')]
+            print('\n=> MODEL GAP audit-diff: solver PASS; the full cards differ at ' + ' | '.join(gap)
+                  + '\n   card parameters dk does not implement: ' + ('; '.join(x.strip() for x in drops) or 'see `dk match`')
+                  + '\n   Check that these values are real for the part (datasheet), then write `MODEL GAP` with these numbers in the Gap list of DECISIONS.md.')
+        else: print(f'\n=> {"FAIL" if bad else "PASS"} audit-diff' + (f' ({bad} row(s) above tolerance)' if bad else ''))
         sys.exit(1 if bad else 0)
     finally:
         shutil.rmtree(td, ignore_errors=True)

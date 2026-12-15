@@ -1,4 +1,4 @@
-# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.19) — đọc mục này trước
+# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.20) — đọc mục này trước
 **Auditor tổng 15/12 (chạy lại mọi lệnh trên bản sao sạch, HEAD 18f72fb):** selftest 0.16.14 rc 0; TS500 `check --release` PASS; MP573 ACCEPT_PENDING (2 dòng cần người ký); 25 đòn vào gate: 2 đòn lọt, cả hai ở gate bridge. Lỗi tìm được và trạng thái:
 | Mức | Lỗi | Trạng thái |
 |---|---|---|
@@ -20,9 +20,11 @@ Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác g
 - [x] **B3 Windows (0.16.18):** job CI `bridge-windows` đi netlist → check → audit-4b → verify-cpp → os-pick → VST3 → pluginval 10 SUCCESS bằng Visual Studio. Lộ và sửa 4 lỗi chặn: clang không build được runtime, `verify-cpp` đòi g++, project khác ổ đĩa với temp thì crash, driver không qua `/WX`. Chưa phủ: `--oracle-spice` trên Windows (runner không có ngspice).
 - [x] **B4 (0.16.19):** xem CHANGELOG. Chạy lại AB763 từ netlist gốc bằng lệnh trong docs: check 5/5, os-pick 8x −20,8 dB, 4b 5 kHz −73/−106 dB, CPU 22,6 %. Selftest đầy đủ chạy trên CI.
 - [ ] **B5 Người lạ làm lại:** phiên độc lập chỉ có slim, mạch khác (BJT + biến áp). Xong khi 0 lỗi chặn; có lỗi thì quay lại B4.
+  - Lượt 1 (16/12, kit 0.16.19, BA283AM: 2×BC550C + 2N3055 + biến áp): **CHƯA ĐẠT**. Source mở 0 lần (B2: 3 lần), pluginval 10 SUCCESS, DC lệch ngspice ≤ 0,055 mV, verify-cpp null −168 dB; `check --release` FAIL 4 (3 dòng do phép đo CPU nhiễu, 1 dòng agent tự khai). Sửa hết ở 0.16.20, bằng chứng `evidence/b5_ba283_20261216/`. Còn hở: ở +10 dBu (clip) DK bỏ `IRB/RBM` của BC550C, H2 lệch khoảng 10 dB ở mức −55 dBc, H3 0,25 dB, gain 0,006 dB.
+  - Lượt 2 (kit 0.16.20): chưa chạy.
 - [ ] **B6 Thang nghe** (plugin B2 + cặp ABX), mở trong DAW. Đạt thì gắn 1.0 và đóng băng.
 Đề xuất ngoài 16/12 (`gmk_0_16_17_proposal`), đã đối chiếu code + nguồn. **Nhận vào B4:** `gmk stage` chỉ đường S3–S5 (hiện dừng ở S2), dòng sửa cụ thể cho đúng các FAIL mà B2 vấp. **Bỏ:** Rule ID, tầng luật mới, Negative Hints (stage đã có "Cấm"/"Xử lý kẹt"; bài TOKIUM tự ghi chưa kiểm hiệu quả), kiểm version/SHA (selftest, make_slim, CI đã có), `GMK_SLOT` (header sinh máy, cấm sửa tay), thêm chỉ số vào ear.
-**Để sau 1.0:** SIMD giải hai kênh song song (mạch lớn hơn 2–3 đèn sẽ chạm trần CPU 25 %), os-pick dùng C++ làm Oracle (giữ một lần đối chiếu Python, vì sản phẩm cùng runtime nên lỗi chung sẽ bị che), dòng lưới đèn khác, anode 12AU7, CPU MP573 ở +20 dB, tốc độ os-pick, TS500 ở +10/+12 dBu và Hi +6 dBu, QUEUE Sound Skulptor, V-STRIP X, TrueGrit.
+**Để sau 1.0:** RB theo dòng base (`IRB/RBM`) trong DK, SIMD giải hai kênh song song (mạch lớn hơn 2–3 đèn sẽ chạm trần CPU 25 %), os-pick dùng C++ làm Oracle (giữ một lần đối chiếu Python, vì sản phẩm cùng runtime nên lỗi chung sẽ bị che), dòng lưới đèn khác, anode 12AU7, CPU MP573 ở +20 dB, tốc độ os-pick, TS500 ở +10/+12 dBu và Hi +6 dBu, QUEUE Sound Skulptor, V-STRIP X, TrueGrit.
 
 **Goal (Thang 15/12):** kit chỉ phát cho nhân viên V Doan (circuit modelling, không cần C++): netlist → plugin chuẩn công nghiệp về âm và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit. Xong = X1–X10, mỗi dòng có lệnh + số; chỉ đạt khi Thang hài lòng.
 - Xong: sync strip + CI; anti-windup Oracle; crash MP573DK; tầng ra class-A TS500 (r11); audit-4b bắt buộc khai POT, nhận `--params k=v`; doc TS500 viết lại.
@@ -35,8 +37,8 @@ Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác g
 
 **Project phụ** (TS500, V-STRIP X, MP573, TrueGrit): chưa xong, xếp sau kit; lịch sử + việc mở ở `docs/SECONDARY_PROJECTS.md`. Làm khi kit đạt hoặc khi kit làm chúng hỏng.
 
-# STATE — Gear Mod Kit 0.16.19 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.19` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.20 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.20` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).

@@ -204,7 +204,11 @@ def cmd_ac(a):
     db = [20 * math.log10(max(abs(h), 1e-30)) for h in H]
     print('\n'.join(lines[:5]) + f'\n1 kHz {db[k]:+.3f} dB | min {min(db):+.3f} max {max(db):+.3f} dB ({f0:g}-{f1:g} Hz)'
           + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
-    if opt['--sens']: return sens(el, src, dst, freqs, gnd, opt['--sens'], db)
+    if opt['--sens']:
+        act = {r for (b_, r), (t_, _v, _p) in audit_netlist.read(a[0])[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'V', 'TUBE')}
+        bare = sorted({o.split()[0] for o in open_ if o.endswith(' *')} & act)
+        if bare: sys.exit(f'FAIL --sens: {", ".join(bare)} carry the signal but `ac` leaves them OPEN, so this ranking means nothing. Use `gmk.py spice ac` on two netlist values and `ear a.csv b.csv`.')
+        return sens(el, src, dst, freqs, gnd, opt['--sens'], db)
     if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
 
 def reach(el, src, gnd):

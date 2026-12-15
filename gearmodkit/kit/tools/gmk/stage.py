@@ -239,9 +239,10 @@ def _next_dsp(root, rows):
     has = lambda stem: any(os.path.basename(f).lower().startswith(stem) for f in files)
     NL = f'{net["file"]} --models spice/models.lib --map sync_map.tsv --in <IN> --out <OUT>'
     hdr = [f for f in glob.glob(os.path.join(root, 'dsp', 'source', '*_dk.h')) if net['sha'][:8] in rd(f)[:400]]
+    dp, _ = find_ledger(root, None); gap_ok = bool(dp) and 'MODEL GAP' in rd(dp)
     fq = {x for t in on('audit4b') for x in re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', t)}
     steps = [
-        (has('audit_diff'), 'S3', f'so Oracle với ngspice: `gmk.py audit-diff {NL} --levels -10,0,10 > evidence/audit_diff.txt`'),
+        (any('=> PASS audit-diff' in t or ('=> MODEL GAP' in t and gap_ok) for f in files if os.path.basename(f).lower().startswith('audit_diff') for t in [rd(f)]), 'S3', f'so Oracle với ngspice (cần `=> PASS audit-diff`; nếu ra `=> MODEL GAP` thì ghi `MODEL GAP` + số vào Gap của DECISIONS.md): `gmk.py audit-diff {NL} --levels -10,0,10 > evidence/audit_diff.txt`'),
         (any('oracle ngspice' in t for t in on('verify_cpp')), 'S3', f'kiểm C++: `gmk.py dk verify-cpp {NL} --oracle-spice > evidence/verify_cpp.txt`'),
         (bool(hdr), 'S3', f'sinh plugin: `gmk.py dk bridge {NL} --outdir dsp --name <ten> --names "P1=Volume" [--vfs-out <V>]`, rồi `python3 dsp/run.py check`'),
         (any('=> os-pick: use' in t for t in on('os_pick')) and has('cpu'), 'S4', f'chọn oversampling + đo CPU stereo: `gmk.py os-pick {NL} --levels -6,6 --dsp dsp`'),
