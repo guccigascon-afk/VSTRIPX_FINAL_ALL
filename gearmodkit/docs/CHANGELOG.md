@@ -3,7 +3,7 @@
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
 ## 0.16.19 (16/12, B4: những gì B2 vấp)
-- CPU runtime DK: dung sai bước Newton 1e-5 V (trước 1e-7; sai tệ nhất −124 dB so với 1e-9), bỏ tính dòng lưới khi lưới âm sâu, vòng Newton/LU biết trước cỡ ma trận. Plugin AB763 (2 đèn, 3 núm, stereo 48k): 35,3 → 22,6 % một nhân.
+- CPU runtime DK: ước lượng sai số tính đúng độ cong của anode (yếu hơn lưới μ lần), bỏ tính dòng lưới khi lưới âm sâu, vòng Newton/LU biết trước cỡ ma trận. Plugin AB763 (2 đèn, 3 núm, stereo 48k): 35,3 → 22,6 % một nhân.
 - `dk bridge`: `--vfs-in/--vfs-out` (V ứng 1.0 FS; `audit-4b`, `os-pick` tự đọc lại), `--names "P1=Volume"`, pot đuôi A/C có hành trình log/antilog ở núm host (giá trị tham số không đổi).
 - `dsp/run.py check`: ngưỡng so lặp lại theo đỉnh tín hiệu (trước 1e-6 tuyệt đối, ngõ ra 19 V báo FAIL giả), in lý do khi FAIL.
 - `os-pick --dsp dsp`: đo CPU stereo của plugin ở 48/96/192k, ghi `evidence/cpu_product.txt` kèm dấu DSP.

@@ -17,8 +17,8 @@ def main():
     rows = [[float(x) for x in l.split(',')] for l in open(os.path.join(KIT, 'models', 'curves', '12AU7_ig_vg.csv')) if l[0].isdigit()]
     e = [abs(dk.grid_current(vg, p['GG'], p['XI'], p['CG'])[0] / ig - 1) * 100 for vg, _va, ig in rows if vg <= 10]
     say(len(e) == 10 and max(e) < 10, f'12AU7 grid current vs measured ECC82 at +5/+10 V: max {max(e):.1f} %')
-    fd = max(abs((dk.grid_current(v + 1e-6, 6.177e-4, 1.314, 9.901)[0] - dk.grid_current(v - 1e-6, 6.177e-4, 1.314, 9.901)[0]) / 2e-6 / dk.grid_current(v, 6.177e-4, 1.314, 9.901)[1] - 1) for v in (-2.0, -0.5, 0.0, 0.3, 2.0, 5.0, 12.0))
-    say(fd < 1e-5, f'dIg/dVg = finite difference from -2 to +12 V: max relative error {fd:.1e}')
+    fd = max(abs((dk.grid_current(v + 1e-6, 6.177e-4, 1.314, 9.901)[0] - dk.grid_current(v - 1e-6, 6.177e-4, 1.314, 9.901)[0]) / 2e-6 / dk.grid_current(v, 6.177e-4, 1.314, 9.901)[1] - 1) for v in (-1.3, -0.5, 0.0, 0.3, 2.0, 5.0, 12.0))
+    say(fd < 1e-5, f'dIg/dVg = finite difference from -1.3 to +12 V: max relative error {fd:.1e}')
     with tempfile.TemporaryDirectory() as td:
         j = lambda f: os.path.join(td, f)
         open(j('t.net'), 'w').write(NET); open(j('m.tsv'), 'w').write('BPLUS\t-\tt\tt\t250\n')

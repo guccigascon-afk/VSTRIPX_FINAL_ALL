@@ -18,7 +18,7 @@
 // 0.16.15: a Newton step whose estimated remaining error (volts, on the device ports) is below this value is the last one; the device
 // currents then come from that same step (cur + J dv), so KCL stays exact and no extra device evaluation is needed. 0 = old behaviour.
 #ifndef GMK_DK_STEP_TOL
-#define GMK_DK_STEP_TOL 1e-5                                            // 0.16.19 (was 1e-7): worst -124 dB vs 1e-9 on a tube, a tube preamp and a clipper
+#define GMK_DK_STEP_TOL 1e-7
 #endif
 #ifndef GMK_DEV_MASK
 #define GMK_DEV_MASK 0x7FFu
@@ -325,7 +325,8 @@ public:
                 case 1: curv[k] = 1.0 / (p[3] * VT); curv[k + 1] = 1.0 / (p[4] * VT); break;
                 case 2: curv[k] = 1.0 / p[0]; break;
                 case 3: curv[k] = curv[k + 1] = 1.0 / (p[4] * VT); break;
-                case 4: curv[k] = curv[k + 1] = 1.0 + p[3] / std::sqrt(p[4] > 1.0 ? p[4] : 1.0); if (p[7] > 0.0) curv[k + 1] = std::max(curv[k + 1], p[9]); else if (p[5] > 0.0) curv[k + 1] = std::max(curv[k + 1], 1.0 / (p[6] * VT)); break;
+                case 4: curv[k + 1] = 1.0 + p[3] / std::sqrt(p[4] > 1.0 ? p[4] : 1.0); curv[k] = curv[k + 1] / std::max(p[0], 1.0);   // the plate bends the current mu times less than the grid
+                     if (p[7] > 0.0) curv[k + 1] = std::max(curv[k + 1], p[9]); else if (p[5] > 0.0) curv[k + 1] = std::max(curv[k + 1], 1.0 / (p[6] * VT)); break;
                 case 5: curv[k] = 2.0 * p[0] / p[1]; curv[k + 1] = 2.0 / p[3]; break;
                 case 10: curv[k] = 2.0 / p[1]; break;
                 case 6: curv[k] = 1.0 / (p[1] * VT); break;

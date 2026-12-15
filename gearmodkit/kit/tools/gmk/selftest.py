@@ -746,7 +746,7 @@ def selftest_v131():
     bad_paths = sorted({m for t_ in txt.values() for m in re.findall(r'<kit>/([\w./-]+)', t_) if not os.path.exists(os.path.join(KIT, m))})
     ok('v0.13.1 every <kit>/<path> in AGENTS/stages/skills exists', not bad_paths, str(bad_paths))
     known = {'check', 'lock', 'ac', 'ear', 'abx', 'spice', 'dk', 'sources', 'bom-diff', 'wire-diff', 'op-compare', 'init', 'stage', 'study', 'anchor', 'import-cir',
-             'audit-4b', 'audit-diff', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
+             'audit-4b', 'audit-diff', 'os-pick', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
     bad_cmds = sorted({m for t_ in txt.values() for m in re.findall(r'gmk\.py ([a-z][a-z0-9-]+)', t_) if m not in known})
     ok('v0.13.1 every `gmk.py <cmd>` in docs is a real subcommand', not bad_cmds, str(bad_cmds))
     ag = txt[docs[0]]
@@ -1217,7 +1217,7 @@ def selftest_v135():
             # (reproduced 2026-12-07: floor 1e-9 -> newton fails=32, 1e-10 -> 7850, 1e-8 -> 0). Second gear (biased BJT stage) is not floor-limited: null -153 dB at -80 dBu with the floor at 1e-8 or 1e-4.
             kmut = j('kit_mut'); shutil.copytree(KIT, kmut, ignore=shutil.ignore_patterns('sources', 'tests', '__pycache__'))
             rt_ = os.path.join(kmut, 'templates', 'gmk_dk_runtime.h'); tx_ = open(rt_, encoding='utf8').read()
-            open(rt_, 'w', encoding='utf8', newline='').write(tx_.replace('rmax < 1e-8', 'rmax < 1e-9').replace('#define GMK_DK_STEP_TOL 1e-5', '#define GMK_DK_STEP_TOL 0.0'))
+            open(rt_, 'w', encoding='utf8', newline='').write(tx_.replace('rmax < 1e-8', 'rmax < 1e-9').replace('#define GMK_DK_STEP_TOL 1e-7', '#define GMK_DK_STEP_TOL 0.0'))
             r3m = subprocess.run([sys.executable, os.path.join(kmut, 'tools', 'gmk.py'), 'dk', 'verify-cpp', ts_net, '--board', 'MAIN', '--models', j('ts.lib'), '--map', j('ts_map.tsv'), '--gnd', '0V',
                                   '--set', 'SW1=MID,SW2=HI,SW3=MID,SW4=MID', '--in', 'IN_HOT,IN_COLD', '--out', 'OUT_HOT,OUT_COLD', '--load', 'OUT_HOT,OUT_COLD=10k', '--level', '-10', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             ok('L5 K3 negative control: residual floor 1e-9 -> verify-cpp FAILs with Newton failures (the 1e-8 floor is what K3 depends on)', r3m.returncode != 0 and re.search(r'newton fails=\d+', r3m.stdout + r3m.stderr) is not None, r3m.stdout[-300:] + r3m.stderr[-300:])
