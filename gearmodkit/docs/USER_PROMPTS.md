@@ -58,3 +58,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 
 - 2026-12-14: "cho vào hand off chả có gì chờ tôi cả, goal chỉ có một, vẫn hỏi đi hỏi lại" -> Thang giao toàn quyền kỹ thuật, không việc nào chờ duyệt, không hỏi lại (T2 TS500 giao agent kế tiếp sửa).
 - 15/12 10:02 NZ: "Được, cảm ơn nhé. Rồi làm nốt, hết cỡ" (đồng ý gỡ dòng ACCEPT r5; làm nốt list mục 11).
+- 15/12 12:09-12:11 NZ: "plan hẳn hoi đi ... goal là gì" rồi "chỉ nhân viên V Doan, làm" -> kit chỉ phát cho nhân viên V Doan (mảng circuit modelling, không cần biết C++): netlist -> plugin chuẩn công nghiệp về âm thanh và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit.

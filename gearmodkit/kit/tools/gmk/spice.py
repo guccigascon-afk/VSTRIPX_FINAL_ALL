@@ -261,7 +261,8 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                         vhi, vlo = fx[P[vpp_pin]] - vhr_, fx[P['4']] + vhr_
                         vmid, vhalf = 0.5 * (vhi + vlo), 0.5 * (vhi - vlo)
                         vsl_ = op_p['SR'] * a0_ / (2 * math.pi * gbw_)          # stage 1 current limit: slew rate SR into the pole (tau = A0 / 2 pi GBW)
-                        L += [f'B{h} 0 {h}_i I={{{vsl_:g} * tanh({a0_:g} * V({n(P[pp])},{n(P[nn])}) / {vsl_:g}) / {a0_:g}}}',
+                        aw_, lim_ = vsl_ / (_dk.AW_OVER * vhalf), _dk.AW_SPAN * vhalf                        # anti-windup, same as dk.py
+                        L += [f'B{h} 0 {h}_i I={{({vsl_:g} * tanh({a0_:g} * V({n(P[pp])},{n(P[nn])}) / {vsl_:g}) - {aw_:g} * (uramp(V({h}_i) - {vmid + lim_:g}) - uramp({vmid - lim_:g} - V({h}_i)))) / {a0_:g}}}',
                               f'R{h}_i {h}_i 0 {a0_:g}', f'C{h}_i {h}_i 0 {1 / (2 * math.pi * gbw_):.6e}',
                               f'E{h} {n(P[o])} 0 vol={{{vmid:g} + {vhalf:g} * tanh((V({h}_i) - {vmid:g}) / {vhalf:g})}}']
                     else:

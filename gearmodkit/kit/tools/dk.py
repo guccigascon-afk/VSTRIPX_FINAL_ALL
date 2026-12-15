@@ -284,6 +284,7 @@ DIODE_KEYS = ('IS', 'N', 'RS', 'BV', 'IBV', 'NBV')   # NBV: breakdown emission (
 JFET_KEYS = ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')
 TRIODE_KEYS = ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG')
 OPAMP_KEYS = ('A0', 'GBW', 'VHR', 'SR')
+AW_SPAN, AW_OVER = 3.0, 0.5            # op-amp pole-node clamp: start and maximum overrun, in VHALF units
 OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R', 'R_MIN')
 VCA_KEYS = ('EC_MV', 'R_IN', 'I_MAX')
 OTA_KEYS = ('VT_OTA', 'IS_ABC', 'N_ABC')
@@ -525,6 +526,13 @@ class Devices:
                 th = math.tanh(max(-50.0, min(50.0, a0 * v[k] / vsl)))
                 i[k] = -vsl * th
                 J[k, k] = -a0 * (1.0 - th * th)
+                # anti-windup: stage 2's input x = v[k+1] may not run past the output rails (a real op-amp recovers in ~1 us);
+                # zero inside VMID +- AW_SPAN*VHALF, so nothing changes below clipping
+                e = v[k + 1] - p['VMID']; lim = AW_SPAN * p['VHALF']
+                if abs(e) > lim:
+                    aw = vsl / (AW_OVER * p['VHALF'])      # full drive then stops AW_OVER*VHALF past the start
+                    i[k] += aw * (e - math.copysign(lim, e))
+                    J[k, k + 1] = aw
                 continue
             if dv['kind'] == 'OPAMP_O':                   # stage 2: output swing limit after the pole, v_o = VMID + VHALF tanh((x - VMID) / VHALF)
                 vmid, vhalf = p['VMID'], p['VHALF']

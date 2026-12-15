@@ -287,7 +287,8 @@ public:
         }
         blk.assign(nv, 0); bsz.assign(nv, 1);                                 // Ji is block diagonal: 2x2 per BJT, 1x1 otherwise
         for (auto& d : dev) {
-            blk[d.k] = d.k;
+            if (d.kind != 10) blk[d.k] = d.k;                  // kind 10 (op-amp output) sits in its stage 1's block
+            if (d.kind == 5) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
             if (d.kind == 1 || d.kind == 3 || d.kind == 4 || d.kind == 6 || d.kind == 7 || d.kind == 8) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
             if (d.kind == 9) { blk[d.k + 1] = d.k; blk[d.k + 2] = d.k; bsz[d.k] = bsz[d.k + 1] = bsz[d.k + 2] = 3; }
         }
@@ -931,6 +932,12 @@ private:
                 double th = std::tanh(std::max(-50.0, std::min(50.0, a0 * vv[k] / vsl)));
                 i[k] = -vsl * th;
                 if (Jo) Jo[k * nv + k] = -a0 * (1.0 - th * th);
+                const double e = vv[k + 1] - p[2], lim = 3.0 * p[3];     // anti-windup, same as dk.py (AW_SPAN 3, AW_OVER 0.5)
+                if (std::fabs(e) > lim) {
+                    const double aw = vsl / (0.5 * p[3]);
+                    i[k] += aw * (e - std::copysign(lim, e));
+                    if (Jo) Jo[k * nv + k + 1] = aw;
+                }
                 continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) {

@@ -1,8 +1,8 @@
-mp573_dk.h: 1 configs, pot groups ['P1'] -> /tmp/gmk_vcpp_3cvxvg10
+mp573_dk.h: 1 configs, pot groups ['P1'] -> /tmp/gmk_vcpp_2xrwldcb
 # netlist netlist/MP573_R2.net sha256 42b27d1c
 # mode: monolithic
-# dsp sha256 dsp/source/gmk_dk_runtime.h=78c54df5 dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
+# dsp sha256 dsp/source/gmk_dk_runtime.h=ba91bdb8 dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
 check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))
 compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
-MIC10       : null -165.19 dB (PASS <= -120 dB) | dc 2.1e-08 V (PASS <= 1e-4) | CPU  1135.6 ns/spl (21.80% @ 192k,   4.6x RT) | nl=8 state=24 newton=2.84/4 | alias@15k  -89.5 dBc (re max(15k, 1k out))
+MIC10       : null -171.41 dB (PASS <= -120 dB) | dc 1.1e-08 V (PASS <= 1e-4) | CPU  1413.7 ns/spl (13.57% @ 96k,   7.4x RT) | nl=8 state=24 newton=3.18/6 | alias@15k  -90.1 dBc (re max(15k, 1k out))
 oracle ngspice: gain +7.949 vs +7.949 dB (diff 0.0003 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -300.0 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)

@@ -1258,6 +1258,7 @@ def selftest_standalone():
         ('test_zener_knee.py', 'spice deck: zener knee <= 0 split, spice thd runs and agrees with dk'),
         ('test_audit_indeterminate.py', 'audit-diff: open-loop balanced op-amp output = INDETERMINATE, closed loop / unbalanced stay FAIL'),
         ('test_opamp_slew.py', 'dk op-amp: rail clamp after the pole, slew-limited stage 1 (unity stage +10 dBu at 1 kHz, hard clip vs ngspice)'),
+        ('test_opamp_recovery.py', 'op-amp pole anti-windup: an overdriven stage recovers from clipping in dk and in the behavioural ngspice deck'),
         ('test_dk_newton_zener.py', 'dk thd: Newton converges on the zener clamp (0 failures, < 10 iterations mean, gain/h3 vs spice thd)'),
         ('test_zener_forward_leak.py', 'zener: no forward leak from the breakdown term (dk.py eval, ngspice deck)'),
         ('test_release_verdict.py', 'check --release: evidence with a SỬA/FAIL verdict blocks unless ACCEPTed in DECISIONS'),
