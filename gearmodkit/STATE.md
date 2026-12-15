@@ -1,3 +1,11 @@
+# ĐANG Ở ĐÂU (15/12 chiều NZ, kit 0.16.11) — đọc mục này trước
+**Goal (Thang 15/12):** kit chỉ phát cho nhân viên V Doan (circuit modelling, không cần C++): netlist → plugin chuẩn công nghiệp về âm và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit. Xong = X1–X10, mỗi dòng có lệnh + số.
+- Xong: sync strip + CI; anti-windup Oracle op-amp (0.16.10); crash MP573DK; sửa tầng ra class-A TS500 (audit-4b r11 + `tests/diag_4b_sweep_20261215.txt`); audit-4b bắt buộc khai POT (0.16.11).
+- **X4 CHƯA đạt hẳn:** ≤ +6 dBu không SỬA (Mid); +10/+12 dBu còn lệch vài dB, Hi +6 null −41 dB, 15 kHz lệch pha ~6,6°. Evidence gate r11 chỉ phủ −20…+6 dBu.
+- **X3 chưa:** Z2V4 (±5 % BV nghe ra ở Hi), 2N6488 curve-check xấu.
+- **X7–X9 chưa:** dọn gói nội bộ, doc cũ (START_HERE, HANDOFF_TS500, README TS500, bảng CPU), `--params mode=2` crash, make_slim chưa chạy lại trên cây này, phiên độc lập chạy lại.
+- X10: Thang nghe / DAW.
+
 # ĐANG Ở ĐÂU (15/12 NZ) — đọc mục này trước; các dòng 14/12 bên dưới là lịch sử
 - **X8 (15/12, agent độc lập chỉ đọc slim): X3 và X4 FAIL, chưa phát hành.** (1) 4b chỉ sạch tới +6 dBu: +12 dBu SỬA cả 3 mode; 40 Hz +10 dBu và null 15 kHz 0 dBu SỬA. (2) Audit đặt Oracle P2=0,5 trong khi sản phẩm P2=1, `--vfs-out 27.61` che chênh lệch; P2=1 + vfs-out 55.22: Lo 0 dBu gain −0,45 dB, Mid +12 dBu vẫn SỬA, Lo +12 dBu DK Oracle hỏng (ngspice H2 −27,9/H3 −29,5, sản phẩm −21,9/−24,2). (3) Z2V4 mode Hi ±5 % = GHI. (4) Gói slim còn PDF/schematic/ảnh bên thứ ba, ghi chú nội bộ, không LICENSE.
 - Kit 0.16.9. X1 selftest PASS (full và slim), X2 check PASS, X6 VST3 Linux + pluginval 10 (DSP không đổi từ lần chạy), X7 make_slim + selftest slim + claude plugin validate PASS.
