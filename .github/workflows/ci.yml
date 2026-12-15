@@ -36,6 +36,58 @@ jobs:
       - name: Run TS500 release gate
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root gearmodkit/VDLTS500_0_1_6 --release --allow-accept
 
+  bridge-windows:
+    name: Netlist -> plugin (Windows, staff path)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python deps
+        run: python -m pip install --upgrade pip numpy scipy
+      - name: Cache JUCE ${{ env.JUCE_VERSION }}
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/JUCE
+          key: juce-${{ env.JUCE_VERSION }}
+      - name: Fetch JUCE ${{ env.JUCE_VERSION }}
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        shell: bash
+        run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "${RUNNER_TEMP}/JUCE"
+      - name: Fetch pluginval ${{ env.PLUGINVAL_VERSION }}
+        shell: bash
+        run: |
+          curl -fSL "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip" -o "${RUNNER_TEMP}/pv.zip"
+          unzip -q -o "${RUNNER_TEMP}/pv.zip" -d "${RUNNER_TEMP}/pv"
+      # No MSVC environment is loaded here on purpose: staff run these commands in a plain PowerShell window.
+      - name: Make a plugin project from a netlist
+        shell: pwsh
+        run: |
+          $g = "gearmodkit/kit/tools/gmk.py"; $f = "gearmodkit/fixtures/bridge_suite"
+          python $g doctor
+          python $g init "$env:RUNNER_TEMP/p" --name BridgeCi --code Brc1 --comp-base
+          if ($LASTEXITCODE) { exit 1 }
+          python $g dk bridge "$f/ce_bjt.net" --models "$f/models.lib" --map "$f/sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --outdir "$env:RUNNER_TEMP/p/dsp" --name ce
+          if ($LASTEXITCODE) { exit 1 }
+      - name: dsp/run.py check
+        shell: pwsh
+        run: python "$env:RUNNER_TEMP/p/dsp/run.py" check
+      - name: audit-4b at 5 kHz
+        shell: pwsh
+        run: |
+          $f = "gearmodkit/fixtures/bridge_suite"
+          python gearmodkit/kit/tools/gmk.py audit-4b "$f/ce_bjt.net" --models "$f/models.lib" --map "$f/sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --dsp "$env:RUNNER_TEMP/p/dsp" --levels "-6" --f 5000 --sec 0.2
+      - name: Build VST3
+        shell: pwsh
+        run: python "$env:RUNNER_TEMP/p/dsp/run.py" build --juce "$env:RUNNER_TEMP/JUCE"
+      - name: pluginval s10
+        shell: bash
+        run: |
+          V=$(find "$(cygpath -u "$RUNNER_TEMP")/p/dsp/build" -name "*.vst3" -type d | head -n 1); echo "$V"
+          "${RUNNER_TEMP}/pv/pluginval.exe" --strictness-level 10 --validate-in-process --validate "$(cygpath -w "$V")"
+
   vstripx-build:
     name: V-STRIP X (${{ matrix.os }})
     strategy:
