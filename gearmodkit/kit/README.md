@@ -1,4 +1,4 @@
-# Gear Mod Kit 0.16.16
+# Gear Mod Kit 0.16.17
 
 Phiên bản: file `VERSION`. Đây là tài liệu tra lệnh và gate; luật làm việc ở `AGENTS.md`. Kit sống trong plugin/skill gear-mod-kit; Project không chứa kit hay AGENTS. Cần Python 3 + numpy, scipy (WAV), ngspice, g++.
 

@@ -545,7 +545,7 @@ public:
         curOk = false;
         if (!newton(pin.data(), 100, GMK_DK_NEWTON_TOL, false, kStepTol)) {
             v = vprev; luValid = false; --fails; --samples;
-            if (!newton(pin.data(), 200, GMK_DK_NEWTON_TOL, true)) {
+            if (!newton(pin.data(), 200, GMK_DK_NEWTON_TOL, true) && !sourceStep()) {
                 bool fin = true; for (double x : v) fin &= std::isfinite(x);
                 if (!fin) v = vprev;
             }
@@ -1367,6 +1367,28 @@ private:
         eval(vv, cur.data(), nullptr); double m = 0;
         for (int q = 0; q < nv; ++q) { const double a = p[q] - vv[q] - dot(&Km[q * nv], cur.data(), nv); if (!std::isfinite(a)) return INFINITY; m = std::max(m, std::fabs(a)); }
         return m;
+    }
+
+    // 0.16.17 last rescue (plain and damped Newton both failed): walk the port sources from the previous sample, whose solution vprev is
+    // exact, to this one in 4, then 32 steps. Runs only on such a sample (TS500: a full-level 15 kHz sine switched on from silence).
+    bool sourceStep() noexcept {
+        for (int n : {4, 32}) {
+            v = vprev; luValid = false;
+            eval(v.data(), cur.data(), nullptr);
+            for (int q = 0; q < nv; ++q) vsave[q] = v[q] + dot(&Km[q * nv], cur.data(), nv);
+            bool ok = true;
+            for (int k = 1; k <= n && ok; ++k) {
+                const double a = double(k) / n;
+                for (int q = 0; q < nv; ++q) vpp[q] = vsave[q] + a * (pin[q] - vsave[q]);
+                const long f0 = fails, s0 = samples;
+                ok = newton(vpp.data(), 60, GMK_DK_NEWTON_TOL);
+                if (!ok) { fails = f0; samples = s0; v = vprev; luValid = false; ok = false; }
+                else samples = s0;
+            }
+            vpp = vprev;                                                       // predictor history restarts after a rescue
+            if (ok) { --fails; curOk = false; return true; }
+        }
+        return false;
     }
 
     bool newton(const double* p, int maxiter, double tol, bool damped = false, double stepTol = 0.0) noexcept {

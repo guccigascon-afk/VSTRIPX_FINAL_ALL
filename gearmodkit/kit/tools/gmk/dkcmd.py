@@ -862,6 +862,8 @@ int main() {{
             std::fwrite(&y, sizeof(double), 1, fa_p);
         }}
         std::fclose(fa_p);
+        // 0.16.17: only the {f_sig:g} Hz run was checked; a solver that stalls on a fast signal passed with alias +3.9 dBc
+        if (m.fails > 0) {{ std::fprintf(stderr, "FAIL config %d newton fails=%ld of %d at %g Hz (the 1 kHz run converged)\\n", c, m.fails, Na, fa); return 3; }}
         // CPU benchmark
         m.resetToDC();
         volatile double sink = 0.0;

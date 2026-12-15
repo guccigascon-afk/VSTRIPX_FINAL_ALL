@@ -1,5 +1,5 @@
 # netlist netlist/MP573_R2.net sha256 42b27d1c
-# dsp sha256 dsp/source/gmk_dk_runtime.h=566b5e20 dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
+# dsp sha256 dsp/source/gmk_dk_runtime.h=1fa14d9c dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
 # CPU 2026-12-14, kit 0.16.5 runtime (gmk_dk_runtime.h 88c3afed -> 78c54df5). Same VM (2-core Xeon 2.30 GHz), g++ -O3 -DNDEBUG -std=c++17.
 # build: g++ -O3 -DNDEBUG -std=c++17 -DNOMINMAX -I<tree> vstripx_src/tests/bench.cpp ; old tree = same sources with runtime 88c3afed. cmd: bench <rate> 4 level=<dB> byLa502=1 byMu524=1 byTs500=1 byDriver=1
 # stereo, % of 1 core, program noise+tones (level 0 = -22.8 dBFS rms), MIN of 5 runs, old/new ALTERNATED; VM noise +-2 points.
@@ -26,3 +26,4 @@ New runtime, min of 5: 48k level 0/+12/+20 = 5.35/21.83/38.97 %; 96k = 5.51/22.5
 2026-12-15 (kit 0.16.15): runtime ba91bdb8 -> 42d0621e (Newton stops on an error estimate, step tolerance 1e-7 V). bench <rate> 2 level=<dB> byLa502=1 byMu524=1 byTs500=1 byDriver=1, old/new alternated, min of 5, same VM:
 48k level 0/+12/+20: old 5.33/20.24/42.25 -> new 6.13/15.55/36.13 %; 96k: old 5.51/22.36/55.84 -> new 5.44/19.11/42.30 %.
 2026-12-16 (kit 0.16.16): runtime 42d0621e -> 566b5e20, kind 4 (triode grid current) only; MP573 has no tube, code path unchanged, CPU figures above kept.
+2026-12-16 (kit 0.16.17): runtime -> 1fa14d9c, rescue path for non-converged samples only (none occur here), CPU figures above kept.

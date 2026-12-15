@@ -2,6 +2,10 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.17 (16/12, B1)
+- `dk verify-cpp` đếm Newton fail cả ở lần chạy 15 kHz (trước chỉ 1 kHz). TS500 toàn mạch, runtime 0.16.14: 11480/16384 mẫu không hội tụ mà vẫn PASS; nay FAIL.
+- C++ và Oracle Python có bước cứu cuối khi Newton thường và Newton damped đều hỏng: đi từ nghiệm mẫu trước theo 4 rồi 32 nấc. Trước đó cả hai cho số sai (tới 1,1 V) ở 3–4 mẫu đầu của sine 15 kHz bật từ im lặng; nay khớp nhau 1,8e-7 V. Mẫu phải cứu tốn thời gian hơn bình thường, mạch lớn cần đo riêng.
+
 ## 0.16.16 (16/12, dòng lưới đèn; test: `kit/tests/test_tube_grid.py`)
 - Triode có dòng lưới: `GG`, `XI`, `CG` trong `.MODEL … TRIODE`, `Ig = GG·(ln(1+exp(CG·Vgk))/CG)^XI` (Dempwolf & Zölzer, DAFx-11), trong dk, deck ngspice và C++. `12AX7`: tham số đo thật (Table 1, đèn RSD-1). `12AU7`: fit một ECC82 đo bằng uTracer (manual tr. 52, `models/curves/12AU7_ig_vg.csv`, sai lớn nhất 9,4 % ở +5/+10 V); `CG` mượn của 12AX7.
 - Tầng 12AX7 (lưới 68k, +10 dBu): mức ra −2,6 dB, H2 −21,5 → −10,3 dBc so với card cũ. dk và ngspice lệch 0,001 dB, C++ null −223 dB. Ba đèn 12AX7 trong paper khác nhau khoảng 0,1 dB mức ra.

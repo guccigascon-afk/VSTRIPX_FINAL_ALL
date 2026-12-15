@@ -705,6 +705,17 @@ class NLModel:
         self.x_dc, self.v_dc, self.dc_ok = x, v, ok
         return x, ok
 
+    def source_step(self, p, v0, v_bad):
+        """0.16.17 rescue, same as gmk_dk_runtime.h sourceStep(): walk the port sources from the previous sample (v0 solves p0 exactly) to p in 4, then 32 steps."""
+        p0 = v0 + self.Kmat @ self.dev.eval(v0)[0]; tot = 0
+        for n in (4, 32):
+            v, ok = v0, True
+            for k in range(1, n + 1):
+                v, it, ok = self.newton(p0 + k / n * (p - p0), v, maxit=60); tot += it
+                if not ok: break
+            if ok: return v, tot, True
+        return v_bad, tot, False
+
     def grid_warn(self):
         """0.16.15 -> '' or a WARN line: the grid went positive on a tube card without ISG (no grid conduction: blocking and H2 are then wrong by dBs)."""
         hot = {r: g for r, g in self.grid_pos.items() if g > 0.1}
@@ -721,7 +732,8 @@ class NLModel:
         bare = [(dv['ref'], dv['k'] + (1 if dv['kind'] == 'V' else 2)) for dv in self.dev.d if dv['kind'] in ('V', 'PENTODE') and not dv['p'].get('ISG', 0.0) > 0.0 and not dv['p'].get('GG', 0.0) > 0.0]   # tubes whose card has no grid current
         for n, un in enumerate(u):
             p = Pu * un + Pdc + PU @ s
-            v, it, conv = self.newton(p, v)
+            v0 = v; v, it, conv = self.newton(p, v)
+            if not conv: v, it, conv = self.source_step(p, v0, v)
             st = self.stats; st['samples'] += 1; st['iters'] += it; st['max_iter'] = max(st['max_iter'], it); st['fail'] += not conv
             i, _ = self.dev.eval(v)
             for r_, q_ in bare:

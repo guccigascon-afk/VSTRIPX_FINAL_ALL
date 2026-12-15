@@ -1,4 +1,4 @@
-# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.16) — đọc mục này trước
+# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.17) — đọc mục này trước
 **Auditor tổng 15/12 (chạy lại mọi lệnh trên bản sao sạch, HEAD 18f72fb):** selftest 0.16.14 rc 0; TS500 `check --release` PASS; MP573 ACCEPT_PENDING (2 dòng cần người ký); 25 đòn vào gate: 2 đòn lọt, cả hai ở gate bridge. Lỗi tìm được và trạng thái:
 | Mức | Lỗi | Trạng thái |
 |---|---|---|
@@ -15,7 +15,7 @@ Việc mở: xem PLAN ngay dưới.
 ## PLAN ĐẾN 1.0 (16/12, danh sách DUY NHẤT; làm đúng thứ tự, xong một bước mới sang bước sau)
 **1.0 =** nhân viên không biết C++, chỉ cầm gói slim, đi từ netlist tới VST3 chạy trên Windows, `check --release` PASS không ACCEPT, và Thang nghe thấy được.
 Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác ghi 1 dòng vào "Để sau 1.0". Selftest đầy đủ chạy một lần cho mỗi gói sửa; giữa chừng chỉ chạy test của phần vừa sửa.
-- [ ] **B1 Bịt gate `verify-cpp`:** chấm cả alias và Newton. Xong khi runtime 0.16.14 trên `fixtures/ts500_r2` FAIL, runtime hiện tại PASS.
+- [x] **B1 (0.16.17: cũ FAIL 11480 mẫu, hiện tại PASS, bỏ bước cứu thì FAIL 4 mẫu) Bịt gate `verify-cpp`:** chấm cả alias và Newton. Xong khi runtime 0.16.14 trên `fixtures/ts500_r2` FAIL, runtime hiện tại PASS.
 - [ ] **B2 Tổng duyệt 1 gear, S0→S5, chỉ dùng gói slim:** kênh preamp AB763 (12AX7, circuit-codex, có bảng điện áp in để neo DC). Xong khi `check --release` PASS không ACCEPT. Ghi mọi chỗ kẹt, chưa sửa lan man.
 - [ ] **B3 Windows:** thêm job CI dựng plugin của B2 bằng MSVC + pluginval 10. Xong khi job xanh.
 - [ ] **B4 Sửa một gói những gì B2, B3 chặn.** Selftest đầy đủ 1 lần, build slim, selftest trên slim.
@@ -34,8 +34,8 @@ Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác g
 
 **Project phụ** (TS500, V-STRIP X, MP573, TrueGrit): chưa xong, xếp sau kit; lịch sử + việc mở ở `docs/SECONDARY_PROJECTS.md`. Làm khi kit đạt hoặc khi kit làm chúng hỏng.
 
-# STATE — Gear Mod Kit 0.16.16 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.16` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.17 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.17` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).
