@@ -28,15 +28,31 @@ def nmr(ref, err, fs, spl_loud=85.0):
     return worst
 
 def cmd_os_pick(a):
-    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--levels -6,6] [--params JSON] [--os-list 2,4,8] [--nmr-limit 0] [--wav DIR]
+    import io, contextlib, datetime
+    save = a[a.index('--save') + 1] if '--save' in a else os.path.join('evidence', f'os_pick_{datetime.date.today():%Y%m%d}.txt')
+    buf = io.StringIO(); code = 0
+    class _Tee:
+        def write(self, t): sys.__stdout__.write(t); buf.write(t)
+        def flush(self): sys.__stdout__.flush()
+    try:
+        with contextlib.redirect_stdout(_Tee()): _os_pick(list(a))
+    except SystemExit as e: code = e.code if isinstance(e.code, int) else (1 if e.code else 0); (print(e.code, file=sys.stderr) if isinstance(e.code, str) else None)
+    finally:
+        if buf.getvalue():
+            os.makedirs(os.path.dirname(os.path.abspath(save)), exist_ok=True); open(save, 'w', encoding='utf-8').write(buf.getvalue()); sys.__stdout__.write(f'(saved {save})\n')
+    sys.exit(code)
+
+def _os_pick(a):
+    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--levels -6,6] [--params JSON] [--os-list 2,4,8] [--nmr-limit 0] [--wav DIR] [--save FILE]
     For each OS: dk bridge into a copy of VDL_COMP_DSP_Base, render 3 music-like signals (3 tones 1245/2637/6007 Hz, 5003 Hz, 9001+11003 Hz) per level through the product Engine,
     compare with the 8x Oracle, report NMR (dB, <= limit = pass) and CPU (% of one core, stereo 48 kHz). Prints the lowest passing OS.
+    The report is also written to --save FILE (default evidence/os_pick_<date>.txt in the current folder).
     --wav DIR: also writes, per OS, the product and the Oracle of that OS's worst signal (float32 wav, 48 kHz) for `gmk.py abx make <oracle.wav> <product.wav> <dir>`: the person decides."""
     import numpy as np, importlib.util, json
     from scipy.signal import resample_poly
     from gmk.audit import ORACLE_OS, params_json
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None, '--out': None, '--levels': '-6,6',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None}
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_os_pick.__doc__)

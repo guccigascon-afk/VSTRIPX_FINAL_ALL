@@ -25,6 +25,11 @@ def main():
     case('not a bridge product: gate does not apply', 8, None, [], 0, False) if False else None
     with tempfile.TemporaryDirectory() as td:
         n, b = _bridge_gate(td); ok = n == 0 and not b; print(f"{'PASS' if ok else 'FAIL'} non-bridge project: gate does not apply"); bad += not ok
+    from gmk.gate import release_verdict_bad
+    with tempfile.TemporaryDirectory() as td:
+        for label, body, want in (('diag-only verdict SỬA is not a failing line', '# diag verdict SỬA\n=> BỎ QUA\n', False), ('gated => SỬA still fails', '=> SỬA\n', True)):
+            f = os.path.join(td, 'audit4b_x.txt'); open(f, 'w', encoding='utf-8').write(body)
+            ok = bool(release_verdict_bad(f, '')) == want; print(f"{'PASS' if ok else 'FAIL'} {label}"); bad += not ok
     sys.exit(1 if bad else 0)
 
 

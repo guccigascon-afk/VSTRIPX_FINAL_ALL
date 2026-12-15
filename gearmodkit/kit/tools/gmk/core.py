@@ -203,7 +203,7 @@ def dsp_stamp(root, cfg):
                 for dp, dn, fn in os.walk(h):
                     dn[:] = sorted(d for d in dn if d != '__pycache__')
                     hits.extend(os.path.join(dp, f) for f in sorted(fn) if not f.endswith(('.pyc', '.pyo')))
-        hits = sorted(set(hits))
+        hits = sorted(set(h for h in hits if '.bak-' not in os.path.basename(h)))     # 0.16.14: dk bridge keeps replaced base files as *.bak-<sha>
         if not hits: errs.append(f'{pat}: matches no file'); continue
         for h in hits: files[os.path.relpath(h, root).replace(os.sep, '/')] = sha(h, 8)
     return files, errs

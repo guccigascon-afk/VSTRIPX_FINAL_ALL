@@ -272,6 +272,7 @@ def release_verdict_bad(path, decisions_text):
     hits = []
     for l in body.splitlines():
         s = l.strip()
+        if s.startswith('# diag'): continue        # 0.16.14: the full-band null of audit-4b is printed as a diagnostic copy (not gated); only the gated verdict counts
         if (re.match(r'=>\s*(S[ỬUƯ]A|FAIL)\b', s, re.I) or re.match(r'FAIL\b', s)
                 or re.search(r'\(FAIL[:)\s]', s) or re.search(r':\s*FAIL\b', s)
                 or re.match(r'rc=-?[1-9]', s) or 'verdict SỬA' in s

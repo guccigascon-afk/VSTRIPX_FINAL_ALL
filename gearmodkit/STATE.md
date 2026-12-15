@@ -61,7 +61,7 @@ Sau khi xong: đóng băng. Chỉ mở lại khi có lỗi đo được, lỗi k
 - [x] K2 bộ 4 mạch mẫu `fixtures/bridge_suite` (BJT, JFET, biến áp+lõi, opto) + `kit/tools/extra/bridge_suite.py`: 8x PASS cả 4 (null −70…−110 dB, CPU 17–26 %); 2x FAIL 3/4 ở 5 kHz (phép thử nhạy).
 - [x] K3 `gmk.py os-pick` (NMR vs mask, CPU, chọn OS thấp nhất, `--wav` xuất cặp ABX): 4 mạch mẫu, `evidence/os_pick_bridge_suite_20261215.txt`: BJT/JFET/opto cần 8x (2x/4x vượt 5–33 dB), biến áp+lõi 8x còn +1,1 dB (nguyên nhân chưa rõ; lọc 70 tap cho tầng ngoài không đổi; không đuổi tiếp). CPU stereo 48k 15–23 % một nhân ở 8x.
 - [x] K4 gate (0.16.14): `check --release` của project dùng bridge đòi evidence os-pick (OS ≤ kOs) + audit-4b ≥ 2 tần số; `kit/tests/test_bridge_gate.py` có 3 negative control.
-- [ ] K5 phiên độc lập lần 2 trên bộ 4 mạch (sau K3–K4).
+- [x] K5 phiên độc lập lần 2 (nhân viên tự viết netlist BJT+diode+pot): netlist→VST3→pluginval 10 SUCCESS đi được; 0 lỗi chặn; 3 lỗi nên sửa đã sửa (os-pick tự ghi evidence, dòng `# diag verdict` không còn chặn release, .bak khỏi dấu vân) + doc. **Còn mở (CPU):** mạch EF nhỏ (BJT + 2 diode) 38,7 % một nhân ở 8x, vượt trần 25 % của gate; nhân viên chỉ còn ACCEPT. Cần tối ưu runtime DK (chưa làm).
 - [ ] K6 gói ABX cho Thang (OS chọn vs 8x) — U1.
 - [ ] K7 slim sạch + selftest slim + CI xanh.
 - [x] L43 (→X4) đã làm 07/12 14:25: vá dk.py/runtime/deck, test mới, selftest 198 PASS; audit-4b −20/−10 BỎ QUA, 0 dBu còn H4 SỬA (xem 3b). CÒN: ABX của Thang cho H4 0 dBu; bench_jpk 23/23, product_test, CPU chạy lại sau vá (chưa chạy).
