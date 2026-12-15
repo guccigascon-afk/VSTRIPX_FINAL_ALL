@@ -221,6 +221,17 @@ def dk_circuit_mismatch(dsp_dir, opt):
 
 ORACLE_OS = 8                               # audit-4b reference: DK at 8x fs (8x vs 16x differs <= -99 dB on a clipping BJT stage)
 
+def pots_not_set(net, board, sets):
+    """-> refs of user pots (type POT; trimmers are factory settings) with no position in --set."""
+    from fnmatch import fnmatchcase
+    keys = [kv.split('=', 1)[0] for kv in sets.split(',') if kv]
+    out = []
+    for (b, ref), row in audit_netlist.read(net)[0].items():
+        if board and b not in (board, None): continue
+        if row[0].upper() == 'POT' and '@' not in str(row[1]) and not any(fnmatchcase(ref, k) for k in keys): out.append(ref)
+    return sorted(out)
+
+
 def cmd_audit_4b(a):
     """gmk.py audit-4b <net> --models lib --map m --in A[,B] --out C[,D] (--product <4b.wav[,...]> | --dsp <dir> [--params JSON] [--fs 48000] [--sec 1] [--vfs-in 1 --vfs-out 1])
                 [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--abx-approved] [--sum] [--band 20000] [--json]
@@ -249,6 +260,9 @@ def cmd_audit_4b(a):
     if null_thr > -60.0 and not abx_ok:
         sys.exit(f'FAIL audit-4b: --null {null_thr:g} > -60 dB forbidden without --abx-approved')
     net = a[0]
+    miss_ = pots_not_set(net, opt['--board'], opt['--set'])
+    if miss_:   # 0.16.11: an unset POT defaults to 0.5 in the Oracle while the product may sit elsewhere (TS500 P2: 0.5 vs 1)
+        sys.exit(f'FAIL audit-4b: POT {", ".join(miss_)} not in --set; state each position (the one the product is rendered with), e.g. --set {miss_[0]}=1')
     circ = dk_circuit_mismatch(opt['--dsp'], opt) if opt['--dsp'] else None
     if circ: sys.exit(f'FAIL audit-4b: Oracle circuit != product header ({circ}); pass the same --rs/--load as dk emit')
     levs = [l.strip() for l in (opt['--levels'] or opt['--level']).split(',') if l.strip()]
