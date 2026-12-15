@@ -6,6 +6,8 @@ Plugin JUCE/VST3 mô phỏng Sound Skulptor TS500 (tape simulator, 500 series). 
 T1 (OEP Z3002) → DRIVE → pre-emphasis → clamp Lo/Mid/Hi → U3b → HD1 (cuộn lõi sắt) → playback → head bump → low-pass → de-emphasis → P2 (Output) → class A (Q1/U13) → T2. Oversampling 4x (2x từ 176,4 kHz), Mid dùng ADAA, latency 77 mẫu (71 ở ≥176,4 kHz). Lớp fit lõi HD1 (`kHd1CoreFit`) đang TẮT.
 
 ## Trạng thái (15/12/2026): CHƯA phát hành
+
+`check --release` PASS chỉ nói bằng chứng máy đầy đủ, không có nghĩa là phát hành được: còn nghe, DAW, Windows và các mục UNVERIFIED dưới đây.
 | Đã kiểm | Kết quả |
 |---|---|
 | Số đo máy thật (`tests/bench_jpk.cpp`) | 23/23 PASS |

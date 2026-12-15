@@ -19,7 +19,7 @@
   "start_here.md": "feecdbbd8c416205cf7351bb34bc8818bc03f1b639bd6c56d852b38c547fb1f6",
   "tests/callback_rt.cpp": "f928c5ef1e8378b114b83f4d00ff5434d90d72b7294531d7a1c04373cccc211f",
   "tests/check.py": "e26126b7898f9f424d6ecfb73181dfe251315944801d63de3c6d863c9c64974e",
-  "tests/core_check.cpp": "4889648b923592d519914097ab9364ab4f4cb965a1553e543bf57b244527b658",
+  "tests/core_check.cpp": "d218b4a0a29d168f4e8209772098a56ced5807da78b92ef8293e459d54689e1c",
   "tests/diagnostics_check.py": "4f4ac5b8c655855349ba58f059069c8eef7b5fa1effdb8fe9f7bd947864be5e3",
   "tests/rt_guard.h": "b77e8c254d5a469430239c2803e580d873bf5ce4db54cb6fa5b70d26d803b12e",
   "tests/runtime_check.cpp": "3386100a05bf1056f191bbf520323fd847f1b5e2bd1ab44edb8d62e6a222b860",

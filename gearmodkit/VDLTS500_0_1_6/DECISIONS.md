@@ -156,7 +156,7 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 ## Ghi chú 2026-12-01
 
 - Thử Rayleigh η 0.05 (0.1.7): bench 0 fail nhưng CPU +9%; user không yêu cầu → đã revert, bản hiện hành = 0.1.6 (η = 0).
-- 2026-12-07 · Phiên bản: `VERSION` = 1.0.0 trùng số của base `VDL_SAT_DSP_Base_1_0_0` (thư mục gốc kit); phiên bản DSP TS500 = 0.1.6 (HANDOFF_TS500.md, START_HERE.md, bảng CPU). Hai số thuộc hai hệ khác nhau, không phải lệch.
+- 2026-12-07 · Phiên bản: `VERSION` = 1.0.0 trùng số của base `VDL_SAT_DSP_Base_1_0_0` (thư mục gốc kit); phiên bản DSP TS500 = 0.1.6 (START_HERE.md, bảng CPU). Hai số thuộc hai hệ khác nhau, không phải lệch.
 ## Bảng D2 — Models trong `TS500.net` (đường tín hiệu & ngoài đường âm, 2026-12-07)
 
 | Model | Ref / Board | Trạng thái | Kiểm chứng (`curve-check` / `spice thd` + `ear` ở −10, 0 dBu) | Kết luận |
@@ -168,10 +168,10 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 | `1N4004` | D6, D7 (MAIN, kẹp nguồn `0V→V+`, `V-→0V`) | UNVERIFIED (`ds_onsemi_1n4001`) | Ngoài đường tín hiệu (phân cực ngược ±15 V); `ear` khi đổi `IS` `5,2e-9→1e-6`: `=> BỎ QUA` (lệch 0,000 dB) | Ngoài đường âm |
 | `GRN`, `RED`, `YEL` | LED1–LED10 (METER) | PROXY (`ts500_bom_led`) | Ngoài đường tín hiệu (board `METER`), `check --release` cho phép | Ngoài đường âm |
 
-- 14/12 (kit 0.16.6): (trước khi tắt lớp fit) `check --release` FAIL 2 dòng; "numeric H3 diff 7.30 dB > 6.0 dB" là chặn cứng, `ACCEPT` chỉ gỡ dòng verdict, không gỡ dòng này. TS500 chưa release được; điều tra Mid H3 tạm dừng theo yêu cầu (16:47).
+- 14/12 (kit 0.16.6): (trước khi tắt lớp fit) `check --release` FAIL 2 dòng; "numeric H3 diff 7.30 dB > 6.0 dB" là chặn cứng, `ACCEPT` chỉ gỡ dòng verdict, không gỡ dòng này. TS500 chưa release được; điều tra Mid H3 tạm dừng theo yêu cầu (16:47). **(Hết hiệu lực từ 15/12: `check --release` PASS; trạng thái phát hành hiện tại xem START_HERE.md.)**
 - 15/12: VST3 Linux build + `ctest` 3/3 + pluginval strictness 10 SUCCESS; latency processor báo 77 (71 ở ≥176,4k): `evidence/pluginval_ts500_2026-12-15.txt`. Không phủ: Windows/MSVC, DAW, nghe.
 - 15/12: alias còn lại có nghe được không (tests/probe_nmr.py → tests/probe_nmr.txt; NMR = alias so với ngưỡng che, mô hình xấp xỉ, không phải nghe thử; 0 dBFS = +22 dBu = 90/100 dB SPL). Host 48k: tín hiệu giống nhạc NMR ≤ +1,9 dB ở DRIVE giữa và ở DRIVE max tới −12 dBFS (≤ +0,1); chỉ DRIVE max + −6 dBFS (+16 dBu) + nguồn sáng 2,6 kHz vượt rõ (+7,5 / +17,5 dB). Sine đơn/đôi ≥ 5 kHz ở DRIVE max: tới +40 / +50 dB, tức nghe được theo mô hình (DRIVE giữa: tới +22 / +32 dB ở 15 kHz). Host 96k: mọi sine sạch (không còn alias trên −20 dB SPL), tín hiệu giống nhạc ≤ +2,0 dB. QUYẾT: giữ 4x ở 44,1/48k. Sửa triệt để cần 8x (CPU 48k ước tính ~4,7 → ~9,7 %, đổi PDC, làm lại bằng chứng); ADAA riêng U1 không đủ (bỏ hẳn clip U1, Mid 2,6 kHz vẫn +7,6 dB). Cách dùng khi đẩy cực đại nguồn sáng: session 88,2/96k. Xét lại nếu người nghe thật báo nghe thấy.
-- 15/12: chạy lại 4b trên DSP hiện tại cho Lo và Hi (tests/diag_4b_current_Lo_20261215.txt, tests/diag_4b_current_Hi_20261215.txt): Lo −20/−10/0/6 dBu BỎ QUA; Hi −20…0 dBu không SỬA, 6 dBu SỬA null −41 dB (gain −0,06 dB, H3 lệch ~2 dB = GHI). Mid: audit4b r10. ACCEPT r5 ở trên CHƯA có chữ ký người (không --allow-accept = ACCEPT_PENDING).
+- 15/12: chạy lại 4b trên DSP hiện tại cho Lo và Hi (tests/diag_4b_current_Lo_20261215.txt, tests/diag_4b_current_Hi_20261215.txt): Lo −20/−10/0/6 dBu BỎ QUA; Hi −20…0 dBu không SỬA, 6 dBu SỬA null −41 dB (gain −0,06 dB, H3 lệch ~2 dB = GHI). Mid: audit4b r10. (ACCEPT r5 đã gỡ cùng ngày, xem mục trên.)
 
 ### 2026-12-15 · Tầng ra class-A (audit-4b lệch ở mức nóng)
 - Lỗi: giới hạn tĩnh +13,5 / −7,64 V kẹp một phía; Oracle DK và ngspice cho thấy swing dương chỉ tới +10,3 V (sụt trên R41) và phía âm được dòng từ hóa T2 đỡ. Sản phẩm sinh H2 giả ở +10…+12 dBu (cả 3 mode).

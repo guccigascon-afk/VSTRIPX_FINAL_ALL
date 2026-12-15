@@ -6,6 +6,10 @@ Project mới: `COMP_BASE.bat new MyComp Mcp1`. Trong project đó dùng `COMP_B
 
 Python 3 + Visual Studio C++ workload. Native check uses standard library only. Build needs CMake on PATH + local JUCE; no portable Python/Projucer required. Generic parameter editor included. New projects never overwrite existing folders.
 
+## Project từ netlist (`gmk.py dk bridge`)
+
+`dk bridge` ghi đè `CompModel.h`, `Params.h`, `Block.h`: núm của plugin là pot/công tắc của mạch, không còn compressor demo; phần "diagnostic demo" và COMP Stimulus bên dưới không áp dụng. Kiểm bằng `run.py check` và `gmk.py audit-4b` (xem kit `stages/S3_dsp_oracle.md`).
+
 ## Retained runtime
 
 Active 2x A-stage halfband, 69-host-sample PDC for zero-delay model, smoothed Drive/Output/Mix, aligned dry, bypass fade with wet state kept alive, mono/stereo, optional external SC. Detector, feedback closure, gain law, timing, memory and stereo-link policy belong to CompModel.h.

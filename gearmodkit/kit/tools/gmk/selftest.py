@@ -859,6 +859,14 @@ def selftest_v120():
             rbr = subprocess.run([sys.executable, GMK, 'dk', 'bridge', j('z.net'), '--models', j('z.lib'), '--in', 'IN', '--out', 'X', '--outdir', b_dir, '--name', 'z'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             rchk = subprocess.run([sys.executable, os.path.join(b_dir, 'run.py'), 'check'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             ok('v0.13.2 dk bridge + VDL_COMP_DSP_Base run.py check 5/5', rbr.returncode == 0 and rchk.returncode == 0, rbr.stdout + rbr.stderr + rchk.stdout + rchk.stderr)
+            # 0.16.13: the circuit's pot must reach the plugin (it did not: compressor-demo controls), clipping must match the Oracle
+            open(j('pc.net'), 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 4k7 1=IN 2=A\nD1 DIODE DT A=A K=0V\nD2 DIODE DT A=0V K=A\nP1 POT 10kA HI=A W=OUT LO=0V\n')
+            open(j('pc.lib'), 'w', encoding='utf-8').write('* gmk: UNVERIFIED src=selftest\n.MODEL DT D(IS=2.5e-9 N=1.75)\n')
+            pc_dir = j('comp_bridge_pot'); shutil.copytree(comp_base, pc_dir)
+            nl_pc = [j('pc.net'), '--models', j('pc.lib'), '--in', 'IN', '--out', 'OUT']
+            r1 = subprocess.run([sys.executable, GMK, 'dk', 'bridge', *nl_pc, '--set', 'P1=1', '--outdir', pc_dir, '--name', 'pc'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+            r2 = subprocess.run([sys.executable, GMK, 'audit-4b', *nl_pc, '--set', 'P1=0.3', '--dsp', pc_dir, '--params', 'pot_P1=0.3', '--f', '5000', '--levels', '6'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+            ok('v0.16.13 dk bridge: circuit pot is a plugin control and 8x product nulls the Oracle at 5 kHz', r1.returncode == 0 and r2.returncode == 0, r1.stdout + r1.stderr + r2.stdout[-3000:] + r2.stderr)
         # 3b. Audit regression tests (verify-cpp --set, fit_curve PNP/Schottky/x_scale, bom-diff --allow)
         open(j('sw.net'), 'w', encoding='utf-8').write('.section MAIN 1\nSW1 SWITCH SPDT C=IN HI=A LO=B\nR1 R 10k 1=A 2=OUT\nR2 R 10k 1=OUT 2=0V\n')
         r_vset = subprocess.run([sys.executable, GMK, 'dk', 'verify-cpp', j('sw.net'), '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--set', 'SW1=HI', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
@@ -1116,7 +1124,7 @@ def selftest_v135():
         # one: 1.46 V thump on every reset); the bridge meter reference follows it
         open(j('bias.net'), 'w', encoding='utf-8').write('.section MAIN 1\nRIN R 1M 1=IN 2=0V\nC1 C 10u 1=IN 2=B\nP1 POT 100k HI=VCC W=B LO=0V\nQ1 NPN 2N3904 C=COL B=B E=E\n'
                                        'RC R 4k7 1=VCC 2=COL\nRE R 1k 1=E 2=0V\nC2 C 10u 1=COL 2=OUT\nRL R 100k 1=OUT 2=0V\n')
-        os.makedirs(j('bias', 'source'))
+        shutil.copytree(os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'source'), j('bias', 'source'))
         rb = run(me, 'dk', 'bridge', j('bias.net'), '--models', lib, '--map', os.path.join(P, 'sync_map.tsv'), '--gnd', '0V', '--in', 'IN', '--out', 'OUT',
                  '--set', 'P1=0.2', '--outdir', j('bias'), '--name', 'bias')
         open(j('b9.cpp'), 'w', encoding='utf-8').write('#include "CompModel.h"\n#include <cstdio>\nint main(){vdl_comp::CompModel m;m.prepare(96000);'

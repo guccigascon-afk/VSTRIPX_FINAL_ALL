@@ -1,9 +1,32 @@
-# Gear Mod Kit 0.16.9
+# Gear Mod Kit 0.16.13
 
 Phiên bản: file `VERSION`. Đây là tài liệu tra lệnh và gate; luật làm việc ở `AGENTS.md`. Kit sống trong plugin/skill gear-mod-kit; Project không chứa kit hay AGENTS. Cần Python 3 + numpy, scipy (WAV), ngspice, g++.
 
 Mod một mạch donor có schematic theo bằng chứng về gear đích, dịch netlist sang DSP, rút gọn CPU có kiểm, ở ngưỡng tai người.
 Bản đồ linh hồn, dây chuyền tìm mạch/số liệu, câu hỏi "có nghe ra không" trước khi đào: `AGENTS.md` › HW.
+
+## Định dạng netlist (một linh kiện một dòng: `REF KIỂU TRỊ pin=node …`)
+```
+.section MAIN 1
+J1  EDGE     IO      1=IN 2=OUT 3=0V 4=V+ 5=V-     # khai node vào/ra/nguồn; thiếu thì lock báo `floating net IN / V+ / V-`
+R1  R        10k     1=IN 2=N1                     # R, C, L: pin 1, 2
+P1  POT      10kA    HI=N1 W=OUT LO=0V             # RHEOSTAT/TRIMMER 2 pin: 1, 2 · đuôi A = log, B = tuyến tính
+SW1 SWITCH   SPDT    C=OUT HI=N9 LO=-              # `-` = không nối; DPDT khai SW1a, SW1b
+D1  DIODE    1N4148  A=N1 K=0V                     # TRỊ = tên .model trong spice/models.lib
+U1  OPA2134  OPA2134 1=OUT 2=INV 3=NINV 4=V- 8=V+  # op-amp kép: nửa A 1/2/3, nửa B 7/6/5 · đơn: 6/2/3
+```
+Đất là `0V` hoặc `GND`. Điện áp nguồn: hai dòng `V+`, `V-` trong `sync_map.tsv` (node, `-`, ghi chú, nguồn, volt). Mỗi `.model` cần tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<nguồn>`. Kiểu khác (BJT, JFET, XFMR, đèn, VCA…): xem netlist mẫu `VDLTS500_0_1_6/netlist/`.
+
+## Netlist → plugin (không viết C++)
+
+```
+NL="netlist/<MÁY>_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT"
+gmk.py dk bridge $NL --set P1=1 --outdir dsp --name ns [--config "OFF=SW1=LO;ON=SW1=HI"] [--os 8|4|2]
+python3 dsp/run.py check                      # 5/5
+gmk.py audit-4b $NL --set P1=0.3 --dsp dsp --params pot_P1=0.3 --levels 0 --f 1000   # và --f 5000
+python3 dsp/run.py build --juce <JUCE>        # VST3
+```
+Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, Mix, một núm mỗi pot (`pot_<ref>`), chọn config (file demo cũ giữ thành `.bak-*`). Phải đo cả `--f 5000`: ở 1 kHz alias trùng lên hài nên không thấy. Mặc định 8x; đo trên clipper RC+op-amp+2 diode, máy cloud 2 nhân, stereo 48k: 8x ≈ 40% một nhân, 4x ≈ 26%; 4x alias −52 dBc ở 5 kHz / −36 ở 10 kHz (8x: −79 / −57). Chỉ hạ `--os` khi mạch tuyến tính hoặc đã đo và chấp nhận.
 
 ## Dựng Project (một lần mỗi gear)
 
@@ -42,9 +65,10 @@ gmk.py dk op|thd <net> --models matched.lib --map sync_map.tsv [--set ..] [--loa
                                             # csv giống spice thd; in Newton (vòng, không hội tụ), nút thả nổi DC, cond sau cân bằng
 gmk.py dk fit <net> --models matched.lib --map sync_map.tsv --in A,B --out C,D --param T1_SAT --target target.csv [--csv out.csv]
                                             # fit một tham số *_SAT theo dòng đầu target.csv, các dòng sau để kiểm
-gmk.py dk bridge <net> --models lib --map m --in A --out B --outdir dsp --name ns [--set ..|--config ..]
-                                            # <ns>_dk.h + CompModel.h cho VDL_COMP_DSP_Base: 1.0 FS = 1 V, pot = vị trí --set
-                                            # (setPot), grDb = gain tín hiệu nhỏ @1 kHz − RMS ra/vào; ModelTargets nối ở S4
+gmk.py dk bridge <net> --models lib --map m --in A --out B --outdir dsp --name ns [--set ..|--config ..] [--os 8|4|2]
+                                            # <ns>_dk.h + CompModel.h/Params.h/Block.h cho VDL_COMP_DSP_Base: 1.0 FS = 1 V;
+                                            # núm plugin = Drive, Output, Mix, mỗi pot (mặc định vị trí --set), chọn config; OS 8x
+                                            # grDb = gain tín hiệu nhỏ @1 kHz − RMS ra/vào
 gmk.py dk emit <net> --models matched.lib --map sync_map.tsv --config NAME=SET[;..] --name ns --outdir DIR --in A,B --out C,D [--load ..] [--rs ..]
                                             # sinh DIR/<ns>_dk.h + DIR/gmk_dk_runtime.h; header ghi sha netlist + models + map (check bắt STALE)
 gmk.py abx make A.wav B.wav abx/ ; gmk.py abx score abx/ ABBA...

@@ -23,7 +23,7 @@ def main():
             for name in ('source','tests','tools'):
                 shutil.copytree(ROOT/name,dst/name,ignore=shutil.ignore_patterns('__pycache__','RESULTS.json'))
             for name in ('run.py','SAT_BASE.bat','README.md','AGENTS.md','CMakeLists.txt','Project.jucer','VERSION','UPSTREAM_SOURCE.json'):
-                shutil.copy2(ROOT/name,dst/name)
+                if (ROOT/name).exists(): shutil.copy2(ROOT/name,dst/name)
             s=(dst/'CMakeLists.txt').read_text()
             s=re.sub(r'project\([^ ]+ VERSION',f'project({a.name} VERSION',s)
             s=re.sub(r'PRODUCT_NAME "[^"]+"',f'PRODUCT_NAME "{a.name}"',s)
@@ -35,7 +35,7 @@ def main():
             tree.write(p,encoding='utf-8',xml_declaration=True)
         except Exception:
             shutil.rmtree(dst);raise
-        print(f'Created {dst}\nDiagnostic demo only. Read AGENTS.md; implement the device sound before delivery.')
+        print(f'Created {dst}\nDiagnostic demo only. implement the device sound before delivery.')
         return
     project=Path(a.project).resolve()
     if not (project/'source/DspCore.h').is_file():raise ValueError(f'Not a SAT Base project: {project}')
@@ -53,7 +53,7 @@ def main():
         subprocess.run([cmake,'-S',str(project),'-B',str(project/'build/plugin'),f'-DVDL_JUCE_DIR={juce}','-DCMAKE_BUILD_TYPE=Release'],check=True)
         subprocess.run([cmake,'--build',str(project/'build/plugin'),'--config','Release'],check=True)
         subprocess.run(['ctest' if not Path(cmake).with_name('ctest').is_file() else str(Path(cmake).with_name('ctest')),'--test-dir',str(project/'build/plugin'),'-C','Release','--output-on-failure'],check=True)
-        print(f'Build + CTest completed. VST3: {project}/build/plugin/VDLRaw_artefacts/Release/VST3 (multi-config), or VDLRaw_artefacts/VST3 (single-config). DAW/pluginval NOT RUN.')
+        print(f'Build + CTest completed. VST3: {project}/build/plugin/VDLTS500_artefacts/Release/VST3 (multi-config), or VDLTS500_artefacts/VST3 (single-config). DAW/pluginval NOT RUN.')
 
 if __name__=='__main__':
     try:main()

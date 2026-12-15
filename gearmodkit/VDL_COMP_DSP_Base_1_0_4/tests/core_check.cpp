@@ -29,7 +29,12 @@ int main(int argc,char** argv){
             for(int j=0;j<5;++j){
                 for(int i=0;i<size;++i){l[i]=a[i]=.2f*std::sin(.03f*(i+j*size));r[i]=b[i]=-.5f*l[i];}
                 e.process(ch,nc,size,p,false);ref.process(rc,nc,size,p,false);
+                #ifdef GMK_DK_BRIDGE
+                // Newton + SMW pot updates are path dependent in the last bits (measured 6e-8 = -144 dBFS): same bound as silence.
+                for(int i=0;i<size;++i)if(!(std::fabs(l[i]-a[i])<=1e-6f)||(nc==2&&!(std::fabs(r[i]-b[i])<=1e-6f))){++failures;break;}
+#else
                 if(std::memcmp(l,a,size*sizeof(float))||(nc==2&&std::memcmp(r,b,size*sizeof(float))))++failures;
+#endif
             }
         }
         e.reset();

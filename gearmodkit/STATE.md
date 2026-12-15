@@ -1,9 +1,10 @@
-# ĐANG Ở ĐÂU (15/12 chiều NZ, kit 0.16.11) — đọc mục này trước
-**Goal (Thang 15/12):** kit chỉ phát cho nhân viên V Doan (circuit modelling, không cần C++): netlist → plugin chuẩn công nghiệp về âm và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit. Xong = X1–X10, mỗi dòng có lệnh + số.
-- Xong: sync strip + CI; anti-windup Oracle op-amp (0.16.10); crash MP573DK; sửa tầng ra class-A TS500 (audit-4b r11 + `tests/diag_4b_sweep_20261215.txt`); audit-4b bắt buộc khai POT (0.16.11).
-- **X4 CHƯA đạt hẳn:** ≤ +6 dBu không SỬA (Mid); +10/+12 dBu còn lệch vài dB, Hi +6 null −41 dB, 15 kHz lệch pha ~6,6°. Evidence gate r11 chỉ phủ −20…+6 dBu.
-- **X3 chưa:** Z2V4 (±5 % BV nghe ra ở Hi), 2N6488 curve-check xấu.
-- **X7–X9 chưa:** dọn gói nội bộ, doc cũ (START_HERE, HANDOFF_TS500, README TS500, bảng CPU), `--params mode=2` crash, make_slim chưa chạy lại trên cây này, phiên độc lập chạy lại.
+# ĐANG Ở ĐÂU (15/12 tối NZ, kit 0.16.13) — đọc mục này trước
+**Goal (Thang 15/12):** kit chỉ phát cho nhân viên V Doan (circuit modelling, không cần C++): netlist → plugin chuẩn công nghiệp về âm và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit. Xong = X1–X10, mỗi dòng có lệnh + số; chỉ đạt khi Thang hài lòng.
+- Xong: sync strip + CI; anti-windup Oracle; crash MP573DK; tầng ra class-A TS500 (r11); audit-4b bắt buộc khai POT, nhận `--params k=v`; doc TS500 viết lại.
+- 0.16.13 (agent độc lập tìm 2 lỗi chặn, đã sửa): plugin từ `dk bridge` không có núm nào của mạch; alias 2x (−34 dBc 5 kHz, −23 dBc 10 kHz). Nay núm = pot/config, mạch giải 8x: null clipper −75…−79 dB (1/5/10 kHz), 2 pot + 1 switch −75 dB, run.py check 5/5, pluginval 10 SUCCESS. CPU clipper stereo 48k ≈ 40 % một nhân (4x ≈ 26 %) — **chưa tối ưu**, mạch nhiều phần tử phi tuyến sẽ nặng hơn.
+- Phép thử netlist → plugin mới chạy trên clipper op-amp + diode; CHƯA thử transistor/biến áp/comp qua bridge như sản phẩm, chưa Windows/macOS/DAW.
+- **X4:** ≤ +6 dBu không SỬA (Mid); +10/+12 dBu còn lệch, Hi +6 null −41 dB, 15 kHz ~6,6° (`tests/diag_4b_sweep_20261215.txt`).
+- **X3:** Z2V4 (±5 % BV nghe ra ở Hi), 2N6488 curve-check xấu: UNVERIFIED, hết nguồn công khai.
 - X10: Thang nghe / DAW.
 
 # ĐANG Ở ĐÂU (15/12 NZ) — đọc mục này trước; các dòng 14/12 bên dưới là lịch sử
@@ -26,8 +27,8 @@
 - 14/12 TS500 vs số đo thật (`VDLTS500_0_1_6/tests/probe_sweep_20261214.txt`): TP1..7 JPK t134 khớp ±0,2 dB khi SAT left+pots 10 (FAIL TP2/TP1 cũ = config anchor sai, không phải model); bảng test chính thức t83: speed/BIAS khớp ≤0,2 dB tương đối, nhưng XLR lệch +5 dB với T2 nối tiếp, khớp nếu S1‖S2 → cần HW xem T2 (chưa sửa; targets.tsv chưa đổi, chờ duyệt).
 - "Xong" = không SỬA trên đường âm chính theo bảng ngưỡng tai + CPU đạt + ABX + mục sai lệch đã biết ghi rõ (không gọi "1:1").
 ---
-# STATE — Gear Mod Kit 0.16.5 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.9` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.13 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.13` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).
