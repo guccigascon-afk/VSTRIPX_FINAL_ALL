@@ -88,11 +88,11 @@ try:
     stamp = gm.dsp_stamp_line(P)   # 0.14.1: the line audit-4b / verify-cpp write; hand-run evidence (cpu) gets it from `gmk.py dsp-stamp`
     assert stamp.startswith("# dsp sha256 "), stamp
     open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     a4b_p = os.path.join(P, "audit4b_t.txt")
     open(a4b_p, "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -82.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -82.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
     )
     asha = gm.sha(a4b_p, 8)
     open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 120.0 ns/spl PASS\n")
@@ -252,7 +252,7 @@ try:
 
     # Attack 12 (F3): Forged verify_cpp numeric null -50.00 dB with PASS
     open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -50.00 dB (PASS <= -120 dB)\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -50.00 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A12a forged verify_cpp null -50.00 dB with PASS", r.returncode, r.stdout)
@@ -260,7 +260,7 @@ try:
 
     # Attack 12b (F3): Forged verify_cpp tampered threshold <= -1 dB
     open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130.00 dB (PASS <= -1 dB)\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130.00 dB (PASS <= -1 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A12b forged verify_cpp threshold <= -1 dB", r.returncode, r.stdout)
@@ -275,7 +275,7 @@ try:
         ("A13e forged audit4b # --abx-approved bypass", "# --abx-approved\nNull (B-A re A rms) -10.0 dB  PASS\n=> PASS\n"),
     ):
         open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8").write(
-            f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE\n{bad_line}"
+            f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n{bad_line}"
         )
         r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
         chk_rc1(lbl, r.returncode, r.stdout)
@@ -356,7 +356,7 @@ try:
     open(dsp_p, "w", encoding="utf-8").write("// fake dk partition comment\n" + orig_dsp)
     stamp_spoof = gm.dsp_stamp_line(P)
     open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp_spoof}\ncompile : PASS\nMAIN : null -75.0 dB (PASS <= -60 dB)\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp_spoof}\ncompile : PASS\nMAIN : null -75.0 dB (PASS <= -60 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp_spoof + "\nCPU 120.0 ns/spl PASS\n")
     a4b_spoof = open(os.path.join(P, "audit4b_t.txt"), encoding="utf-8").read().replace(stamp, stamp_spoof)
@@ -367,10 +367,48 @@ try:
 
     # Attack 17 (H3): Single-level audit4b evidence (< 3 operating levels) must FAIL --release
     open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
     )
     r_h3 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A17 (H3) single-level audit4b (< 3 levels) FAILs --release", r_h3.returncode, r_h3.stdout)
+    reset()
+
+
+    # 0.16.22 Attack 19: the independent ngspice cross-check line is REQUIRED (deleting it used to pass)
+    v_p = os.path.join(P, "verify_cpp_t.txt")
+    v_txt = open(v_p, encoding="utf-8").read()
+    open(v_p, "w", encoding="utf-8").write("\n".join(l for l in v_txt.splitlines() if not l.lower().startswith("oracle ngspice")) + "\n")
+    r19 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
+    chk_rc1("A19 verify_cpp without `oracle ngspice:` line FAILs --release", r19.returncode, r19.stdout)
+    reset()
+
+    # 0.16.22 Attack 20: every 4B level block keeps its Null, abs Gain and >= 2 harmonic rows (deleting the H rows used to pass)
+    a_p = os.path.join(P, "audit4b_t.txt")
+    a_txt = open(a_p, encoding="utf-8").read()
+    open(a_p, "w", encoding="utf-8").write("\n".join(l for l in a_txt.splitlines() if not re.match(r"H\d+\s", l)) + "\n")
+    r20 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
+    chk_rc1("A20 audit4b without harmonic rows FAILs --release", r20.returncode, r20.stdout)
+    if "incomplete" not in r20.stdout:
+        fails.append(f"A20: FAIL expected the 'level block ... incomplete' message\n{r20.stdout[-400:]}")
+    reset()
+
+    # 0.16.22 Attack 21 (R4 Debt #6): uncited on-disk audit_diff* with MODEL GAP must FAIL --release until recorded in DECISIONS.md
+    ev_dir = os.path.join(P, "evidence")
+    os.makedirs(ev_dir, exist_ok=True)
+    ad_un = os.path.join(ev_dir, "audit_diff_unlisted.txt")
+    open(ad_un, "w", encoding="utf-8").write("LAYER 1A\nLAYER 1C\ndGain\n=> MODEL GAP audit-diff: solver PASS; full cards differ at H2 5.0 dB\n")
+    r21 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
+    chk_rc1("A21 uncited on-disk audit_diff MODEL GAP FAILs --release", r21.returncode, r21.stdout)
+    if "MODEL GAP" not in r21.stdout:
+        fails.append(f"A21: FAIL expected MODEL GAP message\n{r21.stdout[-400:]}")
+    dec_p21 = os.path.join(P, "DECISIONS.md")
+    dec_orig21 = open(dec_p21, encoding="utf-8").read()
+    open(dec_p21, "w", encoding="utf-8").write(dec_orig21 + "\n- MODEL GAP: H2 5.0 dB (recorded)\n")
+    r21_ok = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
+    if r21_ok.returncode != 0:
+        fails.append(f"A21 control: FAIL expected rc=0 once MODEL GAP recorded, got rc={r21_ok.returncode}\n{r21_ok.stdout[-400:]}")
+    open(dec_p21, "w", encoding="utf-8").write(dec_orig21)
+    os.unlink(ad_un)
     reset()
 
     # Attack 18 (H4): gmk.py anchor with no args must print usage docstring (not 'missing or invalid arguments')
@@ -381,5 +419,5 @@ try:
 finally:
     shutil.rmtree(td, ignore_errors=True)
 
-print("FAIL:\n" + "\n".join(fails) if fails else "PASS (40/40 adversarial & governance checks caught)")
+print("FAIL:\n" + "\n".join(fails) if fails else "PASS (43/43 adversarial & governance checks caught)")
 sys.exit(1 if fails else 0)

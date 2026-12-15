@@ -92,7 +92,7 @@ def _is_partitioned_dsp(root, cfg):
             return True
     return False
 
-def _validate_verify_cpp(body, bn, is_partitioned=False):
+def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False):
     if re.search(r'^#\s*mode:\s*monolithic\b', body, re.M):
         is_partitioned = False
     null_lim = -60.0 if is_partitioned else -120.0
@@ -153,6 +153,9 @@ def _validate_verify_cpp(body, bn, is_partitioned=False):
                     errs.append(f'{bn} tampered dc threshold <= {mtd.group(1)!r} V (must be <= 1e-4)')
     if null_hits == 0:
         errs.append(f'{bn} missing numeric null <val> dB measurement')
+    # 0.16.22: the independent ngspice cross-check is REQUIRED evidence (a missing line used to pass: C++ DK vs Python DK share one model, so only ngspice is independent)
+    if not accepted and not re.search(r'^\s*oracle\s+ngspice\s*:', body, re.M | re.I):
+        errs.append(f'{bn} missing `oracle ngspice:` line (run `dk verify-cpp --oracle-spice`; ngspice is the independent check)')
     return errs
 
 def _validate_audit4b(body, bn, accepted=False):
@@ -225,6 +228,15 @@ def _validate_audit4b(body, bn, accepted=False):
                     errs.append(f'{bn} numeric audible spur {sb:.1f} @{fb:.0f} Hz vs {sa:.1f} dBc exceeds +6 dB / -80 dBc floor')
     if metric_hits == 0:
         errs.append(f'{bn} missing numeric audit4b measurements (Null, Gain, H<k>, or Spur)')
+    # 0.16.22: each level block must carry its own Null, abs Gain and >= 2 harmonic rows (deleting the H rows used to pass: only `Null` was required)
+    blocks_ = re.split(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b.*$', body, flags=re.M)[1:]
+    for bi_, blk_ in enumerate(blocks_, 1):
+        body_l_ = [l_.strip() for l_ in blk_.splitlines() if l_.strip() and not l_.lstrip().startswith('#')]
+        n_null_ = sum(bool(re.search(r'Null\s*\(B-A re A rms\)\s+\S+\s*dB', l_)) for l_ in body_l_)
+        n_gain_ = sum(bool(re.search(r'Gain tuyệt đối B/A\s+\S+\s*dB', l_)) for l_ in body_l_)
+        n_h_ = sum(bool(re.match(r'H\d+\s+\S+\s*/\s*\S+\s*dBc', l_)) for l_ in body_l_)
+        if n_null_ < 1 or n_gain_ < 1 or n_h_ < 2:
+            errs.append(f'{bn} level block {bi_} incomplete: Null {n_null_}, abs Gain {n_gain_}, H rows {n_h_} (need 1, 1, >= 2)')
     return errs
 
 def _validate_cpu(body, bn, max_pct=50.0):
@@ -381,8 +393,17 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     if len(fq) < 2: bad.append(f'audit-4b evidence covers {len(fq)} test frequency (need >= 2, e.g. --f 1000 and --f 5000)')
     # 0.16.19: plugin facts of a product that a circuit engineer builds without reading C++: whole product in stereo (verify-cpp measures one mono core), and pluginval
     cpu = [f for f in glob.glob(os.path.join(root, '**', 'cpu*.txt'), recursive=True) if 'superseded' not in os.path.relpath(f, root).split(os.sep)]
-    if not any('stereo' in rd(f).lower() and (cur_dsp is None or parse_dsp_stamp(rd(f)) == cur_dsp) for f in cpu):
+    cpu_ok = [rd(f) for f in cpu if 'stereo' in rd(f).lower() and (cur_dsp is None or parse_dsp_stamp(rd(f)) == cur_dsp)]
+    if not cpu_ok:
         bad.append('no stereo CPU of the current product (run `gmk.py os-pick ... --dsp dsp`: writes evidence/cpu_product.txt)')
+    else:
+        has_clip = any(re.search(r'(?:clip|2\.00\s*FS)', b, re.I) for b in cpu_ok)
+        has_15k = any(re.search(r'15\s*kHz', b, re.I) for b in cpu_ok)
+        if not has_clip or not has_15k:
+            bad.append('stereo CPU missing clip (2.00 FS) or 15 kHz measurement (re-run `gmk.py os-pick --cpu-only --dsp dsp`)')
+        for b in cpu_ok:
+            for em in _validate_cpu(b, 'cpu_product.txt', max_pct=25.0):
+                bad.append(em)
     pv = [f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True) if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
     if not any(not _validate_pluginval(rd(f), '') for f in pv): bad.append('no pluginval strictness 10 SUCCESS log (evidence/pluginval*.txt)')
     if bad and skipped: bad.append('not counted: ' + '; '.join(skipped[:4]))
@@ -626,7 +647,7 @@ def cmd_check(a):
                             matched_targets.add(mt_.group(1))
                     if stem == 'verify_cpp':
                         _is_part = _is_partitioned_dsp(root, cfg)
-                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part):
+                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part, accepted=is_acc_):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
                         audit4b_blocks += len(re.findall(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b', body_, re.M))
@@ -661,6 +682,19 @@ def cmd_check(a):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
                 if re.search(r'^=> FAIL audit-diff', b_, re.M): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
                 if re.search(r'^=> MODEL GAP', b_, re.M) and 'MODEL GAP' not in text: line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md', False)
+        # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
+        import glob as _glob
+        _cited_ad = {os.path.realpath(os.path.join(root, t_)) for t_ in seen}
+        for _adp in sorted(_glob.glob(os.path.join(root, '**', 'audit_diff*'), recursive=True)):
+            if not os.path.isfile(_adp) or not _adp.lower().endswith(('.txt', '.log', '.md')): continue
+            if 'superseded' in os.path.relpath(_adp, root).split(os.sep): continue
+            if os.path.realpath(_adp) in _cited_ad: continue
+            _ab = open(_adp, encoding='utf8', errors='replace').read()
+            _abn = os.path.relpath(_adp, root).replace('\\', '/')
+            if re.search(r'^=> FAIL audit-diff', _ab, re.M):
+                line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
+            if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
+                line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
         for em in _regen_generated(root, cfg, netp): line('release', f'FAIL {em}', False)
         for em in _release_stages(root, dec): line('release', f'FAIL {em}', False)
         if tgt_map:

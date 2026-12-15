@@ -147,13 +147,16 @@ static double now(){ return std::chrono::duration<double>(std::chrono::steady_cl
 static double now(){ return double(std::clock())/CLOCKS_PER_SEC; }
 #endif
 // rounds outside, settings inside: a slow second of the computer then hits one round of every setting, not all rounds of one
-int main(){ const double F[]={48000.,96000.,192000.}; const float V[]={0.05f,0.5f}; double best[6]; for(double& b:best)b=1e9;
- for(int q=0;q<20;++q) for(int s=0;s<6;++s){ const double fs=F[s/2]; const float A=V[s%2]; static vdl_comp::Engine e; e.prepare(fs); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
+int main(){ const double F[]={48000.,96000.,192000.};
+ struct Case { double fhz; float amp; const char* tag; };
+ const Case C[]={{1000.,0.05f,"1 kHz at 0.05 FS"},{1000.,0.50f,"1 kHz at 0.50 FS"},{1000.,2.00f,"1 kHz at 2.00 FS (clip)"},{15000.,0.50f,"15 kHz at 0.50 FS"}};
+ double best[12]; for(double& b:best)b=1e9;
+ for(int q=0;q<12;++q) for(int s=0;s<12;++s){ const double fs=F[s/4]; const Case& c=C[s%4]; static vdl_comp::Engine e; e.prepare(fs); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
  for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
- double ph=0; const double t0=now(); int N=int(fs*.3/64);
- for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=A*float(std::sin(ph));ph+=6.283185307179586*1000/fs;} e.process(ch,2,64,p,false);}
+ double ph=0; const double t0=now(); int N=int(fs*.2/64);
+ for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=c.amp*float(std::sin(ph));ph+=6.283185307179586*c.fhz/fs;} e.process(ch,2,64,p,false);}
  best[s]=std::min(best[s],(now()-t0)/(N*64/fs)*100);}
- for(int s=0;s<6;++s) std::printf("stereo product, 1 kHz at %.2f FS: %.2f%% @ %gk\n",double(V[s%2]),best[s],F[s/2]/1000); }'''
+ for(int s=0;s<12;++s) std::printf("stereo product, %s: %.2f%% @ %gk\n",C[s%4].tag,best[s],F[s/4]/1000); }'''
 
 def _cpu_product(dsp):
     """CPU of the shipped product Engine, stereo, default knobs, best of 20 runs -> evidence/cpu_product.txt (no C++ to write by hand)."""
@@ -164,7 +167,7 @@ def _cpu_product(dsp):
         if rc != 0: print(f'  CPU of {dsp}: NOT RUN ({log.strip()[-200:]})'); return
         out = subprocess.run([exe], capture_output=True, text=True).stdout
     os.makedirs('evidence', exist_ok=True)
-    open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of 20 x 0.3 s, default knobs\n{out}')
+    open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of 12 x 0.2 s (1 kHz + clip + 15 kHz), default knobs\n{out}')
     print('\n'.join('  ' + l for l in out.splitlines()) + '\n  (saved evidence/cpu_product.txt)')
 
 

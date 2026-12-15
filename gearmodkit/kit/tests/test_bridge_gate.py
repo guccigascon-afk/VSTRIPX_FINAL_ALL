@@ -5,12 +5,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from gmk.gate import _bridge_gate
 SHA = 'abcd1234'
 N = '# netlist netlist/x.net sha256 {s}\n'
-A4 = N + '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f} Hz @ 0 dBu, Oracle 8x) ===\nNull (B-A re A rms)  {null} dB  PASS\n{v}\n'
+A4 = N + '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f} Hz @ 0 dBu, Oracle 8x) ===\nNull (B-A re A rms)  {null} dB  PASS\nGain tuyệt đối B/A  +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  BỎ QUA\nH3   -90.0 /   -90.0 dBc  BỎ QUA\n{v}\n'
 
 
 def main():
     bad = 0
-    def case(label, k_os, pick, freqs, want_n, want_bad, psha=SHA, asha=SHA, null='-80.0', v='=> BỎ QUA', cpu='stereo product: 20.00% @ 48k', pv='Strictness level: 10\nSUCCESS\n'):
+    def case(label, k_os, pick, freqs, want_n, want_bad, psha=SHA, asha=SHA, null='-80.0', v='=> BỎ QUA', cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k', pv='Strictness level: 10\nSUCCESS\n'):
         nonlocal bad
         with tempfile.TemporaryDirectory() as td:
             os.makedirs(os.path.join(td, 'dsp', 'source')); os.makedirs(os.path.join(td, 'evidence'))
@@ -29,6 +29,9 @@ def main():
     case('no pluginval log fails', 8, 8, ['1000', '5000'], 1, True, pv='')
     case('pluginval at strictness 5 fails', 8, 8, ['1000', '5000'], 1, True, pv='Strictness level: 5\nSUCCESS\n')
     case('mono CPU only fails', 8, 8, ['1000', '5000'], 1, True, cpu='CPU 900 ns/spl (17.5% @ 192k)')
+    case('stereo CPU missing clip fails', 8, 8, ['1000', '5000'], 1, True, cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k')
+    case('stereo CPU missing 15 kHz fails', 8, 8, ['1000', '5000'], 1, True, cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k')
+    case('stereo CPU clip > 25% fails', 8, 8, ['1000', '5000'], 1, True, cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 63.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k')
     case('os-pick of another netlist fails', 8, 8, ['1000', '5000'], 1, True, psha='deadbeef')
     case('audit-4b of an older netlist fails', 8, 8, ['1000', '5000'], 1, True, asha='deadbeef')
     case('audit-4b ending in => SỬA is not evidence', 8, 8, ['1000', '5000'], 1, True, v='=> SỬA')

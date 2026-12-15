@@ -294,6 +294,7 @@ def thd_pct(h): return 100 * math.sqrt(sum(10 ** (x / 10) for x in h))
 
 
 def dk_nl(a):
+    _raw_a = list(a)
     """gmk.py dk op|thd|fit|match ...  (non-linear DK; README)
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
       dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2]
@@ -420,6 +421,7 @@ def dk_nl(a):
     if mode == 'verify-cpp':
         if _or_sp: opt['--oracle-spice'] = True
         if _want_json: opt['--json'] = True
+        opt['_raw_a'] = _raw_a
         return dk_verify_cpp(net, opt)
     if mode == 'bridge':
         return dk_bridge(net, opt)
@@ -822,6 +824,10 @@ def dk_verify_cpp(net, opt):
     try:
         if not is_partitioned:
             dk_emit(net, o_emit)
+        import shlex as _shlex
+        if opt.get('_raw_a'):
+            _rg = os.path.relpath(GMK).replace('\\', '/')
+            print('# cmd: python3 -I ' + ' '.join(_shlex.quote(x) for x in [_rg, 'dk', *opt['_raw_a']]))
         print(f'# netlist {net} sha256 {sha(net, 8)}')
         print(f'# mode: {"partitioned" if is_partitioned else "monolithic"}')
         print(dsp_stamp_line('.'))

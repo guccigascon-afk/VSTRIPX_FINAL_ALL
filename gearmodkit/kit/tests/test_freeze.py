@@ -1,0 +1,236 @@
+"""0.16.22 R1: test `gmk freeze` (positive FROZEN + 4 negative controls: missing # cmd, forged null, forged CPU 10x, flag injection)."""
+import hashlib, os, re, shutil, subprocess, sys, tempfile
+
+GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'gmk.py'))
+KIT = os.path.dirname(os.path.dirname(GMK))
+ROOT_GMK = os.path.dirname(KIT)
+BS = os.path.join(ROOT_GMK, 'fixtures', 'bridge_suite')
+
+
+def run_gmk(cwd, *args):
+    return subprocess.run(
+        [sys.executable, '-X', 'utf8', '-I', GMK, *args],
+        cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=240,
+    )
+
+
+def main():
+    fails = []
+    td = tempfile.mkdtemp(prefix='gmk_freeze_test_')
+    try:
+        P = os.path.join(td, 'proj')
+        for sub in ('netlist', 'spice', 'sources/ev', 'tests', 'evidence'):
+            os.makedirs(os.path.join(P, sub), exist_ok=True)
+
+        shutil.copyfile(os.path.join(BS, 'ce_bjt.net'), os.path.join(P, 'netlist', 'CE_R1.net'))
+        # Minimal clean models.lib with only 2N3904 (no unused placeholder models)
+        bs_lib = open(os.path.join(BS, 'models.lib'), encoding='utf-8').read()
+        m_2n = re.search(r'(\*[^\n]*2N3904[^\n]*\n\.model\s+2N3904\b[^\n]*(?:\n\+[^\n]*)*)', bs_lib, re.I)
+        if not m_2n:
+            m_2n = re.search(r'(\.model\s+2N3904\b[^\n]*(?:\n\+[^\n]*)*)', bs_lib, re.I)
+        open(os.path.join(P, 'spice', 'models.lib'), 'w', encoding='utf-8').write(
+            '* gmk: UNVERIFIED src=s_unv\n' + m_2n.group(1) + '\n'
+        )
+        # Clean sync_map.tsv with only VCC (no PLACEHOLDER transformer entries)
+        open(os.path.join(P, 'sync_map.tsv'), 'w', encoding='utf-8').write(
+            '# ref\tkind\tvalue\tsrc\tstatus\n'
+            'VCC\trail\t9\tschematic\tVERIFIED\n'
+        )
+        # Simple real CPU benchmark inside Project
+        open(os.path.join(P, 'tests', 'cpu_bench.cpp'), 'w', encoding='utf-8').write(
+            '#include <cstdio>\n'
+            '#include <cmath>\n'
+            'int main(){\n'
+            '  volatile double s = 0.0;\n'
+            '  for (int i = 0; i < 200000; ++i) s += std::sin(i * 0.001);\n'
+            '  std::printf("CPU stereo 48 kHz: 100.0 ns/stereo_spl | 0.0048 s/s | 0.48%% CPU\\n");\n'
+            '  return s == 1e300 ? 1 : 0;\n'
+            '}\n'
+        )
+
+        # Source ledger (8 classes, valid kit-fetch captures)
+        sys.path.insert(0, os.path.dirname(GMK))
+        from gmk import core as gm
+
+        open(os.path.join(P, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
+            's_unv\turl\thttps://example.com/2n3904\t2026-12-16\t-\tp.1\t2N3904 datasheet\n'
+        )
+        srows = []
+        for c_ in ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web'):
+            if c_ in ('repo', 'project'):
+                ev_ = b'$ grep -rn ce docs\nce hit\n'
+                tl_ = 'kit-grep' if c_ == 'repo' else 'project_search'
+            else:
+                bd_ = 'freeze test page text with one quotable verbatim sentence\n'
+                bsha = hashlib.sha256(bd_.encode('utf-8')).hexdigest()
+                ev_ = (
+                    f'# source: https://example.com\n# class: {c_}  fetched: 2026-12-16  plan: -\n'
+                    f'# capture: tool=kit-fetch status=200 via=direct text_bytes={len(bd_)} body_sha={bsha}\n'
+                    f'# quote: freeze test page text with one quotable verbatim sentence\n# ---\n' + bd_
+                ).encode('utf-8')
+                tl_ = 'kit-fetch'
+            fp_ = os.path.join(P, 'sources', 'ev', f'{c_}.txt')
+            open(fp_, 'wb').write(ev_)
+            srows.append('\t'.join([f'S_{c_}', c_, 'ce', 'OPENED', '2026-12-16', f'sources/ev/{c_}.txt',
+                                    hashlib.sha256(ev_).hexdigest(), 'FOUND', f'tool={tl_}']))
+        open(os.path.join(P, 'sources', 'search_log.tsv'), 'w', encoding='utf-8').write('\n'.join(srows) + '\n')
+
+        # Build bridge dsp/ from CE_R1.net so audit-4b --dsp dsp runs fast and passes
+        r_init = run_gmk(P, 'init', os.path.join(P, 'dsp_proj'), '--name', 'Frz', '--code', 'Frz1', '--comp-base')
+        if r_init.returncode != 0:
+            raise RuntimeError(f'setup init failed: {r_init.stdout}\n{r_init.stderr}')
+        shutil.copytree(os.path.join(P, 'dsp_proj', 'dsp'), os.path.join(P, 'dsp'))
+        shutil.rmtree(os.path.join(P, 'dsp_proj'))
+        r_br = run_gmk(P, 'dk', 'bridge', 'netlist/CE_R1.net',
+                       '--models', 'spice/models.lib', '--map', 'sync_map.tsv',
+                       '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND',
+                       '--outdir', 'dsp', '--name', 'ce')
+        if r_br.returncode != 0:
+            raise RuntimeError(f'setup dk bridge failed: {r_br.stdout}\n{r_br.stderr}')
+
+        # Write DECISIONS.md and lock netlist
+        dec_p = os.path.join(P, 'DECISIONS.md')
+        open(dec_p, 'w', encoding='utf-8').write(
+            '# FreezeTest — DECISIONS\n\n'
+            '## Gate\n'
+            '- map: sync_map.tsv\n'
+            '- lib: spice/models.lib\n'
+            '- sources: sources/manifest.tsv\n'
+            '- dsp: dsp/source/ce_dk.h\n'
+            '- dsp_src: dsp/source/*\n'
+            '- emit: dsp/source/ce_dk.h --in IN --out OUT\n'
+            '- mod: none\n\n'
+            '## Đích và cách đo\n'
+            '- Tham chiếu: test fixture\n'
+            '- Sound brief: test fixture\n\n'
+            '## Bản đồ linh hồn\n'
+            '| Khối | Linh kiện | Nguồn |\n|---|---|---|\n| Q1 CE | 2N3904 | s_unv |\n\n'
+            '## Gap map\n'
+            '| Mục | Trạng thái | Ghi chú |\n|---|---|---|\n| 2N3904 | UNVERIFIED | ear checked |\n\n'
+            '## Netlist (nguồn duy nhất)\n'
+            '| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n'
+            '## Block\n'
+        )
+        rlk = run_gmk(P, 'lock', 'netlist/CE_R1.net', '--name', 'R1', '--root', '.')
+        if rlk.returncode != 0:
+            raise RuntimeError(f'lock failed: {rlk.stdout}\n{rlk.stderr}')
+        nsha = gm.sha(os.path.join(P, 'netlist', 'CE_R1.net'), 8)
+
+        # Append final PASS block citing verify_cpp, audit4b, cpu
+        with open(dec_p, 'a', encoding='utf-8') as f:
+            f.write(
+                '\n### Block 1 — PASS\n'
+                '- Đổi gì: golden CE\n'
+                '- Số trước/sau: tests/verify_cpp_CE.txt, tests/audit4b_CE.txt, tests/cpu_CE.txt\n'
+                '- Kết quả: PASS\n'
+            )
+
+        # Generate real verify_cpp evidence (auto # cmd)
+        rv = run_gmk(P, 'dk', 'verify-cpp', 'netlist/CE_R1.net',
+                     '--models', 'spice/models.lib', '--map', 'sync_map.tsv',
+                     '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND',
+                     '--level', '-6', '--oracle-spice')
+        if rv.returncode != 0:
+            fails.append(f'setup verify-cpp failed rc={rv.returncode}:\n{rv.stdout}\n{rv.stderr}')
+        v_p = os.path.join(P, 'tests', 'verify_cpp_CE.txt')
+        open(v_p, 'w', encoding='utf-8').write(rv.stdout)
+        if '# cmd: python3 -I ' not in rv.stdout:
+            fails.append('setup verify-cpp missing auto-printed `# cmd:` line')
+
+        # Generate real audit-4b evidence at 3 levels (auto # cmd)
+        ra = run_gmk(P, 'audit-4b', 'netlist/CE_R1.net',
+                     '--models', 'spice/models.lib', '--map', 'sync_map.tsv',
+                     '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND',
+                     '--dsp', 'dsp', '--levels', '-20,-10,-6', '--f', '1000', '--sec', '0.05')
+        if ra.returncode != 0:
+            fails.append(f'setup audit-4b failed rc={ra.returncode}:\n{ra.stdout}\n{ra.stderr}')
+        a_p = os.path.join(P, 'tests', 'audit4b_CE.txt')
+        open(a_p, 'w', encoding='utf-8').write(ra.stdout)
+        if '# cmd: python3 -I ' not in ra.stdout:
+            fails.append('setup audit-4b missing auto-printed `# cmd:` line')
+
+        # Real cpu evidence with # cmd
+        stamp = gm.dsp_stamp_line(P)
+        c_p = os.path.join(P, 'tests', 'cpu_CE.txt')
+        cpu_txt = (
+            f'# netlist netlist/CE_R1.net sha256 {nsha}\n'
+            f'{stamp}\n'
+            '# cmd: g++ -O2 -std=c++17 tests/cpu_bench.cpp -o cpu_bench && ./cpu_bench\n'
+            'CPU stereo 48 kHz: 100.0 ns/stereo_spl | 0.0048 s/s | 0.48% CPU\n'
+        )
+        open(c_p, 'w', encoding='utf-8').write(cpu_txt)
+
+        # Bridge gate companions in evidence/
+        open(os.path.join(P, 'evidence', 'os_pick_ce.txt'), 'w', encoding='utf-8').write(
+            f'# netlist netlist/CE_R1.net sha256 {nsha}\n=> os-pick: use --os 8 in dk bridge\n'
+        )
+        open(os.path.join(P, 'evidence', 'audit4b_5k.txt'), 'w', encoding='utf-8').write(
+            f'# netlist netlist/CE_R1.net sha256 {nsha}\n{stamp}\n'
+            '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 5000 Hz @ -6 dBu, Oracle 8x) ===\n'
+            'Null (B-A re A rms)            -80.0 dB  PASS (ngưỡng -60)\n'
+            'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
+            'H2   -90.0 /   -90.0 dBc  BỎ QUA\n'
+            'H3   -90.0 /   -90.0 dBc  BỎ QUA\n'
+            '=> BỎ QUA\n'
+        )
+        open(os.path.join(P, 'evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(
+            f'{stamp}\n'
+            'stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\n'
+            'stereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\n'
+            'stereo product, 15 kHz at 0.50 FS: 19.00% @ 48k\n'
+        )
+        open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write('Strictness level: 10\nSUCCESS\n')
+
+        # Pre-check
+        rchk = run_gmk(P, 'check', '--root', '.', '--release')
+        if rchk.returncode != 0:
+            fails.append(f'pre-freeze check --release failed rc={rchk.returncode}:\n{rchk.stdout}\n{rchk.stderr}')
+
+        # --- Positive test: gmk freeze must PASS => FROZEN ---
+        rf = run_gmk(P, 'freeze', '--root', '.')
+        if rf.returncode != 0 or '=> FROZEN' not in rf.stdout:
+            fails.append(f'F0 positive freeze expected rc=0 FROZEN, got rc={rf.returncode}:\n{rf.stdout}\n{rf.stderr}')
+
+        # --- Negative control 1: strip # cmd from audit4b -> FAIL ---
+        orig_a = open(a_p, encoding='utf-8').read()
+        open(a_p, 'w', encoding='utf-8').write('\n'.join(l for l in orig_a.splitlines() if not l.startswith('# cmd')) + '\n')
+        rf1 = run_gmk(P, 'freeze', '--root', '.')
+        if rf1.returncode == 0 or 'no # cmd' not in rf1.stdout:
+            fails.append(f'F1 missing # cmd expected rc=1 + "no # cmd", got rc={rf1.returncode}:\n{rf1.stdout}')
+        open(a_p, 'w', encoding='utf-8').write(orig_a)
+
+        # --- Negative control 2: forge null value in verify_cpp (while keeping valid stamp) -> FAIL ---
+        orig_v = open(v_p, encoding='utf-8').read()
+        forged_v = re.sub(r'null\s+-\d+\.\d+\s+dB', 'null -125.00 dB', orig_v, count=1)
+        open(v_p, 'w', encoding='utf-8').write(forged_v)
+        rf2 = run_gmk(P, 'freeze', '--root', '.')
+        if rf2.returncode == 0 or '=> NOT FROZEN' not in rf2.stdout:
+            fails.append(f'F2 forged verify_cpp null expected rc=1 NOT FROZEN, got rc={rf2.returncode}:\n{rf2.stdout}')
+        open(v_p, 'w', encoding='utf-8').write(orig_v)
+
+        # --- Negative control 3: forge CPU 10x faster (0.04% vs 0.48%) -> FAIL ---
+        forged_c = cpu_txt.replace('0.48% CPU', '0.04% CPU')
+        open(c_p, 'w', encoding='utf-8').write(forged_c)
+        rf3 = run_gmk(P, 'freeze', '--root', '.')
+        if rf3.returncode == 0 or 'differ by more than 3x' not in rf3.stdout:
+            fails.append(f'F3 forged CPU 10x expected rc=1 + >3x diff, got rc={rf3.returncode}:\n{rf3.stdout}')
+        open(c_p, 'w', encoding='utf-8').write(cpu_txt)
+
+        # --- Negative control 4: disallowed flag in cpu # cmd -> FAIL ---
+        bad_cmd_c = cpu_txt.replace('-O2', '-O2 -I..')
+        open(c_p, 'w', encoding='utf-8').write(bad_cmd_c)
+        rf4 = run_gmk(P, 'freeze', '--root', '.')
+        if rf4.returncode == 0 or 'outside the Project' not in rf4.stdout:
+            fails.append(f'F4 -I.. injection expected rc=1, got rc={rf4.returncode}:\n{rf4.stdout}')
+        open(c_p, 'w', encoding='utf-8').write(cpu_txt)
+
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+
+    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS (freeze: positive FROZEN + 4 negative controls caught)')
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == '__main__':
+    main()

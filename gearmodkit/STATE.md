@@ -1,4 +1,4 @@
-# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.21) — đọc mục này trước
+# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.22) — đọc mục này trước
 **Auditor tổng 15/12 (chạy lại mọi lệnh trên bản sao sạch, HEAD 18f72fb):** selftest 0.16.14 rc 0; TS500 `check --release` PASS; MP573 ACCEPT_PENDING (2 dòng cần người ký); 25 đòn vào gate: 2 đòn lọt, cả hai ở gate bridge. Lỗi tìm được và trạng thái:
 | Mức | Lỗi | Trạng thái |
 |---|---|---|
@@ -11,6 +11,27 @@
 Sau sửa: selftest 0.16.16 rc 0, VST3 từ netlist mới pluginval 10 SUCCESS (Linux), V-STRIP X `verify_x` PASS. Số: `evidence/audit_tong_20261215.txt`.
 Nguồn đèn (Thang gửi 16/12): manual + trang uTracer (đường cong đo thật), circuit-codex (24 card CC0, hơn 40 mạch ampli có netlist + bảng điện áp in trên schematic, dùng làm donor hoặc điểm neo DC).
 Việc mở: xem PLAN ngay dưới.
+
+## CẬP NHẬT 16/12 (kit 0.16.22 — xong R1..R5, chưa push)
+- **R1 (xong):** áp `gmk_G1_gate_and_freeze.patch`, giữ `gmk freeze` (chặn H1 đóng dấu lại không đo), bump `0.16.22` đủ 6 file (`kit/VERSION`, `README.md`, `SKILL.md`, `.claude-plugin/plugin.json`, `kit/AGENTS.md`, `docs/HANDOFF.md`), thêm tự động in `# cmd:` vào `audit-4b` và `dk verify-cpp`, thêm `kit/tests/test_freeze.py` vào `selftest`. Negative control F2 của `test_freeze.py` bắt sống lỗ thật trong `freeze.py` (`_rows()` từng bỏ luôn dòng `null` của `verify-cpp` vì cùng dòng có `| CPU`), đã vá chỉ cắt đuôi `| CPU ...`: `test_freeze.py` **PASS** (1 positive `FROZEN` + 4 negative controls).
+- **R2 (xong):** tái tạo `VDLTS500_0_1_6/tests/audit4b_TS500_mode1_r11_classA.txt` (Mid, `--sec 0.5`, tự ghi `# cmd`, 0 SỬA: −20/−10/0 BỎ QUA, +6 GHI) và `diag_4b_current_{Lo,Hi}_20261215.txt` (cùng DSP hiện tại, `--sec 0.25`: Lo 4/4 BỎ QUA, Hi −20/−10 BỎ QUA / 0 GHI / +6 SỬA). `gmk.py freeze --root VDLTS500_0_1_6`: **rc 0 `=> FROZEN`** (`verify_cpp` MATCH 4 rows, `cpu` MATCH 5.95%/11.59%/12.67%, `audit4b` MATCH 82 rows).
+- **R3 (xong — Nợ #3):** `os-pick --dsp` (`CPU_PRODUCT`) nay đo đủ 12 điểm (1 kHz @ 0.05/0.50 FS + **1 kHz @ 2.00 FS clip** + **15 kHz @ 0.50 FS** @ 48/96/192 kHz); `_bridge_gate` chặn khi thiếu dòng clip hoặc 15 kHz hoặc vượt trần 25 %. `test_bridge_gate.py` **PASS** (thêm 3 negative controls clip/15k/>25%).
+- **R4 (xong — Nợ #4, #5, #6):**
+  - Nợ #4: `kit/tests/test_lu_reuse.py` **PASS** (đường giữ LU 0.16.21 null ≤ −120 dB trên BJT/JFET/Triode/Op-amp+Opto + A/B bật/tắt `tryKeptN` ≤ −120 dB).
+  - Nợ #5: `kit/tests/test_refusals.py` **PASS** (`ac --sens` từ chối mạch tích cực mở, `anchor fr_db` từ chối mạch tích cực mở, `os-pick --cpu-only --dsp` chỉ ghi `evidence/cpu_product.txt` kèm clip+15 kHz, không ghi `os_pick*.txt`).
+  - Nợ #6: `gate.py` (`--release`) nay quét cả file `audit_diff*` trên đĩa chưa trích trong `DECISIONS.md` để chặn `MODEL GAP` / `FAIL` lọt release; `test_release_attacks.py` **PASS (43/43)** kèm Attack A21.
+- **R5 (xong):** `.github/workflows/ci.yml` thêm cài `ngspice` (choco) + `--oracle-spice` trong `bridge-windows`, thêm job `ts500-windows` build Release VST3 + `ctest` + `pluginval` s10 + upload artifact `VDLTS500-Windows-VST3` (YAML hợp lệ; chạy thật khi Thang duyệt push).
+- **Selftest đầy đủ (1 lần cuối cho cả mẻ R1..R5):** `gmk.py selftest` **rc 0 — `selftest PASS` (249 PASS)**; `gmk.py manifest --check` **PASS (61 entries)**.
+- **Bước tiếp theo:** R6 (B5 lượt 3 — phiên độc lập chỉ cầm slim trên mạch lớp mới) → R7 (B6: `os-pick` + ABX cho Thang và nhân viên nghe).
+
+## BÀN GIAO 16/12 10:35 (agent kiểm toán độc lập, kit 0.16.21; chi tiết `AUDIT_REPORT.md`, ngoài gói phát hành)
+**Thứ tự quyền:** lời Thang ({U}, `docs/USER_PROMPTS.md`) > STATE.md > AUDIT_REPORT.md > ghi chú agent. Agent này đã đảo ý 2 lần trong phiên; chỉ tin phần có lệnh + số dưới đây.
+**Đã chạy, có số:** selftest rc 0 (248 PASS, 14 phút, 2 vCPU); TS500 `check` + `check --release` PASS; `dk verify-cpp` TS500 chạy lại: null −209,38 dB (lưu −209,36); CPU TS500 chạy lại ×3: 48k 5,9–6,3 %, 96k 11,3–12,1 %, 192k 12,1–12,9 %; 31 đòn vào gate: 25 bị chặn, 4 lọt (đóng dấu lại không đo, xoá dòng H2..H9, bỏ dòng `oracle ngspice`, nguồn web giả) + 2 chỉ-in-không-chấm (alias@15k, Newton TB/max); `check_sync` chặn 4/4; ACCEPT tự ký rc 1.
+**Đã sửa trong patch (chưa bump version, chưa selftest, chưa push):** ngspice bắt buộc; mỗi khối 4b đủ Null/Gain/≥2 H; 2 negative control (A19, A20: FAIL trên gate cũ, PASS trên mới; 6 test liên quan xanh); lệnh mới `gmk freeze` (chạy lại verify-cpp + CPU, chấm số mới; TS500: verify-cpp + CPU khớp, `audit4b_..._r11` thiếu `# cmd` nên FAIL; giả CPU 10x / giả null / xoá `# cmd` đều FAIL; freeze chưa có test trong selftest).
+**Thứ tự việc tiếp (khớp PLAN bên dưới, không đảo):** R1 bump 0.16.22 + test freeze vào selftest + một selftest · R2 tái tạo bằng chứng audit-4b TS500 bằng tool (tự ghi `# cmd`), Hi/Lo cùng DSP hiện tại → `freeze` FROZEN · R3 gate CPU ở mức clip (nợ 3) · R4 test đường LU, negative control từ chối, MODEL GAP ở release (nợ 4–6) · R5 CI Windows: ngspice + VST3 TS500 làm artifact (để nghe được trên Windows) · R6 B5 lượt 3 (mạch lớp mới) · R7 B6: `os-pick` (tiêu chí khách quan, Thang 15/12) rồi ABX vài nhân viên cùng nghe.
+**Không làm trong phiên (mã để agent sau quyết):** R8 audit-diff/audit-mutate/bom-diff chạy lại; R9 `make_slim` + selftest slim; R10 trạng thái CI (GitHub trả 403/rate limit); R11 review song song bằng subagent (silent-failure-hunter, code-reviewer, pr-test-analyzer) theo skill; R12 MP573 release, V-STRIP X `verify_x`.
+**Đã đọc:** STATE.md, START_HERE.md, USER_PROMPTS.md (67 dòng), PROMPT_AGENT_HET_CO.md, AGENT_ERRORS #75, #100–#132 (40/363 dòng), AGENTS.md dòng 1–34, gate.py dòng 83–300 và 585–660, replay.py, 6 chat cũ (đoạn khớp tìm kiếm, không đọc trọn). **Không đọc:** HET_CO_HANDOFF, HANDOFF.md, AUDIT_BRIEF, CHANGELOG, phần còn lại của gate.py/dkcmd.py.
+**Quyết định cần agent sau xác nhận:** giữ hay bỏ `gmk freeze` (mở rộng phạm vi so với "sửa gốc gate").
 
 ## PLAN ĐẾN 1.0 (16/12, danh sách DUY NHẤT; làm đúng thứ tự, xong một bước mới sang bước sau)
 **1.0 =** nhân viên không biết C++, chỉ cầm gói slim, đi từ netlist tới VST3 chạy trên Windows, `check --release` PASS không ACCEPT, và Thang nghe thấy được.
@@ -53,8 +74,8 @@ Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác g
 
 **Project phụ** (TS500, V-STRIP X, MP573, TrueGrit): chưa xong, xếp sau kit; lịch sử + việc mở ở `docs/SECONDARY_PROJECTS.md`. Làm khi kit đạt hoặc khi kit làm chúng hỏng.
 
-# STATE — Gear Mod Kit 0.16.21 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.21` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.22 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.22` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).

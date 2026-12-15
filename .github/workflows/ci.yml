@@ -44,8 +44,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Python deps
-        run: python -m pip install --upgrade pip numpy scipy
+      - name: Install Python deps & ngspice
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip numpy scipy
+          choco install ngspice -y --no-progress
+          $ng = Get-ChildItem "C:\ProgramData\chocolatey\lib\ngspice","C:\Spice64" -Recurse -Include "ngspice_con.exe","ngspice.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($ng) {
+            $bin = $ng.DirectoryName
+            if (-not (Test-Path (Join-Path $bin "ngspice.exe"))) { Copy-Item $ng.FullName (Join-Path $bin "ngspice.exe") }
+            $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            Write-Host "Added ngspice dir to PATH: $bin"
+          } else {
+            Write-Error "ngspice executable not found after choco install"
+            exit 1
+          }
       - name: Cache JUCE ${{ env.JUCE_VERSION }}
         id: cache-juce
         uses: actions/cache@v4
@@ -83,7 +96,7 @@ jobs:
         shell: pwsh
         run: |
           $f = "gearmodkit/fixtures/bridge_suite"; $n = "$f/ce_bjt.net","--models","$f/models.lib","--map","$f/sync_map.tsv","--in","IN","--out","OUT","--gnd","0V,GND"
-          python gearmodkit/kit/tools/gmk.py dk verify-cpp @n
+          python gearmodkit/kit/tools/gmk.py dk verify-cpp @n --oracle-spice
           if ($LASTEXITCODE) { exit 1 }
           python gearmodkit/kit/tools/gmk.py os-pick @n --levels "-6" --os-list 8 --save "$env:RUNNER_TEMP/os_pick.txt"
       - name: Build VST3
@@ -94,6 +107,46 @@ jobs:
         run: |
           V=$(find "$(cygpath -u "$RUNNER_TEMP")/p/dsp/build" -name "*.vst3" -type d | head -n 1); echo "$V"
           "${RUNNER_TEMP}/pv/pluginval.exe" --strictness-level 10 --validate-in-process --validate "$(cygpath -w "$V")"
+
+  ts500-windows:
+    name: TS500 VST3 (Windows artifact)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache JUCE ${{ env.JUCE_VERSION }}
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/JUCE
+          key: juce-${{ env.JUCE_VERSION }}
+      - name: Fetch JUCE ${{ env.JUCE_VERSION }}
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        shell: bash
+        run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "${RUNNER_TEMP}/JUCE"
+      - name: Fetch pluginval ${{ env.PLUGINVAL_VERSION }}
+        shell: bash
+        run: |
+          curl -fSL "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip" -o "${RUNNER_TEMP}/pv.zip"
+          python -m zipfile -e "${RUNNER_TEMP}/pv.zip" "${RUNNER_TEMP}/pv"
+      - name: Configure & Build TS500 Release VST3
+        shell: bash
+        run: |
+          cmake -S gearmodkit/VDLTS500_0_1_6 -B build-ts500 -DVDL_JUCE_DIR="${RUNNER_TEMP}/JUCE"
+          cmake --build build-ts500 --config Release --parallel
+      - name: Run TS500 CTest
+        shell: bash
+        run: ctest --test-dir build-ts500 -C Release --output-on-failure
+      - name: Run pluginval s10 on TS500
+        shell: bash
+        run: |
+          VST3_PATH=$(find build-ts500 -maxdepth 6 -name "*.vst3" -type d | head -n 1); echo "$VST3_PATH"
+          "${RUNNER_TEMP}/pv/pluginval.exe" --strictness-level 10 --validate-in-process --validate "$(cygpath -w "$VST3_PATH")"
+      - name: Upload Windows TS500 VST3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VDLTS500-Windows-VST3
+          path: build-ts500/VDLTS500_artefacts/Release/VST3
+          if-no-files-found: error
 
   vstripx-build:
     name: V-STRIP X (${{ matrix.os }})

@@ -269,7 +269,8 @@ def cmd_audit_4b(a):
     Render 4a DK Oracle to WAV matching <4b.wav> sample rate and compare 4b vs 4a via ear --align --null + THD.
     --dsp: the product is rendered here through the plugin's own Engine (dsp/tools/diagnostics.Probe: Params.h controls,
     oversampling, Block), same sine and units as the Oracle (dBu -> V, 1.0 FS = 1 V); --params '{"drive":0,...}' sets controls."""
-    import tempfile, numpy as np
+    import shlex, tempfile, numpy as np
+    orig_a = list(a)
     from scipy.io import wavfile
     from scipy.signal import resample_poly
     abx_ok = '--abx-approved' in a
@@ -342,6 +343,8 @@ def cmd_audit_4b(a):
         S = dk_setup(net, opt)
         if getattr(S['model'], 'unsup', None):
             sys.exit(f'FAIL audit-4b: unsupported elements in Oracle: {S["model"].unsup}')
+        rel_gmk = os.path.relpath(GMK).replace('\\', '/')
+        print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [rel_gmk, 'audit-4b', *orig_a]))
         print(f'# netlist {net} sha256 {sha(net, 8)}')
         print(dsp_stamp_line('.'))
         print(f'Oracle config: board {opt["--board"]} | --set {opt["--set"] or "-"} | --load {opt["--load"] or "-"} | --rs {float(opt["--rs"] or 0):g} | --close {opt["--close"] or "-"} | core {opt["--core"]} | product controls {opt["--params"]}')   # L38b/#74/#77: the switch/DG412 state is part of every result
