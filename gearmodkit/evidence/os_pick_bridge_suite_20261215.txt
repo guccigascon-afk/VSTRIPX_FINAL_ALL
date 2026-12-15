@@ -21,3 +21,4 @@ os-pick opto_comp.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 10.0] dBu, l
   8x: worst NMR    -2.9 dB @   3483 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 15.10 % | PASS
 => os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)
 done
+# 15/12 later: same signal re-run with --os-list 2,8: 2x +1.5 dB, 8x +1.1 dB => the +1.1 dB does not depend on OS (not alias): a constant product-vs-Oracle difference of the transformer circuit at -6 dBu. Listening pack: ABX pairs below (tools: os-pick --wav, gmk.py abx make).
