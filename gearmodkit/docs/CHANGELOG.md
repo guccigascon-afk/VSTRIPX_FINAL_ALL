@@ -2,6 +2,10 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.21 (16/12, B5 lượt 2)
+- Runtime DK giữ LU của Jacobian qua nhiều mẫu, sửa bằng một bước refinement tự đo sai số, trượt thì tính lại như cũ (backoff 1-16 mẫu). BA284 (3 BJT, 8x): CPU stereo 28-29 % -> 21-23,5 %; output lệch runtime cũ <= -141 dB (20 điểm, 50 Hz-15 kHz, 0,5-200 mV). KHÔNG nhanh hơn khi overdrive. Chưa có test riêng trong selftest cho đường này.
+- `anchor` metric `fr_db` từ chối khi tín hiệu đi qua transistor/đèn (trước: ra -52 dB thay vì 18). Docs: `verify-cpp --level`, `dsp-stamp` trước pluginval, `- mod: none`.
+
 ## 0.16.20 (16/12, những gì B5 vấp; test: `kit/tests/test_bridge_gate.py`)
 - Card `BC550C`, `BC850C`: bỏ `TR=800us` của vendor. Transistor tín hiệu nhỏ không có thời gian tích trữ cỡ đó (2N3904: 250 ns); nó làm ngspice mất 14,6 dB ở BA283 +10 dBu khi clip. DK không dùng `TR` nên âm thanh plugin không đổi.
 - `audit-diff` in verdict cuối: `PASS` / `FAIL` / `MODEL GAP` (solver khớp, card có tham số DK không mô hình; liệt kê tên). Ngưỡng và exit code không đổi. `stage next` không đi tiếp khi FAIL; `MODEL GAP` phải ghi vào DECISIONS.md, release kiểm file được trích.

@@ -1,0 +1,41 @@
+# Neve 1073 mic input stage: T1 10468 (HI = 1200 ohm, primaries series) + BA284 input amplifier TR1..TR3
+# BA284 board: drawing EX/10,284 issue C (15/11/72). Motherboard parts (prefix M = 1073 drawing EH 10023 issue 3).
+# SW1=HI: 1073 wiring (M_R10 91 ohm from BA284 pin T to V). SW1=LO: pin T open = first column of the BA284 gain table (18 dB).
+# Sensitivity switch S2 at the -80 dBm position: T1 straight to U, output taken at P, ladder M_R20..M_R22 + M_R11 is the load.
+.section MAIN 1
+J1     EDGE   IO       1=MIC 2=P 3=0V 4=V+
+RSRC   R      200      1=MIC 2=A
+T1     XFMR   1:4      P1_TOP=A P1_BOTTOM=PM P2_TOP=PM P2_BOTTOM=0V S1_TOP=U S1_BOTTOM=0V
+M_C1   C      180p     1=U 2=0V
+M_R8   R      15k      1=S 2=U
+R1     R      120k     1=U 2=0V
+C1     C      10u      1=B1 2=U
+R2     R      68k      1=B1 2=BIAS
+C2     C      100p     1=C1 2=B1
+C3     C      1500p    1=B1 2=FB
+TR1    NPN    BC184C   C=C1 B=B1 E=FB
+R3     R      33k      1=V+ 2=DEC
+R4     R      47k      1=DEC 2=C1
+C5     C      22u      1=DEC 2=0V
+C4     C      680p     1=C1 2=0V
+TR2    NPN    BC184C   C=C2 B=C1 E=E2
+R5     R      5k1      1=V+ 2=C2
+R6     R      470      1=E2 2=BIAS
+R7     R      1k5      1=BIAS 2=0V
+C6     C      125u     1=BIAS 2=0V
+C7     C      22u      1=E2 2=S
+R8     R      10k      1=S 2=0V
+TR3    NPN    BC184C   C=V+ B=C2 E=E3
+R9     R      2k2      1=E3 2=FB
+R10    R      390      1=FB 2=0V
+C9     C      400u     1=FB 2=T
+R11    R      1k8      1=T 2=0V
+C26    C      1000p    1=E3 2=0V
+C8     C      22u      1=E3 2=P
+R12    R      51k      1=P 2=0V
+SW1    SWITCH SPDT     C=T HI=TG LO=-
+M_R10  R      91       1=TG 2=0V
+M_R20  R      3k9      1=P 2=LAD1
+M_R21  R      3k3      1=LAD1 2=LAD2
+M_R22  R      2k7      1=LAD2 2=LAD3
+M_R11  R      2k7      1=LAD3 2=0V

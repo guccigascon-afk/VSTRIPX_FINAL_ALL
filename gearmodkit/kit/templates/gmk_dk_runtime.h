@@ -352,7 +352,7 @@ public:
         Su.assign(ns, 0); Sdc.assign(ns, 0); SU.assign(ns * ns, 0); SN.assign(ns * nv, 0); DU.assign(ns, 0); DN.assign(nv, 0);
         s.assign(ns, 0); s2.assign(ns, 0); v.assign(nv, 0); vdc.assign(nv, 0); vn.assign(nv, 0); cur.assign(nv, 0); Ji.assign(nv * nv, 0);
         JiDc.assign(nv * nv, 0); Mschur.assign(nv * nv, 0); Yschur.assign(nv, 0); Sschur.assign(ns * nv, 0);
-        dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); vprev.assign(nv, 0); vpp.assign(nv, 0); vJ.assign(nv, 0); vsave.assign(nv, 0);
+        dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); vprev.assign(nv, 0); vpp.assign(nv, 0); vJ.assign(nv, 0); dRef.assign(nv, 0); rRef.assign(nv, 0); Jf.assign(nv * nv, 0); jfOk = false; wiOk = false; keepWait = 0; keepBack = 1; Wi.assign(nv * nv, 0); WiK.assign(nv * nv, 0); vsave.assign(nv, 0);
         curDc.assign(nv, 0); Bv.assign(nv, 0); Av.assign(nv * ns, 0); Blin.assign(ns, 0); Alin.assign(ns * ns, 0); Clin.assign(ns, 0);
         ds.assign(ns, 0); dvLin.assign(nv, 0); rfp.assign(nv, 0); invScale.assign(nv, 1.0 / VT);
         coreIsLin.assign(nv, 0); ncore = 0;
@@ -393,7 +393,7 @@ public:
         for (size_t i = 0; i < dev.size(); ++i)
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
-        luValid = false;
+        luValid = false; keepWait = 0; keepBack = 1;
     }
 
     // Audio-thread safe resetToDC() delegates to resetStatesToDC() (never calls dc()).
@@ -585,6 +585,11 @@ private:
     std::vector<Model> subStages;
     std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, dd, pot, eqr, eqc;
     std::vector<int> piv, blk, bsz;
+    std::vector<double> Wi, WiK;                                  // W^-1 and W^-1 Km of the kept LU, built once it has been reused
+    bool wiOk = false;
+    int keepWait = 0, keepBack = 1;                               // after a refused reuse, refactor for 1, 2, 4 .. 16 samples before trying again
+    std::vector<double> Jf, dRef, rRef;                           // device slopes inside the kept LU, refinement work
+    bool jfOk = false;                                            // Jlu/Jf belong to the current Km (0.16.21: an LU may outlive its sample)
     std::vector<double> vpp, vJ, curv;                              // predictor history, linearisation point, 1/V curvature scale of each port
     bool curOk = false;
     std::vector<double> vprev, vsave, vcrit, Jlu, sdc;
@@ -1411,6 +1416,44 @@ private:
         }
     }
 
+    // 0.16.21: solve with the LU of an earlier sample plus one step of iterative refinement against the slopes of this sample (Ji).
+    // x1 = LU\r, x2 = LU\(Km (Ji - Jf) x1). The error left is about |x2|^2 / |x1| (geometric series), measured, not assumed. False: refactor (dv untouched).
+    template <int N> bool solveKeptN(double stepTol) noexcept {
+        const int n = N ? N : nv;
+        if (wiOk) gemv(Wi.data(), n, n, dv.data(), dRef.data(), hasAvx2);
+        else { for (int q = 0; q < n; ++q) dRef[q] = dv[q]; luSolveN<N>(dRef.data()); }
+        double m1 = 0.0, m2 = 0.0;
+        for (int q = 0; q < n; ++q) {
+            double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += (Ji[q * n + l] - Jf[q * n + l]) * dRef[l];
+            gtmp[q] = a; m1 = std::max(m1, std::fabs(dRef[q]));
+        }
+        if (wiOk) gemv(WiK.data(), n, n, gtmp.data(), rRef.data(), hasAvx2);
+        else {
+            for (int i = 0; i < n; ++i) { double a = 0.0; const double* k = &Km[i * n]; for (int j = 0; j < n; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+            luSolveN<N>(rRef.data());
+        }
+        for (int q = 0; q < n; ++q) m2 = std::max(m2, std::fabs(rRef[q]));
+        if (!(m2 <= 0.25 * m1) || !(m2 * m2 <= 1e-3 * stepTol * m1)) return false;
+        for (int q = 0; q < n; ++q) dv[q] = dRef[q] + rRef[q];
+        if (!wiOk) {                                                           // reused at least once: the next samples multiply instead of substituting
+            for (int j = 0; j < n; ++j) {
+                for (int q = 0; q < n; ++q) dRef[q] = q == j ? 1.0 : 0.0;
+                luSolveN<N>(dRef.data()); for (int q = 0; q < n; ++q) Wi[q * n + j] = dRef[q];
+                for (int q = 0; q < n; ++q) dRef[q] = Km[q * n + j];
+                luSolveN<N>(dRef.data()); for (int q = 0; q < n; ++q) WiK[q * n + j] = dRef[q];
+            }
+            wiOk = true;
+        }
+        return true;
+    }
+
+    template <int N> bool tryKeptN(double stepTol) noexcept {
+        if (keepWait > 0) { --keepWait; return false; }
+        if (solveKeptN<N>(stepTol)) { keepBack = 1; return true; }
+        keepWait = keepBack; keepBack = std::min(2 * keepBack, 16);
+        return false;
+    }
+
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
@@ -1427,8 +1470,10 @@ private:
                 dv[q] = -acc; finite &= std::isfinite(acc); rmax = std::max(rmax, std::fabs(acc));
             }
             if (!finite) { ++samples; iters += it; ++fails; return false; }
-            if (needJ) { refreshJN<N>(); vJ = v; }
-            luSolveN<N>(dv.data());
+            if (needJ) {
+                vJ = v;
+                if (it != 1 || damped || stepTol <= 0.0 || !luValid || !jfOk || !tryKeptN<N>(stepTol)) { refreshJN<N>(); std::copy(Ji.begin(), Ji.end(), Jf.begin()); jfOk = true; wiOk = false; luSolveN<N>(dv.data()); }
+            } else luSolveN<N>(dv.data());
             for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];
             bool clamped = limit(vn.data(), v.data());
             if (damped) {

@@ -10,6 +10,8 @@
 4. `gmk.py ear pre.csv post.csv > ear_<block>.txt` (nghe ra mới giữ).
 5. Đạt thì `gmk.py lock <net_new> --root <Project>`, ghi Lý do + Kết quả vào `DECISIONS.md` (và mục `## S2` trong `CASE_STUDY.md` nếu có).
 
+- Không mod: khai `- mod: none` ở Gate.
+
 ## Ra
 - `<net_new>` đã lock, `ear_<block>.txt`, bảng Netlist/Block đủ Lý do + Kết quả + nhãn bằng chứng; `gmk.py stage check S2` PASS.
 

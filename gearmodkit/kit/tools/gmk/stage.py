@@ -247,7 +247,7 @@ def _next_dsp(root, rows):
         (bool(hdr), 'S3', f'sinh plugin: `gmk.py dk bridge {NL} --outdir dsp --name <ten> --names "P1=Volume" [--vfs-out <V>]`, rồi `python3 dsp/run.py check`'),
         (any('=> os-pick: use' in t for t in on('os_pick')) and has('cpu'), 'S4', f'chọn oversampling + đo CPU stereo: `gmk.py os-pick {NL} --levels -6,6 --dsp dsp`'),
         (len(fq) >= 2, 'S4', f'sản phẩm vs Oracle: `gmk.py audit-4b {NL} --set <pot> --dsp dsp --params <pot> --levels -20,-10,0 --f 1000 > evidence/audit4b_1000.txt`, lặp với `--f 5000`'),
-        (has('pluginval'), 'S4', 'build: `python3 dsp/run.py build --juce <JUCE>`, rồi pluginval `--strictness-level 10 --validate <.vst3> > evidence/pluginval.txt`'),
+        (has('pluginval'), 'S4', 'build: `python3 dsp/run.py build --juce <JUCE>`, rồi `gmk.py dsp-stamp > evidence/pluginval.txt` và pluginval `--strictness-level 10 --validate <.vst3> >> evidence/pluginval.txt`'),
     ]
     for ok, st, msg in steps:
         if not ok: return f'{st}: {msg}'

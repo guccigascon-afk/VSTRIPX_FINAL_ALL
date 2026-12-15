@@ -296,6 +296,10 @@ def evaluate_anchor(net, targets_path, opt):
                     el, _, _ = elaborate(net, b, sets_d, [x for x in cl.split(',') if x], gnd_set, fx or None)
                     pair = lambda x: (x.split(',') + [None])[:2]
                     src_p, dst_p = pair(in_s), pair(out_s)
+                    got = reach(el, src_p, gnd_set)      # 0.16.21: `ac` leaves transistors/tubes OPEN, so a gain through one would be a wrong number
+                    act_ = sorted(r_ for (_b, r_), (t_, _m, p_) in __import__('audit_netlist').read(net)[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE') and (not b or _b in (b, None)) and set(p_.values()) & set(got))
+                    if act_:
+                        sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(act_)} OPEN. Use metric `out_dbu` with in=<node>;out=<node> at a level below clip.')
                     if not any(n in reach(el, src_p, gnd_set) for n in dst_p if n and n not in gnd_set):
                         return None
                     ac_cache[k_ac] = (el, src_p, dst_p)
