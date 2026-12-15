@@ -17,11 +17,12 @@ Việc mở: xem PLAN ngay dưới.
 Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác ghi 1 dòng vào "Để sau 1.0". Selftest đầy đủ chạy một lần cho mỗi gói sửa; giữa chừng chỉ chạy test của phần vừa sửa.
 - [x] **B1 (0.16.17: cũ FAIL 11480 mẫu, hiện tại PASS, bỏ bước cứu thì FAIL 4 mẫu) Bịt gate `verify-cpp`:** chấm cả alias và Newton. Xong khi runtime 0.16.14 trên `fixtures/ts500_r2` FAIL, runtime hiện tại PASS.
 - [ ] **B2 Tổng duyệt 1 gear, S0→S5, chỉ dùng gói slim:** kênh preamp AB763 (12AX7, circuit-codex, có bảng điện áp in để neo DC). Xong khi `check --release` PASS không ACCEPT. Ghi mọi chỗ kẹt, chưa sửa lan man.
-- [ ] **B3 Windows:** thêm job CI dựng plugin của B2 bằng MSVC + pluginval 10. Xong khi job xanh.
+- [x] **B3 Windows (0.16.18):** job CI `bridge-windows` đi netlist → check → audit-4b → verify-cpp → os-pick → VST3 → pluginval 10 SUCCESS bằng Visual Studio. Lộ và sửa 4 lỗi chặn: clang không build được runtime, `verify-cpp` đòi g++, project khác ổ đĩa với temp thì crash, driver không qua `/WX`. Chưa phủ: `--oracle-spice` trên Windows (runner không có ngspice).
 - [ ] **B4 Sửa một gói những gì B2, B3 chặn.** Selftest đầy đủ 1 lần, build slim, selftest trên slim.
 - [ ] **B5 Người lạ làm lại:** phiên độc lập chỉ có slim, mạch khác (BJT + biến áp). Xong khi 0 lỗi chặn; có lỗi thì quay lại B4.
 - [ ] **B6 Thang nghe** (plugin B2 + cặp ABX), mở trong DAW. Đạt thì gắn 1.0 và đóng băng.
-**Để sau 1.0:** dòng lưới đèn khác, anode 12AU7, CPU MP573 ở +20 dB, tốc độ os-pick, TS500 ở +10/+12 dBu và Hi +6 dBu, QUEUE Sound Skulptor, V-STRIP X, TrueGrit.
+Đề xuất ngoài 16/12 (`gmk_0_16_17_proposal`), đã đối chiếu code + nguồn. **Nhận vào B4:** `gmk stage` chỉ đường S3–S5 (hiện dừng ở S2), dòng sửa cụ thể cho đúng các FAIL mà B2 vấp. **Bỏ:** Rule ID, tầng luật mới, Negative Hints (stage đã có "Cấm"/"Xử lý kẹt"; bài TOKIUM tự ghi chưa kiểm hiệu quả), kiểm version/SHA (selftest, make_slim, CI đã có), `GMK_SLOT` (header sinh máy, cấm sửa tay), thêm chỉ số vào ear.
+**Để sau 1.0:** os-pick dùng C++ làm Oracle (giữ một lần đối chiếu Python, vì sản phẩm cùng runtime nên lỗi chung sẽ bị che), dòng lưới đèn khác, anode 12AU7, CPU MP573 ở +20 dB, tốc độ os-pick, TS500 ở +10/+12 dBu và Hi +6 dBu, QUEUE Sound Skulptor, V-STRIP X, TrueGrit.
 
 **Goal (Thang 15/12):** kit chỉ phát cho nhân viên V Doan (circuit modelling, không cần C++): netlist → plugin chuẩn công nghiệp về âm và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit. Xong = X1–X10, mỗi dòng có lệnh + số; chỉ đạt khi Thang hài lòng.
 - Xong: sync strip + CI; anti-windup Oracle; crash MP573DK; tầng ra class-A TS500 (r11); audit-4b bắt buộc khai POT, nhận `--params k=v`; doc TS500 viết lại.
