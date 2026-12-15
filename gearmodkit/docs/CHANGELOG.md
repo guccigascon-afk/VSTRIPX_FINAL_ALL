@@ -2,6 +2,13 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.15 (15/12, auditor tổng; test: `kit/tests/test_bridge_rates.py`, `test_bridge_gate.py`)
+- `dk bridge`: hệ số oversampling giảm nửa mỗi octave host rate (8x @44.1/48k, 4x @88.2/96k, 2x @176.4/192k), latency không đổi (79 mẫu). Trước: 8x ở mọi rate, 1 tầng 12AX7 stereo = 129 % một nhân ở 192k.
+- `gmk_dk_runtime.h`: Newton dừng theo ước lượng sai số còn lại (`GMK_DK_STEP_TOL` 1e-7 V), dòng linh kiện lấy từ chính bước đó (không eval lại), đoán bậc 2, triode/pentode chỉ một `pow`. So nghiệm cũ ≤ −160 dB. Fuzz BJT+2 diode 48k: 37,9 → 24,4 %; 12AX7: 40,0 → 17,3 % (stereo, một nhân, Xeon 2,3 GHz).
+- `os-pick`: cửa sổ Hann, bỏ 50 ms cuối. "+1,1 dB" của `xfmr_amp` ở 8x là rò phổ từ mép mảng, không phải sản phẩm (nay −22,0 dB, PASS). In sha netlist.
+- Gate bridge: os-pick và audit-4b chỉ được tính khi làm trên netlist đã lock, đúng DSP source, không có verdict xấu. Trước: os-pick của mạch khác, hoặc 4b 5 kHz kết bằng `=> SỬA`, vẫn cho `check --release` PASS.
+- `dk thd`, `audit-4b`: WARN khi lưới đèn bị kéo dương mà `.MODEL` không có dòng lưới (`ISG`). Card `12AX7`, `12AU7`, `6V6GT` của kit không có `ISG`.
+
 ## 0.16.9 (15/12)
 - Gear mẫu TS500 không còn dòng ACCEPT chờ ký (r5 đã bị r10 thay); selftest và `test_audit_fixes.py` kiểm ACCEPT chưa ký trên bản copy có mục giả.
 

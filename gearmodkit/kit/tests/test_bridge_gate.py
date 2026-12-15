@@ -3,26 +3,31 @@ Negative controls: each missing piece must be reported; the complete set must pa
 import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 from gmk.gate import _bridge_gate
-A4 = '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f} Hz @ 0 dBu, Oracle 8x) ===\n'
+SHA = 'abcd1234'
+N = '# netlist netlist/x.net sha256 {s}\n'
+A4 = N + '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f} Hz @ 0 dBu, Oracle 8x) ===\nNull (B-A re A rms)  {null} dB  PASS\n{v}\n'
 
 
 def main():
     bad = 0
-    def case(label, k_os, pick, freqs, want_n, want_bad):
+    def case(label, k_os, pick, freqs, want_n, want_bad, psha=SHA, asha=SHA, null='-80.0', v='=> BỎ QUA'):
         nonlocal bad
         with tempfile.TemporaryDirectory() as td:
             os.makedirs(os.path.join(td, 'dsp', 'source')); os.makedirs(os.path.join(td, 'evidence'))
             open(os.path.join(td, 'dsp', 'source', 'CompModel.h'), 'w').write(f'#pragma once\n#define GMK_DK_BRIDGE 1\nstatic constexpr int kOs = {k_os};\n')
-            if pick is not None: open(os.path.join(td, 'evidence', 'os_pick_x.txt'), 'w').write(f'=> os-pick: use --os {pick} in dk bridge\n')
-            for i, f in enumerate(freqs): open(os.path.join(td, 'evidence', f'audit4b_{i}.txt'), 'w').write(A4.format(f=f))
-            n, b = _bridge_gate(td)
+            if pick is not None: open(os.path.join(td, 'evidence', 'os_pick_x.txt'), 'w').write(N.format(s=psha) + f'=> os-pick: use --os {pick} in dk bridge\n')
+            for i, f in enumerate(freqs): open(os.path.join(td, 'evidence', f'audit4b_{i}.txt'), 'w', encoding='utf-8').write(A4.format(f=f, s=asha, null=null, v=v))
+            n, b = _bridge_gate(td, SHA)
             ok = n == want_n and bool(b) == want_bad
             print(f"{'PASS' if ok else 'FAIL'} {label}: n={n} problems={b}"); bad += not ok
     case('complete evidence passes', 8, 8, ['1000', '5000'], 1, False)
     case('no os-pick file fails', 8, None, ['1000', '5000'], 1, True)
     case('product OS lower than os-pick fails', 4, 8, ['1000', '5000'], 1, True)
     case('only 1 kHz evidence fails', 8, 8, ['1000'], 1, True)
-    case('not a bridge product: gate does not apply', 8, None, [], 0, False) if False else None
+    case('os-pick of another netlist fails', 8, 8, ['1000', '5000'], 1, True, psha='deadbeef')
+    case('audit-4b of an older netlist fails', 8, 8, ['1000', '5000'], 1, True, asha='deadbeef')
+    case('audit-4b ending in => SỬA is not evidence', 8, 8, ['1000', '5000'], 1, True, v='=> SỬA')
+    case('audit-4b with a -20 dB null is not evidence', 8, 8, ['1000', '5000'], 1, True, null='-20.0')
     with tempfile.TemporaryDirectory() as td:
         n, b = _bridge_gate(td); ok = n == 0 and not b; print(f"{'PASS' if ok else 'FAIL'} non-bridge project: gate does not apply"); bad += not ok
     from gmk.gate import release_verdict_bad

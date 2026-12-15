@@ -2,7 +2,7 @@
 Measure (not a listening test): error = product - Oracle (everything the product adds: alias, filter, gain), noise-to-mask ratio per Bark band against
 a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
 import os, shutil, subprocess, sys, tempfile
-from gmk.core import usage_exit
+from gmk.core import VERSION, sha, usage_exit
 from gmk.dkcmd import dk_setup
 
 def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
@@ -10,9 +10,11 @@ def _tq(f): import numpy as np; k = np.maximum(f, 20) / 1000; return 3.64 * k **
 def _spread(dz): import numpy as np; return 15.81 + 7.5 * (dz + 0.474) - 17.5 * np.sqrt(1 + (dz + 0.474) ** 2)
 
 def nmr(ref, err, fs, spl_loud=85.0):
-    """Worst NMR (dB) and its centre frequency. ref/err: equal-length arrays, window = whole array (integer-Hz tones => exact bins)."""
+    """Worst NMR (dB) and its centre frequency. ref/err: equal-length arrays. Hann window (0.16.15): with a rectangular one a step at the end of the
+    array (resampler tail, coupling-cap drift) spread over every bin and read as noise: xfmr_amp +1.1 dB at 8x was that, not the product (-22 dB)."""
     import numpy as np
-    n = len(ref); R = np.abs(np.fft.rfft(ref)) * 2 / n; E = np.abs(np.fft.rfft(err)) * 2 / n
+    n = len(ref); h = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(n) / n); ref = ref * h; err = err * h
+    R = np.abs(np.fft.rfft(ref)) * 4 / n; E = np.abs(np.fft.rfft(err)) * 4 / n       # 4/n: tone peak = its amplitude
     cal = spl_loud - 20 * np.log10(max(R.max(), 1e-30))
     LR = 20 * np.log10(R + 1e-30) + cal; LE = 20 * np.log10(E + 1e-30) + cal
     fr = np.arange(len(R)) * fs / n; band = (fr >= 20) & (fr <= 20000)
@@ -20,9 +22,9 @@ def nmr(ref, err, fs, spl_loud=85.0):
     for zc in np.arange(0.5, 25, 0.5):
         sel = np.where(band & (np.abs(_bark(fr) - zc) <= 0.5) & (LE > -40))[0]
         if not len(sel): continue
-        noise = 10 * np.log10(np.sum(10 ** (LE[sel] / 10)))
+        noise = 10 * np.log10(np.sum(10 ** (LE[sel] / 10)) / 1.5)          # 1.5 = Hann noise bandwidth (a tone fills 3 bins)
         fc = fr[sel][np.argmax(LE[sel])]
-        thr = 10 ** (_tq(fc) / 10) + np.sum(10 ** ((LR[m] + _spread(zc - zm) - (14.5 + zm)) / 10))
+        thr = 10 ** (_tq(fc) / 10) + np.sum(10 ** ((LR[m] + _spread(zc - zm) - (14.5 + zm)) / 10)) / 1.5
         v = noise - 10 * np.log10(thr)
         if v > worst[0]: worst = (v, float(fc))
     return worst
@@ -76,6 +78,7 @@ def _os_pick(a):
     nl = [net, '--models', opt['--models'], '--in', opt['--in'], '--out', opt['--out'], '--gnd', opt['--gnd']]
     for k in ('--map', '--set', '--load', '--board', '--rs', '--close'):
         if opt[k] and opt[k] != '0': nl += [k, opt[k]]
+    print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
     print(f'os-pick {net}: NMR limit {lim:g} dB, host {fs} Hz, levels {levels} dBu, loudest tone = 85 dB SPL (assumption), error = product - {ORACLE_OS}x Oracle')
     best = None; results = []; cpu_src = r'''#include "DspCore.h"
 #include <chrono>
@@ -96,7 +99,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
                 h = pr.create(float(fs)); L = pr.lib.probeLatency(h)
                 xx = np.concatenate([x, np.zeros(L)]).astype(np.float32)
                 y = pr.process(h, xx[:, None])[L:L + n, 0].astype(float); pr.free(h)
-                w = slice(n - fs, n)                                  # last 1 s: integer-Hz tones, exact bins
+                w = slice(n - fs - 2400, n - 2400)                    # 1 s, ends 50 ms before the array end (resampler tail)
                 v, fc = nmr(yref[w], y[w] - yref[w], fs)
                 if v > worst[0]: worst = (v, fc, f'{sn} @ {lev:g} dBu'); wv = (sn, lev, y[w].copy(), yref[w].copy())
         finally: pr.close()

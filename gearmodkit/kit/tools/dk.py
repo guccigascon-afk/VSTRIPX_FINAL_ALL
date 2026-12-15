@@ -617,6 +617,7 @@ class NLModel:
     def __init__(self, m, Nv, Ni, devs, fs):
         self.m, self.Nv, self.Ni, self.dev = m, Nv, Ni, Devices(devs)
         self.stats = dict(max_iter=0, fail=0, samples=0, iters=0)
+        self.grid_pos = {}
         self.set_fs(fs)
 
     def set_fs(self, fs):
@@ -691,6 +692,12 @@ class NLModel:
         self.x_dc, self.v_dc, self.dc_ok = x, v, ok
         return x, ok
 
+    def grid_warn(self):
+        """0.16.15 -> '' or a WARN line: the grid went positive on a tube card without ISG (no grid conduction: blocking and H2 are then wrong by dBs)."""
+        hot = {r: g for r, g in self.grid_pos.items() if g > 0.1}
+        return '' if not hot else ('WARN tube grid driven positive but its .MODEL has no grid current (ISG): ' + ', '.join(f'{r} Vgk max +{g:.2f} V' for r, g in sorted(hot.items()))
+                                   + '; level and harmonics above this drive are NOT the real tube. Add ISG/NG from a sourced Ig(Vgk) curve, or stay below this level')
+
     def run(self, u, probe=None):
         """time domain from the operating point; returns y (= d x) per sample (and probe . x when probe is given)."""
         m = self.m; K = self.K
@@ -698,11 +705,14 @@ class NLModel:
         s = K * (m['Q'] @ x0)
         v = self.v_dc.copy(); y = np.empty(len(u)); y2 = np.empty(len(u)); Q2 = 2 * K * m['Q']
         Pu, Pdc, PU = self.P; Xu, Xdc, XU, XN = self.Xu, self.Xdc, self.XU, self.XN; d = m['d']
+        bare = [(dv['ref'], dv['k'] + (1 if dv['kind'] == 'V' else 2)) for dv in self.dev.d if dv['kind'] in ('V', 'PENTODE') and not dv['p'].get('ISG', 0.0) > 0.0]   # tubes whose card has no grid current
         for n, un in enumerate(u):
             p = Pu * un + Pdc + PU @ s
             v, it, conv = self.newton(p, v)
             st = self.stats; st['samples'] += 1; st['iters'] += it; st['max_iter'] = max(st['max_iter'], it); st['fail'] += not conv
             i, _ = self.dev.eval(v)
+            for r_, q_ in bare:
+                if v[q_] > self.grid_pos.get(r_, 0.0): self.grid_pos[r_] = float(v[q_])
             x = Xu * un + Xdc + XU @ s - XN @ i
             for dv in self.dev.d:
                 if dv['kind'] == 'CORE' and dv['p'].get('HYST', 0.0) > 0.0:

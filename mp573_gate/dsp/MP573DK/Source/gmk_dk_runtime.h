@@ -15,6 +15,11 @@
 #ifndef GMK_DK_NEWTON_TOL
 #define GMK_DK_NEWTON_TOL 1e-10
 #endif
+// 0.16.15: a Newton step whose estimated remaining error (volts, on the device ports) is below this value is the last one; the device
+// currents then come from that same step (cur + J dv), so KCL stays exact and no extra device evaluation is needed. 0 = old behaviour.
+#ifndef GMK_DK_STEP_TOL
+#define GMK_DK_STEP_TOL 1e-7
+#endif
 #ifndef GMK_DEV_MASK
 #define GMK_DEV_MASK 0x7FFu
 #endif
@@ -246,6 +251,7 @@ public:
     static constexpr int kMaxSmwPots = 8;
     static constexpr int kMaxActive = 32;
     static constexpr double kSmwSpan = 0.25;
+    static constexpr double kStepTol = GMK_DK_STEP_TOL;
 
     const Config* c = nullptr;
     int M = 0, ns = 0, nv = 0, nr = 0;
@@ -302,6 +308,24 @@ public:
             if (d.kind == 8) { double vt = d.p[2] * VT; vcrit[d.k + 1] = vt * std::log(vt / (std::sqrt(2.0) * std::max(d.p[1], 1e-30))); }
             if (d.kind == 9 && d.p[6] > 0.0) { double vt = d.p[7] * VT; vcrit[d.k + 2] = vt * std::log(vt / (std::sqrt(2.0) * d.p[6])); }
         }
+        curv.assign(nv, 1e-3);
+        for (auto& d : dev) {                                                 // how fast the device current bends with each port voltage (1/V)
+            const double* p = d.p; const int k = d.k;
+            switch (d.kind) {
+                case 0: curv[k] = 1.0 / (p[1] * VT); if (p[3] > 0.0) curv[k] = std::max(curv[k], 1.0 / ((p[5] > 0.0 ? p[5] : p[1]) * VT)); break;
+                case 1: curv[k] = 1.0 / (p[3] * VT); curv[k + 1] = 1.0 / (p[4] * VT); break;
+                case 2: curv[k] = 1.0 / p[0]; break;
+                case 3: curv[k] = curv[k + 1] = 1.0 / (p[4] * VT); break;
+                case 4: curv[k] = curv[k + 1] = 1.0 + p[3] / std::sqrt(p[4] > 1.0 ? p[4] : 1.0); if (p[5] > 0.0) curv[k + 1] = std::max(curv[k + 1], 1.0 / (p[6] * VT)); break;
+                case 5: curv[k] = 2.0 * p[0] / p[1]; curv[k + 1] = 2.0 / p[3]; break;
+                case 10: curv[k] = 2.0 / p[1]; break;
+                case 6: curv[k] = 1.0 / (p[1] * VT); break;
+                case 7: curv[k] = curv[k + 1] = std::log(10.0) / (20.0 * p[0]); break;
+                case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
+                case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
+                default: break;
+            }
+        }
         Jlu.assign(nv * nv, 0); invd.assign(nv, 0); jpiv.assign(nv, 0); luValid = false;
         G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0);
         Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); dd.assign(M, 0);
@@ -318,7 +342,7 @@ public:
         Su.assign(ns, 0); Sdc.assign(ns, 0); SU.assign(ns * ns, 0); SN.assign(ns * nv, 0); DU.assign(ns, 0); DN.assign(nv, 0);
         s.assign(ns, 0); s2.assign(ns, 0); v.assign(nv, 0); vdc.assign(nv, 0); vn.assign(nv, 0); cur.assign(nv, 0); Ji.assign(nv * nv, 0);
         JiDc.assign(nv * nv, 0); Mschur.assign(nv * nv, 0); Yschur.assign(nv, 0); Sschur.assign(ns * nv, 0);
-        dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); vprev.assign(nv, 0); vsave.assign(nv, 0);
+        dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); vprev.assign(nv, 0); vpp.assign(nv, 0); vJ.assign(nv, 0); vsave.assign(nv, 0);
         curDc.assign(nv, 0); Bv.assign(nv, 0); Av.assign(nv * ns, 0); Blin.assign(ns, 0); Alin.assign(ns * ns, 0); Clin.assign(ns, 0);
         ds.assign(ns, 0); dvLin.assign(nv, 0); rfp.assign(nv, 0); invScale.assign(nv, 1.0 / VT);
         coreIsLin.assign(nv, 0); ncore = 0;
@@ -355,7 +379,7 @@ public:
         if (hasChain) { for (auto& st : subStages) st.resetStatesToDC(); return; }
         s = sdc;
         v = vdc;
-        vprev = vdc;
+        vprev = vdc; vpp = vdc;
         for (size_t i = 0; i < dev.size(); ++i)
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
@@ -503,7 +527,7 @@ public:
                     s2[i] = a;
                 }
                 std::swap(s, s2);
-                for (int q = 0; q < nv; ++q) { vprev[q] = v[q]; v[q] = vdc[q] + rfp[q]; }
+                for (int q = 0; q < nv; ++q) { vpp[q] = vprev[q]; vprev[q] = v[q]; v[q] = vdc[q] + rfp[q]; }
                 for (int ci = 0; ci < ncore; ++ci) xPrev[ci] = x[ci];
                 return y;
             }
@@ -516,16 +540,17 @@ public:
         }
         gemv(PU.data(), nv, ns, s.data(), gtmp.data(), hasAvx2);
         for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + gtmp[q];
-        for (int q = 0; q < nv; ++q) { vn[q] = 2 * v[q] - vprev[q]; vprev[q] = v[q]; }
+        for (int q = 0; q < nv; ++q) { vn[q] = kStepTol > 0.0 ? 3 * (v[q] - vprev[q]) + vpp[q] : 2 * v[q] - vprev[q]; vpp[q] = vprev[q]; vprev[q] = v[q]; }
         limit(vn.data(), v.data()); std::swap(v, vn);
-        if (!newton(pin.data(), 100, GMK_DK_NEWTON_TOL)) {
+        curOk = false;
+        if (!newton(pin.data(), 100, GMK_DK_NEWTON_TOL, false, kStepTol)) {
             v = vprev; luValid = false; --fails; --samples;
             if (!newton(pin.data(), 200, GMK_DK_NEWTON_TOL, true)) {
                 bool fin = true; for (double x : v) fin &= std::isfinite(x);
                 if (!fin) v = vprev;
             }
         }
-        eval(v.data(), cur.data(), nullptr);
+        if (!curOk) eval(v.data(), cur.data(), nullptr);
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)
@@ -550,6 +575,8 @@ private:
     std::vector<Model> subStages;
     std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, dd, pot, eqr, eqc;
     std::vector<int> piv, blk, bsz;
+    std::vector<double> vpp, vJ, curv;                              // predictor history, linearisation point, 1/V curvature scale of each port
+    bool curOk = false;
     std::vector<double> vprev, vsave, vcrit, Jlu, sdc;
     std::vector<double> invd;                                              // 1 / diag(U) of Jlu (luSolve multiplies instead of dividing)
     std::vector<int> jpiv;
@@ -852,8 +879,8 @@ private:
                     } else {
                         double de1_pk = l1p / kp - (vpk * vpk * vgk / (sv * sv * sv)) * sig;
                         double de1_gk = (vpk / sv) * sig;
-                        double coef = (2.0 / kg1) * std::pow(e1, ex);
-                        double dcoef = (2.0 * ex / kg1) * std::pow(e1, ex - 1.0);
+                        const double coef = (2.0 / kg1) * (ex == 1.5 ? e1 * std::sqrt(e1) : std::pow(e1, ex));
+                        const double dcoef = ex * coef / e1;
                         i[k] = coef + g * vpk;
                         if (Jo) { Jo[k * nv + k] = dcoef * de1_pk + g; Jo[k * nv + k + 1] = dcoef * de1_gk; }
                     }
@@ -911,7 +938,7 @@ private:
                     if (e1 <= 1e-30) { i[k] = g * vpk; if (Jo) Jo[k * nv + k] = g; }
                     else {
                         double at = std::atan(vpk / kvb), dat = kvb / (kvb * kvb + vpk * vpk);
-                        double base = std::pow(e1, ex) / kg1, dbase = ex * std::pow(e1, ex - 1.0) / kg1;
+                        const double base = (ex == 1.5 ? e1 * std::sqrt(e1) : std::pow(e1, ex)) / kg1, dbase = ex * base / e1;
                         double de1_g2 = l1p / kp - (vg1k / vg2k) * sig, de1_g1 = sig;
                         i[k] = base * at + g * vpk;
                         if (Jo) { Jo[k * nv + k] = base * dat + g; Jo[k * nv + k + 1] = dbase * de1_g2 * at; Jo[k * nv + k + 2] = dbase * de1_g1 * at; }
@@ -919,8 +946,8 @@ private:
                 }
                 if (vg2k <= 0.0 || (vg2k / mu + vg1k) <= 1e-30) { i[k + 1] = g * vg2k; if (Jo) Jo[(k + 1) * nv + k + 1] = g; }
                 else {
-                    double u2 = vg2k / mu + vg1k, du2 = ex * std::pow(u2, ex - 1.0) / kg2;
-                    i[k + 1] = std::pow(u2, ex) / kg2 + g * vg2k;
+                    double u2 = vg2k / mu + vg1k, pu2 = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)) / kg2, du2 = ex * pu2 / u2;
+                    i[k + 1] = pu2 + g * vg2k;
                     if (Jo) { Jo[(k + 1) * nv + k + 1] = du2 / mu + g; Jo[(k + 1) * nv + k + 2] = du2; }
                 }
                 if (isg > 0.0) { double vt = ng * VT, eg = std::exp(std::min(vg1k / vt, 200.0)); i[k + 2] = isg * (eg - 1.0) + g * vg1k; if (Jo) Jo[(k + 2) * nv + k + 2] = isg * eg / vt + g; }
@@ -1229,7 +1256,7 @@ private:
             s2[i] = acc;
         }
         std::swap(s, s2);
-        for (int q = 0; q < nv; ++q) { vprev[q] = v[q]; v[q] = vn[q]; }
+        for (int q = 0; q < nv; ++q) { vpp[q] = vprev[q]; vprev[q] = v[q]; v[q] = vn[q]; }
         yOut = y;
         return true;
     }
@@ -1333,7 +1360,7 @@ private:
         return m;
     }
 
-    bool newton(const double* p, int maxiter, double tol, bool damped = false) noexcept {
+    bool newton(const double* p, int maxiter, double tol, bool damped = false, double stepTol = 0.0) noexcept {
         double prev = 1e300;
         for (int it = 1; it <= maxiter; ++it) {
             const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
@@ -1345,7 +1372,7 @@ private:
                 dv[q] = -acc; finite &= std::isfinite(acc); rmax = std::max(rmax, std::fabs(acc));
             }
             if (!finite) { ++samples; iters += it; ++fails; return false; }
-            if (needJ) refreshJ();
+            if (needJ) { refreshJ(); vJ = v; }
             luSolve(dv.data());
             for (int q = 0; q < nv; ++q) vn[q] = v[q] + dv[q];
             bool clamped = limit(vn.data(), v.data());
@@ -1362,7 +1389,15 @@ private:
             double dmax = 0; bool fin2 = true;
             for (int q = 0; q < nv; ++q) { fin2 &= std::isfinite(vn[q]); dmax = std::max(dmax, std::fabs(vn[q] - v[q])); }
             if (!fin2) { ++samples; iters += it; ++fails; return false; }
-            std::swap(v, vn);
+            std::swap(v, vn);                                                 // v = new point, vn = point of this evaluation
+            if (stepTol > 0.0 && !clamped && luValid) {
+                double e = 0.0;                                                // i(v) - i_lin(v) ~ i'' (|point - vJ| + |dv|/2) |dv| ; i''/i' = curv
+                for (int q = 0; q < nv; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
+                if (e < stepTol) {
+                    for (int q = 0; q < nv; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * nv + l] * dv[l]; cur[q] += a; }
+                    curOk = true; ++samples; iters += it; maxit = std::max<long>(maxit, it); return true;
+                }
+            }
             if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
             if (clamped || dmax > 0.25 * prev) luValid = false;
             prev = dmax;
@@ -1373,7 +1408,7 @@ private:
     bool dcNewton(const double* p) noexcept {
         vsave = v;
         if (newton(p, 200, 1e-10)) return true;
-        v = vsave; vprev = vsave; luValid = false;
+        v = vsave; vprev = vsave; vpp = vsave; luValid = false;
         return newton(p, 200, 1e-10, true);
     }
 
@@ -1405,7 +1440,7 @@ private:
             double im = 0; for (size_t j = 0; j < d.wpos.size(); ++j) im += d.wratio[j] * xdc[d.wpos[j]];
             d.p[2] = d.p[1] * im;
         }
-        vdc = v; vprev = v;
+        vdc = v; vprev = v; vpp = v;
         rebuild(2 * fs); luValid = false; fails = 0; samples = 0; iters = 0; maxit = 0;
         for (int a = 0; a < ns; ++a) { double acc = 0; for (int i = 0; i < M; ++i) acc += Qm[a * M + i] * xdc[i]; s[a] = K * acc; }
         sdc = s; devdc = dev;

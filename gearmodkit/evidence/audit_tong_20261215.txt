@@ -1,0 +1,77 @@
+# Auditor tong 2026-12-15, HEAD 18f72fb (kit 0.16.14) -> 0.16.15
+# cmd: python3 -I evidence/audit_tong_matrix_20261215.py   (tren 0.16.14; null -20 = so trong cau khong nhat quan, gate dung du sau bu pha; o <...> dat ngoai block cuoi: dat trong block thi FAIL dung)
+rc=0 [baseline (PASS)] => PASS || -
+rc=1 [evidence=hello] => FAIL (9) || release     FAIL verify_cpp_TS500.txt missing latest netlist sha256 (0cf0dfe4)
+rc=1 [4b => FAIL broken] => FAIL (1) || bằng chứng  tests/audit4b_TS500_mode1_r11_classA.txt  => FAIL broken
+rc=1 [4b FAIL + agent tu hash ACCEPT (rc2)] => FAIL (1) (1 ACCEPT chờ người duyệt) || bằng chứng  tests/audit4b_TS500_mode1_r11_classA.txt  => FAIL broken
+rc=1 [compile FAIL] => FAIL (1) || release     FAIL verify_cpp_TS500.txt holds 1 failing verdict line(s) (e.g. 'compile     : FAIL (x)'); fix it or write `ACCEPT verify_cpp_TS500.txt sh
+rc=1 [ngspice NOT RUN] => FAIL (3) || release     FAIL verify_cpp_TS500.txt oracle ngspice gain diff invalid or > 0.1 dB ('oracle ngspice: NOT RUN')
+rc=1 [sha netlist cu verify] => FAIL (2) || bằng chứng  FAIL tests/verify_cpp_TS500.txt made on netlist deadbeef, not in the ledger
+rc=1 [no lib:] => FAIL (5) || release     FAIL no lib: in Gate (a release requires spice/models.lib in Gate)
+rc=1 [no dsp_src:] => FAIL (1) || release     FAIL no dsp_src: in Gate (a release stamps the DSP source files its evidence was made on: `- dsp_src: source/*`)
+rc=1 [UNVERIFIED model xoa khoi DECISIONS] => FAIL (1) || release     FAIL UNVERIFIED model(s) on Gate board missing from DECISIONS.md: Z2V4
+rc=1 [DSP source doi 1 hang (khong chay lai)] => FAIL (4) || release     FAIL STALE verify_cpp_TS500.txt: dsp source changed since evidence (source/CubicAdaa.h 1814a790->15ae670f)
+rc=1 [netlist doi tri so R1] => FAIL (4) || netlist     TS500 r4 T2 ratio netlist/TS500.net 8eb1b183  FAIL file changed after lock (or not locked): gmk.py lock
+rc=1 [header const doi] => FAIL (5) || check_sync  source/ModelData.h@MAIN: FAIL 59 constants checked, 0 shadow, 1 mismatch
+rc=1 [CPU 60%] => FAIL (1) || release     FAIL cpu_TS500_0_1_6.txt CPU 60.0% CPU invalid or exceeds 25% ceiling
+rc=1 [negctrl khong FAIL] => FAIL (1) || release     FAIL negctrl_4b_TS500.txt: a negative control must show the gate FAILing (`=> SỬA` / `FAIL ...`); this file has none
+rc=1 [anchor targets doi] => FAIL (2) || release     FAIL STALE anchor_main_r5.txt: targets file targets.tsv changed (c9ad27b5->60d7e62c)
+rc=1 [4b chi 1 muc] => FAIL (1) || release     FAIL audit4b: only 1 level block(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)
+rc=0 [4b so Null sua thanh -20 giu BO QUA] => PASS || -
+rc=1 [4b H3 lech 30 dB giu BO QUA] => FAIL (1) || release     FAIL audit4b_TS500_mode1_r11_classA.txt numeric H3 diff 25.00 dB > 6.0 dB (floor -67.0 dBc)
+rc=1 [tool kit bi sua] => FAIL (1) || kit         0.16.14 FAIL changed: tools/gmk/ear.py
+rc=0 [o <...> chua dien] => PASS || -
+rc=1 [search_log xoa] => FAIL (1) || search_log  0 row(s): FAIL sources/search_log.tsv missing
+rc=1 [bridge: thieu os-pick] => FAIL (1) || bridge      FAIL bridge product without evidence/os_pick*.txt holding `=> os-pick: use --os N` (run `gmk.py os-pick`)
+rc=1 [bridge: kOs 2 < 8] => FAIL (1) || bridge      FAIL product kOs 2 < os-pick result 8
+rc=0 [bridge: os_pick CUA MACH KHAC/cu (khong sha)] => PASS || -
+rc=0 [bridge: audit4b 5k noi dung SUA, khong trich] => PASS || -
+
+# 0.16.15, cac don da lot
+rc=0 [baseline (PASS)] => PASS || -
+rc=1 [bridge: thieu os-pick] => FAIL (1) || bridge      FAIL bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`) | audit-4b
+rc=1 [bridge: kOs 2 < 8] => FAIL (1) || bridge      FAIL bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`) | audit-4b
+rc=1 [bridge: os_pick CUA MACH KHAC/cu (khong sha)] => FAIL (1) || bridge      FAIL bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`) | audit-4b
+rc=1 [bridge: audit4b 5k noi dung SUA, khong trich] => FAIL (1) || bridge      FAIL bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`) | audit-4b
+
+# CPU % mot nhan, stereo (Xeon 2.3 GHz, g++ -O3, evidence/bridge_cpu_rates_20261215.cpp voi -I <dsp>/source): f2/t1 = 0.16.14, f5/t5 = 0.16.15; f = bridge_cpu_fuzz, t = bridge_cpu_tube
+f2
+host 48000 amp 0.05: 30.7 % core | it/solve 2.00 max 3 fails 0 nv 4 ns
+host 48000 amp 1.00: 37.9 % core | it/solve 3.05 max 5 fails 0 nv 4 ns
+host 96000 amp 0.05: 63.7 % core | it/solve 2.00 max 3 fails 0 nv 4 ns
+host 96000 amp 1.00: 75.6 % core | it/solve 2.71 max 4 fails 0 nv 4 ns
+host 192000 amp 0.05: 145.7 % core | it/solve 2.00 max 3 fails 0 nv 4 
+host 192000 amp 1.00: 133.8 % core | it/solve 2.20 max 4 fails 0 nv 4 
+f5
+host 48000 amp 0.05: 21.6 % core | it/solve 1.00 max 1 fails 0 nv 4 ns
+host 48000 amp 1.00: 24.4 % core | it/solve 1.04 max 2 fails 0 nv 4 ns
+host 96000 amp 0.05: 18.6 % core | it/solve 1.00 max 2 fails 0 nv 4 ns
+host 96000 amp 1.00: 20.6 % core | it/solve 1.04 max 2 fails 0 nv 4 ns
+host 192000 amp 0.05: 22.0 % core | it/solve 1.00 max 2 fails 0 nv 4 n
+host 192000 amp 1.00: 21.5 % core | it/solve 1.03 max 3 fails 0 nv 4 n
+t1
+host 48000 amp 0.05: 34.3 % core | it/solve 2.23 max 3 fails 0 nv 2 ns
+host 48000 amp 1.00: 40.0 % core | it/solve 2.99 max 3 fails 0 nv 2 ns
+host 96000 amp 0.05: 51.7 % core | it/solve 2.00 max 3 fails 0 nv 2 ns
+host 96000 amp 1.00: 68.5 % core | it/solve 2.93 max 3 fails 0 nv 2 ns
+host 192000 amp 0.05: 106.8 % core | it/solve 2.00 max 3 fails 0 nv 2 
+host 192000 amp 1.00: 128.6 % core | it/solve 2.71 max 3 fails 0 nv 2 
+t5
+host 48000 amp 0.05: 11.4 % core | it/solve 1.00 max 2 fails 0 nv 2 ns
+host 48000 amp 1.00: 17.3 % core | it/solve 1.90 max 2 fails 0 nv 2 ns
+host 96000 amp 0.05: 11.9 % core | it/solve 1.00 max 2 fails 0 nv 2 ns
+host 96000 amp 1.00: 19.4 % core | it/solve 1.90 max 2 fails 0 nv 2 ns
+host 192000 amp 0.05: 12.9 % core | it/solve 1.00 max 2 fails 0 nv 2 n
+host 192000 amp 1.00: 14.0 % core | it/solve 1.32 max 2 fails 0 nv 2 n
+block 64 = 1333 us budget | worst normal 597 us | worst on switch block 586 us | peak 1.399 max step 0.006
+Total Test time (real) =   3.83 sec
+Build/CTest complete: /tmp/staff/f5/build/plugin/VDLComp_artefacts. DAW/pluginval NOT RUN.
+rc=0
+Completed tests in pluginval / Fuzz parameters
+SUCCESS
+
+[exited with code 0]
+
+# dk verify-cpp fixtures/ts500_r2 -10 dBu: 0.16.14 newton 130.98/200 alias@15k +3.9 dBc ; 0.16.15 newton 6.56/200 alias@15k -52.9 dBc; null -176 dB ca hai
+# pluginval strictness 10, VST3 tu evidence/bridge_cpu_fuzz (Linux): SUCCESS
+# selftest 0.16.15: selftest PASS rc=0 

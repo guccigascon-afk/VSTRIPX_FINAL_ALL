@@ -349,23 +349,37 @@ def _release_stages(root, dec):
     res = evaluate_stages(root, dec)
     return [f'stage {k} FAIL: {"; ".join(map(str, v.get("issues") or ["not passed"]))[:200]}' for k, v in res['stages'].items() if not v.get('pass')]
 
-def _bridge_gate(root):
+def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
-    (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product."""
+    (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product.
+    0.16.15: a file counts only if it was made on the locked netlist (and, for audit-4b, on the DSP source that ships) and holds no failing verdict:
+    before, an os-pick of another circuit or a 5 kHz audit ending in `=> SỬA` satisfied this gate."""
     import glob
-    cm = [f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True) if 'GMK_DK_BRIDGE' in open(f, encoding='utf8', errors='replace').read(400)]
+    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
+    cm = [f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True) if 'GMK_DK_BRIDGE' in rd(f)[:400]]
     if not cm: return 0, []
-    m = re.search(r'kOs\s*=\s*(\d+)', open(cm[0], encoding='utf8', errors='replace').read()); k_os = int(m.group(1)) if m else 0
-    bad = []; ev = os.path.join(root, 'evidence')
-    picks = sorted(glob.glob(os.path.join(ev, 'os_pick*.txt')))
-    use = [int(x) for f in picks for x in re.findall(r'=> os-pick: use --os (\d+)', open(f, encoding='utf8', errors='replace').read())]
-    if not use: bad.append('bridge product without evidence/os_pick*.txt holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
+    m = re.search(r'kOs\s*=\s*(\d+)', rd(cm[0])); k_os = int(m.group(1)) if m else 0
+    bad = []; ev = os.path.join(root, 'evidence'); skipped = []
+    def on_net(f, body):
+        m_ = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})', body)
+        if m_ and net_sha and m_.group(1) == net_sha[:8]: return True
+        skipped.append(f'{os.path.basename(f)} (netlist {m_.group(1) if m_ else "not stated"}, locked {net_sha})'); return False
+    use = []
+    for f in sorted(glob.glob(os.path.join(ev, 'os_pick*.txt'))):
+        body = rd(f); hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]
+        if hits and on_net(f, body): use += hits
+    if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
     elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
     fq = set()
-    for f in glob.glob(os.path.join(ev, '**', 'audit4b*.txt'), recursive=True):
-        if os.sep + 'superseded' + os.sep in f: continue
-        fq |= set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', open(f, encoding='utf8', errors='replace').read()))
+    for f in sorted(glob.glob(os.path.join(root, '**', 'audit4b*.txt'), recursive=True)):
+        if 'superseded' in os.path.relpath(f, root).split(os.sep): continue
+        body = rd(f); fr = set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', body))
+        if not fr or not on_net(f, body): continue
+        if cur_dsp is not None and parse_dsp_stamp(body) != cur_dsp: skipped.append(f'{os.path.basename(f)} (STALE dsp source)'); continue
+        if release_verdict_bad(f, ledger) or _validate_audit4b(body, os.path.basename(f)): skipped.append(f'{os.path.basename(f)} (failing verdict)'); continue
+        fq |= fr
     if len(fq) < 2: bad.append(f'audit-4b evidence covers {len(fq)} test frequency (need >= 2, e.g. --f 1000 and --f 5000)')
+    if bad and skipped: bad.append('not counted: ' + '; '.join(skipped[:4]))
     return 1, bad
 
 def cmd_check(a):
@@ -647,8 +661,8 @@ def cmd_check(a):
                 line('release', f'FAIL missing passing anchor evidence for Gate targets: {" ".join(uncovered)}', False)
         else:   # 0.16.4: not a FAIL (Gate `targets:` stays optional), but never silent: no external hardware number gates this release
             out.append(f'{"anchor":11s} UNANCHORED: Gate has no `targets:`; no published/own hardware measurement is checked by this release (see `gmk.py anchor`, kit/templates/targets.tsv)')
-    n_b, b_b = _bridge_gate(root)
-    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(b_b)[:300], not b_b)
+    n_b, b_b = _bridge_gate(root, rows[-1]['sha'] if rows else None, cur_dsp if rel_gate and not dsp_errs else None, text) if rel_gate else (0, [])
+    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(b_b)[:500], not b_b)
     lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
     n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
     if rel_gate or (n_ and os.path.isfile(lp)):

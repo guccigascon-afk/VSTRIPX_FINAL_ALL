@@ -350,6 +350,7 @@ def dk_nl(a):
         out += [f'{lv:g},{od:.3f},{g:.3f},' + ','.join(f'{x_:.2f}' for x_ in h) + (f',{thd_pct(h):.5f}' if at else '') for lv, od, g, h, _, _ in rows]
         bad = [f'{r[0]:g}' for r in rows if not r[4]]
         if bad: out.insert(len(S['head']) + 1, f'# WARN not settled at {", ".join(bad)} dBu (last two windows differ > 0.3 dB): raise --per')
+        if model.grid_warn(): out.insert(len(S['head']) + 1, '# ' + model.grid_warn())
         txt = '\n'.join(out) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w').write(txt)
         print(txt, end='')
@@ -597,7 +598,8 @@ def dk_bridge(net, opt):
 // re-run `gmk.py dk bridge`. Circuit units: 1.0 float = 1 V at the --in / --out nodes (calibrate with Drive/Output).
 // Controls: the circuit's pots are the gear controls (setPot, positions of the emitted config by default).
 // ModelTargets (threshold/ratio/attack/release/knee) are NOT used by a circuit model.
-// Oversampling: the runtime calls processFrame at 2x; this adapter solves the circuit at {os_f}x the host rate (--os).
+// Oversampling: the runtime calls processFrame at 2x; this adapter solves the circuit at {os_f}x a 44.1/48 kHz host (--os), and halves the
+// factor per octave of host rate (88.2/96 kHz: half, 176.4/192 kHz: a quarter, never below 2x): same solve rate, same alias, same CPU. Latency is constant.
 // Metering: grDb() = small-signal gain at 1 kHz (linearised at the operating point of the last prepare/reset) minus the
 // RMS output/input ratio, >= 0: level-dependent gain loss only, not insertion loss or EQ of the circuit.
 #include <algorithm>
@@ -617,11 +619,14 @@ struct ModelTargets {{
 inline float safe(float x, float lo, float hi, float fallback) noexcept {{
     return std::isfinite(x) ? std::clamp(x, lo, hi) : fallback;
 }}
+constexpr int latencyOf(int s) noexcept {{ return s == 1 ? 0 : (s == 2 ? 14 : 20); }}      // 2x samples
 struct CompModel {{
     static constexpr int kOs = {os_f};
-    static constexpr int kSub = kOs / 2;                       // circuit solves per processFrame
+    static constexpr int kSub = kOs / 2;                       // circuit solves per processFrame at 44.1/48 kHz
+    static int subAt(double osRate) noexcept {{ int s = kSub; for (double r = 1.1 * 96000.0; s > 1 && osRate > r; r *= 2.0) s /= 2; return s; }}
+    int sub = kSub;
     // halfband pair delay 13 lower-rate samples + 2 pad samples per chain: even integer at 2x
-    static constexpr int kLatencyOs = kSub == 1 ? 0 : (kSub == 2 ? 14 : 20);
+    static constexpr int kLatencyOs = latencyOf(kSub);
     static constexpr double kGrRefHz = 1000.0;
     double rate = 96000.0, inEnv = 0.0, outEnv = 0.0, envCoeff = 0.0, lastGrDb = 0.0, restGainDb = 0.0;
     bool restGainOk = false;
@@ -635,7 +640,10 @@ struct CompModel {{
         vdl::Up2<2 * vdl::kBM + 2, vdl::kBM> up1{{vdl::kBE}}, up2{{vdl::kBE}};
         vdl::Down2<2 * vdl::kBM + 2, vdl::kBM> down1{{vdl::kBE}}, down2{{vdl::kBE}};
         float pad[2] = {{0.0f, 0.0f}}; int pp = 0;
+        float hold[kLatencyOs + 1] = {{}}; int hp = 0;             // keeps the reported latency when the host rate needs fewer stages
+        float delayN(float v, int n) noexcept {{ if (n <= 0) return v; const float o = hold[hp]; hold[hp] = v; if (++hp >= n) hp = 0; return o; }}
         void reset() noexcept {{
+            std::fill(std::begin(hold), std::end(hold), 0.0f); hp = 0;
             up1.reset(); up2.reset(); down1.reset(); down2.reset();
             pad[0] = pad[1] = 0.0f; pp = 0;
         }}
@@ -643,7 +651,7 @@ struct CompModel {{
     }};
     std::array<Stage, 2> st_;
     void prepare(double osRate) noexcept {{
-        rate = osRate;
+        rate = osRate; sub = subAt(osRate);
         inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0;
         envCoeff = 1.0 - std::exp(-1.0 / (0.010 * std::max(rate, 1.0)));
         fadeStep_ = 1.0 / (0.025 * std::max(rate, 1.0));
@@ -654,7 +662,7 @@ struct CompModel {{
         potTarget_ = pots_;
         for (auto& ch : dk_)
             for (int k = 0; k < {ns_}::nConfigs; ++k) {{
-                ch[size_t(k)].prepare(*{ns_}::configs[k], rate * kSub, {ns_}::nPotGroups ? pots_.data() : nullptr);
+                ch[size_t(k)].prepare(*{ns_}::configs[k], rate * sub, {ns_}::nPotGroups ? pots_.data() : nullptr);
                 ch[size_t(k)].prepareGainAt();
             }}
         for (auto& s : st_) s.reset();
@@ -712,9 +720,9 @@ struct CompModel {{
             const float x = input[c];
             auto& s = st_[size_t(c)];
             float u[4] = {{x, 0.0f, 0.0f, 0.0f}}, v[4] = {{}};
-            if constexpr (kSub == 2) s.up1.process(x, u[0], u[1]);
-            if constexpr (kSub == 4) {{ float a, b; s.up1.process(x, a, b); s.up2.process(a, u[0], u[1]); s.up2.process(b, u[2], u[3]); }}
-            for (int k = 0; k < kSub; ++k) {{
+            if (sub == 2) s.up1.process(x, u[0], u[1]);
+            if (sub == 4) {{ float a, b; s.up1.process(x, a, b); s.up2.process(a, u[0], u[1]); s.up2.process(b, u[2], u[3]); }}
+            for (int k = 0; k < sub; ++k) {{
                 double y = dk_[size_t(c)][size_t(cfg_)].process(double(u[k]));
                 if (fading) {{
                     const double old = dk_[size_t(c)][size_t(prevCfg_)].process(double(u[k]));
@@ -723,13 +731,14 @@ struct CompModel {{
                 v[k] = float(y);
             }}
             float y = v[0];
-            if constexpr (kSub == 2) {{ const float a = s.delay2(v[0]), b = s.delay2(v[1]); y = s.down1.process(a, b); }}
-            if constexpr (kSub == 4) {{
+            if (sub == 2) {{ const float a = s.delay2(v[0]), b = s.delay2(v[1]); y = s.down1.process(a, b); }}
+            if (sub == 4) {{
                 float d[4]; for (int k = 0; k < 4; ++k) d[k] = s.delay2(v[k]);
                 const float a = s.down2.process(d[0], d[1]);      // one filter, in stream order
                 const float b = s.down2.process(d[2], d[3]);
                 y = s.down1.process(a, b);
             }}
+            y = s.delayN(y, kLatencyOs - latencyOf(sub));
             output[c] = y;
             inSq += double(x) * x;
             outSq += double(y) * y;
@@ -760,7 +769,7 @@ private:
         if (!moving) updateRestGain();
     }}
     void updateRestGain() noexcept {{
-        const double g = dk_[0][size_t(cfg_)].gainAt(std::min(kGrRefHz, 0.25 * rate * kSub));
+        const double g = dk_[0][size_t(cfg_)].gainAt(std::min(kGrRefHz, 0.25 * rate * sub));
         restGainOk = std::isfinite(g) && g > 1e-9;
         restGainDb = restGainOk ? 20.0 * std::log10(g) : 0.0;
     }}
