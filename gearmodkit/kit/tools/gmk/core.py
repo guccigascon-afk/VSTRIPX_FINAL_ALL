@@ -318,7 +318,7 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2'):
             except (RuntimeError, subprocess.CalledProcessError): pass
     if not cc: return None, 'no C++ compiler (Windows: Visual Studio with the C++ workload; Linux: g++)', '-'
     if os.path.splitext(os.path.basename(cc))[0].lower() == 'cl':
-        fl = ['/nologo', '/O2', '/std:c++17', '/EHsc', '/utf-8', '/DNOMINMAX'] + (['/W3', '/WX'] if warn else [])
+        fl = ['/nologo', '/O2', '/std:c++17', '/EHsc', '/utf-8', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS'] + (['/W3', '/WX'] if warn else [])
         cmd = [cc, *fl, *['/I' + str(p) for p in include], src, '/Fo:' + out + '.obj', '/Fe:' + out]
     else:
         fl = ['-std=c++17', opt] + (['-Wall', '-Wextra', '-Werror'] if warn else [])
