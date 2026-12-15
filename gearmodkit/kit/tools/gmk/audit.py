@@ -232,6 +232,18 @@ def pots_not_set(net, board, sets):
     return sorted(out)
 
 
+def params_json(text):
+    """--params: JSON object, or k=v[,k=v] (0.16.11: `mode=2` used to end in a traceback). -> JSON text."""
+    import json
+    t = (text or '{}').strip()
+    try:
+        d = json.loads(t) if t.startswith('{') else {k.strip(): float(v) for k, v in (kv.split('=', 1) for kv in t.split(','))}
+        if not isinstance(d, dict): raise ValueError
+    except ValueError:
+        sys.exit(f"FAIL audit-4b: --params {text!r} is neither JSON ({{\"mode\":2}}) nor k=v (mode=2)")
+    return json.dumps(d, separators=(',', ':'))
+
+
 def cmd_audit_4b(a):
     """gmk.py audit-4b <net> --models lib --map m --in A[,B] --out C[,D] (--product <4b.wav[,...]> | --dsp <dir> [--params JSON] [--fs 48000] [--sec 1] [--vfs-in 1 --vfs-out 1])
                 [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--abx-approved] [--sum] [--band 20000] [--json]
@@ -256,6 +268,7 @@ def cmd_audit_4b(a):
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): usage_exit(cmd_audit_4b.__doc__)
+    opt['--params'] = params_json(opt['--params'])
     null_thr = float(opt['--null'])
     if null_thr > -60.0 and not abx_ok:
         sys.exit(f'FAIL audit-4b: --null {null_thr:g} > -60 dB forbidden without --abx-approved')

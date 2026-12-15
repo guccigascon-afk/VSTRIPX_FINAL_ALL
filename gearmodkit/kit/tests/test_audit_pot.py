@@ -13,6 +13,12 @@ def main():
             r = subprocess.run([sys.executable, '-I', GMK, 'audit-4b', 't.net', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--product', 'none.wav', *extra], cwd=td, capture_output=True, text=True, timeout=180)
             got = 'POT P1 not in --set' in r.stdout + r.stderr
             print(f"{'PASS' if got == want else 'FAIL'} {label}"); bad += got != want
+        for label, params, want in (('k=v params accepted', 'mode=2', False), ('bad params: message, no traceback', 'mode', True)):
+            r = subprocess.run([sys.executable, '-I', GMK, 'audit-4b', 't.net', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--set', 'P1=1', '--product', 'none.wav', '--params', params], cwd=td, capture_output=True, text=True, timeout=180)
+            o = r.stdout + r.stderr
+            got = 'is neither JSON' in o
+            ok = got == want and (not want or 'Traceback' not in o)
+            print(f"{'PASS' if ok else 'FAIL'} {label}"); bad += not ok
     return bad
 
 
