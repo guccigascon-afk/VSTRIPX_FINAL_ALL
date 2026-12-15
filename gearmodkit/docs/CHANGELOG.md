@@ -2,6 +2,14 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.19 (16/12, B4: những gì B2 vấp)
+- CPU runtime DK: dung sai bước Newton 1e-5 V (trước 1e-7; sai tệ nhất −124 dB so với 1e-9), bỏ tính dòng lưới khi lưới âm sâu, vòng Newton/LU biết trước cỡ ma trận. Plugin AB763 (2 đèn, 3 núm, stereo 48k): 35,3 → 22,6 % một nhân.
+- `dk bridge`: `--vfs-in/--vfs-out` (V ứng 1.0 FS; `audit-4b`, `os-pick` tự đọc lại), `--names "P1=Volume"`, pot đuôi A/C có hành trình log/antilog ở núm host (giá trị tham số không đổi).
+- `dsp/run.py check`: ngưỡng so lặp lại theo đỉnh tín hiệu (trước 1e-6 tuyệt đối, ngõ ra 19 V báo FAIL giả), in lý do khi FAIL.
+- `os-pick --dsp dsp`: đo CPU stereo của plugin ở 48/96/192k, ghi `evidence/cpu_product.txt` kèm dấu DSP.
+- Gate product từ bridge đòi thêm CPU stereo và log pluginval 10 SUCCESS (trước: bỏ qua pluginval hoặc đo một kênh mono vẫn PASS); nhận bundle `.vst3` là thư mục.
+- `stage next` chỉ lệnh kế tiếp cho S3–S5. Docs: 8 lớp nguồn ở S0, trần CPU ở S4. `sources plan` chỉ đúng lệnh `fetch`/`attach`. `import-cir`: pentode đọc đúng, số chân lạ thì FAIL, dòng bỏ qua có WARN. Thêm netlist đèn mẫu `fixtures/bridge_suite/triode_12ax7.net`.
+
 ## 0.16.18 (16/12, B3)
 - Windows: kit dùng Visual Studio trước, rồi mới clang/g++, ở mọi lệnh (`run.py check`, `audit-4b`, `os-pick`, `dk verify-cpp`). Trước: `verify-cpp` chỉ nhận g++/clang++, nên máy chỉ có Visual Studio không qua được `check --release`.
 - Project ở ổ khác với thư mục tạm (D: và C:): `dk verify-cpp` hết crash. Đường dẫn có dấu cách: `check_sync` trước đây bỏ qua im lặng việc kiểm models/map, nay kiểm.

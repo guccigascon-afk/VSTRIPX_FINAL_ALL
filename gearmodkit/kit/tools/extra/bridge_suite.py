@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bridge_suite.py — netlist -> plugin on 4 reference circuits (BJT, JFET, transformer+core, opto), the path a V Doan engineer takes.
+"""bridge_suite.py — netlist -> plugin on 5 reference circuits (BJT, JFET, transformer+core, opto, triode), the path a V Doan engineer takes.
 Per circuit: dk bridge -> dsp/run.py check -> audit-4b (product Engine vs Oracle) at several frequencies/levels -> CPU of the product Engine.
 Usage: python3 bridge_suite.py [--only name,..] [--os 8] [--keep DIR] [--null -60]   (needs g++, scipy, numpy; ngspice not needed)"""
 import os, re, shutil, subprocess, sys, tempfile, time
@@ -7,7 +7,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(os.path
 GMK = os.path.join(KIT, 'tools', 'gmk.py'); FX = os.path.join(ROOT, 'fixtures', 'bridge_suite'); BASE = os.path.join(ROOT, 'VDL_COMP_DSP_Base_1_0_4')
 # name: (in, out, --set, audit levels, audit freqs)
 SUITE = {'ce_bjt': ('IN', 'OUT', '', '-20,-6', '1000,5000'), 'jfet_cs': ('IN', 'OUT', '', '-20,-6', '1000,5000'),
-         'xfmr_amp': ('IN', 'SEC', '', '-10,6', '1000,5000'), 'opto_comp': ('IN', 'OUT', '', '-10,10', '1000,5000')}
+         'xfmr_amp': ('IN', 'SEC', '', '-10,6', '1000,5000'), 'opto_comp': ('IN', 'OUT', '', '-10,10', '1000,5000'),
+         'triode_12ax7': ('IN', 'OUT', 'P1=0.5', '-20,0', '1000,5000')}
 CPU = r'''#include "DspCore.h"
 #include <chrono>
 #include <cstdio>

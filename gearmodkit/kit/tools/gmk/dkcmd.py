@@ -319,7 +319,7 @@ def dk_nl(a):
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--test-freqs': '50,1000,15000'}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000'}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1: usage_exit(dk_nl.__doc__)
@@ -520,7 +520,16 @@ def dk_emit(net, opt):
 
 
 
-def bridge_controls(src_dir, ns_):
+def _pot_skew(net, board, group):
+    """Host knob travel from the pot's taper letter (10kA log: 15 % of the track at half travel; C reverse log: 85 %). The parameter stays the track position."""
+    for (b, r), (t, v, _p) in audit_netlist.read(net)[0].items():
+        if board and b not in (board, None) or t not in ('POT', 'RHEOSTAT') or not (r == group or r[:-1] == group): continue
+        k = str(v).split('@')[0].strip().upper()[-1:]
+        return math.log(0.5) / math.log(0.15) if k == 'A' else math.log(0.5) / math.log(0.85) if k == 'C' else 1.0
+    return 1.0
+
+
+def bridge_controls(src_dir, ns_, net=None, board=None, names=''):
     """Params.h + Block.h of a bridge product: Drive/Output/Mix + one control per circuit pot + switch configuration.
     (Before 0.16.13 the compressor-demo controls stayed and no pot of the circuit could be moved.)"""
     h = open(os.path.join(src_dir, f'{ns_}_dk.h'), encoding='utf8').read()
@@ -528,9 +537,11 @@ def bridge_controls(src_dir, ns_):
     groups, cfgs = q('potGroups'), q('configNames')
     pot0 = re.findall(r'\{([0-9.eE+, -]*)\}\};\n', h)          # last initialiser of each gmkdk::Config = pot0
     defs = [float(x) for x in pot0[0].split(',') if x.strip()] if pot0 else []
-    ctl = [('drive', 'Drive dB', -24, 24, 0, 0.1), ('output', 'Output dB', -48, 24, 0, 0.1), ('mix', 'Mix', 0, 1, 1, 0.001)]
-    ctl += [('pot_' + re.sub(r'\W', '_', g), g, 0, 1, defs[i] if i < len(defs) else 0.5, 0.001) for i, g in enumerate(groups)]
-    if len(cfgs) > 1: ctl.append(('config', 'Switch ' + '/'.join(cfgs), 0, len(cfgs) - 1, 0, 1))
+    nm = dict(kv.split('=', 1) for kv in names.split(',') if '=' in kv)
+    if set(nm) - set(groups): sys.exit(f'FAIL dk bridge --names: no pot {", ".join(sorted(set(nm) - set(groups)))} (pots: {", ".join(groups) or "-"})')
+    ctl = [('drive', 'Drive dB', -24, 24, 0, 0.1, 1.0), ('output', 'Output dB', -48, 24, 0, 0.1, 1.0), ('mix', 'Mix', 0, 1, 1, 0.001, 1.0)]
+    ctl += [('pot_' + re.sub(r'\W', '_', g), nm.get(g, g), 0, 1, defs[i] if i < len(defs) else 0.5, 0.001, _pot_skew(net, board, g) if net else 1.0) for i, g in enumerate(groups)]
+    if len(cfgs) > 1: ctl.append(('config', 'Switch ' + '/'.join(cfgs), 0, len(cfgs) - 1, 0, 1, 1.0))
     arr = lambda k: ','.join(f'{float(c[k]):.6g}' + ('f' if float(c[k]) != int(float(c[k])) else '') for c in ctl)
     cstr = lambda k: ','.join('"' + c[k].replace('\\', '').replace('"', '') + '"' for c in ctl)
     base_h = open(os.path.join(src_dir, 'Params.h'), encoding='utf8').read()
@@ -544,6 +555,7 @@ inline constexpr int kParamCount={len(ctl)};
 inline constexpr const char* kId[]={{{cstr(0)}}};
 inline constexpr const char* kName[]={{{cstr(1)}}};
 inline constexpr float kMin[]={{{arr(2)}}},kMax[]={{{arr(3)}}},kDefault[]={{{arr(4)}}},kStep[]={{{arr(5)}}};
+inline constexpr float kSkew[]={{{arr(6)}}};   // host knob travel (pot taper A/C in the netlist); the parameter value is the track position, as in --set
 
 """ + tail
     sets = ''.join(f't.model.pot[{i}]=p[{3 + i}];' for i in range(len(groups)))
@@ -590,12 +602,14 @@ def dk_bridge(net, opt):
     cfgs_str = opt.get('--config') or ('MAIN=' + (opt.get('--set') or ''))
     o_emit = dict(opt); o_emit['--outdir'] = src_dir; o_emit['--name'] = ns_; o_emit['--config'] = cfgs_str
     dk_emit(net, o_emit)
-    bridge_controls(src_dir, ns_)
+    bridge_controls(src_dir, ns_, net, opt.get('--board'), opt.get('--names') or '')
+    vin_, vout_ = float(opt.get('--vfs-in') or 1), float(opt.get('--vfs-out') or 1)
+    if not (vin_ > 0 and vout_ > 0): sys.exit('FAIL dk bridge --vfs-in/--vfs-out must be > 0 volts')
     comp_h = os.path.join(src_dir, 'CompModel.h')
     open(comp_h, 'w', encoding='utf8').write(f"""#pragma once
 #define GMK_DK_BRIDGE 1
 // GENERATED by gmk {VERSION} dk bridge: VDL_COMP_DSP_Base adapter for the Gear Mod Kit DK model {ns_}_dk.h. Do not edit;
-// re-run `gmk.py dk bridge`. Circuit units: 1.0 float = 1 V at the --in / --out nodes (calibrate with Drive/Output).
+// re-run `gmk.py dk bridge`. Circuit units: 1.0 float = {vin_:g} V at --in and {vout_:g} V at --out (--vfs-in / --vfs-out).
 // Controls: the circuit's pots are the gear controls (setPot, positions of the emitted config by default).
 // ModelTargets (threshold/ratio/attack/release/knee) are NOT used by a circuit model.
 // Oversampling: the runtime calls processFrame at 2x; this adapter solves the circuit at {os_f}x a 44.1/48 kHz host (--os), and halves the
@@ -621,6 +635,7 @@ inline float safe(float x, float lo, float hi, float fallback) noexcept {{
 }}
 constexpr int latencyOf(int s) noexcept {{ return s == 1 ? 0 : (s == 2 ? 14 : 20); }}      // 2x samples
 struct CompModel {{
+    static constexpr double kVfsIn = {vin_!r}, kVfsOut = {vout_!r};   // volts at 1.0 full scale
     static constexpr int kOs = {os_f};
     static constexpr int kSub = kOs / 2;                       // circuit solves per processFrame at 44.1/48 kHz
     static int subAt(double osRate) noexcept {{ int s = kSub; for (double r = 1.1 * 96000.0; s > 1 && osRate > r; r *= 2.0) s /= 2; return s; }}
@@ -723,12 +738,13 @@ struct CompModel {{
             if (sub == 2) s.up1.process(x, u[0], u[1]);
             if (sub == 4) {{ float a, b; s.up1.process(x, a, b); s.up2.process(a, u[0], u[1]); s.up2.process(b, u[2], u[3]); }}
             for (int k = 0; k < sub; ++k) {{
-                double y = dk_[size_t(c)][size_t(cfg_)].process(double(u[k]));
+                const double uv = double(u[k]) * kVfsIn;
+                double y = dk_[size_t(c)][size_t(cfg_)].process(uv);
                 if (fading) {{
-                    const double old = dk_[size_t(c)][size_t(prevCfg_)].process(double(u[k]));
+                    const double old = dk_[size_t(c)][size_t(prevCfg_)].process(uv);
                     y = old + fade_ * (y - old);
                 }}
-                v[k] = float(y);
+                v[k] = float(y / kVfsOut);
             }}
             float y = v[0];
             if (sub == 2) {{ const float a = s.delay2(v[0]), b = s.delay2(v[1]); y = s.down1.process(a, b); }}
@@ -769,7 +785,7 @@ private:
         if (!moving) updateRestGain();
     }}
     void updateRestGain() noexcept {{
-        const double g = dk_[0][size_t(cfg_)].gainAt(std::min(kGrRefHz, 0.25 * rate * sub));
+        const double g = dk_[0][size_t(cfg_)].gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
         restGainOk = std::isfinite(g) && g > 1e-9;
         restGainDb = restGainOk ? 20.0 * std::log10(g) : 0.0;
     }}

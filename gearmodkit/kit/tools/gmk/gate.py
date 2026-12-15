@@ -379,6 +379,12 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
         if release_verdict_bad(f, ledger) or _validate_audit4b(body, os.path.basename(f)): skipped.append(f'{os.path.basename(f)} (failing verdict)'); continue
         fq |= fr
     if len(fq) < 2: bad.append(f'audit-4b evidence covers {len(fq)} test frequency (need >= 2, e.g. --f 1000 and --f 5000)')
+    # 0.16.19: plugin facts of a product that a circuit engineer builds without reading C++: whole product in stereo (verify-cpp measures one mono core), and pluginval
+    cpu = [f for f in glob.glob(os.path.join(root, '**', 'cpu*.txt'), recursive=True) if 'superseded' not in os.path.relpath(f, root).split(os.sep)]
+    if not any('stereo' in rd(f).lower() and (cur_dsp is None or parse_dsp_stamp(rd(f)) == cur_dsp) for f in cpu):
+        bad.append('no stereo CPU of the current product (run `gmk.py os-pick ... --dsp dsp`: writes evidence/cpu_product.txt)')
+    pv = [f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True) if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
+    if not any(not _validate_pluginval(rd(f), '') for f in pv): bad.append('no pluginval strictness 10 SUCCESS log (evidence/pluginval*.txt)')
     if bad and skipped: bad.append('not counted: ' + '; '.join(skipped[:4]))
     return 1, bad
 
@@ -553,7 +559,7 @@ def cmd_check(a):
     for tok in re.findall(r'[\w./\\-]+\.(?:' + ART + r')\b', re.sub(r'<[^>]*>', '', blk)):
         if tok in seen or tok.endswith('.net'): continue
         seen.add(tok); f = os.path.join(root, tok)
-        if not os.path.isfile(f): line('bằng chứng', f'FAIL {tok} cited in the last block, file missing', False); continue
+        if not os.path.isfile(f) and not (tok.lower().endswith('.vst3') and os.path.isdir(f)): line('bằng chứng', f'FAIL {tok} cited in the last block, file missing', False); continue
         if f.lower().endswith(('.wav', '.png', '.aif', '.aiff', '.flac', '.vst3', '.zip')): out.append(f'{"bằng chứng":11s} {tok}'); continue
         lines = open(f, encoding='utf8', errors='replace').read().splitlines()
         latest_sha = rows[-1]['sha'] if rows else None
@@ -662,7 +668,7 @@ def cmd_check(a):
         else:   # 0.16.4: not a FAIL (Gate `targets:` stays optional), but never silent: no external hardware number gates this release
             out.append(f'{"anchor":11s} UNANCHORED: Gate has no `targets:`; no published/own hardware measurement is checked by this release (see `gmk.py anchor`, kit/templates/targets.tsv)')
     n_b, b_b = _bridge_gate(root, rows[-1]['sha'] if rows else None, cur_dsp if rel_gate and not dsp_errs else None, text) if rel_gate else (0, [])
-    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(b_b)[:500], not b_b)
+    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(b_b)[:900], not b_b)
     lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
     n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
     if rel_gate or (n_ and os.path.isfile(lp)):

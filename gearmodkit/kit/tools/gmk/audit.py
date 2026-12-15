@@ -221,6 +221,12 @@ def dk_circuit_mismatch(dsp_dir, opt):
 
 ORACLE_OS = 8                               # audit-4b reference: DK at 8x fs (8x vs 16x differs <= -99 dB on a clipping BJT stage)
 
+def bridge_vfs(dsp_dir):
+    """(V/FS in, V/FS out) written by `dk bridge --vfs-in/--vfs-out` into source/CompModel.h; (1, 1) for any other product."""
+    p = os.path.join(dsp_dir, 'source', 'CompModel.h')
+    m = re.search(r'kVfsIn = ([-+0-9.e]+), kVfsOut = ([-+0-9.e]+)', open(p, encoding='utf8', errors='replace').read()) if os.path.isfile(p) else None
+    return (float(m.group(1)), float(m.group(2))) if m else (1.0, 1.0)
+
 def pots_not_set(net, board, sets):
     """-> refs of user pots (type POT; trimmers are factory settings) with no position in --set."""
     from fnmatch import fnmatchcase
@@ -264,10 +270,12 @@ def cmd_audit_4b(a):
     a = [x for x in a if x not in ('--abx-approved', '--sum', '--json')]
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '',
            '--in': None, '--out': None, '--product': None, '--f': '1000', '--level': '0', '--levels': None, '--null': '-60',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': '1', '--vfs-out': '1', '--band': '20000'}
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': None, '--vfs-out': None, '--band': '20000'}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): usage_exit(cmd_audit_4b.__doc__)
+    vb_ = bridge_vfs(opt['--dsp']) if opt['--dsp'] else (1.0, 1.0)      # 0.16.19: a bridge product states its own volts per full scale
+    for k_, v_ in (('--vfs-in', vb_[0]), ('--vfs-out', vb_[1])): opt[k_] = opt[k_] if opt[k_] is not None else repr(v_)
     opt['--params'] = params_json(opt['--params'])
     null_thr = float(opt['--null'])
     if null_thr > -60.0 and not abx_ok:

@@ -11,6 +11,7 @@
    - `Sound brief`: `Ấm nhẹ bậc 2 ở dải thấp, nén mượt ở +4 dBu trở lên, giữ độ mở high-end > 15 kHz, bypass không đổi mức, không bệt transient trống.`
 3. Chọn donor có schematic; mỗi tài liệu sơ cấp: `gmk.py sources add <id> <file> --page <N> --note "<mô tả>" --root <Project>`.
 4. `gmk.py sources check --root <Project>`. (Nếu beta test có `CASE_STUDY.md`, ghi ngắn mục `## 0` & `## S0` khi xong bước.)
+   `check --release` đòi `sources/search_log.tsv` đủ 8 lớp: repo, project, designer-forum, build-thread, bench, patent, datasheet, web. Làm ngay từ S0: `gmk.py sources plan --root <Project>` in lệnh cho từng lớp (`sources grep` cho repo, `sources fetch`/`attach` cho trang web, `sources log` cho project). Lớp không có gì thì ghi `NOT_FOUND` kèm trang đã mở.
 5. Strip (nhiều gear): ghi kiến trúc ghép, mỗi chỗ lai = SAI LỆCH ĐÃ BIẾT vào `DECISIONS.md`. Trước khi ghi "không có dữ liệu": `unzip -l` mọi zip trong repo và `donors/`, ghi số file đã mở.
 
 ## Ra

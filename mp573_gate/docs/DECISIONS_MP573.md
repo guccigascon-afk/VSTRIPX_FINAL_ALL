@@ -173,3 +173,4 @@
 - 2026-12-15 · Kit 0.16.15: runtime DK dừng Newton theo ước lượng sai số (`GMK_DK_STEP_TOL` 1e-7 V). MP573 bằng chứng chạy lại: 4b 1 kHz −122,7/−122,4/−122,3 dB, 15 kHz −93,0 dB (trùng bản trước), verify-cpp PASS; CPU +12/+20 dB giảm 14–24 % (`reports/cpu_LINE30_linux.txt`).
 - 2026-12-16 · Kit 0.16.16: runtime thêm dòng lưới triode (MP573 không có đèn); bằng chứng chạy lại, số trùng bản 15/12.
 - 2026-12-16 · Kit 0.16.17: runtime thêm bước cứu Newton (chỉ chạy khi không hội tụ); bằng chứng chạy lại.
+- 2026-12-16 · Kit 0.16.19: dung sai bước Newton 1e-5 V; bằng chứng chạy lại, null 4b không đổi, 15 kHz +10 dBu CPU 23 → 12 %.

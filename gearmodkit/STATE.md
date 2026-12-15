@@ -1,4 +1,4 @@
-# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.18) — đọc mục này trước
+# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.19) — đọc mục này trước
 **Auditor tổng 15/12 (chạy lại mọi lệnh trên bản sao sạch, HEAD 18f72fb):** selftest 0.16.14 rc 0; TS500 `check --release` PASS; MP573 ACCEPT_PENDING (2 dòng cần người ký); 25 đòn vào gate: 2 đòn lọt, cả hai ở gate bridge. Lỗi tìm được và trạng thái:
 | Mức | Lỗi | Trạng thái |
 |---|---|---|
@@ -16,13 +16,13 @@ Việc mở: xem PLAN ngay dưới.
 **1.0 =** nhân viên không biết C++, chỉ cầm gói slim, đi từ netlist tới VST3 chạy trên Windows, `check --release` PASS không ACCEPT, và Thang nghe thấy được.
 Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác ghi 1 dòng vào "Để sau 1.0". Selftest đầy đủ chạy một lần cho mỗi gói sửa; giữa chừng chỉ chạy test của phần vừa sửa.
 - [x] **B1 (0.16.17: cũ FAIL 11480 mẫu, hiện tại PASS, bỏ bước cứu thì FAIL 4 mẫu) Bịt gate `verify-cpp`:** chấm cả alias và Newton. Xong khi runtime 0.16.14 trên `fixtures/ts500_r2` FAIL, runtime hiện tại PASS.
-- [ ] **B2 Tổng duyệt 1 gear, S0→S5, chỉ dùng gói slim:** kênh preamp AB763 (12AX7, circuit-codex, có bảng điện áp in để neo DC). Xong khi `check --release` PASS không ACCEPT. Ghi mọi chỗ kẹt, chưa sửa lan man.
+- [x] **B2 (16/12):** phiên độc lập chỉ cầm slim đi trọn S0→S5 với AB763, `check --release` PASS không ACCEPT, pluginval 10, DC 4/4 điểm trong ±20 % bản vẽ. Nhưng phải đọc source 3 lần; mọi chỗ vấp đã vào B4.
 - [x] **B3 Windows (0.16.18):** job CI `bridge-windows` đi netlist → check → audit-4b → verify-cpp → os-pick → VST3 → pluginval 10 SUCCESS bằng Visual Studio. Lộ và sửa 4 lỗi chặn: clang không build được runtime, `verify-cpp` đòi g++, project khác ổ đĩa với temp thì crash, driver không qua `/WX`. Chưa phủ: `--oracle-spice` trên Windows (runner không có ngspice).
-- [ ] **B4 Sửa một gói những gì B2, B3 chặn.** Selftest đầy đủ 1 lần, build slim, selftest trên slim.
+- [x] **B4 (0.16.19):** xem CHANGELOG. Chạy lại AB763 từ netlist gốc bằng lệnh trong docs: check 5/5, os-pick 8x −20,8 dB, 4b 5 kHz −73/−106 dB, CPU 22,6 %. Selftest đầy đủ chạy trên CI.
 - [ ] **B5 Người lạ làm lại:** phiên độc lập chỉ có slim, mạch khác (BJT + biến áp). Xong khi 0 lỗi chặn; có lỗi thì quay lại B4.
 - [ ] **B6 Thang nghe** (plugin B2 + cặp ABX), mở trong DAW. Đạt thì gắn 1.0 và đóng băng.
 Đề xuất ngoài 16/12 (`gmk_0_16_17_proposal`), đã đối chiếu code + nguồn. **Nhận vào B4:** `gmk stage` chỉ đường S3–S5 (hiện dừng ở S2), dòng sửa cụ thể cho đúng các FAIL mà B2 vấp. **Bỏ:** Rule ID, tầng luật mới, Negative Hints (stage đã có "Cấm"/"Xử lý kẹt"; bài TOKIUM tự ghi chưa kiểm hiệu quả), kiểm version/SHA (selftest, make_slim, CI đã có), `GMK_SLOT` (header sinh máy, cấm sửa tay), thêm chỉ số vào ear.
-**Để sau 1.0:** os-pick dùng C++ làm Oracle (giữ một lần đối chiếu Python, vì sản phẩm cùng runtime nên lỗi chung sẽ bị che), dòng lưới đèn khác, anode 12AU7, CPU MP573 ở +20 dB, tốc độ os-pick, TS500 ở +10/+12 dBu và Hi +6 dBu, QUEUE Sound Skulptor, V-STRIP X, TrueGrit.
+**Để sau 1.0:** SIMD giải hai kênh song song (mạch lớn hơn 2–3 đèn sẽ chạm trần CPU 25 %), os-pick dùng C++ làm Oracle (giữ một lần đối chiếu Python, vì sản phẩm cùng runtime nên lỗi chung sẽ bị che), dòng lưới đèn khác, anode 12AU7, CPU MP573 ở +20 dB, tốc độ os-pick, TS500 ở +10/+12 dBu và Hi +6 dBu, QUEUE Sound Skulptor, V-STRIP X, TrueGrit.
 
 **Goal (Thang 15/12):** kit chỉ phát cho nhân viên V Doan (circuit modelling, không cần C++): netlist → plugin chuẩn công nghiệp về âm và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit. Xong = X1–X10, mỗi dòng có lệnh + số; chỉ đạt khi Thang hài lòng.
 - Xong: sync strip + CI; anti-windup Oracle; crash MP573DK; tầng ra class-A TS500 (r11); audit-4b bắt buộc khai POT, nhận `--params k=v`; doc TS500 viết lại.
@@ -35,8 +35,8 @@ Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác g
 
 **Project phụ** (TS500, V-STRIP X, MP573, TrueGrit): chưa xong, xếp sau kit; lịch sử + việc mở ở `docs/SECONDARY_PROJECTS.md`. Làm khi kit đạt hoặc khi kit làm chúng hỏng.
 
-# STATE — Gear Mod Kit 0.16.18 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.18` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.19 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.19` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).

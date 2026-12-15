@@ -45,16 +45,17 @@ def cmd_os_pick(a):
     sys.exit(code)
 
 def _os_pick(a):
-    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--levels -6,6] [--params JSON] [--os-list 2,4,8] [--nmr-limit 0] [--wav DIR] [--save FILE]
+    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--levels -6,6] [--params JSON] [--os-list 2,4,8] [--nmr-limit 0] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
     For each OS: dk bridge into a copy of VDL_COMP_DSP_Base, render 3 music-like signals (3 tones 1245/2637/6007 Hz, 5003 Hz, 9001+11003 Hz) per level through the product Engine,
     compare with the 8x Oracle, report NMR (dB, <= limit = pass) and CPU (% of one core, stereo 48 kHz). Prints the lowest passing OS.
+    --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
     The report is also written to --save FILE (default evidence/os_pick_<date>.txt in the current folder).
     --wav DIR: also writes, per OS, the product and the Oracle of that OS's worst signal (float32 wav, 48 kHz) for `gmk.py abx make <oracle.wav> <product.wav> <dir>`: the person decides."""
     import numpy as np, importlib.util, json
     from scipy.signal import resample_poly
-    from gmk.audit import ORACLE_OS, params_json
+    from gmk.audit import ORACLE_OS, bridge_vfs, params_json
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None, '--out': None, '--levels': '-6,6',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None}
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_os_pick.__doc__)
@@ -76,6 +77,8 @@ def _os_pick(a):
             x = mk(fl, lev); S['model'].reset() if hasattr(S['model'], 'reset') else None
             refs[(sn, lev)] = (x, resample_poly(S['model'].run(mk_up(fl, lev, fs, n, ORACLE_OS, amp)), 1, ORACLE_OS))
     nl = [net, '--models', opt['--models'], '--in', opt['--in'], '--out', opt['--out'], '--gnd', opt['--gnd']]
+    if opt['--dsp']: opt['--vfs-in'], opt['--vfs-out'] = map(repr, bridge_vfs(opt['--dsp']))
+    vin, vout = float(opt['--vfs-in']), float(opt['--vfs-out']); nl += ['--vfs-in', opt['--vfs-in'], '--vfs-out', opt['--vfs-out']]
     for k in ('--map', '--set', '--load', '--board', '--rs', '--close'):
         if opt[k] and opt[k] != '0': nl += [k, opt[k]]
     print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
@@ -86,9 +89,10 @@ def _os_pick(a):
 #include <cstdio>
 int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
  for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
- double ph=0; auto t0=std::chrono::steady_clock::now(); int N=48000*4/64;
+ double best=1e9;for(int q=0;q<10;++q){double ph=0; auto t0=std::chrono::steady_clock::now(); int N=48000/2/64;
  for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=0.5f*std::sin(ph);ph+=6.283185307179586*1000/48000;} e.process(ch,2,64,p,false);}
- std::printf("%.2f\n", std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()/4*100);}'''
+ best=std::min(best,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()/(N*64/48000.)*100);}
+ std::printf("%.2f\n",best);}'''
     for osf in [int(v) for v in opt['--os-list'].split(',')]:
         d = tempfile.mkdtemp(prefix='gmk_ospick_'); dsp = os.path.join(d, 'dsp'); shutil.copytree(base, dsp)
         rb = subprocess.run([sys.executable, gmk, 'dk', 'bridge', *nl, '--outdir', dsp, '--name', 'osp', '--os', str(osf)], capture_output=True, text=True, encoding='utf-8', errors='replace')
@@ -98,8 +102,8 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
         try:
             for (sn, lev), (x, yref) in refs.items():
                 h = pr.create(float(fs)); L = pr.lib.probeLatency(h)
-                xx = np.concatenate([x, np.zeros(L)]).astype(np.float32)
-                y = pr.process(h, xx[:, None])[L:L + n, 0].astype(float); pr.free(h)
+                xx = (np.concatenate([x, np.zeros(L)]) / vin).astype(np.float32)
+                y = pr.process(h, xx[:, None])[L:L + n, 0].astype(float) * vout; pr.free(h)
                 w = slice(n - fs - 2400, n - 2400)                    # 1 s, ends 50 ms before the array end (resampler tail)
                 v, fc = nmr(yref[w], y[w] - yref[w], fs)
                 if v > worst[0]: worst = (v, fc, f'{sn} @ {lev:g} dBu'); wv = (sn, lev, y[w].copy(), yref[w].copy())
@@ -123,7 +127,32 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
         near = min(results) if results else None
         print('=> os-pick: no tested OS reaches the limit' + (f' (closest: --os {near[1]}, {near[0]:+.1f} dB)' if near else '') + '; decide by ABX (gmk.py abx) at that OS, or fix the circuit model')
         sys.exit(1)
+    if opt['--dsp']: _cpu_product(opt['--dsp'])
     print(f'=> os-pick: use --os {best} in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)')
+
+CPU_PRODUCT = r'''#include "DspCore.h"
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+int main(){ for(double fs:{48000.,96000.,192000.}) for(float A:{0.05f,0.5f}){ double best=1e9; for(int q=0;q<10;++q){ static vdl_comp::Engine e; e.prepare(fs); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
+ for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
+ double ph=0; auto t0=std::chrono::steady_clock::now(); int N=int(fs*.3/64);
+ for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=A*float(std::sin(ph));ph+=6.283185307179586*1000/fs;} e.process(ch,2,64,p,false);}
+ best=std::min(best,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()/(N*64/fs)*100);}
+ std::printf("stereo product, 1 kHz at %.2f FS: %.2f%% @ %gk\n",double(A),best,fs/1000);} }'''
+
+def _cpu_product(dsp):
+    """CPU of the shipped product Engine, stereo, default knobs, best of 10 runs -> evidence/cpu_product.txt (no C++ to write by hand)."""
+    from gmk.core import dsp_stamp_line
+    with tempfile.TemporaryDirectory(prefix='gmk_cpu_') as d:
+        src, exe = os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else '')); open(src, 'w').write(CPU_PRODUCT)
+        rc, log, label = build_cpp(src, exe, [os.path.join(os.path.abspath(dsp), 'source')])
+        if rc != 0: print(f'  CPU of {dsp}: NOT RUN ({log.strip()[-200:]})'); return
+        out = subprocess.run([exe], capture_output=True, text=True).stdout
+    os.makedirs('evidence', exist_ok=True)
+    open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, best of 10 x 0.3 s, default knobs\n{out}')
+    print('\n'.join('  ' + l for l in out.splitlines()) + '\n  (saved evidence/cpu_product.txt)')
+
 
 def mk_up(fl, lev, fs, n, osf, amp):
     import numpy as np

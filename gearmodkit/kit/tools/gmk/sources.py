@@ -216,7 +216,7 @@ def _src_plan_cmd(root):
         if r['kind'] == 'grep': print(f'GREP {r["id"]} [repo] gmk.py sources grep --root <P> --plan {r["id"]}   (pattern: {r["target"]})')
     for r in todo:
         if r['kind'] in ('search', 'project'): print(f'SEARCH {r["id"]} [{r["cls"]}] {r["target"]}   @ {r["domain"]}')
-    print('Then per row: open the page (WebFetch / built-in browser), save its text to a file, and run `gmk.py sources log <class> <url> --evidence <file> --result FOUND|NOT_FOUND --plan <id> --root <P>`; the gate refuses evidence that holds none of the row keywords.')
+    print('Then per row: `gmk.py sources fetch <class> <url> --quote "<exact sentence>" --plan <id> --root <P>`; if the site blocks it, open it in a browser and run `sources attach <class> <url> --text F --shot PNG --quote "..."` (`sources log` is for class project only; the release audit refuses it elsewhere); the gate refuses evidence that holds none of the row keywords.')
     return 0
 
 def _src_next_id(lp):

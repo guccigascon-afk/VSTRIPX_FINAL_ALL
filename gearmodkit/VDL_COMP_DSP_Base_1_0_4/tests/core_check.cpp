@@ -31,7 +31,10 @@ int main(int argc,char** argv){
                 e.process(ch,nc,size,p,false);ref.process(rc,nc,size,p,false);
                 #ifdef GMK_DK_BRIDGE
                 // Newton + SMW pot updates are path dependent in the last bits (measured 6e-8 = -144 dBFS): same bound as silence.
-                for(int i=0;i<size;++i)if(!(std::fabs(l[i]-a[i])<=1e-6f)||(nc==2&&!(std::fabs(r[i]-b[i])<=1e-6f))){++failures;break;}
+                // Bound follows the output peak (a circuit may put out 20 V = 20.0 FS): -120 dB of it, never below 1e-6.
+                float pk=1.f;for(int i=0;i<size;++i)pk=std::max(pk,std::fabs(a[i]));
+                for(int i=0;i<size;++i)if(!(std::fabs(l[i]-a[i])<=1e-6f*pk)||(nc==2&&!(std::fabs(r[i]-b[i])<=1e-6f*pk))){
+                    ++failures;std::printf("reset repeat: sample %d differs by %.2e, limit %.2e (peak %.2f)\n",i,double(std::fabs(l[i]-a[i])),double(1e-6f*pk),double(pk));break;}
 #else
                 if(std::memcmp(l,a,size*sizeof(float))||(nc==2&&std::memcmp(r,b,size*sizeof(float))))++failures;
 #endif

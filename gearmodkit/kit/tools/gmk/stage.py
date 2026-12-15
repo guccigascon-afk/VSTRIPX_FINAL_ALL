@@ -209,7 +209,7 @@ def _eval_s2(root, text, cfg, rows, s1):
                 continue
             seen.add(tok)
             fp = os.path.join(root, tok)
-            if not os.path.isfile(fp):
+            if not os.path.isfile(fp) and not (tok.lower().endswith('.vst3') and os.path.isdir(fp)):
                 issues.append(f'file bằng chứng thiếu: {tok}')
                 continue
             if fp.lower().endswith(('.wav', '.png', '.aif', '.aiff', '.flac', '.vst3', '.zip')):
@@ -227,6 +227,30 @@ def _eval_s2(root, text, cfg, rows, s1):
                     issues.append(f'{tok}: có verdict `=> SỬA` chưa xử lý')
 
     return {'pass': not issues, 'issues': issues}
+
+
+def _next_dsp(root, rows):
+    """First S3–S5 artefact that is missing on the locked netlist, with the command that makes it (guidance only; `check --release` is the judge)."""
+    import glob
+    net = rows[-1] if rows else {'file': '<net>', 'sha': ''}
+    rd = lambda f: open(f, encoding='utf-8', errors='replace').read()
+    files = [f for f in glob.glob(os.path.join(root, '**', '*.txt'), recursive=True) if 'superseded' not in f.split(os.sep)]
+    on = lambda stem: [t for f in files if os.path.basename(f).lower().startswith(stem) for t in [rd(f)] if net['sha'][:8] in t]
+    has = lambda stem: any(os.path.basename(f).lower().startswith(stem) for f in files)
+    NL = f'{net["file"]} --models spice/models.lib --map sync_map.tsv --in <IN> --out <OUT>'
+    hdr = [f for f in glob.glob(os.path.join(root, 'dsp', 'source', '*_dk.h')) if net['sha'][:8] in rd(f)[:400]]
+    fq = {x for t in on('audit4b') for x in re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', t)}
+    steps = [
+        (has('audit_diff'), 'S3', f'so Oracle với ngspice: `gmk.py audit-diff {NL} --levels -10,0,10 > evidence/audit_diff.txt`'),
+        (any('oracle ngspice' in t for t in on('verify_cpp')), 'S3', f'kiểm C++: `gmk.py dk verify-cpp {NL} --oracle-spice > evidence/verify_cpp.txt`'),
+        (bool(hdr), 'S3', f'sinh plugin: `gmk.py dk bridge {NL} --outdir dsp --name <ten> --names "P1=Volume" [--vfs-out <V>]`, rồi `python3 dsp/run.py check`'),
+        (any('=> os-pick: use' in t for t in on('os_pick')) and has('cpu'), 'S4', f'chọn oversampling + đo CPU stereo: `gmk.py os-pick {NL} --levels -6,6 --dsp dsp`'),
+        (len(fq) >= 2, 'S4', f'sản phẩm vs Oracle: `gmk.py audit-4b {NL} --set <pot> --dsp dsp --params <pot> --levels -20,-10,0 --f 1000 > evidence/audit4b_1000.txt`, lặp với `--f 5000`'),
+        (has('pluginval'), 'S4', 'build: `python3 dsp/run.py build --juce <JUCE>`, rồi pluginval `--strictness-level 10 --validate <.vst3> > evidence/pluginval.txt`'),
+    ]
+    for ok, st, msg in steps:
+        if not ok: return f'{st}: {msg}'
+    return 'S5: trích các file evidence vào block cuối của DECISIONS.md, rồi `gmk.py check --root . --release`'
 
 
 def evaluate_stages(root='.', decisions=None):
@@ -251,7 +275,7 @@ def evaluate_stages(root='.', decisions=None):
     elif not s2['pass']:
         cur, nxt = 'S2', 'Hoàn tất S2: vòng block mod (`ac --sens` -> `ac`/`spice` -> `ear` -> `gmk.py lock`, `kit/stages/S2_mod_block.md`)'
     else:
-        cur, nxt = 'S3+', 'S0–S2 đạt; sẵn sàng cho S3 Oracle (`gmk.py dk verify-cpp` / `audit-diff`) hoặc `gmk.py check --release`'
+        cur, nxt = 'S3+', _next_dsp(root, rows)
     return {
         'ok': True,
         'version': VERSION,

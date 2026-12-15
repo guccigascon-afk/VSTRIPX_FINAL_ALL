@@ -18,7 +18,7 @@
 // 0.16.15: a Newton step whose estimated remaining error (volts, on the device ports) is below this value is the last one; the device
 // currents then come from that same step (cur + J dv), so KCL stays exact and no extra device evaluation is needed. 0 = old behaviour.
 #ifndef GMK_DK_STEP_TOL
-#define GMK_DK_STEP_TOL 1e-7
+#define GMK_DK_STEP_TOL 1e-5                                            // 0.16.19 (was 1e-7): worst -124 dB vs 1e-9 on a tube, a tube preamp and a clipper
 #endif
 #ifndef GMK_DEV_MASK
 #define GMK_DEV_MASK 0x7FFu
@@ -896,7 +896,7 @@ private:
                 }
                 if (p[7] > 0.0) {                                             // GG XI CG: Ig = GG (ln(1+exp(CG Vgk))/CG)^XI
                     const double a = p[9] * vgk; double ig = 0.0, dig = 0.0;
-                    if (a > -40.0) {
+                    if (a > -14.0) {                                          // below: < 1 pA, skip log1p/pow
                         double s_ = vgk, sg = 1.0;
                         if (a <= 40.0) { const double ea = std::exp(a); s_ = std::log1p(ea) / p[9]; sg = ea / (1.0 + ea); }
                         ig = p[7] * std::pow(s_, p[8]); dig = p[8] * ig / s_ * sg;
@@ -1279,8 +1279,8 @@ private:
         return true;
     }
 
-    void refreshJ() noexcept {
-        const double* __restrict Kp = Km.data(); const double* __restrict Jp = Ji.data(); double* __restrict Jm = Jlu.data(); const int n = nv;
+    template <int N> void refreshJN() noexcept {
+        const double* __restrict Kp = Km.data(); const double* __restrict Jp = Ji.data(); double* __restrict Jm = Jlu.data(); const int n = N ? N : nv;
         const int* __restrict bk = blk.data(); const int* __restrict bz = bsz.data();
         for (int q = 0; q < n; ++q) {
             const double* __restrict kq = Kp + q * n; double* __restrict jq = Jm + q * n;
@@ -1313,12 +1313,12 @@ private:
         if (!linAllowed || nv == 0 || ns == 0) return;
         eval(vdc.data(), curDc.data(), Ji.data());
         JiDc = Ji;
-        refreshJ();
+        refreshJN<0>();
         for (int q = 0; q < nv; ++q) Bv[q] = -Pu[q];
-        luSolve(Bv.data());
+        luSolveN<0>(Bv.data());
         for (int j = 0; j < ns; ++j) {
             for (int q = 0; q < nv; ++q) rfp[q] = -PU[q * ns + j];
-            luSolve(rfp.data());
+            luSolveN<0>(rfp.data());
             for (int q = 0; q < nv; ++q) Av[q * ns + j] = rfp[q];
         }
         for (int q = 0; q < nv; ++q) dv[q] = dot(&Ji[q * nv], Bv.data(), nv);
@@ -1337,7 +1337,7 @@ private:
         // Full Schur complement Mschur = (I + Km Ji0)^-1 Km, Yschur, Sschur (used by active-set Newton & exact cores)
         for (int col = 0; col < nv; ++col) {
             for (int q = 0; q < nv; ++q) rfp[q] = -Km[q * nv + col];
-            luSolve(rfp.data());
+            luSolveN<0>(rfp.data());
             for (int q = 0; q < nv; ++q) Mschur[q * nv + col] = rfp[q];
             for (int q = 0; q < nv; ++q) {
                 double acc = (q == col) ? 1.0 : 0.0;
@@ -1365,8 +1365,8 @@ private:
         linReady = true;
     }
 
-    void luSolve(double* b) noexcept {
-        const int n = nv; const double* Jm = Jlu.data();
+    template <int N> void luSolveN(double* b) const noexcept {
+        const int n = N ? N : nv; const double* Jm = Jlu.data();
         for (int k = 0; k < n; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
         for (int i = 0; i < n; ++i) { double acc = b[i]; for (int j = 0; j < i; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc; }
         for (int i = n - 1; i >= 0; --i) { double acc = b[i]; for (int j = i + 1; j < n; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc * invd[i]; }
@@ -1400,41 +1400,55 @@ private:
         return false;
     }
 
+    // Same solver with the matrix size known to the compiler for the usual small circuits (1-4 tubes/transistors).
     bool newton(const double* p, int maxiter, double tol, bool damped = false, double stepTol = 0.0) noexcept {
+        switch (nv) {
+            case 1: return newtonN<1>(p, maxiter, tol, damped, stepTol); case 2: return newtonN<2>(p, maxiter, tol, damped, stepTol);
+            case 3: return newtonN<3>(p, maxiter, tol, damped, stepTol); case 4: return newtonN<4>(p, maxiter, tol, damped, stepTol);
+            case 5: return newtonN<5>(p, maxiter, tol, damped, stepTol); case 6: return newtonN<6>(p, maxiter, tol, damped, stepTol);
+            case 8: return newtonN<8>(p, maxiter, tol, damped, stepTol); default: return newtonN<0>(p, maxiter, tol, damped, stepTol);
+        }
+    }
+
+    template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
+        const int n = N ? N : nv;
         double prev = 1e300;
         for (int it = 1; it <= maxiter; ++it) {
             const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
-            gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+            if constexpr (N > 0) {
+                const double* __restrict A = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
+                for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += A[i * N + j] * x[j]; y[i] = a; }
+            } else gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
             double rmax = 0; bool finite = true;
-            for (int q = 0; q < nv; ++q) {
+            for (int q = 0; q < n; ++q) {
                 const double acc = p[q] - v[q] - gtmp[q];
                 dv[q] = -acc; finite &= std::isfinite(acc); rmax = std::max(rmax, std::fabs(acc));
             }
             if (!finite) { ++samples; iters += it; ++fails; return false; }
-            if (needJ) { refreshJ(); vJ = v; }
-            luSolve(dv.data());
-            for (int q = 0; q < nv; ++q) vn[q] = v[q] + dv[q];
+            if (needJ) { refreshJN<N>(); vJ = v; }
+            luSolveN<N>(dv.data());
+            for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];
             bool clamped = limit(vn.data(), v.data());
             if (damped) {
                 double rn = resid(p, vn.data()), lam = 1.0;
                 while (lam > 1e-4 && !(rn < rmax)) {
                     lam *= 0.5;
-                    for (int q = 0; q < nv; ++q) vn[q] = v[q] + lam * dv[q];
+                    for (int q = 0; q < n; ++q) vn[q] = v[q] + lam * dv[q];
                     limit(vn.data(), v.data());
                     rn = resid(p, vn.data());
                 }
                 clamped = true;
             }
             double dmax = 0; bool fin2 = true;
-            for (int q = 0; q < nv; ++q) { fin2 &= std::isfinite(vn[q]); dmax = std::max(dmax, std::fabs(vn[q] - v[q])); }
+            for (int q = 0; q < n; ++q) { fin2 &= std::isfinite(vn[q]); dmax = std::max(dmax, std::fabs(vn[q] - v[q])); }
             if (!fin2) { ++samples; iters += it; ++fails; return false; }
             std::swap(v, vn);                                                 // v = new point, vn = point of this evaluation
             if (stepTol > 0.0 && !clamped && luValid) {
                 double e = 0.0;                                                // i(v) - i_lin(v) ~ i'' (|point - vJ| + |dv|/2) |dv| ; i''/i' = curv
-                for (int q = 0; q < nv; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
+                for (int q = 0; q < n; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
                 if (e < stepTol) {
-                    for (int q = 0; q < nv; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * nv + l] * dv[l]; cur[q] += a; }
+                    for (int q = 0; q < n; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * n + l] * dv[l]; cur[q] += a; }
                     curOk = true; ++samples; iters += it; maxit = std::max<long>(maxit, it); return true;
                 }
             }

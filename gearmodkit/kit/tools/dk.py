@@ -349,7 +349,7 @@ def grid_current(vg, gg, xi, cg):
     """-> (Ig, dIg/dVg) of the GG/XI/CG grid law; smooth through 0 V, ~GG Vg^XI above, exponential below."""
     a = cg * vg
     if a > 40.0: s, sig = vg, 1.0
-    elif a < -40.0: return 0.0, 0.0
+    elif a <= -14.0: return 0.0, 0.0        # < 1 pA; same cut as gmk_dk_runtime.h
     else: ea = math.exp(a); s, sig = math.log1p(ea) / cg, ea / (1.0 + ea)
     ig = gg * s ** xi
     return ig, xi * ig / s * sig
