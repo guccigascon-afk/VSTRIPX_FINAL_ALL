@@ -61,3 +61,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 15/12 12:09-12:11 NZ: "plan hẳn hoi đi ... goal là gì" rồi "chỉ nhân viên V Doan, làm" -> kit chỉ phát cho nhân viên V Doan (mảng circuit modelling, không cần biết C++): netlist -> plugin chuẩn công nghiệp về âm thanh và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit.
 - 15/12 22:27 NZ: "đọc prompt trong PROMPT_AGENT_HET_CO.md, rồi thêm: bắt đầu bằng auditor tổng" -> kiểm toán toàn kit trước, kết quả ở đầu STATE.md.
 - 16/12 00:29 NZ: gửi 2 PDF uTracer + repo circuit-codex, "toàn trên mạng mà ra đấy, kit vẫn chưa vắt kiệt" -> dòng lưới 12AX7/12AU7 từ số đo thật, 14 card đèn (kit 0.16.16).
+- 16/12 01:33 NZ: lên list, plan logic, có cấu trúc, đừng đốt thời gian vào việc vô nghĩa, một việc một lúc, làm kit cho ra ngô ra khoai -> PLAN ĐẾN 1.0 ở đầu STATE.md.

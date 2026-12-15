@@ -10,7 +10,19 @@
 | Medium | os-pick báo +1,1 dB giả ở mạch biến áp | sửa 0.16.15: −22 dB |
 Sau sửa: selftest 0.16.16 rc 0, VST3 từ netlist mới pluginval 10 SUCCESS (Linux), V-STRIP X `verify_x` PASS. Số: `evidence/audit_tong_20261215.txt`.
 Nguồn đèn (Thang gửi 16/12): manual + trang uTracer (đường cong đo thật), circuit-codex (24 card CC0, hơn 40 mạch ampli có netlist + bảng điện áp in trên schematic, dùng làm donor hoặc điểm neo DC).
-Việc mở, theo thứ tự: **A1** dòng lưới cho đèn công suất (6V6, EL84, EL34, 6L6GC) và 12AY7, 12AT7: chưa thấy số đo; anode 12AU7 của kit thấp hơn ECC82 đo trong manual uTracer 15–28 % (một đèn, card bám datasheet RCA). **A2** MP573 ở +20 dB drive 36–42 % một nhân. **A3** os-pick chạy Oracle Python 3–5 phút/mạch. **A4** `verify-cpp` in alias@15k và số vòng Newton nhưng không chấm: hỏng như trên vẫn PASS. **K6**, **X10** (Thang nghe/DAW).
+Việc mở: xem PLAN ngay dưới.
+
+## PLAN ĐẾN 1.0 (16/12, danh sách DUY NHẤT; làm đúng thứ tự, xong một bước mới sang bước sau)
+**1.0 =** nhân viên không biết C++, chỉ cầm gói slim, đi từ netlist tới VST3 chạy trên Windows, `check --release` PASS không ACCEPT, và Thang nghe thấy được.
+Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác ghi 1 dòng vào "Để sau 1.0". Selftest đầy đủ chạy một lần cho mỗi gói sửa; giữa chừng chỉ chạy test của phần vừa sửa.
+- [ ] **B1 Bịt gate `verify-cpp`:** chấm cả alias và Newton. Xong khi runtime 0.16.14 trên `fixtures/ts500_r2` FAIL, runtime hiện tại PASS.
+- [ ] **B2 Tổng duyệt 1 gear, S0→S5, chỉ dùng gói slim:** kênh preamp AB763 (12AX7, circuit-codex, có bảng điện áp in để neo DC). Xong khi `check --release` PASS không ACCEPT. Ghi mọi chỗ kẹt, chưa sửa lan man.
+- [ ] **B3 Windows:** thêm job CI dựng plugin của B2 bằng MSVC + pluginval 10. Xong khi job xanh.
+- [ ] **B4 Sửa một gói những gì B2, B3 chặn.** Selftest đầy đủ 1 lần, build slim, selftest trên slim.
+- [ ] **B5 Người lạ làm lại:** phiên độc lập chỉ có slim, mạch khác (BJT + biến áp). Xong khi 0 lỗi chặn; có lỗi thì quay lại B4.
+- [ ] **B6 Thang nghe** (plugin B2 + cặp ABX), mở trong DAW. Đạt thì gắn 1.0 và đóng băng.
+**Để sau 1.0:** dòng lưới đèn khác, anode 12AU7, CPU MP573 ở +20 dB, tốc độ os-pick, TS500 ở +10/+12 dBu và Hi +6 dBu, QUEUE Sound Skulptor, V-STRIP X, TrueGrit.
+
 **Goal (Thang 15/12):** kit chỉ phát cho nhân viên V Doan (circuit modelling, không cần C++): netlist → plugin chuẩn công nghiệp về âm và CPU; TS500 là bài nghiệm thu; strip 1:1 nhưng không bỏ bê kit. Xong = X1–X10, mỗi dòng có lệnh + số; chỉ đạt khi Thang hài lòng.
 - Xong: sync strip + CI; anti-windup Oracle; crash MP573DK; tầng ra class-A TS500 (r11); audit-4b bắt buộc khai POT, nhận `--params k=v`; doc TS500 viết lại.
 - 0.16.13 (agent độc lập tìm 2 lỗi chặn, đã sửa): plugin từ `dk bridge` không có núm nào của mạch; alias 2x (−34 dBc 5 kHz, −23 dBc 10 kHz). Nay núm = pot/config, mạch giải 8x: null clipper −75…−79 dB (1/5/10 kHz), 2 pot + 1 switch −75 dB, run.py check 5/5, pluginval 10 SUCCESS. (CPU: xem bảng auditor tổng.)
@@ -68,7 +80,7 @@ Sau khi xong: đóng băng. Chỉ mở lại khi có lỗi đo được, lỗi k
 
 ## ĐANG LÀM DỞ (mục 4: việc mở; làm theo thứ tự, agent tự quyết, không chờ Thang; hook continuity đọc đúng tiêu đề này)
 
-**KẾ HOẠCH KIT (15/12 tối, Thang duyệt auto pilot).** Mỗi bước dừng khi đạt ngưỡng đã định; không đo vượt ngưỡng.
+**(Lịch sử; việc còn lại của mục này đã gộp vào PLAN ĐẾN 1.0 ở đầu file.)** **KẾ HOẠCH KIT (15/12 tối, Thang duyệt auto pilot).** Mỗi bước dừng khi đạt ngưỡng đã định; không đo vượt ngưỡng.
 - [x] K1 tách STATE: lịch sử project phụ sang `docs/SECONDARY_PROJECTS.md` (không xóa gì).
 - [x] K2 bộ 4 mạch mẫu `fixtures/bridge_suite` (BJT, JFET, biến áp+lõi, opto) + `kit/tools/extra/bridge_suite.py`: 8x PASS cả 4 (null −70…−110 dB, CPU 17–26 %); 2x FAIL 3/4 ở 5 kHz (phép thử nhạy).
 - [x] K3 `gmk.py os-pick` (NMR vs mask, CPU, chọn OS thấp nhất, `--wav` xuất cặp ABX): 4 mạch mẫu, `evidence/os_pick_bridge_suite_20261215.txt`: BJT/JFET/opto cần 8x (2x/4x vượt 5–33 dB), biến áp+lõi 8x +1,1 dB là lỗi cửa sổ của os-pick (0.16.15: −22 dB). CPU stereo 48k 15–23 % một nhân ở 8x.
