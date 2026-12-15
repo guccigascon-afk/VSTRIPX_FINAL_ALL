@@ -60,7 +60,7 @@ jobs:
         shell: bash
         run: |
           curl -fSL "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip" -o "${RUNNER_TEMP}/pv.zip"
-          unzip -q -o "${RUNNER_TEMP}/pv.zip" -d "${RUNNER_TEMP}/pv"
+          python -m zipfile -e "${RUNNER_TEMP}/pv.zip" "${RUNNER_TEMP}/pv"
       # No MSVC environment is loaded here on purpose: staff run these commands in a plain PowerShell window.
       - name: Make a plugin project from a netlist
         shell: pwsh
@@ -145,7 +145,7 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/pluginval"
           curl -fSL "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/${{ matrix.pluginval_asset }}" -o "${RUNNER_TEMP}/pluginval.zip"
-          unzip -q -o "${RUNNER_TEMP}/pluginval.zip" -d "${RUNNER_TEMP}/pluginval"
+          python -m zipfile -e "${RUNNER_TEMP}/pluginval.zip" "${RUNNER_TEMP}/pluginval"
           if [ "${{ matrix.platform }}" = "linux" ]; then chmod +x "${RUNNER_TEMP}/pluginval/pluginval"; fi
 
       - name: Configure & Build Release
