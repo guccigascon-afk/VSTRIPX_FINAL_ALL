@@ -8,7 +8,7 @@
 - X10: Thang nghe / DAW.
 
 
-**Project đóng băng** (TS500, V-STRIP X, MP573): trạng thái cuối ở `docs/FROZEN_PROJECTS.md`. Chỉ giữ CI xanh; không đuổi số mới.
+**Project phụ** (TS500, V-STRIP X, MP573, TrueGrit): chưa xong, xếp sau kit; lịch sử + việc mở ở `docs/SECONDARY_PROJECTS.md`. Làm khi kit đạt hoặc khi kit làm chúng hỏng.
 
 # STATE — Gear Mod Kit 0.16.14 (Pro Audio Commercial Release; tin file này hơn chat)
 Phiên bản hiện hành: `0.16.14` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
@@ -57,7 +57,7 @@ Sau khi xong: đóng băng. Chỉ mở lại khi có lỗi đo được, lỗi k
 ## ĐANG LÀM DỞ (mục 4: việc mở; làm theo thứ tự, agent tự quyết, không chờ Thang; hook continuity đọc đúng tiêu đề này)
 
 **KẾ HOẠCH KIT (15/12 tối, Thang duyệt auto pilot).** Mỗi bước dừng khi đạt ngưỡng đã định; không đo vượt ngưỡng.
-- [x] K1 tách STATE: project đóng băng sang `docs/FROZEN_PROJECTS.md`.
+- [x] K1 tách STATE: lịch sử project phụ sang `docs/SECONDARY_PROJECTS.md` (không xóa gì).
 - [x] K2 bộ 4 mạch mẫu `fixtures/bridge_suite` (BJT, JFET, biến áp+lõi, opto) + `kit/tools/extra/bridge_suite.py`: 8x PASS cả 4 (null −70…−110 dB, CPU 17–26 %); 2x FAIL 3/4 ở 5 kHz (phép thử nhạy).
 - [x] K3 `gmk.py os-pick` (NMR vs mask, CPU, chọn OS thấp nhất, `--wav` xuất cặp ABX): 4 mạch mẫu, `evidence/os_pick_bridge_suite_20261215.txt`: BJT/JFET/opto cần 8x (2x/4x vượt 5–33 dB), biến áp+lõi 8x còn +1,1 dB (nguyên nhân chưa rõ; lọc 70 tap cho tầng ngoài không đổi; không đuổi tiếp). CPU stereo 48k 15–23 % một nhân ở 8x.
 - [x] K4 gate (0.16.14): `check --release` của project dùng bridge đòi evidence os-pick (OS ≤ kOs) + audit-4b ≥ 2 tần số; `kit/tests/test_bridge_gate.py` có 3 negative control.
