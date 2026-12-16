@@ -75,8 +75,17 @@ def main():
                     body = open(cpu_f, encoding='utf-8').read()
                     if '2.00 FS (clip)' not in body or '15 kHz' not in body:
                         fails.append(f'cpu_product.txt missing clip or 15 kHz row:\n{body}')
+                    if '# cmd:' not in body or 'os-pick --cpu-only --dsp' not in body:
+                        fails.append(f'cpu_product.txt missing # cmd for freeze:\n{body[:200]}')
                 if os_fs:
                     fails.append(f'os-pick --cpu-only must NOT create os_pick*.txt, found: {os_fs}')
+        # 4. 0.16.23 regressions: utf-8 spice.py write (Windows cp1252) & make_slim excludes SECONDARY_PROJECTS.md
+        sp_py = open(os.path.join(os.path.dirname(os.path.abspath(GMK)), 'gmk', 'spice.py'), encoding='utf-8').read()
+        if "open(p, 'w', encoding='utf-8')" not in sp_py:
+            fails.append('spice.py missing utf-8 encoding on x.cir write')
+        ms_py = os.path.join(os.path.dirname(os.path.abspath(GMK)), '..', '..', 'make_slim.py')
+        if os.path.isfile(ms_py) and 'docs/SECONDARY_PROJECTS.md' not in open(ms_py, encoding='utf-8').read():
+            fails.append('make_slim.py must exclude docs/SECONDARY_PROJECTS.md')
     finally:
         shutil.rmtree(td, ignore_errors=True)
 

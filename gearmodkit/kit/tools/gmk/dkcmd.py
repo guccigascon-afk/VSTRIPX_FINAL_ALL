@@ -1,6 +1,6 @@
 """gmk.dkcmd — dk fr/ir/op/thd/fit/emit/bridge/verify-cpp. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, fnmatch, math, os, re, shutil, subprocess, sys
-from gmk.core import json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HALVES1, HALVES2, HERE, KIT, OPAMP1, OPAMP2, RW, VERSION, build_cpp, dsp_stamp_line, rel_or_abs, run_cmd, setpos, sha
+from gmk.core import ngspice_bin, json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HALVES1, HALVES2, HERE, KIT, OPAMP1, OPAMP2, RW, VERSION, build_cpp, dsp_stamp_line, rel_or_abs, run_cmd, setpos, sha
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_gate, lib_tags
 from gmk.ac import elaborate, reach, solve
@@ -63,7 +63,7 @@ def cmd_dk(a):
             from scipy.io import wavfile
             wavfile.write(opt['--wav'], int(fs), (y * 0.01).astype(np.float32))
     txt = '\n'.join(head + ['f_hz,db,deg' if mode == 'fr' else 'f_hz,db'] + rows) + '\n'
-    if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+    if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
     print('\n'.join(head) + (f'\n-> {opt["--csv"]}' if opt['--csv'] else ''))
     if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
     if dev >= 1e-6 or dph >= 1e-4 or ss['rho'] > 1 + 1e-9: sys.exit(1)
@@ -316,7 +316,7 @@ def dk_nl(a):
             if kind not in ('npn', 'pnp', 'd', 'njf', 'pjf', 'triode', 'opamp', 'opto', 'vca', 'ota', 'pentode'): out.append(f'* {name} {kind}: not implemented in dk'); continue
             card, dropped = dk.matched_card(name, kind, p)
             out += ([tg[name]['line']] if tg.get(name, {}).get('line') else []) + [f'* {name} dropped (axis b): {" ".join(dropped) or "-"}', card]
-        open(a[1], 'w').write('\n'.join(out) + '\n'); print('\n'.join(l for l in out if l.startswith('*'))); return
+        open(a[1], 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print('\n'.join(l for l in out if l.startswith('*'))); return
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear',
@@ -353,7 +353,7 @@ def dk_nl(a):
         if bad: out.insert(len(S['head']) + 1, f'# WARN not settled at {", ".join(bad)} dBu (last two windows differ > 0.3 dB): raise --per')
         if model.grid_warn(): out.insert(len(S['head']) + 1, '# ' + model.grid_warn())
         txt = '\n'.join(out) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print(txt, end='')
         if st['fail'] or not model.dc_ok or S['unsup']: sys.exit(1)
         return
@@ -389,7 +389,7 @@ def dk_nl(a):
                f' | circuit without core at {lev0:g}: {base:.5f} % | {per} periods, settled', 'in_dbu,thd_pct']
         out += [f'{lv:g},{t_:.5f}' for lv, t_ in res]
         txt = '\n'.join(out) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print(txt, end='')
         return
     if mode == 'gr':
@@ -412,7 +412,7 @@ def dk_nl(a):
                              't_ms,in_dbu,gain_db,gr_db']
         out_l += [f'{t:.3f},{idb:.2f},{gdb:.3f},{gr:.3f}' for t, idb, gdb, gr in zip(res['t_ms'], res['in_dbu'], res['gain_db'], res['gr_db'])]
         txt = '\n'.join(out_l) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print('\n'.join(out_l[:len(S['head']) + 2]) + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']: sys.exit(1)
         return
@@ -650,7 +650,7 @@ struct CompModel {{
     ModelTargets t;
     std::array<std::array<gmkdk::Model, {ns_}::nConfigs>, 2> dk_;
     std::array<double, size_t(kMaxPots)> pots_{{}}, potTarget_{{}};
-    int cfg_ = 0, prevCfg_ = 0, tick_ = 0;
+    int cfg_ = 0, prevCfg_ = 0, tick_ = 0, grTick_ = 0;
     double fade_ = 1.0, fadeStep_ = 0.0, potCoeff_ = 0.0;
     bool potsMoving_ = false, primed_ = false;
     struct Stage {{
@@ -733,40 +733,60 @@ struct CompModel {{
         primed_ = true;
         if (potsMoving_ && ++tick_ >= 32) smoothPots();
         const bool fading = fade_ < 1.0;
+        float u[2][4] = {{}}, v[2][4] = {{}};
         for (int c = 0; c < n; ++c) {{
             const float x = input[c];
             auto& s = st_[size_t(c)];
-            float u[4] = {{x, 0.0f, 0.0f, 0.0f}}, v[4] = {{}};
-            if (sub == 2) s.up1.process(x, u[0], u[1]);
-            if (sub == 4) {{ float a, b; s.up1.process(x, a, b); s.up2.process(a, u[0], u[1]); s.up2.process(b, u[2], u[3]); }}
+            u[c][0] = x;
+            if (sub == 2) s.up1.process(x, u[c][0], u[c][1]);
+            if (sub == 4) {{ float a, b; s.up1.process(x, a, b); s.up2.process(a, u[c][0], u[c][1]); s.up2.process(b, u[c][2], u[c][3]); }}
+        }}
+        if (n == 2 && !fading) {{
+            auto& m0 = dk_[0][size_t(cfg_)];
+            auto& m1 = dk_[1][size_t(cfg_)];
             for (int k = 0; k < sub; ++k) {{
-                const double uv = double(u[k]) * kVfsIn;
-                double y = dk_[size_t(c)][size_t(cfg_)].process(uv);
-                if (fading) {{
-                    const double old = dk_[size_t(c)][size_t(prevCfg_)].process(uv);
-                    y = old + fade_ * (y - old);
-                }}
-                v[k] = float(y / kVfsOut);
+                double y0 = 0.0, y1 = 0.0;
+                m0.processStereo(m1, double(u[0][k]) * kVfsIn, double(u[1][k]) * kVfsIn, y0, y1);
+                v[0][k] = float(y0 / kVfsOut);
+                v[1][k] = float(y1 / kVfsOut);
             }}
-            float y = v[0];
-            if (sub == 2) {{ const float a = s.delay2(v[0]), b = s.delay2(v[1]); y = s.down1.process(a, b); }}
+        }} else {{
+            for (int c = 0; c < n; ++c) {{
+                for (int k = 0; k < sub; ++k) {{
+                    const double uv = double(u[c][k]) * kVfsIn;
+                    double y = dk_[size_t(c)][size_t(cfg_)].process(uv);
+                    if (fading) {{
+                        const double old = dk_[size_t(c)][size_t(prevCfg_)].process(uv);
+                        y = old + fade_ * (y - old);
+                    }}
+                    v[c][k] = float(y / kVfsOut);
+                }}
+            }}
+        }}
+        for (int c = 0; c < n; ++c) {{
+            auto& s = st_[size_t(c)];
+            float y = v[c][0];
+            if (sub == 2) {{ const float a = s.delay2(v[c][0]), b = s.delay2(v[c][1]); y = s.down1.process(a, b); }}
             if (sub == 4) {{
-                float d[4]; for (int k = 0; k < 4; ++k) d[k] = s.delay2(v[k]);
+                float d[4]; for (int k = 0; k < 4; ++k) d[k] = s.delay2(v[c][k]);
                 const float a = s.down2.process(d[0], d[1]);      // one filter, in stream order
                 const float b = s.down2.process(d[2], d[3]);
                 y = s.down1.process(a, b);
             }}
             y = s.delayN(y, kLatencyOs - latencyOf(sub));
             output[c] = y;
-            inSq += double(x) * x;
+            inSq += double(input[c]) * input[c];
             outSq += double(y) * y;
         }}
         if (fading) fade_ = std::min(1.0, fade_ + fadeStep_);
         for (int c = n; c < channels; ++c) output[c] = input[c];
         inEnv += envCoeff * (inSq / std::max(n, 1) - inEnv);
         outEnv += envCoeff * (outSq / std::max(n, 1) - outEnv);
-        lastGrDb = (restGainOk && inEnv > 1e-24 && outEnv > 1e-24)
-                   ? std::max(0.0, restGainDb - 10.0 * std::log10(outEnv / inEnv)) : 0.0;
+        if (++grTick_ >= 32) {{
+            grTick_ = 0;
+            lastGrDb = (restGainOk && inEnv > 1e-24 && outEnv > 1e-24)
+                       ? std::max(0.0, restGainDb - 10.0 * std::log10(outEnv / inEnv)) : 0.0;
+        }}
     }}
 private:
     static void settle(gmkdk::Model& m) noexcept {{ if (m.dcStale) m.recomputeDC(); else m.resetStatesToDC(); }}
@@ -847,7 +867,7 @@ def dk_verify_cpp(net, opt):
         f_alias = min(15000.0, 0.35 * fs_base)
         N_alias = max(4096, 1 << int(math.ceil(math.log2(max(4096, int(0.05 * fs_eff))))))
         drv = os.path.join(work_dir, 'verify_dk.cpp'); binp = os.path.join(work_dir, 'verify_dk' + ('.exe' if os.name == 'nt' else ''))
-        open(drv, 'w').write(f"""#include "{ns_}_dk.h"
+        open(drv, 'w', encoding='utf-8').write(f"""#include "{ns_}_dk.h"
 #include <cstdio>
 #include <cmath>
 #include <chrono>
@@ -963,7 +983,7 @@ int main() {{
             j_cfgs.append({'name': cname, 'pass': ok_c, 'null_db': round(null_db, 4), 'dc_err_v': dc_err, 'ns_per_spl': round(ns_ps, 3), 'cpu_pct': round(cpu_pct, 3), 'alias_dbc': round(spur_db, 2)})
             print(f'{cname:12s}: null {null_db:7.2f} dB ({"PASS" if null_db <= null_lim else "FAIL"} <= {null_lim:g} dB) | dc {dc_err:.1e} V ({"PASS" if dc_err <= 1e-4 else "FAIL"} <= 1e-4) | CPU {ns_ps:7.1f} ns/spl ({cpu_pct:5.2f}% @ {fs_eff/1000:g}k, {xrt:5.1f}x RT) | nl={nv_c} state={st_c} newton={mit_c:.2f}/{mx_c} | alias@{f_alias/1000:g}k {spur_db:6.1f} dBc (re max(15k, 1k out))')
         if '--oracle-spice' in sys.argv or opt.get('--oracle-spice'):
-            if shutil.which('ngspice'):
+            if ngspice_bin():
                 ng_csv = os.path.join(work_dir, 'ng_thd.csv')
                 r_ng = run_cmd([sys.executable, GMK, 'spice', 'thd', net,
                                 *(['--board', opt['--board']] if opt.get('--board') else []),

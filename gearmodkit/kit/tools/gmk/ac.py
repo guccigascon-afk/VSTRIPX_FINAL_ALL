@@ -199,7 +199,7 @@ def cmd_ac(a):
              f'# OPEN (not modelled; * = on a node reached from --in): {", ".join(open_) or "-"}', 'f_hz,db,deg']
     lines += [f'{f:.6g},{20 * math.log10(max(abs(h), 1e-30)):.5f},{math.degrees(cmath.phase(h)):.3f}' for f, h in zip(freqs, H)]
     txt = '\n'.join(lines) + '\n'
-    if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+    if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
     k = min(range(n), key=lambda i: abs(freqs[i] - 1000))
     db = [20 * math.log10(max(abs(h), 1e-30)) for h in H]
     print('\n'.join(lines[:5]) + f'\n1 kHz {db[k]:+.3f} dB | min {min(db):+.3f} max {max(db):+.3f} dB ({f0:g}-{f1:g} Hz)'

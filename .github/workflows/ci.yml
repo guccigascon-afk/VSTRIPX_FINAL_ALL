@@ -49,12 +49,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip numpy scipy
           choco install ngspice -y --no-progress
-          $ng = Get-ChildItem "C:\ProgramData\chocolatey\lib\ngspice","C:\Spice64" -Recurse -Include "ngspice_con.exe","ngspice.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          $ng = Get-ChildItem "C:\ProgramData\chocolatey\lib\ngspice","C:\Spice64" -Recurse -Filter "ngspice_con.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $ng) { $ng = Get-ChildItem "C:\ProgramData\chocolatey\lib\ngspice","C:\Spice64" -Recurse -Filter "ngspice.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 }
           if ($ng) {
             $bin = $ng.DirectoryName
-            if (-not (Test-Path (Join-Path $bin "ngspice.exe"))) { Copy-Item $ng.FullName (Join-Path $bin "ngspice.exe") }
             $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-            Write-Host "Added ngspice dir to PATH: $bin"
+            Write-Host "Added ngspice dir to PATH: $bin ($($ng.Name))"
+            & $ng.FullName --version | Select-Object -First 2
           } else {
             Write-Error "ngspice executable not found after choco install"
             exit 1

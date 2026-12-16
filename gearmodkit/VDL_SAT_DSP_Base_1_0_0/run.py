@@ -51,7 +51,7 @@ def main():
         juce=a.juce.resolve()
         if not (juce/'CMakeLists.txt').is_file() or not (juce/'modules/juce_core').is_dir():raise ValueError('--juce must point to the JUCE checkout root containing CMakeLists.txt and modules/.')
         subprocess.run([cmake,'-S',str(project),'-B',str(project/'build/plugin'),f'-DVDL_JUCE_DIR={juce}','-DCMAKE_BUILD_TYPE=Release'],check=True)
-        subprocess.run([cmake,'--build',str(project/'build/plugin'),'--config','Release'],check=True)
+        subprocess.run([cmake,'--build',str(project/'build/plugin'),'--config','Release','--parallel'],check=True)
         subprocess.run(['ctest' if not Path(cmake).with_name('ctest').is_file() else str(Path(cmake).with_name('ctest')),'--test-dir',str(project/'build/plugin'),'-C','Release','--output-on-failure'],check=True)
         print(f'Build + CTest completed. VST3: {project}/build/plugin/VDLRaw_artefacts/Release/VST3 (multi-config), or VDLRaw_artefacts/VST3 (single-config). DAW/pluginval NOT RUN.')
 

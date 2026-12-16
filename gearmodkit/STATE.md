@@ -1,4 +1,4 @@
-# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.22) — đọc mục này trước
+# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.23) — đọc mục này trước
 **Auditor tổng 15/12 (chạy lại mọi lệnh trên bản sao sạch, HEAD 18f72fb):** selftest 0.16.14 rc 0; TS500 `check --release` PASS; MP573 ACCEPT_PENDING (2 dòng cần người ký); 25 đòn vào gate: 2 đòn lọt, cả hai ở gate bridge. Lỗi tìm được và trạng thái:
 | Mức | Lỗi | Trạng thái |
 |---|---|---|
@@ -11,6 +11,21 @@
 Sau sửa: selftest 0.16.16 rc 0, VST3 từ netlist mới pluginval 10 SUCCESS (Linux), V-STRIP X `verify_x` PASS. Số: `evidence/audit_tong_20261215.txt`.
 Nguồn đèn (Thang gửi 16/12): manual + trang uTracer (đường cong đo thật), circuit-codex (24 card CC0, hơn 40 mạch ampli có netlist + bảng điện áp in trên schematic, dùng làm donor hoặc điểm neo DC).
 Việc mở: xem PLAN ngay dưới.
+
+## CẬP NHẬT 16/12 (kit 0.16.23 — vá CI Windows + xong R6 B5 lượt 3, chờ push)
+- **CI Windows `2a70240`:** 4/5 job XANH (`TS500 VST3 (Windows artifact)` **success 3m43s** → artifact `VDLTS500-Windows-VST3` đã có; `V-STRIP X` Win/Linux + `Gear Mod Kit selftest (Linux)` đều **success**). Duy nhất `bridge-windows` đỏ ở bước 11 do `spice.py:301` ghi `x.cir` thiếu `encoding='utf-8'` (`UnicodeEncodeError: charmap`).
+- **Đã vá (mẻ `0.16.23`):**
+  1. Windows ngspice/UTF-8: thêm `encoding='utf-8'` cho 12 lệnh `open(..., 'w')` trong `ac.py`/`dkcmd.py`/`ospick.py`/`spice.py`; đổi `shutil.which('ngspice')` → `ngspice_bin()` ở `dkcmd.py:966` & `audit.py:43`; đổi đường dẫn `wrdata` sang `/` trong `spice.py`; `ci.yml` ưu tiên `ngspice_con.exe`.
+  2. R6 (B5 lượt 3 — phiên độc lập chỉ cầm gói slim trên mạch lớp mới **JFET `2N5486` + BJT `BC550C` + biến áp ra**, `VDL_JFETDI`): **`source_opens_count = 0`**, `audit-diff` PASS (`max dDC -0.57 mV`, `dH <= 0.17 dBc`), `verify-cpp --oracle-spice` PASS (`null -211.50 dB`, `ngspice diff 0.0037 dB`), `os-pick` 8x (`NMR -22.0 dB`), `--linearize Q1` kéo CPU từ `39.58%` xuống **`10.35%–21.17%`** (đủ 12 điểm clip + 15 kHz ≤ 25%), `audit-4b` 1 kHz & 5 kHz 0 `SỬA` (`null -93.6..-69.0 dB`), `dsp/run.py check` 5/5 PASS, `pluginval` s10 **SUCCESS**.
+  3. Lỗi kit mà R6 bắt sống (đã vá cùng mẻ `0.16.23`): `ospick.py` nay tự ghi `# cmd:` vào `evidence/cpu_product.txt` và `freeze.py` hỗ trợ chạy lại `os-pick --cpu-only --dsp` (chạy lại `freeze` trên `VDL_JFETDI`: `verify_cpp`, `cpu_product` 12 điểm, `audit4b_1k`, `audit4b_5k` đều **MATCH**); `make_slim.py` loại `docs/SECONDARY_PROJECTS.md` (0 file nội bộ lọt slim); `run.py build` thêm `--parallel`; `gate.py` làm rõ thông báo `UNVERIFIED`; `kit/README.md` đồng bộ version `0.16.23`; `S4_dsp_product.md` ghi chú `xvfb-run -a`.
+  4. **Tối ưu CPU Stereo SIMD toàn lực (`gmk_dk_runtime.h` + `CompRuntime.h` + `dkcmd.py`):**
+     - `Model::processStereo(Model& R, ...)` dùng **AVX2+FMA 2-row × 2-channel** (`stereoPinAvx2` / `stereoOutStateAvx2`, fallback SSE2 `__m128d` & ARM64 NEON `float64x2_t`, hỗ trợ `hasChain`, guard an toàn dual-mono `c != R.c || pot != R.pot`); `gemv` chỉ gọi `gemvAvx2` khi `cols >= 8 && rows >= 4`; đóng kín `luSolveN<1/2>` và `refreshJN<1/2>`; cắt chính xác `expCutoff(x)` (`x <= -45 -> 0.0`, sai số < 3e-4 ULP, bỏ hàng triệu lệnh `libm::exp` ở vùng phân cực ngược JFET/BJT/Diode/Triode/Opto); fast path BJT không có `IKF/IKR`; `CompRuntime.h` bỏ `scUp` khi `scChannels == 0` và cache `dbToGain`; `CompModel.h` gọi `processStereo` + cập nhật `lastGrDb` mỗi 32 mẫu.
+     - **Đo thực tế (stereo 8x @ 48 kHz):**
+       - `VDL_JFETDI` (`os-pick --cpu-only --dsp dsp`): từ `10.35% / 13.37% / 13.45% (clip) / 21.17% (15 kHz)` xuống **`6.96% / 7.68% / 8.73% (clip) / 11.05% (15 kHz)`** (giảm **43–48%**, toàn bộ dải 1 kHz kể cả clip dưới **9% @ 48 kHz**).
+       - `ce_bjt` (`nv=2, ns=2`, decorrelated L≠R): **`9.41% @ 48k 8x`** (`1.09x` nhanh hơn 2×scalar, `null -294.0 dB`).
+       - `BA284` (3 BJT, `nv=6, ns=14`, decorrelated L≠R): AVX2+FMA 2-row×2-ch lật từ `749 ns (0.93x)` xuống **`636.1 ns`** (`1.05x` nhanh hơn 2×scalar, `null -261.1 dB`).
+     - **Kiểm toán đối kháng (`kit/tests/test_stereo_simd.py`, đăng ký vào `selftest`):** PASS **5/5 lớp linh kiện** (`ce_bjt`, `jfet_cs`, `triode_12ax7`, `opto_comp`, `xfmr_amp`) với L ≠ R lệch tần số/biên độ, kiểm cả 2 nhánh AVX2+FMA & SSE2 + fallback lệch pot dual-mono (`pot != R.pot`): **null −251.2 dB đến −373.4 dB** (vượt xa ngưỡng −120 dB), 0 lỗi Newton, `-Wall -Wextra -Werror` sạch; `VDL_COMP_DSP_Base_1_0_4/run.py check` **5/5 PASS** (0 heap alloc).
+- **Bước tiếp theo:** Anh push gói `0.16.23` (CI Windows + R6 + Stereo SIMD) để 5/5 job CI xanh → chuyển sang **R7 (B6: nghe thử `VDLTS500-Windows-VST3` & ABX trên DAW Windows để đóng băng 1.0)**.
 
 ## CẬP NHẬT 16/12 (kit 0.16.22 — xong R1..R5, chưa push)
 - **R1 (xong):** áp `gmk_G1_gate_and_freeze.patch`, giữ `gmk freeze` (chặn H1 đóng dấu lại không đo), bump `0.16.22` đủ 6 file (`kit/VERSION`, `README.md`, `SKILL.md`, `.claude-plugin/plugin.json`, `kit/AGENTS.md`, `docs/HANDOFF.md`), thêm tự động in `# cmd:` vào `audit-4b` và `dk verify-cpp`, thêm `kit/tests/test_freeze.py` vào `selftest`. Negative control F2 của `test_freeze.py` bắt sống lỗ thật trong `freeze.py` (`_rows()` từng bỏ luôn dòng `null` của `verify-cpp` vì cùng dòng có `| CPU`), đã vá chỉ cắt đuôi `| CPU ...`: `test_freeze.py` **PASS** (1 positive `FROZEN` + 4 negative controls).
@@ -74,8 +89,8 @@ Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác g
 
 **Project phụ** (TS500, V-STRIP X, MP573, TrueGrit): chưa xong, xếp sau kit; lịch sử + việc mở ở `docs/SECONDARY_PROJECTS.md`. Làm khi kit đạt hoặc khi kit làm chúng hỏng.
 
-# STATE — Gear Mod Kit 0.16.22 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.22` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.23 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.23` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).

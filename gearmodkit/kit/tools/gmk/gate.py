@@ -608,7 +608,7 @@ def cmd_check(a):
                         if re.search(r'\b(?:curve-check|ear|VERIFIED|ACCEPT)\b|BỎ QUA|Ngoài đường', l_)]
             missing_d2 = [n_ for n_ in unver_used if not any(n_ in l_ for l_ in d2_lines)]
             if missing_d2:
-                line('release', f'FAIL UNVERIFIED model(s) on Gate board missing from DECISIONS.md: {" ".join(missing_d2)}', False)
+                line('release', f'FAIL UNVERIFIED model(s) on Gate board missing from DECISIONS.md (ghi tên model kèm curve-check / ear / BỎ QUA): {" ".join(missing_d2)}', False)
         need = [('verify_cpp', 'dk verify-cpp --oracle-spice'), ('audit4b', 'audit-4b'), ('cpu', 'CPU table')]
         cur_dsp, dsp_errs = dsp_stamp(root, cfg)           # 0.14.1: evidence must be made on the DSP source that ships
         if cur_dsp is None: line('release', 'FAIL no dsp_src: in Gate (a release stamps the DSP source files its evidence was made on: `- dsp_src: source/*`)', False)

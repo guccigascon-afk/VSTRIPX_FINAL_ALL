@@ -65,3 +65,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 16/12 01:36 NZ: gọi subagent làm việc thông minh. 01:55 NZ: đọc kỹ đề xuất 0.16.17, kiểm nguồn + logic rồi mới đụng kit, đừng chạy selftest lặp -> chốt ở PLAN trong STATE.md; selftest đầy đủ để CI chạy.
 - 16/12 07:12 NZ: "Cứu project, bị out limit, rồi continue" -> cất WIP thành 0.16.20, chạy tiếp B5 lượt 2.
 - 16/12 08:54 NZ: "lượt tới kẹt dừng luôn bàn giao agent khác". 08:57 NZ: không nói dối, qua mắt; kể hết cái còn, chưa làm, làm qua loa, cần kiểm -> mục NỢ THẬT trong STATE.md.
+- 16/12 11:59 NZ: "rule: work smartly, cấm chạy self-test 5-10 lần chỉ sửa được vài điểm xong lại tiếp tục vòng lặp vô tận" -> gom đủ lô sửa + chạy test cục bộ theo từng mục; full `gmk.py selftest` chỉ chạy đúng 1 lần cuối cùng cho cả mẻ.

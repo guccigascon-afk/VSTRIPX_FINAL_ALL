@@ -298,7 +298,7 @@ def run_ngspice(text):
         sys.exit(EXIT_TOOL_ERROR)
     d = tempfile.mkdtemp(prefix='gmk_')
     try:
-        p = os.path.join(d, 'x.cir'); open(p, 'w').write(text)
+        p = os.path.join(d, 'x.cir'); open(p, 'w', encoding='utf-8').write(text)
         r = run_cmd([ng, '-b', p], default_timeout=600.0, cwd=d, exit_on_error=True)
         return r.stdout + r.stderr
     finally:
@@ -415,7 +415,7 @@ def cmd_spice(a):
         td = tempfile.mkdtemp(prefix='gmk_ac_')
         try:
             out = os.path.join(td, 'h.txt')
-            an = f'.control\nac dec {int(nd)} {f0} {f1}\nlet h = {expr}\nwrdata {out} h\n.endc'
+            an = f'.control\nac dec {int(nd)} {f0} {f1}\nlet h = {expr}\nwrdata {out.replace(chr(92), "/")} h\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
             o = run_ngspice(text)
             if not os.path.exists(out): raise SystemExit('FAIL ngspice:\n' + '\n'.join(l for l in o.splitlines() if 'rror' in l)[:800])
@@ -426,7 +426,7 @@ def cmd_spice(a):
                 + (f' | {"; ".join(notes)}' if notes else ''), 'f_hz,db,deg']
         rows += [f'{f:.6g},{20 * math.log10(max(abs(x), 1e-30)):.5f},{math.degrees(cmath.phase(x)):.3f}' for f, x in zip(d[:, 0], h)]
         txt = '\n'.join(rows) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         k = int(np.argmin(np.abs(d[:, 0] - 1000)))
         print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(abs(h[k])):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
@@ -444,7 +444,7 @@ def cmd_spice(a):
         td = tempfile.mkdtemp(prefix='gmk_gr_')
         try:
             out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc); t_tot = t_pre + t_atk + t_rel
-            an = f'.tran {dt} {t_tot} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out} {expr}\n.endc'
+            an = f'.tran {dt} {t_tot} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out.replace(chr(92), "/")} {expr}\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
             o = run_ngspice(text)
             y = ng_tran(o, out, t_tot)
@@ -456,7 +456,7 @@ def cmd_spice(a):
                  't_ms,in_dbu,gain_db,gr_db']
         out_l += [f'{t:.3f},{idb:.2f},{gdb:.3f},{gr:.3f}' for t, idb, gdb, gr in zip(res['t_ms'], res['in_dbu'], res['gain_db'], res['gr_db'])]
         txt = '\n'.join(out_l) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print('\n'.join(out_l[:3]) + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         return
     f = float(opt['--f']); per, ana, ppc = int(opt['--per']), int(opt['--ana']), int(opt['--ppc'])
@@ -470,7 +470,7 @@ def cmd_spice(a):
         td = tempfile.mkdtemp(prefix='gmk_thd_')
         try:
             out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc)
-            an = f'.tran {dt} {per / f} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out} {expr}\n.endc'
+            an = f'.tran {dt} {per / f} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out.replace(chr(92), "/")} {expr}\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
             o = run_ngspice(text)
             y = ng_tran(o, out, per / f); N = ana * ppc; y = y[-N:]; Y = np.abs(np.fft.rfft(y)) / N * 2
@@ -481,5 +481,5 @@ def cmd_spice(a):
                     + ','.join(f'{20 * math.log10(max(x, 1e-15) / h[0]):.2f}' for x in h[1:]))
     rows[1] += f' | OPEN: {", ".join(open_) or "-"}' + (f' | {"; ".join(notes)}' if notes else '')
     txt = '\n'.join(rows) + '\n'
-    if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+    if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
     print(txt, end='')

@@ -1,6 +1,6 @@
 """gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shutil, subprocess, sys
-from gmk.core import json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
+from gmk.core import ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
 from gmk.ear import cmd_ear, read_fr
 from gmk.spice import fixtures
 from gmk.ac import elaborate
@@ -40,7 +40,7 @@ def cmd_audit_diff(a):
          --in A[,B] --out C[,D] [--levels -10,0,10] [--f 1000] [--ppc 512] [--per 15] [--ana 4] [--fr-f 20:20000:24] [--load L]
     Layer 1 Differential Testing (dk vs ngspice): raw comparison tables for OP, FR (.ac), and THD (.tran)."""
     import tempfile, numpy as np
-    if not shutil.which('ngspice'):
+    if not ngspice_bin():
         print('NOT RUN: ngspice not installed', file=sys.stderr)
         sys.exit(EXIT_TOOL_ERROR)
     a = list(a); argv0 = list(a); settle_given = '--per' in a or '--ana' in a

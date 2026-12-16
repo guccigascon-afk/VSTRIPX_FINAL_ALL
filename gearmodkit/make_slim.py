@@ -26,6 +26,7 @@ EXCLUDE_EXACT = {
     "docs/HANDOFF.md",
     "docs/HET_CO_HANDOFF_20261214.md",
     "docs/PROMPT_AGENT_HET_CO.md",
+    "docs/SECONDARY_PROJECTS.md",
 }
 
 EXCLUDE_PREFIXES = (

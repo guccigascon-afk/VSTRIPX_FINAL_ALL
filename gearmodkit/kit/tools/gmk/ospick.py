@@ -162,12 +162,15 @@ def _cpu_product(dsp):
     """CPU of the shipped product Engine, stereo, default knobs, best of 20 runs -> evidence/cpu_product.txt (no C++ to write by hand)."""
     from gmk.core import dsp_stamp_line
     with tempfile.TemporaryDirectory(prefix='gmk_cpu_') as d:
-        src, exe = os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else '')); open(src, 'w').write(CPU_PRODUCT)
+        src, exe = os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else '')); open(src, 'w', encoding='utf-8').write(CPU_PRODUCT)
         rc, log, label = build_cpp(src, exe, [os.path.join(os.path.abspath(dsp), 'source')])
         if rc != 0: print(f'  CPU of {dsp}: NOT RUN ({log.strip()[-200:]})'); return
         out = subprocess.run([exe], capture_output=True, text=True).stdout
     os.makedirs('evidence', exist_ok=True)
-    open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of 12 x 0.2 s (1 kHz + clip + 15 kHz), default knobs\n{out}')
+    from gmk.core import GMK
+    rel_gmk = os.path.relpath(GMK, os.getcwd()).replace('\\', '/')
+    dsp_rel = os.path.relpath(os.path.abspath(dsp), os.getcwd()).replace('\\', '/')
+    open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'# cmd: python3 -I {rel_gmk} os-pick --cpu-only --dsp {dsp_rel}\n{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of 12 x 0.2 s (1 kHz + clip + 15 kHz), default knobs\n{out}')
     print('\n'.join('  ' + l for l in out.splitlines()) + '\n  (saved evidence/cpu_product.txt)')
 
 

@@ -51,10 +51,27 @@ def _rows(body):
 
 
 def _rerun_cpu(cmdline, root, timeout):
-    """`g++ <flags> <src.cpp> -o <bin> && ./<bin>` -> fresh stdout. Flags allowlist; every path must stay inside the Project."""
+    """`g++ ... && ./<bin>` OR `python3 -I <kit>/gmk.py os-pick --cpu-only --dsp <dsp>` -> fresh stdout. Paths stay inside Project."""
     c = re.sub(r'\s+\(.*\)\s*$', '', cmdline.strip())
+    try: av0 = shlex.split(c)
+    except ValueError as e: return None, f'unparsable cpu cmd ({e})'
+    if (len(av0) == 7 and av0[0] == 'python3' and av0[1] == '-I' and os.path.basename(av0[2]) == 'gmk.py'
+            and av0[3:6] == ['os-pick', '--cpu-only', '--dsp']):
+        rootr = os.path.realpath(root); dsp_p = os.path.realpath(os.path.join(root, av0[6]))
+        if not (dsp_p == rootr or dsp_p.startswith(rootr + os.sep)) or not os.path.isdir(dsp_p):
+            return None, f'dsp dir outside Project or missing: {av0[6]}'
+        cpu_ev = os.path.join(root, 'evidence', 'cpu_product.txt')
+        saved = open(cpu_ev, 'rb').read() if os.path.isfile(cpu_ev) else None
+        try:
+            r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', '--cpu-only', '--dsp', av0[6]],
+                               cwd=root, capture_output=True, text=True, timeout=timeout)
+            if r.returncode != 0: return None, 'os-pick --cpu-only failed: ' + (r.stderr or r.stdout)[-200:]
+            return r.stdout, None
+        except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
+        finally:
+            if saved is not None: open(cpu_ev, 'wb').write(saved)
     parts = [p.strip() for p in c.split('&&')]
-    if len(parts) != 2 or not parts[0].startswith('g++ '): return None, 'cpu `# cmd` must be `g++ ... <file>.cpp -o <bin> && ./<bin>`'
+    if len(parts) != 2 or not parts[0].startswith('g++ '): return None, 'cpu `# cmd` must be `g++ ... <file>.cpp -o <bin> && ./<bin>` or `python3 -I gmk.py os-pick --cpu-only --dsp <dir>`'
     try: av = shlex.split(parts[0])[1:]
     except ValueError as e: return None, f'unparsable cpu cmd ({e})'
     rootr = os.path.realpath(root); work = tempfile.mkdtemp(prefix='gmk_freeze_cpu_')
@@ -114,7 +131,7 @@ def cmd_freeze(a):
             fresh, err = _rerun_cpu(cmdl, root, to)
             if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
             es = _validate_cpu(fresh, bn, max_pct=25.0)
-            ov = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*CPU', old)]; nv = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*CPU', fresh)]
+            ov = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', old)]; nv = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', fresh)]
             if not nv or len(nv) != len(ov): es.append(f'{bn} fresh run has {len(nv)} CPU rows, stored {len(ov)}')
             else:
                 for o_, n_ in zip(ov, nv):

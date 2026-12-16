@@ -41,7 +41,7 @@ def main():
   if not (juce/'modules/juce_core').is_dir():raise ValueError('--juce must point to a local JUCE source root.')
   build=ROOT/'build/plugin'
   subprocess.run([cmake,'-S',str(ROOT),'-B',str(build),'-DVDL_BUILD_PLUGIN=ON',f'-DVDL_JUCE_DIR={juce}','-DCMAKE_BUILD_TYPE=Release'],check=True)
-  subprocess.run([cmake,'--build',str(build),'--config','Release'],check=True)
+  subprocess.run([cmake,'--build',str(build),'--config','Release','--parallel'],check=True)
   subprocess.run([ctest,'--test-dir',str(build),'-C','Release','--output-on-failure'],check=True)
   print(f'Build/CTest complete: {build}/VDLComp_artefacts. DAW/pluginval NOT RUN.');return 0
 if __name__=='__main__':
