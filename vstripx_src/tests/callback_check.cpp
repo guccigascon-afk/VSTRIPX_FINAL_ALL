@@ -8,7 +8,8 @@ static juce::RangedAudioParameter* parameter(VsxProcessor& p, const char* id) { 
 
 int main(int argc, char**) {
     juce::ScopedJuceInitialiser_GUI juce;
-    VsxProcessor p;
+    // processors on the heap, as in a host: 330 KB each, three or four of them overflow the 1 MB main stack of Windows
+    auto pHeap = std::make_unique<VsxProcessor>(); auto& p = *pHeap;
     if (argc > 1) {
         std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditorIfNeeded());
         if (!editor) return 10;
@@ -29,7 +30,7 @@ int main(int argc, char**) {
     parameter(p, "gain")->setValueNotifyingHost(0.9f);
     juce::MemoryBlock state;
     p.getStateInformation(state);
-    VsxProcessor clone;
+    auto cloneHeap = std::make_unique<VsxProcessor>(); auto& clone = *cloneHeap;
     clone.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
     for (const auto* id : vtrc::kId)
         if (parameter(p, id)->getValue() != parameter(clone, id)->getValue()) return 4;
@@ -117,7 +118,7 @@ int main(int argc, char**) {
         juce::MemoryBlock mb;
         juce::AudioProcessor::copyXmlToBinary(v2, mb);
 
-        VsxProcessor mig;
+        auto migHeap = std::make_unique<VsxProcessor>(); auto& mig = *migHeap;
         // Dirty Phase 3 params first to prove v2 migration resets them to r5 defaults
         parameter(mig, "mix")->setValueNotifyingHost(0.25f);
         parameter(mig, "polarity")->setValueNotifyingHost(1.0f);
@@ -159,7 +160,7 @@ int main(int argc, char**) {
 
     // Phase 3: Optional Sidechain bus enabled + processBlock 0 heap allocs + isNonRealtime() -> HQ
     {
-        VsxProcessor scProc;
+        auto scProcHeap = std::make_unique<VsxProcessor>(); auto& scProc = *scProcHeap;
         auto scLay = scProc.getBusesLayout();
         scLay.inputBuses.set(0, juce::AudioChannelSet::stereo());
         scLay.outputBuses.set(0, juce::AudioChannelSet::stereo());
