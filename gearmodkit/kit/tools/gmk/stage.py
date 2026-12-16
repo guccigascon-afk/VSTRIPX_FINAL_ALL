@@ -244,8 +244,9 @@ def _next_dsp(root, rows):
     steps = [
         (any('=> PASS audit-diff' in t or ('=> MODEL GAP' in t and gap_ok) for f in files if os.path.basename(f).lower().startswith('audit_diff') for t in [rd(f)]), 'S3', f'so Oracle với ngspice (cần `=> PASS audit-diff`; nếu ra `=> MODEL GAP` thì ghi `MODEL GAP` + số vào Gap của DECISIONS.md): `gmk.py audit-diff {NL} --levels -10,0,10 > evidence/audit_diff.txt`'),
         (any('oracle ngspice' in t for t in on('verify_cpp')), 'S3', f'kiểm C++: `gmk.py dk verify-cpp {NL} --oracle-spice > evidence/verify_cpp.txt`'),
-        (bool(hdr), 'S3', f'sinh plugin: `gmk.py dk bridge {NL} --outdir dsp --name <ten> --names "P1=Volume" [--vfs-out <V>]`, rồi `python3 dsp/run.py check`'),
-        (any('=> os-pick: use' in t for t in on('os_pick')) and has('cpu'), 'S4', f'chọn oversampling + đo CPU stereo: `gmk.py os-pick {NL} --levels -6,6 --dsp dsp`'),
+        (any('=> os-pick: use' in t for t in on('os_pick')), 'S3', f'chọn oversampling nhẹ nhất chưa nghe ra: `gmk.py os-pick {NL} --set <pot> --levels <mức làm việc>,<mức ép mạnh nhất>`'),
+        (bool(hdr), 'S3', f'sinh plugin: `gmk.py dk bridge {NL} --outdir dsp --name <ten> --os <số os-pick chọn> --names "P1=Volume" [--vfs-out <V>]`, rồi `python3 dsp/run.py check`'),
+        (has('cpu'), 'S4', 'đo CPU stereo của plugin: `gmk.py os-pick --cpu-only --dsp dsp`'),
         (len(fq) >= 2, 'S4', f'sản phẩm vs Oracle: `gmk.py audit-4b {NL} --set <pot> --dsp dsp --params <pot> --levels -20,-10,0 --f 1000 > evidence/audit4b_1000.txt`, lặp với `--f 5000`'),
         (has('pluginval'), 'S4', 'build: `python3 dsp/run.py build --juce <JUCE>`, rồi `gmk.py dsp-stamp > evidence/pluginval.txt` và pluginval `--strictness-level 10 --validate <.vst3> >> evidence/pluginval.txt`'),
     ]

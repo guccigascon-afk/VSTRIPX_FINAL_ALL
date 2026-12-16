@@ -395,5 +395,7 @@ def cmd_audit_4b(a):
         shutil.rmtree(td, ignore_errors=True)
     if want_json:
         import json; print(json.dumps(json_schema_v1('audit-4b', not bad_4b, levels=lv_res)))
+    if bad_4b and opt['--dsp'] and f_sig >= 3000:      # 0.16.25
+        print('Hint: if gain and every H row above are BỎ QUA, what fails is alias of a lone sine. Up to the working level it must pass (raise --os); above it (overload) os-pick decides, on music: run this frequency up to the working level and give os-pick the overload level')
     if bad_4b:                              # gate: 4b must not need a fix vs the 4a Oracle (rc != 0 for scripts/CI)
         sys.exit('FAIL audit-4b: 4b product differs from 4a Oracle above the ear thresholds (verdict SỬA)')

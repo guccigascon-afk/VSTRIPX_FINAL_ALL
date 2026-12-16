@@ -58,6 +58,9 @@ def main():
             shutil.copyfile(os.path.join(BS, 'ce_bjt.net'), os.path.join(P2, 'netlist', 'CE.net'))
             shutil.copyfile(os.path.join(BS, 'models.lib'), os.path.join(P2, 'spice', 'models.lib'))
             shutil.copyfile(os.path.join(BS, 'sync_map.tsv'), os.path.join(P2, 'sync_map.tsv'))
+            r_dm = run_gmk(P2, 'os-pick', '--cpu-only', '--dsp', 'dsp')          # 0.16.25: no bridge yet = the demo compressor, its CPU says nothing
+            if r_dm.returncode == 0 or 'not a `dk bridge` product' not in r_dm.stdout + r_dm.stderr or os.path.isfile(os.path.join(P2, 'evidence', 'cpu_product.txt')):
+                fails.append(f'os-pick --cpu-only must refuse the demo DSP, got rc={r_dm.returncode}: {(r_dm.stdout + r_dm.stderr)[-200:]}')
             r_br = run_gmk(P2, 'dk', 'bridge', 'netlist/CE.net',
                            '--models', 'spice/models.lib', '--map', 'sync_map.tsv',
                            '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND',
@@ -85,24 +88,20 @@ def main():
                 r_l = run_gmk(P2, 'audit-4b', *nl_, '--dsp', 'dsp', '--levels', '0', '--linearize', 'Q*'); o_l = r_l.stdout + r_l.stderr
                 if r_l.returncode == 0 or 'would simplify the Oracle' not in o_l:
                     fails.append(f'audit-4b --linearize must be refused, got rc={r_l.returncode}:\n{o_l[-300:]}')
-                # os-pick: who gets --linearize? (stubbed Oracle and bridge: the real run costs 3 minutes of Python Newton)
+                # os-pick: who gets --linearize? (stubbed Oracle and bridge)
                 sys.path.insert(0, os.path.dirname(GMK))
                 import numpy as np, gmk.ospick as op, gmk.audit as au
                 seen = {'oracle': [], 'bridge': []}
-                class Stub:
-                    unsup = None
-                    def set_fs(self, f): pass
-                    def run(self, x): return np.zeros(len(x))
                 class NoBridge: returncode = 1; stderr = 'stub'; stdout = ''
-                keep = (op.dk_setup, au.pots_not_set, op.subprocess.run)
-                op.dk_setup = lambda n_, o_: (seen['oracle'].append((o_['--linearize'], o_['--set'])), {'model': Stub()})[1]
+                keep = (op.oracle_runs, au.pots_not_set, op.subprocess.run)
+                op.oracle_runs = lambda g_, n_, o_, f_, xs_: (seen['oracle'].append((o_['--linearize'], o_['--set'])), [np.zeros(len(x_)) for x_ in xs_])[1]
                 au.pots_not_set = lambda *a_: ['P1']
                 op.subprocess.run = lambda c_, **k_: (seen['bridge'].append(c_), NoBridge())[1]
                 try:
                     with open(os.devnull, 'w') as dn_, __import__('contextlib').redirect_stdout(dn_):
                         op._os_pick([os.path.join(P2, 'netlist', 'CE.net'), '--in', 'IN', '--out', 'OUT', '--set', 'P1=0.5', '--levels', '6', '--os-list', '8', '--linearize', 'Q1'])
                 except SystemExit: pass
-                finally: op.dk_setup, au.pots_not_set, op.subprocess.run = keep
+                finally: op.oracle_runs, au.pots_not_set, op.subprocess.run = keep
                 if seen['oracle'] != [('', 'P1=0.5'), ('', 'P1=1')]: fails.append(f'os-pick Oracle must be the full circuit at --set and at pot = 1, got {seen["oracle"]}')
                 if not seen['bridge'] or any(c_[c_.index('--linearize') + 1] != 'Q1' if '--linearize' in c_ else True for c_ in seen['bridge']): fails.append(f'os-pick must build the product with --linearize, got {seen["bridge"]}')
         # 3c. 0.16.24: a pipe without encoding= is read as cp1252 on Windows (freeze found no evidence there); a bare `--parallel` is `make -j` without a limit (OOM at 8 GB)

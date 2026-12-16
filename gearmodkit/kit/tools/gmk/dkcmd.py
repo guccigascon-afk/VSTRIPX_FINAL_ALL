@@ -615,7 +615,8 @@ def dk_bridge(net, opt):
 // Controls: the circuit's pots are the gear controls (setPot, positions of the emitted config by default).
 // ModelTargets (threshold/ratio/attack/release/knee) are NOT used by a circuit model.
 // Oversampling: the runtime calls processFrame at 2x; this adapter solves the circuit at {os_f}x a 44.1/48 kHz host (--os), and halves the
-// factor per octave of host rate (88.2/96 kHz: half, 176.4/192 kHz: a quarter, never below 2x): same solve rate, same alias, same CPU. Latency is constant.
+// factor per octave of host rate (88.2/96 kHz: half, 176.4/192 kHz: a quarter, never below 1x host): same solve rate, same alias, same CPU. Latency is constant.
+// 1x host (0.16.25): the second frame of each pair is the host sample itself (centre tap of the runtime's half-band), so only that one is solved.
 // Metering: grDb() = small-signal gain at 1 kHz (linearised at the operating point of the last prepare/reset) minus the
 // RMS output/input ratio, >= 0: level-dependent gain loss only, not insertion loss or EQ of the circuit.
 #include <algorithm>
@@ -641,7 +642,10 @@ struct CompModel {{
     static constexpr int kOs = {os_f};
     static constexpr int kSub = kOs / 2;                       // circuit solves per processFrame at 44.1/48 kHz
     static int subAt(double osRate) noexcept {{ int s = kSub; for (double r = 1.1 * 96000.0; s > 1 && osRate > r; r *= 2.0) s /= 2; return s; }}
-    int sub = kSub;
+    // the solve rate asked by --os is below the 2x rate of the runtime (--os 2 at 96 kHz, --os 2/4 at 192 kHz): solve once per host sample
+    static bool onceAt(double osRate) noexcept {{ return osRate > 1.1 * 48000.0 * kOs; }}
+    int sub = kSub, phase = 0;
+    bool once = false;
     // halfband pair delay 13 lower-rate samples + 2 pad samples per chain: even integer at 2x
     static constexpr int kLatencyOs = latencyOf(kSub);
     static constexpr double kGrRefHz = 1000.0;
@@ -668,7 +672,8 @@ struct CompModel {{
     }};
     std::array<Stage, 2> st_;
     void prepare(double osRate) noexcept {{
-        rate = osRate; sub = subAt(osRate);
+        sub = subAt(osRate); once = sub == 1 && onceAt(osRate); phase = 0;
+        rate = once ? 0.5 * osRate : osRate;                       // frames solved per second
         inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0;
         envCoeff = 1.0 - std::exp(-1.0 / (0.010 * std::max(rate, 1.0)));
         fadeStep_ = 1.0 / (0.025 * std::max(rate, 1.0));
@@ -686,7 +691,7 @@ struct CompModel {{
         updateRestGain();
     }}
     void reset() noexcept {{
-        inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0; fade_ = 1.0; prevCfg_ = cfg_; primed_ = false;
+        inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0; fade_ = 1.0; prevCfg_ = cfg_; primed_ = false; phase = 0;
         for (auto& ch : dk_) settle(ch[size_t(cfg_)]);
         for (auto& s : st_) s.reset();
         updateRestGain();
@@ -730,6 +735,10 @@ struct CompModel {{
     void processFrame(const float* input, const float* /*sc*/, float* output, int channels) noexcept {{
         const int n = std::min(channels, 2);
         double inSq = 0.0, outSq = 0.0;
+        if (once && (phase ^= 1)) {{                                 // interpolated frame: not solved; the runtime's decimator takes the other one
+            for (int c = 0; c < channels; ++c) output[c] = c < n ? 0.0f : input[c];
+            return;
+        }}
         primed_ = true;
         if (potsMoving_ && ++tick_ >= 32) smoothPots();
         const bool fading = fade_ < 1.0;
@@ -773,8 +782,8 @@ struct CompModel {{
                 const float b = s.down2.process(d[2], d[3]);
                 y = s.down1.process(a, b);
             }}
-            y = s.delayN(y, kLatencyOs - latencyOf(sub));
-            output[c] = y;
+            y = s.delayN(y, (kLatencyOs - latencyOf(sub)) / (once ? 2 : 1));
+            output[c] = once ? 2.0f * y : y;                       // centre tap of the decimator = 0.5
             inSq += double(input[c]) * input[c];
             outSq += double(y) * y;
         }}
@@ -815,6 +824,7 @@ private:
 }} // namespace vdl_comp
 """)
     print(f'dk bridge: CompModel.h + {ns_}_dk.h + gmk_dk_runtime.h -> {src_dir}')
+    if not opt.get('--os'): print('dk bridge: no --os given = 8x, 2-4 times the CPU many circuits need: run `gmk.py os-pick` with the same options and bridge again with the --os it prints')
 
 def dk_verify_cpp(net, opt):
     """dk verify-cpp <net> --models lib --map m [--config NAME=SET;..] [--name ns] [--outdir DIR] --in A[,B] --out C[,D]

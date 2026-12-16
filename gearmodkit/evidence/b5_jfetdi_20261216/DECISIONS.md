@@ -65,12 +65,12 @@ Thứ tự block: 1. Toàn mạch `VDL_JFETDI_R1` — chốt golden netlist, kh�
 
 ### VDL_JFETDI R1 DSP Oracle & Product 4b — PASS (netlist VDL_JFETDI R1 882efd0c)
 
-- Chạy lại 16/12 bằng kit 0.16.24 (kiểm toán đối kháng). Bản trước dùng `--linearize Q1`: ở P1=1, +6 dBu lệch Oracle −24 dB null, NMR +20,3 dB (nghe ra). Nay KHÔNG linearize.
+- Chạy lại 16/12 bằng kit 0.16.25 (os-pick chấm bằng nhạc, so Oracle 16x). Lượt 0.16.24 (kiểm toán đối kháng): Bản trước dùng `--linearize Q1`: ở P1=1, +6 dBu lệch Oracle −24 dB null, NMR +20,3 dB (nghe ra). Nay KHÔNG linearize.
 - `audit-diff` (`evidence/audit_diff.txt`): PASS.
-- `dk verify-cpp --oracle-spice` (`evidence/verify_cpp.txt`): BYPASS null −158,14 dB, PAD12 −196,27 dB; ngspice lệch gain 0,0007 dB, hài tối đa 0,22 dB.
-- `os-pick` (`evidence/os_pick_20261216.txt`): 8x NMR −22,0 dB; 4x +10,2 dB (vượt).
+- `dk verify-cpp --oracle-spice` (`evidence/verify_cpp.txt`): BYPASS null −158,23 dB, PAD12 −196,40 dB; ngspice lệch gain 0,0007 dB, hài tối đa 0,22 dB.
+- `os-pick` (`evidence/os_pick_20261216.txt`): 8x NMR −13,9 dB; 4x +0,7 dB (vượt sát, solo nốt 3,1 kHz ở +6 dBu); 2x +18,4 dB.
 - `audit-4b` 1 kHz, 5 kHz ở −20/−10/0/+6 dBu (`evidence/audit4b_1k.txt`, `evidence/audit4b_5k.txt`) và P1=1 ở 0/+6/+10 dBu (`evidence/audit4b_1k_P1max.txt`): 0 dòng SỬA. Đối chứng âm `output=+1 dB` (`evidence/negctrl_output1.txt`): FAIL đúng.
-- CPU stereo 12 điểm (`evidence/cpu_product.txt`): 11.94–23.81 % (trần 25 %, Xeon cloud 2,1 GHz).
+- CPU stereo 12 điểm (`evidence/cpu_product.txt`): 13.71–25.11 % (VƯỢT trần 25 % 0,11 điểm ở 15 kHz, `check --release` FAIL dòng này; Xeon cloud dùng chung, cùng giờ bản 0.16.24 là 26–28 %; A/B xen kẽ với bản 0.16.24 cùng giờ: 15 kHz nhẹ hơn 5–16 %, 1 kHz như nhau).
 - VST3 Linux, JUCE 8.0.12, `pluginval` s10 (`evidence/pluginval.txt`): SUCCESS.
 
 ## Trả lại từ DSP

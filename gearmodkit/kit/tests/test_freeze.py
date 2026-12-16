@@ -166,7 +166,7 @@ def main():
         nl = ['netlist/CE_R1.net', '--models', 'spice/models.lib', '--map', 'sync_map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND']
         r5 = run_gmk(P, 'audit-4b', *nl, '--dsp', 'dsp', '--levels', '-6', '--f', '5000', '--sec', '0.05')
         open(os.path.join(P, 'evidence', 'audit4b_5k.txt'), 'w', encoding='utf-8').write(r5.stdout)
-        # the os-pick text is typed here (a real run is 3 minutes of Python Newton), its `# cmd` is real: F0 below runs it and must confirm 8x
+        # the os-pick text is typed here (a real run takes 20 s), its `# cmd` is real: F0 below runs it and must confirm 8x
         open(os.path.join(P, 'evidence', 'os_pick_ce.txt'), 'w', encoding='utf-8').write(
             '# cmd: python3 -I kit/tools/gmk.py os-pick ' + ' '.join(nl) + f' --levels -6 --os-list 8\n# netlist netlist/CE_R1.net sha256 {nsha}\n=> os-pick: use --os 8 in dk bridge\n')
         rc_ = run_gmk(P, 'os-pick', '--cpu-only', '--dsp', 'dsp')

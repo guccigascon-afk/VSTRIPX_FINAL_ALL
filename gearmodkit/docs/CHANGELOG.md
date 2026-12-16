@@ -2,6 +2,13 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.25 (16/12, CPU: nhẹ nhất mà nhạc còn che hết sai lệch)
+- **`os-pick` chọn OS theo từng mạch, chạy TRƯỚC `dk bridge`** (khoảng 30-60 giây, trước 3-8 phút; Oracle là lõi C++ giải mạch đủ ở 16x). Chấm 5 tín hiệu giống nhạc (3 tông, saw lead, cymbal, full mix, solo nốt cao 3,1 kHz); dừng ở mức đầu tiên đạt. Lệch gain < 0,1 dB và pha < 5° không tính là nhiễu (MP573 2x 15 kHz: +5,4 dB -> bỏ ra). Pot = 1 luôn được đo thêm ở mức thấp nhất của `--levels`. Đổi tiêu chí: sine đơn 5 kHz và 9+11 kHz ở mức quá tải chỉ còn chấm khi thêm `--strict`.
+- Kết quả mạch mẫu (-6/+6 dBu): 12AX7 2x; BJT, biến áp+lõi 4x; JFET 8x; MP573 (+4/+18 dBu) 2x. Trước: 8x cho tất cả.
+- Runtime: điểm khởi đầu của mỗi mẫu dùng LU cũ + thay đổi nguồn khi ngoại suy không đủ chính xác. Cùng nghiệm (<= -137 dB trên 6 mạch, 48-384 kHz; riêng MP573 ở 36 V, giải 48 kHz: -28 dB, tốc độ này kit không dùng). Vòng Newton còn khoảng một nửa trên tín hiệu rộng băng. MP573 trong strip, +20 dB: 38,3 -> 25,7 % (48k), 43,0 -> 24,4 % (96k).
+- `dk bridge`: `--os 2` ở host 88,2k trở lên và `--os 4` ở 176,4k trở lên giải một lần mỗi mẫu host (trước: hai lần), latency không đổi. MP573 2x: 96k -22..-31 %, 192k -22..-47 %.
+- `os-pick --cpu-only` từ chối DSP demo (bridge hỏng thì từng báo "0,5 %"). `audit-4b` nói rõ khi chỉ trượt vì alias của sine đơn. Ngưỡng gate không đổi.
+
 ## 0.16.24 (16/12, kiểm toán đối kháng 0.16.23)
 - **Gate:** `audit-4b --linearize` và `os-pick --linearize` đơn giản hoá cả Oracle, nên sai lệch tự triệt tiêu. JFET DI của B5 lượt 3 (`--linearize Q1`), P1=1, +6 dBu: in null -76 dB, thật -24 dB, NMR +20,3 dB (nghe ra); release vẫn PASS. Nay `audit-4b` từ chối cờ đó; `os-pick` chỉ linearize sản phẩm, đo thêm mọi pot ở 1; release đòi os-pick có cùng `--linearize` với dòng `emit:`.
 - Runtime: LU cỡ 3-8 mở vòng sẵn (cùng phép tính, cùng thứ tự; trùng từng bit trên 7 mạch). Mạch 2 transistor, sine 15 kHz: CPU khoảng 30 -> 24 %, nên không cần linearize để qua trần 25 %.

@@ -175,3 +175,4 @@
 - 2026-12-16 · Kit 0.16.17: runtime thêm bước cứu Newton (chỉ chạy khi không hội tụ); bằng chứng chạy lại.
 - 2026-12-16 · Kit 0.16.19: ước lượng sai số Newton sửa cho đèn; vòng lặp biết trước cỡ ma trận; bằng chứng chạy lại, null 4b không đổi, CPU 15 kHz +10 dBu xem cpu_LINE30_linux.txt.
 - 2026-12-16 · Kit 0.16.24: runtime đổi (stereo SIMD, LU mở vòng). Đo lại cả 5 bằng chứng: 4b 1 kHz, 15 kHz `BỎ QUA`, verify-cpp null −138 dB, anchor 14/14, CPU +20 dB 37,7 → 29,6 % (`reports/cpu_LINE30_linux.txt`).
+- 2026-12-16 · Kit 0.16.25: runtime `339cae4d` (điểm khởi đầu Newton từ LU cũ, cùng nghiệm). Đo lại cả 5 bằng chứng: 4b 1 kHz, 15 kHz `BỎ QUA`, anchor 14/14, CPU +20 dB 48k 38,3 → 25,7 %, 96k 43,0 → 24,4 % (`reports/cpu_LINE30_linux.txt`).
