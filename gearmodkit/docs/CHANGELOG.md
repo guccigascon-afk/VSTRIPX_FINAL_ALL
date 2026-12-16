@@ -2,6 +2,12 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.27 (17/12, CPU nhẹ hết mức tai cho phép)
+- **`os-pick` tự tìm linh kiện không ai nghe ra là phi tuyến** (nguồn dòng, diode bias...) và đưa chúng ra khỏi bộ giải. So trực tiếp với mạch đầy đủ ở cùng OS, 5 tín hiệu, mọi mức trong `--levels` và +6 dBFS vào plugin, mọi vị trí pot; chỉ giữ khi mọi ca dưới ngưỡng che, nên clip vẫn còn. In ra `--os N --linearize ...` để chép cho `dk bridge`. `--no-auto` để tắt.
+- Preamp 7 transistor, 2x, stereo 48k (0,5 FS / clip / 15 kHz): 74 / 81 / 52 % -> 20 / 23 / 20 %; null so mạch đầy đủ -121 dB ở -20 dBu, -62 dB khi đang clip. MP573 và JFET DI: linh kiện nào cũng nghe ra, không bỏ được.
+- Gate: sản phẩm nặng hơn kết quả `os-pick` (OS cao hơn, hoặc không dùng `--linearize` nó in) là FAIL.
+- Bộ giải có bản tối ưu thêm cho 7, 9, 10, 12 cổng phi tuyến.
+
 ## 0.16.26 (17/12, lượt dùng thật đầu tiên bởi phiên khác: AB528 kẹt ở S3)
 - **C++ `dcok=0` trên preamp rời ghép trực tiếp: sửa gốc.** Nút chỉ chạm transistor/diode (Q3→Q4, LED bias, tải nguồn dòng) làm điện trở cổng tới 1e11 ohm, double không đủ chữ số. Nay khi điện trở cổng ở DC > 1e9 ohm, 1 µS qua mỗi mối nối được chuyển từ linh kiện sang ma trận tuyến tính (i = S·v + i'): cùng phương trình, không thêm linh kiện, netlist giữ nguyên. Áp cho cả Python lẫn C++. Mạch không có nút như vậy: ra giống từng bit bản 0.16.25 (5 mạch, 48–384 kHz).
 - Dò điểm DC: bước nâng nguồn giữa chừng không hội tụ không còn bị tính là hỏng, điểm ở đủ nguồn quyết định; trượt thì thử lại 200 bước.

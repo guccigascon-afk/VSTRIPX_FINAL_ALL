@@ -25,6 +25,7 @@ def main():
     case('complete evidence passes', 8, 8, ['1000', '5000'], 1, False)
     case('no os-pick file fails', 8, None, ['1000', '5000'], 1, True)
     case('product OS lower than os-pick fails', 4, 8, ['1000', '5000'], 1, True)
+    case('product heavier than os-pick asks fails', 8, 4, ['1000', '5000'], 1, True)
     case('only 1 kHz evidence fails', 8, 8, ['1000'], 1, True)
     case('no pluginval log fails', 8, 8, ['1000', '5000'], 1, True, pv='')
     case('pluginval at strictness 5 fails', 8, 8, ['1000', '5000'], 1, True, pv='Strictness level: 5\nSUCCESS\n')

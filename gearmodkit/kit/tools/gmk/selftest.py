@@ -1305,6 +1305,7 @@ def selftest_standalone():
         ('test_verify_cpp_partitioned.py', 'Phase 2 fix: dk verify-cpp --outdir StageChain + real Newton stats + clean outdir + anchor HIL polarity check'),
         ('test_prune_signal_dead.py', 'exact signal-dead stage pruning (bypassed stage on ideal DC rail -> null < -170 dB)'),
         ('test_freeze.py', '0.16.22 R1 freeze: positive FROZEN + 7 negative controls (missing # cmd, forged null/CPU, flag injection, hand-typed uncited evidence)'),
+        ('test_auto_light.py', '0.16.27 os-pick finds the parts nobody hears: lighter product, still clips, null vs full circuit + negative control'),
         ('test_direct_coupled.py', '0.16.26 direct-coupled preamp: DC in Python and C++, ngspice, audit-diff, search_log when sites refuse + negative controls'),
         ('test_lu_reuse.py', '0.16.22 R4 kept-LU solver path across BJT/JFET/Triode/Op-amp+Opto + ON/OFF A/B <= -120 dB'),
         ('test_refusals.py', '0.16.22 R4 refusals: ac --sens, anchor fr_db, os-pick --cpu-only + clip/15kHz CPU'),

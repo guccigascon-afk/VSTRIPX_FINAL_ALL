@@ -177,3 +177,4 @@
 - 2026-12-16 · Kit 0.16.24: runtime đổi (stereo SIMD, LU mở vòng). Đo lại cả 5 bằng chứng: 4b 1 kHz, 15 kHz `BỎ QUA`, verify-cpp null −138 dB, anchor 14/14, CPU +20 dB 37,7 → 29,6 % (`reports/cpu_LINE30_linux.txt`).
 - 2026-12-16 · Kit 0.16.25: runtime `339cae4d` (điểm khởi đầu Newton từ LU cũ, cùng nghiệm). Đo lại cả 5 bằng chứng: 4b 1 kHz, 15 kHz `BỎ QUA`, anchor 14/14, CPU +20 dB 48k 38,3 → 25,7 %, 96k 43,0 → 24,4 % (`reports/cpu_LINE30_linux.txt`).
 - 2026-12-17 · Kit 0.16.26: runtime `25fe12ac`; MP573 ra giống từng bit, CPU như cũ. Đo lại cả 5 bằng chứng để khớp dấu DSP.
+- 2026-12-17 · Kit 0.16.27: runtime `9d04784f` (thêm bản tối ưu cho cỡ mạch khác; MP573 không đổi). Đo lại 5 bằng chứng để khớp dấu DSP.

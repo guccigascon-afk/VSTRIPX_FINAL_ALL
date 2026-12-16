@@ -786,10 +786,14 @@ private:
     double errEx = 0.0, errTan = 0.0;                             // running error of each guess
     bool pinOk = false;
     void luSolve(double* b) const noexcept {
+#ifdef GMK_DK_NV_ONLY                                                  // os-pick trial builds: one circuit, one size, a third of the compile time
+        luSolveN<GMK_DK_NV_ONLY>(b); return;
+#else
         switch (nv) {
             case 1: luSolveN<1>(b); break; case 2: luSolveN<2>(b); break; case 3: luSolveN<3>(b); break; case 4: luSolveN<4>(b); break;
-            case 5: luSolveN<5>(b); break; case 6: luSolveN<6>(b); break; case 8: luSolveN<8>(b); break; default: luSolveN<0>(b);
+            case 5: luSolveN<5>(b); break; case 6: luSolveN<6>(b); break; case 7: luSolveN<7>(b); break; case 8: luSolveN<8>(b); break; case 9: luSolveN<9>(b); break; case 10: luSolveN<10>(b); break; case 12: luSolveN<12>(b); break; default: luSolveN<0>(b);
         }
+#endif
     }
     inline void solveNonlinearStep() noexcept {
         // 0.16.25: first guess of the sample. Extrapolation of the last 3 solutions is free and exact enough on slow signals. When it is not (fast or clipped
@@ -1776,12 +1780,18 @@ private:
 
     // Same solver with the matrix size known to the compiler for the usual small circuits (1-4 tubes/transistors).
     bool newton(const double* p, int maxiter, double tol, bool damped = false, double stepTol = 0.0) noexcept {
+#ifdef GMK_DK_NV_ONLY
+        return newtonN<GMK_DK_NV_ONLY>(p, maxiter, tol, damped, stepTol);
+#else
         switch (nv) {
             case 1: return newtonN<1>(p, maxiter, tol, damped, stepTol); case 2: return newtonN<2>(p, maxiter, tol, damped, stepTol);
             case 3: return newtonN<3>(p, maxiter, tol, damped, stepTol); case 4: return newtonN<4>(p, maxiter, tol, damped, stepTol);
             case 5: return newtonN<5>(p, maxiter, tol, damped, stepTol); case 6: return newtonN<6>(p, maxiter, tol, damped, stepTol);
-            case 8: return newtonN<8>(p, maxiter, tol, damped, stepTol); default: return newtonN<0>(p, maxiter, tol, damped, stepTol);
+            case 7: return newtonN<7>(p, maxiter, tol, damped, stepTol); case 8: return newtonN<8>(p, maxiter, tol, damped, stepTol);
+            case 9: return newtonN<9>(p, maxiter, tol, damped, stepTol); case 10: return newtonN<10>(p, maxiter, tol, damped, stepTol);
+            case 12: return newtonN<12>(p, maxiter, tol, damped, stepTol); default: return newtonN<0>(p, maxiter, tol, damped, stepTol);
         }
+#endif
     }
 
     // 0.16.21: solve with the LU of an earlier sample plus one step of iterative refinement against the slopes of this sample (Ji).

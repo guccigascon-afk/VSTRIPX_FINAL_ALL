@@ -390,12 +390,13 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     for f in sorted(glob.glob(os.path.join(ev, 'os_pick*.txt'))):
         body = rd(f); hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]
         if hits and on_net(f, body):
-            mp = re.search(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', body, re.M)
-            lin_f = ','.join(sorted(mp.group(1).split(','))) if mp and mp.group(1) != '-' else ''
-            if lin_f != lin: skipped.append(f'{os.path.basename(f)} (measured --linearize {lin_f or "-"}, product has --linearize {lin or "-"}: run os-pick with the same --linearize as dk bridge)'); continue
+            mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', body, re.M)          # the last one is what os-pick ended with
+            lin_f = ','.join(sorted(mp[-1].split(','))) if mp and mp[-1] != '-' else ''
+            if lin_f != lin: skipped.append(f'{os.path.basename(f)} (measured --linearize {lin_f or "-"}, product has --linearize {lin or "-"}: build with what os-pick printed and write the same --linearize on the `- emit:` line of DECISIONS)'); continue
             use += hits
     if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
     elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
+    elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
     fq = set()
     for f in sorted(glob.glob(os.path.join(root, '**', 'audit4b*.txt'), recursive=True)):
         if 'superseded' in os.path.relpath(f, root).split(os.sep): continue

@@ -1,6 +1,6 @@
-# dsp sha256 dsp/source/Block.h=56a45778 dsp/source/CompModel.h=c1179e4e dsp/source/CompRuntime.h=25de1550 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=969abbb3 dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=25fe12ac dsp/source/jfetdi_dk.h=907ae10c spice/models.lib=22d5d9aa
+# dsp sha256 dsp/source/Block.h=673fb884 dsp/source/CompModel.h=32ea58a3 dsp/source/CompRuntime.h=25de1550 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=872b4377 dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=9d04784f dsp/source/jfetdi_dk.h=21a5522f spice/models.lib=22d5d9aa
 Started validating: /tmp/aud/staff/N/VDL_JFETDI/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL_JFETDI.vst3
-Random seed: 0x64be6a4
+Random seed: 0x241c36e
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------

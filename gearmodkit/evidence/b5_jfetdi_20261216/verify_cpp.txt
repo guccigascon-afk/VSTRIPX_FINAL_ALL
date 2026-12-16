@@ -1,10 +1,10 @@
-gear_dk.h: 2 configs, pot groups ['P1'] -> /tmp/gmk_vcpp_w8vfz7yt
+gear_dk.h: 2 configs, pot groups ['P1'] -> /tmp/gmk_vcpp_suv0yx0a
 # cmd: python3 -I ../../../../../home/claude/vstripx_final_all/gearmodkit/kit/tools/gmk.py dk verify-cpp netlist/VDL_JFETDI_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --config 'BYPASS=SW1=LO,P1=0.5;PAD12=SW1=HI,P1=0.5' --os 8 --oracle-spice --level 0
 # netlist netlist/VDL_JFETDI_R1.net sha256 882efd0c
 # mode: monolithic
-# dsp sha256 dsp/source/Block.h=56a45778 dsp/source/CompModel.h=c1179e4e dsp/source/CompRuntime.h=25de1550 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=969abbb3 dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=25fe12ac dsp/source/jfetdi_dk.h=907ae10c spice/models.lib=22d5d9aa
+# dsp sha256 dsp/source/Block.h=673fb884 dsp/source/CompModel.h=32ea58a3 dsp/source/CompRuntime.h=25de1550 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=872b4377 dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=9d04784f dsp/source/jfetdi_dk.h=21a5522f spice/models.lib=22d5d9aa
 check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 33 lines skipped (gmk:off))
 compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
-BYPASS      : null -158.23 dB (PASS <= -120 dB) | dc 1.4e-09 V (PASS <= 1e-4) | CPU   325.5 ns/spl (12.50% @ 384k,   8.0x RT) | nl=4 state=7 newton=1.15/4 | alias@15k  -46.5 dBc (re max(15k, 1k out))
-PAD12       : null -196.40 dB (PASS <= -120 dB) | dc 1.1e-10 V (PASS <= 1e-4) | CPU   334.0 ns/spl (12.82% @ 384k,   7.8x RT) | nl=4 state=7 newton=1.13/3 | alias@15k  -59.4 dBc (re max(15k, 1k out))
+BYPASS      : null -158.23 dB (PASS <= -120 dB) | dc 1.4e-09 V (PASS <= 1e-4) | CPU   515.3 ns/spl (19.79% @ 384k,   5.1x RT) | nl=4 state=7 newton=1.15/4 | alias@15k  -46.5 dBc (re max(15k, 1k out))
+PAD12       : null -196.40 dB (PASS <= -120 dB) | dc 1.1e-10 V (PASS <= 1e-4) | CPU   511.0 ns/spl (19.62% @ 384k,   5.1x RT) | nl=4 state=7 newton=1.13/3 | alias@15k  -59.4 dBc (re max(15k, 1k out))
 oracle ngspice: gain +10.020 vs +10.021 dB (diff 0.0007 dB) | max harm diff (> -90 dBc) 0.22 dB, max residual -85.2 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)

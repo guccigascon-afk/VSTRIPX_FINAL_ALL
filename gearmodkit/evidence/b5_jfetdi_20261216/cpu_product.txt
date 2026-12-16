@@ -1,15 +1,15 @@
 # cmd: python3 -I ../../../../../home/claude/vstripx_final_all/gearmodkit/kit/tools/gmk.py os-pick --cpu-only --dsp dsp
-# dsp sha256 dsp/source/Block.h=56a45778 dsp/source/CompModel.h=c1179e4e dsp/source/CompRuntime.h=25de1550 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=969abbb3 dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=25fe12ac dsp/source/jfetdi_dk.h=907ae10c spice/models.lib=22d5d9aa
-# gmk 0.16.26 os-pick --dsp dsp | g++ -std=c++17 -O2 | stereo, CPU time, best of 60 x 0.2 s (1 kHz + clip + 15 kHz), default knobs
-stereo product, 1 kHz at 0.05 FS: 15.50% @ 48k
-stereo product, 1 kHz at 0.50 FS: 19.24% @ 48k
-stereo product, 1 kHz at 2.00 FS (clip): 21.68% @ 48k
-stereo product, 15 kHz at 0.50 FS: 27.36% @ 48k
-stereo product, 1 kHz at 0.05 FS: 15.84% @ 96k
-stereo product, 1 kHz at 0.50 FS: 18.84% @ 96k
-stereo product, 1 kHz at 2.00 FS (clip): 21.71% @ 96k
-stereo product, 15 kHz at 0.50 FS: 28.39% @ 96k
-stereo product, 1 kHz at 0.05 FS: 15.71% @ 192k
-stereo product, 1 kHz at 0.50 FS: 19.70% @ 192k
-stereo product, 1 kHz at 2.00 FS (clip): 22.22% @ 192k
-stereo product, 15 kHz at 0.50 FS: 28.13% @ 192k
+# dsp sha256 dsp/source/Block.h=673fb884 dsp/source/CompModel.h=32ea58a3 dsp/source/CompRuntime.h=25de1550 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=872b4377 dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=9d04784f dsp/source/jfetdi_dk.h=21a5522f spice/models.lib=22d5d9aa
+# gmk 0.16.27 os-pick --dsp dsp | g++ -std=c++17 -O2 | stereo, CPU time, best of 60 x 0.2 s (1 kHz + clip + 15 kHz), default knobs
+stereo product, 1 kHz at 0.05 FS: 15.49% @ 48k
+stereo product, 1 kHz at 0.50 FS: 19.15% @ 48k
+stereo product, 1 kHz at 2.00 FS (clip): 21.65% @ 48k
+stereo product, 15 kHz at 0.50 FS: 27.20% @ 48k
+stereo product, 1 kHz at 0.05 FS: 16.08% @ 96k
+stereo product, 1 kHz at 0.50 FS: 18.66% @ 96k
+stereo product, 1 kHz at 2.00 FS (clip): 21.37% @ 96k
+stereo product, 15 kHz at 0.50 FS: 28.37% @ 96k
+stereo product, 1 kHz at 0.05 FS: 15.50% @ 192k
+stereo product, 1 kHz at 0.50 FS: 19.53% @ 192k
+stereo product, 1 kHz at 2.00 FS (clip): 22.16% @ 192k
+stereo product, 15 kHz at 0.50 FS: 28.53% @ 192k

@@ -123,7 +123,7 @@ def _rerun_ospick(fp, root, timeout):
     try: av = shlex.split(cmdl)
     except ValueError as e: return f'unparsable # cmd ({e})'
     if len(av) < 5 or av[:2] != ['python3', '-I'] or os.path.basename(av[2]) != 'gmk.py' or av[3] != 'os-pick' or '--cpu-only' in av: return f'refused to re-run (only gmk.py os-pick): {cmdl[:100]}'
-    osn = re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)[-1]; av = av[4:]
+    osn = re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)[-1]; av = av[4:]; want = re.findall(r'^(=> os-pick: use --os \d+(?: --linearize \S+)?)', body, re.M)[-1]      # 0.16.27: the lighter circuit too
     for k in ('--save', '--wav', '--os-list', '--nmr-limit'):
         if k in av: i = av.index(k); del av[i:i + 2]
     if '--dsp' in av:
@@ -134,7 +134,7 @@ def _rerun_ospick(fp, root, timeout):
         r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', *av, '--os-list', osn, '--save', tf.name], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
     except subprocess.TimeoutExpired: return f'timeout {timeout:g}s'
     finally: os.unlink(tf.name)
-    if r.returncode != 0 or f'=> os-pick: use --os {osn}' not in r.stdout: return f'fresh os-pick does not confirm --os {osn}: ' + ' '.join((r.stdout + r.stderr).split())[-160:]
+    if r.returncode != 0 or not any(l_ == want or l_.startswith(want + ' in') for l_ in r.stdout.splitlines()): return f'fresh os-pick does not confirm --os {osn}: ' + ' '.join((r.stdout + r.stderr).split())[-160:]
     return None
 
 

@@ -1,4 +1,4 @@
-# AGENTS — Gear Mod Kit v0.16.26
+# AGENTS — Gear Mod Kit v0.16.27
 
 Yêu cầu mới nhất của người dùng quyết định đích và phạm vi. Kit nằm trong plugin; Project chỉ giữ `netlist/`, `DECISIONS.md` (sổ duy nhất), `sources/`, `dsp/`, file kết quả. Không copy `AGENTS.md` hay tool vào Project. Trả lời tiếng Việt, ngắn, kết luận trước, một bước tiếp theo.
 
@@ -35,7 +35,7 @@ Dưới Bỏ qua: dừng. Trên Sửa: sửa. Ở giữa: `gmk.py os-pick` quy�
 ## DSP — Oracle 4a & Sản phẩm 4b (S3–S4)
 - **4a Oracle:** tách lớp mạch (bám netlist) và lớp target-fit (chỉ cho gap, bật tắt được). Không trộn trục solver (`dk thd` vs `spice thd`) với trục model bỏ. Kiểm FR tín hiệu nhỏ so `ac`, `kVfs`/0 VU và cực tính.
 - **4b Sản phẩm:** đo CPU baseline trước khi tối ưu; dừng khi bước tiếp lợi < 5%. Thứ tự: profile → precompute/thưa → partition/gộp tuyến tính → ADAA/oversampling → `--linearize`/LUT.
-- **Oversampling:** plugin từ `dk bridge`: chạy `os-pick` TRƯỚC rồi `dk bridge --os <số nó chọn>` (mức nhẹ nhất chưa nghe ra; không truyền = `8x`, nặng 2–4 lần mức nhiều mạch cần). Host 96/192k tự giảm số lần giải. DSP viết tay: trần nội bộ `~192 kHz`; không oversample tầng tuyến tính. `audit-4b` phủ ≥ 3 mức, ≥ 2 tần số, aliasing `15 kHz`, PDC và `ear --sum` (nếu có Blend).
+- **Oversampling:** plugin từ `dk bridge`: chạy `os-pick` TRƯỚC rồi `dk bridge` với đúng `--os N [--linearize ...]` nó in (mức nhẹ nhất chưa nghe ra; không truyền = `8x`, nặng 2–4 lần mức nhiều mạch cần). Host 96/192k tự giảm số lần giải. DSP viết tay: trần nội bộ `~192 kHz`; không oversample tầng tuyến tính. `audit-4b` phủ ≥ 3 mức, ≥ 2 tần số, aliasing `15 kHz`, PDC và `ear --sum` (nếu có Blend).
 - **Fit:** chỉ tham số có tên của khối linh hồn; giữ tập holdout. Cấm vòng dry/wet, black-box.
 
 ## Báo xong
