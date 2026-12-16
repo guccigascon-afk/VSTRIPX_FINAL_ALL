@@ -27,7 +27,7 @@ Sổ duy nhất của Project. Bảng Netlist và mục Block do `gmk.py lock` g
   2. Công tắc Pad SW1 (LO = 0 dB bypass, HI = −12 dB chia áp 30k/10k) giữ độ sạch cho nguồn nóng.
   3. Khi đẩy mức vào (−10 đến 0 dBu): tầng JFET 2N5486 Class-A nén mềm tự nhiên (giảm gain ~0.74 dB tại 0 dBu), giàu hài bậc 2 ấm áp.
   4. Tầng đệm BC550C emitter-follower kéo biến áp ra T1 1:1 (15 H, DCR 50/50 Ω, k=0.999) vào tải 10 kΩ giữ transient chắc, không sụp tải.
-  5. Không phát sinh aliasing nghe được ở 15 kHz; CPU stereo ≤ 25% một nhân ở 48/96/192 kHz.
+  5. Không phát sinh aliasing nghe được ở 15 kHz; CPU stereo mục tiêu ≤ 25% một nhân ở 48/96/192 kHz.
 - Điều kiện: IN → OUT tải 10 kΩ, nguồn V+ = +24 V, cấu hình mặc định `SW1=LO, P1=0.5`, cấu hình phụ `SW1=HI` (Pad −12 dB).
 - Mốc mức của donor: 1.0 FS = 1 V tại IN/OUT; mức kiểm tra chuẩn −20, −10, 0 dBu.
 
@@ -65,12 +65,12 @@ Thứ tự block: 1. Toàn mạch `VDL_JFETDI_R1` — chốt golden netlist, kh�
 
 ### VDL_JFETDI R1 DSP Oracle & Product 4b — PASS (netlist VDL_JFETDI R1 882efd0c)
 
-- Chạy lại 16/12 bằng kit 0.16.25 (os-pick chấm bằng nhạc, so Oracle 16x). Lượt 0.16.24 (kiểm toán đối kháng): Bản trước dùng `--linearize Q1`: ở P1=1, +6 dBu lệch Oracle −24 dB null, NMR +20,3 dB (nghe ra). Nay KHÔNG linearize.
+- Chạy lại 16/12 bằng kit 0.16.26 (os-pick chấm bằng nhạc, so Oracle 16x). Lượt 0.16.24 (kiểm toán đối kháng): Bản trước dùng `--linearize Q1`: ở P1=1, +6 dBu lệch Oracle −24 dB null, NMR +20,3 dB (nghe ra). Nay KHÔNG linearize.
 - `audit-diff` (`evidence/audit_diff.txt`): PASS.
 - `dk verify-cpp --oracle-spice` (`evidence/verify_cpp.txt`): BYPASS null −158,23 dB, PAD12 −196,40 dB; ngspice lệch gain 0,0007 dB, hài tối đa 0,22 dB.
 - `os-pick` (`evidence/os_pick_20261216.txt`): 8x NMR −13,9 dB; 4x +0,7 dB (vượt sát, solo nốt 3,1 kHz ở +6 dBu); 2x +18,4 dB.
 - `audit-4b` 1 kHz, 5 kHz ở −20/−10/0/+6 dBu (`evidence/audit4b_1k.txt`, `evidence/audit4b_5k.txt`) và P1=1 ở 0/+6/+10 dBu (`evidence/audit4b_1k_P1max.txt`): 0 dòng SỬA. Đối chứng âm `output=+1 dB` (`evidence/negctrl_output1.txt`): FAIL đúng.
-- CPU stereo 12 điểm (`evidence/cpu_product.txt`): 13.71–25.11 % (VƯỢT trần 25 % 0,11 điểm ở 15 kHz, `check --release` FAIL dòng này; Xeon cloud dùng chung, cùng giờ bản 0.16.24 là 26–28 %; A/B xen kẽ với bản 0.16.24 cùng giờ: 15 kHz nhẹ hơn 5–16 %, 1 kHz như nhau).
+- CPU stereo 12 điểm (`evidence/cpu_product.txt`): 15,50–28,39 % một nhân Xeon cloud đang bận (0.16.25 cùng DSP đo 13,71–25,11 % lúc vắng hơn). Kit 0.16.26: trên 25 % là WARN, không còn FAIL (A/B xen kẽ với bản 0.16.24 cùng giờ: 15 kHz nhẹ hơn 5–16 %, 1 kHz như nhau).
 - VST3 Linux, JUCE 8.0.12, `pluginval` s10 (`evidence/pluginval.txt`): SUCCESS.
 
 ## Trả lại từ DSP

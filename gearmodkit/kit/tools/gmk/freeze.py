@@ -6,7 +6,7 @@
      the FRESH output must pass the same release validators, carry the same netlist + dsp stamp, and its null/gain/harmonic rows must
      match the stored ones (tol 0.5 dB; CPU/Newton timing lines are not compared).
   4. cpu: a `g++ ... <file>.cpp -o <bin> && ./<bin>` command is rebuilt in a temp dir from files INSIDE the Project and re-measured;
-     the fresh figures must pass the CPU ceiling and stay within 3x of the stored ones (a 10x forged table cannot pass).
+     the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
      those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp (checked by the gate).
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--timeout S]     rc 0 = FROZEN, 1 = FAIL"""
@@ -170,7 +170,7 @@ def cmd_freeze(a):
         if stem == 'cpu':
             fresh, err = _rerun_cpu(cmdl, root, to)
             if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
-            es = _validate_cpu(fresh, bn, max_pct=25.0)
+            es = _validate_cpu(fresh, bn)
             ov = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', old)]; nv = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', fresh)]
             if not nv or len(nv) != len(ov): es.append(f'{bn} fresh run has {len(nv)} CPU rows, stored {len(ov)}')
             else:

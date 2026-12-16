@@ -1,4 +1,4 @@
-# HANDOFF — Gear Mod Kit 0.16.25 (chỉ dành cho bảo trì/phát triển bộ kit)
+# HANDOFF — Gear Mod Kit 0.16.26 (chỉ dành cho bảo trì/phát triển bộ kit)
 
 > Luật làm gear (`HW`, `DSP`, `Gate`, 4 lớp Oracle, `ANTI_SYCOPHANCY`) nằm duy nhất ở `kit/AGENTS.md` — không lặp lại ở đây. Người dùng bộ kit để làm gear mới bắt đầu từ `SKILL.md` → `kit/AGENTS.md` → `skills/gmk-*/SKILL.md`.
 
@@ -32,12 +32,12 @@ Selftest đầy đủ chạy trước 3 sửa chỉ-tài-liệu cuối (README g
 | `check --root fixtures/demo` | `=> PASS` | `=> PASS` |
 Slim = full bỏ tài liệu dev (STATE, CLAUDE, CHANGELOG, AGENT_ERRORS, AUDIT_BRIEF, USER_PROMPTS, docs/L43, evidence/, make_slim.py); mọi file chung trùng byte (`diff -rq` sạch). Không có code riêng cho slim.
 
-## 1a. Trạng thái 16/12 (kit 0.16.25) — thay cho mọi số cũ hơn ở dưới
+## 1a. Trạng thái 16/12 (kit 0.16.26) — thay cho mọi số cũ hơn ở dưới
 | Mục | Kết quả | Lệnh |
 |---|---|---|
 | selftest full / slim | rc 0 cả hai: full 252 PASS, slim 251 PASS, 0 NOT RUN; slim 360 file, 0 file nội bộ | `gmk.py selftest` |
 | TS500 | PASS; `=> FROZEN` (verify-cpp 4 dòng, 4b 82 dòng khớp, CPU 5,4/12,3/13,9 %), chạy ở code page cp1252 | `check --release` (không cờ), `freeze` |
-| MP573 | 5 bằng chứng đo lại trên runtime `339cae4d`; release chỉ còn 2 dòng ACCEPT chờ người | `check --root mp573_gate --release` |
+| MP573 | 5 bằng chứng đo lại trên runtime `25fe12ac`; release chỉ còn 2 dòng ACCEPT chờ người | `check --root mp573_gate --release` |
 | B5 (`VDL_JFETDI`) | không linearize: NMR 8x −13,9 dB, 4x +0,7 dB (so Oracle 16x, nhạc), CPU 13,7–25,1 %, pluginval 10 SUCCESS | `evidence/b5_jfetdi_20261216/` |
 | Tiêu chí tai | bảng `AGENTS.md` (hài theo `n²/4`, Shorter 1950) + NMR đơn giản hoá của `os-pick` (Schroeder/Terhardt, không phải PEAQ đầy đủ) | `ear.py`, `ospick.py` |
 

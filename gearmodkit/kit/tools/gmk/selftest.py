@@ -1195,6 +1195,9 @@ def selftest_v135():
             ok('K4 audit-4b: silent Oracle --out -> FAIL no signal (mutation-checked)', rs3.returncode == 1 and 'no signal at --out' in rs3.stdout + rs3.stderr and 'Traceback' not in rs3.stderr, rs3.stdout[-300:] + rs3.stderr[-300:])
         else:                                                   # F2: a missing SAT base used to skip K1 silently while selftest stayed rc=0
             print('v0.13.5 K1 audit-4b --dsp SAT base (VDL_SAT_DSP_Base_1_0_0): NOT RUN'); not_run += 1
+        def no_split(kd):
+            pd_ = os.path.join(kd, 'tools', 'dk.py'); td_ = open(pd_, encoding='utf8').read(); assert td_.count('KPORT_MAX, GSHIFT = 1e9') == 1
+            open(pd_, 'w', encoding='utf8', newline='').write(td_.replace('KPORT_MAX, GSHIFT = 1e9', 'KPORT_MAX, GSHIFT = 1e99'))
         # K3: TS500 (cond 2e12) C++ vs Python at -10 dBu: signal null and DC judged apart (before 9c6153b: -100 dB FAIL) and the Newton
         # residual floor 1e-8 V (with the Z2V4 NBV slope, 1e-9 left 19 non-converged samples). Indicator LEDs = PROXY stand-ins, not in the signal path
         ts_net = os.path.join(os.path.dirname(KIT), 'fixtures', 'ts500_r2', 'TS500.net')
@@ -1218,9 +1221,10 @@ def selftest_v135():
             kmut = j('kit_mut'); shutil.copytree(KIT, kmut, ignore=shutil.ignore_patterns('sources', 'tests', '__pycache__'))
             rt_ = os.path.join(kmut, 'templates', 'gmk_dk_runtime.h'); tx_ = open(rt_, encoding='utf8').read()
             open(rt_, 'w', encoding='utf8', newline='').write(tx_.replace('rmax < 1e-8', 'rmax < 1e-9').replace('#define GMK_DK_STEP_TOL 1e-7', '#define GMK_DK_STEP_TOL 0.0'))
+            no_split(kmut)                                  # 0.16.26: TS500 is one of the circuits the conductance split cures; the floor matters without it
             r3m = subprocess.run([sys.executable, os.path.join(kmut, 'tools', 'gmk.py'), 'dk', 'verify-cpp', ts_net, '--board', 'MAIN', '--models', j('ts.lib'), '--map', j('ts_map.tsv'), '--gnd', '0V',
                                   '--set', 'SW1=MID,SW2=HI,SW3=MID,SW4=MID', '--in', 'IN_HOT,IN_COLD', '--out', 'OUT_HOT,OUT_COLD', '--load', 'OUT_HOT,OUT_COLD=10k', '--level', '-10', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
-            ok('L5 K3 negative control: residual floor 1e-9 -> verify-cpp FAILs with Newton failures (the 1e-8 floor is what K3 depends on)', r3m.returncode != 0 and re.search(r'newton fails=\d+', r3m.stdout + r3m.stderr) is not None, r3m.stdout[-300:] + r3m.stderr[-300:])
+            ok('L5 K3 negative control: no split and residual floor 1e-9 -> verify-cpp FAILs with Newton failures (the 1e-8 floor is what K3 depends on)', r3m.returncode != 0 and re.search(r'newton fails=\d+', r3m.stdout + r3m.stderr) is not None, r3m.stdout[-300:] + r3m.stderr[-300:])
         else:
             print('v0.13.5 K3 TS500 verify-cpp (fixtures/ts500_r2): NOT RUN'); not_run += 1
         # L36: project TS500 netlist (SW2a/SW2b, Q1 + U13 REG_ADJ sink): the first rail step of dc() cycles for 200 plain Newton steps (dmax 4160 V);
@@ -1235,9 +1239,10 @@ def selftest_v135():
             k36 = j('kit_l36'); shutil.copytree(KIT, k36, ignore=shutil.ignore_patterns('sources', 'tests', '__pycache__'))
             rt36 = os.path.join(k36, 'templates', 'gmk_dk_runtime.h'); t36 = open(rt36, encoding='utf8').read()
             rescue = 'return newton(p, 200, 1e-10, true);'
-            open(rt36, 'w', encoding='utf8', newline='').write(t36.replace(rescue, 'return false;'))
+            open(rt36, 'w', encoding='utf8', newline='').write(t36.replace(rescue, 'return false;').replace('                ok = dcNewton(pin.data());', '                ok = dcNewton(pin.data()) && (st == 1 || ok);').replace('steps <= 200 && !ok', 'steps <= 20 && !ok'))     # 0.16.26: and the old rule, every ramp step must converge
+            no_split(k36)
             r36m = subprocess.run([sys.executable, os.path.join(k36, 'tools', 'gmk.py'), *l36a], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
-            ok('L36 negative control: no damped rescue in dc() -> verify-cpp FAIL dcok=0 (mutation really changed the runtime)',
+            ok('L36 negative control: no split, no damped rescue, every ramp step must converge -> verify-cpp FAIL dcok=0 (mutation really changed the runtime)',
                rescue in t36 and rescue not in open(rt36, encoding='utf8').read() and r36m.returncode != 0 and 'dcok=0' in r36m.stdout + r36m.stderr, r36m.stdout[-300:] + r36m.stderr[-300:])
         else:
             print('v0.13.5 L36 TS500 project netlist verify-cpp (fixtures/ts500_l36): NOT RUN'); not_run += 1
@@ -1300,6 +1305,7 @@ def selftest_standalone():
         ('test_verify_cpp_partitioned.py', 'Phase 2 fix: dk verify-cpp --outdir StageChain + real Newton stats + clean outdir + anchor HIL polarity check'),
         ('test_prune_signal_dead.py', 'exact signal-dead stage pruning (bypassed stage on ideal DC rail -> null < -170 dB)'),
         ('test_freeze.py', '0.16.22 R1 freeze: positive FROZEN + 7 negative controls (missing # cmd, forged null/CPU, flag injection, hand-typed uncited evidence)'),
+        ('test_direct_coupled.py', '0.16.26 direct-coupled preamp: DC in Python and C++, ngspice, audit-diff, search_log when sites refuse + negative controls'),
         ('test_lu_reuse.py', '0.16.22 R4 kept-LU solver path across BJT/JFET/Triode/Op-amp+Opto + ON/OFF A/B <= -120 dB'),
         ('test_refusals.py', '0.16.22 R4 refusals: ac --sens, anchor fr_db, os-pick --cpu-only + clip/15kHz CPU'),
         ('test_stereo_simd.py', '0.16.23 stereo SIMD (AVX2+FMA/SSE2) + expCutoff + dual-mono safety across 5 device classes <= -120 dB'),

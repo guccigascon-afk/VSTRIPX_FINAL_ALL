@@ -8,8 +8,8 @@
 2. Sound Brief 5 dòng cạnh đích đo trong `DECISIONS.md`; **Bản đồ linh hồn** (AGENTS › HW) **trước** bảng Gap.
    Ví dụ `Sound brief`: `Ấm nhẹ bậc 2 ở dải thấp, nén mượt từ +4 dBu, mở trên 15 kHz, không bệt transient trống.`
 3. Chọn donor có schematic; mỗi tài liệu sơ cấp: `gmk.py sources add <id> <file> --page <N> --note "<mô tả>" --root <Project>`.
-4. `gmk.py sources check --root <Project>`. (Nếu beta test có `CASE_STUDY.md`, ghi ngắn mục `## 0` & `## S0` khi xong bước.)
-   `--release` đòi `search_log.tsv` đủ 8 lớp (repo, project, designer-forum, build-thread, bench, patent, datasheet, web): `gmk.py sources plan` in lệnh cho từng lớp; không có gì thì `NOT_FOUND` kèm trang đã mở.
+4. `gmk.py sources check --root <Project>`. (Nếu beta test có `CASE_STUDY.md`, ghi ngắn `## 0` & `## S0`.)
+   `--release` đòi `search_log.tsv` 7 lớp (repo, designer-forum, build-thread, bench, patent, datasheet, web): `gmk.py sources plan` in từng lệnh; mở mà không có thì `NOT_FOUND`; web chặn `sources fetch` ở 2 URL khác nhau thì lớp đó qua.
 5. Strip (nhiều gear): ghi kiến trúc ghép, mỗi chỗ lai = SAI LỆCH ĐÃ BIẾT vào `DECISIONS.md`. Trước khi ghi "không có dữ liệu": `unzip -l` mọi zip trong repo và `donors/`, ghi số file đã mở.
 
 ## Ra

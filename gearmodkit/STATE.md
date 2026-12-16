@@ -1,4 +1,4 @@
-# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.25) — đọc mục này trước
+# ĐANG Ở ĐÂU (16/12 NZ, kit 0.16.26) — đọc mục này trước
 **Auditor tổng 15/12 (chạy lại mọi lệnh trên bản sao sạch, HEAD 18f72fb):** selftest 0.16.14 rc 0; TS500 `check --release` PASS; MP573 ACCEPT_PENDING (2 dòng cần người ký); 25 đòn vào gate: 2 đòn lọt, cả hai ở gate bridge. Lỗi tìm được và trạng thái:
 | Mức | Lỗi | Trạng thái |
 |---|---|---|
@@ -11,6 +11,9 @@
 Sau sửa: selftest 0.16.16 rc 0, VST3 từ netlist mới pluginval 10 SUCCESS (Linux), V-STRIP X `verify_x` PASS. Số: `evidence/audit_tong_20261215.txt`.
 Nguồn đèn (Thang gửi 16/12): manual + trang uTracer (đường cong đo thật), circuit-codex (24 card CC0, hơn 40 mạch ampli có netlist + bảng điện áp in trên schematic, dùng làm donor hoặc điểm neo DC).
 Việc mở: xem PLAN ngay dưới.
+
+## LƯỢT DÙNG THẬT ĐẦU TIÊN 17/12 (kit 0.16.26)
+Phiên khác làm AB528 bằng slim 0.16.25: kẹt S3 (`dcok=0`), `audit-diff`, `search_log`. Cả ba là lỗi kit, đã sửa (`docs/CHANGELOG.md` 0.16.26). **Chưa biết:** AB528 có đi hết không, phải chạy lại. CPU preamp 7 transistor ở 2x: khoảng 20 % mức nhỏ, 50–90 % khi ép clip (nặng, gate chỉ WARN).
 
 ## CPU 16/12 (kit 0.16.25): nhẹ nhất mà nhạc còn che hết sai lệch
 `os-pick` chạy trước `dk bridge` và chọn OS theo từng mạch (2x/4x/8x thay vì 8x cho tất cả); Newton khởi đầu tốt hơn; host 96/192k hết giải thừa. Số và cách đo: `docs/CHANGELOG.md` 0.16.25.
@@ -64,8 +67,8 @@ Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác g
 
 **Project phụ** (TS500, V-STRIP X, MP573, TrueGrit): chưa xong, xếp sau kit; lịch sử + việc mở ở `docs/SECONDARY_PROJECTS.md`. Làm khi kit đạt hoặc khi kit làm chúng hỏng.
 
-# STATE — Gear Mod Kit 0.16.25 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.25` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
+# STATE — Gear Mod Kit 0.16.26 (Pro Audio Commercial Release; tin file này hơn chat)
+Phiên bản hiện hành: `0.16.26` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
 - 0.16.5: `gmk_dk_runtime.h` nhanh hơn, cùng nghiệm (xem `docs/CHANGELOG.md`).
 - 0.16.4: `check --release` in dòng `UNANCHORED` khi Gate không có `targets:` (không đổi PASS/FAIL).
 - 0.16.3: `gmk replay <evidence>` chạy lại `# cmd` và so số (giả số/đổi verdict = DRIFT, lệnh lạ bị từ chối); sửa `ear --thd` crash ở ranh giới fs/2 (audit-4b 8 kHz).

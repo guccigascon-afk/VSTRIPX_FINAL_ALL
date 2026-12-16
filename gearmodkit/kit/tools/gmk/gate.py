@@ -239,7 +239,15 @@ def _validate_audit4b(body, bn, accepted=False):
             errs.append(f'{bn} level block {bi_} incomplete: Null {n_null_}, abs Gain {n_gain_}, H rows {n_h_} (need 1, 1, >= 2)')
     return errs
 
-def _validate_cpu(body, bn, max_pct=50.0):
+# 0.16.26: V Doan 16/12: "no threshold, as light as possible". 25 % was a FAIL that a busy computer decided (one binary: 25.1 % and 28.4 % an hour apart) and that no
+# 7-transistor preamp in clip could meet. A FAIL now means: does not play in real time. Above CPU_WARN the check says so in plain sight. 192 kHz hosts: WARN only.
+CPU_WARN, CPU_FAIL = 25.0, 95.0
+
+def cpu_heavy(body):
+    v = [(float(p), float(f)) for p, f in re.findall(r'([0-9.]+)\s*%\s*@\s*([0-9.]+)\s*k', '\n'.join(l for l in body.splitlines() if not l.lstrip().startswith('#'))) if float(p) > CPU_WARN]
+    return f'{len(v)} point(s) above {CPU_WARN:g} % of one core, worst {max(v)[0]:g} % @ {max(v)[1]:g}k: lighter = lower --os if os-pick allows it, or --linearize a part that barely moves' if v else ''
+
+def _validate_cpu(body, bn, max_pct=CPU_FAIL):
     errs = []
     max_ns = (1e9 / 48000.0) * (max_pct / 100.0)
     data_body = '\n'.join(l for l in body.splitlines() if l.strip() and not l.lstrip().startswith('#'))
@@ -256,7 +264,7 @@ def _validate_cpu(body, bn, max_pct=50.0):
             errs.append(f'{bn} CPU {raw} ns/spl invalid or exceeds real-time ceiling {max_ns:.1f} ns/spl ({max_pct:g}% @ 48k)')
     for raw_p, raw_fs in pct_vals:
         vp = _pfloat(raw_p)
-        if vp is None or vp < 0.0 or vp > max_pct:
+        if vp is None or vp < 0.0 or (vp > max_pct and (_pfloat(raw_fs) or 0.0) <= 96.0):
             errs.append(f'{bn} CPU {raw_p}% @ {raw_fs}k invalid or exceeds {max_pct:g}% ceiling')
     for raw_c in cpu_vals:
         vc = _pfloat(raw_c)
@@ -408,7 +416,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
         if not has_clip or not has_15k:
             bad.append('stereo CPU missing clip (2.00 FS) or 15 kHz measurement (re-run `gmk.py os-pick --cpu-only --dsp dsp`)')
         for b in cpu_ok:
-            for em in _validate_cpu(b, 'cpu_product.txt', max_pct=25.0):
+            for em in _validate_cpu(b, 'cpu_product.txt'):
                 bad.append(em)
     pv = [f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True) if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
     pv_ok = [f for f in pv if not _validate_pluginval(rd(f), '')]
@@ -626,10 +634,10 @@ def cmd_check(a):
         if tgt_map: need.append(('anchor', 'anchor'))
         matched_targets = set()
         audit4b_blocks = 0
-        cpu_max_pct = 25.0
+        cpu_max_pct = CPU_FAIL
         if cfg.get('cpu_max_pct'):
             cm_v = _pfloat(cfg['cpu_max_pct'][0])
-            if cm_v is not None and cm_v > 0: cpu_max_pct = min(cm_v, 50.0)   # Gate may only tighten the ceiling
+            if cm_v is not None and cm_v > 0: cpu_max_pct = min(cm_v, CPU_FAIL)   # Gate may only tighten the ceiling
         for stem, what in need:
             hit = [t for t in seen if re.fullmatch(stem + r'[\w.-]*\.(?:txt|log|csv|json|md)', os.path.basename(t), re.I)
                    and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0]
@@ -663,6 +671,7 @@ def cmd_check(a):
                         for em in _validate_audit4b(body_, bn_, accepted=is_acc_):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'cpu':
+                        if cpu_heavy(body_): line('cpu', 'WARN ' + cpu_heavy(body_), True)
                         for em in _validate_cpu(body_, bn_, max_pct=cpu_max_pct):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'pluginval':

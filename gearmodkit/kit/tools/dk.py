@@ -367,10 +367,25 @@ def pnjlim(vnew, vold, vt, vcrit):
 class Devices:
     """Junction voltages v (2 per BJT: vbe, vbc; 1 per diode) -> device currents i (2 per BJT: Ic, Ib; 1 per diode), Jacobian."""
 
-    def __init__(self, devs, gmin=1e-12):
-        self.d = devs; self.gmin = gmin
+    def __init__(self, devs, gmin=1e-12, gshift=0.0):
+        self.d = devs; self.gmin = gmin; self.gshift = gshift
+
+    def shift(self, nv):
+        """0.16.26: S of the exact split i(v) = S v + i'(v): `gshift` siemens across every junction (diode; BE and BC, GS and GD) sits in the linear matrix, not here."""
+        S = np.zeros((nv, nv)); g = self.gshift
+        for dv in self.d:
+            k = dv['k']
+            if dv['kind'] == 'D': S[k, k] = g
+            elif dv['kind'] in ('Q', 'J'): S[k, k + 1] = -g; S[k + 1, k] = S[k + 1, k + 1] = g
+        return S
 
     def eval(self, v):
+        i, J = self._eval(v)
+        if self.gshift:
+            S = self.shift(len(v)); i = i - S @ v; J = J - S
+        return i, J
+
+    def _eval(self, v):
         nv = len(v); i = np.zeros(nv); J = np.zeros((nv, nv)); g = self.gmin
         for dv in self.d:
             k, p = dv['k'], dv['p']
@@ -624,11 +639,21 @@ class Devices:
         return out
 
 
+KPORT_MAX, GSHIFT = 1e9, 1e-6        # ohm, S: see NLModel.__init__
+
 class NLModel:
     """x = Ainv (b_u u + b_dc + U s_{n-1}) - Ainv Ni i(v),  v = Nv x,  s_n = 2K Q x_n - s_{n-1}."""
 
     def __init__(self, m, Nv, Ni, devs, fs):
-        self.m, self.Nv, self.Ni, self.dev = m, Nv, Ni, Devices(devs)
+        self.m, self.Nv, self.Ni, self.dev = m, Nv, Ni, Devices(devs, gshift=m.get('gshift', 0.0))
+        if 'gshift' not in m:
+            # 0.16.26: a node that touches transistors/diodes only (direct coupling, LED bias, current-source load) is held by GMIN alone: port resistances of 1e11 ohm,
+            # and Newton cannot get below its own rounding noise (C++: dcok=0). Move GSHIFT from the devices into the matrix: same equations, well conditioned.
+            m['gshift'] = 0.0
+            if Nv.shape[0]:
+                self.set_fs(0)
+                if np.max(np.abs(self.Kmat)) > KPORT_MAX:
+                    m['gshift'] = self.dev.gshift = GSHIFT; m['G'] = m['G'] + Ni @ self.dev.shift(Nv.shape[0]) @ Nv
         self.stats = dict(max_iter=0, fail=0, samples=0, iters=0)
         self.grid_pos = {}
         self.set_fs(fs)
@@ -675,17 +700,18 @@ class NLModel:
     def dc(self, steps=20):
         """operating point: capacitors open, inductors short; rails ramped (source stepping)."""
         fs = self.fs; self.set_fs(0)
-        v = np.zeros(self.Nv.shape[0]); all_ok = True
+        v = np.zeros(self.Nv.shape[0]); ok = True
         for dv in self.dev.d:                             # a second dc()/run() must start from the same device state
             if dv['kind'] == 'CORE': dv['p']['L0'] = 0.0; dv['p']['L_HIST'] = 0.0
             if dv['kind'] == 'OPTO': dv['p']['U_CELL'] = 0.0
-        for a in np.linspace(1 / steps, 1, steps):
-            p = a * self.P[1]
-            vprev = v
-            v, it, ok = self.newton(p, v, maxit=200)
-            if not ok: v, it, ok = self.newton(p, vprev, maxit=200, damped=True)   # rescue (op-amp stage 2 saturates: plain steps stall)
-            all_ok &= bool(ok)
-        ok = all_ok
+        for ns_ in (steps, 10 * steps):                   # 0.16.26: the ramp is only a path: a bias network that switches on at 20 % of the rails may stall there; full rails decide
+            v = np.zeros(self.Nv.shape[0])
+            for a in np.linspace(1 / ns_, 1, ns_):
+                p = a * self.P[1]
+                vprev = v
+                v, it, ok = self.newton(p, v, maxit=200)
+                if not ok: v, it, ok = self.newton(p, vprev, maxit=200, damped=True)   # rescue (op-amp stage 2 saturates: plain steps stall)
+            if ok: break
         i, _ = self.dev.eval(v)
         optos = [dv for dv in self.dev.d if dv['kind'] == 'OPTO']
         settled = not optos

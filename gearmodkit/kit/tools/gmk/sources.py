@@ -5,14 +5,18 @@ from gmk.core import KIT, find_ledger, load_manifest, sha
 def _sources_audit(root, dec=None):
     """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
     classes = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
-    lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0; blocked = {}
     if not os.path.isfile(lp): bad.append('sources/search_log.tsv missing')
     else:
         for ln, l in enumerate(open(lp, encoding='utf8').read().splitlines(), 1):
             if not l.strip() or l.lstrip().startswith('#'): continue
             c = (l.split('\t') + [''] * 9)[:9]; sid, cls, q, act, dt, ev, h, res, note = [x.strip() for x in c]; n += 1; t = f'row {ln} ({sid})'
             if cls not in classes: bad.append(f'{t}: unknown class {cls!r}')
-            elif act == 'OPENED': seen.add(cls)   # BLOCKED / SNIPPET_ONLY rows do not cover a class (L50)
+            elif act == 'OPENED': seen.add(cls)   # a SNIPPET_ONLY row does not cover a class (L50)
+            elif act == 'BLOCKED':                # 0.16.26: a site that refuses everyone must not stop a release: two different pages refused to `sources fetch` itself cover the class
+                fp = os.path.join(root, ev.replace('\\', '/'))
+                if 'tool=kit-fetch' in note and os.path.isfile(fp) and len(h) >= 12 and sha(fp).startswith(h.lower()) and 'all attempts failed:' in open(fp, encoding='utf8', errors='replace').read():
+                    blocked.setdefault(cls, set()).add(q)
             if act not in ('OPENED', 'SNIPPET_ONLY', 'BLOCKED', 'NONE'): bad.append(f'{t}: unknown action {act!r}')
             if res not in ('FOUND', 'NOT_FOUND') and not (act in ('BLOCKED', 'SNIPPET_ONLY', 'NONE') and res == '-'): bad.append(f'{t}: unknown result {res!r}')
             if res in ('FOUND', 'NOT_FOUND') and act != 'OPENED': bad.append(f'{t}: result={res} but action={act} (only OPENED may conclude)')
@@ -30,7 +34,8 @@ def _sources_audit(root, dec=None):
                     kws_ = mk_.group(1).split(',') if mk_ else next((r['kws'] for r in _src_plan(root)[2] if r['id'] == mp_.group(1)), [])   # stored at log time; live plan only for rows logged without kw=
                     if kws_ and not any(k.lower() in body for k in kws_): bad.append(f'{t}: evidence holds none of the gap keywords of {mp_.group(1)} {kws_[:6]}')
         for c_ in classes:
-            if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv')
+            if c_ == 'project' or len(blocked.get(c_, ())) >= 2: continue      # `project` = a claude.ai Project's own files: most people have none
+            if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)')
     return n, bad
 
 # ---- L50: the kit, not the agent, owns the page capture. A conclusion needs tool=kit-fetch | browser | kit-grep | project_search; WebFetch/WebSearch/manual text is weak ----

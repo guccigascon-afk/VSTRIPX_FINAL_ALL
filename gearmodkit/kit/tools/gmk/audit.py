@@ -75,8 +75,12 @@ def cmd_audit_diff(a):
             print(f'{"Node":16s} {"DK (V)":>12s} {"ngspice (V)":>12s} {"Delta (mV)":>12s}')
             if r_dk.returncode or r_sp.returncode or not any(x.lower() in v_dk and x.lower() in v_sp for x in nodes):
                 bad += 1; print(f'FAIL DC OP did not run or compared no node (dk_rc={r_dk.returncode}, sp_rc={r_sp.returncode})')
+            mf_ = re.search(r'^# floating at DC \(common mode held by GMIN only\): (.*)$', r_dk.stdout, re.M)
+            flo = set((mf_.group(1) if mf_ else '').replace('|', ' ').lower().split()) - {'-'}
             for nd in nodes:
                 k = nd.lower()
+                if k in flo:      # 0.16.26: capacitors only: its DC value is the leak each solver adds for its own convergence, not the circuit
+                    print(f'{nd:16s} {"-":>12s} {"-":>12s} {"-":>12s}  floating at DC (capacitors only): no operating point to compare'); continue
                 if (k in v_dk) != (k in v_sp):
                     bad += 1; print(f'{nd:16s}  FAIL value present on one side only')
                 if k in v_dk and k in v_sp:

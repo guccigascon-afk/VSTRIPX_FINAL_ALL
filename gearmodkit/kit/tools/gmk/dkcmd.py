@@ -502,7 +502,7 @@ def dk_emit(net, opt):
                   f'  {fmt(tri(G))},', f'  {fmt(tri(m["U"]))},', f'  {fmt(tri(m["Q"]))},', f'  {fmt(tri(model.Nv))},', f'  {fmt(tri(model.Ni))},',
                   f'  {vec(m["bu"])}, {vec(m["bdc"])}, {vec(m["d"])},', f'  {{{",".join(devs)}}},',
                   f'  {{{",".join(f"{{{a},{b},{t!r},{h},{g}}}" for a, b, t, h, g in pots)}}}, {len(groups)},',
-                  f'  {{{",".join(repr(x) for x in pot0)}}}}};']
+                  f'  {{{",".join(repr(x) for x in pot0)}}}' + (f', {{}}, 0.0, {m["gshift"]!r}' if m.get('gshift') else '') + '};']
         names.append((name, cid))
     lines += [f'constexpr int M = {max_M};',
               f'constexpr int NS = {max_NS};',
@@ -1130,7 +1130,7 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
         f'  {fmt(tri(G))},\n  {fmt(tri(m["U"]))},\n  {fmt(tri(m["Q"]))},\n  {fmt(tri(model.Nv))},\n  {fmt(tri(model.Ni))},\n'
         f'  {vec(m["bu"])}, {vec(m["bdc"])}, {vec(m["d"])},\n  {{{",".join(devs)}}},\n'
         f'  {{{",".join(f"{{{a},{b},{t!r},{h},{g}}}" for a, b, t, h, g in pots)}}}, {npg},\n'
-        f'  {{{p0_str}}}, {{}}, {dc_out_sub!r}}}'
+        f'  {{{p0_str}}}, {{}}, {dc_out_sub!r}' + (f', {m["gshift"]!r}' if m.get('gshift') else '') + '}'
     )
     return expr, dev_mask, int(m['M']), int(m['U'].shape[1]), int(model.Nv.shape[0])
 

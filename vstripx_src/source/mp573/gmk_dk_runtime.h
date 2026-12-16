@@ -75,6 +75,7 @@ struct Config {
     std::vector<double> pot0;                                       // pot group positions of this config (`--set`), 0..1
     std::vector<Config> stages = {};                                // optional partitioned sub-stages (empty = monolithic)
     double dcOutSubtract = 0.0;                                     // optional DC offset removed at stage output
+    double gshift = 0.0;                                            // S across every junction already inside G0, taken out of the device currents (dk.py GSHIFT); 0 = none
 };
 
 constexpr double VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
@@ -215,6 +216,24 @@ inline void gemvNeon(const double* A, int rows, int cols, const double* x, doubl
 
 #ifdef GMK_X64_AVX2
 // 0.16.23: 2-row x 2-channel AVX2+FMA stereo matrix-vector kernels (zero tail, zero horizontal reduction).
+// 0.16.26: LU elimination with partial pivoting for circuits above the unrolled sizes (a 7-transistor preamp: 18 ports, half of its CPU was here in scalar code)
+GMK_AVX2_FN inline void luElimAvx2(double* Jm, int n, int* jpiv) noexcept {
+    for (int k = 0; k < n; ++k) {
+        double* rk = Jm + k * n; int pv = k; double best = std::fabs(rk[k]);
+        for (int i = k + 1; i < n; ++i) { const double a = std::fabs(Jm[i * n + k]); if (a > best) { best = a; pv = i; } }
+        jpiv[k] = pv;
+        if (pv != k) { double* rp = Jm + pv * n; for (int j = 0; j < n; ++j) { const double t = rk[j]; rk[j] = rp[j]; rp[j] = t; } }
+        if (rk[k] == 0.0) rk[k] = 1e-30;
+        const double inv = 1.0 / rk[k];
+        for (int i = k + 1; i < n; ++i) {
+            double* ri = Jm + i * n; const double f = (ri[k] *= inv);
+            if (f == 0.0) continue;
+            const __m256d vf = _mm256_set1_pd(f); int j = k + 1;
+            for (; j + 4 <= n; j += 4) _mm256_storeu_pd(ri + j, _mm256_fnmadd_pd(vf, _mm256_loadu_pd(rk + j), _mm256_loadu_pd(ri + j)));
+            for (; j < n; ++j) ri[j] -= f * rk[j];
+        }
+    }
+}
 GMK_AVX2_FN inline void stereoPinAvx2(
     const double* __restrict pPU, const double* __restrict pPu, const double* __restrict pPdc,
     const double* __restrict sL, const double* __restrict sR, double uL, double uR,
@@ -1043,6 +1062,18 @@ private:
     }
 
     void eval(const double* vv, double* i, double* Jo) noexcept {
+        evalDev(vv, i, Jo);
+        const double g = c->gshift;
+        if (g != 0.0) for (auto& d : dev) {                                    // 0.16.26: exact split, i(v) = S v + i'(v)
+            const int k = d.k;
+            if (d.kind == 0) { i[k] -= g * vv[k]; if (Jo) Jo[k * nv + k] -= g; }
+            else if (d.kind == 1 || d.kind == 3) {
+                i[k] += g * vv[k + 1]; i[k + 1] -= g * (vv[k] + vv[k + 1]);
+                if (Jo) { Jo[k * nv + k + 1] += g; Jo[(k + 1) * nv + k] -= g; Jo[(k + 1) * nv + k + 1] -= g; }
+            }
+        }
+    }
+    void evalDev(const double* vv, double* i, double* Jo) noexcept {
         if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
         for (auto& d : dev) {
@@ -1588,16 +1619,28 @@ private:
             invd[0] = 1.0 / j00; invd[1] = 1.0 / j11; luValid = true; return;
         }
         if constexpr (N >= 3) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
-        const int* __restrict bk = blk.data(); const int* __restrict bz = bsz.data();
+        const int* __restrict bz = bsz.data();
         for (int q = 0; q < n; ++q) {
             const double* __restrict kq = Kp + q * n; double* __restrict jq = Jm + q * n;
-            for (int j = 0; j < n; ++j) {
-                const int l0 = bk[j];
-                double a2 = kq[l0] * Jp[l0 * n + j];
-                for (int l = l0 + 1; l < l0 + bz[j]; ++l) a2 += kq[l] * Jp[l * n + j];
-                jq[j] = -a2 - (q == j ? 1.0 : 0.0);
+            for (int l0 = 0; l0 < n; ) {                                       // one device block at a time (1-3 ports)
+                const int nb = bz[l0]; const double* __restrict j0 = Jp + l0 * n + l0;
+                if (nb == 1) jq[l0] = -(kq[l0] * j0[0]);
+                else if (nb == 2) {
+                    const double* __restrict j1 = j0 + n; const double k0 = kq[l0], k1 = kq[l0 + 1];
+                    jq[l0] = -(k0 * j0[0] + k1 * j1[0]); jq[l0 + 1] = -(k0 * j0[1] + k1 * j1[1]);
+                } else for (int j = l0; j < l0 + nb; ++j) {
+                    double a2 = kq[l0] * Jp[l0 * n + j];
+                    for (int l = l0 + 1; l < l0 + nb; ++l) a2 += kq[l] * Jp[l * n + j];
+                    jq[j] = -a2;
+                }
+                l0 += nb;
             }
+            jq[q] -= 1.0;
         }
+#ifdef GMK_X64_AVX2
+        if (hasAvx2) luElimAvx2(Jm, n, jpiv.data());
+        else
+#endif
         for (int k = 0; k < n; ++k) {
             double* rk = Jm + k * n;
             int pv = k; double best = std::fabs(rk[k]);
@@ -1856,12 +1899,15 @@ private:
         for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) d.p[10] = 0.0; }
         rebuild(0.0); luValid = false;
         std::fill(v.begin(), v.end(), 0.0);
-        bool ok = true; const int steps = 20;
-        for (int st = 1; st <= steps; ++st) {
-            double a = double(st) / steps;
-            for (int q = 0; q < nv; ++q) pin[q] = a * Pdc[q];
-            luValid = false;
-            ok &= dcNewton(pin.data());
+        bool ok = nv == 0;
+        for (int steps = 20; steps <= 200 && !ok; steps *= 10) {               // 0.16.26: the ramp is only a path (a bias network may stall at 20 % of the rails): full rails decide; dk.py dc()
+            std::fill(v.begin(), v.end(), 0.0);
+            for (int st = 1; st <= steps; ++st) {
+                double a = double(st) / steps;
+                for (int q = 0; q < nv; ++q) pin[q] = a * Pdc[q];
+                luValid = false;
+                ok = dcNewton(pin.data());
+            }
         }
         eval(v.data(), cur.data(), nullptr);
         for (int i = 0; i < M; ++i) { double acc = X[i * nr + 1]; for (int q = 0; q < nv; ++q) acc -= X[i * nr + 2 + ns + q] * cur[q]; xdc[i] = acc; }

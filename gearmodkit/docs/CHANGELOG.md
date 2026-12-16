@@ -2,6 +2,15 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.26 (17/12, lượt dùng thật đầu tiên bởi phiên khác: AB528 kẹt ở S3)
+- **C++ `dcok=0` trên preamp rời ghép trực tiếp: sửa gốc.** Nút chỉ chạm transistor/diode (Q3→Q4, LED bias, tải nguồn dòng) làm điện trở cổng tới 1e11 ohm, double không đủ chữ số. Nay khi điện trở cổng ở DC > 1e9 ohm, 1 µS qua mỗi mối nối được chuyển từ linh kiện sang ma trận tuyến tính (i = S·v + i'): cùng phương trình, không thêm linh kiện, netlist giữ nguyên. Áp cho cả Python lẫn C++. Mạch không có nút như vậy: ra giống từng bit bản 0.16.25 (5 mạch, 48–384 kHz).
+- Dò điểm DC: bước nâng nguồn giữa chừng không hội tụ không còn bị tính là hỏng, điểm ở đủ nguồn quyết định; trượt thì thử lại 200 bước.
+- `audit-diff`: ngspice `op` chạy `reltol 1e-7` (trước 1e-4 = 1,6 mV trên rail 16 V, lớn hơn ngưỡng 1 mV); nút chỉ có tụ được nêu tên, không so. Ngưỡng 1 mV không đổi.
+- `search_log`: bỏ lớp `project` khỏi phần bắt buộc; lớp bị chặn ở 2 trang khác nhau do chính `sources fetch` ghi thì coi như đã đi tìm.
+- **Trần CPU 25 % không còn là FAIL** (theo yêu cầu "không có ngưỡng, nhẹ hết cỡ"): trên 25 % báo WARN kèm cách làm nhẹ, FAIL chỉ khi trên 95 % ở host tới 96k (không chạy nổi realtime) hoặc thiếu phép đo.
+- CPU mạch lớn (từ 9 cổng phi tuyến): LU dùng AVX2, nhẹ hơn khoảng 25 %. Vẫn nặng khi ép clip: preamp 7 transistor 2x.
+- Mạch mẫu và test: `fixtures/bridge_suite/discrete_preamp.net`, `kit/tests/test_direct_coupled.py`. AB528 gốc CHƯA chạy lại ở đây (netlist nằm ở phiên khác).
+
 ## 0.16.25 (16/12, CPU: nhẹ nhất mà nhạc còn che hết sai lệch)
 - **`os-pick` chọn OS theo từng mạch, chạy TRƯỚC `dk bridge`** (khoảng 30-60 giây, trước 3-8 phút; Oracle là lõi C++ giải mạch đủ ở 16x). Chấm 5 tín hiệu giống nhạc (3 tông, saw lead, cymbal, full mix, solo nốt cao 3,1 kHz); dừng ở mức đầu tiên đạt. Lệch gain < 0,1 dB và pha < 5° không tính là nhiễu (MP573 2x 15 kHz: +5,4 dB -> bỏ ra). Pot = 1 luôn được đo thêm ở mức thấp nhất của `--levels`. Đổi tiêu chí: sine đơn 5 kHz và 9+11 kHz ở mức quá tải chỉ còn chấm khi thêm `--strict`.
 - Kết quả mạch mẫu (-6/+6 dBu): 12AX7 2x; BJT, biến áp+lõi 4x; JFET 8x; MP573 (+4/+18 dBu) 2x. Trước: 8x cho tất cả.
