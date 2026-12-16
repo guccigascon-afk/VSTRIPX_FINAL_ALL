@@ -1,0 +1,10 @@
+gear_dk.h: 2 configs, pot groups ['P1'] -> /working_dir/c_bc4a9c285811bc79/tmp/gmk_vcpp_nqz4gm3m
+# cmd: python3 -I ../slim_r6/kit/tools/gmk.py dk verify-cpp netlist/VDL_JFETDI_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --set P1=0.5 --config 'BYPASS=SW1=LO;PAD12=SW1=HI' --linearize Q1 --os 8 --oracle-spice --level 0
+# netlist netlist/VDL_JFETDI_R1.net sha256 882efd0c
+# mode: monolithic
+# dsp sha256 dsp/source/Block.h=5228d9ab dsp/source/CompModel.h=261cf947 dsp/source/CompRuntime.h=5c7fca2d dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=92649b9f dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=38619186 dsp/source/jfetdi_dk.h=f4a82d5c spice/models.lib=f363d233
+check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 33 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+BYPASS      : null -211.50 dB (PASS <= -120 dB) | dc 6.9e-11 V (PASS <= 1e-4) | CPU   149.3 ns/spl ( 5.73% @ 384k,  17.4x RT) | nl=2 state=7 newton=1.21/6 | alias@15k  -46.4 dBc (re max(15k, 1k out))
+PAD12       : null -191.71 dB (PASS <= -120 dB) | dc 4.0e-11 V (PASS <= 1e-4) | CPU   130.4 ns/spl ( 5.01% @ 384k,  20.0x RT) | nl=2 state=7 newton=1.15/3 | alias@15k  -59.4 dBc (re max(15k, 1k out))
+oracle ngspice: gain +10.025 vs +10.021 dB (diff 0.0037 dB) | max harm diff (> -90 dBc) 0.60 dB, max residual -70.9 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)

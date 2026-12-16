@@ -1,0 +1,19 @@
+# gmk 0.16.22 os-pick | netlist netlist/VDL_JFETDI_R1.net sha256 882efd0c
+os-pick netlist/VDL_JFETDI_R1.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    22.4 dB @    977 Hz (cymbal 9+11 kHz @ 6 dBu) | CPU 8.01 % | over
+  4x: worst NMR    10.2 dB @   3117 Hz (5 kHz @ 6 dBu) | CPU 16.06 % | over
+  8x: worst NMR   -22.0 dB @  11003 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 27.85 % | PASS
+  stereo product, 1 kHz at 0.05 FS: 17.61% @ 48k
+  stereo product, 1 kHz at 0.50 FS: 25.12% @ 48k
+  stereo product, 1 kHz at 2.00 FS (clip): 24.76% @ 48k
+  stereo product, 15 kHz at 0.50 FS: 39.36% @ 48k
+  stereo product, 1 kHz at 0.05 FS: 18.11% @ 96k
+  stereo product, 1 kHz at 0.50 FS: 25.54% @ 96k
+  stereo product, 1 kHz at 2.00 FS (clip): 25.28% @ 96k
+  stereo product, 15 kHz at 0.50 FS: 39.15% @ 96k
+  stereo product, 1 kHz at 0.05 FS: 18.14% @ 192k
+  stereo product, 1 kHz at 0.50 FS: 24.14% @ 192k
+  stereo product, 1 kHz at 2.00 FS (clip): 25.55% @ 192k
+  stereo product, 15 kHz at 0.50 FS: 39.58% @ 192k
+  (saved evidence/cpu_product.txt)
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)

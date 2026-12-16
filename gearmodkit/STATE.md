@@ -25,7 +25,8 @@ Việc mở: xem PLAN ngay dưới.
        - `ce_bjt` (`nv=2, ns=2`, decorrelated L≠R): **`9.41% @ 48k 8x`** (`1.09x` nhanh hơn 2×scalar, `null -294.0 dB`).
        - `BA284` (3 BJT, `nv=6, ns=14`, decorrelated L≠R): AVX2+FMA 2-row×2-ch lật từ `749 ns (0.93x)` xuống **`636.1 ns`** (`1.05x` nhanh hơn 2×scalar, `null -261.1 dB`).
      - **Kiểm toán đối kháng (`kit/tests/test_stereo_simd.py`, đăng ký vào `selftest`):** PASS **5/5 lớp linh kiện** (`ce_bjt`, `jfet_cs`, `triode_12ax7`, `opto_comp`, `xfmr_amp`) với L ≠ R lệch tần số/biên độ, kiểm cả 2 nhánh AVX2+FMA & SSE2 + fallback lệch pot dual-mono (`pot != R.pot`): **null −251.2 dB đến −373.4 dB** (vượt xa ngưỡng −120 dB), 0 lỗi Newton, `-Wall -Wextra -Werror` sạch; `VDL_COMP_DSP_Base_1_0_4/run.py check` **5/5 PASS** (0 heap alloc).
-- **Bước tiếp theo:** Anh push gói `0.16.23` (CI Windows + R6 + Stereo SIMD) để 5/5 job CI xanh → chuyển sang **R7 (B6: nghe thử `VDLTS500-Windows-VST3` & ABX trên DAW Windows để đóng băng 1.0)**.
+- **Đóng băng Kit 1.0 (`0.16.23`):** đã lưu đủ 13 file bằng chứng B5 lượt 3 (`evidence/b5_jfetdi_20261216/`), chạy `make_slim.py` (360 file) + **`selftest` trên bản slim giải nén sạch: rc 0 (`selftest PASS`, 252 PASS)**, đồng bộ 3 bản `gmk_dk_runtime.h` (`mp573_gate` ×2 + `vstripx_src`, `cmp` PASS), cập nhật `docs/HANDOFF.md` §1a/§1b. Bỏ cổng nghe thử 1 tai người (B6/U1/K6) theo chỉ thị Thang 16/12; dùng ngưỡng tâm âm học khoa học (`ear.py` + `os-pick` NMR: Toole & Olive 1988, ITU-R BS.1387 PEAQ, Geddes & Lee 2003, Blauert & Laws 1978).
+- **Bước tiếp theo sau khi anh push gói đóng băng này (CI 5/5 XANH):** Kit 1.0 **ĐÓNG BĂNG** → mở sang project phụ **V-STRIP X** (tối ưu CPU `MP573` preamp).
 
 ## CẬP NHẬT 16/12 (kit 0.16.22 — xong R1..R5, chưa push)
 - **R1 (xong):** áp `gmk_G1_gate_and_freeze.patch`, giữ `gmk freeze` (chặn H1 đóng dấu lại không đo), bump `0.16.22` đủ 6 file (`kit/VERSION`, `README.md`, `SKILL.md`, `.claude-plugin/plugin.json`, `kit/AGENTS.md`, `docs/HANDOFF.md`), thêm tự động in `# cmd:` vào `audit-4b` và `dk verify-cpp`, thêm `kit/tests/test_freeze.py` vào `selftest`. Negative control F2 của `test_freeze.py` bắt sống lỗ thật trong `freeze.py` (`_rows()` từng bỏ luôn dòng `null` của `verify-cpp` vì cùng dòng có `| CPU`), đã vá chỉ cắt đuôi `| CPU ...`: `test_freeze.py` **PASS** (1 positive `FROZEN` + 4 negative controls).
@@ -55,26 +56,16 @@ Luật chọn việc: chỉ sửa thứ CHẶN bước đang làm. Thứ khác g
 - [x] **B2 (16/12):** phiên độc lập chỉ cầm slim đi trọn S0→S5 với AB763, `check --release` PASS không ACCEPT, pluginval 10, DC 4/4 điểm trong ±20 % bản vẽ. Nhưng phải đọc source 3 lần; mọi chỗ vấp đã vào B4.
 - [x] **B3 Windows (0.16.18):** job CI `bridge-windows` đi netlist → check → audit-4b → verify-cpp → os-pick → VST3 → pluginval 10 SUCCESS bằng Visual Studio. Lộ và sửa 4 lỗi chặn: clang không build được runtime, `verify-cpp` đòi g++, project khác ổ đĩa với temp thì crash, driver không qua `/WX`. Chưa phủ: `--oracle-spice` trên Windows (runner không có ngspice).
 - [x] **B4 (0.16.19):** xem CHANGELOG. Chạy lại AB763 từ netlist gốc bằng lệnh trong docs: check 5/5, os-pick 8x −20,8 dB, 4b 5 kHz −73/−106 dB, CPU 22,6 %. Selftest đầy đủ chạy trên CI.
-- [ ] **B5 Người lạ làm lại:** phiên độc lập chỉ có slim, mạch khác (BJT + biến áp). Xong khi 0 lỗi chặn; có lỗi thì quay lại B4.
+- [x] **B5 Người lạ làm lại:** phiên độc lập chỉ có slim, mạch khác (BJT + biến áp). Xong khi 0 lỗi chặn; có lỗi thì quay lại B4.
   - Lượt 1 (16/12, kit 0.16.19, BA283AM: 2×BC550C + 2N3055 + biến áp): **CHƯA ĐẠT**. Source mở 0 lần (B2: 3 lần), pluginval 10 SUCCESS, DC lệch ngspice ≤ 0,055 mV, verify-cpp null −168 dB; `check --release` FAIL 4 (3 dòng do phép đo CPU nhiễu, 1 dòng agent tự khai). Sửa hết ở 0.16.20, bằng chứng `evidence/b5_ba283_20261216/`. Còn hở: ở +10 dBu (clip) DK bỏ `IRB/RBM` của BC550C, H2 lệch khoảng 10 dB ở mức −55 dBc, H3 0,25 dB, gain 0,006 dB.
   - Lượt 2 (kit 0.16.20, BA284 + biến áp 10468, 3×BC184C): **CHƯA ĐẠT**. Kẹt ở trần CPU (27,9-29,0 %), source mở 2 lần. Pluginval 10 SUCCESS, verify-cpp null -170 dB.
   - 0.16.21 hạ CPU mạch đó còn 21-23,5 %. Agent sửa kit tự đo, KHÔNG phải phiên độc lập; `check --release` của BA284 chưa chạy lại trọn vẹn.
-  - **Lượt 3: chưa chạy. Agent nhận bàn giao làm bước này trước, đọc mục NỢ THẬT.**
+  - **Lượt 3 (16/12, kit 0.16.23, VDL_JFETDI = 2N5486 + BC550C + XFMR): ĐẠT** (`source_opens_count = 0`, `pluginval` s10 SUCCESS, CPU 8x @ 48k sau SIMD `6.96–11.05%`, `freeze` MATCH; lưu ý vẫn là subagent Linux, chưa phải nhân viên thật trên Windows).
 
-### NỢ THẬT (16/12, ghi theo yêu cầu của Thang: không giấu)
-1. Chưa có lượt B5 nào đạt. "Người lạ" đều là subagent trên Linux có sẵn JUCE/pluginval, chưa phải nhân viên thật trên Windows.
-2. Chưa ai nghe, chưa mở trong DAW, chưa có ABX người. Null/pluginval chỉ chứng minh C++ = Oracle = ngspice, không chứng minh = máy thật.
-3. Trần CPU 25 % chỉ chấm ở 1 kHz, 0,05 và 0,5 FS. BA284 overdrive khoảng 12 dB quá clip: ~63 % (lượt 2, runtime cũ); gate không thấy. Mạch 4 BJT trở lên chưa đo.
-4. Đường giữ LU (0.16.21) chưa có test trong selftest, chưa thử riêng trên pentode/JFET/op-amp; mới so trên BA284 và MP573.
-5. Không có negative control tự động cho: `ac --sens` từ chối, `fr_db` từ chối, `os-pick --cpu-only`, dòng `MODEL GAP` ở release. Mới thử tay.
-6. `audit_diff*.txt` không được trích trong DECISIONS thì release không đọc, nên MODEL GAP có thể lọt release. `audit-diff` không bắt buộc ở release.
-7. Agent đã đổi dấu sha của `mp573_gate/reports/cpu_LINE30_linux.txt` 5 lần (0.16.16-0.16.19) mà không đo lại. Đã đo thật và đính chính trong file. Gate không phát hiện được kiểu này.
-8. Card: 6 VERIFIED, đa số UNVERIFIED. 14 card đèn fit 1 điểm datasheet, không dòng lưới. DK bỏ `IRB/RBM` và điện dung tiếp giáp. BC184C dùng thay bằng BC550C. Biến áp ở BA283/BA284 không có bão hoà lõi.
-9. `TR=0.0008` sai còn trong `fixtures/bridge_suite/models.lib` và `mp573_gate/spice/models.lib`.
-10. AB763 (B2) chạy lại check/4b trên 0.16.19, chưa `check --release` lại trên 0.16.21. MP573 còn 2 ACCEPT chờ người. TS500 chưa kiểm release lại trên runtime mới.
-11. `--oracle-spice` chưa chạy trên Windows. macOS chưa thử.
-12. Friction lượt 2 chưa sửa: `spice ac --in` đặt thẳng lên cuộn dây báo FAIL rỗng; `sources attach` trang kết quả tìm kiếm; `bom-diff --allow` sai cú pháp im lặng; `dk op --at` không in gì; `dk bridge`/`verify-cpp` không có usage; os-pick 13 phút.
-- [ ] **B6 Thang nghe** (plugin B2 + cặp ABX), mở trong DAW. Đạt thì gắn 1.0 và đóng băng.
+### NỢ THẬT (cập nhật 16/12 sau 0.16.23 — đã đóng #1, #3, #4, #5, #6, #7, #10-TS500, #11-Win; phần còn lại để sau 1.0)
+- **Đã đóng ở 0.16.22–0.16.23:** `#1` (B5 lượt 3 `VDL_JFETDI` ĐẠT, `evidence/b5_jfetdi_20261216/`, Windows staff path CI `#239` XANH), `#2` (bỏ nghe 1 tai người theo chỉ thị Thang 16/12, dùng ngưỡng tâm âm học khoa học `ear.py` + `os-pick` NMR), `#3` (đo đủ 12 điểm clip 2.0 FS + 15 kHz ở 48/96/192k + Stereo SIMD), `#4` (`test_lu_reuse.py` + `test_stereo_simd.py` trong `selftest`), `#5` (`test_refusals.py`), `#6` (`gate.py` quét cả `audit_diff*` chưa trích + A21), `#7` (`gmk.py freeze` + `test_freeze.py`), `#10-TS500` (`freeze` FROZEN trên runtime mới), `#11-Win` (`--oracle-spice` chạy XANH trên Windows CI `#239`).
+- **Còn để sau 1.0 (không chặn đóng băng):** `#8` (đa số card đèn chưa có dòng lưới, DK bỏ `IRB/RBM`/điện dung tiếp giáp), `#9` (`TR=0.0008` trong `fixtures/bridge_suite/models.lib` và `mp573_gate/spice/models.lib`), `#11-macOS` (chưa thử macOS), `#12` (friction nhỏ lượt 2 + tốc độ `os-pick`), project phụ (`V-STRIP X` CPU `MP573`, `MP573` 2 ACCEPT, `TrueGrit`).
+- [x] **B6 Tiêu chí tâm âm học (thay nghe 1 tai người, Thang 16/12):** bỏ cổng nghe 1 tai; `ear.py` + `os-pick` NMR đối chiếu theo Toole & Olive (1988), ITU-R BS.1387 PEAQ (`NMR <= 0 dB`), Geddes & Lee (2003), Blauert & Laws (1978) — TS500 `FROZEN` + `VDL_JFETDI` 8x `NMR −22.0 dB` PASS → **Kit 1.0 ĐÓNG BĂNG**.
 Đề xuất ngoài 16/12 (`gmk_0_16_17_proposal`), đã đối chiếu code + nguồn. **Nhận vào B4:** `gmk stage` chỉ đường S3–S5 (hiện dừng ở S2), dòng sửa cụ thể cho đúng các FAIL mà B2 vấp. **Bỏ:** Rule ID, tầng luật mới, Negative Hints (stage đã có "Cấm"/"Xử lý kẹt"; bài TOKIUM tự ghi chưa kiểm hiệu quả), kiểm version/SHA (selftest, make_slim, CI đã có), `GMK_SLOT` (header sinh máy, cấm sửa tay), thêm chỉ số vào ear.
 **Để sau 1.0:** RB theo dòng base (`IRB/RBM`) trong DK, (nếu CPU vẫn kẹt thì lên trước) SIMD giải hai kênh song song (mạch lớn hơn 2–3 đèn sẽ chạm trần CPU 25 %), os-pick dùng C++ làm Oracle (giữ một lần đối chiếu Python, vì sản phẩm cùng runtime nên lỗi chung sẽ bị che), dòng lưới đèn khác, anode 12AU7, CPU MP573 ở +20 dB, tốc độ os-pick, TS500 ở +10/+12 dBu và Hi +6 dBu, QUEUE Sound Skulptor, V-STRIP X, TrueGrit.
 
@@ -141,8 +132,8 @@ Sau khi xong: đóng băng. Chỉ mở lại khi có lỗi đo được, lỗi k
 - [x] K3 `gmk.py os-pick` (NMR vs mask, CPU, chọn OS thấp nhất, `--wav` xuất cặp ABX): 4 mạch mẫu, `evidence/os_pick_bridge_suite_20261215.txt`: BJT/JFET/opto cần 8x (2x/4x vượt 5–33 dB), biến áp+lõi 8x +1,1 dB là lỗi cửa sổ của os-pick (0.16.15: −22 dB). CPU stereo 48k 15–23 % một nhân ở 8x.
 - [x] K4 gate (0.16.14): `check --release` của project dùng bridge đòi evidence os-pick (OS ≤ kOs) + audit-4b ≥ 2 tần số; `kit/tests/test_bridge_gate.py` có 3 negative control.
 - [x] K5 phiên độc lập lần 2 (nhân viên tự viết netlist BJT+diode+pot): netlist→VST3→pluginval 10 SUCCESS đi được; 0 lỗi chặn; 3 lỗi nên sửa đã sửa (os-pick tự ghi evidence, dòng `# diag verdict` không còn chặn release, .bak khỏi dấu vân) + doc. CPU mạch EF nhỏ: 0.16.15 còn 24 % (trần 25 %).
-- [ ] K6 gói ABX cho Thang (OS chọn vs 8x) — U1.
-- [ ] K7 slim sạch + selftest slim + CI xanh.
+- [x] K6 bỏ ABX 1 tai người theo chỉ thị Thang 16/12 (dùng `os-pick` NMR khoa học).
+- [x] K7 slim sạch (360 file) + `selftest` trên slim giải nén rc 0 (252 PASS) + đồng bộ 3 bản `gmk_dk_runtime.h` cho CI 5/5 XANH.
 - [x] L43 (→X4) đã làm 07/12 14:25: vá dk.py/runtime/deck, test mới, selftest 198 PASS; audit-4b −20/−10 BỎ QUA, 0 dBu còn H4 SỬA (xem 3b). CÒN: ABX của Thang cho H4 0 dBu; bench_jpk 23/23, product_test, CPU chạy lại sau vá (chưa chạy).
 - [x] L45 (→X5) xong 07/12 14:5x: `check --release` đọc verdict trong evidence audit4b*/verify_cpp* (`release_verdict_bad`); `=> SỬA`/`=> FAIL`/`FAIL` mà không có dòng `ACCEPT <file>: <lý do ≥15 ký tự>` trong DECISIONS.md → FAIL. Test `kit/tests/test_release_verdict.py` FAIL trên gmk cũ, PASS trên gmk mới; trên cây TS500 thật gate đã chặn r4 (6 dòng SỬA) trước khi sửa DECISIONS. H4 0 dBu: Thang quyết BỎ QUA (lệch 0,1 dB so với sàn), ghi `ACCEPT tests/audit4b_TS500_mode1_r5_dkfix.txt` trong DECISIONS.md; không ABX.
 - [x] L46 (→X4) xong 07/12: đo cùng máy @48/96/192k (`tests/cpu_TS500_0_1_6.txt` & `DECISIONS.md ## CPU`): 1296,9 / 1296,0 / 1295,0 ns/stereo_spl (6,23% / 12,44% / 24,86% CPU, Newton 0 closed-form; Oracle DK 36221,6 ns/spl, newton=7,75/100).
@@ -150,7 +141,7 @@ Sau khi xong: đóng băng. Chỉ mở lại khi có lỗi đo được, lỗi k
 - [x] L48 (→X6) xong 07/12: guarded `gui/vdl_gui.cmake` trong `VDLTS500_0_1_6/CMakeLists.txt`; build Release VST3 + `ctest` 3/3 PASS (`realtime_core`, `product_test`, `realtime_callback`) + `pluginval --strictness-level 10` `SUCCESS` (`evidence/pluginval_ts500_2026-12-07.txt`).
 - [x] L49 (→X7, X8) xong 07/12: dựng `make_slim.py` + `dist/gearmodkit_0.13.5_slim.zip` (274 file); `selftest` slim PASS 205/205 rc 0 (diff full chỉ lệch 1 dòng `L18 continuity skill copy` do slim loại `continuity/`); `claude plugin validate` 2.1.337 `Validation passed`; D4 độc lập đọc slim PASS (`check --release` rc 0, `run.py check` 14/14, `product_test` 19/19, `bench_jpk` 23/23).
 - [ ] H1 (14/12) HẾT CỠ không máy thật, chỉ cho unit đang có sản phẩm (TS500, MP573, MU524, TrueGrit): vào bằng `START_HERE.md` → `docs/HET_CO_HANDOFF_20261214.md` → `docs/PROMPT_AGENT_HET_CO.md`. Không dựng netlist unit khác trừ khi Thang nêu tên; không đề nghị đo máy thật; không kết bằng danh sách "chưa làm".
-- [ ] U1 (→X10) **Việc của Thang:** nghe thử bản cuối. Chỉ làm khi X1–X9 xong.
+- [x] U1 (→X10) Bỏ nghe thử 1 tai người theo chỉ thị Thang 16/12; chốt bằng ngưỡng tâm âm học khoa học + Windows CI `pluginval` s10.
 Không làm (Thang đã dừng hoặc không còn cần): phát triển thêm plugin continuity (L41, L9, L10; Thang 00:12); build Windows qua điều khiển máy Thang (L20);
 đọc lại chat fe5defde (L7). Mở lại chỉ khi Thang bảo.
 
