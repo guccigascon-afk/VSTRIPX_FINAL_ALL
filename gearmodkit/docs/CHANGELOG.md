@@ -2,6 +2,21 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.24 (16/12, kiểm toán đối kháng 0.16.23)
+- **Gate:** `audit-4b --linearize` và `os-pick --linearize` đơn giản hoá cả Oracle, nên sai lệch tự triệt tiêu. JFET DI của B5 lượt 3 (`--linearize Q1`), P1=1, +6 dBu: in null -76 dB, thật -24 dB, NMR +20,3 dB (nghe ra); release vẫn PASS. Nay `audit-4b` từ chối cờ đó; `os-pick` chỉ linearize sản phẩm, đo thêm mọi pot ở 1; release đòi os-pick có cùng `--linearize` với dòng `emit:`.
+- Runtime: LU cỡ 3-8 mở vòng sẵn (cùng phép tính, cùng thứ tự; trùng từng bit trên 7 mạch). Mạch 2 transistor, sine 15 kHz: CPU khoảng 30 -> 24 %, nên không cần linearize để qua trần 25 %.
+- `VDL_COMP_DSP_Base`: nối lại bus side-chain ngoài thì xoá mẫu cũ trong bộ lọc (0.16.23 bỏ qua bộ lọc khi bus ngắt, tiếng cũ làm nén giật ở block đầu).
+- `run.py build`: `--parallel` có số job theo số nhân (0.16.23 để trống = `make -j` không giới hạn, hết RAM ở máy 8 GB).
+- `freeze`, `replay`: đọc output UTF-8 rõ ràng (code page Windows cp1252: luôn NOT FROZEN). `freeze` vào S5 và README.
+- `check --release` in số dòng nằm giữa "bỏ qua" và "sửa" (trước im lặng).
+- `VDL_SAT_DSP_Base/run.py check|build` chạy được từ thư mục bất kỳ. MP573: đo lại 5 bằng chứng trên runtime mới (CI đỏ ở 0.16.23 vì chép runtime sau khi chạy selftest).
+
+## 0.16.23 (16/12)
+- Runtime: giải hai kênh một lượt (`processStereo`, AVX2+FMA / SSE2 / NEON), `expCutoff`, LU cỡ 1-2 viết sẵn. `dk bridge` dùng đường stereo. Windows: mọi file tạm của `spice`/`dk` ghi UTF-8. Test `test_stereo_simd.py`.
+
+## 0.16.22 (16/12)
+- Lệnh `freeze`; `audit-4b`, `dk verify-cpp` tự ghi `# cmd`; release đòi dòng `oracle ngspice` và đủ Null/Gain/hài mỗi mức; CPU sản phẩm đo thêm mức clip và 15 kHz; quét `audit_diff*` chưa trích. Test `test_freeze.py`, `test_lu_reuse.py`, `test_refusals.py`.
+
 ## 0.16.21 (16/12, B5 lượt 2)
 - Runtime DK giữ LU của Jacobian qua nhiều mẫu, sửa bằng một bước refinement tự đo sai số, trượt thì tính lại như cũ (backoff 1-16 mẫu). BA284 (3 BJT, 8x): CPU stereo 28-29 % -> 21-23,5 %; output lệch runtime cũ <= -141 dB (20 điểm, 50 Hz-15 kHz, 0,5-200 mV). KHÔNG nhanh hơn khi overdrive. Chưa có test riêng trong selftest cho đường này.
 - `anchor` metric `fr_db` từ chối khi tín hiệu đi qua transistor/đèn (trước: ra -52 dB thay vì 18). Docs: `verify-cpp --level`, `dsp-stamp` trước pluginval, `- mod: none`.

@@ -1,11 +1,11 @@
-# Gear Mod Kit 0.16.23
+# Gear Mod Kit 0.16.24
 
 Từ netlist của gear thật → ngspice + nodal DK → C++/JUCE (VST3), có gate máy kiểm (`netlist -> ngspice + nodal DK -> C++/JUCE VST3`).
 Dành cho người làm mạch (white-box), không cần biết C++ để chạy gate; agent AI làm phần viết code theo `SKILL.md`.
 
 ## Chạy thử (5 phút)
 
-Đã kiểm trên Ubuntu 24.04 (ngspice 42, g++ 13, numpy 2.5, scipy 1.18). Windows/macOS chưa kiểm.
+Đã kiểm trên Ubuntu 24.04 (ngspice 42, g++ 13, numpy 2.5, scipy 1.18). Windows: CI đi từ netlist tới VST3 + pluginval bằng Visual Studio. macOS chưa kiểm.
 
 ```bash
 sudo apt install ngspice g++ python3-pip
@@ -29,6 +29,7 @@ Làm theo `kit/stages/S0_init.md` → `S5_release_gate.md`. Làm với agent: m�
 ## Tra cứu
 
 - Luật làm việc: `SKILL.md`, `kit/AGENTS.md`. Lệnh và cờ: `kit/README.md`.
-- Gear mẫu: `VDLTS500_0_1_6/`. Build VST3 cần CMake + JUCE 9.0.4 (xem `CMakeLists.txt`).
+- Gear mẫu: `VDLTS500_0_1_6/`. Build VST3 cần CMake + JUCE 8.0.12 (bản CI đang dùng).
 - Kiểm chính kit (chỉ khi sửa tool, ~10 phút): `python3 -I kit/tools/gmk.py selftest`.
+- Trước khi gọi là xong: `python3 -I kit/tools/gmk.py freeze --root <Project>` tự chạy lại bằng chứng, mong đợi `=> FROZEN`.
 - Gate PASS **không** chứng minh giống máy thật hay không còn alias: xem mục "Còn mở" trong `DECISIONS.md` của gear.

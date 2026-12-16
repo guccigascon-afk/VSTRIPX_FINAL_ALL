@@ -11,7 +11,7 @@ BS = os.path.join(ROOT_GMK, 'fixtures', 'bridge_suite')
 def run_gmk(cwd, *args):
     return subprocess.run(
         [sys.executable, '-X', 'utf8', '-I', GMK, *args],
-        cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=240,
+        cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=1200,
     )
 
 
@@ -162,25 +162,17 @@ def main():
         open(c_p, 'w', encoding='utf-8').write(cpu_txt)
 
         # Bridge gate companions in evidence/
+        # 0.16.24: these used to be typed by hand here and freeze still said FROZEN (it re-ran cited files only); now they are measured
+        nl = ['netlist/CE_R1.net', '--models', 'spice/models.lib', '--map', 'sync_map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND']
+        r5 = run_gmk(P, 'audit-4b', *nl, '--dsp', 'dsp', '--levels', '-6', '--f', '5000', '--sec', '0.05')
+        open(os.path.join(P, 'evidence', 'audit4b_5k.txt'), 'w', encoding='utf-8').write(r5.stdout)
+        # the os-pick text is typed here (a real run is 3 minutes of Python Newton), its `# cmd` is real: F0 below runs it and must confirm 8x
         open(os.path.join(P, 'evidence', 'os_pick_ce.txt'), 'w', encoding='utf-8').write(
-            f'# netlist netlist/CE_R1.net sha256 {nsha}\n=> os-pick: use --os 8 in dk bridge\n'
-        )
-        open(os.path.join(P, 'evidence', 'audit4b_5k.txt'), 'w', encoding='utf-8').write(
-            f'# netlist netlist/CE_R1.net sha256 {nsha}\n{stamp}\n'
-            '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 5000 Hz @ -6 dBu, Oracle 8x) ===\n'
-            'Null (B-A re A rms)            -80.0 dB  PASS (ngưỡng -60)\n'
-            'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
-            'H2   -90.0 /   -90.0 dBc  BỎ QUA\n'
-            'H3   -90.0 /   -90.0 dBc  BỎ QUA\n'
-            '=> BỎ QUA\n'
-        )
-        open(os.path.join(P, 'evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(
-            f'{stamp}\n'
-            'stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\n'
-            'stereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\n'
-            'stereo product, 15 kHz at 0.50 FS: 19.00% @ 48k\n'
-        )
-        open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write('Strictness level: 10\nSUCCESS\n')
+            '# cmd: python3 -I kit/tools/gmk.py os-pick ' + ' '.join(nl) + f' --levels -6 --os-list 8\n# netlist netlist/CE_R1.net sha256 {nsha}\n=> os-pick: use --os 8 in dk bridge\n')
+        rc_ = run_gmk(P, 'os-pick', '--cpu-only', '--dsp', 'dsp')
+        for nm_, r_ in (('audit-4b 5 kHz', r5), ('os-pick --cpu-only', rc_)):
+            if r_.returncode != 0: fails.append(f'setup {nm_} failed rc={r_.returncode}:\n{r_.stdout[-400:]}\n{r_.stderr[-400:]}')
+        open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(f'{stamp}\nStrictness level: 10\nSUCCESS\n')
 
         # Pre-check
         rchk = run_gmk(P, 'check', '--root', '.', '--release')
@@ -225,10 +217,22 @@ def main():
             fails.append(f'F4 -I.. injection expected rc=1, got rc={rf4.returncode}:\n{rf4.stdout}')
         open(c_p, 'w', encoding='utf-8').write(cpu_txt)
 
+        # --- Negative control 5 (0.16.24): evidence the ledger does not cite, typed by hand -> FAIL ---
+        for nm_, body_, want_ in (
+                ('audit4b_5k.txt', f'# netlist netlist/CE_R1.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 5000 Hz @ -6 dBu, Oracle 8x) ===\n'
+                 'Null (B-A re A rms)            -80.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  BỎ QUA\nH3   -90.0 /   -90.0 dBc  BỎ QUA\n=> BỎ QUA\n', 'no # cmd'),
+                ('os_pick_ce.txt', f'# netlist netlist/CE_R1.net sha256 {nsha}\n=> os-pick: use --os 8 in dk bridge\n', 'no `# cmd`'),
+                ('pluginval.txt', 'Strictness level: 10\nSUCCESS\n', 'check --release does not pass')):
+            f_ = os.path.join(P, 'evidence', nm_); keep = open(f_, encoding='utf-8').read()
+            open(f_, 'w', encoding='utf-8').write(body_)
+            r_ = run_gmk(P, 'freeze', '--root', '.')
+            if r_.returncode == 0 or want_ not in r_.stdout: fails.append(f'F5 hand-typed {nm_} expected rc=1 + {want_!r}, got rc={r_.returncode}:\n{r_.stdout[-600:]}')
+            open(f_, 'w', encoding='utf-8').write(keep)
+
     finally:
         shutil.rmtree(td, ignore_errors=True)
 
-    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS (freeze: positive FROZEN + 4 negative controls caught)')
+    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS (freeze: positive FROZEN + 7 negative controls caught)')
     sys.exit(1 if fails else 0)
 
 

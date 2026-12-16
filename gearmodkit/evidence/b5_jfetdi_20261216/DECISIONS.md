@@ -10,7 +10,7 @@ Sổ duy nhất của Project. Bảng Netlist và mục Block do `gmk.py lock` g
 - sources: sources/manifest.tsv
 - mod: none
 - dsp: dsp/source/jfetdi_dk.h@MAIN
-- emit: dsp/source/jfetdi_dk.h --in IN --out OUT --linearize Q1
+- emit: dsp/source/jfetdi_dk.h --in IN --out OUT
 - dsp_src: dsp/source/*
 
 ## Netlist (nguồn duy nhất)
@@ -65,18 +65,12 @@ Thứ tự block: 1. Toàn mạch `VDL_JFETDI_R1` — chốt golden netlist, kh�
 
 ### VDL_JFETDI R1 DSP Oracle & Product 4b — PASS (netlist VDL_JFETDI R1 882efd0c)
 
-- Layer 1 `audit-diff` (`evidence/audit_diff.txt`): PASS — DC OP max delta −0.57 mV (`Q1_E`), THD dGain ≤ 0.001 dB, max dH ≤ 0.17 dBc at −20/−10/0 dBu.
-- Layer 4 `dk verify-cpp --oracle-spice` (`evidence/verify_cpp.txt`): PASS — `BYPASS` null −211.50 dB, `PAD12` null −191.71 dB, `oracle ngspice` gain +10.025 vs +10.021 dB (diff 0.0037 dB), max residual −70.9 dBc, compile `-Werror` PASS.
-- `os-pick` (`evidence/os_pick_20261215.txt`): `=> os-pick: use --os 8` (8x worst NMR −22.0 dB; 4x +10.2 dB over; 2x +22.4 dB over).
-- 4b optimization (`--linearize Q1`): linearized Class-A emitter-follower buffer `Q1` (`nl` 4 → 2), cutting worst-case stereo CPU from 39.58% down to 20.04% @ 192 kHz 15 kHz (`evidence/cpu_product.txt`, all 12 points ≤ 25%).
-- `audit-4b` 1 kHz (`evidence/audit4b_1k.txt`) & 5 kHz (`evidence/audit4b_5k.txt`): 0 `SỬA` across −20/−10/0 dBu (null −93.6 to −69.0 dB, gain diff ≤ 0.005 dB, H2/H3 match ≤ 0.1 dB). Negative control (`--params '{"output":1}'`, `evidence/negctrl_output1.txt`): FAIL `=> SỬA` (+0.998 dB caught).
-- Linux VST3 (`dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL_JFETDI.vst3`): `dsp/run.py check` 5/5 PASS; `pluginval` strictness 10 (`evidence/pluginval.txt`) `SUCCESS`.
-
-## CPU (mỗi phiên bản DSP, cùng máy)
-
-| DSP | Netlist | CPU | Cách đo | Null với oracle |
-|---|---|---|---|---|
-| 4a baseline (`nl=4`, OS 8x) | `VDL_JFETDI_R1.net` (`882efd0c`) | 17.61–39.58% stereo (48/96/192k, worst 39.58% @ 192k 15k) | `os-pick --dsp dsp` | 0 dB (Oracle) |
-| 4b `--linearize Q1` (`nl=2`, OS 8x) | `VDL_JFETDI_R1.net` (`882efd0c`) | 10.46–20.04% stereo (48/96/192k, worst 20.04% @ 192k 15k) | `os-pick --cpu-only --dsp dsp` (`evidence/cpu_product.txt`) | −93.6 to −69.0 dB (`evidence/audit4b_1k.txt`, `evidence/audit4b_5k.txt`) |
+- Chạy lại 16/12 bằng kit 0.16.24 (kiểm toán đối kháng). Bản trước dùng `--linearize Q1`: ở P1=1, +6 dBu lệch Oracle −24 dB null, NMR +20,3 dB (nghe ra). Nay KHÔNG linearize.
+- `audit-diff` (`evidence/audit_diff.txt`): PASS.
+- `dk verify-cpp --oracle-spice` (`evidence/verify_cpp.txt`): BYPASS null −158,14 dB, PAD12 −196,27 dB; ngspice lệch gain 0,0007 dB, hài tối đa 0,22 dB.
+- `os-pick` (`evidence/os_pick_20261216.txt`): 8x NMR −22,0 dB; 4x +10,2 dB (vượt).
+- `audit-4b` 1 kHz, 5 kHz ở −20/−10/0/+6 dBu (`evidence/audit4b_1k.txt`, `evidence/audit4b_5k.txt`) và P1=1 ở 0/+6/+10 dBu (`evidence/audit4b_1k_P1max.txt`): 0 dòng SỬA. Đối chứng âm `output=+1 dB` (`evidence/negctrl_output1.txt`): FAIL đúng.
+- CPU stereo 12 điểm (`evidence/cpu_product.txt`): 11.94–23.81 % (trần 25 %, Xeon cloud 2,1 GHz).
+- VST3 Linux, JUCE 8.0.12, `pluginval` s10 (`evidence/pluginval.txt`): SUCCESS.
 
 ## Trả lại từ DSP

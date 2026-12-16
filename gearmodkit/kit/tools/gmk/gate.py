@@ -377,9 +377,15 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
         if m_ and net_sha and m_.group(1) == net_sha[:8]: return True
         skipped.append(f'{os.path.basename(f)} (netlist {m_.group(1) if m_ else "not stated"}, locked {net_sha})'); return False
     use = []
+    m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', re.sub(r'```.*?```', '', ledger, flags=re.S), re.M)
+    lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
     for f in sorted(glob.glob(os.path.join(ev, 'os_pick*.txt'))):
         body = rd(f); hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]
-        if hits and on_net(f, body): use += hits
+        if hits and on_net(f, body):
+            mp = re.search(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', body, re.M)
+            lin_f = ','.join(sorted(mp.group(1).split(','))) if mp and mp.group(1) != '-' else ''
+            if lin_f != lin: skipped.append(f'{os.path.basename(f)} (measured --linearize {lin_f or "-"}, product has --linearize {lin or "-"}: run os-pick with the same --linearize as dk bridge)'); continue
+            use += hits
     if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
     elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
     fq = set()
@@ -405,7 +411,10 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
             for em in _validate_cpu(b, 'cpu_product.txt', max_pct=25.0):
                 bad.append(em)
     pv = [f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True) if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
-    if not any(not _validate_pluginval(rd(f), '') for f in pv): bad.append('no pluginval strictness 10 SUCCESS log (evidence/pluginval*.txt)')
+    pv_ok = [f for f in pv if not _validate_pluginval(rd(f), '')]
+    if not pv_ok: bad.append('no pluginval strictness 10 SUCCESS log (evidence/pluginval*.txt)')
+    elif cur_dsp is not None and not any(parse_dsp_stamp(rd(f)) == cur_dsp for f in pv_ok):      # 0.16.24: a log of an earlier build used to count
+        bad.append('pluginval log is not of the current DSP source (write it as in S4: `gmk.py dsp-stamp > evidence/pluginval.txt`, then pluginval >> it)')
     if bad and skipped: bad.append('not counted: ' + '; '.join(skipped[:4]))
     return 1, bad
 
@@ -695,6 +704,9 @@ def cmd_check(a):
                 line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
             if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
                 line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
+        ghi = [(os.path.basename(t_), l_.strip()) for t_ in sorted(seen) if re.match(r'(?:audit4b|ear)', os.path.basename(t_), re.I) and os.path.isfile(os.path.join(root, t_))
+               for l_ in open(os.path.join(root, t_), encoding='utf8', errors='replace').read().splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \(ABX', l_)]
+        if ghi: out.append(f'{"ngưỡng tai":11s} {len(ghi)} dòng nằm GIỮA "bỏ qua" và "sửa" (không chặn, không phải "không nghe ra"): ' + ' | '.join(f'{a_}: {re.sub(chr(32) + "+", " ", b_)[:60]}' for a_, b_ in ghi[:4]))   # 0.16.24: passed without a word
         for em in _regen_generated(root, cfg, netp): line('release', f'FAIL {em}', False)
         for em in _release_stages(root, dec): line('release', f'FAIL {em}', False)
         if tgt_map:

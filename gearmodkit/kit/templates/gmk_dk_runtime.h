@@ -32,6 +32,8 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <cstring>
+#include <utility>
 #include <vector>
 
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_AMD64))
@@ -1499,6 +1501,42 @@ private:
         return true;
     }
 
+    // 0.16.24: J = -(Km Ji) - I and its LU for a size known to the compiler: same operations in the same order as the loops below, written out
+    // (fold expressions unroll on every compiler at -O2; the loops were a quarter of the CPU of a 2-transistor circuit on a 15 kHz signal).
+    template <int N, int K, int I, int... J> static inline void elimRow(double* __restrict m, double inv, std::integer_sequence<int, J...>) noexcept {
+        if constexpr (I > K) {
+            const double f = (m[I * N + K] *= inv);
+            if (f != 0) ((J > K ? void(m[I * N + J] -= f * m[K * N + J]) : void()), ...);
+        }
+    }
+    template <int N, int K, int... I> inline void elimCol(double* __restrict m, std::integer_sequence<int, I...> seq) noexcept {
+        int pv = K; double best = std::fabs(m[K * N + K]);
+        ((I > K && std::fabs(m[I * N + K]) > best ? void((best = std::fabs(m[I * N + K]), pv = I)) : void()), ...);
+        jpiv[K] = pv;
+        if (pv != K) (std::swap(m[K * N + I], m[pv * N + I]), ...);
+        if (m[K * N + K] == 0.0) m[K * N + K] = 1e-30;
+        const double inv = 1.0 / m[K * N + K];
+        invd[K] = inv;
+        (elimRow<N, K, I>(m, inv, seq), ...);
+    }
+    template <int N, int... K, int... E> inline void refreshSmall(const double* __restrict Kp, const double* __restrict Jp, double* __restrict Jm, std::integer_sequence<int, K...> seq, std::integer_sequence<int, E...>) noexcept {
+        double m[N * N];
+        const int* __restrict bk = blk.data(); const int* __restrict bz = bsz.data();
+        for (int j = 0; j < N; ++j) {                                          // one column at a time: its block of Ji is 1 (tube plate, diode), 2 or 3 rows
+            const int l0 = bk[j], nb = bz[j];
+            const double a0 = Jp[l0 * N + j];
+            if (nb == 1) ((m[K * N + j] = Kp[K * N + l0] * a0), ...);
+            else {
+                const double a1 = Jp[(l0 + 1) * N + j];
+                ((m[K * N + j] = Kp[K * N + l0] * a0 + Kp[K * N + l0 + 1] * a1), ...);
+                for (int l = 2; l < nb; ++l) { const double al = Jp[(l0 + l) * N + j]; ((m[K * N + j] += Kp[K * N + l0 + l] * al), ...); }
+            }
+        }
+        ((m[E] = -m[E] - (E / N == E % N ? 1.0 : 0.0)), ...);
+        (elimCol<N, K>(m, seq), ...);
+        ((Jm[E] = m[E]), ...);
+    }
+
     template <int N> void refreshJN() noexcept {
         const double* __restrict Kp = Km.data(); const double* __restrict Jp = Ji.data(); double* __restrict Jm = Jlu.data(); const int n = N ? N : nv;
         if constexpr (N == 1) {
@@ -1521,6 +1559,7 @@ private:
             Jm[0] = j00; Jm[1] = j01; Jm[2] = f; Jm[3] = j11;
             invd[0] = 1.0 / j00; invd[1] = 1.0 / j11; luValid = true; return;
         }
+        if constexpr (N >= 3) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
         const int* __restrict bk = blk.data(); const int* __restrict bz = bsz.data();
         for (int q = 0; q < n; ++q) {
             const double* __restrict kq = Kp + q * n; double* __restrict jq = Jm + q * n;
@@ -1605,6 +1644,21 @@ private:
         linReady = true;
     }
 
+    template <int N, int I, int... J> static inline void fwdRow(const double* __restrict m, double* __restrict b, std::integer_sequence<int, J...>) noexcept {
+        double acc = b[I]; ((J < I ? void(acc -= m[I * N + J] * b[J]) : void()), ...); b[I] = acc;
+    }
+    template <int N, int I, int... J> inline void bwdRow(const double* __restrict m, double* __restrict b, std::integer_sequence<int, J...>) const noexcept {
+        double acc = b[I]; ((J > I ? void(acc -= m[I * N + J] * b[J]) : void()), ...); b[I] = acc * invd[I];
+    }
+    template <int N, int... I> inline void luSolveSmall(const double* __restrict m, double* __restrict b, std::integer_sequence<int, I...> seq) const noexcept {
+        double t[N];
+        ((t[I] = b[I]), ...);
+        ((jpiv[I] != I ? std::swap(t[I], t[jpiv[I]]) : void()), ...);
+        (fwdRow<N, I>(m, t, seq), ...);
+        (bwdRow<N, N - 1 - I>(m, t, seq), ...);
+        ((b[I] = t[I]), ...);
+    }
+
     template <int N> void luSolveN(double* b) const noexcept {
         const int n = N ? N : nv; const double* __restrict Jm = Jlu.data();
         if constexpr (N == 1) { b[0] *= invd[0]; return; }
@@ -1615,6 +1669,7 @@ private:
             b[0] = (b[0] - Jm[1] * b[1]) * invd[0];
             return;
         }
+        if constexpr (N >= 3) { luSolveSmall<N>(Jm, b, std::make_integer_sequence<int, N>{}); return; }
         for (int k = 0; k < n; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
         for (int i = 0; i < n; ++i) { double acc = b[i]; for (int j = 0; j < i; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc; }
         for (int i = n - 1; i >= 0; --i) { double acc = b[i]; for (int j = i + 1; j < n; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc * invd[i]; }
@@ -1726,7 +1781,7 @@ private:
                 for (int q = 0; q < n; ++q) vJ[q] = v[q];
                 if (it != 1 || damped || stepTol <= 0.0 || !luValid || !jfOk || !tryKeptN<N>(stepTol)) {
                     refreshJN<N>();
-                    for (int q = 0; q < n * n; ++q) Jf[q] = Ji[q];
+                    std::memcpy(Jf.data(), Ji.data(), sizeof(double) * size_t(n) * size_t(n));
                     jfOk = true; wiOk = false; luSolveN<N>(dv.data());
                 }
             } else luSolveN<N>(dv.data());

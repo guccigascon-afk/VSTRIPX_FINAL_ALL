@@ -14,7 +14,7 @@ template<class FrameModel> struct Runtime {
         float dry[4096]{};
         void reset() noexcept {up.reset();scUp.reset();down.reset();std::fill(dry,dry+4096,0.f);}
     } paths[2];
-    FrameModel model;vdl::Smooth1 drive,out,mix;vdl::Fade bypass;int pos=0;bool first=true;
+    FrameModel model;vdl::Smooth1 drive,out,mix;vdl::Fade bypass;int pos=0;bool first=true,scWas=false;
     void prepare(double sr) noexcept {
         if(!std::isfinite(sr)||sr<8000||sr>384000)sr=48000;
         for(auto& p:paths)p.reset();model.prepare(2*sr);pos=0;first=true;
@@ -31,6 +31,9 @@ template<class FrameModel> struct Runtime {
         const float d=safe(t.driveDb,-24,24,0),o=safe(t.outputDb,-48,24,0),mt=safe(t.mix,0,1,1);
         model.setTargets(t.model);
         if(first){drive.snap(d);out.snap(o);mix.snap(mt);bypass.pos=t.bypass?1:0;first=false;}
+        // the side-chain filter sleeps while the bus is disconnected; drop the audio it held, or the first block after a reconnect ducks on it
+        if(scChannels && !scWas)for(auto& p:paths)p.scUp.reset();
+        scWas=scChannels>0;
         const bool dFixed = (drive.y == d && drive.z == d), oFixed = (out.y == o && out.z == o);
         const float gainFixed = dFixed ? vdl::dbToGain(d) : 0.f, ogFixed = oFixed ? vdl::dbToGain(o) : 0.f;
         for(int i=0;i<n;++i){

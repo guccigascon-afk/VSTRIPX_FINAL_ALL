@@ -289,6 +289,8 @@ def cmd_audit_4b(a):
     null_thr = float(opt['--null'])
     if null_thr > -60.0 and not abx_ok:
         sys.exit(f'FAIL audit-4b: --null {null_thr:g} > -60 dB forbidden without --abx-approved')
+    if opt['--linearize']:   # 0.16.24: it went to the Oracle, so product and reference were simplified alike and the null hid the error (JFET DI, P1=1, +6 dBu: -76 dB shown, -24 dB real)
+        sys.exit('FAIL audit-4b: --linearize would simplify the Oracle too; leave it out (the product header already carries it, the Oracle must be the full circuit)')
     net = a[0]
     miss_ = pots_not_set(net, opt['--board'], opt['--set'])
     if miss_:   # 0.16.11: an unset POT defaults to 0.5 in the Oracle while the product may sit elsewhere (TS500 P2: 0.5 vs 1)

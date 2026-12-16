@@ -1,4 +1,4 @@
-# HANDOFF — Gear Mod Kit 0.16.23 (chỉ dành cho bảo trì/phát triển bộ kit)
+# HANDOFF — Gear Mod Kit 0.16.24 (chỉ dành cho bảo trì/phát triển bộ kit)
 
 > Luật làm gear (`HW`, `DSP`, `Gate`, 4 lớp Oracle, `ANTI_SYCOPHANCY`) nằm duy nhất ở `kit/AGENTS.md` — không lặp lại ở đây. Người dùng bộ kit để làm gear mới bắt đầu từ `SKILL.md` → `kit/AGENTS.md` → `skills/gmk-*/SKILL.md`.
 
@@ -32,16 +32,14 @@ Selftest đầy đủ chạy trước 3 sửa chỉ-tài-liệu cuối (README g
 | `check --root fixtures/demo` | `=> PASS` | `=> PASS` |
 Slim = full bỏ tài liệu dev (STATE, CLAUDE, CHANGELOG, AGENT_ERRORS, AUDIT_BRIEF, USER_PROMPTS, docs/L43, evidence/, make_slim.py); mọi file chung trùng byte (`diff -rq` sạch). Không có code riêng cho slim.
 
-## 1a. Trạng thái 16/12 (kit 0.16.23 — ĐÓNG BĂNG 1.0) — thay cho mọi số cũ hơn ở dưới
-| Mục | Kết quả | Bằng chứng / lệnh |
+## 1a. Trạng thái 16/12 (kit 0.16.24) — thay cho mọi số cũ hơn ở dưới
+| Mục | Kết quả | Lệnh |
 |---|---|---|
-| Full `gmk.py selftest` | rc 0, **252 PASS** | `python3 -I kit/tools/gmk.py selftest` |
-| Slim `make_slim.py` + `selftest` trên slim giải nén | 360 file, rc 0, **`selftest PASS` (252 PASS)** | `make_slim.py` + `selftest` trên bản slim sạch |
-| `manifest --check` | **PASS (61 entries)** | `python3 -I kit/tools/gmk.py manifest --check` |
-| TS500 `freeze` + Windows VST3 | **`=> FROZEN`** (`verify_cpp` 4 rows, `cpu` 5.95–12.67%, `audit4b` 82 rows); CI `ts500-windows` XANH + artifact `VDLTS500-Windows-VST3` | `gmk.py freeze --root VDLTS500_0_1_6` + CI `#239` |
-| Windows staff path (`bridge-windows`) | **XANH** (`--oracle-spice` trên Windows, MSVC `/W3 /WX`, VST3 + `pluginval` s10) | CI `#239` |
-| B5 lượt 3 (`VDL_JFETDI` = 2N5486+BC550C+XFMR) | **ĐẠT** (`source_opens = 0`, `pluginval` s10, CPU 8x @ 48k sau SIMD **6.96–11.05%**, `os-pick` 8x **NMR −22.0 dB**, `freeze` MATCH) | `evidence/b5_jfetdi_20261216/` |
-| Tiêu chí tai người (thay B6/U1 nghe 1 tai) | Dùng ngưỡng tâm âm học khoa học (`ear.py` + `os-pick` NMR): Toole & Olive 1988 (FR rộng băng 0.1/0.5 dB, đỉnh 0.3/1.0 dB, dip 0.6/2.0 dB), ITU-R BS.1387 PEAQ (`NMR <= 0 dB`), Geddes & Lee 2003 (trọng số bậc hài `n²/4` + sàn spur phi hài `−80 dBc`), Blauert & Laws 1978 (pha/trễ nhóm `5°`). | `kit/tools/gmk/ear.py`, `kit/tools/gmk/ospick.py`, `docs/USER_PROMPTS.md` (16/12) |
+| selftest full / slim | rc 0 cả hai: full 252 PASS, slim 251 PASS, 0 NOT RUN; slim 360 file, 0 file nội bộ | `gmk.py selftest` |
+| TS500 | PASS; `=> FROZEN` (verify-cpp 4 dòng, 4b 82 dòng khớp, CPU 5,4/12,3/13,9 %), chạy ở code page cp1252 | `check --release` (không cờ), `freeze` |
+| MP573 | 5 bằng chứng đo lại trên runtime `2ee8be3f`; release chỉ còn 2 dòng ACCEPT chờ người | `check --root mp573_gate --release` |
+| B5 (`VDL_JFETDI`) | không linearize: NMR 8x −22,0 dB, 4b P1=1 tới +10 dBu −74,9 dB, CPU 11,9–23,8 %, pluginval 10 SUCCESS | `evidence/b5_jfetdi_20261216/` |
+| Tiêu chí tai | bảng `AGENTS.md` (hài theo `n²/4`, Shorter 1950) + NMR đơn giản hoá của `os-pick` (Schroeder/Terhardt, không phải PEAQ đầy đủ) | `ear.py`, `ospick.py` |
 
 ## 1a-cũ. Trạng thái 15/12 (kit 0.16.9) — thay cho mọi số cũ hơn ở dưới
 | Mục | Kết quả | Bằng chứng / lệnh |

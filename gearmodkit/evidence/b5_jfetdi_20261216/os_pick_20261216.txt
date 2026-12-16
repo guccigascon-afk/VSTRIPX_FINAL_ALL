@@ -1,0 +1,7 @@
+# cmd: python3 -I ../../../../../home/claude/vstripx_final_all/gearmodkit/kit/tools/gmk.py os-pick netlist/VDL_JFETDI_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --set SW1=LO,P1=0.5 --levels -6,6 --os-list 4,8 --save evidence/os_pick_20261216.txt
+# gmk 0.16.24 os-pick | netlist netlist/VDL_JFETDI_R1.net sha256 882efd0c
+os-pick netlist/VDL_JFETDI_R1.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+product: --set SW1=LO,P1=0.5 | --linearize - (Oracle: full circuit)
+  4x: worst NMR    10.2 dB @   3117 Hz (5 kHz @ 6 dBu) | CPU 8.74 % | over
+  8x: worst NMR   -22.0 dB @  11003 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 13.83 % | PASS
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)

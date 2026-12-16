@@ -10,16 +10,16 @@ A4 = N + '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f} Hz @ 0 dBu, Oracle 
 
 def main():
     bad = 0
-    def case(label, k_os, pick, freqs, want_n, want_bad, psha=SHA, asha=SHA, null='-80.0', v='=> BỎ QUA', cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k', pv='Strictness level: 10\nSUCCESS\n'):
+    def case(label, k_os, pick, freqs, want_n, want_bad, psha=SHA, asha=SHA, null='-80.0', v='=> BỎ QUA', cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k', pv='Strictness level: 10\nSUCCESS\n', prod='', ledger=''):
         nonlocal bad
         with tempfile.TemporaryDirectory() as td:
             os.makedirs(os.path.join(td, 'dsp', 'source')); os.makedirs(os.path.join(td, 'evidence'))
             open(os.path.join(td, 'dsp', 'source', 'CompModel.h'), 'w').write(f'#pragma once\n#define GMK_DK_BRIDGE 1\nstatic constexpr int kOs = {k_os};\n')
-            if pick is not None: open(os.path.join(td, 'evidence', 'os_pick_x.txt'), 'w').write(N.format(s=psha) + f'=> os-pick: use --os {pick} in dk bridge\n')
+            if pick is not None: open(os.path.join(td, 'evidence', 'os_pick_x.txt'), 'w').write(N.format(s=psha) + prod + f'=> os-pick: use --os {pick} in dk bridge\n')
             for i, f in enumerate(freqs): open(os.path.join(td, 'evidence', f'audit4b_{i}.txt'), 'w', encoding='utf-8').write(A4.format(f=f, s=asha, null=null, v=v))
             for nm, tx in (('cpu_product.txt', cpu), ('pluginval.txt', pv)):
                 if tx: open(os.path.join(td, 'evidence', nm), 'w', encoding='utf-8').write(tx)
-            n, b = _bridge_gate(td, SHA)
+            n, b = _bridge_gate(td, SHA, None, ledger)
             ok = n == want_n and bool(b) == want_bad
             print(f"{'PASS' if ok else 'FAIL'} {label}: n={n} problems={b}"); bad += not ok
     case('complete evidence passes', 8, 8, ['1000', '5000'], 1, False)
@@ -35,6 +35,13 @@ def main():
     case('os-pick of another netlist fails', 8, 8, ['1000', '5000'], 1, True, psha='deadbeef')
     case('audit-4b of an older netlist fails', 8, 8, ['1000', '5000'], 1, True, asha='deadbeef')
     case('audit-4b ending in => SỬA is not evidence', 8, 8, ['1000', '5000'], 1, True, v='=> SỬA')
+    # 0.16.24: JFET DI with a linearised follower: NMR +20 dB at P1=1, but the os-pick in evidence had measured the product WITHOUT the linearisation
+    EM = '- emit: dsp/source/x_dk.h --in IN --out OUT --linearize Q1\n'; PL = 'product: --set P1=0.5 ; P1=1 | --linearize {} (Oracle: full circuit)\n'
+    case('linearised product, os-pick says nothing about it: fails', 8, 8, ['1000', '5000'], 1, True, ledger=EM)
+    case('linearised product, os-pick of the plain product fails', 8, 8, ['1000', '5000'], 1, True, ledger=EM, prod=PL.format('-'))
+    case('linearised product, os-pick of other parts fails', 8, 8, ['1000', '5000'], 1, True, ledger=EM, prod=PL.format('Q2'))
+    case('linearised product measured as it ships passes', 8, 8, ['1000', '5000'], 1, False, ledger=EM, prod=PL.format('Q1'))
+    case('plain product, os-pick of a linearised one fails', 8, 8, ['1000', '5000'], 1, True, prod=PL.format('Q1'))
     case('audit-4b with a -20 dB null is not evidence', 8, 8, ['1000', '5000'], 1, True, null='-20.0')
     with tempfile.TemporaryDirectory() as td:
         n, b = _bridge_gate(td); ok = n == 0 and not b; print(f"{'PASS' if ok else 'FAIL'} non-bridge project: gate does not apply"); bad += not ok

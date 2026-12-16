@@ -57,7 +57,7 @@ def cmd_replay(a):
     if len(argv) < 4 or argv[0] != 'python3' or argv[1] != '-I' or os.path.basename(argv[2]) != 'gmk.py' or not any(tuple(argv[3:3 + len(k)]) == k for k in ALLOWED):
         print(f'FAIL replay {a[0]}: refused to run (only python3 -I <kit>/gmk.py {{audit-4b|audit-diff|dk verify-cpp|ear}} is allowed): {m.group(1)[:120]}'); sys.exit(1)
     argv[2] = GMK
-    try: r = subprocess.run([sys.executable] + argv[1:], capture_output=True, text=True, timeout=to)
+    try: r = subprocess.run([sys.executable] + argv[1:], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=to)
     except subprocess.TimeoutExpired: print(f'FAIL replay {a[0]}: timeout {to:g}s'); sys.exit(1)
     drift, n = compare(old, r.stdout, tol)
     for d in drift: print(d)

@@ -1,15 +1,15 @@
-# dsp sha256 dsp/source/Block.h=5228d9ab dsp/source/CompModel.h=261cf947 dsp/source/CompRuntime.h=5c7fca2d dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=92649b9f dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=38619186 dsp/source/jfetdi_dk.h=f4a82d5c spice/models.lib=f363d233
-Started validating: /working_dir/c_bc4a9c285811bc79/tmp/b5_r3_project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL_JFETDI.vst3
-Random seed: 0x710a008
+# dsp sha256 dsp/source/Block.h=eb4af1d1 dsp/source/CompModel.h=0dd6d484 dsp/source/CompRuntime.h=25de1550 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=43d5dc6a dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=2ee8be3f dsp/source/jfetdi_dk.h=db64d7ad spice/models.lib=22d5d9aa
+Started validating: /tmp/aud/staff/N/VDL_JFETDI/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL_JFETDI.vst3
+Random seed: 0x3bc02ec
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
-Starting tests in: pluginval / Scan for plugins located in: /working_dir/c_bc4a9c285811bc79/tmp/b5_r3_project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL_JFETDI.vst3...
+Starting tests in: pluginval / Scan for plugins located in: /tmp/aud/staff/N/VDL_JFETDI/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL_JFETDI.vst3...
 Num plugins found: 1
 
-Testing plugin: VST3-VDL_JFETDI-bf32a5c7-ef4470d
+Testing plugin: VST3-VDL_JFETDI-1e56794f-ef6420d
 V Doan Audio: VDL_JFETDI v1.0.1
-Completed tests in pluginval / Scan for plugins located in: /working_dir/c_bc4a9c285811bc79/tmp/b5_r3_project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL_JFETDI.vst3
+Completed tests in pluginval / Scan for plugins located in: /tmp/aud/staff/N/VDL_JFETDI/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL_JFETDI.vst3
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...
 Completed tests in pluginval / Open plugin (cold)

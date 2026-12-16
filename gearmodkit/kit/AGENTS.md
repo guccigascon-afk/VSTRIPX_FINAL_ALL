@@ -1,4 +1,4 @@
-# AGENTS — Gear Mod Kit v0.16.23
+# AGENTS — Gear Mod Kit v0.16.24
 
 Yêu cầu mới nhất của người dùng quyết định đích và phạm vi. Kit nằm trong plugin; Project chỉ giữ `netlist/`, `DECISIONS.md` (sổ duy nhất), `sources/`, `dsp/`, file kết quả. Không copy `AGENTS.md` hay tool vào Project. Trả lời tiếng Việt, ngắn, kết luận trước, một bước tiếp theo.
 
@@ -30,7 +30,7 @@ Yêu cầu mới nhất của người dùng quyết định đích và phạm v
 | Hài bậc n | < −60 − 20·log(n²/4) dBc, hoặc lệch < 1 dB | lệch dấu, đổi chẵn/lẻ trội, hoặc > 6 dB |
 | Pha | < 5° (trừ cộng dry/wet) | ảnh hưởng tổng Blend |
 
-Dưới Bỏ qua: dừng. Trên Sửa: sửa. Ở giữa: `gmk.py abx` (≥ 12/16). Null thô vượt ngưỡng nhưng lệch pha < 5° và `null sau bù gain+pha` ≤ ngưỡng = PASS.
+Dưới Bỏ qua: dừng. Trên Sửa: sửa. Ở giữa: `gmk.py os-pick` quyết (NMR ≤ 0 dB = dưới ngưỡng che của mô hình); `gmk.py abx` là tuỳ chọn. Null thô vượt ngưỡng nhưng lệch pha < 5° và `null sau bù gain+pha` ≤ ngưỡng = PASS.
 
 ## DSP — Oracle 4a & Sản phẩm 4b (S3–S4)
 - **4a Oracle:** tách lớp mạch (bám netlist) và lớp target-fit (chỉ cho gap, bật tắt được). Không trộn trục solver (`dk thd` vs `spice thd`) với trục model bỏ. Kiểm FR tín hiệu nhỏ so `ac`, `kVfs`/0 VU và cực tính.
