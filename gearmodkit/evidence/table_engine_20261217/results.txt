@@ -35,3 +35,7 @@ mp573 K doi theo num, lon nhat theo cong (tuong doi): [7.19e-03 2.74e-03 1.52e-0
  [1.28e-01 4.85e-05 2.93e+02 9.14e-02 4.03e+02 1.27e-01 0.00e+00 0.00e+00]
  [8.18e-08 3.09e-11 6.34e-09 1.86e-12 7.26e-07 1.68e-10 0.00e+00 0.00e+00]
  [3.13e-07 1.18e-10 1.10e-05 3.45e-09 1.34e-03 3.11e-07 0.00e+00 0.00e+00]]
+
+# 17/12 chiều: bảng làm điểm khởi đầu + số vòng giải cố định (IT=n python3 -B tabv.py mp573 3 5 48). MP573 +24 dBu TRƯỢT ở mọi n.
+# 1 vòng không hãm: +24 dBu NMR -11..+27, 1249-1818 ns (tabv.cpp bản đầu) | solver hãm bước của kit, trần 2/3/4/6 vòng: +24 dBu NMR tới nan/+77/+60/+49, có mẫu phân kỳ
+# preamp 18 cổng, trần 3 vòng: +5,2 dBu phân kỳ (nan). Kết luận: chặn số vòng không phải lối ra; bảng thuần thì đạt ở preamp, JFET DI, 12AX7.

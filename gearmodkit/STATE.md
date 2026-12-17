@@ -42,8 +42,8 @@ Bẫy của capture neural: ESR 0,0001 nghĩa là năng lượng sai lệch ch�
 
 ## 5. PLAN (đề xuất, Thang chưa duyệt; ba việc, đúng thứ tự)
 **Luật cứng: không thêm tool, stage hay lệnh mới vào kit (Thang 13/12). Số dòng code của kit sau mỗi việc không tăng. Không bước nào cần Thang đo, nghe hay build.**
-1. **Tiếng: ép agent dùng hết thứ có sẵn.** Viết lại S0 tại chỗ: thứ tự built-in browser → `pdf-reading` → đọc ảnh đồ thị ra CSV → `fit_curve.py`/`ear`, và thang bậc nguồn ở mục 2. Chữ suông không ép được ai, nên sửa một điều kiện trong `_sources_audit` có sẵn: release đòi mọi dòng `sources plan` đã đóng, thay cho "mỗi lớp một trang". Xong khi một gear còn TODO bị FAIL, và gear đã tìm hết mà không có bench vẫn PASS. Lọc dòng rác trước (plan TS500 có cả link tải JUCE).
-2. **CPU phẳng.** Thay phần giải lặp trong `gmk_dk_runtime.h` bằng tra bảng, xoá đường tắt cũ không còn dùng. Thử MP573 lúc clip và núm JFET DI trước; trượt thì dừng, báo số, không đắp thêm. Xong khi đạt ba điều kiện CPU ở mục 2.
+1. **CPU phẳng, câu hỏi quyết định: MP573 lúc clip.** Đã loại bằng số: bảng 3 trục, tách lõi biến áp, bảng + 1 bước sửa, trần 2–6 vòng (`evidence/table_engine_20261217/results.txt`). Lối còn lại: chia mạch theo từng tầng transistor, mỗi tầng một bảng nhỏ. Thử trên nháp, không đụng kit. Đạt thì thay phần giải lặp trong `gmk_dk_runtime.h` và xoá đường tắt cũ; trượt thì báo số và dừng, không đắp thêm. Núm JFET DI cần thêm một trục bảng.
+2. **Tiếng: sửa phần tự sinh truy vấn trong `sources.py`, không siết gate.** Plan hiện sinh rác: "S009 datasheet" (mã sổ), "MU524 datasheet" (tên máy), link tải JUCE, truy vấn chứa "HD1 TP2 TP3"; và không có dòng nào tìm máy lân cận chung biến áp/transistor. Bắt đóng hết plan như vậy là lặp lỗi #140. S0 nhắc dùng `pdf-reading` + browser để lấy số từ đồ thị. Xong khi plan TS500 hết rác và plan cho một module Colour dẫn tới đúng bài đo 3 module. Chỉ khi đó mới bàn tới gate.
 3. **Một gear mới đi trọn vòng** bằng gói slim, do phiên độc lập làm. Xong khi ra VST3 đạt mục 2.
 
 ### Rủi ro đã biết
@@ -55,6 +55,7 @@ Bẫy của capture neural: ESR 0,0001 nghĩa là năng lượng sai lệch ch�
 MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573_gate/spice/models.lib`. B5: thiếu `search_log`. AB528 đang làm ở phiên khác. `kit/tools/download_wp1_sources.py` không ai gọi: xoá trong lô sửa kit đầu tiên. Project phụ: `docs/SECONDARY_PROJECTS.md`.
 
 ## 6. Luật làm việc (lời Thang)
+- Không tăng số phiên bản, không nói "đóng băng" cho tới khi việc 3 đạt. Đã gọi đóng băng ở 0.13.8 và 0.16.23, cả hai lần đều phải mở lại.
 - Tiếng Việt, kết luận trước, ngắn. Việc đã làm kèm lệnh + số. Trước và sau mỗi việc tự hỏi: chắc chưa, tự kiểm chưa, có đáng không.
 - Phương pháp: đọc nguồn đầy đủ, cân phương án, rồi mới đề xuất. Không đổi hướng giữa chừng khi chưa có số mới.
 - TS500 (`VDLTS500_0_1_6`) đóng băng: chỉ kiểm, không sửa. `vstripx_src`: chỉ đồng bộ runtime; sửa khác phải hỏi. MP573 là mạch thử.
