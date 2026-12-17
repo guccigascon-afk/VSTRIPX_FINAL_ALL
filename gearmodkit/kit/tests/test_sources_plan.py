@@ -37,6 +37,14 @@ if g:
     chk('sources grep logs a repo row (rc 0)', rc == 0 and re.search(r'logged S\d+ \[repo\]', o) is not None)
     ev = [f for f in os.listdir(P + '/sources/ev') if f.startswith('S')]
     chk('repo evidence has the "$ grep" line', any(open(P + '/sources/ev/' + f).read().find('$ grep') >= 0 for f in ev))
+# (7) 17/12/2026: queries by part (soul map), none for ledger ids, test points, designators, other gear or build tools
+P0 = P; P = os.path.join(t, 'proj2'); os.makedirs(P + '/netlist')
+open(P + '/DECISIONS.md', 'w', encoding='utf8').write('# Testgear 0.1\n\n## Bản đồ linh hồn\n\n| Khối | Tai nghe gì |\n|---|---|\n| T1 Carnhill VTB9045 (= Marinair 10468) | méo LF |\n\n## Gap\n\n| Gap | Cần |\n|---|---|\n| T1 core | S009, TP2, HD1, MU524 parts list, BC550C card, DCR measured on a VTB1148 |\n')
+open(P + '/CMakeLists.txt', 'w').write('# https://github.com/juce-framework/JUCE/archive/9.zip\n'); open(P + '/netlist/X.net', 'w').write('.section X\nQ1 NPN 2N6488 C=A B=B E=C\n')
+rc, o2 = run('sources', 'plan')
+for q in ('Carnhill VTB1148 audio transformer distortion % at 20Hz', 'Carnhill VTB9045 audio transformer distortion % at 20Hz', 'Marinair 10468 audio transformer distortion % at 20Hz', '2N6488 datasheet', 'BC550C datasheet'): chk('part query: ' + q, q in o2)
+for q in ('S009', 'TP2', 'HD1', 'MU524', 'github'): chk('no junk: ' + q, q not in o2)
+P = P0
 rc, o = run('sources', 'audit'); chk('audit FAIL while classes are missing (rc 1)', rc == 1 and 'no row in search_log.tsv' in o)
 if m and os.path.isfile(P + '/sources/ev/S001.txt'):
     open(P + '/sources/ev/S001.txt', 'a').write('tampered\n')

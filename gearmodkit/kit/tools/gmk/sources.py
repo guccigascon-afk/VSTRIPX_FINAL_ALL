@@ -90,7 +90,7 @@ def _src_strength(root, sid, cls, q, res, note, fp, ln, dec=None):
 # ---- K-A.9 `sources plan|log|grep`: search plan generated from the Gap tables + repo leads (exhaust the internet, class by class) ----
 _SRC_CLASSES = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
 _ID_RE = re.compile(r'\b(?=[A-Za-z0-9]*\d)[A-Za-z][A-Za-z0-9]+\b|\b[A-Z]{3,}\b')
-_ID_STOP = {'PASS', 'FAIL', 'UNVERIFIED', 'PROXY', 'VERIFIED', 'NOT', 'AVAILABLE', 'PLACEHOLDER', 'TODO', 'DECISIONS', 'VAC', 'DMM', 'XLR', 'THE', 'AND', 'NOTE', 'GAP', 'DSP', 'CSV', 'TSV', 'MAIN', 'JPK'}
+_ID_STOP = {'PASS', 'FAIL', 'UNVERIFIED', 'PROXY', 'VERIFIED', 'NOT', 'AVAILABLE', 'PLACEHOLDER', 'TODO', 'DECISIONS', 'VAC', 'DMM', 'XLR', 'THE', 'AND', 'NOTE', 'GAP', 'DSP', 'CSV', 'TSV', 'MAIN', 'JPK', 'DCR', 'THD', 'SAT', 'FIT', 'ALT'}
 
 def _id_tokens(text, gear=''):
     g = {w.upper() for w in re.findall(r'[A-Za-z0-9]+', gear)}
@@ -153,12 +153,54 @@ def _src_leads(root):
                 seen.add(u); leads.append(dict(url=u, ctx=sect.get(head, '') + ' ' + l, own=l + ' ' + sect.get(head, '')[:400], file=os.path.relpath(f, root).replace('\\', '/')))
     return leads
 
+_PART_RE = re.compile(r'\b(?:[A-Z]{1,4}\d{2,}[A-Z0-9]*|\d[NS][A-Z]?\d{3,}[A-Z]?)\b')
+_SEMI_RE = re.compile(r'(?:BC|BD|BF|MJ|MJE|TIP|LM|TL|NE|OP|AD|THAT|1N|2N|2S[A-Z]|J|K|P)\d|Z\d+V\d')
+_DEV_HOST = re.compile(r'(?:^|\.)(?:github|githubusercontent|juce|steinberg|cmake|python|gnu)\.(?:com|org|io)$')
+
+def _ledger_text(root):
+    dp = find_ledger(root, None)[0]; return open(dp, encoding='utf8', errors='replace').read() if dp and os.path.isfile(dp) else ''
+
+def _src_parts(root, items, gear):
+    """17/12/2026 -> (parts, noise). parts = [(name as a person would search it, token, 'bench'|'semi')] of the parts that make the sound: soul map, Gap rows, sync_map sources, netlist.
+    noise = tokens that are no part: ledger ids (S009), designators and test points (TP2, HD1), other gear (`MU524 parts list`). Real distortion data turned up under the PART, never under the gear."""
+    import glob
+    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
+    led = _ledger_text(root); soul = []; sec = ''; nets = []; refs = set(); vals = []
+    for l in led.splitlines():
+        if l.startswith('## '): sec = l[3:]
+        elif sec.startswith('Bản đồ linh hồn') and l.startswith('|'): soul.append(l)
+    for f in sorted(glob.glob(os.path.join(root, 'netlist', '*.net'))):
+        for l in rd(f).splitlines():
+            m = re.match(r'([A-Z][A-Za-z0-9]*)\s+([A-Z_]+)\s+(\S+)\s', l)
+            if m:
+                refs.add(m.group(1).upper())
+                if m.group(2) in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'OPTO', 'VCA', 'ZENER', 'OPAMP'): vals.append(m.group(3))
+            elif re.match(r'#\s*-*\s*T\d+\b', l): nets.append(l)
+    maps = [l for f in (os.path.join(root, 'sync_map.tsv'), os.path.join(root, 'docs', 'sync_map.tsv')) if os.path.isfile(f) for l in rd(f).splitlines() if re.match(r'T\d+_', l)]
+    text = re.sub(r'\((?:không khớp|loại)[^)]*\)', ' ', '\n'.join(soul + [it['text'] for it in items] + nets + maps)) + '\n' + ' '.join(vals)
+    other = {m.upper() for m in re.findall(r'\b([A-Z]{1,4}\d{2,}[A-Z0-9]*)\s+(?:parts? ?list|BOM|manual|schematic|capture)', led + text)}
+    other |= {w.upper() for w in re.findall(r'[A-Za-z0-9]+', gear)}
+    noise = lambda t: t in refs or t in other or re.fullmatch(r'(?:S\d{1,3}|TP\d+|HD\d+|REV\d+|SW\d+\w*|L\d{2}|[RCQDTGUP]\d{1,2}[A-Z]?)', t) is not None
+    cand = list(dict.fromkeys([t for t in _PART_RE.findall(text) if not noise(t)] + [v for v in vals if re.fullmatch(r'[\w-]+', v) and any(c.isdigit() for c in v)]))
+    cand = [t for t in cand if len(re.findall(r'\d', t)) >= 3 or _SEMI_RE.match(t) or t in vals]
+    cand = [t for t in cand if not any(o != t and t.startswith(o) for o in cand)]                                  # Z3002E next to Z3002: one part
+    parts = []
+    for t in cand:
+        mk = re.search(r'\b(?!(?:Guide|Design|Issue|Table|Rev|Cordell|Datasheet)\b)([A-Z][a-z]{3,}|OEP|UTC|RCA)\s+' + re.escape(t) + r'\b', text)
+        parts.append(((mk.group(1) + ' ' if mk else '') + t, t, 'semi' if _SEMI_RE.match(t) else 'bench'))
+    maker = {t[:3]: n.split()[0] for n, t, kd in parts if kd == 'bench' and ' ' in n}                              # VTB1148 next to `Carnhill VTB1847`: same series, same maker (without it the query loses half of the benches)
+    parts = [(f'{maker[t[:3]]} {t}' if kd == 'bench' and n == t and t[:3] in maker else n, t, kd) for n, t, kd in parts]
+    for mk, no in dict.fromkeys(re.findall(r'\b(Marinair|Neve|Sowter|Jensen|Lundahl|Cinemag|Haufe|UTC|Beyer)\s+(?:LO)?(\d{3,5})\b', text)): parts.append((f'{mk} {no}', no, 'bench'))   # parts whose name is a bare number
+    return parts, noise
+
 def _src_plan(root):
     """-> (gear, items, rows). row = dict(id, cls, kind, target, domain, gap, kws, lead). kind: grep|search|open|project."""
     gear, items = _gap_items(root); leads = _src_leads(root)
     verdict_words = {'BỎ', 'QUA', 'GHI', 'SỬA', 'FAIL', 'PASS', 'GAP', 'ACCEPT', 'UNVERIFIED', 'VERIFIED', 'PROXY', *(f'H{k}' for k in range(1, 10))}   # 0.16.20: words of the kit, not of the part
     for it in items: it['toks'] = [t for t in it['toks'] if t.upper() not in verdict_words]
-    allt = list(dict.fromkeys(t for it in items for t in it['toks']))
+    parts, noise = _src_parts(root, items, gear)
+    for it in items: it['toks'] = [t for t in it['toks'] if not noise(t)]
+    allt = list(dict.fromkeys([t for _, t, _ in parts] + [t for it in items for t in it['toks']]))
     rows = []
     def add(cls, kind, target, domain='-', gap='-', kws=None, lead='-'):
         rows.append(dict(cls=cls, kind=kind, target=target, domain=domain, gap=gap, kws=list(kws if kws is not None else allt), lead=lead))
@@ -173,6 +215,7 @@ def _src_plan(root):
         return 'web'
     scored = []
     for ld in leads:
+        if _DEV_HOST.search(re.sub(r'https?://([^/]+).*', r'\1', ld['url']).lower()) or re.search(r'[?&]board=', ld['url']) or re.match(r'sources/(?:ds|ref)/', ld['file']): continue   # build tools, a forum's front page, files already in the Project
         ct = set(_id_tokens(ld['ctx'], gear)); best = max(items, key=lambda it: len(ct & set(it['toks'])), default=None)
         ov = sorted(ct & set(best['toks'])) if best else []
         own = _id_tokens(ld.get('own', ''), gear)   # terms the Project itself cites for this page (its line + section head)
@@ -183,16 +226,19 @@ def _src_plan(root):
     for sc, ld, gname, kws in scored[:14]:
         add(cls_of(ld['url']), 'open', ld['url'], re.sub(r'https?://([^/]+).*', r'\1', ld['url']), gname, kws, ld['file'])
         h = re.sub(r'https?://([^/]+).*', r'\1', ld['url'])
-        if h not in hosts: hosts.append(h)
-    for h in hosts[:2]: add('designer-forum', 'search', f'site:{h} "{gear}" {qk}'.strip(), h)
-    for h in ('groupdiy.com', 'diyaudio.com', 'gearspace.com'): add('designer-forum', 'search', f'site:{h} "{gear}" {qk}'.strip(), h)
-    for h in ('groupdiy.com', 'diyaudio.com', 'gearspace.com'): add('build-thread', 'search', f'site:{h} "{gear}" build OR clone OR DIY OR schematic', h)
-    for h in (hosts[:1] + ['audiosciencereview.com', 'groupdiy.com']): add('bench', 'search', f'"{gear}" measurement OR "test point" OR DCR OR bench {qk}'.strip(), h)
-    add('patent', 'search', f'"{gear}" patent {" ".join(allt[:4])}'.strip(), 'patents.google.com')
-    parts = [t for t in allt if re.fullmatch(r'[A-Z]{1,3}\d{3,}[A-Z0-9]*', t)][:6]
-    for pt in parts: add('datasheet', 'search', f'{pt} datasheet', 'manufacturer site / alldatasheet.com / octopart.com', pt, [pt])
+        if h not in hosts and cls_of(ld['url']) == 'designer-forum': hosts.append(h)
+    for h in hosts[:2] + [x for x in ('groupdiy.com', 'diyaudio.com', 'gearspace.com') if x not in hosts[:2]]: add('designer-forum', 'search', f'site:{h} "{gear}"', h)
+    add('build-thread', 'search', f'"{gear}" build OR clone OR DIY OR schematic', 'groupdiy.com / diyaudio.com / gearspace.com')
+    add('bench', 'search', f'"{gear}" review measured THD "maximum input" OR "test point" OR bench', 'soundonsound.com / audiosciencereview.com / web')
+    for name, t, kind in [p for p in parts if p[2] == 'bench'][:8]:                                                  # 17/12/2026: by part, then the machines that share it
+        xf = kind == 'bench' and (t.isdigit() or re.search(r'\bT\d+\b[^\n]*' + re.escape(t), '\n'.join(it['text'] for it in items) + _ledger_text(root)))
+        # wording tested on the web 17/12/2026: "<part> THD distortion measurement" returns only articles ABOUT distortion; naming the kind of part, 20 Hz and dBu returns the benches
+        add('bench', 'search', f'{name} audio transformer distortion % at 20Hz +dBu tested groupdiy' if xf else f'{name} distortion % vs level dBu tested harmonics 2nd 3rd groupdiy', 'web', name, [t])
+    add('patent', 'search', f'"{gear}" patent {" ".join(p[0] for p in parts[:3])}'.strip(), 'patents.google.com')
+    for name, t, kind in [p for p in parts if p[2] == 'semi'][:8]: add('datasheet', 'search', f'{name} datasheet curves', 'manufacturer site / alldatasheet.com / octopart.com', t, [t])
+    for name, t, kind in [p for p in parts if p[2] == 'bench'][:8]: add('datasheet', 'search', f'{name} datasheet', 'manufacturer site', t, [t])
     if not parts: add('datasheet', 'search', f'{gear} datasheet {qk}'.strip(), 'manufacturer site / alldatasheet.com')
-    add('web', 'search', f'"{gear}" {qk} schematic manual service manual'.strip(), 'web')
+    add('web', 'search', f'"{gear}" schematic manual service manual', 'web')
     import hashlib as _h
     for r in rows: r['id'] = 'P' + _h.sha1(f"{r['cls']}|{r['kind']}|{r['target']}".encode('utf8')).hexdigest()[:4].upper()   # stable: ids do not shift when rows are added/removed
     return gear, items, rows

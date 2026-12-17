@@ -4,12 +4,12 @@
 - Gear đích + phạm vi đo/âm thanh.
 
 ## Bước
-1. `gmk.py init <Project> --name <Tên> --code <Mã4KýTự> --comp-base` (tạo `DECISIONS.md`, `CASE_STUDY.md`, `sync_map.tsv`, `sources/manifest.tsv`, `sources/search_log.tsv`, `netlist/`, `spice/`, `results/`, `dsp/`).
+1. `gmk.py init <Project> --name <Tên> --code <Mã4KýTự> --comp-base` (tạo `DECISIONS.md`, `sync_map.tsv`, `sources/manifest.tsv`, `sources/search_log.tsv`, `netlist/`, `spice/`, `results/`, `dsp/`).
 2. Sound Brief 5 dòng cạnh đích đo trong `DECISIONS.md`; **Bản đồ linh hồn** (AGENTS › HW) **trước** bảng Gap.
-   Ví dụ `Sound brief`: `Ấm nhẹ bậc 2 ở dải thấp, nén mượt từ +4 dBu, mở trên 15 kHz, không bệt transient trống.`
+   Ví dụ: `Ấm nhẹ bậc 2 ở dải thấp, nén mượt từ +4 dBu, không bệt transient.`
 3. Chọn donor có schematic; mỗi tài liệu sơ cấp: `gmk.py sources add <id> <file> --page <N> --note "<mô tả>" --root <Project>`.
-4. `gmk.py sources check --root <Project>`. (Nếu beta test có `CASE_STUDY.md`, ghi ngắn `## 0` & `## S0`.)
-   `--release` đòi `search_log.tsv` 7 lớp (repo, designer-forum, build-thread, bench, patent, datasheet, web): `gmk.py sources plan` in từng lệnh; mở mà không có thì `NOT_FOUND`; web chặn `sources fetch` ở 2 URL khác nhau thì lớp đó qua.
+4. `gmk.py sources check --root <Project>`. 
+   `--release` đòi `search_log.tsv` 7 lớp (repo, designer-forum, build-thread, bench, patent, datasheet, web): `gmk.py sources plan` in từng lệnh (tìm theo LINH KIỆN; nguồn đã mở: lấy HẾT loại số, gồm méo; ghi đúng mã được đo); mở mà không có thì `NOT_FOUND`; web chặn `sources fetch` ở 2 URL khác nhau thì lớp đó qua.
 5. Strip (nhiều gear): ghi kiến trúc ghép, mỗi chỗ lai = SAI LỆCH ĐÃ BIẾT vào `DECISIONS.md`. Trước khi ghi "không có dữ liệu": `unzip -l` mọi zip trong repo và `donors/`, ghi số file đã mở.
 
 ## Ra

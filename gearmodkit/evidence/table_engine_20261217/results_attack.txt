@@ -1,0 +1,85 @@
+# Kiểm đối kháng việc 0 (17/12). Chạy trong thư mục nháp SAU khi đã chạy tab.py preamp 2 3 256, tab.py jfetdi 2 4 512, net_eval.py 0.12039: python3 -B attack.py preamp|jfetdi|mp573
+# NMR dài = 0,67 s; khung = 43 ms. cot3 = số lần chạm biên bảng. Oracle: 0 fails, 0 nonfinite trên 80 file.
+## preamp | ns moi 89.0728 105.145 ty so 1.18 | Newton 627..8605 | cot3 141745.0
+ -4.0 dBu sine 30     NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null -158 | dinh ra 7.62 V
+ -4.0 dBu sine 80+7k  NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null -161 | dinh ra 7.63 V
+ -4.0 dBu bass+snare  NMR dai    -3 | khung xau nhat    +3, khung>0:   3% | null  -59 | dinh ra 7.47 V
+ -4.0 dBu burst 400   NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null -160 | dinh ra 7.61 V
+ -4.0 dBu square 110  NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null -162 | dinh ra 7.70 V
+ -4.0 dBu white       NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null -155 | dinh ra 7.56 V
+ -4.0 dBu chord       NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null -148 | dinh ra 7.00 V
+ -4.0 dBu asym pulse  NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null -130 | dinh ra 7.27 V
+  5.2 dBu sine 30     NMR dai    -6 | khung xau nhat    -4, khung>0:   0% | null  -84 | dinh ra 14.94 V
+  5.2 dBu sine 80+7k  NMR dai   -11 | khung xau nhat    -7, khung>0:   0% | null  -68 | dinh ra 14.87 V
+  5.2 dBu bass+snare  NMR dai   +21 | khung xau nhat   +25, khung>0:  20% | null  -33 | dinh ra 14.90 V
+  5.2 dBu burst 400   NMR dai   -24 | khung xau nhat   -21, khung>0:   0% | null  -69 | dinh ra 14.93 V
+  5.2 dBu square 110  NMR dai   -36 | khung xau nhat   -32, khung>0:   0% | null  -79 | dinh ra 14.95 V
+  5.2 dBu white       NMR dai   -74 | khung xau nhat   -51, khung>0:   0% | null  -78 | dinh ra 14.94 V
+  5.2 dBu chord       NMR dai   -18 | khung xau nhat   -11, khung>0:   0% | null  -82 | dinh ra 14.92 V
+  5.2 dBu asym pulse  NMR dai   -36 | khung xau nhat   -32, khung>0:   0% | null  -81 | dinh ra 14.80 V
+ 11.0 dBu sine 30     NMR dai   +23 | khung xau nhat   +25, khung>0: 100% | null   -7 | dinh ra 14.98 V
+ 11.0 dBu sine 80+7k  NMR dai   +34 | khung xau nhat   +34, khung>0: 100% | null  -11 | dinh ra 14.94 V
+ 11.0 dBu bass+snare  NMR dai   +26 | khung xau nhat   +29, khung>0:  40% | null  -29 | dinh ra 15.04 V
+ 11.0 dBu burst 400   NMR dai   +31 | khung xau nhat   +32, khung>0: 100% | null   -7 | dinh ra 14.93 V
+ 11.0 dBu square 110  NMR dai   +28 | khung xau nhat   +28, khung>0: 100% | null  -15 | dinh ra 14.95 V
+ 11.0 dBu white       NMR dai    +2 | khung xau nhat    +7, khung>0:  43% | null  -33 | dinh ra 14.95 V
+ 11.0 dBu chord       NMR dai   +17 | khung xau nhat   +26, khung>0:  20% | null  -26 | dinh ra 14.94 V
+ 11.0 dBu asym pulse  NMR dai   +31 | khung xau nhat   +32, khung>0: 100% | null  -15 | dinh ra 14.88 V
+## jfetdi | ns moi 106.115 141.918 ty so 1.34 | Newton 161..387 | cot3 115835.0
+ -6.0 dBu sine 30     NMR dai   -82 | khung xau nhat   -67, khung>0:   0% | null  -74 | dinh ra 1.66 V
+ -6.0 dBu sine 80+7k  NMR dai   -50 | khung xau nhat   -49, khung>0:   0% | null  -87 | dinh ra 1.95 V
+ -6.0 dBu bass+snare  NMR dai   -82 | khung xau nhat   -50, khung>0:   0% | null  -84 | dinh ra 1.56 V
+ -6.0 dBu burst 400   NMR dai   -46 | khung xau nhat   -45, khung>0:   0% | null  -95 | dinh ra 1.96 V
+ -6.0 dBu square 110  NMR dai   -51 | khung xau nhat   -51, khung>0:   0% | null  -86 | dinh ra 2.34 V
+ -6.0 dBu white       NMR dai  -999 | khung xau nhat   -74, khung>0:   0% | null -100 | dinh ra 1.89 V
+ -6.0 dBu chord       NMR dai   -80 | khung xau nhat   -67, khung>0:   0% | null  -96 | dinh ra 2.07 V
+ -6.0 dBu asym pulse  NMR dai   -99 | khung xau nhat  -999, khung>0:   0% | null -100 | dinh ra 2.20 V
+  6.0 dBu sine 30     NMR dai   +11 | khung xau nhat   +13, khung>0:  97% | null  -40 | dinh ra 4.76 V
+  6.0 dBu sine 80+7k  NMR dai   -26 | khung xau nhat   -18, khung>0:   0% | null  -69 | dinh ra 4.61 V
+  6.0 dBu bass+snare  NMR dai   -32 | khung xau nhat   -25, khung>0:   0% | null  -67 | dinh ra 5.02 V
+  6.0 dBu burst 400   NMR dai   -23 | khung xau nhat   -17, khung>0:   0% | null  -71 | dinh ra 4.59 V
+  6.0 dBu square 110  NMR dai   -11 | khung xau nhat   -11, khung>0:   0% | null  -39 | dinh ra 4.57 V
+  6.0 dBu white       NMR dai   -54 | khung xau nhat   -49, khung>0:   0% | null  -81 | dinh ra 5.06 V
+  6.0 dBu chord       NMR dai   -46 | khung xau nhat   -26, khung>0:   0% | null  -74 | dinh ra 5.01 V
+  6.0 dBu asym pulse  NMR dai   -52 | khung xau nhat   -46, khung>0:   0% | null  -85 | dinh ra 5.42 V
+ 12.0 dBu sine 30     NMR dai   +26 | khung xau nhat   +27, khung>0: 100% | null   -7 | dinh ra 5.30 V
+ 12.0 dBu sine 80+7k  NMR dai   +35 | khung xau nhat   +35, khung>0: 100% | null   -8 | dinh ra 5.20 V
+ 12.0 dBu bass+snare  NMR dai   +18 | khung xau nhat   +29, khung>0:  97% | null  -37 | dinh ra 5.39 V
+ 12.0 dBu burst 400   NMR dai   +40 | khung xau nhat   +41, khung>0:  50% | null   -4 | dinh ra 5.34 V
+ 12.0 dBu square 110  NMR dai   +32 | khung xau nhat   +31, khung>0: 100% | null  -10 | dinh ra 4.63 V
+ 12.0 dBu white       NMR dai    +1 | khung xau nhat    +8, khung>0:  37% | null  -33 | dinh ra 5.52 V
+ 12.0 dBu chord       NMR dai   +22 | khung xau nhat   +29, khung>0:  77% | null  -20 | dinh ra 5.48 V
+ 12.0 dBu asym pulse  NMR dai   +32 | khung xau nhat   +32, khung>0: 100% | null  -14 | dinh ra 6.55 V
+## mp573 | ns moi 364.285 391.564 ty so 1.07 | Newton 325..1886 | cot3 -
+  4.0 dBu sine 30     NMR dai   -56 | khung xau nhat   -62, khung>0:   0% | null  -66 | dinh ra 4.41 V
+  4.0 dBu sine 80+7k  NMR dai   -40 | khung xau nhat   -40, khung>0:   0% | null  -82 | dinh ra 4.35 V
+  4.0 dBu bass+snare  NMR dai   -63 | khung xau nhat   -37, khung>0:   0% | null  -76 | dinh ra 3.87 V
+  4.0 dBu burst 400   NMR dai   -54 | khung xau nhat   -35, khung>0:   0% | null  -93 | dinh ra 4.38 V
+  4.0 dBu square 110  NMR dai   -41 | khung xau nhat   -40, khung>0:   0% | null  -83 | dinh ra 4.41 V
+  4.0 dBu white       NMR dai   -48 | khung xau nhat   -48, khung>0:   0% | null  -75 | dinh ra 4.26 V
+  4.0 dBu chord       NMR dai   -78 | khung xau nhat   -65, khung>0:   0% | null  -91 | dinh ra 4.06 V
+  4.0 dBu asym pulse  NMR dai   -46 | khung xau nhat   -46, khung>0:   0% | null  -59 | dinh ra 4.38 V
+ 18.0 dBu sine 30     NMR dai   +21 | khung xau nhat   +32, khung>0: 100% | null  -26 | dinh ra 21.67 V
+ 18.0 dBu sine 80+7k  NMR dai   -32 | khung xau nhat   -31, khung>0:   0% | null  -73 | dinh ra 21.79 V
+ 18.0 dBu bass+snare  NMR dai   -33 | khung xau nhat   -27, khung>0:   0% | null  -63 | dinh ra 19.34 V
+ 18.0 dBu burst 400   NMR dai   -21 | khung xau nhat    -6, khung>0:   0% | null  -81 | dinh ra 21.95 V
+ 18.0 dBu square 110  NMR dai   -32 | khung xau nhat   -31, khung>0:   0% | null  -72 | dinh ra 22.14 V
+ 18.0 dBu white       NMR dai   -37 | khung xau nhat   -36, khung>0:   0% | null  -63 | dinh ra 21.27 V
+ 18.0 dBu chord       NMR dai   -47 | khung xau nhat   -36, khung>0:   0% | null  -81 | dinh ra 20.35 V
+ 18.0 dBu asym pulse  NMR dai    +2 | khung xau nhat   +10, khung>0: 100% | null  -27 | dinh ra 22.13 V
+ 24.0 dBu sine 30     NMR dai +1570 | khung xau nhat +1578, khung>0: 100% | null 1500 | dinh ra 33.83 V
+ 24.0 dBu sine 80+7k  NMR dai   +19 | khung xau nhat   +21, khung>0: 100% | null  -39 | dinh ra 39.34 V
+ 24.0 dBu bass+snare  NMR dai   +18 | khung xau nhat   +36, khung>0: 100% | null  -28 | dinh ra 30.72 V
+ 24.0 dBu burst 400   NMR dai    +7 | khung xau nhat   +11, khung>0:  47% | null  -54 | dinh ra 33.88 V
+ 24.0 dBu square 110  NMR dai  -999 | khung xau nhat +2796, khung>0:  10% | null  nan | dinh ra 38.66 V
+ 24.0 dBu white       NMR dai   -23 | khung xau nhat   -14, khung>0:   0% | null  -48 | dinh ra 30.33 V
+ 24.0 dBu chord       NMR dai   +10 | khung xau nhat   +19, khung>0:  23% | null  -48 | dinh ra 40.15 V
+ 24.0 dBu asym pulse  NMR dai   +22 | khung xau nhat   +33, khung>0: 100% | null  -20 | dinh ra 30.68 V
+ 30.0 dBu sine 30     NMR dai  -999 | khung xau nhat +2823, khung>0:  47% | null  nan | dinh ra 45.61 V
+ 30.0 dBu sine 80+7k  NMR dai  -999 | khung xau nhat +2913, khung>0:  20% | null  nan | dinh ra 60.76 V
+ 30.0 dBu bass+snare  NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null  nan | dinh ra 55.78 V
+ 30.0 dBu burst 400   NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null  nan | dinh ra 54.39 V
+ 30.0 dBu square 110  NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null  nan | dinh ra 48.19 V
+ 30.0 dBu white       NMR dai    +5 | khung xau nhat   +12, khung>0:  73% | null  -25 | dinh ra 44.56 V
+ 30.0 dBu chord       NMR dai  -999 | khung xau nhat  -999, khung>0:   0% | null  nan | dinh ra 57.58 V
+ 30.0 dBu asym pulse  NMR dai   +39 | khung xau nhat   +43, khung>0: 100% | null    9 | dinh ra 41.20 V

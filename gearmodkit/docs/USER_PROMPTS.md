@@ -77,3 +77,6 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 17/12 14:19 NZ: "claude không có sẵn skills à mà phải viết từng tool một … lại đòi đo hardware thật … chưa duyệt, đừng làm tốn thời gian" -> PLAN rút còn 3 việc, không tool mới, không gate máy thật.
 - 17/12 14:22 NZ: "chắc chưa? có đề xuất bừa phứa không … phải đến 0.20.200000 version à? nói xong lại ừ thôi đóng băng, ra vst3 rồi" -> việc tiếng viết lại; đo thêm MP573; cấm tăng phiên bản/đóng băng tới khi một gear mới đạt trọn vòng.
 - 17/12 14:43 NZ: "không nghỉ được khi kit chưa hết cỡ … chắc chắn rồi mới chốt plan cho agent mới verify lại và làm" -> đo xong mạng nhỏ cho MP573, chốt PLAN việc 0-3 trong STATE.md.
+- 17/12 16:51 NZ: giao PLAN mục 5: "Làm việc 0 trước: kiểm lại và cố phá số của agent cũ. Đạt thì làm tiếp 1, 2, 3 theo đúng điều kiện dừng … không nói xong khi thiếu lệnh + số" -> việc 0 không đạt, dừng (STATE V0, V1).
+- 17/12 18:29 NZ: "Đừng hỏi tôi, goal là gì? Hết cỡ là gì, có đáng hỏi không" -> tự chốt thứ tự và điều kiện, làm việc 1, 2b, 2a (STATE V2-V5).
+- 17/12 21:35 NZ: "Chắc chưa, không bịa, không nói dối … không đọc snippet … Còn các hướng nào khác, nhỡ có cách khác thông minh hơn" -> tự soát, rút 2 câu nói quá, chạy đối chứng (STATE V2, V4, V5; lỗi #152, #153).

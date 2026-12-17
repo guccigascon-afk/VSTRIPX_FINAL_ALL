@@ -1,6 +1,15 @@
 # STATE — Gear Mod Kit 0.16.27 (17/12/2026) — file kế hoạch DUY NHẤT; tin file này hơn chat
 Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: **kit chạy được, CHƯA hết cỡ ở cả tiếng lẫn CPU.** Plan dưới đã được kiểm bằng số; làm khi Thang giao.
 
+## 0. BÀN GIAO (17/12, 22:30) — agent mới đọc mục này trước
+**Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **Chưa bắt đầu:** 2c, việc 3. Kit chưa phát hành được, chưa tăng phiên bản.
+**Làm tiếp, đúng thứ tự:**
+1. Kiểm nốt bảng JFET DI: núm đang xoay, sample rate khác 96k, stereo. Biên hiện mỏng (NMR −4, khung −2); trượt thì tăng N trước khi đổi cách.
+2. 2c: đưa bảng theo khối (`blk.cpp`) và opto omega (`opto.cpp`) vào `dk emit`; chỉ dùng khi các khối ghép yếu (đo bán kính phổ, JFET DI ≤ 0,0013), không thì giữ Newton. Sau đó `audit-4b`, `verify-cpp`, pluginval.
+3. Chạy selftest đầy đủ một lần cho cả lô (khoảng 45 phút trên 2 nhân). Lần cuối rc 0, 254 PASS, là TRƯỚC khi sửa `_src_parts` thêm tên hãng; sau đó mới chạy `test_sources_plan`, `test_sources_fetch`, `check` hai project: PASS.
+**Chạy lại bản thử:** trong thư mục nháp, lệnh ghi ở đầu từng khối của `evidence/table_engine_20261217/results_blocks.txt`; `opto.py` cần `dk emit` mạch opto vào `./opto` trước; `nn2.py` cần `torch` bản CPU. Script của phép thử "mạng + Newton" và "độ nhạy điểm đầu" không lưu (hướng đã loại, số có ở khối (c)).
+**Đừng tin quá:** số Woods chưa mở lại được PDF (chặn bot; cần Thang đính kèm); SOS chỉ "phù hợp" (V5); ns đo trên VM nhiễu 1,4–1,8 lần, phải chạy xen kẽ nhiều lượt; opto chưa đo độ phẳng kiểu xen kẽ.
+
 ## 1. Đích (lời Thang 17/12)
 Một kit, nhiều gear, không có máy thật. Sản phẩm ngang các hãng đầu ngành ở hai mặt:
 1. **Tiếng:** giống hardware tới mức có bắt agent làm gì thêm cũng không giống hơn được nữa. Không có bench thì tìm bench trên mạng, bench của máy lân cận, hoặc suy luận có căn cứ. Cấm bỏ cuộc. Tự động hoá để agent và nhân viên ít việc nhất.
@@ -25,7 +34,13 @@ Dừng tìm khi mọi dòng `sources plan` đã đóng (đã mở, không có, h
 | C4 | Mạng học ở một vị trí núm: đúng khi vặn P2 xuống 0,05, sai hẳn ở 0,5 và 0,9 (+18 dBu NMR +5…+34 dB), vì núm đẩy mạch vào vùng ngoài bài học | cùng file |
 | C5 | Mạng KHÔNG thay bảng ở mọi mạch: preamp 18 cổng phân kỳ, JFET DI cỡ 16 nút vượt ngưỡng ở 6 tín hiệu lúc clip. Hai mạch này dùng bảng thì đạt | cùng file |
 | C6 | Mạng chỉ phẳng chứ không nhẹ hơn ở mức thường: MP573 lúc yên Newton cũng chỉ 393–700 ns. Lợi là ca xấu nhất 2 650–2 980 → dưới 500 ns | cùng file |
-| T1 | Tìm theo tên LINH KIỆN ra số méo thật, tìm theo tên máy thì không. "Carnhill VTB1148 THD" ra ngay luận văn Woods (THD+N theo tần số và mức) và bài ruffrecords (+16 dBm: 0,03 % ở 1 kHz, 0,16 % ở 20 Hz) [T]. Kho MP573 đã trích Woods từ 10/12 nhưng chỉ lấy DCR và đáp tuyến, bỏ phần méo | `mp573_gate/sources/manifest.tsv` S015 |
+| V0 | **Việc 0 KHÔNG ĐẠT (17/12, phiên độc lập).** Số cũ tái lập đúng từng dB và độ phẳng đúng (≤ 1,10), nhưng phần "đạt" của C2, C3 sai khi có trầm mạnh. Mạng MP573, sine 30 Hz: +18 dBu NMR +21, +24 dBu PHÂN KỲ (20 Hz cũng vậy); 41–120 Hz từ +20 dBu vượt +20. Bảng JFET DI, sine 30 Hz +6 dBu: +11. Bảng preamp, bass + snare +5,2 dBu: +21. Oracle 0 fails | `evidence/table_engine_20261217/results_attack.txt`, `attack.py` |
+| V1 | Nguyên nhân ở bảng là vùng bảng thiếu trầm (mẫu chạm biên). Thêm 22/45/70 Hz vào bài học, chấm bằng tín hiệu khác: JFET DI +11 → −10; preamp +21 → −8, khung 43 ms xấu nhất còn +1 (N = 256). Với mạng thì chưa biết: chưa học lại. Trên mức học (+11/+12 dBu) bảng cũ vượt +1…+40 | chạy nháp, chưa vào repo |
+| V2 | **Tách khối là lối ra.** JFET và BJT của JFET DI ghép nhau ≤ 0,0013 → mỗi linh kiện một bảng 2 chiều, quét 1 vòng. Chấm 11 vị trí P1 (phần lớn ngoài lưới) × 7 mức −20…+6 dBu × 13 tín hiệu: NMR ≤ −4, khung 43 ms ≤ −2 (biên mỏng, ở sine 30 Hz +3 dBu), 109–119 ns. Lưới 128 trượt +7. Preamp cần N = 512. CHƯA kiểm: núm đang xoay, sample rate khác 96k, stereo | `results_blocks.txt`, `blktab.py`, `blk.cpp` |
+| V3 | Opto có trí nhớ: rút gọn còn 1 biến, nghiệm là hàm omega Wright, thời gian không đổi: null ≤ −146 dB khi nén 17,6 dB, khoảng 140 ns (Newton 121–598) | `opto.py`, `opto.cpp` |
+| V4 | MP573: hai lõi biến áp có K ≈ 0 → tính bằng công thức, mạng chỉ học 3 transistor (đúng 5 chiều). P2 = 0,12: đạt ở +4/+18 dBu cả trầm, trượt ở +24 (30 Hz +19). Có núm P2: nhạc trượt tới +10 ở +18. Đã thử 5 lượt học, có đối chứng đổi một thứ mỗi lần: mạng 64+48 vẫn +20 (cùng thời gian học, ít vòng lặp hơn); bỏ trọng số hạ tín hiệu to thì PHÂN KỲ lại ở 30 Hz. Mạng + 1–3 bước Newton không hãm: phân kỳ, cần điểm đầu đúng < 1 mV. → 2a KHÔNG ĐẠT, MP573 giữ Newton; mạng có thể phân kỳ tuỳ lượt học nên không đưa vào sản phẩm | `nn2.py`, `net2.cpp`, `results_blocks.txt` |
+| V5 | MP573 so bench Sound on Sound: **phù hợp, KHÔNG phải bằng chứng khớp.** Bài báo không ghi tiêu chí THD, nấc gain, trim (DECISIONS 14/12 đã từ chối dùng làm neo vì lẽ đó). Với X tự chọn thì cặp 20/50 Hz khớp trong khoảng 2 dB (trim giữa X = 0,4 %, trim nhỏ nhất X = 0,2 %); +20 dBu ở 1 kHz chỉ khớp khi trim giữa, trim nhỏ nhất thì model còn 0,00 %. Máy được đo (2012) dùng BC184C, netlist là Rev 2.3 dùng BC550C | `mp573_gate/reports/bench_SOS_vs_model_20261217.txt` |
+| T1 | Tìm theo tên LINH KIỆN ra số méo thật, tìm theo tên máy thì không. "Carnhill VTB1148 THD" ra ngay luận văn Woods (THD+N theo tần số và mức) [T, trang chặn bot] và blog ruffrecords [M]. **Sửa 17/12 tối:** số 0,03 % / 0,16 % của ruffrecords là **VTB2291**, không phải VTB1148, không dùng làm đích cho MP573. Kho MP573 đã trích Woods từ 10/12 nhưng chỉ lấy DCR và đáp tuyến, bỏ phần méo | `mp573_gate/sources/manifest.tsv` S015 |
 
 ## 4. Các hãng làm gì (17/12)
 Mức nguồn: [M] đã mở trang, [T] chỉ đọc trích đoạn từ máy tìm kiếm vì trang chặn tool; agent mới mở lại bằng browser trước khi dựa vào.
@@ -49,12 +64,12 @@ Bẫy của capture neural: ESR 0,0001 nghĩa là năng lượng sai lệch ch�
 
 **Việc 0. Kiểm lại người trước (≤ 30 phút).** Trong thư mục nháp: `python3 -B <evidence>/table_engine_20261217/tab.py preamp 2 3 256`, `tab.py jfetdi 2 4 512`, `net_eval.py 0.12039 0.5`. Số phải khớp `results.txt`, `results_net.txt` (NMR ±1 dB; ns tuỳ máy, chỉ xét độ phẳng). Thêm ít nhất 2 tín hiệu tự nghĩ ra để tìm chỗ sai. Lệch thì dừng, báo.
 
-**Việc 1. Tiếng: kit tự tìm theo linh kiện.**
+**Việc 1. Tiếng: kit tự tìm theo linh kiện. ĐẠT 17/12 tối** (a: `sources plan` TS500 hết dòng rác; b: truy vấn kit sinh cho VTB1847 và VTB1148 ra Woods + ruffrecords; c: đã so, kết quả ở V5 chỉ là "phù hợp"; số Woods là ghi chú cũ + trích đoạn, PDF bị chặn bot, CHƯA mở lại; `test_sources_plan.py` FAIL trên bản cũ; selftest rc 0, 254 PASS, chạy trước lần sửa tên hãng cuối cùng trong `_src_parts`; lô 2c chạy lại).
 - Sửa `_src_plan` trong `sources.py`: truy vấn sinh từ từng linh kiện trong Bản đồ linh hồn (biến áp, transistor, đèn, lõi, opto) kèm "THD / distortion / measurement", và máy khác dùng chung linh kiện đó. Bỏ rác: mã sổ (S009), tên test point (TP2), link JUCE/GitHub, tên máy khác tìm như datasheet.
 - S0/S1: trang chặn thì mở bằng browser; đồ thị thì dùng skill `pdf-reading` xuất ảnh, đọc ra CSV, đưa vào `targets.tsv` hoặc `fit_curve.py`. Nguồn đã có trong manifest phải lấy hết loại số, không chỉ số đang cần (lỗi #127, T1).
 - Xong khi: (a) plan TS500 không còn dòng rác; (b) plan MP573 tự dẫn tới Woods và ruffrecords; (c) méo biến áp ra của MP573 được so với hai nguồn đó, có số, lệch nghe ra thì sửa netlist/model theo quy trình sẵn có. Không gate nào đòi phải có bench.
 
-**Việc 2. CPU phẳng.**
+**Việc 2. CPU phẳng.** 2b ĐẠT trên nháp (V2, V3), 2a chưa đạt (V4), **việc kế tiếp: 2c** với bảng theo khối + omega. Điều kiện chấm mọi lõi từ nay gồm thêm trầm 20–120 Hz, không phân kỳ, mức vào tối đa của plugin, khung 43 ms (`attack.py`).
 - Bộ chọn: ≤ 2 trục dùng bảng; nhiều hơn dùng mạng; cả hai trượt thì `os-pick` ghi FAIL và giữ Newton, nói rõ là không phẳng.
 - 2a. MP573 trên nháp: cho mạng học cả dải núm P2 (thêm núm làm đầu vào) và mức clip. Đạt khi 5 tín hiệu nhạc NMR ≤ 0 ở +4/+18/+24 dBu tại P2 = 0,05/0,12/0,5/0,9, chậm nhất/nhanh nhất ≤ 1,10. Ngân sách: tối đa 3 lượt học. Trượt thì báo số, MP573 giữ Newton, đi tiếp 2b.
 - 2b. JFET DI bằng bảng có thêm trục núm P1, cùng điều kiện. Một compressor có trạng thái nhớ (opto trong `fixtures/bridge_suite`).
@@ -70,7 +85,7 @@ Bẫy của capture neural: ESR 0,0001 nghĩa là năng lượng sai lệch ch�
 - Số CPU ở đây là lõi DSP trên VM, không so trực tiếp với 10 % của UAD. Chấm bằng độ phẳng và điều kiện (3).
 
 ### Việc treo, không chen vào plan
-MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573_gate/spice/models.lib`. B5: thiếu `search_log`. AB528 đang làm ở phiên khác. `kit/tools/download_wp1_sources.py` không ai gọi: xoá trong lô sửa kit đầu tiên. Project phụ: `docs/SECONDARY_PROJECTS.md`.
+MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573_gate/spice/models.lib`. B5: thiếu `search_log`. AB528 đang làm ở phiên khác. Project phụ: `docs/SECONDARY_PROJECTS.md`.
 
 ## 6. Luật làm việc (lời Thang)
 - Kit đã gọi đóng băng ở 0.13.8 và 0.16.23, cả hai lần đều phải mở lại.
