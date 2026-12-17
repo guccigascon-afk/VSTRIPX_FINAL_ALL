@@ -8,7 +8,8 @@ Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: *
 2. 2c: đưa bảng theo khối (`blk.cpp`) và opto omega (`opto.cpp`) vào `dk emit`; chỉ dùng khi các khối ghép yếu (đo bán kính phổ, JFET DI ≤ 0,0013), không thì giữ Newton. Sau đó `audit-4b`, `verify-cpp`, pluginval.
 3. Chạy selftest đầy đủ một lần cho cả lô (khoảng 45 phút trên 2 nhân). Lần cuối rc 0, 254 PASS, là TRƯỚC khi sửa `_src_parts` thêm tên hãng; sau đó mới chạy `test_sources_plan`, `test_sources_fetch`, `check` hai project: PASS.
 **Chạy lại bản thử:** trong thư mục nháp, lệnh ghi ở đầu từng khối của `evidence/table_engine_20261217/results_blocks.txt`; `opto.py` cần `dk emit` mạch opto vào `./opto` trước; `nn2.py` cần `torch` bản CPU. Script của phép thử "mạng + Newton" và "độ nhạy điểm đầu" không lưu (hướng đã loại, số có ở khối (c)).
-**Đừng tin quá:** số Woods chưa mở lại được PDF (chặn bot; cần Thang đính kèm); SOS chỉ "phù hợp" (V5); ns đo trên VM nhiễu 1,4–1,8 lần, phải chạy xen kẽ nhiều lượt; opto chưa đo độ phẳng kiểu xen kẽ.
+**Đừng tin quá:** SOS chỉ "phù hợp" (V5); ns đo trên VM nhiễu 1,4–1,8 lần, phải chạy xen kẽ nhiều lượt; opto chưa đo độ phẳng kiểu xen kẽ.
+**Woods 2019 đã đọc từ PDF gốc** (`mp573_gate/reports/woods2019_vtb1148_20261217.txt`): số cũ đúng (0,08–0,09 % ở 20 Hz +4 dBu), nhưng méo trễ từ TĂNG khi mức GIẢM (0,7 % ở −36 dBu), model lõi của kit làm ngược lại. NMR ≤ −18 dB nên chưa sửa; đây là gap đã biết. Cảnh báo: nghe mù với biến áp khác (LL1582, 0,2–0,4 %) người nghe CÓ phân biệt được ở bass, nên đừng coi NMR là chắc tuyệt đối ở trầm.
 
 ## 1. Đích (lời Thang 17/12)
 Một kit, nhiều gear, không có máy thật. Sản phẩm ngang các hãng đầu ngành ở hai mặt:
@@ -64,7 +65,7 @@ Bẫy của capture neural: ESR 0,0001 nghĩa là năng lượng sai lệch ch�
 
 **Việc 0. Kiểm lại người trước (≤ 30 phút).** Trong thư mục nháp: `python3 -B <evidence>/table_engine_20261217/tab.py preamp 2 3 256`, `tab.py jfetdi 2 4 512`, `net_eval.py 0.12039 0.5`. Số phải khớp `results.txt`, `results_net.txt` (NMR ±1 dB; ns tuỳ máy, chỉ xét độ phẳng). Thêm ít nhất 2 tín hiệu tự nghĩ ra để tìm chỗ sai. Lệch thì dừng, báo.
 
-**Việc 1. Tiếng: kit tự tìm theo linh kiện. ĐẠT 17/12 tối** (a: `sources plan` TS500 hết dòng rác; b: truy vấn kit sinh cho VTB1847 và VTB1148 ra Woods + ruffrecords; c: đã so, kết quả ở V5 chỉ là "phù hợp"; số Woods là ghi chú cũ + trích đoạn, PDF bị chặn bot, CHƯA mở lại; `test_sources_plan.py` FAIL trên bản cũ; selftest rc 0, 254 PASS, chạy trước lần sửa tên hãng cuối cùng trong `_src_parts`; lô 2c chạy lại).
+**Việc 1. Tiếng: kit tự tìm theo linh kiện. ĐẠT 17/12 tối** (a: `sources plan` TS500 hết dòng rác; b: truy vấn kit sinh cho VTB1847 và VTB1148 ra Woods + ruffrecords; c: đã so, kết quả ở V5 chỉ là "phù hợp"; số Woods đã đọc từ PDF gốc; `test_sources_plan.py` FAIL trên bản cũ; selftest rc 0, 254 PASS, chạy trước lần sửa tên hãng cuối cùng trong `_src_parts`; lô 2c chạy lại).
 - Sửa `_src_plan` trong `sources.py`: truy vấn sinh từ từng linh kiện trong Bản đồ linh hồn (biến áp, transistor, đèn, lõi, opto) kèm "THD / distortion / measurement", và máy khác dùng chung linh kiện đó. Bỏ rác: mã sổ (S009), tên test point (TP2), link JUCE/GitHub, tên máy khác tìm như datasheet.
 - S0/S1: trang chặn thì mở bằng browser; đồ thị thì dùng skill `pdf-reading` xuất ảnh, đọc ra CSV, đưa vào `targets.tsv` hoặc `fit_curve.py`. Nguồn đã có trong manifest phải lấy hết loại số, không chỉ số đang cần (lỗi #127, T1).
 - Xong khi: (a) plan TS500 không còn dòng rác; (b) plan MP573 tự dẫn tới Woods và ruffrecords; (c) méo biến áp ra của MP573 được so với hai nguồn đó, có số, lệch nghe ra thì sửa netlist/model theo quy trình sẵn có. Không gate nào đòi phải có bench.

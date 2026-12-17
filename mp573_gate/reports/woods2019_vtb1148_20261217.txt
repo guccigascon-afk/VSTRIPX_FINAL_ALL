@@ -1,0 +1,14 @@
+# Woods 2019 (S015), doc tu PDF goc do Thang dinh kem 17/12, sha256 cc9bd80703fb371b481c8ad778661a86533a08c8024df02ba0e06451ab15a245. So trang = trang in. So tu do thi la doc mat, sai khoang +-0,01 %.
+# Dieu kien: VTB1148 hai so cap noi tiep, hai thu cap noi tiep, 1:1,7 (tr.52, 67); mach thu op-amp, KHONG co DC 64 mA nhu T2 trong MP573 -> khong dung truc tiep lam dich fit T2_SAT.
+# THD+N (gom nhieu va hum 50 Hz), muc vao dBu:
+20 Hz, gain 0 (Fig.31 tr.87): -36: 0,70 | -25: 0,54 | -20: 0,37 | -10: 0,19-0,20 | 0: 0,11 | +4: 0,09 %
+50 Hz, gain 0 (Fig.31)      : -38: 0,14 | -23: 0,235 | -10: 0,12 | 0: 0,06 | +4: 0,05 %
+200 Hz, gain 0 (Fig.31)     : -13: 0,055 | +4: 0,02 %
+20 Hz, gain +6 (Fig.52 tr.137): -38: 0,70 | -10: 0,14 | +4: 0,08 % ; 50 Hz: -30: 0,23 | +4: 0,035 %
++4 dBu 20 Hz giua cac gain: 0,08-0,09 % (tr.89). FFT 20 Hz -38 dBu (Fig.32 tr.88): co ban khoang -34 dBu, H3 khoang -77 -> khoang -43 dBc (0,7 %), H2 khoang -100.
+Gain +16 hong duoi 50 Hz vi MACH THU qua dong (tr.81-82), khong phai bien ap bao hoa -> cac doan vot o Fig.53/54 khong dung.
+VTB9045: khoang 0,042 % o 20 Hz, -50 dBu (tr.90). DCR VTB1148 8/21 ohm, VTB9045 25/140 ohm (Table 3 tr.53).
+# Y NGHIA: meo tre tu TANG khi muc GIAM (0,09 -> 0,7 % o 20 Hz). Model kit (bao hoa, khong tre tu) lam nguoc lai. Loi model co that.
+# Nghe duoc khong: NMR cua kit, coi toan bo THD+N la H3: 20 Hz 0,7 % -25 dB; 50 Hz 0,24 % -33 dB; 200 Hz 0,05 % -18 dB -> duoi nguong.
+# Nghe mu trong luan van: VTB1148 khong mau nao co y nghia (nho nhat p = 0,074, double bass +6 dB), nhung chi 4 nguoi, tac gia noi khong du ket luan (tr.106-110). LL1582 (0,2-0,4 %) thi bass CO y nghia p <= 0,001 (tr.111): nguong nay khong duoc coi la chac.
+# KET LUAN: khong sua netlist bay gio; tre tu la gap da biet, chua dong.

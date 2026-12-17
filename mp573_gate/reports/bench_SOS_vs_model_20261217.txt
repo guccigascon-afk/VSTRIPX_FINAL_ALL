@@ -1,7 +1,7 @@
 # MP573_R2 so voi bai do Sound on Sound 4/2012 (S018), da mo nguyen van trang 17/12. KET LUAN: phu hop, KHONG chung minh khop va KHONG dung lam neo.
 # Bai bao KHONG ghi: tieu chi meo, nac gain, trim, nguon. May duoc do dung BC184C; netlist la Rev 2.3 BC550C. DECISIONS_MP573.md 14/12 da tu choi dung S018 lam neo vi thieu dieu kien.
 # cmd: python3 -B gearmodkit/evidence/table_engine_20261217/mp573_bench.py (MIC10, trim giua). Trim nho nhat (P1A=0): 20 Hz +3 dBu 0,15 %, 50 Hz +17 dBu 0,21 %, 1 kHz +20 dBu 0,00 % (ra +17,9 dBu, khong clip).
-# Woods 2019 (S015: VTB1148 0,08 % @20 Hz, 0,04 % @50 Hz) la ghi chu cu + trich doan may tim kiem, PDF bi chan bot, chua mo lai. Neu dung thi NMR -43 / -49 dB, khong nghe.
+# Woods 2019: xem woods2019_vtb1148_20261217.txt (da doc PDF goc).
 # Bang ruffrecords la VTB2291 (bien ap cho mach den), khong phai VTB1148/VTB1847.
 muc vao (dBu) de dat THD X, MIC10 trim giua | may that (SOS): 20 Hz +3, 50 Hz +17, 1 kHz +20
 X=0.1% 20 Hz +nan 50 Hz +13.0 1000 Hz +20.3
