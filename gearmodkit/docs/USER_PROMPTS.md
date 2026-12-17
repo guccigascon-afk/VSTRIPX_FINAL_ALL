@@ -74,3 +74,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 17/12 08:28-08:36 NZ: "không có ngưỡng ý là ngưỡng thấp nhất. tôi muốn plugin nhẹ nhất có thể"; "tối ưu CPU HẾT MỨC CÓ THỂ" -> 0.16.27.
 - 17/12 12:55-13:06 NZ: UAD nhẹ, mượt, khoảng 10 % máy Thang, CPU không nhảy theo saturation; nghiên cứu hãng đầu ngành, cân phương án, tìm cách không đập kit, nói thật -> bản thử tra bảng.
 - 17/12 13:41 NZ: "tôi chưa duyệt gì cả"; tìm hết cỡ mọi hãng, viết lại plan, dọn workspace, chuyển agent khác. Tiếng: "phải giống hardware hết cỡ bằng mọi giá without bench", bắt agent vét cạn mạng, số hoá đồ thị, dùng hết tool, tự động hoá; CPU: như UAD, thấp nhất, phẳng, không giảm thêm được mà tai không nhận ra -> STATE.md viết lại.
+- 17/12 14:19 NZ: "claude không có sẵn skills à mà phải viết từng tool một … lại đòi đo hardware thật … chưa duyệt, đừng làm tốn thời gian" -> PLAN rút còn 3 việc, không tool mới, không gate máy thật.
