@@ -81,3 +81,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 17/12 18:29 NZ: "Đừng hỏi tôi, goal là gì? Hết cỡ là gì, có đáng hỏi không" -> tự chốt thứ tự và điều kiện, làm việc 1, 2b, 2a (STATE V2-V5).
 - 17/12 21:35 NZ: "Chắc chưa, không bịa, không nói dối … không đọc snippet … Còn các hướng nào khác, nhỡ có cách khác thông minh hơn" -> tự soát, rút 2 câu nói quá, chạy đối chứng (STATE V2, V4, V5; lỗi #152, #153).
 - 17/12 22:31 NZ: "Ghi nguồn mọi thứ vào auditor tổng sẽ kiểm toàn bộ, nhỡ bạn nhầm, sai, bỏ sót, đọc thiếu, lẫn source, lạc hướng … save a skill as dsp master" -> AUDIT_LEDGER.tsv, bước 0 trong STATE, skill dsp-master.
+- 17/12 22:46 NZ: "nghiên cứu thêm … các hãng lớn, các method … gọn mạch, gọn code, gọn netlist, gọn processing stage, loại bỏ thừa thãi, cái tai không nghe ra … bên role hw hay dsp. Không phán bừa, phải có nguồn" -> AUDIT_LEDGER A21-A25, skill dsp-master mục 2b, 8.

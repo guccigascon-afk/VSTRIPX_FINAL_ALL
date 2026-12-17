@@ -3,8 +3,8 @@ Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: *
 
 ## 0. BÀN GIAO (17/12, 22:30) — agent mới đọc mục này trước
 **Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **Chưa bắt đầu:** 2c, việc 3. Kit chưa phát hành được, chưa tăng phiên bản.
-**BƯỚC 0, BẮT BUỘC: auditor tổng, phiên độc lập, chưa sửa gì.** Mở `evidence/table_engine_20261217/AUDIT_LEDGER.tsv` (20 tuyên bố, nguồn, cách kiểm, chỗ dễ sai nhất), tự chạy lại, điền cột cuối. Rồi trả lời 4 câu trước khi đi tiếp:
-   a. Thước NMR có đủ chặt ở trầm không (A15)? Nếu không thì mọi chữ "đạt" phải chấm lại.
+**BƯỚC 0, BẮT BUỘC: auditor tổng, phiên độc lập, chưa sửa gì.** Mở `evidence/table_engine_20261217/AUDIT_LEDGER.tsv` (25 tuyên bố, nguồn, cách kiểm, chỗ dễ sai nhất), tự chạy lại, điền cột cuối. Rồi trả lời 4 câu trước khi đi tiếp:
+   a. Thước NMR có đủ chặt ở trầm không (A15)? **Đã đo: KHÔNG**, lỏng hơn giới hạn Fielder & Benjamin 13–32 dB ở cơ bản ≤ 50 Hz (A21). Đề xuất: ở cơ bản < 100 Hz thêm trần tuyệt đối 0,1 % cho mỗi hài sai số. Auditor quyết và chấm lại theo A22.
    b. "Đạt" ở 96 kHz cùng tần số có còn đúng khi so Oracle 16x, có alias không (A06)?
    c. Bảng theo khối có đáng không: JFET DI nhanh hơn Newton bao nhiêu trong PLUGIN thật, và bao nhiêu gear có khối ghép yếu? MP573 (mạch thử chính) không hưởng gì. Nếu ít thì đổi hướng, đừng làm 2c theo quán tính.
    d. Việc tiếng hay việc CPU đang kéo sản phẩm xuống nhiều hơn?
@@ -14,6 +14,8 @@ Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: *
 2. 2c: đưa bảng theo khối (`blk.cpp`) và opto omega (`opto.cpp`) vào `dk emit`; chỉ dùng khi các khối ghép yếu (đo bán kính phổ, JFET DI ≤ 0,0013), không thì giữ Newton. Sau đó `audit-4b`, `verify-cpp`, pluginval.
 3. Chạy selftest đầy đủ một lần cho cả lô (khoảng 45 phút trên 2 nhân). Lần cuối rc 0, 254 PASS, là TRƯỚC khi sửa `_src_parts` thêm tên hãng; sau đó mới chạy `test_sources_plan`, `test_sources_fetch`, `check` hai project: PASS.
 **Chạy lại bản thử:** trong thư mục nháp, lệnh ghi ở đầu từng khối của `evidence/table_engine_20261217/results_blocks.txt`; `opto.py` cần `dk emit` mạch opto vào `./opto` trước; `nn2.py` cần `torch` bản CPU. Script của phép thử "mạng + Newton" và "độ nhạy điểm đầu" không lưu (hướng đã loại, số có ở khối (c)).
+**Gọn mạch (A23):** bỏ tụ nhỏ khỏi netlist cho 0 % CPU. Giá nằm ở số cổng phi tuyến, oversampling và solver. Netlist golden giữ đủ để truy BOM; rút gọn là việc của vai DSP ở S4, có số.
+**CI** commit `6360c99`: xanh cả hai lượt (gồm bản sửa cuối của `sources.py`).
 **Đừng tin quá:** SOS chỉ "phù hợp" (V5); ns đo trên VM nhiễu 1,4–1,8 lần, phải chạy xen kẽ nhiều lượt; opto chưa đo độ phẳng kiểu xen kẽ.
 **Woods 2019 đã đọc từ PDF gốc** (`mp573_gate/reports/woods2019_vtb1148_20261217.txt`): số cũ đúng (0,08–0,09 % ở 20 Hz +4 dBu), nhưng méo trễ từ TĂNG khi mức GIẢM (0,7 % ở −36 dBu), model lõi của kit làm ngược lại. NMR ≤ −18 dB nên chưa sửa; đây là gap đã biết. Cảnh báo: nghe mù với biến áp khác (LL1582, 0,2–0,4 %) người nghe CÓ phân biệt được ở bass, nên đừng coi NMR là chắc tuyệt đối ở trầm.
 
