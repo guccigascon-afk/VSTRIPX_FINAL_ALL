@@ -80,3 +80,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 17/12 16:51 NZ: giao PLAN mục 5: "Làm việc 0 trước: kiểm lại và cố phá số của agent cũ. Đạt thì làm tiếp 1, 2, 3 theo đúng điều kiện dừng … không nói xong khi thiếu lệnh + số" -> việc 0 không đạt, dừng (STATE V0, V1).
 - 17/12 18:29 NZ: "Đừng hỏi tôi, goal là gì? Hết cỡ là gì, có đáng hỏi không" -> tự chốt thứ tự và điều kiện, làm việc 1, 2b, 2a (STATE V2-V5).
 - 17/12 21:35 NZ: "Chắc chưa, không bịa, không nói dối … không đọc snippet … Còn các hướng nào khác, nhỡ có cách khác thông minh hơn" -> tự soát, rút 2 câu nói quá, chạy đối chứng (STATE V2, V4, V5; lỗi #152, #153).
+- 17/12 22:31 NZ: "Ghi nguồn mọi thứ vào auditor tổng sẽ kiểm toàn bộ, nhỡ bạn nhầm, sai, bỏ sót, đọc thiếu, lẫn source, lạc hướng … save a skill as dsp master" -> AUDIT_LEDGER.tsv, bước 0 trong STATE, skill dsp-master.
