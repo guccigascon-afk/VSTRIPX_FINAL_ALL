@@ -3,11 +3,12 @@ Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: *
 
 ## 0. BÀN GIAO (17/12, 22:30) — agent mới đọc mục này trước
 **Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **Chưa bắt đầu:** 2c, việc 3. Kit chưa phát hành được, chưa tăng phiên bản.
-**BƯỚC 0, BẮT BUỘC: auditor tổng, phiên độc lập, chưa sửa gì.** Mở `evidence/table_engine_20261217/AUDIT_LEDGER.tsv` (25 tuyên bố, nguồn, cách kiểm, chỗ dễ sai nhất), tự chạy lại, điền cột cuối. Rồi trả lời 4 câu trước khi đi tiếp:
+**BƯỚC 0, BẮT BUỘC: auditor tổng, phiên độc lập, chưa sửa gì.** Mở `evidence/table_engine_20261217/AUDIT_LEDGER.tsv` (30 tuyên bố, nguồn, cách kiểm, chỗ dễ sai nhất), tự chạy lại, điền cột cuối. Rồi trả lời 5 câu trước khi đi tiếp:
    a. Thước NMR có đủ chặt ở trầm không (A15)? **Đã đo: KHÔNG**, lỏng hơn giới hạn Fielder & Benjamin 13–32 dB ở cơ bản ≤ 50 Hz (A21). Đề xuất: ở cơ bản < 100 Hz thêm trần tuyệt đối 0,1 % cho mỗi hài sai số. Auditor quyết và chấm lại theo A22.
    b. "Đạt" ở 96 kHz cùng tần số có còn đúng khi so Oracle 16x, có alias không (A06)?
    c. Bảng theo khối có đáng không: JFET DI nhanh hơn Newton bao nhiêu trong PLUGIN thật, và bao nhiêu gear có khối ghép yếu? MP573 (mạch thử chính) không hưởng gì. Nếu ít thì đổi hướng, đừng làm 2c theo quán tính.
    d. Việc tiếng hay việc CPU đang kéo sản phẩm xuống nhiều hơn?
+   e. **Mức thử có quá chặt không? Đã đo 18/12: CÓ, ở mức vào** (A26–A30, `evidence/level_rule_20261218/results.txt`). `--levels` không neo vào dBFS; JFET DI phải lên 8x chỉ vì một nốt tổng hợp ở +6,8 dBFS, ở đỉnh 0 dBFS thì 2x đạt (CPU 17,0 → 8,3 %). Đề xuất, CHƯA sửa tool: (1) chốt V/FS trước khi chọn OS, `os-pick` nhận mức theo dBFS; (2) chọn OS ở đỉnh 0 dBFS, cả hai vị trí núm, nhạc; +6 dBFS và sine đơn chỉ ghi số; (3) bỏ linh kiện VẪN chấm ở +6 dBFS (nới là mất clip); (4) ổn định (không phân kỳ) vẫn thử quá +6 dBFS; (5) plugin có núm Input/Drive trước mạch thì cộng gain núm vào đỉnh; (6) lệch tuyến tính chấm riêng bằng bảng ngưỡng tai, không trộn vào NMR alias. Giới hạn NMR 0 dB giữ nguyên.
    Câu nào ra "không" thì sửa plan trước, plan dưới đây KHÔNG phải mệnh lệnh.
 **Làm tiếp sau khi bước 0 đạt, đúng thứ tự:**
 1. Kiểm nốt bảng JFET DI: núm đang xoay, sample rate khác 96k, stereo. Biên hiện mỏng (NMR −4, khung −2); trượt thì tăng N trước khi đổi cách.

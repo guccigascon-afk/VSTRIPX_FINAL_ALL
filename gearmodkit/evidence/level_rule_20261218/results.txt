@@ -1,0 +1,9 @@
+# 18/12/2026. Is the kit's test level too strict? Run in this folder: python3 grid.py 0|1 ; alias.py ; lin.py ; ruler.py ; sens.py (real music: 4 ogg from github.com/librosa/data/audio -> ./music/*.wav mono 48k, not committed)
+# grid/alias = DK core at 48k*N against 16x with scipy resamplers (no plug-in filters). ospick.txt = the real tool with the real plug-in shell.
+1. os-pick is already on music (RMS of its 5 signals = peak -5..-13 dB; 4 real recordings: -16..-21 dB). --levels is the PEAK in dBu of a sine, NOT tied to dBFS.
+2. dk bridge default 1 V/FS = 0 dBFS at -0.8 dBu. Usual line calibration: 0 dBFS = +22 dBu (13.79 V/FS; Strip.h, TS500). So "--levels -6,6" at 1 V/FS is -5.2 / +6.8 dBFS.
+3. Real os-pick, old levels -6,6 -> peak 0 dBFS (-18.8,-0.8): JFET DI 8x -> 2x (CPU 16.98 -> 8.26 %), opto 4x -> 2x (4.75 -> 2.58 %), preamp 7T >4x (4x: +1.3 over) -> 2x. Both knob positions. The only signal that forced 8x on the JFET DI: synthetic solo note at +6.8 dBFS; real recordings at that level pass at 2x (-9..-12).
+4. MP573 (0 dBFS = +22 dBu, MIC10): 2x is right. 1x fails when it clips at 0 dBFS (real +9, synth +23); 2x real -5.6, synthetic cymbal +10.2. LINE10 at 1x: alias alone <= -52, the +15 is linear (0.22 dB/14 deg at 15 kHz, 1.2 dB/66 deg at 20 kHz: bilinear warping).
+5. Lone sines: 15 kHz reads +20..+65 where real music reads below 0 in the same cell.
+6. Parts removal must NOT follow the relaxed level: at 0 dBFS the preamp loses ALL 11 nonlinear parts and is then +3..+33 dB wrong when pushed to +6 dBFS; MP573 at -6 dBFS loses all 3 transistors.
+7. Ruler against hearing (Lehtonen 2012, abstract only): at the published just-inaudible alias the kit reads +9..+25 dB. Other reading of the same table (one attenuation everywhere): -6..+19. Not enough to move the 0 dB limit.

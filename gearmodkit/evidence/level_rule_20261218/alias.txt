@@ -1,0 +1,78 @@
+## MP573 LINE P2=.12 (0 dBFS=+22)
+ 1x linear error (16x/1x): 1k +0.00dB/+0.0deg 5k +0.00dB/+0.4deg 10k +0.05dB/+3.1deg 15k +0.22dB/+14.1deg 18k +0.58dB/+34.0deg 20k +1.19dB/+66.4deg
+  1x +16.0 dBu synth total   15.2 cymbal   alias-only  -58.6 full     | real total   14.4 admir    alias-only  -58.8 Hunga    | 15k alias-only -105.2
+  1x +22.0 dBu synth total   15.2 cymbal   alias-only  -58.6 full     | real total   14.4 admir    alias-only  -58.8 Hunga    | 15k alias-only -99.2
+ 2x linear error (16x/2x): 1k +0.00dB/+0.0deg 5k +0.00dB/+0.1deg 10k +0.01dB/+0.7deg 15k +0.03dB/+2.4deg 18k +0.07dB/+4.3deg 20k +0.10dB/+6.1deg
+  2x +16.0 dBu synth total   -8.8 cymbal   alias-only  -58.5 full     | real total  -18.1 admir    alias-only  -58.7 Hunga    | 15k alias-only -999.0
+  2x +22.0 dBu synth total   -8.8 cymbal   alias-only  -58.5 full     | real total  -18.1 admir    alias-only  -58.7 Hunga    | 15k alias-only -999.0
+ 4x linear error (16x/4x): 1k +0.00dB/-0.0deg 5k +0.00dB/+0.0deg 10k +0.00dB/+0.2deg 15k +0.01dB/+0.5deg 18k +0.01dB/+0.9deg 20k +0.02dB/+1.3deg
+  4x +16.0 dBu synth total  -22.2 cymbal   alias-only  -57.7 full     | real total  -34.4 admir    alias-only  -57.9 Hunga    | 15k alias-only -999.0
+  4x +22.0 dBu synth total  -22.2 cymbal   alias-only  -57.7 full     | real total  -34.4 admir    alias-only  -57.9 Hunga    | 15k alias-only -999.0
+## MP573 LINE P2=.5
+ 1x linear error (16x/1x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.4deg 10k +0.05dB/+3.1deg 15k +0.22dB/+14.2deg 18k +0.60dB/+34.1deg 20k +1.25dB/+66.4deg
+  1x  +4.0 dBu synth total   15.2 cymbal   alias-only  -69.7 full     | real total   14.5 admir    alias-only  -70.0 Hunga    | 15k alias-only -108.6
+  1x +10.0 dBu synth total   15.2 cymbal   alias-only  -60.5 3        | real total   14.5 admir    alias-only  -70.0 Hunga    | 15k alias-only -102.6
+  1x +16.0 dBu synth total   15.2 cymbal   alias-only  -52.9 3        | real total   14.5 admir    alias-only  -70.0 Hunga    | 15k alias-only -96.6
+ 2x linear error (16x/2x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.1deg 10k +0.01dB/+0.7deg 15k +0.04dB/+2.4deg 18k +0.07dB/+4.3deg 20k +0.10dB/+6.1deg
+  2x  +4.0 dBu synth total   -8.8 cymbal   alias-only  -69.7 full     | real total  -18.0 admir    alias-only  -70.0 Hunga    | 15k alias-only -999.0
+  2x +10.0 dBu synth total   -8.8 cymbal   alias-only  -69.7 full     | real total  -18.0 admir    alias-only  -70.0 Hunga    | 15k alias-only -999.0
+  2x +16.0 dBu synth total   -8.8 cymbal   alias-only  -69.7 full     | real total  -18.0 admir    alias-only  -70.0 Hunga    | 15k alias-only -999.0
+ 4x linear error (16x/4x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.0deg 10k +0.00dB/+0.2deg 15k +0.01dB/+0.5deg 18k +0.01dB/+0.9deg 20k +0.02dB/+1.3deg
+  4x  +4.0 dBu synth total  -22.2 cymbal   alias-only  -68.4 full     | real total  -34.3 admir    alias-only  -68.7 Hunga    | 15k alias-only -999.0
+  4x +10.0 dBu synth total  -22.2 cymbal   alias-only  -68.4 full     | real total  -34.3 admir    alias-only  -68.7 Hunga    | 15k alias-only -999.0
+  4x +16.0 dBu synth total  -22.2 cymbal   alias-only  -68.4 full     | real total  -34.3 admir    alias-only  -68.7 Hunga    | 15k alias-only -999.0
+## MP573 MIC P2=.12
+ 1x linear error (16x/1x): 1k +0.00dB/+0.0deg 5k +0.00dB/+0.4deg 10k +0.05dB/+3.3deg 15k +0.24dB/+14.9deg 18k +0.66dB/+35.7deg 20k +1.43dB/+69.6deg
+  1x  +4.0 dBu synth total   15.6 cymbal   alias-only  -47.5 3        | real total   14.8 admir    alias-only  -84.5 Kevin    | 15k alias-only -25.3
+  1x +16.0 dBu synth total   15.6 cymbal   alias-only  -32.5 3        | real total   14.8 admir    alias-only  -84.6 Kevin    | 15k alias-only 3.5
+  1x +22.0 dBu synth total   23.3 solo1    alias-only   23.3 solo1    | real total   14.9 admir    alias-only    9.1 soroh    | 15k alias-only 65.1
+ 2x linear error (16x/2x): 1k +0.00dB/+0.0deg 5k +0.00dB/+0.1deg 10k +0.01dB/+0.7deg 15k +0.04dB/+2.5deg 18k +0.07dB/+4.5deg 20k +0.11dB/+6.4deg
+  2x  +4.0 dBu synth total   -8.4 cymbal   alias-only  -63.4 3        | real total  -17.6 admir    alias-only  -95.3 Kevin    | 15k alias-only -137.9
+  2x +16.0 dBu synth total   -8.4 cymbal   alias-only  -47.2 3        | real total  -17.6 admir    alias-only  -95.3 Kevin    | 15k alias-only -24.0
+  2x +22.0 dBu synth total   10.2 cymbal   alias-only   10.2 cymbal   | real total   -5.6 soroh    alias-only   -6.7 soroh    | 15k alias-only 58.4
+ 4x linear error (16x/4x): 1k +0.00dB/+0.0deg 5k +0.00dB/+0.0deg 10k +0.00dB/+0.2deg 15k +0.01dB/+0.5deg 18k +0.02dB/+1.0deg 20k +0.02dB/+1.3deg
+  4x  +4.0 dBu synth total  -21.8 cymbal   alias-only  -95.0 full     | real total  -33.6 admir    alias-only  -96.5 Kevin    | 15k alias-only -999.0
+  4x +16.0 dBu synth total  -21.8 cymbal   alias-only  -62.8 3        | real total  -33.6 admir    alias-only  -96.4 Kevin    | 15k alias-only -140.5
+  4x +22.0 dBu synth total   -2.1 cymbal   alias-only   -2.1 cymbal   | real total  -21.5 soroh    alias-only  -20.0 soroh    | 15k alias-only 52.9
+## jfetdi P1=.5 (0 dBFS=-0.8)
+ 1x linear error (16x/1x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.2deg 10k +0.05dB/+1.8deg 15k +0.40dB/+7.5deg 18k +1.14dB/+16.0deg 20k +2.15dB/+26.3deg
+  1x  -6.8 dBu synth total   10.3 cymbal   alias-only  -14.4 cymbal   | real total    9.7 admir    alias-only  -60.5 soroh    | 15k alias-only 40.8
+  1x  -0.8 dBu synth total   10.4 cymbal   alias-only   -7.9 cymbal   | real total    7.0 admir    alias-only  -60.5 soroh    | 15k alias-only 52.9
+  1x  +5.2 dBu synth total   29.2 solo1    alias-only   29.2 solo1    | real total    7.1 admir    alias-only    1.9 soroh    | 15k alias-only 73.5
+ 2x linear error (16x/2x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.0deg 10k +0.01dB/+0.4deg 15k +0.06dB/+1.3deg 18k +0.12dB/+2.3deg 20k +0.19dB/+3.1deg
+  2x  -6.8 dBu synth total  -13.8 cymbal   alias-only  -92.5 full     | real total  -22.9 admir    alias-only  -94.3 Kevin    | 15k alias-only -100.3
+  2x  -0.8 dBu synth total  -13.8 cymbal   alias-only  -78.6 3        | real total  -22.8 admir    alias-only  -94.8 Kevin    | 15k alias-only -22.0
+  2x  +5.2 dBu synth total   16.9 solo1    alias-only   16.9 solo1    | real total  -17.9 soroh    alias-only  -16.8 soroh    | 15k alias-only 41.9
+ 4x linear error (16x/4x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.0deg 10k +0.00dB/+0.1deg 15k +0.01dB/+0.3deg 18k +0.03dB/+0.5deg 20k +0.04dB/+0.7deg
+  4x  -6.8 dBu synth total  -27.2 cymbal   alias-only -101.2 full     | real total  -46.0 admir    alias-only -105.3 Kevin    | 15k alias-only -114.8
+  4x  -0.8 dBu synth total  -27.2 cymbal   alias-only -101.2 full     | real total  -45.6 admir    alias-only -105.5 Kevin    | 15k alias-only -108.0
+  4x  +5.2 dBu synth total   -6.5 solo1    alias-only   -6.5 solo1    | real total  -44.7 admir    alias-only -108.6 Kevin    | 15k alias-only 34.7
+## jfetdi P1=1
+ 1x linear error (16x/1x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.2deg 10k +0.05dB/+1.8deg 15k +0.40dB/+7.5deg 18k +1.14dB/+16.0deg 20k +2.15dB/+26.3deg
+  1x  -6.8 dBu synth total   10.3 cymbal   alias-only  -14.7 cymbal   | real total    9.7 admir    alias-only  -60.3 soroh    | 15k alias-only 40.6
+  1x  -0.8 dBu synth total   10.4 cymbal   alias-only   -8.2 cymbal   | real total    7.0 admir    alias-only  -60.3 soroh    | 15k alias-only 52.8
+  1x  +5.2 dBu synth total   31.6 solo1    alias-only   31.6 solo1    | real total    7.1 admir    alias-only    5.2 soroh    | 15k alias-only 73.4
+ 2x linear error (16x/2x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.0deg 10k +0.01dB/+0.4deg 15k +0.06dB/+1.3deg 18k +0.12dB/+2.3deg 20k +0.19dB/+3.1deg
+  2x  -6.8 dBu synth total  -13.8 cymbal   alias-only  -92.4 full     | real total  -22.9 admir    alias-only  -94.3 Kevin    | 15k alias-only -41.5
+  2x  -0.8 dBu synth total  -13.8 cymbal   alias-only  -69.2 sawtooth | real total  -22.8 admir    alias-only  -94.8 Kevin    | 15k alias-only -2.6
+  2x  +5.2 dBu synth total   17.4 solo1    alias-only   17.4 solo1    | real total   -8.6 soroh    alias-only   -8.6 soroh    | 15k alias-only 39.7
+ 4x linear error (16x/4x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.0deg 10k +0.00dB/+0.1deg 15k +0.01dB/+0.3deg 18k +0.03dB/+0.5deg 20k +0.04dB/+0.7deg
+  4x  -6.8 dBu synth total  -27.2 cymbal   alias-only -101.1 full     | real total  -46.0 admir    alias-only -105.3 Kevin    | 15k alias-only -114.6
+  4x  -0.8 dBu synth total  -27.2 cymbal   alias-only -101.1 full     | real total  -45.6 admir    alias-only -105.4 Kevin    | 15k alias-only -77.6
+  4x  +5.2 dBu synth total   -8.4 solo1    alias-only   -8.4 solo1    | real total  -26.4 soroh    alias-only  -24.7 soroh    | 15k alias-only 31.0
+## triode
+ 1x linear error (16x/1x): 1k -0.00dB/+0.0deg 5k +0.00dB/+0.0deg 10k -0.00dB/+0.0deg 15k -0.00dB/+0.0deg 18k -0.07dB/+0.0deg 20k -0.56dB/+0.0deg
+  1x  -0.8 dBu synth total   11.2 cymbal   alias-only   11.2 cymbal   | real total -125.7 admir    alias-only  -84.3 Kevin    | 15k alias-only 56.4
+  1x  +5.2 dBu synth total   15.5 cymbal   alias-only   15.5 cymbal   | real total  -28.1 soroh    alias-only  -28.1 soroh    | 15k alias-only 70.2
+  1x +16.0 dBu synth total   34.4 solo1    alias-only   34.4 solo1    | real total    0.2 soroh    alias-only    0.2 soroh    | 15k alias-only 57.2
+  1x +22.0 dBu synth total   46.7 solo1    alias-only   46.7 solo1    | real total    8.5 soroh    alias-only    8.5 soroh    | 15k alias-only 73.6
+ 2x linear error (16x/2x): 1k +0.00dB/+0.0deg 5k -0.00dB/+0.0deg 10k -0.00dB/+0.0deg 15k +0.00dB/+0.0deg 18k -0.00dB/+0.0deg 20k +0.00dB/+0.0deg
+  2x  -0.8 dBu synth total -112.2 cymbal   alias-only -112.2 cymbal   | real total -999.0 soroh    alias-only -999.0 soroh    | 15k alias-only 20.7
+  2x  +5.2 dBu synth total   -9.0 cymbal   alias-only   -9.0 cymbal   | real total -999.0 soroh    alias-only -999.0 soroh    | 15k alias-only 30.0
+  2x +16.0 dBu synth total   20.3 solo1    alias-only   20.3 solo1    | real total  -22.4 soroh    alias-only  -22.4 soroh    | 15k alias-only 50.3
+  2x +22.0 dBu synth total   28.5 solo1    alias-only   28.5 solo1    | real total  -12.5 soroh    alias-only  -12.5 soroh    | 15k alias-only 64.7
+ 4x linear error (16x/4x): 1k +0.00dB/+0.0deg 5k -0.00dB/+0.0deg 10k -0.00dB/+0.0deg 15k +0.00dB/+0.0deg 18k +0.00dB/+0.0deg 20k +0.00dB/+0.0deg
+  4x  -0.8 dBu synth total -999.0 solo1    alias-only -999.0 solo1    | real total -999.0 soroh    alias-only -999.0 soroh    | 15k alias-only -11.6
+  4x  +5.2 dBu synth total  -40.0 cymbal   alias-only  -40.0 cymbal   | real total -999.0 soroh    alias-only -999.0 soroh    | 15k alias-only 25.0
+  4x +16.0 dBu synth total   -5.2 solo1    alias-only   -5.2 solo1    | real total -999.0 soroh    alias-only -999.0 soroh    | 15k alias-only 39.5
+  4x +22.0 dBu synth total    5.4 solo1    alias-only    5.4 solo1    | real total  -32.6 soroh    alias-only  -32.6 soroh    | 15k alias-only 57.7

@@ -1,0 +1,28 @@
+# JFET DI, 0 dBFS = -0.8 dBu: levels -18.8,-0.8 (RMS working / peak full scale)
+product: --set SW1=LO,P1=0.5 ; SW1=LO,P1=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR   -13.4 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.8 dBu) | CPU 8.26 % | PASS
+=> os-pick: use --os 2 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)
+# same, old rule -6,6
+product: --set SW1=LO,P1=0.5 ; SW1=LO,P1=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR    18.4 dB @   1920 Hz (solo high note 3.1 kHz @ 6 dBu) | CPU 8.56 % | over
+  4x: worst NMR     0.7 dB @    704 Hz (solo high note 3.1 kHz @ 6 dBu) | CPU 10.34 % | over
+  8x: worst NMR   -13.9 dB @   1728 Hz (solo high note 3.1 kHz @ 6 dBu) | CPU 16.98 % | PASS
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)
+# opto -18.8,-0.8
+product: --set - | --linearize - (Oracle: full circuit)
+  2x: worst NMR   -12.9 dB @   3211 Hz (cymbal noise 5-16 kHz @ -0.8 dBu) | CPU 2.58 % | PASS
+=> os-pick: use --os 2 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)
+# preamp7 -18.8,-0.8
+product: --set - | --linearize - (Oracle: full circuit)
+  2x: worst NMR   -33.8 dB @  12869 Hz (cymbal noise 5-16 kHz @ -0.8 dBu) | CPU 94.26 % | PASS
+=> os-pick: use --os 2 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)
+# opto -6,6
+product: --set - | --linearize - (Oracle: full circuit)
+  2x: worst NMR     1.8 dB @   1920 Hz (solo high note 3.1 kHz @ 6 dBu) | CPU 2.71 % | over
+  4x: worst NMR   -23.8 dB @   2999 Hz (cymbal noise 5-16 kHz @ 6 dBu) | CPU 4.75 % | PASS
+=> os-pick: use --os 4 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)
+# preamp7 -6,6
+product: --set - | --linearize - (Oracle: full circuit)
+  2x: worst NMR    22.5 dB @   1920 Hz (solo high note 3.1 kHz @ 6 dBu) | CPU 91.62 % | over
+  4x: worst NMR     1.3 dB @    704 Hz (solo high note 3.1 kHz @ 6 dBu) | CPU 132.27 % | over
+(preamp7 -6,6 at 8x: cut by a 170 s timeout, not measured)
