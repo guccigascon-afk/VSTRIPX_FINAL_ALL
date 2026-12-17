@@ -83,3 +83,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 17/12 22:31 NZ: "Ghi nguồn mọi thứ vào auditor tổng sẽ kiểm toàn bộ, nhỡ bạn nhầm, sai, bỏ sót, đọc thiếu, lẫn source, lạc hướng … save a skill as dsp master" -> AUDIT_LEDGER.tsv, bước 0 trong STATE, skill dsp-master.
 - 17/12 22:46 NZ: "nghiên cứu thêm … các hãng lớn, các method … gọn mạch, gọn code, gọn netlist, gọn processing stage, loại bỏ thừa thãi, cái tai không nghe ra … bên role hw hay dsp. Không phán bừa, phải có nguồn" -> AUDIT_LEDGER A21-A25, skill dsp-master mục 2b, 8.
 - 17/12 23:31 NZ: "kiểm xem kit đang đo ngưỡng tai người/alias như thế nào … 0 dBFS và núm max có fair không … không phải kiếm cớ để cho alias hiện diện mà là điểm mình kiểm có đang chặt quá không" -> STATE 0.e, A26-A30.
+- 18/12 00:24 NZ: "không chỉ cần không bỏ phí những gì vừa tìm được, chuyển giao agent audit tổng, họ verify mọi claim luôn" -> chưa sửa `os-pick`; A31-A39, STATE mục 0.
