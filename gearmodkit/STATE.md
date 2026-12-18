@@ -1,8 +1,8 @@
-# STATE — Gear Mod Kit 0.16.29 (18/12/2026) — file kế hoạch DUY NHẤT; tin file này hơn chat
+# STATE — Gear Mod Kit 0.16.30 (18/12/2026) — file kế hoạch DUY NHẤT; tin file này hơn chat
 Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: **kit chạy được, CHƯA hết cỡ ở cả tiếng lẫn CPU.** Plan dưới đã được kiểm bằng số; làm khi Thang giao.
 
 ## 0. BÀN GIAO (18/12, 00:40) — agent mới đọc mục này trước
-**Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **Chưa bắt đầu:** 2c, việc 3. Kit chưa phát hành được, chưa tăng phiên bản.
+**Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **2c:** xong cho preamp 7T (0.16.28), JFET DI/opto qua bảng khối chưa làm. **Chưa bắt đầu:** việc 3. Kit chưa phát hành được, chưa tăng phiên bản.
 **BƯỚC 0 — ĐÃ HOÀN TẤT AUDIT ĐỘC LẬP (18/12, commit gốc `d049138`, CI 10/10 xanh).** Đã điền đủ 39/39 dòng `AUDIT_LEDGER.tsv`: **30 ĐÚNG, 1 SAI** (A33 nhầm post ID `post-13591199` → đã sửa thành `post-13524047`), **2 ĐÚNG MỘT PHẦN** (A21 nguồn thứ cấp không ghi ≤ 50 Hz; A30 chỉ đo răng cưa tĩnh), **6 KHÔNG KIỂM ĐƯỢC** (A10 thiếu `torch`, A11 script không lưu, A14 PDF Woods ngoài repo, A17 raw log CI 403 nhưng Step 5–8 xanh, A19/A24 GroupDIY 403 Cloudflare — không cái nào cản bước tiếp). **Lỗi mới phát hiện trên Linux:** `Probe` (`VDL_COMP_DSP_Base_1_0_4`) dùng `g++` phát ra 10 symbol `STB_GNU_UNIQUE` (`u`), khiến `os-pick` nạp 2 vị trí núm (`P1=1` rồi `P1=0.5`) trong cùng tiến trình bị dính `cfg_MAIN`/`kDefault` của lần nạp đầu (+36,8 dB @ 12 800 Hz giả trên JFET DI).
 **Kết luận 5 câu a–e (đã duyệt làm tiếp):**
    a. **KHÔNG đủ chặt ở trầm** (A15, A21, A22): ở cơ bản < 100 Hz bổ sung trần tuyệt đối **−60 dB (0,1 %)** cho mỗi hài sai số.

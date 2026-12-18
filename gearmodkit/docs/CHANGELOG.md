@@ -2,6 +2,11 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.30 (18/12, kiểm toán 0.16.29: stereo dùng chung bảng)
+- `dk bridge`: kênh phải đọc bảng cổng của kênh trái (`tblShare`, trước đó không ai đặt: dựng bảng hai lần, `prepare` ~1,3 s/kênh và 2 × 6,3 MB cho preamp 7T). `CompModel` không còn copy được (con trỏ sang kênh trái sẽ treo). Runtime không đổi, bằng chứng MP573 giữ nguyên.
+- `test_dk_table.py`: thêm kiểm bridge stereo: kênh phải dùng bảng kênh trái (FAIL trên bản cũ: `share 1 1 0 0`), 0 cấp phát heap trong `processFrame` đường bảng, đầu ra hữu hạn.
+- Audit 18/12 (ghi để khỏi đo lại): preamp 7T bảng, pluginval s10 SUCCESS (Linux), audit-4b 0 dBu PASS; ở +5 dBu 1 kHz audit-4b SỬA H4/H8 ở 2x, y hệt bản không bảng (do OS 2x vs Oracle 8x, không do bảng).
+
 ## 0.16.29 (18/12, luật trần bass 0.a thật sự chạy)
 - `os-pick`: thêm tín hiệu `bass note 41 Hz + snare` (41/82/123 Hz + dải 200-5000 Hz) vào MUSIC. Trước đó trần −60 dB cho hài ở cơ bản < 100 Hz chỉ có unit test, không tín hiệu nào của MUSIC chiếm ≥ 10 % công suất ở một vạch < 100 Hz (audit 18/12). Test: `test_ospick_rules.py` (FAIL trên bản cũ, PASS mới).
 - Đo lại 18/12 với tín hiệu mới: JFET DI 2x PASS (−13,4 dB), opto 2x PASS, preamp 7T `--table auto` 2x PASS (−33,8 dB, 1,80 %). MP573 chưa đo lại. Bảng tablegen dùng chung MUSIC nên cũng gate thêm tín hiệu này (preamp 7T vẫn qua).
