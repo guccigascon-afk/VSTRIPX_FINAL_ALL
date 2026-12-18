@@ -119,3 +119,29 @@ MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573
 | `docs/CHANGELOG.md` | lịch sử phiên bản |
 | `refs/soundskulptor/` | kho số Sound Skulptor; danh mục kho nguồn khác: `docs/archive/HET_CO_HANDOFF_20261214.md` mục 2 |
 | `evidence/table_engine_20261217/` | bản thử tra bảng, chạy lại được |
+
+## 8. KẾ HOẠCH GEAR MỚI: AB528 qua gói slim (18/12, phiên "Chạy gear mới bằng bộ slim"; Thang giao, tự chọn, không chờ duyệt)
+**Chọn: AB528 (Sound Skulptor, class A mic pre, 2 biến áp, ghép trực tiếp).** Lý do: trúng nhiều đích nhất (bảng dưới), nguồn công khai đủ (schematic Rev 1.4, partslist, assembly, ảnh DC JPK, trang hãng, datasheet UTM2545/UTM3523), đã có S0–S4 chạy bằng slim 0.16.27 nên so lặp lại được. **Backup:** V-STRIP 1 (MU524 + EQP5 Pre/Post), rồi V-STRIP 4 (CP5176 + BA283). Bỏ khỏi vòng này vì: cần dựng netlist từ đầu, đích ít lớp khó mới.
+**(a) AB528 làm dở (đọc từ DECISIONS + evidence trong zip, kit 0.16.25 rồi 0.16.27):** 0.16.25 `verify-cpp` dcok=0 (nút chỉ nối linh kiện phi tuyến, cond(K)≈1e11) -> 0.16.27 sửa: G4 null −160,7 dB; 18 config 17/18 PASS (Z6k_G1 −105,7 dB FAIL, chưa tìm nguyên nhân). os-pick chỉ 1 config (G4/1200, P1=1, −50/−30 dBu, V/FS ra 32 dBu): 2x + `--linearize LD1`, NMR −12,9 dB; Oracle rớt mẫu ở −25/−15 dBu (chưa giải). audit-4b chỉ G4 1k/5k. CPU 12,5 % (nhỏ) tới 36 % (clip) @96k stereo, 192k 25–58 %: KHÔNG phẳng, trên trần 25 % của gate. anchor FAIL 3/16 (D, J lệch 0,11/0,15 V; 5 Hz +2,5 dB = gap T2). `check --release` FAIL 11 mục (emit, tên file audit4b*, evidence chưa dẫn, UNVERIFIED chưa nêu, CPU). Quan sát kit 0.16.27: `dk bridge --set P1=1` vẫn ra kDefault 0,5 (regex pot0 đòi `}};`). Dùng được: netlist R1 (sha 0359b6fa, bom-diff + wire-diff PASS), sync_map, models.lib, targets, evidence; phải làm lại trên 0.16.29: mọi số DSP (runtime đã đổi).
+**(b) Bảng đích (Thang 18/12: một mũi tên, càng nhiều đích càng tốt). ✓ = trúng, ~ = trúng một phần:**
+| Đích | AB528 | V-STRIP 1 | V-STRIP 4 |
+|---|---|---|---|
+| Test slim như agent fresh, so lặp lại với lượt kit 0.16.27 | ✓ (có số cũ) | ~ | ~ |
+| Persona modmaster, hook ít xâm lấn (biến áp thay, OUTPUT pot ép T1, Z/pad) | ✓ | ✓ | ✓ |
+| Sản phẩm mới | ✓ | ✓ | ✓ |
+| Ghép trực tiếp (Q3→Q4, đã làm kit vấp 0.16.25) | ✓ | ✗ | ~ |
+| Biến áp vào và ra, gap méo trầm vs Woods | ✓ (2 cái) | ✓ | ✓ |
+| BJT class A, V/FS và mức vận hành đúng chuẩn (clip +27,6 dBu) | ✓ | ✗ | ~ |
+| Đo bán kính phổ ghép chéo để quyết bảng theo khối | ✓ | ~ | ✓ (JFET) |
+| FASTPATH/LU/os-pick/trần OS qua gate như sản phẩm cũ | ✓ | ✓ | ✓ |
+| `check --release` trọn vòng cho gear ghép trực tiếp | ✓ | ~ | ~ |
+| Tái dùng khối có sẵn (runtime DK, lõi biến áp `core on`, MP573 BA283 để so) | ✓ | ✓ (MU524) | ✓ |
+| Dữ liệu cho tài liệu kit (CASE_STUDY, AGENT_ERRORS) | ✓ | ✓ | ✓ |
+| Nguồn công khai đủ ngay, không dựng netlist từ đầu | ✓ | ✗ | ✗ |
+**(c) Bước, tiêu chí, rủi ro (thứ tự cứng; trượt thì báo số và dừng, không đắp thêm):**
+1. Nhập `ab528_gate/` (bỏ `.bak`, telemetry, PDF trùng). Đạt: `gmk.py check --root ab528_gate` chạy, báo đúng các FAIL đã biết. Rủi ro: hash cũ lệch runtime.
+2. Replay bằng gói slim 0.16.29 giải nén riêng, chỉ đọc tài liệu trong gói; ghi mọi chỗ vấp/mơ hồ/phụ thuộc agent vào `ab528_gate/CASE_STUDY.md`. Đạt: 18 config verify-cpp tái lập số kit27 (null, gain ±0,05 dB); Z6k_G1 tìm ra nguyên nhân hoặc ghi rõ. Giới hạn nói thẳng: tôi không phải agent hoàn toàn fresh (đọc STATE, memory); bù bằng cách chỉ dùng nội dung gói slim khi làm và so với lượt agent khác (kit27).
+3. Tiếng (nguồn trước, không dùng proxy khi còn đường tìm): UTM2545/UTM3523 và biến áp tương đương (Woods, JLM, datasheet hãng), t519/t498 gốc, ON datasheet 2N6491/BC560C, relay AZ850; đóng hoặc ghi rõ G-T2 (5 Hz +2,5 dB), DC D/J; Oracle rớt mẫu mức nóng; calibrate V/FS ra theo clip +27,6 dBu và mức mic thực tế. Đạt: mỗi gap có bậc nguồn + số, hoặc NOT AVAILABLE có lý do; không bịa `*_SAT`.
+4. Modmaster crazy work: 3–5 PROPOSAL xếp bằng `ac --sens`/`ear` (không bằng cảm tính), chỉ làm bậc thấp nhất nghe ra. Kill: không móc nào vượt ngưỡng tai có nguồn thì giao bản trung thành, ghi lý do.
+5. CPU: os-pick mọi config ở mức vận hành, `rho_blocks` cho khối ghép trực tiếp (bảng khối CHỈ khi ρ nhỏ, như MP573 loại), FASTPATH/LU tái dùng, trần OS qua gate, bench stereo 96k. Mục tiêu một chữ số %/instance; "hết cỡ" = mỗi đòn bẩy có số hoặc bằng chứng loại. Rủi ro: 14 cổng phi tuyến giống MP573 nên có thể không xuống được; khi đó báo số thật.
+6. Build VST3 + pluginval 10, audit-4b nhiều config/tần số/mức, `check --release`, CI Linux xanh, PR vào `feat/v1-kit-and-vstripx`. Sửa kit chỉ khi lỗi kit thật: test FAIL trước/PASS sau, VERSION + manifest.
