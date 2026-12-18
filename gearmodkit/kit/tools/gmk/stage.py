@@ -31,7 +31,32 @@ def _table_data_rows(sec_text):
 
 def _holes(txt):
     # 0.15.2: not a hole = markdown autolink `<https://…>` or a comparison glued to a word (`THD<0.1% … Zin>10k`)
-    return re.findall(r'(?<!\w)<(?![\s=]|(?:https?|ftp|mailto):)[^<>\r\n]*?(?<!\s)>(?!\w)', txt or '')
+    # 0.16.32: ignore `<...>` inside fenced code blocks or inline code spans (e.g. `` `SWITCH MID=<node>` ``),
+    # while still flagging bare template placeholders wrapped in backticks (`` `<5 dòng, …>` ``).
+    s = re.sub(r'```[\s\S]*?```', '', txt or '')
+    s = re.sub(r'`(?!<[^`<>\r\n]+>`)[^`\r\n]+`', '', s)
+    return re.findall(r'(?<!\w)<(?![\s=]|(?:https?|ftp|mailto):)[^<>\r\n]*?(?<!\s)>(?!\w)', s)
+
+
+_EAR_TARGET_RE = re.compile(
+    r'(?:^|[/\\_.-])(target|ref|reference|spec|manual|capture|hw|real|bench|meas|measured|truth|golden|oracle)(?:$|[/\\_.-])',
+    re.I,
+)
+
+
+def _is_ear_mod_diff(lines):
+    """True when an ear*.txt compares pre vs post (or two mod/switch states) in S2 rather than post vs target."""
+    for ln_ in lines[:5]:
+        m = re.search(r'#\s*gmk\b.*\bear\b.*\|\s*A\s+(.+?)\s*\|\s*B\s+(.+?)\s*$', ln_)
+        if not m:
+            continue
+        a_p, b_p = m.group(1).strip(), m.group(2).strip()
+        if not a_p or not b_p or a_p == b_p:
+            return False
+        if _EAR_TARGET_RE.search(a_p) or _EAR_TARGET_RE.search(b_p):
+            return False
+        return True
+    return False
 
 
 def _check_models(root, cfg, manifest, kit_ledger):
@@ -223,7 +248,7 @@ def _eval_s2(root, text, cfg, rows, s1):
                     break
             head = blk.strip().splitlines()[0]
             if os.path.basename(tok).startswith('ear') and any(l.strip().startswith('=> SỬA') for l in lines):
-                if not any(k in head.upper() for k in ('GAP', 'FAIL', 'ACCEPT')) and 'ACCEPT ' not in blk:
+                if not _is_ear_mod_diff(lines) and not any(k in head.upper() for k in ('GAP', 'FAIL', 'ACCEPT')) and 'ACCEPT ' not in blk:
                     issues.append(f'{tok}: có verdict `=> SỬA` chưa xử lý')
 
     return {'pass': not issues, 'issues': issues}

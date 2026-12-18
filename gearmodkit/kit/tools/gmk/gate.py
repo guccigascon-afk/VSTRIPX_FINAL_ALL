@@ -597,7 +597,8 @@ def cmd_check(a):
     known = {r['sha'] for r in rows}
     blk = last_block(text)
     head = blk.strip().splitlines()[0][4:] if blk.strip() else None
-    holes = re.findall(r'<[^>]*>', blk)
+    from gmk.stage import _holes
+    holes = _holes(blk)
     if holes: todo.append(f'block cuối còn {len(holes)} ô chưa điền: ' + ', '.join(sorted(set(holes)))[:200])
     if holes and rel_gate: line('release', f'FAIL last block has {len(holes)} unfilled <…> cells', False)
     seen = set()

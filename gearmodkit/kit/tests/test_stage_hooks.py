@@ -277,8 +277,40 @@ try:
     rc_d, o_d, e_d = run_gmk('doctor', '--root', p_gap)
     chk('doctor reports numpy= and scipy= in toolchain line', rc_d == 0 and 'numpy=' in o_d and 'scipy=' in o_d, o_d + e_d)
 
+    # 8. 0.16.32 regressions (S2 kit fixes):
+    # 8a. _holes ignores <...> inside inline code spans & fenced code blocks, but keeps bare `<placeholder>`
+    chk('_holes ignores <node> inside inline backtick code', _holes('dùng `SWITCH MID=<node>` và `gmk.py lock netlist/<MÁY>_R1.net`') == [])
+    chk('_holes ignores <...> inside fenced code block', _holes('```\n<node> <id>\n```\nok') == [])
+    # 8b. gate check ignores `SWITCH MID=<node>` in last block
+    dec2 = open(dec_p, encoding='utf-8').read()
+    dec2 = dec2.replace('Target pad -6 dB, Bench p.4', 'Target pad -6 dB using `SWITCH MID=<node>`, Bench p.4')
+    open(dec_p, 'w', encoding='utf-8').write(dec2)
+    rc_chk, o_chk, _ = run_gmk('check', '--root', proj)
+    chk('gmk check ignores <node> inside backtick code in last block', 'ô chưa điền' not in o_chk, o_chk)
+    # 8c. stage check S2 PASSes on ear(pre, post) => SỬA (mod audible), but FAILs on ear(post, target) => SỬA and headerless ear => SỬA
+    open(os.path.join(proj, 'results', 'ear_pad.txt'), 'w', encoding='utf-8').write(
+        '# gmk 0.16.31 ear | A results/pre_ac.csv | B results/post_ac.csv\nGain/FR rộng băng 6.0 @ 1000 Hz SỬA\n=> SỬA\n'
+    )
+    rc_s2_mod, o_s2_mod, _ = run_gmk('stage', 'check', 'S2', '--root', proj)
+    chk('stage check S2 allows ear(pre, post) => SỬA', rc_s2_mod == 0, o_s2_mod)
+    open(os.path.join(proj, 'results', 'ear_pad.txt'), 'w', encoding='utf-8').write(
+        '# gmk 0.16.31 ear | A results/post_ac.csv | B sources/target_ac.csv\nGain/FR rộng băng 6.0 @ 1000 Hz SỬA\n=> SỬA\n'
+    )
+    rc_s2_tgt, o_s2_tgt, _ = run_gmk('stage', 'check', 'S2', '--root', proj)
+    chk('stage check S2 still FAILs on ear(post, target) => SỬA', rc_s2_tgt == 1 and 'chưa xử lý' in o_s2_tgt, o_s2_tgt)
+    open(os.path.join(proj, 'results', 'ear_pad.txt'), 'w', encoding='utf-8').write(
+        '# netlist DEMO_R2.net sha256 ' + sha2 + '\n=> SỬA\n'
+    )
+    rc_s2_raw, o_s2_raw, _ = run_gmk('stage', 'check', 'S2', '--root', proj)
+    chk('stage check S2 still FAILs on headerless ear => SỬA', rc_s2_raw == 1 and 'chưa xử lý' in o_s2_raw, o_s2_raw)
+    # 8d. audit-diff surfaces ngspice/dk stderr on failure instead of swallowing it
+    bad_net = os.path.join(tmp, 'bad.net')
+    open(bad_net, 'w', encoding='utf-8').write('.section MAIN 1\nV1 TRIODE MISSING_MODEL P=OUT G=IN K=0V\n')
+    rc_ad, o_ad, e_ad = run_gmk('audit-diff', bad_net, '--in', 'IN', '--out', 'OUT')
+    chk('audit-diff surfaces stderr when dk/spice fails', rc_ad != 0 and ('[dk op]' in o_ad or '[spice op]' in o_ad or '[dk thd]' in o_ad or '[spice thd]' in o_ad), o_ad + e_ad)
+
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_stage_hooks (27 checks)')
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_stage_hooks (34 checks)')
 sys.exit(1 if fails else 0)

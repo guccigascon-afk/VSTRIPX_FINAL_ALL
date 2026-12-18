@@ -35,6 +35,15 @@ def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
     return None
 
 
+def _err_tail(r, label, n=6):
+    """Print last non-empty stderr (or stdout) lines of a failed subprocess so ngspice/dk diagnostics are never swallowed."""
+    txt = (r.stderr or '').strip() or (r.stdout or '').strip()
+    if not txt:
+        return
+    for l in [x for x in txt.splitlines() if x.strip()][-n:]:
+        print(f'  [{label}] {l}')
+
+
 def cmd_audit_diff(a):
     """gmk.py audit-diff <net> [--board B] [--models L] [--map M] [--set S] [--close C] [--gnd 0V,GND]
          --in A[,B] --out C[,D] [--levels -10,0,10] [--f 1000] [--ppc 512] [--per 15] [--ana 4] [--fr-f 20:20000:24] [--load L]
@@ -75,6 +84,8 @@ def cmd_audit_diff(a):
             print(f'{"Node":16s} {"DK (V)":>12s} {"ngspice (V)":>12s} {"Delta (mV)":>12s}')
             if r_dk.returncode or r_sp.returncode or not any(x.lower() in v_dk and x.lower() in v_sp for x in nodes):
                 bad += 1; print(f'FAIL DC OP did not run or compared no node (dk_rc={r_dk.returncode}, sp_rc={r_sp.returncode})')
+                if r_dk.returncode: _err_tail(r_dk, 'dk op')
+                if r_sp.returncode: _err_tail(r_sp, 'spice op')
             mf_ = re.search(r'^# floating at DC \(common mode held by GMIN only\): (.*)$', r_dk.stdout, re.M)
             flo = set((mf_.group(1) if mf_ else '').replace('|', ' ').lower().split()) - {'-'}
             for nd in nodes:
@@ -118,6 +129,8 @@ def cmd_audit_diff(a):
         else:
             bad += 1
             print(f'\n=== LAYER 1B: FR FAILED TO RUN (ac_rc={r1.returncode}, sp_rc={r2.returncode}) ===')
+            if r1.returncode: _err_tail(r1, 'ac')
+            if r2.returncode: _err_tail(r2, 'spice ac')
         thd_bad = False; gap = []
         # 3. Nonlinear THD differential
         c_dk = os.path.join(td, 'dk_thd.csv'); c_st = os.path.join(td, 'sp_thd.csv')
@@ -144,6 +157,9 @@ def cmd_audit_diff(a):
                 r5 = run_cmd([sys.executable, GMK, 'spice', 'thd', net, *cm, *(['--load', opt['--load']] if opt['--load'] else []),
                               '--in', opt['--in'], '--out', opt['--out'], '--levels', opt['--levels'], '--f', opt['--f'], '--ppc', opt['--ppc'],
                               '--per', opt['--per'], '--ana', opt['--ana'], '--csv', c_sm], default_timeout=600.0)
+                if r5.returncode != 0:
+                    print(f'WARN matched spice thd failed (sp_matched_rc={r5.returncode})')
+                    _err_tail(r5, 'spice thd matched')
                 sm = rd(c_sm) if r5.returncode == 0 and os.path.exists(c_sm) else None
             print('\n=== LAYER 1C: THD (dk thd vs ngspice .tran, tol 0.05 dB gain / 0.2 dBc harm > -90 dBc) ===')
             if sm is not None:
@@ -167,6 +183,8 @@ def cmd_audit_diff(a):
         else:
             bad += 1
             print(f'\n=== LAYER 1C: THD FAILED TO RUN (dk_rc={r3.returncode}, sp_rc={r4.returncode}) ===')
+            if r3.returncode: _err_tail(r3, 'dk thd')
+            if r4.returncode: _err_tail(r4, 'spice thd')
         # 0.16.6: 15 periods can end inside a coupling-cap/clamp transient (TS500 C6*R11 = 47 ms): THD FAIL 1.11 dB, 0.02 dB settled.
         # A THD FAIL with default --per/--ana is re-judged once with 240 periods; a real solver mismatch still FAILs there.
         if thd_bad and not settle_given:

@@ -1,3 +1,4 @@
+import hashlib
 """gmk.dkcmd — dk fr/ir/op/thd/fit/emit/bridge/verify-cpp. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, fnmatch, math, os, re, shutil, subprocess, sys
 from gmk.core import ngspice_bin, json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HALVES1, HALVES2, HERE, KIT, OPAMP1, OPAMP2, RW, VERSION, build_cpp, dsp_stamp_line, rel_or_abs, run_cmd, setpos, sha
@@ -319,7 +320,7 @@ def dk_nl(a):
         open(a[1], 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print('\n'.join(l for l in out if l.startswith('*'))); return
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
-           '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '',
+           '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000'}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
@@ -651,7 +652,10 @@ def dk_bridge(net, opt):
     if os_f not in (2, 4, 8): sys.exit('FAIL dk bridge --os must be 2, 4 or 8')
     cfgs_str = _merge_cfgs_set(opt.get('--config'), opt.get('--set'))
     o_emit = dict(opt); o_emit['--os'] = str(os_f); o_emit['--outdir'] = src_dir; o_emit['--name'] = ns_; o_emit['--config'] = cfgs_str
-    dk_emit(net, o_emit)
+    if opt.get('--cut'):
+        dk_partition(net, o_emit)
+    else:
+        dk_emit(net, o_emit)
     bridge_controls(src_dir, ns_, net, opt.get('--board'), opt.get('--names') or '')
     vin_, vout_ = float(opt.get('--vfs-in') or 1), float(opt.get('--vfs-out') or 1)
     if not (vin_ > 0 and vout_ > 0): sys.exit('FAIL dk bridge --vfs-in/--vfs-out must be > 0 volts')
@@ -1190,15 +1194,15 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
 
 
 def dk_partition(net, opt):
-    """dk partition <net> --cut NODE --models lib --map m --in A[,B] --out C[,D] [--board B]
-       --config NAME=SET[;...] --name ns [--outdir DIR] [--linearize-stage1 Q1,Q2,Q3]
-       [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]"""
+    """dk partition <net> --cut NODE[,NODE2,...] --models lib --map m --in A[,B] --out C[,D] [--board B]
+       --config NAME=SET[;...] --name ns [--outdir DIR] [--table auto|K,R,N] [--table-fs 96000,...] [--vfs-in V] [--os 2|4|8]
+       [--linearize-stage1 Q1,Q2,Q3] [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]"""
     import fnmatch, json, tempfile
     import numpy as np, dk
     cut_nodes = [c.strip() for c in opt.get('--cut', '').split(',') if c.strip()]
     if not cut_nodes or not opt.get('--in') or not opt.get('--out'):
         usage_exit(dk_partition.__doc__)
-    cut_node = cut_nodes[0]
+    cut_label = ','.join(cut_nodes)
     want_json = bool(opt.get('--json'))
     do_oracle = bool(opt.get('--oracle-monolithic'))
     fs_test = float(opt.get('--fs') or 96000.0)
@@ -1233,13 +1237,78 @@ def dk_partition(net, opt):
                 kept.append(f'{k}={v}')
         return ','.join(kept)
 
+    def _fit_stage_tables(stage_label, e_lit_fixed, has_gs, nv_st, vin_st, td_root):
+        from gmk import tablegen
+        spec = opt.get('--table') or ''
+        if not spec or nv_st <= 0:
+            return {}
+        rates = [float(x) for x in opt.get('--table-fs', '').split(',') if x] or tablegen.solve_rates(int(opt.get('--os') or 8))
+        kit_rt = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
+        tmps = []
+        def build_h(tabs):
+            d = tempfile.mkdtemp(prefix='gmk_ptbl_', dir=td_root); tmps.append(d)
+            c_lit = e_lit_fixed
+            if tabs:
+                assert c_lit.endswith('}')
+                c_lit = c_lit[:-1] + ('' if has_gs else ', 0.0') + ', {' + ','.join(tabs.values()) + '}}'
+            hdr = '\n'.join([
+                '#pragma once', '#include "gmk_dk_runtime.h"',
+                'namespace st {',
+                f'inline const gmkdk::Config cfg_0 = {c_lit};',
+                'inline const gmkdk::Config* configs[] = { &cfg_0 };',
+                'constexpr int nConfigs = 1;',
+                '}'
+            ])
+            open(os.path.join(d, 'st_dk.h'), 'w', encoding='utf-8').write(hdr)
+            shutil.copy(kit_rt, d)
+            return d
+        got = {}
+        try:
+            if spec == 'auto':
+                r_def = min(3, nv_st)
+                tries = [(2, r_def, 64), (2, r_def, 128), (2, r_def, 256), (2, r_def, 512)]
+                if nv_st >= 3:
+                    tries += [(3, r_def, 48), (3, r_def, 64)]
+                rem_rates = list(rates)
+                for v_scale in (1.0, 0.55):
+                    if not rem_rates: break
+                    vs = vin_st * v_scale
+                    prev_nmr_k2 = None
+                    skip_k2 = False
+                    for k_, r_, N_ in tries:
+                        if not rem_rates: break
+                        if k_ == 2 and skip_k2: continue
+                        print(f'  --table {stage_label} (vin={vs:.4g} V): trying k={k_} r={r_} N={N_} on {rem_rates}', flush=True)
+                        logs = []
+                        res = tablegen.make(build_h, 'st', 0, rem_rates, k_, r_, N_, vs, log=lambda m: (logs.append(m), print('   ', m, flush=True)))
+                        got.update(res)
+                        rem_rates = [rt for rt in rem_rates if rt not in got]
+                        if rem_rates and any('not active' in ln for ln in logs):
+                            break
+                        if rem_rates and k_ == 2:
+                            nmrs = [float(m.group(1)) for ln in logs for m in [re.search(r'worst NMR\s+([+-]?\d+(?:\.\d+)?)', ln)] if m]
+                            if nmrs:
+                                cur_nmr = max(nmrs)
+                                if prev_nmr_k2 is not None and cur_nmr > prev_nmr_k2 - 2.0:
+                                    skip_k2 = True
+                                prev_nmr_k2 = cur_nmr
+            else:
+                k_, r_, N_ = (int(x) for x in spec.split(','))
+                print(f'  --table {stage_label} (vin={vin_st:.4g} V): k={k_} r={r_} N={N_} on {rates}')
+                got = tablegen.make(build_h, 'st', 0, rates, k_, min(r_, nv_st), N_, vin_st, log=lambda m: print('   ', m))
+        except Exception as e:
+            print(f'WARN --table {stage_label}: {e}: Newton')
+        finally:
+            for d in tmps: shutil.rmtree(d, ignore_errors=True)
+        return got
+
     outdir = opt.get('--outdir')
     ns_ = opt.get('--name') or 'gear'
     lines = []
     if outdir:
         os.makedirs(outdir, exist_ok=True)
         lines = [
-            f'// GENERATED by gmk {VERSION} dk partition | netlist {os.path.basename(net)} sha256 {sha(net)} | cut {cut_node} | models {opt["--models"]} '
+            f'// GENERATED by gmk {VERSION} dk partition | netlist {os.path.basename(net)} sha256 {sha(net)} | cut {cut_label} | models {opt["--models"]} '
             f'{sha(opt["--models"], 8) if opt.get("--models") else "-"} | map {opt.get("--map") or "-"} | do not edit',
             '// gmk dk inputs' + ''.join(f' | {k} {rel_or_abs(f, outdir)} sha256 {sha(f)}'
                                          for k, fl in (('models', opt.get('--models')), ('map', opt.get('--map'))) for f in (fl or '').split(',') if f),
@@ -1251,7 +1320,7 @@ def dk_partition(net, opt):
             f'constexpr int nPotGroups = {len(groups)};',
         ]
 
-    names = []; dev_mask = 0; max_M = 0; max_NS = 0; max_NV = 0
+    names = []; dev_mask = 0; max_M = 0; max_NS = 0; max_NV = 0; tbl_cache = {}
     oracle_rows = []; all_ok = True; stage_summary = []
     td = tempfile.mkdtemp(prefix='gmk_part_')
     try:
@@ -1262,45 +1331,54 @@ def dk_partition(net, opt):
             S_mono = dk_setup(net, o_mono)
             if S_mono['unsup']:
                 sys.exit(f'FAIL {name}: not modelled in dk: {S_mono["unsup"]}')
-            rails = {v[1] for v in S_mono['vs']} - set(src_nodes) - set(dst_nodes)
-            try:
-                up_refs, dn_refs, _, _ = dk.partition_graph(S_mono['el'], S_mono['devs'], src_nodes, dst_nodes, cut_nodes, gnd, rails)
-            except ValueError as e:
-                if want_json:
-                    print(json.dumps(json_schema_v1('dk partition', False, error=str(e), cut=cut_node)))
-                sys.exit(f'FAIL dk partition: {e}')
 
-            n1, n2 = os.path.join(td, f'{name}_s1.net'), os.path.join(td, f'{name}_s2.net')
-            r1 = write_subnet(net, up_refs, n1)
-            r2 = write_subnet(net, dn_refs, n2)
-            set1, set2 = filter_set(full_set, r1), filter_set(full_set, r2)
+            # Sequential multi-cut split into len(cut_nodes) + 1 stages
+            cur_net = net; cur_in = opt['--in']; cur_rs = str(opt.get('--rs') or '0')
+            stages_data = []
+            for ci, cnode in enumerate(cut_nodes):
+                cur_refs = {r for (b, r) in audit_netlist.read(cur_net)[0] if not opt['--board'] or b in (opt['--board'], None)}
+                o_cur = dict(o_mono, **{'--in': cur_in, '--rs': cur_rs, '--set': filter_set(full_set, cur_refs)})
+                S_cur = dk_setup(cur_net, o_cur)
+                rails = {v[1] for v in S_cur['vs']} - set(cur_in.split(',')) - set(dst_nodes)
+                try:
+                    up_refs, dn_refs, _, _ = dk.partition_graph(S_cur['el'], S_cur['devs'], cur_in.split(','), dst_nodes, [cnode], gnd, rails)
+                except ValueError as e:
+                    if want_json:
+                        print(json.dumps(json_schema_v1('dk partition', False, error=str(e), cut=cnode)))
+                    sys.exit(f'FAIL dk partition @ {cnode}: {e}')
+                n_up = os.path.join(td, f'{name}_s{ci}.net')
+                n_dn = os.path.join(td, f'{name}_rem{ci}.net')
+                r_up = write_subnet(cur_net, up_refs, n_up)
+                write_subnet(cur_net, dn_refs, n_dn)
+                set_up = filter_set(full_set, r_up)
+                o_up = dict(o_cur, **{'--set': set_up, '--out': cnode, '--load': '', '--linearize': opt.get('--linearize-stage1', '') if ci == 0 else ''})
+                S_up = dk_setup(n_up, o_up); M_up = S_up['model']; x_dc, ok_up = M_up.dc()
+                if not ok_up:
+                    sys.exit(f'FAIL dk partition Stage {ci + 1} DC failed for {name}')
+                _, J_up = M_up.dev.eval(M_up.v_dc)
+                Y_up = S_up['m']['G'] + 1j * 2 * math.pi * 1000.0 * (S_up['m']['U'] @ S_up['m']['Q']) + M_up.Ni @ J_up @ M_up.Nv
+                e_cut = np.zeros(S_up['m']['M'], dtype=complex); e_cut[S_up['ix'](cnode)] = 1.0
+                z_out = np.linalg.solve(Y_up, e_cut)[S_up['ix'](cnode)]
+                rs_next = max(1e-3, float(z_out.real))
+                v_dc = float(x_dc[S_up['ix'](cnode)])
+                stages_data.append({'net': n_up, 'refs': r_up, 'opt': o_up, 'S': S_up, 'cut': cnode, 'z_out': z_out, 'rs_next': rs_next, 'v_dc': v_dc})
+                cur_net, cur_in, cur_rs = n_dn, cnode, f'{rs_next:.8g}'
 
-            o1 = dict(o_mono, **{'--set': set1, '--out': cut_node, '--load': '', '--linearize': opt.get('--linearize-stage1', '')})
-            S1 = dk_setup(n1, o1); M1 = S1['model']; x1_dc, ok1 = M1.dc()
-            if not ok1:
-                sys.exit(f'FAIL dk partition Stage 1 DC failed for {name}')
-            # Exact small-signal MNA Thevenin output impedance Z_out at 1 kHz
-            _, J1 = M1.dev.eval(M1.v_dc)
-            Y1 = S1['m']['G'] + 1j * 2 * math.pi * 1000.0 * (S1['m']['U'] @ S1['m']['Q']) + M1.Ni @ J1 @ M1.Nv
-            e_cut = np.zeros(S1['m']['M'], dtype=complex); e_cut[S1['ix'](cut_node)] = 1.0
-            z_out = np.linalg.solve(Y1, e_cut)[S1['ix'](cut_node)]
-            rs2 = max(1e-3, float(z_out.real))
-            v1_dc = float(x1_dc[S1['ix'](cut_node)])
+            r_last = {r for (b, r) in audit_netlist.read(cur_net)[0] if not opt['--board'] or b in (opt['--board'], None)}
+            o_last = dict(o_mono, **{'--in': cur_in, '--rs': cur_rs, '--set': filter_set(full_set, r_last), '--linearize': ''})
+            S_last = dk_setup(cur_net, o_last); M_last = S_last['model']; _, ok_last = M_last.dc()
+            if not ok_last:
+                sys.exit(f'FAIL dk partition final stage DC failed for {name}')
+            stages_data.append({'net': cur_net, 'refs': r_last, 'opt': o_last, 'S': S_last, 'cut': None, 'z_out': 0j, 'rs_next': 0.0, 'v_dc': 0.0})
 
-            o2 = dict(o_mono, **{'--set': set2, '--in': cut_node, '--rs': f'{rs2:.8g}', '--linearize': ''})
-            S2 = dk_setup(n2, o2); M2 = S2['model']; _, ok2 = M2.dc()
-            if not ok2:
-                sys.exit(f'FAIL dk partition Stage 2 DC failed for {name}')
-
-            st_info = {
-                'config': name, 'cut': cut_node, 'z_out_ohm': round(float(z_out.real), 4), 'v1_dc': round(v1_dc, 6),
-                'stage1': {'M': int(S1['m']['M']), 'ns': int(S1['m']['U'].shape[1]), 'nv': int(M1.Nv.shape[0])},
-                'stage2': {'M': int(S2['m']['M']), 'ns': int(S2['m']['U'].shape[1]), 'nv': int(M2.Nv.shape[0])},
-            }
+            st_dims = [{'M': int(sd['S']['m']['M']), 'ns': int(sd['S']['m']['U'].shape[1]), 'nv': int(sd['S']['model'].Nv.shape[0])} for sd in stages_data]
+            st_info = {'config': name, 'cut': cut_label, 'stages': st_dims}
+            if len(stages_data) == 2:
+                st_info.update({'z_out_ohm': round(float(stages_data[0]['z_out'].real), 4), 'v1_dc': round(stages_data[0]['v_dc'], 6),
+                                'stage1': st_dims[0], 'stage2': st_dims[1]})
             stage_summary.append(st_info)
-            print(f'partition {name} @ {cut_node}: Z_out={z_out.real:.3f}{z_out.imag:+.3f}j Ohm (rs2={rs2:.3f} Ohm, v1_dc={v1_dc:.4f} V) | '
-                  f'S1(M={st_info["stage1"]["M"]},ns={st_info["stage1"]["ns"]},nv={st_info["stage1"]["nv"]}) -> '
-                  f'S2(M={st_info["stage2"]["M"]},ns={st_info["stage2"]["ns"]},nv={st_info["stage2"]["nv"]})')
+            desc = ' -> '.join(f'S{i+1}(M={d["M"]},ns={d["ns"]},nv={d["nv"]})' for i, d in enumerate(st_dims))
+            print(f'partition {name} @ {cut_label}: {desc}')
 
             if do_oracle:
                 pot_vals = [float(x) for x in opt['--test-pots'].split(',') if x.strip()] if opt.get('--test-pots') else ([0.0, 0.5, 1.0] if groups else [0.5])
@@ -1308,17 +1386,23 @@ def dk_partition(net, opt):
                 for pv in pot_vals:
                     s_p = st + (',' if st else '') + ','.join(f'{g}={pv:g}' for g in groups if g not in set_keys)
                     Sm = dk_setup(net, dict(o_mono, **{'--set': s_p}))
-                    S2p = dk_setup(n2, dict(o2, **{'--set': filter_set(s_p, r2)}))
+                    st_models = []
+                    for sd in stages_data:
+                        Sp = dk_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(s_p, sd['refs'])}))
+                        x_dc_p, _ = Sp['model'].dc()
+                        vdc_p = float(x_dc_p[Sp['ix'](sd['cut'])]) if sd['cut'] else 0.0
+                        st_models.append((Sp['model'], vdc_p))
                     for f0 in test_freqs:
                         dur = max(0.01, min(0.12, 6.0 / f0))
                         N = int(round(fs_test * dur))
                         t = np.arange(N) / fs_test
                         u = vpk * np.sin(2.0 * np.pi * f0 * t)
                         ym = Sm['model'].run(u)
-                        y1 = M1.run(u) - v1_dc
-                        y2 = S2p['model'].run(y1)
+                        sig = u
+                        for mdl, vdc_p in st_models:
+                            sig = mdl.run(sig) - vdc_p
                         sl = slice(N // 2, N)
-                        ndb = float(10.0 * np.log10(max(np.mean((y2[sl] - ym[sl]) ** 2), 1e-30) / max(np.mean(ym[sl] ** 2), 1e-30)))
+                        ndb = float(10.0 * np.log10(max(np.mean((sig[sl] - ym[sl]) ** 2), 1e-30) / max(np.mean(ym[sl] ** 2), 1e-30)))
                         ok_case = ndb <= null_lim
                         all_ok &= ok_case
                         oracle_rows.append({'config': name, 'pot': pv, 'freq_hz': f0, 'level_dbu': level_dbu, 'null_db': round(ndb, 2), 'pass': ok_case})
@@ -1330,17 +1414,61 @@ def dk_partition(net, opt):
                 for g_ in groups:
                     v_ = next((setpos(sets_c, r_, set()) for r_ in livepots if (r_[:-1] if r_[-1].isalpha() and len(r_) > 2 and r_[-2].isdigit() else r_) == g_), None)
                     pot0.append(min(max(float(v_ if v_ is not None else 0.5), 0.0), 1.0))
-                e1, dm1, m1, ns1, nv1 = _config_cpp_literal(f'{name}_S1', S1, rows, livepots, groups, pot0, dc_out_sub=v1_dc)
-                e2, dm2, m2, ns2, nv2 = _config_cpp_literal(f'{name}_S2', S2, rows, livepots, groups, pot0, dc_out_sub=0.0)
-                dev_mask |= dm1 | dm2
-                max_M = max(max_M, m1, m2); max_NS = max(max_NS, ns1, ns2); max_NV = max(max_NV, nv1, nv2)
+
+                # Propagate nominal --vfs-in through stages to size each stage's tablegen vin accurately
+                stage_vins = [float(opt.get('--table-vin') or opt.get('--vfs-in') or 1.0)]
+                if opt.get('--table'):
+                    t_p = np.arange(2400) / 96000.0
+                    sig_p = stage_vins[0] * np.sin(2.0 * np.pi * 1000.0 * t_p)
+                    hi_pots = {r for r, (t, v, p) in rows.items() if t == 'POT' and '@' not in v}
+                    hi_grps = {r[:-1] if r[-1].isalpha() and len(r) > 2 and r[-2].isdigit() else r for r in hi_pots}
+                    hi_set = ','.join(f'{k}=1.0' if k in hi_grps else f'{k}={v}' for kv in full_set.split(',') if '=' in kv for k, v in [kv.split('=', 1)])
+                    sig_nom = sig_p.copy()
+                    for sd in stages_data[:-1]:
+                        x_n, _ = sd['S']['model'].dc()
+                        vdc_n = float(x_n[sd['S']['ix'](sd['cut'])]) if sd['cut'] else 0.0
+                        y_n = sd['S']['model'].run(sig_nom) - vdc_n
+                        pk_n = float(np.max(np.abs(y_n[1200:]))) if np.all(np.isfinite(y_n)) else stage_vins[-1]
+                        Sp_hi = dk_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(hi_set, sd['refs'])})) if hi_grps else sd['S']
+                        x_hi, _ = Sp_hi['model'].dc()
+                        vdc_hi = float(x_hi[Sp_hi['ix'](sd['cut'])]) if sd['cut'] else 0.0
+                        y_p = Sp_hi['model'].run(sig_p) - vdc_hi
+                        pk_hi = float(np.max(np.abs(y_p[1200:]))) if np.all(np.isfinite(y_p)) else pk_n
+                        pk = min(pk_hi, max(4.0 * pk_n, stage_vins[0] * 10.0), 30.0)
+                        stage_vins.append(max(1e-3, pk))
+                        sig_nom = y_n
+                        sig_p = y_p * (pk / pk_hi) if pk_hi > pk and pk_hi > 1e-12 else y_p
+
+                stage_exprs = []
+                sum_ns = 0; sum_nv = 0; cfg_max_M = 0
+                for si, sd in enumerate(stages_data):
+                    e_i, dm_i, m_i, ns_i, nv_i = _config_cpp_literal(f'{name}_S{si+1}', sd['S'], rows, livepots, groups, pot0, dc_out_sub=sd['v_dc'])
+                    if opt.get('--table') and nv_i > 0:
+                        # Fit table basis at nominal pot0 (with empty livepots for tablegen's fixed-circuit dump/run)
+                        e_fix, _, _, _, _ = _config_cpp_literal(f'S{si+1}', sd['S'], rows, [], [], [], dc_out_sub=sd['v_dc'])
+                        has_gs = bool(sd['S']['m'].get('gshift'))
+                        ckey = (hashlib.sha256(e_fix.encode()).hexdigest()[:16], round(math.log2(max(stage_vins[si], 1e-6)) * 2))
+                        if ckey in tbl_cache:
+                            tabs = tbl_cache[ckey]
+                            print(f'  --table {name}_S{si+1} (vin={stage_vins[si]:.4g} V): reused cached table ({len(tabs)} rates)')
+                        else:
+                            tabs = _fit_stage_tables(f'{name}_S{si+1}', e_fix, has_gs, nv_i, stage_vins[si], td)
+                            tbl_cache[ckey] = tabs
+                        if tabs:
+                            assert e_i.endswith('}')
+                            e_i = e_i[:-1] + ('' if has_gs else ', 0.0') + ', {' + ','.join(tabs.values()) + '}}'
+                    stage_exprs.append(e_i)
+                    dev_mask |= dm_i
+                    max_M = max(max_M, m_i); max_NS = max(max_NS, ns_i); max_NV = max(max_NV, nv_i)
+                    cfg_max_M = max(cfg_max_M, m_i); sum_ns += ns_i; sum_nv += nv_i
+
                 cid = 'cfg_' + re.sub(r'\W', '_', name)
                 p0_str = ','.join(repr(x) for x in pot0)
                 lines += [
-                    f'// {name}: --set {st} | partitioned @ {cut_node} (rs2={rs2:.4g} Ohm) | S1(M={m1},ns={ns1},nv={nv1}) -> S2(M={m2},ns={ns2},nv={nv2})',
-                    f'inline const gmkdk::Config {cid} = {{"{name}", {max(m1, m2)}, {ns1 + ns2}, {nv1 + nv2},',
+                    f'// {name}: --set {st} | partitioned @ {cut_label} | {desc}',
+                    f'inline const gmkdk::Config {cid} = {{"{name}", {cfg_max_M}, {sum_ns}, {sum_nv},',
                     f'  {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {len(groups)}, {{{p0_str}}},',
-                    f'  {{{e1}, {e2}}}, 0.0}};',
+                    f'  {{{", ".join(stage_exprs)}}}, 0.0}};',
                 ]
                 names.append((name, cid))
 
@@ -1357,11 +1485,11 @@ def dk_partition(net, opt):
             ]
             open(os.path.join(outdir, f'{ns_}_dk.h'), 'w', encoding='utf-8').write('\n'.join(lines))
             shutil.copy(os.path.join(KIT, 'templates', 'gmk_dk_runtime.h'), outdir)
-            print(f'{ns_}_dk.h (partitioned @ {cut_node}): {len(names)} configs -> {outdir}')
+            print(f'{ns_}_dk.h (partitioned @ {cut_label}): {len(names)} configs -> {outdir}')
     finally:
         shutil.rmtree(td, ignore_errors=True)
 
     if want_json:
-        print(json.dumps(json_schema_v1('dk partition', all_ok, cut=cut_node, stages=stage_summary, oracle=oracle_rows)))
+        print(json.dumps(json_schema_v1('dk partition', all_ok, cut=cut_label, stages=stage_summary, oracle=oracle_rows)))
     if not all_ok:
         sys.exit(1)
