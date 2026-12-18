@@ -1,0 +1,118 @@
+# source: https://modulargrid.net/a/modules/view/40354
+# class: web  fetched: 2026-12-17  plan: -
+# capture: tool=kit-fetch status=200 via=direct attempts=direct:200:4061B text_bytes=4061 img_content=3 body_sha=f246dfbadf3820b11cf027c5e1d9ad0e0567cf6064a4a64b336ca205da74143f
+# quote: Transformers on input and output
+# img: sources/ev/S007_img2.jpg sha=e6b6398d2d8df38f2f21a8b28e7ef5e4a72685d4e2cad9003ac45f89928a9fd0 dims=114x413
+# img: sources/ev/S007_img3.png sha=b02ef4ef747f18a4c52574c3dd43b835f8fa8b2402a63febcfcc96b19a6efffe dims=216x112
+# ---
+Sound Skulptor MP-AB528 Microphone preamplifier - 500 Series Module on ModularGrid
+ 500 Series 
+Eurorack
+Modcan A
+MOTM
+Frac
+Moog Unit
+AE Modular
+Buchla
+Serge
+Pedals 
+Modules
+FRM
+MKTPL
+Modules
+Racks
+Manufacturers
+Forum
+Marketplace
+Login
+Sign Up
+ You have to enable Javascript to do any fancy stuff on this site!
+MP-AB528 Microphone preamplifier
+Sound Skulptor
+ PreAmp 
+ Dimensions
+ 1 Slot 
+ Price
+ $297 
+Available as an assembled Module and as a DIY project.
+This Module is currently available. 
+MG ID: 40354
+The AB528 is a transformers coupled, class A mic preamp. The design, from the late 60's, is inspired by a legendary console, that was used at the most famous London studio by the greatest artists, such as the Beatles or Pink Floyd.
+The AB528 is a pre with character, vintage sounding, warm and silky, with a lot of attitude when driven hard.
+Highlights
+Transformers on input and output,
+0 to 60 dB of gain, 66dB on 300 Ohms
+Switchable between 300 Ohms, 1200 Ohms and line input impedance,
+DI input, relay switched, the signal passes through both transformers,
+Signal/Clip LED,
+All low level signals switched by relays,
+High grade components throughout,
+High grade double sided PCB with plated holes,
+Easy build,
+Available assembled or as a full kit (everything included).
+Controls
+1 Output level: Potentiometer that sets the signal level to the output stage. Works like a console fader and allows driving the preamp hard.
+2 Signal/Clip LED: Flashes green when a signal is present and turns red 3 dB before clipping
+3 Gain switch: Sets the gain between +10 and +60dB.
+4 Input impedance: Center is the standard 1200 Ohms input impedance. Left sets a 300 Ohms low impedance and adds 6 dB of gain, useful for ribbon mics. Right sets a 6 kOhm impedance input pad for line levels.
+5 Polarity; Sets the polarity (phase) of the output signal
+6 Sends phantom power to the microphone
+7 High impedance input (1.5 megohm) for instruments. The instrument signal goes through both transformers.
+What's in the kit?
+Absolutely everything!
+Passive components (resistors, capacitors),
+2 transformers
+Active components (diodes, transistors, LED, ...),
+Front panel elements (switches, potentiometers, knobs),
+Connectors, relays,
+PCB's,
+Front panel and side panel,
+All hardware
+You bring the solder (use good quality solder, 1mm diameter max) and the Lunchbox.
+Difficulty level
+The AB528 kit is an easy build.
+There is no setup needed.
+Product Options
+XT500 Extender: The XT500 option is a cable extension that allows you to test and setup the module outside the lunchbox while connected.
+501 Case: The 501 case option is a standalone, single slot lunchbox with PSU.
+The XT500 Extender is not needed with the 501.
+Assembled Product: If you prefer not to DIY, choose an Assembled product. It comes fully assembled, ready to use.
+https://www.soundskulptor.com/en/proddetail.php?prod=MP-AB528 
+Ø 5.00 (1 Votes) Average Rating 
+ submitted Aug 27th 2022, 11:06 by Kivig | last Change Aug 27th 2022, 11:23 by Kivig 
+Marketplace sell and buy used modules
+ Date
+ Region
+ Description
+ Price
+ Seller
+2026-12-07USAThis Sound Skulptor AB528 TG preamp is in 100% Brand New …$420.00
+2026-12-01EUAssembled, tested and used for a couple recordings. 
+![S…$547.74 
+YouTube unfiltered search results for MP-AB528 Microphone preamplifier
+Right Now on eBay
+Comments
+ Search for MP-AB528 Microphone preamplifier in Forum 
+Post in a new Thread
+Related Racks
+Included in 43 Racks, 10 are public:
+My gamesome 500 Series (CollinRussell)
+WholeTone Lunch (WholeToneSound)
+SERIE 500 (barrau)
+My 500 Series (Modules for the future) (copy) (gwpt)
+500 Series RACK 07 (betterthanlostproductions)
+500 Series RACK 06 (betterthanlostproductions)
+Cheap Channel Strips (nszumowski)
+My nutmegged 500 Series (oliverogoff)
+500 Wants (gwpt)
+Pressure and Release (yaitw)
+ Affiliate Disclosure
+This page contains affiliate links from eBay, Reverb.com and other partners for which ModularGrid may be compensated.
+Impressum
+Privacy Policy
+Terms of Service
+Cookie Preferences
+ Top
+The Message
+How much is the fish?
+ Close

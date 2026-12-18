@@ -1,0 +1,13 @@
+# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+ab528_sch_p1	file	sources/ab528-schematic-01.pdf	2026-12-17	32f88521052019a32fb517605d3b515a4d9980e2524428fb95754e698538f496	1	SoundSkulptor AB528 schematic Rev 1.4 sheet 1/3: input stage T1, relays, SW3 gain, Q1/Q2
+ab528_sch_p2	file	sources/ab528-schematic-01.pdf	2026-12-17	32f88521052019a32fb517605d3b515a4d9980e2524428fb95754e698538f496	2	AB528 schematic Rev 1.4 sheet 2/3: Q3-Q6 output, T2, SW4, power J1
+ab528_sch_p3	file	sources/ab528-schematic-01.pdf	2026-12-17	32f88521052019a32fb517605d3b515a4d9980e2524428fb95754e698538f496	3	AB528 schematic Rev 1.4 sheet 3/3: U1 TL074 meter/LED, U2 OPA2134 DI
+ab528_parts_p1	file	sources/ab528-partslist-01.pdf	2026-12-17	f7b45f418f94ff260cc0b3530b30b496e79ec531e0fce6beb7461009968e5e85	1	AB528 parts list rev 1.4 p1 resistors/caps
+ab528_parts_p2	file	sources/ab528-partslist-01.pdf	2026-12-17	f7b45f418f94ff260cc0b3530b30b496e79ec531e0fce6beb7461009968e5e85	2	AB528 parts list rev 1.4 p2: semis, T2 UTM2545 mic in, T3 UTM3523 line out 1:2, P1 10kB
+ab528_layout_p1	file	sources/ab528-layout-01.pdf	2026-12-17	f6697ef1a100013eb350e1b100e7c2ae80b885e82612f8b4e39fef231d05b585	1	AB528 component layout rev 1.4
+ab528_assembly_p5	file	sources/ab528-assembly-guide-01.pdf	2026-12-17	7533824fec2fb7f5509b6477b3a5c18c10a2c704dd85fa835fb0748d254af8ce	5	AB528 assembly guide rev 1.1 p5: T1 front/back PCB, T2 output xfmr leads
+utm2545_page	file	sources/ev/S001.txt	2026-12-17	c4a7c1289405d660f374c4bd878ae8e7a269b4352b836bb26e0ce754d48f315b	1	UTMindustry UTM2545 page capture 2026-12-17: ratio (1+1):(2+2), Lp 4.5H+4.5H, Ls 36H+36H, DCR 58/140, +13dBu@50Hz
+utm3523_page	file	sources/ev/S002.txt	2026-12-17	eeeb0bb25c3133df72cca4fdbe78146344072fbc736d0f2ae9a6b46bd28d26f9	1	UTMindustry UTM3523 page capture 2026-12-17: ratio 1:1/1:2/1:3, L 2.5H+2.5H pri/sec @100Hz, DCR 20+20 each, +30dBu@50Hz
+jpk_dc_points	file	sources/ab528_t498_a77_dc_points.png	2026-12-17	132412f40e407a1ec243fc6ff882aeded3dbe8947e4ec7d6e0cda30b8cb25b6b	1	JPK (SoundSkulptor staff) topic 498 msg 2966 attach 77: AB528 REV1.4 board photo with DC test points A..M (probe reference not shown, 0V assumed); image from kit refs/soundskulptor/images, sha in kit IMAGES.tsv 132412f4...
+ab528_spec_page	file	sources/ev/S005.txt	2026-12-17	eb508b7c6c2c46951ce42a861cbadf4519e544f48c7cfe2cd22f8805a17caf06	1	SoundSkulptor AB528 product page capture 2026-12-17 (S005): spec table (gain +60/+66 dB, FR 5Hz-27kHz at +40 dB Zin=150, THD) and panel text gain +10..+60 dB, 300/1200/6k

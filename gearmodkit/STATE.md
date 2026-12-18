@@ -1,4 +1,4 @@
-# STATE — Gear Mod Kit 0.16.29 (18/12/2026) — file kế hoạch DUY NHẤT; tin file này hơn chat
+# STATE — Gear Mod Kit 0.16.30 (18/12/2026) — file kế hoạch DUY NHẤT; tin file này hơn chat
 Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: **kit chạy được, CHƯA hết cỡ ở cả tiếng lẫn CPU.** Plan dưới đã được kiểm bằng số; làm khi Thang giao.
 
 ## 0. BÀN GIAO (18/12, 00:40) — agent mới đọc mục này trước
@@ -145,3 +145,4 @@ MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573
 4. Modmaster crazy work: 3–5 PROPOSAL xếp bằng `ac --sens`/`ear` (không bằng cảm tính), chỉ làm bậc thấp nhất nghe ra. Kill: không móc nào vượt ngưỡng tai có nguồn thì giao bản trung thành, ghi lý do.
 5. CPU: os-pick mọi config ở mức vận hành, `rho_blocks` cho khối ghép trực tiếp (bảng khối CHỈ khi ρ nhỏ, như MP573 loại), FASTPATH/LU tái dùng, trần OS qua gate, bench stereo 96k. Mục tiêu một chữ số %/instance; "hết cỡ" = mỗi đòn bẩy có số hoặc bằng chứng loại. Rủi ro: 14 cổng phi tuyến giống MP573 nên có thể không xuống được; khi đó báo số thật.
 6. Build VST3 + pluginval 10, audit-4b nhiều config/tần số/mức, `check --release`, CI Linux xanh, PR vào `feat/v1-kit-and-vstripx`. Sửa kit chỉ khi lỗi kit thật: test FAIL trước/PASS sau, VERSION + manifest.
+**Kết quả 18/12 (kit 0.16.30, chi tiết `ab528_gate/DECISIONS.md`, bằng chứng `ab528_gate/evidence/`):** replay bằng gói slim tái lập kết quả của agent khác (17/18 config verify-cpp ở −50 dBu, 18/18 ở −40 dBu); tìm và sửa 2 lỗi kit thật (pot mặc định của config có GMIN-shift; re-emit release chỉ đọc 60 dòng header). VST3 Linux + pluginval 10 SUCCESS. `check --release` AB528 còn FAIL thật: 4 card PROXY (onsemi/Nexperia bị chặn host trong phiên), anchor 3/16 (D, J, 5 Hz = gap T2), audit-diff Q2_COLL 1,7 mV. CPU 17…60 % stereo @96k (VM), đòn bẩy đã loại bằng số: FASTPATH/tol, OS 1x, bảng khối (ρ GS 20 > 1), linearize thêm. Modmaster: hài BJT ≤ −63 dBc mọi móc, chỉ C10 (LF) nghe được; lõi biến áp UTM NOT AVAILABLE. CI chạy `check --root ab528_gate` (không release).

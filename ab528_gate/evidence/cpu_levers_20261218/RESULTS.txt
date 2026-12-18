@@ -1,0 +1,11 @@
+# AB528 CPU levers, kit 0.16.29, runtime stock (gmk_dk_runtime.h from kit template), VM 4 core, g++ -O2, 96 kHz solve (host 48k, OS 2), MONO (stereo = 2x). Tự đo 18/12.
+# Script: bench_ab.cpp (từ evidence MP573 bench2.cpp, đổi header), dump_ab.cpp + rho_ab.py (từ rho_blocks_20261218.py). Config Z1200_G4 (index 3), P1=1.
+# Mức = đỉnh sine/chương trình ở ngõ vào mic (dBu); ngõ ra ≈ +40 dB (G4): -36 -> +4, -22 -> +18, -16 -> +24, -10 -> +30 dBu (clip hãng +27,6).
+(1) Base vs FASTPATH=1 + NEWTON_TOL 1e-7 (ns/mẫu mono, cùng binary xen kẽ, VM nhiễu 1,4-1,8x):
+  prog   -36: 1761 / 1644   -22: 2252 / 2240   -16: 2524 / 2706   -10: 3013 / 3153
+  1 kHz  -36: 1567 / 1594   -22: 2565 / 2493   -16: 2071 / 1943   -10: 5033 / 5037
+  15 kHz -36: 2272 / 2337   -22: 3990 / 3881   -16: 5850 / 5495   -10: 14314 / 13441
+  => FASTPATH + tol: -5..+7 %, trong nhiễu. KHÔNG có lợi (khớp kết luận MP573/LINE30 14-18/12). LOẠI.
+(2) Số vòng Newton/mẫu (it/smp): prog 1,12 -> 2,92; 1 kHz 1,04 -> 5,4; 15 kHz 1,94 -> 12,1 khi tăng -36 -> -10 dBu. Chi phí cố định ~700-1500 ns/vòng (nv 14, ns 25, M 81).
+(3) os-pick --os-list 1,2: "1x: bridge FAIL dk bridge --os must be 2, 4 or 8" (kit chặn OS 1 theo thiết kế). OS 2x: NMR -12,9 dB PASS, CPU 49,8 % (chưa linearize).
+(4) Bán kính phổ ghép chéo giữa các khối thiết bị (8 khối theo mẫu J: Q1..Q6, D4, D5), 442 176 mẫu (6 nhạc + 2 sine + 8 tấn công, 4 mức vào): Gauss-Seidel DC 20,35, max 23,92 (p99 21,56); Jacobi DC 3,99, max 4,06. Ngưỡng dùng được ~0,002 (JFET DI 4,4e-4); MP573 1,36-2,25. => AB528 ghép chéo MẠNH HƠN MP573: bảng theo khối LOẠI.

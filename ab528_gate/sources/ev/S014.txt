@@ -1,0 +1,6 @@
+# source: https://www.freepatentsonline.com/result.html?query_txt=microphone+preamplifier+transformer+class+A
+# class: patent  fetched: 2026-12-17  plan: -
+# capture: tool=kit-fetch status=BLOCKED attempts=direct:0:0B browser-ua:0:0B wayback:0:0B body_sha=3b5b72906be994095cb25406288adcb662663833074f9732b472a8da0d9d6ab4
+# ---
+URL https://www.freepatentsonline.com/result.html?query_txt=microphone+preamplifier+transformer+class+A
+all attempts failed: direct:0:0B browser-ua:0:0B wayback:0:0B

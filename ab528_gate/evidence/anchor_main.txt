@@ -1,0 +1,23 @@
+# gmk 0.16.30 anchor | netlist AB528_R1.net sha256 0359b6fa | targets targets.tsv sha256 6a371562
+# dsp sha256 dsp/source/Block.h=1c692e74 dsp/source/CompModel.h=da1a9e75 dsp/source/CompRuntime.h=25de1550 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=7134537b dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/ab528_dk.h=7d750b8a dsp/source/gmk_dk_runtime.h=50d69647 spice/models.lib=9a1cc3cf
+# cmd: gmk.py anchor netlist/AB528_R1.net --targets targets.tsv --root . --save evidence/anchor_main.txt
+=== FIT: 1 row(s) ===
+PASS T08  tp_v                 meas=-5.071 target=-5 (-0.0708 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point H (Z5V1 card chosen for dk convergence among 5; not independent)
+=== HOLDOUT (never used for fit): 15 row(s) ===
+PASS T01  tp_v                 meas=3.969 target=3.9 (+0.0694 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point A (probe ref 0V assumed)
+PASS T02  tp_v                 meas=0.6824 target=0.65 (+0.0324 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point B
+PASS T03  tp_v                 meas=4.554 target=4.5 (+0.0538 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point C
+FAIL T04  tp_v                 meas=5.607 target=5.5 (+0.1072 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point D
+PASS T05  tp_v                 meas=15.37 target=15.3 (+0.0663 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point E
+PASS T06  tp_v                 meas=-0.488 target=-0.5 (+0.0120 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point F
+PASS T07  tp_v                 meas=14.71 target=14.7 (+0.0101 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point G
+PASS T09  tp_v                 meas=-0.4897 target=-0.5 (+0.0103 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point I
+FAIL T10  tp_v                 meas=-12.76 target=-12.9 (+0.1450 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point J
+PASS T11  tp_v                 meas=-13.32 target=-13.4 (+0.0759 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point K
+PASS T12  tp_v                 meas=15.28 target=15.2 (+0.0784 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point L
+PASS T13  tp_v                 meas=-15.26 target=-15.3 (+0.0442 V, tol ±0.1 V) [forum:jpk_dc_points] JPK point M
+PASS T14  out_dbu     @-50dBu  meas=-10.16 target=-10 (-0.159 dB, tol ±1 dB) [spec_ceiling:ab528_spec_page] Gain +40 dB G4 Zin 150 ohm, deviation <1 dB: out = in + 40
+PASS T15  out_dbu     @-50dBu  meas=-10.78 target=-10 (-0.777 dB, tol ±1 dB) [spec_ceiling:ab528_spec_page] FR 5 Hz-27 kHz deviation <1 dB at +40 dB (hàng hãng)
+FAIL T16  out_dbu     @-50dBu  meas=-7.525 target=-10 (+2.475 dB, tol ±1 dB) [spec_ceiling:ab528_spec_page] FR 5 Hz end of the same spec row
+Assumptions: T14: harmonic window >0.3 dB unsettled
+=> FAIL (3) (fit=1, holdout=15, fails=3)

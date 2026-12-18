@@ -1,0 +1,5 @@
+# cmd: python3 -I ../kit27/kit/tools/gmk.py os-pick netlist/AB528_R1.net --board MAIN --models spice/models.lib --map sync_map.tsv --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --load OUT_HOT,OUT_COLD=10k --rs 150 --set RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,SW3A456=HI,SW3B1234=HI,P1=1 --params '{"pot_P1":1}' --levels -50,-15 --vfs-in 5 --vfs-out 32 --save evidence/os_pick_run4_G4_hot.txt
+# gmk 0.16.27 os-pick | netlist netlist/AB528_R1.net sha256 0359b6fa
+os-pick netlist/AB528_R1.net: NMR limit 0 dB, host 48000 Hz, levels [-50.0, -15.0] dBu (peak of a sine of that level), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,SW3A456=HI,SW3B1234=HI,P1=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR    -4.3 dB @   3028 Hz (cymbal noise 5-16 kHz @ -15 dBu) | CPU 74.91 % | PASS

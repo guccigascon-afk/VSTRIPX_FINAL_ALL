@@ -568,7 +568,7 @@ def bridge_controls(src_dir, ns_, net=None, board=None, names=''):
     h = open(os.path.join(src_dir, f'{ns_}_dk.h'), encoding='utf8').read()
     q = lambda name: re.findall(r'"([^"]*)"', re.search(name + r'\[\] = \{([^}]*)\}', h).group(1))
     groups, cfgs = q('potGroups'), q('configNames')
-    pot0 = re.findall(r'\{([0-9.eE+, -]*)\}\};\n', h)          # last initialiser of each gmkdk::Config = pot0
+    pot0 = re.findall(r'\{([0-9.eE+, -]*)\}(?:, \{\}, [-0-9.eE+]+(?:, [-0-9.eE+]+)?)?\};\n', h)          # pot0 = first initialiser of the tail of each gmkdk::Config; 0.16.30: a GMIN-shift config ends `{pot0}, {}, 0.0, gshift};`
     defs = [float(x) for x in pot0[0].split(',') if x.strip()] if pot0 else []
     nm = dict(kv.split('=', 1) for kv in names.split(',') if '=' in kv)
     if set(nm) - set(groups): sys.exit(f'FAIL dk bridge --names: no pot {", ".join(sorted(set(nm) - set(groups)))} (pots: {", ".join(groups) or "-"})')

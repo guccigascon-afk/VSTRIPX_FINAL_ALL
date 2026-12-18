@@ -1,0 +1,8 @@
+gear_dk.h: 1 configs, pot groups ['P1'] -> /tmp/vc
+# cmd: python3 -I ../../../root/.claude/plugins/synced/0a31a49d-ab7c-41aa-bffe-ce5fba55afac_5d88f6e5-c283-41d0-b99a-cc3b18e21fe9/gear-mod-kit/kit/tools/gmk.py dk verify-cpp netlist/AB528_R1.net --board MAIN --models spice/models.lib --map sync_map.tsv --set RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,P1=1,SW3A456=HI,SW3B1234=HI --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --load OUT_HOT,OUT_COLD=10k --rs 150 --os 8 --oracle-spice --level -50 --vfs-out 30 --outdir /tmp/vc
+# netlist netlist/AB528_R1.net sha256 0359b6fa
+# mode: monolithic
+# dsp stamp: none (no dsp_src: in Gate)
+check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+run         : FAIL (FAIL config 0 dcok=0)

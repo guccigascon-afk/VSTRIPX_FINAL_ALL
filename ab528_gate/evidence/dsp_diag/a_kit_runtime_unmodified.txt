@@ -1,0 +1,21 @@
+# (a) kit runtime UNMODIFIED (rmax<1e-8, dmax<1e-10): source stepping of Model::dc(), plain Newton then damped
+step  1 a=0.05 plain=0 final=0 maxit=200
+step  2 a=0.10 plain=0 final=0 maxit=200
+step  3 a=0.15 plain=0 final=0 maxit=200
+step  4 a=0.20 plain=0 final=0 maxit=200
+step  5 a=0.25 plain=0 final=0 maxit=200
+step  6 a=0.30 plain=0 final=0 maxit=200
+step  7 a=0.35 plain=0 final=0 maxit=200
+step  8 a=0.40 plain=0 final=0 maxit=200
+step  9 a=0.45 plain=0 final=0 maxit=200
+step 10 a=0.50 plain=0 final=0 maxit=200
+step 11 a=0.55 plain=0 final=0 maxit=200
+step 12 a=0.60 plain=0 final=0 maxit=200
+step 13 a=0.65 plain=0 final=0 maxit=200
+step 14 a=0.70 plain=0 final=0 maxit=200
+step 15 a=0.75 plain=0 final=0 maxit=200
+step 16 a=0.80 plain=0 final=0 maxit=200
+step 17 a=0.85 plain=0 final=0 maxit=200
+step 18 a=0.90 plain=0 final=0 maxit=200
+step 19 a=0.95 plain=0 final=0 maxit=200
+step 20 a=1.00 plain=0 final=0 maxit=200

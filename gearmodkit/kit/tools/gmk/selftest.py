@@ -1285,6 +1285,8 @@ def selftest_standalone():
         ('test_opamp_slew.py', 'dk op-amp: rail clamp after the pole, slew-limited stage 1 (unity stage +10 dBu at 1 kHz, hard clip vs ngspice)'),
         ('test_audit_pot.py', 'audit-4b: a POT with no position in --set is refused'),
         ('test_tube_grid.py', '0.16.16 triode grid current: measured ECC82, dk = ngspice = C++, negative control'),
+        ('test_emit_cfg_scan.py', '0.16.30 release re-emit reads every config line of the emit header (not the first 60 lines)'),
+        ('test_bridge_pot_default.py', '0.16.30 bridge: pot default = pot of the calibrated config, also with a GMIN-shift tail (direct-coupled gear)'),
         ('test_bridge_rates.py', '0.16.15 bridge: constant solve rate/latency over host rates, os-pick window, tube grid-current WARN'),
         ('test_bridge_gate.py', '0.16.14 release gate for dk bridge products: os-pick evidence + audit-4b at >= 2 frequencies'),
         ('test_opamp_recovery.py', 'op-amp pole anti-windup: an overdriven stage recovers from clipping in dk and in the behavioural ngspice deck'),
