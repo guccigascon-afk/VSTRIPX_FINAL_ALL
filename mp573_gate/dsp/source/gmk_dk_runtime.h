@@ -33,7 +33,6 @@
 #include <complex>
 #include <cstdint>
 #include <cstring>
-#include <memory>
 #include <utility>
 #include <vector>
 
@@ -532,7 +531,7 @@ public:
 
     // Port table (Config::tables): tableOn() = this Model reads the table, not Newton. setTable(false/true) switches (A/B tests, off-thread; resets the state).
     bool tableOn() const noexcept { return tblOn; }
-    void setTable(bool on) noexcept { tblOn = on && tblD != nullptr; resetStatesToDC(); }
+    void setTable(bool on) noexcept { tblOn = on && tblHas(); resetStatesToDC(); }
 
     // Off-thread only: full DC operating-point re-solve (e.g. after moving a DC bias pot during prepare).
     bool recomputeDC() {
@@ -883,7 +882,9 @@ private:
     bool tblOn = false;
     int tblN = 0, tblK = 0, tblR = 0, tblN1 = 0;
     long tblClip = 0;
-    std::shared_ptr<const std::vector<double>> tblD;                       // r values per grid node, k axes of N
+    std::vector<double> tblOwn;                                            // r values per grid node, k axes of N (empty when read from tblSrc: no shared_ptr, libstdc++ makes it STB_GNU_UNIQUE)
+    const Model* tblSrc = nullptr;
+    bool tblHas() const noexcept { return tblSrc != nullptr || !tblOwn.empty(); }
     std::vector<double> tblQ, tblA, tblAR, tblY, tblYR, tblS, tblS2;      // axis rows, state update, output row, state (ns, u, 1)
     void tblInit() noexcept {
         if (tblS.empty()) return;
@@ -891,7 +892,7 @@ private:
         tblS[size_t(ns)] = 0.0; tblS[size_t(ns) + 1] = 1.0; tblS2[size_t(ns) + 1] = 1.0;
     }
     void tblSetup() {
-        tblOn = false; tblD.reset(); tblS.clear();
+        tblOn = false; tblOwn.clear(); tblSrc = nullptr; tblS.clear();
         if (!c || hasChain || c->tables.empty() || !c->pots.empty() || nv <= 0 || !dcok) return;
         const TableBasis* tb = nullptr;
         for (const auto& b : c->tables) if (std::fabs(b.fs - fs) <= 1e-4 * fs && int(b.p0.size()) == nv) { tb = &b; break; }
@@ -900,10 +901,10 @@ private:
         const size_t nvs = size_t(nv);
         if (tb->B.size() != nvs * size_t(k) || tb->W.size() != nvs * size_t(k) || tb->G.size() != nvs * nvs || tb->R.size() != nvs * size_t(r)
             || tb->RT.size() != nvs * size_t(r) || tb->i0.size() != nvs || tb->lo.size() != size_t(k) || tb->hi.size() != size_t(k)) return;
-        if (tblShare && tblShare->tblD && tblShare->c == c && tblShare->fs == fs && tblShare->tblN == N && tblShare->tblK == k && tblShare->tblR == r) tblD = tblShare->tblD;
+        if (tblShare && !tblShare->tblOwn.empty() && tblShare->c == c && tblShare->fs == fs && tblShare->tblN == N && tblShare->tblK == k && tblShare->tblR == r) tblSrc = tblShare;
         else {
             long cells = 1; for (int a = 0; a < k; ++a) cells *= N;
-            auto T = std::make_shared<std::vector<double>>(size_t(cells) * size_t(r));
+            std::vector<double> T(size_t(cells) * size_t(r));
             std::vector<double> p(nvs), cu(nvs), J(nvs * nvs), dp(nvs); int ix[3] = {0, 0, 0}; long bad = 0;
             v = vdc;
             for (long g = 0; g < cells; ++g) {
@@ -923,12 +924,12 @@ private:
                         double e = cu[i] - tb->i0[i]; for (size_t j = 0; j < nvs; ++j) e -= tb->G[i * nvs + j] * dp[j];
                         a2 += tb->RT[size_t(q) * nvs + i] * e;
                     }
-                    (*T)[size_t(id) * size_t(r) + size_t(q)] = a2;
+                    T[size_t(id) * size_t(r) + size_t(q)] = a2;
                 }
             }
             v = vdc; vprev = vdc; vpp = vdc; luValid = false;
             if (bad * 1000 > cells) return;                                      // the circuit does not solve on this grid: stay on Newton
-            tblD = T;
+            tblOwn.swap(T);
         }
         // i = i0 + G (p - p0) + R t,  p = PU s + Pu u + Pdc  ->  composite matrices acting on x = (s, u, 1)
         const size_t N1 = size_t(n1), NS = size_t(ns);
@@ -961,7 +962,7 @@ private:
             ix[a] = z - 1;
             w[a][0] = -d * (d - 1) * (d - 2) / 6; w[a][1] = (d + 1) * (d - 1) * (d - 2) / 2; w[a][2] = -(d + 1) * d * (d - 2) / 2; w[a][3] = (d + 1) * d * (d - 1) / 6;
         }
-        double t[8] = {}; const double* T = tblD->data();
+        double t[8] = {}; const double* T = tblSrc ? tblSrc->tblOwn.data() : tblOwn.data();
         if (k == 1) { for (int e = 0; e < 4; ++e) { const double* c1 = T + size_t(ix[0] + e) * size_t(r); for (int q = 0; q < r; ++q) t[q] += w[0][e] * c1[q]; } }
         else if (k == 2) { for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double ww = w[0][d] * w[1][e]; const double* c1 = T + (size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(r); for (int q = 0; q < r; ++q) t[q] += ww * c1[q]; } }
         else for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double w2 = w[0][d] * w[1][e]; for (int g = 0; g < 4; ++g) { const double ww = w2 * w[2][g]; const double* c1 = T + ((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(N) + size_t(ix[2] + g)) * size_t(r); for (int q = 0; q < r; ++q) t[q] += ww * c1[q]; } }
