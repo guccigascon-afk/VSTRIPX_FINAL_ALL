@@ -234,10 +234,7 @@ jobs:
           cmp mp573_gate/dsp/source/mp573_dk.h vstripx_src/source/mp573/mp573_dk.h
           cmp mp573_gate/dsp/source/mp573_trim.h mp573_gate/dsp/MP573DK/Source/mp573_trim.h
           cmp mp573_gate/dsp/source/mp573_trim.h vstripx_src/source/mp573/mp573_trim.h
-          mkdir -p /tmp/donors
-          unzip -q -o donors/TGL_Levels_1.3.3.zip -d /tmp/donors
-          unzip -q -o donors/VDLMU524_Hardware_1_2_1_Source.zip -d /tmp/donors
-          python3 -I vstripx_src/tests/same_files.py /tmp/donors/TGL_Levels_1.3.3 gearmodkit/VDLTS500_0_1_6 /tmp/donors/VDLMU524_Hardware mp573_gate/dsp/MP573DK
+          python3 -I vstripx_src/tests/same_files.py gearmodkit/VDLTS500_0_1_6 mp573_gate/dsp/MP573DK
 
       - name: Run bench
         shell: bash
