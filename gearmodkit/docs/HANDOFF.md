@@ -1,6 +1,21 @@
-# HANDOFF — Gear Mod Kit 0.16.31 (chỉ dành cho bảo trì/phát triển bộ kit)
+# HANDOFF — Gear Mod Kit 0.16.31 (bảo trì kit + bàn giao giữa agent)
 
-> Luật làm gear ở `kit/AGENTS.md`; đích, hiện trạng, plan ở `STATE.md`. File này chỉ nói cách bảo trì và phát hành kit. Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
+> Luật làm gear ở `kit/AGENTS.md`; đích, hiện trạng, plan ở `STATE.md`. File này nói cách bảo trì/phát hành kit, và §0 là bàn giao cuối 18/12 (Claude -> agent sau, chỉ đọc git). Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
+
+## 0. KIỂM LẠI CHAT 18/12 (bàn giao cho agent sau; đọc trước khi làm tiếp)
+Thang dừng dùng Claude, agent sau chỉ đọc git (không có memory của Claude). Nhánh: `feat/v1-kit-and-vstripx` = kit 0.16.31 (PR #3–#6 merge, CI xanh). PR #2 (nhánh này -> `main`) còn mở; `main` = `d6085a1`, cũ 147 commit, KHÔNG đụng.
+
+**Việc chính theo STATE §1:** một kit tổng quát cho nhiều gear, không làm tay từng gear. Gợi ý CHƯA kiểm, không phải việc đã giao: tách dữ liệu từng gear (`*_gate`, `evidence`) khỏi kit lõi để gear mới không làm kit phình thêm (hiện `find`: 2 thư mục `*_gate` ở gốc, 113 thư mục tổng; con số "~176" Thang nói chơi). Không refactor khi Thang chưa giao. Trước khi chọn việc, đọc `docs/USER_PROMPTS.md` và STATE §6.
+
+**Đã hoãn theo ý Thang (18/12), đừng tự khởi động lại:** chạy lại AB528 từ đầu bằng agent mới tinh; đọc nốt GroupDIY (dossier `gearmodkit/refs/groupdiy_dossier_20261218.md` chỉ đọc một phần: chưa đọc Calrec PQ 10, Neve Portico, DIY DUAL GE, [BUILD] The F, DB54, GSSL add-on, TG1 Zener, PYE, SB4000, STA Level); MP573 CPU (~92 %, Newton).
+
+**Sự thật đã kiểm, giữ nguyên:**
+1. Phép thử agent độc lập mới đạt MỘT PHẦN: agent AB528 đã đọc STATE + memory (không phải agent mới tinh), đo trên VM nhiễu 1,4-1,8x. "Tái lập giữa hai agent" là báo quá tay.
+2. Chưa hết cỡ: MP573 ~92 % CPU; AB528 17-60 % CPU stereo 96k, CHƯA release (4 PROXY, lõi biến áp UTM2545/3523 không có dữ liệu, anchor 3/16, audit_diff 1,7 mV). Thiếu Windows/macOS/DAW/ABX (pluginval chỉ Linux). Woods/X8 TS500 chưa đóng (méo biến áp trầm đi ngược Woods, NMR ≤ -18 dB). A28-A30 chưa làm. SPICE card thiếu (BC560C/2N6491/Z5V1/LED) cần proxy cho phép onsemi.com + assets.nexperia.com, hoặc Thang tự tải. groupdiy.com bị proxy chặn qua curl, browser pane của app đọc được.
+3. Nợ kit: `--config` bỏ qua `--set` toàn cục (thêm P1=1 vào từng config); thiếu hướng dẫn chọn V/FS trong tài liệu slim (một `--level` cho 18 gain config làm Z6k_G1 FAIL ở -50, dùng -40); nhãn "kept nonlinear (heard)" của os-pick gây hiểu nhầm; `compiler.py` của SAT và TS500 chưa vá STB_GNU_UNIQUE (không có block_probe nên rủi ro thấp); YAML tên bước CI không được chứa ": ".
+4. Nhánh merge rồi, xoá được (proxy chặn xoá từ phiên Claude): `fix/ospick-bass-signal-0.16.29`, `fix/tblshare-rt-0.16.30`, `feat/preamp7t-port-table`.
+5. Cách Thang làm việc: quyết và làm, không hỏi lại; CI xanh thì tự merge vào `feat/v1-kit-and-vstripx`, không xin duyệt; kết luận trước, ngắn, tiếng Việt, không nịnh; ít thread, ít token; không chạy lại full selftest khi CI xanh; không đề xuất đo máy thật.
+6. Claude đã sai, đừng lặp: giả thuyết MP573 "clean" do -0,8 dBu (đã rút); đẩy việc Chrome sang máy Thang dù Thang cấm động vào máy; chồng chỉ thị lên thread Thang vừa thêm; tự chấm "hết cỡ" khi chưa đạt; mỗi gear làm xong lại để kit phình thêm.
 
 ## 1a. Trạng thái 16/12 (kit 0.16.27; CHƯA xác nhận lại ở 0.16.31: chạy lại `check`/`selftest` trước khi phát hành, xem STATE §0) — thay cho mọi số cũ hơn ở dưới
 | Mục | Kết quả | Lệnh |
