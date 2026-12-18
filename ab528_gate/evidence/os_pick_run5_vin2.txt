@@ -1,9 +1,0 @@
-# cmd: python3 -I ../kit27/kit/tools/gmk.py os-pick netlist/AB528_R1.net --board MAIN --models spice/models.lib --map sync_map.tsv --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --load OUT_HOT,OUT_COLD=10k --rs 150 --set RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,SW3A456=HI,SW3B1234=HI,P1=1 --params '{"pot_P1":1}' --levels -50,-30 --vfs-in 2 --vfs-out 32 --save evidence/os_pick_run5_vin2.txt
-# gmk 0.16.27 os-pick | netlist netlist/AB528_R1.net sha256 0359b6fa
-os-pick netlist/AB528_R1.net: NMR limit 0 dB, host 48000 Hz, levels [-50.0, -30.0] dBu (peak of a sine of that level), signal = 85 dB SPL (assumption), error = product - 16x Oracle
-product: --set RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,SW3A456=HI,SW3B1234=HI,P1=1 | --linearize - (Oracle: full circuit)
-  2x: worst NMR   -12.9 dB @  12966 Hz (cymbal noise 5-16 kHz @ -30 dBu) | CPU 66.62 % | PASS
-auto-linearize at 2x, levels [-50.0, -30.0, np.float64(11.25)] dBu (the last one = +6 dBFS or the top of --levels), 9 nonlinear part(s):
-  kept nonlinear (heard)    : D4 +29.6 dB, D5 (unstable), LD1 (unstable), Q1 +36.3 dB, Q2 +32.1 dB, Q3 +35.0 dB, Q4 (unstable), Q5 +42.6 dB, Q6 (unstable)
-  constant, nobody hears it : -
-=> os-pick: use --os 2 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)

@@ -1,9 +1,0 @@
-# cmd: python3 -I ../kit27/kit/tools/gmk.py os-pick netlist/AB528_R1.net --board MAIN --models spice/models.lib --map sync_map.tsv --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --load OUT_HOT,OUT_COLD=10k --rs 150 --set RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,P1=1,SW3A456=HI,SW3B1234=HI --levels -50,-30 --vfs-out 30
-# gmk 0.16.27 os-pick | netlist netlist/AB528_R1.net sha256 0359b6fa
-os-pick netlist/AB528_R1.net: NMR limit 0 dB, host 48000 Hz, levels [-50.0, -30.0] dBu (peak of a sine of that level), signal = 85 dB SPL (assumption), error = product - 16x Oracle
-product: --set RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,P1=1,SW3A456=HI,SW3B1234=HI ; RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,SW3A456=HI,SW3B1234=HI,P1=1 | --linearize - (Oracle: full circuit)
-  2x: worst NMR    32.4 dB @  12800 Hz (cymbal noise 5-16 kHz @ -50 dBu, RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,SW3A456=HI,SW3B1234=HI,P1=1) | CPU 36.67 % | over
-  4x: worst NMR    32.4 dB @  12800 Hz (cymbal noise 5-16 kHz @ -50 dBu, RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,SW3A456=HI,SW3B1234=HI,P1=1) | CPU 83.37 % | over
-  8x: worst NMR    32.4 dB @  12800 Hz (cymbal noise 5-16 kHz @ -50 dBu, RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,SW3A456=HI,SW3B1234=HI,P1=1) | CPU 96.38 % | over
-=> os-pick: no tested OS reaches the limit (closest: --os 8, +32.4 dB); raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)
-(saved evidence/os_pick_20261217.txt)

@@ -1,6 +1,0 @@
-# source: https://www.diyaudio.com/community/threads/sound-skulptor-ab528.378514/
-# class: designer-forum  fetched: 2026-12-17  plan: -
-# capture: tool=kit-fetch status=BLOCKED attempts=direct:200:71B browser-ua:200:71B wayback:0:0B body_sha=c09d99fd1b767d034d5c8a2daec93fec33a39d904dc59e03d207bef486dd828d
-# ---
-URL https://www.diyaudio.com/community/threads/sound-skulptor-ab528.378514/
-all attempts failed: direct:200:71B browser-ua:200:71B wayback:0:0B

@@ -1,6 +1,0 @@
-# source: https://www.soundskulptor.com/en/forum/
-# class: build-thread  fetched: 2026-12-17  plan: -
-# capture: tool=kit-fetch status=BLOCKED attempts=direct:404:0B browser-ua:404:0B wayback:0:0B body_sha=159f551427d33acc10485e10261113ec8e94231314f545fb2ee1454056094af2
-# ---
-URL https://www.soundskulptor.com/en/forum/
-all attempts failed: direct:404:0B browser-ua:404:0B wayback:0:0B

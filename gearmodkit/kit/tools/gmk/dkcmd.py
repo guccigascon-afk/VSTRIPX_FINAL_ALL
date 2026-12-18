@@ -562,13 +562,30 @@ def _pot_skew(net, board, group):
     return 1.0
 
 
+def _merge_cfgs_set(cfg_str, set_str):
+    """Merge global --set defaults into each --config entry without overriding keys already specified per config."""
+    if not cfg_str: return 'MAIN=' + (set_str or '')
+    if not set_str: return cfg_str
+    extra_kvs = [kv.strip() for kv in set_str.split(',') if '=' in kv]
+    if not extra_kvs: return cfg_str
+    out = []
+    for c in cfg_str.split(';'):
+        if not c: continue
+        name, st = c.split('=', 1) if '=' in c else (c, '')
+        have = {kv.split('=', 1)[0].strip() for kv in st.split(',') if '=' in kv}
+        add = [kv for kv in extra_kvs if kv.split('=', 1)[0].strip() not in have]
+        merged = ','.join(x for x in (st.strip(), *add) if x)
+        out.append(f'{name}={merged}')
+    return ';'.join(out)
+
+
 def bridge_controls(src_dir, ns_, net=None, board=None, names=''):
     """Params.h + Block.h of a bridge product: Drive/Output/Mix + one control per circuit pot + switch configuration.
     (Before 0.16.13 the compressor-demo controls stayed and no pot of the circuit could be moved.)"""
     h = open(os.path.join(src_dir, f'{ns_}_dk.h'), encoding='utf8').read()
     q = lambda name: re.findall(r'"([^"]*)"', re.search(name + r'\[\] = \{([^}]*)\}', h).group(1))
     groups, cfgs = q('potGroups'), q('configNames')
-    pot0 = re.findall(r'\{([0-9.eE+, -]*)\}(?:, \{\}, [-0-9.eE+]+(?:, [-0-9.eE+]+)?)?\};\n', h)          # pot0 = first initialiser of the tail of each gmkdk::Config; 0.16.30: a GMIN-shift config ends `{pot0}, {}, 0.0, gshift};`
+    pot0 = re.findall(r'\},\s*\d+,\s*\{([0-9.eE+, -]*)\}', h)  # pot0 right after `{pots}, npotgroups,` (works for plain, gshift, --table, and dk partition)
     defs = [float(x) for x in pot0[0].split(',') if x.strip()] if pot0 else []
     nm = dict(kv.split('=', 1) for kv in names.split(',') if '=' in kv)
     if set(nm) - set(groups): sys.exit(f'FAIL dk bridge --names: no pot {", ".join(sorted(set(nm) - set(groups)))} (pots: {", ".join(groups) or "-"})')
@@ -632,7 +649,7 @@ def dk_bridge(net, opt):
     ns_ = opt.get('--name') or 'gear'
     os_f = int(opt.get('--os') or 8)          # total oversampling of the circuit solve (runtime gives 2x, the adapter the rest)
     if os_f not in (2, 4, 8): sys.exit('FAIL dk bridge --os must be 2, 4 or 8')
-    cfgs_str = opt.get('--config') or ('MAIN=' + (opt.get('--set') or ''))
+    cfgs_str = _merge_cfgs_set(opt.get('--config'), opt.get('--set'))
     o_emit = dict(opt); o_emit['--os'] = str(os_f); o_emit['--outdir'] = src_dir; o_emit['--name'] = ns_; o_emit['--config'] = cfgs_str
     dk_emit(net, o_emit)
     bridge_controls(src_dir, ns_, net, opt.get('--board'), opt.get('--names') or '')
@@ -873,7 +890,7 @@ def dk_verify_cpp(net, opt):
     outdir = os.path.abspath(opt['--outdir'] or tempfile.mkdtemp(prefix='gmk_vcpp_'))
     os.makedirs(outdir, exist_ok=True)
     ns_ = opt.get('--name') or 'gear'
-    cfgs_str = opt.get('--config') or ('MAIN=' + (opt.get('--set') or ''))
+    cfgs_str = _merge_cfgs_set(opt.get('--config'), opt.get('--set'))
     o_emit = dict(opt); o_emit['--outdir'] = outdir; o_emit['--name'] = ns_; o_emit['--config'] = cfgs_str
     j_cfgs = []; j_oracle = {}
     hdr = os.path.join(outdir, f'{ns_}_dk.h')

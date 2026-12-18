@@ -1,6 +1,0 @@
-# source: https://groupdiy.com/threads/sound-skulptor-pres-compressors-tape-simulator-professionnal-audio-kits.33492/page-19
-# class: designer-forum  fetched: 2026-12-17  plan: -
-# capture: tool=kit-fetch status=BLOCKED attempts=direct:403:0B browser-ua:403:0B wayback:0:0B body_sha=bd376a46338e567864d082887600b3d2696580f9e6186fd59eb08ba100bc7837
-# ---
-URL https://groupdiy.com/threads/sound-skulptor-pres-compressors-tape-simulator-professionnal-audio-kits.33492/page-19
-all attempts failed: direct:403:0B browser-ua:403:0B wayback:0:0B

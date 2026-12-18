@@ -12,7 +12,7 @@ import numpy as np
 
 TBL_NMR_DB, TBL_FRAME_DB = -6.0, -3.0     # margin below the kit's 0 dB so another host / compiler does not flip a PASS
 TRAIN_DBFS = (-19.0, -3.0, 7.5, 10.5)     # peak levels of the training signals (the gate level is +6 dBFS; the table must cover the clip above it)
-GATE_DBFS = (-3.0, 6.0)
+GATE_DBFS = (-30.0, -3.0, 6.0)            # includes -30 dBFS (Lee & Geddes 2003: zero-crossing / low-level cubic-interpolation grain)
 
 DUMP = r'''#include <cstdio>
 #include <cstdlib>

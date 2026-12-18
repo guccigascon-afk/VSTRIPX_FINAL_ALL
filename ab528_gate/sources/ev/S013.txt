@@ -1,6 +1,0 @@
-# source: https://patents.google.com/?q=%22AB528%22+microphone+preamplifier+transformer
-# class: patent  fetched: 2026-12-17  plan: -
-# capture: tool=kit-fetch status=BLOCKED attempts=direct:503:0B browser-ua:503:0B wayback:0:0B body_sha=78b33e8afdc023f8821986e2c91fa78987b938f400496a616673676c856db242
-# ---
-URL https://patents.google.com/?q=%22AB528%22+microphone+preamplifier+transformer
-all attempts failed: direct:503:0B browser-ua:503:0B wayback:0:0B

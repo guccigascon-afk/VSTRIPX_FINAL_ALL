@@ -1,6 +1,0 @@
-# source: https://www.gearspace.com/board/showthread.php?t=AB528
-# class: build-thread  fetched: 2026-12-17  plan: -
-# capture: tool=kit-fetch status=BLOCKED attempts=direct:403:0B browser-ua:403:0B wayback:0:0B body_sha=1acca5c9f5271a3f060a9bc0b31ae3a9edc09ccfa0830b34fc394a0d921eff64
-# ---
-URL https://www.gearspace.com/board/showthread.php?t=AB528
-all attempts failed: direct:403:0B browser-ua:403:0B wayback:0:0B

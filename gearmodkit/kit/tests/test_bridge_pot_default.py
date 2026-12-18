@@ -8,22 +8,31 @@ BASE = os.path.join(ROOT, 'VDL_COMP_DSP_Base_1_0_4')
 
 
 def main():
-    from gmk.dkcmd import bridge_controls
+    from gmk.dkcmd import bridge_controls, _merge_cfgs_set
     bad = 0
     def say(ok, t):
         nonlocal bad
         print(f"{'PASS' if ok else 'FAIL'} {t}"); bad += not ok
-    for tag, tail, want in (('no gshift', '{0.8}};', '0.8f'), ('gshift', '{0.8}, {}, 0.0, 1e-06};', '0.8f'), ('two pots, gshift', '{0.25,0.75}, {}, 0.0, 1e-06};', '0.25f')):
+    cases = (
+        ('no gshift', '{0.8}};', '0.8f'),
+        ('gshift', '{0.8}, {}, 0.0, 1e-06};', '0.8f'),
+        ('two pots, gshift', '{0.25,0.75}, {}, 0.0, 1e-06};', '0.25f'),
+        ('port table', '{0.8}, {}, 0.0, 0.0, {{96000.0,512,2,3,{0},{0},{0},{0},{0},{0},{0},{0},{0}}}};', '0.8f'),
+        ('partitioned', '{0.8},\n  {{"A_S1", 1, 1, 1, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 1, {0.8}, {}, 0.0}}, 0.0};', '0.8f'),
+    )
+    for tag, tail, want in cases:
         with tempfile.TemporaryDirectory() as td:
             src = os.path.join(td, 'source'); shutil.copytree(os.path.join(BASE, 'source'), src)
             ng = 2 if 'two' in tag else 1
             groups = ', '.join(f'"P{i + 1}"' for i in range(ng))
             open(os.path.join(src, 'zz_dk.h'), 'w').write(f'inline const char* potGroups[] = {{{groups}}};\ninline const char* configNames[] = {{"A"}};\n'
-                                                        f'inline const gmkdk::Config cfg_A = {{"A", 1, 1, 1,\n  {{}}, {tail}\n')
+                                                        f'inline const gmkdk::Config cfg_A = {{"A", 1, 1, 1,\n  {{}}, {ng},\n  {tail}\n')
             bridge_controls(src, 'zz')
             p = open(os.path.join(src, 'Params.h')).read()
             d = re.search(r'kDefault\[\]=\{([^}]*)\}', p).group(1).split(',')
             say(d[3] == want, f'{tag}: pot default {d[3]} (want {want})')
+    m = _merge_cfgs_set('A=SW1=HI;B=SW1=LO,P1=0.2', 'P1=1,P2=0.5')
+    say(m == 'A=SW1=HI,P1=1,P2=0.5;B=SW1=LO,P1=0.2,P2=0.5', f'_merge_cfgs_set: {m}')
     print('=> ' + ('PASS' if not bad else f'FAIL ({bad})')); return 1 if bad else 0
 
 
