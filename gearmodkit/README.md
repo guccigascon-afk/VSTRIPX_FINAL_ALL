@@ -1,4 +1,4 @@
-# Gear Mod Kit 0.16.27
+# Gear Mod Kit 0.16.28
 
 Từ netlist của gear thật → ngspice + nodal DK → C++/JUCE (VST3), có gate máy kiểm (`netlist -> ngspice + nodal DK -> C++/JUCE VST3`).
 Dành cho người làm mạch (white-box), không cần biết C++ để chạy gate; agent AI làm phần viết code theo `SKILL.md`.

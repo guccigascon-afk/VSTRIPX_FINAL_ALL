@@ -33,6 +33,7 @@
 #include <complex>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -67,6 +68,14 @@ struct Dev {
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[12] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR), filled in Model::prepare; not emitted
 };
+// Optional low-rank port table (gmk dk emit --table, tablegen.py): one entry per solve rate. The nv port equations are solved once at prepare() on a
+// k-axis grid of the port deviation from the DC point (axes = the k directions the circuit output is most sensitive to); per sample the table is read
+// with 4-point cubic interpolation. p0,i0: DC point (nv) | B: axes -> ports (nv*k) | W: ports -> axes (k*nv) | G: small-signal port gain (nv*nv)
+// | R: residual current directions (nv*r) | RT: their projection (r*nv) | lo,hi: axis range (k).
+struct TableBasis {
+    double fs; int N, k, r;
+    std::vector<double> p0, i0, B, W, G, R, RT, lo, hi;
+};
 struct Config {
     const char* name; int M, ns, nv;
     std::vector<Trip> G0, U, Q, Nv, Ni;
@@ -76,6 +85,7 @@ struct Config {
     std::vector<Config> stages = {};                                // optional partitioned sub-stages (empty = monolithic)
     double dcOutSubtract = 0.0;                                     // optional DC offset removed at stage output
     double gshift = 0.0;                                            // S across every junction already inside G0, taken out of the device currents (dk.py GSHIFT); 0 = none
+    std::vector<TableBasis> tables = {};                            // optional, see TableBasis; empty = Newton
 };
 
 constexpr double VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
@@ -381,6 +391,7 @@ public:
     static constexpr double kStepTol = GMK_DK_STEP_TOL;
 
     const Config* c = nullptr;
+    const Model* tblShare = nullptr;                                       // set before prepare(): reuse the table of that (already prepared) Model instead of building a second one (stereo)
     int M = 0, ns = 0, nv = 0, nr = 0;
     double fs = 0, K = 0;
     long fails = 0, maxit = 0, samples = 0, iters = 0, dcCalls = 0;
@@ -493,6 +504,7 @@ public:
         dcok = dc();
         dcStale = false;
         precomputeSmwAnchors();
+        tblSetup();
     }
 
     // Opt-in scratch buffer allocation for gainAt() (call in prepare() off-thread if gainAt() will be used on audio thread).
@@ -512,10 +524,15 @@ public:
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
         luValid = false; keepWait = 0; keepBack = 1;
+        if (tblOn) tblInit();
     }
 
     // Audio-thread safe resetToDC() delegates to resetStatesToDC() (never calls dc()).
     void resetToDC() noexcept { resetStatesToDC(); }
+
+    // Port table (Config::tables): tableOn() = this Model reads the table, not Newton. setTable(false/true) switches (A/B tests, off-thread; resets the state).
+    bool tableOn() const noexcept { return tblOn; }
+    void setTable(bool on) noexcept { tblOn = on && tblD != nullptr; resetStatesToDC(); }
 
     // Off-thread only: full DC operating-point re-solve (e.g. after moving a DC bias pot during prepare).
     bool recomputeDC() {
@@ -610,6 +627,7 @@ public:
     double processSample(double u) noexcept { return process(u); }
 
     double process(double u) noexcept {
+        if (tblOn) return tblProcess(u);
         if (hasChain) {
             double x = u;
             long f = 0, it = 0, stepIt = 0;
@@ -681,6 +699,7 @@ public:
     // 0.16.23: paired stereo SIMD (SSE2 __m128d on x86_64, NEON float64x2_t on ARM64) — reads shared circuit matrices ONCE for both L & R.
     // Supports partitioned chains (hasChain) stage-by-stage; falls back to scalar process() if topologies differ or exceed stack bounds.
     void processStereo(Model& R, double uL, double uR, double& yL, double& yR) noexcept {
+        if (tblOn || R.tblOn) { yL = process(uL); yR = R.process(uR); return; }
         if (hasChain && R.hasChain && subStages.size() == R.subStages.size()) {
             double xL = uL, xR = uR;
             long fL = 0, itL = 0, stItL = 0, fR = 0, itR = 0, stItR = 0;
@@ -860,6 +879,98 @@ private:
     std::vector<double> JiDc, Mschur, Yschur, Sschur;
     std::vector<double> curDc, Bv, Av, Blin, Alin, Clin, ds, dvLin, invScale, rfp, gtmp, gtmp2;
     std::vector<int> coreIsLin;
+    // ---- port table state (tblSetup / tblProcess) ----
+    bool tblOn = false;
+    int tblN = 0, tblK = 0, tblR = 0, tblN1 = 0;
+    long tblClip = 0;
+    std::shared_ptr<const std::vector<double>> tblD;                       // r values per grid node, k axes of N
+    std::vector<double> tblQ, tblA, tblAR, tblY, tblYR, tblS, tblS2;      // axis rows, state update, output row, state (ns, u, 1)
+    void tblInit() noexcept {
+        if (tblS.empty()) return;
+        for (int i = 0; i < ns; ++i) tblS[size_t(i)] = sdc[size_t(i)];
+        tblS[size_t(ns)] = 0.0; tblS[size_t(ns) + 1] = 1.0; tblS2[size_t(ns) + 1] = 1.0;
+    }
+    void tblSetup() {
+        tblOn = false; tblD.reset(); tblS.clear();
+        if (!c || hasChain || c->tables.empty() || !c->pots.empty() || nv <= 0 || !dcok) return;
+        const TableBasis* tb = nullptr;
+        for (const auto& b : c->tables) if (std::fabs(b.fs - fs) <= 1e-4 * fs && int(b.p0.size()) == nv) { tb = &b; break; }
+        if (!tb || tb->k < 1 || tb->k > 3 || tb->N < 8 || tb->r < 1 || tb->r > 8) return;
+        const int N = tb->N, k = tb->k, r = tb->r, n1 = ns + 2;
+        const size_t nvs = size_t(nv);
+        if (tb->B.size() != nvs * size_t(k) || tb->W.size() != nvs * size_t(k) || tb->G.size() != nvs * nvs || tb->R.size() != nvs * size_t(r)
+            || tb->RT.size() != nvs * size_t(r) || tb->i0.size() != nvs || tb->lo.size() != size_t(k) || tb->hi.size() != size_t(k)) return;
+        if (tblShare && tblShare->tblD && tblShare->c == c && tblShare->fs == fs && tblShare->tblN == N && tblShare->tblK == k && tblShare->tblR == r) tblD = tblShare->tblD;
+        else {
+            long cells = 1; for (int a = 0; a < k; ++a) cells *= N;
+            auto T = std::make_shared<std::vector<double>>(size_t(cells) * size_t(r));
+            std::vector<double> p(nvs), cu(nvs), J(nvs * nvs), dp(nvs); int ix[3] = {0, 0, 0}; long bad = 0;
+            v = vdc;
+            for (long g = 0; g < cells; ++g) {
+                long gg = g; for (int a = k - 1; a >= 0; --a) { ix[a] = int(gg % N); gg /= N; }
+                if ((g / N) & 1) ix[k - 1] = N - 1 - ix[k - 1];                 // boustrophedon: the previous node is the next start
+                long id = 0; for (int a = 0; a < k; ++a) id = id * N + ix[a];
+                for (size_t i = 0; i < nvs; ++i) {
+                    double d = 0; for (int a = 0; a < k; ++a) d += tb->B[i * size_t(k) + size_t(a)] * (tb->lo[size_t(a)] + (tb->hi[size_t(a)] - tb->lo[size_t(a)]) * ix[a] / (N - 1));
+                    dp[i] = d; p[i] = tb->p0[i] + d;
+                }
+                luValid = false;
+                if (!newton(p.data(), 100, 1e-9)) { v = vdc; luValid = false; if (!newton(p.data(), 400, 1e-9, true)) ++bad; }
+                eval(v.data(), cu.data(), J.data());
+                for (int q = 0; q < r; ++q) {
+                    double a2 = 0;
+                    for (size_t i = 0; i < nvs; ++i) {
+                        double e = cu[i] - tb->i0[i]; for (size_t j = 0; j < nvs; ++j) e -= tb->G[i * nvs + j] * dp[j];
+                        a2 += tb->RT[size_t(q) * nvs + i] * e;
+                    }
+                    (*T)[size_t(id) * size_t(r) + size_t(q)] = a2;
+                }
+            }
+            v = vdc; vprev = vdc; vpp = vdc; luValid = false;
+            if (bad * 1000 > cells) return;                                      // the circuit does not solve on this grid: stay on Newton
+            tblD = T;
+        }
+        // i = i0 + G (p - p0) + R t,  p = PU s + Pu u + Pdc  ->  composite matrices acting on x = (s, u, 1)
+        const size_t N1 = size_t(n1), NS = size_t(ns);
+        std::vector<double> P(nvs * N1), Z(nvs * N1);
+        for (size_t i = 0; i < nvs; ++i) { for (size_t j = 0; j < NS; ++j) P[i * N1 + j] = PU[i * NS + j]; P[i * N1 + NS] = Pu[i]; P[i * N1 + NS + 1] = Pdc[i] - tb->p0[i]; }
+        for (size_t i = 0; i < nvs; ++i) for (size_t j = 0; j < N1; ++j) { double a2 = j == NS + 1 ? tb->i0[i] : 0.0; for (size_t l = 0; l < nvs; ++l) a2 += tb->G[i * nvs + l] * P[l * N1 + j]; Z[i * N1 + j] = a2; }
+        tblQ.assign(size_t(k) * N1, 0.0); tblA.assign(NS * N1, 0.0); tblAR.assign(NS * size_t(r), 0.0); tblY.assign(N1, 0.0); tblYR.assign(size_t(r), 0.0);
+        for (int a = 0; a < k; ++a) for (size_t j = 0; j < N1; ++j) {
+            double a2 = j == NS + 1 ? -tb->lo[size_t(a)] : 0.0; for (size_t l = 0; l < nvs; ++l) a2 += tb->W[size_t(a) * nvs + l] * P[l * N1 + j];
+            tblQ[size_t(a) * N1 + j] = a2 * (N - 1) / (tb->hi[size_t(a)] - tb->lo[size_t(a)]);
+        }
+        for (size_t i = 0; i < NS; ++i) {
+            for (size_t j = 0; j < N1; ++j) { double a2 = j < NS ? SU[i * NS + j] : j == NS ? Su[i] : Sdc[i]; for (size_t l = 0; l < nvs; ++l) a2 -= SN[i * nvs + l] * Z[l * N1 + j]; tblA[i * N1 + j] = a2; }
+            for (size_t q = 0; q < size_t(r); ++q) { double a2 = 0; for (size_t l = 0; l < nvs; ++l) a2 -= SN[i * nvs + l] * tb->R[l * size_t(r) + q]; tblAR[i * size_t(r) + q] = a2; }
+        }
+        for (size_t j = 0; j < N1; ++j) { double a2 = j < NS ? DU[j] : j == NS ? Du : Ddc; for (size_t l = 0; l < nvs; ++l) a2 -= DN[l] * Z[l * N1 + j]; tblY[j] = a2; }
+        for (size_t q = 0; q < size_t(r); ++q) { double a2 = 0; for (size_t l = 0; l < nvs; ++l) a2 -= DN[l] * tb->R[l * size_t(r) + q]; tblYR[q] = a2; }
+        tblN = N; tblK = k; tblR = r; tblN1 = n1; tblS.assign(N1, 0.0); tblS2.assign(N1, 0.0); tblClip = 0;
+        tblOn = true; tblInit();
+    }
+    double tblProcess(double u) noexcept {
+        const int N = tblN, k = tblK, r = tblR, n1 = tblN1;
+        double* x = tblS.data(); x[ns] = u;
+        int ix[3] = {0, 0, 0}; double w[3][4] = {};
+        for (int a = 0; a < k; ++a) {
+            double q = dot(&tblQ[size_t(a) * size_t(n1)], x, n1);
+            if (!(q > -1e9 && q < 1e9)) { ++fails; tblInit(); return 0.0; }       // NaN / runaway state: restart from DC, never index with it
+            const double qc = std::min(std::max(q, 0.0), double(N - 1)); if (qc != q) ++tblClip;
+            int z = std::min(std::max(int(qc), 1), N - 3); const double d = qc - z;
+            ix[a] = z - 1;
+            w[a][0] = -d * (d - 1) * (d - 2) / 6; w[a][1] = (d + 1) * (d - 1) * (d - 2) / 2; w[a][2] = -(d + 1) * d * (d - 2) / 2; w[a][3] = (d + 1) * d * (d - 1) / 6;
+        }
+        double t[8] = {}; const double* T = tblD->data();
+        if (k == 1) { for (int e = 0; e < 4; ++e) { const double* c1 = T + size_t(ix[0] + e) * size_t(r); for (int q = 0; q < r; ++q) t[q] += w[0][e] * c1[q]; } }
+        else if (k == 2) { for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double ww = w[0][d] * w[1][e]; const double* c1 = T + (size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(r); for (int q = 0; q < r; ++q) t[q] += ww * c1[q]; } }
+        else for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double w2 = w[0][d] * w[1][e]; for (int g = 0; g < 4; ++g) { const double ww = w2 * w[2][g]; const double* c1 = T + ((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(N) + size_t(ix[2] + g)) * size_t(r); for (int q = 0; q < r; ++q) t[q] += ww * c1[q]; } }
+        const double y = dot(tblY.data(), x, n1) + dot(tblYR.data(), t, r);
+        double* x2 = tblS2.data();
+        for (int i = 0; i < ns; ++i) x2[i] = dot(&tblA[size_t(i) * size_t(n1)], x, n1) + dot(&tblAR[size_t(i) * size_t(r)], t, r);
+        std::swap(tblS, tblS2); ++samples;
+        return y;
+    }
     int ncore = 0;
     int corePort[kMaxCore]{};
     double cLs[kMaxCore]{}, cL[kMaxCore]{}, cL0[kMaxCore]{}, g0c[kMaxCore]{}, i0c[kMaxCore]{}, Yc[kMaxCore]{}, xPrev[kMaxCore]{};
