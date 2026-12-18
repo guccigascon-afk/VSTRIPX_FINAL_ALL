@@ -1,8 +1,8 @@
-# HANDOFF — Gear Mod Kit 0.16.30 (chỉ dành cho bảo trì/phát triển bộ kit)
+# HANDOFF — Gear Mod Kit 0.16.31 (chỉ dành cho bảo trì/phát triển bộ kit)
 
 > Luật làm gear ở `kit/AGENTS.md`; đích, hiện trạng, plan ở `STATE.md`. File này chỉ nói cách bảo trì và phát hành kit. Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
 
-## 1a. Trạng thái 16/12 (kit 0.16.27; CHƯA xác nhận lại ở 0.16.30: chạy lại `check`/`selftest` trước khi phát hành, xem STATE §0) — thay cho mọi số cũ hơn ở dưới
+## 1a. Trạng thái 16/12 (kit 0.16.27; CHƯA xác nhận lại ở 0.16.31: chạy lại `check`/`selftest` trước khi phát hành, xem STATE §0) — thay cho mọi số cũ hơn ở dưới
 | Mục | Kết quả | Lệnh |
 |---|---|---|
 | selftest full / slim | rc 0 cả hai: full 252 PASS, slim 251 PASS, không bỏ mục nào; slim 360 file, 0 file nội bộ | `gmk.py selftest` |

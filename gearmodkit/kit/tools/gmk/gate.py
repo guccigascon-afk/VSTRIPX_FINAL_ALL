@@ -319,6 +319,12 @@ def release_verdict_bad(path, decisions_text):
         return []
     return [f'{bn} holds {len(hits)} failing verdict line(s) (e.g. {hits[0][:60]!r}); fix it or write `ACCEPT {bn} sha256={fsha}: <reason>` in the last block of DECISIONS.md']
 
+
+def _emit_cfgs(lines):
+    """0.16.30: every `// NAME: --set ... | M ..` config line of a `dk emit` header. It read only the first 60 lines, i.e. the first 4-5 configs of a product
+    with a switch matrix (AB528: 18 configs, 11 lines each), so the release re-emit built a 4-config header and always differed."""
+    return [f'{n}={s}' for n, s in re.findall(r'^//\s*(\w+):\s*--set\s+(.*?)\s*\|\s*M\s', '\n'.join(lines), re.M)]
+
 def _regen_generated(root, cfg, netp):
     """0.16.2: a DSP header written by `gmk dk emit` is re-emitted from the netlist and compared line by line (line 2 = relative
     paths, and the kit version in line 1, are ignored; the sha of models/map in line 2 are compared with the files on disk).
@@ -343,7 +349,7 @@ def _regen_generated(root, cfg, netp):
             errs.append(f'{rel}: models/map named in the header are missing ({lib_p}, {map_p})'); continue
         if sha(os.path.join(root, lib_p), 8) != lib_s: errs.append(f'{rel}: STALE models {lib_p} changed since emit ({lib_s}->{sha(os.path.join(root, lib_p), 8)})')
         circ = {k: v for k, v in re.findall(r'\|\s*(rs|load|gnd)\s+([^|]+?)\s*(?=\||$)', lines[2] if len(lines) > 2 else '')}
-        cfgs = [f'{n}={s}' for n, s in re.findall(r'^//\s*(\w+):\s*--set\s+(.*?)\s*\|\s*M\s', '\n'.join(lines[:60]), re.M)]
+        cfgs = _emit_cfgs(lines)
         if not cfgs: errs.append(f'{rel}: no `// NAME: --set ...` config line in the header'); continue
         stem = os.path.basename(rel)
         name = stem[:-5] if stem.endswith('_dk.h') else stem[:-2]

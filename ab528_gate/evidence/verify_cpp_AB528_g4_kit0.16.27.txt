@@ -1,0 +1,9 @@
+gear_dk.h: 1 configs, pot groups ['P1'] -> /tmp/vc27
+# cmd: python3 -I ../kit27/kit/tools/gmk.py dk verify-cpp netlist/AB528_R1.net --board MAIN --models spice/models.lib --map sync_map.tsv --set RLY1a=HI,RLY1b=HI,RLY2a=HI,RLY2b=HI,RLY3a=HI,RLY3b=HI,SW4a=HI,SW4b=HI,P1=1,SW3A456=HI,SW3B1234=HI --in IN_HOT,IN_COLD --out OUT_HOT,OUT_COLD --load OUT_HOT,OUT_COLD=10k --rs 150 --os 8 --oracle-spice --level -50 --vfs-out 30 --outdir /tmp/vc27
+# netlist netlist/AB528_R1.net sha256 0359b6fa
+# mode: monolithic
+# dsp stamp: none (no dsp_src: in Gate)
+check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+MAIN        : null -160.69 dB (PASS <= -120 dB) | dc 6.0e-09 V (PASS <= 1e-4) | CPU   598.8 ns/spl (22.99% @ 384k,   4.3x RT) | nl=15 state=25 newton=1.00/3 | alias@15k  -86.3 dBc (re max(15k, 1k out))
+oracle ngspice: gain +39.841 vs +39.846 dB (diff 0.0047 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -300.0 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)

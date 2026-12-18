@@ -1,0 +1,54 @@
+{
+  "status": "PASS",
+  "scope": "Native implementation infrastructure; not sound, hardware fidelity or release acceptance.",
+  "checks": [
+    {
+      "name": "guard negative control: new",
+      "status": "PASS",
+      "returncode": 1,
+      "output": "alloc=2 free=0\n"
+    },
+    {
+      "name": "guard negative control: reset",
+      "status": "PASS",
+      "returncode": 1,
+      "output": "alloc=0 free=2\n"
+    },
+    {
+      "name": "guard negative control: malloc",
+      "status": "PASS",
+      "returncode": 1,
+      "output": "alloc=1 free=0\n"
+    },
+    {
+      "name": "core RT/reset/finite/silence/bypass-PDC, five rates",
+      "status": "PASS",
+      "returncode": 0,
+      "output": "rate=44100 latency=69 accumulated_failures=0\nrate=48000 latency=69 accumulated_failures=0\nrate=88200 latency=69 accumulated_failures=0\nrate=96000 latency=69 accumulated_failures=0\nrate=192000 latency=69 accumulated_failures=0\nalloc=0 free=0 failures=0\n"
+    },
+    {
+      "name": "model/runtime contracts",
+      "status": "PASS",
+      "output": "rate=44100 cumulative failures=0\nrate=48000 cumulative failures=0\nrate=96000 cumulative failures=0\nrate=192000 cumulative failures=0\nPASS model law/ballistics/link, partition, external SC, bypass state, invalid inputs\n"
+    }
+  ],
+  "limitations": [
+    "JUCE callback, Windows/MSVC and DAW not verified by this check",
+    "Locks/I/O not instrumented; no alias test",
+    "Silence/reset and exact delayed bypass are base contracts; document justified device-specific changes"
+  ],
+  "source_sha256": {
+    "source/Block.h": "1c692e744bcd13e1c7c78ddcd7b62ec974b9374a534587c906dfd6b7e13330d4",
+    "source/CompModel.h": "da1a9e752362433b98262aa857232752e399740df036e2c68db2e6e764d59d80",
+    "source/CompRuntime.h": "25de15509e474281f360b3926cf2d75d1e79e1d8a6510a88fb2a339f6dc8a1ae",
+    "source/DspCore.h": "4c7de9168ad559f8281dcf19e2d7428f78f038939443b72c71448c4e70240e5b",
+    "source/Params.h": "7134537b202cb1b3f2c1074e75f5cb6d6ed513779fd40ff87c5f55aacf31bc9c",
+    "source/PluginProcessor.cpp": "89225973f1910315a51630f42f90e98d147f3c0b8a49ac4b0c8a83ba79e507b3",
+    "source/PluginProcessor.h": "f369524445b5ce97f9d073e891071a2f729e4bf2561e735a017a9d1a619459b8",
+    "source/Transport.h": "efdfe119a1a76942eb342e6dcc194174193b06e375028d7808ce9146ca134510",
+    "source/ab528_dk.h": "7d750b8ab8e33d477e4c5e9ca64c14c791cef6349e43f74629ba874d0f21ab29",
+    "source/gmk_dk_runtime.h": "50d69647353e3ae0efcf38fedb1d0c59daf962ba8d7ef7811bd54fca1b738bb6",
+    "source/gmk_dk_runtime.h.bak-9d04784f": "9d04784f6b1ab671a0953f20c4443bca18f9803c597416b7136df7a65602382f"
+  },
+  "C_heap_instrumentation": "linker-wrapped"
+}

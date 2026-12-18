@@ -1,0 +1,17 @@
+# sources/search_log.tsv — one row per source class searched (gmk sources plan|log|grep|fetch|attach|audit fill it; do not hand-write sha)
+# id	class	target	act	date	evidence	sha256	result	note
+S001	datasheet	https://utmindustry.com/utm2545/	OPENED	2026-12-17	sources/ev/S001.txt	c4a7c1289405d660f374c4bd878ae8e7a269b4352b836bb26e0ce754d48f315b	FOUND	tool=kit-fetch img_content=17
+S002	datasheet	https://utmindustry.com/utm3523/	OPENED	2026-12-17	sources/ev/S002.txt	eeeb0bb25c3133df72cca4fdbe78146344072fbc736d0f2ae9a6b46bd28d26f9	FOUND	tool=kit-fetch img_content=15
+S003	datasheet	https://uk.rs-online.com/web/p/zener-diodes/5443597P	BLOCKED	2026-12-17	sources/ev/S003.txt	6f5604d342c395dab2c02f7ad76870f6af0b0273b0e2c4a269457f7495622be8	-	tool=kit-fetch
+S004	datasheet	https://uk.rs-online.com/web/p/zener-diodes/1364788	BLOCKED	2026-12-17	sources/ev/S004.txt	522c22cc2d37cc8ee4bc37c8f06bb857140db2e19a487a36dd7e73f6dd915914	-	tool=kit-fetch
+S005	datasheet	https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	OPENED	2026-12-17	sources/ev/S005.txt	eb508b7c6c2c46951ce42a861cbadf4519e544f48c7cfe2cd22f8805a17caf06	FOUND	tool=kit-fetch img_content=12
+S006	repo	grep:R1|BJT|T1|T2|UTM2545|DCR|UTM3523|Q1|Q6|D4|LD1|D5	OPENED	2026-12-17	sources/ev/S006.txt	dea9c9716a1f73930e3d5e6938f1239f77fda7d010a961d1891676cbe0964b78	FOUND	tool=kit-grep plan=P26AD kw=R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGHE,G4,Z1200,RS150,P1,P2,T519
+S007	web	https://modulargrid.net/a/modules/view/40354	OPENED	2026-12-17	sources/ev/S007.txt	f500e833e088df7b646d2cbf9b937d358a473d2ce1a30d30bc3c045eee03f71d	FOUND	tool=kit-fetch img_content=3
+S011	designer-forum	https://groupdiy.com/threads/sound-skulptor-pres-compressors-tape-simulator-professionnal-audio-kits.33492/page-19	BLOCKED	2026-12-17	sources/ev/S011.txt	5ddd1d56d96ec28e037b01ddfb0e1abe030309035cbc895ee730f8838730c0f6	-	tool=kit-fetch
+S012	designer-forum	https://www.diyaudio.com/community/threads/sound-skulptor-ab528.378514/	BLOCKED	2026-12-17	sources/ev/S012.txt	613e418c21b6bc9fe256512d6fe3776701efba12996aacdf64ed7dbc4c8919d1	-	tool=kit-fetch
+S013	patent	https://patents.google.com/?q=%22AB528%22+microphone+preamplifier+transformer	BLOCKED	2026-12-17	sources/ev/S013.txt	4778db015d76f8cca96c1a53dea111974c2455b887a8a9224a1213289cbe5502	-	tool=kit-fetch
+S014	patent	https://www.freepatentsonline.com/result.html?query_txt=microphone+preamplifier+transformer+class+A	BLOCKED	2026-12-17	sources/ev/S014.txt	6287ae458d0226b40ee6d84b7e91e521080fc9b43fa203f5ea2b5d4978f3737b	-	tool=kit-fetch
+S015	bench	https://www.audiosciencereview.com/forum/index.php?search/&q=AB528	BLOCKED	2026-12-17	sources/ev/S015.txt	2aeb0faa55e2a60e3249002b6ef839b798031b017d8eecc6ef273f59710b1def	-	tool=kit-fetch
+S016	bench	https://www.gearspace.com/board/search.php?q=AB528	BLOCKED	2026-12-17	sources/ev/S016.txt	3b51961e28b5e70e0f5ea5916cbd69807f7fc0caa5a13b8e20c175ba0075785f	-	tool=kit-fetch
+S017	build-thread	https://www.soundskulptor.com/en/forum/	BLOCKED	2026-12-17	sources/ev/S017.txt	3109b1e669af40220453e76fb6659125fdbff1e87bd316d4c667b1b5de216dc5	-	tool=kit-fetch
+S018	build-thread	https://www.gearspace.com/board/showthread.php?t=AB528	BLOCKED	2026-12-17	sources/ev/S018.txt	f805f7328326bc9257c99f669196a1f0190c025bb746a9cff3f7d4c66d34f242	-	tool=kit-fetch

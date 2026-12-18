@@ -1,0 +1,109 @@
+$ grep -rniE 'R1|BJT|T1|T2|UTM2545|DCR|UTM3523|Q1|Q6|D4|LD1|D5' docs sources DECISIONS.md sync_map.tsv tests
+sources/BOM_ab528_r1.csv:5:MAIN,fitted,R18,R18,100R,1,"Resistor 1%, 1/4W",BRN-BLK-BLK-BLK-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:7:MAIN,fitted,R12,R12,150R,1,"Resistor 1%, 1/4W",BRN-GRN-BLK-BRN-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:8:MAIN,fitted,R13,R13,220R,1,"Resistor 1%, 1/4W",RED-RED-BLK-BRN-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:10:MAIN,fitted,R11,R11,330R,1,"Resistor 1%, 1/4W",ORG-ORG-BLK-BLK-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:12:MAIN,fitted,R10,R10,1k0,1,"Resistor 1%, 1/4W",BRN-BLK-BLK-BRN-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:13:MAIN,fitted,R4 R8 R14,"R4, R8, R14",1k2,3,"Resistor 1%, 1/4W",BRN-RED-BLK-BRN-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:15:MAIN,fitted,R17 R20,"R17, R20",2k2,2,"Resistor 1%, 1/4W",RED-RED-BLK-BRN-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:17:MAIN,fitted,R9 R19 R39,"R9, R19, R39",3k3,3,"Resistor 1%, 1/4W",ORG-ORG-BLK-BRN-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:19:MAIN,fitted,R1 R2,"R1, R2",6K8,2,"Resistor 1 permille, 1/4W (printed '6K8 - 1‰')",BLU-GRY-BLK-BRN-VIO,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:24:MAIN,fitted,R16,R16,330K,1,"Resistor 1%, 1/4W",ORG-ORG-BLK-ORG-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:25:MAIN,fitted,R15 R40,"R15, R40",1M0,2,"Resistor 1%, 1/4W",BRN-BLK-BLK-YEL-BRN,ab528-partslist-01.pdf p.1,
+sources/BOM_ab528_r1.csv:44:MAIN,fitted,D5 D8 D9 D10 D11 D12 D13,"D5, D8, D9, D10, D11, D12, D13",1N914,7,Small signal diode,1N914,ab528-partslist-01.pdf p.2,
+sources/BOM_ab528_r1.csv:45:MAIN,fitted,D4,D4,Z5V1,1,Zener diode 0W5,C5V1,ab528-partslist-01.pdf p.2,
+sources/BOM_ab528_r1.csv:46:MAIN,fitted,LD1,LD1,Red,1,3mm LED,,ab528-partslist-01.pdf p.2,
+sources/BOM_ab528_r1.csv:48:MAIN,fitted,Q1 Q3,"Q1, Q3",BC560C,2,PNP small signal transistor,560C,ab528-partslist-01.pdf p.2,
+sources/BOM_ab528_r1.csv:51:MAIN,fitted,Q6,Q6,2N6488,1,NPN power transistor,2N6488,ab528-partslist-01.pdf p.2,
+sources/BOM_ab528_r1.csv:57:MAIN,fitted,T1,T1,UTM2545,1,Mic input transformer (partslist ref T2; schematic ref T1),,ab528-partslist-01.pdf p.2,
+sources/BOM_ab528_r1.csv:58:MAIN,fitted,T2,T2,UTM3523,1,Line output transformer 1:2 (partslist ref T3; schematic ref T2),,ab528-partslist-01.pdf p.2,
+sources/ab528_wire_groups.txt:4:# T2 = ONE primary coil RED-YEL + TWO secondary coils (schematic p2; board photo sources/ev/S005_img4.jpg shows 6 leads RED YEL BLU ORG BLK GRN);
+sources/ab528_wire_groups.txt:5:# relay pin function (NC/COM/NO) read from symbol geometry; J1 pin numbers: IN+ B10, IN- B8, CH T1/B1 from sheet 1, others from layout/assembly guide.
+sources/ab528_wire_groups.txt:8:J1.10 R1.1 C2.1 RLY1a.HI
+sources/ab528_wire_groups.txt:10:R1.2 R2.2 C1.+ R3.1
+sources/ab528_wire_groups.txt:13:# --- relays RLY1..3 / impedance network / T1
+sources/ab528_wire_groups.txt:16:R5.2 RLY2a.C RLY3b.LO T1.P1_TOP
+sources/ab528_wire_groups.txt:19:R7.2 RLY2b.C RLY3a.LO T1.P2_BOTTOM
+sources/ab528_wire_groups.txt:20:RLY3a.C T1.P1_BOTTOM
+sources/ab528_wire_groups.txt:21:RLY3b.C T1.P2_TOP
+sources/ab528_wire_groups.txt:23:T1.S1_BOTTOM T1.S2_TOP
+sources/ab528_wire_groups.txt:24:T1.S1_TOP C5.1 TP1.1 R9.1 SW3A456.HI
+sources/ab528_wire_groups.txt:26:R9.2 R10.1 SW3A3.HI
+sources/ab528_wire_groups.txt:27:R10.2 R11.1 SW3A2.HI
+sources/ab528_wire_groups.txt:28:R11.2 R12.1 SW3A1.HI
+sources/ab528_wire_groups.txt:30:# --- Q1/Q2 gain stage
+sources/ab528_wire_groups.txt:31:C6.2 R15.2 R16.1 Q1.B C7.1 C8.1
+sources/ab528_wire_groups.txt:32:Q1.E C7.2 R19.2 C10.+
+sources/ab528_wire_groups.txt:33:Q1.C C8.2 R17.1 Q2.B C11.2
+sources/ab528_wire_groups.txt:34:Q2.C R19.1 R20.2 C11.1 C12.+
+sources/ab528_wire_groups.txt:35:R15.1 R20.1 R21.2 C9.+
+sources/ab528_wire_groups.txt:36:C10.- R18.1
+sources/ab528_wire_groups.txt:37:R18.2 R13.2 SW3B6.HI
+sources/ab528_wire_groups.txt:38:R13.1 R14.2 SW3B5.HI
+sources/ab528_wire_groups.txt:39:R14.1 SW3B1234.HI
+sources/ab528_wire_groups.txt:42:# --- Q3..Q6 output stage
+sources/ab528_wire_groups.txt:45:R23.2 C14.2 C16.2 Q5.C Q6.C C18.-
+sources/ab528_wire_groups.txt:49:Q4.E D4.A R25.1
+sources/ab528_wire_groups.txt:50:R25.2 R26.2 R30.2 C17.- LD1.K
+sources/ab528_wire_groups.txt:51:Q6.B R27.2 D5.A
+sources/ab528_wire_groups.txt:52:Q6.E R26.1
+sources/ab528_wire_groups.txt:53:D5.K LD1.A
+sources/ab528_wire_groups.txt:54:# --- VU2 / polarity switch / T2 / output
+sources/ab528_wire_groups.txt:57:SW4a.C T2.P1_TOP
+sources/ab528_wire_groups.txt:58:SW4b.C T2.P1_BOTTOM
+sources/ab528_wire_groups.txt:59:T2.S1_TOP R32.1 J1.2
+sources/ab528_wire_groups.txt:60:T2.S1_BOTTOM T2.S2_TOP
+sources/ab528_wire_groups.txt:61:T2.S2_BOTTOM R32.2 J1.4
+sources/ab528_wire_groups.txt:68:J1.5 J1.13 C1.- R3.2 T1.S2_BOTTOM C5.2 R12.2 SW3B6.C SW3B5.C SW3B1234.C R16.2 R17.2 Q2.E C9.- P1.LO Q3.E D4.K C15.- C17.+ R29.2 SW4a.HI SW4b.LO D6.A D7.K C19.- C20.+
+sources/manifest.tsv:3:ab528_sch_p1	file	sources/ab528-schematic-01.pdf	2026-12-17	32f88521052019a32fb517605d3b515a4d9980e2524428fb95754e698538f496	1	SoundSkulptor AB528 schematic Rev 1.4 sheet 1/3: input stage T1, relays, 
+sources/manifest.tsv:4:ab528_sch_p2	file	sources/ab528-schematic-01.pdf	2026-12-17	32f88521052019a32fb517605d3b515a4d9980e2524428fb95754e698538f496	2	AB528 schematic Rev 1.4 sheet 2/3: Q3-Q6 output, T2, SW4, power J1
+sources/manifest.tsv:7:ab528_parts_p2	file	sources/ab528-partslist-01.pdf	2026-12-17	f7b45f418f94ff260cc0b3530b30b496e79ec531e0fce6beb7461009968e5e85	2	AB528 parts list rev 1.4 p2: semis, T2 UTM2545 mic in, T3 UTM3523 line 
+sources/manifest.tsv:9:ab528_assembly_p5	file	sources/ab528-assembly-guide-01.pdf	2026-12-17	7533824fec2fb7f5509b6477b3a5c18c10a2c704dd85fa835fb0748d254af8ce	5	AB528 assembly guide rev 1.1 p5: T1 front/back PCB, T2 output x
+sources/manifest.tsv:10:utm2545_page	file	sources/ev/S001.txt	2026-12-17	c4a7c1289405d660f374c4bd878ae8e7a269b4352b836bb26e0ce754d48f315b	1	UTMindustry UTM2545 page capture 2026-12-17: ratio (1+1):(2+2), Lp 4.5H+4.5H, Ls 36H
+sources/manifest.tsv:11:utm3523_page	file	sources/ev/S002.txt	2026-12-17	eeeb0bb25c3133df72cca4fdbe78146344072fbc736d0f2ae9a6b46bd28d26f9	1	UTMindustry UTM3523 page capture 2026-12-17: ratio 1:1/1:2/1:3, L 2.5H+2.5H pri/sec 
+sources/search_log.tsv:3:S001	datasheet	https://utmindustry.com/utm2545/	OPENED	2026-12-17	sources/ev/S001.txt	c4a7c1289405d660f374c4bd878ae8e7a269b4352b836bb26e0ce754d48f315b	FOUND	tool=kit-fetch img_content=17
+sources/search_log.tsv:4:S002	datasheet	https://utmindustry.com/utm3523/	OPENED	2026-12-17	sources/ev/S002.txt	eeeb0bb25c3133df72cca4fdbe78146344072fbc736d0f2ae9a6b46bd28d26f9	FOUND	tool=kit-fetch img_content=15
+sources/search_plan.tsv:2:P26AD	repo	grep	R1|BJT|T1|T2|UTM2545|DCR|UTM3523|Q1|Q6|D4|LD1|D5	-	all gaps	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGHE,G4,Z1200,RS150,P1,P2,T519,XFMR,THD,BC557C,B
+sources/search_plan.tsv:3:PCE11	project	project	SoundSkulptor AB528 R1 BJT T1 T2 UTM2545 DCR UTM3523 Q1	Claude Project knowledge (project_search)	all gaps	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C
+sources/search_plan.tsv:4:PC252	designer-forum	search	site:groupdiy.com "SoundSkulptor AB528" R1 BJT T1 T2 UTM2545 DCR UTM3523 Q1	groupdiy.com	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGHE,
+sources/search_plan.tsv:5:P450B	designer-forum	search	site:diyaudio.com "SoundSkulptor AB528" R1 BJT T1 T2 UTM2545 DCR UTM3523 Q1	diyaudio.com	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGHE,
+sources/search_plan.tsv:6:PF41E	designer-forum	search	site:gearspace.com "SoundSkulptor AB528" R1 BJT T1 T2 UTM2545 DCR UTM3523 Q1	gearspace.com	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGH
+sources/search_plan.tsv:7:P886F	build-thread	search	site:groupdiy.com "SoundSkulptor AB528" build OR clone OR DIY OR schematic	groupdiy.com	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGHE,G4,
+sources/search_plan.tsv:8:P6943	build-thread	search	site:diyaudio.com "SoundSkulptor AB528" build OR clone OR DIY OR schematic	diyaudio.com	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGHE,G4,
+sources/search_plan.tsv:9:PEAD1	build-thread	search	site:gearspace.com "SoundSkulptor AB528" build OR clone OR DIY OR schematic	gearspace.com	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGHE,G
+sources/search_plan.tsv:10:PA368	bench	search	"SoundSkulptor AB528" measurement OR "test point" OR DCR OR bench R1 BJT T1 T2 UTM2545 DCR UTM3523 Q1	audiosciencereview.com	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560
+sources/search_plan.tsv:11:PA368	bench	search	"SoundSkulptor AB528" measurement OR "test point" OR DCR OR bench R1 BJT T1 T2 UTM2545 DCR UTM3523 Q1	groupdiy.com	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1
+sources/search_plan.tsv:12:P0E23	patent	search	"SoundSkulptor AB528" patent R1 BJT T1 T2	patents.google.com	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGHE,G4,Z1200,RS150,P1,P2,T519,XFMR,THD,B
+sources/search_plan.tsv:13:P4E53	datasheet	search	UTM2545 datasheet	manufacturer site / alldatasheet.com / octopart.com	UTM2545	UTM2545	-	TODO
+sources/search_plan.tsv:14:PBD6B	datasheet	search	UTM3523 datasheet	manufacturer site / alldatasheet.com / octopart.com	UTM3523	UTM3523	-	TODO
+sources/search_plan.tsv:19:P42B7	web	search	"SoundSkulptor AB528" R1 BJT T1 T2 UTM2545 DCR UTM3523 Q1 schematic manual service manual	web	-	R1,BJT,T1,T2,UTM2545,DCR,UTM3523,Q1,Q6,D4,LD1,D5,BC560C,LED,Z5V1,BC550C,C18,NGHE,G4,Z12
+DECISIONS.md:25:- Sound brief: (1) preamp mic class A có biến áp vào + ra, thiết kế cuối thập niên 60 (trang hãng); nấc gain +10…+60 dB, 300 Ω thêm +6 dB, 6 kΩ = pad cho line; (2) màu chính nằm ở T1 UTM2545 và T2 UTM
+DECISIONS.md:29:- Mốc mức của donor: hãng: max out +27,6 dBu @1 kHz; EIN −127 dBu (Zin 0, 20–30 kHz); idle V+ 85 mA / V− −82 mA; Z-in 300/1200/6k; max gain +60 dB (+66 dB @300 Ω). Điểm DC JPK A..M (xem `targets.tsv` 
+DECISIONS.md:33:- Trong netlist: toàn bộ đường tín hiệu mic: J1 (500-series) → RF/phantom → RLY1/2/3 + R5/R6/R7 + T1 → SW3 + Q1/Q2 → P1 → Q3–Q6 → C18 → SW4 → T2 → OUT; nguồn ±16 V → V+/V−.
+DECISIONS.md:34:- Ngoài netlist (không nằm trên đường mic): board DI (U2 OPA2134, J3, đường DI qua RLY1 pin 4/7 = `-`), board meter/LED (U1 TL074, LD2, BP+/BP−/VU1 tap), cuộn relay + D1–D3 + R4 + R8 + SW2 (mô hình bằ
+DECISIONS.md:35:- Ánh xạ tên: partslist đặt T2 = UTM2545 (vào), T3 = UTM3523 (ra); schematic + assembly guide dùng T1 = vào, T2 = ra. Netlist theo schematic; khớp theo chức năng.
+DECISIONS.md:42:| T1 UTM2545 (vào, 1200 Ω nối tiếp / 300 Ω song song) | méo LF theo mức + rò HF theo nguồn/Z mode | THD @20–50 Hz tới +13 dBu; FR 5 Hz–27 kHz | Lm, lõi (B-H, bão hòa), K rò | S001: Lp 4,5 H+4,5 H, Ls 
+DECISIONS.md:43:| T2 UTM3523 (ra 1:2) | LF dày khi đẩy mức; cộng hưởng với C18 ở ~3–5 Hz | THD @20–50 Hz tới +27 dBu; FR 5 Hz | Lm, lõi, Rdc, tải | S002: L 2,5 H+2,5 H, DCR 20+20, Max Level +30 dBu @50 Hz, EI47 Z11. 
+DECISIONS.md:44:| Q5/Q6 (class A ra) | cắt bất đối xứng ở trần, H2 | mức clip, H2 gần clip | đường cong 2N6491/2N6488 | hãng: +27,6 dBu @1 kHz; JPK J/K (sink ~40 mA). Không có datasheet PNP 2N6491 đã trích |
+DECISIONS.md:45:| Q1/Q2 (cặp feedback, gain 3–34 lần) | sạch ở mức thường, méo khi đẩy G6 | THD @+40 và +60 dB | hFE/Early BC560C/BC550C | hãng: THD <0,015 % @+40 dB, <0,07 % @+60 dB (chỉ là cận trên; không nêu mức v
+DECISIONS.md:51:| Toàn bộ đường mic | schematic đầy đủ + partslist (donor = đích) | có (netlist R1 khóa, bom-diff + wire-diff PASS) | `spice ac/op/thd`, `dk fr` (đường BJT) | G-T1, G-T2, G-BJT |
+DECISIONS.md:52:| T1 UTM2545 | datasheet hãng biến áp (Lp, DCR, ratio) | thiếu rò, lõi, Ls mâu thuẫn | `T1_K` (mặc định 0,99999), `T1_LM` | G-T1 |
+DECISIONS.md:53:| T2 UTM3523 | datasheet hãng biến áp | thiếu lõi; Lm thấp ở mức nhỏ; topo 1 sơ cấp + 2 thứ cấp suy từ schematic + ảnh board | `T2_LM`, `T2_DCR_P/_S` | G-T2 |
+DECISIONS.md:54:| Q1–Q6, D4, LD1, D5 | tên part trong partslist | thiếu card hãng: BC560C/2N6491/LED/Z5V1 PROXY; BC550C/2N6488/1N914 UNVERIFIED | `spice thd` đổi card | G-BJT |
+DECISIONS.md:56:Đã tìm: `sources/search_log.tsv` S001 UTM2545 (FOUND), S002 UTM3523 (FOUND), S005 trang hãng AB528 (FOUND); S003/S004 RS-online BZX79-C5V1 (BLOCKED 403, KHÔNG gắn được: cần mở bằng trình duyệt — chưa 
+DECISIONS.md:63:| G-T2 Lm/topo T2 (cộng hưởng C18 × Lm) | NGHE RA: `spice ac` G4 Z1200 Rs150 tải 10k: +3,29 dB @5 Hz (P1‖P2 cũ), +2,64 dB (1 sơ cấp); `T2_LM` 2,5→5: +1,07 dB @5 Hz, →10: +0,09 dB (hai số này đo trên n
+DECISIONS.md:64:| G-T1 rò (`T1_K`) và Ls UTM2545 | NGHE RA: `spice ac` `T1_K` 0,99999→−0,57 dB @27 kHz; 0,9999→−0,41; 0,999→−7,57; 0,99→−25,3. Spec FR ≥ −1 dB @27 kHz ⇒ K ≳ 0,9998 (chỉ là cận, không đo) | 1: datashee
+DECISIONS.md:65:| G-T1/T2 lõi (bão hòa LF) | KHÔNG ĐO ĐƯỢC trong `spice` (XFMR tuyến tính; THD@20 Hz ngang −75 dBc mọi mức = sàn số, không phải méo lõi). `dk --core on` cần B-H/`*_SAT` fit | 1: datasheet chỉ có "Max 
+DECISIONS.md:66:| G-BJT BC560C (PROXY BC557C) / BC550C / 2N6491 (PROXY 2N6488) | BỎ QUA: swap `spice thd`+op, G4, 1 kHz: BC560C→BC557B: Δgain 0,002 dB, Δ H2 +0,13 dB, ΔVq1b +0,056 V; 2N6491 BF 234→120: Δ H2 −0,25 dB;
+DECISIONS.md:67:| G-LED/Z5V1 (LD1 LEDR, D4 Z5V1) | op-compare H (Q4_EMIT) ±0,1 V; thẻ Z5V1 đổi 2026-12-17 (RS 35→25, NBV 1,5→3) vì `dk op` FAIL not converged ở thẻ cũ (ngspice cùng 6 chữ số) | 1: BZX79-C5V1 max Zzt 6
+DECISIONS.md:70:| G-Gain nấc danh định vs mô hình | hãng: "+10…+60 dB"; mô hình G1..G6 Z1200 Rs=0 không tải: 11,0 / 21,1 / 30,9 / 41,1 / 52,1 / 61,5; G6 Z300: 67,6; Rs=150 tải 10k: G4 39,95, G6 60,41 (Z1200), 64,05 (
+DECISIONS.md:72:| G-DC JPK | `op-compare` tol 0,1 V: 11/13 PASS; FAIL: D (Q2_COLL) 5,6055 vs 5,5 (lệch 0,1055); J (Q6_BASE) −12,755 vs −12,9 (lệch 0,145). Ảnh JPK độ phân giải 0,1 V, gốc đo không ghi (giả định 0 V). 
+DECISIONS.md:73:| G-schematic đọc từ ảnh | nối dây đã đối chiếu độc lập lần 2 (`wire-diff` PASS: 54 nhóm, 208 chân) nhưng J1 chân 1/2/4/5/11/12/13/14 lấy từ layout/assembly, chỉ IN+ B10, IN− B8, CH T1/B1 thấy trên sc
+DECISIONS.md:74:| G-T2 topo | schematic vẽ 1 cuộn sơ cấp RED–YEL + 2 cuộn thứ cấp; ảnh board S005_img4 thấy 6 dây RED YEL BLU ORG BLK GRN; datasheet ghi "2,5 H+2,5 H" cho sơ cấp. Netlist đã sửa trước khi khóa: bỏ P2 
+sync_map.tsv:4:T1_LM	-	UTM2545 page capture sources/ev/S001.txt: Primary Inductance 4.5H+4.5H @100Hz (each primary winding; secondary windings get 4x = 18 H by turns, datasheet says 36H+36H: inconsistent, see Gap)	h
+sync_map.tsv:5:T1_DCR_P	-	UTM2545 sources/ev/S001.txt: total DCR PRI 58 ohm -> 29 per winding (split derived)	hãng	29
+sync_map.tsv:6:T1_DCR_S	-	UTM2545 sources/ev/S001.txt: total DCR SEC 140 ohm -> 70 per winding (split derived)	hãng	70
+sync_map.tsv:7:T2_LM	-	UTM3523 sources/ev/S002.txt: Primary Inductance 2.5H+2.5H @100Hz, low-level L at 100 Hz; netlist T2 = ONE primary winding (schematic p2 + board photo S005_img4: 6 leads) so 2.5 H per winding (
+sync_map.tsv:8:T2_DCR_P	-	UTM3523 sources/ev/S002.txt: DCR PRI 20 ohm +20 ohm; netlist uses one primary winding = 20 ohm	hãng	20
+sync_map.tsv:9:T2_DCR_S	-	UTM3523 sources/ev/S002.txt: DCR SEC 20 ohm +20 ohm; B2-B4 ~38 ohm measured by SoundSkulptor staff (two secondaries in series, kit refs FACTS SS052, not in manifest) is consistent	hãng	20
+[107 match(es) in 7 file(s)]

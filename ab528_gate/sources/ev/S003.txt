@@ -1,0 +1,6 @@
+# source: https://uk.rs-online.com/web/p/zener-diodes/5443597P
+# class: datasheet  fetched: 2026-12-17  plan: -
+# capture: tool=kit-fetch status=BLOCKED attempts=direct:403:0B browser-ua:403:0B wayback:0:0B body_sha=1d3ebfdb30e93be115a63796e3a9f486d42b3516b259db26d55d7df2e0357a7f
+# ---
+URL https://uk.rs-online.com/web/p/zener-diodes/5443597P
+all attempts failed: direct:403:0B browser-ua:403:0B wayback:0:0B

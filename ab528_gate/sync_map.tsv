@@ -1,0 +1,9 @@
+# NAME	expr (biểu thức ref, hoặc - = không thuộc netlist)	nguồn	trạng thái (hãng / số đo / PROXY / PLACEHOLDER / UNVERIFIED)	value (chỉ fixture, số; gmk.py spice đọc)
+V+	-	rack +16 V (500-series) minus R33 1R x idle 85 mA (mfr spec, sources: SPECS Iddle supply current V+ 85mA); derived not measured	UNVERIFIED	15.9
+V-	-	rack -16 V minus R34 1R x idle 82 mA (mfr spec); derived not measured	UNVERIFIED	-15.9
+T1_LM	-	UTM2545 page capture sources/ev/S001.txt: Primary Inductance 4.5H+4.5H @100Hz (each primary winding; secondary windings get 4x = 18 H by turns, datasheet says 36H+36H: inconsistent, see Gap)	hãng	4.5
+T1_DCR_P	-	UTM2545 sources/ev/S001.txt: total DCR PRI 58 ohm -> 29 per winding (split derived)	hãng	29
+T1_DCR_S	-	UTM2545 sources/ev/S001.txt: total DCR SEC 140 ohm -> 70 per winding (split derived)	hãng	70
+T2_LM	-	UTM3523 sources/ev/S002.txt: Primary Inductance 2.5H+2.5H @100Hz, low-level L at 100 Hz; netlist T2 = ONE primary winding (schematic p2 + board photo S005_img4: 6 leads) so 2.5 H per winding (secondaries 2.5 H each by 1:1 per winding)	hãng	2.5
+T2_DCR_P	-	UTM3523 sources/ev/S002.txt: DCR PRI 20 ohm +20 ohm; netlist uses one primary winding = 20 ohm	hãng	20
+T2_DCR_S	-	UTM3523 sources/ev/S002.txt: DCR SEC 20 ohm +20 ohm; B2-B4 ~38 ohm measured by SoundSkulptor staff (two secondaries in series, kit refs FACTS SS052, not in manifest) is consistent	hãng	20

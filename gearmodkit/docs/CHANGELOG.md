@@ -2,6 +2,10 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.31 (18/12, pot mặc định của sản phẩm bridge đúng với config đã calibrate)
+- `dk bridge`: `bridge_controls` đọc pot mặc định bằng regex chỉ biết `{pot0}};`; config có GMIN-shift (gear ghép trực tiếp, vd AB528) kết thúc `{pot0}, {}, 0.0, gshift};` nên mọi núm lặng lẽ mặc định 0,5 bất kể `--set P1=1` (AB528: lệch -6 dB ngay khi mở). Sửa regex. Test: `test_bridge_pot_default.py` (FAIL 2/3 trước, PASS 3/3 sau).
+- `check --release` (re-emit của header `dk emit`, `gate.py`): chỉ đọc 60 dòng đầu của header nên chỉ thấy 4-5 config đầu; sản phẩm 18 config (AB528, 11 dòng/config) re-emit ra header 4 config và luôn báo "differs from a fresh dk emit". Sửa: `_emit_cfgs` đọc cả header. Test: `test_emit_cfg_scan.py`. Tái hiện trên AB528: `check --release` FAIL "differs ... line 65" trước, hết dòng đó sau.
+
 ## 0.16.30 (18/12, kiểm toán 0.16.29: stereo dùng chung bảng)
 - `dk bridge`: kênh phải đọc bảng cổng của kênh trái (`tblShare`, trước đó không ai đặt: dựng bảng hai lần, `prepare` ~1,3 s/kênh và 2 × 6,3 MB cho preamp 7T). `CompModel` không còn copy được (con trỏ sang kênh trái sẽ treo). Runtime không đổi, bằng chứng MP573 giữ nguyên.
 - `test_dk_table.py`: thêm kiểm bridge stereo: kênh phải dùng bảng kênh trái (FAIL trên bản cũ: `share 1 1 0 0`), 0 cấp phát heap trong `processFrame` đường bảng, đầu ra hữu hạn.
