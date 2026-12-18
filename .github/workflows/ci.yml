@@ -1,9 +1,12 @@
 name: CI (Gear Mod Kit + V-STRIP X)
 
+# Scope: .github/scripts/changes.py decides from the changed files which jobs run (docs-only = none; one gear = that gear's gate only).
+# push only on main + pull_request: a feat/** branch with an open PR no longer runs twice. workflow_dispatch runs everything.
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -14,8 +17,29 @@ env:
   PLUGINVAL_VERSION: "v1.0.4"
 
 jobs:
+  changes:
+    name: Scope (which jobs run)
+    runs-on: ubuntu-24.04
+    outputs:
+      kit: ${{ steps.s.outputs.kit }}
+      gears: ${{ steps.s.outputs.gears }}
+      product: ${{ steps.s.outputs.product }}
+      ts500win: ${{ steps.s.outputs.ts500win }}
+      bridgewin: ${{ steps.s.outputs.bridgewin }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: s
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then python3 .github/scripts/changes.py "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+          elif [ "${{ github.event_name }}" = "push" ]; then python3 .github/scripts/changes.py "${{ github.event.before }}" "${{ github.sha }}"
+          else python3 .github/scripts/changes.py; fi
+
   kit-selftest:
     name: Gear Mod Kit selftest (Linux)
+    needs: changes
+    if: needs.changes.outputs.kit == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -31,17 +55,37 @@ jobs:
         run: python3 -I gearmodkit/kit/tools/gmk.py manifest --check
       - name: Run full gmk.py selftest
         run: python3 -u -I gearmodkit/kit/tools/gmk.py selftest
-      - name: Run MP573 release gate
-        run: python3 -I gearmodkit/kit/tools/gmk.py check --root mp573_gate --release --allow-accept
       - name: Run TS500 release gate
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root gearmodkit/VDLTS500_0_1_6 --release --allow-accept
-      - name: Run AB528 gate (check only, open items in its DECISIONS.md)
-        run: python3 -I gearmodkit/kit/tools/gmk.py check --root ab528_gate
-      - name: AB528 runtime equals kit template
-        run: cmp gearmodkit/kit/templates/gmk_dk_runtime.h ab528_gate/dsp/source/gmk_dk_runtime.h
+
+  gear-gate:
+    name: Gear gate (${{ matrix.gear }})
+    needs: changes
+    if: needs.changes.outputs.gears != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        gear: ${{ fromJSON(needs.changes.outputs.gears) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install toolchain and ngspice
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice g++
+          python3 -m pip install --upgrade pip numpy scipy
+      - name: Gear gate (args from CI_ARGS in the gear folder)
+        run: python3 -I gearmodkit/kit/tools/gmk.py check --root "${{ matrix.gear }}" $(cat "${{ matrix.gear }}/CI_ARGS" 2>/dev/null || true)
+      - name: Gear runtime copies equal kit template
+        run: find "${{ matrix.gear }}" -name gmk_dk_runtime.h -print -exec cmp gearmodkit/kit/templates/gmk_dk_runtime.h {} \;
 
   bridge-windows:
     name: Netlist -> plugin (Windows, staff path)
+    needs: changes
+    if: needs.changes.outputs.bridgewin == 'true'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -115,6 +159,8 @@ jobs:
 
   ts500-windows:
     name: TS500 VST3 (Windows artifact)
+    needs: changes
+    if: needs.changes.outputs.ts500win == 'true'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -155,6 +201,8 @@ jobs:
 
   vstripx-build:
     name: V-STRIP X (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.product == 'true'
     strategy:
       fail-fast: false
       matrix:
