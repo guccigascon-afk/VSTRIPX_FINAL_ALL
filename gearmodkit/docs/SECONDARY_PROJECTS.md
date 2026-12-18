@@ -3,6 +3,7 @@
 Không phải bỏ. Kit làm trước vì mọi project phụ dùng chung nó; project phụ làm tiếp khi kit đạt, hoặc khi một thay đổi của kit làm chúng hỏng (CI / `check --release` đỏ). Việc còn mở của từng project nằm trong các mục lịch sử bên dưới (nguyên văn, không xóa) và sẽ được auditor tổng liệt kê lại.
 
 # ĐANG Ở ĐÂU (15/12 NZ) — đọc mục này trước; các dòng 14/12 bên dưới là lịch sử
+> 18/12 (0.16.29): mục "ĐANG Ở ĐÂU (15/12)" dưới đây là lịch sử; chưa thấy ghi X8 đã đóng. Trạng thái hiện tại: STATE §0.
 - **X8 (15/12, agent độc lập chỉ đọc slim): X3 và X4 FAIL, chưa phát hành.** (1) 4b chỉ sạch tới +6 dBu: +12 dBu SỬA cả 3 mode; 40 Hz +10 dBu và null 15 kHz 0 dBu SỬA. (2) Audit đặt Oracle P2=0,5 trong khi sản phẩm P2=1, `--vfs-out 27.61` che chênh lệch; P2=1 + vfs-out 55.22: Lo 0 dBu gain −0,45 dB, Mid +12 dBu vẫn SỬA, Lo +12 dBu DK Oracle hỏng (ngspice H2 −27,9/H3 −29,5, sản phẩm −21,9/−24,2). (3) Z2V4 mode Hi ±5 % = GHI. (4) Gói slim còn PDF/schematic/ảnh bên thứ ba, ghi chú nội bộ, không LICENSE.
 - Kit 0.16.9. X1 selftest PASS (full và slim), X2 check PASS, X6 VST3 Linux + pluginval 10 (DSP không đổi từ lần chạy), X7 make_slim + selftest slim + claude plugin validate PASS.
 - X4 TS500: 4b Mid, Lo không SỬA; Hi không SỬA ở −20…0 dBu, 6 dBu SỬA null −41 dB.

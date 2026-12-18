@@ -50,6 +50,19 @@ def main():
     say(v_sh < -10.0,
         f'0.a short-frame guard (n=2048): tiny linear offset at 30 Hz must PASS, got {v_sh:+.1f} dB')
 
+    # 0.a on the real MUSIC set (audit 18/12: no MUSIC signal ever triggered the cap, bass share 1.4%): the bass-note signal must trigger it
+    bn = 'bass note 41 Hz + snare'
+    say(bn in osp.MUSIC, '0.a: MUSIC contains a bass signal')
+    for fso in (48000, 96000):
+        w = osp.wave(bn, fso, fs, fs)
+        say(len(w) == fs * (fso // fs) and float(np.abs(w).max()) <= 1.0 + 1e-9, f'bass signal at {fso} Hz: length ok, peak <= 1')
+    wb = osp.wave(bn, fs, n, fs); tb = np.arange(n) / fs
+    e3 = 0.003 * np.max(np.abs(wb)) * np.sin(2 * math.pi * 123.0 * tb)       # 0.3% of peak at H3
+    v_b, f_b = osp.nmr(wb, e3, fs, music=True)
+    say(v_b > 5.0 and abs(f_b - 123.0) < 5.0, f'0.a on MUSIC bass signal: 0.3% H3 error must FAIL (> +5 dB @ 123 Hz), got {v_b:+.1f} dB @ {f_b:.0f} Hz')
+    v_b0, _ = osp.nmr(wb, wb * 1e-4, fs, music=True)
+    say(v_b0 < -10.0, f'0.a on MUSIC bass signal: tiny linear offset must PASS, got {v_b0:+.1f} dB')
+
     # 2. Rule 0.e: linear/phase separation helper
     has_sep = hasattr(osp, 'linear_and_alias')
     if has_sep:
