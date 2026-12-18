@@ -95,6 +95,13 @@ def main():
         say(r.returncode == 0 and m_os is not None and m_os.group(1) == '2' and has_stab,
             f"0.e default dBFS on opto_comp (1 V/FS): want --os 2 + dBFS/+6 dBFS stability, got os={m_os.group(1) if m_os else '?'} rc={r.returncode}")
 
+    # audit 18/12: malformed --dbfs / --input-gain / --levels: one FAIL line, no traceback
+    for flag, val in (('--dbfs', '-18,abc'), ('--input-gain', '6dB'), ('--levels', ',')):
+        r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', os.path.join(FX, 'opto_comp.net'), '--models', os.path.join(FX, 'models.lib'),
+                            '--in', 'IN', '--out', 'OUT', flag, val], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+        say(r.returncode != 0 and 'Traceback' not in r.stderr and f'FAIL os-pick {flag}' in (r.stdout + r.stderr),
+            f'bad {flag} {val!r}: rc={r.returncode}, traceback={"Traceback" in r.stderr}, msg={(r.stdout + r.stderr).strip().splitlines()[-1][:80] if (r.stdout + r.stderr).strip() else "-"}')
+
     sys.exit(1 if bad else 0)
 
 

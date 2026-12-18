@@ -11,6 +11,16 @@ def _spread(dz): import numpy as np; return 15.81 + 7.5 * (dz + 0.474) - 17.5 * 
 LIN_DB, LIN_DEG = 0.1, 5.0        # AGENTS ear table: a level/phase offset below this is not heard (also safe vs 35 us L/R phase cue, A38)
 BASS_HARM_CAP_DB = -60.0          # 0.a (A21/A22): below 100 Hz fundamental, cap each harmonic error at 0.1% (-60 dB)
 
+def _nums(text, flag, many=True):
+    """Parse a numeric CLI value; a malformed one exits with a one-line FAIL, not a traceback (audit 18/12)."""
+    try:
+        v = [float(x) for x in str(text).split(',')]
+    except ValueError:
+        sys.exit(f'FAIL os-pick {flag}: want {"comma-separated numbers (e.g. -18,0)" if many else "one number"}, got {text!r}')
+    if not many and len(v) != 1: sys.exit(f'FAIL os-pick {flag}: want one number, got {text!r}')
+    if not all(math.isfinite(x) for x in v): sys.exit(f'FAIL os-pick {flag}: values must be finite, got {text!r}')
+    return v if many else v[0]
+
 def dbfs_to_dbu(dbfs_list, vin, input_gain_db=0.0):
     """Convert peak dBFS levels (anchored to vin V/FS) + optional pre-circuit input gain (dB) to equivalent sine dBu levels."""
     dbu0 = 20.0 * math.log10(max(float(vin), 1e-12) / (math.sqrt(2.0) * 0.7745966692414834))
@@ -212,6 +222,7 @@ def _os_pick(a):
     --strict: also one lone sine (5 kHz, 9+11 kHz) at the same levels. Nothing masks the alias of a lone sine, so this asks more OS than music needs: for test-tone or mastering gear.
     Then (0.16.27) it finds by itself which transistors/diodes/tubes nobody hears as nonlinear, up to +6 dBFS into the plugin, and prints them as --linearize: pass that to
     `dk bridge` (7-transistor preamp: 98 -> 20 % CPU, clipping kept). --no-auto skips this. The gate refuses a product heavier than what is printed here.
+    --table K,R,N|auto: the product reads a low-rank port table (dk emit --table, gate inside) instead of Newton; then no auto-linearize.
     --linearize REF,..: your own choice instead of the search, the same parts as in your `dk bridge`; the product is linearised, the Oracle is not.
     Every POT is also measured at 1, at the lowest of --levels (--linearize: at all of them); the worst case decides.
     --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
@@ -222,7 +233,7 @@ def _os_pick(a):
     from gmk.audit import bridge_vfs, params_json, pots_not_set
     ORACLE_OS = 16                          # 0.16.25: an 8x reference has the alias of an 8x product, so 8x could never fail
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None, '--out': None, '--levels': None, '--dbfs': None, '--input-gain': '0',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None}
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None}
     argv0 = list(a)
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
@@ -232,7 +243,7 @@ def _os_pick(a):
     strict = '--strict' in a; auto = '--no-auto' not in a; a = [x for x in a if x not in ('--cpu-only', '--strict', '--no-auto')]
     if not cpu_only and (len(a) != 1 or not opt['--in'] or not opt['--out']): usage_exit(_os_pick.__doc__)
     if cpu_only: return _cpu_product(opt['--dsp'])
-    net = a[0]; fs = 48000; sec = 1.5; lim = float(opt['--nmr-limit']); params = json.loads(params_json(opt['--params']))
+    net = a[0]; fs = 48000; sec = 1.5; lim = _nums(opt['--nmr-limit'], '--nmr-limit', False); params = json.loads(params_json(opt['--params']))
     here = os.path.dirname(os.path.abspath(__file__)); kit = os.path.dirname(os.path.dirname(here))
     base = opt['--base'] or os.path.join(os.path.dirname(kit), 'VDL_COMP_DSP_Base_1_0_4')
     if not os.path.isdir(base): sys.exit(f'FAIL os-pick: base {base} not found (--base)')
@@ -242,13 +253,13 @@ def _os_pick(a):
     nl = [net, '--models', opt['--models'], '--in', opt['--in'], '--out', opt['--out'], '--gnd', opt['--gnd']]
     if opt['--dsp']: opt['--vfs-in'], opt['--vfs-out'] = map(repr, bridge_vfs(opt['--dsp']))
     vin, vout = float(opt['--vfs-in']), float(opt['--vfs-out']); nl += ['--vfs-in', opt['--vfs-in'], '--vfs-out', opt['--vfs-out']]
-    input_gain_db = float(opt['--input-gain'])
+    input_gain_db = _nums(opt['--input-gain'], '--input-gain', False)
     dbfs_mode = opt['--levels'] is None
     if dbfs_mode:
-        dbfs_levels = [float(x) for x in (opt['--dbfs'] or '-18,0').split(',')]
+        dbfs_levels = _nums(opt['--dbfs'] or '-18,0', '--dbfs')
         levels = dbfs_to_dbu(dbfs_levels, vin, input_gain_db)
     else:
-        levels = [float(x) for x in opt['--levels'].split(',')]
+        levels = _nums(opt['--levels'], '--levels')
         dbu0 = 20.0 * math.log10(max(vin, 1e-12) / (math.sqrt(2.0) * 0.7745966692414834))
         dbfs_levels = [round(l - dbu0 - input_gain_db, 1) for l in levels]
     lin = opt['--linearize']; opt['--linearize'] = ''      # 0.16.24: --linearize simplifies the PRODUCT; the Oracle stays the full circuit (before: the reverse, so the simplification was never measured)
@@ -265,6 +276,7 @@ def _os_pick(a):
         ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn in sigs for lev in lv_of(ps)])
         for (sn, lev), y8 in zip([(sn, lev) for sn in sigs for lev in lv_of(ps)], ys): refs[(ps, sn, lev)] = (amp(lev) * wave(sn, fs, n), resample_poly(y8, 1, ORACLE_OS))
     if lin: nl += ['--linearize', lin]
+    if opt['--table']: nl += ['--table', opt['--table']]; auto = False      # 0.16.28: the product reads a port table (full circuit): nothing to linearise
     print('# cmd: python3 -I ' + ' '.join(shlex.quote(x_) for x_ in [os.path.relpath(GMK).replace('\\', '/'), 'os-pick', *argv0]))      # 0.16.24: `freeze` re-runs it
     print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
     print(f'os-pick {net}: NMR limit {lim:g} dB, host {fs} Hz, V/FS {vin:g}/{vout:g}, levels {dbfs_levels} dBFS ({levels} dBu' + (f', +{input_gain_db:g} dB input gain' if input_gain_db else '') + f'), signal = 85 dB SPL (assumption), error = product - {ORACLE_OS}x Oracle')

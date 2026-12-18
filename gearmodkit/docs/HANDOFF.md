@@ -1,4 +1,4 @@
-# HANDOFF — Gear Mod Kit 0.16.27 (chỉ dành cho bảo trì/phát triển bộ kit)
+# HANDOFF — Gear Mod Kit 0.16.28 (chỉ dành cho bảo trì/phát triển bộ kit)
 
 > Luật làm gear ở `kit/AGENTS.md`; đích, hiện trạng, plan ở `STATE.md`. File này chỉ nói cách bảo trì và phát hành kit. Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
 

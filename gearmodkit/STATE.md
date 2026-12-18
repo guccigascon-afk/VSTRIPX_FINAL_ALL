@@ -10,6 +10,7 @@ Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: *
    c. **Đánh giá lại sau 0.e**: MP573 không hưởng từ 2c; JFET DI chỉ cần 2x ở 0 dBFS nên đo lại CPU thực tế sau 0.e rồi mới quyết độ ưu tiên 2c.
    d. **Cả hai cùng kéo**, nhưng bước 0.e hạ OS mọi gear (8x/4x → 2x) rẻ hơn đổi solver và sửa ngay bug `Probe` Linux là cấp bách nhất.
    e. **CÓ, quá chặt ở mức vào** (A26–A29): chốt V/FS trước khi chọn OS, `os-pick` neo mức theo dBFS (`0 dBFS` đỉnh cho chọn OS ở cả hai vị trí núm trên nhạc; giữ `+6 dBFS` cho `auto-linearize` và ổn định; giữ NMR ≤ 0 dB; tách lệch tuyến tính/pha với lưu ý L/R & dry/wet 35 µs theo A38).
+**18/12 (0.16.28):** 2c cho preamp 7T XONG: `dk emit|bridge --table auto` (cổng NMR lúc emit), `os-pick` 2x: CPU 94,3 % -> 1,79 %, NMR -33,8 giữ nguyên; bảng cũ `tab.py` trượt ở +6 dBFS (thiếu train trầm), bản đúng ở `evidence/preamp7t_20261218/`. Chưa làm: JFET DI/opto đi qua `--table` (cần bảng theo khối `blk.cpp` / omega), pluginval + selftest đầy đủ (CI).
 **Làm tiếp (đã duyệt, đúng thứ tự):**
 0a. Sửa bug `Probe` Linux `STB_GNU_UNIQUE` trong `VDL_COMP_DSP_Base_1_0_4/tools/compiler.py` (+ `block_probe.cpp`), kèm test FAIL trên bản cũ / PASS trên bản mới.
 0b. Sửa `os-pick` theo 0.e + 0.a (mỗi luật kèm test FAIL cũ / PASS mới), rồi đo lại JFET DI, Opto, Preamp 7T, MP573.

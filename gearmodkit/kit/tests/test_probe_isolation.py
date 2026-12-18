@@ -14,6 +14,8 @@ NET = '.section MAIN 1\nR1 R 1k 1=IN 2=A\nP1 POT 10kB HI=A W=OUT LO=0V\n'
 def main():
     import numpy as np
     bad = 0
+    if shutil.which('g++'):
+        os.environ['CXX'] = 'g++'    # the Probe picks clang++ first when present; STB_GNU_UNIQUE only comes out of g++, so force the compiler that has the bug (audit 18/12)
 
     def say(ok, msg):
         nonlocal bad
@@ -61,7 +63,7 @@ def main():
         say(abs(ratio - 0.25) < 0.02,
             f"Probe output isolation: rms_hi={outs['hi']:.5f}, rms_lo={outs['lo']:.5f}, ratio={ratio:.4f} (want ~0.25)")
         if sys.platform.startswith('linux') and shutil.which('nm'):
-            say(len(u_syms) == 0, f"probe.so has 0 STB_GNU_UNIQUE symbols (found {len(u_syms)})")
+            say(len(u_syms) == 0, f"probe.so has 0 STB_GNU_UNIQUE symbols (found {len(u_syms)}: {u_syms[:3]})")
     sys.exit(1 if bad else 0)
 
 

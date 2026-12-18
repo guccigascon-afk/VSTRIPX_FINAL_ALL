@@ -2,6 +2,12 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.28 (18/12, bảng cổng thay Newton cho preamp 7T)
+- **`dk emit|bridge --table K,R,N|auto [--table-fs ..]`** (`tools/gmk/tablegen.py`, `Model::tblSetup/tblProcess` trong `gmk_dk_runtime.h`): bảng k trục thay Newton, tra bậc 3 theo thời gian không đổi. Mỗi tốc độ giải một bảng; **cổng ngay lúc emit** so với Newton trên 22 tín hiệu ở +6 và -3 dBFS (NMR <= -6 dB, khung 43 ms <= -3 dB), rate nào trượt thì không có bảng và runtime giữ Newton. Config có núm sống không có bảng. `os-pick --table` đo sản phẩm dùng bảng.
+- Preamp 7T 2x stereo 48k (os-pick, cùng NMR -33,8 dB vs Oracle 16x): CPU 94,3 % -> 1,79 %. Lõi 77-79 ns phẳng so với Newton 559-729 ns (tín hiệu nhẹ; tới 10 us khi clip). `evidence/preamp7t_20261218/`.
+- Bảng cũ trong `evidence/table_engine_20261217` (tab.py) KHÔNG đạt ở +6 dBFS: thiếu train trầm, bass + snare +21 dB; sửa bằng LF22/45/70 + độ dài train theo fs (`tablegen.train_signals`).
+- Sửa 2 lỗi audit: `test_probe_isolation` ép `CXX=g++`; `os-pick --dbfs/--input-gain/--levels/--nmr-limit` sai định dạng ra một dòng FAIL, không traceback.
+
 ## 0.16.27 (17/12, CPU nhẹ hết mức tai cho phép)
 - **`os-pick` tự tìm linh kiện không ai nghe ra là phi tuyến** (nguồn dòng, diode bias...) và đưa chúng ra khỏi bộ giải. So trực tiếp với mạch đầy đủ ở cùng OS, 5 tín hiệu, mọi mức trong `--levels` và +6 dBFS vào plugin, mọi vị trí pot; chỉ giữ khi mọi ca dưới ngưỡng che, nên clip vẫn còn. In ra `--os N --linearize ...` để chép cho `dk bridge`. `--no-auto` để tắt.
 - Preamp 7 transistor, 2x, stereo 48k (0,5 FS / clip / 15 kHz): 74 / 81 / 52 % -> 20 / 23 / 20 %; null so mạch đầy đủ -121 dB ở -20 dBu, -62 dB khi đang clip. MP573 và JFET DI: linh kiện nào cũng nghe ra, không bỏ được.

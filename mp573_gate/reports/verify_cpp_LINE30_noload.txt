@@ -1,9 +1,9 @@
-gear_dk.h: 1 configs, pot groups ['P1'] -> /tmp/gmk_vcpp_6p0n4di3
+gear_dk.h: 1 configs, pot groups ['P1'] -> /tmp/gmk_vcpp_vb1nlkao
 # cmd: python3 -I ../gearmodkit/kit/tools/gmk.py dk verify-cpp netlist/MP573_R2.net --models spice/models.lib --map docs/sync_map.tsv --gnd GND,0V --in IN_P,IN_N --out OUT_P,OUT_N --config 'MIC10=SW4?10=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.12039' --rs 150 --load OUT_P,OUT_N=24k --fs 48000 --os 2 --oracle-spice
 # netlist netlist/MP573_R2.net sha256 42b27d1c
 # mode: monolithic
-# dsp sha256 dsp/source/gmk_dk_runtime.h=9d04784f dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
+# dsp sha256 dsp/source/gmk_dk_runtime.h=50d69647 dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
 check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))
 compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
-MIC10       : null -157.50 dB (PASS <= -120 dB) | dc 1.0e-08 V (PASS <= 1e-4) | CPU   864.1 ns/spl ( 8.30% @ 96k,  12.1x RT) | nl=8 state=24 newton=1.10/2 | alias@15k  -90.1 dBc (re max(15k, 1k out))
+MIC10       : null -157.50 dB (PASS <= -120 dB) | dc 9.9e-09 V (PASS <= 1e-4) | CPU   700.6 ns/spl ( 6.73% @ 96k,  14.9x RT) | nl=8 state=24 newton=1.10/2 | alias@15k  -90.1 dBc (re max(15k, 1k out))
 oracle ngspice: gain +7.949 vs +7.949 dB (diff 0.0003 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -300.0 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)
