@@ -866,7 +866,8 @@ def cmd_init(a):
         if not os.path.exists(dst_p):
             shutil.copy2(os.path.join(KIT, 'templates', src_name), dst_p)
             if src_name == 'DECISIONS.md' and opt['--name']:
-                open(dst_p, 'w', encoding='utf8').write(open(dst_p, encoding='utf8').read().replace('<Gear đích>', opt['--name'], 1))
+                txt = open(dst_p, encoding='utf8').read().replace('<Gear đích>', opt['--name'], 1)
+                open(dst_p, 'w', encoding='utf8').write(txt)
     lib_p = os.path.join(dest, 'spice', 'models.lib')                # Gate `lib:`; `src=` ids resolve in the kit ledger
     if not os.path.exists(lib_p): shutil.copy2(os.path.join(KIT, 'models', 'audio_std.lib'), lib_p)
     if comp:
