@@ -2,7 +2,7 @@
 Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: **kit chạy được, CHƯA hết cỡ ở cả tiếng lẫn CPU.** Plan dưới đã được kiểm bằng số; làm khi Thang giao.
 
 ## 0. BÀN GIAO (18/12, 00:40) — agent mới đọc mục này trước
-**Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **2c:** xong cho preamp 7T (0.16.28), JFET DI/opto qua bảng khối chưa làm. **Việc 3 đã chạy một phần bằng AB528 (xem §9).** Kit chưa phát hành được. (Đã bỏ câu lỗi thời về 0a/0b: xong ở 0.16.28–0.16.29.)
+**Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **2c:** xong cho preamp 7T (0.16.28), JFET DI/opto qua bảng khối chưa làm. **Việc 3:** chạy một phần bằng AB528 (§8), chưa đóng. Kit chưa phát hành được, chưa tăng phiên bản.
 **BƯỚC 0 — ĐÃ HOÀN TẤT AUDIT ĐỘC LẬP (18/12, commit gốc `d049138`, CI 10/10 xanh).** Đã điền đủ 39/39 dòng `AUDIT_LEDGER.tsv`: **30 ĐÚNG, 1 SAI** (A33 nhầm post ID `post-13591199` → đã sửa thành `post-13524047`), **2 ĐÚNG MỘT PHẦN** (A21 nguồn thứ cấp không ghi ≤ 50 Hz; A30 chỉ đo răng cưa tĩnh), **6 KHÔNG KIỂM ĐƯỢC** (A10 thiếu `torch`, A11 script không lưu, A14 PDF Woods ngoài repo, A17 raw log CI 403 nhưng Step 5–8 xanh, A19/A24 GroupDIY 403 Cloudflare — không cái nào cản bước tiếp). **Lỗi mới phát hiện trên Linux:** `Probe` (`VDL_COMP_DSP_Base_1_0_4`) dùng `g++` phát ra 10 symbol `STB_GNU_UNIQUE` (`u`), khiến `os-pick` nạp 2 vị trí núm (`P1=1` rồi `P1=0.5`) trong cùng tiến trình bị dính `cfg_MAIN`/`kDefault` của lần nạp đầu (+36,8 dB @ 12 800 Hz giả trên JFET DI).
 **Kết luận 5 câu a–e (đã duyệt làm tiếp):**
    a. **KHÔNG đủ chặt ở trầm** (A15, A21, A22): ở cơ bản < 100 Hz bổ sung trần tuyệt đối **−60 dB (0,1 %)** cho mỗi hài sai số.
@@ -11,11 +11,7 @@ Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: *
    d. **Cả hai cùng kéo**, nhưng bước 0.e hạ OS mọi gear (8x/4x → 2x) rẻ hơn đổi solver và sửa ngay bug `Probe` Linux là cấp bách nhất.
    e. **CÓ, quá chặt ở mức vào** (A26–A29): chốt V/FS trước khi chọn OS, `os-pick` neo mức theo dBFS (`0 dBFS` đỉnh cho chọn OS ở cả hai vị trí núm trên nhạc; giữ `+6 dBFS` cho `auto-linearize` và ổn định; giữ NMR ≤ 0 dB; tách lệch tuyến tính/pha với lưu ý L/R & dry/wet 35 µs theo A38).
 **18/12 (0.16.28):** 2c cho preamp 7T XONG: `dk emit|bridge --table auto` (cổng NMR lúc emit), `os-pick` 2x: CPU 94,3 % -> 1,79 %, NMR -33,8 giữ nguyên; bảng cũ `tab.py` trượt ở +6 dBFS (thiếu train trầm), bản đúng ở `evidence/preamp7t_20261218/`. Chưa làm: JFET DI/opto đi qua `--table` (cần bảng theo khối `blk.cpp` / omega), pluginval + selftest đầy đủ (CI).
-**Làm tiếp (đã duyệt, đúng thứ tự):**
-0. ĐÃ XONG (0.16.28–0.16.29): bug `Probe` STB_GNU_UNIQUE (bỏ shared_ptr trong runtime, `test_probe_isolation`); `os-pick` 0.a/0.e (`test_ospick_rules`); 0.16.29 thêm tín hiệu `bass note 41 Hz + snare` vào MUSIC để luật trần −60 dB ở trầm thật sự kích hoạt (trước đó không tín hiệu nào kích hoạt, bass 1,4 %). Đo lại với tín hiệu mới: JFET DI (P1=0,5 và 1) 2x PASS −13,4 dB; opto 2x PASS; preamp 7T `--table auto` 2x PASS −33,8 dB, CPU 1,80 %; MP573 CHƯA đo lại.
-1. Kiểm nốt bảng JFET DI: núm đang xoay, sample rate khác 96k, stereo. Biên hiện mỏng (NMR −4, khung −2); trượt thì tăng N trước khi đổi cách.
-2. 2c: đưa bảng theo khối (`blk.cpp`) và opto omega (`opto.cpp`) vào `dk emit`; chỉ dùng khi các khối ghép yếu (đo bán kính phổ, JFET DI ≤ 0,0013), không thì giữ Newton. Sau đó `audit-4b`, `verify-cpp`, pluginval.
-3. Chạy selftest đầy đủ một lần cho cả lô (khoảng 45 phút trên 2 nhân). Lần cuối rc 0, 254 PASS, là TRƯỚC khi sửa `_src_parts` thêm tên hãng; sau đó mới chạy `test_sources_plan`, `test_sources_fetch`, `check` hai project: PASS.
+**Làm tiếp (cập nhật 18/12 sau PR #3–#6, khớp code):** 0a/0b (Probe STB_GNU_UNIQUE, os-pick 0.a/0.e, bass 41 Hz vào MUSIC) ĐÃ XONG ở 0.16.28–0.16.29, đừng làm lại. 2c preamp 7T ĐÃ XONG. Việc 3 đã chạy một phần bằng AB528 (§8), CHƯA đóng. Còn mở, thứ tự và lý do nằm ở `docs/HANDOFF.md` §0 "KIỂM LẠI CHAT 18/12" (đọc trước khi làm tiếp). Gợi ý chưa giao: tách dữ liệu từng gear khỏi kit lõi. AB528 chạy lại, GroupDIY, MP573 CPU: ĐÃ HOÃN theo ý Thang 18/12. HOÃN có chủ ý: JFET DI/opto qua bảng khối (CPU đã nhỏ 8,3 %/2,6 %). Selftest đầy đủ: CI là trọng tài, chỉ chạy tay khi phát hành.
 **Chạy lại bản thử:** trong thư mục nháp, lệnh ghi ở đầu từng khối của `evidence/table_engine_20261217/results_blocks.txt`; `opto.py` cần `dk emit` mạch opto vào `./opto` trước; `nn2.py` cần `torch` bản CPU. Script của phép thử "mạng + Newton" và "độ nhạy điểm đầu" không lưu (hướng đã loại, số có ở khối (c)).
 **Gọn mạch (A23):** bỏ tụ nhỏ khỏi netlist cho 0 % CPU. Giá nằm ở số cổng phi tuyến, oversampling và solver. Netlist golden giữ đủ để truy BOM; rút gọn là việc của vai DSP ở S4, có số.
 **CI** commit `6360c99`: xanh cả hai lượt (gồm bản sửa cuối của `sources.py`).
@@ -113,7 +109,7 @@ MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573
 |---|---|
 | `STATE.md` | đầu phiên: đích, hiện trạng, plan |
 | `kit/AGENTS.md`, `kit/stages/` | luật và từng bước làm một gear |
-| `docs/HANDOFF.md` | cách sửa và phát hành kit |
+| `docs/HANDOFF.md` | cách sửa/phát hành kit; §0 = bàn giao 18/12 (đọc trước khi làm tiếp) |
 | `docs/AGENT_ERRORS.md` | trước khi nói "không có" hoặc "xong" |
 | `docs/USER_PROMPTS.md` | lời gốc của Thang |
 | `docs/CHANGELOG.md` | lịch sử phiên bản |
@@ -152,7 +148,7 @@ MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573
 **Phép thử agent-độc-lập: mới đạt MỘT PHẦN.** Replay AB528 bằng gói slim ra đúng kết quả của agent kit 0.16.27 (verify-cpp 17/18 ở -50 dBu, 18/18 ở -40), nhưng agent chạy đã đọc STATE/memory trước nên KHÔNG phải ngữ cảnh sạch. Phép thử sạch vẫn chưa làm (cần gear mới, agent không đọc STATE).
 **AB528 CHƯA phát hành:** 4 model PROXY (2N6491, BC560C, LED, Z5V1: onsemi.com/assets.nexperia.com bị proxy chặn), lõi biến áp UTM2545/3523 không có dữ liệu B-H/THD, anchor 3/16, audit-diff Q2_COLL 1,7 mV, chưa Windows/macOS/DAW/ABX. CPU stereo @96k 17-60 % (không một chữ số); đã loại bằng số: FASTPATH/tol, OS 1x, bảng khối (rho 4-24), linearize thêm. MP573 vẫn ~92 % (Newton), không đụng.
 **Nợ kit (chưa sửa):** `dk bridge --config` bỏ qua `--set` toàn cục (phải thêm P1=1 vào từng config); một `--level` chung cho 18 config gain làm Z6k_G1 FAIL ở -50 (dùng -40); nhãn os-pick "kept nonlinear (heard)" liệt kê D5 gây hiểu nhầm; slim doc chưa có hướng dẫn chọn V/FS theo gear; README cần `apt-get update` trước ngspice; `compiler.py` của SAT và TS500 chưa vá STB_GNU_UNIQUE; X8 TS500 chưa đóng; gap méo biến áp trầm vs Woods (NMR <= -18 dB). Bẫy CI: tên bước YAML không được chứa ": ".
-**GroupDIY: dossier CHƯA đọc hết.** Đã đọc một phần (Calrec PQ 1061, Portico, BA-6A); chưa đọc: Calrec PQ 10, Neve Portico Pre, DIY DUAL GE, [BUILD] The F, DB54, GSSL add-on, TG1 Zener, PYE, SB4000, STA Level. Dossier: `docs/groupdiy_dossier_20261218.md` (chỉ lấy ý tưởng chung). curl tới groupdiy bị chặn; browser pane đọc được bằng JS fetch + DOMParser.
+**GroupDIY: dossier CHƯA đọc hết.** Đã đọc một phần (Calrec PQ 1061, Portico, BA-6A); chưa đọc: Calrec PQ 10, Neve Portico Pre, DIY DUAL GE, [BUILD] The F, DB54, GSSL add-on, TG1 Zener, PYE, SB4000, STA Level. Dossier: `refs/groupdiy_dossier_20261218.md` (chỉ lấy ý tưởng chung). curl tới groupdiy bị chặn; browser pane đọc được bằng JS fetch + DOMParser.
 **Hoãn:** JFET DI/opto qua bảng khối (CPU đã nhỏ); MP573 chỉ còn tối ưu Newton hoặc giảm bậc state khi có số SPICE.
 **Xoá được (Thang xoá tay, API 403):** nhánh `fix/ospick-bass-signal-0.16.29`, `fix/tblshare-rt-0.16.30`, `feat/preamp7t-port-table`, `feat/ab528-gear`.
 **Việc tiếp theo do Thang chọn.** Không tự chạy lại AB528/GroupDIY/MP573.
