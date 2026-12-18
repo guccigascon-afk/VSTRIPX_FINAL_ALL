@@ -2,6 +2,10 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.29 (18/12, luật trần bass 0.a thật sự chạy)
+- `os-pick`: thêm tín hiệu `bass note 41 Hz + snare` (41/82/123 Hz + dải 200-5000 Hz) vào MUSIC. Trước đó trần −60 dB cho hài ở cơ bản < 100 Hz chỉ có unit test, không tín hiệu nào của MUSIC chiếm ≥ 10 % công suất ở một vạch < 100 Hz (audit 18/12). Test: `test_ospick_rules.py` (FAIL trên bản cũ, PASS mới).
+- Đo lại 18/12 với tín hiệu mới: JFET DI 2x PASS (−13,4 dB), opto 2x PASS, preamp 7T `--table auto` 2x PASS (−33,8 dB, 1,80 %). MP573 chưa đo lại. Bảng tablegen dùng chung MUSIC nên cũng gate thêm tín hiệu này (preamp 7T vẫn qua).
+
 ## 0.16.28 (18/12, bảng cổng thay Newton cho preamp 7T)
 - **`dk emit|bridge --table K,R,N|auto [--table-fs ..]`** (`tools/gmk/tablegen.py`, `Model::tblSetup/tblProcess` trong `gmk_dk_runtime.h`): bảng k trục thay Newton, tra bậc 3 theo thời gian không đổi. Mỗi tốc độ giải một bảng; **cổng ngay lúc emit** so với Newton trên 22 tín hiệu ở +6 và -3 dBFS (NMR <= -6 dB, khung 43 ms <= -3 dB), rate nào trượt thì không có bảng và runtime giữ Newton. Config có núm sống không có bảng. `os-pick --table` đo sản phẩm dùng bảng.
 - Preamp 7T 2x stereo 48k (os-pick, cùng NMR -33,8 dB vs Oracle 16x): CPU 94,3 % -> 1,79 %. Lõi 77-79 ns phẳng so với Newton 559-729 ns (tín hiệu nhẹ; tới 10 us khi clip). `evidence/preamp7t_20261218/`.

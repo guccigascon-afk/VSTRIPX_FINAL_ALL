@@ -1,4 +1,4 @@
-# STATE — Gear Mod Kit 0.16.27 (17/12/2026) — file kế hoạch DUY NHẤT; tin file này hơn chat
+# STATE — Gear Mod Kit 0.16.29 (18/12/2026) — file kế hoạch DUY NHẤT; tin file này hơn chat
 Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: **kit chạy được, CHƯA hết cỡ ở cả tiếng lẫn CPU.** Plan dưới đã được kiểm bằng số; làm khi Thang giao.
 
 ## 0. BÀN GIAO (18/12, 00:40) — agent mới đọc mục này trước
@@ -12,8 +12,7 @@ Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: *
    e. **CÓ, quá chặt ở mức vào** (A26–A29): chốt V/FS trước khi chọn OS, `os-pick` neo mức theo dBFS (`0 dBFS` đỉnh cho chọn OS ở cả hai vị trí núm trên nhạc; giữ `+6 dBFS` cho `auto-linearize` và ổn định; giữ NMR ≤ 0 dB; tách lệch tuyến tính/pha với lưu ý L/R & dry/wet 35 µs theo A38).
 **18/12 (0.16.28):** 2c cho preamp 7T XONG: `dk emit|bridge --table auto` (cổng NMR lúc emit), `os-pick` 2x: CPU 94,3 % -> 1,79 %, NMR -33,8 giữ nguyên; bảng cũ `tab.py` trượt ở +6 dBFS (thiếu train trầm), bản đúng ở `evidence/preamp7t_20261218/`. Chưa làm: JFET DI/opto đi qua `--table` (cần bảng theo khối `blk.cpp` / omega), pluginval + selftest đầy đủ (CI).
 **Làm tiếp (đã duyệt, đúng thứ tự):**
-0a. Sửa bug `Probe` Linux `STB_GNU_UNIQUE` trong `VDL_COMP_DSP_Base_1_0_4/tools/compiler.py` (+ `block_probe.cpp`), kèm test FAIL trên bản cũ / PASS trên bản mới.
-0b. Sửa `os-pick` theo 0.e + 0.a (mỗi luật kèm test FAIL cũ / PASS mới), rồi đo lại JFET DI, Opto, Preamp 7T, MP573.
+0. ĐÃ XONG (0.16.28–0.16.29): bug `Probe` STB_GNU_UNIQUE (bỏ shared_ptr trong runtime, `test_probe_isolation`); `os-pick` 0.a/0.e (`test_ospick_rules`); 0.16.29 thêm tín hiệu `bass note 41 Hz + snare` vào MUSIC để luật trần −60 dB ở trầm thật sự kích hoạt (trước đó không tín hiệu nào kích hoạt, bass 1,4 %). Đo lại với tín hiệu mới: JFET DI (P1=0,5 và 1) 2x PASS −13,4 dB; opto 2x PASS; preamp 7T `--table auto` 2x PASS −33,8 dB, CPU 1,80 %; MP573 CHƯA đo lại.
 1. Kiểm nốt bảng JFET DI: núm đang xoay, sample rate khác 96k, stereo. Biên hiện mỏng (NMR −4, khung −2); trượt thì tăng N trước khi đổi cách.
 2. 2c: đưa bảng theo khối (`blk.cpp`) và opto omega (`opto.cpp`) vào `dk emit`; chỉ dùng khi các khối ghép yếu (đo bán kính phổ, JFET DI ≤ 0,0013), không thì giữ Newton. Sau đó `audit-4b`, `verify-cpp`, pluginval.
 3. Chạy selftest đầy đủ một lần cho cả lô (khoảng 45 phút trên 2 nhân). Lần cuối rc 0, 254 PASS, là TRƯỚC khi sửa `_src_parts` thêm tên hãng; sau đó mới chạy `test_sources_plan`, `test_sources_fetch`, `check` hai project: PASS.

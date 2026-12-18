@@ -103,7 +103,7 @@ def nmr(ref, err, fs, spl_loud=85.0, music=False):
     return worst
 
 # 0.16.25: what the pick is made on. Partials on a 1 Hz grid with fixed phases: the same periodic waveform at every sample rate, no resampler in the source.
-MUSIC = ('3 tones 1.2/2.6/6 kHz', 'sawtooth lead 523 Hz', 'cymbal noise 5-16 kHz', 'full mix (pink noise)', 'solo high note 3.1 kHz')   # the solo: little to mask its alias, and real (JFET DI 2x: passes the other 4, +19 dB here)
+MUSIC = ('3 tones 1.2/2.6/6 kHz', 'sawtooth lead 523 Hz', 'cymbal noise 5-16 kHz', 'full mix (pink noise)', 'solo high note 3.1 kHz', 'bass note 41 Hz + snare')   # 0.a: the bass note puts >=10% of the power in one <100 Hz line, so the -60 dB harmonic cap can fire; the solo: little to mask its alias, and real (JFET DI 2x: passes the other 4, +19 dB here)
 SINES = {'5 kHz sine': (5003,), '9+11 kHz sines': (9001, 11003)}                # one pure tone at overload level: --strict only
 
 def wave(name, fs_out, n, fs=48000):
@@ -116,7 +116,8 @@ def wave(name, fs_out, n, fs=48000):
     if name == MUSIC[4]:
         t = np.arange(N) / fs_out; return sum(a_ * np.sin(2 * np.pi * 3136 * k * t + k) for k, a_ in ((1, 1.0), (2, 0.25), (3, 0.06))) / 1.31
     f = np.arange(20, 18000); ph = np.random.default_rng(7).uniform(0, 2 * np.pi, len(f))
-    a = {MUSIC[1]: np.where(f % 523 == 0, 523.0 / f, 0.0), MUSIC[2]: np.where((f > 5000) & (f < 16000), 1.0, 0.0), MUSIC[3]: 1 / np.sqrt(f)}[name]
+    a = {MUSIC[1]: np.where(f % 523 == 0, 523.0 / f, 0.0), MUSIC[2]: np.where((f > 5000) & (f < 16000), 1.0, 0.0), MUSIC[3]: 1 / np.sqrt(f),
+         MUSIC[5]: np.where(f == 41, 1.0, 0.0) + np.where(f == 82, 0.3, 0.0) + np.where(f == 123, 0.1, 0.0) + np.where((f >= 200) & (f <= 5000), 0.008, 0.0)}[name]
     def syn(k): S = np.zeros(fs * k // 2 + 1, complex); S[f] = a * np.exp(1j * ph) * k; return np.fft.irfft(S, fs * k)
     x = syn(osf) / np.abs(syn(8)).max()                                           # one scale for every rate
     return np.tile(x, N // len(x) + 1)[:N]
@@ -216,7 +217,7 @@ def cmd_os_pick(a):
 def _os_pick(a):
     """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--dbfs -18,0 | --levels dBu,..] [--input-gain 0] [--params JSON] [--linearize REF,..] [--os-list 2,4,8] [--nmr-limit 0] [--strict] [--no-auto] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
     gmk.py os-pick --cpu-only --dsp dsp      only the CPU of the product (20 s)
-    For each OS, lowest first: dk bridge into a copy of VDL_COMP_DSP_Base, render 5 signals (3 tones 1245/2637/6007 Hz, sawtooth lead, cymbal noise, full mix, solo high note) per level
+    For each OS, lowest first: dk bridge into a copy of VDL_COMP_DSP_Base, render 6 signals (3 tones 1245/2637/6007 Hz, sawtooth lead, cymbal noise, full mix, solo high note) per level
     through the product Engine, compare with the 16x Oracle, report NMR (dB, <= limit = pass) and CPU (% of one core, stereo 48 kHz). Stops at the first OS that passes: the lightest one.
     --levels: give the level the gear works at AND the hottest level a user will push it to; the pick is only valid up to there.
     --strict: also one lone sine (5 kHz, 9+11 kHz) at the same levels. Nothing masks the alias of a lone sine, so this asks more OS than music needs: for test-tone or mastering gear.
