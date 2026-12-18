@@ -34,7 +34,7 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
         elif typ == 'SWITCH':
             p = pos(ref, 'MID')
             if p not in ('HI', 'MID', 'LO'): raise SystemExit(f'FAIL {ref}: position {p} is not HI/MID/LO')
-            if p != 'MID' and 'C' in P and p in P: el.append(('R', ref, P['C'], P[p], RW))
+            if 'C' in P and p in P: el.append(('R', ref, P['C'], P[p], RW))
         elif typ == 'BUSSED_RN' and 'COM' in P:
             if v is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
             for pk, pn in sorted(P.items()):

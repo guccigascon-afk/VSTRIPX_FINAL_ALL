@@ -11,7 +11,7 @@
    - `wire-diff <net> <groups.txt> --board <B> [--pins PINS.csv] [--modes MODES.tsv]`
    - `op-compare <net> <tp.tsv> --mode dk --models <lib> --map <map.tsv>`
 3. Triage `## Gap` (AGENTS › linh kiện thiếu dữ liệu): `gmk.py ac <net> ... --sens 20%` hoặc `spice thd` + `ear a.csv b.csv`. Dưới Bỏ qua → đóng; UNVERIFIED dưới ngưỡng ghi `D2 <MODEL> UNVERIFIED: dưới ngưỡng (<lệnh>, <số>)`; nghe ra → thang 6 bậc, `fit_curve.py`.
-4. Model nghe ra mà `* gmk: VERIFIED` chưa có đường cong: `gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P]` (lệch > 10% thì `fit_curve.py` hoặc hạ `UNVERIFIED`).
+4. Model nghe ra mà `* gmk: VERIFIED` chưa có đường cong: `gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P]` (lệch > 10% thì `fit_curve.py` hoặc hạ `UNVERIFIED`; CSV cần dòng đầu `# src=<id> page=<p> method=table` để được gắn `VERIFIED`, đọc từ đồ thị ghi `method=plot` và giữ `UNVERIFIED`).
 5. `gmk.py lock <net> --root <Project>`.
 
 ## Ra

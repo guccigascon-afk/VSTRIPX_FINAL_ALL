@@ -103,8 +103,13 @@ def _gap_items(root):
         sec = ''
         for l in open(dp, encoding='utf8', errors='replace').read().splitlines():
             if l.startswith('# ') and not gear:
-                g = re.split(r'\s[(|→—-]', l[2:].strip())[0].strip()
-                gear = '' if '<' in g else g
+                raw_t = l[2:].strip()
+                if '→' in raw_t:
+                    rhs = re.split(r'\s[(|—-]', raw_t.split('→', 1)[1].strip())[0].strip()
+                    if rhs and '<' not in rhs: gear = rhs
+                if not gear:
+                    g = re.split(r'\s[(|→—-]', raw_t)[0].strip()
+                    gear = '' if '<' in g else g
             if l.startswith('## '): sec = l[3:].strip(); continue
             if re.match(r'Gap', sec) and l.startswith('|'):
                 cells = [c.strip() for c in l.strip().strip('|').split('|')]
@@ -354,11 +359,12 @@ _WALL_RX = re.compile(r'(please (log ?in|sign ?in)|you (must|need to) (be )?(log
 def _src_save_imgs(root, sid, base, imgs, cap=12):
     """download the content images of a captured page next to its evidence (so the agent can LOOK at them with Read); -> [header lines]"""
     import urllib.parse; out = []; evd = os.path.join(root, 'sources', 'ev')
-    for k, u in enumerate(imgs[:cap], 1):
+    for k, u in enumerate(imgs[:max(cap * 4, 48)], 1):
+        if len(out) >= cap: break
         st, ct, b = _http_get(urllib.parse.urljoin(base, u), _UA_BROWSER)
         d = _png_dims(b) if st == 200 else None
         if st != 200 or not d or len(b) < 2000: continue
-        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{k}{ext}'; open(os.path.join(evd, fn), 'wb').write(b)
+        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{len(out) + 1}{ext}'; open(os.path.join(evd, fn), 'wb').write(b)
         out.append(f'# img: sources/ev/{fn} sha={hashlib.sha256(b).hexdigest()} dims={d[0]}x{d[1]}')
     return out
 
@@ -442,9 +448,10 @@ def _src_fetch_cmd(root, rest):
         _src_store(root, cls, url, f'status=BLOCKED attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
         print(f'BLOCKED {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
     hit = [k for k in kws if k.lower() in text.lower()]
-    if hit:
-        qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
-        if len(qt) < 20 or qt.lower() not in re.sub(r'\s+', ' ', text).lower():
+    qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
+    qt_ok = len(qt) >= 20 and qt.lower() in re.sub(r'\s+', ' ', text).lower()
+    if hit or qt_ok:
+        if not qt_ok:
             sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Read the page, copy one real line (>=20 chars). Capture NOT logged.')
         res = 'FOUND'
     else:

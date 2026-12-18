@@ -84,7 +84,7 @@ fit_curve.py diode|zener|bjt|jfet|triode <data.csv> --name P --src ID [--pol N|P
 gmk.py init <dir> [--name N --code C --comp-base]  # dựng Project + VDL_COMP_DSP_Base -> dsp/
 gmk.py audit-diff <net> --models lib --map m --in A --out B [--levels -10,0,10]   # Lớp 1: dk vs ngspice (OP, FR, THD)
 extra/audit_mutate.py audit-mutate <net> [--board B]       # Lớp 2: Mutation Testing 20 ca bắt buộc FAIL đúng ref/node
-gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P] [--max-err 10]   # Lớp 3 (BJT: Ic + hFE)
+gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P] [--max-err 10]   # Lớp 3 (BJT: Ic + hFE); CSV cần `# src=<id> page=<p> method=table` để gắn VERIFIED (`method=plot` giữ UNVERIFIED)
 gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--oracle-spice] [--oracle-wav cap.wav] [--outdir DIR]
                                             # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)

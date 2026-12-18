@@ -123,7 +123,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
         elif typ == 'SWITCH':
             p = pos(ref, 'MID')
             if p not in ('HI', 'MID', 'LO'): raise SystemExit(f'FAIL {ref}: position {p} is not HI/MID/LO')
-            if p != 'MID' and p in P and 'C' in P and n(P[p]) != n(P['C']): L.append(f'RSW_{ref} {n(P["C"])} {n(P[p])} 1e-3')
+            if p in P and 'C' in P and n(P[p]) != n(P['C']): L.append(f'RSW_{ref} {n(P["C"])} {n(P[p])} 1e-3')
         elif typ in ('POT', 'TRIMMER') and {'HI', 'W', 'LO'} <= set(P):
             tot = si(val.split('@')[0]); x = si(val.split('@')[1]) / tot if '@' in val else float(pos(ref, 0.5))
             L += [f'R{ref}_LO {n(P["W"])} {n(P["LO"])} {max(tot * x, 1e-3)}', f'R{ref}_HI {n(P["HI"])} {n(P["W"])} {max(tot * (1 - x), 1e-3)}']
