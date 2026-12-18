@@ -1,5 +1,5 @@
 # netlist netlist/MP573_R2.net sha256 42b27d1c
-# dsp sha256 dsp/source/gmk_dk_runtime.h=9d04784f dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
+# dsp sha256 dsp/source/gmk_dk_runtime.h=50d69647 dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
 # CPU 2026-12-14, kit 0.16.5 runtime (gmk_dk_runtime.h 88c3afed -> 78c54df5). Same VM (2-core Xeon 2.30 GHz), g++ -O3 -DNDEBUG -std=c++17.
 # build: g++ -O3 -DNDEBUG -std=c++17 -DNOMINMAX -I<tree> vstripx_src/tests/bench.cpp ; old tree = same sources with runtime 88c3afed. cmd: bench <rate> 4 level=<dB> byLa502=1 byMu524=1 byTs500=1 byDriver=1
 # stereo, % of 1 core, program noise+tones (level 0 = -22.8 dBFS rms), MIN of 5 runs, old/new ALTERNATED; VM noise +-2 points.
@@ -40,3 +40,5 @@ New runtime, min of 5: 48k level 0/+12/+20 = 5.35/21.83/38.97 %; 96k = 5.51/22.5
 48k level 0/+12/+20: old 6.19/12.23/21.98 -> new 6.21/12.40/22.48 %; 96k: old 6.58/13.57/24.74 -> new 6.56/13.32/25.06 % (noise).
 2026-12-17 (kit 0.16.27): MEASURED, runtime 25fe12ac -> 9d04784f (unrolled sizes added, this circuit has 8 ports: no change), same bench, alternated:
 48k level 0/+12/+20: old 7.23/12.95/24.41 -> new 7.24/12.96/23.94 %; 96k: old 6.74/14.63/26.24 -> new 6.90/14.16/26.05 % (noise).
+2026-12-18 (kit 0.16.28): MEASURED, runtime 9d04784f -> 50d69647 (port table added for fixed circuits; MP573 has live pots, no table, Newton unchanged), bench <rate> 2 level=<dB> byLa502=1 byMu524=1 byTs500=1 byDriver=1, g++ -O3 -DNDEBUG, old/new alternated, min of 5, 4-core VM (noise +-2 points):
+48k level 0/+12/+20: old 4.74/9.52/17.39 -> new 4.88/11.37/18.21 %; 96k: old 6.36/10.30/21.27 -> new 5.65/12.11/20.04 %. +12 dB is 1.8 points worse in both rates (not explained; same order as VM noise, not proven noise).
