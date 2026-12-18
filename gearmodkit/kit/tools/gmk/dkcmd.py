@@ -669,6 +669,9 @@ inline float safe(float x, float lo, float hi, float fallback) noexcept {{
 }}
 constexpr int latencyOf(int s) noexcept {{ return s == 1 ? 0 : (s == 2 ? 14 : 20); }}      // 2x samples
 struct CompModel {{
+    CompModel() = default;
+    CompModel(const CompModel&) = delete;                      // the right channel's Model points into the left one (tblShare): a copy would dangle
+    CompModel& operator=(const CompModel&) = delete;
     static constexpr double kVfsIn = {vin_!r}, kVfsOut = {vout_!r};   // volts at 1.0 full scale
     static constexpr int kOs = {os_f};
     static constexpr int kSub = kOs / 2;                       // circuit solves per processFrame at 44.1/48 kHz
@@ -713,11 +716,14 @@ struct CompModel {{
         const auto& c0 = *{ns_}::configs[0];
         for (int g = 0; g < {ns_}::nPotGroups; ++g) pots_[size_t(g)] = size_t(g) < c0.pot0.size() ? c0.pot0[size_t(g)] : 0.5;
         potTarget_ = pots_;
-        for (auto& ch : dk_)
+        for (size_t c = 0; c < dk_.size(); ++c) {{
+            auto& ch = dk_[c];
             for (int k = 0; k < {ns_}::nConfigs; ++k) {{
+                ch[size_t(k)].tblShare = c ? &dk_[0][size_t(k)] : nullptr;      // 0.16.30: right channel reads the left channel's port table (built once)
                 ch[size_t(k)].prepare(*{ns_}::configs[k], rate * sub, {ns_}::nPotGroups ? pots_.data() : nullptr);
                 ch[size_t(k)].prepareGainAt();
             }}
+        }}
         for (auto& s : st_) s.reset();
         updateRestGain();
     }}
