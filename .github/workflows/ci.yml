@@ -35,7 +35,7 @@ jobs:
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root mp573_gate --release --allow-accept
       - name: Run TS500 release gate
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root gearmodkit/VDLTS500_0_1_6 --release --allow-accept
-      - name: Run AB528 gate (check, not release: open items are in its DECISIONS.md)
+      - name: Run AB528 gate (check only, open items in its DECISIONS.md)
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root ab528_gate
       - name: AB528 runtime equals kit template
         run: cmp gearmodkit/kit/templates/gmk_dk_runtime.h ab528_gate/dsp/source/gmk_dk_runtime.h
