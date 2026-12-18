@@ -1310,6 +1310,8 @@ def selftest_standalone():
         ('test_lu_reuse.py', '0.16.22 R4 kept-LU solver path across BJT/JFET/Triode/Op-amp+Opto + ON/OFF A/B <= -120 dB'),
         ('test_refusals.py', '0.16.22 R4 refusals: ac --sens, anchor fr_db, os-pick --cpu-only + clip/15kHz CPU'),
         ('test_stereo_simd.py', '0.16.23 stereo SIMD (AVX2+FMA/SSE2) + expCutoff + dual-mono safety across 5 device classes <= -120 dB'),
+        ('test_probe_isolation.py', 'Linux Probe STB_GNU_UNIQUE isolation: two Probe loads with different defaults stay isolated + 0 u symbols'),
+        ('test_ospick_rules.py', '0.a bass -60 dB harmonic cap (<100 Hz) + 0.e V/FS-anchored dBFS defaults, --dbfs/--input-gain, +6 dBFS stability, linear/alias split'),
     ]
     tdir = os.path.join(KIT, 'tests')
     on_disk = sorted(f for f in os.listdir(tdir) if f.startswith('test_') and f.endswith('.py')) if os.path.isdir(tdir) else []

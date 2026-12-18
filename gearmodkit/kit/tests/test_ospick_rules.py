@@ -1,0 +1,102 @@
+"""0.a + 0.e regression tests:
+1. 0.a: nmr() adds a -60 dB (0.1%) per-harmonic error cap when a tonal fundamental < 100 Hz dominates (A21/A22).
+2. 0.e: os-pick anchors default levels to V/FS (-18,0 dBFS peak) instead of unanchored -6,6 dBu, supports --dbfs and --input-gain,
+   checks stability at +6 dBFS, and separates linear mag/phase offset from alias-only NMR."""
+import math, os, re, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+KIT = os.path.dirname(HERE)
+ROOT = os.path.dirname(KIT)
+sys.path.insert(0, os.path.join(KIT, 'tools'))
+GMK = os.path.join(KIT, 'tools', 'gmk.py')
+FX = os.path.join(ROOT, 'fixtures', 'bridge_suite')
+
+
+def main():
+    import numpy as np
+    import gmk.ospick as osp
+    bad = 0
+
+    def say(ok, msg):
+        nonlocal bad
+        print(f"{'PASS' if ok else 'FAIL'} {msg}")
+        bad += not ok
+
+    # 1. Rule 0.a: bass harmonic error cap (-60 dB / 0.1%) for f0 < 100 Hz
+    fs = 48000
+    n = fs
+    t = np.arange(n) / fs
+    s30 = np.sin(2 * math.pi * 30.0 * t)
+    e_hi = 0.003 * np.sin(2 * math.pi * 90.0 * t)    # 0.3% H3 (-50.5 dB) -> must FAIL (> 0 dB)
+    e_lo = 0.0005 * np.sin(2 * math.pi * 90.0 * t)   # 0.05% H3 (-66.0 dB) -> must PASS (<= 0 dB)
+    v_hi, f_hi = osp.nmr(s30, e_hi, fs)
+    v_lo, _ = osp.nmr(s30, e_lo, fs)
+    say(v_hi > 5.0 and abs(f_hi - 90.0) < 5.0,
+        f'0.a bass cap: 30 Hz + 0.3% H3 must FAIL (> +5 dB @ 90 Hz), got {v_hi:+.1f} dB @ {f_hi:.0f} Hz')
+    say(v_lo <= -4.0,
+        f'0.a bass cap: 30 Hz + 0.05% H3 must PASS (<= -4 dB), got {v_lo:+.1f} dB')
+    pink = osp.wave('full mix (pink noise)', fs, n, fs)
+    v_pink, _ = osp.nmr(pink, pink * 1e-4, fs, music=True)
+    say(v_pink < -10.0,
+        f'0.a negative control: broadband pink noise does not false-trigger bass cap, got {v_pink:+.1f} dB')
+    # Non-integer-bin bass fundamental (41.2 Hz low E) + 0.3% H5 (206 Hz): centroid f0 must catch it
+    s41 = np.sin(2 * math.pi * 41.2 * t)
+    e41 = 0.003 * np.sin(2 * math.pi * (5 * 41.2) * t)
+    v41, f41 = osp.nmr(s41, e41, fs)
+    say(v41 > 5.0 and abs(f41 - 206.0) < 3.0,
+        f'0.a non-integer-bin bass: 41.2 Hz + 0.3% H5 must FAIL (> +5 dB @ 206 Hz), got {v41:+.1f} dB @ {f41:.0f} Hz')
+    # Short 43 ms frame (n=2048): tiny linear offset must not false-trigger via Hann sidelobe overlap at k=2
+    t_sh = np.arange(2048) / fs; s_sh = np.sin(2 * math.pi * 30.0 * t_sh)
+    v_sh, _ = osp.nmr(s_sh, s_sh * 0.001, fs, music=True)
+    say(v_sh < -10.0,
+        f'0.a short-frame guard (n=2048): tiny linear offset at 30 Hz must PASS, got {v_sh:+.1f} dB')
+
+    # 2. Rule 0.e: linear/phase separation helper
+    has_sep = hasattr(osp, 'linear_and_alias')
+    if has_sep:
+        s15 = np.sin(2 * math.pi * 15013.0 * t)
+        droop = (10 ** (-0.5 / 20.0) - 1.0) * s15
+        tone = 0.002 * np.sin(2 * math.pi * 3500.0 * t)
+        d_lin = osp.linear_and_alias(s15, droop, fs)
+        d_ali = osp.linear_and_alias(s15, droop + tone, fs)
+        say(abs(d_lin['lin_db'] + 0.5) < 0.05 and d_lin['alias_nmr'] < -30.0 and d_ali['alias_nmr'] > 10.0,
+            f"0.e linear/alias split: droop lin={d_lin['lin_db']:+.2f} dB alias={d_lin['alias_nmr']:+.1f} dB; +tone alias={d_ali['alias_nmr']:+.1f} dB")
+        # Independent phase tracking: 0.05 dB mag at 1 kHz must NOT hide +20 deg phase shift at 10 kHz
+        s1k = np.sin(2 * math.pi * 1000.0 * t); s10k = np.sin(2 * math.pi * 10000.0 * t)
+        ref_mp = 0.5 * s1k + 0.5 * s10k
+        err_mp = 0.5 * (10 ** (0.05 / 20.0) - 1.0) * s1k + 0.5 * (np.sin(2 * math.pi * 10000.0 * t + math.radians(20.0)) - s10k)
+        d_mp = osp.linear_and_alias(ref_mp, err_mp, fs)
+        say(abs(d_mp['lin_deg'] - 20.0) < 1.0 and abs(d_mp['lin_db'] - 0.05) < 0.02,
+            f"0.e independent mag/phase tracking: lin={d_mp['lin_db']:+.2f} dB / {d_mp['lin_deg']:+.1f} deg")
+    else:
+        say(False, '0.e linear_and_alias helper missing in gmk.ospick')
+
+    # 3. Rule 0.e: V/FS-anchored dBFS default on opto_comp.net picks --os 2 (old default -6,6 picked --os 4)
+    #    and --dbfs + --input-gain work as specified.
+    has_dbfs = hasattr(osp, 'dbfs_to_dbu')
+    if has_dbfs:
+        l_1v = osp.dbfs_to_dbu([-18.0, 0.0], 1.0, 0.0)
+        l_22 = osp.dbfs_to_dbu([-18.0, 0.0], 13.7908, 6.0)
+        say(abs(l_1v[1] - (-0.79)) < 0.02 and abs(l_22[0] - 10.0) < 0.05 and abs(l_22[1] - 28.0) < 0.05,
+            f'0.e dbfs_to_dbu: 1V/FS={l_1v}, +22dBu/+6dB gain={l_22}')
+    else:
+        say(False, '0.e dbfs_to_dbu helper missing in gmk.ospick')
+
+    with tempfile.TemporaryDirectory(prefix='gmk_ospick_0e_') as td:
+        r = subprocess.run(
+            [sys.executable, '-I', GMK, 'os-pick',
+             os.path.join(FX, 'opto_comp.net'), '--models', os.path.join(FX, 'models.lib'),
+             '--map', os.path.join(FX, 'sync_map.tsv'), '--gnd', '0V,GND',
+             '--in', 'IN', '--out', 'OUT', '--no-auto', '--os-list', '2,4',
+             '--save', os.path.join(td, 'op.txt')],
+            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300,
+        )
+        m_os = re.search(r'^=> os-pick: use --os (\d+) in dk bridge', r.stdout, re.M)
+        has_stab = '+6 dBFS' in r.stdout and 'dBFS' in r.stdout
+        say(r.returncode == 0 and m_os is not None and m_os.group(1) == '2' and has_stab,
+            f"0.e default dBFS on opto_comp (1 V/FS): want --os 2 + dBFS/+6 dBFS stability, got os={m_os.group(1) if m_os else '?'} rc={r.returncode}")
+
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__':
+    main()

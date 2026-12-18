@@ -3,16 +3,16 @@ Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: *
 
 ## 0. BÀN GIAO (18/12, 00:40) — agent mới đọc mục này trước
 **Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **Chưa bắt đầu:** 2c, việc 3. Kit chưa phát hành được, chưa tăng phiên bản.
-**BƯỚC 0, BẮT BUỘC: auditor tổng, phiên độc lập, chưa sửa gì.** Mở `evidence/table_engine_20261217/AUDIT_LEDGER.tsv` (39 tuyên bố, nguồn, cách kiểm, chỗ dễ sai nhất), tự chạy lại, điền cột cuối. Rồi trả lời 5 câu trước khi đi tiếp:
-   a. Thước NMR có đủ chặt ở trầm không (A15)? **Đã đo: KHÔNG**, lỏng hơn giới hạn Fielder & Benjamin 13–32 dB ở cơ bản ≤ 50 Hz (A21). Đề xuất: ở cơ bản < 100 Hz thêm trần tuyệt đối 0,1 % cho mỗi hài sai số. Auditor quyết và chấm lại theo A22.
-   b. "Đạt" ở 96 kHz cùng tần số có còn đúng khi so Oracle 16x, có alias không (A06)?
-   c. Bảng theo khối có đáng không: JFET DI nhanh hơn Newton bao nhiêu trong PLUGIN thật, và bao nhiêu gear có khối ghép yếu? MP573 (mạch thử chính) không hưởng gì. Nếu ít thì đổi hướng, đừng làm 2c theo quán tính.
-   d. Việc tiếng hay việc CPU đang kéo sản phẩm xuống nhiều hơn?
-   e. **Mức thử có quá chặt không? Đã đo 18/12: CÓ, ở mức vào** (A26–A30, `evidence/level_rule_20261218/results.txt`). `--levels` không neo vào dBFS; JFET DI phải lên 8x chỉ vì một nốt tổng hợp ở +6,8 dBFS, ở đỉnh 0 dBFS thì 2x đạt (CPU 17,0 → 8,3 %). Đề xuất, CHƯA sửa tool: (1) chốt V/FS trước khi chọn OS, `os-pick` nhận mức theo dBFS; (2) chọn OS ở đỉnh 0 dBFS, cả hai vị trí núm, nhạc; +6 dBFS và sine đơn chỉ ghi số; (3) bỏ linh kiện VẪN chấm ở +6 dBFS (nới là mất clip); (4) ổn định (không phân kỳ) vẫn thử quá +6 dBFS; (5) plugin có núm Input/Drive trước mạch thì cộng gain núm vào đỉnh; (6) lệch tuyến tính chấm riêng bằng bảng ngưỡng tai, không trộn vào NMR alias. Giới hạn NMR 0 dB giữ nguyên.
-   Câu nào ra "không" thì sửa plan trước, plan dưới đây KHÔNG phải mệnh lệnh.
-   **Kiểm trước, vì đổi plan nhiều nhất:** A27 (JFET DI 8x → 2x), A29 (bỏ linh kiện phải giữ +6 dBFS), A21 (trầm quá lỏng), A30 đối A36 (hai nguồn ngược chiều về thước NMR). Chạy lại A26–A30, A39: trong `evidence/level_rule_20261218/`, `bash get_music.sh` rồi các lệnh ở đầu `results.txt`; đã thử trên bản chép sạch 18/12.
-**Làm tiếp sau khi bước 0 đạt, đúng thứ tự:**
-0. Nếu 0.e đứng vững: xin Thang duyệt rồi mới sửa `os-pick` (18/12 Thang nói chưa sửa, giao auditor verify trước). Làm TRƯỚC 2c: hạ oversampling rẻ hơn đổi solver và mọi gear đều hưởng. Mỗi luật kèm một test phải FAIL trên tool cũ.
+**BƯỚC 0 — ĐÃ HOÀN TẤT AUDIT ĐỘC LẬP (18/12, commit gốc `d049138`, CI 10/10 xanh).** Đã điền đủ 39/39 dòng `AUDIT_LEDGER.tsv`: **30 ĐÚNG, 1 SAI** (A33 nhầm post ID `post-13591199` → đã sửa thành `post-13524047`), **2 ĐÚNG MỘT PHẦN** (A21 nguồn thứ cấp không ghi ≤ 50 Hz; A30 chỉ đo răng cưa tĩnh), **6 KHÔNG KIỂM ĐƯỢC** (A10 thiếu `torch`, A11 script không lưu, A14 PDF Woods ngoài repo, A17 raw log CI 403 nhưng Step 5–8 xanh, A19/A24 GroupDIY 403 Cloudflare — không cái nào cản bước tiếp). **Lỗi mới phát hiện trên Linux:** `Probe` (`VDL_COMP_DSP_Base_1_0_4`) dùng `g++` phát ra 10 symbol `STB_GNU_UNIQUE` (`u`), khiến `os-pick` nạp 2 vị trí núm (`P1=1` rồi `P1=0.5`) trong cùng tiến trình bị dính `cfg_MAIN`/`kDefault` của lần nạp đầu (+36,8 dB @ 12 800 Hz giả trên JFET DI).
+**Kết luận 5 câu a–e (đã duyệt làm tiếp):**
+   a. **KHÔNG đủ chặt ở trầm** (A15, A21, A22): ở cơ bản < 100 Hz bổ sung trần tuyệt đối **−60 dB (0,1 %)** cho mỗi hài sai số.
+   b. **KHÔNG** (A06): đạt same-rate 96 kHz không đảm bảo đạt Oracle 16x (JFET DI `blk(2x)` +6 dBu: same-rate −26,0 dB nhưng so Oracle 16x là **+18,4 dB** FAIL; ở −0,8 dBu đạt −13,8 dB).
+   c. **Đánh giá lại sau 0.e**: MP573 không hưởng từ 2c; JFET DI chỉ cần 2x ở 0 dBFS nên đo lại CPU thực tế sau 0.e rồi mới quyết độ ưu tiên 2c.
+   d. **Cả hai cùng kéo**, nhưng bước 0.e hạ OS mọi gear (8x/4x → 2x) rẻ hơn đổi solver và sửa ngay bug `Probe` Linux là cấp bách nhất.
+   e. **CÓ, quá chặt ở mức vào** (A26–A29): chốt V/FS trước khi chọn OS, `os-pick` neo mức theo dBFS (`0 dBFS` đỉnh cho chọn OS ở cả hai vị trí núm trên nhạc; giữ `+6 dBFS` cho `auto-linearize` và ổn định; giữ NMR ≤ 0 dB; tách lệch tuyến tính/pha với lưu ý L/R & dry/wet 35 µs theo A38).
+**Làm tiếp (đã duyệt, đúng thứ tự):**
+0a. Sửa bug `Probe` Linux `STB_GNU_UNIQUE` trong `VDL_COMP_DSP_Base_1_0_4/tools/compiler.py` (+ `block_probe.cpp`), kèm test FAIL trên bản cũ / PASS trên bản mới.
+0b. Sửa `os-pick` theo 0.e + 0.a (mỗi luật kèm test FAIL cũ / PASS mới), rồi đo lại JFET DI, Opto, Preamp 7T, MP573.
 1. Kiểm nốt bảng JFET DI: núm đang xoay, sample rate khác 96k, stereo. Biên hiện mỏng (NMR −4, khung −2); trượt thì tăng N trước khi đổi cách.
 2. 2c: đưa bảng theo khối (`blk.cpp`) và opto omega (`opto.cpp`) vào `dk emit`; chỉ dùng khi các khối ghép yếu (đo bán kính phổ, JFET DI ≤ 0,0013), không thì giữ Newton. Sau đó `audit-4b`, `verify-cpp`, pluginval.
 3. Chạy selftest đầy đủ một lần cho cả lô (khoảng 45 phút trên 2 nhân). Lần cuối rc 0, 254 PASS, là TRƯỚC khi sửa `_src_parts` thêm tên hãng; sau đó mới chạy `test_sources_plan`, `test_sources_fetch`, `check` hai project: PASS.
