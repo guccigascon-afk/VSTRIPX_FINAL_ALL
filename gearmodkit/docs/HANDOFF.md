@@ -1,6 +1,17 @@
-# HANDOFF — Gear Mod Kit 0.16.31 (chỉ dành cho bảo trì/phát triển bộ kit)
+# HANDOFF — Gear Mod Kit 0.16.31 (bảo trì kit + bàn giao giữa agent)
 
-> Luật làm gear ở `kit/AGENTS.md`; đích, hiện trạng, plan ở `STATE.md`. File này chỉ nói cách bảo trì và phát hành kit. Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
+> Luật làm gear ở `kit/AGENTS.md`; đích, hiện trạng, plan ở `STATE.md`. File này nói cách bảo trì/phát hành kit, và §0 là bàn giao cuối 18/12 (Claude -> agent sau, chỉ đọc git). Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
+
+## 0. KIỂM LẠI CHAT 18/12 (bàn giao cho agent sau; đọc trước khi làm tiếp)
+Thang dừng dùng Claude, agent sau chỉ đọc git (không có memory của Claude). Dưới đây là những chỗ CHƯA thành thật / CHƯA xong. Trạng thái nhánh: `feat/v1-kit-and-vstripx` = kit 0.16.31 (PR #3–#6 đã merge, CI xanh). PR #2 (nhánh này -> `main`) còn mở; `main` = `d6085a1`, cũ 147 commit, KHÔNG đụng.
+1. **Phép thử agent độc lập mới đạt MỘT PHẦN.** Báo "tái lập giữa hai agent" là quá tay: agent AB528 đã đọc STATE + memory (không phải agent mới tinh), và đo trên VM nhiễu 1,4-1,8x. Cần agent không đọc STATE/memory chạy lại AB528 từ gói slim để chốt.
+2. **Dossier GroupDIY chưa đọc hết** (`gearmodkit/refs/groupdiy_dossier_20261218.md`, chỉ ưu tiên thread có số, không phải "exhaust"). Chưa đọc: Calrec PQ 10, Neve Portico, DIY DUAL GE, [BUILD] The F, DB54, GSSL add-on, TG1 Zener, PYE, SB4000, STA Level. Chưa đọc ảnh schematic (giá trị R6/RV2/C2 của Heikki). groupdiy.com bị proxy chặn qua curl nhưng browser pane của app đọc được (JS fetch + DOMParser). Ý tưởng GroupDIY chưa được đưa vào AB528/modmaster.
+3. **Chưa hết cỡ:** MP573 ~92 % CPU (Newton). AB528 CPU stereo 96k 17-60 % và CHƯA release (4 PROXY, lõi biến áp UTM2545/3523 không có dữ liệu, anchor 3/16, audit_diff 1,7 mV). Thiếu Windows/macOS/DAW/ABX (pluginval chỉ Linux). Woods/X8 TS500 chưa đóng (méo biến áp trầm đi ngược Woods, NMR ≤ -18 dB). A28-A30 chưa làm. Mở khóa SPICE card (BC560C/2N6491/Z5V1/LED) cần cho phép proxy onsemi.com + assets.nexperia.com, hoặc Thang tự tải.
+4. **Nợ kit:** `--config` bỏ qua `--set` toàn cục (thêm P1=1 vào từng config); thiếu hướng dẫn chọn V/FS trong tài liệu slim (một `--level` cho 18 gain config làm Z6k_G1 FAIL ở -50, dùng -40); nhãn "kept nonlinear (heard)" của os-pick gây hiểu nhầm; `compiler.py` của SAT và TS500 chưa vá STB_GNU_UNIQUE (không có block_probe nên rủi ro thấp); YAML tên bước CI không được chứa ": ".
+5. **Nhánh merge rồi, xoá được** (proxy chặn xoá từ phiên Claude): `fix/ospick-bass-signal-0.16.29`, `fix/tblshare-rt-0.16.30`, `feat/preamp7t-port-table`.
+6. **Thứ tự làm:** (a) agent mới tinh chạy lại AB528 từ gói slim, không đọc STATE; (b) đọc nốt GroupDIY, đưa vào modmaster/nguồn tiếng; (c) AB528 CPU + biến áp; (d) MP573 Newton.
+7. **Cách Thang làm việc:** quyết và làm, không hỏi lại; CI xanh thì tự merge vào `feat/v1-kit-and-vstripx`, không xin duyệt; kết luận trước, ngắn, tiếng Việt, không nịnh; ít thread, ít token; không chạy lại full selftest khi CI xanh; không đề xuất đo máy thật.
+8. **Claude đã sai, đừng lặp:** giả thuyết MP573 "clean" do -0,8 dBu (đã rút); đẩy việc Chrome sang máy Thang dù Thang cấm động vào máy; chồng chỉ thị lên thread Thang vừa thêm; tự chấm "hết cỡ" khi chưa đạt.
 
 ## 1a. Trạng thái 16/12 (kit 0.16.27; CHƯA xác nhận lại ở 0.16.31: chạy lại `check`/`selftest` trước khi phát hành, xem STATE §0) — thay cho mọi số cũ hơn ở dưới
 | Mục | Kết quả | Lệnh |
