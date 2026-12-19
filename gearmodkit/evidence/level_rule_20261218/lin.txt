@@ -1,0 +1,30 @@
+## preamp7 hot [-20, 5.2]
+auto-linearize at 2x, levels [-20, 5.2] dBu (the last one = +6 dBFS or the top of --levels), 11 nonlinear part(s):
+  kept nonlinear (heard)    : Q1 +7.7 dB, Q2 +9.6 dB, Q3 (unstable), Q4 +19.5 dB, Q8 +21.6 dB
+  constant, nobody hears it : D3, D4, LD1, LD2, Q5, Q7
+## preamp7 0 dBFS [-20, -0.8]
+auto-linearize at 2x, levels [-20, -0.8] dBu (the last one = +6 dBFS or the top of --levels), 11 nonlinear part(s):
+  kept nonlinear (heard)    : -
+  constant, nobody hears it : D3, D4, LD1, LD2, Q1, Q2, Q3, Q4, Q5, Q7, Q8
+## jfetdi 0 dBFS, P1=.5 only [-20, -0.8]
+auto-linearize at 2x, levels [-20, -0.8] dBu (the last one = +6 dBFS or the top of --levels), 2 nonlinear part(s):
+  kept nonlinear (heard)    : J1 +30.5 dB
+  constant, nobody hears it : Q1
+## jfetdi -6 dBFS [-20, -6.8]
+auto-linearize at 2x, levels [-20, -6.8] dBu (the last one = +6 dBFS or the top of --levels), 2 nonlinear part(s):
+  kept nonlinear (heard)    : J1 +28.6 dB
+  constant, nobody hears it : Q1
+## mp573 MIC10 0 dBFS [4, 22]
+auto-linearize at 2x, levels [4, 22] dBu (the last one = +6 dBFS or the top of --levels), 3 nonlinear part(s):
+  kept nonlinear (heard)    : Q4 +25.7 dB, Q5 +15.8 dB, Q6 +26.8 dB
+  constant, nobody hears it : -
+## mp573 MIC10 -6 dBFS [4, 16]
+auto-linearize at 2x, levels [4, 16] dBu (the last one = +6 dBFS or the top of --levels), 3 nonlinear part(s):
+  kept nonlinear (heard)    : -
+  constant, nobody hears it : Q4, Q5, Q6
+hot pick -0.8 dBu full:-999 saw:-76 Hunga:-999 Kevin:-999 admir:-999 soroh:-999
+hot pick +2.2 dBu full:-999 saw:-71 Hunga:-999 Kevin:-96 admir:-999 soroh:-13
+hot pick +5.2 dBu full:-33 saw:-58 Hunga:-18 Kevin:-22 admir:-32 soroh:-9
+0 dBFS pick -0.8 dBu full:-58 saw:-41 Hunga:-54 Kevin:-62 admir:-69 soroh:-47
+0 dBFS pick +2.2 dBu full:-28 saw:9 Hunga:-6 Kevin:-28 admir:-17 soroh:8
+0 dBFS pick +5.2 dBu full:3 saw:25 Hunga:21 Kevin:8 admir:13 soroh:33

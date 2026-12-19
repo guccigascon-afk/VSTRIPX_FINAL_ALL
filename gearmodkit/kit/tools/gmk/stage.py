@@ -31,7 +31,32 @@ def _table_data_rows(sec_text):
 
 def _holes(txt):
     # 0.15.2: not a hole = markdown autolink `<https://…>` or a comparison glued to a word (`THD<0.1% … Zin>10k`)
-    return re.findall(r'(?<!\w)<(?![\s=]|(?:https?|ftp|mailto):)[^<>\r\n]*?(?<!\s)>(?!\w)', txt or '')
+    # 0.16.32: ignore `<...>` inside fenced code blocks or inline code spans (e.g. `` `SWITCH MID=<node>` ``),
+    # while still flagging bare template placeholders wrapped in backticks (`` `<5 dòng, …>` ``).
+    s = re.sub(r'```[\s\S]*?```', '', txt or '')
+    s = re.sub(r'`(?!<[^`<>\r\n]+>`)[^`\r\n]+`', '', s)
+    return re.findall(r'(?<!\w)<(?![\s=]|(?:https?|ftp|mailto):)[^<>\r\n]*?(?<!\s)>(?!\w)', s)
+
+
+_EAR_TARGET_RE = re.compile(
+    r'(?:^|[/\\_.-])(target|ref|reference|spec|manual|capture|hw|real|bench|meas|measured|truth|golden|oracle)(?:$|[/\\_.-])',
+    re.I,
+)
+
+
+def _is_ear_mod_diff(lines):
+    """True when an ear*.txt compares pre vs post (or two mod/switch states) in S2 rather than post vs target."""
+    for ln_ in lines[:5]:
+        m = re.search(r'#\s*gmk\b.*\bear\b.*\|\s*A\s+(.+?)\s*\|\s*B\s+(.+?)\s*$', ln_)
+        if not m:
+            continue
+        a_p, b_p = m.group(1).strip(), m.group(2).strip()
+        if not a_p or not b_p or a_p == b_p:
+            return False
+        if _EAR_TARGET_RE.search(a_p) or _EAR_TARGET_RE.search(b_p):
+            return False
+        return True
+    return False
 
 
 def _check_models(root, cfg, manifest, kit_ledger):
@@ -209,7 +234,7 @@ def _eval_s2(root, text, cfg, rows, s1):
                 continue
             seen.add(tok)
             fp = os.path.join(root, tok)
-            if not os.path.isfile(fp):
+            if not os.path.isfile(fp) and not (tok.lower().endswith('.vst3') and os.path.isdir(fp)):
                 issues.append(f'file bằng chứng thiếu: {tok}')
                 continue
             if fp.lower().endswith(('.wav', '.png', '.aif', '.aiff', '.flac', '.vst3', '.zip')):
@@ -223,10 +248,36 @@ def _eval_s2(root, text, cfg, rows, s1):
                     break
             head = blk.strip().splitlines()[0]
             if os.path.basename(tok).startswith('ear') and any(l.strip().startswith('=> SỬA') for l in lines):
-                if not any(k in head.upper() for k in ('GAP', 'FAIL', 'ACCEPT')) and 'ACCEPT ' not in blk:
+                if not _is_ear_mod_diff(lines) and not any(k in head.upper() for k in ('GAP', 'FAIL', 'ACCEPT')) and 'ACCEPT ' not in blk:
                     issues.append(f'{tok}: có verdict `=> SỬA` chưa xử lý')
 
     return {'pass': not issues, 'issues': issues}
+
+
+def _next_dsp(root, rows):
+    """First S3–S5 artefact that is missing on the locked netlist, with the command that makes it (guidance only; `check --release` is the judge)."""
+    import glob
+    net = rows[-1] if rows else {'file': '<net>', 'sha': ''}
+    rd = lambda f: open(f, encoding='utf-8', errors='replace').read()
+    files = [f for f in glob.glob(os.path.join(root, '**', '*.txt'), recursive=True) if 'superseded' not in f.split(os.sep)]
+    on = lambda stem: [t for f in files if os.path.basename(f).lower().startswith(stem) for t in [rd(f)] if net['sha'][:8] in t]
+    has = lambda stem: any(os.path.basename(f).lower().startswith(stem) for f in files)
+    NL = f'{net["file"]} --models spice/models.lib --map sync_map.tsv --in <IN> --out <OUT>'
+    hdr = [f for f in glob.glob(os.path.join(root, 'dsp', 'source', '*_dk.h')) if net['sha'][:8] in rd(f)[:400]]
+    dp, _ = find_ledger(root, None); gap_ok = bool(dp) and 'MODEL GAP' in rd(dp)
+    fq = {x for t in on('audit4b') for x in re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', t)}
+    steps = [
+        (any('=> PASS audit-diff' in t or ('=> MODEL GAP' in t and gap_ok) for f in files if os.path.basename(f).lower().startswith('audit_diff') for t in [rd(f)]), 'S3', f'so Oracle với ngspice (cần `=> PASS audit-diff`; nếu ra `=> MODEL GAP` thì ghi `MODEL GAP` + số vào Gap của DECISIONS.md): `gmk.py audit-diff {NL} --levels -10,0,10 > evidence/audit_diff.txt`'),
+        (any('oracle ngspice' in t for t in on('verify_cpp')), 'S3', f'kiểm C++: `gmk.py dk verify-cpp {NL} --oracle-spice > evidence/verify_cpp.txt`'),
+        (any('=> os-pick: use' in t for t in on('os_pick')), 'S3', f'chọn oversampling nhẹ nhất chưa nghe ra: `gmk.py os-pick {NL} --set <pot> --levels <mức làm việc>,<mức ép mạnh nhất>`'),
+        (bool(hdr), 'S3', f'sinh plugin: `gmk.py dk bridge {NL} --outdir dsp --name <ten> --os <N> [--linearize ...] (chép dòng `=> os-pick`, ghi vào `- emit:` của DECISIONS) --names "P1=Volume" [--vfs-out <V>]`, rồi `python3 dsp/run.py check`'),
+        (has('cpu'), 'S4', 'đo CPU stereo của plugin: `gmk.py os-pick --cpu-only --dsp dsp`'),
+        (len(fq) >= 2, 'S4', f'sản phẩm vs Oracle: `gmk.py audit-4b {NL} --set <pot> --dsp dsp --params <pot> --levels -20,-10,0 --f 1000 > evidence/audit4b_1000.txt`, lặp với `--f 5000`'),
+        (has('pluginval'), 'S4', 'build: `python3 dsp/run.py build --juce <JUCE>`, rồi `gmk.py dsp-stamp > evidence/pluginval.txt` và pluginval `--strictness-level 10 --validate <.vst3> >> evidence/pluginval.txt`'),
+    ]
+    for ok, st, msg in steps:
+        if not ok: return f'{st}: {msg}'
+    return 'S5: trích các file evidence vào block cuối của DECISIONS.md, rồi `gmk.py check --root . --release`'
 
 
 def evaluate_stages(root='.', decisions=None):
@@ -251,7 +302,7 @@ def evaluate_stages(root='.', decisions=None):
     elif not s2['pass']:
         cur, nxt = 'S2', 'Hoàn tất S2: vòng block mod (`ac --sens` -> `ac`/`spice` -> `ear` -> `gmk.py lock`, `kit/stages/S2_mod_block.md`)'
     else:
-        cur, nxt = 'S3+', 'S0–S2 đạt; sẵn sàng cho S3 Oracle (`gmk.py dk verify-cpp` / `audit-diff`) hoặc `gmk.py check --release`'
+        cur, nxt = 'S3+', _next_dsp(root, rows)
     return {
         'ok': True,
         'version': VERSION,

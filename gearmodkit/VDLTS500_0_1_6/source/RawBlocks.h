@@ -1,9 +1,9 @@
 // TS500 sound, one channel at 4x host rate. Fixed storage; all coefficients are set in prepare() off the callback.
 // Chain (sheets 1-3): T1/U1b -> U1a DRIVE -> U2a pre-emphasis -> SW1 clamp -> U3b -> 5x620R -> HD1 -> U2b playback
 //                     -> U10a head bump -> U10b low-pass -> U11a de-emphasis -> U12a/Q1/T2.
-// Latency: one ADAA2 per branch + one shared Fir3 = 2 samples at 4x, as assumed by the base PDC (76 host samples).
+// Latency: 4 samples at the OS rate (Lo/Hi: ADAA2 + 2 pad + shared Fir3; Mid: see aMid) + pad; PDC 77, or 71 at 2x.
 // 0.1.1 anti-aliasing (no PDC/CPU change): U2a swing folded into the Lo/Hi/Mid static tables; Mid's ADAA2 sits on the hard
-// U3b/buffer swing after C6/C7 (the zener clamp is soft and evaluated directly); Fir3 (linear ADAA droop EQ) moved after
+// U3b/buffer swing after C6/C7 (14/12: the Mid clamp table has its own ADAA2 too, see aMid); Fir3 (linear ADAA droop EQ) moved after
 // the last nonlinearity (U10a) so its +8 dB near 4x-Nyquist lift no longer drives U10a / the core.
 #pragma once
 #include <algorithm>
@@ -15,13 +15,20 @@ using ts500::ClampBank;
 struct RawBlock {
     ts500::Bq dcIn,pre,loC6,loC7,hiC6,hiC7,midC6,midC7,cut[3],boost[3],lp[3],de;
     ts500::InputTransformer t1;ts500::CoilCurrent coil;ts500::CoreHysteresis core;ts500::HeadError headErr;
-    const vdl341::Curve* stage[kModes]{};const vdl341::Curve* railBuf=nullptr;vdl341::Adaa2 adaa[kModes];vdl341::Fir3 fir;
+    const vdl341::Curve* stage[kModes]{};const vdl341::Curve* railBuf=nullptr;vdl341::Adaa2 adaa[kModes],aMid;vdl341::Fir3 fir,firMid;
+    // 14/12: Mid is clamp ADAA2 -> C6/C7 -> rail ADAA2 -> droop FIR (3 samples at the OS rate + the shared FIR);
+    // Lo/Hi are padded by 2 so the three branches stay aligned. pad = extra delay making the plug-in latency an integer.
+    double loZ[2]{},hiZ[2]{};float padZ[2]{};int pad=0;
+    static double delay2(double* z,double x) noexcept {const double y=z[1];z[1]=z[0];z[0]=x;return y;}
     bool coreFit=ts500::kHd1CoreFit;   // target-fit layer switch (HD1 core saturation)
     double coreEta=ts500::kCoreRayleigh,coreSat=ts500::kCoreSatH,headC=ts500::kHeadC,g1b=1,headGain=1,outNorm=1;
     double* tap=nullptr;
+    double im=0,imStep=0;   // T2 magnetising current [A] and T/L of one internal sample
     bool on[3]{},bon[3]{},lon[3]{};   // 0.1.5 idle-branch skip: branch runs only while its switch weight > 0   // bench only (tests/bench_jpk.cpp): TP1..TP6 volts; null in the product, no effect on output
     static void clr(ts500::Bq& b) noexcept {b.z1=b.z2=0;}
-    void prepare(double fs,const ClampBank& bank) noexcept {
+    void prepare(double fs,const ClampBank& bank,int padSamples=2) noexcept {
+        im=0;imStep=1.0/(fs*ts500::kT2Lm);
+        pad=padSamples;loZ[0]=loZ[1]=hiZ[0]=hiZ[1]=0;padZ[0]=padZ[1]=0;firMid={};
         using namespace ts500;
         t1.prepare(fs);
         const double wHf=2*kPi*18000.0;                        // HF sections prewarped at 18 kHz (min. 20 Hz-20 kHz error)
@@ -45,7 +52,7 @@ struct RawBlock {
         for(int m=0;m<kModes;++m)stage[m]=&bank.stage[m].curve;
         railBuf=&bank.railBuf.curve;
         adaa[0]={};adaa[0].prime(*stage[0],0.0,0.0);adaa[2]={};adaa[2].prime(*stage[2],0.0,0.0);
-        adaa[1]={};adaa[1].prime(*railBuf,0.0,0.0);fir={};
+        adaa[1]={};adaa[1].prime(*railBuf,0.0,0.0);aMid={};aMid.prime(*stage[1],0.0,0.0);fir={};
         g1b=R60/(kT1SecDcr+R1+R2)*(kT1SecDcr+R1+R2)/(kSourceOhms+kT1PriDcr+kT1SecDcr+R1+R2);   // T1 DCR divider x U1b (mid-band)
         double ginf=1.0/R20;for(double r:kPbR)ginf+=1.0/r;
         headGain=headC/(ginf*R19);                             // U2b gain x coil divider = c Zf_inf/R19 (flat by design)
@@ -62,13 +69,14 @@ struct RawBlock {
         // 0.1.5: a branch with weight exactly 0 is skipped (bit-identical while no switch moves); on re-entry its filters
         // restart from zero and its ADAA is primed at the current input, inside the switch fade.
         double lo=0,mid=0,hi=0;
-        if(mw[0]>0){if(!on[0]){clr(loC6);clr(loC7);adaa[0]={};adaa[0].prime(*stage[0],P,P);on[0]=true;}
-            lo=loC7.run(loC6.run(adaa[0].step(*stage[0],P)));}else on[0]=false;
-        {const double u=midC7.run(midC6.run(stage[1]->f(P)));     // Mid: C6 removes clamp DC before U3b clips; kept running
-            if(mw[1]>0){if(!on[1]){adaa[1]={};adaa[1].prime(*railBuf,u,u);on[1]=true;}   // so its DC state is settled on re-entry
-                mid=adaa[1].step(*railBuf,u);}else on[1]=false;}
-        if(mw[2]>0){if(!on[2]){clr(hiC6);clr(hiC7);adaa[2]={};adaa[2].prime(*stage[2],P,P);on[2]=true;}
-            hi=hiC7.run(hiC6.run(adaa[2].step(*stage[2],P)));}else on[2]=false;
+        if(mw[0]>0){if(!on[0]){clr(loC6);clr(loC7);loZ[0]=loZ[1]=0;adaa[0]={};adaa[0].prime(*stage[0],P,P);on[0]=true;}
+            lo=delay2(loZ,loC7.run(loC6.run(adaa[0].step(*stage[0],P))));}else on[0]=false;
+        {if(mw[1]>0&&!on[1]){aMid={};aMid.prime(*stage[1],P,P);}
+         const double u=midC7.run(midC6.run(mw[1]>0?aMid.step(*stage[1],P):stage[1]->f(P)));     // Mid: C6 removes clamp DC before U3b clips; kept running
+            if(mw[1]>0){if(!on[1]){adaa[1]={};adaa[1].prime(*railBuf,u,u);firMid={};on[1]=true;}   // so its DC state is settled on re-entry
+                mid=firMid.step((float)adaa[1].step(*railBuf,u));}else on[1]=false;}
+        if(mw[2]>0){if(!on[2]){clr(hiC6);clr(hiC7);hiZ[0]=hiZ[1]=0;adaa[2]={};adaa[2].prime(*stage[2],P,P);on[2]=true;}
+            hi=delay2(hiZ,hiC7.run(hiC6.run(adaa[2].step(*stage[2],P))));}else on[2]=false;
         const double vu2=double(mw[0])*lo+double(mw[1])*mid+double(mw[2])*hi;   // U3b out = TP2
         const double h=coil.run(vu2)/kRailBufV;                   // HD1 current, 1.0 = U3b clip level
         const double m=coreFit?coreSat*std::tanh(h/coreSat):h;   // HD1 core saturation [target-fit, UNVERIFIED]
@@ -82,8 +90,13 @@ struct RawBlock {
         const double tp6=de.run(l);                                // U11a
         if(tap){tap[0]=v;tap[1]=vu2;tap[2]=pb;tap[3]=bump;tap[4]=l;tap[5]=tp6;}
         const double tp7=2.0*double(p2)*tp6;                       // P2 (OUTPUT) + U12a x2
-        const double ca=tp7>=0?rail(tp7,kClassAPosV):-rail(-tp7,kClassANegV);   // Q1 / U13 class-A limits
-        return float(ca*(kOutStageGain/2.0)*outNorm);          // T2 1:2
+        constexpr double kZ=kT2PriDcr+kT2SecRefl,kK=1.0+kT2PriDcr/kT2SecRefl;   // T2 seen from TP7
+        const double vneg=std::max((kClassAIq+im/kK)/(1.0/kZ+1.0/R40),0.5);      // Q1 cut-off level with the stored current
+        const double ca=tp7>=0?rail(tp7,kClassAPosV,kClassAKnee):-rail(-tp7,vneg,kClassAKnee);          // Q1 / U13 class-A limits
+        im+=imStep*(ca-kT2PriDcr*(ca/kZ+im/kK));                                // L dim/dt = voltage on the T2 core
+        float y=float(ca*(kOutStageGain/2.0)*outNorm);
+        if(pad>0){const float o=padZ[pad-1];padZ[1]=padZ[0];padZ[0]=y;y=o;}
+        return y;          // T2 1:2
     }
 };
 }

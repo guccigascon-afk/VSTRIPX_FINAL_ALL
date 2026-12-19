@@ -1,0 +1,7 @@
+# ASAN+UBSAN r6 (vstripx_src, git eec763e, 2026-12-12)
+# cmd: cmake -B xb/asan -S vstripx_src -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVDL_BUILD_PLUGIN=OFF -DCMAKE_CXX_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"; build native_check sc_check; ctest -R "native_check|sc_check"
+# NOT RUN: callback_check (exists only with plugin build, CMakeLists.txt:93; CI step lists it but with VDL_BUILD_PLUGIN=OFF it has no target).
+# sanitizer reports (runtime error / AddressSanitizer) in log: 0
+1/2 Test #1: native_check .....................   Passed   38.42 sec
+2/2 Test #2: sc_check .........................   Passed    0.01 sec
+100% tests passed, 0 tests failed out of 2

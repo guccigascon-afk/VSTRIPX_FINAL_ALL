@@ -1,0 +1,209 @@
+"""gmk.freeze (0.16.22): the last step before a release is called done.
+`check --release` reads TEXT that an agent can write or re-stamp. `freeze` re-runs the evidence itself and judges the FRESH output:
+  1. `check --release` must PASS (rc 0).
+  2. every cited verify_cpp*/audit4b*/cpu* evidence file must carry a `# cmd` line (no `# cmd` = cannot be re-run = FAIL).
+  3. verify_cpp / audit4b: the `# cmd` is re-run in the Project root (only gmk.py audit-4b | dk verify-cpp, same rule as `gmk replay`);
+     the FRESH output must pass the same release validators, carry the same netlist + dsp stamp, and its null/gain/harmonic rows must
+     match the stored ones (tol 0.5 dB; CPU/Newton timing lines are not compared).
+  4. cpu: a `g++ ... <file>.cpp -o <bin> && ./<bin>` command is rebuilt in a temp dir from files INSIDE the Project and re-measured;
+     the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
+  5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
+     those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp (checked by the gate).
+Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--timeout S]     rc 0 = FROZEN, 1 = FAIL"""
+import os, re, shlex, subprocess, sys, tempfile, shutil
+from gmk.core import GMK, KIT, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
+from gmk.gate import (_validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp)
+from gmk.replay import compare, ALLOWED
+
+TOL = 0.5
+SKIP_LINE = re.compile(r'CPU\s|newton=|ns/spl|ns/stereo|\bs/s\b|alias@|gear_dk\.h:|/tmp/|gmk_vcpp|gmk_4b_', re.I)
+NUM = re.compile(r'[-+]?\d+(?:\.\d+)?')
+
+
+def _cmd_of(body):
+    m = re.search(r'^# cmd[^:\n]*:\s*(.+)$', body, re.M)
+    return m.group(1).strip() if m else None
+
+
+def _run_gmk_cmd(cmdline, root, timeout):
+    """-> (stdout, err). Only `python3 -I <kit>/gmk.py {audit-4b|dk verify-cpp}` is executed; the gmk.py path becomes THIS kit's."""
+    try: argv = shlex.split(re.sub(r'\s+\(.*\)\s*$', '', cmdline))
+    except ValueError as e: return None, f'unparsable # cmd ({e})'
+    ok = len(argv) >= 4 and argv[0] == 'python3' and argv[1] == '-I' and os.path.basename(argv[2]) == 'gmk.py' \
+        and any(tuple(argv[3:3 + len(k)]) == k for k in ALLOWED if k in (('audit-4b',), ('dk', 'verify-cpp')))
+    if not ok: return None, f'refused to re-run (only gmk.py audit-4b | dk verify-cpp): {cmdline[:110]}'
+    argv[2] = GMK
+    try: r = subprocess.run([sys.executable] + argv[1:], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+    except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
+    return r.stdout, None
+
+
+def _rows(body):
+    """numeric verdict rows (null / gain / harmonics / dc) without timing diagnostics, for the stored-vs-fresh comparison"""
+    out = []
+    for l in body.splitlines():
+        if not l.strip() or l.lstrip().startswith('#'): continue
+        # 0.16.22 fix: verify-cpp prints `MAIN : null ... | dc ... | CPU ... | newton=... | alias@15k ...` on one line;
+        # strip only the timing tail (`| CPU ...`) instead of dropping the whole null/dc row!
+        if re.search(r'\bnull\s+[-+]?\d', l) and '| CPU' in l:
+            l = l.split('| CPU', 1)[0].rstrip()
+        if SKIP_LINE.search(l): continue
+        out.append(l)
+    return '\n'.join(out)
+
+
+def _rerun_cpu(cmdline, root, timeout):
+    """`g++ ... && ./<bin>` OR `python3 -I <kit>/gmk.py os-pick --cpu-only --dsp <dsp>` -> fresh stdout. Paths stay inside Project."""
+    c = re.sub(r'\s+\(.*\)\s*$', '', cmdline.strip())
+    try: av0 = shlex.split(c)
+    except ValueError as e: return None, f'unparsable cpu cmd ({e})'
+    if (len(av0) == 7 and av0[0] == 'python3' and av0[1] == '-I' and os.path.basename(av0[2]) == 'gmk.py'
+            and av0[3:6] == ['os-pick', '--cpu-only', '--dsp']):
+        rootr = os.path.realpath(root); dsp_p = os.path.realpath(os.path.join(root, av0[6]))
+        if not (dsp_p == rootr or dsp_p.startswith(rootr + os.sep)) or not os.path.isdir(dsp_p):
+            return None, f'dsp dir outside Project or missing: {av0[6]}'
+        cpu_ev = os.path.join(root, 'evidence', 'cpu_product.txt')
+        saved = open(cpu_ev, 'rb').read() if os.path.isfile(cpu_ev) else None
+        try:
+            r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', '--cpu-only', '--dsp', av0[6]],
+                               cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+            if r.returncode != 0: return None, 'os-pick --cpu-only failed: ' + (r.stderr or r.stdout)[-200:]
+            return r.stdout, None
+        except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
+        finally:
+            if saved is not None: open(cpu_ev, 'wb').write(saved)
+    parts = [p.strip() for p in c.split('&&')]
+    if len(parts) != 2 or not parts[0].startswith('g++ '): return None, 'cpu `# cmd` must be `g++ ... <file>.cpp -o <bin> && ./<bin>` or `python3 -I gmk.py os-pick --cpu-only --dsp <dir>`'
+    try: av = shlex.split(parts[0])[1:]
+    except ValueError as e: return None, f'unparsable cpu cmd ({e})'
+    rootr = os.path.realpath(root); work = tempfile.mkdtemp(prefix='gmk_freeze_cpu_')
+    try:
+        out_bin = os.path.join(work, 'cpu_bin'); args = []; i = 0; srcs = 0
+        while i < len(av):
+            a = av[i]
+            if a in ('-O2', '-O3', '-Os') or re.fullmatch(r'-std=c\+\+(?:17|20|2a)', a): args.append(a)
+            elif a == '-o' and i + 1 < len(av): i += 1
+            elif a.startswith('-I') and len(a) > 2:
+                p = os.path.realpath(os.path.join(root, a[2:]))
+                if not (p == rootr or p.startswith(rootr + os.sep)): return None, f'-I outside the Project: {a}'
+                args.append('-I' + p)
+            elif a.endswith('.cpp'):
+                p = os.path.realpath(os.path.join(root, a))
+                if not (p.startswith(rootr + os.sep) and os.path.isfile(p)): return None, f'source outside the Project or missing: {a}'
+                args.append(p); srcs += 1
+            else: return None, f'flag not allowed in a re-run: {a}'
+            i += 1
+        if srcs != 1: return None, 'cpu `# cmd` needs exactly one .cpp'
+        rc = subprocess.run(['g++'] + args + ['-o', out_bin], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+        if rc.returncode != 0: return None, 'g++ failed: ' + (rc.stderr or '')[-200:]
+        r = subprocess.run([out_bin], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+        return r.stdout, None
+    except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
+    finally: shutil.rmtree(work, ignore_errors=True)
+
+
+def _uncited_bridge(root, cited, stamp):
+    """-> ([audit4b/cpu files], os_pick file or None) which `_bridge_gate` counts although the ledger does not cite them; ([], None) if not a bridge product"""
+    import glob
+    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
+    if not any('GMK_DK_BRIDGE' in rd(f)[:400] for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)): return [], None
+    have = {os.path.realpath(os.path.join(root, c)) for c in cited}; out = []
+    for pat in ('audit4b*.txt', 'cpu*.txt'):
+        for f in sorted(glob.glob(os.path.join(root, '**', pat), recursive=True)):
+            if 'superseded' in os.path.relpath(f, root).split(os.sep) or os.path.realpath(f) in have: continue
+            if parse_dsp_stamp(rd(f)) == stamp: out.append(os.path.relpath(f, root))          # another stamp = STALE, the gate skips it as well
+    op = [f for f in sorted(glob.glob(os.path.join(root, 'evidence', 'os_pick*.txt')), key=os.path.getmtime) if re.search(r'^=> os-pick: use --os \d+', rd(f), re.M)]
+    return out, (op[-1] if op else None)
+
+
+def _rerun_ospick(fp, root, timeout):
+    """-> error text or None. Same command as stored, only the chosen OS, result to a temp file; the product CPU is not touched here."""
+    body = open(fp, encoding='utf8', errors='replace').read(); cmdl = _cmd_of(body)
+    if not cmdl: return 'no `# cmd` line (cannot be re-run, so it proves nothing)'
+    try: av = shlex.split(cmdl)
+    except ValueError as e: return f'unparsable # cmd ({e})'
+    if len(av) < 5 or av[:2] != ['python3', '-I'] or os.path.basename(av[2]) != 'gmk.py' or av[3] != 'os-pick' or '--cpu-only' in av: return f'refused to re-run (only gmk.py os-pick): {cmdl[:100]}'
+    osn = re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)[-1]; av = av[4:]; want = re.findall(r'^(=> os-pick: use --os \d+(?: --linearize \S+)?)', body, re.M)[-1]      # 0.16.27: the lighter circuit too
+    for k in ('--save', '--wav', '--os-list', '--nmr-limit'):
+        if k in av: i = av.index(k); del av[i:i + 2]
+    if '--dsp' in av:
+        from gmk.audit import bridge_vfs
+        i = av.index('--dsp'); vi, vo = bridge_vfs(os.path.join(root, av[i + 1])); av[i:i + 2] = ['--vfs-in', repr(vi), '--vfs-out', repr(vo)]
+    tf = tempfile.NamedTemporaryFile(suffix='.txt', delete=False); tf.close()
+    try:
+        r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', *av, '--os-list', osn, '--save', tf.name], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+    except subprocess.TimeoutExpired: return f'timeout {timeout:g}s'
+    finally: os.unlink(tf.name)
+    if r.returncode != 0 or not any(l_ == want or l_.startswith(want + ' in') for l_ in r.stdout.splitlines()): return f'fresh os-pick does not confirm --os {osn}: ' + ' '.join((r.stdout + r.stderr).split())[-160:]
+    return None
+
+
+def cmd_freeze(a):
+    a = list(a); to = 900.0
+    if '--timeout' in a:
+        i = a.index('--timeout'); to = float(a[i + 1]); del a[i:i + 2]
+    root = a[a.index('--root') + 1] if '--root' in a else '.'
+    chk = [sys.executable, '-I', GMK, 'check', '--root', root, '--release'] + [x for x in a if x in ('--allow-accept',)]
+    if '--approvals' in a: chk += ['--approvals', a[a.index('--approvals') + 1]]
+    r = subprocess.run(chk, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    bad = []; lines = []
+    last = (r.stdout.strip().splitlines() or [''])[-1]
+    lines.append(f'check --release : rc {r.returncode}  {last}')
+    if r.returncode != 0: bad.append('check --release does not pass')
+    cited = [m.group(1) for m in re.finditer(r'^bằng chứng\s+(\S+)', r.stdout, re.M)]
+    dec, _ = find_ledger(root, None)
+    ledger = open(dec, encoding='utf8').read() if dec else ''
+    cfg = gate_cfg(ledger) if ledger else {}
+    part = _is_partitioned_dsp(root, cfg)
+    seen = 0
+    extra, op_f = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root)))
+    for rel in cited + extra:
+        if rel in extra and bad: continue                    # already NOT FROZEN: do not spend minutes on the rest
+        bn = os.path.basename(rel)
+        m = re.match(r'(verify_cpp|audit4b|cpu)[\w.-]*\.(?:txt|log|csv|json|md)$', bn, re.I)
+        fp = os.path.join(root, rel)
+        if not m or not os.path.isfile(fp): continue
+        stem = m.group(1).lower(); seen += 1
+        old = open(fp, encoding='utf8', errors='replace').read()
+        cmdl = _cmd_of(old)
+        if not cmdl: bad.append(f'{bn}: no `# cmd` line (cannot be re-run, so it proves nothing)'); lines.append(f'{bn:44s} FAIL no # cmd'); continue
+        if stem == 'cpu':
+            fresh, err = _rerun_cpu(cmdl, root, to)
+            if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
+            es = _validate_cpu(fresh, bn)
+            ov = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', old)]; nv = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', fresh)]
+            if not nv or len(nv) != len(ov): es.append(f'{bn} fresh run has {len(nv)} CPU rows, stored {len(ov)}')
+            else:
+                for o_, n_ in zip(ov, nv):
+                    if o_ > 3.0 * max(n_, 0.01) or n_ > 3.0 * max(o_, 0.01): es.append(f'{bn} stored {o_}% vs fresh {n_}% differ by more than 3x')
+            cur = dsp_stamp_line(root); st_old = parse_dsp_stamp(old)
+            if st_old is not None and st_old != parse_dsp_stamp(cur): es.append(f'{bn} stamp differs from the DSP source on disk')
+            lines.append(f'{bn:44s} ' + ('MATCH cpu ' + '/'.join(f'{x:g}%' for x in nv) if not es else 'FAIL ' + es[0][:90]))
+            bad += es; continue
+        fresh, err = _run_gmk_cmd(cmdl, root, to)
+        if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
+        accepted = bool(re.search(r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn) + r'\s+sha256=', ledger, re.M | re.I))
+        es = (_validate_verify_cpp(fresh, bn, is_partitioned=part, accepted=accepted) if stem == 'verify_cpp'
+              else _validate_audit4b(fresh, bn, accepted=accepted))
+        if not accepted:
+            tmp = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf8'); tmp.write(fresh); tmp.close()
+            try: es += [m_.replace(os.path.basename(tmp.name), bn) for m_ in release_verdict_bad(tmp.name, '')]
+            finally: os.unlink(tmp.name)
+        for key in (r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})',):
+            o_ = re.search(key, '\n'.join(old.splitlines()[:6])); n_ = re.search(key, '\n'.join(fresh.splitlines()[:8]))
+            if o_ and n_ and o_.group(1) != n_.group(1): es.append(f'{bn} netlist sha differs from the fresh run ({o_.group(1)} vs {n_.group(1)})')
+        so, sn = parse_dsp_stamp(old), parse_dsp_stamp(fresh)
+        if so is not None and sn is not None and so != sn: es.append(f'{bn} dsp stamp differs from the fresh run (evidence made on other source)')
+        drift, n = compare(_rows(old), _rows(fresh), TOL)
+        es += drift[:3]
+        lines.append(f'{bn:44s} ' + (f'MATCH {n} rows (tol {TOL:g})' if not es else 'FAIL ' + es[0][:100]))
+        bad += es
+    if op_f and not bad:
+        err = _rerun_ospick(op_f, root, 3 * to); bn = os.path.basename(op_f)
+        lines.append(f'{bn:44s} ' + (f'FAIL {err[:100]}' if err else 'MATCH (fresh NMR under the limit at the same OS)'))
+        if err: bad.append(f'{bn}: {err}')
+    if seen == 0: bad.append('no verify_cpp / audit4b / cpu evidence cited, nothing to re-run')
+    print('\n'.join(lines))
+    for b in bad: print('freeze      FAIL ' + b[:240])
+    print('=> FROZEN' if not bad else f'=> NOT FROZEN ({len(bad)})')
+    sys.exit(0 if not bad else 1)

@@ -78,7 +78,7 @@ try:
     dec_p = os.path.join(P, "DECISIONS.md")
     open(dec_p, "w", encoding="utf-8").write(
         "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Netlist (nguồn duy nhất)\n"
+        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n## Netlist (nguồn duy nhất)\n"
         "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
     )
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
@@ -89,11 +89,11 @@ try:
     stamp = gm.dsp_stamp_line(P)   # 0.14.1: the line audit-4b / verify-cpp write; hand-run evidence (cpu) gets it from `gmk.py dsp-stamp`
     assert stamp.startswith("# dsp sha256 "), stamp
     open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     a4b_p = os.path.join(P, "audit4b_t.txt")
     open(a4b_p, "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -82.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
     )
     asha = gm.sha(a4b_p, 8)
     open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 120.0 ns/spl PASS\n")

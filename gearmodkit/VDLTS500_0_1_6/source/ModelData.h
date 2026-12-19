@@ -41,12 +41,17 @@ inline constexpr double R35=5600,R36=5600,R37=1000,C39=10e-9,C40=220e-12;
 inline constexpr double kOutStageGain=4.0;
 // Class-A output stage, sheet 3 [V schematic, I load]: Q1 2N6488 emitter follower, U13 LM1086 current sink
 // Iq = 1.25 V / R42 39R = 32 mA. TP7 sees T2 primary: 5.2 ohm + (23 ohm + R43 1k || RL)/4 (DCR: JPK, forum topic 304).
-// Q1 cut-off when TP7 < -Iq * Rload -> hard negative clip; positive: U12a swing 14.5 V - Vbe - R41 drop ~ 13.5 V [I].
-// RL = 10k (typical balanced input) [U]. P2 (OUTPUT, 10kB) sits before U12a: plugin output <= 0 dB acts as P2.
-inline constexpr double R42=39,R43=1000,kT2PriDcr=5.2,kT2SecDcr=23.0,kLoadAssumed=10000;
+// Limits (15/12, DK Oracle + ngspice on this netlist; the old static +13.5 / -7.64 V clipped one side only):
+//  positive: U12a swing - Vbe - R41 drop at load current = +10.3 V on TP7 (Oracle T2_DRIVE max 10.25..10.31 V).
+//  negative: Q1 off; only the sink (Iq) pulls down, against the reflected load, R40 and the current stored in T2.
+//  T2 magnetising current im builds a DC bias when clipping is one-sided, so the swing re-centres by itself.
+//  kT2Lm = 10 H is the same PLACEHOLDER the Oracle uses (T2 part unmeasured); RL = 10k (typical balanced input) [U].
+// P2 (OUTPUT, 10kB) sits before U12a: plugin output <= 0 dB acts as P2.
+inline constexpr double R42=39,R40=5600,R43=1000,kT2PriDcr=5.2,kT2SecDcr=23.0,kLoadAssumed=10000,kT2Lm=10.0;
 inline constexpr double kClassAIq=1.25/R42;
-inline constexpr double kClassANegV=kClassAIq*(kT2PriDcr+(kT2SecDcr+R43*kLoadAssumed/(R43+kLoadAssumed))/4.0);
-inline constexpr double kClassAPosV=13.5;
+inline constexpr double kT2SecRefl=(kT2SecDcr+R43*kLoadAssumed/(R43+kLoadAssumed))/4.0;
+inline constexpr double kClassAPosV=10.3;
+inline constexpr double kClassAKnee=0.97;     // feedback around Q1 makes cut-off sharp (audit-4b: 0.75 / 0.9 / 0.98 compared)
 // OPA2134 swing, linear to 0.9 x V then tanh to V.
 // Buffers U3a/U4/U5 (5 x 620R into HD1) = TP2 = U3b out: setup guide step 5, TP2 6.5 VAC = 3 dB below clip -> 13.0 V [V anchor].
 // Lightly loaded stages U1b, U1a, U2a, U10a (2-10k): TI OPA2134 datasheet, Vs +-15 V, RL 2k: (V+)-1.5 / (V-)+1.2 V;
@@ -75,7 +80,9 @@ inline constexpr double kInputDcHz=1.0;   // unused since 0.1.6 (T1 magnetising 
 inline constexpr double kCoreRayleigh=0.0;
 inline constexpr double kHeadC=0.5099;
 inline constexpr double kCoreSatH=2.725;
-inline constexpr bool kHd1CoreFit=true;
+// 14/12/2026: OFF. With the BZX55C2V4 Z2V4 card the hardware SAT rows match without it (bench_jpk off: Mid/Lo -1.74 hw -1.94,
+// Hi/Lo -2.43 hw -2.50), and its tanh added Mid H3 7 dB above the netlist Oracle. No hardware THD data exists to support it.
+inline constexpr bool kHd1CoreFit=false;
 inline constexpr int kCoreBins=16;
 inline constexpr double kCoreRangeLo=0.008,kCoreRangeHi=1.25;
 }}

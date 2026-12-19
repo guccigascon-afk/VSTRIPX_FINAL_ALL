@@ -6,6 +6,7 @@
 - map: sync_map.tsv
 - lib: spice/models.lib
 - sources: sources/manifest.tsv
+- targets: targets.tsv
 - dsp: source/ModelData.h+sync_map.tsv@MAIN
 - dsp_src: source/*
 
@@ -14,7 +15,8 @@
 | Tên | File | sha256 (8) | Ngày | Từ |
 |---|---|---|---|---|
 | TS500 golden r2 | `../fixtures/ts500_r2/TS500.net` | 1331c01e | 2026-12-01 | golden (Project, sha text Project; DSP khớp: VDLTS500 0.1.4 `ModelData.h`: PASS 36 hằng, `--board MAIN`; bản chép nguyên = `../fixtures/ts500_r2/TS500.net`) |
-| TS500 r3 HD1 Foster | `netlist/TS500.net` | 278d31f2 | 2026-12-06 | TS500 golden r2 |
+| TS500 r3 HD1 Foster | `../fixtures/ts500_r3/TS500.net` | 278d31f2 | 2026-12-06 | TS500 golden r2 |
+| TS500 r4 T2 ratio | `netlist/TS500.net` | 0cf0dfe4 | 2026-12-14 | TS500 r3 HD1 Foster |
 
 Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên.
 
@@ -84,13 +86,41 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - Kết quả: audit-4b so với Đích (Oracle), SAU L43 (dk.py/runtime/deck: dòng breakdown zener chỉ chiều ngược; models.lib giữ nguyên): `tests/audit4b_TS500_mode1_r5_dkfix.txt` gain −0,03 dB, pha 0,9° BỎ QUA, −20 và −10 dBu BỎ QUA (Oracle H2 −144,7 / −132,9 dBc), 0 dBu SỬA còn đúng một hàng: H4 Oracle −71,9 / sản phẩm −83,3 dBc (sàn tham chiếu −72,0; Oracle chỉ cao hơn sàn 0,1 dB, sản phẩm thấp hơn Oracle 11,4 dB) — đã ACCEPT r5 bên dưới; bản trước L43: bản r4 (trước L43, SỬA, đã thay bằng r5) (−10 và 0 dBu SỬA do H2/H3); `tests/verify_cpp_TS500.txt` null −198,28 dB; CPU `tests/cpu_TS500_0_1_6.txt` 0,0715 s/s (đo trên golden r2; header net-tracked r3 đồng nhất). Cuộn không đo ⇒ UNVERIFIED.
 - audit-diff (S3, dk vs ngspice, 07/12 sau L43): `tests/audit_diff_TS500.txt` 1A không FAIL (2 nút bộ chỉnh lưu VU = INDETERMINATE, ca L29), 1B bỏ qua (phần tử phi tuyến trên đường tín hiệu), 1C gain lệch 0,000 dB, hài lệch tối đa 0,13 dB (hàng solver, ngưỡng 0,2) và 0,56 dB (hàng model, ngưỡng 1,0).
 - Negative control (`tests/negctrl_4b_TS500.txt`): `audit-4b --dsp . --vfs-out 25.95` ở −10 dBu → `Gain -6.054 dB => SỬA` (`FAIL audit-4b`), xác nhận cổng bắt sai mức đầu ra.
-- ACCEPT tests/audit4b_TS500_mode1_r5_dkfix.txt sha256=05870c58: H4 ở 0 dBu, Oracle −71,9 dBc so với sàn −72,0 (lệch 0,1 dB, sản phẩm −83,3 thấp hơn); Thang quyết bỏ qua ngày 07/12, không ABX; ký lại 09/12 cho evidence chạy lại với dsp stamp (cùng số đo).
+- Anchor (Layer 5, 13/12, `targets.tsv`, nguồn forum JPK/Christoph topic 134, DMM VAC, lệch giữa các máy ≤10%): `tests/anchor_main_20261213.txt` → PASS fit 2 + holdout 2 (TP3/TP2 1 kHz +0,055 dB, 100 Hz −0,217 dB; TP3/TP6 +0,221 dB; TP3/TP2 máy Christoph +0,035 dB). LỆCH ĐÃ BIẾT, không đưa vào hàng: TP3/TP1 netlist AC +4,33/+3,67 dB vs máy +5,71/+5,41 (−1,38/−1,74 dB) do TP2/TP1 (netlist 11,2/10,5 dB vs máy 12,64/12,04; sản phẩm `tests/BENCH_JPK.txt` 12,76/12,10 PASS), không phụ thuộc P1, nguyên nhân chưa xác định.
+- 15/12: dòng ACCEPT cho audit4b r5 (H4 ở 0 dBu, Thang quyết bỏ qua ngày 07/12) được gỡ theo đồng ý của Thang ngày 15/12: r5 đã bị audit4b r10 thay (không còn SỬA), nên không còn mục nào cần duyệt.
 - Phương án đã bỏ (L43): đổi card Z2V4 (BV 2,6512 NBV 8,3976) + hằng kD914/kZf trong source cho khớp nhau (patch thử nghiệm L43 trong bản lưu trữ nội bộ): audit-4b 0 dBu chạy lại 07/12 = SỬA H3 (Oracle −75,2 / sản phẩm −66,9 dBc) và chẵn/lẻ đổi chiều, tệ hơn vá dk.py một mình; còn đổi baseline Oracle bằng số khớp với hằng sản phẩm (vòng tròn). Không áp.
 - Phương án đã bỏ: giữ HD1 R+L cố định (lệch pha 18,2° @1 kHz, null −9,7 dB, L34); tự thêm H2 cho sản phẩm trước khi biết nguồn H2 của Oracle (L43, tránh "bù" số không nghe ra).
+- 4b mở rộng 14/12 (mọi mode, 15 kHz, THD theo mức) — **SỬA, chưa đạt, chưa sửa DSP**:
+  - Bằng chứng + lệnh: `tests/diag_4b_modes_alias_20261214.txt`. Trước đây audit-4b TS500 chỉ chạy mode Mid ở 1 kHz (−20/−10/0 dBu). Oracle = ngspice (DK khớp ≤0,1 dB ở H3/H5 mode Mid/Hi).
+  - Lo 1 kHz −20/−10/0: BỎ QUA. Hi 1 kHz: −20/−10 BỎ QUA; **0 dBu SỬA**: H3 Oracle −46,9 / sản phẩm −56,2; H5 −67,1 / −91,8 dBc; null sau bù gain+pha −50,4 dB.
+  - THD theo mức (0/3/6 dBu, 36 ô H2–H5): BỎ QUA 17 / ABX 5 / SỬA 14. Hi: H3 sản phẩm sạch hơn 6–9 dB ở 0–6 dBu. Mid: H2 sạch hơn 8,1/7,7 dB và H4 10,8/6,9 dB ở 3/6 dBu (H4 0 dBu = ACCEPT cũ). Lo: H3 sản phẩm −61,1 vs Oracle −103,9 dBc ở 3 dBu (sản phẩm bẩn hơn 43 dB, trên sàn −67); vùng hard-clip 6 dBu sản phẩm mềm hơn Oracle.
+  - **15 kHz Mid 0 dBu: audit-4b SỬA** (spur alias sản phẩm −67,4 dBc @3 kHz so với Oracle −82,1; ngưỡng −80). −20/−10 dBu BỎ QUA. Chênh pha 15 kHz +12,8° = trễ cố định ≈2,4 µs (0,9° @1 kHz, 7,1° @8 kHz): ≈0,115 mẫu @48 kHz, TS500 không có đường dry/wet nên là GHI, chưa nghe.
+  - Nguyên nhân Hi/Mid (đo 14/12, `tests/diag_zener_string_20261214.txt`): chuỗi zener của sản phẩm cứng hơn card Z2V4 ≈ +0,36 V (10 µA–0,3 mA). Sản phẩm theo hằng đã fit số đo 5 máy thật (SAT Hi/Lo −2,38 vs máy −2,50 dB); ép sản phẩm theo card cho Hi/Lo −3,33 dB = FAIL bench_jpk. Vậy lệch 4b ở Hi/Mid chủ yếu do card UNVERIFIED (BV 2,2), không phải lỗi sản phẩm; hướng đúng là fit card bằng tỷ số SAT máy thật (HW, cần ACCEPT), chưa làm. Lo (đường cong rail) chưa tìm nguyên nhân.
+
+### TS500 r4 T2 ratio · T2 output transformer + card D1/D2 — PASS (netlist TS500 r4 T2 ratio 0cf0dfe4, từ TS500 r3 HD1 Foster)
+
+| Ref | Cũ → mới | Pin | Lý do / nguồn |
+|---|---|---|---|
+| MAIN.T2 | 1:2 → 1:1 | — | T2 tỉ số mỗi cuộn: schematic Rev 1.4 p3 (P song song, S nối tiếp) + partslist 04 tổng 1:2; JPK XLR/TP7 1.88; tests/probe_t2_ratio_20261214.txt |
+
+- Kết quả so Đích (forum): `tests/probe_r4_table.txt` XLR/TP7 1,916 (máy 1,878; r3 3,616); 1 kHz +0,35 dB (r3 +5,87); 40/60/80 Hz −0,63…−0,16 dB (một máy, DMM 2 chữ số, JPK: các máy lệch nhau tới 10 % ≈ 0,8 dB: không phân xử được phần > 0,5 dB); 10 kHz +1,11…+1,51 dB (JPK: meter đo 10 kHz thấp).
+- Sản phẩm C++ KHÔNG đổi: ModelData/RawBlocks của sản phẩm đã dùng 1:2 TỔNG từ trước; chỉ netlist/Oracle sai.
+- **Card D1/D2 `Z2V4` đổi (models.lib, netlist không đổi)**: cũ = 1N5221B (2,4 V ở 20 mA, BV 2,2) → Oracle SAT Hi/Lo −3,34 dB, ngoài cả 5 máy (−2,18…−2,80). Mới = BZX55C2V4 (2,4 V ở 5 mA; đạt đủ giới hạn datasheet, BOM chỉ ghi "zener 2.4V") → −2,39 dB (máy −2,50; sản phẩm −2,38). Mid/Lo −1,93 → −1,73 (máy −1,94): xấu đi 0,20 dB, trong tol 0,5. `tests/zener_sat_20261214.txt` (`tests/probe_zener_sat.py`). Trị đường cong giữa các điểm datasheet = hiệu chỉnh theo máy (cùng hằng sản phẩm), UNVERIFIED. Sản phẩm C++ không đổi.
+- 4b mọi mode 0/3/6 dBu `tests/diag_4b_modes_zener_20261214.txt` (so card cũ `tests/diag_4b_modes_r4_20261214.txt`): Hi: hết SỬA méo, lệch H3 9,3 → 3,3 dB. Mid: H2 lệch 8 → 1,5 dB, H4 11 → 2,5 dB; **H3 nay SỬA** (sản phẩm cao hơn 6–7 dB; 0 dBu −72,8/−65,5). Lo: không đổi (H3 3/6 dBu SỬA, không qua zener; chưa rõ nguyên nhân). 15 kHz alias −67,4 dBc không đổi. Đổi card 1N914 sang trị của sản phẩm: H3 Mid đổi ≤1,3 dB, không phải nguyên nhân.
+- Oracle: `tests/verify_cpp_TS500.txt` null −209,43 dB, ngspice gain lệch 0,0006 dB; `tests/audit_diff_TS500.txt` (solver max 0,020 dB, chạy `--per 60`: mặc định 15 chu kỳ ngắn hơn τ 47 ms nên FAIL giả 1,11 dB). Anchor: `tests/anchor_main_r5.txt` PASS fit 2 + holdout 3. CPU: `tests/cpu_TS500_0_1_6.txt`.
+- V/FS ngõ ra 27,61 (trước r4: 51,9; không nằm trong plugin). audit-4b r7 (lưu `tests/superseded/`, trước khi tắt lớp fit; Mid 1 kHz): gain +0,002/+0,003/−0,004 dB, pha 0,48°; −20/−10 dBu BỎ QUA; 0 dBu còn một SỬA: H3 Oracle −72,8 / sản phẩm −65,5 dBc (r6: H4). CHỜ Thang ký ACCEPT (agent không ký).
+- Negative control `tests/negctrl_4b_TS500.txt`: V/FS 51,9 → gain +5,49 dB SỬA.
+- Hàng 2026-12-14 'T2 NGUYÊN NHÂN' ở mục Trả lại từ DSP: ĐÃ XỬ LÝ bằng r4. `tests/probe_t2_*`, `probe_sweep_*` đọc fixture r3 (trạng thái trước sửa).
+
+- **14/12 · `kHd1CoreFit` true → false** (đổi âm có chủ đích). Gốc của Mid H3: tanh target-fit không có trong netlist. `bench_jpk` tắt lớp: PASS, Mid/Lo −1,71 → −1,74 (máy −1,94), Hi/Lo −2,38 → −2,43 (máy −2,50), TP3/TP2 1 kHz −6,94 → −6,84 (máy −6,94, tol 0,5), tilt Christoph +0,05 → 0,00 (máy +0,29). Không có số đo THD máy thật để giữ lớp. Giả thuyết DC trên C6: đã thử, H3 không đổi, loại.
+  `tests/audit4b_TS500_mode1_r11_classA.txt` (15/12, sau sửa tầng class-A: Mid 1 kHz −20/−10/0/6 dBu không SỬA), `tests/negctrl_4b_TS500.txt`.
+- **14/12 · Host ≥176,4 kHz chạy 2x thay 4x** (`tests/probe_os2x.txt`): latency 76 → 70 samples; gain lệch ≤0,02 dB, H3 ≤0,1 dB; CPU 192k 15 → 7,9 %; 44,1–96k trùng bit. Đổi lại: alias xấu nhất của Mid (15 kHz −6 dBFS) −73,5 → −57,6 dB @176,4k, −78,6 → −62,4 @192k (vẫn tốt hơn 48k: −37…−49). Gốc: nhánh Mid tính đường cong tĩnh không ADAA (file RawBlocks, lời gọi stage[1]->f(P)).
+- **14/12 · Mid ADAA** (`tests/probe_midadaa.txt`): bảng clamp Mid tính bằng ADAA2 (trước: tính thẳng), bù droop, Lo/Hi đệm 2 mẫu; PDC 76 → 77 (71 ở ≥176,4k). Alias 48k giảm 16–23 dB (15 kHz −6 dBFS: −37 → −53; DRIVE max: −16 → −35); so Oracle 15 kHz spur −67,4 → −110,9 dBc. FR lệch ≤0,06 dB, phase sau trừ PDC không đổi. CPU 48k 3,8 → 4,7 %.
+  Còn mở: alias ở DRIVE max khoảng −35…−38 dB cả 3 mode (rail U1a/U1b/bump không ADAA); Hi 6 dBu null −41,1 dB (ngưỡng −60). Chi tiết: `tests/diag_4b_nofit_*.txt`.
 
 ## Thứ tự block còn lại
 
-1. ~~Nghe thử A/B → chốt lớp target-fit HD1~~ **CHỐT 2026-12-01: `kHd1CoreFit=true` (bật).** Lý do: goal = giống máy thật; lớp fit theo số đo máy thật, tắt thì SAT Mid/Lo, Hi/Lo lệch khỏi dữ liệu. Không cần tai để quyết. Việc còn lại của người dùng: nghe kiểm, báo nếu nghe ra lỗi (chỉ khi đó mới đổi).
+1. ~~Nghe thử A/B → chốt lớp target-fit HD1~~ **CHỐT 2026-12-01: `kHd1CoreFit=true` (bật).** Lý do: goal = giống máy thật; lớp fit theo số đo máy thật, tắt thì SAT Mid/Lo, Hi/Lo lệch khỏi dữ liệu. Không cần tai để quyết. Việc còn lại của người dùng: nghe kiểm, báo nếu nghe ra lỗi (chỉ khi đó mới đổi). **THAY 14/12: `kHd1CoreFit=false`** (lý do 01/12 không còn: với card BZX55C2V4, tắt lớp fit vẫn khớp SAT; xem block r4).
 2. 4b CPU: tanh, HeadError (8 nhánh R-L/R-C), class A.
 3. T1/T2 — bị chặn bởi gap part.
 
@@ -113,6 +143,9 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 - 2026-12-01 · HD1 (gốc) · Netlist ghi `HD1 HEAD_COIL UNMARKED`; số đo forum cho Rdc ≈ 1.1 Ω, L ≈ 7.4 mH @100 Hz / 3.6 mH @1 kHz (lõi sắt tổn hao dòng xoáy, mạng nghịch đảo U2b với c = 0.51). Đề nghị HW ghi giá trị này vào netlist.
 - 2026-12-07 · HD1 (L34) · Oracle dùng `HD1 HEAD_COIL` R 1,1 Ω + L 7,4 mH cố định: TP3/TP2 = −1,43 dB, +22,5° ở 1 kHz, JPK đo −6,94 dB phẳng (`tests/BENCH_JPK.txt`; sản phẩm khớp). Mạng Foster suy từ U2b (R0 1,043 Ω; R‖L: 13,355 Ω/1,8038 mH, 23,684 Ω/0,93454 mH, 83,026 Ω/1,0462 mH, 7,9019 Ω/3,5797 mH) khớp đúng ρ(s), Leff 7,08 mH @100 Hz và 3,36 mH @1 kHz (khớp 7,4/3,6 từ JPK) và đưa null audit-4b −9,7 → −36,1 dB (`tests/L34_PHASE_ANALYSIS.txt`; bản netlist thử nghiệm trước khi khóa đã thay bởi netlist r3). Đề nghị HW thay `HD1 HEAD_COIL` trong netlist bằng mạng này và khóa bản mới.
 - 2026-12-01 · T2 · Netlist nối S1/S2 nối tiếp; DCR đo out 23 Ω + tỷ số 1.88 gợi ý thứ cấp song song hoặc part khác. Cần HW kiểm lại.
+- 2026-12-14 · T2 (số đo) · Bảng test chính thức SS (forum t83 m377, 15 ô, 40/60/80 Hz, 1 kHz, 10 kHz) vs `spice ac` ngõ XLR (SAT left, pots 10): netlist đã khóa (S1+S2 nối tiếp) lệch +4,9…+5,4 dB (LF), +5,9 (1 kHz), +6,6…+7,0 (10 kHz); bản chẩn đoán S1‖S2 (không khóa) lệch −0,5…0 dB (LF), +0,5 (1 kHz), +1,3…+1,6 (10 kHz, JPK nói meter đo 10 kHz thấp). Hình dạng theo speed/BIAS (U6/U7/U8, bump, LP) khớp ≤ 0,2 dB tương đối. Cùng chiều với tỷ số 1,88 TP7→XLR (4,9→9,2 V). Một đơn vị, DMM 2 chữ số: ĐỀ NGHỊ HW xem lại nối S1/S2; nếu đúng thì V/FS ngõ ra của sản phẩm (suy từ Oracle) cao ~5,7 dB. Chưa sửa gì. `tests/probe_sweep_20261214.txt`.
+- 2026-12-14 · T2 (NGUYÊN NHÂN TÌM RA, chưa sửa; Thang giao quyền sửa cho agent kế tiếp 14/12): schematic Rev 1.4 trang 3/3 = hai cuộn sơ cấp song song (TP7-0V), hai cuộn thứ cấp nối tiếp, R43 1k; partslist 04 ghi T2 'Ratio 1:2' (tổng). Netlist ghi `T2 XFMR 1:2` cho cặp cuộn nên bộ giải hiểu 1:2 mỗi cuộn, thứ cấp nối tiếp ra 1:4: `tests/probe_t2_ratio_20261214.txt` (lệnh `python3 -I tests/probe_t2_ratio_20261214.py`): XLR/TP7 = 3,616 (phần cứng JPK 1,88); 1 kHz SAT left XLR 18,08 V vs bảng hãng 9,2 V (+5,87 dB). Với ratio 1:1 (chẩn đoán, bản tạm, netlist khóa không đổi): XLR/TP7 = 1,916; 1 kHz SAT L/C/R +0,35/+0,66/+1,02 dB; 60 Hz 7,5/15/30 ips −0,63/−0,42/−0,48 dB (6 ô, trước +4,9…+6,5 dB). TP7 5,00 V vs JPK 4,9 V không đổi (mạch trước T2 đúng). Giả thuyết S1‖S2 (dòng 01/12 và dòng 14/12 phía trên) BỊ THAY THẾ: dây đúng, sai ở tỉ số cuộn. Hệ quả nếu đổi netlist: mức ra XLR −6,0 dB, V/FS ra thấp hơn ~5,7 dB; cần Thang duyệt, rồi sửa netlist + lock + sinh lại DK/DSP + 4b. KHÔNG đổi gì trong phiên này. ĐO THÊM 14/12 (`tests/probe_t2_thd_20261214.{py,txt}`, `spice thd` 1 kHz, SAT left): KHÔNG chỉ là mức. In −10 dBu: T2 khóa H2 −15,8 dBc, TP7 10,18 dBu; 1:1 H2 −88,4 dBc, TP7 11,94 dBu. In 0 dBu: TP7 15,65 vs 20,26 dBu (nén 4,6 dB), H2/H3 −13,6/−13,8 vs −22,6/−19,0 dBc. Nguyên nhân: tải phản xạ lên T2_DRIVE 62 Ω (1:4) thay vì 250 Ω (1:2) làm tầng ra nén/méo; AC tín hiệu nhỏ không thấy (tilt LF/MF giống hệt, chênh 0,98/1,08/1,50 dB cả hai). Liên hệ với các mục SỬA của 4b (Hi 0 dBu H3/H5, Lo H3) CHƯA kiểm.
+- 2026-12-14 · TP1..TP7 (config anchor) · Với SAT left (SW1a/b=LO), P1=P2=1, BIAS right (U6=0000), netlist khớp JPK t134 tuyệt đối TP1/2/3/6/7 trong −0,17…+0,18 dB, TP2/TP1 12,80 vs 12,64. FAIL TP2/TP1, TP3/TP1 ghi 13/12 là do anchor chạy SAT mặc định (MID, −1,58 dB) chứ không phải lỗi model. `targets.tsv` chưa đổi (chờ duyệt). t246 m1247 TP7 4,8 V mâu thuẫn chính nó (TP6×2 = 2,6 V), có thể chép từ t134: UNVERIFIED.
 
 ## Verify lại 2026-12-01 (0.1.6, chạy từ đầu)
 
@@ -123,14 +156,27 @@ Bản mới nhất ở dòng cuối. Agent đọc dòng này đầu mỗi phiên
 ## Ghi chú 2026-12-01
 
 - Thử Rayleigh η 0.05 (0.1.7): bench 0 fail nhưng CPU +9%; user không yêu cầu → đã revert, bản hiện hành = 0.1.6 (η = 0).
-- 2026-12-07 · Phiên bản: `VERSION` = 1.0.0 trùng số của base `VDL_SAT_DSP_Base_1_0_0` (thư mục gốc kit); phiên bản DSP TS500 = 0.1.6 (HANDOFF_TS500.md, START_HERE.md, bảng CPU). Hai số thuộc hai hệ khác nhau, không phải lệch.
+- 2026-12-07 · Phiên bản: `VERSION` = 1.0.0 trùng số của base `VDL_SAT_DSP_Base_1_0_0` (thư mục gốc kit); phiên bản DSP TS500 = 0.1.6 (START_HERE.md, bảng CPU). Hai số thuộc hai hệ khác nhau, không phải lệch.
 ## Bảng D2 — Models trong `TS500.net` (đường tín hiệu & ngoài đường âm, 2026-12-07)
 
 | Model | Ref / Board | Trạng thái | Kiểm chứng (`curve-check` / `spice thd` + `ear` ở −10, 0 dBu) | Kết luận |
 |---|---|---|---|---|
 | `OPA2134` | U1–U5, U9–U12 (MAIN); U14 (METER) | VERIFIED (`ds_ti_sbos058b`) | `SR=19.9 V/us`, `THD=4.7e-5%` | Đạt (VERIFIED) |
 | `1N914` | D3 (MAIN, kẹp bão hòa); D8–D9 (bias); D4–D5 (METER) | UNVERIFIED (`ds_vishay_1n4148`) | `curve-check` (`1N4148_if_vf.csv`): 0,82%–8,38% (≤ 10% PASS, median 2,28%) ở 0,1–20 mA; chỉ >10% ở 50–500 mA ngoài vùng làm việc; `ear` khi đổi `RS` 1,155→2,0 Ω: `=> BỎ QUA` (0 dBu H2/H3 lệch 0,0 dB) | Đạt (`ear` dưới ngưỡng) |
-| `Z2V4` | D1, D2 (MAIN, kẹp bão hòa) | UNVERIFIED (`ds_onsemi_1n5221b`) | Không có đồ thị I-V datasheet (fit giới hạn `BV=2,2 V, IBV=20 mA, NBV=8,6`); `ear` khi đổi `BV` ±5% (2,09 / 2,31 V): −10 dBu `BỎ QUA`, 0 dBu `=> GHI` (H2..H4 lệch 1,6–2,2 dB); sản phẩm `Ts500Circuit.h` đã khớp `audit-4b` r5 (`ACCEPT` bởi Thang) | Giữ nguyên card (`ACCEPT` r5) |
+| `Z2V4` | D1, D2 (MAIN, kẹp bão hòa) | UNVERIFIED (`ds_vishay_bzx55`) | BZX55C2V4 (14/12): `BV=2,35 V, IBV=5 mA, NBV=8,4`, đạt giới hạn datasheet, đường cong hiệu chỉnh theo SAT 5 máy; `ear` khi đổi `BV` ±5% (2,09 / 2,31 V): −10 dBu `BỎ QUA`, 0 dBu `=> GHI` (H2..H4 lệch 1,6–2,2 dB); sản phẩm `Ts500Circuit.h` với card này: `audit-4b` r7 `=> SỬA` (Mid H3) | Card mới giữ; `check --release` FAIL (H3 7,30 > 6 dB) |
 | `2N6488` | Q1 (MAIN, emitter follower trong vòng hồi tiếp U12) | UNVERIFIED (`onsemi_2n6488_2n6487d`) | `ear` quét toàn dải `hFE` datasheet (`BF=20` và `BF=150` vs `60`): `=> BỎ QUA` (0 dBu gain/H2/H3/H4 lệch 0,0 dB) | Đạt (`ear` dưới ngưỡng) |
 | `1N4004` | D6, D7 (MAIN, kẹp nguồn `0V→V+`, `V-→0V`) | UNVERIFIED (`ds_onsemi_1n4001`) | Ngoài đường tín hiệu (phân cực ngược ±15 V); `ear` khi đổi `IS` `5,2e-9→1e-6`: `=> BỎ QUA` (lệch 0,000 dB) | Ngoài đường âm |
 | `GRN`, `RED`, `YEL` | LED1–LED10 (METER) | PROXY (`ts500_bom_led`) | Ngoài đường tín hiệu (board `METER`), `check --release` cho phép | Ngoài đường âm |
+
+- 14/12 (kit 0.16.6): (trước khi tắt lớp fit) `check --release` FAIL 2 dòng; "numeric H3 diff 7.30 dB > 6.0 dB" là chặn cứng, `ACCEPT` chỉ gỡ dòng verdict, không gỡ dòng này. TS500 chưa release được; điều tra Mid H3 tạm dừng theo yêu cầu (16:47). **(Hết hiệu lực từ 15/12: `check --release` PASS; trạng thái phát hành hiện tại xem START_HERE.md.)**
+- 15/12: VST3 Linux build + `ctest` 3/3 + pluginval strictness 10 SUCCESS; latency processor báo 77 (71 ở ≥176,4k): `evidence/pluginval_ts500_2026-12-15.txt`. Không phủ: Windows/MSVC, DAW, nghe.
+- 15/12: alias còn lại có nghe được không (tests/probe_nmr.py → tests/probe_nmr.txt; NMR = alias so với ngưỡng che, mô hình xấp xỉ, không phải nghe thử; 0 dBFS = +22 dBu = 90/100 dB SPL). Host 48k: tín hiệu giống nhạc NMR ≤ +1,9 dB ở DRIVE giữa và ở DRIVE max tới −12 dBFS (≤ +0,1); chỉ DRIVE max + −6 dBFS (+16 dBu) + nguồn sáng 2,6 kHz vượt rõ (+7,5 / +17,5 dB). Sine đơn/đôi ≥ 5 kHz ở DRIVE max: tới +40 / +50 dB, tức nghe được theo mô hình (DRIVE giữa: tới +22 / +32 dB ở 15 kHz). Host 96k: mọi sine sạch (không còn alias trên −20 dB SPL), tín hiệu giống nhạc ≤ +2,0 dB. QUYẾT: giữ 4x ở 44,1/48k. Sửa triệt để cần 8x (CPU 48k ước tính ~4,7 → ~9,7 %, đổi PDC, làm lại bằng chứng); ADAA riêng U1 không đủ (bỏ hẳn clip U1, Mid 2,6 kHz vẫn +7,6 dB). Cách dùng khi đẩy cực đại nguồn sáng: session 88,2/96k. Xét lại nếu người nghe thật báo nghe thấy.
+- 15/12: chạy lại 4b trên DSP hiện tại cho Lo và Hi (tests/diag_4b_current_Lo_20261215.txt, tests/diag_4b_current_Hi_20261215.txt): Lo −20/−10/0/6 dBu BỎ QUA; Hi −20…0 dBu không SỬA, 6 dBu SỬA null −41 dB (gain −0,06 dB, H3 lệch ~2 dB = GHI). Mid: audit4b r10. (ACCEPT r5 đã gỡ cùng ngày, xem mục trên.)
+
+### 2026-12-15 · Tầng ra class-A (audit-4b lệch ở mức nóng)
+- Lỗi: giới hạn tĩnh +13,5 / −7,64 V kẹp một phía; Oracle DK và ngspice cho thấy swing dương chỉ tới +10,3 V (sụt trên R41) và phía âm được dòng từ hóa T2 đỡ. Sản phẩm sinh H2 giả ở +10…+12 dBu (cả 3 mode).
+- Sửa: `RawBlocks.h` dùng +10,3 V, âm = (Iq + i_m)·Z, knee 0,97; T2 L = 10 H cùng PLACEHOLDER với Oracle (UNVERIFIED). Small-signal không đổi. CPU 48k 4,70 → 4,88 %.
+- Đo sai trước đó: Oracle P2=0,5 và không tải 10k. Cấu hình đúng: P2=1, `--load OUT_HOT,OUT_COLD=10k`, `--vfs-out 58.14`.
+- Kết quả: `tests/audit4b_TS500_mode1_r11_classA.txt` (Mid 1 kHz −20/−10/0/6 dBu, không SỬA); quét 3 mode `tests/diag_4b_sweep_20261215.txt`.
+- Còn lệch (biết, chưa sửa): null −23 dB ở 40 Hz là lệch pha LF; Hi ≥ +6 dBu null −41…−38 dB (card Z2V4 UNVERIFIED); ở +10/+12 dBu còn vài hài lệch vài dB; 15 kHz lệch pha ~6,6°.
+- Evidence r10 (audit-4b cũ) chuyển sang thư mục superseded.

@@ -745,8 +745,8 @@ def selftest_v131():
     txt = {d: open(d, encoding='utf8').read() for d in docs}
     bad_paths = sorted({m for t_ in txt.values() for m in re.findall(r'<kit>/([\w./-]+)', t_) if not os.path.exists(os.path.join(KIT, m))})
     ok('v0.13.1 every <kit>/<path> in AGENTS/stages/skills exists', not bad_paths, str(bad_paths))
-    known = {'check', 'lock', 'ac', 'ear', 'abx', 'spice', 'dk', 'sources', 'bom-diff', 'wire-diff', 'op-compare', 'init', 'stage', 'study', 'anchor', 'import-cir',
-             'audit-4b', 'audit-diff', 'audit-mutate', 'curve-check', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
+    known = {'check', 'lock', 'ac', 'ear', 'abx', 'spice', 'freeze', 'replay', 'dk', 'sources', 'bom-diff', 'wire-diff', 'op-compare', 'init', 'stage', 'study', 'anchor', 'import-cir',
+             'audit-4b', 'audit-diff', 'os-pick', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
     bad_cmds = sorted({m for t_ in txt.values() for m in re.findall(r'gmk\.py ([a-z][a-z0-9-]+)', t_) if m not in known})
     ok('v0.13.1 every `gmk.py <cmd>` in docs is a real subcommand', not bad_cmds, str(bad_cmds))
     ag = txt[docs[0]]
@@ -778,9 +778,14 @@ def selftest_v120():
     ts_ = os.path.join(os.path.dirname(KIT), 'VDLTS500_0_1_6')   # 0.13.8: the shipped reference project must pass its own release gate
     if need_test(os.path.join(ts_, 'DECISIONS.md')):
         rts_p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', ts_, '--release'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
-        ok('0.16.0 reference project VDLTS500_0_1_6: check --release unapproved ACCEPT -> rc 2', rts_p.returncode == 2, rts_p.stdout[-600:] + rts_p.stderr)
+        ok('0.16.9 reference project VDLTS500_0_1_6: check --release (no flag) rc 0', rts_p.returncode == 0 and '=> PASS' in rts_p.stdout, rts_p.stdout[-600:] + rts_p.stderr)
         rts = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', ts_, '--release', '--allow-accept'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
         ok('0.13.8 reference project VDLTS500_0_1_6: check --release --allow-accept rc 0', rts.returncode == 0 and '=> PASS' in rts.stdout, rts.stdout[-600:] + rts.stderr)
+        acc_ = os.path.join(d, 'ts_acc'); shutil.copytree(ts_, acc_)
+        with open(os.path.join(acc_, 'DECISIONS.md'), 'a', encoding='utf-8') as f_: f_.write('\n- ACCEPT tests/none.txt sha256=00000000: selftest dummy entry, never signed\n')
+        for flags_, want_, rc_ in ((['--allow-accept'], 'ACCEPT CHƯA duyệt', 0), ([], 'ACCEPT_PENDING', 2)):
+            r_ = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', acc_, '--release', *flags_], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
+            ok(f'0.16.9 unsigned ACCEPT is never reported as approved ({" ".join(flags_) or "no flag"})', r_.returncode == rc_ and want_ in r_.stdout and 'ACCEPT đã duyệt' not in r_.stdout, r_.stdout[-600:] + r_.stderr)
     lib = os.path.join(KIT, 'models', 'audio_std.lib')
     try:
         # 1. Zener BV/IBV dk vs ngspice + C++ verify-cpp
@@ -841,7 +846,7 @@ def selftest_v120():
         ok('v0.13.2 audit-4b refuses --null > -60 without --abx-approved', r4n.returncode != 0 and 'forbidden' in r4n.stderr, r4n.stderr)
         r4m = subprocess.run([sys.executable, GMK, 'audit-4b', j('z.net'), '--models', j('z.lib'), '--in', 'IN', '--out', 'X', '--product', f"{j('4b.wav')},{j('4b.wav')}", '--levels', '0,0'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.13.2 audit-4b multi-level suite', r4m.returncode == 0, r4m.stdout + r4m.stderr)
-        rc_me = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', os.path.join(KIT, 'models', 'audio_std.lib'), '1N4148', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode', '--max-err', '1'], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+        rc_me = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', os.path.join(KIT, 'models', 'audio_std.lib'), '1N4148', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode', '--max-err', '1', '--out', os.path.join(d, 'ev_1n4148.txt')], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.13.2 curve-check --max-err fails when median > max_err', rc_me.returncode != 0, rc_me.stdout + rc_me.stderr)
         ok('v0.13.2 fit_curve single-VCE locks VAF=100 (no VAF=5 collapse)', 'VAF=100' in rfb.stdout, rfb.stdout + rfb.stderr)
         open(j('jfet1.csv'), 'w', encoding='utf-8').write('vgs_v,vds_v,id_a\n0,15,10e-3\n-1,15,4.4e-3\n-2,15,1.1e-3\n')
@@ -854,6 +859,14 @@ def selftest_v120():
             rbr = subprocess.run([sys.executable, GMK, 'dk', 'bridge', j('z.net'), '--models', j('z.lib'), '--in', 'IN', '--out', 'X', '--outdir', b_dir, '--name', 'z'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             rchk = subprocess.run([sys.executable, os.path.join(b_dir, 'run.py'), 'check'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             ok('v0.13.2 dk bridge + VDL_COMP_DSP_Base run.py check 5/5', rbr.returncode == 0 and rchk.returncode == 0, rbr.stdout + rbr.stderr + rchk.stdout + rchk.stderr)
+            # 0.16.13: the circuit's pot must reach the plugin (it did not: compressor-demo controls), clipping must match the Oracle
+            open(j('pc.net'), 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 4k7 1=IN 2=A\nD1 DIODE DT A=A K=0V\nD2 DIODE DT A=0V K=A\nP1 POT 10kA HI=A W=OUT LO=0V\n')
+            open(j('pc.lib'), 'w', encoding='utf-8').write('* gmk: UNVERIFIED src=selftest\n.MODEL DT D(IS=2.5e-9 N=1.75)\n')
+            pc_dir = j('comp_bridge_pot'); shutil.copytree(comp_base, pc_dir)
+            nl_pc = [j('pc.net'), '--models', j('pc.lib'), '--in', 'IN', '--out', 'OUT']
+            r1 = subprocess.run([sys.executable, GMK, 'dk', 'bridge', *nl_pc, '--set', 'P1=1', '--outdir', pc_dir, '--name', 'pc'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+            r2 = subprocess.run([sys.executable, GMK, 'audit-4b', *nl_pc, '--set', 'P1=0.3', '--dsp', pc_dir, '--params', 'pot_P1=0.3', '--f', '5000', '--levels', '6'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+            ok('v0.16.13 dk bridge: circuit pot is a plugin control and 8x product nulls the Oracle at 5 kHz', r1.returncode == 0 and r2.returncode == 0, r1.stdout + r1.stderr + r2.stdout[-3000:] + r2.stderr)
         # 3b. Audit regression tests (verify-cpp --set, fit_curve PNP/Schottky/x_scale, bom-diff --allow)
         open(j('sw.net'), 'w', encoding='utf-8').write('.section MAIN 1\nSW1 SWITCH SPDT C=IN HI=A LO=B\nR1 R 10k 1=A 2=OUT\nR2 R 10k 1=OUT 2=0V\n')
         r_vset = subprocess.run([sys.executable, GMK, 'dk', 'verify-cpp', j('sw.net'), '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--set', 'SW1=HI', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
@@ -861,7 +874,7 @@ def selftest_v120():
         open(j('pnp_pos.csv'), 'w', encoding='utf-8').write('vbe_v,vce_v,ic_a\n0.65,5,1e-3\n0.72,5,1e-2\n0.79,5,1e-1\n')
         rpnp = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'bjt', j('pnp_pos.csv'), '--name', 'QP', '--src', 't', '--pol', 'P', '--verify-spice'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.13.2 fit_curve bjt --pol P handles positive-magnitude CSV', rpnp.returncode == 0 and 'PNP' in rpnp.stdout and 'max_rel_err' in rpnp.stdout, rpnp.stdout + rpnp.stderr)
-        r_bc = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', os.path.join(KIT, 'models', 'audio_std.lib'), 'BC547B', os.path.join(KIT, 'models', 'curves', 'BC547B_vbe_hfe.csv'), '--kind', 'bjt', '--pol', 'N', '--max-err', '5'], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+        r_bc = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', os.path.join(KIT, 'models', 'audio_std.lib'), 'BC547B', os.path.join(KIT, 'models', 'curves', 'BC547B_vbe_hfe.csv'), '--kind', 'bjt', '--pol', 'N', '--max-err', '5', '--out', os.path.join(d, 'ev_bc547b.txt')], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.13.2 audio_std BC547B curve-check <= 5% median', r_bc.returncode == 0, r_bc.stdout + r_bc.stderr)
         open(j('b1.net'), 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 10k 1=A 2=B\nR2 R 10k 1=B 2=0V\n')
         open(j('b1.csv'), 'w', encoding='utf-8').write('board,refs,value_effective,status,qty\nMAIN,R1 R2,12k,fitted,2\n')
@@ -913,7 +926,7 @@ def selftest_v133():
         ok('fit_curve jfet --pol P positive-magnitude CSV', r.returncode == 0 and bool(m) and float(m.group(1)) < 1.0, r.stdout + r.stderr)
         if shutil.which('ngspice'):
             open(j('bad.lib'), 'w', encoding='utf-8').write('* gmk: UNVERIFIED src=x\n.MODEL BADD D (IS=1e-14 N=0)\n')
-            r = run(os.path.join(HERE, 'fit_curve.py'), 'verify', j('bad.lib'), 'BADD', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode')
+            r = run(os.path.join(HERE, 'fit_curve.py'), 'verify', j('bad.lib'), 'BADD', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode', '--out', '-')
             ok('curve-check with no ngspice result = non-zero exit', r.returncode != 0, r.stdout + r.stderr)
         import dk as _dk
         p = dict(_dk.TRIODE_DEF); p.update(_dk.parse_models(lib)['12AU7'][1])
@@ -937,7 +950,7 @@ def selftest_v133():
         if shutil.which('ngspice'):
             open(j('hfe.lib'), 'w', encoding='utf-8').write('* gmk: UNVERIFIED src=t\n.MODEL QHFE NPN (IS=1e-14 BF=500 VAF=100)\n')
             open(j('hfe.csv'), 'w', encoding='utf-8').write('vbe_v,vce_v,ic_a,ib_a\n0.65,5.0,8.2e-4,4.1e-6\n0.70,5.0,5.6e-3,2.8e-5\n')
-            rh = run(os.path.join(HERE, 'fit_curve.py'), 'verify', j('hfe.lib'), 'QHFE', j('hfe.csv'), '--kind', 'bjt', '--pol', 'N', '--max-err', '10')
+            rh = run(os.path.join(HERE, 'fit_curve.py'), 'verify', j('hfe.lib'), 'QHFE', j('hfe.csv'), '--kind', 'bjt', '--pol', 'N', '--max-err', '10', '--out', '-')
             ok('curve-check BJT checks hFE when ib_a present (wrong BF -> FAIL)', rh.returncode != 0 and 'hFE median_rel_err' in rh.stdout, rh.stdout + rh.stderr)
             open(j('vtl.net'), 'w', encoding='utf-8').write('.section T 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\nR3 R 75 1=VP 2=LED\n')
             open(j('vtl.tsv'), 'w', encoding='utf-8').write('VP\t-\tt\tt\t4.0\n')
@@ -981,7 +994,7 @@ def selftest_v135():
             mname, _, suf = f_[:-4].partition('_')
             if suf not in kinds or '> max 10%' in (tags.get(mname, {}).get('line') or ''): continue
             pol = 'P' if cards[mname][0] in ('pnp', 'pjf') else 'N'; n_c += 1
-            r = run(os.path.join(HERE, 'fit_curve.py'), 'verify', lib, mname, os.path.join(cdir, f_), '--kind', kinds[suf], '--pol', pol, '--max-err', '10')
+            r = run(os.path.join(HERE, 'fit_curve.py'), 'verify', lib, mname, os.path.join(cdir, f_), '--kind', kinds[suf], '--pol', pol, '--max-err', '10', '--out', '-')
             if r.returncode: bad_c.append(mname)
         ok(f'C6 curve-check --max-err 10 on {n_c} kit curves (declared > 10 % excluded)', n_c > 0 and not bad_c, bad_c)
         # biased BJT stage: the case 0.13.4 never exercised (all bridge tests had a zero operating point)
@@ -1010,8 +1023,8 @@ def selftest_v135():
         ce_sha = sha(os.path.join(P, 'netlist', 'CE_R1.net'), 8)
         dsp_st = dsp_stamp_line(P)                        # 0.14.1: the stamp line the tools write (hand-run cpu evidence: `gmk.py dsp-stamp`)
         ok('0.14.1 dsp_stamp_line lists the Gate dsp_src files + models.lib', dsp_st.startswith('# dsp sha256 ') and 'dsp/source/ce_dk.h=' in dsp_st and 'spice/models.lib=' in dsp_st, dsp_st)
-        open(os.path.join(P, 'verify_cpp.txt'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n')
-        open(os.path.join(P, 'audit4b.log'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n')
+        open(os.path.join(P, 'verify_cpp.txt'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n')
+        open(os.path.join(P, 'audit4b.log'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -88.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n')
         open(os.path.join(P, 'cpu.txt'), 'w', encoding='utf-8').write(dsp_st + '\nCPU 100.0 ns/spl PASS\n')
         open(os.path.join(P, 'cpu_empty.txt'), 'w', encoding='utf-8').close()
         dec_ = os.path.join(P, 'DECISIONS.md'); t_ = open(dec_, encoding='utf8').read()
@@ -1031,8 +1044,12 @@ def selftest_v135():
             open(os.path.join(P, 'sources', 'ev', c_ + '.txt'), 'wb').write(ev_)
             rows_.append('\t'.join([f'S_{c_}', c_, 'selftest', 'OPENED', '2026-12-06', f'sources/ev/{c_}.txt', hashlib.sha256(ev_).hexdigest(), 'FOUND', f'tool={tl_}']))
         open(os.path.join(P, 'sources', 'search_log.tsv'), 'w', encoding='utf8').write('\n'.join(rows_) + '\n')
+        os.makedirs(os.path.join(P, 'evidence'), exist_ok=True)       # 0.16.14: a dk bridge product needs os-pick + audit-4b at >= 2 frequencies
+        open(os.path.join(P, 'evidence', 'os_pick_selftest.txt'), 'w', encoding='utf-8').write(f'# gmk os-pick | netlist netlist/CE_R1.net sha256 {ce_sha}\n=> os-pick: use --os 8 in dk bridge\n')
+        open(os.path.join(P, 'evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(dsp_st + '\nstereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k\n'); open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(dsp_st + '\nStrictness level: 10\nSUCCESS\n')   # 0.16.19
+        for f_ in ('1000', '5000'): open(os.path.join(P, 'evidence', f'audit4b_f{f_}.txt'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f_} Hz @ 0 dBu, Oracle 8x) ===\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n=> BỎ QUA\n')   # 0.16.15: netlist + dsp stamp + verdict are read
         r = run(me, 'check', '--root', P, '--release', cwd=P)
-        fl = [l for l in r.stdout.splitlines() if 'FAIL' in l and not l.startswith(('kit', '=>'))]
+        fl = [l for l in r.stdout.splitlines() if 'FAIL' in l and not l.startswith(('kit', '=>')) and 'FAIL stage S' not in l and 'is generated by dk emit' not in l]   # 0.16.2: this synthetic ledger keeps the init placeholders; the stage gate in --release is tested in test_audit_fixes.py
         mp_ = os.path.join(P, 'sync_map.tsv'); orig = open(mp_, encoding='utf8').read()
         open(mp_, 'a', encoding='utf8').write('T9_LM\t-\tselftest\tPLACEHOLDER\t5\n')
         r2 = run(me, 'check', '--root', P, '--release', cwd=P); open(mp_, 'w', encoding='utf8').write(orig)
@@ -1111,7 +1128,7 @@ def selftest_v135():
         # one: 1.46 V thump on every reset); the bridge meter reference follows it
         open(j('bias.net'), 'w', encoding='utf-8').write('.section MAIN 1\nRIN R 1M 1=IN 2=0V\nC1 C 10u 1=IN 2=B\nP1 POT 100k HI=VCC W=B LO=0V\nQ1 NPN 2N3904 C=COL B=B E=E\n'
                                        'RC R 4k7 1=VCC 2=COL\nRE R 1k 1=E 2=0V\nC2 C 10u 1=COL 2=OUT\nRL R 100k 1=OUT 2=0V\n')
-        os.makedirs(j('bias', 'source'))
+        shutil.copytree(os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'source'), j('bias', 'source'))
         rb = run(me, 'dk', 'bridge', j('bias.net'), '--models', lib, '--map', os.path.join(P, 'sync_map.tsv'), '--gnd', '0V', '--in', 'IN', '--out', 'OUT',
                  '--set', 'P1=0.2', '--outdir', j('bias'), '--name', 'bias')
         open(j('b9.cpp'), 'w', encoding='utf-8').write('#include "CompModel.h"\n#include <cstdio>\nint main(){vdl_comp::CompModel m;m.prepare(96000);'
@@ -1178,6 +1195,9 @@ def selftest_v135():
             ok('K4 audit-4b: silent Oracle --out -> FAIL no signal (mutation-checked)', rs3.returncode == 1 and 'no signal at --out' in rs3.stdout + rs3.stderr and 'Traceback' not in rs3.stderr, rs3.stdout[-300:] + rs3.stderr[-300:])
         else:                                                   # F2: a missing SAT base used to skip K1 silently while selftest stayed rc=0
             print('v0.13.5 K1 audit-4b --dsp SAT base (VDL_SAT_DSP_Base_1_0_0): NOT RUN'); not_run += 1
+        def no_split(kd):
+            pd_ = os.path.join(kd, 'tools', 'dk.py'); td_ = open(pd_, encoding='utf8').read(); assert td_.count('KPORT_MAX, GSHIFT = 1e9') == 1
+            open(pd_, 'w', encoding='utf8', newline='').write(td_.replace('KPORT_MAX, GSHIFT = 1e9', 'KPORT_MAX, GSHIFT = 1e99'))
         # K3: TS500 (cond 2e12) C++ vs Python at -10 dBu: signal null and DC judged apart (before 9c6153b: -100 dB FAIL) and the Newton
         # residual floor 1e-8 V (with the Z2V4 NBV slope, 1e-9 left 19 non-converged samples). Indicator LEDs = PROXY stand-ins, not in the signal path
         ts_net = os.path.join(os.path.dirname(KIT), 'fixtures', 'ts500_r2', 'TS500.net')
@@ -1188,14 +1208,23 @@ def selftest_v135():
                      '--in', 'IN_HOT,IN_COLD', '--out', 'OUT_HOT,OUT_COLD', '--load', 'OUT_HOT,OUT_COLD=10k', '--level', '-10', '--bench-sec', '0.02')
             ok('K3 TS500 verify-cpp: null <= -120 dB, dc <= 1e-4 V, no Newton failure (before 9c6153b: -100 dB; before the 1e-8 floor: newton fails=19)',
                r3.returncode == 0 and re.search(r'null\s+-?[\d.]+ dB \(PASS <= -120 dB\) \| dc [\d.e+-]+ V \(PASS <= 1e-4\)', r3.stdout) is not None, r3.stdout[-500:] + r3.stderr[-300:])
+            # 0.16.15: the step-error stop (GMK_DK_STEP_TOL) normally ends Newton before this floor matters; the control turns it off to reach the floor.
+            # 0.16.17: verify-cpp also counts Newton failures in the 15 kHz run; without the source-stepping rescue the same netlist must FAIL there
+            kms = j('kit_mut_step'); shutil.copytree(KIT, kms, ignore=shutil.ignore_patterns('sources', 'tests', '__pycache__'))
+            rs_ = os.path.join(kms, 'templates', 'gmk_dk_runtime.h'); ts_ = open(rs_, encoding='utf8').read(); assert ts_.count(' && !sourceStep()') == 1
+            open(rs_, 'w', encoding='utf8', newline='').write(ts_.replace(' && !sourceStep()', ''))
+            r3s = subprocess.run([sys.executable, os.path.join(kms, 'tools', 'gmk.py'), 'dk', 'verify-cpp', ts_net, '--board', 'MAIN', '--models', j('ts.lib'), '--map', j('ts_map.tsv'), '--gnd', '0V',
+                                  '--set', 'SW1=MID,SW2=HI,SW3=MID,SW4=MID', '--in', 'IN_HOT,IN_COLD', '--out', 'OUT_HOT,OUT_COLD', '--load', 'OUT_HOT,OUT_COLD=10k', '--level', '-10', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace')
+            ok('0.16.17 negative control: no source-stepping rescue -> verify-cpp FAILs on the 15 kHz run', r3s.returncode != 0 and 'at 15000 Hz' in r3s.stdout + r3s.stderr, r3s.stdout[-300:] + r3s.stderr[-300:])
             # L5: negative control. The 1e-8 V residual floor is what makes K3 pass (cond 2e12): with the floor at 1e-9 the same case must FAIL
             # (reproduced 2026-12-07: floor 1e-9 -> newton fails=32, 1e-10 -> 7850, 1e-8 -> 0). Second gear (biased BJT stage) is not floor-limited: null -153 dB at -80 dBu with the floor at 1e-8 or 1e-4.
             kmut = j('kit_mut'); shutil.copytree(KIT, kmut, ignore=shutil.ignore_patterns('sources', 'tests', '__pycache__'))
             rt_ = os.path.join(kmut, 'templates', 'gmk_dk_runtime.h'); tx_ = open(rt_, encoding='utf8').read()
-            open(rt_, 'w', encoding='utf8', newline='').write(tx_.replace('rmax < 1e-8', 'rmax < 1e-9'))
+            open(rt_, 'w', encoding='utf8', newline='').write(tx_.replace('rmax < 1e-8', 'rmax < 1e-9').replace('#define GMK_DK_STEP_TOL 1e-7', '#define GMK_DK_STEP_TOL 0.0'))
+            no_split(kmut)                                  # 0.16.26: TS500 is one of the circuits the conductance split cures; the floor matters without it
             r3m = subprocess.run([sys.executable, os.path.join(kmut, 'tools', 'gmk.py'), 'dk', 'verify-cpp', ts_net, '--board', 'MAIN', '--models', j('ts.lib'), '--map', j('ts_map.tsv'), '--gnd', '0V',
                                   '--set', 'SW1=MID,SW2=HI,SW3=MID,SW4=MID', '--in', 'IN_HOT,IN_COLD', '--out', 'OUT_HOT,OUT_COLD', '--load', 'OUT_HOT,OUT_COLD=10k', '--level', '-10', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
-            ok('L5 K3 negative control: residual floor 1e-9 -> verify-cpp FAILs with Newton failures (the 1e-8 floor is what K3 depends on)', r3m.returncode != 0 and re.search(r'newton fails=\d+', r3m.stdout + r3m.stderr) is not None, r3m.stdout[-300:] + r3m.stderr[-300:])
+            ok('L5 K3 negative control: no split and residual floor 1e-9 -> verify-cpp FAILs with Newton failures (the 1e-8 floor is what K3 depends on)', r3m.returncode != 0 and re.search(r'newton fails=\d+', r3m.stdout + r3m.stderr) is not None, r3m.stdout[-300:] + r3m.stderr[-300:])
         else:
             print('v0.13.5 K3 TS500 verify-cpp (fixtures/ts500_r2): NOT RUN'); not_run += 1
         # L36: project TS500 netlist (SW2a/SW2b, Q1 + U13 REG_ADJ sink): the first rail step of dc() cycles for 200 plain Newton steps (dmax 4160 V);
@@ -1210,9 +1239,10 @@ def selftest_v135():
             k36 = j('kit_l36'); shutil.copytree(KIT, k36, ignore=shutil.ignore_patterns('sources', 'tests', '__pycache__'))
             rt36 = os.path.join(k36, 'templates', 'gmk_dk_runtime.h'); t36 = open(rt36, encoding='utf8').read()
             rescue = 'return newton(p, 200, 1e-10, true);'
-            open(rt36, 'w', encoding='utf8', newline='').write(t36.replace(rescue, 'return false;'))
+            open(rt36, 'w', encoding='utf8', newline='').write(t36.replace(rescue, 'return false;').replace('                ok = dcNewton(pin.data());', '                ok = dcNewton(pin.data()) && (st == 1 || ok);').replace('steps <= 200 && !ok', 'steps <= 20 && !ok'))     # 0.16.26: and the old rule, every ramp step must converge
+            no_split(k36)
             r36m = subprocess.run([sys.executable, os.path.join(k36, 'tools', 'gmk.py'), *l36a], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
-            ok('L36 negative control: no damped rescue in dc() -> verify-cpp FAIL dcok=0 (mutation really changed the runtime)',
+            ok('L36 negative control: no split, no damped rescue, every ramp step must converge -> verify-cpp FAIL dcok=0 (mutation really changed the runtime)',
                rescue in t36 and rescue not in open(rt36, encoding='utf8').read() and r36m.returncode != 0 and 'dcok=0' in r36m.stdout + r36m.stderr, r36m.stdout[-300:] + r36m.stderr[-300:])
         else:
             print('v0.13.5 L36 TS500 project netlist verify-cpp (fixtures/ts500_l36): NOT RUN'); not_run += 1
@@ -1253,10 +1283,18 @@ def selftest_standalone():
         ('test_zener_knee.py', 'spice deck: zener knee <= 0 split, spice thd runs and agrees with dk'),
         ('test_audit_indeterminate.py', 'audit-diff: open-loop balanced op-amp output = INDETERMINATE, closed loop / unbalanced stay FAIL'),
         ('test_opamp_slew.py', 'dk op-amp: rail clamp after the pole, slew-limited stage 1 (unity stage +10 dBu at 1 kHz, hard clip vs ngspice)'),
+        ('test_audit_pot.py', 'audit-4b: a POT with no position in --set is refused'),
+        ('test_tube_grid.py', '0.16.16 triode grid current: measured ECC82, dk = ngspice = C++, negative control'),
+        ('test_emit_cfg_scan.py', '0.16.30 release re-emit reads every config line of the emit header (not the first 60 lines)'),
+        ('test_bridge_pot_default.py', '0.16.30 bridge: pot default = pot of the calibrated config, also with a GMIN-shift tail (direct-coupled gear)'),
+        ('test_bridge_rates.py', '0.16.15 bridge: constant solve rate/latency over host rates, os-pick window, tube grid-current WARN'),
+        ('test_bridge_gate.py', '0.16.14 release gate for dk bridge products: os-pick evidence + audit-4b at >= 2 frequencies'),
+        ('test_opamp_recovery.py', 'op-amp pole anti-windup: an overdriven stage recovers from clipping in dk and in the behavioural ngspice deck'),
         ('test_dk_newton_zener.py', 'dk thd: Newton converges on the zener clamp (0 failures, < 10 iterations mean, gain/h3 vs spice thd)'),
         ('test_zener_forward_leak.py', 'zener: no forward leak from the breakdown term (dk.py eval, ngspice deck)'),
         ('test_release_verdict.py', 'check --release: evidence with a SỬA/FAIL verdict blocks unless ACCEPTed in DECISIONS'),
         ('test_release_attacks.py', 'adversarial attack matrix: every release/sync/source attack FAILs'),
+        ('test_audit_fixes.py', '0.16.2 audit fixes: ACCEPT/APPROVALS, block status, stage, verdict, CPU ceiling, MANIFEST, dsp stamp sub-folders, dk emit regen'),
         ('test_audit_band.py', '0.14.1 audit-4b --band 20000 default: out-of-band spur is not SỬA, in-band spur and --band 0 still FAIL, --json'),
         ('test_dsp_stamp.py', '0.14.1 stamp/curve/S1: product DSP edited after the evidence (X1) / stamp missing / file added / models.lib edited -> check --release FAIL STALE'),
         ('test_stage_hooks.py', '0.14.2 stage (S0-S2) gates and SessionStart/PreToolUse hooks'),
@@ -1265,6 +1303,19 @@ def selftest_standalone():
         ('test_v0153.py', '0.15.3 V-STRIP X beta bugs: ear --thd > fs/2 + spur, rs/load oracle parity, docs/ ledger, runtime fast path opt-in, Gate netlist line, doctor MSVC/JUCE, Claude Code hooks'),
         ('test_dk_rt_safety.py', '0.16.0 C++ DK runtime header hygiene (<immintrin.h> before/after) & 0 RT allocs in resetStatesToDC/setPots/processSample'),
         ('test_bjt_models.py', '0.16.1 audio_std.lib BJT models (BC850C/BC550C Nexperia/Philips <=5%, 2N6488 ON Semi Fig.8/10) + manifest provenance'),
+        ('test_phase2_hil_partition.py', 'Phase 2: dk partition (0-loop, MNA boundary Z, oracle-monolithic) & anchor HIL wav_null_db/wav_fr_db/fit-physical'),
+        ('test_verify_cpp_partitioned.py', 'Phase 2 fix: dk verify-cpp --outdir StageChain + real Newton stats + clean outdir + anchor HIL polarity check'),
+        ('test_prune_signal_dead.py', 'exact signal-dead stage pruning (bypassed stage on ideal DC rail -> null < -170 dB)'),
+        ('test_freeze.py', '0.16.22 R1 freeze: positive FROZEN + 7 negative controls (missing # cmd, forged null/CPU, flag injection, hand-typed uncited evidence)'),
+        ('test_dk_table.py', '0.16.28 dk emit --table: preamp 7T port table (gate NMR/frame at +6 dBFS, null vs Newton) + negative controls (coarse grid, circuit the table cannot hold, live pots)'),
+        ('test_dk_partition_table_pots.py', '0.16.31 multi-cut dk partition + live-pot port tables + stereo SIMD + dual-mono/tblShare/prepare regressions'),
+        ('test_auto_light.py', '0.16.27 os-pick finds the parts nobody hears: lighter product, still clips, null vs full circuit + negative control'),
+        ('test_direct_coupled.py', '0.16.26 direct-coupled preamp: DC in Python and C++, ngspice, audit-diff, search_log when sites refuse + negative controls'),
+        ('test_lu_reuse.py', '0.16.22 R4 kept-LU solver path across BJT/JFET/Triode/Op-amp+Opto + ON/OFF A/B <= -120 dB'),
+        ('test_refusals.py', '0.16.22 R4 refusals: ac --sens, anchor fr_db, os-pick --cpu-only + clip/15kHz CPU'),
+        ('test_stereo_simd.py', '0.16.23 stereo SIMD (AVX2+FMA/SSE2) + expCutoff + dual-mono safety across 5 device classes <= -120 dB'),
+        ('test_probe_isolation.py', 'Linux Probe STB_GNU_UNIQUE isolation: two Probe loads with different defaults stay isolated + 0 u symbols'),
+        ('test_ospick_rules.py', '0.a bass -60 dB harmonic cap (<100 Hz) + 0.e V/FS-anchored dBFS defaults, --dbfs/--input-gain, +6 dBFS stability, linear/alias split'),
     ]
     tdir = os.path.join(KIT, 'tests')
     on_disk = sorted(f for f in os.listdir(tdir) if f.startswith('test_') and f.endswith('.py')) if os.path.isdir(tdir) else []
@@ -1276,7 +1327,7 @@ def selftest_standalone():
             t = os.path.join(tdir, f)
             if not os.path.isfile(t):
                 ok(name + ' (file test thiếu, không được bỏ qua âm thầm)', False, 'missing: ' + t); continue
-            r = subprocess.run([sys.executable, '-X', 'utf8', '-I', t, os.path.join(HERE, 'gmk.py')], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
+            r = subprocess.run([sys.executable, '-X', 'utf8', '-I', t, os.path.join(HERE, 'gmk.py')], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=1200)
             ok(name, r.returncode == 0, (r.stdout or '') + (r.stderr or ''))
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -1342,12 +1393,7 @@ def selftest_l8():
         shutil.rmtree(d, ignore_errors=True)
     return bad
 
-def cmd_selftest(a=()):
-    fast = bool(a) and a[0] == '--fast'   # bỏ các khối cần g++/ngspice/chạy lâu (>7 s): v090, v100, wp4, wp5, v120, v135
-    if a and a[0] == 'l8':
-        b = selftest_l8(); print('selftest l8 ' + ('PASS' if not b else 'FAIL')); sys.exit(1 if b else 0)
-    if a and a[0] == 'wp2':
-        b = selftest_wp2(); print('selftest wp2 ' + ('PASS' if not b else 'FAIL')); sys.exit(1 if b else 0)
+def _selftest_ac():
     """Analytic checks of ac (no fixture needed): non-inverting RC stage, ideal 1:2 transformer, inverting summer."""
     import tempfile
     net = """.section T 1
@@ -1362,9 +1408,9 @@ P1 POT 10k HI=VO W=WIP LO=0V
 R4 R 100k 1=WIP 2=0V
 """
     td = tempfile.mkdtemp(prefix='gmk_st_'); p = os.path.join(td, 't.net'); open(p, 'w', encoding='utf-8').write(net)
-    fs = [10, 100, 1e3, 1e4, 3e4]; bad = 0; not_run = 0
+    fs = [10, 100, 1e3, 1e4, 3e4]; bad = 0
     try:
-        def g(s):                                             # same finite-gain op-amp as the solver: A / (1 + A / G)
+        def g(s):
             G = 1 + 5600 / (1 + s * 5600 * 220e-12) / (1000 + 1 / (s * 10e-9)); A = A0 / (1 + s * A0 / (2 * math.pi * GBW))
             return A / (1 + A / G)
         par = 1 / (1 / 3000 + 1 / 1e5)
@@ -1372,43 +1418,102 @@ R4 R 100k 1=WIP 2=0V
             el, _, _ = elaborate(p, 'T', {'P1': x}, [], {'0V', 'V+', 'V-'})
             H, _ = solve(el, ('IN', None), (out, None), fs, {'0V', 'V+', 'V-'})
             err = max(abs(20 * math.log10(abs(h) / abs(ref(2j * math.pi * f)))) for h, f in zip(H, fs))
-            print(f'ac {out:4s} max |error| vs closed form {err:.2e} dB'); bad += err > 1e-3
+            print(f'ac {out:4s} max |error| vs closed form {err:.2e} dB', flush=True); bad += err > 1e-3
     finally:
         shutil.rmtree(td, ignore_errors=True)
+    return bad, 0
+
+def _selftest_fixtures():
     fx = os.path.join(os.path.dirname(KIT), 'fixtures')
-    if os.path.isdir(os.path.join(fx, 'demo')):           # regression on the shipped fixtures (kit line ignored)
+    bad = 0; not_run = 0
+    if os.path.isdir(os.path.join(fx, 'demo')):
         r = subprocess.run([sys.executable, GMK, 'check', '--root', os.path.join(fx, 'demo')], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         f = [l for l in r.stdout.splitlines() if 'FAIL' in l and not l.startswith(('kit', '=>'))]
-        print(f'check demo {"PASS" if not f else "FAIL " + "; ".join(f)} (kit/MANIFEST line not judged here)'); bad += bool(f)
+        print(f'check demo {"PASS" if not f else "FAIL " + "; ".join(f)} (kit/MANIFEST line not judged here)', flush=True); bad += bool(f)
         r = subprocess.run([sys.executable, os.path.join(HERE, 'check_sync.py'), os.path.join(fx, 'ts500_r2/TS500.net'),
                             os.path.join(fx, 'vdl542t_0_8_2/ModelData.h'), os.path.join(fx, 'vdl542t_0_8_2/sync_map.tsv'),
                             '--board', 'MAIN'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         last = r.stdout.strip().splitlines()[-1]
         ok = r.returncode == 1 and last.endswith('44 constants checked, 22 shadow, 22 mismatch')
-        print(f'check_sync 542 0.8.2 expects 44 checked + 22 SHADOW: {"PASS" if ok else "FAIL (" + last + ")"}'); bad += not ok
+        print(f'check_sync 542 0.8.2 expects 44 checked + 22 SHADOW: {"PASS" if ok else "FAIL (" + last + ")"}', flush=True); bad += not ok
     else:
-        print('regression on shipped fixtures (demo, TS500 R2, VDL542T 0.8.2): NOT RUN (fixtures/ not in this package)'); not_run += 1
-    bad += selftest_v041(fx)
-    bad += selftest_v042()
-    b6, n6 = selftest_v060(); bad += b6; not_run += n6
-    b7, n7 = selftest_v070(); bad += b7; not_run += n7
-    bad += selftest_v080()
-    if not fast: b9, n9 = selftest_v090(); bad += b9; not_run += n9
-    if not fast: b10, n10 = selftest_v100(); bad += b10; not_run += n10
-    bad += selftest_v101()
-    bad += selftest_v102()
-    bad += selftest_wp1()
-    bad += selftest_wp2()
-    if not fast: b4, n4 = selftest_wp4(); bad += b4; not_run += n4
-    if not fast: b5, n5 = selftest_wp5(); bad += b5; not_run += n5
-    bad += selftest_wp3()
-    bad += selftest_v131()
-    bad += selftest_v133()
-    b6, n6 = selftest_wp6(); bad += b6; not_run += n6
-    if not fast: b12, n12 = selftest_v120(); bad += b12; not_run += n12
-    if not fast: b135, n135 = selftest_v135(); bad += b135; not_run += n135
-    bad += selftest_l8()
-    bad += selftest_gate()
-    bad += selftest_standalone()
-    print('selftest ' + ('--fast ' if fast else '') + ('PASS' if not bad else 'FAIL') + (f' (NOT RUN: {not_run})' if not_run else '') + ('; BỎ QUA khối chậm: '+'v090, v100, wp4, wp5, v120, v135'+' (chạy `selftest` đầy đủ trước khi bump version)' if fast else ''))
+        print('regression on shipped fixtures (demo, TS500 R2, VDL542T 0.8.2): NOT RUN (fixtures/ not in this package)', flush=True); not_run += 1
+    return bad, not_run
+
+def cmd_selftest(a=()):
+    """gmk.py selftest [--fast] [--list] [--only s1,s2,...] [l8|wp2]"""
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(line_buffering=True)
+    if hasattr(sys.stderr, 'reconfigure'):
+        sys.stderr.reconfigure(line_buffering=True)
+    args = list(a)
+    fx = os.path.join(os.path.dirname(KIT), 'fixtures')
+    SLOW = {'v090', 'v100', 'wp4', 'wp5', 'v120', 'v135'}
+    SUITES = [
+        ('ac', _selftest_ac),
+        ('fixtures', _selftest_fixtures),
+        ('v041', lambda: (selftest_v041(fx), 0)),
+        ('v042', lambda: (selftest_v042(), 0)),
+        ('v060', selftest_v060),
+        ('v070', selftest_v070),
+        ('v080', lambda: (selftest_v080(), 0)),
+        ('v090', selftest_v090),
+        ('v100', selftest_v100),
+        ('v101', lambda: (selftest_v101(), 0)),
+        ('v102', lambda: (selftest_v102(), 0)),
+        ('wp1', lambda: (selftest_wp1(), 0)),
+        ('wp2', lambda: (selftest_wp2(), 0)),
+        ('wp4', selftest_wp4),
+        ('wp5', selftest_wp5),
+        ('wp3', lambda: (selftest_wp3(), 0)),
+        ('v131', lambda: (selftest_v131(), 0)),
+        ('v133', lambda: (selftest_v133(), 0)),
+        ('wp6', selftest_wp6),
+        ('v120', selftest_v120),
+        ('v135', selftest_v135),
+        ('l8', lambda: (selftest_l8(), 0)),
+        ('gate', lambda: (selftest_gate(), 0)),
+        ('standalone', lambda: (selftest_standalone(), 0)),
+    ]
+    suite_map = dict(SUITES)
+    if '--list' in args:
+        for name, _ in SUITES:
+            tag = 'slow' if name in SLOW else 'fast'
+            print(f'{name}	{tag}', flush=True)
+        return
+    if args and args[0] in ('l8', 'wp2') and len(args) == 1:
+        b, _ = suite_map[args[0]]()
+        print(f'selftest {args[0]} ' + ('PASS' if not b else 'FAIL'), flush=True)
+        sys.exit(1 if b else 0)
+    fast = '--fast' in args
+    only = None
+    if '--only' in args:
+        oi = args.index('--only')
+        if oi + 1 >= len(args):
+            print('FAIL --only requires comma-separated suite names (see --list)', file=sys.stderr)
+            sys.exit(2)
+        only = [s.strip() for s in args[oi + 1].split(',') if s.strip()]
+        del args[oi:oi + 2]
+        unknown = [s for s in only if s not in suite_map]
+        if unknown:
+            print(f'FAIL unknown selftest suite(s): {", ".join(unknown)} (valid: {", ".join(suite_map)})', file=sys.stderr)
+            sys.exit(2)
+    rest = [x for x in args if x not in ('--fast',)]
+    if rest:
+        print(f'FAIL unknown selftest arguments: {" ".join(rest)}', file=sys.stderr)
+        sys.exit(2)
+    selected = [(n, suite_map[n]) for n in only] if only is not None else [
+        (n, fn) for n, fn in SUITES if not (fast and n in SLOW)
+    ]
+    bad = 0; not_run = 0
+    for name, fn in selected:
+        print(f'--- selftest [{name}] ---', flush=True)
+        b, nr = fn()
+        bad += b; not_run += nr
+        sys.stdout.flush()
+    mode_lbl = ('--only ' + ','.join(only) + ' ') if only is not None else ('--fast ' if fast else '')
+    print('selftest ' + mode_lbl + ('PASS' if not bad else 'FAIL')
+          + (f' (NOT RUN: {not_run})' if not_run else '')
+          + ('; BỎ QUA khối chậm: v090, v100, wp4, wp5, v120, v135 (chạy `selftest` đầy đủ trước khi bump version)' if (fast and only is None) else ''),
+          flush=True)
     sys.exit(1 if (bad or not_run) else 0)

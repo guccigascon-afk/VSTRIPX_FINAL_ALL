@@ -1,0 +1,18 @@
+# TS500 4b sweep 15/12: product vs DK Oracle 8x, both P2=1, load 10k, --vfs-out 58.14 (not fitted per level).
+# Source = class-A stage with T2 magnetising current. Command form: see audit4b_TS500_mode1_r11_classA.txt header; SW1a/b=LO/MID/HI, mode 0/1/2.
+# mode freq level_dBu | gain_dB null_dB verdicts(null,THD) | harmonics above SỬA threshold (oracle/product dBc)
+HI 1000 0 | +0.032 -41.6 BỎ,GHI | 
+HI 1000 6 | -0.028 -41.1 SỬA,GHI | 
+HI 1000 12 | -0.255 -38.1 SỬA,GHI | 
+HI 40 0 | +0.046 -23.2 BỎ,BỎ | 
+HI 40 10 | -0.202 -23.0 SỬA,SỬA | H2:-47.8/-41.6
+LO 1000 0 | +0.037 -41.6 BỎ,BỎ | 
+LO 1000 6 | +0.037 -41.6 BỎ,BỎ | 
+LO 1000 12 | -0.147 -32.7 SỬA,SỬA | H8:-48.5/-62.3
+LO 40 0 | +0.051 -23.2 BỎ,BỎ | 
+LO 40 10 | -0.215 -22.6 SỬA,GHI | 
+MID 1000 12 | -0.113 -34.6 SỬA,SỬA | H5:-57.0/-50.3 H6:-68.2/-57.3 H7:-65.9/-57.3 H8:-72.7/-58.5 H9:-93.1/-60.7
+MID 40 0 | +0.053 -23.2 BỎ,BỎ | 
+MID 40 10 | -0.058 -23.0 SỬA,GHI | 
+
+# Before the fix (static limit +13.5/-7.64 V, Oracle without 10k load): LO 1k +12 H2 -38.9/-21.9, gain -0.745; MID 40 Hz +10 H2 -34.9/-24.7; LO 40 Hz +10 H2 -38.5/-19.6; HI 40 Hz +10 H2 -83.6/-34.4.

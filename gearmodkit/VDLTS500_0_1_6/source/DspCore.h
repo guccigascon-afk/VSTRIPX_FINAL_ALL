@@ -22,17 +22,20 @@ inline int lpVariant(int speed,int eq) noexcept {return eq!=0?0:(speed==0?2:(spe
 struct Voice {
     Up2<2*kAM+2,kAM> upA{kAE};Up2<2*kBM+2,kBM> upB{kBE};
     Down2<2*kBM+2,kBM> dnB{kBE};Down2<2*kAM+2,kAM> dnA{kAE};
-    RawBlock raw;float dry[128]{};int dp=0;
+    RawBlock raw;float dry[128]{};int dp=0,lat=kLatencySamples;bool os2=false;
     void prepare(double sr,const ClampBank& bank) noexcept {
-        upA.reset();upB.reset();dnA.reset();dnB.reset();raw.prepare(4*sr,bank);dp=0;std::fill(dry,dry+128,0.0f);
+        os2=useOs2(sr);lat=latencySamplesFor(sr);
+        upA.reset();upB.reset();dnA.reset();dnB.reset();raw.prepare((os2?2:4)*sr,bank,os2?0:2);dp=0;std::fill(dry,dry+128,0.0f);
     }
     float process(float x,float drive,const float* mw,const float* bw,const float* lw,float p2=1.0f) noexcept {
-        float a,b,s[4];upA.process(x,a,b);upB.process(a,s[0],s[1]);upB.process(b,s[2],s[3]);
+        float a,b,s[4];upA.process(x,a,b);
+        if(os2){a=raw.process(a,drive,mw,bw,lw,p2);b=raw.process(b,drive,mw,bw,lw,p2);return dnA.process(a,b);}
+        upB.process(a,s[0],s[1]);upB.process(b,s[2],s[3]);
         for(float& v:s)v=raw.process(v,drive,mw,bw,lw,p2);
         const float b0=dnB.process(s[0],s[1]),b1=dnB.process(s[2],s[3]);
         return dnA.process(b0,b1);
     }
-    float delayDry(float x) noexcept {dry[dp]=x;const float y=dry[(dp-kLatencySamples+128)&127];dp=(dp+1)&127;return y;}
+    float delayDry(float x) noexcept {dry[dp]=x;const float y=dry[(dp-lat+128)&127];dp=(dp+1)&127;return y;}
 };
 struct Engine {
     ClampBank bank;bool bankReady=false;

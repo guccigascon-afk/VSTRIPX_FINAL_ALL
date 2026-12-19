@@ -1,9 +1,37 @@
-# Gear Mod Kit 0.16.1
+# Gear Mod Kit 0.16.31
 
 Phiên bản: file `VERSION`. Đây là tài liệu tra lệnh và gate; luật làm việc ở `AGENTS.md`. Kit sống trong plugin/skill gear-mod-kit; Project không chứa kit hay AGENTS. Cần Python 3 + numpy, scipy (WAV), ngspice, g++.
 
 Mod một mạch donor có schematic theo bằng chứng về gear đích, dịch netlist sang DSP, rút gọn CPU có kiểm, ở ngưỡng tai người.
 Bản đồ linh hồn, dây chuyền tìm mạch/số liệu, câu hỏi "có nghe ra không" trước khi đào: `AGENTS.md` › HW.
+
+## Định dạng netlist (một linh kiện một dòng: `REF KIỂU TRỊ pin=node …`)
+```
+.section MAIN 1
+J1  EDGE     IO      1=IN 2=OUT 3=0V 4=V+ 5=V-     # khai node vào/ra/nguồn; thiếu thì lock báo `floating net IN / V+ / V-`
+R1  R        10k     1=IN 2=N1                     # R, C, L: pin 1, 2
+P1  POT      10kA    HI=N1 W=OUT LO=0V             # RHEOSTAT/TRIMMER 2 pin: 1, 2 · đuôi A = log, B = tuyến tính
+SW1 SWITCH   SPDT    C=OUT HI=N9 LO=-              # `-` = không nối; DPDT khai SW1a, SW1b
+D1  DIODE    1N4148  A=N1 K=0V                     # TRỊ = tên .model trong spice/models.lib
+U1  OPA2134  OPA2134 1=OUT 2=INV 3=NINV 4=V- 8=V+  # op-amp kép: nửa A 1/2/3, nửa B 7/6/5 · đơn: 6/2/3
+```
+Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không dùng thì xóa khỏi dòng `J1` (nếu không `lock` báo `floating net`); đất là `0V` hoặc `GND`. Điện áp nguồn: hai dòng `V+`, `V-` trong `sync_map.tsv` (node, `-`, ghi chú, nguồn, volt). Mỗi `.model` cần tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<nguồn>`. Kiểu khác (BJT, JFET, XFMR, đèn, VCA…): xem netlist mẫu `VDLTS500_0_1_6/netlist/`.
+
+## Netlist → plugin (không viết C++)
+
+```
+NL="netlist/<MÁY>_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT"
+gmk.py os-pick $NL --set P1=0.3 --levels -6,6   # TRƯỚC bridge, 1-10 phút: OS nhẹ nhất + linh kiện không ai nghe ra là phi tuyến -> evidence/os_pick_<ngày>.txt; chép nguyên `--os N [--linearize ...]` nó in ra cho dk bridge. --levels: mức làm việc và mức ép mạnh nhất
+gmk.py dk bridge $NL --set P1=1 --outdir dsp --name ns [--config "OFF=SW1=LO;ON=SW1=HI"] [--os 8|4|2] [--names "P1=Volume"] [--vfs-out 50]
+python3 dsp/run.py check                      # 5/5. Gate của project cần thêm dòng `- emit: dsp/source/ns_dk.h --in IN --out OUT` (kèm `--linearize …` nếu bridge có dùng) (thông báo của check nói rõ)
+gmk.py audit-4b $NL --set P1=0.3 --dsp dsp --params pot_P1=0.3 --levels 0 --f 1000   # và --f 5000
+gmk.py os-pick --cpu-only --dsp dsp            # CPU stereo của plugin -> evidence/cpu_product.txt
+python3 dsp/run.py build --juce <JUCE>        # VST3
+python3 kit/tools/extra/bridge_suite.py       # 5 mạch mẫu (BJT, JFET, biến áp+lõi, opto, đèn) qua bridge, ~10 phút ở 8x
+```
+`check --release` của một project dùng bridge đòi: `evidence/os_pick*.txt` có dòng `=> os-pick: use --os N` với N = kOs của sản phẩm (nặng hơn cũng FAIL) và cùng `--linearize` như dòng `- emit:` trong `DECISIONS.md`, và audit-4b ở ≥ 2 tần số (1 kHz che alias); cả hai phải làm trên netlist đã lock, audit-4b phải đúng DSP source hiện tại và không có `SỬA`. Còn đòi CPU stereo (`<Project>/evidence/cpu_product.txt`) và log pluginval 10 SUCCESS. Không biết bước kế: `gmk.py stage next`.
+Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, Mix, một núm mỗi pot (`pot_<ref>`), chọn config (file demo cũ giữ thành `.bak-*`). Phải đo cả `--f 5000`: ở 1 kHz alias trùng lên hài nên không thấy. `--os` lấy từ `os-pick` (không truyền = 8x). Host 88.2/96k và 176.4/192k tự giảm số lần giải, latency không đổi; với `--os 2` sàn là một lần giải mỗi mẫu host. `os-pick` chấm 5 tín hiệu (3 tông, saw lead, cymbal, full mix, solo nốt cao) so Oracle 16x; lệch gain < 0,1 dB và pha < 5° không tính. Mạch mẫu ở −6/+6 dBu: 12AX7 2x; BJT, biến áp+lõi 4x; JFET common-source và JFET DI 8x; MP573 (+4/+18 dBu) 2x. Sine đơn ở mức quá tải không có gì che nên cần OS cao hơn: thêm `--strict` nếu gear dùng cho test tone/mastering. Đèn: thấy `WARN tube grid driven positive` nghĩa là card thiếu dòng lưới, overdrive không giống đèn thật (tầng 12AX7, lưới 68k, +10 dBu: lệch 2,6 dB mức ra, 11 dB H2). `12AX7` và `12AU7` đã có (`GG`/`XI`/`CG`, số đo thật); đèn khác: thêm ba tham số này từ đường Ig(Vgk) có nguồn, hoặc giữ mức dưới đó. Hạ `--os` chỉ khi `os-pick` cho phép.
+`--linearize REF`: `os-pick` tự tìm (so với mạch đầy đủ tới +6 dBFS vào plugin, nên vẫn clip đúng; preamp 7 transistor 81 → 23 % CPU ở clip); tự chọn tay cũng được. Đưa cùng cờ đó cho `dk bridge`, `dk verify-cpp` và `os-pick`, KHÔNG đưa cho `audit-4b` (Oracle phải là mạch đủ). `os-pick` đo thêm với mọi pot ở 1; báo `over` thì bỏ linearize.
 
 ## Dựng Project (một lần mỗi gear)
 
@@ -22,6 +50,7 @@ Bản đồ linh hồn, dây chuyền tìm mạch/số liệu, câu hỏi "có n
 ## Lệnh
 
 ```
+gmk.py freeze [--root P] [--timeout S]      # bước cuối: chạy lại verify-cpp / audit-4b / CPU theo dòng `# cmd` rồi chấm số MỚI; rc 0 = FROZEN
 gmk.py [--timeout SEC] check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json]
                                             # gate + handoff; exit codes: 0=PASS, 1=FAIL, 2=ACCEPT_PENDING, 3=TOOL_ERROR/TIMEOUT
                                             # --release: numeric threshold re-validation on verify_cpp/audit4b/curve-check/cpu/pluginval
@@ -42,9 +71,10 @@ gmk.py dk op|thd <net> --models matched.lib --map sync_map.tsv [--set ..] [--loa
                                             # csv giống spice thd; in Newton (vòng, không hội tụ), nút thả nổi DC, cond sau cân bằng
 gmk.py dk fit <net> --models matched.lib --map sync_map.tsv --in A,B --out C,D --param T1_SAT --target target.csv [--csv out.csv]
                                             # fit một tham số *_SAT theo dòng đầu target.csv, các dòng sau để kiểm
-gmk.py dk bridge <net> --models lib --map m --in A --out B --outdir dsp --name ns [--set ..|--config ..]
-                                            # <ns>_dk.h + CompModel.h cho VDL_COMP_DSP_Base: 1.0 FS = 1 V, pot = vị trí --set
-                                            # (setPot), grDb = gain tín hiệu nhỏ @1 kHz − RMS ra/vào; ModelTargets nối ở S4
+gmk.py dk bridge <net> --models lib --map m --in A --out B --outdir dsp --name ns [--set ..|--config ..] [--os 8|4|2]
+                                            # <ns>_dk.h + CompModel.h/Params.h/Block.h cho VDL_COMP_DSP_Base: 1.0 FS = 1 V;
+                                            # núm plugin = Drive, Output, Mix, mỗi pot (mặc định vị trí --set), chọn config; OS 8x
+                                            # grDb = gain tín hiệu nhỏ @1 kHz − RMS ra/vào
 gmk.py dk emit <net> --models matched.lib --map sync_map.tsv --config NAME=SET[;..] --name ns --outdir DIR --in A,B --out C,D [--load ..] [--rs ..]
                                             # sinh DIR/<ns>_dk.h + DIR/gmk_dk_runtime.h; header ghi sha netlist + models + map (check bắt STALE)
 gmk.py abx make A.wav B.wav abx/ ; gmk.py abx score abx/ ABBA...
@@ -54,9 +84,9 @@ fit_curve.py diode|zener|bjt|jfet|triode <data.csv> --name P --src ID [--pol N|P
 gmk.py init <dir> [--name N --code C --comp-base]  # dựng Project + VDL_COMP_DSP_Base -> dsp/
 gmk.py audit-diff <net> --models lib --map m --in A --out B [--levels -10,0,10]   # Lớp 1: dk vs ngspice (OP, FR, THD)
 extra/audit_mutate.py audit-mutate <net> [--board B]       # Lớp 2: Mutation Testing 20 ca bắt buộc FAIL đúng ref/node
-gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P] [--max-err 10]   # Lớp 3 (BJT: Ic + hFE)
+gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P] [--max-err 10]   # Lớp 3 (BJT: Ic + hFE); CSV cần `# src=<id> page=<p> method=table` để gắn VERIFIED (`method=plot` giữ UNVERIFIED)
 gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--oracle-spice] [--oracle-wav cap.wav] [--outdir DIR]
-                                            # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.05 dB, H2..H7
+                                            # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)
 extra/import_cir.py import-cir <in.cir> <out.net> [--map m.tsv]     # chuyển SPICE .cir sang .net
 gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON] | --product <w1.wav,..>) --levels <d1,..> [--null -60]   # 4b vs 4a Oracle (8x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC

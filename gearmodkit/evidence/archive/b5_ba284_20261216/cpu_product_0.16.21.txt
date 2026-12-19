@@ -1,0 +1,8 @@
+# dsp sha256 dsp/source/Block.h=16f24e80 dsp/source/CompModel.h=2c486a05 dsp/source/CompRuntime.h=5c7fca2d dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=08cdd535 dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/ba284_dk.h=fe98e32b dsp/source/gmk_dk_runtime.h=38619186 spice/models.lib=2e8332d6
+# gmk 0.16.20 os-pick --dsp dsp | g++ -std=c++17 -O2 | stereo, CPU time, best of 20 x 0.3 s, default knobs
+stereo product, 1 kHz at 0.05 FS: 21.34% @ 48k
+stereo product, 1 kHz at 0.50 FS: 23.52% @ 48k
+stereo product, 1 kHz at 0.05 FS: 21.65% @ 96k
+stereo product, 1 kHz at 0.50 FS: 22.93% @ 96k
+stereo product, 1 kHz at 0.05 FS: 22.31% @ 192k
+stereo product, 1 kHz at 0.50 FS: 22.76% @ 192k

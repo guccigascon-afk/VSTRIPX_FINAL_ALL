@@ -14,7 +14,7 @@ template<class FrameModel> struct Runtime {
         float dry[4096]{};
         void reset() noexcept {up.reset();scUp.reset();down.reset();std::fill(dry,dry+4096,0.f);}
     } paths[2];
-    FrameModel model;vdl::Smooth1 drive,out,mix;vdl::Fade bypass;int pos=0;bool first=true;
+    FrameModel model;vdl::Smooth1 drive,out,mix;vdl::Fade bypass;int pos=0;bool first=true,scWas=false;
     void prepare(double sr) noexcept {
         if(!std::isfinite(sr)||sr<8000||sr>384000)sr=48000;
         for(auto& p:paths)p.reset();model.prepare(2*sr);pos=0;first=true;
@@ -31,16 +31,22 @@ template<class FrameModel> struct Runtime {
         const float d=safe(t.driveDb,-24,24,0),o=safe(t.outputDb,-48,24,0),mt=safe(t.mix,0,1,1);
         model.setTargets(t.model);
         if(first){drive.snap(d);out.snap(o);mix.snap(mt);bypass.pos=t.bypass?1:0;first=false;}
+        // the side-chain filter sleeps while the bus is disconnected; drop the audio it held, or the first block after a reconnect ducks on it
+        if(scChannels && !scWas)for(auto& p:paths)p.scUp.reset();
+        scWas=scChannels>0;
+        const bool dFixed = (drive.y == d && drive.z == d), oFixed = (out.y == o && out.z == o);
+        const float gainFixed = dFixed ? vdl::dbToGain(d) : 0.f, ogFixed = oFixed ? vdl::dbToGain(o) : 0.f;
         for(int i=0;i<n;++i){
-            const float gain=vdl::dbToGain(drive.next(d)),og=vdl::dbToGain(out.next(o));
+            const float gain=dFixed?gainFixed:vdl::dbToGain(drive.next(d)),og=oFixed?ogFixed:vdl::dbToGain(out.next(o));
             const float mx=mix.next(mt),bp=bypass.next(t.bypass?1.f:0.f);
             float up[2][2]{},side[2][2]{},dry[2]{},wet[2][2]{};
             for(int c=0;c<nch;++c){auto& p=paths[c];const float x=input(io[c][i]);
                 p.dry[pos]=x;dry[c]=p.dry[(pos-kLatency+4096)&4095];
                 p.up.process(x*gain,up[0][c],up[1][c]);
-                // SC filter always advances, including while external bus is disconnected.
-                const float sx=scChannels?input(sc[std::min(c,scChannels-1)][i]):0;
-                p.scUp.process(sx,side[0][c],side[1][c]);
+                if(scChannels){
+                    const float sx=input(sc[std::min(c,scChannels-1)][i]);
+                    p.scUp.process(sx,side[0][c],side[1][c]);
+                }
             }
             for(int k=0;k<2;++k)model.processFrame(up[k],scChannels?side[k]:up[k],wet[k],nch);
             for(int c=0;c<nch;++c){const float w=paths[c].down.process(wet[0][c],wet[1][c])*og;

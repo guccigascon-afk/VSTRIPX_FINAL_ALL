@@ -185,6 +185,52 @@ def prune(el, keep, gnd):
     return out, sorted(e[1] for e in el if e not in out)
 
 
+def prune_signal_dead(el, devs, roots, gnd, vs):
+    """Exact graph pruning of stages disconnected from the signal path (connected only via GND and ideal
+    zero-impedance DC voltage rails where cu == 0). Mathematically identical to the full circuit (null < -170 dB)
+    because ideal DC rails enforce constant voltage regardless of current drawn by isolated/bypassed stages.
+    Returns (elements, devs, removed refs)."""
+    boundary = set(gnd) | {None}
+    for _, p_, n_, cu, _ in (vs or ()):
+        if cu == 0.0 and (n_ is None or n_ in gnd) and p_ is not None:
+            boundary.add(p_)
+    par = {}
+    def f(n):
+        while par.setdefault(n, n) != n:
+            par[n] = par[par[n]]
+            n = par[n]
+        return n
+    def link(ns):
+        nb = [n for n in ns if n not in boundary]
+        for n in nb[1:]:
+            par[f(nb[0])] = f(n)
+    for e in el:
+        link(element_nodes(e))
+    for dv in devs:
+        link(dv['n'].values())
+    for _, p_, n_, cu, _ in (vs or ()):
+        if cu != 0.0 or (n_ is not None and n_ not in gnd):
+            link((p_, n_))
+    live = {f(n) for n in roots if n not in boundary}
+    if not live:
+        return el, devs, []
+    out_el, drop = [], []
+    for e in el:
+        nb = [n for n in element_nodes(e) if n not in boundary]
+        if nb and any(f(n) in live for n in nb):
+            out_el.append(e)
+        else:
+            drop.append(e[1])
+    out_devs = []
+    for dv in devs:
+        nb = [n for n in dv['n'].values() if n not in boundary]
+        if nb and any(f(n) in live for n in nb):
+            out_devs.append(dv)
+        else:
+            drop.append(dv['ref'])
+    return out_el, out_devs, sorted(set(drop))
+
+
 def fr_s(m, freqs):
     """H(s) of the descriptor system (consistency with gmk.solve)."""
     return np.array([m['d'] @ np.linalg.solve(m['G'] + 2j * math.pi * f * m['Cd'], m['b']) for f in freqs])
@@ -236,8 +282,9 @@ VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15          # ngspice-42 constants 
 BJT_KEYS = ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE')
 DIODE_KEYS = ('IS', 'N', 'RS', 'BV', 'IBV', 'NBV')   # NBV: breakdown emission (ngspice); absent = N
 JFET_KEYS = ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')
-TRIODE_KEYS = ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG')
+TRIODE_KEYS = ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG: grid current Ig = GG (ln(1+exp(CG Vgk))/CG)^XI (Dempwolf & Zoelzer, DAFx-11 eq. 11 without Ig0)
 OPAMP_KEYS = ('A0', 'GBW', 'VHR', 'SR')
+AW_SPAN, AW_OVER = 3.0, 0.5            # op-amp pole-node clamp: start and maximum overrun, in VHALF units
 OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R', 'R_MIN')
 VCA_KEYS = ('EC_MV', 'R_IN', 'I_MAX')
 OTA_KEYS = ('VT_OTA', 'IS_ABC', 'N_ABC')
@@ -245,7 +292,7 @@ PENTODE_KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG')
 BJT_DEF = dict(IS=1e-16, BF=100, BR=1, NF=1, NR=1, VAF=0, VAR=0, IKF=0, IKR=0, ISE=0, NE=1.5, ISC=0, NC=2, NKF=0.5, RB=0, RC=0, RE=0)
 DIODE_DEF = dict(IS=1e-14, N=1, RS=0, BV=0, IBV=1e-3)
 JFET_DEF = dict(VTO=-2.0, BETA=1e-4, LAMBDA=0.0, IS=1e-14, N=1.0, RD=0.0, RS=0.0)
-TRIODE_DEF = dict(MU=100.0, EX=1.4, KG1=1060.0, KP=600.0, KVB=300.0, ISG=0.0, NG=1.5)
+TRIODE_DEF = dict(MU=100.0, EX=1.4, KG1=1060.0, KP=600.0, KVB=300.0, ISG=0.0, NG=1.5, GG=0.0, XI=1.5, CG=10.0)
 OPAMP_DEF = dict(A0=1e5, GBW=1e7, VHR=1.5, SR=1e7)   # SR in V/s (default 10 V/us, generic; datasheet value in the .MODEL OPAMP card)
 OPTO_DEF = dict(IS_LED=1e-12, N_LED=2.0, R_LED=100.0, I_REF=0.01, R_DARK=1e6, R_ON=200.0, GAMMA=1.0, TAU_A=0.005, TAU_R=0.050, R_MIN=0.0, U_CELL=0.0)
 VCA_DEF = dict(EC_MV=6.1e-3, R_IN=1.0, I_MAX=2e-3)
@@ -298,6 +345,16 @@ def matched_card(name, kind, p):
     return f'.MODEL {name} {kind} (' + ' '.join(f'{k}={v:g}' for k, v in kept.items()) + ')', sorted(set(p) - set(kept))
 
 
+def grid_current(vg, gg, xi, cg):
+    """-> (Ig, dIg/dVg) of the GG/XI/CG grid law; smooth through 0 V, ~GG Vg^XI above, exponential below."""
+    a = cg * vg
+    if a > 40.0: s, sig = vg, 1.0
+    elif a <= -14.0: return 0.0, 0.0        # < 1 pA; same cut as gmk_dk_runtime.h
+    else: ea = math.exp(a); s, sig = math.log1p(ea) / cg, ea / (1.0 + ea)
+    ig = gg * s ** xi
+    return ig, xi * ig / s * sig
+
+
 def pnjlim(vnew, vold, vt, vcrit):
     if vnew > vcrit and abs(vnew - vold) > 2 * vt:
         if vold > 0:
@@ -310,10 +367,25 @@ def pnjlim(vnew, vold, vt, vcrit):
 class Devices:
     """Junction voltages v (2 per BJT: vbe, vbc; 1 per diode) -> device currents i (2 per BJT: Ic, Ib; 1 per diode), Jacobian."""
 
-    def __init__(self, devs, gmin=1e-12):
-        self.d = devs; self.gmin = gmin
+    def __init__(self, devs, gmin=1e-12, gshift=0.0):
+        self.d = devs; self.gmin = gmin; self.gshift = gshift
+
+    def shift(self, nv):
+        """0.16.26: S of the exact split i(v) = S v + i'(v): `gshift` siemens across every junction (diode; BE and BC, GS and GD) sits in the linear matrix, not here."""
+        S = np.zeros((nv, nv)); g = self.gshift
+        for dv in self.d:
+            k = dv['k']
+            if dv['kind'] == 'D': S[k, k] = g
+            elif dv['kind'] in ('Q', 'J'): S[k, k + 1] = -g; S[k + 1, k] = S[k + 1, k + 1] = g
+        return S
 
     def eval(self, v):
+        i, J = self._eval(v)
+        if self.gshift:
+            S = self.shift(len(v)); i = i - S @ v; J = J - S
+        return i, J
+
+    def _eval(self, v):
         nv = len(v); i = np.zeros(nv); J = np.zeros((nv, nv)); g = self.gmin
         for dv in self.d:
             k, p = dv['k'], dv['p']
@@ -400,7 +472,10 @@ class Devices:
                         i[k] = coef + g * vpk
                         J[k, k] = dcoef * de1_pk + g
                         J[k, k + 1] = dcoef * de1_gk
-                if p['ISG'] > 0.0:
+                if p.get('GG', 0.0) > 0.0:
+                    ig, dig = grid_current(vgk, p['GG'], p['XI'], p['CG'])
+                    i[k + 1] = ig + g * vgk; J[k + 1, k + 1] = dig + g
+                elif p['ISG'] > 0.0:
                     vt = p['NG'] * VT; eg = math.exp(min(vgk / vt, 200.0))
                     i[k + 1] = p['ISG'] * (eg - 1.0) + g * vgk
                     J[k + 1, k + 1] = p['ISG'] * eg / vt + g
@@ -479,6 +554,13 @@ class Devices:
                 th = math.tanh(max(-50.0, min(50.0, a0 * v[k] / vsl)))
                 i[k] = -vsl * th
                 J[k, k] = -a0 * (1.0 - th * th)
+                # anti-windup: stage 2's input x = v[k+1] may not run past the output rails (a real op-amp recovers in ~1 us);
+                # zero inside VMID +- AW_SPAN*VHALF, so nothing changes below clipping
+                e = v[k + 1] - p['VMID']; lim = AW_SPAN * p['VHALF']
+                if abs(e) > lim:
+                    aw = vsl / (AW_OVER * p['VHALF'])      # full drive then stops AW_OVER*VHALF past the start
+                    i[k] += aw * (e - math.copysign(lim, e))
+                    J[k, k + 1] = aw
                 continue
             if dv['kind'] == 'OPAMP_O':                   # stage 2: output swing limit after the pole, v_o = VMID + VHALF tanh((x - VMID) / VHALF)
                 vmid, vhalf = p['VMID'], p['VHALF']
@@ -536,7 +618,7 @@ class Devices:
                 vt = p['N'] * VT; vc = vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30)))
                 out[k] = pnjlim(vnew[k], vold[k], vt, vc); out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vc)
             elif dv['kind'] == 'V':
-                if p['ISG'] > 0.0:
+                if p['ISG'] > 0.0 and not p.get('GG', 0.0) > 0.0:
                     vt = p['NG'] * VT; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
             elif dv['kind'] == 'OPTO':
                 vt = p['N_LED'] * VT; out[k] = pnjlim(vnew[k], vold[k], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS_LED'], 1e-30))))
@@ -557,12 +639,23 @@ class Devices:
         return out
 
 
+KPORT_MAX, GSHIFT = 1e9, 1e-6        # ohm, S: see NLModel.__init__
+
 class NLModel:
     """x = Ainv (b_u u + b_dc + U s_{n-1}) - Ainv Ni i(v),  v = Nv x,  s_n = 2K Q x_n - s_{n-1}."""
 
     def __init__(self, m, Nv, Ni, devs, fs):
-        self.m, self.Nv, self.Ni, self.dev = m, Nv, Ni, Devices(devs)
+        self.m, self.Nv, self.Ni, self.dev = m, Nv, Ni, Devices(devs, gshift=m.get('gshift', 0.0))
+        if 'gshift' not in m:
+            # 0.16.26: a node that touches transistors/diodes only (direct coupling, LED bias, current-source load) is held by GMIN alone: port resistances of 1e11 ohm,
+            # and Newton cannot get below its own rounding noise (C++: dcok=0). Move GSHIFT from the devices into the matrix: same equations, well conditioned.
+            m['gshift'] = 0.0
+            if Nv.shape[0]:
+                self.set_fs(0)
+                if np.max(np.abs(self.Kmat)) > KPORT_MAX:
+                    m['gshift'] = self.dev.gshift = GSHIFT; m['G'] = m['G'] + Ni @ self.dev.shift(Nv.shape[0]) @ Nv
         self.stats = dict(max_iter=0, fail=0, samples=0, iters=0)
+        self.grid_pos = {}
         self.set_fs(fs)
 
     def set_fs(self, fs):
@@ -607,17 +700,18 @@ class NLModel:
     def dc(self, steps=20):
         """operating point: capacitors open, inductors short; rails ramped (source stepping)."""
         fs = self.fs; self.set_fs(0)
-        v = np.zeros(self.Nv.shape[0]); all_ok = True
+        v = np.zeros(self.Nv.shape[0]); ok = True
         for dv in self.dev.d:                             # a second dc()/run() must start from the same device state
             if dv['kind'] == 'CORE': dv['p']['L0'] = 0.0; dv['p']['L_HIST'] = 0.0
             if dv['kind'] == 'OPTO': dv['p']['U_CELL'] = 0.0
-        for a in np.linspace(1 / steps, 1, steps):
-            p = a * self.P[1]
-            vprev = v
-            v, it, ok = self.newton(p, v, maxit=200)
-            if not ok: v, it, ok = self.newton(p, vprev, maxit=200, damped=True)   # rescue (op-amp stage 2 saturates: plain steps stall)
-            all_ok &= bool(ok)
-        ok = all_ok
+        for ns_ in (steps, 10 * steps):                   # 0.16.26: the ramp is only a path: a bias network that switches on at 20 % of the rails may stall there; full rails decide
+            v = np.zeros(self.Nv.shape[0])
+            for a in np.linspace(1 / ns_, 1, ns_):
+                p = a * self.P[1]
+                vprev = v
+                v, it, ok = self.newton(p, v, maxit=200)
+                if not ok: v, it, ok = self.newton(p, vprev, maxit=200, damped=True)   # rescue (op-amp stage 2 saturates: plain steps stall)
+            if ok: break
         i, _ = self.dev.eval(v)
         optos = [dv for dv in self.dev.d if dv['kind'] == 'OPTO']
         settled = not optos
@@ -637,6 +731,23 @@ class NLModel:
         self.x_dc, self.v_dc, self.dc_ok = x, v, ok
         return x, ok
 
+    def source_step(self, p, v0, v_bad):
+        """0.16.17 rescue, same as gmk_dk_runtime.h sourceStep(): walk the port sources from the previous sample (v0 solves p0 exactly) to p in 4, then 32 steps."""
+        p0 = v0 + self.Kmat @ self.dev.eval(v0)[0]; tot = 0
+        for n in (4, 32):
+            v, ok = v0, True
+            for k in range(1, n + 1):
+                v, it, ok = self.newton(p0 + k / n * (p - p0), v, maxit=60); tot += it
+                if not ok: break
+            if ok: return v, tot, True
+        return v_bad, tot, False
+
+    def grid_warn(self):
+        """0.16.15 -> '' or a WARN line: the grid went positive on a tube card without ISG (no grid conduction: blocking and H2 are then wrong by dBs)."""
+        hot = {r: g for r, g in self.grid_pos.items() if g > 0.1}
+        return '' if not hot else ('WARN tube grid driven positive but its .MODEL has no grid current (GG/XI/CG or ISG): ' + ', '.join(f'{r} Vgk max +{g:.2f} V' for r, g in sorted(hot.items()))
+                                   + '; level and harmonics above this drive are NOT the real tube. Add GG/XI/CG from a sourced Ig(Vgk) curve, or stay below this level')
+
     def run(self, u, probe=None):
         """time domain from the operating point; returns y (= d x) per sample (and probe . x when probe is given)."""
         m = self.m; K = self.K
@@ -644,11 +755,15 @@ class NLModel:
         s = K * (m['Q'] @ x0)
         v = self.v_dc.copy(); y = np.empty(len(u)); y2 = np.empty(len(u)); Q2 = 2 * K * m['Q']
         Pu, Pdc, PU = self.P; Xu, Xdc, XU, XN = self.Xu, self.Xdc, self.XU, self.XN; d = m['d']
+        bare = [(dv['ref'], dv['k'] + (1 if dv['kind'] == 'V' else 2)) for dv in self.dev.d if dv['kind'] in ('V', 'PENTODE') and not dv['p'].get('ISG', 0.0) > 0.0 and not dv['p'].get('GG', 0.0) > 0.0]   # tubes whose card has no grid current
         for n, un in enumerate(u):
             p = Pu * un + Pdc + PU @ s
-            v, it, conv = self.newton(p, v)
+            v0 = v; v, it, conv = self.newton(p, v)
+            if not conv: v, it, conv = self.source_step(p, v0, v)
             st = self.stats; st['samples'] += 1; st['iters'] += it; st['max_iter'] = max(st['max_iter'], it); st['fail'] += not conv
             i, _ = self.dev.eval(v)
+            for r_, q_ in bare:
+                if v[q_] > self.grid_pos.get(r_, 0.0): self.grid_pos[r_] = float(v[q_])
             x = Xu * un + Xdc + XU @ s - XN @ i
             for dv in self.dev.d:
                 if dv['kind'] == 'CORE' and dv['p'].get('HYST', 0.0) > 0.0:
@@ -662,3 +777,61 @@ class NLModel:
             if probe is not None: y2[n] = probe @ x
             s = Q2 @ x - s
         return (y, y2) if probe is not None else y
+
+
+def partition_graph(el, devs, src_nodes, dst_nodes, cut_nodes, gnd, rails):
+    """Split circuit into strictly unidirectional Stage 1 (upstream) and Stage 2 (downstream) at cut_nodes.
+    Raises ValueError if any feedback/bypass path connects Stage 1 and Stage 2 outside cut_nodes."""
+    common = set(gnd) | set(rails)
+    cut = set(cut_nodes)
+    items = []
+    for e in el:
+        r = e[1].split(':', 1)[0]
+        ns = set(element_nodes(e)) - common
+        items.append((r, ns))
+    for dv in devs:
+        if dv['kind'] == 'CORE':
+            continue
+        ns = set(dv['n'].values()) - common
+        items.append((dv['ref'], ns))
+    adj = {}
+    for idx, (_, ns) in enumerate(items):
+        for n in ns:
+            adj.setdefault(n, []).append(idx)
+
+    def bfs(starts):
+        vis_n = {n for n in starts if n and n not in common and n not in cut}
+        vis_i = set()
+        q = list(vis_n)
+        while q:
+            u = q.pop()
+            for ii in adj.get(u, ()):
+                vis_i.add(ii)
+                for v in items[ii][1]:
+                    if v not in cut and v not in vis_n:
+                        vis_n.add(v)
+                        q.append(v)
+        return vis_n, vis_i
+
+    up_n, up_i = bfs(src_nodes)
+    dn_n, dn_i = bfs(dst_nodes)
+    overlap_n = sorted(up_n & dn_n)
+    overlap_e = sorted({items[i][0] for i in (up_i & dn_i)})
+    if overlap_n or overlap_e:
+        raise ValueError(f'feedback/bypass loop crosses cut {sorted(cut)}: nodes={overlap_n} refs={overlap_e}')
+    # Shunt elements touching only cut_nodes + common stay on Stage 1
+    for i, (_, ns) in enumerate(items):
+        if i not in up_i and i not in dn_i and (ns & cut):
+            up_i.add(i)
+
+    def expand_refs(idxs):
+        out = set()
+        for i in idxs:
+            r = items[i][0]
+            out.add(r)
+            for suf in ('_HI', '_LO', '_hi', '_lo', '.HI', '.LO', 'a', 'b'):
+                if r.endswith(suf) and len(r) > len(suf):
+                    out.add(r[:-len(suf)])
+        return out
+
+    return expand_refs(up_i), expand_refs(dn_i), up_n, dn_n

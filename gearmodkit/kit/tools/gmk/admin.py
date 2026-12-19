@@ -5,7 +5,12 @@ from gmk.core import HERE, KIT, VERSION, dsp_stamp_line, sha
 def _cap_audit(root, files=None):
     """-> (n_claim_lines, [problems]) K-A.3; used by `capability-audit` and `check`."""
     import re
+    explicit = files is not None
     files = files or [os.path.join(root, f) for f in ('STATE.md', os.path.join('docs', 'HANDOFF.md'), 'DECISIONS.md') if os.path.isfile(os.path.join(root, f))]
+    if not explicit:     # 0.16.2: also the Gate's own ledger (DECISIONS_X.md, docs/DECISIONS_*.md), not only a file named DECISIONS.md
+        from gmk.core import find_ledger
+        led = find_ledger(root, None)[0]
+        if led and os.path.isfile(led) and led not in files: files = list(files) + [led]
     claim = re.compile(r'NOT RUN|không thể|chưa chạy được|thiếu extension|không có log|no log', re.I)
     probe = re.compile(r'evidence/probe_\d{4}-\d{2}-\d{2}\.txt')
     logs = []
@@ -152,8 +157,10 @@ def cmd_version(_):
              + sorted('tools/' + f for f in os.listdir(HERE) if f.endswith('.py'))
              + sorted('tools/gmk/' + f for f in os.listdir(os.path.join(HERE, 'gmk')) if f.endswith('.py'))
              + sorted('tools/extra/' + f for f in os.listdir(os.path.join(HERE, 'extra')) if f.endswith('.py')))
-    if '--write' in _:
-        open(os.path.join(KIT, 'MANIFEST'), 'w').write(''.join(f'{p} {sha(os.path.join(KIT, p))}\n' for p in files))
+    if '--write' in _:      # 0.16.2: one writer (`manifest --update`); the old list here omitted tools/sources/manifest.tsv, which `check` now requires
+        import io, contextlib
+        from gmk.gate import cmd_manifest
+        with contextlib.redirect_stdout(io.StringIO()): cmd_manifest(['--update'])
     print(f'Gear Mod Kit {VERSION}' + (' | MANIFEST written' if '--write' in _ else ''))
 
 def cmd_dsp_stamp(a):

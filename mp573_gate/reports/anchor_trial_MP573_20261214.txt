@@ -1,0 +1,10 @@
+# anchor trial on MP573_R2 MIC40 (kit 0.16.5, 14/12). Rows were throw-away probes, NOT committed as targets.tsv.
+# A01 fr_db 10 Hz vs 1 kHz: gmk ac leaves Q open and treats XFMR as ideal -> -89.7 dB (spice .ac / DK give about +1 dB). A02 out_dbu is OUTPUT dBu (my probe target -60 was my error): meas +7.625 dBu at -30 dBu in = +37.625 dB gain (matches gain_12pos MIC40).
+# gmk 0.16.5 anchor | netlist MP573_R2.net sha256 42b27d1c | targets ../../../../tmp/anc/t.tsv sha256 9f5e3cbb
+# dsp sha256 dsp/source/gmk_dk_runtime.h=78c54df5 dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
+=== FIT: 1 row(s) ===
+FAIL A02  out_dbu     @-30dBu  meas=7.625 target=-60 (+67.625 dB, tol ±3.5 dB) [service_manual:mp573_manual] trial gain MIC40
+=== HOLDOUT (never used for fit): 1 row(s) ===
+FAIL A01  fr_db                meas=-89.73 target=0 (-89.733 dB, tol ±1 dB) [service_manual:mp573_manual] trial FR 10 Hz vs 1 kHz
+Assumptions: A02: harmonic window >0.3 dB unsettled
+=> FAIL (2) (fit=1, holdout=1, fails=2)

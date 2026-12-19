@@ -1,6 +1,6 @@
 """gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shutil, subprocess, sys
-from gmk.core import EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
+from gmk.core import ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
 from gmk.ear import cmd_ear, read_fr
 from gmk.spice import fixtures
 from gmk.ac import elaborate
@@ -35,21 +35,30 @@ def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
     return None
 
 
+def _err_tail(r, label, n=6):
+    """Print last non-empty stderr (or stdout) lines of a failed subprocess so ngspice/dk diagnostics are never swallowed."""
+    txt = (r.stderr or '').strip() or (r.stdout or '').strip()
+    if not txt:
+        return
+    for l in [x for x in txt.splitlines() if x.strip()][-n:]:
+        print(f'  [{label}] {l}')
+
+
 def cmd_audit_diff(a):
     """gmk.py audit-diff <net> [--board B] [--models L] [--map M] [--set S] [--close C] [--gnd 0V,GND]
          --in A[,B] --out C[,D] [--levels -10,0,10] [--f 1000] [--ppc 512] [--per 15] [--ana 4] [--fr-f 20:20000:24] [--load L]
     Layer 1 Differential Testing (dk vs ngspice): raw comparison tables for OP, FR (.ac), and THD (.tran)."""
     import tempfile, numpy as np
-    if not shutil.which('ngspice'):
+    if not ngspice_bin():
         print('NOT RUN: ngspice not installed', file=sys.stderr)
         sys.exit(EXIT_TOOL_ERROR)
-    a = list(a)
+    a = list(a); argv0 = list(a); settle_given = '--per' in a or '--ana' in a
     opt = {'--board': None, '--models': None, '--map': '', '--set': '', '--close': '', '--gnd': '0V,GND',
            '--in': None, '--out': None, '--levels': '0', '--f': '1000', '--ppc': '512', '--per': '15',
            '--ana': '4', '--fr-f': '20:20000:24', '--load': ''}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or not opt['--in'] or not opt['--out']: sys.exit(cmd_audit_diff.__doc__)
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_audit_diff.__doc__)
     net = a[0]; bad = 0
     td = tempfile.mkdtemp(prefix='gmk_diff_')
     try:
@@ -75,8 +84,14 @@ def cmd_audit_diff(a):
             print(f'{"Node":16s} {"DK (V)":>12s} {"ngspice (V)":>12s} {"Delta (mV)":>12s}')
             if r_dk.returncode or r_sp.returncode or not any(x.lower() in v_dk and x.lower() in v_sp for x in nodes):
                 bad += 1; print(f'FAIL DC OP did not run or compared no node (dk_rc={r_dk.returncode}, sp_rc={r_sp.returncode})')
+                if r_dk.returncode: _err_tail(r_dk, 'dk op')
+                if r_sp.returncode: _err_tail(r_sp, 'spice op')
+            mf_ = re.search(r'^# floating at DC \(common mode held by GMIN only\): (.*)$', r_dk.stdout, re.M)
+            flo = set((mf_.group(1) if mf_ else '').replace('|', ' ').lower().split()) - {'-'}
             for nd in nodes:
                 k = nd.lower()
+                if k in flo:      # 0.16.26: capacitors only: its DC value is the leak each solver adds for its own convergence, not the circuit
+                    print(f'{nd:16s} {"-":>12s} {"-":>12s} {"-":>12s}  floating at DC (capacitors only): no operating point to compare'); continue
                 if (k in v_dk) != (k in v_sp):
                     bad += 1; print(f'{nd:16s}  FAIL value present on one side only')
                 if k in v_dk and k in v_sp:
@@ -114,6 +129,9 @@ def cmd_audit_diff(a):
         else:
             bad += 1
             print(f'\n=== LAYER 1B: FR FAILED TO RUN (ac_rc={r1.returncode}, sp_rc={r2.returncode}) ===')
+            if r1.returncode: _err_tail(r1, 'ac')
+            if r2.returncode: _err_tail(r2, 'spice ac')
+        thd_bad = False; gap = []
         # 3. Nonlinear THD differential
         c_dk = os.path.join(td, 'dk_thd.csv'); c_st = os.path.join(td, 'sp_thd.csv')
         r3 = run_cmd([sys.executable, GMK, 'dk', 'thd', net, *common,
@@ -139,6 +157,9 @@ def cmd_audit_diff(a):
                 r5 = run_cmd([sys.executable, GMK, 'spice', 'thd', net, *cm, *(['--load', opt['--load']] if opt['--load'] else []),
                               '--in', opt['--in'], '--out', opt['--out'], '--levels', opt['--levels'], '--f', opt['--f'], '--ppc', opt['--ppc'],
                               '--per', opt['--per'], '--ana', opt['--ana'], '--csv', c_sm], default_timeout=600.0)
+                if r5.returncode != 0:
+                    print(f'WARN matched spice thd failed (sp_matched_rc={r5.returncode})')
+                    _err_tail(r5, 'spice thd matched')
                 sm = rd(c_sm) if r5.returncode == 0 and os.path.exists(c_sm) else None
             print('\n=== LAYER 1C: THD (dk thd vs ngspice .tran, tol 0.05 dB gain / 0.2 dBc harm > -90 dBc) ===')
             if sm is not None:
@@ -151,16 +172,31 @@ def cmd_audit_diff(a):
                 return abs(ra[2] - rb[2]), dh
             for q, (ra, rb) in enumerate(zip(dr, sr)):
                 if sm is not None and q < len(sm):
-                    dg, dh = cmpr(ra, sm[q]); f_ = dg > 0.05 or dh > 0.2; bad += f_
+                    dg, dh = cmpr(ra, sm[q]); f_ = dg > 0.05 or dh > 0.2; bad += f_; thd_bad = thd_bad or f_
                     print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {sm[q][2]:+9.3f} {dg:8.4f} {dh:8.3f}  solver' + ('  FAIL' if f_ else ''))
-                    dg2, dh2 = cmpr(ra, rb); f2 = dg2 > 0.05 or dh2 > 1.0; bad += f2
+                    dg2, dh2 = cmpr(ra, rb); f2 = dg2 > 0.05 or dh2 > 1.0; bad += f2; thd_bad = thd_bad or f2
+                    if f2: gap.append(f'{ra[0]:+g} dBu: gain {dg2:.3f} dB, harmonics {dh2:.2f} dB')
                     print(f'{"":7s} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg2:8.4f} {dh2:8.3f}  model' + ('  FAIL' if f2 else '  (differs: op-amp macromodel / diode caps)' if (dg2 > 0.05 or dh2 > 0.2) else ''))
                 else:
-                    dg, dh = cmpr(ra, rb); f_ = dg > 0.05 or dh > 0.2; bad += f_
+                    dg, dh = cmpr(ra, rb); f_ = dg > 0.05 or dh > 0.2; bad += f_; thd_bad = thd_bad or f_
                     print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg:8.4f} {dh:8.3f}' + ('  FAIL' if f_ else ''))
         else:
             bad += 1
             print(f'\n=== LAYER 1C: THD FAILED TO RUN (dk_rc={r3.returncode}, sp_rc={r4.returncode}) ===')
+            if r3.returncode: _err_tail(r3, 'dk thd')
+            if r4.returncode: _err_tail(r4, 'spice thd')
+        # 0.16.6: 15 periods can end inside a coupling-cap/clamp transient (TS500 C6*R11 = 47 ms): THD FAIL 1.11 dB, 0.02 dB settled.
+        # A THD FAIL with default --per/--ana is re-judged once with 240 periods; a real solver mismatch still FAILs there.
+        if thd_bad and not settle_given:
+            print('\nTHD FAIL at --per 15: re-running settled (--per 240 --ana 10); the result below decides.', flush=True)
+            sys.exit(subprocess.run([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10']).returncode)
+        if bad and bad == len(gap):      # 0.16.20: same thresholds and exit code; the solver agrees, the card holds parameters dk does not implement
+            used = {m_.upper() for (_b, _r), (_t, m_, _p) in rows_n.items() if m_}
+            drops = [l[2:].replace(' dropped (axis b)', '') for l in open(lib_m, encoding='utf-8', errors='replace') if ' dropped (axis b): ' in l and l.split()[1].upper() in used and not l.rstrip().endswith(': -')]
+            print('\n=> MODEL GAP audit-diff: solver PASS; the full cards differ at ' + ' | '.join(gap)
+                  + '\n   card parameters dk does not implement: ' + ('; '.join(x.strip() for x in drops) or 'see `dk match`')
+                  + '\n   Check that these values are real for the part (datasheet), then write `MODEL GAP` with these numbers in the Gap list of DECISIONS.md.')
+        else: print(f'\n=> {"FAIL" if bad else "PASS"} audit-diff' + (f' ({bad} row(s) above tolerance)' if bad else ''))
         sys.exit(1 if bad else 0)
     finally:
         shutil.rmtree(td, ignore_errors=True)
@@ -169,9 +205,33 @@ def cmd_audit_diff(a):
 
 
 def cmd_curve_check(a):
-    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P] [--t 27] [--json]
+    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode [--out FILE|-] [--pol N|P] [--t 27] [--json]
     Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv."""
-    r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *a], default_timeout=180.0, capture_output=False)
+    args = list(a)
+    if len(args) < 3:
+        usage_exit(cmd_curve_check.__doc__)
+    if '--out' not in args:
+        pos = []
+        i = 0
+        val_opts = {'--kind', '--pol', '--t', '--max-err', '--out', '--root'}
+        root = '.'
+        while i < len(args):
+            if args[i] == '--root' and i + 1 < len(args):
+                root = args[i + 1]; del args[i:i + 2]; continue
+            if args[i] in val_opts and i + 1 < len(args):
+                i += 2; continue
+            if args[i].startswith('-'):
+                i += 1; continue
+            pos.append(args[i]); i += 1
+        if len(pos) < 3:
+            usage_exit(cmd_curve_check.__doc__)
+        mname = pos[1].upper()
+        is_proj = os.path.isdir(os.path.join(root, 'evidence')) or any(
+            f.startswith('DECISIONS') and f.endswith('.md') for f in os.listdir(root) if os.path.isfile(os.path.join(root, f))
+        )
+        if is_proj:
+            args.extend(['--out', os.path.join(root, 'evidence', f'curve_{mname}.txt')])
+    r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *args], default_timeout=180.0, capture_output=False)
     sys.exit(r.returncode)
 
 
@@ -191,6 +251,35 @@ def dk_circuit_mismatch(dsp_dir, opt):
 
 ORACLE_OS = 8                               # audit-4b reference: DK at 8x fs (8x vs 16x differs <= -99 dB on a clipping BJT stage)
 
+def bridge_vfs(dsp_dir):
+    """(V/FS in, V/FS out) written by `dk bridge --vfs-in/--vfs-out` into source/CompModel.h; (1, 1) for any other product."""
+    p = os.path.join(dsp_dir, 'source', 'CompModel.h')
+    m = re.search(r'kVfsIn = ([-+0-9.e]+), kVfsOut = ([-+0-9.e]+)', open(p, encoding='utf8', errors='replace').read()) if os.path.isfile(p) else None
+    return (float(m.group(1)), float(m.group(2))) if m else (1.0, 1.0)
+
+def pots_not_set(net, board, sets):
+    """-> refs of user pots (type POT; trimmers are factory settings) with no position in --set."""
+    from fnmatch import fnmatchcase
+    keys = [kv.split('=', 1)[0] for kv in sets.split(',') if kv]
+    out = []
+    for (b, ref), row in audit_netlist.read(net)[0].items():
+        if board and b not in (board, None): continue
+        if row[0].upper() == 'POT' and '@' not in str(row[1]) and not any(fnmatchcase(ref, k) for k in keys): out.append(ref)
+    return sorted(out)
+
+
+def params_json(text):
+    """--params: JSON object, or k=v[,k=v] (0.16.11: `mode=2` used to end in a traceback). -> JSON text."""
+    import json
+    t = (text or '{}').strip()
+    try:
+        d = json.loads(t) if t.startswith('{') else {k.strip(): float(v) for k, v in (kv.split('=', 1) for kv in t.split(','))}
+        if not isinstance(d, dict): raise ValueError
+    except ValueError:
+        sys.exit(f"FAIL audit-4b: --params {text!r} is neither JSON ({{\"mode\":2}}) nor k=v (mode=2)")
+    return json.dumps(d, separators=(',', ':'))
+
+
 def cmd_audit_4b(a):
     """gmk.py audit-4b <net> --models lib --map m --in A[,B] --out C[,D] (--product <4b.wav[,...]> | --dsp <dir> [--params JSON] [--fs 48000] [--sec 1] [--vfs-in 1 --vfs-out 1])
                 [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--abx-approved] [--sum] [--band 20000] [--json]
@@ -202,7 +291,8 @@ def cmd_audit_4b(a):
     Render 4a DK Oracle to WAV matching <4b.wav> sample rate and compare 4b vs 4a via ear --align --null + THD.
     --dsp: the product is rendered here through the plugin's own Engine (dsp/tools/diagnostics.Probe: Params.h controls,
     oversampling, Block), same sine and units as the Oracle (dBu -> V, 1.0 FS = 1 V); --params '{"drive":0,...}' sets controls."""
-    import tempfile, numpy as np
+    import shlex, tempfile, numpy as np
+    orig_a = list(a)
     from scipy.io import wavfile
     from scipy.signal import resample_poly
     abx_ok = '--abx-approved' in a
@@ -211,14 +301,22 @@ def cmd_audit_4b(a):
     a = [x for x in a if x not in ('--abx-approved', '--sum', '--json')]
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '',
            '--in': None, '--out': None, '--product': None, '--f': '1000', '--level': '0', '--levels': None, '--null': '-60',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': '1', '--vfs-out': '1', '--band': '20000'}
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': None, '--vfs-out': None, '--band': '20000'}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): sys.exit(cmd_audit_4b.__doc__)
+    if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): usage_exit(cmd_audit_4b.__doc__)
+    vb_ = bridge_vfs(opt['--dsp']) if opt['--dsp'] else (1.0, 1.0)      # 0.16.19: a bridge product states its own volts per full scale
+    for k_, v_ in (('--vfs-in', vb_[0]), ('--vfs-out', vb_[1])): opt[k_] = opt[k_] if opt[k_] is not None else repr(v_)
+    opt['--params'] = params_json(opt['--params'])
     null_thr = float(opt['--null'])
     if null_thr > -60.0 and not abx_ok:
         sys.exit(f'FAIL audit-4b: --null {null_thr:g} > -60 dB forbidden without --abx-approved')
+    if opt['--linearize']:   # 0.16.24: it went to the Oracle, so product and reference were simplified alike and the null hid the error (JFET DI, P1=1, +6 dBu: -76 dB shown, -24 dB real)
+        sys.exit('FAIL audit-4b: --linearize would simplify the Oracle too; leave it out (the product header already carries it, the Oracle must be the full circuit)')
     net = a[0]
+    miss_ = pots_not_set(net, opt['--board'], opt['--set'])
+    if miss_:   # 0.16.11: an unset POT defaults to 0.5 in the Oracle while the product may sit elsewhere (TS500 P2: 0.5 vs 1)
+        sys.exit(f'FAIL audit-4b: POT {", ".join(miss_)} not in --set; state each position (the one the product is rendered with), e.g. --set {miss_[0]}=1')
     circ = dk_circuit_mismatch(opt['--dsp'], opt) if opt['--dsp'] else None
     if circ: sys.exit(f'FAIL audit-4b: Oracle circuit != product header ({circ}); pass the same --rs/--load as dk emit')
     levs = [l.strip() for l in (opt['--levels'] or opt['--level']).split(',') if l.strip()]
@@ -269,6 +367,8 @@ def cmd_audit_4b(a):
         S = dk_setup(net, opt)
         if getattr(S['model'], 'unsup', None):
             sys.exit(f'FAIL audit-4b: unsupported elements in Oracle: {S["model"].unsup}')
+        rel_gmk = os.path.relpath(GMK).replace('\\', '/')
+        print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [rel_gmk, 'audit-4b', *orig_a]))
         print(f'# netlist {net} sha256 {sha(net, 8)}')
         print(dsp_stamp_line('.'))
         print(f'Oracle config: board {opt["--board"]} | --set {opt["--set"] or "-"} | --load {opt["--load"] or "-"} | --rs {float(opt["--rs"] or 0):g} | --close {opt["--close"] or "-"} | core {opt["--core"]} | product controls {opt["--params"]}')   # L38b/#74/#77: the switch/DG412 state is part of every result
@@ -309,12 +409,15 @@ def cmd_audit_4b(a):
                 v_null = cmd_ear(ear_args)
             print('--- THD (4a vs 4b) ---')
             v_thd = cmd_ear(['--thd', '--band', str(band), w4a, prod_wav])
+            if S['model'].grid_warn(): print(S['model'].grid_warn())
             lv_res.append({'level': lev_s, 'null': v_null, 'thd': v_thd})
             if 'SỬA' in (v_null, v_thd):
                 bad_4b = True
     finally:
         shutil.rmtree(td, ignore_errors=True)
     if want_json:
-        import json; print(json.dumps({'pass': not bad_4b, 'levels': lv_res}))
+        import json; print(json.dumps(json_schema_v1('audit-4b', not bad_4b, levels=lv_res)))
+    if bad_4b and opt['--dsp'] and f_sig >= 3000:      # 0.16.25
+        print('Hint: if gain and every H row above are BỎ QUA, what fails is alias of a lone sine. Up to the working level it must pass (raise --os); above it (overload) os-pick decides, on music: run this frequency up to the working level and give os-pick the overload level')
     if bad_4b:                              # gate: 4b must not need a fix vs the 4a Oracle (rc != 0 for scripts/CI)
         sys.exit('FAIL audit-4b: 4b product differs from 4a Oracle above the ear thresholds (verdict SỬA)')

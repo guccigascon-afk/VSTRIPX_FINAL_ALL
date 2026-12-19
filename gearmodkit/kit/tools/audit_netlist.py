@@ -29,6 +29,7 @@ def read(path):
         f = line.split()
         key = (cur, f[0])
         if len(f) < 4: err.append(f'line {n}: {key[1]} has no pins'); continue
+        if '=' in f[2]: err.append(f'line {n}: {key[1]} has no value (3rd field "{f[2]}" is a pin; write `-` if the part has none)'); continue
         pins = {}
         for t in f[3:]:
             p, _, node = t.partition('=')

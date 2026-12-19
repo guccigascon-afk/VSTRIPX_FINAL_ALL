@@ -1,6 +1,6 @@
 """gmk.spice — deck ngspice, spice op/ac/thd/gr. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, os, re, shutil, subprocess, sys
-from gmk.core import A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION, ngspice_bin, run_cmd, setpos, sha, xfmr_params
+from gmk.core import usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION, ngspice_bin, run_cmd, setpos, sha, xfmr_params
 import audit_netlist, check_sync
 
 # ---------------------------------------------------------------- spice (ngspice deck from the netlist + THD sweep)
@@ -123,7 +123,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
         elif typ == 'SWITCH':
             p = pos(ref, 'MID')
             if p not in ('HI', 'MID', 'LO'): raise SystemExit(f'FAIL {ref}: position {p} is not HI/MID/LO')
-            if p != 'MID' and p in P and 'C' in P and n(P[p]) != n(P['C']): L.append(f'RSW_{ref} {n(P["C"])} {n(P[p])} 1e-3')
+            if p in P and 'C' in P and n(P[p]) != n(P['C']): L.append(f'RSW_{ref} {n(P["C"])} {n(P[p])} 1e-3')
         elif typ in ('POT', 'TRIMMER') and {'HI', 'W', 'LO'} <= set(P):
             tot = si(val.split('@')[0]); x = si(val.split('@')[1]) / tot if '@' in val else float(pos(ref, 0.5))
             L += [f'R{ref}_LO {n(P["W"])} {n(P["LO"])} {max(tot * x, 1e-3)}', f'R{ref}_HI {n(P["HI"])} {n(P["W"])} {max(tot * (1 - x), 1e-3)}']
@@ -214,8 +214,13 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             else:
                 tp = dict(_dk.TRIODE_DEF); tp.update(cards[val.upper()][1])
                 vp, vg, vk = n(P.get('P') or P['A']), n(P['G']), n(P['K'])
-                L.append(f'B{ref}_P {vp} {vk} I={{ (V({vp},{vk}) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V({vp},{vk})/{tp["KP"]:g})*ln(1+exp(min({tp["KP"]:g}*(1/{tp["MU"]:g}+V({vg},{vk})/sqrt({tp["KVB"]:g}+V({vp},{vk})*V({vp},{vk}))),50))),0),{tp["EX"]:g}) : 0 }}')
-                if tp['ISG'] > 0:
+                a_ = f'{tp["KP"]:g}*(1/{tp["MU"]:g}+V({vg},{vk})/sqrt({tp["KVB"]:g}+V({vp},{vk})*V({vp},{vk})))'
+                # 0.16.15: ln(1+exp(a)) -> a above 50 (it was held at 50: the plate current stopped rising under heavy positive grid drive, dk did not)
+                L.append(f'B{ref}_P {vp} {vk} I={{ (V({vp},{vk}) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V({vp},{vk})/{tp["KP"]:g})*(ln(1+exp(min({a_},50)))+max({a_}-50,0)),0),{tp["EX"]:g}) : 0 }}')
+                if tp['GG'] > 0:
+                    c_ = f'{tp["CG"]:g}*V({vg},{vk})'
+                    L.append(f'B{ref}_G {vg} {vk} I={{ {tp["GG"]:g}*pwr(max((ln(1+exp(min({c_},40)))+max({c_}-40,0))/{tp["CG"]:g},1e-30),{tp["XI"]:g}) }}')
+                elif tp['ISG'] > 0:
                     L += [f'.MODEL {ref}_GMOD D (IS={tp["ISG"]:g} N={tp["NG"]:g})', f'D{ref}_G {vg} {vk} {ref}_GMOD']
         elif typ == 'XFMR':
             m = re.fullmatch(r'(\d*\.?\d+):(\d*\.?\d+)', val)
@@ -261,7 +266,8 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                         vhi, vlo = fx[P[vpp_pin]] - vhr_, fx[P['4']] + vhr_
                         vmid, vhalf = 0.5 * (vhi + vlo), 0.5 * (vhi - vlo)
                         vsl_ = op_p['SR'] * a0_ / (2 * math.pi * gbw_)          # stage 1 current limit: slew rate SR into the pole (tau = A0 / 2 pi GBW)
-                        L += [f'B{h} 0 {h}_i I={{{vsl_:g} * tanh({a0_:g} * V({n(P[pp])},{n(P[nn])}) / {vsl_:g}) / {a0_:g}}}',
+                        aw_, lim_ = vsl_ / (_dk.AW_OVER * vhalf), _dk.AW_SPAN * vhalf                        # anti-windup, same as dk.py
+                        L += [f'B{h} 0 {h}_i I={{({vsl_:g} * tanh({a0_:g} * V({n(P[pp])},{n(P[nn])}) / {vsl_:g}) - {aw_:g} * (uramp(V({h}_i) - {vmid + lim_:g}) - uramp({vmid - lim_:g} - V({h}_i)))) / {a0_:g}}}',
                               f'R{h}_i {h}_i 0 {a0_:g}', f'C{h}_i {h}_i 0 {1 / (2 * math.pi * gbw_):.6e}',
                               f'E{h} {n(P[o])} 0 vol={{{vmid:g} + {vhalf:g} * tanh((V({h}_i) - {vmid:g}) / {vhalf:g})}}']
                     else:
@@ -292,7 +298,7 @@ def run_ngspice(text):
         sys.exit(EXIT_TOOL_ERROR)
     d = tempfile.mkdtemp(prefix='gmk_')
     try:
-        p = os.path.join(d, 'x.cir'); open(p, 'w').write(text)
+        p = os.path.join(d, 'x.cir'); open(p, 'w', encoding='utf-8').write(text)
         r = run_cmd([ng, '-b', p], default_timeout=600.0, cwd=d, exit_on_error=True)
         return r.stdout + r.stderr
     finally:
@@ -363,14 +369,14 @@ def cmd_spice(a):
          [--load A,B=24k] [--rs 150] [--in A[,B]] [--out C[,D]] [--f 1000] [--levels -10,0,10] [--per 30] [--ana 10] [--ppc 256] [--csv F] [--print N1,N2]
          --ppc: max time step = 1/(f ppc). Solver-vs-solver tests use a step where both are converged (hard clipping: >= 2048)."""
     import numpy as np
-    if len(a) < 2 or a[0] not in ('deck', 'op', 'thd', 'ac', 'gr'): sys.exit(cmd_spice.__doc__)
+    if len(a) < 2 or a[0] not in ('deck', 'op', 'thd', 'ac', 'gr'): usage_exit(cmd_spice.__doc__)
     mode, a = a[0], list(a[1:])
     opt = {'--board': None, '--set': '', '--models': None, '--map': '', '--gnd': '0V,GND', '--load': '', '--in': None, '--out': None,
            '--rs': '0', '--f': '1000', '--levels': '0', '--per': '30', '--ana': '10', '--csv': None, '--print': '', '--ppc': '256',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': '4', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5'}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1: sys.exit(cmd_spice.__doc__)
+    if len(a) != 1: usage_exit(cmd_spice.__doc__)
     net = a[0]; gnd = set(opt['--gnd'].split(','))
     sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv)
     fx, st = fixtures([p for p in opt['--map'].split(',') if p])
@@ -388,11 +394,12 @@ def cmd_spice(a):
     if mode in ('deck', 'op'):
         an = '.op'
         if mode == 'op' and opt['--print']:
-            an = '.control\nop\n' + ''.join(f'print v({x})\n' for x in opt['--print'].split(',')) + '.endc'
+            an = '.control\nset numdgt=10\nop\n' + ''.join(f'print v({x})\n' for x in opt['--print'].split(',')) + '.endc'
         text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + quiet, an)
         if mode == 'deck': print(text); return
-        o = run_ngspice(text)
+        o = run_ngspice(text.replace('reltol=1e-4', 'reltol=1e-7', 1).replace('vntol=1e-7', 'vntol=1e-9', 1))      # 0.16.26: 1e-4 x a 16 V rail = 1.6 mV, more than the 1 mV audit-diff asks
         print(head()); print(f'# OPEN (not modelled): {", ".join(open_) or "-"}'); [print('# ' + x) for x in notes]
+        if not opt['--print']: print('# no node voltage asked: add --print N1,N2 (node names of the netlist)')
         for l in o.splitlines():
             if re.match(r'\s*v\(', l.lower()) or 'error' in l.lower(): print(l.strip())
         return
@@ -408,7 +415,7 @@ def cmd_spice(a):
         td = tempfile.mkdtemp(prefix='gmk_ac_')
         try:
             out = os.path.join(td, 'h.txt')
-            an = f'.control\nac dec {int(nd)} {f0} {f1}\nlet h = {expr}\nwrdata {out} h\n.endc'
+            an = f'.control\nac dec {int(nd)} {f0} {f1}\nlet h = {expr}\nwrdata {out.replace(chr(92), "/")} h\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
             o = run_ngspice(text)
             if not os.path.exists(out): raise SystemExit('FAIL ngspice:\n' + '\n'.join(l for l in o.splitlines() if 'rror' in l)[:800])
@@ -419,7 +426,7 @@ def cmd_spice(a):
                 + (f' | {"; ".join(notes)}' if notes else ''), 'f_hz,db,deg']
         rows += [f'{f:.6g},{20 * math.log10(max(abs(x), 1e-30)):.5f},{math.degrees(cmath.phase(x)):.3f}' for f, x in zip(d[:, 0], h)]
         txt = '\n'.join(rows) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         k = int(np.argmin(np.abs(d[:, 0] - 1000)))
         print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(abs(h[k])):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
@@ -437,7 +444,7 @@ def cmd_spice(a):
         td = tempfile.mkdtemp(prefix='gmk_gr_')
         try:
             out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc); t_tot = t_pre + t_atk + t_rel
-            an = f'.tran {dt} {t_tot} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out} {expr}\n.endc'
+            an = f'.tran {dt} {t_tot} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out.replace(chr(92), "/")} {expr}\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
             o = run_ngspice(text)
             y = ng_tran(o, out, t_tot)
@@ -449,7 +456,7 @@ def cmd_spice(a):
                  't_ms,in_dbu,gain_db,gr_db']
         out_l += [f'{t:.3f},{idb:.2f},{gdb:.3f},{gr:.3f}' for t, idb, gdb, gr in zip(res['t_ms'], res['in_dbu'], res['gain_db'], res['gr_db'])]
         txt = '\n'.join(out_l) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print('\n'.join(out_l[:3]) + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         return
     f = float(opt['--f']); per, ana, ppc = int(opt['--per']), int(opt['--ana']), int(opt['--ppc'])
@@ -463,7 +470,7 @@ def cmd_spice(a):
         td = tempfile.mkdtemp(prefix='gmk_thd_')
         try:
             out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc)
-            an = f'.tran {dt} {per / f} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out} {expr}\n.endc'
+            an = f'.tran {dt} {per / f} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out.replace(chr(92), "/")} {expr}\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
             o = run_ngspice(text)
             y = ng_tran(o, out, per / f); N = ana * ppc; y = y[-N:]; Y = np.abs(np.fft.rfft(y)) / N * 2
@@ -474,5 +481,5 @@ def cmd_spice(a):
                     + ','.join(f'{20 * math.log10(max(x, 1e-15) / h[0]):.2f}' for x in h[1:]))
     rows[1] += f' | OPEN: {", ".join(open_) or "-"}' + (f' | {"; ".join(notes)}' if notes else '')
     txt = '\n'.join(rows) + '\n'
-    if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+    if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
     print(txt, end='')

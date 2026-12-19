@@ -1,0 +1,22 @@
+[PASS] cal@44100: out -17.981 dBFS, PREAMP +0.000 VU, OUTPUT +0.021 VU
+[PASS] cal@48000: out -17.981 dBFS, PREAMP +0.002 VU, OUTPUT +0.026 VU
+[PASS] cal@96000: out -17.982 dBFS, PREAMP +0.002 VU, OUTPUT +0.020 VU
+[PASS] gr timing=0: GR 9.04/12.79/16.99 dB, meter@100 16.91
+[PASS] gr timing=1: GR 9.40/13.15/17.35 dB, meter@100 17.29
+[PASS] gr timing=2: GR 9.40/13.15/17.35 dB, meter@100 17.29
+[PASS] sc-audio: max |diff| 0.0000 dB
+[PASS] sc-level: 1 kHz out Stock/90/90+6k -32.496/-32.676/-32.965 dB
+[PASS] sc-hpf: GR 150 Hz Stock 16.90 dB, HPF90 20.50 dB
+[PASS] sc-emph: GR 6 kHz HPF90 15.84 dB, +6k 20.48 dB
+[PASS] trim: -10 -> -9.997 dB, +10 -> +9.974 dB
+[INFO] alias absolute: worst -34.79 dBc (driven (trim +10) 16800 Hz @44100) - gated against the TS500 donor below
+[PASS] alias-chain: strip without TS500 worst -76.8 dBc (driven (trim +10) 19100 Hz @48000)
+[PASS] alias-ts500: TS500 alone in strip - donor (same input) worst +0.011 dB (typical 16800 Hz @48000: -87.91 vs -87.92)
+[PASS] alias-strip: strip - max(-60, donor same input) worst +0.16 dB (driven (trim +10) 19100 Hz @48000: strip -38.29, donor -38.44)
+[INFO] alias chain interaction (no floor): worst strip - donor +0.16 dB (driven (trim +10) 19100 Hz @48000: strip -38.29, donor -38.44)
+[PASS] alias-driver: output driver over max(-60, without it) worst +0.03 dB (TS500 Drive 10 19100 Hz @96000: -46.44 vs -46.47)
+[INFO] alias +20 dB over 0 VU (trim +10, -8 dBFS, 19.1 kHz): -10.90 dBc (not gated)
+[PASS] stress: finite/bounded True; GR after 20 s silence 0.035 dB
+[PASS] mix-phase: mix=50 vs dry=0 level dev 0.0069 dB (lim <= 0.1 dB)
+[PASS] polarity-null: polarity 0+1 null -137.73 dB (lim <= -100 dB)
+RESULT: PASS

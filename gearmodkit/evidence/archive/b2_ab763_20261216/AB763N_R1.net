@@ -1,0 +1,26 @@
+# AB763 Normal channel, V1a + tone stack/volume + V1b. Source: circuit-codex amps/ab763 @00e2616 (bom.yaml, notes.md, layout.yaml)
+# Scope cut: rail BD driven (solved value, sync_map.tsv); RKV2 1640 = 820 shared by two triodes [A], vibrato half removed; MIX sees the idle vibrato mixing resistor
+.section MAIN 1
+J1 EDGE IO 1=IN 2=OUT 3=0V 4=BD
+RGN1 R 1M 1=IN 2=0V
+R1n R 68k 1=IN 2=GN1
+R2n R 68k 1=IN 2=GN1
+RLN1 R 100k 1=BD 2=PN1
+V1a TRIODE 12AX7 P=PN1 G=GN1 K=KN1
+RKN1 R 1.5k 1=KN1 2=0V
+CKN1 C 25u 1=KN1 2=0V
+CTN C 250p 1=PN1 2=TT
+RSN R 100k 1=PN1 2=SL
+CBN C 100n 1=SL 2=BH
+CBN2 C 47n 1=SL 2=BF
+VRTN POT 250kA HI=TT W=TW LO=BH
+VRBN RHEOSTAT 250kA 1=BH 2=BF
+RSLN R 6.8k 1=BF 2=0V
+VRVN POT 1MA HI=TW W=GN2 LO=0V
+RLN2 R 100k 1=BD 2=PN2
+V1b TRIODE 12AX7 P=PN2 G=GN2 K=KA
+RKV2 R 1640 1=KA 2=0V
+CKV2 C 25u 1=KA 2=0V
+CCN2 C 47n 1=PN2 2=OUT
+RMN2 R 220k 1=OUT 2=MIX
+RMD1 R 220k 1=MIX 2=0V

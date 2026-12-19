@@ -31,8 +31,11 @@ def cmd_import_cir(a):
             net_lines.append(f'{ref} NPN {f[4]} C={nd(f[1])} B={nd(f[2])} E={nd(f[3])}')
         elif ref[0].upper() == 'J' and len(f) >= 5:
             net_lines.append(f'{ref} NJF {f[4]} D={nd(f[1])} G={nd(f[2])} S={nd(f[3])}')
-        elif ref[0].upper() == 'X' and len(f) >= 5:
-            net_lines.append(f'{ref} TRIODE {f[4]} P={nd(f[1])} G={nd(f[2])} K={nd(f[3])}')
+        elif ref[0].upper() == 'X':
+            if len(f) == 5: net_lines.append(f'{ref} TRIODE {f[4]} P={nd(f[1])} G={nd(f[2])} K={nd(f[3])}')
+            elif len(f) == 6: net_lines.append(f'{ref} PENTODE {f[5]} P={nd(f[1])} G2={nd(f[2])} G={nd(f[3])} K={nd(f[4])}')     # order P G2 G1 K (circuit-codex, Koren)
+            else: sys.exit(f'FAIL import-cir: {ref} has {len(f) - 2} nodes; only triodes (P G K) and pentodes (P G2 G1 K) are read. Line: {l}')
+        else: print(f'WARN import-cir: skipped line not understood: {l}', file=sys.stderr)
     open(net_p, 'w', encoding='utf8').write('\n'.join(net_lines) + '\n')
     if opt['--map'] and map_lines:
         open(opt['--map'], 'w', encoding='utf8').write('\n'.join(map_lines) + '\n')

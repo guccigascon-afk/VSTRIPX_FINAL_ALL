@@ -10,6 +10,27 @@ EXIT_FAIL = 1
 EXIT_ACCEPT_PENDING = 2
 EXIT_TOOL_ERROR = 3
 
+def usage_exit(msg=None, rc=2):
+    """Exit non-zero (default rc=2) with a usage/error message on stderr (never rc=0 on missing args)."""
+    txt = (msg or 'FAIL missing or invalid arguments').strip()
+    print(txt, file=sys.stderr)
+    sys.exit(rc)
+
+def json_schema_v1(command, passed, *, status=None, exit_code=None, **extra):
+    """Build a standardized English JSON schema v1 payload (`pass` first for backward compatibility)."""
+    ok = bool(passed)
+    out = {
+        'pass': ok,
+        'schema_version': 1,
+        'tool': 'gmk',
+        'version': VERSION,
+        'command': command,
+        'status': status if status is not None else ('PASS' if ok else 'FAIL'),
+        'exit_code': int(exit_code) if exit_code is not None else (EXIT_PASS if ok else EXIT_FAIL),
+    }
+    out.update(extra)
+    return out
+
 _CLI_TIMEOUT = None
 
 def set_cli_timeout(val):
@@ -175,10 +196,28 @@ def dsp_stamp(root, cfg):
     if not pats: return None, ['no dsp_src: in Gate']
     files, errs = {}, []
     for pat in pats + list(cfg.get('lib') or []):
-        hits = [h for h in sorted(glob.glob(os.path.join(root, pat), recursive=True)) if os.path.isfile(h)]
+        hits = []
+        for h in sorted(glob.glob(os.path.join(root, pat), recursive=True)):
+            if os.path.isfile(h): hits.append(h)
+            elif os.path.isdir(h):   # `source/*` also stamps files in sub-folders (a change there must make evidence STALE)
+                for dp, dn, fn in os.walk(h):
+                    dn[:] = sorted(d for d in dn if d != '__pycache__')
+                    hits.extend(os.path.join(dp, f) for f in sorted(fn) if not f.endswith(('.pyc', '.pyo')))
+        hits = sorted(set(h for h in hits if '.bak-' not in os.path.basename(h)))     # 0.16.14: dk bridge keeps replaced base files as *.bak-<sha>
         if not hits: errs.append(f'{pat}: matches no file'); continue
         for h in hits: files[os.path.relpath(h, root).replace(os.sep, '/')] = sha(h, 8)
     return files, errs
+
+def manifest_scan():
+    """Files that kit/MANIFEST must list: VERSION, models/, templates/, tools/ (same rule as `manifest --update`)."""
+    out = set()
+    for root_d, dirs, files in os.walk(KIT):
+        dirs[:] = sorted(d for d in dirs if d not in ('__pycache__', '.pytest_cache', 'tests'))
+        for fn in sorted(files):
+            if fn == 'MANIFEST' or fn.endswith(('.pyc', '.pyo')): continue
+            rel = os.path.relpath(os.path.join(root_d, fn), KIT).replace(os.sep, '/')
+            if rel == 'VERSION' or rel.startswith(('models/', 'templates/', 'tools/')): out.add(rel)
+    return out
 
 STAMP_PREFIX = '# dsp sha256 '
 
@@ -258,3 +297,31 @@ def csv_method(path):
         m = re.search(r'\bmethod=(\w+)', l)
         if m: return m.group(1).lower()
     return 'missing'
+
+
+def rel_or_abs(path, start):
+    """os.path.relpath, but a path on another Windows drive stays absolute (relpath raises ValueError: project on D:, temp folder on C:)."""
+    try: return os.path.relpath(os.path.abspath(path), os.path.abspath(start))
+    except ValueError: return os.path.abspath(path)
+
+
+def build_cpp(src, out, include=(), warn=False, opt='-O2'):
+    """0.16.18: compile one C++17 file with the compiler this computer has. Linux/macOS: g++, then clang++. Windows: Visual Studio first (found without a
+    Developer prompt, same code as dsp/tools/compiler.py), then clang++/g++. -> (rc or None when no compiler, log, label)."""
+    cc, env = shutil.which('g++') or shutil.which('clang++'), None
+    if os.name == 'nt':
+        import importlib.util
+        cp = os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'tools', 'compiler.py')
+        if os.path.isfile(cp):
+            spec = importlib.util.spec_from_file_location('vdl_cc_kit', cp); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+            try: cc, env = mod.toolchain()
+            except (RuntimeError, subprocess.CalledProcessError): pass
+    if not cc: return None, 'no C++ compiler (Windows: Visual Studio with the C++ workload; Linux: g++)', '-'
+    if os.path.splitext(os.path.basename(cc))[0].lower() == 'cl':
+        fl = ['/nologo', '/O2', '/std:c++17', '/EHsc', '/utf-8', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS'] + (['/W3', '/WX'] if warn else [])
+        cmd = [cc, *fl, *['/I' + str(p) for p in include], src, '/Fo:' + out + '.obj', '/Fe:' + out]
+    else:
+        fl = ['-std=c++17', opt] + (['-Wall', '-Wextra', '-Werror'] if warn else [])
+        cmd = [cc, *fl, *[f'-I{p}' for p in include], src, '-o', out]
+    r = run_cmd(cmd, default_timeout=180.0, **({'env': env} if env else {}))
+    return r.returncode, (r.stdout or '') + (r.stderr or ''), f'{os.path.basename(cc)} {" ".join(fl)}'

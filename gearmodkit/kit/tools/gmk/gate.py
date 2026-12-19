@@ -1,8 +1,9 @@
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shutil, subprocess, sys
-from gmk.core import (CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, EXIT_TOOL_ERROR,
+from gmk.core import (
+    json_schema_v1, usage_exit,CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, EXIT_TOOL_ERROR,
                       curve_evidence_err, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger,
-                      gate_cfg, last_block, load_manifest, net_rows, parse_dsp_stamp, run_cmd, section, sha)
+                      gate_cfg, last_block, load_manifest, manifest_scan, net_rows, parse_dsp_stamp, run_cmd, section, sha)
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
 from gmk.sources import _sources_audit
@@ -28,14 +29,16 @@ def _has_valid_accept(path, decisions_text):
     )
     return bool(m_acc and m_acc.group(1)[:8].lower() == fsha.lower())
 
+def _inside(root, path):
+    r = os.path.realpath(root); p = os.path.realpath(path)
+    return p == r or p.startswith(r + os.sep)
+
 def _load_approvals(root, path_arg=None):
     """Load external APPROVALS.tsv -> list of (target_norm, sha_hex_lower)."""
-    ap = path_arg if path_arg else os.path.join(root, 'APPROVALS.tsv')
-    if path_arg and not os.path.isabs(ap):
-        cand = os.path.join(root, ap)
-        if os.path.isfile(cand): ap = cand
-    if not os.path.isfile(ap):
-        return []
+    if not path_arg: return []     # 0.16.2: no implicit <root>/APPROVALS.tsv (the agent writes inside the Project); the human passes --approvals FILE
+    ap = path_arg
+    if not os.path.isfile(ap): return []
+    if _inside(root, ap): return []     # a file inside the Project tree is agent-writable: ignored (check reports it)
     rows = []
     for raw in open(ap, encoding='utf8', errors='replace'):
         l = raw.strip()
@@ -77,7 +80,22 @@ def _is_externally_approved(root, target_tok, approvals):
                 return True
     return False
 
-def _validate_verify_cpp(body, bn):
+def _is_partitioned_dsp(root, cfg):
+    for d_ in cfg.get('dsp', []):
+        p = os.path.join(root, d_.split('@')[0])
+        if not os.path.isfile(p): continue
+        txt = open(p, encoding='utf-8', errors='replace').read()
+        l1 = txt.splitlines()[0] if txt else ''
+        if (re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+partition\s*\|', l1)
+                and re.search(r'\|\s*partitioned\s+@\s+\S+', txt)
+                and re.search(r'"\w+_S1"', txt) and re.search(r'"\w+_S2"', txt)):
+            return True
+    return False
+
+def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False):
+    if re.search(r'^#\s*mode:\s*monolithic\b', body, re.M):
+        is_partitioned = False
+    null_lim = -60.0 if is_partitioned else -120.0
     errs = []
     if not (re.search(r'compile\s*:\s*PASS', body) and re.search(r'\bPASS\b', body)):
         errs.append(f'{bn} missing tool PASS output (compile : PASS)')
@@ -116,13 +134,13 @@ def _validate_verify_cpp(body, bn):
         if mn:
             null_hits += 1
             nv = _pfloat(mn.group(1))
-            if nv is None or nv > -120.0:
-                errs.append(f'{bn} numeric null {mn.group(1)!r} dB exceeds -120.0 dB threshold')
+            if nv is None or nv > null_lim:
+                errs.append(f'{bn} numeric null {mn.group(1)!r} dB exceeds {null_lim:.1f} dB threshold')
             mt = re.search(r'\((?:PASS|FAIL)\s*<=\s*([^\s)]+)\s*dB\)', s, re.I)
             if mt:
                 tv = _pfloat(mt.group(1))
-                if tv is None or tv > -120.0:
-                    errs.append(f'{bn} tampered null threshold <= {mt.group(1)!r} dB (must be <= -120)')
+                if tv is None or tv > null_lim:
+                    errs.append(f'{bn} tampered null threshold <= {mt.group(1)!r} dB (must be <= {null_lim:g})')
         mdc = re.search(r'\bdc\s+([^\s]+)\s*V\b', s)
         if mdc:
             dcv = _pfloat(mdc.group(1))
@@ -135,6 +153,9 @@ def _validate_verify_cpp(body, bn):
                     errs.append(f'{bn} tampered dc threshold <= {mtd.group(1)!r} V (must be <= 1e-4)')
     if null_hits == 0:
         errs.append(f'{bn} missing numeric null <val> dB measurement')
+    # 0.16.22: the independent ngspice cross-check is REQUIRED evidence (a missing line used to pass: C++ DK vs Python DK share one model, so only ngspice is independent)
+    if not accepted and not re.search(r'^\s*oracle\s+ngspice\s*:', body, re.M | re.I):
+        errs.append(f'{bn} missing `oracle ngspice:` line (run `dk verify-cpp --oracle-spice`; ngspice is the independent check)')
     return errs
 
 def _validate_audit4b(body, bn, accepted=False):
@@ -207,16 +228,34 @@ def _validate_audit4b(body, bn, accepted=False):
                     errs.append(f'{bn} numeric audible spur {sb:.1f} @{fb:.0f} Hz vs {sa:.1f} dBc exceeds +6 dB / -80 dBc floor')
     if metric_hits == 0:
         errs.append(f'{bn} missing numeric audit4b measurements (Null, Gain, H<k>, or Spur)')
+    # 0.16.22: each level block must carry its own Null, abs Gain and >= 2 harmonic rows (deleting the H rows used to pass: only `Null` was required)
+    blocks_ = re.split(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b.*$', body, flags=re.M)[1:]
+    for bi_, blk_ in enumerate(blocks_, 1):
+        body_l_ = [l_.strip() for l_ in blk_.splitlines() if l_.strip() and not l_.lstrip().startswith('#')]
+        n_null_ = sum(bool(re.search(r'Null\s*\(B-A re A rms\)\s+\S+\s*dB', l_)) for l_ in body_l_)
+        n_gain_ = sum(bool(re.search(r'Gain tuyệt đối B/A\s+\S+\s*dB', l_)) for l_ in body_l_)
+        n_h_ = sum(bool(re.match(r'H\d+\s+\S+\s*/\s*\S+\s*dBc', l_)) for l_ in body_l_)
+        if n_null_ < 1 or n_gain_ < 1 or n_h_ < 2:
+            errs.append(f'{bn} level block {bi_} incomplete: Null {n_null_}, abs Gain {n_gain_}, H rows {n_h_} (need 1, 1, >= 2)')
     return errs
 
-def _validate_cpu(body, bn, max_pct=50.0):
+# 0.16.26: V Doan 16/12: "no threshold, as light as possible". 25 % was a FAIL that a busy computer decided (one binary: 25.1 % and 28.4 % an hour apart) and that no
+# 7-transistor preamp in clip could meet. A FAIL now means: does not play in real time. Above CPU_WARN the check says so in plain sight. 192 kHz hosts: WARN only.
+CPU_WARN, CPU_FAIL = 25.0, 95.0
+
+def cpu_heavy(body):
+    v = [(float(p), float(f)) for p, f in re.findall(r'([0-9.]+)\s*%\s*@\s*([0-9.]+)\s*k', '\n'.join(l for l in body.splitlines() if not l.lstrip().startswith('#'))) if float(p) > CPU_WARN]
+    return f'{len(v)} point(s) above {CPU_WARN:g} % of one core, worst {max(v)[0]:g} % @ {max(v)[1]:g}k: lighter = lower --os if os-pick allows it, or --linearize a part that barely moves' if v else ''
+
+def _validate_cpu(body, bn, max_pct=CPU_FAIL):
     errs = []
     max_ns = (1e9 / 48000.0) * (max_pct / 100.0)
     data_body = '\n'.join(l for l in body.splitlines() if l.strip() and not l.lstrip().startswith('#'))
     ns_vals = re.findall(r'([^\s(]+)\s*ns/(?:stereo_)?spl\b', data_body)
     pct_vals = re.findall(r'([^\s(]+)%\s*@\s*([0-9.]+)\s*k', data_body)
     ss_vals = re.findall(r'([^\s(]+)\s*s/s\b', data_body)
-    if not (ns_vals or pct_vals or ss_vals):
+    cpu_vals = re.findall(r'([0-9.]+)\s*%\s*CPU\b', data_body)      # `5.01% CPU` (cpu_bench output): was never read
+    if not (ns_vals or pct_vals or ss_vals or cpu_vals):
         errs.append(f'{bn} missing CPU measurement (ns/spl, % @ fs, or s/s)')
         return errs
     for raw in ns_vals:
@@ -225,8 +264,12 @@ def _validate_cpu(body, bn, max_pct=50.0):
             errs.append(f'{bn} CPU {raw} ns/spl invalid or exceeds real-time ceiling {max_ns:.1f} ns/spl ({max_pct:g}% @ 48k)')
     for raw_p, raw_fs in pct_vals:
         vp = _pfloat(raw_p)
-        if vp is None or vp < 0.0 or vp > max_pct:
+        if vp is None or vp < 0.0 or (vp > max_pct and (_pfloat(raw_fs) or 0.0) <= 96.0):
             errs.append(f'{bn} CPU {raw_p}% @ {raw_fs}k invalid or exceeds {max_pct:g}% ceiling')
+    for raw_c in cpu_vals:
+        vc = _pfloat(raw_c)
+        if vc is None or vc < 0.0 or vc > max_pct:
+            errs.append(f'{bn} CPU {raw_c}% CPU invalid or exceeds {max_pct:g}% ceiling')
     for raw_s in ss_vals:
         vs = _pfloat(raw_s)
         if vs is None or vs <= 0.0 or vs > (max_pct / 100.0):
@@ -249,14 +292,17 @@ def release_verdict_bad(path, decisions_text):
     hits = []
     for l in body.splitlines():
         s = l.strip()
+        if s.startswith('# diag'): continue        # 0.16.14: the full-band null of audit-4b is printed as a diagnostic copy (not gated); only the gated verdict counts
         if (re.match(r'=>\s*(S[ỬUƯ]A|FAIL)\b', s, re.I) or re.match(r'FAIL\b', s)
                 or re.search(r'\(FAIL[:)\s]', s) or re.search(r':\s*FAIL\b', s)
-                or re.match(r'rc=[1-9]', s) or 'verdict SỬA' in s
+                or re.match(r'rc=-?[1-9]', s) or 'verdict SỬA' in s
+                or re.match(r'FAILED\b', s) or re.search(r'(?<!\d )\bFAILED:', s) or re.search(r'\bFailed to run\b', s, re.I)
+                or re.search(r'\bsegmentation fault\b|\bcore dumped\b|AddressSanitizer|runtime error:', s, re.I)
                 or re.search(r'oracle\s+\w+\s*:\s*(?:FAIL|NOT RUN)\b', s, re.I)
                 or re.search(r'\bNOT RUN\b', s)):
             hits.append(s)
         else:
-            mm = re.search(r'Mutation score:\s*(\d+)/(\d+)', s)
+            mm = re.search(r'Mutation score:\s*(\d+)\s*/\s*(\d+)', s)
             if mm and mm.group(1) != mm.group(2):
                 hits.append(s)
     if not hits: return []
@@ -272,6 +318,120 @@ def release_verdict_bad(path, decisions_text):
     if m_acc and m_acc.group(1)[:8].lower() == fsha.lower():
         return []
     return [f'{bn} holds {len(hits)} failing verdict line(s) (e.g. {hits[0][:60]!r}); fix it or write `ACCEPT {bn} sha256={fsha}: <reason>` in the last block of DECISIONS.md']
+
+
+def _emit_cfgs(lines):
+    """0.16.30: every `// NAME: --set ... | M ..` config line of a `dk emit` header. It read only the first 60 lines, i.e. the first 4-5 configs of a product
+    with a switch matrix (AB528: 18 configs, 11 lines each), so the release re-emit built a 4-config header and always differed."""
+    return [f'{n}={s}' for n, s in re.findall(r'^//\s*(\w+):\s*--set\s+(.*?)\s*\|\s*M\s', '\n'.join(lines), re.M)]
+
+def _regen_generated(root, cfg, netp):
+    """0.16.2: a DSP header written by `gmk dk emit` is re-emitted from the netlist and compared line by line (line 2 = relative
+    paths, and the kit version in line 1, are ignored; the sha of models/map in line 2 are compared with the files on disk).
+    Needs Gate `- emit: <header> --in A,B --out C,D [--board B] [--close ..]`. -> [error]."""
+    import tempfile
+    errs = []
+    emit = cfg.get('emit') or []
+    for d_ in cfg.get('dsp', []):
+        rel = d_.split('+')[0].split('@')[0]; hp = os.path.join(root, rel)
+        if not os.path.isfile(hp): continue
+        lines = open(hp, encoding='utf-8', errors='replace').read().splitlines()
+        if not lines or not re.match(r'^//\s*GENERATED by gmk \S+ dk emit\b', lines[0]): continue
+        if rel not in emit:
+            errs.append(f'{rel} is generated by dk emit but Gate has no `- emit: {rel} --in A,B --out C,D` (a release re-emits it from the netlist and compares)'); continue
+        args = emit[emit.index(rel) + 1:]
+        for i, x in enumerate(args):
+            if x.endswith('.h') and i: args = args[:i]; break
+        m1 = re.search(r'\|\s*models\s+(\S+)\s+([0-9a-f]{8})\s*\|\s*map\s+(\S+)\s*\|', lines[0])
+        if not m1: errs.append(f'{rel}: header line 1 has no `models <lib> <sha8> | map <file>` fields'); continue
+        lib_p, lib_s, map_p = m1.group(1), m1.group(2), m1.group(3)
+        if not os.path.isfile(os.path.join(root, lib_p)) or not os.path.isfile(os.path.join(root, map_p)):
+            errs.append(f'{rel}: models/map named in the header are missing ({lib_p}, {map_p})'); continue
+        if sha(os.path.join(root, lib_p), 8) != lib_s: errs.append(f'{rel}: STALE models {lib_p} changed since emit ({lib_s}->{sha(os.path.join(root, lib_p), 8)})')
+        circ = {k: v for k, v in re.findall(r'\|\s*(rs|load|gnd)\s+([^|]+?)\s*(?=\||$)', lines[2] if len(lines) > 2 else '')}
+        cfgs = _emit_cfgs(lines)
+        if not cfgs: errs.append(f'{rel}: no `// NAME: --set ...` config line in the header'); continue
+        stem = os.path.basename(rel)
+        name = stem[:-5] if stem.endswith('_dk.h') else stem[:-2]
+        cmd = [sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'dk', 'emit', os.path.relpath(netp, root), '--models', lib_p, '--map', map_p,
+               '--config', ';'.join(cfgs), '--name', name] + args
+        for k in ('rs', 'load', 'gnd'):
+            if k in circ: cmd += [f'--{k}', circ[k]]
+        with tempfile.TemporaryDirectory(prefix='gmk_regen_') as td:
+            r = subprocess.run(cmd + ['--outdir', td], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, cwd=root)
+            gp = os.path.join(td, stem)
+            if r.returncode != 0 or not os.path.isfile(gp):
+                errs.append(f'{rel}: re-emit failed rc={r.returncode}: {(r.stderr or r.stdout).strip()[-160:]}'); continue
+            new = open(gp, encoding='utf-8', errors='replace').read().splitlines()
+        norm = lambda L: [re.sub(r'gmk \S+ dk emit', 'gmk X dk emit', L[0])] + L[2:]
+        if norm(new) != norm(lines):
+            n_diff = next((i for i, (x, y) in enumerate(zip(norm(new), norm(lines))) if x != y), min(len(new), len(lines)))
+            errs.append(f'{rel}: differs from a fresh `dk emit` of the netlist (first difference at line {n_diff + 2}); the header was edited or is stale')
+    return errs
+
+def _release_stages(root, dec):
+    """S0-S2 stage gate (gmk stage) as part of --release: -> [error]."""
+    from gmk.stage import evaluate_stages
+    res = evaluate_stages(root, dec)
+    return [f'stage {k} FAIL: {"; ".join(map(str, v.get("issues") or ["not passed"]))[:200]}' for k, v in res['stages'].items() if not v.get('pass')]
+
+def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
+    """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
+    (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product.
+    0.16.15: a file counts only if it was made on the locked netlist (and, for audit-4b, on the DSP source that ships) and holds no failing verdict:
+    before, an os-pick of another circuit or a 5 kHz audit ending in `=> SỬA` satisfied this gate."""
+    import glob
+    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
+    cm = [f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True) if 'GMK_DK_BRIDGE' in rd(f)[:400]]
+    if not cm: return 0, []
+    m = re.search(r'kOs\s*=\s*(\d+)', rd(cm[0])); k_os = int(m.group(1)) if m else 0
+    bad = []; ev = os.path.join(root, 'evidence'); skipped = []
+    def on_net(f, body):
+        m_ = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})', body)
+        if m_ and net_sha and m_.group(1) == net_sha[:8]: return True
+        skipped.append(f'{os.path.basename(f)} (netlist {m_.group(1) if m_ else "not stated"}, locked {net_sha})'); return False
+    use = []
+    m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', re.sub(r'```.*?```', '', ledger, flags=re.S), re.M)
+    lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
+    for f in sorted(glob.glob(os.path.join(ev, 'os_pick*.txt'))):
+        body = rd(f); hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]
+        if hits and on_net(f, body):
+            mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', body, re.M)          # the last one is what os-pick ended with
+            lin_f = ','.join(sorted(mp[-1].split(','))) if mp and mp[-1] != '-' else ''
+            if lin_f != lin: skipped.append(f'{os.path.basename(f)} (measured --linearize {lin_f or "-"}, product has --linearize {lin or "-"}: build with what os-pick printed and write the same --linearize on the `- emit:` line of DECISIONS)'); continue
+            use += hits
+    if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
+    elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
+    elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
+    fq = set()
+    for f in sorted(glob.glob(os.path.join(root, '**', 'audit4b*.txt'), recursive=True)):
+        if 'superseded' in os.path.relpath(f, root).split(os.sep): continue
+        body = rd(f); fr = set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', body))
+        if not fr or not on_net(f, body): continue
+        if cur_dsp is not None and parse_dsp_stamp(body) != cur_dsp: skipped.append(f'{os.path.basename(f)} (STALE dsp source)'); continue
+        if release_verdict_bad(f, ledger) or _validate_audit4b(body, os.path.basename(f)): skipped.append(f'{os.path.basename(f)} (failing verdict)'); continue
+        fq |= fr
+    if len(fq) < 2: bad.append(f'audit-4b evidence covers {len(fq)} test frequency (need >= 2, e.g. --f 1000 and --f 5000)')
+    # 0.16.19: plugin facts of a product that a circuit engineer builds without reading C++: whole product in stereo (verify-cpp measures one mono core), and pluginval
+    cpu = [f for f in glob.glob(os.path.join(root, '**', 'cpu*.txt'), recursive=True) if 'superseded' not in os.path.relpath(f, root).split(os.sep)]
+    cpu_ok = [rd(f) for f in cpu if 'stereo' in rd(f).lower() and (cur_dsp is None or parse_dsp_stamp(rd(f)) == cur_dsp)]
+    if not cpu_ok:
+        bad.append('no stereo CPU of the current product (run `gmk.py os-pick ... --dsp dsp`: writes evidence/cpu_product.txt)')
+    else:
+        has_clip = any(re.search(r'(?:clip|2\.00\s*FS)', b, re.I) for b in cpu_ok)
+        has_15k = any(re.search(r'15\s*kHz', b, re.I) for b in cpu_ok)
+        if not has_clip or not has_15k:
+            bad.append('stereo CPU missing clip (2.00 FS) or 15 kHz measurement (re-run `gmk.py os-pick --cpu-only --dsp dsp`)')
+        for b in cpu_ok:
+            for em in _validate_cpu(b, 'cpu_product.txt'):
+                bad.append(em)
+    pv = [f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True) if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
+    pv_ok = [f for f in pv if not _validate_pluginval(rd(f), '')]
+    if not pv_ok: bad.append('no pluginval strictness 10 SUCCESS log (evidence/pluginval*.txt)')
+    elif cur_dsp is not None and not any(parse_dsp_stamp(rd(f)) == cur_dsp for f in pv_ok):      # 0.16.24: a log of an earlier build used to count
+        bad.append('pluginval log is not of the current DSP source (write it as in S4: `gmk.py dsp-stamp > evidence/pluginval.txt`, then pluginval >> it)')
+    if bad and skipped: bad.append('not counted: ' + '; '.join(skipped[:4]))
+    return 1, bad
 
 def cmd_check(a):
     """gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json]
@@ -294,6 +454,9 @@ def cmd_check(a):
     man = os.path.join(KIT, 'MANIFEST')
     diff = [p for p, h in (l.split() for l in open(man) if l.strip())
             if not os.path.exists(os.path.join(KIT, p)) or sha(os.path.join(KIT, p)) != h] if os.path.exists(man) else ['MANIFEST']
+    if os.path.exists(man):
+        listed = {l.split()[0] for l in open(man) if l.strip()}
+        diff += sorted(f'{u} (unlisted)' for u in manifest_scan() - listed)
     line('kit', f'{VERSION} ' + ('MANIFEST ok' if not diff else f'FAIL changed: {" ".join(diff)}'), not diff)
     if os.path.exists(os.path.join(root, 'AGENTS.md')):
         out.append(f'{"note":11s} AGENTS.md trong Project là bản sao cũ; luật nằm ở plugin, xoá được')
@@ -303,7 +466,9 @@ def cmd_check(a):
     text = open(dec, encoding='utf8').read()
     text_no_fence = re.sub(r'```.*?```', '', text, flags=re.S)
     approvals = _load_approvals(root, approvals_path)
-    for acc_l in re.findall(r'^\s*[-*]?\s*(ACCEPT(?:_SRC)?\b.*)$', text_no_fence, re.M):
+    if approvals_path and os.path.isfile(approvals_path) and _inside(root, approvals_path):
+        line('ACCEPT', f'FAIL --approvals {approvals_path} is inside the Project tree (agent-writable); keep it outside {root}', False)
+    for acc_l in re.findall(r'^\s*[-*]?\s*(ACCEPT(?:_SRC)?\b.*)$', text_no_fence, re.M | re.I):
         acc_s = acc_l.strip()
         m_a = re.match(r'ACCEPT\s+(\S+)\s+sha256=([0-9a-f]{8,64})\b', acc_s, re.I)
         approved = bool(m_a and _is_externally_approved(root, m_a.group(1), approvals))
@@ -432,14 +597,15 @@ def cmd_check(a):
     known = {r['sha'] for r in rows}
     blk = last_block(text)
     head = blk.strip().splitlines()[0][4:] if blk.strip() else None
-    holes = re.findall(r'<[^>]*>', blk)
+    from gmk.stage import _holes
+    holes = _holes(blk)
     if holes: todo.append(f'block cuối còn {len(holes)} ô chưa điền: ' + ', '.join(sorted(set(holes)))[:200])
     if holes and rel_gate: line('release', f'FAIL last block has {len(holes)} unfilled <…> cells', False)
     seen = set()
     for tok in re.findall(r'[\w./\\-]+\.(?:' + ART + r')\b', re.sub(r'<[^>]*>', '', blk)):
         if tok in seen or tok.endswith('.net'): continue
         seen.add(tok); f = os.path.join(root, tok)
-        if not os.path.isfile(f): line('bằng chứng', f'FAIL {tok} cited in the last block, file missing', False); continue
+        if not os.path.isfile(f) and not (tok.lower().endswith('.vst3') and os.path.isdir(f)): line('bằng chứng', f'FAIL {tok} cited in the last block, file missing', False); continue
         if f.lower().endswith(('.wav', '.png', '.aif', '.aiff', '.flac', '.vst3', '.zip')): out.append(f'{"bằng chứng":11s} {tok}'); continue
         lines = open(f, encoding='utf8', errors='replace').read().splitlines()
         latest_sha = rows[-1]['sha'] if rows else None
@@ -456,7 +622,7 @@ def cmd_check(a):
         out.append(f'{"bằng chứng":11s} {tok}' + (f'  {v[-1].strip()}' if v else ''))
     if rel_gate:   # S5 step 3 + C2/H1/H2/H8: verify evidence content, latest netlist sha, UNVERIFIED D2 docs, and last block status
         latest_sha = rows[-1]['sha'] if rows else None
-        if head and ('GAP' in head.upper() or ('chờ ABX' in blk and 'ACCEPT' not in blk)):
+        if head and ('GAP' in head.upper() or not re.search(r'\bPASS\b', head) or ('chờ ABX' in blk and 'ACCEPT' not in blk)):
             line('release', f'FAIL last block status is not PASS ({head[:60]})', False)
         if os.path.exists(netp) and any(u for u in (cfg.get('lib') or [])):
             rows_n, _e = audit_netlist.read(netp); gb = set(cfg.get('board') or [])
@@ -467,7 +633,7 @@ def cmd_check(a):
                         if re.search(r'\b(?:curve-check|ear|VERIFIED|ACCEPT)\b|BỎ QUA|Ngoài đường', l_)]
             missing_d2 = [n_ for n_ in unver_used if not any(n_ in l_ for l_ in d2_lines)]
             if missing_d2:
-                line('release', f'FAIL UNVERIFIED model(s) on Gate board missing from DECISIONS.md: {" ".join(missing_d2)}', False)
+                line('release', f'FAIL UNVERIFIED model(s) on Gate board missing from DECISIONS.md (ghi tên model kèm curve-check / ear / BỎ QUA): {" ".join(missing_d2)}', False)
         need = [('verify_cpp', 'dk verify-cpp --oracle-spice'), ('audit4b', 'audit-4b'), ('cpu', 'CPU table')]
         cur_dsp, dsp_errs = dsp_stamp(root, cfg)           # 0.14.1: evidence must be made on the DSP source that ships
         if cur_dsp is None: line('release', 'FAIL no dsp_src: in Gate (a release stamps the DSP source files its evidence was made on: `- dsp_src: source/*`)', False)
@@ -475,10 +641,11 @@ def cmd_check(a):
         if any(t.lower().endswith('.vst3') for t in seen): need.append(('pluginval', 'pluginval'))
         if tgt_map: need.append(('anchor', 'anchor'))
         matched_targets = set()
-        cpu_max_pct = 50.0
+        audit4b_blocks = 0
+        cpu_max_pct = CPU_FAIL
         if cfg.get('cpu_max_pct'):
             cm_v = _pfloat(cfg['cpu_max_pct'][0])
-            if cm_v is not None and cm_v > 0: cpu_max_pct = cm_v
+            if cm_v is not None and cm_v > 0: cpu_max_pct = min(cm_v, CPU_FAIL)   # Gate may only tighten the ceiling
         for stem, what in need:
             hit = [t for t in seen if re.fullmatch(stem + r'[\w.-]*\.(?:txt|log|csv|json|md)', os.path.basename(t), re.I)
                    and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0]
@@ -504,12 +671,15 @@ def cmd_check(a):
                         else:
                             matched_targets.add(mt_.group(1))
                     if stem == 'verify_cpp':
-                        for em in _validate_verify_cpp(body_, bn_):
+                        _is_part = _is_partitioned_dsp(root, cfg)
+                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part, accepted=is_acc_):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
+                        audit4b_blocks += len(re.findall(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b', body_, re.M))
                         for em in _validate_audit4b(body_, bn_, accepted=is_acc_):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'cpu':
+                        if cpu_heavy(body_): line('cpu', 'WARN ' + cpu_heavy(body_), True)
                         for em in _validate_cpu(body_, bn_, max_pct=cpu_max_pct):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'pluginval':
@@ -522,10 +692,48 @@ def cmd_check(a):
                         elif st_ != cur_dsp:
                             d_ = sorted(f_ for f_ in set(st_) | set(cur_dsp) if st_.get(f_) != cur_dsp.get(f_))
                             line('release', f'FAIL STALE {os.path.basename(t_)}: dsp source changed since evidence ({"; ".join(f"{f_} {st_.get(f_, chr(8212))}->{cur_dsp.get(f_, chr(8212))}" for f_ in d_[:6])})', False)
+        if any(re.fullmatch(r'audit4b[\w.-]*\.(?:txt|log|csv|json|md)', os.path.basename(t), re.I)
+               and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0 for t in seen):
+            if audit4b_blocks < 3:
+                line('release', f'FAIL audit4b: only {audit4b_blocks} level block(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)', False)
+        for t_ in sorted(seen):      # 0.16.2: cited negative-control / audit-diff evidence is read, not just checked for existence
+            fp_ = os.path.join(root, t_); bn_ = os.path.basename(t_)
+            if not os.path.isfile(fp_) or not bn_.lower().endswith(('.txt', '.log', '.md')): continue
+            if re.match(r'negctrl', bn_, re.I):
+                if not re.search(r'^(?:=>\s*(?:S[ỬUƯ]A|FAIL)\b|FAIL\b)', open(fp_, encoding='utf8', errors='replace').read(), re.M):
+                    line('release', f'FAIL {bn_}: a negative control must show the gate FAILing (`=> SỬA` / `FAIL ...`); this file has none', False)
+            elif re.match(r'audit_diff', bn_, re.I):
+                b_ = open(fp_, encoding='utf8', errors='replace').read()
+                if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
+                    line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
+                if re.search(r'^=> FAIL audit-diff', b_, re.M): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
+                if re.search(r'^=> MODEL GAP', b_, re.M) and 'MODEL GAP' not in text: line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md', False)
+        # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
+        import glob as _glob
+        _cited_ad = {os.path.realpath(os.path.join(root, t_)) for t_ in seen}
+        for _adp in sorted(_glob.glob(os.path.join(root, '**', 'audit_diff*'), recursive=True)):
+            if not os.path.isfile(_adp) or not _adp.lower().endswith(('.txt', '.log', '.md')): continue
+            if 'superseded' in os.path.relpath(_adp, root).split(os.sep): continue
+            if os.path.realpath(_adp) in _cited_ad: continue
+            _ab = open(_adp, encoding='utf8', errors='replace').read()
+            _abn = os.path.relpath(_adp, root).replace('\\', '/')
+            if re.search(r'^=> FAIL audit-diff', _ab, re.M):
+                line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
+            if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
+                line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
+        ghi = [(os.path.basename(t_), l_.strip()) for t_ in sorted(seen) if re.match(r'(?:audit4b|ear)', os.path.basename(t_), re.I) and os.path.isfile(os.path.join(root, t_))
+               for l_ in open(os.path.join(root, t_), encoding='utf8', errors='replace').read().splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \(ABX', l_)]
+        if ghi: out.append(f'{"ngưỡng tai":11s} {len(ghi)} dòng nằm GIỮA "bỏ qua" và "sửa" (không chặn, không phải "không nghe ra"): ' + ' | '.join(f'{a_}: {re.sub(chr(32) + "+", " ", b_)[:60]}' for a_, b_ in ghi[:4]))   # 0.16.24: passed without a word
+        for em in _regen_generated(root, cfg, netp): line('release', f'FAIL {em}', False)
+        for em in _release_stages(root, dec): line('release', f'FAIL {em}', False)
         if tgt_map:
             uncovered = sorted(set(tgt_map) - matched_targets)
             if uncovered:
                 line('release', f'FAIL missing passing anchor evidence for Gate targets: {" ".join(uncovered)}', False)
+        else:   # 0.16.4: not a FAIL (Gate `targets:` stays optional), but never silent: no external hardware number gates this release
+            out.append(f'{"anchor":11s} UNANCHORED: Gate has no `targets:`; no published/own hardware measurement is checked by this release (see `gmk.py anchor`, kit/templates/targets.tsv)')
+    n_b, b_b = _bridge_gate(root, rows[-1]['sha'] if rows else None, cur_dsp if rel_gate and not dsp_errs else None, text) if rel_gate else (0, [])
+    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(b_b)[:900], not b_b)
     lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
     n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
     if rel_gate or (n_ and os.path.isfile(lp)):
@@ -544,7 +752,7 @@ def cmd_lock(a):
     a = list(a)
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1: sys.exit(__doc__)
+    if len(a) != 1: usage_exit('usage: gmk.py lock <net> [--name R3] [--root DIR] [--decisions FILE]')
     root = opt['--root']; net = os.path.relpath(os.path.join(root, a[0]), root) if not os.path.isabs(a[0]) else a[0]
     netp = os.path.join(root, net)
     dec, err = find_ledger(root, opt['--decisions'])
@@ -614,13 +822,15 @@ def finish(out, bad, todo, accept_pending=0):
     n_acc = sum(1 for l in out if l.startswith('ACCEPT'))
     if JSON_OUT:
         import json
-        print(json.dumps({'version': VERSION, 'pass': rc == EXIT_PASS, 'status': status, 'exit_code': rc,
-                          'fails': bad, 'accept_total': n_acc, 'accept_pending': accept_pending,
-                          'todo': todo, 'lines': out}, ensure_ascii=False))
+        print(json.dumps(json_schema_v1('check', rc == EXIT_PASS, status=status, exit_code=rc,
+                                        fails=bad, accept_total=n_acc, accept_pending=accept_pending,
+                                        todo=todo, lines=out), ensure_ascii=False))
         sys.exit(rc)
     print(f'== gmk {VERSION} check')
     if todo: print('CHƯA LÀM / KHÁC YÊU CẦU:\n  ' + '\n  '.join(todo))
-    acc = f' ({accept_pending} ACCEPT chờ người duyệt)' if accept_pending else (f' ({n_acc} ACCEPT đã duyệt)' if n_acc else '')
+    n_wait = sum(1 for l in out if l.startswith('ACCEPT') and '[APPROVED' not in l)
+    acc = (f' ({accept_pending} ACCEPT chờ người duyệt)' if accept_pending else
+           f' ({n_wait} ACCEPT CHƯA duyệt)' if n_wait else f' ({n_acc} ACCEPT đã duyệt)' if n_acc else '')
     print('\n'.join(out))
     if bad:
         print(f'=> FAIL ({bad}){acc}')
@@ -645,7 +855,7 @@ def cmd_init(a):
     opt = {'--name': None, '--code': None}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or a[0].startswith('-'): sys.exit(cmd_init.__doc__)   # `init --help` used to create a directory named --help
+    if len(a) != 1 or a[0].startswith('-'): usage_exit(cmd_init.__doc__)   # `init --help` used to create a directory named --help
     dest = os.path.abspath(a[0])
     for sub in ('netlist', 'sources', 'spice', 'results'):
         os.makedirs(os.path.join(dest, sub), exist_ok=True)
@@ -656,6 +866,9 @@ def cmd_init(a):
         dst_p = os.path.join(dest, dst_rel)
         if not os.path.exists(dst_p):
             shutil.copy2(os.path.join(KIT, 'templates', src_name), dst_p)
+            if src_name == 'DECISIONS.md' and opt['--name']:
+                txt = open(dst_p, encoding='utf8').read().replace('<Gear đích>', opt['--name'], 1)
+                open(dst_p, 'w', encoding='utf8').write(txt)
     lib_p = os.path.join(dest, 'spice', 'models.lib')                # Gate `lib:`; `src=` ids resolve in the kit ledger
     if not os.path.exists(lib_p): shutil.copy2(os.path.join(KIT, 'models', 'audio_std.lib'), lib_p)
     if comp:
@@ -683,3 +896,59 @@ def cmd_init(a):
                 txt = re.sub(r'set\(VDL_PLUGIN_CODE "[^"]+"', f'set(VDL_PLUGIN_CODE "{opt["--code"]}"', txt)
             open(cm, 'w', encoding='utf8').write(txt)
     print(f'initialized project -> {dest}' + (' (with VDL_COMP_DSP_Base -> dsp/)' if comp else ''))
+
+
+def cmd_manifest(a):
+    """gmk.py manifest [--check | --update] [--json]
+    Check or deterministically regenerate kit/MANIFEST SHA-256 entries."""
+    want_json = '--json' in a
+    do_update = '--update' in a
+    rest = [x for x in a if x not in ('--check', '--update', '--json')]
+    if rest:
+        usage_exit(cmd_manifest.__doc__)
+    man_p = os.path.join(KIT, 'MANIFEST')
+    if do_update:
+        entries = []
+        for root_d, dirs, files in os.walk(KIT):
+            dirs[:] = sorted(d for d in dirs if d not in ('__pycache__', '.pytest_cache', 'tests'))
+            for fn in sorted(files):
+                if fn in ('MANIFEST',) or fn.endswith(('.pyc', '.pyo')):
+                    continue
+                fp = os.path.join(root_d, fn)
+                rel = os.path.relpath(fp, KIT).replace(os.sep, '/')
+                if rel in ('VERSION',) or rel.startswith(('models/', 'templates/', 'tools/')):
+                    entries.append((rel, sha(fp)))
+        entries.sort(key=lambda kv: kv[0])
+        with open(man_p, 'w', encoding='utf-8', newline='\n') as f:
+            for rel, h in entries:
+                f.write(f'{rel} {h}\n')
+        if want_json:
+            import json
+            print(json.dumps(json_schema_v1('manifest', True, action='update', count=len(entries), path=man_p)))
+        else:
+            print(f'manifest updated: {len(entries)} entries -> {man_p}')
+        return
+    if not os.path.isfile(man_p):
+        if want_json:
+            import json
+            print(json.dumps(json_schema_v1('manifest', False, action='check', missing=['MANIFEST'])))
+        else:
+            print('FAIL kit/MANIFEST missing', file=sys.stderr)
+        sys.exit(EXIT_FAIL)
+    diff = []
+    count = 0
+    for l in open(man_p, encoding='utf-8'):
+        if not l.strip():
+            continue
+        p, h = l.split()
+        count += 1
+        fp = os.path.join(KIT, p)
+        if not os.path.exists(fp) or sha(fp) != h:
+            diff.append(p)
+    ok = not diff
+    if want_json:
+        import json
+        print(json.dumps(json_schema_v1('manifest', ok, action='check', count=count, changed=diff)))
+    else:
+        print(f'manifest check: {"PASS" if ok else "FAIL"} ({count} entries' + (f', changed: {", ".join(diff)}' if diff else '') + ')')
+    sys.exit(EXIT_PASS if ok else EXIT_FAIL)

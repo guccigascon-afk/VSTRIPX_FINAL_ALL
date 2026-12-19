@@ -1,181 +1,154 @@
-# STATE — Gear Mod Kit 0.16.1 (Pro Audio Commercial Release; tin file này hơn chat)
-Phiên bản hiện hành: `0.16.1` (đồng bộ `kit/VERSION`, `README.md`, `SKILL.md`, `kit/AGENTS.md`, `.claude-plugin/plugin.json`).
-- 0.16.1: Shared silicon library & curve fixes surfaced during V-STRIP X r5 audit (`audio_std.lib`: added Nexperia `BC850C`/`BC550C` verified vs Philips datasheet `1.73% Ic`/`4.46% hFE`, replaced crude `2N6488` placeholder with ON Semi `2N6487/D` Fig.7/8/10 fit, keeping `UNVERIFIED` and declaring `> max 10%` on 12 vector-extracted PDF points — `Ic median 20.24%` due to Fig.10 `Vbe` sensitivity, `hFE median 3.96%`; added `kit/models/curves/{BC550C,2N6488}_vbe_hfe.csv`, `ds_nexperia_bc850c` + `ds_philips_bc550` in kit `manifest.tsv`, and `kit/tests/test_bjt_models.py`). Gear-specific notes kept in Project ledgers rather than bloating the general kit.
-- 0.16.0: Unforgeable numeric gate re-validation (`verify_cpp`, `audit4b`, `curve-check`, `cpu`, `pluginval`), D2 `UNVERIFIED` fix & hardened `ACCEPT` governance (`rc=2` / `--allow-accept` / `APPROVALS.tsv`), centralized `core.run_cmd` timeouts (`--timeout` / `GMK_TIMEOUT`, `rc=3`), `ear.py --band` audible consistency, Pro Audio RT-safe `gmk_dk_runtime.h` (headers outside namespace, `hasAvx2` in `prepare()`, zero-alloc `resetStatesToDC()` / SMW `setPots()`, linear-core skip, Active-Set Schur-Complement Newton at `0.05 Vt`, `GMK_DEV_MASK`, opt-in `gainAt()`), `make_slim.py` broken-link checker + `make_full.py`, `--json` CLI contract.
-Bản cũ (170 dòng, nguyên văn): `docs/archive/STATE_2026-12-07_0945.md`. Chỉ để tra bằng chứng, không làm căn cứ.
-Quy ước (Thang 20:21, 20:23): {U} = lời Thang, luôn thắng. {A} = agent viết, chỉ là bằng chứng/đề xuất.
-Mọi số ở mục 3 do phiên 07/12 ~10:00 tự chạy lại; số chưa chạy lại ghi "(báo cáo cũ)".
+# STATE — Gear Mod Kit 0.16.31 (18/12/2026) — file kế hoạch DUY NHẤT; tin file này hơn chat
+Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: **kit chạy được, CHƯA hết cỡ ở cả tiếng lẫn CPU.** Plan dưới đã được kiểm bằng số; làm khi Thang giao.
 
-## 1. Kit là gì, cho ai
-- **Chủ kit:** Thang, V Doan Audio (một người, tự làm R&D, code, phát hành). {U}
-- **Người dùng kit:** nhóm white-box (dev plugin V Doan) làm cùng agent AI theo vai HW / DSP / Gate. {U, AUDIT_BRIEF §1}
-- **Phục vụ ai cuối cùng:** người mê analog chưa có dream gear → bản DSP nghe giống gear đích nhất. (`kit/AGENTS.md` Mục tiêu)
-- **Core:** netlist → ngspice + nodal DK (Oracle, offline) → C++/JUCE VST3 (sản phẩm theo khối).
-  Mỗi bước có gate máy: `gmk.py check / lock / audit-diff / audit-4b / dk verify-cpp / sources / selftest`.
-- **Ưu tiên:** nghe được → CPU → khớp số. Ngưỡng = tai người (`gmk.py ear`).
-- **Gear sau** thường là mạch DIY trên forum/group. Bench có thể do designer đăng (JPK, TS500) hoặc người khác (DIYRE).
-  → kit bắt tìm đủ loại nguồn trước khi kết luận "không có" (`gmk sources plan|log|audit`). {U 19:43}
-- **Phân phối:** kit xong → `make_slim.py` dịch 1:1 full → slim `.zip` → Thang upload thành plugin Claude. {U 20:13}
+## 0. BÀN GIAO (18/12, 00:40) — agent mới đọc mục này trước
+**Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **2c:** xong cho preamp 7T (0.16.28), JFET DI/opto qua bảng khối chưa làm. **Việc 3:** chạy một phần bằng AB528 (§8), chưa đóng. Kit chưa phát hành được, chưa tăng phiên bản.
+**BƯỚC 0 — ĐÃ HOÀN TẤT AUDIT ĐỘC LẬP (18/12, commit gốc `d049138`, CI 10/10 xanh).** Đã điền đủ 39/39 dòng `AUDIT_LEDGER.tsv`: **30 ĐÚNG, 1 SAI** (A33 nhầm post ID `post-13591199` → đã sửa thành `post-13524047`), **2 ĐÚNG MỘT PHẦN** (A21 nguồn thứ cấp không ghi ≤ 50 Hz; A30 chỉ đo răng cưa tĩnh), **6 KHÔNG KIỂM ĐƯỢC** (A10 thiếu `torch`, A11 script không lưu, A14 PDF Woods ngoài repo, A17 raw log CI 403 nhưng Step 5–8 xanh, A19/A24 GroupDIY 403 Cloudflare — không cái nào cản bước tiếp). **Lỗi mới phát hiện trên Linux:** `Probe` (`VDL_COMP_DSP_Base_1_0_4`) dùng `g++` phát ra 10 symbol `STB_GNU_UNIQUE` (`u`), khiến `os-pick` nạp 2 vị trí núm (`P1=1` rồi `P1=0.5`) trong cùng tiến trình bị dính `cfg_MAIN`/`kDefault` của lần nạp đầu (+36,8 dB @ 12 800 Hz giả trên JFET DI).
+**Kết luận 5 câu a–e (đã duyệt làm tiếp):**
+   a. **KHÔNG đủ chặt ở trầm** (A15, A21, A22): ở cơ bản < 100 Hz bổ sung trần tuyệt đối **−60 dB (0,1 %)** cho mỗi hài sai số.
+   b. **KHÔNG** (A06): đạt same-rate 96 kHz không đảm bảo đạt Oracle 16x (JFET DI `blk(2x)` +6 dBu: same-rate −26,0 dB nhưng so Oracle 16x là **+18,4 dB** FAIL; ở −0,8 dBu đạt −13,8 dB).
+   c. **Đánh giá lại sau 0.e**: MP573 không hưởng từ 2c; JFET DI chỉ cần 2x ở 0 dBFS nên đo lại CPU thực tế sau 0.e rồi mới quyết độ ưu tiên 2c.
+   d. **Cả hai cùng kéo**, nhưng bước 0.e hạ OS mọi gear (8x/4x → 2x) rẻ hơn đổi solver và sửa ngay bug `Probe` Linux là cấp bách nhất.
+   e. **CÓ, quá chặt ở mức vào** (A26–A29): chốt V/FS trước khi chọn OS, `os-pick` neo mức theo dBFS (`0 dBFS` đỉnh cho chọn OS ở cả hai vị trí núm trên nhạc; giữ `+6 dBFS` cho `auto-linearize` và ổn định; giữ NMR ≤ 0 dB; tách lệch tuyến tính/pha với lưu ý L/R & dry/wet 35 µs theo A38).
+**18/12 (0.16.28):** 2c cho preamp 7T XONG: `dk emit|bridge --table auto` (cổng NMR lúc emit), `os-pick` 2x: CPU 94,3 % -> 1,79 %, NMR -33,8 giữ nguyên; bảng cũ `tab.py` trượt ở +6 dBFS (thiếu train trầm), bản đúng ở `evidence/preamp7t_20261218/`. Chưa làm: JFET DI/opto đi qua `--table` (cần bảng theo khối `blk.cpp` / omega), pluginval + selftest đầy đủ (CI).
+**Làm tiếp (cập nhật 18/12 sau PR #3–#6, khớp code):** 0a/0b (Probe STB_GNU_UNIQUE, os-pick 0.a/0.e, bass 41 Hz vào MUSIC) ĐÃ XONG ở 0.16.28–0.16.29, đừng làm lại. 2c preamp 7T ĐÃ XONG. Việc 3 đã chạy một phần bằng AB528 (§8), CHƯA đóng. Còn mở, thứ tự và lý do nằm ở `docs/HANDOFF.md` §0 "KIỂM LẠI CHAT 18/12" (đọc trước khi làm tiếp). Gợi ý chưa giao: tách dữ liệu từng gear khỏi kit lõi. AB528 chạy lại, GroupDIY, MP573 CPU: ĐÃ HOÃN theo ý Thang 18/12. HOÃN có chủ ý: JFET DI/opto qua bảng khối (CPU đã nhỏ 8,3 %/2,6 %). Selftest đầy đủ: CI là trọng tài, chỉ chạy tay khi phát hành.
+**Chạy lại bản thử:** trong thư mục nháp, lệnh ghi ở đầu từng khối của `evidence/table_engine_20261217/results_blocks.txt`; `opto.py` cần `dk emit` mạch opto vào `./opto` trước; `nn2.py` cần `torch` bản CPU. Script của phép thử "mạng + Newton" và "độ nhạy điểm đầu" không lưu (hướng đã loại, số có ở khối (c)).
+**Gọn mạch (A23):** bỏ tụ nhỏ khỏi netlist cho 0 % CPU. Giá nằm ở số cổng phi tuyến, oversampling và solver. Netlist golden giữ đủ để truy BOM; rút gọn là việc của vai DSP ở S4, có số.
+**CI** commit `6360c99`: xanh cả hai lượt (gồm bản sửa cuối của `sources.py`).
+**Đừng tin quá:** SOS chỉ "phù hợp" (V5); ns đo trên VM nhiễu 1,4–1,8 lần, phải chạy xen kẽ nhiều lượt; opto chưa đo độ phẳng kiểu xen kẽ.
+**Woods 2019 đã đọc từ PDF gốc** (`mp573_gate/reports/woods2019_vtb1148_20261217.txt`): số cũ đúng (0,08–0,09 % ở 20 Hz +4 dBu), nhưng méo trễ từ TĂNG khi mức GIẢM (0,7 % ở −36 dBu), model lõi của kit làm ngược lại. NMR ≤ −18 dB nên chưa sửa; đây là gap đã biết. Cảnh báo: nghe mù với biến áp khác (LL1582, 0,2–0,4 %) người nghe CÓ phân biệt được ở bass, nên đừng coi NMR là chắc tuyệt đối ở trầm.
 
-## 2. Mục tiêu và định nghĩa "xong" {U}
-Mục tiêu: kit hoàn chỉnh rồi mới phát hành cho nhóm white-box. Nghiệm thu bằng TS500 (`VDLTS500_0_1_6/`) đi trọn S0→S5,
-phương án B (DK toàn mạch = Oracle offline; sản phẩm DSP theo khối; `audit-4b` bắt khớp). Nửa vời thì không phát hành.
+## 1. Đích (lời Thang 17/12)
+Một kit, nhiều gear, không có máy thật. Sản phẩm ngang các hãng đầu ngành ở hai mặt:
+1. **Tiếng:** giống hardware tới mức có bắt agent làm gì thêm cũng không giống hơn được nữa. Không có bench thì tìm bench trên mạng, bench của máy lân cận, hoặc suy luận có căn cứ. Cấm bỏ cuộc. Tự động hoá để agent và nhân viên ít việc nhất.
+2. **CPU:** thấp nhất có thể, phẳng, không nhảy theo tiếng; giảm thêm một nấc là tai nghe ra.
 
-**Kit 1.0 xong khi MỌI dòng X1–X10 có lệnh + số chạy trên cây HIỆN TẠI** (nguồn: HANDOFF §1b + §2 D1–D4, AGENTS "Sản phẩm xong khi", Thang A2):
-| # | Điều kiện | Lệnh kiểm |
+## 2. "Hết cỡ" đo bằng gì (máy chấm, không chấm bằng lời)
+**Tiếng.** Không có máy thật và **không bao giờ lấy số đo máy thật làm điều kiện phát hành** (Thang 08/12, 14/12). Mỗi khối trong Bản đồ linh hồn lấy dữ liệu từ bậc cao nhất có trên mạng: bench đúng máy → cùng model → clone → máy lân cận chung khối → capture công khai → datasheet + vật lý mạch → spec hãng. Không có bậc trên thì dùng bậc dưới và đi tiếp, ghi rõ đang đứng ở bậc nào.
+Dừng tìm khi mọi dòng `sources plan` đã đóng (đã mở, không có, hoặc bị chặn cả ở browser) và hai vòng truy vấn liên tiếp không ra đầu mối mới.
+
+**CPU.** Đạt khi: (1) chậm nhất / nhanh nhất ≤ 1,10 từ im lặng tới clip và 15 kHz; (2) NMR ≤ 0 dB ở mọi mức và mọi vị trí núm; (3) hạ riêng từng núm chi phí xuống một nấc (oversampling, số trục, độ mịn bảng, số linh kiện phi tuyến) thì nấc đó FAIL. (3) là bằng chứng "không giảm thêm được".
+
+## 3. Hiện trạng (kiểm 17/12, có lệnh)
+| # | Sự thật | Bằng chứng |
 |---|---|---|
-| X1 | selftest toàn kit rc=0, 0 FAIL | `python3 -I kit/tools/gmk.py selftest` |
-| X2 | D1: TS500 gate PASS, 0 SHADOW | `gmk.py check --root VDLTS500_0_1_6` |
-| X3 | D2: mỗi model nghe ra: `curve-check` ≤ 10 %, hoặc UNVERIFIED + `ear` chứng minh dưới ngưỡng | `curve-check` / `ear` từng model, ghi DECISIONS |
-| X4 | D3: `audit-4b` sản phẩm ≥ 3 mức KHÔNG còn SỬA + 1 negative control FAIL; bảng CPU ns/spl, Newton TB/max, % @48/96/192k | `audit-4b --dsp`, profile |
-| X5 | `check --release` PASS **và** gate chặn được bằng chứng có verdict SỬA | `check --release` + test FAIL-cũ/PASS-mới |
-| X6 | Build VST3 + `pluginval` strictness 10 trên source cuối, log trong `evidence/` | cmake + pluginval |
-| X7 | slim zip dựng lại từ cây cuối: selftest slim = full; `claude plugin validate` | `make_slim.py` |
-| X8 | D4: phiên độc lập chỉ đọc slim zip + DECISIONS, chạy lại X2–X4, báo PASS | subagent/phiên mới |
-| X9 | `docs/HANDOFF.md` §1b khớp thực tế, mọi dòng [x] có lệnh + số | đọc + đối chiếu |
-| X10 | U1: Thang nghe thử. Quyết định phát hành của Thang, không chặn việc nào của agent | Thang báo |
+| S1 | PASS chứng minh khớp netlist, không chứng minh khớp máy thật; đây là giới hạn phải nói rõ, không phải lỗi gate | `kit/tools/gmk/gate.py:727` |
+| S2 | Một lớp nguồn chỉ cần mở MỘT trang là qua. TS500 PASS trong khi `sources plan` còn 24/33 dòng TODO | `sources.py` `_sources_audit`; `gmk.py sources plan --root VDLTS500_0_1_6` |
+| S3 | Số hoá đồ thị không cần tool mới: skill `pdf-reading` xuất trang PDF thành ảnh, agent đọc ảnh, ghi CSV, rồi `fit_curve.py` / `ear` có sẵn | `S0_init.md`, `S1` hiện không nhắc tới các skill này |
+| S5 | Số hài máy thật CÓ trong kho nhưng không nằm trong `targets.tsv`: TS500 bypass H3 ≈ −60 dBc và SAT của 5 máy; MU524 capture 70 mức. TS500 neo 5 dòng đáp tuyến, MP573 neo 14 dòng DC | `VDLTS500_0_1_6/docs/TS500_HW_EVIDENCE_FORUM.md`; `donors/VDLMU524…zip` `reports/` |
+| C1 | CPU nhảy theo tiếng: lõi preamp 7 transistor 756–10 417 ns/mẫu | `evidence/table_engine_20261217/results.txt` |
+| C2 | Bản thử tra bảng: cùng mạch 118–133 ns, phẳng, dưới ngưỡng NMR, cả với tín hiệu lạ. JFET DI và 12AX7 cũng đạt | cùng file |
+| C3 | MP573 cần khoảng 5 trục nên bảng trượt. Mạng nhỏ 48+32 nút, học từ solver của kit: 447–499 ns phẳng; đạt hết 10 tín hiệu ở +4 và +18 dBu; ở +24 dBu (clip sâu) đạt 4/5 tín hiệu nhạc, "solo" vượt +4 dB, sine và tín hiệu lạ vượt tới +13 dB | `evidence/table_engine_20261217/results_net.txt` |
+| C4 | Mạng học ở một vị trí núm: đúng khi vặn P2 xuống 0,05, sai hẳn ở 0,5 và 0,9 (+18 dBu NMR +5…+34 dB), vì núm đẩy mạch vào vùng ngoài bài học | cùng file |
+| C5 | Mạng KHÔNG thay bảng ở mọi mạch: preamp 18 cổng phân kỳ, JFET DI cỡ 16 nút vượt ngưỡng ở 6 tín hiệu lúc clip. Hai mạch này dùng bảng thì đạt | cùng file |
+| C6 | Mạng chỉ phẳng chứ không nhẹ hơn ở mức thường: MP573 lúc yên Newton cũng chỉ 393–700 ns. Lợi là ca xấu nhất 2 650–2 980 → dưới 500 ns | cùng file |
+| V0 | **Việc 0 KHÔNG ĐẠT (17/12, phiên độc lập).** Số cũ tái lập đúng từng dB và độ phẳng đúng (≤ 1,10), nhưng phần "đạt" của C2, C3 sai khi có trầm mạnh. Mạng MP573, sine 30 Hz: +18 dBu NMR +21, +24 dBu PHÂN KỲ (20 Hz cũng vậy); 41–120 Hz từ +20 dBu vượt +20. Bảng JFET DI, sine 30 Hz +6 dBu: +11. Bảng preamp, bass + snare +5,2 dBu: +21. Oracle 0 fails | `evidence/table_engine_20261217/results_attack.txt`, `attack.py` |
+| V1 | Nguyên nhân ở bảng là vùng bảng thiếu trầm (mẫu chạm biên). Thêm 22/45/70 Hz vào bài học, chấm bằng tín hiệu khác: JFET DI +11 → −10; preamp +21 → −8, khung 43 ms xấu nhất còn +1 (N = 256). Với mạng thì chưa biết: chưa học lại. Trên mức học (+11/+12 dBu) bảng cũ vượt +1…+40 | chạy nháp, chưa vào repo |
+| V2 | **Tách khối là lối ra.** JFET và BJT của JFET DI ghép nhau ≤ 0,0013 → mỗi linh kiện một bảng 2 chiều, quét 1 vòng. Chấm 13 tín hiệu ở 5 vị trí P1 × 2 mức (−6, +6) và 6 vị trí khác × 5 mức (−20…+6): NMR ≤ −4, khung 43 ms ≤ −2 (biên mỏng, ở sine 30 Hz +3 dBu), 109–119 ns. Lưới 128 trượt +7. Preamp cần N = 512. CHƯA kiểm: núm đang xoay, sample rate khác 96k, stereo | `results_blocks.txt`, `blktab.py`, `blk.cpp` |
+| V3 | Opto có trí nhớ: rút gọn còn 1 biến, nghiệm là hàm omega Wright, thời gian không đổi: null ≤ −146 dB khi nén 17,6 dB, khoảng 140 ns (Newton 121–598) | `opto.py`, `opto.cpp` |
+| V4 | MP573: hai lõi biến áp có K ≈ 0 → tính bằng công thức, mạng chỉ học 3 transistor (đúng 5 chiều). P2 = 0,12: đạt ở +4/+18 dBu cả trầm, trượt ở +24 (30 Hz +19). Có núm P2: nhạc trượt tới +10 ở +18. Đã thử 5 lượt học, có đối chứng đổi một thứ mỗi lần: mạng 64+48 vẫn +20 (cùng thời gian học, ít vòng lặp hơn); bỏ trọng số hạ tín hiệu to thì PHÂN KỲ lại ở 30 Hz. Mạng + 1–3 bước Newton không hãm: phân kỳ, cần điểm đầu đúng < 1 mV. → 2a KHÔNG ĐẠT, MP573 giữ Newton; mạng có thể phân kỳ tuỳ lượt học nên không đưa vào sản phẩm | `nn2.py`, `net2.cpp`, `results_blocks.txt` |
+| V5 | MP573 so bench Sound on Sound: **phù hợp, KHÔNG phải bằng chứng khớp.** Bài báo không ghi tiêu chí THD, nấc gain, trim (DECISIONS 14/12 đã từ chối dùng làm neo vì lẽ đó). Với X tự chọn thì cặp 20/50 Hz khớp trong khoảng 2 dB (trim giữa X = 0,4 %, trim nhỏ nhất X = 0,2 %); +20 dBu ở 1 kHz chỉ khớp khi trim giữa, trim nhỏ nhất thì model còn 0,00 %. Máy được đo (2012) dùng BC184C, netlist là Rev 2.3 dùng BC550C | `mp573_gate/reports/bench_SOS_vs_model_20261217.txt` |
+| T1 | Tìm theo tên LINH KIỆN ra số méo thật, tìm theo tên máy thì không. "Carnhill VTB1148 THD" ra ngay luận văn Woods (THD+N theo tần số và mức) [T, trang chặn bot] và blog ruffrecords [M]. **Sửa 17/12 tối:** số 0,03 % / 0,16 % của ruffrecords là **VTB2291**, không phải VTB1148, không dùng làm đích cho MP573. Kho MP573 đã trích Woods từ 10/12 nhưng chỉ lấy DCR và đáp tuyến, bỏ phần méo | `mp573_gate/sources/manifest.tsv` S015 |
 
-KHÔNG phải "xong": chat đóng; selftest xanh một mình; `check --release` PASS một mình; số cũ chưa chạy lại; agent tự nói.
-Sau khi xong: đóng băng. Chỉ mở lại khi có lỗi đo được, lỗi kỹ thuật, hoặc hành vi nghe cụ thể.
-
-## 3. Trạng thái thật (đo 07/12 ~10:00, sandbox Linux, ngspice-42, trên bản chép từ máy Thang lúc 09:45)
-| # | Kết quả | Bằng chứng |
+## 4. Các hãng làm gì (17/12)
+Mức nguồn: [M] đã mở trang, [T] chỉ đọc trích đoạn từ máy tìm kiếm vì trang chặn tool; agent mới mở lại bằng browser trước khi dựa vào.
+| Hãng | Cách làm | Dùng cho kit |
 |---|---|---|
-| X1 | **ĐẠT.** `selftest PASS` rc 0, 207 dòng PASS, 0 NOT RUN, 6 m 30 s; không sót thư mục tạm trong cwd | `python3 -I kit/tools/gmk.py selftest` |
-| X2 | **ĐẠT.** `=> PASS` rc 0; check_sync 58 hằng, 0 shadow, 0 mismatch; netlist TS500 r3 sha 278d31f2 | `check --root VDLTS500_0_1_6` |
-| X3 | **CHƯA ĐẠT.** models.lib: VERIFIED 17, UNVERIFIED 27, PROXY 3 (LED, ngoài đường tín hiệu); fixture UNVERIFIED 17 (Foster HD1). Chưa có bảng chứng minh từng model nghe ra | output `check` |
-| X4 | **CHƯA ĐẠT.** audit-4b r4: −20 dBu BỎ QUA; −10 dBu SỬA (H2 −56,9 Oracle / −95,1 sản phẩm dBc); 0 dBu SỬA (H2 −53,7/−65,4; H3 −81,6/−65,5). CPU chỉ có 48 kHz: 0,0715 s/s | `tests/audit4b_TS500_mode1_r4_vfs51.txt`, `tests/cpu_TS500_0_1_6.txt` |
-| X5 | **LỖ GATE.** `check --release` → `=> PASS` rc 0, nhưng cùng output in `audit4b … => SỬA`. Gate cho phát hành khi audit-4b còn SỬA | `check --root VDLTS500_0_1_6 --release` |
-| X6 | Cũ: Linux VST3 + pluginval strictness 10 SUCCESS ngày 06/12, trước các sửa L35–L40 → phải chạy lại | `tests/PLUGINVAL_CLOUD_LINUX.txt` (báo cáo cũ) |
-| X7 | Cũ: slim 160 file ngày 07/12 sáng, trước L36–L44 → phải dựng lại | STATE cũ L22 (báo cáo cũ) |
-| X8 | Cũ: D4 subagent 07/12 trước L34 (D3 FAIL lúc đó) → phải chạy lại sau X4 | STATE cũ L30 (báo cáo cũ) |
-| X9 | **LỆCH.** HANDOFF §1b T3/T4 còn ghi "FAIL (6)" cũ; §1 ghi selftest 167 PASS cũ | đã sửa lượt này, xem mục 6 |
-| X10 | Chờ Thang, khi Thang muốn | — |
-## 3b. VÒNG 0 + L43 (đo 07/12 13:20-14:25, sandbox cloud python 3.13.18, ngspice-42; chạy trên bản stage từ máy Thang rồi ghi lại các file đã sửa)
-Vòng 0 ĐÓNG (sạch sau khi dựng lại 2 thứ mất). Mỗi dòng: lệnh + số.
-| Mục | Trạng thái | Nguyên văn / số |
-|---|---|---|
-| py_compile 15 .py | ĐÃ CHẠY, ĐẠT | `python3 -I -m py_compile` 15/15 OK |
-| selftest cây sạch trước L43 | ĐÃ CHẠY, ĐẠT | rc 0, 197 PASS, 0 NOT RUN, 5 m 52 s (sau khi dựng lại fixtures/ts500_l36, sources/ev, MANIFEST, stage VDL_SAT) |
-| check / check --release (trước L43) | ĐÃ CHẠY, PASS | `=> PASS` rc 0; release in `audit4b ... => SỬA` mà vẫn PASS = lỗ gate L45 CÒN, đã quan sát bằng output |
-| sha MANIFEST | ĐÃ SỬA | 6 file lệch thật (khôi phục ghi đè) → `version --write` (Thang duyệt 13:37); `check`: `kit 0.13.5 MANIFEST ok` |
-| fixtures/ts500_l36 (mất) | DỰNG LẠI | 3 file chép từ netlist/TS500.net, spice/models.lib, sync_map.tsv; `dk verify-cpp` null −198,28 dB, dc 9,2e-11 V PASS; selftest L36 PASS (có negative control) |
-| sources/ev/S001..S012 (mất) | DỰNG LẠI | mở lại 12 nguồn (WebFetch trả bản lưu 06/12; S004 chạy lại grep repo; S012 project_search); file KHÔNG giống byte file cũ, sha trong search_log cập nhật; `sources audit PASS: 12 row(s), 0 problem(s)`; nội dung khớp `docs/TS500_HW_EVIDENCE_FORUM.md` |
-| L43 vá | ĐÃ ÁP | dk.py (`bv > 0.0 and v[k] < 0.0`), gmk_dk_runtime.h (`vv[k] < 0.0`), deck ngspice: nguồn B `max(V(K,A),0)` thay diode D_R (RS nối tiếp). models.lib/ModelData KHÔNG đổi |
-| test L43 | ĐÃ CHẠY | `test_zener_forward_leak.py`: cây cũ FAIL (6,01e-7 A @+0,2 V), cây mới PASS; dk cũ + deck mới: test_zener_knee/test_dk_newton_zener FAIL; cây mới cả 3 PASS |
-| audit-4b sau L43 (`tests/audit4b_TS500_mode1_r5_dkfix.txt`) | ĐÃ CHẠY | −20: BỎ QUA (H2 −144,7/−86,6); −10: BỎ QUA (−132,9/−95,1); 0 dBu: SỬA chỉ H4 −71,9/−83,3 dBc (sàn −72,0; Oracle cao hơn sàn 0,1 dB, sản phẩm thấp hơn Oracle 11,4 dB). Chưa chứng minh dưới ngưỡng tai → chờ ABX Thang |
-| ứng viên models.lib+ModelData (Z2V4 BV 2,6512 NBV 8,3976) | ĐÃ CHẠY, LOẠI | 0 dBu: H3 −75,2/−66,9 SỬA + chẵn/lẻ đổi chiều (tệ hơn); không áp. DECISIONS ghi lý do |
-| selftest sau L43 | ĐÃ CHẠY, ĐẠT | rc 0, 198 PASS (thêm L43), 0 NOT RUN; MANIFEST/CHANGELOG/AGENT_ERRORS #101, #102 cập nhật |
-| check sau L43 | ĐÃ CHẠY | `kit MANIFEST ok`, `=> PASS`; bằng chứng r5 và r4 đều in `=> SỬA` |
-| bench_jpk 23/23, product_test, CPU @48/96/192k, pluginval, slim zip | CHƯA CHẠY | thuộc X4/X6/X7 (L46, L48, L49) |
-LỖI MỚI #102: `selftest` rc 0 dù 4 file test của nó MẤT trên máy: `kit/tests/test_audit_indeterminate.py` (L29), `test_opamp_slew.py` (L33), `test_reg_adj.py` (L28), `test_sources_plan.py`; khối `if os.path.isfile(...)` bỏ qua im lặng → X1 chưa thật sự phủ L28/L29/L33. Chưa sửa, chờ Thang (dựng lại 4 test, hay bỏ). ĐÃ SỬA 07/12 14:5x: thiếu file test = FAIL (`need_test` trong selftest_v120), dựng lại 4 test (reg_adj, opamp_slew, audit_indeterminate, sources_plan), mỗi test FAIL trên đột biến code, PASS trên code thật; selftest rc 0, 203 PASS, 0 NOT RUN.
-Việc cần Thang: (1) ABX H4 0 dBu (Oracle −71,9 dBc vs sản phẩm −83,3) hoặc chấp nhận; (2) 4 test mất: dựng lại hay bỏ; (3) các file đã ghi thẳng vào thư mục local.
-Phiên bản: repo 0.13.5 (`kit/VERSION`, MANIFEST ok). Plugin đang cài: gear-mod-kit **0.13.4** (cũ hơn repo, đúng: chỉ phát hành sau X1–X9), continuity 0.8.0.
-Sổ lỗi agent: `docs/AGENT_ERRORS.md` #1–#99, liên tục, không thiếu số.
+| Cytomic (The Glue, The Scream) | MNA + quasi-Newton, gộp sẵn phần tuyến tính [M, cytomic.com/faq/decisions]. Tác giả nhận Newton làm CPU tăng theo tần số và ratio, rồi chuyển sang solver CPU cố định [T, KVR p=6952988, t=235734 trang 207]. The Scream bản thường dùng bảng tính trước cho tầng vào/ra, tính lại khi đổi trị số [T, KVR t=477873 trang 95] | cùng xuất phát điểm, cùng bệnh, lối ra giống C2 |
+| Universal Audio | % DSP cố định mỗi instance, bản chi tiết nặng hơn bản cũ nhiều lần [M, help.uaudio.com 215262223]; thuật toán không công bố | đích "phẳng" |
+| Softube | chia schematic thành khối, tối ưu tay từng khối, chấm bằng nghe [M, Sound on Sound 2019] | chia khối |
+| Brainworx | chỉ oversample đoạn cần, tính cho ca xấu nhất [T, Gearspace t=1020707 trang 278] | oversample theo khối |
+| Waves | cần schematic, đo và nghe lặp nhiều vòng, rồi tối ưu code [T, Sound on Sound "How industry experts do it"] | vòng đo → sửa |
+| Neural DSP, NAM | học từ máy thật, không cần mạch [T] | capture công khai làm nguồn dữ liệu |
 
-## 3c. L36–L40 kiểm lại bằng máy (07/12 15:0x; không dựa nhãn)
-| Mục | Lệnh / số | Kết luận |
-|---|---|---|
-| L36 dc() rescue | selftest: ca dương PASS, ca âm (bỏ rescue) FAIL dcok=0 | vững |
-| L37 HD1 Foster | check_sync 58 hằng 0 shadow; bench_jpk 23/23 PASS chạy lại (g++ -O2) | chạy đúng; 9 tham số cuộn dây UNVERIFIED, fit cost 6e-30 là khớp mục tiêu, không phải bằng chứng |
-| L38 phase/null | ca L38b trong selftest PASS | vững |
-| L39 PROXY theo board | `check --release`: PROXY chỉ ở board METER (LED) | vững |
-| L40 V/FS ra 51,9 | suy từ Oracle (quyết định agent) | hằng số fit; "gain B/A −0,007 dB" là hiển nhiên, không phải bằng chứng; bằng chứng gain thật = bench_jpk vs số JPK. CẦN THANG: giữ hay đặt theo chuẩn mức |
-Chạy lại 07/12: product_test 19/19 PASS, bench_jpk 23/23 PASS (từng dòng giống file lưu), CPU 0,050 s/s @48k; verify-cpp sau L43: null −198,1 dB, dc 7,7e-11 V, oracle-ngspice gain 0,082 dB / hài 0,56 dB (ACCEPT theo bảng tai 0,1/1 dB; ngưỡng cổng kit 0,05/0,2 chặt hơn → L44 đưa về bảng tai); audit-diff TS500: 1A 0 FAIL, 1C hài ≤ 0,13 dB (`tests/audit_diff_TS500.txt`).
-Sản phẩm TS500 là DSP viết tay theo khối (`Ts500Circuit.h`), KHÔNG dùng `gmk_dk_runtime.h`: L43 không đổi gì ở sản phẩm.
+Nghiên cứu: decomposition + bảng của Holters/Zölzer và Mačák (hsu-hh.de), mạng nhỏ thay solver (DAFx20in22 #13), ADAA bằng bảng (DAFx25 #30).
 
-## 3d. Nghiên cứu nguồn ngoài / công cụ (đo 07/12 15:1x)
-- Có sẵn trong kit: `sources init|plan|log|grep|audit` (K-A.1/K-A.9) và cổng `check --release` đòi sổ đủ 8 class, evidence có sha. Đã dùng thật cho TS500: S001–S012 (JPK topic 304/134/83/94, 2 thread groupdiy NOT_FOUND, RS datasheet, patent NOT_FOUND, project_search, repo grep). Mọi dòng `tool=WebFetch`: chỉ thấy văn bản tóm tắt, KHÔNG thấy ảnh/đồ thị.
-- L50 (07/12 15:3x) ĐÃ LÀM phần ép bằng máy: `sources fetch|attach` + audit từ chối tool=WebFetch/WebSearch/manual (xem AGENT_ERRORS #105). Hệ quả đo được: `sources audit` trên TS500 hiện FAIL 10/12 dòng (S001–S003, S005–S011 là WebFetch) cho tới khi chụp lại bằng `fetch` (máy Thang, có mạng) hoặc `attach` (browser); site soundskulptor trả trang 2197 byte login-wall cho kit-fetch (đo 07/12) ⇒ cần built-in browser/Chrome + ảnh. Dòng dưới là hiện trạng TRƯỚC L50.
-- CHƯA kích hoạt (trước L50): trình duyệt tích hợp, Chrome extension, skills nghiên cứu chưa xuất hiện ở dòng nào của sổ nguồn. Kit chỉ có 1 dòng ở `kit/stages/S0_init.md` ("web chặn → … → trình duyệt", trỏ AGENTS › HW), không có bước chạy, không bắt ghi công cụ. Việc cần (chưa làm, cần Thang duyệt vì là phạm vi mới): khi WebFetch trả 403, trang cần đăng nhập hoặc số liệu nằm trong ảnh → mở bằng trình duyệt tích hợp, chụp, đọc đồ thị, ghi `tool=browser` + sha ảnh vào evidence; `sources plan` in sẵn dòng này.
-- DIYRE (tìm lại 07/12): thread "DIY-RE Colour Palette 500 Series Distortion Effects module", https://music-electronics-forum.com/showthread.php?p=519368 , tác giả nevetslab, 12 post, 1 trang. Số đo: 15IPS, TM79, DOA-RED25 ở 1–2 dB overdrive, sine 100/500 Hz, THD ≈ 0,3 % (post 11, Amber 3501a, HP 3580A), FR Bode ở 3 mức drive, IMD 700+800 Hz (post 12); số liệu nằm trong ~20 ảnh, không có bảng số; DOA-RED25 chỉ có ở post 1; "PAL" không phải module trong thread này. CHƯA lưu evidence/sổ nguồn: cây này không có Project Colour Palette (chỉ VDLTS500, VDL_COMP/SAT base, fixtures demo/vdl542t/ts500; DECISIONS_70s.md nằm ở chat 06/12, không có ở đây). Mở khi Thang giao gear này.
+**Nguồn đo tìm thấy ngay trong lượt này** (chứng minh mạng còn nhiều): JLM Audio, méo 20 Hz của Neve 10468 và 5 biến áp thay thế, có số [M, jlmaudio.com/Neve transformer info]; luận văn Moore (Huddersfield) đo 1176, LA-2A, Fairchild 670, dbx165A [chặn bot, mở bằng browser]; bài đo 6 máy LA-2A [T]; ms-tas.com đo Neve 1081, Fairchild bằng APx515 [T]; Gearspace t=1106998 trang 6, đồ thị méo 3 module Colour của Bart HRK [T]; dataset SSL bus comp, DAFx25 và arXiv 2606.18573 [T]; tone3000 có nhiều capture Neve 1073, LA-2A [T].
 
-## ĐANG LÀM DỞ (mục 4: việc mở; làm theo thứ tự, agent tự quyết, không chờ Thang; hook continuity đọc đúng tiêu đề này)
-- [x] L43 (→X4) đã làm 07/12 14:25: vá dk.py/runtime/deck, test mới, selftest 198 PASS; audit-4b −20/−10 BỎ QUA, 0 dBu còn H4 SỬA (xem 3b). CÒN: ABX của Thang cho H4 0 dBu; bench_jpk 23/23, product_test, CPU chạy lại sau vá (chưa chạy).
-- [x] L45 (→X5) xong 07/12 14:5x: `check --release` đọc verdict trong evidence audit4b*/verify_cpp* (`release_verdict_bad`); `=> SỬA`/`=> FAIL`/`FAIL` mà không có dòng `ACCEPT <file>: <lý do ≥15 ký tự>` trong DECISIONS.md → FAIL. Test `kit/tests/test_release_verdict.py` FAIL trên gmk cũ, PASS trên gmk mới; trên cây TS500 thật gate đã chặn r4 (6 dòng SỬA) trước khi sửa DECISIONS. H4 0 dBu: Thang quyết BỎ QUA (lệch 0,1 dB so với sàn), ghi `ACCEPT tests/audit4b_TS500_mode1_r5_dkfix.txt` trong DECISIONS.md; không ABX.
-- [x] L46 (→X4) xong 07/12: đo cùng máy @48/96/192k (`tests/cpu_TS500_0_1_6.txt` & `DECISIONS.md ## CPU`): 1296,9 / 1296,0 / 1295,0 ns/stereo_spl (6,23% / 12,44% / 24,86% CPU, Newton 0 closed-form; Oracle DK 36221,6 ns/spl, newton=7,75/100).
-- [x] L47 (→X3) xong 07/12: Bảng D2 đã ghi vào `VDLTS500_0_1_6/DECISIONS.md` (`OPA2134` VERIFIED; `1N914` curve-check 0,82–8,38% ≤10% ở 0,1–20 mA + `ear` `RS=2.0` `BỎ QUA`; `2N6488` `BF=20..150` `ear` `BỎ QUA`; `1N4004` ngoài đường âm `ear` `0,000 dB`; `Z2V4` `BV ±5%` `GHI` giữ nguyên theo `ACCEPT` r5). `check --release` PASS.
-- [x] L48 (→X6) xong 07/12: guarded `gui/vdl_gui.cmake` trong `VDLTS500_0_1_6/CMakeLists.txt`; build Release VST3 + `ctest` 3/3 PASS (`realtime_core`, `product_test`, `realtime_callback`) + `pluginval --strictness-level 10` `SUCCESS` (`evidence/pluginval_ts500_2026-12-07.txt`).
-- [x] L49 (→X7, X8) xong 07/12: dựng `make_slim.py` + `dist/gearmodkit_0.13.5_slim.zip` (274 file); `selftest` slim PASS 205/205 rc 0 (diff full chỉ lệch 1 dòng `L18 continuity skill copy` do slim loại `continuity/`); `claude plugin validate` 2.1.337 `Validation passed`; D4 độc lập đọc slim PASS (`check --release` rc 0, `run.py check` 14/14, `product_test` 19/19, `bench_jpk` 23/23).
-- [ ] U1 (→X10) **Việc của Thang:** nghe thử bản cuối. Chỉ làm khi X1–X9 xong.
-Không làm (Thang đã dừng hoặc không còn cần): phát triển thêm plugin continuity (L41, L9, L10; Thang 00:12); build Windows qua điều khiển máy Thang (L20);
-đọc lại chat fe5defde (L7). Mở lại chỉ khi Thang bảo.
+Bẫy của capture neural: ESR 0,0001 nghĩa là năng lượng sai lệch chỉ thấp hơn tín hiệu khoảng 40 dB, nên hài yếu hơn khoảng −40 dBc từ capture không tin được. Dùng cho đáp tuyến, đường nén, hài mạnh. Đọc điều khoản của từng capture trước khi dùng.
 
-## 5. Luật làm việc (chỉ lời Thang; chi tiết ở `kit/AGENTS.md` + skill thang-work-rules)
-- Tiếng Việt, kết luận trước, ngắn, không lặp, không tốn token, không chạy test vô nghĩa (selftest chỉ khi sửa `kit/tools/*.py` hoặc `gmk_dk_runtime.h`). {U 19:35}
-- Mọi khẳng định có lệnh + số. Mỗi sửa: test FAIL trên code cũ, PASS trên code mới. "Chắc chưa?" → đã chạy / còn lại / sai đã phát hiện. {U}
-- Không hỏi việc thuộc quyền agent ("no more waiting"). Chỉ hỏi thứ chỉ Thang có, gom ở mục 7. {U}
-- Thiếu dữ liệu: tự tìm (repo/Project → forum designer → thread build → bench → web). Không bịa, không kết luận từ snippet. {U 19:23, 19:43}
-- Trước khi nói "không làm được": thăm dò bằng lệnh (`gmk.py doctor`, `which`, `find`). Agent trước đã chạy được python, ngspice, g++, cmake, pluginval. {U 20:34, 23:27}
-- Không mở rộng phạm vi, không gắn thêm vào kit khi chưa duyệt. File ghi ra phải nối vào quy trình, không "vứt xó". {U 19:58}
-- Thang đang kiệt sức: trả lời ngắn, không bắt nhắc lại; Thang rời máy lúc nào cũng được, việc chạy tiếp theo file này. {U}
+## 5. PLAN (17/12 16 giờ, dựa trên số ở mục 3; đúng thứ tự)
+**Luật cứng:** không thêm lệnh hay stage mới vào kit. Không bước nào cần Thang đo, nghe, build. Không tăng phiên bản, không nói "đóng băng" trước khi việc 3 đạt. Bước nào trượt điều kiện dừng thì báo số và dừng, không đắp thêm.
 
-## 6. Môi trường và cách ghi file
-- Nguồn thật: thư mục local trên máy Thang (Windows) `…\GEAR MOD\gearmodkit_0.13.5_full` + file này. Ghi file thẳng vào thư mục local bằng `device_commit_files` (copy file có kiểm mtime). {U 20:13, 15:36}
-- Phiên cloud (Cowork): không có `device_bash`. Cách làm: `device_stage_files` → chạy trong sandbox Linux (python3, numpy, scipy, g++, cmake; ngspice cài bằng apt)
-  → `device_commit_files` kèm `expectedMtimeMs`, không `force`.
-- Hai phiên cùng sửa một thư mục (#75): trước khi sửa dài và trước khi commit, so mtime bằng `device_list_dir`. 07/12 09:45 có phiên khác ghi STATE, TS500, gmk.py.
-- 6 PDF TS500: Project 'GMK development' + bản sao có sha ở `VDLTS500_0_1_6/sources/`. Bằng chứng forum JPK: `VDLTS500_0_1_6/docs/TS500_HW_EVIDENCE_FORUM.md`.
-- Lượt này đã sửa: HANDOFF §1 + §1b T3/T4 theo số đo mục 3; thêm 1 dòng đầu AUDIT_BRIEF ("trạng thái hiện tại ở STATE.md"); USER_PROMPTS thêm tin 09:42, 09:50.
+**Việc 0. Kiểm lại người trước (≤ 30 phút).** Trong thư mục nháp: `python3 -B <evidence>/table_engine_20261217/tab.py preamp 2 3 256`, `tab.py jfetdi 2 4 512`, `net_eval.py 0.12039 0.5`. Số phải khớp `results.txt`, `results_net.txt` (NMR ±1 dB; ns tuỳ máy, chỉ xét độ phẳng). Thêm ít nhất 2 tín hiệu tự nghĩ ra để tìm chỗ sai. Lệch thì dừng, báo.
 
-## 7. Cần Thang
-Không có việc nào chặn agent. Chỉ còn U1 (nghe thử), khi X1–X9 xong.
+**Việc 1. Tiếng: kit tự tìm theo linh kiện. ĐẠT 17/12 tối** (a: `sources plan` TS500 hết dòng rác; b: truy vấn kit sinh cho VTB1847 và VTB1148 ra Woods + ruffrecords; c: đã so, kết quả ở V5 chỉ là "phù hợp"; số Woods đã đọc từ PDF gốc; `test_sources_plan.py` FAIL trên bản cũ; selftest rc 0, 254 PASS, chạy trước lần sửa tên hãng cuối cùng trong `_src_parts`; lô 2c chạy lại).
+- Sửa `_src_plan` trong `sources.py`: truy vấn sinh từ từng linh kiện trong Bản đồ linh hồn (biến áp, transistor, đèn, lõi, opto) kèm "THD / distortion / measurement", và máy khác dùng chung linh kiện đó. Bỏ rác: mã sổ (S009), tên test point (TP2), link JUCE/GitHub, tên máy khác tìm như datasheet.
+- S0/S1: trang chặn thì mở bằng browser; đồ thị thì dùng skill `pdf-reading` xuất ảnh, đọc ra CSV, đưa vào `targets.tsv` hoặc `fit_curve.py`. Nguồn đã có trong manifest phải lấy hết loại số, không chỉ số đang cần (lỗi #127, T1).
+- Xong khi: (a) plan TS500 không còn dòng rác; (b) plan MP573 tự dẫn tới Woods và ruffrecords; (c) méo biến áp ra của MP573 được so với hai nguồn đó, có số, lệch nghe ra thì sửa netlist/model theo quy trình sẵn có. Không gate nào đòi phải có bench.
 
-## 8. File nào để làm gì
-| File | Dùng khi | Ghi chú |
-|---|---|---|
-| `STATE.md` | đầu mỗi phiên | trạng thái + việc mở; ≤ 150 dòng |
-| `docs/USER_PROMPTS.md` | đối chiếu yêu cầu gốc | thêm tin mới của Thang ngay trong lượt |
-| `docs/AGENT_ERRORS.md` | trước khi nói "không có / xong / đã đối chiếu" | chỉ thêm, không xóa; #1–#99 |
-| `kit/AGENTS.md` | luật làm gear, 4 lớp Oracle, ANTI_SYCOPHANCY | đi theo kit khi phát hành |
-| `docs/HANDOFF.md` | bảo trì kit; checklist §1b | §1b = danh sách nghiệm thu |
-| `VDLTS500_0_1_6/DECISIONS.md` | sổ của gear TS500 | Gap, Block, CPU, Sản phẩm vs Oracle |
-| `docs/AUDIT_BRIEF.md` | lịch sử 06/12 + lưu trữ | §0, §6 đã cũ |
-| `docs/archive/STATE_2026-12-07_0945.md` | tra bằng chứng cũ | không làm căn cứ |
-Không vào zip phát hành: STATE.md, CLAUDE.md, docs/USER_PROMPTS.md, docs/AGENT_ERRORS.md, docs/AUDIT_BRIEF.md, docs/archive/, continuity/, libs/.
+**Việc 2. CPU phẳng.** 2b ĐẠT trên nháp (V2, V3), 2a chưa đạt (V4), **việc kế tiếp: 2c** với bảng theo khối + omega. Điều kiện chấm mọi lõi từ nay gồm thêm trầm 20–120 Hz, không phân kỳ, mức vào tối đa của plugin, khung 43 ms (`attack.py`).
+- Bộ chọn: ≤ 2 trục dùng bảng; nhiều hơn dùng mạng; cả hai trượt thì `os-pick` ghi FAIL và giữ Newton, nói rõ là không phẳng.
+- 2a. MP573 trên nháp: cho mạng học cả dải núm P2 (thêm núm làm đầu vào) và mức clip. Đạt khi 5 tín hiệu nhạc NMR ≤ 0 ở +4/+18/+24 dBu tại P2 = 0,05/0,12/0,5/0,9, chậm nhất/nhanh nhất ≤ 1,10. Ngân sách: tối đa 3 lượt học. Trượt thì báo số, MP573 giữ Newton, đi tiếp 2b.
+- 2b. JFET DI bằng bảng có thêm trục núm P1, cùng điều kiện. Một compressor có trạng thái nhớ (opto trong `fixtures/bridge_suite`).
+- 2c. Đưa vào kit: `dk emit` sinh bảng/mạng thay lời giải trong plugin. Newton vẫn ở lại vì Oracle cần nó; chỉ xoá được các đường tắt CPU cũ của sản phẩm. Cần `torch` lúc tạo plugin cho mạch dùng mạng (không cần lúc chạy); hệ số phải học riêng cho từng sample rate nội bộ.
+- Xong khi `os-pick` cho thấy hạ thêm một nấc là FAIL, và `audit-4b`, `verify-cpp`, pluginval PASS. Selftest đầy đủ một lần cho cả lô.
 
-## Tiếp theo
-L51 ĐÃ LÀM 07/12 15:5x: TS500 `sources audit` PASS 13 dòng (topic 304/134/83/94 + bench + trang sản phẩm + patent bằng kit-fetch; RS Z3002E và groupdiy thread 40941 bằng browser attach). CÒN: S008 groupdiy thread 33492 page-23 đã bỏ (site đổi phân trang, page-23 → page-19; get_page_text chỉ trả 1 post) nên chưa đọc lại được; thread DIYRE (ảnh) chưa chụp. Còn (đo 07/12 15:3x; T2/T3/T4 trong HANDOFF §1b đã [x]): L48 build VST3 + pluginval; L46 CPU @96/192k + Newton; L47 chỉ 2 card trên đường âm (Z2V4, 1N914; 1N4004 và 2N6488 ngoài đường âm cần xác nhận); L49 dựng lại `make_slim.py` (MẤT) + slim zip + selftest slim + cài plugin 0.13.5; X9 đối chiếu HANDOFF. L44 ĐÃ LÀM 07/12 (ngưỡng oracle-spice 0,1/1,0 dB; `verify-cpp` TS500 PASS rc=0, `selftest_v135` PASS); X9 ĐÃ ĐỐI CHIẾU `docs/HANDOFF.md`. Dừng ở X10 (Thang nghe).
+**Việc 3. Một gear mới đi trọn vòng** bằng gói slim, do phiên độc lập làm, không mở source kit. Xong khi có VST3 đạt mục 2. Chỉ khi đó mới lên phiên bản và gọi là đạt.
 
+### Rủi ro đã biết
+- Trang chặn tool (KVR, Gearspace, Huddersfield): mở bằng browser. Built-in browser phải bật ở tin đầu của chat mới; giữa chat không thêm được.
+- Bảng phụ thuộc sample rate và núm nối vào khối phi tuyến: dựng ở `prepare()`, 0,01–0,5 s với mạch ≤ 2 trục. Mạng mất khoảng 25 phút học mỗi mạch trên 2 nhân.
+- Ngang UAD về CPU là đích, hiện không có số so trực tiếp.
+- Số CPU ở đây là lõi DSP trên VM, không so trực tiếp với 10 % của UAD. Chấm bằng độ phẳng và điều kiện (3).
 
-## ⚠ KHÔI PHỤC 07/12 (đọc trước)
-Thư mục làm việc thật là `gearmodkit_0.13.5_full` (Thang link). Sau khi Thang lỡ roll back thư mục, Claude chép đè bản khôi phục (≈56 file text, stage 10:25–10:47 07/12) lên cây 0.13.5_full: STATE.md (bản 10 KB viết lại 10:05 + trạng thái L43), docs/AGENT_ERRORS.md (#1–#100), docs/L43/*, kit/tools/{gmk,dk,check_sync,audit_netlist,gen_consts}.py, kit/AGENTS.md, kit/templates/gmk_dk_runtime.h, kit/tests/test_*zener*.py, VDLTS500_0_1_6/{DECISIONS,sync_map,netlist,spice/models.lib,source,tests,sources,...}.
-STATE.md 30 KB cũ (06/12 19:55) giữ ở `docs/archive/STATE_2026-12-06_1955_truoc_khoi_phuc.md`; tra khi cần, không làm căn cứ.
-Đã kiểm 07/12 12:3x: gmk.py khôi phục (343 KB) là TẬP CON-LỚN của gmk.py cũ 0.13.5_full (294 KB): không thiếu hàm nào; chỉ khác dòng `PROXY forbidden in --release gate` (đã viết lại thành L39 theo board). selftest trên cây này (sandbox thiếu vài file nên không trọn): 155 PASS, 1 FAIL do thiếu `kit/models/curves/BC547B_vbe_hfe.csv` trong bản sandbox (không phải lỗi code), 2 NOT RUN (không có fixtures/ và VDL_COMP_DSP_Base). **Việc đầu của agent: chạy `gmk.py selftest` + `check` trên máy đủ file, đừng tin con số này.**
-**Còn mất (Thang đã tìm cả thư mục tổng 07/12 12:4x, không thấy; KHÔNG tìm nữa; `fixtures/ts500_l36` và `sources/ev/` đã DỰNG LẠI 07/12 13:4x, xem 3b; thêm 4 test trong kit/tests mất, #102):** `make_slim.py`, `evidence/`, `docs/archive/STATE_2026-12-07_0945.md`, sửa HANDOFF §1b của 07/12, `tests/audit4b_*` mới của 07/12 sáng, thay đổi MANIFEST/CHANGELOG của 07/12. Dựng lại đúng lúc cần (make_slim.py ở L49, evidence/ ở L48); MANIFEST hiện là bản cũ: sửa theo thực tế sau selftest.
-Dọn: `_RECOVERY\` ở gốc do Claude ghi; Thang tự xóa nếu không cần. Thư mục `gearmodkit_0.13.4_full` là bản cũ được chép đè giống cây này, bỏ qua.
+### Việc treo, không chen vào plan
+MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573_gate/spice/models.lib`. B5: thiếu `search_log`. AB528 đang làm ở phiên khác. Project phụ: `docs/SECONDARY_PROJECTS.md`.
 
-## 0.15.2 (10/12): Vá P0/P1 từ kiểm toán beta 0.15.1
-- P0 anchor: Gate `targets:` khoá theo relpath + `gate_cfg` gộp khoá lặp (trước đó cả hai đường đều cho `check --release` PASS khi một targets chưa neo). P1: `stage` `_holes` (autolink/so sánh), `doctor` numpy/scipy. Nhỏ: slim loại `telemetry.jsonl`, PostToolUse path tương đối, anchor `# cmd:`.
-- Chưa kiểm: `hooks.json` `python || python3` trên shell Windows của Antigravity và cwd khi chạy hook (cần thử trên máy nhân viên).
+## 6. Luật làm việc (lời Thang)
+- Kit đã gọi đóng băng ở 0.13.8 và 0.16.23, cả hai lần đều phải mở lại.
+- Tiếng Việt, kết luận trước, ngắn. Việc đã làm kèm lệnh + số. Trước và sau mỗi việc tự hỏi: chắc chưa, tự kiểm chưa, có đáng không.
+- Phương pháp: đọc nguồn đầy đủ, cân phương án, rồi mới đề xuất. Không đổi hướng giữa chừng khi chưa có số mới.
+- TS500 (`VDLTS500_0_1_6`) đóng băng: chỉ kiểm, không sửa. `vstripx_src`: chỉ đồng bộ runtime; sửa khác phải hỏi. MP573 là mạch thử.
+- Không có máy thật, không đòi đo máy thật, không biến nó thành gate. Skill có sẵn thì dùng, không viết lại thành tool. Không cổng nghe bằng một tai người; dùng ngưỡng tâm âm học.
+- Không viết lại sha/bằng chứng bằng tay. Agent không ký ACCEPT.
+- Không chạy lại test vô ích; không sửa thứ đang chạy tốt; không thêm file `.md` kế hoạch mới.
 
-## 0.15.1 (10/12): Vá blocker kiểm toán đối kháng trước beta
-- Đã vá các blocker từ báo cáo kiểm toán `0.15.0`: spoof tên file `targets` trong `gate.py`, dấu `gr_db` + `tp_v` node ma + validate `tol`/`cond` trong `anchor.py`, va chạm `## Gap` / `_holes()` trong `stage.py`, 3 đường lách `PreToolUse` + `PostToolUse` `fixtures/` + crash `SessionStart` trong `gmk_hooks.py`, `hooks.json` `python || python3`, Windows CRLF/UTF-8 trong `selftest.py` và `test_release_verdict.py`, UX `doctor` & `S0_init.md`.
+## 7. File nào để làm gì
+| File | Dùng khi |
+|---|---|
+| `STATE.md` | đầu phiên: đích, hiện trạng, plan |
+| `kit/AGENTS.md`, `kit/stages/` | luật và từng bước làm một gear |
+| `docs/HANDOFF.md` | cách sửa/phát hành kit; §0 = bàn giao 18/12 (đọc trước khi làm tiếp) |
+| `docs/AGENT_ERRORS.md` | trước khi nói "không có" hoặc "xong" |
+| `docs/USER_PROMPTS.md` | lời gốc của Thang |
+| `docs/CHANGELOG.md` | lịch sử phiên bản |
+| `refs/soundskulptor/` | kho số Sound Skulptor; danh mục kho nguồn khác: `docs/archive/HET_CO_HANDOFF_20261214.md` mục 2 |
+| `evidence/table_engine_20261217/` | bản thử tra bảng, chạy lại được |
 
-## 0.15.0 (10/12): Lớp 5 External Reality Anchor (`gmk.py anchor`)
-- Đã triển khai `kit/tools/gmk/anchor.py`, `kit/templates/targets.tsv`, cổng tùy chọn `targets:` trong `gate.py`, và `kit/tests/test_anchor.py` (12/12 PASS). Đã chạy thực tế trên `VDLTS500_0_1_6` vs bench JPK (`TP3/TP2` +0,055 dB 1 kHz, −0,217 dB 100 Hz holdout, `TP6/TP3` −0,221 dB).
-- Việc tiếp: gửi slim zip `0.15.0` cho nhóm beta test; sau đó đóng True-Grit, rồi gear thứ 3 (nhân viên không IT); `SOURCES_INDEX.tsv` + Vault.
+## 8. KẾ HOẠCH GEAR MỚI: AB528 qua gói slim (18/12, phiên "Chạy gear mới bằng bộ slim"; Thang giao, tự chọn, không chờ duyệt)
+**Chọn: AB528 (Sound Skulptor, class A mic pre, 2 biến áp, ghép trực tiếp).** Lý do: trúng nhiều đích nhất (bảng dưới), nguồn công khai đủ (schematic Rev 1.4, partslist, assembly, ảnh DC JPK, trang hãng, datasheet UTM2545/UTM3523), đã có S0–S4 chạy bằng slim 0.16.27 nên so lặp lại được. **Backup:** V-STRIP 1 (MU524 + EQP5 Pre/Post), rồi V-STRIP 4 (CP5176 + BA283). Bỏ khỏi vòng này vì: cần dựng netlist từ đầu, đích ít lớp khó mới.
+**(a) AB528 làm dở (đọc từ DECISIONS + evidence trong zip, kit 0.16.25 rồi 0.16.27):** 0.16.25 `verify-cpp` dcok=0 (nút chỉ nối linh kiện phi tuyến, cond(K)≈1e11) -> 0.16.27 sửa: G4 null −160,7 dB; 18 config 17/18 PASS (Z6k_G1 −105,7 dB FAIL, chưa tìm nguyên nhân). os-pick chỉ 1 config (G4/1200, P1=1, −50/−30 dBu, V/FS ra 32 dBu): 2x + `--linearize LD1`, NMR −12,9 dB; Oracle rớt mẫu ở −25/−15 dBu (chưa giải). audit-4b chỉ G4 1k/5k. CPU 12,5 % (nhỏ) tới 36 % (clip) @96k stereo, 192k 25–58 %: KHÔNG phẳng, trên trần 25 % của gate. anchor FAIL 3/16 (D, J lệch 0,11/0,15 V; 5 Hz +2,5 dB = gap T2). `check --release` FAIL 11 mục (emit, tên file audit4b*, evidence chưa dẫn, UNVERIFIED chưa nêu, CPU). Quan sát kit 0.16.27: `dk bridge --set P1=1` vẫn ra kDefault 0,5 (regex pot0 đòi `}};`). Dùng được: netlist R1 (sha 0359b6fa, bom-diff + wire-diff PASS), sync_map, models.lib, targets, evidence; phải làm lại trên 0.16.29: mọi số DSP (runtime đã đổi).
+**(b) Bảng đích (Thang 18/12: một mũi tên, càng nhiều đích càng tốt). ✓ = trúng, ~ = trúng một phần:**
+| Đích | AB528 | V-STRIP 1 | V-STRIP 4 |
+|---|---|---|---|
+| Test slim như agent fresh, so lặp lại với lượt kit 0.16.27 | ✓ (có số cũ) | ~ | ~ |
+| Persona modmaster, hook ít xâm lấn (biến áp thay, OUTPUT pot ép T1, Z/pad) | ✓ | ✓ | ✓ |
+| Sản phẩm mới | ✓ | ✓ | ✓ |
+| Ghép trực tiếp (Q3→Q4, đã làm kit vấp 0.16.25) | ✓ | ✗ | ~ |
+| Biến áp vào và ra, gap méo trầm vs Woods | ✓ (2 cái) | ✓ | ✓ |
+| BJT class A, V/FS và mức vận hành đúng chuẩn (clip +27,6 dBu) | ✓ | ✗ | ~ |
+| Đo bán kính phổ ghép chéo để quyết bảng theo khối | ✓ | ~ | ✓ (JFET) |
+| FASTPATH/LU/os-pick/trần OS qua gate như sản phẩm cũ | ✓ | ✓ | ✓ |
+| `check --release` trọn vòng cho gear ghép trực tiếp | ✓ | ~ | ~ |
+| Tái dùng khối có sẵn (runtime DK, lõi biến áp `core on`, MP573 BA283 để so) | ✓ | ✓ (MU524) | ✓ |
+| Dữ liệu cho tài liệu kit (CASE_STUDY, AGENT_ERRORS) | ✓ | ✓ | ✓ |
+| Nguồn công khai đủ ngay, không dựng netlist từ đầu | ✓ | ✗ | ✗ |
+**(c) Bước, tiêu chí, rủi ro (thứ tự cứng; trượt thì báo số và dừng, không đắp thêm):**
+1. Nhập `ab528_gate/` (bỏ `.bak`, telemetry, PDF trùng). Đạt: `gmk.py check --root ab528_gate` chạy, báo đúng các FAIL đã biết. Rủi ro: hash cũ lệch runtime.
+2. Replay bằng gói slim 0.16.29 giải nén riêng, chỉ đọc tài liệu trong gói; ghi mọi chỗ vấp/mơ hồ/phụ thuộc agent vào `ab528_gate/CASE_STUDY.md`. Đạt: 18 config verify-cpp tái lập số kit27 (null, gain ±0,05 dB); Z6k_G1 tìm ra nguyên nhân hoặc ghi rõ. Giới hạn nói thẳng: tôi không phải agent hoàn toàn fresh (đọc STATE, memory); bù bằng cách chỉ dùng nội dung gói slim khi làm và so với lượt agent khác (kit27).
+3. Tiếng (nguồn trước, không dùng proxy khi còn đường tìm): UTM2545/UTM3523 và biến áp tương đương (Woods, JLM, datasheet hãng), t519/t498 gốc, ON datasheet 2N6491/BC560C, relay AZ850; đóng hoặc ghi rõ G-T2 (5 Hz +2,5 dB), DC D/J; Oracle rớt mẫu mức nóng; calibrate V/FS ra theo clip +27,6 dBu và mức mic thực tế. Đạt: mỗi gap có bậc nguồn + số, hoặc NOT AVAILABLE có lý do; không bịa `*_SAT`.
+4. Modmaster crazy work: 3–5 PROPOSAL xếp bằng `ac --sens`/`ear` (không bằng cảm tính), chỉ làm bậc thấp nhất nghe ra. Kill: không móc nào vượt ngưỡng tai có nguồn thì giao bản trung thành, ghi lý do.
+5. CPU: os-pick mọi config ở mức vận hành, `rho_blocks` cho khối ghép trực tiếp (bảng khối CHỈ khi ρ nhỏ, như MP573 loại), FASTPATH/LU tái dùng, trần OS qua gate, bench stereo 96k. Mục tiêu một chữ số %/instance; "hết cỡ" = mỗi đòn bẩy có số hoặc bằng chứng loại. Rủi ro: 14 cổng phi tuyến giống MP573 nên có thể không xuống được; khi đó báo số thật.
+6. Build VST3 + pluginval 10, audit-4b nhiều config/tần số/mức, `check --release`, CI Linux xanh, PR vào `feat/v1-kit-and-vstripx`. Sửa kit chỉ khi lỗi kit thật: test FAIL trước/PASS sau, VERSION + manifest.
+**Kết quả 18/12 (kit 0.16.31, chi tiết `ab528_gate/DECISIONS.md`, bằng chứng `ab528_gate/evidence/`):** replay bằng gói slim tái lập kết quả của agent khác (17/18 config verify-cpp ở −50 dBu, 18/18 ở −40 dBu); tìm và sửa 2 lỗi kit thật (pot mặc định của config có GMIN-shift; re-emit release chỉ đọc 60 dòng header). VST3 Linux + pluginval 10 SUCCESS. `check --release` AB528 còn FAIL thật: 4 card PROXY (onsemi/Nexperia bị chặn host trong phiên), anchor 3/16 (D, J, 5 Hz = gap T2), audit-diff Q2_COLL 1,7 mV. CPU 17…60 % stereo @96k (VM), đòn bẩy đã loại bằng số: FASTPATH/tol, OS 1x, bảng khối (ρ GS 20 > 1), linearize thêm. Modmaster: hài BJT ≤ −63 dBc mọi móc, chỉ C10 (LF) nghe được; lõi biến áp UTM NOT AVAILABLE. CI chạy `check --root ab528_gate` (không release).
 
-## 0.14.3 (10/12): Beta Case Study template + `PostToolUse` telemetry + `gmk.py study`
-- Đã hoàn tất hệ thống chuẩn bị beta smoke test (theo plan đã duyệt, không cưỡng chế gate trên `CASE_STUDY.md`): `kit/templates/CASE_STUDY.md` đi kèm `gmk.py init` (`--no-study` để bỏ), `PostToolUse` ghi `evidence/telemetry.jsonl`, `gmk.py study check|digest`.
-- Việc tiếp: gửi slim zip / plugin cho nhóm beta test, hoặc chạy `0.15.0 gmk anchor` sau khi chốt spec `anchor` + `SOURCES_INDEX.tsv`/Vault.
-
-## 0.14.2 (10/12): `gmk.py stage` (S0–S2) + hook `SessionStart`/`PreToolUse` (sau probe Antigravity)
-- Đã probe `SessionStart` + `PreToolUse` trong Antigravity qua `hooks.json` trên plugin `gear-mod-kit` (xác nhận nhận payload camelCase và `PLUGIN_ROOT`/`PLUGIN_DATA`).
-- Triển khai `kit/tools/gmk/stage.py` (`gmk.py stage [check S0|S1|S2 | next]`), `kit/tools/gmk_hooks.py`, `hooks.json`, test `kit/tests/test_stage_hooks.py` (17/17 PASS), cập nhật docs + MANIFEST `0.14.2`, đóng gói plugin + `make_slim.py`.
-- Giới hạn môi trường Windows hiện tại: không có `ngspice`, `g++`, `cmake`, `pluginval` nên các ca cần `ngspice`/`g++` chưa chạy trên máy này (X2 trong `test_dsp_stamp.py`, `selftest` v133/wp6/full).
-- Việc tiếp (theo `gmk_KE_HOACH_DUY_NHAT`): U1 nghe TS500 → 0.15.0 `gmk anchor` → đóng True-Grit → gear thứ 3.
-
-## 0.14.1 (09/12): 4 việc xong, selftest PASS, chờ Thang nghe TS500 (U1)
-- Việc 1–4 + số đo: `docs/CHANGELOG.md` 0.14.1. Spec gốc: `kit/tests/spec/test_trust_attacks.py` (không chạy được cùng stamp: baseline thiếu `dsp_src:`); bản chạy được: `kit/tests/test_dsp_stamp.py`.
-- ACCEPT r5 TS500 ký lại 09/12 (Thang, sha 05870c58). `check TS500 --release` PASS.
-- Đã quyết (09/12): CSV kit = plot ⇒ model kit D/BJT/JFET/triode UNVERIFIED; muốn VERIFIED phải có CSV `method=table` + `curve-check`. Chưa chạy: build VST3 + pluginval, `audit-4b --band` trên TS500 (cần máy có pluginval/JUCE).
-- Việc tiếp (theo `gmk_KE_HOACH_DUY_NHAT`): U1 nghe TS500 → 0.14.2 (`stage` + hook, sau probe) → 0.15.0 `anchor` → đóng True-Grit → gear thứ 3.
-
-## 0.14.0 (09/12): Bước 2 xong, chưa nghe/duyệt
-- Số đo ở `docs/HANDOFF.md` §0. Chưa làm: usage/README sinh tự động, bảng loại linh kiện chung (không có trong directive v3). Tiếp theo: Giai đoạn B (0.14.1), mục 6 của directive v3 nhắc `SOUL.md` đã không còn: đặt hai luật triage vào AGENTS › HW.
-
-## 0.13.8 ĐÓNG BĂNG (08/12)
-- Gỡ HMAC capture_sig (0.13.7), ACCEPT count trên dòng `=>`, selftest chạy `check --release` TS500, dọn project TS500 (check_sync cũ, AGENTS cũ, đường dẫn chết). Số đo: `docs/HANDOFF.md` §1c (full + slim selftest rc 0, 211 PASS).
-- Slim = `make_slim.py` (full bỏ tài liệu dev, giữ VDLTS500 làm ví dụ + tự kiểm). Không dùng bundle tự bung (`bases_bundle.py` của nhánh gear-mod-kit): code khác bản đã test, lỗi bị nuốt bởi `except: pass`.
-- Việc của user: U1 nghe thử TS500; cài plugin 0.13.8.
+## 9. BÀN GIAO CUỐI 18/12 (agent mới chỉ đọc git: đọc mục này sau §0)
+**Đã làm (đều có CI xanh, đã merge vào `feat/v1-kit-and-vstripx`):** 0.16.28 bảng cổng preamp 7T (CPU 94,3 -> 1,8 %); 0.16.29 tín hiệu bass vào os-pick; 0.16.30 stereo dùng chung bảng; 0.16.31 AB528 (`ab528_gate/`, 18 config) + 2 sửa kit (pot mặc định gear GMIN-shift; re-emit `check --release` đọc cả header) + CI chạy `check --root ab528_gate`.
+**Phép thử agent-độc-lập: mới đạt MỘT PHẦN.** Replay AB528 bằng gói slim ra đúng kết quả của agent kit 0.16.27 (verify-cpp 17/18 ở -50 dBu, 18/18 ở -40), nhưng agent chạy đã đọc STATE/memory trước nên KHÔNG phải ngữ cảnh sạch. Phép thử sạch vẫn chưa làm (cần gear mới, agent không đọc STATE).
+**AB528 CHƯA phát hành:** 4 model PROXY (2N6491, BC560C, LED, Z5V1: onsemi.com/assets.nexperia.com bị proxy chặn), lõi biến áp UTM2545/3523 không có dữ liệu B-H/THD, anchor 3/16, audit-diff Q2_COLL 1,7 mV, chưa Windows/macOS/DAW/ABX. CPU stereo @96k 17-60 % (không một chữ số); đã loại bằng số: FASTPATH/tol, OS 1x, bảng khối (rho 4-24), linearize thêm. MP573 vẫn ~92 % (Newton), không đụng.
+**Nợ kit (chưa sửa):** `dk bridge --config` bỏ qua `--set` toàn cục (phải thêm P1=1 vào từng config); một `--level` chung cho 18 config gain làm Z6k_G1 FAIL ở -50 (dùng -40); nhãn os-pick "kept nonlinear (heard)" liệt kê D5 gây hiểu nhầm; slim doc chưa có hướng dẫn chọn V/FS theo gear; README cần `apt-get update` trước ngspice; `compiler.py` của SAT và TS500 chưa vá STB_GNU_UNIQUE; X8 TS500 chưa đóng; gap méo biến áp trầm vs Woods (NMR <= -18 dB). Bẫy CI: tên bước YAML không được chứa ": ".
+**GroupDIY: dossier CHƯA đọc hết.** Đã đọc một phần (Calrec PQ 1061, Portico, BA-6A); chưa đọc: Calrec PQ 10, Neve Portico Pre, DIY DUAL GE, [BUILD] The F, DB54, GSSL add-on, TG1 Zener, PYE, SB4000, STA Level. Dossier: `refs/groupdiy_dossier_20261218.md` (chỉ lấy ý tưởng chung). curl tới groupdiy bị chặn; browser pane đọc được bằng JS fetch + DOMParser.
+**Hoãn:** JFET DI/opto qua bảng khối (CPU đã nhỏ); MP573 chỉ còn tối ưu Newton hoặc giảm bậc state khi có số SPICE.
+**Xoá được (Thang xoá tay, API 403):** nhánh `fix/ospick-bass-signal-0.16.29`, `fix/tblshare-rt-0.16.30`, `feat/preamp7t-port-table`, `feat/ab528-gear`.
+**Việc tiếp theo do Thang chọn.** Không tự chạy lại AB528/GroupDIY/MP573.

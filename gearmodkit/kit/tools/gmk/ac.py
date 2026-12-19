@@ -1,6 +1,6 @@
 """gmk.ac — netlist -> MNA, gmk ac, reach, sens. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, re, sys
-from gmk.core import A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION, setpos, sha, xfmr_params
+from gmk.core import usage_exit, A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION, setpos, sha, xfmr_params
 from gmk.ear import EAR, fr_dev, verdict, worst
 from gmk.spice import fixtures
 import audit_netlist, check_sync
@@ -34,7 +34,7 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
         elif typ == 'SWITCH':
             p = pos(ref, 'MID')
             if p not in ('HI', 'MID', 'LO'): raise SystemExit(f'FAIL {ref}: position {p} is not HI/MID/LO')
-            if p != 'MID' and 'C' in P and p in P: el.append(('R', ref, P['C'], P[p], RW))
+            if 'C' in P and p in P: el.append(('R', ref, P['C'], P[p], RW))
         elif typ == 'BUSSED_RN' and 'COM' in P:
             if v is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
             for pk, pn in sorted(P.items()):
@@ -173,7 +173,7 @@ def cmd_ac(a):
     a = list(a)
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 1 or not opt['--in'] or not opt['--out']: sys.exit(__doc__)
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...]')
     sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv)
     gnd = set(opt['--gnd'].split(','))
     pair = lambda s: (s.split(',') + [None])[:2]
@@ -199,12 +199,16 @@ def cmd_ac(a):
              f'# OPEN (not modelled; * = on a node reached from --in): {", ".join(open_) or "-"}', 'f_hz,db,deg']
     lines += [f'{f:.6g},{20 * math.log10(max(abs(h), 1e-30)):.5f},{math.degrees(cmath.phase(h)):.3f}' for f, h in zip(freqs, H)]
     txt = '\n'.join(lines) + '\n'
-    if opt['--csv']: open(opt['--csv'], 'w').write(txt)
+    if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
     k = min(range(n), key=lambda i: abs(freqs[i] - 1000))
     db = [20 * math.log10(max(abs(h), 1e-30)) for h in H]
     print('\n'.join(lines[:5]) + f'\n1 kHz {db[k]:+.3f} dB | min {min(db):+.3f} max {max(db):+.3f} dB ({f0:g}-{f1:g} Hz)'
           + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
-    if opt['--sens']: return sens(el, src, dst, freqs, gnd, opt['--sens'], db)
+    if opt['--sens']:
+        act = {r for (b_, r), (t_, _v, _p) in audit_netlist.read(a[0])[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'V', 'TUBE')}
+        bare = sorted({o.split()[0] for o in open_ if o.endswith(' *')} & act)
+        if bare: sys.exit(f'FAIL --sens: {", ".join(bare)} carry the signal but `ac` leaves them OPEN, so this ranking means nothing. Use `gmk.py spice ac` on two netlist values and `ear a.csv b.csv`.')
+        return sens(el, src, dst, freqs, gnd, opt['--sens'], db)
     if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
 
 def reach(el, src, gnd):

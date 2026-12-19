@@ -1,33 +1,36 @@
-# VDLTS500 0.1.6 — START HERE (cho agent/app khác)
+# VDLTS500 0.1.6: đọc file này trước
 
-**Là gì:** plugin JUCE/VST3 (V Doan Audio) mô phỏng Sound Skulptor TS500 (tape simulator, 500 series). Gốc: SAT-base (xem README.md, UPSTREAM_SOURCE.json). Chưa build VST3 trong môi trường nào có JUCE.
+Plugin JUCE/VST3 mô phỏng Sound Skulptor TS500 (tape simulator, 500 series). Là bài nghiệm thu của Gear Mod Kit. Đích: nghe như máy thật (ngưỡng tai người), rồi CPU thấp, rồi mới khớp số. Không có máy thật trong tay: chỉ dùng nguồn công khai.
 
-**Goal (user, cố định):** nghe giống máy TS500 thật nhất, ngưỡng = tai người; linh kiện chi tiết dưới ngưỡng tai thì bỏ. Ưu tiên: hành vi nghe → CPU thấp → khớp số. Thiếu data linh kiện = coi như hết hàng: thay bằng linh kiện tương đương có tên, nhãn UNVERIFIED/SUBSTITUTE, không để trống.
+## Chuỗi tín hiệu
+T1 (OEP Z3002) → DRIVE → pre-emphasis → clamp Lo/Mid/Hi → U3b → HD1 (cuộn lõi sắt) → playback → head bump → low-pass → de-emphasis → P2 (Output) → class A (Q1/U13) → T2. Oversampling 4x (2x từ 176,4 kHz), Mid dùng ADAA, latency 77 mẫu (71 ở ≥176,4 kHz). Lớp fit lõi HD1 (`kHd1CoreFit`) đang TẮT.
 
-**Ngôn ngữ/phong cách user:** tiếng Việt ngắn, kết luận trước, thuật ngữ kỹ thuật tiếng Anh. Không bịa bằng chứng. Không thêm thủ tục nặng, không đổi âm thanh khi chưa được yêu cầu, không hỏi lại điều đã chốt.
+## Trạng thái (15/12/2026): CHƯA phát hành
 
-## Đọc theo thứ tự
-1. `DECISIONS.md` — sổ chung: netlist (sha256 1331c01e), đích đo, gap, từng block, CPU, việc trả cho HW.
-2. `HANDOFF_TS500.md` — 10 dòng trạng thái.
-3. `docs/TS500_HW_EVIDENCE_FORUM.md` — số đo máy thật (forum Sound Skulptor); bench dùng chúng.
-4. `netlist/TS500.net` — nguồn duy nhất cho trị số linh kiện (golden r2). Bản chép từ text Project; sha là của bản chép.
-5. Quy tắc quy trình đầy đủ: Gear Mod Kit `../kit/AGENTS.md` (cùng zip kit).
+`check --release` PASS chỉ nói bằng chứng máy đầy đủ, không có nghĩa là phát hành được: còn nghe, DAW, Windows và các mục UNVERIFIED dưới đây.
+| Đã kiểm | Kết quả |
+|---|---|
+| Số đo máy thật (`tests/bench_jpk.cpp`) | 23/23 PASS |
+| `tests/product_test.cpp` | 19 PASS, 0 FAIL |
+| `tests/check.py` (realtime, không cấp phát, bypass PDC 77) | PASS |
+| `check_sync.py` (hằng số khớp netlist) | 59 hằng, 0 lệch |
+| Sản phẩm so Oracle, Mid 1 kHz −20…+6 dBu | không SỬA (`tests/audit4b_TS500_mode1_r11_classA.txt`) |
+| VST3 Linux, pluginval strictness 10 | SUCCESS (chạy trước khi sửa tầng class A) |
 
-## Trạng thái (2026-12-01)
-- Model: T1 (OEP Z3002) → DRIVE → pre-emphasis → clamp Lo/Mid/Hi → U3b → HD1 (cuộn lõi sắt) → playback → head bump → LP → de-emphasis → P2 → class A (Q1/U13) → T2. 4× oversampling, ADAA, PDC 76.
-- Đã chạy lại 2026-12-01: `tests/bench_jpk.cpp` 23/23 gate PASS (số đo máy thật); `tests/product_test.cpp` 19 PASS/0 FAIL; `tests/check.py` PASS; `../kit/tools/check_sync.py` PASS 58 hằng (2026-12-08, `tests/CHECK_SYNC.txt`); CPU ≈ 0.05 s/s âm thanh.
-- Quyết định chốt: `kHd1CoreFit=true` (lõi HD1 tanh, fit theo số đo, UNVERIFIED, tắt được). Rayleigh η=0 (thử 0.05: CPU +9%, user không yêu cầu → bỏ).
-- NOT RUN: build VST3/JUCE, pluginval, DAW, nghe thử. Gap mở: T2 part (không rõ), HD1 trên TP2 6 VAC và mức rất thấp, tải sau T2 (giả định 10 kΩ), đường cong Z2V4.
+Còn lệch so Oracle (`tests/diag_4b_sweep_20261215.txt`): +10/+12 dBu vài hài cao lệch ở mức −50…−70 dBc; Hi từ +6 dBu null −41…−38 dB; 15 kHz lệch pha khoảng 6,6°; 40 Hz null −23 dB do lệch pha (dư sau bù −73 dB).
 
-## Chạy kiểm (g++ ≥ C++17, Python 3)
+Chưa kiểm chứng (UNVERIFIED): card zener Z2V4 (đổi BV ±5 % lệch hài 1,6…2,2 dB ở 0 dBu Hi), transistor 2N6488 (đổi hFE cả dải: dưới ngưỡng), lõi T1/T2 (T2 giả định 10 H), tải sau T2 10 kΩ.
+
+Chưa làm: build Windows/macOS, chạy trong DAW, nghe thử.
+
+## Chạy kiểm (g++ C++17, Python 3; chạy trong thư mục này)
 ```
-g++ -O2 -std=c++17 -Isource tests/bench_jpk.cpp -o bench && ./bench          # kỳ vọng: RESULT PASS (0 gate failures)
-g++ -O2 -std=c++17 -Isource tests/product_test.cpp -o prod && ./prod         # kỳ vọng: 0 FAIL
-python3 tests/check.py                                                        # RT-safety + bypass PDC
-python3 ../kit/tools/check_sync.py netlist/TS500.net source/ModelData.h sync_map.tsv --board MAIN # kỳ vọng: PASS 58 constants
+g++ -O2 -std=c++17 -Isource tests/bench_jpk.cpp -o bench && ./bench      # RESULT PASS
+g++ -O2 -std=c++17 -Isource tests/product_test.cpp -o prod && ./prod     # RESULT PASS
+python3 tests/check.py
+python3 ../kit/tools/check_sync.py netlist/TS500.net source/ModelData.h sync_map.tsv --board MAIN
+python3 ../kit/tools/gmk.py check --root . --release
 ```
-## Bước tiếp theo duy nhất
-User build VST3 + pluginval trên máy, nghe kiểm, release checklist → đóng băng. Mở lại chỉ khi có lỗi đo/kỹ thuật/hành vi nghe cụ thể.
 
-## Bản đồ file
-`source/` DSP + plugin (ModelData.h hằng số; Ts500Circuit.h khối mạch; RawBlocks.h chuỗi tín hiệu; DspCore.h engine) · `tests/` bench, product test, RT check, kết quả `*.txt/json` · `tools/` compiler (check_sync dùng bản trong kit) · `netlist/` · `docs/` bằng chứng · `CMakeLists.txt`, `Project.jucer` build.
+## Đọc tiếp
+`DECISIONS.md` (sổ quyết định; mục mới nhất ở cuối thắng mục cũ) · `netlist/TS500.net` (nguồn trị số linh kiện) · `docs/TS500_HW_EVIDENCE_FORUM.md` (số đo máy thật) · `source/RawBlocks.h`, `ModelData.h`, `Ts500Circuit.h`, `DspCore.h`.

@@ -87,7 +87,9 @@ private:
     double xApplied = 0.5;
 
     int configIndex() const {
-        return (targetFit ? mp573_circuit::nConfigs : 0) + (mode ? kGains : 0) + juce::jlimit(0, kGains - 1, gain);
+        const int i = (mode ? kGains : 0) + juce::jlimit(0, kGains - 1, gain);
+        // mp573_dk.h may hold fewer fit configs than the 12 circuit ones; without this guard the index ran past `models` (crash).
+        return targetFit && i < mp573::nConfigs ? mp573_circuit::nConfigs + i : i;
     }
 
     void startSwitch(int want) {

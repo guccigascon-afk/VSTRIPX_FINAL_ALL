@@ -1,13 +1,6 @@
 // V-STRIP X dynamics = VTRC-FUSE-R3 rack (LA502 opto -> MU524, shared CT, Fast/Slow/Auto) with the MU524 cell taken from
 // the canonical VDLMU524 Hardware 1.2.1 (netlist MU524-G0 9faf3753, CompModel.h + Mu524Net.h byte copies in ../mu524/).
-// Why (DECISIONS_X D3): the TGL 1.3.3 R3 MU524 audio cell (Mu524Channel, ECC189 datasheet triodes) tops out near 13 dB GR
-// and gives 10.4 dB at TP6 -8 V (setup-guide note: 20 dB); VDLMU524 DECISIONS rejected that branch (2.0-2.4, "GR ceiling
-// ~13 dB"). Canonical cell: TP6 -> GR law calibrated on setup steps 9/10 and the -8 V / -20 dB note, pair law measured on
-// NAT R0/R1, T1 core, C6, CV feedthrough, U1.2 clip.
-// Kept from R3 (unchanged files ../dynamics/): LA502 audio + LED, B1 sense mux, C15/R18 HPF (released), U3A drive x1.25 fit,
-// R3Timing (C16 fast / C36 slow, auto = max), B4 LED inverter, TP6 rail clamp, stereo low-going bus.
-// Unit bridge (C): canonical plugin unit = MU524 XLR volts / kMuVfs (+10 dBu peak, IN at 10 as in R3 muLoad);
-// node A volts = kAlpha * kMuVfs * a (canonical comment "volts = kA*a" without the detector residual, which R3 muScGain carries).
+// Kept unchanged from R3 (../dynamics/) and canonical MU524 (../mu524/) — NEVER edit byte-locked donor files.
 #pragma once
 #include <algorithm>
 #include <array>
@@ -86,6 +79,9 @@ struct DynamicsX {
     bool secondPhase = false, halfRate = false;
     double (*sidechain)(void*, double) = nullptr;
     void* sidechainUser = nullptr;
+    // External sidechain feed (Phase 3): when useExtSense is true, detector is driven by extSenseVolts instead of internal sense.
+    bool useExtSense = false;
+    double extSenseVolts = 0.0;
     double w1 = 0, muXlr = 0, sense = 0, scIn = 0, detectorDrive = 0, selectedCt = 0, tp6 = 0, ledVolts = 0;
     double optoWeight = 0, variWeight = 0;
     bool optoIdle = false, variIdle = false, dynIdle = false;
@@ -96,8 +92,6 @@ struct DynamicsX {
     static constexpr double optoGainLoaded = vdl_comp::La502Audio::outputGain(muLoad);
     static constexpr double muScGain = 1.25 * (1 + vtrcMu524::R22 / vtrcMu524::R20);
     static constexpr double maxTp6 = vdl_comp::px::kRail - vdl_comp::px::kD4Drop;
-    // Rack trim after the MU524 XLR (R3 muRackGain role): canonical cell small-signal gain 1 kHz, no GR, measured by
-    // tests/cal_mu.cpp -> unity VARI IN vs OUT. CALIBRATION constant.
     static constexpr double muRackGain = 1.0;
 
     void prepare(double rate, bool use4) noexcept {
@@ -108,6 +102,7 @@ struct DynamicsX {
         halfRate = use4 && rate >= 176400;             // R3Realtime / ModelAdapter<.., true>
         timing.prepare(halfRate ? rate * 0.5 : rate);
         previousDrive = 0; secondPhase = false;
+        useExtSense = false; extSenseVolts = 0.0;
         w1 = muXlr = sense = scIn = detectorDrive = selectedCt = tp6 = ledVolts = 0;
         optoWeight = variWeight = 0;
         optoIdle = variIdle = dynIdle = false;
@@ -169,9 +164,13 @@ struct DynamicsX {
         } else {
             variIdle = true;
         }
-        const double bypassSense = vtrcRack::B1_BYPASS_GAIN * w1;
-        const double activeSense = vtrcRack::B1_ACTIVE_GAIN * vari.nodeA;
-        sense = bypassSense + s.variIn * (activeSense - bypassSense);
+        if (useExtSense) {
+            sense = vtrcRack::B1_BYPASS_GAIN * extSenseVolts;
+        } else {
+            const double bypassSense = vtrcRack::B1_BYPASS_GAIN * w1;
+            const double activeSense = vtrcRack::B1_ACTIVE_GAIN * vari.nodeA;
+            sense = bypassSense + s.variIn * (activeSense - bypassSense);
+        }
         if (sidechain) sense = sidechain(sidechainUser, sense);
         scIn = senseHpf.highPass(sense);
         const double stock = senseHpfStock.highPass(sense);   // both run: the switch is a 10 ms crossfade

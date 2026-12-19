@@ -23,3 +23,6 @@ scratch/
 gearmodkit/kit/gmk_st*/
 gearmodkit/kit/tmp*/
 gearmodkit/dist/
+
+# telemetry (local, never commit)
+**/evidence/telemetry.jsonl

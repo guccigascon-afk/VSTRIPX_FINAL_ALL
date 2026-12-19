@@ -1,0 +1,24 @@
+# Per-unit coverage (generated 14/12/2026). facts = rows in FACTS.tsv; queue = counts of staff numeric posts by status in QUEUE_staff_numeric_posts.tsv. anchored = netlist compared with sourced numbers (evidence file). Update when you finish a unit.
+unit	facts_rows	queue_TODO/SKIMMED/DONE/NO_DATA	netlist	anchored	groupdiy	images_read
+501	1	1/0/0/0	none in repo	NO	not searched	no
+AB528	2	9/0/0/0	none in repo	NO	not searched	no
+CP4500	6	0/28/5/0	none in repo	NO	not searched	no
+CP5176	6	14/0/0/0	none in repo	NO	53081 (not read)	no
+CP554	7	12/0/0/0	none in repo	NO	not searched	no
+DI503J	2	2/0/0/0	none in repo	NO	not searched	no
+EQ250	1	0/0/0/0	none in repo	NO	not searched	no
+EQ531T	1	2/0/0/0	none in repo	NO	not searched	no
+EQ573	5	6/0/0/0	none in repo	NO	not searched	no
+EQP501	2	10/0/0/0	none in repo	NO	not searched	no
+LA502	8	0/0/6/13	none in repo	NO	not searched	no
+LA502T	5	0/0/2/0	none in repo	NO	not searched	no
+MC624	1	7/0/0/0	none in repo	NO	not searched	no
+MP512	2	5/0/0/0	none in repo	NO	not searched	no
+MP566	2	14/0/0/0	none in repo	NO	not searched	no
+MP566-II	2	3/0/0/0	none in repo	NO	not searched	no
+MP573	21	0/0/10/21	mp573_gate/netlist/MP573_R2.net	YES: DC A..L anchor PASS + AC trace (MIC40 only); maker spec FR/THD/Zin (mp573_gate/reports/spec_vs_netlist_20261215.txt)	40529 read 14/12 (no THD/level)	15/12: forum attachments + ibb viewed (no usable numbers); imgur/postimg not readable
+MP599	1	1/0/0/0	none in repo	NO	not searched	no
+MU524	8	0/0/14/26	donors zip: VDLMU524_Hardware/netlist/mu524.net	PARTIAL: T1 DCR + input divider arithmetic (probe_mu524_t1_20261214.txt); tube path needs DK	-	15/12: forum attachments + ibb viewed (no usable numbers); imgur/postimg not readable
+SK49	1	0/0/0/0	none in repo	NO	not searched	no
+TS500	13	0/0/5/0	gearmodkit/VDLTS500_0_1_6/netlist/TS500.net	YES: probe_sweep_20261214 + anchor PASS	40941 quad (partly), 38353 STS (partly)	15/12: forum attachments + ibb viewed (no usable numbers); imgur/postimg not readable
+TrueGrit	3	1/0/0/0	(zip only in claude.ai Project, not in repo)	NO	not searched	no

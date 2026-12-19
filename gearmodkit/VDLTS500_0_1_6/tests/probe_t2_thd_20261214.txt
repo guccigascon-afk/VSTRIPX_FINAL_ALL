@@ -1,0 +1,28 @@
+## T2 1:2 (locked) out=OUT_HOT,OUT_COLD
+# gmk 0.16.5 spice thd | netlist netlist/TS500.net sha256 278d31f2 | set SW2a=HI,SW2b=HI,SW1a=LO,SW1b=LO,SW3a=HI,SW3b=HI,SW4a=HI,SW4b=HI,U6=0000,U7=0000,U8=0000,P1=1,P2=1 | models spice/models.lib 4102a86a | map sync_map.tsv | load - | rs 0
+# f 1000 Hz | in IN_HOT,IN_COLD out OUT_HOT,OUT_COLD | 30 periods, last 10 analysed | OPEN: - | D1 Z2V4: ngspice breakdown knee -4.10 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); D2 Z2V4: ngspice breakdown knee -4.10 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); T2_LM missing: 10 H PLACEHOLDER; models not VERIFIED (source and fit range in the .lib): 1N4004 UNVERIFIED, 1N914 UNVERIFIED, 2N6488 UNVERIFIED, Z2V4 UNVERIFIED
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-10,21.348,31.348,-15.77,-21.28,-33.49,-36.22,-33.50,-41.31
+0,26.818,26.818,-13.63,-13.75,-18.26,-28.24,-28.34,-44.95
+10,27.223,17.223,-19.15,-10.52,-20.27,-16.92,-22.20,-22.70
+## T2 1:2 (locked) out=T2_DRIVE
+# gmk 0.16.5 spice thd | netlist netlist/TS500.net sha256 278d31f2 | set SW2a=HI,SW2b=HI,SW1a=LO,SW1b=LO,SW3a=HI,SW3b=HI,SW4a=HI,SW4b=HI,U6=0000,U7=0000,U8=0000,P1=1,P2=1 | models spice/models.lib 4102a86a | map sync_map.tsv | load - | rs 0
+# f 1000 Hz | in IN_HOT,IN_COLD out T2_DRIVE | 30 periods, last 10 analysed | OPEN: - | D1 Z2V4: ngspice breakdown knee -4.10 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); D2 Z2V4: ngspice breakdown knee -4.10 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); T2_LM missing: 10 H PLACEHOLDER; models not VERIFIED (source and fit range in the .lib): 1N4004 UNVERIFIED, 1N914 UNVERIFIED, 2N6488 UNVERIFIED, Z2V4 UNVERIFIED
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-10,10.184,20.184,-15.77,-21.27,-33.49,-36.17,-33.47,-41.30
+0,15.653,15.653,-13.64,-13.75,-18.26,-28.25,-28.34,-45.08
+10,16.058,6.058,-19.14,-10.52,-20.26,-16.91,-22.19,-22.69
+## T2 1:1 (diag) out=OUT_HOT,OUT_COLD
+# gmk 0.16.5 spice thd | netlist tmp2y6jpho6.net sha256 4bd62181 | set SW2a=HI,SW2b=HI,SW1a=LO,SW1b=LO,SW3a=HI,SW3b=HI,SW4a=HI,SW4b=HI,U6=0000,U7=0000,U8=0000,P1=1,P2=1 | models spice/models.lib 4102a86a | map sync_map.tsv | load - | rs 0
+# f 1000 Hz | in IN_HOT,IN_COLD out OUT_HOT,OUT_COLD | 30 periods, last 10 analysed | OPEN: - | D1 Z2V4: ngspice breakdown knee -4.10 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); D2 Z2V4: ngspice breakdown knee -4.10 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); T2_LM missing: 10 H PLACEHOLDER; models not VERIFIED (source and fit range in the .lib): 1N4004 UNVERIFIED, 1N914 UNVERIFIED, 2N6488 UNVERIFIED, Z2V4 UNVERIFIED
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-10,17.587,27.587,-88.44,-91.93,-93.94,-96.55,-98.17,-99.36
+0,25.911,25.911,-22.57,-19.03,-42.13,-34.61,-33.88,-40.01
+10,26.682,16.682,-25.20,-11.76,-30.35,-20.32,-44.70,-27.91
+## T2 1:1 (diag) out=T2_DRIVE
+# gmk 0.16.5 spice thd | netlist tmp2y6jpho6.net sha256 4bd62181 | set SW2a=HI,SW2b=HI,SW1a=LO,SW1b=LO,SW3a=HI,SW3b=HI,SW4a=HI,SW4b=HI,U6=0000,U7=0000,U8=0000,P1=1,P2=1 | models spice/models.lib 4102a86a | map sync_map.tsv | load - | rs 0
+# f 1000 Hz | in IN_HOT,IN_COLD out T2_DRIVE | 30 periods, last 10 analysed | OPEN: - | D1 Z2V4: ngspice breakdown knee -4.10 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); D2 Z2V4: ngspice breakdown knee -4.10 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); T2_LM missing: 10 H PLACEHOLDER; models not VERIFIED (source and fit range in the .lib): 1N4004 UNVERIFIED, 1N914 UNVERIFIED, 2N6488 UNVERIFIED, Z2V4 UNVERIFIED
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-10,11.939,21.939,-88.49,-91.97,-93.98,-96.59,-98.21,-99.41
+0,20.262,20.262,-22.57,-19.03,-42.14,-34.61,-33.89,-40.01
+10,21.034,11.034,-25.20,-11.76,-30.35,-20.32,-44.70,-27.91

@@ -30,8 +30,8 @@ with tempfile.TemporaryDirectory() as td:
     import struct
     x=[0.0]*1200;x[0]=1.0
     r=subprocess.run([str(render),'48000','bypass=1'],input=struct.pack('<1200f',*x),capture_output=True)
-    y=list(struct.unpack('<1200f',r.stdout)) if len(r.stdout)==4800 else [];target=[0.0]*1200;target[76]=1.0
-    add(r.returncode==0 and y==target,'Bypass PDC exactly 76 samples')
+    y=list(struct.unpack('<1200f',r.stdout)) if len(r.stdout)==4800 else [];target=[0.0]*1200;target[77]=1.0
+    add(r.returncode==0 and y==target,'Bypass PDC exactly 77 samples')
 result=dict(status='PASS' if all(c['pass_'] for c in checks) else 'FAIL',checks=checks,
     scope='Core and lexical callback audit; not an instrumented JUCE host/DAW execution. Linux C heap wrapping covers this executable, not arbitrary external shared libraries.',
     c_heap_runtime='linker-wrapped malloc/calloc/realloc/free' if sys.platform.startswith('linux') else 'NOT INSTRUMENTED: source audit + C++ new/delete only; native C allocator instrumentation still required',

@@ -5,14 +5,18 @@ from gmk.core import KIT, find_ledger, load_manifest, sha
 def _sources_audit(root, dec=None):
     """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
     classes = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
-    lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0; blocked = {}
     if not os.path.isfile(lp): bad.append('sources/search_log.tsv missing')
     else:
         for ln, l in enumerate(open(lp, encoding='utf8').read().splitlines(), 1):
             if not l.strip() or l.lstrip().startswith('#'): continue
             c = (l.split('\t') + [''] * 9)[:9]; sid, cls, q, act, dt, ev, h, res, note = [x.strip() for x in c]; n += 1; t = f'row {ln} ({sid})'
             if cls not in classes: bad.append(f'{t}: unknown class {cls!r}')
-            elif act == 'OPENED': seen.add(cls)   # BLOCKED / SNIPPET_ONLY rows do not cover a class (L50)
+            elif act == 'OPENED': seen.add(cls)   # a SNIPPET_ONLY row does not cover a class (L50)
+            elif act == 'BLOCKED':                # 0.16.26: a site that refuses everyone must not stop a release: two different pages refused to `sources fetch` itself cover the class
+                fp = os.path.join(root, ev.replace('\\', '/'))
+                if 'tool=kit-fetch' in note and os.path.isfile(fp) and len(h) >= 12 and sha(fp).startswith(h.lower()) and 'all attempts failed:' in open(fp, encoding='utf8', errors='replace').read():
+                    blocked.setdefault(cls, set()).add(q)
             if act not in ('OPENED', 'SNIPPET_ONLY', 'BLOCKED', 'NONE'): bad.append(f'{t}: unknown action {act!r}')
             if res not in ('FOUND', 'NOT_FOUND') and not (act in ('BLOCKED', 'SNIPPET_ONLY', 'NONE') and res == '-'): bad.append(f'{t}: unknown result {res!r}')
             if res in ('FOUND', 'NOT_FOUND') and act != 'OPENED': bad.append(f'{t}: result={res} but action={act} (only OPENED may conclude)')
@@ -30,7 +34,8 @@ def _sources_audit(root, dec=None):
                     kws_ = mk_.group(1).split(',') if mk_ else next((r['kws'] for r in _src_plan(root)[2] if r['id'] == mp_.group(1)), [])   # stored at log time; live plan only for rows logged without kw=
                     if kws_ and not any(k.lower() in body for k in kws_): bad.append(f'{t}: evidence holds none of the gap keywords of {mp_.group(1)} {kws_[:6]}')
         for c_ in classes:
-            if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv')
+            if c_ == 'project' or len(blocked.get(c_, ())) >= 2: continue      # `project` = a claude.ai Project's own files: most people have none
+            if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)')
     return n, bad
 
 # ---- L50: the kit, not the agent, owns the page capture. A conclusion needs tool=kit-fetch | browser | kit-grep | project_search; WebFetch/WebSearch/manual text is weak ----
@@ -40,7 +45,7 @@ _IMG_CLASSES = ('designer-forum', 'build-thread', 'bench')
 def _src_accept(root, sid, dec=None):
     dp = dec or find_ledger(root, None)[0]           # 0.15.3: the Gate's ledger (DECISIONS_X.md, docs/), not only root/DECISIONS.md
     if not dp or not os.path.isfile(dp): return False
-    for l in open(dp, encoding='utf8', errors='replace').read().splitlines():
+    for l in re.sub(r'```.*?```', '', open(dp, encoding='utf8', errors='replace').read(), flags=re.S).splitlines():   # 0.16.2: a fenced ACCEPT_SRC is not a decision (check ignores fences too)
         m = re.match(r'^\s*[-*]?\s*ACCEPT_SRC\s+((?:S\d+\s*,\s*)*S\d+)\s*[:—-]\s*\S.{14,}$', l)
         if m and sid in re.findall(r'S\d+', m.group(1)): return True
     return False
@@ -85,7 +90,7 @@ def _src_strength(root, sid, cls, q, res, note, fp, ln, dec=None):
 # ---- K-A.9 `sources plan|log|grep`: search plan generated from the Gap tables + repo leads (exhaust the internet, class by class) ----
 _SRC_CLASSES = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
 _ID_RE = re.compile(r'\b(?=[A-Za-z0-9]*\d)[A-Za-z][A-Za-z0-9]+\b|\b[A-Z]{3,}\b')
-_ID_STOP = {'PASS', 'FAIL', 'UNVERIFIED', 'PROXY', 'VERIFIED', 'NOT', 'AVAILABLE', 'PLACEHOLDER', 'TODO', 'DECISIONS', 'VAC', 'DMM', 'XLR', 'THE', 'AND', 'NOTE', 'GAP', 'DSP', 'CSV', 'TSV', 'MAIN', 'JPK'}
+_ID_STOP = {'PASS', 'FAIL', 'UNVERIFIED', 'PROXY', 'VERIFIED', 'NOT', 'AVAILABLE', 'PLACEHOLDER', 'TODO', 'DECISIONS', 'VAC', 'DMM', 'XLR', 'THE', 'AND', 'NOTE', 'GAP', 'DSP', 'CSV', 'TSV', 'MAIN', 'JPK', 'DCR', 'THD', 'SAT', 'FIT', 'ALT'}
 
 def _id_tokens(text, gear=''):
     g = {w.upper() for w in re.findall(r'[A-Za-z0-9]+', gear)}
@@ -98,8 +103,13 @@ def _gap_items(root):
         sec = ''
         for l in open(dp, encoding='utf8', errors='replace').read().splitlines():
             if l.startswith('# ') and not gear:
-                g = re.split(r'\s[(|→—-]', l[2:].strip())[0].strip()
-                gear = '' if '<' in g else g
+                raw_t = l[2:].strip()
+                if '→' in raw_t:
+                    rhs = re.split(r'\s[(|—-]', raw_t.split('→', 1)[1].strip())[0].strip()
+                    if rhs and '<' not in rhs: gear = rhs
+                if not gear:
+                    g = re.split(r'\s[(|→—-]', raw_t)[0].strip()
+                    gear = '' if '<' in g else g
             if l.startswith('## '): sec = l[3:].strip(); continue
             if re.match(r'Gap', sec) and l.startswith('|'):
                 cells = [c.strip() for c in l.strip().strip('|').split('|')]
@@ -148,10 +158,54 @@ def _src_leads(root):
                 seen.add(u); leads.append(dict(url=u, ctx=sect.get(head, '') + ' ' + l, own=l + ' ' + sect.get(head, '')[:400], file=os.path.relpath(f, root).replace('\\', '/')))
     return leads
 
+_PART_RE = re.compile(r'\b(?:[A-Z]{1,4}\d{2,}[A-Z0-9]*|\d[NS][A-Z]?\d{3,}[A-Z]?)\b')
+_SEMI_RE = re.compile(r'(?:BC|BD|BF|MJ|MJE|TIP|LM|TL|NE|OP|AD|THAT|1N|2N|2S[A-Z]|J|K|P)\d|Z\d+V\d')
+_DEV_HOST = re.compile(r'(?:^|\.)(?:github|githubusercontent|juce|steinberg|cmake|python|gnu)\.(?:com|org|io)$')
+
+def _ledger_text(root):
+    dp = find_ledger(root, None)[0]; return open(dp, encoding='utf8', errors='replace').read() if dp and os.path.isfile(dp) else ''
+
+def _src_parts(root, items, gear):
+    """17/12/2026 -> (parts, noise). parts = [(name as a person would search it, token, 'bench'|'semi')] of the parts that make the sound: soul map, Gap rows, sync_map sources, netlist.
+    noise = tokens that are no part: ledger ids (S009), designators and test points (TP2, HD1), other gear (`MU524 parts list`). Real distortion data turned up under the PART, never under the gear."""
+    import glob
+    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
+    led = _ledger_text(root); soul = []; sec = ''; nets = []; refs = set(); vals = []
+    for l in led.splitlines():
+        if l.startswith('## '): sec = l[3:]
+        elif sec.startswith('Bản đồ linh hồn') and l.startswith('|'): soul.append(l)
+    for f in sorted(glob.glob(os.path.join(root, 'netlist', '*.net'))):
+        for l in rd(f).splitlines():
+            m = re.match(r'([A-Z][A-Za-z0-9]*)\s+([A-Z_]+)\s+(\S+)\s', l)
+            if m:
+                refs.add(m.group(1).upper())
+                if m.group(2) in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'OPTO', 'VCA', 'ZENER', 'OPAMP'): vals.append(m.group(3))
+            elif re.match(r'#\s*-*\s*T\d+\b', l): nets.append(l)
+    maps = [l for f in (os.path.join(root, 'sync_map.tsv'), os.path.join(root, 'docs', 'sync_map.tsv')) if os.path.isfile(f) for l in rd(f).splitlines() if re.match(r'T\d+_', l)]
+    text = re.sub(r'\((?:không khớp|loại)[^)]*\)', ' ', '\n'.join(soul + [it['text'] for it in items] + nets + maps)) + '\n' + ' '.join(vals)
+    other = {m.upper() for m in re.findall(r'\b([A-Z]{1,4}\d{2,}[A-Z0-9]*)\s+(?:parts? ?list|BOM|manual|schematic|capture)', led + text)}
+    other |= {w.upper() for w in re.findall(r'[A-Za-z0-9]+', gear)}
+    noise = lambda t: t in refs or t in other or re.fullmatch(r'(?:S\d{1,3}|TP\d+|HD\d+|REV\d+|SW\d+\w*|L\d{2}|[RCQDTGUP]\d{1,2}[A-Z]?)', t) is not None
+    cand = list(dict.fromkeys([t for t in _PART_RE.findall(text) if not noise(t)] + [v for v in vals if re.fullmatch(r'[\w-]+', v) and any(c.isdigit() for c in v)]))
+    cand = [t for t in cand if len(re.findall(r'\d', t)) >= 3 or _SEMI_RE.match(t) or t in vals]
+    cand = [t for t in cand if not any(o != t and t.startswith(o) for o in cand)]                                  # Z3002E next to Z3002: one part
+    parts = []
+    for t in cand:
+        mk = re.search(r'\b(?!(?:Guide|Design|Issue|Table|Rev|Cordell|Datasheet)\b)([A-Z][a-z]{3,}|OEP|UTC|RCA)\s+' + re.escape(t) + r'\b', text)
+        parts.append(((mk.group(1) + ' ' if mk else '') + t, t, 'semi' if _SEMI_RE.match(t) else 'bench'))
+    maker = {t[:3]: n.split()[0] for n, t, kd in parts if kd == 'bench' and ' ' in n}                              # VTB1148 next to `Carnhill VTB1847`: same series, same maker (without it the query loses half of the benches)
+    parts = [(f'{maker[t[:3]]} {t}' if kd == 'bench' and n == t and t[:3] in maker else n, t, kd) for n, t, kd in parts]
+    for mk, no in dict.fromkeys(re.findall(r'\b(Marinair|Neve|Sowter|Jensen|Lundahl|Cinemag|Haufe|UTC|Beyer)\s+(?:LO)?(\d{3,5})\b', text)): parts.append((f'{mk} {no}', no, 'bench'))   # parts whose name is a bare number
+    return parts, noise
+
 def _src_plan(root):
     """-> (gear, items, rows). row = dict(id, cls, kind, target, domain, gap, kws, lead). kind: grep|search|open|project."""
     gear, items = _gap_items(root); leads = _src_leads(root)
-    allt = list(dict.fromkeys(t for it in items for t in it['toks']))
+    verdict_words = {'BỎ', 'QUA', 'GHI', 'SỬA', 'FAIL', 'PASS', 'GAP', 'ACCEPT', 'UNVERIFIED', 'VERIFIED', 'PROXY', *(f'H{k}' for k in range(1, 10))}   # 0.16.20: words of the kit, not of the part
+    for it in items: it['toks'] = [t for t in it['toks'] if t.upper() not in verdict_words]
+    parts, noise = _src_parts(root, items, gear)
+    for it in items: it['toks'] = [t for t in it['toks'] if not noise(t)]
+    allt = list(dict.fromkeys([t for _, t, _ in parts] + [t for it in items for t in it['toks']]))
     rows = []
     def add(cls, kind, target, domain='-', gap='-', kws=None, lead='-'):
         rows.append(dict(cls=cls, kind=kind, target=target, domain=domain, gap=gap, kws=list(kws if kws is not None else allt), lead=lead))
@@ -166,6 +220,7 @@ def _src_plan(root):
         return 'web'
     scored = []
     for ld in leads:
+        if _DEV_HOST.search(re.sub(r'https?://([^/]+).*', r'\1', ld['url']).lower()) or re.search(r'[?&]board=', ld['url']) or re.match(r'sources/(?:ds|ref)/', ld['file']): continue   # build tools, a forum's front page, files already in the Project
         ct = set(_id_tokens(ld['ctx'], gear)); best = max(items, key=lambda it: len(ct & set(it['toks'])), default=None)
         ov = sorted(ct & set(best['toks'])) if best else []
         own = _id_tokens(ld.get('own', ''), gear)   # terms the Project itself cites for this page (its line + section head)
@@ -176,16 +231,19 @@ def _src_plan(root):
     for sc, ld, gname, kws in scored[:14]:
         add(cls_of(ld['url']), 'open', ld['url'], re.sub(r'https?://([^/]+).*', r'\1', ld['url']), gname, kws, ld['file'])
         h = re.sub(r'https?://([^/]+).*', r'\1', ld['url'])
-        if h not in hosts: hosts.append(h)
-    for h in hosts[:2]: add('designer-forum', 'search', f'site:{h} "{gear}" {qk}'.strip(), h)
-    for h in ('groupdiy.com', 'diyaudio.com', 'gearspace.com'): add('designer-forum', 'search', f'site:{h} "{gear}" {qk}'.strip(), h)
-    for h in ('groupdiy.com', 'diyaudio.com', 'gearspace.com'): add('build-thread', 'search', f'site:{h} "{gear}" build OR clone OR DIY OR schematic', h)
-    for h in (hosts[:1] + ['audiosciencereview.com', 'groupdiy.com']): add('bench', 'search', f'"{gear}" measurement OR "test point" OR DCR OR bench {qk}'.strip(), h)
-    add('patent', 'search', f'"{gear}" patent {" ".join(allt[:4])}'.strip(), 'patents.google.com')
-    parts = [t for t in allt if re.fullmatch(r'[A-Z]{1,3}\d{3,}[A-Z0-9]*', t)][:6]
-    for pt in parts: add('datasheet', 'search', f'{pt} datasheet', 'manufacturer site / alldatasheet.com / octopart.com', pt, [pt])
+        if h not in hosts and cls_of(ld['url']) == 'designer-forum': hosts.append(h)
+    for h in hosts[:2] + [x for x in ('groupdiy.com', 'diyaudio.com', 'gearspace.com') if x not in hosts[:2]]: add('designer-forum', 'search', f'site:{h} "{gear}"', h)
+    add('build-thread', 'search', f'"{gear}" build OR clone OR DIY OR schematic', 'groupdiy.com / diyaudio.com / gearspace.com')
+    add('bench', 'search', f'"{gear}" review measured THD "maximum input" OR "test point" OR bench', 'soundonsound.com / audiosciencereview.com / web')
+    for name, t, kind in [p for p in parts if p[2] == 'bench'][:8]:                                                  # 17/12/2026: by part, then the machines that share it
+        xf = kind == 'bench' and (t.isdigit() or re.search(r'\bT\d+\b[^\n]*' + re.escape(t), '\n'.join(it['text'] for it in items) + _ledger_text(root)))
+        # wording tested on the web 17/12/2026: "<part> THD distortion measurement" returns only articles ABOUT distortion; naming the kind of part, 20 Hz and dBu returns the benches
+        add('bench', 'search', f'{name} audio transformer distortion % at 20Hz +dBu tested groupdiy' if xf else f'{name} distortion % vs level dBu tested harmonics 2nd 3rd groupdiy', 'web', name, [t])
+    add('patent', 'search', f'"{gear}" patent {" ".join(p[0] for p in parts[:3])}'.strip(), 'patents.google.com')
+    for name, t, kind in [p for p in parts if p[2] == 'semi'][:8]: add('datasheet', 'search', f'{name} datasheet curves', 'manufacturer site / alldatasheet.com / octopart.com', t, [t])
+    for name, t, kind in [p for p in parts if p[2] == 'bench'][:8]: add('datasheet', 'search', f'{name} datasheet', 'manufacturer site', t, [t])
     if not parts: add('datasheet', 'search', f'{gear} datasheet {qk}'.strip(), 'manufacturer site / alldatasheet.com')
-    add('web', 'search', f'"{gear}" {qk} schematic manual service manual'.strip(), 'web')
+    add('web', 'search', f'"{gear}" schematic manual service manual', 'web')
     import hashlib as _h
     for r in rows: r['id'] = 'P' + _h.sha1(f"{r['cls']}|{r['kind']}|{r['target']}".encode('utf8')).hexdigest()[:4].upper()   # stable: ids do not shift when rows are added/removed
     return gear, items, rows
@@ -216,7 +274,7 @@ def _src_plan_cmd(root):
         if r['kind'] == 'grep': print(f'GREP {r["id"]} [repo] gmk.py sources grep --root <P> --plan {r["id"]}   (pattern: {r["target"]})')
     for r in todo:
         if r['kind'] in ('search', 'project'): print(f'SEARCH {r["id"]} [{r["cls"]}] {r["target"]}   @ {r["domain"]}')
-    print('Then per row: open the page (WebFetch / built-in browser), save its text to a file, and run `gmk.py sources log <class> <url> --evidence <file> --result FOUND|NOT_FOUND --plan <id> --root <P>`; the gate refuses evidence that holds none of the row keywords.')
+    print('Then per row: `gmk.py sources fetch <class> <url> --quote "<exact sentence>" --plan <id> --root <P>`; if the site blocks it, open it in a browser and run `sources attach <class> <url> --text F --shot PNG --quote "..."` (`sources log` is for class project only; the release audit refuses it elsewhere); the gate refuses evidence that holds none of the row keywords.')
     return 0
 
 def _src_next_id(lp):
@@ -301,11 +359,12 @@ _WALL_RX = re.compile(r'(please (log ?in|sign ?in)|you (must|need to) (be )?(log
 def _src_save_imgs(root, sid, base, imgs, cap=12):
     """download the content images of a captured page next to its evidence (so the agent can LOOK at them with Read); -> [header lines]"""
     import urllib.parse; out = []; evd = os.path.join(root, 'sources', 'ev')
-    for k, u in enumerate(imgs[:cap], 1):
+    for k, u in enumerate(imgs[:max(cap * 4, 48)], 1):
+        if len(out) >= cap: break
         st, ct, b = _http_get(urllib.parse.urljoin(base, u), _UA_BROWSER)
         d = _png_dims(b) if st == 200 else None
         if st != 200 or not d or len(b) < 2000: continue
-        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{k}{ext}'; open(os.path.join(evd, fn), 'wb').write(b)
+        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{len(out) + 1}{ext}'; open(os.path.join(evd, fn), 'wb').write(b)
         out.append(f'# img: sources/ev/{fn} sha={hashlib.sha256(b).hexdigest()} dims={d[0]}x{d[1]}')
     return out
 
@@ -389,9 +448,10 @@ def _src_fetch_cmd(root, rest):
         _src_store(root, cls, url, f'status=BLOCKED attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
         print(f'BLOCKED {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
     hit = [k for k in kws if k.lower() in text.lower()]
-    if hit:
-        qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
-        if len(qt) < 20 or qt.lower() not in re.sub(r'\s+', ' ', text).lower():
+    qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
+    qt_ok = len(qt) >= 20 and qt.lower() in re.sub(r'\s+', ' ', text).lower()
+    if hit or qt_ok:
+        if not qt_ok:
             sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Read the page, copy one real line (>=20 chars). Capture NOT logged.')
         res = 'FOUND'
     else:

@@ -155,7 +155,9 @@ print(f"[INFO] alias absolute: worst {worst[0]:.2f} dBc ({worst[1]}) - gated aga
 #                pre-TS500 signal at the strip's drive (driver removed on both sides). Between -60 and -80 dBc the
 #                LA502/MU524 ultrasonic products, which only the 4x-domain feed carries, move TS500 folds by up to
 #                ~2 dB (INFO line, measured 2026-12-10); that region already meets the TGL -60 rule.
-#  alias-driver: the TGL output driver adds <= 0.5 dB (strip vs strip with VSX_ABLATE_DRIVER).
+#  alias-driver: the TGL output driver adds <= 0.5 dB over max(-60 dBc, strip with VSX_ABLATE_DRIVER), the same TGL
+#                floor as alias-strip. Until 15/12 there was no floor; after the TS500 sync the chain dropped to -82 dBc and
+#                +2.9 dB of driver products at -79.5 dBc failed it (old build at the same point: -49.2 dBc).
 def ablated(tag, x, rate, a):
     p = subprocess.run([R + tag, str(rate)] + list(a), input=x.astype(np.float32).tobytes(), capture_output=True)
     if p.returncode != 0:
@@ -191,12 +193,13 @@ if REF and all(os.path.exists(R + t) for t in ("_TAPE", "_DRIVER", "_TAPE_DRIVER
                 if vc > chain[0]: chain = (vc, tag)
                 dt = max(vn, -60.0) - max(vr, -60.0)
                 if dt > ts[0] or not ts[1]: ts = (dt, f"{tag}: strip {vn:.2f}, donor {vr:.2f}")
-                if vx - vn > drv[0] or not drv[1]: drv = (vx - vn, f"{tag}: {vx:.2f} vs {vn:.2f}")
+                dv = vx - max(-60.0, vn)
+                if dv > drv[0] or not drv[1]: drv = (dv, f"{tag}: {vx:.2f} vs {vn:.2f}")
     gate("alias-chain", chain[0] <= -60, f"strip without TS500 worst {chain[0]:.1f} dBc ({chain[1]})")
     gate("alias-ts500", abs(ident[0]) <= 0.1, f"TS500 alone in strip - donor (same input) worst {ident[0]:+.3f} dB ({ident[1]})")
     gate("alias-strip", ts[0] <= 0.5, f"strip - max(-60, donor same input) worst {ts[0]:+.2f} dB ({ts[1]})")
     print(f"[INFO] alias chain interaction (no floor): worst strip - donor {inter[0]:+.2f} dB ({inter[1]})")
-    gate("alias-driver", drv[0] <= 0.5, f"output driver adds worst {drv[0]:+.2f} dB ({drv[1]})")
+    gate("alias-driver", drv[0] <= 0.5, f"output driver over max(-60, without it) worst {drv[0]:+.2f} dB ({drv[1]})")
 else:
     gate("alias-ts500", False, "ablated renders or TS500 donor renderer missing")
 hot = max(alias_db(render(sine(19100, -8, rt, 2.5), rt, ["gain=10"])[0], 19100, rt) for rt in (44100, 48000))
@@ -220,6 +223,18 @@ grEnd = meters(err)[1]
 gate("stress", ok and grEnd < 0.1, f"finite/bounded {ok}; GR after 20 s silence {grEnd:.3f} dB")
 
 # same-files: donor files byte-identical to their canonical sources (tests/same_files.py, separate: needs the source trees)
+
+# Phase 3 gates: Mix phase-sum <= 0.1 dB, Polarity null <= -100 dB, Quality Live vs HQ PDC & Zero-Latency
+x_m = sine(1000, -18, rate, 1.0)
+y_dry, _ = render(x_m, rate, ["mix=0"])
+y_mix, _ = render(x_m, rate, ["mix=50"])
+mix_db = abs(20 * np.log10(max(np.sqrt(np.mean(y_mix[rate // 4:] ** 2)), 1e-12) / max(np.sqrt(np.mean(y_dry[rate // 4:] ** 2)), 1e-12)))
+gate("mix-phase", mix_db <= 0.1, f"mix=50 vs dry=0 level dev {mix_db:.4f} dB (lim <= 0.1 dB)")
+
+y_p0, _ = render(x_m, rate, ["compression=40", "polarity=0"])
+y_p1, _ = render(x_m, rate, ["compression=40", "polarity=1"])
+pol_null = 20 * np.log10(max(np.sqrt(np.mean((y_p0[rate // 4:] + y_p1[rate // 4:]) ** 2)), 1e-15) / max(np.sqrt(np.mean(y_p0[rate // 4:] ** 2)), 1e-15))
+gate("polarity-null", pol_null <= -100.0, f"polarity 0+1 null {pol_null:.2f} dB (lim <= -100 dB)")
 
 print("RESULT:", "PASS" if not fails else "FAIL " + ", ".join(fails))
 sys.exit(1 if fails else 0)

@@ -7,7 +7,7 @@ usage:
   python3 -I fit_curve.py bjt    <data.csv> --name Q_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
   python3 -I fit_curve.py jfet   <data.csv> --name J_NAME --src SRC_ID [--pol N|P] [--verify-spice]
   python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--verify-spice]
-  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P] [--t 27]
+  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode --out <FILE|-> [--pol N|P] [--t 27]
 
 CSV columns (header/comments ignored):
   diode / zener: v_v, i_a               (zener includes negative V/I points for breakdown)
@@ -347,7 +347,7 @@ def main():
     verify_sp = '--verify-spice' in a
     want_json = '--json' in a
     a = [x for x in a if x not in ('--verify-spice', '--json')]
-    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None}
+    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None, '--out': None}
     pos = []
     i = 1
     while i < len(a):
@@ -357,10 +357,15 @@ def main():
             pos.append(a[i]); i += 1
     if mode == 'verify':
         if len(pos) != 3:
-            sys.exit(__doc__)
+            print(__doc__, file=sys.stderr)
+            sys.exit(2)
+        if not opt['--out']:
+            print('FAIL fit_curve.py verify requires --out <path> (or --out - to skip writing evidence)', file=sys.stderr)
+            sys.exit(2)
         lib_p, mname, csv_p = pos
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import dk as _dk
+        from gmk.core import card_sha, csv_method, json_schema_v1, sha as _sha
         cards = _dk.parse_models(lib_p)
         if mname.upper() not in cards:
             sys.exit(f'FAIL {mname} not found in {lib_p}')
@@ -374,29 +379,33 @@ def main():
         stats = getattr(verify_with_ngspice, 'last_stats', {}) or {}
         if res is None:
             if want_json:
-                import json; print(json.dumps({'pass': False, 'error': 'ngspice not installed', 'model': mname.upper()}))
+                import json
+                print(json.dumps(json_schema_v1('curve-check', False, status='TOOL_ERROR', exit_code=3, error='ngspice not installed', model=mname.upper())))
             sys.exit(3)                          # NOT RUN / TOOL_ERROR is not a pass
         if res is False:
             if want_json:
-                import json; print(json.dumps({'pass': False, 'model': mname.upper(), **stats}))
+                import json
+                print(json.dumps(json_schema_v1('curve-check', False, model=mname.upper(), **stats)))
             sys.exit(1)
         # 0.14.1+: the evidence `check` ties VERIFIED to (card sha + CSV sha + method=table + numeric error %); only this tool writes it
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from gmk.core import card_sha, csv_method, sha as _sha
-        os.makedirs('evidence', exist_ok=True)
-        ep = os.path.join('evidence', f'curve_{mname.upper()}.txt')
-        err_line = ''
-        if 'max_rel_err' in stats and 'median_rel_err' in stats:
-            err_line = f'# max_rel_err = {stats["max_rel_err"]:.2f}% | median_rel_err = {stats["median_rel_err"]:.2f}%\n'
-        hfe_line = ''
-        if stats.get('hfe_max_rel_err') is not None and stats.get('hfe_median_rel_err') is not None:
-            hfe_line = f'# hFE: max_rel_err = {stats["hfe_max_rel_err"]:.2f}% | median_rel_err = {stats["hfe_median_rel_err"]:.2f}%\n'
-        open(ep, 'w', encoding='utf8').write(f'# curve-check {mname.upper()} card sha256 {card_sha(lib_p, mname)} csv {csv_p.replace(os.sep, "/")} sha256 {_sha(csv_p, 8)} method {csv_method(csv_p)}\n'
-                                             f'# kind {k_arg} | max-err {opt["--max-err"] or "-"} | {len(d)} points | models {lib_p}\n'
-                                             f'{err_line}{hfe_line}=> PASS\n')
-        print(f'# evidence written: {ep}')
+        ep = opt['--out']
+        if ep != '-':
+            ep_dir = os.path.dirname(os.path.abspath(ep))
+            if ep_dir:
+                os.makedirs(ep_dir, exist_ok=True)
+            err_line = ''
+            if 'max_rel_err' in stats and 'median_rel_err' in stats:
+                err_line = f'# max_rel_err = {stats["max_rel_err"]:.2f}% | median_rel_err = {stats["median_rel_err"]:.2f}%\n'
+            hfe_line = ''
+            if stats.get('hfe_max_rel_err') is not None and stats.get('hfe_median_rel_err') is not None:
+                hfe_line = f'# hFE: max_rel_err = {stats["hfe_max_rel_err"]:.2f}% | median_rel_err = {stats["hfe_median_rel_err"]:.2f}%\n'
+            open(ep, 'w', encoding='utf8').write(f'# curve-check {mname.upper()} card sha256 {card_sha(lib_p, mname)} csv {csv_p.replace(os.sep, "/")} sha256 {_sha(csv_p, 8)} method {csv_method(csv_p)}\n'
+                                                 f'# kind {k_arg} | max-err {opt["--max-err"] or "-"} | {len(d)} points | models {lib_p}\n'
+                                                 f'{err_line}{hfe_line}=> PASS\n')
+            print(f'# evidence written: {ep}')
         if want_json:
-            import json; print(json.dumps({'pass': True, 'model': mname.upper(), 'evidence': ep, **stats}))
+            import json
+            print(json.dumps(json_schema_v1('curve-check', True, model=mname.upper(), evidence=(None if ep == '-' else ep), **stats)))
         return
 
     if not pos:

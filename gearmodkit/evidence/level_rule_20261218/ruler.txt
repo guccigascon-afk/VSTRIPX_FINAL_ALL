@@ -1,0 +1,6 @@
+f0   415: kit NMR of raw alias  +19.0 dB | at the published threshold  +19.0 dB @ 7995 Hz | alone at 85 dB SPL +26.7
+f0   932: kit NMR of raw alias  +22.4 dB | at the published threshold  +16.9 dB @ 636 Hz | alone at 85 dB SPL +37.9
+f0  1480: kit NMR of raw alias  +22.8 dB | at the published threshold  +14.8 dB @ 880 Hz | alone at 85 dB SPL +39.5
+f0  2093: kit NMR of raw alias  +24.3 dB | at the published threshold   +8.9 dB @ 1505 Hz | alone at 85 dB SPL +30.2
+f0  3136: kit NMR of raw alias  +25.8 dB | at the published threshold   +9.8 dB @ 196 Hz | alone at 85 dB SPL +34.8
+f0  3951: kit NMR of raw alias  +35.7 dB | at the published threshold  +24.7 dB @ 2673 Hz | alone at 85 dB SPL +46.4

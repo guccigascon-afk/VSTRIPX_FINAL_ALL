@@ -1,0 +1,410 @@
+"""gmk.ospick — os-pick: lowest oversampling of a `dk bridge` plugin whose deviation from the 16x Oracle stays under the masking threshold.
+Measure (not a listening test): error = product - Oracle (everything the product adds: alias, filter, gain), noise-to-mask ratio per Bark band against
+a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
+import math, os, re, shlex, shutil, subprocess, sys, tempfile
+from gmk.core import GMK, VERSION, build_cpp, sha, usage_exit
+
+def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
+def _tq(f): import numpy as np; k = np.maximum(f, 20) / 1000; return 3.64 * k ** -0.8 - 6.5 * np.exp(-0.6 * (k - 3.3) ** 2) + 1e-3 * k ** 4
+def _spread(dz): import numpy as np; return 15.81 + 7.5 * (dz + 0.474) - 17.5 * np.sqrt(1 + (dz + 0.474) ** 2)
+
+LIN_DB, LIN_DEG = 0.1, 5.0        # AGENTS ear table: a level/phase offset below this is not heard (also safe vs 35 us L/R phase cue, A38)
+BASS_HARM_CAP_DB = -60.0          # 0.a (A21/A22): below 100 Hz fundamental, cap each harmonic error at 0.1% (-60 dB)
+
+def _nums(text, flag, many=True):
+    """Parse a numeric CLI value; a malformed one exits with a one-line FAIL, not a traceback (audit 18/12)."""
+    try:
+        v = [float(x) for x in str(text).split(',')]
+    except ValueError:
+        sys.exit(f'FAIL os-pick {flag}: want {"comma-separated numbers (e.g. -18,0)" if many else "one number"}, got {text!r}')
+    if not many and len(v) != 1: sys.exit(f'FAIL os-pick {flag}: want one number, got {text!r}')
+    if not all(math.isfinite(x) for x in v): sys.exit(f'FAIL os-pick {flag}: values must be finite, got {text!r}')
+    return v if many else v[0]
+
+def dbfs_to_dbu(dbfs_list, vin, input_gain_db=0.0):
+    """Convert peak dBFS levels (anchored to vin V/FS) + optional pre-circuit input gain (dB) to equivalent sine dBu levels."""
+    dbu0 = 20.0 * math.log10(max(float(vin), 1e-12) / (math.sqrt(2.0) * 0.7745966692414834))
+    return [round(dbu0 + float(db) + float(input_gain_db), 2) for db in dbfs_list]
+
+def linear_and_alias(ref, err, fs, spl_loud=85.0):
+    """Separate worst linear mag/phase offset per third-octave band from alias-only NMR (0.e / A28)."""
+    import numpy as np
+    n = len(ref); h = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(n) / n); ref_w = ref * h; err_w = err * h
+    Rc = np.fft.rfft(ref_w) * 4 / n; Ec = np.fft.rfft(err_w) * 4 / n; R = np.abs(Rc)
+    fq = np.arange(len(R)) * fs / n; Ec_al = Ec.copy()
+    worst_db, worst_deg, lin_fc = 0.0, 0.0, 0.0
+    tot_p = float(np.sum(R ** 2))
+    for k in range(31):
+        b = (fq >= 20 * 2 ** (k / 3)) & (fq < 20 * 2 ** ((k + 1) / 3)); p = float(np.sum(R[b] ** 2))
+        if p <= 0: continue
+        g = np.sum(Ec[b] * np.conj(Rc[b])) / p
+        Ec_al[b] -= g * Rc[b]
+        if tot_p > 0 and p / tot_p < 1e-3: continue
+        db = float(20 * np.log10(abs(1 + g) + 1e-30)); deg = float(np.degrees(np.angle(1 + g)))
+        if abs(db) > abs(worst_db): worst_db, lin_fc = db, float(20 * 2 ** ((k + 0.5) / 3))
+        if abs(deg) > abs(worst_deg): worst_deg = deg
+    cal = spl_loud - 10 * np.log10(max(np.sum(R ** 2) / 1.5, 1e-60))
+    E = np.abs(Ec_al); LR = 20 * np.log10(R + 1e-30) + cal; LE = 20 * np.log10(E + 1e-30) + cal
+    band = (fq >= 20) & (fq <= 20000); m = np.where((LR > -20) & band)[0]; zm = _bark(fq[m]); al = (-999.0, 0.0)
+    for zc in np.arange(0.5, 25, 0.5):
+        sel = np.where(band & (np.abs(_bark(fq) - zc) <= 0.5) & (LE > -40))[0]
+        if not len(sel): continue
+        noise = 10 * np.log10(np.sum(10 ** (LE[sel] / 10)) / 1.5); fc = fq[sel][np.argmax(LE[sel])]
+        thr = 10 ** (_tq(fc) / 10) + np.sum(10 ** ((LR[m] + _spread(zc - zm) - (14.5 + zm)) / 10)) / 1.5
+        v = float(noise - 10 * np.log10(thr))
+        if v > al[0]: al = (v, float(fc))
+    return {'lin_db': worst_db, 'lin_deg': worst_deg, 'lin_fc': lin_fc, 'alias_nmr': al[0], 'alias_fc': al[1]}
+
+def nmr(ref, err, fs, spl_loud=85.0, music=False):
+    """Worst NMR (dB) and its centre frequency. ref/err: equal-length arrays. Hann window (0.16.15): with a rectangular one a step at the end of the
+    array (resampler tail, coupling-cap drift) spread over every bin and read as noise: xfmr_amp +1.1 dB at 8x was that, not the product (-22 dB).
+    music=True (0.16.25): (1) a plain level/phase offset of a third-octave band is not noise: below 0.1 dB AND 5 deg it is taken out, above it stays in
+    (MP573 2x, 15 kHz: -0.04 dB, -2.4 deg read as NMR +5.4 dB; the alias itself is -24 dB); (2) spl_loud is the level of the whole signal, not of its loudest line."""
+    import numpy as np
+    n = len(ref); h = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(n) / n); ref = ref * h; err = err * h
+    Rc = np.fft.rfft(ref) * 4 / n; Ec = np.fft.rfft(err) * 4 / n; R = np.abs(Rc)       # 4/n: tone peak = its amplitude
+    cal = spl_loud - 20 * np.log10(max(R.max(), 1e-30))
+    if music:
+        fq = np.arange(len(R)) * fs / n
+        for k in range(31):                                                   # third octaves from 20 Hz
+            b = (fq >= 20 * 2 ** (k / 3)) & (fq < 20 * 2 ** ((k + 1) / 3)); p = np.sum(R[b] ** 2)
+            if p <= 0: continue
+            g = np.sum(Ec[b] * np.conj(Rc[b])) / p                            # product = (1 + g) x Oracle in this band
+            if abs(20 * np.log10(abs(1 + g) + 1e-30)) < LIN_DB and abs(np.degrees(np.angle(1 + g))) < LIN_DEG: Ec[b] -= g * Rc[b]
+        cal = spl_loud - 10 * np.log10(max(np.sum(R ** 2) / 1.5, 1e-60))
+    E = np.abs(Ec)
+    LR = 20 * np.log10(R + 1e-30) + cal; LE = 20 * np.log10(E + 1e-30) + cal
+    fr = np.arange(len(R)) * fs / n; band = (fr >= 20) & (fr <= 20000)
+    m = np.where((LR > -20) & band)[0]; zm = _bark(fr[m]); worst = (-999.0, 0.0)
+    for zc in np.arange(0.5, 25, 0.5):
+        sel = np.where(band & (np.abs(_bark(fr) - zc) <= 0.5) & (LE > -40))[0]
+        if not len(sel): continue
+        noise = 10 * np.log10(np.sum(10 ** (LE[sel] / 10)) / 1.5)          # 1.5 = Hann noise bandwidth (a tone fills 3 bins)
+        fc = fr[sel][np.argmax(LE[sel])]
+        thr = 10 ** (_tq(fc) / 10) + np.sum(10 ** ((LR[m] + _spread(zc - zm) - (14.5 + zm)) / 10)) / 1.5
+        v = noise - 10 * np.log10(thr)
+        if v > worst[0]: worst = (v, float(fc))
+    band_idx = np.where(band)[0]
+    if len(band_idx):
+        i0 = band_idx[int(np.argmax(R[band_idx]))]; tot_p = float(np.sum(R[band_idx] ** 2))
+        sl0 = slice(max(0, i0 - 1), i0 + 2); p0 = float(np.sum(R[sl0] ** 2))
+        f0 = float(np.sum(fr[sl0] * (R[sl0] ** 2)) / p0) if p0 > 0.0 else float(fr[i0])
+        if 20.0 <= f0 < 100.0 and tot_p > 0.0 and p0 / tot_p >= 0.1:
+            r0 = np.sqrt(p0 / 1.5)
+            for k in range(2, 11):
+                fk = k * f0
+                if fk > 20000.0: break
+                ik = int(round(fk * n / fs))
+                if ik - 1 <= i0 + 1 or ik >= len(E): continue
+                ek = np.sqrt(float(np.sum(E[max(0, ik - 1):ik + 2] ** 2)) / 1.5)
+                if ek > 0.0:
+                    v_bass = float(20.0 * np.log10(ek / max(r0, 1e-30)) - BASS_HARM_CAP_DB)
+                    if v_bass > worst[0]: worst = (v_bass, float(fk))
+    return worst
+
+# 0.16.25: what the pick is made on. Partials on a 1 Hz grid with fixed phases: the same periodic waveform at every sample rate, no resampler in the source.
+MUSIC = ('3 tones 1.2/2.6/6 kHz', 'sawtooth lead 523 Hz', 'cymbal noise 5-16 kHz', 'full mix (pink noise)', 'solo high note 3.1 kHz', 'bass note 41 Hz + snare')   # 0.a: the bass note puts >=10% of the power in one <100 Hz line, so the -60 dB harmonic cap can fire; the solo: little to mask its alias, and real (JFET DI 2x: passes the other 4, +19 dB here)
+SINES = {'5 kHz sine': (5003,), '9+11 kHz sines': (9001, 11003)}                # one pure tone at overload level: --strict only
+
+def wave(name, fs_out, n, fs=48000):
+    """Test signal `name` at fs_out (a multiple of fs), n samples at fs long, peak <= 1."""
+    import numpy as np
+    osf = int(round(fs_out / fs)); N = n * osf
+    tones = (1245, 2637, 6007) if name == MUSIC[0] else SINES.get(name)
+    if tones:
+        t = np.arange(N) / fs_out; return sum(np.sin(2 * np.pi * f * t) for f in tones) / len(tones)
+    if name == MUSIC[4]:
+        t = np.arange(N) / fs_out; return sum(a_ * np.sin(2 * np.pi * 3136 * k * t + k) for k, a_ in ((1, 1.0), (2, 0.25), (3, 0.06))) / 1.31
+    f = np.arange(20, 18000); ph = np.random.default_rng(7).uniform(0, 2 * np.pi, len(f))
+    a = {MUSIC[1]: np.where(f % 523 == 0, 523.0 / f, 0.0), MUSIC[2]: np.where((f > 5000) & (f < 16000), 1.0, 0.0), MUSIC[3]: 1 / np.sqrt(f),
+         MUSIC[5]: np.where(f == 41, 1.0, 0.0) + np.where(f == 82, 0.3, 0.0) + np.where(f == 123, 0.1, 0.0) + np.where((f >= 200) & (f <= 5000), 0.008, 0.0)}[name]
+    def syn(k): S = np.zeros(fs * k // 2 + 1, complex); S[f] = a * np.exp(1j * ph) * k; return np.fft.irfft(S, fs * k)
+    x = syn(osf) / np.abs(syn(8)).max()                                           # one scale for every rate
+    return np.tile(x, N // len(x) + 1)[:N]
+
+ORACLE_CPP = r'''#include "orc_dk.h"
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+int main(int c, char** v) { long bad = 0; for (int k = 2; k + 1 < c; k += 2) {
+    std::FILE* f = std::fopen(v[k], "rb"); if (!f) return 2; std::fseek(f, 0, SEEK_END); const size_t n = size_t(std::ftell(f)) / 8; std::rewind(f);
+    std::vector<double> x(n); if (std::fread(x.data(), 8, n, f) != n) return 2; std::fclose(f);
+    static gmkdk::Model m; m.prepare(*orc::configs[0], std::atof(v[1]), nullptr); for (double& a : x) a = m.process(a); bad += m.fails;
+    f = std::fopen(v[k + 1], "wb"); if (!f) return 2; std::fwrite(x.data(), 8, n, f); std::fclose(f); }
+    std::printf("%ld\n", bad); return 0; }'''
+
+def emit_cmd(gmk, net, opt, d):
+    c = [sys.executable, gmk, 'dk', 'emit', net, '--models', opt['--models'], '--in', opt['--in'], '--out', opt['--out'], '--gnd', opt['--gnd'], '--config', 'MAIN=' + opt['--set'], '--name', 'orc', '--outdir', d]
+    for k in ('--map', '--load', '--board', '--rs', '--close', '--core', '--fit', '--linearize'):
+        if opt.get(k) and opt[k] not in ('0', 'on'): c += [k, opt[k]]
+    return subprocess.run(c, capture_output=True, text=True, encoding='utf-8', errors='replace')
+
+def oracle_runs(gmk, net, opt, fs8, xs, strict=True):
+    """Full circuit (never linearised) through the kit's C++ core at rate fs8 -> [output]. 0.16.25: was the Python solver, > 8 minutes on full-band signals. This tool
+    compares oversampling factors of one solver; the solver itself is held against Python and ngspice by `dk verify-cpp` and `audit-4b`."""
+    import numpy as np
+    with tempfile.TemporaryDirectory(prefix='gmk_orc_') as d:
+        r = emit_cmd(gmk, net, opt, d)
+        if r.returncode and not strict: return None
+        if r.returncode: sys.exit(f'FAIL os-pick: Oracle circuit: {(r.stderr or r.stdout)[-400:]}')
+        src, exe = os.path.join(d, 'orc.cpp'), os.path.join(d, 'orc' + ('.exe' if os.name == 'nt' else '')); nv_ = int((re.findall(r'nl ports (\d+)', open(os.path.join(d, 'orc_dk.h'), encoding='utf-8').read()) or ['0'])[0])
+        open(src, 'w', encoding='utf-8').write((f'#define GMK_DK_NV_ONLY {nv_ if nv_ <= 10 or nv_ == 12 else 0}\n') + ORACLE_CPP)
+        rc, log, _ = build_cpp(src, exe, [d])
+        if rc != 0: sys.exit(f'FAIL os-pick: Oracle build: {log[-400:]}')
+        fl = []
+        for i, x in enumerate(xs): fl += [os.path.join(d, f'x{i}'), os.path.join(d, f'y{i}')]; np.asarray(x, dtype=np.float64).tofile(fl[-2])
+        r = subprocess.run([exe, repr(fs8), *fl], capture_output=True, text=True)
+        if not strict and (r.returncode or r.stdout.strip() != '0'): return None
+        if r.returncode or r.stdout.strip() != '0': sys.exit(f'FAIL os-pick: the Oracle did not solve every sample (rc {r.returncode}, {r.stdout.strip() or "?"} failed): lower --levels or fix the circuit model')
+        return [np.fromfile(p_) for p_ in fl[1::2]]
+
+def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=0.0):
+    """0.16.27 -> (parts, text lines). The parts (transistor, diode, tube, op-amp) whose curve nobody hears at any level the plugin can receive: they become constants and
+    leave the solver. Judged against the full circuit at the same oversampling (so its error cannot hide behind alias that is already there), on the same signals as the OS, at
+    --levels AND at +6 dBFS, every knob position: a combination stays only if every case is under the masking limit. Clipping is kept: it is one of the cases."""
+    import numpy as np
+    from concurrent.futures import ThreadPoolExecutor
+    from scipy.signal import resample_poly
+    from gmk.dkcmd import dk_setup
+    fs = 48000; n = int(fs * 1.5); w = slice(n - fs - 2400, n - 2400); amp = lambda lev: np.sqrt(2.0) * 0.7745966692414834 * 10.0 ** (lev / 20.0)
+    hot = 20 * np.log10(2 * vin * 10.0 ** (input_gain_db / 20.0) / amp(0.0)); lv = sorted({round(x, 2) for x in (*levels, max(hot, max(levels)))}); cases = [(sn, l) for l in reversed(lv) for sn in sigs]
+    refs_ = []
+    for d_ in dk_setup(net, {**opt, '--set': posn[0], '--linearize': ''})['devs']:
+        if d_['kind'] != 'CORE' and d_['ref'] not in refs_: refs_.append(d_['ref'])
+    def render(ps, lin, k, cs, strict=True):
+        ys = oracle_runs(gmk, net, {**opt, '--set': ps, '--linearize': lin}, float(fs * k), [amp(l) * wave(sn, fs * k, n) for sn, l in cs], strict)
+        return None if ys is None else [resample_poly(y, 1, k)[w] for y in ys]
+    with ThreadPoolExecutor(2) as ex:
+        own = dict(zip(posn, ex.map(lambda ps: render(ps, '', osf, cases), posn)))
+        def over(parts):                                   # dB above what is allowed, worst case; <= 0 = nobody hears it
+            o = -999.0
+            for ps in posn:
+                ys = render(ps, ','.join(parts), osf, cases, False)
+                if ys is None: return 999.0
+                for r, y in zip(own[ps], ys): o = max(o, nmr(r, y - r, fs, music=True)[0] - lim if np.isfinite(y).all() else 999.0)
+                if o > 0: return o
+            return o
+        one = dict(zip(refs_, ex.map(lambda r: over([r]), refs_)))
+        good = sorted((r for r in refs_ if one[r] <= 0), key=lambda r: one[r]); keep = []; lo, hi = 0, len(good)
+        while lo < hi:                                      # longest prefix that still passes, then the rest one by one
+            mid = (lo + hi + 1) // 2
+            if over(good[:mid]) <= 0: lo = mid
+            else: hi = mid - 1
+        keep = good[:lo]
+        for r in good[lo + 1:]:
+            if over(keep + [r]) <= 0: keep.append(r)
+    keep = [r for r in refs_ if r in keep]
+    return keep, [f'auto-linearize at {osf}x, levels {lv} dBu (the last one = +6 dBFS or the top of --levels), {len(refs_)} nonlinear part(s):',
+                  '  kept nonlinear (heard)    : ' + (', '.join(f'{r} {one[r]:+.1f} dB' if one[r] < 900 else f'{r} (unstable)' for r in refs_ if r not in keep) or '-'),
+                  '  constant, nobody hears it : ' + (', '.join(keep) or '-')]
+
+def cmd_os_pick(a):
+    if '--cpu-only' in a: return _os_pick(a)      # writes evidence/cpu_product.txt only, never the os_pick file
+    import io, contextlib, datetime
+    save = a[a.index('--save') + 1] if '--save' in a else os.path.join('evidence', f'os_pick_{datetime.date.today():%Y%m%d}.txt')
+    buf = io.StringIO(); code = 0
+    class _Tee:
+        def write(self, t): sys.__stdout__.write(t); buf.write(t)
+        def flush(self): sys.__stdout__.flush()
+    try:
+        with contextlib.redirect_stdout(_Tee()): _os_pick(list(a))
+    except SystemExit as e: code = e.code if isinstance(e.code, int) else (1 if e.code else 0); (print(e.code, file=sys.stderr) if isinstance(e.code, str) else None)
+    finally:
+        if buf.getvalue():
+            os.makedirs(os.path.dirname(os.path.abspath(save)), exist_ok=True); open(save, 'w', encoding='utf-8').write(buf.getvalue()); sys.__stdout__.write(f'(saved {save})\n')
+    sys.exit(code)
+
+def _os_pick(a):
+    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--dbfs -18,0 | --levels dBu,..] [--input-gain 0] [--params JSON] [--linearize REF,..] [--os-list 2,4,8] [--nmr-limit 0] [--strict] [--no-auto] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
+    gmk.py os-pick --cpu-only --dsp dsp      only the CPU of the product (20 s)
+    For each OS, lowest first: dk bridge into a copy of VDL_COMP_DSP_Base, render 6 signals (3 tones 1245/2637/6007 Hz, sawtooth lead, cymbal noise, full mix, solo high note) per level
+    through the product Engine, compare with the 16x Oracle, report NMR (dB, <= limit = pass) and CPU (% of one core, stereo 48 kHz). Stops at the first OS that passes: the lightest one.
+    --levels: give the level the gear works at AND the hottest level a user will push it to; the pick is only valid up to there.
+    --strict: also one lone sine (5 kHz, 9+11 kHz) at the same levels. Nothing masks the alias of a lone sine, so this asks more OS than music needs: for test-tone or mastering gear.
+    Then (0.16.27) it finds by itself which transistors/diodes/tubes nobody hears as nonlinear, up to +6 dBFS into the plugin, and prints them as --linearize: pass that to
+    `dk bridge` (7-transistor preamp: 98 -> 20 % CPU, clipping kept). --no-auto skips this. The gate refuses a product heavier than what is printed here.
+    --table K,R,N|auto: the product reads a low-rank port table (dk emit --table, gate inside) instead of Newton; then no auto-linearize.
+    --linearize REF,..: your own choice instead of the search, the same parts as in your `dk bridge`; the product is linearised, the Oracle is not.
+    Every POT is also measured at 1, at the lowest of --levels (--linearize: at all of them); the worst case decides.
+    --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
+    The report is also written to --save FILE (default evidence/os_pick_<date>.txt in the current folder).
+    --wav DIR: also writes, per OS, the product and the Oracle of that OS's worst signal (float32 wav, 48 kHz) for `gmk.py abx make <oracle.wav> <product.wav> <dir>`: the person decides."""
+    import fnmatch, numpy as np, importlib.util, json
+    from scipy.signal import resample_poly
+    from gmk.audit import bridge_vfs, params_json, pots_not_set
+    ORACLE_OS = 16                          # 0.16.25: an 8x reference has the alias of an 8x product, so 8x could never fail
+    opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None, '--out': None, '--levels': None, '--dbfs': None, '--input-gain': '0',
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None}
+    argv0 = list(a)
+    for k in opt:
+        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if opt['--levels'] is not None and opt['--dbfs'] is not None:
+        sys.exit('FAIL os-pick: pass --dbfs or --levels, not both')
+    cpu_only = '--cpu-only' in argv0 and bool(opt['--dsp'])
+    strict = '--strict' in a; auto = '--no-auto' not in a; a = [x for x in a if x not in ('--cpu-only', '--strict', '--no-auto')]
+    if not cpu_only and (len(a) != 1 or not opt['--in'] or not opt['--out']): usage_exit(_os_pick.__doc__)
+    if cpu_only: return _cpu_product(opt['--dsp'])
+    net = a[0]; fs = 48000; sec = 1.5; lim = _nums(opt['--nmr-limit'], '--nmr-limit', False); params = json.loads(params_json(opt['--params']))
+    here = os.path.dirname(os.path.abspath(__file__)); kit = os.path.dirname(os.path.dirname(here))
+    base = opt['--base'] or os.path.join(os.path.dirname(kit), 'VDL_COMP_DSP_Base_1_0_4')
+    if not os.path.isdir(base): sys.exit(f'FAIL os-pick: base {base} not found (--base)')
+    gmk = os.path.join(os.path.dirname(here), 'gmk.py'); n = int(fs * sec)
+    sigs = (*MUSIC, *(SINES if strict else ()))
+    amp = lambda lev: np.sqrt(2.0) * 0.7745966692414834 * 10.0 ** (lev / 20.0)
+    nl = [net, '--models', opt['--models'], '--in', opt['--in'], '--out', opt['--out'], '--gnd', opt['--gnd']]
+    if opt['--dsp']: opt['--vfs-in'], opt['--vfs-out'] = map(repr, bridge_vfs(opt['--dsp']))
+    vin, vout = float(opt['--vfs-in']), float(opt['--vfs-out']); nl += ['--vfs-in', opt['--vfs-in'], '--vfs-out', opt['--vfs-out']]
+    input_gain_db = _nums(opt['--input-gain'], '--input-gain', False)
+    dbfs_mode = opt['--levels'] is None
+    if dbfs_mode:
+        dbfs_levels = _nums(opt['--dbfs'] or '-18,0', '--dbfs')
+        levels = dbfs_to_dbu(dbfs_levels, vin, input_gain_db)
+    else:
+        levels = _nums(opt['--levels'], '--levels')
+        dbu0 = 20.0 * math.log10(max(vin, 1e-12) / (math.sqrt(2.0) * 0.7745966692414834))
+        dbfs_levels = [round(l - dbu0 - input_gain_db, 1) for l in levels]
+    lin = opt['--linearize']; opt['--linearize'] = ''      # 0.16.24: --linearize simplifies the PRODUCT; the Oracle stays the full circuit (before: the reverse, so the simplification was never measured)
+    pots = pots_not_set(net, opt['--board'], '')
+    grp = lambda p_: p_[:-1] if p_[-1].isalpha() and len(p_) > 2 and p_[-2].isdigit() else p_      # a dual pot (P1A, P1B) is one knob: P1, as in dk emit
+    pots = sorted({grp(p_) for p_ in pots})
+    full = ','.join([kv for kv in opt['--set'].split(',') if kv and not any(fnmatch.fnmatchcase(p_, kv.split('=')[0]) or grp(kv.split('=')[0]) == p_ for p_ in pots)] + [f'{p_}=1' for p_ in pots])
+    posn = [opt['--set']] + ([full] if pots and full != opt['--set'] else [])   # 0.16.25: always; the worst case decides
+    lv_of = lambda ps_: levels if (dbfs_mode or ps_ == opt['--set'] or lin) else [min(levels)]   # 0.e: in dBFS mode, test both knob positions at all levels up to 0 dBFS peak
+    for k in ('--map', '--load', '--board', '--rs', '--close'):
+        if opt[k] and opt[k] != '0': nl += [k, opt[k]]
+    refs = {}
+    for ps in posn:                                                                 # full circuit, no plugin around it
+        ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn in sigs for lev in lv_of(ps)])
+        for (sn, lev), y8 in zip([(sn, lev) for sn in sigs for lev in lv_of(ps)], ys): refs[(ps, sn, lev)] = (amp(lev) * wave(sn, fs, n), resample_poly(y8, 1, ORACLE_OS))
+    if lin: nl += ['--linearize', lin]
+    if opt['--table']: nl += ['--table', opt['--table']]; auto = False      # 0.16.28: the product reads a port table (full circuit): nothing to linearise
+    print('# cmd: python3 -I ' + ' '.join(shlex.quote(x_) for x_ in [os.path.relpath(GMK).replace('\\', '/'), 'os-pick', *argv0]))      # 0.16.24: `freeze` re-runs it
+    print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
+    print(f'os-pick {net}: NMR limit {lim:g} dB, host {fs} Hz, V/FS {vin:g}/{vout:g}, levels {dbfs_levels} dBFS ({levels} dBu' + (f', +{input_gain_db:g} dB input gain' if input_gain_db else '') + f'), signal = 85 dB SPL (assumption), error = product - {ORACLE_OS}x Oracle')
+    print(f'product: --set {" ; ".join(x_ or "-" for x_ in posn)} | --linearize {lin or "-"} (Oracle: full circuit)')
+    best = None; results = []; cpu_src = r'''#include "DspCore.h"
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
+ for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
+ double best=1e9;for(int q=0;q<10;++q){double ph=0; auto t0=std::chrono::steady_clock::now(); int N=48000/2/64;
+ for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=0.5f*std::sin(ph);ph+=6.283185307179586*1000/48000;} e.process(ch,2,64,p,false);}
+ best=std::min(best,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()/(N*64/48000.)*100);}
+ std::printf("%.2f\n",best);}'''
+    queue = [(v, []) for v in sorted(int(v) for v in opt['--os-list'].split(','))]; nl0 = list(nl); lin0 = lin
+    while queue:
+        osf, parts = queue.pop(0); nl = nl0 + (['--linearize', ','.join(parts)] if parts else [])
+        d = tempfile.mkdtemp(prefix='gmk_ospick_'); dsp = os.path.join(d, 'dsp'); worst = (-999.0, 0.0, ''); wv = None; failed = ''
+        for pi, ps in reversed(list(enumerate(posn))):           # the --set position last: its build is the one the CPU line below measures
+            shutil.rmtree(dsp, ignore_errors=True); shutil.copytree(base, dsp)
+            rb = subprocess.run([sys.executable, gmk, 'dk', 'bridge', *nl, *(['--set', ps] if ps else []), '--outdir', dsp, '--name', 'osp', '--os', str(osf)], capture_output=True, text=True, encoding='utf-8', errors='replace')
+            if rb.returncode: failed = rb.stderr[-300:]; break
+            spec = importlib.util.spec_from_file_location('vdl_diag', os.path.join(dsp, 'tools', 'diagnostics.py')); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+            pr = mod.Probe(dsp, params if pi == 0 else {k_: v_ for k_, v_ in params.items() if not k_.startswith('pot_')})
+            try:
+                for (ps_, sn, lev), (x, yref) in refs.items():
+                    if ps_ != ps: continue
+                    h = pr.create(float(fs)); L = pr.lib.probeLatency(h)
+                    xx = (np.concatenate([x, np.zeros(L)]) / vin).astype(np.float32)
+                    y = pr.process(h, xx[:, None])[L:L + n, 0].astype(float) * vout; pr.free(h)
+                    w = slice(n - fs - 2400, n - 2400)                    # 1 s, ends 50 ms before the array end (resampler tail)
+                    v, fc = nmr(yref[w], y[w] - yref[w], fs, music=True)
+                    if v > worst[0]: worst = (v, fc, f'{sn} @ {lev:g} dBu' + (f', {ps}' if pi else '')); wv = (sn, lev, y[w].copy(), yref[w].copy())
+                # 0.e (4): verify product stability (finite output) at +6 dBFS peak on every knob position (3-tone + 30 Hz bass)
+                hot_pk = 2.0 * (10.0 ** (input_gain_db / 20.0))
+                n_st = fs // 10
+                st_sigs = (wave(MUSIC[0], fs, n_st, fs), np.sin(2.0 * np.pi * 30.0 * np.arange(n_st) / fs))
+                for st_x in st_sigs:
+                    h_st = pr.create(float(fs))
+                    try:
+                        pr.process(h_st, (hot_pk * st_x).astype(np.float32)[:, None])
+                    except Exception as ex_st:
+                        failed = f'unstable at +6 dBFS ({ps or "-"}): {ex_st}'
+                    finally:
+                        pr.free(h_st)
+                    if failed: break
+            finally: pr.close()
+            if failed: break
+        if failed: print(f'  {osf}x: bridge FAIL {failed}'); best = best if not parts else osf; shutil.rmtree(d, ignore_errors=True); continue
+        if opt['--wav'] and wv:
+            from scipy.io import wavfile
+            os.makedirs(opt['--wav'], exist_ok=True); tag = f"{os.path.splitext(os.path.basename(net))[0]}_{wv[0].split()[0]}_{wv[1]:g}dBu".replace(' ', '').replace('+', '')
+            wavfile.write(os.path.join(opt['--wav'], f'{tag}_oracle_for_{osf}x.wav'), fs, (wv[3] / max(1.0, np.abs(wv[3]).max() * 1.05)).astype(np.float32))
+            wavfile.write(os.path.join(opt['--wav'], f'{tag}_product_{osf}x.wav'), fs, (wv[2] / max(1.0, np.abs(wv[3]).max() * 1.05)).astype(np.float32))
+        open(os.path.join(d, 'cpu.cpp'), 'w', encoding='utf-8').write(cpu_src)
+        cpu = '-'
+        exe = os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else ''))
+        if build_cpp(os.path.join(d, 'cpu.cpp'), exe, [os.path.join(dsp, 'source')], opt='-O3')[0] == 0:
+            cpu = subprocess.run([exe], capture_output=True, text=True).stdout.strip()
+        ok = worst[0] <= lim
+        diag = ''
+        if wv is not None:
+            la = linear_and_alias(wv[3], wv[2] - wv[3], fs)
+            if not ok or abs(la['lin_db']) >= LIN_DB or abs(la['lin_deg']) >= LIN_DEG:
+                diag = f" | lin {la['lin_db']:+.2f} dB/{la['lin_deg']:+.1f} deg, alias {la['alias_nmr']:+.1f} dB"
+        print(f'  {osf}x{" lighter" if parts else ""}: worst NMR {worst[0]:7.1f} dB @ {worst[1]:6.0f} Hz ({worst[2]}){diag} | +6 dBFS stable | CPU {cpu} % | {"PASS" if ok else "over"}', flush=True)
+        results.append((worst[0], osf))
+        shutil.rmtree(d, ignore_errors=True)
+        if not ok and not parts: continue
+        if parts:
+            if ok: lin = ','.join(parts)
+            else: print('   the lighter circuit is heard inside the plugin: not used')
+            break
+        best = osf; queue = []                                                    # ascending list: the first pass is the lightest
+        if auto and not lin0:
+            parts, txt = auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=input_gain_db); print('\n'.join(txt), flush=True)
+            if parts: queue = [(osf, parts)]
+    if best is None:
+        near = min(results) if results else None
+        if lin: print(f'   --linearize {lin} is measured here against the full circuit: run again without it; if that passes, the linearised part is what is heard (do not ship it)')
+        print('=> os-pick: no tested OS reaches the limit' + (f' (closest: --os {near[1]}, {near[0]:+.1f} dB)' if near else '') + '; raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)')
+        sys.exit(1)
+    if opt['--dsp']: _cpu_product(opt['--dsp'])
+    if lin != lin0: print(f'product: --set {" ; ".join(x_ or "-" for x_ in posn)} | --linearize {lin} (Oracle: full circuit)')      # the gate reads the last `product:` line
+    print(f'=> os-pick: use --os {best}' + (f' --linearize {lin}' if lin else '') + ' in dk bridge (lowest OS under the masking threshold on these signals' + (', lone sines included' if strict else '; lone test sines not asked, see --strict') + ')')
+
+CPU_PRODUCT = r'''#include "DspCore.h"
+#include <chrono>
+#include <ctime>
+#include <cmath>
+#include <cstdio>
+// CPU time of this process, not wall time: other programs on the computer must not count (Windows has no such std clock: wall time there)
+#ifdef _WIN32
+static double now(){ return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+#else
+static double now(){ return double(std::clock())/CLOCKS_PER_SEC; }
+#endif
+// rounds outside, settings inside: a slow second of the computer then hits one round of every setting, not all rounds of one
+int main(){ const double F[]={48000.,96000.,192000.};
+ struct Case { double fhz; float amp; const char* tag; };
+ const Case C[]={{1000.,0.05f,"1 kHz at 0.05 FS"},{1000.,0.50f,"1 kHz at 0.50 FS"},{1000.,2.00f,"1 kHz at 2.00 FS (clip)"},{15000.,0.50f,"15 kHz at 0.50 FS"}};
+ double best[12]; for(double& b:best)b=1e9;
+ for(int q=0;q<12;++q) for(int s=0;s<12;++s){ const double fs=F[s/4]; const Case& c=C[s%4]; static vdl_comp::Engine e; e.prepare(fs); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
+ for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
+ double ph=0; const double t0=now(); int N=int(fs*.2/64);
+ for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=c.amp*float(std::sin(ph));ph+=6.283185307179586*c.fhz/fs;} e.process(ch,2,64,p,false);}
+ best[s]=std::min(best[s],(now()-t0)/(N*64/fs)*100);}
+ for(int s=0;s<12;++s) std::printf("stereo product, %s: %.2f%% @ %gk\n",C[s%4].tag,best[s],F[s/4]/1000); }'''
+
+def _cpu_product(dsp):
+    """CPU of the shipped product Engine, stereo, default knobs, best of 12 runs -> evidence/cpu_product.txt (no C++ to write by hand)."""
+    from gmk.core import dsp_stamp_line
+    cm = os.path.join(dsp, 'source', 'CompModel.h')
+    if not os.path.isfile(cm) or 'GMK_DK_BRIDGE' not in open(cm, encoding='utf8', errors='replace').read()[:400]:      # 0.16.25: a failed bridge left the demo: "0.5 % CPU"
+        sys.exit(f'FAIL os-pick: {cm} is not a `dk bridge` product (the compressor base still holds its demo circuit): run dk bridge first')
+    with tempfile.TemporaryDirectory(prefix='gmk_cpu_') as d:
+        src, exe = os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else '')); open(src, 'w', encoding='utf-8').write(CPU_PRODUCT)
+        rc, log, label = build_cpp(src, exe, [os.path.join(os.path.abspath(dsp), 'source')])
+        if rc != 0: print(f'  CPU of {dsp}: NOT RUN ({log.strip()[-200:]})'); return
+        out = subprocess.run([exe], capture_output=True, text=True).stdout; runs = 1
+        pct = re.compile(r'([0-9.]+)% @')
+        while runs < 5 and any(float(x_) > 25.0 for x_ in pct.findall(out)):      # 0.16.24: a busy/throttled computer only adds time, so the minimum is the estimate:
+            new = subprocess.run([exe], capture_output=True, text=True).stdout       # repeat only when over the ceiling (same plugin: 23 % or 29 % on a shared cloud CPU)
+            out = '\n'.join(min(p_, key=lambda l_: float((pct.findall(l_) or ['1e9'])[0])) for p_ in zip(out.splitlines(), new.splitlines())) + '\n'; runs += 1
+    os.makedirs('evidence', exist_ok=True)
+    rel_gmk = os.path.relpath(GMK, os.getcwd()).replace('\\', '/')
+    dsp_rel = os.path.relpath(os.path.abspath(dsp), os.getcwd()).replace('\\', '/')
+    open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'# cmd: python3 -I {rel_gmk} os-pick --cpu-only --dsp {dsp_rel}\n{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of {12 * runs} x 0.2 s (1 kHz + clip + 15 kHz), default knobs\n{out}')
+    print('\n'.join('  ' + l for l in out.splitlines()) + '\n  (saved evidence/cpu_product.txt)')
+

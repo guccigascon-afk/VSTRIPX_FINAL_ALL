@@ -3,9 +3,10 @@
 * KHÔNG có nghĩa đường cong toàn dải đã khớp datasheet: chỉ `curve-check` PASS (CSV số hoá từ đồ thị) mới chứng minh điều đó. `range=` là dải model đã mô phỏng, không phải dải datasheet.
 
 * --- Diodes ---
-* verified_ngspice: VZ=2.400V@20mA (2.28-2.52), ZZT=21.0ohm (<=30), IR=90.4uA@1V (<=100uA) | onsemi 1N5221B p.2
-* gmk: UNVERIFIED src=ds_onsemi_1n5221b range="Z2V4 generic 2.4V 500mW zener = 1N5221B substitute; fit to datasheet limits, no curve"
-.MODEL Z2V4 D (IS=1e-14 N=1 RS=10 BV=2.2 IBV=20m NBV=8.6)
+* verified_ngspice 14/12: VZ=2.400V@5mA (2.28-2.56), rzj=53ohm@5mA (<85), 226ohm@1mA (<600), IR=10uA@1V (<50uA) | Vishay BZX55C2V4, https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/2424/BZX55x%20Series.pdf
+* 14/12: partslist 04 says only "zener 2.4V" (D1,D2). Old card (1N5221B, 2V4 at 20mA, BV=2.2) gave Oracle SAT Hi/Lo -3.34 dB, outside all 5 units (-2.18..-2.80); this one -2.39 (tests/zener_sat_20261214.txt). Curve between datasheet points = calibrated to hardware, not measured.
+* gmk: UNVERIFIED src=ds_vishay_bzx55 range="BZX55C2V4 datasheet limits + TS500 SAT ratios of 5 units; no I-V curve; forward part not datasheet-checked (circuit <=0.3mA)"
+.MODEL Z2V4 D (IS=4e-12 N=1.1 RS=10 BV=2.35 IBV=5m NBV=8.4)
 * verified_ngspice: vF=0.930V@1A (typ 0.93, max 1.1) | onsemi 1N4001 p.2
 * gmk: UNVERIFIED src=ds_onsemi_1n4001 range="25C, IF=1A single point (typ); rail protection, not in signal path"
 .MODEL 1N4004 D (IS=5.2e-9 N=1.8 RS=0.042)

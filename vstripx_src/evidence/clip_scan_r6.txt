@@ -1,0 +1,14 @@
+# clip_scan r6, git a685c03 (MP573 only, byLa502=byMu524=byTs500=byDriver=1, 1 kHz, 44.1k)
+# cmd: python3 -I vstripx_src/tests/clip_scan.py   (render path inside script = scratchpad b6; edit R)
+gain= 0 in  -18 dBFS: THD  -145.7 dBc  peak  -18.0 dBFS
+gain= 0 in  -12 dBFS: THD   -93.4 dBc  peak  -12.0 dBFS
+gain= 0 in   -9 dBFS: THD   -92.1 dBc  peak   -9.0 dBFS
+gain= 0 in   -6 dBFS: THD   -88.5 dBc  peak   -6.0 dBFS
+gain= 5 in  -18 dBFS: THD  -140.1 dBc  peak  -13.0 dBFS
+gain= 5 in  -12 dBFS: THD   -88.6 dBc  peak   -7.0 dBFS
+gain= 5 in   -9 dBFS: THD   -83.0 dBc  peak   -4.0 dBFS
+gain= 5 in   -6 dBFS: THD   -30.7 dBc  peak   -1.6 dBFS
+gain=10 in  -18 dBFS: THD   -88.0 dBc  peak   -8.0 dBFS
+gain=10 in  -12 dBFS: THD   -70.8 dBc  peak   -2.0 dBFS
+gain=10 in   -9 dBFS: THD   -18.3 dBc  peak   -0.8 dBFS
+gain=10 in   -6 dBFS: THD   -12.1 dBc  peak    0.5 dBFS

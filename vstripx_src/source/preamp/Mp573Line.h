@@ -26,7 +26,7 @@ struct Mp573Line {
 
     void prepare(double rate, double trimDb) {   // off the audio thread (allocates)
         xApplied = mp573trim::fractionForDb(trimDb);
-        model.prepare(mp573::cfg_LINE30, rate, &xApplied);
+        model.prepare(mp573::cfg_MIC10, rate, &xApplied);
         countdown = 0;
     }
     // volts in at the XLR, volts out at T2 (load 24k as in the MP573 audit)

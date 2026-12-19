@@ -1,8 +1,8 @@
-# Đọc trước mọi việc
+# Đọc trước mọi việc, theo thứ tự
+1. `STATE.md`: đích, hiện trạng, plan, luật của Thang. Kế hoạch chỉ ở file này.
+2. `kit/AGENTS.md`: luật làm gear.
+3. `docs/AGENT_ERRORS.md`: đối chiếu trước khi nói "không có nguồn", "xong", "đã đối chiếu". Lỗi mới: thêm dòng + cơ chế chặn.
+4. `docs/USER_PROMPTS.md`: lời gốc của Thang. Yêu cầu mới: thêm ngay.
+5. Sửa tool trong `kit/`: theo `docs/HANDOFF.md`.
 
-1. `STATE.md`: mục tiêu, preference người dùng, luật, việc tiếp theo (làm lần lượt các việc mở tới hết, dừng ở việc của user).
-2. `kit/AGENTS.md`: luật kit, ANTI_SYCOPHANCY (bị hỏi "chắc chưa": đã chạy / chưa chạy / sai đã phát hiện, có lệnh + số).
-3. `docs/AUDIT_BRIEF.md`: trạng thái thật, đề bài kiểm toán.
-4. `docs/AGENT_ERRORS.md`: lỗi agent đã gặp. Trước khi nói 'không có nguồn' / 'xong' / 'đã đối chiếu': đối chiếu bảng này. Mỗi lỗi mới → thêm dòng + cơ chế chặn.
-5. `docs/USER_PROMPTS.md`: yêu cầu gốc của user. Yêu cầu mới → thêm ngay.
-6. Sửa tool: đổi `kit/VERSION`, `.claude-plugin/plugin.json` (version + description), dòng 1 của `kit/AGENTS.md`, `README.md`, `docs/HANDOFF.md`, `SKILL.md` → `gmk.py selftest` → `gmk.py version --write`. Bản cũ của SOUL.md và AGENTS.md: `docs/archive/`.
+`docs/archive/` chỉ để tra lịch sử, không làm căn cứ.

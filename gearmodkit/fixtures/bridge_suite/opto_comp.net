@@ -1,0 +1,5 @@
+# bridge suite 4: opto levelling compressor (series R, LED-driven shunt)
+.section MAIN 1
+R_SER R 10k 1=IN 2=OUT
+R_LOAD R 100k 1=OUT 2=0V
+U1 OPTO VTL5C1 CP=OUT CN=0V A=OUT B=0V

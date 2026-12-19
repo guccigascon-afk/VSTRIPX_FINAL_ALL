@@ -1,0 +1,25 @@
+# os-pick on the bridge suite, 2026-12-15, kit 0.16.15 (Hann window), 2-core cloud box. CPU column: runtime edited while the job ran, do not cite.
+# gmk 0.16.14 os-pick | netlist fixtures/bridge_suite/ce_bjt.net sha256 7ebea138
+os-pick fixtures/bridge_suite/ce_bjt.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    23.8 dB @    943 Hz (5 kHz @ 6 dBu) | CPU 5.81 % | over
+  4x: worst NMR    19.7 dB @   1886 Hz (5 kHz @ 6 dBu) | CPU 11.15 % | over
+  8x: worst NMR   -22.0 dB @  11003 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 21.57 % | PASS
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)
+# gmk 0.16.14 os-pick | netlist fixtures/bridge_suite/jfet_cs.net sha256 a1e7f8bf
+os-pick fixtures/bridge_suite/jfet_cs.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    24.2 dB @    943 Hz (5 kHz @ -6 dBu) | CPU 3.98 % | over
+  4x: worst NMR    17.6 dB @   3117 Hz (5 kHz @ 6 dBu) | CPU 9.54 % | over
+  8x: worst NMR   -22.0 dB @  11003 Hz (cymbal 9+11 kHz @ 6 dBu) | CPU 9.60 % | PASS
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)
+# gmk 0.16.14 os-pick | netlist fixtures/bridge_suite/xfmr_amp.net sha256 df495aa2
+os-pick fixtures/bridge_suite/xfmr_amp.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    33.3 dB @   4997 Hz (cymbal 9+11 kHz @ 6 dBu) | CPU 3.95 % | over
+  4x: worst NMR    17.7 dB @   2963 Hz (cymbal 9+11 kHz @ 6 dBu) | CPU 6.94 % | over
+  8x: worst NMR   -22.0 dB @  11003 Hz (cymbal 9+11 kHz @ 6 dBu) | CPU 18.50 % | PASS
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)
+# gmk 0.16.14 os-pick | netlist fixtures/bridge_suite/opto_comp.net sha256 eca2768f
+os-pick fixtures/bridge_suite/opto_comp.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 10.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    18.7 dB @    943 Hz (5 kHz @ 10 dBu) | CPU 4.10 % | over
+  4x: worst NMR     5.8 dB @    961 Hz (cymbal 9+11 kHz @ 10 dBu) | CPU 4.70 % | over
+  8x: worst NMR   -22.0 dB @  11003 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 15.97 % | PASS
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)

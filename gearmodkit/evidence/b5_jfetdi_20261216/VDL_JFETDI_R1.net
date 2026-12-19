@@ -1,0 +1,28 @@
+# VDL_JFETDI R1 — Class-A JFET + BJT + Output Transformer DI/Preamp (+24V single rail)
+.section MAIN 1
+J0 EDGE IO 1=IN 2=OUT 3=0V 4=V+
+# Input Pad (-12 dB resistive divider when SW1=HI, 0 dB bypass when SW1=LO)
+R1 R 30k 1=IN 2=PAD_TAP
+R2 R 10k 1=PAD_TAP 2=0V
+SW1 SWITCH SPDT C=PAD_OUT LO=IN HI=PAD_TAP
+# AC-coupled 2N5486 Class-A JFET Common-Source Gain Stage
+C1 C 100n 1=PAD_OUT 2=J_G0
+RG R 1M 1=J_G0 2=0V
+RGS R 10k 1=J_G0 2=J_G
+J1 NJF 2N5486 D=J_D G=J_G S=J_S
+RD R 4k7 1=V+ 2=J_D
+RS R 1k2 1=J_S 2=0V
+CS C 22u 1=J_S 2=0V
+# Drive/Level Potentiometer (10k log)
+C2 C 10u 1=J_D 2=POT_HI
+P1 POT 10kA HI=POT_HI W=POT_W LO=0V
+# BC550C Class-A BJT Emitter-Follower Output Buffer
+C3 C 10u 1=POT_W 2=Q1_B
+RB1 R 100k 1=V+ 2=Q1_B
+RB2 R 100k 1=Q1_B 2=0V
+Q1 NPN BC550C C=V+ B=Q1_B E=Q1_E
+RE R 3k3 1=Q1_E 2=0V
+# Output Transformer (1:1) & 10k Output Load
+C4 C 47u 1=Q1_E 2=T1_PRI
+T1 XFMR 1:1 P_TOP=T1_PRI P_BOTTOM=0V S_TOP=OUT S_BOTTOM=0V
+RLOAD R 10k 1=OUT 2=0V

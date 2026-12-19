@@ -1,0 +1,1119 @@
+# topic 7438: test procedure - having trouble
+# url https://www.soundskulptor.com/forum/index.php?topic=7438.0
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ test procedure - having trouble 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ Login
+ 
+ 
+ 
+ 
+ Register
+ 
+ 
+ 
+ 
+
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ 
+ 
+ Menu 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ Login 
+ Register 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ Home
+ 
+ 
+ 
+ 
+ Help
+ 
+ 
+ 
+ 
+ Search
+ 
+ 
+ 
+ 
+ Login
+ 
+ 
+ 
+ 
+ Register
+ 
+ 
+ 
+ 
+
+ 
+ 
+
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ Sound Skulptor forums 
+ 
+ 
+ » 
+ Build help and troubleshooting 
+ 
+ 
+ » 
+ LA502T Tube Optical Compressor 
+ 
+ 
+ 
+ 
+ 
+ test procedure - having trouble 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ « previous next » 
+
+ 
+ 
+ 
+ 
+  
+ Print
+ 
+ 
+ 
+ 
+
+ Pages: [ 1 ] 
+
+ 
+
+ 
+ 
+ 
+ 
+ Author 
+ Topic: test procedure - having trouble
+ 
+ 
+
+ 
+ 
+ 
+ October 07, 2026, 10:23:14 PM
+
+ Read 11509 times 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ doktar 
+ 
+ 
+ Newbie 
+ 
+ Posts: 6 
+ Karma: +0/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ After completing my build, I tested voltages, they are all within spec.
+ 
+When I try to calibrate,  Step 5- I only get about 15-16V max when it should be 20V
+
+Then in step 6- I get 3 gain reduction LEDS on with all 3 trimmers all the way down (CCW) and cannot adjust to only 1 LED (-3)
+
+Gone through the proceedure twice and same results.
+
+Unit sounds as it should. 
+
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ Logged
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
+ October 08, 2026, 05:43:25 PM
+
+ Reply #1 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ JPK 
+ 
+ 
+ Administrator 
+ Hero Member 
+ 
+ Posts: 1501 
+ Karma: +45/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ Re: test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ Step 5- I only get about 15-16V max when it should be 20V 
+How many AC Volts max (against 0V) do you get on TP4 and TP5? (should be 11-12VAC)
+
+ Then in step 6- I get 3 gain reduction LEDS on with all 3 trimmers all the way down (CCW) and cannot adjust to only 1 LED (-3) 
+With PEAK at 0 What DC voltage do you get on TP8? (should be 0V).
+
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ Logged
+ 
+
+ JPK
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
+ October 08, 2026, 07:46:56 PM
+
+ Reply #2 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ doktar 
+ 
+ 
+ Newbie 
+ 
+ Posts: 6 
+ Karma: +0/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ Re: test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ After repeating, Im now getting about 23V max in step 5. So good there
+
+Step 6 - with peak at 0 - there is 0v AC/DC on TP5.
+  With peak adjusted to 10.6V - i get only -3 LED illuminated, but can adjust because all trimmers are down.
+  With peak at 1.5, All LEDS are illuminated.  Still no adjustment.
+   I'm closer now, but seems like slightly higher GR meter readings.  The -20 illuminates around 2.2 V
+
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ Logged
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
+ October 12, 2026, 05:09:12 PM
+
+ Reply #3 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ JPK 
+ 
+ 
+ Administrator 
+ Hero Member 
+ 
+ Posts: 1501 
+ Karma: +45/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ Re: test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ What DC voltage do you get on TP8 (against0V) 
+- for Vout = 15VAC (no gain reduction),
+- for Vout = 10.6V (-3dB),
+- for Vout = 1.5V (-20dB).
+
+What DC voltage do you get on U4 pin13 (against0V) when you turn Trimmer TR1 from 0 to the max. Should go from 0.08V to 0V approx.
+
+What DC voltage do you get on U3 pin2 (against0V) when you turn Trimmer TR2 from 0 to the max. Should go from 0.75V to 0.2V approx.
+
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ Logged
+ 
+
+ JPK
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
+ October 13, 2026, 02:51:30 AM
+
+ Reply #4 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ doktar 
+ 
+ 
+ Newbie 
+ 
+ Posts: 6 
+ Karma: +0/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ Re: test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ If I'm understanding correctly, for the first set of measurements I'm adjusting the gain reduction then adjusting the output gain to the voltage you specified (1K tone). 
+
+ 15V no GR - 0VDC 
+ 10.6V -3db (one LED) .03VDC 
+ 1.5V -20db (all LEDs) .39VDC 
+
+ U4 and U3 voltages are almost exactly as you specified. 
+ U4 .08V max - 0V min 
+ U3 .719V min .198V max 
+
+ 
+
+ 
+
+ 
+ 
+ « Last Edit: October 13, 2026, 05:58:18 PM by doktar »
+ 
+
+ 
+ 
+ Logged
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
+ October 14, 2026, 04:06:35 PM
+
+ Reply #5 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ JPK 
+ 
+ 
+ Administrator 
+ Hero Member 
+ 
+ Posts: 1501 
+ Karma: +45/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ Re: test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ The first set of measurements is like step 6 in the setup Guide: Start with a 15VAC output voltage then adjust PEAK to get the 10.6V and 1.5V output and measure the DC Volts on TP8 .
+If this is what you did, then your values are good.
+
+Please describe again the issue, I am lost!
+
+
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ Logged
+ 
+
+ JPK
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
+ October 16, 2026, 12:14:01 AM
+
+ Reply #6 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ doktar 
+ 
+ 
+ Newbie 
+ 
+ Posts: 6 
+ Karma: +0/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ Re: test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ Here are the correct voltages on TP8
+
+- for Vout = 15VAC (no gain reduction),= 0 VDC
+- for Vout = 10.6V (-3dB), .050 VDC 
+- for Vout = 1.5V (-20dB).  .592 VDC
+
+
+the -3 LED illumanites at 12.8 V, and both trimmers are all the way down, so can't adjust to 10.6V.
+
+
+However, now I only can get 2 LEDs to illuminate, no matter where the trimmers are at.
+
+
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ Logged
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
+ October 23, 2026, 06:34:07 PM
+
+ Reply #7 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ doktar 
+ 
+ 
+ Newbie 
+ 
+ Posts: 6 
+ Karma: +0/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ Re: test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ I believe I've blown out the LED's, when testing on the IC's I accidentally shorted pins with the meter probe,  I've ordered some replacements and will report back.
+
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ Logged
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
+ October 27, 2026, 08:05:58 PM
+
+ Reply #8 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ doktar 
+ 
+ 
+ Newbie 
+ 
+ Posts: 6 
+ Karma: +0/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ Re: test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ Replaced the blown LED's.  
+
+Repeated testing, the GR LEDS are still over what they should be, and can't adjust lower because all the trimmers are all ready at the lowest position.
+
+Any advice or should I just live with it?
+
+
+
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ Logged
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
+ November 03, 2026, 05:26:43 PM
+
+ Reply #9 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ JPK 
+ 
+ 
+ Administrator 
+ Hero Member 
+ 
+ Posts: 1501 
+ Karma: +45/-0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ Re: test procedure - having trouble 
+ 
+ 
+
+ 
+
+ 
+
+ 
+ The values you measured on TP8 and U3-U4 are correct so you should be able to adjust the LEDs.
+One possible cause of the problem could be an incorrect value for one of the resistors R29 to R33. Please double-check their values.
+
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ Logged
+ 
+
+ JPK
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+  
+ Print
+ 
+ 
+ 
+ 
+
+ Pages: [ 1 ] 
+
+ « previous next » 
+
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ Sound Skulptor forums 
+ 
+ 
+ » 
+ Build help and troubleshooting 
+ 
+ 
+ » 
+ LA502T Tube Optical Compressor 
+ 
+ 
+ 
+ 
+ 
+ test procedure - having trouble 
+ 
+ 
+ 
+
+ 
+
+  
+
+ 
+ 
+ SMF spam blocked by CleanTalk
+
+ 
+
+ 
+
+
+ 
+
+ 
+ 
+ 
+ 
+ 
+ SMF 2.0.17 |
+ SMF © 2019 , Simple Machines | Powered by SMFPacks WYSIWYG Editor | Terms and Policies 
+ 
+ 
+ 
+
+ 
+ 
+ Sound Skulptor forums © 2026 
+ Theme by SMF Tricks 
+ 
+ 
+
+ 
+
+ 
+ 
+ 
+ 
+ 
+ Login 
+ 
+ × 
+ 
+ 
+
+ 
+ 
+ 
+ Welcome, Guest . Please login or register .
+
+ 
+ 
+ 
+ 1 Hour 
+ 1 Day 
+ 1 Week 
+ 1 Month 
+ Forever 
+ 
+ Login with username, password and session length
+
+ 
+ 
+ 
+
+ 
+ Login 
+ 
+
+ 
+ 
+
+ 
+
+ 
+
+ 

@@ -1,7 +1,7 @@
 #include "PluginProcessor.h"
 static juce::AudioProcessorValueTreeState::ParameterLayout layout(){
  juce::AudioProcessorValueTreeState::ParameterLayout p;
- for(int i=0;i<vdl_comp::kParamCount;++i)p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{vdl_comp::kId[i],1},vdl_comp::kName[i],juce::NormalisableRange<float>(vdl_comp::kMin[i],vdl_comp::kMax[i],vdl_comp::kStep[i]),vdl_comp::kDefault[i]));
+ for(int i=0;i<vdl_comp::kParamCount;++i)p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{vdl_comp::kId[i],1},vdl_comp::kName[i],juce::NormalisableRange<float>(vdl_comp::kMin[i],vdl_comp::kMax[i],vdl_comp::kStep[i],vdl_comp::kSkew[i]),vdl_comp::kDefault[i]));
  p.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"bypass",1},"Bypass",false));return p;
 }
 CompProcessor::CompProcessor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true).withInput("Sidechain",juce::AudioChannelSet::stereo(),false)),state(*this,nullptr,"STATE",layout()){

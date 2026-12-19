@@ -81,3 +81,43 @@ the MP573 4b pass if the clip region must be realtime at 96 k.
 - **r5 scope (documented beyond commit `a7e94ed` subject):** added custom `VsxEditor` (`PluginEditor.{h,cpp}`, replacing generic editor note above), `stateVersion=2` XML persistence (`PluginProcessor.cpp`), realtime reset paths (`resetWetRealtime`, `resetTape`, `tapeIdle`), per-block bypass idle/re-entry resets, TS500 2x bypass delay path (`tape2xDelay`), `GMK_DK_FASTPATH=1`/`GMK_DK_NEWTON_TOL=1e-7`/`GMK_DEV_MASK` in `Mp573Line.h`, and `MuCell::cvFtScale` in `DynamicsX.h` — verified via `ctest` 3/3 (`native_check` + `callback_check`), `verify_x` 16/16, ASAN/UBSAN 2/2, and `pluginval` s10 (GUI incl.).
 - **Kit stamp & out-of-scope caveats:** `mp573_dk.h` (`e94bc347`) and `audit4b_r5_*.txt` carry `0.16.0` stamps (`dk emit`/`ear` code unchanged in `0.16.1`), while `gmk check --release --allow-accept` passes under `0.16.1` (`kit 0.16.1 MANIFEST ok`, `evidence/gmk_check_release_r5.txt`). Windows MSVC build/`pluginval` and DAW ABX listening remain outside this Linux container.
 
+## 2026-12-12 · Final Release Audit (H1 / M2 / M3 + Exact Pruned MIC10 CPU Floor)
+
+- **H1 (RT-safe PDC reporting)**: `VsxProcessor` kế thừa `juce::AsyncUpdater`; `parameterChanged()` và `run()` (khi `isNonRealtime()` đổi trạng thái) chỉ cập nhật `desiredLatency` atomic và gọi `triggerAsyncUpdate()`, trì hoãn `setLatencySamples()` về message thread (`handleAsyncUpdate()`), hủy trong destructor (`cancelPendingUpdate()`). `callback_check.cpp` bổ sung test tự động hóa `quality` trong vòng RT `armed = true` (`allocations == 0 && frees == 0`) và gọi `flushPendingLatencyUpdate()` trước khi kiểm `getLatencySamples()`.
+- **M2 (Dead code cleanup)**: bỏ `kFixedLink = 1` không dùng trong `source/Params.h:55` và cập nhật chú thích sang `MP573 MIC10 (RLY2=LO, SW4=10)`.
+- **M3 (CI hardening)**: thêm `set -euo pipefail`, tách `sound_probe.py` khỏi pipe `| head -n 30`, và thêm bước `cmp` kiểm tra đồng bộ byte-for-byte giữa `gearmodkit`, `mp573_gate`, và `vstripx_src/source/mp573/` trong `.github/workflows/ci.yml`.
+- **CPU Floor (`mp573_dk.h` `dc8fd130`, `gmk_dk_runtime.h` `88c3afed`)**: nhờ `dk.prune_signal_dead()` cắt chính xác tầng `A1` bị bypass trong `MIC10` (`M=92->61, ns=35->24, nv=14->8`, `null -170.36 dB`), CPU toàn chuỗi V-STRIP X stereo 48 kHz (Linux Release `-O2`) giảm:
+  - HQ `0 dBu`: `25.00% -> 20.96%` (`-16.2%`)
+  - HQ `+14 dBu`: `82.29% -> 55.04%` (`-33.1%`)
+  - HQ `+20 dBu`: `126.01% -> 80.80%` (`-35.9%`, từ vượt 100% RT xuống chạy mượt real-time)
+  - Live `0 dBu`: `18.56% -> 17.36%` | Zero-Latency `0 dBu`: `9.52% -> 8.57%`
+- **Verification**: `ctest` Release 2/2 PASS (`native_check`, `sc_check`), ASAN+UBSAN 2/2 PASS (0 leak, 0 UB), `verify_x.py` PASS (`mix-phase 0.0039 dB`, `polarity-null -137.76 dB`), `sound_probe.py` đã chạy nhưng KHÔNG có tiêu chí pass (sửa 2026-12-12; kết quả r6 khác r5 do MIC10, giải thích trong `evidence/hw_refs_20261212.txt` mục I).
+
+## r6 status (2026-12-12, kiểm toán đối kháng; r5 trong `evidence/*_r5.txt` là CŨ: MIC10, hash mới)
+
+Cây: git `438bbb2^` (sau commit `2762cc3`), `mp573_dk.h` `dc8fd130`, `gmk_dk_runtime.h` `88c3afed`. Mỗi file `evidence/*_r6.txt` có dòng đầu = hash danh sách nguồn + dòng `# cmd`.
+- `ctest_r6.txt`: 3/3 PASS (`native_check`, `sc_check`, `callback_check`).
+- `verify_x_r6.txt`: `RESULT: PASS` (19 dòng PASS; cal −18.002 dBFS @44.1/48/96k).
+- `same_files_r6.txt`: `RESULT: PASS`, `mp573_dk.h` `dc8fd130`, `mp573_trim.h` `33a50951`, runtime = bản template (cmp OK).
+- `pluginval_s10_r6.txt`: strictness 10, `--validate-in-process`, `SUCCESS`, rc 0 (Linux, xvfb).
+- `bench_r6.txt` (4 nhân, VM nhiễu: 20–27% @48 k trong các lần chạy khác): 44.1 k 16.3%, 48 k 19.3%, 96 k 28.0% stereo % 1 nhân.
+- **Chưa đạt / chưa đo:** CPU 48 k vẫn trên mục tiêu 10% ghi trong tài liệu (mục tiêu tự đặt; không có chuẩn ngành công khai để so). Aliasing ở trim +10 (−32 dBc @19,1 kHz) và +20 dB trên 0 VU (−6,47 dBc) chưa có cổng. ASAN/UBSAN và `sound_probe` r6 chưa chạy lại trên cây này. Strip chưa có Project gate (`gmk check` báo "no netlist"). Tham chiếu hardware: schematic + manual (LA502 78/78, MP573 partslist/manual), không có capture máy thật; xem `AUDIT_REPORT.md` addendum.
+
+## 2026-12-12 · Hardware references without a real unit (`evidence/hw_refs_20261212.txt`, `evidence/ref/`)
+- Opened in full: Sound Skulptor LA502 / MP573 manuals, setup guides, LA502 schematic, forum boards 7 / 14 / 30, Moore et al. AES 2016 (LA-2A). Blocked: groupdiy.com (403), fandom (403), DAFx26 paper 30.
+- **Gap found (measured, not decided): LA502 GR is frequency dependent on hardware, flat in the strip.** Builder + designer (topic 285): 10 dB GR at 1 kHz -> 5.5 dB at 10 kHz -> 2.5 dB at 20 kHz, cause C14 (U5b pole 7.2 kHz, schematic). Strip (`tests/gr_freq.py`, LA502 only): 12.4 / 12.5 / 12.5 dB. Cause in source: the opto is driven by the MU524-derived sidechain (`DynamicsX.h`); LA502's own sidechain (U5b, C14, HPF, ATTK, ratio) is not modelled. Not changed: it is an architecture decision of the X fusion, not a bug fix.
+- Candidate anchors not yet checked against the model: MP573 output impedance 66 ohm at 1 kHz (topic 536); LA502 setup-guide meter points 15 V -> 10.6 V (-3 dB) / 1.5 V (-20 dB) and TP8 DC 0 / 0.03-0.05 / 0.39-0.59 V (topic 7438); LA502 decay ~200-300 ms (topic 7437).
+
+## 2026-12-12 · Quyết định: giữ thiết kế lai (user)
+LA502 GR theo tần số: hardware 10 / 5,5 / 2,5 dB ở 1 / 10 / 20 kHz (cực U5b ~7,2 kHz); strip phẳng ~12,5 dB (đo bằng tests/gr_freq.py). User quyết: GIỮ thiết kế lai (opto do sidechain MU524), KHÔNG thêm cực 7,2 kHz. Đây là sai lệch đã biết so với hardware, không phải lỗi chưa phát hiện; không claim 1:1 ở mục này.
+
+## 2026-12-15 · Đồng bộ TS500 donor (PDC 76 → 77)
+- CI đỏ từ 14/12 (`ab8a035`): donor TS500 đổi (tắt kHd1CoreFit, ADAA Mid) mà `source/ts500/` giữ bản cũ. Đã chép lại `RawBlocks.h`, `ModelData.h`; dry 4x 2 → 6 mẫu, dry 2x 14 → 16, Zero-Latency pad 0 (4 mẫu 1x, trước 2).
+- Trước/sau (`evidence/ts500_sync_null_20261215.txt`): FR -30 dBFS lệch ≤0,045 dB (20 Hz–20 kHz, 48/96k); null chương trình -53 / -35 / -30 dB rel ở -18 / -6 / 0 dBFS (mức ra +0,01 / +0,14 / +0,24 dB, do tắt core-fit); lệch pha TS500 bật/bypass không đổi; CPU 48k 17,1–17,7 % → 17,0–17,2 %.
+- Alias OUTPUT +12 19,1 kHz @48k: -49,2 → -79,5 dBc. Gate `alias-driver` thêm sàn -60 dBc (như `alias-strip`): driver cộng +2,9 dB ở -79,5 dBc, trước đây bị che bởi alias TS500.
+- Gates: ctest 3/3, `verify_x_sync_20261215.txt` RESULT PASS, `same_files` PASS.
+- Luật: đổi `gearmodkit/VDLTS500_0_1_6/source/` thì đồng bộ strip + chạy `verify_x` trong cùng commit.
+- TS500 donor còn X3/X4 FAIL (`gearmodkit/STATE.md`); strip thừa hưởng đến khi donor sửa xong.
+
+## 2026-12-15 · TS500 class-A output (đồng bộ donor)
+Tầng ra TS500 đổi theo donor (xem VDLTS500 DECISIONS 15/12). ctest 3/3, verify_x PASS (`evidence/verify_x_classA_20261215.txt`). Âm ở mức nóng đổi: hết kẹp một phía.

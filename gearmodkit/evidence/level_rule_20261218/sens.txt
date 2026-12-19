@@ -1,0 +1,6 @@
+415 as published +19.0@7995 | A everywhere +19.0@7995 | first fold only +16.0@7995 | SNR 20 dB
+932 as published +16.9@636 | A everywhere +3.4@8684 | first fold only +11.9@296 | SNR 31 dB
+1480 as published +14.8@880 | A everywhere -3.2@10060 | first fold only +9.2@1180 | SNR 32 dB
+2093 as published +8.9@1505 | A everywhere -2.7@8519 | first fold only +3.8@147 | SNR 33 dB
+3136 as published +9.8@196 | A everywhere -6.2@9604 | first fold only +9.9@196 | SNR 32 dB
+3951 as published +24.7@2673 | A everywhere -5.4@2673 | first fold only +21.4@639 | SNR 29 dB

@@ -1,0 +1,23 @@
+# netlist netlist/MP573_R2.net sha256 42b27d1c
+# MP573 gain at 1 kHz, all 12 SW4 x impedance positions, ngspice Oracle vs DK C++ (kit 0.16.5), vs manual 2.1 nominal; 14/12
+# cmd (per row): gmk.py dk verify-cpp netlist/MP573_R2.net --models spice/models_dk.lib --map docs/sync_map.tsv --config "<MIC|LINE><g>=SW4?<g>=HI,RLY1?=LO,SW1=LO,RLY2?=<LO|HI>,RLY3?=LO,P2=0.11162" --name mp573 --in IN_P,IN_N --out OUT_P,OUT_N --rs 150 --load OUT_P,OUT_N=24k --fs 48000 --os 2 --f 1000 --level -30 --oracle-spice
+# DK C++ vs ngspice: every row diff <= 0.0010 dB (PASS gain <= 0.1 dB). Manual nominal: gain switch 10..60 dB, +6 dB at 300 ohm, -26 dB at LINE (usermanual 2.1). Trim centre.
+# MEASURED = model with rs 150 / load 24k (emit condition). Offsets vs manual nominal are NOT proven errors: manual gives nominal values, no tolerance, no measurement conditions.
+pos     model_dB  manual_nom  offset   step_from_prev
+MIC10      +7.949     +10.0   -2.05  
+MIC20     +17.576     +20.0   -2.42  9.63 (nominal 10)
+MIC30     +27.611     +30.0   -2.39  10.04 (nominal 10)
+MIC40     +37.625     +40.0   -2.38  10.01 (nominal 10)
+MIC50     +46.904     +50.0   -3.10  9.28 (nominal 10)
+MIC60     +57.304     +60.0   -2.70  10.40 (nominal 10)
+LINE10     -20.256     -16.0   -4.26  
+LINE20     -10.612      -6.0   -4.61  9.64 (nominal 10)
+LINE30      -0.534      +4.0   -4.53  10.08 (nominal 10)
+LINE40      +9.470     +14.0   -4.53  10.00 (nominal 10)
+LINE50     +18.743     +24.0   -5.26  9.27 (nominal 10)
+LINE60     +29.013     +34.0   -4.99  10.27 (nominal 10)
+LINE minus MIC at same switch (nominal -26): 10: -28.20, 20: -28.19, 30: -28.14, 40: -28.16, 50: -28.16, 60: -28.29
+# Reading (hand calc, netlist values R4 R5 4k7, R6 470, RLY3 1200 ohm, rs 150):
+#  LINE pad: manual "-26 dB" = unloaded 470/(9400+470) = -26.4 dB. Loaded by the 1200 ohm termination: (470||1200)/(9400+470||1200) = -29.2 dB. The 150 ohm source costs MIC (1200 ohm) 1.02 dB but LINE (10 k) only ~0.1 dB, so LINE-MIC = -29.2 + ~0.9 = ~-28.3 dB; model -28.2 dB. The "-2.2 dB vs manual" LINE offset is explained to first order by the pad loading; it follows from the schematic, not a model error. NOT hardware-verified.
+#  MIC offset -2.05..-3.10 dB vs nominal: 150 ohm source into 1200 ohm explains 1.02 dB; the rest is UNEXPLAINED here (manual gives nominal values only).
+#  Step 40->50 dB = 9.28 dB and 50->60 = 10.40 dB (nominal 10): from netlist resistor values; both come from the partslist-checked netlist, so hardware would show the same if the schematic is right. Not checked against hardware. OPEN, no action.
