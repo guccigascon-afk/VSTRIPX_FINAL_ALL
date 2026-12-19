@@ -89,11 +89,76 @@ int main() {
     }
     g_rt.store(0);
     const int allocs = g_allocs.load();
+    // Out-of-box Newton fallback regression: drive 8x above --table-vin (0.6 V -> 4.8 V peak)
+    {
+        double pv[2] = {0.9, 0.5};
+        mL.prepare(cfg, fs, pv);
+        mRef.prepare(cfg, fs, pv);
+        mRef.setTable(false);
+        double pRef = 0.0, pErr = 0.0;
+        for (int n = 0; n < 2048; ++n) {
+            double u = 4.8 * std::sin(2.0 * 3.14159265358979323846 * 1000.0 * n / fs);
+            double yT = mL.process(u);
+            double yN = mRef.process(u);
+            if (n >= 512) { pRef += yN * yN; pErr += (yT - yN) * (yT - yN); }
+        }
+        double oobNull = 10.0 * std::log10((pErr + 1e-30) / (pRef + 1e-30));
+        if (!(oobNull < -60.0)) {
+            std::fprintf(stderr, "FAIL out-of-box fallback null=%.2f dB\n", oobNull);
+            return 7;
+        }
+        worstNullDb = std::max(worstNullDb, oobNull);
+    }
     std::printf("PASS multi-cut+table+pots+stereo: allocs=%d worstNull=%.2f dB worstStereo=%.2f dB\n",
                 allocs, worstNullDb, worstStereoDb);
     if (allocs != 0) { std::fprintf(stderr, "FAIL RT allocs=%d\n", allocs); return 5; }
     if (worstStereoDb > -120.0) { std::fprintf(stderr, "FAIL stereo mismatch %.2f dB\n", worstStereoDb); return 6; }
     if (worstNullDb > -35.0) { std::fprintf(stderr, "FAIL pot null %.2f dB\n", worstNullDb); return 7; }
+
+    // Regression P0-1: dual-mono potL != potR in processStereo must match independent process()
+    {
+        gmkdk::Model mA, mB, mARef, mBRef;
+        mA.prepare(cfg, fs, nullptr); mB.tblShare = &mA; mB.prepare(cfg, fs, nullptr);
+        mARef.prepare(cfg, fs, nullptr); mBRef.prepare(cfg, fs, nullptr);
+        const double pA[2] = {0.2, 0.8}, pB[2] = {0.9, 0.2};
+        mA.setPots(pA, false); mARef.setPots(pA, false);
+        mB.setPots(pB, false); mBRef.setPots(pB, false);
+        double dmErr = 0.0;
+        for (int i = 0; i < 512; ++i) {
+            const double x = 0.5 * std::sin(0.05 * i);
+            double yL = 0, yR = 0;
+            mA.processStereo(mB, x, -x, yL, yR);
+            const double eL = std::fabs(yL - mARef.process(x));
+            const double eR = std::fabs(yR - mBRef.process(-x));
+            if (eL > dmErr) dmErr = eL;
+            if (eR > dmErr) dmErr = eR;
+        }
+        if (dmErr > 1e-9) { std::fprintf(stderr, "FAIL P0-1 dual-mono err=%.3e\n", dmErr); return 8; }
+    }
+
+    // Regression P0-2: chained tblShare (C -> B -> A) must not SEGV and must match A
+    {
+        gmkdk::Model mC; mC.tblShare = &mR; mC.prepare(cfg, fs, nullptr);
+        if (!mC.tableOn()) { std::fprintf(stderr, "FAIL P0-2 chained tblShare inactive\n"); return 9; }
+        double yC = mC.process(0.3);
+        if (!std::isfinite(yC)) { std::fprintf(stderr, "FAIL P0-2 non-finite\n"); return 10; }
+    }
+
+    // Regression P1-3: prepare(cfg, fs, nullptr) after setPots must restore pot0 and zero subStages counters
+    {
+        const double moved[2] = {0.95, 0.1};
+        mL.setPots(moved, false);
+        mL.process(0.3);
+        mL.prepare(cfg, fs, nullptr);
+        gmkdk::Model mFresh; mFresh.prepare(cfg, fs, nullptr);
+        double reErr = 0.0;
+        for (int i = 0; i < 256; ++i) {
+            const double x = 0.4 * std::sin(0.04 * i);
+            const double d = std::fabs(mL.process(x) - mFresh.process(x));
+            if (d > reErr) reErr = d;
+        }
+        if (reErr > 1e-9) { std::fprintf(stderr, "FAIL P1-3 prepare(nullptr) stale err=%.3e\n", reErr); return 11; }
+    }
     return 0;
 }
 """

@@ -531,7 +531,7 @@ def _emit_tables(lines, tail, opt, outdir, ns_, net, cfgs):
     from gmk import tablegen
     spec = opt['--table']; k, r, N = (2, 3, 512) if spec == 'auto' else (int(x) for x in spec.split(','))
     rates = [float(x) for x in opt['--table-fs'].split(',') if x] or tablegen.solve_rates(int(opt.get('--os') or 8))
-    vin = float(opt.get('--vfs-in') or 1)
+    vin = float(opt.get('--table-vin') or opt.get('--vfs-in') or 1)
     kit_rt = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
     tmps = []
     got = {}
@@ -771,8 +771,8 @@ struct CompModel {{
         if (want != cfg_ && fade_ >= 1.0) {{
             prevCfg_ = cfg_; cfg_ = want;
             for (auto& ch : dk_) {{
-                if ({ns_}::nPotGroups) ch[size_t(cfg_)].setPots(pots_.data());
-                settle(ch[size_t(cfg_)]);
+                if ({ns_}::nPotGroups) ch[size_t(cfg_)].setPots(pots_.data(), false);
+                settle(ch[size_t(cfg_)], !primed_);
             }}
             fade_ = primed_ ? 0.0 : 1.0;
             updateRestGain();
@@ -784,7 +784,7 @@ struct CompModel {{
             }}
             if (!primed_ && potsMoving_) {{      // first block after prepare/reset: jump, no sweep from the defaults
                 pots_ = potTarget_; potsMoving_ = false; applyPots();
-                for (auto& ch : dk_) settle(ch[size_t(cfg_)]);
+                for (auto& ch : dk_) settle(ch[size_t(cfg_)], true);
                 updateRestGain();
             }}
         }}
@@ -856,9 +856,9 @@ struct CompModel {{
         }}
     }}
 private:
-    static void settle(gmkdk::Model& m) noexcept {{ if (m.dcStale) m.recomputeDC(); else m.resetStatesToDC(); }}
+    static void settle(gmkdk::Model& m, bool allowDc = false) noexcept {{ if (allowDc && m.dcStale) m.recomputeDC(); else m.resetStatesToDC(); }}
     void applyPots() noexcept {{
-        if ({ns_}::nPotGroups) for (auto& ch : dk_) ch[size_t(cfg_)].setPots(pots_.data());
+        if ({ns_}::nPotGroups) for (auto& ch : dk_) ch[size_t(cfg_)].setPots(pots_.data(), false);
     }}
     void smoothPots() noexcept {{
         tick_ = 0;
@@ -1418,7 +1418,8 @@ def dk_partition(net, opt):
                 # Propagate nominal --vfs-in through stages to size each stage's tablegen vin accurately
                 stage_vins = [float(opt.get('--table-vin') or opt.get('--vfs-in') or 1.0)]
                 if opt.get('--table'):
-                    t_p = np.arange(2400) / 96000.0
+                    fs_prop = float(opt.get('--fs') or 96000.0)
+                    t_p = np.arange(2400) / fs_prop
                     sig_p = stage_vins[0] * np.sin(2.0 * np.pi * 1000.0 * t_p)
                     hi_pots = {r for r, (t, v, p) in rows.items() if t == 'POT' and '@' not in v}
                     hi_grps = {r[:-1] if r[-1].isalpha() and len(r) > 2 and r[-2].isdigit() else r for r in hi_pots}
@@ -1434,7 +1435,7 @@ def dk_partition(net, opt):
                         vdc_hi = float(x_hi[Sp_hi['ix'](sd['cut'])]) if sd['cut'] else 0.0
                         y_p = Sp_hi['model'].run(sig_p) - vdc_hi
                         pk_hi = float(np.max(np.abs(y_p[1200:]))) if np.all(np.isfinite(y_p)) else pk_n
-                        pk = min(pk_hi, max(4.0 * pk_n, stage_vins[0] * 10.0), 30.0)
+                        pk = max(pk_n, min(pk_hi, max(4.0 * pk_n, stage_vins[0] * 10.0), 30.0))
                         stage_vins.append(max(1e-3, pk))
                         sig_nom = y_n
                         sig_p = y_p * (pk / pk_hi) if pk_hi > pk and pk_hi > 1e-12 else y_p
@@ -1447,7 +1448,7 @@ def dk_partition(net, opt):
                         # Fit table basis at nominal pot0 (with empty livepots for tablegen's fixed-circuit dump/run)
                         e_fix, _, _, _, _ = _config_cpp_literal(f'S{si+1}', sd['S'], rows, [], [], [], dc_out_sub=sd['v_dc'])
                         has_gs = bool(sd['S']['m'].get('gshift'))
-                        ckey = (hashlib.sha256(e_fix.encode()).hexdigest()[:16], round(math.log2(max(stage_vins[si], 1e-6)) * 2))
+                        ckey = hashlib.sha256(f'{e_fix}|{stage_vins[si]:.6g}'.encode()).hexdigest()[:16]
                         if ckey in tbl_cache:
                             tabs = tbl_cache[ckey]
                             print(f'  --table {name}_S{si+1} (vin={stage_vins[si]:.4g} V): reused cached table ({len(tabs)} rates)')
