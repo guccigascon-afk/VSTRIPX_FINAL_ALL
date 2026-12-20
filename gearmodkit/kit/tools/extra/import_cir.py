@@ -5,7 +5,7 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def cmd_import_cir(a):
-    """gmk.py import-cir <in.cir> <out.net> [--map out_map.tsv] [--board MAIN]
+    """python3 kit/tools/extra/import_cir.py import-cir <in.cir> <out.net> [--map out_map.tsv] [--board MAIN]
     Convert a standard SPICE .cir netlist (R/C/L/D/Q/J/V/X triode) into Gear Mod Kit .net + fixture map."""
     a = list(a)
     opt = {'--map': None, '--board': 'MAIN'}

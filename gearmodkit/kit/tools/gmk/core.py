@@ -92,7 +92,7 @@ EXTRA = {'bom-diff': 's1_check.py', 'wire-diff': 's1_check.py', 'op-compare': 's
 def _tool(cmd):
     """script that runs `cmd`: tools/extra/<file> for moved commands, else gmk.py"""
     return os.path.join(HERE, 'extra', EXTRA[cmd]) if cmd in EXTRA else GMK
-VERSION = open(os.path.join(KIT, 'VERSION')).read().strip()
+VERSION = open(os.path.join(KIT, 'VERSION'), encoding='utf-8').read().strip()
 OPAMP2 = {'OPA2134', 'OPA2604', 'OPA2227', 'OPA1612', 'NE5532', 'TL072', 'TL082', 'LM4562', 'LME49720', 'MC33078',
           'NJM4580', 'RC4558', 'OP275', 'AD712', 'LM358', 'OPA2228', 'NE5532A'}
 OPAMP1 = {'OPA134', 'OPA604', 'NE5534', 'NE5534A', 'TL071', 'TL081', 'OP27', 'OPA627', 'AD797', 'LM4562S'}
@@ -100,6 +100,27 @@ ART = 'csv|wav|aif|aiff|flac|txt|log|json|xml|png|md|h|hpp|cpp|net|cir|sp|raw|vs
 HALVES2 = (('1', '3', '2'), ('7', '5', '6'))              # (out, +in, -in) per half, standard dual pinout
 HALVES1 = (('6', '3', '2'),)
 A0, GBW, RW, GMIN = 1e6, 10e6, 1e-3, 1e-12
+
+_HINTS = {   # tool -> (Windows, Linux/macOS): cách cài cho nhân viên không biết C++/dòng lệnh
+    'python': ('python.org/downloads (tick "Add python.exe to PATH"), rồi `py -m pip install numpy scipy`', 'sudo apt-get install python3 python3-numpy python3-scipy (macOS: brew install python)'),
+    'ngspice': ('`choco install ngspice` (hoặc ngspice.sourceforge.io; cần bản console ngspice_con.exe trên PATH)', 'sudo apt-get install ngspice (macOS: brew install ngspice)'),
+    'g++': ('Visual Studio Build Tools (visualstudio.microsoft.com/downloads, mục Build Tools), chọn workload "Desktop development with C++"', 'sudo apt-get install g++ (macOS: xcode-select --install)'),
+    'cmake': ('`choco install cmake` hoặc cmake.org/download (chọn "Add CMake to PATH")', 'sudo apt-get install cmake (macOS: brew install cmake)'),
+    'juce': ('git clone https://github.com/juce-framework/JUCE C:\\JUCE (hoặc đặt biến JUCE_DIR)', 'git clone https://github.com/juce-framework/JUCE ~/JUCE (hoặc đặt biến JUCE_DIR)'),
+    'pluginval': ('tải pluginval_Windows.zip ở github.com/Tracktion/pluginval/releases, giải nén, thêm thư mục vào PATH', 'tải pluginval_Linux.zip (macOS: pluginval_macOS.zip) ở github.com/Tracktion/pluginval/releases, thêm vào PATH'),
+}
+def is_windows(): return os.name == 'nt' or bool(os.environ.get('GMK_PROBE_WINDOWS'))     # GMK_PROBE_WINDOWS: test hook (doctor uses it already)
+def install_hint(tool): return _HINTS[tool][0 if is_windows() else 1]
+
+def read_text(path):
+    """Evidence/ledger text as str. Recognises the BOM of UTF-16 (PowerShell 5.1 `cmd > file`) and UTF-8 (old Notepad) and decodes it, so a UTF-16 `=> FAIL` is not read as garbage (= no verdict);
+    BOM-less UTF-16LE (ASCII text: every odd byte NUL) too. Else UTF-8 (errors replaced). CRLF/CR -> LF like open() in text mode."""
+    with open(path, 'rb') as fh: b = fh.read()
+    if b[:2] in (b'\xff\xfe', b'\xfe\xff'): t = b.decode('utf-16', 'replace')
+    elif b[:3] == b'\xef\xbb\xbf': t = b[3:].decode('utf-8', 'replace')
+    elif len(b) >= 4 and b[1:2] == b'\x00' and b[0:1] != b'\x00' and b[3:4] == b'\x00': t = b.decode('utf-16-le', 'replace')
+    else: t = b.decode('utf-8', 'replace')
+    return t.replace('\r\n', '\n').replace('\r', '\n')
 
 def sha(path, n=64): return check_sync.sha_file(path, n)   # text hashed CRLF->LF (see check_sync.sha_file); binary raw
 def ngspice_bin(): return shutil.which('ngspice_con') or shutil.which('ngspice')
@@ -133,6 +154,7 @@ def find_ledger(root, given):
         for c in (os.path.join(root, given), given):
             if os.path.isfile(c): return c, None
         return None, 'FAIL not found: ' + given
+    if not os.path.isdir(root): return None, f'FAIL --root {root}: not a directory (give the project folder that holds DECISIONS.md)'
     found = sorted(os.path.join(root, f) for f in os.listdir(root) if re.fullmatch(r'DECISIONS.*\.md', f))
     dd = os.path.join(root, 'docs')                   # 0.15.3: a Project that keeps its ledger in docs/ (no ledger in root)
     if not found and os.path.isdir(dd):
@@ -161,7 +183,11 @@ def load_manifest(path, root):
     entries, errs = {}, []
     if not os.path.exists(path):
         return entries, [f'manifest {os.path.relpath(path, root)} missing']
-    for ln, raw in enumerate(open(path, encoding='utf8'), 1):
+    try:
+        with open(path, encoding='utf8') as fh: lines = fh.readlines()
+    except (UnicodeDecodeError, OSError) as e:
+        return entries, [f'manifest {os.path.relpath(path, root)} not readable UTF-8 text ({type(e).__name__}); re-save it as UTF-8 TSV']
+    for ln, raw in enumerate(lines, 1):
         l = raw.rstrip('\n')
         if not l.strip() or l.lstrip().startswith('#'): continue
         c = l.split('\t')
@@ -245,7 +271,7 @@ def parse_dsp_stamp(body):
     return out if found else None
 
 # ---------------------------------------------------------------- VERIFIED <=> curve-check evidence (0.14.1 / việc 2)
-CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE'}   # .model types `curve-check` can verify against a datasheet table
+CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE'}   # .model types `curve-check` can verify against a datasheet table
 
 def lib_cards(path):
     """-> {NAME: (type, definition text)} for every .model in a SPICE library (continuation lines `+` joined, whitespace folded)."""
@@ -270,12 +296,15 @@ def curve_evidence_err(root, libp, name):
     and numeric max/median error % is finite and <= 10.0%; else why not."""
     ep = os.path.join(root, 'evidence', f'curve_{name.upper()}.txt')
     if not os.path.isfile(ep): return f'{name}: VERIFIED but no evidence/curve_{name.upper()}.txt (run gmk.py curve-check; plot-read data stays UNVERIFIED)'
-    body = open(ep, encoding='utf8').read()
+    body = read_text(ep)
     m = re.search(r'^# curve-check (\S+) card sha256 ([0-9a-f]{8}) csv (\S+) sha256 ([0-9a-f]{8}) method (\S+)', body, re.M)
-    if not m or m.group(1).upper() != name.upper() or not re.search(r'^=> PASS\s*$', body, re.M): return f'{name}: curve evidence unreadable or not PASS'
+    if not m or m.group(1).upper() != name.upper() or not re.search(r'^=> PASS(?: \(.*\))?\s*$', body, re.M): return f'{name}: curve evidence unreadable or not PASS'
     if m.group(2) != card_sha(libp, name): return f'{name}: STALE curve evidence (model card changed since curve-check)'
     cp = os.path.join(root, m.group(3))
     if not os.path.isfile(cp) or sha(cp, 8) != m.group(4): return f'{name}: STALE curve evidence (CSV {m.group(3)} missing or changed)'
+    km_ = re.search(r'^# kind (\w+)', body, re.M); ty_ = lib_cards(libp).get(name.upper(), ('',))[0]
+    want_ = {'TRIODE': {'triode'}, 'PENTODE': {'pentode'}, 'D': {'diode', 'zener'}, 'NPN': {'bjt'}, 'PNP': {'bjt'}, 'NJF': {'jfet'}, 'PJF': {'jfet'}}.get(ty_)
+    if km_ and want_ and km_.group(1) not in want_: return f'{name}: curve evidence kind={km_.group(1)} does not fit a {ty_} model (expected {"/".join(sorted(want_))})'
     if m.group(5) != 'table': return f'{name}: curve data method={m.group(5)} (only `# ... method=table` data may give VERIFIED)'
     # F3 numeric re-validation: parse max_rel_err / median_rel_err and verify finite and <= 10.0%
     err_matches = re.findall(r'\b(max_rel_err|median_rel_err)\s*=\s*([^\s%|]+)%?', body, re.I)
@@ -289,6 +318,52 @@ def curve_evidence_err(root, libp, name):
         if not math.isfinite(v) or v < 0.0 or v > 10.0:
             return f'{name}: curve evidence {lbl}={v:g}% exceeds 10.0% threshold'
     return None
+
+# ---------------------------------------------------------------- last-block value table vs locked netlist (0.16.31 / M2 P3)
+_SI = {'p': 1e-12, 'n': 1e-9, 'u': 1e-6, 'm': 1e-3, 'k': 1e3, 'M': 1e6, 'G': 1e9, 'R': 1.0}
+
+def si_value(tok):
+    """'680p' '2k8' '1M6' '4R7' '15' -> float; None when not a plain component value (10kA, SPDT, TL072 ...: never compared)."""
+    m = re.fullmatch(r'(\d+(?:\.\d+)?)([pnumkMGR])?(\d+)?', (tok or '').strip().strip('`'))
+    if not m or (m.group(3) and not m.group(2)): return None
+    return float(m.group(1) + ('.' + m.group(3) if m.group(3) else '')) * _SI.get(m.group(2), 1.0)
+
+def block_value_conflicts(text, blk, netp, boards, locked_sha, dec_name='DECISIONS.md'):
+    """Value tables of the last Block (header `| Ref | ... |` with a `Cũ → mới` column, or `Giá trị`/`Value`) vs the locked netlist:
+    a ref in both with different numeric values -> 'REF: block X (DECISIONS:line) != netlist Y (net:line)'. A table that is not
+    recognised, a ref/value that does not parse: not compared (never a FAIL)."""
+    import audit_netlist
+    if not blk or not os.path.isfile(netp): return []
+    rows, _e = audit_netlist.read(netp)
+    vals = {}
+    for (b_, r_), (_t, v_, _p) in rows.items():
+        if boards and b_ not in boards: continue
+        x = si_value(str(v_))
+        if x is not None: vals.setdefault(r_, []).append((str(v_), x))
+    nlines = read_text(netp).splitlines()
+    def nline(ref): return next((i for i, l in enumerate(nlines, 1) if re.match(re.escape(ref) + r'\s', l)), 0)
+    base = text[:text.find(blk)].count('\n') + 1 if blk in text else 1
+    out, col, hdr_seen = [], None, False
+    for i, l in enumerate(blk.splitlines()):
+        if not l.startswith('|'): col = None; continue
+        c = [x.strip() for x in l.strip().strip('|').split('|')]
+        if col is None:
+            lc = [x.strip('` ').lower() for x in c]
+            if lc and lc[0] in ('ref', 'refs', 'ref.', 'linh kiện', 'part'):
+                k = next((j for j, x in enumerate(lc) if '→' in x or x in ('giá trị', 'value', 'val')), None)
+                col = (k, '→' in lc[k]) if k is not None else False
+            else: col = False
+            continue
+        if col is False or set(l) <= set('|-: '): continue
+        ref = c[0].strip('` ')
+        if col[0] >= len(c) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', ref) or ref not in vals: continue
+        cell = c[col[0]]
+        new = cell.rsplit('→', 1)[1] if col[1] and '→' in cell else (None if col[1] else cell)
+        x = si_value((new or '').strip().strip('`'))
+        if x is None: continue
+        if not any(abs(x - y) <= 1e-6 * max(abs(x), abs(y), 1e-30) for _s, y in vals[ref]):
+            out.append(f'{ref}: block says {new.strip().strip(chr(96))} ({dec_name}:{base + i}) but locked netlist has {"/".join(s for s, _y in vals[ref])} ({os.path.basename(netp)}:{nline(ref)})')
+    return out
 
 def csv_method(path):
     """`method=` of the CSV's `# src=<id> page=<p> method=table|plot` header; 'missing' when absent."""
@@ -337,3 +412,36 @@ def is_partitioned_header(path):
     return bool(re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+partition\s*\|', first)
                 and re.search(r'\|\s*partitioned\s+@\s+\S+', txt)
                 and re.search(r'"[^"]+_S1"', txt) and re.search(r'"[^"]+_S2"', txt))
+
+
+def _cap_audit(root, files=None):
+    """-> (n_claim_lines, [problems]) K-A.3; used by `capability-audit` and `check`."""
+    import re
+    explicit = files is not None
+    files = files or [os.path.join(root, f) for f in ('STATE.md', os.path.join('docs', 'HANDOFF.md'), 'DECISIONS.md') if os.path.isfile(os.path.join(root, f))]
+    if not explicit:     # 0.16.2: also the Gate's own ledger (DECISIONS_X.md, docs/DECISIONS_*.md), not only a file named DECISIONS.md
+        led = find_ledger(root, None)[0]
+        if led and os.path.isfile(led) and led not in files: files = list(files) + [led]
+    claim = re.compile(r'NOT RUN|không thể|chưa chạy được|thiếu extension|không có log|no log', re.I)
+    probe = re.compile(r'evidence/probe_\d{4}-\d{2}-\d{2}\.txt')
+    logs = []
+    for dp, dn, fn in os.walk(root):
+        dn[:] = [d for d in dn if d not in ('.git', 'node_modules')]
+        for f in fn:
+            fp = os.path.join(dp, f)
+            if 'pluginval' in f.lower() and f.lower().endswith(('.txt', '.log')):
+                logs.append(os.path.relpath(fp, root))
+    bad, n = [], 0
+    for f in files:
+        fp = f
+        for ln, l in enumerate(open(fp, encoding='utf-8', errors='replace').read().splitlines(), 1):
+            if not claim.search(l): continue
+            n += 1; tag = f'{os.path.basename(fp)}:{ln}'
+            cited = probe.findall(l)
+            if not cited: bad.append(f'{tag}: claim without probe citation: {l.strip()[:90]}')
+            else:
+                for c in cited:
+                    if not os.path.isfile(os.path.join(root, c)): bad.append(f'{tag}: cited probe missing: {c}')
+            if re.search(r'không có log|no log', l, re.I) and re.search(r'pluginval', l, re.I) and logs:
+                bad.append(f'{tag}: says no pluginval log but found: {", ".join(logs[:3])}')
+    return n, bad

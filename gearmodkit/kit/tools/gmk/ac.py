@@ -3,17 +3,22 @@ import cmath, math, re, sys
 from gmk.core import usage_exit, A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION, setpos, sha, xfmr_params
 from gmk.ear import EAR, fr_dev, verdict, worst
 from gmk.spice import fixtures
+from gmk.inputs import check_map, freq_range, num, parse_sets, take_opts
 import audit_netlist, check_sync
 
 def elaborate(net, board, sets, closes, gnd, fx=None):
     rows, err = audit_netlist.read(net)
-    if err: raise SystemExit('FAIL netlist structure:\n' + '\n'.join(err))
+    if err: raise SystemExit('FAIL netlist structure: ' + err[0] if len(err) == 1 else 'FAIL netlist structure:\n' + '\n'.join(err))
     rows = {r: v for (b, r), v in rows.items() if not board or b in (board, None)}
     used, el, open_, notes = set(), [], [], []
     def pos(ref, default):
         v = setpos(sets, ref, used)
         if v is None: notes.append(f'{ref} default {default}'); return default
         return v
+    def knob(ref, default):                               # POT / RHEOSTAT / TRIMMER position: a number in [0, 1]
+        v = pos(ref, default)
+        if isinstance(v, str): v = num(v, f'--set {ref}', f'--set {ref}=0.5', lo=0.0, hi=1.0)
+        return float(v)
     for ref, (typ, val, pins) in sorted(rows.items()):
         P = {p: n for p, n in pins.items() if n != '-'}
         v = check_sync.si(val) if val != '-' else None
@@ -25,11 +30,11 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
         elif re.fullmatch(r'C(_\w+)?', typ) and len(P) == 2: el.append(('C', ref, *two, v))
         elif re.fullmatch(r'L(_\w+)?', typ) and len(P) == 2: el.append(('L', ref, *two, v))
         elif typ in ('RHEOSTAT', 'TRIMMER') and len(P) == 2:
-            x = 1.0 if '@' in val else float(pos(ref, 0.5))
+            x = 1.0 if '@' in val else knob(ref, 0.5)
             el.append(('R', ref, *two, max(v * x, RW)))
         elif typ in ('POT', 'TRIMMER') and {'HI', 'W', 'LO'} <= set(P):
             tot = check_sync.si(val.split('@')[0])
-            x = v / tot if '@' in val else float(pos(ref, 0.5))
+            x = v / tot if '@' in val else knob(ref, 0.5)
             el += [('R', ref + '.LO', P['LO'], P['W'], max(tot * x, RW)), ('R', ref + '.HI', P['W'], P['HI'], max(tot * (1 - x), RW))]
         elif typ == 'SWITCH':
             p = pos(ref, 'MID')
@@ -171,15 +176,14 @@ def cmd_ac(a):
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-',
            '--f': '10:40000:240', '--csv': None, '--sens': None, '--map': None}
     a = list(a)
-    for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    take_opts(a, opt)
     if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...]')
-    sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv)
+    sets = parse_sets(opt['--set'])
     gnd = set(opt['--gnd'].split(','))
     pair = lambda s: (s.split(',') + [None])[:2]
-    f0, f1, n = opt['--f'].split(':'); f0, f1, n = float(f0), float(f1), int(n)
-    if n < 1 or f0 <= 0 or f1 <= 0: sys.exit('FAIL --f requires f0 > 0, f1 > 0, N >= 1')
+    f0, f1, n = freq_range(opt['--f'])
     freqs = [f0] if n == 1 else [f0 * (f1 / f0) ** (i / (n - 1)) for i in range(n)]
+    if opt['--map'] is not None: check_map(opt['--map'])
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0] if opt['--map'] is not None else None
     el, open_, notes = elaborate(a[0], opt['--board'], sets, [c for c in opt['--close'].split(',') if c], gnd, fx)
     src, dst = pair(opt['--in']), pair(opt['--out'])

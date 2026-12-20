@@ -192,13 +192,17 @@ def main():
             fails.append(f'F1 missing # cmd expected rc=1 + "no # cmd", got rc={rf1.returncode}:\n{rf1.stdout}')
         open(a_p, 'w', encoding='utf-8').write(orig_a)
 
-        # --- Negative control 2: forge null value in verify_cpp (while keeping valid stamp) -> FAIL ---
+        # --- Negative control 2: forge a verify_cpp number (while keeping valid stamp) -> FAIL ---
+        # 0.16.31 G7: a null <= -120 dB is the arithmetic floor and now MATCHES by design, so the forge goes into the dc row:
+        # a stored dc of 5.0e-05 V still passes the 1e-4 gate but is orders of magnitude off the fresh run.
         orig_v = open(v_p, encoding='utf-8').read()
-        forged_v = re.sub(r'null\s+-\d+\.\d+\s+dB', 'null -125.00 dB', orig_v, count=1)
+        forged_v = re.sub(r'(\bdc\s+)[-+]?\d+(?:\.\d+)?e-\d+(\s*V)', r'\g<1>5.0e-05\g<2>', orig_v, count=1)
+        if forged_v == orig_v:
+            fails.append('F2 setup: no `dc <x>e-NN V` row in verify_cpp to forge')
         open(v_p, 'w', encoding='utf-8').write(forged_v)
         rf2 = run_gmk(P, 'freeze', '--root', '.')
         if rf2.returncode == 0 or '=> NOT FROZEN' not in rf2.stdout:
-            fails.append(f'F2 forged verify_cpp null expected rc=1 NOT FROZEN, got rc={rf2.returncode}:\n{rf2.stdout}')
+            fails.append(f'F2 forged verify_cpp dc expected rc=1 NOT FROZEN, got rc={rf2.returncode}:\n{rf2.stdout}')
         open(v_p, 'w', encoding='utf-8').write(orig_v)
 
         # --- Negative control 3: forge CPU 10x faster (0.04% vs 0.48%) -> FAIL ---

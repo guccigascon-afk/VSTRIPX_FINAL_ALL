@@ -1,6 +1,7 @@
 """gmk.ear — ear, abx, so FR/THD/WAV theo ngưỡng tai. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, sys
 from gmk.core import json_schema_v1, usage_exit, VERSION, sha
+from gmk.inputs import fail, num, take_opts
 
 # ---------------------------------------------------------------- ear
 EAR = [  # row, ignore below, fix above (AGENTS.md table; reference values, ABX decides the middle)
@@ -17,10 +18,17 @@ def verdict(x, lo, hi):
 
 def read_fr(p):
     f, d, ph = [], [], []
-    for line in open(p):
+    try: text = open(p, encoding='utf-8').read()
+    except FileNotFoundError: fail(f'{p}: file not found; give the csv written by `gmk.py ac --csv` (columns f_hz,db,deg)')
+    except (UnicodeDecodeError, OSError) as e: fail(f'{p}: not readable UTF-8 text ({type(e).__name__}); give the csv written by `gmk.py ac --csv`')
+    for n, line in enumerate(text.splitlines(), 1):
         if line.startswith('#') or not line.strip() or line[0].isalpha(): continue
-        c = [float(x) for x in line.replace(';', ',').split(',')[:3]]
+        try: c = [float(x) for x in line.replace(';', ',').split(',')[:3]]
+        except ValueError: fail(f'{p} line {n}: {line.strip()[:40]!r} is not numbers; expected f_hz,db[,deg] per row, e.g. 1000,-0.35,2.1')
+        if len(c) < 2 or not all(math.isfinite(x) for x in c) or c[0] <= 0:
+            fail(f'{p} line {n}: {line.strip()[:40]!r} needs finite f_hz > 0 and db; e.g. 1000,-0.35,2.1')
         f.append(c[0]); d.append(c[1]); ph.append(c[2] if len(c) > 2 else None)
+    if len(f) < 2: fail(f'{p}: {len(f)} data row(s); an FR csv needs at least 2 rows f_hz,db[,deg] (e.g. the output of `gmk.py ac --csv`)')
     return f, d, ph
 
 def fr_dev(fa, da, fb, db):
@@ -53,10 +61,16 @@ CH = 0
 def wav(p):
     from scipy.io import wavfile
     import numpy as np
-    r, x = wavfile.read(p)
+    try: r, x = wavfile.read(p)
+    except FileNotFoundError: fail(f'{p}: file not found; give two WAV files, e.g. ear a.wav b.wav')
+    except Exception as e: fail(f'{p}: not a readable WAV file ({str(e)[:60]}); re-export it as PCM/float WAV')
+    if len(x) < 2: fail(f'{p}: only {len(x)} sample(s); a recording to compare has thousands of samples; re-export the file')
     x = x.astype(float) / (np.iinfo(x.dtype).max + 1 if x.dtype.kind == 'i' else 1)
     if x.ndim > 1: print(f'# {p}: kênh {CH} của {x.shape[1]} (--ch N để kiểm kênh khác)')
-    return r, x if x.ndim == 1 else x[:, CH]
+    if x.ndim > 1 and not 0 <= CH < x.shape[1]: fail(f'{p}: --ch {CH} but the file has {x.shape[1]} channel(s) (0..{x.shape[1] - 1})')
+    x = x if x.ndim == 1 else x[:, CH]
+    if not np.isfinite(x).all(): fail(f'{p}: contains NaN/inf samples; re-render the file')
+    return r, x
 
 def align(xa, xb):
     """Lag of B behind A in samples (parabolic sub-sample peak of the cross-correlation) and LS gain B = g*A."""
@@ -195,11 +209,12 @@ def cmd_ear(a):
     o = {'rows': [], 'sum': '--sum' in a}
     thd = '--thd' in a; null = None; al = '--align' in a; absg = '--abs-gain' in a; lag_fix = None; no_fr = '--no-fr' in a; band = 20000.0; want_json = '--json' in a
     a = [x for x in a if x not in ('--sum', '--thd', '--align', '--abs-gain', '--no-fr', '--json')]
-    if '--null' in a: i = a.index('--null'); null = float(a[i + 1]); del a[i:i + 2]
-    if '--lag' in a: i = a.index('--lag'); lag_fix = float(a[i + 1]); al = True; del a[i:i + 2]   # known latency: no search (a sine is ambiguous by T/2)
-    if '--band' in a: i = a.index('--band'); band = float(a[i + 1]); del a[i:i + 2]
+    ov = {'--null': None, '--lag': None, '--band': None, '--ch': None}; take_opts(a, ov)
+    if ov['--null'] is not None: null = num(ov['--null'], '--null', '-60')
+    if ov['--lag'] is not None: lag_fix = num(ov['--lag'], '--lag', '0', lo=-1e7, hi=1e7); al = True   # known latency: no search (a sine is ambiguous by T/2)
+    if ov['--band'] is not None: band = num(ov['--band'], '--band', '20000', lo=0)
     global CH
-    if '--ch' in a: i = a.index('--ch'); CH = int(a[i + 1]); del a[i:i + 2]
+    if ov['--ch'] is not None: CH = num(ov['--ch'], '--ch', '0', lo=0, integer=True)
     if len(a) != 2: usage_exit('usage: gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--thd] [--ch N] [--json]')
     print(f'# gmk {VERSION} ear | A {a[0]} | B {a[1]}')
     if a[0].lower().endswith('.csv') and 'in_dbu' in open(a[0], encoding='utf8').read():
@@ -211,6 +226,8 @@ def cmd_ear(a):
         ra, xa = wav(a[0]); rb, xb = wav(a[1])
         if ra != rb: sys.exit('FAIL sample rates differ')
         n = min(len(xa), len(xb)); xa, xb = xa[:n], xb[:n]
+        for nm_, x_ in ((a[0], xa), (a[1], xb)):
+            if not np.any(x_): fail(f'{nm_}: the signal is silent (all samples 0); render a file with the test tone before comparing')
         if not thd:
             if lag_fix is None: lag, gain = align(xa, xb)
             else: lag = lag_fix; xs = shift(xa, xb, lag, 1.0); gain = float(xs[0] @ xs[1] / max(xs[0] @ xs[0], 1e-30))
@@ -303,13 +320,13 @@ def cmd_abx(a):
         wavfile.write(os.path.join(d, 'A.wav'), ra, xa.astype('float32')); wavfile.write(os.path.join(d, 'B.wav'), ra, xb.astype('float32'))
         for i, c in enumerate(seq, 1): wavfile.write(os.path.join(d, f'X{i:02d}.wav'), ra, (xa if c == 'A' else xb).astype('float32'))
         json.dump({'A': A, 'B': B, 'sha_A': sha(A, 8), 'sha_B': sha(B, 8), 'gain_B_db': 20 * math.log10(g), 'seq': seq},
-                  open(os.path.join(d, '.key.json'), 'w'))
+                  open(os.path.join(d, '.key.json'), 'w', encoding='utf-8'))
         print(f'# gmk {VERSION} abx | A {A} {sha(A, 8)} | B {B} {sha(B, 8)} | B {20 * math.log10(g):+.2f} dB (RMS match)')
         print(f'{n} trials -> {d}/X01..X{n:02d}.wav. Nghe A.wav, B.wav, mỗi X ghi A hoặc B; không mở .key.json.')
         print(f'Rồi: gmk.py abx score {d} <{n} chữ A/B>')
     elif a[:1] == ['score'] and len(a) == 3:
         d, ans = a[1], a[2].upper()
-        k = json.load(open(os.path.join(d, '.key.json')))
+        k = json.load(open(os.path.join(d, '.key.json'), encoding='utf-8'))
         if len(ans) != len(k['seq']) or set(ans) - set('AB'): sys.exit(f'FAIL need {len(k["seq"])} letters A/B')
         n, c = len(ans), sum(x == y for x, y in zip(ans, k['seq']))
         p = sum(math.comb(n, i) for i in range(c, n + 1)) / 2 ** n

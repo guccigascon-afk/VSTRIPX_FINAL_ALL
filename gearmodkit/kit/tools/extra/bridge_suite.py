@@ -17,12 +17,21 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
  double ph=0; auto t0=std::chrono::steady_clock::now(); int N=48000*5/64;
  for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=0.5f*std::sin(ph);ph+=2*M_PI*1000/48000;} e.process(ch,2,64,p,false);}
  std::printf("%.2f\n", std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()/5*100);}'''
+def cpp_build(src, out, inc):
+    """M3: compile with the computer's compiler (g++/clang++; Visual Studio on Windows) via core.build_cpp. -> (rc or None, log)."""
+    sys.path.insert(0, os.path.join(KIT, 'tools'))
+    from gmk.core import build_cpp
+    rc, log, _ = build_cpp(src, out, include=[inc], opt='-O3'); return rc, log
 def run(cmd, **k): return subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', **k)
 def main(a):
     only = a[a.index('--only') + 1].split(',') if '--only' in a else list(SUITE)
     osf = a[a.index('--os') + 1] if '--os' in a else '8'; thr = float(a[a.index('--null') + 1]) if '--null' in a else -60.0
     keep = a[a.index('--keep') + 1] if '--keep' in a else None
     rows = []; bad = 0
+    sys.path.insert(0, os.path.join(KIT, 'tools'))
+    from gmk.core import install_hint
+    if os.name != 'nt' and not (shutil.which('g++') or shutil.which('clang++')):
+        print('FAIL bridge_suite: no C++ compiler (g++/clang++) on PATH -> ' + install_hint('g++')); return 1
     for name in only:
         i_, o_, st, levs, freqs = SUITE[name]; d = tempfile.mkdtemp(prefix=f'gmk_suite_{name}_'); dsp = os.path.join(d, 'dsp'); shutil.copytree(BASE, dsp)
         nl = [os.path.join(FX, name + '.net'), '--models', os.path.join(FX, 'models.lib'), '--map', os.path.join(FX, 'sync_map.tsv'), '--in', i_, '--out', o_, '--gnd', '0V,GND']
@@ -41,8 +50,8 @@ def main(a):
         else: bad += 1
         cpu = '-'
         if chk == 'PASS':
-            open(os.path.join(d, 'cpu.cpp'), 'w').write(CPU)
-            if run(['g++', '-std=c++17', '-O3', '-I', os.path.join(dsp, 'source'), os.path.join(d, 'cpu.cpp'), '-o', os.path.join(d, 'cpu')]).returncode == 0:
+            open(os.path.join(d, 'cpu.cpp'), 'w', encoding='utf-8').write(CPU)
+            if cpp_build(os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu'), os.path.join(dsp, 'source'))[0] == 0:
                 cpu = run([os.path.join(d, 'cpu')]).stdout.strip()
         rows.append((name, rb.returncode == 0, chk, worst, ' '.join(verdicts), cpu))
         print(f'{name:10s} bridge {"ok" if rb.returncode == 0 else "FAIL"} | run.py check {chk} | worst null {worst:7.1f} dB (limit {thr:g}) | {" ".join(verdicts)} | CPU stereo 48k {cpu} % of one core, {osf}x', flush=True)

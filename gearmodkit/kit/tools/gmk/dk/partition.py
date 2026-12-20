@@ -13,7 +13,7 @@ def dk_partition(net, opt):
        --config NAME=SET[;...] --name ns [--outdir DIR] [--table auto|K,R,N] [--table-fs 96000,...] [--vfs-in V] [--os 2|4|8]
        [--linearize-stage1 Q1,Q2,Q3] [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]"""
     import fnmatch, json, tempfile
-    import numpy as np, dk
+    import numpy as np, dk_engine as dk
     cut_nodes = [c.strip() for c in opt.get('--cut', '').split(',') if c.strip()]
     if not cut_nodes or not opt.get('--in') or not opt.get('--out'):
         usage_exit(dk_partition.__doc__)

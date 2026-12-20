@@ -7,6 +7,7 @@ from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
 from gmk.ac import elaborate, reach, solve
 import audit_netlist
+from gmk.inputs import levels as _levels, num as _num, take_opts
 
 from gmk.dk.common import per_auto, thd_pct, _merge_cfgs_set
 from gmk.dk.setup import dk_setup, dk_sweep
@@ -19,7 +20,7 @@ def cmd_dk(a):
          [--fs 48000] [--os 1] [--f 10:20000:240] [--n 65536] [--csv f.csv] [--wav ir.wav]
     fr: H(e^jw) of the DK state space (the recursion the plugin runs), checked against gmk ac at the bilinear-warped
         frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay)."""
-    import numpy as np, dk
+    import numpy as np, dk_engine as dk
     if a and a[0] in ('op', 'thd', 'match', 'fit', 'emit', 'gr', 'verify-cpp', 'bridge', 'partition'): return dk_nl(a)
     if len(a) < 2 or a[0] not in ('fr', 'ir'): usage_exit(cmd_dk.__doc__)
     mode, a = a[0], list(a[1:])
@@ -90,7 +91,7 @@ def dk_nl(a):
       dk fit <net> ... --param T1_SAT --target target.csv   one named core parameter, bisection on the FIT row (first row),
              the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`"""
     _raw_a = list(a)
-    import numpy as np, dk
+    import numpy as np, dk_engine as dk
     mode, a = a[0], list(a[1:])
     if '--help' in a or '-h' in a:
         print(dk_nl.__doc__)
@@ -111,13 +112,17 @@ def dk_nl(a):
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000'}
-    for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    take_opts(a, opt)
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
-    if opt.get('--table-vin') and mode not in ('emit', 'partition'):
+    if mode == 'thd': _levels(opt['--levels'])                            # '' / abc / nan / 100 levels: one FAIL line before any simulation
+    if mode == 'verify-cpp':                                             # a bad number here used to surface as a traceback after the emit + g++ steps
+        for k_, ex_, kw_ in (('--level', '0', {}), ('--f', '1000', {'positive': True}), ('--dur', '0.05', {'positive': True}), ('--bench-sec', '0.5', {'positive': True}),
+                             ('--fs', '48000', {'positive': True}), ('--os', '4', {'positive': True, 'integer': True}), ('--null', '-60', {})):
+            if opt.get(k_): _num(opt[k_], k_, ex_, **kw_)
+    if opt.get('--table-vin') and mode not in ('emit', 'partition', 'bridge'):
         print(f'WARN dk {mode}: --table-vin is only used by emit/partition with --table (ignored here)', file=sys.stderr)
-    elif opt.get('--table-vin') and mode in ('emit', 'partition') and not opt.get('--table'):
+    elif opt.get('--table-vin') and mode in ('emit', 'partition', 'bridge') and not opt.get('--table'):
         print(f'WARN dk {mode}: --table-vin has no effect without --table (ignored)', file=sys.stderr)
     if mode == 'partition':
         opt['--oracle-monolithic'] = _or_mono
@@ -135,7 +140,7 @@ def dk_nl(a):
     at = (opt['--at'].split(',') + [None])[:2] if opt['--at'] else None
     per, ana = per_auto(float(opt['--f']), opt['--per'] if opt['--per'] == 'auto' else int(opt['--per'])), int(opt['--ana'])
     if mode == 'thd':
-        S = dk_setup(net, opt); rows = dk_sweep(S, [float(x_) for x_ in opt['--levels'].split(',')], per, ana, at)
+        S = dk_setup(net, opt); rows = dk_sweep(S, _levels(opt['--levels']), per, ana, at)
         model = S['model']; st = model.stats
         out = S['head'] + [f'# f {S["f"]:g} Hz | in {opt["--in"]} out {opt["--out"]} | level at {opt["--at"] or "input"} | {per} periods, '
                            f'last {ana} analysed | fs {S["f"] * S["ppc"]:g} ({S["ppc"]}/period)',
@@ -154,8 +159,8 @@ def dk_nl(a):
     if mode == 'fit':
         if not opt['--param'] or not opt['--target']: usage_exit(dk_nl.__doc__)
         if not opt['--param'].endswith('_SAT'): sys.exit('FAIL dk fit --param must end with _SAT (e.g. T1_SAT)')
-        tg = [[float(x_) for x_ in l.split(',')] for l in open(opt['--target']) if l[:1].isdigit() or l[:1] == '-']
-        ceiling = 'thd_max_pct' in open(opt['--target']).read()
+        tg = [[float(x_) for x_ in l.split(',')] for l in open(opt['--target'], encoding='utf-8') if l[:1].isdigit() or l[:1] == '-']
+        ceiling = 'thd_max_pct' in open(opt['--target'], encoding='utf-8').read()
         lev0, want = tg[0]
         off = dk_setup(net, dict(opt, **{'--core': 'off'}))
         cal = dk_sweep(off, [lv for lv, _ in tg], per, ana, at)          # input amplitude per level, calibrated once (core off)
@@ -399,7 +404,7 @@ int main() {{
                                 '--per', '15', '--ana', '4', '--csv', ng_csv],
                                default_timeout=600.0)
                 if r_ng.returncode == 0 and os.path.exists(ng_csv):
-                    sr = [l.split(',') for l in open(ng_csv) if l[:1].isdigit() or l[:1] == '-']
+                    sr = [l.split(',') for l in open(ng_csv, encoding='utf-8') if l[:1].isdigit() or l[:1] == '-']
                     cy0 = np.fromfile(os.path.join(work_dir, 'y_0.f64'), '<f8')
                     ppc_c = int(round(fs_eff / f_sig))
                     N_c = 4 * ppc_c                                    # same window as spice thd: periods 11..15 after the op

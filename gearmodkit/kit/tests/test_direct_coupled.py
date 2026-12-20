@@ -15,7 +15,7 @@ def main():
     m = re.search(r'null (-[\d.]+) dB \(PASS', t); say(r.returncode == 0 and bool(m) and re.search(r'oracle ngspice: .*\(PASS', t) is not None, f'C++ = Python (null {m.group(1) if m else "?"} dB) = ngspice {"" if r.returncode == 0 else t[-300:]}')
     r = run('audit-diff', *nl); say(r.returncode == 0 and re.search(r'^PX .*floating at DC', r.stdout, re.M) is not None, 'audit-diff: every node within 1 mV, a capacitor-only node is named, not compared' + ('' if r.returncode == 0 else r.stdout[-300:]))
     with tempfile.TemporaryDirectory(prefix='gmk_dc_') as td:
-        k2 = os.path.join(td, 'kit'); shutil.copytree(KIT, k2, ignore=shutil.ignore_patterns('__pycache__')); p = os.path.join(k2, 'tools', 'dk.py'); s = open(p, encoding='utf8').read()
+        k2 = os.path.join(td, 'kit'); shutil.copytree(KIT, k2, ignore=shutil.ignore_patterns('__pycache__')); p = os.path.join(k2, 'tools', 'dk_engine.py'); s = open(p, encoding='utf8').read()
         assert s.count('KPORT_MAX, GSHIFT = 1e9') == 1; open(p, 'w', encoding='utf8').write(s.replace('KPORT_MAX, GSHIFT = 1e9', 'KPORT_MAX, GSHIFT = 1e99'))
         r = run('dk', 'verify-cpp', *nl, '--config', 'MAIN=', '--os', '2', '--level', '-10', gmk=os.path.join(k2, 'tools', 'gmk.py')); say(r.returncode != 0, 'negative control: without the split the same circuit fails')
         sys.path.insert(0, os.path.join(KIT, 'tools')); from gmk import sources as S

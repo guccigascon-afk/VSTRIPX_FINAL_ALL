@@ -2,7 +2,6 @@
 import collections, json, os, re, sys
 from gmk.core import VERSION, find_ledger, gate_cfg, net_rows
 
-STAGES = ('S0', 'S1', 'S2', 'S3', 'S4', 'S5')
 ALL_SECTIONS = ('0', 'S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'Tổng kết')
 
 

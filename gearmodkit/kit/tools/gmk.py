@@ -57,7 +57,7 @@ A0 1e6, GBW 10 MHz (spice uses the same one-pole model), rails = AC ground. Ever
 close a path explicitly with --close REF:pinA-pinB[=ohms]. --in on an op-amp output replaces that output.
 """
 
-import os, subprocess, sys
+import os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                      # -I không tự thêm thư mục script
 from gmk.core import EXIT_TOOL_ERROR, EXTRA, set_cli_timeout
@@ -77,6 +77,20 @@ from gmk.spice import cmd_spice
 from gmk.stage import cmd_stage
 from gmk.study import cmd_study
 
+def help_text(cmd, cmds):
+    """`gmk.py <cmd> --help`: the blocks of the usage text that name <cmd>, else the function's docstring, else all of it."""
+    blocks, cur = [], None
+    for l in __doc__.splitlines():
+        if l.startswith('  gmk.py '): cur = [l]; blocks.append(cur)
+        elif cur is not None and l.startswith('     '): cur.append(l)
+        else: cur = None
+    pick = [b for b in blocks if re.search(r'(^|\| )' + re.escape(cmd) + r'\b', b[0][len('  gmk.py '):].replace('[', ' ')) and cmd in cmds]
+    if pick: body = '\n'.join('\n'.join(b) for b in pick)
+    elif cmd in cmds and cmds[cmd].__doc__: body = cmds[cmd].__doc__.strip()
+    else: body = __doc__.strip()
+    return f'usage: gmk.py {cmd if cmd in cmds else "<command>"} ...\n{body}\n'
+
+
 if __name__ == '__main__':
     for _s in (sys.stdout, sys.stderr):
         if hasattr(_s, 'reconfigure'):
@@ -90,6 +104,8 @@ if __name__ == '__main__':
         set_cli_timeout(argv[ti + 1])
         del argv[ti:ti + 2]
     cmds = {'freeze': cmd_freeze, 'replay': cmd_replay, 'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'os-pick': cmd_os_pick, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'abx': cmd_abx, 'manifest': cmd_manifest, 'version': cmd_version, 'capability-audit': cmd_capability_audit, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'selftest': cmd_selftest}
+    if argv and (argv[0] in ('--help', '-h') or (argv[0] in cmds and (len(argv) > 1 and argv[1] in ('--help', '-h') or argv[0] != 'dk' and ('--help' in argv or '-h' in argv)))):
+        print(help_text(argv[0], cmds), end=''); sys.exit(0)             # help: usage on stdout, rc 0, the command is NOT run (doctor, selftest)
     if argv and argv[0] in EXTRA:
         print(f'moved: python3 kit/tools/extra/{EXTRA[argv[0]]} {argv[0]}'); sys.exit(2)
     if not argv or argv[0] not in cmds:

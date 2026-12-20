@@ -109,6 +109,25 @@ jobs:
           python gearmodkit/kit/tools/gmk.py dk verify-cpp @n --oracle-spice
           if ($LASTEXITCODE) { exit 1 }
           python gearmodkit/kit/tools/gmk.py os-pick @n --levels "-6" --os-list 8 --save "$env:RUNNER_TEMP/os_pick.txt"
+      # Staff reality: Windows user name / TEMP / project folder have spaces and accents (ngspice `wrdata` path, cp1252 open(), OEM console). No `-X utf8`, no PYTHONUTF8.
+      - name: Same flow in a path with spaces and accents (TEMP/TMP + project copy)
+        shell: pwsh
+        run: |
+          $t = Join-Path $env:RUNNER_TEMP 'Thư mục thử\Tài liệu GMK'
+          New-Item -ItemType Directory -Force $t | Out-Null
+          $env:TEMP = $t; $env:TMP = $t
+          $proj = Join-Path $env:RUNNER_TEMP 'Nguyễn Văn Ạ\GMK kit (bản 1)'
+          New-Item -ItemType Directory -Force $proj | Out-Null
+          Copy-Item -Recurse -Force gearmodkit "$proj\gearmodkit"
+          $g = "$proj\gearmodkit\kit\tools\gmk.py"; $f = "$proj\gearmodkit\fixtures\bridge_suite"
+          python $g init "$proj\p" --name BridgeCi --code Brc1 --comp-base
+          if ($LASTEXITCODE) { exit 1 }
+          python $g dk bridge "$f\ce_bjt.net" --models "$f\models.lib" --map "$f\sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --outdir "$proj\p\dsp" --name ce
+          if ($LASTEXITCODE) { exit 1 }
+          python "$proj\p\dsp\run.py" check
+          if ($LASTEXITCODE) { exit 1 }
+          python $g spice thd "$f\ce_bjt.net" --models "$f\models.lib" --map "$f\sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --levels -20 --per 6 --ana 2 --ppc 256
+          if ($LASTEXITCODE) { exit 1 }
       - name: Build VST3
         shell: pwsh
         run: python "$env:RUNNER_TEMP/p/dsp/run.py" build --juce "$env:RUNNER_TEMP/JUCE"

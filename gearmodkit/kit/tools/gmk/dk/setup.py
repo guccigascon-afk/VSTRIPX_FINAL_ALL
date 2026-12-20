@@ -3,7 +3,7 @@ import fnmatch, math, sys
 from gmk.core import (
     A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, RW, VERSION, sha,
 )
-from gmk.spice import fixtures, lib_gate
+from gmk.spice import fixtures, lib_gate, card_gate, subckts
 from gmk.ac import elaborate
 import audit_netlist, check_sync
 
@@ -11,7 +11,7 @@ from gmk.dk.common import DK_TAU, S_ok
 
 def dk_setup(net, opt, prune_dead=True):
     """elaborated netlist -> (dk.NLModel, head lines, ix, model dict, devices). Shared by op / thd / fit / emit."""
-    import numpy as np, dk
+    import numpy as np, dk_engine as dk
     sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv); gnd = set(opt['--gnd'].split(','))
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0]
     for kv in [x for x in opt.get('--fit', '').split(',') if x]:       # fit values tried by `dk fit` (override the map)
@@ -22,6 +22,7 @@ def dk_setup(net, opt, prune_dead=True):
     devs, dnodes, ignored, k, unsup = [], [], {}, 0, []
     for o in open_:
         ref = o.split()[0]; typ, val, pins = rows[ref]; P = {q: n for q, n in pins.items() if n != '-'}
+        card_gate(ref, typ, val, cards)
         if typ in ('NPN', 'PNP', 'BJT') and {'C', 'B', 'E'} <= set(P):
             if val.upper() not in cards: sys.exit(f'FAIL {ref}: .model {val} not in {opt["--models"]}')
             kind, p = cards[val.upper()]; pp = dict(dk.BJT_DEF); pp.update({q: p[q] for q in dk.BJT_KEYS if q in p})
@@ -95,7 +96,7 @@ def dk_setup(net, opt, prune_dead=True):
     vs += [(f'rail {r}', r, None, 0.0, v) for r, v in fx.items() if r in netnodes and r not in gnd]
     anyn = next((n_ for n_ in sorted(netnodes - gnd) if n_ != '-' and not n_.startswith('?') and S_ok(n_, el)), None)
     if not anyn and (not pin[0] or not po[0]): sys.exit('FAIL dk: no valid node found in netlist')
-    nl_opamps = set()
+    nl_opamps = set(); gen_op = []; lib_subs = subckts(opt['--models'])[1] if opt['--models'] else {}
     for ref, (typ, val, pins) in rows.items():
         if typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
             is_dual = (typ in OPAMP2 or val in OPAMP2)
@@ -103,6 +104,7 @@ def dk_setup(net, opt, prune_dead=True):
             op_p = dict(dk.OPAMP_DEF); op_p['A0'] = A0; op_p['GBW'] = GBW
             if val.upper() in cards and cards[val.upper()][0] == 'opamp':
                 op_p.update(cards[val.upper()][1])
+            elif opt['--models'] and val.upper() not in lib_subs and typ.upper() not in lib_subs: gen_op.append(f'{ref} {val}')
             vhr_ = op_p['VHR']
             if pins.get(vpp_pin) in fx and pins.get('4') in fx and fx[pins[vpp_pin]] > fx[pins['4']] + 2 * vhr_:
                 vhi, vlo = fx[pins[vpp_pin]] - vhr_, fx[pins['4']] + vhr_
@@ -190,6 +192,7 @@ def dk_setup(net, opt, prune_dead=True):
             + (f' | linearized at op (4b): {" ".join(d_["ref"] for d_ in lin)}' if lin else '')
             + (f' | pruned signal-dead: {len(dead_refs)}' if dead_refs else '')]
     if wm: head.append('# ' + wm)
+    if gen_op: head.append(f'# WARN op-amp with no .model OPAMP and no .subckt in the lib: generic A0 {A0:g} GBW {GBW:g} (no source): {", ".join(gen_op)}')
     if unsup: head.append(f'# FAIL not modelled in dk (OPEN): {", ".join(unsup)}')
     return dict(model=model, head=head, ix=ix, m=m, devs=devs, el=el, vs=vs, unsup=unsup, ppc=ppc, f=f, po=po)
 

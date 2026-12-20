@@ -44,7 +44,7 @@ def _norm_bom_val(board, kind, value):
     return v
 
 def cmd_bom_diff(a):
-    """gmk.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--allow SPEC,...]
+    """python3 kit/tools/extra/s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--allow SPEC,...]
       --ignore: comma-separated REF or BOARD.REF to skip (e.g. MAIN.J500)
       --allow:  comma-separated [BOARD.]REF:NETVAL=BOMVAL for documented deltas"""
     import csv
@@ -149,7 +149,7 @@ def cmd_bom_diff(a):
     print(f'PASS | {len(parts)} BOM refs | {len(instances)} netlist instances | 0 mismatches')
 
 def cmd_wire_diff(a):
-    """gmk.py wire-diff <net> <groups.txt> [--board B] [--pins PINS.csv] [--modes MODES.tsv]"""
+    """python3 kit/tools/extra/s1_check.py wire-diff <net> <groups.txt> [--board B] [--pins PINS.csv] [--modes MODES.tsv]"""
     from collections import defaultdict
     import csv
     a = list(a)
@@ -273,7 +273,7 @@ def cmd_wire_diff(a):
     print(f'PASS | {len(actual)} wire groups | {len(pin_table)} pins | {len(act_states["/"])} open throws | {len(act_states["?"])} unshown pins{extra_m}')
 
 def cmd_op_compare(a):
-    """gmk.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib]
+    """python3 kit/tools/extra/s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib]
          [--map sync_map.tsv] [--close ..] [--gnd GND,0V] [--tol 0.1] [--rel 0.0]"""
     import csv
     a = list(a)

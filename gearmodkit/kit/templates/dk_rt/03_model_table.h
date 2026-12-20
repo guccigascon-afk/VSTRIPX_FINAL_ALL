@@ -603,7 +603,7 @@
                 tblMemEntry = std::move(memHit);
                 tblFromCache = true;
             } else if (tblCacheLoad(cachePath, cacheKeyLo, cacheKeyHi, nlGrp, nSlices, expectedCellsR, tblOwn, tblPotSlices, cachedGateFail)) {
-                auto e = std::make_shared<TblCacheEntry>();
+                std::shared_ptr<TblCacheEntry> e(new TblCacheEntry());
                 e->kLo = cacheKeyLo; e->kHi = cacheKeyHi; e->gateFailed = cachedGateFail;
                 if (!cachedGateFail) { e->own = std::move(tblOwn); e->slices = std::move(tblPotSlices); }
                 tblMemStore(e);
@@ -630,7 +630,7 @@
                 if (!tblSolveGrid(tb, tb->p0.data(), tb->i0.data(), tb->G.data(), tblOwn)) { tblOwn.clear(); return; }
                 if (!cachePath.empty()) {
                     tblCacheSave(cachePath, cacheKeyLo, cacheKeyHi, nlGrp, tblOwn, tblPotSlices, false);
-                    auto e = std::make_shared<TblCacheEntry>();
+                    std::shared_ptr<TblCacheEntry> e(new TblCacheEntry());
                     e->kLo = cacheKeyLo; e->kHi = cacheKeyHi; e->own = std::move(tblOwn);
                     tblMemStore(e);
                     tblMemEntry = std::move(e);
@@ -680,7 +680,7 @@
             if (gateFail) {
                 if (!cachePath.empty()) {
                     tblCacheSave(cachePath, cacheKeyLo, cacheKeyHi, nlGrp, tblOwn, tblPotSlices, true);
-                    auto e = std::make_shared<TblCacheEntry>();
+                    std::shared_ptr<TblCacheEntry> e(new TblCacheEntry());
                     e->kLo = cacheKeyLo; e->kHi = cacheKeyHi; e->gateFailed = true;
                     tblMemStore(e);
                 }
@@ -688,7 +688,7 @@
                 tblSrc = nullptr; tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0; tblT0 = nullptr; tblT1 = nullptr;
             } else if (!cachePath.empty()) {
                 tblCacheSave(cachePath, cacheKeyLo, cacheKeyHi, nlGrp, tblOwn, tblPotSlices, false);
-                auto e = std::make_shared<TblCacheEntry>();
+                std::shared_ptr<TblCacheEntry> e(new TblCacheEntry());
                 e->kLo = cacheKeyLo; e->kHi = cacheKeyHi; e->slices = std::move(tblPotSlices);
                 tblMemStore(e);
                 tblMemEntry = std::move(e);

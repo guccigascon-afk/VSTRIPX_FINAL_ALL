@@ -1,39 +1,6 @@
 """gmk.admin — version, doctor, capability-audit. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import os, sys
-from gmk.core import HERE, KIT, VERSION, dsp_stamp_line, sha
-
-def _cap_audit(root, files=None):
-    """-> (n_claim_lines, [problems]) K-A.3; used by `capability-audit` and `check`."""
-    import re
-    explicit = files is not None
-    files = files or [os.path.join(root, f) for f in ('STATE.md', os.path.join('docs', 'HANDOFF.md'), 'DECISIONS.md') if os.path.isfile(os.path.join(root, f))]
-    if not explicit:     # 0.16.2: also the Gate's own ledger (DECISIONS_X.md, docs/DECISIONS_*.md), not only a file named DECISIONS.md
-        from gmk.core import find_ledger
-        led = find_ledger(root, None)[0]
-        if led and os.path.isfile(led) and led not in files: files = list(files) + [led]
-    claim = re.compile(r'NOT RUN|không thể|chưa chạy được|thiếu extension|không có log|no log', re.I)
-    probe = re.compile(r'evidence/probe_\d{4}-\d{2}-\d{2}\.txt')
-    logs = []
-    for dp, dn, fn in os.walk(root):
-        dn[:] = [d for d in dn if d not in ('.git', 'node_modules')]
-        for f in fn:
-            fp = os.path.join(dp, f)
-            if 'pluginval' in f.lower() and f.lower().endswith(('.txt', '.log')):
-                logs.append(os.path.relpath(fp, root))
-    bad, n = [], 0
-    for f in files:
-        fp = f
-        for ln, l in enumerate(open(fp, encoding='utf-8', errors='replace').read().splitlines(), 1):
-            if not claim.search(l): continue
-            n += 1; tag = f'{os.path.basename(fp)}:{ln}'
-            cited = probe.findall(l)
-            if not cited: bad.append(f'{tag}: claim without probe citation: {l.strip()[:90]}')
-            else:
-                for c in cited:
-                    if not os.path.isfile(os.path.join(root, c)): bad.append(f'{tag}: cited probe missing: {c}')
-            if re.search(r'không có log|no log', l, re.I) and re.search(r'pluginval', l, re.I) and logs:
-                bad.append(f'{tag}: says no pluginval log but found: {", ".join(logs[:3])}')
-    return n, bad
+from gmk.core import HERE, KIT, VERSION, _cap_audit, dsp_stamp_line, install_hint, is_windows, sha
 
 def cmd_capability_audit(a):
     """gmk.py capability-audit [--root DIR] [FILE ...]
@@ -75,7 +42,7 @@ def cmd_doctor(a):
     the agent can see; --missing = tools it needs but does not have, recorded as 'KHÔNG CÓ CÔNG CỤ <tên>' (never 'không thể').
     capability-audit accepts only claims that cite such a file. Records what was probed; does not judge it."""
     import datetime, platform, re, shutil, subprocess
-    a = list(a); root = '.'; tools = []; missing = []
+    a = list(a); root = '.'; tools = []; missing = []; explicit_root = '--root' in a
     for flag, lst in (('--root', None), ('--tools', tools), ('--missing', missing)):
         if flag in a:
             i = a.index(flag); v = a[i + 1]; del a[i:i + 2]
@@ -139,11 +106,19 @@ def cmd_doctor(a):
             except OSError: pass
     out += ['name: ' + x for x in names] or ['name: (no file name matches)']
     out += ['text: ' + x for x in texts] or ['text: (no file mentions pluginval)']
-    d = os.path.join(root, 'evidence'); os.makedirs(d, exist_ok=True)
+    import tempfile
+    d = os.path.join(root, 'evidence') if explicit_root else os.path.join(tempfile.gettempdir(), 'gmk_doctor'); os.makedirs(d, exist_ok=True)    # no --root: not a Project, so no evidence/ in the cwd
     pth = os.path.join(d, f'probe_{day}.txt'); open(pth, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
-    print(f'doctor: wrote {os.path.relpath(pth, root)} ({len(out)} lines; {len(names)} name hit(s), {len(texts)} text hit(s))')
+    print(f'doctor: wrote {os.path.relpath(pth, root) if explicit_root else pth} ({len(out)} lines; {len(names)} name hit(s), {len(texts)} text hit(s))'
+          + ('' if explicit_root else ' | no --root: nothing written to ./evidence; pass --root <Project> to record evidence there'))
     if probe_summary:
         print('toolchain: ' + ', '.join(probe_summary))
+    miss = [m for m in ('ngspice', 'cmake', 'pluginval', 'juce') if f'{m}=MISSING' in probe_summary]
+    if 'g++=MISSING' in probe_summary and (('msvc=MISSING' in probe_summary) if is_windows() else 'clang++: NOT FOUND (shutil.which -> None)' in out): miss.insert(1, 'g++')
+    if 'python3: NOT FOUND (shutil.which -> None)' in out and 'python: NOT FOUND (shutil.which -> None)' in out: miss.insert(0, 'python')
+    if miss:
+        print(f'Cách cài ({"Windows" if is_windows() else "Linux/macOS"}):')
+        for m in miss: print(f'  - {m}: {install_hint(m)}')
     if py_missing:
         print(f'tip: thiếu {" ".join(py_missing)} cho đúng Python đang chạy gmk -> `"{sys.executable}" -m pip install {" ".join(py_missing)}` '
               '(không dùng `pip install --user`: gmk chạy với -I nên không thấy user site-packages).')

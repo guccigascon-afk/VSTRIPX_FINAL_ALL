@@ -7,7 +7,7 @@ DK_TAU = 100.0  # s, leak of the core flux integrator: only fixes DC (flux 0 at 
 
 
 def S_ok(n, el):
-    import dk
+    import dk_engine as dk
     return any(n in dk.element_nodes(e) for e in el)
 
 
@@ -93,28 +93,3 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
         f'  {{{p0_str}}}, {{}}, {dc_out_sub!r}' + (f', {m["gshift"]!r}' if m.get('gshift') else '') + '}'
     )
     return expr, dev_mask, int(m['M']), int(m['U'].shape[1]), int(model.Nv.shape[0])
-
-
-def pot_group(base):
-    """Canonical ganged-pot group name (e.g. P1A -> P1, P_DRIVE -> P_DRIVE)."""
-    return base[:-1] if base and base[-1].isalpha() and len(base) > 2 and base[-2].isdigit() else base
-
-
-def encode_config(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
-    """Canonical C++ gmkdk::Config literal encoder (shared across emit and partition)."""
-    return _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=dc_out_sub)
-
-
-def sync_runtime_header(outdir, backup_dir='.gmk_bak'):
-    """Copy canonical templates/gmk_dk_runtime.h into outdir, backing up any modified copy into <outdir>/.gmk_bak/."""
-    rt_src = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
-    rt_dst = os.path.join(outdir, 'gmk_dk_runtime.h')
-    os.makedirs(outdir, exist_ok=True)
-    if os.path.isfile(rt_dst) and sha(rt_dst) != sha(rt_src):
-        bak_dir = os.path.join(outdir, backup_dir)
-        os.makedirs(bak_dir, exist_ok=True)
-        bak = os.path.join(bak_dir, f'gmk_dk_runtime.h.bak-{sha(rt_dst, 8)}')
-        shutil.copy2(rt_dst, bak)
-        print(f'WARN gmk_dk_runtime.h in {outdir} differs from the kit runtime: saved as {backup_dir}/{os.path.basename(bak)}, replaced by the kit copy')
-    shutil.copy2(rt_src, rt_dst)
-    return rt_dst

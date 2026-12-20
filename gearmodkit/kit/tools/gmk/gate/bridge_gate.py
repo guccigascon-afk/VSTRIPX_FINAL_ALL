@@ -2,8 +2,10 @@
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import os, re, subprocess, sys
 from gmk.core import HERE, parse_dsp_stamp, sha
+from gmk.core import read_text
 
 
+from gmk.gate.approvals import strip_fences
 from gmk.gate.validators import _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad
 
 def _emit_cfgs(lines):
@@ -67,7 +69,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     0.16.15: a file counts only if it was made on the locked netlist (and, for audit-4b, on the DSP source that ships) and holds no failing verdict:
     before, an os-pick of another circuit or a 5 kHz audit ending in `=> SỬA` satisfied this gate."""
     import glob
-    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
+    rd = lambda f: read_text(f)
     cm = sorted(f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)
                 if 'superseded' not in f.replace('\\', '/').split('/') and 'fixtures' not in f.replace('\\', '/').split('/') and 'GMK_DK_BRIDGE' in rd(f)[:400])
     if not cm: return 0, []
@@ -88,7 +90,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
         if m_ and net_sha and m_.group(1) == net_sha[:8]: return True
         skipped.append(f'{os.path.basename(f)} (netlist {m_.group(1) if m_ else "not stated"}, locked {net_sha})'); return False
     use = []
-    m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', re.sub(r'```.*?```', '', ledger, flags=re.S), re.M)
+    m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', strip_fences(ledger), re.M)
     lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
     for f in sorted(glob.glob(os.path.join(ev, 'os_pick*.txt'))):
         body = rd(f); hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]

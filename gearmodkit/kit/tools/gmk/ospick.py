@@ -153,7 +153,7 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True):
         if rc != 0: sys.exit(f'FAIL os-pick: Oracle build: {log[-400:]}')
         fl = []
         for i, x in enumerate(xs): fl += [os.path.join(d, f'x{i}'), os.path.join(d, f'y{i}')]; np.asarray(x, dtype=np.float64).tofile(fl[-2])
-        r = subprocess.run([exe, repr(fs8), *fl], capture_output=True, text=True)
+        r = subprocess.run([exe, repr(fs8), *fl], capture_output=True, text=True, encoding='utf-8', errors='replace')
         if not strict and (r.returncode or r.stdout.strip() != '0'): return None
         if r.returncode or r.stdout.strip() != '0': sys.exit(f'FAIL os-pick: the Oracle did not solve every sample (rc {r.returncode}, {r.stdout.strip() or "?"} failed): lower --levels or fix the circuit model')
         return [np.fromfile(p_) for p_ in fl[1::2]]
@@ -336,7 +336,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
         cpu = '-'
         exe = os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else ''))
         if build_cpp(os.path.join(d, 'cpu.cpp'), exe, [os.path.join(dsp, 'source')], opt='-O3')[0] == 0:
-            cpu = subprocess.run([exe], capture_output=True, text=True).stdout.strip()
+            cpu = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout.strip()
         ok = worst[0] <= lim
         diag = ''
         if wv is not None:
@@ -397,10 +397,10 @@ def _cpu_product(dsp):
         src, exe = os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else '')); open(src, 'w', encoding='utf-8').write(CPU_PRODUCT)
         rc, log, label = build_cpp(src, exe, [os.path.join(os.path.abspath(dsp), 'source')])
         if rc != 0: print(f'  CPU of {dsp}: NOT RUN ({log.strip()[-200:]})'); return
-        out = subprocess.run([exe], capture_output=True, text=True).stdout; runs = 1
+        out = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout; runs = 1
         pct = re.compile(r'([0-9.]+)% @')
         while runs < 5 and any(float(x_) > 25.0 for x_ in pct.findall(out)):      # 0.16.24: a busy/throttled computer only adds time, so the minimum is the estimate:
-            new = subprocess.run([exe], capture_output=True, text=True).stdout       # repeat only when over the ceiling (same plugin: 23 % or 29 % on a shared cloud CPU)
+            new = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout       # repeat only when over the ceiling (same plugin: 23 % or 29 % on a shared cloud CPU)
             out = '\n'.join(min(p_, key=lambda l_: float((pct.findall(l_) or ['1e9'])[0])) for p_ in zip(out.splitlines(), new.splitlines())) + '\n'; runs += 1
     os.makedirs('evidence', exist_ok=True)
     rel_gmk = os.path.relpath(GMK, os.getcwd()).replace('\\', '/')

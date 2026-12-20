@@ -29,6 +29,11 @@ def _table_data_rows(sec_text):
     return rows[1:] if len(rows) >= 2 else []
 
 
+def _strip_holes(txt):
+    # 0.16.32 B1: drop only real `<placeholder>` cells; a `<` in a code span (`<0.08 dB`) must not eat text up to a later `>` (e.g. `=>`)
+    return re.sub(r'(?<!\w)<(?![\s=]|(?:https?|ftp|mailto):)[^<>`\r\n]*?(?<!\s)>(?!\w)', '', txt or '')
+
+
 def _holes(txt):
     # 0.15.2: not a hole = markdown autolink `<https://…>` or a comparison glued to a word (`THD<0.1% … Zin>10k`)
     # 0.16.32: ignore `<...>` inside fenced code blocks or inline code spans (e.g. `` `SWITCH MID=<node>` ``),
@@ -229,7 +234,7 @@ def _eval_s2(root, text, cfg, rows, s1):
             issues.append(f'block cuối còn ô chưa điền: {", ".join(sorted(set(h))[:4])}')
         known = {r['sha'] for r in rows}
         seen = set()
-        for tok in re.findall(r'[\w./\\-]+\.(?:' + ART + r')\b', re.sub(r'<[^>]*>', '', blk)):
+        for tok in re.findall(r'[\w./\\-]+\.(?:' + ART + r')\b', _strip_holes(blk)):
             if tok in seen or tok.endswith('.net'):
                 continue
             seen.add(tok)

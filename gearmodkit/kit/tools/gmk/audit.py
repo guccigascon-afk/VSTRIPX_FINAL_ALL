@@ -1,11 +1,16 @@
 """gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shutil, subprocess, sys
-from gmk.core import ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
+from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
 from gmk.ear import cmd_ear, read_fr
 from gmk.spice import fixtures
+from gmk.inputs import levels as parse_levels, num, take_opts
 from gmk.ac import elaborate
 from gmk.dk import dk_setup
 import audit_netlist
+
+def bo_qua_note(lev):
+    """THD verdict BỎ QUA = every harmonic under the ear floor at this level: the sum says nothing about distortion (people read it as 'done')."""
+    return f'THD {lev} dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)'
 
 def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
     """L29. -> text if `node` is the output of an op-amp half whose output has NO DC resistive path (R/L) back to either input and whose
@@ -50,7 +55,7 @@ def cmd_audit_diff(a):
     Layer 1 Differential Testing (dk vs ngspice): raw comparison tables for OP, FR (.ac), and THD (.tran)."""
     import tempfile, numpy as np
     if not ngspice_bin():
-        print('NOT RUN: ngspice not installed', file=sys.stderr)
+        print('NOT RUN: ngspice not installed (' + install_hint('ngspice') + ')', file=sys.stderr)
         sys.exit(EXIT_TOOL_ERROR)
     a = list(a); argv0 = list(a); settle_given = '--per' in a or '--ana' in a
     opt = {'--board': None, '--models': None, '--map': '', '--set': '', '--close': '', '--gnd': '0V,GND',
@@ -115,7 +120,7 @@ def cmd_audit_diff(a):
                       '--in', opt['--in'], '--out', opt['--out'], '--f', opt['--fr-f'], '--csv', c_sp],
                      default_timeout=180.0)
         if r1.returncode == 0 and r2.returncode == 0 and os.path.exists(c_ac) and os.path.exists(c_sp):
-            if 'OPEN (not modelled' in open(c_ac).read() and '*' in open(c_ac).read().split('OPEN (not modelled')[1].splitlines()[0]:
+            if 'OPEN (not modelled' in open(c_ac, encoding='utf-8').read() and '*' in open(c_ac, encoding='utf-8').read().split('OPEN (not modelled')[1].splitlines()[0]:
                 print('\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: nonlinear device on signal path (gmk ac leaves Q/J/V/D OPEN; use spice ac)')
             else:
                 fa, da, pa = read_fr(c_ac); fb, db, pb = read_fr(c_sp)
@@ -145,7 +150,7 @@ def cmd_audit_diff(a):
                       '--f', opt['--f'], '--ppc', opt['--ppc'], '--per', opt['--per'], '--ana', opt['--ana'], '--csv', c_st],
                      default_timeout=600.0)
         if r3.returncode == 0 and r4.returncode == 0 and os.path.exists(c_dk) and os.path.exists(c_st):
-            rd = lambda p_: [[float(x) for x in l.split(',')] for l in open(p_) if l[:1].isdigit() or l[:1] == '-']
+            rd = lambda p_: [[float(x) for x in l.split(',')] for l in open(p_, encoding='utf-8') if l[:1].isdigit() or l[:1] == '-']
             dr, sr = rd(c_dk), rd(c_st)
             # solver row: ngspice on the cards reduced to what dk implements (`dk match`: diode CJO/TT, op-amp .SUBCKT macromodels dropped -> same generic op-amp as dk);
             # that pair differs only by the solver. The raw row (full cards, op-amp subckt) shows the model difference dk does not implement.
@@ -302,11 +307,15 @@ def cmd_audit_4b(a):
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '',
            '--in': None, '--out': None, '--product': None, '--f': '1000', '--level': '0', '--levels': None, '--null': '-60',
            '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': None, '--vfs-out': None, '--band': '20000'}
-    for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    take_opts(a, opt)
     if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): usage_exit(cmd_audit_4b.__doc__)
+    if opt['--levels'] is not None: parse_levels(opt['--levels'])       # '' / abc / nan / 100 levels: FAIL now (an empty list used to fall back to --level silently, nan ran for minutes)
+    else: parse_levels(opt['--level'], '--level', '0')
+    num(opt['--f'], '--f', '1000', positive=True, hi=1e6); num(opt['--sec'], '--sec', '1', positive=True, hi=600); num(opt['--fs'], '--fs', '48000', positive=True, integer=True)
+    num(opt['--null'], '--null', '-60'); num(opt['--band'], '--band', '20000', lo=0)
     vb_ = bridge_vfs(opt['--dsp']) if opt['--dsp'] else (1.0, 1.0)      # 0.16.19: a bridge product states its own volts per full scale
     for k_, v_ in (('--vfs-in', vb_[0]), ('--vfs-out', vb_[1])): opt[k_] = opt[k_] if opt[k_] is not None else repr(v_)
+    for k_ in ('--vfs-in', '--vfs-out'): num(opt[k_], k_, '1', positive=True)       # also the value read from CompModel.h
     opt['--params'] = params_json(opt['--params'])
     null_thr = float(opt['--null'])
     if null_thr > -60.0 and not abx_ok:
@@ -334,7 +343,7 @@ def cmd_audit_4b(a):
             dd = os.path.abspath(opt['--dsp']); spec = importlib.util.spec_from_file_location('vdl_cc', os.path.join(dd, 'tools', 'compiler.py'))
             cc_ = importlib.util.module_from_spec(spec); spec.loader.exec_module(cc_)
             rnd = cc_.compile_cpp(os.path.join(dd, 'tests', 'render_wav.cpp'), os.path.join(td, 'render'), [os.path.join(dd, 'source')])
-            open(os.path.join(td, 'lat.cpp'), 'w').write('#include "DspCore.h"\n#include <cstdio>\nint main(){std::printf("%d",vdl::kLatencySamples);}\n')
+            open(os.path.join(td, 'lat.cpp'), 'w', encoding='utf-8').write('#include "DspCore.h"\n#include <cstdio>\nint main(){std::printf("%d",vdl::kLatencySamples);}\n')
             r_lat = run_cmd([str(cc_.compile_cpp(os.path.join(td, 'lat.cpp'), os.path.join(td, 'lat'), [os.path.join(dd, 'source')]))], default_timeout=60.0, exit_on_error=True)
             L = int(r_lat.stdout)
             fs_p = int(opt['--fs']); n_p = int(round(float(opt['--sec']) * fs_p)); prods = []
@@ -365,8 +374,8 @@ def cmd_audit_4b(a):
         if len(prods) != len(levs):
             sys.exit(f'FAIL audit-4b: {len(prods)} --product files != {len(levs)} levels')
         S = dk_setup(net, opt)
-        if getattr(S['model'], 'unsup', None):
-            sys.exit(f'FAIL audit-4b: unsupported elements in Oracle: {S["model"].unsup}')
+        if S['unsup']:
+            sys.exit(f'FAIL audit-4b: unsupported elements in Oracle: {S["unsup"]}')
         rel_gmk = os.path.relpath(GMK).replace('\\', '/')
         print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [rel_gmk, 'audit-4b', *orig_a]))
         print(f'# netlist {net} sha256 {sha(net, 8)}')
@@ -409,6 +418,7 @@ def cmd_audit_4b(a):
                 v_null = cmd_ear(ear_args)
             print('--- THD (4a vs 4b) ---')
             v_thd = cmd_ear(['--thd', '--band', str(band), w4a, prod_wav])
+            if v_thd == 'BỎ QUA': print(bo_qua_note(lev_s))
             if S['model'].grid_warn(): print(S['model'].grid_warn())
             lv_res.append({'level': lev_s, 'null': v_null, 'thd': v_thd})
             if 'SỬA' in (v_null, v_thd):

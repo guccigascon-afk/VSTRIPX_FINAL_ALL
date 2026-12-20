@@ -1,25 +1,52 @@
 """gmk.gate.commands — check, lock, init, and manifest CLI commands."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import os, re, shutil, sys
+from gmk.core import read_text, _cap_audit
 from gmk.core import (
-    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, parse_dsp_stamp, run_cmd, section, sha,
+    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, parse_dsp_stamp, run_cmd, section, sha,
 )
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
 from gmk.sources import _sources_audit
-from gmk.admin import _cap_audit
 import audit_netlist
 
 
 from gmk.gate.approvals import (
-    _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp,
+    _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp, accept_lines, strip_fences,
 )
 from gmk.gate.validators import (
     CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad,
 )
 from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate
 
+def _plugin_pluginval_errs(root):
+    """0.16.32 (G5): a plugin product (root CMakeLists.txt with juce_add_plugin, or a root *.jucer) needs a passing pluginval log on disk even when the last block cites no .vst3
+    (deleting evidence/pluginval*.txt used to PASS, X16). Every pluginval*.txt|log outside superseded/ must be strictness 10 SUCCESS with no FAILED line. -> [error]"""
+    import glob
+    cm = os.path.join(root, 'CMakeLists.txt')
+    try: is_plugin = bool(glob.glob(os.path.join(root, '*.jucer'))) or (os.path.isfile(cm) and 'juce_add_plugin' in open(cm, encoding='utf-8', errors='replace').read())
+    except OSError: is_plugin = False
+    if not is_plugin: return []
+    logs = sorted(f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True)
+                  if os.path.isfile(f) and f.lower().endswith(('.txt', '.log')) and 'superseded' not in os.path.relpath(f, root).split(os.sep))
+    if not logs: return ['plugin product (juce_add_plugin / .jucer in the Project root) without a pluginval log: run pluginval --strictness-level 10 and keep evidence/pluginval*.txt']
+    errs = []
+    for f in logs: errs += _validate_pluginval(open(f, encoding='utf-8', errors='replace').read(), os.path.relpath(f, root).replace(os.sep, '/'))
+    return errs
+
+def _opt_val(a, flag):
+    """Value after `flag`; a flag with no value is one `FAIL` line (rc 1), not an IndexError traceback (0.16.32)."""
+    i = a.index(flag)
+    if i + 1 >= len(a) or a[i + 1].startswith('--'): usage_exit(f'FAIL {flag} needs an argument (gmk.py check --help: gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json])', rc=EXIT_FAIL)
+    return a[i + 1]
+
 def cmd_check(a):
+    try:
+        return _cmd_check(a)
+    except UnicodeDecodeError as e:      # 0.16.32: the named files are checked in _cmd_check; any other input file that is not UTF-8 is one FAIL line, not a traceback
+        usage_exit(f'FAIL an input file is not valid UTF-8 ({e.reason} at byte {e.start}): fix the file encoding (netlist, DECISIONS.md, sync_map, models.lib, evidence)', rc=EXIT_FAIL)
+
+def _cmd_check(a):
     """gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json]
     Machine gate + handoff block. --release adds: no PROXY model in lib:, no PLACEHOLDER fixture, dsp: declared,
     last block fully filled, S5-step-3 evidence files cited (verify_cpp*, audit4b*, cpu*, pluginval* if a .vst3 is cited).
@@ -29,33 +56,32 @@ def cmd_check(a):
     rel_gate = '--release' in a; JSON_OUT = '--json' in a; allow_accept = '--allow-accept' in a
     approvals_path = None
     if '--approvals' in a:
-        ai = a.index('--approvals'); approvals_path = a[ai + 1]; del a[ai:ai + 2]
+        approvals_path = _opt_val(a, '--approvals'); ai = a.index('--approvals'); del a[ai:ai + 2]
     a = [x for x in a if x not in ('--release', '--json', '--allow-accept')]
-    root = a[a.index('--root') + 1] if '--root' in a else '.'
+    root = _opt_val(a, '--root') if '--root' in a else '.'
     out, bad, todo = [], 0, []
     unapproved_acc = 0
     def line(k, v, ok):
         nonlocal bad
         out.append(f'{k:11s} {v}'); bad += ok is False
     man = os.path.join(KIT, 'MANIFEST')
-    diff = [p for p, h in (l.split() for l in open(man) if l.strip())
+    diff = [p for p, h in (l.split() for l in open(man, encoding='utf-8') if l.strip())
             if not os.path.exists(os.path.join(KIT, p)) or sha(os.path.join(KIT, p)) != h] if os.path.exists(man) else ['MANIFEST']
     if os.path.exists(man):
-        listed = {l.split()[0] for l in open(man) if l.strip()}
+        listed = {l.split()[0] for l in open(man, encoding='utf-8') if l.strip()}
         diff += sorted(f'{u} (unlisted)' for u in manifest_scan() - listed)
     line('kit', f'{VERSION} ' + ('MANIFEST ok' if not diff else f'FAIL changed: {" ".join(diff)}'), not diff)
     if os.path.exists(os.path.join(root, 'AGENTS.md')):
         out.append(f'{"note":11s} AGENTS.md trong Project là bản sao cũ; luật nằm ở plugin, xoá được')
-    dec, err = find_ledger(root, a[a.index('--decisions') + 1] if '--decisions' in a else None)
-    if err: line('DECISIONS', err, False); return finish(out, bad, todo)
+    dec, err = find_ledger(root, _opt_val(a, '--decisions') if '--decisions' in a else None)
+    if err: line('DECISIONS', err, False); return finish(out, bad, todo, release=rel_gate)
     line('DECISIONS', os.path.basename(dec), True)
-    text = open(dec, encoding='utf8').read()
-    text_no_fence = re.sub(r'```.*?```', '', text, flags=re.S)
+    try: text = open(dec, encoding='utf8').read()
+    except UnicodeDecodeError as e: line('DECISIONS', f'FAIL {os.path.basename(dec)} is not valid UTF-8 ({e.reason} at byte {e.start}): it is a text file', False); return finish(out, bad, todo, release=rel_gate)
     approvals = _load_approvals(root, approvals_path)
     if approvals_path and os.path.isfile(approvals_path) and _inside(root, approvals_path):
         line('ACCEPT', f'FAIL --approvals {approvals_path} is inside the Project tree (agent-writable); keep it outside {root}', False)
-    for acc_l in re.findall(r'^\s*[-*]?\s*(ACCEPT(?:_SRC)?\b.*)$', text_no_fence, re.M | re.I):
-        acc_s = acc_l.strip()
+    for acc_s in accept_lines(text):          # 0.16.32: the same fence rule as the verdict check (approvals.accept_lines)
         m_a = re.match(r'ACCEPT\s+(\S+)\s+sha256=([0-9a-f]{8,64})\b', acc_s, re.I)
         approved = bool(m_a and _is_externally_approved(root, m_a.group(1), approvals))
         if approved:
@@ -112,9 +138,12 @@ def cmd_check(a):
     if not net and rows and os.path.isdir(os.path.join(root, 'netlist')):
         cand = [os.path.join('netlist', f) for f in sorted(os.listdir(os.path.join(root, 'netlist'))) if f.endswith('.net')]
         net = next((c for c in cand if sha(os.path.join(root, c), 8) == rows[-1]['sha']), cand[0] if len(cand) == 1 else None)
-    if not net: line('netlist', 'FAIL no netlist: run gmk.py lock <netlist.net>', False); return finish(out, bad, todo)
+    if not net: line('netlist', 'FAIL no netlist: run gmk.py lock <netlist.net>', False); return finish(out, bad, todo, release=rel_gate)
     netp = os.path.join(root, net)
     h = sha(netp, 8) if os.path.exists(netp) else None
+    if h:
+        try: open(netp, encoding='utf8').read()
+        except UnicodeDecodeError as e: line('netlist', f'FAIL {net} is not valid UTF-8 ({e.reason} at byte {e.start}): a netlist is a text file', False); return finish(out, bad, todo, release=rel_gate)
     if rel_gate and proxy_lib and os.path.exists(netp):    # L39: a PROXY stand-in blocks a release only where the shipped model uses it (Gate `board:`); other boards (e.g. a VU meter) are listed, not hidden
         rows_n, _e = audit_netlist.read(netp); gb = set(cfg.get('board') or [])
         in_g = {v for (b_, _r), (_t, v, _p) in rows_n.items() if not gb or b_ in gb}; off = {}
@@ -128,7 +157,7 @@ def cmd_check(a):
     if os.path.exists(netp):          # 0.14.1: VERIFIED <=> curve-check evidence, for the curve-checkable models the Gate board uses
         rows_v, _e = audit_netlist.read(netp); gb_v = set(cfg.get('board') or [])
         used_v = {v for (b_, _r), (_t, v, _p) in rows_v.items() if not gb_v or b_ in gb_v}
-        v_err, v_ok = [], []
+        v_err, v_ok, v_nochan = [], [], []
         for lp_ in cfg.get('lib') or []:
             lpp_ = os.path.join(root, lp_)
             if not os.path.exists(lpp_): continue
@@ -137,6 +166,8 @@ def cmd_check(a):
                 if t_['status'] == 'VERIFIED' and n_ in used_v and cards_.get(n_, ('',))[0] in CURVE_TYPES:
                     e_ = curve_evidence_err(root, lpp_, n_)
                     (v_err.append(e_) if e_ else v_ok.append(n_))
+                elif t_['status'] == 'VERIFIED' and n_ in used_v: v_nochan.append(n_)
+        if v_nochan: out.append(f'{"verified":11s} WARN VERIFIED without a curve-check channel (class has none: datasheet point spec only, no curve evidence): {" ".join(v_nochan)}')
         if v_err or v_ok: line('verified', (f'{len(v_ok)} model(s) with curve-check evidence' if not v_err else '') + ('FAIL ' + ' | '.join(v_err) if v_err else ''), not v_err)
     ok = bool(h and rows and rows[-1]['sha'] == h)
     old_row = next((r_ for r_ in rows[:-1] if r_['sha'] == h), None) if (h and rows and not ok) else None
@@ -182,18 +213,19 @@ def cmd_check(a):
         else: out.append(f'{"check_sync":11s} NOT RUN (no dsp: in Gate, HW phase)')
     known = {r['sha'] for r in rows}
     blk = last_block(text)
+    for c_ in block_value_conflicts(text, blk, netp, set(cfg.get('board') or []), h, os.path.basename(dec)): line('block-table', 'FAIL ' + c_, False)
     head = blk.strip().splitlines()[0][4:] if blk.strip() else None
-    from gmk.stage import _holes
+    from gmk.stage import _holes, _strip_holes
     holes = _holes(blk)
     if holes: todo.append(f'block cuối còn {len(holes)} ô chưa điền: ' + ', '.join(sorted(set(holes)))[:200])
     if holes and rel_gate: line('release', f'FAIL last block has {len(holes)} unfilled <…> cells', False)
     seen = set()
-    for tok in re.findall(r'[\w./\\-]+\.(?:' + ART + r')\b', re.sub(r'<[^>]*>', '', blk)):
+    for tok in re.findall(r'[\w./\\-]+\.(?:' + ART + r')\b', _strip_holes(blk)):
         if tok in seen or tok.endswith('.net'): continue
         seen.add(tok); f = os.path.join(root, tok)
         if not os.path.isfile(f) and not (tok.lower().endswith('.vst3') and os.path.isdir(f)): line('bằng chứng', f'FAIL {tok} cited in the last block, file missing', False); continue
         if f.lower().endswith(('.wav', '.png', '.aif', '.aiff', '.flac', '.vst3', '.zip')): out.append(f'{"bằng chứng":11s} {tok}'); continue
-        lines = open(f, encoding='utf8', errors='replace').read().splitlines()
+        lines = read_text(f).splitlines()
         latest_sha = rows[-1]['sha'] if rows else None
         m = None
         for ln_ in lines[:5]:
@@ -225,6 +257,8 @@ def cmd_check(a):
         if cur_dsp is None: line('release', 'FAIL no dsp_src: in Gate (a release stamps the DSP source files its evidence was made on: `- dsp_src: source/*`)', False)
         elif dsp_errs: line('release', 'FAIL dsp_src/lib: ' + '; '.join(dsp_errs), False)
         if any(t.lower().endswith('.vst3') for t in seen): need.append(('pluginval', 'pluginval'))
+        else:
+            for em in _plugin_pluginval_errs(root): line('release', f'FAIL {em}', False)
         if tgt_map: need.append(('anchor', 'anchor'))
         matched_targets = set()
         audit4b_blocks = 0
@@ -240,7 +274,7 @@ def cmd_check(a):
                 for t_ in hit:
                     fp_ = os.path.join(root, t_)
                     bn_ = os.path.basename(t_)
-                    body_ = open(fp_, encoding='utf8', errors='replace').read()
+                    body_ = read_text(fp_)
                     is_acc_ = _has_valid_accept(fp_, text)
                     if stem in ('verify_cpp', 'audit4b', 'anchor') and latest_sha:
                         m_sha = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8,64})', '\n'.join(body_.splitlines()[:5]))
@@ -286,10 +320,10 @@ def cmd_check(a):
             fp_ = os.path.join(root, t_); bn_ = os.path.basename(t_)
             if not os.path.isfile(fp_) or not bn_.lower().endswith(('.txt', '.log', '.md')): continue
             if re.match(r'negctrl', bn_, re.I):
-                if not re.search(r'^(?:=>\s*(?:S[ỬUƯ]A|FAIL)\b|FAIL\b)', open(fp_, encoding='utf8', errors='replace').read(), re.M):
+                if not re.search(r'^(?:=>\s*(?:S[ỬUƯ]A|FAIL)\b|FAIL\b)', read_text(fp_), re.M):
                     line('release', f'FAIL {bn_}: a negative control must show the gate FAILing (`=> SỬA` / `FAIL ...`); this file has none', False)
             elif re.match(r'audit_diff', bn_, re.I):
-                b_ = open(fp_, encoding='utf8', errors='replace').read()
+                b_ = read_text(fp_)
                 if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
                 if re.search(r'^=> FAIL audit-diff', b_, re.M): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
@@ -299,16 +333,16 @@ def cmd_check(a):
         _cited_ad = {os.path.realpath(os.path.join(root, t_)) for t_ in seen}
         for _adp in sorted(_glob.glob(os.path.join(root, '**', 'audit_diff*'), recursive=True)):
             if not os.path.isfile(_adp) or not _adp.lower().endswith(('.txt', '.log', '.md')): continue
-            if 'superseded' in os.path.relpath(_adp, root).split(os.sep): continue
+            # 0.16.32 (G4): no `superseded/` exemption here. A FAIL / MODEL GAP audit-diff hidden in a folder of that name (X20) passed --release; audit-diff output carries no netlist stamp, so nothing proves it is really replaced.
             if os.path.realpath(_adp) in _cited_ad: continue
-            _ab = open(_adp, encoding='utf8', errors='replace').read()
+            _ab = read_text(_adp)
             _abn = os.path.relpath(_adp, root).replace('\\', '/')
             if re.search(r'^=> FAIL audit-diff', _ab, re.M):
                 line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
             if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
                 line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
         ghi = [(os.path.basename(t_), l_.strip()) for t_ in sorted(seen) if re.match(r'(?:audit4b|ear)', os.path.basename(t_), re.I) and os.path.isfile(os.path.join(root, t_))
-               for l_ in open(os.path.join(root, t_), encoding='utf8', errors='replace').read().splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \(ABX', l_)]
+               for l_ in read_text(os.path.join(root, t_)).splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \(ABX', l_)]
         if ghi: out.append(f'{"ngưỡng tai":11s} {len(ghi)} dòng nằm GIỮA "bỏ qua" và "sửa" (không chặn, không phải "không nghe ra"): ' + ' | '.join(f'{a_}: {re.sub(chr(32) + "+", " ", b_)[:60]}' for a_, b_ in ghi[:4]))   # 0.16.24: passed without a word
         for em in _regen_generated(root, cfg, netp): line('release', f'FAIL {em}', False)
         for em in _release_stages(root, dec): line('release', f'FAIL {em}', False)
@@ -329,7 +363,15 @@ def cmd_check(a):
     if rel_gate: line('capability', f'{n_} claim line(s): ' + ('PASS' if not b_ else 'FAIL ' + ' | '.join(b_)[:300]), not b_)
     elif b_: out.append(f'{"capability":11s} WARN {len(b_)} claim(s) without probe (blocks --release): run `gmk.py capability-audit --root {root}`')
     if head: out.insert(0, f'{"block":11s} {head}')
-    return finish(out, bad, todo, accept_pending=(unapproved_acc if (rel_gate and not allow_accept) else 0))
+    if rel_gate and not bad:   # 0.16.32 N5: check reads TEXT (a hand-typed file, or a netlist edit with the sha re-written, passes); `freeze` re-runs the `# cmd` = the arbiter
+        nocmd = []
+        for l_ in out:
+            m_ = re.match(r'bằng chứng\s+(\S+)', l_)
+            if m_ and re.match(r'(verify_cpp|audit4b|cpu)', os.path.basename(m_.group(1)), re.I) and os.path.isfile(os.path.join(root, m_.group(1))) \
+                    and not re.search(r'^# cmd[^:\n]*:\s*\S', read_text(os.path.join(root, m_.group(1))), re.M): nocmd.append(os.path.basename(m_.group(1)))
+        out.append(f'{"freeze":11s} CHƯA CHẠY: check --release chỉ đọc chữ; trọng tài phát hành là `gmk.py freeze --root {root}` (chạy lại `# cmd`, so kết quả mới)'
+                   + (f'. freeze sẽ từ chối {len(nocmd)} file không có `# cmd`: ' + ', '.join(nocmd) if nocmd else ''))
+    return finish(out, bad, todo, accept_pending=(unapproved_acc if (rel_gate and not allow_accept) else 0), release=rel_gate)
 
 def cmd_lock(a):
     """Lock a netlist version: structural audit, sha row + generated change table in the ledger."""
@@ -402,16 +444,35 @@ def cmd_lock(a):
 
 JSON_OUT = False   # set by cmd_check --json
 
-def finish(out, bad, todo, accept_pending=0):
+NOT_RELEASE_NOTE = '(không --release: KHÔNG phải phán quyết phát hành)'
+
+def finish(out, bad, todo, accept_pending=0, release=True):
+    """0.16.32 (G2/G3): the verdict line never says a bare `=> PASS` when (a) an ACCEPT still has no human approval (`--allow-accept` lets CI go on, the line says so) or
+    (b) the run was not `--release` (a plain `check` is a progress report, not a release verdict). rc is unchanged."""
     rc = EXIT_FAIL if bad else (EXIT_ACCEPT_PENDING if accept_pending > 0 else EXIT_PASS)
-    status = 'FAIL' if bad else ('ACCEPT_PENDING' if accept_pending > 0 else 'PASS')
     n_acc = sum(1 for l in out if l.startswith('ACCEPT'))
+    n_wait = sum(1 for l in out if l.startswith('ACCEPT') and '[APPROVED' not in l)
+    status = 'FAIL' if bad else ('ACCEPT_PENDING' if accept_pending > 0 else ('PASS_WITH_UNAPPROVED_ACCEPT' if n_wait else 'PASS'))
     if JSON_OUT:
         import json
         print(json.dumps(json_schema_v1('check', rc == EXIT_PASS, status=status, exit_code=rc,
-                                        fails=bad, accept_total=n_acc, accept_pending=accept_pending,
+                                        fails=bad, accept_total=n_acc, accept_pending=accept_pending, accept_unapproved=n_wait,
+                                        release=bool(release), verdict_note=('' if release else NOT_RELEASE_NOTE),
                                         todo=todo, lines=out), ensure_ascii=False))
         sys.exit(rc)
+    print(f'== gmk {VERSION} check')
+    if todo: print('CHƯA LÀM / KHÁC YÊU CẦU:\n  ' + '\n  '.join(todo))
+    print('\n'.join(out))
+    note = '' if release else ' ' + NOT_RELEASE_NOTE
+    if bad:
+        print(f'=> FAIL ({bad})' + (f' ({accept_pending} ACCEPT chờ người duyệt)' if accept_pending else f' ({n_wait} ACCEPT CHƯA duyệt)' if n_wait else f' ({n_acc} ACCEPT đã duyệt)' if n_acc else ''))
+    elif accept_pending > 0:
+        print(f'=> ACCEPT_PENDING ({accept_pending} ACCEPT chờ người duyệt)')
+    elif n_wait:
+        print(f'=> PASS KÈM {n_wait} ACCEPT CHƯA DUYỆT (agent không tự ký: người duyệt bằng `--approvals FILE` ngoài Project){note}')
+    else:
+        print('=> PASS' + (f' ({n_acc} ACCEPT đã duyệt)' if n_acc else '') + note)
+    sys.exit(rc)
     print(f'== gmk {VERSION} check')
     if todo: print('CHƯA LÀM / KHÁC YÊU CẦU:\n  ' + '\n  '.join(todo))
     n_wait = sum(1 for l in out if l.startswith('ACCEPT') and '[APPROVED' not in l)

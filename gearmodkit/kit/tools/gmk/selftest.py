@@ -48,12 +48,12 @@ def selftest_v041(fx):
     f = [l for l in o.splitlines() if 'FAIL' in l and not l.startswith(('kit', '=>'))]
     ok('check auto-detects the only DECISIONS*.md', 'DECISIONS   DECISIONS_70s.md' in o and not f, '; '.join(f))
     rc, o = chk('--decisions', 'DECISIONS_70s.md')
-    ok('check --decisions FILE', 'DECISIONS   DECISIONS_70s.md' in o and 'net_consts.h@MAIN: PASS' in o and o.rstrip().endswith('=> PASS'), o)
+    ok('check --decisions FILE', 'DECISIONS   DECISIONS_70s.md' in o and 'net_consts.h@MAIN: PASS' in o and o.rstrip().splitlines()[-1].startswith('=> PASS'), o)
     shutil.copy(os.path.join(pr, 'DECISIONS_70s.md'), os.path.join(pr, 'DECISIONS_80s.md'))
     rc, o = chk()
     ok('check two ledgers without --decisions = FAIL', 'several ledgers' in o and rc == 1, o)
     rc, o = chk('--decisions', 'DECISIONS_80s.md')
-    ok('check --decisions picks among several', 'DECISIONS   DECISIONS_80s.md' in o and 'several' not in o and o.rstrip().endswith('=> PASS'), o)
+    ok('check --decisions picks among several', 'DECISIONS   DECISIONS_80s.md' in o and 'several' not in o and o.rstrip().splitlines()[-1].startswith('=> PASS'), o)
     rc, o = chk('--decisions', 'nope.md')
     ok('check --decisions missing file = FAIL', 'not found: nope.md' in o and rc == 1, o)
     p = os.path.join(pr, 'DECISIONS_80s.md'); txt = open(p, encoding='utf8').read()
@@ -233,7 +233,7 @@ def selftest_v070():
 
 def selftest_v080():
     """P1 of v1.0: linear DK = bilinear map of gmk ac; time recursion = scipy lfilter on a closed-form RC."""
-    import tempfile, numpy as np, dk
+    import tempfile, numpy as np, dk_engine as dk
     bad = 0
     def ok(name, cond, extra=''):
         nonlocal bad
@@ -400,7 +400,7 @@ def selftest_v101():
 
 def selftest_v102():
     """v0.10.2 fixes: fixtures() validation, SPICE suffix parsing, ac single point, dk arg checks, safe sync_map parser."""
-    import tempfile, dk
+    import tempfile, dk_engine as dk
     bad = 0
     def ok(name, cond, extra=''):
         nonlocal bad
@@ -538,7 +538,7 @@ def selftest_wp2():
 
 def selftest_wp4():
     """WP4: JFET (NJF/PJF), Triode (Koren), Op-amp rail clipping — finite-diff Jacobian, ngspice THD, C++ -Werror null <= -120 dB."""
-    import tempfile, numpy as np, dk
+    import tempfile, numpy as np, dk_engine as dk
     bad = 0; not_run = 0
     def ok(name, cond, extra=''):
         nonlocal bad
@@ -783,9 +783,9 @@ def selftest_v120():
         ok('0.13.8 reference project VDLTS500_0_1_6: check --release --allow-accept rc 0', rts.returncode == 0 and '=> PASS' in rts.stdout, rts.stdout[-600:] + rts.stderr)
         acc_ = os.path.join(d, 'ts_acc'); shutil.copytree(ts_, acc_)
         with open(os.path.join(acc_, 'DECISIONS.md'), 'a', encoding='utf-8') as f_: f_.write('\n- ACCEPT tests/none.txt sha256=00000000: selftest dummy entry, never signed\n')
-        for flags_, want_, rc_ in ((['--allow-accept'], 'ACCEPT CHƯA duyệt', 0), ([], 'ACCEPT_PENDING', 2)):
+        for flags_, want_, rc_ in ((['--allow-accept'], 'ACCEPT CHƯA DUYỆT', 0), ([], 'ACCEPT_PENDING', 2)):
             r_ = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', acc_, '--release', *flags_], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
-            ok(f'0.16.9 unsigned ACCEPT is never reported as approved ({" ".join(flags_) or "no flag"})', r_.returncode == rc_ and want_ in r_.stdout and 'ACCEPT đã duyệt' not in r_.stdout, r_.stdout[-600:] + r_.stderr)
+            ok(f'0.16.9 unsigned ACCEPT is never reported as approved ({" ".join(flags_) or "no flag"})', r_.returncode == rc_ and want_.lower() in r_.stdout.lower() and 'ACCEPT đã duyệt' not in r_.stdout, r_.stdout[-600:] + r_.stderr)
     lib = os.path.join(KIT, 'models', 'audio_std.lib')
     try:
         # 1. Zener BV/IBV dk vs ngspice + C++ verify-cpp
@@ -928,7 +928,7 @@ def selftest_v133():
             open(j('bad.lib'), 'w', encoding='utf-8').write('* gmk: UNVERIFIED src=x\n.MODEL BADD D (IS=1e-14 N=0)\n')
             r = run(os.path.join(HERE, 'fit_curve.py'), 'verify', j('bad.lib'), 'BADD', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode', '--out', '-')
             ok('curve-check with no ngspice result = non-zero exit', r.returncode != 0, r.stdout + r.stderr)
-        import dk as _dk
+        import dk_engine as _dk
         p = dict(_dk.TRIODE_DEF); p.update(_dk.parse_models(lib)['12AU7'][1])
         e1 = 250 / p['KP'] * math.log1p(math.exp(p['KP'] * (1 / p['MU'] - 8.5 / math.sqrt(p['KVB'] + 250 ** 2))))
         ia = 2 * e1 ** p['EX'] / p['KG1']
@@ -987,7 +987,7 @@ def selftest_v135():
             print('v0.13.5 B1-B5/B7/B8 (ngspice + g++ + VDL_COMP_DSP_Base): NOT RUN'); return bad, 1
         # C6: every kit model with a digitised datasheet curve stays within 10 % median (I and hFE), unless its tag
         # declares the trade-off (`> max 10%`): the numbers written in audio_std.lib cannot drift silently
-        import dk as _dk
+        import dk_engine as _dk
         cards = _dk.parse_models(lib); tags = lib_tags(lib); cdir = os.path.join(KIT, 'models', 'curves'); bad_c = []; n_c = 0
         kinds = {'if_vf': 'diode', 'vbe_hfe': 'bjt', 'id_vgs': 'jfet'}
         for f_ in sorted(os.listdir(cdir)):
@@ -1149,7 +1149,7 @@ def selftest_v135():
         ok('K4 verify-cpp: silent --out -> FAIL no signal (0.13.5: "null 0.00 dB")', rm_.returncode != 0 and 'FAIL no signal' in rm_.stdout, rm_.stdout + rm_.stderr)
         # init: a flag is not a project directory (0.13.5: `init --help` created ./--help)
         rh = run(me, 'init', '--help', cwd=j(''))
-        ok('init --help: usage, rc != 0, no "--help" directory created', rh.returncode != 0 and not os.path.exists(j('--help')), rh.stdout + rh.stderr)
+        ok('init --help: usage, rc 0 (0.16.32), no "--help" directory created', rh.returncode == 0 and 'usage' in (rh.stdout + rh.stderr).lower() and not os.path.exists(j('--help')), rh.stdout + rh.stderr)
         # K4 boundary (audit hunk e): a real -100 dB attenuator is a signal, not silence (gate is 1e-6 x input = -120 dB)
         open(j('att.net'), 'w', encoding='utf-8').write('.section MAIN 1\nRIN R 1M 1=IN 2=0V\nRA R 1e6 1=IN 2=OUT\nRL R 10 1=OUT 2=0V\n')
         ra_ = run(me, 'dk', 'verify-cpp', 'att.net', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--bench-sec', '0.02')
@@ -1196,7 +1196,7 @@ def selftest_v135():
         else:                                                   # F2: a missing SAT base used to skip K1 silently while selftest stayed rc=0
             print('v0.13.5 K1 audit-4b --dsp SAT base (VDL_SAT_DSP_Base_1_0_0): NOT RUN'); not_run += 1
         def no_split(kd):
-            pd_ = os.path.join(kd, 'tools', 'dk.py'); td_ = open(pd_, encoding='utf8').read(); assert td_.count('KPORT_MAX, GSHIFT = 1e9') == 1
+            pd_ = os.path.join(kd, 'tools', 'dk_engine.py'); td_ = open(pd_, encoding='utf8').read(); assert td_.count('KPORT_MAX, GSHIFT = 1e9') == 1
             open(pd_, 'w', encoding='utf8', newline='').write(td_.replace('KPORT_MAX, GSHIFT = 1e9', 'KPORT_MAX, GSHIFT = 1e99'))
         # K3: TS500 (cond 2e12) C++ vs Python at -10 dBu: signal null and DC judged apart (before 9c6153b: -100 dB FAIL) and the Newton
         # residual floor 1e-8 V (with the Z2V4 NBV slope, 1e-9 left 19 non-converged samples). Indicator LEDs = PROXY stand-ins, not in the signal path
@@ -1315,6 +1315,21 @@ def selftest_standalone():
         ('test_refusals.py', '0.16.22 R4 refusals: ac --sens, anchor fr_db, os-pick --cpu-only + clip/15kHz CPU'),
         ('test_stereo_simd.py', '0.16.23 stereo SIMD (AVX2+FMA/SSE2) + expCutoff + dual-mono safety across 5 device classes <= -120 dB'),
         ('test_probe_isolation.py', 'Linux Probe STB_GNU_UNIQUE isolation: two Probe loads with different defaults stay isolated + 0 u symbols'),
+        ('test_cli_bad_input.py', '0.16.32 bad CLI input: 47 cases -> one FAIL line, rc != 0, no traceback, no hang'),
+        ('test_gate_integrity.py', '0.16.32 release gate: fence trick, --allow-accept wording, no-release wording, superseded exemption, pluginval, dirty input'),
+        ('test_win_spice_tmpspace.py', '0.16.32 Windows: TMPDIR/project path with spaces and Vietnamese diacritics -> spice ac|thd|gr run'),
+        ('test_win_encoding.py', '0.16.32 Windows: cp1252 default encoding -> dk emit/bridge with Vietnamese paths'),
+        ('test_win_compiler_oem.py', '0.16.32 Windows: VsDevCmd env decoded with the OEM code page (mock)'),
+        ('test_win_utf16_evidence.py', '0.16.32 evidence saved as UTF-16/BOM is read correctly by the gate'),
+        ('test_win_doctor_msgs.py', '0.16.32 doctor/ngspice-missing messages per OS, doctor writes no evidence into cwd'),
+        ('test_freeze_null_floor.py', '0.16.32 freeze: null at the numeric floor (<= -120 dB) matches, real drift still caught'),
+        ('test_fence_parity.py', '0.16.32 sources audit and gate read fences identically (unclosed fence = fail-closed); bridge_suite/tablegen say which compiler is missing'),
+        ('test_m2_curve_pentode.py', '0.16.32 VERIFIED PENTODE needs curve-check evidence; curve-check has a default threshold (max and median <= 10 %)'),
+        ('test_n3_cli_help.py', 'N3 every command: --help/-h rc 0 with usage and does not run the command; spice op without --print lists named nodes'),
+        ('test_n5_gate_hardening.py', 'N5 check --release says freeze is the arbiter and lists cited evidence without a # cmd (hand-typed text, netlist+sha rewrite)'),
+        ('test_angle_bracket_evidence.py', 'B1 a `<` in a code span (`<0.08 dB`) does not hide cited evidence files from the last-block scan; real <placeholders> still ignored'),
+        ('test_coverage_matrix.py', 'N4 coverage matrix: part type vs .model kind, tube core keys, dk emit --config, audit-4b unsupported guard, VERIFIED without curve channel, MOSFET spice-only, op-amp without model'),
+        ('test_m2_block_table.py', '0.16.32 check: a component value in the DECISIONS block table that differs from the locked netlist = FAIL'),
         ('test_ospick_rules.py', '0.a bass -60 dB harmonic cap (<100 Hz) + 0.e V/FS-anchored dBFS defaults, --dbfs/--input-gain, +6 dBFS stability, linear/alias split'),
     ]
     tdir = os.path.join(KIT, 'tests')

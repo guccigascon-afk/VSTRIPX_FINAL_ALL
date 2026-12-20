@@ -64,5 +64,27 @@ def main():
     finally:
         shutil.rmtree(td, ignore_errors=True)
 
+
+def test_vs_rules():
+    """0.16.32 (G6): the voltage-source rules of dk.prune_signal_dead had no test (a mutation of either rule left the suite green).
+    A stage that reaches the live path through a source with cu != 0 (or any floating source) must be KEPT; an ideal rail to GND (cu == 0) is the only cut."""
+    import dk_engine as dk
+    R = lambda ref, a, b: ('R', ref, a, b, 1e3)
+    gnd = {'GND'}
+    # T1: floating source with cu != 0 between live A and B: R_B (only on B) is linked to the live path through the source -> kept
+    el, _, dead = dk.prune_signal_dead([R('R_A', 'A', 'GND'), R('R_B', 'B', 'GND'), R('R_X', 'X', 'GND')], [], ['A'], gnd, [('src', 'A', 'B', 0.5, 0.0)])
+    assert {e[1] for e in el} == {'R_A', 'R_B'} and dead == ['R_X'], f"T1 floating cu!=0 source must link its two nodes: kept {[e[1] for e in el]}, dropped {dead}"
+    # T2: floating DC source (cu == 0, n_ not ground): still a link
+    el, _, dead = dk.prune_signal_dead([R('R_A', 'A', 'GND'), R('R_B', 'B', 'GND')], [], ['A'], gnd, [('bat', 'A', 'B', 0.0, 9.0)])
+    assert {e[1] for e in el} == {'R_A', 'R_B'}, f"T2 floating DC source must link: kept {[e[1] for e in el]}"
+    # T3: ideal rail to GND (cu == 0): a stage hanging only on VP is cut
+    el, _, dead = dk.prune_signal_dead([R('R_A', 'A', 'GND'), R('R_VP', 'VP', 'D'), R('R_D', 'D', 'GND')], [], ['A'], gnd, [('rail VP', 'VP', None, 0.0, 24.0)])
+    assert {e[1] for e in el} == {'R_A'} and set(dead) == {'R_VP', 'R_D'}, f"T3 ideal rail must cut: kept {[e[1] for e in el]}"
+    # T4: the input node (source with cu != 0 to ground) is NOT a boundary: a load on IN itself stays (roots = IN, OUT as dk_setup passes them)
+    el, _, dead = dk.prune_signal_dead([R('R_IN', 'IN', 'GND'), R('R_M', 'IN', 'OUT')], [], ['IN', 'OUT'], gnd, [('in', 'IN', None, 1.0, 0.0)])
+    assert {e[1] for e in el} == {'R_IN', 'R_M'} and not dead, f"T4 input load must stay: dropped {dead}"
+    print("PASS test_prune_signal_dead vs rules (floating cu!=0 / DC floating / ideal rail / input load)")
+
 if __name__ == "__main__":
     main()
+    test_vs_rules()

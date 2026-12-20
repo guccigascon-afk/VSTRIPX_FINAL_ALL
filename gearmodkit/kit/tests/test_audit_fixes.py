@@ -47,12 +47,15 @@ def check(base, p, *extra):
     return r.returncode, r.stdout + r.stderr
 
 
-def must_fail(name, base, p, *extra):
+def must_fail(name, base, p, *extra, reason=None):
+    """reason= (regex that must be in the output): a FAIL for another cause does not count (0.16.32, G6)."""
     global ran
     ran += 1
     rc, out = check(base, p, *extra)
     if rc == 0:
         fails.append(f"{name}: expected rc!=0, got PASS\n{out[-260:]}")
+    elif reason and not re.search(reason, out):
+        fails.append(f"{name}: failed (rc={rc}) but not for /{reason}/\n{out[-260:]}")
 
 
 def edit(p, rel, fn):
@@ -91,9 +94,9 @@ try:
     new = sha64(os.path.join(P, EVIDENCE))
     open(os.path.join(P, "APPROVALS.tsv"), "w").write(f"{EVIDENCE}\t{new}\n")
     edit(P, "DECISIONS.md", lambda t: t.replace("sha256=05870c58", f"sha256={new[:8]}"))
-    must_fail("F2 implicit APPROVALS.tsv in Project", b, P)
+    must_fail("F2 implicit APPROVALS.tsv in Project", b, P, reason=r"ACCEPT_PENDING")
     # F2b same file passed explicitly but it lives inside the Project
-    must_fail("F2b --approvals inside Project", b, P, "--approvals", os.path.join(P, "APPROVALS.tsv"))
+    must_fail("F2b --approvals inside Project", b, P, "--approvals", os.path.join(P, "APPROVALS.tsv"), reason=r"inside the Project tree")
     # F2c positive: a matching file OUTSIDE the Project is honoured (rc 0) for the unmodified evidence
     P = fresh(b)
     outside = os.path.join(b, "APPROVALS.tsv")
@@ -106,7 +109,7 @@ try:
     # F3 last block heading says FAIL
     P = fresh(b)
     edit(P, "DECISIONS.md", lambda t: " — FAIL (netlist".join(t.rsplit(" — PASS (netlist", 1)))   # the LAST block heading, whatever its name
-    must_fail("F3 block status FAIL", b, P, "--allow-accept")
+    must_fail("F3 block status FAIL", b, P, "--allow-accept", reason=r"last block status is not PASS")
 
     # F4 stage S0 section removed
     P = fresh(b)
@@ -122,7 +125,7 @@ try:
     # F6 CPU: `% CPU` field was never read; Gate cpu_max_pct was not capped
     P = fresh(b)
     edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: re.sub(r"[0-9.]+% CPU", "99.0% CPU", t, count=1))
-    must_fail("F6a 99% CPU", b, P, "--allow-accept")
+    must_fail("F6a 99% CPU", b, P, "--allow-accept", reason=r"99.0% CPU invalid or exceeds")
     P = fresh(b)
     edit(P, "DECISIONS.md", lambda t: t.replace("- sources: sources/manifest.tsv", "- sources: sources/manifest.tsv\n- cpu_max_pct: 1e9", 1))
     edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: re.sub(r"[0-9.]+ ns/stereo_spl", "99999999 ns/stereo_spl", t, count=1))
@@ -131,7 +134,7 @@ try:
     # F7 kit file not in MANIFEST (e.g. a shadowing glob.py)
     P = fresh(b)
     open(os.path.join(b, "kit", "tools", "glob.py"), "w").write("# shadow\n")
-    must_fail("F7 unlisted kit/tools/glob.py", b, P, "--allow-accept")
+    must_fail("F7 unlisted kit/tools/glob.py", b, P, "--allow-accept")   # rc only: the shadow glob.py crashes dsp_stamp with a traceback before the `kit ... unlisted` line prints (finding, see report)
     os.remove(os.path.join(b, "kit", "tools", "glob.py"))
 
     # F8 DSP file in a sub-folder of dsp_src changes (stamp must cover it)

@@ -53,7 +53,7 @@ def compiler():
 
 
 def _cc(cxx, src, exe, inc, extra=()):
-    r = subprocess.run([cxx, '-O2', '-std=c++17', '-I' + inc, *extra, src, '-o', exe], capture_output=True, text=True)
+    r = subprocess.run([cxx, '-O2', '-std=c++17', '-I' + inc, *extra, src, '-o', exe], capture_output=True, text=True, encoding='utf-8', errors='replace')
     if r.returncode: raise RuntimeError('compile failed: ' + r.stderr[-600:])
 
 
@@ -133,11 +133,13 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
     """build_header(tables_literal_or_None) -> path of a dir holding <ns_>_dk.h + gmk_dk_runtime.h for config cfg_idx.
     Returns {rate: literal} for the rates that passed the gate."""
     cxx = compiler()
-    if not cxx: log('WARN --table: no C++ compiler found (clang++, g++, c++): staying on Newton'); return {}
+    if not cxx:
+        from gmk.core import install_hint
+        log('WARN --table: no C++ compiler found (clang++, g++, c++): staying on Newton. Install: ' + install_hint('g++')); return {}
     done = {}
     with tempfile.TemporaryDirectory(prefix='gmk_tbl_') as td:
         d0 = build_header(None)
-        src = os.path.join(td, 'dump.cpp'); open(src, 'w').write(DUMP.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
+        src = os.path.join(td, 'dump.cpp'); open(src, 'w', encoding='utf-8').write(DUMP.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
         exe = os.path.join(td, 'dump'); _cc(cxx, src, exe, d0, ('-fno-access-control',))
         for fs in rates:
             ar = []
@@ -150,7 +152,7 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
             for fn in ar: os.remove(fn)
         if not done: return {}
         dh = build_header({fs: lit for fs, (b, lit) in done.items()})
-        src = os.path.join(td, 'run.cpp'); open(src, 'w').write(RUN.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
+        src = os.path.join(td, 'run.cpp'); open(src, 'w', encoding='utf-8').write(RUN.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
         exe = os.path.join(td, 'run'); _cc(cxx, src, exe, dh, ('-O3',))
         out = {}
         for fs, (b, lit) in done.items():
@@ -158,7 +160,7 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
             for j, nm in enumerate(names):
                 for d in GATE_DBFS:
                     fi, fo = os.path.join(td, f'v{j}_{d}'), os.path.join(td, f'o{j}_{d}'); (vin * 10 ** (d / 20) * sig[nm]).tofile(fi); ar += [fi, fo]
-            rc = subprocess.run([exe, repr(fs), *ar], capture_output=True, text=True)
+            rc = subprocess.run([exe, repr(fs), *ar], capture_output=True, text=True, encoding='utf-8', errors='replace')
             if rc.returncode: log(f'WARN --table {fs:g} Hz: table not active in the runtime (rc {rc.returncode}): Newton'); continue
             worst = (-999.0, '', 0.0); wfr = (-999.0, '', 0.0); bad = None
             for j, nm in enumerate(names):

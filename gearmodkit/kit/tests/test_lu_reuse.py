@@ -42,7 +42,7 @@ def main():
         r_e = run_gmk('dk', 'emit', 'ce_bjt.net',
                       '--models', 'models.lib', '--map', 'sync_map.tsv',
                       '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND',
-                      '--outdir', out_dir, '--name', 'ce_lu')
+                      '--config', 'MAIN=', '--outdir', out_dir, '--name', 'ce_lu')
         if r_e.returncode != 0:
             fails.append(f'A/B emit failed: {r_e.stdout}\n{r_e.stderr}')
         else:

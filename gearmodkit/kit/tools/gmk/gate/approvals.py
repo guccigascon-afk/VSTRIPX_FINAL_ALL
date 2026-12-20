@@ -11,15 +11,28 @@ def _pfloat(s):
     except (TypeError, ValueError):
         return None
 
+# 0.16.32 (G1): ONE place decides what a code fence hides and what an ACCEPT is. commands.py counted ACCEPT after stripping ``` over the WHOLE text, validators.py/approvals.py stripped
+# only inside the last block: one stray ``` line before the heading and one after the ACCEPT hid it from the count yet left it valid (a failing evidence passed, X13).
+# Now: strip over the whole text first, then cut the last block. A fence that is never closed hides the rest of the file (fail closed: a hidden ACCEPT is no ACCEPT).
+def strip_fences(text):
+    return re.sub(r'```.*?(?:```|\Z)', '', text or '', flags=re.S)
+
+def accept_lines(text):
+    """Every ACCEPT / ACCEPT_SRC line outside code fences (the count `check` prints)."""
+    return [m.strip() for m in re.findall(r'^\s*[-*]?\s*(ACCEPT(?:_SRC)?\b.*)$', strip_fences(text), re.M | re.I)]
+
+def accept_scope(decisions_text):
+    clean = strip_fences(decisions_text)
+    return last_block(clean) if '## Block' in (decisions_text or '') else clean
+
 def _has_valid_accept(path, decisions_text):
+    """`ACCEPT <file> sha256=<hash>: <reason >= 15 chars>` in the last block, outside code fences, whose hash is this file's."""
     bn = os.path.basename(path)
     fsha = sha(path, 8)
-    scope = last_block(decisions_text) if '## Block' in decisions_text else decisions_text
-    scope_clean = re.sub(r'```.*?```', '', scope, flags=re.S)
     m_acc = re.search(
         r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn)
         + r'\s+sha256=([0-9a-f]{8,64})\s*[:\u2014-]\s*\S.{14,}$',
-        scope_clean, re.M | re.I,
+        accept_scope(decisions_text), re.M | re.I,
     )
     return bool(m_acc and m_acc.group(1)[:8].lower() == fsha.lower())
 

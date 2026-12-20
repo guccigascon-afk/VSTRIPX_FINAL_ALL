@@ -89,6 +89,7 @@ def dk_bridge(net, opt):
     cfgs_str = _merge_cfgs_set(opt.get('--config'), opt.get('--set'))
     o_emit = dict(opt); o_emit['--os'] = str(os_f); o_emit['--outdir'] = src_dir; o_emit['--name'] = ns_; o_emit['--config'] = cfgs_str
     if opt.get('--cut'):
+        from gmk.dk.partition import dk_partition      # N2: was an undefined name (dk bridge --cut died with NameError)
         dk_partition(net, o_emit)
     else:
         dk_emit(net, o_emit)

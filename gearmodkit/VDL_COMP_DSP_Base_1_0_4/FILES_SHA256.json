@@ -7,7 +7,7 @@
   "UPSTREAM_SOURCE.json": "bfd65e6dfb396d7ebbd3538b6fd2cda67d997a1dd0d61cd6c06376d3b1e5cb7e",
   "VERIFICATION.json": "bc0786c0d19be44fd54fa63a6868c6e298ac57f76c2fb555b5d1bac25ade6c62",
   "VERSION": "d1b77b88f4b9f675a900e4143ac768a21218623cfe1703ca43162388c3271bd6",
-  "run.py": "7665350e02918fae2f1996d237733799f2b444d305b2b3a28357b3447cd4972b",
+  "run.py": "2d8a38b0d2bb6bddd9467b71dca30f68b603647dd0ac9ecc25f9155902e70324",
   "source/Block.h": "f52c5fefe953b874e33a2016c25d19af37ffbad816c3c1a24dc53c95114a9713",
   "source/CompModel.h": "807507f57fe8031172616f17eb0857d24251da371ecf97676e098d03779b7585",
   "source/CompRuntime.h": "2306d634079c263cbd23491e8e4d652cd49fe7394796881525091f81db349914",
@@ -25,6 +25,6 @@
   "tests/runtime_check.cpp": "8c833977aba50574cbd2b50bb33be511a5ed6649ddf16f79872d63d706137dbe",
   "tools/READER_CONTRACT.json": "06c3f593acf44b7d8c5152211f4c072bda10cf0e1f5e6b2fa49779dcae534c5f",
   "tools/block_probe.cpp": "8ebbd248b7d2670732313f46e49c20062f770ce159664fc0de813e623a187417",
-  "tools/compiler.py": "44184c7991fac213b8b8cbf7242645868c21b3b95f3d81887c03bd30803bc9d6",
-  "tools/diagnostics.py": "0175e3fc86e038146024bae9fca678f53a0d4d92c2ce0b15bb06f5e904be5eb4"
+  "tools/compiler.py": "46d047f24a4cb31230a0c9e2b6b83915fade9903d1257206173cd1be8eb07286",
+  "tools/diagnostics.py": "e6e53d86adf23d75818abb9f8c7e12f4534eaa513a9c7526fdcd681520c858bc"
 }

@@ -8,7 +8,7 @@ NET = ('.section MAIN 1\nC1 C 22n 1=IN 2=G0\nRG R 1M 1=G0 2=0V\nRGS R 68k 1=G0 2
 
 
 def main():
-    import dk
+    import dk_engine as dk
     bad = 0
     def say(ok, t):
         nonlocal bad

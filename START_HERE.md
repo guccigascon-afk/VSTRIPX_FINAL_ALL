@@ -3,6 +3,8 @@ Gear Mod Kit (GMK): từ netlist gear thật ra plugin VST3. Chủ: Thang (V Doa
 
 **Agent mới:** đọc `gearmodkit/CLAUDE.md` rồi `gearmodkit/STATE.md`. Đích, hiện trạng và plan chỉ nằm ở STATE.
 
+**Nhân viên chỉ có gói slim** (`python3 make_slim.py` trong `gearmodkit/` ra `dist/gearmodkit_*_slim.zip`; slim không có file này, CLAUDE.md, STATE.md hay mp573_gate): đọc `kit/README.md`, rồi thử đường netlist→bridge trên mạch mẫu `gearmodkit/fixtures/bridge_suite/ce_bjt.net` (trong gói slim: `fixtures/bridge_suite/ce_bjt.net`) (mục “Netlist → plugin” trong README). TS500 là DSP viết tay nên không đi qua `dk bridge`.
+
 | Thư mục | Là gì |
 |---|---|
 | `gearmodkit/kit/` | công cụ (`tools/gmk.py`), luật, các bước, test |

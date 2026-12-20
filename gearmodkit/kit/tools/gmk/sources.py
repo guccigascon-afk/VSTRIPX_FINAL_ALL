@@ -8,7 +8,9 @@ def _sources_audit(root, dec=None):
     lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0; blocked = {}
     if not os.path.isfile(lp): bad.append('sources/search_log.tsv missing')
     else:
-        for ln, l in enumerate(open(lp, encoding='utf8').read().splitlines(), 1):
+        try: log_txt = open(lp, encoding='utf8').read()
+        except (UnicodeDecodeError, OSError) as e: return 0, [f'sources/search_log.tsv not readable UTF-8 text ({type(e).__name__}); re-save it as UTF-8 TSV']
+        for ln, l in enumerate(log_txt.splitlines(), 1):
             if not l.strip() or l.lstrip().startswith('#'): continue
             c = (l.split('\t') + [''] * 9)[:9]; sid, cls, q, act, dt, ev, h, res, note = [x.strip() for x in c]; n += 1; t = f'row {ln} ({sid})'
             if cls not in classes: bad.append(f'{t}: unknown class {cls!r}')
@@ -45,7 +47,8 @@ _IMG_CLASSES = ('designer-forum', 'build-thread', 'bench')
 def _src_accept(root, sid, dec=None):
     dp = dec or find_ledger(root, None)[0]           # 0.15.3: the Gate's ledger (DECISIONS_X.md, docs/), not only root/DECISIONS.md
     if not dp or not os.path.isfile(dp): return False
-    for l in re.sub(r'```.*?```', '', open(dp, encoding='utf8', errors='replace').read(), flags=re.S).splitlines():   # 0.16.2: a fenced ACCEPT_SRC is not a decision (check ignores fences too)
+    from gmk.gate.approvals import strip_fences       # lazy: gate imports sources (0.16.32: one fence rule for check and sources; an unclosed fence hides the rest = fail closed)
+    for l in strip_fences(open(dp, encoding='utf8', errors='replace').read()).splitlines():   # 0.16.2: a fenced ACCEPT_SRC is not a decision (check ignores fences too)
         m = re.match(r'^\s*[-*]?\s*ACCEPT_SRC\s+((?:S\d+\s*,\s*)*S\d+)\s*[:—-]\s*\S.{14,}$', l)
         if m and sid in re.findall(r'S\d+', m.group(1)): return True
     return False
@@ -429,7 +432,7 @@ def _src_fetch_cmd(root, rest):
             with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as ntf:
                 ntf.write(raw); tf = ntf.name
             try:
-                rp = subprocess.run(['pdftotext', '-layout', tf, '-'], capture_output=True, text=True, timeout=30)
+                rp = subprocess.run(['pdftotext', '-layout', tf, '-'], capture_output=True, text=True, timeout=30, encoding='utf-8', errors='replace')
                 tx = rp.stdout if rp.returncode == 0 else ''
             except Exception: tx = ''
             finally:

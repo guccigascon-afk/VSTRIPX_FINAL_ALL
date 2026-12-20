@@ -1,6 +1,6 @@
 """gmk.spice — deck ngspice, spice op/ac/thd/gr. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, os, re, shutil, subprocess, sys
-from gmk.core import usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION, ngspice_bin, run_cmd, setpos, sha, xfmr_params
+from gmk.core import usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION, ngspice_bin, install_hint, run_cmd, setpos, sha, xfmr_params
 import audit_netlist, check_sync
 
 # ---------------------------------------------------------------- spice (ngspice deck from the netlist + THD sweep)
@@ -59,6 +59,23 @@ def lib_gate(path, used):
     soft = sorted(f'{n} {tags[n]["status"]}' for n in used if n in tags and tags[n]['status'] != 'VERIFIED')
     return ('models not VERIFIED (source and fit range in the .lib): ' + ', '.join(soft)) if soft else None
 
+_CARD_KIND = {'NPN': {'npn'}, 'PNP': {'pnp'}, 'BJT': {'npn', 'pnp'}, 'NJF': {'njf'}, 'PJF': {'pjf'}, 'JFET': {'njf', 'pjf'}, 'NMOS': {'nmos'}, 'PMOS': {'pmos'},
+              'D': {'d'}, 'DIODE': {'d'}, 'ZENER': {'d'}, 'LED': {'d'}, 'TRIODE': {'triode'}, 'V': {'triode'}, 'TUBE': {'triode'},
+              'PENTODE': {'pentode'}, 'VCA': {'vca'}, 'OTA': {'ota'}, 'OPTO': {'opto'}}
+_TUBE_CORE = {'triode': ('MU', 'EX', 'KG1', 'KP', 'KVB'), 'pentode': ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB')}
+
+def card_gate(ref, typ, val, cards):
+    """N4: FAIL one line when a part's type does not fit the kind of its .model (NPN part on a PNP/TRIODE card ran on the wrong polarity/defaults),
+    a ZENER part sits on a card without BV (ran as a plain diode), or a tube card lacks a core key (the built-in 12AX7 / 6V6GT number was used)."""
+    c = cards.get(val.upper())
+    if not c or typ not in _CARD_KIND: return
+    kind, p = c
+    if kind not in _CARD_KIND[typ]:
+        raise SystemExit(f'FAIL {ref}: part type {typ} but .model {val} is {kind.upper()} (allowed: {"/".join(sorted(k.upper() for k in _CARD_KIND[typ]))})')
+    if typ == 'ZENER' and not p.get('BV'): raise SystemExit(f'FAIL {ref}: ZENER part on .model {val} without BV (no breakdown: it would run as a plain diode)')
+    miss = [k for k in _TUBE_CORE.get(kind, ()) if k not in p]
+    if miss: raise SystemExit(f'FAIL {ref}: .model {val} {kind.upper()} lacks {" ".join(miss)} (the built-in number of another tube would be used)')
+
 def _single_sub_on_dip8(typ, val, subs):
     """True when an 8-pin op-amp package (dual or single) maps to a single 5-pin macromodel (1=+in 2=-in 3=V+ 4=V- 5=out)."""
     sc = val.upper() if val.upper() in subs else typ.upper()
@@ -70,7 +87,7 @@ ZENER_KNEE_MIN = 0.1                                      # V; ngspice .tran is 
 
 def zener_knee(p):
     """BV - NBV*Vt*ln(IBV/IS) of a diode card with BV, IBV and NBV (ngspice's effective breakdown knee); None when the card has no breakdown."""
-    import dk as _dk
+    import dk_engine as _dk
     if not p or not p.get('BV') or not p.get('IBV') or not p.get('IS'): return None
     return p['BV'] - (p.get('NBV') or p.get('N', 1.0)) * _dk.VT * math.log(max(p['IBV'], 1e-30) / p['IS'])
 
@@ -79,7 +96,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     rows, err = audit_netlist.read(net)
     if err: raise SystemExit('FAIL netlist structure:\n' + '\n'.join(err))
     rows = {r: v for (b, r), v in rows.items() if not board or b in (board, None)}
-    import dk as _dk
+    import dk_engine as _dk
     mods, subs = subckts(models)
     cards = _dk.parse_models(models) if models and os.path.exists(models) else {}
     used, notes, open_, missing = set(), [], [], []
@@ -112,6 +129,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     for ref, (typ, val, pins) in sorted(rows.items()):
         P = {p: v for p, v in pins.items() if v != '-'}
         if typ in ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET'): continue
+        card_gate(ref, typ, val, cards)
         if typ == 'BUSSED_RN' and 'COM' in P:
             if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
             for pk, pn in sorted(P.items()):
@@ -134,6 +152,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             L.append(f'Q{ref} {n(P["C"])} {n(P["B"])} {n(P["E"])} {val}')
         elif typ in ('NJF', 'PJF', 'JFET', 'NMOS', 'PMOS') and {'D', 'G', 'S'} <= set(P):
             if val.upper() not in mods: missing.append(f'{ref} .model {val}')
+            if typ in ('NMOS', 'PMOS'): notes.append(f'WARN {ref} {val}: MOSFET is spice-only (no dk/C++ model, no curve-check kind): the DSP path refuses it')
             L.append(f'{"J" if "J" in typ else "M"}{ref} {n(P["D"])} {n(P["G"])} {n(P["S"])}' + ('' if 'J' in typ else f' {n(P["S"])}') + f' {val}')
         elif typ in ('D', 'DIODE', 'ZENER', 'LED') and {'A', 'K'} <= set(P):
             if val.upper() not in mods: missing.append(f'{ref} .model {val}')
@@ -248,6 +267,8 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             op_p = dict(_dk.OPAMP_DEF); op_p['A0'] = A0; op_p['GBW'] = GBW
             if val.upper() in cards and cards[val.upper()][0] == 'opamp':
                 op_p.update(cards[val.upper()][1])
+            elif models and val.upper() not in subs and typ.upper() not in subs:
+                notes.append(f'WARN {ref} {val}: no .model OPAMP and no .subckt in the lib: generic op-amp A0 {op_p["A0"]:g} GBW {op_p["GBW"]:g} (no source)')
             a0_, gbw_, vhr_ = op_p['A0'], op_p['GBW'], op_p['VHR']
             has_rails = P.get(vpp_pin) in fx and P.get('4') in fx and fx[P[vpp_pin]] > fx[P['4']] + 2 * vhr_
             sc = val.upper() if val.upper() in subs else typ.upper()
@@ -290,19 +311,20 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     if unk: raise SystemExit(f'FAIL --set names not found: {", ".join(sorted(unk))}')
     return '\n'.join(L), open_, notes
 
-def run_ngspice(text):
+def run_ngspice(text, workdir=None):
+    """workdir: ngspice runs with cwd = workdir and a relative deck name, so `wrdata h.txt` has no path (an absolute path with a space, e.g. C:\\Users\\Nguyen Van A\\AppData\\Local\\Temp, breaks wrdata)."""
     import tempfile
     ng = ngspice_bin()
     if not ng:
-        print('NOT RUN: ngspice not installed (apt-get install ngspice)', file=sys.stderr)
+        print('NOT RUN: ngspice not installed (' + install_hint('ngspice') + ')', file=sys.stderr)
         sys.exit(EXIT_TOOL_ERROR)
-    d = tempfile.mkdtemp(prefix='gmk_')
+    d = workdir or tempfile.mkdtemp(prefix='gmk_')
     try:
         p = os.path.join(d, 'x.cir'); open(p, 'w', encoding='utf-8').write(text)
-        r = run_cmd([ng, '-b', p], default_timeout=600.0, cwd=d, exit_on_error=True)
+        r = run_cmd([ng, '-b', 'x.cir'], default_timeout=600.0, cwd=d, exit_on_error=True)
         return r.stdout + r.stderr
     finally:
-        shutil.rmtree(d, ignore_errors=True)
+        if not workdir: shutil.rmtree(d, ignore_errors=True)
 
 
 def _harm_res_dbc(a, b):
@@ -393,15 +415,23 @@ def cmd_spice(a):
     quiet = '\n'.join(f'V_IN{i} {x} 0 0' for i, x in enumerate(pin[:2]) if x and x != '0')
     if mode in ('deck', 'op'):
         an = '.op'
-        if mode == 'op' and opt['--print']:
-            an = '.control\nset numdgt=10\nop\n' + ''.join(f'print v({x})\n' for x in opt['--print'].split(',')) + '.endc'
+        all_nodes = []
+        if mode == 'op' and not opt['--print']:           # N3 #8: no --print = every node the user named (netlist pin names, not gmk_src*), 60 at most
+            rows_, err_ = audit_netlist.read(net)
+            if err_: raise SystemExit('FAIL netlist structure:\n' + '\n'.join(err_))
+            all_nodes = sorted({nd for (b_, _), (t_, _, p_) in rows_.items() if (not opt['--board'] or b_ in (opt['--board'], None)) and t_ not in ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET')
+                                for nd in p_.values() if nd != '-' and not nd.startswith('?') and nd not in gnd and nd != '0'}, key=lambda x: (x.lower(), x))
+        shown = ','.join(all_nodes[:60]) if all_nodes else opt['--print']
+        if mode == 'op' and shown:
+            an = '.control\nset numdgt=10\nop\n' + ''.join(f'print v({x})\n' for x in shown.split(',')) + '.endc'
         text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + quiet, an)
         if mode == 'deck': print(text); return
         o = run_ngspice(text.replace('reltol=1e-4', 'reltol=1e-7', 1).replace('vntol=1e-7', 'vntol=1e-9', 1))      # 0.16.26: 1e-4 x a 16 V rail = 1.6 mV, more than the 1 mV audit-diff asks
         print(head()); print(f'# OPEN (not modelled): {", ".join(open_) or "-"}'); [print('# ' + x) for x in notes]
-        if not opt['--print']: print('# no node voltage asked: add --print N1,N2 (node names of the netlist)')
+        if not opt['--print'] and not all_nodes: print('# no named node in the netlist: nothing to print')
         for l in o.splitlines():
             if re.match(r'\s*v\(', l.lower()) or 'error' in l.lower(): print(l.strip())
+        if len(all_nodes) > 60: print(f'({len(all_nodes) - 60} more; --print X to select)')
         return
     if not opt['--in'] or not opt['--out']: sys.exit(f'FAIL {mode} needs --in and --out')
     po = [ng(x) for x in (opt['--out'].split(',') + [None])[:2]]
@@ -415,9 +445,9 @@ def cmd_spice(a):
         td = tempfile.mkdtemp(prefix='gmk_ac_')
         try:
             out = os.path.join(td, 'h.txt')
-            an = f'.control\nac dec {int(nd)} {f0} {f1}\nlet h = {expr}\nwrdata {out.replace(chr(92), "/")} h\n.endc'
+            an = f'.control\nac dec {int(nd)} {f0} {f1}\nlet h = {expr}\nwrdata h.txt h\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
-            o = run_ngspice(text)
+            o = run_ngspice(text, td)
             if not os.path.exists(out): raise SystemExit('FAIL ngspice:\n' + '\n'.join(l for l in o.splitlines() if 'rror' in l)[:800])
             d = np.loadtxt(out); h = d[:, 1] + 1j * d[:, 2]
         finally:
@@ -444,9 +474,9 @@ def cmd_spice(a):
         td = tempfile.mkdtemp(prefix='gmk_gr_')
         try:
             out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc); t_tot = t_pre + t_atk + t_rel
-            an = f'.tran {dt} {t_tot} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out.replace(chr(92), "/")} {expr}\n.endc'
+            an = f'.tran {dt} {t_tot} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata y.txt {expr}\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
-            o = run_ngspice(text)
+            o = run_ngspice(text, td)
             y = ng_tran(o, out, t_tot)
         finally:
             shutil.rmtree(td, ignore_errors=True)
@@ -462,7 +492,8 @@ def cmd_spice(a):
     f = float(opt['--f']); per, ana, ppc = int(opt['--per']), int(opt['--ana']), int(opt['--ppc'])
     rows = [head(), f'# f {f:g} Hz | in {opt["--in"]} out {opt["--out"]} | {per} periods, last {ana} analysed', 'in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7']
     open_ = []; notes = []
-    for lev in [float(x) for x in opt['--levels'].split(',')]:
+    from gmk.inputs import levels as _levels
+    for lev in _levels(opt['--levels']):
         A = math.sqrt(2) * 0.7746 * 10 ** (lev / 20)
         src = (f'V_IN0 {pin[0]} 0 dc 0 sin(0 {A / 2} {f})\nV_IN1 {pin[1]} 0 dc 0 sin(0 {-A / 2} {f})' if (pin[1] and pin[1] != '0')
                else f'V_IN0 {pin[0]} 0 dc 0 sin(0 {A} {f})')
@@ -470,9 +501,9 @@ def cmd_spice(a):
         td = tempfile.mkdtemp(prefix='gmk_thd_')
         try:
             out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc)
-            an = f'.tran {dt} {per / f} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata {out.replace(chr(92), "/")} {expr}\n.endc'
+            an = f'.tran {dt} {per / f} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata y.txt {expr}\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
-            o = run_ngspice(text)
+            o = run_ngspice(text, td)
             y = ng_tran(o, out, per / f); N = ana * ppc; y = y[-N:]; Y = np.abs(np.fft.rfft(y)) / N * 2
         finally:
             shutil.rmtree(td, ignore_errors=True)

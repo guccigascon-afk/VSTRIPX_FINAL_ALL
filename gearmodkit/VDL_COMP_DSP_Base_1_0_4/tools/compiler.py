@@ -2,6 +2,15 @@
 from pathlib import Path
 import functools, os, shutil, subprocess, tempfile
 
+def _oem():
+    """Console (OEM) code page: cmd.exe and vswhere write to a pipe in it, not in the ANSI page Python's text=True assumes (accents in USERPROFILE/PATH got mangled)."""
+    try:
+        import ctypes
+        return 'cp%d' % ctypes.windll.kernel32.GetOEMCP()
+    except Exception:
+        import locale
+        return locale.getpreferredencoding(False)
+
 def exec_tmp():
     """Temp dir base that can run code: $TMPDIR / system temp unless it is mounted noexec, else the current directory."""
     d = tempfile.gettempdir()
@@ -19,15 +28,16 @@ def toolchain():
     if not compiler and os.name == 'nt':
         where = Path(env.get('ProgramFiles(x86)',r'C:\Program Files (x86)'))/'Microsoft Visual Studio/Installer/vswhere.exe'
         if where.is_file():
-            p = subprocess.run([str(where),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],capture_output=True,text=True,check=True)
-            if p.stdout.strip():
-                script = Path(p.stdout.strip())/'Common7/Tools/VsDevCmd.bat'
+            p = subprocess.run([str(where),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],capture_output=True,check=True)
+            vs = p.stdout.decode(_oem(),'replace').strip()
+            if vs:
+                script = Path(vs)/'Common7/Tools/VsDevCmd.bat'
                 command = f'call "{script}" -no_logo -arch=x64 -host_arch=x64 >nul && set'
                 # cmd.exe does not use the MS CRT argv quoting rules. Pass its fixed command line
                 # as a string so the quotes around a Visual Studio path with spaces survive intact.
                 cmdline = subprocess.list2cmdline([env.get('COMSPEC','cmd.exe')])+' /d /s /c "'+command+'"'
-                p = subprocess.run(cmdline,capture_output=True,text=True,errors='replace',check=True)
-                for line in p.stdout.splitlines():
+                p = subprocess.run(cmdline,capture_output=True,check=True)
+                for line in p.stdout.decode(_oem(),'replace').splitlines():
                     if '=' in line and not line.startswith('='):
                         key,value=line.split('=',1)
                         for existing in list(env):
@@ -48,6 +58,6 @@ def compile_cpp(source,out,include,shared=False,extra=()):
         else:
             cmd=[c,'-O2',*([] if source.suffix.lower()=='.c' else ['-std=c++17']),*((['-shared'] if os.name == 'nt' else ['-shared','-fPIC','-fvisibility=hidden']) if shared else []),*['-I'+str(Path(p).resolve()) for p in include],str(source),'-o',str(out)]
         cmd+=list(extra)
-        p=subprocess.run(cmd,cwd=td,env=env,capture_output=True,text=True,errors='replace')
+        p=subprocess.run(cmd,cwd=td,env=env,capture_output=True,text=True,encoding=_oem() if Path(c).stem.lower() in ('cl','clang-cl') else 'utf-8',errors='replace')
         if p.returncode:raise RuntimeError(p.stdout+p.stderr)
     return out

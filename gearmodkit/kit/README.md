@@ -21,6 +21,7 @@ Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không 
 
 ```
 NL="netlist/<MÁY>_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT"
+# Thử lần đầu: init <Proj> ... --comp-base, chép fixtures/bridge_suite/ce_bjt.net (+ models.lib, sync_map.tsv cạnh nó) vào; IN/OUT ở đó đúng là IN và OUT. Tên IN/OUT của gear thật lấy từ netlist/DECISIONS của gear đó; `ac` và `spice ac` có cú pháp --set khác nhau (xem `gmk.py ac --help`).
 gmk.py os-pick $NL --set P1=0.3 --levels -6,6   # TRƯỚC bridge, 1-10 phút: OS nhẹ nhất + linh kiện không ai nghe ra là phi tuyến -> evidence/os_pick_<ngày>.txt; chép nguyên `--os N [--linearize ...]` nó in ra cho dk bridge. --levels: mức làm việc và mức ép mạnh nhất
 gmk.py dk bridge $NL --set P1=1 --outdir dsp --name ns [--config "OFF=SW1=LO;ON=SW1=HI"] [--os 8|4|2] [--names "P1=Volume"] [--vfs-out 50]
 python3 dsp/run.py check                      # 5/5. Gate của project cần thêm dòng `- emit: dsp/source/ns_dk.h --in IN --out OUT` (kèm `--linearize …` nếu bridge có dùng) (thông báo của check nói rõ)

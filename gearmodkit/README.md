@@ -7,6 +7,8 @@ Dành cho người làm mạch (white-box), không cần biết C++ để chạy
 
 Đã kiểm trên Ubuntu 24.04 (ngspice 42, g++ 13, numpy 2.5, scipy 1.18). Windows: CI đi từ netlist tới VST3 + pluginval bằng Visual Studio. macOS chưa kiểm.
 
+Windows (cài một lần, mở PowerShell thường, không cần biết C++): Python từ python.org (tick "Add python.exe to PATH") rồi `py -m pip install numpy scipy`; `choco install ngspice cmake`; Visual Studio Build Tools, chọn "Desktop development with C++"; JUCE (`git clone https://github.com/juce-framework/JUCE C:\JUCE`); pluginval (github.com/Tracktion/pluginval/releases). Chạy `python kit\tools\gmk.py doctor`: thiếu gì nó in đúng cách cài. Đường dẫn có dấu cách hoặc chữ Việt dùng được (CI kiểm). File bằng chứng ghi bằng PowerShell 5.1 `>` (UTF-16) cũng được gate đọc.
+
 ```bash
 sudo apt install ngspice g++ python3-pip
 pip install --break-system-packages numpy scipy

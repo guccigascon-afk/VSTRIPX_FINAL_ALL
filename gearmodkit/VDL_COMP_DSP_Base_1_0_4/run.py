@@ -26,11 +26,11 @@ def main():
     shutil.copytree(ROOT/name,stage/name,ignore=shutil.ignore_patterns('__pycache__'))
    for name in ('run.py','COMP_BASE.bat','CMakeLists.txt','README.md','start_here.md','VERSION','UPSTREAM_SOURCE.json'):
     shutil.copy2(ROOT/name,stage/name)
-   f=stage/'CMakeLists.txt';s=f.read_text()
+   f=stage/'CMakeLists.txt';s=f.read_text(encoding='utf-8')
    s=re.sub(r'project\([^ ]+ VERSION',f'project({a.name} VERSION',s)
    s=re.sub(r'set\(VDL_PRODUCT_NAME "[^"]+"',f'set(VDL_PRODUCT_NAME "{a.name}"',s)
    s=re.sub(r'set\(VDL_PLUGIN_CODE "[^"]+"',f'set(VDL_PLUGIN_CODE "{a.code}"',s)
-   s=re.sub(r'set\(VDL_BUNDLE_ID "[^"]+"',f'set(VDL_BUNDLE_ID "audio.vdoan.{a.name.lower()}"',s);f.write_text(s)
+   s=re.sub(r'set\(VDL_BUNDLE_ID "[^"]+"',f'set(VDL_BUNDLE_ID "audio.vdoan.{a.name.lower()}"',s);f.write_text(s, encoding='utf-8')
    shutil.move(str(stage),str(dest))
   print(f'Created {dest}. Diagnostic demo only; read start_here.md.');return 0
  if a.cmd=='check':return subprocess.call([sys.executable,str(ROOT/'tests/check.py')],cwd=ROOT)

@@ -18,6 +18,20 @@ Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: *
 **Đừng tin quá:** SOS chỉ "phù hợp" (V5); ns đo trên VM nhiễu 1,4–1,8 lần, phải chạy xen kẽ nhiều lượt; opto chưa đo độ phẳng kiểu xen kẽ.
 **Woods 2019 đã đọc từ PDF gốc** (`mp573_gate/reports/woods2019_vtb1148_20261217.txt`): số cũ đúng (0,08–0,09 % ở 20 Hz +4 dBu), nhưng méo trễ từ TĂNG khi mức GIẢM (0,7 % ở −36 dBu), model lõi của kit làm ngược lại. NMR ≤ −18 dB nên chưa sửa; đây là gap đã biết. Cảnh báo: nghe mù với biến áp khác (LL1582, 0,2–0,4 %) người nghe CÓ phân biệt được ở bass, nên đừng coi NMR là chắc tuyệt đối ở trầm.
 
+## 0b. ĐỢT SỬA 21/12 (từ bản wave2b của Gemini, 0.16.31) — đã gộp 4 nhóm sửa, mỗi lỗi có test RED→GREEN
+Bỏ luật cũ "không thêm lệnh/stage mới": thêm khi nó phục vụ mục tiêu kit; vẫn không phình, vẫn không thêm file .md kế hoạch.
+**Đã sửa:** hồi quy Probe `STB_GNU_UNIQUE` (wave2b đưa `make_shared` lại vào runtime); `freeze` TS500 NOT FROZEN do null ở đáy số học (≤ −120 dB coi là khớp); `spice` hỏng khi TEMP/đường dẫn có dấu cách; encoding UTF-8 ở 68 chỗ; bằng chứng UTF-16/BOM; `doctor` nói cách cài theo HĐH; 47 đầu vào bẩn của CLI ra MỘT dòng FAIL (không traceback/treo); gate: fence trick, `--allow-accept` in rõ "PASS KÈM n ACCEPT CHƯA DUYỆT", `check` không --release ghi rõ không phải phán quyết phát hành, bỏ miễn trừ `superseded`, pluginval bắt buộc khi có `juce_add_plugin`; test xanh giả (`reason=`) và nhánh `_validate_audit4b` nới có test.
+**Còn mở (đã audit, chưa sửa):** pentode `VERIFIED` không đòi curve-check, `curve-check` không `--max-err` luôn PASS; gate không đối chiếu bảng block với netlist; `sources.py:48`/`stage.py:36` cùng lỗi fence; `freeze.py`/`tablegen.py`/`bridge_suite.py` còn cứng g++ ở vài đường; dọn kiến trúc B1–B9 (code chết, `tools/dk.py` trùng tên package `gmk.dk`, vòng import).
+**Chưa chạy trên Windows thật:** phần Windows chỉ mô phỏng trên Linux; bước CI mới (đường dẫn dấu tiếng Việt + dấu cách) là phép thử thật đầu tiên.
+**NỢ CÒN LẠI (21/12, thứ tự làm; mỗi mục xong khi có lệnh + số):**
+- N1 selftest cuối rc=0 trên cây đã sửa (đang chạy), rồi CI Linux + Windows xanh (Thang bấm đẩy).
+- N2 ĐÃ ĐO 21/12 (số vòng Newton + callgrind, tự chạy): rude_tube slowest/fastest 4,36 @48k (số cũ 2,76 sai), MP573 11,9; đích ≤ 1,10 KHÔNG đạt, `os-pick` FAIL, giữ Newton. Nguyên nhân đo được: bảng tầng S2 tràn 100% từ −10 dBFS (`--table-vin 0.8` quá hẹp) rồi rơi về Newton; S3 (đèn) Newton 1→7 vòng; cố định K vòng làm null −40 dB ở 0 dBFS (FAIL). Hướng đợt sau: `--table-vin` theo từng tầng (S2 rộng, S4 hẹp), gate S4 hiện FAIL ở vin lớn.
+- N3 lỗi kit Gemini tự ghi còn lại: #5 `--help` rc≠0, #8 `spice op` thiếu `--print`, #10 PENTODE thiếu G3, #11 không có lệnh fit pentode, #13 audit-diff chấm hài tới −90 dBc (trái ngưỡng tai).
+- N4 ma trận phủ theo LỚP LINH KIỆN (diode, zener, BJT, JFET, triode, pentode, op-amp, opto, VCA/OTA, biến áp): mỗi ô có model có nguồn, curve-check, dk = ngspice = C++, 1 negative control; ô trống thì `dk emit` phải từ chối nói rõ. Lập từ file trong repo, không từ trí nhớ. Đây là định nghĩa "đủ gear", không cần gear mới.
+- N5 ĐÃ LÀM 21/12: freeze đã chặn C4 (sửa netlist+viết lại sha: DRIFT 1.4–6.3 dB) và C5 (bằng chứng gõ tay: từ chối file thiếu `# cmd`); `check --release` nay in dòng 'freeze CHƯA CHẠY' kèm file thiếu `# cmd` (rc và `=> PASS` giữ nguyên). GAP CÒN LẠI: C6 nguồn web tự tính body_sha không đóng được rẻ (người duyệt xem nguồn); mp573_gate NOT FROZEN vì reports/cpu_LINE30_linux.txt không có `# cmd` (file gốc đã thiếu; MP573 là mạch test).
+- N6 phép thử agent-sạch: một agent chỉ có gói slim đi hết quy trình trên gear có sẵn (rude_tube), ghi ma sát; kết quả audit clean-room hôm nay là bản nháp của phép thử này.
+- N7 project rude_tube (Gemini): thiếu nguồn raw, evidence cũ hơn DSP, DECISIONS lệch netlist. Làm sau N2–N4; không vứt.
+
 ## 1. Đích (lời Thang 17/12)
 Một kit, nhiều gear, không có máy thật. Sản phẩm ngang các hãng đầu ngành ở hai mặt:
 1. **Tiếng:** giống hardware tới mức có bắt agent làm gì thêm cũng không giống hơn được nữa. Không có bench thì tìm bench trên mạng, bench của máy lân cận, hoặc suy luận có căn cứ. Cấm bỏ cuộc. Tự động hoá để agent và nhân viên ít việc nhất.
@@ -68,7 +82,7 @@ Nghiên cứu: decomposition + bảng của Holters/Zölzer và Mačák (hsu-hh.
 Bẫy của capture neural: ESR 0,0001 nghĩa là năng lượng sai lệch chỉ thấp hơn tín hiệu khoảng 40 dB, nên hài yếu hơn khoảng −40 dBc từ capture không tin được. Dùng cho đáp tuyến, đường nén, hài mạnh. Đọc điều khoản của từng capture trước khi dùng.
 
 ## 5. PLAN (17/12 16 giờ, dựa trên số ở mục 3; đúng thứ tự)
-**Luật cứng:** không thêm lệnh hay stage mới vào kit. Không bước nào cần Thang đo, nghe, build. Không tăng phiên bản, không nói "đóng băng" trước khi việc 3 đạt. Bước nào trượt điều kiện dừng thì báo số và dừng, không đắp thêm.
+**Luật cứng:** Không bước nào cần Thang đo, nghe, build. Không tăng phiên bản, không nói "đóng băng" trước khi việc 3 đạt. Bước nào trượt điều kiện dừng thì báo số và dừng, không đắp thêm.
 
 **Việc 0. Kiểm lại người trước (≤ 30 phút).** Trong thư mục nháp: `python3 -B <evidence>/table_engine_20261217/tab.py preamp 2 3 256`, `tab.py jfetdi 2 4 512`, `net_eval.py 0.12039 0.5`. Số phải khớp `results.txt`, `results_net.txt` (NMR ±1 dB; ns tuỳ máy, chỉ xét độ phẳng). Thêm ít nhất 2 tín hiệu tự nghĩ ra để tìm chỗ sai. Lệch thì dừng, báo.
 

@@ -17,7 +17,7 @@ CSV columns (header/comments ignored):
   pentode      : vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma
 """
 import math, os, re, shutil, subprocess, sys, tempfile
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I drops the script dir: `import dk` / `gmk.core` must still resolve
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I drops the script dir: `import dk_engine` / `gmk.core` must still resolve
 import numpy as np
 from scipy.optimize import least_squares
 
@@ -279,7 +279,9 @@ def fit_triode(vg, va, ia_meas):
     return dict(MU=mu, EX=ex, KG1=kg1, KP=kp, KVB=kvb, max_rel_pct=rel)
 
 
-def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0, max_err=None):
+DEFAULT_MAX_ERR = 10.0     # = the VERIFIED bar of core.curve_evidence_err (max and median <= 10 %)
+
+def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0, max_err=None, max_cap=None):
     """Run ngspice at every row of data and print raw comparison table against datasheet CSV."""
     if not shutil.which('ngspice'):
         print('# NOT RUN: ngspice not installed')
@@ -302,9 +304,9 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
                 inst_line = f'X1 p g2 g1 g3 0 {model_name}' if n_pins == 5 else f'X1 p g2 g1 0 {model_name}'
                 body_lines = [model_card, inst_line]
             else:
-                import dk as _dk
+                import dk_engine as _dk
                 lib_p = os.path.join(td, 'p.lib')
-                open(lib_p, 'w').write(model_card + '\n')
+                open(lib_p, 'w', encoding='utf-8').write(model_card + '\n')
                 cards = _dk.parse_models(lib_p)
                 pp = dict(_dk.PENTODE_DEF); pp.update(cards[model_name.upper()][1])
                 b_expr = (
@@ -359,7 +361,7 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
                 '',
             ])
             cir = os.path.join(td, 'pentode_batch.cir')
-            open(cir, 'w').write(deck)
+            open(cir, 'w', encoding='utf-8').write(deck)
             ng = shutil.which('ngspice_con') or shutil.which('ngspice')
             _to = float(os.environ.get('GMK_TIMEOUT', '60') or '60')
             try:
@@ -416,16 +418,16 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             else:
                 vg, va, iam = row[0], row[1], row[2]
                 # Koren triode evaluated via B-source matching spice_deck
-                import dk as _dk
+                import dk_engine as _dk
                 lib_p = os.path.join(td, 't.lib')
-                open(lib_p, 'w').write(model_card + '\n')
+                open(lib_p, 'w', encoding='utf-8').write(model_card + '\n')
                 cards = _dk.parse_models(lib_p)
                 tp = dict(_dk.TRIODE_DEF); tp.update(cards[model_name.upper()][1])
                 b_expr = f'(V(p,0) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V(p,0)/{tp["KP"]:g})*ln(1+exp(min({tp["KP"]:g}*(1/{tp["MU"]:g}+V(g,0)/sqrt({tp["KVB"]:g}+V(p,0)*V(p,0))),50))),0),{tp["EX"]:g}) : 0'
                 deck = f"* verify\nVG g 0 {vg:g}\nVP p 0 {va:g}\nB1 p 0 I={{{b_expr}}}\n.control\nop\nprint -i(VP)\n.endc\n.end\n"
                 pt_lbl = f'Vg={vg:g},Va={va:g}'
                 meas = iam
-            open(cir, 'w').write(deck)
+            open(cir, 'w', encoding='utf-8').write(deck)
             ng = shutil.which('ngspice_con') or shutil.which('ngspice')
             _to = float(os.environ.get('GMK_TIMEOUT', '60') or '60')
             try:
@@ -489,6 +491,9 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             hfe_med = float(np.median(hfe_rels))
             print(f'# hFE: max_rel_err = {hfe_max:.2f}% | median_rel_err = {hfe_med:.2f}%')
         verify_with_ngspice.last_stats = {'max_rel_err': max_rel, 'median_rel_err': med, 'hfe_max_rel_err': hfe_max, 'hfe_median_rel_err': hfe_med, 'points': len(rows_out)}
+        if max_cap is not None and max_rel > max_cap:       # no --max-err: the kit's own VERIFIED bar (core.curve_evidence_err: max AND median <= 10 %)
+            print(f'FAIL curve-check: max_rel_err {max_rel:.2f}% > default threshold {max_cap:g}% (no --max-err; pass --max-err PCT to choose one, the VERIFIED gate still needs <= 10%)')
+            return False
         if max_err is not None and (med > max_err or (hfe_med is not None and hfe_med > max_err)):
             if med > max_err:
                 print(f'FAIL curve-check: median_rel_err {med:.2f}% > --max-err {max_err:g}%')
@@ -525,7 +530,7 @@ def main():
             sys.exit(2)
         lib_p, mname, csv_p = pos
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import dk as _dk
+        import dk_engine as _dk
         from gmk.core import card_sha, csv_method, json_schema_v1, sha as _sha
         cards = _dk.parse_models(lib_p)
         if mname.upper() not in cards:
@@ -533,10 +538,13 @@ def main():
         kind_m, p_m = cards[mname.upper()]
         card_str, _ = _dk.matched_card(mname.upper(), kind_m, p_m)
         k_arg = opt['--kind']
-        d = _read_csv(csv_p, 2 if k_arg in ('diode', 'zener') else 3, 4 if k_arg == 'bjt' else None, kind=k_arg)
-        me = None if (opt['--max-err'] is not None and opt['--max-err'].lower() == 'none') else (float(opt['--max-err']) if opt['--max-err'] is not None else 50.0)
+        d = _read_csv(csv_p, 2 if k_arg in ('diode', 'zener') else (5 if k_arg == 'pentode' else 3), 4 if k_arg == 'bjt' else (5 if k_arg == 'pentode' else None), kind=k_arg)
+        try: me = None if (opt['--max-err'] is not None and opt['--max-err'].lower() == 'none') else (float(opt['--max-err']) if opt['--max-err'] is not None else DEFAULT_MAX_ERR)
+        except ValueError: me = 'bad'
+        if me == 'bad' or (me is not None and not math.isfinite(me)):
+            print(f'FAIL --max-err {opt["--max-err"]!r} is not a number (percent); example: --max-err 10  (or --max-err none)', file=sys.stderr); sys.exit(2)
         verify_with_ngspice.last_stats = {}
-        res = verify_with_ngspice(k_arg, card_str, mname.upper(), d, opt['--pol'], float(opt['--t']), me)
+        res = verify_with_ngspice(k_arg, card_str, mname.upper(), d, opt['--pol'], float(opt['--t']), me, DEFAULT_MAX_ERR if opt['--max-err'] is None else None)
         stats = getattr(verify_with_ngspice, 'last_stats', {}) or {}
         if res is None:
             if want_json:
@@ -555,14 +563,17 @@ def main():
             if ep_dir:
                 os.makedirs(ep_dir, exist_ok=True)
             err_line = ''
+            if me is None: thr_txt, concl = 'none', '=> NO THRESHOLD (no --max-err: nothing was checked, not a PASS)'
+            elif opt['--max-err'] is None: thr_txt, concl = f'{me:g} (default, max and median)', f'=> PASS (default max-err {me:g}%: max and median)'
+            else: thr_txt, concl = f'{me:g} (median)', f'=> PASS (max-err {me:g}%: median)'
             if 'max_rel_err' in stats and 'median_rel_err' in stats:
                 err_line = f'# max_rel_err = {stats["max_rel_err"]:.2f}% | median_rel_err = {stats["median_rel_err"]:.2f}%\n'
             hfe_line = ''
             if stats.get('hfe_max_rel_err') is not None and stats.get('hfe_median_rel_err') is not None:
                 hfe_line = f'# hFE: max_rel_err = {stats["hfe_max_rel_err"]:.2f}% | median_rel_err = {stats["hfe_median_rel_err"]:.2f}%\n'
             open(ep, 'w', encoding='utf8').write(f'# curve-check {mname.upper()} card sha256 {card_sha(lib_p, mname)} csv {csv_p.replace(os.sep, "/")} sha256 {_sha(csv_p, 8)} method {csv_method(csv_p)}\n'
-                                                 f'# kind {k_arg} | max-err {opt["--max-err"] or "-"} | {len(d)} points | models {lib_p}\n'
-                                                 f'{err_line}{hfe_line}=> PASS\n')
+                                                 f'# kind {k_arg} | max-err {thr_txt} | {len(d)} points | models {lib_p}\n'
+                                                 f'{err_line}{hfe_line}{concl}\n')
             print(f'# evidence written: {ep}')
         if want_json:
             import json

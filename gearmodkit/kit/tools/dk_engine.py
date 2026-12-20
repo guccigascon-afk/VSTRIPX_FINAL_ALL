@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dk.py — nodal DK model from the elaborated netlist (Gear Mod Kit, version in ../VERSION). Used by `gmk.py dk`.
+"""dk_engine.py — nodal DK model from the elaborated netlist (Gear Mod Kit, version in ../VERSION). Used by `gmk.py dk`.
 
 Linear part (v0.8 / P1). Same element list and same element models as `gmk.py ac` (elaborate()):
   R, C, L, switch/pot halves as R, op-amp = A0 / (1 + s A0 / (2 pi GBW)), XFMR ideal or coupled (--map).

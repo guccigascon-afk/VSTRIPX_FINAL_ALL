@@ -2,9 +2,10 @@
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re
 from gmk.core import last_block, sha
+from gmk.core import read_text
 
 
-from gmk.gate.approvals import _pfloat
+from gmk.gate.approvals import _pfloat, _has_valid_accept
 
 def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False):
     if re.search(r'^#\s*mode:\s*monolithic\b', body, re.M):
@@ -204,7 +205,7 @@ def _validate_pluginval(body, bn):
 
 def release_verdict_bad(path, decisions_text):
     """L45/C1/C3. -> [msg] for an evidence file holding a failing/incomplete verdict line unless ACCEPTed in the last block of DECISIONS.md with matching sha256."""
-    body = open(path, encoding='utf8', errors='replace').read()
+    body = read_text(path)
     hits = []
     for l in body.splitlines():
         s = l.strip()
@@ -224,14 +225,6 @@ def release_verdict_bad(path, decisions_text):
     if not hits: return []
     bn = os.path.basename(path)
     fsha = sha(path, 8)
-    scope = last_block(decisions_text) if '## Block' in decisions_text else decisions_text
-    scope_clean = re.sub(r'```.*?```', '', scope, flags=re.S)
-    m_acc = re.search(
-        r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn)
-        + r'\s+sha256=([0-9a-f]{8,64})\s*[:\u2014-]\s*\S.{14,}$',
-        scope_clean, re.M | re.I,
-    )
-    if m_acc and m_acc.group(1)[:8].lower() == fsha.lower():
-        return []
+    if _has_valid_accept(path, decisions_text): return []     # 0.16.32: the one ACCEPT parser (approvals.py)
     return [f'{bn} holds {len(hits)} failing verdict line(s) (e.g. {hits[0][:60]!r}); fix it or write `ACCEPT {bn} sha256={fsha}: <reason>` in the last block of DECISIONS.md']
 

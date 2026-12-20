@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """L45/C1/C3 test. Usage: test_release_verdict.py <gmk.py>."""
-import hashlib, importlib.util, os, sys, tempfile
+import hashlib, importlib.util, os, re, sys, tempfile
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 G = os.path.abspath(sys.argv[1]); fails = []
@@ -30,6 +30,33 @@ chk('H: compile : FAIL and oracle ngspice: NOT RUN caught (C3)', len(gm.release_
 chk('I: mid-line FAIL no signal caught (C3)', len(gm.release_verdict_bad(mk('verify_cpp_ns.txt', 'MAIN : FAIL no signal\n'), '')) == 1)
 multi_blk = f'## Block\n### R1\n- ACCEPT audit4b_x.txt sha256={bsha}: H4 0 dBu Oracle -71.9 vs floor -72.0, 0.1 dB above floor\n### R2\n- Kết quả: ok\n'
 chk('J: ACCEPT in earlier ### block is rejected', len(gm.release_verdict_bad(bad, multi_blk)) == 1)
+
+# ---- 0.16.32 (G6): branches of validators.py that no test protected (each was proven by a mutation, see the CHANGELOG)
+from gmk.gate import _validate_cpu, _validate_audit4b
+def has(errs, rx): return any(re.search(rx, e) for e in errs)
+# CPU `x % @ Nk` branch (vp > max_pct only counts at <= 96 kHz; a negative / non-finite figure is invalid at any rate)
+chk('K1: 99 % @ 48k exceeds the ceiling', has(_validate_cpu('CPU 99.0% @ 48k\n', 'c.txt'), r'99\.0% @ 48k invalid or exceeds'))
+chk('K2: 30 % @ 48k is fine (WARN only above 25 %)', _validate_cpu('CPU 30.0% @ 48k\n', 'c.txt') == [])
+chk('K3: 99 % @ 192k is not a FAIL (192 kHz hosts: WARN only)', _validate_cpu('CPU 99.0% @ 192k\n', 'c.txt') == [])
+chk('K4: -1 % @ 48k is invalid', has(_validate_cpu('CPU -1.0% @ 48k\n', 'c.txt'), r'invalid or exceeds'))
+chk('K5: nan % @ 48k is invalid', has(_validate_cpu('CPU nan% @ 48k\n', 'c.txt'), r'invalid or exceeds'))
+chk('K6: 99 % @ 96k still counts (the exemption starts above 96 kHz)', has(_validate_cpu('CPU 99.0% @ 96k\n', 'c.txt'), r'invalid or exceeds'))
+# verdict lines: `rc=[1-9]` and a bare `NOT RUN`
+for k_, body_, want_ in (('rc=1', 'rc=1\n', 1), ('rc=-11', 'rc=-11\n', 1), ('rc=0', 'rc=0\n', 0), ('bare NOT RUN', 'audit-diff NOT RUN: ngspice not installed\n', 1),
+                         ('NOT RUN inside a word', 'CANNOT RUNTIME\n', 0)):
+    chk(f'V1: verdict line {k_}', len(gm.release_verdict_bad(mk('verify_cpp_v1.txt', body_), '')) == want_)
+# audit-4b level block: the relaxed branch (no `>= 2` harmonic rows when >= 2 `H<k> > fs/2` rows AND a Spur row say why) in both directions
+HDR = '=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n'
+NY = 'H2   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur\nH3   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur\n'
+SP = 'Spur không hài (alias)   -95.0 @1000 Hz /   -95.0 @1000 Hz dBc  (bỏ qua < -80)  BỎ QUA\n'
+H1 = 'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
+chk('B1: Null+Gain, 0 H rows, 2 `> fs/2` rows + Spur row = complete', not has(_validate_audit4b(HDR + NY + SP, 'a.txt'), r'incomplete'))
+chk('B2: ... without the Spur row = incomplete', has(_validate_audit4b(HDR + NY, 'a.txt'), r'level block 1 incomplete'))
+chk('B3: ... with only ONE `> fs/2` row + Spur = incomplete', has(_validate_audit4b(HDR + NY.splitlines(True)[0] + SP, 'a.txt'), r'level block 1 incomplete'))
+chk('B4: 1 H row alone (no `> fs/2`, no Spur) = incomplete', has(_validate_audit4b(HDR + H1, 'a.txt'), r'incomplete'))
+chk('B5: 2 normal H rows = complete', not has(_validate_audit4b(HDR + H1 + 'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n', 'a.txt'), r'incomplete'))
+chk('B6: a Spur row cannot excuse a block without Null', has(_validate_audit4b('=== 4B vs 4A ORACLE (0 dBu)\nGain tuyệt đối B/A             +0.000 dB  PASS\n' + NY + SP, 'a.txt'), r'incomplete'))
+chk('B7: an audible alias spur is still caught in the relaxed branch', has(_validate_audit4b(HDR + NY + 'Spur không hài (alias)  -70.0 @1000 Hz /   -50.0 @1000 Hz dBc  (bỏ qua < -80)  SỬA\n', 'a.txt'), r'audible spur'))
 import shutil
 shutil.rmtree(t, ignore_errors=True)
 print('FAIL: ' + '; '.join(fails) if fails else 'PASS'); sys.exit(1 if fails else 0)

@@ -2,6 +2,30 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.31 (đợt N3/N4, 21/12)
+- `gmk.py <lệnh> --help|-h` in usage, rc 0, không chạy lệnh (trừ `dk <mode> --help`). `spice op` thiếu `--print` in các node có tên.
+- Ma trận phủ theo lớp linh kiện (test_coverage_matrix): loại part khác loại `.model`, lõi triode/pentode thiếu khoá, `dk emit` không `--config`, audit-4b bỏ part không hỗ trợ, VERIFIED không có kênh curve, MOSFET chỉ spice, op-amp không có card: từ FAIL/WARN một dòng thay vì chạy ngầm.
+- audit-diff giữ sàn −90 dBc (độ phân giải so dk với ngspice, không phải ngưỡng nghe).
+
+## 0.16.31 (đợt sửa 21/12 sau audit wave2b)
+- Sửa: hồi quy Probe `STB_GNU_UNIQUE` (`make_shared` -> `shared_ptr(new)` trong dk_rt; đầu ra bit-identical); `freeze` coi null ≤ −120 dB là khớp (sàn số học); `spice` chạy được khi TEMP/đường dẫn có dấu cách; 68 chỗ thiếu `encoding='utf-8'`; bằng chứng UTF-16/BOM đọc đúng; `doctor` chỉ cách cài theo HĐH; 47 đầu vào bẩn của CLI -> một dòng FAIL (trần 5000 điểm `--f`, 64 mức `--levels`).
+- Gate: fence trick (một bộ phân tích fence dùng chung, fail-closed); `--allow-accept` in `PASS KÈM n ACCEPT CHƯA DUYỆT`; `check` không --release ghi rõ không phải phán quyết phát hành; bỏ miễn trừ `superseded`; pluginval bắt buộc khi có `juce_add_plugin`; PENTODE VERIFIED cần curve-check; `curve-check` mặc định max và median ≤ 10 %; bảng block DECISIONS lệch netlist = FAIL; `sources audit` đọc fence như gate.
+- Test: spec `test_trust_attacks.py` đổi (thêm `reason=`, sửa ca X2 từng xanh giả vì models.lib bị cắt rỗng): sha mới khác 3af69bac. Test mới: cli_bad_input, gate_integrity, win_* (5), freeze_null_floor, fence_parity, m2_curve_pentode, m2_block_table. `test_v0153` F4a sửa đường dẫn `.gmk_bak/` (lỗi có sẵn từ wave2b).
+- Dọn: xoá `pot_group`, `encode_config`, `sync_runtime_header`, `study.STAGES`; `tools/dk.py` -> `tools/dk_engine.py`; `_cap_audit` xuống core (phá vòng admin<->gate); docstring `extra/*.py`.
+- Đo lại evidence MP573 trên runtime ceb723af (null 15 kHz −99.4 -> −95.3 dB; CPU đo bằng phương pháp khác, xem `# note:` trong file).
+- Giới hạn: phần Windows chỉ mô phỏng trên Linux; `tablegen --table` chưa dùng được với chỉ MSVC.
+
+## 0.16.31 (wave2b, bổ sung: thay đổi hành vi đã có trong cây nhưng chưa được ghi; so với nhánh cũ bằng diff, 21/12)
+- `dk bridge` (C++ sinh ra trong `dk/bridge.py`): thêm `--os-max {2,4,8}` (>= `--os`) và `setOversampling(os)` đổi OS lúc chạy (`kOs`, `kOsMax`); `fadeStep_` 0,025 s -> 0,012 s; `potCoeff_` đổi từ `1-exp(-8/(0,010 fs))` sang `1-exp(-1/(0,015 fs))` (núm chậm hơn, mượt hơn); chuyển config crossfade bằng sin/cos (giữ công suất) thay vì tuyến tính; bỏ `updateRestGain()` (độ lợi nghỉ chỉ đọc từ cache `restGainCache_` dựng ở `prepare`); `setPots(..., false)` -> `setPotsRt(...)` trên đường audio.
+- `dk partition` (`dk/partition.py`): bước đo đỉnh tín hiệu pot lấy thêm `pk_lo` (so với `pk_hi`, lấy lớn hơn); trần đỉnh `max(4 pk_n, 10 vin) <= 30` -> `max(10 pk_n, 15 vin) <= 50`.
+- `dk emit`, `dk partition`, `dk bridge` (`bridge_controls`): khi `gmk_dk_runtime.h` trong outdir bị sửa tay, bản đó được lưu vào `<outdir>/.gmk_bak/` rồi mới ghi đè (kèm cảnh báo WARN), không còn mất âm thầm.
+- `check --release` / `_validate_audit4b` **NỚI**: không còn đòi >= 2 dòng hài (`n_h >= 2`) nếu bằng chứng có >= 2 dòng `H.. > fs/2` và >= 1 dòng `Spur không hài (alias)`. CHƯA có test riêng cho nhánh nới này (ghi để khỏi tưởng đã được bảo vệ).
+- `_bridge_gate`: đọc `kOs` từ mọi `CompModel.h` của sản phẩm; khác nhau -> FAIL `inconsistent kOs across CompModel.h files`; bỏ qua thư mục `superseded` và `fixtures` khi tìm `CompModel.h`.
+- `manifest --verify-copies`: kiểm cả 3 bản `gmk_dk_runtime.h` vendored (mp573_gate/, vstripx_src/) trùng với `templates/gmk_dk_runtime.h`.
+- `dk`: có `--help`/`-h`; `--table-vin` dùng sai chỗ (không phải emit/partition, hoặc thiếu `--table`) in cảnh báo WARN thay vì bị bỏ qua im lặng.
+- Cấu trúc: `tools/gmk/dkcmd.py` tách thành package `tools/gmk/dk/` (bridge, cli, common, emit, partition, setup); `tools/gmk/gate.py` tách thành `tools/gmk/gate/` (approvals, bridge_gate, commands, validators). Runtime C++ nay là các mảnh `templates/dk_rt/*.h` (NGUỒN) + `tools/bundle_runtime.py` sinh `templates/gmk_dk_runtime.h` (`--check`, `--sync` ra 3 bản vendored). Không sửa tay bản gộp.
+- Sửa trong bản bổ sung này: (a) hồi quy `STB_GNU_UNIQUE` của probe: `std::make_shared<TblCacheEntry>` (sinh `_Sp_make_shared_tag`) -> `std::shared_ptr<TblCacheEntry>(new ...)` ở `dk_rt/03_model_table.h`, chỉ chạy ở `prepare()` (ngoài đường audio); `test_probe_isolation` xanh lại; (b) `gmk freeze`: null ở đáy số học (<= -120 dB) coi là khớp số lưu (trước đó -209 vs -190 dB bị DRIFT "19,3 > 0,5" trên TS500), null lệch thật vẫn bị bắt (`test_freeze_null_floor.py`); build lại cpu bằng `core.build_cpp` (g++/clang++/Visual Studio) thay vì cứng `g++`, luôn build C++17 và bỏ cờ `-std` của lệnh lưu.
+
 ## 0.16.31 (18/12, pot mặc định của sản phẩm bridge đúng với config đã calibrate)
 - `dk bridge`: `bridge_controls` đọc pot mặc định bằng regex chỉ biết `{pot0}};`; config có GMIN-shift (gear ghép trực tiếp, vd AB528) kết thúc `{pot0}, {}, 0.0, gshift};` nên mọi núm lặng lẽ mặc định 0,5 bất kể `--set P1=1` (AB528: lệch -6 dB ngay khi mở). Sửa regex. Test: `test_bridge_pot_default.py` (FAIL 2/3 trước, PASS 3/3 sau).
 - `check --release` (re-emit của header `dk emit`, `gate.py`): chỉ đọc 60 dòng đầu của header nên chỉ thấy 4-5 config đầu; sản phẩm 18 config (AB528, 11 dòng/config) re-emit ra header 4 config và luôn báo "differs from a fresh dk emit". Sửa: `_emit_cfgs` đọc cả header. Test: `test_emit_cfg_scan.py`. Tái hiện trên AB528: `check --release` FAIL "differs ... line 65" trước, hết dòng đó sau.

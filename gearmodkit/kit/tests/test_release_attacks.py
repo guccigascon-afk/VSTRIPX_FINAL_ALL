@@ -24,9 +24,12 @@ def run_gmk(cwd, *args):
     return subprocess.run([sys.executable, "-I", GMK, *args], cwd=cwd, capture_output=True, text=True, timeout=180)
 
 
-def chk_fail(name, rc, out):
+def chk_fail(name, rc, out, reason=None):
+    """reason= (regex that must be in the output): a FAIL for another cause does not count (0.16.32, G6)."""
     if rc == 0:
         fails.append(f"{name}: expected FAIL (rc!=0), got PASS (rc=0)\n{out[-300:]}")
+    elif reason and not re.search(reason, out):
+        fails.append(f"{name}: failed (rc={rc}) but not for /{reason}/\n{out[-300:]}")
 
 
 try:
@@ -146,9 +149,11 @@ try:
         shutil.rmtree(P)
         shutil.copytree(BAK, P)
 
-    def chk_rc1(name, rc, out):
+    def chk_rc1(name, rc, out, reason=None):
         if rc != 1:
             fails.append(f"{name}: expected FAIL (rc=1), got rc={rc}\n{out[-300:]}")
+        elif reason and not re.search(reason, out):
+            fails.append(f"{name}: failed (rc=1) but not for /{reason}/\n{out[-300:]}")
 
     # Attack 1: dummy "hello" evidence
     for fn in ("verify_cpp_t.txt", "audit4b_t.txt", "cpu_t.txt"):
@@ -166,7 +171,7 @@ try:
     # Attack 3: tamper ACCEPTed file (sha256 mismatch)
     open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8").write("=> FAIL broken\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A3 tampered ACCEPTed file", r.returncode, r.stdout)
+    chk_rc1("A3 tampered ACCEPTed file", r.returncode, r.stdout, reason=r"failing verdict")
     reset()
 
     # Attack 4: compile FAIL / NOT RUN / mid-line FAIL
@@ -185,14 +190,14 @@ try:
     d = re.sub(r"^- ACCEPT .*", "```\n- ACCEPT audit4b_t.txt sha256=" + asha + ": H4 0.1 dB above floor\n```", d, flags=re.M)
     open(dec_p, "w", encoding="utf-8").write(d)
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A5 ACCEPT inside code fence", r.returncode, r.stdout)
+    chk_rc1("A5 ACCEPT inside code fence", r.returncode, r.stdout, reason=r"failing verdict")
     reset()
 
     # Attack 6: stale netlist sha in evidence
     v = open(os.path.join(P, "verify_cpp_t.txt"), encoding="utf-8").read().replace(nsha, "deadbeef")
     open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(v)
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A6 stale netlist sha", r.returncode, r.stdout)
+    chk_rc1("A6 stale netlist sha", r.returncode, r.stdout, reason=r"missing latest netlist sha256")
     reset()
 
     # Attack 7: D2 UNVERIFIED doc removed (only prose mention left)
@@ -255,7 +260,7 @@ try:
         f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -50.00 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A12a forged verify_cpp null -50.00 dB with PASS", r.returncode, r.stdout)
+    chk_rc1("A12a forged verify_cpp null -50.00 dB with PASS", r.returncode, r.stdout, reason=r"numeric null")
     reset()
 
     # Attack 12b (F3): Forged verify_cpp tampered threshold <= -1 dB
@@ -263,7 +268,7 @@ try:
         f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130.00 dB (PASS <= -1 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A12b forged verify_cpp threshold <= -1 dB", r.returncode, r.stdout)
+    chk_rc1("A12b forged verify_cpp threshold <= -1 dB", r.returncode, r.stdout, reason=r"tampered null threshold")
     reset()
 
     # Attack 13 (F3): Forged audit4b numeric null/gain/spur, empty-metrics stub (DEFECT-1), and # --abx-approved bypass (DEFECT-2)
@@ -301,18 +306,18 @@ try:
         fp_ = os.path.join(P, fn)
         open(fp_, "w", encoding="utf-8").write(re.sub(r"^# dsp sha256 .*", new_stamp, open(fp_, encoding="utf-8").read(), flags=re.M))
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A14 forged curve-check > 10% with => PASS", r.returncode, r.stdout)
+    chk_rc1("A14 forged curve-check > 10% with => PASS", r.returncode, r.stdout, reason=r"curve")
     reset()
 
     # Attack 15 (F3): Forged cpu 999999999 ns/spl and 999.0 s/s (DEFECT-3)
     open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 999999999 ns/spl PASS\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A15a forged cpu 999999999 ns/spl", r.returncode, r.stdout)
+    chk_rc1("A15a forged cpu 999999999 ns/spl", r.returncode, r.stdout, reason=r"ns/spl invalid or exceeds")
     reset()
 
     open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 999.0 s/s PASS\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A15b forged cpu 999.0 s/s", r.returncode, r.stdout)
+    chk_rc1("A15b forged cpu 999.0 s/s", r.returncode, r.stdout, reason=r"s/s invalid or exceeds")
     reset()
 
     # Attack 16 (F3): Forged pluginval with FAILED line before SUCCESS
@@ -323,7 +328,7 @@ try:
     d = open(dec_p, encoding="utf-8").read().replace("cpu_t.txt", "cpu_t.txt MyPlugin.vst3 pluginval_t.txt")
     open(dec_p, "w", encoding="utf-8").write(d)
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A16 forged pluginval with FAILED line before SUCCESS", r.returncode, r.stdout)
+    chk_rc1("A16 forged pluginval with FAILED line before SUCCESS", r.returncode, r.stdout, reason=r"pluginval contains 1 FAILED")
     reset()
 
     # F4f-F4i (DEFECT-5): APPROVALS.tsv parent-traversal / absolute-path rejection & valid relative normalization
@@ -370,7 +375,7 @@ try:
         f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
     )
     r_h3 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A17 (H3) single-level audit4b (< 3 levels) FAILs --release", r_h3.returncode, r_h3.stdout)
+    chk_rc1("A17 (H3) single-level audit4b (< 3 levels) FAILs --release", r_h3.returncode, r_h3.stdout, reason=r"minimum 3 operating levels")
     reset()
 
 
@@ -379,7 +384,7 @@ try:
     v_txt = open(v_p, encoding="utf-8").read()
     open(v_p, "w", encoding="utf-8").write("\n".join(l for l in v_txt.splitlines() if not l.lower().startswith("oracle ngspice")) + "\n")
     r19 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A19 verify_cpp without `oracle ngspice:` line FAILs --release", r19.returncode, r19.stdout)
+    chk_rc1("A19 verify_cpp without `oracle ngspice:` line FAILs --release", r19.returncode, r19.stdout, reason=r"missing `oracle ngspice:` line")
     reset()
 
     # 0.16.22 Attack 20: every 4B level block keeps its Null, abs Gain and >= 2 harmonic rows (deleting the H rows used to pass)
@@ -398,7 +403,7 @@ try:
     ad_un = os.path.join(ev_dir, "audit_diff_unlisted.txt")
     open(ad_un, "w", encoding="utf-8").write("LAYER 1A\nLAYER 1C\ndGain\n=> MODEL GAP audit-diff: solver PASS; full cards differ at H2 5.0 dB\n")
     r21 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
-    chk_rc1("A21 uncited on-disk audit_diff MODEL GAP FAILs --release", r21.returncode, r21.stdout)
+    chk_rc1("A21 uncited on-disk audit_diff MODEL GAP FAILs --release", r21.returncode, r21.stdout, reason=r"MODEL GAP on disk")
     if "MODEL GAP" not in r21.stdout:
         fails.append(f"A21: FAIL expected MODEL GAP message\n{r21.stdout[-400:]}")
     dec_p21 = os.path.join(P, "DECISIONS.md")

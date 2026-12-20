@@ -11,13 +11,22 @@
      those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp (checked by the gate).
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--timeout S]     rc 0 = FROZEN, 1 = FAIL"""
 import os, re, shlex, subprocess, sys, tempfile, shutil
-from gmk.core import GMK, KIT, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
+from gmk.core import GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
 from gmk.gate import (_validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp)
 from gmk.replay import compare, ALLOWED
 
 TOL = 0.5
 SKIP_LINE = re.compile(r'CPU\s|newton=|ns/spl|ns/stereo|\bs/s\b|alias@|gear_dk\.h:|/tmp/|gmk_vcpp|gmk_4b_', re.I)
 NUM = re.compile(r'[-+]?\d+(?:\.\d+)?')
+NULL_FLOOR_DB = -120.0      # 0.16.31 G7: a null at/below this is the arithmetic floor (FMA/compiler noise): -190 and -209 dB are the same verdict
+NULL_VAL = re.compile(r'(\bnull\s+)([-+]?\d+(?:\.\d+)?)(\s*dB)')
+
+
+def _floor_null(l):
+    def f(m):
+        v = float(m.group(2))
+        return m.group(1) + (f'{NULL_FLOOR_DB:g}' if v <= NULL_FLOOR_DB else m.group(2)) + m.group(3)
+    return NULL_VAL.sub(f, l, count=1)
 
 
 def _cmd_of(body):
@@ -48,7 +57,7 @@ def _rows(body):
         if re.search(r'\bnull\s+[-+]?\d', l) and '| CPU' in l:
             l = l.split('| CPU', 1)[0].rstrip()
         if SKIP_LINE.search(l): continue
-        out.append(l)
+        out.append(_floor_null(l))
     return '\n'.join(out)
 
 
@@ -78,24 +87,26 @@ def _rerun_cpu(cmdline, root, timeout):
     except ValueError as e: return None, f'unparsable cpu cmd ({e})'
     rootr = os.path.realpath(root); work = tempfile.mkdtemp(prefix='gmk_freeze_cpu_')
     try:
-        out_bin = os.path.join(work, 'cpu_bin'); args = []; i = 0; srcs = 0
+        out_bin = os.path.join(work, 'cpu_bin'); incs = []; opt = '-O2'; src = None; srcs = 0; i = 0
         while i < len(av):
             a = av[i]
-            if a in ('-O2', '-O3', '-Os') or re.fullmatch(r'-std=c\+\+(?:17|20|2a)', a): args.append(a)
+            if a in ('-O2', '-O3', '-Os'): opt = a
+            elif re.fullmatch(r'-std=c\+\+(?:17|20|2a)', a): pass       # build_cpp always builds C++17
             elif a == '-o' and i + 1 < len(av): i += 1
             elif a.startswith('-I') and len(a) > 2:
                 p = os.path.realpath(os.path.join(root, a[2:]))
                 if not (p == rootr or p.startswith(rootr + os.sep)): return None, f'-I outside the Project: {a}'
-                args.append('-I' + p)
+                incs.append(p)
             elif a.endswith('.cpp'):
                 p = os.path.realpath(os.path.join(root, a))
                 if not (p.startswith(rootr + os.sep) and os.path.isfile(p)): return None, f'source outside the Project or missing: {a}'
-                args.append(p); srcs += 1
+                src = p; srcs += 1
             else: return None, f'flag not allowed in a re-run: {a}'
             i += 1
         if srcs != 1: return None, 'cpu `# cmd` needs exactly one .cpp'
-        rc = subprocess.run(['g++'] + args + ['-o', out_bin], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
-        if rc.returncode != 0: return None, 'g++ failed: ' + (rc.stderr or '')[-200:]
+        rc, log, _ = build_cpp(src, out_bin, include=incs, opt=opt)       # 0.16.31: g++/clang++, or Visual Studio on Windows
+        if rc is None or rc != 0: return None, 'C++ build failed: ' + (log or '')[-200:]
+        if not os.path.isfile(out_bin) and os.path.isfile(out_bin + '.exe'): out_bin += '.exe'
         r = subprocess.run([out_bin], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
         return r.stdout, None
     except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'

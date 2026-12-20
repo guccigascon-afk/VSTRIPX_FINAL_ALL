@@ -23,9 +23,12 @@ def run_gmk(cwd, *args):
     return subprocess.run([sys.executable, "-I", GMK, *args], cwd=cwd, capture_output=True, text=True, timeout=180)
 
 
-def chk_fail(name, rc, out):
+def chk_fail(name, rc, out, reason=None):
+    """reason= (regex that must be in the output): a FAIL for another cause does not count (0.16.32, G6: X2 stayed green on STALE alone)."""
     if rc == 0:
         fails.append(f"{name}: expected FAIL (rc!=0), got PASS (rc=0)\n{out[-300:]}")
+    elif reason and not re.search(reason, out):
+        fails.append(f"{name}: failed (rc={rc}) but not for /{reason}/\n{out[-300:]}")
 
 
 try:
@@ -146,8 +149,22 @@ try:
     with open(os.path.join(P, "sources", "manifest.tsv"), "a", encoding="utf-8") as f:
         f.write("s_ver\tfile\tsources/ds.txt\t2026-12-09\t%s\tp.1\tverified-claim test\n" % hashlib.sha256(ds).hexdigest())
     lp_ = os.path.join(P, "spice", "models.lib")
-    open(lp_, "w", encoding="utf-8").write(open(lp_, encoding="utf-8").read().replace("UNVERIFIED src=s_unv", "VERIFIED src=s_ver"))
-    r = rel(); chk_fail("X2: VERIFIED model with no curve-check evidence", r.returncode, r.stdout)
+    lib_new = open(lp_, encoding="utf-8").read().replace("UNVERIFIED src=s_unv", "VERIFIED src=s_ver")   # 0.16.32: read BEFORE open(..., "w") truncates (it wrote an EMPTY lib, so only STALE fired)
+    open(lp_, "w", encoding="utf-8").write(lib_new)
+    new_stamp = gm.dsp_stamp_line(P)       # models.lib is in the stamp: re-stamp so STALE cannot be the reason this FAILs
+    for fn in ("verify_cpp_t.txt", "audit4b_t.txt"):
+        fp_ = os.path.join(P, fn)
+        body_ = open(fp_, encoding="utf-8").read()          # read first: open(fp_, "w") truncates
+        open(fp_, "w", encoding="utf-8").write(re.sub(r"^# dsp sha256 .*", new_stamp, body_, flags=re.M))
+    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(new_stamp + "\nCPU 120.0 ns/spl PASS\n")
+    a_sha = gm.sha(a4b_p, 8)
+    d_ = open(dec_p, encoding="utf-8").read().replace(asha, a_sha); open(dec_p, "w", encoding="utf-8").write(d_)
+    r = rel(); chk_fail("X2: VERIFIED model with no curve-check evidence", r.returncode, r.stdout, reason=r"(?m)^verified\s+FAIL D_TEST: VERIFIED but no evidence/curve_D_TEST\.txt")
+    if "STALE" in r.stdout:
+        fails.append("X2: STALE fired too: the case must isolate the VERIFIED rule\n" + r.stdout[-300:])
+    n_fail_lines = len(re.findall(r"(?m)^(?!=>)\S+\s+FAIL\b", r.stdout)); m_cnt = re.search(r"=> FAIL \((\d+)\)", r.stdout)
+    if not m_cnt or int(m_cnt.group(1)) != n_fail_lines:   # the `verified` line must COUNT (stage S1 repeats the reason, so rc alone would stay 1 if commands.py stopped counting it)
+        fails.append(f"X2: {n_fail_lines} FAIL line(s) printed but the verdict counts {m_cnt.group(1) if m_cnt else None}: a printed FAIL that does not count\n" + r.stdout[-300:])
     reset()
 
 finally:
