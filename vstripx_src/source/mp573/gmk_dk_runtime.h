@@ -398,6 +398,12 @@ public:
     bool dcok = false;
     bool dcStale = false;                                                  // pots moved since the last dc()
     bool hasAvx2 = false;                                                  // cached in prepare()
+    bool rtMode = false;                                                   // RT audio thread mode: hard-caps worst-case Newton/homotopy iterations
+    double dcOutOffset() const noexcept { return dcOutOff; }
+    void setRtMode(bool on) noexcept {
+        rtMode = on;
+        for (auto& st : subStages) st.setRtMode(on);
+    }
 
     void prepare(const Config& cfg, double sampleRate, const double* potx) {
         if (c == &cfg && std::fabs(fs - sampleRate) < 1e-9 && dcok && tblShare == tblShareBound &&
@@ -406,17 +412,16 @@ public:
                 const double* px = potx ? potx : cfg.pot0.data();
                 bool potDiff = dcStale;
                 if (!potDiff) {
-                    const auto& pv = hasChain ? subStages[0].pot : pot;
-                    if (int(pv.size()) >= cfg.npotgroups) {
-                        for (int g = 0; g < cfg.npotgroups; ++g)
-                            if (std::fabs(pv[size_t(g)] - px[g]) > 1e-12) { potDiff = true; break; }
-                    } else if (hasChain) {
+                    if (hasChain) {
                         for (const auto& st : subStages)
                             if (st.c && st.c->npotgroups > 0) {
                                 for (int g = 0; g < st.c->npotgroups; ++g)
                                     if (g < int(st.pot.size()) && std::fabs(st.pot[size_t(g)] - px[g]) > 1e-12) { potDiff = true; break; }
                                 if (potDiff) break;
                             }
+                    } else if (int(pot.size()) >= cfg.npotgroups) {
+                        for (int g = 0; g < cfg.npotgroups; ++g)
+                            if (std::fabs(pot[size_t(g)] - px[g]) > 1e-12) { potDiff = true; break; }
                     }
                 }
                 if (potDiff) { setPots(px, true); recomputeDC(); }
@@ -576,6 +581,7 @@ public:
     bool recomputeDC() {
         if (hasChain) { bool ok = true; for (auto& st : subStages) { ok &= st.recomputeDC(); dcCalls += 1; } dcok = ok; dcStale = false; return ok; }
         dcok = dc();
+        if (c && c->dcOutSubtract != 0.0 && std::isfinite(ydc)) dcOutOff = ydc;
         if (tblOn) { tblRebindPot(); tblInit(); }
         dcStale = false;
         return dcok;
@@ -589,18 +595,25 @@ public:
             dcStale = true;
             return;
         }
-        for (int g = 0; g < c->npotgroups; ++g) pot[g] = potx[g];
+        double potPrev[kMaxSmwPots];
+        const int ngSave = std::min(c->npotgroups, kMaxSmwPots);
+        for (int g = 0; g < ngSave; ++g) potPrev[g] = pot[size_t(g)];
+        for (int g = 0; g < c->npotgroups; ++g) pot[size_t(g)] = potx[g];
         bool ok = false;
         if (nAnchors > 0) {
             int best = 0; double bestDist = 1e30;
             for (int a = 0; a < nAnchors; ++a) {
                 double dmax = 0.0;
-                for (int g = 0; g < c->npotgroups; ++g) dmax = std::max(dmax, std::fabs(pot[g] - anchors[a].potRef[g]));
+                for (int g = 0; g < c->npotgroups; ++g) dmax = std::max(dmax, std::fabs(pot[size_t(g)] - anchors[a].potRef[size_t(g)]));
                 if (dmax < bestDist) { bestDist = dmax; best = a; }
             }
             if (bestDist <= kSmwSpan || !allowRebuild) ok = smwUpdateFrom(anchors[best]);
         }
-        if (!ok && allowRebuild) {
+        if (!ok) {
+            if (!allowRebuild) {
+                for (int g = 0; g < ngSave; ++g) pot[size_t(g)] = potPrev[g];
+                return;
+            }
             rebuild(2 * fs);
             if (nAnchors == 0 && npe > 0 && npe <= kMaxSmwPots) {
                 makeSmwRef(anchors[0]);
@@ -688,7 +701,7 @@ public:
             long f = 0, it = 0, stepIt = 0;
             for (auto& st : subStages) {
                 const long it0 = st.iters;
-                x = st.process(x) - st.dcOutOff;
+                x = st.process(x) - st.dcOutOffset();
                 stepIt += (st.iters - it0);
                 f += st.fails;
                 it += st.iters;
@@ -750,9 +763,18 @@ public:
         const double y = Du * u + Ddc + dot(DU.data(), s.data(), ns) - dot(DN.data(), cur.data(), nv);
         gemv(SU.data(), ns, ns, s.data(), gtmp.data(), hasAvx2);
         gemv(SN.data(), ns, nv, cur.data(), gtmp2.data(), hasAvx2);
-        for (int i = 0; i < ns; ++i) s2[i] = Su[i] * u + Sdc[i] + gtmp[i] - gtmp2[i];
-        std::swap(s, s2);
-        return y;
+        bool sOk = std::isfinite(y) && std::fabs(y) < 1e6;
+        for (int i = 0; i < ns; ++i) {
+            const double sn = Su[i] * u + Sdc[i] + gtmp[i] - gtmp2[i];
+            s2[i] = sn;
+            sOk &= std::isfinite(sn) && std::fabs(sn) < 1e7;
+        }
+        if (sOk) {
+            std::swap(s, s2);
+            return y;
+        }
+        ++fails;
+        return 0.0;
     }
 
     // 0.16.23: paired stereo SIMD (SSE2 __m128d on x86_64, NEON float64x2_t on ARM64) — reads shared circuit matrices ONCE for both L & R.
@@ -891,12 +913,18 @@ private:
         pinOk = true;
         limit(vn.data(), v.data()); std::swap(v, vn);
         curOk = false;
-        if (!newton(pin.data(), 100, GMK_DK_NEWTON_TOL, false, kStepTol)) {
+        const int nPlain = rtMode ? 16 : 100;
+        const int nDamp  = rtMode ? 12 : 200;
+        if (!newton(pin.data(), nPlain, GMK_DK_NEWTON_TOL, false, kStepTol)) {
             v = vprev; luValid = false; --fails; --samples;
-            if (!newton(pin.data(), 200, GMK_DK_NEWTON_TOL, true) && !sourceStep()) {
-                bool fin = true; for (double x : v) fin &= std::isfinite(x);
-                if (!fin) v = vprev;
+            if (!newton(pin.data(), nDamp, GMK_DK_NEWTON_TOL, true) && !sourceStep()) {
+                v = vprev; curOk = false;
             }
+        }
+        {
+            bool vOk = true;
+            for (int q = 0; q < nv; ++q) vOk &= std::isfinite(v[size_t(q)]) && std::fabs(v[size_t(q)]) < 1e5;
+            if (!vOk) { v = vprev; luValid = false; curOk = false; }
         }
         double eE = 0.0, eT = 0.0;                                         // curvature x distance^2 = volts left after one Newton step from that guess
         for (int q = 0; q < nv; ++q) {
@@ -943,11 +971,11 @@ private:
     std::vector<int> coreIsLin;
     // ---- port table state (tblSetup / tblProcess) ----
     static constexpr int kMaxTblN1 = 36;
-    static constexpr int kPotSlices = 5;
+    static constexpr int kPotSlices = 9;
     struct PotSlice {
         std::vector<double> T, p0, i0, G, sdc;
     };
-    bool tblOn = false;
+    bool tblOn = false, tblGateFailed = false;
     int tblN = 0, tblK = 0, tblR = 0, tblN1 = 0, tblCur = 0, tblPotGrp = -1;
     double tblLastPot = -1.0;
     long tblClip = 0;
@@ -1122,20 +1150,35 @@ private:
                 if (k == 1) { for (int e = 0; e < 4; ++e) { const double* c1 = T + size_t(ix[0] + e) * size_t(r); for (int q = 0; q < r; ++q) tdc[q] += w[0][e] * c1[q]; } }
                 else if (k == 2) { for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double ww = w[0][d] * w[1][e]; const double* c1 = T + (size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(r); for (int q = 0; q < r; ++q) tdc[q] += ww * c1[q]; } }
                 else for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double w2 = w[0][d] * w[1][e]; for (int g = 0; g < 4; ++g) { const double ww = w2 * w[2][g]; const double* c1 = T + ((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(N) + size_t(ix[2] + g)) * size_t(r); for (int q = 0; q < r; ++q) tdc[q] += ww * c1[q]; } }
-                double dy = 0.0; for (int q = 0; q < r; ++q) dy += tblYR[size_t(q)] * tdc[q];
-                tblY[size_t(nss + 1)] -= dy;
+                if (tblPotGrp < 0 || std::fabs(ydc) < 1e-6) {
+                    double y0 = tblY[size_t(nss + 1)];
+                    for (int j = 0; j < nss; ++j) y0 += tblY[size_t(j)] * sdc[size_t(j)];
+                    for (int q = 0; q < r; ++q) y0 += tblYR[size_t(q)] * tdc[q];
+                    tblY[size_t(nss + 1)] += ydc - y0;
+                } else {
+                    double dy = 0.0; for (int q = 0; q < r; ++q) dy += tblYR[size_t(q)] * tdc[q];
+                    tblY[size_t(nss + 1)] -= dy;
+                }
                 for (int i = 0; i < nss; ++i) {
-                    double da = 0.0; for (int q = 0; q < r; ++q) da += tblAR[size_t(i) * size_t(r) + size_t(q)] * tdc[q];
-                    tblA[size_t(i) * size_t(n1) + size_t(nss + 1)] -= da;
+                    const double* __restrict ar = tblA.data() + size_t(i) * size_t(n1);
+                    double s0 = ar[size_t(nss + 1)];
+                    for (int j = 0; j < nss; ++j) s0 += ar[j] * sdc[size_t(j)];
+                    for (int q = 0; q < r; ++q) s0 += tblAR[size_t(i) * size_t(r) + size_t(q)] * tdc[q];
+                    tblA[size_t(i) * size_t(n1) + size_t(nss + 1)] += sdc[size_t(i)] - s0;
                 }
             }
         }
     }
 
     void tblSetup() {
-        tblOn = false; tblOwn.clear(); tblWork.clear(); tblPotSlices.clear(); tblSrc = nullptr; tblS.clear();
+        tblOn = false; tblGateFailed = false; tblOwn.clear(); tblWork.clear(); tblPotSlices.clear(); tblSrc = nullptr; tblS.clear();
         tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0;
         if (!c || hasChain || c->tables.empty() || nv <= 0 || !dcok) return;
+        {
+            const Model* sr = tblShare;
+            while (sr && sr->tblSrc) sr = sr->tblSrc;
+            if (sr && sr->c == c && sr->fs == fs && sr->tblGateFailed) { tblGateFailed = true; return; }
+        }
         const TableBasis* tb = nullptr;
         for (const auto& b : c->tables) if (std::fabs(b.fs - fs) <= 1e-4 * fs && int(b.p0.size()) == nv) { tb = &b; break; }
         if (!tb || tb->k < 1 || tb->k > 3 || tb->N < 8 || tb->r < 1 || tb->r > 8) return;
@@ -1175,7 +1218,7 @@ private:
             if (nlGrp >= 0) tblWork.assign(shareRoot->tblPotSlices[0].T.size(), 0.0);
         } else if (nlGrp >= 0) {
             size_t npts = 1; for (int i = 0; i < k; ++i) npts *= size_t(N);
-            const int nSlices = (npts > 16384) ? 3 : kPotSlices;
+            const int nSlices = (npts > 131072) ? 3 : kPotSlices;
             std::vector<double> potSave = pot;
             tblPotSlices.resize(size_t(nSlices));
             bool allOk = true;
@@ -1211,29 +1254,33 @@ private:
         if (nlGrp >= 0 && !tblSrc && tblPotSlices.size() >= 2) {
             const std::vector<double> potSave = pot, sSave = s, vSave = v, vpSave = vprev, vppSave = vpp;
             const long sampSave = samples, itSave = iters, failSave = fails, maxitSave = maxit, clipSave = tblClip;
-            const double pvMid = 0.5 / double(tblPotSlices.size() - 1);
-            pot[size_t(nlGrp)] = pvMid;
-            if (dc()) {
-                const int nTest = 256, nSkip = 64;
-                const double amp = 0.1, w0 = 2.0 * 3.14159265358979323846 * 1000.0 / fs;
-                double yRef[256], yTbl[256];
-                for (int n = 0; n < nTest; ++n) yRef[n] = processFullNewton(amp * std::sin(w0 * double(n)));
-                tblLastPot = -1.0;
-                tblRebindPot();
-                tblInit();
-                for (int n = 0; n < nTest; ++n) yTbl[n] = tblProcess(amp * std::sin(w0 * double(n)));
-                double mRef = 0.0, mTbl = 0.0;
-                for (int n = nSkip; n < nTest; ++n) { mRef += yRef[n]; mTbl += yTbl[n]; }
-                mRef /= double(nTest - nSkip); mTbl /= double(nTest - nSkip);
-                double pRef = 0.0, pErr = 0.0;
-                for (int n = nSkip; n < nTest; ++n) {
-                    const double r0 = yRef[n] - mRef, e0 = (yTbl[n] - mTbl) - r0;
-                    pRef += r0 * r0; pErr += e0 * e0;
+            const size_t nInt = tblPotSlices.size() - 1;
+            bool gateFail = false;
+            for (size_t mi = 0; mi < nInt && !gateFail; ++mi) {
+                pot[size_t(nlGrp)] = (double(mi) + 0.5) / double(nInt);
+                if (dc()) {
+                    const int nTest = 256, nSkip = 64;
+                    const double amp = 0.1, w0 = 2.0 * 3.14159265358979323846 * 1000.0 / fs;
+                    double yRef[256], yTbl[256];
+                    for (int n = 0; n < nTest; ++n) yRef[n] = processFullNewton(amp * std::sin(w0 * double(n)));
+                    tblLastPot = -1.0;
+                    tblRebindPot();
+                    tblInit();
+                    for (int n = 0; n < nTest; ++n) yTbl[n] = tblProcess(amp * std::sin(w0 * double(n)));
+                    double mRef = 0.0, mTbl = 0.0;
+                    for (int n = nSkip; n < nTest; ++n) { mRef += yRef[n]; mTbl += yTbl[n]; }
+                    mRef /= double(nTest - nSkip); mTbl /= double(nTest - nSkip);
+                    double pRef = 0.0, pErr = 0.0;
+                    for (int n = nSkip; n < nTest; ++n) {
+                        const double r0 = yRef[n] - mRef, e0 = (yTbl[n] - mTbl) - r0;
+                        pRef += r0 * r0; pErr += e0 * e0;
+                    }
+                    if (pRef > 1e-18 && pErr > 1e-4 * pRef) gateFail = true;
                 }
-                if (pRef > 1e-18 && pErr > 1e-4 * pRef) {
-                    tblOn = false; tblOwn.clear(); tblWork.clear(); tblPotSlices.clear();
-                    tblSrc = nullptr; tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0;
-                }
+            }
+            if (gateFail) {
+                tblOn = false; tblGateFailed = true; tblOwn.clear(); tblWork.clear(); tblPotSlices.clear();
+                tblSrc = nullptr; tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0;
             }
             pot = potSave;
             dcok = dc();
@@ -1789,8 +1836,10 @@ private:
                 if (vg2k <= 0.0 || (vg2k / mu + vg1k) <= 1e-30) { i[k + 1] = g * vg2k; if (Jo) Jo[(k + 1) * nv + k + 1] = g; }
                 else {
                     double u2 = vg2k / mu + vg1k, pu2 = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)) / kg2, du2 = ex * pu2 / u2;
-                    i[k + 1] = pu2 + g * vg2k;
-                    if (Jo) { Jo[(k + 1) * nv + k + 1] = du2 / mu + g; Jo[(k + 1) * nv + k + 2] = du2; }
+                    const double sg = vg2k < 0.5 ? std::tanh(vg2k * 100.0) : 1.0;
+                    const double dsg = vg2k < 0.5 ? 100.0 * (1.0 - sg * sg) : 0.0;
+                    i[k + 1] = pu2 * sg + g * vg2k;
+                    if (Jo) { Jo[(k + 1) * nv + k + 1] = du2 * sg / mu + pu2 * dsg + g; Jo[(k + 1) * nv + k + 2] = du2 * sg; }
                 }
                 if (isg > 0.0) { double vt = ng * VT, eg = expCutoff(vg1k / vt); i[k + 2] = isg * (eg - 1.0) + g * vg1k; if (Jo) Jo[(k + 2) * nv + k + 2] = isg * eg / vt + g; }
                 else { i[k + 2] = g * vg1k; if (Jo) Jo[(k + 2) * nv + k + 2] = g; }
@@ -1878,13 +1927,30 @@ private:
                 hit |= (vnew[k] != a) || (vnew[k + 1] != b); continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 4)) != 0) if (d.kind == 4) {
-                if (p[5] > 0.0 && !(p[7] > 0.0)) { double vt = p[6] * VT, b = vnew[k + 1]; vnew[k + 1] = pnjlim(b, vold[k + 1], vt, vcrit[k + 1]); hit |= vnew[k + 1] != b; }
+                if (p[5] > 0.0 && !(p[7] > 0.0)) {
+                    double vt = p[6] * VT, b = vnew[k + 1];
+                    vnew[k + 1] = pnjlim(b, vold[k + 1], vt, vcrit[k + 1]);
+                    hit |= vnew[k + 1] != b;
+                } else if (p[7] > 0.0) {
+                    const double b = vnew[k + 1], bo = vold[k + 1];
+                    if (b > 0.0 && b - bo > 1.0) { vnew[k + 1] = bo + 1.0; hit = true; }
+                    else if (bo > 0.0 && bo - b > 5.0) { vnew[k + 1] = bo - 5.0; hit = true; }
+                }
                 continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (d.kind == 6) { double vt = p[1] * VT, a = vnew[k]; vnew[k] = pnjlim(a, vold[k], vt, vcrit[k]); hit |= vnew[k] != a; continue; }
             if constexpr ((GMK_DEV_MASK & (1u << 7)) != 0) if (d.kind == 7) continue;
             if constexpr ((GMK_DEV_MASK & (1u << 8)) != 0) if (d.kind == 8) { double vt = p[2] * VT, b = vnew[k + 1]; vnew[k + 1] = pnjlim(b, vold[k + 1], vt, vcrit[k + 1]); hit |= vnew[k + 1] != b; continue; }
-            if constexpr ((GMK_DEV_MASK & (1u << 9)) != 0) if (d.kind == 9) { if (vold[k] > 1e-5 && vnew[k] < 1e-5) { vnew[k] = 0.5 * vold[k]; hit = true; } if (vold[k + 1] > 1e-5 && vnew[k + 1] < 1e-5) { vnew[k + 1] = 0.5 * vold[k + 1]; hit = true; } if (p[6] > 0.0) { double vt = p[7] * VT, c_ = vnew[k + 2]; vnew[k + 2] = pnjlim(c_, vold[k + 2], vt, vcrit[k + 2]); hit |= vnew[k + 2] != c_; } continue; }
+            if constexpr ((GMK_DEV_MASK & (1u << 9)) != 0) if (d.kind == 9) {
+                if (vold[k] > 1e-9 && vnew[k] <= 0.0) { vnew[k] = 0.1 * vold[k]; hit = true; }
+                if (vold[k + 1] > 1e-9 && vnew[k + 1] <= 0.0) { vnew[k + 1] = 0.1 * vold[k + 1]; hit = true; }
+                if (p[6] > 0.0) {
+                    double vt = p[7] * VT, c_ = vnew[k + 2];
+                    vnew[k + 2] = pnjlim(c_, vold[k + 2], vt, vcrit[k + 2]);
+                    hit |= vnew[k + 2] != c_;
+                }
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 5)) != 0) if (d.kind == 5) {
                 double vc = p[2] / p[0], vw = 2.0 * p[3] / p[0];
                 if ((vold[k] - vc) * (vnew[k] - vc) < 0.0 && std::fabs(vnew[k] - vold[k]) > 5.0 * vw) { vnew[k] = vc; hit = true; }
@@ -2306,7 +2372,10 @@ private:
     // 0.16.17 last rescue (plain and damped Newton both failed): walk the port sources from the previous sample, whose solution vprev is
     // exact, to this one in 4, then 32 steps. Runs only on such a sample (TS500: a full-level 15 kHz sine switched on from silence).
     bool sourceStep() noexcept {
+        const int maxN = rtMode ? 4 : 32;
+        const int stepIt = rtMode ? 8 : 60;
         for (int n : {4, 32}) {
+            if (n > maxN) break;
             v = vprev; luValid = false;
             eval(v.data(), cur.data(), nullptr);
             for (int q = 0; q < nv; ++q) vsave[q] = v[q] + dot(&Km[q * nv], cur.data(), nv);
@@ -2315,7 +2384,7 @@ private:
                 const double a = double(k) / n;
                 for (int q = 0; q < nv; ++q) vpp[q] = vsave[q] + a * (pin[q] - vsave[q]);
                 const long f0 = fails, s0 = samples;
-                ok = newton(vpp.data(), 60, GMK_DK_NEWTON_TOL);
+                ok = newton(vpp.data(), stepIt, GMK_DK_NEWTON_TOL);
                 if (!ok) { fails = f0; samples = s0; v = vprev; luValid = false; ok = false; }
                 else samples = s0;
             }
@@ -2417,7 +2486,8 @@ private:
             bool clamped = limit(vn.data(), v.data());
             if (damped) {
                 double rn = resid(p, vn.data()), lam = 1.0;
-                while (lam > 1e-4 && !(rn < rmax)) {
+                const double lamMin = rtMode ? 0.125 : 1e-4;
+                while (lam > lamMin && !(rn < rmax)) {
                     lam *= 0.5;
                     for (int q = 0; q < n; ++q) vn[q] = v[q] + lam * dv[q];
                     limit(vn.data(), v.data());
@@ -2540,7 +2610,7 @@ public:
         long f = 0, it = 0, stepIt = 0;
         for (auto& st : stages) {
             const long it0 = st.iters;
-            x = st.process(x) - (st.c ? st.c->dcOutSubtract : 0.0);
+            x = st.process(x) - st.dcOutOffset();
             stepIt += (st.iters - it0);
             f += st.fails;
             it += st.iters;

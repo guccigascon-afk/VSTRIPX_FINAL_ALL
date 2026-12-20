@@ -17,12 +17,14 @@ template<class FrameModel> struct Runtime {
     FrameModel model;vdl::Smooth1 drive,out,mix;vdl::Fade bypass;int pos=0;bool first=true,scWas=false;
     void prepare(double sr) noexcept {
         if(!std::isfinite(sr)||sr<8000||sr>384000)sr=48000;
-        for(auto& p:paths)p.reset();model.prepare(2*sr);pos=0;first=true;
+        for(auto& p:paths)p.reset();
+        model.prepare(2*sr);pos=0;first=true;
         drive.setTime(vdl::kDriveSmoothMs,sr);out.setTime(vdl::kDriveSmoothMs,sr);mix.setTime(vdl::kDriveSmoothMs,sr);
         bypass.setTime(vdl::kBypassFadeMs,sr);
     }
     void reset() noexcept {
-        for(auto& p:paths)p.reset();model.reset();pos=0;first=true;
+        for(auto& p:paths)p.reset();
+        model.reset();pos=0;first=true;
     }
     static float input(float x) noexcept {return std::isfinite(x)&&std::abs(x)<=vdl::kInputLimit?x:0;}
     void process(float* const* io,int nch,int n,const Targets& t,const float* const* sc=nullptr,int scChannels=0) noexcept {
@@ -49,7 +51,8 @@ template<class FrameModel> struct Runtime {
                 }
             }
             for(int k=0;k<2;++k)model.processFrame(up[k],scChannels?side[k]:up[k],wet[k],nch);
-            for(int c=0;c<nch;++c){const float w=paths[c].down.process(wet[0][c],wet[1][c])*og;
+            for(int c=0;c<nch;++c){float w=paths[c].down.process(wet[0][c],wet[1][c])*og;
+                w=std::isfinite(w)?std::clamp(w,-16.f,16.f):0.f;
                 const float mixed=dry[c]+mx*(w-dry[c]);io[c][i]=bp>=1?dry[c]:mixed+bp*(dry[c]-mixed);}
             pos=(pos+1)&4095;
         }

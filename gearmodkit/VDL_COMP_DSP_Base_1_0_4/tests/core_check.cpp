@@ -1,3 +1,4 @@
+#include <chrono>
 #define VDL_RT_GUARD_ONLY
 #include "rt_guard.h"
 #include "DspCore.h"
@@ -58,6 +59,33 @@ int main(int argc,char** argv){
             if(j>=1100)for(int i=0;i<64;++i){float want=.2f*std::sin(.037f*(j*64+i-latency));if(l[i]!=want)++failures;}
         }
         armed=false;
+#ifdef GMK_DK_BRIDGE
+        if(sr==44100.){
+            // DAW stress gate: 1.0 FS hot input + max Drive + mixed pot extremes (0.0 & 1.0) + worst config
+            e.reset();
+            for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
+            p[0]=vdl_comp::kMax[0]; // max Drive / Input Trim
+            for(int k=3;k<vdl_comp::kParamCount;++k){
+                if(std::strcmp(vdl_comp::kId[k],"config")==0) p[k]=vdl_comp::kMax[k];
+                else p[k]=(k%2==0)?0.f:1.f;
+            }
+            const int Nstress=4410; // 100 ms stereo @ 44.1k
+            for(int i=0;i<Nstress;++i){l[i]=std::sin(2.f*3.14159265f*1000.f*i/44100.f);r[i]=std::cos(2.f*3.14159265f*1000.f*i/44100.f);}
+            armed=true;
+            auto t0=std::chrono::steady_clock::now();
+            e.process(ch,2,Nstress,p,false);
+            double dt=std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count();
+            armed=false;
+            double cpuPct=dt/(double(Nstress)/44100.0)*100.0;
+            float maxPk=0.f;
+            for(int c=0;c<2;++c)for(int i=0;i<Nstress;++i){
+                if(!std::isfinite(ch[c][i])||std::fabs(ch[c][i])>16.01f)++failures;
+                maxPk=std::max(maxPk,std::fabs(ch[c][i]));
+            }
+            std::printf("daw_stress_44k: cpu=%.1f%% peak=%.2f (limit <=16.0, cpu<100%%)\n",cpuPct,double(maxPk));
+            if(cpuPct>=100.0){++failures;std::printf("FAIL daw_stress_44k CPU overload: %.1f%% >= 100%%\n",cpuPct);}
+        }
+#endif
         std::printf("rate=%.0f latency=%d accumulated_failures=%d\n",sr,latency,failures);
     }
     std::printf("alloc=%lu free=%lu failures=%d\n",allocations,frees,failures);

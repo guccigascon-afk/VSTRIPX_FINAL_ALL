@@ -590,9 +590,13 @@ def bridge_controls(src_dir, ns_, net=None, board=None, names=''):
     defs = [float(x) for x in pot0[0].split(',') if x.strip()] if pot0 else []
     nm = dict(kv.split('=', 1) for kv in names.split(',') if '=' in kv)
     if set(nm) - set(groups): sys.exit(f'FAIL dk bridge --names: no pot {", ".join(sorted(set(nm) - set(groups)))} (pots: {", ".join(groups) or "-"})')
-    ctl = [('drive', 'Drive dB', -24, 24, 0, 0.1, 1.0), ('output', 'Output dB', -48, 24, 0, 0.1, 1.0), ('mix', 'Mix', 0, 1, 1, 0.001, 1.0)]
+    has_drv_pot = any('DRIVE' in g.upper() or 'GAIN' in g.upper() for g in groups)
+    has_out_pot = any('OUT' in g.upper() or 'LEVEL' in g.upper() for g in groups)
+    drv_lbl, drv_hi = ('Input Trim dB', 12) if has_drv_pot else ('Drive dB', 24)
+    out_lbl, out_hi = ('Output Trim dB', 12) if has_out_pot else ('Output dB', 24)
+    ctl = [('drive', drv_lbl, -24, drv_hi, 0, 0.1, 1.0), ('output', out_lbl, -48, out_hi, 0, 0.1, 1.0), ('mix', 'Mix', 0, 1, 1, 0.001, 1.0)]
     ctl += [('pot_' + re.sub(r'\W', '_', g), nm.get(g, g), 0, 1, defs[i] if i < len(defs) else 0.5, 0.001, _pot_skew(net, board, g) if net else 1.0) for i, g in enumerate(groups)]
-    if len(cfgs) > 1: ctl.append(('config', 'Switch ' + '/'.join(cfgs), 0, len(cfgs) - 1, 0, 1, 1.0))
+    if len(cfgs) > 1: ctl.append(('config', 'Mode', 0, len(cfgs) - 1, 0, 1, 1.0))
     arr = lambda k: ','.join(f'{float(c[k]):.6g}' + ('f' if float(c[k]) != int(float(c[k])) else '') for c in ctl)
     cstr = lambda k: ','.join('"' + c[k].replace('\\', '').replace('"', '') + '"' for c in ctl)
     base_h = open(os.path.join(src_dir, 'Params.h'), encoding='utf8').read()
@@ -607,6 +611,10 @@ inline constexpr const char* kId[]={{{cstr(0)}}};
 inline constexpr const char* kName[]={{{cstr(1)}}};
 inline constexpr float kMin[]={{{arr(2)}}},kMax[]={{{arr(3)}}},kDefault[]={{{arr(4)}}},kStep[]={{{arr(5)}}};
 inline constexpr float kSkew[]={{{arr(6)}}};   // host knob travel (pot taper A/C in the netlist); the parameter value is the track position, as in --set
+inline constexpr int kConfigCount={len(cfgs)};
+inline constexpr const char* kConfigNames[]={{{','.join('"' + c.replace('"', '') + '"' for c in cfgs)}}};
+static_assert(std::size(kSkew)==kParamCount,"kSkew size mismatch");
+static_assert(std::size(kConfigNames)==kConfigCount,"kConfigNames size mismatch");
 
 """ + tail
     sets = ''.join(f't.model.pot[{i}]=p[{3 + i}];' for i in range(len(groups)))
@@ -706,10 +714,12 @@ struct CompModel {{
     static constexpr double kGrRefHz = 1000.0;
     double rate = 96000.0, inEnv = 0.0, outEnv = 0.0, envCoeff = 0.0, lastGrDb = 0.0, restGainDb = 0.0;
     bool restGainOk = false;
+    std::array<double, {ns_}::nConfigs> restGainCache_{{}};
+    std::array<bool, {ns_}::nConfigs> restGainCacheOk_{{}};
     ModelTargets t;
     std::array<std::array<gmkdk::Model, {ns_}::nConfigs>, 2> dk_;
     std::array<double, size_t(kMaxPots)> pots_{{}}, potTarget_{{}};
-    int cfg_ = 0, prevCfg_ = 0, tick_ = 0, grTick_ = 0;
+    int cfg_ = 0, prevCfg_ = 0, wantCfg_ = 0, tick_ = 0, grTick_ = 0;
     double fade_ = 1.0, fadeStep_ = 0.0, potCoeff_ = 0.0;
     bool potsMoving_ = false, primed_ = false;
     struct Stage {{
@@ -732,8 +742,8 @@ struct CompModel {{
         inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0;
         envCoeff = 1.0 - std::exp(-1.0 / (0.010 * std::max(rate, 1.0)));
         fadeStep_ = 1.0 / (0.025 * std::max(rate, 1.0));
-        potCoeff_ = 1.0 - std::exp(-32.0 / (0.010 * std::max(rate, 1.0)));
-        cfg_ = prevCfg_ = 0; fade_ = 1.0; tick_ = 0; potsMoving_ = false; primed_ = false;
+        potCoeff_ = 1.0 - std::exp(-8.0 / (0.010 * std::max(rate, 1.0)));
+        cfg_ = prevCfg_ = wantCfg_ = 0; fade_ = 1.0; tick_ = 0; potsMoving_ = false; primed_ = false;
         const auto& c0 = *{ns_}::configs[0];
         for (int g = 0; g < {ns_}::nPotGroups; ++g) pots_[size_t(g)] = size_t(g) < c0.pot0.size() ? c0.pot0[size_t(g)] : 0.5;
         potTarget_ = pots_;
@@ -742,17 +752,26 @@ struct CompModel {{
             for (int k = 0; k < {ns_}::nConfigs; ++k) {{
                 ch[size_t(k)].tblShare = c ? &dk_[0][size_t(k)] : nullptr;      // 0.16.30: right channel reads the left channel's port table (built once)
                 ch[size_t(k)].prepare(*{ns_}::configs[k], rate * sub, {ns_}::nPotGroups ? pots_.data() : nullptr);
-                ch[size_t(k)].prepareGainAt();
+                ch[size_t(k)].setRtMode(true);
+                if (c == 0) {{
+                    ch[size_t(k)].prepareGainAt();
+                    const double g = ch[size_t(k)].gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
+                    restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
+                    restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
+                }}
             }}
         }}
         for (auto& s : st_) s.reset();
-        updateRestGain();
+        restGainOk = restGainCacheOk_[0]; restGainDb = restGainCache_[0];
     }}
     void reset() noexcept {{
         inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0; fade_ = 1.0; prevCfg_ = cfg_; primed_ = false; phase = 0;
-        for (auto& ch : dk_) settle(ch[size_t(cfg_)]);
+        for (auto& ch : dk_) settle(ch[size_t(cfg_)], true);
         for (auto& s : st_) s.reset();
+        dk_[0][size_t(cfg_)].prepareGainAt();
         updateRestGain();
+        restGainCacheOk_[size_t(cfg_)] = restGainOk;
+        restGainCache_[size_t(cfg_)] = restGainDb;
     }}
     // Direct (unsmoothed) pot position; from the host use ModelTargets::pot.
     void setPot(int group, double val01) noexcept {{
@@ -767,24 +786,24 @@ struct CompModel {{
         t.attackMs = safe(in.attackMs, 0.1f, 200, 10);
         t.releaseMs = safe(in.releaseMs, 5, 3000, 100);
         t.kneeDb = safe(in.kneeDb, 0, 24, 6);
-        const int want = std::clamp(in.config, 0, {ns_}::nConfigs - 1);
-        if (want != cfg_ && fade_ >= 1.0) {{
-            prevCfg_ = cfg_; cfg_ = want;
+        wantCfg_ = std::clamp(in.config, 0, {ns_}::nConfigs - 1);
+        if (wantCfg_ != cfg_ && fade_ >= 1.0) {{
+            prevCfg_ = cfg_; cfg_ = wantCfg_;
             for (auto& ch : dk_) {{
                 if ({ns_}::nPotGroups) ch[size_t(cfg_)].setPots(pots_.data(), false);
-                settle(ch[size_t(cfg_)], !primed_);
+                ch[size_t(cfg_)].resetStatesToDC();
             }}
             fade_ = primed_ ? 0.0 : 1.0;
-            updateRestGain();
+            restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
         }}
         if (in.usePots) {{
             for (int g = 0; g < {ns_}::nPotGroups; ++g) {{
                 const double v = safe(in.pot[size_t(g)], 0.0f, 1.0f, 0.5f);
                 if (std::abs(v - potTarget_[size_t(g)]) > 1e-6) {{ potTarget_[size_t(g)] = v; potsMoving_ = true; }}
             }}
-            if (!primed_ && potsMoving_) {{      // first block after prepare/reset: jump, no sweep from the defaults
+            if (!primed_ && potsMoving_) {{      // first block after prepare/reset: jump, no sweep from the defaults (RT-safe: no dc() solve)
                 pots_ = potTarget_; potsMoving_ = false; applyPots();
-                for (auto& ch : dk_) settle(ch[size_t(cfg_)], true);
+                for (auto& ch : dk_) ch[size_t(cfg_)].resetStatesToDC();
                 updateRestGain();
             }}
         }}
@@ -798,7 +817,7 @@ struct CompModel {{
             return;
         }}
         primed_ = true;
-        if (potsMoving_ && ++tick_ >= 32) smoothPots();
+        if (potsMoving_ && ++tick_ >= 8) smoothPots();
         const bool fading = fade_ < 1.0;
         float u[2][4] = {{}}, v[2][4] = {{}};
         for (int c = 0; c < n; ++c) {{
@@ -841,11 +860,23 @@ struct CompModel {{
                 y = s.down1.process(a, b);
             }}
             y = s.delayN(y, (kLatencyOs - latencyOf(sub)) / (once ? 2 : 1));
-            output[c] = once ? 2.0f * y : y;                       // centre tap of the decimator = 0.5
+            const float yOut = once ? 2.0f * y : y;                 // centre tap of the decimator = 0.5
+            output[c] = yOut;
             inSq += double(input[c]) * input[c];
-            outSq += double(y) * y;
+            outSq += double(yOut) * yOut;
         }}
-        if (fading) fade_ = std::min(1.0, fade_ + fadeStep_);
+        if (fading) {{
+            fade_ = std::min(1.0, fade_ + fadeStep_);
+            if (fade_ >= 1.0 && wantCfg_ != cfg_) {{
+                prevCfg_ = cfg_; cfg_ = wantCfg_;
+                for (auto& ch : dk_) {{
+                    if ({ns_}::nPotGroups) ch[size_t(cfg_)].setPots(pots_.data(), false);
+                    ch[size_t(cfg_)].resetStatesToDC();
+                }}
+                fade_ = 0.0;
+                restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
+            }}
+        }}
         for (int c = n; c < channels; ++c) output[c] = input[c];
         inEnv += envCoeff * (inSq / std::max(n, 1) - inEnv);
         outEnv += envCoeff * (outSq / std::max(n, 1) - outEnv);

@@ -1,17 +1,35 @@
 #include "PluginProcessor.h"
 static juce::AudioProcessorValueTreeState::ParameterLayout layout(){
  juce::AudioProcessorValueTreeState::ParameterLayout p;
- for(int i=0;i<vdl_comp::kParamCount;++i)p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{vdl_comp::kId[i],1},vdl_comp::kName[i],juce::NormalisableRange<float>(vdl_comp::kMin[i],vdl_comp::kMax[i],vdl_comp::kStep[i],vdl_comp::kSkew[i]),vdl_comp::kDefault[i]));
+ for(int i=0;i<vdl_comp::kParamCount;++i){
+#ifdef GMK_DK_BRIDGE
+  if(vdl_comp::sameId(vdl_comp::kId[i],"config") && vdl_comp::kConfigCount>1){
+   juce::StringArray choices;
+   for(int k=0;k<vdl_comp::kConfigCount;++k)choices.add(vdl_comp::kConfigNames[k]);
+   p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{vdl_comp::kId[i],1},vdl_comp::kName[i],choices,int(vdl_comp::kDefault[i])));
+   continue;
+  }
+#endif
+  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{vdl_comp::kId[i],1},vdl_comp::kName[i],juce::NormalisableRange<float>(vdl_comp::kMin[i],vdl_comp::kMax[i],vdl_comp::kStep[i],vdl_comp::kSkew[i]),vdl_comp::kDefault[i]));
+ }
  p.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"bypass",1},"Bypass",false));return p;
 }
+#ifdef GMK_DK_BRIDGE
+CompProcessor::CompProcessor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),state(*this,nullptr,"STATE",layout()){
+#else
 CompProcessor::CompProcessor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true).withInput("Sidechain",juce::AudioChannelSet::stereo(),false)),state(*this,nullptr,"STATE",layout()){
+#endif
  for(int i=0;i<vdl_comp::kParamCount;++i)param[i]=state.getRawParameterValue(vdl_comp::kId[i]);
  bypass=state.getRawParameterValue("bypass");
 }
 bool CompProcessor::isBusesLayoutSupported(const BusesLayout& l) const{
  const auto m=l.getMainInputChannelSet();if(m!=l.getMainOutputChannelSet()||(m!=juce::AudioChannelSet::mono()&&m!=juce::AudioChannelSet::stereo()))return false;
+#ifdef GMK_DK_BRIDGE
+ return l.inputBuses.size()==1&&l.outputBuses.size()==1;
+#else
  if(l.inputBuses.size()!=2||l.outputBuses.size()!=1)return false;
  const auto s=l.getChannelSet(true,1);return s.isDisabled()||s==juce::AudioChannelSet::mono()||s==juce::AudioChannelSet::stereo();
+#endif
 }
 // RT_BEGIN
 void CompProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&){
@@ -19,9 +37,13 @@ void CompProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&){
  float values[vdl_comp::kParamCount];
  for(int i=0;i<vdl_comp::kParamCount;++i)values[i]=param[i]->load(std::memory_order_relaxed);
  const bool bypassOn=bypass->load(std::memory_order_relaxed)>.5f;
+#ifdef GMK_DK_BRIDGE
+ engine.process(b.getArrayOfWritePointers(),getMainBusNumInputChannels(),b.getNumSamples(),values,bypassOn,nullptr,0);
+#else
  const int count=getChannelCountOfBus(true,1);
  const float* const* sc=count?b.getArrayOfReadPointers()+getChannelIndexInProcessBlockBuffer(true,1,0):nullptr;
  engine.process(b.getArrayOfWritePointers(),getMainBusNumInputChannels(),b.getNumSamples(),values,bypassOn,sc,count);
+#endif
 }
 // RT_END
 void CompProcessor::getStateInformation(juce::MemoryBlock& dest){auto x=state.copyState().createXml();copyXmlToBinary(*x,dest);}
