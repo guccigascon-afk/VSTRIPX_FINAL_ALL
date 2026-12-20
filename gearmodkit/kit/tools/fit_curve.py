@@ -7,15 +7,16 @@ usage:
   python3 -I fit_curve.py bjt    <data.csv> --name Q_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
   python3 -I fit_curve.py jfet   <data.csv> --name J_NAME --src SRC_ID [--pol N|P] [--verify-spice]
   python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--verify-spice]
-  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode --out <FILE|-> [--pol N|P] [--t 27]
+  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
 
 CSV columns (header/comments ignored):
   diode / zener: v_v, i_a               (zener includes negative V/I points for breakdown)
   bjt          : vbe_v, vce_v, ic_a, ib_a  (3 cols vbe,vce,ic also accepted if ib_a omitted)
   jfet         : vgs_v, vds_v, id_a
   triode       : vg_v, va_v, ia_a
+  pentode      : vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma
 """
-import math, os, shutil, subprocess, sys, tempfile
+import math, os, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I drops the script dir: `import dk` / `gmk.core` must still resolve
 import numpy as np
 from scipy.optimize import least_squares
@@ -23,19 +24,75 @@ from scipy.optimize import least_squares
 VT_27 = 1.38064852e-23 / 1.6021766208e-19 * 300.15
 
 
-def _read_csv(path, min_cols, max_cols=None):
+_CSV_SCHEMAS = {
+    'diode': 'v_v, i_a',
+    'zener': 'v_v, i_a',
+    'bjt': 'vbe_v, vce_v, ic_a[, ib_a]',
+    'jfet': 'vgs_v, vds_v, id_a',
+    'triode': 'vg_v, va_v, ia_a',
+    'pentode': 'vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma (filters quantity==Ia, converts mA->A)',
+}
+
+
+def _read_csv(path, min_cols, max_cols=None, kind=None):
     rows = []
-    for l in open(path, encoding='utf8'):
-        l = l.strip()
-        if not l or l.startswith('#') or l[0].isalpha():
+    header = None
+    bad_rows = 0
+    with open(path, encoding='utf8') as fh:
+        raw_lines = fh.readlines()
+    for l in raw_lines:
+        s = l.strip()
+        if not s or s.startswith('#'):
             continue
-        parts = [x.strip() for x in l.split(',')]
+        parts = [x.strip() for x in s.split(',')]
+        if header is None and parts and parts[0] and parts[0][0].isalpha():
+            header = [p.lower() for p in parts]
+            if ('point' in header or 'curve' in header) and 'quantity' not in header:
+                if not (kind == 'triode' and 'vg1_v' in header and 'va_v' in header and 'ia_ma' in header):
+                    schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
+                    sys.exit(f'FAIL {path}: incompatible named CSV columns {header} for --kind {kind or "csv"} (expected: {schema})')
+            continue
+        if header and 'quantity' in header and 'current_ma' in header and 'va_v' in header:
+            row_map = dict(zip(header, parts))
+            qty = row_map.get('quantity', '').strip().lower()
+            if qty != 'ia':
+                continue
+            vg_key = 'vg1_v' if 'vg1_v' in row_map else ('vg_v' if 'vg_v' in row_map else None)
+            if not vg_key:
+                continue
+            try:
+                if kind == 'pentode':
+                    vg2 = float(row_map['vg2_v'])
+                    vg3 = float(row_map.get('vg3_v', '0') or 0.0)
+                    rows.append([float(row_map[vg_key]), vg2, vg3, float(row_map['va_v']), float(row_map['current_ma']) * 1e-3])
+                else:
+                    rows.append([float(row_map[vg_key]), float(row_map['va_v']), float(row_map['current_ma']) * 1e-3])
+            except (KeyError, ValueError):
+                bad_rows += 1
+                continue
+            continue
+        if header and kind == 'triode' and 'point' in header and 'vg1_v' in header and 'va_v' in header and 'ia_ma' in header:
+            row_map = dict(zip(header, parts))
+            try:
+                rows.append([float(row_map['vg1_v']), float(row_map['va_v']), float(row_map['ia_ma']) * 1e-3])
+            except (KeyError, ValueError):
+                bad_rows += 1
+            continue
         if len(parts) < min_cols:
+            bad_rows += 1
             continue
-        c = [float(x) for x in parts[:(max_cols or min_cols)]]
+        try:
+            c = [float(x) for x in parts[:(max_cols or min_cols)]]
+        except ValueError:
+            bad_rows += 1
+            continue
         rows.append(c)
+    if bad_rows > 0:
+        schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
+        sys.exit(f'FAIL {path}: {bad_rows} malformed/non-numeric row(s) found (expected schema for {kind or "csv"}: {schema})')
     if not rows:
-        sys.exit(f'FAIL {path}: no numeric rows found')
+        schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
+        sys.exit(f'FAIL {path}: no usable numeric rows found (expected schema for {kind or "csv"}: {schema})')
     nc = min(len(r) for r in rows)
     return np.array([r[:nc] for r in rows], dtype=float)
 
@@ -230,7 +287,108 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
     td = tempfile.mkdtemp(prefix='gmk_curve_')
     try:
         rows_out = []
-        for idx, row in enumerate(data):
+        if kind == 'pentode':
+            # Support both .MODEL <NAME> PENTODE (...) (4-pin Koren B-source matching gmk/spice.py)
+            # and .SUBCKT <NAME> (4-pin P G2 G1 K or 5-pin P G2 G1 G3 K).
+            sub_m = re.search(r'(?im)^\s*\.subckt\s+' + re.escape(model_name) + r'\s+([^\r\n]+)', model_card)
+            is_subckt = sub_m is not None
+            n_pins = 0
+            if is_subckt:
+                toks = [t for t in sub_m.group(1).split() if '=' not in t and not t.lower().startswith('params:')]
+                n_pins = len(toks)
+                if n_pins not in (4, 5):
+                    print(f'FAIL curve-check: unsupported pentode .subckt pin count {n_pins} for {model_name} (expected 4 or 5)')
+                    return False
+                inst_line = f'X1 p g2 g1 g3 0 {model_name}' if n_pins == 5 else f'X1 p g2 g1 0 {model_name}'
+                body_lines = [model_card, inst_line]
+            else:
+                import dk as _dk
+                lib_p = os.path.join(td, 'p.lib')
+                open(lib_p, 'w').write(model_card + '\n')
+                cards = _dk.parse_models(lib_p)
+                pp = dict(_dk.PENTODE_DEF); pp.update(cards[model_name.upper()][1])
+                b_expr = (
+                    f'(V(p,0) > 0 && V(g2,0) > 1e-6) ? '
+                    f'(1/{pp["KG1"]:g})*pwr(max((V(g2,0)/{pp["KP"]:g})*ln(1+exp(min({pp["KP"]:g}*(1/{pp["MU"]:g}+V(g1,0)/V(g2,0)),50))),0),{pp["EX"]:g})*atan(V(p,0)/{pp["KVB"]:g}) : 0'
+                )
+                body_lines = [f'B1 p 0 I={{{b_expr}}}']
+                n_pins = 4
+            skipped_vg3 = 0
+            eval_rows = []
+            for row in data:
+                if len(row) >= 5:
+                    vg1, vg2, vg3, va, iam = row[0], row[1], row[2], row[3], row[4]
+                elif len(row) == 4:
+                    vg1, vg2, vg3, va, iam = row[0], row[1], 0.0, row[2], row[3]
+                else:
+                    print(f'FAIL curve-check: pentode CSV row has {len(row)} columns (expected 5: vg1_v, vg2_v, vg3_v, va_v, ia_a)')
+                    return False
+                if n_pins == 4 and abs(vg3) > 1e-6:
+                    skipped_vg3 += 1
+                    continue
+                eval_rows.append((vg1, vg2, vg3, va, iam))
+            if not eval_rows:
+                print('FAIL curve-check: no usable pentode rows after filtering Vg3!=0')
+                return False
+            if skipped_vg3:
+                print(f'# note: 4-pin pentode model; skipped {skipped_vg3} rows with Vg3 != 0')
+            vg3_src = ['VG3 g3 0 0'] if n_pins == 5 else []
+            ctrl_lines = []
+            for vg1, vg2, vg3, va, iam in eval_rows:
+                ctrl_lines.append(f'alter vg1 = {vg1:g}')
+                ctrl_lines.append(f'alter vg2 = {vg2:g}')
+                if n_pins == 5:
+                    ctrl_lines.append(f'alter vg3 = {vg3:g}')
+                ctrl_lines.append(f'alter vp = {va:g}')
+                ctrl_lines.append('op')
+                ctrl_lines.append('print -i(vp)')
+            deck = '\n'.join([
+                '* verify pentode (batched)',
+                f'.option tnom={temp_c:g}',
+                f'.temp {temp_c:g}',
+                'VG1 g1 0 0',
+                'VG2 g2 0 100',
+                *vg3_src,
+                'VP p 0 100',
+                *body_lines,
+                '.control',
+                'set wr_vecnames',
+                *ctrl_lines,
+                '.endc',
+                '.end',
+                '',
+            ])
+            cir = os.path.join(td, 'pentode_batch.cir')
+            open(cir, 'w').write(deck)
+            ng = shutil.which('ngspice_con') or shutil.which('ngspice')
+            _to = float(os.environ.get('GMK_TIMEOUT', '60') or '60')
+            try:
+                r = subprocess.run([ng, '-b', cir], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=td, timeout=_to)
+            except subprocess.TimeoutExpired:
+                print(f'FAIL timeout after {_to:g}s (ngspice)', file=sys.stderr)
+                sys.exit(3)
+            if r.returncode > 1 or (r.returncode != 0 and 'error' in (r.stderr or '').lower()):
+                print(f'FAIL curve-check: ngspice exited with rc={r.returncode}: {(r.stderr or r.stdout).strip()[:200]}', file=sys.stderr)
+                return False
+            vals = []
+            for l in r.stdout.splitlines():
+                ll = l.lower()
+                if '=' in l and ('i(vp)' in ll or 'vp' in ll):
+                    try:
+                        vals.append(float(l.split('=')[-1].strip()))
+                    except ValueError:
+                        continue
+            for idx, (vg1, vg2, vg3, va, iam) in enumerate(eval_rows):
+                pt_lbl = f'Vg1={vg1:g},Vg2={vg2:g},Va={va:g}' if n_pins == 4 else f'Vg1={vg1:g},Vg2={vg2:g},Vg3={vg3:g},Va={va:g}'
+                val = vals[idx] if idx < len(vals) else float('nan')
+                if math.isnan(val):
+                    rows_out.append((pt_lbl, iam, float('nan'), float('nan'), float('nan'), None))
+                else:
+                    abs_e = val - iam
+                    rel_e = abs(abs_e) / max(abs(iam), 1e-12) * 100.0
+                    rows_out.append((pt_lbl, iam, val, abs_e, rel_e, None))
+        else:
+          for idx, row in enumerate(data):
             cir = os.path.join(td, f'p{idx}.cir')
             if kind in ('diode', 'zener'):
                 vv, im = row[0], row[1]
@@ -275,6 +433,9 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             except subprocess.TimeoutExpired:
                 print(f'FAIL timeout after {_to:g}s (ngspice)', file=sys.stderr)
                 sys.exit(3)
+            if r.returncode > 1 or (r.returncode != 0 and 'error' in (r.stderr or '').lower()):
+                print(f'FAIL curve-check: ngspice exited with rc={r.returncode}: {(r.stderr or r.stdout).strip()[:200]}', file=sys.stderr)
+                return False
             val, ib_val = None, None
             for l in r.stdout.splitlines():
                 ll = l.lower()
@@ -372,8 +533,8 @@ def main():
         kind_m, p_m = cards[mname.upper()]
         card_str, _ = _dk.matched_card(mname.upper(), kind_m, p_m)
         k_arg = opt['--kind']
-        d = _read_csv(csv_p, 2 if k_arg in ('diode', 'zener') else 3, 4 if k_arg == 'bjt' else None)
-        me = float(opt['--max-err']) if opt['--max-err'] is not None else None
+        d = _read_csv(csv_p, 2 if k_arg in ('diode', 'zener') else 3, 4 if k_arg == 'bjt' else None, kind=k_arg)
+        me = None if (opt['--max-err'] is not None and opt['--max-err'].lower() == 'none') else (float(opt['--max-err']) if opt['--max-err'] is not None else 50.0)
         verify_with_ngspice.last_stats = {}
         res = verify_with_ngspice(k_arg, card_str, mname.upper(), d, opt['--pol'], float(opt['--t']), me)
         stats = getattr(verify_with_ngspice, 'last_stats', {}) or {}

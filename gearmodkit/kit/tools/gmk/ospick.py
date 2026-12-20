@@ -165,7 +165,7 @@ def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_
     import numpy as np
     from concurrent.futures import ThreadPoolExecutor
     from scipy.signal import resample_poly
-    from gmk.dkcmd import dk_setup
+    from gmk.dk import dk_setup
     fs = 48000; n = int(fs * 1.5); w = slice(n - fs - 2400, n - 2400); amp = lambda lev: np.sqrt(2.0) * 0.7745966692414834 * 10.0 ** (lev / 20.0)
     hot = 20 * np.log10(2 * vin * 10.0 ** (input_gain_db / 20.0) / amp(0.0)); lv = sorted({round(x, 2) for x in (*levels, max(hot, max(levels)))}); cases = [(sn, l) for l in reversed(lv) for sn in sigs]
     refs_ = []

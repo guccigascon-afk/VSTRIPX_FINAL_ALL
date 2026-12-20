@@ -1,0 +1,79 @@
+"""gmk.gate.approvals — External approval, ACCEPT, and path helpers."""
+"""gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+import math, os, re
+from gmk.core import is_partitioned_header, last_block, sha
+
+
+def _pfloat(s):
+    try:
+        v = float(s)
+        return v if math.isfinite(v) else None
+    except (TypeError, ValueError):
+        return None
+
+def _has_valid_accept(path, decisions_text):
+    bn = os.path.basename(path)
+    fsha = sha(path, 8)
+    scope = last_block(decisions_text) if '## Block' in decisions_text else decisions_text
+    scope_clean = re.sub(r'```.*?```', '', scope, flags=re.S)
+    m_acc = re.search(
+        r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn)
+        + r'\s+sha256=([0-9a-f]{8,64})\s*[:\u2014-]\s*\S.{14,}$',
+        scope_clean, re.M | re.I,
+    )
+    return bool(m_acc and m_acc.group(1)[:8].lower() == fsha.lower())
+
+def _inside(root, path):
+    r = os.path.realpath(root); p = os.path.realpath(path)
+    return p == r or p.startswith(r + os.sep)
+
+def _load_approvals(root, path_arg=None):
+    """Load external APPROVALS.tsv -> list of (target_norm, sha_hex_lower)."""
+    if not path_arg: return []     # 0.16.2: no implicit <root>/APPROVALS.tsv (the agent writes inside the Project); the human passes --approvals FILE
+    ap = path_arg
+    if not os.path.isfile(ap): return []
+    if _inside(root, ap): return []     # a file inside the Project tree is agent-writable: ignored (check reports it)
+    rows = []
+    for raw in open(ap, encoding='utf8', errors='replace'):
+        l = raw.strip()
+        if not l or l.startswith('#'): continue
+        c = [x.strip() for x in l.split('\t')]
+        if len(c) < 2: continue
+        if c[0].lower() in ('file', 'path', 'evidence') and c[1].lower().startswith('sha'): continue
+        if re.fullmatch(r'[0-9a-fA-F]{8,64}', c[1]):
+            rows.append((c[0].replace('\\', '/'), c[1].lower()))
+    return rows
+
+def _norm_rel_path(p):
+    if not p:
+        return None
+    p = p.replace('\\', '/').strip()
+    if not p or os.path.isabs(p) or p.startswith('/') or re.match(r'^[A-Za-z]:', p):
+        return None
+    n = os.path.normpath(p).replace('\\', '/')
+    if n in ('', '.', '..') or n.startswith('../') or n.startswith('/'):
+        return None
+    return n
+
+def _is_externally_approved(root, target_tok, approvals):
+    if not approvals or not target_tok: return False
+    norm = _norm_rel_path(target_tok)
+    if norm is None: return False
+    bn = os.path.basename(norm)
+    fp = os.path.join(root, norm)
+    if not os.path.isfile(fp):
+        # try basename in root
+        fp2 = os.path.join(root, bn)
+        if os.path.isfile(fp2): fp = fp2
+        else: return False
+    actual64 = sha(fp, 64).lower()
+    for a_path, a_sha in approvals:
+        a_norm = _norm_rel_path(a_path)
+        if a_norm is not None and a_norm == norm:
+            if actual64.startswith(a_sha):
+                return True
+    return False
+
+def _is_partitioned_dsp(root, cfg):
+    return any(is_partitioned_header(os.path.join(root, d_.split('@')[0])) for d_ in cfg.get('dsp', []))
+

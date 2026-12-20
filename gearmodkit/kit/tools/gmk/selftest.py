@@ -3,7 +3,7 @@ import cmath, hashlib, math, os, re, shutil, subprocess, sys
 from gmk.core import A0, GBW, GMIN, GMK, HERE, KIT, RW, VERSION, _tool, dsp_stamp_line, sha
 from gmk.spice import _harm_ok, fixtures, lib_tags
 from gmk.ac import elaborate, solve
-from gmk.dkcmd import dk_setup
+from gmk.dk import dk_setup
 from gmk.gate import release_verdict_bad
 from gmk.audit import ORACLE_OS
 

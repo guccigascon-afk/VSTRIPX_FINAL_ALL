@@ -1,5 +1,4 @@
 # netlist netlist/MP573_R2.net sha256 42b27d1c
-# dsp sha256 dsp/source/gmk_dk_runtime.h=8abe49e2 dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
-# Re-benchmarked on gmk_dk_runtime.h 8abe49e2 (g++ -O3 -DNDEBUG -std=c++17)
-rate 48000: 14.14% @ 48k (acc=-5.828e+01)
-rate 96000: 17.79% @ 96k (acc=-1.167e+02)
+# dsp sha256 dsp/source/gmk_dk_runtime.h=895b639d dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
+# Re-benchmarked on gmk_dk_runtime.h 895b639d (g++ -O3 -DNDEBUG -std=c++17)
+rate 48000: 5.965% @ 48k

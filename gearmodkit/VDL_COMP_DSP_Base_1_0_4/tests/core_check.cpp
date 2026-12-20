@@ -41,6 +41,20 @@ int main(int argc,char** argv){
 #endif
             }
         }
+        // Dirty-pot reset repeatability: changing pots after reset() must match a clean ref with identical targets
+        for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kMax[k];
+        for(int i=0;i<64;++i){l[i]=.25f*std::sin(.03f*i);r[i]=-.25f*l[i];}
+        e.process(ch,2,64,p,false);
+        e.reset();ref.reset();
+        for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kMin[k]+0.25f*(vdl_comp::kMax[k]-vdl_comp::kMin[k]);
+        for(int i=0;i<64;++i){l[i]=a[i]=.2f*std::sin(.03f*i);r[i]=b[i]=-.5f*l[i];}
+        e.process(ch,2,64,p,false);ref.process(rc,2,64,p,false);
+#ifdef GMK_DK_BRIDGE
+        {float pk=1.f;for(int i=0;i<64;++i)pk=std::max(pk,std::fabs(a[i]));
+        for(int i=0;i<64;++i)if(!(std::fabs(l[i]-a[i])<=1e-6f*pk)||!(std::fabs(r[i]-b[i])<=1e-6f*pk)){
+            ++failures;std::printf("dirty-pot reset repeat: sample %d differs by %.2e, limit %.2e (peak %.2f)\n",i,double(std::fabs(l[i]-a[i])),double(1e-6f*pk),double(pk));break;}}
+#endif
+        for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
         e.reset();
         std::fill(l,l+8193,0.f);std::fill(r,r+8193,0.f);e.process(ch,2,8193,p,false);
 #ifdef GMK_DK_BRIDGE

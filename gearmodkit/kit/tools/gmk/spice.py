@@ -384,7 +384,7 @@ def cmd_spice(a):
     ng = lambda x: ('0' if x in gnd else x) if x else None
     pin = [ng(x) for x in ((opt['--in'] or '').split(',') + [None])[:2]]
     rs = float(opt['--rs'] or 0); rs_txt = ''
-    if rs and pin[0]:                                   # 0.15.3: source impedance split over the legs, same as dk (dkcmd dk_setup RSRC)
+    if rs and pin[0]:                                   # 0.15.3: source impedance split over the legs, same as dk (gmk.dk dk_setup RSRC)
         legs = [x for x in pin[:2] if x and x != '0']
         rs_txt = ''.join(f'R_GMKSRC{q} gmk_src{q} {x} {rs / len(legs):g}\n' for q, x in enumerate(legs))
         pin = [f'gmk_src{q}' for q in range(len(legs))] + [None]

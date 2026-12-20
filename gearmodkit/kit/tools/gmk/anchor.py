@@ -7,7 +7,7 @@ from gmk.core import (
     HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, sha,
 )
 from gmk.ac import elaborate, reach, solve
-from gmk.dkcmd import dk_setup, dk_sweep, per_auto, thd_pct
+from gmk.dk import dk_setup, dk_sweep, per_auto, thd_pct
 from gmk.spice import fixtures, gr_measure
 
 METRICS = {'thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms', 'fr_db', 'tp_v', 'wav_null_db', 'wav_fr_db'}

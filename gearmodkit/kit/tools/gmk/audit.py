@@ -4,7 +4,7 @@ from gmk.core import ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, G
 from gmk.ear import cmd_ear, read_fr
 from gmk.spice import fixtures
 from gmk.ac import elaborate
-from gmk.dkcmd import dk_setup
+from gmk.dk import dk_setup
 import audit_netlist
 
 def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
@@ -205,7 +205,7 @@ def cmd_audit_diff(a):
 
 
 def cmd_curve_check(a):
-    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode [--out FILE|-] [--pol N|P] [--t 27] [--json]
+    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err PCT] [--out FILE|-] [--pol N|P] [--t 27] [--json]
     Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv."""
     args = list(a)
     if len(args) < 3:

@@ -10,7 +10,8 @@ sys.path.insert(0, os.path.dirname(G))
 sys.path.insert(0, os.path.dirname(os.path.abspath(G))); from gmk import gate as gm
 t = tempfile.mkdtemp()
 def mk(name, body): p = os.path.join(t, name); open(p, 'w', encoding='utf8', newline='\n').write(body); return p
-def s8(p): return gm.sha(p, 8)
+from gmk.core import sha as _sha
+def s8(p): return _sha(p, 8)
 bad = mk('audit4b_x.txt', '## level 0 dBu\n=> BỎ QUA\nH4 -71.9 / -83.3 SỬA\n=> SỬA\n')
 bsha = s8(bad)
 chk('A: => SỬA without ACCEPT is reported', len(gm.release_verdict_bad(bad, 'no accept here')) == 1)

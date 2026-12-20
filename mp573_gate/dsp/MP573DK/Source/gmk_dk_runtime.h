@@ -29,12 +29,26 @@
 
 // All system and SIMD headers MUST stay strictly outside namespace gmkdk.
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
+#if defined(_WIN32)
+#include <direct.h>
+#include <process.h>
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_AMD64))
 #include <intrin.h>
@@ -587,13 +601,21 @@ public:
         return dcok;
     }
 
-    // Pot change: uses SMW low-rank update (0 allocs, 0 full M x M LU) when an anchor covers potx.
-    // Pass allowRebuild=false on the audio thread to forbid full M x M LU fallback.
-    void setPots(const double* potx, bool allowRebuild = true) {
+    // Strictly RT-safe pot update: noexcept, 0 allocs, never falls back to full M x M LU rebuild().
+    void setPotsRt(const double* potx) noexcept {
         if (hasChain) {
-            for (auto& st : subStages) if (st.c && st.c->npotgroups > 0) st.setPots(potx, allowRebuild);
+            for (auto& st : subStages) if (st.c && st.c->npotgroups > 0) st.setPotsRt(potx);
             dcStale = true;
             return;
+        }
+        if (potx != pot.data()) {
+            bool anyChanged = false;
+            for (const auto& p : c->pots) {
+                if (p.group >= 0 && p.group < c->npotgroups && std::fabs(potx[p.group] - pot[size_t(p.group)]) > 1e-12) {
+                    anyChanged = true; break;
+                }
+            }
+            if (!anyChanged) return;
         }
         double potPrev[kMaxSmwPots];
         const int ngSave = std::min(c->npotgroups, kMaxSmwPots);
@@ -607,13 +629,39 @@ public:
                 for (int g = 0; g < c->npotgroups; ++g) dmax = std::max(dmax, std::fabs(pot[size_t(g)] - anchors[a].potRef[size_t(g)]));
                 if (dmax < bestDist) { bestDist = dmax; best = a; }
             }
-            if (bestDist <= kSmwSpan || !allowRebuild) ok = smwUpdateFrom(anchors[best]);
+            ok = smwUpdateFrom(anchors[best]);
         }
         if (!ok) {
-            if (!allowRebuild) {
-                for (int g = 0; g < ngSave; ++g) pot[size_t(g)] = potPrev[g];
-                return;
+            for (int g = 0; g < ngSave; ++g) pot[size_t(g)] = potPrev[g];
+            return;
+        }
+        buildLinear();
+        if (tblOn && tblBasis) tblRebindPot();
+        luValid = false;
+        dcStale = true;
+    }
+
+    // Pot change: uses SMW low-rank update (0 allocs, 0 full M x M LU) when an anchor covers potx.
+    // Pass allowRebuild=false on the audio thread to forbid full M x M LU fallback.
+    void setPots(const double* potx, bool allowRebuild = true) {
+        if (!allowRebuild) { setPotsRt(potx); return; }
+        if (hasChain) {
+            for (auto& st : subStages) if (st.c && st.c->npotgroups > 0) st.setPots(potx, allowRebuild);
+            dcStale = true;
+            return;
+        }
+        for (int g = 0; g < c->npotgroups; ++g) pot[size_t(g)] = potx[g];
+        bool ok = false;
+        if (nAnchors > 0) {
+            int best = 0; double bestDist = 1e30;
+            for (int a = 0; a < nAnchors; ++a) {
+                double dmax = 0.0;
+                for (int g = 0; g < c->npotgroups; ++g) dmax = std::max(dmax, std::fabs(pot[size_t(g)] - anchors[a].potRef[size_t(g)]));
+                if (dmax < bestDist) { bestDist = dmax; best = a; }
             }
+            if (bestDist <= kSmwSpan) ok = smwUpdateFrom(anchors[best]);
+        }
+        if (!ok) {
             rebuild(2 * fs);
             if (nAnchors == 0 && npe > 0 && npe <= kMaxSmwPots) {
                 makeSmwRef(anchors[0]);
@@ -978,12 +1026,30 @@ private:
     bool tblOn = false, tblGateFailed = false;
     int tblN = 0, tblK = 0, tblR = 0, tblN1 = 0, tblCur = 0, tblPotGrp = -1;
     double tblLastPot = -1.0;
+    const double* tblT0 = nullptr;
+    const double* tblT1 = nullptr;
+    double tblA_slice = 0.0, tblB_slice = 1.0;
     long tblClip = 0;
     const TableBasis* tblBasis = nullptr;
-    std::vector<double> tblOwn, tblWork;                                   // r values per grid node, k axes of N
+    struct TblCacheEntry {
+        uint64_t kLo = 0, kHi = 0;
+        std::vector<double> own;
+        std::vector<PotSlice> slices;
+        bool gateFailed = false;
+    };
+    std::vector<double> tblOwn;                                            // r values per grid node, k axes of N
     std::vector<PotSlice> tblPotSlices;                                    // optional kPotSlices tables when 1 pot group moves Km/Pdc
+    std::shared_ptr<const TblCacheEntry> tblMemEntry;                      // shared immutable cache entry (off-thread prepare() only)
     const Model* tblSrc = nullptr;
-    bool tblHas() const noexcept { return tblSrc != nullptr || !tblOwn.empty() || !tblPotSlices.empty(); }
+    const std::vector<double>& tblOwnRef() const noexcept {
+        if (tblMemEntry) return tblMemEntry->own;
+        return tblSrc ? tblSrc->tblOwnRef() : tblOwn;
+    }
+    const std::vector<PotSlice>& tblSlicesRef() const noexcept {
+        if (tblMemEntry) return tblMemEntry->slices;
+        return tblSrc ? tblSrc->tblSlicesRef() : tblPotSlices;
+    }
+    bool tblHas() const noexcept { return tblMemEntry != nullptr || tblSrc != nullptr || !tblOwn.empty() || !tblPotSlices.empty(); }
     std::vector<double> tblQ, tblA, tblAR, tblY, tblYR, tblS, tblS2;      // axis rows, state update, output row, fallback state
     std::vector<double> tblPtmp, tblZtmp, tblP0cur, tblI0cur, tblGcur;    // preallocated scratch for RT-safe tblBuildMats()
     double tblSbuf[2][kMaxTblN1] = {};                                     // inline stack state buffer (zero std::vector swap)
@@ -1102,8 +1168,8 @@ private:
     void tblRebindPot() noexcept {
         if (!tblBasis) return;
         if (tblPotGrp >= 0) {
-            const auto& slices = tblSrc ? tblSrc->tblPotSlices : tblPotSlices;
-            if (slices.empty()) return;
+            const auto& slices = tblSlicesRef();
+            if (slices.size() < 2) return;
             const double pv = std::min(std::max(pot[size_t(tblPotGrp)], 0.0), 1.0);
             if (std::fabs(pv - tblLastPot) > 1e-5) {
                 tblLastPot = pv;
@@ -1111,10 +1177,7 @@ private:
                 const size_t i0 = std::min(size_t(pos), slices.size() - 2);
                 const double a = pos - double(i0), b = 1.0 - a;
                 const auto& s0 = slices[i0]; const auto& s1 = slices[i0 + 1];
-                const size_t nT = s0.T.size();
-                double* __restrict dst = tblWork.data();
-                const double* __restrict p0 = s0.T.data(); const double* __restrict p1 = s1.T.data();
-                for (size_t i = 0; i < nT; ++i) dst[i] = b * p0[i] + a * p1[i];
+                tblT0 = s0.T.data(); tblT1 = s1.T.data(); tblA_slice = a; tblB_slice = b;
                 for (size_t i = 0; i < tblP0cur.size(); ++i) { tblP0cur[i] = b * s0.p0[i] + a * s1.p0[i]; tblI0cur[i] = b * s0.i0[i] + a * s1.i0[i]; }
                 for (size_t i = 0; i < tblGcur.size(); ++i) tblGcur[i] = b * s0.G[i] + a * s1.G[i];
                 for (size_t i = 0; i < sdc.size() && i < s0.sdc.size(); ++i) sdc[i] = b * s0.sdc[i] + a * s1.sdc[i];
@@ -1126,8 +1189,10 @@ private:
         // Absorb quiescent cubic-interpolation residual t(q_dc) into constant column (NS+1) of tblY and tblA
         // so u=0, x=sdc is an exact fixed point (zero startup transient / silence floor, zero hot-loop cost).
         const int N = tblN, k = tblK, r = tblR, n1 = tblN1, nss = ns;
-        const double* __restrict T = (tblPotGrp >= 0) ? tblWork.data() : (tblSrc ? tblSrc->tblOwn.data() : tblOwn.data());
-        if (T && N >= 4 && k >= 1 && k <= 3 && r >= 1 && r <= 8 && int(sdc.size()) == nss) {
+        const bool potBlend = (tblPotGrp >= 0);
+        const double* __restrict T = potBlend ? tblT0 : tblOwnRef().data();
+        const double* __restrict T1 = potBlend ? tblT1 : nullptr;
+        if (T && (!potBlend || T1) && N >= 4 && k >= 1 && k <= 3 && r >= 1 && r <= 8 && int(sdc.size()) == nss) {
             int ix[3] = {0, 0, 0}; double w[3][4] = {};
             const double* __restrict pQ = tblQ.data();
             bool okDc = true;
@@ -1147,9 +1212,19 @@ private:
             }
             if (okDc) {
                 double tdc[8] = {};
-                if (k == 1) { for (int e = 0; e < 4; ++e) { const double* c1 = T + size_t(ix[0] + e) * size_t(r); for (int q = 0; q < r; ++q) tdc[q] += w[0][e] * c1[q]; } }
-                else if (k == 2) { for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double ww = w[0][d] * w[1][e]; const double* c1 = T + (size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(r); for (int q = 0; q < r; ++q) tdc[q] += ww * c1[q]; } }
-                else for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double w2 = w[0][d] * w[1][e]; for (int g = 0; g < 4; ++g) { const double ww = w2 * w[2][g]; const double* c1 = T + ((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(N) + size_t(ix[2] + g)) * size_t(r); for (int q = 0; q < r; ++q) tdc[q] += ww * c1[q]; } }
+                auto accNode = [&](size_t off, double ww) noexcept {
+                    const double* c0 = T + off;
+                    if (potBlend) {
+                        const double* c1 = T1 + off;
+                        const double wa = ww * tblA_slice, wb = ww * tblB_slice;
+                        for (int q = 0; q < r; ++q) tdc[q] += wb * c0[q] + wa * c1[q];
+                    } else {
+                        for (int q = 0; q < r; ++q) tdc[q] += ww * c0[q];
+                    }
+                };
+                if (k == 1) { for (int e = 0; e < 4; ++e) accNode(size_t(ix[0] + e) * size_t(r), w[0][e]); }
+                else if (k == 2) { for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) accNode((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(r), w[0][d] * w[1][e]); }
+                else for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double w2 = w[0][d] * w[1][e]; for (int g = 0; g < 4; ++g) accNode(((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(N) + size_t(ix[2] + g)) * size_t(r), w2 * w[2][g]); }
                 if (tblPotGrp < 0 || std::fabs(ydc) < 1e-6) {
                     double y0 = tblY[size_t(nss + 1)];
                     for (int j = 0; j < nss; ++j) y0 += tblY[size_t(j)] * sdc[size_t(j)];
@@ -1170,9 +1245,324 @@ private:
         }
     }
 
+    // ---- deterministic binary disk cache for port tables (gmk_tbl_v1, off-thread prepare() only) ----
+    struct TblHash128 {
+        uint64_t h1 = 0xcbf29ce484222325ULL;
+        uint64_t h2 = 0x84222325cbf29ce4ULL;
+        void mixBytes(const void* data, size_t len) noexcept {
+            const uint8_t* p = static_cast<const uint8_t*>(data);
+            for (size_t i = 0; i < len; ++i) {
+                h1 ^= uint64_t(p[i]);
+                h1 *= 0x100000001b3ULL;
+                h2 ^= uint64_t(p[i]) + 0x9e3779b97f4a7c15ULL + (h2 << 6) + (h2 >> 2);
+                h2 *= 0x100000001b3ULL;
+            }
+        }
+        template <typename T>
+        void mixPod(const T& v_) noexcept { mixBytes(&v_, sizeof(T)); }
+        void mixDoubles(const std::vector<double>& v_) noexcept {
+            const uint64_t n_ = uint64_t(v_.size());
+            mixPod(n_);
+            if (!v_.empty()) mixBytes(v_.data(), v_.size() * sizeof(double));
+        }
+        void mixInts(const std::vector<int>& v_) noexcept {
+            const uint64_t n_ = uint64_t(v_.size());
+            mixPod(n_);
+            if (!v_.empty()) mixBytes(v_.data(), v_.size() * sizeof(int));
+        }
+        void mixTrips(const std::vector<Trip>& v_) noexcept {
+            const uint64_t n_ = uint64_t(v_.size());
+            mixPod(n_);
+            for (const auto& tr : v_) { mixPod(tr.r); mixPod(tr.c); mixPod(tr.v); }
+        }
+    };
+
+    static uint64_t tblFastHash64(const uint8_t* data, size_t len) noexcept {
+        uint64_t h = 0xcbf29ce484222325ULL ^ uint64_t(len);
+        size_t i = 0;
+        for (; i + 8 <= len; i += 8) {
+            uint64_t w = 0;
+            std::memcpy(&w, data + i, 8);
+            h ^= w;
+            h *= 0x100000001b3ULL;
+        }
+        for (; i < len; ++i) {
+            h ^= uint64_t(data[i]);
+            h *= 0x100000001b3ULL;
+        }
+        return h;
+    }
+
+    static std::shared_ptr<const TblCacheEntry> tblMemLookup(uint64_t kLo, uint64_t kHi) {
+        auto& mtx = tblMemMutex();
+        auto& mp = tblMemMap();
+        std::lock_guard<std::mutex> lk(mtx);
+        const uint64_t hk = kLo ^ (kHi * 0x9e3779b97f4a7c15ULL);
+        auto it = mp.find(hk);
+        if (it != mp.end() && it->second && it->second->kLo == kLo && it->second->kHi == kHi) return it->second;
+        return {};
+    }
+
+    static void tblMemStore(const std::shared_ptr<const TblCacheEntry>& e) {
+        if (!e) return;
+        auto& mtx = tblMemMutex();
+        auto& mp = tblMemMap();
+        std::lock_guard<std::mutex> lk(mtx);
+        const uint64_t hk = e->kLo ^ (e->kHi * 0x9e3779b97f4a7c15ULL);
+        mp[hk] = e;
+    }
+
+    static std::mutex& tblMemMutex() { static std::mutex m; return m; }
+    static std::unordered_map<uint64_t, std::shared_ptr<const TblCacheEntry>>& tblMemMap() {
+        static std::unordered_map<uint64_t, std::shared_ptr<const TblCacheEntry>> mp;
+        return mp;
+    }
+
+    static void tblMkdirOne(const std::string& dir) noexcept {
+        if (dir.empty()) return;
+#if defined(_WIN32)
+        (void)_mkdir(dir.c_str());
+#else
+        (void)mkdir(dir.c_str(), 0755);
+#endif
+    }
+
+    static std::string tblCachePath(uint64_t kLo, uint64_t kHi) {
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable: 4996)
+#endif
+        const char* en = std::getenv("GMK_TBL_CACHE");
+        if (en && (std::strcmp(en, "0") == 0 || std::strcmp(en, "off") == 0 || std::strcmp(en, "false") == 0)) return {};
+        std::string base;
+        if (const char* ov = std::getenv("GMK_TBL_CACHE_DIR"); ov && ov[0]) {
+            base = ov;
+        } else {
+#if defined(_WIN32)
+            const char* la = std::getenv("LOCALAPPDATA");
+            if (!la || !la[0]) la = std::getenv("TEMP");
+            if (!la || !la[0]) return {};
+            base = std::string(la) + "\\gmk_tbl_cache";
+#else
+            const char* xdg = std::getenv("XDG_CACHE_HOME");
+            if (xdg && xdg[0]) {
+                base = std::string(xdg) + "/gmk_tbl_cache";
+            } else if (const char* home = std::getenv("HOME"); home && home[0]) {
+                std::string pcache = std::string(home) + "/.cache";
+                tblMkdirOne(pcache);
+                base = pcache + "/gmk_tbl_cache";
+            } else {
+                base = "/tmp/gmk_tbl_cache";
+            }
+#endif
+        }
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+        tblMkdirOne(base);
+        char fn[64];
+        std::snprintf(fn, sizeof(fn), "tbl_%016llx_%016llx.gmk1",
+                      static_cast<unsigned long long>(kLo),
+                      static_cast<unsigned long long>(kHi));
+#if defined(_WIN32)
+        return base + "\\" + fn;
+#else
+        return base + "/" + fn;
+#endif
+    }
+
+    void tblComputeCacheKey(const TableBasis* tb, int nlGrp, int nSlices, uint64_t& kLo, uint64_t& kHi) const noexcept {
+        TblHash128 h;
+        const char tag[] = "gmk_tbl_v1";
+        h.mixBytes(tag, sizeof(tag) - 1);
+        const uint32_t dmask = uint32_t(GMK_DEV_MASK);
+        const double ntol = double(GMK_DK_NEWTON_TOL);
+        h.mixPod(dmask); h.mixPod(ntol); h.mixPod(c->gshift);
+        h.mixPod(fs); h.mixPod(tb->N); h.mixPod(tb->k); h.mixPod(tb->r);
+        h.mixPod(ns); h.mixPod(nv); h.mixPod(nlGrp); h.mixPod(nSlices);
+        h.mixPod(tb->fs);
+        h.mixDoubles(tb->p0); h.mixDoubles(tb->i0); h.mixDoubles(tb->B);
+        h.mixDoubles(tb->W);  h.mixDoubles(tb->G);  h.mixDoubles(tb->R);
+        h.mixDoubles(tb->RT); h.mixDoubles(tb->lo); h.mixDoubles(tb->hi);
+        const uint64_t ndev = uint64_t(c->dev.size());
+        h.mixPod(ndev);
+        for (const auto& d : c->dev) {
+            h.mixPod(d.kind); h.mixPod(d.k);
+            h.mixBytes(d.p, sizeof(d.p));
+            h.mixInts(d.wpos); h.mixDoubles(d.wratio);
+        }
+        if (nlGrp < 0) {
+            h.mixDoubles(Km);
+            h.mixDoubles(vdc);
+        } else {
+            h.mixPod(c->M); h.mixPod(c->npotgroups);
+            h.mixTrips(c->G0); h.mixTrips(c->U); h.mixTrips(c->Q);
+            h.mixTrips(c->Nv); h.mixTrips(c->Ni);
+            h.mixTrips(c->bu); h.mixTrips(c->bdc); h.mixTrips(c->d);
+            const uint64_t np = uint64_t(c->pots.size());
+            h.mixPod(np);
+            for (const auto& p_ : c->pots) {
+                h.mixPod(p_.a); h.mixPod(p_.b); h.mixPod(p_.tot); h.mixPod(p_.hi); h.mixPod(p_.group);
+            }
+            const uint64_t ncur = uint64_t(pot.size());
+            h.mixPod(ncur);
+            for (size_t g = 0; g < pot.size(); ++g) {
+                const double pv = (int(g) == nlGrp) ? 0.0 : pot[g];
+                h.mixPod(pv);
+            }
+        }
+        kLo = h.h1; kHi = h.h2;
+    }
+
+    struct TblCacheHeader {
+        uint32_t magic;
+        uint32_t version;
+        uint64_t keyLo;
+        uint64_t keyHi;
+        uint64_t payloadHash;
+        uint32_t flags;     // bit 0: isPotSlices, bit 1: gateFailed
+        uint32_t nSlices;
+    };
+
+    static bool tblCacheLoad(const std::string& path, uint64_t kLo, uint64_t kHi, int nlGrp, int nSlices,
+                             size_t expectedCellsR, std::vector<double>& ownOut, std::vector<PotSlice>& slicesOut,
+                             bool& gateFailedOut) {
+        if (path.empty()) return false;
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable: 4996)
+#endif
+        FILE* f = std::fopen(path.c_str(), "rb");
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+        if (!f) return false;
+        TblCacheHeader hdr{};
+        if (std::fread(&hdr, sizeof(hdr), 1, f) != 1) { std::fclose(f); return false; }
+        if (hdr.magic != 0x314C4254u || hdr.version != 2u || hdr.keyLo != kLo || hdr.keyHi != kHi) { std::fclose(f); return false; }
+        const bool isSlices = (hdr.flags & 1u) != 0u;
+        const bool gFail = (hdr.flags & 2u) != 0u;
+        if (isSlices != (nlGrp >= 0)) { std::fclose(f); return false; }
+        if (gFail) {
+            std::fclose(f);
+            gateFailedOut = true;
+            return true;
+        }
+        if (std::fseek(f, 0, SEEK_END) != 0) { std::fclose(f); return false; }
+        const long fsz = std::ftell(f);
+        if (fsz < long(sizeof(hdr))) { std::fclose(f); return false; }
+        const size_t payLen = size_t(fsz) - sizeof(hdr);
+        if (std::fseek(f, long(sizeof(hdr)), SEEK_SET) != 0) { std::fclose(f); return false; }
+        std::vector<uint8_t> buf(payLen);
+        if (payLen > 0 && std::fread(buf.data(), 1, payLen, f) != payLen) { std::fclose(f); return false; }
+        std::fclose(f);
+        const uint64_t ph = buf.empty() ? 0xcbf29ce484222325ULL : tblFastHash64(buf.data(), buf.size());
+        if (ph != hdr.payloadHash) return false;
+
+        size_t pos = 0;
+        auto readVec = [&](std::vector<double>& out) -> bool {
+            if (pos + sizeof(uint64_t) > buf.size()) return false;
+            uint64_t cnt = 0;
+            std::memcpy(&cnt, buf.data() + pos, sizeof(cnt));
+            pos += sizeof(cnt);
+            if (cnt > (1ULL << 28)) return false;
+            const size_t bytes = size_t(cnt) * sizeof(double);
+            if (pos + bytes > buf.size()) return false;
+            out.resize(size_t(cnt));
+            if (bytes > 0) std::memcpy(out.data(), buf.data() + pos, bytes);
+            pos += bytes;
+            return true;
+        };
+
+        gateFailedOut = false;
+        if (!isSlices) {
+            std::vector<double> tmp;
+            if (!readVec(tmp) || tmp.size() != expectedCellsR || pos != buf.size()) return false;
+            ownOut = std::move(tmp);
+            return true;
+        }
+        if (int(hdr.nSlices) != nSlices || nSlices < 2) return false;
+        std::vector<PotSlice> tmp(static_cast<size_t>(nSlices));
+        for (int m = 0; m < nSlices; ++m) {
+            if (!readVec(tmp[size_t(m)].T) || tmp[size_t(m)].T.size() != expectedCellsR) return false;
+            if (!readVec(tmp[size_t(m)].p0)) return false;
+            if (!readVec(tmp[size_t(m)].i0)) return false;
+            if (!readVec(tmp[size_t(m)].G)) return false;
+            if (!readVec(tmp[size_t(m)].sdc)) return false;
+        }
+        if (pos != buf.size()) return false;
+        slicesOut = std::move(tmp);
+        return true;
+    }
+
+    static void tblCacheSave(const std::string& path, uint64_t kLo, uint64_t kHi, int nlGrp,
+                             const std::vector<double>& ownIn, const std::vector<PotSlice>& slicesIn,
+                             bool gateFailedIn) {
+        if (path.empty()) return;
+        std::vector<uint8_t> buf;
+        auto writeVec = [&](const std::vector<double>& v_) {
+            const uint64_t cnt = uint64_t(v_.size());
+            const size_t o = buf.size();
+            const size_t bytes = v_.size() * sizeof(double);
+            buf.resize(o + sizeof(cnt) + bytes);
+            std::memcpy(buf.data() + o, &cnt, sizeof(cnt));
+            if (bytes > 0) std::memcpy(buf.data() + o + sizeof(cnt), v_.data(), bytes);
+        };
+        if (!gateFailedIn) {
+            if (nlGrp < 0) {
+                writeVec(ownIn);
+            } else {
+                for (const auto& sl : slicesIn) {
+                    writeVec(sl.T); writeVec(sl.p0); writeVec(sl.i0); writeVec(sl.G); writeVec(sl.sdc);
+                }
+            }
+        }
+        const uint64_t ph = buf.empty() ? 0xcbf29ce484222325ULL : tblFastHash64(buf.data(), buf.size());
+        TblCacheHeader hdr{};
+        hdr.magic = 0x314C4254u;
+        hdr.version = 2u;
+        hdr.keyLo = kLo;
+        hdr.keyHi = kHi;
+        hdr.payloadHash = ph;
+        hdr.flags = (nlGrp >= 0 ? 1u : 0u) | (gateFailedIn ? 2u : 0u);
+        hdr.nSlices = (nlGrp >= 0 && !gateFailedIn) ? uint32_t(slicesIn.size()) : 0u;
+
+        static std::atomic<uint64_t> sTmpSeq{0};
+        const uint64_t seq = sTmpSeq.fetch_add(1, std::memory_order_relaxed);
+#if defined(_WIN32)
+        const int pid = _getpid();
+#else
+        const int pid = int(getpid());
+#endif
+        char suf[48];
+        std::snprintf(suf, sizeof(suf), ".tmp.%d.%llu", pid, static_cast<unsigned long long>(seq));
+        const std::string tmpPath = path + suf;
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable: 4996)
+#endif
+        FILE* f = std::fopen(tmpPath.c_str(), "wb");
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+        if (!f) return;
+        bool ok = (std::fwrite(&hdr, sizeof(hdr), 1, f) == 1);
+        if (ok && !buf.empty()) ok = (std::fwrite(buf.data(), 1, buf.size(), f) == buf.size());
+        if (std::fclose(f) != 0) ok = false;
+        if (!ok) { std::remove(tmpPath.c_str()); return; }
+        if (std::rename(tmpPath.c_str(), path.c_str()) != 0) {
+#if defined(_WIN32)
+            std::remove(path.c_str());
+            if (std::rename(tmpPath.c_str(), path.c_str()) != 0) std::remove(tmpPath.c_str());
+#else
+            std::remove(tmpPath.c_str());
+#endif
+        }
+    }
+
     void tblSetup() {
-        tblOn = false; tblGateFailed = false; tblOwn.clear(); tblWork.clear(); tblPotSlices.clear(); tblSrc = nullptr; tblS.clear();
-        tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0;
+        tblOn = false; tblGateFailed = false; tblOwn.clear(); tblPotSlices.clear(); tblMemEntry.reset(); tblSrc = nullptr; tblS.clear();
+        tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0; tblT0 = nullptr; tblT1 = nullptr; tblA_slice = 0.0; tblB_slice = 1.0;
         if (!c || hasChain || c->tables.empty() || nv <= 0 || !dcok) return;
         {
             const Model* sr = tblShare;
@@ -1211,32 +1601,60 @@ private:
         }
         tblPotGrp = nlGrp;
 
+        size_t npts = 1; for (int i = 0; i < k; ++i) npts *= size_t(N);
+        const int nSlices = (nlGrp >= 0) ? ((npts > 131072) ? 3 : kPotSlices) : 0;
+        const size_t expectedCellsR = npts * size_t(r);
+        uint64_t cacheKeyLo = 0, cacheKeyHi = 0;
+        std::string cachePath;
+        bool tblFromCache = false;
+
         const Model* shareRoot = tblShare;
         while (shareRoot && shareRoot->tblSrc) shareRoot = shareRoot->tblSrc;
-        if (shareRoot && shareRoot->c == c && shareRoot->fs == fs && shareRoot->tblN == N && shareRoot->tblK == k && shareRoot->tblR == r && shareRoot->tblPotGrp == nlGrp && (nlGrp >= 0 ? !shareRoot->tblPotSlices.empty() : !shareRoot->tblOwn.empty())) {
+        if (shareRoot && shareRoot->c == c && shareRoot->fs == fs && shareRoot->tblN == N && shareRoot->tblK == k && shareRoot->tblR == r && shareRoot->tblPotGrp == nlGrp && (nlGrp >= 0 ? !shareRoot->tblSlicesRef().empty() : !shareRoot->tblOwnRef().empty())) {
             tblSrc = shareRoot;
-            if (nlGrp >= 0) tblWork.assign(shareRoot->tblPotSlices[0].T.size(), 0.0);
-        } else if (nlGrp >= 0) {
-            size_t npts = 1; for (int i = 0; i < k; ++i) npts *= size_t(N);
-            const int nSlices = (npts > 131072) ? 3 : kPotSlices;
-            std::vector<double> potSave = pot;
-            tblPotSlices.resize(size_t(nSlices));
-            bool allOk = true;
-            for (int m = 0; m < nSlices; ++m) {
-                pot = potSave;
-                pot[size_t(nlGrp)] = double(m) / double(nSlices - 1);
-                if (!dc()) { allOk = false; break; }
-                tblLocalGain(tblPotSlices[size_t(m)].p0, tblPotSlices[size_t(m)].i0, tblPotSlices[size_t(m)].G);
-                tblPotSlices[size_t(m)].sdc = sdc;
-                if (!tblSolveGrid(tb, tblPotSlices[size_t(m)].p0.data(), tblPotSlices[size_t(m)].i0.data(), tblPotSlices[size_t(m)].G.data(), tblPotSlices[size_t(m)].T)) {
-                    allOk = false; break;
+        } else {
+            tblComputeCacheKey(tb, nlGrp, nSlices, cacheKeyLo, cacheKeyHi);
+            cachePath = tblCachePath(cacheKeyLo, cacheKeyHi);
+            bool cachedGateFail = false;
+            std::shared_ptr<const TblCacheEntry> memHit = cachePath.empty() ? nullptr : tblMemLookup(cacheKeyLo, cacheKeyHi);
+            if (memHit) {
+                if (memHit->gateFailed) { tblGateFailed = true; return; }
+                tblMemEntry = std::move(memHit);
+                tblFromCache = true;
+            } else if (tblCacheLoad(cachePath, cacheKeyLo, cacheKeyHi, nlGrp, nSlices, expectedCellsR, tblOwn, tblPotSlices, cachedGateFail)) {
+                auto e = std::make_shared<TblCacheEntry>();
+                e->kLo = cacheKeyLo; e->kHi = cacheKeyHi; e->gateFailed = cachedGateFail;
+                if (!cachedGateFail) { e->own = std::move(tblOwn); e->slices = std::move(tblPotSlices); }
+                tblMemStore(e);
+                if (cachedGateFail) { tblGateFailed = true; return; }
+                tblMemEntry = std::move(e);
+                tblFromCache = true;
+            } else if (nlGrp >= 0) {
+                std::vector<double> potSave = pot;
+                tblPotSlices.resize(size_t(nSlices));
+                bool allOk = true;
+                for (int m = 0; m < nSlices; ++m) {
+                    pot = potSave;
+                    pot[size_t(nlGrp)] = double(m) / double(nSlices - 1);
+                    if (!dc()) { allOk = false; break; }
+                    tblLocalGain(tblPotSlices[size_t(m)].p0, tblPotSlices[size_t(m)].i0, tblPotSlices[size_t(m)].G);
+                    tblPotSlices[size_t(m)].sdc = sdc;
+                    if (!tblSolveGrid(tb, tblPotSlices[size_t(m)].p0.data(), tblPotSlices[size_t(m)].i0.data(), tblPotSlices[size_t(m)].G.data(), tblPotSlices[size_t(m)].T)) {
+                        allOk = false; break;
+                    }
+                }
+                pot = potSave; dcok = dc(); precomputeSmwAnchors();
+                if (!allOk || !dcok) { tblPotSlices.clear(); return; }
+            } else {
+                if (!tblSolveGrid(tb, tb->p0.data(), tb->i0.data(), tb->G.data(), tblOwn)) { tblOwn.clear(); return; }
+                if (!cachePath.empty()) {
+                    tblCacheSave(cachePath, cacheKeyLo, cacheKeyHi, nlGrp, tblOwn, tblPotSlices, false);
+                    auto e = std::make_shared<TblCacheEntry>();
+                    e->kLo = cacheKeyLo; e->kHi = cacheKeyHi; e->own = std::move(tblOwn);
+                    tblMemStore(e);
+                    tblMemEntry = std::move(e);
                 }
             }
-            pot = potSave; dcok = dc(); precomputeSmwAnchors();
-            if (!allOk || !dcok) { tblPotSlices.clear(); return; }
-            tblWork.assign(tblPotSlices[0].T.size(), 0.0);
-        } else {
-            if (!tblSolveGrid(tb, tb->p0.data(), tb->i0.data(), tb->G.data(), tblOwn)) { tblOwn.clear(); return; }
         }
 
         tblBasis = tb; tblN = N; tblK = k; tblR = r; tblN1 = n1; tblClip = 0;
@@ -1251,7 +1669,7 @@ private:
         // Mid-slice accuracy gate for nonlinear-pot stages: if linear slice interpolation
         // midway between two pot slices deviates > -40 dB from exact Newton, disable table
         // so this stage stays on exact Newton while fixed/linear-pot stages stay on tables.
-        if (nlGrp >= 0 && !tblSrc && tblPotSlices.size() >= 2) {
+        if (nlGrp >= 0 && !tblSrc && !tblFromCache && tblPotSlices.size() >= 2) {
             const std::vector<double> potSave = pot, sSave = s, vSave = v, vpSave = vprev, vppSave = vpp;
             const long sampSave = samples, itSave = iters, failSave = fails, maxitSave = maxit, clipSave = tblClip;
             const size_t nInt = tblPotSlices.size() - 1;
@@ -1279,8 +1697,20 @@ private:
                 }
             }
             if (gateFail) {
-                tblOn = false; tblGateFailed = true; tblOwn.clear(); tblWork.clear(); tblPotSlices.clear();
-                tblSrc = nullptr; tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0;
+                if (!cachePath.empty()) {
+                    tblCacheSave(cachePath, cacheKeyLo, cacheKeyHi, nlGrp, tblOwn, tblPotSlices, true);
+                    auto e = std::make_shared<TblCacheEntry>();
+                    e->kLo = cacheKeyLo; e->kHi = cacheKeyHi; e->gateFailed = true;
+                    tblMemStore(e);
+                }
+                tblOn = false; tblGateFailed = true; tblOwn.clear(); tblPotSlices.clear(); tblMemEntry.reset();
+                tblSrc = nullptr; tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0; tblT0 = nullptr; tblT1 = nullptr;
+            } else if (!cachePath.empty()) {
+                tblCacheSave(cachePath, cacheKeyLo, cacheKeyHi, nlGrp, tblOwn, tblPotSlices, false);
+                auto e = std::make_shared<TblCacheEntry>();
+                e->kLo = cacheKeyLo; e->kHi = cacheKeyHi; e->slices = std::move(tblPotSlices);
+                tblMemStore(e);
+                tblMemEntry = std::move(e);
             }
             pot = potSave;
             dcok = dc();
@@ -1326,6 +1756,47 @@ private:
         for (int q = 0; q < R; ++q) t[q] = acc[q];
     }
 
+    template <int R>
+    static inline void tblInterpR2(const double* __restrict T0, const double* __restrict T1, double a, double b, int N, int k, const int ix[3], const double w[3][4], double t[8]) noexcept {
+        double acc0[R] = {}, acc1[R] = {};
+        if (k == 1) {
+            for (int e = 0; e < 4; ++e) {
+                const double ww = w[0][e];
+                const size_t off = size_t(ix[0] + e) * size_t(R);
+                const double* __restrict c0 = T0 + off;
+                const double* __restrict c1 = T1 + off;
+                for (int q = 0; q < R; ++q) { acc0[q] += ww * c0[q]; acc1[q] += ww * c1[q]; }
+            }
+        } else if (k == 2) {
+            for (int d = 0; d < 4; ++d) {
+                const size_t r0 = size_t(ix[0] + d) * size_t(N);
+                for (int e = 0; e < 4; ++e) {
+                    const double ww = w[0][d] * w[1][e];
+                    const size_t off = (r0 + size_t(ix[1] + e)) * size_t(R);
+                    const double* __restrict c0 = T0 + off;
+                    const double* __restrict c1 = T1 + off;
+                    for (int q = 0; q < R; ++q) { acc0[q] += ww * c0[q]; acc1[q] += ww * c1[q]; }
+                }
+            }
+        } else {
+            for (int d = 0; d < 4; ++d) {
+                const size_t r0 = size_t(ix[0] + d) * size_t(N);
+                for (int e = 0; e < 4; ++e) {
+                    const double w2 = w[0][d] * w[1][e];
+                    const size_t r1 = (r0 + size_t(ix[1] + e)) * size_t(N);
+                    for (int g = 0; g < 4; ++g) {
+                        const double ww = w2 * w[2][g];
+                        const size_t off = (r1 + size_t(ix[2] + g)) * size_t(R);
+                        const double* __restrict c0 = T0 + off;
+                        const double* __restrict c1 = T1 + off;
+                        for (int q = 0; q < R; ++q) { acc0[q] += ww * c0[q]; acc1[q] += ww * c1[q]; }
+                    }
+                }
+            }
+        }
+        for (int q = 0; q < R; ++q) t[q] = b * acc0[q] + a * acc1[q];
+    }
+
     static inline double dotS(const double* __restrict a, const double* __restrict b, int n) noexcept {
         double s = 0.0;
         for (int i = 0; i < n; ++i) s += a[i] * b[i];
@@ -1350,6 +1821,7 @@ private:
                 for (int i = 0; i < nss; ++i) x2[i] = s[size_t(i)];
                 x2[nss + 1] = 1.0;
                 if (useBuf) tblCur ^= 1; else std::swap(tblS, tblS2);
+                ++samples;
                 return y;
             }
             const int z = std::min(std::max(int(q), 1), N - 3); const double d = q - z;
@@ -1361,17 +1833,37 @@ private:
             w[a][3] = (1.0 / 6.0) * dp1 * d * dm1;
         }
         double t[8] = {};
-        const double* __restrict T = (tblPotGrp >= 0) ? tblWork.data() : (tblSrc ? tblSrc->tblOwn.data() : tblOwn.data());
-        switch (r) {
-            case 1: tblInterpR<1>(T, N, k, ix, w, t); break;
-            case 2: tblInterpR<2>(T, N, k, ix, w, t); break;
-            case 3: tblInterpR<3>(T, N, k, ix, w, t); break;
-            case 4: tblInterpR<4>(T, N, k, ix, w, t); break;
-            default:
-                if (k == 1) { for (int e = 0; e < 4; ++e) { const double* c1 = T + size_t(ix[0] + e) * size_t(r); for (int q = 0; q < r; ++q) t[q] += w[0][e] * c1[q]; } }
-                else if (k == 2) { for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double ww = w[0][d] * w[1][e]; const double* c1 = T + (size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(r); for (int q = 0; q < r; ++q) t[q] += ww * c1[q]; } }
-                else for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double w2 = w[0][d] * w[1][e]; for (int g = 0; g < 4; ++g) { const double ww = w2 * w[2][g]; const double* c1 = T + ((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(N) + size_t(ix[2] + g)) * size_t(r); for (int q = 0; q < r; ++q) t[q] += ww * c1[q]; } }
-                break;
+        if (tblPotGrp >= 0) {
+            switch (r) {
+                case 1: tblInterpR2<1>(tblT0, tblT1, tblA_slice, tblB_slice, N, k, ix, w, t); break;
+                case 2: tblInterpR2<2>(tblT0, tblT1, tblA_slice, tblB_slice, N, k, ix, w, t); break;
+                case 3: tblInterpR2<3>(tblT0, tblT1, tblA_slice, tblB_slice, N, k, ix, w, t); break;
+                case 4: tblInterpR2<4>(tblT0, tblT1, tblA_slice, tblB_slice, N, k, ix, w, t); break;
+                default: {
+                    auto accN = [&](size_t off, double ww) noexcept {
+                        const double wa = ww * tblA_slice, wb = ww * tblB_slice;
+                        const double* c0 = tblT0 + off; const double* c1 = tblT1 + off;
+                        for (int q = 0; q < r; ++q) t[q] += wb * c0[q] + wa * c1[q];
+                    };
+                    if (k == 1) { for (int e = 0; e < 4; ++e) accN(size_t(ix[0] + e) * size_t(r), w[0][e]); }
+                    else if (k == 2) { for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) accN((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(r), w[0][d] * w[1][e]); }
+                    else for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double w2 = w[0][d] * w[1][e]; for (int g = 0; g < 4; ++g) accN(((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(N) + size_t(ix[2] + g)) * size_t(r), w2 * w[2][g]); }
+                    break;
+                }
+            }
+        } else {
+            const double* __restrict T = tblOwnRef().data();
+            switch (r) {
+                case 1: tblInterpR<1>(T, N, k, ix, w, t); break;
+                case 2: tblInterpR<2>(T, N, k, ix, w, t); break;
+                case 3: tblInterpR<3>(T, N, k, ix, w, t); break;
+                case 4: tblInterpR<4>(T, N, k, ix, w, t); break;
+                default:
+                    if (k == 1) { for (int e = 0; e < 4; ++e) { const double* c1 = T + size_t(ix[0] + e) * size_t(r); for (int q = 0; q < r; ++q) t[q] += w[0][e] * c1[q]; } }
+                    else if (k == 2) { for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double ww = w[0][d] * w[1][e]; const double* c1 = T + (size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(r); for (int q = 0; q < r; ++q) t[q] += ww * c1[q]; } }
+                    else for (int d = 0; d < 4; ++d) for (int e = 0; e < 4; ++e) { const double w2 = w[0][d] * w[1][e]; for (int g = 0; g < 4; ++g) { const double ww = w2 * w[2][g]; const double* c1 = T + ((size_t(ix[0] + d) * size_t(N) + size_t(ix[1] + e)) * size_t(N) + size_t(ix[2] + g)) * size_t(r); for (int q = 0; q < r; ++q) t[q] += ww * c1[q]; } }
+                    break;
+            }
         }
         const double y = dotS(tblY.data(), x, n1) + dotS(tblYR.data(), t, r);
         double* __restrict x2 = useBuf ? tblSbuf[tblCur ^ 1] : tblS2.data();
@@ -1403,9 +1895,8 @@ private:
             if (!(q2[0] >= 0.0 && q2[0] <= nm1) || !(q2[1] >= 0.0 && q2[1] <= nm1)) {
                 yL = tblProcess(uL); yR = R.tblProcess(uR); return;
             }
-            auto setW = [&](double q, int& ix, double w[4], long& clp) noexcept {
-                const double qc = std::min(std::max(q, 0.0), nm1); if (qc != q) ++clp;
-                const int z = std::min(std::max(int(qc), 1), N - 3); const double d = qc - z;
+            auto setW = [&](double q, int& ix, double w[4]) noexcept {
+                const int z = std::min(std::max(int(q), 1), N - 3); const double d = q - z;
                 ix = z - 1;
                 const double dm1 = d - 1.0, dm2 = d - 2.0, dp1 = d + 1.0;
                 w[0] = (-1.0 / 6.0) * d * dm1 * dm2;
@@ -1413,18 +1904,28 @@ private:
                 w[2] = -0.5 * dp1 * d * dm2;
                 w[3] = (1.0 / 6.0) * dp1 * d * dm1;
             };
-            setW(q2[0], ixL[a], wL[a], tblClip);
-            setW(q2[1], ixR[a], wR[a], R.tblClip);
+            setW(q2[0], ixL[a], wL[a]);
+            setW(q2[1], ixR[a], wR[a]);
         }
         double tL[8] = {}, tR[8] = {};
-        const double* __restrict TL = (tblPotGrp >= 0) ? tblWork.data() : (tblSrc ? tblSrc->tblOwn.data() : tblOwn.data());
-        const double* __restrict TR = (R.tblPotGrp >= 0) ? R.tblWork.data() : (R.tblSrc ? R.tblSrc->tblOwn.data() : R.tblOwn.data());
-        switch (r) {
-            case 1: tblInterpR<1>(TL, N, k, ixL, wL, tL); tblInterpR<1>(TR, N, k, ixR, wR, tR); break;
-            case 2: tblInterpR<2>(TL, N, k, ixL, wL, tL); tblInterpR<2>(TR, N, k, ixR, wR, tR); break;
-            case 3: tblInterpR<3>(TL, N, k, ixL, wL, tL); tblInterpR<3>(TR, N, k, ixR, wR, tR); break;
-            case 4: tblInterpR<4>(TL, N, k, ixL, wL, tL); tblInterpR<4>(TR, N, k, ixR, wR, tR); break;
-            default: yL = tblProcess(uL); yR = R.tblProcess(uR); return;
+        if (tblPotGrp >= 0) {
+            switch (r) {
+                case 1: tblInterpR2<1>(tblT0, tblT1, tblA_slice, tblB_slice, N, k, ixL, wL, tL); tblInterpR2<1>(R.tblT0, R.tblT1, R.tblA_slice, R.tblB_slice, N, k, ixR, wR, tR); break;
+                case 2: tblInterpR2<2>(tblT0, tblT1, tblA_slice, tblB_slice, N, k, ixL, wL, tL); tblInterpR2<2>(R.tblT0, R.tblT1, R.tblA_slice, R.tblB_slice, N, k, ixR, wR, tR); break;
+                case 3: tblInterpR2<3>(tblT0, tblT1, tblA_slice, tblB_slice, N, k, ixL, wL, tL); tblInterpR2<3>(R.tblT0, R.tblT1, R.tblA_slice, R.tblB_slice, N, k, ixR, wR, tR); break;
+                case 4: tblInterpR2<4>(tblT0, tblT1, tblA_slice, tblB_slice, N, k, ixL, wL, tL); tblInterpR2<4>(R.tblT0, R.tblT1, R.tblA_slice, R.tblB_slice, N, k, ixR, wR, tR); break;
+                default: yL = tblProcess(uL); yR = R.tblProcess(uR); return;
+            }
+        } else {
+            const double* __restrict TL = tblOwnRef().data();
+            const double* __restrict TR = R.tblOwnRef().data();
+            switch (r) {
+                case 1: tblInterpR<1>(TL, N, k, ixL, wL, tL); tblInterpR<1>(TR, N, k, ixR, wR, tR); break;
+                case 2: tblInterpR<2>(TL, N, k, ixL, wL, tL); tblInterpR<2>(TR, N, k, ixR, wR, tR); break;
+                case 3: tblInterpR<3>(TL, N, k, ixL, wL, tL); tblInterpR<3>(TR, N, k, ixR, wR, tR); break;
+                case 4: tblInterpR<4>(TL, N, k, ixL, wL, tL); tblInterpR<4>(TR, N, k, ixR, wR, tR); break;
+                default: yL = tblProcess(uL); yR = R.tblProcess(uR); return;
+            }
         }
         alignas(16) __m128d tv[8];
         for (int q = 0; q < r; ++q) tv[q] = _mm_set_pd(tR[q], tL[q]);
@@ -2601,6 +3102,9 @@ public:
         for (auto& st : stages) st.resetStatesToDC();
     }
     void resetToDC() noexcept { resetStatesToDC(); }
+    void setPotsRt(const double* potx) noexcept {
+        for (auto& st : stages) if (st.c && st.c->npotgroups > 0) st.setPotsRt(potx);
+    }
     void setPots(const double* potx, bool allowRebuild = true) {
         for (auto& st : stages) if (st.c && st.c->npotgroups > 0) st.setPots(potx, allowRebuild);
     }

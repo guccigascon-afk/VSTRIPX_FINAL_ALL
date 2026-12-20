@@ -98,7 +98,7 @@ def test_anchor_hil_rejects_inverted_polarity():
         wavfile.write(in_wav, fs, x)
 
         sys.path.insert(0, os.path.join(ROOT, 'tools'))
-        from gmk.dkcmd import dk_setup
+        from gmk.dk import dk_setup
         S = dk_setup(net, {
             '--board': None, '--set': '', '--close': '', '--gnd': '0V', '--map': mp,
             '--models': None, '--load': '', '--in': 'IN', '--out': 'OUT',

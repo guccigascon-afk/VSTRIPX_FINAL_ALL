@@ -201,7 +201,7 @@ def dsp_stamp(root, cfg):
             if os.path.isfile(h): hits.append(h)
             elif os.path.isdir(h):   # `source/*` also stamps files in sub-folders (a change there must make evidence STALE)
                 for dp, dn, fn in os.walk(h):
-                    dn[:] = sorted(d for d in dn if d != '__pycache__')
+                    dn[:] = sorted(d for d in dn if d not in ('__pycache__', '.gmk_bak'))
                     hits.extend(os.path.join(dp, f) for f in sorted(fn) if not f.endswith(('.pyc', '.pyo')))
         hits = sorted(set(h for h in hits if '.bak-' not in os.path.basename(h)))     # 0.16.14: dk bridge keeps replaced base files as *.bak-<sha>
         if not hits: errs.append(f'{pat}: matches no file'); continue
@@ -325,3 +325,15 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2'):
         cmd = [cc, *fl, *[f'-I{p}' for p in include], src, '-o', out]
     r = run_cmd(cmd, default_timeout=180.0, **({'env': env} if env else {}))
     return r.returncode, (r.stdout or '') + (r.stderr or ''), f'{os.path.basename(cc)} {" ".join(fl)}'
+
+
+def is_partitioned_header(path):
+    """True when `path` is a generated partitioned DK header (`gmk dk partition`)."""
+    if not path or not os.path.isfile(path):
+        return False
+    with open(path, encoding='utf8', errors='replace') as fh:
+        txt = fh.read()
+    first = txt.splitlines()[0] if txt else ''
+    return bool(re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+partition\s*\|', first)
+                and re.search(r'\|\s*partitioned\s+@\s+\S+', txt)
+                and re.search(r'"[^"]+_S1"', txt) and re.search(r'"[^"]+_S2"', txt))

@@ -1,437 +1,23 @@
+"""gmk.gate.commands — check, lock, init, and manifest CLI commands."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import math, os, re, shutil, subprocess, sys
+import os, re, shutil, sys
 from gmk.core import (
-    json_schema_v1, usage_exit,CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, EXIT_TOOL_ERROR,
-                      curve_evidence_err, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger,
-                      gate_cfg, last_block, load_manifest, manifest_scan, net_rows, parse_dsp_stamp, run_cmd, section, sha)
+    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, parse_dsp_stamp, run_cmd, section, sha,
+)
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
 from gmk.sources import _sources_audit
 from gmk.admin import _cap_audit
 import audit_netlist
 
-def _pfloat(s):
-    try:
-        v = float(s)
-        return v if math.isfinite(v) else None
-    except (TypeError, ValueError):
-        return None
 
-def _has_valid_accept(path, decisions_text):
-    bn = os.path.basename(path)
-    fsha = sha(path, 8)
-    scope = last_block(decisions_text) if '## Block' in decisions_text else decisions_text
-    scope_clean = re.sub(r'```.*?```', '', scope, flags=re.S)
-    m_acc = re.search(
-        r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn)
-        + r'\s+sha256=([0-9a-f]{8,64})\s*[:\u2014-]\s*\S.{14,}$',
-        scope_clean, re.M | re.I,
-    )
-    return bool(m_acc and m_acc.group(1)[:8].lower() == fsha.lower())
-
-def _inside(root, path):
-    r = os.path.realpath(root); p = os.path.realpath(path)
-    return p == r or p.startswith(r + os.sep)
-
-def _load_approvals(root, path_arg=None):
-    """Load external APPROVALS.tsv -> list of (target_norm, sha_hex_lower)."""
-    if not path_arg: return []     # 0.16.2: no implicit <root>/APPROVALS.tsv (the agent writes inside the Project); the human passes --approvals FILE
-    ap = path_arg
-    if not os.path.isfile(ap): return []
-    if _inside(root, ap): return []     # a file inside the Project tree is agent-writable: ignored (check reports it)
-    rows = []
-    for raw in open(ap, encoding='utf8', errors='replace'):
-        l = raw.strip()
-        if not l or l.startswith('#'): continue
-        c = [x.strip() for x in l.split('\t')]
-        if len(c) < 2: continue
-        if c[0].lower() in ('file', 'path', 'evidence') and c[1].lower().startswith('sha'): continue
-        if re.fullmatch(r'[0-9a-fA-F]{8,64}', c[1]):
-            rows.append((c[0].replace('\\', '/'), c[1].lower()))
-    return rows
-
-def _norm_rel_path(p):
-    if not p:
-        return None
-    p = p.replace('\\', '/').strip()
-    if not p or os.path.isabs(p) or p.startswith('/') or re.match(r'^[A-Za-z]:', p):
-        return None
-    n = os.path.normpath(p).replace('\\', '/')
-    if n in ('', '.', '..') or n.startswith('../') or n.startswith('/'):
-        return None
-    return n
-
-def _is_externally_approved(root, target_tok, approvals):
-    if not approvals or not target_tok: return False
-    norm = _norm_rel_path(target_tok)
-    if norm is None: return False
-    bn = os.path.basename(norm)
-    fp = os.path.join(root, norm)
-    if not os.path.isfile(fp):
-        # try basename in root
-        fp2 = os.path.join(root, bn)
-        if os.path.isfile(fp2): fp = fp2
-        else: return False
-    actual64 = sha(fp, 64).lower()
-    for a_path, a_sha in approvals:
-        a_norm = _norm_rel_path(a_path)
-        if a_norm is not None and a_norm == norm:
-            if actual64.startswith(a_sha):
-                return True
-    return False
-
-def _is_partitioned_dsp(root, cfg):
-    for d_ in cfg.get('dsp', []):
-        p = os.path.join(root, d_.split('@')[0])
-        if not os.path.isfile(p): continue
-        txt = open(p, encoding='utf-8', errors='replace').read()
-        l1 = txt.splitlines()[0] if txt else ''
-        if (re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+partition\s*\|', l1)
-                and re.search(r'\|\s*partitioned\s+@\s+\S+', txt)
-                and re.search(r'"\w+_S1"', txt) and re.search(r'"\w+_S2"', txt)):
-            return True
-    return False
-
-def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False):
-    if re.search(r'^#\s*mode:\s*monolithic\b', body, re.M):
-        is_partitioned = False
-    null_lim = -60.0 if is_partitioned else -120.0
-    errs = []
-    if not (re.search(r'compile\s*:\s*PASS', body) and re.search(r'\bPASS\b', body)):
-        errs.append(f'{bn} missing tool PASS output (compile : PASS)')
-        return errs
-    null_hits = 0
-    for l in body.splitlines():
-        s = l.strip()
-        if not s or s.startswith('#'): continue
-        if re.match(r'oracle\s+wav\b', s, re.I):
-            mn = re.search(r'\bnull\s+([^\s]+)\s*dB', s, re.I)
-            nv = _pfloat(mn.group(1)) if mn else None
-            if nv is None or nv > -60.0:
-                errs.append(f'{bn} oracle wav numeric null invalid or > -60.0 dB ({s[:80]!r})')
-            mg = re.search(r'\bgain_diff\s+([^\s]+)\s*dB', s, re.I)
-            if mg and _pfloat(mg.group(1)) is None:
-                errs.append(f'{bn} oracle wav non-finite gain_diff ({s[:80]!r})')
-            mg2 = re.search(r'\bgain\s+([^\s]+)(?:\s|$)', s, re.I)
-            if mg2:
-                gv = _pfloat(mg2.group(1))
-                if gv is None or gv <= 0.0:
-                    errs.append(f'{bn} oracle wav gain invalid or <= 0 ({s[:80]!r})')
-            continue
-        if re.match(r'oracle\s+ngspice\b', s, re.I):
-            md = re.search(r'\bdiff\s+([^\s]+)\s*dB', s, re.I)
-            dv = _pfloat(md.group(1)) if md else None
-            if dv is None or abs(dv) > 0.1:
-                errs.append(f'{bn} oracle ngspice gain diff invalid or > 0.1 dB ({s[:80]!r})')
-            mh = re.search(r'max\s+harm\s+diff[^)]*\)\s*([^\s]+)\s*dB', s, re.I)
-            mr = re.search(r'max\s+residual\s+([^\s]+)\s*dBc', s, re.I)
-            hv = _pfloat(mh.group(1)) if mh else None
-            rv = _pfloat(mr.group(1)) if mr else None
-            if hv is None or rv is None or not (hv <= 1.0 or rv <= -70.0):
-                errs.append(f'{bn} oracle ngspice harmonic/residual exceeds threshold ({s[:80]!r})')
-            continue
-        mn = re.search(r'\bnull\s+([^\s]+)\s*dB', s, re.I)
-        if mn:
-            null_hits += 1
-            nv = _pfloat(mn.group(1))
-            if nv is None or nv > null_lim:
-                errs.append(f'{bn} numeric null {mn.group(1)!r} dB exceeds {null_lim:.1f} dB threshold')
-            mt = re.search(r'\((?:PASS|FAIL)\s*<=\s*([^\s)]+)\s*dB\)', s, re.I)
-            if mt:
-                tv = _pfloat(mt.group(1))
-                if tv is None or tv > null_lim:
-                    errs.append(f'{bn} tampered null threshold <= {mt.group(1)!r} dB (must be <= {null_lim:g})')
-        mdc = re.search(r'\bdc\s+([^\s]+)\s*V\b', s)
-        if mdc:
-            dcv = _pfloat(mdc.group(1))
-            if dcv is None or abs(dcv) > 1e-4:
-                errs.append(f'{bn} numeric dc {mdc.group(1)!r} V exceeds 1e-4 V threshold')
-            mtd = re.search(r'\bdc\s+[^\s]+\s*V\s*\((?:PASS|FAIL)\s*<=\s*([^\s)]+)\)', s)
-            if mtd:
-                tdv = _pfloat(mtd.group(1))
-                if tdv is None or tdv > 1e-4:
-                    errs.append(f'{bn} tampered dc threshold <= {mtd.group(1)!r} V (must be <= 1e-4)')
-    if null_hits == 0:
-        errs.append(f'{bn} missing numeric null <val> dB measurement')
-    # 0.16.22: the independent ngspice cross-check is REQUIRED evidence (a missing line used to pass: C++ DK vs Python DK share one model, so only ngspice is independent)
-    if not accepted and not re.search(r'^\s*oracle\s+ngspice\s*:', body, re.M | re.I):
-        errs.append(f'{bn} missing `oracle ngspice:` line (run `dk verify-cpp --oracle-spice`; ngspice is the independent check)')
-    return errs
-
-def _validate_audit4b(body, bn, accepted=False):
-    errs = []
-    if not ('=== 4B vs 4A ORACLE' in body or re.search(r'^=>\s*(PASS|BỎ QUA|SỬA)\b', body, re.M)):
-        errs.append(f'{bn} missing audit-4b oracle comparison output')
-        return errs
-    metric_hits = 0
-    for l in body.splitlines():
-        s = l.strip()
-        if not s or s.startswith('#'): continue
-        # Check whether this specific row claims PASS / BỎ QUA (a forged passing claim cannot be excused by ACCEPT)
-        claims_ok = bool(re.search(r'\bPASS\b|BỎ QUA', s))
-        skip_err = accepted and not claims_ok
-        # Null line
-        mn = re.search(r'Null\s*\(B-A re A rms\)\s+([^\s]+)\s*dB', s)
-        if mn:
-            metric_hits += 1
-            if not skip_err:
-                nv = _pfloat(mn.group(1))
-                if nv is None:
-                    errs.append(f'{bn} non-finite audit4b Null ({s[:80]!r})')
-                else:
-                    eff = nv
-                    mph = re.search(r'lệch pha\s+([-+0-9.eE]+)°.*dư sau bù gain\+pha\s+([^\s]+)\s*dB', s)
-                    if mph:
-                        phv = _pfloat(mph.group(1)); rv = _pfloat(mph.group(2))
-                        if phv is None or rv is None:
-                            errs.append(f'{bn} non-finite phase/residual null ({s[:80]!r})')
-                        elif abs(phv) < 5.0:
-                            eff = rv
-                    if eff > -60.0:
-                        errs.append(f'{bn} numeric audit4b null {eff:.2f} dB > -60.0 dB threshold')
-            continue
-        # Gain tuyệt đối B/A
-        mg = re.search(r'Gain tuyệt đối B/A\s+([^\s]+)\s*dB', s)
-        if mg:
-            metric_hits += 1
-            if not skip_err:
-                gv = _pfloat(mg.group(1))
-                if gv is None or abs(gv) > 0.5:
-                    errs.append(f'{bn} numeric audit4b abs gain {mg.group(1)!r} dB exceeds +-0.5 dB')
-            continue
-        # Harmonics H<k> A / B dBc
-        mh = re.match(r'H(\d+)\s+([^\s/]+)\s*/\s*([^\s]+)\s*dBc', s)
-        if mh:
-            metric_hits += 1
-            if not skip_err:
-                k = int(mh.group(1))
-                va, vb = _pfloat(mh.group(2)), _pfloat(mh.group(3))
-                if va is None or vb is None:
-                    errs.append(f'{bn} non-finite H{k} harmonic ({s[:80]!r})')
-                elif k >= 2:
-                    floor = -60.0 - 20.0 * math.log10((k * k) / 4.0)
-                    if max(va, vb) >= floor:
-                        if abs(va - vb) > 6.0:
-                            errs.append(f'{bn} numeric H{k} diff {abs(va - vb):.2f} dB > 6.0 dB (floor {floor:.1f} dBc)')
-                        if k % 2 == 0 and 'lệch dấu' in s:
-                            errs.append(f'{bn} even-order H{k} sign flip above floor')
-            continue
-        # Spur không hài (alias)
-        ms = re.search(r'Spur không hài \(alias\)\s+([^\s]+)\s*@([^\s]+)\s*Hz\s*/\s*([^\s]+)\s*@([^\s]+)\s*Hz\s*dBc', s)
-        if ms:
-            metric_hits += 1
-            if not skip_err:
-                sa, fa, sb, fb = (_pfloat(ms.group(i)) for i in (1, 2, 3, 4))
-                if None in (sa, fa, sb, fb):
-                    errs.append(f'{bn} non-finite spur measurement ({s[:80]!r})')
-                elif max(sa, sb) >= -80.0 and (sb - sa) > 6.0 and fb <= 20000.0:
-                    errs.append(f'{bn} numeric audible spur {sb:.1f} @{fb:.0f} Hz vs {sa:.1f} dBc exceeds +6 dB / -80 dBc floor')
-    if metric_hits == 0:
-        errs.append(f'{bn} missing numeric audit4b measurements (Null, Gain, H<k>, or Spur)')
-    # 0.16.22: each level block must carry its own Null, abs Gain and >= 2 harmonic rows (deleting the H rows used to pass: only `Null` was required)
-    blocks_ = re.split(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b.*$', body, flags=re.M)[1:]
-    for bi_, blk_ in enumerate(blocks_, 1):
-        body_l_ = [l_.strip() for l_ in blk_.splitlines() if l_.strip() and not l_.lstrip().startswith('#')]
-        n_null_ = sum(bool(re.search(r'Null\s*\(B-A re A rms\)\s+\S+\s*dB', l_)) for l_ in body_l_)
-        n_gain_ = sum(bool(re.search(r'Gain tuyệt đối B/A\s+\S+\s*dB', l_)) for l_ in body_l_)
-        n_h_ = sum(bool(re.match(r'H\d+\s+\S+\s*/\s*\S+\s*dBc', l_)) for l_ in body_l_)
-        if n_null_ < 1 or n_gain_ < 1 or n_h_ < 2:
-            errs.append(f'{bn} level block {bi_} incomplete: Null {n_null_}, abs Gain {n_gain_}, H rows {n_h_} (need 1, 1, >= 2)')
-    return errs
-
-# 0.16.26: V Doan 16/12: "no threshold, as light as possible". 25 % was a FAIL that a busy computer decided (one binary: 25.1 % and 28.4 % an hour apart) and that no
-# 7-transistor preamp in clip could meet. A FAIL now means: does not play in real time. Above CPU_WARN the check says so in plain sight. 192 kHz hosts: WARN only.
-CPU_WARN, CPU_FAIL = 25.0, 95.0
-
-def cpu_heavy(body):
-    v = [(float(p), float(f)) for p, f in re.findall(r'([0-9.]+)\s*%\s*@\s*([0-9.]+)\s*k', '\n'.join(l for l in body.splitlines() if not l.lstrip().startswith('#'))) if float(p) > CPU_WARN]
-    return f'{len(v)} point(s) above {CPU_WARN:g} % of one core, worst {max(v)[0]:g} % @ {max(v)[1]:g}k: lighter = lower --os if os-pick allows it, or --linearize a part that barely moves' if v else ''
-
-def _validate_cpu(body, bn, max_pct=CPU_FAIL):
-    errs = []
-    max_ns = (1e9 / 48000.0) * (max_pct / 100.0)
-    data_body = '\n'.join(l for l in body.splitlines() if l.strip() and not l.lstrip().startswith('#'))
-    ns_vals = re.findall(r'([^\s(]+)\s*ns/(?:stereo_)?spl\b', data_body)
-    pct_vals = re.findall(r'([^\s(]+)%\s*@\s*([0-9.]+)\s*k', data_body)
-    ss_vals = re.findall(r'([^\s(]+)\s*s/s\b', data_body)
-    cpu_vals = re.findall(r'([0-9.]+)\s*%\s*CPU\b', data_body)      # `5.01% CPU` (cpu_bench output): was never read
-    if not (ns_vals or pct_vals or ss_vals or cpu_vals):
-        errs.append(f'{bn} missing CPU measurement (ns/spl, % @ fs, or s/s)')
-        return errs
-    for raw in ns_vals:
-        v = _pfloat(raw)
-        if v is None or v <= 0.0 or v > max_ns:
-            errs.append(f'{bn} CPU {raw} ns/spl invalid or exceeds real-time ceiling {max_ns:.1f} ns/spl ({max_pct:g}% @ 48k)')
-    for raw_p, raw_fs in pct_vals:
-        vp = _pfloat(raw_p)
-        if vp is None or vp < 0.0 or (vp > max_pct and (_pfloat(raw_fs) or 0.0) <= 96.0):
-            errs.append(f'{bn} CPU {raw_p}% @ {raw_fs}k invalid or exceeds {max_pct:g}% ceiling')
-    for raw_c in cpu_vals:
-        vc = _pfloat(raw_c)
-        if vc is None or vc < 0.0 or vc > max_pct:
-            errs.append(f'{bn} CPU {raw_c}% CPU invalid or exceeds {max_pct:g}% ceiling')
-    for raw_s in ss_vals:
-        vs = _pfloat(raw_s)
-        if vs is None or vs <= 0.0 or vs > (max_pct / 100.0):
-            errs.append(f'{bn} CPU {raw_s} s/s invalid or exceeds {max_pct / 100.0:.2f} s/s ({max_pct:g}% ceiling)')
-    return errs
-
-def _validate_pluginval(body, bn):
-    errs = []
-    if not (re.search(r'Strictness level:\s*10\b', body) and re.search(r'^SUCCESS\s*$', body, re.M)):
-        errs.append(f'{bn} missing pluginval strictness 10 SUCCESS')
-    failed_lines = [l.strip() for l in body.splitlines()
-                    if re.search(r'\bFAILED\b', l) and not re.search(r'\b0\s+FAILED\b', l)]
-    if failed_lines:
-        errs.append(f'{bn} pluginval contains {len(failed_lines)} FAILED line(s) (e.g. {failed_lines[0][:60]!r})')
-    return errs
-
-def release_verdict_bad(path, decisions_text):
-    """L45/C1/C3. -> [msg] for an evidence file holding a failing/incomplete verdict line unless ACCEPTed in the last block of DECISIONS.md with matching sha256."""
-    body = open(path, encoding='utf8', errors='replace').read()
-    hits = []
-    for l in body.splitlines():
-        s = l.strip()
-        if s.startswith('# diag'): continue        # 0.16.14: the full-band null of audit-4b is printed as a diagnostic copy (not gated); only the gated verdict counts
-        if (re.match(r'=>\s*(S[ỬUƯ]A|FAIL)\b', s, re.I) or re.match(r'FAIL\b', s)
-                or re.search(r'\(FAIL[:)\s]', s) or re.search(r':\s*FAIL\b', s)
-                or re.match(r'rc=-?[1-9]', s) or 'verdict SỬA' in s
-                or re.match(r'FAILED\b', s) or re.search(r'(?<!\d )\bFAILED:', s) or re.search(r'\bFailed to run\b', s, re.I)
-                or re.search(r'\bsegmentation fault\b|\bcore dumped\b|AddressSanitizer|runtime error:', s, re.I)
-                or re.search(r'oracle\s+\w+\s*:\s*(?:FAIL|NOT RUN)\b', s, re.I)
-                or re.search(r'\bNOT RUN\b', s)):
-            hits.append(s)
-        else:
-            mm = re.search(r'Mutation score:\s*(\d+)\s*/\s*(\d+)', s)
-            if mm and mm.group(1) != mm.group(2):
-                hits.append(s)
-    if not hits: return []
-    bn = os.path.basename(path)
-    fsha = sha(path, 8)
-    scope = last_block(decisions_text) if '## Block' in decisions_text else decisions_text
-    scope_clean = re.sub(r'```.*?```', '', scope, flags=re.S)
-    m_acc = re.search(
-        r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn)
-        + r'\s+sha256=([0-9a-f]{8,64})\s*[:\u2014-]\s*\S.{14,}$',
-        scope_clean, re.M | re.I,
-    )
-    if m_acc and m_acc.group(1)[:8].lower() == fsha.lower():
-        return []
-    return [f'{bn} holds {len(hits)} failing verdict line(s) (e.g. {hits[0][:60]!r}); fix it or write `ACCEPT {bn} sha256={fsha}: <reason>` in the last block of DECISIONS.md']
-
-
-def _emit_cfgs(lines):
-    """0.16.30: every `// NAME: --set ... | M ..` config line of a `dk emit` header. It read only the first 60 lines, i.e. the first 4-5 configs of a product
-    with a switch matrix (AB528: 18 configs, 11 lines each), so the release re-emit built a 4-config header and always differed."""
-    return [f'{n}={s}' for n, s in re.findall(r'^//\s*(\w+):\s*--set\s+(.*?)\s*\|\s*M\s', '\n'.join(lines), re.M)]
-
-def _regen_generated(root, cfg, netp):
-    """0.16.2: a DSP header written by `gmk dk emit` is re-emitted from the netlist and compared line by line (line 2 = relative
-    paths, and the kit version in line 1, are ignored; the sha of models/map in line 2 are compared with the files on disk).
-    Needs Gate `- emit: <header> --in A,B --out C,D [--board B] [--close ..]`. -> [error]."""
-    import tempfile
-    errs = []
-    emit = cfg.get('emit') or []
-    for d_ in cfg.get('dsp', []):
-        rel = d_.split('+')[0].split('@')[0]; hp = os.path.join(root, rel)
-        if not os.path.isfile(hp): continue
-        lines = open(hp, encoding='utf-8', errors='replace').read().splitlines()
-        if not lines or not re.match(r'^//\s*GENERATED by gmk \S+ dk emit\b', lines[0]): continue
-        if rel not in emit:
-            errs.append(f'{rel} is generated by dk emit but Gate has no `- emit: {rel} --in A,B --out C,D` (a release re-emits it from the netlist and compares)'); continue
-        args = emit[emit.index(rel) + 1:]
-        for i, x in enumerate(args):
-            if x.endswith('.h') and i: args = args[:i]; break
-        m1 = re.search(r'\|\s*models\s+(\S+)\s+([0-9a-f]{8})\s*\|\s*map\s+(\S+)\s*\|', lines[0])
-        if not m1: errs.append(f'{rel}: header line 1 has no `models <lib> <sha8> | map <file>` fields'); continue
-        lib_p, lib_s, map_p = m1.group(1), m1.group(2), m1.group(3)
-        if not os.path.isfile(os.path.join(root, lib_p)) or not os.path.isfile(os.path.join(root, map_p)):
-            errs.append(f'{rel}: models/map named in the header are missing ({lib_p}, {map_p})'); continue
-        if sha(os.path.join(root, lib_p), 8) != lib_s: errs.append(f'{rel}: STALE models {lib_p} changed since emit ({lib_s}->{sha(os.path.join(root, lib_p), 8)})')
-        circ = {k: v for k, v in re.findall(r'\|\s*(rs|load|gnd)\s+([^|]+?)\s*(?=\||$)', lines[2] if len(lines) > 2 else '')}
-        cfgs = _emit_cfgs(lines)
-        if not cfgs: errs.append(f'{rel}: no `// NAME: --set ...` config line in the header'); continue
-        stem = os.path.basename(rel)
-        name = stem[:-5] if stem.endswith('_dk.h') else stem[:-2]
-        cmd = [sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'dk', 'emit', os.path.relpath(netp, root), '--models', lib_p, '--map', map_p,
-               '--config', ';'.join(cfgs), '--name', name] + args
-        for k in ('rs', 'load', 'gnd'):
-            if k in circ: cmd += [f'--{k}', circ[k]]
-        with tempfile.TemporaryDirectory(prefix='gmk_regen_') as td:
-            r = subprocess.run(cmd + ['--outdir', td], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, cwd=root)
-            gp = os.path.join(td, stem)
-            if r.returncode != 0 or not os.path.isfile(gp):
-                errs.append(f'{rel}: re-emit failed rc={r.returncode}: {(r.stderr or r.stdout).strip()[-160:]}'); continue
-            new = open(gp, encoding='utf-8', errors='replace').read().splitlines()
-        norm = lambda L: [re.sub(r'gmk \S+ dk emit', 'gmk X dk emit', L[0])] + L[2:]
-        if norm(new) != norm(lines):
-            n_diff = next((i for i, (x, y) in enumerate(zip(norm(new), norm(lines))) if x != y), min(len(new), len(lines)))
-            errs.append(f'{rel}: differs from a fresh `dk emit` of the netlist (first difference at line {n_diff + 2}); the header was edited or is stale')
-    return errs
-
-def _release_stages(root, dec):
-    """S0-S2 stage gate (gmk stage) as part of --release: -> [error]."""
-    from gmk.stage import evaluate_stages
-    res = evaluate_stages(root, dec)
-    return [f'stage {k} FAIL: {"; ".join(map(str, v.get("issues") or ["not passed"]))[:200]}' for k, v in res['stages'].items() if not v.get('pass')]
-
-def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
-    """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
-    (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product.
-    0.16.15: a file counts only if it was made on the locked netlist (and, for audit-4b, on the DSP source that ships) and holds no failing verdict:
-    before, an os-pick of another circuit or a 5 kHz audit ending in `=> SỬA` satisfied this gate."""
-    import glob
-    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
-    cm = [f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True) if 'GMK_DK_BRIDGE' in rd(f)[:400]]
-    if not cm: return 0, []
-    m = re.search(r'kOs\s*=\s*(\d+)', rd(cm[0])); k_os = int(m.group(1)) if m else 0
-    bad = []; ev = os.path.join(root, 'evidence'); skipped = []
-    def on_net(f, body):
-        m_ = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})', body)
-        if m_ and net_sha and m_.group(1) == net_sha[:8]: return True
-        skipped.append(f'{os.path.basename(f)} (netlist {m_.group(1) if m_ else "not stated"}, locked {net_sha})'); return False
-    use = []
-    m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', re.sub(r'```.*?```', '', ledger, flags=re.S), re.M)
-    lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
-    for f in sorted(glob.glob(os.path.join(ev, 'os_pick*.txt'))):
-        body = rd(f); hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]
-        if hits and on_net(f, body):
-            mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', body, re.M)          # the last one is what os-pick ended with
-            lin_f = ','.join(sorted(mp[-1].split(','))) if mp and mp[-1] != '-' else ''
-            if lin_f != lin: skipped.append(f'{os.path.basename(f)} (measured --linearize {lin_f or "-"}, product has --linearize {lin or "-"}: build with what os-pick printed and write the same --linearize on the `- emit:` line of DECISIONS)'); continue
-            use += hits
-    if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
-    elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
-    elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
-    fq = set()
-    for f in sorted(glob.glob(os.path.join(root, '**', 'audit4b*.txt'), recursive=True)):
-        if 'superseded' in os.path.relpath(f, root).split(os.sep): continue
-        body = rd(f); fr = set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', body))
-        if not fr or not on_net(f, body): continue
-        if cur_dsp is not None and parse_dsp_stamp(body) != cur_dsp: skipped.append(f'{os.path.basename(f)} (STALE dsp source)'); continue
-        if release_verdict_bad(f, ledger) or _validate_audit4b(body, os.path.basename(f)): skipped.append(f'{os.path.basename(f)} (failing verdict)'); continue
-        fq |= fr
-    if len(fq) < 2: bad.append(f'audit-4b evidence covers {len(fq)} test frequency (need >= 2, e.g. --f 1000 and --f 5000)')
-    # 0.16.19: plugin facts of a product that a circuit engineer builds without reading C++: whole product in stereo (verify-cpp measures one mono core), and pluginval
-    cpu = [f for f in glob.glob(os.path.join(root, '**', 'cpu*.txt'), recursive=True) if 'superseded' not in os.path.relpath(f, root).split(os.sep)]
-    cpu_ok = [rd(f) for f in cpu if 'stereo' in rd(f).lower() and (cur_dsp is None or parse_dsp_stamp(rd(f)) == cur_dsp)]
-    if not cpu_ok:
-        bad.append('no stereo CPU of the current product (run `gmk.py os-pick ... --dsp dsp`: writes evidence/cpu_product.txt)')
-    else:
-        has_clip = any(re.search(r'(?:clip|2\.00\s*FS)', b, re.I) for b in cpu_ok)
-        has_15k = any(re.search(r'15\s*kHz', b, re.I) for b in cpu_ok)
-        if not has_clip or not has_15k:
-            bad.append('stereo CPU missing clip (2.00 FS) or 15 kHz measurement (re-run `gmk.py os-pick --cpu-only --dsp dsp`)')
-        for b in cpu_ok:
-            for em in _validate_cpu(b, 'cpu_product.txt'):
-                bad.append(em)
-    pv = [f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True) if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
-    pv_ok = [f for f in pv if not _validate_pluginval(rd(f), '')]
-    if not pv_ok: bad.append('no pluginval strictness 10 SUCCESS log (evidence/pluginval*.txt)')
-    elif cur_dsp is not None and not any(parse_dsp_stamp(rd(f)) == cur_dsp for f in pv_ok):      # 0.16.24: a log of an earlier build used to count
-        bad.append('pluginval log is not of the current DSP source (write it as in S4: `gmk.py dsp-stamp > evidence/pluginval.txt`, then pluginval >> it)')
-    if bad and skipped: bad.append('not counted: ' + '; '.join(skipped[:4]))
-    return 1, bad
+from gmk.gate.approvals import (
+    _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp,
+)
+from gmk.gate.validators import (
+    CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad,
+)
+from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate
 
 def cmd_check(a):
     """gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json]
@@ -899,11 +485,13 @@ def cmd_init(a):
 
 
 def cmd_manifest(a):
-    """gmk.py manifest [--check | --update] [--json]
-    Check or deterministically regenerate kit/MANIFEST SHA-256 entries."""
+    """gmk.py manifest [--check | --update] [--verify-copies] [--json]
+    Check or deterministically regenerate kit/MANIFEST SHA-256 entries.
+    --verify-copies: verify all vendored gmk_dk_runtime.h copies in the repo match templates/gmk_dk_runtime.h."""
     want_json = '--json' in a
     do_update = '--update' in a
-    rest = [x for x in a if x not in ('--check', '--update', '--json')]
+    verify_copies = '--verify-copies' in a
+    rest = [x for x in a if x not in ('--check', '--update', '--verify-copies', '--json')]
     if rest:
         usage_exit(cmd_manifest.__doc__)
     man_p = os.path.join(KIT, 'MANIFEST')
@@ -945,10 +533,29 @@ def cmd_manifest(a):
         fp = os.path.join(KIT, p)
         if not os.path.exists(fp) or sha(fp) != h:
             diff.append(p)
-    ok = not diff
+    copy_diff = []
+    copy_count = 0
+    if verify_copies:
+        canon = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
+        canon_h = sha(canon) if os.path.isfile(canon) else None
+        repo_root = os.path.dirname(os.path.dirname(KIT))
+        for dp, dn, fn in os.walk(repo_root):
+            dn[:] = sorted(d for d in dn if d not in ('.git', '__pycache__', '.gmk_bak', 'node_modules', 'build'))
+            if 'gmk_dk_runtime.h' in fn:
+                fp = os.path.join(dp, 'gmk_dk_runtime.h')
+                if os.path.abspath(fp) == os.path.abspath(canon):
+                    continue
+                copy_count += 1
+                if canon_h is None or sha(fp) != canon_h:
+                    copy_diff.append(os.path.relpath(fp, repo_root).replace(os.sep, '/'))
+    ok = not diff and not copy_diff
     if want_json:
         import json
-        print(json.dumps(json_schema_v1('manifest', ok, action='check', count=count, changed=diff)))
+        print(json.dumps(json_schema_v1('manifest', ok, action='check', count=count, changed=diff,
+                                        copies_checked=copy_count, copies_changed=copy_diff)))
     else:
-        print(f'manifest check: {"PASS" if ok else "FAIL"} ({count} entries' + (f', changed: {", ".join(diff)}' if diff else '') + ')')
+        extra = f', copies: {copy_count} ok' if verify_copies and not copy_diff else (
+            f', copies mismatched: {", ".join(copy_diff)}' if copy_diff else '')
+        print(f'manifest check: {"PASS" if ok else "FAIL"} ({count} entries' + (f', changed: {", ".join(diff)}' if diff else '') + extra + ')')
     sys.exit(EXIT_PASS if ok else EXIT_FAIL)
+

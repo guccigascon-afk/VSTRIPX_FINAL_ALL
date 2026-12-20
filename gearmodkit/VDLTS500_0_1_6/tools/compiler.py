@@ -46,7 +46,7 @@ def compile_cpp(source,out,include,shared=False,extra=()):
             cmd=[c,'/nologo','/O2','/DNOMINMAX',*lang,*['/I'+str(Path(p).resolve()) for p in include],str(source),'/Fo:'+str(Path(td)/'unit.obj')]
             cmd+=['/LD','/link','/OUT:'+str(out)] if shared else ['/Fe:'+str(out)]
         else:
-            cmd=[c,'-O2',*([] if source.suffix.lower()=='.c' else ['-std=c++17']),*((['-shared'] if os.name == 'nt' else ['-shared','-fPIC']) if shared else []),*['-I'+str(Path(p).resolve()) for p in include],str(source),'-o',str(out)]
+            cmd=[c,'-O2',*([] if source.suffix.lower()=='.c' else ['-std=c++17']),*((['-shared'] if os.name == 'nt' else ['-shared','-fPIC','-fvisibility=hidden']) if shared else []),*['-I'+str(Path(p).resolve()) for p in include],str(source),'-o',str(out)]
         cmd+=list(extra)
         p=subprocess.run(cmd,cwd=td,env=env,capture_output=True,text=True,errors='replace')
         if p.returncode:raise RuntimeError(p.stdout+p.stderr)

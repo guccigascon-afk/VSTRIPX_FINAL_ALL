@@ -76,23 +76,34 @@ try:
     dec_p = os.path.join(P, "DECISIONS.md")
     open(dec_p, "w", encoding="utf-8").write(
         "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n\n## Netlist (nguồn duy nhất)\n"
+        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/*\n\n"
+        "## Đích và cách đo\n- Tham chiếu: test schematic\n- Sound brief: transparent diode limiter\n"
+        "- metric: null <= -60 dB, THD match <= 1 dB\n- fixture: 1 kHz clean/nominal/hot\n\n"
+        "## Netlist (nguồn duy nhất)\n"
         "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
     )
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
     if rlk.returncode != 0:
         raise RuntimeError(f"lock failed: {rlk.stdout}\n{rlk.stderr}")
     nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
+    rst = run_gmk(P, "dsp-stamp", "--root", ".")
+    if rst.returncode != 0:
+        raise RuntimeError(f"dsp-stamp failed: {rst.stdout}\n{rst.stderr}")
+    dsp_stamp = rst.stdout.strip()
 
     open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{dsp_stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     a4b_p = os.path.join(P, "audit4b_t.txt")
     open(a4b_p, "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n=== 4B vs 4A ORACLE\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{dsp_stamp}\n"
+        "=== 4B vs 4A ORACLE (-20 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n"
+        "=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n"
+        "=== 4B vs 4A ORACLE (+12 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n"
+        "H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n"
     )
     asha = gm.sha(a4b_p, 8)
-    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write("CPU 120.0 ns/spl PASS\n")
+    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(f"{dsp_stamp}\nCPU 120.0 ns/spl PASS\n")
 
     dec_txt = open(dec_p, encoding="utf-8").read()
     dec_txt += (
@@ -124,9 +135,7 @@ try:
 
     # X1 M3: product DSP source NOT bound to the netlist edited after the evidence was produced
     open(os.path.join(P, "source", "Core.h"), "w", encoding="utf-8").write("constexpr double kVfs = 13.790;\n")
-    r0 = rel()
-    if r0.returncode != 0:
-        fails.append("X1 setup: Core.h added, release must still PASS today (no stamp binding yet); got rc=%d\n%s" % (r0.returncode, r0.stdout[-200:]))
+    r0 = rel(); chk_fail("X1 setup (0.16.31): Core.h added after stamp binding MUST fail as STALE", r0.returncode, r0.stdout)
     open(os.path.join(P, "source", "Core.h"), "w", encoding="utf-8").write("constexpr double kVfs = 17.790;\n")
     r = rel(); chk_fail("X1 M3: Core.h kVfs 13.79->17.79 after evidence", r.returncode, r.stdout)
     reset()

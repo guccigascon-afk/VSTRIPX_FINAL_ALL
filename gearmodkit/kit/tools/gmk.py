@@ -66,7 +66,7 @@ from gmk.admin import cmd_capability_audit, cmd_doctor, cmd_dsp_stamp, cmd_versi
 from gmk.anchor import cmd_anchor
 from gmk.ospick import cmd_os_pick
 from gmk.audit import cmd_audit_4b, cmd_audit_diff, cmd_curve_check
-from gmk.dkcmd import cmd_dk
+from gmk.dk import cmd_dk
 from gmk.ear import cmd_abx, cmd_ear
 from gmk.gate import cmd_check, cmd_init, cmd_lock, cmd_manifest
 from gmk.replay import cmd_replay

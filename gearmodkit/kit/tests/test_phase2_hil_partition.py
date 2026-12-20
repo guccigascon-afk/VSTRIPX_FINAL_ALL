@@ -65,7 +65,7 @@ def test_anchor_hil_capture_and_fit_physical():
 
         # Render ground truth through DK with R1=1200
         sys.path.insert(0, os.path.join(ROOT, 'tools'))
-        from gmk.dkcmd import dk_setup
+        from gmk.dk import dk_setup
         opt_gt = {
             '--board': None, '--set': '', '--close': '', '--gnd': '0V', '--map': mp,
             '--models': None, '--load': '', '--in': 'IN', '--out': 'OUT',

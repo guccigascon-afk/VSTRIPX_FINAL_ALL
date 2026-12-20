@@ -8,7 +8,7 @@ BASE = os.path.join(ROOT, 'VDL_COMP_DSP_Base_1_0_4')
 
 
 def main():
-    from gmk.dkcmd import bridge_controls, _merge_cfgs_set
+    from gmk.dk import bridge_controls, _merge_cfgs_set
     bad = 0
     def say(ok, t):
         nonlocal bad

@@ -4,7 +4,7 @@ Chuyển từ gmk.py ở 0.14.0 (lệnh hiếm). Logic giữ nguyên; helper l�
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import audit_netlist, check_sync
-from gmk.dkcmd import dk_setup
+from gmk.dk import dk_setup
 from gmk.spice import fixtures, run_ngspice, spice_deck
 
 def _bom_val_eq(kind, net_val, bom_val):

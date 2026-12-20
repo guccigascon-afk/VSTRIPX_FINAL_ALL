@@ -1,6 +1,6 @@
 # gmk 0.16.31 anchor | netlist MP573_R2.net sha256 42b27d1c | targets targets.tsv sha256 60eefc94
-# dsp sha256 dsp/source/gmk_dk_runtime.h=8abe49e2 dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
-# cmd: gmk.py anchor netlist/MP573_R2.net --models spice/models.lib --map docs/sync_map.tsv --gnd GND,0V --in IN_P,IN_N --out OUT_P,OUT_N --set 'SW4?40=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.11162,P1A=0,P1B=1' --targets targets.tsv
+# dsp sha256 dsp/source/gmk_dk_runtime.h=895b639d dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
+# cmd: gmk.py anchor netlist/MP573_R2.net --models spice/models.lib --map docs/sync_map.tsv --gnd GND,0V --in IN_P,IN_N --out OUT_P,OUT_N --set 'SW4?10=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.11162,P1A=0,P1B=1' --targets targets.tsv
 === FIT: 1 row(s) ===
 PASS T12  tp_v                 meas=3.059 target=3 (+0.0588 V, tol ±0.3 V) [forum:mp573_jpk_t5] point L REV2.2 photo, JPK
 === HOLDOUT (never used for fit): 13 row(s) ===

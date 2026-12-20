@@ -1,0 +1,237 @@
+"""gmk.gate.validators — Evidence validators for verify-cpp, audit-4b, CPU, and pluginval."""
+"""gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+import math, os, re
+from gmk.core import last_block, sha
+
+
+from gmk.gate.approvals import _pfloat
+
+def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False):
+    if re.search(r'^#\s*mode:\s*monolithic\b', body, re.M):
+        is_partitioned = False
+    null_lim = -60.0 if is_partitioned else -120.0
+    errs = []
+    if not (re.search(r'compile\s*:\s*PASS', body) and re.search(r'\bPASS\b', body)):
+        errs.append(f'{bn} missing tool PASS output (compile : PASS)')
+        return errs
+    null_hits = 0
+    for l in body.splitlines():
+        s = l.strip()
+        if not s or s.startswith('#'): continue
+        if re.match(r'oracle\s+wav\b', s, re.I):
+            mn = re.search(r'\bnull\s+([^\s]+)\s*dB', s, re.I)
+            nv = _pfloat(mn.group(1)) if mn else None
+            if nv is None or nv > -60.0:
+                errs.append(f'{bn} oracle wav numeric null invalid or > -60.0 dB ({s[:80]!r})')
+            mg = re.search(r'\bgain_diff\s+([^\s]+)\s*dB', s, re.I)
+            if mg and _pfloat(mg.group(1)) is None:
+                errs.append(f'{bn} oracle wav non-finite gain_diff ({s[:80]!r})')
+            mg2 = re.search(r'\bgain\s+([^\s]+)(?:\s|$)', s, re.I)
+            if mg2:
+                gv = _pfloat(mg2.group(1))
+                if gv is None or gv <= 0.0:
+                    errs.append(f'{bn} oracle wav gain invalid or <= 0 ({s[:80]!r})')
+            continue
+        if re.match(r'oracle\s+ngspice\b', s, re.I):
+            md = re.search(r'\bdiff\s+([^\s]+)\s*dB', s, re.I)
+            dv = _pfloat(md.group(1)) if md else None
+            if dv is None or abs(dv) > 0.1:
+                errs.append(f'{bn} oracle ngspice gain diff invalid or > 0.1 dB ({s[:80]!r})')
+            mh = re.search(r'max\s+harm\s+diff[^)]*\)\s*([^\s]+)\s*dB', s, re.I)
+            mr = re.search(r'max\s+residual\s+([^\s]+)\s*dBc', s, re.I)
+            hv = _pfloat(mh.group(1)) if mh else None
+            rv = _pfloat(mr.group(1)) if mr else None
+            if hv is None or rv is None or not (hv <= 1.0 or rv <= -70.0):
+                errs.append(f'{bn} oracle ngspice harmonic/residual exceeds threshold ({s[:80]!r})')
+            continue
+        mn = re.search(r'\bnull\s+([^\s]+)\s*dB', s, re.I)
+        if mn:
+            null_hits += 1
+            nv = _pfloat(mn.group(1))
+            if nv is None or nv > null_lim:
+                errs.append(f'{bn} numeric null {mn.group(1)!r} dB exceeds {null_lim:.1f} dB threshold')
+            mt = re.search(r'\((?:PASS|FAIL)\s*<=\s*([^\s)]+)\s*dB\)', s, re.I)
+            if mt:
+                tv = _pfloat(mt.group(1))
+                if tv is None or tv > null_lim:
+                    errs.append(f'{bn} tampered null threshold <= {mt.group(1)!r} dB (must be <= {null_lim:g})')
+        mdc = re.search(r'\bdc\s+([^\s]+)\s*V\b', s)
+        if mdc:
+            dcv = _pfloat(mdc.group(1))
+            if dcv is None or abs(dcv) > 1e-4:
+                errs.append(f'{bn} numeric dc {mdc.group(1)!r} V exceeds 1e-4 V threshold')
+            mtd = re.search(r'\bdc\s+[^\s]+\s*V\s*\((?:PASS|FAIL)\s*<=\s*([^\s)]+)\)', s)
+            if mtd:
+                tdv = _pfloat(mtd.group(1))
+                if tdv is None or tdv > 1e-4:
+                    errs.append(f'{bn} tampered dc threshold <= {mtd.group(1)!r} V (must be <= 1e-4)')
+    if null_hits == 0:
+        errs.append(f'{bn} missing numeric null <val> dB measurement')
+    # 0.16.22: the independent ngspice cross-check is REQUIRED evidence (a missing line used to pass: C++ DK vs Python DK share one model, so only ngspice is independent)
+    if not accepted and not re.search(r'^\s*oracle\s+ngspice\s*:', body, re.M | re.I):
+        errs.append(f'{bn} missing `oracle ngspice:` line (run `dk verify-cpp --oracle-spice`; ngspice is the independent check)')
+    return errs
+
+def _validate_audit4b(body, bn, accepted=False):
+    errs = []
+    if not ('=== 4B vs 4A ORACLE' in body or re.search(r'^=>\s*(PASS|BỎ QUA|SỬA)\b', body, re.M)):
+        errs.append(f'{bn} missing audit-4b oracle comparison output')
+        return errs
+    metric_hits = 0
+    for l in body.splitlines():
+        s = l.strip()
+        if not s or s.startswith('#'): continue
+        # Check whether this specific row claims PASS / BỎ QUA (a forged passing claim cannot be excused by ACCEPT)
+        claims_ok = bool(re.search(r'\bPASS\b|BỎ QUA', s))
+        skip_err = accepted and not claims_ok
+        # Null line
+        mn = re.search(r'Null\s*\(B-A re A rms\)\s+([^\s]+)\s*dB', s)
+        if mn:
+            metric_hits += 1
+            if not skip_err:
+                nv = _pfloat(mn.group(1))
+                if nv is None:
+                    errs.append(f'{bn} non-finite audit4b Null ({s[:80]!r})')
+                else:
+                    eff = nv
+                    mph = re.search(r'lệch pha\s+([-+0-9.eE]+)°.*dư sau bù gain\+pha\s+([^\s]+)\s*dB', s)
+                    if mph:
+                        phv = _pfloat(mph.group(1)); rv = _pfloat(mph.group(2))
+                        if phv is None or rv is None:
+                            errs.append(f'{bn} non-finite phase/residual null ({s[:80]!r})')
+                        elif abs(phv) < 5.0:
+                            eff = rv
+                    if eff > -60.0:
+                        errs.append(f'{bn} numeric audit4b null {eff:.2f} dB > -60.0 dB threshold')
+            continue
+        # Gain tuyệt đối B/A
+        mg = re.search(r'Gain tuyệt đối B/A\s+([^\s]+)\s*dB', s)
+        if mg:
+            metric_hits += 1
+            if not skip_err:
+                gv = _pfloat(mg.group(1))
+                if gv is None or abs(gv) > 0.5:
+                    errs.append(f'{bn} numeric audit4b abs gain {mg.group(1)!r} dB exceeds +-0.5 dB')
+            continue
+        # Harmonics H<k> A / B dBc
+        mh = re.match(r'H(\d+)\s+([^\s/]+)\s*/\s*([^\s]+)\s*dBc', s)
+        if mh:
+            metric_hits += 1
+            if not skip_err:
+                k = int(mh.group(1))
+                va, vb = _pfloat(mh.group(2)), _pfloat(mh.group(3))
+                if va is None or vb is None:
+                    errs.append(f'{bn} non-finite H{k} harmonic ({s[:80]!r})')
+                elif k >= 2:
+                    floor = -60.0 - 20.0 * math.log10((k * k) / 4.0)
+                    if max(va, vb) >= floor:
+                        if abs(va - vb) > 6.0:
+                            errs.append(f'{bn} numeric H{k} diff {abs(va - vb):.2f} dB > 6.0 dB (floor {floor:.1f} dBc)')
+                        if k % 2 == 0 and 'lệch dấu' in s:
+                            errs.append(f'{bn} even-order H{k} sign flip above floor')
+            continue
+        # Spur không hài (alias)
+        ms = re.search(r'Spur không hài \(alias\)\s+([^\s]+)\s*@([^\s]+)\s*Hz\s*/\s*([^\s]+)\s*@([^\s]+)\s*Hz\s*dBc', s)
+        if ms:
+            metric_hits += 1
+            if not skip_err:
+                sa, fa, sb, fb = (_pfloat(ms.group(i)) for i in (1, 2, 3, 4))
+                if None in (sa, fa, sb, fb):
+                    errs.append(f'{bn} non-finite spur measurement ({s[:80]!r})')
+                elif max(sa, sb) >= -80.0 and (sb - sa) > 6.0 and fb <= 20000.0:
+                    errs.append(f'{bn} numeric audible spur {sb:.1f} @{fb:.0f} Hz vs {sa:.1f} dBc exceeds +6 dB / -80 dBc floor')
+    if metric_hits == 0:
+        errs.append(f'{bn} missing numeric audit4b measurements (Null, Gain, H<k>, or Spur)')
+    # 0.16.22: each level block must carry its own Null, abs Gain and >= 2 harmonic rows (deleting the H rows used to pass: only `Null` was required)
+    blocks_ = re.split(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b.*$', body, flags=re.M)[1:]
+    for bi_, blk_ in enumerate(blocks_, 1):
+        body_l_ = [l_.strip() for l_ in blk_.splitlines() if l_.strip() and not l_.lstrip().startswith('#')]
+        n_null_ = sum(bool(re.search(r'Null\s*\(B-A re A rms\)\s+\S+\s*dB', l_)) for l_ in body_l_)
+        n_gain_ = sum(bool(re.search(r'Gain tuyệt đối B/A\s+\S+\s*dB', l_)) for l_ in body_l_)
+        n_h_ = sum(bool(re.match(r'H\d+\s+\S+\s*/\s*\S+\s*dBc', l_)) for l_ in body_l_)
+        n_nyq_ = sum(bool(re.match(r'H\d+\s*>\s*fs/2', l_)) for l_ in body_l_)
+        n_spur_ = sum(bool(re.search(r'Spur không hài \(alias\)', l_)) for l_ in body_l_)
+        if n_null_ < 1 or n_gain_ < 1 or (n_h_ < 2 and not (n_nyq_ >= 2 and n_spur_ >= 1)):
+            errs.append(f'{bn} level block {bi_} incomplete: Null {n_null_}, abs Gain {n_gain_}, H rows {n_h_} (need 1, 1, >= 2)')
+    return errs
+
+# 0.16.26: V Doan 16/12: "no threshold, as light as possible". 25 % was a FAIL that a busy computer decided (one binary: 25.1 % and 28.4 % an hour apart) and that no
+# 7-transistor preamp in clip could meet. A FAIL now means: does not play in real time. Above CPU_WARN the check says so in plain sight. 192 kHz hosts: WARN only.
+CPU_WARN, CPU_FAIL = 25.0, 95.0
+
+def cpu_heavy(body):
+    v = [(float(p), float(f)) for p, f in re.findall(r'([0-9.]+)\s*%\s*@\s*([0-9.]+)\s*k', '\n'.join(l for l in body.splitlines() if not l.lstrip().startswith('#'))) if float(p) > CPU_WARN]
+    return f'{len(v)} point(s) above {CPU_WARN:g} % of one core, worst {max(v)[0]:g} % @ {max(v)[1]:g}k: lighter = lower --os if os-pick allows it, or --linearize a part that barely moves' if v else ''
+
+def _validate_cpu(body, bn, max_pct=CPU_FAIL):
+    errs = []
+    max_ns = (1e9 / 48000.0) * (max_pct / 100.0)
+    data_body = '\n'.join(l for l in body.splitlines() if l.strip() and not l.lstrip().startswith('#'))
+    ns_vals = re.findall(r'([^\s(]+)\s*ns/(?:stereo_)?spl\b', data_body)
+    pct_vals = re.findall(r'([^\s(]+)%\s*@\s*([0-9.]+)\s*k', data_body)
+    ss_vals = re.findall(r'([^\s(]+)\s*s/s\b', data_body)
+    cpu_vals = re.findall(r'([0-9.]+)\s*%\s*CPU\b', data_body)      # `5.01% CPU` (cpu_bench output): was never read
+    if not (ns_vals or pct_vals or ss_vals or cpu_vals):
+        errs.append(f'{bn} missing CPU measurement (ns/spl, % @ fs, or s/s)')
+        return errs
+    for raw in ns_vals:
+        v = _pfloat(raw)
+        if v is None or v <= 0.0 or v > max_ns:
+            errs.append(f'{bn} CPU {raw} ns/spl invalid or exceeds real-time ceiling {max_ns:.1f} ns/spl ({max_pct:g}% @ 48k)')
+    for raw_p, raw_fs in pct_vals:
+        vp = _pfloat(raw_p)
+        if vp is None or vp < 0.0 or (vp > max_pct and (_pfloat(raw_fs) or 0.0) <= 96.0):
+            errs.append(f'{bn} CPU {raw_p}% @ {raw_fs}k invalid or exceeds {max_pct:g}% ceiling')
+    for raw_c in cpu_vals:
+        vc = _pfloat(raw_c)
+        if vc is None or vc < 0.0 or vc > max_pct:
+            errs.append(f'{bn} CPU {raw_c}% CPU invalid or exceeds {max_pct:g}% ceiling')
+    for raw_s in ss_vals:
+        vs = _pfloat(raw_s)
+        if vs is None or vs <= 0.0 or vs > (max_pct / 100.0):
+            errs.append(f'{bn} CPU {raw_s} s/s invalid or exceeds {max_pct / 100.0:.2f} s/s ({max_pct:g}% ceiling)')
+    return errs
+
+def _validate_pluginval(body, bn):
+    errs = []
+    if not (re.search(r'Strictness level:\s*10\b', body) and re.search(r'^SUCCESS\s*$', body, re.M)):
+        errs.append(f'{bn} missing pluginval strictness 10 SUCCESS')
+    failed_lines = [l.strip() for l in body.splitlines()
+                    if re.search(r'\bFAILED\b', l) and not re.search(r'\b0\s+FAILED\b', l)]
+    if failed_lines:
+        errs.append(f'{bn} pluginval contains {len(failed_lines)} FAILED line(s) (e.g. {failed_lines[0][:60]!r})')
+    return errs
+
+def release_verdict_bad(path, decisions_text):
+    """L45/C1/C3. -> [msg] for an evidence file holding a failing/incomplete verdict line unless ACCEPTed in the last block of DECISIONS.md with matching sha256."""
+    body = open(path, encoding='utf8', errors='replace').read()
+    hits = []
+    for l in body.splitlines():
+        s = l.strip()
+        if s.startswith('# diag'): continue        # 0.16.14: the full-band null of audit-4b is printed as a diagnostic copy (not gated); only the gated verdict counts
+        if (re.match(r'=>\s*(S[ỬUƯ]A|FAIL)\b', s, re.I) or re.match(r'FAIL\b', s)
+                or re.search(r'\(FAIL[:)\s]', s) or re.search(r':\s*FAIL\b', s)
+                or re.match(r'rc=-?[1-9]', s) or 'verdict SỬA' in s
+                or re.match(r'FAILED\b', s) or re.search(r'(?<!\d )\bFAILED:', s) or re.search(r'\bFailed to run\b', s, re.I)
+                or re.search(r'\bsegmentation fault\b|\bcore dumped\b|AddressSanitizer|runtime error:', s, re.I)
+                or re.search(r'oracle\s+\w+\s*:\s*(?:FAIL|NOT RUN)\b', s, re.I)
+                or re.search(r'\bNOT RUN\b', s)):
+            hits.append(s)
+        else:
+            mm = re.search(r'Mutation score:\s*(\d+)\s*/\s*(\d+)', s)
+            if mm and mm.group(1) != mm.group(2):
+                hits.append(s)
+    if not hits: return []
+    bn = os.path.basename(path)
+    fsha = sha(path, 8)
+    scope = last_block(decisions_text) if '## Block' in decisions_text else decisions_text
+    scope_clean = re.sub(r'```.*?```', '', scope, flags=re.S)
+    m_acc = re.search(
+        r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn)
+        + r'\s+sha256=([0-9a-f]{8,64})\s*[:\u2014-]\s*\S.{14,}$',
+        scope_clean, re.M | re.I,
+    )
+    if m_acc and m_acc.group(1)[:8].lower() == fsha.lower():
+        return []
+    return [f'{bn} holds {len(hits)} failing verdict line(s) (e.g. {hits[0][:60]!r}); fix it or write `ACCEPT {bn} sha256={fsha}: <reason>` in the last block of DECISIONS.md']
+

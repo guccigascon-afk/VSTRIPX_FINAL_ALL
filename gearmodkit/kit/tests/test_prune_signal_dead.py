@@ -6,7 +6,7 @@ import numpy as np
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(KIT, "tools"))
-import gmk.dkcmd as dkcmd
+import gmk.dk as dkcmd
 
 NET = """# Test netlist with live stage (Q2) and bypassed stage (Q1) sharing ideal 24V rail VP
 R_IN   R       1k          1=IN  2=N1
