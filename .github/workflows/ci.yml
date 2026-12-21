@@ -3,7 +3,9 @@ name: CI (Gear Mod Kit + V-STRIP X)
 on:
   push:
     branches: [main, "feat/**"]
+    paths-ignore: ["gearmodkit/STATE.md", "gearmodkit/docs/**", "START_HERE.md"]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -38,7 +40,11 @@ jobs:
           python3 -I gearmodkit/kit/tests/test_audit_fixes.py gearmodkit/kit/tools/gmk.py
           python3 -I gearmodkit/kit/tests/test_dk_rt_safety.py gearmodkit/kit/tools/gmk.py
           python3 -I gearmodkit/kit/tests/test_dk_partition_table_pots.py
-      - name: Run full gmk.py selftest
+      - name: Run fast gmk.py selftest (push to feat/**)
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: python3 -u -I gearmodkit/kit/tools/gmk.py selftest --fast
+      - name: Run full gmk.py selftest (main, pull request, manual)
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
         run: python3 -u -I gearmodkit/kit/tools/gmk.py selftest
       - name: Run MP573 release gate
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root mp573_gate --release --allow-accept
