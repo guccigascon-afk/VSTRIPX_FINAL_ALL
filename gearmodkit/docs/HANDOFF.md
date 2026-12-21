@@ -4,20 +4,27 @@
 
 > Luật làm gear ở `kit/AGENTS.md`; đích, hiện trạng, plan ở `STATE.md`. File này nói cách bảo trì/phát hành kit, và §0 là bàn giao cuối 18/12 (Claude -> agent sau, chỉ đọc git). Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
 
-## 0. KIỂM LẠI CHAT 18/12 (bàn giao cho agent sau; đọc trước khi làm tiếp)
-Thang dừng dùng Claude, agent sau chỉ đọc git (không có memory của Claude). Nhánh: `feat/v1-kit-and-vstripx` = kit 0.16.31 (PR #3–#6 merge, CI xanh). PR #2 (nhánh này -> `main`) còn mở; `main` = `d6085a1`, cũ 147 commit, KHÔNG đụng.
+## 0. BÀN GIAO 21/12 cho LLM khác (đọc trước; số nào cũng chạy lại trước khi tin)
+Kit: `guccigascon-afk/VSTRIPX_FINAL_ALL` nhánh `feat/v1-kit-and-vstripx` (HEAD 5d2c999 lúc viết; `main` d6085a1 cũ, KHÔNG đụng). Gear: repo private `guccigascon-afk/gmk-gears` nhánh `main` (02f8e69); CI gears tự checkout kit nhánh trên về `gearmodkit/`. Kế hoạch DUY NHẤT: `STATE.md` §0c + luật §0e; file này chỉ trỏ, không thay STATE.
 
-**Việc chính theo STATE §1:** một kit tổng quát cho nhiều gear, không làm tay từng gear. Gợi ý CHƯA kiểm, không phải việc đã giao: tách dữ liệu từng gear (`*_gate`, `evidence`) khỏi kit lõi để gear mới không làm kit phình thêm (hiện `find`: 2 thư mục `*_gate` ở gốc, 113 thư mục tổng; con số "~176" Thang nói chơi). Không refactor khi Thang chưa giao. Trước khi chọn việc, đọc `docs/USER_PROMPTS.md` và STATE §6.
+**Đích** (lời Thang 17/12, `docs/archive/STATE_until_20261221.md:125-128`): một kit, nhiều gear, không có máy thật; tiếng giống hardware tới mức agent làm thêm cũng không giống hơn; CPU thấp nhất, phẳng.
 
-**Đã hoãn theo ý Thang (18/12), đừng tự khởi động lại:** chạy lại AB528 từ đầu bằng agent mới tinh; đọc nốt GroupDIY (dossier `gearmodkit/refs/groupdiy_dossier_20261218.md` chỉ đọc một phần: chưa đọc Calrec PQ 10, Neve Portico, DIY DUAL GE, [BUILD] The F, DB54, GSSL add-on, TG1 Zener, PYE, SB4000, STA Level); MP573 CPU (~92 %, Newton).
+**Danh sách việc Thang giao (prompt tiếp quản 21/12, thứ tự chỉ đổi khi có số đo) và trạng thái:**
+| # | Việc | Trạng thái | Bằng chứng |
+|---|---|---|---|
+| 1 | CI xanh; VS1 (segfault pluginval s10 V-STRIP X ubuntu) | CI kit xanh tới 9134c88 (run 50843078696); gears xanh (run 50847397829). **VS1 CHƯA rõ gốc, vẫn xảy ra**: run gears 50792046766 lần 1 (7d6f012) SIGSEGV ngay sau "Fuzz parameters" = test cuối, tức lúc huỷ plugin. Local: seed 0x45466db 3/3 PASS, Release 0/39, VST3 ASan+UBSan 12/12 sạch. Từ 02f8e69 pluginval Linux chạy dưới gdb (`gmk-gears/tools/run_crashcatch.sh`): lần crash sau có backtrace mọi thread trong log CI | gmk-gears PR #1 |
+| 2 | K1b fixture EF86 thật | XONG ace7679 (Philips/Valvo 216 điểm). curve-check max 52,12 % / median 2,60 %: chỉ PASS với `--max-err 60`, model EF86 vẫn UNVERIFIED | `fixtures/ef86_curve/` |
+| 3 | TS-X8 (TS500 méo mức cao, 15 kHz) | Gốc chính = cấu hình audit sai P1 (sản phẩm 0,525886, Oracle 0,5); sửa + guard pot (PR #11, 5d2c999). CÒN: Mid/Lo +12 dBu null −38,2/−37,1 dB, 15 kHz pha +6,88°; `--vfs-out 62.326` vẫn là số fit. TS500 KHÔNG đóng băng (Thang 21/12) | STATE dòng TS-X8; `VDLTS500_0_1_6/tests/x8_20261221/`; `/mnt/project-files/gmk/x8_20261221/FINDINGS.md` (ngoài repo) |
+| 4 | ST1 đo `selftest --fast` | XONG: CI 190 s (run 50755764139) | STATE |
+| 5 | L-REPO | XONG (PR #10 c1ab640); gmk-gears `parked/ab528_gate` (kit 0dd650a), `parked/vstripx` (kit 24cc523) khôi phục byte-exact, không vứt gì | `gmk-gears/parked/README.md` |
+| 6 | Dọn STATE | XONG (§0c + §0e; lịch sử `docs/archive/`) | |
+| 7 | **Việc chính: V3 + M-B** | V3 ĐẠT null không bảng (45dcb29, ydc f4029e0). **M-B CHƯA ĐẠT**: rude_tube 4,46x/4,13x (bản giao), MP573 11,9x, đích ≤ 1,10; hướng đã loại bằng số ghi trong STATE. Lỗi mở từ audit (STATE 2061329): D1 High evidence verify-cpp MP573 không kiểm header đang ship; D2 High 6 bản runtime rude_tube trong gmk-gears chưa có sửa ydc, CI chỉ cmp 3 bản mp573; D4 Medium ydc phụ thuộc tín hiệu khi vặn núm; D5 Medium audit4b MP573 `--product` trỏ /tmp | STATE dòng V3/M-B |
 
-**Sự thật đã kiểm, giữ nguyên:**
-1. Phép thử agent độc lập mới đạt MỘT PHẦN: agent AB528 đã đọc STATE + memory (không phải agent mới tinh), đo trên VM nhiễu 1,4-1,8x. "Tái lập giữa hai agent" là báo quá tay.
-2. Chưa hết cỡ: MP573 ~92 % CPU; AB528 17-60 % CPU stereo 96k, CHƯA release (4 PROXY, lõi biến áp UTM2545/3523 không có dữ liệu, anchor 3/16, audit_diff 1,7 mV). Thiếu Windows/macOS/DAW/ABX (pluginval chỉ Linux). Woods/X8 TS500 chưa đóng (méo biến áp trầm đi ngược Woods, NMR ≤ -18 dB). A28-A30 chưa làm. SPICE card thiếu (BC560C/2N6491/Z5V1/LED) cần proxy cho phép onsemi.com + assets.nexperia.com, hoặc Thang tự tải. groupdiy.com bị proxy chặn qua curl, browser pane của app đọc được.
-3. Nợ kit: `--config` bỏ qua `--set` toàn cục (thêm P1=1 vào từng config); thiếu hướng dẫn chọn V/FS trong tài liệu slim (một `--level` cho 18 gain config làm Z6k_G1 FAIL ở -50, dùng -40); nhãn "kept nonlinear (heard)" của os-pick gây hiểu nhầm; `compiler.py` của SAT và TS500 chưa vá STB_GNU_UNIQUE (không có block_probe nên rủi ro thấp); YAML tên bước CI không được chứa ": ".
-4. Nhánh merge rồi, xoá được (proxy chặn xoá từ phiên Claude): `fix/ospick-bass-signal-0.16.29`, `fix/tblshare-rt-0.16.30`, `feat/preamp7t-port-table`.
-5. Cách Thang làm việc: quyết và làm, không hỏi lại; CI xanh thì tự merge vào `feat/v1-kit-and-vstripx`, không xin duyệt; kết luận trước, ngắn, tiếng Việt, không nịnh; ít thread, ít token; không chạy lại full selftest khi CI xanh; không đề xuất đo máy thật.
-6. Claude đã sai, đừng lặp: giả thuyết MP573 "clean" do -0,8 dBu (đã rút); đẩy việc Chrome sang máy Thang dù Thang cấm động vào máy; chồng chỉ thị lên thread Thang vừa thêm; tự chấm "hết cỡ" khi chưa đạt; mỗi gear làm xong lại để kit phình thêm.
+**Nợ bằng chứng còn lại:** selftest ĐẦY ĐỦ chưa chạy trên HEAD (CI chưa từng có `workflow_dispatch`; chạy đúng 1 lần trước tag 1.0). rude_tube_proj_src `check --release` 13 FAIL (đo 21/12 trước V3). AB528 hoãn (4 PROXY, anchor 3/16, số đo trên kit 0.16.31 cũ). "F11 fail trên py3.13" là thiếu scipy, không phải lỗi python.
+
+**Luật (Thang):** ĐẠT = lệnh + rc cùng phiên; không hỏi người dùng việc kỹ thuật, tự quyết theo §0e và ghi STATE; TDD (phép đo FAIL trước rồi sửa); kit push chỉ `feat/v1-kit-and-vstripx` hoặc PR vào đó, không force, không rewrite history; gmk-gears qua PR; không tạo file .md kế hoạch mới; không số đo máy thật làm điều kiện; không đóng băng cái chưa hết cỡ; ít token, kết luận trước, tiếng Việt.
+
+**Bẫy đã gặp:** (a) chạy `test_audit_fixes.py` cần `sys.argv[1]` = đường dẫn gmk.py và numpy+scipy; F10 chỉ chạy khi `mp573_gate` nằm cạnh `gearmodkit/` (CI gears có bước riêng, FAIL nếu SKIPPED). (b) CI kit bỏ lượt PR cùng repo, `feat/**` chạy `--fast`; selftest đầy đủ chỉ main/`workflow_dispatch`. (c) CI gears có concurrency cancel-in-progress: push đè huỷ run đang chạy. (d) Runner có lúc shutdown giữa bước ASAN (50770316002 lần 1): chạy lại một lần trước khi kết luận. (e) Memory/báo cáo của agent trước từng ghi sai ("CI gears xanh", "EF86 CSV không có ở đâu"): đối chiếu file:dòng/run id trước khi tin. (f) Tiến trình nền chết khi lượt kết thúc: việc dài chạy `setsid nohup`.
 
 ## 1a. Trạng thái 16/12 (kit 0.16.27; CHƯA xác nhận lại ở 0.16.31: chạy lại `check`/`selftest` trước khi phát hành, xem STATE §0) — thay cho mọi số cũ hơn ở dưới
 | Mục | Kết quả | Lệnh |
