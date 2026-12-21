@@ -109,7 +109,10 @@ def _emit_tables(lines, tail, opt, outdir, ns_, net, cfgs):
     from gmk import tablegen
     spec = opt['--table']; k, r, N = (2, 3, 512) if spec == 'auto' else (int(x) for x in spec.split(','))
     rates = [float(x) for x in opt['--table-fs'].split(',') if x] or tablegen.solve_rates(int(opt.get('--os') or 8))
-    vin = float(opt.get('--table-vin') or opt.get('--vfs-in') or 1)
+    from gmk.inputs import table_vin, fail
+    _cv, _per = table_vin(opt['--table-vin']) if opt.get('--table-vin') else (None, {})
+    if _per: fail('--table-vin S<n>=<vin> needs dk partition / dk bridge --cut (no stages here)')
+    vin = float(_cv or opt.get('--vfs-in') or 1)
     kit_rt = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
     tmps = []
     got = {}

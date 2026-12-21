@@ -32,6 +32,12 @@ Bỏ luật cũ "không thêm lệnh/stage mới": thêm khi nó phục vụ m�
 - N6 phép thử agent-sạch: một agent chỉ có gói slim đi hết quy trình trên gear có sẵn (rude_tube), ghi ma sát; kết quả audit clean-room hôm nay là bản nháp của phép thử này.
 - N7 project rude_tube (Gemini): thiếu nguồn raw, evidence cũ hơn DSP, DECISIONS lệch netlist. Làm sau N2–N4; không vứt.
 
+## 0c. KẾ HOẠCH PHÁT HÀNH (21/12, thay danh sách N1–N7; mỗi mốc có cửa ra đo được, người chấm là lệnh, không phải lời)
+- M-A KIT 1.0 (phát hành kit, không chờ từng gear): cửa ra = (1) selftest rc=0 [ĐẠT 21/12, 275 PASS] (2) CI Linux+Windows xanh [CHỜ: kết quả sau push 809c2f2] (3) ma trận phủ lớp linh kiện nằm trong tài liệu kit, ô trống FAIL rõ [ĐẠT: test_coverage_matrix] (4) một agent chỉ có gói slim đi hết netlist→bridge→CPU trên mạch mẫu [ĐẠT 21/12 trên ce_bjt, ~2,5 phút; thiếu bước build VST3 vì máy không có JUCE, kiểm trên CI/Windows].
+- M-B CPU PHẲNG (mục tiêu của bạn, CHƯA ĐẠT): cửa ra = mỗi gear có số slowest/fastest ≤1,10 HOẶC `os-pick` FAIL ghi số + lý do. Hiện: rude_tube 4,36, MP573 11,9. Việc đang làm: `--table-vin` theo tầng (đòn bẩy đã đo: S2 tràn bảng từ −10 dBFS). Kế tiếp nếu không đủ: bảng/mạng nhỏ cho tầng đèn S3. Backup: phát hành gear với CPU công bố bằng số thật (không nhãn "phẳng"), `os-pick` FAIL hiện trên gói.
+- M-C rude_tube 1.0: cửa ra = `check --release` 0 FAIL. Hiện 18 FAIL; DSP: null −33…−58 dB ở +4 dBu (nguyên nhân đang phân lập); nguồn: 7/10 PDF lấy lại khớp sha, 3 không tái tạo được (Scribd, trang rác, PDF người in) → ghi manifest "không tái tạo được" nếu không có bản thay.
+- QUY TẮC KHÔNG BÁO "XONG": chỉ ghi ĐẠT khi có lệnh + rc trong cùng phiên; agent báo cáo không phải bằng chứng cho đến khi tôi chạy lại.
+
 ## 1. Đích (lời Thang 17/12)
 Một kit, nhiều gear, không có máy thật. Sản phẩm ngang các hãng đầu ngành ở hai mặt:
 1. **Tiếng:** giống hardware tới mức có bắt agent làm gì thêm cũng không giống hơn được nữa. Không có bench thì tìm bench trên mạng, bench của máy lân cận, hoặc suy luận có căn cứ. Cấm bỏ cuộc. Tự động hoá để agent và nhân viên ít việc nhất.
@@ -80,6 +86,12 @@ Nghiên cứu: decomposition + bảng của Holters/Zölzer và Mačák (hsu-hh.
 **Nguồn đo tìm thấy ngay trong lượt này** (chứng minh mạng còn nhiều): JLM Audio, méo 20 Hz của Neve 10468 và 5 biến áp thay thế, có số [M, jlmaudio.com/Neve transformer info]; luận văn Moore (Huddersfield) đo 1176, LA-2A, Fairchild 670, dbx165A [chặn bot, mở bằng browser]; bài đo 6 máy LA-2A [T]; ms-tas.com đo Neve 1081, Fairchild bằng APx515 [T]; Gearspace t=1106998 trang 6, đồ thị méo 3 module Colour của Bart HRK [T]; dataset SSL bus comp, DAFx25 và arXiv 2606.18573 [T]; tone3000 có nhiều capture Neve 1073, LA-2A [T].
 
 Bẫy của capture neural: ESR 0,0001 nghĩa là năng lượng sai lệch chỉ thấp hơn tín hiệu khoảng 40 dB, nên hài yếu hơn khoảng −40 dBc từ capture không tin được. Dùng cho đáp tuyến, đường nén, hài mạnh. Đọc điều khoản của từng capture trước khi dùng.
+
+## 4b. KIỂM LẠI MỤC 4 BẰNG NGUỒN ĐÃ MỞ ĐỌC (21/12) — thắng mục 4 khi lệch
+- XÁC NHẬN: Cytomic MNA + quasi-Newton, gộp sẵn phần tuyến tính (cytomic.com/faq/decisions). Holters/Zölzer: tách hệ phi tuyến giảm O(N²)→O(N) mỗi vòng Newton, NHƯNG chỉ tách chính xác, không qua đường hồi tiếp toàn cục. Mačák/DAFx-12: bảng tra nhiều chiều nổ bộ nhớ (bảng 4D/7D gốc 53 GB mỗi bảng). Yeh/Abel/Smith 2010: K-method giải bằng Newton hoặc bảng N-D tính trước. pluginval mức 1–10, mức 5 là mức thấp nhất được công nhận, exit code 0/1 cho CI (mức 10 là chọn lựa của kit, không phải chuẩn ngành).
+- SỬA: Simper 2017 chỉ là kế hoạch (solver CPU cố định "PDK" xuất hiện ở The Scream 2018; không suy ra "Newton cố định số vòng"); The Scream bảng tính trước chỉ ở bản non-HD. UAD: % DSP cố định là DSP SHARC dành sẵn, không chứng minh CPU native phẳng. Softube: engine tự sinh C từ mô hình rời rạc rồi tối ưu tay theo NỀN TẢNG, và chính họ nói chưa có cách để máy chấm độ khác biệt nghe được. Brainworx: oversample cao chỉ ở phần mạch quan trọng (≥176 kHz), "ca xấu nhất" là lý do trên DSP dành sẵn. Waves: lặp đo-nghe nhiều vòng, schematic "rất có ích" (không bắt buộc), fit nhiều phép đo để suy giá trị linh kiện kể cả ký sinh.
+- KHÔNG CÓ NGUỒN CÔNG KHAI: hãng lớn dùng null test, ABX hay ngưỡng nghe định lượng. Đó là lựa chọn riêng của kit (tai máy chấm trong ear.py), không được viết là "chuẩn ngành". Chi phí mô phỏng mạch tăng theo lập phương số node (Wave Arts/Gardner, SOS 2010).
+- Ý nghĩa cho M-B: hướng giảm CPU phẳng có nền khoa học thật (bảng tra có giới hạn chiều, tách hệ, oversample theo khối), nhưng KHÔNG có hãng nào công bố đã đạt "CPU phẳng native"; mục tiêu ≤1,10 là mục tiêu của kit, phải tự chứng minh bằng số.
 
 ## 5. PLAN (17/12 16 giờ, dựa trên số ở mục 3; đúng thứ tự)
 **Luật cứng:** Không bước nào cần Thang đo, nghe, build. Không tăng phiên bản, không nói "đóng băng" trước khi việc 3 đạt. Bước nào trượt điều kiện dừng thì báo số và dừng, không đắp thêm.

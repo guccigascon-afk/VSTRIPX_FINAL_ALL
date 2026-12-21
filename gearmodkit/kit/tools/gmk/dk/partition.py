@@ -8,16 +8,49 @@ import audit_netlist
 from gmk.dk.common import _config_cpp_literal
 from gmk.dk.setup import dk_setup
 
+
+def _ac_node(S, f_hz, node):
+    """small-signal node voltage per unit source at f_hz, linearised at the DC operating point of S's model (same Y as the Thevenin step)."""
+    import numpy as np
+    M_ = S['model']; _, ok = M_.dc()
+    if not ok: raise ValueError('DC failed')
+    _, J = M_.dev.eval(M_.v_dc)
+    Y = S['m']['G'] + 1j * 2 * math.pi * f_hz * (S['m']['U'] @ S['m']['Q']) + M_.Ni @ J @ M_.Nv
+    return complex(np.linalg.solve(Y, S['m']['b'].astype(complex))[S['ix'](node)])
+
+
+def cut_loading_error(S_mono, stage_S, cut_nodes, out_node, freqs):
+    """Linear (small-signal) coupling error of a sequential cut. The kit drives stage k+1 with the OPEN-circuit output of stage k behind a series
+    resistance Re(Z_out(1 kHz)) (partition.py dk_partition, `rs_next`): exact for a purely resistive source impedance, wrong when Z_out is
+    reactive / frequency dependent (error ~ (Z_out - Re Z_out(1k)) / (Z_out + Z_load)). Returns ({cut: worst dB}, end-to-end dB), dB = 20 log10 |H_kit - H_mono| / |H_mono|."""
+    import numpy as np
+    per = {c: -300.0 for c in cut_nodes}; e2e = -300.0
+    for f in freqs:
+        Hm = lambda n: _ac_node(S_mono, f, n)
+        cum = 1.0 + 0j
+        for i, c in enumerate(cut_nodes):
+            cum *= _ac_node(stage_S[i], f, c)                       # open-circuit output of stage i (load '')
+            v_kit = cum * _ac_node(stage_S[i + 1], f, c)              # same node as seen by stage i+1: divider Rs/Z_load
+            h = Hm(c)
+            per[c] = max(per[c], 20.0 * math.log10(max(abs(v_kit - h), 1e-30) / max(abs(h), 1e-30)))
+        h_o = Hm(out_node); k_o = cum * _ac_node(stage_S[-1], f, out_node)
+        e2e = max(e2e, 20.0 * math.log10(max(abs(k_o - h_o), 1e-30) / max(abs(h_o), 1e-30)))
+    return per, e2e
+
 def dk_partition(net, opt):
     """dk partition <net> --cut NODE[,NODE2,...] --models lib --map m --in A[,B] --out C[,D] [--board B]
-       --config NAME=SET[;...] --name ns [--outdir DIR] [--table auto|K,R,N] [--table-fs 96000,...] [--vfs-in V] [--os 2|4|8]
-       [--linearize-stage1 Q1,Q2,Q3] [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]"""
+       --config NAME=SET[;...] --name ns [--outdir DIR] [--table auto|K,R,N] [--table-fs 96000,...] [--table-vin V|V,S2=A,S4=B|S2=A] [--vfs-in V] [--os 2|4|8]
+       [--linearize-stage1 Q1,Q2,Q3] [--cut-check fail|warn|off] [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]"""
     import fnmatch, json, tempfile
     import numpy as np, dk_engine as dk
     cut_nodes = [c.strip() for c in opt.get('--cut', '').split(',') if c.strip()]
     if not cut_nodes or not opt.get('--in') or not opt.get('--out'):
         usage_exit(dk_partition.__doc__)
     cut_label = ','.join(cut_nodes)
+    from gmk.inputs import table_vin, fail
+    tv_common, tv_per = table_vin(opt['--table-vin']) if opt.get('--table-vin') else (None, {})
+    bad_st = [i for i in tv_per if i > len(cut_nodes) + 1]
+    if bad_st: fail(f'--table-vin {opt["--table-vin"]!r}: stage S{bad_st[0]} does not exist, --cut {cut_label} makes S1..S{len(cut_nodes) + 1}')
     want_json = bool(opt.get('--json'))
     do_oracle = bool(opt.get('--oracle-monolithic'))
     fs_test = float(opt.get('--fs') or 96000.0)
@@ -195,6 +228,31 @@ def dk_partition(net, opt):
             desc = ' -> '.join(f'S{i+1}(M={d["M"]},ns={d["ns"]},nv={d["nv"]})' for i, d in enumerate(st_dims))
             print(f'partition {name} @ {cut_label}: {desc}')
 
+            cc_mode = (opt.get('--cut-check') or 'fail').lower()
+            if cc_mode not in ('off', 'warn', 'fail'): sys.exit('FAIL dk partition --cut-check must be off|warn|fail')
+            if cc_mode != 'off':
+                worst = {c_: -300.0 for c_ in cut_nodes}; worst_e2e = -300.0; where = {}
+                cc_pots = [None] + ([0.25, 0.75] if groups else [])   # config as given + two interior knob points (0/1 make the output ~0: relative error meaningless)
+                for pv in cc_pots:
+                    s_p = full_set if pv is None else st + (',' if st else '') + ','.join(f'{g}={pv:g}' for g in groups if g not in set_keys)
+                    try:
+                        Sm_c = dk_setup(net, dict(o_mono, **{'--set': s_p})) if pv is not None else S_mono
+                        stS = [dk_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(s_p, sd['refs'])})) if pv is not None else sd['S'] for sd in stages_data]
+                        per_c, e2e_c = cut_loading_error(Sm_c, stS, cut_nodes, dst_nodes[0], test_freqs)         # same band as the --oracle-monolithic null (--test-freqs, default 50,1000,15000)
+                    except (ValueError, np.linalg.LinAlgError, KeyError) as e:
+                        print(f'  cut-check {name} pot={pv}: skipped ({e})'); continue
+                    for c_, v_ in per_c.items():
+                        if v_ > worst[c_]: worst[c_] = v_; where[c_] = pv
+                    worst_e2e = max(worst_e2e, e2e_c)
+                for c_ in cut_nodes:
+                    lvl = 'FAIL' if worst[c_] > null_lim else ('WARN' if worst[c_] > null_lim - 6.0 else 'ok')
+                    print(f'  cut {c_}: loading error {worst[c_]:.1f} dB {lvl} (limit {null_lim:g} dB; Thevenin source Re Z_out(1k) vs reactive/loaded node)')
+                lvl = 'FAIL' if worst_e2e > null_lim else ('WARN' if worst_e2e > null_lim - 6.0 else 'ok')
+                print(f'  cut end-to-end linear coupling error {worst_e2e:.1f} dB {lvl} (limit {null_lim:g} dB)')
+                if worst_e2e > null_lim and cc_mode == 'fail':
+                    sys.exit(f'FAIL dk partition: cut {cut_label} is not transparent (linear coupling error {worst_e2e:.1f} dB > {null_lim:g} dB at {name}); '
+                             'cut a node with light reverse load / resistive source impedance, merge the stages, or pass --cut-check warn|off to emit anyway')
+
             if do_oracle:
                 pot_vals = [float(x) for x in opt['--test-pots'].split(',') if x.strip()] if opt.get('--test-pots') else ([0.0, 0.5, 1.0] if groups else [0.5])
                 vpk = 0.7746 * (10.0 ** (level_dbu / 20.0)) * math.sqrt(2.0)
@@ -231,7 +289,7 @@ def dk_partition(net, opt):
                     pot0.append(min(max(float(v_ if v_ is not None else 0.5), 0.0), 1.0))
 
                 # Propagate nominal --vfs-in through stages to size each stage's tablegen vin accurately
-                stage_vins = [float(opt.get('--table-vin') or opt.get('--vfs-in') or 1.0)]
+                stage_vins = [float(tv_common or opt.get('--vfs-in') or 1.0)]
                 if opt.get('--table'):
                     fs_prop = float(opt.get('--fs') or 96000.0)
                     t_p = np.arange(2400) / fs_prop
@@ -264,6 +322,7 @@ def dk_partition(net, opt):
                         sig_nom = y_n
                         sig_p = y_p * (pk / pk_hi) if pk_hi > pk and pk_hi > 1e-12 else y_p
 
+                fit_vins = [tv_per.get(i + 1, v) for i, v in enumerate(stage_vins)]       # P1: per-stage override changes the fit only, not the propagation to the next stage
                 stage_exprs = []
                 sum_ns = 0; sum_nv = 0; cfg_max_M = 0
                 for si, sd in enumerate(stages_data):
@@ -272,12 +331,12 @@ def dk_partition(net, opt):
                         # Fit table basis at nominal pot0 (with empty livepots for tablegen's fixed-circuit dump/run)
                         e_fix, _, _, _, _ = _config_cpp_literal(f'S{si+1}', sd['S'], rows, [], [], [], dc_out_sub=sd['v_dc'])
                         has_gs = bool(sd['S']['m'].get('gshift'))
-                        ckey = hashlib.sha256(f'{e_fix}|{stage_vins[si]:.6g}'.encode()).hexdigest()[:16]
+                        ckey = hashlib.sha256(f'{e_fix}|{fit_vins[si]:.6g}'.encode()).hexdigest()[:16]
                         if ckey in tbl_cache:
                             tabs = tbl_cache[ckey]
-                            print(f'  --table {name}_S{si+1} (vin={stage_vins[si]:.4g} V): reused cached table ({len(tabs)} rates)')
+                            print(f'  --table {name}_S{si+1} (vin={fit_vins[si]:.4g} V): reused cached table ({len(tabs)} rates)')
                         else:
-                            tabs = _fit_stage_tables(f'{name}_S{si+1}', e_fix, has_gs, nv_i, stage_vins[si], td)
+                            tabs = _fit_stage_tables(f'{name}_S{si+1}', e_fix, has_gs, nv_i, fit_vins[si], td)
                             tbl_cache[ckey] = tabs
                         if tabs:
                             assert e_i.endswith('}')

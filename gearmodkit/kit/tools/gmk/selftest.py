@@ -1328,6 +1328,8 @@ def selftest_standalone():
         ('test_n3_cli_help.py', 'N3 every command: --help/-h rc 0 with usage and does not run the command; spice op without --print lists named nodes'),
         ('test_n5_gate_hardening.py', 'N5 check --release says freeze is the arbiter and lists cited evidence without a # cmd (hand-typed text, netlist+sha rewrite)'),
         ('test_angle_bracket_evidence.py', 'B1 a `<` in a code span (`<0.08 dB`) does not hide cited evidence files from the last-block scan; real <placeholders> still ignored'),
+        ('test_cut_loading_check.py', 'CUT dk partition/bridge --cut: small-signal coupling-error check per cut node BEFORE emit (Thevenin Re Z_out(1k) exact for resistive source, FAIL for reactive); estimate = oracle null; --cut-check warn|off'),
+        ('test_table_vin_per_stage.py', 'P1 --table-vin per stage (V,S2=A,S4=B): old syntax emit identical, only the listed stage changes, bad stage/vin/number = one FAIL line'),
         ('test_coverage_matrix.py', 'N4 coverage matrix: part type vs .model kind, tube core keys, dk emit --config, audit-4b unsupported guard, VERIFIED without curve channel, MOSFET spice-only, op-amp without model'),
         ('test_m2_block_table.py', '0.16.32 check: a component value in the DECISIONS block table that differs from the locked netlist = FAIL'),
         ('test_ospick_rules.py', '0.a bass -60 dB harmonic cap (<100 Hz) + 0.e V/FS-anchored dBFS defaults, --dbfs/--input-gain, +6 dBFS stability, linear/alias split'),

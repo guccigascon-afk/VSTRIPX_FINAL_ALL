@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""P1: `--table-vin` per stage for `dk partition` / `dk bridge --cut`.
+Old syntax (`--table-vin 0.6`) keeps the exact emit; `--table-vin 0.6,S2=1.5` (or `S2=1.5`, `2=1.5`) changes the port-table vin only at the listed stage
+(unlisted stages keep the common value and its propagated vin); a bad stage name / vin <= 0 / not a number = ONE `FAIL` line, no traceback, before any simulation.
+Usage: python3 -I kit/tests/test_table_vin_per_stage.py <path/to/gmk.py>"""
+import hashlib, os, re, subprocess, sys, tempfile
+
+GMK = os.path.abspath(sys.argv[1])
+KIT = os.path.dirname(os.path.dirname(GMK))
+TESTS = os.path.join(KIT, 'tests')
+NET = re.search(r'NET = """(.*?)"""', open(os.path.join(TESTS, 'test_dk_partition_table_pots.py'), encoding='utf-8').read(), re.S).group(1)
+# sha256 of the emitted header without `//` comment lines, made by the 0.16.32 kit with --table-vin 0.6 (bytes must not change when no per-stage item is given)
+GOLDEN_OLD = '6bd184cdd6073bd90a11ea69b5e3f128af9d4975fd5764a8be4c72b51d647c5e'
+fails = []
+
+def part(td, tag, vin, table='2,3,64'):
+    net = os.path.join(td, 't.net'); out = os.path.join(td, 'o_' + tag)
+    open(net, 'w', encoding='utf-8').write(NET)
+    cmd = [sys.executable, '-I', GMK, 'dk', 'partition', net, '--cut', 'N1,N3', '--cut-check', 'warn', '--in', 'IN', '--out', 'OUT', '--gnd', '0', '--set', 'P_DRV=0.5,P_OUT=0.5',
+           '--models', os.path.join(KIT, 'models', 'audio_std.lib'), '--name', 'pt3', '--outdir', out, '--table', table, '--table-fs', '96000', '--table-vin', vin]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+    sha = None
+    h = os.path.join(out, 'pt3_dk.h')
+    if os.path.isfile(h):
+        sha = hashlib.sha256('\n'.join(l for l in open(h, encoding='utf-8').read().split('\n') if not l.startswith('//')).encode()).hexdigest()
+    vins = dict(re.findall(r'--table CFG_(S\d) \(vin=([0-9.eE+-]+) V\)', r.stdout))
+    return r, sha, vins
+
+def must_fail(name, r, reason):
+    out = r.stdout + r.stderr
+    nfail = len([l for l in out.splitlines() if l.startswith('FAIL')])
+    if r.returncode == 0: fails.append(f'{name}: expected FAIL, got rc=0\n{out[-300:]}')
+    elif not re.search(reason, out): fails.append(f'{name}: failed (rc={r.returncode}) but not for /{reason}/\n{out[-300:]}')
+    elif nfail != 1 or 'Traceback' in out: fails.append(f'{name}: want ONE FAIL line and no traceback, got {nfail}\n{out[-300:]}')
+
+with tempfile.TemporaryDirectory(prefix='gmk_tvin_') as td:
+    rA, shaA, vA = part(td, 'old', '0.6')
+    if rA.returncode != 0: fails.append(f'(i) old syntax rc={rA.returncode}\n{(rA.stdout + rA.stderr)[-400:]}')
+    if shaA != GOLDEN_OLD: fails.append(f'(i) old syntax `--table-vin 0.6`: emit changed vs 0.16.32 (sha {shaA})')
+    if set(vA) != {'S2', 'S3'} or abs(float(vA.get('S2', 0)) - 0.5075) > 1e-3 or abs(float(vA.get('S3', 0)) - 0.1738) > 1e-3: fails.append(f'(i) propagated vins changed: {vA}')
+
+    rB, shaB, vB = part(td, 'st', '0.6,S2=1.5')
+    if rB.returncode != 0: fails.append(f'(ii) per-stage rc={rB.returncode}\n{(rB.stdout + rB.stderr)[-400:]}')
+    else:
+        if abs(float(vB.get('S2', 0)) - 1.5) > 1e-9: fails.append(f'(ii) S2 vin should be 1.5, got {vB}')
+        if vB.get('S3') != vA.get('S3'): fails.append(f'(ii) S3 (unlisted) vin changed: {vA.get("S3")} -> {vB.get("S3")}')
+        if shaB == shaA: fails.append('(ii) the S2 table did not change (same header sha)')
+
+    for i, (spec, why) in enumerate([('S9=1', r'--table-vin.*S9.*(stage|S1\.\.S3)'), ('Sx=1', r'--table-vin.*Sx'), ('S2=0', r'--table-vin.*S2.*> 0'),
+                                     ('S2=-1', r'--table-vin.*S2.*> 0'), ('S2=abc', r'--table-vin.*S2.*not a number'), ('abc', r'--table-vin.*not a number'),
+                                     ('0.6,0.7', r'--table-vin.*(twice|one common)')]):
+        r, _, _ = part(td, f'bad{i}', spec)
+        must_fail(f'(iii) --table-vin {spec}', r, why)
+    net = os.path.join(td, 't.net')
+    r = subprocess.run([sys.executable, '-I', GMK, 'dk', 'emit', net, '--in', 'IN', '--out', 'OUT', '--gnd', '0', '--config', 'M=P_DRV=0.5,P_OUT=0.5', '--models', os.path.join(KIT, 'models', 'audio_std.lib'),
+                        '--name', 'pt3', '--outdir', os.path.join(td, 'o_emit'), '--table', '2,3,64', '--table-vin', 'S2=1'], capture_output=True, text=True, timeout=300)
+    must_fail('(iii) per-stage vin in dk emit (no stages)', r, r'--table-vin.*(partition|--cut)')
+
+if fails:
+    print('\n'.join('FAIL ' + f for f in fails)); sys.exit(1)
+print('PASS table-vin per stage: old syntax emit identical, S2=1.5 changes only S2, bad spec = one FAIL line')

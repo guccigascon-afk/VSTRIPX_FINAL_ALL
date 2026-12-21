@@ -7,7 +7,7 @@ from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
 from gmk.ac import elaborate, reach, solve
 import audit_netlist
-from gmk.inputs import levels as _levels, num as _num, take_opts
+from gmk.inputs import levels as _levels, num as _num, take_opts, table_vin as _table_vin, fail as _fail
 
 from gmk.dk.common import per_auto, thd_pct, _merge_cfgs_set
 from gmk.dk.setup import dk_setup, dk_sweep
@@ -82,7 +82,7 @@ def dk_nl(a):
       dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--config ...] [--table ...]
       dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 2] [--config ...]
       dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...]
-      dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 --outdir DIR [--table ...]
+      dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...]
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
       dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2]
       dk thd <net> --models lib [--map m] [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--f 1000] [--levels 0,10,20]
@@ -111,7 +111,7 @@ def dk_nl(a):
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000'}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000'}
     take_opts(a, opt)
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
@@ -124,6 +124,10 @@ def dk_nl(a):
         print(f'WARN dk {mode}: --table-vin is only used by emit/partition with --table (ignored here)', file=sys.stderr)
     elif opt.get('--table-vin') and mode in ('emit', 'partition', 'bridge') and not opt.get('--table'):
         print(f'WARN dk {mode}: --table-vin has no effect without --table (ignored)', file=sys.stderr)
+    if opt.get('--table-vin') and mode in ('emit', 'partition', 'bridge'):         # P1: bad spec = one FAIL line before any simulation
+        _, per_vin = _table_vin(opt['--table-vin'])
+        if per_vin and (mode == 'emit' or (mode == 'bridge' and not opt.get('--cut'))):
+            _fail(f'--table-vin {opt["--table-vin"]!r}: per-stage S<n>=<vin> items need dk partition / dk bridge --cut (this circuit has no stages); give one number, e.g. --table-vin 0.8')
     if mode == 'partition':
         opt['--oracle-monolithic'] = _or_mono
         opt['--json'] = _want_json

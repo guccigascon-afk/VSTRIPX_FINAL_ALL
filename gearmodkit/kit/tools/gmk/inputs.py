@@ -1,6 +1,6 @@
 """gmk.inputs — validate command-line values early: ONE line `FAIL <which flag, why, a correct example>`, rc 2, never a traceback or a silent default.
 Shared by ac / ear / audit-4b / spice thd / dk (0.16.32, group D: dirty CLI input)."""
-import math, sys
+import math, re, sys
 
 MAX_FREQ_POINTS = 5000      # --f f0:f1:N (a 1e8-point sweep ran for minutes)
 MAX_LEVELS = 64             # --levels a,b,c
@@ -29,6 +29,27 @@ def num(txt, flag, example, lo=None, hi=None, positive=False, integer=False):
     if lo is not None and v < lo: fail(f'{flag} {txt!r} must be >= {lo:g}; example: {ex}')
     if hi is not None and v > hi: fail(f'{flag} {txt!r} must be <= {hi:g}; example: {ex}')
     return v
+
+def table_vin(spec):
+    """--table-vin V | V,S2=A,S4=B | S2=A (P1): (common vin or None, {stage index 1.. : vin}). Stage as S2 or 2. Anything else FAILs with ONE line."""
+    ex = '--table-vin 0.8,S2=2.4'
+    common = None; per = {}
+    for tok in str(spec).split(','):
+        tok = tok.strip()
+        if not tok: fail(f'--table-vin {spec!r} has an empty item; example: {ex}')
+        key, eq, val = tok.partition('=')
+        try: v = float(val if eq else key)
+        except ValueError: fail(f'--table-vin item {tok!r}: {(val if eq else key)!r} is not a number; example: {ex}')
+        if not math.isfinite(v) or v <= 0: fail(f'--table-vin item {tok!r}: the vin must be a finite number > 0 (V); example: {ex}')
+        if not eq:
+            if common is not None: fail(f'--table-vin {spec!r}: more than one common value (give it once, then S<n>=<vin> items); example: {ex}')
+            common = v; continue
+        m = re.fullmatch(r'[Ss]?([0-9]+)', key.strip())
+        if not m or int(m.group(1)) < 1: fail(f'--table-vin item {tok!r}: stage {key!r} is not a stage name (S1, S2, ... as `dk partition` prints them, or 1, 2, ...); example: {ex}')
+        i = int(m.group(1))
+        if i in per: fail(f'--table-vin {spec!r}: stage S{i} given twice; example: {ex}')
+        per[i] = v
+    return common, per
 
 def levels(txt, flag='--levels', example='-20,0,10'):
     """Comma list of finite dBu levels, 1..MAX_LEVELS of them. An empty list FAILs (it used to fall back to a default silently)."""

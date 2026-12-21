@@ -170,7 +170,8 @@ def main():
         out = os.path.join(td, 'out')
         cmd = [
             sys.executable, '-I', GMK, 'dk', 'partition', net,
-            '--cut', 'N1,N3', '--in', 'IN', '--out', 'OUT', '--gnd', '0',
+            '--cut', 'N1,N3', '--cut-check', 'warn',   # this test checks emission/tables, not coupling accuracy (its cuts are lossy on purpose)
+             '--in', 'IN', '--out', 'OUT', '--gnd', '0',
             '--set', 'P_DRV=0.5,P_OUT=0.5', '--models', os.path.join(KIT, 'models', 'audio_std.lib'), '--name', 'pt3', '--outdir', out,
             '--table', 'auto', '--table-fs', '96000', '--table-vin', '0.6',
         ]
