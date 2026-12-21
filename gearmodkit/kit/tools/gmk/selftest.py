@@ -1269,7 +1269,12 @@ def selftest_v135():
         shutil.rmtree(d, ignore_errors=True)
     return bad, not_run
 
-def selftest_standalone():
+# ST1 (21/12): tests > ~25 s on CI (measured from CI log timestamps, run 50741626031); skipped by `selftest --fast`, always run by full `selftest`.
+HEAVY_TESTS = {'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
+               'test_lu_reuse.py', 'test_dk_partition_table_pots.py', 'test_v0153.py', 'test_stereo_simd.py', 'test_ospick_rules.py', 'test_direct_coupled.py',
+               'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py'}
+
+def selftest_standalone(fast=False):
     """Chạy mọi file kit/tests/test_*.py (mỗi file một hành vi). Cần g++/ngspice thì tự báo NOT RUN trong file. File test thiếu, hoặc có file mới chưa liệt kê, là FAIL. -> failures."""
     import tempfile
     bad = 0
@@ -1345,12 +1350,17 @@ def selftest_standalone():
        'liệt kê != trên đĩa: ' + str(sorted(set(f for f, _ in listed) ^ set(on_disk))))
     d = tempfile.mkdtemp(prefix='gmk_tests_')
     try:
+        skipped = []
         for f, name in listed:
+            if fast and f in HEAVY_TESTS:
+                skipped.append(f); continue
             t = os.path.join(tdir, f)
             if not os.path.isfile(t):
                 ok(name + ' (file test thiếu, không được bỏ qua âm thầm)', False, 'missing: ' + t); continue
             r = subprocess.run([sys.executable, '-X', 'utf8', '-I', t, os.path.join(HERE, 'gmk.py')], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=1200)
             ok(name, r.returncode == 0, (r.stdout or '') + (r.stderr or ''))
+        if skipped:
+            print(f'tests --fast SKIPPED {len(skipped)} heavy test file(s) (run by full selftest): {", ".join(skipped)}', flush=True)
     finally:
         shutil.rmtree(d, ignore_errors=True)
     return bad
@@ -1469,6 +1479,7 @@ def cmd_selftest(a=()):
     if hasattr(sys.stderr, 'reconfigure'):
         sys.stderr.reconfigure(line_buffering=True)
     args = list(a)
+    fast = '--fast' in args
     fx = os.path.join(os.path.dirname(KIT), 'fixtures')
     SLOW = {'v090', 'v100', 'wp4', 'wp5', 'v120', 'v135'}
     SUITES = [
@@ -1495,7 +1506,7 @@ def cmd_selftest(a=()):
         ('v135', selftest_v135),
         ('l8', lambda: (selftest_l8(), 0)),
         ('gate', lambda: (selftest_gate(), 0)),
-        ('standalone', lambda: (selftest_standalone(), 0)),
+        ('standalone', lambda: (selftest_standalone(fast), 0)),
     ]
     suite_map = dict(SUITES)
     if '--list' in args:
@@ -1536,6 +1547,6 @@ def cmd_selftest(a=()):
     mode_lbl = ('--only ' + ','.join(only) + ' ') if only is not None else ('--fast ' if fast else '')
     print('selftest ' + mode_lbl + ('PASS' if not bad else 'FAIL')
           + (f' (NOT RUN: {not_run})' if not_run else '')
-          + ('; BỎ QUA khối chậm: v090, v100, wp4, wp5, v120, v135 (chạy `selftest` đầy đủ trước khi bump version)' if (fast and only is None) else ''),
+          + ('; BỎ QUA khối chậm: v090, v100, wp4, wp5, v120, v135 và HEAVY_TESTS (chạy `selftest` đầy đủ trước khi bump version)' if (fast and only is None) else ''),
           flush=True)
     sys.exit(1 if (bad or not_run) else 0)
