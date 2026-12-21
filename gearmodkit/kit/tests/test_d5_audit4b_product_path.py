@@ -16,6 +16,8 @@ Tests:
   (g)  TS500 control (VDLTS500_0_1_6, uses --dsp, no --product) -> stays rc=0 PASS.
   (h)  Windows-style absolute paths (C:\\temp\\prod.wav and C:/temp/prod.wav) -> check --release FAILs.
   (i)  freeze._run_gmk_cmd refuses --product /tmp/<existing>.wav before executing audit-4b.
+  (j)  replay.py on a negative-control audit-4b evidence file that legitimately exits rc=1
+       WITH full measurement stdout (=> SỬA) -> MATCH (rc=0), not "command failed".
 
 Usage: python3 -I gearmodkit/kit/tests/test_d5_audit4b_product_path.py gearmodkit/kit/tools/gmk.py
 """
@@ -297,6 +299,33 @@ def main():
             chk('(i) freeze._run_gmk_cmd refuses existing /tmp WAV before execution',
                 out_i is None and err_i is not None and '--product' in err_i and bool(re.search(r'/tmp|absolute|outside', err_i, re.I)),
                 f'out={out_i!r} err={err_i!r}')
+
+            # (j) replay.py on a legitimate negative-control evidence file that exits rc=1 WITH measurement stdout (=> SỬA)
+            import math as _math, struct as _struct, wave as _wave
+            neg_wav = os.path.join(p_dir, 'evidence', 'neg_prod.wav')
+            fs_j, n_j = 48000, 2400
+            with _wave.open(neg_wav, 'wb') as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(fs_j)
+                frames = [int(round(0.05 * 32767 * _math.sin(2.0 * _math.pi * 1000.0 * k / fs_j))) for k in range(n_j)]
+                wf.writeframes(_struct.pack('<' + 'h' * n_j, *frames))
+            r_j_gen = run_gmk(
+                tgmk, p_dir, 'audit-4b', 'netlist/T.net',
+                '--models', 'spice/models.lib', '--map', 'sync_map.tsv',
+                '--gnd', '0V', '--in', 'IN', '--out', 'OUT',
+                '--product', 'evidence/neg_prod.wav', '--levels', '0', '--f', '1000', '--band', '0',
+            )
+            assert r_j_gen.returncode == 1 and '=> SỬA' in r_j_gen.stdout, (
+                f'(j) setup audit-4b negative control expected rc=1 with => SỬA, got rc={r_j_gen.returncode}\n'
+                f'STDOUT:\n{r_j_gen.stdout}\nSTDERR:\n{r_j_gen.stderr}'
+            )
+            neg_ev = os.path.join(p_dir, 'evidence', 'neg_audit4b.txt')
+            open(neg_ev, 'w', encoding='utf-8').write(r_j_gen.stdout)
+            r_j = run_gmk(tgmk, p_dir, 'replay', 'evidence/neg_audit4b.txt')
+            chk('(j) replay MATCHes negative-control audit-4b (rc=1 with => SỬA stdout)',
+                r_j.returncode == 0 and '=> MATCH' in r_j.stdout and 're-run rc 1' in r_j.stdout,
+                f'rc={r_j.returncode}\nSTDOUT:\n{r_j.stdout}\nSTDERR:\n{r_j.stderr}')
         finally:
             if os.path.exists(tmp_wav):
                 os.unlink(tmp_wav)

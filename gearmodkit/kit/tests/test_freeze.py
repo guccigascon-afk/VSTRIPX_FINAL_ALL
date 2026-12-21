@@ -126,10 +126,11 @@ def main():
                 '- Kết quả: PASS\n'
             )
 
-        # Generate real verify_cpp evidence (auto # cmd)
+        # Generate real verify_cpp evidence (auto # cmd) bound to the shipped DK header
         rv = run_gmk(P, 'dk', 'verify-cpp', 'netlist/CE_R1.net',
                      '--models', 'spice/models.lib', '--map', 'sync_map.tsv',
                      '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND',
+                     '--rs', '0', '--outdir', 'dsp/source', '--name', 'ce',
                      '--level', '-6', '--oracle-spice')
         if rv.returncode != 0:
             fails.append(f'setup verify-cpp failed rc={rv.returncode}:\n{rv.stdout}\n{rv.stderr}')
