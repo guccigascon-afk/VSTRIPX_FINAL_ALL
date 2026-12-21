@@ -44,7 +44,39 @@ def test_one_pot_table_kept():
     print('PASS test_one_pot_table_kept')
 
 
+MOCK = r"""
+import runpy, sys
+sys.path.insert(0, sys.argv[1])
+import gmk.tablegen as tg
+_orig = tg._cc
+def _cc(cxx, src, exe, inc, extra=()):
+    if src.endswith('live.cpp'):
+        raise RuntimeError('mock: live-pot harness does not compile')
+    return _orig(cxx, src, exe, inc, extra)
+tg._cc = _cc
+gmk_py = sys.argv[2]; sys.argv = [gmk_py] + sys.argv[3:]
+runpy.run_path(gmk_py, run_name='__main__')
+"""
+
+
+def test_live_check_failure_drops_table():
+    """Audit D3: when the live-pot check itself cannot run, the table must not ship unverified (it may be one the runtime never uses)."""
+    with tempfile.TemporaryDirectory(prefix='gmk_tlp3_') as td:
+        open(os.path.join(td, 'c.net'), 'w', encoding='utf-8').write(NET_ONE)
+        for n, t in (('models.lib', MODELS), ('map.tsv', MAP)):
+            open(os.path.join(td, n), 'w', encoding='utf-8').write(t)
+        p = subprocess.run([sys.executable, '-I', '-c', MOCK, os.path.dirname(GMK), GMK, 'dk', 'partition', 'c.net', '--cut', 'MID', '--os', '2',
+                            '--outdir', 'o', '--table', '1,1,64', '--table-fs', '96000', '--models', 'models.lib', '--map', 'map.tsv', '--in', 'IN',
+                            '--out', 'OUT', '--gnd', '0V', '--config', 'MAIN=', '--name', 'syn'], capture_output=True, text=True, encoding='utf-8',
+                           errors='replace', cwd=td)
+        assert p.returncode == 0, f'partition rc={p.returncode}\n{p.stdout}\n{p.stderr}'
+        n = open(os.path.join(td, 'o', 'syn_dk.h'), encoding='utf-8').read().count('{96000.0,')
+        assert 'live-pot check failed' in p.stdout and 'table dropped' in p.stdout and n == 0, f'unverified table shipped (n={n})\n{p.stdout}'
+    print('PASS test_live_check_failure_drops_table')
+
+
 if __name__ == '__main__':
     test_two_nonlinear_pots_table_reported_and_dropped()
     test_one_pot_table_kept()
+    test_live_check_failure_drops_table()
     print('ALL TABLE LIVE-POT TESTS PASSED')

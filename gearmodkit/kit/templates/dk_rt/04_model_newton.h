@@ -203,7 +203,103 @@
             }
         }
     }
+    // 0.16.32 M-B: tubes-only evaluation in phases (all exp, then all log1p, then all pow) so the libm latency chains of the tubes of a stage
+    // overlap (rude_tube 7-14 % less CPU per sample). Same operations per value as evalDev -> bit-exact (test_tube_eval_il). Only when every
+    // device is a pentode (kind 9) or a triode (kind 4) without the GG grid law, at most 8; otherwise false and evalDev runs per device.
+    bool evalTubesIL(const double* vv, double* i, double* Jo) noexcept {
+        if constexpr ((GMK_DEV_MASK & ((1u << 4) | (1u << 9))) == 0) return false;   // no tube in this build: per-device path
+        constexpr int MX = 8; const int nd = int(dev.size());
+        if (nd > MX) return false;
+        for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!(d.kind == 9 || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
+        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        const double g = GMIN_DEV;
+        double A[MX], EA[MX], L1[MX], SG[MX], E1[MX], PW[MX], SV[MX], AT[MX], PU[MX], TH[MX], EG[MX];
+        bool on[MX], scr[MX];
+        // phase 1: arguments + first exp; independent calls (atan, screen pow, tanh, grid exp)
+        for (int j = 0; j < nd; ++j) {
+            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
+            if (d.kind == 4) {
+                const double vpk = vv[k], vgk = vv[k + 1];
+                on[j] = vpk > 0.0;
+                if (on[j]) { const double sv = std::sqrt(p[4] + vpk * vpk); SV[j] = sv; const double a = p[3] * (1.0 / p[0] + vgk / sv); A[j] = a; EA[j] = std::exp(a > 50.0 ? -a : a); }
+                if (p[5] > 0.0) { const double vt = p[6] * VT; EG[j] = expCutoff(vgk / vt); }
+            } else {
+                const double vpk = vv[k], vg2k = vv[k + 1], vg1k = vv[k + 2], mu = p[0], ex = p[1];
+                on[j] = !(vpk <= 0.0 || vg2k <= 1e-6);
+                if (on[j]) { const double a = p[4] * (1.0 / mu + vg1k / vg2k); A[j] = a; EA[j] = std::exp(a > 50.0 ? -a : a); AT[j] = std::atan(vpk / p[5]); }
+                scr[j] = !(vg2k <= 0.0 || (vg2k / mu + vg1k) <= 1e-30);
+                if (scr[j]) { const double u2 = vg2k / mu + vg1k; PU[j] = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)); TH[j] = vg2k < 0.5 ? std::tanh(vg2k * 100.0) : 1.0; }
+                if (p[6] > 0.0) { const double vt = p[7] * VT; EG[j] = expCutoff(vg1k / vt); }
+            }
+        }
+        // phase 2: softplus
+        for (int j = 0; j < nd; ++j) if (on[j]) {
+            const double a = A[j], ea = EA[j];
+            if (a > 50.0) { L1[j] = a + std::log1p(ea); SG[j] = 1.0 / (1.0 + ea); }
+            else if (a < -50.0) { L1[j] = ea; SG[j] = ea / (1.0 + ea); }
+            else { L1[j] = std::log1p(ea); SG[j] = ea / (1.0 + ea); }
+        }
+        // phase 3: e1^ex
+        for (int j = 0; j < nd; ++j) if (on[j]) {
+            const Dev& d = dev[j]; const double* p = d.p; const int k = d.k;
+            const double e1 = d.kind == 4 ? (vv[k] / p[3]) * L1[j] : (vv[k + 1] / p[4]) * L1[j]; E1[j] = e1;
+            if (e1 > 1e-30) { const double ex = p[1]; PW[j] = ex == 1.5 ? e1 * std::sqrt(e1) : std::pow(e1, ex); }
+        }
+        // phase 4: assemble (formulas as in evalDev)
+        for (int j = 0; j < nd; ++j) {
+            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
+            if (d.kind == 4) {
+                const double vpk = vv[k], vgk = vv[k + 1], ex = p[1], kg1 = p[2], kp = p[3], isg = p[5], ng = p[6];
+                if (!on[j]) { i[k] = g * vpk; if (Jo) { Jo[k * nv + k] = g; Jo[k * nv + k + 1] = 0.0; } }
+                else {
+                    const double sv = SV[j], l1p = L1[j], sig = SG[j], e1 = E1[j];
+                    if (e1 <= 1e-30) { i[k] = g * vpk; if (Jo) { Jo[k * nv + k] = g; Jo[k * nv + k + 1] = 0.0; } }
+                    else {
+                        double de1_pk = l1p / kp - (vpk * vpk * vgk / (sv * sv * sv)) * sig;
+                        double de1_gk = (vpk / sv) * sig;
+                        const double coef = (2.0 / kg1) * PW[j];
+                        const double dcoef = ex * coef / e1;
+                        i[k] = coef + g * vpk;
+                        if (Jo) { Jo[k * nv + k] = dcoef * de1_pk + g; Jo[k * nv + k + 1] = dcoef * de1_gk; }
+                    }
+                }
+                if (isg > 0.0) {
+                    const double vt = ng * VT, eg = EG[j];
+                    i[k + 1] = isg * (eg - 1.0) + g * vgk;
+                    if (Jo) { Jo[(k + 1) * nv + k] = 0.0; Jo[(k + 1) * nv + k + 1] = isg * eg / vt + g; }
+                } else { i[k + 1] = g * vgk; if (Jo) { Jo[(k + 1) * nv + k] = 0.0; Jo[(k + 1) * nv + k + 1] = g; } }
+            } else {
+                const double vpk = vv[k], vg2k = vv[k + 1], vg1k = vv[k + 2], mu = p[0], ex = p[1], kg1 = p[2], kg2 = p[3], kp = p[4], kvb = p[5], isg = p[6], ng = p[7];
+                if (!on[j]) { i[k] = g * vpk; if (Jo) Jo[k * nv + k] = g; }
+                else {
+                    const double l1p = L1[j], sig = SG[j], e1 = E1[j];
+                    if (e1 <= 1e-30) { i[k] = g * vpk; if (Jo) Jo[k * nv + k] = g; }
+                    else {
+                        double at = AT[j], dat = kvb / (kvb * kvb + vpk * vpk);
+                        const double base = PW[j] / kg1, dbase = ex * base / e1;
+                        double de1_g2 = l1p / kp - (vg1k / vg2k) * sig, de1_g1 = sig;
+                        i[k] = base * at + g * vpk;
+                        if (Jo) { Jo[k * nv + k] = base * dat + g; Jo[k * nv + k + 1] = dbase * de1_g2 * at; Jo[k * nv + k + 2] = dbase * de1_g1 * at; }
+                    }
+                }
+                if (!scr[j]) { i[k + 1] = g * vg2k; if (Jo) Jo[(k + 1) * nv + k + 1] = g; }
+                else {
+                    const double u2 = vg2k / mu + vg1k, pu2 = PU[j] / kg2, du2 = ex * pu2 / u2;
+                    const double sg = TH[j];
+                    const double dsg = vg2k < 0.5 ? 100.0 * (1.0 - sg * sg) : 0.0;
+                    i[k + 1] = pu2 * sg + g * vg2k;
+                    if (Jo) { Jo[(k + 1) * nv + k + 1] = du2 * sg / mu + pu2 * dsg + g; Jo[(k + 1) * nv + k + 2] = du2 * sg; }
+                }
+                if (isg > 0.0) { double vt = ng * VT, eg = EG[j]; i[k + 2] = isg * (eg - 1.0) + g * vg1k; if (Jo) Jo[(k + 2) * nv + k + 2] = isg * eg / vt + g; }
+                else { i[k + 2] = g * vg1k; if (Jo) Jo[(k + 2) * nv + k + 2] = g; }
+            }
+        }
+        return true;
+    }
     void evalDev(const double* vv, double* i, double* Jo) noexcept {
+#ifndef GMK_TUBE_IL_OFF
+        if (evalTubesIL(vv, i, Jo)) return;
+#endif
         if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
         for (auto& d : dev) {
