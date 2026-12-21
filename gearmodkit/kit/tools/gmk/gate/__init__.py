@@ -2,7 +2,7 @@
 from gmk.core import sha
 from gmk.gate.approvals import (
     _pfloat, _has_valid_accept, _inside, _load_approvals,
-    _norm_rel_path, _is_externally_approved, _is_partitioned_dsp,
+    _norm_rel_path, _is_externally_approved, _is_partitioned_dsp, _generated_dk_headers,
 )
 from gmk.gate.validators import (
     CPU_WARN, CPU_FAIL, cpu_heavy, _validate_verify_cpp,
@@ -13,7 +13,7 @@ from gmk.gate.commands import JSON_OUT, cmd_check, cmd_lock, finish, cmd_init, c
 
 __all__ = [
     '_pfloat', '_has_valid_accept', '_inside', '_load_approvals',
-    '_norm_rel_path', '_is_externally_approved', '_is_partitioned_dsp',
+    '_norm_rel_path', '_is_externally_approved', '_is_partitioned_dsp', '_generated_dk_headers',
     'CPU_WARN', 'CPU_FAIL', 'cpu_heavy', '_validate_verify_cpp',
     '_validate_audit4b', '_validate_cpu', '_validate_pluginval', 'release_verdict_bad',
     '_emit_cfgs', '_regen_generated', '_release_stages', '_bridge_gate',

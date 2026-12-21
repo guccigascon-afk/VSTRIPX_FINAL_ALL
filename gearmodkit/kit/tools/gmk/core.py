@@ -414,6 +414,30 @@ def is_partitioned_header(path):
                 and re.search(r'"[^"]+_S1"', txt) and re.search(r'"[^"]+_S2"', txt))
 
 
+def is_generated_dk_header(path):
+    """True when `path` is a generated DK header (`gmk dk emit` or `gmk dk partition`)."""
+    if not path or not os.path.isfile(path):
+        return False
+    with open(path, encoding='utf8', errors='replace') as fh:
+        first = fh.readline()
+    return bool(re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+(?:emit|partition)\s*\|', first))
+
+
+def parse_dk_circuit_line(path):
+    """Parse `// gmk dk circuit | rs <R> | load <L> | gnd <G>` from a generated DK header."""
+    if not path or not os.path.isfile(path):
+        return None
+    with open(path, encoding='utf8', errors='replace') as fh:
+        for _ in range(10):
+            line = fh.readline()
+            if not line:
+                break
+            if re.match(r'^//\s*gmk\s+dk\s+circuit\b', line):
+                vals = {k: v.strip() for k, v in re.findall(r'\|\s*(rs|load|gnd)\s+([^|]+?)\s*(?=\||$)', line)}
+                return vals or None
+    return None
+
+
 def _cap_audit(root, files=None):
     """-> (n_claim_lines, [problems]) K-A.3; used by `capability-audit` and `check`."""
     import re

@@ -7,7 +7,7 @@ from gmk.core import read_text
 
 from gmk.gate.approvals import _pfloat, _has_valid_accept
 
-def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False):
+def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped_dk_headers=None):
     if re.search(r'^#\s*mode:\s*monolithic\b', body, re.M):
         is_partitioned = False
     null_lim = -60.0 if is_partitioned else -120.0
@@ -71,6 +71,38 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False):
     # 0.16.22: the independent ngspice cross-check is REQUIRED evidence (a missing line used to pass: C++ DK vs Python DK share one model, so only ngspice is independent)
     if not accepted and not re.search(r'^\s*oracle\s+ngspice\s*:', body, re.M | re.I):
         errs.append(f'{bn} missing `oracle ngspice:` line (run `dk verify-cpp --oracle-spice`; ngspice is the independent check)')
+    # D1: when the Project ships a generated DK header (`dk emit` / `dk partition`), verify-cpp must test that exact header
+    if shipped_dk_headers:
+        hm = re.search(r'^#\s*verify-cpp\s+header:\s*(.+)$', body, re.M)
+        if hm:
+            hline = hm.group(1).strip()
+            if re.search(r'\(temp\)', hline):
+                errs.append(f'{bn} tested a temporary header (`(temp)`) instead of the shipped DK header; re-run `dk verify-cpp --outdir <dir> --name <name>`')
+            else:
+                sm = re.search(r'\bsha256\s+([0-9a-f]{8,64})\b', hline, re.I)
+                if not sm:
+                    errs.append(f'{bn} `# verify-cpp header:` line missing sha256 ({hline[:80]!r})')
+                else:
+                    got8 = sm.group(1)[:8].lower()
+                    shipped_map = {h_sha.lower(): h_rel for h_rel, h_sha in shipped_dk_headers}
+                    if got8 not in shipped_map:
+                        exp = ', '.join(f'{h_rel}={h_sha}' for h_rel, h_sha in shipped_dk_headers)
+                        errs.append(f'{bn} verify-cpp header sha256 mismatch (got {got8}, shipped {exp})')
+                    elif len(shipped_dk_headers) > 1:
+                        pm = re.match(r'^(\S+)', hline)
+                        cited_bn = os.path.basename(pm.group(1).replace('\\', '/')) if pm else ''
+                        matched = [h_sha.lower() for h_rel, h_sha in shipped_dk_headers if os.path.basename(h_rel) == cited_bn]
+                        if matched and got8 not in matched:
+                            errs.append(f'{bn} verify-cpp header sha256 mismatch for {cited_bn} (got {got8}, shipped {matched[0]})')
+        else:
+            top = '\n'.join(body.splitlines()[:3])
+            if re.search(r'[/\\]tmp[/\\]gmk_vcpp_|gmk_vcpp_', top):
+                errs.append(f'{bn} legacy report references temporary `/tmp/gmk_vcpp_` header instead of shipped DK header; re-run with `--outdir`')
+            cm = re.search(r'^#\s*cmd:\s*(.+)$', body, re.M)
+            if not cm:
+                errs.append(f'{bn} legacy report missing `# verify-cpp header:` and `# cmd:` lines; re-run `dk verify-cpp --outdir <dir> --name <name>`')
+            elif not re.search(r'(?:^|\s)--outdir(?:\s|=)', cm.group(1)):
+                errs.append(f'{bn} legacy report `# cmd:` lacks `--outdir`; re-run `dk verify-cpp --outdir <dir> --name <name>`')
     return errs
 
 def _validate_audit4b(body, bn, accepted=False):

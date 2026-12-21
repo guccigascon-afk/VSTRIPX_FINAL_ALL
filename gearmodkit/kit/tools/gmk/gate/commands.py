@@ -12,7 +12,7 @@ import audit_netlist
 
 
 from gmk.gate.approvals import (
-    _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp, accept_lines, strip_fences,
+    _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp, _generated_dk_headers, accept_lines, strip_fences,
 )
 from gmk.gate.validators import (
     CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad,
@@ -292,7 +292,8 @@ def _cmd_check(a):
                             matched_targets.add(mt_.group(1))
                     if stem == 'verify_cpp':
                         _is_part = _is_partitioned_dsp(root, cfg)
-                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part, accepted=is_acc_):
+                        _gen_hdrs = _generated_dk_headers(root, cfg)
+                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part, accepted=is_acc_, shipped_dk_headers=_gen_hdrs):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
                         audit4b_blocks += len(re.findall(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b', body_, re.M))
