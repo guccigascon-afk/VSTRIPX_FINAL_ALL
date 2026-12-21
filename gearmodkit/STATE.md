@@ -118,7 +118,7 @@ Bỏ luật cũ "không thêm lệnh/stage mới": thêm khi nó phục vụ m�
 - Nhiều tài liệu? Mỗi file một việc: START_HERE (nhân viên), STATE (kế hoạch DUY NHẤT), HANDOFF/CHANGELOG/AGENT_ERRORS/SECONDARY_PROJECTS/USER_PROMPTS (lịch sử). Trùng nội dung = lỗi.
 - Gear của người khác cập nhật kit thế nào? Chép bản kit mới vào project; `check` đối chiếu kit MANIFEST. Cơ chế khóa phiên bản chặt hơn: CHƯA có, không nhận là có.
 
-**CI (21/12 19:15):** push lên `feat/**` chạy `selftest --fast`; selftest đầy đủ chỉ khi PR, main hoặc chạy tay (`workflow_dispatch`); đổi chỉ STATE/docs/START_HERE không chạy CI. Trước khi phát hành 1.0 phải chạy đầy đủ một lần bằng PR hoặc chạy tay. Chưa có số CI của tầng fast.
+**CI (21/12 19:25):** mỗi commit từng chạy HAI lượt (push + pull_request) và lượt PR chạy selftest đầy đủ; nay PR cùng repo bị bỏ (chỉ lượt push), `feat/**` và PR chạy `selftest --fast`, selftest đầy đủ chỉ khi push main hoặc chạy tay (`workflow_dispatch`); đổi chỉ STATE/docs/START_HERE không chạy CI. Trước khi phát hành 1.0 phải chạy đầy đủ một lần bằng PR hoặc chạy tay. Chưa có số CI của tầng fast.
 
 **Thứ tự hiện hành (đổi chỉ khi có số đo; 19:10 người dùng hết quota, bàn giao agent khác; selftest --fast đo dở, chưa có số):** CI b85277c → push các commit docs → K1b + TS-X8 (rẻ) → ST1 (đo `--fast`) → L-REPO → V3/M-B (việc chính).
 
