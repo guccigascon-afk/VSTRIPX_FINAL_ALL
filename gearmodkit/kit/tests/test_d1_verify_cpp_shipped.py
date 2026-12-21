@@ -516,6 +516,58 @@ def main():
             f'rc={r_m2_2.returncode}\n{r_m2_2.stdout}',
         )
 
+        # --- Task 6a: freeze.py defense-in-depth D1 validation ---
+        import ast
+        import contextlib
+        import io
+        from unittest import mock
+
+        freeze_path = os.path.join(os.path.dirname(GMK), 'gmk', 'freeze.py')
+        freeze_tree = ast.parse(open(freeze_path, encoding='utf-8').read(), filename=freeze_path)
+        vc_calls = [
+            node for node in ast.walk(freeze_tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == '_validate_verify_cpp'
+        ]
+        vc_kw_ok = bool(vc_calls) and all(
+            {'shipped_dk_headers', 'root'}.issubset({kw.arg for kw in call.keywords})
+            for call in vc_calls
+        )
+        chk(
+            '(6a-1) freeze.py _validate_verify_cpp call passes shipped_dk_headers and root',
+            vc_kw_ok,
+            f'calls={len(vc_calls)} kwargs={[sorted(kw.arg for kw in c.keywords if kw.arg) for c in vc_calls]!r}',
+        )
+
+        # (6a-2) behavioral: fresh verify-cpp output with (temp) header must be rejected by freeze.py
+        from gmk import freeze as gmk_freeze
+        open(vc_path, 'w', encoding='utf-8').write(r_ok.stdout)
+        temp_fresh = re.sub(
+            r'^#\s*verify-cpp\s+header:.*$',
+            '# verify-cpp header: dut_dk.h (temp) sha256 deadbeef | rs 150 | load OUT=24k | gnd 0V',
+            r_ok.stdout,
+            count=1,
+            flags=re.M,
+        )
+        assert temp_fresh != r_ok.stdout, 'failed to synthesize (temp) fresh output'
+        buf = io.StringIO()
+        freeze_rc = 0
+        with mock.patch.object(gmk_freeze, 'GMK', tgmk), \
+             mock.patch.object(gmk_freeze, '_run_gmk_cmd', return_value=(temp_fresh, None)), \
+             contextlib.redirect_stdout(buf):
+            try:
+                gmk_freeze.cmd_freeze(['--root', p_dir])
+            except SystemExit as ex:
+                freeze_rc = ex.code if isinstance(ex.code, int) else 1
+        freeze_out = buf.getvalue()
+        vc_line = next((l for l in freeze_out.splitlines() if l.startswith('verify_cpp.txt')), '')
+        chk(
+            '(6a-2) freeze.py rejects (temp) fresh verify-cpp output for generated DK project',
+            freeze_rc != 0 and 'FAIL' in vc_line and bool(re.search(r'\(temp\)|temporary header', vc_line + '\n' + freeze_out, re.I)),
+            f'rc={freeze_rc} vc_line={vc_line!r}\n{freeze_out}',
+        )
+
         # (f) TS500 control (hand-written DSP, no dk emit header) stays rc=0 PASS
         if os.path.isdir(TS500):
             r_ts = run_gmk(tgmk, TS500, 'check', '--root', TS500, '--release')

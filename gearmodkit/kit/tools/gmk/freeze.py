@@ -12,7 +12,7 @@
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--timeout S]     rc 0 = FROZEN, 1 = FAIL"""
 import os, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
-from gmk.gate import (check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp)
+from gmk.gate import (check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
 from gmk.replay import compare, ALLOWED
 
 TOL = 0.5
@@ -198,7 +198,7 @@ def cmd_freeze(a):
         fresh, err = _run_gmk_cmd(cmdl, root, to)
         if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
         accepted = bool(re.search(r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn) + r'\s+sha256=', ledger, re.M | re.I))
-        es = (_validate_verify_cpp(fresh, bn, is_partitioned=part, accepted=accepted) if stem == 'verify_cpp'
+        es = (_validate_verify_cpp(fresh, bn, is_partitioned=part, accepted=accepted, shipped_dk_headers=_generated_dk_headers(root, cfg), root=root) if stem == 'verify_cpp'
               else _validate_audit4b(fresh, bn, accepted=accepted, root=root))
         if not accepted:
             tmp = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf8'); tmp.write(fresh); tmp.close()
