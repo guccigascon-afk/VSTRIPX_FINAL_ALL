@@ -1,5 +1,7 @@
 # Project phụ (TS500, V-STRIP X, MP573, TrueGrit): CHƯA xong, đang xếp sau kit
 
+> 21/12: `mp573_gate/` và `vstripx_src/` (và các project gear khác) đã chuyển sang repo private `guccigascon-afk/gmk-gears`; đường dẫn dưới đây trỏ vào đó, không còn trong repo kit.
+
 Không phải bỏ. Kit làm trước vì mọi project phụ dùng chung nó; project phụ làm tiếp khi kit đạt, hoặc khi một thay đổi của kit làm chúng hỏng (CI / `check --release` đỏ). Việc còn mở của từng project nằm trong các mục lịch sử bên dưới (nguyên văn, không xóa) và sẽ được auditor tổng liệt kê lại.
 
 # ĐANG Ở ĐÂU (15/12 NZ) — đọc mục này trước; các dòng 14/12 bên dưới là lịch sử

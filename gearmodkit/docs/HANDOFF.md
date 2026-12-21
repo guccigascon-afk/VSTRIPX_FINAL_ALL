@@ -1,5 +1,7 @@
 # HANDOFF — Gear Mod Kit 0.16.31 (bảo trì kit + bàn giao giữa agent)
 
+> 21/12: `mp573_gate/` và `vstripx_src/` (và các project gear khác) đã chuyển sang repo private `guccigascon-afk/gmk-gears`; đường dẫn dưới đây trỏ vào đó, không còn trong repo kit.
+
 > Luật làm gear ở `kit/AGENTS.md`; đích, hiện trạng, plan ở `STATE.md`. File này nói cách bảo trì/phát hành kit, và §0 là bàn giao cuối 18/12 (Claude -> agent sau, chỉ đọc git). Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
 
 ## 0. KIỂM LẠI CHAT 18/12 (bàn giao cho agent sau; đọc trước khi làm tiếp)
