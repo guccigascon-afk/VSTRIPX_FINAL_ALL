@@ -3,7 +3,7 @@ Gear Mod Kit (GMK): từ netlist gear thật ra plugin VST3. Chủ: Thang (V Doa
 
 **Agent mới:** đọc `gearmodkit/CLAUDE.md` rồi `gearmodkit/STATE.md`. Đích, hiện trạng và plan chỉ nằm ở STATE.
 
-**Nhân viên chỉ có gói slim** (`python3 make_slim.py` trong `gearmodkit/` ra `dist/gearmodkit_*_slim.zip`; slim không có file này, CLAUDE.md, STATE.md hay mp573_gate): đọc `kit/README.md`, rồi thử đường netlist→bridge trên mạch mẫu `gearmodkit/fixtures/bridge_suite/ce_bjt.net` (trong gói slim: `fixtures/bridge_suite/ce_bjt.net`) (mục “Netlist → plugin” trong README). TS500 là DSP viết tay nên không đi qua `dk bridge`.
+**Nhân viên chỉ có gói slim** (`python3 make_slim.py` trong `gearmodkit/` ra `dist/gearmodkit_*_slim.zip`; slim không có file này, CLAUDE.md, STATE.md hay project gear): đọc `kit/README.md`, rồi thử đường netlist→bridge trên mạch mẫu `gearmodkit/fixtures/bridge_suite/ce_bjt.net` (trong gói slim: `fixtures/bridge_suite/ce_bjt.net`) (mục “Netlist → plugin” trong README). TS500 là DSP viết tay nên không đi qua `dk bridge`.
 
 | Thư mục | Là gì |
 |---|---|
@@ -14,7 +14,6 @@ Gear Mod Kit (GMK): từ netlist gear thật ra plugin VST3. Chủ: Thang (V Doa
 | `gearmodkit/fixtures/` | mạch mẫu cho test |
 | `gearmodkit/VDLTS500_0_1_6/` | gear mẫu, đóng băng |
 | `gearmodkit/VDL_*_DSP_Base_*/` | khung plugin |
-| `mp573_gate/` | project MP573, mạch thử khó nhất |
-| `vstripx_src/` | V-STRIP X, không sửa khi chưa hỏi |
+| (repo riêng `guccigascon-afk/gmk-gears`, private) | `mp573_gate/`, `vstripx_src/`, `rude_tube_proj_*`: project từng gear, chuyển ra 21/12. CI của chúng nằm ở đó, checkout kit này theo nhánh `feat/v1-kit-and-vstripx` |
 
 Lệnh nền: `python3 -I gearmodkit/kit/tools/gmk.py check --root <Project>`. `dist/` và `telemetry.jsonl` không commit.

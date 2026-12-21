@@ -1,8 +1,0 @@
-# Sound Skulptor forum topic 7359 msg 10615 (JPK) https://www.soundskulptor.com/forum/index.php?topic=7359.msg10615#msg10615 ; fetched 2026-12-14
-
-K: 0V (expected 22.3V)
-It seems that there is a problem with the output transformer connection.
-You should find the +24V (against TP2) on the brown wire and +22.3V on the yellow wire and around 23V on the orange and red.
-
-When I try to measure across them (i.e. check value of R4 and R5) I get a reading of 0
-This is normal because these resistors are shorted by RLY2 at rest

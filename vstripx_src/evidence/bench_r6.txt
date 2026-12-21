@@ -1,5 +1,0 @@
-# r6 2026-12-12 | tree vstripx_src source+tests+CMakeLists sha256(list) 4536beebdc095126 | git 13bf0b1 | build: cmake -S vstripx_src -B b6 -DCMAKE_BUILD_TYPE=Release -DVDL_BUILD_PLUGIN=ON (Linux x86-64, JUCE 8.0.12)
-# cmd: b6/bench <sr> 5 (stereo, % of 1 core, 4-core VM, noisy: 20-27% seen at 48k in other runs)
-44100: 16.256
-48000: 19.314
-96000: 27.997
