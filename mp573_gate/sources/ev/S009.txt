@@ -1,8 +1,0 @@
-# source: Claude Project knowledge MP573 (project_search)
-# class: project  fetched: 2026-12-10  plan: PEAA6
-﻿$ project_search (Claude Project library, query "573", then full listing) 2026-12-10
-vstripx/work/DECISIONS_MP573.md 9506 B 2026-12-03
-vstripx/work/netlist/MP573_R1.net 7516 B 2026-12-03
-vstripx/work/spice/mp573_spice.py 5419 B 2026-12-03
-also: PLAN_VSTRIPX v1/v2/v3/v4_LOCK, HANDOFF_VSTRIPX.md, reports/G3_* (FR/THD/ear for T1/T2 core, LINE30/MIC40), spice/models.lib, sync_map.tsv
-Result: project library holds only older copies (MP573_R1, DECISIONS 12/03) of files already in work/; no new data for gaps G1..G7, Q6, T1, T2, BC550C.

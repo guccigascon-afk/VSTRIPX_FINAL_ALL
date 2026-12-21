@@ -1,7 +1,5 @@
 # Build directories & compiled binaries
 build/
-vstripx_src/build/
-vstripx_src/build*/
 *.o
 *.obj
 *.so
