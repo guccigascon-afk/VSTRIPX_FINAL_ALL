@@ -2778,6 +2778,11 @@ private:
 
     void buildLinear() noexcept {
         linReady = false;
+        // 0.16.32 V3: ydc (operating-point output) for EVERY stage. It was only set on the BJT fast path, so a --table stage of a tube/diode circuit
+        // pinned its quiescent output to 0 V (table absorption in tblRebindPot) while dcOutOffset() is the real DC: rude_tube cut at the EF86 anode
+        // put a -72 V step into the next stage (null +5 dB with the table on, -86 dB off).
+        if (nv > 0) { eval(vdc.data(), curDc.data(), nullptr); ydc = Ddc + dot(DU.data(), sdc.data(), ns) - dot(DN.data(), curDc.data(), nv); }
+        else ydc = Ddc + dot(DU.data(), sdc.data(), ns);
         if (!linAllowed || nv == 0 || ns == 0) return;
         eval(vdc.data(), curDc.data(), Ji.data());
         JiDc = Ji;

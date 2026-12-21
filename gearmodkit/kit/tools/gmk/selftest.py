@@ -1327,6 +1327,7 @@ def selftest_standalone(fast=False):
         ('test_win_spice_tmpspace.py', '0.16.32 Windows: TMPDIR/project path with spaces and Vietnamese diacritics -> spice ac|thd|gr run'),
         ('test_win_encoding.py', '0.16.32 Windows: cp1252 default encoding -> dk emit/bridge with Vietnamese paths'),
         ('test_partition_loaded_cut.py', '0.16.32 V3 dk partition --cut-load on: upstream stage loaded by the downstream input network (rude_tube OD null -39 -> -86 dB); off = negative control FAILs'),
+        ('test_chain_stage_ydc.py', '0.16.32 V3 runtime: every partition stage sets ydc == dcOutOffset in buildLinear (was only on BJT fast path; table stage pinned output to 0 V, rude cut at EF86 anode -72 V step)'),
         ('test_partition_hung_branch.py', 'V2 dk partition: a Zobel chain hung on a cut node stays in a stage (R1 was dropped from both: cut looked reactive, null -35 dB at 15 kHz)'),
         ('test_verify_cpp_multifreq.py', 'V1 dk verify-cpp judges null at 1k/5k/15k (one verdict per config): reactive-source cut FAILs at 15 kHz, resistive cut PASSes, bad --null-freqs = one FAIL line'),
         ('test_win_ascii_tmp.py', 'W1 Windows: TEMP/TMP with Vietnamese letters -> cl gets an ASCII temp dir (D8018 linker response file)'),
