@@ -16,6 +16,5 @@ Gear Mod Kit (GMK): từ netlist gear thật ra plugin VST3. Chủ: Thang (V Doa
 | `gearmodkit/VDL_*_DSP_Base_*/` | khung plugin |
 | `mp573_gate/` | project MP573, mạch thử khó nhất |
 | `vstripx_src/` | V-STRIP X, không sửa khi chưa hỏi |
-| `donors/` | zip donor: MU524 (có capture máy thật), TGL Levels |
 
 Lệnh nền: `python3 -I gearmodkit/kit/tools/gmk.py check --root <Project>`. `dist/` và `telemetry.jsonl` không commit.
