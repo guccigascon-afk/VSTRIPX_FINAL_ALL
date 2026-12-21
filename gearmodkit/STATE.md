@@ -74,7 +74,7 @@ Bỏ luật cũ "không thêm lệnh/stage mới": thêm khi nó phục vụ m�
   - RG sinh lại gói rude_tube sau V3 (gói đang giao `rudetube_dk.h` sha8 5fc90c68 dựng từ bản làm rơi R1). Project rude nằm NGOÀI repo; bản lưu 21/12: `rude_tube_work_21Dec.zip` (src, n2, n7, cut, rc, p1; không gồm build), người dùng giữ. Thread/VM mới không có `/home/claude/work/rude` nếu không giải nén lại.
   - M-B CPU phẳng: rude_tube 4,36x (TR 48k), MP573 11,9x, tiêu chí <= 1,10; chưa có lời giải. Đây là việc quyết định "hết cỡ".
   - AU auditor độc lập (LLM khác): chạy lại và phá gate trên d51b2bb, chỉ báo lỗi tự tái hiện; skill gmk-adversarial-audit.
-  - TS500 đóng băng vì người dùng muốn agent khỏi sửa, KHÔNG phải vì "hết cỡ" (check --release rc=0 PASS chạy lại 21/12; `freeze` là trọng tài riêng). mp573_gate chỉ FROZEN khi `--allow-accept` (2 ACCEPT S002-S004 chờ người duyệt). rude_tube chưa đóng băng (13 FAIL).
+  - TS500 đóng băng vì người dùng muốn agent khỏi sửa, KHÔNG phải vì "hết cỡ" (check --release rc=0 PASS chạy lại 21/12; `freeze` là trọng tài riêng). mp573_gate chỉ FROZEN khi `--allow-accept` (chưa người duyệt) (2 ACCEPT S002-S004 chờ người duyệt). rude_tube chưa đóng băng (13 FAIL).
   - LƯU Ý MÔI TRƯỜNG: tiến trình nền bị dừng khi lượt kết thúc (selftest chết im lặng lần 8, mất 45 phút); chạy selftest bằng `setsid nohup` rồi giữ lượt mở bằng sleep <= 9 phút mỗi lệnh, kiểm dòng `rc=` cuối log. JUCE 8.0.4 ở /tmp/juce_mM, pluginval ở /tmp/pv: mất khi VM mới, tải lại (github.com/juce-framework/JUCE, github.com/Tracktion/pluginval).
   - P1 mỗi lần đóng đợt: selftest 1 lần, rồi push không force feat/v1-kit-and-vstripx; rude project (ngoài repo) giao bằng `n7.patch`.
   - Giới hạn đã biết: không DAW thật, không Windows local, không nghe tai; M-B (CPU phẳng) chưa có lời giải, không hứa ngày.
@@ -83,11 +83,42 @@ Bỏ luật cũ "không thêm lệnh/stage mới": thêm khi nó phục vụ m�
 ## 0d. QUY TẮC REPO + HAI VIỆC NỬA VỜI (21/12 18:40; thay bản catalog liệt kê từng gear, vì STATE của kit không được thành sổ gear)
 - Repo này chứa KIT, fixtures thử kit, và đúng một project nghiệm thu: TS500. TS500 CHƯA hết cỡ: "đóng băng" chỉ là quy ước để agent khỏi sửa nhầm, `check --release` rc=0 PASS chỉ nghĩa là gate của kit không bắt lỗi; X8 (15/12) ghi X3/X4 FAIL (4b +12 dBu, null 15 kHz, P2=0,5 vs 1), CHƯA có lệnh nào đóng các mục đó (việc TS-X8: chạy lại X8 trên kit hiện tại). Gear khác (rude_tube, AB528, MP573, TrueGrit...) nằm ở repo/thư mục riêng của người làm, không đổ vào đây. MP573 và V-STRIP X hiện còn trong cây này: chuyển ra (việc L-REPO); không thêm gear mới vào.
 - Nửa vời thật sự (cả hai có lệnh): (1) rude_tube, ngoài repo, `check --release` 13 FAIL, null OD -33,5/-39,6 dB, CPU 4,36x: là phép thử thật của kit (V3, RG, M-B). (2) V-STRIP X job ubuntu pluginval s10 segfault ở "Fuzz parameters" (d51b2bb; vstripx_src không đổi so với e21b702 xanh): việc VS1.
-- Đường chọn: kit + rude_tube + M-B (CPU phẳng). MP573 là mạch thử (freeze --allow-accept rc=0 FROZEN 21/12), chỉ dùng làm ca đo CPU.
+- Đường chọn: kit + rude_tube + M-B (CPU phẳng). MP573 là mạch thử (freeze --allow-accept rc=0 FROZEN 21/12, chưa người duyệt ACCEPT), chỉ dùng làm ca đo CPU.
 - ST1 selftest quá lâu: CI 1930 s, 12 test nặng = 1244 s (os-pick 357, R1 freeze 255, bảng 7T 158). Chia 2 tầng trong selftest.py hiện có: nhanh < 5 phút mỗi lần sửa; nặng chỉ trước khi giao hoặc khi code của nó đổi. Không thêm lệnh.
 - L-REPO (QUYẾT ĐỊNH 21/12 18:55, không hỏi lại; thay quyết định "giữ vstripx_src"): repo kit chỉ giữ kit + fixtures + TS500 (một mẫu nghiệm thu). Đưa CẢ mp573_gate và vstripx_src ra repo riêng của chúng (V-STRIP X là sản phẩm dùng kit, kéo runtime theo phiên bản qua runtime-sync; CI build của nó chuyển theo). Một lần, có test đường dẫn, không làm khi CI đỏ (đụng MANIFEST, CI, tài liệu).
 - L1 giới hạn đã biết của G1: xóa `sources/fetch_ledger.tsv` biến project thành "legacy" và lách audit (tái hiện 21/12); chặn thật cần neo ngoài project.
 - G2: sau V1 evidence mp573 thiếu cột `null@f` nên freeze NOT FROZEN; đã tạo lại `reports/verify_cpp_LINE30_noload.txt`, freeze => FROZEN rc=0.
+
+## 0e. LUẬT CHỐNG ĐỔI PLAN (21/12 19:05; thứ tự §0c/§0d chỉ đổi khi có SỐ ĐO mới, không đổi vì câu hỏi hay lời chửi)
+
+**Vì sao bị chửi (8 gốc, mỗi gốc một luật):**
+1. Hỏi lại việc tự quyết được (L-REPO, "giữ vstripx_src không?"). → A: quyết bằng phép thử "7749" bên dưới, ghi vào STATE, không hỏi.
+2. Hiểu mỉa mai theo nghĩa đen ("cho mẹ hết cả catalog vào") rồi LÀM (STATE thành sổ gear). → B: câu mỉa/chửi không phải lệnh mở rộng; lấy ý đích (kit gọn), không làm gì khiến kit phình hay khó đảo.
+3. Chữ trạng thái sai: "đóng băng" TS500 nghe như xong; "FROZEN" MP573 trong khi V1 đã phá bằng chứng. → C: ĐẠT = lệnh + rc cùng phiên. "Đóng băng" = quy ước cấm sửa, KHÔNG nói chất lượng. "Hết cỡ" chỉ khi §2 đo ra. FROZEN kèm `--allow-accept` phải ghi "chưa người duyệt".
+4. Kit phình theo gear: mp573_gate 8,4 MB và vstripx_src nằm trong repo kit. → D: phép thử "7749".
+5. Tầng test nặng chạy mọi lần (selftest 32–60 phút). → E: sửa nhỏ chạy `selftest --fast` + test liên quan; đầy đủ một lần trước bump version; CI là trọng tài.
+6. Plan đổi liên tục: §0, §0b, §0c, §0d đều "thay" nhau. → F: một mục hiện hành, sửa tại chỗ; không thêm mục "thay bản cũ"; lịch sử vào `docs/archive/`.
+7. Thiết kế kit không nhìn thực hành ngoài (anh hỏi "có cần search kit mẫu"). → G: đổi cấu trúc kit thì trước đó tìm một lượt thực hành ngoài, ghi nguồn; không biết thì nói không biết (không biết UAD đóng gói thế nào: họ không công bố).
+8. Bàn giao chép dài, agent sau đọc lẫn. → H: bàn giao chỉ trỏ §0c/§0e, không chép lại.
+
+**Phép thử "7749":** với mỗi thứ định đưa vào repo kit hỏi: "nếu có 7749 gear / 7749 người dùng, thứ này có nhân lên 7749 lần không?" Có → ra khỏi kit (repo riêng của người làm). Không → ở lại.
+
+**Câu hỏi vặn đã trả lời sẵn (đừng đổi plan vì chúng):**
+- Kit chứa 7749 gear? Không. Kit = công cụ + fixtures + MỘT mẫu nghiệm thu (TS500). Gear khác ở repo riêng.
+- Selftest kit có test từng gear không? Không được tăng theo số gear. Hôm nay đo: 1 test chạm mp573_gate, 1 chạm TS500, còn lại dùng fixtures. LỖI TÌM RA: `test_m2_curve_pentode.py` đọc đường dẫn tuyệt đối vào rude_tube ngoài repo và bỏ qua im lặng khi thiếu → PASS giả trên CI (việc K1b: đưa fixture EF86 vào kit, bỏ đường dẫn tuyệt đối).
+- Nhân viên không biết C++ đọc gì? `START_HERE.md` + 4 bước (`init`, `stage next`, `dk bridge`, `check`, rồi `run.py build`). STATE.md cho người bảo trì. Usage hiện in cả lệnh bảo trì lẫn lệnh nhân viên: việc U1 chia hai khối.
+- Build/VST3/evidence từng sản phẩm có ở repo kit? Không (artifact/release); repo chỉ giữ nguồn.
+- CI của sản phẩm (V-STRIP X) ở đâu? Repo sản phẩm. CI kit chỉ build mẫu ce_bjt + TS500.
+- evidence/refs cũ (676 KB + 1 MB)? Giữ file mà test/lệnh thật sự đọc; còn lại ra `docs/archive/` (việc K2: kiểm từng file có đọc hay không).
+- Bao giờ phát hành 1.0? Khi M-A đạt; không chờ CPU phẳng của từng gear.
+- Chưa CPU phẳng mà phát hành? Phẳng là mục tiêu từng gear (M-B). Gói in số thật và `os-pick` FAIL; cấm nhãn "phẳng" khi FAIL.
+- Sao không dùng WDF có sẵn (chowdsp_wdf, RT-WDF)? CHƯA ĐO so với DK của kit; không khẳng định hơn kém. Chỉ làm (R-WDF) sau M-B, một ca đo CPU + null.
+- Người dùng cuối hài lòng không? Không có nghe thử/ABX người; chỉ ngưỡng nghe trong code (`ear.py`, os-pick NMR). Giới hạn đã biết, ghi thẳng khi phát hành.
+- Ai quyết "xong"? Lệnh + rc → CI → auditor fresh-context (AU). Không phải lời agent.
+- Nhiều tài liệu? Mỗi file một việc: START_HERE (nhân viên), STATE (kế hoạch DUY NHẤT), HANDOFF/CHANGELOG/AGENT_ERRORS/SECONDARY_PROJECTS/USER_PROMPTS (lịch sử). Trùng nội dung = lỗi.
+- Gear của người khác cập nhật kit thế nào? Chép bản kit mới vào project; `check` đối chiếu kit MANIFEST. Cơ chế khóa phiên bản chặt hơn: CHƯA có, không nhận là có.
+
+**Thứ tự hiện hành (đổi chỉ khi có số đo; 19:10 người dùng hết quota, bàn giao agent khác; selftest --fast đo dở, chưa có số):** CI b85277c → push các commit docs → K1b + TS-X8 (rẻ) → ST1 (đo `--fast`) → L-REPO → V3/M-B (việc chính).
 
 ## 1. Đích (lời Thang 17/12)
 Một kit, nhiều gear, không có máy thật. Sản phẩm ngang các hãng đầu ngành ở hai mặt:
