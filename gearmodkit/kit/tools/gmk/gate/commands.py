@@ -306,6 +306,9 @@ def _cmd_check(a):
                         for em in _validate_pluginval(body_, bn_):
                             line('release', f'FAIL {em}', False)
                     for msg in release_verdict_bad(fp_, text): line('release', f'FAIL {msg}', False)
+                    if (re.match(r'audit4b', os.path.basename(t_), re.I) and os.path.isfile(os.path.join(root, 'tests', 'pots_probe.cpp'))
+                            and '--dsp' in body_ and not re.search(r'^pots: product ', body_, re.M)):   # 0.16.32 TS-X8: old P1=0.5 evidence had no pot check
+                        line('release', f'FAIL {os.path.basename(t_)}: no `pots:` line although tests/pots_probe.cpp exists (re-run audit-4b: --set POT must match the product)', False)
                     if cur_dsp is not None and not dsp_errs:
                         st_ = parse_dsp_stamp(body_)
                         if st_ is None: line('release', f'FAIL STALE {os.path.basename(t_)}: no `# dsp sha256` stamp (re-run the tool; cpu: `gmk.py dsp-stamp` prints the line)', False)

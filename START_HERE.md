@@ -12,7 +12,7 @@ Gear Mod Kit (GMK): từ netlist gear thật ra plugin VST3. Chủ: Thang (V Doa
 | `gearmodkit/evidence/` | bằng chứng còn dùng; `archive/` là bản cũ |
 | `gearmodkit/refs/soundskulptor/` | kho số đo Sound Skulptor |
 | `gearmodkit/fixtures/` | mạch mẫu cho test |
-| `gearmodkit/VDLTS500_0_1_6/` | gear mẫu, đóng băng |
+| `gearmodkit/VDLTS500_0_1_6/` | gear mẫu nghiệm thu (chưa hết cỡ, không đóng băng) |
 | `gearmodkit/VDL_*_DSP_Base_*/` | khung plugin |
 | (repo riêng `guccigascon-afk/gmk-gears`, private) | `mp573_gate/`, `vstripx_src/`, `rude_tube_proj_*`: project từng gear, chuyển ra 21/12. CI của chúng nằm ở đó, checkout kit này theo nhánh `feat/v1-kit-and-vstripx` |
 
