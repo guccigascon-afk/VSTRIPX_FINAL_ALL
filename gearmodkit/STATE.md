@@ -80,27 +80,14 @@ Bỏ luật cũ "không thêm lệnh/stage mới": thêm khi nó phục vụ m�
   - Giới hạn đã biết: không DAW thật, không Windows local, không nghe tai; M-B (CPU phẳng) chưa có lời giải, không hứa ngày.
 - QUY TẮC KHÔNG BÁO "XONG": chỉ ghi ĐẠT khi có lệnh + rc trong cùng phiên; agent báo cáo không phải bằng chứng cho đến khi tôi chạy lại.
 
-## 0d. CATALOG (21/12 18:40): cái gì là gì, cái nào nửa vời, cái nào theo (đọc cùng §0c)
-Phân loại: KIT = công cụ giao cho nhân viên. MẪU = mạch/project dùng để thử kit, KHÔNG giao khách. SẢN PHẨM = plugin giao khách. Trạng thái chỉ ghi điều có lệnh+rc trong ngày 21/12, còn lại ghi nguồn.
-| Mục | Loại | Nằm ở | Trạng thái (bằng chứng) | Hướng |
-|---|---|---|---|---|
-| gearmodkit/kit + gmk.py | KIT | gearmodkit/kit | selftest rc=0, 280 PASS, 0 FAIL (cây bfdde98); CI Linux đỏ ở d51b2bb vì test P1 so hash từng bit float (đã sửa test, chờ push) | THEO: đây là sản phẩm chính |
-| fixtures/bridge_suite (ce_bjt, jfet_cs, opto_comp, triode_12ax7, xfmr_amp, discrete_preamp) | MẪU | gearmodkit/fixtures | ce_bjt: dk bridge -> VST3 -> pluginval s10 SUCCESS (headless, cây m); CI "Netlist -> plugin Windows staff path" success | Giữ làm test phủ linh kiện; không thêm mẫu mới |
-| fixtures/ts500_*, vdl542t, demo | MẪU/lịch sử | gearmodkit/fixtures | không dùng làm bằng chứng phát hành | Không đụng |
-| VDLTS500_0_1_6 | MẪU nghiệm thu (+ nằm trong V-STRIP X) | gearmodkit/VDLTS500_0_1_6 | `check --release` rc=0 `=> PASS` (21/12). Đóng băng vì người dùng muốn agent khỏi sửa, KHÔNG phải vì "hết cỡ" | Đóng băng, chỉ verify |
-| mp573_gate | MẪU (mạch thử, KHÔNG phải sản phẩm) | mp573_gate | `freeze --allow-accept` => FROZEN rc=0 (21/12 sau khi tạo lại evidence verify-cpp có cột null@f); 2 ACCEPT (S002-S004) chờ người duyệt; CPU 11,9x slowest/fastest (bench), 9,0 % bằng phương pháp khác (cpu_bench.cpp) | Dùng làm ca đo cho M-B (CPU phẳng), không sửa thêm |
-| vstripx_src (V-STRIP X) | SẢN PHẨM | vstripx_src | CI: Windows xanh; ubuntu job pluginval s10 segfault (exit 139) ở bước "Fuzz parameters" ở d51b2bb; vstripx_src KHÔNG đổi giữa e21b702 (xanh) và d51b2bb nên nghi lỗi không ổn định hoặc phụ thuộc runtime kit (chưa tách, việc VS1). CPU strip 40,1 % nominal 48k (14/12, STATE cũ), mục tiêu 10 % | NỬA VỜI: sửa CPU sau khi M-B có lời giải; VS1 điều tra segfault |
-| rude_tube (ngoài repo, lưu rude_tube_work_21Dec.zip) | SẢN PHẨM tương lai, gear thật đầu tiên đi hết flow | /home/claude/work/rude (VM cũ) | `check --release` 13 FAIL; null P1_OD -33,5 / TR_OD -39,6 dB; CPU 4,36x; gói đang giao dựng từ bản làm rơi R1 | NỬA VỜI, THEO: đây là phép thử thật của kit (V3, RG, M-B) |
-| AB528 | MẪU/sản phẩm thử | ab528_gate KHÔNG nằm trong repo (zip người dùng giữ) | STATE §8: 18 config, đã chạy một phần; không kiểm lại được vì thiếu thư mục | Không theo cho tới khi có zip trong repo |
-| TrueGrit, BA283/BA284/AB763 | MẪU | không có trong repo | không có dữ liệu để kiểm | Đóng băng, bỏ |
-| V-Pump, VTRC, ELOP MkII, THUMP, SLAM FET, Volver, NT02A | SẢN PHẨM Nebula (preset XML từ số đo máy) | ngoài kit (theo trí nhớ người dùng, không phải repo) | không đi qua netlist của kit | Ngoài phạm vi kit |
-Kết luận chọn đường: THEO kit + rude_tube + M-B. NỬA VỜI cần chốt: rude_tube (13 FAIL), vstripx ubuntu (VS1). Không theo: mẫu cũ, AB528, TrueGrit, Nebula.
-Việc mới ghi từ 21/12 18:30 (người dùng chê): 
-- ST1 selftest quá lâu: CI 1930 s, 12 test nặng = 1244 s (os-pick 357 s, R1 freeze 255 s, bảng 7T 158 s). Chia 2 tầng trong selftest.py hiện có: tầng nhanh < 5 phút chạy mỗi lần sửa, tầng nặng chỉ trước khi giao hoặc khi code của nó đổi. Không thêm lệnh.
-- L-REPO bố cục repo lẫn kit với project: dời gear về `projects/<gear>/`, kit ở `kit/`; đụng MANIFEST, CI, test, tài liệu; làm một lần có test đường dẫn, không làm khi CI đỏ.
-- L1 giới hạn đã biết của G1: xóa `sources/fetch_ledger.tsv` biến project thành "legacy" và lách audit (auditor sạch tái hiện 21/12); chặn thật cần neo ngoài project (git hoặc người duyệt). Chưa sửa vì kit không được phình; ghi để quyết định khi phát hành.
-- G2 cập nhật: sau V1 evidence verify-cpp của mp573 thiếu cột `null@f` nên freeze NOT FROZEN; đã tạo lại `reports/verify_cpp_LINE30_noload.txt` (null -141,58 / -162,60 / -149,40 dB ở 1k/5k/15k), freeze => FROZEN rc=0.
-- V0 ghi chú: `b1_*.txt` chỉ có `# cmd:` ở rude_tube_proj_n2; lệnh gốc không ghi cờ (-O2 là suy đoán).
+## 0d. QUY TẮC REPO + HAI VIỆC NỬA VỜI (21/12 18:40; thay bản catalog liệt kê từng gear, vì STATE của kit không được thành sổ gear)
+- Repo này chứa KIT, fixtures thử kit, và đúng một project nghiệm thu: TS500 (đóng băng chỉ để agent khỏi sửa, `check --release` rc=0 PASS 21/12; không phải "hết cỡ"). Gear khác (rude_tube, AB528, MP573, TrueGrit...) nằm ở repo/thư mục riêng của người làm, không đổ vào đây. MP573 và V-STRIP X hiện còn trong cây này: chuyển ra (việc L-REPO), không thêm gear mới vào.
+- Nửa vời thật sự (cả hai có lệnh): (1) rude_tube, ngoài repo, `check --release` 13 FAIL, null OD -33,5/-39,6 dB, CPU 4,36x: là phép thử thật của kit (V3, RG, M-B). (2) V-STRIP X job ubuntu pluginval s10 segfault ở "Fuzz parameters" (d51b2bb; vstripx_src không đổi so với e21b702 xanh): việc VS1.
+- Đường chọn: kit + rude_tube + M-B (CPU phẳng). MP573 là mạch thử (freeze --allow-accept rc=0 FROZEN 21/12), chỉ dùng làm ca đo CPU.
+- ST1 selftest quá lâu: CI 1930 s, 12 test nặng = 1244 s (os-pick 357, R1 freeze 255, bảng 7T 158). Chia 2 tầng trong selftest.py hiện có: nhanh < 5 phút mỗi lần sửa; nặng chỉ trước khi giao hoặc khi code của nó đổi. Không thêm lệnh.
+- L-REPO: đưa mp573_gate và vstripx_src ra khỏi repo kit, một lần, có test đường dẫn, không làm khi CI đỏ (đụng MANIFEST, CI, tài liệu).
+- L1 giới hạn đã biết của G1: xóa `sources/fetch_ledger.tsv` biến project thành "legacy" và lách audit (tái hiện 21/12); chặn thật cần neo ngoài project.
+- G2: sau V1 evidence mp573 thiếu cột `null@f` nên freeze NOT FROZEN; đã tạo lại `reports/verify_cpp_LINE30_noload.txt`, freeze => FROZEN rc=0.
 
 ## 1. Đích (lời Thang 17/12)
 Một kit, nhiều gear, không có máy thật. Sản phẩm ngang các hãng đầu ngành ở hai mặt:
