@@ -319,6 +319,203 @@ def main():
         else:
             chk('(d) forged # verify-cpp header sha256 fails check --release', False, 'no # verify-cpp header: line produced in (e)')
 
+        # --- Task 5c adversarial regression tests (H1, H2, M1, M2) ---
+        hdr_sha64 = gm.sha(hdr, 64)
+        base_vc_tail = (
+            f'# netlist netlist/T.net sha256 {nsha}\n'
+            '# mode: monolithic\n'
+            f'{stamp}\n'
+            'compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)\n'
+            'MAIN        : null -180.00 dB (PASS <= -120 dB) | dc 0.0e+00 V (PASS <= 1e-4)\n'
+            'oracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n'
+        )
+        base_vc_cmd = 'python3 -I ../kit/tools/gmk.py dk verify-cpp netlist/T.net --in IN --out OUT'
+
+        # H1-1: forged valid # verify-cpp header: over /tmp/gmk_vcpp_ on line 1 + no --outdir
+        open(vc_path, 'w', encoding='utf-8').write(
+            'dut_dk.h: 1 configs, pot groups [] -> /tmp/gmk_vcpp_deadbeef\n'
+            f'# cmd: {base_vc_cmd}\n'
+            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+            + base_vc_tail
+        )
+        r_h1_1 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(H1-1) forged header line over /tmp/gmk_vcpp_ + no --outdir fails check --release',
+            r_h1_1.returncode != 0 and bool(re.search(r'gmk_vcpp_|outdir|temp', r_h1_1.stdout, re.I)),
+            f'rc={r_h1_1.returncode}\n{r_h1_1.stdout}',
+        )
+
+        # H1-2: duplicate # verify-cpp header: valid first, (temp) deadbeef second
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+            '# verify-cpp header: /tmp/gmk_vcpp_evil/dut_dk.h (temp) sha256 deadbeef | rs 150 | load OUT=24k | gnd 0V\n'
+            + base_vc_tail
+        )
+        r_h1_2 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(H1-2) duplicate header line (valid + temp/deadbeef) fails check --release',
+            r_h1_2.returncode != 0 and bool(re.search(r'temp|mismatch|gmk_vcpp_|header', r_h1_2.stdout, re.I)),
+            f'rc={r_h1_2.returncode}\n{r_h1_2.stdout}',
+        )
+
+        # H1-3: # verify-cpp header: inside markdown fence with no --outdir
+        open(vc_path, 'w', encoding='utf-8').write(
+            '```\n'
+            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+            '```\n'
+            f'# cmd: {base_vc_cmd}\n'
+            + base_vc_tail
+        )
+        r_h1_3 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(H1-3) fenced # verify-cpp header: with no --outdir fails check --release',
+            r_h1_3.returncode != 0 and bool(re.search(r'outdir|header|legacy|missing', r_h1_3.stdout, re.I)),
+            f'rc={r_h1_3.returncode}\n{r_h1_3.stdout}',
+        )
+
+        # H1-4: uppercase (TEMP) marker with matching sha8
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+            f'# verify-cpp header: source/dut_dk.h (TEMP) sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+            + base_vc_tail
+        )
+        r_h1_4 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(H1-4) uppercase (TEMP) header marker fails check --release',
+            r_h1_4.returncode != 0 and bool(re.search(r'temp|temporary', r_h1_4.stdout, re.I)),
+            f'rc={r_h1_4.returncode}\n{r_h1_4.stdout}',
+        )
+
+        # H2-1: legacy report + --outdir /tmp/evil
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# cmd: {base_vc_cmd} --outdir /tmp/evil --name dut\n'
+            + base_vc_tail
+        )
+        r_h2_1 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(H2-1) legacy report with --outdir /tmp/evil fails check --release',
+            r_h2_1.returncode != 0 and bool(re.search(r'outdir|/tmp|absolute|outside', r_h2_1.stdout, re.I)),
+            f'rc={r_h2_1.returncode}\n{r_h2_1.stdout}',
+        )
+
+        # H2-2: legacy report + --note "forgot --outdir x"
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# cmd: {base_vc_cmd} --note "forgot --outdir x"\n'
+            + base_vc_tail
+        )
+        r_h2_2 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(H2-2) legacy report with quoted --outdir inside --note fails check --release',
+            r_h2_2.returncode != 0 and bool(re.search(r'outdir', r_h2_2.stdout, re.I)),
+            f'rc={r_h2_2.returncode}\n{r_h2_2.stdout}',
+        )
+
+        # H2-3: legacy report + duplicate # cmd: (first valid, second without --outdir)
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+            f'# cmd: {base_vc_cmd} --name dut\n'
+            + base_vc_tail
+        )
+        r_h2_3 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(H2-3) legacy report with duplicate # cmd: (second lacks --outdir) fails check --release',
+            r_h2_3.returncode != 0 and bool(re.search(r'outdir', r_h2_3.stdout, re.I)),
+            f'rc={r_h2_3.returncode}\n{r_h2_3.stdout}',
+        )
+
+        # H2-4: legacy report with /tmp/gmk_vcpp_ on line 4+ (past line 3) + --outdir source
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# netlist netlist/T.net sha256 {nsha}\n'
+            '# mode: monolithic\n'
+            f'{stamp}\n'
+            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+            'dut_dk.h: 1 configs, pot groups [] -> /tmp/gmk_vcpp_later\n'
+            'compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)\n'
+            'MAIN        : null -180.00 dB (PASS <= -120 dB) | dc 0.0e+00 V (PASS <= 1e-4)\n'
+            'oracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n'
+        )
+        r_h2_4 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(H2-4) legacy report with /tmp/gmk_vcpp_ on line 5 fails check --release',
+            r_h2_4.returncode != 0 and bool(re.search(r'gmk_vcpp_|temp', r_h2_4.stdout, re.I)),
+            f'rc={r_h2_4.returncode}\n{r_h2_4.stdout}',
+        )
+
+        # H2-5: legacy report with --outdir ../outside (escapes root)
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# cmd: {base_vc_cmd} --outdir ../outside --name dut\n'
+            + base_vc_tail
+        )
+        r_h2_5 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(H2-5) legacy report with --outdir ../outside fails check --release',
+            r_h2_5.returncode != 0 and bool(re.search(r'outdir|escape|outside', r_h2_5.stdout, re.I)),
+            f'rc={r_h2_5.returncode}\n{r_h2_5.stdout}',
+        )
+
+        # M1-1: wrong filename source/wrong_dk.h with matching sha8 (single shipped header)
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+            f'# verify-cpp header: source/wrong_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+            + base_vc_tail
+        )
+        r_m1_1 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(M1-1) wrong filename source/wrong_dk.h with matching sha8 fails check --release',
+            r_m1_1.returncode != 0 and bool(re.search(r'wrong_dk\.h|does not match|mismatch|header', r_m1_1.stdout, re.I)),
+            f'rc={r_m1_1.returncode}\n{r_m1_1.stdout}',
+        )
+
+        # M1-2: unit test with 2 shipped headers; report cites c_dk.h with b_dk.h's sha64
+        from gmk.gate.validators import _validate_verify_cpp
+        sha_a = 'a' * 64
+        sha_b = 'b' * 64
+        m1_body = (
+            f'# cmd: {base_vc_cmd} --outdir source --name c\n'
+            f'# verify-cpp header: source/c_dk.h sha256 {sha_b[:8]} | rs 150 | load OUT=24k | gnd 0V\n'
+            + base_vc_tail
+        )
+        m1_errs = _validate_verify_cpp(
+            m1_body, 'verify_cpp.txt', is_partitioned=False, accepted=False,
+            shipped_dk_headers=[('source/a_dk.h', sha_a), ('source/b_dk.h', sha_b)],
+            root=p_dir,
+        ) if 'root' in _validate_verify_cpp.__code__.co_varnames else _validate_verify_cpp(
+            m1_body, 'verify_cpp.txt', is_partitioned=False, accepted=False,
+            shipped_dk_headers=[('source/a_dk.h', sha_a), ('source/b_dk.h', sha_b)],
+        )
+        chk(
+            '(M1-2) 2 shipped headers (a_dk.h, b_dk.h): citing c_dk.h with b_dk.h sha8 fails',
+            bool(m1_errs) and any(re.search(r'c_dk\.h|does not match|mismatch|header', e, re.I) for e in m1_errs),
+            f'errs={m1_errs!r}',
+        )
+
+        # M2-1: bogus trailing hex <sha8>deadbeef
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8}deadbeef | rs 150 | load OUT=24k | gnd 0V\n'
+            + base_vc_tail
+        )
+        r_m2_1 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(M2-1) sha256 <sha8>deadbeef fails check --release',
+            r_m2_1.returncode != 0 and bool(re.search(r'sha256|mismatch|deadbeef', r_m2_1.stdout, re.I)),
+            f'rc={r_m2_1.returncode}\n{r_m2_1.stdout}',
+        )
+
+        # M2-2: positive control with full 64-char sha256 passes
+        open(vc_path, 'w', encoding='utf-8').write(
+            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha64} | rs 150 | load OUT=24k | gnd 0V\n'
+            + base_vc_tail
+        )
+        r_m2_2 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+        chk(
+            '(M2-2) positive control full 64-char sha256 passes check --release',
+            r_m2_2.returncode == 0,
+            f'rc={r_m2_2.returncode}\n{r_m2_2.stdout}',
+        )
+
         # (f) TS500 control (hand-written DSP, no dk emit header) stays rc=0 PASS
         if os.path.isdir(TS500):
             r_ts = run_gmk(tgmk, TS500, 'check', '--root', TS500, '--release')

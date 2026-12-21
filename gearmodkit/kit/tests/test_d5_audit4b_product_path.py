@@ -286,6 +286,18 @@ def main():
                     r_h.returncode != 0 and bool(re.search(r'--product', r_h.stdout)) and bool(re.search(r'windows|absolute|outside', r_h.stdout, re.I)),
                     f'rc={r_h.returncode}\n{r_h.stdout}')
 
+            # (M4) Windows backslash traversal paths must report escape/traversal, not missing
+            for lbl, wpath in (
+                ('(M4-1) unquoted evidence\\..\\..\\tmp\\evil.wav', r'evidence\..\..\tmp\evil.wav'),
+                ('(M4-2) double-quoted "evidence\\..\\..\\tmp\\evil.wav"', r'"evidence\..\..\tmp\evil.wav"'),
+                ('(M4-3) single-quoted \'evidence\\..\\..\\tmp\\evil.wav\'', r"'evidence\..\..\tmp\evil.wav'"),
+            ):
+                write_audit4b(a4b_p, nsha, stamp, f'{base_cmd} --product {wpath} --levels 0')
+                r_m4 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
+                chk(f'{lbl} fails with explicit escape/outside message',
+                    r_m4.returncode != 0 and bool(re.search(r'--product', r_m4.stdout)) and bool(re.search(r'escape|traversal|outside Project', r_m4.stdout, re.I)) and 'missing (not a regular file' not in r_m4.stdout,
+                    f'rc={r_m4.returncode}\n{r_m4.stdout}')
+
             # (f) replay.py surfaces error message clearly on non-zero exit (missing --product wav)
             write_audit4b(a4b_p, nsha, stamp, f'{base_cmd} --product evidence/missing.wav --levels 0')
             r_f = run_gmk(tgmk, p_dir, 'replay', 'audit4b_t.txt')

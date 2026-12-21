@@ -293,7 +293,7 @@ def _cmd_check(a):
                     if stem == 'verify_cpp':
                         _is_part = _is_partitioned_dsp(root, cfg)
                         _gen_hdrs = _generated_dk_headers(root, cfg)
-                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part, accepted=is_acc_, shipped_dk_headers=_gen_hdrs):
+                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part, accepted=is_acc_, shipped_dk_headers=_gen_hdrs, root=root):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
                         audit4b_blocks += len(re.findall(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b', body_, re.M))
@@ -580,7 +580,8 @@ def cmd_manifest(a):
     Check or deterministically regenerate kit/MANIFEST SHA-256 entries.
     --verify-copies: verify vendored gmk_dk_runtime.h copies match templates/gmk_dk_runtime.h.
     --root DIR: directory tree to scan for --verify-copies (default: repo root above kit/).
-    --exclude d1,d2,...: comma-separated dir names or relative path prefixes to skip in --verify-copies.
+    --exclude d1,d2,...: comma-separated dir names or relative path prefixes to skip in --verify-copies
+      (bare names match at any depth, not sibling prefixes; os.walk uses followlinks=False, so external symlinked dirs are not traversed).
     --min-copies N: require at least N non-canonical copies to be checked in --verify-copies."""
     want_json = False
     do_update = False

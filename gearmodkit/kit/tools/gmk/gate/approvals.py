@@ -92,7 +92,7 @@ def _is_partitioned_dsp(root, cfg):
 
 
 def _generated_dk_headers(root, cfg):
-    """Return [(rel_posix, sha8), ...] for generated DK headers (`dk emit` / `dk partition`)
+    """Return [(rel_posix, sha64), ...] for generated DK headers (`dk emit` / `dk partition`)
     referenced by Gate `dsp:` or `emit:`."""
     seen = []
     out = []
@@ -105,6 +105,6 @@ def _generated_dk_headers(root, cfg):
         seen.append(norm)
         hp = os.path.join(root, norm)
         if os.path.isfile(hp) and is_generated_dk_header(hp):
-            out.append((norm, sha(hp, 8)))
+            out.append((norm, sha(hp, 64)))
     return out
 
