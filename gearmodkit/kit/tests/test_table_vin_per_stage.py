@@ -9,9 +9,15 @@ GMK = os.path.abspath(sys.argv[1])
 KIT = os.path.dirname(os.path.dirname(GMK))
 TESTS = os.path.join(KIT, 'tests')
 NET = re.search(r'NET = """(.*?)"""', open(os.path.join(TESTS, 'test_dk_partition_table_pots.py'), encoding='utf-8').read(), re.S).group(1)
-# sha256 of the emitted header without `//` comment lines, made by the 0.16.32 kit with --table-vin 0.6 (bytes must not change when no per-stage item is given)
-GOLDEN_OLD = '6bd184cdd6073bd90a11ea69b5e3f128af9d4975fd5764a8be4c72b51d647c5e'
+# sha256 of the emitted header without `//` comment lines and with numbers rounded to 6 significant digits (norm()), made by the 0.16.32 kit with --table-vin 0.6 (must not change when no per-stage item is given; CI runner CPUs differ in the last float bits)
+GOLDEN_OLD = 'e078b974a507604118a8eaac465061e67b8a3723e39744dfd65db38a77c16783'
 fails = []
+
+NORM = {}
+def norm(txt):
+    # header without `//` comment lines, numbers rounded to 6 significant digits: the last bits of the emitted tables depend on the CPU's numpy/BLAS path (CI runners differ), the structure and the values at the ear's resolution do not
+    t = '\n'.join(l for l in txt.split('\n') if not l.startswith('//'))
+    return re.sub(r'[-+]?\d+\.\d+(?:[eE][-+]?\d+)?', lambda m: '%.6g' % float(m.group(0)), t)
 
 def part(td, tag, vin, table='2,3,64'):
     net = os.path.join(td, 't.net'); out = os.path.join(td, 'o_' + tag)
@@ -22,7 +28,8 @@ def part(td, tag, vin, table='2,3,64'):
     sha = None
     h = os.path.join(out, 'pt3_dk.h')
     if os.path.isfile(h):
-        sha = hashlib.sha256('\n'.join(l for l in open(h, encoding='utf-8').read().split('\n') if not l.startswith('//')).encode()).hexdigest()
+        sha = hashlib.sha256(norm(open(h, encoding='utf-8').read()).encode()).hexdigest()
+        NORM[tag] = norm(open(h, encoding='utf-8').read())
     vins = dict(re.findall(r'--table CFG_(S\d) \(vin=([0-9.eE+-]+) V\)', r.stdout))
     return r, sha, vins
 
@@ -36,7 +43,7 @@ def must_fail(name, r, reason):
 with tempfile.TemporaryDirectory(prefix='gmk_tvin_') as td:
     rA, shaA, vA = part(td, 'old', '0.6')
     if rA.returncode != 0: fails.append(f'(i) old syntax rc={rA.returncode}\n{(rA.stdout + rA.stderr)[-400:]}')
-    if shaA != GOLDEN_OLD: fails.append(f'(i) old syntax `--table-vin 0.6`: emit changed vs 0.16.32 (sha {shaA})')
+    if shaA != GOLDEN_OLD: fails.append(f'(i) old syntax `--table-vin 0.6`: emit changed vs 0.16.32 (sha {shaA}); first 25 normalized lines follow\n' + '\n'.join(NORM['old'].split('\n')[:25]) + f'\n(end)')
     if set(vA) != {'S2', 'S3'} or abs(float(vA.get('S2', 0)) - 0.5075) > 1e-3 or abs(float(vA.get('S3', 0)) - 0.1738) > 1e-3: fails.append(f'(i) propagated vins changed: {vA}')
 
     rB, shaB, vB = part(td, 'st', '0.6,S2=1.5')
