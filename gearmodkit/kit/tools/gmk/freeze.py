@@ -12,7 +12,7 @@
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--timeout S]     rc 0 = FROZEN, 1 = FAIL"""
 import os, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
-from gmk.gate import (_validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp)
+from gmk.gate import (check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp)
 from gmk.replay import compare, ALLOWED
 
 TOL = 0.5
@@ -36,11 +36,15 @@ def _cmd_of(body):
 
 def _run_gmk_cmd(cmdline, root, timeout):
     """-> (stdout, err). Only `python3 -I <kit>/gmk.py {audit-4b|dk verify-cpp}` is executed; the gmk.py path becomes THIS kit's."""
-    try: argv = shlex.split(re.sub(r'\s+\(.*\)\s*$', '', cmdline))
+    clean = re.sub(r'\s+\(.*\)\s*$', '', cmdline)
+    try: argv = shlex.split(clean)
     except ValueError as e: return None, f'unparsable # cmd ({e})'
     ok = len(argv) >= 4 and argv[0] == 'python3' and argv[1] == '-I' and os.path.basename(argv[2]) == 'gmk.py' \
         and any(tuple(argv[3:3 + len(k)]) == k for k in ALLOWED if k in (('audit-4b',), ('dk', 'verify-cpp')))
     if not ok: return None, f'refused to re-run (only gmk.py audit-4b | dk verify-cpp): {cmdline[:110]}'
+    if argv[3] == 'audit-4b':
+        perrs = check_audit4b_product_paths(clean, root)
+        if perrs: return None, '; '.join(perrs)
     argv[2] = GMK
     try: r = subprocess.run([sys.executable] + argv[1:], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
     except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
@@ -195,7 +199,7 @@ def cmd_freeze(a):
         if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
         accepted = bool(re.search(r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn) + r'\s+sha256=', ledger, re.M | re.I))
         es = (_validate_verify_cpp(fresh, bn, is_partitioned=part, accepted=accepted) if stem == 'verify_cpp'
-              else _validate_audit4b(fresh, bn, accepted=accepted))
+              else _validate_audit4b(fresh, bn, accepted=accepted, root=root))
         if not accepted:
             tmp = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf8'); tmp.write(fresh); tmp.close()
             try: es += [m_.replace(os.path.basename(tmp.name), bn) for m_ in release_verdict_bad(tmp.name, '')]

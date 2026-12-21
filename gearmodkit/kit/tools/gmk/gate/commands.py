@@ -297,7 +297,7 @@ def _cmd_check(a):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
                         audit4b_blocks += len(re.findall(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b', body_, re.M))
-                        for em in _validate_audit4b(body_, bn_, accepted=is_acc_):
+                        for em in _validate_audit4b(body_, bn_, accepted=is_acc_, root=root):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'cpu':
                         if cpu_heavy(body_): line('cpu', 'WARN ' + cpu_heavy(body_), True)

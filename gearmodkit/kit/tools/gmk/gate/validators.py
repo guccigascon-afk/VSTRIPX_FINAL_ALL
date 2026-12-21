@@ -1,6 +1,6 @@
 """gmk.gate.validators — Evidence validators for verify-cpp, audit-4b, CPU, and pluginval."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import math, os, re
+import math, os, re, shlex, tempfile
 from gmk.core import last_block, sha
 from gmk.core import read_text
 
@@ -105,11 +105,73 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped
                 errs.append(f'{bn} legacy report `# cmd:` lacks `--outdir`; re-run `dk verify-cpp --outdir <dir> --name <name>`')
     return errs
 
-def _validate_audit4b(body, bn, accepted=False):
+def check_audit4b_product_paths(cmd_line, root):
+    """D5: validate any `--product` WAV paths in an audit-4b `# cmd:` line stay inside `root` and exist."""
+    if not cmd_line or '--product' not in cmd_line:
+        return []
+    try:
+        tokens = shlex.split(cmd_line, posix=True)
+    except ValueError as e:
+        return [f'unparsable `# cmd:` ({e})']
+    prod_vals = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == '--product':
+            if i + 1 >= len(tokens) or tokens[i + 1].startswith('--'):
+                return ['`--product` missing path value']
+            prod_vals.append(tokens[i + 1])
+            i += 2
+            continue
+        if tok.startswith('--product='):
+            prod_vals.append(tok.split('=', 1)[1])
+        i += 1
+    if not prod_vals:
+        return []
+    root_real = os.path.realpath(root)
+    tmp_roots = {os.path.realpath(tempfile.gettempdir())}
+    for tp in ('/tmp', '/private/tmp', '/var/tmp'):
+        tmp_roots.add(os.path.realpath(tp))
+    errs = []
+    for raw_val in prod_vals:
+        entries = [e.strip() for e in raw_val.split(',') if e.strip()]
+        if not entries:
+            errs.append('`--product` has empty path value')
+            continue
+        for entry in entries:
+            if re.match(r'^[A-Za-z]:', entry) or entry.startswith('\\'):
+                errs.append(f'--product path {entry!r} is absolute (Windows path, outside Project)')
+                continue
+            norm_entry = entry.replace('\\', '/')
+            if os.path.isabs(entry) or norm_entry.startswith('/'):
+                entry_real = os.path.realpath(entry)
+                in_tmp = (
+                    norm_entry == '/tmp'
+                    or norm_entry.startswith('/tmp/')
+                    or any(entry_real == tr or entry_real.startswith(tr + os.sep) for tr in tmp_roots)
+                )
+                if in_tmp:
+                    errs.append(f'--product path {entry!r} is absolute / inside /tmp (outside Project)')
+                else:
+                    errs.append(f'--product path {entry!r} is absolute (outside Project)')
+                continue
+            cand_real = os.path.realpath(os.path.join(root_real, entry))
+            if not cand_real.startswith(root_real + os.sep):
+                errs.append(f'--product path {entry!r} escapes Project root (outside Project)')
+                continue
+            if not os.path.isfile(cand_real):
+                errs.append(f'--product file {entry!r} missing (not a regular file inside Project)')
+    return errs
+
+def _validate_audit4b(body, bn, accepted=False, root=None):
     errs = []
     if not ('=== 4B vs 4A ORACLE' in body or re.search(r'^=>\s*(PASS|BỎ QUA|SỬA)\b', body, re.M)):
         errs.append(f'{bn} missing audit-4b oracle comparison output')
         return errs
+    if root is not None:
+        for cmd_line in re.findall(r'^#\s*cmd[^:\n]*:\s*(.+)$', body, re.M):
+            for perr in check_audit4b_product_paths(cmd_line.strip(), root):
+                errs.append(f'{bn} {perr}')
     metric_hits = 0
     for l in body.splitlines():
         s = l.strip()
