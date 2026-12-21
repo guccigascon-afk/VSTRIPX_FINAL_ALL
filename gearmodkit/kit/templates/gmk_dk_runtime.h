@@ -677,7 +677,7 @@ public:
     double gainAt(double f) {
         if (hasChain) { double g = 1.0; for (auto& st : subStages) g *= st.gainAt(f); return g; }
         if (!gainAtReady) prepareGainAt();
-        eval(vdc.data(), cur.data(), Ji.data());
+        evalDc(vdc.data(), cur.data(), Ji.data());
         const int n = nv;
         for (int q = 0; q < n; ++q) for (int j = 0; j < n; ++j) {           // W = I + Km Ji
             double a = 0; for (int l = blk[j]; l < blk[j] + bsz[j]; ++l) a += Km[q * n + l] * Ji[l * n + j];
@@ -2872,15 +2872,31 @@ private:
         luValid = true;
     }
 
+    void swapDynWithDc() noexcept {
+        if constexpr ((GMK_DEV_MASK & ((1u << 2) | (1u << 6))) != 0) {
+            if (devdc.size() != dev.size()) return;
+            for (size_t i = 0; i < dev.size(); ++i) {
+                if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (dev[i].kind == 2) std::swap(dev[i].p[4], devdc[i].p[4]);
+                if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) std::swap(dev[i].p[10], devdc[i].p[10]);
+            }
+        }
+    }
+
+    void evalDc(const double* vv, double* i, double* Jo) noexcept {
+        swapDynWithDc();
+        eval(vv, i, Jo);
+        swapDynWithDc();
+    }
+
     void buildLinear() noexcept {
         linReady = false;
         // 0.16.32 V3: ydc (operating-point output) for EVERY stage. It was only set on the BJT fast path, so a --table stage of a tube/diode circuit
         // pinned its quiescent output to 0 V (table absorption in tblRebindPot) while dcOutOffset() is the real DC: rude_tube cut at the EF86 anode
         // put a -72 V step into the next stage (null +5 dB with the table on, -86 dB off).
-        if (nv > 0) { eval(vdc.data(), curDc.data(), nullptr); ydc = Ddc + dot(DU.data(), sdc.data(), ns) - dot(DN.data(), curDc.data(), nv); }
+        if (nv > 0) { evalDc(vdc.data(), curDc.data(), nullptr); ydc = Ddc + dot(DU.data(), sdc.data(), ns) - dot(DN.data(), curDc.data(), nv); }
         else ydc = Ddc + dot(DU.data(), sdc.data(), ns);
         if (!linAllowed || nv == 0 || ns == 0) return;
-        eval(vdc.data(), curDc.data(), Ji.data());
+        evalDc(vdc.data(), curDc.data(), Ji.data());
         JiDc = Ji;
         refreshJN<0>();
         for (int q = 0; q < nv; ++q) Bv[q] = -Pu[q];

@@ -280,7 +280,7 @@ public:
     double gainAt(double f) {
         if (hasChain) { double g = 1.0; for (auto& st : subStages) g *= st.gainAt(f); return g; }
         if (!gainAtReady) prepareGainAt();
-        eval(vdc.data(), cur.data(), Ji.data());
+        evalDc(vdc.data(), cur.data(), Ji.data());
         const int n = nv;
         for (int q = 0; q < n; ++q) for (int j = 0; j < n; ++j) {           // W = I + Km Ji
             double a = 0; for (int l = blk[j]; l < blk[j] + bsz[j]; ++l) a += Km[q * n + l] * Ji[l * n + j];

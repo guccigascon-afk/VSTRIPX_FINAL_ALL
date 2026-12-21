@@ -1272,7 +1272,7 @@ def selftest_v135():
 # ST1 (21/12): tests > ~25 s on CI (measured from CI log timestamps, run 50741626031); skipped by `selftest --fast`, always run by full `selftest`.
 HEAVY_TESTS = {'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
                'test_lu_reuse.py', 'test_dk_partition_table_pots.py', 'test_v0153.py', 'test_stereo_simd.py', 'test_ospick_rules.py', 'test_direct_coupled.py',
-               'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py'}
+               'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py'}
 
 def selftest_standalone(fast=False):
     """Chạy mọi file kit/tests/test_*.py (mỗi file một hành vi). Cần g++/ngspice thì tự báo NOT RUN trong file. File test thiếu, hoặc có file mới chưa liệt kê, là FAIL. -> failures."""
@@ -1348,6 +1348,7 @@ def selftest_standalone(fast=False):
         ('test_coverage_matrix.py', 'N4 coverage matrix: part type vs .model kind, tube core keys, dk emit --config, audit-4b unsupported guard, VERIFIED without curve channel, MOSFET spice-only, op-amp without model'),
         ('test_m2_block_table.py', '0.16.32 check: a component value in the DECISIONS block table that differs from the locked netlist = FAIL'),
         ('test_ospick_rules.py', '0.a bass -60 dB harmonic cap (<100 Hz) + 0.e V/FS-anchored dBFS defaults, --dbfs/--input-gain, +6 dBFS stability, linear/alias split'),
+        ('test_d4_rt_pot_ydc.py', 'D4: buildLinear()/gainAt() evaluate DC against devdc dynamic state (CORE p[4], OPTO p[10]); mid-signal setPotsRt() preserves live state and prevents persistent --table DC step'),
     ]
     tdir = os.path.join(KIT, 'tests')
     on_disk = sorted(f for f in os.listdir(tdir) if f.startswith('test_') and f.endswith('.py')) if os.path.isdir(tdir) else []
