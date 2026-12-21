@@ -12,7 +12,7 @@ import audit_netlist
 
 
 from gmk.gate.approvals import (
-    _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp, accept_lines, strip_fences,
+    _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp, _generated_dk_headers, accept_lines, strip_fences,
 )
 from gmk.gate.validators import (
     CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad,
@@ -292,11 +292,12 @@ def _cmd_check(a):
                             matched_targets.add(mt_.group(1))
                     if stem == 'verify_cpp':
                         _is_part = _is_partitioned_dsp(root, cfg)
-                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part, accepted=is_acc_):
+                        _gen_hdrs = _generated_dk_headers(root, cfg)
+                        for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part, accepted=is_acc_, shipped_dk_headers=_gen_hdrs, root=root):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
                         audit4b_blocks += len(re.findall(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b', body_, re.M))
-                        for em in _validate_audit4b(body_, bn_, accepted=is_acc_):
+                        for em in _validate_audit4b(body_, bn_, accepted=is_acc_, root=root):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'cpu':
                         if cpu_heavy(body_): line('cpu', 'WARN ' + cpu_heavy(body_), True)
@@ -548,16 +549,74 @@ def cmd_init(a):
     print(f'initialized project -> {dest}' + (' (with VDL_COMP_DSP_Base -> dsp/)' if comp else ''))
 
 
+def _manifest_opt_val(a, idx, flag):
+    if idx + 1 >= len(a) or a[idx + 1].startswith('--'):
+        usage_exit(f'FAIL {flag} requires a value', rc=EXIT_FAIL)
+    return a[idx + 1]
+
+
+def _parse_manifest_excludes(raw):
+    out = []
+    for item in raw.split(','):
+        pat = item.strip().replace('\\', '/')
+        pat = re.sub(r'^(?:\./)+', '', pat).rstrip('/')
+        if pat:
+            out.append(pat)
+    return out
+
+
+def _is_manifest_excluded(dname, rel_d, excludes):
+    for ex in excludes:
+        if '/' in ex:
+            if rel_d == ex or rel_d.startswith(ex + '/'):
+                return True
+        elif dname == ex:
+            return True
+    return False
+
+
 def cmd_manifest(a):
-    """gmk.py manifest [--check | --update] [--verify-copies] [--json]
+    """gmk.py manifest [--check | --update] [--verify-copies] [--root DIR] [--exclude d1,d2,...] [--min-copies N] [--json]
     Check or deterministically regenerate kit/MANIFEST SHA-256 entries.
-    --verify-copies: verify all vendored gmk_dk_runtime.h copies in the repo match templates/gmk_dk_runtime.h."""
-    want_json = '--json' in a
-    do_update = '--update' in a
-    verify_copies = '--verify-copies' in a
-    rest = [x for x in a if x not in ('--check', '--update', '--verify-copies', '--json')]
-    if rest:
-        usage_exit(cmd_manifest.__doc__)
+    --verify-copies: verify vendored gmk_dk_runtime.h copies match templates/gmk_dk_runtime.h.
+    --root DIR: directory tree to scan for --verify-copies (default: repo root above kit/).
+    --exclude d1,d2,...: comma-separated dir names or relative path prefixes to skip in --verify-copies
+      (bare names match at any depth, not sibling prefixes; os.walk uses followlinks=False, so external symlinked dirs are not traversed).
+    --min-copies N: require at least N non-canonical copies to be checked in --verify-copies."""
+    want_json = False
+    do_update = False
+    verify_copies = False
+    scan_root = None
+    excludes = []
+    min_copies = None
+    i = 0
+    while i < len(a):
+        tok = a[i]
+        if tok == '--json':
+            want_json = True
+        elif tok == '--update':
+            do_update = True
+        elif tok == '--check':
+            pass
+        elif tok == '--verify-copies':
+            verify_copies = True
+        elif tok == '--root':
+            scan_root = _manifest_opt_val(a, i, '--root')
+            i += 1
+        elif tok == '--exclude':
+            excludes.extend(_parse_manifest_excludes(_manifest_opt_val(a, i, '--exclude')))
+            i += 1
+        elif tok == '--min-copies':
+            raw_min = _manifest_opt_val(a, i, '--min-copies')
+            i += 1
+            if not re.fullmatch(r'[0-9]+', raw_min):
+                usage_exit(f'FAIL --min-copies must be a non-negative integer, got {raw_min!r}', rc=EXIT_FAIL)
+            min_copies = int(raw_min)
+        else:
+            usage_exit(cmd_manifest.__doc__)
+        i += 1
+    if scan_root is not None and not os.path.isdir(scan_root):
+        usage_exit(f'FAIL --root is not a directory: {scan_root}', rc=EXIT_FAIL)
     man_p = os.path.join(KIT, 'MANIFEST')
     if do_update:
         entries = []
@@ -599,27 +658,62 @@ def cmd_manifest(a):
             diff.append(p)
     copy_diff = []
     copy_count = 0
+    warnings = []
+    below_min = False
+    repo_root = None
     if verify_copies:
         canon = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
         canon_h = sha(canon) if os.path.isfile(canon) else None
-        repo_root = os.path.dirname(os.path.dirname(KIT))
+        canon_real = os.path.realpath(canon)
+        repo_root = os.path.abspath(scan_root) if scan_root is not None else os.path.dirname(os.path.dirname(KIT))
+        skip_default = ('.git', '__pycache__', '.gmk_bak', 'node_modules', 'build')
         for dp, dn, fn in os.walk(repo_root):
-            dn[:] = sorted(d for d in dn if d not in ('.git', '__pycache__', '.gmk_bak', 'node_modules', 'build'))
+            kept = []
+            for d in sorted(dn):
+                if d in skip_default:
+                    continue
+                rel_d = os.path.relpath(os.path.join(dp, d), repo_root).replace(os.sep, '/')
+                if _is_manifest_excluded(d, rel_d, excludes):
+                    continue
+                kept.append(d)
+            dn[:] = kept
             if 'gmk_dk_runtime.h' in fn:
                 fp = os.path.join(dp, 'gmk_dk_runtime.h')
-                if os.path.abspath(fp) == os.path.abspath(canon):
+                if os.path.realpath(fp) == canon_real:
                     continue
                 copy_count += 1
                 if canon_h is None or sha(fp) != canon_h:
                     copy_diff.append(os.path.relpath(fp, repo_root).replace(os.sep, '/'))
-    ok = not diff and not copy_diff
+        if min_copies is not None and copy_count < min_copies:
+            below_min = True
+        elif copy_count == 0:
+            warnings.append('WARN: 0 gmk_dk_runtime.h copies found (use --min-copies N to fail on empty scans)')
+    ok = not diff and not copy_diff and not below_min
     if want_json:
         import json
-        print(json.dumps(json_schema_v1('manifest', ok, action='check', count=count, changed=diff,
-                                        copies_checked=copy_count, copies_changed=copy_diff)))
+        extra_json = dict(action='check', count=count, changed=diff,
+                          copies_checked=copy_count, copies_changed=copy_diff)
+        if verify_copies:
+            extra_json['copies_root'] = repo_root
+            extra_json['copies_exclude'] = excludes
+            extra_json['min_copies'] = min_copies
+            extra_json['copies_below_min'] = below_min
+            extra_json['warnings'] = warnings
+        print(json.dumps(json_schema_v1('manifest', ok, **extra_json)))
     else:
-        extra = f', copies: {copy_count} ok' if verify_copies and not copy_diff else (
-            f', copies mismatched: {", ".join(copy_diff)}' if copy_diff else '')
+        parts = []
+        if verify_copies:
+            if copy_diff:
+                parts.append(f'copies mismatched: {", ".join(copy_diff)} ({copy_count} checked)')
+            if below_min:
+                parts.append(f'copies: {copy_count} < min-copies {min_copies}')
+            elif not copy_diff:
+                if copy_count == 0:
+                    parts.append('copies: 0 ok (WARN: 0 copies found)')
+                else:
+                    parts.append(f'copies: {copy_count} ok')
+        extra = (', ' + ', '.join(parts)) if parts else ''
         print(f'manifest check: {"PASS" if ok else "FAIL"} ({count} entries' + (f', changed: {", ".join(diff)}' if diff else '') + extra + ')')
     sys.exit(EXIT_PASS if ok else EXIT_FAIL)
+
 

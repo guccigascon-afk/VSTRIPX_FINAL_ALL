@@ -59,6 +59,11 @@ def cmd_replay(a):
     argv[2] = GMK
     try: r = subprocess.run([sys.executable] + argv[1:], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=to)
     except subprocess.TimeoutExpired: print(f'FAIL replay {a[0]}: timeout {to:g}s'); sys.exit(1)
+    if r.returncode != 0 and not (r.stdout or '').strip():
+        err_lines = [l.strip() for l in r.stderr.splitlines() if l.strip()]
+        last_err = err_lines[-1] if err_lines else '(no output)'
+        print(f'FAIL replay {a[0]}: command failed (rc {r.returncode}): {last_err}')
+        sys.exit(1)
     drift, n = compare(old, r.stdout, tol)
     for d in drift: print(d)
     if drift: print(f'=> DRIFT ({len(drift)}/{n} lines) {a[0]}  (re-run rc {r.returncode})'); sys.exit(1)

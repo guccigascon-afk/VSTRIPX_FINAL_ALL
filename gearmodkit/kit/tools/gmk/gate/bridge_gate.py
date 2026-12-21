@@ -108,7 +108,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
         body = rd(f); fr = set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', body))
         if not fr or not on_net(f, body): continue
         if cur_dsp is not None and parse_dsp_stamp(body) != cur_dsp: skipped.append(f'{os.path.basename(f)} (STALE dsp source)'); continue
-        if release_verdict_bad(f, ledger) or _validate_audit4b(body, os.path.basename(f)): skipped.append(f'{os.path.basename(f)} (failing verdict)'); continue
+        if release_verdict_bad(f, ledger) or _validate_audit4b(body, os.path.basename(f), root=root): skipped.append(f'{os.path.basename(f)} (failing verdict)'); continue
         fq |= fr
     if len(fq) < 2: bad.append(f'audit-4b evidence covers {len(fq)} test frequency (need >= 2, e.g. --f 1000 and --f 5000)')
     # 0.16.19: plugin facts of a product that a circuit engineer builds without reading C++: whole product in stereo (verify-cpp measures one mono core), and pluginval

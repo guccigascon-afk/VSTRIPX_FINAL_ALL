@@ -1,13 +1,90 @@
 """gmk.gate.validators — Evidence validators for verify-cpp, audit-4b, CPU, and pluginval."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import math, os, re
+import math, os, posixpath, re, shlex, tempfile
 from gmk.core import last_block, sha
 from gmk.core import read_text
 
 
-from gmk.gate.approvals import _pfloat, _has_valid_accept
+from gmk.gate.approvals import _pfloat, _has_valid_accept, strip_fences
 
-def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False):
+
+def _split_cmd_tokens(cmd_line):
+    """shlex.split preserving Windows backslash path separators outside shell escapes."""
+    prepped = re.sub(
+        r'\\\\(?=["\'])|\\(?=[^\s"\'])',
+        lambda m: m.group(0) if m.group(0) == '\\\\' else '/',
+        cmd_line,
+    )
+    return shlex.split(prepped, posix=True)
+
+
+def _tmp_roots():
+    roots = {os.path.realpath(tempfile.gettempdir())}
+    for tp in ('/tmp', '/private/tmp', '/var/tmp'):
+        roots.add(os.path.realpath(tp))
+    return roots
+
+
+def _is_in_tmp(entry, tmp_roots):
+    norm_entry = entry.replace('\\', '/')
+    entry_real = os.path.realpath(entry)
+    return (
+        norm_entry == '/tmp'
+        or norm_entry.startswith('/tmp/')
+        or any(entry_real == tr or entry_real.startswith(tr + os.sep) for tr in tmp_roots)
+    )
+
+
+def _check_verify_cpp_outdir(cmd_line, bn, root=None):
+    """Validate that a verify-cpp `# cmd:` line passes a real in-Project `--outdir`."""
+    try:
+        tokens = _split_cmd_tokens(cmd_line)
+    except ValueError as e:
+        return [f'{bn} unparsable `# cmd:` ({e})']
+    outdirs = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == '--outdir':
+            if i + 1 >= len(tokens) or tokens[i + 1].startswith('--'):
+                return [f'{bn} `# cmd:` `--outdir` missing directory value']
+            outdirs.append(tokens[i + 1])
+            i += 2
+            continue
+        if tok.startswith('--outdir='):
+            outdirs.append(tok.split('=', 1)[1])
+        i += 1
+    if not outdirs:
+        return [f'{bn} `# cmd:` lacks `--outdir`; re-run `dk verify-cpp --outdir <dir> --name <name>`']
+    errs = []
+    tmp_roots = _tmp_roots()
+    root_real = os.path.realpath(root) if root is not None else None
+    for od in outdirs:
+        if not od or not od.strip() or od.startswith('--'):
+            errs.append(f'{bn} `# cmd:` `--outdir` missing directory value')
+            continue
+        if re.match(r'^[A-Za-z]:', od) or od.startswith('\\'):
+            errs.append(f'{bn} `--outdir` path {od!r} is absolute (Windows path, outside Project)')
+            continue
+        norm_od = od.replace('\\', '/')
+        if os.path.isabs(od) or norm_od.startswith('/'):
+            if _is_in_tmp(od, tmp_roots):
+                errs.append(f'{bn} `--outdir` path {od!r} is absolute / inside /tmp (outside Project)')
+            else:
+                errs.append(f'{bn} `--outdir` path {od!r} is absolute (outside Project)')
+            continue
+        pnorm = posixpath.normpath(norm_od)
+        if pnorm == '..' or pnorm.startswith('../'):
+            errs.append(f'{bn} `--outdir` path {od!r} escapes Project root (outside Project)')
+            continue
+        if root_real is not None:
+            cand_real = os.path.realpath(os.path.join(root_real, norm_od))
+            if not (cand_real == root_real or cand_real.startswith(root_real + os.sep)):
+                errs.append(f'{bn} `--outdir` path {od!r} escapes Project root (outside Project)')
+    return errs
+
+
+def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped_dk_headers=None, root=None):
     if re.search(r'^#\s*mode:\s*monolithic\b', body, re.M):
         is_partitioned = False
     null_lim = -60.0 if is_partitioned else -120.0
@@ -71,13 +148,146 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False):
     # 0.16.22: the independent ngspice cross-check is REQUIRED evidence (a missing line used to pass: C++ DK vs Python DK share one model, so only ngspice is independent)
     if not accepted and not re.search(r'^\s*oracle\s+ngspice\s*:', body, re.M | re.I):
         errs.append(f'{bn} missing `oracle ngspice:` line (run `dk verify-cpp --oracle-spice`; ngspice is the independent check)')
+    # D1: when the Project ships a generated DK header (`dk emit` / `dk partition`), verify-cpp must test that exact header
+    if shipped_dk_headers:
+        clean_body = strip_fences(body)
+        shipped_entries = []
+        for h_rel, h_sha in shipped_dk_headers:
+            h_norm = posixpath.normpath(h_rel.replace('\\', '/'))
+            shipped_entries.append((h_rel, h_norm, os.path.basename(h_norm), h_sha.lower()))
+        exp_disp = ', '.join(f'{h_rel}={h_sha[:8]}' for h_rel, _hn, _hb, h_sha in shipped_entries)
+        hlines = [h.strip() for h in re.findall(r'^#\s*verify-cpp\s+header:\s*(.*)$', clean_body, re.M)]
+        if re.search(r'[/\\]tmp[/\\]gmk_vcpp_|gmk_vcpp_', body):
+            prefix = '' if hlines else 'legacy report '
+            errs.append(f'{bn} {prefix}references temporary `/tmp/gmk_vcpp_` header instead of shipped DK header; re-run with `--outdir`')
+        if hlines:
+            seen_valid = set()
+            for hline in hlines:
+                if re.search(r'\(temp\)', hline, re.I):
+                    errs.append(f'{bn} tested a temporary header (`(temp)`) instead of the shipped DK header; re-run `dk verify-cpp --outdir <dir> --name <name>`')
+                    continue
+                if re.search(r'[/\\]tmp[/\\]gmk_vcpp_|gmk_vcpp_', hline):
+                    errs.append(f'{bn} `# verify-cpp header:` references temporary `/tmp/gmk_vcpp_` header ({hline[:80]!r})')
+                    continue
+                pm = re.match(r'^(\S+)', hline)
+                if not pm:
+                    errs.append(f'{bn} `# verify-cpp header:` line missing header path ({hline[:80]!r})')
+                    continue
+                cited_raw = pm.group(1)
+                cited_slash = cited_raw.replace('\\', '/')
+                if re.match(r'^[A-Za-z]:', cited_raw) or cited_slash.startswith('/'):
+                    errs.append(f'{bn} `# verify-cpp header:` path {cited_raw!r} is absolute (outside Project)')
+                    continue
+                cited_norm = posixpath.normpath(cited_slash)
+                if cited_norm == '..' or cited_norm.startswith('../'):
+                    errs.append(f'{bn} `# verify-cpp header:` path {cited_raw!r} escapes Project root')
+                    continue
+                cited_bn = os.path.basename(cited_norm)
+                if '/' in cited_norm:
+                    matched = [ent for ent in shipped_entries if ent[1] == cited_norm]
+                else:
+                    matched = [ent for ent in shipped_entries if ent[2] == cited_bn]
+                if not matched:
+                    errs.append(f'{bn} verify-cpp header {cited_raw!r} does not match any shipped DK header ({exp_disp})')
+                    continue
+                sm = re.search(r'\bsha256\s+([^\s|;,]+)', hline, re.I)
+                if not sm or not re.fullmatch(r'[0-9a-fA-F]+', sm.group(1)):
+                    errs.append(f'{bn} `# verify-cpp header:` line missing valid sha256 ({hline[:80]!r})')
+                    continue
+                got_hex = sm.group(1).lower()
+                if not (8 <= len(got_hex) <= 64):
+                    errs.append(f'{bn} `# verify-cpp header:` invalid sha256 length ({got_hex!r})')
+                    continue
+                ok_match = None
+                for h_rel, h_norm, _hb, h_sha in matched:
+                    if len(got_hex) == 8:
+                        if got_hex == h_sha[:8]:
+                            ok_match = (h_norm, got_hex)
+                            break
+                    else:
+                        if len(h_sha) >= len(got_hex) and h_sha.startswith(got_hex):
+                            ok_match = (h_norm, got_hex)
+                            break
+                if ok_match is None:
+                    m_exp = ', '.join(
+                        f'{ent[0]}={ent[3][:8] if len(got_hex) == 8 else ent[3]}'
+                        for ent in matched
+                    )
+                    errs.append(f'{bn} verify-cpp header sha256 mismatch for {cited_raw} (got {got_hex}, shipped {m_exp})')
+                else:
+                    seen_valid.add((ok_match[0], ok_match[1][:8]))
+            if len(seen_valid) > 1:
+                errs.append(f'{bn} conflicting `# verify-cpp header:` lines found')
+        cmd_lines = re.findall(r'^#\s*cmd[^:\n]*:\s*(.*)$', clean_body, re.M)
+        if not cmd_lines:
+            if hlines:
+                errs.append(f'{bn} missing `# cmd:` line (cannot verify `--outdir`); re-run `dk verify-cpp --outdir <dir> --name <name>`')
+            else:
+                errs.append(f'{bn} legacy report missing `# verify-cpp header:` and `# cmd:` lines; re-run `dk verify-cpp --outdir <dir> --name <name>`')
+        else:
+            for cl in cmd_lines:
+                errs.extend(_check_verify_cpp_outdir(cl.strip(), bn, root=root))
     return errs
 
-def _validate_audit4b(body, bn, accepted=False):
+def check_audit4b_product_paths(cmd_line, root):
+    """D5: validate any `--product` WAV paths in an audit-4b `# cmd:` line stay inside `root` and exist."""
+    if not cmd_line or '--product' not in cmd_line:
+        return []
+    try:
+        tokens = _split_cmd_tokens(cmd_line)
+    except ValueError as e:
+        return [f'unparsable `# cmd:` ({e})']
+    prod_vals = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == '--product':
+            if i + 1 >= len(tokens) or tokens[i + 1].startswith('--'):
+                return ['`--product` missing path value']
+            prod_vals.append(tokens[i + 1])
+            i += 2
+            continue
+        if tok.startswith('--product='):
+            prod_vals.append(tok.split('=', 1)[1])
+        i += 1
+    if not prod_vals:
+        return []
+    root_real = os.path.realpath(root)
+    tmp_roots = _tmp_roots()
+    errs = []
+    for raw_val in prod_vals:
+        entries = [e.strip() for e in raw_val.split(',') if e.strip()]
+        if not entries:
+            errs.append('`--product` has empty path value')
+            continue
+        for entry in entries:
+            if re.match(r'^[A-Za-z]:', entry) or entry.startswith('\\'):
+                errs.append(f'--product path {entry!r} is absolute (Windows path, outside Project)')
+                continue
+            norm_entry = entry.replace('\\', '/')
+            if os.path.isabs(entry) or norm_entry.startswith('/'):
+                if _is_in_tmp(entry, tmp_roots):
+                    errs.append(f'--product path {entry!r} is absolute / inside /tmp (outside Project)')
+                else:
+                    errs.append(f'--product path {entry!r} is absolute (outside Project)')
+                continue
+            cand_real = os.path.realpath(os.path.join(root_real, norm_entry))
+            if not cand_real.startswith(root_real + os.sep):
+                errs.append(f'--product path {entry!r} escapes Project root (outside Project)')
+                continue
+            if not os.path.isfile(cand_real):
+                errs.append(f'--product file {entry!r} missing (not a regular file inside Project)')
+    return errs
+
+def _validate_audit4b(body, bn, accepted=False, root=None):
     errs = []
     if not ('=== 4B vs 4A ORACLE' in body or re.search(r'^=>\s*(PASS|BỎ QUA|SỬA)\b', body, re.M)):
         errs.append(f'{bn} missing audit-4b oracle comparison output')
         return errs
+    if root is not None:
+        for cmd_line in re.findall(r'^#\s*cmd[^:\n]*:\s*(.+)$', body, re.M):
+            for perr in check_audit4b_product_paths(cmd_line.strip(), root):
+                errs.append(f'{bn} {perr}')
     metric_hits = 0
     for l in body.splitlines():
         s = l.strip()

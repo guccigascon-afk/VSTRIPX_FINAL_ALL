@@ -1,7 +1,8 @@
 """gmk.dk.cli — cmd_dk, dk_nl, and dk_verify_cpp entry points."""
 import cmath, math, os, shutil, sys
 from gmk.core import (
-    ngspice_bin, json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HERE, RW, VERSION, build_cpp, dsp_stamp_line, is_partitioned_header, run_cmd, sha,
+    ngspice_bin, json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HERE, RW, VERSION,
+    build_cpp, dsp_stamp_line, is_generated_dk_header, is_partitioned_header, parse_dk_circuit_line, rel_or_abs, run_cmd, sha,
 )
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
@@ -263,11 +264,38 @@ def dk_verify_cpp(net, opt):
     hdr = os.path.join(outdir, f'{ns_}_dk.h')
     _hdr_is_partitioned = is_partitioned_header
     is_partitioned = keep_out and _hdr_is_partitioned(hdr)
+    is_existing_gen = keep_out and os.path.isfile(hdr) and is_generated_dk_header(hdr)
     null_lim = float(opt.get('--null') or -60.0) if is_partitioned else -120.0
     work_dir = tempfile.mkdtemp(prefix='gmk_vcpp_run_')
     model_cls = 'gmkdk::StageChain' if is_partitioned else 'gmkdk::Model'
+
+    def _norm_rs(v):
+        try:
+            return f'{float(v or 0):g}'
+        except (TypeError, ValueError):
+            return str(v or '0').strip() or '0'
+
+    def _norm_tok(v):
+        s = str(v or '-').strip()
+        return s if s else '-'
+
+    cur_circ = {'rs': _norm_rs(opt.get('--rs')), 'load': _norm_tok(opt.get('--load')), 'gnd': _norm_tok(opt.get('--gnd'))}
     try:
-        if not is_partitioned:
+        if is_existing_gen:
+            hdr_circ = parse_dk_circuit_line(hdr)
+            if not hdr_circ:
+                print(f'FAIL existing header {hdr} has no `// gmk dk circuit | rs ... | load ... | gnd ...` line')
+                sys.exit(1)
+            mism = []
+            for k, norm_fn in (('rs', _norm_rs), ('load', _norm_tok), ('gnd', _norm_tok)):
+                hv = norm_fn(hdr_circ.get(k))
+                cv = cur_circ[k]
+                if hv != cv:
+                    mism.append(f'{k}: header={hv} vs cmd={cv}')
+            if mism:
+                print(f'FAIL existing header {hdr} circuit options mismatch ({"; ".join(mism)}); pass matching --rs/--load/--gnd or emit a new header')
+                sys.exit(1)
+        elif not is_partitioned:
             dk_emit(net, o_emit)
         import shlex as _shlex
         if opt.get('_raw_a'):
@@ -276,6 +304,9 @@ def dk_verify_cpp(net, opt):
         print(f'# netlist {net} sha256 {sha(net, 8)}')
         print(f'# mode: {"partitioned" if is_partitioned else "monolithic"}')
         print(dsp_stamp_line('.'))
+        _hdr_label = (hdr if not keep_out else rel_or_abs(hdr, '.')).replace('\\', '/')
+        _hdr_tag = ' (temp)' if not keep_out else ''
+        print(f'# verify-cpp header: {_hdr_label}{_hdr_tag} sha256 {sha(hdr, 8)} | rs {cur_circ["rs"]} | load {cur_circ["load"]} | gnd {cur_circ["gnd"]}')
         # 1. check_sync (no SHADOW)
         cs_cmd = [sys.executable, os.path.join(HERE, 'check_sync.py'), net, hdr]
         if opt.get('--map'): cs_cmd += [opt['--map']]

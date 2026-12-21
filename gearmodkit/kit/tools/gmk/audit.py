@@ -390,6 +390,8 @@ def cmd_audit_4b(a):
             prods = [p.strip() for p in opt['--product'].split(',') if p.strip()]
         if len(prods) != len(levs):
             sys.exit(f'FAIL audit-4b: {len(prods)} --product files != {len(levs)} levels')
+        for prod_wav in prods:
+            if not os.path.isfile(prod_wav): sys.exit(f'FAIL product wav not found: {prod_wav}')
         S = dk_setup(net, opt)
         if S['unsup']:
             sys.exit(f'FAIL audit-4b: unsupported elements in Oracle: {S["unsup"]}')
@@ -399,7 +401,6 @@ def cmd_audit_4b(a):
         print(dsp_stamp_line('.'))
         print(f'Oracle config: board {opt["--board"]} | --set {opt["--set"] or "-"} | --load {opt["--load"] or "-"} | --rs {float(opt["--rs"] or 0):g} | --close {opt["--close"] or "-"} | core {opt["--core"]} | product controls {opt["--params"]}')   # L38b/#74/#77: the switch/DG412 state is part of every result
         for idx, (prod_wav, lev_s) in enumerate(zip(prods, levs)):
-            if not os.path.isfile(prod_wav): sys.exit(f'FAIL product wav not found: {prod_wav}')
             fs, x_prod = wavfile.read(prod_wav)
             n_spl = len(x_prod)
             S['model'].set_fs(float(fs) * ORACLE_OS)             # alias-free reference: 8x, then band-limited to fs

@@ -1,7 +1,7 @@
 """gmk.gate.approvals — External approval, ACCEPT, and path helpers."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re
-from gmk.core import is_partitioned_header, last_block, sha
+from gmk.core import is_generated_dk_header, is_partitioned_header, last_block, sha
 
 
 def _pfloat(s):
@@ -89,4 +89,22 @@ def _is_externally_approved(root, target_tok, approvals):
 
 def _is_partitioned_dsp(root, cfg):
     return any(is_partitioned_header(os.path.join(root, d_.split('@')[0])) for d_ in cfg.get('dsp', []))
+
+
+def _generated_dk_headers(root, cfg):
+    """Return [(rel_posix, sha64), ...] for generated DK headers (`dk emit` / `dk partition`)
+    referenced by Gate `dsp:` or `emit:`."""
+    seen = []
+    out = []
+    candidates = [d_.split('+')[0].split('@')[0] for d_ in cfg.get('dsp', [])]
+    candidates += [tok for tok in cfg.get('emit', []) if tok.endswith('.h')]
+    for rel in candidates:
+        norm = rel.replace('\\', '/')
+        if norm in seen:
+            continue
+        seen.append(norm)
+        hp = os.path.join(root, norm)
+        if os.path.isfile(hp) and is_generated_dk_header(hp):
+            out.append((norm, sha(hp, 64)))
+    return out
 
