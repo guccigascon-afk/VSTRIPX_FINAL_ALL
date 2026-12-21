@@ -1,0 +1,2 @@
+* gmk: fixture src=ds_philips_ef86 (model line copied from audio_std.lib; fixture for test_m2_curve_pentode only)
+.MODEL EF86 PENTODE (MU=38 EX=1.5 KG1=1051.45 KG2=3013.64 KP=143.216 KVB=30)

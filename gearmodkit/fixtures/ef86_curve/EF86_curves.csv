@@ -1,0 +1,9 @@
+# src=ds_philips_ef86 page=synthetic method=table
+# SYNTHETIC fixture, NOT datasheet data: Ia = ngspice(model)/k, k=1.10..1.52, so max rel err ~52% by construction.
+# Purpose: test_m2_curve_pentode P2 threshold logic (default 10% FAIL, --max-err 60 PASS). Real EF86 datasheet curve not in repo.
+-0.5,140,0,150,6.864818e-03
+-0.5,140,0,250,6.650000e-03
+-1.0,140,0,150,3.908289e-03
+-1.0,140,0,250,4.829077e-03
+-1.5,140,0,200,4.058087e-03
+-2.0,140,0,250,2.766960e-03

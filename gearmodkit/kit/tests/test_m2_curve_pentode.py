@@ -53,9 +53,10 @@ try:
         need("P1 control: VERIFIED PENTODE + valid evidence -> verified PASS", v and "FAIL" not in v[0] and "1 model" in v[0], r.stdout)
 
     # P2: default threshold; EF86 52% max must FAIL by default and PASS with --max-err 60
-    R = "/home/claude/work/rude/rude_tube_proj"
-    lib, csvp = os.path.join(R, "spice", "models.lib"), os.path.join(R, "sources", "curves", "EF86_curves.csv")
-    if os.path.isfile(csvp) and shutil.which("ngspice"):
+    FX = os.path.join(os.path.dirname(KIT), "fixtures", "ef86_curve")
+    lib, csvp = os.path.join(FX, "models.lib"), os.path.join(FX, "EF86_curves.csv")
+    need("P2 fixture present (no silent skip)", os.path.isfile(lib) and os.path.isfile(csvp) and bool(shutil.which("ngspice")), f"{lib} {csvp} ngspice={shutil.which('ngspice')}")
+    if os.path.isfile(lib) and os.path.isfile(csvp) and shutil.which("ngspice"):
         r = run(td, "curve-check", lib, "EF86", csvp, "--kind", "pentode", "--out", "-")
         need("P2 EF86 max 52% default -> FAIL", r.returncode != 0 and "FAIL" in r.stdout and "=> PASS" not in r.stdout, r.stdout[-300:])
         r = run(td, "curve-check", lib, "EF86", csvp, "--kind", "pentode", "--out", "-", "--max-err", "60")
