@@ -1337,6 +1337,7 @@ def selftest_standalone(fast=False):
         ('test_win_utf16_evidence.py', '0.16.32 evidence saved as UTF-16/BOM is read correctly by the gate'),
         ('test_win_doctor_msgs.py', '0.16.32 doctor/ngspice-missing messages per OS, doctor writes no evidence into cwd'),
         ('test_freeze_null_floor.py', '0.16.32 freeze: null at the numeric floor (<= -120 dB) matches, real drift still caught'),
+        ('test_audit4b_pot_probe.py', '0.16.32 audit-4b --dsp: --set POT must equal the position the product renders at (TS500 P1)'),
         ('test_fence_parity.py', '0.16.32 sources audit and gate read fences identically (unclosed fence = fail-closed); bridge_suite/tablegen say which compiler is missing'),
         ('test_m2_curve_pentode.py', '0.16.32 VERIFIED PENTODE needs curve-check evidence; curve-check has a default threshold (max and median <= 10 %)'),
         ('test_n3_cli_help.py', 'N3 every command: --help/-h rc 0 with usage and does not run the command; spice op without --print lists named nodes'),

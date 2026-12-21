@@ -14,7 +14,7 @@ T1 (OEP Z3002) → DRIVE → pre-emphasis → clamp Lo/Mid/Hi → U3b → HD1 (c
 | `tests/product_test.cpp` | 19 PASS, 0 FAIL |
 | `tests/check.py` (realtime, không cấp phát, bypass PDC 77) | PASS |
 | `check_sync.py` (hằng số khớp netlist) | 59 hằng, 0 lệch |
-| Sản phẩm so Oracle, Mid 1 kHz −20…+6 dBu | không SỬA (`tests/audit4b_TS500_mode1_r11_classA.txt`) |
+| Sản phẩm so Oracle, Mid 1 kHz −20…+6 dBu | không SỬA (`tests/audit4b_TS500_mode1_r12_p1fix.txt`, P1=0,525886) |
 | VST3 Linux, pluginval strictness 10 | SUCCESS (chạy trước khi sửa tầng class A) |
 
 Còn lệch so Oracle (`tests/diag_4b_sweep_20261215.txt`): +10/+12 dBu vài hài cao lệch ở mức −50…−70 dBc; Hi từ +6 dBu null −41…−38 dB; 15 kHz lệch pha khoảng 6,6°; 40 Hz null −23 dB do lệch pha (dư sau bù −73 dB).

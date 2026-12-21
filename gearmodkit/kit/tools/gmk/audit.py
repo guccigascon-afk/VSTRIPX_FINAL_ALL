@@ -348,6 +348,23 @@ def cmd_audit_4b(a):
             L = int(r_lat.stdout)
             fs_p = int(opt['--fs']); n_p = int(round(float(opt['--sec']) * fs_p)); prods = []
             ctl = [f'{k}={v:g}' for k, v in {'measurement': 1, **_json.loads(opt['--params'])}.items()]
+            pp_src = os.path.join(dd, 'tests', 'pots_probe.cpp')
+            if os.path.isfile(pp_src):   # 0.16.32 TS-X8: the product states its pot positions; --set must match them (TS500 P1 0.5 vs 0.525886 hid 0.6 dB)
+                r_pp = run_cmd([str(cc_.compile_cpp(pp_src, os.path.join(td, 'pots_probe'), [os.path.join(dd, 'source')])), *ctl], default_timeout=60.0, exit_on_error=True)
+                if r_pp.returncode: sys.exit(f'FAIL audit-4b: tests/pots_probe rc {r_pp.returncode} (controls {ctl})')
+                sets_ = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if '=' in kv)
+                bad_p = []
+                pots_ = [kv.split('=', 1) for kv in r_pp.stdout.strip().split(',') if kv.count('=') == 1]
+                try: [float(v_) for _, v_ in pots_]
+                except ValueError: pots_ = []
+                if not pots_: sys.exit(f'FAIL audit-4b: tests/pots_probe printed no NAME=position list ({r_pp.stdout.strip()[:80]!r})')
+                for k_, v_ in pots_:
+                    try: given = float(sets_[k_])
+                    except (KeyError, ValueError): bad_p.append(f'POT {k_} not a number in --set (product renders at {k_}={float(v_):g})'); continue
+                    if abs(given - float(v_)) > 1e-3: bad_p.append(f'POT {k_}: --set {given:g} but the product renders at {k_}={float(v_):.6f}')
+                if bad_p: sys.exit('FAIL audit-4b: ' + '; '.join(bad_p) + f' (controls {ctl}; tests/pots_probe.cpp)')
+                print(f'pots: product {r_pp.stdout.strip()} = --set (tol 1e-3)')
+            else: print('pots: NOT CHECKED (no tests/pots_probe.cpp: the product does not state its pot positions; --set is trusted)')
             for idx, lev_s in enumerate(levs):
                 x = (sine(lev_s, n_p + L, fs_p) / vin).astype('<f4')
                 r_ = run_cmd([str(rnd), str(fs_p), *ctl], input=x.tobytes(), text=False, default_timeout=180.0, exit_on_error=True)
