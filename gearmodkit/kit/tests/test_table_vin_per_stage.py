@@ -9,8 +9,8 @@ GMK = os.path.abspath(sys.argv[1])
 KIT = os.path.dirname(os.path.dirname(GMK))
 TESTS = os.path.join(KIT, 'tests')
 NET = re.search(r'NET = """(.*?)"""', open(os.path.join(TESTS, 'test_dk_partition_table_pots.py'), encoding='utf-8').read(), re.S).group(1)
-# sha256 of the emitted header without `//` comment lines and with numbers rounded to 6 significant digits (norm()), made by the 0.16.32 kit with --table-vin 0.6 (must not change when no per-stage item is given; CI runner CPUs differ in the last float bits)
-GOLDEN_OLD = 'e078b974a507604118a8eaac465061e67b8a3723e39744dfd65db38a77c16783'
+# sha256 of the emitted header without `//` comment lines and with numbers rounded to 6 significant digits (norm()), re-pinned 21/12 at kit bef5834 and HEAD (both give this sha; the old pin e078b974 never matched the rounded norm()), --table-vin 0.6 (must not change when no per-stage item is given; CI runner CPUs differ in the last float bits)
+GOLDEN_OLD = 'a6e4f14c00a9ccca20913bc017fe2d2cbbf807325eec853174304a8d6d658223'
 fails = []
 
 NORM = {}
