@@ -1352,6 +1352,7 @@ def selftest_standalone(fast=False):
         ('test_d4_rt_pot_ydc.py', 'D4: buildLinear()/gainAt() evaluate DC against devdc dynamic state (CORE p[4], OPTO p[10]); mid-signal setPotsRt() preserves live state and prevents persistent --table DC step'),
         ('test_d2_manifest_copies.py', 'D2: manifest --verify-copies scope (--root, --exclude without sibling bleed) and zero-copy guard (--min-copies, WARN on 0)'),
         ('test_d5_audit4b_product_path.py', 'D5: audit-4b --product containment gate (rejects /tmp, absolute, Windows, traversal, symlink escape, missing; freeze guard; replay rc+stderr)'),
+        ('test_anchor_signal_path.py', 'anchor fr_db: directed op-amp signal_path avoids false-positive active OPEN upstream while preserving downstream/shunt/broken-path refusals'),
     ]
     tdir = os.path.join(KIT, 'tests')
     on_disk = sorted(f for f in os.listdir(tdir) if f.startswith('test_') and f.endswith('.py')) if os.path.isdir(tdir) else []
