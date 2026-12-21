@@ -1,7 +1,7 @@
 # STATE — Gear Mod Kit 0.16.31 (18/12/2026) — file kế hoạch DUY NHẤT; tin file này hơn chat
 Bản cũ nguyên văn: `docs/archive/STATE_until_20261217.md`. Trạng thái: **kit chạy được, CHƯA hết cỡ ở cả tiếng lẫn CPU.** Plan dưới đã được kiểm bằng số; làm khi Thang giao.
 
-## 0. BÀN GIAO (18/12, 00:40) — agent mới đọc mục này trước
+## 0. BÀN GIAO (18/12, 00:40; LỊCH SỬ — agent mới đọc §0c trước, rồi mục này để biết bối cảnh)
 **Đã xong:** việc 0 (không đạt, V0), việc 1 (tìm nguồn theo linh kiện), 2b trên bản thử (V2, V3). **Không đạt:** 2a, MP573 giữ Newton (V4), đừng học thêm mạng. **2c:** xong cho preamp 7T (0.16.28), JFET DI/opto qua bảng khối chưa làm. **Việc 3:** chạy một phần bằng AB528 (§8), chưa đóng. Kit chưa phát hành được, chưa tăng phiên bản.
 **BƯỚC 0 — ĐÃ HOÀN TẤT AUDIT ĐỘC LẬP (18/12, commit gốc `d049138`, CI 10/10 xanh).** Đã điền đủ 39/39 dòng `AUDIT_LEDGER.tsv`: **30 ĐÚNG, 1 SAI** (A33 nhầm post ID `post-13591199` → đã sửa thành `post-13524047`), **2 ĐÚNG MỘT PHẦN** (A21 nguồn thứ cấp không ghi ≤ 50 Hz; A30 chỉ đo răng cưa tĩnh), **6 KHÔNG KIỂM ĐƯỢC** (A10 thiếu `torch`, A11 script không lưu, A14 PDF Woods ngoài repo, A17 raw log CI 403 nhưng Step 5–8 xanh, A19/A24 GroupDIY 403 Cloudflare — không cái nào cản bước tiếp). **Lỗi mới phát hiện trên Linux:** `Probe` (`VDL_COMP_DSP_Base_1_0_4`) dùng `g++` phát ra 10 symbol `STB_GNU_UNIQUE` (`u`), khiến `os-pick` nạp 2 vị trí núm (`P1=1` rồi `P1=0.5`) trong cùng tiến trình bị dính `cfg_MAIN`/`kDefault` của lần nạp đầu (+36,8 dB @ 12 800 Hz giả trên JFET DI).
 **Kết luận 5 câu a–e (đã duyệt làm tiếp):**
@@ -33,9 +33,32 @@ Bỏ luật cũ "không thêm lệnh/stage mới": thêm khi nó phục vụ m�
 - N7 project rude_tube (Gemini): thiếu nguồn raw, evidence cũ hơn DSP, DECISIONS lệch netlist. Làm sau N2–N4; không vứt.
 
 ## 0c. KẾ HOẠCH PHÁT HÀNH (21/12, thay danh sách N1–N7; mỗi mốc có cửa ra đo được, người chấm là lệnh, không phải lời)
-- M-A KIT 1.0 (phát hành kit, không chờ từng gear): cửa ra = (1) selftest rc=0 [ĐẠT 21/12, 275 PASS] (2) CI Linux+Windows xanh [CHỜ: kết quả sau push 809c2f2] (3) ma trận phủ lớp linh kiện nằm trong tài liệu kit, ô trống FAIL rõ [ĐẠT: test_coverage_matrix] (4) một agent chỉ có gói slim đi hết netlist→bridge→CPU trên mạch mẫu [ĐẠT 21/12 trên ce_bjt, ~2,5 phút; thiếu bước build VST3 vì máy không có JUCE, kiểm trên CI/Windows].
+- M-A KIT 1.0 (phát hành kit, không chờ từng gear): cửa ra = (1) selftest rc=0 [ĐẠT 21/12, 275 PASS] (2) CI Linux+Windows xanh [CHỜ: kết quả sau push bef5834, selftest 277 PASS rc=0] (3) ma trận phủ lớp linh kiện nằm trong tài liệu kit, ô trống FAIL rõ [ĐẠT: test_coverage_matrix] (4) một agent chỉ có gói slim đi hết netlist→bridge→CPU trên mạch mẫu [ĐẠT 21/12 trên ce_bjt, ~2,5 phút; VST3 build + pluginval 10 ĐẠT 21/12 trên máy này: JUCE 8.0.4 có sẵn /tmp/juce_mM, apt cài libasound2-dev libfreetype-dev libx11-dev..., pluginval tải từ github.com/Tracktion/pluginval releases (pluginval_Linux.zip); `run.py build` rc=0 ctest 3/3, pluginval --strictness-level 10 --validate-in-process --skip-gui-tests = SUCCESS rc=0 (headless, chưa DAW thật, chưa Windows)].
 - M-B CPU PHẲNG (mục tiêu của bạn, CHƯA ĐẠT): cửa ra = mỗi gear có số slowest/fastest ≤1,10 HOẶC `os-pick` FAIL ghi số + lý do. Hiện: rude_tube 4,36, MP573 11,9. Việc đang làm: `--table-vin` theo tầng (đòn bẩy đã đo: S2 tràn bảng từ −10 dBFS). Kế tiếp nếu không đủ: bảng/mạng nhỏ cho tầng đèn S3. Backup: phát hành gear với CPU công bố bằng số thật (không nhãn "phẳng"), `os-pick` FAIL hiện trên gói.
 - M-C rude_tube 1.0: cửa ra = `check --release` 0 FAIL. Hiện 18 FAIL; DSP: null −33…−58 dB ở +4 dBu (nguyên nhân đang phân lập); nguồn: 7/10 PDF lấy lại khớp sha, 3 không tái tạo được (Scribd, trang rác, PDF người in) → ghi manifest "không tái tạo được" nếu không có bản thay.
+- PHÂN LOẠI VIỆC (21/12 14:45, đối chiếu với đích mục 1: netlist→VST3, tai không phân biệt, CPU thấp và phẳng):
+  - ĐÁNG LÀM, theo thứ tự: (1) verify-cpp thêm null ở 5k và 15k (lỗ gate: hiện chỉ thử 1 kHz, T1_SEC-only qua 1k nhưng −33 dB ở 15k) (2) cắt tầng có nguồn phản kháng: mô hình Thevenin R+L/R+C hoặc tự gộp tầng khi check CUT FAIL (3) rude_tube null P1/TR_OD/P1_OD ≤ −60 sau (1)+(2), kOs 2 vs os-pick 4 (4) xem CI sau push bef5834 (5) VST3 + pluginval cho rude_tube (ce_bjt đã ĐẠT trên máy này, xem M-A (4)); Windows vẫn do CI.
+  - KHÔNG CÒN MỤC "KHÔNG ĐÁNG LÀM" KHÔNG CÓ BẰNG CHỨNG (21/12 14:55, rút lại bản 14:45 vì không có nguồn): mỗi việc dưới đây xếp hàng, bỏ chỉ khi chứng minh được là không phục vụ đích mục 1.
+    - PDF nguồn mất: ĐÃ LÀM xong (Chandler khớp sha; Red47 BOM + SOS lấy lại từ web, manifest ghi rõ không phải byte gốc) -> sources PASS 15 mục.
+    - C6 web body_sha tự tính: lỗ gate (bằng chứng web tự giả được) -> đòn "phải FAIL" chưa có -> HÀNG 2.
+    - mp573_gate cpu thiếu `# cmd`: bằng chứng không tái lập được (luật audit 6) -> chạy lại + ghi header, rẻ -> HÀNG 2.
+    - MOSFET/relay/comparator không có model: SLAM FET Limiter nằm trong danh sách gear của dự án; "chưa gear nào cần" CHƯA kiểm -> kiểm danh sách gear trước, rồi quyết -> HÀNG 3.
+    - Ma sát N6 (ac không có "=>", stage next, os-pick không có dòng tiến độ, doctor): ảnh hưởng thẳng nhân viên không biết C++ -> gom 1 đợt nhỏ -> HÀNG 3.
+    - Không làm: thêm lệnh/giai đoạn mới (luật user); số đo hardware thật (luật user).
+  - CÁCH CHẠY: mỗi sửa nhỏ chỉ chạy test riêng của nó + `manifest --check --verify-copies`; sửa chỉ tài liệu chỉ chạy manifest check; full `selftest` đúng 1 lần khi đóng một đợt (>=3 sửa công cụ hoặc trước khi push), không sửa cây khi nó đang chạy.
+- GHI CHÚ BẰNG CHỨNG CPU: số 4,36 (rude_tube) và 11,95 (MP573) nằm trong rude_tube_proj_n2/evidence/n2/*.txt; tái lập bằng `br.sh VIN TAG` cùng thư mục; file .txt chưa có dòng `# cmd` (lỗ của chính tôi, luật audit 6) -> việc V0: chạy lại và ghi header.
+- DANH SÁCH VIỆC CÒN LẠI (21/12 15:20; agent mới/đổi chat: đọc ĐÂY trước, chạy lại lệnh trước khi tin con số; xóa dòng khi có lệnh+rc chứng minh):
+  - W1 Windows staff path: CI job "Netlist -> plugin (Windows, staff path)" FAIL, log `cl : Command line error D8018 : cannot create linker response file` tại path `...\Nguyễn Văn Ạ\GMK kit (bản 1)\p\dsp`; nguyên nhân CHỈ là giả thuyết (TEMP/path có dấu), không có Windows local -> vòng sửa/CI (`gh run list/view`, repo guccigascon-afk/vstripx_final_all, nhánh feat/v1-kit-and-vstripx).
+  - C1 CI Linux selftest + V-STRIP X ubuntu: đang chạy lúc 15:15, đọc kết quả bằng `gh run list`.
+  - V0 evidence CPU rude_tube_proj_n2/evidence/n2/*.txt thiếu `# cmd`; chạy lại bằng br.sh và ghi header.
+  - V1 `dk verify-cpp --f 5000` và `--f 15000` trên cấu hình T1_SEC-only (số −57,3/−33,0 dB là lời agent CUT, chưa tái hiện); nếu đúng: thêm null đa tần vào verify-cpp + đòn phải FAIL.
+  - V2 cắt tầng có nguồn phản kháng (Thevenin R+L/R+C hoặc tự gộp tầng khi check CUT FAIL).
+  - R1 rude_tube `check --release` 13 FAIL: null P1 −58,01 / TR_OD −39,59 / P1_OD −33,5 dB, dc, curve EF86 52% + 6AS6 63%, kOs 2 vs os-pick 4, thiếu log pluginval 10 (pluginval chạy được local: tải github.com/Tracktion/pluginval, xem M-A(4)).
+  - G1 C6 body_sha web tự tính. G2 mp573 cpu evidence thiếu `# cmd`.
+  - K1 kiểm danh sách gear xem có cần MOSFET/relay/comparator. F1 ma sát N6 (ac không có "=>", stage next, os-pick tiến độ, doctor).
+  - A1 AUDIT_REPORT.md (ngoài gói, /home/claude/out) cũ, cập nhật theo số hôm nay.
+  - P1 mỗi lần đóng đợt: selftest 1 lần, rồi push không force feat/v1-kit-and-vstripx; rude project (ngoài repo) giao bằng `n7.patch`.
+  - Giới hạn đã biết: không DAW thật, không Windows local, không nghe tai; M-B (CPU phẳng) chưa có lời giải, không hứa ngày.
 - QUY TẮC KHÔNG BÁO "XONG": chỉ ghi ĐẠT khi có lệnh + rc trong cùng phiên; agent báo cáo không phải bằng chứng cho đến khi tôi chạy lại.
 
 ## 1. Đích (lời Thang 17/12)
@@ -94,6 +117,7 @@ Bẫy của capture neural: ESR 0,0001 nghĩa là năng lượng sai lệch ch�
 - Ý nghĩa cho M-B: hướng giảm CPU phẳng có nền khoa học thật (bảng tra có giới hạn chiều, tách hệ, oversample theo khối), nhưng KHÔNG có hãng nào công bố đã đạt "CPU phẳng native"; mục tiêu ≤1,10 là mục tiêu của kit, phải tự chứng minh bằng số.
 
 ## 5. PLAN (17/12 16 giờ, dựa trên số ở mục 3; đúng thứ tự)
+> [21/12 15:15] MỤC NÀY LÀ LỊCH SỬ. Nếu mâu thuẫn với §0c thì §0c thắng; §0c là kế hoạch duy nhất còn hiệu lực. Không thêm việc mới vào đây.
 **Luật cứng:** Không bước nào cần Thang đo, nghe, build. Không tăng phiên bản, không nói "đóng băng" trước khi việc 3 đạt. Bước nào trượt điều kiện dừng thì báo số và dừng, không đắp thêm.
 
 **Việc 0. Kiểm lại người trước (≤ 30 phút).** Trong thư mục nháp: `python3 -B <evidence>/table_engine_20261217/tab.py preamp 2 3 256`, `tab.py jfetdi 2 4 512`, `net_eval.py 0.12039 0.5`. Số phải khớp `results.txt`, `results_net.txt` (NMR ±1 dB; ns tuỳ máy, chỉ xét độ phẳng). Thêm ít nhất 2 tín hiệu tự nghĩ ra để tìm chỗ sai. Lệch thì dừng, báo.
@@ -143,6 +167,7 @@ MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573
 | `evidence/table_engine_20261217/` | bản thử tra bảng, chạy lại được |
 
 ## 8. KẾ HOẠCH GEAR MỚI: AB528 qua gói slim (18/12, phiên "Chạy gear mới bằng bộ slim"; Thang giao, tự chọn, không chờ duyệt)
+> [21/12 15:15] MỤC NÀY LÀ LỊCH SỬ. Nếu mâu thuẫn với §0c thì §0c thắng; §0c là kế hoạch duy nhất còn hiệu lực. Không thêm việc mới vào đây.
 **Chọn: AB528 (Sound Skulptor, class A mic pre, 2 biến áp, ghép trực tiếp).** Lý do: trúng nhiều đích nhất (bảng dưới), nguồn công khai đủ (schematic Rev 1.4, partslist, assembly, ảnh DC JPK, trang hãng, datasheet UTM2545/UTM3523), đã có S0–S4 chạy bằng slim 0.16.27 nên so lặp lại được. **Backup:** V-STRIP 1 (MU524 + EQP5 Pre/Post), rồi V-STRIP 4 (CP5176 + BA283). Bỏ khỏi vòng này vì: cần dựng netlist từ đầu, đích ít lớp khó mới.
 **(a) AB528 làm dở (đọc từ DECISIONS + evidence trong zip, kit 0.16.25 rồi 0.16.27):** 0.16.25 `verify-cpp` dcok=0 (nút chỉ nối linh kiện phi tuyến, cond(K)≈1e11) -> 0.16.27 sửa: G4 null −160,7 dB; 18 config 17/18 PASS (Z6k_G1 −105,7 dB FAIL, chưa tìm nguyên nhân). os-pick chỉ 1 config (G4/1200, P1=1, −50/−30 dBu, V/FS ra 32 dBu): 2x + `--linearize LD1`, NMR −12,9 dB; Oracle rớt mẫu ở −25/−15 dBu (chưa giải). audit-4b chỉ G4 1k/5k. CPU 12,5 % (nhỏ) tới 36 % (clip) @96k stereo, 192k 25–58 %: KHÔNG phẳng, trên trần 25 % của gate. anchor FAIL 3/16 (D, J lệch 0,11/0,15 V; 5 Hz +2,5 dB = gap T2). `check --release` FAIL 11 mục (emit, tên file audit4b*, evidence chưa dẫn, UNVERIFIED chưa nêu, CPU). Quan sát kit 0.16.27: `dk bridge --set P1=1` vẫn ra kDefault 0,5 (regex pot0 đòi `}};`). Dùng được: netlist R1 (sha 0359b6fa, bom-diff + wire-diff PASS), sync_map, models.lib, targets, evidence; phải làm lại trên 0.16.29: mọi số DSP (runtime đã đổi).
 **(b) Bảng đích (Thang 18/12: một mũi tên, càng nhiều đích càng tốt). ✓ = trúng, ~ = trúng một phần:**
@@ -170,6 +195,7 @@ MP573: 2 dòng ACCEPT chờ Thang; nặng ở host 192k; `TR=800us` trong `mp573
 **Kết quả 18/12 (kit 0.16.31, chi tiết `ab528_gate/DECISIONS.md`, bằng chứng `ab528_gate/evidence/`):** replay bằng gói slim tái lập kết quả của agent khác (17/18 config verify-cpp ở −50 dBu, 18/18 ở −40 dBu); tìm và sửa 2 lỗi kit thật (pot mặc định của config có GMIN-shift; re-emit release chỉ đọc 60 dòng header). VST3 Linux + pluginval 10 SUCCESS. `check --release` AB528 còn FAIL thật: 4 card PROXY (onsemi/Nexperia bị chặn host trong phiên), anchor 3/16 (D, J, 5 Hz = gap T2), audit-diff Q2_COLL 1,7 mV. CPU 17…60 % stereo @96k (VM), đòn bẩy đã loại bằng số: FASTPATH/tol, OS 1x, bảng khối (ρ GS 20 > 1), linearize thêm. Modmaster: hài BJT ≤ −63 dBc mọi móc, chỉ C10 (LF) nghe được; lõi biến áp UTM NOT AVAILABLE. CI chạy `check --root ab528_gate` (không release).
 
 ## 9. BÀN GIAO CUỐI 18/12 (agent mới chỉ đọc git: đọc mục này sau §0)
+> [21/12 15:15] MỤC NÀY LÀ LỊCH SỬ. Nếu mâu thuẫn với §0c thì §0c thắng; §0c là kế hoạch duy nhất còn hiệu lực. Không thêm việc mới vào đây.
 **Đã làm (đều có CI xanh, đã merge vào `feat/v1-kit-and-vstripx`):** 0.16.28 bảng cổng preamp 7T (CPU 94,3 -> 1,8 %); 0.16.29 tín hiệu bass vào os-pick; 0.16.30 stereo dùng chung bảng; 0.16.31 AB528 (`ab528_gate/`, 18 config) + 2 sửa kit (pot mặc định gear GMIN-shift; re-emit `check --release` đọc cả header) + CI chạy `check --root ab528_gate`.
 **Phép thử agent-độc-lập: mới đạt MỘT PHẦN.** Replay AB528 bằng gói slim ra đúng kết quả của agent kit 0.16.27 (verify-cpp 17/18 ở -50 dBu, 18/18 ở -40), nhưng agent chạy đã đọc STATE/memory trước nên KHÔNG phải ngữ cảnh sạch. Phép thử sạch vẫn chưa làm (cần gear mới, agent không đọc STATE).
 **AB528 CHƯA phát hành:** 4 model PROXY (2N6491, BC560C, LED, Z5V1: onsemi.com/assets.nexperia.com bị proxy chặn), lõi biến áp UTM2545/3523 không có dữ liệu B-H/THD, anchor 3/16, audit-diff Q2_COLL 1,7 mV, chưa Windows/macOS/DAW/ABX. CPU stereo @96k 17-60 % (không một chữ số); đã loại bằng số: FASTPATH/tol, OS 1x, bảng khối (rho 4-24), linearize thêm. MP573 vẫn ~92 % (Newton), không đụng.

@@ -2,12 +2,12 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
-## 0.16.31 (đợt N3/N4, 21/12)
+## 0.16.31 (21/12) — đợt 2: N3/N4/N5/B1/CUT/P1 (sau đợt 1 bên dưới)
 - `gmk.py <lệnh> --help|-h` in usage, rc 0, không chạy lệnh (trừ `dk <mode> --help`). `spice op` thiếu `--print` in các node có tên.
 - Ma trận phủ theo lớp linh kiện (test_coverage_matrix): loại part khác loại `.model`, lõi triode/pentode thiếu khoá, `dk emit` không `--config`, audit-4b bỏ part không hỗ trợ, VERIFIED không có kênh curve, MOSFET chỉ spice, op-amp không có card: từ FAIL/WARN một dòng thay vì chạy ngầm.
 - audit-diff giữ sàn −90 dBc (độ phân giải so dk với ngspice, không phải ngưỡng nghe).
 
-## 0.16.31 (đợt sửa 21/12 sau audit wave2b)
+## 0.16.31 (21/12) — đợt 1: sửa sau audit wave2b
 - Sửa: hồi quy Probe `STB_GNU_UNIQUE` (`make_shared` -> `shared_ptr(new)` trong dk_rt; đầu ra bit-identical); `freeze` coi null ≤ −120 dB là khớp (sàn số học); `spice` chạy được khi TEMP/đường dẫn có dấu cách; 68 chỗ thiếu `encoding='utf-8'`; bằng chứng UTF-16/BOM đọc đúng; `doctor` chỉ cách cài theo HĐH; 47 đầu vào bẩn của CLI -> một dòng FAIL (trần 5000 điểm `--f`, 64 mức `--levels`).
 - Gate: fence trick (một bộ phân tích fence dùng chung, fail-closed); `--allow-accept` in `PASS KÈM n ACCEPT CHƯA DUYỆT`; `check` không --release ghi rõ không phải phán quyết phát hành; bỏ miễn trừ `superseded`; pluginval bắt buộc khi có `juce_add_plugin`; PENTODE VERIFIED cần curve-check; `curve-check` mặc định max và median ≤ 10 %; bảng block DECISIONS lệch netlist = FAIL; `sources audit` đọc fence như gate.
 - Test: spec `test_trust_attacks.py` đổi (thêm `reason=`, sửa ca X2 từng xanh giả vì models.lib bị cắt rỗng): sha mới khác 3af69bac. Test mới: cli_bad_input, gate_integrity, win_* (5), freeze_null_floor, fence_parity, m2_curve_pentode, m2_block_table. `test_v0153` F4a sửa đường dẫn `.gmk_bak/` (lỗi có sẵn từ wave2b).
