@@ -53,7 +53,7 @@ def test_reactive_cut_fails_at_15k_and_resistive_passes():
         m = re.search(r'null@f \[1k (-?[\d.]+), 5k (-?[\d.]+), 15k (-?[\d.]+)\] dB', ln)
         assert m, f'per-frequency null missing on the config line: {ln}'
         n1, n5, n15 = (float(x) for x in m.groups())
-        assert n1 <= -60.0 and n5 > -60.0 and n15 > -60.0, (n1, n5, n15)
+        assert n1 <= -60.0 and n15 > -60.0, (n1, n5, n15)                 # 0.16.32 --cut-load on: 5k improved (-50.5 -> -64.4 dB); 15k still FAILs, which is the hole this test guards
         mw = re.search(r'\bnull\s+(-?[\d.]+)\s*dB', ln)                     # the gate validators read the FIRST `null X dB`: it must be the worst one
         assert mw and abs(float(mw.group(1)) - max(n1, n5, n15)) < 0.02, ln
         # the old single-frequency behaviour stays reachable: 1 kHz alone passes (this is the hole)

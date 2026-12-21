@@ -19,6 +19,16 @@ def _ac_node(S, f_hz, node):
     return complex(np.linalg.solve(Y, S['m']['b'].astype(complex))[S['ix'](node)])
 
 
+def _ac_out(S, f_hz):
+    """small-signal stage output d.x per unit source at f_hz (= node voltage for an open cut, Thevenin voltage for a loaded cut)."""
+    import numpy as np
+    M_ = S['model']; _, ok = M_.dc()
+    if not ok: raise ValueError('DC failed')
+    _, J = M_.dev.eval(M_.v_dc)
+    Y = S['m']['G'] + 1j * 2 * math.pi * f_hz * (S['m']['U'] @ S['m']['Q']) + M_.Ni @ J @ M_.Nv
+    return complex(S['m']['d'] @ np.linalg.solve(Y, S['m']['b'].astype(complex)))
+
+
 def cut_loading_error(S_mono, stage_S, cut_nodes, out_node, freqs):
     """Linear (small-signal) coupling error of a sequential cut. The kit drives stage k+1 with the OPEN-circuit output of stage k behind a series
     resistance Re(Z_out(1 kHz)) (partition.py dk_partition, `rs_next`): exact for a purely resistive source impedance, wrong when Z_out is
@@ -29,7 +39,7 @@ def cut_loading_error(S_mono, stage_S, cut_nodes, out_node, freqs):
         Hm = lambda n: _ac_node(S_mono, f, n)
         cum = 1.0 + 0j
         for i, c in enumerate(cut_nodes):
-            cum *= _ac_node(stage_S[i], f, c)                       # open-circuit output of stage i (load '')
+            cum *= _ac_out(stage_S[i], f)                            # output of stage i (open voltage, or Thevenin voltage of a loaded cut)
             v_kit = cum * _ac_node(stage_S[i + 1], f, c)              # same node as seen by stage i+1: divider Rs/Z_load
             h = Hm(c)
             per[c] = max(per[c], 20.0 * math.log10(max(abs(v_kit - h), 1e-30) / max(abs(h), 1e-30)))
@@ -37,16 +47,58 @@ def cut_loading_error(S_mono, stage_S, cut_nodes, out_node, freqs):
         e2e = max(e2e, 20.0 * math.log10(max(abs(k_o - h_o), 1e-30) / max(abs(h_o), 1e-30)))
     return per, e2e
 
+_LOADCUT = {}   # subnet path -> (cut node, dummy-load mid node, alpha = rs/Rin): output = v_cut + alpha*(v_cut - v_mid) = Thevenin-equivalent open voltage
+
+
+def _st_setup(path, o):
+    from gmk.dk.setup import dk_setup as _ds
+    S = _ds(path, o)
+    lc = _LOADCUT.get(path)
+    if lc:
+        c, mid, a = lc; d = S['m']['d'].copy(); d[S['ix'](c)] += a; d[S['ix'](mid)] -= a; S['m']['d'] = d
+    return S
+
+
+def _replica_lines(dn_path, cnode, common, devs, mid):
+    """passive elements of the downstream subnet reachable from cnode without crossing a nonlinear device terminal or a rail;
+    returned only when they hold a live POT/RHEOSTAT (downstream input impedance moves with a knob). cnode -> LDCUT* in the copies."""
+    dev_nodes = {n for dv in devs for n in dv['n'].values()}
+    lines = [l for l in open(dn_path, encoding='utf-8').read().splitlines() if l.strip() and not l.strip().startswith(('#', '.'))]
+    pas = []
+    for l in lines:
+        t = l.split()
+        if len(t) < 4 or t[1].upper() not in ('R', 'C', 'L', 'POT', 'RHEOSTAT', 'SWITCH'): continue
+        pas.append((t, {kv.split('=', 1)[1] for kv in t[3:] if '=' in kv}))
+    seen = {cnode}; front = [cnode]; take = []
+    while front:
+        n = front.pop()
+        for i, (t, ns) in enumerate(pas):
+            if i in take or n not in ns: continue
+            take.append(i)
+            for m in ns:
+                if m not in seen and m not in common and m != '-':
+                    seen.add(m)
+                    if m not in dev_nodes: front.append(m)
+    if not any(pas[i][0][1].upper() in ('POT', 'RHEOSTAT') for i in take): return []
+    return [' '.join(w if '=' not in w or w.split('=', 1)[1] != cnode else w.split('=', 1)[0] + '=' + mid for w in pas[i][0]) for i in sorted(take)]
+
+
 def dk_partition(net, opt):
     """dk partition <net> --cut NODE[,NODE2,...] --models lib --map m --in A[,B] --out C[,D] [--board B]
        --config NAME=SET[;...] --name ns [--outdir DIR] [--table auto|K,R,N] [--table-fs 96000,...] [--table-vin V|V,S2=A,S4=B|S2=A] [--vfs-in V] [--os 2|4|8]
-       [--linearize-stage1 Q1,Q2,Q3] [--cut-check fail|warn|off] [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]"""
+       [--linearize-stage1 Q1,Q2,Q3] [--cut-check fail|warn|off] [--cut-load on|off] [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]
+       --cut-load on (default, 0.16.32): each upstream stage is loaded at its cut by the downstream input impedance (a copy of the downstream passive
+       input network when it holds a knob, else Re Zin(1 kHz) behind a 0.01 Hz DC block) and outputs v_cut + Rs*i_load, the Thevenin voltage the next
+       stage expects. Off = open-circuit upstream (pre-0.16.32): its nonlinear stages then swing as if unloaded (rude_tube OD null -39 dB vs -75 dB on)."""
     import fnmatch, json, tempfile
     import numpy as np, dk_engine as dk
     cut_nodes = [c.strip() for c in opt.get('--cut', '').split(',') if c.strip()]
     if not cut_nodes or not opt.get('--in') or not opt.get('--out'):
         usage_exit(dk_partition.__doc__)
     cut_label = ','.join(cut_nodes)
+    cut_load = (opt.get('--cut-load') or 'on').lower()
+    if cut_load not in ('on', 'off'): usage_exit(dk_partition.__doc__)
+    _LOADCUT.clear()
     from gmk.inputs import table_vin, fail
     tv_common, tv_per = table_vin(opt['--table-vin']) if opt.get('--table-vin') else (None, {})
     bad_st = [i for i in tv_per if i > len(cut_nodes) + 1]
@@ -198,17 +250,74 @@ def dk_partition(net, opt):
                 n_dn = os.path.join(td, f'{name}_rem{ci}.net')
                 r_up = write_subnet(cur_net, up_refs, n_up)
                 write_subnet(cur_net, dn_refs, n_dn)
+                r_open = set(r_up); r_sense = None
+                if cut_load == 'on':                                       # loaded cut: the upstream stage sees the downstream input impedance
+                    shutil.copy(n_up, n_up + '.open.net')
+                    r_dn = {r for (b, r) in audit_netlist.read(n_dn)[0]}
+                    S_dn0 = dk_setup(n_dn, dict(o_cur, **{'--in': cnode, '--rs': '1000', '--set': filter_set(full_set, r_dn)}))
+                    hv = _ac_node(S_dn0, 1000.0, cnode); zin = 1000.0 * hv / (1.0 - hv)
+                    mid = f'LDCUT{ci}'; g0 = sorted(gnd)[0]
+                    rep = _replica_lines(n_dn, cnode, gnd | rails, S_cur['devs'], mid)
+                    z_rep = None
+                    if rep:                                                # knob in the downstream input network: copy that passive network (knob tracks at run time)
+                        n_rep = n_up + '.rep.net'
+                        open(n_rep, 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
+                        r_rep = {l.split()[0] for l in rep}
+                        try:
+                            S_rep = dk_setup(n_rep, dict(o_cur, **{'--in': mid, '--out': mid, '--rs': '1000', '--load': '', '--set': filter_set(full_set, r_rep)}))
+                            hr = _ac_node(S_rep, 1000.0, mid); z_rep = 1000.0 * hr / (1.0 - hr)
+                        except (SystemExit, ValueError, KeyError, np.linalg.LinAlgError):
+                            z_rep = None
+                    if z_rep is not None and abs(z_rep - zin) <= 0.01 * abs(zin):
+                        r_sense = 1.0
+                        with open(n_up, 'a', encoding='utf-8') as fh:
+                            fh.write('\n'.join(rep) + f'\nRLDCUT{ci} R 1 1={cnode} 2={mid}\n')
+                        r_up = r_up | {l.split()[0] for l in rep} | {f'RLDCUT{ci}'}
+                        print(f'  cut {cnode}: loaded by a copy of its downstream input network ({" ".join(l.split()[0] for l in rep)}; |Zin 1k| {abs(zin):.6g} ohm, copy within 1 %)')
+                    else:
+                        r_sense = max(1.0, float(zin.real))
+                        z_lo = _ac_node(S_dn0, 1e-3, cnode); z_lo = 1000.0 * z_lo / (1.0 - z_lo)
+                        S_op = dk_setup(n_up + '.open.net', dict(o_cur, **{'--out': cnode, '--load': '', '--set': filter_set(full_set, r_open)}))
+                        x_op, _ = S_op['model'].dc(); v_cut_dc = float(x_op[S_op['ix'](cnode)])      # DC of the OPEN upstream: R_b to ground must not move it
+                        if np.isfinite(z_lo.real) and 1.05 * r_sense < z_lo.real < 1e3 * r_sense and abs(v_cut_dc) < 1e-3:   # DC-free cut node, finite DC input resistance:   # finite DC input resistance: R_a + (R_b || C_b), C_b at the half-way frequency
+                            r_b = float(z_lo.real) - r_sense; f_mid = 1.0
+                            for f_ in np.logspace(-2, 3, 101):
+                                h_ = _ac_node(S_dn0, float(f_), cnode); zf = 1000.0 * h_ / (1.0 - h_)
+                                if zf.real <= r_sense + 0.5 * r_b: f_mid = float(f_); break
+                            c_blk = 1.0 / (2.0 * math.pi * f_mid * r_b)
+                            ld_txt = (f'RLDCUT{ci} R {r_sense:.10g} 1={cnode} 2={mid}\nRLDCUTB{ci} R {r_b:.10g} 1={mid} 2={g0}\n'
+                                      f'CLDCUT{ci} C {c_blk:.10g} 1={mid} 2={g0}\n')
+                            lname = f'Re Zin(1k) {r_sense:.6g} ohm + ({r_b:.6g} ohm || {c_blk:.4g} F) (Re Zin DC {z_lo.real:.6g} ohm)'
+                        else:
+                            c_blk = 1.0 / (2.0 * math.pi * 0.01 * r_sense)
+                            ld_txt = f'RLDCUT{ci} R {r_sense:.10g} 1={cnode} 2={mid}\nCLDCUT{ci} C {c_blk:.10g} 1={mid} 2={g0}\n'
+                            lname = f'Re Zin(1k) = {r_sense:.6g} ohm behind a 0.01 Hz DC block'
+                        with open(n_up, 'a', encoding='utf-8') as fh:
+                            fh.write(ld_txt)
+                        r_up = r_up | {l.split()[0] for l in ld_txt.splitlines()}
+                        why = '' if not rep else (f'; knob-dependent input network NOT copied (copy |Zin| {abs(z_rep):.6g} ohm off by > 1 %): '
+                                                  'loading is exact only at the emitted knob position' if z_rep is not None else '; knob-dependent input network could not be copied')
+                        print(f'  cut {cnode}: loaded by {lname}{why}')
                 set_up = filter_set(full_set, r_up)
                 o_up = dict(o_cur, **{'--set': set_up, '--out': cnode, '--load': '', '--linearize': opt.get('--linearize-stage1', '') if ci == 0 else ''})
-                S_up = dk_setup(n_up, o_up); M_up = S_up['model']; x_dc, ok_up = M_up.dc()
+                S_up = _st_setup(n_up, o_up); M_up = S_up['model']; x_dc, ok_up = M_up.dc()
                 if not ok_up:
                     sys.exit(f'FAIL dk partition Stage {ci + 1} DC failed for {name}')
                 _, J_up = M_up.dev.eval(M_up.v_dc)
                 Y_up = S_up['m']['G'] + 1j * 2 * math.pi * 1000.0 * (S_up['m']['U'] @ S_up['m']['Q']) + M_up.Ni @ J_up @ M_up.Nv
                 e_cut = np.zeros(S_up['m']['M'], dtype=complex); e_cut[S_up['ix'](cnode)] = 1.0
                 z_out = np.linalg.solve(Y_up, e_cut)[S_up['ix'](cnode)]
+                if r_sense is not None:                    # Thevenin impedance of the OPEN upstream (no dummy load)
+                    S_o = dk_setup(n_up + '.open.net', dict(o_up, **{'--set': filter_set(full_set, r_open)})); M_o = S_o['model']; M_o.dc()
+                    _, J_o = M_o.dev.eval(M_o.v_dc)
+                    Y_o = S_o['m']['G'] + 1j * 2 * math.pi * 1000.0 * (S_o['m']['U'] @ S_o['m']['Q']) + M_o.Ni @ J_o @ M_o.Nv
+                    e_o = np.zeros(S_o['m']['M'], dtype=complex); e_o[S_o['ix'](cnode)] = 1.0
+                    z_out = np.linalg.solve(Y_o, e_o)[S_o['ix'](cnode)]
                 rs_next = max(1e-3, float(z_out.real))
-                v_dc = float(x_dc[S_up['ix'](cnode)])
+                if r_sense is not None:                    # stage output = v_cut + rs * i_load = Thevenin open voltage seen by the next stage (exact for a linear load)
+                    _LOADCUT[n_up] = (cnode, f'LDCUT{ci}', rs_next / r_sense)
+                    S_up = _st_setup(n_up, o_up); M_up = S_up['model']; x_dc, _ = M_up.dc()
+                v_dc = float(S_up['m']['d'] @ x_dc)
                 stages_data.append({'net': n_up, 'refs': r_up, 'opt': o_up, 'S': S_up, 'cut': cnode, 'z_out': z_out, 'rs_next': rs_next, 'v_dc': v_dc})
                 cur_net, cur_in, cur_rs = n_dn, cnode, f'{rs_next:.8g}'
 
@@ -237,7 +346,7 @@ def dk_partition(net, opt):
                     s_p = full_set if pv is None else st + (',' if st else '') + ','.join(f'{g}={pv:g}' for g in groups if g not in set_keys)
                     try:
                         Sm_c = dk_setup(net, dict(o_mono, **{'--set': s_p})) if pv is not None else S_mono
-                        stS = [dk_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(s_p, sd['refs'])})) if pv is not None else sd['S'] for sd in stages_data]
+                        stS = [_st_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(s_p, sd['refs'])})) if pv is not None else sd['S'] for sd in stages_data]
                         per_c, e2e_c = cut_loading_error(Sm_c, stS, cut_nodes, dst_nodes[0], test_freqs)         # same band as the --oracle-monolithic null (--test-freqs, default 50,1000,15000)
                     except (ValueError, np.linalg.LinAlgError, KeyError) as e:
                         print(f'  cut-check {name} pot={pv}: skipped ({e})'); continue
@@ -261,9 +370,9 @@ def dk_partition(net, opt):
                     Sm = dk_setup(net, dict(o_mono, **{'--set': s_p}))
                     st_models = []
                     for sd in stages_data:
-                        Sp = dk_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(s_p, sd['refs'])}))
+                        Sp = _st_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(s_p, sd['refs'])}))
                         x_dc_p, _ = Sp['model'].dc()
-                        vdc_p = float(x_dc_p[Sp['ix'](sd['cut'])]) if sd['cut'] else 0.0
+                        vdc_p = float(Sp['m']['d'] @ x_dc_p) if sd['cut'] else 0.0
                         st_models.append((Sp['model'], vdc_p))
                     for f0 in test_freqs:
                         dur = max(0.01, min(0.12, 6.0 / f0))
@@ -301,18 +410,18 @@ def dk_partition(net, opt):
                     sig_nom = sig_p.copy()
                     for sd in stages_data[:-1]:
                         x_n, _ = sd['S']['model'].dc()
-                        vdc_n = float(x_n[sd['S']['ix'](sd['cut'])]) if sd['cut'] else 0.0
+                        vdc_n = float(sd['S']['m']['d'] @ x_n) if sd['cut'] else 0.0
                         y_n = sd['S']['model'].run(sig_nom) - vdc_n
                         pk_n = float(np.max(np.abs(y_n[1200:]))) if np.all(np.isfinite(y_n)) else stage_vins[-1]
-                        Sp_hi = dk_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(hi_set, sd['refs'])})) if hi_grps else sd['S']
+                        Sp_hi = _st_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(hi_set, sd['refs'])})) if hi_grps else sd['S']
                         x_hi, _ = Sp_hi['model'].dc()
-                        vdc_hi = float(x_hi[Sp_hi['ix'](sd['cut'])]) if sd['cut'] else 0.0
+                        vdc_hi = float(Sp_hi['m']['d'] @ x_hi) if sd['cut'] else 0.0
                         y_p = Sp_hi['model'].run(sig_p) - vdc_hi
                         pk_hi = float(np.max(np.abs(y_p[1200:]))) if np.all(np.isfinite(y_p)) else pk_n
                         if hi_grps:
-                            Sp_lo = dk_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(lo_set, sd['refs'])}))
+                            Sp_lo = _st_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(lo_set, sd['refs'])}))
                             x_lo, _ = Sp_lo['model'].dc()
-                            vdc_lo = float(x_lo[Sp_lo['ix'](sd['cut'])]) if sd['cut'] else 0.0
+                            vdc_lo = float(Sp_lo['m']['d'] @ x_lo) if sd['cut'] else 0.0
                             y_lo = Sp_lo['model'].run(sig_p) - vdc_lo
                             pk_lo = float(np.max(np.abs(y_lo[1200:]))) if np.all(np.isfinite(y_lo)) else pk_n
                             if pk_lo > pk_hi:

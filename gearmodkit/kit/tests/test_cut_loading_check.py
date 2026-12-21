@@ -30,9 +30,10 @@ def net(td, name, reactive, rl):
     return p
 
 
-def part(n, *extra):
+def part(n, *extra, load="off"):
+    # the detector cases below are about the OPEN-circuit cut (`--cut-load off`, the pre-0.16.32 default); the loaded cut (default on) is checked at the end
     return subprocess.run([sys.executable, "-I", GMK, "dk", "partition", n, "--models", MODELS, "--in", "IN", "--out", "OUT", "--cut", "N1",
-                           "--gnd", "0", "--board", "", *extra], capture_output=True, text=True, timeout=120)
+                           "--gnd", "0", "--board", "", "--cut-load", load, *extra], capture_output=True, text=True, timeout=120)
 
 
 def err_db(r):
@@ -91,6 +92,13 @@ with tempfile.TemporaryDirectory(prefix="gmk_cut_") as td:
     oa = [l for l in a.stdout.splitlines() if l.strip().startswith(("partition", "oracle"))]
     ob = [l for l in b.stdout.splitlines() if l.strip().startswith(("partition", "oracle"))]
     must("under limit: partition/oracle output identical check on vs off", oa == ob and oa and a.returncode == 0, a)
+
+    # 0.16.32 default --cut-load on: the upstream sees the downstream input impedance, so the same reactive/heavy cut is transparent (linear check
+    # and the transient oracle agree); this is what removed the rude_tube OD null error
+    rn = part(rea_heavy, "--oracle-monolithic", "--test-freqs", "1000,15000", "--level", "-20", "--test-pots", "0.5", load="on")
+    en, lvn = err_db(rn)
+    nn = [float(x) for x in re.findall(r"null\s+(-?\d+\.\d+) dB", rn.stdout)]
+    must(f"loaded cut: reactive/heavy transparent (linear {en} {lvn}, oracle {nn})", rn.returncode == 0 and lvn == "ok" and nn and max(nn) <= -60, rn)
 
 if fails:
     print("FAIL test_cut_loading_check")
