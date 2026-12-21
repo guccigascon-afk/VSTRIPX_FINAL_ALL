@@ -1,5 +1,5 @@
 """gmk.dk.partition — Multi-stage partitioned DK emission & verification."""
-import fnmatch, hashlib, math, os, re, shutil, sys
+import fnmatch, hashlib, math, os, re, shutil, subprocess, sys, tempfile
 from gmk.core import (
     json_schema_v1, usage_exit, KIT, VERSION, rel_or_abs, setpos, sha,
 )
@@ -136,6 +136,45 @@ def dk_partition(net, opt):
             if any(r == k or (r[:-1] == k and r[-1].isalpha() and len(r) > 2 and r[-2].isdigit()) or fnmatch.fnmatchcase(r, k) for r in refs_p):
                 kept.append(f'{k}={v}')
         return ','.join(kept)
+
+    _LIVE_SRC = (
+        '#include <cstdio>\n#include <cstdlib>\n#include "lv_dk.h"\n'
+        'int main(int c,char**v){ for(int a=1;a<c;++a){ gmkdk::Model m; m.prepare(lv::cfg_0,atof(v[a]),nullptr); std::printf("%d\\n",(int)m.tableOn()); } return 0; }\n')
+
+    def _tables_live(stage_label, e_lit_live, tabs, td_root):
+        """M-B: tables are fitted/gated with the knobs fixed; the runtime may still keep Newton for the stage with its LIVE pots
+        (Model::tblSetup: 2+ pot groups that change the nonlinear part). Prepare the emitted stage in the real runtime and keep only
+        the rates whose table switches on; report the rest instead of embedding a table that never runs."""
+        from gmk import tablegen
+        cxx = tablegen.compiler()
+        if not tabs or not cxx:
+            return tabs
+        d = tempfile.mkdtemp(prefix='gmk_plive_', dir=td_root)
+        assert e_lit_live.endswith('}')
+        open(os.path.join(d, 'lv_dk.h'), 'w', encoding='utf-8').write('\n'.join([
+            '#pragma once', '#include "gmk_dk_runtime.h"', 'namespace lv {',
+            f'inline const gmkdk::Config cfg_0 = {e_lit_live};', '}']))
+        shutil.copy(os.path.join(KIT, 'templates', 'gmk_dk_runtime.h'), d)
+        src = os.path.join(d, 'live.cpp'); open(src, 'w', encoding='utf-8').write(_LIVE_SRC)
+        exe = os.path.join(d, 'live')
+        try:
+            tablegen._cc(cxx, src, exe, d)
+            rates = list(tabs)
+            r = subprocess.run([exe] + [repr(float(x)) for x in rates], capture_output=True, text=True, encoding='utf-8', errors='replace')
+            on = r.stdout.split()
+            if r.returncode or len(on) != len(rates):
+                print(f'WARN --table {stage_label}: live-pot check did not run (rc {r.returncode}): table kept unverified')
+                return tabs
+        except Exception as e:
+            print(f'WARN --table {stage_label}: live-pot check failed ({e}): table kept unverified')
+            return tabs
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        off = [rt for rt, f in zip(rates, on) if f != '1']
+        if off:
+            print(f'--table {stage_label}: runtime keeps Newton at {",".join(f"{float(x):g}" for x in off)} Hz with the live pots '
+                  f'(table fitted with knobs fixed; 2+ pot groups change the nonlinear part of this stage) -> table dropped')
+        return {rt: t for rt, t in tabs.items() if rt not in off}
 
     def _fit_stage_tables(stage_label, e_lit_fixed, has_gs, nv_st, vin_st, td_root):
         from gmk import tablegen
@@ -449,6 +488,11 @@ def dk_partition(net, opt):
                             tbl_cache[ckey] = tabs
                         if tabs:
                             assert e_i.endswith('}')
+                            lkey = hashlib.sha256(f'{ckey}|{e_i}'.encode()).hexdigest()[:16]
+                            if lkey not in tbl_cache:
+                                tbl_cache[lkey] = _tables_live(f'{name}_S{si+1}', e_i[:-1] + ('' if has_gs else ', 0.0') + ', {' + ','.join(tabs.values()) + '}}', tabs, td)
+                            tabs = tbl_cache[lkey]
+                        if tabs:
                             e_i = e_i[:-1] + ('' if has_gs else ', 0.0') + ', {' + ','.join(tabs.values()) + '}}'
                     stage_exprs.append(e_i)
                     dev_mask |= dm_i
