@@ -11,9 +11,16 @@ def _oem():
         import locale
         return locale.getpreferredencoding(False)
 
+def ascii_tmp_base(d, fallback=None):
+    """MSVC `cl` makes its linker response file in %TMP% with ANSI APIs: a TMP with letters outside the ANSI code page (Vietnamese user name) fails with D8018. Non-ASCII base -> an ASCII dir (C:\\gmk_tmp on Windows)."""
+    if str(d).isascii(): return d
+    fb = fallback or (os.path.join(os.environ.get('SystemDrive', 'C:') + os.sep, 'gmk_tmp') if os.name == 'nt' else '/tmp')
+    os.makedirs(fb, exist_ok=True)
+    return fb
+
 def exec_tmp():
     """Temp dir base that can run code: $TMPDIR / system temp unless it is mounted noexec, else the current directory."""
-    d = tempfile.gettempdir()
+    d = ascii_tmp_base(tempfile.gettempdir())
     try:
         if hasattr(os, 'statvfs') and os.statvfs(d).f_flag & getattr(os, 'ST_NOEXEC', 8): return os.getcwd()
     except OSError: pass
@@ -58,6 +65,7 @@ def compile_cpp(source,out,include,shared=False,extra=()):
         else:
             cmd=[c,'-O2',*([] if source.suffix.lower()=='.c' else ['-std=c++17']),*((['-shared'] if os.name == 'nt' else ['-shared','-fPIC','-fvisibility=hidden']) if shared else []),*['-I'+str(Path(p).resolve()) for p in include],str(source),'-o',str(out)]
         cmd+=list(extra)
+        if Path(c).stem.lower() in ('cl','clang-cl'): env = {**env, 'TEMP': td, 'TMP': td}
         p=subprocess.run(cmd,cwd=td,env=env,capture_output=True,text=True,encoding=_oem() if Path(c).stem.lower() in ('cl','clang-cl') else 'utf-8',errors='replace')
         if p.returncode:raise RuntimeError(p.stdout+p.stderr)
     return out

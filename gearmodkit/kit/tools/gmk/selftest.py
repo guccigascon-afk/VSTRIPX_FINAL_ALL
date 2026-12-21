@@ -1319,6 +1319,7 @@ def selftest_standalone():
         ('test_gate_integrity.py', '0.16.32 release gate: fence trick, --allow-accept wording, no-release wording, superseded exemption, pluginval, dirty input'),
         ('test_win_spice_tmpspace.py', '0.16.32 Windows: TMPDIR/project path with spaces and Vietnamese diacritics -> spice ac|thd|gr run'),
         ('test_win_encoding.py', '0.16.32 Windows: cp1252 default encoding -> dk emit/bridge with Vietnamese paths'),
+        ('test_win_ascii_tmp.py', 'W1 Windows: TEMP/TMP with Vietnamese letters -> cl gets an ASCII temp dir (D8018 linker response file)'),
         ('test_win_compiler_oem.py', '0.16.32 Windows: VsDevCmd env decoded with the OEM code page (mock)'),
         ('test_win_utf16_evidence.py', '0.16.32 evidence saved as UTF-16/BOM is read correctly by the gate'),
         ('test_win_doctor_msgs.py', '0.16.32 doctor/ngspice-missing messages per OS, doctor writes no evidence into cwd'),
