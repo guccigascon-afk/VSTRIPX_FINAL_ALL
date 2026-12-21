@@ -1,0 +1,2 @@
+# Synthetic reference bench note (zero external IP)
+REF divider P1=0.6 with R1=10k R5=10k RL=10k: flat -17.385 dB at 1 kHz and 100 Hz.

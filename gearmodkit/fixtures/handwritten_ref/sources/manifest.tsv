@@ -1,0 +1,4 @@
+# sources/manifest.tsv — synthetic handwritten_ref fixture (0 PDFs, 0 external IP)
+# id	kind	target	date	sha256	page	note
+ref_d1	file	sources/ev/ref_d1.txt	2026-12-21	0f492113007cfaea9d91e14213c4ae137370a852037d76cf5023ece5fe5dc73e	p.1	synthetic 1N4148 card (UNVERIFIED)
+ref_bench	file	sources/ev/ref_bench.txt	2026-12-21	ec4d0c11841bd781bb947c4ba62a3c0faf739be0d8d095c27ee4643e5ef104a5	p.1	synthetic flat divider targets

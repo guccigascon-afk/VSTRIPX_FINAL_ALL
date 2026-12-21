@@ -16,7 +16,7 @@ Tests:
   (e)  Positive control: dk verify-cpp --outdir <dir> --name <name> with matching
        --rs/--load/--gnd -> rc=0, emits `# verify-cpp header:` with matching sha8,
        and check --release PASSes (rc=0).
-  (f)  TS500 control (hand-written DSP, no `dk emit` header): check --release stays rc=0.
+  (f)  handwritten_ref control (hand-written DSP, no `dk emit` header): check --release stays rc=0.
 
 Usage: python3 -I gearmodkit/kit/tests/test_d1_verify_cpp_shipped.py gearmodkit/kit/tools/gmk.py
 """
@@ -33,7 +33,7 @@ GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(
 )
 KIT = os.path.dirname(os.path.dirname(GMK))
 REPO = os.path.dirname(KIT)
-TS500 = os.path.join(REPO, 'VDLTS500_0_1_6')
+HANDWRITTEN_REF = os.path.join(REPO, 'fixtures', 'handwritten_ref')
 
 sys.path.insert(0, os.path.dirname(GMK))
 from gmk import core as gm
@@ -568,16 +568,16 @@ def main():
             f'rc={freeze_rc} vc_line={vc_line!r}\n{freeze_out}',
         )
 
-        # (f) TS500 control (hand-written DSP, no dk emit header) stays rc=0 PASS
-        if os.path.isdir(TS500):
-            r_ts = run_gmk(tgmk, TS500, 'check', '--root', TS500, '--release')
+        # (f) handwritten_ref control (hand-written DSP, no dk emit header) stays rc=0 PASS
+        if os.path.isdir(HANDWRITTEN_REF):
+            r_ts = run_gmk(tgmk, HANDWRITTEN_REF, 'check', '--root', HANDWRITTEN_REF, '--release')
             chk(
-                '(f) TS500 hand-written DSP control stays rc=0 PASS',
+                '(f) handwritten_ref hand-written DSP control stays rc=0 PASS',
                 r_ts.returncode == 0,
                 f'rc={r_ts.returncode}\n{r_ts.stdout}',
             )
         else:
-            print('SKIP (f) TS500 directory not found')
+            chk('(f) handwritten_ref directory exists', False, f'missing: {HANDWRITTEN_REF}')
 
     if fails:
         print(f'FAIL ({len(fails)}):')

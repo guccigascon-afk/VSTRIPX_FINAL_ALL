@@ -1,0 +1,4 @@
+# netlist netlist/REF.net sha256 195e83a8
+# dsp sha256 source/DspCore.h=a8876645 source/ModelData.h=05c62efa spice/models.lib=7913066a
+# cmd: g++ -O2 -std=c++17 -Isource tests/cpu_bench.cpp -o /tmp/gmk_ref_cpu && /tmp/gmk_ref_cpu
+CPU stereo 48 kHz:     83.7 ns/stereo_spl | 0.0040 s/s |  0.40% CPU

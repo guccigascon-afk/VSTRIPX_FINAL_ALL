@@ -775,12 +775,12 @@ def selftest_v120():
     def need_test(path):                                  # #102: a listed test file that is missing is a FAIL, never a silent skip
         if os.path.isfile(path): return True
         ok('selftest file ' + os.path.basename(path) + ' exists (a missing test is not a pass)', False, 'missing: ' + path); return False
-    ts_ = os.path.join(os.path.dirname(KIT), 'VDLTS500_0_1_6')   # 0.13.8: the shipped reference project must pass its own release gate
+    ts_ = os.path.join(os.path.dirname(KIT), 'fixtures', 'handwritten_ref')   # 0.13.8: the shipped reference project must pass its own release gate
     if need_test(os.path.join(ts_, 'DECISIONS.md')):
         rts_p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', ts_, '--release'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
-        ok('0.16.9 reference project VDLTS500_0_1_6: check --release (no flag) rc 0', rts_p.returncode == 0 and '=> PASS' in rts_p.stdout, rts_p.stdout[-600:] + rts_p.stderr)
+        ok('0.16.9 reference project fixtures/handwritten_ref: check --release (no flag) rc 0', rts_p.returncode == 0 and '=> PASS' in rts_p.stdout, rts_p.stdout[-600:] + rts_p.stderr)
         rts = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', ts_, '--release', '--allow-accept'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
-        ok('0.13.8 reference project VDLTS500_0_1_6: check --release --allow-accept rc 0', rts.returncode == 0 and '=> PASS' in rts.stdout, rts.stdout[-600:] + rts.stderr)
+        ok('0.13.8 reference project fixtures/handwritten_ref: check --release --allow-accept rc 0', rts.returncode == 0 and '=> PASS' in rts.stdout, rts.stdout[-600:] + rts.stderr)
         acc_ = os.path.join(d, 'ts_acc'); shutil.copytree(ts_, acc_)
         with open(os.path.join(acc_, 'DECISIONS.md'), 'a', encoding='utf-8') as f_: f_.write('\n- ACCEPT tests/none.txt sha256=00000000: selftest dummy entry, never signed\n')
         for flags_, want_, rc_ in ((['--allow-accept'], 'ACCEPT CHƯA DUYỆT', 0), ([], 'ACCEPT_PENDING', 2)):
@@ -1338,7 +1338,7 @@ def selftest_standalone(fast=False):
         ('test_win_utf16_evidence.py', '0.16.32 evidence saved as UTF-16/BOM is read correctly by the gate'),
         ('test_win_doctor_msgs.py', '0.16.32 doctor/ngspice-missing messages per OS, doctor writes no evidence into cwd'),
         ('test_freeze_null_floor.py', '0.16.32 freeze: null at the numeric floor (<= -120 dB) matches, real drift still caught'),
-        ('test_audit4b_pot_probe.py', '0.16.32 audit-4b --dsp: --set POT must equal the position the product renders at (TS500 P1)'),
+        ('test_audit4b_pot_probe.py', '0.16.32 audit-4b --dsp: --set POT must equal the position the product renders at (handwritten_ref P1)'),
         ('test_fence_parity.py', '0.16.32 sources audit and gate read fences identically (unclosed fence = fail-closed); bridge_suite/tablegen say which compiler is missing'),
         ('test_m2_curve_pentode.py', '0.16.32 VERIFIED PENTODE needs curve-check evidence; curve-check has a default threshold (max and median <= 10 %)'),
         ('test_n3_cli_help.py', 'N3 every command: --help/-h rc 0 with usage and does not run the command; spice op without --print lists named nodes'),

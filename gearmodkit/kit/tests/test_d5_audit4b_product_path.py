@@ -13,7 +13,7 @@ Tests:
   (e2) Quoted relative path with spaces inside root -> check --release PASSes (rc=0).
   (f)  replay.py on a # cmd: whose command exits non-zero (missing --product wav)
        surfaces rc and the stderr error message clearly, not generic DRIFT.
-  (g)  TS500 control (VDLTS500_0_1_6, uses --dsp, no --product) -> stays rc=0 PASS.
+  (g)  handwritten_ref control (fixtures/handwritten_ref, uses --dsp, no --product) -> stays rc=0 PASS.
   (h)  Windows-style absolute paths (C:\\temp\\prod.wav and C:/temp/prod.wav) -> check --release FAILs.
   (i)  freeze._run_gmk_cmd refuses --product /tmp/<existing>.wav before executing audit-4b.
   (j)  replay.py on a negative-control audit-4b evidence file that legitimately exits rc=1
@@ -34,7 +34,7 @@ GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(
 )
 KIT = os.path.dirname(os.path.dirname(GMK))
 REPO = os.path.dirname(KIT)
-TS500 = os.path.join(REPO, 'VDLTS500_0_1_6')
+HANDWRITTEN_REF = os.path.join(REPO, 'fixtures', 'handwritten_ref')
 
 sys.path.insert(0, os.path.dirname(GMK))
 from gmk import core as gm
@@ -342,13 +342,13 @@ def main():
             if os.path.exists(tmp_wav):
                 os.unlink(tmp_wav)
 
-        # (g) TS500 control (uses --dsp, no --product) stays rc=0 PASS
-        if os.path.isdir(TS500):
-            r_ts = run_gmk(tgmk, TS500, 'check', '--root', TS500, '--release')
-            chk('(g) TS500 control (--dsp, no --product) stays rc=0 PASS',
+        # (g) handwritten_ref control (uses --dsp, no --product) stays rc=0 PASS
+        if os.path.isdir(HANDWRITTEN_REF):
+            r_ts = run_gmk(tgmk, HANDWRITTEN_REF, 'check', '--root', HANDWRITTEN_REF, '--release')
+            chk('(g) handwritten_ref control (--dsp, no --product) stays rc=0 PASS',
                 r_ts.returncode == 0, f'rc={r_ts.returncode}\n{r_ts.stdout}')
         else:
-            print('SKIP (g) TS500 directory not found')
+            chk('(g) handwritten_ref directory exists', False, f'missing: {HANDWRITTEN_REF}')
 
     if fails:
         print(f'FAIL ({len(fails)}):')
