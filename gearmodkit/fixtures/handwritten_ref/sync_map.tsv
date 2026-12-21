@@ -1,0 +1,4 @@
+# name	expr	source	status	value
+kRefR1	-	synthetic fixture REF.net R1 nominal 10k	UNVERIFIED	10000
+kRefR5	-	synthetic fixture REF.net R5 nominal 10k	UNVERIFIED	10000
+kRefRL	-	synthetic fixture REF.net RL nominal 10k	UNVERIFIED	10000

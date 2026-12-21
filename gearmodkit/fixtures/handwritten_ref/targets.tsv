@@ -1,0 +1,4 @@
+# Synthetic targets for handwritten_ref Layer 5 anchor
+# id	metric	role	cond	in_dbu	target	tol	src_id	grade	note
+T01	fr_db	fit	f=1000	-	-17.385	0.5	ref_bench	forum	OUT/IN 1 kHz at P1=0.6
+T02	fr_db	holdout	f=100	-	-17.385	0.5	ref_bench	forum	OUT/IN 100 Hz at P1=0.6

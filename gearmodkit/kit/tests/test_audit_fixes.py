@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """0.16.2 audit fixes: each attack below PASSED `check --release` in the 2026-12-12 audit and MUST now FAIL (rc != 0).
-Runs on a copy of the TS500 reference project (and mp573_gate when the full repo is present).
+Runs on a copy of the synthetic handwritten_ref fixture (and mp573_gate when the full repo is present).
 Usage: python3 -I kit/tests/test_audit_fixes.py <path/to/gmk.py>"""
 import hashlib
 import os
@@ -13,9 +13,9 @@ import tempfile
 GMK = os.path.abspath(sys.argv[1])
 KIT = os.path.dirname(os.path.dirname(GMK))
 REPO = os.path.dirname(KIT)
-TS = os.path.join(REPO, "VDLTS500_0_1_6")
+TS = os.path.join(REPO, "fixtures", "handwritten_ref")
 MP = os.path.join(os.path.dirname(REPO), "mp573_gate")
-EVIDENCE = "tests/audit4b_TS500_mode1_r5_dkfix.txt"
+EVIDENCE = "tests/audit4b_ref.txt"
 fails, ran, skipped = [], 0, []
 
 
@@ -69,9 +69,10 @@ def edit(p, rel, fn):
 td = tempfile.mkdtemp(prefix="gmk_fix_")
 try:
     b = setup(td, TS, "ts")
+    ev_sha8 = sha64(os.path.join(b, "bak", EVIDENCE))[:8]
     # 0.16.9: the reference gear no longer carries an ACCEPT line; this test adds its own to the copy it attacks.
     with open(os.path.join(b, "bak", "DECISIONS.md"), "a", encoding="utf8") as f:
-        f.write(f"\n- ACCEPT {EVIDENCE} sha256=05870c58: test-only entry, never signed\n")
+        f.write(f"\n- ACCEPT {EVIDENCE} sha256={ev_sha8}: test-only entry, never signed\n")
     P = fresh(b)
     ev = os.path.join(P, EVIDENCE)
     # positive control: baseline passes with --allow-accept; without it rc=2 (ACCEPT pending)
@@ -93,7 +94,7 @@ try:
     open(os.path.join(P, EVIDENCE), "a", encoding="utf8").write("=> FAIL broken\n")
     new = sha64(os.path.join(P, EVIDENCE))
     open(os.path.join(P, "APPROVALS.tsv"), "w").write(f"{EVIDENCE}\t{new}\n")
-    edit(P, "DECISIONS.md", lambda t: t.replace("sha256=05870c58", f"sha256={new[:8]}"))
+    edit(P, "DECISIONS.md", lambda t: t.replace(f"sha256={ev_sha8}", f"sha256={new[:8]}"))
     must_fail("F2 implicit APPROVALS.tsv in Project", b, P, reason=r"ACCEPT_PENDING")
     # F2b same file passed explicitly but it lives inside the Project
     must_fail("F2b --approvals inside Project", b, P, "--approvals", os.path.join(P, "APPROVALS.tsv"), reason=r"inside the Project tree")
@@ -119,16 +120,16 @@ try:
     # F5 verdict lines the old regex missed
     for i, bad in enumerate(("rc=-11", "FAILED: segfault in renderer", "Mutation score: 3 / 5", "Segmentation fault (core dumped)")):
         P = fresh(b)
-        open(os.path.join(P, "tests", "cpu_TS500_0_1_6.txt"), "a", encoding="utf8").write(bad + "\n")
+        open(os.path.join(P, "tests", "cpu_ref.txt"), "a", encoding="utf8").write(bad + "\n")
         must_fail(f"F5.{i} verdict line {bad!r}", b, P, "--allow-accept")
 
     # F6 CPU: `% CPU` field was never read; Gate cpu_max_pct was not capped
     P = fresh(b)
-    edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: re.sub(r"[0-9.]+% CPU", "99.0% CPU", t, count=1))
+    edit(P, "tests/cpu_ref.txt", lambda t: re.sub(r"[0-9.]+% CPU", "99.0% CPU", t, count=1))
     must_fail("F6a 99% CPU", b, P, "--allow-accept", reason=r"99.0% CPU invalid or exceeds")
     P = fresh(b)
     edit(P, "DECISIONS.md", lambda t: t.replace("- sources: sources/manifest.tsv", "- sources: sources/manifest.tsv\n- cpu_max_pct: 1e9", 1))
-    edit(P, "tests/cpu_TS500_0_1_6.txt", lambda t: re.sub(r"[0-9.]+ ns/stereo_spl", "99999999 ns/stereo_spl", t, count=1))
+    edit(P, "tests/cpu_ref.txt", lambda t: re.sub(r"[0-9.]+ ns/stereo_spl", "99999999 ns/stereo_spl", t, count=1))
     must_fail("F6b cpu_max_pct 1e9 + 99999999 ns/spl", b, P, "--allow-accept")
 
     # F7 kit file not in MANIFEST (e.g. a shadowing glob.py)
@@ -145,7 +146,7 @@ try:
 
     # F9 netlist line without a value: first pin was swallowed as the value
     P = fresh(b)
-    NL = os.path.join(P, "netlist", "TS500.net")
+    NL = os.path.join(P, "netlist", "REF.net")
     t = open(NL, encoding="utf8").read()
     t2 = re.sub(r"^(R5\s+R\s+)\S+(\s+1=)", r"\1\2".replace(r"\2", " 1="), t, count=1, flags=re.M)
     if t2 != t:
@@ -191,14 +192,14 @@ finally:
 td4 = tempfile.mkdtemp()
 try:
     b4 = setup(td4, TS, "u"); P4 = fresh(b4)
-    # TS500 now declares `targets:` (Layer 5); this case needs a Gate WITHOUT it, so drop the line in the throw-away copy.
+    # handwritten_ref declares `targets:` (Layer 5); this case needs a Gate WITHOUT it, so drop the line in the throw-away copy.
     _dp = os.path.join(P4, "DECISIONS.md")
     _tx = open(_dp, encoding="utf-8").read().splitlines(True)
     open(_dp, "w", encoding="utf-8").write("".join(l for l in _tx if not l.lstrip("- ").startswith("targets:")))
     ru = subprocess.run([sys.executable, "-I", os.path.join(b4, "kit", "tools", "gmk.py"), "check", "--root", P4, "--release", "--allow-accept"], capture_output=True, text=True)
     ran += 1
     if ru.returncode != 0 or "UNANCHORED" not in ru.stdout:
-        fails.append(f"F13 TS500 without targets: expected rc 0 + UNANCHORED, got rc {ru.returncode}")
+        fails.append(f"F13 handwritten_ref without targets: expected rc 0 + UNANCHORED, got rc {ru.returncode}")
 finally:
     shutil.rmtree(td4, ignore_errors=True)
 

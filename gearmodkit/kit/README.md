@@ -15,7 +15,7 @@ SW1 SWITCH   SPDT    C=OUT HI=N9 LO=-              # `-` = không nối; DPDT kh
 D1  DIODE    1N4148  A=N1 K=0V                     # TRỊ = tên .model trong spice/models.lib
 U1  OPA2134  OPA2134 1=OUT 2=INV 3=NINV 4=V- 8=V+  # op-amp kép: nửa A 1/2/3, nửa B 7/6/5 · đơn: 6/2/3
 ```
-Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không dùng thì xóa khỏi dòng `J1` (nếu không `lock` báo `floating net`); đất là `0V` hoặc `GND`. Điện áp nguồn: hai dòng `V+`, `V-` trong `sync_map.tsv` (node, `-`, ghi chú, nguồn, volt). Mỗi `.model` cần tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<nguồn>`. Kiểu khác (BJT, JFET, XFMR, đèn, VCA…): xem netlist mẫu `VDLTS500_0_1_6/netlist/`.
+Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không dùng thì xóa khỏi dòng `J1` (nếu không `lock` báo `floating net`); đất là `0V` hoặc `GND`. Điện áp nguồn: hai dòng `V+`, `V-` trong `sync_map.tsv` (node, `-`, ghi chú, nguồn, volt). Mỗi `.model` cần tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<nguồn>`. Kiểu khác (BJT, JFET, XFMR, đèn, VCA…): xem netlist mẫu `fixtures/ts500_r2/` (project gear thật `VDLTS500_0_1_6` đã chuyển sang `gmk-gears`).
 
 ## Netlist → plugin (không viết C++)
 

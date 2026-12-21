@@ -1,3 +1,0 @@
-# netlist sha256 0cf0dfe4 | models.lib e906ae4e
-previous card (1N5221B, BV 2.2)    TP6 dBu Lo/Mid/Hi 10.179/8.248/6.840 | Mid/Lo -1.93 dB (hw -1.94) | Hi/Lo -3.34 dB (hw -2.50, units -2.18..-2.80)
-current card (BZX55C2V4)           TP6 dBu Lo/Mid/Hi 10.179/8.449/7.789 | Mid/Lo -1.73 dB (hw -1.94) | Hi/Lo -2.39 dB (hw -2.50, units -2.18..-2.80)

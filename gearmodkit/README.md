@@ -13,7 +13,7 @@ Windows (cài một lần, mở PowerShell thường, không cần biết C++): 
 sudo apt install ngspice g++ python3-pip
 pip install --break-system-packages numpy scipy
 cd gearmodkit                      # thư mục chứa README này
-python3 -I kit/tools/gmk.py check --root VDLTS500_0_1_6 --release   # gear mẫu, mong đợi: => PASS
+python3 -I kit/tools/gmk.py check --root fixtures/handwritten_ref --release   # fixture mẫu viết tay, mong đợi: => PASS
 ```
 
 Gear của bạn mà ra `ACCEPT_PENDING` nghĩa là có mục phải do người duyệt (`--approvals FILE` nằm ngoài Project), không phải lỗi.
@@ -31,7 +31,7 @@ Làm theo `kit/stages/S0_init.md` → `S5_release_gate.md`. Làm với agent: m�
 ## Tra cứu
 
 - Luật làm việc: `SKILL.md`, `kit/AGENTS.md`. Lệnh và cờ: `kit/README.md`.
-- Gear mẫu: `VDLTS500_0_1_6/`. Build VST3 cần CMake + JUCE 8.0.12 (bản CI đang dùng).
+- Fixture mẫu: `fixtures/handwritten_ref/` (mẫu DSP viết tay; các gear thật gồm `VDLTS500_0_1_6` đã chuyển sang `gmk-gears`). Build VST3 cần CMake + JUCE 8.0.12 (bản CI đang dùng).
 - Kiểm chính kit (chỉ khi sửa tool, ~10 phút): `python3 -I kit/tools/gmk.py selftest`.
 - Trước khi gọi là xong: `python3 -I kit/tools/gmk.py freeze --root <Project>` tự chạy lại bằng chứng, mong đợi `=> FROZEN`.
 - Gate PASS **không** chứng minh giống máy thật hay không còn alias: xem mục "Còn mở" trong `DECISIONS.md` của gear.
