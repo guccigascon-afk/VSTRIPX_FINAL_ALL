@@ -1,6 +1,5 @@
 # netlist netlist/MP573_R2.net sha256 42b27d1c
 # dsp sha256 dsp/source/gmk_dk_runtime.h=ceb723af dsp/source/mp573_dk.h=dc8fd130 dsp/source/mp573_trim.h=33a50951 spice/models.lib=bcbf996b
-# Re-benchmarked on gmk_dk_runtime.h ceb723af (g++ -O3 -DNDEBUG -std=c++17)
-# note: 21/12 M1. Lệnh sinh file cũ (5.965% @ 48k) không còn trong repo; số dưới đây đo bằng mp573_render (Engine.h, OS 2x vì host 48k), mono, MIC10 (mode 0 gain 0) fit 1, block 512, sine 1 kHz 0 dBu 10 s, min của 5 lần, máy 2 nhân đang chạy 2 nhóm khác (nhiễu cao). Không cùng phương pháp với số cũ.
-# A/B cùng máy, xen kẽ 5 lần (mp573_render 48k, 0 dBu, % one core/ch): runtime 895b639d (cũ) 10.17 11.68 12.92 10.36 13.70 | ceb723af (mới) 9.77 11.37 11.01 16.26 13.72; đầu ra f64 giống bit-từng-bit (cmp).
-rate 48000: 9.49% @ 48k
+# cmd: g++ -O3 -std=c++17 -Idsp/source dsp/bench/cpu_bench.cpp -o /tmp/mp573_cpu_bench && /tmp/mp573_cpu_bench
+# note: 21/12 G2. Lenh goc (5.965 pct o 48k) khong con trong repo; file nay do lai bang dsp/bench/cpu_bench.cpp: loi DK mp573 (mp573::configs[0] = MIC10 fit), 1 kenh, sine 1 kHz 0 dBu, chay o 96 kHz noi bo (host 48k x OS 2), CPU thread, min 5 lan, may 2 nhan dung chung voi agent khac (nhieu cao 9-13%). KHONG gom bo oversampler JUCE (can JUCE nen freeze khong chay lai duoc); so voi mp573_render day la so rieng, khong so voi 5.965 / 9.49 cu.
+rate 48000: 9.41% @ 48k

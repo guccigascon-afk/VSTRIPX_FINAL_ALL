@@ -1278,6 +1278,8 @@ def selftest_standalone():
         print(f'tests {name}: {"PASS" if cond else "FAIL " + str(extra)[-300:]}'); bad += not cond
     listed = [
         ('test_sources_plan.py', 'sources plan/log/grep: plan OPENs topic URLs from the Project docs, log gates on gap keywords'),
+        ('test_sources_ledger.py', 'sources ledger (G1/C6): capture-time body_sha chained in fetch_ledger.tsv; forged body+header+row sha -> audit FAIL'),
+        ('test_f1_friction.py', 'F1 staff friction: ac/spice ac end in `=>`, stage next fills IN/OUT from evidence, os-pick progress on stderr, doctor explains its counts'),
         ('test_sources_fetch.py', 'sources fetch/attach: kit captures the page, quote must be in it, 403 chain, BLOCKED never concludes, audit refuses WebFetch/manual rows'),
         ('test_reg_adj.py', 'REG_ADJ: dk op / ngspice / gmk ac agree with the hand-calculated current sink'),
         ('test_zener_knee.py', 'spice deck: zener knee <= 0 split, spice thd runs and agrees with dk'),
@@ -1319,6 +1321,8 @@ def selftest_standalone():
         ('test_gate_integrity.py', '0.16.32 release gate: fence trick, --allow-accept wording, no-release wording, superseded exemption, pluginval, dirty input'),
         ('test_win_spice_tmpspace.py', '0.16.32 Windows: TMPDIR/project path with spaces and Vietnamese diacritics -> spice ac|thd|gr run'),
         ('test_win_encoding.py', '0.16.32 Windows: cp1252 default encoding -> dk emit/bridge with Vietnamese paths'),
+        ('test_partition_hung_branch.py', 'V2 dk partition: a Zobel chain hung on a cut node stays in a stage (R1 was dropped from both: cut looked reactive, null -35 dB at 15 kHz)'),
+        ('test_verify_cpp_multifreq.py', 'V1 dk verify-cpp judges null at 1k/5k/15k (one verdict per config): reactive-source cut FAILs at 15 kHz, resistive cut PASSes, bad --null-freqs = one FAIL line'),
         ('test_win_ascii_tmp.py', 'W1 Windows: TEMP/TMP with Vietnamese letters -> cl gets an ASCII temp dir (D8018 linker response file)'),
         ('test_win_compiler_oem.py', '0.16.32 Windows: VsDevCmd env decoded with the OEM code page (mock)'),
         ('test_win_utf16_evidence.py', '0.16.32 evidence saved as UTF-16/BOM is read correctly by the gate'),

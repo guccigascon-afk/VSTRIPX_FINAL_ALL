@@ -38,6 +38,8 @@ def _sources_audit(root, dec=None):
         for c_ in classes:
             if c_ == 'project' or len(blocked.get(c_, ())) >= 2: continue      # `project` = a claude.ai Project's own files: most people have none
             if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)')
+    lg = _ledger_read(root)
+    if lg is not None: bad += lg[1]
     return n, bad
 
 # ---- L50: the kit, not the agent, owns the page capture. A conclusion needs tool=kit-fetch | browser | kit-grep | project_search; WebFetch/WebSearch/manual text is weak ----
@@ -71,6 +73,12 @@ def _src_strength(root, sid, cls, q, res, note, fp, ln, dec=None):
     hh = {k: v for k, v in re.findall(r'^# (\w+): ?(.*)$', '\n'.join(hd), re.M)}
     mb = re.search(r'body_sha=([0-9a-f]{64})', raw)
     if not mb or hashlib.sha256(body.encode('utf8')).hexdigest() != mb.group(1): bad.append(f'{t}: body_sha mismatch (evidence edited after capture)')
+    lg = _ledger_read(root)
+    if lg is not None:   # G1: the ledger line written at capture time, not the file's own header, decides
+        ents, _ = lg; mine = [e for e in ents if e[0] == sid and e[1] == q]; pre = {x for e in ents if e[0] == '#pre' for x in e[1].split(',')}
+        if not mine and sid in pre: pass
+        elif not mine: bad.append(f'{t}: no fetch_ledger.tsv entry for this capture (ledger line deleted, or captured outside the kit) -> re-capture with `sources fetch`/`attach`')
+        elif mine and hashlib.sha256(body.encode('utf8')).hexdigest() != mine[-1][2]: bad.append(f'{t}: body differs from the sha recorded in fetch_ledger.tsv at capture time (evidence edited, header body_sha recomputed)')
     if res == 'NOT_FOUND' and len(body) < 4000:
         qt0 = re.sub(r'\s+', ' ', hh.get('quote', '')).strip().lower()
         if tool != 'browser' or len(body) < 800 or len(qt0) < 20 or qt0 not in re.sub(r'\s+', ' ', body).lower(): bad.append(f'{t}: NOT_FOUND from a {len(body)}-char page (<4000: only a browser capture >=800 chars with a verbatim quote may conclude)')
@@ -403,6 +411,38 @@ def _src_kw(root, cls, target, plan):
         return row['kws']
     return [w for w in re.findall(r'[a-z0-9]{4,}', target.lower()) if w not in ('http', 'https', 'www', 'index', 'topic', 'php')]
 
+# ---- G1 (C6): append-only chained ledger of capture-time body hashes. The evidence header carries its own body_sha, so editing body+header was undetectable;
+# the ledger is written by the kit at capture time and `sources audit` re-checks body_sha against it. A project with no ledger file is legacy and is not failed by this.
+# Limit (by design): the ledger lives in the project like everything else, so a writer who rewrites the ledger AND every later chain line still wins; it removes the one-file/two-file edit.
+_LEDGER = ('sources', 'fetch_ledger.tsv')
+
+def _ledger_chain(prev, sid, target, bsha): return hashlib.sha256(f'{prev}|{sid}|{target}|{bsha}'.encode('utf8')).hexdigest()
+
+def _ledger_read(root):
+    """-> None (no ledger = legacy) or ([(sid, target, body_sha, chain)], [chain problems])."""
+    lp = os.path.join(root, *_LEDGER)
+    if not os.path.isfile(lp): return None
+    ents = []; bad = []; prev = '0' * 64
+    for i, l in enumerate(open(lp, encoding='utf8', errors='replace').read().splitlines(), 1):
+        if l.startswith('# pre-ledger:'): ents.append(('#pre', l.split(':', 1)[1].strip(), '', '')); continue
+        if not l.strip() or l.startswith('#'): continue
+        c = l.split('\t')
+        if len(c) != 4 or _ledger_chain(prev, c[0], c[1], c[2]) != c[3]: bad.append(f'sources/fetch_ledger.tsv line {i}: chain broken (ledger edited or truncated)'); prev = c[3] if len(c) == 4 else prev; continue
+        prev = c[3]; ents.append(tuple(c))
+    return ents, bad
+
+def _ledger_add(root, sid, target, bsha):
+    lp = os.path.join(root, *_LEDGER); prev = '0' * 64
+    if not os.path.isfile(lp):   # first capture in a project that already has rows: those rows predate the ledger and are exempt (named once, here)
+        slp = os.path.join(root, 'sources', 'search_log.tsv'); old = []
+        if os.path.isfile(slp): old = [l.split('\t')[0] for l in open(slp, encoding='utf8', errors='replace').read().splitlines() if re.match(r'S\d+\t', l) and l.split('\t')[0] != sid]
+        with open(lp, 'w', encoding='utf8', newline='\n') as f: f.write('# pre-ledger: ' + ','.join(old) + '\n')
+    else:
+        for l in open(lp, encoding='utf8', errors='replace').read().splitlines():
+            c = l.split('\t')
+            if len(c) == 4: prev = c[3]
+    with open(lp, 'a', encoding='utf8', newline='\n') as f: f.write('\t'.join([sid, target, bsha, _ledger_chain(prev, sid, target, bsha)]) + '\n')
+
 def _src_store(root, cls, target, hdr, body, res, tool, plan, kws, act='OPENED', extra=''):
     import datetime
     evd = os.path.join(root, 'sources', 'ev'); os.makedirs(evd, exist_ok=True)
@@ -410,6 +450,7 @@ def _src_store(root, cls, target, hdr, body, res, tool, plan, kws, act='OPENED',
     bsha = hashlib.sha256(body.encode('utf8')).hexdigest()
     head = f'# source: {target}\n# class: {cls}  fetched: {datetime.date.today().isoformat()}  plan: {plan or "-"}\n# capture: tool={tool} {hdr} body_sha={bsha}\n'
     open(dst, 'w', encoding='utf8', newline='\n').write(head + '# ---\n' + body)
+    _ledger_add(root, sid, target, bsha)
     note = f'tool={tool} {extra} ' + (f'plan={plan} kw={",".join(kws[:24])}' if plan else '')
     sid2 = _src_append(root, cls, target, f'sources/ev/{sid}.txt', res, note.strip(), act)
     print(f'logged {sid2} [{cls}] {target} {act} {res} tool={tool} evidence=sources/ev/{sid}.txt sha={sha(dst)[:12]}')

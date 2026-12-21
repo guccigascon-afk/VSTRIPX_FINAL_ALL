@@ -208,6 +208,9 @@ def cmd_ac(a):
     db = [20 * math.log10(max(abs(h), 1e-30)) for h in H]
     print('\n'.join(lines[:5]) + f'\n1 kHz {db[k]:+.3f} dB | min {min(db):+.3f} max {max(db):+.3f} dB ({f0:g}-{f1:g} Hz)'
           + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+    op_ = [o[:-2] for o in open_ if o.endswith(' *')]                      # F1a: one conclusion line for the person who does not read the CSV; it sits before f_hz so the CSV stays parseable
+    print(f'=> ac {"WARN" if op_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {db[k]:+.3f} dB, {min(db):+.3f}..{max(db):+.3f} dB over {f0:g}-{f1:g} Hz'
+          + (f'; {len(op_)} part(s) on the signal path are OPEN (not modelled, so this figure ignores them): {", ".join(op_)}' if op_ else '; every part on the signal path is modelled'))
     if opt['--sens']:
         act = {r for (b_, r), (t_, _v, _p) in audit_netlist.read(a[0])[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'V', 'TUBE')}
         bare = sorted({o.split()[0] for o in open_ if o.endswith(' *')} & act)

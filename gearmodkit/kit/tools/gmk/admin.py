@@ -109,7 +109,7 @@ def cmd_doctor(a):
     import tempfile
     d = os.path.join(root, 'evidence') if explicit_root else os.path.join(tempfile.gettempdir(), 'gmk_doctor'); os.makedirs(d, exist_ok=True)    # no --root: not a Project, so no evidence/ in the cwd
     pth = os.path.join(d, f'probe_{day}.txt'); open(pth, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
-    print(f'doctor: wrote {os.path.relpath(pth, root) if explicit_root else pth} ({len(out)} lines; {len(names)} name hit(s), {len(texts)} text hit(s))'
+    print(f'doctor: wrote {os.path.relpath(pth, root) if explicit_root else pth} ({len(out)} lines; tool versions + a search of this folder for pluginval logs: {len(names)} file name(s) and {len(texts)} file text(s) mention pluginval)'
           + ('' if explicit_root else ' | no --root: nothing written to ./evidence; pass --root <Project> to record evidence there'))
     if probe_summary:
         print('toolchain: ' + ', '.join(probe_summary))

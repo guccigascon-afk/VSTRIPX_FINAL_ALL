@@ -267,7 +267,11 @@ def _next_dsp(root, rows):
     files = [f for f in glob.glob(os.path.join(root, '**', '*.txt'), recursive=True) if 'superseded' not in f.split(os.sep)]
     on = lambda stem: [t for f in files if os.path.basename(f).lower().startswith(stem) for t in [rd(f)] if net['sha'][:8] in t]
     has = lambda stem: any(os.path.basename(f).lower().startswith(stem) for f in files)
-    NL = f'{net["file"]} --models spice/models.lib --map sync_map.tsv --in <IN> --out <OUT>'
+    io_ = None                                           # F1b: take --in/--out from a `# cmd:` line the project's own evidence already holds (same netlist first), instead of making the reader guess
+    for f_ in sorted(files, key=lambda f: os.path.basename(net['file']) not in rd(f)[:600]):
+        m_ = re.search(r'^# cmd:.*?\s--in\s+(\S+)\s+--out\s+(\S+)', rd(f_), re.M)
+        if m_ and os.path.basename(net['file']) in m_.group(0): io_ = (m_.group(1), m_.group(2)); break
+    NL = f'{net["file"]} --models spice/models.lib --map sync_map.tsv --in {io_[0] if io_ else "<IN>"} --out {io_[1] if io_ else "<OUT>"}'
     hdr = [f for f in glob.glob(os.path.join(root, 'dsp', 'source', '*_dk.h')) if net['sha'][:8] in rd(f)[:400]]
     dp, _ = find_ledger(root, None); gap_ok = bool(dp) and 'MODEL GAP' in rd(dp)
     fq = {x for t in on('audit4b') for x in re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', t)}

@@ -459,6 +459,9 @@ def cmd_spice(a):
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         k = int(np.argmin(np.abs(d[:, 0] - 1000)))
         print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(abs(h[k])):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+        dbs_ = [20 * math.log10(max(abs(x), 1e-30)) for x in h]      # F1a: conclusion line before the CSV (same shape as `gmk ac`)
+        print(f'=> spice ac {"WARN" if open_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {20 * math.log10(abs(h[k])):+.3f} dB, {min(dbs_):+.3f}..{max(dbs_):+.3f} dB over {d[0, 0]:g}-{d[-1, 0]:g} Hz'
+              + (f'; {len(open_)} part(s) NOT modelled, the figure ignores them: {", ".join(open_)}' if open_ else ''))
         if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
         return
     if mode == 'gr':

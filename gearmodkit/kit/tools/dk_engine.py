@@ -819,10 +819,18 @@ def partition_graph(el, devs, src_nodes, dst_nodes, cut_nodes, gnd, rails):
     overlap_e = sorted({items[i][0] for i in (up_i & dn_i)})
     if overlap_n or overlap_e:
         raise ValueError(f'feedback/bypass loop crosses cut {sorted(cut)}: nodes={overlap_n} refs={overlap_e}')
-    # Shunt elements touching only cut_nodes + common stay on Stage 1
-    for i, (_, ns) in enumerate(items):
-        if i not in up_i and i not in dn_i and (ns & cut):
-            up_i.add(i)
+    # Elements hung on a cut node reach neither the source nor the output: a shunt (R/C to ground) or a CHAIN of them (Zobel C13 + R1 on T1_SEC).
+    # They load the cut node, so they stay on Stage 1 with it. 0.16.31 kept only the element that touches the cut node itself: the rest of the
+    # chain (R1) was in NO stage, the node lost its load and the cut looked like a reactive source (null -35 dB at 15 kHz).
+    hung = {i for i, (_, ns) in enumerate(items) if i not in up_i and i not in dn_i and (ns & cut)}
+    grew = True
+    while grew:
+        grew = False
+        hn = set().union(*(items[j][1] for j in hung)) - cut if hung else set()
+        for i, (_, ns) in enumerate(items):
+            if i not in up_i and i not in dn_i and i not in hung and (ns - cut) & hn:
+                hung.add(i); grew = True
+    up_i |= hung
 
     def expand_refs(idxs):
         out = set()

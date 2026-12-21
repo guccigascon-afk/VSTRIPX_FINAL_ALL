@@ -273,6 +273,7 @@ def _os_pick(a):
     for k in ('--map', '--load', '--board', '--rs', '--close'):
         if opt[k] and opt[k] != '0': nl += [k, opt[k]]
     refs = {}
+    print(f'os-pick: Oracle (full circuit, {ORACLE_OS}x oversampled) over {len(sigs)} signals x {len(posn)} knob position(s): the slow first step, 1-10 min, nothing prints until it ends', file=sys.stderr, flush=True)   # F1c: stderr, stdout is the evidence file
     for ps in posn:                                                                 # full circuit, no plugin around it
         ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn in sigs for lev in lv_of(ps)])
         for (sn, lev), y8 in zip([(sn, lev) for sn in sigs for lev in lv_of(ps)], ys): refs[(ps, sn, lev)] = (amp(lev) * wave(sn, fs, n), resample_poly(y8, 1, ORACLE_OS))
@@ -295,6 +296,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
     queue = [(v, []) for v in sorted(int(v) for v in opt['--os-list'].split(','))]; nl0 = list(nl); lin0 = lin
     while queue:
         osf, parts = queue.pop(0); nl = nl0 + (['--linearize', ','.join(parts)] if parts else [])
+        print(f'os-pick: building and measuring the product at {osf}x' + (f' with the lighter circuit ({",".join(parts)})' if parts else '') + f' (needs ~{len(posn)} bridge build(s) + C++ compile, up to a few min)', file=sys.stderr, flush=True)
         d = tempfile.mkdtemp(prefix='gmk_ospick_'); dsp = os.path.join(d, 'dsp'); worst = (-999.0, 0.0, ''); wv = None; failed = ''
         for pi, ps in reversed(list(enumerate(posn))):           # the --set position last: its build is the one the CPU line below measures
             shutil.rmtree(dsp, ignore_errors=True); shutil.copytree(base, dsp)

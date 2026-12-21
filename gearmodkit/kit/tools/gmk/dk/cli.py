@@ -80,7 +80,8 @@ def cmd_dk(a):
 def dk_nl(a):
     """gmk.py dk op|thd|fit|match|emit|verify-cpp|bridge|partition|gr ...  (non-linear DK; README)
       dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--config ...] [--table ...]
-      dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 2] [--config ...]
+      dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 2] [--config ...] [--null-freqs 1000,5000,15000]
+                    (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
       dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...]
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
@@ -111,7 +112,7 @@ def dk_nl(a):
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000'}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
     take_opts(a, opt)
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
@@ -120,6 +121,7 @@ def dk_nl(a):
         for k_, ex_, kw_ in (('--level', '0', {}), ('--f', '1000', {'positive': True}), ('--dur', '0.05', {'positive': True}), ('--bench-sec', '0.5', {'positive': True}),
                              ('--fs', '48000', {'positive': True}), ('--os', '4', {'positive': True, 'integer': True}), ('--null', '-60', {})):
             if opt.get(k_): _num(opt[k_], k_, ex_, **kw_)
+        _null_freqs(opt.get('--null-freqs'))                             # V1: a bad list is one FAIL line, not a traceback after g++
     if opt.get('--table-vin') and mode not in ('emit', 'partition', 'bridge'):
         print(f'WARN dk {mode}: --table-vin is only used by emit/partition with --table (ignored here)', file=sys.stderr)
     elif opt.get('--table-vin') and mode in ('emit', 'partition', 'bridge') and not opt.get('--table'):
@@ -231,10 +233,24 @@ def dk_nl(a):
     usage_exit(dk_nl.__doc__)
 
 
+def _null_freqs(txt):
+    """--null-freqs 1000,5000,15000 -> [1000.0, 5000.0, 15000.0] (V1). Empty/zero/negative/non-numeric item = one FAIL line."""
+    out = []
+    for item in str(txt if txt is not None else '1000,5000,15000').split(','):
+        out.append(_num(item, '--null-freqs', '--null-freqs 1000,5000,15000', positive=True))
+    return out
+
+
+def _fk(f):
+    """1000 -> '1k', 15000 -> '15k', 50 -> '50'."""
+    return f'{f / 1000:g}k' if f >= 1000 else f'{f:g}'
+
+
 def dk_verify_cpp(net, opt):
     """dk verify-cpp <net> --models lib --map m [--config NAME=SET;..] [--name ns] [--outdir DIR] --in A[,B] --out C[,D]
-       [--fs 48000] [--os 4] [--f 1000] [--level 0] [--dur 0.05] [--bench-sec 0.5]
-    Automated WP6 pipeline: emit -> check_sync -> g++ -Werror -> null <= -120 dB -> CPU benchmark -> aliasing floor."""
+       [--fs 48000] [--os 4] [--f 1000] [--null-freqs 1000,5000,15000] [--level 0] [--dur 0.05] [--bench-sec 0.5]
+    Automated WP6 pipeline: emit -> check_sync -> g++ -Werror -> null <= -120 dB (partitioned: --null, -60) at --f and at every --null-freqs tone
+    (worst tone = the verdict) -> CPU benchmark -> aliasing floor."""
     import tempfile, numpy as np
     keep_out = bool(opt.get('--outdir'))
     want_json = bool(opt.get('--json'))
@@ -274,6 +290,12 @@ def dk_verify_cpp(net, opt):
         N = max(256, int(round(float(opt.get('--dur') or 0.05) * fs_eff)))
         M_bench = max(4096, int(round(float(opt.get('--bench-sec') or 0.5) * fs_eff)))
         f_alias = min(15000.0, 0.35 * fs_base)
+        # V1: one verdict per config over several tones. 0.16.31 judged --f only (1 kHz): a cut with a reactive Thevenin source
+        # nulled -70 dB at 1k and -35 dB at 15k. Extra tones above 0.45 fs are not testable at this rate and are dropped (named below).
+        f_extra = sorted({x for x in _null_freqs(opt.get('--null-freqs')) if abs(x - f_sig) > 1e-9})
+        f_drop = [x for x in f_extra if x >= 0.45 * fs_base]
+        freqs = [f_sig] + [x for x in f_extra if x < 0.45 * fs_base]
+        if f_drop: print(f'# null tones {", ".join(_fk(x) for x in f_drop)} dropped: >= 0.45 x fs ({fs_base:g} Hz); judged at {", ".join(_fk(x) for x in freqs)}')
         N_alias = max(4096, 1 << int(math.ceil(math.log2(max(4096, int(0.05 * fs_eff))))))
         drv = os.path.join(work_dir, 'verify_dk.cpp'); binp = os.path.join(work_dir, 'verify_dk' + ('.exe' if os.name == 'nt' else ''))
         open(drv, 'w', encoding='utf-8').write(f"""#include "{ns_}_dk.h"
@@ -286,6 +308,8 @@ def dk_verify_cpp(net, opt):
 int main() {{
     const double fs = {fs_eff!r}, f = {f_sig!r}, amp = {amp!r}, fa = {f_alias!r};
     const int N = {N}, Mb = {M_bench}, Na = {N_alias};
+    const double fx[] = {{{', '.join(repr(x) for x in freqs[1:]) or '0.0'}}};     // extra null tones (index 1..); fx[k-1]
+    const int nfx = {len(freqs) - 1};
     for (int c = 0; c < {ns_}::nConfigs; ++c) {{
         {model_cls} m;
         m.prepare(*{ns_}::configs[c], fs, nullptr);
@@ -299,6 +323,19 @@ int main() {{
         }}
         std::fclose(fp);
         if (m.fails > 0) {{ std::fprintf(stderr, "FAIL config %d newton fails=%ld\\n", c, m.fails); return 3; }}
+        // V1: the same render at each extra tone (fresh state each): y_<cfg>_<k>.f64
+        for (int k = 1; k <= nfx; ++k) {{
+            m.resetToDC();
+            std::snprintf(fn, sizeof(fn), "y_%d_%d.f64", c, k);
+            FILE* fk = std::fopen(fn, "wb");
+            for (int i = 0; i < N; ++i) {{
+                double u = amp * std::sin(2.0 * M_PI * fx[k - 1] * i / fs);
+                double y = m.process(u);
+                std::fwrite(&y, sizeof(double), 1, fk);
+            }}
+            std::fclose(fk);
+            if (m.fails > 0) {{ std::fprintf(stderr, "FAIL config %d newton fails=%ld at %g Hz\\n", c, m.fails, fx[k - 1]); return 3; }}
+        }}
         // Aliasing test at f_alias
         m.resetToDC();
         std::snprintf(fn, sizeof(fn), "alias_%d.f64", c);
@@ -370,6 +407,20 @@ int main() {{
             dc_err = abs(float(np.mean(cy) - np.mean(py)))
             rms_err = max(float(np.sqrt(np.mean(((cy - np.mean(cy)) - (py - np.mean(py))) ** 2))), 1e-30)
             null_db = 20.0 * math.log10(rms_err / max(float(np.std(py)), 1e-30))
+            null_by_f = {f_sig: null_db}; dc_by_f = {f_sig: dc_err}
+            for k_f, f_k in enumerate(freqs[1:], 1):                    # V1: the same null at each extra tone (own fresh reference + C++ render)
+                u_k = amp * np.sin(2.0 * math.pi * f_k * np.arange(N) / fs_eff)
+                S_k = dk_setup(net, o2); S_k['model'].set_fs(fs_eff)
+                py_k = S_k['model'].run(u_k)
+                cy_k = np.fromfile(os.path.join(work_dir, f'y_{idx}_{k_f}.f64'), '<f8')
+                if max(float(np.sqrt(np.mean(py_k ** 2))), 1e-30) < 1e-6 * amp:   # the circuit filters this tone away (LP, de-emphasis): nothing to null
+                    null_by_f[f_k] = None; dc_by_f[f_k] = 0.0; continue
+                dc_by_f[f_k] = abs(float(np.mean(cy_k) - np.mean(py_k)))
+                e_k = max(float(np.sqrt(np.mean(((cy_k - np.mean(cy_k)) - (py_k - np.mean(py_k))) ** 2))), 1e-30)
+                null_by_f[f_k] = 20.0 * math.log10(e_k / max(float(np.std(py_k)), 1e-30))
+            null_db = max(v_ for v_ in null_by_f.values() if v_ is not None)     # ONE verdict per config: the worst tone (the gate validators read this first `null X dB`)
+            dc_err = max(dc_by_f.values())
+            nb_txt = ', '.join(f'{_fk(f_k)} {null_by_f[f_k]:.2f}' if null_by_f[f_k] is not None else f'{_fk(f_k)} n/a' for f_k in freqs)
             _, ns_ps, nv_c, st_c, mit_c, mx_c = bench[idx]
             cpu_pct = ns_ps * fs_eff / 1e9 * 100.0
             xrt = 1e9 / max(ns_ps * fs_eff, 1e-9)
@@ -389,8 +440,9 @@ int main() {{
             spur_db = 20.0 * math.log10(max(float(np.max(spec[mask])) if np.any(mask) else 1e-30, 1e-30) / fund)
             ok_c = null_db <= null_lim and dc_err <= 1e-4
             all_ok &= ok_c
-            j_cfgs.append({'name': cname, 'pass': ok_c, 'null_db': round(null_db, 4), 'dc_err_v': dc_err, 'ns_per_spl': round(ns_ps, 3), 'cpu_pct': round(cpu_pct, 3), 'alias_dbc': round(spur_db, 2)})
-            print(f'{cname:12s}: null {null_db:7.2f} dB ({"PASS" if null_db <= null_lim else "FAIL"} <= {null_lim:g} dB) | dc {dc_err:.1e} V ({"PASS" if dc_err <= 1e-4 else "FAIL"} <= 1e-4) | CPU {ns_ps:7.1f} ns/spl ({cpu_pct:5.2f}% @ {fs_eff/1000:g}k, {xrt:5.1f}x RT) | nl={nv_c} state={st_c} newton={mit_c:.2f}/{mx_c} | alias@{f_alias/1000:g}k {spur_db:6.1f} dBc (re max(15k, 1k out))')
+            j_cfgs.append({'name': cname, 'pass': ok_c, 'null_db': round(null_db, 4), 'dc_err_v': dc_err, 'ns_per_spl': round(ns_ps, 3), 'cpu_pct': round(cpu_pct, 3), 'alias_dbc': round(spur_db, 2),
+                          'null_by_f_db': {f'{f_k:g}': (round(v_, 4) if v_ is not None else None) for f_k, v_ in null_by_f.items()}})
+            print(f'{cname:12s}: null {null_db:7.2f} dB ({"PASS" if null_db <= null_lim else "FAIL"} <= {null_lim:g} dB) | dc {dc_err:.1e} V ({"PASS" if dc_err <= 1e-4 else "FAIL"} <= 1e-4) | null@f [{nb_txt}] dB | CPU {ns_ps:7.1f} ns/spl ({cpu_pct:5.2f}% @ {fs_eff/1000:g}k, {xrt:5.1f}x RT) | nl={nv_c} state={st_c} newton={mit_c:.2f}/{mx_c} | alias@{f_alias/1000:g}k {spur_db:6.1f} dBc (re max(15k, 1k out))')
         if '--oracle-spice' in sys.argv or opt.get('--oracle-spice'):
             if ngspice_bin():
                 ng_csv = os.path.join(work_dir, 'ng_thd.csv')
