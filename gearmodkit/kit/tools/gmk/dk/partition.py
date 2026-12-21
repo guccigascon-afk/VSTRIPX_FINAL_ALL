@@ -147,8 +147,11 @@ def dk_partition(net, opt):
         the rates whose table switches on; report the rest instead of embedding a table that never runs."""
         from gmk import tablegen
         cxx = tablegen.compiler()
-        if not tabs or not cxx:
+        if not tabs:
             return tabs
+        if not cxx:
+            print(f'WARN --table {stage_label}: live-pot check failed (no C++ compiler): table dropped (Newton)')
+            return {}
         d = tempfile.mkdtemp(prefix='gmk_plive_', dir=td_root)
         assert e_lit_live.endswith('}')
         open(os.path.join(d, 'lv_dk.h'), 'w', encoding='utf-8').write('\n'.join([
@@ -163,11 +166,11 @@ def dk_partition(net, opt):
             r = subprocess.run([exe] + [repr(float(x)) for x in rates], capture_output=True, text=True, encoding='utf-8', errors='replace')
             on = r.stdout.split()
             if r.returncode or len(on) != len(rates):
-                print(f'WARN --table {stage_label}: live-pot check did not run (rc {r.returncode}): table kept unverified')
-                return tabs
+                print(f'WARN --table {stage_label}: live-pot check failed (rc {r.returncode}): table dropped (Newton; it may never switch on)')
+                return {}
         except Exception as e:
-            print(f'WARN --table {stage_label}: live-pot check failed ({e}): table kept unverified')
-            return tabs
+            print(f'WARN --table {stage_label}: live-pot check failed ({e}): table dropped (Newton; it may never switch on)')
+            return {}
         finally:
             shutil.rmtree(d, ignore_errors=True)
         off = [rt for rt, f in zip(rates, on) if f != '1']
