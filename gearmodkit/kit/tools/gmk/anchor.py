@@ -297,8 +297,10 @@ def evaluate_anchor(net, targets_path, opt):
                     pair = lambda x: (x.split(',') + [None])[:2]
                     src_p, dst_p = pair(in_s), pair(out_s)
                     fset, on_path = signal_path(el, src_p, dst_p, gnd_set)  # 0.16.21: `ac` leaves transistors/tubes OPEN, so a gain through one would be a wrong number
-                    reached = any(n in fset for n in dst_p if n and n not in gnd_set)
-                    scope = on_path if reached else fset
+                    non_gnd = [n for n in dst_p if n and n not in gnd_set]
+                    reached = any(n in fset for n in non_gnd)
+                    all_reached = bool(non_gnd) and all(n in fset for n in non_gnd)
+                    scope = on_path if all_reached else fset
                     act_ = sorted(r_ for (_b, r_), (t_, _m, p_) in __import__('audit_netlist').read(net)[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE') and (not b or _b in (b, None)) and set(p_.values()) & scope)
                     if act_:
                         sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(act_)} OPEN. Use metric `out_dbu` with in=<node>;out=<node> at a level below clip.')
