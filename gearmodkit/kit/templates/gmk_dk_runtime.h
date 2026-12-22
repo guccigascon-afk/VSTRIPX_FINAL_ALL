@@ -958,7 +958,7 @@ public:
         }
         if (tblOn || R.tblOn) { yL = process(uL); yR = R.process(uR); return; }
         if (nv == 0 && !hasChain) {
-#ifdef GMK_X64_AVX2
+#ifdef GMK_KMT_AVX2
             if (hasAvx2 && c == R.c && pot == R.pot && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
                 stereoOutStateColAvx2(Du, Ddc, DU.data(), nullptr, SUT, nullptr, SuP, SdcP,
                                       s.data(), R.s.data(), nullptr, nullptr, uL, uR, yL, yR, s2.data(), R.s2.data(), 0, ns);
@@ -991,11 +991,19 @@ public:
         }
 #ifdef GMK_X64_AVX2
         if (hasAvx2) {
+#ifdef GMK_KMT_AVX2
             stereoPinColAvx2(PUT, PuP, PdcP, s.data(), R.s.data(), uL, uR, pin.data(), R.pin.data(), nv, ns);
             solveNonlinearStep();
             R.solveNonlinearStep();
             stereoOutStateColAvx2(Du, Ddc, DU.data(), DN.data(), SUT, SNT, SuP, SdcP,
                                   s.data(), R.s.data(), cur.data(), R.cur.data(), uL, uR, yL, yR, s2.data(), R.s2.data(), nv, ns);
+#else
+            stereoPinAvx2(PU.data(), Pu.data(), Pdc.data(), s.data(), R.s.data(), uL, uR, pin.data(), R.pin.data(), nv, ns);
+            solveNonlinearStep();
+            R.solveNonlinearStep();
+            stereoOutStateAvx2(Du, Ddc, DU.data(), DN.data(), SU.data(), SN.data(), Su.data(), Sdc.data(),
+                               s.data(), R.s.data(), cur.data(), R.cur.data(), uL, uR, yL, yR, s2.data(), R.s2.data(), nv, ns);
+#endif
             std::swap(s, s2); std::swap(R.s, R.s2);
             return;
         }
