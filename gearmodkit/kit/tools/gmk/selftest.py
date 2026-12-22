@@ -782,7 +782,7 @@ def selftest_v120():
         rts = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', ts_, '--release', '--allow-accept'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
         ok('0.13.8 reference project fixtures/handwritten_ref: check --release --allow-accept rc 0', rts.returncode == 0 and '=> PASS' in rts.stdout, rts.stdout[-600:] + rts.stderr)
         acc_ = os.path.join(d, 'ts_acc'); shutil.copytree(ts_, acc_)
-        with open(os.path.join(acc_, 'DECISIONS.md'), 'a', encoding='utf-8') as f_: f_.write('\n- ACCEPT tests/none.txt sha256=00000000: selftest dummy entry, never signed\n')
+        with open(os.path.join(acc_, 'DECISIONS.md'), 'a', encoding='utf-8') as f_: f_.write('\n## Quyết định\n\n- ACCEPT tests/none.txt sha256=00000000: selftest dummy entry, never signed\n')
         for flags_, want_, rc_ in ((['--allow-accept'], 'ACCEPT CHƯA DUYỆT', 0), ([], 'ACCEPT_PENDING', 2)):
             r_ = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'check', '--root', acc_, '--release', *flags_], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=180)
             ok(f'0.16.9 unsigned ACCEPT is never reported as approved ({" ".join(flags_) or "no flag"})', r_.returncode == rc_ and want_.lower() in r_.stdout.lower() and 'ACCEPT đã duyệt' not in r_.stdout, r_.stdout[-600:] + r_.stderr)
@@ -1023,7 +1023,8 @@ def selftest_v135():
         ce_sha = sha(os.path.join(P, 'netlist', 'CE_R1.net'), 8)
         dsp_st = dsp_stamp_line(P)                        # 0.14.1: the stamp line the tools write (hand-run cpu evidence: `gmk.py dsp-stamp`)
         ok('0.14.1 dsp_stamp_line lists the Gate dsp_src files + models.lib', dsp_st.startswith('# dsp sha256 ') and 'dsp/source/ce_dk.h=' in dsp_st and 'spice/models.lib=' in dsp_st, dsp_st)
-        open(os.path.join(P, 'verify_cpp.txt'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n')
+        ce_hdr_sha = sha(os.path.join(P, 'dsp', 'source', 'ce_dk.h'), 8)
+        open(os.path.join(P, 'verify_cpp.txt'), 'w', encoding='utf-8').write(f'# cmd: gmk.py dk verify-cpp netlist/CE_R1.net --outdir dsp --name ce\n# verify-cpp header: dsp/source/ce_dk.h sha256 {ce_hdr_sha} | rs 0 | load  | gnd 0V\n# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n')
         open(os.path.join(P, 'audit4b.log'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -88.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n')
         open(os.path.join(P, 'cpu.txt'), 'w', encoding='utf-8').write(dsp_st + '\nCPU 100.0 ns/spl PASS\n')
         open(os.path.join(P, 'cpu_empty.txt'), 'w', encoding='utf-8').close()
@@ -1214,7 +1215,7 @@ def selftest_v135():
             rs_ = os.path.join(kms, 'templates', 'gmk_dk_runtime.h'); ts_ = open(rs_, encoding='utf8').read(); assert ts_.count(' && !sourceStep()') == 1
             open(rs_, 'w', encoding='utf8', newline='').write(ts_.replace(' && !sourceStep()', ''))
             r3s = subprocess.run([sys.executable, os.path.join(kms, 'tools', 'gmk.py'), 'dk', 'verify-cpp', ts_net, '--board', 'MAIN', '--models', j('ts.lib'), '--map', j('ts_map.tsv'), '--gnd', '0V',
-                                  '--set', 'SW1=MID,SW2=HI,SW3=MID,SW4=MID', '--in', 'IN_HOT,IN_COLD', '--out', 'OUT_HOT,OUT_COLD', '--load', 'OUT_HOT,OUT_COLD=10k', '--level', '-10', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace')
+                                  '--set', 'SW1=MID,SW2=HI,SW3=MID,SW4=MID', '--in', 'IN_HOT,IN_COLD', '--out', 'OUT_HOT,OUT_COLD', '--load', 'OUT_HOT,OUT_COLD=10k', '--level', '-10', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             ok('0.16.17 negative control: no source-stepping rescue -> verify-cpp FAILs on the 15 kHz run', r3s.returncode != 0 and 'at 15000 Hz' in r3s.stdout + r3s.stderr, r3s.stdout[-300:] + r3s.stderr[-300:])
             # L5: negative control. The 1e-8 V residual floor is what makes K3 pass (cond 2e12): with the floor at 1e-9 the same case must FAIL
             # (reproduced 2026-12-07: floor 1e-9 -> newton fails=32, 1e-10 -> 7850, 1e-8 -> 0). Second gear (biased BJT stage) is not floor-limited: null -153 dB at -80 dBu with the floor at 1e-8 or 1e-4.
@@ -1281,7 +1282,7 @@ def selftest_standalone(fast=False):
     bad = 0
     def ok(name, cond, extra=''):
         nonlocal bad
-        print(f'tests {name}: {"PASS" if cond else "FAIL " + str(extra)[-300:]}'); bad += not cond
+        print(f'tests {name}: {"PASS" if cond else "FAIL " + str(extra)[-1500:]}'); bad += not cond
     listed = [
         ('test_sources_plan.py', 'sources plan/log/grep: plan OPENs topic URLs from the Project docs, log gates on gap keywords'),
         ('test_sources_ledger.py', 'sources ledger (G1/C6): capture-time body_sha chained in fetch_ledger.tsv; forged body+header+row sha -> audit FAIL'),

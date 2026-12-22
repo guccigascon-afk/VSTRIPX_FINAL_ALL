@@ -164,7 +164,7 @@ def dk_partition(net, opt):
         try:
             tablegen._cc(cxx, src, exe, d)
             rates = list(tabs)
-            r = subprocess.run([exe] + [repr(float(x)) for x in rates], capture_output=True, text=True, encoding='utf-8', errors='replace')
+            r = subprocess.run([exe] + [repr(float(x)) for x in rates], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             on = r.stdout.split()
             if r.returncode or len(on) != len(rates):
                 print(f'WARN --table {stage_label}: live-pot check failed (rc {r.returncode}): table dropped (Newton; it may never switch on)')

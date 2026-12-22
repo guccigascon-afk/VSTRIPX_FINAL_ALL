@@ -53,7 +53,10 @@ def compiler():
 
 
 def _cc(cxx, src, exe, inc, extra=()):
-    r = subprocess.run([cxx, '-O2', '-std=c++17', '-I' + inc, *extra, src, '-o', exe], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    try:
+        r = subprocess.run([cxx, '-O2', '-std=c++17', '-I' + inc, *extra, src, '-o', exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError('compile timed out')
     if r.returncode: raise RuntimeError('compile failed: ' + r.stderr[-600:])
 
 
@@ -145,7 +148,14 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
             ar = []
             for i, x in enumerate(train_signals(fs, vin)): fn = os.path.join(td, f'x{i}'); x.tofile(fn); ar.append(fn)
             kf, mf = os.path.join(td, 'k'), os.path.join(td, 'mats')
-            subprocess.run([exe, repr(fs), kf, mf, *ar], check=True)
+            try:
+                rc_d = subprocess.run([exe, repr(fs), kf, mf, *ar], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+            except subprocess.TimeoutExpired:
+                log(f'WARN --table {fs:g} Hz: dump probe timed out -> Newton'); continue
+            if rc_d.returncode:
+                log(f'WARN --table {fs:g} Hz: dump probe failed (rc {rc_d.returncode}): {(rc_d.stderr or "").strip()[-200:] or "no stderr"} -> Newton'); continue
+            if not os.path.isfile(kf) or not os.path.isfile(mf) or os.path.getsize(kf) < 16 or os.path.getsize(kf) % 8 != 0 or os.path.getsize(mf) < 8 or os.path.getsize(mf) % 8 != 0:
+                log(f'WARN --table {fs:g} Hz: truncated dump output (k={os.path.getsize(kf) if os.path.isfile(kf) else -1}B, mats={os.path.getsize(mf) if os.path.isfile(mf) else -1}B): Newton'); continue
             try: b = _basis(kf, mf, fs, k, r)
             except (np.linalg.LinAlgError, ValueError) as e: log(f'WARN --table {fs:g} Hz: basis failed ({e}): Newton'); continue
             done[fs] = (b, literal(fs, N, b))
@@ -160,16 +170,28 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
             for j, nm in enumerate(names):
                 for d in GATE_DBFS:
                     fi, fo = os.path.join(td, f'v{j}_{d}'), os.path.join(td, f'o{j}_{d}'); (vin * 10 ** (d / 20) * sig[nm]).tofile(fi); ar += [fi, fo]
-            rc = subprocess.run([exe, repr(fs), *ar], capture_output=True, text=True, encoding='utf-8', errors='replace')
+            try:
+                rc = subprocess.run([exe, repr(fs), *ar], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+            except subprocess.TimeoutExpired:
+                log(f'WARN --table {fs:g} Hz: table probe timed out -> Newton'); continue
             if rc.returncode: log(f'WARN --table {fs:g} Hz: table not active in the runtime (rc {rc.returncode}): Newton'); continue
-            worst = (-999.0, '', 0.0); wfr = (-999.0, '', 0.0); bad = None
+            worst = (-999.0, '', 0.0); wfr = (-999.0, '', 0.0); bad = None; trunc = None
             for j, nm in enumerate(names):
                 for d in GATE_DBFS:
-                    z = np.fromfile(os.path.join(td, f'o{j}_{d}')).reshape(2, -1)
+                    fo = os.path.join(td, f'o{j}_{d}')
+                    exp_bytes = 2 * len(sig[nm]) * 8
+                    got_bytes = os.path.getsize(fo) if os.path.isfile(fo) else -1
+                    if got_bytes != exp_bytes:
+                        trunc = f'{nm} @ {d:+g} dBFS (got {got_bytes}B, expected {exp_bytes}B)'
+                        break
+                    z = np.fromfile(fo).reshape(2, -1)
                     if not np.all(np.isfinite(z)): bad = (nm, d); continue
                     a, f_ = frames_nmr(z[0], z[1], fs)
                     if a > worst[0]: worst = (a, nm, d)
                     if f_ > wfr[0]: wfr = (f_, nm, d)
+                if trunc: break
+            if trunc:
+                log(f'WARN --table {fs:g} Hz: truncated/missing probe output for {trunc}: Newton'); continue
             ok = bad is None and worst[0] <= TBL_NMR_DB and wfr[0] <= TBL_FRAME_DB
             log(f'table {fs:g} Hz k {b["k"]} r {b["r"]} N {N} axes {b["axes_db"]} dB: worst NMR {worst[0]:+.0f} dB ({worst[1]} @ {worst[2]:+g} dBFS), '
                 f'worst 43 ms frame {wfr[0]:+.0f} dB ({wfr[1]} @ {wfr[2]:+g} dBFS)' + (f', NaN on {bad}' if bad else '')

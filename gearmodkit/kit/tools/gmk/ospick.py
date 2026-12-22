@@ -180,8 +180,9 @@ def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_
             o = -999.0
             for ps in posn:
                 ys = render(ps, ','.join(parts), osf, cases, False)
-                if ys is None: return 999.0
-                for r, y in zip(own[ps], ys): o = max(o, nmr(r, y - r, fs, music=True)[0] - lim if np.isfinite(y).all() else 999.0)
+                if ys is None or len(ys) != len(own[ps]): return 999.0
+                for r, y in zip(own[ps], ys):
+                    o = max(o, nmr(r, y - r, fs, music=True)[0] - lim if len(y) == len(r) and np.isfinite(y).all() else 999.0)
                 if o > 0: return o
             return o
         one = dict(zip(refs_, ex.map(lambda r: over([r]), refs_)))
