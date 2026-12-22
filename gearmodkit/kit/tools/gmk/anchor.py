@@ -6,7 +6,7 @@ from gmk.core import (
     json_schema_v1, usage_exit,
     HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, sha,
 )
-from gmk.ac import elaborate, reach, solve
+from gmk.ac import elaborate, signal_path, solve
 from gmk.dk import dk_setup, dk_sweep, per_auto, thd_pct
 from gmk.spice import fixtures, gr_measure
 
@@ -296,11 +296,15 @@ def evaluate_anchor(net, targets_path, opt):
                     el, _, _ = elaborate(net, b, sets_d, [x for x in cl.split(',') if x], gnd_set, fx or None)
                     pair = lambda x: (x.split(',') + [None])[:2]
                     src_p, dst_p = pair(in_s), pair(out_s)
-                    got = reach(el, src_p, gnd_set)      # 0.16.21: `ac` leaves transistors/tubes OPEN, so a gain through one would be a wrong number
-                    act_ = sorted(r_ for (_b, r_), (t_, _m, p_) in __import__('audit_netlist').read(net)[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE') and (not b or _b in (b, None)) and set(p_.values()) & set(got))
+                    fset, on_path = signal_path(el, src_p, dst_p, gnd_set)  # 0.16.21: `ac` leaves transistors/tubes OPEN, so a gain through one would be a wrong number
+                    non_gnd = [n for n in dst_p if n and n not in gnd_set]
+                    reached = any(n in fset for n in non_gnd)
+                    all_reached = bool(non_gnd) and all(n in fset for n in non_gnd)
+                    scope = on_path if all_reached else fset
+                    act_ = sorted(r_ for (_b, r_), (t_, _m, p_) in __import__('audit_netlist').read(net)[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE') and (not b or _b in (b, None)) and set(p_.values()) & scope)
                     if act_:
                         sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(act_)} OPEN. Use metric `out_dbu` with in=<node>;out=<node> at a level below clip.')
-                    if not any(n in reach(el, src_p, gnd_set) for n in dst_p if n and n not in gnd_set):
+                    if not reached:
                         return None
                     ac_cache[k_ac] = (el, src_p, dst_p)
                 el, src_p, dst_p = ac_cache[k_ac]

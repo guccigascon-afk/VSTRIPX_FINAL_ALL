@@ -236,6 +236,34 @@ def reach(el, src, gnd):
             if m not in seen: seen.add(m); todo.append(m)
     return seen
 
+def signal_path(el, src, dst, gnd):
+    """Forward-reachable set and nodes on a directed src->dst path matching solve() (op-amp 'A' is in+/in- -> out only)."""
+    drop = {e[1] for e in el if e[0] == 'A' and e[2] == src[0]}
+    fwd, rev = {}, {}
+    def dlink(a, b):
+        if a and b and a not in gnd and b not in gnd:
+            fwd.setdefault(a, set()).add(b)
+            rev.setdefault(b, set()).add(a)
+    def blink(a, b):
+        dlink(a, b); dlink(b, a)
+    for e in el:
+        if e[1] in drop: continue
+        if e[0] in 'RCL': blink(e[2], e[3])
+        elif e[0] == 'A': dlink(e[3], e[2]); dlink(e[4], e[2])
+        elif e[0] == 'REG': blink(e[2], e[3]); blink(e[3], e[4])
+        elif e[0] in ('X', 'XL'):
+            ns = [n for a, b, *_ in e[2] for n in (a, b) if n not in gnd]
+            for n in ns[1:]: blink(ns[0], n)
+    def bfs(adj, seeds):
+        seen = {n for n in seeds if n and n not in gnd}; todo = list(seen)
+        while todo:
+            for m in adj.get(todo.pop(), ()):
+                if m not in seen: seen.add(m); todo.append(m)
+        return seen
+    fset = bfs(fwd, src)
+    rset = bfs(rev, dst)
+    return fset, fset & rset
+
 def sens(el, src, dst, freqs, gnd, tol, base):
     """Move each R/C/L by +-tol, rank by the ear table. Knob halves (P1.LO) and --close links are not moved."""
     import numpy as np

@@ -128,11 +128,11 @@ public:
         for (auto& t : cfg.d) dd[t.r] += t.v;
         for (int i = 0; i < M; ++i) for (int j = 0; j < M; ++j) {                // Cd = U Q
             double acc = 0; for (int q = 0; q < ns; ++q) acc += Um[i * ns + q] * Qm[q * M + j]; Cd[i * M + j] = acc; }
-        Pu.assign(nv, 0); Pdc.assign(nv, 0); PU.assign(nv * ns, 0); Km.assign(nv * nv, 0);
+        Pu.assign(nv, 0); Pdc.assign(nv, 0); PU.assign(nv * ns, 0); Km.assign(nv * nv, 0); syncKmT();
         Su.assign(ns, 0); Sdc.assign(ns, 0); SU.assign(ns * ns, 0); SN.assign(ns * nv, 0); DU.assign(ns, 0); DN.assign(nv, 0);
         s.assign(ns, 0); s2.assign(ns, 0); v.assign(nv, 0); vdc.assign(nv, 0); vn.assign(nv, 0); cur.assign(nv, 0); Ji.assign(nv * nv, 0);
         JiDc.assign(nv * nv, 0); Mschur.assign(nv * nv, 0); Yschur.assign(nv, 0); Sschur.assign(ns * nv, 0);
-        dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); pinPrev.assign(nv, 0); vEx.assign(nv, 0); vTan.assign(nv, 0); errEx = errTan = 0.0; pinOk = false; vprev.assign(nv, 0); vpp.assign(nv, 0); vJ.assign(nv, 0); dRef.assign(nv, 0); rRef.assign(nv, 0); Jf.assign(nv * nv, 0); jfOk = false; wiOk = false; keepWait = 0; keepBack = 1; Wi.assign(nv * nv, 0); WiK.assign(nv * nv, 0); vsave.assign(nv, 0);
+        dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); pinPrev.assign(nv, 0); vEx.assign(nv, 0); vTan.assign(nv, 0); errEx = errTan = 0.0; pinOk = false; vprev.assign(nv, 0); vpp.assign(nv, 0); vJ.assign(nv, 0); dRef.assign(nv, 0); rRef.assign(nv, 0); Jf.assign(nv * nv, 0); jfOk = false; wiOk = false; keepWait = 0; keepBack = 1; Wi.assign(nv * nv, 0); WiK.assign(nv * nv, 0); syncWiT(); vsave.assign(nv, 0);
         curDc.assign(nv, 0); Bv.assign(nv, 0); Av.assign(nv * ns, 0); Blin.assign(ns, 0); Alin.assign(ns * ns, 0); Clin.assign(ns, 0);
         ds.assign(ns, 0); dvLin.assign(nv, 0); rfp.assign(nv, 0); invScale.assign(nv, 1.0 / VT);
         coreIsLin.assign(nv, 0); ncore = 0;
@@ -620,3 +620,30 @@ private:
     std::vector<double> JiDc, Mschur, Yschur, Sschur;
     std::vector<double> curDc, Bv, Av, Blin, Alin, Clin, ds, dvLin, invScale, rfp, gtmp, gtmp2;
     std::vector<int> coreIsLin;
+#if defined(GMK_KMT_AVX2)
+    alignas(32) double KmT[8 * 8]{};
+    alignas(32) double WiT[8 * 8]{};
+    alignas(32) double WiKT[8 * 8]{};
+    inline void syncKmT() noexcept {
+        if (nv > 0 && nv <= 8) {
+            std::memset(KmT, 0, sizeof(KmT));
+            for (int q = 0; q < nv; ++q)
+                for (int j = 0; j < nv; ++j)
+                    KmT[j * 8 + q] = Km[q * nv + j];
+        }
+    }
+    inline void syncWiT() noexcept {
+        if (nv > 0 && nv <= 8) {
+            std::memset(WiT, 0, sizeof(WiT));
+            std::memset(WiKT, 0, sizeof(WiKT));
+            for (int q = 0; q < nv; ++q)
+                for (int j = 0; j < nv; ++j) {
+                    WiT[j * 8 + q] = Wi[q * nv + j];
+                    WiKT[j * 8 + q] = WiK[q * nv + j];
+                }
+        }
+    }
+#else
+    inline void syncKmT() noexcept {}
+    inline void syncWiT() noexcept {}
+#endif

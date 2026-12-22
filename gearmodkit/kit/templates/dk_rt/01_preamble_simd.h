@@ -195,6 +195,55 @@ GMK_AVX2_FN inline void gemvAvx2(const double* A, int rows, int cols, const doub
 }
 #endif
 
+#if defined(GMK_X64_AVX2) && !defined(GMK_KMT_OFF)
+#define GMK_KMT_AVX2 1
+template <int N>
+GMK_AVX2_FN inline void gemvT_N_avx2(const double* __restrict MT, const double* __restrict x, double* __restrict y) noexcept {
+    static_assert(N >= 1 && N <= 8, "gemvT_N_avx2 supports 1 <= N <= 8");
+    // MT has stride 8; row j stores column j of M (M[0..N-1, j]), 32-byte aligned.
+    if constexpr (N <= 4) {
+        __m256d acc = _mm256_mul_pd(_mm256_load_pd(MT), _mm256_set1_pd(x[0]));
+        for (int j = 1; j < N; ++j)
+            acc = _mm256_fmadd_pd(_mm256_load_pd(MT + j * 8), _mm256_set1_pd(x[j]), acc);
+        alignas(32) double t[4];
+        _mm256_store_pd(t, acc);
+        for (int i = 0; i < N; ++i) y[i] = t[i];
+    } else {
+        __m256d a0 = _mm256_mul_pd(_mm256_load_pd(MT), _mm256_set1_pd(x[0]));
+        __m256d a1 = _mm256_mul_pd(_mm256_load_pd(MT + 4), _mm256_set1_pd(x[0]));
+        for (int j = 1; j < N; ++j) {
+            const __m256d xj = _mm256_set1_pd(x[j]);
+            const double* __restrict r = MT + j * 8;
+            a0 = _mm256_fmadd_pd(_mm256_load_pd(r), xj, a0);
+            a1 = _mm256_fmadd_pd(_mm256_load_pd(r + 4), xj, a1);
+        }
+        _mm256_storeu_pd(y, a0);
+        if constexpr (N == 8) {
+            _mm256_storeu_pd(y + 4, a1);
+        } else {
+            alignas(32) double t[4];
+            _mm256_store_pd(t, a1);
+            for (int i = 4; i < N; ++i) y[i] = t[i - 4];
+        }
+    }
+}
+GMK_AVX2_FN inline void kmJiCol_5to8_avx2(const double* __restrict KT, const double* __restrict Jp,
+                                            int n, int l0, int nb, int j, double* __restrict colOut) noexcept {
+    const double a0 = Jp[l0 * n + j];
+    const double* __restrict kr0 = KT + l0 * 8;
+    __m256d s0 = _mm256_mul_pd(_mm256_load_pd(kr0), _mm256_set1_pd(a0));
+    __m256d s1 = _mm256_mul_pd(_mm256_load_pd(kr0 + 4), _mm256_set1_pd(a0));
+    for (int l = 1; l < nb; ++l) {
+        const __m256d al = _mm256_set1_pd(Jp[(l0 + l) * n + j]);
+        const double* __restrict kr = KT + (l0 + l) * 8;
+        s0 = _mm256_fmadd_pd(_mm256_load_pd(kr), al, s0);
+        s1 = _mm256_fmadd_pd(_mm256_load_pd(kr + 4), al, s1);
+    }
+    _mm256_store_pd(colOut, s0);
+    _mm256_store_pd(colOut + 4, s1);
+}
+#endif
+
 #ifdef GMK_ARM64_NEON
 inline void gemvNeon(const double* A, int rows, int cols, const double* x, double* y) noexcept {
     const int c4 = cols & ~3, c2 = cols & ~1;
