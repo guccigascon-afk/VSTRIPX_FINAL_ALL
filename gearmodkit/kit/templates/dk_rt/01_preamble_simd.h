@@ -1,4 +1,4 @@
-// gmk_dk_runtime.h — Gear Mod Kit 0.16.0 nodal DK runtime (C++17, header only, Pro Audio RT-safe).
+// gmk_dk_runtime.h — Gear Mod Kit 0.16.31 nodal DK runtime (C++17, header only, Pro Audio RT-safe).
 // Same equations as kit/tools/dk.py: descriptor MNA  G x + U Q x' + Ni i(Nv x) = bu u + bdc,
 // trapezoidal companion per reactive element (K = 2 fs), Newton on the device ports with SPICE pnjlim.
 // Data (matrices, devices, pots) come from `gmk.py dk emit`; never edit numbers by hand.
@@ -8,6 +8,8 @@
 //     and ZERO full M x M LU / dc() solves on the audio thread.
 //   - Call recomputeDC() off-thread if a DC-bias pot changed and you want a new DC operating point.
 #pragma once
+#ifndef GMK_DK_RUNTIME_H
+#define GMK_DK_RUNTIME_H
 
 #ifndef GMK_DK_FASTPATH
 #define GMK_DK_FASTPATH 0

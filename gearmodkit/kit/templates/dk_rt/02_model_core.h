@@ -431,6 +431,12 @@ public:
     // 0.16.23: paired stereo SIMD (SSE2 __m128d on x86_64, NEON float64x2_t on ARM64) — reads shared circuit matrices ONCE for both L & R.
     // Supports partitioned chains (hasChain) stage-by-stage; falls back to scalar process() if topologies differ or exceed stack bounds.
     void processStereo(Model& R, double uL, double uR, double& yL, double& yR) noexcept {
+        auto commitCh = [](Model& ch, double& y) noexcept {
+            bool ok = std::isfinite(y);
+            for (int i = 0; ok && i < ch.ns; ++i) ok = std::isfinite(ch.s2[i]);
+            if (ok) std::swap(ch.s, ch.s2);
+            else { ++ch.fails; y = 0.0; }
+        };
         if (tblOn && R.tblOn && c == R.c && tblK == R.tblK && tblR == R.tblR && tblN == R.tblN && ns == R.ns && tblN1 <= kMaxTblN1 && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && tblPotGrp == R.tblPotGrp) {
             tblProcessStereo(R, uL, uR, yL, yR); return;
         }
@@ -440,7 +446,7 @@ public:
             if (hasAvx2 && c == R.c && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
                 stereoOutStateColAvx2(Du, Ddc, DU.data(), nullptr, SUT, nullptr, SuP, SdcP,
                                       s.data(), R.s.data(), nullptr, nullptr, uL, uR, yL, yR, s2.data(), R.s2.data(), 0, ns);
-                std::swap(s, s2); std::swap(R.s, R.s2);
+                commitCh(*this, yL); commitCh(R, yR);
                 ++samples; ++R.samples;
                 return;
             }
@@ -482,7 +488,7 @@ public:
             stereoOutStateAvx2(Du, Ddc, DU.data(), DN.data(), SU.data(), SN.data(), Su.data(), Sdc.data(),
                                s.data(), R.s.data(), cur.data(), R.cur.data(), uL, uR, yL, yR, s2.data(), R.s2.data(), nv, ns);
 #endif
-            std::swap(s, s2); std::swap(R.s, R.s2);
+            commitCh(*this, yL); commitCh(R, yR);
             return;
         }
         using V2 = __m128d;
@@ -549,7 +555,7 @@ public:
             alignas(16) double stmp[2]; vsto(stmp, acc);
             s2L[i] = stmp[0]; s2R[i] = stmp[1];
         }
-        std::swap(s, s2); std::swap(R.s, R.s2);
+        commitCh(*this, yL); commitCh(R, yR);
 #else
         yL = process(uL); yR = R.process(uR);
 #endif

@@ -64,3 +64,4 @@ private:
 };
 
 } // namespace gmkdk
+#endif // GMK_DK_RUNTIME_H

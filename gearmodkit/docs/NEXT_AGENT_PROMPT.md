@@ -1,4 +1,4 @@
-# Prompt khởi động cho LLM kế tiếp (Gear Mod Kit) — 21/12/2026
+# Prompt khởi động cho LLM kế tiếp (Gear Mod Kit) — 23/12/2026
 
 Dán nguyên văn đoạn trong khung vào phiên mới. Người viết (Claude) không phải nguồn tin: mọi số trong file này phải chạy lại. Nếu file này lệch với repo, tin repo và báo lệch.
 
@@ -42,17 +42,16 @@ LUẬT CỦA THANG (không thương lượng)
 - Ít token: không đọc lại cùng file, không liệt kê phương án không theo; có khuyến nghị thì nói một cái.
 
 THỨ TỰ VIỆC (chỉ đổi khi có SỐ ĐO mới; mỗi việc có cửa ra bằng lệnh)
-1. Đọc CI hai repo; đỏ thì sửa gốc, không "flake". Runner từng shutdown giữa bước ASAN: rerun một lần rồi kết luận.
-2. VS1: khi pluginval Linux crash lần nữa, log CI giờ có backtrace mọi thread (gmk-gears/tools/run_crashcatch.sh). Lấy backtrace → viết test tái hiện (RED) → sửa → GREEN. Chưa crash thì không đoán.
-3. Lỗi audit mở trong STATE (D1 High, D2 High, D4, D5): mỗi lỗi một test RED trước. D1/D2 đụng gate phát hành nên làm trước M-B.
-4. rude_tube: sinh lại gói bằng runtime hiện tại (RG) rồi chạy lại `check --release`; mục tiêu 0 FAIL hoặc FAIL ghi số + lý do. Không nới ngưỡng.
-5. M-B (CPU phẳng, slowest/fastest ≤ 1,10 hoặc os-pick FAIL ghi số): đọc STATE về các hướng ĐÃ LOẠI bằng số trước khi thử; không lặp.
-6. TS500 phần còn lại (Mid/Lo +12 dBu null, pha 15 kHz, K biến áp placeholder): chỉ khi 1-5 không còn việc.
-7. Selftest đầy đủ một lần → mới được nói chuyện tag 1.0.
+1. Đọc CI hai repo (`VSTRIPX_FINAL_ALL` nhánh `feat/v1-kit-and-vstripx` và `gmk-gears` nhánh `main`); đỏ thì sửa gốc, không "flake". Runner từng shutdown giữa bước ASAN: rerun một lần rồi kết luận.
+2. Chạy `selftest` ĐẦY ĐỦ (gồm 21 file `HEAVY_TESTS`, qua `workflow_dispatch` hoặc local `setsid nohup`) một lần trên HEAD mới nhất (runtime `e9ad4ad8`) trước khi tag kit 1.0.
+3. `rude_tube_proj_src`: sinh lại gói bằng runtime hiện tại (RG), khớp lại model EF86/6AS6 từ CSV số hóa datasheet bằng `fit_curve.py` (không dùng mắt), rồi chạy lại `check --release` hướng tới 0 FAIL. Không nới ngưỡng.
+4. TS500 phần còn lại (Mid/Lo +12 dBu null, pha 15 kHz, K biến áp placeholder) — `C54/C64` và `anchor` đã gỡ chặn.
+5. VS1: chỉ xử lý khi pluginval Linux tái crash và `gmk-gears/tools/run_crashcatch.sh` bắt được backtrace thật. Chưa crash thì không đoán.
+6. Ghi nhận đã ĐÓNG (không làm lại): D1/D2/D4/D5 (Wave 1), `L3A_KMT` + `L2_SYM5` (Wave 2 — M-B CPU phẳng ≤1,10x đã chứng minh bất khả thi với Newton thích nghi), P1 LTI (PR #18), stereo NaN latch + `check_sync gmk:off` + CPU `0.0%` + `commands.py` dead code + `ospick.py` timeout (PR #19).
 Hoãn, đừng tự khởi động: AB528 (parked/), tài liệu bên thứ ba trong lịch sử repo public (cần lệnh rewrite của Thang).
 ```
 
 ## Vì sao prompt có dạng này
 - Câu kiểm tra có đáp án trong file chống việc agent bỏ qua tài liệu: trả lời đúng cần đã đọc HANDOFF §0, STATE §0c/§0e, AGENTS, README gears. Không chứng minh được rằng agent hiểu, chỉ chứng minh nó đã truy được thông tin; bước 1 (chạy lại lệnh, so bảng) mới là phép thử độc lập.
 - Con số trong file (13 FAIL, rc=2, 52,12 %, run id) là ảnh chụp 21/12; agent mới phải đo lại, và báo lệch thay vì sửa file cho khớp.
-- Giới hạn: người viết là Claude, từng ghi sai trong memory (CI xanh, EF86 CSV không có). Prompt này đã được đối chiếu với repo ở HEAD 08f3415 (kit) và 82a49a9 (gears) nhưng chưa được agent khác chạy thử.
+- Giới hạn: người viết là Claude, từng ghi sai trong memory (CI xanh, EF86 CSV không có). Prompt này đã được đối chiếu với repo sau PR #19 (kit, runtime e9ad4ad8) và PR #9/#10 (gmk-gears) nhưng chưa được agent khác chạy thử.

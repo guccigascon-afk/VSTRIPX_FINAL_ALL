@@ -391,11 +391,11 @@ def _validate_cpu(body, bn, max_pct=CPU_FAIL):
             errs.append(f'{bn} CPU {raw} ns/spl invalid or exceeds real-time ceiling {max_ns:.1f} ns/spl ({max_pct:g}% @ 48k)')
     for raw_p, raw_fs in pct_vals:
         vp = _pfloat(raw_p)
-        if vp is None or vp < 0.0 or (vp > max_pct and (_pfloat(raw_fs) or 0.0) <= 96.0):
+        if vp is None or vp <= 0.0 or (vp > max_pct and (_pfloat(raw_fs) or 0.0) <= 96.0):
             errs.append(f'{bn} CPU {raw_p}% @ {raw_fs}k invalid or exceeds {max_pct:g}% ceiling')
     for raw_c in cpu_vals:
         vc = _pfloat(raw_c)
-        if vc is None or vc < 0.0 or vc > max_pct:
+        if vc is None or vc <= 0.0 or vc > max_pct:
             errs.append(f'{bn} CPU {raw_c}% CPU invalid or exceeds {max_pct:g}% ceiling')
     for raw_s in ss_vals:
         vs = _pfloat(raw_s)
