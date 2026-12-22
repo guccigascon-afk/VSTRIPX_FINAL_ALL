@@ -437,7 +437,7 @@ public:
         if (tblOn || R.tblOn) { yL = process(uL); yR = R.process(uR); return; }
         if (nv == 0 && !hasChain) {
 #ifdef GMK_KMT_AVX2
-            if (hasAvx2 && c == R.c && pot == R.pot && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
+            if (hasAvx2 && c == R.c && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
                 stereoOutStateColAvx2(Du, Ddc, DU.data(), nullptr, SUT, nullptr, SuP, SdcP,
                                       s.data(), R.s.data(), nullptr, nullptr, uL, uR, yL, yR, s2.data(), R.s2.data(), 0, ns);
                 std::swap(s, s2); std::swap(R.s, R.s2);
@@ -464,7 +464,7 @@ public:
             return;
         }
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
-        if (c != R.c || pot != R.pot || hasChain || R.hasChain || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
+        if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
             yL = process(uL); yR = R.process(uR); return;
         }
 #ifdef GMK_X64_AVX2
