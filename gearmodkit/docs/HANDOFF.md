@@ -15,7 +15,7 @@ Repo: kit `guccigascon-afk/VSTRIPX_FINAL_ALL` nhánh `feat/v1-kit-and-vstripx` (
 |---|---|---|
 | CI kit 5d2c999 | ĐẠT: run 50855968088 success 3/3 (selftest --fast Linux, Windows staff path, TS500 VST3 Windows) | `gh api repos/guccigascon-afk/VSTRIPX_FINAL_ALL/actions/runs/50855968088/jobs` |
 | CI gears 9ffbc41 | ĐẠT: run 50860260868 `completed/success` 3/3 (ASAN/UBSAN 33m32s bình thường); run 50855980154 (02f8e69) bị huỷ do push đè | `gh api repos/guccigascon-afk/gmk-gears/actions/runs/50860260868/jobs` |
-| selftest --fast | ĐẠT local rc=0 (bỏ 17 test nặng) | `$G selftest --fast` |
+| selftest --fast | ĐẠT local rc=0 (bỏ 21 test nặng) | `$G selftest --fast` |
 | selftest ĐẦY ĐỦ | CHƯA KIỂM trên HEAD (CI chưa từng chạy `workflow_dispatch`; số 275/277 PASS là local bef5834) | `$G selftest` hoặc workflow_dispatch |
 | TS500 | `check --release` rc=0 PASS. Nhưng CHƯA hết cỡ: audit-4b Mid +12 null −38,2, Lo +12 −37,1 dB, 15 kHz pha +6,88°; `--vfs-out 62.326` là số fit. KHÔNG đóng băng (Thang) | `$G check --root gearmodkit/VDLTS500_0_1_6 --release` |
 | MP573 | `--release` rc=2 ACCEPT_PENDING (2 ACCEPT S002-S004 chờ NGƯỜI ký); chỉ PASS với `--allow-accept`. CPU ~92 %/11,9x, không phẳng | `$G check --root mp573_gate --release` |

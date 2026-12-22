@@ -115,6 +115,23 @@ def main():
         say(r.returncode != 0 and 'Traceback' not in r.stderr and f'FAIL os-pick {flag}' in (r.stdout + r.stderr),
             f'bad {flag} {val!r}: rc={r.returncode}, traceback={"Traceback" in r.stderr}, msg={(r.stdout + r.stderr).strip().splitlines()[-1][:80] if (r.stdout + r.stderr).strip() else "-"}')
 
+    # H2: ospick.auto_linearize must not crash on empty/short arrays returned by oracle_runs
+    sys.path.insert(0, os.path.join(KIT, 'tools'))
+    import numpy as np
+    from unittest import mock
+    import gmk.ospick as _osp
+    _fake_dev = [{'kind': 'BJT', 'ref': 'Q1'}]
+    with mock.patch('gmk.dk.dk_setup', return_value={'devs': _fake_dev}):
+        def _fake_runs(_gmk, _net, opt, _fs, sigs, strict=True):
+            # Baseline (linearize == '') returns full-length zeros; linearized run returns empty array
+            return [np.zeros_like(s) for s in sigs] if opt.get('--linearize', '') == '' else [np.array([], dtype=float) for _ in sigs]
+        with mock.patch.object(_osp, 'oracle_runs', side_effect=_fake_runs):
+            try:
+                _keep, _lines = _osp.auto_linearize(GMK, os.path.join(FX, 'ce_bjt.net'), {'--gnd': '0V'}, [''], 2, [0.0], 1.0, ['5 kHz sine'], 0.0)
+                say(len(_keep) == 0, f'H2 ospick empty array guard: kept={_keep} (want [])')
+            except Exception as e:
+                say(False, f'H2 ospick empty array guard raised {type(e).__name__}: {e}')
+
     sys.exit(1 if bad else 0)
 
 

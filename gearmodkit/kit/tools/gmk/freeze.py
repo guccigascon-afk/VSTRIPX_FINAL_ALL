@@ -160,7 +160,7 @@ def cmd_freeze(a):
     root = a[a.index('--root') + 1] if '--root' in a else '.'
     chk = [sys.executable, '-I', GMK, 'check', '--root', root, '--release'] + [x for x in a if x in ('--allow-accept',)]
     if '--approvals' in a: chk += ['--approvals', a[a.index('--approvals') + 1]]
-    r = subprocess.run(chk, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    r = subprocess.run(chk, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=to)
     bad = []; lines = []
     last = (r.stdout.strip().splitlines() or [''])[-1]
     lines.append(f'check --release : rc {r.returncode}  {last}')
