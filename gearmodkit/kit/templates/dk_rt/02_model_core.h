@@ -434,7 +434,19 @@ public:
         if (tblOn && R.tblOn && c == R.c && tblK == R.tblK && tblR == R.tblR && tblN == R.tblN && ns == R.ns && tblN1 <= kMaxTblN1 && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && tblPotGrp == R.tblPotGrp) {
             tblProcessStereo(R, uL, uR, yL, yR); return;
         }
-        if (tblOn || R.tblOn || (nv == 0 && !hasChain)) { yL = process(uL); yR = R.process(uR); return; }
+        if (tblOn || R.tblOn) { yL = process(uL); yR = R.process(uR); return; }
+        if (nv == 0 && !hasChain) {
+#ifdef GMK_KMT_AVX2
+            if (hasAvx2 && c == R.c && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
+                stereoOutStateColAvx2(Du, Ddc, DU.data(), nullptr, SUT, nullptr, SuP, SdcP,
+                                      s.data(), R.s.data(), nullptr, nullptr, uL, uR, yL, yR, s2.data(), R.s2.data(), 0, ns);
+                std::swap(s, s2); std::swap(R.s, R.s2);
+                ++samples; ++R.samples;
+                return;
+            }
+#endif
+            yL = process(uL); yR = R.process(uR); return;
+        }
         if (hasChain && R.hasChain && subStages.size() == R.subStages.size()) {
             double xL = uL, xR = uR;
             long fL = 0, itL = 0, stItL = 0, fR = 0, itR = 0, stItR = 0;
@@ -452,16 +464,24 @@ public:
             return;
         }
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
-        if (c != R.c || pot != R.pot || hasChain || R.hasChain || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
+        if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
             yL = process(uL); yR = R.process(uR); return;
         }
 #ifdef GMK_X64_AVX2
         if (hasAvx2) {
+#ifdef GMK_KMT_AVX2
+            stereoPinColAvx2(PUT, PuP, PdcP, s.data(), R.s.data(), uL, uR, pin.data(), R.pin.data(), nv, ns);
+            solveNonlinearStep();
+            R.solveNonlinearStep();
+            stereoOutStateColAvx2(Du, Ddc, DU.data(), DN.data(), SUT, SNT, SuP, SdcP,
+                                  s.data(), R.s.data(), cur.data(), R.cur.data(), uL, uR, yL, yR, s2.data(), R.s2.data(), nv, ns);
+#else
             stereoPinAvx2(PU.data(), Pu.data(), Pdc.data(), s.data(), R.s.data(), uL, uR, pin.data(), R.pin.data(), nv, ns);
             solveNonlinearStep();
             R.solveNonlinearStep();
             stereoOutStateAvx2(Du, Ddc, DU.data(), DN.data(), SU.data(), SN.data(), Su.data(), Sdc.data(),
                                s.data(), R.s.data(), cur.data(), R.cur.data(), uL, uR, yL, yR, s2.data(), R.s2.data(), nv, ns);
+#endif
             std::swap(s, s2); std::swap(R.s, R.s2);
             return;
         }
@@ -624,12 +644,44 @@ private:
     alignas(32) double KmT[8 * 8]{};
     alignas(32) double WiT[8 * 8]{};
     alignas(32) double WiKT[8 * 8]{};
+    alignas(32) double PUT[32 * 16]{};
+    alignas(32) double SUT[32 * 32]{};
+    alignas(32) double SNT[16 * 32]{};
+    alignas(32) double PuP[16]{};
+    alignas(32) double PdcP[16]{};
+    alignas(32) double SuP[32]{};
+    alignas(32) double SdcP[32]{};
     inline void syncKmT() noexcept {
-        if (nv > 0 && nv <= 8) {
+        if (nv > 0 && nv <= 8 && (int)Km.size() >= nv * nv) {
             std::memset(KmT, 0, sizeof(KmT));
             for (int q = 0; q < nv; ++q)
                 for (int j = 0; j < nv; ++j)
                     KmT[j * 8 + q] = Km[q * nv + j];
+        }
+        if (ns >= 0 && ns <= 32 && nv >= 0 && nv <= 16) {
+            if ((int)Pu.size() >= nv && (int)Pdc.size() >= nv && (int)PU.size() >= nv * ns) {
+                std::memset(PuP, 0, sizeof(PuP)); std::memset(PdcP, 0, sizeof(PdcP));
+                for (int q = 0; q < nv; ++q) { PuP[q] = Pu[q]; PdcP[q] = Pdc[q]; }
+                for (int j = 0; j < ns; ++j) {
+                    double* colP = PUT + (size_t)j * 16;
+                    for (int q = 0; q < nv; ++q) colP[q] = PU[(size_t)q * ns + j];
+                    for (int q = nv; q < ((nv + 3) & ~3); ++q) colP[q] = 0.0;
+                }
+            }
+            if ((int)Su.size() >= ns && (int)Sdc.size() >= ns && (int)SU.size() >= ns * ns && (int)SN.size() >= ns * nv) {
+                std::memset(SuP, 0, sizeof(SuP)); std::memset(SdcP, 0, sizeof(SdcP));
+                for (int i = 0; i < ns; ++i) { SuP[i] = Su[i]; SdcP[i] = Sdc[i]; }
+                for (int j = 0; j < ns; ++j) {
+                    double* colS = SUT + (size_t)j * 32;
+                    for (int i = 0; i < ns; ++i) colS[i] = SU[(size_t)i * ns + j];
+                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colS[i] = 0.0;
+                }
+                for (int q = 0; q < nv; ++q) {
+                    double* colN = SNT + (size_t)q * 32;
+                    for (int i = 0; i < ns; ++i) colN[i] = SN[(size_t)i * nv + q];
+                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colN[i] = 0.0;
+                }
+            }
         }
     }
     inline void syncWiT() noexcept {

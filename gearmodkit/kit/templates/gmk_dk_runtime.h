@@ -395,6 +395,82 @@ GMK_AVX2_FN inline void stereoOutStateAvx2(
         s2L[i] = t[0]; s2R[i] = t[1];
     }
 }
+GMK_AVX2_FN inline void stereoPinColAvx2(
+    const double* __restrict pPUT, const double* __restrict pPuP, const double* __restrict pPdcP,
+    const double* __restrict sL, const double* __restrict sR, double uL, double uR,
+    double* __restrict pinL, double* __restrict pinR, int nv, int ns) noexcept {
+    const __m256d uLv = _mm256_set1_pd(uL);
+    const __m256d uRv = _mm256_set1_pd(uR);
+    for (int q = 0; q < nv; q += 4) {
+        __m256d pu = _mm256_loadu_pd(pPuP + q);
+        __m256d dc = _mm256_loadu_pd(pPdcP + q);
+        __m256d accL = _mm256_fmadd_pd(pu, uLv, dc);
+        __m256d accR = _mm256_fmadd_pd(pu, uRv, dc);
+        for (int j = 0; j < ns; ++j) {
+            __m256d w = _mm256_loadu_pd(pPUT + (size_t)j * 16 + q);
+            accL = _mm256_fmadd_pd(w, _mm256_set1_pd(sL[j]), accL);
+            accR = _mm256_fmadd_pd(w, _mm256_set1_pd(sR[j]), accR);
+        }
+        if (q + 4 <= nv) {
+            _mm256_storeu_pd(pinL + q, accL);
+            _mm256_storeu_pd(pinR + q, accR);
+        } else {
+            alignas(32) double tL[4], tR[4];
+            _mm256_store_pd(tL, accL); _mm256_store_pd(tR, accR);
+            for (int k = 0; q + k < nv; ++k) { pinL[q + k] = tL[k]; pinR[q + k] = tR[k]; }
+        }
+    }
+}
+GMK_AVX2_FN inline void stereoOutStateColAvx2(
+    double Du, double Ddc, const double* __restrict pDU, const double* __restrict pDN,
+    const double* __restrict pSUT, const double* __restrict pSNT,
+    const double* __restrict pSuP, const double* __restrict pSdcP,
+    const double* __restrict sL, const double* __restrict sR,
+    const double* __restrict cL, const double* __restrict cR,
+    double uL, double uR, double& yL, double& yR,
+    double* __restrict s2L, double* __restrict s2R, int nv, int ns) noexcept {
+    __m256d yLv = _mm256_setzero_pd(), yRv = _mm256_setzero_pd();
+    int j = 0;
+    for (; j + 4 <= ns; j += 4) {
+        __m256d w = _mm256_loadu_pd(pDU + j);
+        yLv = _mm256_fmadd_pd(w, _mm256_loadu_pd(sL + j), yLv);
+        yRv = _mm256_fmadd_pd(w, _mm256_loadu_pd(sR + j), yRv);
+    }
+    alignas(32) double bL[4], bR[4];
+    _mm256_store_pd(bL, yLv); _mm256_store_pd(bR, yRv);
+    double oyL = Du * uL + Ddc + (bL[0] + bL[1]) + (bL[2] + bL[3]);
+    double oyR = Du * uR + Ddc + (bR[0] + bR[1]) + (bR[2] + bR[3]);
+    for (; j < ns; ++j) { oyL += pDU[j] * sL[j]; oyR += pDU[j] * sR[j]; }
+    for (int q = 0; q < nv; ++q) { oyL -= pDN[q] * cL[q]; oyR -= pDN[q] * cR[q]; }
+    yL = oyL; yR = oyR;
+
+    const __m256d uLv = _mm256_set1_pd(uL);
+    const __m256d uRv = _mm256_set1_pd(uR);
+    for (int i = 0; i < ns; i += 4) {
+        __m256d su = _mm256_loadu_pd(pSuP + i);
+        __m256d dc = _mm256_loadu_pd(pSdcP + i);
+        __m256d accL = _mm256_fmadd_pd(su, uLv, dc);
+        __m256d accR = _mm256_fmadd_pd(su, uRv, dc);
+        for (int k = 0; k < ns; ++k) {
+            __m256d w = _mm256_loadu_pd(pSUT + (size_t)k * 32 + i);
+            accL = _mm256_fmadd_pd(w, _mm256_set1_pd(sL[k]), accL);
+            accR = _mm256_fmadd_pd(w, _mm256_set1_pd(sR[k]), accR);
+        }
+        for (int q = 0; q < nv; ++q) {
+            __m256d w = _mm256_loadu_pd(pSNT + (size_t)q * 32 + i);
+            accL = _mm256_fnmadd_pd(w, _mm256_set1_pd(cL[q]), accL);
+            accR = _mm256_fnmadd_pd(w, _mm256_set1_pd(cR[q]), accR);
+        }
+        if (i + 4 <= ns) {
+            _mm256_storeu_pd(s2L + i, accL);
+            _mm256_storeu_pd(s2R + i, accR);
+        } else {
+            alignas(32) double tL[4], tR[4];
+            _mm256_store_pd(tL, accL); _mm256_store_pd(tR, accR);
+            for (int k = 0; i + k < ns; ++k) { s2L[i + k] = tL[k]; s2R[i + k] = tR[k]; }
+        }
+    }
+}
 #endif
 
 inline void gemv(const double* A, int rows, int cols, const double* x, double* y, bool useAvx2) noexcept {
@@ -880,7 +956,19 @@ public:
         if (tblOn && R.tblOn && c == R.c && tblK == R.tblK && tblR == R.tblR && tblN == R.tblN && ns == R.ns && tblN1 <= kMaxTblN1 && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && tblPotGrp == R.tblPotGrp) {
             tblProcessStereo(R, uL, uR, yL, yR); return;
         }
-        if (tblOn || R.tblOn || (nv == 0 && !hasChain)) { yL = process(uL); yR = R.process(uR); return; }
+        if (tblOn || R.tblOn) { yL = process(uL); yR = R.process(uR); return; }
+        if (nv == 0 && !hasChain) {
+#ifdef GMK_KMT_AVX2
+            if (hasAvx2 && c == R.c && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
+                stereoOutStateColAvx2(Du, Ddc, DU.data(), nullptr, SUT, nullptr, SuP, SdcP,
+                                      s.data(), R.s.data(), nullptr, nullptr, uL, uR, yL, yR, s2.data(), R.s2.data(), 0, ns);
+                std::swap(s, s2); std::swap(R.s, R.s2);
+                ++samples; ++R.samples;
+                return;
+            }
+#endif
+            yL = process(uL); yR = R.process(uR); return;
+        }
         if (hasChain && R.hasChain && subStages.size() == R.subStages.size()) {
             double xL = uL, xR = uR;
             long fL = 0, itL = 0, stItL = 0, fR = 0, itR = 0, stItR = 0;
@@ -898,16 +986,24 @@ public:
             return;
         }
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
-        if (c != R.c || pot != R.pot || hasChain || R.hasChain || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
+        if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
             yL = process(uL); yR = R.process(uR); return;
         }
 #ifdef GMK_X64_AVX2
         if (hasAvx2) {
+#ifdef GMK_KMT_AVX2
+            stereoPinColAvx2(PUT, PuP, PdcP, s.data(), R.s.data(), uL, uR, pin.data(), R.pin.data(), nv, ns);
+            solveNonlinearStep();
+            R.solveNonlinearStep();
+            stereoOutStateColAvx2(Du, Ddc, DU.data(), DN.data(), SUT, SNT, SuP, SdcP,
+                                  s.data(), R.s.data(), cur.data(), R.cur.data(), uL, uR, yL, yR, s2.data(), R.s2.data(), nv, ns);
+#else
             stereoPinAvx2(PU.data(), Pu.data(), Pdc.data(), s.data(), R.s.data(), uL, uR, pin.data(), R.pin.data(), nv, ns);
             solveNonlinearStep();
             R.solveNonlinearStep();
             stereoOutStateAvx2(Du, Ddc, DU.data(), DN.data(), SU.data(), SN.data(), Su.data(), Sdc.data(),
                                s.data(), R.s.data(), cur.data(), R.cur.data(), uL, uR, yL, yR, s2.data(), R.s2.data(), nv, ns);
+#endif
             std::swap(s, s2); std::swap(R.s, R.s2);
             return;
         }
@@ -1070,12 +1166,44 @@ private:
     alignas(32) double KmT[8 * 8]{};
     alignas(32) double WiT[8 * 8]{};
     alignas(32) double WiKT[8 * 8]{};
+    alignas(32) double PUT[32 * 16]{};
+    alignas(32) double SUT[32 * 32]{};
+    alignas(32) double SNT[16 * 32]{};
+    alignas(32) double PuP[16]{};
+    alignas(32) double PdcP[16]{};
+    alignas(32) double SuP[32]{};
+    alignas(32) double SdcP[32]{};
     inline void syncKmT() noexcept {
-        if (nv > 0 && nv <= 8) {
+        if (nv > 0 && nv <= 8 && (int)Km.size() >= nv * nv) {
             std::memset(KmT, 0, sizeof(KmT));
             for (int q = 0; q < nv; ++q)
                 for (int j = 0; j < nv; ++j)
                     KmT[j * 8 + q] = Km[q * nv + j];
+        }
+        if (ns >= 0 && ns <= 32 && nv >= 0 && nv <= 16) {
+            if ((int)Pu.size() >= nv && (int)Pdc.size() >= nv && (int)PU.size() >= nv * ns) {
+                std::memset(PuP, 0, sizeof(PuP)); std::memset(PdcP, 0, sizeof(PdcP));
+                for (int q = 0; q < nv; ++q) { PuP[q] = Pu[q]; PdcP[q] = Pdc[q]; }
+                for (int j = 0; j < ns; ++j) {
+                    double* colP = PUT + (size_t)j * 16;
+                    for (int q = 0; q < nv; ++q) colP[q] = PU[(size_t)q * ns + j];
+                    for (int q = nv; q < ((nv + 3) & ~3); ++q) colP[q] = 0.0;
+                }
+            }
+            if ((int)Su.size() >= ns && (int)Sdc.size() >= ns && (int)SU.size() >= ns * ns && (int)SN.size() >= ns * nv) {
+                std::memset(SuP, 0, sizeof(SuP)); std::memset(SdcP, 0, sizeof(SdcP));
+                for (int i = 0; i < ns; ++i) { SuP[i] = Su[i]; SdcP[i] = Sdc[i]; }
+                for (int j = 0; j < ns; ++j) {
+                    double* colS = SUT + (size_t)j * 32;
+                    for (int i = 0; i < ns; ++i) colS[i] = SU[(size_t)i * ns + j];
+                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colS[i] = 0.0;
+                }
+                for (int q = 0; q < nv; ++q) {
+                    double* colN = SNT + (size_t)q * 32;
+                    for (int i = 0; i < ns; ++i) colN[i] = SN[(size_t)i * nv + q];
+                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colN[i] = 0.0;
+                }
+            }
         }
     }
     inline void syncWiT() noexcept {
