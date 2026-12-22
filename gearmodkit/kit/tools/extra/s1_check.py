@@ -15,7 +15,7 @@ def _bom_val_eq(kind, net_val, bom_val):
             a = check_sync.si(net_val)
             b = check_sync.si(bom_val)
             return a != 0 and abs(a - b) / max(abs(a), abs(b)) < 1e-6
-        except (ValueError, KeyError, ZeroDivisionError):
+        except (ValueError, KeyError, ZeroDivisionError, TypeError):
             pass
     return False
 

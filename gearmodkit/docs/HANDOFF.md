@@ -56,7 +56,7 @@ Repo: kit `guccigascon-afk/VSTRIPX_FINAL_ALL` nhánh `feat/v1-kit-and-vstripx` (
 Các PASS trên chứng minh sản phẩm khớp netlist. Khớp máy thật: xem `STATE.md` mục 3 (S1, S2, S5).
 
 ## 2. Phát hành một bản kit
-1. Đồng bộ `gmk_dk_runtime.h` sang `vstripx_src/source/mp573`, `mp573_gate/dsp/MP573DK/Source`, `mp573_gate/dsp/source`.
+1. Đồng bộ `gmk_dk_runtime.h` sang đủ 4 bản: `vstripx_src/source/mp573`, `mp573_gate/dsp/MP573DK/Source`, `mp573_gate/dsp/source`, `rude_tube_proj_src/dsp/source`.
 2. Runtime đổi thì đo lại bằng chứng MP573 và B5, rồi mới selftest.
 3. Cập nhật CHANGELOG, STATE, phiên bản (mục 4), `gmk.py manifest --update`.
 4. `gmk.py selftest` bản full và bản slim giải nén, mỗi bản một lần. Push, đợi CI Linux + Windows của đúng commit đó.

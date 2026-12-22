@@ -194,7 +194,10 @@ def cmd_audit_diff(a):
         # A THD FAIL with default --per/--ana is re-judged once with 240 periods; a real solver mismatch still FAILs there.
         if thd_bad and not settle_given:
             print('\nTHD FAIL at --per 15: re-running settled (--per 240 --ana 10); the result below decides.', flush=True)
-            sys.exit(subprocess.run([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10'], timeout=600).returncode)
+            try:
+                sys.exit(subprocess.run([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10'], timeout=600).returncode)
+            except subprocess.TimeoutExpired:
+                print('=> FAIL audit-diff (settled rerun timed out after 600s)'); sys.exit(1)
         if bad and bad == len(gap):      # 0.16.20: same thresholds and exit code; the solver agrees, the card holds parameters dk does not implement
             used = {m_.upper() for (_b, _r), (_t, m_, _p) in rows_n.items() if m_}
             drops = [l[2:].replace(' dropped (axis b)', '') for l in open(lib_m, encoding='utf-8', errors='replace') if ' dropped (axis b): ' in l and l.split()[1].upper() in used and not l.rstrip().endswith(': -')]
