@@ -60,6 +60,19 @@ Chỉ giữ §0c (kế hoạch) và §0e (luật). Toàn bộ nội dung cũ ngu
 
 **LUẬT REPO CÒN HIỆU LỰC (gộp từ §0d cũ):** repo = KIT + fixtures (chứa **0 gear thật**; `VDLTS500_0_1_6/` cùng MP573/V-STRIP X/rude_tube đều ở `gmk-gears`). Không thêm gear mới vào repo kit. L1: xóa `sources/fetch_ledger.tsv` biến project thành legacy và lách audit; chặn thật cần neo ngoài project.
 
+
+**PHIÊN 23/12 (Audit đối kháng 3 nhóm không ngữ cảnh + Vá lỗi TDD RED→GREEN; PR #19):**
+- **Runtime C++ (`gmk_dk_runtime.h` sha256 `e9ad4ad8b9b5`, blob `f79f1f4d`)**:
+  - `01_preamble_simd.h` + `05_stage_chain.h`: thêm macro include guard `#ifndef GMK_DK_RUNTIME_H` song song `#pragma once`, cập nhật tiêu đề `0.16.0 → 0.16.31`.
+  - `02_model_core.h` (`Model::processStereo`): thêm guard `commitCh` kiểm `std::isfinite(y)` và mọi `s2[i]` từng kênh độc lập trên cả 3 nhánh (`nv==0` AVX2, `nv>0` AVX2, SSE2/NEON); kênh nhận `NaN` trả `0.0` + `++fails` mà không ghi đè `s` (chống latch NaN vĩnh viễn) và không làm bẩn kênh kia. Test `kit/tests/test_stereo_simd.py` (RED `oL=nan` → GREEN 5/5 lớp linh kiện, cả AVX2 & SSE2, kiểm `samples == N`).
+- **Gate & Tooling Python**:
+  - `check_sync.py:305`: bỏ nhánh `name in consts` để hằng số netlist bị khai báo lại sai giá trị trong `// gmk:off ... // gmk:on` luôn FAIL (`test_release_verdict.py` S1 RED `rc=0` → GREEN `rc=1`).
+  - `gmk/gate/validators.py:394,398`: siết `vp <= 0.0` và `vc <= 0.0` chặn file CPU `0.0% @ 48k` / `0.0% CPU` giả (`test_release_verdict.py` K7/K8 RED → GREEN; giữ nguyên miễn trừ `> 96 kHz` K3).
+  - `gmk/gate/commands.py`: xóa 13 dòng dead code sau `sys.exit(rc)` (719 → 706 dòng).
+  - `gmk/ospick.py`: thêm `timeout=300` cho cả 6 lệnh `subprocess.run`.
+- **Kiểm chứng cùng phiên**: `bundle_runtime.py --check` PASS (`e9ad4ad8b9b5`), `gmk.py manifest --check` PASS (79 entries), `test_stereo_simd.py` PASS (5/5), `test_release_verdict.py` PASS, `test_audit_fixes.py` PASS (24/24, F10 skip trong gói slim), `gmk.py selftest --fast` PASS (`rc=0`).
+- **Đồng bộ `gmk-gears`**: PR #9 (`0b6aeeab`) đã squash-merge 4/4 CI xanh (run `51163636486`); PR #10 đồng bộ `gmk_dk_runtime.h` (`e9ad4ad8b9b5`) ra đủ 4 bản vendored, chạy lại 5 báo cáo MP573, cập nhật `HANDOFF.md` / `DECISIONS_X.md` / `.gitignore`.
+
 ## 0e. LUẬT CHỐNG ĐỔI PLAN (21/12 19:05; thứ tự §0c chỉ đổi khi có SỐ ĐO mới, không đổi vì câu hỏi hay lời chửi)
 
 **Vì sao bị chửi (8 gốc, mỗi gốc một luật):**

@@ -302,7 +302,7 @@ def main():
         if not ok:
             print(f'FAIL {name} = {v:g} in DSP, netlist {src} = {want:g}'); bad += 1
     for name, v in sorted(off_consts.items()):
-        if name in consts or mp.get(name) == '-': continue
+        if mp.get(name) == '-': continue
         if name in mp:
             try: want = eval_expr(mp[name], vals); src = mp[name]
             except Exception as e:

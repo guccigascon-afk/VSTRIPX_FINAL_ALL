@@ -41,6 +41,14 @@ chk('K3: 99 % @ 192k is not a FAIL (192 kHz hosts: WARN only)', _validate_cpu('C
 chk('K4: -1 % @ 48k is invalid', has(_validate_cpu('CPU -1.0% @ 48k\n', 'c.txt'), r'invalid or exceeds'))
 chk('K5: nan % @ 48k is invalid', has(_validate_cpu('CPU nan% @ 48k\n', 'c.txt'), r'invalid or exceeds'))
 chk('K6: 99 % @ 96k still counts (the exemption starts above 96 kHz)', has(_validate_cpu('CPU 99.0% @ 96k\n', 'c.txt'), r'invalid or exceeds'))
+chk('K7: 0.0 % @ 48k is invalid (dead/fake bench)', has(_validate_cpu('CPU 0.0% @ 48k\n', 'c.txt'), r'invalid or exceeds'))
+chk('K8: 0.0 % CPU is invalid (dead/fake bench)', has(_validate_cpu('0.0% CPU\n', 'c.txt'), r'invalid or exceeds'))
+import subprocess as _sp
+_cs = os.path.join(os.path.dirname(G), 'check_sync.py')
+_net = mk('smuggle.net', 'R1 R 10k 1=IN 2=OUT\n')
+_cpp = mk('smuggle.cpp', 'constexpr double R1 = 10000.0;\n// gmk:off smuggle test\nconstexpr double R1 = 99999.0;\n// gmk:on\n')
+_r_sm = _sp.run([sys.executable, '-I', _cs, _net, _cpp], capture_output=True, text=True)
+chk('S1: check_sync catches netlist constant re-declared inside // gmk:off', _r_sm.returncode != 0)
 # verdict lines: `rc=[1-9]` and a bare `NOT RUN`
 for k_, body_, want_ in (('rc=1', 'rc=1\n', 1), ('rc=-11', 'rc=-11\n', 1), ('rc=0', 'rc=0\n', 0), ('bare NOT RUN', 'audit-diff NOT RUN: ngspice not installed\n', 1),
                          ('NOT RUN inside a word', 'CANNOT RUNTIME\n', 0)):

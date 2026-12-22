@@ -70,9 +70,58 @@ static double runCompare(bool forceNoAvx2, bool mismatchPots, long& failsOut, do
             sig2 += oSL * oSL + oSR * oSR;
         }
     }
+    if (pL.samples != N || pR.samples != N) {
+        std::fprintf(stderr, "FAIL samples counter (noAvx2=%d): pL=%ld pR=%ld expected=%d\n",
+                     (int)forceNoAvx2, pL.samples, pR.samples, N);
+        return 999.0;
+    }
     failsOut = sL.fails + sR.fails + pL.fails + pR.fails;
     sig2Out = sig2;
     return 10.0 * std::log10((err2 + 1e-30) / (sig2 + 1e-30));
+}
+
+static int runNanRecovery(bool forceNoAvx2) {
+    const double fs = 48000.0 * 4.0;
+    const double pi = 3.14159265358979323846;
+    gmkdk::Model pL, pR;
+    pL.prepare(*gear::configs[0], fs, nullptr);
+    pR.prepare(*gear::configs[0], fs, nullptr);
+    if (forceNoAvx2) { pL.hasAvx2 = false; pR.hasAvx2 = false; }
+    double oL = 0.0, oR = 0.0;
+    for (int i = 0; i < 256; ++i) {
+        double uL = {AMP_L} * std::sin(2.0 * pi * 1000.0 * i / fs);
+        double uR = {AMP_R} * std::sin(2.0 * pi * 3700.0 * i / fs + 0.7);
+        pL.processStereo(pR, uL, uR, oL, oR);
+    }
+    // Inject single-sample NaN on L only; R must stay clean, L must not latch NaN
+    pL.processStereo(pR, std::nan(""), {AMP_R} * 0.5, oL, oR);
+    if (!std::isfinite(oL) || !std::isfinite(oR)) {
+        std::fprintf(stderr, "FAIL NaN output on inject (noAvx2=%d): oL=%g oR=%g\n", (int)forceNoAvx2, oL, oR);
+        return 10;
+    }
+    if (pL.fails < 1 || pR.fails != 0) {
+        std::fprintf(stderr, "FAIL NaN fails isolation (noAvx2=%d): pL.fails=%ld pR.fails=%ld\n",
+                     (int)forceNoAvx2, pL.fails, pR.fails);
+        return 11;
+    }
+    double recL = 0.0, recR = 0.0;
+    for (int i = 0; i < 512; ++i) {
+        double uL = {AMP_L} * std::sin(2.0 * pi * 1000.0 * (i + 257) / fs);
+        double uR = {AMP_R} * std::sin(2.0 * pi * 3700.0 * (i + 257) / fs + 0.7);
+        pL.processStereo(pR, uL, uR, oL, oR);
+        if (!std::isfinite(oL) || !std::isfinite(oR)) {
+            std::fprintf(stderr, "FAIL NaN latched at sample %d (noAvx2=%d)\n", i, (int)forceNoAvx2);
+            return 12;
+        }
+        recL += oL * oL;
+        recR += oR * oR;
+    }
+    if (recL <= 1e-6 || recR <= 1e-6) {
+        std::fprintf(stderr, "FAIL post-NaN dead signal (noAvx2=%d): recL=%.3e recR=%.3e\n",
+                     (int)forceNoAvx2, recL, recR);
+        return 13;
+    }
+    return 0;
 }
 
 int main() {
@@ -92,6 +141,10 @@ int main() {
         std::fprintf(stderr, "FAIL newton fails=%ld\n", f1 + f2 + f3);
         return 4;
     }
+    int rAvx = runNanRecovery(false);
+    if (rAvx != 0) return rAvx;
+    int rSse = runNanRecovery(true);
+    if (rSse != 0) return rSse;
     return 0;
 }
 '''
