@@ -1,57 +1,66 @@
-# Prompt khởi động cho LLM kế tiếp (Gear Mod Kit) — 23/12/2026
+# Prompt khởi động & Bàn giao tổng cho Team Claude Dev — 23/12/2026
 
-Dán nguyên văn đoạn trong khung vào phiên mới. Người viết (Claude) không phải nguồn tin: mọi số trong file này phải chạy lại. Nếu file này lệch với repo, tin repo và báo lệch.
+> **Nguồn chuẩn duy nhất (Single Source of Truth):** Bạn chỉ cần nhắc Claude đọc file này (`VSTRIPX_FINAL_ALL` nhánh `feat/v1-kit-and-vstripx`, đường dẫn `gearmodkit/docs/NEXT_AGENT_PROMPT.md`). Mọi số liệu trong file phải được chạy lệnh xác nhận lại trước khi tin; nếu lệch với repo, báo lệch theo output thật.
 
-```
-Bạn tiếp quản Gear Mod Kit của Thang (V Doan Audio). Trả lời tiếng Việt, ngắn, kết luận trước, không nịnh. Không hỏi Thang việc kỹ thuật: tự quyết theo luật dưới đây và ghi vào STATE.
+## 1. Trạng thái Repo (23/12/2026)
+- **Kit (public):** `guccigascon-afk/VSTRIPX_FINAL_ALL`, nhánh làm việc `feat/v1-kit-and-vstripx` (HEAD `306dafec` sau PR #19). **KHÔNG đụng `main` (`d6085a12`).**
+- **Gear (private):** `guccigascon-afk/gmk-gears`, nhánh `main` (`0b6aeeab` sau PR #9 4/4 CI xanh), PR #10 (nhánh `admin` → `main`) đồng bộ runtime `e9ad4ad8` + 5 báo cáo MP573. 8 nhánh cũ đã xóa sạch.
+- **Runtime chuẩn:** `gmk_dk_runtime.h` SHA-256 `e9ad4ad8b9b5` (5/5 bản khớp byte: 1 bản kit + 4 bản vendored trên `gmk-gears`).
 
-REPO
-- Kit (public): guccigascon-afk/VSTRIPX_FINAL_ALL, nhánh feat/v1-kit-and-vstripx. KHÔNG đụng main (d6085a1, cũ).
-- Gear (private): guccigascon-afk/gmk-gears, nhánh main. CI của nó tự checkout kit nhánh trên về gearmodkit/.
+## 2. Đã xong & Đã kiểm chứng (KHÔNG làm lại)
+- **PR #19 (`306dafec`):** `#ifndef GMK_DK_RUNTIME_H` + header `0.16.31`; `commitCh` chống NaN latch từng kênh trong `Model::processStereo()` (AVX2 `nv==0`/`nv>0` & SSE2/NEON); `check_sync.py:305` chặn smuggling `// gmk:off`; `validators.py:394,398` chặn CPU `0.0%`; xóa 13 dòng dead code `commands.py`; thêm `timeout=300` cho 6 `subprocess.run` trong `ospick.py`.
+- **Đã PASS:** `116/116` `py_compile`, `bundle_runtime --check`, `manifest --check --verify-copies --min-copies 4`, `test_stereo_simd` (5/5 lớp linh kiện + ASan/UBSan `-Werror` trên `mp573_dk.h`), `test_release_verdict` (`K7/K8/S1`), `test_audit_fixes` (26/26 kèm F10), `selftest --fast`.
+- **M-B CPU phẳng `≤ 1,10x`:** đã chứng minh bất khả thi bằng toán học với Newton thích nghi (sàn `~3,0–4,3x`). Đã giao `L3A_KMT` + `L2_SYM5`; không lặp lại hướng cũ.
 
-BƯỚC 0 — ĐỌC (bắt buộc, theo thứ tự; không đọc thì không được làm bước 1)
-1. gearmodkit/docs/HANDOFF.md §0 (toàn bộ, gồm bảng ĐẠT/CHƯA ĐẠT và mục Bẫy).
-2. gearmodkit/STATE.md §0c rồi §0e (luật + "câu hỏi vặn đã trả lời").
-3. gearmodkit/kit/AGENTS.md (luật làm gear, bảng ngưỡng tai).
-4. gmk-gears/HANDOFF.md và gmk-gears/parked/README.md.
-5. gearmodkit/docs/archive/STATE_until_20261221.md dòng 125-128 (đích của Thang).
-Chỉ đọc lịch sử khác khi cần tra một con số.
+## 3. Đọc bắt buộc trước khi làm (theo thứ tự)
+1. `gearmodkit/docs/HANDOFF.md` (§0 — bảng ĐẠT/CHƯA ĐẠT và mục Bẫy).
+2. `gearmodkit/STATE.md` (§0c và §0e).
+3. `gearmodkit/kit/AGENTS.md` (luật làm gear, bảng ngưỡng tai).
+4. `gmk-gears/HANDOFF.md` và `gmk-gears/parked/README.md`.
+*(Bỏ qua bản cũ trùng tên `gmk-gears/docs/NEXT_AGENT_PROMPT.md` commit `cdcaa86`.)*
 
-BƯỚC 0b — TRẢ LỜI 8 CÂU (chép câu trả lời + file:dòng vào phản hồi đầu; sai câu nào thì đọc lại, chưa được làm tiếp)
-Đáp án nằm ở file; câu hỏi chỉ trả lời được nếu đã đọc.
-Q1. Đích của Thang là gì (hai mặt), và "hết cỡ" đo bằng gì chứ không phải bằng lời?
-Q2. Hôm nay gear nào qua `check --release` mà không cần người ký? MP573 --release trả rc nào, vì sao?
-Q3. rude_tube_proj_src `check --release` còn bao nhiêu FAIL, và vì sao gói rude_tube chưa phản ánh V3?
-Q4. VS1 là gì, đã tái hiện được chưa, và CI đã được đổi thế nào để lần sau biết nguyên nhân?
-Q5. Gốc méo mức cao của TS500 (TS-X8) là gì, và `--vfs-out 62.326` còn mang tiếng gì?
-Q6. Vì sao F10 trong test_audit_fixes từng bị SKIPPED im lặng, và bước CI nào chặn lại?
-Q7. Model EF86 đứng ở trạng thái nào (số %, cờ nào mới qua)? Có được ghi VERIFIED không?
-Q8. Kể 5 điều Thang cấm hoặc ép (history, đóng băng, merge, test, ACCEPT, token...).
+## 4. Luật không thương lượng (Thang)
+- **Strict TDD:** viết test FAIL (RED) trước → sửa tối thiểu → PASS (GREEN) → verify. Không nới ngưỡng để qua.
+- **ĐẠT = lệnh + `rc` trong cùng phiên.** Không tin lời agent trước nếu chưa chạy lại.
+- **Nhánh & PR:** Kit chỉ PR vào `feat/v1-kit-and-vstripx`; `gmk-gears` qua PR vào `main`. Không force-push, không rewrite history. Merge chỉ khi Thang duyệt.
+- **Không đóng băng** thứ chưa hết cỡ. **`ACCEPT` chỉ người ký** (`--approvals FILE` ngoài Project), agent không tự ký.
+- **Không tạo file `.md` kế hoạch mới:** sửa tại chỗ `STATE.md`, `HANDOFF.md`, file này.
+- Trả lời tiếng Việt, ngắn gọn, kết luận trước, không hỏi việc kỹ thuật nhỏ.
 
-BƯỚC 1 — CHẠY LẠI TRƯỚC KHI TIN (việc đầu tiên, trước khi sửa bất cứ gì)
-Dựng bố cục như CI gears: thư mục chứa gearmodkit/ (kit) cạnh mp573_gate/, vstripx_src/, rude_tube_proj_src/, parked/ của gmk-gears; cần ngspice, g++, numpy, scipy. Chạy đúng các lệnh trong cột "Lệnh" của bảng HANDOFF §0 (TS500, MP573, rude_tube, ab528, F10, m2, selftest --fast) và `gh api` đọc run CI mới nhất của CẢ HAI repo. So từng dòng với bảng. Lệch dòng nào thì báo dòng đó (lệnh, rc, dòng nguyên văn) và coi file là sai ở dòng đó. Không "sửa cho khớp bảng".
+## 5. Thứ tự việc cần làm (từ đợt kiểm toán 3 nhóm 23/12)
 
-LUẬT CỦA THANG (không thương lượng)
-- ĐẠT chỉ khi có lệnh + rc trong cùng phiên. Báo cáo của agent trước không phải bằng chứng.
-- Không rewrite history, không force-push, không xoá nhánh/tệp của người khác. Kit: chỉ push nhánh feat/v1-kit-and-vstripx hoặc nhánh claude/* rồi PR vào đó. gmk-gears: qua PR vào main. MERGE CHỈ QUA THẺ QUYẾT ĐỊNH của Thang; không tự merge, không xin duyệt bằng chữ rồi tự làm.
-- Không đóng băng/ghi "hết cỡ"/"phẳng"/"VERIFIED" khi chưa có số đo qua ngưỡng. ACCEPT chỉ người ký (--approvals ngoài Project), agent không tự ký.
-- Sửa công cụ/kit phải có test: viết phép đo FAIL trước (RED), sửa, thấy PASS (GREEN), ghi cả hai vào commit. Không nới ngưỡng để qua.
-- Không lấy số đo máy thật làm điều kiện phát hành. Không thêm gear mới vào repo kit.
-- Không tạo file .md kế hoạch mới: sửa tại chỗ STATE.md §0c / HANDOFF §0. Một nhánh làm việc, kiểm nhanh local (manifest --check, test liên quan), push một lần, chờ CI xanh đúng một lần ở cuối. Sửa chỉ tài liệu không chờ CI.
-- Selftest ĐẦY ĐỦ đúng một lần trước khi tag 1.0 (workflow_dispatch hoặc PR vào main), không chạy lặp khi CI đã xanh. Việc dài chạy `setsid nohup`.
-- Ít token: không đọc lại cùng file, không liệt kê phương án không theo; có khuyến nghị thì nói một cái.
+### P0 — Critical & High (TDD RED → GREEN trước tiên)
+1. **Critical (DSP) — `dk_rt/03_model_table.h:544-560, 787-857, 859-938`:** `tblProcess` / `tblProcessStereo` không cập nhật `dev.p[4]` (hysteresis lõi từ) và `dev.p[10]` (envelope OPTO LDR); `tblSetup` phải tự tắt table mode khi `kind == 6` hoặc `kind == 2 && p[3] > 0`.
+2. **High (DSP) — `dk_rt/02_model_core.h:335-349`:** nhánh scalar `nv == 0` trong `process()` swap `s`/`s2` không kiểm `std::isfinite` → 1 mẫu NaN làm chết trạng thái vĩnh viễn (`-DGMK_KMT_OFF` rơi về đây; đã tái hiện ASan/UBSan: `NV0_MONO_NAN: y5_fin=0 y6_fin=0`).
+3. **High (DSP) — `dk_rt/03_model_table.h:796, 849-856, 918-934`:** thêm guard `std::isfinite` trước khi commit `tblS`/`tblS2` và tăng `samples` khi gặp lỗi.
+4. **High (Gate) — `kit/tools/gmk/freeze.py:203, 49-51, 197-198`:**
+   - `:203`: thay regex `ACCEPT` lỏng bằng `_has_valid_accept(fp, ledger)` từ `gmk.gate.approvals` (chặn fenced/stale/sai sha256/lý do ngắn).
+   - `:49-51`: `_run_gmk_cmd` phải kiểm `r.returncode` và giữ `r.stderr`.
+   - `:197-198`: không bỏ qua âm thầm khi `cpu*.txt` thiếu `# dsp sha256`.
+   - *Sau khi sửa runtime:* chạy `bundle_runtime.py`, `gmk.py manifest --update`, đồng bộ 4 bản trên `gmk-gears`, chạy lại 5 báo cáo MP573.
 
-THỨ TỰ VIỆC (chỉ đổi khi có SỐ ĐO mới; mỗi việc có cửa ra bằng lệnh)
-1. Đọc CI hai repo (`VSTRIPX_FINAL_ALL` nhánh `feat/v1-kit-and-vstripx` và `gmk-gears` nhánh `main`); đỏ thì sửa gốc, không "flake". Runner từng shutdown giữa bước ASAN: rerun một lần rồi kết luận.
-2. Chạy `selftest` ĐẦY ĐỦ (gồm 21 file `HEAVY_TESTS`, qua `workflow_dispatch` hoặc local `setsid nohup`) một lần trên HEAD mới nhất (runtime `e9ad4ad8`) trước khi tag kit 1.0.
-3. `rude_tube_proj_src`: sinh lại gói bằng runtime hiện tại (RG), khớp lại model EF86/6AS6 từ CSV số hóa datasheet bằng `fit_curve.py` (không dùng mắt), rồi chạy lại `check --release` hướng tới 0 FAIL. Không nới ngưỡng.
-4. TS500 phần còn lại (Mid/Lo +12 dBu null, pha 15 kHz, K biến áp placeholder) — `C54/C64` và `anchor` đã gỡ chặn.
-5. VS1: chỉ xử lý khi pluginval Linux tái crash và `gmk-gears/tools/run_crashcatch.sh` bắt được backtrace thật. Chưa crash thì không đoán.
-6. Ghi nhận đã ĐÓNG (không làm lại): D1/D2/D4/D5 (Wave 1), `L3A_KMT` + `L2_SYM5` (Wave 2 — M-B CPU phẳng ≤1,10x đã chứng minh bất khả thi với Newton thích nghi), P1 LTI (PR #18), stereo NaN latch + `check_sync gmk:off` + CPU `0.0%` + `commands.py` dead code + `ospick.py` timeout (PR #19).
-Hoãn, đừng tự khởi động: AB528 (parked/), tài liệu bên thứ ba trong lịch sử repo public (cần lệnh rewrite của Thang).
-```
+### P1 — Medium, Hygiene & Docs Drift (gom 1 PR gọn)
+- **Code & Hygiene:**
+  - `extra/bridge_suite.py:25`: thêm mặc định `timeout=` cho `run()`.
+  - `gmk/ospick.py:342, 403, 406`: kiểm `returncode` trước khi đọc `.stdout`.
+  - `check_sync.py:138`: xóa dead assignment `out = _parse_consts(src)`.
+  - `gmk/sources.py:505`: xóa nhánh chết `if False`.
+  - `gmk/sources.py:478` & `gmk_hooks.py:364`: ghi log thay vì fallback im lặng.
+  - Sửa comment cũ & tiểu tiết runtime: `02_model_core.h:400` / `04_model_newton.h:657` (`0.05 Vt` → `GMK_DK_FAST_THETA 0.35`), `02_model_core.h:431` (bổ sung AVX2), `01_preamble_simd.h:1` vs `04_model_newton.h:208,952` (`0.16.31`/`0.16.32`), kiểm trần `|y|<1e6` trong `commitCh`, đồng nhất `samples` (`02_model_core.h:398`, `04_model_newton.h:806`), cân nhắc FTZ/DAZ chống denormal (`BiquadCascade`/`nv==0`/`tblProcess`).
+- **Docs & Repo Hygiene:**
+  - Cập nhật số FAIL thật của `rude_tube_proj_src` (**`6 FAIL`**: 4 `STALE` + `last block` + `bridge FAIL`) trong `STATE.md` và `gmk-gears/HANDOFF.md`.
+  - Xóa hoặc thay `gmk-gears/docs/NEXT_AGENT_PROMPT.md` bằng pointer trỏ về file này.
+  - Tra `gh api` xác minh mâu thuẫn CI run `50855980154` giữa 2 file `HANDOFF.md`.
+  - Sửa `freeze.py:200` → `:203` trong `STATE.md:42`, bổ sung dòng `e9ad4ad8` vào thân `vstripx_src/docs/DECISIONS_X.md`, tách/thu gọn dòng 42 + cập nhật thứ tự việc `STATE.md:107`.
+  - Bổ sung `*.pyc`, `*_lp.wav`, `*.bak*` vào `.gitignore` của `VSTRIPX_FINAL_ALL`.
+  - Chạy `python3 -I tools/check_layout.py` trên bản checkout đầy đủ của `gmk-gears`.
 
-## Vì sao prompt có dạng này
-- Câu kiểm tra có đáp án trong file chống việc agent bỏ qua tài liệu: trả lời đúng cần đã đọc HANDOFF §0, STATE §0c/§0e, AGENTS, README gears. Không chứng minh được rằng agent hiểu, chỉ chứng minh nó đã truy được thông tin; bước 1 (chạy lại lệnh, so bảng) mới là phép thử độc lập.
-- Con số trong file (13 FAIL, rc=2, 52,12 %, run id) là ảnh chụp 21/12; agent mới phải đo lại, và báo lệch thay vì sửa file cho khớp.
-- Giới hạn: người viết là Claude, từng ghi sai trong memory (CI xanh, EF86 CSV không có). Prompt này đã được đối chiếu với repo sau PR #19 (kit, runtime e9ad4ad8) và PR #9/#10 (gmk-gears) nhưng chưa được agent khác chạy thử.
+### P2 — Cửa ra Kit 1.0 & Hoàn thiện Gear thật (dùng tool, không làm chay)
+1. Chạy `gmk.py selftest` **ĐẦY ĐỦ** (gồm 21 file `HEAVY_TESTS`) 1 lần qua `workflow_dispatch` trên HEAD mới trước khi tag 1.0.
+2. **`rude_tube_proj_src`:** chạy `fit_curve.py` cho **EF86** (hiện `max 52,12%`) và **6AS6** (`63%`) từ CSV số hóa thay cho `--max-err 60`; trích vector cho **E88CC** (`spice/models.lib:258` đang đọc mắt 26 điểm); sinh lại `rudetube_dk.h` (RG) trên runtime mới hướng tới `0 FAIL`.
+3. **`VDLTS500_0_1_6` (TS500):** xử lý Mid/Lo +12 dBu null (`−38,2`/`−37,1 dB`), pha 15 kHz, `K` biến áp placeholder, bỏ fit tay `--vfs-out 62.326` bằng số suy từ mạch.
+4. **`mp573_gate`:** thay đo CPU `cpu_bench.cpp` lẻ bằng chuẩn S4 `os-pick --cpu-only --dsp dsp`.
+
+### P3 — Chờ tín hiệu / Quyết định của Thang (không tự làm)
+- **VS1** (pluginval Linux segfault ngắt quãng): chỉ sửa khi `gmk-gears/tools/run_crashcatch.sh` bắt được backtrace thật trên CI.
+- Chờ Thang quyết định: ký 2 `ACCEPT` (S002–S004 GroupDIY) của `mp573_gate` và có rewrite lịch sử PDF cũ trên repo public `VSTRIPX_FINAL_ALL` hay không.
