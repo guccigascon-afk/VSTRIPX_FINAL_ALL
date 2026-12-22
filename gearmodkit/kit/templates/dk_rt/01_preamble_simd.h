@@ -395,6 +395,82 @@ GMK_AVX2_FN inline void stereoOutStateAvx2(
         s2L[i] = t[0]; s2R[i] = t[1];
     }
 }
+GMK_AVX2_FN inline void stereoPinColAvx2(
+    const double* __restrict pPUT, const double* __restrict pPuP, const double* __restrict pPdcP,
+    const double* __restrict sL, const double* __restrict sR, double uL, double uR,
+    double* __restrict pinL, double* __restrict pinR, int nv, int ns) noexcept {
+    const __m256d uLv = _mm256_set1_pd(uL);
+    const __m256d uRv = _mm256_set1_pd(uR);
+    for (int q = 0; q < nv; q += 4) {
+        __m256d pu = _mm256_loadu_pd(pPuP + q);
+        __m256d dc = _mm256_loadu_pd(pPdcP + q);
+        __m256d accL = _mm256_fmadd_pd(pu, uLv, dc);
+        __m256d accR = _mm256_fmadd_pd(pu, uRv, dc);
+        for (int j = 0; j < ns; ++j) {
+            __m256d w = _mm256_loadu_pd(pPUT + (size_t)j * 16 + q);
+            accL = _mm256_fmadd_pd(w, _mm256_set1_pd(sL[j]), accL);
+            accR = _mm256_fmadd_pd(w, _mm256_set1_pd(sR[j]), accR);
+        }
+        if (q + 4 <= nv) {
+            _mm256_storeu_pd(pinL + q, accL);
+            _mm256_storeu_pd(pinR + q, accR);
+        } else {
+            alignas(32) double tL[4], tR[4];
+            _mm256_store_pd(tL, accL); _mm256_store_pd(tR, accR);
+            for (int k = 0; q + k < nv; ++k) { pinL[q + k] = tL[k]; pinR[q + k] = tR[k]; }
+        }
+    }
+}
+GMK_AVX2_FN inline void stereoOutStateColAvx2(
+    double Du, double Ddc, const double* __restrict pDU, const double* __restrict pDN,
+    const double* __restrict pSUT, const double* __restrict pSNT,
+    const double* __restrict pSuP, const double* __restrict pSdcP,
+    const double* __restrict sL, const double* __restrict sR,
+    const double* __restrict cL, const double* __restrict cR,
+    double uL, double uR, double& yL, double& yR,
+    double* __restrict s2L, double* __restrict s2R, int nv, int ns) noexcept {
+    __m256d yLv = _mm256_setzero_pd(), yRv = _mm256_setzero_pd();
+    int j = 0;
+    for (; j + 4 <= ns; j += 4) {
+        __m256d w = _mm256_loadu_pd(pDU + j);
+        yLv = _mm256_fmadd_pd(w, _mm256_loadu_pd(sL + j), yLv);
+        yRv = _mm256_fmadd_pd(w, _mm256_loadu_pd(sR + j), yRv);
+    }
+    alignas(32) double bL[4], bR[4];
+    _mm256_store_pd(bL, yLv); _mm256_store_pd(bR, yRv);
+    double oyL = Du * uL + Ddc + (bL[0] + bL[1]) + (bL[2] + bL[3]);
+    double oyR = Du * uR + Ddc + (bR[0] + bR[1]) + (bR[2] + bR[3]);
+    for (; j < ns; ++j) { oyL += pDU[j] * sL[j]; oyR += pDU[j] * sR[j]; }
+    for (int q = 0; q < nv; ++q) { oyL -= pDN[q] * cL[q]; oyR -= pDN[q] * cR[q]; }
+    yL = oyL; yR = oyR;
+
+    const __m256d uLv = _mm256_set1_pd(uL);
+    const __m256d uRv = _mm256_set1_pd(uR);
+    for (int i = 0; i < ns; i += 4) {
+        __m256d su = _mm256_loadu_pd(pSuP + i);
+        __m256d dc = _mm256_loadu_pd(pSdcP + i);
+        __m256d accL = _mm256_fmadd_pd(su, uLv, dc);
+        __m256d accR = _mm256_fmadd_pd(su, uRv, dc);
+        for (int k = 0; k < ns; ++k) {
+            __m256d w = _mm256_loadu_pd(pSUT + (size_t)k * 32 + i);
+            accL = _mm256_fmadd_pd(w, _mm256_set1_pd(sL[k]), accL);
+            accR = _mm256_fmadd_pd(w, _mm256_set1_pd(sR[k]), accR);
+        }
+        for (int q = 0; q < nv; ++q) {
+            __m256d w = _mm256_loadu_pd(pSNT + (size_t)q * 32 + i);
+            accL = _mm256_fnmadd_pd(w, _mm256_set1_pd(cL[q]), accL);
+            accR = _mm256_fnmadd_pd(w, _mm256_set1_pd(cR[q]), accR);
+        }
+        if (i + 4 <= ns) {
+            _mm256_storeu_pd(s2L + i, accL);
+            _mm256_storeu_pd(s2R + i, accR);
+        } else {
+            alignas(32) double tL[4], tR[4];
+            _mm256_store_pd(tL, accL); _mm256_store_pd(tR, accR);
+            for (int k = 0; i + k < ns; ++k) { s2L[i + k] = tL[k]; s2R[i + k] = tR[k]; }
+        }
+    }
+}
 #endif
 
 inline void gemv(const double* A, int rows, int cols, const double* x, double* y, bool useAvx2) noexcept {
