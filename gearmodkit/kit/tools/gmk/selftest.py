@@ -1272,7 +1272,8 @@ def selftest_v135():
 # ST1 (21/12): tests > ~25 s on CI (measured from CI log timestamps, run 50741626031); skipped by `selftest --fast`, always run by full `selftest`.
 HEAVY_TESTS = {'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
                'test_lu_reuse.py', 'test_dk_partition_table_pots.py', 'test_v0153.py', 'test_stereo_simd.py', 'test_ospick_rules.py', 'test_direct_coupled.py',
-               'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py', 'test_d1_verify_cpp_shipped.py'}
+               'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py', 'test_d1_verify_cpp_shipped.py',
+               'test_dk_kmt_simd.py'}
 
 def selftest_standalone(fast=False):
     """Chạy mọi file kit/tests/test_*.py (mỗi file một hành vi). Cần g++/ngspice thì tự báo NOT RUN trong file. File test thiếu, hoặc có file mới chưa liệt kê, là FAIL. -> failures."""
@@ -1353,6 +1354,7 @@ def selftest_standalone(fast=False):
         ('test_d2_manifest_copies.py', 'D2: manifest --verify-copies scope (--root, --exclude without sibling bleed) and zero-copy guard (--min-copies, WARN on 0)'),
         ('test_d5_audit4b_product_path.py', 'D5: audit-4b --product containment gate (rejects /tmp, absolute, Windows, traversal, symlink escape, missing; freeze guard; replay rc+stderr)'),
         ('test_anchor_signal_path.py', 'anchor fr_db: directed op-amp signal_path avoids false-positive active OPEN upstream while preserving downstream/shunt/broken-path refusals'),
+        ('test_dk_kmt_simd.py', 'L3A_KMT: 32-byte aligned transposed KmT/WiT/WiKT AVX2+FMA matvec parity <= -140 dB vs -DGMK_KMT_OFF across nv=8/7/6/4, live pots, and stereo'),
     ]
     tdir = os.path.join(KIT, 'tests')
     on_disk = sorted(f for f in os.listdir(tdir) if f.startswith('test_') and f.endswith('.py')) if os.path.isdir(tdir) else []

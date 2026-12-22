@@ -195,6 +195,55 @@ GMK_AVX2_FN inline void gemvAvx2(const double* A, int rows, int cols, const doub
 }
 #endif
 
+#if defined(GMK_X64_AVX2) && !defined(GMK_KMT_OFF)
+#define GMK_KMT_AVX2 1
+template <int N>
+GMK_AVX2_FN inline void gemvT_N_avx2(const double* __restrict MT, const double* __restrict x, double* __restrict y) noexcept {
+    static_assert(N >= 1 && N <= 8, "gemvT_N_avx2 supports 1 <= N <= 8");
+    // MT has stride 8; row j stores column j of M (M[0..N-1, j]), 32-byte aligned.
+    if constexpr (N <= 4) {
+        __m256d acc = _mm256_mul_pd(_mm256_load_pd(MT), _mm256_set1_pd(x[0]));
+        for (int j = 1; j < N; ++j)
+            acc = _mm256_fmadd_pd(_mm256_load_pd(MT + j * 8), _mm256_set1_pd(x[j]), acc);
+        alignas(32) double t[4];
+        _mm256_store_pd(t, acc);
+        for (int i = 0; i < N; ++i) y[i] = t[i];
+    } else {
+        __m256d a0 = _mm256_mul_pd(_mm256_load_pd(MT), _mm256_set1_pd(x[0]));
+        __m256d a1 = _mm256_mul_pd(_mm256_load_pd(MT + 4), _mm256_set1_pd(x[0]));
+        for (int j = 1; j < N; ++j) {
+            const __m256d xj = _mm256_set1_pd(x[j]);
+            const double* __restrict r = MT + j * 8;
+            a0 = _mm256_fmadd_pd(_mm256_load_pd(r), xj, a0);
+            a1 = _mm256_fmadd_pd(_mm256_load_pd(r + 4), xj, a1);
+        }
+        _mm256_storeu_pd(y, a0);
+        if constexpr (N == 8) {
+            _mm256_storeu_pd(y + 4, a1);
+        } else {
+            alignas(32) double t[4];
+            _mm256_store_pd(t, a1);
+            for (int i = 4; i < N; ++i) y[i] = t[i - 4];
+        }
+    }
+}
+GMK_AVX2_FN inline void kmJiCol_5to8_avx2(const double* __restrict KT, const double* __restrict Jp,
+                                            int n, int l0, int nb, int j, double* __restrict colOut) noexcept {
+    const double a0 = Jp[l0 * n + j];
+    const double* __restrict kr0 = KT + l0 * 8;
+    __m256d s0 = _mm256_mul_pd(_mm256_load_pd(kr0), _mm256_set1_pd(a0));
+    __m256d s1 = _mm256_mul_pd(_mm256_load_pd(kr0 + 4), _mm256_set1_pd(a0));
+    for (int l = 1; l < nb; ++l) {
+        const __m256d al = _mm256_set1_pd(Jp[(l0 + l) * n + j]);
+        const double* __restrict kr = KT + (l0 + l) * 8;
+        s0 = _mm256_fmadd_pd(_mm256_load_pd(kr), al, s0);
+        s1 = _mm256_fmadd_pd(_mm256_load_pd(kr + 4), al, s1);
+    }
+    _mm256_store_pd(colOut, s0);
+    _mm256_store_pd(colOut + 4, s1);
+}
+#endif
+
 #ifdef GMK_ARM64_NEON
 inline void gemvNeon(const double* A, int rows, int cols, const double* x, double* y) noexcept {
     const int c4 = cols & ~3, c2 = cols & ~1;
@@ -525,11 +574,11 @@ public:
         for (auto& t : cfg.d) dd[t.r] += t.v;
         for (int i = 0; i < M; ++i) for (int j = 0; j < M; ++j) {                // Cd = U Q
             double acc = 0; for (int q = 0; q < ns; ++q) acc += Um[i * ns + q] * Qm[q * M + j]; Cd[i * M + j] = acc; }
-        Pu.assign(nv, 0); Pdc.assign(nv, 0); PU.assign(nv * ns, 0); Km.assign(nv * nv, 0);
+        Pu.assign(nv, 0); Pdc.assign(nv, 0); PU.assign(nv * ns, 0); Km.assign(nv * nv, 0); syncKmT();
         Su.assign(ns, 0); Sdc.assign(ns, 0); SU.assign(ns * ns, 0); SN.assign(ns * nv, 0); DU.assign(ns, 0); DN.assign(nv, 0);
         s.assign(ns, 0); s2.assign(ns, 0); v.assign(nv, 0); vdc.assign(nv, 0); vn.assign(nv, 0); cur.assign(nv, 0); Ji.assign(nv * nv, 0);
         JiDc.assign(nv * nv, 0); Mschur.assign(nv * nv, 0); Yschur.assign(nv, 0); Sschur.assign(ns * nv, 0);
-        dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); pinPrev.assign(nv, 0); vEx.assign(nv, 0); vTan.assign(nv, 0); errEx = errTan = 0.0; pinOk = false; vprev.assign(nv, 0); vpp.assign(nv, 0); vJ.assign(nv, 0); dRef.assign(nv, 0); rRef.assign(nv, 0); Jf.assign(nv * nv, 0); jfOk = false; wiOk = false; keepWait = 0; keepBack = 1; Wi.assign(nv * nv, 0); WiK.assign(nv * nv, 0); vsave.assign(nv, 0);
+        dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); pinPrev.assign(nv, 0); vEx.assign(nv, 0); vTan.assign(nv, 0); errEx = errTan = 0.0; pinOk = false; vprev.assign(nv, 0); vpp.assign(nv, 0); vJ.assign(nv, 0); dRef.assign(nv, 0); rRef.assign(nv, 0); Jf.assign(nv * nv, 0); jfOk = false; wiOk = false; keepWait = 0; keepBack = 1; Wi.assign(nv * nv, 0); WiK.assign(nv * nv, 0); syncWiT(); vsave.assign(nv, 0);
         curDc.assign(nv, 0); Bv.assign(nv, 0); Av.assign(nv * ns, 0); Blin.assign(ns, 0); Alin.assign(ns * ns, 0); Clin.assign(ns, 0);
         ds.assign(ns, 0); dvLin.assign(nv, 0); rfp.assign(nv, 0); invScale.assign(nv, 1.0 / VT);
         coreIsLin.assign(nv, 0); ncore = 0;
@@ -1017,6 +1066,33 @@ private:
     std::vector<double> JiDc, Mschur, Yschur, Sschur;
     std::vector<double> curDc, Bv, Av, Blin, Alin, Clin, ds, dvLin, invScale, rfp, gtmp, gtmp2;
     std::vector<int> coreIsLin;
+#if defined(GMK_KMT_AVX2)
+    alignas(32) double KmT[8 * 8]{};
+    alignas(32) double WiT[8 * 8]{};
+    alignas(32) double WiKT[8 * 8]{};
+    inline void syncKmT() noexcept {
+        if (nv > 0 && nv <= 8) {
+            std::memset(KmT, 0, sizeof(KmT));
+            for (int q = 0; q < nv; ++q)
+                for (int j = 0; j < nv; ++j)
+                    KmT[j * 8 + q] = Km[q * nv + j];
+        }
+    }
+    inline void syncWiT() noexcept {
+        if (nv > 0 && nv <= 8) {
+            std::memset(WiT, 0, sizeof(WiT));
+            std::memset(WiKT, 0, sizeof(WiKT));
+            for (int q = 0; q < nv; ++q)
+                for (int j = 0; j < nv; ++j) {
+                    WiT[j * 8 + q] = Wi[q * nv + j];
+                    WiKT[j * 8 + q] = WiK[q * nv + j];
+                }
+        }
+    }
+#else
+    inline void syncKmT() noexcept {}
+    inline void syncWiT() noexcept {}
+#endif
     // ---- port table state (tblSetup / tblProcess) ----
     static constexpr int kMaxTblN1 = 36;
     static constexpr int kPotSlices = 9;
@@ -2084,6 +2160,7 @@ private:
             for (int j = 0; j < ns; ++j) SU[a * ns + j] = anc.SU0[a * ns + j] - upd(lz, 2 + j);
             for (int j = 0; j < nv; ++j) SN[a * nv + j] = anc.SN0[a * nv + j] - upd(lz, 2 + ns + j);
         }
+        syncKmT();
         return true;
     }
 
@@ -2158,6 +2235,7 @@ private:
             for (int j = 0; j < ns; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + j); SU[a * ns + j] = acc - (a == j ? 1.0 : 0.0); }
             for (int j = 0; j < nv; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + ns + j); SN[a * nv + j] = acc; }
         }
+        syncKmT();
     }
 
     void eval(const double* vv, double* i, double* Jo) noexcept {
@@ -2795,6 +2873,29 @@ private:
     template <int N, int... K, int... E> inline void refreshSmall(const double* __restrict Kp, const double* __restrict Jp, double* __restrict Jm, std::integer_sequence<int, K...> seq, std::integer_sequence<int, E...>) noexcept {
         double m[N * N];
         const int* __restrict bk = blk.data(); const int* __restrict bz = bsz.data();
+#if defined(GMK_KMT_AVX2)
+        if constexpr (N >= 5 && N <= 8) {
+            if (hasAvx2) {
+                const double* __restrict KT = KmT;
+                for (int j = 0; j < N; ++j) {
+                    alignas(32) double col[8];
+                    kmJiCol_5to8_avx2(KT, Jp, N, bk[j], bz[j], j, col);
+                    ((m[K * N + j] = col[K]), ...);
+                }
+            } else {
+                for (int j = 0; j < N; ++j) {
+                    const int l0 = bk[j], nb = bz[j];
+                    const double a0 = Jp[l0 * N + j];
+                    if (nb == 1) ((m[K * N + j] = Kp[K * N + l0] * a0), ...);
+                    else {
+                        const double a1 = Jp[(l0 + 1) * N + j];
+                        ((m[K * N + j] = Kp[K * N + l0] * a0 + Kp[K * N + l0 + 1] * a1), ...);
+                        for (int l = 2; l < nb; ++l) { const double al = Jp[(l0 + l) * N + j]; ((m[K * N + j] += Kp[K * N + l0 + l] * al), ...); }
+                    }
+                }
+            }
+        } else {
+#endif
         for (int j = 0; j < N; ++j) {                                          // one column at a time: its block of Ji is 1 (tube plate, diode), 2 or 3 rows
             const int l0 = bk[j], nb = bz[j];
             const double a0 = Jp[l0 * N + j];
@@ -2805,6 +2906,9 @@ private:
                 for (int l = 2; l < nb; ++l) { const double al = Jp[(l0 + l) * N + j]; ((m[K * N + j] += Kp[K * N + l0 + l] * al), ...); }
             }
         }
+#if defined(GMK_KMT_AVX2)
+        }
+#endif
         ((m[E] = -m[E] - (E / N == E % N ? 1.0 : 0.0)), ...);
         (elimCol<N, K>(m, seq), ...);
         ((Jm[E] = m[E]), ...);
@@ -3033,10 +3137,22 @@ private:
     template <int N> bool solveKeptN(double stepTol) noexcept {
         const int n = N ? N : nv;
         if (wiOk) {
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 1 && N <= 8) {
+                if (hasAvx2) gemvT_N_avx2<N>(WiT, dv.data(), dRef.data());
+                else {
+                    const double* __restrict W = Wi.data(); const double* __restrict x = dv.data(); double* __restrict y = dRef.data();
+                    for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+                }
+            } else {
+#endif
             if constexpr (N > 0) {
                 const double* __restrict W = Wi.data(); const double* __restrict x = dv.data(); double* __restrict y = dRef.data();
                 for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
             } else gemv(Wi.data(), n, n, dv.data(), dRef.data(), hasAvx2);
+#if defined(GMK_KMT_AVX2)
+            }
+#endif
         }
         else { for (int q = 0; q < n; ++q) dRef[q] = dv[q]; luSolveN<N>(dRef.data()); }
         double m1 = 0.0, m2 = 0.0;
@@ -3045,13 +3161,34 @@ private:
             gtmp[q] = a; m1 = std::max(m1, std::fabs(dRef[q]));
         }
         if (wiOk) {
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 1 && N <= 8) {
+                if (hasAvx2) gemvT_N_avx2<N>(WiKT, gtmp.data(), rRef.data());
+                else {
+                    const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
+                    for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+                }
+            } else {
+#endif
             if constexpr (N > 0) {
                 const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
                 for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
             } else gemv(WiK.data(), n, n, gtmp.data(), rRef.data(), hasAvx2);
+#if defined(GMK_KMT_AVX2)
+            }
+#endif
         }
         else {
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 1 && N <= 8) {
+                if (hasAvx2) gemvT_N_avx2<N>(KmT, gtmp.data(), rRef.data());
+                else for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+            } else {
+#endif
             for (int i = 0; i < n; ++i) { double a = 0.0; const double* k = &Km[i * n]; for (int j = 0; j < n; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+#if defined(GMK_KMT_AVX2)
+            }
+#endif
             luSolveN<N>(rRef.data());
         }
         for (int q = 0; q < n; ++q) m2 = std::max(m2, std::fabs(rRef[q]));
@@ -3065,6 +3202,7 @@ private:
                 luSolveN<N>(dRef.data()); for (int q = 0; q < n; ++q) WiK[q * n + j] = dRef[q];
             }
             wiOk = true;
+            syncWiT();
         }
         return true;
     }
@@ -3082,10 +3220,22 @@ private:
         for (int it = 1; it <= maxiter; ++it) {
             const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 1 && N <= 8) {
+                if (hasAvx2) gemvT_N_avx2<N>(KmT, cur.data(), gtmp.data());
+                else {
+                    const double* __restrict Km_ = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
+                    for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += Km_[i * N + j] * x[j]; y[i] = a; }
+                }
+            } else {
+#endif
             if constexpr (N > 0) {
                 const double* __restrict Km_ = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
                 for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += Km_[i * N + j] * x[j]; y[i] = a; }
             } else gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+#if defined(GMK_KMT_AVX2)
+            }
+#endif
             double rmax = 0; bool finite = true;
             for (int q = 0; q < n; ++q) {
                 const double acc = p[q] - v[q] - gtmp[q];

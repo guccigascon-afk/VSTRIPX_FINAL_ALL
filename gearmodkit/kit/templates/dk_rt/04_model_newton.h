@@ -115,6 +115,7 @@
             for (int j = 0; j < ns; ++j) SU[a * ns + j] = anc.SU0[a * ns + j] - upd(lz, 2 + j);
             for (int j = 0; j < nv; ++j) SN[a * nv + j] = anc.SN0[a * nv + j] - upd(lz, 2 + ns + j);
         }
+        syncKmT();
         return true;
     }
 
@@ -189,6 +190,7 @@
             for (int j = 0; j < ns; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + j); SU[a * ns + j] = acc - (a == j ? 1.0 : 0.0); }
             for (int j = 0; j < nv; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + ns + j); SN[a * nv + j] = acc; }
         }
+        syncKmT();
     }
 
     void eval(const double* vv, double* i, double* Jo) noexcept {
@@ -826,6 +828,29 @@
     template <int N, int... K, int... E> inline void refreshSmall(const double* __restrict Kp, const double* __restrict Jp, double* __restrict Jm, std::integer_sequence<int, K...> seq, std::integer_sequence<int, E...>) noexcept {
         double m[N * N];
         const int* __restrict bk = blk.data(); const int* __restrict bz = bsz.data();
+#if defined(GMK_KMT_AVX2)
+        if constexpr (N >= 5 && N <= 8) {
+            if (hasAvx2) {
+                const double* __restrict KT = KmT;
+                for (int j = 0; j < N; ++j) {
+                    alignas(32) double col[8];
+                    kmJiCol_5to8_avx2(KT, Jp, N, bk[j], bz[j], j, col);
+                    ((m[K * N + j] = col[K]), ...);
+                }
+            } else {
+                for (int j = 0; j < N; ++j) {
+                    const int l0 = bk[j], nb = bz[j];
+                    const double a0 = Jp[l0 * N + j];
+                    if (nb == 1) ((m[K * N + j] = Kp[K * N + l0] * a0), ...);
+                    else {
+                        const double a1 = Jp[(l0 + 1) * N + j];
+                        ((m[K * N + j] = Kp[K * N + l0] * a0 + Kp[K * N + l0 + 1] * a1), ...);
+                        for (int l = 2; l < nb; ++l) { const double al = Jp[(l0 + l) * N + j]; ((m[K * N + j] += Kp[K * N + l0 + l] * al), ...); }
+                    }
+                }
+            }
+        } else {
+#endif
         for (int j = 0; j < N; ++j) {                                          // one column at a time: its block of Ji is 1 (tube plate, diode), 2 or 3 rows
             const int l0 = bk[j], nb = bz[j];
             const double a0 = Jp[l0 * N + j];
@@ -836,6 +861,9 @@
                 for (int l = 2; l < nb; ++l) { const double al = Jp[(l0 + l) * N + j]; ((m[K * N + j] += Kp[K * N + l0 + l] * al), ...); }
             }
         }
+#if defined(GMK_KMT_AVX2)
+        }
+#endif
         ((m[E] = -m[E] - (E / N == E % N ? 1.0 : 0.0)), ...);
         (elimCol<N, K>(m, seq), ...);
         ((Jm[E] = m[E]), ...);
@@ -1064,10 +1092,22 @@
     template <int N> bool solveKeptN(double stepTol) noexcept {
         const int n = N ? N : nv;
         if (wiOk) {
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 1 && N <= 8) {
+                if (hasAvx2) gemvT_N_avx2<N>(WiT, dv.data(), dRef.data());
+                else {
+                    const double* __restrict W = Wi.data(); const double* __restrict x = dv.data(); double* __restrict y = dRef.data();
+                    for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+                }
+            } else {
+#endif
             if constexpr (N > 0) {
                 const double* __restrict W = Wi.data(); const double* __restrict x = dv.data(); double* __restrict y = dRef.data();
                 for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
             } else gemv(Wi.data(), n, n, dv.data(), dRef.data(), hasAvx2);
+#if defined(GMK_KMT_AVX2)
+            }
+#endif
         }
         else { for (int q = 0; q < n; ++q) dRef[q] = dv[q]; luSolveN<N>(dRef.data()); }
         double m1 = 0.0, m2 = 0.0;
@@ -1076,13 +1116,34 @@
             gtmp[q] = a; m1 = std::max(m1, std::fabs(dRef[q]));
         }
         if (wiOk) {
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 1 && N <= 8) {
+                if (hasAvx2) gemvT_N_avx2<N>(WiKT, gtmp.data(), rRef.data());
+                else {
+                    const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
+                    for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+                }
+            } else {
+#endif
             if constexpr (N > 0) {
                 const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
                 for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
             } else gemv(WiK.data(), n, n, gtmp.data(), rRef.data(), hasAvx2);
+#if defined(GMK_KMT_AVX2)
+            }
+#endif
         }
         else {
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 1 && N <= 8) {
+                if (hasAvx2) gemvT_N_avx2<N>(KmT, gtmp.data(), rRef.data());
+                else for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+            } else {
+#endif
             for (int i = 0; i < n; ++i) { double a = 0.0; const double* k = &Km[i * n]; for (int j = 0; j < n; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+#if defined(GMK_KMT_AVX2)
+            }
+#endif
             luSolveN<N>(rRef.data());
         }
         for (int q = 0; q < n; ++q) m2 = std::max(m2, std::fabs(rRef[q]));
@@ -1096,6 +1157,7 @@
                 luSolveN<N>(dRef.data()); for (int q = 0; q < n; ++q) WiK[q * n + j] = dRef[q];
             }
             wiOk = true;
+            syncWiT();
         }
         return true;
     }
@@ -1113,10 +1175,22 @@
         for (int it = 1; it <= maxiter; ++it) {
             const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 1 && N <= 8) {
+                if (hasAvx2) gemvT_N_avx2<N>(KmT, cur.data(), gtmp.data());
+                else {
+                    const double* __restrict Km_ = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
+                    for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += Km_[i * N + j] * x[j]; y[i] = a; }
+                }
+            } else {
+#endif
             if constexpr (N > 0) {
                 const double* __restrict Km_ = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
                 for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += Km_[i * N + j] * x[j]; y[i] = a; }
             } else gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+#if defined(GMK_KMT_AVX2)
+            }
+#endif
             double rmax = 0; bool finite = true;
             for (int q = 0; q < n; ++q) {
                 const double acc = p[q] - v[q] - gtmp[q];
