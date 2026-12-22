@@ -80,11 +80,11 @@ def cmd_dk(a):
 
 def dk_nl(a):
     """gmk.py dk op|thd|fit|match|emit|verify-cpp|bridge|partition|gr ...  (non-linear DK; README)
-      dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--config ...] [--table ...]
+      dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--config ...] [--table ...] [--no-sym-fold]
       dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 2] [--config ...] [--null-freqs 1000,5000,15000]
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
-      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...]
-      dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...]
+      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
+      dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
       dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2]
       dk thd <net> --models lib [--map m] [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--f 1000] [--levels 0,10,20]
@@ -101,7 +101,8 @@ def dk_nl(a):
     _or_sp = '--oracle-spice' in a
     _or_mono = '--oracle-monolithic' in a
     _want_json = '--json' in a
-    a = [x for x in a if x not in ('--oracle-spice', '--oracle-monolithic', '--json')]
+    _no_sym_fold = '--no-sym-fold' in a
+    a = [x for x in a if x not in ('--oracle-spice', '--oracle-monolithic', '--json', '--no-sym-fold')]
     if mode == 'match':
         if len(a) != 2: usage_exit(dk_nl.__doc__)
         cards = dk.parse_models(a[0]); tg = lib_tags(a[0]); out = [f'* gmk {VERSION} dk match | from {a[0]} sha256 {sha(a[0], 8)} | parameters dk implements only']
@@ -115,6 +116,7 @@ def dk_nl(a):
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
     take_opts(a, opt)
+    opt['--no-sym-fold'] = _no_sym_fold
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
     if mode == 'thd': _levels(opt['--levels'])                            # '' / abc / nan / 100 levels: one FAIL line before any simulation

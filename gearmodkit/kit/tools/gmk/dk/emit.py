@@ -4,9 +4,10 @@ from gmk.core import KIT, VERSION, rel_or_abs, setpos, sha
 import audit_netlist, check_sync
 
 from gmk.dk.setup import dk_setup
+from gmk.dk.symfold import fold_parallel_symmetry
 
 def dk_emit(net, opt):
-    """dk emit <net> --models lib --map m --config NAME=SET[;NAME=SET..] --name ns --outdir DIR [--load ..] [--rs ..] --in A,B --out C,D
+    """dk emit <net> --models lib --map m --config NAME=SET[;NAME=SET..] --name ns --outdir DIR [--load ..] [--rs ..] --in A,B --out C,D [--no-sym-fold]
     -> DIR/<ns>_dk.h (one gmkdk::Config per switch configuration; pots stay live) + DIR/gmk_dk_runtime.h."""
     import numpy as np
     cfgs = [c.split('=', 1) for c in opt['--config'].split(';') if c]
@@ -35,6 +36,10 @@ def dk_emit(net, opt):
         o2 = dict(opt); o2['--set'] = st + (',' if st else '') + ','.join(f'{g}=0.5' for g in groups if g not in set_keys)
         S = dk_setup(net, o2); m = S['m']
         if S['unsup']: sys.exit(f'FAIL {name}: not modelled in dk: {S["unsup"]}')
+        sym_notes = []
+        if not opt.get('--no-sym-fold'):
+            S, sym_notes = fold_parallel_symmetry(S, rows, livepots, groups)
+            m = S['m']
         G = m['G'].copy(); pots = []
         for e in S['el']:
             if e[0] != 'R': continue
@@ -75,6 +80,9 @@ def dk_emit(net, opt):
             pot0.append(min(max(float(v_ if v_ is not None else 0.5), 0.0), 1.0))
         vec = lambda v: fmt([(i, 0, float(v[i])) for i in np.nonzero(v)[0]])
         cid = 'cfg_' + re.sub(r'\W', '_', name)
+        for _sn in sym_notes:
+            print(f'  sym-fold {name}: {_sn}')
+            lines.append(f'// sym-fold: {_sn}')
         lines += [f'// {name}: --set {st} | M {m["M"]} states {m["U"].shape[1]} nl ports {model.Nv.shape[0]}',
                   f'inline const gmkdk::Config {cid} = {{"{name}", {m["M"]}, {m["U"].shape[1]}, {model.Nv.shape[0]},',
                   f'  {fmt(tri(G))},', f'  {fmt(tri(m["U"]))},', f'  {fmt(tri(m["Q"]))},', f'  {fmt(tri(model.Nv))},', f'  {fmt(tri(model.Ni))},',

@@ -7,6 +7,7 @@ import audit_netlist
 
 from gmk.dk.common import _config_cpp_literal
 from gmk.dk.setup import dk_setup
+from gmk.dk.symfold import fold_parallel_symmetry
 
 
 def _ac_node(S, f_hz, node):
@@ -86,7 +87,7 @@ def _replica_lines(dn_path, cnode, common, devs, mid):
 def dk_partition(net, opt):
     """dk partition <net> --cut NODE[,NODE2,...] --models lib --map m --in A[,B] --out C[,D] [--board B]
        --config NAME=SET[;...] --name ns [--outdir DIR] [--table auto|K,R,N] [--table-fs 96000,...] [--table-vin V|V,S2=A,S4=B|S2=A] [--vfs-in V] [--os 2|4|8]
-       [--linearize-stage1 Q1,Q2,Q3] [--cut-check fail|warn|off] [--cut-load on|off] [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]
+       [--linearize-stage1 Q1,Q2,Q3] [--cut-check fail|warn|off] [--cut-load on|off] [--no-sym-fold] [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]
        --cut-load on (default, 0.16.32): each upstream stage is loaded at its cut by the downstream input impedance (a copy of the downstream passive
        input network when it holds a knob, else Re Zin(1 kHz) behind a 0.01 Hz DC block) and outputs v_cut + Rs*i_load, the Thevenin voltage the next
        stage expects. Off = open-circuit upstream (pre-0.16.32): its nonlinear stages then swing as if unloaded (rude_tube OD null -39 dB vs -75 dB on)."""
@@ -475,13 +476,21 @@ def dk_partition(net, opt):
 
                 fit_vins = [tv_per.get(i + 1, v) for i, v in enumerate(stage_vins)]       # P1: per-stage override changes the fit only, not the propagation to the next stage
                 stage_exprs = []
+                emit_dims = []
+                sym_lines = []
                 sum_ns = 0; sum_nv = 0; cfg_max_M = 0
                 for si, sd in enumerate(stages_data):
-                    e_i, dm_i, m_i, ns_i, nv_i = _config_cpp_literal(f'{name}_S{si+1}', sd['S'], rows, livepots, groups, pot0, dc_out_sub=sd['v_dc'])
+                    S_emit = sd['S']
+                    if not opt.get('--no-sym-fold'):
+                        S_emit, sym_notes = fold_parallel_symmetry(S_emit, rows, livepots, groups)
+                        for _sn in sym_notes:
+                            print(f'  sym-fold {name}_S{si+1}: {_sn}')
+                            sym_lines.append(f'// sym-fold: S{si+1}: {_sn}')
+                    e_i, dm_i, m_i, ns_i, nv_i = _config_cpp_literal(f'{name}_S{si+1}', S_emit, rows, livepots, groups, pot0, dc_out_sub=sd['v_dc'])
                     if opt.get('--table') and nv_i > 0:
                         # Fit table basis at nominal pot0 (with empty livepots for tablegen's fixed-circuit dump/run)
-                        e_fix, _, _, _, _ = _config_cpp_literal(f'S{si+1}', sd['S'], rows, [], [], [], dc_out_sub=sd['v_dc'])
-                        has_gs = bool(sd['S']['m'].get('gshift'))
+                        e_fix, _, _, _, _ = _config_cpp_literal(f'S{si+1}', S_emit, rows, [], [], [], dc_out_sub=sd['v_dc'])
+                        has_gs = bool(S_emit['m'].get('gshift'))
                         ckey = hashlib.sha256(f'{e_fix}|{fit_vins[si]:.6g}'.encode()).hexdigest()[:16]
                         if ckey in tbl_cache:
                             tabs = tbl_cache[ckey]
@@ -498,14 +507,16 @@ def dk_partition(net, opt):
                         if tabs:
                             e_i = e_i[:-1] + ('' if has_gs else ', 0.0') + ', {' + ','.join(tabs.values()) + '}}'
                     stage_exprs.append(e_i)
+                    emit_dims.append({'M': m_i, 'ns': ns_i, 'nv': nv_i})
                     dev_mask |= dm_i
                     max_M = max(max_M, m_i); max_NS = max(max_NS, ns_i); max_NV = max(max_NV, nv_i)
                     cfg_max_M = max(cfg_max_M, m_i); sum_ns += ns_i; sum_nv += nv_i
 
+                emit_desc = ' -> '.join(f'S{i+1}(M={d["M"]},ns={d["ns"]},nv={d["nv"]})' for i, d in enumerate(emit_dims))
                 cid = 'cfg_' + re.sub(r'\W', '_', name)
                 p0_str = ','.join(repr(x) for x in pot0)
-                lines += [
-                    f'// {name}: --set {st} | partitioned @ {cut_label} | {desc}',
+                lines += sym_lines + [
+                    f'// {name}: --set {st} | partitioned @ {cut_label} | {emit_desc}',
                     f'inline const gmkdk::Config {cid} = {{"{name}", {cfg_max_M}, {sum_ns}, {sum_nv},',
                     f'  {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {len(groups)}, {{{p0_str}}},',
                     f'  {{{", ".join(stage_exprs)}}}, 0.0}};',
