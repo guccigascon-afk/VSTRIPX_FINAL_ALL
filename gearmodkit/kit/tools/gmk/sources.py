@@ -397,12 +397,12 @@ def _html_text(raw):
     return txt, p.imgs
 
 def _http_get(url, ua, timeout=40):
-    import urllib.request, urllib.error
+    import urllib.request, urllib.error, http.client
     rq = urllib.request.Request(url, headers={'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml,text/plain,*/*;q=0.8', 'Accept-Language': 'en'})
     try:
         with urllib.request.urlopen(rq, timeout=timeout) as r: return r.status, r.headers.get('Content-Type', ''), r.read()
     except urllib.error.HTTPError as e: return e.code, '', b''
-    except Exception as e: return 0, '', str(e).encode()
+    except (urllib.error.URLError, OSError, TimeoutError, http.client.HTTPException, ValueError) as e: return 0, '', str(e).encode()
 
 def _src_kw(root, cls, target, plan):
     if plan:
