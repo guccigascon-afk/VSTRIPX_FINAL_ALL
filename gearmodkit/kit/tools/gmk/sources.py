@@ -402,7 +402,7 @@ def _http_get(url, ua, timeout=40):
     try:
         with urllib.request.urlopen(rq, timeout=timeout) as r: return r.status, r.headers.get('Content-Type', ''), r.read()
     except urllib.error.HTTPError as e: return e.code, '', b''
-    except Exception as e: return 0, '', str(e).encode()
+    except (urllib.error.URLError, OSError, TimeoutError) as e: return 0, '', str(e).encode()
 
 def _src_kw(root, cls, target, plan):
     if plan:
