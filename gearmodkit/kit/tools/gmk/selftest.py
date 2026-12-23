@@ -1294,6 +1294,7 @@ def selftest_standalone(fast=False):
         ('test_opamp_slew.py', 'dk op-amp: rail clamp after the pole, slew-limited stage 1 (unity stage +10 dBu at 1 kHz, hard clip vs ngspice)'),
         ('test_audit_pot.py', 'audit-4b: a POT with no position in --set is refused'),
         ('test_card_12ax7.py', '12AX7 card vs GE/RCA sheets: gm, rp, mu, Ia at both typical points, card = fit of the committed curves, GE amplifier gain table at 90/180/300 V (ngspice)'),
+        ('test_card_vtl5c3.py', 'VTL5C3 card vs the PerkinElmer/Excelitas sheet: R(I), dynamic range, LED voltage, turn-off to 100k (ngspice); source = that PDF, UNVERIFIED'),
         ('test_tube_grid.py', '0.16.16 triode grid current: measured ECC82, dk = ngspice = C++, negative control'),
         ('test_tube_grid_current.py', 'PENTODE grid current GG/XI/CG: Jacobian, dk = ngspice = C++ (mono, stereo, folded pair), cards without GG unchanged; one WARN when an ISG grid makes a false bias > 10 mV'),
         ('test_emit_cfg_scan.py', '0.16.30 release re-emit reads every config line of the emit header (not the first 60 lines)'),
