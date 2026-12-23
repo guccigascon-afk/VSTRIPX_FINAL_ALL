@@ -29,7 +29,7 @@
 
 | # | Việc | Đích | Trạng thái, bước kế |
 |---|---|---|---|
-| 30 | **GIẢM CÂN KIT** (Thang 23/12: nghĩa là bỏ code tự viết, thay bằng tool có sẵn mà agent dùng được từ S0 đến S5; KHÔNG phải nén zip). Mỗi hành động ở mỗi bước: tool nào, lệnh nào, xóa được file nào | Đ1 | Subagent đang rà + chạy thử. Kế: duyệt `plan.md`, viết lại 6 file `kit/stages/`, xóa code theo từng PR, mỗi lần xóa phải chứng minh tool thay cho kết quả bằng hoặc tốt hơn |
+| 30 | **GIẢM CÂN KIT** (Thang 23/12: nghĩa là bỏ code tự viết, thay bằng tool có sẵn mà agent dùng được từ S0 đến S5; KHÔNG phải nén zip). Mỗi hành động ở mỗi bước: tool nào, lệnh nào, xóa được file nào | Đ1 | Thang 23/12 giao agent tự quyết: GIỮ lõi DSP (`dk_engine.py`, `gmk/dk/`, `dk_rt/`), thay phần quanh nó. Subagent đang rà + chạy thử. Kế: duyệt `plan.md`, viết lại 6 file `kit/stages/`, xóa code theo từng PR, mỗi lần xóa phải chứng minh tool thay cho kết quả bằng hoặc tốt hơn |
 | 1 | Pentode GG/XI/CG + WARN lệch DC lưới, kit#23 | Đ2 | Duyệt đạt. Chờ selftest đầy đủ run 51224208665 xanh thì merge |
 | 2 | Kit slim chuẩn Agent Skills + `kit/TOOLS.md` + chặn đọc mắt + sổ việc này, kit#24 (gộp sẵn #23) | Đ1 | `--fast` rc=0; cài thử 7 agent PASS. Chờ selftest đầy đủ run 51224640854 trên `009e774` xanh thì merge |
 | 3 | XONG: đo 5 tool số hóa, 3 tool fit đèn | Đ1 Đ2 | WebPlotDigitizer thắng rõ (0,17/2,6 %; 4 skill khác tối đa 695–942 %). Bản quét Philips dày chạy được: xoay, ngưỡng, opening 5 px, tự khai trục (0,45/3,5 %). Reefman (safe-tube-model-fit) trung vị 1,16 % so với Koren 2,48 % nhưng tối đa 35,2 % so với 26,0 %: GIỮ Koren. Chép vào `kit/TOOLS.md` ở #7 |

@@ -97,3 +97,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 23/12: "thế đã rà lại prompt chính chat này chưa?" -> lúc hỏi thì chưa trọn; đã rà, thêm sổ #28, #29.
 - 23/12: "vì viết tool làm gì trong khi có sẵn? cộng với việc kit là tối thượng, tìm hết internet là tìm hết các tools có sẵn nữa; đọc lại prompt chat này, có vẻ ăn bớt, cố tình hiểu sai" -> bỏ lệnh fit pentode tự viết; sổ #30 rà mọi chức năng của kit.
 - 23/12: "thì giảm cân kit nghĩa là thế mà, trời ơi... exhaust the internet for tools, that agents can use from S0-S5" -> sổ #30, việc số một của Đ1.
+- 23/12: "không nhưng cứ mất thời gian làm việc lung tung" -> khóa thứ tự trong sổ. "i dont know anymore, i need to go to work, can you do something?" -> agent tự quyết và làm tiếp, chỉ báo khi có kết quả.
