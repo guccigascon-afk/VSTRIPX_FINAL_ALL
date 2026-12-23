@@ -861,14 +861,17 @@ public:
             double* __restrict sn = s2.data();
             const double* __restrict sp = s.data();
             const double* __restrict su = SU.data();
+            bool ok = std::isfinite(y);
             for (int i = 0; i < ns; ++i) {
                 double a = Su[i] * u + Sdc[i];
                 const double* __restrict row = su + size_t(i) * size_t(ns);
                 for (int j = 0; j < ns; ++j) a += row[j] * sp[j];
                 sn[i] = a;
+                ok &= std::isfinite(a);
             }
-            std::swap(s, s2);
             ++samples;
+            if (!ok) { ++fails; return 0.0; }                       // keep the last good state (same rule as commitCh in processStereo)
+            std::swap(s, s2);
             return y;
         }
         if (hasChain) {
@@ -1776,6 +1779,8 @@ private:
         tblOn = false; tblGateFailed = false; tblOwn.clear(); tblPotSlices.clear(); tblMemEntry.reset(); tblSrc = nullptr; tblS.clear();
         tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0; tblT0 = nullptr; tblT1 = nullptr; tblA_slice = 0.0; tblB_slice = 1.0;
         if (!c || hasChain || c->tables.empty() || nv <= 0 || !dcok) return;
+        // A table maps port sources -> currents and has no memory: OPTO (envelope p[10]) and CORE with HYST (p[4]) advance only in solveNonlinearStep(), so they stay on Newton.
+        for (const auto& d : dev) if (d.kind == 6 || (d.kind == 2 && d.p[3] > 0.0)) return;
         {
             const Model* sr = tblShare;
             while (sr && sr->tblSrc) sr = sr->tblSrc;
@@ -2024,7 +2029,7 @@ private:
         const double* __restrict pQ = tblQ.data();
         for (int a = 0; a < k; ++a) {
             const double q = dotS(pQ + size_t(a) * size_t(n1), x, n1);
-            if (!(q > -1e9 && q < 1e9)) { ++fails; tblInit(); return 0.0; }
+            if (!(q > -1e9 && q < 1e9)) { ++fails; ++samples; tblInit(); return 0.0; }
             if (q < 0.0 || q > double(N - 1)) {
                 ++tblClip;
                 for (int i = 0; i < nss; ++i) s[size_t(i)] = x[i];
@@ -2081,9 +2086,11 @@ private:
         double* __restrict x2 = useBuf ? tblSbuf[tblCur ^ 1] : tblS2.data();
         const double* __restrict pA = tblA.data();
         const double* __restrict pAR = tblAR.data();
-        for (int i = 0; i < nss; ++i) x2[i] = dotS(pA + size_t(i) * size_t(n1), x, n1) + dotS(pAR + size_t(i) * size_t(r), t, r);
-        if (useBuf) tblCur ^= 1; else std::swap(tblS, tblS2);
+        bool ok = std::isfinite(y);
+        for (int i = 0; i < nss; ++i) { x2[i] = dotS(pA + size_t(i) * size_t(n1), x, n1) + dotS(pAR + size_t(i) * size_t(r), t, r); ok &= std::isfinite(x2[i]); }
         ++samples;
+        if (!ok) { ++fails; tblInit(); return 0.0; }
+        if (useBuf) tblCur ^= 1; else std::swap(tblS, tblS2);
         return y;
     }
 
@@ -2148,6 +2155,7 @@ private:
         for (int q = 0; q < r; ++q) yv = _mm_add_pd(yv, _mm_mul_pd(_mm_set1_pd(pYR[q]), tv[q]));
         alignas(16) double y2[2]; _mm_store_pd(y2, yv);
         yL = y2[0]; yR = y2[1];
+        bool okL = std::isfinite(yL), okR = std::isfinite(yR);
         double* __restrict x2L = tblSbuf[tblCur ^ 1];
         double* __restrict x2R = R.tblSbuf[R.tblCur ^ 1];
         const double* __restrict pA = tblA.data();
@@ -2160,8 +2168,10 @@ private:
             for (int q = 0; q < r; ++q) sv = _mm_add_pd(sv, _mm_mul_pd(_mm_set1_pd(arrow[q]), tv[q]));
             alignas(16) double s2_[2]; _mm_store_pd(s2_, sv);
             x2L[i] = s2_[0]; x2R[i] = s2_[1];
+            okL &= std::isfinite(s2_[0]); okR &= std::isfinite(s2_[1]);
         }
-        tblCur ^= 1; R.tblCur ^= 1;
+        if (okL) tblCur ^= 1; else { ++fails; tblInit(); yL = 0.0; }
+        if (okR) R.tblCur ^= 1; else { ++R.fails; R.tblInit(); yR = 0.0; }
         ++samples; ++R.samples;
 #else
         yL = tblProcess(uL); yR = R.tblProcess(uR);

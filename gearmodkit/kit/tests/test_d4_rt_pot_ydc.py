@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """D4 regression: buildLinear() and gainAt() must evaluate DC operating point using
 devdc's dynamic fields (kind==2 CORE p[4], kind==6 OPTO p[10]), not live signal-dependent
-dev state. Otherwise mid-signal setPotsRt() bakes a signal-dependent ydc (and with
---table + linear pot tblPotGrp<0, tblRebindPot() bakes a permanent DC step into silence).
+dev state. Otherwise mid-signal setPotsRt() bakes a signal-dependent ydc.
+P0 (23/12): an OPTO stage asked for a --table must stay on Newton (a table has no memory for p[10]); the opto_tbl case checks
+that and that the stage still settles to the quiet output after a mid-signal pot move (no permanent DC step).
 
 Usage: python3 -I kit/tests/test_d4_rt_pot_ydc.py [path/to/gmk.py]
 """
@@ -102,14 +103,9 @@ int main(int argc, char** argv) {
     if (dIdx < 0) { std::printf("NODEV kind=%d\n", wantKind); return 2; }
 
     if (isTbl) {
-        if (!sHot.tableOn() || !sQuiet.tableOn()) {
-            std::printf("NOTABLE tableOn=%d\n", int(sHot.tableOn()));
-            return 2;
-        }
-        std::printf("tblPotGrp=%d\n", sHot.tblPotGrp);
-        if (sHot.tblPotGrp >= 0) {
-            std::printf("BAD_POTGRP expected <0 got %d\n", sHot.tblPotGrp);
-            return 2;
+        if (sHot.tableOn() || sQuiet.tableOn()) {
+            std::printf("FAIL OPTO stage runs on a memoryless table\n");
+            return 1;
         }
     }
 
@@ -117,7 +113,6 @@ int main(int argc, char** argv) {
     sHot.prepareGainAt();
 
     // Drive mHot with loud signal to mutate dynamic device state (p[10] or p[4]).
-    // In opto_tbl mode, u=5.0 escapes the vin=0.2 V table box so solveNonlinearStep() runs.
     for (int i = 0; i < 256; ++i) {
         mHot.process(5.0);
         mQuiet.process(0.0);
@@ -159,15 +154,6 @@ int main(int argc, char** argv) {
     }
 
     if (isTbl) {
-        const size_t yOff = static_cast<size_t>(sHot.ns + 1);
-        const double tblYQuiet = sQuiet.tblY[yOff];
-        const double tblYHot = sHot.tblY[yOff];
-        const double tblYDiff = std::fabs(tblYHot - tblYQuiet);
-        std::printf("tblY[nss+1] quiet=%.12g hot=%.12g diff=%.12g\n", tblYQuiet, tblYHot, tblYDiff);
-        if (tblYDiff >= 1e-9) {
-            std::printf("FAIL tblY DC step baked: %.12g\n", tblYDiff);
-            ++bad;
-        }
         const long clip0 = sHot.tblClip;
         double yQuietRest = 0.0, yHotRest = 0.0;
         for (int i = 0; i < 4096; ++i) {

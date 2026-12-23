@@ -337,14 +337,17 @@ public:
             double* __restrict sn = s2.data();
             const double* __restrict sp = s.data();
             const double* __restrict su = SU.data();
+            bool ok = std::isfinite(y);
             for (int i = 0; i < ns; ++i) {
                 double a = Su[i] * u + Sdc[i];
                 const double* __restrict row = su + size_t(i) * size_t(ns);
                 for (int j = 0; j < ns; ++j) a += row[j] * sp[j];
                 sn[i] = a;
+                ok &= std::isfinite(a);
             }
-            std::swap(s, s2);
             ++samples;
+            if (!ok) { ++fails; return 0.0; }                       // keep the last good state (same rule as commitCh in processStereo)
+            std::swap(s, s2);
             return y;
         }
         if (hasChain) {

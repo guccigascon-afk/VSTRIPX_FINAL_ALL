@@ -5,7 +5,7 @@
 ## 1. Trạng thái Repo (23/12/2026)
 - **Kit (public):** `guccigascon-afk/VSTRIPX_FINAL_ALL`, nhánh làm việc `feat/v1-kit-and-vstripx` (HEAD `306dafec` sau PR #19). **KHÔNG đụng `main` (`d6085a12`).**
 - **Gear (private):** `guccigascon-afk/gmk-gears`, nhánh `main` (`0b6aeeab` sau PR #9 4/4 CI xanh), PR #10 (nhánh `admin` → `main`) đồng bộ runtime `e9ad4ad8` + 5 báo cáo MP573. 8 nhánh cũ đã xóa sạch.
-- **Runtime chuẩn:** `gmk_dk_runtime.h` SHA-256 `e9ad4ad8b9b5` (5/5 bản khớp byte: 1 bản kit + 4 bản vendored trên `gmk-gears`).
+- **Runtime chuẩn:** `gmk_dk_runtime.h` SHA-256 `13e7168f4741` (P0 23/12; trước đó `e9ad4ad8b9b5`) (5/5 bản khớp byte: 1 bản kit + 4 bản vendored trên `gmk-gears`).
 
 ## 2. Đã xong & Đã kiểm chứng (KHÔNG làm lại)
 - **PR #19 (`306dafec`):** `#ifndef GMK_DK_RUNTIME_H` + header `0.16.31`; `commitCh` chống NaN latch từng kênh trong `Model::processStereo()` (AVX2 `nv==0`/`nv>0` & SSE2/NEON); `check_sync.py:305` chặn smuggling `// gmk:off`; `validators.py:394,398` chặn CPU `0.0%`; xóa 13 dòng dead code `commands.py`; thêm `timeout=300` cho 6 `subprocess.run` trong `ospick.py`.
@@ -29,18 +29,12 @@
 
 ## 5. Thứ tự việc cần làm (từ đợt kiểm toán 3 nhóm 23/12)
 
-### P0 — Critical & High (TDD RED → GREEN trước tiên)
-1. **Critical (DSP) — `dk_rt/03_model_table.h:544-560, 787-857, 859-938`:** `tblProcess` / `tblProcessStereo` không cập nhật `dev.p[4]` (hysteresis lõi từ) và `dev.p[10]` (envelope OPTO LDR); `tblSetup` phải tự tắt table mode khi `kind == 6` hoặc `kind == 2 && p[3] > 0`.
-2. **High (DSP) — `dk_rt/02_model_core.h:335-349`:** nhánh scalar `nv == 0` trong `process()` swap `s`/`s2` không kiểm `std::isfinite` → 1 mẫu NaN làm chết trạng thái vĩnh viễn (`-DGMK_KMT_OFF` rơi về đây; đã tái hiện ASan/UBSan: `NV0_MONO_NAN: y5_fin=0 y6_fin=0`).
-3. **High (DSP) — `dk_rt/03_model_table.h:796, 849-856, 918-934`:** thêm guard `std::isfinite` trước khi commit `tblS`/`tblS2` và tăng `samples` khi gặp lỗi.
-4. **High (Gate) — `kit/tools/gmk/freeze.py:203, 49-51, 197-198`:**
-   - `:203`: thay regex `ACCEPT` lỏng bằng `_has_valid_accept(fp, ledger)` từ `gmk.gate.approvals` (chặn fenced/stale/sai sha256/lý do ngắn).
-   - `:49-51`: `_run_gmk_cmd` phải kiểm `r.returncode` và giữ `r.stderr`.
-   - `:197-198`: không bỏ qua âm thầm khi `cpu*.txt` thiếu `# dsp sha256`.
-   - *Sau khi sửa runtime:* chạy `bundle_runtime.py`, `gmk.py manifest --update`, đồng bộ 4 bản trên `gmk-gears`, chạy lại 5 báo cáo MP573.
+### P0 — ĐÃ SỬA 23/12 (runtime `13e7168f4741`; số liệu + test: `STATE.md`, mục PHIÊN 23/12 P0)
+Bảng OPTO/HYST, NaN latch ở `nv == 0` scalar và đường bảng, 3 lỗi `freeze.py`. Chạy lại: `test_dk_state_guard.py`, `test_freeze_accept_rc.py`, `test_d4_rt_pot_ydc.py`, `test_freeze.py`.
 
 ### P1 — Medium, Hygiene & Docs Drift (gom 1 PR gọn)
 - **Code & Hygiene:**
+  - MỚI (tìm ra khi làm P0): `02_model_core.h` nhánh `linReady` của `process()` (`-DGMK_DK_FASTPATH=1`, mặc định tắt) còn latch NaN; `freeze._rerun_cpu` chưa đọc `returncode` của bench.
   - `extra/bridge_suite.py:25`: thêm mặc định `timeout=` cho `run()`.
   - `gmk/ospick.py:342, 403, 406`: kiểm `returncode` trước khi đọc `.stdout`.
   - `check_sync.py:138`: xóa dead assignment `out = _parse_consts(src)`.

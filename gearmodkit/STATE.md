@@ -61,6 +61,13 @@ Chỉ giữ §0c (kế hoạch) và §0e (luật). Toàn bộ nội dung cũ ngu
 **LUẬT REPO CÒN HIỆU LỰC (gộp từ §0d cũ):** repo = KIT + fixtures (chứa **0 gear thật**; `VDLTS500_0_1_6/` cùng MP573/V-STRIP X/rude_tube đều ở `gmk-gears`). Không thêm gear mới vào repo kit. L1: xóa `sources/fetch_ledger.tsv` biến project thành legacy và lách audit; chặn thật cần neo ngoài project.
 
 
+**PHIÊN 23/12 (P0 của đợt kiểm toán, TDD RED→GREEN; runtime `13e7168f4741`):**
+- `tblSetup` từ chối bảng khi tầng có OPTO (`kind 6`) hoặc CORE có HYST (`kind 2 && p[3] > 0`): bảng không có bộ nhớ. RED: null bảng so Newton OPTO +11,6 dB, HYST −14,2 dB; GREEN: tầng chạy Newton, lõi không HYST vẫn giữ bảng (−188,7 dB). `test_d4_rt_pot_ydc.py` ca `opto_tbl` đổi đặc tả: trước đòi bảng BẬT trên OPTO, nay đòi TỪ CHỐI.
+- `process()` nhánh `nv == 0`, `tblProcess`, `tblProcessStereo`: kết quả không hữu hạn không được ghi vào trạng thái; y = 0, `fails` +1, `samples` +1, kênh kia không đổi. Test: `kit/tests/test_dk_state_guard.py`.
+- `freeze.py`: ACCEPT đọc bằng `_has_valid_accept`; đọc `returncode`/`stderr` của lệnh chạy lại (ACCEPT hợp lệ chỉ tha `rc=1` có verdict và không crash); bằng chứng CPU thiếu stamp = FAIL. Test: `kit/tests/test_freeze_accept_rc.py`.
+- Gear: không header nào của MP573 / V-STRIP X / rude_tube có OPTO, HYST hay bảng. MP573 render lại bằng `mp573_render` (JUCE 8.0.12): runtime mới bit-identical runtime cũ ở 4 mức; lệch WAV `evidence/audit4b_prod_*` ≤ −178 dB nên giữ WAV cũ.
+- PHÁT HIỆN MỚI, CHƯA SỬA (đưa vào P1): `-DGMK_DK_FASTPATH=1` (opt-in, mặc định 0) nhánh `linReady` của `process()` vẫn latch NaN (`ce_bjt`: 2000/2000 mẫu sau NaN không hữu hạn); `freeze._rerun_cpu` chưa đọc `returncode` của bench.
+
 **PHIÊN 23/12 (Audit đối kháng 3 nhóm không ngữ cảnh + Vá lỗi TDD RED→GREEN; PR #19):**
 - **Runtime C++ (`gmk_dk_runtime.h` sha256 `e9ad4ad8b9b5`, blob `f79f1f4d`)**:
   - `01_preamble_simd.h` + `05_stage_chain.h`: thêm macro include guard `#ifndef GMK_DK_RUNTIME_H` song song `#pragma once`, cập nhật tiêu đề `0.16.0 → 0.16.31`.
