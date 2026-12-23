@@ -2,7 +2,7 @@
 """bridge_suite.py — netlist -> plugin on 5 reference circuits (BJT, JFET, transformer+core, opto, triode), the path a V Doan engineer takes.
 Per circuit: dk bridge -> dsp/run.py check -> audit-4b (product Engine vs Oracle) at several frequencies/levels -> CPU of the product Engine.
 Usage: python3 bridge_suite.py [--only name,..] [--os 8] [--keep DIR] [--null -60]   (needs g++, scipy, numpy; ngspice not needed)"""
-import os, re, shutil, subprocess, sys, tempfile, time
+import os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(os.path.dirname(HERE)); ROOT = os.path.dirname(KIT)
 GMK = os.path.join(KIT, 'tools', 'gmk.py'); FX = os.path.join(ROOT, 'fixtures', 'bridge_suite'); BASE = os.path.join(ROOT, 'VDL_COMP_DSP_Base_1_0_4')
 # name: (in, out, --set, audit levels, audit freqs)
