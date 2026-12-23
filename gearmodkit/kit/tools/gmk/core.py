@@ -336,7 +336,7 @@ def si_value(tok):
     if not m or (m.group(3) and not m.group(2)): return None
     return float(m.group(1) + ('.' + m.group(3) if m.group(3) else '')) * _SI.get(m.group(2), 1.0)
 
-def block_value_conflicts(text, blk, netp, boards, locked_sha, dec_name='DECISIONS.md'):
+def block_value_conflicts(text, blk, netp, boards, dec_name='DECISIONS.md'):
     """Value tables of the last Block (header `| Ref | ... |` with a `Cũ → mới` column, or `Giá trị`/`Value`) vs the locked netlist:
     a ref in both with different numeric values -> 'REF: block X (DECISIONS:line) != netlist Y (net:line)'. A table that is not
     recognised, a ref/value that does not parse: not compared (never a FAIL)."""
@@ -351,7 +351,7 @@ def block_value_conflicts(text, blk, netp, boards, locked_sha, dec_name='DECISIO
     nlines = read_text(netp).splitlines()
     def nline(ref): return next((i for i, l in enumerate(nlines, 1) if re.match(re.escape(ref) + r'\s', l)), 0)
     base = text[:text.find(blk)].count('\n') + 1 if blk in text else 1
-    out, col, hdr_seen = [], None, False
+    out, col = [], None
     for i, l in enumerate(blk.splitlines()):
         if not l.startswith('|'): col = None; continue
         c = [x.strip() for x in l.strip().strip('|').split('|')]

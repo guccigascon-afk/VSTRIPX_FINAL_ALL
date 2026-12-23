@@ -213,7 +213,7 @@ def _cmd_check(a):
         else: out.append(f'{"check_sync":11s} NOT RUN (no dsp: in Gate, HW phase)')
     known = {r['sha'] for r in rows}
     blk = last_block(text)
-    for c_ in block_value_conflicts(text, blk, netp, set(cfg.get('board') or []), h, os.path.basename(dec)): line('block-table', 'FAIL ' + c_, False)
+    for c_ in block_value_conflicts(text, blk, netp, set(cfg.get('board') or []), os.path.basename(dec)): line('block-table', 'FAIL ' + c_, False)
     head = blk.strip().splitlines()[0][4:] if blk.strip() else None
     from gmk.stage import _holes, _strip_holes
     holes = _holes(blk)

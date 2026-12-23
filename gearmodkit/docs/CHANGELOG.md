@@ -2,6 +2,11 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.31 (23/12) — kit gọn + bộ giải luôn hội tụ
+- Bộ giải: plugin sinh ra không còn chặn số vòng Newton rồi lặp lại điện áp mẫu trước (`test_rt_mode_converges.py`). Nhân đèn stereo viết bằng google/highway; tải header bằng `gmk.py highway fetch`, thiếu thì dùng bộ giải scalar. COMP base xóa trạng thái khi khởi động lại.
+- Xóa lệnh `abx`, `capability-audit`, `replay`, `import-cir`, `wire-diff` (so netlist dùng netgen, đọc dòng `Result:`), `make_full.py` (dùng `git archive -o kit_full.zip HEAD gearmodkit`), fixture `ts500_r3` (trùng `ts500_l36`).
+- `AGENTS.md` HW: luật chọn bản vẽ gốc.
+
 ## 0.16.31 (23/12) — gói slim thành một thư mục Agent Skill cài được vào nhiều agent
 - `make_slim.py`: zip có đúng một thư mục `gear-mod-kit/`, bỏ refs/test/log/handoff. `kit/TOOLS.md` chỉ agent tới tool số hóa đồ thị.
 - `fit_curve.py` / `curve-check`: CSV `method=plot` thiếu `tool=` (hoặc đọc bằng mắt) bị từ chối.

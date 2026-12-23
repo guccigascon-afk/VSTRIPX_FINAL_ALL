@@ -17,6 +17,7 @@ Yêu cầu mới nhất của người dùng quyết định đích và phạm v
 - Tách **đã đo** (lệnh + số) / **xấp xỉ** / **chưa biết**. Không viết "xong/khớp/an toàn" khi chưa có output; test không chạy được ghi `NOT RUN`. Số của agent khác chưa tự chạy lại coi là chưa kiểm.
 
 ## HW — Mod mạch (S0–S2)
+- **Bản vẽ gốc:** lấy bản sản xuất cuối cùng + BOM + errata, không lấy bản prototype. Ghi mã revision và số trang vào `DECISIONS.md`; bản vẽ và BOM khác nhau thì ghi cả hai, chọn theo số đo.
 - Bám cái móc mạch sẵn có của donor; khối lạ cần lý do bằng chứng. Loại phần donor không cần (meter, I/O, nguồn, half op-amp đỗ) thay bằng cổng có tên; giữ bảo vệ donor.
 - Lập **Bản đồ linh hồn** (khối sinh tiếng: biến áp, BJT/diode/FET/đèn/vari-mu, VCA, opto, đầu từ) trước **Gap map**. Nguồn sơ cấp phải mở và đọc; snippet không phải bằng chứng.
 - **Linh kiện thiếu dữ liệu:** hỏi "có nghe ra không" (`ac --sens`; phi tuyến `spice thd` + `ear`). Dưới ngưỡng → đóng gap. Nghe ra → đi thang 6 bậc: (1) datasheet đúng part → (2) SPICE hãng → (3) part tương đương → (4) fit 1 tham số có tên → (5) đo DIY → (6) proxy dưới ngưỡng. Bậc 2–5 ghi `UNVERIFIED`, đi tiếp.
