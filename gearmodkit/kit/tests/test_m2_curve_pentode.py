@@ -52,6 +52,23 @@ try:
         r, v = verified_line(P)
         need("P1 control: VERIFIED PENTODE + valid evidence -> verified PASS", v and "FAIL" not in v[0] and "1 model" in v[0], r.stdout)
 
+    # P1b: a TRIODE card fitted through 5 points or fewer meets them by construction (Koren has 5 free parameters: a card can match the two printed 12AX7 points
+    # at 0.00 % with gm 36 % low). Such evidence must not give VERIFIED; the same card with 6 different table points does.
+    if shutil.which("ngspice"):
+        import math
+        card = dict(MU=100, EX=1.5, KG1=1315.924, KP=679.774, KVB=25690.8)
+        ia = lambda g, a: 2 * (a / card["KP"] * math.log1p(math.exp(card["KP"] * (1 / card["MU"] + g / math.sqrt(card["KVB"] + a * a))))) ** card["EX"] / card["KG1"]
+        two = [(-1, 100), (-2, 250)]; six = two + [(-1, 150), (-1, 200), (-2, 300), (-1.5, 200)]
+        for lbl, pts, want_ok in (("2 typical points", two, False), ("2 points repeated to 6 rows", two * 3, False), ("6 points", six, True)):
+            P = project("VERIFIED"); lib = os.path.join(P, "spice", "models.lib"); t = open(lib, encoding="utf-8").read()
+            open(lib, "w", encoding="utf-8").write(re.sub(r"(?im)^\.model EF86 .*$", ".MODEL EF86 TRIODE (" + " ".join(f"{k}={v}" for k, v in card.items()) + ")", t))
+            csv = os.path.join(P, "sources", "curves"); os.makedirs(csv)
+            open(os.path.join(csv, "t.csv"), "w").write("# src=ds_philips_ef86 page=p.1 method=table\nvg_v,va_v,ia_a\n" + "".join(f"{g},{a},{ia(g, a):.5e}\n" for g, a in pts))
+            rr = run(P, "curve-check", lib, "EF86", os.path.join(csv, "t.csv"), "--kind", "triode", "--root", ".")
+            need(f"P1b {lbl}: curve-check itself passes", rr.returncode == 0, rr.stdout + rr.stderr)
+            r, v = verified_line(P)
+            need(f"P1b TRIODE evidence of {lbl} -> verified {'PASS' if want_ok else 'FAIL'}", v and ("FAIL" not in v[0] if want_ok else "FAIL" in v[0] and "free parameters" in v[0]), r.stdout)
+
     # P2: default threshold; EF86 52% max must FAIL by default and PASS with --max-err 60
     FX = os.path.join(os.path.dirname(KIT), "fixtures", "ef86_curve")
     lib, csvp = os.path.join(FX, "models.lib"), os.path.join(FX, "EF86_curves.csv")

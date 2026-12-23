@@ -307,6 +307,9 @@ def curve_evidence_err(root, libp, name):
     want_ = {'TRIODE': {'triode'}, 'PENTODE': {'pentode'}, 'D': {'diode', 'zener'}, 'NPN': {'bjt'}, 'PNP': {'bjt'}, 'NJF': {'jfet'}, 'PJF': {'jfet'}}.get(ty_)
     if km_ and want_ and km_.group(1) not in want_: return f'{name}: curve evidence kind={km_.group(1)} does not fit a {ty_} model (expected {"/".join(sorted(want_))})'
     if m.group(5) != 'table': return f'{name}: curve data method={m.group(5)} (only `# ... method=table` data may give VERIFIED)'
+    if ty_ == 'TRIODE':          # Koren has 5 free parameters: a card can match that many points exactly and still have a wrong gm between them
+        n_ = len({tuple(l.split(',')[:2]) for l in map(str.strip, read_text(cp).splitlines()) if re.match(r'[-+.\d]', l)})
+        if n_ <= 5: return f'{name}: curve evidence has {n_} different (Vg, Va) points, a triode card has 5 free parameters: typical-table points alone do not give VERIFIED'
     # F3 numeric re-validation: parse max_rel_err / median_rel_err and verify finite and <= 10.0%
     err_matches = re.findall(r'\b(max_rel_err|median_rel_err)\s*=\s*([^\s%|]+)%?', body, re.I)
     if not err_matches:
