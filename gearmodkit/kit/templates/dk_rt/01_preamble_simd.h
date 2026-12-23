@@ -79,7 +79,7 @@ struct Pot { int a, b; double tot; int hi; int group; };            // R = tot*x
 struct Dev {
     int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode
     int k;         // first port index
-    double p[17];  // diode: IS N RS | BJT: 17 params | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
+    double p[17];  // diode: IS N RS | BJT: 17 params | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[12] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR), filled in Model::prepare; not emitted
 };
@@ -126,6 +126,21 @@ inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept
 // 0.16.23: exact IEEE-754 reverse-bias cutoff: exp(-45) = 2.86e-20 < 0.0003 * ULP(1.0), bit-identical in (e - 1) and g + IS*e/vt.
 inline double expCutoff(double x) noexcept {
     return x <= -45.0 ? 0.0 : std::exp(std::min(x, 200.0));
+}
+// Grid current of a triode/pentode card with GG XI CG: Ig = GG (ln(1+exp(CG Vgk))/CG)^XI, dig = dIg/dVgk
+inline void gridCurrent(double vgk, double gg, double xi, double cg, double& ig, double& dig) noexcept {
+    const double a = cg * vgk; ig = 0.0; dig = 0.0;
+    if (a > -14.0) {                                          // below: < 1 pA, skip log1p/pow
+        double s_ = vgk, sg = 1.0;
+        if (a <= 40.0) { const double ea = std::exp(a); s_ = std::log1p(ea) / cg; sg = ea / (1.0 + ea); }
+        ig = gg * std::pow(s_, xi); dig = xi * ig / s_ * sg;
+    }
+}
+// Newton step limit of such a grid: up to +1 V per iteration into conduction, 5 V out of it
+inline bool gridStepLimit(double& vn, double vo) noexcept {
+    if (vn > 0.0 && vn - vo > 1.0) { vn = vo + 1.0; return true; }
+    if (vo > 0.0 && vo - vn > 5.0) { vn = vo - 5.0; return true; }
+    return false;
 }
 
 // dot product with 4 partial sums (vectorises without -ffast-math)
