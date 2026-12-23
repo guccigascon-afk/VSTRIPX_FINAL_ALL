@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """M2 (0.16.31): P1 PENTODE under the VERIFIED<=>curve-check rule; P2 curve-check default threshold;
 P3 the library EF86 against the datasheet: its curves (curve-check) and the gain of its 12 RC-coupled stages (spice ac).
+   The card was fitted to this gain table and to these curves plus six rows since removed (audio_std.lib names the script, which is in another repo):
+   P3 guards the card against a change, it does not validate it.
 Usage: python3 -I kit/tests/test_m2_curve_pentode.py <path/to/gmk.py>"""
 import math, os, re, shutil, subprocess, sys, tempfile
 
@@ -90,7 +92,7 @@ try:
         std = os.path.join(KIT, "models", "audio_std.lib")
         r = run(td, "curve-check", std, "EF86", csvp, "--kind", "pentode", "--out", "-", "--max-err", "10")
         need("P3 library EF86 on the datasheet curves: median <= 10 %", r.returncode == 0 and ", 210 points)" in r.stdout, r.stdout[-300:])
-        e = stage_errors(std); need(f"P3 library EF86 in the 12 datasheet stages: gain {min(e):+.2f}..{max(e):+.2f} dB, limit 1 dB", len(e) == 12 and all(abs(x) < 1 for x in e), e)
+        e = stage_errors(std); need(f"P3 library EF86 in the 12 datasheet stages it was fitted to: gain {min(e):+.2f}..{max(e):+.2f} dB, limit 1 dB", len(e) == 12 and all(abs(x) < 1 for x in e), e)
     good = os.path.join(KIT, "models", "curves", "BC547B_vbe_hfe.csv")
     r = run(td, "curve-check", os.path.join(KIT, "models", "audio_std.lib"), "BC547B", good, "--kind", "bjt", "--out", os.path.join(td, "ev_good.txt"))
     body = open(os.path.join(td, "ev_good.txt")).read() if os.path.isfile(os.path.join(td, "ev_good.txt")) else ""
