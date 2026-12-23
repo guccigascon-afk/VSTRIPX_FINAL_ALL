@@ -4,7 +4,7 @@ from gmk.core import KIT, VERSION, rel_or_abs, setpos, sha
 from gmk import highway
 import audit_netlist, check_sync
 
-from gmk.dk.common import grid_bias_warn, pentode_params
+from gmk.dk.common import bjt_params, grid_bias_warn, pentode_params
 from gmk.dk.setup import dk_setup
 from gmk.dk.symfold import fold_parallel_symmetry
 
@@ -61,7 +61,7 @@ def dk_emit(net, opt):
         model = S['model']; devs = []
         for dv in S['devs']:
             p = dv['p']
-            if dv['kind'] == 'Q': kind, pv = 1, [p[k_] for k_ in ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE')]
+            if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p)
             elif dv['kind'] == 'D': kind, pv = 0, [p['IS'], p['N'], p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
             elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
             elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')]

@@ -24,6 +24,11 @@ def pentode_params(p):
     return [p[k] for k in ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG') + (('GG', 'XI', 'CG') if p['GG'] > 0 else ())]
 
 
+def bjt_params(p):
+    """numbers of a kind 1 device. VBBE NBBE IBBE only when the card has a breakdown: without it the list (and the emitted header) is the one of cards that never had it."""
+    return [p[k] for k in ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE') + (('VBBE', 'NBBE', 'IBBE') if p['VBBE'] > 0 else ())]
+
+
 GRID_BIAS_LIM = 0.010      # V: a false grid bias below this is not reported
 
 
@@ -100,7 +105,7 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
     devs = []; dev_mask = 0
     for dv in S['devs']:
         p = dv['p']
-        if dv['kind'] == 'Q': kind, pv = 1, [p[k_] for k_ in ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE')]
+        if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p)
         elif dv['kind'] == 'D': kind, pv = 0, [p['IS'], p['N'], p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
         elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
         elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')]
