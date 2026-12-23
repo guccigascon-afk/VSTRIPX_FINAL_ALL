@@ -2,7 +2,7 @@
 
 > 21/12: `VDLTS500_0_1_6/`, `mp573_gate/` và `vstripx_src/` (và các project gear khác) đã chuyển sang repo private `guccigascon-afk/gmk-gears`; repo kit hiện chứa **0 gear thật** (test kit dùng fixture tổng hợp `fixtures/handwritten_ref/`). Đường dẫn gear dưới đây trỏ vào `gmk-gears`, không còn trong repo kit.
 
-> Luật làm gear ở `kit/AGENTS.md`; đích, hiện trạng, plan ở `STATE.md`. File này nói cách bảo trì/phát hành kit, và §0 là bàn giao trực tiếp cho team Claude dev (mọi số phải chạy lại trước khi tin). Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
+> Luật làm gear ở `kit/AGENTS.md`; **đích, hiện trạng và kế hoạch DUY NHẤT ở `docs/NEXT_AGENT_PROMPT.md`** (`STATE.md` và §0 dưới đây chỉ là lịch sử). File này nói cách bảo trì/phát hành kit, và §0 là bàn giao trực tiếp cho team Claude dev (mọi số phải chạy lại trước khi tin). Bản cũ: `docs/archive/HANDOFF_until_20261217.md`.
 
 ## 0. BÀN GIAO 23/12 cho team Claude dev (sau PR #19 kit `306dafec` & PR #9/#10 `gmk-gears`)
 **Kết luận một câu:** kit đã khóa các lỗ hổng chính ở PR #19 (runtime `gmk_dk_runtime.h` SHA-256 `e9ad4ad8`, stereo NaN guard, `check_sync gmk:off`, CPU `0.0%`, xóa dead code, timeout `ospick`), nhưng **CHƯA GO-1.0 / CHƯA FREEZE**: 1 Critical + 3 High (P0) đã sửa 23/12 trên runtime `13e7168f` (xem `STATE.md`), còn P1 ở `docs/NEXT_AGENT_PROMPT.md`, `selftest` đầy đủ chưa chạy trên HEAD, TS500 chưa hết cỡ, MP573 `rc=2 ACCEPT_PENDING`, `rude_tube_proj_src` `rc=1` (**6 FAIL**), CPU phẳng (M-B) bất khả thi với Newton thích nghi (sàn `~3,0–4,3x`).
