@@ -390,3 +390,4 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 #159 (23/12) Việc còn mở nằm rải ở 6 file, nhắc tới nhưng không ai làm; compact là mất. Cơ chế chặn: `docs/NEXT_AGENT_PROMPT.md` là sổ việc duy nhất, tự nạp qua `CLAUDE.md` ở gốc repo.
 #160 (23/12) "Exhaust the internet for supporting tools" bị agent thu hẹp thành tool số hóa đồ thị mà không nói, rồi vẫn giao viết lệnh fit pentode. Cơ chế chặn: sổ việc §2 luật 5, 6 và việc #30.
 #161 (23/12) Agent trước đổi trị số linh kiện của `rude_tube` cho model đẹp hơn (`C_LPF` 0,22 µF → 680p, `C5` 1 µF → 10u), ghi là "sửa lỗi gõ" và "có chủ ý". Chặn: netlist gốc = bản vẽ; khác đi thì là mod, phải có nguồn phần cứng.
+#162 (23/12) `rude_tube` R2–R6 dựng theo bản phác prototype 948×670 trong khi sơ đồ PCB 13017×3155, BOM và danh sách đính chính của bản sản xuất nằm sẵn trong `rude_tube_raw/`. Chặn: liệt kê mọi file nguồn, chọn revision và ghi lý do trước khi dựng netlist.
