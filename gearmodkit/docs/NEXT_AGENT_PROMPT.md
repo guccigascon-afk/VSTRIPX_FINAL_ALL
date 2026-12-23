@@ -47,7 +47,7 @@
 |---|---|---|
 | gears `feat/rude-tube-tube-cards` | DSP từ R7 đã sinh (`48e12f6`), 13 cấu hình, 8x | `dk verify-cpp --oracle-spice` → `audit-4b` → CPU → VST3. Lệnh đủ ở `rude_tube_proj_src/DECISIONS.md` khối R7 |
 | kit `feat/kit-diet` | Đã xóa `abx` (`51559ab`) | CẤT, mở lại ở M2 |
-| CPU `rude_tube` (thử ngoài repo) | Có biến thể v1, chưa có kết luận | CẤT, mở lại khi tiếng khóa |
+| CPU `rude_tube` (thử ngoài repo) | v2 chạy tốt, số ở #23; đã lưu gears `docs/evidence-checkpoint` | CẤT, mở lại khi tiếng khóa: đếm lệnh v3, đo thời gian xen kẽ |
 | Soát MP573/TS500 | XONG, báo cáo ở gears `docs/evidence-checkpoint` | Dùng ở M3 (#9), M4 (#34) |
 
 **Đã chốt, không tra lại:** không có model làm sẵn của 3 gear; không tool nào đọc ảnh schematic ra netlist dùng được; WebPlotDigitizer cho số hóa, `netgen` cho so netlist; card EF86/E88CC của ta khớp hơn Reefman; biến áp ra `rude_tube` là 1:1; CPU phẳng tuyệt đối là bất khả thi. Kit đóng băng tính năng: chỉ sửa lỗi chặn gear đang làm. Null với ngspice không chứng minh giống máy thật vì hai bên chung card.
@@ -77,7 +77,8 @@
 | 20 | V-STRIP X: CPU ~40 %, chưa có gate riêng, alias chưa chặn, hài MU524 chưa chấm | Đ2 Đ3 | Trước đây không nằm trong plan nào. Xếp sau #9 |
 | 21 | Nguồn: đã chạy đủ 18/18 dòng cho cả MP573 và `rude_tube` | Đ2 | Kết quả + trích dẫn: gears nhánh `feat/rude-tube-tube-cards`, `*/sources/search_results_2026-12-23.tsv` (dòng `extra` gồm cả TS500). Dùng vào #8: dòng lưới 6922EH đo thật, gm g3 của 6AS6. Còn: đổi `search_plan.tsv` khỏi TODO bằng `sources log`; đưa Zout 66 Ω, EIN −126,5 dBu, max in +20/+17/+3 dBu vào `targets.tsv` MP573. KHÔNG TÌM THẤY: THD theo mức của MP573, THD bằng số của Rude Tube, mã biến áp T2 của TS500 |
 | 22 | 219 bài SoundSkulptor chưa trích, chưa gắn vào node mạch | Đ2 | Chưa làm; giao subagent |
-| 23 | CPU: `rude_tube` 73 %, V-STRIP X 40 %; đo trên máy của Thang | Đ3 | Đo lại sau #8; máy Thang chưa nối |
+| 23 | CPU: nhân giải mới (AVX2, giải 2 đèn x 2 kênh cùng lúc) cho `rude_tube`: **ít hơn 5,8–6,4 lần số lệnh máy**, null −155 dB so với nghiệm hội tụ, H2–H5 không đổi (3/13 cấu hình). Thời gian thật mới có của bản v1: 2,4–3,0 lần | Đ3 | CẤT, mở khi tiếng khóa. Bản vá + lệnh dựng: gears `docs/evidence-checkpoint`, `checkpoint/cpu/`. Còn: thời gian thật v2, 10 cấu hình, xoay núm, mono, NaN/denormal, MSVC, máy không AVX2. V-STRIP X 40 % và máy của Thang: sau |
+| 37 | **LỖI: bộ giải đang dùng KHÔNG HỘI TỤ khi tín hiệu to**: 15 kHz 0 dBFS lệch −24 đến −35 dB, `P1_OD2` lệch từ 1 kHz. Chuẩn tiếng để khóa = nghiệm HỘI TỤ, không phải output hiện tại. MP573/TS500 dùng chung runtime: phải kiểm | Đ2 | M1, đang tìm nguyên nhân; kiểm chéo với ngspice |
 | 24 | Tiêu chí "hết cỡ" chỉ còn trong archive; chưa gear nào được chấm theo nó | Đ2 | Đưa lại vào `kit/AGENTS.md`, chấm TS500 đầu tiên |
 | 25 | Cài kit trên máy sạch như một nhân viên (Windows; macOS chưa kiểm); chạy thử trong DAW thật | Đ1 | Chưa làm |
 | 26 | Bỏ chữ ABX còn sót (`kit/README.md`, `ear.py`, skill gmk-dsp) theo yêu cầu cũ | Đ1 | Chưa làm |
