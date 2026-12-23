@@ -396,3 +396,5 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 #164 (23/12) Agent đổi thứ tự việc 4 lần trong một ngày, đặt `rude_tube` trước dù Thang không yêu cầu, và cất đúng việc Thang nhắc nhiều nhất (tìm hết đồ có sẵn). Nhân CPU AVX2 cũng viết tay trước khi tìm thư viện. Chặn: sổ §4 "không lập plan mới", tìm đồ có sẵn trước mọi code mới, bảng phủ `coverage.tsv`.
 
 #165 (23/12) Nhận hai file đề xuất, chỉ trả lời một phần: 37 tên tool không có dòng ghi nào, và 5 điểm tối ưu Highway không được chuyển cho subagent đang viết nhân giải. Chặn: file đề xuất nào cũng phải có bảng trả lời từng mục trong cùng lượt.
+
+#169 (23/12) Lại viện cớ "phải có máy thật" (đã bị bác 08/12, 12/12, 14/12, 17/12; xem #145), và để mất thang nguồn Thang chốt 17/12: thang chỉ nằm trong `STATE.md`, bị cất vào archive khi dọn 21/12 (`ce8c238`), còn `kit/AGENTS.md` giữ một thang khác bắt đầu từ datasheet. Kèm: nói "kit chỉ in lệnh tìm theo tên máy" sau khi đếm trên `search_plan.tsv` cũ; chạy lại thì kit có dòng theo linh kiện. Sửa: thang của Thang nằm ngay trong `kit/AGENTS.md`; luật đã chốt không được chỉ để trong file trạng thái.
