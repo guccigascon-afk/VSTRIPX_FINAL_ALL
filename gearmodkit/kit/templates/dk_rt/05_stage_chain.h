@@ -38,6 +38,7 @@ public:
         for (auto& st : stages) st.resetStatesToDC();
     }
     void resetToDC() noexcept { resetStatesToDC(); }
+    void setRtMode(bool on) noexcept { for (auto& st : stages) st.setRtMode(on); }
     void setPotsRt(const double* potx) noexcept {
         for (auto& st : stages) if (st.c && st.c->npotgroups > 0) st.setPotsRt(potx);
     }
@@ -65,3 +66,4 @@ private:
 
 } // namespace gmkdk
 #endif // GMK_DK_RUNTIME_H
+#endif // GMK_TK_PASS

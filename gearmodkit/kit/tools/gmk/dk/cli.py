@@ -349,7 +349,7 @@ int main() {{
     const int nfx = {len(freqs) - 1};
     for (int c = 0; c < {ns_}::nConfigs; ++c) {{
         {model_cls} m;
-        m.prepare(*{ns_}::configs[c], fs, nullptr);
+        m.prepare(*{ns_}::configs[c], fs, nullptr); m.setRtMode(true);          // the mode the plugin runs (dk bridge)
         if (!m.dcok) {{ std::fprintf(stderr, "FAIL config %d dcok=0\\n", c); return 2; }}
         char fn[64]; std::snprintf(fn, sizeof(fn), "y_%d.f64", c);
         FILE* fp = std::fopen(fn, "wb");

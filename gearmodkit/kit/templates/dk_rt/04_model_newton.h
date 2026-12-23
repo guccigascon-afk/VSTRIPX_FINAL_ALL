@@ -115,7 +115,7 @@
             for (int j = 0; j < ns; ++j) SU[a * ns + j] = anc.SU0[a * ns + j] - upd(lz, 2 + j);
             for (int j = 0; j < nv; ++j) SN[a * nv + j] = anc.SN0[a * nv + j] - upd(lz, 2 + ns + j);
         }
-        syncKmT();
+        syncKmT(); tubeMats();
         return true;
     }
 
@@ -190,7 +190,7 @@
             for (int j = 0; j < ns; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + j); SU[a * ns + j] = acc - (a == j ? 1.0 : 0.0); }
             for (int j = 0; j < nv; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + ns + j); SN[a * nv + j] = acc; }
         }
-        syncKmT();
+        syncKmT(); tubeMats();
     }
 
     void eval(const double* vv, double* i, double* Jo) noexcept {
@@ -1046,10 +1046,7 @@
     // 0.16.17 last rescue (plain and damped Newton both failed): walk the port sources from the previous sample, whose solution vprev is
     // exact, to this one in 4, then 32 steps. Runs only on such a sample (TS500: a full-level 15 kHz sine switched on from silence).
     bool sourceStep() noexcept {
-        const int maxN = rtMode ? 4 : 32;
-        const int stepIt = rtMode ? 8 : 60;
         for (int n : {4, 32}) {
-            if (n > maxN) break;
             v = vprev; luValid = false;
             eval(v.data(), cur.data(), nullptr);
             for (int q = 0; q < nv; ++q) vsave[q] = v[q] + dot(&Km[q * nv], cur.data(), nv);
@@ -1058,7 +1055,7 @@
                 const double a = double(k) / n;
                 for (int q = 0; q < nv; ++q) vpp[q] = vsave[q] + a * (pin[q] - vsave[q]);
                 const long f0 = fails, s0 = samples;
-                ok = newton(vpp.data(), stepIt, GMK_DK_NEWTON_TOL);
+                ok = newton(vpp.data(), 60, GMK_DK_NEWTON_TOL);
                 if (!ok) { fails = f0; samples = s0; v = vprev; luValid = false; ok = false; }
                 else samples = s0;
             }
@@ -1206,8 +1203,7 @@
             bool clamped = limit(vn.data(), v.data());
             if (damped) {
                 double rn = resid(p, vn.data()), lam = 1.0;
-                const double lamMin = rtMode ? 0.125 : 1e-4;
-                while (lam > lamMin && !(rn < rmax)) {
+                while (lam > 1e-4 && !(rn < rmax)) {
                     lam *= 0.5;
                     for (int q = 0; q < n; ++q) vn[q] = v[q] + lam * dv[q];
                     limit(vn.data(), v.data());
