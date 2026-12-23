@@ -456,6 +456,31 @@ def _src_store(root, cls, target, hdr, body, res, tool, plan, kws, act='OPENED',
     print(f'logged {sid2} [{cls}] {target} {act} {res} tool={tool} evidence=sources/ev/{sid}.txt sha={sha(dst)[:12]}')
     return sid2
 
+_BOT_RX = re.compile(r'(captcha|just a moment|attention required|access denied|(validating|checking) (your )?browser|verify(ing)? (that )?you are|you are (a )?human|please (log|sign) ?in|you (must|need to) (be )?(logged|log ?in|sign))', re.I)   # the site refuses robots or asks for a login: never retried with a browser
+
+def _js_shell(st, ct, raw, tx):
+    """Page that only fills in with JavaScript: 200, HTML with a <script>, almost no text, and not a bot check or login."""
+    return st == 200 and 'html' in ct.lower() and b'<script' in raw.lower() and len(tx) < 1500 and not _BOT_RX.search(tx)
+
+def _robots_ok(url):
+    import urllib.parse, urllib.robotparser
+    p = urllib.parse.urlsplit(url); st, _, raw = _http_get(f'{p.scheme}://{p.netloc}/robots.txt', _UA_DEFAULT, 20)
+    if st in (404, 410): return True
+    if st != 200: return False
+    r = urllib.robotparser.RobotFileParser(); r.parse(raw.decode('utf8', errors='replace').splitlines()); return r.can_fetch(_UA_DEFAULT, url)
+
+def _http_render(url):
+    """Optional step: page after JavaScript, from Playwright's Chromium. None when Playwright is not installed (nothing changes then)."""
+    try: from playwright.sync_api import sync_playwright
+    except ImportError: return None
+    if not _robots_ok(url): return 0, 'robots', b''
+    try:
+        with sync_playwright() as pw:
+            b = pw.chromium.launch()
+            try: pg = b.new_page(); r = pg.goto(url, wait_until='domcontentloaded', timeout=40000); pg.wait_for_timeout(2500); return (r.status if r else 0), 'text/html', pg.content().encode('utf8')
+            finally: b.close()
+    except Exception as e: return 0, type(e).__name__, b''
+
 def _src_fetch_cmd(root, rest):
     opt = {'--plan': None, '--quote': None}
     for k in list(opt):
@@ -466,8 +491,8 @@ def _src_fetch_cmd(root, rest):
     kws = _src_kw(root, cls, url, opt['--plan']); wb = os.environ.get('GMK_WAYBACK', 'https://web.archive.org/web/2/')
     chain = [('direct', url, _UA_DEFAULT), ('browser-ua', url, _UA_BROWSER), ('wayback', wb + url, _UA_BROWSER)]
     log = []; text = None; imgs = []; used = None
-    for name, u, ua in chain:
-        st, ct, raw = _http_get(u, ua); why = ''
+    for name, u, ua in chain:   # `browser` is inserted after `direct` below, only for a JavaScript page
+        st, ct, raw = _http_get(u, ua) if name != 'browser' else ua; why = f':{ct}' if name == 'browser' and not raw else ''
         if st == 200 and 'pdf' in ct.lower():
             import tempfile
             with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as ntf:
@@ -487,6 +512,9 @@ def _src_fetch_cmd(root, rest):
         wall = st == 200 and len(tx) < 6000 and bool(_WALL_RX.search(tx)) and not any(k.lower() in tx.lower() for k in kws)   # a real page that mentions the gap keywords is not a wall
         log.append(f'{name}:{st}:{len(tx)}B' + (':wall' if wall else '') + why)
         if st == 200 and len(tx) >= 1500 and not wall: text, imgs, used = tx, im, name; break
+        if name == 'direct' and _js_shell(st, ct, raw, tx):
+            rd = _http_render(url)
+            if rd: chain.insert(1, ('browser', url, rd))
     attempts = ' '.join(log)
     if text is None:
         body = f'URL {url}\nall attempts failed: {attempts}\n'
@@ -592,7 +620,8 @@ def cmd_sources(a):
         L50: for every class except repo/project this stamps tool=manual (agent-pasted text) which `sources audit` REFUSES -> use fetch/attach.
       sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> browser UA -> Wayback), strips HTML,
         records status/bytes/attempts/body_sha, decides FOUND/NOT_FOUND itself (keyword on page => --quote must be a real line of the captured text;
-        NOT_FOUND only from a >=4000-char page). All attempts fail => BLOCKED row (counts for nothing) + rc 2: go to the browser and `attach`.
+        NOT_FOUND only from a >=4000-char page). With Playwright installed (optional: pip install playwright && playwright install chromium) a page that
+        only fills in with JavaScript is rendered after `direct`, if robots.txt allows; a 403, bot check or login is never retried with it. All attempts fail => BLOCKED row (counts for nothing) + rc 2: go to the browser and `attach`.
       sources attach <class> <url> --text FILE [--shot PNG ...] [--quote ".."] [--plan Pnn]   browser capture (built-in browser / Chrome page text + screenshots):
         text >=2000 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.
         `sources audit` (so check --release): tool must be kit-fetch|browser|kit-grep|project_search; body_sha re-verified; FOUND needs the quote inside the

@@ -14,6 +14,30 @@ Trước khi tự viết script hoặc đọc bằng mắt: tìm việc ở bả
 | Hai lần đọc schematic có ra cùng một mạch không | **netgen** (`netgen-lvs`, GPL, chạy tách riêng), xem mục dưới | TS500 golden so với bản chép nhóm dây độc lập: 198 linh kiện, 153 net, `match uniquely`. Đổi R6 5k6 thành 56k, nối sai R7, đảo D3, bỏ C5: báo lệch 4/4 |
 | Mô phỏng | `gmk.py spice` (ngspice), `gmk.py dk` | selftest |
 
+## Tìm web và đọc trang: thang cho mọi agent
+
+Mọi tool ở `kit/tools.tsv`. Làm từ trên xuống, dừng khi có số cần tìm.
+
+1. **Tìm trang.** Agent có sẵn MCP thì dùng: Parallel Search, TinyFish, Firecrawl, Bright Data, Exa, Tavily, Brave, hoặc web search có sẵn của agent. Chưa có gì: SearXNG tự dựng, `ddgs` (chạy ở máy nhà; từ máy đám mây ra 0 kết quả), hoặc người mở Google.
+2. **Đọc và lưu bằng chứng:** `gmk.py sources fetch <lớp> <url>`. Trang thường và PDF không cần cài gì. Trang chỉ hiện chữ sau khi chạy JavaScript: `pip install playwright && playwright install chromium`, rồi chạy lại đúng lệnh đó.
+3. **Chưa đủ chữ:** đọc bằng Firecrawl, TinyFish, Bright Data (MCP), Jina Reader (`curl https://r.jina.ai/<url>`) hoặc Crawl4AI (tại máy). Lưu chữ ra file rồi `gmk.py sources attach`. TinyFish và trafilatura bỏ bớt bài trong forum: đếm số bài trước khi kết luận "không có".
+4. **Trang từ chối** (403, kiểm tra bot, đòi đăng nhập, robots cấm): dừng với tool tự động. Không giải captcha, không đổi proxy, không gửi sang dịch vụ khác để vượt. Người mở bằng trình duyệt của mình, lưu chữ và ảnh, rồi `sources attach`; hoặc tìm nguồn khác.
+5. **Video đo máy:** phụ đề bằng `yt-dlp --write-auto-subs --skip-download <url>` ở máy nhà. **Trang đã mất:** Wayback (`sources fetch` tự thử).
+
+Trang nhiều số đo mà không nêu máy đo, mạch đo, ảnh chụp thì chưa phải bằng chứng: đối chiếu với nguồn thứ hai.
+
+Đo 23/12/2026 từ một máy đám mây, số ký tự chữ đọc được:
+
+| Trang | `sources fetch` (urllib) | Playwright | trafilatura | Crawl4AI |
+|---|---|---|---|---|
+| soundskulptor.com, topic 101 | 7439 | 7168 | 1564 | 21003 (markdown) |
+| soundonsound.com, review MP573 | 8597 | 8777 | 4797 | 24996 (markdown) |
+| onsemi MJE15032 (PDF) | 36314 byte | không mở PDF | không đọc PDF | chưa thử |
+| groupdiy.com | 403 | 403 | 0 | không thử tiếp |
+| diyaudio.com | trang kiểm tra bot, 71 | trang kiểm tra bot, 52 | 51 | không thử tiếp |
+| skills.sh, trang tìm | 653 | 4691 | chưa thử | chưa thử |
+| registry.modelcontextprotocol.io | 437 | 16058 | chưa thử | chưa thử |
+
 ## netgen: so hai lần đọc schematic
 
 `sudo apt-get install netgen-lvs` (Windows: chạy trong WSL). Tên net của hai bản không cần giống nhau; tên chân phải giống (`B/C/E`, `A/K`, `1/2`…). R, C không phân cực: đảo chân không tính là lệch.
