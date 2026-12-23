@@ -112,3 +112,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 23/12: gửi `gmk_enhancement_proposal_v2_2.md` (chế độ dùng cá nhân) -> sổ #43.
 - 23/12: "repo đang public vì bị limit action github, giờ làm tạm qua claude cowork, project context, hoặc tìm workaround ... sắp hết quota" -> giữ public (#43 chốt), mục NỐI Ở BẤT KỲ ĐÂU trong sổ §4.
 - 23/12: gửi `gmk_enhancement_proposal_v4.md`, chuyển lời Gemini: "Cập nhật coverage.tsv theo Mục 5–6 của V4, chốt Carnhill 1:1.7 (6:6:20:20 Ω) cho MP573 #34, và ưu tiên cài Capped-Step/New-Iterate Newton để xử lý lỗi treo +24 dBFS trên V-STRIP X" -> sổ #34, #36, #44.
+- 23/12: gửi `gmk_enhancement_proposal_v4_2.md` + ảnh câu lệnh của Gemini, "it's just trying to help" -> sổ #36, #42, #44.
