@@ -27,6 +27,7 @@
 ## 4. Việc mở (làm từ trên xuống)
 | # | Việc | Đích | Trạng thái, bước kế |
 |---|---|---|---|
+| 30 | **GIẢM CÂN KIT** (Thang 23/12: nghĩa là bỏ code tự viết, thay bằng tool có sẵn mà agent dùng được từ S0 đến S5; KHÔNG phải nén zip). Mỗi hành động ở mỗi bước: tool nào, lệnh nào, xóa được file nào | Đ1 | Subagent đang rà + chạy thử. Kế: duyệt `plan.md`, viết lại 6 file `kit/stages/`, xóa code theo từng PR, mỗi lần xóa phải chứng minh tool thay cho kết quả bằng hoặc tốt hơn |
 | 1 | Pentode GG/XI/CG + WARN lệch DC lưới, kit#23 | Đ2 | Duyệt đạt. Chờ selftest đầy đủ run 51224208665 xanh thì merge |
 | 2 | Kit slim chuẩn Agent Skills + `kit/TOOLS.md` + chặn đọc mắt + sổ việc này, kit#24 (gộp sẵn #23) | Đ1 | `--fast` rc=0; cài thử 7 agent PASS. Chờ selftest đầy đủ run 51224640854 trên `009e774` xanh thì merge |
 | 3 | XONG: đo 5 tool số hóa, 3 tool fit đèn | Đ1 Đ2 | WebPlotDigitizer thắng rõ (0,17/2,6 %; 4 skill khác tối đa 695–942 %). Bản quét Philips dày chạy được: xoay, ngưỡng, opening 5 px, tự khai trục (0,45/3,5 %). Reefman (safe-tube-model-fit) trung vị 1,16 % so với Koren 2,48 % nhưng tối đa 35,2 % so với 26,0 %: GIỮ Koren. Chép vào `kit/TOOLS.md` ở #7 |
@@ -34,7 +35,6 @@
 | 5 | XONG: soát 71 yêu cầu cũ: 44 xong, 5 bị thay, 19 dở, 2 chưa làm, 1 không rõ | tất cả | Việc sót thành #20–#27 |
 | 6 | Đồng bộ runtime `2f9d2655` sang 4 bản gears + 5 báo cáo MP573 | Đ1 | Subagent đang chạy (`chore/sync-runtime-2f9d2655`). Sau kit#23 runtime đổi nữa: phải đồng bộ lại, gộp với #8 |
 | 7 | Card EF86 (#15), 6 dòng EF86 sai, 4 điểm nhỏ của kit#23, cập nhật `kit/TOOLS.md`. KHÔNG viết lệnh fit pentode mới (Thang 23/12) | Đ2 | Subagent, nhánh `feat/pentode-fit`; chọn giữa các bộ tham số đã có, kiểm bằng `curve-check` |
-| 30 | Kit đang tự viết những gì mà ngoài kia đã có: rà TỪNG nhóm chức năng (mô phỏng, sinh DK/C++, fit, đo THD/null, đóng gói...), chạy thử, rồi THAY / DÙNG KÈM / GIỮ kèm lý do | Đ1 | Subagent đang chạy; kết quả `scratchpad/reuse/report.md` phải chép vào `kit/TOOLS.md` |
 | 8 | `rude_tube`: thay 3 card đèn, số hóa lại E88CC/6AS6 bằng tool, sinh lại DSP + bằng chứng, đo CPU tầng pentode GG | Đ2 Đ3 | Chờ #1, #3, #4, #7. Dữ liệu: gears nhánh `feat/rude-tube-tube-cards`, cuối `DECISIONS.md` |
 | 9 | TS500: null +12 dBu −38 dB, pha 15 kHz, `K` biến áp tạm, `--vfs-out 62.326` fit tay | Đ2 | `libs.zip` không có số liệu. Kế: tìm datasheet OEP của đúng mã biến áp, đo ngoài |
 | 10 | MP573: đo CPU bằng `os-pick --cpu-only --dsp dsp` | Đ3 | Chưa làm |
@@ -54,7 +54,7 @@
 | 25 | Cài kit trên máy sạch như một nhân viên (Windows; macOS chưa kiểm); chạy thử trong DAW thật | Đ1 | Chưa làm |
 | 26 | Bỏ chữ ABX còn sót (`kit/README.md`, `ear.py`, skill gmk-dsp) theo yêu cầu cũ | Đ1 | Chưa làm |
 | 27 | Skill `dsp-master` Thang nhắc: không thấy trong 2 repo | ? | Tìm trong prompt gốc rồi quyết |
-| 28 | Giảm cân chính repo kit: mới giảm gói slim (569 kB). Repo vẫn 5,1 MB, `refs/soundskulptor` 729 kB (nén) không tool nào đọc | Đ1 | Chưa làm; trích xong #22 rồi mới bỏ khỏi kit |
+| 28 | Dọn file nặng (phần phụ của #30): gói slim 569 kB. Repo vẫn 5,1 MB, `refs/soundskulptor` 729 kB (nén) không tool nào đọc | Đ1 | Chưa làm; trích xong #22 rồi mới bỏ khỏi kit |
 | 29 | Phần thừa: script tự viết `digitize_e88cc_pC.py` ở gears trùng việc với WebPlotDigitizer | Đ1 | Bỏ khi #8 số hóa lại xong; giữ CSV |
 | 14 | Tag Kit 1.0 | Đ1 | Sau #1, #2, #7, #17, #18 và selftest đầy đủ xanh trên HEAD |
 
