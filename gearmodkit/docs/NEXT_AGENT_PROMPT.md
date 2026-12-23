@@ -45,7 +45,7 @@
 | 18 | Card `VTL5C3` gắn VERIFIED nhãn PerkinElmer nhưng số lấy từ datasheet bản nhái Coolaudio; R lệch 2–5 lần, nhả ~150 ms so với ≤ 35 ms. Fit lại; chặn VERIFIED khi chỉ có điểm tiêu biểu mà datasheet có đường cong | Đ1 Đ2 | Cùng nhánh #17 |
 | 19 | `NE5532`/`NE5534` chạy SR mặc định 10 V/µs, datasheet TI trong `libs.zip`: 5 và 6 (theo điều kiện đo): ghi `SR=`; điện dung liên cực của triode; test biến áp bằng số Lundahl | Đ2 | SR cùng nhánh #17; phần còn lại chưa làm |
 | 20 | V-STRIP X: CPU ~40 %, chưa có gate riêng, alias chưa chặn, hài MU524 chưa chấm | Đ2 Đ3 | Trước đây không nằm trong plan nào. Xếp sau #9 |
-| 21 | Nguồn chưa vắt: `search_plan.tsv` của MP573 và `rude_tube` còn 18/18 TODO; `targets.tsv` chưa có dòng THD; MP573 chưa có neo số đo máy thật | Đ2 | Chưa làm; giao subagent sau #6. Sẵn có: số đo `.utd` ECC81/82/83, PF86 ở `audio-projects/tube-models` (GitHub) |
+| 21 | Nguồn: đã chạy đủ 18/18 dòng cho cả MP573 và `rude_tube` | Đ2 | Kết quả + trích dẫn: gears nhánh `feat/rude-tube-tube-cards`, `*/sources/search_results_2026-12-23.tsv` (dòng `extra` gồm cả TS500). Dùng vào #8: dòng lưới 6922EH đo thật, gm g3 của 6AS6. Còn: đổi `search_plan.tsv` khỏi TODO bằng `sources log`; đưa Zout 66 Ω, EIN −126,5 dBu, max in +20/+17/+3 dBu vào `targets.tsv` MP573. KHÔNG TÌM THẤY: THD theo mức của MP573, THD bằng số của Rude Tube, mã biến áp T2 của TS500 |
 | 22 | 219 bài SoundSkulptor chưa trích, chưa gắn vào node mạch | Đ2 | Chưa làm; giao subagent |
 | 23 | CPU: `rude_tube` 73 %, V-STRIP X 40 %; đo trên máy của Thang | Đ3 | Đo lại sau #8; máy Thang chưa nối |
 | 24 | Tiêu chí "hết cỡ" chỉ còn trong archive; chưa gear nào được chấm theo nó | Đ2 | Đưa lại vào `kit/AGENTS.md`, chấm TS500 đầu tiên |
