@@ -402,3 +402,5 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 #167 (23/12) Tìm số liệu bằng đúng tên máy đang làm ("MP573 THD") rồi kết luận "chưa thấy". Mạch đó là mạch 1073/BA283, có hàng chục máy cùng họ. Chặn: tìm theo HỌ: mạch gốc, mã linh kiện, mã biến áp và hàng thay thế, máy anh em, đại lượng cần đo, từ khóa của người đo (QuantAsylum, REW, Audio Precision); ghi truy vấn vào sổ tìm.
 
 #168 (23/12) Tự đặt "điều kiện dừng" cho gear khi Thang không yêu cầu dừng. Chặn: không đề nghị đóng hoặc dừng; còn đường làm tốt hơn thì ghi thành việc kế.
+
+#169 (23/12) Lại viện cớ "phải có máy thật" (đã bị bác 08/12, 12/12, 14/12, 17/12; xem #145), và để mất thang nguồn Thang chốt 17/12: thang chỉ nằm trong `STATE.md`, bị cất vào archive khi dọn 21/12 (`ce8c238`), còn `kit/AGENTS.md` giữ một thang khác bắt đầu từ datasheet. Kèm: nói "kit chỉ in lệnh tìm theo tên máy" sau khi đếm trên `search_plan.tsv` cũ; chạy lại thì kit có dòng theo linh kiện. Sửa: thang của Thang nằm ngay trong `kit/AGENTS.md`; luật đã chốt không được chỉ để trong file trạng thái.

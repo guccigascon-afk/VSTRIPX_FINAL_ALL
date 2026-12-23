@@ -2,6 +2,11 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.31 (23/12) — BJT đánh thủng ngược B-E (runtime `471d7de0`)
+- Khóa card mới, tùy chọn: `VBBE` (V, mặc định 0 = tắt), `NBBE` (1), `IBBE` (1e-6 A), tên theo VBIC. Dòng base thêm `-IBBE·exp(-(vbe+VBBE)/(NBBE·Vt))`, không thêm ẩn. Không có `VBBE`: header sinh ra và đầu ra giống từng bit bản cũ (TS500, MP573, rude tube; mono, stereo; có và không AVX2).
+- `gmk spice` thêm diode B-E cho transistor có `VBBE` (ngspice bỏ qua khóa này). Diode nằm ngoài RB, RE: chỉ gần đúng khi tiếp giáp B-C cũng dẫn (MP573 burst +24 dBFS: 175 ms, đặt ở tiếp giáp trong 160 ms = bộ giải DK).
+- Test `test_bjt_be_breakdown.py` (nhóm chậm, `selftest --fast` bỏ qua).
+
 ## 0.16.31 (23/12) — kit gọn + bộ giải luôn hội tụ
 - Bộ giải: plugin sinh ra không còn chặn số vòng Newton rồi lặp lại điện áp mẫu trước (`test_rt_mode_converges.py`). Nhân đèn stereo viết bằng google/highway; tải header bằng `gmk.py highway fetch`, thiếu thì dùng bộ giải scalar. COMP base xóa trạng thái khi khởi động lại.
 - Xóa lệnh `abx`, `capability-audit`, `replay`, `import-cir`, `wire-diff` (so netlist dùng netgen, đọc dòng `Result:`), `make_full.py` (dùng `git archive -o kit_full.zip HEAD gearmodkit`), fixture `ts500_r3` (trùng `ts500_l36`).
