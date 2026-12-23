@@ -25,13 +25,34 @@
 - Trả lời tiếng Việt, ngắn gọn, kết luận trước, không hỏi việc kỹ thuật nhỏ.
 
 ## 4. Việc mở (làm từ trên xuống)
-**ĐƯỜNG DUY NHẤT (Thang 23/12: "tiếng + cpu", "cứ viết đủ mọi loại tools từ đầu đến đít à"):**
-1. Kit ĐÓNG BĂNG TÍNH NĂNG: không viết tool, gate, cảnh báo mới. Chỉ sửa lỗi chặn gear đang làm.
-2. **Tiếng** `rude_tube` (#8): card đèn theo số đo thật → điện áp DC → gain, méo so với ngspice và datasheet. Null với ngspice KHÔNG chứng minh giống máy thật: hai bên dùng chung card nên sai cùng nhau (lưới V3 lệch +2 V từng lọt qua).
-3. **CPU** `rude_tube` (#23): chỉ khi tiếng đã khóa; mỗi lần giảm phải qua `audit-4b` so với bản đã khóa.
-4. **Giảm cân** (#30): lệnh nào làm trọn `rude_tube` không cần, và MP573/TS500 cũng không dùng, thì xóa; chỗ có tool ngoài tốt hơn (`netgen`) thì thay.
-**23/12 06:35, Thang: "be ambitious", dùng subagent. Chạy SONG SONG:** (A) CPU `rude_tube`: thử nghiệm ngoài repo, đếm lệnh máy; (B) giảm cân: nhánh `feat/kit-diet`, xóa thật; (C) chạy thử tool ngoài cho các phần kit chưa ai thử thay; (D) soát bản vẽ MP573/TS500. Tiếng `rude_tube` vẫn khóa trước khi đưa CPU vào.
-Việc khác chỉ nằm chờ trong bảng.
+**KẾ HOẠCH THEO MỐC (Thang 23/12: "phải tính đường lui khi hết token"). Xong mốc trên mới mở mốc dưới. Mốc xong = đã merge, dùng được, kể cả khi không ai làm tiếp.**
+
+| Mốc | Xong khi (đủ cả, có lệnh + rc) | Việc |
+|---|---|---|
+| **M1 `rude_tube` trọn vẹn** | a) DSP từ R7 khớp ngspice, `audit-4b` đạt; b) trầm 20–200 Hz giải thích được, số đoán ghi rõ dải sai; c) Thang nghe WAV; d) CPU giảm mà null so với bản khóa ≤ −100 dB; e) VST3 + pluginval 10; f) `check` rc=0; g) PR gears merge, CI xanh | #8 → #23 |
+| **M2 Kit gọn** | `feat/kit-diet`: xóa lệnh thừa, bước tay thành hướng dẫn S0/S1, 3 gear cho verdict như trước, selftest đầy đủ xanh, merge | #30, #33 |
+| **M3 TS500** | Bản vẽ và trị số đã soát, chỗ fit tay có nguồn hoặc ghi dải sai, rồi như M1 | #32, #9 |
+| **M4 MP573, V-STRIP X** | Đo và giảm CPU, rồi như M1 | #10, #20 |
+| **M5 Kit 1.0** | Máy sạch và LLM khác chạy được một gear | #25, #13, #14 |
+
+**ĐƯỜNG LUI (hết hạn mức có thể đến bất cứ lúc nào, không báo trước):**
+1. Tối đa **2 subagent nặng**, một gear mở. Không mở mũi mới khi mũi cũ chưa merge hoặc chưa cất.
+2. Chia việc thành bước nhỏ; mỗi bước xong là commit + push. Kết quả nằm trong scratchpad = CHƯA có: chép vào gears `docs/evidence_*` rồi mới tính.
+3. Nhánh chính luôn dùng được: việc dở chỉ nằm trên nhánh riêng, có dòng trong THẺ NỐI VIỆC.
+4. Nối lại: đọc THẺ NỐI VIỆC, chạy lệnh ghi ở đó. KHÔNG khảo sát lại mục "Đã chốt".
+5. Không hạ chuẩn để kịp hạn mức: chưa đạt thì ghi "chưa đạt, còn X", cất và dừng ở đó.
+
+**THẺ NỐI VIỆC (sửa mỗi khi một bước xong):**
+| Nhánh | Đang ở đâu | Lệnh / bước kế |
+|---|---|---|
+| gears `feat/rude-tube-tube-cards` | DSP từ R7 đã sinh (`48e12f6`), 13 cấu hình, 8x | `dk verify-cpp --oracle-spice` → `audit-4b` → CPU → VST3. Lệnh đủ ở `rude_tube_proj_src/DECISIONS.md` khối R7 |
+| kit `feat/kit-diet` | Đã xóa `abx` (`51559ab`) | CẤT, mở lại ở M2 |
+| CPU `rude_tube` (thử ngoài repo) | Có biến thể v1, chưa có kết luận | CẤT, mở lại khi tiếng khóa |
+| Soát MP573/TS500 | Netlist cả hai khớp bản đọc độc lập | Nốt phần trị số fit tay, rồi cất cho M3 |
+
+**Đã chốt, không tra lại:** không có model làm sẵn của 3 gear; không tool nào đọc ảnh schematic ra netlist dùng được; WebPlotDigitizer cho số hóa, `netgen` cho so netlist; card EF86/E88CC của ta khớp hơn Reefman; biến áp ra `rude_tube` là 1:1; CPU phẳng tuyệt đối là bất khả thi. Kit đóng băng tính năng: chỉ sửa lỗi chặn gear đang làm. Null với ngspice không chứng minh giống máy thật vì hai bên chung card.
+
+**Bảng việc chi tiết** (thứ tự theo mốc ở trên):
 
 | # | Việc | Đích | Trạng thái, bước kế |
 |---|---|---|---|
