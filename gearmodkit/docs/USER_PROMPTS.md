@@ -98,3 +98,5 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 23/12: "vì viết tool làm gì trong khi có sẵn? cộng với việc kit là tối thượng, tìm hết internet là tìm hết các tools có sẵn nữa; đọc lại prompt chat này, có vẻ ăn bớt, cố tình hiểu sai" -> bỏ lệnh fit pentode tự viết; sổ #30 rà mọi chức năng của kit.
 - 23/12: "thì giảm cân kit nghĩa là thế mà, trời ơi... exhaust the internet for tools, that agents can use from S0-S5" -> sổ #30, việc số một của Đ1.
 - 23/12: "không nhưng cứ mất thời gian làm việc lung tung" -> khóa thứ tự trong sổ. "i dont know anymore, i need to go to work, can you do something?" -> agent tự quyết và làm tiếp, chỉ báo khi có kết quả.
+- 23/12: "mong muốn của tôi cực đơn giản ... Ưu tiên cái gì trước, tập trung vào cái gì trước, tiếng + cpu nhưng làm sao để tới được? Cứ viết đủ mọi loại tools từ đầu đến đít à? Viết sai thì sao?" -> sổ §4 "ĐƯỜNG DUY NHẤT": đóng băng tính năng kit, `rude_tube` tiếng rồi CPU.
+- 23/12: "Làm chay từ A đến Z à? Utracer, circuit codex, libs, bộ models của mình làm, nhỡ còn tools tương tự thì sao, nhỡ mọi thứ đã sẵn có rồi chẳng qua mình không biết?" -> sổ #31.
