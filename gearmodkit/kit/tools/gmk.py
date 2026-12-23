@@ -26,6 +26,8 @@
                                      --abs-gain: B/A gain is part of the verdict (same stimulus, same units: 4b vs 4a).
                                      --no-fr: no FR rows (sine stimulus: B/A at harmonic bins is not a response).
                                      Polarity is reported, never removed.
+  gmk.py highway fetch|status        once per machine, needs a network: the pinned google/highway headers of the stereo tube kernel (tube gears run
+                                     4-6x lighter). Without them the kit works offline on the scalar solver, same solution.
   gmk.py spice deck|op|thd|ac <net> [--set ..] [--models lib] [--map sync_map.tsv] [--load A,B=24k] [--in A,B] [--out C,D]
             [--f 1000] [--levels -10,0,10,20] [--csv f.csv] [--print N1,N2]
                                      ngspice deck generated from the netlist (no hand deck). Fixtures = sync_map rows
@@ -35,18 +37,14 @@
                                      --f F0:F1:PER_DECADE (default 10:40000:48). No hand-swapped analysis line.
   gmk.py dk fr|ir|op|thd|fit|match|emit <net|lib> ...
                                      nodal DK from netlist: linear H(z)/IR, nonlinear op/thd/fit/match, C++ emit.
-  gmk.py abx make A.wav B.wav DIR [--n 16] | abx score DIR ABBA...
-                                     blind level-matched ABX files + one-sided binomial p (12/16 -> p 0.038).
   gmk.py sources init|add|check [--root DIR]
                                      WP1 source ledger (`sources/manifest.tsv`): init, add file (auto-sha) or url, verify.
   tools/extra/ (lệnh hiếm, chạy bằng script riêng: python3 kit/tools/extra/<file> <cmd> ...):
     s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--allow SPEC,...]   S1: netlist vs BOM
-    s1_check.py wire-diff <net> <groups.txt> [--board B] [--pins PINS.csv] [--modes MODES.tsv]   S1: netlist vs nhóm dây
     s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib] [--map m] [--gnd GND,0V] [--tol 0.1]   S1: DC vs test point
     audit_mutate.py audit-mutate <net> [--board B]   Lớp 2: 20 ca đột biến
-    import_cir.py import-cir <cir> <net> [--map m.tsv]
   gmk.py init <DIR> [--no-study] | stage [check S0|S1|S2 | next] | study [check|digest] | anchor <net> --targets ... | audit-diff <net> ...
-  gmk.py os-pick <net> ... | audit-4b <net> ... | curve-check <lib> ... | capability-audit [--root DIR] | doctor | dsp-stamp [--root DIR]
+  gmk.py os-pick <net> ... | audit-4b <net> ... | curve-check <lib> ... | doctor | dsp-stamp [--root DIR]
   gmk.py dk verify-cpp|bridge|gr ... | spice gr ... | sources plan|log|grep|fetch|attach|audit
   gmk.py version | selftest [--fast]
 
@@ -60,16 +58,16 @@ close a path explicitly with --close REF:pinA-pinB[=ohms]. --in on an op-amp out
 import os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                      # -I không tự thêm thư mục script
-from gmk.core import EXIT_TOOL_ERROR, EXTRA, set_cli_timeout
+from gmk.core import EXIT_TOOL_ERROR, EXTRA, REMOVED, set_cli_timeout
 from gmk.ac import cmd_ac
-from gmk.admin import cmd_capability_audit, cmd_doctor, cmd_dsp_stamp, cmd_version
+from gmk.highway import cmd_highway
+from gmk.admin import cmd_doctor, cmd_dsp_stamp, cmd_version
 from gmk.anchor import cmd_anchor
 from gmk.ospick import cmd_os_pick
 from gmk.audit import cmd_audit_4b, cmd_audit_diff, cmd_curve_check
 from gmk.dk import cmd_dk
-from gmk.ear import cmd_abx, cmd_ear
+from gmk.ear import cmd_ear
 from gmk.gate import cmd_check, cmd_init, cmd_lock, cmd_manifest
-from gmk.replay import cmd_replay
 from gmk.freeze import cmd_freeze
 from gmk.selftest import cmd_selftest
 from gmk.sources import cmd_sources
@@ -103,9 +101,11 @@ if __name__ == '__main__':
             sys.exit(EXIT_TOOL_ERROR)
         set_cli_timeout(argv[ti + 1])
         del argv[ti:ti + 2]
-    cmds = {'freeze': cmd_freeze, 'replay': cmd_replay, 'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'os-pick': cmd_os_pick, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'abx': cmd_abx, 'manifest': cmd_manifest, 'version': cmd_version, 'capability-audit': cmd_capability_audit, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'selftest': cmd_selftest}
+    cmds = {'highway': cmd_highway, 'freeze': cmd_freeze, 'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'os-pick': cmd_os_pick, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'manifest': cmd_manifest, 'version': cmd_version, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'selftest': cmd_selftest}
     if argv and (argv[0] in ('--help', '-h') or (argv[0] in cmds and (len(argv) > 1 and argv[1] in ('--help', '-h') or argv[0] != 'dk' and ('--help' in argv or '-h' in argv)))):
         print(help_text(argv[0], cmds), end=''); sys.exit(0)             # help: usage on stdout, rc 0, the command is NOT run (doctor, selftest)
+    if argv and argv[0] in REMOVED:
+        print(f'FAIL `{argv[0]}` was removed from the kit: {REMOVED[argv[0]]}', file=sys.stderr); sys.exit(2)
     if argv and argv[0] in EXTRA:
         print(f'moved: python3 kit/tools/extra/{EXTRA[argv[0]]} {argv[0]}'); sys.exit(2)
     if not argv or argv[0] not in cmds:

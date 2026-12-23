@@ -271,7 +271,7 @@ def _extract_subcmd(cmd):
         gi = next((i for i, t in enumerate(tokens) if t.endswith('gmk.py')), None)
         if gi is not None and gi + 1 < len(tokens):
             sub = tokens[gi + 1]
-            if sub in ('dk', 'spice', 'sources', 'stage', 'study', 'abx') and gi + 2 < len(tokens) and not tokens[gi + 2].startswith('-'):
+            if sub in ('dk', 'spice', 'sources', 'stage', 'study') and gi + 2 < len(tokens) and not tokens[gi + 2].startswith('-'):
                 return f'{sub} {tokens[gi + 2]}'
             return sub
     for tool in ('s1_check.py', 'fit_curve.py', 'audit_mutate.py', 'check_sync.py', 'cmake', 'pluginval', 'ctest'):

@@ -15,7 +15,9 @@ public:
     bool dcok = false;
     bool dcStale = false;                                                  // pots moved since the last dc()
     bool hasAvx2 = false;                                                  // cached in prepare()
-    bool rtMode = false;                                                   // RT audio thread mode: hard-caps worst-case Newton/homotopy iterations
+    // Audio thread mode. It used to cap the solver at 16 + 12 iterations and then keep the old voltages: audible on hard driven tube stages, and not the mode
+    // `dk verify-cpp` checked. The iteration limits are now the same in every mode (still hard limits), so this only marks the model.
+    bool rtMode = false;
     double dcOutOffset() const noexcept { return dcOutOff; }
     void setRtMode(bool on) noexcept {
         rtMode = on;
@@ -116,6 +118,7 @@ public:
                 default: break;
             }
         }
+        tkp.setup(dev, curv, nv);
         Jlu.assign(nv * nv, 0); invd.assign(nv, 0); jpiv.assign(nv, 0); luValid = false;
         G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0);
         Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); dd.assign(M, 0);
@@ -170,7 +173,7 @@ public:
     void resetStatesToDC() noexcept {
         if (hasChain) { for (auto& st : subStages) st.resetStatesToDC(); return; }
         s = sdc;
-        v = vdc;
+        v = vdc; ++tkGen;
         vprev = vdc; vpp = vdc; pinOk = false; errEx = errTan = 0.0;
         for (size_t i = 0; i < dev.size(); ++i)
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
@@ -415,6 +418,7 @@ public:
     }
 
     double processFullNewton(double u) noexcept {
+        { double yl, yr; if (tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
         gemv(PU.data(), nv, ns, s.data(), gtmp.data(), hasAvx2);
         for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + gtmp[q];
         solveNonlinearStep();
@@ -433,6 +437,36 @@ public:
         }
         ++fails;
         return 0.0;
+    }
+
+    long tubeKernelIters() const noexcept { long n = tkp.iters; for (const auto& st : subStages) n += st.tubeKernelIters(); return n; }      // 0 = the kernel never ran (CPU, circuit, no Highway headers)
+
+    // Both channels of a two-tube stage in one Newton (01b_tubes.h). R = *this: mono, the channel twice. False: this pair, input or CPU is not for the kernel, or
+    // 24 iterations were not enough; nothing is written then and the scalar solver takes the sample from the same last solution.
+    bool tubeStep(Model& R, double uL, double uR, double& yL, double& yR) noexcept {
+#ifdef GMK_TK_ON
+        const bool two = &R != this;
+        if (tkMat != tkp.matL || R.tkMat != tkp.matR || tkp.peer != &R) {       // matrices moved (pots, prepare) or a new pair: same circuit on both sides?
+            if (!tkp.lin || c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || R.nv != nv) return false;
+            tkp.matL = tkMat; tkp.matR = R.tkMat;
+        }
+        if (tkGen != tkp.genL || R.tkGen != tkp.genR || tkp.peer != &R) {       // another path moved the voltages (reset, scalar solver): restart the predictor from them
+            tkp.seed(v.data(), R.v.data()); tkp.genL = tkGen; tkp.genR = R.tkGen; tkp.peer = &R;
+        }
+        TubeIO x{s.data(), R.s.data(), uL, uR, s2.data(), R.s2.data(), 0.0, 0.0, false, false};
+        const long it0 = tkp.iters;
+        if (!(std::fabs(uL) < 1e9 && std::fabs(uR) < 1e9) || !tubeRun(tkp, x, hasAvx2)) {      // NaN, Inf, absurd input: the scalar path and its state guard
+            for (Model* m : {this, &R}) { m->vprev = m->v; m->vpp = m->v; m->luValid = false; m->pinOk = false; ++m->tkGen; }
+            return false;
+        }
+        tkp.lastV(v.data(), two ? R.v.data() : v.data());
+        const long it = tkp.iters - it0;
+        auto commit = [it](Model& m, bool ok, double& y) noexcept { ++m.samples; m.iters += it; m.maxit = std::max(m.maxit, it); if (ok) std::swap(m.s, m.s2); else { ++m.fails; y = 0.0; } };
+        yL = x.yL; yR = x.yR; commit(*this, x.okL, yL); if (two) commit(R, x.okR, yR);
+        return true;
+#else
+        (void)R; (void)uL; (void)uR; (void)yL; (void)yR; return false;
+#endif
     }
 
     // 0.16.23: paired stereo SIMD (AVX2+FMA when the CPU has it, else SSE2 __m128d on x86_64, NEON float64x2_t on ARM64) — reads shared circuit matrices ONCE for both L & R.
@@ -477,6 +511,7 @@ public:
             yL = xL; yR = xR;
             return;
         }
+        if (tkp.on && !linReady && !R.linReady && tubeStep(R, uL, uR, yL, yR)) return;
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
         if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
             yL = process(uL); yR = R.process(uR); return;
@@ -598,11 +633,9 @@ private:
         pinOk = true;
         limit(vn.data(), v.data()); std::swap(v, vn);
         curOk = false;
-        const int nPlain = rtMode ? 16 : 100;
-        const int nDamp  = rtMode ? 12 : 200;
-        if (!newton(pin.data(), nPlain, GMK_DK_NEWTON_TOL, false, kStepTol)) {
+        if (!newton(pin.data(), 100, GMK_DK_NEWTON_TOL, false, kStepTol)) {
             v = vprev; luValid = false; --fails; --samples;
-            if (!newton(pin.data(), nDamp, GMK_DK_NEWTON_TOL, true) && !sourceStep()) {
+            if (!newton(pin.data(), 200, GMK_DK_NEWTON_TOL, true) && !sourceStep()) {
                 v = vprev; curOk = false;
             }
         }
@@ -713,3 +746,9 @@ private:
     inline void syncKmT() noexcept {}
     inline void syncWiT() noexcept {}
 #endif
+    TubePair tkp; unsigned tkGen = 1, tkMat = 1;                   // stereo tube kernel; generations of the voltages and of the matrices
+    void tubeMats() noexcept {
+        if (!tkp.on) return;
+        tkp.setMats(ns, Km.data(), Pu.data(), Pdc.data(), PU.data(), Du, Ddc, DU.data(), DN.data(), Su.data(), Sdc.data(), SU.data(), SN.data());
+        ++tkMat;
+    }

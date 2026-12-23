@@ -290,7 +290,7 @@ def params_json(text):
 
 def cmd_audit_4b(a):
     """gmk.py audit-4b <net> --models lib --map m --in A[,B] --out C[,D] (--product <4b.wav[,...]> | --dsp <dir> [--params JSON] [--fs 48000] [--sec 1] [--vfs-in 1 --vfs-out 1])
-                [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--abx-approved] [--sum] [--band 20000] [--json]
+                [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--sum] [--band 20000] [--json]
     --rs/--load: the SAME source impedance / load as `dk emit` of the product (header line `// gmk dk circuit`); --dsp FAILs on a mismatch.
     A netlist with a transformer core: add a 20-50 Hz run at nominal level (core H2 lives there; 1 kHz levels cannot see it).
     --band HZ (default 20000, 0 = off): the null is judged on both signals through the same phase-linear low-pass (a sharper 4b anti-alias filter than the
@@ -303,10 +303,9 @@ def cmd_audit_4b(a):
     orig_a = list(a)
     from scipy.io import wavfile
     from scipy.signal import resample_poly
-    abx_ok = '--abx-approved' in a
     use_sum = '--sum' in a
     want_json = '--json' in a
-    a = [x for x in a if x not in ('--abx-approved', '--sum', '--json')]
+    a = [x for x in a if x not in ('--sum', '--json')]
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '',
            '--in': None, '--out': None, '--product': None, '--f': '1000', '--level': '0', '--levels': None, '--null': '-60',
            '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': None, '--vfs-out': None, '--band': '20000'}
@@ -321,8 +320,8 @@ def cmd_audit_4b(a):
     for k_ in ('--vfs-in', '--vfs-out'): num(opt[k_], k_, '1', positive=True)       # also the value read from CompModel.h
     opt['--params'] = params_json(opt['--params'])
     null_thr = float(opt['--null'])
-    if null_thr > -60.0 and not abx_ok:
-        sys.exit(f'FAIL audit-4b: --null {null_thr:g} > -60 dB forbidden without --abx-approved')
+    if null_thr > -60.0:
+        sys.exit(f'FAIL audit-4b: --null {null_thr:g} > -60 dB forbidden (a looser null hides audible errors)')
     if opt['--linearize']:   # 0.16.24: it went to the Oracle, so product and reference were simplified alike and the null hid the error (JFET DI, P1=1, +6 dBu: -76 dB shown, -24 dB real)
         sys.exit('FAIL audit-4b: --linearize would simplify the Oracle too; leave it out (the product header already carries it, the Oracle must be the full circuit)')
     net = a[0]

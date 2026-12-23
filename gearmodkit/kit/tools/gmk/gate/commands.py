@@ -346,7 +346,7 @@ def _cmd_check(a):
             if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
                 line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
         ghi = [(os.path.basename(t_), l_.strip()) for t_ in sorted(seen) if re.match(r'(?:audit4b|ear)', os.path.basename(t_), re.I) and os.path.isfile(os.path.join(root, t_))
-               for l_ in read_text(os.path.join(root, t_)).splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \(ABX', l_)]
+               for l_ in read_text(os.path.join(root, t_)).splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \((?:ABX|xem os-pick)', l_)]
         if ghi: out.append(f'{"ngưỡng tai":11s} {len(ghi)} dòng nằm GIỮA "bỏ qua" và "sửa" (không chặn, không phải "không nghe ra"): ' + ' | '.join(f'{a_}: {re.sub(chr(32) + "+", " ", b_)[:60]}' for a_, b_ in ghi[:4]))   # 0.16.24: passed without a word
         for em in _regen_generated(root, cfg, netp): line('release', f'FAIL {em}', False)
         for em in _release_stages(root, dec): line('release', f'FAIL {em}', False)
@@ -365,7 +365,7 @@ def _cmd_check(a):
     else: out.append(f'{"search_log":11s} empty or absent (required by --release; `sources init` creates it; `sources plan` lists what to open)')
     n_, b_ = _cap_audit(root)   # K-A.3: a claim 'NOT RUN / không thể / không có log' must cite evidence/probe_<date>.txt (`gmk.py doctor`)
     if rel_gate: line('capability', f'{n_} claim line(s): ' + ('PASS' if not b_ else 'FAIL ' + ' | '.join(b_)[:300]), not b_)
-    elif b_: out.append(f'{"capability":11s} WARN {len(b_)} claim(s) without probe (blocks --release): run `gmk.py capability-audit --root {root}`')
+    elif b_: out.append(f'{"capability":11s} WARN {len(b_)} claim(s) without probe (blocks --release): ' + ' | '.join(b_)[:300])
     if head: out.insert(0, f'{"block":11s} {head}')
     if rel_gate and not bad:   # 0.16.32 N5: check reads TEXT (a hand-typed file, or a netlist edit with the sha re-written, passes); `freeze` re-runs the `# cmd` = the arbiter
         nocmd = []

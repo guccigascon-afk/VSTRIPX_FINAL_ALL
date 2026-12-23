@@ -46,7 +46,7 @@ Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, M
 | `ROLE: HW · Mở đầu · đích X, donor Y` | Golden netlist, gap map, sound brief, đích đo | Duyệt một lần |
 | `ROLE: HW · <block>` | Tính tay → `ac --sens` → `ac` trước/sau → `ear` → `lock` | Duyệt chỉ khi đổi cấu trúc |
 | `ROLE: DSP · 4a` | Dịch netlist (`net::`), FR DSP vs `ac`, render | Nghe |
-| `ROLE: DSP · 4b` | Rút gọn CPU: trùng bit → dưới ngưỡng → ABX → xin duyệt | Duyệt bậc "nghe ra" |
+| `ROLE: DSP · 4b` | Rút gọn CPU: trùng bit → dưới ngưỡng → `os-pick` → xin duyệt | Duyệt bậc "nghe ra" |
 
 ## Lệnh
 
@@ -78,7 +78,6 @@ gmk.py dk bridge <net> --models lib --map m --in A --out B --outdir dsp --name n
                                             # grDb = gain tín hiệu nhỏ @1 kHz − RMS ra/vào
 gmk.py dk emit <net> --models matched.lib --map sync_map.tsv --config NAME=SET[;..] --name ns --outdir DIR --in A,B --out C,D [--load ..] [--rs ..]
                                             # sinh DIR/<ns>_dk.h + DIR/gmk_dk_runtime.h; header ghi sha netlist + models + map (check bắt STALE)
-gmk.py abx make A.wav B.wav abx/ ; gmk.py abx score abx/ ABBA...
 gen_consts.py <net> <out.h> --board MAIN --name R2
 gmk.py sources init|add|check [--root P]   # WP1 sổ nguồn (sources/manifest.tsv): hash file, url=UNVERIFIED
 fit_curve.py diode|zener|bjt|jfet|triode <data.csv> --name P --src ID [--pol N|P] [--verify-spice]   # fit .MODEL + nhãn nguồn
@@ -89,10 +88,8 @@ gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [
 gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--oracle-spice] [--oracle-wav cap.wav] [--outdir DIR]
                                             # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)
-extra/import_cir.py import-cir <in.cir> <out.net> [--map m.tsv]     # chuyển SPICE .cir sang .net
 gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON] | --product <w1.wav,..>) --levels <d1,..> [--null -60]   # 4b vs 4a Oracle (8x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
 extra/s1_check.py bom-diff <net> <BOM.csv> --board B [--allow [B.]REF:NET=BOM,..] [--ignore REF,..]    # S1 netlist vs BOM
-extra/s1_check.py wire-diff <net> <groups.txt> --board B [--pins PINS.csv] [--modes MODES.tsv]          # S1 netlist vs nhóm dây schematic
 extra/s1_check.py op-compare <net> <tp.tsv> --mode dk|spice --models lib --map m [--tol 0.1]            # S1 điểm DC vs test point
 gmk.py dk gr | spice gr <net> --models lib --map m --in A --out B [--lo -30 --hi 0 --atk .. --rel ..]   # compressor: gr_ss, tau63
 gmk.py selftest

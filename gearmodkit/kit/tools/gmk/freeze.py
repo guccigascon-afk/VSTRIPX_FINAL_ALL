@@ -2,7 +2,7 @@
 `check --release` reads TEXT that an agent can write or re-stamp. `freeze` re-runs the evidence itself and judges the FRESH output:
   1. `check --release` must PASS (rc 0).
   2. every cited verify_cpp*/audit4b*/cpu* evidence file must carry a `# cmd` line (no `# cmd` = cannot be re-run = FAIL).
-  3. verify_cpp / audit4b: the `# cmd` is re-run in the Project root (only gmk.py audit-4b | dk verify-cpp, same rule as `gmk replay`);
+  3. verify_cpp / audit4b: the `# cmd` is re-run in the Project root (only gmk.py audit-4b | dk verify-cpp; anything else is refused, never run);
      the FRESH output must pass the same release validators, carry the same netlist + dsp stamp, and its null/gain/harmonic rows must
      match the stored ones (tol 0.5 dB; CPU/Newton timing lines are not compared).
   4. cpu: a `g++ ... <file>.cpp -o <bin> && ./<bin>` command is rebuilt in a temp dir from files INSIDE the Project and re-measured;
@@ -13,13 +13,39 @@ Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--timeout S
 import os, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
-from gmk.replay import compare, ALLOWED
 
 TOL = 0.5
 SKIP_LINE = re.compile(r'CPU\s|newton=|ns/spl|ns/stereo|\bs/s\b|alias@|gear_dk\.h:|/tmp/|gmk_vcpp|gmk_4b_', re.I)
 NUM = re.compile(r'[-+]?\d+(?:\.\d+)?')
+HEXISH = re.compile(r'\b[0-9a-f]{8,}\b')
 NULL_FLOOR_DB = -120.0      # 0.16.31 G7: a null at/below this is the arithmetic floor (FMA/compiler noise): -190 and -209 dB are the same verdict
 NULL_VAL = re.compile(r'(\bnull\s+)([-+]?\d+(?:\.\d+)?)(\s*dB)')
+
+
+def _skel(l):
+    return NUM.sub('#', HEXISH.sub('H', l.strip().replace('GHI (ABX nếu cần', 'GHI (xem os-pick')))     # evidence before 23/12 has the old label of the same verdict
+
+
+def compare(old, new, tol=0.2):
+    """Every non-# line of `old` must have a line in `new` with the same text skeleton (verdict words included) whose numbers differ <= tol.
+    Extra lines in `new` (newer tool diagnostics) are fine. Returns (list of drift messages, n_lines_compared)."""
+    olds = [l for l in old.splitlines() if l.strip() and not l.lstrip().startswith('#')]
+    news = [l for l in new.splitlines() if l.strip() and not l.lstrip().startswith('#')]
+    used, drift, n = set(), [], 0
+    for lo in olds:
+        so = _skel(lo); hit = None; best = None
+        for j, ln in enumerate(news):
+            if j in used or _skel(ln) != so: continue
+            no, nn = [float(x) for x in NUM.findall(lo)], [float(x) for x in NUM.findall(ln)]
+            if len(no) != len(nn): continue
+            d = max([abs(a - b) for a, b in zip(no, nn)] or [0.0])
+            if best is None or d < best[0]: best = (d, j)
+            if d <= tol: hit = j; break
+        n += 1
+        if hit is None:
+            drift.append(f'DRIFT {lo.strip()[:110]}  ' + (f'(closest differs by {best[0]:.3g} > tol {tol:g})' if best else '(no line with this text in the re-run)'))
+        else: used.add(hit)
+    return drift, n
 
 
 def _floor_null(l):
@@ -40,7 +66,7 @@ def _run_gmk_cmd(cmdline, root, timeout, accepted=False):
     try: argv = shlex.split(clean)
     except ValueError as e: return None, f'unparsable # cmd ({e})'
     ok = len(argv) >= 4 and argv[0] == 'python3' and argv[1] == '-I' and os.path.basename(argv[2]) == 'gmk.py' \
-        and any(tuple(argv[3:3 + len(k)]) == k for k in ALLOWED if k in (('audit-4b',), ('dk', 'verify-cpp')))
+        and (argv[3] == 'audit-4b' or argv[3:5] == ['dk', 'verify-cpp'])
     if not ok: return None, f'refused to re-run (only gmk.py audit-4b | dk verify-cpp): {cmdline[:110]}'
     if argv[3] == 'audit-4b':
         perrs = check_audit4b_product_paths(clean, root)

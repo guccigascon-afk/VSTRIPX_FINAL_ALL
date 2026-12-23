@@ -88,7 +88,14 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
         return subprocess.CompletedProcess(cmd, EXIT_TOOL_ERROR, stdout='', stderr=msg)
 
 KIT = os.path.dirname(HERE)
-EXTRA = {'bom-diff': 's1_check.py', 'wire-diff': 's1_check.py', 'op-compare': 's1_check.py', 'audit-mutate': 'audit_mutate.py', 'import-cir': 'import_cir.py'}   # lệnh hiếm: tools/extra/
+EXTRA = {'bom-diff': 's1_check.py', 'op-compare': 's1_check.py', 'audit-mutate': 'audit_mutate.py'}   # lệnh hiếm: tools/extra/
+REMOVED = {   # deleted commands -> what to use
+    'abx': '`gmk.py os-pick` decides between "ignore" and "fix"',
+    'capability-audit': '`gmk.py check` runs the same rule (line `capability`)',
+    'replay': '`gmk.py freeze --root <Project>` re-runs the evidence',
+    'import-cir': 'write the `.net` netlist from the schematic (S1), one part per line',
+    'wire-diff': 'compare two independent readings with netgen-lvs (kit/TOOLS.md) and drop `wire_args:` from the Gate',
+}
 def _tool(cmd):
     """script that runs `cmd`: tools/extra/<file> for moved commands, else gmk.py"""
     return os.path.join(HERE, 'extra', EXTRA[cmd]) if cmd in EXTRA else GMK
@@ -397,7 +404,7 @@ def rel_or_abs(path, start):
     except ValueError: return os.path.abspath(path)
 
 
-def build_cpp(src, out, include=(), warn=False, opt='-O2'):
+def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
     """0.16.18: compile one C++17 file with the compiler this computer has. Linux/macOS: g++, then clang++. Windows: Visual Studio first (found without a
     Developer prompt, same code as dsp/tools/compiler.py), then clang++/g++. -> (rc or None when no compiler, log, label)."""
     cc, env = shutil.which('g++') or shutil.which('clang++'), None
@@ -411,10 +418,10 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2'):
     if not cc: return None, 'no C++ compiler (Windows: Visual Studio with the C++ workload; Linux: g++)', '-'
     if os.path.splitext(os.path.basename(cc))[0].lower() == 'cl':
         fl = ['/nologo', '/O2', '/std:c++17', '/EHsc', '/utf-8', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS'] + (['/W3', '/WX'] if warn else [])
-        cmd = [cc, *fl, *['/I' + str(p) for p in include], src, '/Fo:' + out + '.obj', '/Fe:' + out]
+        cmd = [cc, *fl, *['/D' + x for x in defs], *['/I' + str(p) for p in include], src, '/Fo:' + out + '.obj', '/Fe:' + out]
     else:
         fl = ['-std=c++17', opt] + (['-Wall', '-Wextra', '-Werror'] if warn else [])
-        cmd = [cc, *fl, *[f'-I{p}' for p in include], src, '-o', out]
+        cmd = [cc, *fl, *['-D' + x for x in defs], *[f'-I{p}' for p in include], src, '-o', out]
     r = run_cmd(cmd, default_timeout=180.0, **({'env': env} if env else {}))
     return r.returncode, (r.stdout or '') + (r.stderr or ''), f'{os.path.basename(cc)} {" ".join(fl)}'
 
@@ -455,14 +462,12 @@ def parse_dk_circuit_line(path):
     return None
 
 
-def _cap_audit(root, files=None):
-    """-> (n_claim_lines, [problems]) K-A.3; used by `capability-audit` and `check`."""
+def _cap_audit(root):
+    """-> (n_claim_lines, [problems]) K-A.3; used by `check`."""
     import re
-    explicit = files is not None
-    files = files or [os.path.join(root, f) for f in ('STATE.md', os.path.join('docs', 'HANDOFF.md'), 'DECISIONS.md') if os.path.isfile(os.path.join(root, f))]
-    if not explicit:     # 0.16.2: also the Gate's own ledger (DECISIONS_X.md, docs/DECISIONS_*.md), not only a file named DECISIONS.md
-        led = find_ledger(root, None)[0]
-        if led and os.path.isfile(led) and led not in files: files = list(files) + [led]
+    files = [os.path.join(root, f) for f in ('STATE.md', os.path.join('docs', 'HANDOFF.md'), 'DECISIONS.md') if os.path.isfile(os.path.join(root, f))]
+    led = find_ledger(root, None)[0]     # 0.16.2: also the Gate's own ledger (DECISIONS_X.md, docs/DECISIONS_*.md), not only a file named DECISIONS.md
+    if led and os.path.isfile(led) and led not in files: files.append(led)
     claim = re.compile(r'NOT RUN|không thể|chưa chạy được|thiếu extension|không có log|no log', re.I)
     probe = re.compile(r'evidence/probe_\d{4}-\d{2}-\d{2}\.txt')
     logs = []

@@ -1,10 +1,10 @@
-"""gmk.ear — ear, abx, so FR/THD/WAV theo ngưỡng tai. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+"""gmk.ear — ear, so FR/THD/WAV theo ngưỡng tai. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, sys
-from gmk.core import json_schema_v1, usage_exit, VERSION, sha
+from gmk.core import json_schema_v1, usage_exit, VERSION
 from gmk.inputs import fail, num, take_opts
 
 # ---------------------------------------------------------------- ear
-EAR = [  # row, ignore below, fix above (AGENTS.md table; reference values, ABX decides the middle)
+EAR = [  # row, ignore below, fix above (AGENTS.md table; reference values, os-pick decides the middle)
     ('Gain/FR rộng băng (1 oct)', 0.1, 0.5),
     ('Đỉnh hẹp', 0.3, 1.0),
     ('Dip hẹp', 0.6, 2.0),
@@ -14,7 +14,7 @@ SPUR_FLOOR = -80.0   # 0.15.3 THEORY: inharmonic, so no n^2/4 masking credit; B 
 def verdict(x, lo, hi):
     if x < lo: return 'BỎ QUA'
     if hi is not None and x > hi: return 'SỬA'
-    return 'GHI (ABX nếu cần)'
+    return 'GHI (xem os-pick)'
 
 def read_fr(p):
     f, d, ph = [], [], []
@@ -40,7 +40,7 @@ def fr_dev(fa, da, fb, db):
     return g, L, broad, d - broad
 
 def worst(vs):
-    return 'SỬA' if 'SỬA' in vs else ('GHI (ABX nếu cần)' if any(v.startswith('GHI') for v in vs) else 'BỎ QUA')
+    return 'SỬA' if 'SỬA' in vs else ('GHI (xem os-pick)' if any(v.startswith('GHI') for v in vs) else 'BỎ QUA')
 
 def compare_fr(fa, da, pa, fb, db, pb, out):
     import numpy as np
@@ -189,7 +189,7 @@ def compare_sweep(A, B, out):
             x, y = a.get(f'h{k}'), b.get(f'h{k}')
             if x is None or y is None: continue
             floor = -60 - 20 * math.log10(k * k / 4)
-            v = 'BỎ QUA' if max(x, y) < floor or abs(x - y) < 1 else 'SỬA' if abs(x - y) > 6 else 'GHI (ABX nếu cần)'
+            v = 'BỎ QUA' if max(x, y) < floor or abs(x - y) < 1 else 'SỬA' if abs(x - y) > 6 else 'GHI (xem os-pick)'
             out['rows'].append(f'{lev:+6.1f} dBu H{k}  {x:7.1f} / {y:7.1f} dBc  (bỏ qua < {floor:5.1f})  {v}')
         ev = lambda d: (sum(10 ** (d[f'h{k}'] / 10) for k in (2, 4, 6) if f'h{k}' in d), sum(10 ** (d[f'h{k}'] / 10) for k in (3, 5, 7) if f'h{k}' in d))
         audible = any(d.get(f'h{k}', -999) > -60 - 20 * math.log10(k * k / 4) for d in (a, b) for k in range(2, 8))
@@ -203,7 +203,7 @@ def compare_sweep(A, B, out):
         if 'thd_pct' in a:
             dd = 20 * math.log10(max(tb, 1e-9) / a['thd_pct'])
             out['rows'].append(f'{lev:+6.1f} dBu THD {a["thd_pct"]:g}% / {tb:.4f}% ({dd:+.1f} dB, quy tắc bậc hài)  '
-                               + ('SỬA' if abs(dd) > 6 else 'BỎ QUA' if abs(dd) < 1 else 'GHI (ABX nếu cần)'))
+                               + ('SỬA' if abs(dd) > 6 else 'BỎ QUA' if abs(dd) < 1 else 'GHI (xem os-pick)'))
 
 def cmd_ear(a):
     o = {'rows': [], 'sum': '--sum' in a}
@@ -250,10 +250,10 @@ def cmd_ear(a):
                     o['rows'].append(f'H{h:<2d}  > fs/2 ({h * f0 / 1000:.1f} kHz), không đo bậc này; xem dòng Spur'); continue
                 sign = h % 2 == 0 and max(x, y) > floor and math.cos(pa[i] - pb[i]) < 0
                 v = ('BỎ QUA' if max(x, y) < floor or abs(x - y) < 1 else 'SỬA' if abs(x - y) > 6 or sign
-                     else 'GHI (ABX nếu cần)')                                       # below the floor = inaudible, first
+                     else 'GHI (xem os-pick)')                                       # below the floor = inaudible, first
                 o['rows'].append(f'H{h:<2d} {x:7.1f} / {y:7.1f} dBc  (bỏ qua < {floor:5.1f}){"  lệch dấu" if sign else ""}  {v}')
             (sa, fa_), (sb, fb_) = spur(xa, ra, f0, band=band), spur(xb, rb, f0, band=band)
-            v = 'BỎ QUA' if max(sa, sb) < SPUR_FLOOR or sb - sa < 1 else 'SỬA' if sb - sa > 6 else 'GHI (ABX nếu cần)'
+            v = 'BỎ QUA' if max(sa, sb) < SPUR_FLOOR or sb - sa < 1 else 'SỬA' if sb - sa > 6 else 'GHI (xem os-pick)'
             o['rows'].append(f'Spur không hài (alias) {sa:7.1f} @{fa_:.0f} Hz / {sb:7.1f} @{fb_:.0f} Hz dBc  (bỏ qua < {SPUR_FLOOR:g})  {v}')
             ua_res = spur_ultrasonic(xa, ra, f0, band=band)
             ub_res = spur_ultrasonic(xb, rb, f0, band=band)
@@ -275,7 +275,7 @@ def cmd_ear(a):
             else:
                 o['rows'].append(f'Null (B-A re A rms)          {depth:7.1f} dB' + (f'  {"PASS" if depth <= null else "FAIL"} (ngưỡng {null:g})' if null is not None else ''))
             if split is not None:
-                o['rows'].append(f'Tỉ số phức B/A @{split[3]:.0f} Hz {split[0]:+.3f} dB, pha {split[1]:+.2f}°  pha ' + ('BỎ QUA (< 5°)' if ph_ok else ('SỬA (--sum)' if o['sum'] else 'GHI (ABX nếu cần; ≥ 5°)')) + f'; null sau bù gain+pha {split[2]:.1f} dB')
+                o['rows'].append(f'Tỉ số phức B/A @{split[3]:.0f} Hz {split[0]:+.3f} dB, pha {split[1]:+.2f}°  pha ' + ('BỎ QUA (< 5°)' if ph_ok else ('SỬA (--sum)' if o['sum'] else 'GHI (xem os-pick; ≥ 5°)')) + f'; null sau bù gain+pha {split[2]:.1f} dB')
             if no_fr: f, Pab, Paa = np.zeros(1), np.zeros(1), np.zeros(1)   # sine stimulus: harmonics are judged by --thd
             else: f, Pab = signal.csd(xa, xb, ra, nperseg=8192); _, Paa = signal.welch(xa, ra, nperseg=8192)
             coh = np.zeros(1) if no_fr else signal.coherence(xa, xb, ra, nperseg=8192)[1]
@@ -295,43 +295,3 @@ def cmd_ear(a):
         passed = (worst != 'SỬA')
         print(json.dumps(json_schema_v1('ear', passed, status=('PASS' if passed else 'FAIL'), verdict=v_en, worst=worst, a=a[0], b=a[1], rows=o['rows']), ensure_ascii=False))
     return worst
-
-# ---------------------------------------------------------------- abx
-def cmd_abx(a):
-    import json, secrets
-    import numpy as np
-    from scipy.io import wavfile
-    def load(p):
-        r, x = wavfile.read(p)
-        return r, x.astype(float) / (np.iinfo(x.dtype).max + 1 if x.dtype.kind == 'i' else 1)
-    if a[:1] == ['make'] and len(a) in (4, 6):
-        n = int(a[a.index('--n') + 1]) if '--n' in a else 16
-        A, B, d = a[1:4]
-        ra, xa = load(A); rb, xb = load(B)
-        if ra != rb or xa.ndim != xb.ndim: sys.exit('FAIL A/B differ in rate or channel count')
-        m = min(len(xa), len(xb)); xa, xb = xa[:m], xb[:m]
-        g = math.sqrt((xa ** 2).mean() / max((xb ** 2).mean(), 1e-30)); xb = xb * g     # RMS match (not loudness)
-        f = np.minimum(1, np.minimum(np.arange(m), np.arange(m)[::-1]) / (0.01 * ra))  # 10 ms fades
-        xa, xb = (xa.T * f).T, (xb.T * f).T
-        peak = max(np.abs(xa).max(), np.abs(xb).max())
-        if peak > 1: xa, xb = xa / peak, xb / peak
-        os.makedirs(d, exist_ok=True)
-        seq = ''.join(secrets.choice('AB') for _ in range(n))
-        wavfile.write(os.path.join(d, 'A.wav'), ra, xa.astype('float32')); wavfile.write(os.path.join(d, 'B.wav'), ra, xb.astype('float32'))
-        for i, c in enumerate(seq, 1): wavfile.write(os.path.join(d, f'X{i:02d}.wav'), ra, (xa if c == 'A' else xb).astype('float32'))
-        json.dump({'A': A, 'B': B, 'sha_A': sha(A, 8), 'sha_B': sha(B, 8), 'gain_B_db': 20 * math.log10(g), 'seq': seq},
-                  open(os.path.join(d, '.key.json'), 'w', encoding='utf-8'))
-        print(f'# gmk {VERSION} abx | A {A} {sha(A, 8)} | B {B} {sha(B, 8)} | B {20 * math.log10(g):+.2f} dB (RMS match)')
-        print(f'{n} trials -> {d}/X01..X{n:02d}.wav. Nghe A.wav, B.wav, mỗi X ghi A hoặc B; không mở .key.json.')
-        print(f'Rồi: gmk.py abx score {d} <{n} chữ A/B>')
-    elif a[:1] == ['score'] and len(a) == 3:
-        d, ans = a[1], a[2].upper()
-        k = json.load(open(os.path.join(d, '.key.json'), encoding='utf-8'))
-        if len(ans) != len(k['seq']) or set(ans) - set('AB'): sys.exit(f'FAIL need {len(k["seq"])} letters A/B')
-        n, c = len(ans), sum(x == y for x, y in zip(ans, k['seq']))
-        p = sum(math.comb(n, i) for i in range(c, n + 1)) / 2 ** n
-        txt = (f'# gmk {VERSION} abx | A {k["A"]} {k["sha_A"]} | B {k["B"]} {k["sha_B"]} | B {k["gain_B_db"]:+.2f} dB\n'
-               f'{c}/{n} đúng, p = {p:.4f} (một phía) => {"NGHE RA" if p <= 0.05 else "KHÔNG NGHE RA"}\n')
-        open(os.path.join(d, 'abx_result.txt'), 'w', encoding='utf8').write(txt); print(txt, end='')
-        return p
-    else: usage_exit('usage: gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--thd] [--ch N] [--json]')

@@ -1,6 +1,7 @@
 """gmk.dk.emit — C++ DK header and port-table code emission."""
 import os, re, shutil, sys
 from gmk.core import KIT, VERSION, rel_or_abs, setpos, sha
+from gmk import highway
 import audit_netlist, check_sync
 
 from gmk.dk.common import grid_bias_warn, pentode_params
@@ -108,7 +109,7 @@ def dk_emit(net, opt):
         bak = os.path.join(bak_dir, f'gmk_dk_runtime.h.bak-{sha(rt_dst, 8)}'); shutil.copy2(rt_dst, bak)
         print(f'WARN gmk_dk_runtime.h in {outdir} differs from the kit runtime: saved as .gmk_bak/{os.path.basename(bak)}, replaced by the kit copy '
               f'(kit runtime has GMK_DK_FASTPATH / GMK_DK_NEWTON_TOL opt-ins; move hand edits there or diff the .bak)')
-    shutil.copy(rt_src, outdir)
+    shutil.copy(rt_src, outdir); highway.place(outdir, dev_mask)
     print(f'{ns_}_dk.h: {len(names)} configs, pot groups {groups or "-"} -> {outdir}')
 
 

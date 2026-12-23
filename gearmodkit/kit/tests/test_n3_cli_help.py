@@ -9,6 +9,7 @@ GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(
 KIT = os.path.dirname(os.path.dirname(GMK))
 BS = os.path.join(os.path.dirname(KIT), 'fixtures', 'bridge_suite')
 LIMIT = 25
+REMOVED = {'abx': 'os-pick', 'capability-audit': 'check', 'replay': 'freeze', 'import-cir': 'netlist', 'wire-diff': 'netgen'}       # deleted command -> what the message must point to
 fails = []
 
 
@@ -65,6 +66,10 @@ def main():
         chk('--help did not run doctor', not os.path.exists(os.path.join(base, 'evidence')), os.listdir(base))
         for args in (['init'], ['spice'], ['spice', 'op'], ['ac'], ['no-such-cmd'], []):
             rc, o = run(args, base); chk(f'misuse {args} stays rc != 0', rc not in (0, 'TIMEOUT'), f'rc {rc}')
+
+        for c, repl in REMOVED.items():          # a deleted command says so in one line and is in no usage text
+            rc, o = run([c, 'x'], base)
+            chk(f'removed `{c}`', c not in cmds and rc == 2 and o.startswith('FAIL') and 'removed' in o and repl in o and len(o.splitlines()) == 1, f'rc {rc} {o[:200]}')
 
         # ---- #8 spice op without --print
         common = ['--models', os.path.join(BS, 'models.lib'), '--map', os.path.join(BS, 'sync_map.tsv'), '--in', 'IN', '--gnd', '0V,GND']

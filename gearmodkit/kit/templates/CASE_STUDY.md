@@ -15,7 +15,7 @@
 - **Chốt S0:** <`gmk.py stage check S0` + file/sha chính>
 
 ## S1 — Golden Netlist & Gap Triage
-- **Độ khớp schematic ↔ netlist:** <bom-diff / wire-diff / op-compare bắt được lỗi gì hay trơn tru>
+- **Độ khớp schematic ↔ netlist:** <bom-diff / netgen / op-compare bắt được lỗi gì hay trơn tru>
 - **Tư duy triage Gap:** <gap nào BỎ QUA qua `ac --sens`/`ear`, gap nào phải đào thang 6 bậc>
 - **Bất ngờ phần cứng:** <điểm DC/tải/pinout nào khác dự đoán ban đầu>
 - **Suýt sót / Ma sát kit:** <lỗi cú pháp `.net`, model `.lib`, hoặc chỗ định điền tay>

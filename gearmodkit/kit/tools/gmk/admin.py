@@ -1,19 +1,6 @@
-"""gmk.admin — version, doctor, capability-audit. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+"""gmk.admin — version, doctor, dsp-stamp. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import os, sys
-from gmk.core import HERE, KIT, VERSION, _cap_audit, dsp_stamp_line, install_hint, is_windows, sha
-
-def cmd_capability_audit(a):
-    """gmk.py capability-audit [--root DIR] [FILE ...]
-    K-A.3: every line in STATE.md / docs/HANDOFF.md / DECISIONS.md (or FILEs) that claims 'NOT RUN', 'không thể', 'chưa chạy được',
-    'thiếu extension' or 'không có log' must cite an existing evidence/probe_YYYY-MM-DD.txt. A 'không có log' claim about pluginval
-    while a pluginval log exists in the tree is FAIL. Checks the form of the claim, not that the probe is truthful."""
-    a = list(a); root = '.'
-    if '--root' in a:
-        i = a.index('--root'); root = a[i + 1]; del a[i:i + 2]
-    n, bad = _cap_audit(root, a or None)
-    for b in bad: print('FAIL ' + b)
-    print(f'capability-audit {"FAIL" if bad else "PASS"}: {n} claim line(s), {len(bad)} problem(s)')
-    sys.exit(1 if bad else 0)
+from gmk.core import HERE, KIT, VERSION, dsp_stamp_line, install_hint, is_windows, sha
 
 def find_juce(root='.'):
     """0.15.3: first JUCE tree (has modules/juce_core) from env JUCE_DIR/JUCE_PATH, then usual places. -> path or None."""
@@ -40,7 +27,7 @@ def cmd_doctor(a):
     K-A.2: writes DIR/evidence/probe_YYYY-MM-DD.txt = what this machine/session really has: for each tool the command, rc and first lines
     (or NOT FOUND), plus every file in the tree whose name or text mentions pluginval / .vst3. --tools = names of the session's own tools
     the agent can see; --missing = tools it needs but does not have, recorded as 'KHÔNG CÓ CÔNG CỤ <tên>' (never 'không thể').
-    capability-audit accepts only claims that cite such a file. Records what was probed; does not judge it."""
+    `check` accepts only claims that cite such a file. Records what was probed; does not judge it."""
     import datetime, platform, re, shutil, subprocess
     a = list(a); root = '.'; tools = []; missing = []; explicit_root = '--root' in a
     for flag, lst in (('--root', None), ('--tools', tools), ('--missing', missing)):
