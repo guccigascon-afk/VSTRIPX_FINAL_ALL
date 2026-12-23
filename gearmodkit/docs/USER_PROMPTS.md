@@ -100,3 +100,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 23/12: "không nhưng cứ mất thời gian làm việc lung tung" -> khóa thứ tự trong sổ. "i dont know anymore, i need to go to work, can you do something?" -> agent tự quyết và làm tiếp, chỉ báo khi có kết quả.
 - 23/12: "mong muốn của tôi cực đơn giản ... Ưu tiên cái gì trước, tập trung vào cái gì trước, tiếng + cpu nhưng làm sao để tới được? Cứ viết đủ mọi loại tools từ đầu đến đít à? Viết sai thì sao?" -> sổ §4 "ĐƯỜNG DUY NHẤT": đóng băng tính năng kit, `rude_tube` tiếng rồi CPU.
 - 23/12: "Làm chay từ A đến Z à? Utracer, circuit codex, libs, bộ models của mình làm, nhỡ còn tools tương tự thì sao, nhỡ mọi thứ đã sẵn có rồi chẳng qua mình không biết?" -> sổ #31.
+- 23/12 06:24: "Tôi chưa hiểu, sao lại làm chay hết thế này, có ý nghĩa gì, bạn rà soát lại chat, vừa bàn gì, sót gì" → Ngầm hỏi: phần nào chạy qua kit, phần nào làm tay, việc nào đã hứa mà chưa làm. Sổ #30, #33.
