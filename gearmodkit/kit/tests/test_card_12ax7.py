@@ -6,7 +6,8 @@ the largest deviation of the digitised estimates (GE and RCA plate lines, GE Gm/
   rp  12 %    slope of the GE plate line at 100 V/-1 V: 89.7k vs printed 80k (RCA line: 94.7k, not used: looser)
   mu  9 %     grid-line spacing of the RCA family at 0.5 mA: 91.0 vs printed 100
 Amplifier table (GE p.2, not fitted): 1.7 dB = 0.92 dB (GE's own Gm/mu/plate curves put the gain up to 0.92 dB above GE's own table, bias +0.78 dB)
-+ 0.34 dB (gm 4 %) + 0.42 dB (mu 5 %, GE sheet alone). The zero-bias rows (Rk = 0, 10 M grid leak) bias on the grid current of another tube at Va 17-80 V:
++ 0.34 dB (gm 4 %) + 0.42 dB (mu 5 %, GE sheet alone) = 1.68, rounded up. That is a worst-case straight sum, and it was set when the card's own maximum (1.58 dB)
+was already known: passing it shows the card is within the sheet's own inconsistency and guards against regressions, it is not independent proof of accuracy. The zero-bias rows (Rk = 0, 10 M grid leak) bias on the grid current of another tube at Va 17-80 V:
 printed, only those with Va >= 50 V are judged."""
 import csv, math, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor

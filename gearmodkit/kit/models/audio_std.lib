@@ -194,8 +194,9 @@ VLN   0 92 DC 40
 *$
 
 
-* gmk: UNVERIFIED src=ds_ge_12ax7 range="fitted Va=50..250V,Ia=0.1..2mA (GE p.3 plate lines + p.2/p.4 Gm,mu; WebPlotDigitizer): Ia median 3.8% max 64% (max at Ia<0.2mA), gm -12..+6%, mu -13..+7%; outside that region worse: Vg=0 at Va<20V Ia -70%, Vg<=-3V Ia up to +150% (>0.1mA) and +332% (<0.1mA); whole family curve-check median 4.95%"
+* gmk: UNVERIFIED src=ds_ge_12ax7 range="fitted Va=50..250V,Ia=0.1..2mA (GE p.3 plate lines + p.2/p.4 Gm,mu; WebPlotDigitizer): Ia median 4.0% max 53.6% (max at Ia<0.2mA), gm -12..+6%, mu -13..+7%; outside that region worse: Vg=0 at Va<20V Ia -70%, Vg<=-3V Ia up to +150% (>0.1mA) and +332% (<0.1mA); whole family curve-check median 4.95%"
 * 100 V/-1 V: Ia 0.478 mA, gm 1239 uS, rp 86.4k (RCA and GE p.1: 0.5, 1250, 80k). 250 V/-2 V: 1.161 mA, 1618 uS, 61.6k (1.2, 1600, 62.5k). GE p.2 amplifier table, not fitted: max 1.58 dB, rms 1.03 dB (tests/test_card_12ax7.py)
+* trade-off vs the previous card (exact at 250 V/-2 V): amplifier rms error, 6 cathode-bias rows, 90 V 6.75 -> 0.46 dB but 300 V 0.51 -> 1.23 dB; at 250 V, 0.3-0.5 mA gm -3..-5% -> -8..-12%, mu -2..-3% -> -10..-13%
 * grid current GG/XI/CG: measured 12AX7 (tube RSD-1, Vg -5..3 V, Va 20..300 V), Dempwolf & Zoelzer DAFx-11 Table 1 (src=dafx11_triode); other tubes there: RSD-2 GG=5.911e-4 XI=1.358 CG=11.76, EHX-1 GG=3.263e-4 XI=1.156 CG=11.99
 .MODEL 12AX7 TRIODE (MU=112.8 EX=1.063 KG1=819.9 KP=602 KVB=9112 GG=6.177e-4 XI=1.314 CG=9.901)
 
