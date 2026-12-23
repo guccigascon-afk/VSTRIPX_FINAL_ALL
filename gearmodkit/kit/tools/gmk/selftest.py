@@ -1252,7 +1252,7 @@ def selftest_v135():
 HEAVY_TESTS = {'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_tube_grid_current.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
                'test_lu_reuse.py', 'test_dk_partition_table_pots.py', 'test_v0153.py', 'test_stereo_simd.py', 'test_ospick_rules.py', 'test_direct_coupled.py',
                'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py', 'test_d1_verify_cpp_shipped.py',
-               'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py', 'test_rt_mode_converges.py', 'test_bjt_be_breakdown.py'}
+               'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py', 'test_rt_mode_converges.py', 'test_bjt_be_breakdown.py', 'test_fit_closed_loop.py'}
 
 def selftest_standalone(fast=False):
     """Chạy mọi file kit/tests/test_*.py (mỗi file một hành vi). Cần g++/ngspice thì tự báo NOT RUN trong file. File test thiếu, hoặc có file mới chưa liệt kê, là FAIL. -> failures."""
@@ -1273,6 +1273,7 @@ def selftest_standalone(fast=False):
         ('test_audit_indeterminate.py', 'audit-diff: open-loop balanced op-amp output = INDETERMINATE, closed loop / unbalanced stay FAIL'),
         ('test_opamp_slew.py', 'dk op-amp: rail clamp after the pole, slew-limited stage 1 (unity stage +10 dBu at 1 kHz, hard clip vs ngspice)'),
         ('test_audit_pot.py', 'audit-4b: a POT with no position in --set is refused'),
+        ('test_fit_closed_loop.py', 'fit_curve.py closed loop: known diode/zener (hard and soft 2.4 V)/BJT/JFET card -> ngspice -> 1.5 % noise -> fit -> curve within 3 % of the truth'),
         ('test_card_12ax7.py', '12AX7 card vs GE/RCA sheets: gm, rp, mu, Ia at both typical points, card = fit of the committed curves, GE amplifier gain table at 90/180/300 V (ngspice)'),
         ('test_card_vtl5c3.py', 'VTL5C3 card vs the PerkinElmer/Excelitas sheet: R(I), dynamic range, LED voltage, turn-off to 100k (ngspice); source = that PDF, UNVERIFIED'),
         ('test_card_opamp_slew.py', 'NE5532/NE5534 slew rate = TI typical value, in the card and as the slope in ngspice'),

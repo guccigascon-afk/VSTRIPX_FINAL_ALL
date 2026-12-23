@@ -2,6 +2,9 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.31 (23/12) — việc làm tay ở từng gear đưa vào kit
+- `fit_curve.py` diode, zener, BJT, JFET: ngspice làm mô hình linh kiện, thay bốn bộ giải tự viết. Zener fit thêm `NBV`. Sai lệch lớn nhất so với sự thật (nhiễu 1,5 %, 5 lần): zener 5,1 V 63,8 % → 1,16 %, zener mềm 2,4 V 1720 % → 1,45 %; các loại khác như cũ. Cần cài ngspice.
+
 ## 0.16.31 (23/12) — BJT đánh thủng ngược B-E (runtime `471d7de0`)
 - Khóa card mới, tùy chọn: `VBBE` (V, mặc định 0 = tắt), `NBBE` (1), `IBBE` (1e-6 A), tên theo VBIC. Dòng base thêm `-IBBE·exp(-(vbe+VBBE)/(NBBE·Vt))`, không thêm ẩn. Không có `VBBE`: header sinh ra và đầu ra giống từng bit bản cũ (TS500, MP573, rude tube; mono, stereo; có và không AVX2).
 - `gmk spice` thêm diode B-E cho transistor có `VBBE` (ngspice bỏ qua khóa này). Diode nằm ngoài RB, RE: chỉ gần đúng khi tiếp giáp B-C cũng dẫn (MP573 burst +24 dBFS: 175 ms, đặt ở tiếp giáp trong 160 ms = bộ giải DK).
