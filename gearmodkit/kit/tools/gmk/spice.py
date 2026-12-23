@@ -92,6 +92,15 @@ def zener_knee(p):
     return p['BV'] - (p.get('NBV') or p.get('N', 1.0)) * _dk.VT * math.log(max(p['IBV'], 1e-30) / p['IS'])
 
 
+def _tube_grid(ref, g, k, p):
+    """deck lines of the grid current of a TRIODE/PENTODE card (dk_engine.tube_grid): GG/XI/CG when GG > 0, else the ISG/NG diode, else none."""
+    if p['GG'] > 0:
+        c_ = f'{p["CG"]:g}*V({g},{k})'
+        return [f'B{ref}_G {g} {k} I={{ {p["GG"]:g}*pwr(max((ln(1+exp(min({c_},40)))+max({c_}-40,0))/{p["CG"]:g},1e-30),{p["XI"]:g}) }}']
+    if p['ISG'] > 0: return [f'.MODEL {ref}_GMOD D (IS={p["ISG"]:g} N={p["NG"]:g})', f'D{ref}_G {g} {k} {ref}_GMOD']
+    return []
+
+
 def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     rows, err = audit_netlist.read(net)
     if err: raise SystemExit('FAIL netlist structure:\n' + '\n'.join(err))
@@ -224,10 +233,12 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             else:
                 pp = dict(_dk.PENTODE_DEF); pp.update(cards[val.upper()][1])
                 vp, vg2, vg1, vk = n(P['P']), n(P['G2']), n(P['G']), n(P['K'])
-                L.append(f'B{ref}_P {vp} {vk} I={{ (V({vp},{vk}) > 0 && V({vg2},{vk}) > 1e-6) ? (1/{pp["KG1"]:g})*pwr(max((V({vg2},{vk})/{pp["KP"]:g})*ln(1+exp(min({pp["KP"]:g}*(1/{pp["MU"]:g}+V({vg1},{vk})/V({vg2},{vk})),50))),0),{pp["EX"]:g})*atan(V({vp},{vk})/{pp["KVB"]:g}) : 0 }}')
+                a_ = f'{pp["KP"]:g}*(1/{pp["MU"]:g}+V({vg1},{vk})/V({vg2},{vk}))'
+                sp_ = f'ln(1+exp(min({a_},50)))'
+                if pp['GG'] > 0: sp_ = f'({sp_}+max({a_}-50,0))'      # same as the triode below; a card without GG keeps its deck text
+                L.append(f'B{ref}_P {vp} {vk} I={{ (V({vp},{vk}) > 0 && V({vg2},{vk}) > 1e-6) ? (1/{pp["KG1"]:g})*pwr(max((V({vg2},{vk})/{pp["KP"]:g})*{sp_},0),{pp["EX"]:g})*atan(V({vp},{vk})/{pp["KVB"]:g}) : 0 }}')
                 L.append(f'B{ref}_G2 {vg2} {vk} I={{ (V({vg2},{vk}) > 0) ? pwr(max(V({vg2},{vk})/{pp["MU"]:g}+V({vg1},{vk}),0),{pp["EX"]:g})/{pp["KG2"]:g} : 0 }}')
-                if pp['ISG'] > 0:
-                    L += [f'.MODEL {ref}_GMOD D (IS={pp["ISG"]:g} N={pp["NG"]:g})', f'D{ref}_G {vg1} {vk} {ref}_GMOD']
+                L += _tube_grid(ref, vg1, vk, pp)
         elif typ in ('TRIODE', 'V', 'TUBE') and ('P' in P or 'A' in P) and {'G', 'K'} <= set(P):
             if val.upper() not in cards: missing.append(f'{ref} .model {val}')
             else:
@@ -236,11 +247,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                 a_ = f'{tp["KP"]:g}*(1/{tp["MU"]:g}+V({vg},{vk})/sqrt({tp["KVB"]:g}+V({vp},{vk})*V({vp},{vk})))'
                 # 0.16.15: ln(1+exp(a)) -> a above 50 (it was held at 50: the plate current stopped rising under heavy positive grid drive, dk did not)
                 L.append(f'B{ref}_P {vp} {vk} I={{ (V({vp},{vk}) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V({vp},{vk})/{tp["KP"]:g})*(ln(1+exp(min({a_},50)))+max({a_}-50,0)),0),{tp["EX"]:g}) : 0 }}')
-                if tp['GG'] > 0:
-                    c_ = f'{tp["CG"]:g}*V({vg},{vk})'
-                    L.append(f'B{ref}_G {vg} {vk} I={{ {tp["GG"]:g}*pwr(max((ln(1+exp(min({c_},40)))+max({c_}-40,0))/{tp["CG"]:g},1e-30),{tp["XI"]:g}) }}')
-                elif tp['ISG'] > 0:
-                    L += [f'.MODEL {ref}_GMOD D (IS={tp["ISG"]:g} N={tp["NG"]:g})', f'D{ref}_G {vg} {vk} {ref}_GMOD']
+                L += _tube_grid(ref, vg, vk, tp)
         elif typ == 'XFMR':
             m = re.fullmatch(r'(\d*\.?\d+):(\d*\.?\d+)', val)
             w = {}

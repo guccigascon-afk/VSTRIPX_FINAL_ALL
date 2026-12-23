@@ -10,7 +10,7 @@ from gmk.ac import elaborate, reach, solve
 import audit_netlist
 from gmk.inputs import levels as _levels, num as _num, take_opts, table_vin as _table_vin, fail as _fail
 
-from gmk.dk.common import per_auto, thd_pct, _merge_cfgs_set
+from gmk.dk.common import grid_bias_warn, per_auto, thd_pct, _merge_cfgs_set
 from gmk.dk.setup import dk_setup, dk_sweep
 from gmk.dk.emit import dk_emit
 from gmk.dk.bridge import dk_bridge
@@ -140,6 +140,8 @@ def dk_nl(a):
     if mode == 'op':
         S = dk_setup(net, opt, prune_dead=False); x, ok = S['model'].dc()
         print('\n'.join(S['head'])); print(f'# op {"converged" if ok else "FAIL not converged"} | equilibrated cond(G) {dk.eq_cond(S["m"]["G"]):.2e}')
+        w_ = grid_bias_warn(S, {})
+        if w_: print('# ' + w_)
         for dv in S['devs']:
             if dv['kind'] == 'CORE': print(f'# core {dv["ref"]}: DC flux offset {dv["p"]["L0"]:.4g} V.s (LS {dv["p"]["LS"]:g})')
         for nm in [x_ for x_ in opt['--print'].split(',') if x_]:
@@ -160,6 +162,8 @@ def dk_nl(a):
         bad = [f'{r[0]:g}' for r in rows if not r[4]]
         if bad: out.insert(len(S['head']) + 1, f'# WARN not settled at {", ".join(bad)} dBu (last two windows differ > 0.3 dB): raise --per')
         if model.grid_warn(): out.insert(len(S['head']) + 1, '# ' + model.grid_warn())
+        w_ = grid_bias_warn(S, {})
+        if w_: out.insert(len(S['head']) + 1, '# ' + w_)
         txt = '\n'.join(out) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print(txt, end='')
@@ -424,11 +428,13 @@ int main() {{
         groups = sorted({r[:-1] if r[-1].isalpha() and len(r) > 2 and r[-2].isdigit() else r for r in livepots})
         cfgs = [c.split('=', 1) for c in cfgs_str.split(';') if c]
         u = amp * np.sin(2.0 * math.pi * f_sig * np.arange(N) / fs_eff)
-        all_ok = cs_ok
+        all_ok = cs_ok; bias_seen = {}
         for idx, (cname, st) in enumerate(cfgs):
             set_keys = {kv.split('=', 1)[0].strip() for kv in st.split(',') if '=' in kv}
             o2 = dict(opt); o2['--set'] = st + (',' if st else '') + ','.join(f'{g}=0.5' for g in groups if g not in set_keys)
             S = dk_setup(net, o2); S['model'].set_fs(fs_eff)
+            w_ = grid_bias_warn(S, bias_seen) if is_existing_gen or is_partitioned else ''      # a header emitted by this run: dk_emit has said it
+            if w_: print(w_)
             py = S['model'].run(u)
             cy = np.fromfile(os.path.join(work_dir, f'y_{idx}.f64'), '<f8')
             rms_py = max(float(np.sqrt(np.mean(py ** 2))), 1e-30)

@@ -1271,7 +1271,7 @@ def selftest_v135():
     return bad, not_run
 
 # ST1 (21/12): tests > ~25 s on CI (measured from CI log timestamps, run 50741626031); skipped by `selftest --fast`, always run by full `selftest`.
-HEAVY_TESTS = {'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
+HEAVY_TESTS = {'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_tube_grid_current.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
                'test_lu_reuse.py', 'test_dk_partition_table_pots.py', 'test_v0153.py', 'test_stereo_simd.py', 'test_ospick_rules.py', 'test_direct_coupled.py',
                'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py', 'test_d1_verify_cpp_shipped.py',
                'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py'}
@@ -1294,6 +1294,7 @@ def selftest_standalone(fast=False):
         ('test_opamp_slew.py', 'dk op-amp: rail clamp after the pole, slew-limited stage 1 (unity stage +10 dBu at 1 kHz, hard clip vs ngspice)'),
         ('test_audit_pot.py', 'audit-4b: a POT with no position in --set is refused'),
         ('test_tube_grid.py', '0.16.16 triode grid current: measured ECC82, dk = ngspice = C++, negative control'),
+        ('test_tube_grid_current.py', 'PENTODE grid current GG/XI/CG: Jacobian, dk = ngspice = C++ (mono, stereo, folded pair), cards without GG unchanged; one WARN when an ISG grid makes a false bias > 10 mV'),
         ('test_emit_cfg_scan.py', '0.16.30 release re-emit reads every config line of the emit header (not the first 60 lines)'),
         ('test_bridge_pot_default.py', '0.16.30 bridge: pot default = pot of the calibrated config, also with a GMIN-shift tail (direct-coupled gear)'),
         ('test_bridge_rates.py', '0.16.15 bridge: constant solve rate/latency over host rates, os-pick window, tube grid-current WARN'),

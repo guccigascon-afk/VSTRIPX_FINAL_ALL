@@ -7,7 +7,7 @@ from gmk.spice import fixtures, lib_gate, card_gate, subckts
 from gmk.ac import elaborate
 import audit_netlist, check_sync
 
-from gmk.dk.common import DK_TAU, S_ok
+from gmk.dk.common import DK_TAU, S_ok, grid_bias_errors
 
 def dk_setup(net, opt, prune_dead=True):
     """elaborated netlist -> (dk.NLModel, head lines, ix, model dict, devices). Shared by op / thd / fit / emit."""
@@ -66,13 +66,13 @@ def dk_setup(net, opt, prune_dead=True):
             _, p = cards[val.upper()]; pp = dict(dk.PENTODE_DEF); pp.update({q: p[q] for q in dk.PENTODE_KEYS if q in p})
             ignored[val] = sorted(set(p) - set(dk.PENTODE_KEYS))
             n = {'P': P['P'], 'G2': P['G2'], 'G': P['G'], 'K': P['K']}
-            devs.append(dict(kind='PENTODE', ref=ref, k=k, p=pp, pol=1, n=n)); k += 3; dnodes += list(n.values())
+            devs.append(dict(kind='PENTODE', ref=ref, k=k, p=pp, pol=1, n=n, card=val)); k += 3; dnodes += list(n.values())
         elif typ in ('TRIODE', 'V', 'TUBE') and ('P' in P or 'A' in P) and {'G', 'K'} <= set(P):
             if val.upper() not in cards: sys.exit(f'FAIL {ref}: .model {val} not in {opt["--models"]}')
             _, p = cards[val.upper()]; pp = dict(dk.TRIODE_DEF); pp.update({q: p[q] for q in dk.TRIODE_KEYS if q in p})
             ignored[val] = sorted(set(p) - set(dk.TRIODE_KEYS))
             n = {'P': P.get('P') or P['A'], 'G': P['G'], 'K': P['K']}
-            devs.append(dict(kind='V', ref=ref, k=k, p=pp, pol=1, n=n)); k += 2; dnodes += list(n.values())
+            devs.append(dict(kind='V', ref=ref, k=k, p=pp, pol=1, n=n, card=val)); k += 2; dnodes += list(n.values())
         else: unsup.append(o)
     wm = lib_gate(opt['--models'], {rows[d_['ref']][1].upper() for d_ in devs}) if devs and opt['--models'] else None
     cores = []
@@ -171,8 +171,10 @@ def dk_setup(net, opt, prune_dead=True):
             Ni[:, j] = pol * (u(ix(n['C'])) - u(ix(n['E']))); Ni[:, j + 1] = pol * (u(ix(n['B'])) - u(ix(n['E'])))
     f = float(opt['--f']); ppc = int(opt['--ppc']) if opt['--ppc'] != 'auto' else max(256, math.ceil(192000 / f))
     model = dk.NLModel(m, Nv, Ni, devs, f * ppc)
+    bias = None
     lin = [d_ for d_ in devs if d_['kind'] != 'CORE' and any(fnmatch.fnmatchcase(d_['ref'], g) for g in opt.get('--linearize', '').split(',') if g)]
     if lin:                                                   # 4b: small-signal model at the exact DC op point (op unchanged)
+        bias = grid_bias_errors(model, ix)                    # a linearised tube keeps its bias but leaves the device list: judge it here
         model.dc(); v0 = model.v_dc; i0, J0 = model.dev.eval(v0)
         idx = [q for d_ in lin for q in range(d_['k'], d_['k'] + (3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'V', 'OPTO', 'VCA', 'OTA') else 1))]
         Nl, Il, Jl = Nv[idx], Ni[:, idx], J0[np.ix_(idx, idx)]
@@ -194,7 +196,7 @@ def dk_setup(net, opt, prune_dead=True):
     if wm: head.append('# ' + wm)
     if gen_op: head.append(f'# WARN op-amp with no .model OPAMP and no .subckt in the lib: generic A0 {A0:g} GBW {GBW:g} (no source): {", ".join(gen_op)}')
     if unsup: head.append(f'# FAIL not modelled in dk (OPEN): {", ".join(unsup)}')
-    return dict(model=model, head=head, ix=ix, m=m, devs=devs, el=el, vs=vs, unsup=unsup, ppc=ppc, f=f, po=po)
+    return dict(model=model, head=head, ix=ix, m=m, devs=devs, el=el, vs=vs, unsup=unsup, ppc=ppc, f=f, po=po, grid_bias=bias)
 
 
 def dk_sweep(S, levels, per, ana, at=None, amps=None):

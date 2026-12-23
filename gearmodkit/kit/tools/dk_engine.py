@@ -9,7 +9,7 @@ Trapezoidal companion per reactive element (K = 2 fs):
 State space:  s_n = A s_{n-1} + B u_n,  y_n = C s_{n-1} + D u_n,  H(z) = D + C (zI - A)^-1 B  =  H_ac(s = K (z-1)/(z+1)).
 Parallel capacitors on the same node pair are merged (one state). Capacitor loops leave unexcited modes at z = -1.
 """
-import math
+import copy, math
 import numpy as np
 
 
@@ -288,7 +288,7 @@ AW_SPAN, AW_OVER = 3.0, 0.5            # op-amp pole-node clamp: start and maxim
 OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R', 'R_MIN')
 VCA_KEYS = ('EC_MV', 'R_IN', 'I_MAX')
 OTA_KEYS = ('VT_OTA', 'IS_ABC', 'N_ABC')
-PENTODE_KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG')
+PENTODE_KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG as TRIODE; GG > 0 replaces ISG
 BJT_DEF = dict(IS=1e-16, BF=100, BR=1, NF=1, NR=1, VAF=0, VAR=0, IKF=0, IKR=0, ISE=0, NE=1.5, ISC=0, NC=2, NKF=0.5, RB=0, RC=0, RE=0)
 DIODE_DEF = dict(IS=1e-14, N=1, RS=0, BV=0, IBV=1e-3)
 JFET_DEF = dict(VTO=-2.0, BETA=1e-4, LAMBDA=0.0, IS=1e-14, N=1.0, RD=0.0, RS=0.0)
@@ -297,7 +297,7 @@ OPAMP_DEF = dict(A0=1e5, GBW=1e7, VHR=1.5, SR=1e7)   # SR in V/s (default 10 V/u
 OPTO_DEF = dict(IS_LED=1e-12, N_LED=2.0, R_LED=100.0, I_REF=0.01, R_DARK=1e6, R_ON=200.0, GAMMA=1.0, TAU_A=0.005, TAU_R=0.050, R_MIN=0.0, U_CELL=0.0)
 VCA_DEF = dict(EC_MV=6.1e-3, R_IN=1.0, I_MAX=2e-3)
 OTA_DEF = dict(VT_OTA=VT, IS_ABC=1e-12, N_ABC=2.0)
-PENTODE_DEF = dict(MU=9.6, EX=1.5, KG1=1770.33, KG2=11073.8, KP=36.3127, KVB=30.0, ISG=0.0, NG=1.5)
+PENTODE_DEF = dict(MU=9.6, EX=1.5, KG1=1770.33, KG2=11073.8, KP=36.3127, KVB=30.0, ISG=0.0, NG=1.5, GG=0.0, XI=1.5, CG=10.0)
 
 
 RESID_FLOOR = 1e-8      # V: Newton residual floor, same as the C++ runtime (TS500 cond(Aw) 3e12: rounding floor of the residual is 1e-9..6e-9; ngspice VNTOL is 1e-6)
@@ -355,6 +355,15 @@ def grid_current(vg, gg, xi, cg):
     return ig, xi * ig / s * sig
 
 
+def tube_grid(p, vg, no_reverse=False):
+    """-> (Ig, dIg/dVg) of a triode/pentode card: GG/XI/CG when GG > 0, else the ISG/NG junction, else none (GMIN is added by the caller).
+    no_reverse: leave out the reverse saturation current of the ISG junction (Vgk < 0); only NLModel.grid_bias asks for it."""
+    if p.get('GG', 0.0) > 0.0: return grid_current(vg, p['GG'], p['XI'], p['CG'])
+    if not p['ISG'] > 0.0 or (no_reverse and vg < 0.0): return 0.0, 0.0
+    vt = p['NG'] * VT; eg = math.exp(min(vg / vt, 200.0))
+    return p['ISG'] * (eg - 1.0), p['ISG'] * eg / vt
+
+
 def pnjlim(vnew, vold, vt, vcrit):
     if vnew > vcrit and abs(vnew - vold) > 2 * vt:
         if vold > 0:
@@ -368,7 +377,7 @@ class Devices:
     """Junction voltages v (2 per BJT: vbe, vbc; 1 per diode) -> device currents i (2 per BJT: Ic, Ib; 1 per diode), Jacobian."""
 
     def __init__(self, devs, gmin=1e-12, gshift=0.0):
-        self.d = devs; self.gmin = gmin; self.gshift = gshift
+        self.d = devs; self.gmin = gmin; self.gshift = gshift; self.no_reverse = frozenset()     # ports k of tubes, see tube_grid
 
     def shift(self, nv):
         """0.16.26: S of the exact split i(v) = S v + i'(v): `gshift` siemens across every junction (diode; BE and BC, GS and GD) sits in the linear matrix, not here."""
@@ -472,15 +481,8 @@ class Devices:
                         i[k] = coef + g * vpk
                         J[k, k] = dcoef * de1_pk + g
                         J[k, k + 1] = dcoef * de1_gk
-                if p.get('GG', 0.0) > 0.0:
-                    ig, dig = grid_current(vgk, p['GG'], p['XI'], p['CG'])
-                    i[k + 1] = ig + g * vgk; J[k + 1, k + 1] = dig + g
-                elif p['ISG'] > 0.0:
-                    vt = p['NG'] * VT; eg = math.exp(min(vgk / vt, 200.0))
-                    i[k + 1] = p['ISG'] * (eg - 1.0) + g * vgk
-                    J[k + 1, k + 1] = p['ISG'] * eg / vt + g
-                else:
-                    i[k + 1] = g * vgk; J[k + 1, k + 1] = g
+                ig, dig = tube_grid(p, vgk, k in self.no_reverse)
+                i[k + 1] = ig + g * vgk; J[k + 1, k + 1] = dig + g
                 continue
             if dv['kind'] == 'OPTO':
                 vctrl, vab = v[k], v[k + 1]
@@ -543,11 +545,8 @@ class Devices:
                     i[k + 1] = (u2 ** ex_) / kg2_ + g * vg2k
                     du2 = ex_ * (u2 ** (ex_ - 1.0)) / kg2_
                     J[k + 1, k + 1] = du2 / mu_ + g; J[k + 1, k + 2] = du2
-                if p['ISG'] > 0.0:
-                    vt = p['NG'] * VT; eg = math.exp(min(vg1k / vt, 200.0))
-                    i[k + 2] = p['ISG'] * (eg - 1.0) + g * vg1k; J[k + 2, k + 2] = p['ISG'] * eg / vt + g
-                else:
-                    i[k + 2] = g * vg1k; J[k + 2, k + 2] = g
+                ig, dig = tube_grid(p, vg1k, k in self.no_reverse)
+                i[k + 2] = ig + g * vg1k; J[k + 2, k + 2] = dig + g
                 continue
             if dv['kind'] == 'OPAMP':                     # stage 1: current-limited gm stage into the pole (slew rate = VSL / tau)
                 a0, vsl = p['A0'], p['VSL']
@@ -626,7 +625,7 @@ class Devices:
             elif dv['kind'] == 'OTA':
                 vt = p['N_ABC'] * VT; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS_ABC'], 1e-30))))
             elif dv['kind'] == 'PENTODE':
-                if p['ISG'] > 0.0:
+                if p['ISG'] > 0.0 and not p.get('GG', 0.0) > 0.0:
                     vt = p['NG'] * VT; out[k + 2] = pnjlim(vnew[k + 2], vold[k + 2], vt, vt * math.log(vt / (math.sqrt(2) * max(p['ISG'], 1e-30))))
             elif dv['kind'] == 'OPAMP':
                 vc = p['VMID'] / p['A0']; vw = 2.0 * p['VHALF'] / p['A0']      # Newton guard: jump across the rail-clamp transition of stage 2 (VMID/VHALF are stage 2's)
@@ -747,6 +746,28 @@ class NLModel:
         hot = {r: g for r, g in self.grid_pos.items() if g > 0.1}
         return '' if not hot else ('WARN tube grid driven positive but its .MODEL has no grid current (GG/XI/CG or ISG): ' + ', '.join(f'{r} Vgk max +{g:.2f} V' for r, g in sorted(hot.items()))
                                    + '; level and harmonics above this drive are NOT the real tube. Add GG/XI/CG from a sourced Ig(Vgk) curve, or stay below this level')
+
+    def grid_bias(self):
+        """-> [(device, x with its reverse grid current, x without it)] at the operating point, one per tube whose grid is an ISG junction at Vgk < 0.
+        That junction then sources up to ISG out of the grid (a real grid does not), which biases the grid leak. x is the full solution vector; the
+        second one is None when that solve fails. Grids that hang on the same leak are switched off together: the bias is the sum of their currents.
+        Works on a copy, so the model keeps its state; None = no operating point to judge."""
+        gp = {dv['k']: dv['k'] + (1 if dv['kind'] == 'V' else 2) for dv in self.dev.d
+              if dv['kind'] in ('V', 'PENTODE') and dv['p'].get('ISG', 0.0) > 0.0 and not dv['p'].get('GG', 0.0) > 0.0}
+        if not gp: return []
+        M = copy.deepcopy(self); dev = M.dev
+        x, ok = M.dc(); v = M.v_dc
+        if not ok: return None
+        M.set_fs(0); R = M.Kmat                                  # DC resistance of the circuit around the tubes: same leak = most of it in common
+        out = []; done = {}
+        for dv in dev.d:
+            a = gp.get(dv['k'])
+            if a is None or not v[a] < 0.0: continue
+            grp = frozenset(k for k, b in gp.items() if b == a or R[a, b] > 0.5 * R[a, a])
+            if grp not in done:
+                dev.no_reverse = grp; x2, ok2 = M.dc(); done[grp] = x2 if ok2 else None
+            out.append((dv, x, done[grp]))
+        return out
 
     def run(self, u, probe=None):
         """time domain from the operating point; returns y (= d x) per sample (and probe . x when probe is given)."""
