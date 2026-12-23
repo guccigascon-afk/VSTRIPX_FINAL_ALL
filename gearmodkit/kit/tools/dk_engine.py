@@ -755,6 +755,7 @@ class NLModel:
         if seen is not None: seen.update(rev)
         hot = {r: g for r, g in self.grid_pos.items() if g > 0.1}
         return ([] if not rev else ['WARN transistor base-emitter junction driven far into reverse, but its .MODEL has no breakdown (VBBE): ' + ', '.join(f'{r} ({c}) {-v:.1f} V' for r, (v, c) in sorted(rev.items()))
+                                   + '. A real junction conducts there; without it the coupling capacitor over-charges and the plugin stays silent long after a loud pulse. Add VBBE=<volts> NBBE=<slope> IBBE=<amps at VBBE>'
                                      ' to the .MODEL from a measured reverse base-emitter curve of this part or its family. V(BR)EBO in the datasheet (5 to 6 V) is a guaranteed minimum, not the breakdown voltage: '
                                      'used as VBBE it is a lower bound, tag it UNVERIFIED']) + ([] if not hot else ['WARN tube grid driven positive but its .MODEL has no grid current (GG/XI/CG or ISG): ' + ', '.join(f'{r} Vgk max +{g:.2f} V' for r, g in sorted(hot.items()))
                                    + '; level and harmonics above this drive are NOT the real tube. Add GG/XI/CG from a sourced Ig(Vgk) curve, or stay below this level'])
