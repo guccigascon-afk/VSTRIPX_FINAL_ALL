@@ -29,14 +29,12 @@
 
 | # | Việc | Đích | Trạng thái, bước kế |
 |---|---|---|---|
-| 30 | **GIẢM CÂN KIT** (Thang 23/12: nghĩa là bỏ code tự viết, thay bằng tool có sẵn mà agent dùng được từ S0 đến S5; KHÔNG phải nén zip). Mỗi hành động ở mỗi bước: tool nào, lệnh nào, xóa được file nào | Đ1 | Thang 23/12 giao agent tự quyết: GIỮ lõi DSP (`dk_engine.py`, `gmk/dk/`, `dk_rt/`), thay phần quanh nó. Subagent đang rà + chạy thử. Kế: duyệt `plan.md`, viết lại 6 file `kit/stages/`, xóa code theo từng PR, mỗi lần xóa phải chứng minh tool thay cho kết quả bằng hoặc tốt hơn |
-| 1 | Pentode GG/XI/CG + WARN lệch DC lưới, kit#23 | Đ2 | Duyệt đạt. Chờ selftest đầy đủ run 51224208665 xanh thì merge |
-| 2 | Kit slim chuẩn Agent Skills + `kit/TOOLS.md` + chặn đọc mắt + sổ việc này, kit#24 (gộp sẵn #23) | Đ1 | `--fast` rc=0; cài thử 7 agent PASS. Chờ selftest đầy đủ run 51224640854 trên `009e774` xanh thì merge |
+| 30 | **GIẢM CÂN KIT** (Thang 23/12: nghĩa là bỏ code tự viết, thay bằng tool có sẵn mà agent dùng được từ S0 đến S5; KHÔNG phải nén zip). Mỗi hành động ở mỗi bước: tool nào, lệnh nào, xóa được file nào | Đ1 | Thang 23/12 giao agent tự quyết: GIỮ lõi DSP (`dk_engine.py`, `gmk/dk/`, `dk_rt/`), thay phần quanh nó. Vòng 1 (gears `docs/evidence_2026-12-23/reuse_*.txt`): tool ngoài chỉ thay được ~300/30.926 dòng đã chứng minh, ~790 dòng chưa; nặng nhất là lõi DSP, test, luật gate. Vòng 1 tìm GitHub hỏng nhiều truy vấn (từ khóa quá dài) nên CHƯA được kết luận "không có tool". Vòng 2 đang chạy: ảnh schematic → netlist, S0 không cần key, code chết. Kế: duyệt `plan.md`, viết lại 6 file `kit/stages/`, xóa code theo từng PR, mỗi lần xóa phải chứng minh tool thay cho kết quả bằng hoặc tốt hơn |
 | 3 | XONG: đo 5 tool số hóa, 3 tool fit đèn | Đ1 Đ2 | WebPlotDigitizer thắng rõ (0,17/2,6 %; 4 skill khác tối đa 695–942 %). Bản quét Philips dày chạy được: xoay, ngưỡng, opening 5 px, tự khai trục (0,45/3,5 %). Reefman (safe-tube-model-fit) trung vị 1,16 % so với Koren 2,48 % nhưng tối đa 35,2 % so với 26,0 %: GIỮ Koren. Chép vào `kit/TOOLS.md` ở #7 |
 | 4 | XONG: rà `libs.zip` (sha256 `2bb03dff…`, 26 file, gửi lại 23/12) | Đ2 | `circuit-codex` RÀ XONG: không có 6AS6, E88CC, không có số liệu biến áp ngõ ra; sinh ra #15, #16. PDF RÀ XONG: sinh ra #17, #18, #19; không có gì cho TS500 (biến áp OEP), EF86, 6AS6, E88CC. `uTracer` xem #11 |
 | 5 | XONG: soát 71 yêu cầu cũ: 44 xong, 5 bị thay, 19 dở, 2 chưa làm, 1 không rõ | tất cả | Việc sót thành #20–#27 |
-| 6 | Đồng bộ runtime `2f9d2655` sang 4 bản gears + 5 báo cáo MP573 | Đ1 | Subagent đang chạy (`chore/sync-runtime-2f9d2655`). Sau kit#23 runtime đổi nữa: phải đồng bộ lại, gộp với #8 |
-| 7 | Card EF86 (#15), 6 dòng EF86 sai, 4 điểm nhỏ của kit#23, cập nhật `kit/TOOLS.md`. KHÔNG viết lệnh fit pentode mới (Thang 23/12) | Đ2 | Subagent, nhánh `feat/pentode-fit`; chọn giữa các bộ tham số đã có, kiểm bằng `curve-check` |
+| 6 | Đồng bộ runtime `2abb3d79` (sau kit#23) sang 4 bản gears + báo cáo MP573 | Đ1 | Subagent đang chạy, nhánh gears `chore/sync-runtime-2f9d2655` (tên cũ, nội dung mới) |
+| 7 | Card EF86 (#15), `kit/TOOLS.md` | Đ2 | Xong code `c863866`, `--fast` rc=0; đang duyệt. EF86 mới: 12 tầng khuếch đại datasheet lệch −0,74..+0,84 dB (cũ −8,97..−2,79), đường cong median 7,8 %; fit trên chính bảng đó nên chưa phải kiểm độc lập, giữ UNVERIFIED |
 | 8 | `rude_tube`: thay 3 card đèn, số hóa lại E88CC/6AS6 bằng tool, sinh lại DSP + bằng chứng, đo CPU tầng pentode GG | Đ2 Đ3 | Chờ #1, #3, #4, #7. Dữ liệu: gears nhánh `feat/rude-tube-tube-cards`, cuối `DECISIONS.md` |
 | 9 | TS500: null +12 dBu −38 dB, pha 15 kHz, `K` biến áp tạm, `--vfs-out 62.326` fit tay | Đ2 | `libs.zip` không có số liệu. Kế: tìm datasheet OEP của đúng mã biến áp, đo ngoài |
 | 10 | MP573: đo CPU bằng `os-pick --cpu-only --dsp dsp` | Đ3 | Chưa làm |
@@ -45,8 +43,8 @@
 | 13 | Cho một LLM khác (không phải Claude) làm trọn một gear mẫu bằng kit slim | Đ1 | Chưa làm: container không có tài khoản Codex/Gemini |
 | 15 | Card EF86 trong `audio_std.lib` (từ circuit-codex) lệch đường cong datasheet trung vị 14,5 %, tối đa 72,5 %: thay bằng card fit đường cong (trung vị 2,6 %) | Đ2 | Làm cùng #7 |
 | 16 | Dùng `ab763`, `jtm45`, `6g3`, `5f6a` của circuit-codex làm test neo điện áp DC (netlist + điện áp in, dung sai ±20 %, CC-BY-SA) | Đ2 | Chưa làm; kit chưa dùng mạch nào để kiểm |
-| 17 | Card `12AX7` sai độ khuếch đại: gm 800 (RCA: 1250 µS), rp 103k (80k) ở 100 V/−1 V, tự tính lại 23/12. Fit lại theo đường cong datasheet, kiểm bằng bảng khuếch đại GE tr. 2 | Đ2 | Giao subagent, nhánh `fix/model-cards` |
-| 18 | Card `VTL5C3` gắn VERIFIED nhãn PerkinElmer nhưng số lấy từ datasheet bản nhái Coolaudio; R lệch 2–5 lần, nhả ~150 ms so với ≤ 35 ms. Fit lại; chặn VERIFIED khi chỉ có điểm tiêu biểu mà datasheet có đường cong | Đ1 Đ2 | Cùng nhánh #17 |
+| 17 | Card `12AX7` fit lại theo đường cong GE | Đ2 | Đã push `fix/model-cards` (`30c1742`); chờ selftest + duyệt |
+| 18 | Card `VTL5C3` fit lại theo PerkinElmer; slew NE5532/34; chặn VERIFIED khi ít điểm | Đ1 Đ2 | Đã push `fix/model-cards` (`7f00188`); chờ selftest + duyệt |
 | 19 | `NE5532`/`NE5534` chạy SR mặc định 10 V/µs, datasheet TI trong `libs.zip`: 5 và 6 (theo điều kiện đo): ghi `SR=`; điện dung liên cực của triode; test biến áp bằng số Lundahl | Đ2 | SR cùng nhánh #17; phần còn lại chưa làm |
 | 20 | V-STRIP X: CPU ~40 %, chưa có gate riêng, alias chưa chặn, hài MU524 chưa chấm | Đ2 Đ3 | Trước đây không nằm trong plan nào. Xếp sau #9 |
 | 21 | Nguồn: đã chạy đủ 18/18 dòng cho cả MP573 và `rude_tube` | Đ2 | Kết quả + trích dẫn: gears nhánh `feat/rude-tube-tube-cards`, `*/sources/search_results_2026-12-23.tsv` (dòng `extra` gồm cả TS500). Dùng vào #8: dòng lưới 6922EH đo thật, gm g3 của 6AS6. Còn: đổi `search_plan.tsv` khỏi TODO bằng `sources log`; đưa Zout 66 Ω, EIN −126,5 dBu, max in +20/+17/+3 dBu vào `targets.tsv` MP573. KHÔNG TÌM THẤY: THD theo mức của MP573, THD bằng số của Rude Tube, mã biến áp T2 của TS500 |
@@ -63,6 +61,7 @@
 **Chờ tín hiệu, không tự làm:** VS1 segfault pluginval (cần backtrace từ `run_crashcatch.sh`); rewrite lịch sử PDF trên repo public (Thang chưa quyết).
 
 ## 5. Xong gần đây (bằng chứng)
+- 23/12 kit#23 merge `b4e7b19c` (selftest đầy đủ run 51224208665), kit#24 merge `10391537` (run 51224640854): xanh Linux + Windows, cây sau merge trùng cây đã test.
 - 23/12 gears#11 merge `fd7a3dc`, CI 4/4 xanh. kit#22 merge `0ccded0e`, selftest đầy đủ run 51214033433 xanh Linux + Windows.
 - 23/12 2 PDF uTracer: rà hết, xem `AGENT_ERRORS.md` #157.
 - MP573 S002–S004: Thang đã ACCEPT. Runner gears: repo public, không còn giới hạn phút.
