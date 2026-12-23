@@ -396,3 +396,9 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 #164 (23/12) Agent đổi thứ tự việc 4 lần trong một ngày, đặt `rude_tube` trước dù Thang không yêu cầu, và cất đúng việc Thang nhắc nhiều nhất (tìm hết đồ có sẵn). Nhân CPU AVX2 cũng viết tay trước khi tìm thư viện. Chặn: sổ §4 "không lập plan mới", tìm đồ có sẵn trước mọi code mới, bảng phủ `coverage.tsv`.
 
 #165 (23/12) Nhận hai file đề xuất, chỉ trả lời một phần: 37 tên tool không có dòng ghi nào, và 5 điểm tối ưu Highway không được chuyển cho subagent đang viết nhân giải. Chặn: file đề xuất nào cũng phải có bảng trả lời từng mục trong cùng lượt.
+
+#166 (23/12) Tool tìm được để hết ở kho bằng chứng của gears, `kit/TOOLS.md` chỉ có khoảng 9 tool. Agent cầm kit đi không thấy cái nào còn lại, dù "tìm tool có sẵn cho S0-S5" là việc Thang nhắc nhiều nhất ngày. Báo "đã tìm" mà không báo "chưa vào kit". Chặn: tool nào đã xem đều phải có một dòng trong danh mục của KIT (dùng, chạy thử, loại, vì sao); chỉ khi đó mới gọi là xong.
+
+#167 (23/12) Tìm số liệu bằng đúng tên máy đang làm ("MP573 THD") rồi kết luận "chưa thấy". Mạch đó là mạch 1073/BA283, có hàng chục máy cùng họ. Chặn: tìm theo HỌ: mạch gốc, mã linh kiện, mã biến áp và hàng thay thế, máy anh em, đại lượng cần đo, từ khóa của người đo (QuantAsylum, REW, Audio Precision); ghi truy vấn vào sổ tìm.
+
+#168 (23/12) Tự đặt "điều kiện dừng" cho gear khi Thang không yêu cầu dừng. Chặn: không đề nghị đóng hoặc dừng; còn đường làm tốt hơn thì ghi thành việc kế.
