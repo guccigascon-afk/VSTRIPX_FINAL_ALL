@@ -25,7 +25,12 @@
 - Trả lời tiếng Việt, ngắn gọn, kết luận trước, không hỏi việc kỹ thuật nhỏ.
 
 ## 4. Việc mở (làm từ trên xuống)
-**Khóa thứ tự (Thang 23/12, "cứ mất thời gian làm việc lung tung"):** chỉ đóng nốt việc đang chạy dở (#1, #2, #6, #7, #17-#18), rồi #30, rồi #8. Không mở việc nào khác trước khi #30 và #8 xong; ý mới chỉ ghi vào bảng.
+**ĐƯỜNG DUY NHẤT (Thang 23/12: "tiếng + cpu", "cứ viết đủ mọi loại tools từ đầu đến đít à"):**
+1. Kit ĐÓNG BĂNG TÍNH NĂNG: không viết tool, gate, cảnh báo mới. Chỉ sửa lỗi chặn gear đang làm. Đóng nốt #6, #7, #17, #18.
+2. **Tiếng** `rude_tube` (#8): card đèn theo số đo thật → điện áp DC → gain, méo so với ngspice và datasheet. Null với ngspice KHÔNG chứng minh giống máy thật: hai bên dùng chung card nên sai cùng nhau (lưới V3 lệch +2 V từng lọt qua).
+3. **CPU** `rude_tube` (#23): chỉ khi tiếng đã khóa; mỗi lần giảm phải qua `audit-4b` so với bản đã khóa.
+4. **Giảm cân** (#30): lệnh nào làm trọn `rude_tube` không cần, và MP573/TS500 cũng không dùng, thì xóa; chỗ có tool ngoài tốt hơn (`netgen`) thì thay.
+Việc khác chỉ nằm chờ trong bảng.
 
 | # | Việc | Đích | Trạng thái, bước kế |
 |---|---|---|---|
@@ -35,7 +40,7 @@
 | 5 | XONG: soát 71 yêu cầu cũ: 44 xong, 5 bị thay, 19 dở, 2 chưa làm, 1 không rõ | tất cả | Việc sót thành #20–#27 |
 | 6 | Đồng bộ runtime `2abb3d79` (sau kit#23) sang 4 bản gears + báo cáo MP573 | Đ1 | Subagent đang chạy, nhánh gears `chore/sync-runtime-2f9d2655` (tên cũ, nội dung mới) |
 | 7 | Card EF86 (#15), `kit/TOOLS.md` | Đ2 | Xong code `c863866`, `--fast` rc=0; đang duyệt. EF86 mới: 12 tầng khuếch đại datasheet lệch −0,74..+0,84 dB (cũ −8,97..−2,79), đường cong median 7,8 %; fit trên chính bảng đó nên chưa phải kiểm độc lập, giữ UNVERIFIED |
-| 8 | `rude_tube`: thay 3 card đèn, số hóa lại E88CC/6AS6 bằng tool, sinh lại DSP + bằng chứng, đo CPU tầng pentode GG | Đ2 Đ3 | Chờ #1, #3, #4, #7. Dữ liệu: gears nhánh `feat/rude-tube-tube-cards`, cuối `DECISIONS.md` |
+| 8 | `rude_tube`: thay 3 card đèn, số hóa lại E88CC/6AS6 bằng tool, sinh lại DSP + bằng chứng, đo CPU tầng pentode GG | Đ2 Đ3 | ĐANG LÀM: bước tiếng, subagent trên gears `feat/rude-tube-tube-cards`. Dữ liệu: gears nhánh `feat/rude-tube-tube-cards`, cuối `DECISIONS.md` |
 | 9 | TS500: null +12 dBu −38 dB, pha 15 kHz, `K` biến áp tạm, `--vfs-out 62.326` fit tay | Đ2 | `libs.zip` không có số liệu. Kế: tìm datasheet OEP của đúng mã biến áp, đo ngoài |
 | 10 | MP573: đo CPU bằng `os-pick --cpu-only --dsp dsp` | Đ3 | Chưa làm |
 | 11 | Dòng lưới `12AU7`: fit từ Vg +5/+10 V, manual uTracer tr. 51 ghi sai số có thể cỡ 1 V | Đ2 | Chưa tính ảnh hưởng |
