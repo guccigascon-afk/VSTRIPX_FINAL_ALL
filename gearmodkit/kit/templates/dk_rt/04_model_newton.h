@@ -654,7 +654,7 @@
         return false;
     }
 
-    // Active-Set Schur-Complement Newton: partitions active nonlinear ports (|dv| >= theta = 0.05 Vt or active core)
+    // Active-Set Schur-Complement Newton: partitions active nonlinear ports (|dv| >= theta = GMK_DK_FAST_THETA (Vt) or active core)
     // from linear/inactive ports held at DC tangent, solving a small na x na reduced Newton system.
     bool solveActiveSet(double u, double& yOut) noexcept {
         bool act[kMaxActive]{};
@@ -801,6 +801,10 @@
             for (int b = 0; b < na; ++b) acc += Sschur[i * nv + idx[b]] * dx[b];
             s2[i] = acc;
         }
+        bool ok = std::isfinite(y);
+        for (int i = 0; i < ns; ++i) ok &= std::isfinite(s2[i]);
+        if (!ok) return false;                                                 // full Newton decides and counts it
+        ++samples;
         std::swap(s, s2);
         for (int q = 0; q < nv; ++q) { vpp[q] = vprev[q]; vprev[q] = v[q]; v[q] = vn[q]; }
         yOut = y;

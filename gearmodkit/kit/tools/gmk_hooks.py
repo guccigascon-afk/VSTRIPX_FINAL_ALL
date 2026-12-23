@@ -361,7 +361,8 @@ def main():
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
-    except Exception:
+    except Exception as e:
+        print(f'gmk_hooks: unreadable hook payload ({type(e).__name__}: {e}); no gate rule was applied to this call', file=sys.stderr)
         payload = {}
     cc = 'tool_name' in payload or 'hook_event_name' in payload
     payload = from_claude_code(payload)

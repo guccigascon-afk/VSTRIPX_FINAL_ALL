@@ -22,7 +22,7 @@ def cpp_build(src, out, inc):
     sys.path.insert(0, os.path.join(KIT, 'tools'))
     from gmk.core import build_cpp
     rc, log, _ = build_cpp(src, out, include=[inc], opt='-O3'); return rc, log
-def run(cmd, **k): return subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', **k)
+def run(cmd, **k): return subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', **{'timeout': 1800, **k})
 def main(a):
     only = a[a.index('--only') + 1].split(',') if '--only' in a else list(SUITE)
     osf = a[a.index('--os') + 1] if '--os' in a else '8'; thr = float(a[a.index('--null') + 1]) if '--null' in a else -60.0

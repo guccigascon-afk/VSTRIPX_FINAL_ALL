@@ -9,6 +9,8 @@ sys.path.insert(0, os.path.dirname(GMK))
 from gmk import freeze                      # noqa: E402
 from gmk.core import dsp_stamp_line, sha    # noqa: E402
 
+RERUN_CPU = freeze._rerun_cpu
+
 NAME = 'audit4b_X.txt'
 CMD = '# cmd: python3 -I kit/tools/gmk.py audit-4b netlist/x.net --in IN --out OUT --dsp dsp\n'
 LEVEL = ('=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 1000 Hz @ {} dBu, Oracle 8x) ===\n'
@@ -57,6 +59,14 @@ def main():
         if not ok: bad.append(msg)
 
     head = CMD + '@STAMP@\n'
+    import shutil
+    if shutil.which('g++') or shutil.which('clang++'):
+        for code in (0, 3):                       # a bench that prints its CPU line and then dies is not a measurement
+            with tempfile.TemporaryDirectory(prefix='gmk_rc_') as td:
+                with open(os.path.join(td, 'b.cpp'), 'w', encoding='utf-8') as f:
+                    f.write('#include <cstdio>\nint main(){ std::puts("CPU stereo 48 kHz: 100.0 ns/stereo_spl | 0.0048 s/s | 0.48% CPU"); return ' + str(code) + '; }\n')
+                out, err = RERUN_CPU('g++ -O2 b.cpp -o b && ./b', td, 120)
+                chk((err is None and '0.48' in out) if code == 0 else (out is None and 'rc=3' in (err or '')), f'cpu bench rc={code} is read', f'{out!r} {err!r}')
     acc = f'- ACCEPT tests/{NAME} sha256=@SHA@: {REASON}'
     c, o = run(head + GOOD); chk(c == 0, 'control: clean evidence, rc 0 => FROZEN', o)
     c, o = run(head + BAD, rc=1); chk(c == 1, 'control: failing evidence without ACCEPT => NOT FROZEN', o)

@@ -18,6 +18,8 @@ __pycache__/
 .agents/
 scratch/
 *.tmp
+*.bak*
+*_lp.wav
 gearmodkit/kit/gmk_st*/
 gearmodkit/kit/tmp*/
 gearmodkit/dist/

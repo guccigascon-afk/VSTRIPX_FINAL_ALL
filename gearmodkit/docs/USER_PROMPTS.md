@@ -87,3 +87,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 21/12 16:26 NZ: "không đóng băng những gì chưa hết cỡ ... sao biết các project đã hết cỡ, kit đã hết cỡ?" -> TS500 đóng băng chỉ để agent khỏi sửa, không phải "hết cỡ"; nêu rõ cách đo "xong" cho từng project (STATE §2, §0c).
 - 21/12 17:42 NZ: "lẫn rồi thì xem lại bàn giao cẩn thận, bàn giao lẫn nữa thì everything lẫn" -> bàn giao đối chiếu bằng subagent sạch.
 - 21/12 17:51 NZ: "đọc lại toàn bộ chat, update userprompt, dọn dẹp, khử trùng lặp, kiểm đối chiếu, subagent fresh context trước khi đóng thread" -> làm trong thread này.
+- 23/12: "Auto duyệt, ngừng dừng và hỏi duyệt vô nghĩa, làm chậm tiến trình, tôi cho phép, 2 cái kia là ảnh nên tôi accept mp573 xin đừng hỏi lại, sắp compact nên note lại toàn bộ" -> duyệt sẵn push/PR/merge khi kiểm đạt; ACCEPT S002–S004 MP573.

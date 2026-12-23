@@ -905,6 +905,7 @@ public:
             if (dvmax < kActiveTheta) {
                 double y = ydc + Dlin * u + dot(Clin.data(), ds.data(), ns);
                 for (int ci = 0; ci < ncore; ++ci) y += Yc[ci] * x[ci];
+                ++samples;
                 gemv(Alin.data(), ns, ns, ds.data(), gtmp.data(), hasAvx2);
                 if (ncore == 2) {                                              // same operation order as the generic loop below
                     const double x0 = x[0], x1 = x[1];
@@ -918,13 +919,16 @@ public:
                     for (int ci = 0; ci < ncore; ++ci) a += ScV[i * kMaxCore + ci] * x[ci];
                     s2[i] = a;
                 }
+                bool ok = std::isfinite(y);                                    // a NaN input passes the dvmax test (std::max drops NaN)
+                for (int i = 0; i < ns; ++i) ok &= std::isfinite(s2[i]);
+                if (!ok) { ++fails; return 0.0; }                              // keep the last good state
                 std::swap(s, s2);
                 for (int q = 0; q < nv; ++q) { vpp[q] = vprev[q]; vprev[q] = v[q]; v[q] = vdc[q] + rfp[q]; }
                 for (int ci = 0; ci < ncore; ++ci) xPrev[ci] = x[ci];
                 pinOk = false;
                 return y;
             }
-            // Active-Set Schur-Complement Newton on ports exceeding theta = 0.05 Vt
+            // Active-Set Schur-Complement Newton on ports exceeding theta = GMK_DK_FAST_THETA (Vt)
             if (nv <= kMaxActive) {
                 double yAct = 0.0;
                 if (solveActiveSet(u, yAct)) { pinOk = false; return yAct; }
@@ -955,12 +959,13 @@ public:
         return 0.0;
     }
 
-    // 0.16.23: paired stereo SIMD (SSE2 __m128d on x86_64, NEON float64x2_t on ARM64) — reads shared circuit matrices ONCE for both L & R.
+    // 0.16.23: paired stereo SIMD (AVX2+FMA when the CPU has it, else SSE2 __m128d on x86_64, NEON float64x2_t on ARM64) — reads shared circuit matrices ONCE for both L & R.
     // Supports partitioned chains (hasChain) stage-by-stage; falls back to scalar process() if topologies differ or exceed stack bounds.
     void processStereo(Model& R, double uL, double uR, double& yL, double& yR) noexcept {
         auto commitCh = [](Model& ch, double& y) noexcept {
-            bool ok = std::isfinite(y);
-            for (int i = 0; ok && i < ch.ns; ++i) ok = std::isfinite(ch.s2[i]);
+            const double yMax = ch.nv > 0 ? 1e6 : HUGE_VAL, sMax = ch.nv > 0 ? 1e7 : HUGE_VAL;     // same limits as mono: processFullNewton (nv > 0), isfinite only (nv == 0)
+            bool ok = std::fabs(y) < yMax;                                                         // false for NaN and Inf too
+            for (int i = 0; ok && i < ch.ns; ++i) ok = std::fabs(ch.s2[i]) < sMax;
             if (ok) std::swap(ch.s, ch.s2);
             else { ++ch.fails; y = 0.0; }
         };
@@ -2845,7 +2850,7 @@ private:
         return false;
     }
 
-    // Active-Set Schur-Complement Newton: partitions active nonlinear ports (|dv| >= theta = 0.05 Vt or active core)
+    // Active-Set Schur-Complement Newton: partitions active nonlinear ports (|dv| >= theta = GMK_DK_FAST_THETA (Vt) or active core)
     // from linear/inactive ports held at DC tangent, solving a small na x na reduced Newton system.
     bool solveActiveSet(double u, double& yOut) noexcept {
         bool act[kMaxActive]{};
@@ -2992,6 +2997,10 @@ private:
             for (int b = 0; b < na; ++b) acc += Sschur[i * nv + idx[b]] * dx[b];
             s2[i] = acc;
         }
+        bool ok = std::isfinite(y);
+        for (int i = 0; i < ns; ++i) ok &= std::isfinite(s2[i]);
+        if (!ok) return false;                                                 // full Newton decides and counts it
+        ++samples;
         std::swap(s, s2);
         for (int q = 0; q < nv; ++q) { vpp[q] = vprev[q]; vprev[q] = v[q]; v[q] = vn[q]; }
         yOut = y;

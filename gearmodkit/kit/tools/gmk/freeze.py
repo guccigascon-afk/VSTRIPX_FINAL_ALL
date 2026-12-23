@@ -117,6 +117,7 @@ def _rerun_cpu(cmdline, root, timeout):
         if rc is None or rc != 0: return None, 'C++ build failed: ' + (log or '')[-200:]
         if not os.path.isfile(out_bin) and os.path.isfile(out_bin + '.exe'): out_bin += '.exe'
         r = subprocess.run([out_bin], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+        if r.returncode != 0: return None, f'cpu bench ended with rc={r.returncode}: ' + (r.stderr or r.stdout)[-200:]
         return r.stdout, None
     except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
     finally: shutil.rmtree(work, ignore_errors=True)
