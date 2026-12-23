@@ -66,6 +66,7 @@ Chỉ giữ §0c (kế hoạch) và §0e (luật). Toàn bộ nội dung cũ ngu
 - `process()` nhánh `nv == 0`, `tblProcess`, `tblProcessStereo`: kết quả không hữu hạn không được ghi vào trạng thái; y = 0, `fails` +1, `samples` +1, kênh kia không đổi. Test: `kit/tests/test_dk_state_guard.py`.
 - `freeze.py`: ACCEPT đọc bằng `_has_valid_accept`; đọc `returncode`/`stderr` của lệnh chạy lại (ACCEPT hợp lệ chỉ tha `rc=1` có verdict và không crash); bằng chứng CPU thiếu stamp = FAIL. Test: `kit/tests/test_freeze_accept_rc.py`.
 - Gear: không header nào của MP573 / V-STRIP X / rude_tube có OPTO, HYST hay bảng. MP573 render lại bằng `mp573_render` (JUCE 8.0.12): runtime mới bit-identical runtime cũ ở 4 mức; lệch WAV `evidence/audit4b_prod_*` ≤ −178 dB nên giữ WAV cũ.
+- PR #21 đã merge (`835bd84`). Thang 23/12: duyệt sẵn push/PR/merge khi kiểm đạt, không hỏi lại; ACCEPT 2 dòng `ACCEPT_SRC` S002–S004 của MP573. Selftest đầy đủ một lượt: NOT RUN.
 - PHÁT HIỆN MỚI, CHƯA SỬA (đưa vào P1): `-DGMK_DK_FASTPATH=1` (opt-in, mặc định 0) nhánh `linReady` của `process()` vẫn latch NaN (`ce_bjt`: 2000/2000 mẫu sau NaN không hữu hạn); `freeze._rerun_cpu` chưa đọc `returncode` của bench.
 
 **PHIÊN 23/12 (Audit đối kháng 3 nhóm không ngữ cảnh + Vá lỗi TDD RED→GREEN; PR #19):**

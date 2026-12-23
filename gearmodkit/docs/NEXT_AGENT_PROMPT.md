@@ -22,8 +22,8 @@
 ## 4. Luật không thương lượng (Thang)
 - **Strict TDD:** viết test FAIL (RED) trước → sửa tối thiểu → PASS (GREEN) → verify. Không nới ngưỡng để qua.
 - **ĐẠT = lệnh + `rc` trong cùng phiên.** Không tin lời agent trước nếu chưa chạy lại.
-- **Nhánh & PR:** Kit chỉ PR vào `feat/v1-kit-and-vstripx`; `gmk-gears` qua PR vào `main`. Không force-push, không rewrite history. Merge chỉ khi Thang duyệt.
-- **Không đóng băng** thứ chưa hết cỡ. **`ACCEPT` chỉ người ký** (`--approvals FILE` ngoài Project), agent không tự ký.
+- **Nhánh & PR:** Kit chỉ PR vào `feat/v1-kit-and-vstripx`; `gmk-gears` qua PR vào `main`. Không force-push, không rewrite history. **Thang duyệt sẵn (23/12): push, mở PR và merge PR trong 2 repo này khi test/CI đạt, KHÔNG dừng lại hỏi.** Kit merge trước, gears ngay sau rồi chạy lại CI gears. CI kit `skipped` trên PR cùng repo, chạy thật sau merge: phải xem kết quả đó.
+- **Không đóng băng** thứ chưa hết cỡ. **`ACCEPT` chỉ người ký** (`--approvals FILE` ngoài Project), agent không tự ký. MP573 S002–S004: Thang ĐÃ ACCEPT 23/12, không hỏi lại.
 - **Không tạo file `.md` kế hoạch mới:** sửa tại chỗ `STATE.md`, `HANDOFF.md`, file này.
 - Trả lời tiếng Việt, ngắn gọn, kết luận trước, không hỏi việc kỹ thuật nhỏ.
 
@@ -31,6 +31,9 @@
 
 ### P0 — ĐÃ SỬA 23/12 (runtime `13e7168f4741`; số liệu + test: `STATE.md`, mục PHIÊN 23/12 P0)
 Bảng OPTO/HYST, NaN latch ở `nv == 0` scalar và đường bảng, 3 lỗi `freeze.py`. Chạy lại: `test_dk_state_guard.py`, `test_freeze_accept_rc.py`, `test_d4_rt_pot_ydc.py`, `test_freeze.py`.
+
+**Trạng thái 23/12:** kit PR #21 ĐÃ MERGE (`835bd84`). gears PR #11 (`chore/sync-runtime-13e7168f`): CI lần đầu đỏ chỉ ở bước so runtime vì kit chưa merge; chạy lại, xanh thì merge. Việc kế: P1 trên nhánh kit `fix/p1-audit`. P1 sửa runtime thì phải đồng bộ lại 4 bản gears + 5 báo cáo MP573 một lần ở cuối, không làm từng mục.
+Bẫy đã gặp: sửa file trong kit phải `gmk.py manifest --update` trước khi chạy test gate; `gmk freeze` MP573 chạy quá 400 s; `audit-4b` MP573 đọc WAV tĩnh nên phải render lại mới kiểm được runtime mới.
 
 ### P1 — Medium, Hygiene & Docs Drift (gom 1 PR gọn)
 - **Code & Hygiene:**
@@ -57,4 +60,5 @@ Bảng OPTO/HYST, NaN latch ở `nv == 0` scalar và đường bảng, 3 lỗi `
 
 ### P3 — Chờ tín hiệu / Quyết định của Thang (không tự làm)
 - **VS1** (pluginval Linux segfault ngắt quãng): chỉ sửa khi `gmk-gears/tools/run_crashcatch.sh` bắt được backtrace thật trên CI.
-- Chờ Thang quyết định: ký 2 `ACCEPT` (S002–S004 GroupDIY) của `mp573_gate` và có rewrite lịch sử PDF cũ trên repo public `VSTRIPX_FINAL_ALL` hay không.
+- 2 `ACCEPT` MP573 (S002–S004): XONG, Thang accept 23/12. `check --release` không cờ vẫn `rc=2` vì `--approvals` chỉ khớp dòng `ACCEPT <file> sha256=`, không khớp `ACCEPT_SRC`; dùng `--allow-accept` như CI. Đây là giới hạn tool, không phải việc chờ Thang.
+- Rewrite lịch sử PDF cũ trên repo public `VSTRIPX_FINAL_ALL`: Thang chưa quyết; không tự làm, không hỏi lại mỗi lượt.
