@@ -8,7 +8,7 @@ Trước khi tự viết script hoặc đọc bằng mắt: tìm việc ở bả
 | Chữ, bảng số trong PDF | `pdftotext -layout`, `pdfplumber` | dùng trong `gmk.py sources` |
 | PDF có nét vector hay chỉ là ảnh quét | `pdfimages -list <pdf>`; WPD `vectors <pdf> --page N` | JJ E88CC: có nét vector; EF86 Philips, 6AS6 Tung-Sol: ảnh quét |
 | CSV → `.MODEL` | `fit_curve.py`, kiểm bằng `gmk.py curve-check` | selftest |
-| Đường cong đèn → card TRIODE/PENTODE | `fit_curve.py triode\|pentode` (pentode cần cả hàng Ia lẫn Ig2) | EF86 Philips, 210 điểm Ia: trung vị 3,36 %, tối đa 26,4 %. Khớp đường cong chưa đủ: cùng card đó cho gain tầng RC thấp 1,4 đến 6,8 dB so với bảng datasheet, nên phải so thêm bảng tầng khuếch đại |
+| Đường cong đèn → card PENTODE/TRIODE | **VTSpicer** (`4109code/vtspicer`, MIT), model `koren`, chạy bằng Node, xem mục dưới; triode còn có `fit_curve.py triode` | EF86 Philips, 210 điểm Ia: trung vị 3,29 %, tối đa 24,3 % (`curve-check`). Khớp đường cong chưa đủ: card đó cho gain tầng RC thấp 1,7 đến 7,0 dB so với bảng datasheet, nên phải so thêm bảng tầng khuếch đại bằng `gmk.py spice ac` |
 | File đo đèn uTracer `.utd` → subckt SPICE | [`safe-tube-model-fit`](https://github.com/ivanshyu/safe-tube-model-fit) (MIT), chỉ để đối chiếu | Cùng 210 điểm EF86, công thức `derk`: trung vị 1,16 % (tốt hơn), tối đa 35,2 % (xấu hơn). Phương trình của nó không có trong runtime của kit, nên card không dùng được cho `dk` |
 | Số đo đèn thật (`.utd`) | [`audio-projects/tube-models`](https://github.com/audio-projects/tube-models), thư mục `src/test-assets` | ECC81, ECC82, ECC83 (155 đến 186 hàng), PF86 nối triode (217 hàng). Repo không có file giấy phép: đừng chép vào kit. Không có E88CC, 6AS6, EF86 nối pentode |
 | SPICE → `.net` | `extra/import_cir.py` | selftest |
@@ -64,6 +64,28 @@ Kết quả so với 375 điểm số hóa bằng script riêng (hai cách khớ
 
 Dòng đầu CSV đưa vào kit: `# src=<id> page=<p> method=plot tool=WebPlotDigitizer`. PDF vector: `method=vector tool=...`. Bảng số in sẵn: `method=table`.
 `fit_curve.py` và `gmk.py curve-check` từ chối `method=plot` không ghi `tool=`, hoặc ghi `tool=eye`.
+
+## Fit card PENTODE bằng VTSpicer
+
+Phương trình `koren` của VTSpicer là đúng phương trình PENTODE của kit khi `VCT=0`, `KVC=0`; chỉ khác hệ số: **`KG1` của kit = `KG1` của VTSpicer / 2**. Tool không có lệnh dòng lệnh, gọi thẳng thư viện của nó (đơn vị ampe):
+```
+git clone https://github.com/4109code/vtspicer.git ~/vtspicer
+node fit.mjs ~/vtspicer data.csv
+```
+`fit.mjs`, với CSV có cột `quantity,vg2_v,vg1_v,vg3_v,va_v,current_ma`, chỉ hàng Vg3 = 0, đủ cả Ia và Ig2:
+```
+import fs from 'node:fs';
+const [dir, csv] = process.argv.slice(2);
+const { fitToTargets, getModel } = await import(fs.realpathSync(dir) + '/lib/tube.js');
+const rows = fs.readFileSync(csv, 'utf8').split(/\r?\n/).map(l => l.split(','));
+const pts = (q, kind) => rows.filter(r => r[0] === q).map(r => ({ Eg: +r[2], Eg2: +r[1], Ep: +r[4], ip: r[5] / 1000, kind, w: 1 / r[5] }));
+let p = { ...getModel('koren').defaults.pentode, VCT: 0, KVC: 0 };
+for (let k = 0; k < 10; k++) p = fitToTargets('koren', 'pentode', p, pts('Ia', 'plate'), { iterations: 300, keys: ['MU', 'EX', 'KG1', 'KP', 'KVB'] });
+for (let k = 0; k < 5; k++) p = fitToTargets('koren', 'pentode', p, pts('Ig2', 'screen'), { iterations: 300, keys: ['KG2'] });
+const f = x => x.toPrecision(6);
+console.log(`.MODEL NAME PENTODE (MU=${f(p.MU)} EX=${f(p.EX)} KG1=${f(p.KG1 / 2)} KG2=${f(p.KG2)} KP=${f(p.KP)} KVB=${f(p.KVB)})`);
+```
+`w: 1 / r[5]` = sai số tương đối (bỏ đi thì tối đa 41,7 %). Card in ra vẫn là UNVERIFIED cho tới khi `curve-check` và datasheet xác nhận.
 
 ## Đã thử hoặc đã xem, không dùng
 Bốn skill số hóa khác, cùng ảnh JJ E88CC trang 2 (7 đường cùng màu trên lưới cùng màu), so với nét vector của PDF, phần Ia > 1 mA. Mỗi tool lấy cách chạy tốt nhất trong các cách đã thử:
