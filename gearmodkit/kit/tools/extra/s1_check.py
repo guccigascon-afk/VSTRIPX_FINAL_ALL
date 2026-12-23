@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""s1_check.py bom-diff|wire-diff|op-compare ... (S1: netlist vs BOM / dây schematic / điểm DC).
+"""s1_check.py bom-diff|op-compare ... (S1: netlist vs BOM / điểm DC).
 Chuyển từ gmk.py ở 0.14.0 (lệnh hiếm). Logic giữ nguyên; helper lấy từ gmk.py."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import audit_netlist, check_sync
+from gmk.core import REMOVED
 from gmk.dk import dk_setup
 from gmk.spice import fixtures, run_ngspice, spice_deck
 
@@ -148,130 +149,6 @@ def cmd_bom_diff(a):
         sys.exit(1)
     print(f'PASS | {len(parts)} BOM refs | {len(instances)} netlist instances | 0 mismatches')
 
-def cmd_wire_diff(a):
-    """python3 kit/tools/extra/s1_check.py wire-diff <net> <groups.txt> [--board B] [--pins PINS.csv] [--modes MODES.tsv]"""
-    from collections import defaultdict
-    import csv
-    a = list(a)
-    opt = {'--board': None, '--pins': None, '--modes': None}
-    for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
-    if len(a) != 2: sys.exit(cmd_wire_diff.__doc__)
-    net, grp_path = a
-    if not os.path.isfile(net): sys.exit(f'FAIL netlist not found: {net}')
-    if not os.path.isfile(grp_path): sys.exit(f'FAIL groups file not found: {grp_path}')
-    exp_groups = defaultdict(set)
-    exp_states = {'/': set(), '?': set()}
-    seen = set()
-    board = opt['--board'] or ''
-    for num, raw in enumerate(open(grp_path, encoding='utf8').read().splitlines(), 1):
-        line = raw.strip()
-        if not line or line.startswith('#'):
-            continue
-        if line.startswith('[') and line.endswith(']'):
-            board = line[1:-1].split()[0]
-            continue
-        if opt['--board'] and board != opt['--board']:
-            continue
-        tokens = line.split()
-        key = tokens.pop(0) if tokens[0].startswith('@') or tokens[0] in exp_states else num
-        pins = {f'{board}.{t}' if board else t for t in tokens}
-        dup = seen & pins
-        if len(pins) != len(tokens) or dup:
-            sys.exit(f'FAIL {grp_path}:{num}: duplicate pin(s) {sorted(dup)}')
-        seen.update(pins)
-        (exp_states[key] if key in exp_states else exp_groups[key]).update(pins)
-    expected = {frozenset(p) for p in exp_groups.values()}
-
-    act_groups = defaultdict(set)
-    act_states = {'/': set(), '?': set()}
-    pin_table = []
-    seen_net = set()
-    cur_board, cur_page = '', ''
-    for raw in open(net, encoding='utf8').read().splitlines():
-        line = raw.split('#')[0].strip()
-        if not line:
-            continue
-        if line.startswith('.section '):
-            parts = line.split()
-            cur_board = parts[1] if len(parts) > 1 else ''
-            cur_page = parts[2] if len(parts) > 2 else ''
-            continue
-        if line.startswith('.'):
-            continue
-        if opt['--board'] and cur_board != opt['--board']:
-            continue
-        ref, kind, value, *terms = line.split()
-        for term in terms:
-            pin, node = term.split('=', 1)
-            pk = f'{cur_board}.{ref}.{pin}' if cur_board else f'{ref}.{pin}'
-            if pk in seen_net:
-                sys.exit(f'FAIL netlist duplicate pin: {pk}')
-            seen_net.add(pk)
-            if node == '-':
-                status = 'open_throw'; act_states['/'].add(pk)
-            elif node.startswith('?'):
-                status = 'unshown'; act_states['?'].add(pk)
-            else:
-                status = 'connected'; act_groups[node].add(pk)
-            pin_table.append((cur_board, cur_page, ref, kind, value, pin, node, status))
-    actual = {frozenset(p) for p in act_groups.values()}
-
-    errs = []
-    if actual != expected:
-        for lbl, diff in (('Expected only', expected - actual), ('Actual only', actual - expected)):
-            for g in sorted(tuple(sorted(x)) for x in diff):
-                errs.append(f'FAIL {lbl}: {" ".join(g)}')
-    for st_k, st_name in (('/', 'open_throw'), ('?', 'unshown')):
-        if act_states[st_k] != exp_states[st_k]:
-            miss = sorted(exp_states[st_k] - act_states[st_k])
-            extra = sorted(act_states[st_k] - exp_states[st_k])
-            if miss: errs.append(f'FAIL {st_name} expected: {" ".join(miss)}')
-            if extra: errs.append(f'FAIL {st_name} extra: {" ".join(extra)}')
-    if errs:
-        print('\n'.join(errs))
-        sys.exit(1)
-    if opt['--pins']:
-        with open(opt['--pins'], newline='', encoding='utf-8-sig') as f:
-            r = csv.reader(f)
-            hdr = next(r, None)
-            if hdr != ['board', 'schematic_page', 'ref', 'kind', 'schematic_value', 'pin', 'net', 'status'] or [tuple(x) for x in r] != pin_table:
-                sys.exit(f'FAIL PINS.csv mismatch against {net}')
-    mode_cnt = 0
-    if opt['--modes']:
-        rows_net, _ = audit_netlist.read(net)
-        by_ref = {}
-        for (b_, r_), val_ in rows_net.items():
-            if opt['--board'] and b_ not in (opt['--board'], None): continue
-            by_ref.setdefault(r_, []).append((b_, val_))
-        with open(opt['--modes'], newline='', encoding='utf-8-sig') as f:
-            mrows = list(csv.DictReader(f, delimiter='\t'))
-        seen_m = set()
-        m_errs = []
-        for mr in mrows:
-            key_m = (mr['ref'], mr['drawing_position'])
-            if key_m in seen_m:
-                m_errs.append(f'FAIL MODES duplicate {key_m}')
-                continue
-            seen_m.add(key_m)
-            pos = mr['drawing_position']
-            for pole in ('a', 'b'):
-                pref = mr[f'pole_{pole}']
-                matches = by_ref.get(pref, [])
-                if len(matches) != 1:
-                    m_errs.append(f'FAIL MODES {pref}: expected 1 netlist instance, found {len(matches)}')
-                    continue
-                pins_m = matches[0][1][2]
-                exp_net = '-' if pos == 'MID' else pins_m.get(pos, '<missing>')
-                if mr[f'{pole}_common_connects_to'] != exp_net:
-                    m_errs.append(f'FAIL MODES {pref}.{pos}: expected {mr[f"{pole}_common_connects_to"]}, got {exp_net}')
-        if m_errs:
-            print('\n'.join(m_errs))
-            sys.exit(1)
-        mode_cnt = len(mrows)
-    extra_m = f' | {mode_cnt} switch modes' if opt['--modes'] else ''
-    print(f'PASS | {len(actual)} wire groups | {len(pin_table)} pins | {len(act_states["/"])} open throws | {len(act_states["?"])} unshown pins{extra_m}')
-
 def cmd_op_compare(a):
     """python3 kit/tools/extra/s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib]
          [--map sync_map.tsv] [--close ..] [--gnd GND,0V] [--tol 0.1] [--rel 0.0]"""
@@ -378,6 +255,7 @@ def cmd_op_compare(a):
     print(f'PASS | op-compare: {len(tps)}/{len(tps)} test points within tolerance')
 
 if __name__ == '__main__':
-    cmds = {'bom-diff': cmd_bom_diff, 'wire-diff': cmd_wire_diff, 'op-compare': cmd_op_compare}
+    cmds = {'bom-diff': cmd_bom_diff, 'op-compare': cmd_op_compare}
+    if sys.argv[1:2] == ['wire-diff']: sys.exit('FAIL `wire-diff` was removed from the kit: ' + REMOVED['wire-diff'])     # also what `check` prints for an old Gate key `wire_args:`
     if len(sys.argv) < 2 or sys.argv[1] not in cmds: sys.exit(__doc__)
     cmds[sys.argv[1]](sys.argv[2:])

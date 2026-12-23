@@ -481,7 +481,7 @@ def selftest_wp1():
 
 
 def selftest_wp2():
-    """WP2: bom-diff, wire-diff, op-compare pass on clean netlist and FAIL naming exact ref/pin/tp on 1-item tamper."""
+    """WP2: bom-diff, op-compare pass on clean netlist and FAIL naming exact ref/pin/tp on 1-item tamper."""
     import tempfile
     bad = 0
     def ok(name, cond, extra=''):
@@ -503,21 +503,6 @@ def selftest_wp2():
         open(j('n_bad_val.net'), 'w', encoding='utf-8').write(".section MAIN 1\nR1 R 22k 1=IN 2=MID\nR2 R 10k 1=MID 2=0V\nD1 D 1N4148 A=MID K=0V\n")
         rc, o = run('bom-diff', j('n_bad_val.net'), j('bom.csv'))
         ok('WP2 bom-diff tampered R1 -> FAIL MAIN.R1', rc == 1 and 'MAIN.R1' in o, o)
-
-        open(j('groups.txt'), 'w', encoding='utf-8').write("[MAIN 1]\nR1.1\nR1.2 R2.1 D1.A\n@0V R2.2 D1.K\n")
-        rc, o = run('wire-diff', j('n.net'), j('groups.txt'))
-        ok('WP2 wire-diff clean -> PASS', rc == 0 and 'PASS' in o, o)
-        open(j('n_bad_wire.net'), 'w', encoding='utf-8').write(".section MAIN 1\nR1 R 10k 1=IN 2=MID\nR2 R 10k 1=IN 2=0V\nD1 D 1N4148 A=MID K=0V\n")
-        rc, o = run('wire-diff', j('n_bad_wire.net'), j('groups.txt'))
-        ok('WP2 wire-diff tampered R2.1 -> FAIL R2.1', rc == 1 and 'MAIN.R2.1' in o, o)
-        open(j('sw.net'), 'w', encoding='utf-8').write('.section MAIN 1\nSW1a SW DPDT C=C1 HI=H1 LO=-\nSW1b SW DPDT C=C2 HI=H2 LO=L2\nR1 R 1k 1=C1 2=H1\nR2 R 1k 1=C2 2=H2\nR3 R 1k 1=L2 2=0V\n')
-        open(j('modes.tsv'), 'w', encoding='utf-8').write('ref\tcontrol\tdrawing_position\tmode\tpole_a\ta_common_connects_to\tpole_b\tb_common_connects_to\nSW1\tBYP\tHI\tON\tSW1a\tH1\tSW1b\tH2\nSW1\tBYP\tMID\tMUTE\tSW1a\t-\tSW1b\t-\nSW1\tBYP\tLO\tOFF\tSW1a\t-\tSW1b\tL2\n')
-        open(j('sw_grp.txt'), 'w', encoding='utf-8').write('[MAIN 1]\nSW1a.C R1.1\nSW1a.HI R1.2\nSW1b.C R2.1\nSW1b.HI R2.2\nSW1b.LO R3.1\n@0V R3.2\n/ SW1a.LO\n')
-        rc, o = run('wire-diff', j('sw.net'), j('sw_grp.txt'), '--modes', j('modes.tsv'))
-        ok('WP2 wire-diff --modes clean -> PASS', rc == 0 and '3 switch modes' in o, o)
-        open(j('modes_bad.tsv'), 'w', encoding='utf-8').write('ref\tcontrol\tdrawing_position\tmode\tpole_a\ta_common_connects_to\tpole_b\tb_common_connects_to\nSW1\tBYP\tHI\tON\tSW1a\tH1\tSW1b\tWRONG\n')
-        rc, o = run('wire-diff', j('sw.net'), j('sw_grp.txt'), '--modes', j('modes_bad.tsv'))
-        ok('WP2 wire-diff --modes tampered SW1b.HI -> FAIL SW1b.HI', rc == 1 and 'SW1b.HI' in o, o)
 
         open(j('op.net'), 'w', encoding='utf-8').write(".section MAIN 1\nR1 R 10k 1=VCC 2=TP1\nR2 R 10k 1=TP1 2=0V\n")
         open(j('map.tsv'), 'w', encoding='utf-8').write("VCC\t-\tsource\tdc\t15\n")
@@ -741,7 +726,7 @@ def selftest_v131():
     txt = {d: open(d, encoding='utf8').read() for d in docs}
     bad_paths = sorted({m for t_ in txt.values() for m in re.findall(r'<kit>/([\w./-]+)', t_) if not os.path.exists(os.path.join(KIT, m))})
     ok('v0.13.1 every <kit>/<path> in AGENTS/stages/skills exists', not bad_paths, str(bad_paths))
-    known = {'check', 'lock', 'ac', 'ear', 'spice', 'freeze', 'dk', 'sources', 'bom-diff', 'wire-diff', 'op-compare', 'init', 'stage', 'study', 'anchor',
+    known = {'check', 'lock', 'ac', 'ear', 'spice', 'freeze', 'dk', 'sources', 'bom-diff', 'op-compare', 'init', 'stage', 'study', 'anchor',
              'audit-4b', 'audit-diff', 'os-pick', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
     bad_cmds = sorted({m for t_ in txt.values() for m in re.findall(r'gmk\.py ([a-z][a-z0-9-]+)', t_) if m not in known})
     ok('v0.13.1 every `gmk.py <cmd>` in docs is a real subcommand', not bad_cmds, str(bad_cmds))

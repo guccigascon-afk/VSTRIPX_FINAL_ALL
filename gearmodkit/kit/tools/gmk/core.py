@@ -88,12 +88,13 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
         return subprocess.CompletedProcess(cmd, EXIT_TOOL_ERROR, stdout='', stderr=msg)
 
 KIT = os.path.dirname(HERE)
-EXTRA = {'bom-diff': 's1_check.py', 'wire-diff': 's1_check.py', 'op-compare': 's1_check.py', 'audit-mutate': 'audit_mutate.py'}   # lệnh hiếm: tools/extra/
+EXTRA = {'bom-diff': 's1_check.py', 'op-compare': 's1_check.py', 'audit-mutate': 'audit_mutate.py'}   # lệnh hiếm: tools/extra/
 REMOVED = {   # deleted commands -> what to use
     'abx': '`gmk.py os-pick` decides between "ignore" and "fix"',
     'capability-audit': '`gmk.py check` runs the same rule (line `capability`)',
     'replay': '`gmk.py freeze --root <Project>` re-runs the evidence',
     'import-cir': 'write the `.net` netlist from the schematic (S1), one part per line',
+    'wire-diff': 'compare two independent readings with netgen-lvs (kit/TOOLS.md) and drop `wire_args:` from the Gate',
 }
 def _tool(cmd):
     """script that runs `cmd`: tools/extra/<file> for moved commands, else gmk.py"""

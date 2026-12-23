@@ -219,6 +219,7 @@ try:
     attack("X3 BOM disagrees with netlist (R2 22k vs 10k)", "FAIL", lambda: bom_setup("22k"))
     def bom_gone(): bom_setup(); os.remove(os.path.join(P, "bom.csv"))
     attack("X3b saved BOM file removed", "S1 bom", bom_gone)
+    attack("X3c old Gate key wire_args is refused, not skipped", "netgen", lambda: edit("DECISIONS.md", "- dsp_src:", "- wire_args: groups.txt\n- dsp_src:"))
 
     # X1g: evidence glued from two runs: a second stamp line from other source must not hide behind the first
     def two_stamps():
@@ -241,5 +242,5 @@ try:
 finally:
     shutil.rmtree(td, ignore_errors=True)
 
-print("FAIL:\n" + "\n".join(fails) if fails else "PASS (X0, X1, X1b-h, X2, X2b-e, X3, X3b caught; controls pass)")
+print("FAIL:\n" + "\n".join(fails) if fails else "PASS (X0, X1, X1b-h, X2, X2b-e, X3, X3b, X3c caught; controls pass)")
 sys.exit(1 if fails else 0)

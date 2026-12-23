@@ -32,29 +32,17 @@ def cmd_audit_mutate(a):
         return r.returncode, (r.stdout + r.stderr).strip()
     aud = os.path.join(HERE, 'audit_netlist.py')
     cs = os.path.join(HERE, 'check_sync.py')
-    # Build clean baseline BOM, wire-groups, op-tp for the board
+    # Build clean baseline BOM for the board
     b_rows = {r: v for (b_, r), v in rows.items() if not opt['--board'] or b_ in (opt['--board'], None)}
     bom_lines = ['board,status,refs,value_as_printed,qty']
     for r, (t_, v_, _) in sorted(b_rows.items()):
         bom_lines.append(f'{opt["--board"] or ""},fitted,{r},{v_},1')
     open(j('base.csv'), 'w', encoding='utf-8').write('\n'.join(bom_lines) + '\n')
-    from collections import defaultdict
-    grp_m = defaultdict(list); open_t = []; unsh = []
-    for r, (_, _, pins) in sorted(b_rows.items()):
-        for pk, pn in pins.items():
-            if pn == '-': open_t.append(f'{r}.{pk}')
-            elif pn.startswith('?'): unsh.append(f'{r}.{pk}')
-            else: grp_m[pn].append(f'{r}.{pk}')
-    grp_lines = ([f'[{opt["--board"]} 1]'] if opt['--board'] else []) + [' '.join(v) for v in grp_m.values()]
-    if open_t: grp_lines.append('/ ' + ' '.join(open_t))
-    if unsh: grp_lines.append('? ' + ' '.join(unsh))
-    open(j('base.grp'), 'w', encoding='utf-8').write('\n'.join(grp_lines) + '\n')
     open(j('base.h'), 'w', encoding='utf-8').write(f'constexpr double {r_ref} = {r_val:g};\n')
     b_args = ['--board', opt['--board']] if opt['--board'] else []
     for bl_lbl, (bl_rc, bl_out) in (
         ('check_sync', run_t(cs, net, j('base.h'), *b_args)),
         ('bom-diff', run_t(os.path.join(HERE, 'extra', 's1_check.py'), 'bom-diff', net, j('base.csv'), *b_args)),
-        ('wire-diff', run_t(os.path.join(HERE, 'extra', 's1_check.py'), 'wire-diff', net, j('base.grp'), *b_args)),
     ):
         if bl_rc != 0:
             shutil.rmtree(td, ignore_errors=True)
@@ -83,7 +71,7 @@ def cmd_audit_mutate(a):
     muts.append(('M09 gmk:off no reason', run_t(cs, net, j('h09.h'), *(['--board', opt['--board']] if opt['--board'] else [])), 'gmk marker'))
     open(j('h10.h'), 'w', encoding='utf-8').write(f'// netlist {os.path.basename(net)} sha256 {"0"*64} board {opt["--board"] or "-"} ns net | GENERATED\nconstexpr double {r_ref} = {r_val:g};\n')
     muts.append(('M10 STALE header', run_t(cs, net, j('h10.h'), *(['--board', opt['--board']] if opt['--board'] else [])), 'STALE'))
-    # 11-15: bom-diff & wire-diff
+    # 11-15: bom-diff
     b_mut = '\n'.join(bom_lines).replace(f',{r_ref},{b_rows[r_ref][1]},1', f',{r_ref},999M,1', 1)
     open(j('m11.csv'), 'w', encoding='utf-8').write(b_mut + '\n')
     muts.append(('M11 bom-diff val', run_t(os.path.join(HERE, 'extra', 's1_check.py'), 'bom-diff', net, j('m11.csv'), *(['--board', opt['--board']] if opt['--board'] else [])), r_ref))
@@ -91,10 +79,10 @@ def cmd_audit_mutate(a):
     muts.append(('M12 bom-diff bad qty', run_t(os.path.join(HERE, 'extra', 's1_check.py'), 'bom-diff', net, j('m12.csv'), *(['--board', opt['--board']] if opt['--board'] else [])), 'invalid qty'))
     open(j('m13.csv'), 'w', encoding='utf-8').write('\n'.join(bom_lines[:-1]) + '\n')
     muts.append(('M13 bom-diff missing', run_t(os.path.join(HERE, 'extra', 's1_check.py'), 'bom-diff', net, j('m13.csv'), *(['--board', opt['--board']] if opt['--board'] else [])), 'missing in BOM'))
-    open(j('m14.grp'), 'w', encoding='utf-8').write('\n'.join(grp_lines).replace(f'{r_ref}.1', f'{r_ref}.1 MUT_EXTRA.1', 1) + '\n')
-    muts.append(('M14 wire-diff extra pin', run_t(os.path.join(HERE, 'extra', 's1_check.py'), 'wire-diff', net, j('m14.grp'), *(['--board', opt['--board']] if opt['--board'] else [])), 'MUT_EXTRA'))
-    open(j('m15.grp'), 'w', encoding='utf-8').write('\n'.join(grp_lines) + f'\n/ {r_ref}.99\n')
-    muts.append(('M15 wire-diff open throw', run_t(os.path.join(HERE, 'extra', 's1_check.py'), 'wire-diff', net, j('m15.grp'), *(['--board', opt['--board']] if opt['--board'] else [])), r_ref))
+    open(j('m14.csv'), 'w', encoding='utf-8').write('\n'.join(bom_lines) + f'\n{opt["--board"] or ""},fitted,RMUT_M,1k,1\n')
+    muts.append(('M14 bom-diff not drawn', run_t(os.path.join(HERE, 'extra', 's1_check.py'), 'bom-diff', net, j('m14.csv'), *b_args), 'RMUT_M'))
+    open(j('m15.csv'), 'w', encoding='utf-8').write('\n'.join(bom_lines).replace(f',fitted,{r_ref},{b_rows[r_ref][1]},1', f',dnp,{r_ref},{b_rows[r_ref][1]},0', 1) + '\n')
+    muts.append(('M15 bom-diff DNP drawn', run_t(os.path.join(HERE, 'extra', 's1_check.py'), 'bom-diff', net, j('m15.csv'), *b_args), f'{r_ref}: dnp in BOM'))
     # 16-20: ac / dk / op-compare CLI & netlist guards
     open(j('m16.net'), 'w', encoding='utf-8').write('.section T 1\nR1 R 10k 1=VCC 2=TP1\nR2 R 10k 1=TP1 2=0V\n')
     open(j('m16.tsv'), 'w', encoding='utf-8').write('VCC\t-\tsource\tdc\t10\n')
