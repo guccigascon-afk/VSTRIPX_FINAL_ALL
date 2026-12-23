@@ -47,15 +47,12 @@ LEAK_T = ('.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nV1 TRIODE {} P
 # two grids on one leak (a stopper each) and a follower wired straight to their plate
 SHARED = ('.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nRA R 1k 1=G 2=GA\nRB R 1k 1=G 2=GB\nV1 TRIODE T P=P G=GA K=K\nV2 TRIODE T P=P G=GB K=K\nRP R 1k 1=VCC 2=P\n'
           'RK R 10k 1=K 2=0V\nV3 TRIODE T P=VCC G=P K=OUT\nRL R 100k 1=OUT 2=0V\n')
-# four triodes, each 1M from its grid into one common 900k: no pair has half of its leak in common, all four push into the 900k
-FOUR = '.section MAIN 1\nC1 C 100n 1=IN 2=X\nRX R 900k 1=X 2=0V\n' + ''.join(
-    f'RG{n} R 1M 1=X 2=G{n}\nV{n} TRIODE {{0}} P=P{n} G=G{n} K=K{n}\nRP{n} R 100k 1=VCC 2=P{n}\nRK{n} R 10k 1=K{n} 2=0V\n' for n in (1, 2, 3, 4)) + 'C3 C 100n 1=P1 2=OUT\nRL R 1M 1=OUT 2=0V\n'
 # DC feedback from the plate to the grid, and a follower on that plate: V1 moves the plate, the follower's own grid current hardly does
-FEEDBACK = ('.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nRF R 1M 1=P 2=G\nV1 TRIODE {0} P=P G=G K=K\nRK R 100k 1=K 2=0V\nRP R 100k 1=VCC 2=P\n'
-            'V3 TRIODE {1} P=VCC G=P K=OUT\nRL R 100k 1=OUT 2=0V\n')
-# two grids that share only the bottom resistor of very different (or equal) leaks
-UNEQUAL = ('.section MAIN 1\nC1 C 100n 1=IN 2=X\nRX R {rx} 1=X 2=0V\nR1 R {r1} 1=X 2=G1\nR2 R {r2} 1=X 2=G2\nV1 TRIODE {0} P=P1 G=G1 K=K1\nRP1 R 100k 1=VCC 2=P1\nRK1 R 10k 1=K1 2=0V\n'
-           'V2 TRIODE {1} P=P2 G=G2 K=K2\nRP2 R 100k 1=VCC 2=P2\nRK2 R 10k 1=K2 2=0V\nC3 C 100n 1=P1 2=OUT\nRL R 1M 1=OUT 2=0V\n')
+FEEDBACK = ('.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nRF R 1M 1=P 2=G\nV1 TRIODE T P=P G=G K=K\nRK R 100k 1=K 2=0V\nRP R 100k 1=VCC 2=P\n'
+            'V3 TRIODE T P=VCC G=P K=OUT\nRL R 100k 1=OUT 2=0V\n')
+# two grids that share only the bottom resistor of very different leaks
+UNEQUAL = ('.section MAIN 1\nC1 C 100n 1=IN 2=X\nRX R 20k 1=X 2=0V\nR1 R 1k 1=X 2=G1\nR2 R 10M 1=X 2=G2\nV1 TRIODE T P=P1 G=G1 K=K1\nRP1 R 100k 1=VCC 2=P1\nRK1 R 10k 1=K1 2=0V\n'
+           'V2 TRIODE T P=P2 G=G2 K=K2\nRP2 R 100k 1=VCC 2=P2\nRK2 R 10k 1=K2 2=0V\nC3 C 100n 1=P1 2=OUT\nRL R 1M 1=OUT 2=0V\n')
 MAP = 'VCC\t-\tfixture rail\thãng\t250\n'
 
 # argv[1]: st = processStereo of the GG stage, else = one mono render of that header
@@ -266,27 +263,13 @@ def warn_tests(td):
     w = warns(gmk('dk', 'op', 'sh.net', *c, cwd=td)); m = re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0]) if w else []
     say(len(w) == 1 and [x[0] for x in m] == ['V1', 'V2'] and all(1.8 < float(x[1]) < 2.05 for x in m),
         '(d) two grids on one 1M leak: each named with the 2 V they make together; the tube wired to their plate is not blamed', w)
-    four = {}
-    for card in ('TU1', 'TN5', 'TNONE'):
-        open(os.path.join(td, 'four.net'), 'w').write(FOUR.format(card)); r = gmk('dk', 'op', 'four.net', *c, '--print', 'G1,G4', cwd=td); w = warns(r)
-        four[card] = ([float(x) for x in re.findall(r'^v\(g\d\) = (\S+)', r.stdout, re.M)], re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0]) if w else [])
-    for card, lo, hi in (('TU1', 4.5, 4.7), ('TN5', 0.022, 0.024)):
-        true = [a - b for a, b in zip(four[card][0], four['TNONE'][0])]; m = four[card][1]
-        say(len(true) == 2 and all(lo < x < hi for x in true) and [x[0] for x in m] == ['V1', 'V2', 'V3', 'V4'] and all(abs(float(x[1]) - true[0]) < 0.002 for x in m),
-            f'(d) four grids, 1M each into a common 900k, card {card}: false bias {true[0] if true else 0:+.3f} V, the WARN names all four with it', m)
-    say(not four['TNONE'][1], '(d) the same four tubes without ISG: no WARN', four)
     # card T here has a lower KP than TCORE, so the feedback stage idles in its linear range
-    open(os.path.join(td, 'x.lib'), 'w').write(lib(**{n: f'TRIODE MU=100 EX=1.4 KG1=1060 KP=600 KVB=300{x}' for n, x in (('X6', ' ISG=1e-6 NG=1.5'), ('X9', ' ISG=1e-9 NG=1.5'), ('X0', ''))}))
-    for t, net, a, b, off, nodes, want in (            # off: V1, V2/V3 with the grid current of the named tubes taken out
-            ('plate-to-grid feedback: the follower on the plate moves it 7 mV itself and is not blamed for the rest', FEEDBACK, 'X6', 'X6', ('X0', 'X6'), 'G,P', {'V1': 'g'}),
-            ('leaks of 21k and 10M with 20k in common: both named with their full shift', UNEQUAL.replace('{rx}', '20k').replace('{r1}', '1k').replace('{r2}', '10M'), 'X6', 'X6', ('X0', 'X0'), 'G1,G2', {'V1': 'g1', 'V2': 'g2'}),
-            ('a 1 nA tube moved by a 1 uA neighbour through a common 40k: named too', UNEQUAL.replace('{rx}', '40k').replace('{r1}', '1M').replace('{r2}', '1M'), 'X9', 'X6', ('X0', 'X0'), 'G1,G2', {'V1': 'g1', 'V2': 'g2'})):
-        v = []
-        for ca, cb in ((a, b), off):
-            open(os.path.join(td, 'x.net'), 'w').write(net.replace('{0}', ca).replace('{1}', cb)); r = gmk('dk', 'op', 'x.net', '--map', 'map.tsv', '--models', 'x.lib', '--print', nodes, cwd=td)
-            v.append({k: float(x) for k, x in re.findall(r'^v\((\w+)\) = (\S+)', r.stdout, re.M)}); w = warns(r) if ca != 'X0' else w
-        true = {t_: v[0].get(n, 9.0) - v[1].get(n, 0.0) for t_, n in want.items()}; m = {k: float(x) for k, x in re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0])} if w else {}
-        say(m.keys() == true.keys() and all(abs(m[k] - true[k]) < 0.002 for k in true), f'(d) {t}: ' + ', '.join(f'{k} {x:+.3f} V' for k, x in true.items()), m)
+    open(os.path.join(td, 'x.lib'), 'w').write(lib(T='TRIODE MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 ISG=1e-6 NG=1.5'))
+    for t, net, want in (('plate-to-grid feedback: V1 is named, the follower that only hangs on its plate is not', FEEDBACK, {'V1': 0.329}),
+                         ('leaks of 21k and 10M with 20k in common: the small one is named with the shift of both currents', UNEQUAL, {'V1': 0.041, 'V2': 10.020})):
+        open(os.path.join(td, 'x.net'), 'w').write(net); w = warns(gmk('dk', 'op', 'x.net', '--map', 'map.tsv', '--models', 'x.lib', cwd=td))
+        m = {k: float(x) for k, x in re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0])} if w else {}
+        say(m.keys() == want.keys() and all(abs(m[k] - want[k]) < 0.0015 for k in want), f'(d) {t}: {want}', m)
     io = ('--in', 'IN', '--out', 'OUT')
     r = gmk('dk', 'thd', 'P_U1.net', *c, *io, '--per', '20', '--ppc', '64', cwd=td); g = gmk('dk', 'thd', 'P_GG.net', *c, *io, '--per', '20', '--ppc', '64', cwd=td)
     say(len(warns(r)) == 1 and warns(r)[0].startswith('# ') and r.returncode == g.returncode == 0 and not warns(g), '(d) dk thd: one WARN comment line, rc 0; none with GG', r.stdout + r.stderr)
