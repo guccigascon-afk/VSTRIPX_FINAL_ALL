@@ -40,7 +40,9 @@ Còn lại của P1: đồng bộ runtime này sang 4 bản gears + 5 báo cáo 
 
 ### P2 — Cửa ra Kit 1.0 & Hoàn thiện Gear thật (dùng tool, không làm chay)
 1. Chạy `gmk.py selftest` **ĐẦY ĐỦ** (gồm 21 file `HEAVY_TESTS`) 1 lần qua `workflow_dispatch` trên HEAD mới trước khi tag 1.0.
-2. **`rude_tube_proj_src`:** chạy `fit_curve.py` cho **EF86** (hiện `max 52,12%`) và **6AS6** (`63%`) từ CSV số hóa thay cho `--max-err 60`; trích vector cho **E88CC** (`spice/models.lib:258` đang đọc mắt 26 điểm); sinh lại `rudetube_dk.h` (RG) trên runtime mới hướng tới `0 FAIL`.
+   **ĐANG LÀM (23/12):** kit nhánh `feat/tube-grid-pentode-fit` (worktree `/home/user/kit-tube`): PENTODE nhận GG/XI/CG, WARN khi `ISG` làm lệch DC lưới, lệnh `fit_curve.py pentode`. Gears nhánh `feat/rude-tube-tube-cards`: dữ liệu + số đo ở cuối `DECISIONS.md`. Thứ tự: merge gears#11 → kit#22 → 2 task kit → đổi 3 thẻ đèn (GG/XI/CG, EF86 fit chung, 6AS6 chỉ Raytheon, E88CC Philips) → sinh lại DSP + bằng chứng rude_tube cùng lượt đồng bộ runtime.
+   Repo `gmk-gears` đã PUBLIC từ 23/12: Actions không còn giới hạn phút.
+2. **`rude_tube_proj_src`:** (số EF86 52,12 % dưới đây là bằng chứng cũ, số đúng 25,99 %) chạy `fit_curve.py` cho **EF86** (hiện `max 52,12%`) và **6AS6** (`63%`) từ CSV số hóa thay cho `--max-err 60`; trích vector cho **E88CC** (`spice/models.lib:258` đang đọc mắt 26 điểm); sinh lại `rudetube_dk.h` (RG) trên runtime mới hướng tới `0 FAIL`.
 3. **`VDLTS500_0_1_6` (TS500):** xử lý Mid/Lo +12 dBu null (`−38,2`/`−37,1 dB`), pha 15 kHz, `K` biến áp placeholder, bỏ fit tay `--vfs-out 62.326` bằng số suy từ mạch.
 4. **`mp573_gate`:** thay đo CPU `cpu_bench.cpp` lẻ bằng chuẩn S4 `os-pick --cpu-only --dsp dsp`.
 
