@@ -25,12 +25,34 @@
 - Trả lời tiếng Việt, ngắn gọn, kết luận trước, không hỏi việc kỹ thuật nhỏ.
 
 ## 4. Việc mở (làm từ trên xuống)
-**ĐƯỜNG DUY NHẤT (Thang 23/12: "tiếng + cpu", "cứ viết đủ mọi loại tools từ đầu đến đít à"):**
-1. Kit ĐÓNG BĂNG TÍNH NĂNG: không viết tool, gate, cảnh báo mới. Chỉ sửa lỗi chặn gear đang làm. Đóng nốt #6.
-2. **Tiếng** `rude_tube` (#8): card đèn theo số đo thật → điện áp DC → gain, méo so với ngspice và datasheet. Null với ngspice KHÔNG chứng minh giống máy thật: hai bên dùng chung card nên sai cùng nhau (lưới V3 lệch +2 V từng lọt qua).
-3. **CPU** `rude_tube` (#23): chỉ khi tiếng đã khóa; mỗi lần giảm phải qua `audit-4b` so với bản đã khóa.
-4. **Giảm cân** (#30): lệnh nào làm trọn `rude_tube` không cần, và MP573/TS500 cũng không dùng, thì xóa; chỗ có tool ngoài tốt hơn (`netgen`) thì thay.
-Việc khác chỉ nằm chờ trong bảng.
+**KẾ HOẠCH THEO MỐC (Thang 23/12: "phải tính đường lui khi hết token"). Xong mốc trên mới mở mốc dưới. Mốc xong = đã merge, dùng được, kể cả khi không ai làm tiếp.**
+
+| Mốc | Xong khi (đủ cả, có lệnh + rc) | Việc |
+|---|---|---|
+| **M1 `rude_tube` trọn vẹn** | a) DSP từ R7 khớp ngspice, `audit-4b` đạt; b) trầm 20–200 Hz giải thích được, số đoán ghi rõ dải sai; c) Thang nghe WAV; d) CPU giảm mà null so với bản khóa ≤ −100 dB; e) VST3 + pluginval 10; f) `check` rc=0; g) PR gears merge, CI xanh | #8 → #23 |
+| **M2 Kit gọn** | `feat/kit-diet`: xóa lệnh thừa, bước tay thành hướng dẫn S0/S1, 3 gear cho verdict như trước, selftest đầy đủ xanh, merge | #30, #33 |
+| **M3 TS500** | Bản vẽ và trị số đã soát, chỗ fit tay có nguồn hoặc ghi dải sai, rồi như M1 | #32, #9 |
+| **M4 MP573, V-STRIP X** | Đo và giảm CPU, rồi như M1 | #10, #20 |
+| **M5 Kit 1.0** | Máy sạch và LLM khác chạy được một gear | #25, #13, #14 |
+
+**ĐƯỜNG LUI (hết hạn mức có thể đến bất cứ lúc nào, không báo trước):**
+1. Tối đa **2 subagent nặng**, một gear mở. Không mở mũi mới khi mũi cũ chưa merge hoặc chưa cất.
+2. Chia việc thành bước nhỏ; mỗi bước xong là commit + push. Kết quả nằm trong scratchpad = CHƯA có: chép vào gears `docs/evidence_*` rồi mới tính.
+3. Nhánh chính luôn dùng được: việc dở chỉ nằm trên nhánh riêng, có dòng trong THẺ NỐI VIỆC.
+4. Nối lại: đọc THẺ NỐI VIỆC, chạy lệnh ghi ở đó. KHÔNG khảo sát lại mục "Đã chốt".
+5. Không hạ chuẩn để kịp hạn mức: chưa đạt thì ghi "chưa đạt, còn X", cất và dừng ở đó.
+
+**THẺ NỐI VIỆC (sửa mỗi khi một bước xong):**
+| Nhánh | Đang ở đâu | Lệnh / bước kế |
+|---|---|---|
+| gears `feat/rude-tube-tube-cards` | DSP từ R7 đã sinh (`48e12f6`), 13 cấu hình, 8x | `dk verify-cpp --oracle-spice` → `audit-4b` → CPU → VST3. Lệnh đủ ở `rude_tube_proj_src/DECISIONS.md` khối R7 |
+| kit `feat/kit-diet` | Đã xóa `abx` (`51559ab`) | CẤT, mở lại ở M2 |
+| CPU `rude_tube` (thử ngoài repo) | Có biến thể v1, chưa có kết luận | CẤT, mở lại khi tiếng khóa |
+| Soát MP573/TS500 | Netlist cả hai khớp bản đọc độc lập | Nốt phần trị số fit tay, rồi cất cho M3 |
+
+**Đã chốt, không tra lại:** không có model làm sẵn của 3 gear; không tool nào đọc ảnh schematic ra netlist dùng được; WebPlotDigitizer cho số hóa, `netgen` cho so netlist; card EF86/E88CC của ta khớp hơn Reefman; biến áp ra `rude_tube` là 1:1; CPU phẳng tuyệt đối là bất khả thi. Kit đóng băng tính năng: chỉ sửa lỗi chặn gear đang làm. Null với ngspice không chứng minh giống máy thật vì hai bên chung card.
+
+**Bảng việc chi tiết** (thứ tự theo mốc ở trên):
 
 | # | Việc | Đích | Trạng thái, bước kế |
 |---|---|---|---|
@@ -38,9 +60,9 @@ Việc khác chỉ nằm chờ trong bảng.
 | 3 | XONG: đo 5 tool số hóa, 3 tool fit đèn | Đ1 Đ2 | WebPlotDigitizer thắng rõ (0,17/2,6 %; 4 skill khác tối đa 695–942 %). Bản quét Philips dày chạy được: xoay, ngưỡng, opening 5 px, tự khai trục (0,45/3,5 %). Reefman (safe-tube-model-fit) trung vị 1,16 % so với Koren 2,48 % nhưng tối đa 35,2 % so với 26,0 %: GIỮ Koren. Chép vào `kit/TOOLS.md` ở #7 |
 | 4 | XONG: rà `libs.zip` (sha256 `2bb03dff…`, 26 file, gửi lại 23/12) | Đ2 | `circuit-codex` RÀ XONG: không có 6AS6, E88CC, không có số liệu biến áp ngõ ra; sinh ra #15, #16. PDF RÀ XONG: sinh ra #17, #18, #19; không có gì cho TS500 (biến áp OEP), EF86, 6AS6, E88CC. `uTracer` xem #11 |
 | 5 | XONG: soát 71 yêu cầu cũ: 44 xong, 5 bị thay, 19 dở, 2 chưa làm, 1 không rõ | tất cả | Việc sót thành #20–#27 |
-| 6 | Đồng bộ runtime `2abb3d79` (sau kit#23) sang 4 bản gears + báo cáo MP573 | Đ1 | Subagent đang chạy, nhánh gears `chore/sync-runtime-2f9d2655` (tên cũ, nội dung mới) |
-| 8 | `rude_tube` TIẾNG. CHUẨN MỚI: sơ đồ PCB + BOM MAJ1 V1.0 (gears `rude_tube_raw/01_*/01_schematics_and_bom_full/`, lỗi in đã đính chính ở `03_thread_logs/rude_tube_49623_full_verified.md`), KHÔNG phải bản phác 29/9/2011 mà R5/R6 dựa vào. Đang dựng R7. Còn: 6AS6 (gain triode x23, đo thật x11–19); DSP còn sinh từ R5 | Đ2 | R7 xong + có card 6AS6 (#31) → sinh lại DSP → kiểm → khóa tiếng → CPU |
+| 8 | `rude_tube` TIẾNG. Netlist R7 = sơ đồ PCB + BOM MAJ1 V1.0, khóa `e8b168e` (gears `feat/rude-tube-tube-cards`), 3 lần đọc khớp (netgen). Biến áp ra 1:1 (diễn đàn gọi nhầm 4:1), L1 100 µH, B+ 255 V. Card 6AS6 = fit Raytheon cũ | Đ2 | ĐANG LÀM: sinh lại DSP + kiểm + đo CPU. Còn đoán: `T2_LM` 15 H (dải 6–35 H, sai số trầm lớn nhất), card đèn, trimmer. Hiệu chuẩn: −18 dBFS vào mạch ở −12 dBu, theo lời người thiết kế khuyên giảm 12–20 dB |
 | 32 | Netlist phải theo bản vẽ CUỐI và BOM của máy. `rude_tube` đang làm ở #8; sau đó soát cùng lỗi (sai bản vẽ, trị số bị đổi) ở MP573, TS500 | Đ2 | Soát mọi file nguồn đã có trong repo TRƯỚC khi dựng hay tìm thêm |
+| 33 | Bước còn LÀM TAY ở `rude_tube` phải thành bước của kit: (a) chọn bản vẽ và liệt kê file nguồn trước khi dựng, (b) đọc ảnh thành netlist 2 lần độc lập + `netgen`, (c) chọn card đèn. Kit đã KHÔNG chặn được lỗi dùng sai bản vẽ | Đ1 | Ghi vào hướng dẫn S0/S1 bằng tool có sẵn (`netgen`), không viết tool mới; làm cùng #30 ngay sau khi DSP R7 xong. #30 kèm danh sách lệnh `gmk` mà `rude_tube` thật sự dùng |
 | 31 | Đồ LÀM SẴN: đã tìm. Không ai công bố model hoàn chỉnh của Rude Tube, TS500, MP573. Card EF86/E88CC đo sẵn (Reefman) khớp datasheet kém hơn card của ta. 6AS6: không có model đo thật; dùng lại bản fit Raytheon (đang so trong R7) | Đ2 | Capture máy thật họ hàng để ĐỐI CHIẾU (TONE3000, tải thử chưa): Culture Vulture Super 15, Chandler REDD.47, PreQ-73. Dùng khi khóa tiếng. Tìm chưa kỹ: 2N6488, OEP, Sowter, IR, cặp dry/wet |
 | 9 | TS500: null +12 dBu −38 dB, pha 15 kHz, `K` biến áp tạm, `--vfs-out 62.326` fit tay | Đ2 | `libs.zip` không có số liệu. Kế: tìm datasheet OEP của đúng mã biến áp, đo ngoài |
 | 10 | MP573: đo CPU bằng `os-pick --cpu-only --dsp dsp` | Đ3 | Chưa làm |
@@ -64,6 +86,7 @@ Việc khác chỉ nằm chờ trong bảng.
 **Chờ tín hiệu, không tự làm:** VS1 segfault pluginval (cần backtrace từ `run_crashcatch.sh`); rewrite lịch sử PDF trên repo public (Thang chưa quyết).
 
 ## 5. Xong gần đây (bằng chứng)
+- 23/12 gears#12 merge `198372b`, CI 4/4 xanh (Linux + Windows): 4 bản runtime = `2abb3d79`; DK MP573 bit-identical, CPU cùng máy 6,44 → 6,46 %.
 - 23/12 kit#26 (gồm #25) merge `25a2514`, selftest đầy đủ run 51252899535 xanh Linux + Windows: card EF86, 12AX7 (kém hơn card cũ ở nguồn 300 V: 1,23 so với 0,51 dB), VTL5C3, SR NE5532/34; đều UNVERIFIED trừ SR.
 - 23/12 kit#23 merge `b4e7b19c` (selftest đầy đủ run 51224208665), kit#24 merge `10391537` (run 51224640854): xanh Linux + Windows, cây sau merge trùng cây đã test.
 - 23/12 gears#11 merge `fd7a3dc`, CI 4/4 xanh. kit#22 merge `0ccded0e`, selftest đầy đủ run 51214033433 xanh Linux + Windows.
