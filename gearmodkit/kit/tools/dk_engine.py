@@ -750,8 +750,10 @@ class NLModel:
     def grid_bias(self):
         """-> [(device, x with its reverse grid current, x without it)] at the operating point, one per tube whose grid is an ISG junction at Vgk < 0.
         That junction then sources up to ISG out of the grid (a real grid does not), which biases the grid leak. x is the full solution vector; the
-        second one is None when that solve fails. All the grids that push into the leak of a tube are switched off together (all of them, when every grid shares it): the bias is the sum
-        of their currents. A grid wired to the plate of another tube shares no leak with it and is not blamed for the shift that plate passes on.
+        second one is None when that solve fails. Switched off together for a tube: its own grid and the grids that push into the same leak.
+        A resistor network passes a shift both ways alike, a tube only from grid to plate. So grid b counts for tube a when the operating point
+        carries a -> b in the same direction and at least half as well as b -> a. A shift that only arrives through another tube's plate is not
+        counted: that tube is the one named.
         Works on a copy, so the model keeps its state; None = no operating point to judge."""
         gp = {dv['k']: dv['k'] + (1 if dv['kind'] == 'V' else 2) for dv in self.dev.d
               if dv['kind'] in ('V', 'PENTODE') and dv['p'].get('ISG', 0.0) > 0.0 and not dv['p'].get('GG', 0.0) > 0.0}
@@ -760,13 +762,14 @@ class NLModel:
         x, ok = M.dc(); v = M.v_dc
         if not ok: return None
         M.set_fs(0)
-        # DC volts at the grid node of tube a per ampere out of grid b, circuit without tubes. The shared part counts against both leaks: 900k behind 1M each = 0.47
-        T = {a: {b: abs(M.XN[int(np.argmax(M.Nv[a])), b]) for b in gp.values()} for a in gp.values()}
+        # volts at the grid node of a per ampere into grid b, tubes linearised at the operating point
+        H = M.XN @ np.linalg.inv(np.eye(len(v)) + dev.eval(v)[1] @ M.Kmat); node = {a: int(np.argmax(M.Nv[a])) for a in gp.values()}
+        leak = lambda a, b: H[node[a], b] * H[node[b], a] > 0.0 and abs(H[node[b], a]) >= 0.5 * abs(H[node[a], b])
         out = []; done = {}
         for dv in dev.d:
             a = gp.get(dv['k'])
             if a is None or not v[a] < 0.0: continue
-            grp = frozenset(k for k, b in gp.items() if b == a or T[a][b] > 0.05 * math.sqrt(T[a][a] * T[b][b]))
+            grp = frozenset(k for k, b in gp.items() if b == a or leak(a, b))
             if grp not in done:
                 dev.no_reverse = grp; x2, ok2 = M.dc(); done[grp] = x2 if ok2 else None
             out.append((dv, x, done[grp]))
