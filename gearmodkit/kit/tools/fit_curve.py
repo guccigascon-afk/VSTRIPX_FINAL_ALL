@@ -6,7 +6,7 @@ usage:
   python3 -I fit_curve.py zener  <data.csv> --name Z_NAME --src SRC_ID [--t 27] [--verify-spice]
   python3 -I fit_curve.py bjt    <data.csv> --name Q_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
   python3 -I fit_curve.py jfet   <data.csv> --name J_NAME --src SRC_ID [--pol N|P] [--verify-spice]
-  python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--verify-spice]
+  python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--gm <gm_mu.csv>] [--fit-va LO,HI] [--fit-ia LO,HI] [--verify-spice]
   python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
 
 CSV columns (header/comments ignored):
@@ -14,6 +14,7 @@ CSV columns (header/comments ignored):
   bjt          : vbe_v, vce_v, ic_a, ib_a  (3 cols vbe,vce,ic also accepted if ib_a omitted)
   jfet         : vgs_v, vds_v, id_a
   triode       : vg_v, va_v, ia_a
+  triode --gm  : va_v, ia_a, gm_s, mu   (Gm and mu graph vs plate current; fitted together with the plate lines)
   pentode      : vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma
 """
 import math, os, re, shutil, subprocess, sys, tempfile
@@ -265,18 +266,47 @@ def fit_jfet(vgs, vds, id_meas, pol='N'):
     return dict(VTO=vto, BETA=beta, LAMBDA=lam, max_rel_pct=rel)
 
 
-def fit_triode(vg, va, ia_meas):
-    def pred(p):
-        mu, ex, kg1, kp, kvb = p
-        e1 = (va / kp) * np.log1p(np.exp(np.clip(kp * (1.0 / mu + vg / np.sqrt(kvb + va * va)), -50.0, 50.0)))
-        return np.where(e1 > 0, (np.maximum(e1, 0.0) ** ex) / kg1 * 2.0, 0.0)
+TRIODE_LO, TRIODE_HI = [5.0, 1.0, 10.0, 50.0, 10.0], [200.0, 2.5, 50000.0, 5000.0, 60000.0]     # MU EX KG1 KP KVB
 
-    r = least_squares(lambda p: (pred(p) - ia_meas) / np.maximum(ia_meas, 1e-5),
-                      [90.0, 1.4, 1000.0, 600.0, 300.0],
-                      bounds=([5.0, 1.0, 10.0, 50.0, 10.0], [200.0, 2.5, 50000.0, 5000.0, 5000.0]))
+
+def koren_ia(p, vg, va):
+    """Koren triode plate current (same law as gmk/spice.py and dk_engine.py)."""
+    mu, ex, kg1, kp, kvb = p
+    return 2.0 / kg1 * (va / kp * np.logaddexp(0.0, kp * (1.0 / mu + vg / np.sqrt(kvb + va * va)))) ** ex
+
+
+def _koren_small_signal(p, va, ia):
+    """(gm, mu) at a plate voltage and plate current (closed form: Ia -> Vg, then the two partial derivatives)."""
+    mu, ex, kg1, kp, kvb = p
+    e1 = (ia * kg1 / 2.0) ** (1.0 / ex)
+    l1p = e1 * kp / va; a = l1p + np.log(-np.expm1(-l1p)); sig = -np.expm1(-l1p)          # l1p = ln(1+e^a), sig = e^a/(1+e^a)
+    sv = np.sqrt(kvb + va * va); vg = (a / kp - 1.0 / mu) * sv
+    de_g, de_a = va / sv * sig, l1p / kp - va * va * vg / sv ** 3 * sig
+    return ex * ia / e1 * de_g, de_g / de_a
+
+
+def fit_triode(vg, va, ia_meas, small=None):
+    """Plate lines only: relative error of Ia. With `small` = rows (va, ia, gm, mu) of a Gm/mu graph: plate lines, gm and mu together, each divided by the
+    spread of 12AX7 datasheet data (Ia 3.3 % + 25 uA, GE vs RCA lines; gm 4 %, mu 5 %) and by its number of points. Plate lines alone leave gm free: on the
+    GE 12AX7 family (50-250 V, 0.1-2 mA) they give gm +20 % at 0.2 mA and -18 % at 1.5 mA (100 V)."""
+    if small is None:
+        def res(p): return (koren_ia(p, vg, va) - ia_meas) / np.maximum(ia_meas, 1e-5)
+        starts = [[90.0, 1.4, 1000.0, 600.0, 300.0]]
+    else:
+        sva, sia, sgm, smu = small.T
+        w = (0.033 ** 2 + (2.5e-5 / ia_meas) ** 2) ** -0.5 / math.sqrt(len(ia_meas)); n = math.sqrt(len(sia))
+        def res(p):
+            gm, mu = _koren_small_signal(p, sva, sia)
+            return np.concatenate([(koren_ia(p, vg, va) / ia_meas - 1.0) * w, (gm / sgm - 1.0) / 0.04 / n, (mu / smu - 1.0) / 0.05 / n])
+        starts = [[100.0, ex, 1000.0, 500.0, kvb] for ex in (1.1, 1.4) for kvb in (300.0, 5000.0, 20000.0)]
+    r = min((least_squares(res, x0, bounds=(TRIODE_LO, TRIODE_HI), x_scale=[10.0, 0.2, 300.0, 300.0, 1000.0] if small is not None else 1.0) for x0 in starts), key=lambda q: q.cost)
     mu, ex, kg1, kp, kvb = r.x
-    rel = np.max(np.abs(pred(r.x) - ia_meas) / np.maximum(ia_meas, 1e-9)) * 100.0
-    return dict(MU=mu, EX=ex, KG1=kg1, KP=kp, KVB=kvb, max_rel_pct=rel)
+    rel = np.max(np.abs(koren_ia(r.x, vg, va) - ia_meas) / np.maximum(ia_meas, 1e-9)) * 100.0
+    out = dict(MU=mu, EX=ex, KG1=kg1, KP=kp, KVB=kvb, max_rel_pct=rel)
+    out['at_bound'] = [k for k, x, lo, hi in zip(('MU', 'EX', 'KG1', 'KP', 'KVB'), r.x, TRIODE_LO, TRIODE_HI) if min(x / lo - 1.0, 1.0 - x / hi) < 1e-3]
+    if small is not None:
+        gm, m_ = _koren_small_signal(r.x, *small.T[:2]); out['gm_err'], out['mu_err'] = (gm / small[:, 2] - 1.0) * 100.0, (m_ / small[:, 3] - 1.0) * 100.0
+    return out
 
 
 DEFAULT_MAX_ERR = 10.0     # = the VERIFIED bar of core.curve_evidence_err (max and median <= 10 %)
@@ -521,7 +551,7 @@ def main():
     verify_sp = '--verify-spice' in a
     want_json = '--json' in a
     a = [x for x in a if x not in ('--verify-spice', '--json')]
-    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None, '--out': None}
+    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None, '--out': None, '--gm': None, '--fit-va': None, '--fit-ia': None}
     pos = []
     i = 1
     while i < len(a):
@@ -625,10 +655,21 @@ def main():
         print(card)
     else:
         d = _read_csv(csv_p, 3)
-        res = fit_triode(d[:, 0], d[:, 1], d[:, 2])
+        small = None
+        if opt['--gm']:
+            _refuse_by_eye(opt['--gm']); small = _read_csv(opt['--gm'], 4)
+        for key, col in (('--fit-va', 1), ('--fit-ia', 2)):
+            if opt[key]:
+                try: lo, hi = (float(x) for x in opt[key].split(','))
+                except ValueError: sys.exit(f'FAIL {key} {opt[key]!r}: expected LO,HI')
+                d = d[(d[:, col] >= lo) & (d[:, col] <= hi)]
+        if len(d) < 5: sys.exit(f'FAIL only {len(d)} plate points left to fit 5 parameters')
+        res = fit_triode(d[:, 0], d[:, 1], d[:, 2], small)
         print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range=Va[{d[:,1].min():g},{d[:,1].max():g}]V max_err={res['max_rel_pct']:.2f}%")
         card = f".MODEL {opt['--name']} TRIODE (MU={res['MU']:.4g} EX={res['EX']:.4g} KG1={res['KG1']:.4g} KP={res['KP']:.4g} KVB={res['KVB']:.4g})"
         print(card)
+        if small is not None: print(f"* gm error {res['gm_err'].min():+.1f}..{res['gm_err'].max():+.1f} %, mu error {res['mu_err'].min():+.1f}..{res['mu_err'].max():+.1f} % over {len(small)} points")
+        if res['at_bound']: print(f"* WARN parameter at bound: {', '.join(res['at_bound'])} (the data do not determine it, or the law does not fit)")
     if verify_sp:
         verify_with_ngspice(mode, card, opt['--name'], d, opt['--pol'], float(opt['--t']))
 

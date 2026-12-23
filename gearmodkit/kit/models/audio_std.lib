@@ -194,12 +194,15 @@ VLN   0 92 DC 40
 *$
 
 
-* gmk: UNVERIFIED src=ds_rca_12ax7 range="Va=100..250V Vg=-2..-1V curve-check 0.00% err"
+* gmk: UNVERIFIED src=ds_ge_12ax7 range="fitted Va=50..250V,Ia=0.1..2mA (GE p.3 plate lines + p.2/p.4 Gm,mu; WebPlotDigitizer): Ia median 4.0% max 53.6% (max at Ia<0.2mA), gm -12..+6%, mu -13..+7%; outside that region worse: Vg=0 at Va<20V Ia -70%, Vg<=-3V Ia up to +150% (>0.1mA) and +332% (<0.1mA); whole family curve-check median 4.95%"
+* 100 V/-1 V: Ia 0.478 mA, gm 1239 uS, rp 86.4k (RCA and GE p.1: 0.5, 1250, 80k). 250 V/-2 V: 1.161 mA, 1618 uS, 61.6k (1.2, 1600, 62.5k). GE p.2 amplifier table, not fitted: max 1.58 dB, rms 1.03 dB (tests/test_card_12ax7.py)
+* trade-off vs the previous card (exact at 250 V/-2 V): amplifier rms error, 6 cathode-bias rows, 90 V 6.75 -> 0.46 dB but 300 V 0.51 -> 1.23 dB; at 250 V, 0.3-0.5 mA gm -3..-5% -> -8..-12%, mu -2..-3% -> -10..-13%
 * grid current GG/XI/CG: measured 12AX7 (tube RSD-1, Vg -5..3 V, Va 20..300 V), Dempwolf & Zoelzer DAFx-11 Table 1 (src=dafx11_triode); other tubes there: RSD-2 GG=5.911e-4 XI=1.358 CG=11.76, EHX-1 GG=3.263e-4 XI=1.156 CG=11.99
-.MODEL 12AX7 TRIODE (MU=100 EX=1.5 KG1=1315.924 KP=679.774 KVB=25690.8 GG=6.177e-4 XI=1.314 CG=9.901)
+.MODEL 12AX7 TRIODE (MU=112.8 EX=1.063 KG1=819.9 KP=602 KVB=9112 GG=6.177e-4 XI=1.314 CG=9.901)
 
-* gmk: VERIFIED src=ds_pe_vtl5c3 range="If=0..40mA: dark=10M,1mA=10k,10mA=1k,40mA=500,tau=2.5/35ms"
-.MODEL VTL5C3 OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=50 I_REF=0.01 R_DARK=1e7 R_ON=618.54 R_MIN=381.56 GAMMA=1.1922 TAU_A=0.0025 TAU_R=0.035)
+* gmk: UNVERIFIED src=ds_excelitas_vtl5c3 range="25C, 24h at 40mA (p.2 graph line 2; WebPlotDigitizer): R(I) 0.5..38mA; turn-off to 100k from 10/40mA; LED 2..40mA"
+* graph vs card: below 0.5 mA, the turn-off tail above 100k and the turn-on time do not follow the graph (tests/test_card_vtl5c3.py prints them). Units differ widely at <= 1 mA (sheet note 1).
+.MODEL VTL5C3 OPTO (IS_LED=5.846e-20 N_LED=1.5 R_LED=2.244 I_REF=0.01 R_DARK=1e7 R_ON=2037.46 R_MIN=896.66 GAMMA=1.3585 TAU_A=0.0025 TAU_R=0.00538)
 
 * gmk: VERIFIED src=ds_that_2181 range="-60..+40dB EC=6.1mV/dB"
 .MODEL THAT2181 VCA (EC_MV=6.1e-3 R_IN=1.0 I_MAX=2e-3)
@@ -208,10 +211,10 @@ VLN   0 92 DC 40
 .MODEL LM13700 OTA (VT_OTA=0.02586419 IS_ABC=1e-12 N_ABC=2.0)
 
 * --- Extended Common Analog Hardware Parts ---
-* gmk: UNVERIFIED src=ti_ne5532_slos075k range="25C,VS=+-15V,GBW=12MHz,SR=5V/us"
-.MODEL NE5532 OPAMP (A0=1e5 GBW=12e6 VHR=2.0)
-* gmk: UNVERIFIED src=ti_ne5534_slos070d range="25C,VS=+-15V,GBW=10MHz,Ccomp=22pF"
-.MODEL NE5534 OPAMP (A0=1e5 GBW=10e6 VHR=2.0)
+* gmk: UNVERIFIED src=ti_ne5532_slos075k range="25C,VS=+-15V,GBW=12MHz,SR=5V/us typ at unity gain (p.4)"
+.MODEL NE5532 OPAMP (A0=1e5 GBW=12e6 VHR=2.0 SR=5e6)
+* gmk: UNVERIFIED src=ti_ne5534_slos070d range="25C,VS=+-15V,GBW=10MHz (p.5),SR=6V/us typ (p.6),both with Ccomp=22pF; Ccomp=0: 13V/us"
+.MODEL NE5534 OPAMP (A0=1e5 GBW=10e6 VHR=2.0 SR=6e6)
 * gmk: UNVERIFIED src=ti_tl072_slos080w range="25C,VS=+-15V,GBW=3-5.25MHz,SR=20V/us,VOM=+-13.5V"
 .MODEL TL072 OPAMP (A0=2e5 GBW=3e6 VHR=1.5)
 * gmk: UNVERIFIED src=ti_lm4562_snas326k range="25C,VS=+-15V,GBW=55MHz,SR=20V/us,VOM=+-14V"
