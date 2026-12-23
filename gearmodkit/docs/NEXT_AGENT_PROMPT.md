@@ -46,7 +46,7 @@
 | Nhánh | Đang ở đâu | Lệnh / bước kế |
 |---|---|---|
 | gears `feat/rude-tube-tube-cards` | DSP từ R7 đã sinh (`48e12f6`), 13 cấu hình, 8x | `dk verify-cpp --oracle-spice` → `audit-4b` → CPU → VST3. Lệnh đủ ở `rude_tube_proj_src/DECISIONS.md` khối R7 |
-| kit `feat/kit-diet` | Đã xóa `abx` (`51559ab`) | CẤT, mở lại ở M2 |
+| kit `feat/kit-diet` | `1c7ad86`: đã xóa `abx`, `capability-audit`, `replay`, `import-cir`, `wire-diff` (→ `netgen`; tool này trả rc=0 cả khi lệch, phải đọc dòng `Result:`). 3 gear: output trước/sau giống hệt | CẤT, M2. Còn: (1) `make_full`/`make_slim` → `git archive`; (2) code chết `time`, `locked_sha`, `hdr_seen`, fixture `ts500_r3` trùng `ts500_l36`; (3) luật chọn bản vẽ ở S0/S1; (4) thay fit zener/diode/BJT/JFET (#35); (5) selftest đầy đủ rồi PR. GIỮ `sources log/grep/attach/fetch`, `spice gr` |
 | CPU `rude_tube` (thử ngoài repo) | v2 chạy tốt, số ở #23; đã lưu gears `docs/evidence-checkpoint` | CẤT, mở lại khi tiếng khóa: đếm lệnh v3, đo thời gian xen kẽ |
 | Soát MP573/TS500 | XONG, báo cáo ở gears `docs/evidence-checkpoint` | Dùng ở M3 (#9), M4 (#34) |
 
