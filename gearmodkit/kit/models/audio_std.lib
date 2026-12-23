@@ -210,10 +210,10 @@ VLN   0 92 DC 40
 .MODEL LM13700 OTA (VT_OTA=0.02586419 IS_ABC=1e-12 N_ABC=2.0)
 
 * --- Extended Common Analog Hardware Parts ---
-* gmk: UNVERIFIED src=ti_ne5532_slos075k range="25C,VS=+-15V,GBW=12MHz,SR=5V/us"
-.MODEL NE5532 OPAMP (A0=1e5 GBW=12e6 VHR=2.0)
-* gmk: UNVERIFIED src=ti_ne5534_slos070d range="25C,VS=+-15V,GBW=10MHz,Ccomp=22pF"
-.MODEL NE5534 OPAMP (A0=1e5 GBW=10e6 VHR=2.0)
+* gmk: UNVERIFIED src=ti_ne5532_slos075k range="25C,VS=+-15V,GBW=12MHz,SR=5V/us typ at unity gain (p.4)"
+.MODEL NE5532 OPAMP (A0=1e5 GBW=12e6 VHR=2.0 SR=5e6)
+* gmk: UNVERIFIED src=ti_ne5534_slos070d range="25C,VS=+-15V,GBW=10MHz (p.5),SR=6V/us typ (p.6),both with Ccomp=22pF; Ccomp=0: 13V/us"
+.MODEL NE5534 OPAMP (A0=1e5 GBW=10e6 VHR=2.0 SR=6e6)
 * gmk: UNVERIFIED src=ti_tl072_slos080w range="25C,VS=+-15V,GBW=3-5.25MHz,SR=20V/us,VOM=+-13.5V"
 .MODEL TL072 OPAMP (A0=2e5 GBW=3e6 VHR=1.5)
 * gmk: UNVERIFIED src=ti_lm4562_snas326k range="25C,VS=+-15V,GBW=55MHz,SR=20V/us,VOM=+-14V"
