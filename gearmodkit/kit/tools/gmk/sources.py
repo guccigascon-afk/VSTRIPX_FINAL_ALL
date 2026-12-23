@@ -467,7 +467,7 @@ def _src_fetch_cmd(root, rest):
     chain = [('direct', url, _UA_DEFAULT), ('browser-ua', url, _UA_BROWSER), ('wayback', wb + url, _UA_BROWSER)]
     log = []; text = None; imgs = []; used = None
     for name, u, ua in chain:
-        st, ct, raw = _http_get(u, ua)
+        st, ct, raw = _http_get(u, ua); why = ''
         if st == 200 and 'pdf' in ct.lower():
             import tempfile
             with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as ntf:
@@ -475,7 +475,8 @@ def _src_fetch_cmd(root, rest):
             try:
                 rp = subprocess.run(['pdftotext', '-layout', tf, '-'], capture_output=True, text=True, timeout=30, encoding='utf-8', errors='replace')
                 tx = rp.stdout if rp.returncode == 0 else ''
-            except Exception: tx = ''
+                if rp.returncode != 0: why = f':pdftotext-rc={rp.returncode}'
+            except Exception as e: tx = ''; why = f':pdftotext-{type(e).__name__}'
             finally:
                 try: os.remove(tf)
                 except OSError: pass
@@ -484,7 +485,7 @@ def _src_fetch_cmd(root, rest):
             tx, im = _html_text(raw.decode('utf8', errors='replace')) if ('html' in ct.lower() or raw.lstrip()[:1] == b'<') else (raw.decode('utf8', errors='replace'), [])
         else: tx, im = '', []
         wall = st == 200 and len(tx) < 6000 and bool(_WALL_RX.search(tx)) and not any(k.lower() in tx.lower() for k in kws)   # a real page that mentions the gap keywords is not a wall
-        log.append(f'{name}:{st}:{len(tx)}B' + (':wall' if wall else ''))
+        log.append(f'{name}:{st}:{len(tx)}B' + (':wall' if wall else '') + why)
         if st == 200 and len(tx) >= 1500 and not wall: text, imgs, used = tx, im, name; break
     attempts = ' '.join(log)
     if text is None:
@@ -502,7 +503,7 @@ def _src_fetch_cmd(root, rest):
         if len(text) < 4000: sys.exit(f'FAIL page has only {len(text)} chars and none of the keywords {kws[:6]}: too small to conclude NOT_FOUND. Capture NOT logged.')
         res = 'NOT_FOUND'; qt = ''
     hdr = f'status=200 via={used} attempts={attempts} text_bytes={len(text)} img_content={len(imgs)}'
-    body = (f'# quote: {qt}\n' if False else '') + text
+    body = text
     sid = _src_store(root, cls, url, hdr, body, res, 'kit-fetch', opt['--plan'], kws, extra=f'img_content={len(imgs)}')
     if res == 'FOUND':   # quote line goes in the header so audit can re-verify it
         fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = open(fp, encoding='utf8').read()

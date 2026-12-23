@@ -135,7 +135,6 @@ def _parse_consts(src):
 def header(path):
     """-> ({name: float, or None when the initialiser is not a plain number}, names declared in any form)."""
     src, regions, _ = source(path)
-    out = _parse_consts(src)
     raw_lines = open(path, encoding='utf8').read().splitlines()
     off_src = '\n'.join(ln for a, b, _ in regions for ln in raw_lines[a:b - 1])
     off_src = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n'), re.sub(r'//[^\n]*', '', off_src), flags=re.S)

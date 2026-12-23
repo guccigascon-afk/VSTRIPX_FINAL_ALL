@@ -339,7 +339,8 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
         cpu = '-'
         exe = os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else ''))
         if build_cpp(os.path.join(d, 'cpu.cpp'), exe, [os.path.join(dsp, 'source')], opt='-O3')[0] == 0:
-            cpu = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300).stdout.strip()
+            rc_ = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+            cpu = rc_.stdout.strip() if rc_.returncode == 0 else f'NOT MEASURED (bench rc={rc_.returncode})'
         ok = worst[0] <= lim
         diag = ''
         if wv is not None:
@@ -400,10 +401,14 @@ def _cpu_product(dsp):
         src, exe = os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else '')); open(src, 'w', encoding='utf-8').write(CPU_PRODUCT)
         rc, log, label = build_cpp(src, exe, [os.path.join(os.path.abspath(dsp), 'source')])
         if rc != 0: print(f'  CPU of {dsp}: NOT RUN ({log.strip()[-200:]})'); return
-        out = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300).stdout; runs = 1
+        def bench():
+            r_ = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+            if r_.returncode != 0: sys.exit(f'FAIL os-pick: the CPU bench of {dsp} ended with rc={r_.returncode}: {(r_.stderr or r_.stdout).strip()[-200:]} (no evidence written)')
+            return r_.stdout
+        out = bench(); runs = 1
         pct = re.compile(r'([0-9.]+)% @')
         while runs < 5 and any(float(x_) > 25.0 for x_ in pct.findall(out)):      # 0.16.24: a busy/throttled computer only adds time, so the minimum is the estimate:
-            new = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300).stdout       # repeat only when over the ceiling (same plugin: 23 % or 29 % on a shared cloud CPU)
+            new = bench()       # repeat only when over the ceiling (same plugin: 23 % or 29 % on a shared cloud CPU)
             out = '\n'.join(min(p_, key=lambda l_: float((pct.findall(l_) or ['1e9'])[0])) for p_ in zip(out.splitlines(), new.splitlines())) + '\n'; runs += 1
     os.makedirs('evidence', exist_ok=True)
     rel_gmk = os.path.relpath(GMK, os.getcwd()).replace('\\', '/')

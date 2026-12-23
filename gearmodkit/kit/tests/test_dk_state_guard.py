@@ -7,6 +7,8 @@
    Same through processStereo() with -DGMK_KMT_OFF, where the other channel must not notice.
 3. tblProcess()/tblProcessStereo(): a bad sample or a non-finite result is never committed, is counted once in fails and samples,
    and stays in its own channel.
+4. -DGMK_DK_FASTPATH=1: the linear fast path must not commit NaN/Inf, and it counts its samples like every other path.
+5. nv > 0: mono and processStereo() refuse the same outputs (|y| >= 1e6), not only the non-finite ones.
 """
 import os
 import shutil
@@ -19,12 +21,16 @@ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(KIT, 'tools', 'gmk.py')
 
 MODELS = ("* gmk: UNVERIFIED src=guard_fixture\n"
-          ".MODEL VTL5C3 OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=100 I_REF=0.01 R_DARK=1e6 R_ON=200 GAMMA=1.0 TAU_A=0.005 TAU_R=0.050)\n")
+          ".MODEL VTL5C3 OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=100 I_REF=0.01 R_DARK=1e6 R_ON=200 GAMMA=1.0 TAU_A=0.005 TAU_R=0.050)\n"
+          "* gmk: UNVERIFIED src=guard_fixture\n.MODEL 2N3904 NPN (IS=7.3305e-15 BF=209.6 VAF=100 NF=1.0109)\n")
 HEAD = "# name\texpr\tsource\tstatus\tvalue\n"
 CORE_MAP = HEAD + "T1_LM\t-\tfixture core\thãng\t0.5\nT1_SAT\t-\tfixture core\thãng\t0.005\n"
 OPTO = (".section MAIN 1\nR_S R 1k 1=IN 2=LED\nR_B R 10k 1=IN 2=OUT\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\n"
         "C1 C 10n 1=OUT 2=0V\nR_L R 100k 1=OUT 2=0V\n")
 CORE = (".section MAIN 1\nR_IN R 100 1=IN 2=PRI\nT1 XFMR 1:1 P_TOP=PRI P_BOTTOM=0V S_TOP=OUT S_BOTTOM=0V\nR_L R 1k 1=OUT 2=0V\n")
+BJT = (".section MAIN 1\nC1 C 10u 1=IN 2=B\nR1 R 47k 1=VCC 2=B\nR2 R 10k 1=B 2=0V\nQ1 NPN 2N3904 C=COL B=B E=E\n"
+       "RC R 4k7 1=VCC 2=COL\nRE R 1k 1=E 2=0V\nC2 C 10u 1=COL 2=OUT\nRL R 100k 1=OUT 2=0V\n")
+BJT_MAP = HEAD + "VCC\t-\tfixture supply\thãng\t12\n"
 RC = (".section MAIN 1\nR1 R 10k 1=IN 2=A\nC1 C 100n 1=A 2=0V\nR2 R 10k 1=A 2=OUT\nC2 C 10n 1=OUT 2=0V\nR3 R 100k 1=OUT 2=0V\n")
 
 # mode -> (netlist, map, extra compiler flags)
@@ -33,6 +39,8 @@ CASES = {
     'hyst': (CORE, CORE_MAP + "T1_HYST\t-\tfixture core\thãng\t0.05\n", ()),
     'core': (CORE, CORE_MAP, ()),
     'linear': (RC, HEAD, ()),
+    'fastpath': (BJT, BJT_MAP, ('-DGMK_DK_FASTPATH=1',)),
+    'ceiling': (BJT, BJT_MAP, ()),
     'linear_kmt_off': (RC, HEAD, ('-DGMK_KMT_OFF',)),
 }
 
@@ -132,6 +140,25 @@ int main(int, char** argv) {
             std::snprintf(m, sizeof m, "table overflow in %s row, %s: not committed, y 0, fails +%ld, samples +%ld", row ? "state" : "output", st ? "stereo" : "mono", X.fails - f0, X.samples - s0);
             chk(fin && y == 0.0 && X.fails - f0 == 1 && X.samples - s0 == 1 && (!st || R.fails == 0), m); vec[size_t(X.ns)] = keep;
         }
+    } else if (mode == "fastpath") {
+        for (double u : {nan, inf, -inf}) {
+            const char* tag = std::isnan(u) ? "fastpath NaN" : u > 0 ? "fastpath +Inf" : "fastpath -Inf";
+            Model a, b; a.prepare(c0, fs, nullptr); b.prepare(c0, fs, nullptr); chk(a.linReady, "fast path is on");
+            const long f0 = a.fails, s0 = a.samples; bool fin = true; double e = 0; int n = 0;
+            for (; n < 500; ++n) a.process(sine(n, 1e-3, 1000.0));
+            std::snprintf(m, sizeof m, "%s: samples counts the fast path (%ld of %d)", tag, a.samples - s0, n); chk(a.samples - s0 == n, m);
+            const double y = a.process(u); ++n;
+            for (; n < 48000; ++n) { const double o = a.process(sine(n, 1e-3, 1000.0)); fin &= std::isfinite(o); e += o * o; }
+            std::snprintf(m, sizeof m, "%s: y 0, fails + (y %g, fails +%ld)", tag, y, a.fails - f0); chk(y == 0.0 && a.fails > f0, m);
+            std::snprintf(m, sizeof m, "%s: alive after it (finite %d, energy %.3g)", tag, int(fin), e); chk(fin && e > 1e-6, m);
+        }
+    } else if (mode == "ceiling") {
+        // the operating-point output pushed over the 1e6 ceiling: both paths must refuse it
+        Model a, L, R; a.prepare(c0, fs, nullptr); L.prepare(c0, fs, nullptr); R.prepare(c0, fs, nullptr);
+        for (Model* q : {&a, &L, &R}) q->Ddc += 2e6;
+        double yl = 1, yr = 1; const double ym = a.process(0.0); L.processStereo(R, 0.0, 0.0, yl, yr);
+        std::snprintf(m, sizeof m, "ceiling: mono %g, stereo %g / %g, fails %ld / %ld / %ld", ym, yl, yr, a.fails, L.fails, R.fails);
+        chk(ym == 0.0 && yl == 0.0 && yr == 0.0 && a.fails == 1 && L.fails == 1 && R.fails == 1, m);
     } else {
         chk(c0.nv == 0 && c0.ns == 2, "fixture is linear (nv 0, ns 2)");
         for (double u : {nan, inf}) {

@@ -35,22 +35,8 @@ Bảng OPTO/HYST, NaN latch ở `nv == 0` scalar và đường bảng, 3 lỗi `
 **Trạng thái 23/12:** kit PR #21 ĐÃ MERGE (`835bd84`). gears PR #11 (`chore/sync-runtime-13e7168f`): CI lần đầu đỏ chỉ ở bước so runtime vì kit chưa merge; chạy lại, xanh thì merge. Việc kế: P1 trên nhánh kit `fix/p1-audit`. P1 sửa runtime thì phải đồng bộ lại 4 bản gears + 5 báo cáo MP573 một lần ở cuối, không làm từng mục.
 Bẫy đã gặp: sửa file trong kit phải `gmk.py manifest --update` trước khi chạy test gate; `gmk freeze` MP573 chạy quá 400 s; `audit-4b` MP573 đọc WAV tĩnh nên phải render lại mới kiểm được runtime mới.
 
-### P1 — Medium, Hygiene & Docs Drift (gom 1 PR gọn)
-- **Code & Hygiene:**
-  - MỚI (tìm ra khi làm P0): `02_model_core.h` nhánh `linReady` của `process()` (`-DGMK_DK_FASTPATH=1`, mặc định tắt) còn latch NaN; `freeze._rerun_cpu` chưa đọc `returncode` của bench.
-  - `extra/bridge_suite.py:25`: thêm mặc định `timeout=` cho `run()`.
-  - `gmk/ospick.py:342, 403, 406`: kiểm `returncode` trước khi đọc `.stdout`.
-  - `check_sync.py:138`: xóa dead assignment `out = _parse_consts(src)`.
-  - `gmk/sources.py:505`: xóa nhánh chết `if False`.
-  - `gmk/sources.py:478` & `gmk_hooks.py:364`: ghi log thay vì fallback im lặng.
-  - Sửa comment cũ & tiểu tiết runtime: `02_model_core.h:400` / `04_model_newton.h:657` (`0.05 Vt` → `GMK_DK_FAST_THETA 0.35`), `02_model_core.h:431` (bổ sung AVX2), `01_preamble_simd.h:1` vs `04_model_newton.h:208,952` (`0.16.31`/`0.16.32`), kiểm trần `|y|<1e6` trong `commitCh`, đồng nhất `samples` (`02_model_core.h:398`, `04_model_newton.h:806`), cân nhắc FTZ/DAZ chống denormal (`BiquadCascade`/`nv==0`/`tblProcess`).
-- **Docs & Repo Hygiene:**
-  - Cập nhật số FAIL thật của `rude_tube_proj_src` (**`6 FAIL`**: 4 `STALE` + `last block` + `bridge FAIL`) trong `STATE.md` và `gmk-gears/HANDOFF.md`.
-  - Xóa hoặc thay `gmk-gears/docs/NEXT_AGENT_PROMPT.md` bằng pointer trỏ về file này.
-  - Tra `gh api` xác minh mâu thuẫn CI run `50855980154` giữa 2 file `HANDOFF.md`.
-  - Sửa `freeze.py:200` → `:203` trong `STATE.md:42`, bổ sung dòng `e9ad4ad8` vào thân `vstripx_src/docs/DECISIONS_X.md`, tách/thu gọn dòng 42 + cập nhật thứ tự việc `STATE.md:107`.
-  - Bổ sung `*.pyc`, `*_lp.wav`, `*.bak*` vào `.gitignore` của `VSTRIPX_FINAL_ALL`.
-  - Chạy `python3 -I tools/check_layout.py` trên bản checkout đầy đủ của `gmk-gears`.
+### P1 — ĐÃ SỬA 23/12 (nhánh kit `fix/p1-audit`, runtime `2f9d2655c51f`; chi tiết: `STATE.md`, PHIÊN 23/12)
+Còn lại của P1: đồng bộ runtime này sang 4 bản gears + 5 báo cáo MP573 (sau khi PR kit merge).
 
 ### P2 — Cửa ra Kit 1.0 & Hoàn thiện Gear thật (dùng tool, không làm chay)
 1. Chạy `gmk.py selftest` **ĐẦY ĐỦ** (gồm 21 file `HEAVY_TESTS`) 1 lần qua `workflow_dispatch` trên HEAD mới trước khi tag 1.0.
