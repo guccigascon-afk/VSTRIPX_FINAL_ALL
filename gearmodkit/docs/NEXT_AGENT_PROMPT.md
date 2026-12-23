@@ -12,8 +12,9 @@
 2. Thang gửi yêu cầu hoặc tài liệu: thêm NGAY một dòng vào §4 trước khi làm; lời gốc vào `USER_PROMPTS.md`; tài liệu ghi sha256 và phần chưa lấy.
 3. Nói "sẽ làm" thì phải có dòng ở §4. Không có dòng thì không được nói.
 4. Việc vặt, dò log, đo tool: subagent. Agent chính quyết định, duyệt, merge. Kết quả subagent chép vào sổ trước khi làm việc khác.
-5. Trước khi tự viết tool: `kit/TOOLS.md`, rồi tìm trên mạng, ghi truy vấn đã chạy.
-6. Xong = lệnh + rc + commit ghi ở cột cuối, rồi chuyển dòng xuống §5. Hết lượt thì commit sổ.
+5. KHÔNG tự viết tool khi đã có sẵn. Tra `kit/TOOLS.md`, rồi tìm hết các kho, ghi truy vấn đã chạy. Muốn viết phải có bằng chứng tool có sẵn không làm được.
+6. Yêu cầu hiểu theo nghĩa rộng nhất hợp lý; nếu thu hẹp phạm vi phải nói ra, không lặng lẽ cắt.
+7. Xong = lệnh + rc + commit ghi ở cột cuối, rồi chuyển dòng xuống §5. Hết lượt thì commit sổ.
 
 ## 3. Luật không thương lượng (Thang)
 - **Strict TDD:** viết test FAIL (RED) trước → sửa tối thiểu → PASS (GREEN) → verify. Không nới ngưỡng để qua.
@@ -32,7 +33,8 @@
 | 4 | XONG: rà `libs.zip` (sha256 `2bb03dff…`, 26 file, gửi lại 23/12) | Đ2 | `circuit-codex` RÀ XONG: không có 6AS6, E88CC, không có số liệu biến áp ngõ ra; sinh ra #15, #16. PDF RÀ XONG: sinh ra #17, #18, #19; không có gì cho TS500 (biến áp OEP), EF86, 6AS6, E88CC. `uTracer` xem #11 |
 | 5 | XONG: soát 71 yêu cầu cũ: 44 xong, 5 bị thay, 19 dở, 2 chưa làm, 1 không rõ | tất cả | Việc sót thành #20–#27 |
 | 6 | Đồng bộ runtime `2f9d2655` sang 4 bản gears + 5 báo cáo MP573 | Đ1 | Subagent đang chạy (`chore/sync-runtime-2f9d2655`). Sau kit#23 runtime đổi nữa: phải đồng bộ lại, gộp với #8 |
-| 7 | `fit_curve.py pentode` (không tool có sẵn nào xuất đúng phương trình của kit), 6 dòng EF86 sai, 4 điểm nhỏ của kit#23, cập nhật `kit/TOOLS.md`, card #15 | Đ2 | Giao subagent, nhánh `feat/pentode-fit` |
+| 7 | Card EF86 (#15), 6 dòng EF86 sai, 4 điểm nhỏ của kit#23, cập nhật `kit/TOOLS.md`. KHÔNG viết lệnh fit pentode mới (Thang 23/12) | Đ2 | Subagent, nhánh `feat/pentode-fit`; chọn giữa các bộ tham số đã có, kiểm bằng `curve-check` |
+| 30 | Kit đang tự viết những gì mà ngoài kia đã có: rà TỪNG nhóm chức năng (mô phỏng, sinh DK/C++, fit, đo THD/null, đóng gói...), chạy thử, rồi THAY / DÙNG KÈM / GIỮ kèm lý do | Đ1 | Subagent đang chạy; kết quả `scratchpad/reuse/report.md` phải chép vào `kit/TOOLS.md` |
 | 8 | `rude_tube`: thay 3 card đèn, số hóa lại E88CC/6AS6 bằng tool, sinh lại DSP + bằng chứng, đo CPU tầng pentode GG | Đ2 Đ3 | Chờ #1, #3, #4, #7. Dữ liệu: gears nhánh `feat/rude-tube-tube-cards`, cuối `DECISIONS.md` |
 | 9 | TS500: null +12 dBu −38 dB, pha 15 kHz, `K` biến áp tạm, `--vfs-out 62.326` fit tay | Đ2 | `libs.zip` không có số liệu. Kế: tìm datasheet OEP của đúng mã biến áp, đo ngoài |
 | 10 | MP573: đo CPU bằng `os-pick --cpu-only --dsp dsp` | Đ3 | Chưa làm |
