@@ -29,6 +29,11 @@ def main():
     chk(bool(drift(-80.0, -209.36)), 'negative control: stored -80 vs fresh -209 dB (forged) => DRIFT')
     chk(bool(drift(-95.0, -80.0)), 'negative control: -95 vs -80 dB (above floor) => DRIFT')
     chk(bool(drift(-125.0, -119.0)), 'negative control: -125 vs -119 dB (crosses the floor, 6 dB) => DRIFT')
+    old_l, new_l = 'Gain tuyệt đối B/A -0.256 dB  GHI (ABX nếu cần)', 'Gain tuyệt đối B/A -0.256 dB  GHI (xem os-pick)'
+    chk(not compare(old_l, new_l, TOL)[0], 'evidence written before 23/12 with the old middle label => MATCH (same verdict)')
+    chk(bool(compare(old_l, new_l.replace('GHI (xem os-pick)', 'SỬA'), TOL)[0]), 'negative control: middle label vs SỬA => DRIFT')
+    from gmk.ear import verdict
+    chk(verdict(0.2, 0.1, 0.5) == 'GHI (xem os-pick)', 'ear: a value between "ignore" and "fix" points to os-pick')
     print('=> PASS' if not bad else f'=> FAIL ({len(bad)})')
     sys.exit(1 if bad else 0)
 

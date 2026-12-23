@@ -346,7 +346,7 @@ def _cmd_check(a):
             if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
                 line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
         ghi = [(os.path.basename(t_), l_.strip()) for t_ in sorted(seen) if re.match(r'(?:audit4b|ear)', os.path.basename(t_), re.I) and os.path.isfile(os.path.join(root, t_))
-               for l_ in read_text(os.path.join(root, t_)).splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \(ABX', l_)]
+               for l_ in read_text(os.path.join(root, t_)).splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \((?:ABX|xem os-pick)', l_)]
         if ghi: out.append(f'{"ngưỡng tai":11s} {len(ghi)} dòng nằm GIỮA "bỏ qua" và "sửa" (không chặn, không phải "không nghe ra"): ' + ' | '.join(f'{a_}: {re.sub(chr(32) + "+", " ", b_)[:60]}' for a_, b_ in ghi[:4]))   # 0.16.24: passed without a word
         for em in _regen_generated(root, cfg, netp): line('release', f'FAIL {em}', False)
         for em in _release_stages(root, dec): line('release', f'FAIL {em}', False)

@@ -229,7 +229,7 @@ def _os_pick(a):
     Every POT is also measured at 1, at the lowest of --levels (--linearize: at all of them); the worst case decides.
     --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
     The report is also written to --save FILE (default evidence/os_pick_<date>.txt in the current folder).
-    --wav DIR: also writes, per OS, the product and the Oracle of that OS's worst signal (float32 wav, 48 kHz) for `gmk.py abx make <oracle.wav> <product.wav> <dir>`: the person decides."""
+    --wav DIR: also writes, per OS, the product and the Oracle of that OS's worst signal (float32 wav, 48 kHz), to listen to."""
     import fnmatch, numpy as np, importlib.util, json
     from scipy.signal import resample_poly
     from gmk.audit import bridge_vfs, params_json, pots_not_set

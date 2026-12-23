@@ -46,7 +46,7 @@ Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, M
 | `ROLE: HW · Mở đầu · đích X, donor Y` | Golden netlist, gap map, sound brief, đích đo | Duyệt một lần |
 | `ROLE: HW · <block>` | Tính tay → `ac --sens` → `ac` trước/sau → `ear` → `lock` | Duyệt chỉ khi đổi cấu trúc |
 | `ROLE: DSP · 4a` | Dịch netlist (`net::`), FR DSP vs `ac`, render | Nghe |
-| `ROLE: DSP · 4b` | Rút gọn CPU: trùng bit → dưới ngưỡng → ABX → xin duyệt | Duyệt bậc "nghe ra" |
+| `ROLE: DSP · 4b` | Rút gọn CPU: trùng bit → dưới ngưỡng → `os-pick` → xin duyệt | Duyệt bậc "nghe ra" |
 
 ## Lệnh
 
@@ -78,7 +78,6 @@ gmk.py dk bridge <net> --models lib --map m --in A --out B --outdir dsp --name n
                                             # grDb = gain tín hiệu nhỏ @1 kHz − RMS ra/vào
 gmk.py dk emit <net> --models matched.lib --map sync_map.tsv --config NAME=SET[;..] --name ns --outdir DIR --in A,B --out C,D [--load ..] [--rs ..]
                                             # sinh DIR/<ns>_dk.h + DIR/gmk_dk_runtime.h; header ghi sha netlist + models + map (check bắt STALE)
-gmk.py abx make A.wav B.wav abx/ ; gmk.py abx score abx/ ABBA...
 gen_consts.py <net> <out.h> --board MAIN --name R2
 gmk.py sources init|add|check [--root P]   # WP1 sổ nguồn (sources/manifest.tsv): hash file, url=UNVERIFIED
 fit_curve.py diode|zener|bjt|jfet|triode <data.csv> --name P --src ID [--pol N|P] [--verify-spice]   # fit .MODEL + nhãn nguồn

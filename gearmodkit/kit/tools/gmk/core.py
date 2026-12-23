@@ -89,6 +89,9 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
 
 KIT = os.path.dirname(HERE)
 EXTRA = {'bom-diff': 's1_check.py', 'wire-diff': 's1_check.py', 'op-compare': 's1_check.py', 'audit-mutate': 'audit_mutate.py', 'import-cir': 'import_cir.py'}   # lệnh hiếm: tools/extra/
+REMOVED = {   # deleted commands -> what to use
+    'abx': '`gmk.py os-pick` decides between "ignore" and "fix"',
+}
 def _tool(cmd):
     """script that runs `cmd`: tools/extra/<file> for moved commands, else gmk.py"""
     return os.path.join(HERE, 'extra', EXTRA[cmd]) if cmd in EXTRA else GMK

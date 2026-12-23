@@ -11,7 +11,7 @@ HEXISH = re.compile(r'\b[0-9a-f]{8,}\b')
 
 
 def _skel(l):
-    return NUM.sub('#', HEXISH.sub('H', l.strip()))
+    return NUM.sub('#', HEXISH.sub('H', l.strip().replace('GHI (ABX nếu cần', 'GHI (xem os-pick')))     # evidence before 23/12 has the old label of the same verdict
 
 
 def compare(old, new, tol=0.2):

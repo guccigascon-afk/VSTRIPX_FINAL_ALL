@@ -67,7 +67,7 @@ def selftest_v041(fx):
     return bad
 
 def selftest_v042():
-    """ac reach/singular/sens, ear align + polarity, abx p, lock + check. -> number of failures."""
+    """ac reach/singular/sens, ear align + polarity, lock + check. -> number of failures."""
     import tempfile, shutil
     import numpy as np
     from scipy.io import wavfile
@@ -108,10 +108,6 @@ def selftest_v042():
     ok('L38b ear: 3 deg phase = null raw -25.6 dB but PASS (phase < 5 deg is BỎ QUA, residual after phase fit below -60)', 'PASS (ngưỡng -60; lệch pha -3.00°' in o3 and 'pha -3.00°  pha BỎ QUA' in o3 and '-25.' in o3, o3)
     ok('L38b ear: 8 deg phase stays FAIL and phase row GHI', 'FAIL (ngưỡng -60)' in o8 and 'pha GHI' in o8, o8)
     ok('L38b ear: 1 % 3rd harmonic with no phase error stays Null FAIL (the exemption cannot hide distortion)', 'FAIL (ngưỡng -60)' in oh and 'pha BỎ QUA' in oh, oh)
-    run('abx', 'make', os.path.join(d, 'A.wav'), os.path.join(d, 'B.wav'), os.path.join(d, 'abx'))
-    import json; seq = json.load(open(os.path.join(d, 'abx', '.key.json'), encoding='utf-8'))['seq']
-    rc, o = run('abx', 'score', os.path.join(d, 'abx'), seq[:12] + ''.join('AB'[c == 'A'] for c in seq[12:]))
-    ok('abx 12/16 -> p 0.0384 NGHE RA', '12/16' in o and 'p = 0.0384' in o and 'NGHE RA' in o, o)
     p = os.path.join(d, 'p'); os.makedirs(os.path.join(p, 'netlist'))
     shutil.copy(n, os.path.join(p, 'netlist', 'X_R1.net'))
     open(os.path.join(p, 'DECISIONS.md'), 'w', encoding='utf-8').write('## Gate\n- board: T\n\n## Netlist (nguồn duy nhất)\n\n## Block\n\n## Trả lại từ DSP\n')
@@ -745,7 +741,7 @@ def selftest_v131():
     txt = {d: open(d, encoding='utf8').read() for d in docs}
     bad_paths = sorted({m for t_ in txt.values() for m in re.findall(r'<kit>/([\w./-]+)', t_) if not os.path.exists(os.path.join(KIT, m))})
     ok('v0.13.1 every <kit>/<path> in AGENTS/stages/skills exists', not bad_paths, str(bad_paths))
-    known = {'check', 'lock', 'ac', 'ear', 'abx', 'spice', 'freeze', 'replay', 'dk', 'sources', 'bom-diff', 'wire-diff', 'op-compare', 'init', 'stage', 'study', 'anchor', 'import-cir',
+    known = {'check', 'lock', 'ac', 'ear', 'spice', 'freeze', 'replay', 'dk', 'sources', 'bom-diff', 'wire-diff', 'op-compare', 'init', 'stage', 'study', 'anchor', 'import-cir',
              'audit-4b', 'audit-diff', 'os-pick', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
     bad_cmds = sorted({m for t_ in txt.values() for m in re.findall(r'gmk\.py ([a-z][a-z0-9-]+)', t_) if m not in known})
     ok('v0.13.1 every `gmk.py <cmd>` in docs is a real subcommand', not bad_cmds, str(bad_cmds))
@@ -843,7 +839,7 @@ def selftest_v120():
         open(j('bjt1.csv'), 'w', encoding='utf-8').write('vbe_v,vce_v,ic_a,ib_a\n0.6,4.0,0.1,1e-3\n0.7,4.0,1.0,1e-2\n1.0,4.0,5.0,0.15\n')
         rfb = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'bjt', j('bjt1.csv'), '--name', 'QTEST', '--src', 't'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         r4n = subprocess.run([sys.executable, GMK, 'audit-4b', j('z.net'), '--models', j('z.lib'), '--in', 'IN', '--out', 'X', '--product', j('4b.wav'), '--null', '-20'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
-        ok('v0.13.2 audit-4b refuses --null > -60 without --abx-approved', r4n.returncode != 0 and 'forbidden' in r4n.stderr, r4n.stderr)
+        ok('v0.13.2 audit-4b refuses --null > -60', r4n.returncode != 0 and 'forbidden' in r4n.stderr, r4n.stderr)
         r4m = subprocess.run([sys.executable, GMK, 'audit-4b', j('z.net'), '--models', j('z.lib'), '--in', 'IN', '--out', 'X', '--product', f"{j('4b.wav')},{j('4b.wav')}", '--levels', '0,0'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.13.2 audit-4b multi-level suite', r4m.returncode == 0, r4m.stdout + r4m.stderr)
         rc_me = subprocess.run([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', os.path.join(KIT, 'models', 'audio_std.lib'), '1N4148', os.path.join(KIT, 'models', 'curves', '1N4148_if_vf.csv'), '--kind', 'diode', '--max-err', '1', '--out', os.path.join(d, 'ev_1n4148.txt')], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
