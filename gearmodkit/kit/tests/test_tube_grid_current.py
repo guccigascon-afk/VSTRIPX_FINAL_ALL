@@ -179,6 +179,58 @@ def cpp_tests(td):
 
 REF = [173.90308901280648, -43.501315591457086, 141.97558931855826, 116.83464257392421]
 
+# Devices.eval (i, then the Jacobian row by row) of the engine before GG existed (c4ccaea), cards CORE and TCORE: (kind, ISG=2e-9 NG=1.8 on the card, v, i, J)
+EVAL_REF = [
+    ('PENTODE', False, (120.0, 90.0, -1.3),
+     [0.0021205895347556772, 0.00035836430931873367, -1.3000000000000001e-12],
+     [1.2049147171891857e-06, 5.6484812973462004e-05, 0.002165078841402311, 0.0, 1.0470475432610044e-05, 0.0004299176802029684, 0.0, 0.0, 1e-12]),
+    ('PENTODE', False, (250.0, 140.0, 0.4),
+     [0.009843313656922342, 0.0016944365042906322, 4e-13],
+     [1.2540988578613876e-06, 6.73576259743366e-05, 0.0027556942724994583, 0.0, 1.1590593938366087e-05, 0.0004759097460493116, 0.0, 0.0, 1e-12]),
+    ('PENTODE', False, (-3.0, 60.0, -0.02),
+     [-3e-12, 0.0005988781493254397, -2e-14],
+     [1e-12, 0.0, 0.0, 0.0, 1.0828195481439645e-05, 0.00044460566540791187, 0.0, 0.0, 1e-12]),
+    ('PENTODE', True, (120.0, 90.0, -1.3),
+     [0.0021205895347556772, 0.00035836430931873367, -2.0012999999985062e-09],
+     [1.2049147171891857e-06, 5.6484812973462004e-05, 0.002165078841402311, 0.0, 1.0470475432610044e-05, 0.0004299176802029684, 0.0, 0.0, 1.0000000320853157e-12]),
+    ('PENTODE', True, (250.0, 140.0, 0.4),
+     [0.009843313656922342, 0.0016944365042906322, 1.0770950213100885e-05],
+     [1.2540988578613876e-06, 6.73576259743366e-05, 0.0027556942724994583, 0.0, 1.1590593938366087e-05, 0.0004759097460493116, 0.0, 0.0, 0.0002313934408758438]),
+    ('PENTODE', True, (-3.0, 60.0, -0.02),
+     [-3e-12, 0.0005988781493254397, -6.984582906212385e-10],
+     [1e-12, 0.0, 0.0, 0.0, 1.0828195481439645e-05, 0.00044460566540791187, 0.0, 0.0, 2.7957395079236462e-08]),
+    ('V', False, (150.0, -1.3),
+     [0.0007511397498855992, -1.3000000000000001e-12],
+     [1.2201740676356296e-05, 0.0011591354568906754, 0.0, 1e-12]),
+    ('V', False, (90.0, 0.4),
+     [0.0017435742495767674, 4e-13],
+     [2.7815033578623965e-05, 0.0011681636759077016, 0.0, 1e-12]),
+    ('V', False, (-3.0, -0.02),
+     [-3e-12, -2e-14],
+     [1e-12, 0.0, 0.0, 1e-12]),
+    ('V', True, (150.0, -1.3),
+     [0.0007511397498855992, -2.0012999999985062e-09],
+     [1.2201740676356296e-05, 0.0011591354568906754, 0.0, 1.0000000320853157e-12]),
+    ('V', True, (90.0, 0.4),
+     [0.0017435742495767674, 1.0770950213100885e-05],
+     [2.7815033578623965e-05, 0.0011681636759077016, 0.0, 0.0002313934408758438]),
+    ('V', True, (-3.0, -0.02),
+     [-3e-12, -6.984582906212385e-10],
+     [1e-12, 0.0, 0.0, 2.7957395079236462e-08]),
+]
+
+
+def exact_test(td):
+    """bit-identical on Linux (CI and the machine that wrote the table); another math library may round exp/log/pow differently in the last place"""
+    import numpy as np, dk_engine as dk
+    tol = 0.0 if sys.platform.startswith('linux') else 1e-13; off = []
+    for kind, isg, v, i, J in EVAL_REF:
+        base, core = (dk.PENTODE_DEF, CORE) if kind == 'PENTODE' else (dk.TRIODE_DEF, TCORE)
+        p = {**base, **{k: float(x) for k, x in (q.split('=') for q in core.split())}, **(dict(ISG=2e-9, NG=1.8) if isg else {})}
+        a, b = dk.Devices([dict(kind=kind, k=0, p=p)]).eval(np.array(v))
+        off += [(kind, isg, v, float(x), y) for x, y in zip([*a, *b.ravel()], i + J, strict=True) if abs(x - y) > tol * abs(y)]
+    say(not off, f'(e) Devices.eval of bare and ISG cards, pentode and triode, {len(EVAL_REF)} points: every current and derivative ' + ('bit for bit' if tol == 0.0 else f'within {tol:g}') + ' as before GG', off[:3])
+
 
 def deck_test(td):
     open(os.path.join(td, 'e.net'), 'w').write(stage('PENI'))
@@ -244,7 +296,7 @@ def main():
                  'w.lib': lib(T=f'TRIODE {TCORE} ISG=1e-6 NG=1.5', **{f'{k}{n}': f'{t} {c}{x}' for k, t, c in (('P', 'PENTODE', CORE), ('T', 'TRIODE', TCORE))
                               for n, x in (('U1', ' ISG=1e-6 NG=1.5'), ('N100', ' ISG=1e-7 NG=1.5'), ('N5', ' ISG=5e-9 NG=1.5'), ('GG', ' ' + GRID), ('BOTH', ' ISG=1e-6 NG=1.5 ' + GRID), ('NONE', ''))})}
         for f, t in files.items(): open(os.path.join(td, f), 'w', encoding='utf-8').write(t)
-        for fn in (engine_tests, deck_test, spice_tests, cpp_tests, warn_tests):
+        for fn in (engine_tests, exact_test, deck_test, spice_tests, cpp_tests, warn_tests):
             try: fn(td)
             except Exception as e: say(False, f'{fn.__name__} stopped: {type(e).__name__}: {e}')
     print('=>', 'FAIL' if bad else 'PASS', f'test_tube_grid_current ({bad} failure(s))')
