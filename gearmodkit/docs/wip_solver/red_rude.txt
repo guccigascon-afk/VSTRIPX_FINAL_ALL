@@ -1,4 +1,0 @@
-cfg/f/dBFS 5 1000 0
-wall_us/spl 25.5653 cpu% 122.71 iters/solve 3.160 fails 10 bad 0
-cfg/f/dBFS 0 15000 0
-wall_us/spl 47.3831 cpu% 227.44 iters/solve 6.705 fails 4529 bad 0
