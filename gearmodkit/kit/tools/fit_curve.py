@@ -7,8 +7,6 @@ usage:
   python3 -I fit_curve.py bjt    <data.csv> --name Q_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
   python3 -I fit_curve.py jfet   <data.csv> --name J_NAME --src SRC_ID [--pol N|P] [--verify-spice]
   python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--verify-spice]
-  python3 -I fit_curve.py pentode <data.csv> --name T_NAME --src SRC_ID [--source TEXT] [--vg2 MIN:MAX] [--verify-spice]
-      MU EX KG1 KP KVB from the Ia rows, then KG2 from the Ig2 rows (none = stop). --source: only rows whose source_curve contains TEXT; --vg2: only that screen voltage range
   python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
 
 CSV columns (header/comments ignored):
@@ -16,8 +14,7 @@ CSV columns (header/comments ignored):
   bjt          : vbe_v, vce_v, ic_a, ib_a  (3 cols vbe,vce,ic also accepted if ib_a omitted)
   jfet         : vgs_v, vds_v, id_a
   triode       : vg_v, va_v, ia_a
-  pentode      : vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma[, source_curve]
-                 (the pentode fit needs the named header: quantity = Ia or Ig2)
+  pentode      : vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma
 """
 import math, os, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I drops the script dir: `import dk_engine` / `gmk.core` must still resolve
@@ -282,112 +279,6 @@ def fit_triode(vg, va, ia_meas):
     return dict(MU=mu, EX=ex, KG1=kg1, KP=kp, KVB=kvb, max_rel_pct=rel)
 
 
-def _pentode_ia(p, vg1, vg2, va):
-    """Plate current (A) of the kit's PENTODE card (dk_engine, Vg2 > 0)."""
-    mu, ex, kg1, kp, kvb = p
-    return (vg2 / kp * np.logaddexp(0.0, kp * (1.0 / mu + vg1 / vg2))) ** ex / kg1 * np.arctan(np.maximum(va, 0.0) / kvb)
-
-
-def _read_pentode(path):
-    """-> [(quantity 'ia'|'ig2', vg1, vg2, vg3, va, A, source_curve)] of a CSV with the named header; one FAIL line otherwise."""
-    header, out, broken = None, [], 0
-    with open(path, encoding='utf8') as fh: lines = [l.strip() for l in fh]
-    for l in lines:
-        if not l or l.startswith('#'): continue
-        c = [x.strip() for x in l.split(',')]
-        if header is None:
-            header = [x.lower() for x in c]
-            miss = [k for k in ('quantity', 'vg2_v', 'vg1_v', 'va_v', 'current_ma') if k not in header]
-            if miss: sys.exit(f'FAIL {path}: the pentode fit needs the header quantity,vg2_v,vg1_v,[vg3_v,]va_v,current_ma[,source_curve]; missing {", ".join(miss)}')
-            continue
-        m = dict(zip(header, c)); q = m.get('quantity', '').lower()
-        if q not in ('ia', 'ig2'): continue
-        try:
-            v = [float(m['vg1_v']), float(m['vg2_v']), float(m.get('vg3_v') or 0.0), float(m['va_v']), float(m['current_ma']) * 1e-3]
-            if not all(map(math.isfinite, v)): raise ValueError
-            out.append((q, *v, m.get('source_curve', '')))
-        except (KeyError, ValueError): broken += 1
-    if broken: sys.exit(f'FAIL {path}: {broken} malformed/non-numeric Ia/Ig2 row(s)')
-    return out
-
-
-def _source_conflicts(rows):
-    """-> [(source a, source b, median a/b, pairs)] for sources that differ by more than 10 % at the same points
-    (same quantity and Vg2, Vg1 within 0.03 V, Va within 3 V, at least 10 pairs)."""
-    by = {}
-    for r in rows: by.setdefault(r[6], []).append(r)
-    out = []; names = sorted(by)
-    for k, a in enumerate(names):
-        for b in names[k + 1:]:
-            q = []
-            for x in by[a]:
-                near = [y for y in by[b] if y[0] == x[0] and abs(y[2] - x[2]) < 1e-6 and abs(y[1] - x[1]) <= 0.03 + 1e-9 and abs(y[4] - x[4]) <= 3.0 + 1e-9]
-                if near: q.append(x[5] / min(near, key=lambda y: (abs(y[1] - x[1]), abs(y[4] - x[4])))[5])
-            m = float(np.median(q)) if q else 1.0
-            if len(q) >= 10 and max(m, 1.0 / m) > 1.10: out.append((a, b, m, len(q)))
-    return out
-
-
-def fit_pentode(ia, ig2):
-    """ia, ig2: arrays of (vg1, vg2, va, A). Least squares on log(model/data): plate parameters on Ia, then KG2 on Ig2 with them fixed."""
-    vg1, vg2, va, i = ia.T
-    lo, hi = np.log([3.0, 0.8, 1.0, 5.0, 0.05]), np.log([300.0, 3.0, 1e6, 5000.0, 1000.0])
-    res = lambda z: np.log(np.maximum(_pentode_ia(np.exp(z), vg1, vg2, va), 1e-15) / i)
-    best = None
-    for mu in (10.0, 20.0, 40.0):                              # the grid spacing (MU) decides which valley the search ends in
-        for kp in (50.0, 200.0):
-            z = np.log([mu, 1.3, 1000.0, kp, 15.0]); z[2] += float(np.median(res(z)))
-            r = least_squares(res, np.clip(z, lo + 1e-6, hi - 1e-6), bounds=(lo, hi), x_scale='jac', ftol=1e-12, xtol=1e-12, gtol=1e-12, max_nfev=500)
-            if best is None or r.cost < best.cost: best = r
-    p = np.exp(best.x); mu, ex, kg1, kp, kvb = p
-    u = np.maximum(ig2[:, 1] / mu + ig2[:, 0], 0.0) ** ex; on = u > 0      # below cutoff the screen equation is 0 whatever KG2 is
-    kg2 = float(np.exp(np.mean(np.log(u[on] / ig2[on, 3])))) if on.any() else None
-    at = [k for k, z, a, b in zip(('MU', 'EX', 'KG1', 'KP', 'KVB'), best.x, lo, hi) if min(z - a, b - z) < 1e-3]
-    return dict(MU=mu, EX=ex, KG1=kg1, KG2=kg2, KP=kp, KVB=kvb), at
-
-
-def pentode_errors(p, ia, ig2):
-    """-> relative error (%) of every Ia row and every Ig2 row"""
-    a = _pentode_ia([p[k] for k in ('MU', 'EX', 'KG1', 'KP', 'KVB')], ia[:, 0], ia[:, 1], ia[:, 2])
-    s = np.maximum(ig2[:, 1] / p['MU'] + ig2[:, 0], 0.0) ** p['EX'] / p['KG2']
-    return np.abs(a / ia[:, 3] - 1) * 100, np.abs(s / ig2[:, 3] - 1) * 100
-
-
-def pentode_command(csv_p, opt):
-    """-> (card, Ia rows for the ngspice check); prints the card with its tag."""
-    lim = None
-    if opt['--vg2'] is not None:
-        try:
-            lim = [float(x) for x in opt['--vg2'].split(':')]
-            if len(lim) != 2 or not lim[0] <= lim[1]: raise ValueError
-        except ValueError:
-            print(f'FAIL --vg2 {opt["--vg2"]!r}: write MIN:MAX in volts, for example --vg2 20:100', file=sys.stderr); sys.exit(2)
-    rows = _read_pentode(csv_p); names = sorted({r[6] for r in rows})
-    if opt['--source'] is not None: rows = [r for r in rows if opt['--source'] in r[6]]
-    if not rows: sys.exit(f'FAIL {csv_p}: no Ia/Ig2 rows' + (f' whose source_curve contains {opt["--source"]!r}; sources in the file: {"; ".join(names) or "none"}' if opt['--source'] is not None else ''))
-    if lim: rows = [r for r in rows if lim[0] <= r[2] <= lim[1]]
-    n3 = sum(abs(r[3]) > 1e-6 for r in rows); rows = [r for r in rows if abs(r[3]) <= 1e-6]
-    n0 = sum(not (r[5] > 0 and r[2] > 0) for r in rows); rows = [r for r in rows if r[5] > 0 and r[2] > 0]
-    pick = lambda q: np.array([(r[1], r[2], r[4], r[5]) for r in rows if r[0] == q], dtype=float).reshape(-1, 4) + 0.0     # + 0.0: -0 prints as 0
-    ia, ig2 = pick('ia'), pick('ig2'); flt = ' after --source/--vg2' if lim or opt['--source'] is not None else ''
-    if len(ia) < 6: sys.exit(f'FAIL {csv_p}: {len(ia)} usable Ia rows{flt}; five parameters need at least 6')
-    if not len(ig2): sys.exit(f'FAIL {csv_p}: no Ig2 rows{flt}: KG2 cannot be fitted and is not guessed. Digitize the screen current curve (quantity Ig2) too')
-    for a, b, m, n in _source_conflicts(rows):
-        print(f'WARN {csv_p}: sources disagree, {a!r} / {b!r} median ratio {m:.2f} on {n} common points: fit one of them with --source', file=sys.stderr)
-    p, at = fit_pentode(ia, ig2)
-    if p['KG2'] is None: sys.exit(f'FAIL {csv_p}: every Ig2 row is below the cutoff of the fitted plate curve: KG2 cannot be fitted')
-    if at: print(f'WARN {csv_p}: {", ".join(at)} stopped at the limit of the search: these rows do not determine it', file=sys.stderr)
-    p = {k: float(f'{v:.6g}') for k, v in p.items()}            # the errors below are those of the printed card
-    ea, es = pentode_errors(p, ia, ig2); span = lambda x: f'{x.min():g}..{x.max():g} V' if np.ptp(x) else f'{x[0]:g} V'
-    if n3: print(f'* skipped {n3} row{"s" * (n3 > 1)} with Vg3 != 0 (the card has no suppressor grid)')
-    if n0: print(f'* skipped {n0} row{"s" * (n0 > 1)} with current or Vg2 <= 0')
-    print(f"* gmk: UNVERIFIED src={opt['--src']} range=\"Vg3=0; {len(ia)} Ia points Va={span(ia[:, 2])}, Vg2={span(ia[:, 1])}, Vg1={span(ia[:, 0])}: median {np.median(ea):.2f} %, max {ea.max():.2f} %; "
-          f"{len(ig2)} Ig2 points Va={span(ig2[:, 2])}, Vg2={span(ig2[:, 1])}, Vg1={span(ig2[:, 0])}: median {np.median(es):.2f} %, max {es.max():.2f} %; no grid current\"")
-    card = f".MODEL {opt['--name']} PENTODE ({' '.join(f'{k}={v:g}' for k, v in p.items())})"
-    print(card)
-    return card, np.column_stack([ia[:, 0], ia[:, 1], np.zeros(len(ia)), ia[:, 2], ia[:, 3]])
-
-
 DEFAULT_MAX_ERR = 10.0     # = the VERIFIED bar of core.curve_evidence_err (max and median <= 10 %)
 
 def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0, max_err=None, max_cap=None):
@@ -624,13 +515,13 @@ def _refuse_by_eye(csv_p):
 
 def main():
     a = sys.argv[1:]
-    if len(a) < 2 or a[0] not in ('diode', 'zener', 'bjt', 'jfet', 'triode', 'pentode', 'verify'):
+    if len(a) < 2 or a[0] not in ('diode', 'zener', 'bjt', 'jfet', 'triode', 'verify'):
         sys.exit(__doc__)
     mode = a[0]
     verify_sp = '--verify-spice' in a
     want_json = '--json' in a
     a = [x for x in a if x not in ('--verify-spice', '--json')]
-    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None, '--out': None, '--source': None, '--vg2': None}
+    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None, '--out': None}
     pos = []
     i = 1
     while i < len(a):
@@ -638,8 +529,6 @@ def main():
             opt[a[i]] = a[i + 1]; i += 2
         else:
             pos.append(a[i]); i += 1
-    if mode != 'pentode' and (opt['--source'] is not None or opt['--vg2'] is not None):
-        print('FAIL --source and --vg2 belong to the pentode fit', file=sys.stderr); sys.exit(2)
     if mode == 'verify':
         if len(pos) != 3:
             print(__doc__, file=sys.stderr)
@@ -702,8 +591,6 @@ def main():
 
     if not pos:
         sys.exit(__doc__)
-    if mode == 'pentode' and len(pos) > 1:
-        print(f'FAIL pentode takes one CSV; not understood: {" ".join(pos[1:])}', file=sys.stderr); sys.exit(2)
     csv_p = pos[0]
     _refuse_by_eye(csv_p)
     vt = 1.38064852e-23 / 1.6021766208e-19 * (float(opt['--t']) + 273.15)
@@ -736,8 +623,6 @@ def main():
         print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range=Vgs[{d[:,0].min():g},{d[:,0].max():g}]V max_err={res['max_rel_pct']:.2f}%")
         card = f".MODEL {opt['--name']} {typ} (VTO={res['VTO']:.4g} BETA={res['BETA']:.4e} LAMBDA={res['LAMBDA']:.4g})"
         print(card)
-    elif mode == 'pentode':
-        card, d = pentode_command(csv_p, opt)
     else:
         d = _read_csv(csv_p, 3)
         res = fit_triode(d[:, 0], d[:, 1], d[:, 2])
