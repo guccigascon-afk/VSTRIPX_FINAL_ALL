@@ -394,3 +394,5 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 #163 (23/12) Mở 5 subagent nặng cùng lúc: hết hạn mức, cả 5 dở, kết quả nằm trong scratchpad, chờ 3 giờ và phải đợi Thang nhắn mới chạy lại. Chặn: sổ §4 "ĐƯỜNG LUI" (tối đa 2 mũi, commit từng bước, thẻ nối việc) và lịch tự nối 2 giờ một lần.
 
 #164 (23/12) Agent đổi thứ tự việc 4 lần trong một ngày, đặt `rude_tube` trước dù Thang không yêu cầu, và cất đúng việc Thang nhắc nhiều nhất (tìm hết đồ có sẵn). Nhân CPU AVX2 cũng viết tay trước khi tìm thư viện. Chặn: sổ §4 "không lập plan mới", tìm đồ có sẵn trước mọi code mới, bảng phủ `coverage.tsv`.
+
+#165 (23/12) Nhận hai file đề xuất, chỉ trả lời một phần: 37 tên tool không có dòng ghi nào, và 5 điểm tối ưu Highway không được chuyển cho subagent đang viết nhân giải. Chặn: file đề xuất nào cũng phải có bảng trả lời từng mục trong cùng lượt.
