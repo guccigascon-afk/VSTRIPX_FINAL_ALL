@@ -30,6 +30,7 @@
 2. **Tiếng** `rude_tube` (#8): card đèn theo số đo thật → điện áp DC → gain, méo so với ngspice và datasheet. Null với ngspice KHÔNG chứng minh giống máy thật: hai bên dùng chung card nên sai cùng nhau (lưới V3 lệch +2 V từng lọt qua).
 3. **CPU** `rude_tube` (#23): chỉ khi tiếng đã khóa; mỗi lần giảm phải qua `audit-4b` so với bản đã khóa.
 4. **Giảm cân** (#30): lệnh nào làm trọn `rude_tube` không cần, và MP573/TS500 cũng không dùng, thì xóa; chỗ có tool ngoài tốt hơn (`netgen`) thì thay.
+**23/12 06:35, Thang: "be ambitious", dùng subagent. Chạy SONG SONG:** (A) CPU `rude_tube`: thử nghiệm ngoài repo, đếm lệnh máy; (B) giảm cân: nhánh `feat/kit-diet`, xóa thật; (C) chạy thử tool ngoài cho các phần kit chưa ai thử thay; (D) soát bản vẽ MP573/TS500. Tiếng `rude_tube` vẫn khóa trước khi đưa CPU vào.
 Việc khác chỉ nằm chờ trong bảng.
 
 | # | Việc | Đích | Trạng thái, bước kế |
