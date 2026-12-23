@@ -37,6 +37,13 @@
 
 **Đang chạy đúng hai mũi (không đổi mốc):** (1) sửa bộ giải + CPU cho `rude_tube` (M1), được mở khóa vì dòng SIMD/bộ giải đã tìm hết; (2) chạy nốt 12 dòng còn mở của bảng phủ. KHÔNG đưa code tự viết mới vào kit khi dòng tương ứng của bảng phủ chưa ghi "đã hết". KHÔNG lập plan mới; chỉ sửa bảng này.
 
+**NỐI Ở BẤT KỲ ĐÂU (23/12, Thang sắp hết quota; Cowork, Project, LLM khác đều được vì hai repo public):**
+1. `git clone` hai repo `guccigascon-afk/VSTRIPX_FINAL_ALL` (nhánh `feat/v1-kit-and-vstripx`) và `guccigascon-afk/gmk-gears`; đọc sổ này.
+2. Bộ giải: kit nhánh `fix/solver-converge`, đọc `gearmodkit/docs/wip_solver/NEXT.md` nếu có. Làm nốt bước đang dở.
+3. Merge khi xanh: gears#14; kit `feat/kit-diet` (lượt Actions `51330739741`, selftest đầy đủ) thì mở PR vào `feat/v1-kit-and-vstripx`. Nếu nhánh bộ giải merge sau: chỉ `MANIFEST` xung đột, chạy `gmk.py manifest --update`.
+4. Tìm tool: gears nhánh `docs/tool-coverage`, làm tiếp dòng `queued` trong `proposal_items.tsv`.
+Giới hạn Actions: repo public thì không tốn phút, GIỮ public. Khi phải private: chạy gate ngay trong container bằng các lệnh của `.github/workflows/ci.yml` (Linux), chỉ dùng Actions cho Windows trước khi merge.
+
 **ĐƯỜNG LUI (hết hạn mức có thể đến bất cứ lúc nào, không báo trước):**
 1. Tối đa **2 subagent nặng**, một gear mở. Không mở mũi mới khi mũi cũ chưa merge hoặc chưa cất.
 2. Chia việc thành bước nhỏ; mỗi bước xong là commit + push. Kết quả nằm trong scratchpad = CHƯA có: chép vào gears `docs/evidence_*` rồi mới tính.
@@ -71,6 +78,8 @@
 | 39 | Đề xuất vòng 2 của Thang (cùng thư mục `checkpoint/proposal/`). THỬ: DawDreamer + RTSan (sai khác khi đổi block, 1 `free()` trong `process()`), OpenMagnetics/`pyjam` cho biến áp, `lcapy`, Hypothesis, fit EF86 theo cả gain tầng. ĐÃ THỬ, KHÔNG LỢI: SymPy cse (77,2 so với 76,4 ns), Eigen giải ma trận nhỏ (chậm 13 lần), `lmfit` (cùng nghiệm với kit), `pedalkernel`/Melange (GPL) | Đ1 Đ2 | Trong #35 |
 | 40 | Trả lời TỪNG mục của hai đề xuất: `checkpoint/proposal/proposal_items.tsv` (thử / để sau / không, kèm lý do). Trước đó 37 tên không có dòng ghi nào | Đ1 | #35 cập nhật kết quả vào bảng này |
 | 41 | Thang (23/12): "skip nghe thử, merge". Miễn bước nghe cho `rude_tube`; merge khi CI xanh. KHÔNG phải chữ ký ACCEPT tiếng: S008 vẫn ghi "chưa nghe" | Đ2 | gears#14 (R7, ảnh chụp `550b225`), kit `feat/kit-diet` sau selftest đầy đủ |
+| 42 | **LỖI PLUGIN THẬT:** trạng thái sót lại qua dừng/phát (tìm bằng DawDreamer; `replace/blocksize_verdict.txt`). Nghi vấn "đổi block khác tiếng" đã LOẠI: lệch ≤ 1,2e-7 | Đ2 | Trong mũi bộ giải; soát cả TS500, MP573, V-STRIP X |
+| 43 | Đề xuất v2.2: điều kiện "chỉ dùng cá nhân" CHƯA đúng với hiện trạng: hai repo public, không có file giấy phép, CI gears đăng VST3 tải được. Không chép code GPL vào repo khi còn vậy; chạy hoặc import tool GPL vẫn được. Trả lời từng mục ở `proposal_items.tsv` | Đ1 | CHỐT: giữ public vì hạn mức Actions; không hỏi lại |
 | 36 | V-STRIP X trượt mục hồi phục của `hph` sau xung +24 dBFS; chưa rõ nguyên nhân, có thể chỉ là release của compressor | Đ2 | M4 |
 | 33 | Bước còn LÀM TAY ở `rude_tube` phải thành bước của kit: (a) chọn bản vẽ và liệt kê file nguồn trước khi dựng, (b) đọc ảnh thành netlist 2 lần độc lập + `netgen`, (c) chọn card đèn. Kit đã KHÔNG chặn được lỗi dùng sai bản vẽ | Đ1 | Ghi vào hướng dẫn S0/S1 bằng tool có sẵn (`netgen`), không viết tool mới; làm cùng #30 ngay sau khi DSP R7 xong. #30 kèm danh sách lệnh `gmk` mà `rude_tube` thật sự dùng |
 | 31 | Đồ LÀM SẴN: đã tìm. Không ai công bố model hoàn chỉnh của Rude Tube, TS500, MP573. Card EF86/E88CC đo sẵn (Reefman) khớp datasheet kém hơn card của ta. 6AS6: không có model đo thật; dùng lại bản fit Raytheon (đang so trong R7) | Đ2 | Capture máy thật họ hàng để ĐỐI CHIẾU (TONE3000, tải thử chưa): Culture Vulture Super 15, Chandler REDD.47, PreQ-73. Dùng khi khóa tiếng. Tìm chưa kỹ: 2N6488, OEP, Sowter, IR, cặp dry/wet |
