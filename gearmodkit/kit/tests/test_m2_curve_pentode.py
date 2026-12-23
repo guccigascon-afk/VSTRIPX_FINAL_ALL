@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""M2 (0.16.31): P1 PENTODE under the VERIFIED<=>curve-check rule; P2 curve-check default threshold.
+"""M2 (0.16.31): P1 PENTODE under the VERIFIED<=>curve-check rule; P2 curve-check default threshold;
+P3 the library EF86 against the datasheet: its curves (curve-check) and the gain of its 12 RC-coupled stages (spice ac).
 Usage: python3 -I kit/tests/test_m2_curve_pentode.py <path/to/gmk.py>"""
-import os, re, shutil, subprocess, sys, tempfile
+import math, os, re, shutil, subprocess, sys, tempfile
 
 GMK = os.path.abspath(sys.argv[1]); KIT = os.path.dirname(os.path.dirname(GMK))
 td = tempfile.mkdtemp(prefix="gmk_m2_"); fails = []
@@ -12,6 +13,21 @@ def run(cwd, *a):
 def need(name, cond, out=""):
     print(f"m2 {name}: {'PASS' if cond else 'FAIL'}")
     if not cond: fails.append(f"{name}\n{str(out)[-500:]}")
+
+# Philips EF86, January 1970, p.2 and p.3, pentode A.F. amplifier: Ra, Rg2, Rk, Rg1 of the next stage, {Vb: gain in V/V}
+STAGES = [("100k", "390k", "1k", "330k", {400: 140, 350: 134, 300: 129, 250: 123, 200: 117, 150: 110}), ("220k", "1M", "2k2", "680k", {400: 210, 350: 205, 300: 194, 250: 185, 200: 173, 150: 147})]
+
+def stage_errors(lib):
+    """-> gain error (dB) of every datasheet stage in ngspice at 1 kHz; nan = no result"""
+    out = []; net, mp = os.path.join(td, "st.net"), os.path.join(td, "st.tsv")
+    for ra, rg2, rk, rl, t in STAGES:
+        open(net, "w").write(f".section MAIN 1\nC1 C 10n 1=IN 2=G\nRG R 1M 1=G 2=0V\nV1 PENTODE EF86 P=P G2=S G=G K=K\nRA R {ra} 1=VCC 2=P\nRS R {rg2} 1=VCC 2=S\nCS C 500n 1=S 2=0V\n"
+                             f"RK R {rk} 1=K 2=0V\nCK C 50u 1=K 2=0V\nC2 C 10n 1=P 2=OUT\nRL R {rl} 1=OUT 2=0V\n")
+        for vb, gain in t.items():
+            open(mp, "w").write(f"VCC\t-\tdatasheet\tt\t{vb}\n")
+            m = re.search(r"^1000,([-+.\d]+),", run(td, "spice", "ac", net, "--models", lib, "--map", mp, "--in", "IN", "--out", "OUT", "--f", "1000:10000:1").stdout, re.M)
+            out.append(float(m.group(1)) - 20 * math.log10(gain) if m else math.nan)
+    return out
 
 def project(tag, n=[0]):
     n[0] += 1; P = os.path.join(td, f"P{n[0]}_{tag}"); os.makedirs(P)
@@ -71,6 +87,10 @@ try:
         r = run(td, "curve-check", lib, "EF86", csvp, "--kind", "pentode", "--out", os.path.join(td, "ev_none.txt"), "--max-err", "none")
         body = open(os.path.join(td, "ev_none.txt")).read() if os.path.isfile(os.path.join(td, "ev_none.txt")) else ""
         need("P2 --max-err none never writes `=> PASS`", not re.search(r"^=> PASS", body, re.M), body)
+        std = os.path.join(KIT, "models", "audio_std.lib")
+        r = run(td, "curve-check", std, "EF86", csvp, "--kind", "pentode", "--out", "-", "--max-err", "10")
+        need("P3 library EF86 on the datasheet curves: median <= 10 %", r.returncode == 0 and ", 210 points)" in r.stdout, r.stdout[-300:])
+        e = stage_errors(std); need(f"P3 library EF86 in the 12 datasheet stages: gain {min(e):+.2f}..{max(e):+.2f} dB, limit 1 dB", len(e) == 12 and all(abs(x) < 1 for x in e), e)
     good = os.path.join(KIT, "models", "curves", "BC547B_vbe_hfe.csv")
     r = run(td, "curve-check", os.path.join(KIT, "models", "audio_std.lib"), "BC547B", good, "--kind", "bjt", "--out", os.path.join(td, "ev_good.txt"))
     body = open(os.path.join(td, "ev_good.txt")).read() if os.path.isfile(os.path.join(td, "ev_good.txt")) else ""

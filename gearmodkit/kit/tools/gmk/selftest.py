@@ -1347,7 +1347,7 @@ def selftest_standalone(fast=False):
         ('test_freeze_accept_rc.py', 'P0 freeze: ACCEPT read by the gate parser (sha, reason, fence, last block), re-run rc/stderr read, cpu evidence without a dsp stamp FAILs'),
         ('test_audit4b_pot_probe.py', '0.16.32 audit-4b --dsp: --set POT must equal the position the product renders at (handwritten_ref P1)'),
         ('test_fence_parity.py', '0.16.32 sources audit and gate read fences identically (unclosed fence = fail-closed); bridge_suite/tablegen say which compiler is missing'),
-        ('test_m2_curve_pentode.py', '0.16.32 VERIFIED PENTODE needs curve-check evidence; curve-check has a default threshold (max and median <= 10 %)'),
+        ('test_m2_curve_pentode.py', '0.16.32 VERIFIED PENTODE needs curve-check evidence; curve-check has a default threshold (max and median <= 10 %); library EF86 within 1 dB of the 12 datasheet stages'),
         ('test_n3_cli_help.py', 'N3 every command: --help/-h rc 0 with usage and does not run the command; spice op without --print lists named nodes'),
         ('test_n5_gate_hardening.py', 'N5 check --release says freeze is the arbiter and lists cited evidence without a # cmd (hand-typed text, netlist+sha rewrite)'),
         ('test_angle_bracket_evidence.py', 'B1 a `<` in a code span (`<0.08 dB`) does not hide cited evidence files from the last-block scan; real <placeholders> still ignored'),
