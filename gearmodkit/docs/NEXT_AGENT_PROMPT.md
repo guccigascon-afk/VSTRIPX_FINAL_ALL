@@ -48,7 +48,7 @@
 | gears `feat/rude-tube-tube-cards` | DSP từ R7 đã sinh (`48e12f6`), 13 cấu hình, 8x | `dk verify-cpp --oracle-spice` → `audit-4b` → CPU → VST3. Lệnh đủ ở `rude_tube_proj_src/DECISIONS.md` khối R7 |
 | kit `feat/kit-diet` | Đã xóa `abx` (`51559ab`) | CẤT, mở lại ở M2 |
 | CPU `rude_tube` (thử ngoài repo) | Có biến thể v1, chưa có kết luận | CẤT, mở lại khi tiếng khóa |
-| Soát MP573/TS500 | Netlist cả hai khớp bản đọc độc lập | Nốt phần trị số fit tay, rồi cất cho M3 |
+| Soát MP573/TS500 | XONG, báo cáo ở gears `docs/evidence-checkpoint` | Dùng ở M3 (#9), M4 (#34) |
 
 **Đã chốt, không tra lại:** không có model làm sẵn của 3 gear; không tool nào đọc ảnh schematic ra netlist dùng được; WebPlotDigitizer cho số hóa, `netgen` cho so netlist; card EF86/E88CC của ta khớp hơn Reefman; biến áp ra `rude_tube` là 1:1; CPU phẳng tuyệt đối là bất khả thi. Kit đóng băng tính năng: chỉ sửa lỗi chặn gear đang làm. Null với ngspice không chứng minh giống máy thật vì hai bên chung card.
 
@@ -61,10 +61,11 @@
 | 4 | XONG: rà `libs.zip` (sha256 `2bb03dff…`, 26 file, gửi lại 23/12) | Đ2 | `circuit-codex` RÀ XONG: không có 6AS6, E88CC, không có số liệu biến áp ngõ ra; sinh ra #15, #16. PDF RÀ XONG: sinh ra #17, #18, #19; không có gì cho TS500 (biến áp OEP), EF86, 6AS6, E88CC. `uTracer` xem #11 |
 | 5 | XONG: soát 71 yêu cầu cũ: 44 xong, 5 bị thay, 19 dở, 2 chưa làm, 1 không rõ | tất cả | Việc sót thành #20–#27 |
 | 8 | `rude_tube` TIẾNG. Netlist R7 = sơ đồ PCB + BOM MAJ1 V1.0, khóa `e8b168e` (gears `feat/rude-tube-tube-cards`), 3 lần đọc khớp (netgen). Biến áp ra 1:1 (diễn đàn gọi nhầm 4:1), L1 100 µH, B+ 255 V. Card 6AS6 = fit Raytheon cũ | Đ2 | ĐANG LÀM: sinh lại DSP + kiểm + đo CPU. Còn đoán: `T2_LM` 15 H (dải 6–35 H, sai số trầm lớn nhất), card đèn, trimmer. Hiệu chuẩn: −18 dBFS vào mạch ở −12 dBu, theo lời người thiết kế khuyên giảm 12–20 dB |
-| 32 | Netlist phải theo bản vẽ CUỐI và BOM của máy. `rude_tube` đang làm ở #8; sau đó soát cùng lỗi (sai bản vẽ, trị số bị đổi) ở MP573, TS500 | Đ2 | Soát mọi file nguồn đã có trong repo TRƯỚC khi dựng hay tìm thêm |
+| 32 | SOÁT XONG bản vẽ MP573 (Sch 2.3 + PCB 2.3) và TS500 (Sch 1.4 + PCB 1.5): đúng bản sản xuất cuối, R/C không bị đổi, `netgen` khớp bản đọc độc lập | Đ2 | Báo cáo gears nhánh `docs/evidence-checkpoint`, `.../checkpoint/srcaudit/report.md`. Chỗ còn sai chuyển sang #9, #34 |
 | 33 | Bước còn LÀM TAY ở `rude_tube` phải thành bước của kit: (a) chọn bản vẽ và liệt kê file nguồn trước khi dựng, (b) đọc ảnh thành netlist 2 lần độc lập + `netgen`, (c) chọn card đèn. Kit đã KHÔNG chặn được lỗi dùng sai bản vẽ | Đ1 | Ghi vào hướng dẫn S0/S1 bằng tool có sẵn (`netgen`), không viết tool mới; làm cùng #30 ngay sau khi DSP R7 xong. #30 kèm danh sách lệnh `gmk` mà `rude_tube` thật sự dùng |
 | 31 | Đồ LÀM SẴN: đã tìm. Không ai công bố model hoàn chỉnh của Rude Tube, TS500, MP573. Card EF86/E88CC đo sẵn (Reefman) khớp datasheet kém hơn card của ta. 6AS6: không có model đo thật; dùng lại bản fit Raytheon (đang so trong R7) | Đ2 | Capture máy thật họ hàng để ĐỐI CHIẾU (TONE3000, tải thử chưa): Culture Vulture Super 15, Chandler REDD.47, PreQ-73. Dùng khi khóa tiếng. Tìm chưa kỹ: 2N6488, OEP, Sowter, IR, cặp dry/wet |
-| 9 | TS500: null +12 dBu −38 dB, pha 15 kHz, `K` biến áp tạm, `--vfs-out 62.326` fit tay | Đ2 | `libs.zip` không có số liệu. Kế: tìm datasheet OEP của đúng mã biến áp, đo ngoài |
+| 9 | TS500: (a) **bão hòa lõi HD1 đang TẮT**, một phần để khớp netlist tuyến tính; manual tả H3 trầm mức thấp: 50 Hz +4 dBu H3 −92 so với −57 dBc; (b) zener fit từ 5 con, H3 lệch tới 5 dB; (c) `T2` LM 10 H, K tạm; `--vfs-out 62.326` fit gain nên che sai gain tuyệt đối; (d) null +12 dBu −38 dB, pha 15 kHz | Đ2 | M3. Kế: bật lại HD1 theo manual, tìm datasheet OEP |
+| 34 | MP573: (a) tỉ số `T2` 1:1,7 (Carnhill) hay 1:1,5 (BOM): gain lệch 1,0 dB; Zout đo 66 Ω, model 75 Ω ở 1:1,7 và 68 Ω ở 1:1,5, nghiêng về 1:1,5; đo tỉ số áp trên một máy là ngã ngũ; (b) `T2_SAT` đặt theo trần spec 1073: 20 Hz +20 dBu H2 −43 so với −83 dBc; (c) `T1_SAT`, LM, K chưa có nguồn trực tiếp; (d) DECISIONS ghi S002–S004 đều có số T1, thật ra chỉ S004 có, cho Marinair 10468 | Đ2 | M4 |
 | 10 | MP573: đo CPU bằng `os-pick --cpu-only --dsp dsp` | Đ3 | Chưa làm |
 | 11 | Dòng lưới `12AU7`: fit từ Vg +5/+10 V, manual uTracer tr. 51 ghi sai số có thể cỡ 1 V | Đ2 | Chưa tính ảnh hưởng |
 | 12 | Tài liệu lệch: gears `HANDOFF.md` dòng 10/12, gears `docs/NEXT_AGENT_PROMPT.md` cũ, `DECISIONS_X` dòng `e9ad4ad8`, kit `HANDOFF.md` §0 còn số runtime cũ | Đ1 | Chưa làm; gộp vào PR gears kế tiếp |
