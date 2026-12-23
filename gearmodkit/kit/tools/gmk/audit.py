@@ -439,7 +439,7 @@ def cmd_audit_4b(a):
             print('--- THD (4a vs 4b) ---')
             v_thd = cmd_ear(['--thd', '--band', str(band), w4a, prod_wav])
             if v_thd == 'BỎ QUA': print(bo_qua_note(lev_s))
-            if S['model'].grid_warn(): print(S['model'].grid_warn())
+            for w_ in S['model'].drive_warn(): print(w_)
             lv_res.append({'level': lev_s, 'null': v_null, 'thd': v_thd})
             if 'SỬA' in (v_null, v_thd):
                 bad_4b = True

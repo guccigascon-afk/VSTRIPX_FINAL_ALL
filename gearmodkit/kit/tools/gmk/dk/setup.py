@@ -29,7 +29,7 @@ def dk_setup(net, opt, prune_dead=True):
             ignored[val] = sorted(set(p) - set(dk.BJT_KEYS)); n = dict(P)
             for t, key in (('B', 'RB'), ('C', 'RC'), ('E', 'RE')):
                 if pp[key] > 0: el.append(('R', f'{ref}.{key}', P[t], f'{ref}:{t}', pp[key])); n[t] = f'{ref}:{t}'
-            devs.append(dict(kind='Q', ref=ref, k=k, p=pp, pol=1 if kind == 'npn' else -1, n=n)); k += 2; dnodes += list(n.values())
+            devs.append(dict(kind='Q', ref=ref, k=k, p=pp, pol=1 if kind == 'npn' else -1, n=n, card=val)); k += 2; dnodes += list(n.values())
         elif typ in ('D', 'DIODE', 'ZENER', 'LED') and {'A', 'K'} <= set(P):
             if val.upper() not in cards: sys.exit(f'FAIL {ref}: .model {val} not in {opt["--models"]}')
             _, p = cards[val.upper()]; pp = dict(dk.DIODE_DEF); pp.update({q: p[q] for q in dk.DIODE_KEYS if q in p})

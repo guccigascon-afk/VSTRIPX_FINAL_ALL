@@ -284,7 +284,7 @@ def _os_pick(a):
     print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
     print(f'os-pick {net}: NMR limit {lim:g} dB, host {fs} Hz, V/FS {vin:g}/{vout:g}, levels {dbfs_levels} dBFS ({levels} dBu' + (f', +{input_gain_db:g} dB input gain' if input_gain_db else '') + f'), signal = 85 dB SPL (assumption), error = product - {ORACLE_OS}x Oracle')
     print(f'product: --set {" ; ".join(x_ or "-" for x_ in posn)} | --linearize {lin or "-"} (Oracle: full circuit)')
-    best = None; results = []; cpu_src = r'''#include "DspCore.h"
+    best = None; results = []; warned = []; cpu_src = r'''#include "DspCore.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -303,6 +303,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
             shutil.rmtree(dsp, ignore_errors=True); shutil.copytree(base, dsp)
             rb = subprocess.run([sys.executable, gmk, 'dk', 'bridge', *nl, *(['--set', ps] if ps else []), '--outdir', dsp, '--name', 'osp', '--os', str(osf)], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
             if rb.returncode: failed = rb.stderr[-300:]; break
+            for w_ in [l_ for l_ in rb.stdout.splitlines() if 'VBBE' in l_ and l_ not in warned]: warned.append(w_); print(w_)      # the hottest input of the plugin breaks down a B-E junction the card does not model
             spec = importlib.util.spec_from_file_location('vdl_diag', os.path.join(dsp, 'tools', 'diagnostics.py')); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
             pr = mod.Probe(dsp, params if pi == 0 else {k_: v_ for k_, v_ in params.items() if not k_.startswith('pot_')})
             try:

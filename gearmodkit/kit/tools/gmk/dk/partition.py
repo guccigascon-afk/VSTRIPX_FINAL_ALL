@@ -6,7 +6,7 @@ from gmk.core import (
 from gmk import highway
 import audit_netlist
 
-from gmk.dk.common import _config_cpp_literal, grid_bias_warn
+from gmk.dk.common import _config_cpp_literal, full_scale_warn, grid_bias_warn
 from gmk.dk.setup import dk_setup
 from gmk.dk.symfold import fold_parallel_symmetry
 
@@ -264,7 +264,7 @@ def dk_partition(net, opt):
             f'constexpr int nPotGroups = {len(groups)};',
         ]
 
-    names = []; dev_mask = 0; max_M = 0; max_NS = 0; max_NV = 0; tbl_cache = {}; bias_seen = {}
+    names = []; dev_mask = 0; max_M = 0; max_NS = 0; max_NV = 0; tbl_cache = {}; bias_seen = {}; be_seen = set()
     oracle_rows = []; all_ok = True; stage_summary = []
     td = tempfile.mkdtemp(prefix='gmk_part_')
     try:
@@ -275,8 +275,7 @@ def dk_partition(net, opt):
             S_mono = dk_setup(net, o_mono)
             if S_mono['unsup']:
                 sys.exit(f'FAIL {name}: not modelled in dk: {S_mono["unsup"]}')
-            w_ = grid_bias_warn(S_mono, bias_seen)
-            if w_: print(w_)
+            for w_ in filter(None, (grid_bias_warn(S_mono, bias_seen), *full_scale_warn(lambda s_: dk_setup(net, dict(o_mono, **{'--set': s_})), full_set, groups, opt, be_seen))): print(w_)
 
             # Sequential multi-cut split into len(cut_nodes) + 1 stages
             cur_net = net; cur_in = opt['--in']; cur_rs = str(opt.get('--rs') or '0')

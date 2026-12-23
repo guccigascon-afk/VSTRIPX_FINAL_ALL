@@ -114,7 +114,7 @@ def dk_nl(a):
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
     take_opts(a, opt)
     opt['--no-sym-fold'] = _no_sym_fold
     if len(a) != 1: usage_exit(dk_nl.__doc__)
@@ -161,7 +161,7 @@ def dk_nl(a):
         out += [f'{lv:g},{od:.3f},{g:.3f},' + ','.join(f'{x_:.2f}' for x_ in h) + (f',{thd_pct(h):.5f}' if at else '') for lv, od, g, h, _, _ in rows]
         bad = [f'{r[0]:g}' for r in rows if not r[4]]
         if bad: out.insert(len(S['head']) + 1, f'# WARN not settled at {", ".join(bad)} dBu (last two windows differ > 0.3 dB): raise --per')
-        if model.grid_warn(): out.insert(len(S['head']) + 1, '# ' + model.grid_warn())
+        for w_ in model.drive_warn(): out.insert(len(S['head']) + 1, '# ' + w_)
         w_ = grid_bias_warn(S, {})
         if w_: out.insert(len(S['head']) + 1, '# ' + w_)
         txt = '\n'.join(out) + '\n'
