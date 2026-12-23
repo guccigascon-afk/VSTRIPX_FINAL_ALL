@@ -48,7 +48,7 @@
 | Thứ tự | Việc | Đang ở đâu | Bước kế |
 |---|---|---|---|
 | 1 | V-STRIP X/MP573 hồi sau quá tải (#36) | [gears#21](https://github.com/guccigascon-afk/gmk-gears/pull/21); kit#38 đã merge; CI 3/4 xanh | Đủ 4/4 thì merge |
-| 2 | Kho tool trong kit (#46) | kit `feat/kit-arsenal`, code + test xong, tách ra TRƯỚC kit#38 | Merge nhánh chính vào, `manifest --update`, selftest đầy đủ, PR, merge |
+| 2 | Kho tool trong kit (#46) | kit `feat/kit-arsenal`; agent báo code + test xong, CHƯA soát lại; tách ra TRƯỚC kit#38 | Soát diff, merge nhánh chính vào, `manifest --update`, selftest đầy đủ, PR, merge |
 | 3 | MP573: `T2_SAT`, `VBBE`, CPU, 15 kHz (#34b, #10, #20) | gears `feat/mp573-t2-cpu`, đang làm | `git log` nhánh, làm nốt, PR |
 | 4 | Trầm `rude_tube` (#8e) | Chưa sửa. Bằng chứng: gears `docs/family-search`, `checkpoint/family/xs1100_lm.txt` | `TR_OUT_LM` 15 → 6 H, sinh lại DSP, gửi WAV trước/sau |
 | 5 | Đề xuất V5.1 (#48) | Đã duyệt, CHƯA làm | Sau 1–4, theo thứ tự ở #48 |
