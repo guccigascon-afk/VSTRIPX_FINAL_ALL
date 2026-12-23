@@ -79,7 +79,7 @@ struct Pot { int a, b; double tot; int hi; int group; };            // R = tot*x
 struct Dev {
     int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode
     int k;         // first port index
-    double p[17];  // diode: IS N RS | BJT: 17 params | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
+    double p[17];  // diode: IS N RS | BJT: 17 params | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[12] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR), filled in Model::prepare; not emitted
 };
@@ -126,6 +126,21 @@ inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept
 // 0.16.23: exact IEEE-754 reverse-bias cutoff: exp(-45) = 2.86e-20 < 0.0003 * ULP(1.0), bit-identical in (e - 1) and g + IS*e/vt.
 inline double expCutoff(double x) noexcept {
     return x <= -45.0 ? 0.0 : std::exp(std::min(x, 200.0));
+}
+// Grid current of a triode/pentode card with GG XI CG: Ig = GG (ln(1+exp(CG Vgk))/CG)^XI, dig = dIg/dVgk
+inline void gridCurrent(double vgk, double gg, double xi, double cg, double& ig, double& dig) noexcept {
+    const double a = cg * vgk; ig = 0.0; dig = 0.0;
+    if (a > -14.0) {                                          // below: < 1 pA, skip log1p/pow
+        double s_ = vgk, sg = 1.0;
+        if (a <= 40.0) { const double ea = std::exp(a); s_ = std::log1p(ea) / cg; sg = ea / (1.0 + ea); }
+        ig = gg * std::pow(s_, xi); dig = xi * ig / s_ * sg;
+    }
+}
+// Newton step limit of such a grid: up to +1 V per iteration into conduction, 5 V out of it
+inline bool gridStepLimit(double& vn, double vo) noexcept {
+    if (vn > 0.0 && vn - vo > 1.0) { vn = vo + 1.0; return true; }
+    if (vo > 0.0 && vo - vn > 5.0) { vn = vo - 5.0; return true; }
+    return false;
 }
 
 // dot product with 4 partial sums (vectorises without -ffast-math)
@@ -619,7 +634,7 @@ public:
             if (d.kind == 4 && d.p[5] > 0.0 && !(d.p[7] > 0.0)) { double vt = d.p[6] * VT; vcrit[d.k + 1] = vt * std::log(vt / (std::sqrt(2.0) * d.p[5])); }
             if (d.kind == 6) { double vt = d.p[1] * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[0])); }
             if (d.kind == 8) { double vt = d.p[2] * VT; vcrit[d.k + 1] = vt * std::log(vt / (std::sqrt(2.0) * std::max(d.p[1], 1e-30))); }
-            if (d.kind == 9 && d.p[6] > 0.0) { double vt = d.p[7] * VT; vcrit[d.k + 2] = vt * std::log(vt / (std::sqrt(2.0) * d.p[6])); }
+            if (d.kind == 9 && d.p[6] > 0.0 && !(d.p[8] > 0.0)) { double vt = d.p[7] * VT; vcrit[d.k + 2] = vt * std::log(vt / (std::sqrt(2.0) * d.p[6])); }
         }
         curv.assign(nv, 1e-3);
         for (auto& d : dev) {                                                 // how fast the device current bends with each port voltage (1/V)
@@ -636,7 +651,7 @@ public:
                 case 6: curv[k] = 1.0 / (p[1] * VT); break;
                 case 7: curv[k] = curv[k + 1] = std::log(10.0) / (20.0 * p[0]); break;
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
-                case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
+                case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
                 default: break;
             }
         }
@@ -2403,12 +2418,12 @@ private:
     }
     // 0.16.32 M-B: tubes-only evaluation in phases (all exp, then all log1p, then all pow) so the libm latency chains of the tubes of a stage
     // overlap (rude_tube 7-14 % less CPU per sample). Same operations per value as evalDev -> bit-exact (test_tube_eval_il). Only when every
-    // device is a pentode (kind 9) or a triode (kind 4) without the GG grid law, at most 8; otherwise false and evalDev runs per device.
+    // device is a pentode (kind 9) or a triode (kind 4), none with the GG grid law, at most 8; otherwise false and evalDev runs per device.
     bool evalTubesIL(const double* vv, double* i, double* Jo) noexcept {
         if constexpr ((GMK_DEV_MASK & ((1u << 4) | (1u << 9))) == 0) return false;   // no tube in this build: per-device path
         constexpr int MX = 8; const int nd = int(dev.size());
         if (nd > MX) return false;
-        for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!(d.kind == 9 || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
+        for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
         if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
         double A[MX], EA[MX], L1[MX], SG[MX], E1[MX], PW[MX], SV[MX], AT[MX], PU[MX], TH[MX], EG[MX];
@@ -2591,13 +2606,8 @@ private:
                         if (Jo) { Jo[k * nv + k] = dcoef * de1_pk + g; Jo[k * nv + k + 1] = dcoef * de1_gk; }
                     }
                 }
-                if (p[7] > 0.0) {                                             // GG XI CG: Ig = GG (ln(1+exp(CG Vgk))/CG)^XI
-                    const double a = p[9] * vgk; double ig = 0.0, dig = 0.0;
-                    if (a > -14.0) {                                          // below: < 1 pA, skip log1p/pow
-                        double s_ = vgk, sg = 1.0;
-                        if (a <= 40.0) { const double ea = std::exp(a); s_ = std::log1p(ea) / p[9]; sg = ea / (1.0 + ea); }
-                        ig = p[7] * std::pow(s_, p[8]); dig = p[8] * ig / s_ * sg;
-                    }
+                if (p[7] > 0.0) {                                             // GG XI CG
+                    double ig, dig; gridCurrent(vgk, p[7], p[8], p[9], ig, dig);
                     i[k + 1] = ig + g * vgk;
                     if (Jo) { Jo[(k + 1) * nv + k] = 0.0; Jo[(k + 1) * nv + k + 1] = dig + g; }
                 } else if (isg > 0.0) {
@@ -2667,7 +2677,8 @@ private:
                     i[k + 1] = pu2 * sg + g * vg2k;
                     if (Jo) { Jo[(k + 1) * nv + k + 1] = du2 * sg / mu + pu2 * dsg + g; Jo[(k + 1) * nv + k + 2] = du2 * sg; }
                 }
-                if (isg > 0.0) { double vt = ng * VT, eg = expCutoff(vg1k / vt); i[k + 2] = isg * (eg - 1.0) + g * vg1k; if (Jo) Jo[(k + 2) * nv + k + 2] = isg * eg / vt + g; }
+                if (p[8] > 0.0) { double ig, dig; gridCurrent(vg1k, p[8], p[9], p[10], ig, dig); i[k + 2] = ig + g * vg1k; if (Jo) Jo[(k + 2) * nv + k + 2] = dig + g; }   // GG XI CG
+                else if (isg > 0.0) { double vt = ng * VT, eg = expCutoff(vg1k / vt); i[k + 2] = isg * (eg - 1.0) + g * vg1k; if (Jo) Jo[(k + 2) * nv + k + 2] = isg * eg / vt + g; }
                 else { i[k + 2] = g * vg1k; if (Jo) Jo[(k + 2) * nv + k + 2] = g; }
                 continue;
             }
@@ -2757,11 +2768,7 @@ private:
                     double vt = p[6] * VT, b = vnew[k + 1];
                     vnew[k + 1] = pnjlim(b, vold[k + 1], vt, vcrit[k + 1]);
                     hit |= vnew[k + 1] != b;
-                } else if (p[7] > 0.0) {
-                    const double b = vnew[k + 1], bo = vold[k + 1];
-                    if (b > 0.0 && b - bo > 1.0) { vnew[k + 1] = bo + 1.0; hit = true; }
-                    else if (bo > 0.0 && bo - b > 5.0) { vnew[k + 1] = bo - 5.0; hit = true; }
-                }
+                } else if (p[7] > 0.0) hit |= gridStepLimit(vnew[k + 1], vold[k + 1]);
                 continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (d.kind == 6) { double vt = p[1] * VT, a = vnew[k]; vnew[k] = pnjlim(a, vold[k], vt, vcrit[k]); hit |= vnew[k] != a; continue; }
@@ -2770,7 +2777,8 @@ private:
             if constexpr ((GMK_DEV_MASK & (1u << 9)) != 0) if (d.kind == 9) {
                 if (vold[k] > 1e-9 && vnew[k] <= 0.0) { vnew[k] = 0.1 * vold[k]; hit = true; }
                 if (vold[k + 1] > 1e-9 && vnew[k + 1] <= 0.0) { vnew[k + 1] = 0.1 * vold[k + 1]; hit = true; }
-                if (p[6] > 0.0) {
+                if (p[8] > 0.0) hit |= gridStepLimit(vnew[k + 2], vold[k + 2]);
+                else if (p[6] > 0.0) {
                     double vt = p[7] * VT, c_ = vnew[k + 2];
                     vnew[k + 2] = pnjlim(c_, vold[k + 2], vt, vcrit[k + 2]);
                     hit |= vnew[k + 2] != c_;

@@ -19,6 +19,38 @@ def per_auto(f, per):
 def thd_pct(h): return 100 * math.sqrt(sum(10 ** (x / 10) for x in h))
 
 
+def pentode_params(p):
+    """numbers of a kind 9 device. GG XI CG only when GG is on: without it the list (and the emitted header) is the one of cards that never had it."""
+    return [p[k] for k in ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG') + (('GG', 'XI', 'CG') if p['GG'] > 0 else ())]
+
+
+GRID_BIAS_LIM = 0.010      # V: a false grid bias below this is not reported
+
+
+def grid_bias_errors(model, ix):
+    """-> [(ref, grid node, error in V or None, ISG, card)] of the tubes whose ISG reverse current moves their own grid by more than GRID_BIAS_LIM."""
+    out = []
+    for dv, x, x2 in model.grid_bias() or []:
+        q = ix(dv['n']['G'])
+        if q < 0: continue
+        err = None if x2 is None else float(x[q] - x2[q])
+        if err is None or abs(err) > GRID_BIAS_LIM: out.append((dv['ref'], dv['n']['G'], err, dv['p']['ISG'], dv.get('card', '?')))
+    return out
+
+
+def grid_bias_warn(S, seen):
+    """-> '' or one WARN line for the tubes with a false grid bias. seen {ref: error} is shared by the configs of one command: a tube is named
+    again only when a later config makes its error more than GRID_BIAS_LIM worse."""
+    errs = S['grid_bias'] if S['grid_bias'] is not None else grid_bias_errors(S['model'], S['ix'])
+    size = lambda e: 0.0 if e is None else abs(e)
+    new = [e for e in errs if e[0] not in seen or size(e[2]) > size(seen[e[0]]) + GRID_BIAS_LIM]
+    seen.update({e[0]: e[2] for e in new})
+    if not new: return ''
+    return ('WARN tube grid bias is false: the reverse saturation current of the ISG grid (Vgk < 0) moves the grid at the operating point: '
+            + ', '.join(f'{ref} v({nd}) ' + (f'{e:+.3f} V' if e is not None else 'not known (no operating point without that current)') + f' (card {card} ISG={isg:g})' for ref, nd, e, isg, card in new)
+            + '. A real grid does not source it: use GG/XI/CG on the card, or a smaller ISG')
+
+
 def _pot_skew(net, board, group):
     """Host knob travel from the pot's taper letter (10kA log: 15 % of the track at half travel; C reverse log: 85 %). The parameter stays the track position."""
     for (b, r), (t, v, _p) in audit_netlist.read(net)[0].items():
@@ -77,7 +109,7 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
         elif dv['kind'] == 'OPTO': kind, pv = 6, [p[k_] for k_ in ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R')] + [p.get('R_MIN', 0.0), 0.0]
         elif dv['kind'] == 'VCA': kind, pv = 7, [p[k_] for k_ in ('EC_MV', 'R_IN', 'I_MAX')]
         elif dv['kind'] == 'OTA': kind, pv = 8, [p[k_] for k_ in ('VT_OTA', 'IS_ABC', 'N_ABC')]
-        elif dv['kind'] == 'PENTODE': kind, pv = 9, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG')]
+        elif dv['kind'] == 'PENTODE': kind, pv = 9, pentode_params(p)
         else: kind, pv = 2, [p['LS'], p['LM'], 0.0, p.get('HYST', 0.0), 0.0]
         dev_mask |= (1 << kind)
         pv += [0.0] * (17 - len(pv))

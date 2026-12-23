@@ -27,9 +27,9 @@
 | # | Việc | Đích | Trạng thái, bước kế |
 |---|---|---|---|
 | 1 | Pentode GG/XI/CG + WARN lệch DC lưới, kit#23 | Đ2 | Duyệt đạt. Chờ selftest đầy đủ run 51224208665 xanh thì merge |
-| 2 | Kit slim chuẩn Agent Skills + `kit/TOOLS.md` + chặn đọc mắt, nhánh `feat/slim-portable` | Đ1 | `--fast` rc=0; cài thử 7 agent PASS. Cần: PR, selftest đầy đủ, merge |
+| 2 | Kit slim chuẩn Agent Skills + `kit/TOOLS.md` + chặn đọc mắt, nhánh `feat/slim-portable` | Đ1 | `--fast` rc=0; cài thử 7 agent PASS. Đã gộp sẵn kit#23. Cần: PR, selftest đầy đủ, merge |
 | 3 | Đo tool số hóa đồ thị và tool fit đèn; tìm số đo uTracer của EF86/6AS6/E88CC; trả lời "tôi cài gì được" | Đ1 Đ2 | Subagent đang chạy. Kết quả vào `kit/TOOLS.md` |
-| 4 | Rà `libs.zip` (sha256 `2bb03dff…`, 26 file, gửi lại 23/12) | Đ2 | 2 subagent đang chạy (PDF; circuit-codex). Ghi từng file: đã lấy gì, còn gì |
+| 4 | Rà `libs.zip` (sha256 `2bb03dff…`, 26 file, gửi lại 23/12) | Đ2 | `circuit-codex` RÀ XONG: không có 6AS6, E88CC, không có số liệu biến áp ngõ ra; sinh ra #15, #16. PDF: subagent đang chạy |
 | 5 | Soát toàn bộ prompt cũ, tìm việc sót | tất cả | Subagent đang chạy. Mỗi việc sót thành một dòng ở đây |
 | 6 | Đồng bộ runtime `2f9d2655` sang 4 bản gears + 5 báo cáo MP573 | Đ1 | Subagent đang chạy (`chore/sync-runtime-2f9d2655`). Sau kit#23 runtime đổi nữa: phải đồng bộ lại, gộp với #8 |
 | 7 | Fit pentode (`fit_curve.py pentode` hoặc tool có sẵn), 6 dòng EF86 sai trong fixture, 4 điểm nhỏ còn lại của kit#23 | Đ2 | TẠM DỪNG chờ #3 để khỏi tự viết thừa |
@@ -39,6 +39,8 @@
 | 11 | Dòng lưới `12AU7`: fit từ Vg +5/+10 V, manual uTracer tr. 51 ghi sai số có thể cỡ 1 V | Đ2 | Chưa tính ảnh hưởng |
 | 12 | Tài liệu lệch: gears `HANDOFF.md` dòng 10/12, gears `docs/NEXT_AGENT_PROMPT.md` cũ, `DECISIONS_X` dòng `e9ad4ad8`, kit `HANDOFF.md` §0 còn số runtime cũ | Đ1 | Chưa làm; gộp vào PR gears kế tiếp |
 | 13 | Cho một LLM khác (không phải Claude) làm trọn một gear mẫu bằng kit slim | Đ1 | Chưa làm: container không có tài khoản Codex/Gemini |
+| 15 | Card EF86 trong `audio_std.lib` (từ circuit-codex) lệch đường cong datasheet trung vị 14,5 %, tối đa 72,5 %: thay bằng card fit đường cong (trung vị 2,6 %) | Đ2 | Làm cùng #7 |
+| 16 | Dùng `ab763`, `jtm45`, `6g3`, `5f6a` của circuit-codex làm test neo điện áp DC (netlist + điện áp in, dung sai ±20 %, CC-BY-SA) | Đ2 | Chưa làm; kit chưa dùng mạch nào để kiểm |
 | 14 | Tag Kit 1.0 | Đ1 | Sau #1, #2, #7 và selftest đầy đủ xanh trên HEAD |
 
 **Chờ tín hiệu, không tự làm:** VS1 segfault pluginval (cần backtrace từ `run_crashcatch.sh`); rewrite lịch sử PDF trên repo public (Thang chưa quyết).
