@@ -12,7 +12,7 @@
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--timeout S]     rc 0 = FROZEN, 1 = FAIL"""
 import os, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
-from gmk.gate import (check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
+from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
 from gmk.replay import compare, ALLOWED
 
 TOL = 0.5
@@ -34,8 +34,8 @@ def _cmd_of(body):
     return m.group(1).strip() if m else None
 
 
-def _run_gmk_cmd(cmdline, root, timeout):
-    """-> (stdout, err). Only `python3 -I <kit>/gmk.py {audit-4b|dk verify-cpp}` is executed; the gmk.py path becomes THIS kit's."""
+def _run_gmk_cmd(cmdline, root, timeout, accepted=False):
+    """-> (stdout, err). A re-run that returns != 0 is an error; the one exception is an ACCEPTed evidence, whose re-run must end with its failing verdict (rc 1, no crash). Only `python3 -I <kit>/gmk.py {audit-4b|dk verify-cpp}` is executed; the gmk.py path becomes THIS kit's."""
     clean = re.sub(r'\s+\(.*\)\s*$', '', cmdline)
     try: argv = shlex.split(clean)
     except ValueError as e: return None, f'unparsable # cmd ({e})'
@@ -48,6 +48,11 @@ def _run_gmk_cmd(cmdline, root, timeout):
     argv[2] = GMK
     try: r = subprocess.run([sys.executable] + argv[1:], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
     except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
+    if r.returncode != 0:
+        verdict = re.search(r'\b(?:FAIL|SỬA)\b', r.stdout) and 'Traceback (most recent call last)' not in r.stderr
+        if not (accepted and r.returncode == 1 and verdict):
+            why = (r.stderr.strip() or r.stdout.strip() or '(no output)').splitlines()[-1]
+            return None, f're-run rc {r.returncode}: {why.strip()[-160:]}'
     return r.stdout, None
 
 
@@ -195,12 +200,13 @@ def cmd_freeze(a):
                 for o_, n_ in zip(ov, nv):
                     if o_ > 3.0 * max(n_, 0.01) or n_ > 3.0 * max(o_, 0.01): es.append(f'{bn} stored {o_}% vs fresh {n_}% differ by more than 3x')
             cur = dsp_stamp_line(root); st_old = parse_dsp_stamp(old)
-            if st_old is not None and st_old != parse_dsp_stamp(cur): es.append(f'{bn} stamp differs from the DSP source on disk')
+            if st_old is None: es.append(f'{bn} has no `# dsp sha256` stamp (`gmk.py dsp-stamp` prints the line): the DSP source it measured is unknown')
+            elif st_old != parse_dsp_stamp(cur): es.append(f'{bn} stamp differs from the DSP source on disk')
             lines.append(f'{bn:44s} ' + ('MATCH cpu ' + '/'.join(f'{x:g}%' for x in nv) if not es else 'FAIL ' + es[0][:90]))
             bad += es; continue
-        fresh, err = _run_gmk_cmd(cmdl, root, to)
+        accepted = _has_valid_accept(fp, ledger)
+        fresh, err = _run_gmk_cmd(cmdl, root, to, accepted)
         if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
-        accepted = bool(re.search(r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn) + r'\s+sha256=', ledger, re.M | re.I))
         es = (_validate_verify_cpp(fresh, bn, is_partitioned=part, accepted=accepted, shipped_dk_headers=_generated_dk_headers(root, cfg), root=root) if stem == 'verify_cpp'
               else _validate_audit4b(fresh, bn, accepted=accepted, root=root))
         if not accepted:

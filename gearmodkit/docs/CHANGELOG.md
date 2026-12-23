@@ -2,6 +2,10 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.31 (23/12) — P0 sau kiểm toán 3 nhóm (runtime `13e7168f4741`)
+- Runtime: tầng OPTO / CORE có HYST không dùng bảng cổng nữa; NaN/Inf không còn vào trạng thái ở `nv == 0` scalar và đường bảng (mono, stereo); mẫu lỗi được đếm trong `samples`. Test `test_dk_state_guard.py`; `test_d4_rt_pot_ydc.py` đổi đặc tả ca `opto_tbl`.
+- `freeze`: ACCEPT sai sha / trong fence / lý do ngắn / block cũ không còn được tính; `returncode` và `stderr` của lệnh chạy lại được đọc; bằng chứng CPU thiếu `# dsp sha256` = FAIL. Test `test_freeze_accept_rc.py`.
+
 ## 0.16.31 (21/12) — đợt 2: N3/N4/N5/B1/CUT/P1 (sau đợt 1 bên dưới)
 - `gmk.py <lệnh> --help|-h` in usage, rc 0, không chạy lệnh (trừ `dk <mode> --help`). `spice op` thiếu `--print` in các node có tên.
 - Ma trận phủ theo lớp linh kiện (test_coverage_matrix): loại part khác loại `.model`, lõi triode/pentode thiếu khoá, `dk emit` không `--config`, audit-4b bỏ part không hỗ trợ, VERIFIED không có kênh curve, MOSFET chỉ spice, op-amp không có card: từ FAIL/WARN một dòng thay vì chạy ngầm.
