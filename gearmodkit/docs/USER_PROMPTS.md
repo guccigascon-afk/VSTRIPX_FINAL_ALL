@@ -109,3 +109,4 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 23/12: gửi `gmk_hw_enhancement_proposal.md` (đề xuất tool S0–S5) + "/superpowers:using-superpowers" -> sổ #38, gộp vào bảng phủ #35.
 - 23/12: gửi `gmk_enhancement_proposal_v2_1.md` + "kiểm trạng thái, list việc làm, keep going, be ambitious, không bỏ cuộc, biết prioritize task, biết gọi trợ giúp khi cần, biết cách note để không uổng công" -> sổ #39; mũi sửa bộ giải mở lại.
 - 23/12: "skip nghe thử, merge / bạn không đọc .md proposal à ?" -> sổ #40, #41.
+- 23/12: gửi `gmk_enhancement_proposal_v2_2.md` (chế độ dùng cá nhân) -> sổ #43.
