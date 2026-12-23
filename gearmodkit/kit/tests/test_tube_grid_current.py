@@ -277,6 +277,11 @@ def warn_tests(td):
     if shutil.which('g++'):
         r = gmk('dk', 'verify-cpp', 'P_U1.net', *c, *io, '--dur', '0.005', '--bench-sec', '0.02', '--null-freqs', '5000', '--config', 'A=;B=', cwd=td)
         say(len(warns(r)) == 1 and r.returncode == 0, '(d) dk verify-cpp, two configs: one WARN line, rc 0', r.stdout + r.stderr)
+        hdr = os.path.join(td, 'again', 'again_dk.h'); two = []
+        for _ in (1, 2):
+            r = gmk('dk', 'verify-cpp', 'P_U1.net', *c, *io, '--dur', '0.005', '--bench-sec', '0.02', '--null-freqs', '5000', '--name', 'again', '--outdir', 'again', cwd=td)
+            two.append((len(warns(r)), r.returncode, os.stat(hdr).st_mtime_ns if os.path.isfile(hdr) else None))
+        say(two[0][2] is not None and two[0] == two[1] and two[1][:2] == (1, 0), '(d) dk verify-cpp run again on the header it left in --outdir (not emitted a second time): still one WARN line, rc 0', f'{two}\n{r.stdout + r.stderr}')
     two = LEAK_P.format('PU1').replace('RL R 1M', 'RL R 100k') + 'RC1 R 10k 1=OUT 2=X\nRX R 100k 1=X 2=0V\nCX C 1n 1=X 2=0V\n'
     open(os.path.join(td, 'part.net'), 'w').write(two)
     r = gmk('dk', 'partition', 'part.net', *c, '--in', 'IN', '--out', 'X', '--cut', 'OUT', '--config', 'A=;B=', '--cut-check', 'warn', '--outdir', 'part', cwd=td)
