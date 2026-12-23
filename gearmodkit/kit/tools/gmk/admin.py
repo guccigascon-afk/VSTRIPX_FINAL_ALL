@@ -92,6 +92,9 @@ def cmd_doctor(a):
         if vs_cmake and 'cmake=MISSING' in probe_summary: probe_summary[probe_summary.index('cmake=MISSING')] = 'cmake=OK(Visual Studio, not on PATH)'
         if shutil.which('ngspice') and not shutil.which('ngspice_con'):
             out.append('ngspice note: Windows ngspice.exe is the GUI build; gmk needs the console build (ngspice_con.exe, on PATH)')
+    wpd = next((d for d in (os.environ.get('WPD_DIR'), os.path.expanduser('~/WebPlotDigitizer')) if d and os.path.isfile(os.path.join(d, 'scripts', 'digitize', 'cli.js'))), None)
+    node = shutil.which('node'); out.append(f'digitizer (WebPlotDigitizer): {wpd or "NOT FOUND (env WPD_DIR, ~/WebPlotDigitizer)"} | node: {node or "NOT FOUND"}')
+    probe_summary.append('digitizer=' + ('OK' if wpd and node else 'MISSING'))
     out.append('## tree grep: pluginval / .vst3 (names, then text)')
     names, texts = [], []
     for dp, dn, fn in os.walk(root):
@@ -113,7 +116,7 @@ def cmd_doctor(a):
           + ('' if explicit_root else ' | no --root: nothing written to ./evidence; pass --root <Project> to record evidence there'))
     if probe_summary:
         print('toolchain: ' + ', '.join(probe_summary))
-    miss = [m for m in ('ngspice', 'cmake', 'pluginval', 'juce') if f'{m}=MISSING' in probe_summary]
+    miss = [m for m in ('ngspice', 'cmake', 'pluginval', 'juce', 'digitizer') if f'{m}=MISSING' in probe_summary]
     if 'g++=MISSING' in probe_summary and (('msvc=MISSING' in probe_summary) if is_windows() else 'clang++: NOT FOUND (shutil.which -> None)' in out): miss.insert(1, 'g++')
     if 'python3: NOT FOUND (shutil.which -> None)' in out and 'python: NOT FOUND (shutil.which -> None)' in out: miss.insert(0, 'python')
     if miss:

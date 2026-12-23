@@ -202,7 +202,7 @@ try:
         attack("X2b card edited after curve-check", "STALE curve evidence (model card", card_changed)
         def csv_changed(): ok_ev(); edit("d_test.csv", "0.450", "0.451")
         attack("X2c CSV edited after curve-check", "STALE curve evidence (CSV", csv_changed)
-        def plot_data(): ds_setup(); curve("plot"); restamp()
+        def plot_data(): ds_setup(); curve("plot tool=WebPlotDigitizer"); restamp()
         attack("X2d data read from a plot -> never VERIFIED", "method=plot", plot_data)
         def fake_ev(): ds_setup(); open(os.path.join(P, "evidence"), "w") if False else None; os.makedirs(os.path.join(P, "evidence"), exist_ok=True); open(os.path.join(P, "evidence", "curve_D_TEST.txt"), "w").write("hello\n")
         attack("X2e hand-typed evidence file", "unreadable or not PASS", fake_ev)

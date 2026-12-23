@@ -1341,6 +1341,7 @@ def selftest_standalone(fast=False):
         ('test_win_utf16_evidence.py', '0.16.32 evidence saved as UTF-16/BOM is read correctly by the gate'),
         ('test_win_doctor_msgs.py', '0.16.32 doctor/ngspice-missing messages per OS, doctor writes no evidence into cwd'),
         ('test_freeze_null_floor.py', '0.16.32 freeze: null at the numeric floor (<= -120 dB) matches, real drift still caught'),
+        ('test_slim_portable.py', 'slim package = one open Agent Skill folder that installs and runs outside the repo; graph data must name its digitizer'),
         ('test_tool_rc_timeout.py', 'P1 tools: a CPU bench that dies writes no evidence, bridge_suite default timeout, pdftotext failure in the attempts log, malformed hook payload reported'),
         ('test_freeze_accept_rc.py', 'P0 freeze: ACCEPT read by the gate parser (sha, reason, fence, last block), re-run rc/stderr read, cpu evidence without a dsp stamp FAILs'),
         ('test_audit4b_pot_probe.py', '0.16.32 audit-4b --dsp: --set POT must equal the position the product renders at (handwritten_ref P1)'),
@@ -1495,6 +1496,8 @@ def cmd_selftest(a=()):
         sys.stdout.reconfigure(line_buffering=True)
     if hasattr(sys.stderr, 'reconfigure'):
         sys.stderr.reconfigure(line_buffering=True)
+    if not os.path.isdir(os.path.join(KIT, 'tests')):
+        sys.exit('FAIL selftest: this is the slim package, kit/tests is only in the full kit. To check this copy: gmk.py check --root fixtures/handwritten_ref --release')
     args = list(a)
     fast = '--fast' in args
     fx = os.path.join(os.path.dirname(KIT), 'fixtures')

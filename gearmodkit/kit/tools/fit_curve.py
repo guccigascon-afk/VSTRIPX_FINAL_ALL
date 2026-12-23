@@ -505,6 +505,14 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
         shutil.rmtree(td, ignore_errors=True)
 
 
+def _refuse_by_eye(csv_p):
+    if not os.path.isfile(csv_p): return                     # the reader reports a missing file
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from gmk.core import digitizer_error
+    e = digitizer_error(csv_p)
+    if e: print('FAIL ' + e, file=sys.stderr); sys.exit(1)
+
+
 def main():
     a = sys.argv[1:]
     if len(a) < 2 or a[0] not in ('diode', 'zener', 'bjt', 'jfet', 'triode', 'verify'):
@@ -532,6 +540,7 @@ def main():
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import dk_engine as _dk
         from gmk.core import card_sha, csv_method, json_schema_v1, sha as _sha
+        _refuse_by_eye(csv_p)
         cards = _dk.parse_models(lib_p)
         if mname.upper() not in cards:
             sys.exit(f'FAIL {mname} not found in {lib_p}')
@@ -583,6 +592,7 @@ def main():
     if not pos:
         sys.exit(__doc__)
     csv_p = pos[0]
+    _refuse_by_eye(csv_p)
     vt = 1.38064852e-23 / 1.6021766208e-19 * (float(opt['--t']) + 273.15)
     if mode == 'diode':
         d = _read_csv(csv_p, 2)

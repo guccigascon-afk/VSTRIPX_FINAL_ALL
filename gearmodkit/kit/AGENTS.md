@@ -8,7 +8,7 @@ Yêu cầu mới nhất của người dùng quyết định đích và phạm v
 ## Bất biến
 1. **Một nguồn sự thật `netlist/<máy>.net`.** Chốt bằng `gmk.py lock <net>`. Đầu phiên chạy `gmk.py check`, nêu `netlist <tên> <sha8>`; lệch dòng cuối sổ thì dừng hỏi. Trị số chỉ đổi ở netlist; DSP sinh lại theo netlist.
 2. **DSP không gõ tay trị số:** `gen_consts.py` hoặc `gmk.py dk emit|bridge`. Hằng ngoài netlist khai trong `sync_map.tsv`. Deck SPICE chỉ sinh bằng `gmk.py spice`. Trong `.lib` viết `1e6` (`1M` là milli).
-3. **Mọi con số có nguồn.** Thiếu tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<id>` thì `spice`, `dk`, `check` FAIL. `VERIFIED` cần `curve-check` PASS để khẳng định đường cong khớp. `UNVERIFIED`/`PROXY` không dừng việc: ghi Gap, chứng minh dưới ngưỡng tai, đi tiếp.
+3. **Mọi con số có nguồn.** Thiếu tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<id>` thì `spice`, `dk`, `check` FAIL. `VERIFIED` cần `curve-check` PASS để khẳng định đường cong khớp. Số từ đồ thị phải do tool số hóa đọc (`kit/TOOLS.md`), không đọc mắt. `UNVERIFIED`/`PROXY` không dừng việc: ghi Gap, chứng minh dưới ngưỡng tai, đi tiếp.
 4. **Ngưỡng = tai người** (bảng dưới). Hai cách làm tai không phân biệt thì chọn cách rẻ hơn.
 5. **Bốn lớp Oracle:** `gmk.py audit-diff` (`.op` ≤ 1 mV, `.ac` ≤ 0,05 dB, THD ≤ 0,2 dBc); `python3 -I <kit>/tools/extra/audit_mutate.py audit-mutate <net> --board <B>` (`20/20 CAUGHT`); `gmk.py curve-check`; `gmk.py dk verify-cpp` (`-Werror`, null ≤ −120 dB) và `gmk.py audit-4b` (4b vs 4a, mặc định −60 dB).
 

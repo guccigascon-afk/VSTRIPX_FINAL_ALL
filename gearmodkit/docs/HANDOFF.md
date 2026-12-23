@@ -38,7 +38,7 @@
 1. Đồng bộ `gmk_dk_runtime.h` sang đủ 4 bản: `vstripx_src/source/mp573`, `mp573_gate/dsp/MP573DK/Source`, `mp573_gate/dsp/source`, `rude_tube_proj_src/dsp/source`.
 2. Runtime đổi thì đo lại 5 bằng chứng MP573, rồi mới selftest.
 3. Cập nhật CHANGELOG, STATE, phiên bản (mục 4), `gmk.py manifest --update`.
-4. `gmk.py selftest` bản full và bản slim giải nén, mỗi bản một lần. Push, đợi CI Linux + Windows của đúng commit đó.
+4. `gmk.py selftest` bản full một lần (gồm `test_slim_portable.py`: dựng gói slim, giải nén, chạy `check`). Push, đợi CI Linux + Windows của đúng commit đó.
 5. `python3 make_slim.py` ra gói cho nhân viên.
 
 ## 4. Quy tắc cho người sửa kit

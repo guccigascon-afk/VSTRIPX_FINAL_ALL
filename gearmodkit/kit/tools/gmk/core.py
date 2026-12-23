@@ -108,6 +108,7 @@ _HINTS = {   # tool -> (Windows, Linux/macOS): cách cài cho nhân viên không
     'cmake': ('`choco install cmake` hoặc cmake.org/download (chọn "Add CMake to PATH")', 'sudo apt-get install cmake (macOS: brew install cmake)'),
     'juce': ('git clone https://github.com/juce-framework/JUCE C:\\JUCE (hoặc đặt biến JUCE_DIR)', 'git clone https://github.com/juce-framework/JUCE ~/JUCE (hoặc đặt biến JUCE_DIR)'),
     'pluginval': ('tải pluginval_Windows.zip ở github.com/Tracktion/pluginval/releases, giải nén, thêm thư mục vào PATH', 'tải pluginval_Linux.zip (macOS: pluginval_macOS.zip) ở github.com/Tracktion/pluginval/releases, thêm vào PATH'),
+    'digitizer': ('cài Node.js (nodejs.org), rồi git clone https://github.com/automeris-io/WebPlotDigitizer.git ~/WebPlotDigitizer, trong đó chạy `npm install` rồi `npx playwright install chromium` (hoặc đặt biến WPD_DIR); cách dùng: kit/TOOLS.md', 'cài Node.js, rồi git clone https://github.com/automeris-io/WebPlotDigitizer.git ~/WebPlotDigitizer, trong đó chạy `npm install` rồi `npx playwright install chromium` (hoặc đặt biến WPD_DIR); cách dùng: kit/TOOLS.md'),
 }
 def is_windows(): return os.name == 'nt' or bool(os.environ.get('GMK_PROBE_WINDOWS'))     # GMK_PROBE_WINDOWS: test hook (doctor uses it already)
 def install_hint(tool): return _HINTS[tool][0 if is_windows() else 1]
@@ -372,6 +373,22 @@ def csv_method(path):
         m = re.search(r'\bmethod=(\w+)', l)
         if m: return m.group(1).lower()
     return 'missing'
+
+
+BY_EYE = {'eye', 'hand', 'manual', 'visual', 'mat', 'llm', 'vision', 'unknown'}
+
+def digitizer_error(path):
+    """None, or why a CSV read off a graph is refused: `method=plot` must name the digitizer (`tool=`), and reading by eye is not one.
+    Measured on JJ E88CC p.2: by eye up to 18.8 % off the PDF's own vector lines, WebPlotDigitizer 1.34 %."""
+    m_ = csv_method(path)
+    if m_ not in ('plot', 'eye'): return None
+    head = ' '.join(l for l in read_text(path).splitlines()[:20] if l.startswith('#'))
+    m = re.search(r'\btool=([\w.+-]+)', head); tool = m.group(1) if m else ''
+    if m_ == 'plot' and tool and tool.lower() not in BY_EYE: return None
+    curves = os.path.join(KIT, 'models', 'curves')            # the kit's own library predates the rule and stays UNVERIFIED (method=plot)
+    if os.path.dirname(os.path.abspath(path)) == os.path.abspath(curves): return None
+    return (f'{path}: method={m_} ' + (f'tool={tool}' if tool else 'without tool=') + ': points from a graph need a digitizer, not the eye. '
+            'Run one (kit/TOOLS.md), then write `# src=<id> page=<p> method=plot tool=<name>`')
 
 
 def rel_or_abs(path, start):
