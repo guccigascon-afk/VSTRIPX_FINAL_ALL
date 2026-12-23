@@ -1,5 +1,7 @@
 # SỔ VIỆC (nguồn duy nhất cho: đích, việc đang làm, việc còn lại)
 
+> **BÀN GIAO 23/12:** bản sổ mới nhất nằm ở nhánh `docs/ledger-2312n`, cùng file này (`git fetch origin docs/ledger-2312n && git show FETCH_HEAD:gearmodkit/docs/NEXT_AGENT_PROMPT.md`). Đọc THẺ NỐI VIỆC ở đó. Xóa dòng này khi nhánh đó đã merge.
+
 > Tự nạp vào mỗi phiên và sau mỗi lần compact qua `CLAUDE.md` ở gốc repo. Giữ dưới 100 dòng. Chi tiết và số đo ở file được trỏ tới, không chép lại đây.
 
 ## 1. Đích (mọi việc phải phục vụ một trong ba)
