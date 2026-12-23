@@ -47,6 +47,9 @@ LEAK_T = ('.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nV1 TRIODE {} P
 # two grids on one leak (a stopper each) and a follower wired straight to their plate
 SHARED = ('.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nRA R 1k 1=G 2=GA\nRB R 1k 1=G 2=GB\nV1 TRIODE T P=P G=GA K=K\nV2 TRIODE T P=P G=GB K=K\nRP R 1k 1=VCC 2=P\n'
           'RK R 10k 1=K 2=0V\nV3 TRIODE T P=VCC G=P K=OUT\nRL R 100k 1=OUT 2=0V\n')
+# four triodes, each 1M from its grid into one common 900k: no pair has half of its leak in common, all four push into the 900k
+FOUR = '.section MAIN 1\nC1 C 100n 1=IN 2=X\nRX R 900k 1=X 2=0V\n' + ''.join(
+    f'RG{n} R 1M 1=X 2=G{n}\nV{n} TRIODE {{0}} P=P{n} G=G{n} K=K{n}\nRP{n} R 100k 1=VCC 2=P{n}\nRK{n} R 10k 1=K{n} 2=0V\n' for n in (1, 2, 3, 4)) + 'C3 C 100n 1=P1 2=OUT\nRL R 1M 1=OUT 2=0V\n'
 MAP = 'VCC\t-\tfixture rail\thãng\t250\n'
 
 # argv[1]: st = processStereo of the GG stage, else = one mono render of that header
@@ -205,6 +208,15 @@ def warn_tests(td):
     w = warns(gmk('dk', 'op', 'sh.net', *c, cwd=td)); m = re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0]) if w else []
     say(len(w) == 1 and [x[0] for x in m] == ['V1', 'V2'] and all(1.8 < float(x[1]) < 2.05 for x in m),
         '(d) two grids on one 1M leak: each named with the 2 V they make together; the tube wired to their plate is not blamed', w)
+    four = {}
+    for card in ('TU1', 'TN5', 'TNONE'):
+        open(os.path.join(td, 'four.net'), 'w').write(FOUR.format(card)); r = gmk('dk', 'op', 'four.net', *c, '--print', 'G1,G4', cwd=td); w = warns(r)
+        four[card] = ([float(x) for x in re.findall(r'^v\(g\d\) = (\S+)', r.stdout, re.M)], re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0]) if w else [])
+    for card, lo, hi in (('TU1', 4.5, 4.7), ('TN5', 0.022, 0.024)):
+        true = [a - b for a, b in zip(four[card][0], four['TNONE'][0])]; m = four[card][1]
+        say(len(true) == 2 and all(lo < x < hi for x in true) and [x[0] for x in m] == ['V1', 'V2', 'V3', 'V4'] and all(abs(float(x[1]) - true[0]) < 0.002 for x in m),
+            f'(d) four grids, 1M each into a common 900k, card {card}: false bias {true[0] if true else 0:+.3f} V, the WARN names all four with it', m)
+    say(not four['TNONE'][1], '(d) the same four tubes without ISG: no WARN', four)
     io = ('--in', 'IN', '--out', 'OUT')
     r = gmk('dk', 'thd', 'P_U1.net', *c, *io, '--per', '20', '--ppc', '64', cwd=td); g = gmk('dk', 'thd', 'P_GG.net', *c, *io, '--per', '20', '--ppc', '64', cwd=td)
     say(len(warns(r)) == 1 and warns(r)[0].startswith('# ') and r.returncode == g.returncode == 0 and not warns(g), '(d) dk thd: one WARN comment line, rc 0; none with GG', r.stdout + r.stderr)
