@@ -4,7 +4,7 @@
 - Netlist đã lock từ S1, `sync_map.tsv`, `<lib>`; đích nghe được của block (Sound Brief).
 
 ## Bước
-- Trước khi viết mã hoặc đọc bằng mắt: `gmk.py tools S2` (hoặc `gmk.py tools <việc>`).
+- Tìm tool trước: `gmk.py tools S2`.
 1. Tính tay (`đích ← thay đổi`, node, lý do). Độ nhạy: `gmk.py ac <net_old> --in <IN> --out <OUT> --board <B> [--map <map>] [--set <S>] --sens 5%`.
 2. Baseline trước khi sửa: tuyến tính `gmk.py ac <net_old> ... --csv pre.csv` (thêm `--close REF:A-B` nếu có phần tử OPEN trên đường tín hiệu); phi tuyến/compressor `dk thd` hoặc `spice thd` (+ `dk gr`/`spice gr`) → `pre_nl.csv`.
 3. Sửa đúng block đang làm sang `<net_new>`, chạy lại bước 2 → `post.csv` / `post_nl.csv`.
