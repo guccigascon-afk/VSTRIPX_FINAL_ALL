@@ -11,13 +11,11 @@ Tests:
   (e)  Positive control: # cmd: ... --product evidence/prod1.wav,evidence/prod2.wav,evidence/prod3.wav
        (existing files inside root) -> check --release PASSes (rc=0).
   (e2) Quoted relative path with spaces inside root -> check --release PASSes (rc=0).
-  (f)  replay.py on a # cmd: whose command exits non-zero (missing --product wav)
-       surfaces rc and the stderr error message clearly, not generic DRIFT.
+  (f)  the freeze re-run names a missing --product wav.
   (g)  handwritten_ref control (fixtures/handwritten_ref, uses --dsp, no --product) -> stays rc=0 PASS.
   (h)  Windows-style absolute paths (C:\\temp\\prod.wav and C:/temp/prod.wav) -> check --release FAILs.
   (i)  freeze._run_gmk_cmd refuses --product /tmp/<existing>.wav before executing audit-4b.
-  (j)  replay.py on a negative-control audit-4b evidence file that legitimately exits rc=1
-       WITH full measurement stdout (=> SỬA) -> MATCH (rc=0), not "command failed".
+  (j)  the freeze re-run of an ACCEPTed negative control that exits rc=1 WITH full measurement stdout (=> SỬA) matches; without ACCEPT it is refused.
 
 Usage: python3 -I gearmodkit/kit/tests/test_d5_audit4b_product_path.py gearmodkit/kit/tools/gmk.py
 """
@@ -38,7 +36,7 @@ HANDWRITTEN_REF = os.path.join(REPO, 'fixtures', 'handwritten_ref')
 
 sys.path.insert(0, os.path.dirname(GMK))
 from gmk import core as gm
-from gmk.freeze import _run_gmk_cmd
+from gmk.freeze import TOL, _rows, _run_gmk_cmd, compare
 
 MODELS = (
     "* gmk: UNVERIFIED src=s_unv\n"
@@ -298,13 +296,9 @@ def main():
                     r_m4.returncode != 0 and bool(re.search(r'--product', r_m4.stdout)) and bool(re.search(r'escape|traversal|outside Project', r_m4.stdout, re.I)) and 'missing (not a regular file' not in r_m4.stdout,
                     f'rc={r_m4.returncode}\n{r_m4.stdout}')
 
-            # (f) replay.py surfaces error message clearly on non-zero exit (missing --product wav)
-            write_audit4b(a4b_p, nsha, stamp, f'{base_cmd} --product evidence/missing.wav --levels 0')
-            r_f = run_gmk(tgmk, p_dir, 'replay', 'audit4b_t.txt')
-            combined_f = r_f.stdout + '\n' + r_f.stderr
-            chk('(f) replay surfaces rc and stderr error on missing --product wav (not generic DRIFT)',
-                r_f.returncode != 0 and 'product wav not found' in combined_f and bool(re.search(r'rc[= ]\s*1', combined_f)) and '=> DRIFT' not in combined_f,
-                f'rc={r_f.returncode}\nSTDOUT:\n{r_f.stdout}\nSTDERR:\n{r_f.stderr}')
+            # (f) the freeze re-run names the cause when --product points to a missing wav
+            out_f, err_f = _run_gmk_cmd(f'{base_cmd} --product evidence/missing.wav --levels 0', p_dir, 60.0)
+            chk('(f) freeze re-run names the missing --product wav', out_f is None and 'missing.wav' in (err_f or ''), f'out={out_f!r} err={err_f!r}')
 
             # (i) freeze._run_gmk_cmd refuses --product /tmp/<existing>.wav before executing audit-4b
             out_i, err_i = _run_gmk_cmd(f'{base_cmd} --product {tmp_wav} --levels 0', p_dir, 60.0)
@@ -312,7 +306,7 @@ def main():
                 out_i is None and err_i is not None and '--product' in err_i and bool(re.search(r'/tmp|absolute|outside', err_i, re.I)),
                 f'out={out_i!r} err={err_i!r}')
 
-            # (j) replay.py on a legitimate negative-control evidence file that exits rc=1 WITH measurement stdout (=> SỬA)
+            # (j) freeze re-run of a legitimate negative control that exits rc=1 WITH measurement stdout (=> SỬA)
             import math as _math, struct as _struct, wave as _wave
             neg_wav = os.path.join(p_dir, 'evidence', 'neg_prod.wav')
             fs_j, n_j = 48000, 2400
@@ -332,12 +326,10 @@ def main():
                 f'(j) setup audit-4b negative control expected rc=1 with => SỬA, got rc={r_j_gen.returncode}\n'
                 f'STDOUT:\n{r_j_gen.stdout}\nSTDERR:\n{r_j_gen.stderr}'
             )
-            neg_ev = os.path.join(p_dir, 'evidence', 'neg_audit4b.txt')
-            open(neg_ev, 'w', encoding='utf-8').write(r_j_gen.stdout)
-            r_j = run_gmk(tgmk, p_dir, 'replay', 'evidence/neg_audit4b.txt')
-            chk('(j) replay MATCHes negative-control audit-4b (rc=1 with => SỬA stdout)',
-                r_j.returncode == 0 and '=> MATCH' in r_j.stdout and 're-run rc 1' in r_j.stdout,
-                f'rc={r_j.returncode}\nSTDOUT:\n{r_j.stdout}\nSTDERR:\n{r_j.stderr}')
+            out_j, err_j = _run_gmk_cmd(f'{base_cmd} --product evidence/neg_prod.wav --levels 0 --f 1000 --band 0', p_dir, 60.0, accepted=True)
+            drift_j = compare(_rows(r_j_gen.stdout), _rows(out_j or ''), TOL)[0]
+            chk('(j) freeze re-run of an ACCEPTed negative control (rc=1 with => SỬA stdout) matches', err_j is None and not drift_j, f'err={err_j!r} drift={drift_j}')
+            chk('(j) the same evidence without ACCEPT is refused', _run_gmk_cmd(f'{base_cmd} --product evidence/neg_prod.wav --levels 0 --f 1000 --band 0', p_dir, 60.0)[0] is None)
         finally:
             if os.path.exists(tmp_wav):
                 os.unlink(tmp_wav)

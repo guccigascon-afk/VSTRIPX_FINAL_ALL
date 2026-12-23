@@ -88,9 +88,12 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
         return subprocess.CompletedProcess(cmd, EXIT_TOOL_ERROR, stdout='', stderr=msg)
 
 KIT = os.path.dirname(HERE)
-EXTRA = {'bom-diff': 's1_check.py', 'wire-diff': 's1_check.py', 'op-compare': 's1_check.py', 'audit-mutate': 'audit_mutate.py', 'import-cir': 'import_cir.py'}   # lệnh hiếm: tools/extra/
+EXTRA = {'bom-diff': 's1_check.py', 'wire-diff': 's1_check.py', 'op-compare': 's1_check.py', 'audit-mutate': 'audit_mutate.py'}   # lệnh hiếm: tools/extra/
 REMOVED = {   # deleted commands -> what to use
     'abx': '`gmk.py os-pick` decides between "ignore" and "fix"',
+    'capability-audit': '`gmk.py check` runs the same rule (line `capability`)',
+    'replay': '`gmk.py freeze --root <Project>` re-runs the evidence',
+    'import-cir': 'write the `.net` netlist from the schematic (S1), one part per line',
 }
 def _tool(cmd):
     """script that runs `cmd`: tools/extra/<file> for moved commands, else gmk.py"""
@@ -458,14 +461,12 @@ def parse_dk_circuit_line(path):
     return None
 
 
-def _cap_audit(root, files=None):
-    """-> (n_claim_lines, [problems]) K-A.3; used by `capability-audit` and `check`."""
+def _cap_audit(root):
+    """-> (n_claim_lines, [problems]) K-A.3; used by `check`."""
     import re
-    explicit = files is not None
-    files = files or [os.path.join(root, f) for f in ('STATE.md', os.path.join('docs', 'HANDOFF.md'), 'DECISIONS.md') if os.path.isfile(os.path.join(root, f))]
-    if not explicit:     # 0.16.2: also the Gate's own ledger (DECISIONS_X.md, docs/DECISIONS_*.md), not only a file named DECISIONS.md
-        led = find_ledger(root, None)[0]
-        if led and os.path.isfile(led) and led not in files: files = list(files) + [led]
+    files = [os.path.join(root, f) for f in ('STATE.md', os.path.join('docs', 'HANDOFF.md'), 'DECISIONS.md') if os.path.isfile(os.path.join(root, f))]
+    led = find_ledger(root, None)[0]     # 0.16.2: also the Gate's own ledger (DECISIONS_X.md, docs/DECISIONS_*.md), not only a file named DECISIONS.md
+    if led and os.path.isfile(led) and led not in files: files.append(led)
     claim = re.compile(r'NOT RUN|không thể|chưa chạy được|thiếu extension|không có log|no log', re.I)
     probe = re.compile(r'evidence/probe_\d{4}-\d{2}-\d{2}\.txt')
     logs = []

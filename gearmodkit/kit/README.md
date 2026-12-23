@@ -88,7 +88,6 @@ gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [
 gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--oracle-spice] [--oracle-wav cap.wav] [--outdir DIR]
                                             # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)
-extra/import_cir.py import-cir <in.cir> <out.net> [--map m.tsv]     # chuyển SPICE .cir sang .net
 gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON] | --product <w1.wav,..>) --levels <d1,..> [--null -60]   # 4b vs 4a Oracle (8x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
 extra/s1_check.py bom-diff <net> <BOM.csv> --board B [--allow [B.]REF:NET=BOM,..] [--ignore REF,..]    # S1 netlist vs BOM
 extra/s1_check.py wire-diff <net> <groups.txt> --board B [--pins PINS.csv] [--modes MODES.tsv]          # S1 netlist vs nhóm dây schematic

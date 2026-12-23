@@ -9,7 +9,7 @@ GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(
 KIT = os.path.dirname(os.path.dirname(GMK))
 BS = os.path.join(os.path.dirname(KIT), 'fixtures', 'bridge_suite')
 LIMIT = 25
-REMOVED = {'abx': 'os-pick'}       # deleted command -> what the message must point to
+REMOVED = {'abx': 'os-pick', 'capability-audit': 'check', 'replay': 'freeze', 'import-cir': 'netlist'}       # deleted command -> what the message must point to
 fails = []
 
 

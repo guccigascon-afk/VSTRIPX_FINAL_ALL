@@ -741,7 +741,7 @@ def selftest_v131():
     txt = {d: open(d, encoding='utf8').read() for d in docs}
     bad_paths = sorted({m for t_ in txt.values() for m in re.findall(r'<kit>/([\w./-]+)', t_) if not os.path.exists(os.path.join(KIT, m))})
     ok('v0.13.1 every <kit>/<path> in AGENTS/stages/skills exists', not bad_paths, str(bad_paths))
-    known = {'check', 'lock', 'ac', 'ear', 'spice', 'freeze', 'replay', 'dk', 'sources', 'bom-diff', 'wire-diff', 'op-compare', 'init', 'stage', 'study', 'anchor', 'import-cir',
+    known = {'check', 'lock', 'ac', 'ear', 'spice', 'freeze', 'dk', 'sources', 'bom-diff', 'wire-diff', 'op-compare', 'init', 'stage', 'study', 'anchor',
              'audit-4b', 'audit-diff', 'os-pick', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
     bad_cmds = sorted({m for t_ in txt.values() for m in re.findall(r'gmk\.py ([a-z][a-z0-9-]+)', t_) if m not in known})
     ok('v0.13.1 every `gmk.py <cmd>` in docs is a real subcommand', not bad_cmds, str(bad_cmds))
@@ -760,7 +760,7 @@ def selftest_v131():
 
 
 def selftest_v120():
-    """v0.12.1: Zener BV/IBV, VCA (THAT2181), OTA (LM13700), DG412, import-cir, audit-diff, audit-mutate, audit-4b, dk bridge."""
+    """v0.12.1: Zener BV/IBV, VCA (THAT2181), OTA (LM13700), DG412, audit-diff, audit-mutate, audit-4b, dk bridge."""
     import tempfile, numpy as np
     from scipy.io import wavfile
     bad = 0; not_run = 0
@@ -807,15 +807,12 @@ def selftest_v120():
             ro = subprocess.run([sys.executable, GMK, 'audit-diff', j('ota.net'), '--models', lib, '--map', j('ota.tsv'), '--gnd', '0V', '--in', 'IN', '--out', 'VOUT', '--levels', '0'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             ok('v0.12 VCA THAT2181 audit-diff vs ngspice', rv.returncode == 0, rv.stdout + rv.stderr)
             ok('v0.12 OTA LM13700 audit-diff vs ngspice', ro.returncode == 0, ro.stdout + ro.stderr)
-        # 3. DG412 + audit-mutate + import-cir + audit-4b + dk bridge
+        # 3. DG412 + audit-mutate + audit-4b + dk bridge
         open(j('dg.net'), 'w', encoding='utf-8').write('.section T 1\nU6 DG412 DG412 2=IN 3=OUT 6=X 7=Y 10=A 11=B 14=C 15=D\nR1 R 1k 1=OUT 2=0V\nR2 R 1k 1=IN 2=0V\n')
         rdg = subprocess.run([sys.executable, GMK, 'ac', j('dg.net'), '--in', 'IN', '--out', 'OUT', '--set', 'U6=1000', '--f', '1000:1000:1'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.12 DG412 ac --set U6=1000', rdg.returncode == 0 and 'OPEN (not modelled; * = on a node reached from --in): -' in rdg.stdout, rdg.stdout)
         rm = subprocess.run([sys.executable, _tool('audit-mutate'), 'audit-mutate', j('dg.net'), '--board', 'T'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
         ok('v0.12 audit-mutate 20/20', rm.returncode == 0 and '20/20' in rm.stdout, rm.stdout)
-        open(j('x.cir'), 'w', encoding='utf-8').write('* test\nV1 VP 0 DC 15\nR1 VP OUT 10k\nR2 OUT 0 10k\n')
-        ri = subprocess.run([sys.executable, _tool('import-cir'), 'import-cir', j('x.cir'), j('x.net'), '--map', j('x.tsv')], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
-        ok('v0.12 import-cir', ri.returncode == 0 and os.path.isfile(j('x.net')), ri.stdout)
         opt = {'--board':None,'--set':'','--close':'','--gnd':'GND,0V','--map':'','--models':j('z.lib'),'--load':'','--in':'IN','--out':'X','--f':'1000','--ppc':'48','--rs':'0','--core':'on','--fit':'','--linearize':''}
         S = dk_setup(j('z.net'), opt); S['model'].set_fs(48000.0)
         u = 0.7745966692414834 * np.sqrt(2) * np.sin(2 * np.pi * 1000 * np.arange(2400) / 48000.0)
@@ -1357,7 +1354,7 @@ def selftest_standalone(fast=False):
         ('test_ospick_rules.py', '0.a bass -60 dB harmonic cap (<100 Hz) + 0.e V/FS-anchored dBFS defaults, --dbfs/--input-gain, +6 dBFS stability, linear/alias split'),
         ('test_d4_rt_pot_ydc.py', 'D4: buildLinear()/gainAt() evaluate DC against devdc dynamic state (CORE p[4], OPTO p[10]); mid-signal setPotsRt() preserves live state and an OPTO stage refuses --table'),
         ('test_d2_manifest_copies.py', 'D2: manifest --verify-copies scope (--root, --exclude without sibling bleed) and zero-copy guard (--min-copies, WARN on 0)'),
-        ('test_d5_audit4b_product_path.py', 'D5: audit-4b --product containment gate (rejects /tmp, absolute, Windows, traversal, symlink escape, missing; freeze guard; replay rc+stderr)'),
+        ('test_d5_audit4b_product_path.py', 'D5: audit-4b --product containment gate (rejects /tmp, absolute, Windows, traversal, symlink escape, missing; freeze guard; freeze re-run rc+stderr)'),
         ('test_anchor_signal_path.py', 'anchor fr_db: directed op-amp signal_path avoids false-positive active OPEN upstream while preserving downstream/shunt/broken-path refusals'),
         ('test_dk_kmt_simd.py', 'L3A_KMT: 32-byte aligned transposed KmT/WiT/WiKT AVX2+FMA matvec parity <= -140 dB vs -DGMK_KMT_OFF across nv=8/7/6/4, live pots, and stereo'),
         ('test_dk_parallel_symmetry.py', 'L2_SYM5: automatic exact parallel-device symmetry fold (nv 4->2, null <= -140 dB across pot sweep & SMW, neg controls for MU/Rg/pot/cap, --no-sym-fold, dk partition)'),

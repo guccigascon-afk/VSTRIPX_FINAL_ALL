@@ -5,8 +5,7 @@ import os, sys
 GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'gmk.py'))
 sys.path.insert(0, os.path.dirname(GMK))
-from gmk.freeze import _rows, TOL      # noqa: E402
-from gmk.replay import compare         # noqa: E402
+from gmk.freeze import _rows, compare, TOL      # noqa: E402
 
 ROW = 'MAIN        : null {n:.2f} dB (PASS <= -120 dB) | dc 5.3e-12 V (PASS <= 1e-4) | CPU 3.1 ns/spl | newton=2.1'
 
