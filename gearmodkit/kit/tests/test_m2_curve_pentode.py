@@ -52,13 +52,20 @@ try:
         r, v = verified_line(P)
         need("P1 control: VERIFIED PENTODE + valid evidence -> verified PASS", v and "FAIL" not in v[0] and "1 model" in v[0], r.stdout)
 
-    # P2: default threshold; EF86 52% max must FAIL by default and PASS with --max-err 60
+    # P2: default threshold; the EF86 card is 25.99 % off at worst: FAIL by default, PASS with --max-err 60
     FX = os.path.join(os.path.dirname(KIT), "fixtures", "ef86_curve")
     lib, csvp = os.path.join(FX, "models.lib"), os.path.join(FX, "EF86_curves.csv")
     need("P2 fixture present (no silent skip)", os.path.isfile(lib) and os.path.isfile(csvp) and bool(shutil.which("ngspice")), f"{lib} {csvp} ngspice={shutil.which('ngspice')}")
     if os.path.isfile(lib) and os.path.isfile(csvp) and shutil.which("ngspice"):
         r = run(td, "curve-check", lib, "EF86", csvp, "--kind", "pentode", "--out", "-")
-        need("P2 EF86 max 52% default -> FAIL", r.returncode != 0 and "FAIL" in r.stdout and "=> PASS" not in r.stdout, r.stdout[-300:])
+        need("P2 EF86 max 26% default -> FAIL", r.returncode != 0 and "FAIL" in r.stdout and "=> PASS" not in r.stdout, r.stdout[-300:])
+        need("P2 EF86 curve data: max 25.99 %, median 2.48 % on 210 points", "max_rel_err = 25.99% | median_rel_err = 2.48%" in r.stdout and ", 210 points)" in r.stdout, r.stdout[-300:])
+        cur = {}
+        for l in open(csvp, encoding="utf-8"):
+            c = l.split(",")
+            if c[0] == "Ia": cur.setdefault((c[1], c[2]), {})[c[4]] = c[5]
+        twin = [(a, b) for a in cur for b in cur if a < b and a[0] == b[0] and sum(cur[a][v] == cur[b][v] for v in set(cur[a]) & set(cur[b])) >= 4]
+        need("P2 no Vg1 curve of the EF86 data is a copy of another", len(cur) > 5 and not twin, twin)
         r = run(td, "curve-check", lib, "EF86", csvp, "--kind", "pentode", "--out", "-", "--max-err", "60")
         need("P2 EF86 --max-err 60 -> PASS", r.returncode == 0, r.stdout[-300:] + r.stderr)
         r = run(td, "curve-check", lib, "EF86", csvp, "--kind", "pentode", "--out", os.path.join(td, "ev_none.txt"), "--max-err", "none")

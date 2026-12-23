@@ -82,6 +82,7 @@ gmk.py abx make A.wav B.wav abx/ ; gmk.py abx score abx/ ABBA...
 gen_consts.py <net> <out.h> --board MAIN --name R2
 gmk.py sources init|add|check [--root P]   # WP1 sổ nguồn (sources/manifest.tsv): hash file, url=UNVERIFIED
 fit_curve.py diode|zener|bjt|jfet|triode <data.csv> --name P --src ID [--pol N|P] [--verify-spice]   # fit .MODEL + nhãn nguồn
+fit_curve.py pentode <data.csv> --name P --src ID [--source TEXT] [--vg2 MIN:MAX] [--verify-spice]   # cần cả hàng Ia lẫn Ig2 (cột quantity)
 gmk.py init <dir> [--name N --code C --comp-base]  # dựng Project + VDL_COMP_DSP_Base -> dsp/
 gmk.py audit-diff <net> --models lib --map m --in A --out B [--levels -10,0,10]   # Lớp 1: dk vs ngspice (OP, FR, THD)
 extra/audit_mutate.py audit-mutate <net> [--board B]       # Lớp 2: Mutation Testing 20 ca bắt buộc FAIL đúng ref/node
