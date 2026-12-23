@@ -243,8 +243,8 @@ VLN   0 92 DC 40
 .MODEL 6L6GC PENTODE (MU=8 EX=1.5 KG1=1465.24 KG2=14328.9 KP=49.2357 KVB=30)
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg2=250 V, Vg1=-15 V -> Ia=85 mA, gm=7000 umho (gm test point)"
 .MODEL KT66 PENTODE (MU=9.5 EX=1.5 KG1=886.093 KG2=3919.3 KP=25.9337 KVB=30)
-* gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg2=140 V, Vg1=-2.2 V -> Ia=3.0 mA, Ig2=0.6 mA, gm=2200 umho"
-.MODEL EF86 PENTODE (MU=38 EX=1.5 KG1=1051.45 KG2=3013.64 KP=143.216 KVB=30)
+* gmk: UNVERIFIED src=ds_philips_ef86 range="Vg3=0, joint fit to digitized curves and the RC stage table; Ia Va=15..485 V, Vg2=100..140 V, Vg1=-4..0 V: median 7.78 %, max 37.7 % (low current); Ig2 Va=250 V, Vg2=100..180 V: median 7.55 %, max 80.5 % (near cutoff); 12 RC stages Ra=100k/220k, Vb=150..400 V: gain -0.73..+0.84 dB, Ik +5.8..+19.0 %; no grid current data"
+.MODEL EF86 PENTODE (MU=36.719 EX=1.228 KG1=979.568 KG2=3321.86 KP=241.643 KVB=5.706)
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg2=100 V, Vg3=0 V, Vg1=-3 V -> Ia=3.0 mA, Ig2=0.8 mA, gm=1650 umho"
 .MODEL 6SJ7 PENTODE (MU=19 EX=1.5 KG1=1910.09 KG2=4255.81 KP=88.7877 KVB=8.56887)
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg2=100 V, Vg3=0 V, Vg1=-3 V -> Ia=1.8 mA, Ig2=0.4 mA, gm=1000 umho"

@@ -5,11 +5,13 @@
 (2) the EF86 datasheet curves (fixtures/ef86_curve): median Ia error <= 4 %, and the error printed on the card is the error of the engine.
 (3) --source and --vg2 keep only what they name; no Ig2 rows = one clear line, rc 1, no card.
 (4) two sources that disagree by more than 10 % on the same points = one WARN with the ratio; sources that agree, or meet on fewer than 10 points, print none.
-(5) points read off a graph without a digitizer are refused, as in every other mode."""
-import os, re, shutil, subprocess, sys, tempfile
+(5) points read off a graph without a digitizer are refused, as in every other mode.
+(6) the library EF86 (models/audio_std.lib) against the same curves, and against the 12 RC-coupled stages printed in the datasheet: gain within 1 dB."""
+import math, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(HERE); sys.path.insert(0, os.path.join(KIT, 'tools'))
 import numpy as np
+from scipy.optimize import least_squares
 import dk_engine as dk
 
 FIT = os.path.join(KIT, 'tools', 'fit_curve.py')
@@ -18,6 +20,9 @@ KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB')
 A = dict(MU=36.0, EX=1.25, KG1=950.0, KG2=3300.0, KP=240.0, KVB=8.0)
 B = dict(MU=20.0, EX=1.40, KG1=1500.0, KG2=5000.0, KP=90.0, KVB=20.0)
 HEAD = '# src=syn page=1 method=plot tool=synthetic\nquantity,vg2_v,vg1_v,vg3_v,va_v,current_ma,source_curve\n'
+# Philips EF86, January 1970, p.2 and p.3, pentode A.F. amplifier: Ra, Rg2, Rk, Rg1 of the next stage (ohm), then Vb: cathode current (mA), gain (V/V)
+STAGES = [((100e3, 390e3, 1000.0, 330e3), {400: (3.2, 140), 350: (2.75, 134), 300: (2.4, 129), 250: (2.0, 123), 200: (1.55, 117), 150: (1.05, 110)}),
+          ((220e3, 1e6, 2200.0, 680e3), {400: (1.45, 210), 350: (1.3, 205), 300: (1.1, 194), 250: (0.9, 185), 200: (0.75, 173), 150: (0.5, 147)})]
 bad = 0
 
 
@@ -56,7 +61,34 @@ def off(got, want):
     return max((abs(got.get(k, 0.0) / want[k] - 1) for k in KEYS), default=9.0) * 100
 
 
+def stage(p, vb, ra, rg2, rk, rl):
+    """-> cathode current (mA) and small-signal gain (dB) of the datasheet stage: grid at 0 V DC, screen and cathode bypassed"""
+    def f(x):
+        a, s = cur(p, -x[2], x[1] - x[2], x[0] - x[2]); return [(vb - x[0]) / ra * 1e3 - a, (vb - x[1]) / rg2 * 1e3 - s, x[2] / rk * 1e3 - a - s]
+    x = least_squares(f, [vb * 0.35, vb * 0.4, 2.0], bounds=([1, 1, 0], [vb, vb, 20]), x_scale=[100, 100, 1], ftol=1e-14, xtol=1e-14, gtol=1e-14)
+    assert max(map(abs, x.fun)) < 1e-6, x.fun
+    va, s, k = x.x; h = 1e-3; d = lambda dg, da: (cur(p, dg - k, s - k, va - k + da)[0] - cur(p, -dg - k, s - k, va - k - da)[0]) / (2 * h) * 1e-3
+    return k / rk * 1e3, 20 * math.log10(d(h, 0.0) / (1 / ra + 1 / rl + d(0.0, h)))
+
+
+def errors(p, path=EF86):
+    D = [l.split(',') for l in open(path, encoding='utf-8') if l.startswith(('Ia,', 'Ig2,'))]
+    return {q: [abs(cur(p, float(d[2]), float(d[1]), float(d[4]))[q == 'Ig2'] / float(d[5]) - 1) * 100 for d in D if d[0] == q] for q in ('Ia', 'Ig2')}
+
+
+def library_card():
+    p = dk.parse_models(os.path.join(KIT, 'models', 'audio_std.lib'))['EF86'][1]; e = errors(p)
+    T = [(rs, vb, ik, 20 * math.log10(g), stage(p, vb, *rs)) for rs, t in STAGES for vb, (ik, g) in t.items()]
+    dg = [m[1] - g for _, _, _, g, m in T]; di = [(m[0] / ik - 1) * 100 for _, _, ik, _, m in T]
+    say(max(map(abs, dg)) < 1.0, f"(6) library EF86, 12 datasheet RC stages: gain {min(dg):+.2f}..{max(dg):+.2f} dB (limit 1 dB), cathode current {min(di):+.1f}..{max(di):+.1f} %", [round(x, 2) for x in dg])
+    say(np.median(e['Ia']) < 10, f"(6) library EF86, datasheet curves: Ia median {np.median(e['Ia']):.2f} % (limit 10 %), max {max(e['Ia']):.1f} %; Ig2 median {np.median(e['Ig2']):.2f} %, max {max(e['Ig2']):.1f} %")
+    t = open(os.path.join(KIT, 'models', 'audio_std.lib'), encoding='utf-8').read().split('.MODEL EF86 ')[0].splitlines()[-1]
+    want = [f"median {np.median(e['Ia']):.2f} %, max {max(e['Ia']):.1f} %", f"median {np.median(e['Ig2']):.2f} %, max {max(e['Ig2']):.1f} %", f'gain {min(dg):+.2f}..{max(dg):+.2f} dB', f'Ik {min(di):+.1f}..{max(di):+.1f} %']
+    say(t.startswith('* gmk: UNVERIFIED src=ds_philips_ef86 ') and all(w in t for w in want), '(6) the library tag is UNVERIFIED and states these errors', f'want {want}\n{t}')
+
+
 def main():
+    library_card()
     with tempfile.TemporaryDirectory(prefix='gmk_fitp_') as td:
         r, p = fit(td, rows(A, 'S1') + ['Ia,140,-1,-10,250,0.001,S1', 'Ia,140,0,-20,250,0.002,S1', 'Ig2,140,0,-20,250,9.9,S1'], '--verify-spice')
         say(r.returncode == 0 and off(p, A) < 1, f'(1) known parameters recovered, worst {off(p, A):.4f} % off (limit 1 %)', r.stdout + r.stderr)
@@ -69,8 +101,7 @@ def main():
         else: print('NOT RUN (1) --verify-spice: no ngspice')
 
         r, p = fit(td, EF86, name='EF86')
-        D = [l.split(',') for l in open(EF86, encoding='utf-8') if l.startswith(('Ia,', 'Ig2,'))]
-        e = {q: [abs(cur(p, float(d[2]), float(d[1]), float(d[4]))[q == 'Ig2'] / float(d[5]) - 1) * 100 for d in D if d[0] == q] if p else [999.0] for q in ('Ia', 'Ig2')}
+        e = errors(p) if p else {q: [999.0] for q in ('Ia', 'Ig2')}
         say(r.returncode == 0 and np.median(e['Ia']) <= 4, f"(2) EF86 datasheet curves: Ia median {np.median(e['Ia']):.2f} % (limit 4 %), max {max(e['Ia']):.2f} %; Ig2 median {np.median(e['Ig2']):.2f} %, max {max(e['Ig2']):.2f} %", r.stdout + r.stderr)
         n = [float(x) for x in re.findall(r'(?:median|max) ([\d.]+) %', r.stdout)]
         say(len(n) == 4 and max(abs(x - y) for x, y in zip(n, (np.median(e['Ia']), max(e['Ia']), np.median(e['Ig2']), max(e['Ig2'])))) < 0.02, '(2) the four errors on the card are the errors of the engine', f'{n} {r.stdout}')
