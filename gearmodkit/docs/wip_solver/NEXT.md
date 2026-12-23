@@ -13,9 +13,14 @@ Work dir: /tmp/claude-0/s/965460109556/scratchpad/cpu (may vanish; copies are he
 - Wall us/sample (min of 7, interleaved) shipped / hand / Highway / Highway with hwy::Exp+Log / SSE2 only: TR 1k 18.56/4.47/4.55/5.22/8.11; TR 15k 0 39.98/13.00/13.04/15.56/21.32; P1_OD2 15k 0 48.55/13.27/14.95/18.31/22.45.
 - Low-order polynomials everywhere: worst null -128.1 dB, same as the accurate ones.
 
+## Proven since
+- 13 configurations x 8 points on the shipped DSP: 0 failed solves, worst null -100.0 dB (TR_LPF, a -46 dB signal), against the converged solution.
+- Moving pots -141.7 dB, mono -136.0 dB, reset = fresh, NaN burst recovers like the reference, blocks 1/64/513 equal (6e-11), 0 alloc / 0 free.
+- MP573 and TS500 circuits: bit-identical to the old solver without caps (15 points each). MP573's product never called setRtMode.
+- Stop/start fault: COMP base PluginProcessor.h fixed (callback_rt RED 4.42, GREEN). MP573 and V-STRIP X have reset() and always prepare. TS500 always prepares but has no reset(). SAT base: same as TS500.
+- Gears 8640fd3 carries the new DSP.
+
 ## Next
-1. DONE.
-2. DONE.
-3. selftest --fast, then rude_tube null sweep with the kit runtime. Merge the base (feat/v1-kit-and-vstripx) before the final gate run.
-4. MP573, TS500 null; rude_tube regeneration; state-survives-stop/start fault: PluginProcessor.h has no reset() override (RED test first; kit template VDL_COMP_DSP_Base_1_0_4 and VDL_SAT_DSP_Base_1_0_0 have the same file).
-5. VST3, pluginval 10, demo WAVs, one bounded look at P1_OD2 aliasing. Delete this folder before merge.
+1. evi.py verify, then evi.py audit (39 runs) write rude_tube evidence; cpu_product, cpu_profile, pluginval, demo WAVs.
+2. DECISIONS.md of rude_tube: close LOI MO, new CPU row. `gmk.py check --root rude_tube_proj_src`.
+3. Bounded look at P1_OD2 aliasing. Merge the base, full gate run, delete this folder (the slim package test fails while it exists).
