@@ -1252,7 +1252,7 @@ def selftest_v135():
 HEAVY_TESTS = {'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_tube_grid_current.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
                'test_lu_reuse.py', 'test_dk_partition_table_pots.py', 'test_v0153.py', 'test_stereo_simd.py', 'test_ospick_rules.py', 'test_direct_coupled.py',
                'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py', 'test_d1_verify_cpp_shipped.py',
-               'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py', 'test_rt_mode_converges.py', 'test_bjt_be_breakdown.py', 'test_fit_closed_loop.py'}
+               'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py', 'test_rt_mode_converges.py', 'test_bjt_be_breakdown.py', 'test_fit_closed_loop.py', 'test_dk_regen.py'}
 
 def selftest_standalone(fast=False):
     """Chạy mọi file kit/tests/test_*.py (mỗi file một hành vi). Cần g++/ngspice thì tự báo NOT RUN trong file. File test thiếu, hoặc có file mới chưa liệt kê, là FAIL. -> failures."""
@@ -1284,6 +1284,7 @@ def selftest_standalone(fast=False):
         ('test_bridge_rates.py', '0.16.15 bridge: constant solve rate/latency over host rates, os-pick window, tube grid-current WARN'),
         ('test_bridge_gate.py', '0.16.14 release gate for dk bridge products: os-pick evidence + audit-4b at >= 2 frequencies'),
         ('test_bjt_be_breakdown.py', 'BJT base-emitter breakdown VBBE/NBBE/IBBE: DC and burst recovery, dk = C++ = ngspice; cards without it unchanged'),
+        ('test_dk_regen.py', 'dk regen: emit, partition, bridge rebuilt from their own header; same input = IDENTICAL, one value changed = before/after numbers; hand edit never overwritten'),
         ('test_thd_note.py', 'audit-4b THD line: loud equal harmonics = PASS, all under the ear floor = too small to conclude; old evidence text compares equal'),
         ('test_bjt_be_warn.py', 'transistor card without VBBE driven beyond 5 V reverse B-E: WARN in dk thd and dk emit; quiet circuits and cards with VBBE: none'),
         ('test_opamp_recovery.py', 'op-amp pole anti-windup: an overdriven stage recovers from clipping in dk and in the behavioural ngspice deck'),

@@ -19,4 +19,4 @@
 
 ## Xử lý kẹt
 - `netlist changed after lock`: xem diff, `gmk.py lock <net>` nếu đã duyệt.
-- `SHADOW` / `mismatch`: chạy lại `gen_consts.py` / `dk emit` từ netlist đã chốt.
+- `SHADOW` / `mismatch`: `gmk.py dk regen dsp` / `gen_consts.py`, netlist đã chốt.

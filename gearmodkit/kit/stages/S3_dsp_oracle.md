@@ -19,5 +19,5 @@ Từ thư mục Project, `NL="<net> --models spice/models.lib --map sync_map.tsv
 - Không sửa netlist (lỗi mạch: 1 dòng dưới `## Trả lại từ DSP` trong `DECISIONS.md`); không gõ tay trị số (mảng sinh bằng script bọc `// gmk:off <lý do>` … `// gmk:on`).
 
 ## Xử lý kẹt
-- `SHADOW`/`STALE`: chạy lại `gen_consts.py` / `dk emit` đúng netlist mới.
+- `SHADOW`/`STALE`, đổi trị số: `gmk.py dk regen dsp` (in trước/sau) hoặc `gen_consts.py`.
 - Newton fail / lệch `spice`: kiểm `V+`/`V-` ở `sync_map.tsv` hoặc tăng `--ppc`.

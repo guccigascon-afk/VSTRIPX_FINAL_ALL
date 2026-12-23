@@ -3,15 +3,11 @@
 import os, re, subprocess, sys
 from gmk.core import HERE, parse_dsp_stamp, sha
 from gmk.core import read_text
+from gmk.dk.regen import header_fields
 
 
 from gmk.gate.approvals import strip_fences
 from gmk.gate.validators import _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad
-
-def _emit_cfgs(lines):
-    """0.16.30: every `// NAME: --set ... | M ..` config line of a `dk emit` header. It read only the first 60 lines, i.e. the first 4-5 configs of a product
-    with a switch matrix (AB528: 18 configs, 11 lines each), so the release re-emit built a 4-config header and always differed."""
-    return [f'{n}={s}' for n, s in re.findall(r'^//\s*(\w+):\s*--set\s+(.*?)\s*\|\s*M\s', '\n'.join(lines), re.M)]
 
 def _regen_generated(root, cfg, netp):
     """0.16.2: a DSP header written by `gmk dk emit` is re-emitted from the netlist and compared line by line (line 2 = relative
@@ -30,14 +26,11 @@ def _regen_generated(root, cfg, netp):
         args = emit[emit.index(rel) + 1:]
         for i, x in enumerate(args):
             if x.endswith('.h') and i: args = args[:i]; break
-        m1 = re.search(r'\|\s*models\s+(\S+)\s+([0-9a-f]{8})\s*\|\s*map\s+(\S+)\s*\|', lines[0])
-        if not m1: errs.append(f'{rel}: header line 1 has no `models <lib> <sha8> | map <file>` fields'); continue
-        lib_p, lib_s, map_p = m1.group(1), m1.group(2), m1.group(3)
+        hf = header_fields(lines); lib_p, lib_s, map_p, circ, cfgs = (hf[k] for k in ('models', 'models_sha', 'map', 'circ', 'cfgs'))
+        if not lib_p: errs.append(f'{rel}: header line 1 has no `models <lib> <sha8> | map <file>` fields'); continue
         if not os.path.isfile(os.path.join(root, lib_p)) or not os.path.isfile(os.path.join(root, map_p)):
             errs.append(f'{rel}: models/map named in the header are missing ({lib_p}, {map_p})'); continue
         if sha(os.path.join(root, lib_p), 8) != lib_s: errs.append(f'{rel}: STALE models {lib_p} changed since emit ({lib_s}->{sha(os.path.join(root, lib_p), 8)})')
-        circ = {k: v for k, v in re.findall(r'\|\s*(rs|load|gnd)\s+([^|]+?)\s*(?=\||$)', lines[2] if len(lines) > 2 else '')}
-        cfgs = _emit_cfgs(lines)
         if not cfgs: errs.append(f'{rel}: no `// NAME: --set ...` config line in the header'); continue
         stem = os.path.basename(rel)
         name = stem[:-5] if stem.endswith('_dk.h') else stem[:-2]
@@ -51,7 +44,7 @@ def _regen_generated(root, cfg, netp):
             if r.returncode != 0 or not os.path.isfile(gp):
                 errs.append(f'{rel}: re-emit failed rc={r.returncode}: {(r.stderr or r.stdout).strip()[-160:]}'); continue
             new = open(gp, encoding='utf-8', errors='replace').read().splitlines()
-        norm = lambda L: [re.sub(r'gmk \S+ dk emit', 'gmk X dk emit', L[0])] + L[2:]
+        norm = lambda L: [re.sub(r'gmk \S+ dk emit', 'gmk X dk emit', L[0])] + [l for l in L[2:] if not l.startswith('// gmk dk args')]
         if norm(new) != norm(lines):
             n_diff = next((i for i, (x, y) in enumerate(zip(norm(new), norm(lines))) if x != y), min(len(new), len(lines)))
             errs.append(f'{rel}: differs from a fresh `dk emit` of the netlist (first difference at line {n_diff + 2}); the header was edited or is stale')

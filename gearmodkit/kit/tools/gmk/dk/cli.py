@@ -15,6 +15,7 @@ from gmk.dk.setup import dk_setup, dk_sweep
 from gmk.dk.emit import dk_emit
 from gmk.dk.bridge import dk_bridge
 from gmk.dk.partition import dk_partition
+from gmk.dk.regen import dk_regen
 
 def cmd_dk(a):
     """gmk.py dk fr|ir <net> --in N[,M] --out N[,M] [--map sync_map.tsv] [--board B] [--set ..] [--close ..] [--gnd 0V,V+,V-]
@@ -22,7 +23,7 @@ def cmd_dk(a):
     fr: H(e^jw) of the DK state space (the recursion the plugin runs), checked against gmk ac at the bilinear-warped
         frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay)."""
     import numpy as np, dk_engine as dk
-    if a and a[0] in ('op', 'thd', 'match', 'fit', 'emit', 'gr', 'verify-cpp', 'bridge', 'partition'): return dk_nl(a)
+    if a and a[0] in ('op', 'thd', 'match', 'fit', 'emit', 'gr', 'verify-cpp', 'bridge', 'partition', 'regen'): return dk_nl(a)
     if len(a) < 2 or a[0] not in ('fr', 'ir'): usage_exit(cmd_dk.__doc__)
     mode, a = a[0], list(a[1:])
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-', '--map': None,
@@ -85,6 +86,7 @@ def dk_nl(a):
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
       dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
+      dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
       dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2]
       dk thd <net> --models lib [--map m] [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--f 1000] [--levels 0,10,20]
@@ -95,6 +97,7 @@ def dk_nl(a):
     _raw_a = list(a)
     import numpy as np, dk_engine as dk
     mode, a = a[0], list(a[1:])
+    if mode == 'regen': return dk_regen(a)
     if '--help' in a or '-h' in a:
         print(dk_nl.__doc__)
         sys.exit(0)
@@ -116,7 +119,7 @@ def dk_nl(a):
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
     take_opts(a, opt)
-    opt['--no-sym-fold'] = _no_sym_fold
+    opt['--no-sym-fold'] = _no_sym_fold; opt['_raw_a'] = _raw_a
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
     if mode == 'thd': _levels(opt['--levels'])                            # '' / abc / nan / 100 levels: one FAIL line before any simulation
@@ -233,7 +236,6 @@ def dk_nl(a):
     if mode == 'verify-cpp':
         if _or_sp: opt['--oracle-spice'] = True
         if _want_json: opt['--json'] = True
-        opt['_raw_a'] = _raw_a
         return dk_verify_cpp(net, opt)
     if mode == 'bridge':
         return dk_bridge(net, opt)
