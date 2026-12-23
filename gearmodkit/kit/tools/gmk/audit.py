@@ -1,15 +1,16 @@
 """gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shutil, subprocess, sys
 from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
-from gmk.ear import cmd_ear, read_fr
+from gmk.ear import cmd_ear, harmonics, loudest, read_fr, wav
 from gmk.spice import fixtures
 from gmk.inputs import levels as parse_levels, num, take_opts
 from gmk.ac import elaborate
 from gmk.dk import dk_setup
 import audit_netlist
 
-def bo_qua_note(lev):
-    """THD verdict BỎ QUA = every harmonic under the ear floor at this level: the sum says nothing about distortion (people read it as 'done')."""
+def bo_qua_note(lev, loud=None):
+    """`ear --thd` BỎ QUA = no harmonic differs audibly. loud (ear.loudest) = one above the ear floor, equal in both: evidence of a match. None = all under the floor: says nothing (people read it as 'done')."""
+    if loud: return f'THD {lev} dBu: PASS (H{loud[0]} {loud[1]:.1f} / {loud[2]:.1f} dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)'
     return f'THD {lev} dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)'
 
 def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
@@ -438,7 +439,9 @@ def cmd_audit_4b(a):
                 v_null = cmd_ear(ear_args)
             print('--- THD (4a vs 4b) ---')
             v_thd = cmd_ear(['--thd', '--band', str(band), w4a, prod_wav])
-            if v_thd == 'BỎ QUA': print(bo_qua_note(lev_s))
+            if v_thd == 'BỎ QUA':
+                loud = loudest(*(harmonics(x_, r_)[1] for r_, x_ in (wav(w4a), wav(prod_wav))))
+                print(bo_qua_note(lev_s, loud)); v_thd = 'PASS' if loud else v_thd
             for w_ in S['model'].drive_warn(): print(w_)
             lv_res.append({'level': lev_s, 'null': v_null, 'thd': v_thd})
             if 'SỬA' in (v_null, v_thd):

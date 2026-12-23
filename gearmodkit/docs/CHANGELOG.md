@@ -5,6 +5,7 @@
 ## 0.16.31 (23/12) — việc làm tay ở từng gear đưa vào kit
 - `fit_curve.py` diode, zener, BJT, JFET: ngspice làm mô hình linh kiện, thay bốn bộ giải tự viết. Zener fit thêm `NBV`. Sai lệch lớn nhất so với sự thật (nhiễu 1,5 %, 5 lần): zener 5,1 V 63,8 % → 1,16 %, zener mềm 2,4 V 1720 % → 1,45 %; các loại khác như cũ. Cần cài ngspice.
 - BJT thiếu `VBBE` mà tiếp giáp B-E bị đẩy ngược quá 5 V: WARN nêu tên transistor, số vôn, khóa cần thêm và nguồn số (`dk thd`, `audit-4b`, `dk emit`, `dk partition`, `dk bridge`, `os-pick`). Lúc sinh DSP kit tự thử +6 dBFS, pot như `--set` và pot = 1. `dk emit` thiếu `--vfs-in`: NOTE theo giả định 0 dBFS = +24 dBu.
+- `audit-4b`: hài to và bằng nhau ở hai bên = `THD ... PASS` kèm trị số hài to nhất; trước đây in "mức quá nhỏ để kết luận". Mọi hài dưới ngưỡng nghe: vẫn là chưa kết luận.
 
 ## 0.16.31 (23/12) — BJT đánh thủng ngược B-E (runtime `471d7de0`)
 - Khóa card mới, tùy chọn: `VBBE` (V, mặc định 0 = tắt), `NBBE` (1), `IBBE` (1e-6 A), tên theo VBIC. Dòng base thêm `-IBBE·exp(-(vbe+VBBE)/(NBBE·Vt))`, không thêm ẩn. Không có `VBBE`: header sinh ra và đầu ra giống từng bit bản cũ (TS500, MP573, rude tube; mono, stereo; có và không AVX2).

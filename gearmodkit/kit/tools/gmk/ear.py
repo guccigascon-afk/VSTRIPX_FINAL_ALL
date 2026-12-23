@@ -117,6 +117,11 @@ def harmonics(x, r, n=9):
     return (f0, [20 * math.log10(max(amp[h] / amp[1], 1e-12)) if h in amp else None for h in range(2, n + 1)],
             [ph[h] - h * ph[1] if h in ph else None for h in range(2, n + 1)])
 
+def loudest(ha, hb):
+    """-> (order, A dBc, B dBc) of the harmonic furthest above the ear floor in A or B; None when every one is under it."""
+    c = [(max(x, y) + 60 + 20 * math.log10(h * h / 4), h, x, y) for h, (x, y) in enumerate(zip(ha, hb), 2) if x is not None and y is not None]
+    m = max(c, default=(-1,)); return m[1:] if m[0] >= 0 else None
+
 def spur(x, r, f0, n=9, band=20000.0):
     """0.15.3+/0.16.0: largest non-harmonic component (dBc re the fundamental) = aliasing / folded harmonics / tones. 4-term Blackman-Harris
     (sidelobes < -92 dB); bins within +-6 of DC (< 20 Hz) and of every in-band order h*f0 < fs/2 are masked.
@@ -259,10 +264,10 @@ def cmd_ear(a):
             ub_res = spur_ultrasonic(xb, rb, f0, band=band)
             if ua_res is not None and ub_res is not None:
                 o['rows'].append(f'# diag ultrasonic spur (> {band:g} Hz): {ua_res[0]:7.1f} @{ua_res[1]:.0f} Hz / {ub_res[0]:7.1f} @{ub_res[1]:.0f} Hz dBc')
+            loud = loudest(ha, hb)
             ha = [x for x in ha if x is not None]; hb = [x for x in hb if x is not None]
             ea = sum(10 ** (x / 10) for x in ha[::2]); oa = sum(10 ** (x / 10) for x in ha[1::2])
             eb = sum(10 ** (x / 10) for x in hb[::2]); ob = sum(10 ** (x / 10) for x in hb[1::2])
-            loud = any(max(x, y) > -60 - 20 * math.log10((i + 2) ** 2 / 4) for i, (x, y) in enumerate(zip(ha, hb)))
             if loud and (ea > oa) != (eb > ob): o['rows'].append('Chẵn/lẻ trội đổi chiều  SỬA')
         else:
             from scipy import signal

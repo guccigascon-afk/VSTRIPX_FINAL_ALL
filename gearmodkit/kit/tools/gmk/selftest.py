@@ -1284,6 +1284,7 @@ def selftest_standalone(fast=False):
         ('test_bridge_rates.py', '0.16.15 bridge: constant solve rate/latency over host rates, os-pick window, tube grid-current WARN'),
         ('test_bridge_gate.py', '0.16.14 release gate for dk bridge products: os-pick evidence + audit-4b at >= 2 frequencies'),
         ('test_bjt_be_breakdown.py', 'BJT base-emitter breakdown VBBE/NBBE/IBBE: DC and burst recovery, dk = C++ = ngspice; cards without it unchanged'),
+        ('test_thd_note.py', 'audit-4b THD line: loud equal harmonics = PASS, all under the ear floor = too small to conclude; old evidence text compares equal'),
         ('test_bjt_be_warn.py', 'transistor card without VBBE driven beyond 5 V reverse B-E: WARN in dk thd and dk emit; quiet circuits and cards with VBBE: none'),
         ('test_opamp_recovery.py', 'op-amp pole anti-windup: an overdriven stage recovers from clipping in dk and in the behavioural ngspice deck'),
         ('test_dk_newton_zener.py', 'dk thd: Newton converges on the zener clamp (0 failures, < 10 iterations mean, gain/h3 vs spice thd)'),
