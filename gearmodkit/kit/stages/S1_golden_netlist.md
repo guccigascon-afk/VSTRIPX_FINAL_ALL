@@ -8,7 +8,7 @@
    - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist hay ghi tỉ số tổng (vd 2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau biến áp.
 2. Chạy `python3 -I <kit>/tools/extra/s1_check.py`:
    - `bom-diff <net> <BOM.csv> --board <B> [--allow REF:NET=BOM,..] [--ignore REF,..]`
-   - Đọc ảnh schematic hai lần độc lập (lần hai không nhìn bản một) thành hai file `.net`, so bằng netgen: `netgen-lvs -batch lvs "a.spice top" "b.spice top" setup.tcl out.txt -blackbox`. Phải có `Result: Circuits match uniquely.`; cách đổi `.net` sang SPICE ở `kit/TOOLS.md`.
+   - Đọc ảnh schematic hai lần độc lập thành hai `.net`, so bằng `netgen-lvs` (lệnh ở `kit/TOOLS.md`): phải có `Circuits match uniquely.`
    - `op-compare <net> <tp.tsv> --mode dk --models <lib> --map <map.tsv>`
 3. Triage `## Gap` (AGENTS): `gmk.py ac <net> ... --sens 20%` hoặc `spice thd` + `ear a.csv b.csv`. Dưới Bỏ qua → đóng; UNVERIFIED dưới ngưỡng ghi `D2 <MODEL> UNVERIFIED: dưới ngưỡng (<lệnh>, <số>)`; nghe ra → thang 6 bậc, `fit_curve.py`.
 4. Model nghe ra `* gmk: VERIFIED` chưa có đường cong: `gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P]` (lệch >10% → `fit_curve.py` hoặc `UNVERIFIED`; CSV cần `# src=<id> page=<p> method=table` mới gắn `VERIFIED`, từ đồ thị ghi `method=plot tool=<tên>`, thiếu `tool=` là FAIL, giữ `UNVERIFIED`).
