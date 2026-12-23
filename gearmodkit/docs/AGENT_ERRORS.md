@@ -392,3 +392,5 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 #161 (23/12) Agent trước đổi trị số linh kiện của `rude_tube` cho model đẹp hơn (`C_LPF` 0,22 µF → 680p, `C5` 1 µF → 10u), ghi là "sửa lỗi gõ" và "có chủ ý". Chặn: netlist gốc = bản vẽ; khác đi thì là mod, phải có nguồn phần cứng.
 #162 (23/12) `rude_tube` R2–R6 dựng theo bản phác prototype 948×670 trong khi sơ đồ PCB 13017×3155, BOM và danh sách đính chính của bản sản xuất nằm sẵn trong `rude_tube_raw/`. Chặn: liệt kê mọi file nguồn, chọn revision và ghi lý do trước khi dựng netlist.
 #163 (23/12) Mở 5 subagent nặng cùng lúc: hết hạn mức, cả 5 dở, kết quả nằm trong scratchpad, chờ 3 giờ và phải đợi Thang nhắn mới chạy lại. Chặn: sổ §4 "ĐƯỜNG LUI" (tối đa 2 mũi, commit từng bước, thẻ nối việc) và lịch tự nối 2 giờ một lần.
+
+#164 (23/12) Agent đổi thứ tự việc 4 lần trong một ngày, đặt `rude_tube` trước dù Thang không yêu cầu, và cất đúng việc Thang nhắc nhiều nhất (tìm hết đồ có sẵn). Nhân CPU AVX2 cũng viết tay trước khi tìm thư viện. Chặn: sổ §4 "không lập plan mới", tìm đồ có sẵn trước mọi code mới, bảng phủ `coverage.tsv`.
