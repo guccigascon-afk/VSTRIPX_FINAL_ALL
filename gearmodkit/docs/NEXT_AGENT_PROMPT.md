@@ -25,6 +25,8 @@
 - Trả lời tiếng Việt, ngắn gọn, kết luận trước, không hỏi việc kỹ thuật nhỏ.
 
 ## 4. Việc mở (làm từ trên xuống)
+**Khóa thứ tự (Thang 23/12, "cứ mất thời gian làm việc lung tung"):** chỉ đóng nốt việc đang chạy dở (#1, #2, #6, #7, #17-#18), rồi #30, rồi #8. Không mở việc nào khác trước khi #30 và #8 xong; ý mới chỉ ghi vào bảng.
+
 | # | Việc | Đích | Trạng thái, bước kế |
 |---|---|---|---|
 | 30 | **GIẢM CÂN KIT** (Thang 23/12: nghĩa là bỏ code tự viết, thay bằng tool có sẵn mà agent dùng được từ S0 đến S5; KHÔNG phải nén zip). Mỗi hành động ở mỗi bước: tool nào, lệnh nào, xóa được file nào | Đ1 | Subagent đang rà + chạy thử. Kế: duyệt `plan.md`, viết lại 6 file `kit/stages/`, xóa code theo từng PR, mỗi lần xóa phải chứng minh tool thay cho kết quả bằng hoặc tốt hơn |
