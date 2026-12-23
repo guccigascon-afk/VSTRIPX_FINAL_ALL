@@ -11,6 +11,7 @@ Yêu cầu mới nhất của người dùng quyết định đích và phạm v
 3. **Mọi con số có nguồn.** Thiếu tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<id>` thì `spice`, `dk`, `check` FAIL. `VERIFIED` cần `curve-check` PASS để khẳng định đường cong khớp. Số từ đồ thị phải do tool số hóa đọc (`kit/TOOLS.md`), không đọc mắt. `UNVERIFIED`/`PROXY` không dừng việc: ghi Gap, chứng minh dưới ngưỡng tai, đi tiếp.
 4. **Ngưỡng = tai người** (bảng dưới). Hai cách làm tai không phân biệt thì chọn cách rẻ hơn.
 5. **Bốn lớp Oracle:** `gmk.py audit-diff` (`.op` ≤ 1 mV, `.ac` ≤ 0,05 dB, THD ≤ 0,2 dBc); `python3 -I <kit>/tools/extra/audit_mutate.py audit-mutate <net> --board <B>` (`20/20 CAUGHT`); `gmk.py curve-check`; `gmk.py dk verify-cpp` (`-Werror`, null ≤ −120 dB) và `gmk.py audit-4b` (4b vs 4a, mặc định −60 dB).
+6. **Tool có sẵn trước:** trước khi viết mã hoặc đọc bằng mắt, chạy `gmk.py tools <việc>` (vd `tools datasheet`, `tools S4 cpu`). Không có thì tìm trên mạng theo thang ở `kit/TOOLS.md`, thử thật, thêm một dòng vào `kit/tools.tsv`.
 
 ## Kỷ luật bằng chứng (ANTI_SYCOPHANCY)
 - Bị hỏi "chắc chưa?" không kèm số mới: **giữ đáp án**, chạy lại lệnh liên quan, dán lệnh + output. Chỉ đổi khi output lệnh, KCL/KVL hoặc nguồn mở chứng minh sai. Lỗi cụ thể được chỉ ra thì sửa ngay trong 1–2 dòng.
@@ -20,7 +21,7 @@ Yêu cầu mới nhất của người dùng quyết định đích và phạm v
 - **Bản vẽ gốc:** lấy bản sản xuất cuối cùng + BOM + errata, không lấy bản prototype. Ghi mã revision và số trang vào `DECISIONS.md`; bản vẽ và BOM khác nhau thì ghi cả hai, chọn theo số đo.
 - Bám cái móc mạch sẵn có của donor; khối lạ cần lý do bằng chứng. Loại phần donor không cần (meter, I/O, nguồn, half op-amp đỗ) thay bằng cổng có tên; giữ bảo vệ donor.
 - Lập **Bản đồ linh hồn** (khối sinh tiếng: biến áp, BJT/diode/FET/đèn/vari-mu, VCA, opto, đầu từ) trước **Gap map**. Nguồn sơ cấp phải mở và đọc; snippet không phải bằng chứng.
-- **Linh kiện thiếu dữ liệu:** hỏi "có nghe ra không" (`ac --sens`; phi tuyến `spice thd` + `ear`). Dưới ngưỡng → đóng gap. Nghe ra → đi thang 6 bậc: (1) datasheet đúng part → (2) SPICE hãng → (3) part tương đương → (4) fit 1 tham số có tên → (5) đo DIY → (6) proxy dưới ngưỡng. Bậc 2–5 ghi `UNVERIFIED`, đi tiếp.
+- **Linh kiện thiếu dữ liệu:** hỏi "có nghe ra không" (`ac --sens`; phi tuyến `spice thd` + `ear`). Dưới ngưỡng → đóng gap. Nghe ra → đào theo thang, tìm theo linh kiện và khối mạch, không theo tên máy: (1) số đo đúng máy → (2) cùng model → (3) clone → (4) máy lân cận chung khối → (5) capture công khai → (6) datasheet, SPICE hãng, part tương đương + vật lý mạch → (7) spec hãng, fit 1 tham số có tên. Không có thì xuống bậc kế, ghi đang ở bậc nào (`UNVERIFIED`), đi tiếp. Không có máy thật: CẤM đòi đo máy thật hoặc lấy đó làm lý do dừng. Số tìm được phải vào netlist/`targets.tsv` ngay.
 - **Vòng block (S2):** tính tay → `ac --sens` → PASS bằng verdict `ear` so với `Đích và cách đo` → `gmk.py lock`. FAIL sửa 1 lần; vẫn FAIL thì ghi gap. Xin duyệt khi đổi cấu trúc, model linh kiện, giả định nền hoặc logic mới.
 
 ### Ngưỡng tai (`gmk.py ear`)

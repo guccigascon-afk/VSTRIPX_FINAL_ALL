@@ -26,6 +26,8 @@
                                      --abs-gain: B/A gain is part of the verdict (same stimulus, same units: 4b vs 4a).
                                      --no-fr: no FR rows (sine stimulus: B/A at harmonic bins is not a response).
                                      Polarity is reported, never removed.
+  gmk.py tools [word ... | S0..S5 | USE|OPTION|UNTRIED|NO]
+                                     ready-made tools for a job (kit/tools.tsv), best first: run it before writing code or reading by eye.
   gmk.py highway fetch|status        once per machine, needs a network: the pinned google/highway headers of the stereo tube kernel (tube gears run
                                      4-6x lighter). Without them the kit works offline on the scalar solver, same solution.
   gmk.py spice deck|op|thd|ac <net> [--set ..] [--models lib] [--map sync_map.tsv] [--load A,B=24k] [--in A,B] [--out C,D]
@@ -61,7 +63,7 @@ sys.path.insert(0, HERE)                      # -I không tự thêm thư mục 
 from gmk.core import EXIT_TOOL_ERROR, EXTRA, REMOVED, set_cli_timeout
 from gmk.ac import cmd_ac
 from gmk.highway import cmd_highway
-from gmk.admin import cmd_doctor, cmd_dsp_stamp, cmd_version
+from gmk.admin import cmd_doctor, cmd_dsp_stamp, cmd_tools, cmd_version
 from gmk.anchor import cmd_anchor
 from gmk.ospick import cmd_os_pick
 from gmk.audit import cmd_audit_4b, cmd_audit_diff, cmd_curve_check
@@ -101,7 +103,7 @@ if __name__ == '__main__':
             sys.exit(EXIT_TOOL_ERROR)
         set_cli_timeout(argv[ti + 1])
         del argv[ti:ti + 2]
-    cmds = {'highway': cmd_highway, 'freeze': cmd_freeze, 'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'os-pick': cmd_os_pick, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'manifest': cmd_manifest, 'version': cmd_version, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'selftest': cmd_selftest}
+    cmds = {'highway': cmd_highway, 'freeze': cmd_freeze, 'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'os-pick': cmd_os_pick, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'manifest': cmd_manifest, 'version': cmd_version, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'tools': cmd_tools, 'selftest': cmd_selftest}
     if argv and (argv[0] in ('--help', '-h') or (argv[0] in cmds and (len(argv) > 1 and argv[1] in ('--help', '-h') or argv[0] != 'dk' and ('--help' in argv or '-h' in argv)))):
         print(help_text(argv[0], cmds), end=''); sys.exit(0)             # help: usage on stdout, rc 0, the command is NOT run (doctor, selftest)
     if argv and argv[0] in REMOVED:

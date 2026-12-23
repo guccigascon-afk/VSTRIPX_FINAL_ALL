@@ -727,7 +727,7 @@ def selftest_v131():
     bad_paths = sorted({m for t_ in txt.values() for m in re.findall(r'<kit>/([\w./-]+)', t_) if not os.path.exists(os.path.join(KIT, m))})
     ok('v0.13.1 every <kit>/<path> in AGENTS/stages/skills exists', not bad_paths, str(bad_paths))
     known = {'check', 'lock', 'ac', 'ear', 'spice', 'freeze', 'dk', 'sources', 'bom-diff', 'op-compare', 'init', 'stage', 'study', 'anchor',
-             'audit-4b', 'audit-diff', 'os-pick', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp', 'highway'}
+             'audit-4b', 'audit-diff', 'os-pick', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp', 'highway', 'tools'}
     bad_cmds = sorted({m for t_ in txt.values() for m in re.findall(r'gmk\.py ([a-z][a-z0-9-]+)', t_) if m not in known})
     ok('v0.13.1 every `gmk.py <cmd>` in docs is a real subcommand', not bad_cmds, str(bad_cmds))
     ag = txt[docs[0]]
@@ -1266,6 +1266,8 @@ def selftest_standalone(fast=False):
         ('test_sources_ledger.py', 'sources ledger (G1/C6): capture-time body_sha chained in fetch_ledger.tsv; forged body+header+row sha -> audit FAIL'),
         ('test_f1_friction.py', 'F1 staff friction: ac/spice ac end in `=>`, stage next fills IN/OUT from evidence, os-pick progress on stderr, doctor explains its counts'),
         ('test_sources_fetch.py', 'sources fetch/attach: kit captures the page, quote must be in it, 403 chain, BLOCKED never concludes, audit refuses WebFetch/manual rows'),
+        ('test_tools_lookup.py', 'gmk.py tools: catalogue kit/tools.tsv complete, no duplicates, lookup by word/stage/state, rule line in AGENTS and stages'),
+        ('test_sources_browser.py', 'sources fetch: JavaScript page read by the optional Playwright step; none without Playwright, on 403, bot check or robots disallow'),
         ('test_reg_adj.py', 'REG_ADJ: dk op / ngspice / gmk ac agree with the hand-calculated current sink'),
         ('test_zener_knee.py', 'spice deck: zener knee <= 0 split, spice thd runs and agrees with dk'),
         ('test_audit_indeterminate.py', 'audit-diff: open-loop balanced op-amp output = INDETERMINATE, closed loop / unbalanced stay FAIL'),
