@@ -3,6 +3,7 @@ import fnmatch, hashlib, math, os, re, shutil, subprocess, sys, tempfile
 from gmk.core import (
     json_schema_v1, usage_exit, KIT, VERSION, rel_or_abs, setpos, sha,
 )
+from gmk import highway
 import audit_netlist
 
 from gmk.dk.common import _config_cpp_literal, grid_bias_warn
@@ -544,7 +545,7 @@ def dk_partition(net, opt):
                 bak = os.path.join(bak_dir, 'gmk_dk_runtime.h.bak-' + sha(rt_dst))
                 shutil.copy(rt_dst, bak)
                 print(f'WARN: {rt_dst} differed from kit template; backed up to {bak}')
-            shutil.copy(rt_src, outdir)
+            shutil.copy(rt_src, outdir); highway.place(outdir, dev_mask)
             print(f'{ns_}_dk.h (partitioned @ {cut_label}): {len(names)} configs -> {outdir}')
     finally:
         shutil.rmtree(td, ignore_errors=True)

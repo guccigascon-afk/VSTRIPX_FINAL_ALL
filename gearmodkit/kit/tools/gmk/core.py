@@ -397,7 +397,7 @@ def rel_or_abs(path, start):
     except ValueError: return os.path.abspath(path)
 
 
-def build_cpp(src, out, include=(), warn=False, opt='-O2'):
+def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
     """0.16.18: compile one C++17 file with the compiler this computer has. Linux/macOS: g++, then clang++. Windows: Visual Studio first (found without a
     Developer prompt, same code as dsp/tools/compiler.py), then clang++/g++. -> (rc or None when no compiler, log, label)."""
     cc, env = shutil.which('g++') or shutil.which('clang++'), None
@@ -411,10 +411,10 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2'):
     if not cc: return None, 'no C++ compiler (Windows: Visual Studio with the C++ workload; Linux: g++)', '-'
     if os.path.splitext(os.path.basename(cc))[0].lower() == 'cl':
         fl = ['/nologo', '/O2', '/std:c++17', '/EHsc', '/utf-8', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS'] + (['/W3', '/WX'] if warn else [])
-        cmd = [cc, *fl, *['/I' + str(p) for p in include], src, '/Fo:' + out + '.obj', '/Fe:' + out]
+        cmd = [cc, *fl, *['/D' + x for x in defs], *['/I' + str(p) for p in include], src, '/Fo:' + out + '.obj', '/Fe:' + out]
     else:
         fl = ['-std=c++17', opt] + (['-Wall', '-Wextra', '-Werror'] if warn else [])
-        cmd = [cc, *fl, *[f'-I{p}' for p in include], src, '-o', out]
+        cmd = [cc, *fl, *['-D' + x for x in defs], *[f'-I{p}' for p in include], src, '-o', out]
     r = run_cmd(cmd, default_timeout=180.0, **({'env': env} if env else {}))
     return r.returncode, (r.stdout or '') + (r.stderr or ''), f'{os.path.basename(cc)} {" ".join(fl)}'
 

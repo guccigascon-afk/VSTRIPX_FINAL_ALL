@@ -31,6 +31,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ngspice g++
           python3 -m pip install --upgrade pip numpy scipy
+      - name: Fetch the pinned Highway headers (tube kernel)
+        run: python3 -I gearmodkit/kit/tools/gmk.py highway fetch
       - name: Check runtime bundle & kit MANIFEST (with vendored copies)
         run: |
           python3 -I gearmodkit/kit/tools/bundle_runtime.py --check
@@ -91,6 +93,12 @@ jobs:
         run: |
           curl -fSL "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip" -o "${RUNNER_TEMP}/pv.zip"
           python -m zipfile -e "${RUNNER_TEMP}/pv.zip" "${RUNNER_TEMP}/pv"
+      - name: Tube kernel with MSVC (Highway headers, /W3 /WX)
+        shell: pwsh
+        run: |
+          python gearmodkit/kit/tools/gmk.py highway fetch
+          if ($LASTEXITCODE) { exit 1 }
+          python gearmodkit/kit/tests/test_rt_mode_converges.py
       # No MSVC environment is loaded here on purpose: staff run these commands in a plain PowerShell window.
       - name: Make a plugin project from a netlist
         shell: pwsh

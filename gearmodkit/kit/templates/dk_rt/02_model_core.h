@@ -439,6 +439,8 @@ public:
         return 0.0;
     }
 
+    long tubeKernelIters() const noexcept { long n = tkp.iters; for (const auto& st : subStages) n += st.tubeKernelIters(); return n; }      // 0 = the kernel never ran (CPU, circuit, no Highway headers)
+
     // Both channels of a two-tube stage in one Newton (01b_tubes.h). R = *this: mono, the channel twice. False: this pair, input or CPU is not for the kernel, or
     // 24 iterations were not enough; nothing is written then and the scalar solver takes the sample from the same last solution.
     bool tubeStep(Model& R, double uL, double uR, double& yL, double& yR) noexcept {
