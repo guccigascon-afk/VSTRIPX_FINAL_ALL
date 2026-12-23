@@ -5,8 +5,9 @@ static_assert(std::atomic<float>::is_always_lock_free,"Lock-free parameters requ
 class CompProcessor final:public juce::AudioProcessor {
 public:
  CompProcessor();
- void prepareToPlay(double sr,int) override {if(std::abs(sr-lastSr_)>1e-6){lastSr_=sr;engine.prepare(sr);}setLatencySamples(engine.latencySamples());}
+ void prepareToPlay(double sr,int) override {if(std::abs(sr-lastSr_)>1e-6){lastSr_=sr;engine.prepare(sr);}else engine.reset();setLatencySamples(engine.latencySamples());}
  void releaseResources() override {}
+ void reset() override {engine.reset();}                                       // the VST3 wrapper calls it when the host stops processing
  void processBlock(juce::AudioBuffer<float>&,juce::MidiBuffer&) override;
  bool isBusesLayoutSupported(const BusesLayout&) const override;
  const juce::String getName() const override{return JucePlugin_Name;}
