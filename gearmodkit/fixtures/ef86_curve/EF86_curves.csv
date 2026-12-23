@@ -1,6 +1,7 @@
 # EF86 characteristic curves digitized from Philips/Valvo datasheet (11.11.1966)
 # Source PDF: http://www.roehren-museum.de/Tube_CD/pdf/EF86.pdf (pages 6 and 7, 300 dpi)
 # Origin: datasheet plot digitization (deskewed & calibrated to outer black gridlines, visually verified). No Vg1>0 grid current data present.
+# Removed 2026-12-23: the only six rows of the Vg1=-3.5 V curve at Vg2=140 V (Va=15..65 V, 1.0917..1.4008 mA). They were a copy of the Vg1=-3.0 V curve, not a reading of the -3.5 V one.
 quantity,vg2_v,vg1_v,vg3_v,va_v,current_ma,source_curve
 Ia,100.0,-3.0,0.0,15.0,0.1607,Philips/Valvo EF86 7Z04643-5.6.hf (11.11.1966) p.7 top
 Ia,100.0,-3.0,0.0,25.0,0.1723,Philips/Valvo EF86 7Z04643-5.6.hf (11.11.1966) p.7 top
@@ -122,12 +123,6 @@ Ia,140.0,-4.0,0.0,95.0,0.3551,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7
 Ia,140.0,-4.0,0.0,125.0,0.3551,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
 Ia,140.0,-4.0,0.0,455.0,0.5722,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
 Ia,140.0,-4.0,0.0,485.0,0.5722,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
-Ia,140.0,-3.5,0.0,15.0,1.0917,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
-Ia,140.0,-3.5,0.0,25.0,1.1719,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
-Ia,140.0,-3.5,0.0,35.0,1.2708,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
-Ia,140.0,-3.5,0.0,45.0,1.3317,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
-Ia,140.0,-3.5,0.0,55.0,1.3909,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
-Ia,140.0,-3.5,0.0,65.0,1.4008,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
 Ia,140.0,-3.0,0.0,15.0,1.0917,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
 Ia,140.0,-3.0,0.0,25.0,1.1719,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot
 Ia,140.0,-3.0,0.0,35.0,1.2708,Philips/Valvo EF86 7Z04642-5.6.hf (11.11.1966) p.7 bot

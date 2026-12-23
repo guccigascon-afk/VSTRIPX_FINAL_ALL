@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""M2 (0.16.31): P1 PENTODE under the VERIFIED<=>curve-check rule; P2 curve-check default threshold.
+"""M2 (0.16.31): P1 PENTODE under the VERIFIED<=>curve-check rule; P2 curve-check default threshold;
+P3 the library EF86 against the datasheet: its curves (curve-check) and the gain of its 12 RC-coupled stages (spice ac).
+   The card was fitted to this gain table and to these curves plus six rows since removed (audio_std.lib names the script, which is in another repo):
+   P3 guards the card against a change, it does not validate it.
 Usage: python3 -I kit/tests/test_m2_curve_pentode.py <path/to/gmk.py>"""
-import os, re, shutil, subprocess, sys, tempfile
+import math, os, re, shutil, subprocess, sys, tempfile
 
 GMK = os.path.abspath(sys.argv[1]); KIT = os.path.dirname(os.path.dirname(GMK))
 td = tempfile.mkdtemp(prefix="gmk_m2_"); fails = []
@@ -12,6 +15,21 @@ def run(cwd, *a):
 def need(name, cond, out=""):
     print(f"m2 {name}: {'PASS' if cond else 'FAIL'}")
     if not cond: fails.append(f"{name}\n{str(out)[-500:]}")
+
+# Philips EF86, January 1970, p.2 and p.3, pentode A.F. amplifier: Ra, Rg2, Rk, Rg1 of the next stage, {Vb: gain in V/V}
+STAGES = [("100k", "390k", "1k", "330k", {400: 140, 350: 134, 300: 129, 250: 123, 200: 117, 150: 110}), ("220k", "1M", "2k2", "680k", {400: 210, 350: 205, 300: 194, 250: 185, 200: 173, 150: 147})]
+
+def stage_errors(lib):
+    """-> gain error (dB) of every datasheet stage in ngspice at 1 kHz; nan = no result"""
+    out = []; net, mp = os.path.join(td, "st.net"), os.path.join(td, "st.tsv")
+    for ra, rg2, rk, rl, t in STAGES:
+        open(net, "w").write(f".section MAIN 1\nC1 C 10n 1=IN 2=G\nRG R 1M 1=G 2=0V\nV1 PENTODE EF86 P=P G2=S G=G K=K\nRA R {ra} 1=VCC 2=P\nRS R {rg2} 1=VCC 2=S\nCS C 500n 1=S 2=0V\n"
+                             f"RK R {rk} 1=K 2=0V\nCK C 50u 1=K 2=0V\nC2 C 10n 1=P 2=OUT\nRL R {rl} 1=OUT 2=0V\n")
+        for vb, gain in t.items():
+            open(mp, "w").write(f"VCC\t-\tdatasheet\tt\t{vb}\n")
+            m = re.search(r"^1000,([-+.\d]+),", run(td, "spice", "ac", net, "--models", lib, "--map", mp, "--in", "IN", "--out", "OUT", "--f", "1000:10000:1").stdout, re.M)
+            out.append(float(m.group(1)) - 20 * math.log10(gain) if m else math.nan)
+    return out
 
 def project(tag, n=[0]):
     n[0] += 1; P = os.path.join(td, f"P{n[0]}_{tag}"); os.makedirs(P)
@@ -52,18 +70,29 @@ try:
         r, v = verified_line(P)
         need("P1 control: VERIFIED PENTODE + valid evidence -> verified PASS", v and "FAIL" not in v[0] and "1 model" in v[0], r.stdout)
 
-    # P2: default threshold; EF86 52% max must FAIL by default and PASS with --max-err 60
+    # P2: default threshold; the EF86 card is 25.99 % off at worst: FAIL by default, PASS with --max-err 60
     FX = os.path.join(os.path.dirname(KIT), "fixtures", "ef86_curve")
     lib, csvp = os.path.join(FX, "models.lib"), os.path.join(FX, "EF86_curves.csv")
     need("P2 fixture present (no silent skip)", os.path.isfile(lib) and os.path.isfile(csvp) and bool(shutil.which("ngspice")), f"{lib} {csvp} ngspice={shutil.which('ngspice')}")
     if os.path.isfile(lib) and os.path.isfile(csvp) and shutil.which("ngspice"):
         r = run(td, "curve-check", lib, "EF86", csvp, "--kind", "pentode", "--out", "-")
-        need("P2 EF86 max 52% default -> FAIL", r.returncode != 0 and "FAIL" in r.stdout and "=> PASS" not in r.stdout, r.stdout[-300:])
+        need("P2 EF86 max 26% default -> FAIL", r.returncode != 0 and "FAIL" in r.stdout and "=> PASS" not in r.stdout, r.stdout[-300:])
+        need("P2 EF86 curve data: max 25.99 %, median 2.48 % on 210 points", "max_rel_err = 25.99% | median_rel_err = 2.48%" in r.stdout and ", 210 points)" in r.stdout, r.stdout[-300:])
+        cur = {}
+        for l in open(csvp, encoding="utf-8"):
+            c = l.split(",")
+            if c[0] == "Ia": cur.setdefault((c[1], c[2]), {})[c[4]] = c[5]
+        twin = [(a, b) for a in cur for b in cur if a < b and a[0] == b[0] and sum(cur[a][v] == cur[b][v] for v in set(cur[a]) & set(cur[b])) >= 4]
+        need("P2 no Vg1 curve of the EF86 data is a copy of another", len(cur) > 5 and not twin, twin)
         r = run(td, "curve-check", lib, "EF86", csvp, "--kind", "pentode", "--out", "-", "--max-err", "60")
         need("P2 EF86 --max-err 60 -> PASS", r.returncode == 0, r.stdout[-300:] + r.stderr)
         r = run(td, "curve-check", lib, "EF86", csvp, "--kind", "pentode", "--out", os.path.join(td, "ev_none.txt"), "--max-err", "none")
         body = open(os.path.join(td, "ev_none.txt")).read() if os.path.isfile(os.path.join(td, "ev_none.txt")) else ""
         need("P2 --max-err none never writes `=> PASS`", not re.search(r"^=> PASS", body, re.M), body)
+        std = os.path.join(KIT, "models", "audio_std.lib")
+        r = run(td, "curve-check", std, "EF86", csvp, "--kind", "pentode", "--out", "-", "--max-err", "10")
+        need("P3 library EF86 on the datasheet curves: median <= 10 %", r.returncode == 0 and ", 210 points)" in r.stdout, r.stdout[-300:])
+        e = stage_errors(std); need(f"P3 library EF86 in the 12 datasheet stages it was fitted to: gain {min(e):+.2f}..{max(e):+.2f} dB, limit 1 dB", len(e) == 12 and all(abs(x) < 1 for x in e), e)
     good = os.path.join(KIT, "models", "curves", "BC547B_vbe_hfe.csv")
     r = run(td, "curve-check", os.path.join(KIT, "models", "audio_std.lib"), "BC547B", good, "--kind", "bjt", "--out", os.path.join(td, "ev_good.txt"))
     body = open(os.path.join(td, "ev_good.txt")).read() if os.path.isfile(os.path.join(td, "ev_good.txt")) else ""

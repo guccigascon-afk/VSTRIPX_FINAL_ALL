@@ -751,6 +751,9 @@ class NLModel:
         """-> [(device, x with its reverse grid current, x without it)] at the operating point, one per tube whose grid is an ISG junction at Vgk < 0.
         That junction then sources up to ISG out of the grid (a real grid does not), which biases the grid leak. x is the full solution vector; the
         second one is None when that solve fails. Grids that hang on the same leak are switched off together: the bias is the sum of their currents.
+        Known limit: "the same leak" = grid b has more than half of the leak of a in common with it; a smaller share is left out. Four grids with 1M each into
+        a common 900k at ISG=1e-6 are reported +1.900 V, the true shift is +4.600 V; at 5e-9 the true +23 mV gives no WARN. A 1 nA tube that a 1 uA
+        neighbour moves 41 mV through a common 40k (1M each) is not named; the neighbour is.
         Works on a copy, so the model keeps its state; None = no operating point to judge."""
         gp = {dv['k']: dv['k'] + (1 if dv['kind'] == 'V' else 2) for dv in self.dev.d
               if dv['kind'] in ('V', 'PENTODE') and dv['p'].get('ISG', 0.0) > 0.0 and not dv['p'].get('GG', 0.0) > 0.0}

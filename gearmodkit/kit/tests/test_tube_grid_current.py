@@ -47,6 +47,12 @@ LEAK_T = ('.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nV1 TRIODE {} P
 # two grids on one leak (a stopper each) and a follower wired straight to their plate
 SHARED = ('.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nRA R 1k 1=G 2=GA\nRB R 1k 1=G 2=GB\nV1 TRIODE T P=P G=GA K=K\nV2 TRIODE T P=P G=GB K=K\nRP R 1k 1=VCC 2=P\n'
           'RK R 10k 1=K 2=0V\nV3 TRIODE T P=VCC G=P K=OUT\nRL R 100k 1=OUT 2=0V\n')
+# DC feedback from the plate to the grid, and a follower on that plate: V1 moves the plate, the follower's own grid current hardly does
+FEEDBACK = ('.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nRF R 1M 1=P 2=G\nV1 TRIODE T P=P G=G K=K\nRK R 100k 1=K 2=0V\nRP R 100k 1=VCC 2=P\n'
+            'V3 TRIODE T P=VCC G=P K=OUT\nRL R 100k 1=OUT 2=0V\n')
+# two grids that share only the bottom resistor of very different leaks
+UNEQUAL = ('.section MAIN 1\nC1 C 100n 1=IN 2=X\nRX R 20k 1=X 2=0V\nR1 R 1k 1=X 2=G1\nR2 R 10M 1=X 2=G2\nV1 TRIODE T P=P1 G=G1 K=K1\nRP1 R 100k 1=VCC 2=P1\nRK1 R 10k 1=K1 2=0V\n'
+           'V2 TRIODE T P=P2 G=G2 K=K2\nRP2 R 100k 1=VCC 2=P2\nRK2 R 10k 1=K2 2=0V\nC3 C 100n 1=P1 2=OUT\nRL R 1M 1=OUT 2=0V\n')
 MAP = 'VCC\t-\tfixture rail\thãng\t250\n'
 
 # argv[1]: st = processStereo of the GG stage, else = one mono render of that header
@@ -176,6 +182,58 @@ def cpp_tests(td):
 
 REF = [173.90308901280648, -43.501315591457086, 141.97558931855826, 116.83464257392421]
 
+# Devices.eval (i, then the Jacobian row by row) of the engine before GG existed (c4ccaea), cards CORE and TCORE: (kind, ISG=2e-9 NG=1.8 on the card, v, i, J)
+EVAL_REF = [
+    ('PENTODE', False, (120.0, 90.0, -1.3),
+     [0.0021205895347556772, 0.00035836430931873367, -1.3000000000000001e-12],
+     [1.2049147171891857e-06, 5.6484812973462004e-05, 0.002165078841402311, 0.0, 1.0470475432610044e-05, 0.0004299176802029684, 0.0, 0.0, 1e-12]),
+    ('PENTODE', False, (250.0, 140.0, 0.4),
+     [0.009843313656922342, 0.0016944365042906322, 4e-13],
+     [1.2540988578613876e-06, 6.73576259743366e-05, 0.0027556942724994583, 0.0, 1.1590593938366087e-05, 0.0004759097460493116, 0.0, 0.0, 1e-12]),
+    ('PENTODE', False, (-3.0, 60.0, -0.02),
+     [-3e-12, 0.0005988781493254397, -2e-14],
+     [1e-12, 0.0, 0.0, 0.0, 1.0828195481439645e-05, 0.00044460566540791187, 0.0, 0.0, 1e-12]),
+    ('PENTODE', True, (120.0, 90.0, -1.3),
+     [0.0021205895347556772, 0.00035836430931873367, -2.0012999999985062e-09],
+     [1.2049147171891857e-06, 5.6484812973462004e-05, 0.002165078841402311, 0.0, 1.0470475432610044e-05, 0.0004299176802029684, 0.0, 0.0, 1.0000000320853157e-12]),
+    ('PENTODE', True, (250.0, 140.0, 0.4),
+     [0.009843313656922342, 0.0016944365042906322, 1.0770950213100885e-05],
+     [1.2540988578613876e-06, 6.73576259743366e-05, 0.0027556942724994583, 0.0, 1.1590593938366087e-05, 0.0004759097460493116, 0.0, 0.0, 0.0002313934408758438]),
+    ('PENTODE', True, (-3.0, 60.0, -0.02),
+     [-3e-12, 0.0005988781493254397, -6.984582906212385e-10],
+     [1e-12, 0.0, 0.0, 0.0, 1.0828195481439645e-05, 0.00044460566540791187, 0.0, 0.0, 2.7957395079236462e-08]),
+    ('V', False, (150.0, -1.3),
+     [0.0007511397498855992, -1.3000000000000001e-12],
+     [1.2201740676356296e-05, 0.0011591354568906754, 0.0, 1e-12]),
+    ('V', False, (90.0, 0.4),
+     [0.0017435742495767674, 4e-13],
+     [2.7815033578623965e-05, 0.0011681636759077016, 0.0, 1e-12]),
+    ('V', False, (-3.0, -0.02),
+     [-3e-12, -2e-14],
+     [1e-12, 0.0, 0.0, 1e-12]),
+    ('V', True, (150.0, -1.3),
+     [0.0007511397498855992, -2.0012999999985062e-09],
+     [1.2201740676356296e-05, 0.0011591354568906754, 0.0, 1.0000000320853157e-12]),
+    ('V', True, (90.0, 0.4),
+     [0.0017435742495767674, 1.0770950213100885e-05],
+     [2.7815033578623965e-05, 0.0011681636759077016, 0.0, 0.0002313934408758438]),
+    ('V', True, (-3.0, -0.02),
+     [-3e-12, -6.984582906212385e-10],
+     [1e-12, 0.0, 0.0, 2.7957395079236462e-08]),
+]
+
+
+def exact_test(td):
+    """bit-identical on Linux (CI and the machine that wrote the table); another math library may round exp/log/pow differently in the last place"""
+    import numpy as np, dk_engine as dk
+    tol = 0.0 if sys.platform.startswith('linux') else 1e-13; off = []
+    for kind, isg, v, i, J in EVAL_REF:
+        base, core = (dk.PENTODE_DEF, CORE) if kind == 'PENTODE' else (dk.TRIODE_DEF, TCORE)
+        p = {**base, **{k: float(x) for k, x in (q.split('=') for q in core.split())}, **(dict(ISG=2e-9, NG=1.8) if isg else {})}
+        a, b = dk.Devices([dict(kind=kind, k=0, p=p)]).eval(np.array(v))
+        off += [(kind, isg, v, float(x), y) for x, y in zip([*a, *b.ravel()], i + J, strict=True) if abs(x - y) > tol * abs(y)]
+    say(not off, f'(e) Devices.eval of bare and ISG cards, pentode and triode, {len(EVAL_REF)} points: every current and derivative ' + ('bit for bit' if tol == 0.0 else f'within {tol:g}') + ' as before GG', off[:3])
+
 
 def deck_test(td):
     open(os.path.join(td, 'e.net'), 'w').write(stage('PENI'))
@@ -205,6 +263,13 @@ def warn_tests(td):
     w = warns(gmk('dk', 'op', 'sh.net', *c, cwd=td)); m = re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0]) if w else []
     say(len(w) == 1 and [x[0] for x in m] == ['V1', 'V2'] and all(1.8 < float(x[1]) < 2.05 for x in m),
         '(d) two grids on one 1M leak: each named with the 2 V they make together; the tube wired to their plate is not blamed', w)
+    # card T here has a lower KP than TCORE, so the feedback stage idles in its linear range
+    open(os.path.join(td, 'x.lib'), 'w').write(lib(T='TRIODE MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 ISG=1e-6 NG=1.5'))
+    for t, net, want in (('plate-to-grid feedback: V1 is named, the follower that only hangs on its plate is not', FEEDBACK, {'V1': 0.329}),
+                         ('leaks of 21k and 10M with 20k in common: the small one is named with the shift of both currents', UNEQUAL, {'V1': 0.041, 'V2': 10.020})):
+        open(os.path.join(td, 'x.net'), 'w').write(net); w = warns(gmk('dk', 'op', 'x.net', '--map', 'map.tsv', '--models', 'x.lib', cwd=td))
+        m = {k: float(x) for k, x in re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0])} if w else {}
+        say(m.keys() == want.keys() and all(abs(m[k] - want[k]) < 0.0015 for k in want), f'(d) {t}: {want}', m)
     io = ('--in', 'IN', '--out', 'OUT')
     r = gmk('dk', 'thd', 'P_U1.net', *c, *io, '--per', '20', '--ppc', '64', cwd=td); g = gmk('dk', 'thd', 'P_GG.net', *c, *io, '--per', '20', '--ppc', '64', cwd=td)
     say(len(warns(r)) == 1 and warns(r)[0].startswith('# ') and r.returncode == g.returncode == 0 and not warns(g), '(d) dk thd: one WARN comment line, rc 0; none with GG', r.stdout + r.stderr)
@@ -213,6 +278,11 @@ def warn_tests(td):
     if shutil.which('g++'):
         r = gmk('dk', 'verify-cpp', 'P_U1.net', *c, *io, '--dur', '0.005', '--bench-sec', '0.02', '--null-freqs', '5000', '--config', 'A=;B=', cwd=td)
         say(len(warns(r)) == 1 and r.returncode == 0, '(d) dk verify-cpp, two configs: one WARN line, rc 0', r.stdout + r.stderr)
+        hdr = os.path.join(td, 'again', 'again_dk.h'); two = []
+        for _ in (1, 2):
+            r = gmk('dk', 'verify-cpp', 'P_U1.net', *c, *io, '--dur', '0.005', '--bench-sec', '0.02', '--null-freqs', '5000', '--name', 'again', '--outdir', 'again', cwd=td)
+            two.append((len(warns(r)), r.returncode, os.stat(hdr).st_mtime_ns if os.path.isfile(hdr) else None))
+        say(two[0][2] is not None and two[0] == two[1] and two[1][:2] == (1, 0), '(d) dk verify-cpp run again on the header it left in --outdir (not emitted a second time): still one WARN line, rc 0', f'{two}\n{r.stdout + r.stderr}')
     two = LEAK_P.format('PU1').replace('RL R 1M', 'RL R 100k') + 'RC1 R 10k 1=OUT 2=X\nRX R 100k 1=X 2=0V\nCX C 1n 1=X 2=0V\n'
     open(os.path.join(td, 'part.net'), 'w').write(two)
     r = gmk('dk', 'partition', 'part.net', *c, '--in', 'IN', '--out', 'X', '--cut', 'OUT', '--config', 'A=;B=', '--cut-check', 'warn', '--outdir', 'part', cwd=td)
@@ -232,7 +302,7 @@ def main():
                  'w.lib': lib(T=f'TRIODE {TCORE} ISG=1e-6 NG=1.5', **{f'{k}{n}': f'{t} {c}{x}' for k, t, c in (('P', 'PENTODE', CORE), ('T', 'TRIODE', TCORE))
                               for n, x in (('U1', ' ISG=1e-6 NG=1.5'), ('N100', ' ISG=1e-7 NG=1.5'), ('N5', ' ISG=5e-9 NG=1.5'), ('GG', ' ' + GRID), ('BOTH', ' ISG=1e-6 NG=1.5 ' + GRID), ('NONE', ''))})}
         for f, t in files.items(): open(os.path.join(td, f), 'w', encoding='utf-8').write(t)
-        for fn in (engine_tests, deck_test, spice_tests, cpp_tests, warn_tests):
+        for fn in (engine_tests, exact_test, deck_test, spice_tests, cpp_tests, warn_tests):
             try: fn(td)
             except Exception as e: say(False, f'{fn.__name__} stopped: {type(e).__name__}: {e}')
     print('=>', 'FAIL' if bad else 'PASS', f'test_tube_grid_current ({bad} failure(s))')
