@@ -59,7 +59,7 @@ def validate_full(ver: str) -> list[str]:
     for rel in ("README.md", "SKILL.md", "kit/AGENTS.md", "docs/HANDOFF.md"):
         p = ROOT / rel
         if p.is_file():
-            head = p.read_text(encoding="utf-8", errors="replace")[:500]
+            head = p.read_text(encoding="utf-8", errors="replace")[:1500]
             if ver not in head:
                 errs.append(f"version mismatch: {rel} does not mention {ver}")
     pj = ROOT / ".claude-plugin" / "plugin.json"

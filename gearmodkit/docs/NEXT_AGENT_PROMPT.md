@@ -1,25 +1,22 @@
-# Prompt khởi động & Bàn giao tổng cho Team Claude Dev — 23/12/2026
+# SỔ VIỆC (nguồn duy nhất cho: đích, việc đang làm, việc còn lại)
 
-> **Nguồn chuẩn duy nhất (Single Source of Truth):** Bạn chỉ cần nhắc Claude đọc file này (`VSTRIPX_FINAL_ALL` nhánh `feat/v1-kit-and-vstripx`, đường dẫn `gearmodkit/docs/NEXT_AGENT_PROMPT.md`). Mọi số liệu trong file phải được chạy lệnh xác nhận lại trước khi tin; nếu lệch với repo, báo lệch theo output thật.
+> Tự nạp vào mỗi phiên và sau mỗi lần compact qua `CLAUDE.md` ở gốc repo. Giữ dưới 100 dòng. Chi tiết và số đo ở file được trỏ tới, không chép lại đây.
 
-## 1. Trạng thái Repo (23/12/2026)
-- **Kit (public):** `guccigascon-afk/VSTRIPX_FINAL_ALL`, nhánh làm việc `feat/v1-kit-and-vstripx` (HEAD `306dafec` sau PR #19). **KHÔNG đụng `main` (`d6085a12`).**
-- **Gear (private):** `guccigascon-afk/gmk-gears`, nhánh `main` (`0b6aeeab` sau PR #9 4/4 CI xanh), PR #10 (nhánh `admin` → `main`) đồng bộ runtime `e9ad4ad8` + 5 báo cáo MP573. 8 nhánh cũ đã xóa sạch.
-- **Runtime chuẩn:** `gmk_dk_runtime.h` SHA-256 `13e7168f4741` (P0 23/12; trước đó `e9ad4ad8b9b5`) (5/5 bản khớp byte: 1 bản kit + 4 bản vendored trên `gmk-gears`).
+## 1. Đích (mọi việc phải phục vụ một trong ba)
+- **Đ1 Kit 1.0:** một kit, nhiều gear; người không biết C++ và agent LLM bất kỳ cài được, dùng được; máy chặn làm ẩu.
+- **Đ2 Gear giống máy thật** tới mức làm thêm cũng không giống hơn, chỉ bằng số liệu có nguồn. Thứ tự: `rude_tube` → TS500 → MP573.
+- **Đ3 CPU thấp nhất và phẳng nhất có thể**, in số đo thật.
 
-## 2. Đã xong & Đã kiểm chứng (KHÔNG làm lại)
-- **PR #19 (`306dafec`):** `#ifndef GMK_DK_RUNTIME_H` + header `0.16.31`; `commitCh` chống NaN latch từng kênh trong `Model::processStereo()` (AVX2 `nv==0`/`nv>0` & SSE2/NEON); `check_sync.py:305` chặn smuggling `// gmk:off`; `validators.py:394,398` chặn CPU `0.0%`; xóa 13 dòng dead code `commands.py`; thêm `timeout=300` cho 6 `subprocess.run` trong `ospick.py`.
-- **Đã PASS:** `116/116` `py_compile`, `bundle_runtime --check`, `manifest --check --verify-copies --min-copies 4`, `test_stereo_simd` (5/5 lớp linh kiện + ASan/UBSan `-Werror` trên `mp573_dk.h`), `test_release_verdict` (`K7/K8/S1`), `test_audit_fixes` (26/26 kèm F10), `selftest --fast`.
-- **M-B CPU phẳng `≤ 1,10x`:** đã chứng minh bất khả thi bằng toán học với Newton thích nghi (sàn `~3,0–4,3x`). Đã giao `L3A_KMT` + `L2_SYM5`; không lặp lại hướng cũ.
+## 2. Cách làm (chống quên, chống lẫn)
+1. Mở phiên hoặc vừa compact: đọc file này, chạy `git fetch` và xem PR mở, rồi làm dòng trên cùng còn mở.
+2. Thang gửi yêu cầu hoặc tài liệu: thêm NGAY một dòng vào §4 trước khi làm; lời gốc vào `USER_PROMPTS.md`; tài liệu ghi sha256 và phần chưa lấy.
+3. Nói "sẽ làm" thì phải có dòng ở §4. Không có dòng thì không được nói.
+4. Việc vặt, dò log, đo tool: subagent. Agent chính quyết định, duyệt, merge. Kết quả subagent chép vào sổ trước khi làm việc khác.
+5. KHÔNG tự viết tool khi đã có sẵn. Tra `kit/TOOLS.md`, rồi tìm hết các kho, ghi truy vấn đã chạy. Muốn viết phải có bằng chứng tool có sẵn không làm được.
+6. Yêu cầu hiểu theo nghĩa rộng nhất hợp lý; nếu thu hẹp phạm vi phải nói ra, không lặng lẽ cắt.
+7. Xong = lệnh + rc + commit ghi ở cột cuối, rồi chuyển dòng xuống §5. Hết lượt thì commit sổ.
 
-## 3. Đọc bắt buộc trước khi làm (theo thứ tự)
-1. `gearmodkit/docs/HANDOFF.md` (§0 — bảng ĐẠT/CHƯA ĐẠT và mục Bẫy).
-2. `gearmodkit/STATE.md` (§0c và §0e).
-3. `gearmodkit/kit/AGENTS.md` (luật làm gear, bảng ngưỡng tai).
-4. `gmk-gears/HANDOFF.md` và `gmk-gears/parked/README.md`.
-*(Bỏ qua bản cũ trùng tên `gmk-gears/docs/NEXT_AGENT_PROMPT.md` commit `cdcaa86`.)*
-
-## 4. Luật không thương lượng (Thang)
+## 3. Luật không thương lượng (Thang)
 - **Strict TDD:** viết test FAIL (RED) trước → sửa tối thiểu → PASS (GREEN) → verify. Không nới ngưỡng để qua.
 - **ĐẠT = lệnh + `rc` trong cùng phiên.** Không tin lời agent trước nếu chưa chạy lại.
 - **Nhánh & PR:** Kit chỉ PR vào `feat/v1-kit-and-vstripx`; `gmk-gears` qua PR vào `main`. Không force-push, không rewrite history. **Thang duyệt sẵn (23/12): push, mở PR và merge PR trong 2 repo này khi test/CI đạt, KHÔNG dừng lại hỏi.** Kit merge trước, gears ngay sau rồi chạy lại CI gears. CI kit `skipped` trên PR cùng repo, chạy thật sau merge: phải xem kết quả đó.
@@ -27,26 +24,52 @@
 - **Không tạo file `.md` kế hoạch mới:** sửa tại chỗ `STATE.md`, `HANDOFF.md`, file này.
 - Trả lời tiếng Việt, ngắn gọn, kết luận trước, không hỏi việc kỹ thuật nhỏ.
 
-## 5. Thứ tự việc cần làm (từ đợt kiểm toán 3 nhóm 23/12)
+## 4. Việc mở (làm từ trên xuống)
+**Khóa thứ tự (Thang 23/12, "cứ mất thời gian làm việc lung tung"):** chỉ đóng nốt việc đang chạy dở (#1, #2, #6, #7, #17-#18), rồi #30, rồi #8. Không mở việc nào khác trước khi #30 và #8 xong; ý mới chỉ ghi vào bảng.
 
-### P0 — ĐÃ SỬA 23/12 (runtime `13e7168f4741`; số liệu + test: `STATE.md`, mục PHIÊN 23/12 P0)
-Bảng OPTO/HYST, NaN latch ở `nv == 0` scalar và đường bảng, 3 lỗi `freeze.py`. Chạy lại: `test_dk_state_guard.py`, `test_freeze_accept_rc.py`, `test_d4_rt_pot_ydc.py`, `test_freeze.py`.
+| # | Việc | Đích | Trạng thái, bước kế |
+|---|---|---|---|
+| 30 | **GIẢM CÂN KIT** (Thang 23/12: nghĩa là bỏ code tự viết, thay bằng tool có sẵn mà agent dùng được từ S0 đến S5; KHÔNG phải nén zip). Mỗi hành động ở mỗi bước: tool nào, lệnh nào, xóa được file nào | Đ1 | Thang 23/12 giao agent tự quyết: GIỮ lõi DSP (`dk_engine.py`, `gmk/dk/`, `dk_rt/`), thay phần quanh nó. Subagent đang rà + chạy thử. Kế: duyệt `plan.md`, viết lại 6 file `kit/stages/`, xóa code theo từng PR, mỗi lần xóa phải chứng minh tool thay cho kết quả bằng hoặc tốt hơn |
+| 1 | Pentode GG/XI/CG + WARN lệch DC lưới, kit#23 | Đ2 | Duyệt đạt. Chờ selftest đầy đủ run 51224208665 xanh thì merge |
+| 2 | Kit slim chuẩn Agent Skills + `kit/TOOLS.md` + chặn đọc mắt + sổ việc này, kit#24 (gộp sẵn #23) | Đ1 | `--fast` rc=0; cài thử 7 agent PASS. Chờ selftest đầy đủ run 51224640854 trên `009e774` xanh thì merge |
+| 3 | XONG: đo 5 tool số hóa, 3 tool fit đèn | Đ1 Đ2 | WebPlotDigitizer thắng rõ (0,17/2,6 %; 4 skill khác tối đa 695–942 %). Bản quét Philips dày chạy được: xoay, ngưỡng, opening 5 px, tự khai trục (0,45/3,5 %). Reefman (safe-tube-model-fit) trung vị 1,16 % so với Koren 2,48 % nhưng tối đa 35,2 % so với 26,0 %: GIỮ Koren. Chép vào `kit/TOOLS.md` ở #7 |
+| 4 | XONG: rà `libs.zip` (sha256 `2bb03dff…`, 26 file, gửi lại 23/12) | Đ2 | `circuit-codex` RÀ XONG: không có 6AS6, E88CC, không có số liệu biến áp ngõ ra; sinh ra #15, #16. PDF RÀ XONG: sinh ra #17, #18, #19; không có gì cho TS500 (biến áp OEP), EF86, 6AS6, E88CC. `uTracer` xem #11 |
+| 5 | XONG: soát 71 yêu cầu cũ: 44 xong, 5 bị thay, 19 dở, 2 chưa làm, 1 không rõ | tất cả | Việc sót thành #20–#27 |
+| 6 | Đồng bộ runtime `2f9d2655` sang 4 bản gears + 5 báo cáo MP573 | Đ1 | Subagent đang chạy (`chore/sync-runtime-2f9d2655`). Sau kit#23 runtime đổi nữa: phải đồng bộ lại, gộp với #8 |
+| 7 | Card EF86 (#15), 6 dòng EF86 sai, 4 điểm nhỏ của kit#23, cập nhật `kit/TOOLS.md`. KHÔNG viết lệnh fit pentode mới (Thang 23/12) | Đ2 | Subagent, nhánh `feat/pentode-fit`; chọn giữa các bộ tham số đã có, kiểm bằng `curve-check` |
+| 8 | `rude_tube`: thay 3 card đèn, số hóa lại E88CC/6AS6 bằng tool, sinh lại DSP + bằng chứng, đo CPU tầng pentode GG | Đ2 Đ3 | Chờ #1, #3, #4, #7. Dữ liệu: gears nhánh `feat/rude-tube-tube-cards`, cuối `DECISIONS.md` |
+| 9 | TS500: null +12 dBu −38 dB, pha 15 kHz, `K` biến áp tạm, `--vfs-out 62.326` fit tay | Đ2 | `libs.zip` không có số liệu. Kế: tìm datasheet OEP của đúng mã biến áp, đo ngoài |
+| 10 | MP573: đo CPU bằng `os-pick --cpu-only --dsp dsp` | Đ3 | Chưa làm |
+| 11 | Dòng lưới `12AU7`: fit từ Vg +5/+10 V, manual uTracer tr. 51 ghi sai số có thể cỡ 1 V | Đ2 | Chưa tính ảnh hưởng |
+| 12 | Tài liệu lệch: gears `HANDOFF.md` dòng 10/12, gears `docs/NEXT_AGENT_PROMPT.md` cũ, `DECISIONS_X` dòng `e9ad4ad8`, kit `HANDOFF.md` §0 còn số runtime cũ | Đ1 | Chưa làm; gộp vào PR gears kế tiếp |
+| 13 | Cho một LLM khác (không phải Claude) làm trọn một gear mẫu bằng kit slim | Đ1 | Chưa làm: container không có tài khoản Codex/Gemini |
+| 15 | Card EF86 trong `audio_std.lib` (từ circuit-codex) lệch đường cong datasheet trung vị 14,5 %, tối đa 72,5 %: thay bằng card fit đường cong (trung vị 2,6 %) | Đ2 | Làm cùng #7 |
+| 16 | Dùng `ab763`, `jtm45`, `6g3`, `5f6a` của circuit-codex làm test neo điện áp DC (netlist + điện áp in, dung sai ±20 %, CC-BY-SA) | Đ2 | Chưa làm; kit chưa dùng mạch nào để kiểm |
+| 17 | Card `12AX7` sai độ khuếch đại: gm 800 (RCA: 1250 µS), rp 103k (80k) ở 100 V/−1 V, tự tính lại 23/12. Fit lại theo đường cong datasheet, kiểm bằng bảng khuếch đại GE tr. 2 | Đ2 | Giao subagent, nhánh `fix/model-cards` |
+| 18 | Card `VTL5C3` gắn VERIFIED nhãn PerkinElmer nhưng số lấy từ datasheet bản nhái Coolaudio; R lệch 2–5 lần, nhả ~150 ms so với ≤ 35 ms. Fit lại; chặn VERIFIED khi chỉ có điểm tiêu biểu mà datasheet có đường cong | Đ1 Đ2 | Cùng nhánh #17 |
+| 19 | `NE5532`/`NE5534` chạy SR mặc định 10 V/µs, datasheet TI trong `libs.zip`: 5 và 6 (theo điều kiện đo): ghi `SR=`; điện dung liên cực của triode; test biến áp bằng số Lundahl | Đ2 | SR cùng nhánh #17; phần còn lại chưa làm |
+| 20 | V-STRIP X: CPU ~40 %, chưa có gate riêng, alias chưa chặn, hài MU524 chưa chấm | Đ2 Đ3 | Trước đây không nằm trong plan nào. Xếp sau #9 |
+| 21 | Nguồn: đã chạy đủ 18/18 dòng cho cả MP573 và `rude_tube` | Đ2 | Kết quả + trích dẫn: gears nhánh `feat/rude-tube-tube-cards`, `*/sources/search_results_2026-12-23.tsv` (dòng `extra` gồm cả TS500). Dùng vào #8: dòng lưới 6922EH đo thật, gm g3 của 6AS6. Còn: đổi `search_plan.tsv` khỏi TODO bằng `sources log`; đưa Zout 66 Ω, EIN −126,5 dBu, max in +20/+17/+3 dBu vào `targets.tsv` MP573. KHÔNG TÌM THẤY: THD theo mức của MP573, THD bằng số của Rude Tube, mã biến áp T2 của TS500 |
+| 22 | 219 bài SoundSkulptor chưa trích, chưa gắn vào node mạch | Đ2 | Chưa làm; giao subagent |
+| 23 | CPU: `rude_tube` 73 %, V-STRIP X 40 %; đo trên máy của Thang | Đ3 | Đo lại sau #8; máy Thang chưa nối |
+| 24 | Tiêu chí "hết cỡ" chỉ còn trong archive; chưa gear nào được chấm theo nó | Đ2 | Đưa lại vào `kit/AGENTS.md`, chấm TS500 đầu tiên |
+| 25 | Cài kit trên máy sạch như một nhân viên (Windows; macOS chưa kiểm); chạy thử trong DAW thật | Đ1 | Chưa làm |
+| 26 | Bỏ chữ ABX còn sót (`kit/README.md`, `ear.py`, skill gmk-dsp) theo yêu cầu cũ | Đ1 | Chưa làm |
+| 27 | Skill `dsp-master` Thang nhắc: không thấy trong 2 repo | ? | Tìm trong prompt gốc rồi quyết |
+| 28 | Dọn file nặng (phần phụ của #30): gói slim 569 kB. Repo vẫn 5,1 MB, `refs/soundskulptor` 729 kB (nén) không tool nào đọc | Đ1 | Chưa làm; trích xong #22 rồi mới bỏ khỏi kit |
+| 29 | Phần thừa: script tự viết `digitize_e88cc_pC.py` ở gears trùng việc với WebPlotDigitizer | Đ1 | Bỏ khi #8 số hóa lại xong; giữ CSV |
+| 14 | Tag Kit 1.0 | Đ1 | Sau #1, #2, #7, #17, #18 và selftest đầy đủ xanh trên HEAD |
 
-**Trạng thái 23/12:** kit PR #21 ĐÃ MERGE (`835bd84`). gears PR #11 (`chore/sync-runtime-13e7168f`): CI lần đầu đỏ chỉ ở bước so runtime vì kit chưa merge; chạy lại, xanh thì merge. Việc kế: P1 trên nhánh kit `fix/p1-audit`. P1 sửa runtime thì phải đồng bộ lại 4 bản gears + 5 báo cáo MP573 một lần ở cuối, không làm từng mục.
-Bẫy đã gặp: sửa file trong kit phải `gmk.py manifest --update` trước khi chạy test gate; `gmk freeze` MP573 chạy quá 400 s; `audit-4b` MP573 đọc WAV tĩnh nên phải render lại mới kiểm được runtime mới.
+**Chờ tín hiệu, không tự làm:** VS1 segfault pluginval (cần backtrace từ `run_crashcatch.sh`); rewrite lịch sử PDF trên repo public (Thang chưa quyết).
 
-### P1 — ĐÃ SỬA 23/12 (nhánh kit `fix/p1-audit`, runtime `2f9d2655c51f`; chi tiết: `STATE.md`, PHIÊN 23/12)
-Còn lại của P1: đồng bộ runtime này sang 4 bản gears + 5 báo cáo MP573 (sau khi PR kit merge).
+## 5. Xong gần đây (bằng chứng)
+- 23/12 gears#11 merge `fd7a3dc`, CI 4/4 xanh. kit#22 merge `0ccded0e`, selftest đầy đủ run 51214033433 xanh Linux + Windows.
+- 23/12 2 PDF uTracer: rà hết, xem `AGENT_ERRORS.md` #157.
+- MP573 S002–S004: Thang đã ACCEPT. Runner gears: repo public, không còn giới hạn phút.
+- CPU phẳng tuyệt đối (≤ 1,10x) bất khả thi với Newton thích nghi (sàn 3,0–4,3x): không lặp lại hướng cũ (`STATE.md` §0c).
 
-### P2 — Cửa ra Kit 1.0 & Hoàn thiện Gear thật (dùng tool, không làm chay)
-1. Chạy `gmk.py selftest` **ĐẦY ĐỦ** (gồm 21 file `HEAVY_TESTS`) 1 lần qua `workflow_dispatch` trên HEAD mới trước khi tag 1.0.
-   **ĐANG LÀM (23/12):** kit nhánh `feat/tube-grid-pentode-fit` (worktree `/home/user/kit-tube`): PENTODE nhận GG/XI/CG, WARN khi `ISG` làm lệch DC lưới, lệnh `fit_curve.py pentode`. Gears nhánh `feat/rude-tube-tube-cards`: dữ liệu + số đo ở cuối `DECISIONS.md`. Thứ tự: merge gears#11 → kit#22 → 2 task kit → đổi 3 thẻ đèn (GG/XI/CG, EF86 fit chung, 6AS6 chỉ Raytheon, E88CC Philips) → sinh lại DSP + bằng chứng rude_tube cùng lượt đồng bộ runtime.
-   Repo `gmk-gears` đã PUBLIC từ 23/12: Actions không còn giới hạn phút.
-2. **`rude_tube_proj_src`:** (số EF86 52,12 % dưới đây là bằng chứng cũ, số đúng 25,99 %) chạy `fit_curve.py` cho **EF86** (hiện `max 52,12%`) và **6AS6** (`63%`) từ CSV số hóa thay cho `--max-err 60`; trích vector cho **E88CC** (`spice/models.lib:258` đang đọc mắt 26 điểm); sinh lại `rudetube_dk.h` (RG) trên runtime mới hướng tới `0 FAIL`.
-3. **`VDLTS500_0_1_6` (TS500):** xử lý Mid/Lo +12 dBu null (`−38,2`/`−37,1 dB`), pha 15 kHz, `K` biến áp placeholder, bỏ fit tay `--vfs-out 62.326` bằng số suy từ mạch.
-4. **`mp573_gate`:** thay đo CPU `cpu_bench.cpp` lẻ bằng chuẩn S4 `os-pick --cpu-only --dsp dsp`.
-
-### P3 — Chờ tín hiệu / Quyết định của Thang (không tự làm)
-- **VS1** (pluginval Linux segfault ngắt quãng): chỉ sửa khi `gmk-gears/tools/run_crashcatch.sh` bắt được backtrace thật trên CI.
-- 2 `ACCEPT` MP573 (S002–S004): XONG, Thang accept 23/12. `check --release` không cờ vẫn `rc=2` vì `--approvals` chỉ khớp dòng `ACCEPT <file> sha256=`, không khớp `ACCEPT_SRC`; dùng `--allow-accept` như CI. Đây là giới hạn tool, không phải việc chờ Thang.
-- Rewrite lịch sử PDF cũ trên repo public `VSTRIPX_FINAL_ALL`: Thang chưa quyết; không tự làm, không hỏi lại mỗi lượt.
+## 6. Bẫy
+- Sửa file trong `kit/`: `gmk.py manifest --update` trước khi chạy gate.
+- `gmk freeze` MP573 quá 400 s. `audit-4b` MP573 đọc WAV tĩnh: phải render lại mới kiểm được runtime mới.
+- PR kit cùng repo: check `skipped` không phải PASS; selftest đầy đủ phải chạy `workflow_dispatch`.
+- `check --release` MP573 không cờ vẫn rc=2 (`ACCEPT_SRC` không được `--approvals` khớp): dùng `--allow-accept` như CI.

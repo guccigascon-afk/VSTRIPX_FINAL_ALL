@@ -2,6 +2,13 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.31 (23/12) — gói slim thành một thư mục Agent Skill cài được vào nhiều agent
+- `make_slim.py`: zip có đúng một thư mục `gear-mod-kit/`, bỏ refs/test/log/handoff. `kit/TOOLS.md` chỉ agent tới tool số hóa đồ thị.
+- `fit_curve.py` / `curve-check`: CSV `method=plot` thiếu `tool=` (hoặc đọc bằng mắt) bị từ chối.
+- Sửa: `description` của `SKILL.md` gốc không bọc nháy (có `: `) làm skills CLI 1.12.2 bỏ qua skill; `test_slim_portable.py` kiểm mọi `SKILL.md`.
+- `test_dsp_stamp.py` ca X2d ghi thêm `tool=` (dữ liệu tổng hợp) để vẫn kiểm: dữ liệu đồ thị không bao giờ thành VERIFIED.
+- Cài bằng `npx skills add` và `gemini skills install`: đo ở mức file + gate, chưa chạy LLM (bảng trong `README.md`).
+
 ## 0.16.31 (23/12) — P0 sau kiểm toán 3 nhóm (runtime `13e7168f4741`)
 - Runtime: tầng OPTO / CORE có HYST không dùng bảng cổng nữa; NaN/Inf không còn vào trạng thái ở `nv == 0` scalar và đường bảng (mono, stereo); mẫu lỗi được đếm trong `samples`. Test `test_dk_state_guard.py`; `test_d4_rt_pot_ydc.py` đổi đặc tả ca `opto_tbl`.
 - `freeze`: ACCEPT sai sha / trong fence / lý do ngắn / block cũ không còn được tính; `returncode` và `stderr` của lệnh chạy lại được đọc; bằng chứng CPU thiếu `# dsp sha256` = FAIL. Test `test_freeze_accept_rc.py`.

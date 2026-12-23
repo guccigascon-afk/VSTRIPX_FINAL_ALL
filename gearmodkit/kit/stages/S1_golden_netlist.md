@@ -11,7 +11,7 @@
    - `wire-diff <net> <groups.txt> --board <B> [--pins PINS.csv] [--modes MODES.tsv]`
    - `op-compare <net> <tp.tsv> --mode dk --models <lib> --map <map.tsv>`
 3. Triage `## Gap` (AGENTS): `gmk.py ac <net> ... --sens 20%` hoặc `spice thd` + `ear a.csv b.csv`. Dưới Bỏ qua → đóng; UNVERIFIED dưới ngưỡng ghi `D2 <MODEL> UNVERIFIED: dưới ngưỡng (<lệnh>, <số>)`; nghe ra → thang 6 bậc, `fit_curve.py`.
-4. Model nghe ra `* gmk: VERIFIED` chưa có đường cong: `gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P]` (lệch >10% → `fit_curve.py` hoặc `UNVERIFIED`; CSV cần `# src=<id> page=<p> method=table` mới gắn `VERIFIED`, từ đồ thị ghi `method=plot`, giữ `UNVERIFIED`).
+4. Model nghe ra `* gmk: VERIFIED` chưa có đường cong: `gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P]` (lệch >10% → `fit_curve.py` hoặc `UNVERIFIED`; CSV cần `# src=<id> page=<p> method=table` mới gắn `VERIFIED`, từ đồ thị ghi `method=plot tool=<tên>`, thiếu `tool=` là FAIL, giữ `UNVERIFIED`).
 5. `gmk.py lock <net> --root <Project>`.
 
 ## Ra
@@ -21,5 +21,5 @@
 - Không sửa DSP; không giữ `SHADOW` hay node hở; không đóng gap nghe ra khi chưa chạy `ear`.
 
 ## Xử lý kẹt
-- Số đồ thị: `pdf-reading` xuất ảnh → CSV → `targets.tsv`/`fit_curve.py`.
+- Số đồ thị: chạy tool số hóa ở `kit/TOOLS.md` → CSV → `targets.tsv`/`fit_curve.py`.
 - Lệch `op-compare`: kiểm `V+`/`V-` ở `sync_map.tsv` hoặc `--mode spice`. Thiếu `.model`: `audio_std.lib`/`fit_curve.py`.

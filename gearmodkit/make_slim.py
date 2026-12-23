@@ -27,7 +27,10 @@ EXCLUDE_EXACT = {
     "docs/HET_CO_HANDOFF_20261214.md",
     "docs/PROMPT_AGENT_HET_CO.md",
     "docs/SECONDARY_PROJECTS.md",
+    "docs/NEXT_AGENT_PROMPT.md",
 }
+TOP = "gear-mod-kit"          # agentskills.io: the folder name must equal `name` in SKILL.md
+KEEP_FIXTURES = ("fixtures/handwritten_ref/", "fixtures/bridge_suite/", "fixtures/ts500_r2/")   # the only ones the shipped docs and tools use
 
 EXCLUDE_PREFIXES = (
     "docs/archive/",
@@ -36,6 +39,8 @@ EXCLUDE_PREFIXES = (
     "libs/",
     "_RECOVERY/",
     "evidence/",
+    "refs/",        # research archive: no shipped tool reads it
+    "kit/tests/",   # selftest runs in the full kit
     "dist/",
     ".git/",
     "gmk_st",
@@ -55,6 +60,8 @@ def should_include(rel: str, strip_pdf: bool = False) -> bool:
         return False
     if any(rel.startswith(p) for p in EXCLUDE_PREFIXES):
         return False
+    if rel.startswith("fixtures/") and not rel.startswith(KEEP_FIXTURES):
+        return False
     parts = rel.split("/")
     if any(part in EXCLUDE_DIR_NAMES for part in parts):
         return False
@@ -72,7 +79,7 @@ def check_versions(ver: str) -> list[str]:
     for rel in ("README.md", "SKILL.md", "kit/AGENTS.md"):
         p = ROOT / rel
         if p.is_file():
-            head = p.read_text(encoding="utf-8", errors="replace")[:500]
+            head = p.read_text(encoding="utf-8", errors="replace")[:1500]
             if ver not in head:
                 errs.append(f"version mismatch: {rel} does not mention {ver}")
     pj = ROOT / ".claude-plugin" / "plugin.json"
@@ -152,7 +159,7 @@ def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for p, rel in files:
-            zi = zipfile.ZipInfo(rel, date_time=ZIP_DATE)
+            zi = zipfile.ZipInfo(f"{TOP}/{rel}", date_time=ZIP_DATE)
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
             zf.writestr(zi, p.read_bytes())

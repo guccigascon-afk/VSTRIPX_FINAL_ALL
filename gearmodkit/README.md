@@ -28,7 +28,31 @@ python3 -I kit/tools/gmk.py stage next --root ../MyComp     # in đúng việc k
 Project mới `check` sẽ FAIL "no netlist" cho tới khi bạn `gmk.py lock <netlist.net>`: đó là bước đầu, không phải hỏng.
 Làm theo `kit/stages/S0_init.md` → `S5_release_gate.md`. Làm với agent: mở chat bằng `ROLE: HW` hoặc `ROLE: DSP`.
 
+## Cài vào agent (Claude, Codex, Gemini CLI, agent khác)
+
+Gói slim (`gearmodkit_<phiên bản>_slim.zip`) giải nén ra đúng một thư mục `gear-mod-kit/` theo chuẩn mở Agent Skills (agentskills.io).
+
+Một lệnh (đã đo với skills CLI 1.12.2), chạy trong thư mục project:
+
+```
+npx -y skills add <đường dẫn>/gear-mod-kit --skill gear-mod-kit -a claude-code -a codex -a cursor -a gemini-cli -a github-copilot -a windsurf -a opencode --copy -y
+```
+
+| Agent | Thư mục nhận skill | Đã đo (23/12) |
+|---|---|---|
+| Claude Code | `.claude/skills/` (hoặc tự chép vào `~/.claude/skills/`) | npx chép đủ 193 file, gate mẫu `=> PASS`; `claude plugin validate` 2.1.356: passed |
+| Codex, Cursor, Gemini CLI, GitHub Copilot, Windsurf, OpenCode | `.agents/skills/` dùng chung (Codex: gọi bằng `$gear-mod-kit`) | npx chép đủ 193 file, gate mẫu `=> PASS` |
+| Codex, tự kiểm thêm | `<project>/.agents/skills/` hoặc `~/.agents/skills/` | codex-cli 0.179.0 thấy skill |
+| Gemini CLI, không dùng npx | `gemini skills install <đường dẫn>/gear-mod-kit` | 0.74.1 cài, liệt kê được, gate mẫu `=> PASS` |
+| Agent khác chạy được lệnh | để đâu cũng được, bảo agent: "Đọc `gear-mod-kit/SKILL.md` rồi làm theo" | chưa kiểm từng loại |
+
+"Cài được và gate chạy" chưa phải là "LLM đã dùng được": chưa có lượt LLM nào chạy trên các agent này. Cursor, GitHub Copilot, Windsurf, OpenCode mới đo ở mức file được chép đúng thư mục, chưa mở app để xem nó nhận skill.
+
+Luật nằm trong lệnh `gmk.py` (exit code), không dựa vào hook của riêng hãng nào.
+
 ## Tra cứu
+
+- Việc nào dùng tool nào (số hóa đồ thị, PDF, fit): `kit/TOOLS.md`.
 
 - Luật làm việc: `SKILL.md`, `kit/AGENTS.md`. Lệnh và cờ: `kit/README.md`.
 - Fixture mẫu: `fixtures/handwritten_ref/` (mẫu DSP viết tay; các gear thật gồm `VDLTS500_0_1_6` đã chuyển sang `gmk-gears`). Build VST3 cần CMake + JUCE 8.0.12 (bản CI đang dùng).

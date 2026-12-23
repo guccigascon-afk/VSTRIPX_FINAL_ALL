@@ -19,4 +19,4 @@
 - Không viết DSP; không bịa trị số hay `.model` (thiếu nguồn ghi `## Gap`); không `VERIFIED` cho link chưa có PDF/capture đối chiếu.
 
 ## Xử lý kẹt
-- Web chặn (403/000): `gmk.py sources fetch <class> <url> --quote "câu nguyên văn"`. BLOCKED thì mở browser: `sources attach <class> <url> --text F --shot PNG --quote "…"`. Audit từ chối tool=WebFetch/manual. Thiếu số liệu linh kiện: sang S1, kiểm độ nhạy trước khi đào.
+- Web chặn (403/000): `gmk.py sources fetch <class> <url> --quote "câu nguyên văn"`. BLOCKED thì mở browser: `sources attach <class> <url> --text F --shot PNG --quote "…"`. Audit từ chối trang agent đọc web hoặc chép tay. Thiếu số liệu linh kiện: sang S1, kiểm độ nhạy trước khi đào.
