@@ -18,5 +18,16 @@ int main(){
    for(int c=0;c<2;++c)for(int i=0;i<n;++i)if(!std::isfinite(b.getSample(c,i)))return 2;
   }
  }
+ // Stop/start: after a loud signal, a host that re-activates the plugin at the same rate (prepareToPlay) or resets it (setProcessing) must get a fresh plugin.
+ for(int how=0;how<2;++how){
+  juce::MidiBuffer midi;CompProcessor fresh,used;fresh.prepareToPlay(48000.,512);used.prepareToPlay(48000.,512);
+  juce::AudioBuffer<float> a(2,512),b(2,512);
+  for(int k=0;k<40;++k){for(int i=0;i<512;++i)for(int c=0;c<2;++c)b.setSample(c,i,((k*512+i)/60)%2?.9f:-.9f);used.processBlock(b,midi);}
+  if(how)used.reset();else{used.releaseResources();used.prepareToPlay(48000.,512);}
+  float worst=0;
+  for(int k=0;k<8;++k){for(int i=0;i<512;++i)for(int c=0;c<2;++c){const float x=.3f*std::sin(.05f*float(k*512+i));a.setSample(c,i,x);b.setSample(c,i,x);}
+   fresh.processBlock(a,midi);used.processBlock(b,midi);for(int c=0;c<2;++c)for(int i=0;i<512;++i)worst=std::max(worst,std::abs(a.getSample(c,i)-b.getSample(c,i)));}
+  if(worst>1e-6f){std::printf("FAIL state survives %s: difference to a fresh plugin %.3g\n",how?"reset()":"stop/start",double(worst));return 5;}
+ }
  std::printf("JUCE callback alloc=%lu free=%lu (external SC bus not exercised here)\n",allocations,frees);return allocations||frees?1:0;
 }

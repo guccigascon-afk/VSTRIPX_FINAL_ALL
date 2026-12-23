@@ -106,3 +106,8 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 23/12 09:55: "giải thích plan, vì sao nó align với goal, các thứ đã bàn, mọi claim phải có bằng chứng và chứng minh được" -> trả lời kèm output chạy lại; gears `docs/evidence-checkpoint`, `checkpoint/cpu/rerun_coordinator.txt`.
 - 23/12 10:05: "thế utracer, bô libs.zip, các subagent research, kết quả bay đi đâu rồi, có phải gán vào repo không ? các tool webplotdigitzer, mcp server tools, cái đoạn chat đấy thì sao ạ ?" -> báo cáo mới chỉ nằm ở nhánh phụ; gom vào gears `main` kèm `INDEX.tsv`.
 - 23/12 10:08: "vậy còn chỗ nào hở nữa? ... hôm nay lên bao nhiêu cái plan? sao lại bỏ plan cũ? ... làm một việc một thôi, mà đã exhaust internet chưa? ... giả sử bạn lười, ghét làm chay xem nào? ... tại sao prioritize rude tube trước? đừng bỏ các subagent hoặc các việc đang dở" -> 10/23 tin trong phiên nhắc tool có sẵn, chưa tin nào yêu cầu rude_tube trước; chạy lại việc tìm tool (#35) với bảng phủ.
+- 23/12: gửi `gmk_hw_enhancement_proposal.md` (đề xuất tool S0–S5) + "/superpowers:using-superpowers" -> sổ #38, gộp vào bảng phủ #35.
+- 23/12: gửi `gmk_enhancement_proposal_v2_1.md` + "kiểm trạng thái, list việc làm, keep going, be ambitious, không bỏ cuộc, biết prioritize task, biết gọi trợ giúp khi cần, biết cách note để không uổng công" -> sổ #39; mũi sửa bộ giải mở lại.
+- 23/12: "skip nghe thử, merge / bạn không đọc .md proposal à ?" -> sổ #40, #41.
+- 23/12: gửi `gmk_enhancement_proposal_v2_2.md` (chế độ dùng cá nhân) -> sổ #43.
+- 23/12: "repo đang public vì bị limit action github, giờ làm tạm qua claude cowork, project context, hoặc tìm workaround ... sắp hết quota" -> giữ public (#43 chốt), mục NỐI Ở BẤT KỲ ĐÂU trong sổ §4.

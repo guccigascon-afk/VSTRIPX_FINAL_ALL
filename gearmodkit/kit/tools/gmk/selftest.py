@@ -727,7 +727,7 @@ def selftest_v131():
     bad_paths = sorted({m for t_ in txt.values() for m in re.findall(r'<kit>/([\w./-]+)', t_) if not os.path.exists(os.path.join(KIT, m))})
     ok('v0.13.1 every <kit>/<path> in AGENTS/stages/skills exists', not bad_paths, str(bad_paths))
     known = {'check', 'lock', 'ac', 'ear', 'spice', 'freeze', 'dk', 'sources', 'bom-diff', 'op-compare', 'init', 'stage', 'study', 'anchor',
-             'audit-4b', 'audit-diff', 'os-pick', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp'}
+             'audit-4b', 'audit-diff', 'os-pick', 'audit-mutate', 'curve-check', 'manifest', 'version', 'selftest', 'audit-netlist', 'doctor', 'dsp-stamp', 'highway'}
     bad_cmds = sorted({m for t_ in txt.values() for m in re.findall(r'gmk\.py ([a-z][a-z0-9-]+)', t_) if m not in known})
     ok('v0.13.1 every `gmk.py <cmd>` in docs is a real subcommand', not bad_cmds, str(bad_cmds))
     ag = txt[docs[0]]
@@ -1252,7 +1252,7 @@ def selftest_v135():
 HEAVY_TESTS = {'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_tube_grid_current.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
                'test_lu_reuse.py', 'test_dk_partition_table_pots.py', 'test_v0153.py', 'test_stereo_simd.py', 'test_ospick_rules.py', 'test_direct_coupled.py',
                'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py', 'test_d1_verify_cpp_shipped.py',
-               'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py'}
+               'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py', 'test_rt_mode_converges.py'}
 
 def selftest_standalone(fast=False):
     """Chạy mọi file kit/tests/test_*.py (mỗi file một hành vi). Cần g++/ngspice thì tự báo NOT RUN trong file. File test thiếu, hoặc có file mới chưa liệt kê, là FAIL. -> failures."""
@@ -1315,6 +1315,7 @@ def selftest_standalone(fast=False):
         ('test_chain_stage_ydc.py', '0.16.32 V3 runtime: every partition stage sets ydc == dcOutOffset in buildLinear (was only on BJT fast path; table stage pinned output to 0 V, rude cut at EF86 anode -72 V step)'),
         ('test_table_live_pots.py', '0.16.32 M-B dk partition --table: stage prepared in the runtime with its live pots; a table the runtime keeps on Newton (2+ nonlinear pot groups) is reported and dropped (rude_tube S3 printed PASS, never ran)'),
         ('test_tube_eval_il.py', '0.16.32 M-B tube eval interleaved across the tubes of a stage (libm latency overlap, rude_tube 7-14 % less CPU): bit-exact vs -DGMK_TUBE_IL_OFF, path taken'),
+        ('test_rt_mode_converges.py', 'the mode the plugin runs (setRtMode) solves every sample: hard driven two-tube stages, 0 failed solves and null <= -120 dB in mono, stereo and scalar; verify-cpp runs that mode'),
         ('test_partition_hung_branch.py', 'V2 dk partition: a Zobel chain hung on a cut node stays in a stage (R1 was dropped from both: cut looked reactive, null -35 dB at 15 kHz)'),
         ('test_verify_cpp_multifreq.py', 'V1 dk verify-cpp judges null at 1k/5k/15k (one verdict per config): reactive-source cut FAILs at 15 kHz, resistive cut PASSes, bad --null-freqs = one FAIL line'),
         ('test_d1_verify_cpp_shipped.py', 'D1 dk verify-cpp binds to shipped generated DK header (no overwrite, rs/load/gnd match, rejects temp/legacy/forged sha in check --release)'),

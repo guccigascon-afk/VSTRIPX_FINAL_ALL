@@ -7,7 +7,6 @@
 //   - resetStatesToDC() / resetToDC(), process() / processSample(), and SMW setPots() perform ZERO heap allocations
 //     and ZERO full M x M LU / dc() solves on the audio thread.
 //   - Call recomputeDC() off-thread if a DC-bias pot changed and you want a new DC operating point.
-#pragma once
 #ifndef GMK_DK_RUNTIME_H
 #define GMK_DK_RUNTIME_H
 
