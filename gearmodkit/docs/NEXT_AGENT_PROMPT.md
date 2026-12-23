@@ -50,6 +50,8 @@
 | CPU `rude_tube` (thử ngoài repo) | v2 chạy tốt, số ở #23; đã lưu gears `docs/evidence-checkpoint` | CẤT, mở lại khi tiếng khóa: đếm lệnh v3, đo thời gian xen kẽ |
 | Soát MP573/TS500 | XONG, báo cáo ở gears `docs/evidence-checkpoint` | Dùng ở M3 (#9), M4 (#34) |
 
+**Mọi nghiên cứu 23/12 (uTracer, `libs.zip`, tool, skill/MCP, model sẵn, CPU, soát bản vẽ):** gears `docs/evidence_2026-12-23/INDEX.tsv` ghi cái gì nằm đâu, đã dùng vào đâu. Tool dùng hằng ngày: `kit/TOOLS.md`. File PDF/ZIP gốc KHÔNG đưa lên repo public (bản quyền), chỉ ghi sha256; Thang giữ bản gốc.
+
 **Đã chốt, không tra lại:** không có model làm sẵn của 3 gear; không tool nào đọc ảnh schematic ra netlist dùng được; WebPlotDigitizer cho số hóa, `netgen` cho so netlist; card EF86/E88CC của ta khớp hơn Reefman; biến áp ra `rude_tube` là 1:1; CPU phẳng tuyệt đối là bất khả thi. Kit đóng băng tính năng: chỉ sửa lỗi chặn gear đang làm. Null với ngspice không chứng minh giống máy thật vì hai bên chung card.
 
 **Bảng việc chi tiết** (thứ tự theo mốc ở trên):
