@@ -160,7 +160,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             if val.upper() not in mods: missing.append(f'{ref} .model {val}')
             L.append(f'Q{ref} {n(P["C"])} {n(P["B"])} {n(P["E"])} {val}')
             kd_, bp_ = cards.get(val.upper(), ('', {})); vb_ = bp_.get('VBBE', 0.0)
-            if vb_ > 0:                                                # ngspice's Gummel-Poon ignores VBBE: a diode B-E carries the breakdown (same exponential; RS = RB + RE, the only other current path is then off)
+            if vb_ > 0:                                                # ngspice's Gummel-Poon ignores VBBE: a diode B-E carries the breakdown (same exponential). It sits outside RB and RE (RS = RB + RE): exact unless the B-C junction conducts at the same time (MP573 +24 dBFS burst: 175 ms, inner junction 160 ms)
                 L += [f'.model {ref}_BE D (IS=1e-30 N={bp_.get("NBBE", 1.0):g} BV={vb_:g} IBV={bp_.get("IBBE", _dk.BJT_DEF["IBBE"]):g} RS={bp_.get("RB", 0.0) + bp_.get("RE", 0.0):g})',
                       f'D{ref}_BE {n(P["B"])} {n(P["E"])} {ref}_BE' if kd_ == 'npn' else f'D{ref}_BE {n(P["E"])} {n(P["B"])} {ref}_BE']
         elif typ in ('NJF', 'PJF', 'JFET', 'NMOS', 'PMOS') and {'D', 'G', 'S'} <= set(P):
