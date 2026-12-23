@@ -41,6 +41,7 @@ Việc khác chỉ nằm chờ trong bảng.
 | 6 | Đồng bộ runtime `2abb3d79` (sau kit#23) sang 4 bản gears + báo cáo MP573 | Đ1 | Subagent đang chạy, nhánh gears `chore/sync-runtime-2f9d2655` (tên cũ, nội dung mới) |
 | 7 | Card EF86 (#15), `kit/TOOLS.md` | Đ2 | Xong code `c863866`, `--fast` rc=0; đang duyệt. EF86 mới: 12 tầng khuếch đại datasheet lệch −0,74..+0,84 dB (cũ −8,97..−2,79), đường cong median 7,8 %; fit trên chính bảng đó nên chưa phải kiểm độc lập, giữ UNVERIFIED |
 | 8 | `rude_tube`: thay 3 card đèn, số hóa lại E88CC/6AS6 bằng tool, sinh lại DSP + bằng chứng, đo CPU tầng pentode GG | Đ2 Đ3 | ĐANG LÀM: bước tiếng, subagent trên gears `feat/rude-tube-tube-cards`. Dữ liệu: gears nhánh `feat/rude-tube-tube-cards`, cuối `DECISIONS.md` |
+| 31 | Đồ LÀM SẴN (không phải tool) cho 3 gear: model linh kiện đo thật (Immler i5, Reefman, `.utd`), mạch SPICE có sẵn, capture máy thật (NAM/TONE3000, IR) để đối chiếu | Đ2 | Subagent đang tìm và so với card của ta. Có cái đo thật tốt hơn thì dùng, bỏ card tự fit. Từ nay tìm mục này TRƯỚC khi fit hay số hóa bất cứ gì |
 | 9 | TS500: null +12 dBu −38 dB, pha 15 kHz, `K` biến áp tạm, `--vfs-out 62.326` fit tay | Đ2 | `libs.zip` không có số liệu. Kế: tìm datasheet OEP của đúng mã biến áp, đo ngoài |
 | 10 | MP573: đo CPU bằng `os-pick --cpu-only --dsp dsp` | Đ3 | Chưa làm |
 | 11 | Dòng lưới `12AU7`: fit từ Vg +5/+10 V, manual uTracer tr. 51 ghi sai số có thể cỡ 1 V | Đ2 | Chưa tính ảnh hưởng |
