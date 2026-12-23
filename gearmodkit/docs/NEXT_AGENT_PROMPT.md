@@ -27,12 +27,12 @@
 | # | Việc | Đích | Trạng thái, bước kế |
 |---|---|---|---|
 | 1 | Pentode GG/XI/CG + WARN lệch DC lưới, kit#23 | Đ2 | Duyệt đạt. Chờ selftest đầy đủ run 51224208665 xanh thì merge |
-| 2 | Kit slim chuẩn Agent Skills + `kit/TOOLS.md` + chặn đọc mắt, nhánh `feat/slim-portable` | Đ1 | `--fast` rc=0; cài thử 7 agent PASS. Đã gộp sẵn kit#23. Cần: PR, selftest đầy đủ, merge |
-| 3 | Đo tool số hóa đồ thị và tool fit đèn; tìm số đo uTracer của EF86/6AS6/E88CC; trả lời "tôi cài gì được" | Đ1 Đ2 | Subagent đang chạy. Kết quả vào `kit/TOOLS.md` |
+| 2 | Kit slim chuẩn Agent Skills + `kit/TOOLS.md` + chặn đọc mắt + sổ việc này, kit#24 (gộp sẵn #23) | Đ1 | `--fast` rc=0; cài thử 7 agent PASS. Chờ selftest đầy đủ run 51224640854 trên `009e774` xanh thì merge |
+| 3 | XONG: đo 5 tool số hóa, 3 tool fit đèn | Đ1 Đ2 | WebPlotDigitizer thắng rõ (0,17/2,6 %; 4 skill khác tối đa 695–942 %). Bản quét Philips dày chạy được: xoay, ngưỡng, opening 5 px, tự khai trục (0,45/3,5 %). Reefman (safe-tube-model-fit) trung vị 1,16 % so với Koren 2,48 % nhưng tối đa 35,2 % so với 26,0 %: GIỮ Koren. Chép vào `kit/TOOLS.md` ở #7 |
 | 4 | XONG: rà `libs.zip` (sha256 `2bb03dff…`, 26 file, gửi lại 23/12) | Đ2 | `circuit-codex` RÀ XONG: không có 6AS6, E88CC, không có số liệu biến áp ngõ ra; sinh ra #15, #16. PDF RÀ XONG: sinh ra #17, #18, #19; không có gì cho TS500 (biến áp OEP), EF86, 6AS6, E88CC. `uTracer` xem #11 |
-| 5 | Soát toàn bộ prompt cũ, tìm việc sót | tất cả | Subagent đang chạy. Mỗi việc sót thành một dòng ở đây |
+| 5 | XONG: soát 71 yêu cầu cũ: 44 xong, 5 bị thay, 19 dở, 2 chưa làm, 1 không rõ | tất cả | Việc sót thành #20–#27 |
 | 6 | Đồng bộ runtime `2f9d2655` sang 4 bản gears + 5 báo cáo MP573 | Đ1 | Subagent đang chạy (`chore/sync-runtime-2f9d2655`). Sau kit#23 runtime đổi nữa: phải đồng bộ lại, gộp với #8 |
-| 7 | Fit pentode (`fit_curve.py pentode` hoặc tool có sẵn), 6 dòng EF86 sai trong fixture, 4 điểm nhỏ còn lại của kit#23 | Đ2 | TẠM DỪNG chờ #3 để khỏi tự viết thừa |
+| 7 | `fit_curve.py pentode` (không tool có sẵn nào xuất đúng phương trình của kit), 6 dòng EF86 sai, 4 điểm nhỏ của kit#23, cập nhật `kit/TOOLS.md`, card #15 | Đ2 | Giao subagent, nhánh `feat/pentode-fit` |
 | 8 | `rude_tube`: thay 3 card đèn, số hóa lại E88CC/6AS6 bằng tool, sinh lại DSP + bằng chứng, đo CPU tầng pentode GG | Đ2 Đ3 | Chờ #1, #3, #4, #7. Dữ liệu: gears nhánh `feat/rude-tube-tube-cards`, cuối `DECISIONS.md` |
 | 9 | TS500: null +12 dBu −38 dB, pha 15 kHz, `K` biến áp tạm, `--vfs-out 62.326` fit tay | Đ2 | `libs.zip` không có số liệu. Kế: tìm datasheet OEP của đúng mã biến áp, đo ngoài |
 | 10 | MP573: đo CPU bằng `os-pick --cpu-only --dsp dsp` | Đ3 | Chưa làm |
@@ -44,6 +44,14 @@
 | 17 | Card `12AX7` sai độ khuếch đại: gm 800 (RCA: 1250 µS), rp 103k (80k) ở 100 V/−1 V, tự tính lại 23/12. Fit lại theo đường cong datasheet, kiểm bằng bảng khuếch đại GE tr. 2 | Đ2 | Giao subagent, nhánh `fix/model-cards` |
 | 18 | Card `VTL5C3` gắn VERIFIED nhãn PerkinElmer nhưng số lấy từ datasheet bản nhái Coolaudio; R lệch 2–5 lần, nhả ~150 ms so với ≤ 35 ms. Fit lại; chặn VERIFIED khi chỉ có điểm tiêu biểu mà datasheet có đường cong | Đ1 Đ2 | Cùng nhánh #17 |
 | 19 | `NE5532`/`NE5534` chạy SR mặc định 10 V/µs, datasheet TI trong `libs.zip`: 5 và 6 (theo điều kiện đo): ghi `SR=`; điện dung liên cực của triode; test biến áp bằng số Lundahl | Đ2 | SR cùng nhánh #17; phần còn lại chưa làm |
+| 20 | V-STRIP X: CPU ~40 %, chưa có gate riêng, alias chưa chặn, hài MU524 chưa chấm | Đ2 Đ3 | Trước đây không nằm trong plan nào. Xếp sau #9 |
+| 21 | Nguồn chưa vắt: `search_plan.tsv` của MP573 và `rude_tube` còn 18/18 TODO; `targets.tsv` chưa có dòng THD; MP573 chưa có neo số đo máy thật | Đ2 | Chưa làm; giao subagent sau #6. Sẵn có: số đo `.utd` ECC81/82/83, PF86 ở `audio-projects/tube-models` (GitHub) |
+| 22 | 219 bài SoundSkulptor chưa trích, chưa gắn vào node mạch | Đ2 | Chưa làm; giao subagent |
+| 23 | CPU: `rude_tube` 73 %, V-STRIP X 40 %; đo trên máy của Thang | Đ3 | Đo lại sau #8; máy Thang chưa nối |
+| 24 | Tiêu chí "hết cỡ" chỉ còn trong archive; chưa gear nào được chấm theo nó | Đ2 | Đưa lại vào `kit/AGENTS.md`, chấm TS500 đầu tiên |
+| 25 | Cài kit trên máy sạch như một nhân viên (Windows; macOS chưa kiểm); chạy thử trong DAW thật | Đ1 | Chưa làm |
+| 26 | Bỏ chữ ABX còn sót (`kit/README.md`, `ear.py`, skill gmk-dsp) theo yêu cầu cũ | Đ1 | Chưa làm |
+| 27 | Skill `dsp-master` Thang nhắc: không thấy trong 2 repo | ? | Tìm trong prompt gốc rồi quyết |
 | 14 | Tag Kit 1.0 | Đ1 | Sau #1, #2, #7, #17, #18 và selftest đầy đủ xanh trên HEAD |
 
 **Chờ tín hiệu, không tự làm:** VS1 segfault pluginval (cần backtrace từ `run_crashcatch.sh`); rewrite lịch sử PDF trên repo public (Thang chưa quyết).
