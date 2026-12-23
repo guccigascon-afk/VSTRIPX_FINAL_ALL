@@ -4,6 +4,7 @@
 - Netlist đã lock từ S1/S2 + `sync_map.tsv` + `<models.lib>`.
 
 ## Bước
+- Trước khi viết mã hoặc đọc bằng mắt: `gmk.py tools S3` (hoặc `gmk.py tools <việc>`).
 Từ thư mục Project, `NL="<net> --models spice/models.lib --map sync_map.tsv --in <IN> --out <OUT>"` (+ `--set SW1=HI,P1=0.3`: pot vào C++; nhiều cấu hình `--config "A=..;B=.."`).
 1. `gmk.py audit-diff $NL --levels -10,0,10` và `audit-mutate` (AGENTS › Bất biến 5, `20/20 CAUGHT`).
 2. `gmk.py dk verify-cpp $NL --os 8 --oracle-spice --level <dBu dưới clip>` (mặc định 0 dBu, quá clip với mic pre; null `<= -120 dB`, `fails == 0`).

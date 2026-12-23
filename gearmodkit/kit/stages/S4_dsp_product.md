@@ -4,6 +4,7 @@
 - Oracle DSP đã qua S3 (`null <= -120 dB`, `fails == 0`).
 
 ## Bước
+- Trước khi viết mã hoặc đọc bằng mắt: `gmk.py tools S4` (hoặc `gmk.py tools <việc>`).
 0. `gmk.py os-pick $NL --levels <làm việc>,<ép mạnh nhất>` TRƯỚC, `dk bridge` với đúng `--os N [--linearize ..]` nó in (ghi vào `- emit:`), rồi `os-pick --cpu-only --dsp dsp`: CPU **stereo cả plugin** (WARN > `25 %` một nhân, FAIL > `95 %`). Bảng CPU vào `DECISIONS.md`.
 1. Tối ưu theo AGENTS › 4b, dừng khi lợi CPU `< 5%`. `os-pick` đã tự bỏ linh kiện không nghe ra.
 2. `gmk.py audit-4b $NL --dsp dsp --levels <d1,d2,d3> [--params '{"drive":0}']`: render qua `Engine` plugin (bù PDC), so Oracle 8x: null, gain tuyệt đối (> 0.5 dB = SỬA), THD; thêm 1 negative control FAIL (`--params '{"output":1}'`). SAT base: `--vfs-in/--vfs-out`; WAV ngoài: `--product`.

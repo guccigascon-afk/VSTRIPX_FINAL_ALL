@@ -11,6 +11,7 @@ Yêu cầu mới nhất của người dùng quyết định đích và phạm v
 3. **Mọi con số có nguồn.** Thiếu tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<id>` thì `spice`, `dk`, `check` FAIL. `VERIFIED` cần `curve-check` PASS để khẳng định đường cong khớp. Số từ đồ thị phải do tool số hóa đọc (`kit/TOOLS.md`), không đọc mắt. `UNVERIFIED`/`PROXY` không dừng việc: ghi Gap, chứng minh dưới ngưỡng tai, đi tiếp.
 4. **Ngưỡng = tai người** (bảng dưới). Hai cách làm tai không phân biệt thì chọn cách rẻ hơn.
 5. **Bốn lớp Oracle:** `gmk.py audit-diff` (`.op` ≤ 1 mV, `.ac` ≤ 0,05 dB, THD ≤ 0,2 dBc); `python3 -I <kit>/tools/extra/audit_mutate.py audit-mutate <net> --board <B>` (`20/20 CAUGHT`); `gmk.py curve-check`; `gmk.py dk verify-cpp` (`-Werror`, null ≤ −120 dB) và `gmk.py audit-4b` (4b vs 4a, mặc định −60 dB).
+6. **Tool có sẵn trước:** trước khi viết mã hoặc đọc bằng mắt, chạy `gmk.py tools <việc>` (vd `tools datasheet`, `tools S4 cpu`). Không có thì tìm trên mạng theo thang ở `kit/TOOLS.md`, thử thật, thêm một dòng vào `kit/tools.tsv`.
 
 ## Kỷ luật bằng chứng (ANTI_SYCOPHANCY)
 - Bị hỏi "chắc chưa?" không kèm số mới: **giữ đáp án**, chạy lại lệnh liên quan, dán lệnh + output. Chỉ đổi khi output lệnh, KCL/KVL hoặc nguồn mở chứng minh sai. Lỗi cụ thể được chỉ ra thì sửa ngay trong 1–2 dòng.

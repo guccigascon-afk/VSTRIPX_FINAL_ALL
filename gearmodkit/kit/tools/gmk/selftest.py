@@ -1266,6 +1266,7 @@ def selftest_standalone(fast=False):
         ('test_sources_ledger.py', 'sources ledger (G1/C6): capture-time body_sha chained in fetch_ledger.tsv; forged body+header+row sha -> audit FAIL'),
         ('test_f1_friction.py', 'F1 staff friction: ac/spice ac end in `=>`, stage next fills IN/OUT from evidence, os-pick progress on stderr, doctor explains its counts'),
         ('test_sources_fetch.py', 'sources fetch/attach: kit captures the page, quote must be in it, 403 chain, BLOCKED never concludes, audit refuses WebFetch/manual rows'),
+        ('test_tools_lookup.py', 'gmk.py tools: catalogue kit/tools.tsv complete, no duplicates, lookup by word/stage/state, rule line in AGENTS and stages'),
         ('test_sources_browser.py', 'sources fetch: JavaScript page read by the optional Playwright step; none without Playwright, on 403, bot check or robots disallow'),
         ('test_reg_adj.py', 'REG_ADJ: dk op / ngspice / gmk ac agree with the hand-calculated current sink'),
         ('test_zener_knee.py', 'spice deck: zener knee <= 0 split, spice thd runs and agrees with dk'),

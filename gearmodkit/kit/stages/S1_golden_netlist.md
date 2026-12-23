@@ -4,6 +4,7 @@
 - Schematic donor + BOM + bảng chân + `DECISIONS.md` từ S0.
 
 ## Bước
+- Trước khi viết mã hoặc đọc bằng mắt: `gmk.py tools S1` (hoặc `gmk.py tools <việc>`).
 1. Dựng `netlist/<MÁY>_R1.net` đúng `.section <BOARD> 1` và pin.
    - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist hay ghi tỉ số tổng (vd 2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau biến áp.
 2. Chạy `python3 -I <kit>/tools/extra/s1_check.py`:

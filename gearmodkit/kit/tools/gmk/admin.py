@@ -1,5 +1,5 @@
 """gmk.admin — version, doctor, dsp-stamp. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import os, sys
+import os, re, sys
 from gmk.core import HERE, KIT, VERSION, dsp_stamp_line, install_hint, is_windows, sha
 
 def find_juce(root='.'):
@@ -134,3 +134,19 @@ def cmd_dsp_stamp(a):
     root = a[a.index('--root') + 1] if '--root' in a else '.'
     line = dsp_stamp_line(root); print(line)
     sys.exit(1 if line.startswith('# dsp stamp: none') else 0)
+
+def cmd_tools(a):
+    """gmk.py tools [word ... | S0..S5 | USE|OPTION|UNTRIED|NO]   ready-made tools from kit/tools.tsv, best state first"""
+    import unicodedata
+    plain = lambda s: ''.join(c for c in unicodedata.normalize('NFD', s.lower().replace('\u0111', 'd')) if not unicodedata.combining(c))
+    states = ('USE', 'OPTION', 'UNTRIED', 'NO'); tsv = os.path.join(KIT, 'tools.tsv')
+    rows = [l.split('\t') for l in open(tsv, encoding='utf8').read().splitlines() if l and l[0] != '#'][1:]
+    if not a:
+        print(f'{len(rows)} tool: ' + ', '.join(f'{s} {sum(r[8] == s for r in rows)}' for s in states) + '\nTra: gmk.py tools <từ khóa> | S0..S5 | USE|OPTION|UNTRIED|NO (ghép được, vd `tools S4 cpu`)'); return
+    for w in a:
+        if re.fullmatch(r'[sS][0-5]', w): rows = [r for r in rows if r[2] in (w.upper(), 'all')]
+        elif w in states: rows = [r for r in rows if r[8] == w]
+        else: rows = [r for r in rows if plain(w) in plain(' '.join(r))]
+    if not rows: sys.exit(f'Không có tool nào khớp {" ".join(a)!r}. Thử từ khác (tiếng Việt hoặc Anh); vẫn không có thì tìm trên mạng theo kit/TOOLS.md, chạy thử, rồi thêm một dòng vào kit/tools.tsv.')
+    for r in sorted(rows, key=lambda r: states.index(r[8])):
+        print(f'{r[8]} {r[2]} {r[0]}: {r[1]}\n    {r[9]} [{r[10]}]\n    {r[3]} | {r[4]} | {r[5]} | Linux: {r[6]} | Windows: {r[7]}')

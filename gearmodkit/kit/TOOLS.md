@@ -1,6 +1,6 @@
 # TOOLS: việc nào dùng tool nào
 
-Trước khi tự viết script hoặc đọc bằng mắt: tìm việc ở bảng này. Không có trong bảng thì tìm trên mạng trước (GitHub, PyPI/npm, chợ skill/MCP của agent bạn đang dùng), chạy thử trên một file thật, rồi thêm một dòng vào đây kèm số đo. "Không có tool" chỉ được nói khi kèm danh sách truy vấn đã chạy.
+Trước khi tự viết script hoặc đọc bằng mắt: chạy `gmk.py tools <từ khóa hoặc S0..S5>` (kho đầy đủ: `kit/tools.tsv`, ý nghĩa cột ở đầu file); bảng dưới là các tool kit dùng thường xuyên. Không có thì tìm trên mạng trước (GitHub, PyPI/npm, chợ skill/MCP của agent bạn đang dùng), chạy thử trên một file thật, rồi thêm một dòng vào `kit/tools.tsv` kèm số đo. "Không có tool" chỉ được nói khi kèm danh sách truy vấn đã chạy.
 
 | Việc | Tool | Đã đo |
 |---|---|---|

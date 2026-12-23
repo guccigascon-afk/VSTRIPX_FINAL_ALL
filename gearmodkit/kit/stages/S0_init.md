@@ -4,6 +4,7 @@
 - Gear đích + phạm vi đo/âm thanh.
 
 ## Bước
+- Trước khi viết mã hoặc đọc bằng mắt: `gmk.py tools S0` (hoặc `gmk.py tools <việc>`).
 1. `gmk.py init <Project> --name <Tên> --code <Mã4KýTự> --comp-base` (tạo `DECISIONS.md`, `sync_map.tsv`, `sources/manifest.tsv`, `sources/search_log.tsv`, `netlist/`, `spice/`, `results/`, `dsp/`).
 2. Sound Brief 5 dòng cạnh đích đo trong `DECISIONS.md`; **Bản đồ linh hồn** (AGENTS › HW) **trước** bảng Gap.
    Ví dụ: `Ấm nhẹ bậc 2 ở dải thấp, nén mượt từ +4 dBu, không bệt transient.`
