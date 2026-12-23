@@ -519,6 +519,7 @@
                     dqbbe = dq1be * (1 + sq) / 2 + q1 * dsq * dc_[8] * gbe / 2;
                     dqbbc = dq1bc * (1 + sq) / 2 + q1 * dsq * dc_[9] * gbc / 2;
                 }
+                if (vbe < dc_[11]) { const double eb = p[19] * expCutoff(-(vbe + p[17]) * dc_[10]); cben -= eb; gben += eb * dc_[10]; }   // reverse breakdown, base current only
                 double it = (cbe - cbc) * iqb;
                 i[k] = it - cbc * dc_[5] - cbcn;
                 i[k + 1] = cbe * dc_[4] + cben + cbc * dc_[5] + cbcn;
@@ -583,6 +584,7 @@
             if constexpr ((GMK_DEV_MASK & (1u << 1)) != 0) if (d.kind == 1) {
                 double a = vnew[k], b = vnew[k + 1];
                 vnew[k] = pnjlim(a, vold[k], p[3] * VT, vcrit[k]); vnew[k + 1] = pnjlim(b, vold[k + 1], p[4] * VT, vcrit[k + 1]);
+                if (p[17] > 0.0 && vnew[k] < -p[17]) vnew[k] = -p[17] - pnjlim(-(vnew[k] + p[17]), -(vold[k] + p[17]), p[18] * VT, d.c[12]);
                 hit |= (vnew[k] != a) || (vnew[k + 1] != b);
             }
         }

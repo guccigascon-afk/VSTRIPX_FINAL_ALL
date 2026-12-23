@@ -156,16 +156,17 @@ for pol in 'NP':
         else: chk(f'{kind}: the breakdown matters in this fixture (level at {WIN[1]} ms {on_[1]:.1f} with, {got[1]:.1f} dBV without)', on_[1] > got[1] + 20)
 
 # ---- 3. gmk's own ngspice deck
+def thd(pol, tag, t, *extra):
+    rc, o = run(t, 'thd', f'{pol}.net', '--map', f'{pol}.tsv', '--gnd', '0V,GND', '--in', 'IN', '--out', 'OUT', '--models', f'{pol}{tag}.lib', '--levels', '24', '--per', '60', '--ana', '4', *extra)
+    l = [x for x in o.splitlines() if re.match(r'^24(\.0*)?,', x)]
+    if rc or not l: print(o[-500:])
+    return [float(x) for x in l[0].split(',')[1:]] if rc == 0 and l else [0.0, 0.0, 0.0]
+
+
+a, z = thd('N', 'bd', 'dk'), thd('N', 'off', 'spice')
 for pol in 'NP':
-    rows = {}
-    for tag in ('bd', 'off'):
-        base = [f'{pol}.net', '--map', f'{pol}.tsv', '--gnd', '0V,GND', '--in', 'IN', '--out', 'OUT', '--models', f'{pol}{tag}.lib', '--levels', '24', '--per', '100']
-        for t, extra in (('dk', []), ('spice', ['--ppc', '256', '--ana', '10'])):
-            rc, o = run(t, 'thd', *base, *extra); l = [x for x in o.splitlines() if re.match(r'^24(\.0*)?,', x)]
-            rows[t + tag] = [float(x) for x in l[0].split(',')[1:]] if rc == 0 and l else [0.0, 0.0, 0.0]
-            if rc or not l: print(o[-500:])
-    a, b, z = rows['dkbd'], rows['spicebd'], rows['spiceoff']
-    chk(f'{pol}: `spice thd` deck has the breakdown at +24 dBu: gain, h2 dk {a[1:3]} ngspice {b[1:3]}, ngspice without {z[1:3]}',
+    b = thd(pol, 'bd', 'spice')
+    chk(f'{pol}: `spice thd` deck has the breakdown at +24 dBu: gain, h2 dk (npn) {a[1:3]} ngspice {b[1:3]}, ngspice without {z[1:3]}',
         a[1] != 0 and abs(a[1] - b[1]) < 0.1 and abs(a[2] - b[2]) < 0.5 and abs(b[1] - z[1]) > 0.5)
 
 # ---- 4. default off

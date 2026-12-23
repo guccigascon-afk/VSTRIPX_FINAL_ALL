@@ -279,7 +279,7 @@ def simulate(ss, u):
 # Device equations = SPICE3/ngspice DC equations (Gummel-Poon without charges, Shockley diode), so that ngspice run on
 # the `matched` model card (same parameters, charges and RB modulation removed) is a pure test of this solver.
 VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15          # ngspice-42 constants at TNOM 27 C
-BJT_KEYS = ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE')
+BJT_KEYS = ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE', 'VBBE', 'NBBE', 'IBBE')     # VBBE/NBBE/IBBE: base-emitter breakdown, names and form of VBIC; VBBE 0 = none
 DIODE_KEYS = ('IS', 'N', 'RS', 'BV', 'IBV', 'NBV')   # NBV: breakdown emission (ngspice); absent = N
 JFET_KEYS = ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')
 TRIODE_KEYS = ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG: grid current Ig = GG (ln(1+exp(CG Vgk))/CG)^XI (Dempwolf & Zoelzer, DAFx-11 eq. 11 without Ig0)
@@ -289,7 +289,7 @@ OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TA
 VCA_KEYS = ('EC_MV', 'R_IN', 'I_MAX')
 OTA_KEYS = ('VT_OTA', 'IS_ABC', 'N_ABC')
 PENTODE_KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG as TRIODE; GG > 0 replaces ISG
-BJT_DEF = dict(IS=1e-16, BF=100, BR=1, NF=1, NR=1, VAF=0, VAR=0, IKF=0, IKR=0, ISE=0, NE=1.5, ISC=0, NC=2, NKF=0.5, RB=0, RC=0, RE=0)
+BJT_DEF = dict(IS=1e-16, BF=100, BR=1, NF=1, NR=1, VAF=0, VAR=0, IKF=0, IKR=0, ISE=0, NE=1.5, ISC=0, NC=2, NKF=0.5, RB=0, RC=0, RE=0, VBBE=0, NBBE=1, IBBE=1e-6)
 DIODE_DEF = dict(IS=1e-14, N=1, RS=0, BV=0, IBV=1e-3)
 JFET_DEF = dict(VTO=-2.0, BETA=1e-4, LAMBDA=0.0, IS=1e-14, N=1.0, RD=0.0, RS=0.0)
 TRIODE_DEF = dict(MU=100.0, EX=1.4, KG1=1060.0, KP=600.0, KVB=300.0, ISG=0.0, NG=1.5, GG=0.0, XI=1.5, CG=10.0)
@@ -594,6 +594,9 @@ class Devices:
             dic_be = gbe / qb - it / qb * dqbbe
             dic_bc = -gbc / qb - it / qb * dqbbc - gbc / p['BR'] - gbcn
             dib_be = gbe / p['BF'] + gben
+            if p.get('VBBE', 0.0) > 0.0:                    # base-emitter breakdown: Ib -= IBBE exp(-(vbe + VBBE)/(NBBE Vt)); nothing above the cutoff exp(-45)
+                vb = p['NBBE'] * VT; a = -(vbe + p['VBBE']) / vb
+                if a > -45.0: eb = p['IBBE'] * math.exp(min(a, 200.0)); ib -= eb; dib_be += eb / vb
             dib_bc = gbc / p['BR'] + gbcn
             # polarity: v already multiplied by pol; currents returned in the device's own sign (pol applied by the incidence)
             i[k], i[k + 1] = ic, ib
@@ -635,6 +638,9 @@ class Devices:
             else:
                 for j, n in ((k, p['NF']), (k + 1, p['NR'])):
                     vt = n * VT; out[j] = pnjlim(vnew[j], vold[j], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30))))
+                bv = p.get('VBBE', 0.0)
+                if bv > 0.0 and out[k] < -bv:
+                    vb = p['NBBE'] * VT; out[k] = -bv - pnjlim(-(out[k] + bv), -(vold[k] + bv), vb, vb * math.log(vb / (math.sqrt(2) * p['IBBE'])))
         return out
 
 

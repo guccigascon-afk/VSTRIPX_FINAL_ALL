@@ -81,6 +81,9 @@ public:
             d.c[4] = 1.0 / p[1]; d.c[5] = 1.0 / p[2];
             d.c[6] = p[5] != 0 ? 1.0 / p[5] : 0.0; d.c[7] = p[6] != 0 ? 1.0 / p[6] : 0.0;
             d.c[8] = p[7] != 0 ? 1.0 / p[7] : 0.0; d.c[9] = p[8] != 0 ? 1.0 / p[8] : 0.0;
+            const double vb = p[18] * VT;                                     // base-emitter breakdown: evaluated below c[11] only, where IBBE exp(-(vbe + VBBE)/vb) > IBBE exp(-45)
+            d.c[10] = p[17] > 0.0 ? 1.0 / vb : 0.0; d.c[11] = p[17] > 0.0 ? 45.0 * vb - p[17] : -1e300;
+            d.c[12] = p[17] > 0.0 ? vb * std::log(vb / (std::sqrt(2.0) * p[19])) : 0.0;
         }
         blk.assign(nv, 0); bsz.assign(nv, 1);                                 // Ji is block diagonal: 2x2 per BJT, 1x1 otherwise
         for (auto& d : dev) {
@@ -104,7 +107,7 @@ public:
             const double* p = d.p; const int k = d.k;
             switch (d.kind) {
                 case 0: curv[k] = 1.0 / (p[1] * VT); if (p[3] > 0.0) curv[k] = std::max(curv[k], 1.0 / ((p[5] > 0.0 ? p[5] : p[1]) * VT)); break;
-                case 1: curv[k] = 1.0 / (p[3] * VT); curv[k + 1] = 1.0 / (p[4] * VT); break;
+                case 1: curv[k] = 1.0 / (p[3] * VT); curv[k + 1] = 1.0 / (p[4] * VT); if (p[17] > 0.0) curv[k] = std::max(curv[k], 1.0 / (p[18] * VT)); break;
                 case 2: curv[k] = 1.0 / p[0]; break;
                 case 3: curv[k] = curv[k + 1] = 1.0 / (p[4] * VT); break;
                 case 4: curv[k + 1] = 1.0 + p[3] / std::sqrt(p[4] > 1.0 ? p[4] : 1.0); curv[k] = curv[k + 1] / std::max(p[0], 1.0);   // the plate bends the current mu times less than the grid
