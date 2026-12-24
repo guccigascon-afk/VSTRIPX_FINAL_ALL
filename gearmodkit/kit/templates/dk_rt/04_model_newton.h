@@ -580,7 +580,12 @@
                 if ((vold[k] - vc) * (vnew[k] - vc) < 0.0 && std::fabs(vnew[k] - vold[k]) > 5.0 * vw) { vnew[k] = vc; hit = true; }
                 continue;
             }
-            if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) continue;
+            if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) {       // G4: same step limit as dk_engine.py (OPAMP_O)
+                const double a = vold[k] - p[0], b = vnew[k] - p[0], m_ = std::max(p[1], 2.0 * std::fabs(a));
+                if (a * b < 0.0 && std::fabs(b - a) > p[1]) { vnew[k] = p[0]; hit = true; }
+                else if (std::fabs(b) > m_) { vnew[k] = p[0] + std::copysign(m_, b); hit = true; }
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 1)) != 0) if (d.kind == 1) {
                 double a = vnew[k], b = vnew[k + 1];
                 vnew[k] = pnjlim(a, vold[k], p[3] * VT, vcrit[k]); vnew[k + 1] = pnjlim(b, vold[k + 1], p[4] * VT, vcrit[k + 1]);
