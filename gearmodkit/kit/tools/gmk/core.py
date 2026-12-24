@@ -260,6 +260,7 @@ def page_ok(page):
     """A page/coordinate somebody can open. `?`, `-`, none, unknown, N/A, TODO, `<p>`, 0, `p.?` ... are placeholders. One rule for the schematic, VERIFIED models and `sources add --drawing`."""
     s = (page or '').strip().lower()
     if '?' in s or re.search(r'<[^>]*>', s) or re.fullmatch(r'n\W?a\W?', s): return False
+    if re.fullmatch(r'(?:p|pp|pg|pages?|trang|tr|sheet)\W*x|sheet\W*n', s): return True       # page ten in roman numbers, sheets named X and N; `x` alone and `p.N` are placeholders
     return any(t not in _NO_PAGE and t.strip('0') for t in re.findall(r'[^\W_]+', s))
 
 def section(text, title):
@@ -347,16 +348,16 @@ _NEW_LINE = re.compile(rf'[ \t]*(?:{_BULLET}|#|\||>|(?!NONE\b)\w+[ \t]*:)', re.I
 _COMMENT = ' <!-- --> '
 
 def schematic_values(text):
-    """The whole text of every `schematic:` line of the Gate, with the lines that belong to it (wrapped, indented under it). Nothing is dropped: brackets and comments stay, so a guess written there is seen."""
-    vals = []
+    """[(value, line as written)] of every `schematic:` line of the Gate, with the lines that belong to it (wrapped, indented under it). Nothing is dropped: brackets and comments stay, so a guess written there is seen."""
+    vals = []; add = lambda v, l: vals.append((v, l.replace(_COMMENT, '').strip()))
     for sec in re.findall(r'^## Gate\s*$(.*?)(?=^## |\Z)', md_visible(text, code=True, mark=_COMMENT), re.M | re.S):
         base, gap = None, True
         for l in sec.split('\n'):
             if not l.replace(_COMMENT.strip(), '').strip(): gap = gap or not l.strip(); continue
             ind = _indent(l); m = _SCH_LINE.match(l)
-            if base is not None and (ind > base or not gap and not m and not _NEW_LINE.match(l)): vals[-1] += ' ' + l.strip()
-            elif m and ind < 4: vals.append(m.group(1).strip()); base = ind
-            elif m and (not gap or re.search(r'\bNONE\b', l, re.I)): vals.append('(line indented 4 spaces or more) ' + m.group(1).strip()); base = ind
+            if base is not None and (ind > base or not gap and not m and not _NEW_LINE.match(l)): vals[-1] = (vals[-1][0] + ' ' + l.strip(), vals[-1][1])
+            elif m and ind < 4: add(m.group(1).strip(), l); base = ind
+            elif m and (not gap or re.search(r'\bNONE\b', l, re.I)): add('(line indented 4 spaces or more) ' + m.group(1).strip(), l); base = ind
             else: base = None
             gap = False
     return vals
@@ -370,7 +371,7 @@ def drawing_err(root, target, text=''):
     if not raw.strip(b'\0\xef\xbb\xbf\xff\xfe \t\r\n'): return f'{target} is empty'
     h = sha(fp); rows = net_rows(text)
     if any(h.startswith(r['sha']) for r in rows): return f'{target} is a netlist of this project, not the drawing it was read from'
-    own = [f for pat in ('*.md', '*.tsv', '*.net', '*.cir', '*.lib', 'docs/*.md', 'netlist/*', 'spice/*') for f in glob.glob(os.path.join(glob.escape(root), pat))]
+    own = [f for pat in ('*', 'docs/*.md', 'netlist/*', 'spice/*') for f in glob.glob(os.path.join(glob.escape(root), pat)) if f.lower().endswith(('.md', '.net', '.cir', '.lib', '.tsv', '.map'))]      # text the project writes; a scan kept beside the netlist is no such file
     own += [os.path.join(root, f) for f in [r['file'] for r in rows] + [v for k in ('netlist', 'map', 'lib', 'targets') for v in gate_cfg(text).get(k) or []] if f]
     parts = lambda f: {' '.join(l.split()) for l in read_text(f).splitlines() if l.strip() and l.lstrip()[0] not in '#*;'}
     mine = parts(fp) if len(raw) < 2_000_000 else set()
@@ -385,7 +386,7 @@ def schematic_gate(text, manifest, root):
     Only ids may stand on the line; NONE anywhere on it, brackets included, = guessed. -> ('ok', what was read) | ('guessed', reason) | ('bad', what to fix)."""
     hid = md_open(text)
     if hid: return 'bad', f'DECISIONS line {hid}: a code fence or `<!--` comment starts here and does not clearly end, so everything after it is ignored: close it at the same indent, or delete it'
-    vals = [v for v in schematic_values(text) if v]; filled = [v for v in vals if not re.fullmatch(r'<[^<>]*>', v)]
+    said = dict(x for x in schematic_values(text) if x[0]); vals = list(said); filled = [v for v in vals if not re.fullmatch(r'<[^<>]*>', v)]
     for v in filled:
         m = re.search(r'(?<![\w.-])NONE(?![\w-])', v, re.I)
         if not m: continue
@@ -412,6 +413,8 @@ def schematic_gate(text, manifest, root):
             de = drawing_err(root, e['target'], text)
             bad.append(f'{t}: {de}') if de else ok.append(f'{t} {e["target"]} {e["page"]}')
     if junk: bad.append(f'text that is no id: {" ".join(junk)} (only ids stand on this line; part of the wiring guessed: `- schematic: NONE <reason>`)')
+    odd = [said[v] for v in filled if any(x.strip('`') not in manifest for x in re.split(r'[,;\s]+', v) if x.strip('`'))]
+    if odd: bad.append('read from the Gate line ' + ', '.join(f'"{l[:120]}"' for l in odd) + ' (a remark must not begin with "schematic")')
     return ('bad', '; '.join(bad)) if bad else ('ok', ' | '.join(ok))
 
 def dsp_stamp(root, cfg):

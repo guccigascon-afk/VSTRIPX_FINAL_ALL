@@ -129,7 +129,7 @@ def _cmd_check(a):
                     s_errs.append(f'{n_}: src={sid} not in manifest (Project or kit)')
                 elif st_ == 'VERIFIED':
                     ent = manifest.get(sid) or kit_ledger[sid]
-                    if ent['kind'] not in OPENED: s_errs.append(f'{n_}: VERIFIED requires kind=file (got {ent["kind"]})')
+                    if ent['kind'] not in OPENED: s_errs.append(f'{n_}: VERIFIED requires kind=file or drawing (got {ent["kind"]})')
                     if not page_ok(ent['page']): s_errs.append(f'{n_}: VERIFIED requires page/coord in manifest')
         msg = f'{lp}: ' + ' | '.join(f'{k} {len(v)}' + (f' ({" ".join(v[:6])})' if k != 'VERIFIED' else '') for k, v in sorted(by.items()))
         proxy_lib.extend(by.get('PROXY', []))                # --release: judged below, once the netlist says which board uses them (L39)

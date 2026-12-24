@@ -82,7 +82,7 @@ def _check_models(root, cfg, manifest, kit_ledger):
             elif st_ == 'VERIFIED':
                 ent = manifest.get(sid) or kit_ledger.get(sid)
                 if ent and ent['kind'] not in OPENED:
-                    issues.append(f'{n_}: VERIFIED requires kind=file')
+                    issues.append(f'{n_}: VERIFIED requires kind=file or drawing')
                 elif ent and not page_ok(ent['page']):
                     issues.append(f'{n_}: VERIFIED requires page/coord in manifest')
     return issues
