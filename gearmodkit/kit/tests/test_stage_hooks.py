@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """0.14.2 test: `gmk.py stage` (S0-S2) gates + `gmk_hooks.py` SessionStart/PreToolUse. Usage: test_stage_hooks.py <gmk.py>"""
-import json, os, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 
@@ -114,8 +114,12 @@ try:
     )
     rc, o, e = run_gmk('lock', 'netlist/DEMO_R1.net', '--root', proj)
     chk('lock R1 golden netlist', rc == 0, o + e)
+    open(os.path.join(proj, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing the netlist was read from\n' + open(net1, encoding='utf-8').read())
+    rc, o, e = run_gmk('sources', 'add', 'sch', 'sources/sch.txt', '--page', 'p.1', '--root', proj)      # Gate `schematic:` (required by S1)
+    chk('sources add the drawing', rc == 0, o + e)
 
     dec = open(dec_p, encoding='utf-8').read()
+    dec = re.sub(r'^- schematic: <.*>$', '- schematic: sch', dec, flags=re.M)
     dec = (
         dec.replace('<khối>', 'Buffer')
         .replace('<ref, tầng>', 'R1/R2')

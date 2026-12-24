@@ -53,7 +53,9 @@ def main():
         sys.path.insert(0, os.path.dirname(GMK))
         from gmk import core as gm
 
+        open(os.path.join(P, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing the netlist was read from\n' + open(os.path.join(P, 'netlist', 'CE_R1.net'), encoding='utf-8').read())   # Gate `schematic:` (required by --release)
         open(os.path.join(P, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
+            f'sch\tfile\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
             's_unv\turl\thttps://example.com/2n3904\t2026-12-16\t-\tp.1\t2N3904 datasheet\n'
         )
         srows = []
@@ -97,6 +99,7 @@ def main():
             '- map: sync_map.tsv\n'
             '- lib: spice/models.lib\n'
             '- sources: sources/manifest.tsv\n'
+            '- schematic: sch\n'
             '- dsp: dsp/source/ce_dk.h\n'
             '- dsp_src: dsp/source/*\n'
             '- emit: dsp/source/ce_dk.h --in IN --out OUT\n'

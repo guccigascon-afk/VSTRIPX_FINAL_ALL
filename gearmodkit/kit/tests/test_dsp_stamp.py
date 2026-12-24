@@ -51,7 +51,9 @@ try:
     sys.path.insert(0, os.path.dirname(GMK))
     from gmk import core as gm
 
+    open(os.path.join(P, "sources", "sch.txt"), "w", encoding="utf-8").write("test drawing the netlist was read from\n" + net_txt)   # Gate `schematic:` (required by --release)
     open(os.path.join(P, "sources", "manifest.tsv"), "w", encoding="utf-8").write(
+        f"sch\tfile\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n"
         "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
         "s_prx\turl\thttps://example.com/p\t2026-12-07\t-\t-\tproxy test\n"
     )
@@ -78,7 +80,7 @@ try:
     dec_p = os.path.join(P, "DECISIONS.md")
     open(dec_p, "w", encoding="utf-8").write(
         "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n## Netlist (nguồn duy nhất)\n"
+        "- sources: sources/manifest.tsv\n- schematic: sch\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n## Netlist (nguồn duy nhất)\n"
         "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
     )
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")

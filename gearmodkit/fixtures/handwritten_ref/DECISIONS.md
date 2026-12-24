@@ -6,6 +6,7 @@
 - map: sync_map.tsv
 - lib: spice/models.lib
 - sources: sources/manifest.tsv
+- schematic: ref_sch
 - targets: targets.tsv
 - dsp: source/ModelData.h+sync_map.tsv@MAIN
 - dsp_src: source/*

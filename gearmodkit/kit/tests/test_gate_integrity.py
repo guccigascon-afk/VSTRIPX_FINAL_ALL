@@ -59,7 +59,9 @@ try:
     wr("spice/models.lib", "* gmk: UNVERIFIED src=s_unv\n.MODEL D_TEST D (IS=1e-14 N=1.0 RS=1.0)\n")
     wr("sync_map.tsv", "R1\t-\tsource\tschematic\t10k\n")
     wr("source/ModelData.h", "constexpr double R1 = 10000.0;\n")
-    wr("sources/manifest.tsv", "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n")
+    wr("sources/sch.txt", "test drawing the netlist was read from\n" + rd("netlist/T.net"))      # Gate `schematic:` (required by --release)
+    wr("sources/manifest.tsv", "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
+       f"sch\tfile\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n")
     rows = []
     for c_ in ("repo", "project", "designer-forum", "build-thread", "bench", "patent", "datasheet", "web"):
         if c_ in ("repo", "project"):
@@ -74,7 +76,7 @@ try:
         rows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
     wr("sources/search_log.tsv", "\n".join(rows) + "\n")
     wr("DECISIONS.md",
-       "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n- sources: sources/manifest.tsv\n"
+       "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n- sources: sources/manifest.tsv\n- schematic: sch\n"
        "- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n"
        "## Netlist (nguồn duy nhất)\n| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n")
     r = run("lock", "netlist/T.net", "--name", "R1", "--root", ".")

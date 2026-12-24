@@ -52,7 +52,9 @@ try:
     sys.path.insert(0, os.path.dirname(GMK))
     from gmk import core as gm
 
+    open(os.path.join(P, "sources", "sch.txt"), "w", encoding="utf-8").write("test drawing the netlist was read from\n" + net_txt)   # Gate `schematic:` (required by --release)
     open(os.path.join(P, "sources", "manifest.tsv"), "w", encoding="utf-8").write(
+        f"sch\tfile\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n"
         "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
         "s_prx\turl\thttps://example.com/p\t2026-12-07\t-\t-\tproxy test\n"
     )
@@ -79,7 +81,7 @@ try:
     dec_p = os.path.join(P, "DECISIONS.md")
     open(dec_p, "w", encoding="utf-8").write(
         "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/*\n\n"
+        "- sources: sources/manifest.tsv\n- schematic: sch\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/*\n\n"
         "## Đích và cách đo\n- Tham chiếu: test schematic\n- Sound brief: transparent diode limiter\n"
         "- metric: null <= -60 dB, THD match <= 1 dB\n- fixture: 1 kHz clean/nominal/hot\n\n"
         "## Netlist (nguồn duy nhất)\n"

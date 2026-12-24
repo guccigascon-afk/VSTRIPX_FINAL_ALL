@@ -2,6 +2,7 @@
 Evaluates netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets (`targets.tsv`)
 with mandatory `holdout` rows and netlist/targets/DSP sha stamping."""
 import shlex, json, math, os, re, sys
+from decimal import Decimal, InvalidOperation
 from gmk.core import (
     json_schema_v1, usage_exit,
     HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, sha,
@@ -11,6 +12,7 @@ from gmk.dk import dk_setup, dk_sweep, per_auto, thd_pct
 from gmk.spice import fixtures, gr_measure
 
 METRICS = {'thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms', 'fr_db', 'tp_v', 'wav_null_db', 'wav_fr_db'}
+CEILINGS = {'thd_max_pct', 'wav_null_db', 'wav_fr_db'}   # target = a limit ("< 0.04 %"), not a rounded reading
 ROLES = {'fit', 'holdout'}
 GRADES = {'capture', 'ap_bench', 'service_manual', 'forum', 'spec_ceiling'}
 
@@ -30,6 +32,16 @@ def _parse_cond(cond_str):
             k, v = t.split('=', 1)
             out[k.strip().lower()] = v.strip()
     return out
+
+
+def _res_err(metric, tgt_s, step_s):
+    """tol `res=<step>`: the published number is printed with that step. -> problem or None. A step coarser than the last digit typed in `target` would be a way to widen the gate."""
+    try: step, tgt = Decimal(step_s), Decimal(tgt_s)
+    except InvalidOperation: return f'invalid tol res={step_s!r} (expected a number, e.g. res=1)'
+    if not step.is_finite() or step <= 0: return f'tol res={step_s} must be finite > 0'
+    if metric in CEILINGS: return f'tol res= has no meaning for {metric}: the target is a ceiling, not a rounded reading'
+    last = Decimal(1).scaleb(min(tgt.as_tuple().exponent, 0)) if tgt.is_finite() else step
+    return f'tol res={step_s} is coarser than the last digit of target {tgt_s}: at most res={last:f}' if step > last else None
 
 
 def parse_targets(path, root='.', manifest=None, kit_ledger=None):
@@ -66,14 +78,17 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
         if metric == 'gr_db' and tgt > 0.0:
             errs.append(f'{tid}: gr_db target must be <= 0 (gain reduction is negative dB, e.g. -4.2, got {tgt_s!r})')
         t_chk = (tol_s or '-').strip()
-        if t_chk != '-':
+        if t_chk.startswith('res='):
+            e_res = _res_err(metric, tgt_s, t_chk[4:])
+            if e_res: errs.append(f'{tid}: {e_res}')
+        elif t_chk != '-':
             t_body = t_chk[:-1] if t_chk.endswith('%') else t_chk
             try:
                 t_val = float(t_body)
                 if not math.isfinite(t_val) or t_val < 0.0:
                     errs.append(f'{tid}: tol {tol_s!r} must be finite >= 0')
             except ValueError:
-                errs.append(f'{tid}: invalid tol {tol_s!r} (expected number, number%, or -)')
+                errs.append(f'{tid}: invalid tol {tol_s!r} (expected number, number%, res=<step>, or -)')
         in_dbu = None
         if in_s != '-':
             try:
@@ -101,6 +116,8 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
             m_ok = (manifest and src_id in manifest) or (kit_ledger and src_id in kit_ledger)
             if not m_ok:
                 errs.append(f'{tid}: src_id={src_id!r} not in sources/manifest.tsv (Project or kit)')
+            elif ((manifest or {}).get(src_id) or (kit_ledger or {}).get(src_id))['kind'] == 'excerpt':
+                errs.append(f'{tid}: src_id={src_id!r} is an excerpt (kind=excerpt), not an opened document: open the source, then `gmk.py sources add {src_id} <file> --page <N>`')
         rows.append({
             'id': tid, 'metric': metric, 'role': role, 'cond': cond_d,
             'cond_raw': cond_s, 'in_dbu': in_dbu, 'target': tgt, 'tol_raw': tol_s,
@@ -116,6 +133,10 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
 def _tol_check(metric, meas, target, tol_raw):
     """Return (passed, delta_str, tol_str, status_note)."""
     t_str = (tol_raw or '-').strip()
+    if t_str.startswith('res='):                          # max(kit default, half a step): the default check decides, or the reading rounds to the printed number
+        ok, d_s, t_s, note = _tol_check(metric, meas, target, '-')
+        half = float(t_str[4:]) / 2.0; off = abs(meas - target); ok = ok or off <= half
+        return ok, d_s, f'{t_s}, or half of {t_str}', note if ok else f'published number rounded to {t_str[4:]}: covers +-{half:g}, outside by {off - half:.2g}'
     is_pct = t_str.endswith('%')
     t_num = None if t_str == '-' else float(t_str[:-1] if is_pct else t_str)
 
@@ -580,7 +601,9 @@ def cmd_anchor(a):
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
                  [--save evidence/anchor_main.txt] [--json]
     Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
-    with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps."""
+    with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps.
+    targets.tsv column tol: `-` = kit default, a number, number%, or `res=<step>` = the maker prints the number with that step ("+48 dB" -> res=1):
+    tolerance = max(kit default, step/2); a step coarser than the last digit of target is refused."""
     if a and a[0] == 'fit-physical':
         return _cmd_anchor_fit_physical(a[1:])
     a = list(a)

@@ -92,7 +92,9 @@ def make_project(p_dir, tgmk, name='dut'):
         '# name\texpr\tsource\tstatus\tvalue\n'
     )
 
+    open(os.path.join(p_dir, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing the netlist was read from\n' + NET)   # Gate `schematic:` (required by --release)
     open(os.path.join(p_dir, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
+        f'sch\tfile\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(p_dir, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
         's_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n'
     )
     srows = []
@@ -127,6 +129,7 @@ def make_project(p_dir, tgmk, name='dut'):
         '- map: sync_map.tsv\n'
         '- lib: spice/models.lib\n'
         '- sources: sources/manifest.tsv\n'
+        '- schematic: sch\n'
         f'- dsp: source/{name}_dk.h@MAIN\n'
         '- dsp_src: source/*\n'
         f'- emit: source/{name}_dk.h --in IN --out OUT --board MAIN\n\n'

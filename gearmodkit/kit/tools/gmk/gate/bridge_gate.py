@@ -60,7 +60,7 @@ def _regen_generated(root, cfg, netp):
 def _release_stages(root, dec):
     """S0-S2 stage gate (gmk stage) as part of --release: -> [error]."""
     from gmk.stage import evaluate_stages
-    res = evaluate_stages(root, dec)
+    res = evaluate_stages(root, dec, schematic=False)      # `check` prints its own `schematic` line: one FAIL, not three (S1, then S2 "S1 chưa đạt")
     return [f'stage {k} FAIL: {"; ".join(map(str, v.get("issues") or ["not passed"]))[:200]}' for k, v in res['stages'].items() if not v.get('pass')]
 
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):

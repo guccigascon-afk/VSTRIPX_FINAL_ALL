@@ -116,7 +116,9 @@ def make_project(p_dir, tgmk):
     for fn in ('prod1.wav', 'prod2.wav', 'prod3.wav', 'my prod.wav'):
         open(os.path.join(p_dir, 'evidence', fn), 'wb').write(b'RIFF\x24\x00\x00\x00WAVE')
 
+    open(os.path.join(p_dir, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing the netlist was read from\n' + NET)   # Gate `schematic:` (required by --release)
     open(os.path.join(p_dir, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
+        f'sch\tfile\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(p_dir, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
         's_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n'
     )
     srows = []
@@ -151,6 +153,7 @@ def make_project(p_dir, tgmk):
         '- map: sync_map.tsv\n'
         '- lib: spice/models.lib\n'
         '- sources: sources/manifest.tsv\n'
+        '- schematic: sch\n'
         '- dsp: source/dut.h@MAIN\n'
         '- dsp_src: source/*\n\n'
         '## Đích và cách đo\n'

@@ -175,7 +175,8 @@ def cmd_bom_diff(a):
 
 def cmd_op_compare(a):
     """python3 kit/tools/extra/s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib]
-         [--map sync_map.tsv] [--close ..] [--gnd GND,0V] [--tol 0.1] [--rel 0.0]"""
+         [--map sync_map.tsv] [--close ..] [--gnd GND,0V] [--tol 0.1] [--rel 0.0]
+      A point on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself."""
     import csv
     a = list(a)
     opt = {'--mode': 'dk', '--board': None, '--set': '', '--models': None, '--map': '',
@@ -266,17 +267,26 @@ def cmd_op_compare(a):
             else:
                 actual_v[node] = sp_v(node)
 
-    bad = 0
+    low = str.lower if opt['--mode'] == 'spice' else str              # ngspice node names have no case
+    typed = {low(k) for k in fixtures([p for p in opt['--map'].split(',') if p])[0]} | {low(g) for g in gnd}
+    is_typed = lambda nd: low(nd) in typed or ('-' in nd and all(low(q) in typed for q in nd.split('-', 1)))
+    bad = n_fx = 0
     for node, exp_v, tol_v in tps:
         act_v = actual_v[node]
         err = abs(act_v - exp_v)
         lim = max(tol_v, rel_tol * abs(exp_v))
         ok = err <= lim
+        fx_ = is_typed(node)
         if not ok: bad += 1
-        print(f'{"PASS" if ok else "FAIL"} {node} | expected {exp_v:+.4f} V | actual {act_v:+.4f} V | diff {err:.4f} V (tol {lim:.4f} V)')
+        elif fx_: n_fx += 1
+        print(f'{"FAIL" if not ok else "FIXTURE" if fx_ else "PASS"} {node} | expected {exp_v:+.4f} V | actual {act_v:+.4f} V | diff {err:.4f} V (tol {lim:.4f} V)'
+              + ('' if not fx_ else ' | the rail you typed, not counted' if ok else ' | the rail you typed is not what the test guide says'))
+    n = len(tps) - n_fx
     if bad:
-        sys.exit(f'FAIL op-compare: {bad}/{len(tps)} test points out of tolerance')
-    print(f'PASS | op-compare: {len(tps)}/{len(tps)} test points within tolerance')
+        sys.exit(f'FAIL op-compare: {bad}/{n} test points out of tolerance')
+    if not n:
+        sys.exit('FAIL op-compare: every test point is a rail you typed in, nothing was compared')
+    print(f'PASS | op-compare: {n}/{n} test points within tolerance' + (f' ({n_fx} FIXTURE not counted)' if n_fx else ''))
 
 if __name__ == '__main__':
     cmds = {'bom-diff': cmd_bom_diff, 'op-compare': cmd_op_compare}
