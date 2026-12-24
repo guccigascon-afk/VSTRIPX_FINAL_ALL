@@ -14,7 +14,7 @@
 
 ## 2. Trạng thái (2026-12-24, xem lại bằng `git fetch` + danh sách PR trước khi tin)
 - **Đã merge vào `feat/v1-kit-and-vstripx`:** `kit#42` (303 tool + thang nguồn), `#44` (sổ việc này), `#46` (1.1), `#47` (1.4), `#51` (`71e5203`, phần còn lại của Phase 1), `#52` (`8ca88f9`, sổ việc này). **gears `main`:** `#23` (MP573), `#24` (bài thi MP566), `#25` (docs).
-- `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`. **Đang chạy:** PR nâng cấp duy nhất `feat/kit-upgrade-1` (mục 2.0, 2.2, 2.3), rồi thi lại một lần (3.2).
+- `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`. **Đang chạy:** PR 54 `feat/kit-upgrade-1` (2.0, 2.2, 2.3) chờ CI và chờ Thang gộp; việc tiếp theo ở bảng N1–N8, chặng 3.
 - **Thứ tự: vá kit → thi → nâng cấp → quay lại gear.** Thang chốt 24/12 20:11: "Ừ, thi trước". Số mục cũ giữ nguyên, nên chặng 2 mang số Phase 3 và chặng 3 mang số Phase 2.
 - **Mở việc phải chỉ ra mục ở §3** và mục "Trước" của nó đã xong (`AGENT_ERRORS` #163, #172). Plan đã chốt thì phần nào không đụng file nhau tách ra máy rảnh ngay, không để máy ngồi chờ (#177). Prompt hoặc bản vá mới: ghi vào sổ trước, không chạy ngay.
 - **Việc cất:** `feat/phase2-1-runtime-solver` (`f3b2b96`, chỉ script và số đo). `wip/phase2-2-fit-and-check-deck` đã gộp vào PR nâng cấp.
@@ -42,18 +42,21 @@ Tick = test riêng của mục chạy `rc=0` trên `178aaed` (đầu `kit#51`), 
 - [ ] **3.3 Nghiệm thu MỘT lần, cuối cùng:** một gear nén khác loại, không đưa tài liệu, sau khi hết hàng đợi ở chặng 3.
 
 ### Chặng 3 — Nâng cấp kit (Phase 2)
-*Lời thường: vá song song với bài thi, xếp theo đích: làm tay, tiếng, CPU, loại mạch.*
+**Người mới bắt đầu ở đây.** Nhánh làm việc `wip/after-exam` (mọi mục N đẩy lên đó, mỗi mục một commit); PR 54 = bản `10f8ed6` đã qua selftest đầy đủ 140/140. `W` = `/mnt/project-files` (kho chung của Project): bài thi `W/exam_mp566_final/run/S*/work.tgz`, log `W/audit_2512/builder_logs/after_exam/`, môi trường `bash W/env/setup_gmk_env.sh`.
+Mỗi mục đi 4 bước: **đ** test đỏ từ chỗ hỏng thật, **x** xanh, **l** agent lạ chỉ có kit phát lại bước đó, **2** chạy trên gear thứ hai. Đủ 4 mới xong; chỉ đúng cho MP566 thì không nhận.
 
-| # | Việc | Xong khi |
-|---|---|---|
-| 1 | Dòng làm tay của bài thi: `sources add` không tự chép bản vẽ; thiếu card zener 5V1; `spice thd` kẹt ở hai zener đối đầu; `audit-diff` FAIL oan ở node chỉ chạm công tắc hở; `anchor fit-physical` hết giờ | phát lại đúng bước đó: 0 dòng |
-| 2 | Tiếng: hãng in đáp tuyến mà không có dòng đích FR; số "tối thiểu" của hãng dùng làm trị số thật; `os-pick` chọn mức vào làm mạch đèn không còn méo mà vẫn PASS | test đỏ rồi xanh; MP566 15 Hz-20 kHz trong ±1 dB hoặc ghi rõ vì sao chưa |
-| 3 | Méo số khi op-amp cắt cứng (mục G5 dưới) | NMR ≤ 0 dB ở 0 dBFS, hoặc có số chứng minh không được |
-| 4 | CPU (mục 2.1b), đo cả lúc yên lẫn lúc quá tải | nhẹ hơn ≥ 5 % ở MP566 và 5 mạch mẫu, null không xấu đi; không thì ghi số và bỏ |
-| 5 | Kho nguồn vào S0 (`items:77-94`): mở từng trang thật, thêm nhánh tìm theo linh kiện và họ mạch | agent mới tìm được số cho một linh kiện thiếu mà không có tên máy |
-| 6 | Gear nén: kiểm đường cong OPTO, VCA; đèn vari-mu; MOSFET trong lõi (§4) | mỗi loại một mạch mẫu qua `bridge_suite` |
-| 7 | `gmk.py run` (§4); chi², `Compatibility modes`, `Hypothesis` (mục 2.2) | test đỏ rồi xanh |
-| 8 | Windows, một LLM khác Claude | một bước S1-S3 chạy trọn, cùng 3.3 |
+| # | Kit phải tự làm được | Trạng thái, sha, log | Việc kế |
+|---|---|---|---|
+| N1 | Tìm nguồn theo từng linh kiện và họ mạch (G18) | đ x: `1fd26cd`, `N1_*.log`; câu tìm kit in ra tìm được OEP A262A3E issue 7 và đồ thị EDCOR (TinyFish 25/12) | l: máy 3; 2: BOM MP573 |
+| N2 | Đồ thị vector trong PDF ra CSV bằng một lệnh (G7) | đ x cho nét vẽ: `d09f911`, `zener/1_*.log` | nét tô đặc (OEP issue 7 trang 2: 4 đồ thị); JJ E88CC |
+| N3 | Đồ thị biến áp ra model: LM, cảm rò, điện dung; cận "tối thiểu" không dùng làm trị số (G12) | máy 2 | theo `W/exam_mp566_final/cham_doc_lap/FR/KET_LUAN.md` |
+| N4 | `os-pick`: phần phi tuyến còn sống ở mọi nấc, 0 phần thì không PASS (G6) | máy 2 | đỏ ở `W/audit_2512/exam_thread/ospick_vfs/red.log` |
+| N5 | Số hãng in thành dòng đích, trước netlist (G2) | đ x: `1fd26cd`, `N5_*.log`; thử bảng của MP566, MP573 | tài liệu hãng khác; l: máy 3 |
+| N6 | Chép bản vẽ, card zener 5V1, zener kẹt, node hở, `fit-physical`, `MODEL GAP` | đ x: `bafba4c`, `9c2cb5b`, `1fd26cd`, `rows*.log`; phát lại S1, S3 trên bản lưu rc=0 (`replay_*.log`) | l: máy 3. `CJO` zener làm H3 của ngspice lệch `dk` khoảng 18 dB ở -75 dBc (`zener/4_exam_command.log`): `dk` chưa có tụ phi tuyến |
+| N7 | Méo số khi op-amp cắt cứng (G5); rung 15 kHz ở 96 kHz (2.1a, mở lại) | máy 3 thử ADAA `W/audit_2512/adaa/`; máy 4 làm 2.1a | NMR ≤ 0 dB ở 0 dBFS hoặc số chứng minh không được |
+| N8 | CPU nhẹ hết cỡ và phẳng (2.1b) | chưa | nhẹ hơn ≥ 5 % ở `rude_tube` và một gear khác, null không xấu đi; không thì ghi số và bỏ |
+
+Sau N8, đúng thứ tự: kho nguồn (`items:77-94`) → gear nén (OPTO, VCA, vari-mu, MOSFET, §4) → `gmk.py run` (§4), chi², `Compatibility modes`, `Hypothesis` (2.2) → Windows và một LLM khác Claude → 3.3.
 
 Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --update` sau cùng, `manifest --check` rc=0; `selftest --fast` rc=0. Số có dấu † do task 24/12 20:07 báo, chưa ai chạy lại.
 - [ ] **2.0 Chỗ vướng từ bài thi (G1–G18) và lỗ PASS giả do audit mù.** Đã vá trong PR nâng cấp; tick khi 3.2 đếm lại số dòng làm tay. Bảng từng mục, lệnh + rc: mô tả PR nâng cấp và `CHANGELOG.md` (25/12). **Còn lại, chưa chữa:**
@@ -65,7 +68,7 @@ Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --updat
   - Kiểm mù 25/12 (`audit_2512/FINDINGS_kiem.md` E2, E3), chưa sửa. Giả mạo: `pluginval.txt` gõ tay, sửa số trong `wrapper.txt` (chỉ `freeze` thấy), `render_wav.cpp` trỏ sang DSP khác. Thật thà: nhật ký nguồn PASS khi mọi trang bị mạng chặn; dòng "chưa chạy ear" tính là đã kiểm; plugin viết tay chỉ `NOT CHECKED`; ACCEPT ghi tên trần thành "file missing"; chữ "không thể", "PLACEHOLDER" trong ghi chú làm FAIL; `lock` sai đường dẫn không nêu lý do; đầu vào bẩn ra traceback; diode clipper gain cao trượt ở 8x; Y5, G2i, os-pick trượt dời vào `superseded/` rồi hạ mức.
   - `bom-diff`: linh kiện ngoài phần mô hình (MP566: 83 ref) vẫn phải khai tay thành khoảng 10 dòng `--ignore-file`; kit chưa tự liệt kê cho người duyệt.
   - **Gear cũ phải làm lại một lần:** thêm `- schematic: <id>` (nguồn `--drawing`), `- bom_args:`, `- op_args:` vào Gate, `s1_check.py lvs`, `audit-diff`; đo lại gear dùng `NE5532/NE5534/TL072/LM4562/12AT7`; thêm một lượt `audit-4b` với pot ở chỗ khác; `wrapper_check.py`; log pluginval có `dsp-stamp --vst3`. FAIL in sẵn lệnh.
-- [x] **2.1a Solver 96 kHz (theta): KHÉP LẠI, không đưa vào kit.** Hết hỗn loạn (null −179 dB†) nhưng 2x vẫn NMR +14,0 dB (cần ≤ 0), 4x không theta đạt −2,5†, theta mất 0,27 dB ở 20 kHz. Gốc của rung 15 kHz ở 96 kHz vẫn chưa chữa. Số đo: `f3b2b96`.
+- [ ] **2.1a Rung 15 kHz ở 96 kHz: MỞ LẠI (N7).** Cách theta đã thử, không đưa vào kit: Hết hỗn loạn (null −179 dB†) nhưng 2x vẫn NMR +14,0 dB (cần ≤ 0), 4x không theta đạt −2,5†, theta mất 0,27 dB ở 20 kHz. Gốc của rung 15 kHz ở 96 kHz vẫn chưa chữa. Số đo: `f3b2b96`.
 - [ ] **2.1b SIMD floor** — FTZ/DAZ: hai nền plugin đã có `juce::ScopedNoDenormals` trong `processBlock` (COMP `PluginProcessor.cpp:36`, SAT `:22`), đề xuất khép cùng 2.1a. Còn lại: đánh giá minimax `Exp/Tanh/Log` (~−100 dB) bằng `llvm-mca-19` (`V2.1:L48-60`, `AGENT_ERRORS #165`); không nhanh hơn ≥ 5 % thì ghi số và bỏ.
   - **Đo cùng lúc:** `HWY_RESTRICT`, `HWY_COMPILE_ONLY_STATIC` (`V2.1:L54,L58`; 0 hit trong `kit/`); nạp căn lề cho nhân ma trận còn dùng `_mm256_loadu_pd` (`templates/dk_rt/01_preamble_simd.h:184-207`). Kernel đèn đã dùng `hn::Load`/`Store` căn lề (`00_tube_kernel.h:15-16,44-45`).
 - [x] **2.2 `fit_curve.py` & `check_deck`**: đọc `.utd`, bỏ điểm dưới bước đọc (`--ia-min`), `sanitize` card tải về, `check_deck.py` bắt lệch chân và bẫy `1M`. `linear` là mặc định, `soft_l1` tùy chọn. `test_fit_curve_v2`, `test_check_deck` rc=0. Chưa làm: khoảng tin cậy chi² (`V1:L98,L132`), đọc dòng `Compatibility modes` của ngspice, `Hypothesis` cho `closedloop.py`.

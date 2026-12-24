@@ -263,3 +263,15 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 - 25/12 10:56 NZ (NGUYÊN VĂN): "Sao mình không cho nó làm từng bước rồi mổ sẻ ngay tại chỗ? Cứ làm 1 lượt làm gì" -> làm từng bước, vá và phát lại đúng bước đó.
 
 - 25/12 11:14 NZ (NGUYÊN VĂN): "kiểm tra tiến độ, hối thúc nhân viên, rà soát hiện trạng, revise lại plan đi em, đây là lần thứ bao nhiêu đổi plan rồi, em không nghĩ hướng à ?" -> plan một trang, không đổi nữa.
+
+- 25/12 11:16 NZ (NGUYÊN VĂN): "ừ em hứa thế xong đến deadline vẫn chưa có tiến triển gì lại ngồi đợi nhau há hốc mồm, thì vẫn giữ đúng lời hứa nhưng cái cần hứa thì không hứa lol, có hướng nhanh hơn thì không nghĩ, anh có LLM ngoài gemini neon em có cần trợ giúp không" -> kit phải tự tìm, không nhờ LLM khác.
+
+- 25/12 11:19 NZ (NGUYÊN VĂN): "anh không cần file nghe, nghe cái gì ? so với cái gì ? sao lại bắt gemini tìm" -> bỏ file nghe.
+
+- 25/12 11:20 NZ (NGUYÊN VĂN): "nhận vst3 làm gì khi chưa hết cỡ và vá tay, không dùng kit, chưa hiểu logic plan lắm, revise everything, youre not using the skills or connector" -> sản phẩm là kit, không giao VST3 vá tay; bảng N1-N8.
+
+- 25/12 11:21 NZ (NGUYÊN VĂN): "sao bây giờ mới tìm ra, bị làm sao thế ? thế giờ dùng kit lại phải thêm 1 bước gọi llm khác, mở chat khác đi tra à ?" -> không; N1: `sources plan` tìm theo từng linh kiện.
+
+- 25/12 11:22 NZ (NGUYÊN VĂN): "thế đang làm gì ? lại quay ra goal là MP566 hay là kit hay cả 2 ? hay như nào ? tôi cần cái gì ? chat này sinh ra làm gì ? đọc lại toàn bộ mọi thứ" -> đích là kit; MP566 chỉ để lòi ra kit thiếu gì.
+
+- 25/12 11:30 NZ (NGUYÊN VĂN): "repo thế nào, các file ra sao ? workspace ở đâu? nếu bị hết quota thì đợi sang năm à ? bàn giao ra sao ? note ở đâu ? sổ làm việc ở đâu ? commit chưa? push chưa ?" -> sổ này là bản gốc, mỗi mục một commit và đẩy ngay.
