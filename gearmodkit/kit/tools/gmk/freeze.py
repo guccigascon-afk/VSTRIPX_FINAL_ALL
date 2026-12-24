@@ -1,6 +1,7 @@
 """gmk.freeze (0.16.22): the last step before a release is called done.
 `check --release` reads TEXT that an agent can write or re-stamp. `freeze` re-runs the evidence itself and judges the FRESH output:
-  1. `check --release` must PASS (rc 0).
+  1. `check --release` must PASS (rc 0). If it does not, freeze prints its failing lines and stops there: the re-runs take minutes to an hour and could not change the answer. `--all` re-runs them anyway.
+     Then it lists the files it re-runs and the seconds each took last time (the `# took` line that audit-4b, dk verify-cpp and os-pick write).
   2. every cited verify_cpp*/audit4b*/cpu* evidence file must carry a `# cmd` line (no `# cmd` = cannot be re-run = FAIL).
   3. verify_cpp / audit4b: the `# cmd` is re-run in the Project root (only gmk.py audit-4b | dk verify-cpp; anything else is refused, never run);
      the FRESH output must pass the same release validators, carry the same netlist + dsp stamp, and its null/gain/harmonic rows must
@@ -9,7 +10,7 @@
      the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
      those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp (checked by the gate).
-Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--timeout S]     rc 0 = FROZEN, 1 = FAIL"""
+Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = FAIL. One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
 import os, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
@@ -187,10 +188,17 @@ def _rerun_ospick(fp, root, timeout):
     return None
 
 
+def _took(fp):
+    """seconds the stored run took (its last `# took N s` line), None = the file does not say"""
+    v = re.findall(r'^# took (\d+) s', open(fp, encoding='utf8', errors='replace').read(), re.M)
+    return int(v[-1]) if v else None
+
+
 def cmd_freeze(a):
-    a = list(a); to = 900.0
-    if '--timeout' in a:
+    a = list(a); to = 900.0; fixed = '--timeout' in a
+    if fixed:
         i = a.index('--timeout'); to = float(a[i + 1]); del a[i:i + 2]
+    limit = lambda fp: to if fixed else max(to, 3.0 * (_took(fp) or 0))
     root = a[a.index('--root') + 1] if '--root' in a else '.'
     chk = [sys.executable, '-I', GMK, 'check', '--root', root, '--release'] + [x for x in a if x in ('--allow-accept',)]
     if '--approvals' in a: chk += ['--approvals', a[a.index('--approvals') + 1]]
@@ -201,7 +209,11 @@ def cmd_freeze(a):
     bad = []; lines = []
     last = (r.stdout.strip().splitlines() or [''])[-1]
     lines.append(f'check --release : rc {r.returncode}  {last}')
-    if r.returncode != 0: bad.append('check --release does not pass')
+    if r.returncode != 0:
+        bad.append('check --release does not pass')
+        if '--all' not in a:
+            print('\n'.join([lines[0], *('  ' + l for l in r.stdout.splitlines() if re.search(r'\bFAIL\b|^ACCEPT\b', l) and not l.startswith('=>')), *('  ' + l for l in r.stderr.strip().splitlines()[-3:])]))
+            print('freeze      FAIL check --release does not pass: nothing was re-run (--all re-runs the evidence anyway)\n=> NOT FROZEN (1)'); sys.exit(1)
     cited = [m.group(1) for m in re.finditer(r'^bằng chứng\s+(\S+)', r.stdout, re.M)]
     dec, _ = find_ledger(root, None)
     ledger = open(dec, encoding='utf8').read() if dec else ''
@@ -209,6 +221,11 @@ def cmd_freeze(a):
     part = _is_partitioned_dsp(root, cfg)
     seen = 0
     extra, op_f = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root)))
+    todo = [rel for rel in cited + extra if re.match(r'(?:verify_cpp|audit4b|cpu)[\w.-]*\.(?:txt|log|csv|json|md)$', os.path.basename(rel), re.I) and os.path.isfile(os.path.join(root, rel))] + ([os.path.relpath(op_f, root)] if op_f else [])
+    if todo:
+        secs = [_took(os.path.join(root, rel)) for rel in todo]; n_no = secs.count(None)
+        print(f'freeze: re-runs {len(todo)} evidence file(s), {sum(s or 0 for s in secs)} s last time' + (f' + {n_no} with no time in it' if n_no else ''))
+        print('\n'.join(f'  {rel:44s} ' + (f'{s} s' if s is not None else '?') for rel, s in zip(todo, secs)), flush=True)
     for rel in cited + extra:
         if rel in extra and bad: continue                    # already NOT FROZEN: do not spend minutes on the rest
         bn = os.path.basename(rel)
@@ -220,7 +237,7 @@ def cmd_freeze(a):
         cmdl = _cmd_of(old)
         if not cmdl: bad.append(f'{bn}: no `# cmd` line (cannot be re-run, so it proves nothing)'); lines.append(f'{bn:44s} FAIL no # cmd'); continue
         if stem == 'cpu':
-            fresh, err = _rerun_cpu(cmdl, root, to)
+            fresh, err = _rerun_cpu(cmdl, root, limit(fp))
             if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
             es = _validate_cpu(fresh, bn)
             ov = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', old)]; nv = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', fresh)]
@@ -234,7 +251,7 @@ def cmd_freeze(a):
             lines.append(f'{bn:44s} ' + ('MATCH cpu ' + '/'.join(f'{x:g}%' for x in nv) if not es else 'FAIL ' + es[0][:90]))
             bad += es; continue
         accepted = _has_valid_accept(fp, ledger)
-        fresh, err = _run_gmk_cmd(cmdl, root, to, accepted)
+        fresh, err = _run_gmk_cmd(cmdl, root, limit(fp), accepted)
         if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
         es = (_validate_verify_cpp(fresh, bn, is_partitioned=part, accepted=accepted, shipped_dk_headers=_generated_dk_headers(root, cfg), root=root) if stem == 'verify_cpp'
               else _validate_audit4b(fresh, bn, accepted=accepted, root=root))
@@ -252,7 +269,7 @@ def cmd_freeze(a):
         lines.append(f'{bn:44s} ' + (f'MATCH {n} rows (tol {TOL:g})' if not es else 'FAIL ' + es[0][:100]))
         bad += es
     if op_f and not bad:
-        err = _rerun_ospick(op_f, root, 3 * to); bn = os.path.basename(op_f)
+        err = _rerun_ospick(op_f, root, max(3 * to, limit(op_f))); bn = os.path.basename(op_f)
         lines.append(f'{bn:44s} ' + (f'FAIL {err[:100]}' if err else 'MATCH (fresh NMR under the limit at the same OS)'))
         if err: bad.append(f'{bn}: {err}')
     if seen == 0: bad.append('no verify_cpp / audit4b / cpu evidence cited, nothing to re-run')
