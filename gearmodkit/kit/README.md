@@ -110,7 +110,7 @@ gmk.py selftest
 
 `check` chỉ FAIL ở thứ máy kiểm được: kit MANIFEST, netlist = dòng cuối sổ, audit cấu trúc, check_sync (SHADOW), file trích trong block cuối (có thật, làm trên netlist trong sổ). Ô `<…>` chưa điền hiện ở CHƯA LÀM.
 Fixture: dòng `sync_map.tsv` với biểu thức `-` và cột 5 = số (rail đặt tên như node; `T1_LM` Lm mỗi cuộn sơ cấp, `T1_DCR_P`/`_S`, `T1_K`). `check` in dòng `fixture` đếm PLACEHOLDER/PROXY/UNVERIFIED.
-Model SPICE & Sổ nguồn (WP1): nhãn `* gmk: VERIFIED|UNVERIFIED|PROXY src=<id>`; khi có `sources/manifest.tsv` (hoặc `sources:` ở Gate), `check` kiểm `id` tồn tại, `sha256` khớp file, `VERIFIED` bắt buộc `kind=file` + có `page`,. Không đóng gói `sources/` vào bản phát hành. Nhãn nằm ngay trên mỗi `.model`/`.subckt`; `lib:` trong Gate cho `check` đếm theo nhãn; `spice`/`dk` FAIL khi model đang dùng thiếu nhãn hoặc `src=`; `dk match` giữ nhãn.
+Model SPICE & Sổ nguồn (WP1): nhãn `* gmk: VERIFIED|UNVERIFIED|PROXY src=<id>`; khi có `sources/manifest.tsv` (hoặc `sources:` ở Gate), `check` kiểm `id` tồn tại, `sha256` khớp file, `VERIFIED` bắt buộc `kind=file` hoặc `drawing` + có `page`. Không đóng gói `sources/` vào bản phát hành. Nhãn nằm ngay trên mỗi `.model`/`.subckt`; `lib:` trong Gate cho `check` đếm theo nhãn; `spice`/`dk` FAIL khi model đang dùng thiếu nhãn hoặc `src=`; `dk match` giữ nhãn.
 `dk` hỗ trợ: Diode/Zener (`BV/IBV`), BJT, JFET, Triode, Pentode (`6V6GT`), Op-amp clip, Opto (`VTL5C3`), VCA (`THAT2181`), OTA (`LM13700`), `DG412`, `BUSSED_RN`, `HEAD_COIL`, `REG_ADJ`, `CORE` (`*_SAT`, `*_HYST` một cực). Chưa có: Jiles-Atherton, điện dung tiếp giáp.
 check_sync: mảng sinh bằng script bọc `// gmk:off <lý do>` … `// gmk:on`.
 

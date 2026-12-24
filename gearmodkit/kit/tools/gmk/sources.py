@@ -1,5 +1,5 @@
 """gmk.sources — sources init/add/check/plan/log/grep/fetch/attach/audit. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import hashlib, os, re, shutil, subprocess, sys
+import hashlib, os, re, shlex, shutil, subprocess, sys
 from gmk.core import KIT, drawing_err, find_ledger, load_manifest, page_ok, sha
 
 def _sources_audit(root, dec=None):
@@ -623,11 +623,12 @@ def _src_attach_cmd(root, rest):
 def cmd_sources(a):
     """gmk.py sources init|add|check [--root DIR]
       sources init [--root DIR]
-      sources add <id> <file_or_url> --page <p> [--note <txt>] [--drawing | --excerpt] [--root DIR]
+      sources add <id> <file_or_url> --page <p> [--note <txt>] [--drawing | --excerpt] [--not-excerpt "<reason>"] [--root DIR]
         --drawing: you opened this file and it shows the wiring (needs --page) -> kind=drawing, the only kind the Gate line `- schematic: <id>` takes; good everywhere kind=file is.
           A fetched, attached or already added file: the same command with its path (`sources add <id> sources/ev/S001_shot1.png --page 1 --drawing`).
         --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
         `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`, under any id, until the file itself changes.
+        --not-excerpt "<reason>": --excerpt was a mistake, the file is the opened document itself: the entry becomes file (or drawing) and the reason stays in its note.
       sources check [--root DIR]   sha256 of every file; counts the excerpts
       sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
         id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
@@ -687,6 +688,11 @@ def cmd_sources(a):
         i = rest.index('--page'); page = rest[i + 1]; del rest[i:i + 2]
     if '--note' in rest:
         i = rest.index('--note'); note = rest[i + 1]; del rest[i:i + 2]
+    undo = None
+    if '--not-excerpt' in rest:
+        i = rest.index('--not-excerpt'); undo = ' '.join(re.sub(r'<[^>]*>', '', (rest[i + 1:i + 2] or [''])[0]).split()); del rest[i:i + 2]
+        if '--excerpt' in rest: sys.exit('FAIL --not-excerpt and --excerpt exclude each other')
+        if not re.search(r'\w{2}', undo) or undo.startswith('--'): sys.exit('FAIL --not-excerpt "<reason>" needs the reason: what this file is and why --excerpt was a mistake')
     excerpt, drawing = '--excerpt' in rest, '--drawing' in rest; rest = [x for x in rest if x not in ('--excerpt', '--drawing')]
     if len(rest) != 2: sys.exit(cmd_sources.__doc__)
     if excerpt and drawing: sys.exit('FAIL --drawing and --excerpt exclude each other: an excerpt is not an opened drawing')
@@ -696,7 +702,7 @@ def cmd_sources(a):
         os.makedirs(os.path.dirname(mp), exist_ok=True)
         shutil.copy(os.path.join(KIT, 'templates', 'sources_manifest.tsv'), mp)
     if re.match(r'https?://', tgt, re.I):
-        if excerpt or drawing: sys.exit(f'FAIL {"--excerpt" if excerpt else "--drawing"} needs a file on disk ({"the excerpt text" if excerpt else "the drawing you opened"}), not a URL')
+        if excerpt or drawing or undo: sys.exit(f'FAIL {"--excerpt" if excerpt else "--drawing" if drawing else "--not-excerpt"} needs a file on disk ({"the excerpt text" if excerpt else "the drawing you opened" if drawing else "the document you opened"}), not a URL')
         kind, h, rel = 'url', '-', tgt
     else:
         fp = tgt if os.path.isabs(tgt) else os.path.join(root, tgt.replace('\\', '/'))
@@ -709,11 +715,14 @@ def cmd_sources(a):
         c = [x.strip() for x in ln.split('\t')]
         if len(c) >= 7 and not c[0].startswith('#'): (mine if c[0] == sid else others).append(c)
     same = lambda c: h != '-' and c[4] not in ('', '-') and h.startswith(c[4].lower())
-    for c in mine:
-        if c[1] == 'excerpt' and not excerpt and (kind == 'url' or same(c)): sys.exit(f'FAIL {sid} is recorded as an excerpt' + (' and the file has not changed' if kind != 'url' else '') + ': open the source itself, save it, then add that file')
-    for c in others:
-        if same(c) and (c[1] == 'excerpt') != excerpt: sys.exit(f'FAIL the same file is recorded as kind={c[1]} under {c[0]}: ' + ('an excerpt stays one under any id; open the source itself, save it, then add that file' if not excerpt else f'one file is one thing, change that entry: sources add {c[0]} {rel} --excerpt'))
+    fix = lambda i_: f'`gmk.py sources add {shlex.quote(i_)} {shlex.quote(rel)} --page {shlex.quote(page) if page_ok(page) else "<N>"}{" --drawing" if drawing else ""} --not-excerpt "<reason>"' + ('' if root in ('.', '') else f' --root {shlex.quote(root)}') + '`'
+    if undo and not any(c[1] == 'excerpt' and same(c) for c in mine): sys.exit(f'FAIL {sid} is not recorded as an excerpt of this file: leave out --not-excerpt')
+    for c in mine if not undo else ():
+        if c[1] == 'excerpt' and not excerpt and (kind == 'url' or same(c)): sys.exit(f'FAIL {sid} is recorded as an excerpt' + (' and the file has not changed' if kind != 'url' else '') + ': open the source itself, save it, then add that file' + (f'. The file is that source and --excerpt was a mistake: {fix(sid)}' if kind != 'url' else ''))
+    for c in others if not undo else ():                             # the same mistake under a second id: `sources check` names it until that one is corrected too
+        if same(c) and (c[1] == 'excerpt') != excerpt: sys.exit(f'FAIL the same file is recorded as kind={c[1]} under {c[0]}: ' + ('an excerpt stays one under any id; open the source itself, save it, then add that file; --excerpt was a mistake: ' + fix(c[0]) if not excerpt else f'one file is one thing, change that entry: sources add {c[0]} {rel} --excerpt'))
     note = note or next((c[6] for c in mine if same(c)), '-')       # marking an entry again keeps what was written about it
+    if undo: note = f'was excerpt: {undo}' + (f' | {note}' if note not in ('', '-') else '')
     dt = datetime.date.today().isoformat()
     row = f'{sid}\t{kind}\t{rel}\t{dt}\t{h}\t{page}\t{note}\n'
     at = [i for i, ln in enumerate(lines) if ln.strip() and not ln.lstrip().startswith('#') and ln.split('\t', 1)[0].strip() == sid]; replaced = bool(at)

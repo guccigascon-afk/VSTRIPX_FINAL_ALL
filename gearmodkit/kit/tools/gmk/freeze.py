@@ -1,6 +1,6 @@
 """gmk.freeze (0.16.22): the last step before a release is called done.
 `check --release` reads TEXT that an agent can write or re-stamp. `freeze` re-runs the evidence itself and judges the FRESH output:
-  1. `check --release` must PASS (rc 0). If it does not, freeze prints its failing lines and stops there: the re-runs take minutes to an hour and could not change the answer. `--all` re-runs them anyway.
+  1. `check --release` must PASS (rc 0). If it does not, freeze prints all it said and stops there: the re-runs take minutes to an hour and could not change the answer. `--all` re-runs them anyway.
      Then it lists the files it re-runs and the seconds each took last time (the `# took` line that audit-4b, dk verify-cpp and os-pick write).
   2. every cited verify_cpp*/audit4b*/cpu*/anchor*/curve_* evidence file, and the curve file of every VERIFIED card in use, must carry a `# cmd` line (no `# cmd` = cannot be re-run = FAIL).
   3. verify_cpp / audit4b: the `# cmd` is re-run in the Project root (only gmk.py audit-4b | dk verify-cpp; anything else is refused, never run);
@@ -10,11 +10,12 @@
   4. cpu: a `g++ ... <file>.cpp -o <bin> && ./<bin>` command is rebuilt in a temp dir from files INSIDE the Project and re-measured;
      the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
-     those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
+     those files are re-run too, os_pick (the file with the heaviest OS; the others too when they are quick) at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
-import os, re, shlex, subprocess, sys, tempfile, shutil
+import os, pathlib, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, find_ledger, read_text
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
+from gmk.gate.bridge_gate import _ospick_counting
 from gmk.spice import lib_tags
 import audit_netlist
 
@@ -35,6 +36,7 @@ def compare(old, new, tol=0.2, rel=0.0):
     Extra lines in `new` (newer tool diagnostics) are fine. Returns (list of drift messages, n_lines_compared)."""
     # the THD summary repeats the H rows above it, which are compared; before 23/12 its text said 'too small' for loud equal harmonics
     old, new = (re.sub(r'^(THD \S+ dBu: )(?:BỎ QUA|PASS) \(.*', r'\1', b, flags=re.M) for b in (old, new))
+    old, new = (re.sub(r'^(check_sync\s*: PASS) \(.*', r'\1', b, flags=re.M) for b in (old, new))      # its words changed on 24/12; a PASS always means 0 shadow, 0 mismatch
     olds = [l for l in old.splitlines() if l.strip() and not l.lstrip().startswith('#')]
     news = [l for l in new.splitlines() if l.strip() and not l.lstrip().startswith('#')]
     used, drift, n = set(), [], 0
@@ -151,7 +153,7 @@ def _rerun_cpu(cmdline, root, timeout):
         if not (dsp_p == rootr or dsp_p.startswith(rootr + os.sep)) or not os.path.isdir(dsp_p):
             return None, f'dsp dir outside Project or missing: {av0[6]}'
         cpu_ev = os.path.join(root, 'evidence', 'cpu_product.txt')
-        saved = open(cpu_ev, 'rb').read() if os.path.isfile(cpu_ev) else None
+        saved = pathlib.Path(cpu_ev).read_bytes() if os.path.isfile(cpu_ev) else None
         try:
             r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', '--cpu-only', '--dsp', av0[6]],
                                cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
@@ -159,7 +161,7 @@ def _rerun_cpu(cmdline, root, timeout):
             return r.stdout, None
         except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
         finally:
-            if saved is not None: open(cpu_ev, 'wb').write(saved)
+            if saved is not None: pathlib.Path(cpu_ev).write_bytes(saved)
     parts = [p.strip() for p in c.split('&&')]
     if len(parts) != 2 or not parts[0].startswith('g++ '): return None, 'cpu `# cmd` must be `g++ ... <file>.cpp -o <bin> && ./<bin>` or `python3 -I gmk.py os-pick --cpu-only --dsp <dir>`'
     try: av = shlex.split(parts[0])[1:]
@@ -193,23 +195,28 @@ def _rerun_cpu(cmdline, root, timeout):
     finally: shutil.rmtree(work, ignore_errors=True)
 
 
-def _uncited_bridge(root, cited, stamp):
-    """-> ([audit4b/cpu files], os_pick file or None) which `_bridge_gate` counts although the ledger does not cite them; ([], None) if not a bridge product"""
+CHEAP_S = 300        # the lighter os-pick files are re-run too when all of them together took no longer last time
+
+def _uncited_bridge(root, cited, stamp, ledger=''):
+    """-> ([audit4b/cpu files], [os_pick files to re-run], [os_pick files left out]) which `_bridge_gate` counts although the ledger does not cite them; ([], [], []) if not a bridge product.
+    There is one os_pick file per setting: the one with the heaviest OS (the product has it) is always re-run, the others when they are cheap."""
     import glob
-    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
-    if not any('GMK_DK_BRIDGE' in rd(f)[:400] for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)): return [], None
+    rd = read_text
+    if not any('GMK_DK_BRIDGE' in rd(f)[:400] for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)): return [], [], []
     have = {os.path.realpath(os.path.join(root, c)) for c in cited}; out = []
     for pat in ('audit4b*.txt', 'cpu*.txt'):
         for f in sorted(glob.glob(os.path.join(root, '**', pat), recursive=True)):
             if 'superseded' in os.path.relpath(f, root).split(os.sep) or os.path.realpath(f) in have: continue
             if parse_dsp_stamp(rd(f)) == stamp: out.append(os.path.relpath(f, root))          # another stamp = STALE, the gate skips it as well
-    op = [f for f in sorted(glob.glob(os.path.join(root, 'evidence', 'os_pick*.txt')), key=os.path.getmtime) if re.search(r'^=> os-pick: use --os \d+', rd(f), re.M)]
-    return out, (op[-1] if op else None)
+    os_of = {}; rows = net_rows(ledger)
+    for f, _, oss in _ospick_counting(root, rows[-1]['sha'] if rows else None, ledger)[0]: os_of[f] = max([os_of.get(f, 0), *oss])
+    op = sorted(os_of, key=lambda f: (-os_of[f], -os.path.getmtime(f))); secs = [_took(f) for f in op[1:]]
+    return (out, op, []) if None not in secs and sum(secs) <= CHEAP_S else (out, op[:1], op[1:])
 
 
 def _rerun_ospick(fp, root, timeout):
     """-> error text or None. Same command as stored, only the chosen OS, result to a temp file; the product CPU is not touched here."""
-    body = open(fp, encoding='utf8', errors='replace').read(); cmdl = _cmd_of(body)
+    body = read_text(fp); cmdl = _cmd_of(body)
     if not cmdl: return 'no `# cmd` line (cannot be re-run, so it proves nothing)'
     try: av = shlex.split(cmdl)
     except ValueError as e: return f'unparsable # cmd ({e})'
@@ -231,7 +238,7 @@ def _rerun_ospick(fp, root, timeout):
 
 def _took(fp):
     """seconds the stored run took (its last `# took N s` line), None = the file does not say"""
-    v = re.findall(r'^# took (\d+) s', open(fp, encoding='utf8', errors='replace').read(), re.M)
+    v = re.findall(r'^# took (\d+) s', read_text(fp), re.M)
     return int(v[-1]) if v else None
 
 
@@ -253,22 +260,23 @@ def cmd_freeze(a):
     if r.returncode != 0:
         bad.append('check --release does not pass')
         if '--all' not in a:
-            print('\n'.join([lines[0], *('  ' + l for l in r.stdout.splitlines() if re.search(r'\bFAIL\b|^ACCEPT\b', l) and not l.startswith('=>')), *('  ' + l for l in r.stderr.strip().splitlines()[-3:])]))
+            print('\n'.join([lines[0], *('  ' + l for l in (r.stdout + '\n' + r.stderr).splitlines() if l.strip())]))      # all of it: a tool that died, or an AMBIGUOUS part, is a line without FAIL
             print('freeze      FAIL check --release does not pass: nothing was re-run (--all re-runs the evidence anyway)\n=> NOT FROZEN (1)'); sys.exit(1)
     cited = [m.group(1) for m in re.finditer(r'^bằng chứng\s+(\S+)', r.stdout, re.M)]
     dec, _ = find_ledger(root, None)
-    ledger = open(dec, encoding='utf8').read() if dec else ''
+    ledger = read_text(dec) if dec else ''
     cfg = gate_cfg(ledger) if ledger else {}
     part = _is_partitioned_dsp(root, cfg)
     seen = 0
     have = {os.path.normpath(c) for c in cited}; cited += [f for f in _verified_curves(root, cfg, ledger) if os.path.normpath(f) not in have]
-    extra, op_f = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root)))
+    extra, op_fs, op_no = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root)), ledger)
     kinds = {rel: _kind(rel, root) for rel in cited + extra}
-    todo = [rel for rel in cited + extra if kinds[rel]] + ([os.path.relpath(op_f, root)] if op_f else [])
+    todo = [rel for rel in cited + extra if kinds[rel]] + [os.path.relpath(f, root) for f in op_fs]
     if todo:
         secs = [_took(os.path.join(root, rel)) for rel in todo]; n_no = secs.count(None)
         print(f'freeze: re-runs {len(todo)} evidence file(s), {sum(s or 0 for s in secs)} s last time' + (f' + {n_no} with no time in it' if n_no else ''))
         print('\n'.join(f'  {rel:44s} ' + (f'{s} s' if s is not None else '?') for rel, s in zip(todo, secs)), flush=True)
+    if op_no: print(f'  not re-run: {", ".join(os.path.basename(f) for f in op_no)} (they chose no heavier OS than {os.path.basename(op_fs[0])})', flush=True)
     for rel in cited + extra:
         if rel in extra and bad: continue                    # already NOT FROZEN: do not spend minutes on the rest
         bn = os.path.basename(rel); fp = os.path.join(root, rel); stem = kinds[rel]
@@ -313,7 +321,8 @@ def cmd_freeze(a):
         es += drift[:3]
         lines.append(f'{bn:44s} ' + (f'MATCH {n} rows (tol {"1 %" if measured else f"{TOL:g}"})' if not es else 'FAIL ' + es[0][:100]))
         bad += [f'{bn}: {e} (run its `# cmd` again, it saves the measured numbers)' if measured else e for e in es]
-    if op_f and not bad:
+    for op_f in op_fs:
+        if bad: break
         err = _rerun_ospick(op_f, root, max(3 * to, limit(op_f))); bn = os.path.basename(op_f)
         lines.append(f'{bn:44s} ' + (f'FAIL {err[:100]}' if err else 'MATCH (fresh NMR under the limit at the same OS)'))
         if err: bad.append(f'{bn}: {err}')
