@@ -173,12 +173,13 @@ def register_opamps_from_spec(spec):
         register_opamp(nm, dual=(k == '2')); added.append(nm.strip().upper())
     return added
 
+JUCE_TAG = '8.0.12'        # the JUCE release the kit builds with; .github/workflows/ci.yml JUCE_VERSION is the same (tests/test_doctor_env.py)
 _HINTS = {   # tool -> (Windows, Linux/macOS): cách cài cho nhân viên không biết C++/dòng lệnh
     'python': ('python.org/downloads (tick "Add python.exe to PATH"), rồi `py -m pip install numpy scipy`', 'sudo apt-get install python3 python3-numpy python3-scipy (macOS: brew install python)'),
     'ngspice': ('`choco install ngspice` (hoặc ngspice.sourceforge.io; cần bản console ngspice_con.exe trên PATH)', 'sudo apt-get install ngspice (macOS: brew install ngspice)'),
     'g++': ('Visual Studio Build Tools (visualstudio.microsoft.com/downloads, mục Build Tools), chọn workload "Desktop development with C++"', 'sudo apt-get install g++ (macOS: xcode-select --install)'),
     'cmake': ('`choco install cmake` hoặc cmake.org/download (chọn "Add CMake to PATH")', 'sudo apt-get install cmake (macOS: brew install cmake)'),
-    'juce': ('git clone https://github.com/juce-framework/JUCE C:\\JUCE (hoặc đặt biến JUCE_DIR)', 'git clone https://github.com/juce-framework/JUCE ~/JUCE (hoặc đặt biến JUCE_DIR)'),
+    'juce': (f'git clone --depth 1 --branch {JUCE_TAG} https://github.com/juce-framework/JUCE.git C:\\JUCE (hoặc đặt biến JUCE_DIR)', f'git clone --depth 1 --branch {JUCE_TAG} https://github.com/juce-framework/JUCE.git ~/JUCE (hoặc đặt biến JUCE_DIR)'),
     'pluginval': ('tải pluginval_Windows.zip ở github.com/Tracktion/pluginval/releases, giải nén, thêm thư mục vào PATH', 'tải pluginval_Linux.zip (macOS: pluginval_macOS.zip) ở github.com/Tracktion/pluginval/releases, thêm vào PATH'),
     'digitizer': ('cài Node.js (nodejs.org), rồi git clone https://github.com/automeris-io/WebPlotDigitizer.git ~/WebPlotDigitizer, trong đó chạy `npm install` rồi `npx playwright install chromium` (hoặc đặt biến WPD_DIR); cách dùng: kit/TOOLS.md', 'cài Node.js, rồi git clone https://github.com/automeris-io/WebPlotDigitizer.git ~/WebPlotDigitizer, trong đó chạy `npm install` rồi `npx playwright install chromium` (hoặc đặt biến WPD_DIR); cách dùng: kit/TOOLS.md'),
 }
