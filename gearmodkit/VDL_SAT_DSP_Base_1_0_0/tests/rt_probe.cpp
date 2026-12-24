@@ -80,11 +80,11 @@ int main(int argc,char** argv){
         armed=false;
     }
     // Stop/start: after a loud signal, prepare() at the same or another rate and reset() must give a fresh engine, bit for bit.
-    for(double before:{48000.,96000.})for(int how=0;how<2;++how)for(int m=0;m<vdl::kModes;++m){
+    for(double before:{48000.,96000.})for(int how=0;how<3;++how)for(int m=0;m<vdl::kModes;++m){
         static vdl::Engine used,fresh;static float a[4096],b[4096];float* pa[]={a};float* pb[]={b};vdl::Targets t;t.mode=m;t.driveDb=36;
         used.prepare(before);for(int i=0;i<4096;++i)b[i]=(i/60)%2?.9f:-.9f;
         used.process(pb,1,4096,t);t.driveDb=0;t.mode=(m+1)%vdl::kModes;
-        if(how)used.reset(48000.);else used.prepare(48000.);
+        if(how==2){if(before!=48000.)continue;used.reset();}else if(how==1)used.reset(48000.);else used.prepare(48000.);
         fresh=vdl::Engine{};fresh.prepare(48000.);
         for(int i=0;i<4096;++i)a[i]=b[i]=.3f*std::sin(.05f*float(i));
         fresh.process(pa,1,4096,t);used.process(pb,1,4096,t);

@@ -63,7 +63,7 @@ int main() {{
 ''')
     rc, log, _ = build_cpp(src, exe, [os.path.dirname(hdr)], opt='-O1')
     if rc != 0: sys.exit(('NOT RUN: ' if rc is None else f'FAIL dk regen: {hdr} does not compile\n') + log[-1500:])
-    r = subprocess.run([exe], cwd=out, capture_output=True, text=True, timeout=900)
+    r = subprocess.run([exe], cwd=out, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
     if r.returncode: sys.exit(f'FAIL dk regen: {hdr}: {r.stderr.strip() or r.returncode}')
     return r.stdout.split()
 

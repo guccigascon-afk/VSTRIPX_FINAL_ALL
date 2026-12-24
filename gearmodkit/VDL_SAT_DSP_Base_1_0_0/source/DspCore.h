@@ -31,13 +31,15 @@ struct Voice {
     float delayDry(float x) noexcept {dry[dp]=x;const float y=dry[(dp-kLatencySamples+128)&127];dp=(dp+1)&127;return y;}
 };
 struct Engine {
-    Voice voices[2];Smooth1 drive,out;Fade modes[kModes],bypass;bool first=true;
+    Voice voices[2];Smooth1 drive,out;Fade modes[kModes],bypass;bool first=true;double lastSr_=0.0;
     void prepare(double sr) noexcept {
+        lastSr_=sr;
         for(auto& v:voices)v.prepare(sr);
         drive.setTime(kDriveSmoothMs,sr);out.setTime(kDriveSmoothMs,sr);
         for(auto& m:modes)m.setTime(kModeFadeMs,sr);bypass.setTime(kBypassFadeMs,sr);first=true;
     }
     void reset(double sr) noexcept {prepare(sr);}
+    void reset() noexcept {if(lastSr_>0.0)prepare(lastSr_);}
     void process(float* const* ch,int channels,int n,const Targets& t) noexcept {
         channels=std::clamp(channels,0,2);if(n<=0||channels==0)return;
         const float d=std::isfinite(t.driveDb)?std::clamp(t.driveDb,kDriveMin,kDriveMax):0;
