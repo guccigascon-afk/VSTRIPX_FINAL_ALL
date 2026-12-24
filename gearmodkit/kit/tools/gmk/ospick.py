@@ -126,11 +126,14 @@ ORACLE_CPP = r'''#include "orc_dk.h"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
+struct SolvedPorts { using type = std::vector<double> gmkdk::Model::*; friend type get(SolvedPorts); }; struct PortSources { using type = std::vector<double> gmkdk::Model::*; friend type get(PortSources); };
+template <class T, typename T::type M> struct Peek { friend typename T::type get(T) { return M; } }; template struct Peek<SolvedPorts, &gmkdk::Model::v>; template struct Peek<PortSources, &gmkdk::Model::pin>;   // read-only look at two private vectors: Python names the stuck part from them
+static void dump(const char* nm, const std::vector<double>& a) { std::fprintf(stderr, " %s=", nm); for (size_t q = 0; q < a.size(); ++q) std::fprintf(stderr, "%s%.17g", q ? "," : "", a[q]); }
 int main(int c, char** v) { long bad = 0; for (int k = 2, si = 0; k + 1 < c; k += 2, ++si) {
     std::FILE* f = std::fopen(v[k], "rb"); if (!f) return 2; std::fseek(f, 0, SEEK_END); const size_t n = size_t(std::ftell(f)) / 8; std::rewind(f);
     std::vector<double> x(n); if (std::fread(x.data(), 8, n, f) != n) return 2; std::fclose(f);
     static gmkdk::Model m; m.prepare(*orc::configs[0], std::atof(v[1]), nullptr);
-    long f0 = -1, prev = 0; for (size_t i = 0; i < n; ++i) { x[i] = m.process(x[i]); if (m.fails > prev && f0 < 0) f0 = long(i); prev = m.fails; }
+    long f0 = -1, prev = 0; for (size_t i = 0; i < n; ++i) { x[i] = m.process(x[i]); if (m.fails > prev && f0 < 0) { f0 = long(i); if (!bad) { std::fprintf(stderr, "stuck_at"); dump("p", m.*get(PortSources{})); dump("v", m.*get(SolvedPorts{})); std::fprintf(stderr, "\n"); } } prev = m.fails; }
     if (m.fails > 0) std::fprintf(stderr, "sig_idx=%d sample_idx=%ld failed_count=%d\n", si, f0, int(m.fails));
     bad += m.fails;
     f = std::fopen(v[k + 1], "wb"); if (!f) return 2; std::fwrite(x.data(), 8, n, f); std::fclose(f); }
@@ -141,6 +144,16 @@ def emit_cmd(gmk, net, opt, d):
     for k in ('--map', '--load', '--board', '--rs', '--close', '--core', '--fit', '--linearize'):
         if opt.get(k) and opt[k] not in ('0', 'on'): c += [k, opt[k]]
     return subprocess.run(c, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+
+def _stuck_part(net, opt, fs8, line):
+    """Text of dk_engine name_stuck() for the first sample the C++ core did not solve (its port sources and last solved ports are in `line`); '' when Python cannot rebuild that circuit."""
+    import contextlib, io
+    from gmk.dk import dk_setup
+    try:
+        p, v = ([float(x) for x in f.split('=')[1].split(',')] for f in line.split()[1:3])
+        with contextlib.redirect_stdout(io.StringIO()): m = dk_setup(net, opt)['model']; m.dc(); m.set_fs(fs8)
+        return m.name_stuck(p, v) if len(p) == len(v) == m.Nv.shape[0] else ''
+    except (Exception, SystemExit): return ''             # this only explains a FAIL that is already certain
 
 def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None):
     """Full circuit (never linearised) through the kit's C++ core at rate fs8 -> [output]. 0.16.25: was the Python solver, > 8 minutes on full-band signals. This tool
@@ -159,15 +172,16 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None):
         r = subprocess.run([exe, repr(fs8), *fl], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
         if not strict and (r.returncode or r.stdout.strip() != '0'): return None
         if r.returncode or r.stdout.strip() != '0':
-            _lines = []
-            for ln in r.stderr.strip().splitlines()[:4]:
+            _lines = []; levels = levels or opt.get('levels')
+            stuck = next((f'. Stuck part: {t_}' for ln in r.stderr.splitlines() if ln.startswith('stuck_at p=') for t_ in [_stuck_part(net, opt, fs8, ln)] if t_), '')
+            for ln in [l_ for l_ in r.stderr.strip().splitlines() if not l_.startswith('stuck_at')][:4]:
                 m_si = re.match(r'^sig_idx=(\d+)\s+(.*)$', ln)
                 if m_si and levels and int(m_si.group(1)) < len(levels):
                     _lines.append(f'sig_idx={m_si.group(1)} level={levels[int(m_si.group(1))]} {m_si.group(2)}')
                 else:
                     _lines.append(ln)
             det = '; '.join(_lines)
-            sys.exit(f'FAIL os-pick: the Oracle did not solve every sample (rc {r.returncode}, {r.stdout.strip() or "?"} failed{f"; {det}" if det else ""}): lower --levels or fix the circuit model')
+            sys.exit(f'FAIL os-pick: the Oracle did not solve every sample at {fs8 / 1000:g} kHz (rc {r.returncode}, {r.stdout.strip() or "?"} failed{f"; {det}" if det else ""}): lower --levels or fix the circuit model{stuck}')
         return [np.fromfile(p_) for p_ in fl[1::2]]
 
 def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=0.0):
@@ -184,7 +198,7 @@ def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_
     for d_ in dk_setup(net, {**opt, '--set': posn[0], '--linearize': ''})['devs']:
         if d_['kind'] != 'CORE' and d_['ref'] not in refs_: refs_.append(d_['ref'])
     def render(ps, lin, k, cs, strict=True):
-        ys = oracle_runs(gmk, net, {**opt, '--set': ps, '--linearize': lin}, float(fs * k), [amp(l) * wave(sn, fs * k, n) for sn, l in cs], strict)
+        ys = oracle_runs(gmk, net, {**opt, '--set': ps, '--linearize': lin, 'levels': [f'{l:g} dBu' for _, l in cs]}, float(fs * k), [amp(l) * wave(sn, fs * k, n) for sn, l in cs], strict)
         return None if ys is None else [resample_poly(y, 1, k)[w] for y in ys]
     with ThreadPoolExecutor(2) as ex:
         own = dict(zip(posn, ex.map(lambda ps: render(ps, '', osf, cases), posn)))
@@ -366,7 +380,12 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
             la = linear_and_alias(wv[3], wv[2] - wv[3], fs)
             if not ok or abs(la['lin_db']) >= LIN_DB or abs(la['lin_deg']) >= LIN_DEG:
                 diag = f" | lin {la['lin_db']:+.2f} dB/{la['lin_deg']:+.1f} deg, alias {la['alias_nmr']:+.1f} dB"
-        print(f'  {osf}x{" lighter" if parts else ""}: worst NMR {worst[0]:7.1f} dB @ {worst[1]:6.0f} Hz ({worst[2]}){diag} | +6 dBFS stable | CPU {cpu} % | {"PASS" if ok else "over"}', flush=True)
+        row = f'  {osf}x{" lighter" if parts else ""}: worst NMR {worst[0]:7.1f} dB @ {worst[1]:6.0f} Hz ({worst[2]}){diag} | +6 dBFS stable | CPU {cpu} % | '
+        found = None
+        if ok and not parts and auto and not lin0:            # G4: this search solves the full circuit at the product's own rate up to +6 dBFS: no PASS line before it is known to solve
+            try: found = auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=input_gain_db)
+            except SystemExit: print(row + f'NOT SOLVED: the full circuit at {osf}x, up to +6 dBFS (reason below)', flush=True); raise
+        print(row + ('PASS' if ok else 'over'), flush=True)
         results.append((worst[0], osf))
         shutil.rmtree(d, ignore_errors=True)
         if not ok and not parts: continue
@@ -375,8 +394,8 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
             else: print('   the lighter circuit is heard inside the plugin: not used')
             break
         best = osf; queue = []                                                    # ascending list: the first pass is the lightest
-        if auto and not lin0:
-            parts, txt = auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=input_gain_db); print('\n'.join(txt), flush=True)
+        if found:
+            parts, txt = found; print('\n'.join(txt), flush=True)
             if parts: queue = [(osf, parts)]
     if best is None:
         near = min(results) if results else None

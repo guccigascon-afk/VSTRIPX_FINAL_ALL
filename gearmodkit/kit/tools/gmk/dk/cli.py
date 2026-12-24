@@ -3,11 +3,11 @@ import cmath, math, os, shutil, sys
 from gmk.core import (
     ngspice_bin, json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HERE, RW, VERSION,
     build_cpp, dsp_stamp_line, is_generated_dk_header, is_partitioned_header, parse_dk_circuit_line,
-    register_opamps_from_spec, rel_or_abs, run_cmd, sha,
+    register_opamps_from_lib, register_opamps_from_spec, rel_or_abs, run_cmd, sha,
 )
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
-from gmk.ac import elaborate, reach, solve
+from gmk.ac import elaborate, op_poles, reach, solve
 import audit_netlist
 from gmk.inputs import levels as _levels, num as _num, take_opts, table_vin as _table_vin, fail as _fail
 
@@ -20,7 +20,7 @@ from gmk.dk.regen import dk_regen
 
 def cmd_dk(a):
     """gmk.py dk fr|ir <net> --in N[,M] --out N[,M] [--map sync_map.tsv] [--board B] [--set ..] [--close ..] [--gnd 0V,V+,V-]
-         [--fs 48000] [--os 1] [--f 10:20000:240] [--n 65536] [--csv f.csv] [--wav ir.wav] [--opamp NAME[:1|2],...]
+         [--fs 48000] [--os 1] [--f 10:20000:240] [--n 65536] [--csv f.csv] [--wav ir.wav] [--models lib] [--opamp NAME[:1|2],...]
     fr: H(e^jw) of the DK state space (the recursion the plugin runs), checked against gmk ac at the bilinear-warped
         frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay)."""
     import numpy as np, dk_engine as dk
@@ -28,10 +28,11 @@ def cmd_dk(a):
     if len(a) < 2 or a[0] not in ('fr', 'ir'): usage_exit(cmd_dk.__doc__)
     mode, a = a[0], list(a[1:])
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-', '--map': None,
-           '--fs': '48000', '--os': '1', '--f': '10:20000:240', '--n': '65536', '--csv': None, '--wav': None, '--opamp': ''}
+           '--fs': '48000', '--os': '1', '--f': '10:20000:240', '--n': '65536', '--csv': None, '--wav': None, '--opamp': '', '--models': None}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_dk.__doc__)
+    if opt['--models']: register_opamps_from_lib(opt['--models'])
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     net = a[0]; sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv); gnd = set(opt['--gnd'].split(','))
     pair = lambda x: (x.split(',') + [None])[:2]
@@ -40,19 +41,19 @@ def cmd_dk(a):
     el, open_, notes = elaborate(net, opt['--board'], sets, [c for c in opt['--close'].split(',') if c], gnd, fx)
     if not any(n in reach(el, src, gnd) for n in dst if n and n not in gnd):
         sys.exit(f'FAIL --out {opt["--out"]} is not reached from --in {opt["--in"]} through modelled parts (see gmk ac)')
-    fs = float(opt['--fs']) * int(opt['--os'])
-    m = dk.build(el, src, dst, gnd, A0, GBW, GMIN, RW); ss = dk.discretize(m, fs)
+    fs = float(opt['--fs']) * int(opt['--os']); op_pole, cards_ = op_poles(net, opt['--board'], opt['--models'])
+    m = dk.build(el, src, dst, gnd, A0, GBW, GMIN, RW, op_pole=op_pole); ss = dk.discretize(m, fs)
     f0, f1, n = opt['--f'].split(':'); f0, f1, n = float(f0), min(float(f1), 0.499 * fs), int(n)
     if n < 1: sys.exit('FAIL --f N must be >= 1')
     freqs = [f0] if n == 1 else [f0 * (f1 / f0) ** (i / (n - 1)) for i in range(n)]
     Hz = dk.fr_z(ss, freqs)
-    Ha, _ = solve(el, src, dst, dk.warp(freqs, fs), gnd)
+    Ha, _ = solve(el, src, dst, dk.warp(freqs, fs), gnd, op_pole)
     dev = max(abs(20 * math.log10(abs(x) / abs(y))) for x, y in zip(Hz, Ha))
     dph = max(abs((math.degrees(cmath.phase(x / y)) + 180) % 360 - 180) for x, y in zip(Hz, Ha))
     head = [f'# gmk {VERSION} dk {mode} | netlist {net} sha256 {sha(net, 8)} | board {opt["--board"] or "-"} | set {opt["--set"] or "-"}'
             f' | close {opt["--close"] or "-"} | map {opt["--map"] or "-"}',
             f'# in {opt["--in"]} out {opt["--out"]} | fs {fs:g} (os {opt["--os"]}) | states {ss["n"]} | cond {ss["cond"]:.2e} | '
-            f'spectral radius {ss["rho"]:.9f} | op-amp A0 {A0:g} GBW {GBW:g}',
+            f'spectral radius {ss["rho"]:.9f} | op-amp A0 {A0:g} GBW {GBW:g}{cards_}',
             f'# check vs gmk ac at bilinear-warped f: max {dev:.2e} dB, {dph:.2e} deg ({"PASS" if dev < 1e-6 and dph < 1e-4 else "FAIL"} < 1e-6 dB)',
             f'# OPEN (not modelled): {", ".join(open_) or "-"}']
     if ss['rho'] > 1 + 1e-9: head.append('# FAIL unstable: spectral radius > 1')
@@ -95,7 +96,10 @@ def dk_nl(a):
              [--at N1,N2] [--per 30] [--ana 10] [--ppc auto] [--core off] [--csv f.csv]
              --at: level measured at those nodes (e.g. a transformer primary); csv adds thd_pct
       dk fit <net> ... --param T1_SAT --target target.csv   one named core parameter, bisection on the FIT row (first row),
-             the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`"""
+             the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`
+      dk fit <net> --map m --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k" [--spec ...] --src ID     T1_SAT from the distortion line of the datasheet: builds the test circuit itself
+             (source, rs, T1 with the ratio of the netlist and LM, DCR, K of the map, rl), fits the first --spec, checks the others, prints the sync_map row. Level = across the primary;
+             0dBm@600 = 0 dBm in 600 ohm; `<1%` = a limit; several windings: as wired in the netlist, or pri=series|parallel|P1, sec=series|parallel|S1"""
     _raw_a = list(a)
     import numpy as np, dk_engine as dk
     mode, a = a[0], list(a[1:])
@@ -120,11 +124,19 @@ def dk_nl(a):
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '', '--opamp': '',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
+    xf = None
+    if mode == 'fit' and '--xfmr' in a:                    # --spec may be given several times
+        sp_ = []; o_ = {'--xfmr': None, '--src': None}; take_opts(a, o_)
+        while '--spec' in a: q_ = {'--spec': None}; take_opts(a, q_); sp_.append(q_['--spec'])
+        xf = (o_['--xfmr'], sp_, o_['--src'])
     take_opts(a, opt)
     opt['--no-sym-fold'] = _no_sym_fold; opt['_raw_a'] = _raw_a
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
+    if xf:
+        from gmk.dk.xfmr_spec import fit_xfmr
+        return fit_xfmr(net, opt, *xf)
     if mode == 'thd': _levels(opt['--levels'])                            # '' / abc / nan / 100 levels: one FAIL line before any simulation
     if mode == 'verify-cpp':                                             # a bad number here used to surface as a traceback after the emit + g++ steps
         for k_, ex_, kw_ in (('--level', '0', {}), ('--f', '1000', {'positive': True}), ('--dur', '0.05', {'positive': True}), ('--bench-sec', '0.5', {'positive': True}),
@@ -146,6 +158,7 @@ def dk_nl(a):
     if mode == 'op':
         S = dk_setup(net, opt, prune_dead=False); x, ok = S['model'].dc()
         print('\n'.join(S['head'])); print(f'# op {"converged" if ok else "FAIL not converged"} | equilibrated cond(G) {dk.eq_cond(S["m"]["G"]):.2e}')
+        if S['model'].stuck: print(f'FAIL dk op, stuck part: {S["model"].stuck}', file=sys.stderr)
         w_ = grid_bias_warn(S, {})
         if w_: print('# ' + w_)
         for dv in S['devs']:
@@ -173,6 +186,7 @@ def dk_nl(a):
         txt = '\n'.join(out) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print(txt, end='')
+        if model.stuck: print(f'FAIL dk thd: {st["fail"]} of {st["samples"]} samples not solved. Stuck part: {model.stuck}', file=sys.stderr)
         if st['fail'] or not model.dc_ok or S['unsup']: sys.exit(1)
         return
     if mode == 'fit':
@@ -232,6 +246,7 @@ def dk_nl(a):
         txt = '\n'.join(out_l) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print('\n'.join(out_l[:len(S['head']) + 2]) + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+        if S['model'].stuck: print(f'FAIL dk gr: {S["model"].stats["fail"]} of {S["model"].stats["samples"]} samples not solved. Stuck part: {S["model"].stuck}', file=sys.stderr)
         if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']: sys.exit(1)
         return
     if mode == 'emit':
