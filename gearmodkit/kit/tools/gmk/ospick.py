@@ -126,10 +126,13 @@ ORACLE_CPP = r'''#include "orc_dk.h"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
-int main(int c, char** v) { long bad = 0; for (int k = 2; k + 1 < c; k += 2) {
+int main(int c, char** v) { long bad = 0; for (int k = 2, si = 0; k + 1 < c; k += 2, ++si) {
     std::FILE* f = std::fopen(v[k], "rb"); if (!f) return 2; std::fseek(f, 0, SEEK_END); const size_t n = size_t(std::ftell(f)) / 8; std::rewind(f);
     std::vector<double> x(n); if (std::fread(x.data(), 8, n, f) != n) return 2; std::fclose(f);
-    static gmkdk::Model m; m.prepare(*orc::configs[0], std::atof(v[1]), nullptr); for (double& a : x) a = m.process(a); bad += m.fails;
+    static gmkdk::Model m; m.prepare(*orc::configs[0], std::atof(v[1]), nullptr);
+    long f0 = -1, prev = 0; for (size_t i = 0; i < n; ++i) { x[i] = m.process(x[i]); if (m.fails > prev && f0 < 0) f0 = long(i); prev = m.fails; }
+    if (m.fails > 0) std::fprintf(stderr, "sig_idx=%d sample_idx=%ld failed_count=%d\n", si, f0, int(m.fails));
+    bad += m.fails;
     f = std::fopen(v[k + 1], "wb"); if (!f) return 2; std::fwrite(x.data(), 8, n, f); std::fclose(f); }
     std::printf("%ld\n", bad); return 0; }'''
 
@@ -155,7 +158,9 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True):
         for i, x in enumerate(xs): fl += [os.path.join(d, f'x{i}'), os.path.join(d, f'y{i}')]; np.asarray(x, dtype=np.float64).tofile(fl[-2])
         r = subprocess.run([exe, repr(fs8), *fl], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
         if not strict and (r.returncode or r.stdout.strip() != '0'): return None
-        if r.returncode or r.stdout.strip() != '0': sys.exit(f'FAIL os-pick: the Oracle did not solve every sample (rc {r.returncode}, {r.stdout.strip() or "?"} failed): lower --levels or fix the circuit model')
+        if r.returncode or r.stdout.strip() != '0':
+            det = '; '.join(r.stderr.strip().splitlines()[:4])
+            sys.exit(f'FAIL os-pick: the Oracle did not solve every sample (rc {r.returncode}, {r.stdout.strip() or "?"} failed{f"; {det}" if det else ""}): lower --levels or fix the circuit model')
         return [np.fromfile(p_) for p_ in fl[1::2]]
 
 def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=0.0):
@@ -238,7 +243,9 @@ def _os_pick(a):
            '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None}
     argv0 = list(a)
     for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+        eq = [idx for idx, tok in enumerate(a) if tok.startswith(k + '=')]
+        if eq: i = eq[0]; opt[k] = a[i].split('=', 1)[1]; del a[i]
+        elif k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if opt['--levels'] is not None and opt['--dbfs'] is not None:
         sys.exit('FAIL os-pick: pass --dbfs or --levels, not both')
     cpu_only = '--cpu-only' in argv0 and bool(opt['--dsp'])
@@ -265,7 +272,7 @@ def _os_pick(a):
         dbu0 = 20.0 * math.log10(max(vin, 1e-12) / (math.sqrt(2.0) * 0.7745966692414834))
         dbfs_levels = [round(l - dbu0 - input_gain_db, 1) for l in levels]
     lin = opt['--linearize']; opt['--linearize'] = ''      # 0.16.24: --linearize simplifies the PRODUCT; the Oracle stays the full circuit (before: the reverse, so the simplification was never measured)
-    pots = pots_not_set(net, opt['--board'], '')
+    pots = pots_not_set(net, opt['--board'], opt['--set'])
     grp = lambda p_: p_[:-1] if p_[-1].isalpha() and len(p_) > 2 and p_[-2].isdigit() else p_      # a dual pot (P1A, P1B) is one knob: P1, as in dk emit
     pots = sorted({grp(p_) for p_ in pots})
     full = ','.join([kv for kv in opt['--set'].split(',') if kv and not any(fnmatch.fnmatchcase(p_, kv.split('=')[0]) or grp(kv.split('=')[0]) == p_ for p_ in pots)] + [f'{p_}=1' for p_ in pots])
@@ -278,6 +285,9 @@ def _os_pick(a):
     for ps in posn:                                                                 # full circuit, no plugin around it
         ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn in sigs for lev in lv_of(ps)])
         for (sn, lev), y8 in zip([(sn, lev) for sn in sigs for lev in lv_of(ps)], ys): refs[(ps, sn, lev)] = (amp(lev) * wave(sn, fs, n), resample_poly(y8, 1, ORACLE_OS))
+    _gains_db = [20.0 * math.log10(max(float(np.abs(yr).max()), 1e-12) / max(float(np.abs(xr).max()), 1e-12)) for xr, yr in refs.values()]
+    if _gains_db and max(_gains_db) > 20.0:
+        print(f'WARN os-pick: high-gain stage detected (peak gain {max(_gains_db):+.1f} dB > +20 dB with --vfs-in {vin:g}); verify preamp input calibration (--vfs-in / --levels).', file=sys.stderr, flush=True)
     if lin: nl += ['--linearize', lin]
     if opt['--table']: nl += ['--table', opt['--table']]; auto = False      # 0.16.28: the product reads a port table (full circuit): nothing to linearise
     print('# cmd: python3 -I ' + ' '.join(shlex.quote(x_) for x_ in [os.path.relpath(GMK).replace('\\', '/'), 'os-pick', *argv0]))      # 0.16.24: `freeze` re-runs it
@@ -415,4 +425,3 @@ def _cpu_product(dsp):
     dsp_rel = os.path.relpath(os.path.abspath(dsp), os.getcwd()).replace('\\', '/')
     open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'# cmd: python3 -I {rel_gmk} os-pick --cpu-only --dsp {dsp_rel}\n{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of {12 * runs} x 0.2 s (1 kHz + clip + 15 kHz), default knobs\n{out}')
     print('\n'.join('  ' + l for l in out.splitlines()) + '\n  (saved evidence/cpu_product.txt)')
-
