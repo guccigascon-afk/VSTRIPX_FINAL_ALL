@@ -33,6 +33,25 @@ def main():
         say(len(a) == len(c) == 3 and c[1][1] - a[1][1] > 1 and 'WARN tube grid' in ob and 'WARN tube grid' not in o, f'negative control: no GG = {c[1][1] - a[1][1]:+.2f} dB at +10 dBu, and WARN is printed only there')
         r = subprocess.run([sys.executable, '-I', GMK, 'dk', 'verify-cpp', j('t.net'), '--models', LIB, '--map', j('m.tsv'), '--in', 'IN', '--out', 'OUT', '--level', '16', '--bench-sec', '0.05'], capture_output=True, text=True, encoding='utf-8')
         m = re.search(r'null\s+(-?[\d.]+) dB', r.stdout); say(r.returncode == 0 and m is not None, f'C++ = dk at +16 dBu: null {m.group(1) if m else r.stdout[-300:] + r.stderr[-200:]} dB')
+        # 1.6b: 12AT7/ECC81 card has datasheet-backed GG/XI/CG and clamps positive Vgk (no +67 V runaway)
+        at7 = dict(dk.TRIODE_DEF); at7.update(dk.parse_models(LIB)['12AT7'][1])
+        say(at7['GG'] > 0 and at7['XI'] > 0 and at7['CG'] > 0, f"1.6b 12AT7 card has GG/XI/CG: GG={at7['GG']} XI={at7['XI']} CG={at7['CG']}")
+        if at7['GG'] > 0:
+            ig_pos, _ = dk.grid_current(2.0, at7['GG'], at7['XI'], at7['CG'])
+            say(0.1e-3 < ig_pos < 20e-3, f'1.6b 12AT7 Ig(+2 V) = {ig_pos*1e3:.3f} mA (reasonable ECC81 range)')
+        else:
+            say(False, '1.6b 12AT7 Ig(+2 V) skipped: GG=0')
+        open(j('at7.net'), 'w').write(NET.replace('12AX7', '12AT7'))
+        o_at7, a_at7 = thd('dk', LIB)
+        r_at7 = subprocess.run([sys.executable, '-I', GMK, 'dk', 'op', j('at7.net'), '--models', LIB, '--map', j('m.tsv'), '--in', 'IN', '--out', 'OUT'], capture_output=True, text=True, encoding='utf-8')
+        say(r_at7.returncode == 0 and 'WARN tube grid' not in r_at7.stdout, '1.6b 12AT7 dk op has no missing-grid-current WARN')
+        # DC clamp test: drive grid through 68k from +67 V source, check Vgk is clamped cleanly (<< 67 V)
+        open(j('at7_clamp.net'), 'w').write('.section MAIN 1\nRGS R 68k 1=VDRV 2=G\nV1 TRIODE 12AT7 P=P G=G K=0V\nRP R 47k 1=BPLUS 2=P\n')
+        open(j('m_clamp.tsv'), 'w').write('BPLUS\t-\tt\tt\t250\nVDRV\t-\tt\tt\t67\n')
+        rc_c = subprocess.run([sys.executable, '-I', GMK, 'dk', 'op', j('at7_clamp.net'), '--models', LIB, '--map', j('m_clamp.tsv'), '--print', 'G'], capture_output=True, text=True, encoding='utf-8')
+        mg = re.search(r'v\(g\)\s*=\s*(-?[\d.eE+-]+)', rc_c.stdout)
+        vgk = float(mg.group(1)) if mg else 999.0
+        say(rc_c.returncode == 0 and 0.0 < vgk < 5.0, f'1.6b 12AT7 positive drive +67 V via 68k clamped: Vgk = {vgk:.3f} V (< 5 V)')
     sys.exit(1 if bad else 0)
 
 
