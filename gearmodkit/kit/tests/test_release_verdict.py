@@ -83,7 +83,10 @@ chk('L10: the FAIL says what a linearised product can do', has(audit4b_coverage(
 BR = lambda a, b: f"product: dsp Engine @ 48000 Hz, controls {{'drive': 0.0, 'pot_P1': {a}, 'pot_P2': {b}, 'config': 0}}\n"
 chk('P1: one more run moves every pot', audit4b_coverage([lv(-20, 0, 6, head=BR(0.5, 0.5)), lv(6, head=BR(1, 0.2))], NL_) == [])
 e_ = audit4b_coverage([lv(-20, 0, 6, head=BR(0.5, 0.5)), lv(6, head=BR(1, 0.5))], NL_)
-chk('P2: the pot that did not move is named, with the command', len(e_) == 1 and has(e_, r'P2 only at 0\.5: .*--set P2=1 --params pot_P2=1 ') and not has(e_, 'P1 only'))
+chk('P2: the pot that did not move is named, with what to change in the command that was run', len(e_) == 1 and has(e_, r'P2 only at 0\.5: .*audit-4b.*P2=1 in place of P2=\.\. in --set / --config.*pot_P2=1 in --params.*ONE level is enough.*audit4b_pots\.txt') and not has(e_, 'P1 only'))
+chk('P3: no second --set / --params to append: audit-4b refuses them', not has(e_, r'<the same arguments>|--set P2'))
+e_ = audit4b_coverage([lv(-20, 0, 6, head='Oracle config: netlist x.net --set P1=0.5,SW1=LO\n')], {**NL_, 'P1': ('POT', '10k')})
+chk('P4: a plain product: its own control, no pot_P1', has(e_, r'P1 only at 0\.5: .*P1=1 in place of P1=\.\. in --set / --config.*ONE level') and not has(e_, 'pot_P1'))
 import shutil
 shutil.rmtree(t, ignore_errors=True)
 print('FAIL: ' + '; '.join(fails) if fails else 'PASS'); sys.exit(1 if fails else 0)

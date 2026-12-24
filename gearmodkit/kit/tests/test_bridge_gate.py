@@ -181,8 +181,8 @@ def main():
             print(f"{'PASS' if ok else 'FAIL'} stage next, {label}"); bad += not ok
     # audit-4b done at one pot position: `stage next` gives the second run that `check --release` will ask for, ready to paste
     PRD = lambda c: f"product: dsp Engine @ 48000 Hz, latency 69 samples removed, controls {{'drive': 0.0{c}}}\n"
-    for label, ctl, more, want, no in (('one pot position', ", 'pot_P1': 0.5, 'pot_P2': 1.0", None, ('gmk.py audit-4b netlist/x.net', '--dsp dsp --set P1=1,P2=0.5 --params pot_P1=1,pot_P2=0.5 ', '--levels -20,-10,0', '> evidence/audit4b_pots.txt'), ()),
-                                       ('two pot positions', ", 'pot_P1': 0.5", ", 'pot_P1': 1", ('wrapper',), ('audit-4b',)), ('no pot', '', None, ('wrapper',), ('audit-4b',)), ('a plain product, pots of the netlist', None, None, ('--set P1=1 ', '--params <', '> evidence/audit4b_pots.txt'), ('pot_P1',))):
+    for label, ctl, more, want, no in (('one pot position', ", 'pot_P1': 0.5, 'pot_P2': 1.0", None, ('gmk.py audit-4b netlist/x.net', '--dsp dsp --set P1=1,P2=0.5 --params pot_P1=1,pot_P2=0.5 --levels -10 ', '> evidence/audit4b_pots.txt', 'thay P1=.., P2=.. trong --set / --config'), ('--levels -20,-10,0',)),
+                                       ('two pot positions', ", 'pot_P1': 0.5", ", 'pot_P1': 1", ('wrapper',), ('audit-4b',)), ('no pot', '', None, ('wrapper',), ('audit-4b',)), ('a plain product, pots of the netlist', None, None, ('--set P1=1 ', '--params <', '--levels -10 ', '> evidence/audit4b_pots.txt'), ('pot_P1', '--levels -20,-10,0'))):
         with tempfile.TemporaryDirectory() as td:
             os.makedirs(os.path.join(td, 'dsp', 'source')); os.makedirs(os.path.join(td, 'netlist')); n_ = N.format(s=SHA)
             four = lambda c: '# cmd: python3 -I kit/tools/gmk.py audit-4b netlist/x.net --in IN --out OUT\n' + ''.join((PRD(c) if c is not None else 'Oracle config: netlist x.net --set P1=0.5\n') + A4.format(f=f, s=SHA, null='-80.0', v='=> B\u1ece QUA') for f in ('1000', '5000'))

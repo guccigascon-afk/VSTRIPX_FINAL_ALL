@@ -280,10 +280,11 @@ def _next_dsp(root, rows):
     hdr = [f for f in glob.glob(os.path.join(root, 'dsp', 'source', '*_dk.h')) if net['sha'][:8] in rd(f)[:400]]
     dp, _ = find_ledger(root, None); gap_ok = bool(dp) and 'MODEL GAP' in rd(dp)
     fq = {x for t in on('audit4b') for x in re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', t)}
-    from gmk.gate.validators import audit4b_coverage      # the second pot position `check --release` will ask for, in its own words
+    from gmk.gate.validators import pots_to_move      # the second pot position `check --release` will ask for
     netp = os.path.join(root, net['file']); board = gate_cfg(rd(dp)).get('board') if dp else None
     parts = {r: (v[0], str(v[1])) for (b, r), v in audit_netlist.read(netp)[0].items() if not board or b in board} if os.path.isfile(netp) else {}
-    pots = next((m.group(1) for e in audit4b_coverage(on('audit4b'), parts) for m in [re.search(r'(--set \S+ --params .+?) > evidence/audit4b_pots', e)] if m), '')
+    one = pots_to_move(on('audit4b'), parts); to = lambda pre='': ','.join(f'{pre}{p}={x}' for p, (_, x) in one.items()); bridge = any("'pot_" in t for t in on('audit4b'))
+    pots = f'--set {to()} --params ' + (to('pot_') if bridge else '<the control that turns it>') if one else ''
     steps = [
         (any('=> PASS audit-diff' in t or ('=> MODEL GAP' in t and gap_ok) for f in files if os.path.basename(f).lower().startswith('audit_diff') for t in [rd(f)]), 'S3', f'so Oracle với ngspice (cần `=> PASS audit-diff`; nếu ra `=> MODEL GAP` thì ghi `MODEL GAP` + số vào Gap của DECISIONS.md): `gmk.py audit-diff {NL} --levels -10,0,10 > evidence/audit_diff.txt`'),
         (any('oracle ngspice' in t for t in on('verify_cpp')), 'S3', f'kiểm C++: `gmk.py dk verify-cpp {NL} --oracle-spice > evidence/verify_cpp.txt`'),
@@ -292,7 +293,7 @@ def _next_dsp(root, rows):
         (any('oracle ngspice' in t and '(temp)' not in t for t in on('verify_cpp')), 'S3', f'kiểm C++ trên đúng header đang giao (Gate đã có `- dsp: dsp/source/<ten>_dk.h` thì tool tự lấy): `gmk.py dk verify-cpp {NL} --oracle-spice > evidence/verify_cpp.txt`'),
         (has('cpu'), 'S4', 'đo CPU stereo của plugin: `gmk.py os-pick --cpu-only --dsp dsp`'),
         (len(fq) >= 2, 'S4', f'sản phẩm vs Oracle: `gmk.py audit-4b {NL} --set <pot> --dsp dsp --params <pot> --levels -20,-10,0 --f 1000,5000 --neg > evidence/audit4b.txt` (nhiều nấc: `--config` như bridge, bỏ `--params`)'),
-        (not pots, 'S4', f'sản phẩm vs Oracle ở vị trí núm thứ hai (`check --release` cần hai vị trí cho mỗi núm): `gmk.py audit-4b {NL} --dsp dsp {pots} --levels -20,-10,0 > evidence/audit4b_pots.txt` (nhiều nấc: thêm `--config` như bridge, bỏ `--params`)'),
+        (not pots, 'S4', f'sản phẩm vs Oracle ở vị trí núm thứ hai (`check --release` cần hai vị trí cho mỗi núm): `gmk.py audit-4b {NL} --dsp dsp {pots} --levels -10 > evidence/audit4b_pots.txt` (một mức là đủ; lần đầu có `--set` khác hoặc `--config`: chạy lại đúng `# cmd` của nó, thay {", ".join(f"{p}=.." for p in one)} trong --set / --config; có `--config` thì bỏ `--params`)'),
         (has('wrapper'), 'S4', 'build VST3 và so plugin với Engine: `python3 -I kit/tools/extra/wrapper_check.py dsp --juce <JUCE> --save evidence/wrapper.txt`'),
         (has('pluginval'), 'S4', '`gmk.py dsp-stamp --vst3 <.vst3> > evidence/pluginval.txt` rồi pluginval `--strictness-level 10 --validate <.vst3> >> evidence/pluginval.txt`'),
     ]
