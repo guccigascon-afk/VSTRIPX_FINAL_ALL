@@ -56,16 +56,32 @@ def effective_timeout(default=120.0):
             pass
     return float(default)
 
+def mem_ceiling_mb(default=4096):
+    """MB one ngspice process may allocate: GMK_MEM_MB, else 4096."""
+    env = os.environ.get('GMK_MEM_MB', '').strip()
+    if env and not re.fullmatch(r'[1-9]\d*', env): usage_exit(f'FAIL GMK_MEM_MB {env!r} must be a whole number of MB >= 1; example: GMK_MEM_MB=8192')
+    return int(env or default)
+
 def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, text=True,
-            encoding='utf-8', errors='replace', check=False, exit_on_error=False, **kw):
-    """Centralized subprocess runner respecting --timeout / GMK_TIMEOUT with clean TimeoutExpired handling (rc=3)."""
+            encoding='utf-8', errors='replace', check=False, exit_on_error=False, mem=False, **kw):
+    """Centralized subprocess runner respecting --timeout / GMK_TIMEOUT with clean TimeoutExpired handling (rc=3).
+    mem=True: the child gets the memory ceiling mem_ceiling_mb(). Linux/macOS: `ulimit -v` in a shell that execs cmd (same pid; a preexec_fn is not safe from
+    worker threads), where the system enforces it. Windows: no ceiling, only the timeout."""
     eff = effective_timeout(timeout if timeout is not None else default_timeout)
     run_kw = dict(kw)
     if text:
         run_kw.setdefault('encoding', encoding)
         run_kw.setdefault('errors', errors)
+    mb = mem_ceiling_mb() if mem else 0
+    argv = ['/bin/sh', '-c', 'ulimit -v "$0" 2>/dev/null; exec "$@"', str(mb * 1024), *cmd] if mem and os.name != 'nt' else cmd
     try:
-        return subprocess.run(cmd, timeout=eff, capture_output=capture_output, text=text, check=check, **run_kw)
+        r = subprocess.run(argv, timeout=eff, capture_output=capture_output, text=text, check=check, **run_kw)
+        if mem and r.returncode and re.search(r"(can|couldn|cannot).{1,3}allocate|out of memory", r.stderr[-2000:] + r.stdout[-2000:], re.I):
+            r.stderr = f'FAIL {os.path.basename(cmd[0])} ran out of memory: ceiling {mb} MB per run (GMK_MEM_MB=<MB> sets another)'; r.returncode = EXIT_TOOL_ERROR
+            if exit_on_error:
+                print(r.stderr, file=sys.stderr)
+                sys.exit(EXIT_TOOL_ERROR)
+        return r
     except subprocess.TimeoutExpired as e:
         prog = cmd[0] if isinstance(cmd, (list, tuple)) and cmd else str(cmd)
         msg = f'FAIL timeout after {eff:g}s ({os.path.basename(str(prog))})'

@@ -62,6 +62,10 @@ gmk.py lock <net> [--name R3]               # block PASS: audit, ghi sha + bản
 gmk.py ac <net> --in A --out B [--map sync_map.tsv] [--set SW1=HI,SW4?30=HI,P1=0.5] [--close D1:A-K] [--csv f.csv] [--sens 5%]
                                             # --map: biến áp ghép (REF_LM, _DCR_P/S, _K) giống spice; không --map = lý tưởng như cũ
 gmk.py spice op|thd|ac <net> --models spice/models.lib --map sync_map.tsv [--set ..] [--load OUT_P,OUT_N=24k] --in A,B --out C,D [--f 20 | --f 10:40000:48 cho ac] [--levels 0,10,20] [--ppc 256] [--csv thd.csv]
+gmk.py spice ac <net> ... --sens 20%        # độ nhạy khi có đèn/transistor: mỗi R/C/L, mỗi hằng số trong map, tham số chính của card đèn/transistor ±20%, bảng như `ac --sens`
+gmk.py spice ac <net> ... --config "LOW=SW1=LO;HIGH=SW1=HI" --at 15,1000,30000 [--csv fr.csv]
+                                            # mỗi cấu hình một dòng, mỗi tần số một cột (dB); --csv ghi fr_LOW.csv, fr_HIGH.csv
+                                            # mỗi lần chạy ngspice tối đa 4096 MB RAM (GMK_MEM_MB=<MB>, Linux/macOS; Windows chỉ có --timeout)
 gmk.py ear a.csv b.csv | a.wav b.wav [--null -90] [--align] [--abs-gain] [--ch N] | --thd [--band 20000] a.wav b.wav   (> ear_x.txt để trích)
                                             # --align bù trễ + gain (capture); --abs-gain chấm cả gain (cùng kích thích, cùng đơn vị)
                                             # csv FR, hoặc csv quét THD (spice thd / bảng đích in_dbu,thd_pct|thd_max_pct)

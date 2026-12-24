@@ -4,6 +4,7 @@ from gmk.core import (
     usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION,
     ngspice_bin, install_hint, register_opamps_from_lib, register_opamps_from_spec, run_cmd, setpos, sha, xfmr_params,
 )
+from gmk.inputs import MAX_FREQ_POINTS, fail, freq_range, num, parse_sets, take_opts
 import audit_netlist, check_sync
 
 # ---------------------------------------------------------------- spice (ngspice deck from the netlist + THD sweep)
@@ -336,10 +337,127 @@ def run_ngspice(text, workdir=None):
     d = workdir or tempfile.mkdtemp(prefix='gmk_')
     try:
         p = os.path.join(d, 'x.cir'); open(p, 'w', encoding='utf-8').write(text)
-        r = run_cmd([ng, '-b', 'x.cir'], default_timeout=600.0, cwd=d, exit_on_error=True)
+        r = run_cmd([ng, '-b', 'x.cir'], default_timeout=600.0, cwd=d, exit_on_error=True, mem=True)
         return r.stdout + r.stderr
     finally:
         if not workdir: shutil.rmtree(d, ignore_errors=True)
+
+
+def ac_run(text):
+    """ngspice run of an `ac` deck whose last lines are `wrdata h.txt h` -> (f, complex h)."""
+    import numpy as np, tempfile
+    td = tempfile.mkdtemp(prefix='gmk_ac_')
+    try:
+        out = os.path.join(td, 'h.txt'); o = run_ngspice(text, td)
+        if not os.path.exists(out): raise SystemExit('FAIL ngspice:\n' + '\n'.join(l for l in o.splitlines() if 'rror' in l)[:800])
+        d = np.loadtxt(out, ndmin=2)
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+    return d[:, 0], d[:, 1] + 1j * d[:, 2]
+
+
+SENS_PARAMS = {**_TUBE_CORE, **dict.fromkeys(('npn', 'pnp'), ('IS', 'BF', 'VAF')), **dict.fromkeys(('njf', 'pjf'), ('VTO', 'BETA', 'LAMBDA')),
+               **dict.fromkeys(('nmos', 'pmos'), ('VTO', 'KP'))}      # --sens: the parameters that set gm, gain and output resistance
+
+
+def _lib_scaled(text, model, par, k):
+    """Library text with parameter `par` of the card .model `model` (and its + lines) times k."""
+    import dk_engine as _dk
+    out, on = [], False
+    for l in text.splitlines():
+        s = l.strip()
+        if s and not s.startswith('*'):
+            if not s.startswith('+'): f = s.replace('(', ' ').split(); on = len(f) > 1 and f[0].lower() == '.model' and f[1].upper() == model
+            if on: l = re.sub(rf'(?i)\b({par}\s*=\s*)([^\s=(),;]+)', lambda m: f'{m.group(1)}{_dk._spice_num(m.group(2)) * k:.9g}', l)
+        out.append(l)
+    return '\n'.join(out) + '\n'
+
+
+def _spice_sens(tol, freqs, base, net, board, sets, models, fx, gnd, load, src, an):
+    """`spice ac --sens TOL`: the table of `gmk ac --sens` with every device at its .op point. Each part R/C/L, map fixture and main tube/transistor parameter
+    is moved by +-TOL, one ngspice run each, at most os.cpu_count() at a time."""
+    import tempfile
+    from concurrent.futures import ThreadPoolExecutor
+    import numpy as np, dk_engine as _dk
+    from gmk.ac import sens_row, sens_table, sens_tol
+    ks = (1 + sens_tol(tol), 1 - sens_tol(tol))
+    deck = lambda lib=models, f=fx: spice_deck(net, board, sets, lib, f, gnd, load, src, an)[0]
+    rows = {r: v for (b, r), v in audit_netlist.read(net)[0].items() if not board or b in (board, None)}
+    text0 = deck(); lines = text0.split('\n'); jobs, idle = [], []        # jobs: (name, value, [deck at +tol, deck at -tol])
+    for ref, (typ, _, _) in sorted(rows.items()):
+        if not re.fullmatch(r'[RCL](_\w+)?|RHEOSTAT|TRIMMER', typ): continue
+        i = next((i for i, l in enumerate(lines) if l.startswith(f'{typ[0].replace("T", "R")}{ref} ')), None)
+        if i is None: continue
+        head, _, v = lines[i].rpartition(' ')
+        jobs.append((ref, float(v), ['\n'.join(lines[:i] + [f'{head} {float(v) * k!r}'] + lines[i + 1:]) for k in ks]))
+    kc = [n for n in fx if n.endswith('_K') and rows.get(n[:-2], ('',))[0] == 'XFMR']      # coupling: K + 20 % is above 1, so the leakage 1 - K moves
+    for name, v in fx.items():
+        decks = [deck(f={**fx, name: 1 - (1 - v) * k if name in kc else v * k}) for k in ks]
+        if decks[0] == text0: idle.append(name)
+        else: jobs.append((name, v, decks))
+    td = tempfile.mkdtemp(prefix='gmk_sens_')
+    try:
+        cards = _dk.parse_models(models) if models and os.path.exists(models) else {}
+        for card in sorted({v.upper() for _, v, _ in rows.values()} & set(cards)):
+            kind, p = cards[card]
+            for par in SENS_PARAMS.get(kind, ()):
+                if par not in p: continue
+                libs = [os.path.join(td, f'{len(jobs)}{s}.lib') for s in 'pm']
+                for path, k in zip(libs, ks):
+                    with open(path, 'w', encoding='utf-8') as fh, open(models, encoding='utf-8', errors='replace') as src_: fh.write(_lib_scaled(src_.read(), card, par, k))
+                jobs.append((f'{card}.{par}', p[par], [deck(lib=x) for x in libs]))
+        def one(text):
+            try: h = ac_run(text)[1]
+            except SystemExit as e:
+                if isinstance(e.code, int): raise                                     # tool missing, timeout, memory ceiling: said once, stop
+                return None
+            return [20 * math.log10(max(abs(x), 1e-30)) for x in h] if len(h) == len(freqs) and np.isfinite(h).all() else None
+        ex = ThreadPoolExecutor(max_workers=os.cpu_count() or 1)
+        try: got = list(ex.map(one, [t for j in jobs for t in j[2]]))
+        finally: ex.shutdown(cancel_futures=True)
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+    pairs = [(j, got[2 * i:2 * i + 2]) for i, j in enumerate(jobs)]
+    sens_table([sens_row(name, v, freqs, base, dbs) for (name, v, _), dbs in pairs if None not in dbs], tol)
+    if kc: print(f'# {" ".join(kc)}: the leakage 1 - K is moved, not K')
+    if idle: print(f'# map rows without effect on this deck, not moved: {" ".join(idle)}')
+    lost = [j[0] for j, dbs in pairs if None in dbs]
+    if lost: raise SystemExit(f'FAIL --sens: ngspice gave no result with {", ".join(lost)} moved by {tol}; not in the table')
+
+
+def _ac_configs(opt):
+    """--config "A=SET;B=SET" (as `dk bridge`: --set gives the defaults) -> [(name, {REF: position}, set text)]; without --config one row, MAIN."""
+    from gmk.dk.common import _merge_cfgs_set
+    raw = [c.strip() for c in opt['--config'].split(';') if c.strip()]; names = [c.split('=', 1)[0] for c in raw]
+    ex = 'example: --config "LOW=SW1=LO;HIGH=SW1=HI,P1=0.5"'
+    for c in raw:
+        if not re.fullmatch(r'[\w.+-]+=.*', c): fail(f'--config {c!r} must be NAME=SET, the name of letters, digits and _ . + -; {ex}')
+    for n in names:
+        if names.count(n) > 1: fail(f'--config: {n} is given twice; {ex}')
+    return [(n, parse_sets(st, '--config'), st) for n, st in (c.split('=', 1) for c in _merge_cfgs_set(';'.join(raw), opt['--set']).split(';'))]
+
+
+def _ac_table(opt, run, curve, sweep, head):
+    """`spice ac --config .. --at ..`: one row per config, one column per frequency (each solved, not interpolated), gain in dB; --csv X.csv writes the --f curve of each config to X_<name>.csv."""
+    if opt['--sens']: fail('--sens ranks the parts at one --set: run it without --config / --at')
+    at = [num(x, '--at', '15,1000,30000', positive=True) for x in (opt['--at'] or '20,1000,20000').split(',')]
+    lines, files = [], []
+    for name, sets, st in _ac_configs(opt):
+        opt['--set'] = st                                 # the csv header names the set of its own curve
+        try:
+            fr, h, open_, info = run(sets, [f'lin 1 {f:.12g} {f:.12g}' for f in at])
+            if len(h) != len(at): raise SystemExit(f'FAIL ngspice gave {len(h)} of {len(at)} frequencies')
+            if opt['--csv']:
+                p, ext = os.path.splitext(opt['--csv']); files.append(f'{p}_{name}{ext}' if opt['--config'] else opt['--csv'])
+                fc, hc, _, _ = run(sets, [sweep])
+                with open(files[-1], 'w', encoding='utf-8') as fh: fh.write('\n'.join(curve(info, fc, hc)) + '\n')
+        except SystemExit as e:
+            if opt['--config'] and isinstance(e.code, str): raise SystemExit(f'FAIL --config {name}: {e.code.removeprefix("FAIL ")}')
+            raise
+        lines.append(f'{name:10s} ' + ' '.join(f'{20 * math.log10(max(abs(x), 1e-30)):+11.3f}' for x in h))
+    print('\n'.join([head, info, f'{"config":10s} ' + ' '.join(f'{f"{f:g} Hz":>11s}' for f in at), *lines]))
+    print(f'=> spice ac {"WARN" if open_ else "OK"}: {opt["--in"]} -> {opt["--out"]}, gain in dB, {len(lines)} config(s) x {len(at)} frequencies' + (f' -> {" ".join(files)}' if files else '')
+          + (f'; {len(open_)} part(s) NOT modelled, the figures ignore them: {", ".join(open_)}' if open_ else ''))
 
 
 def _harm_res_dbc(a, b):
@@ -404,6 +522,7 @@ def gr_measure(y, f, ppc, t_pre, t_atk, t_rel, lo_dbu, hi_dbu):
 def cmd_spice(a):
     """gmk.py spice deck|op|thd <net> [--board B] [--set K=V,..] [--models F] [--map sync_map.tsv[,..]] [--gnd 0V,GND]
          [--load A,B=24k] [--rs 150] [--in A[,B]] [--out C[,D]] [--f 1000] [--levels -10,0,10] [--per 30] [--ana 10] [--ppc 256] [--csv F] [--print N1,N2]
+         ac: [--sens 20%] | [--config "A=SET;B=SET"] [--at 15,1000,30000]
          --ppc: max time step = 1/(f ppc). Solver-vs-solver tests use a step where both are converged (hard clipping: >= 2048)."""
     import numpy as np
     if len(a) < 2 or a[0] not in ('deck', 'op', 'thd', 'ac', 'gr'): usage_exit(cmd_spice.__doc__)
@@ -411,8 +530,8 @@ def cmd_spice(a):
     opt = {'--board': None, '--set': '', '--models': None, '--map': '', '--gnd': '0V,GND', '--load': '', '--in': None, '--out': None,
            '--rs': '0', '--f': '1000', '--levels': '0', '--per': '30', '--ana': '10', '--csv': None, '--print': '', '--ppc': '256', '--opamp': '',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': '4', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5'}
-    for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if mode == 'ac': opt.update({'--sens': None, '--config': '', '--at': ''})
+    take_opts(a, opt)
     if len(a) != 1: usage_exit(cmd_spice.__doc__)
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     net = a[0]; gnd = set(opt['--gnd'].split(','))
@@ -454,30 +573,30 @@ def cmd_spice(a):
     expr = f'v({po[0]})-v({po[1]})' if (po[1] and po[1] != '0') else f'v({po[0]})'
     lin_vecs = f'v({po[0]}) v({po[1]})' if (po[1] and po[1] != '0') else f'v({po[0]})'
     if mode == 'ac':                                      # small-signal FR at the .op point: same csv as gmk ac
-        import tempfile
-        rng = opt['--f'] if ':' in opt['--f'] else '10:40000:48'
-        f0, f1, nd = rng.split(':')
+        f0, f1, nd = freq_range(opt['--f'] if ':' in opt['--f'] else '10:40000:48', example='10:40000:48')      # nd = points per decade
+        dec = math.log10(f1 / f0)
+        if nd * dec > MAX_FREQ_POINTS: fail(f'--f {opt["--f"]}: {nd} per decade over {dec:.1f} decades is more than {MAX_FREQ_POINTS} points; example: --f 10:40000:48')
+        # ngspice steps by exp(ln(f1/f0) / floor(nd*decades)): under one step that is a division by 0 and a sweep that never ends (--f 1000:1100:2, 13 GB). Such a range is swept in one step: f0 and f1.
+        sweep = f'dec {nd if nd * dec >= 1 else math.floor(1 / dec) + 1} {f0:.12g} {f1:.12g}' if dec else f'lin 1 {f0:.12g} {f0:.12g}'
         src = (f'V_IN0 {pin[0]} 0 dc 0 ac 0.5\nV_IN1 {pin[1]} 0 dc 0 ac 0.5 180' if (pin[1] and pin[1] != '0') else f'V_IN0 {pin[0]} 0 dc 0 ac 1')
-        td = tempfile.mkdtemp(prefix='gmk_ac_')
-        try:
-            out = os.path.join(td, 'h.txt')
-            an = f'.control\nac dec {int(nd)} {f0} {f1}\nlet h = {expr}\nwrdata h.txt h\n.endc'
-            text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
-            o = run_ngspice(text, td)
-            if not os.path.exists(out): raise SystemExit('FAIL ngspice:\n' + '\n'.join(l for l in o.splitlines() if 'rror' in l)[:800])
-            d = np.loadtxt(out); h = d[:, 1] + 1j * d[:, 2]
-        finally:
-            shutil.rmtree(td, ignore_errors=True)
-        rows = [head(), f'# in {opt["--in"]} out {opt["--out"]} | .ac at the .op point | OPEN: {", ".join(open_) or "-"}'
-                + (f' | {"; ".join(notes)}' if notes else ''), 'f_hz,db,deg']
-        rows += [f'{f:.6g},{20 * math.log10(max(abs(x), 1e-30)):.5f},{math.degrees(cmath.phase(x)):.3f}' for f, x in zip(d[:, 0], h)]
+        an = lambda sweeps: '.control\nset appendwrite\n' + ''.join(f'ac {x}\nlet h = {expr}\nwrdata h.txt h\n' for x in sweeps) + '.endc'
+        def run(sets_, sweeps):
+            text, open_, notes = spice_deck(net, opt['--board'], sets_, opt['--models'], fx, gnd, load, rs_txt + src, an(sweeps))
+            fr, h = ac_run(text)
+            return fr, h, open_, f'# in {opt["--in"]} out {opt["--out"]} | .ac at the .op point | OPEN: {", ".join(open_) or "-"}' + (f' | {"; ".join(notes)}' if notes else '')
+        def curve(info, fr, h):
+            return [head(), info, 'f_hz,db,deg'] + [f'{f:.6g},{20 * math.log10(max(abs(x), 1e-30)):.5f},{math.degrees(cmath.phase(x)):.3f}' for f, x in zip(fr, h)]
+        if opt['--config'] or opt['--at']: return _ac_table(opt, run, curve, sweep, head())
+        fr, h, open_, info = run(sets, [sweep])
+        rows = curve(info, fr, h)
         txt = '\n'.join(rows) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
-        k = int(np.argmin(np.abs(d[:, 0] - 1000)))
+        k = int(np.argmin(np.abs(fr - 1000)))
         print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(abs(h[k])):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         dbs_ = [20 * math.log10(max(abs(x), 1e-30)) for x in h]      # F1a: conclusion line before the CSV (same shape as `gmk ac`)
-        print(f'=> spice ac {"WARN" if open_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {20 * math.log10(abs(h[k])):+.3f} dB, {min(dbs_):+.3f}..{max(dbs_):+.3f} dB over {d[0, 0]:g}-{d[-1, 0]:g} Hz'
+        print(f'=> spice ac {"WARN" if open_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {20 * math.log10(abs(h[k])):+.3f} dB, {min(dbs_):+.3f}..{max(dbs_):+.3f} dB over {fr[0]:g}-{fr[-1]:g} Hz'
               + (f'; {len(open_)} part(s) NOT modelled, the figure ignores them: {", ".join(open_)}' if open_ else ''))
+        if opt['--sens']: return _spice_sens(opt['--sens'], fr, dbs_, net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an([sweep]))
         if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
         return
     if mode == 'gr':
