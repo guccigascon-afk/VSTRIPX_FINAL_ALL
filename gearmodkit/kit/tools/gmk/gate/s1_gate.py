@@ -2,6 +2,7 @@
 The gate used to run bom-diff only when the Gate had `bom_args:` and said nothing about the others: a 1k in the netlist for a 10k on the drawing was released.
 What takes seconds is run here (bom-diff, op-compare, audit-mutate), so it cannot be old; of the other two the report on disk is read."""
 import os, re, sys
+import audit_netlist
 from gmk.core import HERE, net_rows, project_files, read_text, run_cmd, sha
 
 S1 = 'python3 -I kit/tools/extra/s1_check.py'
@@ -62,10 +63,13 @@ def s1_evidence(root, cfg, text, net, which=('bom-diff', 'netgen', 'op-compare',
                 if f and f != net and os.path.isfile(os.path.join(root, f)) and sha(os.path.join(root, f), 8) == r['sha'][:8] and not _tool(root, 's1_check.py', name, f, *v)[0]: rc, via = 0, f' ({r["name"]} {f}, the drawing before the changes that `lock` lists)'; break
             out.append((name, 'FAIL' if rc else 'PASS', f'{name} {" ".join(v)}' + (f': {why}' if rc else via))); continue
         if name == 'audit-mutate':
-            rc, o, why = _tool(root, 'audit_mutate.py', name, net, *board); score = next((l for l in o if l.startswith('Mutation score')), '')
-            esc = [l.split('  ')[0] for l in o if l.endswith('ESCAPE!')]
-            if rc and 'at least one R' in why: out.append((name, 'NONE', 'NONE no resistor to change in this netlist')); continue
-            out.append((name, 'FAIL' if rc else 'PASS', (score or why) + (': not caught: ' + ', '.join(esc) if esc else ''))); continue
+            brds = cfg.get('board') or sorted({b for b, _ in audit_netlist.read(os.path.join(root, net))[0] if b}); brds = brds if len(brds) > 1 else brds[:1] or [None]; said, st = [], 'NONE'
+            for b in brds:      # it changes one part of one board at a time
+                rc, o, why = _tool(root, 'audit_mutate.py', name, net, *(['--board', b] if b else [])); tag = f'{b}: ' if len(brds) > 1 else ''
+                if rc and 'at least one R' in why: said.append(tag + 'no resistor to change'); continue
+                esc = [l.split('  ')[0] for l in o if l.endswith('ESCAPE!')]; score = next((l for l in o if l.startswith('Mutation score')), '')
+                said.append(tag + (score or why) + (': not caught: ' + ', '.join(esc) if esc else '')); st = 'FAIL' if rc or st == 'FAIL' else 'PASS'
+            out.append((name, st, ' | '.join(said))); continue
         st, msg = _netgen(root, text) if name == 'netgen' else _audit_diff(root, text) if name == 'audit-diff' else ('', '')
         out.append((name, st or 'MISSING', msg or HOW[name].replace('{net}', net)))
     return out

@@ -1,7 +1,7 @@
 """E1 H6 (audit 2512): `check --release` and `stage check S1` said nothing when bom-diff, netgen-lvs, op-compare, audit-mutate or audit-diff was missing; a drawing with R5 = 10k and a netlist with 1k was FROZEN.
 Each one that is missing is named with the command that makes it; the reference project, which has them all, passes."""
 import os, re, shutil, subprocess, sys, tempfile
-HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(HERE); GMK = os.path.join(KIT, 'tools', 'gmk.py'); S1 = os.path.join(KIT, 'tools', 'extra', 's1_check.py')
+HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(HERE); sys.path.insert(0, os.path.join(KIT, 'tools')); GMK = os.path.join(KIT, 'tools', 'gmk.py'); S1 = os.path.join(KIT, 'tools', 'extra', 's1_check.py')
 REF = os.path.join(KIT, '..', 'fixtures', 'handwritten_ref'); bad = []
 for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
 
@@ -58,6 +58,11 @@ with tempfile.TemporaryDirectory(prefix='gmk_s1ev_') as td:
     wr('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 10k 1=OUT 2=0V\n', td, 'dnp.net'); wr('refs,value,status,qty\nR1,1k,fitted,1\nR2,10k,dnp,0\n', td, 'dnp.csv')
     rc, o = run(S1, 'bom-diff', 'dnp.net', 'dnp.csv', cwd=td); chk('bom-diff without --board: R2 dnp in the list, present in the netlist -> said', rc == 1 and 'R2: dnp in BOM but present' in o, (rc, o))
     rc, o = run(os.path.join(KIT, 'tools', 'extra', 'audit_mutate.py'), 'audit-mutate', 'dnp.net', cwd=td); chk('audit-mutate without --board on a netlist that names its board: 20/20', rc == 0 and '20/20' in o, (rc, o))
+
+    # a machine of two boards (the TS500 of the kit): audit-mutate is run on each of them, with or without a `- board:` line in the Gate
+    from gmk.gate.s1_gate import s1_evidence
+    G5 = os.path.join(KIT, '..', 'fixtures', 'ts500_golden'); TWO = sorted({l.split()[1] for l in rd(G5, 'netlist', 'TS500.net').splitlines() if l.startswith('.section ')})
+    for cfg in ({}, {'board': TWO}): got = s1_evidence(G5, cfg, '', 'netlist/TS500.net', ('audit-mutate',)); chk(f'two boards, Gate board: {" ".join(cfg.get("board", ["(none)"]))}: audit-mutate PASS, both named', len(TWO) == 2 and got[0][1] == 'PASS' and all(b in got[0][2] for b in TWO), got)
 
     # the tool: two readings of one drawing; the names of the nets are free, values may be written in two ways
     A = '.section MAIN 1\nR1 R 4k7 1=IN 2=A\nC1 C 100n 1=A 2=0V\nQ1 NPN 2N3904 C=OUT B=A E=0V\nR2 R 1k 1=VCC 2=OUT\nJ1 EDGE IO 1=IN 2=OUT 3=0V 4=VCC\n'
