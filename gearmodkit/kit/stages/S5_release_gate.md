@@ -12,7 +12,7 @@
 5. `gmk.py freeze --root <Project>`: tự chạy lại bằng chứng, phải ra `=> FROZEN`.
 
 ## Ra
-- `check --release` `=> PASS` (exit `0`) cùng các bước 2–3 PASS; `pluginval` PASS nếu có plugin.
+- `check --release` `=> PASS` (exit `0`) cùng bước 2–3 PASS; `pluginval` (`hph` nếu chạy) PASS nếu có plugin.
 
 ## Cấm
 - Không sửa tay `MANIFEST`, không bỏ qua dòng `FAIL`; không nói "giống máy thật" hay "sẵn sàng phát hành" khi thiếu số đo.

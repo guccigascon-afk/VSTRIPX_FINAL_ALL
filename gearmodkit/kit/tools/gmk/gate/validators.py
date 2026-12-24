@@ -1,6 +1,6 @@
 """gmk.gate.validators — Evidence validators for verify-cpp, audit-4b, CPU, and pluginval."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import math, os, posixpath, re, shlex, tempfile
+import json, math, os, posixpath, re, shlex, tempfile
 from gmk.core import last_block, sha
 from gmk.core import read_text
 
@@ -411,6 +411,42 @@ def _validate_pluginval(body, bn):
                     if re.search(r'\bFAILED\b', l) and not re.search(r'\b0\s+FAILED\b', l)]
     if failed_lines:
         errs.append(f'{bn} pluginval contains {len(failed_lines)} FAILED line(s) (e.g. {failed_lines[0][:60]!r})')
+    return errs
+
+HPH_BLOCK_MAX, HPH_RESET_MAX = 1e-4, 1e-5      # hph 0.2.0 warns above these and still prints [PASS]
+
+def _validate_hph(body, bn):
+    """hph 0.2.0 `validate` report, text or --json. The numbers decide: hph prints [PASS] at any block-size or reset difference, and its Linux heap count
+    covers every thread. `# heap calls inside process(): same thread N` (tools/extra/hph_check.py) replaces that count when it is there. -> [error]"""
+    lines = body.splitlines(); notes = [l for l in lines if l.startswith('#')]; text = '\n'.join(l for l in lines if not l.startswith('#')).strip()
+    if text.startswith('{'):
+        try:
+            d = json.loads(re.split(r'^(?:FAIL |=> )', text, maxsplit=1, flags=re.M)[0])
+            total, failed = int(d['total_checks']), int(d['failed_checks'])
+            rows = [(c['category'], bool(c['passed']), str(c['details'])) for c in d['checks']]
+        except (ValueError, KeyError, TypeError): return [f'{bn} is not an hph validation report']
+    else:
+        m = re.search(r'^Summary: (\d+)/(\d+) checks passed \((\d+) failed\)', text, re.M)
+        if '=== Validation Report:' not in text or not m: return [f'{bn} is not an hph validation report']
+        total, failed = int(m.group(2)), int(m.group(3))
+        if int(m.group(1)) + failed != total: return [f'{bn} hph summary does not add up']
+        rows = [(c.strip(), b == 'PASS', t) for b, c, t in re.findall(r'^\s*\[(PASS|FAIL)\] ([^|\n]*)\|[^\n]*\n\s*-> ([^\n]*)', text, re.M)]
+    if len(rows) != total or sum(not ok for _, ok, _ in rows) != failed: return [f'{bn} hph summary does not match its {len(rows)} check(s)']
+    errs = []; det = ' | '.join(t for _, _, t in rows)
+    for label, rx, cap in (('block-size', r'Max delta across block sizes: ([^\s|]+)', HPH_BLOCK_MAX), ('post-reset', r'post-reset max sample delta: ([^\s|]+)', HPH_RESET_MAX)):
+        m = re.search(rx, det); v = _pfloat(m.group(1)) if m else None
+        if v is None or not 0.0 <= v <= cap: errs.append(f'{bn} {label} difference {m.group(1) if m else "missing"} (limit {cap:g}; the [PASS] of hph does not judge it)')
+    m = re.search(r'NaNs: (\d+), Infs: (\d+), Subnormals: (\d+)', det)
+    if not m or any(int(x) for x in m.groups()): errs.append(f'{bn} {m.group(0) if m else "NaN/Inf line missing"}')
+    heap = [int(x) for x in re.findall(r'^# heap calls inside process\(\): same thread (\d+)', '\n'.join(notes), re.M)]
+    m = re.search(r'RT allocs: (\d+), RT frees: (\d+), bytes: \d+, thread violations: (\d+)', det)
+    if not m: errs.append(f'{bn} heap line missing')
+    else:
+        if any(heap): errs.append(f'{bn} {max(heap)} heap call(s) on the audio thread inside process()')
+        if not heap and (int(m.group(1)) or int(m.group(2))): errs.append(f'{bn} hph counted {m.group(1)} malloc / {m.group(2)} free during process(); run tools/extra/hph_check.py to see whether it is the audio thread')
+        if int(m.group(3)): errs.append(f'{bn} {m.group(3)} thread violation(s)')
+    bad = [c for c, ok, t in rows if not ok and not (heap and not any(heap) and 'RT allocs:' in t)]
+    if bad: errs.append(f'{bn} hph [FAIL]: {", ".join(bad)}')
     return errs
 
 def release_verdict_bad(path, decisions_text):
