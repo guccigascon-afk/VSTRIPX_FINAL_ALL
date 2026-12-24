@@ -9,7 +9,7 @@ Cells turned from silent into FAIL/WARN here (each case carries reason=):
   M  MOSFET: spice emitted it, dk refused it, nothing said the class has no dk/C++ model and no curve-check kind
   O  op-amp with no .model OPAMP and no .subckt in the lib ran on generic A0/GBW without a word
 Usage: python3 -I kit/tests/test_coverage_matrix.py <path/to/gmk.py>"""
-import os, shutil, subprocess, sys, tempfile, wave
+import os, re, shutil, subprocess, sys, tempfile, wave
 import struct, math
 
 GMK = os.path.abspath(sys.argv[1]); td = tempfile.mkdtemp(prefix="gmk_n4_"); fails = []
@@ -115,6 +115,10 @@ try:
     def proj(tag, net, lib):
         P = os.path.join(td, "P_" + tag); os.makedirs(P); run(P, "init", P, "--name", "T", "--code", "T01")
         open(os.path.join(P, "netlist", "T.net"), "w").write(net); open(os.path.join(P, "spice", "models.lib"), "w").write(lib)
+        # the drawing the wiring was read from: without one `check` warns (schematic_gate), and V0 below allows no WARN at all
+        open(os.path.join(P, "sources", "drawing.txt"), "w").write("schematic of T\n"); run(P, "sources", "add", "sch_t", "sources/drawing.txt", "--page", "1")
+        dp = os.path.join(P, "DECISIONS.md"); d = open(dp, encoding="utf-8").read(); d = re.sub(r"(?m)^- schematic:.*$", "- schematic: sch_t", d)
+        open(dp, "w", encoding="utf-8").write(d if "- schematic: sch_t" in d else d.replace("## Gate\n", "## Gate\n- schematic: sch_t\n", 1))
         run(P, "lock", "netlist/T.net", "--root", "."); return P
     opto_net = ".section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR0 R 1k 1=IN 2=0V\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\nR2 R 1k 1=LED 2=0V\nR3 R 1k 1=LED 2=IN\nRL R 100k 1=OUT 2=0V\n"
     opto_lib = lambda st, src: f'* gmk: {st} src={src} range="t"\n.MODEL VTL5C3 OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=100 I_REF=0.01 R_DARK=1e6 R_ON=200 GAMMA=1.0 TAU_A=0.005 TAU_R=0.050)\n'
