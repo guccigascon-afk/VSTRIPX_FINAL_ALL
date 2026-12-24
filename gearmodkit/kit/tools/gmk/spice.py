@@ -1,6 +1,9 @@
 """gmk.spice — deck ngspice, spice op/ac/thd/gr. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, os, re, shutil, subprocess, sys
-from gmk.core import usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION, ngspice_bin, install_hint, run_cmd, setpos, sha, xfmr_params
+from gmk.core import (
+    usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION,
+    ngspice_bin, install_hint, register_opamps_from_lib, run_cmd, setpos, sha, xfmr_params,
+)
 import audit_netlist, check_sync
 
 # ---------------------------------------------------------------- spice (ngspice deck from the netlist + THD sweep)
@@ -107,6 +110,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     rows = {r: v for (b, r), v in rows.items() if not board or b in (board, None)}
     import dk_engine as _dk
     mods, subs = subckts(models)
+    if models and os.path.exists(models): register_opamps_from_lib(models)
     cards = _dk.parse_models(models) if models and os.path.exists(models) else {}
     used, notes, open_, missing = set(), [], [], []
     def pos(ref, default):
