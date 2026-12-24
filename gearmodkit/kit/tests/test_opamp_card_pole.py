@@ -10,7 +10,7 @@ GMK = os.path.join(KIT, 'tools', 'gmk.py'); LIB = os.path.join(KIT, 'models', 'a
 import dk_engine as dk
 from gmk.core import A0, GBW, GMIN, OPAMP1, RW, ngspice_bin
 from gmk.dk.setup import dk_setup
-from gmk.spice import _harm_ok
+from gmk.spice import _harm_ok, fixtures, spice_deck
 CARDS = ('NE5532', 'TL072', 'LM4562', 'NE5534')      # NE5534: single, its own pinout
 # half A: x1000 non-inverting; half B: x-100 inverting
 NET = '''.section MAIN 1
@@ -121,6 +121,8 @@ class OpampCardPole(unittest.TestCase):
             with self.subTest(gone=gone):
                 w = [l for l in self.setup_dk(net, 'ONI', self.map, lib)['head'] if 'WARN op-amp card' in l]; self.assertEqual(len(w), bool(gone), w)
                 for x in want + ['U1 NE5534', 'U2 NE5534'] * bool(gone): self.assertIn(x, w[0])
+                s = [l for l in spice_deck(net, None, {}, lib, fixtures([self.map])[0], {'0V', 'GND'}, [], 'V1 IN 0 0', '.op')[2] if 'WARN' in l]
+                self.assertEqual(['# ' + l for l in s], w, 'spice says the same line as dk')
 
     def test_cpp_has_card_pole(self):
         net = self.put('c.net', NET.format('NE5532')); out = os.path.join(self.td, 'dsp')

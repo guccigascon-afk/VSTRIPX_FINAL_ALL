@@ -74,6 +74,9 @@ for v in ('', 'abc'):
     case(f'dk thd --levels {v!r}', DKTHD + ['--levels', v], '--levels', None)
 for v in ('NOPE=10k', 'OUT,NOPE=10k'): case(f'dk thd --load {v}: no such node', DKTHD + ['--load', v], 'NOPE', None)
 for v in ('OUT', 'OUT=abc', 'OUT=0'): case(f'dk thd --load {v}: no resistance', DKTHD + ['--load', v], '--load', None)
+for m in ('ac', 'op', 'thd'):
+    for v in ('NOPE=10k', 'OUT,NOPE=10k', 'OUT=10k;NOPE=1k'): case(f'spice {m} --load {v}: no such node', ['spice', m] + SPICE[2:] + ['--load', v], 'NOPE', None)
+    for v in ('OUT', 'OUT=abc', 'OUT=0'): case(f'spice {m} --load {v}: no resistance', ['spice', m] + SPICE[2:] + ['--load', v], '--load', None)
 case('dk verify-cpp --level abc', VCPP + ['--level', 'abc'], '--level', None)
 case('dk verify-cpp --os abc', VCPP + ['--os', 'abc'], '--os', None)
 
