@@ -13,8 +13,9 @@ import copy, math
 import numpy as np
 
 
-def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_opamps=()):
-    """-> dict with G, Cd, U, Q, b, d, n (unknowns), states (names). Stamps written independently of gmk.solve."""
+def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_opamps=(), op_pole=None):
+    """-> dict with G, Cd, U, Q, b, d, n (unknowns), states (names). Stamps written independently of gmk.solve.
+    op_pole: {op-amp element name: (A0, GBW)} from its .MODEL OPAMP card; an op-amp not in it takes A0, GBW."""
     nodes = {}
 
     def ix(n):
@@ -85,16 +86,16 @@ def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_op
             k = pos['L:' + e[1]]; branch(k, e[2], e[3])     # row: Va - Vb - L di/dt = 0
             Ucols.append(unit(k)); Qrows.append(-e[4] * unit(k)); states.append(f'L {e[1]}')
         elif t == 'A':
-            k = pos['A:' + e[1]]; o, p, m = e[2], e[3], e[4]
+            k = pos['A:' + e[1]]; o, p, m = e[2], e[3], e[4]; a0, gbw = (op_pole or {}).get(e[1], (A0, GBW))
             io = ix(o)
             if io >= 0: G[io, k] += 1; G[k, io] += 1        # output current unknown; row: v_o (1 + s tau) - A0 v_d = 0
             if e[1] not in nl_opamps:
-                if ix(p) >= 0: G[k, ix(p)] -= A0
-                if ix(m) >= 0: G[k, ix(m)] += A0
-                Ucols.append(unit(k)); Qrows.append(A0 / (2 * math.pi * GBW) * unit(io)); states.append(f'opamp pole {e[1]}')
+                if ix(p) >= 0: G[k, ix(p)] -= a0
+                if ix(m) >= 0: G[k, ix(m)] += a0
+                Ucols.append(unit(k)); Qrows.append(a0 / (2 * math.pi * gbw) * unit(io)); states.append(f'opamp pole {e[1]}')
             else:                                         # row k: v_o = g(x) (device OPAMP_O); row kx: x (1 + s tau) = f1(v_d) (device OPAMP); pole on x, not on the output
                 kx = pos['AX:' + e[1]]; G[kx, kx] += 1.0
-                Ucols.append(unit(kx)); Qrows.append(A0 / (2 * math.pi * GBW) * unit(kx)); states.append(f'opamp pole {e[1]}')
+                Ucols.append(unit(kx)); Qrows.append(a0 / (2 * math.pi * gbw) * unit(kx)); states.append(f'opamp pole {e[1]}')
         elif t == 'F':                                    # core flux of winding 0: lam' + lam/tau = Va - Vb - R i_w
             k = pos['F:' + e[1]]; ia, ib = ix(e[2]), ix(e[3])
             if ia >= 0: G[k, ia] -= 1
