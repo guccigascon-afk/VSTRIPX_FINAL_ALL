@@ -4,7 +4,7 @@ Fix under test: every kit capture (fetch/attach) also appends a chained line to 
 Usage: test_sources_ledger.py <gmk.py>. No network: captures go through `sources attach` (tool=browser).
 Checks: (1) attach -> FOUND, ledger line written, audit clean for the row; (2) FORGE (edit body + recompute body_sha in header + row sha) -> audit FAIL naming the ledger [the must-FAIL strike];
 (3) naive edit (body only) still FAIL; (4) ledger line deleted for a row -> FAIL; (5) ledger line edited (body_sha swapped to the forged one, chain untouched) -> chain FAIL;
-(6) honest second capture keeps audit clean; (7) project with NO ledger (legacy) is not failed by this check."""
+(6) honest second capture keeps audit clean; (7) a project with NO ledger, or a row older than it, FAILs unless DECISIONS has ACCEPT_SRC for that row (blind audit H7)."""
 import hashlib, os, re, subprocess, sys, tempfile, shutil
 G = os.path.abspath(sys.argv[1]); fails = []
 sys.path.insert(0, os.path.join(os.path.dirname(G)))
@@ -61,8 +61,9 @@ try:
     rc, o = run('sources', 'audit'); chk('5 ledger line edited to the forged sha, chain untouched -> FAIL naming the ledger', any('ledger' in l for l in rowfail(o)))
     shutil.rmtree(P + '/sources'); os.makedirs(P + '/sources')
     attach('https://x.example/c'); os.remove(LG)
-    rc, o = run('sources', 'audit'); chk('7 no ledger file = legacy project, this check does not fail it', not rowfail(o) and 'ledger' not in o)
-    attach('https://x.example/d'); rc, o = run('sources', 'audit'); chk('6 honest captures after that stay clean', not rowfail(o))
+    rc, o = run('sources', 'audit'); chk('7 no ledger file -> the row FAILs and names it', any('fetch_ledger.tsv' in l for l in rowfail(o)))
+    attach('https://x.example/d'); rc, o = run('sources', 'audit'); chk('6 one honest capture later: it is clean, the row older than the ledger still FAILs', len(rowfail(o)) == 1 and 'S001' in rowfail(o)[0])
+    wr(P + '/DECISIONS.md', '# Testgear 0.1\n- ACCEPT_SRC S001: page read by a person before the ledger existed\n'); rc, o = run('sources', 'audit'); chk('8 a person vouches for that row in DECISIONS -> clean', not rowfail(o))
 except Exception as e:
     fails.append('crash: %r' % (e,))
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_ledger (11 checks)'); sys.exit(1 if fails else 0)
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_ledger (12 checks)'); sys.exit(1 if fails else 0)

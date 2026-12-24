@@ -288,7 +288,8 @@ def _next_dsp(root, rows):
         (any('oracle ngspice' in t and '(temp)' not in t for t in on('verify_cpp')), 'S3', f'kiểm C++ trên đúng header đang giao (Gate đã có `- dsp: dsp/source/<ten>_dk.h` thì tool tự lấy): `gmk.py dk verify-cpp {NL} --oracle-spice > evidence/verify_cpp.txt`'),
         (has('cpu'), 'S4', 'đo CPU stereo của plugin: `gmk.py os-pick --cpu-only --dsp dsp`'),
         (len(fq) >= 2, 'S4', f'sản phẩm vs Oracle: `gmk.py audit-4b {NL} --set <pot> --dsp dsp --params <pot> --levels -20,-10,0 --f 1000,5000 --neg > evidence/audit4b.txt` (nhiều nấc: `--config` như bridge, bỏ `--params`)'),
-        (has('pluginval'), 'S4', 'build: `python3 dsp/run.py build --juce <JUCE>`, rồi `gmk.py dsp-stamp --vst3 <.vst3> > evidence/pluginval.txt` và pluginval `--strictness-level 10 --validate <.vst3> >> evidence/pluginval.txt`'),
+        (has('wrapper'), 'S4', 'build VST3 và so plugin với Engine: `python3 -I kit/tools/extra/wrapper_check.py dsp --juce <JUCE> --save evidence/wrapper.txt`'),
+        (has('pluginval'), 'S4', '`gmk.py dsp-stamp --vst3 <.vst3> > evidence/pluginval.txt` rồi pluginval `--strictness-level 10 --validate <.vst3> >> evidence/pluginval.txt`'),
     ]
     for ok, st, msg in steps:
         if not ok: return f'{st}: {msg}'

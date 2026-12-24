@@ -126,6 +126,7 @@ def main():
                     f'# quote: freeze test page text with one quotable verbatim sentence\n# ---\n' + bd_
                 ).encode('utf-8')
                 tl_ = 'kit-fetch'
+                from gmk.sources import _ledger_add; _ledger_add(P, f'S_{c_}', 'ce', hashlib.sha256(bd_.encode('utf-8')).hexdigest())      # as `sources fetch` does
             fp_ = os.path.join(P, 'sources', 'ev', f'{c_}.txt')
             open(fp_, 'wb').write(ev_)
             srows.append('\t'.join([f'S_{c_}', c_, 'ce', 'OPENED', '2026-12-16', f'sources/ev/{c_}.txt',
@@ -231,6 +232,8 @@ def main():
         for nm_, r_ in (('audit-4b 5 kHz', r5), ('os-pick --cpu-only', rc_)):
             if r_.returncode != 0: fails.append(f'setup {nm_} failed rc={r_.returncode}:\n{r_.stdout[-400:]}\n{r_.stderr[-400:]}')
         open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(f'{stamp}\n# vst3 Frz.vst3 sha256 {"0" * 16}\nStrictness level: 10\nSUCCESS\n')
+        from gmk.gate.wrapper_gate import harness_sha      # typed too: no JUCE here (the real build: test_wrapper_gate.py)
+        open(os.path.join(P, 'evidence', 'wrapper.txt'), 'w', encoding='utf-8').write(f'{stamp}\n# vst3 T.vst3 sha256 {"0" * 16}\n# callback_rt sha256 {harness_sha()}\nPLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0\n# callback_rt (rc 0)\n=> PASS\n')
 
         # Pre-check
         rchk = run_gmk(P, 'check', '--root', '.', '--release')

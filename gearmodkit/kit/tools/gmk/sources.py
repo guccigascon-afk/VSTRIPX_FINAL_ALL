@@ -77,9 +77,10 @@ def _src_strength(root, sid, cls, q, res, note, fp, ln, dec=None):
     mb = re.search(r'body_sha=([0-9a-f]{64})', raw)
     if not mb or hashlib.sha256(body.encode('utf8')).hexdigest() != mb.group(1): bad.append(f'{t}: body_sha mismatch (evidence edited after capture)')
     lg = _ledger_read(root)
+    if lg is None and not _src_accept(root, sid, dec): bad.append(f'{t}: tool={tool} but there is no sources/fetch_ledger.tsv, which the kit writes at every capture: nothing shows this page was fetched -> capture it again with `sources fetch`/`attach` (or a DECISIONS line `ACCEPT_SRC {sid}: <reason >=15 chars>`)')
     if lg is not None:   # G1: the ledger line written at capture time, not the file's own header, decides
         ents, _ = lg; mine = [e for e in ents if e[0] == sid and e[1] == q]; pre = {x for e in ents if e[0] == '#pre' for x in e[1].split(',')}
-        if not mine and sid in pre: pass
+        if not mine and sid in pre and _src_accept(root, sid, dec): pass       # captured before the ledger existed: a person vouches for it, one real capture beside it does not
         elif not mine: bad.append(f'{t}: no fetch_ledger.tsv entry for this capture (ledger line deleted, or captured outside the kit) -> re-capture with `sources fetch`/`attach`')
         elif mine and hashlib.sha256(body.encode('utf8')).hexdigest() != mine[-1][2]: bad.append(f'{t}: body differs from the sha recorded in fetch_ledger.tsv at capture time (evidence edited, header body_sha recomputed)')
     if res == 'NOT_FOUND' and len(body) < 4000:
@@ -418,14 +419,14 @@ def _src_kw(root, cls, target, plan):
     return [w for w in re.findall(r'[a-z0-9]{4,}', target.lower()) if w not in ('http', 'https', 'www', 'index', 'topic', 'php')]
 
 # ---- G1 (C6): append-only chained ledger of capture-time body hashes. The evidence header carries its own body_sha, so editing body+header was undetectable;
-# the ledger is written by the kit at capture time and `sources audit` re-checks body_sha against it. A project with no ledger file is legacy and is not failed by this.
+# the ledger is written by the kit at capture time and `sources audit` re-checks body_sha against it. No ledger file, or a row older than the ledger = its kit-fetch/browser row FAILs unless ACCEPT_SRC names it (blind audit H7: a home-made header passed).
 # Limit (by design): the ledger lives in the project like everything else, so a writer who rewrites the ledger AND every later chain line still wins; it removes the one-file/two-file edit.
 _LEDGER = ('sources', 'fetch_ledger.tsv')
 
 def _ledger_chain(prev, sid, target, bsha): return hashlib.sha256(f'{prev}|{sid}|{target}|{bsha}'.encode('utf8')).hexdigest()
 
 def _ledger_read(root):
-    """-> None (no ledger = legacy) or ([(sid, target, body_sha, chain)], [chain problems])."""
+    """-> None (no ledger) or ([(sid, target, body_sha, chain)], [chain problems])."""
     lp = os.path.join(root, *_LEDGER)
     if not os.path.isfile(lp): return None
     ents = []; bad = []; prev = '0' * 64

@@ -1,0 +1,49 @@
+"""gmk.gate.wrapper_gate — the plugin against Engine. verify-cpp, audit-4b, os-pick and cpu all drive Engine; a gain in PluginProcessor.cpp showed nowhere and was released.
+tools/extra/wrapper_check.py runs the kit's callback_rt on the built plugin and writes evidence/wrapper.txt; `check --release` reads it here."""
+import glob, hashlib, os, re
+from gmk.core import KIT, parse_dsp_stamp, read_text
+from gmk.gate.validators import hph_files, vst3_sha
+
+HARNESS = [os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'tests', f) for f in ('callback_rt.cpp', 'rt_guard.h')]
+SAME = re.compile(r'^PLUGIN = ENGINE to the last bit: ([1-9]\d*) settings of [1-9]\d* control\(s\), stereo and mono, latency \d+$', re.M)
+
+def harness_sha(): return hashlib.sha256('\0'.join(read_text(f) for f in HARNESS).encode('utf-8')).hexdigest()[:8]
+
+def _validate_wrapper(body, bn):
+    """Report of wrapper_check.py -> [error]"""
+    errs = [f'{bn} {l}' for l in re.findall(r'^(?:FAIL |=> FAIL).*', body, re.M)]
+    if not SAME.search(body): errs.append(f'{bn} has no `PLUGIN = ENGINE` line')
+    if not re.search(r'^# callback_rt \(rc 0\)$', body, re.M): errs.append(f'{bn} callback_rt did not end with rc 0')
+    if not re.search(rf'^# callback_rt sha256 {harness_sha()}$', body, re.M): errs.append(f'{bn} was not made with the callback_rt.cpp of this kit')
+    if not re.search(r'^=> PASS\s*\Z', body, re.M): errs.append(f'{bn} does not end with => PASS')
+    return errs
+
+def _wrapper_gate(root, cur_dsp=None):
+    """-> (n, [problems]); n = 0: no plugin made by `dk bridge` here."""
+    out = lambda f: {'superseded', 'fixtures', 'build'} & set(os.path.relpath(f, root).replace('\\', '/').split('/'))
+    dirs = sorted({os.path.dirname(f) for f in glob.glob(os.path.join(glob.escape(root), '**', 'CompModel.h'), recursive=True) if not out(f) and 'GMK_DK_BRIDGE' in read_text(f)[:400]})
+    if not dirs: return 0, []
+    how = 'run `python3 -I kit/tools/extra/wrapper_check.py dsp --juce <JUCE> --save evidence/wrapper.txt`'
+    if not all(os.path.isfile(h) for h in HARNESS): return 1, ['this kit has no VDL_COMP_DSP_Base beside kit/ (callback_rt.cpp): use the whole package']
+    files = [f for f in sorted(glob.glob(os.path.join(glob.escape(root), '**', 'wrapper*.*'), recursive=True)) if os.path.isfile(f) and not out(f) and f.lower().endswith(('.txt', '.log', '.md'))
+             and (os.path.basename(f) == 'wrapper.txt' or re.search(r'^(?:# callback_rt |PLUGIN = ENGINE|FAIL the plugin)', read_text(f), re.M))]      # a note about the wrapper is not a report
+    if not files: return 1, [f'nothing shows that the plugin does what Engine does: {how}']
+    bad, made = [], set()
+    loose = [r for d in dirs for f in sorted(os.listdir(d)) if '.bak-' not in f and f[0] != '.' and os.path.isfile(os.path.join(d, f)) for r in [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')] if r not in (cur_dsp or {})]
+    if cur_dsp is not None and loose: bad.append(f'Gate `dsp_src:` does not list {", ".join(loose[:4])}: an edit there would go unseen (write `- dsp_src: dsp/source/*`)')
+    for f in files:
+        bn = os.path.relpath(f, root).replace(os.sep, '/'); body = read_text(f); bad += _validate_wrapper(body, bn)
+        if parse_dsp_stamp(body) is None or parse_dsp_stamp(body) != cur_dsp: bad.append(f'STALE {bn}: the DSP source is not the one it was made on ({how})')
+        v = re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', body, re.M); made |= set(v)
+        if not v: bad.append(f'{bn} names no vst3')
+    off = [os.path.relpath(p, root).replace(os.sep, '/') for p in hph_files(root)[1] if (os.path.basename(p), vst3_sha(p)) not in made]
+    if off: bad.append(f'STALE wrapper evidence: not made on {", ".join(off[:4])} ({how}; old builds: delete them or move them to superseded/)')
+    return 1, bad
+
+def wrapper_lines(root, cur_dsp):
+    """-> [(text, ok)] for the `wrapper` line of check --release"""
+    n, bad = _wrapper_gate(root, cur_dsp)
+    if n: return [('PASS' if not bad else 'FAIL ' + ' | '.join(bad)[:900], not bad)]
+    if any(os.path.isfile(f) for f in glob.glob(os.path.join(glob.escape(root), '**', 'PluginProcessor.cpp'), recursive=True)):
+        return [('NOT CHECKED (not a dk bridge plugin): nothing here shows that the plugin does what the measured DSP does', True)]
+    return []

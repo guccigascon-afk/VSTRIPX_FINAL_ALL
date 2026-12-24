@@ -9,7 +9,8 @@ usage: python3 check_sync.py <netlist.net> <dsp_header.h> [sync_map.tsv] [--boar
 3. A header written by gen_consts.py must also carry the netlist's sha256 and equal a fresh run (STALE / EDITED).
    A header written by `gmk.py dk emit` carries the sha256 of the netlist and of every models/map file it baked in (STALE).
 4. Prints netlist sha256 (first 8) for the report header. Exit 1 on any mismatch, ambiguous ref, unreadable
-   component value, ref-named constant that is not a plain number, or when nothing was checked.
+   component value, ref-named constant that is not a plain number, or when nothing was checked: 0 constants is a FAIL, except in a header made by
+   `dk emit` (its values are baked into matrices; the netlist/models/map sha256 are checked). `net::R1` counts when a header it includes defines it.
 5. A ref name (or sync_map name) declared in a form this script cannot read (#define, array, unknown type,
    `= expr`) is a FAIL, never skipped. Read: `const`/`constexpr` [unsigned|long|short] double|float|int|auto,
    `NAME = number` or `NAME{number}`, several per declaration.
@@ -222,6 +223,43 @@ def eval_expr(expr, vals):
     if pos[0] != len(toks): raise ValueError(f'unexpected token {toks[pos[0]]!r}')
     return res
 
+def _in_net(src):
+    """The text inside `namespace net { ... }` (all of it when `net` is an alias)."""
+    if re.search(r'\bnamespace\s+net\s*=', src): return src
+    out = ''
+    for m in re.finditer(r'\bnamespace\s+(?:\w+::)*net\s*\{', src):
+        d = 1; i = m.end()
+        while i < len(src) and d: d += {'{': 1, '}': -1}.get(src[i], 0); i += 1
+        out += src[m.end():i - 1] + '\n'
+    return out
+
+def net_uses(hdr, code):
+    """-> {name: number, None (not a plain number) or 'undefined'} for every constant `net::NAME` in the code: read from the headers it includes (theirs too; looked for
+    beside the including file, then in the folders above, like the -I of the build), else from the headers in those folders (whoever includes this one has pulled them in)."""
+    names = set(re.findall(r'\bnet::(\w+)\b(?!\s*\()', code))
+    if not names: return {}
+    me = os.path.abspath(hdr); up = [os.path.dirname(me)]
+    for _ in range(3): up.append(os.path.dirname(up[-1]))
+    def read(p):
+        try: return {k: v for k, v in _parse_consts(_in_net(source(p)[0])).items() if k in names}
+        except (OSError, UnicodeDecodeError): return {}      # some other file of the folder
+    found, todo, seen = {}, [me], set()
+    while todo:
+        p = todo.pop()
+        if p in seen: continue
+        seen.add(p)
+        if p != me: found.update(read(p))
+        for i in re.findall(r'(?m)^\s*#\s*include\s*"([^"]+)"', open(p, encoding='utf8', errors='replace').read()):
+            q = next((q for q in (os.path.normpath(os.path.join(x, i)) for x in [os.path.dirname(p)] + up) if os.path.isfile(q)), None)
+            if q: todo.append(q)
+    if names - set(found):
+        for x in up:
+            near = [read(os.path.join(x, f)) for f in sorted(os.listdir(x)) if f.endswith(('.h', '.hpp')) and os.path.join(x, f) not in seen]
+            for n in names - set(found):
+                vs = {r[n] for r in near if n in r}
+                if len(vs) == 1: found[n] = vs.pop()
+    return {n: found.get(n, 'undefined') for n in names}
+
 def main():
     if len(sys.argv) < 3: sys.exit(__doc__)
     args = sys.argv[1:]; board = None
@@ -317,9 +355,20 @@ def main():
     for c, lit, rs in sh:
         print(f'FAIL SHADOW {c}: literal {lit:g} = netlist {"/".join(rs[:4])}; use net::{rs[0]} or list {c} in sync_map'); bad += 1
     code_only = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', '""', re.sub(r'/\*.*?\*/', '', re.sub(r'//[^\n]*', '', text), flags=re.S))
-    if not n and not dk_g and not re.search(r'\bnet::\w', code_only):
-        print('FAIL no constant in the header carries a netlist ref name or uses net::'); bad += 1
-    print(f'{"PASS" if not bad else "FAIL"} {n} constants checked, {len(sh)} shadow, {bad} mismatch' + (f', {skipped} lines skipped (gmk:off)' if skipped else ''))
+    for name, v in sorted(net_uses(hdr, code_only).items()):
+        if name in consts or mp.get(name) == '-': continue
+        n += 1
+        try: want = eval_expr(mp[name], vals) if name in mp else vals.get(name, (gang(name, vals) or (None,))[0])
+        except Exception as e: print(f'FAIL net::{name}: sync_map expression "{mp[name]}" ({e})'); bad += 1; continue
+        if v == 'undefined': print(f'FAIL net::{name}: no header {os.path.basename(hdr)} includes, nor one near it, defines it (or two disagree): nothing was compared'); bad += 1
+        elif want is None: n -= 1                         # not a part of the netlist: skipped, as in the header that defines it
+        elif name in dup and name not in mp: print(f'AMBIGUOUS net::{name}: ref on several boards, add to sync_map'); bad += 1
+        elif v is None or abs(v - want) > 1e-6 * max(abs(want), 1e-30):
+            print(f'FAIL net::{name} = {"not a plain number" if v is None else format(v, "g")} in the included header, netlist {mp.get(name, name)} = {want:g}'); bad += 1
+    if not n and not dk_g:
+        print('FAIL no constant in the header carries a netlist ref name or uses net::: nothing was checked'); bad += 1
+    what = f'{n} constants checked' if n or not dk_g else 'no hand-written constant (made by dk emit: netlist, models and map sha256 checked)'
+    print(f'{"PASS" if not bad else "FAIL"} {what}, {len(sh)} shadow, {bad} mismatch' + (f', {skipped} lines skipped (gmk:off)' if skipped else ''))
     sys.exit(1 if bad else 0)
 
 if __name__ == '__main__': main()
