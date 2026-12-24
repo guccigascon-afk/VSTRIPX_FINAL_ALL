@@ -44,9 +44,36 @@ def _norm_bom_val(board, kind, value):
         return '-' if not v else v
     return v
 
+def _expand_refs(tok):
+    """`R7` / `R10-R14` / `R10-14` / `C20-C22,RLY1` -> [ref, ...]; None if any piece is not a reference designator or the range runs backwards."""
+    out = []
+    for p in tok.split(','):
+        m = re.fullmatch(r'([A-Za-z]{1,5})(\d{1,4})(?:-([A-Za-z]{0,5})(\d{1,4})|([A-Za-z]))?', p)
+        if not m or (m.group(4) and (m.group(3) not in ('', m.group(1)) or int(m.group(4)) < int(m.group(2)))): return None
+        out += [p] if not m.group(4) else [f'{m.group(1)}{i}' for i in range(int(m.group(2)), int(m.group(4)) + 1)]
+    return out
+
+def _ignore_file(path, instances):
+    """-> ({REF or BOARD.REF}, [FAIL lines]): parts outside the modelled part of the machine, one reason per line; none of them may be in the netlist."""
+    if not os.path.isfile(path): sys.exit(f'FAIL ignore file not found: {path}')
+    refs, errs, bn = set(), [], os.path.basename(path)
+    for ln, l in enumerate(open(path, encoding='utf-8-sig').read().splitlines(), 1):
+        if not l.strip() or l.lstrip().startswith('#'): continue
+        tok, _, why = l.strip().replace('\t', ' ').partition(' '); why = why.strip()
+        b, _, spec = tok.rpartition('.'); got = _expand_refs(spec)
+        if got is None: errs.append(f'FAIL {bn} line {ln}: {tok!r} is not REF, REF-REF or a comma list of them (`C20-C28 power supply`)'); continue
+        if not why or all(_expand_refs(w.strip(',')) for w in why.split()): errs.append(f'FAIL {bn} line {ln}: {tok} has no reason (`{tok} power supply`)'); continue
+        for r in got:
+            if any((k[1] == r or (k[1][:-1] == r and k[1][-1].isalpha())) and (not b or k[0] in (b, None)) for k in instances):
+                errs.append(f'FAIL {bn} line {ln}: {r} is in the netlist, so it is modelled: check it, do not ignore it')
+            refs.add(f'{b}.{r}' if b else r)
+    return refs, errs
+
 def cmd_bom_diff(a):
-    """python3 kit/tools/extra/s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--allow SPEC,...]
+    """python3 kit/tools/extra/s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--ignore-file scope.tsv] [--allow SPEC,...]
       --ignore: comma-separated REF or BOARD.REF to skip (e.g. MAIN.J500)
+      --ignore-file: parts outside the modelled part of the machine, one line each: `REF[-REF][,REF..] <reason>` (`C20-C28 power supply`);
+                a line without a reason, or a ref that is in the netlist, is a FAIL
       --allow:  comma-separated [BOARD.]REF:NETVAL=BOMVAL for documented deltas
       CSV schema (header row, UTF-8/UTF-8-SIG):
         refs (or ref)                       space-separated ref designators (required)
@@ -59,7 +86,7 @@ def cmd_bom_diff(a):
     if '-h' in a or '--help' in a:
         print(cmd_bom_diff.__doc__)
         return
-    opt = {'--board': None, '--ignore': '', '--allow': ''}
+    opt = {'--board': None, '--ignore': '', '--ignore-file': None, '--allow': ''}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 2: sys.exit(cmd_bom_diff.__doc__)
@@ -69,6 +96,8 @@ def cmd_bom_diff(a):
     rows, _ = audit_netlist.read(net)
     instances = {k: v for k, v in rows.items() if not opt['--board'] or k[0] in (opt['--board'], None)}
     ignores = {x.strip() for x in opt['--ignore'].split(',') if x.strip()}
+    scope, scope_errs = _ignore_file(opt['--ignore-file'], instances) if opt['--ignore-file'] else (set(), [])
+    ignores |= scope
     is_ignored = lambda b, r: r in ignores or (f'{b}.{r}' in ignores if b else False)
     allows = {}
     for spec in [x.strip() for x in opt['--allow'].split(',') if x.strip()]:
@@ -87,7 +116,7 @@ def cmd_bom_diff(a):
     )
     parts = {}
     ignored_keys = set()
-    errs = []
+    errs = scope_errs
     collapsed_used = set()
     with open(bom_path, encoding='utf-8-sig', newline='') as f:
         reader = csv.DictReader(f)
