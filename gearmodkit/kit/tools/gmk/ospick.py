@@ -182,7 +182,7 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None):
                 else:
                     _lines.append(ln)
             det = '; '.join(_lines)
-            sys.exit(f'FAIL os-pick: the Oracle did not solve every sample at {fs8 / 1000:g} kHz (rc {r.returncode}, {r.stdout.strip() or "?"} failed{f"; {det}" if det else ""}): lower --levels{'' if core else ' or fix the circuit model'}{stuck}')
+            sys.exit(f'FAIL os-pick: the Oracle did not solve every sample at {fs8 / 1000:g} kHz (rc {r.returncode}, {r.stdout.strip() or "?"} failed{f"; {det}" if det else ""}): lower --levels{"" if core else " or fix the circuit model"}{stuck}')
         return [np.fromfile(p_) for p_ in fl[1::2]]
 
 def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=0.0):
