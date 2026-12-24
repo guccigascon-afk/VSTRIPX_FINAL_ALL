@@ -1194,12 +1194,15 @@ def selftest_v135():
             ok('K3 TS500 verify-cpp: null <= -120 dB, dc <= 1e-4 V, no Newton failure (before 9c6153b: -100 dB; before the 1e-8 floor: newton fails=19)',
                r3.returncode == 0 and re.search(r'null\s+-?[\d.]+ dB \(PASS <= -120 dB\) \| dc [\d.e+-]+ V \(PASS <= 1e-4\)', r3.stdout) is not None, r3.stdout[-500:] + r3.stderr[-300:])
             # 0.16.15: the step-error stop (GMK_DK_STEP_TOL) normally ends Newton before this floor matters; the control turns it off to reach the floor.
-            # 0.16.17: verify-cpp also counts Newton failures in the 15 kHz run; without the source-stepping rescue the same netlist must FAIL there
+            # 0.16.17: verify-cpp also counts Newton failures in the 15 kHz run; without the source-stepping rescue the same netlist must FAIL there.
+            # TS500 lost 3 samples without it until the op-amp output-stage limit (fb758c6) solved them; the 7-transistor preamp has no op-amp and needs it for 150 of 9600 samples at +19 dBu, g++ and clang alike.
             kms = j('kit_mut_step'); shutil.copytree(KIT, kms, ignore=shutil.ignore_patterns('sources', 'tests', '__pycache__'))
             rs_ = os.path.join(kms, 'templates', 'gmk_dk_runtime.h'); ts_ = open(rs_, encoding='utf8').read(); assert ts_.count(' && !sourceStep()') == 1
             open(rs_, 'w', encoding='utf8', newline='').write(ts_.replace(' && !sourceStep()', ''))
-            r3s = subprocess.run([sys.executable, os.path.join(kms, 'tools', 'gmk.py'), 'dk', 'verify-cpp', ts_net, '--board', 'MAIN', '--models', j('ts.lib'), '--map', j('ts_map.tsv'), '--gnd', '0V',
-                                  '--set', 'SW1=MID,SW2=HI,SW3=MID,SW4=MID', '--in', 'IN_HOT,IN_COLD', '--out', 'OUT_HOT,OUT_COLD', '--load', 'OUT_HOT,OUT_COLD=10k', '--level', '-10', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+            dpa = os.path.join(os.path.dirname(KIT), 'fixtures', 'bridge_suite', 'discrete_preamp')
+            r3p, r3s = (subprocess.run([sys.executable, os.path.join(k_, 'tools', 'gmk.py'), 'dk', 'verify-cpp', dpa + '.net', '--models', lib, '--map', dpa + '_map.tsv', '--gnd', '0V,GND', '--in', 'IN', '--out', 'OUT', '--level', '19',
+                                        '--null-freqs', '15000', '--dur', '0.01', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180) for k_ in (KIT, kms))
+            ok('0.16.17 discrete preamp at +19 dBu: verify-cpp PASS at 1 and 15 kHz with the source-stepping rescue', r3p.returncode == 0 and '15k -' in r3p.stdout, r3p.stdout[-300:] + r3p.stderr[-300:])
             ok('0.16.17 negative control: no source-stepping rescue -> verify-cpp FAILs on the 15 kHz run', r3s.returncode != 0 and 'at 15000 Hz' in r3s.stdout + r3s.stderr, r3s.stdout[-300:] + r3s.stderr[-300:])
             # L5: negative control. The 1e-8 V residual floor is what makes K3 pass (cond 2e12): with the floor at 1e-9 the same case must FAIL
             # (reproduced 2026-12-07: floor 1e-9 -> newton fails=32, 1e-10 -> 7850, 1e-8 -> 0). Second gear (biased BJT stage) is not floor-limited: null -153 dB at -80 dBu with the floor at 1e-8 or 1e-4.

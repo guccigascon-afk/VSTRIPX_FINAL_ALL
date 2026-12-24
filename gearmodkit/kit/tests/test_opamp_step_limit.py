@@ -15,6 +15,15 @@ int main() { static gmkdk::Model m; long lost = 0, cycles = 0;
         lost += m.fails; }
     std::printf("lost %ld cycles %ld\\n", lost, cycles); return 0; }'''
 
+NOISE = '''#include "orc_dk.h"
+#include <cstdio>
+#include <cmath>
+int main() { static gmkdk::Model m; long lost = 0, most = 0;
+    for (double fs : {48000.0, 96000.0}) for (double a : {0.1, 1.0, 6.0, 20.0, 60.0}) { m.prepare(*orc::configs[0], fs, nullptr); unsigned r = 1; double lp = 0; const double w = 2 * 3.14159265358979323846 / fs;
+        for (int n = 0; n < 100000; ++n) { r = r * 1664525u + 1013904223u; lp += 0.5 * (r / 4294967296.0 - 0.5 - lp); m.process(a * (0.6 * std::sin(w * 7000 * n) + 0.5 * lp + 0.3 * std::sin(w * 220 * n))); }
+        lost += m.fails; most = m.maxit > most ? m.maxit : most; }
+    std::printf("lost %ld most %ld\\n", lost, most); return 0; }'''
+
 
 class StepLimit(unittest.TestCase):
     def setUp(self):
@@ -45,6 +54,16 @@ class StepLimit(unittest.TestCase):
         exe = os.path.join(self.td, 't.exe'); rc, log, _ = build_cpp(self.put('t.cpp', PULSES), exe, [self.td]); self.assertEqual(rc, 0, log[-600:])
         r = subprocess.run([exe], capture_output=True, text=True, timeout=100); self.assertEqual(r.stdout.split(), ['lost', '0', 'cycles', '0'], r.stdout)
 
+    def test_cpp_fresh_slopes_after_12(self):
+        """Two x-10 stages with the kit's NE5534 card, noise + 7 kHz + 220 Hz up to 60 V: on the kept slopes some samples ran all 100 iterations and were solved only by the damped retry. An op-amp circuit takes
+        new slopes from iteration 12 on, as Python does at every point: no sample above 30."""
+        if not (shutil.which('g++') or shutil.which('clang++') or shutil.which('cl')): self.skipTest('NOT RUN: no C++ compiler')
+        stage = STAGE.replace('FASTAMP', 'NE5534').replace('2k2', '10k'); mp = self.put('m15.tsv', 'V+\t-\trails\tt\t15\nV-\t-\trails\tt\t-15\n')
+        net = self.put('n.net', '.section MAIN 1\n' + stage.format(1, 'IN', 'A') + stage.format(2, 'A', 'OUT') + 'RL R 10k 1=OUT 2=0V\n')
+        r = ospick.emit_cmd(GMK, net, {'--set': '', '--gnd': '0V', '--map': mp, '--models': os.path.join(KIT, 'models', 'audio_std.lib'), '--in': 'IN', '--out': 'OUT'}, self.td); self.assertEqual(r.returncode, 0, r.stderr[-600:])
+        exe = os.path.join(self.td, 't.exe'); rc, log, _ = build_cpp(self.put('t.cpp', NOISE), exe, [self.td]); self.assertEqual(rc, 0, log[-600:])
+        r = subprocess.run([exe], capture_output=True, text=True, timeout=100); m = re.fullmatch(r'lost (\d+) most (\d+)\s*', r.stdout); self.assertTrue(m, r.stdout + r.stderr)
+        self.assertEqual(m[1], '0'); self.assertLessEqual(int(m[2]), 30)
 
 
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1], warnings='ignore')

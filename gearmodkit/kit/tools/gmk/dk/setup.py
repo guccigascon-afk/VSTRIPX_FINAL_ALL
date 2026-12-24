@@ -86,9 +86,13 @@ def dk_setup(net, opt, prune_dead=True):
             devs.append(dict(kind='CORE', ref=e[1], k=k, p=dict(LS=fx[f'{e[1]}_SAT'], LM=L1, L0=0.0, HYST=fx.get(f'{e[1]}_HYST', 0.0), L_HIST=0.0), pol=1, n={'A': a_, 'K': b_},
                              wnames=[f'M:{e[1]}.{j}' for j in range(len(e[2]))], wratio=[math.sqrt(w[2] / L1) for w in e[2]]))
             cores.append(f'{e[1]}_SAT={fx[e[1] + "_SAT"]:g}'); k += 1
-    for ld in [x for x in opt['--load'].split(';') if x]:
-        nn_, _, r = ld.partition('='); a_, _, b_ = nn_.partition(','); el.append(('R', 'RLOAD', a_, b_ or opt['--gnd'].split(',')[0], check_sync.si(r)))   # 0.15.3: was 'GND' even when --gnd names 0V (load floated)
     netnodes = {v for _, (_, _, p) in rows.items() for v in p.values()}
+    for ld in [x for x in opt['--load'].split(';') if x]:                  # same checks as `ac --load`
+        nn_, _, r = ld.partition('='); a_, _, b_ = nn_.partition(','); ohm = check_sync.si(r) if r else None
+        if not a_ or not ohm or ohm <= 0: sys.exit(f'FAIL --load {ld!r} must be NODE[,NODE]=OHMS; example: --load OUT,0V=10k')
+        off = [n_ for n_ in (a_, b_) if n_ and n_ not in netnodes | gnd]
+        if off: sys.exit(f'FAIL --load {ld!r}: no node {", ".join(off)} in the netlist, so nothing would be loaded; use a node name of {net}')
+        el.append(('R', 'RLOAD', a_, b_ or opt['--gnd'].split(',')[0], ohm))   # 0.15.3: was 'GND' even when --gnd names 0V (load floated)
     pin = (opt['--in'] or '').split(',') + [None]; po = ((opt['--out'] or '').split(',') + [None])[:2]
     rs = float(opt.get('--rs', '0') or 0)
     if rs and pin[0]:                                         # source impedance, split over the legs
@@ -99,14 +103,15 @@ def dk_setup(net, opt, prune_dead=True):
     vs += [(f'rail {r}', r, None, 0.0, v) for r, v in fx.items() if r in netnodes and r not in gnd]
     anyn = next((n_ for n_ in sorted(netnodes - gnd) if n_ != '-' and not n_.startswith('?') and S_ok(n_, el)), None)
     if not anyn and (not pin[0] or not po[0]): sys.exit('FAIL dk: no valid node found in netlist')
-    nl_opamps = set(); op_pole = {}; gen_op = []; lib_subs = subckts(opt['--models'])[1] if opt['--models'] else {}
+    nl_opamps = set(); op_pole = {}; gen_op = []; no_pole = []; lib_subs = subckts(opt['--models'])[1] if opt['--models'] else {}
     for ref, (typ, val, pins) in rows.items():
         if typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
             is_dual = (typ in OPAMP2 or val in OPAMP2)
             vpp_pin = '8' if is_dual else '7'
             op_p = dict(dk.OPAMP_DEF); op_p['A0'] = A0; op_p['GBW'] = GBW
             if val.upper() in cards and cards[val.upper()][0] == 'opamp':
-                op_p.update(cards[val.upper()][1])
+                card = cards[val.upper()][1]; op_p.update(card); lack = [f'{q} {op_p[q]:g}' for q in ('A0', 'GBW') if q not in card]
+                if lack: no_pole.append(f'{ref} {val} {" ".join(lack)}')
             elif opt['--models'] and val.upper() not in lib_subs and typ.upper() not in lib_subs: gen_op.append(f'{ref} {val}')
             op_pole.update({f'{ref}{h}': (op_p['A0'], op_p['GBW']) for h in 'AB'})
             vhr_ = op_p['VHR']
@@ -199,6 +204,7 @@ def dk_setup(net, opt, prune_dead=True):
             + (f' | pruned signal-dead: {len(dead_refs)}' if dead_refs else '')]
     if wm: head.append('# ' + wm)
     if gen_op: head.append(f'# WARN op-amp with no .model OPAMP and no .subckt in the lib: generic A0 {A0:g} GBW {GBW:g} (no source): {", ".join(gen_op)}')
+    if no_pole: head.append(f'# WARN op-amp card without A0 or GBW, the value of the kit is used (no source): {", ".join(no_pole)}')
     if unsup: head.append(f'# FAIL not modelled in dk (OPEN): {", ".join(unsup)}')
     return dict(model=model, head=head, ix=ix, m=m, devs=devs, el=el, vs=vs, unsup=unsup, ppc=ppc, f=f, po=po, grid_bias=bias)
 
