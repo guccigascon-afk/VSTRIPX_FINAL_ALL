@@ -149,6 +149,18 @@ def main():
             open(os.path.join(td, 'audit_diff.txt'), 'w', encoding='utf-8').write(body + '\n'); open(os.path.join(td, 'DECISIONS.md'), 'w', encoding='utf-8').write('# X\n' + dec)
             s = _next_dsp(td, [{'file': 'netlist/x.net', 'sha': SHA}]); ok = ('audit-diff' in s) == want
             print(f"{'PASS' if ok else 'FAIL'} stage next, {label}"); bad += not ok
+    # audit-4b done at one pot position: `stage next` gives the second run that `check --release` will ask for, ready to paste
+    PRD = lambda c: f"product: dsp Engine @ 48000 Hz, latency 69 samples removed, controls {{'drive': 0.0{c}}}\n"
+    for label, ctl, more, want, no in (('one pot position', ", 'pot_P1': 0.5, 'pot_P2': 1.0", None, ('gmk.py audit-4b netlist/x.net', '--dsp dsp --set P1=1,P2=0.5 --params pot_P1=1,pot_P2=0.5 ', '--levels -20,-10,0', '> evidence/audit4b_pots.txt'), ()),
+                                       ('two pot positions', ", 'pot_P1': 0.5", ", 'pot_P1': 1", ('wrapper',), ('audit-4b',)), ('no pot', '', None, ('wrapper',), ('audit-4b',)), ('a plain product, pots of the netlist', None, None, ('--set P1=1 ', '--params <', '> evidence/audit4b_pots.txt'), ('pot_P1',))):
+        with tempfile.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, 'dsp', 'source')); os.makedirs(os.path.join(td, 'netlist')); n_ = N.format(s=SHA)
+            four = lambda c: '# cmd: python3 -I kit/tools/gmk.py audit-4b netlist/x.net --in IN --out OUT\n' + ''.join((PRD(c) if c is not None else 'Oracle config: netlist x.net --set P1=0.5\n') + A4.format(f=f, s=SHA, null='-80.0', v='=> B\u1ece QUA') for f in ('1000', '5000'))
+            for nm, tx in {'netlist/x.net': '.section MAIN 1\nP1 POT 10k HI=IN W=OUT LO=0V\nD1 D 1N4148 A=OUT K=0V\n', 'DECISIONS.md': '# X\n', 'audit_diff.txt': '=> PASS audit-diff\n', 'verify_cpp.txt': n_ + 'oracle ngspice: gain\n', 'os_pick.txt': n_ + '=> os-pick: use --os 2\n', 'cpu.txt': n_, 'dsp/source/x_dk.h': f'// x sha256 {SHA}\n',
+                           'audit4b.txt': four(ctl), **({'audit4b_pots.txt': four(more)} if more else {})}.items():
+                with open(os.path.join(td, nm), 'w', encoding='utf-8') as fh: fh.write(tx)
+            s = _next_dsp(td, [{'file': 'netlist/x.net', 'sha': SHA}]); ok = all(w in s for w in want) and not any(w in s for w in no)
+            print(f"{'PASS' if ok else 'FAIL'} stage next, audit-4b at {label}: {s}"); bad += not ok
     from gmk.gate import release_verdict_bad
     with tempfile.TemporaryDirectory() as td:
         for label, body, want in (('diag-only verdict SỬA is not a failing line', '# diag verdict SỬA\n=> BỎ QUA\n', False), ('gated => SỬA still fails', '=> SỬA\n', True)):

@@ -12,7 +12,7 @@
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
      those files are re-run too, os_pick (the file with the heaviest OS; the others too when they are quick) at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
-import os, re, shlex, subprocess, sys, tempfile, shutil
+import os, pathlib, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, find_ledger, read_text
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
 from gmk.gate.bridge_gate import _ospick_counting
@@ -152,7 +152,7 @@ def _rerun_cpu(cmdline, root, timeout):
         if not (dsp_p == rootr or dsp_p.startswith(rootr + os.sep)) or not os.path.isdir(dsp_p):
             return None, f'dsp dir outside Project or missing: {av0[6]}'
         cpu_ev = os.path.join(root, 'evidence', 'cpu_product.txt')
-        saved = open(cpu_ev, 'rb').read() if os.path.isfile(cpu_ev) else None
+        saved = pathlib.Path(cpu_ev).read_bytes() if os.path.isfile(cpu_ev) else None
         try:
             r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', '--cpu-only', '--dsp', av0[6]],
                                cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
@@ -160,7 +160,7 @@ def _rerun_cpu(cmdline, root, timeout):
             return r.stdout, None
         except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
         finally:
-            if saved is not None: open(cpu_ev, 'wb').write(saved)
+            if saved is not None: pathlib.Path(cpu_ev).write_bytes(saved)
     parts = [p.strip() for p in c.split('&&')]
     if len(parts) != 2 or not parts[0].startswith('g++ '): return None, 'cpu `# cmd` must be `g++ ... <file>.cpp -o <bin> && ./<bin>` or `python3 -I gmk.py os-pick --cpu-only --dsp <dir>`'
     try: av = shlex.split(parts[0])[1:]
@@ -200,7 +200,7 @@ def _uncited_bridge(root, cited, stamp, ledger=''):
     """-> ([audit4b/cpu files], [os_pick files to re-run], [os_pick files left out]) which `_bridge_gate` counts although the ledger does not cite them; ([], [], []) if not a bridge product.
     There is one os_pick file per setting: the one with the heaviest OS (the product has it) is always re-run, the others when they are cheap."""
     import glob
-    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
+    rd = read_text
     if not any('GMK_DK_BRIDGE' in rd(f)[:400] for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)): return [], [], []
     have = {os.path.realpath(os.path.join(root, c)) for c in cited}; out = []
     for pat in ('audit4b*.txt', 'cpu*.txt'):
@@ -215,7 +215,7 @@ def _uncited_bridge(root, cited, stamp, ledger=''):
 
 def _rerun_ospick(fp, root, timeout):
     """-> error text or None. Same command as stored, only the chosen OS, result to a temp file; the product CPU is not touched here."""
-    body = open(fp, encoding='utf8', errors='replace').read(); cmdl = _cmd_of(body)
+    body = read_text(fp); cmdl = _cmd_of(body)
     if not cmdl: return 'no `# cmd` line (cannot be re-run, so it proves nothing)'
     try: av = shlex.split(cmdl)
     except ValueError as e: return f'unparsable # cmd ({e})'
@@ -237,7 +237,7 @@ def _rerun_ospick(fp, root, timeout):
 
 def _took(fp):
     """seconds the stored run took (its last `# took N s` line), None = the file does not say"""
-    v = re.findall(r'^# took (\d+) s', open(fp, encoding='utf8', errors='replace').read(), re.M)
+    v = re.findall(r'^# took (\d+) s', read_text(fp), re.M)
     return int(v[-1]) if v else None
 
 
@@ -263,7 +263,7 @@ def cmd_freeze(a):
             print('freeze      FAIL check --release does not pass: nothing was re-run (--all re-runs the evidence anyway)\n=> NOT FROZEN (1)'); sys.exit(1)
     cited = [m.group(1) for m in re.finditer(r'^bằng chứng\s+(\S+)', r.stdout, re.M)]
     dec, _ = find_ledger(root, None)
-    ledger = open(dec, encoding='utf8').read() if dec else ''
+    ledger = read_text(dec) if dec else ''
     cfg = gate_cfg(ledger) if ledger else {}
     part = _is_partitioned_dsp(root, cfg)
     seen = 0

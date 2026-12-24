@@ -1,8 +1,8 @@
 """gmk.ospick — os-pick: lowest oversampling of a `dk bridge` plugin whose deviation from the 16x Oracle stays under the masking threshold.
 Measure (not a listening test): error = product - Oracle (everything the product adds: alias, filter, gain), noise-to-mask ratio per Bark band against
 a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
-import hashlib, math, os, re, shlex, shutil, subprocess, sys, tempfile, time
-from gmk.core import GMK, VERSION, build_cpp, rel_or_abs, sha, usage_exit
+import hashlib, math, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
+from gmk.core import GMK, VERSION, build_cpp, read_text, rel_or_abs, sha, usage_exit
 from gmk.inputs import fail
 
 def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
@@ -164,8 +164,8 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None):
         r = emit_cmd(gmk, net, opt, d)
         if r.returncode and not strict: return None
         if r.returncode: sys.exit(f'FAIL os-pick: Oracle circuit: {(r.stderr or r.stdout)[-400:]}')
-        src, exe = os.path.join(d, 'orc.cpp'), os.path.join(d, 'orc' + ('.exe' if os.name == 'nt' else '')); nv_ = int((re.findall(r'nl ports (\d+)', open(os.path.join(d, 'orc_dk.h'), encoding='utf-8').read()) or ['0'])[0])
-        open(src, 'w', encoding='utf-8').write((f'#define GMK_DK_NV_ONLY {nv_ if nv_ <= 10 or nv_ == 12 else 0}\n') + ORACLE_CPP)
+        src, exe = os.path.join(d, 'orc.cpp'), os.path.join(d, 'orc' + ('.exe' if os.name == 'nt' else '')); nv_ = int((re.findall(r'nl ports (\d+)', read_text(os.path.join(d, 'orc_dk.h'))) or ['0'])[0])
+        pathlib.Path(src).write_text(f'#define GMK_DK_NV_ONLY {nv_ if nv_ <= 10 or nv_ == 12 else 0}\n' + ORACLE_CPP, encoding='utf-8')
         rc, log, _ = build_cpp(src, exe, [d])
         if rc != 0: sys.exit(f'FAIL os-pick: Oracle build: {log[-400:]}')
         fl = []
@@ -257,7 +257,7 @@ def cmd_os_pick(a):
     finally:
         if buf.getvalue() and (code == 0 or re.search(r'^=> os-pick: |NOT SOLVED:', buf.getvalue(), re.M)):      # a product that was measured and is over must be seen by the gate as well
             buf.write(f'# took {time.time() - t0:.0f} s\n')
-            os.makedirs(os.path.dirname(os.path.abspath(save)), exist_ok=True); open(save, 'w', encoding='utf-8').write(buf.getvalue()); sys.__stdout__.write(f'(saved {save})\n')
+            os.makedirs(os.path.dirname(os.path.abspath(save)), exist_ok=True); pathlib.Path(save).write_text(buf.getvalue(), encoding='utf-8'); sys.__stdout__.write(f'(saved {save})\n')
     sys.exit(code)
 
 def _knob_positions(sets, pots):
@@ -510,7 +510,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
             os.makedirs(opt['--wav'], exist_ok=True); tag = f"{os.path.splitext(os.path.basename(net))[0]}_{wv[0].split()[0]}_{wv[1]:g}dBu".replace(' ', '').replace('+', '')
             wavfile.write(os.path.join(opt['--wav'], f'{tag}_oracle_for_{osf}x.wav'), fs, (wv[3] / max(1.0, np.abs(wv[3]).max() * 1.05)).astype(np.float32))
             wavfile.write(os.path.join(opt['--wav'], f'{tag}_product_{osf}x.wav'), fs, (wv[2] / max(1.0, np.abs(wv[3]).max() * 1.05)).astype(np.float32))
-        open(os.path.join(d, 'cpu.cpp'), 'w', encoding='utf-8').write(cpu_src)
+        pathlib.Path(d, 'cpu.cpp').write_text(cpu_src, encoding='utf-8')
         cpu = '-'
         exe = os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else ''))
         if build_cpp(os.path.join(d, 'cpu.cpp'), exe, [os.path.join(dsp, 'source')], opt='-O3')[0] == 0:
@@ -588,10 +588,10 @@ def _cpu_product(dsp):
     """CPU of the shipped product Engine, stereo, default knobs, best of 12 runs -> evidence/cpu_product.txt (no C++ to write by hand)."""
     from gmk.core import dsp_stamp_line
     cm = os.path.join(dsp, 'source', 'CompModel.h')
-    if not os.path.isfile(cm) or 'GMK_DK_BRIDGE' not in open(cm, encoding='utf8', errors='replace').read()[:400]:      # 0.16.25: a failed bridge left the demo: "0.5 % CPU"
+    if not os.path.isfile(cm) or 'GMK_DK_BRIDGE' not in read_text(cm)[:400]:      # 0.16.25: a failed bridge left the demo: "0.5 % CPU"
         sys.exit(f'FAIL os-pick: {cm} is not a `dk bridge` product (the compressor base still holds its demo circuit): run dk bridge first')
     with tempfile.TemporaryDirectory(prefix='gmk_cpu_') as d:
-        src, exe = os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else '')); open(src, 'w', encoding='utf-8').write(CPU_PRODUCT)
+        src, exe = os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else '')); pathlib.Path(src).write_text(CPU_PRODUCT, encoding='utf-8')
         rc, log, label = build_cpp(src, exe, [os.path.join(os.path.abspath(dsp), 'source')])
         if rc != 0:
             print(f'FAIL os-pick: CPU build of {dsp} failed ({log.strip()[-200:]})', file=sys.stderr)
@@ -608,5 +608,5 @@ def _cpu_product(dsp):
     os.makedirs('evidence', exist_ok=True)
     rel_gmk = os.path.relpath(GMK, os.getcwd()).replace('\\', '/')
     dsp_rel = os.path.relpath(os.path.abspath(dsp), os.getcwd()).replace('\\', '/')
-    open(os.path.join('evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(f'# cmd: python3 -I {rel_gmk} os-pick --cpu-only --dsp {dsp_rel}\n{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of {12 * runs} x 0.2 s (1 kHz + clip + 15 kHz), default knobs\n{out}')
+    pathlib.Path('evidence', 'cpu_product.txt').write_text(f'# cmd: python3 -I {rel_gmk} os-pick --cpu-only --dsp {dsp_rel}\n{dsp_stamp_line(".")}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of {12 * runs} x 0.2 s (1 kHz + clip + 15 kHz), default knobs\n{out}', encoding='utf-8')
     print('\n'.join('  ' + l for l in out.splitlines()) + '\n  (saved evidence/cpu_product.txt)')

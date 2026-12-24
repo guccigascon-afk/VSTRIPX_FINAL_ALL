@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`gmk freeze` (exam row 28): a red `check --release` ends it at once with all it said (--all goes on, as before); before the long part it lists what it re-runs and how long each took last time.
 The processes are canned: only the order, the text and the time limits of freeze are under test. Usage: test_freeze_stop.py <gmk.py>"""
-import contextlib, io, os, re, shutil, subprocess, sys, tempfile, unittest
+import contextlib, gc, io, os, re, shutil, subprocess, sys, tempfile, unittest, warnings
 from unittest import mock
 GMK = os.path.abspath(sys.argv[1]); sys.path.insert(0, os.path.dirname(GMK))
 from gmk import freeze
@@ -56,6 +56,11 @@ class Stop(unittest.TestCase):
         self.assertRegex(before, r'(?m)^freeze: re-runs 2 evidence file\(s\), 412 s last time \+ 1 with no time in it'); self.assertRegex(before, r'(?m)^ +tests/audit4b_a\.txt +412 s$'); self.assertRegex(before, r'(?m)^ +tests/audit4b_b\.txt +\?'); self.assertNotIn('MATCH', before)
     def test_limit_follows_the_last_time(self):
         self.assertEqual([r[1] for r in self.freeze(took=('# took 1145 s\n', '# took 5 s\n'))[2]], [3435.0, 900.0]); self.assertEqual([r[1] for r in self.freeze('--timeout', '7', took=('# took 1145 s\n', ''))[2]], [7.0, 7.0])
+
+    def test_no_file_is_left_open(self):
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter('always', ResourceWarning); self.freeze('--all', took=('# took 5 s\n', '')); OsPick().freeze([('os_pick_A.txt', 4, 9, 'abcd1234', '')]); gc.collect()
+        self.assertEqual(sorted({f'{os.path.basename(w.filename)}:{w.lineno}' for w in seen if issubclass(w.category, ResourceWarning) and os.path.basename(w.filename) != 'check_sync.py'}), [])
 
 class OsPick(unittest.TestCase):
     """one os-pick file per setting: the one that chose the heaviest OS (the product has it) is measured again, not simply the newest"""

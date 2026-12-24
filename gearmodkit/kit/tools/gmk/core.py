@@ -378,7 +378,7 @@ def drawing_err(root, target, text=''):
     for f in sorted({os.path.realpath(f) for f in own if os.path.isfile(f)}):
         if sha(f) == h or f.endswith('.net') and mine and parts(f) and parts(f) <= mine: return f'{target} holds {os.path.relpath(f, os.path.realpath(root)).replace(os.sep, "/")}, which the project wrote itself: not the drawing the netlist was read from'
     man = os.path.join(KIT, 'MANIFEST')
-    if os.path.isfile(man) and h in open(man, encoding='utf8').read(): return f'{target} is a file of the kit, not a drawing'
+    if os.path.isfile(man) and h in read_text(man): return f'{target} is a file of the kit, not a drawing'
     return None
 
 def schematic_gate(text, manifest, root):
@@ -454,7 +454,7 @@ def dsp_stamp_line(root='.'):
     (a release then FAILs on it). Computed from the Gate of the ledger found in `root`."""
     dec, err = find_ledger(root, None)
     if err: return f'# dsp stamp: none ({err})'
-    files, errs = dsp_stamp(root, gate_cfg(open(dec, encoding='utf8').read()))
+    with open(dec, encoding='utf8') as fh: files, errs = dsp_stamp(root, gate_cfg(fh.read()))
     if files is None or errs: return f'# dsp stamp: none ({"; ".join(errs)})'
     if any(' ' in f for f in files): return '# dsp stamp: none (a DSP file name holds a space)'
     return STAMP_PREFIX + ' '.join(f'{f}={h}' for f, h in sorted(files.items()))
@@ -675,7 +675,7 @@ def _cap_audit(root):
     bad, n = [], 0
     for f in files:
         fp = f
-        for ln, l in enumerate(open(fp, encoding='utf-8', errors='replace').read().splitlines(), 1):
+        for ln, l in enumerate(read_text(fp).splitlines(), 1):
             if not claim.search(l): continue
             n += 1; tag = f'{os.path.basename(fp)}:{ln}'
             cited = probe.findall(l)
