@@ -220,33 +220,29 @@ def cmd_audit_diff(a):
 
 
 def cmd_curve_check(a):
-    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err PCT] [--out FILE|-] [--pol N|P] [--t 27] [--json]
-    Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv."""
+    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--root <Project>] [--max-err PCT] [--out FILE|-] [--pol N|P] [--t 27] [--json]
+    Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv.
+    --root: the Project; relative paths are read there and evidence/curve_<MODEL_NAME>.txt is written there, from whatever folder you call it."""
     args = list(a)
+    o_ = {'--root': '.'}; take_opts(args, o_); root = o_['--root']
     if len(args) < 3:
         usage_exit(cmd_curve_check.__doc__)
+    if not os.path.isdir(root): fail(f'curve-check: --root {root}: no such folder')
+    val_opts = {'--kind', '--pol', '--t', '--max-err', '--out'}
+    pos = [i for i, x in enumerate(args) if not x.startswith('-') and args[i - 1 if i else 0] not in val_opts]
+    if len(pos) < 3:
+        usage_exit(cmd_curve_check.__doc__)
+    for i in (pos[0], pos[2]):
+        if os.path.exists(os.path.join(root, args[i])): continue
+        if not os.path.exists(args[i]): fail(f'curve-check: {args[i]} not found in {os.path.abspath(root)}')
+        args[i] = os.path.relpath(args[i], root)          # typed from the current folder: the evidence must name the file as the Project sees it
     if '--out' not in args:
-        pos = []
-        i = 0
-        val_opts = {'--kind', '--pol', '--t', '--max-err', '--out', '--root'}
-        root = '.'
-        while i < len(args):
-            if args[i] == '--root' and i + 1 < len(args):
-                root = args[i + 1]; del args[i:i + 2]; continue
-            if args[i] in val_opts and i + 1 < len(args):
-                i += 2; continue
-            if args[i].startswith('-'):
-                i += 1; continue
-            pos.append(args[i]); i += 1
-        if len(pos) < 3:
-            usage_exit(cmd_curve_check.__doc__)
-        mname = pos[1].upper()
         is_proj = os.path.isdir(os.path.join(root, 'evidence')) or any(
             f.startswith('DECISIONS') and f.endswith('.md') for f in os.listdir(root) if os.path.isfile(os.path.join(root, f))
         )
         if is_proj:
-            args.extend(['--out', os.path.join(root, 'evidence', f'curve_{mname}.txt')])
-    r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *args], default_timeout=180.0, capture_output=False)
+            args.extend(['--out', os.path.join('evidence', f'curve_{args[pos[1]].upper()}.txt')])
+    r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *args], default_timeout=180.0, capture_output=False, cwd=root)
     sys.exit(r.returncode)
 
 
