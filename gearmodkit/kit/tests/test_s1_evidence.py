@@ -40,6 +40,12 @@ with tempfile.TemporaryDirectory(prefix='gmk_s1ev_') as td:
     rc, o = release(p); r = rows(o); chk('a mod (r2 locked after r1): bom-diff and netgen judge the netlist of the drawing, and say which', r['bom-diff'].startswith('PASS') and 'REF.net' in r['bom-diff'] and r['netgen'].startswith('PASS'), o)
     chk('... the audit-diff of r1 does not cover r2', r['audit-diff'].startswith('FAIL') and 'STALE' in r['audit-diff'], o)
 
+    # the commands in the FAIL lines run as they are printed, from the folder of the project, and what they write is accepted
+    p = proj(); os.remove(os.path.join(p, 'tests', 'audit_diff_ref.txt')); os.remove(os.path.join(p, 'tests', 'netgen_ref.txt')); shutil.copy(os.path.join(p, 'sources', 'REF_read2.net'), os.path.join(p, 'sources', 'read2.net')); rc, o = release(p); r = rows(o)
+    for k in ('audit-diff', 'netgen') if os.name != 'nt' and shutil.which('netgen-lvs') else ('audit-diff',):
+        c = next((c for c in re.findall(r'`([^`]+)`', r[k]) if 'python3 ' in c), ''); q = subprocess.run(c, shell=True, cwd=p, capture_output=True, text=True, timeout=300); chk(f'the {k} command of the FAIL line runs as printed', bool(c) and '<' not in c and q.returncode == 0, (c, q.stdout[-300:], q.stderr[-600:]))
+        rc, o = release(p); chk(f'... and the gate takes what it wrote', rows(o)[k].startswith('PASS'), o)
+
     # NONE + reason: for what the outside world may not give (test points, netgen on this computer); never for the values and never silent
     for k, key, line, ok in (('op-compare', 'op_args', 'NONE the maker prints no voltages', True), ('op-compare', 'op_args', 'NONE', False), ('netgen', 'netgen', 'NONE netgen-lvs does not run on this computer', True), ('netgen', 'netgen', 'NONE', False), ('bom-diff', 'bom_args', 'NONE no parts list', False)):
         p = proj(); os.remove(os.path.join(p, 'tests', 'netgen_ref.txt')) if k == 'netgen' else sub(p, rf'^- {key}:.*\n', '', 'DECISIONS.md'); sub(p, r'^- schematic:', f'- {key}: {line}\n- schematic:', 'DECISIONS.md')

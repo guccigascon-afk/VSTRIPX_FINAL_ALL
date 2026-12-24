@@ -514,7 +514,7 @@ def cmd_init(a):
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or a[0].startswith('-'): usage_exit(cmd_init.__doc__)   # `init --help` used to create a directory named --help
     dest = os.path.abspath(a[0])
-    for sub in ('netlist', 'sources', 'spice', 'results'):
+    for sub in ('netlist', 'sources', 'spice', 'results', 'evidence'):
         os.makedirs(os.path.join(dest, sub), exist_ok=True)
     copies = [('DECISIONS.md', 'DECISIONS.md'), ('sync_map.tsv', 'sync_map.tsv'), ('sources_manifest.tsv', os.path.join('sources', 'manifest.tsv')), ('search_log.tsv', os.path.join('sources', 'search_log.tsv'))]
     if not no_study:
