@@ -178,6 +178,8 @@ def main():
         for nm_, r_ in (('audit-4b 5 kHz', r5), ('os-pick --cpu-only', rc_)):
             if r_.returncode != 0: fails.append(f'setup {nm_} failed rc={r_.returncode}:\n{r_.stdout[-400:]}\n{r_.stderr[-400:]}')
         open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(f'{stamp}\nStrictness level: 10\nSUCCESS\n')
+        from gmk.gate.wrapper_gate import harness_sha      # typed too: no JUCE here (the real build: test_wrapper_gate.py)
+        open(os.path.join(P, 'evidence', 'wrapper.txt'), 'w', encoding='utf-8').write(f'{stamp}\n# vst3 T.vst3 sha256 {"0" * 16}\n# callback_rt sha256 {harness_sha()}\nPLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0\n# callback_rt (rc 0)\n=> PASS\n')
 
         # Pre-check
         rchk = run_gmk(P, 'check', '--root', '.', '--release')

@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""C2 (blind audit 24/12): a plugin that multiplied its output by -0.1 was FROZEN, because every measurement stops at Engine.
+tools/extra/wrapper_check.py builds the plugin, runs the kit's callback_rt (plugin against Engine) and writes evidence/wrapper.txt; check --release asks for it.
+The part that builds a real VST3 (~5 min) runs only with GMK_JUCE=<JUCE source root>. rc 0 = all pass."""
+import os, shutil, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(HERE); GMK = os.path.join(KIT, 'tools', 'gmk.py'); WC = os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py')
+BS = os.path.join(KIT, '..', 'fixtures', 'bridge_suite'); sys.path.insert(0, os.path.join(KIT, 'tools'))
+from gmk.core import dsp_stamp_line, parse_dsp_stamp
+from gmk.gate.validators import vst3_sha
+bad = []
+def chk(name, ok, detail=''):
+    print(f'  {"PASS" if ok else "FAIL"}  {name}' + ('' if ok else f'\n        {str(detail)[-700:]}'))
+    if not ok: bad.append(name)
+def wr(p, s, mode='w'):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, mode, encoding='utf-8') as f: f.write(s)
+def rd(p):
+    with open(p, encoding='utf-8') as f: return f.read()
+def run(*a, cwd=None, env=None):
+    r = subprocess.run([sys.executable, '-I', *a], cwd=cwd, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=1500); return r.returncode, r.stdout + r.stderr
+try: from gmk.gate.wrapper_gate import _wrapper_gate, harness_sha
+except ImportError as e: chk('gmk.gate.wrapper_gate exists', False, e); print('=> FAIL (1)'); sys.exit(1)
+
+def gate(P):
+    """-> (is a plugin product, 'PASS' or the text of the problems) as check --release reads it"""
+    n, b = _wrapper_gate(P, parse_dsp_stamp(dsp_stamp_line(P))); return n, ' | '.join(b) or 'PASS'
+
+with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
+    P = os.path.join(td, 'p'); S = os.path.join(P, 'dsp', 'source'); V = os.path.join(P, 'dsp', 'build', 'plugin', 'T.vst3'); E = os.path.join(P, 'evidence', 'wrapper.txt')
+    dec = '# T\n\n## Gate\n- board: MAIN\n- dsp: dsp/source/CompModel.h\n- dsp_src: dsp/source/*\n'
+    wr(os.path.join(P, 'DECISIONS.md'), dec); wr(os.path.join(S, 'PluginProcessor.cpp'), 'int plugin;\n'); wr(os.path.join(S, 'CompModel.h'), '#pragma once\n'); wr(os.path.join(V, 'x.so'), 'binary')
+    n, b = gate(P); chk('a project that is not a dk bridge plugin: nothing asked', n == 0 and b == 'PASS', b)
+    wr(os.path.join(S, 'CompModel.h'), '#pragma once\n#define GMK_DK_BRIDGE 1\n')
+    n, b = gate(P); chk('a bridge product without the evidence -> FAIL, the command is named', n == 1 and 'wrapper_check.py' in b, b)
+    def good(**k):
+        d = dict(stamp=dsp_stamp_line(P), vst=f'# vst3 T.vst3 sha256 {vst3_sha(V)}', har=f'# callback_rt sha256 {harness_sha()}', line='PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69', rc='# callback_rt (rc 0)', end='=> PASS')
+        d.update(k); return '\n'.join(x for x in d.values() if x) + '\n'
+    wr(E, good()); n, b = gate(P); chk('the real thing -> PASS', n == 1 and b == 'PASS', b)
+    for name, k, say in (('a failing report', dict(line='FAIL the plugin is not Engine: stereo channel 0, plugin = -0.1 x Engine, at drive=0', rc='# callback_rt (rc 6)', end='=> FAIL'), '-0.1 x Engine'),
+                         ('a failing report with its last line turned into PASS', dict(line='FAIL the plugin is not Engine: stereo channel 0, plugin = -0.1 x Engine, at drive=0'), '-0.1 x Engine'),
+                         ('PASS without the comparison line', dict(line=''), 'PLUGIN = ENGINE'), ('0 settings compared', dict(line='PLUGIN = ENGINE to the last bit: 0 settings of 3 control(s), stereo and mono, latency 69'), 'PLUGIN = ENGINE'),
+                         ('a cut file', dict(end=''), '=> PASS'), ('no dsp stamp', dict(stamp=''), 'STALE'), ('an older callback_rt.cpp', dict(har='# callback_rt sha256 00000000'), 'callback_rt'),
+                         ('another VST3', dict(vst='# vst3 T.vst3 sha256 0123456789abcdef'), 'T.vst3'), ('no VST3 line', dict(vst=''), 'vst3')):
+        wr(E, good(**k)); n, b = gate(P); chk(f'{name} -> FAIL', b != 'PASS' and say in b, b)
+    wr(E, good()); wr(os.path.join(S, 'PluginProcessor.cpp'), 'int plugin; // b.applyGain(-0.1f)\n')
+    n, b = gate(P); chk('PluginProcessor.cpp edited after the evidence -> FAIL STALE', 'STALE' in b, b)
+    wr(os.path.join(P, 'DECISIONS.md'), dec.replace('source/*', 'source/*.h')); wr(E, good())
+    n, b = gate(P); chk('`dsp_src:` without PluginProcessor.cpp -> FAIL: its edits would go unseen', 'PluginProcessor.cpp' in b and 'dsp_src' in b, b)
+    wr(os.path.join(P, 'DECISIONS.md'), dec); wr(E, good()); wr(os.path.join(P, 'evidence', 'superseded', 'wrapper.txt'), rd(E)); os.remove(E)
+    n, b = gate(P); chk('evidence only in superseded/ -> FAIL', 'wrapper_check.py' in b, b)
+    wr(E, good()); wr(os.path.join(P, 'evidence', 'wrapper_old.txt'), good(line='FAIL x', end='=> FAIL'))
+    n, b = gate(P); chk('a second report that FAILs is not hidden by the good one', 'wrapper_old.txt' in b, b)
+    os.remove(os.path.join(P, 'evidence', 'wrapper_old.txt'))
+    wr(os.path.join(P, 'netlist', 'ce.net'), rd(os.path.join(BS, 'ce_bjt.net'))); wr(os.path.join(P, 'DECISIONS.md'), dec + '\n## Netlist (nguồn duy nhất)\n| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n')
+    rc, o = run(GMK, 'lock', 'netlist/ce.net', '--name', 'R1', '--root', '.', cwd=P); assert rc == 0, o
+    rc, o = run(GMK, 'check', '--root', P, '--release'); chk('check --release prints the line', 'wrapper     PASS' in o, [l for l in o.splitlines() if 'wrap' in l] or o)
+    wr(os.path.join(S, 'CompModel.h'), '#pragma once\n'); rc, o = run(GMK, 'check', '--root', P, '--release')
+    chk('a plugin the check does not know (no dk bridge): said, not silent', 'wrapper     NOT CHECKED' in o, o)
+
+    rc, o = run(GMK, 'check', '--root', P); chk('a plain check does not ask for it', 'wrapper ' not in o, o)
+
+    # the tool, without a build
+    rc, o = run(WC, os.path.join(td, 'none'), '--root', td); chk('no such dsp folder -> rc 2', rc == 2 and 'Traceback' not in o, (rc, o))
+    Q = os.path.join(td, 'q'); rc, o = run(GMK, 'init', Q, '--name', 'Wrap', '--code', 'Wrp1', '--comp-base'); assert rc == 0, o
+    rc, o = run(WC, os.path.join(Q, 'dsp'), '--root', Q, '--juce', os.path.join(td, 'nojuce')); chk('no JUCE -> rc 3 NOT RUN, not a pass', rc == 3 and 'NOT RUN' in o and '=> PASS' not in o, (rc, o))
+    wr(os.path.join(Q, 'dsp', 'tests', 'callback_rt.cpp'), 'int main(){return 0;}\n')
+    rc, o = run(WC, os.path.join(Q, 'dsp'), '--root', Q, '--juce', td); chk('a callback_rt.cpp that is not the kit\'s -> rc 1, says what to copy', rc == 1 and 'callback_rt.cpp' in o and 'cp ' in o, (rc, o))
+
+    J = os.environ.get('GMK_JUCE')
+    if not J: print('  SKIP  real VST3 build: set GMK_JUCE=<JUCE source root>')
+    else:
+        Q = os.path.join(td, 'real'); D = os.path.join(Q, 'dsp'); E = os.path.join(Q, 'evidence', 'wrapper.txt')
+        rc, o = run(GMK, 'init', Q, '--name', 'Wrap', '--code', 'Wrp1', '--comp-base'); assert rc == 0, o
+        rc, o = run(GMK, 'dk', 'bridge', os.path.join(BS, 'ce_bjt.net'), '--models', os.path.join(BS, 'models.lib'), '--map', os.path.join(BS, 'sync_map.tsv'), '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND', '--outdir', D, '--name', 'ce', '--os', '2'); assert rc == 0, o
+        dp = os.path.join(Q, 'DECISIONS.md'); wr(dp, rd(dp).replace('- dsp_src: <dsp/source/*>', '- dsp_src: dsp/source/*'))
+        rc, o = run(WC, 'dsp', '--juce', J, '--save', 'evidence/wrapper.txt', cwd=Q); n, b = gate(Q)
+        chk('real VST3, untouched: rc 0, PLUGIN = ENGINE, and check --release takes the file', rc == 0 and 'PLUGIN = ENGINE' in o and b == 'PASS', (rc, o, b))
+        cpp = os.path.join(D, 'source', 'PluginProcessor.cpp'); s = rd(cpp); a = 'bypassOn,nullptr,0);\n#else'; assert s.count(a) == 1
+        wr(cpp, s.replace(a, a.replace('\n', 'b.applyGain(-0.1f);\n'))); n, b = gate(Q); chk('the -0.1 of the audit, evidence kept -> FAIL STALE', 'STALE' in b, b)
+        rc, o = run(WC, 'dsp', '--save', 'evidence/wrapper.txt', cwd=Q); n, b = gate(Q)      # the JUCE folder is remembered by the build
+        chk('the -0.1 of the audit, evidence made again -> rc 1, plugin = -0.1 x Engine, and check --release FAILs', rc == 1 and 'plugin = -0.1 x Engine' in o and '-0.1 x Engine' in b, (rc, o, b))
+print('=> FAIL (%d)' % len(bad) if bad else '=> PASS'); sys.exit(1 if bad else 0)

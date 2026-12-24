@@ -18,6 +18,7 @@ from gmk.gate.validators import (
     CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, hph_files, vst3_sha, release_verdict_bad,
 )
 from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate
+from gmk.gate.wrapper_gate import wrapper_lines
 
 def _plugin_pluginval_errs(root):
     """0.16.32 (G5): a plugin product (root CMakeLists.txt with juce_add_plugin, or a root *.jucer) needs a passing pluginval log on disk even when the last block cites no .vst3
@@ -372,6 +373,7 @@ def _cmd_check(a):
             out.append(f'{"anchor":11s} UNANCHORED: Gate has no `targets:`; no published/own hardware measurement is checked by this release (see `gmk.py anchor`, kit/templates/targets.tsv)')
     n_b, b_b = _bridge_gate(root, rows[-1]['sha'] if rows else None, cur_dsp if rel_gate and not dsp_errs else None, text) if rel_gate else (0, [])
     if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(b_b)[:900], not b_b)
+    for v_, ok_ in (wrapper_lines(root, cur_dsp if not dsp_errs else None) if rel_gate else []): line('wrapper', v_, ok_)      # C2: the plugin itself, not only Engine
     lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
     n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
     if rel_gate or (n_ and os.path.isfile(lp)):
