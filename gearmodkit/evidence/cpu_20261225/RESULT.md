@@ -14,6 +14,8 @@ Luật giữ: nhẹ hơn ≥ 5 % ở CẢ hai mạch, không nặng hơn khi qu�
 | `avx` | -0,9 / +4,8 / -1,0 / +6,3 % | +26,2 / -1,6 / -1,5 / -7,8 % | NOT RUN | loại |
 | `HWY_RESTRICT` (`dropped_restrict.patch`) | chưa có số thời gian ở hai mạch này | | | loại, xem patch |
 
+Số lệnh máy của `mask` so với base (callgrind, không lệ thuộc máy bận, `callgrind_instructions.txt`): rt -3,9 / -4,5 / -4,3 / -4,1 %, mp -3,6 / -3,6 / -3,1 / -2,9 %. Tức là lợi thật khoảng 3 tới 4,5 %, dưới ngưỡng 5 %.
+
 NOT RUN: minimax Exp/Tanh/Log với `llvm-mca`; nạp căn lề ở nhân ma trận; bản gộp `mask` + `g` (đã dựng, chưa đo); test của kit trên bản `g`, trừ test mới `test_dk_block_jac`: đỏ có log, xanh không có log.
-Việc kế: đo lại `mask` trên máy rảnh, kiểm null, và nếu đạt thì cho `gmk dk` tự ghi cờ này vào header sinh ra.
+Việc kế: `mask` riêng thì chưa đủ 5 %; đo gộp `mask` + `g` trên máy rảnh và kiểm null. Đạt thì cho `gmk dk` tự ghi cờ vào header sinh ra.
 Script chạy trên `/tmp/n8`, cần header của rude_tube và MP573 (repo gears, không chép vào đây vì repo này công khai).
