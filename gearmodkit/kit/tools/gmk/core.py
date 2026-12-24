@@ -1,5 +1,5 @@
 """gmk.core — hằng số, sha, ledger helper dùng chung. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import fnmatch, glob, math, os, re, shutil, subprocess, sys
+import fnmatch, glob, math, os, re, shlex, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # kit/tools
 sys.path.insert(0, HERE)
 GMK = os.path.join(HERE, 'gmk.py')   # dispatcher; subprocess gọi lại gmk.py
@@ -217,6 +217,42 @@ def xfmr_params(ref, val, fx, notes):
 REG_VREF = 1.25                                          # LM317/LM1086 reference between OUT and ADJ (datasheet nominal)
 
 # ---------------------------------------------------------------- check (done gate)
+_MD_FENCE = re.compile(r'([ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*)(`{3,}(?=[^`]*$)|~{3,})')
+_MD_SPAN = re.compile(r'(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--')      # leftmost of: inline code (a `<!--` in it is text), start of a comment
+_MD_BREAK = re.compile(r' {0,3}(?:#{1,6}(?:\s|$)|([-*_])(?:\s*\1){2,}\s*$)')
+def _indent(l): return len(re.match(r'[ \t]*', l).group().expandtabs(4))
+
+def md_visible(text, code=False, mark=''):
+    """The ledger as its reader sees it: HTML comments, ``` and ~~~ fences and 4-space code blocks (after a blank line, heading or hidden line) become empty lines. A comment or fence that is never closed hides
+    the rest of the file (fail closed). A line that begins inside a comment is hidden whole. code=True keeps the 4-space blocks; mark = text left in place of a comment (then such a line is kept)."""
+    out, fence, com, blank = [], None, False, True
+    for l in (text or '').split('\n'):
+        if fence:
+            m = re.fullmatch(r'([ \t]*)(`{3,}|~{3,})[ \t]*', l)
+            if m and m[2][0] == fence[0] and len(m[2]) >= fence[1] and _indent(l) <= fence[2] + 3: fence = None
+            out.append(''); blank = True; continue
+        m = None if com else _MD_FENCE.match(l)
+        if m: fence = (m[2][0], len(m[2]), len(m[1].expandtabs(4))); out.append(''); blank = True; continue
+        lead, buf = com or l.lstrip().startswith('<!--'), mark if com else ''
+        while True:
+            if com:
+                i = l.find('-->')
+                if i < 0: break
+                l = l[i + 3:]; com = False
+            m = next((x for x in _MD_SPAN.finditer(l) if x.group() == '<!--'), None)
+            if not m: buf += l; break
+            buf += l[:m.start()] + mark; l = l[m.end():]; com = True
+        if lead and not mark or not buf.strip() or not code and blank and _indent(buf) >= 4: out.append(''); blank = True; continue
+        out.append(buf); blank = bool(_MD_BREAK.match(buf))
+    return '\n'.join(out)
+
+_NO_PAGE = set('p pp pg page pages trang tr sheet none null nil na nan no not unknown unk known sure see todo tbd tba tbc fixme x xx xxx n không có chưa rõ biết thiếu'.split())
+def page_ok(page):
+    """A page/coordinate somebody can open. `?`, `-`, none, unknown, N/A, TODO, `<p>`, 0, `p.?` ... are placeholders. One rule for the schematic, VERIFIED models and `sources add --drawing`."""
+    s = (page or '').strip().lower()
+    if '?' in s or re.search(r'<[^>]*>', s) or re.fullmatch(r'n\W?a\W?', s): return False
+    return any(t not in _NO_PAGE and t.strip('0') for t in re.findall(r'[^\W_]+', s))
+
 def section(text, title):
     m = re.search(rf'^## {re.escape(title)}\s*$(.*?)(?=^## |\Z)', text, flags=re.M | re.S)
     return m.group(1) if m else None
@@ -252,8 +288,8 @@ def last_block(text):
     return b[i:] if i >= 0 else ''
 
 def load_manifest(path, root):
-    """Parse sources/manifest.tsv -> (entries_dict, errors_list)."""
-    entries, errs = {}, []
+    """Parse sources/manifest.tsv -> (entries_dict, errors_list). entry['err'] = what is wrong with that row, else None."""
+    entries, errs, shas = {}, [], []
     if not os.path.exists(path):
         return entries, [f'manifest {os.path.relpath(path, root)} missing']
     try:
@@ -267,44 +303,105 @@ def load_manifest(path, root):
         if len(c) < 7:
             errs.append(f'line {ln}: expected 7 tab-separated columns (id, kind, target, date, sha256, page, note)'); continue
         sid, kind, target, dt, h, page, note = [x.strip() for x in c[:7]]
-        if kind not in ('file', 'url', 'excerpt'):   # excerpt = search-engine excerpt / retelling (`sources add --excerpt`): a file on disk, but not an opened document
-            errs.append(f'{sid}: kind "{kind}" must be file, url or excerpt'); continue
+        if kind not in ('file', 'drawing', 'url', 'excerpt'):   # excerpt = search-engine excerpt / retelling (`sources add --excerpt`): a file on disk, but not an opened document; drawing = an opened file that shows the wiring (`--drawing`)
+            errs.append(f'{sid}: kind "{kind}" must be file, drawing, url or excerpt'); continue
+        err = f'{sid}: two rows with this id in the manifest, keep one' if sid in entries else None
         if kind != 'url':
             fp = os.path.join(root, target.replace('\\', '/'))
-            if not os.path.isfile(fp):
-                errs.append(f'{sid}: file {target} missing')
-            elif h == '-' or len(h) < 8 or sha(fp)[:len(h)] != h.lower():
-                errs.append(f'{sid}: sha256 mismatch on {target}')
-        entries[sid] = dict(kind=kind, target=target, date=dt, sha=h, page=page, note=note)
+            real = sha(fp) if os.path.isfile(fp) else None
+            if not real: err = f'{sid}: file {target} missing'
+            elif h == '-' or len(h) < 8 or real[:len(h)] != h.lower(): err = err or f'{sid}: sha256 mismatch on {target}'
+            if real: shas.append((real, kind, sid))
+        if err: errs.append(err)
+        entries[sid] = dict(kind=kind, target=target, date=dt, sha=h, page=page, note=note, err=err)
+    exc = {r: i for r, k, i in shas if k == 'excerpt'}
+    for r, k, i in shas:
+        if k != 'excerpt' and r in exc and exc[r] != i:
+            entries[i]['err'] = f'{i}: kind={k}, but {exc[r]} records the same file as an excerpt'; errs.append(entries[i]['err'])
     return entries, errs
 
 # ---------------------------------------------------------------- Gate config + DSP stamp (0.14.1 / việc 1)
+OPENED = ('file', 'drawing')     # manifest kinds that are a document somebody opened
+
 def gate_cfg(text):
-    """`## Gate` bullets `- key: v1 v2 ...` -> {key: [v1, v2, ...]} (backticks, <placeholders> and ` (comment)` stripped)."""
+    """`## Gate` bullets `- key: v1 v2 ...` -> {key: [v1, v2, ...]} (backticks, <placeholders> and ` (comment)` stripped). Text the reader does not see (md_visible) is no Gate line. `schematic:` = schematic_gate."""
     cfg = {}
-    for l in (section(text, 'Gate') or '').splitlines():
+    for l in (section(md_visible(text), 'Gate') or '').splitlines():
         m = re.match(r'\s*[-*]?\s*(\w+):\s*(.*)', l)
         # 0.15.2: a repeated key (two `- targets:` lines) extends the list; it used to silently drop all but the last line
         if m: cfg.setdefault(m.group(1), []).extend(p.strip('`') for p in re.sub(r'\s\(.*$', '', re.sub(r'<[^>]*>', '', m.group(2))).split())
     return cfg
 
-def schematic_gate(cfg, manifest):
-    """Gate `- schematic: <id>[, <id> ...]` = the drawing(s) the wiring was read from, or `NONE <reason>` = wiring GUESSED.
-    -> ('ok', what was read) | ('guessed', reason) | ('bad', what to fix)."""
-    raw = ' '.join(cfg.get('schematic') or []).replace(',', ', ').split(); toks = [t.strip(',') for t in raw]
-    i = next((k for k, t in enumerate(toks) if t.upper() == 'NONE'), None)
-    if i is not None: return ('guessed', ' '.join(raw[i + 1:])) if raw[i + 1:] else ('bad', 'schematic NONE needs a reason after it, not in parentheses: `- schematic: NONE <reason>`')
-    toks = [t for t in toks if t]
-    if not toks: return 'bad', ('no drawing named in Gate: add the line `- schematic: <id>[, <id> ...]` under `## Gate`, <id> = the drawing(s) the wiring was read from in sources/manifest.tsv '
-                                '(`gmk.py sources add <id> <file> --page <N>`); no drawing could be opened: `- schematic: NONE <reason>` (work goes on, --release refuses)')
-    bad, ok = [], []
-    for t in toks:
+_BULLET = r'(?:[-*+]|\d{1,9}[.)])[ \t]+'
+_SCH_LINE = re.compile(rf'[ \t]*(?:{_BULLET}|[-*])?[*_`~]*schematics?(?![A-Za-z0-9]|_[A-Za-z0-9])[\s*_`~]*:?[\s*_`~]*(.*)', re.I)
+_NEW_LINE = re.compile(rf'[ \t]*(?:{_BULLET}|#|\||>|(?!NONE\b)\w+[ \t]*:)', re.I)
+_COMMENT = ' <!-- --> '
+
+def schematic_values(text):
+    """The whole text of every `schematic:` line of the Gate, with the lines that belong to it (wrapped, indented under it). Nothing is dropped: brackets and comments stay, so a guess written there is seen."""
+    vals = []
+    for sec in re.findall(r'^## Gate\s*$(.*?)(?=^## |\Z)', md_visible(text, code=True, mark=_COMMENT), re.M | re.S):
+        base, gap = None, True
+        for l in sec.split('\n'):
+            if not l.replace(_COMMENT.strip(), '').strip(): gap = gap or not l.strip(); continue
+            ind = _indent(l); m = _SCH_LINE.match(l)
+            if base is not None and (ind > base or not gap and not m and not _NEW_LINE.match(l)): vals[-1] += ' ' + l.strip()
+            elif m and ind < 4: vals.append(m.group(1).strip()); base = ind
+            elif m and not gap: vals.append('(line indented 4 spaces or more) ' + m.group(1).strip()); base = ind
+            else: base = None
+            gap = False
+    return vals
+
+def drawing_err(root, target, text=''):
+    """Why this file cannot be the drawing the wiring was read from, else None: it is empty, not under sources/, or a file the project or the kit wrote itself (netlist, ledger, model library ...). text = DECISIONS.md."""
+    fp = os.path.join(root, target.replace('\\', '/')); src = os.path.realpath(os.path.join(root, 'sources')); real = os.path.realpath(fp)
+    if not real.startswith(src + os.sep): return f'{target} is outside sources/: copy the drawing you opened into sources/'
+    if os.path.dirname(real) == src and os.path.basename(real).lower() in ('manifest.tsv', 'search_log.tsv', 'search_plan.tsv', 'fetch_ledger.tsv'): return f'{target} is a ledger of the kit, not a drawing'
+    with open(fp, 'rb') as fh: raw = fh.read()
+    if not raw.strip(b'\0\xef\xbb\xbf\xff\xfe \t\r\n'): return f'{target} is empty'
+    h = sha(fp); rows = net_rows(text)
+    if any(h.startswith(r['sha']) for r in rows): return f'{target} is a netlist of this project, not the drawing it was read from'
+    own = [f for pat in ('*.md', '*.tsv', '*.net', '*.cir', '*.lib', 'docs/*.md', 'netlist/*', 'spice/*') for f in glob.glob(os.path.join(glob.escape(root), pat))]
+    own += [os.path.join(root, f) for f in [r['file'] for r in rows] + [v for k in ('netlist', 'map', 'lib', 'targets') for v in gate_cfg(text).get(k) or []] if f]
+    parts = lambda f: {' '.join(l.split()) for l in read_text(f).splitlines() if l.strip() and l.lstrip()[0] not in '#*;'}
+    mine = parts(fp) if len(raw) < 2_000_000 else set()
+    for f in sorted({os.path.realpath(f) for f in own if os.path.isfile(f)}):
+        if sha(f) == h or f.endswith('.net') and mine and parts(f) and parts(f) <= mine: return f'{target} holds {os.path.relpath(f, os.path.realpath(root)).replace(os.sep, "/")}, which the project wrote itself: not the drawing the netlist was read from'
+    man = os.path.join(KIT, 'MANIFEST')
+    if os.path.isfile(man) and h in open(man, encoding='utf8').read(): return f'{target} is a file of the kit, not a drawing'
+    return None
+
+def schematic_gate(text, manifest, root):
+    """Gate `- schematic: <id>[, <id> ...]` = the drawing(s) the wiring was read from (manifest kind=drawing, `sources add --drawing`), or `NONE <reason>` = wiring GUESSED. text = DECISIONS.md.
+    Only ids may stand on the line; NONE anywhere on it, brackets included, = guessed. -> ('ok', what was read) | ('guessed', reason) | ('bad', what to fix)."""
+    vals = [v for v in schematic_values(text) if v]; filled = [v for v in vals if not re.fullmatch(r'<[^<>]*>', v)]
+    for v in filled:
+        m = re.search(r'(?<![\w.-])NONE(?![\w-])', v, re.I)
+        if not m: continue
+        why = re.sub(r'^[\W_]+', '', re.sub(r'<[^<>]*>', '', v[m.end():])).rstrip()
+        if not re.search(r'[(\[<]', why): why = why.rstrip(')]>* ')
+        return ('guessed', why) if why else ('bad', 'schematic NONE needs a reason after it: `- schematic: NONE <reason>`')
+    if not filled:
+        return 'bad', ('no drawing named in Gate: add the line `- schematic: <id>[, <id> ...]` under `## Gate`, <id> = the drawing(s) the wiring was read from in sources/manifest.tsv '
+                       '(`gmk.py sources add <id> <file> --page <N> --drawing`); no drawing could be opened: `- schematic: NONE <reason>` (work goes on, --release refuses)')
+    bad, ok, junk = [], [], []; at = '' if root in ('.', '') else ' --root ' + shlex.quote(root)
+    if len(filled) < len(vals): bad.append('a second `schematic:` line is still an unfilled `<...>`: fill it or delete it')
+    for t in dict.fromkeys(x.strip('`') for v in filled for x in re.split(r'[,;\s]+', v)):
         e = manifest.get(t)
-        if not e: bad.append(f'{t}: not in sources/manifest.tsv')
-        elif e['kind'] != 'file': bad.append(f'{t}: kind={e["kind"]} is not an opened drawing')
-        elif not e['page'] or e['page'] == '-': bad.append(f'{t}: no page in the manifest')
-        else: ok.append(f'{t} {e["target"]} {e["page"]}')
-    return ('bad', '; '.join(bad) + ' (`- schematic:` needs an opened file: `gmk.py sources add <id> <file> --page <N>`)') if bad else ('ok', ' | '.join(ok))
+        if not t: continue
+        if not e and not re.fullmatch(r'[\w.-]+', t): junk.append(t)
+        elif not e: bad.append(f'{t}: not in sources/manifest.tsv')
+        elif e['kind'] not in OPENED: bad.append(f'{t}: kind={e["kind"]} is not an opened drawing: open it, then `gmk.py sources add {shlex.quote(t)} <file> --page <N> --drawing{at}`')
+        elif e['err']: bad.append(e['err'])
+        elif e['kind'] == 'file':
+            pg = shlex.quote(e['page']) if page_ok(e['page']) else '<N>'
+            bad.append(f'{t}: kind=file, nobody said that it shows the wiring. If it does: `gmk.py sources add {shlex.quote(t)} {shlex.quote(e["target"])} --page {pg} --drawing{at}`')
+        elif not page_ok(e['page']): bad.append(f'{t}: no page in the manifest (page {e["page"]!r})')
+        else:
+            de = drawing_err(root, e['target'], text)
+            bad.append(f'{t}: {de}') if de else ok.append(f'{t} {e["target"]} {e["page"]}')
+    if junk: bad.append(f'text that is no id: {" ".join(junk)} (only ids stand on this line; part of the wiring guessed: `- schematic: NONE <reason>`)')
+    return ('bad', '; '.join(bad)) if bad else ('ok', ' | '.join(ok))
 
 def dsp_stamp(root, cfg):
     """sha256 (8) of every file the shipped DSP is built from: Gate `dsp_src:` (globs ok) + `lib:` (models.lib).

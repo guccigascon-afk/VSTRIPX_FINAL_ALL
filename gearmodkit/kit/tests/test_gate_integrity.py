@@ -59,9 +59,9 @@ try:
     wr("spice/models.lib", "* gmk: UNVERIFIED src=s_unv\n.MODEL D_TEST D (IS=1e-14 N=1.0 RS=1.0)\n")
     wr("sync_map.tsv", "R1\t-\tsource\tschematic\t10k\n")
     wr("source/ModelData.h", "constexpr double R1 = 10000.0;\n")
-    wr("sources/sch.txt", "test drawing the netlist was read from\n" + rd("netlist/T.net"))      # Gate `schematic:` (required by --release)
+    wr("sources/sch.txt", "test drawing, sheet 1: the circuit of this test, drawn by hand\n")      # Gate `schematic:` (required by --release)
     wr("sources/manifest.tsv", "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
-       f"sch\tfile\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n")
+       f"sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n")
     rows = []
     for c_ in ("repo", "project", "designer-forum", "build-thread", "bench", "patent", "datasheet", "web"):
         if c_ in ("repo", "project"):

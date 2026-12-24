@@ -982,8 +982,8 @@ def selftest_v135():
         open(os.path.join(P, 'sync_map.tsv'), 'a', encoding='utf-8').write('VCC\t-\trail\tselftest\t15\n')
         dec = os.path.join(P, 'DECISIONS.md'); t = open(dec, encoding='utf8').read()
         open(dec, 'w', encoding='utf8').write(t.replace('- dsp: <dsp/source/net_consts.h> <dsp/source/gear_dk.h>\n- dsp_src: <dsp/source/*>', '- dsp: dsp/source/ce_dk.h@MAIN\n- dsp_src: dsp/source/*.h'))
-        shutil.copy2(os.path.join(P, 'netlist', 'CE_R1.net'), os.path.join(P, 'sources', 'ce_sch.txt'))       # Gate `schematic:` (required by --release): the drawing this synthetic netlist stands for
-        run(me, 'sources', 'add', 'ce_sch', 'sources/ce_sch.txt', '--page', 'p.1', '--root', P, cwd=P); t = open(dec, encoding='utf8').read()
+        open(os.path.join(P, 'sources', 'ce_sch.txt'), 'w', encoding='utf8').write('sheet 1: IN (RIN to 0V) - C1 - base of Q1, R1 to VCC, R2 to 0V; collector RC to VCC - C2 - OUT, RL to 0V; emitter RE to 0V\n')   # Gate `schematic:` (required by --release): the drawing this synthetic netlist stands for
+        run(me, 'sources', 'add', 'ce_sch', 'sources/ce_sch.txt', '--page', 'p.1', '--drawing', '--root', P, cwd=P); t = open(dec, encoding='utf8').read()
         open(dec, 'w', encoding='utf8').write(re.sub(r'^- schematic: <.*>$', '- schematic: ce_sch', t, flags=re.M))
         lp_ce = os.path.join(P, 'spice', 'models.lib')            # 0.14.1: a VERIFIED BJT on the board needs curve-check evidence; this test is about the bridge, not provenance
         lt_ce = open(lp_ce, encoding='utf8').read()

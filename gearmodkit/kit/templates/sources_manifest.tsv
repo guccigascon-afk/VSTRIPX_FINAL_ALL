@@ -1,2 +1,3 @@
 # sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
 # id	kind	target	date	sha256	page	note
+# kind: file | drawing (shows the wiring, `sources add --drawing`; Gate `schematic:`) | url | excerpt

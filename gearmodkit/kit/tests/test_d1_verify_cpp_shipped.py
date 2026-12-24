@@ -92,9 +92,9 @@ def make_project(p_dir, tgmk, name='dut'):
         '# name\texpr\tsource\tstatus\tvalue\n'
     )
 
-    open(os.path.join(p_dir, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing the netlist was read from\n' + NET)   # Gate `schematic:` (required by --release)
+    open(os.path.join(p_dir, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')   # Gate `schematic:` (required by --release)
     open(os.path.join(p_dir, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
-        f'sch\tfile\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(p_dir, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
+        f'sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(p_dir, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
         's_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n'
     )
     srows = []
