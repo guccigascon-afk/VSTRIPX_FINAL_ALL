@@ -131,7 +131,9 @@ try:
                       ('fence opened in a bullet', f'- ```\n  {L}  ```\n'), ('4-space block', f'\n    {L}\n'), ('tab block', f'\n\t{L}\n'), ('4 spaces under a bullet', f'    {L}'), ('comment', f'<!-- example:\n{L}-->\n'),
                       ('comment on one line', '<!-- - schematic: ref_sch -->\n'), ('text after a comment block', '<!-- old\n--> - schematic: ref_sch\n')):
         rel(f'C1 line in a {name}', gate(proj(), new), r'- schematic: <id>|no id')
-    for name, new in (('unclosed comment', f'<!-- example:\n{L}'), ('unclosed ~~~ fence', f'~~~\n{L}')): rel(f'C1 line in an {name} (hides the rest: fail closed)', gate(proj(), new), '- schematic: <id>', only=False)
+    n0 = rd(proj(), 'DECISIONS.md').split('\n').index(L.strip()) + 1
+    for name, new, at in (('unclosed comment', f'<!-- example:\n{L}', 0), ('unclosed ~~~ fence', f'~~~\n{L}', 0), ('unclosed fence after it', f'{L}```\n', 1), ('`<!-->`, a whole comment for some readers only', f'<!-->\n{L}', 0), ('unclosed comment inside a line, then a fence', f'text <!-- b\n~~~\n~~~\n~~~ x\n-->\n{L}', 0),
+                          ('indented fence that the next line may end', f'- x\n  ```\n  a\n```\n{L}', 1)): rel(f'C1 {name}: fail closed, names the line', gate(proj(), new), f'DECISIONS line {n0 + at}: ', only=False)
     p = gate(proj(), f'~~~\n- board: X\n- lib: nope.lib\n~~~\n<!-- - targets: nope.tsv -->\n\n    - map: nope.tsv\n\n{L}'); rel('C1 control: a real line next to hidden ones; other hidden keys are ignored too', p, '', ok=True)
     p = gate(proj(), f'{L}- netlist: netlist/REF.net <!-- the only one -->\n'); rel('C1 control: a comment after a value', p, '', ok=True)
     sys.path.insert(0, os.path.dirname(GMK)); from gmk.gate.approvals import accept_lines, accept_scope
@@ -145,7 +147,7 @@ try:
     for name, new in (('word in brackets', 'ref_sch (guessed)'), ('word in <>', 'ref_sch <output stage guessed>'), ('comment', 'ref_sch <!-- output stage guessed -->'), ('plain words', 'ref_sch output stage guessed')):
         rel(f'C2 leftover text, {name}', proj(new), r'no id|not in sources/manifest')
     for l2 in ('- Schematic: NONE output stage guessed', '- schematic : NONE output stage guessed', '- **schematic**: NONE output stage guessed', '- **Schematic:** NONE output stage guessed', '* SCHEMATIC: NONE output stage guessed',
-               '1. schematic: NONE output stage guessed', '  NONE output stage guessed', 'NONE: output stage guessed', '    NONE: output stage guessed', '\n    NONE: output stage guessed', '  - NONE: output stage guessed', '- map: sync_map.tsv\n    - schematic: NONE output stage guessed'):
+               '1. schematic: NONE output stage guessed', '  NONE output stage guessed', 'NONE: output stage guessed', '    NONE: output stage guessed', '\n    NONE: output stage guessed', '  - NONE: output stage guessed', '- map: sync_map.tsv\n    - schematic: NONE output stage guessed', '- map: sync_map.tsv\n\n    - schematic: NONE output stage guessed'):
         rel(f'C2 second line {l2!r}', gate(proj(), f'{L}{l2}\n'), 'wiring GUESSED: output stage guessed')
     p = gate(proj(), L + '- schematic: <id>\n'); rel('C2 an unfilled hole beside a filled line', p, 'unfilled')
     p = proj('NONE: maker refuses, BOM only'); rc, st, o = s1_issues(p); chk('C2 `NONE: <reason>` is a guess with a reason', rc == 0 and 'wiring GUESSED: maker refuses, BOM only' in o, o)

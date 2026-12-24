@@ -222,17 +222,22 @@ _MD_SPAN = re.compile(r'(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--')      # leftmost o
 _MD_BREAK = re.compile(r' {0,3}(?:#{1,6}(?:\s|$)|([-*_])(?:\s*\1){2,}\s*$)')
 def _indent(l): return len(re.match(r'[ \t]*', l).group().expandtabs(4))
 
-def md_visible(text, code=False, mark=''):
-    """The ledger as its reader sees it: HTML comments, ``` and ~~~ fences and 4-space code blocks (after a blank line, heading or hidden line) become empty lines. A comment or fence that is never closed hides
-    the rest of the file (fail closed). A line that begins inside a comment is hidden whole. code=True keeps the 4-space blocks; mark = text left in place of a comment (then such a line is kept)."""
-    out, fence, com, blank = [], None, False, True
-    for l in (text or '').split('\n'):
+def md_visible(text, code=False, mark=''): return _md_scan(text, code, mark)[0]
+def md_open(text): return _md_scan(text)[1]         # line where a fence or comment starts that hides the rest of the file, else None
+
+def _md_scan(text, code=False, mark=''):
+    """-> (visible text, line number or None). The ledger as its reader sees it: HTML comments, ``` and ~~~ fences and 4-space code blocks (after a blank line, heading or hidden line) become empty lines. A comment or fence that is never closed, or whose end
+    Markdown readers do not agree on, hides the rest of the file (fail closed). A line that begins inside a comment is hidden whole. code=True keeps the 4-space blocks; mark = text left in place of a comment (then such a line is kept)."""
+    out, fence, com, blank, at = [], None, False, True, 0       # fence = (char, length, indent of its text); '' as char: never closes
+    for n, l in enumerate((text or '').split('\n'), 1):
+        ind = _indent(l)
         if fence:
-            m = re.fullmatch(r'([ \t]*)(`{3,}|~{3,})[ \t]*', l)
-            if m and m[2][0] == fence[0] and len(m[2]) >= fence[1] and _indent(l) <= fence[2] + 3: fence = None
+            m = re.fullmatch(r'[ \t]*(`{3,}|~{3,})[ \t]*', l)
+            if l.strip() and ind < fence[2]: fence = ('', 0, 0)    # text left of an indented fence: whether that ended it depends on the list around it, so the rest stays hidden
+            elif m and m[1][0] == fence[0] and len(m[1]) >= fence[1] and ind <= fence[2] + 3: fence = None if ind < 4 or fence[2] >= 4 else ('', 0, 0)
             out.append(''); blank = True; continue
-        m = None if com else _MD_FENCE.match(l)
-        if m: fence = (m[2][0], len(m[2]), len(m[1].expandtabs(4))); out.append(''); blank = True; continue
+        m = _MD_FENCE.match(l)
+        if m and not com: at = n; fence = (m[2][0], len(m[2]), len(m[1].expandtabs(4))); out.append(''); blank = True; continue
         lead, buf = com or l.lstrip().startswith('<!--'), mark if com else ''
         while True:
             if com:
@@ -241,10 +246,11 @@ def md_visible(text, code=False, mark=''):
                 l = l[i + 3:]; com = False
             m = next((x for x in _MD_SPAN.finditer(l) if x.group() == '<!--'), None)
             if not m: buf += l; break
-            buf += l[:m.start()] + mark; l = l[m.end():]; com = True
+            whole = ind < 4 and not (buf + l[:m.start()]).strip(); buf += l[:m.start()] + mark; l = l[m.end():]; at = n; com = True
+            if re.match('-?>', l) or not whole and '-->' not in l: fence = ('', 0, 0); com = False; break      # `<!-->`, or opened inside a line and not closed on it: a comment for some readers, plain text for others
         if lead and not mark or not buf.strip() or not code and blank and _indent(buf) >= 4: out.append(''); blank = True; continue
         out.append(buf); blank = bool(_MD_BREAK.match(buf))
-    return '\n'.join(out)
+    return '\n'.join(out), at if fence or com else None
 
 _NO_PAGE = set('p pp pg page pages trang tr sheet none null nil na nan no not unknown unk known sure see todo tbd tba tbc fixme x xx xxx n không có chưa rõ biết thiếu'.split())
 def page_ok(page):
@@ -347,7 +353,7 @@ def schematic_values(text):
             ind = _indent(l); m = _SCH_LINE.match(l)
             if base is not None and (ind > base or not gap and not m and not _NEW_LINE.match(l)): vals[-1] += ' ' + l.strip()
             elif m and ind < 4: vals.append(m.group(1).strip()); base = ind
-            elif m and not gap: vals.append('(line indented 4 spaces or more) ' + m.group(1).strip()); base = ind
+            elif m and (not gap or re.search(r'\bNONE\b', l, re.I)): vals.append('(line indented 4 spaces or more) ' + m.group(1).strip()); base = ind
             else: base = None
             gap = False
     return vals
@@ -374,6 +380,8 @@ def drawing_err(root, target, text=''):
 def schematic_gate(text, manifest, root):
     """Gate `- schematic: <id>[, <id> ...]` = the drawing(s) the wiring was read from (manifest kind=drawing, `sources add --drawing`), or `NONE <reason>` = wiring GUESSED. text = DECISIONS.md.
     Only ids may stand on the line; NONE anywhere on it, brackets included, = guessed. -> ('ok', what was read) | ('guessed', reason) | ('bad', what to fix)."""
+    hid = md_open(text)
+    if hid: return 'bad', f'DECISIONS line {hid}: a code fence or `<!--` comment starts here and does not clearly end, so everything after it is ignored: close it at the same indent, or delete it'
     vals = [v for v in schematic_values(text) if v]; filled = [v for v in vals if not re.fullmatch(r'<[^<>]*>', v)]
     for v in filled:
         m = re.search(r'(?<![\w.-])NONE(?![\w-])', v, re.I)
