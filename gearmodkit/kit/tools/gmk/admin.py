@@ -139,10 +139,15 @@ def cmd_version(_):
     print(f'Gear Mod Kit {VERSION}' + (' | MANIFEST written' if '--write' in _ else ''))
 
 def cmd_dsp_stamp(a):
-    """gmk.py dsp-stamp [--root DIR]   print the `# dsp sha256 <file>=<8hex> ...` line for the Gate `dsp_src:` + `lib:` files.
-    audit-4b and dk verify-cpp write it themselves; use this for hand-run evidence (cpu*.txt): run the benchmark, then put this line on top."""
-    root = a[a.index('--root') + 1] if '--root' in a else '.'
+    """gmk.py dsp-stamp [--root DIR] [--vst3 P.vst3]   print the `# dsp sha256 <file>=<8hex> ...` line for the Gate `dsp_src:` + `lib:` files.
+    audit-4b and dk verify-cpp write it themselves; use this for hand-run evidence (cpu*.txt): run the benchmark, then put this line on top.
+    --vst3: a second line, `# vst3 <name> sha256 <16 hex>`: which plugin the pluginval log below it is about (the gate compares it with the .vst3 on disk)."""
+    from gmk.gate.validators import vst3_binary, vst3_sha
+    from gmk.inputs import fail, take_opts
+    a = list(a); o = {'--root': '.', '--vst3': None}; take_opts(a, o); root, vst3 = o['--root'], o['--vst3']
+    if vst3 and not (os.path.exists(vst3) and vst3_binary(vst3)): fail(f'dsp-stamp: {vst3}: ' + ('no plugin binary inside, build it again' if os.path.exists(vst3) else 'no such plugin'))
     line = dsp_stamp_line(root); print(line)
+    if vst3: print(f'# vst3 {os.path.basename(os.path.abspath(vst3))} sha256 {vst3_sha(vst3)}')
     sys.exit(1 if line.startswith('# dsp stamp: none') else 0)
 
 def cmd_tools(a):

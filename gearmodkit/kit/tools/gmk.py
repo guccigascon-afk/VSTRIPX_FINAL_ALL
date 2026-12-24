@@ -59,7 +59,7 @@
   gmk.py audit-4b <net> ... --dsp dsp [--set S --params JSON | --config "A=SET;B=SET"] --levels d1,d2,d3 [--f 30,1000,5000] [--neg]
                                      product against the full circuit. --config: every switch position x every --f in one evidence file, --params read from
                                      the product. --neg: with a negative control (Output +1 dB must be rejected) in the same file.
-  gmk.py curve-check <lib> ... | doctor | dsp-stamp [--root DIR]
+  gmk.py curve-check <lib> ... | doctor | dsp-stamp [--root DIR] [--vst3 P.vst3]
   gmk.py dk verify-cpp|bridge|gr ... | spice gr ... | sources plan|log|grep|fetch|attach|audit
   gmk.py version | selftest [--fast]
 

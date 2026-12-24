@@ -647,6 +647,21 @@ def _anchor_rank(nets, tpath, opt, json_out, argv_cmd):
     sys.exit(0 if ok else 1)
 
 
+def _cmd_in_root(argv, root):
+    """The command line as it is typed in the Project folder, whatever folder it was called from: `freeze` runs it there. -> 'gmk.py anchor ...' """
+    def rel(p, new=False):
+        if not (new or os.path.exists(p)): return p               # read in the Project already, or not there
+        try: return os.path.relpath(p, root).replace('\\', '/')
+        except ValueError: return os.path.abspath(p)              # another Windows drive
+    out, prev = [], ''
+    for x in argv:
+        if prev == '--root': y = '.'
+        elif prev in ('--targets', '--models', '--map', '--save') or (not prev and not x.startswith('--')): y = ','.join(rel(p, prev == '--save') for p in x.split(','))
+        else: y = x
+        out.append(y); prev = x if x.startswith('--') and x != '--json' and not prev else ''
+    return 'gmk.py anchor ' + ' '.join(shlex.quote(x) for x in out)
+
+
 def cmd_anchor(a):
     """gmk.py anchor <net> [<net2> ...] --targets targets.tsv [--root DIR] [--board B] [--models L] [--map M]
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
@@ -662,8 +677,7 @@ def cmd_anchor(a):
     if a and a[0] == 'fit-physical':
         return _cmd_anchor_fit_physical(a[1:])
     a = list(a)
-    argv_cmd = 'gmk.py anchor ' + ' '.join(shlex.quote(x) for x in a)   # 0.15.2: evidence records how to re-run it
-    json_out = '--json' in a
+    argv, json_out = a, '--json' in a
     a = [x for x in a if x != '--json']
     opt = {
         '--targets': None, '--root': '.', '--board': None, '--models': None, '--map': '',
@@ -679,6 +693,7 @@ def cmd_anchor(a):
             del a[i:i + 2]
     if not a or not opt['--targets'] or any(x.startswith('--') for x in a):
         usage_exit(cmd_anchor.__doc__)
+    argv_cmd = _cmd_in_root(argv, opt['--root'])          # evidence records how to re-run it
     if len(a) > 1:
         tpath = opt['--targets'] if os.path.isfile(opt['--targets']) else os.path.join(opt['--root'], opt['--targets'])
         _anchor_rank(a, tpath, opt, json_out, argv_cmd)

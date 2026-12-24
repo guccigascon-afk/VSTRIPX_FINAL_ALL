@@ -2,18 +2,21 @@
 `check --release` reads TEXT that an agent can write or re-stamp. `freeze` re-runs the evidence itself and judges the FRESH output:
   1. `check --release` must PASS (rc 0). If it does not, freeze prints its failing lines and stops there: the re-runs take minutes to an hour and could not change the answer. `--all` re-runs them anyway.
      Then it lists the files it re-runs and the seconds each took last time (the `# took` line that audit-4b, dk verify-cpp and os-pick write).
-  2. every cited verify_cpp*/audit4b*/cpu* evidence file must carry a `# cmd` line (no `# cmd` = cannot be re-run = FAIL).
+  2. every cited verify_cpp*/audit4b*/cpu*/anchor*/curve_* evidence file, and the curve file of every VERIFIED card in use, must carry a `# cmd` line (no `# cmd` = cannot be re-run = FAIL).
   3. verify_cpp / audit4b: the `# cmd` is re-run in the Project root (only gmk.py audit-4b | dk verify-cpp; anything else is refused, never run);
      the FRESH output must pass the same release validators, carry the same netlist + dsp stamp, and its null/gain/harmonic rows must
      match the stored ones (tol 0.5 dB; CPU/Newton timing lines are not compared).
+     anchor / curve-check: the same with gmk.py anchor | curve-check; the fresh run must pass and its numbers match the stored ones (1 %).
   4. cpu: a `g++ ... <file>.cpp -o <bin> && ./<bin>` command is rebuilt in a temp dir from files INSIDE the Project and re-measured;
      the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
-     those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp (checked by the gate).
-Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = FAIL. One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
+     those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
+Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
 import os, re, shlex, subprocess, sys, tempfile, shutil
-from gmk.core import GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
+from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, find_ledger, read_text
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
+from gmk.spice import lib_tags
+import audit_netlist
 
 TOL = 0.5
 SKIP_LINE = re.compile(r'CPU\s|newton=|ns/spl|ns/stereo|\bs/s\b|alias@|gear_dk\.h:|/tmp/|gmk_vcpp|gmk_4b_', re.I)
@@ -27,8 +30,8 @@ def _skel(l):
     return NUM.sub('#', HEXISH.sub('H', l.strip().replace('GHI (ABX nếu cần', 'GHI (xem os-pick')))     # evidence before 23/12 has the old label of the same verdict
 
 
-def compare(old, new, tol=0.2):
-    """Every non-# line of `old` must have a line in `new` with the same text skeleton (verdict words included) whose numbers differ <= tol.
+def compare(old, new, tol=0.2, rel=0.0):
+    """Every non-# line of `old` must have a line in `new` with the same text skeleton (verdict words included) whose numbers differ <= tol + rel x the stored number.
     Extra lines in `new` (newer tool diagnostics) are fine. Returns (list of drift messages, n_lines_compared)."""
     # the THD summary repeats the H rows above it, which are compared; before 23/12 its text said 'too small' for loud equal harmonics
     old, new = (re.sub(r'^(THD \S+ dBu: )(?:BỎ QUA|PASS) \(.*', r'\1', b, flags=re.M) for b in (old, new))
@@ -41,7 +44,7 @@ def compare(old, new, tol=0.2):
             if j in used or _skel(ln) != so: continue
             no, nn = [float(x) for x in NUM.findall(lo)], [float(x) for x in NUM.findall(ln)]
             if len(no) != len(nn): continue
-            d = max([abs(a - b) for a, b in zip(no, nn)] or [0.0])
+            d = max([abs(a - b) - rel * abs(a) for a, b in zip(no, nn)] or [0.0])
             if best is None or d < best[0]: best = (d, j)
             if d <= tol: hit = j; break
         n += 1
@@ -63,23 +66,61 @@ def _cmd_of(body):
     return m.group(1).strip() if m else None
 
 
-def _run_gmk_cmd(cmdline, root, timeout, accepted=False):
-    """-> (stdout, err). A re-run that returns != 0 is an error; the one exception is an ACCEPTed evidence, whose re-run must end with its failing verdict (rc 1, no crash). Only `python3 -I <kit>/gmk.py {audit-4b|dk verify-cpp}` is executed; the gmk.py path becomes THIS kit's."""
+def _kind(rel, root):
+    """What a cited file is: 'verify_cpp' | 'audit4b' | 'cpu' | 'anchor' | 'curve' by its name, the last two by their first lines as well; None = not re-run."""
+    m = re.match(r'(verify_cpp|audit4b|cpu|anchor)[\w.-]*\.(?:txt|log|csv|json|md)$|(curve)_[\w.-]*\.(?:txt|log|md)$', os.path.basename(rel), re.I)
+    fp = os.path.join(root, rel)
+    if not os.path.isfile(fp): return None
+    if m: return (m.group(1) or m.group(2)).lower()
+    if not rel.lower().endswith(('.txt', '.log', '.md')): return None
+    h = re.search(r'^# (?:gmk \S+ (anchor) \||(curve)-check \S+ card sha256 )', '\n'.join(read_text(fp).splitlines()[:6]), re.M)
+    return (h.group(1) or h.group(2)) if h else None
+
+
+def _verified_curves(root, cfg, ledger):
+    """[evidence/curve_<NAME>.txt] behind the VERIFIED tag of every card that `check` asks one for (used on the Gate board), cited or not"""
+    net = (cfg.get('netlist') or [None])[0] or next((r['file'] for r in reversed(net_rows(ledger))), None)
+    if not net or not os.path.isfile(os.path.join(root, net)): return []
+    board = set(cfg.get('board') or []); used = {v for (b, _), (_t, v, _p) in audit_netlist.read(os.path.join(root, net))[0].items() if not board or b in board}; out = []
+    for lib in (os.path.join(root, l) for l in cfg.get('lib') or []):
+        if not os.path.isfile(lib): continue
+        cards = lib_cards(lib)
+        out += [f'evidence/curve_{n}.txt' for n, t in sorted(lib_tags(lib).items()) if t['status'] == 'VERIFIED' and n in used and cards.get(n, ('',))[0] in CURVE_TYPES]
+    return [f for f in out if os.path.isfile(os.path.join(root, f))]
+
+
+def _how_to_make(kind, rel, body, cfg, ledger):
+    """The command that writes this anchor / curve-check file with its `# cmd` line"""
+    if kind == 'anchor': return f'gmk.py anchor {next((r["file"] for r in reversed(net_rows(ledger))), None) or "<net>"} --targets {(cfg.get("targets") or ["targets.tsv"])[0]} --in <node> --out <node> --save {rel}'
+    m = re.search(r'^# curve-check (\S+) .*? csv (\S+) ', body, re.M); k = re.search(r'^# kind (\w+)', body, re.M)
+    return f'gmk.py curve-check {(cfg.get("lib") or ["<models.lib>"])[0]} {m.group(1) if m else "<MODEL>"} {m.group(2) if m else "<data.csv>"} --kind {k.group(1) if k else "<kind>"} --out {rel}'
+
+
+def _run_gmk_cmd(cmdline, root, timeout, accepted=False, kind=None):
+    """-> (output, err). A re-run that returns != 0 is an error; the one exception is an ACCEPTed evidence, whose re-run must end with its failing verdict (rc 1, no crash). Only `python3 -I <kit>/gmk.py {audit-4b|dk verify-cpp}` is executed; the gmk.py path becomes THIS kit's.
+    kind 'anchor' / 'curve': only `gmk.py anchor` / `gmk.py curve-check`; the output is read, the stored file is never written over."""
     clean = re.sub(r'\s+\(.*\)\s*$', '', cmdline)
     try: argv = shlex.split(clean)
     except ValueError as e: return None, f'unparsable # cmd ({e})'
+    only = {'anchor': 'anchor', 'curve': 'curve-check'}.get(kind)
+    if only and argv[:1] == ['gmk.py']: argv = ['python3', '-I'] + argv
     ok = len(argv) >= 4 and argv[0] == 'python3' and argv[1] == '-I' and os.path.basename(argv[2]) == 'gmk.py' \
-        and (argv[3] == 'audit-4b' or argv[3:5] == ['dk', 'verify-cpp'])
-    if not ok: return None, f'refused to re-run (only gmk.py audit-4b | dk verify-cpp): {cmdline[:110]}'
+        and (argv[3] == only if only else argv[3] == 'audit-4b' or argv[3:5] == ['dk', 'verify-cpp'])
+    if not ok: return None, f'refused to re-run (only gmk.py {only or "audit-4b | dk verify-cpp"}): {cmdline[:110]}'
+    if only and (k := '--save' if kind == 'anchor' else '--out') in argv: i = argv.index(k); del argv[i:i + 2]
     if argv[3] == 'audit-4b':
         perrs = check_audit4b_product_paths(clean, root)
         if perrs: return None, '; '.join(perrs)
     argv[2] = GMK
-    try: r = subprocess.run([sys.executable] + argv[1:], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
-    except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
+    with tempfile.TemporaryDirectory(prefix='gmk_freeze_') as td:
+        out_f = os.path.join(td, 'curve.txt')
+        if kind == 'curve': argv += ['--out', out_f]                 # its numbers go to a file
+        try: r = subprocess.run([sys.executable] + argv[1:], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+        except subprocess.TimeoutExpired: return None, f'timeout {timeout:g}s'
+        if kind == 'curve' and r.returncode == 0: return read_text(out_f), None
     if r.returncode != 0:
         verdict = re.search(r'\b(?:FAIL|SỬA)\b', r.stdout) and 'Traceback (most recent call last)' not in r.stderr
-        if not (accepted and r.returncode == 1 and verdict):
+        if not (accepted and r.returncode == 1 and verdict and kind != 'curve'):
             why = (r.stderr.strip() or r.stdout.strip() or '(no output)').splitlines()[-1]
             return None, f're-run rc {r.returncode}: {why.strip()[-160:]}'
     return r.stdout, None
@@ -220,21 +261,21 @@ def cmd_freeze(a):
     cfg = gate_cfg(ledger) if ledger else {}
     part = _is_partitioned_dsp(root, cfg)
     seen = 0
+    have = {os.path.normpath(c) for c in cited}; cited += [f for f in _verified_curves(root, cfg, ledger) if os.path.normpath(f) not in have]
     extra, op_f = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root)))
-    todo = [rel for rel in cited + extra if re.match(r'(?:verify_cpp|audit4b|cpu)[\w.-]*\.(?:txt|log|csv|json|md)$', os.path.basename(rel), re.I) and os.path.isfile(os.path.join(root, rel))] + ([os.path.relpath(op_f, root)] if op_f else [])
+    kinds = {rel: _kind(rel, root) for rel in cited + extra}
+    todo = [rel for rel in cited + extra if kinds[rel]] + ([os.path.relpath(op_f, root)] if op_f else [])
     if todo:
         secs = [_took(os.path.join(root, rel)) for rel in todo]; n_no = secs.count(None)
         print(f'freeze: re-runs {len(todo)} evidence file(s), {sum(s or 0 for s in secs)} s last time' + (f' + {n_no} with no time in it' if n_no else ''))
         print('\n'.join(f'  {rel:44s} ' + (f'{s} s' if s is not None else '?') for rel, s in zip(todo, secs)), flush=True)
     for rel in cited + extra:
         if rel in extra and bad: continue                    # already NOT FROZEN: do not spend minutes on the rest
-        bn = os.path.basename(rel)
-        m = re.match(r'(verify_cpp|audit4b|cpu)[\w.-]*\.(?:txt|log|csv|json|md)$', bn, re.I)
-        fp = os.path.join(root, rel)
-        if not m or not os.path.isfile(fp): continue
-        stem = m.group(1).lower(); seen += 1
-        old = open(fp, encoding='utf8', errors='replace').read()
-        cmdl = _cmd_of(old)
+        bn = os.path.basename(rel); fp = os.path.join(root, rel); stem = kinds[rel]
+        if not stem: continue
+        old = read_text(fp); cmdl = _cmd_of(old); measured = stem in ('anchor', 'curve'); seen += not measured
+        if measured and not cmdl:
+            bad.append(f'{bn}: no `# cmd` line, so it proves nothing; measure it: {_how_to_make(stem, rel, old, cfg, ledger)}'); lines.append(f'{bn:44s} FAIL no # cmd'); continue
         if not cmdl: bad.append(f'{bn}: no `# cmd` line (cannot be re-run, so it proves nothing)'); lines.append(f'{bn:44s} FAIL no # cmd'); continue
         if stem == 'cpu':
             fresh, err = _rerun_cpu(cmdl, root, limit(fp))
@@ -251,9 +292,10 @@ def cmd_freeze(a):
             lines.append(f'{bn:44s} ' + ('MATCH cpu ' + '/'.join(f'{x:g}%' for x in nv) if not es else 'FAIL ' + es[0][:90]))
             bad += es; continue
         accepted = _has_valid_accept(fp, ledger)
-        fresh, err = _run_gmk_cmd(cmdl, root, limit(fp), accepted)
+        fresh, err = _run_gmk_cmd(cmdl, root, limit(fp), accepted, stem)
+        if err and measured: err += ' (run its `# cmd` in the Project and fix what it says)'
         if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
-        es = (_validate_verify_cpp(fresh, bn, is_partitioned=part, accepted=accepted, shipped_dk_headers=_generated_dk_headers(root, cfg), root=root) if stem == 'verify_cpp'
+        es = [] if measured else (_validate_verify_cpp(fresh, bn, is_partitioned=part, accepted=accepted, shipped_dk_headers=_generated_dk_headers(root, cfg), root=root) if stem == 'verify_cpp'
               else _validate_audit4b(fresh, bn, accepted=accepted, root=root))
         if not accepted:
             tmp = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf8'); tmp.write(fresh); tmp.close()
@@ -264,10 +306,13 @@ def cmd_freeze(a):
             if o_ and n_ and o_.group(1) != n_.group(1): es.append(f'{bn} netlist sha differs from the fresh run ({o_.group(1)} vs {n_.group(1)})')
         so, sn = parse_dsp_stamp(old), parse_dsp_stamp(fresh)
         if so is not None and sn is not None and so != sn: es.append(f'{bn} dsp stamp differs from the fresh run (evidence made on other source)')
-        drift, n = compare(_rows(old), _rows(fresh), TOL)
+        if measured:                                          # exact calculations: 1 %; a curve-check file holds its numbers in `#` lines
+            plain = lambda b: '\n'.join(l.lstrip('# ') for l in b.splitlines() if not l.startswith('# cmd') and (stem == 'curve' or not l.startswith('#')))
+            drift, n = compare(plain(old), plain(fresh), 0.01, 0.01)
+        else: drift, n = compare(_rows(old), _rows(fresh), TOL)
         es += drift[:3]
-        lines.append(f'{bn:44s} ' + (f'MATCH {n} rows (tol {TOL:g})' if not es else 'FAIL ' + es[0][:100]))
-        bad += es
+        lines.append(f'{bn:44s} ' + (f'MATCH {n} rows (tol {"1 %" if measured else f"{TOL:g}"})' if not es else 'FAIL ' + es[0][:100]))
+        bad += [f'{bn}: {e} (run its `# cmd` again, it saves the measured numbers)' if measured else e for e in es]
     if op_f and not bad:
         err = _rerun_ospick(op_f, root, max(3 * to, limit(op_f))); bn = os.path.basename(op_f)
         lines.append(f'{bn:44s} ' + (f'FAIL {err[:100]}' if err else 'MATCH (fresh NMR under the limit at the same OS)'))
@@ -275,5 +320,9 @@ def cmd_freeze(a):
     if seen == 0: bad.append('no verify_cpp / audit4b / cpu evidence cited, nothing to re-run')
     print('\n'.join(lines))
     for b in bad: print('freeze      FAIL ' + b[:240])
-    print('=> FROZEN' if not bad else f'=> NOT FROZEN ({len(bad)})')
-    sys.exit(0 if not bad else 1)
+    wait = re.search(r'^=> PASS KÈM (\d+) ACCEPT CHƯA DUYỆT', last)       # only --allow-accept lets such a check through: the verdict says so, as `check` does
+    if bad: print(f'=> NOT FROZEN ({len(bad)})'); sys.exit(EXIT_FAIL)
+    if wait:
+        print(f'freeze      {wait.group(1)} ACCEPT line(s) no human approved: a person writes `<file><TAB><sha256>` rows in a file outside the Project, then `freeze --approvals FILE`')
+        print(f'=> FROZEN WITH {wait.group(1)} UNAPPROVED ACCEPT'); sys.exit(EXIT_ACCEPT_PENDING)
+    print('=> FROZEN'); sys.exit(EXIT_PASS)

@@ -416,7 +416,8 @@ def _validate_cpu(body, bn, max_pct=CPU_FAIL):
             errs.append(f'{bn} CPU {raw_s} s/s invalid or exceeds {max_pct / 100.0:.2f} s/s ({max_pct:g}% ceiling)')
     return errs
 
-def _validate_pluginval(body, bn):
+def _validate_pluginval(body, bn, root=None):
+    """root: the Project; the plugin on disk must be the one the log names (`# vst3 <name> sha256 <16 hex>`, the line of hph_check.py, here from `gmk.py dsp-stamp --vst3`)."""
     errs = []
     if not (re.search(r'Strictness level:\s*10\b', body) and re.search(r'^SUCCESS\s*$', body, re.M)):
         errs.append(f'{bn} missing pluginval strictness 10 SUCCESS')
@@ -424,6 +425,17 @@ def _validate_pluginval(body, bn):
                     if re.search(r'\bFAILED\b', l) and not re.search(r'\b0\s+FAILED\b', l)]
     if failed_lines:
         errs.append(f'{bn} pluginval contains {len(failed_lines)} FAILED line(s) (e.g. {failed_lines[0][:60]!r})')
+    again = f'`gmk.py dsp-stamp --vst3 <.vst3> > {bn or "evidence/pluginval.txt"}`, then `pluginval --strictness-level 10 --validate <.vst3>` >> it'
+    named = re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', body, re.M)
+    if not named: return errs + [f'{bn} does not say which plugin was tested: {again}']
+    ran = [re.split(r'[/\\]', x.strip().rstrip('/\\'))[-1] for x in re.findall(r'^Started validating: (.+\.vst3)[/\\]?\s*$', body, re.M | re.I)]
+    other = sorted(set(ran) - {n for n, _ in named})
+    if other: errs.append(f'{bn} pluginval ran on {", ".join(other)}, the `# vst3` line names {", ".join(n for n, _ in named)}: {again}')
+    disk = hph_files(root)[1] if root is not None else []; rel = lambda p: os.path.relpath(p, root).replace(os.sep, '/')
+    same = [(p, h) for p in disk for n, h in named if os.path.basename(p) == n]
+    empty = [rel(p) for p, _ in same if not vst3_binary(p)]; old = [rel(p) for p, h in same if vst3_sha(p) != h] if same else [rel(p) for p in disk]
+    if empty: errs.append(f'{bn} {", ".join(empty)}: no plugin binary inside, build it again')
+    if old: errs.append(f'STALE {bn}: not made on {", ".join(old[:4])}: {again} (old builds: delete them or move them to superseded/)')
     return errs
 
 HPH_BLOCK_MAX, HPH_RESET_MAX = 1e-4, 1e-5      # hph 0.2.0 warns above these and still prints [PASS]
@@ -437,6 +449,14 @@ def vst3_sha(path):
         if os.path.islink(f) and not os.path.isfile(f): h.update(os.readlink(f).encode()); continue
         with open(f, 'rb') as fh: h.update(hashlib.sha256(fh.read()).digest())
     return h.hexdigest()[:16]
+
+def vst3_binary(path):
+    """True when a .vst3 (folder or file) holds a program: ELF (Linux), PE (Windows) or Mach-O (macOS)."""
+    for f in [os.path.join(dp, x) for dp, _, fn in os.walk(path) for x in fn] if os.path.isdir(path) else [path]:
+        if not os.path.isfile(f): continue
+        with open(f, 'rb') as fh: b = fh.read(4)
+        if b[:2] == b'MZ' or b in (b'\x7fELF', b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xca\xfe\xba\xbe'): return True
+    return False
 
 def hph_files(root):
     """-> ([hph reports], [.vst3]) in a project, superseded/ left out, folder links not followed. A report is known by its name (hph*.txt|log|json) or by the

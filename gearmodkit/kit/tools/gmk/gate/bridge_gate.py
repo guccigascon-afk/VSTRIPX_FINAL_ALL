@@ -152,11 +152,11 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
             for em in _validate_cpu(b, 'cpu_product.txt'):
                 bad.append(em)
     pv = [f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True) if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
-    pv_bodies = [rd(f) for f in pv]
-    pv_ok = [b for b in pv_bodies if not _validate_pluginval(b, '')]
-    if not pv_ok: bad.append('no pluginval strictness 10 SUCCESS log (evidence/pluginval*.txt)')
+    pv_res = [(rd(f), _validate_pluginval(rd(f), os.path.relpath(f, root).replace(os.sep, '/'), root)) for f in pv]
+    pv_ok = [b for b, e in pv_res if not e]
+    if not pv_ok: bad.append('no pluginval strictness 10 SUCCESS log (evidence/pluginval*.txt)' + ''.join(': ' + e[0] for _, e in pv_res[:1]))
     elif cur_dsp is not None and not any(parse_dsp_stamp(b) == cur_dsp for b in pv_ok):      # 0.16.24: a log of an earlier build used to count
-        bad.append('pluginval log is not of the current DSP source (write it as in S4: `gmk.py dsp-stamp > evidence/pluginval.txt`, then pluginval >> it)')
+        bad.append('pluginval log is not of the current DSP source (write it as in S4: `gmk.py dsp-stamp --vst3 <.vst3> > evidence/pluginval.txt`, then pluginval >> it)')
     if bad and skipped: bad.append('not counted: ' + '; '.join(skipped[:4]))
     return 1, bad
 

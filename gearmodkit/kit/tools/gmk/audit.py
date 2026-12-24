@@ -1,6 +1,6 @@
 """gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import math, os, re, shutil, subprocess, sys, time
-from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
+import math, os, re, shlex, shutil, subprocess, sys, time
+from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, read_text, run_cmd, sha
 from gmk.ear import cmd_ear, harmonics, loudest, read_fr, wav
 from gmk.spice import fixtures
 from gmk.inputs import fail, levels as parse_levels, num, take_opts
@@ -244,6 +244,10 @@ def cmd_curve_check(a):
         if is_proj:
             args.extend(['--out', os.path.join('evidence', f'curve_{args[pos[1]].upper()}.txt')])
     r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *args], default_timeout=180.0, capture_output=False, cwd=root)
+    if r.returncode == 0 and '--out' in args and args[args.index('--out') + 1] != '-':
+        ev = os.path.join(root, args[args.index('--out') + 1])                  # `freeze` runs this line again in the Project
+        body = '# cmd: gmk.py curve-check ' + ' '.join(shlex.quote(x.replace('\\', '/')) for x in args if x != '--json') + '\n' + read_text(ev)
+        with open(ev, 'w', encoding='utf-8') as fh: fh.write(body)
     sys.exit(r.returncode)
 
 

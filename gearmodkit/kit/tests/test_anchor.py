@@ -164,6 +164,10 @@ try:
                                 '--root', proj, '--in', 'IN', '--out', 'OUT', '--save', ev_anchor)
     chk('anchor header writes targets path relative to --root', rc_b1 == 0 and 'targets blkB/targets.tsv sha256' in open(ev_anchor, encoding='utf-8').read(), o_b1 + e_b1)
     chk('anchor evidence records `# cmd: gmk.py anchor`', '# cmd: gmk.py anchor netlist/CLIP_R1.net' in open(ev_anchor, encoding='utf-8').read())
+    r_up = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'anchor', os.path.basename(proj) + '/netlist/CLIP_R1.net', '--targets', 'blkB/targets.tsv', '--root', os.path.basename(proj), '--map', os.path.join(proj, 'sync_map.tsv'),
+                           '--in', 'IN', '--out', 'OUT', '--save', os.path.basename(proj) + '/evidence/anchor_up.txt'], cwd=os.path.dirname(proj), capture_output=True, text=True, encoding='utf-8', errors='replace')
+    chk('anchor called from another folder: the `# cmd` is the one for the Project folder (freeze runs it there)',
+        '\n# cmd: gmk.py anchor netlist/CLIP_R1.net --targets blkB/targets.tsv --root . --map sync_map.tsv --in IN --out OUT --save evidence/anchor_up.txt\n' in r_up.stdout, r_up.stdout[:600] + r_up.stderr)
     if os.path.exists(os.path.join(proj, 'evidence', 'anchor_a.txt')):
         os.remove(os.path.join(proj, 'evidence', 'anchor_a.txt'))
     rc_col, o_col, _ = run_gmk('check', '--root', proj, '--release')

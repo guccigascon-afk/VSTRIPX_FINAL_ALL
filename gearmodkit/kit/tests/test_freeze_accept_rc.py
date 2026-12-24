@@ -1,5 +1,6 @@
 """P0 `gmk freeze`: (a) an evidence file counts as ACCEPTed only through the gate's own parser (_has_valid_accept: sha of this file, reason >= 15 chars,
-last block, outside code fences); (b) the return code and stderr of the re-run command are read; (c) cpu evidence without a `# dsp sha256` stamp FAILs.
+last block, outside code fences); (b) the return code and stderr of the re-run command are read; (c) cpu evidence without a `# dsp sha256` stamp FAILs;
+(d) with --allow-accept an ACCEPT that no human approved never ends in a plain `=> FROZEN`.
 The re-run processes are replaced by canned results (check --release passes), so only freeze's own judgement is under test."""
 import contextlib, hashlib, io, os, subprocess, sys, tempfile
 
@@ -22,7 +23,7 @@ CPU = 'CPU stereo 48 kHz: 100.0 ns/stereo_spl | 0.0048 s/s | 0.48% CPU\n'
 REASON = 'lý do đủ dài để người ký chịu trách nhiệm'
 
 
-def run(evidence, accept='', rc=0, stderr='', name=NAME, fresh=None):
+def run(evidence, accept='', rc=0, stderr='', name=NAME, fresh=None, verdict='=> PASS'):
     """-> (exit code, printed text) of cmd_freeze on a one-evidence Project whose re-run prints `fresh` (default: the stored text)"""
     with tempfile.TemporaryDirectory(prefix='gmk_frz_') as td:
         os.makedirs(os.path.join(td, 'tests')); os.makedirs(os.path.join(td, 'dsp'))
@@ -38,7 +39,7 @@ def run(evidence, accept='', rc=0, stderr='', name=NAME, fresh=None):
         out_fresh = evidence if fresh is None else fresh
 
         def fake(cmd, **k):
-            if 'check' in cmd: return subprocess.CompletedProcess(cmd, 0, f'bằng chứng  tests/{name}\n=> PASS\n', '')
+            if 'check' in cmd: return subprocess.CompletedProcess(cmd, 0, f'bằng chứng  tests/{name}\n{verdict}\n', '')
             return subprocess.CompletedProcess(cmd, rc, out_fresh, stderr)
         real, buf, code = subprocess.run, io.StringIO(), None
         real_cpu = freeze._rerun_cpu
@@ -88,6 +89,12 @@ def main():
     ccmd = '# cmd: g++ -O2 tests/b.cpp -o b && ./b\n'
     c, o = run(ccmd + '@STAMP@\n' + CPU, name='cpu_X.txt'); chk(c == 0, 'control: stamped cpu evidence => FROZEN', o)
     c, o = run(ccmd + CPU, name='cpu_X.txt'); chk(c == 1 and 'no `# dsp sha256` stamp' in o, 'cpu evidence without a stamp => NOT FROZEN', o)
+    # (d) `check --release --allow-accept` ends with the count; freeze must not drop it (attack Y15)
+    last = lambda t: t.strip().splitlines()[-1]
+    c, o = run(head + BAD, acc, rc=1, verdict='=> PASS KÈM 2 ACCEPT CHƯA DUYỆT (agent không tự ký: người duyệt bằng `--approvals FILE` ngoài Project)')
+    chk(c == 2 and last(o) == '=> FROZEN WITH 2 UNAPPROVED ACCEPT', 'ACCEPT that no human approved => rc 2, the last line counts them', o)
+    c, o = run(head + GOOD, rc=3, verdict='=> PASS KÈM 2 ACCEPT CHƯA DUYỆT (x)'); chk(c == 1 and last(o).startswith('=> NOT FROZEN'), 'a failing re-run beside an unapproved ACCEPT => NOT FROZEN, rc 1', o)
+    c, o = run(head + BAD, acc, rc=1, verdict='=> PASS (1 ACCEPT đã duyệt)'); chk(c == 0 and last(o) == '=> FROZEN', 'control: approved ACCEPT => FROZEN, rc 0', o)
     print('=> PASS' if not bad else f'=> FAIL ({len(bad)})')
     sys.exit(1 if bad else 0)
 
