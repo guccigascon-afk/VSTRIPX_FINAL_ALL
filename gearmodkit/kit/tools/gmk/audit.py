@@ -41,6 +41,27 @@ def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
     return None
 
 
+def small_signal_db(net, opt, freqs):
+    """|H| in dB of the circuit the DK model holds, every part linearised at its DC operating point: d (G + Ni J Nv + s Cd)^-1 b. The same thing as ngspice .ac on the `dk match` cards."""
+    import numpy as np
+    S = dk_setup(net, {**opt, '--ppc': '256', '--rs': '0', '--core': 'on', '--close': ''}); M = S['model']; M.dc()
+    if S['unsup'] or not M.dc_ok: raise SystemExit('dk: ' + (f'not modelled: {", ".join(S["unsup"])}' if S['unsup'] else 'no DC operating point'))
+    m = M.m; G = m['G'] + M.Ni @ M.dev.eval(M.v_dc)[1] @ M.Nv
+    return [20 * math.log10(max(abs(m['d'] @ np.linalg.solve(G + 2j * math.pi * f * m['Cd'], m['bu'])), 1e-30)) for f in freqs]
+
+
+def step_noise(dk1, dk2, sp1, sp2, tol):
+    """Harmonics (dBc) of both engines at a time step and at half of it -> (ok, what is not decided in dBc or None). A difference above `tol` dB is the time step, not the circuit, only when it is
+    no larger than what the two results still move when the step is halved, and that movement is under -60 dBc (the ear floor of H2, gmk.ear). A true harmonic does not move with the step: it stays a FAIL."""
+    lin = lambda x: 10 ** (x / 20); left = []
+    for d1, d2, s1, s2 in zip(dk1, dk2, sp1, sp2):
+        if max(d2, s2) <= -90.0 or abs(d2 - s2) <= tol: continue
+        move = abs(lin(d1) - lin(d2)) + abs(lin(s1) - lin(s2))
+        if abs(lin(d2) - lin(s2)) > move or move > 1e-3: return False, None
+        left.append(20 * math.log10(move))
+    return True, max(left, default=None)
+
+
 def _err_tail(r, label, n=6):
     """Print last non-empty stderr (or stdout) lines of a failed subprocess so ngspice/dk diagnostics are never swallowed."""
     txt = (r.stderr or '').strip() or (r.stdout or '').strip()
@@ -119,12 +140,20 @@ def cmd_audit_diff(a):
         rails = [r for r in (fixtures([q for q in opt['--map'].split(',') if q])[0] if opt['--map'] else {}) if r in nodes and r not in (opt['--in'] + ',' + opt['--out']).split(',')]
         r1 = run_cmd([sys.executable, GMK, 'ac', net, *common[:-1], ','.join([opt['--gnd'], *rails]), *io,                    # a rail is AC ground; the frequencies are the ones ngspice used
                       '--f', f'{float(fb[0])!r}:{float(fb[-1])!r}:{len(fb)}' if len(fb) else opt['--fr-f'], '--csv', c_ac], default_timeout=180.0)
-        no_fr = ''
         if opt['--close']: print(f'WARN --close {opt["--close"]} is not used here: the ngspice deck has no such link, so every layer compares the circuit without it')
-        if r1.returncode == 0 and r2.returncode == 0 and os.path.exists(c_ac) and os.path.exists(c_sp):
-            if re.search(r'^# OPEN \(.*?\): .* \*(,|$)', open(c_ac, encoding='utf-8').read(), re.M):      # the legend holds a `*` too
-                no_fr = 'nonlinear device on signal path'; print(f'\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: {no_fr} (gmk ac leaves Q/J/V/D OPEN; use spice ac)')
-            else:
+        nl_path = r1.returncode == 0 and os.path.exists(c_ac) and re.search(r'^# OPEN \(.*?\): .* \*(,|$)', open(c_ac, encoding='utf-8').read(), re.M) \
+            or r1.returncode and ('OPEN parts on nodes reached from --in' in r1.stdout + r1.stderr or 'active/nonlinear OPEN part(s) on signal path' in r1.stdout + r1.stderr)      # the legend holds a `*` too
+        if r2.returncode == 0 and os.path.exists(c_sp) and nl_path:      # H4: gmk ac leaves transistors, tubes and diodes OPEN: the DK model itself, linearised at its DC point, is what is compared
+            try: da = small_signal_db(net, opt, fb)
+            except SystemExit as e: da = None; bad += 1; print(f'\n=== LAYER 1B: FR FAILED TO RUN ===\nFAIL {e}')
+            r2b = run_cmd([sys.executable, GMK, 'spice', 'ac', net, *common, *io, '--f', opt['--fr-f'], '--csv', c_sp + '.full'], default_timeout=180.0)
+            if r2b.returncode: bad += 1; print(f'FAIL spice ac on the full cards (rc={r2b.returncode})'); _err_tail(r2b, 'spice ac')
+            elif da:
+                dev = lambda q: max((abs(x - y), f_) for f_, x, y in zip(fb, da, q)); (d1, f1), (d2, f2) = dev(db), dev(read_fr(c_sp + '.full')[1]); s_, m_ = d1 > 0.05, d2 > 0.1; bad += s_ + m_
+                if m_: gap.append(f'FR {f2:.0f} Hz: gain {d2:.3f} dB')
+                print(f'\n=== LAYER 1B: FR (dk linearised at its DC point vs ngspice .ac, {len(da)} pts, tol 0.05 dB solver / 0.1 dB model) ===')
+                print(f'max |dB_diff| = {d1:.5f} dB at {f1:.0f} Hz  solver' + ('  FAIL' if s_ else '') + f'\nmax |dB_diff| = {d2:.5f} dB at {f2:.0f} Hz  model' + ('  FAIL' if m_ else ''))
+        elif r1.returncode == 0 and r2.returncode == 0 and os.path.exists(c_ac) and os.path.exists(c_sp):
                 fa, da, pa = read_fr(c_ac)
                 max_db = max(abs(a_ - b_) for a_, b_ in zip(da, db))
                 max_ph = max(abs((a_ - b_ + 180) % 360 - 180) for a_, b_ in zip(pa, pb))
@@ -138,8 +167,6 @@ def cmd_audit_diff(a):
                         dev = max((abs(x - y), -f_) for f_, x, y in zip(fa, da, read_fr(c_sp + '.full')[1])); f2 = dev[0] > 0.05; bad += f2
                         if f2: gap.append(f'FR {-dev[1]:.0f} Hz: gain {dev[0]:.3f} dB')
                         print(f'max |dB_diff| = {dev[0]:.5f} dB at {-dev[1]:.0f} Hz  model' + ('  FAIL' if f2 else ''))
-        elif r2.returncode == 0 and ('OPEN parts on nodes reached from --in' in r1.stdout + r1.stderr or 'active/nonlinear OPEN part(s) on signal path' in r1.stdout + r1.stderr):
-            no_fr = 'linear ac cannot reach --out through an unmodelled (nonlinear) part'; print(f'\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: {no_fr}')
         else:
             bad += 1
             print(f'\n=== LAYER 1B: FR FAILED TO RUN (ac_rc={r1.returncode}, sp_rc={r2.returncode}) ===')
@@ -182,16 +209,35 @@ def cmd_audit_diff(a):
             def cmpr(ra, rb):
                 dh = max((abs(x - y) for x, y in zip(ra[3:], rb[3:]) if max(x, y) > -90.0), default=0.0)
                 return abs(ra[2] - rb[2]), dh
+            def step_only(lev, lib, tol):                     # H7: is a harmonics-only difference at this level just the time step? both engines again at 1/2 and 1/4 of it
+                from concurrent.futures import ThreadPoolExecutor
+                pp = [2 * int(opt['--ppc']), 4 * int(opt['--ppc'])]; print(f'audit-diff: {lev:+g} dBu: harmonics differ, both engines again at 1/{pp[0]} and 1/{pp[1]} of a period (about a minute)', file=sys.stderr, flush=True)
+                def one(job):
+                    side, p_ = job; c_ = os.path.join(td, f'step_{side}_{p_}.csv')
+                    r_ = run_cmd([sys.executable, GMK, side, 'thd', net, *[lib if side == 'spice' and q_ == opt['--models'] and lib else q_ for q_ in common], *io, '--levels', f'{lev:g}', '--f', opt['--f'],
+                                  '--ppc', str(p_), '--per', opt['--per'], '--ana', opt['--ana'], '--csv', c_], default_timeout=900.0)
+                    got = rd(c_) if r_.returncode == 0 and os.path.exists(c_) else []; return got[0] if got else None
+                with ThreadPoolExecutor(4) as ex: d1_, d2_, s1_, s2_ = ex.map(one, [('dk', pp[0]), ('dk', pp[1]), ('spice', pp[0]), ('spice', pp[1])])
+                if None in (d1_, d2_, s1_, s2_) or abs(d2_[2] - s2_[2]) > 0.05: return ''
+                ok_, left = step_noise(d1_[3:], d2_[3:], s1_[3:], s2_[3:], tol)
+                return '' if not ok_ else (f'{"":7s} time step, not the circuit: with the step halved (1/{pp[0]} -> 1/{pp[1]}) H2..H7 go to dk {" ".join(f"{x:.1f}" for x in d2_[3:])} | ngspice {" ".join(f"{x:.1f}" for x in s2_[3:])} dBc'
+                              + (f'; what still differs is no more than they move; nothing under {left:.0f} dBc is decided here' if left is not None else f', within {tol:g} dB'))
             for q, (ra, rb) in enumerate(zip(dr, sr)):
                 if sm is not None and q < len(sm):
-                    dg, dh = cmpr(ra, sm[q]); f_ = dg > 0.05 or dh > 0.2; bad += f_; thd_bad = thd_bad or f_
-                    print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {sm[q][2]:+9.3f} {dg:8.4f} {dh:8.3f}  solver' + ('  FAIL' if f_ else ''))
-                    dg2, dh2 = cmpr(ra, rb); f2 = dg2 > 0.05 or dh2 > 1.0; bad += f2; thd_bad = thd_bad or f2
+                    dg, dh = cmpr(ra, sm[q]); f_ = dg > 0.05 or dh > 0.2
+                    why = step_only(ra[0], lib_m, 0.2) if f_ and dg <= 0.05 and settle_given else ''; f_ = f_ and not why
+                    bad += f_; thd_bad = thd_bad or f_
+                    print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {sm[q][2]:+9.3f} {dg:8.4f} {dh:8.3f}  solver' + ('  FAIL' if f_ else '') + ('\n' + why if why else ''))
+                    dg2, dh2 = cmpr(ra, rb); f2 = dg2 > 0.05 or dh2 > 1.0
+                    why = step_only(ra[0], None, 1.0) if f2 and dg2 <= 0.05 and settle_given else ''; f2 = f2 and not why
+                    bad += f2; thd_bad = thd_bad or f2
                     if f2: gap.append(f'{ra[0]:+g} dBu: gain {dg2:.3f} dB, harmonics {dh2:.2f} dB')
-                    print(f'{"":7s} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg2:8.4f} {dh2:8.3f}  model' + ('  FAIL' if f2 else '  (differs: op-amp macromodel / diode caps)' if (dg2 > 0.05 or dh2 > 0.2) else ''))
+                    print(f'{"":7s} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg2:8.4f} {dh2:8.3f}  model' + ('  FAIL' if f2 else '  (differs: op-amp macromodel / diode caps)' if (dg2 > 0.05 or dh2 > 0.2) else '') + ('\n' + why if why else ''))
                 else:
-                    dg, dh = cmpr(ra, rb); f_ = dg > 0.05 or dh > 0.2; bad += f_; thd_bad = thd_bad or f_
-                    print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg:8.4f} {dh:8.3f}' + ('  FAIL' if f_ else ''))
+                    dg, dh = cmpr(ra, rb); f_ = dg > 0.05 or dh > 0.2
+                    why = step_only(ra[0], None, 0.2) if f_ and dg <= 0.05 and settle_given else ''; f_ = f_ and not why
+                    bad += f_; thd_bad = thd_bad or f_
+                    print(f'{ra[0]:+7.1f} {ra[2]:+9.3f} {rb[2]:+9.3f} {dg:8.4f} {dh:8.3f}' + ('  FAIL' if f_ else '') + ('\n' + why if why else ''))
         else:
             bad += 1
             print(f'\n=== LAYER 1C: THD FAILED TO RUN (dk_rc={r3.returncode}, sp_rc={r4.returncode}) ===')
@@ -202,17 +248,16 @@ def cmd_audit_diff(a):
         if thd_bad and not settle_given:
             print('\nTHD FAIL at --per 15: re-running settled (--per 240 --ana 10); the result below decides.', flush=True)
             try:
-                sys.exit(subprocess.run([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10'], timeout=600).returncode)
+                sys.exit(subprocess.run([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10'], timeout=2400).returncode)
             except subprocess.TimeoutExpired:
-                print('=> FAIL audit-diff (settled rerun timed out after 600s)'); sys.exit(1)
-        no_fr = f' (FR not compared: {no_fr})' if no_fr else ''
+                print('=> FAIL audit-diff (settled rerun timed out after 2400s)'); sys.exit(1)
         if bad and bad == len(gap):      # 0.16.20: same thresholds and exit code; the solver agrees, the card holds parameters dk does not implement
             used = {m_.upper() for (_b, _r), (_t, m_, _p) in rows_n.items() if m_}
             drops = [l[2:].replace(' dropped (axis b)', '') for l in open(lib_m, encoding='utf-8', errors='replace') if ' dropped (axis b): ' in l and l.split()[1].upper() in used and not l.rstrip().endswith(': -')]
-            print('\n=> MODEL GAP audit-diff: solver PASS; the full cards differ at ' + ' | '.join(gap) + no_fr
+            print('\n=> MODEL GAP audit-diff: solver PASS; the full cards differ at ' + ' | '.join(gap)
                   + '\n   card parameters dk does not implement: ' + ('; '.join(x.strip() for x in drops) or 'see `dk match`')
                   + '\n   Check that these values are real for the part (datasheet), then write `MODEL GAP` with these numbers in the Gap list of DECISIONS.md.')
-        else: print(f'\n=> {"FAIL" if bad else "PASS"} audit-diff' + (f' ({bad} row(s) above tolerance)' if bad else '') + no_fr)
+        else: print(f'\n=> {"FAIL" if bad else "PASS"} audit-diff' + (f' ({bad} row(s) above tolerance)' if bad else ''))
         sys.exit(1 if bad else 0)
     finally:
         shutil.rmtree(td, ignore_errors=True)

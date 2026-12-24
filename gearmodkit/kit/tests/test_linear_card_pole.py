@@ -101,11 +101,11 @@ class LinearCardPole(unittest.TestCase):
         self.assertEqual(rc, 1, o[-1500:]); self.assertIn('FAIL', self.layer1b(o)); self.assertIn('=> FAIL audit-diff (1 row(s) above tolerance)', o)
 
     @needs_ng
-    def test_layer_1b_still_skips_a_transistor_or_diode(self):
+    def test_layer_1b_compares_a_transistor_or_diode_too(self):
         net = self.put('d.net', '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nD1 DIODE 1N4148 A=OUT K=0V\n')
         rc, o = self.run_('audit-diff', net, '--models', LIB, '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--levels', '-10')
-        self.assertIn('SKIPPED: linear ac cannot reach', self.layer1b(o)); self.assertEqual(rc, 0, o[-1500:])
-        self.assertRegex(o.strip().splitlines()[-1], r'^=> PASS audit-diff \(FR not compared: linear ac cannot reach --out')      # the verdict line is the one people read
+        self.assertNotIn('SKIPPED', self.layer1b(o)); self.assertRegex(self.layer1b(o), r'max \|dB_diff\| = 0\.0000\d dB .*solver'); self.assertEqual(rc, 0, o[-1500:])
+        self.assertEqual(o.strip().splitlines()[-1], '=> PASS audit-diff')      # the verdict line is the one people read
 
     @needs_ng
     def test_close_does_not_switch_layer_1b_off(self):
