@@ -76,6 +76,7 @@ def main():
                 ('rail + a real point: only the real one counts', 'VCC\t30\nBIAS\t15', 0, ('FIXTURE VCC', 'PASS BIAS', '1/1 test points within tolerance'), ('2/2', 'PASS VCC')),
                 ('drop across a resistor on the rail is a real point', 'VCC-BIAS\t15', 0, ('PASS VCC-BIAS', '1/1'), ('FIXTURE',)),
                 ('a wrong real point is not hidden by a good rail', 'VCC\t30\nBIAS\t12', 1, ('FAIL BIAS', '1/1 test points out of tolerance'), ()),
+                ('a node against itself is always 0 V', 'BIAS\t15\nBIAS-BIAS\t0', 1, ('BIAS-BIAS', 'one node against itself'), ('PASS',)),
                 ('typed rail contradicts the test guide', 'VCC\t24\nBIAS\t15', 1, ('FAIL VCC', 'the rail you typed'), ()),
             ):
                 tp = os.path.join(td, 'tp.tsv'); open(tp, 'w', encoding='utf-8').write('node\texpected_v\n' + pts + '\n')

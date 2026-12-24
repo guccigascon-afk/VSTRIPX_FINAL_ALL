@@ -13,7 +13,7 @@ mỗi mục là `header[+sync_map][@BOARD]` (thiếu `@BOARD` thì dùng `board:
 - map: sync_map.tsv
 - lib: spice/models.lib
 - sources: sources/manifest.tsv
-- schematic: <id trong sources/manifest.tsv của bản vẽ đã đọc dây, cách nhau dấu phẩy; không mở được bản vẽ: NONE + lý do>
+- schematic: <chỉ ghi id của bản vẽ đã đọc dây (`sources add … --drawing`), cách nhau dấu phẩy; không mở được bản vẽ: NONE + lý do>
 - dsp: <dsp/source/net_consts.h> <dsp/source/gear_dk.h>
 - dsp_src: <dsp/source/*>
 

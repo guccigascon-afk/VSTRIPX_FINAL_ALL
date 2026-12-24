@@ -3,7 +3,7 @@
 import os, re, shutil, sys
 from gmk.core import read_text, _cap_audit
 from gmk.core import (
-    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, parse_dsp_stamp, run_cmd, schematic_gate, section, sha,
+    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, OPENED, page_ok, parse_dsp_stamp, run_cmd, schematic_gate, section, sha,
 )
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
@@ -109,7 +109,7 @@ def _cmd_check(a):
     if has_manifest:
         src_rel_disp = os.path.relpath(src_path, root).replace(os.sep, '/')
         line('sources', f'{src_rel_disp}: ' + (f'PASS ({len(manifest)} entries)' if not m_errs else 'FAIL ' + ' | '.join(m_errs)), not m_errs)
-    st_s, msg_s = schematic_gate(cfg, manifest)           # a circuit nobody read from a drawing may be worked on, never released
+    st_s, msg_s = schematic_gate(text, manifest, root)           # a circuit nobody read from a drawing may be worked on, never released
     if st_s == 'guessed': msg_s = f'wiring GUESSED: {msg_s}' + (' (a guessed circuit is never released: open the drawing and name it in `- schematic: <id>`)' if rel_gate else '')
     line('schematic', msg_s if st_s == 'ok' else ('FAIL ' if rel_gate else 'WARN ') + msg_s, st_s == 'ok' or not rel_gate)
     proxy_lib = []
@@ -128,8 +128,8 @@ def _cmd_check(a):
                     s_errs.append(f'{n_}: src={sid} not in manifest (Project or kit)')
                 elif st_ == 'VERIFIED':
                     ent = manifest.get(sid) or kit_ledger[sid]
-                    if ent['kind'] != 'file': s_errs.append(f'{n_}: VERIFIED requires kind=file (got {ent["kind"]})')
-                    if not ent['page'] or ent['page'] == '-': s_errs.append(f'{n_}: VERIFIED requires page/coord in manifest')
+                    if ent['kind'] not in OPENED: s_errs.append(f'{n_}: VERIFIED requires kind=file (got {ent["kind"]})')
+                    if not page_ok(ent['page']): s_errs.append(f'{n_}: VERIFIED requires page/coord in manifest')
         msg = f'{lp}: ' + ' | '.join(f'{k} {len(v)}' + (f' ({" ".join(v[:6])})' if k != 'VERIFIED' else '') for k, v in sorted(by.items()))
         proxy_lib.extend(by.get('PROXY', []))                # --release: judged below, once the netlist says which board uses them (L39)
         if 'UNTAGGED' in by: msg += '  FAIL: `* gmk: STATUS src=<source>` required'

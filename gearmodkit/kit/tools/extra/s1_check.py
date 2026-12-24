@@ -427,6 +427,8 @@ def cmd_op_compare(a):
         if not node or exp_s is None:
             sys.exit(f'FAIL {tp_path} row {idx}: requires node and expected_v columns')
         tol_s = pick(row, 'tol_v', 'tol')
+        a_, _, b_ = node.partition('-')
+        if a_ and (a_ == b_ or opt['--mode'] == 'spice' and a_.lower() == b_.lower()): sys.exit(f'FAIL {tp_path} row {idx}: {node} is one node against itself, always 0 V: it compares nothing')
         tps.append((node, float(exp_s), float(tol_s) if tol_s is not None else default_tol))
 
     gnd = set(opt['--gnd'].split(','))

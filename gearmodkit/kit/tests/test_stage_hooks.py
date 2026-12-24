@@ -114,8 +114,8 @@ try:
     )
     rc, o, e = run_gmk('lock', 'netlist/DEMO_R1.net', '--root', proj)
     chk('lock R1 golden netlist', rc == 0, o + e)
-    open(os.path.join(proj, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing the netlist was read from\n' + open(net1, encoding='utf-8').read())
-    rc, o, e = run_gmk('sources', 'add', 'sch', 'sources/sch.txt', '--page', 'p.1', '--root', proj)      # Gate `schematic:` (required by S1)
+    open(os.path.join(proj, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')
+    rc, o, e = run_gmk('sources', 'add', 'sch', 'sources/sch.txt', '--page', 'p.1', '--drawing', '--root', proj)      # Gate `schematic:` (required by S1)
     chk('sources add the drawing', rc == 0, o + e)
 
     dec = open(dec_p, encoding='utf-8').read()

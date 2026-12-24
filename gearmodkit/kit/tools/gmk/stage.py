@@ -3,7 +3,7 @@ import json, os, re, subprocess, sys
 from gmk.core import (
     ART, CURVE_TYPES, HERE, VERSION,
     curve_evidence_err, find_ledger, gate_cfg, last_block,
-    lib_cards, load_manifest, net_rows, schematic_gate, sha,
+    lib_cards, load_manifest, net_rows, OPENED, page_ok, schematic_gate, sha,
 )
 from gmk.sources import _sources_audit
 from gmk.spice import lib_tags
@@ -81,9 +81,9 @@ def _check_models(root, cfg, manifest, kit_ledger):
                 issues.append(f'{n_}: src={sid} not in manifest (Project or kit)')
             elif st_ == 'VERIFIED':
                 ent = manifest.get(sid) or kit_ledger.get(sid)
-                if ent and ent['kind'] != 'file':
+                if ent and ent['kind'] not in OPENED:
                     issues.append(f'{n_}: VERIFIED requires kind=file')
-                elif ent and (not ent['page'] or ent['page'] == '-'):
+                elif ent and not page_ok(ent['page']):
                     issues.append(f'{n_}: VERIFIED requires page/coord in manifest')
     return issues
 
@@ -149,7 +149,7 @@ def _eval_s1(root, text, cfg, rows, s0, schematic=True):
     issues, notes = [], []
     if not s0['pass']:
         issues.append('S0 chưa đạt')
-    st_s, msg_s = schematic_gate(cfg, load_manifest(os.path.join(root, (cfg.get('sources') or ['sources/manifest.tsv'])[0]), root)[0])
+    st_s, msg_s = schematic_gate(text, load_manifest(os.path.join(root, (cfg.get('sources') or ['sources/manifest.tsv'])[0]), root)[0], root)
     if st_s == 'guessed':
         notes.append(f'wiring GUESSED: {msg_s} (--release refuses)')
     elif st_s == 'bad' and schematic:
