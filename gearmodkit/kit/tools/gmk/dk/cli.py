@@ -91,7 +91,7 @@ def dk_nl(a):
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
       dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
-      dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2] [--opamp NAME[:1|2],...]
+      dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2] [--opamp NAME[:1|2],...]      without --print: every net, `node,volts`
       dk thd <net> --models lib [--map m] [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--f 1000] [--levels 0,10,20]
              [--at N1,N2] [--per 30] [--ana 10] [--ppc auto] [--core off] [--csv f.csv]
              --at: level measured at those nodes (e.g. a transformer primary); csv adds thd_pct
@@ -165,6 +165,10 @@ def dk_nl(a):
             if dv['kind'] == 'CORE': print(f'# core {dv["ref"]}: DC flux offset {dv["p"]["L0"]:.4g} V.s (LS {dv["p"]["LS"]:g})')
         for nm in [x_ for x_ in opt['--print'].split(',') if x_]:
             print(f'v({nm.lower()}) = {x[S["ix"](nm)] if S["ix"](nm) >= 0 else 0.0:.6e}')
+        if not opt['--print']:
+            nd = S['m']['nodes']; nets = sorted({v_ for (b_, _), (_, _, p_) in audit_netlist.read(net)[0].items() if not opt['--board'] or b_ in (opt['--board'], None) for v_ in p_.values()} - set(opt['--gnd'].split(',')) - {'-'})
+            print('\n'.join(['node,volts'] + [f'{n_},{x[nd[n_]]:.6e}' for n_ in nets if n_ in nd])); off = [n_ for n_ in nets if n_ not in nd]
+            if off: print(f'# no voltage, only on parts dk leaves open: {" ".join(off)}')
         sys.exit(0 if ok and not S['unsup'] else 1)
     if not opt['--in'] or not opt['--out']: sys.exit(f'FAIL {mode} needs --in and --out')
     at = (opt['--at'].split(',') + [None])[:2] if opt['--at'] else None
