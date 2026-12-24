@@ -47,6 +47,7 @@
   gmk.py sources init|add|check [--root DIR]
                                      WP1 source ledger (`sources/manifest.tsv`): init, add file (auto-sha) or url, verify.
   tools/extra/ (lệnh hiếm, chạy bằng script riêng: python3 kit/tools/extra/<file> <cmd> ...):
+    s1_check.py bom-parse <partslist.pdf|.txt|.csv> -o BOM.csv [--board B]   S1: parts list -> the CSV bom-diff reads
     s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--ignore-file scope.tsv] [--allow SPEC,...]   S1: netlist vs BOM
     s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib] [--map m] [--gnd GND,0V] [--tol 0.1]   S1: DC vs test point
     audit_mutate.py audit-mutate <net> [--board B]   Lớp 2: 20 ca đột biến
