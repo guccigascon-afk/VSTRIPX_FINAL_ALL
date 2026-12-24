@@ -45,6 +45,21 @@ class GateHeader(unittest.TestCase):
         open(f, 'w', encoding='utf-8').write(keep.replace(m.group(0), '{0,0,%r}' % (float(m.group(1)) * 1.05), 1)); r = self.vc(); self.assertNotEqual(r.returncode, 0, r.stdout)
         r = self.vc('--rs', '0'); self.assertNotEqual(r.returncode, 0); self.assertIn('rs: header=150 vs cmd=0', r.stdout, 'an option given by hand is compared, not replaced')
 
+    def test_2b_other_positions_than_the_header(self):
+        """--set / --config other than the shipped header: used to compile it all and say `null 9.46 dB (FAIL)`; now it names the position and the option, before the compiler"""
+        self.gate(); own = 'CLEAN=SW1=LO,P1=1;CLIP=SW1=HI,P1=0.7'
+        for a, want, cure in ((('--config', CFG, '--set', 'P1=0.3'), 'CLEAN: P1 header=1 vs cmd=0.3', 'leave out --config and --set'), (('--config', 'CLIP=SW1=HI,P1=0.7'), 'header has 2 config(s) (CLEAN, CLIP), cmd 1 (CLIP)', 'leave out --config'), (('--config', own.replace('HI', 'LO')), 'CLIP: SW1 header=HI vs cmd=LO', 'leave out --config'),
+                              (('--config', ';'.join(own.split(';')[::-1])), 'SW1', 'leave out --config'), (('--rs', '150', '--linearize', 'D3', '--outdir', 'dsp/source', '--name', 'x'), 'cmd 1 (MAIN)', f'give it --config "{own}"'),
+                              (('--rs', '150', '--linearize', 'D3', '--outdir', 'dsp/source', '--name', 'x', '--set', 'P1=1'), 'cmd 1 (MAIN)', f'give it --config "{own}" and leave out --set')):
+            r = self.vc(*a); self.assertEqual(r.returncode, 1, r.stdout); self.assertIn(want, r.stdout); self.assertIn(cure, r.stdout); self.assertNotIn('null ', r.stdout); self.assertNotIn('compile', r.stdout); self.assertEqual(r.stderr, ''); self.assertEqual(self.hdr(), self.sha)
+        r = self.vc('--rs', '150', '--linearize', 'D3', '--outdir', 'dsp/source', '--name', 'x', '--config', own); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)      # what the last two lines tell
+
+    def test_2c_the_same_positions_written_another_way(self):
+        from gmk.dk.cli import _cfg_mismatch
+        f = self.put('m.net', NET + 'P2A POT 10k HI=IN W=W2 LO=0V\nP2B POT 10k HI=IN W=W3 LO=0V\n')
+        for h, c in (('SW1=LO,P1=1', 'P1=1.0,SW1=LO'), ('SW1=LO', 'SW1=LO,P1=0.5'), ('SW1=HI,P2=0.3', 'SW1=HI,P2A=0.3,P2B=.3'), ('SW1=HI,P1=1', 'SW?=HI,P1=1'), ('', 'P1=0.5'), ('', 'SW1=MID')): self.assertEqual(_cfg_mismatch(f, None, ['A=' + h], ['MAIN=' + c]), '', (h, c)); self.assertEqual(_cfg_mismatch(f, None, ['A=' + c], ['A=' + h]), '')
+        for h, c in (('SW1=LO', 'SW1=HI'), ('', 'P1=1'), ('P2=0.3', 'P2A=0.3'), ('SW1=HI', '')): self.assertTrue(_cfg_mismatch(f, None, ['A=' + h], ['A=' + c]), (h, c))
+
     def test_3_no_bridge_header_or_two_of_them(self):
         shutil.copy(os.path.join(self.d, H), os.path.join(self.d, 'dsp/source/y_dk.h')); self.addCleanup(os.remove, os.path.join(self.d, 'dsp/source/y_dk.h'))
         self.addCleanup(self.gate)

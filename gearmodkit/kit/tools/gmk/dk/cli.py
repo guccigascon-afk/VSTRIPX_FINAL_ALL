@@ -1,9 +1,9 @@
 """gmk.dk.cli — cmd_dk, dk_nl, and dk_verify_cpp entry points."""
-import cmath, math, os, shutil, sys, time
+import cmath, math, os, re, shutil, sys, time
 from gmk.core import (
     ngspice_bin, json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HERE, RW, VERSION,
     build_cpp, dsp_stamp_line, is_generated_dk_header, is_partitioned_header, parse_dk_circuit_line,
-    find_ledger, gate_cfg, read_text, register_opamps_from_lib, register_opamps_from_spec, rel_or_abs, run_cmd, sha,
+    find_ledger, gate_cfg, read_text, setpos, register_opamps_from_lib, register_opamps_from_spec, rel_or_abs, run_cmd, sha,
 )
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
@@ -296,13 +296,30 @@ def _gate_header(net, opt):
     return '# header from the Gate: ' + ' '.join(add) + ' (the product as it ships)'
 
 
+def _cfg_mismatch(net, board, hdr_cfgs, cmd_cfgs):
+    """The first config (`NAME=SET`) whose switch or knob positions differ between a header and a command; '' = the same positions (names, order inside a SET, wildcards, gangs and defaults said out loud do not count)."""
+    cut = lambda c: (c.partition('=')[0].strip(), dict((x.strip() for x in kv.split('=', 1)) for kv in c.partition('=')[2].split(',') if '=' in kv))
+    h, c = [cut(x) for x in hdr_cfgs], [cut(x) for x in cmd_cfgs]
+    if len(h) != len(c): return f'header has {len(h)} config(s) ({", ".join(n for n, _ in h)}), cmd {len(c)} ({", ".join(n for n, _ in c)})'
+    rest = lambda typ: {'SWITCH': 'MID'}.get(typ, '0000' if typ.startswith('DG41') else '0.5')      # where ac.elaborate leaves a part that is not set
+    knobs = {r: rest(v[0]) for (b, r), v in sorted(audit_netlist.read(net)[0].items(), key=lambda x: x[0][1]) if (not board or b in (board, None)) and re.match('POT$|RHEOSTAT$|TRIMMER$|SWITCH$|DG41', v[0]) and '@' not in str(v[1])}
+    def val(sets, ref):
+        v = setpos(sets, ref, set()); v = knobs[ref] if v is None else v
+        try: return f'{float(v):g}'
+        except ValueError: return v.upper()
+    for (n, a), (_, b) in zip(h, c):
+        d = [f'{r} header={val(a, r)} vs cmd={val(b, r)}' for r in knobs if val(a, r) != val(b, r)]
+        if d: return f'{n}: ' + ', '.join(d[:6])
+    return ''
+
+
 def dk_verify_cpp(net, opt):
     """dk verify-cpp <net> --models lib --map m [--config NAME=SET;..] [--name ns] [--outdir DIR] --in A[,B] --out C[,D]
        [--fs 48000] [--os 4] [--f 1000] [--null-freqs 1000,5000,15000] [--level 0] [--dur 0.05] [--bench-sec 0.5]
     Automated WP6 pipeline: emit -> check_sync -> g++ -Werror -> null <= -120 dB (partitioned: --null, -60) at --f and at every --null-freqs tone
     (worst tone = the verdict) -> CPU benchmark -> aliasing floor."""
     import tempfile, numpy as np
-    from_gate = _gate_header(net, opt); t0 = time.time()
+    given = [k for k in ('--config', '--set') if opt.get(k)]; from_gate = _gate_header(net, opt); t0 = time.time()
     keep_out = bool(opt.get('--outdir'))
     want_json = bool(opt.get('--json'))
     outdir = os.path.abspath(opt['--outdir'] or tempfile.mkdtemp(prefix='gmk_vcpp_'))
@@ -344,6 +361,12 @@ def dk_verify_cpp(net, opt):
                     mism.append(f'{k}: header={hv} vs cmd={cv}')
             if mism:
                 print(f'FAIL existing header {hdr} circuit options mismatch ({"; ".join(mism)}); pass matching --rs/--load/--gnd or emit a new header')
+                sys.exit(1)
+            own = header_fields(read_text(hdr).splitlines())['cfgs']; diff = _cfg_mismatch(net, opt.get('--board'), own, [c for c in cfgs_str.split(';') if c.strip()]) if own else ''
+            if diff:
+                rest = [k for k in given if from_gate or k != '--config']; out_ = f'leave out {" and ".join(rest)}' if rest else ''
+                cure = out_ if from_gate else f'give it --config "{";".join(own)}"' + (f' and {out_}' if out_ else '')
+                print(f'FAIL existing header {rel_or_abs(hdr, ".")} was made at other switch / knob positions than this command: {diff}. verify-cpp measures the header as it ships: {cure} (other positions: a new header, `dk bridge`)')
                 sys.exit(1)
         elif not is_partitioned:
             dk_emit(net, o_emit)
