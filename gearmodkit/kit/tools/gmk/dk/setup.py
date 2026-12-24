@@ -99,7 +99,7 @@ def dk_setup(net, opt, prune_dead=True):
     vs += [(f'rail {r}', r, None, 0.0, v) for r, v in fx.items() if r in netnodes and r not in gnd]
     anyn = next((n_ for n_ in sorted(netnodes - gnd) if n_ != '-' and not n_.startswith('?') and S_ok(n_, el)), None)
     if not anyn and (not pin[0] or not po[0]): sys.exit('FAIL dk: no valid node found in netlist')
-    nl_opamps = set(); gen_op = []; lib_subs = subckts(opt['--models'])[1] if opt['--models'] else {}
+    nl_opamps = set(); op_pole = {}; gen_op = []; lib_subs = subckts(opt['--models'])[1] if opt['--models'] else {}
     for ref, (typ, val, pins) in rows.items():
         if typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
             is_dual = (typ in OPAMP2 or val in OPAMP2)
@@ -108,6 +108,7 @@ def dk_setup(net, opt, prune_dead=True):
             if val.upper() in cards and cards[val.upper()][0] == 'opamp':
                 op_p.update(cards[val.upper()][1])
             elif opt['--models'] and val.upper() not in lib_subs and typ.upper() not in lib_subs: gen_op.append(f'{ref} {val}')
+            op_pole.update({f'{ref}{h}': (op_p['A0'], op_p['GBW']) for h in 'AB'})
             vhr_ = op_p['VHR']
             if pins.get(vpp_pin) in fx and pins.get('4') in fx and fx[pins[vpp_pin]] > fx[pins['4']] + 2 * vhr_:
                 vhi, vlo = fx[pins[vpp_pin]] - vhr_, fx[pins['4']] + vhr_
@@ -138,7 +139,7 @@ def dk_setup(net, opt, prune_dead=True):
             nl_opamps = {h for h in nl_opamps if h in live_a}
             used_nodes = set(roots) | set(dnodes) | {n_ for e in el for n_ in dk.element_nodes(e)}
             vs = [v_ for v_ in vs if v_[3] != 0.0 or v_[1] in used_nodes or (v_[2] is not None and v_[2] in used_nodes)]
-    m = dk.build(el, (pin[0] or anyn, None), (po[0] or anyn, po[1]), gnd, A0, GBW, GMIN, RW, vsrc=vs, extra_nodes=dnodes, nl_opamps=nl_opamps)
+    m = dk.build(el, (pin[0] or anyn, None), (po[0] or anyn, po[1]), gnd, A0, GBW, GMIN, RW, vsrc=vs, extra_nodes=dnodes, nl_opamps=nl_opamps, op_pole=op_pole)
     nv = k; Nv = np.zeros((nv, m['M'])); Ni = np.zeros((m['M'], nv)); u = m['unit']; ix = m['ix']
     for dv in devs:
         n, j, pol = dv['n'], dv['k'], dv['pol']
