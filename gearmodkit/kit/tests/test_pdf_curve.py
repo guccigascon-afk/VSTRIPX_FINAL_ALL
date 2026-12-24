@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""`tools/extra/pdf_curve.py`: the drawn (vector) lines of a PDF graph -> CSV for fit_curve.py, no browser. Usage: test_pdf_curve.py <gmk.py>.
+The PDF is written here byte by byte from known formulas: page 1 = two graphs (log y with a straight-segment curve and a Bezier curve; a min and a max line cut into dashed pieces),
+page 2 = a scanned page (one image, nothing drawn).
+1. `list` names every line (points, width, box), the grid positions and the axis numbers, so no script is needed to find them.
+2. `read` gives back the formula within 0.3 % (straight pieces, Bezier, middle of two lines, part of a line), in the CSV that fit_curve.py reads.
+3. A third axis anchor prints its error. Control: the same command with the log axis called linear is refused and writes nothing.
+4. Scanned page, missing line, missing pdfplumber: one FAIL line, no traceback."""
+import math, os, subprocess, sys, tempfile
+G = os.path.abspath(sys.argv[1]); T = os.path.dirname(G); TOOL = os.path.join(T, 'extra', 'pdf_curve.py'); fails = []; t = tempfile.mkdtemp()
+sys.path.insert(0, T)
+def chk(n, ok, why=''):
+    print(('  ok   ' if ok else '  FAIL ') + n + ('' if ok else f' :: {str(why)[-600:]}'))
+    if not ok: fails.append(n)
+def run(*a, py=('-I',)):
+    r = subprocess.run([sys.executable, '-X', 'utf8', *py, TOOL, *a], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=t, timeout=120); return r.returncode, r.stdout + r.stderr
+def fail1(rc, o, word): return rc not in (0, None) and word in o and o.count('FAIL') == 1 and 'Traceback' not in o
+
+def pdf(path, pages):
+    """pages = [(content stream, scanned?)], 600 x 400 pt, origin bottom left."""
+    obj = ['<< /Type /Catalog /Pages 2 0 R >>', None, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+           '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\n0\nendstream']; kids = []
+    for c, _ in pages:
+        kids.append(len(obj) + 1)
+        obj += [f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Contents {len(obj) + 2} 0 R /Resources << /Font << /F 3 0 R >> /XObject << /I 4 0 R >> >> >>', f'<< /Length {len(c)} >>\nstream\n{c}\nendstream']
+    obj[1] = f'<< /Type /Pages /Count {len(kids)} /Kids [{" ".join(f"{k} 0 R" for k in kids)}] >>'
+    b, at = b'%PDF-1.4\n', []
+    for i, o in enumerate(obj): at.append(len(b)); b += f'{i + 1} 0 obj\n{o}\nendobj\n'.encode('latin-1')
+    x = len(b); b += f'xref\n0 {len(obj) + 1}\n0000000000 65535 f \n'.encode() + b''.join(b'%010d 00000 n \n' % a for a in at) + f'trailer\n<< /Size {len(obj) + 1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n'.encode()
+    open(path, 'wb').write(b)
+
+# graph A: x 50..250 pt = 0..10 V, y 60..360 pt = 1e-5..1e-2 A (log). graph B: x 350..550 = 0.4..1.4 V, same y.
+Y = lambda i: 60 + 100 * math.log10(i / 1e-5); XA = lambda v: 50 + 20 * v; XB = lambda v: 350 + 200 * (v - .4)
+law = lambda v: 2e-5 * math.exp(v / 1.7)                       # straight in log y; the curve below bends
+bent = lambda v: 1e-2 / (1 + math.exp((6 - v) / .9)) ** 1.0
+seg = lambda pts: f'{pts[0][0]:.4f} {pts[0][1]:.4f} m ' + ' '.join(f'{x:.4f} {y:.4f} l' for x, y in pts[1:]) + ' S\n'
+s = '0.4 w\n' + ''.join(seg([(x0 + 40 * k, 60), (x0 + 40 * k, 360)]) for x0 in (50, 350) for k in range(6)) + ''.join(seg([(x0, 60 + 100 * k), (x0 + 200, 60 + 100 * k)]) for x0 in (50, 350) for k in range(4))
+s += 'BT /F 8 Tf ' + ''.join(f'1 0 0 1 {x} {y} Tm ({w}) Tj ' for x, y, w in [(48, 48, '0'), (127, 48, '4'), (245, 48, '10'), (20, 57, '0.01'), (28, 157, '0.1'), (36, 257, '1'), (32, 357, '10'), (344, 48, '0.4'), (544, 48, '1.4')]) + 'ET\n'
+v1 = [.5 + .05 * k for k in range(180)]; s += '1.4 w\n' + seg([(XA(v), Y(bent(v))) for v in v1 if bent(v) > 1.2e-5])
+P0, P1, P2, P3 = (60, 340), (240, 330), (70, 120), (230, 70); s += f'{P0[0]} {P0[1]} m {P1[0]} {P1[1]} {P2[0]} {P2[1]} {P3[0]} {P3[1]} c S\n'
+fwd = lambda v, d: 1e-3 * math.exp((v - .7 - d) / .1)          # min line d = -0.05, max line d = +0.05: their middle is d = 0
+for d, dash in ((-.05, '[7.5 2.8] 0 d'), (.05, '[] 0 d')):
+    p = [(XB(v), Y(fwd(v, d))) for v in (.5 + d, .62 + d, .7 + d, .9 + d)]
+    s += dash + '\n' + (''.join(seg([a, b]) for a, b in zip(p, p[1:])) if d < 0 else seg(p + [(XB(.93), Y(9.9e-3)), (XB(.95), Y(2e-5))]))      # max: one path that runs on into another line
+pdf(t + '/g.pdf', [(s + '[] 0 d\n', 0), ('q 600 0 0 400 0 0 cm /I Do Q\n', 1)])
+
+rc, o = run('list', 'g.pdf', '--page', '1', py=('-I', '-S'))
+chk('4 without pdfplumber: one FAIL line with the pip command, rc 3', rc == 3 and fail1(rc, o, '-m pip install pdfplumber'), (rc, o))
+try: import pdfplumber
+except ModuleNotFoundError: print('NOT RUN: pdfplumber not installed (the reading itself)'); sys.exit(1 if fails else 0)
+
+rc, o = run('list', 'g.pdf', '--page', '1'); L = {}
+for l in o.splitlines():
+    w = l.split()
+    if len(w) >= 7 and w[0][:1] == '#' and w[0][1:].isdigit(): L[int(w[0][1:])] = [float(x) for x in w[1:7]]              # number: points width x0 y0 x1 y1
+find = lambda n, x0, x1: next((k for k, a in L.items() if a[0] == n and abs(a[1] - 1.4) < .01 and abs(a[2] - x0) < .1 and abs(a[4] - x1) < .1), None)
+curve = find(sum(bent(v) > 1.2e-5 for v in v1), XA(next(v for v in v1 if bent(v) > 1.2e-5)), XA(v1[-1])); bez = find(2, 60, 230); lo = find(4, XB(.45), XB(.85)); hi = find(6, XB(.55), XB(.95))
+chk('1 list: every curve with its points, width and box; dashed pieces joined to one line', rc == 0 and None not in (curve, bez, lo, hi), (curve, bez, lo, hi, o))
+chk('1 list: grid positions and axis numbers', all(x in o for x in ('130.0', '240.0', '0.1@', '1.4@', '10@')), o)
+rc, o2 = run('list', 'g.pdf', '--page', '1', '--box', '320,0,600,400'); chk('1 list --box keeps the line numbers', rc == 0 and f'#{lo} ' in o2 and f'#{curve} ' not in o2, o2)
+rc, o2 = run('list', 'g.pdf', '--page', '1', '--line', str(hi)); chk('1 list --line prints the points of one line', rc == 0 and sum(l.strip()[:2] in [f'{k} ' for k in range(1, 7)] for l in o2.splitlines()) == 6, o2)
+
+A = ['--x', '50=0,250=10,130=4', '--y', '340=1e-5,40=1e-2,140=1e-3', '--ylog']; B = ['--x', '350=0.4,550=1.4,450=0.9', '--y', '340=1e-5,40=1e-2,240=1e-4', '--ylog']
+def rows(p): return [[float(x) for x in l.split(',')] for l in open(os.path.join(t, p), encoding='utf-8') if l[0] not in '#vV']
+rc, o = run('read', 'g.pdf', '--page', '1', '--line', str(curve), *A, '--src', 'demo', '--out', 'a.csv')
+r = rows('a.csv') if rc == 0 else []; e = max((abs(i / bent(v) - 1) for v, i in r), default=9)
+chk(f'2 curve within 0.3 % of its formula (worst {e:.2%})', len(r) >= 20 and e < .003, o)
+chk('2 the points cover the line from end to end', bool(r) and min(v for v, _ in r) < .9 and max(v for v, _ in r) > 9.4, r)
+head = open(t + '/a.csv', encoding='utf-8').read().splitlines()[:4] if rc == 0 else ['']
+chk('2 header names source, page, method, tool', head[0].startswith('# src=demo page=1 method=vector tool=pdf_curve') and 'v_v,i_a' in head, head)
+chk('3 the third anchor of each axis prints its error', rc == 0 and o.count('check anchor') == 2 and '0.00 %' in o, o)
+rc, o = run('read', 'g.pdf', '--page', '1', '--line', str(curve), *A[:-1], '--src', 'demo', '--out', 'bad.csv')
+chk('3 control: log axis called linear -> FAIL, no CSV', fail1(rc, o, 'check anchor') and not os.path.exists(t + '/bad.csv'), (rc, o))
+rc, o = run('read', 'g.pdf', '--page', '1', '--line', str(bez), *A, '--src', 'demo', '--out', 'b.csv')
+bz = [[(1 - u) ** 3 * a + 3 * (1 - u) ** 2 * u * b + 3 * (1 - u) * u * u * c + u ** 3 * d for a, b, c, d in zip(P0, P1, P2, P3)] for u in [k / 4000 for k in range(4001)]]
+e = max((min(math.hypot(XA(v) - x, Y(i) - y) for x, y in bz) for v, i in rows('b.csv')), default=9) if rc == 0 else 9
+chord = max(min(math.hypot(P0[0] + (P3[0] - P0[0]) * u - x, P0[1] + (P3[1] - P0[1]) * u - y) for x, y in bz[::40]) for u in (.25, .5, .75))
+chk(f'2 Bezier sampled on the curve, not at its control points (worst {e:.3f} pt; a straight line between its ends is {chord:.0f} pt off)', e < .1 and chord > 5, o)
+rc, o = run('read', 'g.pdf', '--page', '1', '--line', f'{lo},{hi}:1-4', *B, '--y-in', '1.5e-4,5e-3', '--src', 'demo', '--out', 'c.csv')
+r = rows('c.csv') if rc == 0 else []; e = max((abs(i / fwd(v, 0) - 1) for v, i in r), default=9)
+chk(f'2 middle of a min and a max line, part of a path, --y-in (worst {e:.2%})', len(r) >= 20 and e < .003 and min(i for _, i in r) >= 1.499e-4 and max(i for _, i in r) <= 5.001e-3, o)
+rc, o = run('read', 'g.pdf', '--page', '1', '--line', f'{lo},{hi}', *B, '--src', 'demo', '--out', 'bad.csv'); chk('2 a line that turns back in y has no middle: FAIL says to cut it', fail1(rc, o, ':a-b') and not os.path.exists(t + '/bad.csv'), (rc, o))
+rc, o = run('read', 'g.pdf', '--page', '1', '--line', str(curve), '--x', '50=0,250=-10', '--y', '340=-1e-5,40=-1e-2', '--ylog', '--n', '15', '--src', 'demo', '--out', 'z.csv')
+rc2, o2 = run('read', 'g.pdf', '--page', '1', '--line', str(lo), *B, '--n', '10', '--src', 'demo', '--out', 'z.csv', '--append')
+import fit_curve
+try: d = fit_curve._read_csv(t + '/z.csv', 2, kind='zener')
+except (SystemExit, OSError) as x: d = []; o2 += str(x)
+chk('2 negative axis + --append: one zener CSV that fit_curve.py reads', rc == rc2 == 0 and len(d) == 25 and sum(v < 0 and i < 0 for v, i in d) == 15 and fit_curve._read_csv(t + '/z.csv', 2, kind='zener').shape == (25, 2), o + o2)
+chk('3 no third anchor -> says so', 'no check anchor' in o, o)
+rc, o = run('read', 'g.pdf', '--page', '1', '--line', str(curve), *A, '--cols', 'vg_v=-2,va_v=x,ia_a=y', '--src', 'demo', '--out', 'k.csv')
+chk('2 --cols: a constant column for a tube or transistor line', rc == 0 and 'vg_v,va_v,ia_a' in open(t + '/k.csv').read() and all(q[0] == -2 for q in rows('k.csv')), o)
+for n, a, w in (('scanned page', ['list', 'g.pdf', '--page', '2'], 'scan'), ('line that does not exist', ['read', 'g.pdf', '--page', '1', '--line', '999', *A, '--src', 'demo', '--out', '-'], '999'), ('page that does not exist', ['list', 'g.pdf', '--page', '9'], '2 page'),
+                ('not a PDF', ['list', 'a.csv', '--page', '1'], 'a.csv'), ('no such file', ['list', 'none.pdf', '--page', '1'], 'none.pdf'), ('bad anchor', ['read', 'g.pdf', '--page', '1', '--line', str(curve), '--x', '50', '--y', '1=1,2=2', '--src', 'demo', '--out', '-'], '--x'),
+                ('log axis through zero', ['read', 'g.pdf', '--page', '1', '--line', str(curve), '--x', '50=0,250=10', '--xlog', '--y', '1=1,2=2', '--src', 'demo', '--out', '-'], '--x')):
+    rc, o = run(*a); chk('4 ' + n + ': one FAIL line', fail1(rc, o, w), (rc, o))
+print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_pdf_curve'); sys.exit(1 if fails else 0)

@@ -6,7 +6,8 @@ Trước khi tự viết script hoặc đọc bằng mắt: chạy `gmk.py tools
 |---|---|---|
 | Đồ thị trong PDF hoặc ảnh → CSV | **WebPlotDigitizer** (`WPD`, AGPL, chạy tách riêng, không chép vào kit hay plugin) | JJ E88CC trang 2, 23/12/2026, so với nét vector của chính PDF (2 đường, phần Ia > 1 mA): lệch trung vị 0,13 %, tối đa 1,34 %. Số đọc mắt cũ của cùng đồ thị (18 điểm): 9,1 % / 18,8 % |
 | Chữ, bảng số trong PDF | `pdftotext -layout`, `pdfplumber` | dùng trong `gmk.py sources` |
-| PDF có nét vector hay chỉ là ảnh quét | `pdfimages -list <pdf>`; WPD `vectors <pdf> --page N` | JJ E88CC: có nét vector; EF86 Philips, 6AS6 Tung-Sol: ảnh quét |
+| PDF có nét vector hay chỉ là ảnh quét | `pdf_curve.py list <pdf> --page N`; `pdfimages -list <pdf>`; WPD `vectors <pdf> --page N` (cần trình duyệt) | JJ E88CC: có nét vector; EF86 Philips, 6AS6 Tung-Sol: ảnh quét |
+| Đường cong vẽ bằng nét vector trong PDF → CSV | **`tools/extra/pdf_curve.py`** (cần `pip install pdfplumber`, không cần trình duyệt), xem mục dưới | Motorola 500 mW DO-35 (6-101) hình 11, đường 5,1 V, 11 điểm so với script đọc riêng: lệch tối đa 0,024 %. PDF dựng từ công thức: tối đa 0,01 % |
 | CSV → `.MODEL` | `fit_curve.py`, kiểm bằng `gmk.py curve-check`; diode, zener (có `NBV`), BJT, JFET fit thẳng trên ngspice (cần cài ngspice). `--ia-min AMP` bỏ điểm nhỏ hơn bậc đọc của máy đo và in số điểm đã bỏ (bằng chứng có bỏ điểm kiểu này không cho VERIFIED); `--loss soft_l1` chỉ dùng khi có vài điểm số hóa hỏng | `test_fit_closed_loop.py`: card biết trước → ngspice → nhiễu 1,5 % → fit. Zener cần ít nhất 3 điểm ngược và vài điểm thuận |
 | Đường cong đèn → card PENTODE/TRIODE | **VTSpicer** (`4109code/vtspicer`, MIT), model `koren`, chạy bằng Node, xem mục dưới; triode còn có `fit_curve.py triode`, đọc thẳng `.utd` | EF86 Philips, 210 điểm Ia: trung vị 3,29 %, tối đa 24,3 % (`curve-check`). Khớp đường cong chưa đủ: card đó cho gain tầng RC thấp 1,7 đến 7,0 dB so với bảng datasheet, nên phải so thêm bảng tầng khuếch đại bằng `gmk.py spice ac` |
 | File đo đèn uTracer `.utd` → subckt SPICE | [`safe-tube-model-fit`](https://github.com/ivanshyu/safe-tube-model-fit) (MIT), chỉ để đối chiếu | Cùng 210 điểm EF86, công thức `derk`: trung vị 1,16 % (tốt hơn), tối đa 35,2 % (xấu hơn). Phương trình của nó không có trong runtime của kit, nên card không dùng được cho `dk` |
@@ -45,6 +46,20 @@ Trang nhiều số đo mà không nêu máy đo, mạch đo, ảnh chụp thì c
 python3 -I kit/tools/extra/s1_check.py lvs netlist/X_R1.net sources/read2.net --save evidence/netgen.txt
 ```
 ĐẠT chỉ khi có `Result: Circuits match uniquely.` và rc 0 (netgen tự nó trả 0 cả khi lệch, tool đọc kết quả thay cho rc). Lệch thì tool in chỗ lệch: soi lại đúng chỗ đó trên bản vẽ. Hai bản cùng đọc sai một chỗ thì netgen không thấy: vẫn phải `bom-diff` và `op-compare`. Máy không cài được: Gate `- netgen: NONE <lý do>`.
+
+## pdf_curve.py: đường vẽ bằng nét vector trong PDF
+
+Thử tool này trước WebPlotDigitizer. Ví dụ đường 5,1 V của hình VZ-IZ (trục I log), rồi nửa thuận của cùng card:
+```
+T="python3 -I kit/tools/extra/pdf_curve.py"
+$T list d.pdf --page 5                      # số thứ tự các đường, vị trí lưới, chữ số nhãn trục; --box x0,y0,x1,y1 để lọc một đồ thị
+$T list d.pdf --page 5 --line 7             # tọa độ các điểm của đường 7
+$T read d.pdf --page 5 --line 7 --x 124.4=-1,496.6=-16,298.1=-8 --y 217.9=-1e-4,93.9=-1e-2,155.9=-1e-3 --ylog --src ID --out z.csv
+$T read d.pdf --page 4 --line 356,23:5-8 --x 336.2=0.4,549.5=1.1,427.6=0.7 --y 650.3=1e-3,554.7=1e-1,602.4=1e-2 --ylog --y-in 1e-3,2e-2 --src ID --out z.csv --append
+```
+- Mốc trục = vị trí đường lưới, không phải tâm chữ số. Mốc thứ ba là mốc kiểm: lệch quá 0,3 % thì FAIL (sai mốc, hoặc quên `--xlog`/`--ylog`). Dòng nghịch: ghi giá trị trục âm.
+- `356,23:5-8` = đường giữa của đường 356 (min) và điểm 5 đến 8 của đường 23 (max).
+- Đèn, transistor: mỗi đường một lệnh, `--cols vg_v=-2,va_v=x,ia_a=y`, từ đường thứ hai thêm `--append`.
 
 ## WebPlotDigitizer
 
