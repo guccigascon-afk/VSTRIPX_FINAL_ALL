@@ -95,4 +95,53 @@ class OsPick(unittest.TestCase):
     def test_a_re_run_that_does_not_confirm(self):
         rc, o, runs = self.freeze([('os_pick_CLIP.txt', 8, 5, self.N, ''), ('os_pick_CLEAN.txt', 2, 5, self.N, '')], tell='=> os-pick: no tested OS reaches the limit\n'); self.assertEqual((rc, runs), (1, ['os_pick_CLIP.txt'])); self.assertRegex(o, r'(?m)^freeze +FAIL os_pick_CLIP\.txt: fresh os-pick does not confirm --os 8')
 
+class Wrapper(unittest.TestCase):
+    """the evidence that the plugin does what Engine does is made again too: with the build on disk when it is still the one the report names, else from a fresh build in a copy"""
+    CMD = 'python3 -I ../kit/tools/extra/wrapper_check.py dsp --juce {juce} --save evidence/wrapper.txt'
+    SAME = 'PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69'
+    def freeze(self, *flags, cmd=CMD, juce=True, env=None, quick=0, fresh=SAME, stamp=None, check=0):
+        """quick = the rc of the run without a build (3 = the build on disk cannot be used), fresh = what callback_rt finds -> (exit code, text, [arguments of each wrapper_check])"""
+        from gmk.gate.wrapper_gate import harness_sha
+        with tempfile.TemporaryDirectory() as d:
+            P = os.path.join(d, 'P'); J = os.path.join(d, 'JUCE'); w = lambda p, t: (os.makedirs(os.path.dirname(os.path.join(P, p)), exist_ok=True), put(os.path.join(P, p), t)); os.makedirs(os.path.join(J, 'modules', 'juce_core'))
+            w('dsp/source/CompModel.h', '#define GMK_DK_BRIDGE 1\n'); w('dsp/CMakeLists.txt', 'x\n'); w('dsp/build/plugin/CMakeCache.txt', f'VDL_JUCE_DIR:PATH={J if juce else "/none/JUCE"}\n'); w('DECISIONS.md', '# T\n\n## Gate\n- dsp_src: dsp/source/*\n\n## Block\n### Block 1 — PASS\n- evidence/audit4b_a.txt\n')
+            st = dsp_stamp_line(P); a4 = BODY.replace('@STAMP@', st).replace('@TOOK@', ''); w('evidence/audit4b_a.txt', a4)
+            rep = lambda line, vst='0123456789abcdef': f'{st}\n# vst3 T.vst3 sha256 {vst}\n# callback_rt sha256 {harness_sha()}\n{line}\n# callback_rt (rc {0 if "ENGINE" in line else 6})\n# took 212 s\n=> {"PASS" if "ENGINE" in line else "FAIL"}\n'
+            w('evidence/wrapper.txt', (f'# cmd: {cmd.format(juce=J if juce else "/none/JUCE").replace("@P@", P)}\n' if cmd else '') + rep(self.SAME)); before = {f: read_text(os.path.join(P, f)) for f in ('evidence/wrapper.txt', 'dsp/build/plugin/CMakeCache.txt')}
+            runs, buf = [], io.StringIO()
+            def fake(c, **k):
+                if 'check' in c: return subprocess.CompletedProcess(c, check, 'bằng chứng  evidence/audit4b_a.txt\n=> PASS\n', '')
+                if not any(str(x).endswith('wrapper_check.py') for x in c): return subprocess.CompletedProcess(c, 0, a4, '')
+                a = [str(x) for x in c[c.index(next(x for x in c if str(x).endswith('wrapper_check.py'))) + 1:]]; runs.append([x.replace(d, '@') for x in a]); D = os.path.join(k['cwd'], a[0])
+                if '--no-build' in a and quick: return subprocess.CompletedProcess(c, quick, '', 'NOT RUN: no build here\n')
+                if '--no-build' not in a: self.assertFalse(os.path.realpath(D).startswith(os.path.realpath(P) + os.sep), 'a build must not touch the project'); self.assertEqual(sorted(os.listdir(D)), ['CMakeLists.txt', 'source'])
+                return subprocess.CompletedProcess(c, 0 if 'ENGINE' in fresh else 1, rep(fresh, '0123456789abcdef' if '--no-build' in a else 'fedcba9876543210'), '')
+            with mock.patch.object(freeze.subprocess, 'run', side_effect=fake), mock.patch.dict(os.environ, {'JUCE_DIR': J if env else '', 'JUCE_PATH': ''}), contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as e: freeze.cmd_freeze(['--root', P, *flags])
+            self.assertEqual({f: read_text(os.path.join(P, f)) for f in before}, before)
+            return e.exception.code, buf.getvalue(), runs
+    def test_the_build_on_disk_is_run_again_and_said(self):
+        rc, o, runs = self.freeze(); self.assertEqual((rc, runs), (0, [['dsp', '--no-build', '--root', '.']]), o); self.assertRegex(o, r'(?m)^wrapper\.txt +MATCH .*30 settings.*not built again.*T\.vst3.*sha256'); self.assertRegex(o, r'(?m)^ +evidence/wrapper\.txt +212 s$')
+    def test_no_usable_build_on_disk_a_fresh_one(self):
+        rc, o, runs = self.freeze(quick=3); self.assertEqual((rc, len(runs)), (0, 2), o); self.assertEqual(runs[1][1:], ['--juce', '@/JUCE', '--root', '.']); self.assertRegex(o, r'(?m)^wrapper\.txt +MATCH .*built again')
+    def test_a_command_without_juce_takes_the_one_of_the_last_build(self):
+        rc, o, runs = self.freeze(cmd=self.CMD.replace(' --juce {juce}', ''), quick=3); self.assertEqual((rc, runs[1][1:3]), (0, ['--juce', '@/JUCE']), o)
+    def test_juce_is_not_on_this_machine(self):
+        for c in (self.CMD, self.CMD.replace(' --juce {juce}', '')):
+            rc, o, runs = self.freeze(cmd=c, juce=False, quick=3); self.assertEqual((rc, len(runs)), (1, 1), o); self.assertRegex(o, r'(?m)^=> NOT FROZEN'); self.assertRegex(o, r'(?m)^freeze +FAIL wrapper\.txt: .*/none/JUCE')
+            self.assertRegex(o, r'python3 -I \S*wrapper_check\.py dsp --juce <JUCE> --save evidence/wrapper\.txt'); self.assertRegex(o, r'(?m)JUCE_DIR=<.*modules/juce_core')
+    def test_juce_named_by_the_environment(self):
+        rc, o, runs = self.freeze(juce=False, env=True, quick=3); self.assertEqual((rc, runs[-1][1:3]), (0, ['--juce', '@/JUCE']), o)
+    def test_the_fresh_run_disagrees(self):
+        for q in (0, 3): rc, o, _ = self.freeze(quick=q, fresh='FAIL the plugin is not Engine: stereo channel 0, plugin = -0.1 x Engine, at drive=0'); self.assertEqual(rc, 1); self.assertRegex(o, r'(?m)^freeze +FAIL wrapper\.txt.*-0\.1 x Engine')
+        rc, o, _ = self.freeze(fresh=self.SAME.replace('69', '70')); self.assertEqual(rc, 1); self.assertRegex(o, r'wrapper\.txt: DRIFT .*latency 69.*latency 70')
+    def test_a_command_that_is_missing_or_another_one(self):
+        rc, o, runs = self.freeze(cmd=''); self.assertEqual((rc, runs), (1, [])); self.assertRegex(o, r'wrapper\.txt: no `# cmd` line.*wrapper_check\.py dsp')
+        for c in ('python3 -I x.py dsp', 'sh -c wrapper_check.py', 'python3 -I ../kit/tools/extra/wrapper_check.py ../other --juce {juce}', 'python3 -I wrapper_check.py dsp dsp2', 'python3 -I wrapper_check.py dsp --juce'):
+            rc, o, runs = self.freeze(cmd=c); self.assertEqual((rc, runs), (1, []), c); self.assertRegex(o, r'wrapper\.txt: refused')
+    def test_a_command_typed_outside_the_project(self):
+        rc, o, runs = self.freeze(cmd='python3 -I kit/tools/extra/wrapper_check.py a/P/dsp --root a/P --juce {juce} --save a/P/evidence/wrapper.txt'); self.assertEqual((rc, runs), (0, [['dsp', '--no-build', '--root', '.']]), o)
+        for c in ('python3 -I /k/wrapper_check.py @P@/dsp', 'python3 -I /k/wrapper_check.py /other/machine/P/dsp --root /other/machine/P'): rc, o, runs = self.freeze(cmd=c); self.assertEqual((rc, runs), (0, [['dsp', '--no-build', '--root', '.']]), c + o)
+    def test_already_not_frozen_no_long_build(self):
+        rc, o, runs = self.freeze('--all', check=1, quick=3); self.assertEqual((rc, len(runs)), (1, 1), o); self.assertRegex(o, r'(?m)^wrapper\.txt +NOT RUN .*already NOT FROZEN')
+
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1])

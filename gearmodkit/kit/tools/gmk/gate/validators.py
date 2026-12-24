@@ -1,7 +1,7 @@
 """gmk.gate.validators — Evidence validators for verify-cpp, audit-4b, CPU, and pluginval."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import hashlib, math, os, posixpath, re, shlex, tempfile
-from gmk.core import last_block, sha
+from gmk.core import is_linear, last_block, sha
 from gmk.core import read_text
 
 
@@ -381,20 +381,11 @@ def _validate_audit4b(body, bn, accepted=False, root=None):
             errs.append(f'{bn} level block {bi_} incomplete: Null {n_null_}, abs Gain {n_gain_}, H rows {n_h_} (need 1, 1, >= 2)')
     return errs
 
-LINEAR = {'R', 'C', 'C_POL', 'C_BP', 'L', 'BUSSED_RN', 'HEAD_COIL', 'POT', 'RHEOSTAT', 'TRIMMER', 'SWITCH', 'DG411', 'DG412', 'DG413', 'TESTPOINT', 'EDGE', 'HEADER', 'SOCKET'}
-
-def audit4b_coverage(bodies, rows, saturating=()):
-    """What the cited audit-4b files leave out, taken together: -> [error]. rows = {ref: (type, value)} of the Gate board, saturating = refs of transformers with a core curve in the map.
-    (1) 3 different input levels; (2) one of them with a harmonic above the ear floor, else a product without its diodes passes (a circuit of linear parts only has none);
-    (3) every pot of the product at two positions: a product can be right at its default position only."""
+def pots_to_move(bodies, rows):
+    """{pot: (positions these audit-4b files have, another one)} of the pots that stood at one position only"""
     from gmk.core import setpos
-    errs = []; levs, loud, pots = set(), False, {}
+    pots = {}
     for body in bodies:
-        blocks = re.split(r'^(?====\s*4B\s+vs\s+4A\s+ORACLE\b)', body, flags=re.M)[1:]
-        for b in blocks:
-            m = re.search(r'([-+]?[0-9.]+)\s*dBu', b.splitlines()[0]); levs.add(round(_pfloat(m.group(1)) or 0.0, 1) if m else None)
-            loud = loud or 'KHÔNG phải PASS' not in b and any(max(_pfloat(x) or -999.0, _pfloat(y) or -999.0) >= -60.0 - 20.0 * math.log10(int(k) ** 2 / 4.0)
-                                                              for k, x, y in re.findall(r'^\s*H(\d+)\s+([^\s/]+)\s*/\s*(\S+)\s*dBc', b, re.M) if int(k) > 1)
         at = [kv.split('=', 1) for l in re.findall(r'^pots: product (\S+) = --set', body, re.M) for kv in l.split(',') if '=' in kv]
         at += [x for l in re.findall(r'^product: (.*)', body, re.M) for x in re.findall(r"'pot_(\w+)': ?([-+0-9.eE]+)", l)]
         if not at:                                            # the product does not state its pots: those of the netlist, where --set put them
@@ -403,15 +394,30 @@ def audit4b_coverage(bodies, rows, saturating=()):
                 at += [(ref, setpos(sets, ref, set())) for ref, (typ, val) in rows.items() if typ.upper() == 'POT' and '@' not in val]
         for p, v in at:
             if _pfloat(v) is not None: pots.setdefault(p, set()).add(float(v))
+    return {p: (sorted(v), 1 if max(v) <= 0.9 else 0.5) for p, v in sorted(pots.items()) if max(v) - min(v) < 0.0999}
+
+def audit4b_coverage(bodies, rows, saturating=(), constant=False):
+    """What the cited audit-4b files leave out, taken together: -> [error]. rows = {ref: (type, value)} of the Gate board, saturating = refs of transformers with a core curve in the map,
+    constant = nothing nonlinear is left in the product and os-pick confirms that nobody hears it (bridge_gate._constant_product): it has no harmonic to show at any level.
+    (1) 3 different input levels; (2) one of them with a harmonic above the ear floor, else a product without its diodes passes (a circuit of linear parts only has none);
+    (3) every pot of the product at two positions: a product can be right at its default position only."""
+    errs = []; levs, loud = set(), False
+    for body in bodies:
+        blocks = re.split(r'^(?====\s*4B\s+vs\s+4A\s+ORACLE\b)', body, flags=re.M)[1:]
+        for b in blocks:
+            m = re.search(r'([-+]?[0-9.]+)\s*dBu', b.splitlines()[0]); levs.add(round(_pfloat(m.group(1)) or 0.0, 1) if m else None)
+            loud = loud or 'KHÔNG phải PASS' not in b and any(max(_pfloat(x) or -999.0, _pfloat(y) or -999.0) >= -60.0 - 20.0 * math.log10(int(k) ** 2 / 4.0)
+                                                              for k, x, y in re.findall(r'^\s*H(\d+)\s+([^\s/]+)\s*/\s*(\S+)\s*dBc', b, re.M) if int(k) > 1)
     if len(levs) < 3: errs.append(f'audit4b: only {len(levs)} different level(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)')
-    if not loud and (saturating or any(typ.upper() not in LINEAR | {'XFMR'} for typ, _ in rows.values())):
-        errs.append('audit4b: no level with a harmonic above the ear floor (the tool says `KHÔNG phải PASS`): the nonlinear parts were not compared; raise the highest of --levels until one `THD .. dBu: PASS` line appears')
-    one = {p: sorted(v) for p, v in sorted(pots.items()) if max(v) - min(v) < 0.0999}
+    if not loud and not constant and (saturating or any(not is_linear(typ) and typ.upper() != 'XFMR' for typ, _ in rows.values())):
+        errs.append('audit4b: no level with a harmonic above the ear floor (the tool says `KHÔNG phải PASS`): the nonlinear parts were not compared; raise the highest of --levels until one `THD .. dBu: PASS` line appears; if the product differs from the Oracle up there because --linearize made its parts constant: '
+                    '`gmk.py os-pick <the same arguments> --no-auto`, then `dk bridge` without --linearize')
+    one = pots_to_move(bodies, rows)
     if one:
-        to = {p: 1 if v[-1] <= 0.9 else 0.5 for p, v in one.items()}; st = ','.join(f'{p}={x}' for p, x in to.items()); bridge = any("'pot_" in b for b in bodies)
-        errs.append('audit4b: ' + ', '.join(f'{p} only at {", ".join(f"{x:g}" for x in v)}' for p, v in one.items()) + ': a product may be right at that position only. Run it once more with each pot at least 0.1 away and cite that file: '
-                    f'`gmk.py audit-4b <the same arguments> --set {st} --params ' + (','.join(f'pot_{p}={x}' for p, x in to.items()) + ' > evidence/audit4b_pots.txt` (with --config: leave --params out)' if bridge
-                    else '<the control that turns it> > evidence/audit4b_pots.txt` (a pot that the user cannot turn is a TRIMMER in the netlist)'))
+        old = ', '.join(f'{p}=..' for p in one); new = lambda pre='': ', '.join(f'{pre}{p}={x}' for p, (_, x) in one.items()); bridge = any("'pot_" in b for b in bodies)
+        errs.append('audit4b: ' + ', '.join(f'{p} only at {", ".join(f"{x:g}" for x in v)}' for p, (v, _) in one.items()) + ': a product may be right at that position only. Run the same audit-4b command once more, each pot at least 0.1 away: '
+                    f'{new()} in place of {old} in --set / --config' + (f' and {new("pot_")} in --params (with --config: leave --params out)' if bridge
+                    else ', and in --params the control that turns it (a pot that the user cannot turn is a TRIMMER in the netlist)') + '; ONE level is enough (`--levels -10`). Save it as evidence/audit4b_pots.txt and cite it')
     return errs
 
 # 0.16.26: V Doan 16/12: "no threshold, as light as possible". 25 % was a FAIL that a busy computer decided (one binary: 25.1 % and 28.4 % an hour apart) and that no

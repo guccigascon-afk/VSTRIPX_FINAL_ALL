@@ -10,12 +10,13 @@
   4. cpu: a `g++ ... <file>.cpp -o <bin> && ./<bin>` command is rebuilt in a temp dir from files INSIDE the Project and re-measured;
      the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
-     those files are re-run too, os_pick (the file with the heaviest OS; the others too when they are quick) at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
+     those files are re-run too: wrapper.txt (plugin = Engine: the callback_rt of the build on disk when its .vst3 still has the recorded sha256, else a fresh build in a copy, which needs JUCE), os_pick (the file with the heaviest OS; the others too when they are quick) at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
 import os, pathlib, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, find_ledger, read_text
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
 from gmk.gate.bridge_gate import _ospick_counting
+from gmk.gate.wrapper_gate import wrapper_files
 from gmk.spice import lib_tags
 import audit_netlist
 
@@ -236,6 +237,45 @@ def _rerun_ospick(fp, root, timeout):
     return None
 
 
+def _rerun_wrapper(fp, root, timeout, build=True):
+    """plugin = Engine, measured again by this kit's wrapper_check.py -> (True, what was run) | (False, 'reason\\nmore lines') | (None, reason) = needs a build and build=False. Nothing in the Project is written."""
+    from gmk.admin import find_juce
+    from gmk.gate.wrapper_gate import HOW, SAME, _validate_wrapper
+    bn = os.path.basename(fp); old = read_text(fp); cmdl = _cmd_of(old); how = f'run `{HOW}` in the Project'; is_juce = lambda p: bool(p) and os.path.isdir(os.path.join(root, p, 'modules', 'juce_core'))
+    if not cmdl: return False, f'no `# cmd` line, so it proves nothing: {how}'
+    try: av = shlex.split(cmdl)
+    except ValueError as e: return False, f'unparsable # cmd ({e})'
+    ok = av[:2] == ['python3', '-I'] and len(av) > 3 and os.path.basename(av[2]) == 'wrapper_check.py'; av = av[3:]; given = {'--juce': '', '--root': '.', '--save': ''}
+    for k in given:
+        if k in av[:-1]: i = av.index(k); given[k] = av[i + 1]; del av[i:i + 2]
+    dsp = '..'; at = lambda p: os.path.join(os.path.abspath(root), p)
+    if ok and len(av) == 1 and av[0][:1] != '-':
+        try: dsp = os.path.relpath(at(av[0]), at(given['--root'])).replace(os.sep, '/')      # the command may have been typed outside the Project, or on another machine
+        except ValueError: pass                                                              # Windows: two drives
+    if dsp.split('/')[0] == '..' or not os.path.isfile(os.path.join(root, dsp, 'CMakeLists.txt')): return False, f'refused to re-run (only wrapper_check.py <dsp folder of the Project>): {cmdl[:100]}; {how}'
+    def run(*a):
+        try: return subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py'), *a, '--root', '.'], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=3 * timeout, env={**os.environ, 'GMK_TIMEOUT': f'{timeout:g}'})
+        except subprocess.TimeoutExpired as e: return subprocess.CompletedProcess(e.cmd, 1, f'FAIL did not finish in {3 * timeout:g} s', '')
+    vst = lambda b: re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', b, re.M)
+    r = run(dsp, '--no-build'); said = 'callback_rt run again, not built again: {} still has the recorded sha256'.format(', '.join(n for n, _ in vst(old)))
+    if r.returncode == 3 or r.returncode == 0 and vst(r.stdout) != vst(old):
+        if not build: return None, 'the VST3 must be built again: already NOT FROZEN, not started'
+        cache = os.path.join(root, dsp, 'build', 'plugin', 'CMakeCache.txt'); last = re.search(r'^VDL_JUCE_DIR:\w+=(.+)$', read_text(cache), re.M) if os.path.isfile(cache) else None
+        named = given['--juce'] or (last.group(1).strip() if last else ''); juce = next((p for p in (named, os.environ.get('JUCE_DIR'), os.environ.get('JUCE_PATH'), '' if named else find_juce(root)) if is_juce(p)), None)
+        if not juce:
+            return False, (f'not measured again: the VST3 must be built again and its JUCE ({named or "none named"}) is not on this machine\n  build it here: `{HOW.replace(" dsp ", f" {shlex.quote(dsp)} ")}`, then freeze again\n'
+                           '  or name JUCE to freeze: environment variable JUCE_DIR=<folder that holds modules/juce_core> (`gmk.py doctor` prints which JUCE and where to get it)')
+        with tempfile.TemporaryDirectory(prefix='gmk_freeze_vst3_') as td:      # a copy: a build in the Project would replace the .vst3 that pluginval tested
+            d = os.path.join(td, 'dsp'); shutil.copytree(os.path.join(root, dsp), d, ignore=lambda p, names: ['build'] if os.path.realpath(p) == os.path.realpath(os.path.join(root, dsp)) and 'build' in names else [])
+            r = run(d, '--juce', os.path.abspath(os.path.join(root, juce)))
+        said = 'VST3 built again in a copy'
+    errs = _validate_wrapper(r.stdout, bn)
+    if r.returncode or errs: return False, next((e.removeprefix(bn + ' ') for e in errs if 'FAIL' in e and '=> FAIL' not in e), None) or f're-run rc {r.returncode}: ' + ((r.stderr.strip() or r.stdout.strip() or '(no output)').splitlines()[-1])[-160:]
+    was, now = (SAME.search(b) for b in (old, r.stdout))
+    if not was or was.group(0) != now.group(0): return False, f'DRIFT stored `{was.group(0) if was else "no PLUGIN = ENGINE line"}`, fresh `{now.group(0)}`'
+    return True, f'plugin = Engine at {now.group(1)} settings ({said})'
+
+
 def _took(fp):
     """seconds the stored run took (its last `# took N s` line), None = the file does not say"""
     v = re.findall(r'^# took (\d+) s', read_text(fp), re.M)
@@ -272,6 +312,7 @@ def cmd_freeze(a):
     extra, op_fs, op_no = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root)), ledger)
     kinds = {rel: _kind(rel, root) for rel in cited + extra}
     todo = [rel for rel in cited + extra if kinds[rel]] + [os.path.relpath(f, root) for f in op_fs]
+    wraps = [os.path.relpath(f, root).replace(os.sep, '/') for f in wrapper_files(root)]; todo += wraps
     if todo:
         secs = [_took(os.path.join(root, rel)) for rel in todo]; n_no = secs.count(None)
         print(f'freeze: re-runs {len(todo)} evidence file(s), {sum(s or 0 for s in secs)} s last time' + (f' + {n_no} with no time in it' if n_no else ''))
@@ -321,6 +362,10 @@ def cmd_freeze(a):
         es += drift[:3]
         lines.append(f'{bn:44s} ' + (f'MATCH {n} rows (tol {"1 %" if measured else f"{TOL:g}"})' if not es else 'FAIL ' + es[0][:100]))
         bad += [f'{bn}: {e} (run its `# cmd` again, it saves the measured numbers)' if measured else e for e in es]
+    for rel in wraps:
+        fp = os.path.join(root, rel); bn = os.path.basename(rel); ok, say = _rerun_wrapper(fp, root, to if fixed else max(3600.0, limit(fp)), build=not bad); say, *more = say.split('\n')
+        lines += [f'{bn:44s} ' + {True: 'MATCH ', False: 'FAIL ', None: 'NOT RUN '}[ok] + say, *more]
+        if ok is False: bad.append(f'{bn}: {say}')
     for op_f in op_fs:
         if bad: break
         err = _rerun_ospick(op_f, root, max(3 * to, limit(op_f))); bn = os.path.basename(op_f)

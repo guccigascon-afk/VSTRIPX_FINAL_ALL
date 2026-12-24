@@ -2,7 +2,7 @@
 """C2 (blind audit 24/12): a plugin that multiplied its output by -0.1 was FROZEN, because every measurement stops at Engine.
 tools/extra/wrapper_check.py builds the plugin, runs the kit's callback_rt (plugin against Engine) and writes evidence/wrapper.txt; check --release asks for it.
 The part that builds a real VST3 (~5 min) runs only with GMK_JUCE=<JUCE source root>. rc 0 = all pass."""
-import os, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(HERE); GMK = os.path.join(KIT, 'tools', 'gmk.py'); WC = os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py')
 BS = os.path.join(KIT, '..', 'fixtures', 'bridge_suite'); sys.path.insert(0, os.path.join(KIT, 'tools'))
 from gmk.core import dsp_stamp_line, parse_dsp_stamp
@@ -71,6 +71,8 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
     rc, o = run(WC, os.path.join(td, 'none'), '--root', td); chk('no such dsp folder -> rc 2', rc == 2 and 'Traceback' not in o, (rc, o))
     Q = os.path.join(td, 'q'); rc, o = run(GMK, 'init', Q, '--name', 'Wrap', '--code', 'Wrp1', '--comp-base'); assert rc == 0, o
     rc, o = run(WC, os.path.join(Q, 'dsp'), '--root', Q, '--juce', os.path.join(td, 'nojuce')); chk('no JUCE -> rc 3 NOT RUN, not a pass', rc == 3 and 'NOT RUN' in o and '=> PASS' not in o, (rc, o))
+    rc, o = run(WC, os.path.join(Q, 'dsp'), '--root', Q, '--no-build'); chk('--no-build where nothing is built -> rc 3 NOT RUN', rc == 3 and 'NOT RUN' in o, (rc, o))
+    rc, o = run(WC, os.path.join(Q, 'dsp'), '--root', Q, '--no-build', '--save', os.path.join(td, 's.txt')); chk('--no-build makes no evidence file -> rc 2', rc == 2 and not os.path.exists(os.path.join(td, 's.txt')), (rc, o))
     wr(os.path.join(Q, 'dsp', 'tests', 'callback_rt.cpp'), 'int main(){return 0;}\n')
     rc, o = run(WC, os.path.join(Q, 'dsp'), '--root', Q, '--juce', td); chk('a callback_rt.cpp that is not the kit\'s -> rc 1, says what to copy', rc == 1 and 'callback_rt.cpp' in o and 'cp ' in o, (rc, o))
 
@@ -83,6 +85,11 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
         dp = os.path.join(Q, 'DECISIONS.md'); wr(dp, rd(dp).replace('- dsp_src: <dsp/source/*>', '- dsp_src: dsp/source/*'))
         rc, o = run(WC, 'dsp', '--juce', J, '--save', 'evidence/wrapper.txt', cwd=Q); n, b = gate(Q)
         chk('real VST3, untouched: rc 0, PLUGIN = ENGINE, and check --release takes the file', rc == 0 and 'PLUGIN = ENGINE' in o and b == 'PASS', (rc, o, b))
+        chk('the report says how long it took', re.search(r'(?m)^# took \d+ s$', rd(E)), rd(E))
+        from gmk import freeze; tree = lambda: {f: (os.path.getsize(f), os.stat(f).st_mtime_ns) for d, _, fs in os.walk(Q) for f in (os.path.join(d, x) for x in fs)}; t0 = tree()
+        ok, say = freeze._rerun_wrapper(E, Q, 3600.0); chk('freeze: the build on disk is run again, nothing in the project changes', ok and 'not built again' in say and tree() == t0, (ok, say))
+        cpp = os.path.join(D, 'source', 'PluginProcessor.cpp'); os.utime(cpp); t0 = tree(); ok, say = freeze._rerun_wrapper(E, Q, 3600.0); chk('freeze: a source newer than the build -> a fresh build in a copy, nothing in the project changes', ok and 'built again' in say and 'not built' not in say and tree() == t0, (ok, say))
+        run(WC, 'dsp', cwd=Q)
         cpp = os.path.join(D, 'source', 'PluginProcessor.cpp'); hh = cpp[:-3] + 'h'; s = rd(cpp); h = rd(hh)
         for f, t, x, y, say in ((hh, h, 'setLatencySamples(engine.latencySamples())', 'setLatencySamples(sr>50000.?0:engine.latencySamples())', 'latency'),
                                 (cpp, s, 'state.replaceState(juce::ValueTree::fromXml(*x))', '(void)x', 'saved'), (cpp, s, 'bypass->load(std::memory_order_relaxed)>.5f', 'false', 'bypass'),

@@ -51,7 +51,7 @@ Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, M
 ## Lệnh
 
 ```
-gmk.py freeze [--root P] [--timeout S]      # bước cuối: chạy lại verify-cpp / audit-4b / CPU / anchor / curve-check theo dòng `# cmd` rồi chấm số MỚI; rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT
+gmk.py freeze [--root P] [--timeout S]      # bước cuối: chạy lại verify-cpp / audit-4b / CPU / anchor / curve-check / wrapper_check (plugin = Engine; build VST3 lại nếu bản trên đĩa đã khác, cần JUCE: đặt JUCE_DIR) theo dòng `# cmd` rồi chấm số MỚI; rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT
 gmk.py [--timeout SEC] check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json]
                                             # gate + handoff; exit codes: 0=PASS, 1=FAIL, 2=ACCEPT_PENDING, 3=TOOL_ERROR/TIMEOUT
                                             # --release: numeric threshold re-validation on verify_cpp/audit4b/curve-check/cpu/pluginval

@@ -5,7 +5,7 @@ from gmk.core import HERE, parse_dsp_stamp, sha
 from gmk.core import read_text
 
 
-from gmk.gate.approvals import _has_valid_accept, _pfloat, strip_fences
+from gmk.gate.approvals import _generated_dk_headers, _has_valid_accept, _pfloat, strip_fences
 from gmk.gate.validators import _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad
 
 def _emit_cfgs(lines):
@@ -44,7 +44,7 @@ def _regen_generated(root, cfg, netp):
         cmd = [sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'dk', 'emit', os.path.relpath(netp, root), '--models', lib_p, '--map', map_p,
                '--config', ';'.join(cfgs), '--name', name] + args
         for k in ('rs', 'load', 'gnd'):
-            if k in circ: cmd += [f'--{k}', circ[k]]
+            if circ.get(k, '-') != '-': cmd += [f'--{k}', circ[k]]      # '-' = not given
         with tempfile.TemporaryDirectory(prefix='gmk_regen_') as td:
             r = subprocess.run(cmd + ['--outdir', td], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, cwd=root)
             gp = os.path.join(td, stem)
@@ -71,9 +71,13 @@ def _ospick_loose(body):
         if not ok: return v
     return ''
 
-def _ospick_outputs(root):
-    """Every file of the project that holds an os-pick output, known by its content, or is an os_pick*.txt|log: [(path, text)]. Not read: superseded/, binaries, the ledger (it may quote one)."""
-    out = []
+_OSPICK_OUT = r'^(?:os-pick: Oracle \(|os-pick .*: NMR limit |# gmk \S+ os-pick \| netlist |=> os-pick: )'
+_OSPICK_CUT = r'^(?:# netlist |# cmd.*\bos-pick\b|os-pick: building |product: --set |\s*\d+x\b.*worst NMR |FAIL |Traceback |Terminated|Killed|Segmentation fault)'      # what a run that died early leaves behind
+
+def _ospick_outputs(root, ledger=''):
+    """Every file of the project that holds an os-pick output, known by its content: [(path, text)]. An os_pick*.txt|log counts too when it is empty or holds the start of a run (killed); a note of that name does not.
+    Not read: superseded/, binaries, the ledger, and a .md that quotes a verdict (CASE_STUDY.md tells of the old ones) unless the ledger cites it or it holds the header line of a run."""
+    out = []; led = strip_fences(ledger).replace('\\', '/')
     for dp, dn, fn in os.walk(root):
         dn[:] = sorted(d for d in dn if d not in ('superseded', '.git', '__pycache__') and not d.lower().endswith('.vst3'))
         for f in sorted(fn):
@@ -82,7 +86,9 @@ def _ospick_outputs(root):
             with open(p, 'rb') as fh: b = fh.read(4096); utf16 = b[:2] in (b'\xff\xfe', b'\xfe\xff') or b[1:2] == b[3:4] == b'\0' != b[:1]; b = b if b'\0' in b and not utf16 else b + fh.read()
             if not named and (b'\0' in b[:4096] and not utf16 or not utf16 and b'os-pick' not in b): continue
             t = read_text(p)
-            if re.search(r'^(?:os-pick: Oracle \(|os-pick .*: NMR limit |# gmk \S+ os-pick \| netlist |=> os-pick: )', t, re.M) or named and (named.group(1).lower() == 'txt' or not t.strip()): out.append((p, t))
+            if f.lower().endswith('.md') and not re.search(r'^# gmk \S+ os-pick \| netlist ', t, re.M):
+                if not re.search(rf'(?<![\w./-])(?:\./)?{re.escape(os.path.relpath(p, root).replace(os.sep, "/"))}(?![\w-])', led): continue
+            if re.search(_OSPICK_OUT, t, re.M) or named and (not t.strip() or re.search(_OSPICK_CUT, t, re.M)): out.append((p, t))
     return out
 
 def _ospick_runs(body):
@@ -130,7 +136,7 @@ def _ospick_counting(root, net_sha, ledger):
     m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', strip_fences(ledger), re.M)
     lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
     picks = []
-    for f, body in _ospick_outputs(root):
+    for f, body in _ospick_outputs(root, ledger):
         rel = os.path.relpath(f, root).replace('\\', '/'); runs = _ospick_runs(body)
         why, cmd = _ospick_bad_run(body, net_sha)
         if why:
@@ -160,6 +166,21 @@ def _ospick_misses(cfgs, ids, runs):
         if not any(all(same(setpos(x, k, set()), v) for k, v in sw) for x in sets): out.append(nm)
     return out
 
+def _bridge_models(root):
+    """Every CompModel.h that `dk bridge` wrote for this project"""
+    import glob
+    return sorted(f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True) if not {'superseded', 'fixtures'} & set(f.replace('\\', '/').split('/')) and 'GMK_DK_BRIDGE' in read_text(f)[:400])
+
+def _constant_product(root, cfg, net_sha, ledger):
+    """True: no nonlinear part is left in the `dk bridge` product (`nl ports 0` in every config of its headers, which the release makes again from the emit: line and the netlist)
+    and an os-pick that counts measured that --linearize list against the full circuit: nobody hears the difference."""
+    import glob
+    hdrs = [h for c in _bridge_models(root) for h in glob.glob(os.path.join(glob.escape(os.path.dirname(c)), '*_dk.h'))]
+    made = {os.path.realpath(os.path.join(root, rel)) for rel, _ in _generated_dk_headers(root, {'dsp': cfg.get('dsp', [])})}
+    ports = [re.findall(r'^// .* nl ports (\d+)\s*$', read_text(h), re.M) for h in hdrs]
+    if not hdrs or not all(p and set(p) == {'0'} for p in ports) or not {os.path.realpath(h) for h in hdrs} <= made: return False
+    return any(re.search(r'^product: .*\| --linearize [^-\s]\S* \(Oracle: full circuit\)', t, re.M) for _, t, _ in _ospick_counting(root, net_sha, ledger)[0])
+
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
     (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product.
@@ -167,8 +188,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     before, an os-pick of another circuit or a 5 kHz audit ending in `=> SỬA` satisfied this gate."""
     import glob
     rd = lambda f: read_text(f)
-    cm = sorted(f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)
-                if 'superseded' not in f.replace('\\', '/').split('/') and 'fixtures' not in f.replace('\\', '/').split('/') and 'GMK_DK_BRIDGE' in rd(f)[:400])
+    cm = _bridge_models(root)
     if not cm: return 0, []
     k_os_vals = []
     for cf in cm:
