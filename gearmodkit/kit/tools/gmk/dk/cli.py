@@ -1,9 +1,9 @@
 """gmk.dk.cli — cmd_dk, dk_nl, and dk_verify_cpp entry points."""
-import cmath, math, os, shutil, sys
+import cmath, math, os, shutil, sys, time
 from gmk.core import (
     ngspice_bin, json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HERE, RW, VERSION,
     build_cpp, dsp_stamp_line, is_generated_dk_header, is_partitioned_header, parse_dk_circuit_line,
-    register_opamps_from_lib, register_opamps_from_spec, rel_or_abs, run_cmd, sha,
+    find_ledger, gate_cfg, read_text, register_opamps_from_lib, register_opamps_from_spec, rel_or_abs, run_cmd, sha,
 )
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
@@ -16,7 +16,7 @@ from gmk.dk.setup import dk_setup, dk_sweep
 from gmk.dk.emit import dk_emit
 from gmk.dk.bridge import dk_bridge
 from gmk.dk.partition import dk_partition
-from gmk.dk.regen import dk_regen
+from gmk.dk.regen import dk_regen, header_fields
 
 def cmd_dk(a):
     """gmk.py dk fr|ir <net> --in N[,M] --out N[,M] [--map sync_map.tsv] [--board B] [--set ..] [--close ..] [--gnd 0V,V+,V-]
@@ -87,6 +87,7 @@ def dk_nl(a):
       dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--config ...] [--table ...] [--no-sym-fold]
       dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 4] [--config ...] [--null-freqs 1000,5000,15000]
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
+                    in a Project whose Gate names a `dk bridge` header, leave out --outdir: it tests that header, as it ships (this is the release evidence)
       dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
       dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
@@ -274,12 +275,30 @@ def _fk(f):
     return f'{f / 1000:g}k' if f >= 1000 else f'{f:g}'
 
 
+def _gate_header(net, opt):
+    """--outdir/--name not given and the Gate of the Project in the current folder names one `dk bridge` header: test that header as it ships. Fills in `opt` and `_raw_a` (the `# cmd` line) what the
+    command left out: --outdir, --name and the --config, --linearize, --rs, --load, --gnd of the header. An option that was given stays: it is compared with the header. -> line to print, or ''."""
+    raw = opt.get('_raw_a') or []; dec, _ = find_ledger('.', None)
+    if not dec or not raw or '--outdir' in raw or '--name' in raw: return ''
+    hs = {h for d in gate_cfg(read_text(dec)).get('dsp', []) for h in [os.path.normpath(d.split('+')[0].split('@')[0]).replace('\\', '/')] if h.endswith('_dk.h') and is_generated_dk_header(h)
+          and os.path.isfile(os.path.join(os.path.dirname(h), 'CompModel.h')) and 'GMK_DK_BRIDGE' in read_text(os.path.join(os.path.dirname(h), 'CompModel.h'))[:400]}
+    if len(hs) != 1: return ''
+    h = hs.pop(); f = header_fields(read_text(h).splitlines())
+    if f['inputs'] and f['inputs'][0][2] != sha(net, 64): return f'# header from the Gate not used: {h} was made on another state of the netlist. This run is no release evidence: run it again after `dk bridge` / `dk regen`'
+    args = f['args'] or []; add = ['--outdir', os.path.dirname(h) or '.', '--name', os.path.basename(h)[:-5]]
+    for k, v in (('--config', ';'.join(f['cfgs']) if '--set' not in raw or len(f['cfgs']) > 1 else ''), ('--linearize', args[args.index('--linearize') + 1] if '--linearize' in args else ''), *((f'--{c}', f['circ'].get(c)) for c in ('rs', 'load', 'gnd'))):
+        if k not in raw and v and v not in ('-', opt.get(k)): add += [k, v]
+    opt.update(zip(add[::2], add[1::2])); opt['_raw_a'] = [*raw, *add]
+    return '# header from the Gate: ' + ' '.join(add) + ' (the product as it ships)'
+
+
 def dk_verify_cpp(net, opt):
     """dk verify-cpp <net> --models lib --map m [--config NAME=SET;..] [--name ns] [--outdir DIR] --in A[,B] --out C[,D]
        [--fs 48000] [--os 4] [--f 1000] [--null-freqs 1000,5000,15000] [--level 0] [--dur 0.05] [--bench-sec 0.5]
     Automated WP6 pipeline: emit -> check_sync -> g++ -Werror -> null <= -120 dB (partitioned: --null, -60) at --f and at every --null-freqs tone
     (worst tone = the verdict) -> CPU benchmark -> aliasing floor."""
     import tempfile, numpy as np
+    from_gate = _gate_header(net, opt); t0 = time.time()
     keep_out = bool(opt.get('--outdir'))
     want_json = bool(opt.get('--json'))
     outdir = os.path.abspath(opt['--outdir'] or tempfile.mkdtemp(prefix='gmk_vcpp_'))
@@ -334,6 +353,7 @@ def dk_verify_cpp(net, opt):
         _hdr_label = (hdr if not keep_out else rel_or_abs(hdr, '.')).replace('\\', '/')
         _hdr_tag = ' (temp)' if not keep_out else ''
         print(f'# verify-cpp header: {_hdr_label}{_hdr_tag} sha256 {sha(hdr, 8)} | rs {cur_circ["rs"]} | load {cur_circ["load"]} | gnd {cur_circ["gnd"]}')
+        if from_gate: print(from_gate)
         # 1. check_sync (no SHADOW)
         cs_cmd = [sys.executable, os.path.join(HERE, 'check_sync.py'), net, hdr]
         if opt.get('--map'): cs_cmd += [opt['--map']]
@@ -587,6 +607,7 @@ int main() {{
                         'gain_diff_db': round(20.0 * math.log10(max(abs(gain), 1e-30)), 4),
                     }
                     print(f'oracle wav  : null {nd_w:7.2f} dB ({"PASS" if ok_w else "FAIL"} <= -60 dB) | lag {lag:+.2f} spl | gain_diff {20*math.log10(max(abs(gain),1e-30)):+.3f} dB')
+        print(f'# took {time.time() - t0:.0f} s')      # freeze lists it
         if want_json:
             import json; print(json.dumps(json_schema_v1('dk verify-cpp', bool(all_ok), compile=True, check_sync=bool(cs_ok), configs=j_cfgs, oracle=j_oracle)))
         if not all_ok: sys.exit(1)

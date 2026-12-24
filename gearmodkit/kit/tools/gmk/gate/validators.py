@@ -35,7 +35,7 @@ def _is_in_tmp(entry, tmp_roots):
     )
 
 
-def _check_verify_cpp_outdir(cmd_line, bn, root=None):
+def _check_verify_cpp_outdir(cmd_line, bn, root=None, want='--outdir <dir> --name <name>'):
     """Validate that a verify-cpp `# cmd:` line passes a real in-Project `--outdir`."""
     try:
         tokens = _split_cmd_tokens(cmd_line)
@@ -55,7 +55,7 @@ def _check_verify_cpp_outdir(cmd_line, bn, root=None):
             outdirs.append(tok.split('=', 1)[1])
         i += 1
     if not outdirs:
-        return [f'{bn} `# cmd:` lacks `--outdir`; re-run `dk verify-cpp --outdir <dir> --name <name>`']
+        return [f'{bn} `# cmd:` lacks `--outdir`; re-run `dk verify-cpp {want}`']
     errs = []
     tmp_roots = _tmp_roots()
     root_real = os.path.realpath(root) if root is not None else None
@@ -82,6 +82,18 @@ def _check_verify_cpp_outdir(cmd_line, bn, root=None):
             if not (cand_real == root_real or cand_real.startswith(root_real + os.sep)):
                 errs.append(f'{bn} `--outdir` path {od!r} escapes Project root (outside Project)')
     return errs
+
+
+def _verify_cpp_rerun(body, header):
+    """-> ('--outdir D --name N' of the shipped header, the command of this file with them)."""
+    d, n = posixpath.split(header); want = f'--outdir {shlex.quote(d or ".")} --name {shlex.quote(n[:-5] if n.endswith("_dk.h") else n)}'
+    m = re.search(r'^#\s*cmd[^:\n]*:\s*(.*\bverify-cpp\b.*)$', body, re.M); cmd = 'gmk.py dk verify-cpp <net> ...'
+    if m:
+        try: t = _split_cmd_tokens(m.group(1))
+        except ValueError: t = []
+        t = [x for i, x in enumerate(t) if x not in ('--outdir', '--name') and not x.startswith(('--outdir=', '--name=')) and not (i and t[i - 1] in ('--outdir', '--name'))]
+        if t: cmd = shlex.join(t)
+    return want, f'{cmd} {want}'
 
 
 def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped_dk_headers=None, root=None):
@@ -150,7 +162,7 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped
         errs.append(f'{bn} missing `oracle ngspice:` line (run `dk verify-cpp --oracle-spice`; ngspice is the independent check)')
     # D1: when the Project ships a generated DK header (`dk emit` / `dk partition`), verify-cpp must test that exact header
     if shipped_dk_headers:
-        clean_body = strip_fences(body)
+        clean_body = strip_fences(body); want_, rerun_ = _verify_cpp_rerun(clean_body, posixpath.normpath(shipped_dk_headers[0][0].replace('\\', '/'))); n_before = len(errs)
         shipped_entries = []
         for h_rel, h_sha in shipped_dk_headers:
             h_norm = posixpath.normpath(h_rel.replace('\\', '/'))
@@ -159,12 +171,12 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped
         hlines = [h.strip() for h in re.findall(r'^#\s*verify-cpp\s+header:\s*(.*)$', clean_body, re.M)]
         if re.search(r'[/\\]tmp[/\\]gmk_vcpp_|gmk_vcpp_', body):
             prefix = '' if hlines else 'legacy report '
-            errs.append(f'{bn} {prefix}references temporary `/tmp/gmk_vcpp_` header instead of shipped DK header; re-run with `--outdir`')
+            errs.append(f'{bn} {prefix}references temporary `/tmp/gmk_vcpp_` header instead of shipped DK header; re-run with `{want_}`')
         if hlines:
             seen_valid = set()
             for hline in hlines:
                 if re.search(r'\(temp\)', hline, re.I):
-                    errs.append(f'{bn} tested a temporary header (`(temp)`) instead of the shipped DK header; re-run `dk verify-cpp --outdir <dir> --name <name>`')
+                    errs.append(f'{bn} tested a temporary header (`(temp)`) instead of the shipped DK header; re-run `dk verify-cpp {want_}`')
                     continue
                 if re.search(r'[/\\]tmp[/\\]gmk_vcpp_|gmk_vcpp_', hline):
                     errs.append(f'{bn} `# verify-cpp header:` references temporary `/tmp/gmk_vcpp_` header ({hline[:80]!r})')
@@ -221,12 +233,13 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped
         cmd_lines = re.findall(r'^#\s*cmd[^:\n]*:\s*(.*)$', clean_body, re.M)
         if not cmd_lines:
             if hlines:
-                errs.append(f'{bn} missing `# cmd:` line (cannot verify `--outdir`); re-run `dk verify-cpp --outdir <dir> --name <name>`')
+                errs.append(f'{bn} missing `# cmd:` line (cannot verify `--outdir`); re-run `dk verify-cpp {want_}`')
             else:
-                errs.append(f'{bn} legacy report missing `# verify-cpp header:` and `# cmd:` lines; re-run `dk verify-cpp --outdir <dir> --name <name>`')
+                errs.append(f'{bn} legacy report missing `# verify-cpp header:` and `# cmd:` lines; re-run `dk verify-cpp {want_}`')
         else:
             for cl in cmd_lines:
-                errs.extend(_check_verify_cpp_outdir(cl.strip(), bn, root=root))
+                errs.extend(_check_verify_cpp_outdir(cl.strip(), bn, root=root, want=want_))
+        if len(errs) > n_before: errs[n_before] += f'. In the Project run: {rerun_} (its output replaces {bn})'
     return errs
 
 def check_audit4b_product_paths(cmd_line, root):
