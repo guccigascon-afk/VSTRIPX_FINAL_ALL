@@ -530,7 +530,7 @@ def _cmd_anchor_fit_physical(a):
     opt = {
         '--targets': None, '--bounds': None, '--root': '.', '--board': None, '--models': None, '--map': '',
         '--set': '', '--close': '', '--gnd': '0V,GND', '--in': None, '--out': None,
-        '--load': '', '--rs': '0', '--core': 'on', '--maxiter': '30', '--fit': '',
+        '--load': '', '--rs': '0', '--core': 'on', '--maxiter': '30',
     }
     for k in opt:
         if k in a:
@@ -651,6 +651,7 @@ def cmd_anchor(a):
     """gmk.py anchor <net> [<net2> ...] --targets targets.tsv [--root DIR] [--board B] [--models L] [--map M]
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
                  [--save evidence/anchor_main.txt] [--json]
+    gmk.py anchor fit-physical <net> --targets targets.tsv --bounds K=lo:hi[,K2=lo2:hi2] [--maxiter 30] [the options above except --save]
     Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
     with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps.
     targets.tsv column tol: `-` = kit default, a number, number%, or `res=<step>` = the maker prints the number with that step ("+48 dB" -> res=1):

@@ -91,15 +91,18 @@ from gmk.stage import cmd_stage
 from gmk.study import cmd_study
 
 def help_text(cmd, cmds):
-    """`gmk.py <cmd> --help`: the blocks of the usage text that name <cmd>, else the function's docstring, else all of it."""
+    """`gmk.py <cmd> --help`: the blocks of the usage text that name <cmd>, then the function's docstring when it names a flag they do not (or there is no block), else all of it."""
     blocks, cur = [], None
     for l in __doc__.splitlines():
         if l.startswith('  gmk.py '): cur = [l]; blocks.append(cur)
         elif cur is not None and l.startswith('     '): cur.append(l)
         else: cur = None
     pick = [b for b in blocks if re.search(r'(^|\| )' + re.escape(cmd) + r'\b', b[0][len('  gmk.py '):].replace('[', ' ')) and cmd in cmds]
-    if pick: body = '\n'.join('\n'.join(b) for b in pick)
-    elif cmd in cmds and cmds[cmd].__doc__: body = cmds[cmd].__doc__.strip()
+    doc = (cmds[cmd].__doc__ or '').strip() if cmd in cmds else ''; flags = lambda t: set(re.findall(r'--[a-z][a-z0-9-]*', t))
+    if pick:
+        body = '\n'.join('\n'.join(b) for b in pick)
+        if flags(doc) - flags(body): body += '\n\n' + doc
+    elif doc: body = doc
     else: body = __doc__.strip()
     return f'usage: gmk.py {cmd if cmd in cmds else "<command>"} ...\n{body}\n'
 
