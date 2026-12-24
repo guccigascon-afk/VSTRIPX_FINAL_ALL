@@ -6,7 +6,7 @@
 ## Bước
 - Tool: `gmk.py tools S1`.
 1. Dựng `netlist/<MÁY>_R1.net` đúng `.section <BOARD> 1` và pin.
-   - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist hay ghi tỉ số tổng (2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau biến áp.
+   - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist hay ghi tỉ số tổng (2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau.
 2. Chạy `python3 -I <kit>/tools/extra/s1_check.py`:
    - `bom-diff <net> <BOM.csv> --board <B> [--allow REF:NET=BOM,..] [--ignore REF,..]`
    - Đọc ảnh schematic hai lần độc lập ra hai `.net`, so bằng `netgen-lvs`: phải có `Circuits match uniquely.`
@@ -23,4 +23,4 @@
 
 ## Xử lý kẹt
 - Số đồ thị: tool số hóa ở `kit/TOOLS.md` → CSV → `targets.tsv`/`fit_curve.py`.
-- Lệch `op-compare`: kiểm `V+`/`V-` ở `sync_map.tsv` hoặc `--mode spice`. Thiếu `.model`: `audio_std.lib`/`fit_curve.py`; `.cir`/`.sub` tải về: `extra/check_deck.py`.
+- Lệch `op-compare`: kiểm `V+`/`V-` ở `sync_map.tsv` hoặc `--mode spice`. Thiếu `.model`: `audio_std.lib`/`fit_curve.py`; `.cir` tải về: `extra/check_deck.py`.
