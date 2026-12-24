@@ -225,6 +225,7 @@ def cmd_curve_check(a):
     args = list(a)
     if len(args) < 3:
         usage_exit(cmd_curve_check.__doc__)
+    import numpy, scipy.optimize                         # fit_curve.py (a child process) needs both: gmk.py reports a missing one in one line
     if '--out' not in args:
         pos = []
         i = 0

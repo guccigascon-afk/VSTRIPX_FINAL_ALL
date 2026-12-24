@@ -135,3 +135,8 @@ if __name__ == '__main__':
     except FileNotFoundError as e:
         print(f'FAIL tool not found: {e}', file=sys.stderr)
         sys.exit(EXIT_TOOL_ERROR)
+    except ModuleNotFoundError as e:
+        mod = (e.name or '').split('.')[0]
+        if mod not in ('numpy', 'scipy'): raise                          # a missing module of the kit is a bug: keep the traceback
+        print(f'FAIL {mod} is not installed for this Python: "{sys.executable}" -m pip install {mod}', file=sys.stderr)
+        sys.exit(EXIT_TOOL_ERROR)
