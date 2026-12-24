@@ -111,6 +111,18 @@ def main():
     case('three configs, evidence of the first alone fails and names the other two', 8, 8, [], 1, True, configs=three, more=one(0, 'MID'), want=('config HIGH, LOW',), no=('MID',))
     case('two configs in one --config file, LOW left out', 8, 8, [], 1, True, configs=three, more={'audit4b.txt': '--- config MID, 1000 Hz: --set A=1\n' + C(0, '1000') + '--- config HIGH, 5000 Hz: --set A=2\n' + C(1, '5000')}, want=('config LOW',), no=('MID', 'HIGH'))
     case('the evidence of a config that fails, or is of another netlist, does not count', 8, 8, [], 1, True, configs=three, more={**one(0, 'MID'), 'audit4b_HIGH.txt': C(1, '1000', null='-20.0'), 'audit4b_LOW.txt': C(2, '1000', s='deadbeef')}, want=('config HIGH, LOW',))
+    # a failing audit-4b that a human ACCEPTed covers its config: that config was measured, and `check` shows it as ACCEPT
+    LOWBAD = C(2, '1000', null='-40.0', v='=> S\u1eecA').replace('dB  PASS\nGain', 'dB  S\u1eecA\nGain'); four = {**one(0, 'MID'), **one(1, 'HIGH')}
+    case('LOW fails and is ACCEPTed: covered', 8, 8, [], 1, False, configs=three, more={**four, 'audit4b_LOW.txt': LOWBAD}, ledger=acc(LOWBAD, 'audit4b_LOW.txt'))
+    case('LOW fails, no ACCEPT: not covered', 8, 8, [], 1, True, configs=three, more={**four, 'audit4b_LOW.txt': LOWBAD}, want=('config LOW', 'audit4b_LOW.txt (failing verdict)'))
+    case('LOW fails, ACCEPT of an older file: not covered', 8, 8, [], 1, True, configs=three, more={**four, 'audit4b_LOW.txt': LOWBAD}, ledger=acc(LOWBAD + 'x', 'audit4b_LOW.txt'), want=('config LOW',))
+    case('LOW of another netlist, ACCEPTed: not covered', 8, 8, [], 1, True, configs=three, more={**four, 'audit4b_LOW.txt': LOWBAD.replace(SHA, 'deadbeef')}, ledger=acc(LOWBAD.replace(SHA, 'deadbeef'), 'audit4b_LOW.txt'), want=('config LOW',))
+    case('ACCEPT does not excuse a -40 dB row that claims PASS', 8, 8, [], 1, True, configs=three, more={**four, 'audit4b_LOW.txt': C(2, '1000', null='-40.0')}, ledger=acc(C(2, '1000', null='-40.0'), 'audit4b_LOW.txt'), want=('config LOW',))
+    # the FAIL of a left-over failing os-pick prints the command of that file (after a fix it is run again) and says where a replaced run goes
+    CMD = 'python3 -I ../kit/tools/gmk.py os-pick netlist/x.net --in IN --out OUT --set SW2=HI --dbfs=-18,0'
+    case('a failing os-pick: its own command is printed', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': f'# cmd: {CMD}\n' + BADV}, want=(f'`{CMD}`', 'superseded/', 'ACCEPT os_pick_hot.txt'))
+    case('... the command of the run that fails, not of the other one in that log', 8, 8, ['1000', '5000'], 1, True, more={'../logs/a.log': GOOD + f'# cmd: {CMD}\n' + RUN().split('\n', 1)[1] + NO}, want=(f'`{CMD}`',), no=('--out OUT`',))
+    case('... a file without its command: no empty quotes', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': BADV}, want=('superseded/',), no=('``',))
     case('several configs, evidence that does not say which (a --product wav) covers none', 8, 8, ['1000', '5000'], 1, True, configs=three, want=('config MID, HIGH, LOW',))
     case('a product with one config is judged as before', 8, 8, ['1000', '5000'], 1, False, configs=('MAIN',))
     # G3i: the same for os-pick, by the switch positions it was given (a name alone proves nothing); pots are free

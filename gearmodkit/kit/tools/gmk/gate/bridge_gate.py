@@ -86,13 +86,13 @@ def _ospick_outputs(root):
     return out
 
 def _ospick_runs(body):
-    """The runs in one os-pick output (`>> log`): [(netlist sha8 or '', text)]. A run starts at its `os-pick: Oracle (` line (stderr, printed first) or at its header line."""
+    """The runs in one os-pick output (`>> log`): [(netlist sha8 or '', text)]. A run starts at its `os-pick: Oracle (` line (stderr, printed first), its `# cmd` line or its header line."""
     hdr = r'# gmk \S+ os-pick \| netlist .*?\ssha256 ([0-9a-f]{8})'
     if not re.search('^' + hdr, body, re.M): hdr = r'.*\bnetlist\s+\S+\s+sha256\s+([0-9a-f]{8})'
     runs = [['', [], False]]      # netlist, lines, has a verdict
     for l in body.splitlines():
         m = re.match(hdr, l); r = runs[-1]
-        if r[1] and (m and (r[0] or r[2]) or l.startswith('os-pick: Oracle (') and r[2]): r = ['', [], False]; runs.append(r)
+        if r[1] and (m and (r[0] or r[2]) or l.startswith(('os-pick: Oracle (', '# cmd')) and r[2]): r = ['', [], False]; runs.append(r)
         if m: r[0] = m.group(1)
         r[1].append(l); r[2] = r[2] or l.startswith(('=> os-pick: ', 'FAIL os-pick: '))
     runs = [(n, '\n'.join(t)) for n, t, _ in runs]
@@ -116,7 +116,13 @@ def _ospick_run_bad(body):
 
 def _ospick_bad(f, body, net_sha=None):
     """Why the os-pick file f blocks a release: its first bad run on the locked netlist; '' = none. A run that names no netlist counts: nothing proves it is another circuit."""
-    return next((w for n, t in _ospick_runs(body) if not (n and net_sha and n != net_sha[:8]) for w in [_ospick_run_bad(t)] if w), '')
+    return _ospick_bad_run(body, net_sha)[0]
+
+def _ospick_bad_run(body, net_sha=None):
+    """-> (why the first bad run on the locked netlist blocks a release, the command in its `# cmd` line); ('', '') = none"""
+    why, t = next(((w, t) for n, t in _ospick_runs(body) if not (n and net_sha and n != net_sha[:8]) for w in [_ospick_run_bad(t)] if w), ('', ''))
+    m = re.search(r'^# cmd[^:\n]*:\s*(.+?)\s*$', t, re.M)
+    return why, m.group(1) if m else ''
 
 def _ospick_misses(cfgs, ids, runs):
     """Names of the product's configs (`NAME=SET` of its dk emit header) whose switches stand in no `product: --set` line of these os-pick runs. Pots are left out: os-pick moves them itself."""
@@ -163,9 +169,9 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     picks = []                                                # the runs that count
     for f, body in _ospick_outputs(root):
         rel = os.path.relpath(f, root).replace('\\', '/'); runs = _ospick_runs(body)
-        why = _ospick_bad(f, body, net_sha)
+        why, cmd = _ospick_bad_run(body, net_sha)
         if why:
-            if not _has_valid_accept(f, ledger): bad.append(f'{rel.removeprefix("evidence/")} {why}: fix it (a run that a later one of the same settings replaces belongs in superseded/) or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md')
+            if not _has_valid_accept(f, ledger): bad.append(f'{rel.removeprefix("evidence/")} {why}: fix the cause and run it again{f' (its `# cmd` was `{cmd}`)' if cmd else ''}; a file that a later run replaced goes to superseded/; or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md')
             continue                                          # ACCEPT excuses the file, it does not make it an os-pick
         if not re.fullmatch(r'evidence/os_pick[^/]*\.txt', rel, re.I): continue
         mine = [t for n_, t in runs if net_sha and n_ == net_sha[:8]]
@@ -188,7 +194,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
         body = rd(f); fr = set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', body))
         if not fr or not on_net(f, body): continue
         if cur_dsp is not None and parse_dsp_stamp(body) != cur_dsp: skipped.append(f'{os.path.basename(f)} (STALE dsp source)'); continue
-        if release_verdict_bad(f, ledger) or _validate_audit4b(body, os.path.basename(f), root=root): skipped.append(f'{os.path.basename(f)} (failing verdict)'); continue
+        if release_verdict_bad(f, ledger) or _validate_audit4b(body, os.path.basename(f), accepted=_has_valid_accept(f, ledger), root=root): skipped.append(f'{os.path.basename(f)} (failing verdict)'); continue
         fq |= fr; seen_cfg |= {int(float(x)) for l in body.splitlines() if l.startswith(('product:', 'Oracle config:')) for x in re.findall(r'[\'"]config[\'"]: ?([0-9.]+)', l)}
     if len(fq) < 2: bad.append(f'audit-4b evidence covers {len(fq)} test frequency (need >= 2, e.g. --f 1000 and --f 5000)')
     miss = [nm for k, nm in enumerate(names) if k not in seen_cfg] if len(names) > 1 else []
