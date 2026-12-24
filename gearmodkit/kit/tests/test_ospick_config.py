@@ -123,6 +123,16 @@ class Calibration(Base):
             out = self.before_the_oracle('two.net', '--config', cfg); vin, vout = self.pair(out)
             self.assertAlmostEqual(vout / vin / 560.0, 1.0, delta=0.03, msg=out); self.assertIn('SW1=HI', out)
 
+    def test_a_level_the_solver_cannot_do_does_not_spoil_the_next_one(self):
+        """The model counts its failed samples over all runs: a circuit x100 not solved above 20 mV in must give the highest level it is solved at (2 V out), not the last one before the first failure (1 V)."""
+        import contextlib, io, types
+        import numpy as np, gmk.dk, gmk.ospick as osp
+        m = types.SimpleNamespace(stats={'fail': 0}, dc_ok=True)
+        def run(u): m.stats['fail'] += np.abs(u).max() > 0.02; return 100 * u
+        m.run = run; buf = io.StringIO()
+        with mock.patch.object(gmk.dk, 'dk_setup', return_value={'model': m}), contextlib.redirect_stderr(buf): osp.vfs_advice('x.net', {}, [''], [])
+        vin, vout = self.pair(buf.getvalue()); self.assertAlmostEqual(vin, 0.02, delta=0.0025); self.assertAlmostEqual(vout, 2.0, delta=0.25)
+
     def test_no_advice_when_not_needed(self):
         self.assertNotIn('--vfs-out', self.before_the_oracle('clip.net', '--set', 'P1=1,SW1=HI'), 'a circuit without gain')
         self.assertNotIn('--vfs-out', self.before_the_oracle('hot.net', '--vfs-in', '0.02', '--vfs-out', '13'), 'the user gave the pair')

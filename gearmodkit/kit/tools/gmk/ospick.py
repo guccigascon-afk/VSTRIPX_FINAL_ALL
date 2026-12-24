@@ -243,7 +243,7 @@ def vfs_advice(net, opt, sets, argv):
     if any(x.split('=', 1)[0] in ('--vfs-in', '--vfs-out', '--dsp') for x in argv): return False
     u = np.sin(2 * np.pi * np.arange(6 * 64) / 64); hot = (10.0, None, None)      # 6 periods of 1 kHz from the operating point
     def out(S, a):                                        # half the peak-to-peak output of the last 2 periods, V; None = not solved
-        y = S['model'].run(a * u)[-128:]; return None if S['model'].stats['fail'] or not S['model'].dc_ok else float(y.max() - y.min()) / 2
+        m = S['model']; bad = m.stats['fail']; y = m.run(a * u)[-128:]; return None if m.stats['fail'] > bad or not m.dc_ok else float(y.max() - y.min()) / 2
     for st in sets:
         try: S = dk_setup(net, {**opt, '--set': st, '--linearize': '', '--f': '1000', '--ppc': '64'})
         except SystemExit: return False                   # the Oracle below stops on the same thing, with its message
@@ -251,15 +251,15 @@ def vfs_advice(net, opt, sets, argv):
         if g > hot[0]: hot = (g, S, st)
     g, S, st = hot
     if S is None: return False
-    lo, hi, v, a = 1e-5, None, g * 1e-5, min(1.0 / g, 1.0)      # 10 dB steps from 1 V out up to the default 1 V in, then halves down to 1 dB
+    lo, hi, v, a, why = 1e-5, None, g * 1e-5, min(1.0 / g, 1.0), 'no clipping up to'      # 10 dB steps from 1 V out up to the default 1 V in, then halves down to 1 dB
     while hi is None and lo < 1.0 or hi and hi / lo > 10 ** 0.05:
         v_ = out(S, a)
-        if v_ is None or v_ < g * a * 10 ** -0.05: hi = a
+        if v_ is None or v_ < g * a * 10 ** -0.05: hi, why = a, 'the model is solved only up to' if v_ is None else 'the output starts to clip at'
         else: lo, v = a, v_
         a = math.sqrt(lo * hi) if hi else min(lo * 10 ** 0.5, 1.0)
     v = float(f'{v:.2g}'); db = 20 * math.log10(g)
     print(f'WARN os-pick: high-gain stage detected ({db:+.1f} dB at 1 kHz' + (f', --set {st}' if st else '') + f'); without --vfs-in/--vfs-out 0 dBFS = 1 V in and 1 V out. Recommended: --vfs-in {v / g:.3g} --vfs-out {v:g}'
-          + f' ({"the output starts to clip at" if hi else "no clipping up to"} {v:g} V peak; divided by the gain that is {v / g:.3g} V in, so 0 dBFS in = {"the start of clipping" if hi else "that level"} and the plugin has no gain of its own). Give both flags to os-pick and to dk bridge.', file=sys.stderr, flush=True)
+          + f' ({why} {v:g} V peak; divided by the gain that is {v / g:.3g} V in: 0 dBFS in = that level, and the plugin has no gain of its own). Give both flags to os-pick and to dk bridge.', file=sys.stderr, flush=True)
     return True
 
 def _without(argv, *flags):
