@@ -113,6 +113,15 @@ class OpampCardPole(unittest.TestCase):
                     e = r.stderr.strip(); self.assertNotEqual(r.returncode, 0, r.stdout[-300:]); self.assertEqual(len(e.splitlines()), 1, e[-400:])
                     self.assertRegex(e, r'^FAIL '); self.assertIn('NE5534', e); self.assertIn(f'{par}={float(v):g}', e)
 
+    def test_card_without_pole_is_named(self):
+        """a card that leaves out A0 or GBW ran silently on the kit-wide value: one WARN line names op-amp, card and value; a full card gets none."""
+        net = self.put('w.net', netlist('NE5534')); full = {'A0': '1e5', 'GBW': '10e6', 'VHR': '2', 'SR': '6e6'}
+        for gone, want in ((('GBW',), ['GBW 1e+07']), (('A0',), ['A0 1e+06']), (('A0', 'GBW'), ['A0 1e+06', 'GBW 1e+07']), ((), [])):
+            lib = self.put('w.lib', '* gmk: UNVERIFIED src=t range="t"\n.MODEL NE5534 OPAMP (' + ' '.join(f'{k}={x}' for k, x in full.items() if k not in gone) + ')\n')
+            with self.subTest(gone=gone):
+                w = [l for l in self.setup_dk(net, 'ONI', self.map, lib)['head'] if 'WARN op-amp card' in l]; self.assertEqual(len(w), bool(gone), w)
+                for x in want + ['U1 NE5534', 'U2 NE5534'] * bool(gone): self.assertIn(x, w[0])
+
     def test_cpp_has_card_pole(self):
         net = self.put('c.net', NET.format('NE5532')); out = os.path.join(self.td, 'dsp')
         o = self.gmk('dk', 'verify-cpp', net, '--models', LIB, '--map', self.map, '--gnd', '0V,GND', '--in', 'IN', '--out', 'ONI', '--level', '-42', '--config', 'MAIN=', '--outdir', out)

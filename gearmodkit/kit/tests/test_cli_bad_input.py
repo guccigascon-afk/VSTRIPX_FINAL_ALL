@@ -72,6 +72,8 @@ case('audit-4b --levels at end', A4B + ['--levels'], '--levels', None)
 for v in ('', 'abc'):
     case(f'spice thd --levels {v!r}', SPICE + ['--levels', v], '--levels', None)
     case(f'dk thd --levels {v!r}', DKTHD + ['--levels', v], '--levels', None)
+for v in ('NOPE=10k', 'OUT,NOPE=10k'): case(f'dk thd --load {v}: no such node', DKTHD + ['--load', v], 'NOPE', None)
+for v in ('OUT', 'OUT=abc', 'OUT=0'): case(f'dk thd --load {v}: no resistance', DKTHD + ['--load', v], '--load', None)
 case('dk verify-cpp --level abc', VCPP + ['--level', 'abc'], '--level', None)
 case('dk verify-cpp --os abc', VCPP + ['--os', 'abc'], '--os', None)
 
