@@ -1,7 +1,7 @@
 # HANDOFF — Gear Mod Kit 0.16.31 (bảo trì và phát hành kit)
 
 > Đích, hiện trạng, hàng đợi: chỉ ở `docs/NEXT_AGENT_PROMPT.md`. Luật làm gear: `kit/AGENTS.md`. Trạng thái từng gear: `HANDOFF.md` của repo `guccigascon-afk/gmk-gears` (repo kit chứa **0 gear thật**, test dùng `fixtures/`).
-> File này chỉ giữ thứ còn hiệu lực khi sửa kit. Bàn giao 21–23/12 cũ: `git show 178aaed:gearmodkit/docs/HANDOFF.md`; kế hoạch và số đo 21/12: `git show 2507e25:gearmodkit/STATE.md`.
+> File này chỉ giữ thứ còn hiệu lực khi sửa kit. Bàn giao 21–23/12 cũ: `git show 71e5203:gearmodkit/docs/HANDOFF.md`; kế hoạch và số đo 21/12: `git show 2507e25:gearmodkit/STATE.md`.
 
 ## 0. Luật nền (từ `STATE.md` §0e cũ, 21/12; phần chưa có ở `docs/NEXT_AGENT_PROMPT.md` §1)
 - **Chữ trạng thái:** ĐẠT = lệnh + `rc` cùng phiên. "Đóng băng" chỉ là quy ước cấm sửa, không nói chất lượng. "Hết cỡ", "phẳng", `VERIFIED` chỉ khi có số đo qua ngưỡng. `FROZEN` kèm `--allow-accept` phải ghi "chưa người duyệt". `ACCEPT` chỉ người ký (`--approvals FILE` ngoài Project).

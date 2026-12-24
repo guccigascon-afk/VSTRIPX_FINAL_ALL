@@ -13,8 +13,8 @@
 - **Git:** PR nhỏ vào `feat/v1-kit-and-vstripx` (kit) và `main` (gears). Không đụng `main` của kit, không force, không rewrite history. Merge xong thì xóa nhánh.
 
 ## 2. Trạng thái (2026-12-24, xem lại bằng `git fetch` + danh sách PR trước khi tin)
-- **Đã merge vào `feat/v1-kit-and-vstripx`:** `kit#42` (303 tool + thang nguồn), `#44` (sổ việc này), `#46` (1.1), `#47` (1.4). **gears `main`:** `#23` (MP573), `#24` (bài thi MP566).
-- **Đang mở:** `kit#51` (`feat/phase1-kit-v2-green`, gom phần còn lại của Phase 1). `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`.
+- **Đã merge vào `feat/v1-kit-and-vstripx`:** `kit#42` (303 tool + thang nguồn), `#44` (sổ việc này), `#46` (1.1), `#47` (1.4), `#51` (`71e5203`, phần còn lại của Phase 1), `#52` (sổ việc này). **gears `main`:** `#23` (MP573), `#24` (bài thi MP566).
+- `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`. **Việc kế: 3.1 Thi lại MP566.**
 - **Thứ tự: vá kit → thi → nâng cấp → quay lại gear.** Thang chốt 24/12 20:11: "Ừ, thi trước". Số mục cũ giữ nguyên, nên chặng 2 mang số Phase 3 và chặng 3 mang số Phase 2.
 - **Mỗi lúc một việc** (`AGENT_ERRORS` #163, #172). Mở việc phải chỉ ra mục ở §3 và mục "Trước" của nó đã xong. Prompt hoặc bản vá mới: ghi vào sổ trước, không chạy ngay.
 - **Việc dở đang cất, không làm tiếp trước khi thi xong:** `feat/phase2-1-runtime-solver` (`f3b2b96`, chỉ script và số đo), `wip/phase2-2-fit-and-check-deck` (`ac2274a`).
@@ -33,10 +33,7 @@ Tick = test riêng của mục chạy `rc=0` trên `178aaed` (đầu `kit#51`), 
 - [x] **1.6b** Card `12AT7`/`ECC81` có `GG/XI/CG`. `test_tube_grid` rc=0 (lưới bị đẩy +67 V: `Vgk` 1,357 V).
 - [x] **1.6c** `bom-diff` in `ignored=N`, ghi schema CSV trong `-h`. `test_s1_check` rc=0.
 - [x] **1.6d** Docs: đơn vị `T_SAT`, `--comp-base` bắt buộc, tìm 4-hop ở `S0_init.md`. Xem `S0_init.md`, `S3_dsp_oracle.md`; `test_slim_portable` rc=0.
-- [ ] **Cửa ra chặng 1: merge PR `#51`, rồi PR sổ việc này**
-  - **Mục đích:** có bản kit đã vá để đem đi thi. **Trước:** không có. **File:** chỉ sửa khi CI đỏ.
-  - **Test:** `test_d1_verify_cpp_shipped` đỏ trên `17eecd5`, xanh trên `178aaed` (rc=0). `test_freeze` đỏ trên CI của `17eecd5`: phải thấy rc=0 trong CI của `178aaed`.
-  - **Xong khi:** CI đúng commit cuối xanh cả Linux và Windows, `selftest` đầy đủ rc=0 một lần, merge. PR sổ việc phải merge TRƯỚC khi thi: nó đưa hướng dẫn `dk regen` trở lại gói slim (trên `178aaed` không file nào của gói nhắc tới lệnh này).
+- [x] **Cửa ra chặng 1:** `#51` merge `71e5203`. `selftest` đầy đủ trên Linux và đường đi Windows đều `success` trên `178aaed` (run 51530682398; gồm `test_d1_verify_cpp_shipped`, `test_freeze`), cây sau merge trùng `178aaed`. `#52` đưa hướng dẫn `dk regen` trở lại gói slim; phải có trước khi thi.
 
 ### Chặng 2 — Thi: agent lạ dựng lại MP566 (Phase 3)
 *Lời thường: đưa kit cho một agent chưa biết gì, bảo nó tự dựng con preamp MP566 từ đầu, rồi đếm xem nó phải làm tay bao nhiêu chỗ. Lần 1: 55 chỗ, dừng ở S4.*
