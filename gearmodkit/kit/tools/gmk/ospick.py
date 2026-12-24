@@ -227,8 +227,49 @@ def cmd_os_pick(a):
             os.makedirs(os.path.dirname(os.path.abspath(save)), exist_ok=True); open(save, 'w', encoding='utf-8').write(buf.getvalue()); sys.__stdout__.write(f'(saved {save})\n')
     sys.exit(code)
 
-def _os_pick(a):
-    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--dbfs -18,0 | --levels dBu,..] [--input-gain 0] [--params JSON] [--linearize REF,..] [--os-list 2,4,8] [--nmr-limit 0] [--strict] [--no-auto] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
+def _without(argv, *flags):
+    """argv without `--flag value` / `--flag=value` of these flags."""
+    out, skip = [], False
+    for x in argv:
+        if not skip and x.split('=', 1)[0] not in flags: out.append(x)
+        skip = not skip and x in flags
+    return out
+
+def _os_pick_configs(argv, opt, cfgs, auto):
+    """os-pick --config: the product holds every switch position and has one OS and one list of constant parts, so both must hold in all of them.
+    1. the lowest OS of each config; 2. the lowest OS that passes in every config; 3. at that OS the parts nobody hears in ANY config, measured again in every config."""
+    rest = [*_without(argv, '--config', '--set', '--os-list', '--wav', '--save'), '--no-auto']; memo = {nm: {'ok': {}} for nm, _, _ in cfgs}; lin = opt['--linearize']; tag = max(len(nm) for nm in memo)
+    def run(nm, os_list):
+        return _os_pick([*rest, '--set', next(st for n_, _, st in cfgs if n_ == nm), '--os-list', os_list] + (['--wav', os.path.join(opt['--wav'], nm)] if opt['--wav'] else []), memo[nm])
+    _print_cmd(argv, opt['net']); best = {}
+    for nm, _, st in cfgs: print(f'--- config {nm}: --set {st or "-"}', flush=True); best[nm] = run(nm, opt['--os-list'])
+    for nm, _, st in cfgs: print(f'config {nm:{tag}s} : ' + (f'--os {best[nm]}' if best[nm] else 'no tested OS reaches the limit'))
+    over = [nm for nm in best if not best[nm]]
+    if over: print(f'=> os-pick: no tested OS reaches the limit in config {", ".join(over)}; raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)'); sys.exit(1)
+    def holds(nm, osf):                                   # each config stopped at its own OS: the heavier one of the product is measured too
+        if osf not in memo[nm]['ok']: print(f'--- config {nm} at {osf}x'); run(nm, str(osf))
+        return memo[nm]['ok'].get(osf)
+    osf = next((v for v in sorted(int(v) for v in opt['--os-list'].split(',')) if v >= max(best.values()) and all(holds(nm, v) for nm in best)), None)
+    if osf is None: print('=> os-pick: no tested OS reaches the limit in every config; raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)'); sys.exit(1)
+    if auto and not lin:
+        keep = None
+        for nm in best:
+            if keep == []: break                           # nothing left that is constant in every config
+            print(f'--- config {nm}'); parts, txt = memo[nm]['auto'](osf); print('\n'.join(txt), flush=True); keep = [x for x in parts if keep is None or x in keep]
+        for nm in best if keep else ():
+            memo[nm]['light'] = keep; print(f'--- config {nm}, constant in every config: {",".join(keep)}')
+            if not run(nm, str(osf)): keep = []; break
+        lin = ','.join(keep)
+    if opt['--dsp']: _cpu_product(opt['--dsp'])
+    print(f'product: --set {" ; ".join(f"{nm}={st}" for nm, _, st in cfgs)} | --linearize {lin or "-"} (Oracle: full circuit)')      # the gate reads the last `product:` line
+    print(f'=> os-pick: use --os {osf}' + (f' --linearize {lin}' if lin else '') + f' in dk bridge (the heaviest of {len(cfgs)} configs: {", ".join(f"{nm} {v}x" for nm, v in best.items())}' + (', lone sines included' if '--strict' in argv else '; lone test sines not asked, see --strict') + ')')
+
+def _print_cmd(argv, net):
+    print('# cmd: python3 -I ' + ' '.join(shlex.quote(x_) for x_ in [os.path.relpath(GMK).replace('\\', '/'), 'os-pick', *argv]))      # 0.16.24: `freeze` re-runs it
+    print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
+
+def _os_pick(a, memo=None):
+    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--config "A=SET;B=SET"] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--dbfs -18,0 | --levels dBu,..] [--input-gain 0] [--params JSON] [--linearize REF,..] [--os-list 2,4,8] [--nmr-limit 0] [--strict] [--no-auto] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
     gmk.py os-pick --cpu-only --dsp dsp      only the CPU of the product (20 s)
     For each OS, lowest first: dk bridge into a copy of VDL_COMP_DSP_Base, render 6 signals (3 tones 1245/2637/6007 Hz, sawtooth lead, cymbal noise, full mix, solo high note) per level
     through the product Engine, compare with the 16x Oracle, report NMR (dB, <= limit = pass) and CPU (% of one core, stereo 48 kHz). Stops at the first OS that passes: the lightest one.
@@ -237,6 +278,8 @@ def _os_pick(a):
     Then (0.16.27) it finds by itself which transistors/diodes/tubes nobody hears as nonlinear, up to +6 dBFS into the plugin, and prints them as --linearize: pass that to
     `dk bridge` (7-transistor preamp: 98 -> 20 % CPU, clipping kept). --no-auto skips this. The gate refuses a product heavier than what is printed here.
     --table K,R,N|auto: the product reads a low-rank port table (dk emit --table, gate inside) instead of Newton; then no auto-linearize.
+    --config "A=SET;B=SET" (the same text as in `dk bridge`; --set gives the defaults): every config is measured, one verdict each; the last line is the OS and
+    the --linearize that hold in all of them, for the one product that has them all.
     --linearize REF,..: your own choice instead of the search, the same parts as in your `dk bridge`; the product is linearised, the Oracle is not.
     Every POT is also measured at 1, at the lowest of --levels (--linearize: at all of them); the worst case decides.
     --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
@@ -247,7 +290,7 @@ def _os_pick(a):
     from gmk.audit import bridge_vfs, params_json, pots_not_set
     ORACLE_OS = 16                          # 0.16.25: an 8x reference has the alias of an 8x product, so 8x could never fail
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None, '--out': None, '--levels': None, '--dbfs': None, '--input-gain': '0',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None}
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None, '--config': ''}      # memo: the Oracle, verdicts and part search of one config of --config, kept between its runs
     argv0 = list(a)
     for k in opt:
         eq = [idx for idx, tok in enumerate(a) if tok.startswith(k + '=')]
@@ -260,6 +303,11 @@ def _os_pick(a):
     if not cpu_only and (len(a) != 1 or not opt['--in'] or not opt['--out']): usage_exit(_os_pick.__doc__)
     if cpu_only: return _cpu_product(opt['--dsp'])
     net = a[0]; fs = 48000; sec = 1.5; lim = _nums(opt['--nmr-limit'], '--nmr-limit', False); params = json.loads(params_json(opt['--params']))
+    if opt['--config']:
+        from gmk.spice import _ac_configs
+        cfgs = _ac_configs(opt)
+        if len(cfgs) > 1: return _os_pick_configs(argv0, {**opt, 'net': net}, cfgs, auto and not opt['--table'])
+        opt['--set'] = cfgs[0][2]
     here = os.path.dirname(os.path.abspath(__file__)); kit = os.path.dirname(os.path.dirname(here))
     base = opt['--base'] or os.path.join(os.path.dirname(kit), 'VDL_COMP_DSP_Base_1_0_4')
     if not os.path.isdir(base): sys.exit(f'FAIL os-pick: base {base} not found (--base)')
@@ -287,9 +335,9 @@ def _os_pick(a):
     lv_of = lambda ps_: levels if (dbfs_mode or ps_ == opt['--set'] or lin) else [min(levels)]   # 0.e: in dBFS mode, test both knob positions at all levels up to 0 dBFS peak
     for k in ('--map', '--load', '--board', '--rs', '--close'):
         if opt[k] and opt[k] != '0': nl += [k, opt[k]]
-    refs = {}
-    print(f'os-pick: Oracle (full circuit, {ORACLE_OS}x oversampled) over {len(sigs)} signals x {len(posn)} knob position(s): the slow first step, 1-10 min, nothing prints until it ends', file=sys.stderr, flush=True)   # F1c: stderr, stdout is the evidence file
-    for ps in posn:                                                                 # full circuit, no plugin around it
+    refs = {} if memo is None else memo.setdefault('refs', {}); fresh = not refs
+    if fresh: print(f'os-pick: Oracle (full circuit, {ORACLE_OS}x oversampled) over {len(sigs)} signals x {len(posn)} knob position(s): the slow first step, 1-10 min, nothing prints until it ends', file=sys.stderr, flush=True)   # F1c: stderr, stdout is the evidence file
+    for ps in posn if fresh else ():                                                # full circuit, no plugin around it
         _pairs = [(sn, lev) for sn in sigs for lev in lv_of(ps)]
         ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn, lev in _pairs], levels=[f'{lev:g} dBu' for _, lev in _pairs])
         for (sn, lev), y8 in zip(_pairs, ys): refs[(ps, sn, lev)] = (amp(lev) * wave(sn, fs, n), resample_poly(y8, 1, ORACLE_OS))
@@ -298,10 +346,10 @@ def _os_pick(a):
         print(f'WARN os-pick: high-gain stage detected (peak gain {max(_gains_db):+.1f} dB > +20 dB with --vfs-in {vin:g}); verify preamp input calibration (--vfs-in / --levels).', file=sys.stderr, flush=True)
     if lin: nl += ['--linearize', lin]
     if opt['--table']: nl += ['--table', opt['--table']]; auto = False      # 0.16.28: the product reads a port table (full circuit): nothing to linearise
-    print('# cmd: python3 -I ' + ' '.join(shlex.quote(x_) for x_ in [os.path.relpath(GMK).replace('\\', '/'), 'os-pick', *argv0]))      # 0.16.24: `freeze` re-runs it
-    print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
-    print(f'os-pick {net}: NMR limit {lim:g} dB, host {fs} Hz, V/FS {vin:g}/{vout:g}, levels {dbfs_levels} dBFS ({levels} dBu' + (f', +{input_gain_db:g} dB input gain' if input_gain_db else '') + f'), signal = 85 dB SPL (assumption), error = product - {ORACLE_OS}x Oracle')
-    print(f'product: --set {" ; ".join(x_ or "-" for x_ in posn)} | --linearize {lin or "-"} (Oracle: full circuit)')
+    if memo is None: _print_cmd(argv0, net)
+    else: memo['auto'] = lambda osf_: auto_linearize(gmk, net, opt, posn, osf_, levels, vin, sigs, lim, input_gain_db=input_gain_db)
+    if fresh: print(f'os-pick {net}: NMR limit {lim:g} dB, host {fs} Hz, V/FS {vin:g}/{vout:g}, levels {dbfs_levels} dBFS ({levels} dBu' + (f', +{input_gain_db:g} dB input gain' if input_gain_db else '') + f'), signal = 85 dB SPL (assumption), error = product - {ORACLE_OS}x Oracle')
+    if fresh: print(f'product: --set {" ; ".join(x_ or "-" for x_ in posn)} | --linearize {lin or "-"} (Oracle: full circuit)')
     best = None; results = []; warned = []; cpu_src = r'''#include "DspCore.h"
 #include <chrono>
 #include <cmath>
@@ -313,6 +361,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
  best=std::min(best,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()/(N*64/48000.)*100);}
  std::printf("%.2f\n",best);}'''
     queue = [(v, []) for v in sorted(int(v) for v in opt['--os-list'].split(','))]; nl0 = list(nl); lin0 = lin
+    if memo and memo.get('light'): queue = [(queue[0][0], memo['light'])]
     while queue:
         osf, parts = queue.pop(0); nl = nl0 + (['--linearize', ','.join(parts)] if parts else [])
         print(f'os-pick: building and measuring the product at {osf}x' + (f' with the lighter circuit ({",".join(parts)})' if parts else '') + f' (needs ~{len(posn)} bridge build(s) + C++ compile, up to a few min)', file=sys.stderr, flush=True)
@@ -348,7 +397,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
                     if failed: break
             finally: pr.close()
             if failed: break
-        if failed: print(f'  {osf}x: bridge FAIL {failed}'); best = best if not parts else osf; shutil.rmtree(d, ignore_errors=True); continue
+        if failed: print(f'  {osf}x: bridge FAIL {failed}'); best = osf if parts and memo is None else best; shutil.rmtree(d, ignore_errors=True); continue
         if opt['--wav'] and wv:
             from scipy.io import wavfile
             os.makedirs(opt['--wav'], exist_ok=True); tag = f"{os.path.splitext(os.path.basename(net))[0]}_{wv[0].split()[0]}_{wv[1]:g}dBu".replace(' ', '').replace('+', '')
@@ -368,16 +417,18 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
                 diag = f" | lin {la['lin_db']:+.2f} dB/{la['lin_deg']:+.1f} deg, alias {la['alias_nmr']:+.1f} dB"
         print(f'  {osf}x{" lighter" if parts else ""}: worst NMR {worst[0]:7.1f} dB @ {worst[1]:6.0f} Hz ({worst[2]}){diag} | +6 dBFS stable | CPU {cpu} % | {"PASS" if ok else "over"}', flush=True)
         results.append((worst[0], osf))
+        if memo is not None and not parts: memo['ok'][osf] = ok
         shutil.rmtree(d, ignore_errors=True)
         if not ok and not parts: continue
         if parts:
-            if ok: lin = ','.join(parts)
+            if ok: lin = ','.join(parts); best = osf
             else: print('   the lighter circuit is heard inside the plugin: not used')
             break
         best = osf; queue = []                                                    # ascending list: the first pass is the lightest
         if auto and not lin0:
             parts, txt = auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=input_gain_db); print('\n'.join(txt), flush=True)
             if parts: queue = [(osf, parts)]
+    if memo is not None: return best
     if best is None:
         near = min(results) if results else None
         if lin: print(f'   --linearize {lin} is measured here against the full circuit: run again without it; if that passes, the linearised part is what is heard (do not ship it)')

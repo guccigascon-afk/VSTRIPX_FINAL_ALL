@@ -1,0 +1,100 @@
+"""os-pick for a product with several switch positions, a hot preamp and an overload (exam rows 22, 24, 25):
+--config "A=SET;B=SET" (as `dk bridge`) -> one verdict per config, one final line = the heaviest, readable by the release gate;
+a gain above 20 dB without --vfs-in/--vfs-out -> the pair to use; every OS over -> the highest level each one still passes."""
+import os, re, shutil, signal, subprocess, sys, tempfile, unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.join(os.path.dirname(HERE), 'tools'); GMK = os.path.join(TOOLS, 'gmk.py')
+LIB = os.path.join(os.path.dirname(HERE), 'models', 'audio_std.lib')
+sys.path.insert(0, TOOLS)
+needs_cpp = unittest.skipUnless(any(map(shutil.which, ('g++', 'clang++', 'cl'))), 'no C++ compiler: the parts of os-pick that build a product are NOT tested')
+# SW1=HI: a diode clipper (needs 4x at +6 dBu); SW1=LO: a plain divider (2x is enough). D3 only sets a bias far away: nobody hears it in either.
+CLIP = ('.section MAIN 1\nP1 POT 10k HI=IN W=W LO=0V\nR1 R 4k7 1=W 2=OUT\nSW1 SWITCH - C=OUT HI=DN LO=-\nD1 D 1N4148 A=DN K=0V\nD2 D 1N4148 A=0V K=DN\nRL R 100k 1=OUT 2=0V\n'
+        'R3 R 10k 1=V+ 2=X\nD3 D 1N4148 A=X K=0V\nR4 R 10M 1=X 2=OUT\n')
+HOT = '.section MAIN 1\nR1 R 1k 1=IN 2=N\nR2 R 560k 1=N 2=OUT\nU1 NE5534 NE5534 2=N 3=0V 4=V- 6=OUT 7=V+\nRL R 10k 1=OUT 2=0V\n'      # x560 = +55 dB, rails +-15 V, output stops 2 V below them
+CFG = 'CLEAN=SW1=LO;CLIP=SW1=HI'
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(prefix='gmk_ospcfg_'); self.addCleanup(t.cleanup); self.d = t.name
+        for n, x in (('clip.net', CLIP), ('hot.net', HOT), ('m.tsv', 'V+\t-\trail\tUNVERIFIED\t15\nV-\t-\trail\tUNVERIFIED\t-15\n')): self.put(n, x)
+
+    def put(self, name, text):
+        p = os.path.join(self.d, name); os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'w', encoding='utf-8') as f: f.write(text)
+
+    def cmd(self, net, *a): return [sys.executable, '-X', 'utf8', '-I', GMK, 'os-pick', net, '--models', LIB, '--map', 'm.tsv', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', *a]
+
+    def run_(self, net, *a):
+        r = subprocess.run(self.cmd(net, *a), cwd=self.d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
+        self.assertNotIn('Traceback', r.stderr); return r.returncode, r.stdout, r.stderr
+
+
+class Config(Base):
+    @needs_cpp
+    def test_one_verdict_per_config_and_the_heaviest_last(self):
+        rc, out, err = self.run_('clip.net', '--config', CFG, '--set', 'P1=1', '--levels', '6', '--os-list', '2,4', '--save', 'evidence/os_pick_all.txt')
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(re.findall(r'(?m)^config (\S+)\s*: --os (\d+)', out), [('CLEAN', '2'), ('CLIP', '4')], out)
+        last = re.findall(r'(?m)^=> os-pick: use --os (\d+)(?: --linearize (\S+))? in dk bridge', out)
+        self.assertEqual(last, [('4', 'D3')], 'one final line: the heaviest OS, and only the part nobody hears in ANY config (D1, D2 are off the path in CLEAN but heard in CLIP)\n' + out)
+        self.assertRegex(out, r'(?m)^  4x lighter: .*PASS', 'the lighter circuit was measured')
+        with open(os.path.join(self.d, 'evidence', 'os_pick_all.txt'), encoding='utf-8') as f: body = f.read()
+        self.assertEqual(len(re.findall(r'(?m)^# cmd: .*--config', body)), 1, 'one `# cmd`, the one `freeze` runs again'); self.assertEqual(body.count('# cmd:'), 1)
+        # today's release gate reads it: product at 4x + D3 accepted, at 2x refused, without the --linearize refused
+        from gmk.gate import _bridge_gate
+        sha = re.search(r'sha256 ([0-9a-f]{8})', body).group(1)
+        for k_os, emit, bad in ((4, ' --linearize D3', False), (2, ' --linearize D3', True), (4, '', True)):
+            self.put('dsp/source/CompModel.h', f'#define GMK_DK_BRIDGE 1\nstatic constexpr int kOs = {k_os};\n')
+            _, msgs = _bridge_gate(self.d, sha, None, f'- emit: dsp/source/x_dk.h --in IN --out OUT{emit}\n')
+            self.assertEqual(any('os-pick result' in m or 'without evidence/os_pick' in m for m in msgs), bad, (k_os, emit, msgs))
+
+    def pick(self, nmr, light=(), parts=None, auto=True):
+        """_os_pick_configs on a made-up product: nmr[config][os] = passes; parts[config] = what nobody hears there; light = the configs where the lighter circuit passes. -> (rc, stdout)"""
+        import contextlib, io
+        import gmk.ospick as osp
+        def one(argv, memo):
+            nm = argv[argv.index('--set') + 1]; memo['auto'] = lambda osf: (parts[nm], [])
+            for v in map(int, argv[argv.index('--os-list') + 1].split(',')):
+                if memo.get('light'): return v if nm in light else None
+                memo['ok'][v] = nmr[nm][v]
+                if nmr[nm][v]: return v
+        buf = io.StringIO(); rc = 0
+        with mock.patch.object(osp, '_os_pick', one), contextlib.redirect_stdout(buf):
+            try: osp._os_pick_configs(['x.net'], {'net': os.path.join(self.d, 'clip.net'), '--linearize': '', '--os-list': '2,4,8', '--wav': None, '--dsp': None}, [(nm, {}, nm) for nm in nmr], auto)
+            except SystemExit as e: rc = e.code
+        return rc, buf.getvalue()
+
+    def test_a_config_that_fails_is_named(self):
+        rc, out = self.pick({'CLEAN': {2: True}, 'CLIP': {2: False, 4: False, 8: False}})
+        self.assertEqual(rc, 1); self.assertRegex(out, r'(?m)^config CLEAN : --os 2\nconfig CLIP  : no tested OS')
+        self.assertRegex(out, r'(?m)^=> os-pick: no tested OS reaches the limit in config CLIP;'); self.assertNotIn('=> os-pick: use --os', out)
+
+    def test_the_os_holds_in_every_config(self):
+        rc, out = self.pick({'A': {2: True, 4: False, 8: True}, 'B': {2: False, 4: True, 8: True}}, auto=False)      # A alone stops at 2x, but fails at the 4x of B
+        self.assertEqual(rc, 0); self.assertRegex(out, r'(?m)^=> os-pick: use --os 8 in dk bridge')
+        rc, out = self.pick({'A': {2: True, 4: False, 8: False}, 'B': {2: False, 4: True, 8: True}}, auto=False)
+        self.assertEqual(rc, 1); self.assertNotIn('use --os', out)
+
+    def test_only_parts_constant_in_every_config(self):
+        nmr = {c: {2: True} for c in 'AB'}; end = lambda *a, **k: self.pick(nmr, *a, **k)[1].splitlines()[-1]
+        self.assertIn('--os 2 --linearize Q2,Q3 in dk bridge', end('AB', {'A': ['Q1', 'Q2', 'Q3'], 'B': ['Q2', 'Q3', 'Q4']}))
+        self.assertIn('--os 2 in dk bridge', end('AB', {'A': ['Q1'], 'B': ['Q4']}))
+        self.assertIn('--os 2 in dk bridge', end('A', {'A': ['Q2'], 'B': ['Q2']}), 'the lighter circuit is heard in B: not used')
+
+    def test_one_config_is_the_same_run_as_set(self):
+        import gmk.ospick as osp
+        seen = []
+        with mock.patch.object(osp, 'oracle_runs', side_effect=lambda gmk, net, opt, *a, **k: seen.append(opt['--set']) or sys.exit('stop here')):
+            for a in (['--config', 'A=SW1=HI', '--set', 'P1=0.3'], ['--set', 'SW1=HI,P1=0.3']):
+                with self.assertRaises(SystemExit): osp._os_pick([os.path.join(self.d, 'clip.net'), '--models', LIB, '--map', os.path.join(self.d, 'm.tsv'), '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--vfs-in', '1', *a])
+        self.assertEqual(len(seen), 2); self.assertEqual(seen[0], seen[1])
+
+    def test_a_malformed_config_is_one_line(self):
+        for c in ('CLEAN', 'A=SW1=LO;A=SW1=HI'):
+            rc, out, err = self.run_('clip.net', '--config', c)
+            self.assertNotEqual(rc, 0); self.assertRegex(err, r'^FAIL --config'); self.assertEqual(len(err.strip().splitlines()), 1, err)
+
+
+if __name__ == '__main__': unittest.main(argv=sys.argv[:1])
