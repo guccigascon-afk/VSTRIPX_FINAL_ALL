@@ -3,7 +3,7 @@
 import os, re, shutil, sys
 from gmk.core import read_text, _cap_audit
 from gmk.core import (
-    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, OPENED, page_ok, parse_dsp_stamp, project_files, run_cmd, schematic_gate, section, sha,
+    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, OPENED, page_ok, parse_dsp_stamp, project_files, REMOVED, run_cmd, schematic_gate, section, sha,
 )
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
@@ -185,12 +185,12 @@ def _cmd_check(a):
         ok, o = run('audit_netlist.py', net)
         fail_txt = ' | '.join(x[5:] for x in o if x.startswith('FAIL '))[:400] or ' | '.join(o[-3:])[:400]
         line('audit', 'PASS' if ok else 'FAIL | ' + fail_txt, ok)
-    for key_, sub_ in (('bom_args', 'bom-diff'), ('wire_args', 'wire-diff')):   # 0.14.1: S1 (netlist = schematic) re-run with the flags saved in the Gate
-        if cfg.get(key_) and h:
-            r_ = run_cmd([sys.executable, os.path.join(HERE, 'extra', 's1_check.py'), sub_, net, *cfg[key_]], default_timeout=120.0, cwd=root)
-            o_ = (r_.stdout + r_.stderr).strip().splitlines()
-            fail_s1 = ' | '.join(x for x in o_ if x.startswith('FAIL'))[:300] or f'rc {r_.returncode}'
-            line('S1 ' + sub_.split('-')[0], f'{sub_} {" ".join(cfg[key_])}: ' + ('PASS' if r_.returncode == 0 else 'FAIL | ' + fail_s1), r_.returncode == 0)
+    if cfg.get('wire_args') and h: line('S1 wire-diff', f'FAIL {REMOVED["wire-diff"]}', False)      # an old Gate key
+    if h:
+        from gmk.gate.s1_gate import s1_evidence      # E1 H6: each check that is missing is named; only --release refuses
+        for n_, st_, msg_ in s1_evidence(root, cfg, text, net, ('bom-diff', 'netgen', 'op-compare', 'audit-mutate', 'audit-diff') if rel_gate else ('bom-diff', 'netgen', 'op-compare', 'audit-diff')):
+            soft = st_ == 'NONE' or st_ == 'MISSING' and not rel_gate
+            line(f'S1 {n_}', ('NOT RUN: ' if soft else 'FAIL missing: ' if st_ == 'MISSING' else f'{st_} ') + msg_, soft or st_ == 'PASS')
     tgt_map = {}
     for tp_ in cfg.get('targets') or []:                   # 0.15.0: optional Layer 5 External Reality Anchor (`targets:` in Gate)
         tpp_ = os.path.join(root, tp_)

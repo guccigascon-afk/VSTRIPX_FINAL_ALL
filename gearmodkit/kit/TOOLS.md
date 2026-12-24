@@ -42,30 +42,9 @@ Trang nhiều số đo mà không nêu máy đo, mạch đo, ảnh chụp thì c
 
 `sudo apt-get install netgen-lvs` (Windows: chạy trong WSL). Tên net của hai bản không cần giống nhau; tên chân phải giống (`B/C/E`, `A/K`, `1/2`…). R, C không phân cực: đảo chân không tính là lệch.
 ```
-python3 -I lvs.py read1.net > a.spice ; python3 -I lvs.py read2.net > b.spice
-netgen-lvs -batch lvs "a.spice top" "b.spice top" setup.tcl out.txt -blackbox | grep "^Result"
+python3 -I kit/tools/extra/s1_check.py lvs netlist/X_R1.net sources/read2.net --save evidence/netgen.txt
 ```
-ĐẠT chỉ khi có dòng `Result: Circuits match uniquely.` **Đừng tin exit code: netgen trả 0 cả khi lệch hoặc không đọc được file** (đuôi phải là `.spice`). Lệch thì mở `out.txt`, soi lại đúng chỗ đó trên bản vẽ. Hai bản cùng đọc sai một chỗ thì netgen không thấy: vẫn phải `bom-diff` và `op-compare`.
-
-`setup.tcl`:
-```
-foreach s {1 2} { foreach c [cells list -all -circuit$s] { if {[string match -nocase np_* $c]} { permute "-circuit$s $c" p0 p1 } } }
-```
-`lvs.py` (đổi `.net` sang SPICE, mỗi linh kiện một hộp đen tên = kiểu + trị số + chân):
-```
-import re, sys
-cells, body = {}, []; board = ''
-for l in open(sys.argv[1], encoding='utf-8'):
-    t = l.split('#')[0].split()
-    if not t or t[0][0] == '.':
-        if t and t[0] == '.section': board = t[1]
-        continue
-    pins = sorted(x.split('=', 1) for x in t[2:] if '=' in x); val = '_'.join(x for x in t[1:] if '=' not in x)
-    cell = re.sub(r'\W', '_', ('NP_' if t[1] in ('R', 'C', 'C_BP', 'L') else 'PP_') + val + '_' + '_'.join(p for p, _ in pins)); cells[cell] = len(pins)
-    body.append(f'X{board}_{t[0]} ' + ' '.join(f'NC_{board}_{t[0]}_{p}' if n == '-' else n for p, n in pins) + ' ' + cell)
-for c, n in cells.items(): print('.subckt', c, *(f'p{i}' for i in range(n))); print('.ends')
-print('.subckt top', *body, '.ends', sep='\n')
-```
+ĐẠT chỉ khi có `Result: Circuits match uniquely.` và rc 0 (netgen tự nó trả 0 cả khi lệch, tool đọc kết quả thay cho rc). Lệch thì tool in chỗ lệch: soi lại đúng chỗ đó trên bản vẽ. Hai bản cùng đọc sai một chỗ thì netgen không thấy: vẫn phải `bom-diff` và `op-compare`. Máy không cài được: Gate `- netgen: NONE <lý do>`.
 
 ## WebPlotDigitizer
 

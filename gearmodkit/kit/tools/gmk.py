@@ -50,6 +50,7 @@
     s1_check.py bom-parse <partslist.pdf|.txt|.csv> -o BOM.csv [--board B]   S1: parts list -> the CSV bom-diff reads
     s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--ignore-file scope.tsv] [--allow SPEC,...]   S1: netlist vs BOM
     s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib] [--map m] [--gnd GND,0V] [--tol 0.1]   S1: DC vs test point
+    s1_check.py lvs <net> <second reading.net> [--board B] [--save evidence/netgen.txt]   S1: hai lần đọc schematic có ra cùng mạch (netgen-lvs)
     audit_mutate.py audit-mutate <net> [--board B]   Lớp 2: 20 ca đột biến
   gmk.py init <DIR> [--no-study] | stage [check S0|S1|S2 | next] | study [check|digest] | anchor <net> [<net2> ...] --targets ... | audit-diff <net> ...
   gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S | --config "A=SET;B=SET"] [--dbfs -18,0 | --levels dBu,..] [--vfs-in V --vfs-out V] [--os-list 2,4,8]
@@ -73,7 +74,7 @@ close a path explicitly with --close REF:pinA-pinB[=ohms]. --in on an op-amp out
 import os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                      # -I không tự thêm thư mục script
-from gmk.core import EXIT_TOOL_ERROR, EXTRA, REMOVED, set_cli_timeout
+from gmk.core import EXIT_TOOL_ERROR, EXTRA, REMOVED, set_cli_timeout, sha
 from gmk.ac import cmd_ac
 from gmk.highway import cmd_highway
 from gmk.admin import cmd_doctor, cmd_dsp_stamp, cmd_tools, cmd_version
@@ -129,6 +130,9 @@ if __name__ == '__main__':
     if not argv or argv[0] not in cmds:
         print(__doc__, file=sys.stderr)
         sys.exit(2)
+    if argv[0] == 'audit-diff':                                          # its report says which netlist it is of: `check --release` refuses one of another circuit
+        for f in argv[1:]:
+            if f.endswith('.net') and os.path.isfile(f): print(f'# netlist {f} sha256 {sha(f, 8)}', flush=True); break
     try:
         cmds[argv[0]](argv[1:])
     except subprocess.TimeoutExpired as e:

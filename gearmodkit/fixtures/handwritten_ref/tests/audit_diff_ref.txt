@@ -1,0 +1,22 @@
+# netlist netlist/REF.net sha256 195e83a8
+=== LAYER 1A: DC OP (dk vs ngspice, tol 1.0 mV) ===
+Node                   DK (V)  ngspice (V)   Delta (mV)
+IN                   0.000000     0.000000      -0.0000
+N1                   0.000000     0.000000      -0.0000
+N2                   0.000000     0.000000      -0.0000
+OUT                  0.000000     0.000000      -0.0000
+
+=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===
+SKIPPED: linear ac cannot reach --out through an unmodelled (nonlinear) part
+
+=== LAYER 1C: THD (dk thd vs ngspice .tran, tol 0.05 dB gain / 0.2 dBc harm > -90 dBc) ===
+solver row = ngspice on `dk match` cards (decides); model row = ngspice on the full cards (diode caps, op-amp macromodel): reported, FAIL only above 1.0 dB
+  Level   Gain DK   Gain SP    dGain   Max dH
+  -10.0   -18.590   -18.590   0.0000    0.000  solver
+          -18.590   -18.590   0.0000    0.000  model
+   +0.0   -18.592   -18.592   0.0000    0.000  solver
+          -18.592   -18.592   0.0000    0.000  model
+  +10.0   -18.783   -18.783   0.0000    0.010  solver
+          -18.783   -18.783   0.0000    0.010  model
+
+=> PASS audit-diff (FR not compared: linear ac cannot reach --out through an unmodelled (nonlinear) part)

@@ -189,16 +189,11 @@ def _eval_s1(root, text, cfg, rows, s0, schematic=True):
                         if e_:
                             issues.append(e_)
 
-            for key_, sub_ in (('bom_args', 'bom-diff'), ('wire_args', 'wire-diff')):
-                if cfg.get(key_):
-                    r_ = subprocess.run(
-                        [sys.executable, os.path.join(HERE, 'extra', 's1_check.py'), sub_, net, *cfg[key_]],
-                        capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, cwd=root,
-                    )
-                    if r_.returncode != 0:
-                        o_ = (r_.stdout + r_.stderr).strip().splitlines()
-                        fails = [x for x in o_ if x.startswith('FAIL')]
-                        issues.append(f'{sub_} FAIL: ' + ('; '.join(fails[:2]) or f'rc {r_.returncode}'))
+            if schematic:      # `check` prints a line for each of these
+                from gmk.gate.s1_gate import s1_evidence
+                for n_, st_, msg_ in s1_evidence(root, cfg, text, net, ('bom-diff', 'netgen', 'op-compare')):
+                    if st_ == 'NONE': notes.append(f'{n_} NOT RUN: {msg_}')
+                    elif st_ != 'PASS': issues.append(f'{n_} ' + ('missing: ' if st_ == 'MISSING' else 'FAIL: ') + msg_)
 
     gmap = _section_prefix(text, 'Gap map')
     if gmap is None:
