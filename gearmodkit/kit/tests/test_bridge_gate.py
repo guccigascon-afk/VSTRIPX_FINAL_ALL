@@ -75,6 +75,32 @@ def main():
     case('the loosened one beside a good one fails too', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_a.txt': H + LM.format('6') + USE}, want=('os_pick_a.txt',))
     case('ACCEPT excuses the file, but it is still no os-pick', 8, None, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': H + LM.format('6') + USE}, ledger=acc(H + LM.format('6') + USE), want=('bridge product without',), no=('os_pick_hot.txt',))
     for lim in ('0', '-3'): case(f'NMR limit {lim} dB passes', 8, None, ['1000', '5000'], 1, False, more={'os_pick_a.txt': H + LC.format('--nmr-limit ' + lim) + LM.format(lim) + USE})
+    # G3c, G3d, G3f: a failing os-pick counts wherever it lies and whatever its name (its content says what it is); a log is read run by run
+    RUN = lambda s_=SHA: f'# cmd: python3 -I ../kit/tools/gmk.py os-pick netlist/x.net --in IN --out OUT\n# gmk 0.16.31 os-pick | netlist netlist/x.net sha256 {s_}\nos-pick netlist/x.net: NMR limit 0 dB, host 48000 Hz\nproduct: --set - | --linearize - (Oracle: full circuit)\n'
+    ORC = 'os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 1 knob position(s): the slow first step, 1-10 min, nothing prints until it ends\n'
+    ROW = lambda n_, v_, tag='': f'  {n_}x{tag}: worst NMR    -3.0 dB @   2875 Hz (cymbal @ -26.79 dBu) | +6 dBFS stable | CPU 19.84 % | {v_}\n'
+    NO = BADV[len(H):]; GOOD = ORC + RUN() + ROW(8, 'PASS') + USE; hot = ('+4.2 dB', 'ACCEPT')
+    for nm in ('../results/ospick/os_pick_HIGH_FAIL.txt', 'HIGH_os_pick.txt', 'ospick_HIGH.txt', 'run7.TXT', 'high.json', '../logs/S3_14.log', '../sweep'):
+        case(f'failing os-pick saved as {nm}', 8, 8, ['1000', '5000'], 1, True, more={nm: ORC + RUN() + NO}, want=(os.path.basename(nm), *hot))
+    case('... of another netlist, or in superseded/, is ignored', 8, 8, ['1000', '5000'], 1, False, more={'../results/a.txt': ORC + RUN('deadbeef') + NO, '../results/superseded/b.txt': RUN() + NO})
+    case('... ACCEPTed with its sha passes', 8, 8, ['1000', '5000'], 1, False, more={'../results/hot.txt': RUN() + NO}, ledger=acc(RUN() + NO, 'hot.txt'))
+    case('killed run in a .log', 8, 8, ['1000', '5000'], 1, True, more={'../logs/a.log': ORC + RUN() + ROW(2, 'over') + 'Terminated\n'}, want=('a.log', 'no verdict'))
+    case('killed before its first line of results', 8, 8, ['1000', '5000'], 1, True, more={'../logs/a.log': ORC + 'Terminated\n'}, want=('a.log', 'no verdict'))
+    case('empty os_pick*.log', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.log': ''}, want=('os_pick_hot.log', 'no verdict'))
+    case('a run that stopped with FAIL os-pick:', 8, 8, ['1000', '5000'], 1, True, more={'../logs/a.log': ORC + RUN() + ROW(2, 'PASS') + 'FAIL os-pick: the Oracle did not solve every sample at 96 kHz (rc 0, 662229 failed)\n'}, want=('a.log', 'did not solve every sample'))
+    case('an older netlist first, then the locked one: the file counts', 8, None, ['1000', '5000'], 1, False, more={'os_pick_a.txt': ORC + RUN('deadbeef') + NO + GOOD})
+    case('... and its failing second run counts too', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_a.txt': RUN('deadbeef') + USE + RUN() + NO}, want=('os_pick_a.txt', *hot))
+    case('a good run, then a killed one', 8, 8, ['1000', '5000'], 1, True, more={'../logs/a.log': GOOD + ORC + RUN() + ROW(2, 'over')}, want=('a.log', 'no verdict'))
+    case('a good run, then one killed in the Oracle', 8, 8, ['1000', '5000'], 1, True, more={'../logs/a.log': GOOD + ORC}, want=('a.log', 'no verdict'))
+    case('two good runs in one log pass', 8, None, ['1000', '5000'], 1, False, more={'os_pick_a.txt': GOOD + GOOD})
+    case('a mistyped command before a good run in one log passes', 8, 8, ['1000', '5000'], 1, False, more={'../logs/a.log': 'FAIL os-pick: pass --dbfs or --levels, not both\n' + GOOD})
+    case('a row says over for the OS that the verdict names', 8, None, ['1000', '5000'], 1, True, more={'os_pick_a.txt': RUN() + ROW(4, 'over') + ROW(8, 'over') + USE}, want=('os_pick_a.txt', '8x', 'over', 'bridge product without'))
+    case('over at a lower OS, then a pass', 8, None, ['1000', '5000'], 1, False, more={'os_pick_a.txt': RUN() + ROW(4, 'over') + ROW(8, 'PASS') + USE})
+    case('the lighter circuit is over and not used', 8, None, ['1000', '5000'], 1, False, more={'os_pick_a.txt': RUN() + ROW(8, 'PASS') + ROW(8, 'over', ' lighter') + USE})
+    case('the lighter circuit is over and the verdict takes it', 8, None, ['1000', '5000'], 1, True, more={'os_pick_a.txt': RUN() + ROW(8, 'PASS') + ROW(8, 'over', ' lighter') + USE.replace('--os 8', '--os 8 --linearize Q1')}, want=('os_pick_a.txt', '8x', 'over'))
+    case('texts that only talk about os-pick, and logs of other tools, are no os-pick output', 8, 8, ['1000', '5000'], 1, False, more={
+        '../DECISIONS.md': '```\n' + NO + '```\n', '../notes.md': '- os-pick: no verdict yet; `=> os-pick: no tested OS reaches the limit` is what HIGH gave\n', '../logs/cpu.log': '# gmk 0.16.31 os-pick --dsp dsp | g++ | stereo\n  stereo product: 3.00% @ 48k\n',
+        '../logs/all.log': GOOD + A4.format(f='1000', s=SHA, null='-80.0', v='=> S\u1eecA'), 'os_pick_cpu.log': '  stereo product: 3.00% @ 48k\n', '../data.bin': '\0\0' + NO})
     # every config of the product needs audit-4b evidence (Task 6 concern 1: a 3-position product passed with the evidence of one position)
     C = lambda k, f, s=SHA, v='=> BỎ QUA', **kw: f"product: dsp Engine @ 48000 Hz, latency 69 samples removed, controls {{'drive': 0.0, 'config': {k}}}\n" + A4.format(f=f, s=s, null=kw.get('null', '-80.0'), v=v)
     three = ('MID', 'HIGH', 'LOW'); one = lambda k, tag: {f'audit4b_{tag}_{f}.txt': C(k, f) for f in ('1000', '5000')}

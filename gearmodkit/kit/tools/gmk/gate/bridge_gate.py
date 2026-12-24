@@ -71,14 +71,48 @@ def _ospick_loose(body):
         if not ok: return v
     return ''
 
-def _ospick_bad(f, body):
-    """A failing os-pick verdict line, or (.txt) no verdict at all: -> why, or ''. A file may hold several verdicts (--config, two runs): one failing line is enough."""
+def _ospick_outputs(root):
+    """Every file of the project that holds an os-pick output, known by its content, or is an os_pick*.txt|log: [(path, text)]. Not read: superseded/, binaries, the ledger (it may quote one)."""
+    out = []
+    for dp, dn, fn in os.walk(root):
+        dn[:] = sorted(d for d in dn if d not in ('superseded', '.git', '__pycache__') and not d.lower().endswith('.vst3'))
+        for f in sorted(fn):
+            p = os.path.join(dp, f); named = re.match(r'os_?pick.*\.(txt|log)$', f, re.I)
+            if not os.path.isfile(p) or re.match(r'DECISIONS.*\.md$', f, re.I): continue
+            with open(p, 'rb') as fh: b = fh.read(4096); utf16 = b[:2] in (b'\xff\xfe', b'\xfe\xff') or b[1:2] == b[3:4] == b'\0' != b[:1]; b = b if b'\0' in b and not utf16 else b + fh.read()
+            if not named and (b'\0' in b[:4096] and not utf16 or not utf16 and b'os-pick' not in b): continue
+            t = read_text(p)
+            if re.search(r'^(?:os-pick: Oracle \(|os-pick .*: NMR limit |# gmk \S+ os-pick \| netlist |=> os-pick: )', t, re.M) or named and (named.group(1).lower() == 'txt' or not t.strip()): out.append((p, t))
+    return out
+
+def _ospick_runs(body):
+    """The runs in one os-pick output (`>> log`): [(netlist sha8 or '', text)]. A run starts at its `os-pick: Oracle (` line (stderr, printed first) or at its header line."""
+    hdr = r'# gmk \S+ os-pick \| netlist .*?\ssha256 ([0-9a-f]{8})'
+    if not re.search('^' + hdr, body, re.M): hdr = r'.*\bnetlist\s+\S+\s+sha256\s+([0-9a-f]{8})'
+    runs = [['', [], False]]      # netlist, lines, has a verdict
+    for l in body.splitlines():
+        m = re.match(hdr, l); r = runs[-1]
+        if r[1] and (m and (r[0] or r[2]) or l.startswith('os-pick: Oracle (') and r[2]): r = ['', [], False]; runs.append(r)
+        if m: r[0] = m.group(1)
+        r[1].append(l); r[2] = r[2] or l.startswith(('=> os-pick: ', 'FAIL os-pick: '))
+    runs = [(n, '\n'.join(t)) for n, t, _ in runs]
+    return [(n, t) for n, t in runs if n or len(runs) == 1 or re.search(r'^(?:os-pick: Oracle \(|=> os-pick: )', t, re.M)]      # a mistyped command before the real one measured nothing
+
+def _ospick_bad(body):
+    """Why one os-pick run is no pass: a failing verdict, a run that failed or was killed, a verdict that its own rows deny; '' if it is one. One failing line is enough."""
     m = re.search(r'^.*\bno tested OS reaches the limit\b.*$', body, re.M)
-    if not m and _ospick_loose(body): return f'was made with --nmr-limit {_ospick_loose(body)}: looser than the default 0 dB, it does not say that nobody hears the difference; run os-pick again without that flag'
-    if not m: return '' if not f.endswith('.txt') or re.search(r'^=> os-pick: use --os \d+', body, re.M) else 'has no verdict line `=> os-pick: ...` (run killed or failed)'
-    near = re.search(r'closest: --os (\d+), ([-+0-9.]+ dB)', m.group(0))
-    at = re.findall(rf'^\s*{near.group(1)}x\b.*?worst NMR[^(|]*\(([^|]*)\) \|', body[:m.start()], re.M) if near else []
-    return 'says no tested OS reaches the limit' + (f' (closest --os {near.group(1)}: {near.group(2)}' + (f', {at[-1]}' if at else '') + ')' if near else '')
+    if m:
+        near = re.search(r'closest: --os (\d+), ([-+0-9.]+ dB)', m.group(0))
+        at = re.findall(rf'^\s*{near.group(1)}x\b.*?worst NMR[^(|]*\(([^|]*)\) \|', body[:m.start()], re.M) if near else []
+        return 'says no tested OS reaches the limit' + (f' (closest --os {near.group(1)}: {near.group(2)}' + (f', {at[-1]}' if at else '') + ')' if near else '')
+    if _ospick_loose(body): return f'was made with --nmr-limit {_ospick_loose(body)}: looser than the default 0 dB, it does not say that nobody hears the difference; run os-pick again without that flag'
+    m = re.search(r'^FAIL os-pick: .*$', body, re.M)
+    if m: return f'holds a run that failed ({m.group(0)[:160]})'
+    use = re.findall(r'^=> os-pick: use --os (\d+)(.*)', body, re.M)
+    if not use: return 'has no verdict line `=> os-pick: ...` after its last start (run killed or failed)'
+    for n, light in re.findall(r'^\s*(\d+)x( lighter\b.*?|):.*\| over\s*$', body, re.M):      # an over `lighter` row is only a circuit that was tried and not taken
+        if any(n == n_ and (not light or '--linearize' in rest) for n_, rest in use): return f'ends in `use --os {n}` but its row {n}x{light} says over: the verdict was changed or two runs are mixed; run os-pick again'
+    return ''
 
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
@@ -94,7 +128,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     for cf in cm:
         m = re.search(r'kOs\s*=\s*(\d+)', rd(cf))
         if m: k_os_vals.append((os.path.relpath(cf, root), int(m.group(1))))
-    bad = []; ev = os.path.join(root, 'evidence'); skipped = []
+    bad = []; skipped = []
     if not k_os_vals:
         k_os = 0
     else:
@@ -109,19 +143,20 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     use = []
     m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', strip_fences(ledger), re.M)
     lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
-    for f in sorted(glob.glob(os.path.join(ev, '**', 'os_pick*'), recursive=True)):
-        rel = os.path.relpath(f, ev).replace('\\', '/')
-        if not f.endswith(('.txt', '.log', '.md')) or 'superseded' in rel.split('/'): continue
-        body = rd(f); why = _ospick_bad(f, body); m_n = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})', body)
-        if why and not (m_n and net_sha and m_n.group(1) != net_sha[:8]) and not _has_valid_accept(f, ledger):      # a file that names no netlist counts: nothing proves it is another circuit
-            bad.append(f'{rel} {why}: fix it or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md'); continue
-        if '/' in rel or not f.endswith('.txt') or _ospick_loose(body): continue
-        hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]
-        if hits and on_net(f, body):
-            mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', body, re.M)          # the last one is what os-pick ended with
+    for f, body in _ospick_outputs(root):
+        rel = os.path.relpath(f, root).replace('\\', '/'); runs = _ospick_runs(body)
+        why = next((w for n_, t in runs if not (n_ and net_sha and n_ != net_sha[:8]) for w in [_ospick_bad(t)] if w), '')      # a run that names no netlist counts: nothing proves it is another circuit
+        if why:
+            if not _has_valid_accept(f, ledger): bad.append(f'{rel} {why}: fix it (a run that a later one of the same settings replaces belongs in superseded/) or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md')
+            continue                                          # ACCEPT excuses the file, it does not make it an os-pick
+        if not re.fullmatch(r'evidence/os_pick[^/]*\.txt', rel, re.I): continue
+        mine = [t for n_, t in runs if net_sha and n_ == net_sha[:8]]
+        if not mine: skipped.append(f'{os.path.basename(f)} (netlist {runs[-1][0] or "not stated"}, locked {net_sha})')
+        for t in mine:
+            mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', t, re.M)          # the last one is what os-pick ended with
             lin_f = ','.join(sorted(mp[-1].split(','))) if mp and mp[-1] != '-' else ''
             if lin_f != lin: skipped.append(f'{os.path.basename(f)} (measured --linearize {lin_f or "-"}, product has --linearize {lin or "-"}: build with what os-pick printed and write the same --linearize on the `- emit:` line of DECISIONS)'); continue
-            use += hits
+            use += [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', t, re.M)]
     if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
     elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
     elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one

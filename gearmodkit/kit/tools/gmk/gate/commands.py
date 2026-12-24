@@ -336,7 +336,7 @@ def _cmd_check(a):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
                 if re.search(r'^=> FAIL audit-diff', b_, re.M): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
                 if re.search(r'^=> MODEL GAP', b_, re.M) and 'MODEL GAP' not in text: line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md', False)
-            elif not any(bn_.lower().startswith(stem) for stem, _ in need) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
+            elif not bn_.lower().startswith(('negctrl', *(stem for stem, _ in need))) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
                 for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
         # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
         import glob as _glob
