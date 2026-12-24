@@ -3,7 +3,7 @@ import json, os, re, subprocess, sys
 from gmk.core import (
     ART, CURVE_TYPES, HERE, VERSION,
     curve_evidence_err, find_ledger, gate_cfg, last_block,
-    lib_cards, load_manifest, net_rows, sha,
+    lib_cards, load_manifest, net_rows, schematic_gate, sha,
 )
 from gmk.sources import _sources_audit
 from gmk.spice import lib_tags
@@ -145,10 +145,15 @@ def _resolve_net(root, cfg, rows):
     return net
 
 
-def _eval_s1(root, text, cfg, rows, s0):
-    issues = []
+def _eval_s1(root, text, cfg, rows, s0, schematic=True):
+    issues, notes = [], []
     if not s0['pass']:
         issues.append('S0 chưa đạt')
+    st_s, msg_s = schematic_gate(cfg, load_manifest(os.path.join(root, (cfg.get('sources') or ['sources/manifest.tsv'])[0]), root)[0])
+    if st_s == 'guessed':
+        notes.append(f'wiring GUESSED: {msg_s} (--release refuses)')
+    elif st_s == 'bad' and schematic:
+        issues.append(msg_s)
 
     if not rows:
         issues.append('chưa lock golden netlist (`gmk.py lock netlist/<MÁY>_R1.net`)')
@@ -213,7 +218,7 @@ def _eval_s1(root, text, cfg, rows, s0):
         if h:
             issues.append(f'`## Gap` còn ô chưa điền: {", ".join(sorted(set(h))[:4])}')
 
-    return {'pass': not issues, 'issues': issues}
+    return {'pass': not issues, 'issues': issues, 'notes': notes}
 
 
 def _eval_s2(root, text, cfg, rows, s1):
@@ -289,7 +294,7 @@ def _next_dsp(root, rows):
     return 'S5: trích các file evidence vào block cuối của DECISIONS.md, rồi `gmk.py check --root . --release`'
 
 
-def evaluate_stages(root='.', decisions=None):
+def evaluate_stages(root='.', decisions=None, schematic=True):
     dec, err = find_ledger(root, decisions)
     if err:
         return {
@@ -302,12 +307,12 @@ def evaluate_stages(root='.', decisions=None):
     cfg = gate_cfg(text)
     rows = net_rows(text)
     s0 = _eval_s0(root, text, cfg, rows)
-    s1 = _eval_s1(root, text, cfg, rows, s0)
+    s1 = _eval_s1(root, text, cfg, rows, s0, schematic)
     s2 = _eval_s2(root, text, cfg, rows, s1)
     if not s0['pass']:
         cur, nxt = 'S0', 'Hoàn tất S0: điền Đích và cách đo, Bản đồ linh hồn, sources/manifest.tsv (`kit/stages/S0_init.md`)'
     elif not s1['pass']:
-        cur, nxt = 'S1', 'Hoàn tất S1: lock golden netlist (`gmk.py lock`), điền Gap map / Gap (`kit/stages/S1_golden_netlist.md`)'
+        cur, nxt = 'S1', 'Hoàn tất S1: khai `- schematic:` ở Gate, lock golden netlist (`gmk.py lock`), điền Gap map / Gap (`kit/stages/S1_golden_netlist.md`)'
     elif not s2['pass']:
         cur, nxt = 'S2', 'Hoàn tất S2: vòng block mod (`ac --sens` -> `ac`/`spice` -> `ear` -> `gmk.py lock`, `kit/stages/S2_mod_block.md`)'
     else:
@@ -378,7 +383,7 @@ def cmd_stage(a):
     show = [target] if target else ['S0', 'S1', 'S2']
     for k in show:
         st = res['stages'][k]
-        msg = 'PASS' if st['pass'] else 'FAIL: ' + ' | '.join(st['issues'])
+        msg = ' | '.join(['PASS' if st['pass'] else 'FAIL: ' + ' | '.join(st['issues']), *st.get('notes', [])])
         print(f'{k:11s} {msg}')
     print(f'current     {res["current"]}')
     if mode == 'check':

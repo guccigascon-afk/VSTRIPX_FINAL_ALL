@@ -251,9 +251,9 @@ def load_manifest(path, root):
         if len(c) < 7:
             errs.append(f'line {ln}: expected 7 tab-separated columns (id, kind, target, date, sha256, page, note)'); continue
         sid, kind, target, dt, h, page, note = [x.strip() for x in c[:7]]
-        if kind not in ('file', 'url'):
-            errs.append(f'{sid}: kind "{kind}" must be file or url'); continue
-        if kind == 'file':
+        if kind not in ('file', 'url', 'excerpt'):   # excerpt = search-engine excerpt / retelling (`sources add --excerpt`): a file on disk, but not an opened document
+            errs.append(f'{sid}: kind "{kind}" must be file, url or excerpt'); continue
+        if kind != 'url':
             fp = os.path.join(root, target.replace('\\', '/'))
             if not os.path.isfile(fp):
                 errs.append(f'{sid}: file {target} missing')
@@ -271,6 +271,24 @@ def gate_cfg(text):
         # 0.15.2: a repeated key (two `- targets:` lines) extends the list; it used to silently drop all but the last line
         if m: cfg.setdefault(m.group(1), []).extend(p.strip('`') for p in re.sub(r'\s\(.*$', '', re.sub(r'<[^>]*>', '', m.group(2))).split())
     return cfg
+
+def schematic_gate(cfg, manifest):
+    """Gate `- schematic: <id>[, <id> ...]` = the drawing(s) the wiring was read from, or `NONE <reason>` = wiring GUESSED.
+    -> ('ok', what was read) | ('guessed', reason) | ('bad', what to fix)."""
+    raw = ' '.join(cfg.get('schematic') or []).replace(',', ', ').split(); toks = [t.strip(',') for t in raw]
+    i = next((k for k, t in enumerate(toks) if t.upper() == 'NONE'), None)
+    if i is not None: return ('guessed', ' '.join(raw[i + 1:])) if raw[i + 1:] else ('bad', 'schematic NONE needs a reason after it, not in parentheses: `- schematic: NONE <reason>`')
+    toks = [t for t in toks if t]
+    if not toks: return 'bad', ('no drawing named in Gate: add the line `- schematic: <id>[, <id> ...]` under `## Gate`, <id> = the drawing(s) the wiring was read from in sources/manifest.tsv '
+                                '(`gmk.py sources add <id> <file> --page <N>`); no drawing could be opened: `- schematic: NONE <reason>` (work goes on, --release refuses)')
+    bad, ok = [], []
+    for t in toks:
+        e = manifest.get(t)
+        if not e: bad.append(f'{t}: not in sources/manifest.tsv')
+        elif e['kind'] != 'file': bad.append(f'{t}: kind={e["kind"]} is not an opened drawing')
+        elif not e['page'] or e['page'] == '-': bad.append(f'{t}: no page in the manifest')
+        else: ok.append(f'{t} {e["target"]} {e["page"]}')
+    return ('bad', '; '.join(bad) + ' (`- schematic:` needs an opened file: `gmk.py sources add <id> <file> --page <N>`)') if bad else ('ok', ' | '.join(ok))
 
 def dsp_stamp(root, cfg):
     """sha256 (8) of every file the shipped DSP is built from: Gate `dsp_src:` (globs ok) + `lib:` (models.lib).

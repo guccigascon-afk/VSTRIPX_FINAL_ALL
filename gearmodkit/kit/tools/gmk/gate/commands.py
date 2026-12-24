@@ -3,7 +3,7 @@
 import os, re, shutil, sys
 from gmk.core import read_text, _cap_audit
 from gmk.core import (
-    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, parse_dsp_stamp, run_cmd, section, sha,
+    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, parse_dsp_stamp, run_cmd, schematic_gate, section, sha,
 )
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
@@ -109,6 +109,9 @@ def _cmd_check(a):
     if has_manifest:
         src_rel_disp = os.path.relpath(src_path, root).replace(os.sep, '/')
         line('sources', f'{src_rel_disp}: ' + (f'PASS ({len(manifest)} entries)' if not m_errs else 'FAIL ' + ' | '.join(m_errs)), not m_errs)
+    st_s, msg_s = schematic_gate(cfg, manifest)           # a circuit nobody read from a drawing may be worked on, never released
+    if st_s == 'guessed': msg_s = f'wiring GUESSED: {msg_s}' + (' (a guessed circuit is never released: open the drawing and name it in `- schematic: <id>`)' if rel_gate else '')
+    line('schematic', msg_s if st_s == 'ok' else ('FAIL ' if rel_gate else 'WARN ') + msg_s, st_s == 'ok' or not rel_gate)
     proxy_lib = []
     if rel_gate and not cfg.get('lib'):
         line('release', 'FAIL no lib: in Gate (a release requires spice/models.lib in Gate)', False)

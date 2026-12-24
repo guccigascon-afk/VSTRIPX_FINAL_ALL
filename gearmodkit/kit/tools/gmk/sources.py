@@ -618,8 +618,10 @@ def _src_attach_cmd(root, rest):
 def cmd_sources(a):
     """gmk.py sources init|add|check [--root DIR]
       sources init [--root DIR]
-      sources add <id> <file_or_url> --page <p> [--note <txt>] [--root DIR]
-      sources check [--root DIR]
+      sources add <id> <file_or_url> --page <p> [--note <txt>] [--excerpt] [--root DIR]
+        --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
+        `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`.
+      sources check [--root DIR]   sha256 of every file; counts the excerpts
       sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
         id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
         FAIL: a required class has no row; result=NOT_FOUND or FOUND without action=OPENED; OPENED with evidence_file missing/empty/sha mismatch;
@@ -670,24 +672,27 @@ def cmd_sources(a):
     if mode == 'check':
         entries, errs = load_manifest(mp, root)
         if errs: sys.exit('FAIL sources: ' + ' | '.join(errs))
-        print(f'sources PASS ({len(entries)} entries)')
+        ex = sorted(k for k, e in entries.items() if e['kind'] == 'excerpt')
+        print(f'sources PASS ({len(entries)} entries' + (f', {len(ex)} excerpt, not an opened document: {" ".join(ex)}' if ex else '') + ')')
         return
     page, note = '-', ''
     if '--page' in rest:
         i = rest.index('--page'); page = rest[i + 1]; del rest[i:i + 2]
     if '--note' in rest:
         i = rest.index('--note'); note = rest[i + 1]; del rest[i:i + 2]
+    excerpt = '--excerpt' in rest; rest = [x for x in rest if x != '--excerpt']
     if len(rest) != 2: sys.exit(cmd_sources.__doc__)
     sid, tgt = rest
     if not os.path.exists(mp):
         os.makedirs(os.path.dirname(mp), exist_ok=True)
         shutil.copy(os.path.join(KIT, 'templates', 'sources_manifest.tsv'), mp)
     if re.match(r'https?://', tgt, re.I):
+        if excerpt: sys.exit('FAIL --excerpt needs the file that holds the excerpt text, not a URL')
         kind, h, rel = 'url', '-', tgt
     else:
         fp = tgt if os.path.isabs(tgt) else os.path.join(root, tgt.replace('\\', '/'))
         if not os.path.isfile(fp): sys.exit(f'FAIL source file not found: {fp}')
-        kind, h, rel = 'file', sha(fp), os.path.relpath(fp, root).replace('\\', '/')
+        kind, h, rel = 'excerpt' if excerpt else 'file', sha(fp), os.path.relpath(fp, root).replace('\\', '/')
     dt = datetime.date.today().isoformat()
     row = f'{sid}\t{kind}\t{rel}\t{dt}\t{h}\t{page}\t{note or "-"}\n'
     lines = open(mp, encoding='utf8').readlines() if os.path.exists(mp) else []

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for kit/tools/extra/s1_check.py (H4: ignored key normalization & required CSV header validation)."""
-import os, subprocess, sys, tempfile
+"""Tests for kit/tools/extra/s1_check.py (H4: ignored key normalization & required CSV header validation; op-compare: a typed rail is no test point)."""
+import os, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(HERE)
@@ -64,10 +64,29 @@ def main():
             r3.returncode != 0 and 'missing' in out3.lower() and 'value' in out3.lower(),
             f'rc={r3.returncode} out={out3!r}')
 
+        # 4. op-compare: a test point on a rail the user typed into the map compares the typed number with itself -> FIXTURE, never counted
+        rnet = os.path.join(td, 'r.net'); rmap = os.path.join(td, 'map.tsv')
+        open(rnet, 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 10k 1=VCC 2=BIAS\nR2 R 10k 1=BIAS 2=0V\n')
+        open(rmap, 'w', encoding='utf-8').write('VCC\t-\trail typed by the user\tUNVERIFIED\t30\n')
+        only = 'FAIL op-compare: every test point is a rail you typed in, nothing was compared'
+        for mode in ('dk', 'spice') if shutil.which('ngspice') else ('dk',):
+            for name, pts, rc, want, no in (
+                ('only the typed rail', 'VCC\t30', 1, (only, 'FIXTURE VCC'), ('PASS',)),
+                ('rail to ground as a pair', 'VCC-0V\t30', 1, (only, 'FIXTURE VCC-0V'), ('PASS',)),
+                ('rail + a real point: only the real one counts', 'VCC\t30\nBIAS\t15', 0, ('FIXTURE VCC', 'PASS BIAS', '1/1 test points within tolerance'), ('2/2', 'PASS VCC')),
+                ('drop across a resistor on the rail is a real point', 'VCC-BIAS\t15', 0, ('PASS VCC-BIAS', '1/1'), ('FIXTURE',)),
+                ('a wrong real point is not hidden by a good rail', 'VCC\t30\nBIAS\t12', 1, ('FAIL BIAS', '1/1 test points out of tolerance'), ()),
+                ('typed rail contradicts the test guide', 'VCC\t24\nBIAS\t15', 1, ('FAIL VCC', 'the rail you typed'), ()),
+            ):
+                tp = os.path.join(td, 'tp.tsv'); open(tp, 'w', encoding='utf-8').write('node\texpected_v\n' + pts + '\n')
+                r = run_s1('op-compare', rnet, tp, '--mode', mode, '--map', rmap); o = r.stdout + r.stderr
+                chk(f'op-compare {mode}: {name}', r.returncode == rc and all(w in o for w in want) and not any(w in o for w in no), f'rc={r.returncode} out={o!r}')
+        if not shutil.which('ngspice'): print('op-compare --mode spice: NOT RUN (no ngspice)')
+
     if fails:
         print('FAIL:\n' + '\n'.join(fails))
         sys.exit(1)
-    print('PASS test_s1_check (3 checks)')
+    print('PASS test_s1_check')
 
 
 if __name__ == '__main__':

@@ -239,8 +239,37 @@ try:
         rc, ao2, ae2 = run_gmk('anchor', cnet_bad, '--targets', ctgt, '--root', comp, '--in', 'IN', '--out', 'OUT')
         chk('wrong compressor threshold/drive caught by GR anchor', rc == 1 and 'FAIL G1' in ao2, ao2 + ae2)
 
+    # --- Part D: tol `res=<step>` = the maker prints the number with that step -> tolerance max(kit default, step/2), nothing else is widened
+    rp = os.path.join(tmp, 'ResProj'); run_gmk('init', rp, '--name', 'Res', '--code', 'Rs01', '--no-study')
+    open(os.path.join(rp, 'sources', 'ds.txt'), 'w', encoding='utf-8').write('maximum gain -6 dB\n')
+    run_gmk('sources', 'add', 'ds', 'sources/ds.txt', '--page', 'p.1', '--root', rp)
+    r_top = lambda db: 1e4 * (10 ** (-db / 20) - 1)                                   # divider R_top over 10k (no load) with that gain in dB
+    def res_run(gain_db, metric, in_dbu, target, tol):
+        rnet_ = os.path.join(rp, 'netlist', 'D.net')
+        open(rnet_, 'w', encoding='utf-8').write(f'.section MAIN 1\nR1 R {r_top(gain_db):.6g} 1=IN 2=OUT\nR2 R 10k 1=OUT 2=0V\n')
+        open(os.path.join(rp, 't.tsv'), 'w', encoding='utf-8').write('\t'.join(['A01', metric, 'holdout', 'f=1000', in_dbu, target, tol, 'ds', 'spec_ceiling', 'maker']) + '\n')
+        rc_, o_, e_ = run_gmk('anchor', rnet_, '--targets', 't.tsv', '--root', rp, '--gnd', '0V', '--in', 'IN', '--out', 'OUT'); return rc_, o_ + e_
+    why = 'published number rounded to 1: covers +-0.5, outside by 0.022'
+    for metric_, in_ in (('out_dbu', '0'), ('fr_db', '-')):                          # negative control = the MP566 exam row A01: +0.522 dB against an integer
+        rc_n, o_n = res_run(-5.478, metric_, in_, '-6', 'res=1'); chk(f'{metric_}: +0.522 dB against an integer still FAILs with res=1 and says why', rc_n == 1 and 'FAIL A01' in o_n and '+0.522 dB' in o_n and why in o_n, o_n)
+        rc_n, o_n = res_run(-5.522, metric_, in_, '-6', 'res=1'); chk(f'{metric_}: +0.478 dB PASSes with res=1', rc_n == 0 and 'PASS A01' in o_n and 'published number' not in o_n, o_n)
+    rc_n, o_n = res_run(-5.478, 'out_dbu', '0', '-6', '-'); chk('the same row without res= keeps its old output', rc_n == 1 and 'published number' not in o_n, o_n)
+    rc_n, o_n = res_run(-5.6, 'fr_db', '-', '-6.0', 'res=0.1'); chk('a fine step never narrows the kit default (0.4 dB off, default 0.5)', rc_n == 0, o_n)
+    for tgt_, tol_, good_ in (('48', 'res=1', 1), ('48', 'res=0.5', 1), ('48.0', 'res=0.1', 1), ('48', 'res=2', 0), ('48', 'res=10', 0), ('48.0', 'res=1', 0), ('48.0', 'res=0.5', 0), ('5e1', 'res=10', 0),
+                              ('48', 'res=0', 0), ('48', 'res=-1', 0), ('48', 'res=nan', 0), ('48', 'res=inf', 0), ('48', 'res=x', 0), ('48', 'res=', 0)):
+        rc_n, o_n = res_run(-6, 'fr_db', '-', tgt_, tol_)                            # -6 dB vs 48: always out of tolerance, so rc is 1 either way; the reason tells
+        chk(f'target {tgt_} tol {tol_}: {"accepted" if good_ else "refused"}', rc_n == 1 and ('FAIL A01:' not in o_n) == bool(good_) and (good_ or 'res=' in o_n), o_n)
+    sys.path.insert(0, os.path.dirname(GMK)); from gmk.anchor import _tol_check
+    def tol_ok(*q):
+        try: return _tol_check(*q)
+        except ValueError as ex: return None, str(ex)
+    for m_, meas_, tgt_, tol_, want_ in (('thd_pct', 1.4, 1.0, 'res=1', True), ('thd_pct', 1.6, 1.0, 'res=1', False), ('thd_pct', 0.59, 0.5, 'res=0.1', True), ('tp_v', 5.4, 5.0, 'res=1', True), ('tp_v', 5.6, 5.0, 'res=1', False),
+                                         ('tau_atk_ms', 1.4, 1.0, 'res=1', True), ('tau_atk_ms', 1.6, 1.0, 'res=1', False), ('tau_rel_ms', 119.0, 100.0, 'res=1', True), ('gr_db', -4.5, -4.0, 'res=1', True)):
+        chk(f'{m_} {meas_:g} vs {tgt_:g} {tol_}: {want_} (half step in the unit of the target, or the kit default)', tol_ok(m_, meas_, tgt_, tol_)[0] is want_, tol_ok(m_, meas_, tgt_, tol_))
+    rc_n, o_n = res_run(-6, 'thd_max_pct', '0', '0.04', 'res=0.01'); chk('a ceiling ("< 0.04 %") is a limit, not a rounded number: res= refused', rc_n == 1 and 'FAIL A01:' in o_n and 'ceiling' in o_n, o_n)
+
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_anchor (18 checks)')
+print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_anchor')
 sys.exit(1 if fails else 0)
