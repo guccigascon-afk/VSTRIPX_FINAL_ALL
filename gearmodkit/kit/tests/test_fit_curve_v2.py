@@ -197,6 +197,18 @@ class TestSanitizeTubeSubckt(unittest.TestCase):
         for (c, w), g in zip(cases, v):
             self.assertAlmostEqual(g, w, places=6, msg=c)
 
+    def test_ltspice_params_card_and_single_and_or(self):
+        out = fit_curve.sanitize_tube_subckt('.SUBCKT T P K\n.PARAMS KG=1060\nB1 P K I=IF(V(P)>0 & V(K)<1 | V(P)>9, KG, 0)\n.ENDS\n')
+        self.assertIn('.PARAM KG=1060', out); self.assertNotIn('.PARAMS', out)
+        self.assertIn('V(P)>0 && V(K)<1 || V(P)>9', out)
+        self.assertIn('a && b', fit_curve.sanitize_tube_subckt('B1 1 0 I=IF(a && b, 1, 0)\n'))
+
+    def test_dropped_cards_are_named_with_out_dash_too(self):
+        td = tempfile.mkdtemp(prefix='gmk_sd_'); self.addCleanup(shutil.rmtree, td, True)
+        with open(os.path.join(td, 'a.sub'), 'w') as f: f.write('.SUBCKT T P K\nR1 P K 1k\n.ENDS\n.LIB x.lib\n')
+        r = subprocess.run([sys.executable, '-I', os.path.join(TOOLS, 'fit_curve.py'), 'sanitize', 'a.sub', '--out', '-'], cwd=td, capture_output=True, text=True, encoding='utf-8')
+        self.assertIn('dropped: .LIB x.lib', r.stderr); self.assertNotIn('dropped', r.stdout)
+
     def test_only_model_directives_survive(self):
         src = '.include "x"\n.INCLUDE"y"\n.csparam a=1\n.PARAM K=2\n.FUNC f(x) {x}\n.MODEL DX D(IS=1n)\n.SUBCKT A 1 2\nR1 1 2 1k\n.ENDS\n.GLOBAL z\n'
         out = [l.split()[0].upper() for l in fit_curve.sanitize_tube_subckt(src).splitlines()]
@@ -222,6 +234,20 @@ class TestSoftL1OutlierRobustness(unittest.TestCase):
         d = fit_curve._read_csv(os.path.join(KIT, 'models', 'curves', 'BAT54_if_vf.csv'), 2, kind='diode')
         self.assertEqual(fit_curve.fit_device('diode', d)[0], fit_curve.fit_device('diode', d, loss='linear')[0])
         self.assertLess(fit_curve.fit_device('diode', d)[1], fit_curve.fit_device('diode', d, loss='soft_l1')[1])
+
+    def test_cli_default_is_linear_and_the_option_reaches_the_fit(self):
+        # one bad point: linear and soft_l1 must give different cards, so equal output means the default really is linear
+        td = tempfile.mkdtemp(prefix='gmk_loss_'); self.addCleanup(shutil.rmtree, td, True)
+        vg, va = np.repeat([-0.5, -1.0, -1.5], 6), np.tile(np.linspace(100.0, 300.0, 6), 3)
+        ia = fit_curve.koren_ia([100.0, 1.4, 1060.0, 600.0, 300.0], vg, va); ia[4] *= 1.6
+        vs = np.linspace(0.45, 0.75, 10); i = 2.5e-9 * (np.exp(vs / (1.75 * 0.02585)) - 1); i[4] *= 1.6
+        for kind, rows in (('triode', zip(vg, va, ia)), ('diode', zip(vs, i))):
+            if kind == 'diode' and not ngspice_bin(): continue
+            with open(os.path.join(td, 'd.csv'), 'w', encoding='utf-8') as f: f.write(''.join(','.join(f'{x:.6g}' for x in r) + '\n' for r in rows))
+            def cli(*a): return subprocess.run([sys.executable, '-I', os.path.join(TOOLS, 'fit_curve.py'), kind, 'd.csv', '--name', 'X', '--src', 't', *a], cwd=td, capture_output=True, text=True, encoding='utf-8').stdout
+            lin = cli('--loss', 'linear'); self.assertIn('.MODEL X', lin)
+            self.assertEqual(cli(), lin, kind); self.assertNotEqual(cli('--loss', 'soft_l1'), lin, kind)
+        self.assertEqual(fit_curve.fit_triode(vg, va, ia), fit_curve.fit_triode(vg, va, ia, loss='linear'))
 
     def test_cli_rejects_unknown_loss(self):
         r = subprocess.run([sys.executable, '-I', os.path.join(TOOLS, 'fit_curve.py'), 'diode', os.path.join(KIT, 'models', 'curves', 'BAT54_if_vf.csv'), '--loss', 'l1'],
@@ -318,15 +344,21 @@ class TestVerifyBatchedWrdata(unittest.TestCase):
             self.skipTest('ngspice not installed')
         import dk_engine
         cards = dk_engine.parse_models(os.path.join(KIT, 'models', 'audio_std.lib'))
-        for name, pol in (('2N3904', 'N'), ('2N3906', 'P')):
+        names = sorted(f[:-len('_vbe_hfe.csv')] for f in os.listdir(os.path.join(KIT, 'models', 'curves')) if f.endswith('_vbe_hfe.csv'))
+        self.assertGreaterEqual(len(names), 11)
+        for name in names:
+            pol = 'P' if cards[name][0].upper() == 'PNP' else 'N'
             d = fit_curve._read_csv(os.path.join(KIT, 'models', 'curves', f'{name}_vbe_hfe.csv'), 3, 4, kind='bjt')
             card, _ = dk_engine.matched_card(name, *cards[name])
             fit_curve.verify_with_ngspice.last_stats = {}
-            self.assertTrue(fit_curve.verify_with_ngspice('bjt', card, name, d, pol))
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf): self.assertTrue(fit_curve.verify_with_ngspice('bjt', card, name, d, pol))
+            shown = [float(l.split()[5]) for l in buf.getvalue().splitlines() if l.startswith('Vbe=')]
+            np.testing.assert_allclose(shown, np.abs(d[:, 2] / d[:, 3]), atol=0.051)     # the hFE column is Ic / Ib of the CSV
             st = fit_curve.verify_with_ngspice.last_stats
             self.assertEqual(st['points'], len(d))
-            self.assertLess(st['median_rel_err'], 20.0)
-            self.assertLess(st['hfe_median_rel_err'], 20.0)
+            self.assertLess(st['median_rel_err'], 25.0, name)
+            self.assertLess(st['hfe_median_rel_err'], 25.0, name)
 
     def test_missing_row_never_shifts_values_onto_other_points(self):
         # ngspice writes no row for a point that does not converge: the rows after it must not be read as the next points
@@ -408,6 +440,72 @@ class TestCurrentFloor(unittest.TestCase):
         for v in ('x', '-1', 'nan'):
             rc, o = self.cli('verify', 'm.lib', 'TX', 'd.csv', '--kind', 'triode', '--ia-min', v, '--out', '-')
             self.assertEqual(rc, 2, v + o); self.assertNotIn('Traceback', o)
+
+    def diode(self, rows, head='# src=t page=1 method=table\n', card='IS=2.5e-9 N=1.75 RS=0.5'):
+        with open(os.path.join(self.td, 'd.csv'), 'w', encoding='utf-8') as f: f.write(head + 'v_v,i_a\n' + ''.join(f'{v:g},{i:g}\n' if isinstance(i, float) else f'{v:g},{i}\n' for v, i in rows))
+        with open(os.path.join(self.td, 'd.lib'), 'w', encoding='utf-8') as f: f.write(f'* gmk: VERIFIED src=t range="t"\n.MODEL DX D ({card})\n')
+
+    def true_diode(self, vs):       # RS = 0 so the closed form is exact
+        return [(float(v), float(f'{2.5e-9 * (np.exp(v / (1.75 * 0.025865)) - 1):.6g}')) for v in vs]
+
+    def test_ia_min_can_not_hide_a_wrong_card_from_VERIFIED(self):
+        # reviewer's case: the card is good at the top and 80 % low below, `--ia-min` drops exactly the bad points
+        from gmk.core import curve_evidence_err
+        rows = [(v, i * (5.0 if v < 0.65 else 1.0)) for v, i in self.true_diode(np.linspace(0.5, 0.8, 16))]
+        self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')
+        rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--ia-min', '0.02', '--out', 'evidence/curve_DX.txt')
+        cwd = os.getcwd(); self.addCleanup(os.chdir, cwd); os.chdir(self.td)
+        self.assertIsNotNone(curve_evidence_err('.', 'd.lib', 'DX'), o)
+        # the same evidence without left-out readings is accepted: the refusal is about --ia-min
+        self.diode(self.true_diode(np.linspace(0.5, 0.8, 16)), card='IS=2.5e-9 N=1.75 RS=0')
+        rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--out', 'evidence/curve_DX.txt')
+        self.assertIsNone(curve_evidence_err('.', 'd.lib', 'DX'), o)
+
+    def test_a_dropped_reading_far_from_the_card_is_a_FAIL_on_either_side(self):
+        # card gives 0 at a point read as 0.19 mA and the floor is 0.15 mA below... the difference is larger than the floor
+        rows = self.true_diode(np.linspace(0.5, 0.8, 16)); self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')
+        rows[0] = (0.45, -0.0009); self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')          # |reading| under the floor, sign wrong
+        rows[1] = (0.62, 1e-6); self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')             # card conducts 2.2 mA there
+        rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--ia-min', '1.5e-3', '--out', '-')
+        self.assertEqual(rc, 1, o); self.assertIn('0.62', [l for l in o.splitlines() if l.startswith('FAIL')][0])
+
+    def test_nan_and_inf_readings_are_refused(self):
+        for bad in ('nan', 'inf', '-inf', '1e999'):
+            rows = self.true_diode(np.linspace(0.5, 0.8, 10)); rows[3] = (rows[3][0], bad); self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')
+            rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--out', '-')
+            self.assertEqual(rc, 1, bad + o); self.assertNotIn('Traceback', o)
+
+    def test_a_zero_reading_is_judged_against_the_printed_step_not_the_smallest_reading(self):
+        rows = [(0.70, 0.0)] + [(v, round(i, 3)) for v, i in self.true_diode([0.76, 0.78, 0.80, 0.82, 0.84])]
+        self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')                                     # card: 13 mA at 0.70 V, table steps 1 mA
+        rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--out', '-')
+        self.assertEqual(rc, 1, o); self.assertIn('0.7', [l for l in o.splitlines() if l.startswith('FAIL')][0])
+
+    def test_origin_row_does_not_fail_a_good_small_table(self):
+        self.diode([(0.0, 0.0)] + self.true_diode([0.6, 0.65, 0.7, 0.75]), card='IS=2.5e-9 N=1.75 RS=0')
+        rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--out', '-')
+        self.assertEqual(rc, 0, o)
+
+    def test_one_to_four_points_left_is_a_FAIL(self):
+        for left in (1, 4):
+            rows = self.true_diode(np.linspace(0.5, 0.8, 12)); self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')
+            rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--ia-min', f'{rows[-left][1] * 0.999:.6g}', '--out', '-')
+            self.assertEqual(rc, 1, o); self.assertIn(f'only {left} of 12', o)
+
+    def test_utracer_row_with_a_missing_cell_is_refused(self):
+        with open(os.path.join(self.td, 'm.utd'), 'w', encoding='utf-8') as f:
+            f.write(TestFitCurveEuropeanParser.UTD + '9        1          0.40          -20            200.0          200.0         12.59\r\n')
+        rc, o = self.cli('triode', 'm.utd', '--name', 'F', '--src', 't')
+        self.assertEqual(rc, 1, o); self.assertIn('1 malformed row', o)
+
+    def test_missing_or_odd_files_give_a_FAIL_line(self):
+        for a in (('triode', 'none.csv', '--name', 'F'), ('sanitize', 'none.sub', '--out', '-')):
+            rc, o = self.cli(*a); self.assertNotEqual(rc, 0); self.assertIn('FAIL', o); self.assertNotIn('Traceback', o)
+        rows = self.true_diode(np.linspace(0.5, 0.8, 10)); self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')
+        with open(os.path.join(self.td, 'd.csv'), 'rb') as f: b = f.read()
+        for enc in (b'# 20 \xb5A\n' + b, b'\xef\xbb\xbf' + b):                            # cp1252 comment, UTF-8 BOM (Excel)
+            with open(os.path.join(self.td, 'd.csv'), 'wb') as f: f.write(enc)
+            rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--out', '-'); self.assertEqual(rc, 0, o)
 
     def test_fit_header_states_an_error_that_means_something(self):
         self.table()

@@ -34,6 +34,10 @@ _R_M_TRAP_RE = re.compile(r'^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?:[Mm]|M[Oo][Hh][Mm]
 # Cap/Inductor bare uppercase M trap (lowercase 1m, 1mH, 1mF allowed)
 _LC_M_TRAP_RE = re.compile(r'^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?M$')
 
+# `1M` in any other place a value can stand: `R=1M`, `.5M`, `1M0`, `{2*1M}`, `.PARAM RG=1M`, `PARAMS: RGI=1M`. Not 1Meg, 1mil, 4mohm, K2M
+_M_NUMBER = re.compile(r'(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?([mM])(?:\d+|[Oo][Hh][Mm]s?)?(?![A-Za-z\d])')
+_ASSIGN = re.compile(r'([A-Za-z_]\w*)=(\{[^}]*\}|[^\s,]+)')
+
 _PIN_SYNONYMS = {
     'p': 'plate', 'a': 'plate', 'plate': 'plate', 'anode': 'plate',
     'g': 'grid', 'g1': 'grid', 'grid': 'grid',
@@ -116,6 +120,16 @@ def _check_val_m_trap(ref, val, lineno):
     return None
 
 
+def _m_traps(ref, text, lineno, small_m):
+    """small_m: a lowercase m is a trap too (a resistance); elsewhere only a bare uppercase M is, `C=1mF` and `LK=1m` are meant as milli."""
+    return [f'line {lineno}: M_TRAP {ref} has value {m.group(0)!r} (SPICE reads M and m as 1e-3; write Meg for 1e6)'
+            for m in _M_NUMBER.finditer(text) if m.group(1) == 'M' or (small_m and not re.search(r'm[Oo][Hh][Mm]s?$', m.group(0)))]
+
+
+def _param_traps(where, text, lineno):
+    return [e for n, v in _ASSIGN.findall(re.sub(r'\s*=\s*', '=', text)) for e in _m_traps(f'{where} {n}', v, lineno, n[0] in 'rR')]
+
+
 def _check_three_pin_order(label, pins, lineno):
     low = [p.lower() for p in pins]
     if len(low) < 3:
@@ -162,6 +176,10 @@ def check_deck_text(text, lib_text=''):
                 err = _check_three_pin_order(f'.SUBCKT {name}', pins, lineno)
                 if err:
                     errors.append(err)
+                errors += _param_traps(f'.SUBCKT {name}', _strip_inline_comment(m.group(2)), lineno)
+            continue
+        if up.startswith('.PARAM'):
+            errors += _param_traps('.PARAM', _strip_inline_comment(s), lineno)
             continue
         if s.startswith('.'):
             continue
@@ -175,9 +193,13 @@ def check_deck_text(text, lib_text=''):
 
         # 1. SPICE 1M = milli trap on passive components
         if head in ('R', 'C', 'L') and len(toks) >= 4:
+            rest = re.sub(r'\s*=\s*', '=', body.split(None, 3)[3])
             err = _check_val_m_trap(ref, toks[3], lineno)
             if err:
                 errors.append(err)
+            else:                                                            # `R1 a b [model] value [key=value ...]`: the value, and `R=` / `C=` / `L=`
+                own = [t for t in re.findall(r'(?:\w+=)?\{[^}]*\}|\S+', rest) if '=' not in t or t[:2].upper() == head + '=']
+                errors += [e for t in own for e in _m_traps(ref, t.split('=', 1)[-1], lineno, head == 'R')][:1]
             continue
 
         # 2. BJT / JFET pin-order check on instance node names
@@ -194,6 +216,7 @@ def check_deck_text(text, lib_text=''):
 
         # 3. Subcircuit instance pin count & pin order check
         if head == 'X' and len(toks) >= 3:
+            errors += _param_traps(ref, body, lineno)
             # Strip trailing key=val parameters
             core = []
             for t in toks[1:]:
