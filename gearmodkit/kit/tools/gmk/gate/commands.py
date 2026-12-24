@@ -31,7 +31,7 @@ def _plugin_pluginval_errs(root):
                   if os.path.isfile(f) and f.lower().endswith(('.txt', '.log')) and 'superseded' not in os.path.relpath(f, root).split(os.sep))
     if not logs: return ['plugin product (juce_add_plugin / .jucer in the Project root) without a pluginval log: run pluginval --strictness-level 10 and keep evidence/pluginval*.txt']
     errs = []
-    for f in logs: errs += _validate_pluginval(open(f, encoding='utf-8', errors='replace').read(), os.path.relpath(f, root).replace(os.sep, '/'))
+    for f in logs: errs += _validate_pluginval(open(f, encoding='utf-8', errors='replace').read(), os.path.relpath(f, root).replace(os.sep, '/'), root)
     return errs
 
 def _opt_val(a, flag):
@@ -307,7 +307,7 @@ def _cmd_check(a):
                         for em in _validate_cpu(body_, bn_, max_pct=cpu_max_pct):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'pluginval':
-                        for em in _validate_pluginval(body_, bn_):
+                        for em in _validate_pluginval(body_, bn_, root):
                             line('release', f'FAIL {em}', False)
                     for msg in release_verdict_bad(fp_, text): line('release', f'FAIL {msg}', False)
                     if (re.match(r'audit4b', os.path.basename(t_), re.I) and os.path.isfile(os.path.join(root, 'tests', 'pots_probe.cpp'))

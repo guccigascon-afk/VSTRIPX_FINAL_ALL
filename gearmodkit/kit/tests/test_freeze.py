@@ -230,7 +230,7 @@ def main():
         rc_ = run_gmk(P, 'os-pick', '--cpu-only', '--dsp', 'dsp')
         for nm_, r_ in (('audit-4b 5 kHz', r5), ('os-pick --cpu-only', rc_)):
             if r_.returncode != 0: fails.append(f'setup {nm_} failed rc={r_.returncode}:\n{r_.stdout[-400:]}\n{r_.stderr[-400:]}')
-        open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(f'{stamp}\nStrictness level: 10\nSUCCESS\n')
+        open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(f'{stamp}\n# vst3 Frz.vst3 sha256 {"0" * 16}\nStrictness level: 10\nSUCCESS\n')
 
         # Pre-check
         rchk = run_gmk(P, 'check', '--root', '.', '--release')

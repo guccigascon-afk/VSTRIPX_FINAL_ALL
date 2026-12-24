@@ -4,13 +4,14 @@ import hashlib, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 from gmk.gate import _bridge_gate
 SHA = 'abcd1234'
+PV = '# vst3 X.vst3 sha256 0123456789abcdef\n'
 N = '# netlist netlist/x.net sha256 {s}\n'
 A4 = N + '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f} Hz @ 0 dBu, Oracle 8x) ===\nNull (B-A re A rms)  {null} dB  PASS\nGain tuyệt đối B/A  +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  BỎ QUA\nH3   -90.0 /   -90.0 dBc  BỎ QUA\n{v}\n'
 
 
 def main():
     bad = 0
-    def case(label, k_os, pick, freqs, want_n, want_bad, psha=SHA, asha=SHA, null='-80.0', v='=> BỎ QUA', cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k', pv='Strictness level: 10\nSUCCESS\n', prod='', ledger='', more=None, want=(), configs=None, no=()):
+    def case(label, k_os, pick, freqs, want_n, want_bad, psha=SHA, asha=SHA, null='-80.0', v='=> BỎ QUA', cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k', pv=PV + 'Strictness level: 10\nSUCCESS\n', prod='', ledger='', more=None, want=(), configs=None, no=()):
         nonlocal bad
         with tempfile.TemporaryDirectory() as td:
             os.makedirs(os.path.join(td, 'dsp', 'source')); os.makedirs(os.path.join(td, 'evidence'))
@@ -31,7 +32,9 @@ def main():
     case('product heavier than os-pick asks fails', 8, 4, ['1000', '5000'], 1, True)
     case('only 1 kHz evidence fails', 8, 8, ['1000'], 1, True)
     case('no pluginval log fails', 8, 8, ['1000', '5000'], 1, True, pv='')
-    case('pluginval at strictness 5 fails', 8, 8, ['1000', '5000'], 1, True, pv='Strictness level: 5\nSUCCESS\n')
+    case('pluginval at strictness 5 fails', 8, 8, ['1000', '5000'], 1, True, pv=PV + 'Strictness level: 5\nSUCCESS\n')
+    case('pluginval log that does not name the plugin fails', 8, 8, ['1000', '5000'], 1, True, pv='Strictness level: 10\nSUCCESS\n', want=('which plugin was tested', 'dsp-stamp --vst3'))
+    case('pluginval log of another build than the .vst3 on disk fails', 8, 8, ['1000', '5000'], 1, True, more={'X.vst3': '\x7fELF a later build'}, want=('STALE', 'evidence/X.vst3'))
     case('mono CPU only fails', 8, 8, ['1000', '5000'], 1, True, cpu='CPU 900 ns/spl (17.5% @ 192k)')
     case('stereo CPU missing clip fails', 8, 8, ['1000', '5000'], 1, True, cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k')
     case('stereo CPU missing 15 kHz fails', 8, 8, ['1000', '5000'], 1, True, cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k')
