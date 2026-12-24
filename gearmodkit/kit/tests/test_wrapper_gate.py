@@ -99,6 +99,12 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
         for name, a, b_, say in WRONG:
             assert bh.count(a) == 1, a; rc, o = knobs(bh.replace(a, b_)); chk(f'{name} -> said', rc == 6 and f'FAIL the knob {say} ' in o, (rc, o[-900:]))
 
+    # no false alarm: a circuit whose output passes 16 FS, where the runtime stops (tube stage, 40 V per FS): the knobs are right and must read right; and they are still caught there when wrong
+    if have_cc:
+        rc, o = run(GMK, 'dk', 'bridge', os.path.join(BS, 'triode_12ax7.net'), *BA[1:9], '--gnd', '0V,GND', '--set', 'P1=0.5', '--name', 'tri', '--os', '4', '--vfs-in', '40', '--outdir', KD); assert rc == 0, o
+        bh = rd(BH); rc, o = knobs(bh); chk('knobs of a loud tube stage -> rc 0', rc == 0, (rc, o[-600:]))
+        rc, o = knobs(bh.replace('t.outputDb=p[1]', 't.outputDb=p[1]*.9f')); chk('... Output 10 % off -> said', rc == 6 and 'FAIL the knob output ' in o, (rc, o[-600:]))
+
     J = os.environ.get('GMK_JUCE')
     if not J: print('  SKIP  real VST3 build: set GMK_JUCE=<JUCE source root>')
     else:
