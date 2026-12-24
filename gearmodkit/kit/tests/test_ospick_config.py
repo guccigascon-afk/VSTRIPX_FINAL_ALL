@@ -144,8 +144,12 @@ class HighestLevel(Base):
         rc, out, err = self.run_('clip.net', '--set', 'P1=1,SW1=HI', '--no-auto', '--os-list', '2', '--dbfs', '-18,6')
         self.assertEqual(rc, 1, out + err); self.assertRegex(out, r'(?m)^=> os-pick: no tested OS reaches the limit \(closest: --os 2')
         m = re.search(r'(?m)^  2x: up to ([-+.\d]+) dBFS \(([-+.\d]+) dBu\), over at ([-+.\d]+) dBFS$', out); self.assertIsNotNone(m, out)
+        ev = os.path.join(self.d, 'evidence'); files = os.listdir(ev); self.assertEqual(len(files), 1, 'the failing run left its evidence'); body = open(os.path.join(ev, files[0]), encoding='utf-8').read()
+        from gmk.gate import _bridge_gate
+        self.put('dsp/source/CompModel.h', '#define GMK_DK_BRIDGE 1\nstatic constexpr int kOs = 2;\n'); sha = re.search(r'sha256 ([0-9a-f]{8})', body).group(1); said = lambda: [x for x in _bridge_gate(self.d, sha, None)[1] if x.startswith(files[0])]
+        self.assertEqual(len(said()), 1); self.assertIn('no tested OS reaches the limit', said()[0]); self.assertRegex(body, r'(?m)^# took \d+ s$')
         lo, dbu, hi = map(float, m.groups()); self.assertTrue(-18 <= lo < hi <= 6 and hi - lo <= 1.0, out); self.assertAlmostEqual(dbu - lo, -0.79, delta=0.02)
-        rc, out, err = self.run_('clip.net', '--set', 'P1=1,SW1=HI', '--no-auto', '--os-list', '2', f'--dbfs=-18,{lo:g}'); self.assertEqual(rc, 0, 'the same command up to that level passes\n' + out + err)
+        rc, out, err = self.run_('clip.net', '--set', 'P1=1,SW1=HI', '--no-auto', '--os-list', '2', f'--dbfs=-18,{lo:g}'); self.assertEqual(rc, 0, 'the same command up to that level passes\n' + out + err); self.assertEqual((os.listdir(ev), said()), (files, []), 'the passing run of the same netlist and setting takes the place of the failing file')
 
     def limits(self, top, tested, **kw):
         """level_limits on made-up products that pass up to top[os] dBFS -> ({os: (passes, over)}, levels asked)"""
@@ -167,6 +171,33 @@ class HighestLevel(Base):
         r, asked = self.limits({2: -999.0, 4: -3.2}, (-18.0, 12.0)); self.assertEqual(r[2], (None, -30.0)); self.assertLessEqual(len(asked), 6)
         self.assertTrue(r[4][0] <= -3.2 < r[4][1] and r[4][1] - r[4][0] <= 1.0, f'an OS that is over at any level (a filter error, not the level) must not use up the runs of the others: {r}')
         r, _ = self.limits({2: -10.0}, (-18.0, -6.0, 0.0)); self.assertTrue(r[2][0] <= -10.0 < r[2][1] <= -6.0, r)
+
+
+class Saved(Base):
+    def pick(self, text, code, *a):
+        import contextlib, io
+        import gmk.ospick as osp
+        def one(_):
+            print(text)
+            if code: sys.exit(code)
+        cwd = os.getcwd(); os.chdir(self.d)
+        try:
+            with mock.patch.object(osp, '_os_pick', one), mock.patch.object(sys, '__stdout__', io.StringIO()), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as c: osp.cmd_os_pick(['netlist/clip.net', '--in', 'IN', *a])
+        finally: os.chdir(cwd)
+        ev = os.path.join(self.d, 'evidence'); return c.exception.code, {f: open(os.path.join(ev, f), encoding='utf-8').read() for f in sorted(os.listdir(ev))} if os.path.isdir(ev) else {}
+    BAD, GOOD = '=> os-pick: no tested OS reaches the limit (closest: --os 8, +4.2 dB); raise', '=> os-pick: use --os 8 in dk bridge'
+
+    def test_one_file_per_netlist_and_setting(self):
+        rc, f = self.pick(self.BAD, 1, '--set', 'SW1=HI,P1=1', '--dbfs', '0'); self.assertEqual((rc, len(f)), (1, 1)); nm, = f; self.assertTrue(nm.startswith('os_pick_clip_') and nm.endswith('.txt') and self.BAD in f[nm], f)
+        rc, f = self.pick(self.GOOD, 0, '--set', 'SW1=LO,P1=1'); self.assertEqual(len(f), 2, 'a pass at another switch position must not hide the failure'); self.assertIn(self.BAD, f[nm])
+        rc, f = self.pick(self.GOOD, 0, '--set', 'SW1=HI,P1=1', '--dbfs', '-6'); self.assertEqual(len(f), 2); self.assertNotIn(self.BAD, f[nm]); self.assertIn(self.GOOD, f[nm])
+        n = len(self.pick(self.BAD, 1, '--config', 'A=SW1=LO;B=SW1=HI')[1]); f = self.pick(self.GOOD, 0, '--config=A=SW1=LO,P1=0.4;B=SW1=HI')[1]; self.assertEqual((n, len(f)), (3, 3)); self.assertIn('os_pick_clip_A-B.txt', f)
+        self.pick(self.GOOD, 0, '--set', ','.join(f'P{i}=0.5' for i in range(90))); self.assertIn('os_pick_clip.txt', self.pick(self.GOOD, 0)[1])
+    def test_a_circuit_that_stops_solving_is_seen_too(self):
+        rc, f = self.pick('# cmd: x\n  2x: worst NMR -9 dB | NOT SOLVED: the full circuit at 2x', 'FAIL os-pick: the Oracle did not solve every sample'); from gmk.gate.bridge_gate import _ospick_bad
+        self.assertEqual((rc, len(f)), (1, 1)); body, = f.values(); self.assertIn('FAIL os-pick: the Oracle did not solve', body); self.assertTrue(_ospick_bad('x.txt', body))
+    def test_nothing_measured_nothing_written(self):
+        for text, code in (('usage', 2), ('', 'FAIL os-pick: base not found'), ('partial output', 1)): self.assertEqual(self.pick(text, code)[1], {})
 
 
 class Help(unittest.TestCase):
