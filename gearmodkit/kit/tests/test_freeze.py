@@ -27,7 +27,7 @@ def cited_reruns():
     def wr(f, t):
         os.makedirs(os.path.dirname(os.path.join(P, f)), exist_ok=True); open(os.path.join(P, f), 'w', encoding='utf-8').write(t)
     def frz():
-        real, buf, code = subprocess.run, io.StringIO(), None; stored = {w: rd(f) for w, f in (('audit-4b', 'tests/audit4b_ref.txt'), ('verify-cpp', 'tests/verify_cpp_ref.txt'))}; cpu = freeze._rerun_cpu
+        real, buf, code = subprocess.run, io.StringIO(), None; stored = {w: rd(f) for w, f in (('drive=-1.583625', 'tests/audit4b_ref_p05.txt'), ('audit-4b', 'tests/audit4b_ref.txt'), ('verify-cpp', 'tests/verify_cpp_ref.txt'))}; cpu = freeze._rerun_cpu      # the --params of the second pot position
         def run(cmd, **k): return next((subprocess.CompletedProcess(cmd, 0, t, '') for w, t in stored.items() if w in cmd), None) or real(cmd, **k)
         freeze.subprocess.run = run; freeze._rerun_cpu = lambda *a: (rd('tests/cpu_ref.txt'), None)
         try:
@@ -52,7 +52,7 @@ def cited_reruns():
         wr(A, a0.replace('gmk.py anchor netlist', 'gmk.py doctor netlist')); case('anchor file whose `# cmd` is another command', 1, 'refused to re-run'); wr(A, a0)
         # Y8: a VERIFIED card
         lib = 'spice/models.lib'; old = dsp_stamp_line(P); wr(lib, rd(lib).replace('UNVERIFIED src=ref_d1', 'VERIFIED src=ref_d1')); new = dsp_stamp_line(P)
-        for f in ('verify_cpp', 'audit4b', 'cpu', 'anchor'): wr(f'tests/{f}_ref.txt', rd(f'tests/{f}_ref.txt').replace(old, new))
+        for f in ('verify_cpp_ref', 'audit4b_ref', 'audit4b_ref_p05', 'cpu_ref', 'anchor_ref'): wr(f'tests/{f}.txt', rd(f'tests/{f}.txt').replace(old, new))
         wr('sources/d1.csv', '# src=ref_d1 page=p.1 method=table\n' + ''.join(f'{2.52e-9 * (math.exp(v / 0.045313) - 1) * 0.568 + v:.6f},{2.52e-9 * (math.exp(v / 0.045313) - 1):.6e}\n' for v in (0.40, 0.50, 0.60, 0.65)))
         r = run_gmk(P, 'curve-check', lib, '1N4148', 'sources/d1.csv', '--kind', 'diode')
         if r.returncode: fails.append('setup curve-check: ' + r.stdout + r.stderr)
@@ -62,7 +62,7 @@ def cited_reruns():
         wr(CURVE, typed); case('Y8 curve file typed by hand, not cited, used by the VERIFIED tag', 1, 'FAIL curve_1N4148.txt', 'gmk.py curve-check spice/models.lib 1N4148 sources/d1.csv --kind diode --out evidence/curve_1N4148.txt')
         cmd = next((l for l in c0.splitlines() if l.startswith('# cmd')), '# cmd: none'); wr(CURVE, cmd + '\n' + typed); case('Y8 with a `# cmd`: the fresh run disagrees', 1, 'FAIL curve_1N4148.txt: re-run rc 1', 'run its `# cmd`')
         wr('DECISIONS.md', rd('DECISIONS.md').replace('`tests/anchor_ref.txt`', '`tests/anchor_ref.txt`, `tests/curve_x.txt`')); wr(lib, rd(lib).replace(' VERIFIED', ' UNVERIFIED'))
-        for f in ('verify_cpp', 'audit4b', 'cpu', 'anchor'): wr(f'tests/{f}_ref.txt', rd(f'tests/{f}_ref.txt').replace(new, old))
+        for f in ('verify_cpp_ref', 'audit4b_ref', 'audit4b_ref_p05', 'cpu_ref', 'anchor_ref'): wr(f'tests/{f}.txt', rd(f'tests/{f}.txt').replace(new, old))
         wr('tests/curve_x.txt', typed); case('Y8 cited beside an UNVERIFIED card', 1, 'FAIL curve_x.txt')
     finally: shutil.rmtree(td, ignore_errors=True)
     return fails

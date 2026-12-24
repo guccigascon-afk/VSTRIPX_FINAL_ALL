@@ -57,6 +57,10 @@ class Stop(unittest.TestCase):
     def test_limit_follows_the_last_time(self):
         self.assertEqual([r[1] for r in self.freeze(took=('# took 1145 s\n', '# took 5 s\n'))[2]], [3435.0, 900.0]); self.assertEqual([r[1] for r in self.freeze('--timeout', '7', took=('# took 1145 s\n', ''))[2]], [7.0, 7.0])
 
+    def test_new_words_for_the_same_check_sync_verdict(self):
+        """verify-cpp evidence written before check_sync said `no hand-written constant ...` holds the same PASS: no drift (fixtures/handwritten_ref was NOT FROZEN because of it)"""
+        old = 'check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))\nMAIN : null -191.19 dB'; new = 'check_sync  : PASS (PASS no hand-written constant (made by dk emit: netlist, models and map sha256 checked), 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))\nMAIN : null -191.19 dB'
+        self.assertEqual(freeze.compare(old, new), ([], 2)); self.assertEqual(len(freeze.compare(old, new.replace(': PASS (PASS', ': FAIL (FAIL'))[0]), 1); self.assertEqual(len(freeze.compare(old, 'MAIN : null -191.19 dB')[0]), 1)
     def test_no_file_is_left_open(self):
         with warnings.catch_warnings(record=True) as seen:
             warnings.simplefilter('always', ResourceWarning); self.freeze('--all', took=('# took 5 s\n', '')); OsPick().freeze([('os_pick_A.txt', 4, 9, 'abcd1234', '')]); gc.collect()
