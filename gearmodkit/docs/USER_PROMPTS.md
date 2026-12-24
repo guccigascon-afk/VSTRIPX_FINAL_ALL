@@ -205,3 +205,51 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 
 4. [Ghi gọn vào §4 Tooling phụ nếu cần sau thi]
    - `netlistsvg` (`L12`), `mull`/`mutmut` (`L44`), `reaper-harness` Windows (`L62`), `rtcheck`+`sccache` (`L89`), `pedalboard` CI (`L87`), mở link gốc thay Google redirect ở danh sách archive V5.1 (`L78`, `L81`)." -> đã đối chiếu, ghi vào mục 2.1b, 2.2 và §4; thứ tự giữ nguyên. Chỗ không đúng: lõi biến áp đã có hysteresis (`*_HYST`); kernel đèn đã nạp căn lề; OPTO/VCA/MOSFET là giới hạn cố ý, không phải bị rớt.
+
+## Bổ sung 24/12 tối, rà lại toàn bộ chat (25/12 00:22; các tin đã có ở trên không chép lại)
+
+- 24/12 18:53 NZ (NGUYÊN VĂN, main channel): "thế còn các skills workflow cần thiết như superpower hay plugins của riêng tôi" -> đã chuyển cho task PR #51; xem `AGENT_ERRORS` #175.
+
+- 24/12 18:54 NZ (NGUYÊN VĂN, main channel): "gear mod kit đang làm dở mà, đây là bản cũ" -> chỉ dùng kit trong repo, không dùng plugin đã cài.
+
+- 24/12 18:55 NZ (NGUYÊN VĂN, main channel): "ồ vậy là context bạn chống trơn, coi như không hề có thông tin gì, mà cũng không đọc được web hay có tool gì à ? bạn vô dujgn à" -> phiên mới phải đọc sổ việc, sổ lỗi, lời gốc trước khi nói.
+
+- 24/12 18:56 NZ (NGUYÊN VĂN, main channel): "thôi cứ làm theo plan đi, chán giải thích rồi" -> không bắt Thang giải thích lại plan.
+
+- 24/12 19:24 NZ (NGUYÊN VĂN, main channel, trích): "anh cần lãnh đạo tư tưởng, thinking partner và 1 quản lý subagent chạy task" -> vai của coordinator.
+
+- 24/12 19:29 NZ (NGUYÊN VĂN): "chán thật, vừa vào đã phán luyên tuyên" -> GitHub đã connect; đừng gửi link Connect GitHub.
+
+- 24/12 19:31 NZ (NGUYÊN VĂN): "bạn giải thích toàn bộ context giúp, và docs, plan bạn định theo, những thứ bạn đã đọc, hiểu, nắm bắt được, etc..." -> đã trả lời.
+
+- 24/12 19:35 NZ (NGUYÊN VĂN): "tôi cũng không hiểu gì toàn agent tự lên plan tự sửa tự làm nên nó messy, bạn chỉ cần nắm rõ context, đọc agent-errors, user prompts, các docs thôi, hay cũng không làm nổi hay nhờ nhân viên làm ?" -> coordinator giữ context, không tự đẻ plan.
+
+- 24/12 19:41 NZ (NGUYÊN VĂN): "chờ kết quả pr51 trước" -> đã chờ, #51 merge `71e5203`.
+
+- 24/12 22:10 NZ (NGUYÊN VĂN): "Gọi connector ra, lý do lý trấu" -> mạng máy bị chặn thì gọi connector web trước; `AGENT_ERRORS` #173.
+
+- 24/12 22:17 NZ (NGUYÊN VĂN): "Thế lại chạy lại từ đầu? This is ridiculous, mệt mỏi thật, đã prompt kỹ rồi mà nhỉ, bảo dùng superpower cũng không bao giờ dùng, chả hiểu bạn lãnh đạo kiểu gì, lại xin lỗi xong lại sửa plan, push docs lại đợi CI xanh từ năm này sang năm sau / Thi xong lại qua ra phase 2 update lại thi lại, rồi lại chờ ci xanh, thật ngớ ngẩn" -> một chu kỳ: gom lỗi, một PR, một lần CI, một lần thi; #174, #175.
+
+- 24/12 22:20 NZ (NGUYÊN VĂN): "Ừ nói thì nhiều, plan thì ngu" -> bớt nói, nhắn khi có kết quả.
+
+- 24/12 22:22 NZ (NGUYÊN VĂN): "Mà vừa kêu chưa đạt mà, vẫn phải viết tay 1 đống mà ? Mày lại bắt đầu đóng project cho xong à" -> không đóng; bỏ dòng làm tay là việc đầu tiên. Chỉ xong khi agent lạ dựng lại MP566: tối đa 10 dòng làm tay, 0 script, `check --release` PASS; #176.
+
+- 24/12 22:24 NZ (NGUYÊN VĂN): "Thế giờ sao?" -> đã trả lời trạng thái.
+
+- 24/12 23:42 NZ (NGUYÊN VĂN, main channel): "cậu tìm hiểu về "trailofbits/calcifier (29★, 10/2026 — hidden gem đắt giá nhất): biên dịch SKILL.md thành workflow Python thực thi được" bật built-in browser hoặc connector, xem có áp vào gear mod kit gmk được không" -> main channel đọc code: không áp calcifier; ý mượn được là một lệnh `gmk.py run` chạy liền S3 đến S5, dừng ở FAIL đầu tiên. Ghi vào sổ §4, chưa làm.
+
+- 25/12 00:14 NZ (NGUYÊN VĂN): "sao anh thấy tiến triển chậm quá vậy ?" -> một máy ôm hết, agent ngồi đợi lệnh dài; #177.
+
+- 25/12 00:16 NZ (NGUYÊN VĂN): "ok đẩy nhanh tiến triển lên, làm việc logic tý, nói bao lần rồi" -> tách fit curve và hph sang máy thứ hai.
+
+- 25/12 00:18 NZ (NGUYÊN VĂN): "thế lại phải đổi plan hay thế nào, haizzz ra lệnh subagent ra sao, có cần lên plan riêng cho bạn giao việc thế nào không ? có cần củng cố logic tý, objective là gì vậy ? đang làm gì vậy ? ngồi chờ nhau à ?" -> plan giữ nguyên, chỉ đổi người làm; mẫu giao việc dùng chung.
+
+- 25/12 00:20 NZ (NGUYÊN VĂN): "điều kiện gì ? người dùng có bao nhiêu connectors và plugins ? có để xảy ra lỗi cũ hay tương tự nữa ? dự đoán còn những gì làm chậm tiến triển project nữa? chỉ có 2 máy thôi à ? có cách nào thông minh hơn, hiệu quả hơn không ? /brainstorm" -> thêm máy thứ ba chuyên kiểm; selftest đầy đủ chia phần; thi song song với CI.
+
+- 25/12 00:21 NZ (NGUYÊN VĂN): "rà soát toàn bộ promp và chat ngày hôm nay, tự thêm vào agent error và user prompt / tự kiểm điểm, nạp hết skills vào đây, setup this up" -> mục này và `AGENT_ERRORS` #173 đến #180.
+
+- 25/12 00:22 NZ (NGUYÊN VĂN): "tôi prompt gì ? bao lần ? phần lớn là gì ? repeat bao lần ?" -> 51 tin về kit từ 18:45, 31 tin nhắc lại chuyện cũ.
+
+- 25/12 00:24 NZ (NGUYÊN VĂN): "request gì yêu cầu nhiều nhất, nhì, ba, etc... chi tiết prompt ngày hôm nay hoặc user prompt, agent error / trong skills arsenal có gì ? liệu còn excuses gì không ? không fetch được web, không có tools, không có spice etc.... ? cứ sửa xong push, đợi CI xanh từ năm này sang năm sau à ? add thêm vào kit rồi lại bỏ ra à ? proposal thì sao ? cái prompt của gemini đã vào plan chưa ? giờ sao ? như nào ? ông quản lý kiểu gì ? sổ của ông đâu? subagent báo lại ông kiểm kiểu gì ?" -> đã trả lời từng câu; coordinator tự chạy lại test của subagent.
+
+- 25/12 00:26 NZ (NGUYÊN VĂN): "thôi ông lại bịa cách  chặn ở đâu ra ? không đọc skill audit à? tdd, cơ học 3 cửa, zero trust, blind/no context subagent audit, đói toán kiểm kháng ? dùng cái này kiểu gì ý nhỉ ? bất tiện quá" -> dùng đúng `gmk-adversarial-audit`, auditor mới không ngữ cảnh; `AGENT_ERRORS` #181.
