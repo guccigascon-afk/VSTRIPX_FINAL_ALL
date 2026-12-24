@@ -52,6 +52,7 @@ try:
         rc, o = run(*base, '--print', 'NOSUCHNODE'); chk('--print of a node that does not exist -> rc 1, named', rc == 1 and 'FAIL' in o and 'NOSUCHNODE' in o, o)
         rc, o = run(*base, '--print', 'OUT,NOSUCHNODE'); chk('one good node beside a wrong one -> rc 1, good value still shown', rc == 1 and 'NOSUCHNODE' in o and 'v(out)' in o.lower(), o)
         rc, o = run(*base, '--load', 'OUT=abc'); chk('--load OUT=abc: ngspice stops -> rc not 0', rc != 0 and 'FAIL' in o, o)
+        for g in ('OUT=10k', 'COL,0V=10k', 'COL,0=10k', 'VCC,COL=10k'): rc, o = run(*base, '--print', 'COL', '--load', g); chk(f'control: --load {g}: real nodes -> rc 0', rc == 0 and 'v(col)' in o.lower(), o)
     else: print('  SKIP  ngspice not installed')
 
     print('=== H7 sources ===')

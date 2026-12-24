@@ -113,7 +113,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     mods, subs = subckts(models)
     if models and os.path.exists(models): register_opamps_from_lib(models)
     cards = _dk.parse_models(models) if models and os.path.exists(models) else {}
-    used, notes, open_, missing = set(), [], [], []
+    used, notes, open_, missing, no_pole = set(), [], [], [], []
     def pos(ref, default):
         v = setpos(sets, ref, used)
         return default if v is None else v
@@ -282,7 +282,8 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             vpp_pin = '8' if is_dual else '7'
             op_p = dict(_dk.OPAMP_DEF); op_p['A0'] = A0; op_p['GBW'] = GBW
             if val.upper() in cards and cards[val.upper()][0] == 'opamp':
-                op_p.update(cards[val.upper()][1])
+                card = cards[val.upper()][1]; op_p.update(card); lack = [f'{q} {op_p[q]:g}' for q in ('A0', 'GBW') if q not in card]
+                if lack and not _single_sub_on_dip8(typ, val, subs): no_pole.append(f'{ref} {val} {" ".join(lack)}')
             elif models and val.upper() not in subs and typ.upper() not in subs:
                 notes.append(f'WARN {ref} {val}: no .model OPAMP and no .subckt in the lib: generic op-amp A0 {op_p["A0"]:g} GBW {op_p["GBW"]:g} (no source)')
             a0_, gbw_, vhr_ = op_p['A0'], op_p['GBW'], op_p['VHR']
@@ -313,6 +314,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             if not has_rails:
                 notes.append(f'{ref} op-amp linear (A0 {a0_:g}, GBW {gbw_:g}, no rails): add .subckt {val} to models or rails in map for clipping')
         else: open_.append(f'{ref} {typ}')
+    if no_pole: notes.append(f'WARN op-amp card without A0 or GBW, the value of the kit is used (no source): {", ".join(no_pole)}')
     if missing: raise SystemExit('FAIL models missing in ' + str(models) + ': ' + ', '.join(missing))
     if models and os.path.exists(models):
         w = lib_gate(models, {x.upper() for t_, v_, _ in rows.values() for x in (t_, v_)} & (mods | set(subs)))
@@ -321,7 +323,11 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     for k, v in fx.items():
         if k in nodes and k not in gnd: L.append(f'V_{k} {k} 0 {v}')
     for ld in load:
-        nn_, _, r = ld.partition('='); a, _, b = nn_.partition(','); L.append(f'RLOAD_{a} {n(a)} {n(b or "0")} {si(r)}')
+        nn_, _, r = ld.partition('='); a, _, b = nn_.partition(','); ohm = check_sync.si(r) if r else None      # same checks and words as dk (gmk.dk.setup)
+        if not a or not ohm or ohm <= 0: raise SystemExit(f'FAIL --load {ld!r} must be NODE[,NODE]=OHMS; example: --load OUT,0V=10k')
+        off = [x for x in (a, b) if x and x not in nodes | gnd | {'0'}]
+        if off: raise SystemExit(f'FAIL --load {ld!r}: no node {", ".join(off)} in the netlist, so nothing would be loaded; use a node name of {net}')
+        L.append(f'RLOAD_{a} {n(a)} {n(b or "0")} {ohm}')
     L += [src, analysis, '.end']
     unk = set(sets) - used
     if unk: raise SystemExit(f'FAIL --set names not found: {", ".join(sorted(unk))}')
