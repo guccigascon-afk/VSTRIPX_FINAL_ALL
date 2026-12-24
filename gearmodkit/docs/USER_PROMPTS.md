@@ -161,3 +161,17 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 - 24/12 20:09 NZ (NGUYÊN VĂN): "thế 2 subagent kia bỏ đi à ? phase 1 là gì 2 là gì 3 là gì tôi không đọc" -> mỗi chặng trong sổ việc có một dòng lời thường.
 
 - 24/12 20:11 NZ (NGUYÊN VĂN): "Ừ, thi trước" (trả lời câu "Làm theo thứ tự vá, thi, rồi nâng cấp nhé?") -> thứ tự đã chốt ở `NEXT_AGENT_PROMPT.md` §2.
+
+- 24/12 20:15 NZ (NGUYÊN VĂN): "Ừ, merge #52 luôn" (trả lời câu "Khi PR #51 đã merge và test của #52 xanh, mình cho merge #52 luôn nhé?").
+
+- 24/12 20:15 NZ (NGUYÊN VĂN, kèm `phase2_3_hph_smoke.patch` sha256 `16e1dad6…`): "gemini báo "Cập nhật tiếp sức cho Phase 2 (đã kiểm chứng thực tế trên `ngspice-39` và `178aaed`):
+1. LỖI THẬT TRONG `phase2_2_fit_and_check_deck.patch` (`gearmodkit/kit/tools/fit_curve.py:487`):
+   `wrdata ver_out.txt -i(VC) -i(VB)` bị `ngspice-39` parse thành phép trừ (chỉ xuất 1 cột -> 100% BJT verify ra `nan`).
+   Khi áp 2.2, đổi dòng 487 thành:
+   `ctrl_lines += [f'alter VB = {vbe:g}', f'alter VC = {vce:g}', 'op', 'let _ic = -i(VC)', 'let _ib = -i(VB)', 'wrdata ver_out.txt _ic _ib', 'destroy all']`
+   và thêm 1 test BJT vào `test_fit_curve_v2.py`.
+2. ĐÃ CÓ SẴN PATCH PHASE 2.3 (`phase2_3_hph_smoke.patch`, áp sạch trên `178aaed`, 17/17 test PASS, `S5_release_gate.md`=2046B <=2KB, `ci.yml` YAML OK):
+   Lưu ý binary `hph v0.2.0` cần GLIBC 2.38/2.39 (chạy được trên CI `ubuntu-24.04`, không chạy trên Debian 12 cũ).
+3. CẢNH BÁO TRƯỚC PHASE 3: Đối chiếu đủ 55 dòng `HANDWORK.md` (`gmk-gears#24`) cho thấy sau 2.1+2.2+2.3 vẫn còn 31 dòng làm tay phía kit (mục tiêu `<=10`, 0 script tay). Sau khi xong 2.1–2.3, ưu tiên chốt thêm Top 5 micro-fix 7749 (`spice --sens/--override`, `audit --rs` + full log, `sources/gmk -h`, `dk op` mặc định in áp + `dk bridge` tự ghi Gate, `anchor -h`) rồi mới chạy Phase 3 MP566 Re-Exam."" -> ghi vào mục 2.0, 2.2, 2.3; thứ tự vá, thi, nâng cấp giữ nguyên.
+
+- 24/12 20:15 NZ (NGUYÊN VĂN): "cấm hỏi duyệt nữa, auto pilot on, tôi đi ra ngoài" -> chạy tiếp theo sổ đã chốt, không dừng để hỏi.

@@ -53,6 +53,7 @@ Tick = test riêng của mục chạy `rc=0` trên `178aaed` (đầu `kit#51`), 
 
 Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --update` sau cùng, `manifest --check` rc=0; `selftest --fast` rc=0. Số có dấu † do task 24/12 20:07 báo, chưa ai chạy lại.
 - [ ] **2.0 Chỗ vướng từ bài thi** (điền sau 3.1). **Trước:** 3.1.
+  - **Ứng viên Gemini đưa 24/12, xếp lại theo kết quả thi:** (a) `spice --sens/--override`: `-h` của `spice` hiện không có; (b) `sources -h`, `anchor -h` in đủ cờ: hiện chỉ in tên lệnh (đã chạy trên `178aaed`); (c) `dk op` in áp mọi nút mà không cần `--print`; (d) `audit --rs` + log đủ, `dk bridge` tự ghi Gate: chưa kiểm. Câu "còn 31 dòng làm tay" của Gemini chưa ai đếm lại.
 - [ ] **2.1a Solver 96 kHz** — **ĐỀ XUẤT KHÉP LẠI, Thang quyết sau bài thi**
   - **Mục đích:** hết rung/loạn 15 kHz ở bước 96 kHz khi tầng ra clip (`MP573 3b-f`). Số 23/12: hai lần chạy lệch nhau −9…−16 dB; gears `docs/evidence_2026-12-23/checkpoint/mp573_m4/b_15k/`.
   - **Vì sao đề xuất khép:** bản vá `phase2_1_runtime_solver.patch` (sha256 `a612d9a9…`) hết hỗn loạn (null −179 dB†) nhưng tai vẫn nghe ra: 2x NMR +13,8 dB, thêm theta +14,0 (cần ≤ 0); 4x không theta đạt −2,5†. Theta 0,5263 mất 0,27 dB ở 20 kHz. Bản vá không kèm test và không chỗ nào trong kit gọi tới.
@@ -62,6 +63,7 @@ Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --updat
   - **Mục đích:** bớt làm tay ở S1/S2: đọc thẳng file uTracer `.utd`, điểm số hóa hỏng không kéo lệch đường fit, làm sạch card đèn tải về, bắt lệch chân và bẫy `1M` = milli (`V1:L132-133`).
   - **Trước:** 3.1. **File:** `kit/tools/fit_curve.py`, `kit/tools/extra/check_deck.py` (mới), 2 test mới, `selftest.py` (đăng ký), `kit/README.md`, `kit/TOOLS.md`, `S1_golden_netlist.md`. Làm tiếp từ `wip/phase2-2-fit-and-check-deck`.
   - **Hiện trạng:** bản vá gốc `phase2_2_fit_and_check_deck.patch` (sha256 `ced3348a…`) làm `curve-check` FAIL 11/11 card BJT đã thử và không đọc được `.utd` thật†; WIP đã sửa cả hai†. Hai test mới của bản vá gốc rc=1 khi selftest truyền đường dẫn `gmk.py`; trong WIP `test_fit_curve_v2` rc=0†, `test_check_deck` còn rc=1†.
+  - **Lỗi thêm của bản vá gốc:** `wrdata … -i(VC) -i(VB)` bị ngspice hiểu là phép trừ, ra một cột, nên BJT verify ra `nan` (Gemini báo, coordinator chạy lại trên ngspice 42: đúng). WIP dùng `i(VC) i(VB)` nên không dính; còn thiếu test BJT trong `test_fit_curve_v2`.
   - **Chờ Thang quyết:** đề xuất giữ `linear` làm mặc định, `soft_l1` là tùy chọn, vì `soft_l1` mặc định tăng sai số tối đa ở 18/23 bộ số liệu của kit†.
   - **Test:** đỏ rồi xanh: `test_check_deck` với tham số `gmk.py`. Đối chứng: `10mohm` và deck kit tự sinh từ `fixtures/` không bị báo nhầm; `test_fit_closed_loop`, `test_bjt_models` vẫn rc=0.
   - **Xong khi:** `selftest --fast` chạy được cả hai test mới và S1 có dòng gọi `check_deck`.
@@ -69,6 +71,7 @@ Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --updat
   - **Mục đích:** thêm phép kiểm plugin độc lập với `pluginval 10`: cấp phát trong `process()`, đổi block, trạng thái sót sau reset.
   - **Trước:** 2.2 (cùng đụng `selftest.py`). **File:** `ci.yml`, `kit/tools/gmk/gate/validators.py` (`_validate_hph()`), `kit/tools.tsv`, `S5_release_gate.md`, 1 test mới.
   - **Biết trước:** sha256 trong tin của Gemini là của `hph-x86_64-unknown-linux-gnu.tar.gz`†, nên không gắn vào `bridge-windows` được. CI chỉ dựng VST3 ở job Windows (`ci.yml:205`), job Linux chưa dựng: phải thêm bước dựng VST3 Linux. Chi phí: bước Build VST3 trên Windows mất 5 phút 51 giây (run 51530682398); Linux ĐOÁN tương đương. `hph` 0.1.0 in `PASS` ở dòng đổi block dù sai lệch 1,04 (gears `docs/evidence_2026-12-23/checkpoint/replace/report.md:160`), nên gate phải đọc con số.
+  - **Bản vá có sẵn** `phase2_3_hph_smoke.patch` (sha256 `16e1dad6…`): áp sạch trên `178aaed`; `test_hph_validator` 17/17 rc=0 (coordinator chạy). Chưa đủ: CI chỉ gọi `hph --version` và `validate --help`, chưa chạy trên VST3 nào; test chưa đăng ký trong `selftest.py`; log ghi `PASS` kèm sai lệch 1,04 vẫn được `_validate_hph` cho qua. GLIBC 2.38+ là lời Gemini, chưa kiểm.
   - **Test:** đỏ: log có `free()` trong `process()` hoặc sai lệch lớn kèm chữ `PASS` phải FAIL. Xanh: log thật của mạch mẫu qua.
   - **Xong khi:** CI chạy `hph` trên VST3 mẫu rc=0; máy thiếu `hph` thì báo NOT RUN, không chặn gear cũ.
 
