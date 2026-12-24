@@ -46,6 +46,7 @@ def main():
         say(rc == 0 and f'--branch {tag} ' in w and 'apt-get' not in w and 'highway fetch' in w, 'Windows: tag and highway fetch, no apt line', w)
         if sys.platform.startswith('linux'):
             say(len(apt(o)) == 1 and apt(o)[0] == {p for _, p in getattr(admin, 'JUCE_HEADERS', ())} | {'pkg-config'}, 'no header at all: ONE apt line with every package', o)
+            say('netgen-lvs: sudo apt-get install -y netgen-lvs' in o, 'no netgen-lvs: its apt line (S1 compares two readings of the drawing)', o)
             say(re.search(r'xvfb: sudo apt-get install -y xvfb', o), 'no Xvfb: its apt line', o)
             rc, o = doctor(lack, bins, '-'); say(rc == 0 and apt(o) == [{'libasound2-dev', 'libxrandr-dev'}] and '- xvfb' not in o, 'two headers missing: only their two packages; Xvfb present: not named', o)
             say(getattr(admin, 'INCLUDE_DIRS', ('',))[0] == '/usr/include', 'default header folder')

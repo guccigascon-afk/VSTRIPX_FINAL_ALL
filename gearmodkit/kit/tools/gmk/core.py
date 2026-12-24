@@ -341,6 +341,12 @@ def load_manifest(path, root):
 # ---------------------------------------------------------------- Gate config + DSP stamp (0.14.1 / việc 1)
 OPENED = ('file', 'drawing')     # manifest kinds that are a document somebody opened
 
+def tool_cmd(root, tool):
+    """`python3 -I <path of this kit's tool>`, as it runs from the folder of the project"""
+    p = os.path.join(HERE, tool); root = os.path.abspath(root)
+    p = os.path.relpath(p, root) if os.path.splitdrive(root)[0] == os.path.splitdrive(p)[0] else p
+    return 'python3 -I ' + shlex.quote(p.replace(os.sep, '/'))
+
 def project_files(root, pat, skip=('superseded',)):
     """Every file or folder under root whose name fits pat, sorted; what lies in a folder of the project named in skip is left out. Neither `[v2]` in the path of the project nor the name of a parent folder changes the answer."""
     return [f for f in sorted(glob.glob(os.path.join(glob.escape(root), '**', pat), recursive=True)) if not set(skip) & set(os.path.relpath(f, root).replace('\\', '/').split('/'))]
@@ -351,7 +357,14 @@ def gate_cfg(text):
     for l in (section(md_visible(text), 'Gate') or '').splitlines():
         m = re.match(r'\s*[-*]?\s*(\w+):\s*(.*)', l)
         # 0.15.2: a repeated key (two `- targets:` lines) extends the list; it used to silently drop all but the last line
-        if m: cfg.setdefault(m.group(1), []).extend(p.strip('`') for p in re.sub(r'\s\(.*$', '', re.sub(r'<[^>]*>', '', m.group(2))).split())
+        if not m: continue
+        v = re.sub(r'<[^>]*>', '', m.group(2))
+        if m.group(1).endswith('_args') and '"' in v:      # `--allow "RLY1:DPDT=Relay DPDT 24V"`: a value with spaces stands in double quotes
+            lex = shlex.shlex(v, posix=True); lex.whitespace_split = True; lex.quotes = '"'; lex.commenters = lex.escape = ''
+            try: words = [p.strip('`') for p in lex]
+            except ValueError: words = None
+            if words is not None: cfg.setdefault(m.group(1), []).extend(words); continue
+        cfg.setdefault(m.group(1), []).extend(p.strip('`') for p in re.sub(r'\s\(.*$', '', v).split())
     return cfg
 
 _BULLET = r'(?:[-*+]|\d{1,9}[.)])[ \t]+'

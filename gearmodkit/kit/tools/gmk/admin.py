@@ -18,10 +18,10 @@ JUCE_HEADERS = (   # header the VST3 of a bridge product needs on Linux (JUCE do
     ('X11/extensions/Xrandr.h', 'libxrandr-dev'), ('X11/extensions/Xrender.h', 'libxrender-dev'))
 
 def linux_missing():
-    """[(name, apt command)] of what a JUCE build and a headless pluginval need on Linux and this machine lacks: one line for the JUCE packages, one for Xvfb."""
+    """[(name, apt command)] of what a JUCE build and a headless pluginval need on Linux and this machine lacks: one line for the JUCE packages, one for Xvfb, one for netgen-lvs (S1)."""
     import shutil
     pk = [p for h, p in JUCE_HEADERS if not any(os.path.isfile(os.path.join(d, h)) for d in INCLUDE_DIRS)] + ([] if shutil.which('pkg-config') else ['pkg-config'])
-    return ([('juce-headers', 'sudo apt-get install -y ' + ' '.join(pk))] if pk else []) + ([] if shutil.which('Xvfb') else [('xvfb', 'sudo apt-get install -y xvfb (máy không màn hình: `xvfb-run -a pluginval ...`)')])
+    return ([('juce-headers', 'sudo apt-get install -y ' + ' '.join(pk))] if pk else []) + ([] if shutil.which('Xvfb') else [('xvfb', 'sudo apt-get install -y xvfb (máy không màn hình: `xvfb-run -a pluginval ...`)')]) + ([] if shutil.which('netgen-lvs') else [('netgen-lvs', 'sudo apt-get install -y netgen-lvs (S1: so hai lần đọc bản vẽ, `s1_check.py lvs`)')])
 
 def find_msvc():
     """0.15.3: (cl.exe, VS-bundled cmake.exe) by globbing the Visual Studio folders under %ProgramFiles% / %ProgramFiles(x86)%
@@ -56,7 +56,7 @@ def cmd_doctor(a):
     probe_summary = []
     ng_exe = shutil.which('ngspice_con') or shutil.which('ngspice') or 'ngspice'
     for name, cmd in (('python3', ['python3', '--version']), ('python', ['python', '--version']), ('ngspice', [ng_exe, '--version']), ('g++', ['g++', '--version']),
-                      ('clang++', ['clang++', '--version']), ('cmake', ['cmake', '--version']), ('ninja', ['ninja', '--version']), ('pluginval', ['pluginval', '--version']), ('git', ['git', '--version'])):
+                      ('clang++', ['clang++', '--version']), ('cmake', ['cmake', '--version']), ('ninja', ['ninja', '--version']), ('pluginval', ['pluginval', '--version']), ('netgen-lvs', ['netgen-lvs', '-batch', 'quit']), ('git', ['git', '--version'])):
         exe = shutil.which(cmd[0])
         if not exe:
             out.append(f'{name}: NOT FOUND (shutil.which -> None)')

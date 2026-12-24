@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
     n, b = gate(P); chk('a project that is not a dk bridge plugin: nothing asked', n == 0 and b == 'PASS', b)
     wr(os.path.join(S, 'CompModel.h'), '#pragma once\n#define GMK_DK_BRIDGE 1\n')
     n, b = gate(P); chk('a bridge product without the evidence -> FAIL, the command is named', n == 1 and 'wrapper_check.py' in b, b)
+    tool = re.search(r'`python3 -I (\S+wrapper_check\.py) ', b); chk('... with a path that runs from the folder of the project', bool(tool) and os.path.isfile(os.path.join(P, tool.group(1))), b)
     def good(**k):
         d = dict(stamp=dsp_stamp_line(P), vst=f'# vst3 T.vst3 sha256 {vst3_sha(V)}', har=f'# callback_rt sha256 {harness_sha()}', line='PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69', knobs='KNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults', rc='# callback_rt (rc 0)', end='=> PASS')
         d.update(k); return '\n'.join(x for x in d.values() if x) + '\n'

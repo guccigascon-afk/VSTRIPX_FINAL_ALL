@@ -198,7 +198,7 @@ def cmd_bom_diff(a):
                                 errs.append(f'FAIL {b}.{sk[1]}: value mismatch (netlist={net_val}, bom={bom_val})')
     for k in sorted(instances, key=lambda x: (x[0] or '', x[1])):
         if k not in collapsed_used:
-            if is_ignored(k[0], k[1]):
+            if is_ignored(k[0], k[1]) or instances[k][0] == 'EDGE':      # `J1 EDGE` is where the model ends, no part to buy
                 ignored_keys.add(k)
                 continue
             tag = f'{k[0]}.{k[1]}' if k[0] else k[1]

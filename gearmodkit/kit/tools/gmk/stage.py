@@ -275,6 +275,7 @@ def _next_dsp(root, rows):
     hdr = [f for f in glob.glob(os.path.join(glob.escape(root), 'dsp', 'source', '*_dk.h')) if net['sha'][:8] in rd(f)[:400]]
     dp, _ = find_ledger(root, None); gap_ok = bool(dp) and 'MODEL GAP' in rd(dp)
     fq = {x for t in on('audit4b') for x in re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', t)}
+    from gmk.gate.wrapper_gate import how_to
     from gmk.gate.validators import pots_to_move      # the second pot position `check --release` will ask for
     netp = os.path.join(root, net['file']); board = gate_cfg(rd(dp)).get('board') if dp else None
     parts = {r: (v[0], str(v[1])) for (b, r), v in audit_netlist.read(netp)[0].items() if not board or b in board} if os.path.isfile(netp) else {}
@@ -289,7 +290,7 @@ def _next_dsp(root, rows):
         (has('cpu'), 'S4', 'đo CPU stereo của plugin: `gmk.py os-pick --cpu-only --dsp dsp`'),
         (len(fq) >= 2, 'S4', f'sản phẩm vs Oracle: `gmk.py audit-4b {NL} --set <pot> --dsp dsp --params <pot> --levels -20,-10,0 --f 1000,5000 --neg > evidence/audit4b.txt` (nhiều nấc: `--config` như bridge, bỏ `--params`)'),
         (not pots, 'S4', f'sản phẩm vs Oracle ở vị trí núm thứ hai (`check --release` cần hai vị trí cho mỗi núm): `gmk.py audit-4b {NL} --dsp dsp {pots} --levels -10 > evidence/audit4b_pots.txt` (một mức là đủ; lần đầu có `--set` khác hoặc `--config`: chạy lại đúng `# cmd` của nó, thay {", ".join(f"{p}=.." for p in one)} trong --set / --config; có `--config` thì bỏ `--params`)'),
-        (has('wrapper'), 'S4', 'build VST3 và so plugin với Engine: `python3 -I kit/tools/extra/wrapper_check.py dsp --juce <JUCE> --save evidence/wrapper.txt`'),
+        (has('wrapper'), 'S4', f'build VST3 và so plugin với Engine: `{how_to(root)}`'),
         (has('pluginval'), 'S4', '`gmk.py dsp-stamp --vst3 <.vst3> > evidence/pluginval.txt` rồi pluginval `--strictness-level 10 --validate <.vst3> >> evidence/pluginval.txt`'),
     ]
     for ok, st, msg in steps:

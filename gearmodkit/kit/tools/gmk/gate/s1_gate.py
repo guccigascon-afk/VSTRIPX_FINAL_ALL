@@ -3,17 +3,16 @@ The gate used to run bom-diff only when the Gate had `bom_args:` and said nothin
 What takes seconds is run here (bom-diff, op-compare, audit-mutate), so it cannot be old; of the other two the report on disk is read."""
 import os, re, sys
 import audit_netlist
-from gmk.core import HERE, net_rows, project_files, read_text, run_cmd, sha
+from gmk.core import HERE, net_rows, project_files, read_text, run_cmd, sha, tool_cmd
 
 def _how(name, root, cfg, net):
     """What to do about a check that is missing: what a person must read from the drawing, and the command, which runs as printed from the folder of the project"""
-    kit = os.path.relpath(HERE, root).replace(os.sep, '/') if os.path.splitdrive(os.path.abspath(root))[0] == os.path.splitdrive(HERE)[0] else HERE
-    s1 = f'python3 -I {kit}/extra/s1_check.py'; lib, mp = ((cfg.get(k) or [d])[0] for k, d in (('lib', 'spice/models.lib'), ('map', 'sync_map.tsv')))
+    s1 = tool_cmd(root, 'extra/s1_check.py'); lib, mp = ((cfg.get(k) or [d])[0] for k, d in (('lib', 'spice/models.lib'), ('map', 'sync_map.tsv')))
     if name == 'bom-diff': return f'by hand: copy the values from the drawing into sources/BOM.csv (two columns `refs,value`; from a parts list file: `{s1} bom-parse <partslist> -o sources/BOM.csv`), then write `- bom_args: sources/BOM.csv` in the Gate'
     if name == 'netgen': return f'by hand: read the drawing a second time, without the first netlist, into sources/read2.net; then `{s1} lvs {net} sources/read2.net --save evidence/netgen.txt`. Not possible: `- netgen: NONE <reason>` in the Gate'
     if name == 'op-compare': return f'by hand: copy the voltages that the maker prints into tp.tsv (columns node, expected_v, tol_v), then write `- op_args: tp.tsv --models {lib} --map {mp}` in the Gate; nobody prints any: `- op_args: NONE <reason>`'
     io = re.search(r'--in\s+(\S+)\s+--out\s+(\S+)', ' '.join(cfg.get('emit') or [])) or next((m for f in project_files(root, '*.txt') for m in [re.search(r'^# cmd:.*\s--in\s+(\S+)\s+--out\s+(\S+)', read_text(f)[:4000], re.M)] if m and os.path.basename(net) in m.group(0)), None)
-    return f'the kit makes it: `mkdir -p evidence && python3 -I {kit}/gmk.py audit-diff {net} --models {lib} --map {mp} --in {io.group(1) if io else "<IN>"} --out {io.group(2) if io else "<OUT>"} --levels -10,0,10 > evidence/audit_diff.txt`'
+    return f'the kit makes it: `mkdir -p evidence && {tool_cmd(root, "gmk.py")} audit-diff {net} --models {lib} --map {mp} --in {io.group(1) if io else "<IN>"} --out {io.group(2) if io else "<OUT>"} --levels -10,0,10 > evidence/audit_diff.txt`'
 
 def _tool(root, script, *args):
     r = run_cmd([sys.executable, os.path.join(HERE, 'extra', script), *args], default_timeout=120.0, cwd=root); o = (r.stdout + r.stderr).strip().splitlines()

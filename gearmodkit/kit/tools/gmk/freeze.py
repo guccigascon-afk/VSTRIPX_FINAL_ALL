@@ -239,8 +239,8 @@ def _rerun_ospick(fp, root, timeout):
 def _rerun_wrapper(fp, root, timeout, build=True):
     """plugin = Engine, measured again by this kit's wrapper_check.py -> (True, what was run) | (False, 'reason\\nmore lines') | (None, reason) = needs a build and build=False. Nothing in the Project is written."""
     from gmk.admin import find_juce
-    from gmk.gate.wrapper_gate import HOW, SAME, _validate_wrapper
-    bn = os.path.basename(fp); old = read_text(fp); cmdl = _cmd_of(old); how = f'run `{HOW}` in the Project'; is_juce = lambda p: bool(p) and os.path.isdir(os.path.join(root, p, 'modules', 'juce_core'))
+    from gmk.gate.wrapper_gate import SAME, _validate_wrapper, how_to
+    bn = os.path.basename(fp); old = read_text(fp); cmdl = _cmd_of(old); how = f'run `{how_to(root)}` in the Project'; is_juce = lambda p: bool(p) and os.path.isdir(os.path.join(root, p, 'modules', 'juce_core'))
     if not cmdl: return False, f'no `# cmd` line, so it proves nothing: {how}'
     try: av = shlex.split(cmdl)
     except ValueError as e: return False, f'unparsable # cmd ({e})'
@@ -262,7 +262,7 @@ def _rerun_wrapper(fp, root, timeout, build=True):
         cache = os.path.join(root, dsp, 'build', 'plugin', 'CMakeCache.txt'); last = re.search(r'^VDL_JUCE_DIR:\w+=(.+)$', read_text(cache), re.M) if os.path.isfile(cache) else None
         named = given['--juce'] or (last.group(1).strip() if last else ''); juce = next((p for p in (named, os.environ.get('JUCE_DIR'), os.environ.get('JUCE_PATH'), '' if named else find_juce(root)) if is_juce(p)), None)
         if not juce:
-            return False, (f'not measured again: the VST3 must be built again and its JUCE ({named or "none named"}) is not on this machine\n  build it here: `{HOW.replace(" dsp ", f" {shlex.quote(dsp)} ")}`, then freeze again\n'
+            return False, (f'not measured again: the VST3 must be built again and its JUCE ({named or "none named"}) is not on this machine\n  build it here: `{how_to(root, dsp=dsp)}`, then freeze again\n'
                            '  or name JUCE to freeze: environment variable JUCE_DIR=<folder that holds modules/juce_core> (`gmk.py doctor` prints which JUCE and where to get it)')
         with tempfile.TemporaryDirectory(prefix='gmk_freeze_vst3_') as td:      # a copy: a build in the Project would replace the .vst3 that pluginval tested
             d = os.path.join(td, 'dsp'); shutil.copytree(os.path.join(root, dsp), d, ignore=lambda p, names: ['build'] if os.path.realpath(p) == os.path.realpath(os.path.join(root, dsp)) and 'build' in names else [])

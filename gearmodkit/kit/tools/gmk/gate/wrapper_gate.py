@@ -1,14 +1,17 @@
 """gmk.gate.wrapper_gate — the plugin against Engine. verify-cpp, audit-4b, os-pick and cpu all drive Engine; a gain in PluginProcessor.cpp showed nowhere and was released.
 tools/extra/wrapper_check.py runs the kit's callback_rt on the built plugin and writes evidence/wrapper.txt; `check --release` reads it here."""
-import glob, hashlib, os, re
-from gmk.core import KIT, parse_dsp_stamp, read_text
+import glob, hashlib, os, re, shlex
+from gmk.core import KIT, parse_dsp_stamp, read_text, tool_cmd
 from gmk.gate.validators import hph_files, vst3_sha
 
 HARNESS = [os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'tests', f) for f in ('callback_rt.cpp', 'rt_guard.h', 'knob_check.h')]
-HOW = 'python3 -I kit/tools/extra/wrapper_check.py dsp --juce <JUCE> --save evidence/wrapper.txt'
 SAME = re.compile(r'^PLUGIN = ENGINE to the last bit: ([1-9]\d*) settings of [1-9]\d* control\(s\), stereo and mono, latency \d+$', re.M)
 
 KNOBS = re.compile(r'^KNOBS do what their names say: (?:\w+, )*bypass, [1-9]\d* settings away from the defaults$', re.M)      # E1 H5: Drive, Output and Mix were measured at their defaults only
+
+def how_to(root, juce=None, dsp='dsp'):
+    """The command that writes evidence/wrapper.txt, as it runs from the folder of the project"""
+    return f'{tool_cmd(root, "extra/wrapper_check.py")} {shlex.quote(dsp)} --juce {shlex.quote(juce) if juce else "<JUCE>"} --save evidence/wrapper.txt'
 
 def harness_sha(): return hashlib.sha256('\0'.join(read_text(f) for f in HARNESS).encode('utf-8')).hexdigest()[:8]
 
@@ -38,7 +41,8 @@ def _wrapper_gate(root, cur_dsp=None):
     """-> (n, [problems]); n = 0: no plugin made by `dk bridge` here."""
     dirs = _bridge_dirs(root)
     if not dirs: return 0, []
-    how = f'run `{HOW}`'
+    from gmk.admin import find_juce
+    how = f'run `{how_to(root, find_juce(root))}`'
     if not all(os.path.isfile(h) for h in HARNESS): return 1, ['this kit has no VDL_COMP_DSP_Base beside kit/ (tests/callback_rt.cpp, rt_guard.h, knob_check.h): use the whole package']
     files = wrapper_files(root)
     if not files: return 1, [f'nothing shows that the plugin does what Engine does: {how}']
