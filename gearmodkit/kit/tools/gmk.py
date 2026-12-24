@@ -37,6 +37,11 @@
                                      thd: transient per level, H2..H7 dBc csv stamped with netlist sha. Needs ngspice.
                                      ac: small-signal FR at the .op point (transistors linearised), csv like gmk ac;
                                      --f F0:F1:PER_DECADE (default 10:40000:48). No hand-swapped analysis line.
+                                     ac --sens TOL: the table of `gmk ac --sens` with tubes and transistors in: every R/C/L, every map
+                                     fixture and the main tube/transistor card parameters moved +-TOL, one run each, in parallel.
+                                     ac --config "A=SET;B=SET" [--at 15,1000,30000]: gain in dB, one row per config, one column per
+                                     frequency (default 20,1000,20000); --csv f.csv writes the curves f_A.csv, f_B.csv. Not with --sens.
+                                     Every ngspice run is limited to GMK_MEM_MB (4096) MB of memory (Windows: only by --timeout).
   gmk.py dk fr|ir|op|thd|fit|match|emit <net|lib> ...
                                      nodal DK from netlist: linear H(z)/IR, nonlinear op/thd/fit/match, C++ emit.
   gmk.py sources init|add|check [--root DIR]

@@ -61,7 +61,7 @@ class Base(unittest.TestCase):
 class Range(Base):
     @needs_ng
     def test_narrow_sweep_returns_its_ends(self):
-        for rng, want in (('1000:1100:2', [1000, 1100]), ('1000:1590:5', [1000, 1590]), ('1000:1000:2', [1000])):
+        for rng, want in (('1000:1100:2', [1000, 1100]), ('100:1000:1', [100, 1000]), ('1000:1590:5', [1000, 1590]), ('1000:1000:2', [1000])):
             with self.subTest(rng):
                 rc, out, err = self.ac('--f', rng, timeout=8)
                 self.assertEqual(rc, 0, out + err)
@@ -181,6 +181,48 @@ class Sens(Base):
                 f'spice.ac_run = ac_run; spice.cmd_spice(["ac", {self.net!r}, "--in", "IN", "--out", "OUT", "--sens", "20%"])')
         rc, out, err = self.py('-c', f'import sys; sys.path.insert(0, {TOOLS!r}); ' + body)
         self.one_line(rc, err, 1, 'C1'); self.assertIn('R1', table(out))
+
+
+class Config(Base):
+    """An RC low-pass whose C is picked by a switch and whose level is a pot: the gain at any frequency has a closed form."""
+    NET = '.section M 1\nR1 R 10k 1=IN 2=A\nSW1 SWITCH - C=A HI=X LO=Y\nC1 C 10n 1=X 2=0V\nC2 C 47n 1=Y 2=0V\nP1 POT 1G HI=A W=OUT LO=0V\n'
+    AT = (15, 1000, 30000)
+
+    def setUp(self):
+        super().setUp(); self.sw = self.put('sw.net', self.NET)
+
+    def want(self, c, x, f): return rc_db(f, 1e4, c) + 20 * math.log10(x)
+
+    def rows(self, out): return {f[0]: [float(x) for x in f[1:]] for f in (l.split() for l in out.splitlines()) if len(f) == 4 and re.fullmatch(r'[+-]\d+\.\d+', f[1])}
+
+    @needs_ng
+    def test_one_row_per_config(self):
+        rc, out, err = self.ac('--config', 'DARK=SW1=LO;OPEN=SW1=HI,P1=0.1', '--set', 'P1=0.5', '--at', '15,1000,30000', '--csv', 'fr.csv', '--f', '10:100000:24', net=self.sw)
+        self.assertEqual(rc, 0, out + err); t = self.rows(out)
+        self.assertEqual(list(t), ['DARK', 'OPEN'], out); self.assertRegex(out, r'config +15 Hz +1000 Hz +30000 Hz')
+        for name, c, x in (('DARK', 47e-9, 0.5), ('OPEN', 10e-9, 0.1)):                 # --set is the default, a config's own value wins (same as dk bridge)
+            for f, db in zip(self.AT, t[name]): self.assertAlmostEqual(db, self.want(c, x, f), delta=0.01, msg=(name, f))
+            with open(os.path.join(self.d, f'fr_{name}.csv'), encoding='utf-8') as fh: txt = fh.read()
+            self.assertIn(f'P1={x}', txt.splitlines()[0]); p = points(txt); self.assertEqual(len(p), 97)
+            for f, db, _ in p[::12]: self.assertAlmostEqual(db, self.want(c, x, f), delta=0.01)
+        self.assertFalse(os.path.exists(os.path.join(self.d, 'fr.csv')))
+
+    @needs_ng
+    def test_at_alone_is_one_row(self):
+        rc, out, err = self.ac('--at', '15,1000,30000')
+        self.assertEqual(rc, 0, out + err); (row,) = self.rows(out).values()
+        for f, db in zip(self.AT, row): self.assertAlmostEqual(db, rc_db(f), delta=0.001)
+
+    def test_bad_requests_are_one_line(self):
+        for a, words in ((('--config', 'A=SW1=HI', '--sens', '20%'), ('--sens', '--config')), (('--at', '1000', '--sens', '20%'), ('--sens', '--at')), (('--config', 'A'), ('--config', 'NAME=SET')),
+                         (('--config', 'A=SW1=HI;A=SW1=LO'), ('--config', 'twice')), (('--config', '../A=SW1=HI'), ('--config',)), (('--config', 'A=SW1'), ('--config',)),
+                         (('--at', '15,x'), ('--at',)), (('--at', '0'), ('--at',))):
+            with self.subTest(a):
+                rc, _, err = self.ac(*a, net=self.sw); self.one_line(rc, err, 2, *words)
+
+    @needs_ng
+    def test_a_wrong_config_is_named(self):
+        rc, _, err = self.ac('--config', 'GOOD=SW1=HI;BAD=SW9=HI', '--at', '1000', net=self.sw); self.one_line(rc, err, 1, 'BAD', 'SW9')
 
 
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1])
