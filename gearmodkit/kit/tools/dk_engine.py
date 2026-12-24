@@ -754,7 +754,9 @@ class NLModel:
         return x, ok
 
     def name_stuck(self, p, v0):
-        """-> one line: the part whose port still moves most when plain Newton runs from v0 (the last solved ports) to the port sources p, with its terminals, its voltages at v0 and the usual cause."""
+        """-> one line: the part whose port still moves most when plain Newton runs from v0 (the last solved ports) to the port sources p, with its terminals, its voltages at v0 and the usual cause.
+        No part is named when Newton does solve that sample here (os-pick asks about samples its C++ core lost): then the core is what failed."""
+        if self.fs and self.newton(p, np.array(v0, float))[2]: return 'none: Python solves this sample, the C++ core does not. That is a limit of the core, not a fault of the circuit: raise the rate or lower the level'
         v = np.array(v0, float); mv = np.zeros(len(v)); K = self.Kmat
         for it in range(40):
             i, J = self.dev.eval(v)

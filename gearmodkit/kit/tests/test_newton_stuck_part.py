@@ -58,7 +58,9 @@ class Stuck(unittest.TestCase):
         for text, want in (('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nD9 DIODE DX A=OUT K=0V\n', r'^D9 \(diode; A=OUT K=0V\) at the last solved point: Vak \S+ V'),
                            ('.section MAIN 1\nR1 R 1k 1=IN 2=B\nQ7 NPN QX C=OUT B=B E=0V\nR2 R 1k 1=V+ 2=OUT\n', r'^Q7 \(transistor; C=OUT B=B E=0V\) at the last solved point: Vbe \S+, Vbc \S+ V')):
             m = self.model(self.put('x.net', text), **{'--models': lib}); m.dc()
-            self.assertRegex(m.name_stuck(m.P[1] + 40 * m.P[0], m.v_dc), want)
+            with mock.patch.object(m, 'newton', lambda p, v0, **k: (v0, 100, False)): self.assertRegex(m.name_stuck(m.P[1] + 40 * m.P[0], m.v_dc), want)      # a sample Python does not solve
+            said = m.name_stuck(m.P[1] + 40 * m.P[0], m.v_dc)                                    # C7: the same sample with the real Newton, which solves it: the circuit has no stuck part, the C++ core is what failed
+            self.assertRegex(said, r'^none: Python solves this sample, the C\+\+ core does not'); self.assertNotRegex(said, r'D9|Q7|Usual cause')
 
     @unittest.skipUnless(ngspice_bin(), 'NOT RUN: ngspice not installed')
     def test_audit_diff_shows_it(self):
@@ -85,6 +87,10 @@ class Stuck(unittest.TestCase):
         run = lambda k: ospick.oracle_runs(os.path.join(TOOLS, 'gmk.py'), self.net, opt, 96000.0, [k * x], levels=['34 dBu'])
         self.assertEqual(len(run(0.02)), 1)                   # negative control: the real core, below clipping
         with self.forced_core(), self.assertRaises(SystemExit) as c: run(1)
+        self.assertRegex(str(c.exception), r'did not solve every sample at 96 kHz.*: none: Python solves this sample, the C\+\+ core does not'); self.assertNotRegex(str(c.exception), r'U1A|fix the circuit model')      # C7
+        N = dk.NLModel.newton
+        few = lambda s, p, v0, maxit=100, tol=1e-10, damped=False: N(s, p, v0, maxit, tol, damped) if not s.fs else (v0, 3, False)      # Python does not solve it either: now the part is the answer
+        with self.forced_core(), mock.patch.object(dk.NLModel, 'newton', few), self.assertRaises(SystemExit) as c: run(1)
         self.assertRegex(str(c.exception), r'did not solve every sample at 96 kHz \(rc 0, \d+ failed; sig_idx=0 level=34 dBu sample_idx=\d+ failed_count=\d+\).*Stuck part: U1A \(op-amp; O=A P=0V M=N1\)')
         self.assertNotIn('stuck_at', str(c.exception))
 
