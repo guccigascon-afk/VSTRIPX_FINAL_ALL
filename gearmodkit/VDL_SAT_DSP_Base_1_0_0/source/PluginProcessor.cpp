@@ -13,6 +13,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout VdlProcessor::layout(){
     p.add(std::make_unique<juce::AudioParameterBool>("bypass","Bypass",false));return p;
 }
 void VdlProcessor::prepareToPlay(double sr,int){engine.prepare(sr);setLatencySamples(vdl::kLatencySamples);}
+void VdlProcessor::reset(){engine.reset();}
 bool VdlProcessor::isBusesLayoutSupported(const BusesLayout& l) const{
     const auto c=l.getMainInputChannelSet();return(c==juce::AudioChannelSet::mono()||c==juce::AudioChannelSet::stereo())&&c==l.getMainOutputChannelSet();
 }
