@@ -161,7 +161,7 @@ def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
             zi = zipfile.ZipInfo(f"{TOP}/{rel}", date_time=ZIP_DATE)
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
-            zf.writestr(zi, p.read_bytes())
+            zf.writestr(zi, p.read_bytes(), compresslevel=9)      # a ZipInfo ignores the level given to ZipFile
 
     return len(files), out_path.stat().st_size
 
