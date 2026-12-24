@@ -122,6 +122,14 @@ OPAMP2 = {'OPA2134', 'OPA2604', 'OPA2227', 'OPA1612', 'NE5532', 'TL072', 'TL082'
           'NJM4580', 'RC4558', 'OP275', 'AD712', 'LM358', 'OPA2228', 'NE5532A'}
 OPAMP1 = {'OPA134', 'OPA604', 'NE5534', 'NE5534A', 'TL071', 'TL081', 'OP27', 'OPA627', 'AD797', 'LM4562S'}
 ART = 'csv|wav|aif|aiff|flac|txt|log|json|xml|png|md|h|hpp|cpp|net|cir|sp|raw|vst3|zip'
+NO_PART = ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET')
+_LINEAR = {'RHEOSTAT', 'TRIMMER', 'POT', 'SWITCH', 'BUSSED_RN', 'HEAD_COIL', 'REG_ADJ', 'DG411', 'DG412', 'DG413', *NO_PART}
+def rcl(typ):
+    """'R', 'C' or 'L' for R, C, L, R_FUSE, C_FILM, L_AIR, ...; '' for any other type"""
+    return typ[0] if re.fullmatch(r'[RCL](_\w+)?', typ) else ''
+def is_linear(typ):
+    """A netlist type that `ac.elaborate` (so dk too) stamps as a linear part. Transformers and op-amps are not in it: a core curve, or the supplies, make them nonlinear."""
+    return bool(rcl(typ.upper())) or typ.upper() in _LINEAR
 HALVES2 = (('1', '3', '2'), ('7', '5', '6'))              # (out, +in, -in) per half, standard dual pinout
 HALVES1 = (('6', '3', '2'),)
 A0, GBW, RW, GMIN = 1e6, 10e6, 1e-3, 1e-12

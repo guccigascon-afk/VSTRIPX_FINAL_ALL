@@ -17,7 +17,7 @@ from gmk.gate.approvals import (
 from gmk.gate.validators import (
     CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, hph_files, vst3_sha, audit4b_coverage, release_verdict_bad,
 )
-from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate
+from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate, _constant_product
 from gmk.gate.wrapper_gate import wrapper_lines
 
 def _plugin_pluginval_errs(root):
@@ -324,7 +324,7 @@ def _cmd_check(a):
                and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0 for t in seen):
             rows_a, _e = audit_netlist.read(netp); gb_a = set(cfg.get('board') or []); rows_a = {ref: (typ, val) for (b_, ref), (typ, val, _p) in rows_a.items() if not gb_a or b_ in gb_a}
             core_ = [ref for ref in rows_a if any(re.search(rf'^{re.escape(ref)}_SAT\t', read_text(m), re.M) for m in maps if os.path.isfile(m))]
-            for em in audit4b_coverage(a4b_bodies, rows_a, core_): line('release', f'FAIL {em}', False)
+            for em in audit4b_coverage(a4b_bodies, rows_a, core_, _constant_product(root, cfg, latest_sha, text)): line('release', f'FAIL {em}', False)
         for t_ in sorted(seen):      # 0.16.2: cited negative-control / audit-diff evidence is read, not just checked for existence
             fp_ = os.path.join(root, t_); bn_ = os.path.basename(t_)
             if not os.path.isfile(fp_) or not bn_.lower().endswith(('.txt', '.log', '.md', '.json', '.csv')): continue

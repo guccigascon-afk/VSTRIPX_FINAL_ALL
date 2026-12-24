@@ -1,7 +1,7 @@
 """gmk.gate.validators — Evidence validators for verify-cpp, audit-4b, CPU, and pluginval."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import hashlib, math, os, posixpath, re, shlex, tempfile
-from gmk.core import last_block, sha
+from gmk.core import is_linear, last_block, sha
 from gmk.core import read_text
 
 
@@ -381,10 +381,9 @@ def _validate_audit4b(body, bn, accepted=False, root=None):
             errs.append(f'{bn} level block {bi_} incomplete: Null {n_null_}, abs Gain {n_gain_}, H rows {n_h_} (need 1, 1, >= 2)')
     return errs
 
-LINEAR = {'R', 'C', 'C_POL', 'C_BP', 'L', 'BUSSED_RN', 'HEAD_COIL', 'POT', 'RHEOSTAT', 'TRIMMER', 'SWITCH', 'DG411', 'DG412', 'DG413', 'TESTPOINT', 'EDGE', 'HEADER', 'SOCKET'}
-
-def audit4b_coverage(bodies, rows, saturating=()):
-    """What the cited audit-4b files leave out, taken together: -> [error]. rows = {ref: (type, value)} of the Gate board, saturating = refs of transformers with a core curve in the map.
+def audit4b_coverage(bodies, rows, saturating=(), constant=False):
+    """What the cited audit-4b files leave out, taken together: -> [error]. rows = {ref: (type, value)} of the Gate board, saturating = refs of transformers with a core curve in the map,
+    constant = nothing nonlinear is left in the product and os-pick confirms that nobody hears it (bridge_gate._constant_product): it has no harmonic to show at any level.
     (1) 3 different input levels; (2) one of them with a harmonic above the ear floor, else a product without its diodes passes (a circuit of linear parts only has none);
     (3) every pot of the product at two positions: a product can be right at its default position only."""
     from gmk.core import setpos
@@ -404,8 +403,9 @@ def audit4b_coverage(bodies, rows, saturating=()):
         for p, v in at:
             if _pfloat(v) is not None: pots.setdefault(p, set()).add(float(v))
     if len(levs) < 3: errs.append(f'audit4b: only {len(levs)} different level(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)')
-    if not loud and (saturating or any(typ.upper() not in LINEAR | {'XFMR'} for typ, _ in rows.values())):
-        errs.append('audit4b: no level with a harmonic above the ear floor (the tool says `KHÔNG phải PASS`): the nonlinear parts were not compared; raise the highest of --levels until one `THD .. dBu: PASS` line appears')
+    if not loud and not constant and (saturating or any(not is_linear(typ) and typ.upper() != 'XFMR' for typ, _ in rows.values())):
+        errs.append('audit4b: no level with a harmonic above the ear floor (the tool says `KHÔNG phải PASS`): the nonlinear parts were not compared; raise the highest of --levels until one `THD .. dBu: PASS` line appears; if the product differs from the Oracle up there because --linearize made its parts constant: '
+                    '`gmk.py os-pick <the same arguments> --no-auto`, then `dk bridge` without --linearize')
     one = {p: sorted(v) for p, v in sorted(pots.items()) if max(v) - min(v) < 0.0999}
     if one:
         to = {p: 1 if v[-1] <= 0.9 else 0.5 for p, v in one.items()}; st = ','.join(f'{p}={x}' for p, x in to.items()); bridge = any("'pot_" in b for b in bodies)

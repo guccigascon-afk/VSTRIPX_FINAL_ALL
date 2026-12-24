@@ -74,6 +74,12 @@ chk('L2: 2 levels', has(audit4b_coverage([lv(-20, 0), lv(0)], NL_), r'only 2 dif
 chk('L3: transistor, nothing audible', has(audit4b_coverage([lv(-20, 0, 6, h2='-61.0')], NL_), r'no level with a harmonic'))
 chk('L4: linear parts only have no harmonic to show', audit4b_coverage([lv(-20, 0, 6, h2='-150.0')], LIN_) == [])
 chk('L5: a transformer with a core curve has', has(audit4b_coverage([lv(-20, 0, 6, h2='-150.0')], LIN_, ['T1']), r'no level with a harmonic'))
+Q3 = [lv(-20, 0, 6, h2='-150.0')]; only = lambda typ: audit4b_coverage(Q3, {'R1': ('R', '1k'), 'X1': (typ, '1k')})
+for typ in ('C_FILM', 'C_POL', 'R_FUSE', 'L_AIR', 'RHEOSTAT', 'HEAD_COIL', 'REG_ADJ', 'DG412', 'TESTPOINT'): chk(f'L6: {typ} is linear, as in gmk ac', only(typ) == [])
+for typ in ('LED', 'D', 'NJF', 'TRIODE', 'OPAMP_DIP8', 'NE5532', 'VCA', 'RELAY', 'CD4066', 'LM13700'): chk(f'L7: {typ} is not', has(only(typ), r'no level with a harmonic'))
+chk('L8: every nonlinear part constant in the product: nothing to compare', audit4b_coverage(Q3, NL_, constant=True) == [])
+chk('L9: ... three levels are still asked', has(audit4b_coverage([lv(-20, 0, h2='-150.0')], NL_, constant=True), r'only 2 different level'))
+chk('L10: the FAIL says what a linearised product can do', has(audit4b_coverage(Q3, NL_), r'raise the highest of --levels.*os-pick .*--no-auto.*without --linearize'))
 BR = lambda a, b: f"product: dsp Engine @ 48000 Hz, controls {{'drive': 0.0, 'pot_P1': {a}, 'pot_P2': {b}, 'config': 0}}\n"
 chk('P1: one more run moves every pot', audit4b_coverage([lv(-20, 0, 6, head=BR(0.5, 0.5)), lv(6, head=BR(1, 0.2))], NL_) == [])
 e_ = audit4b_coverage([lv(-20, 0, 6, head=BR(0.5, 0.5)), lv(6, head=BR(1, 0.5))], NL_)

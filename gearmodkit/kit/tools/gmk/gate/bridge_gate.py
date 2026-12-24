@@ -5,7 +5,7 @@ from gmk.core import HERE, parse_dsp_stamp, sha
 from gmk.core import read_text
 
 
-from gmk.gate.approvals import _has_valid_accept, _pfloat, strip_fences
+from gmk.gate.approvals import _generated_dk_headers, _has_valid_accept, _pfloat, strip_fences
 from gmk.gate.validators import _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad
 
 def _emit_cfgs(lines):
@@ -160,6 +160,21 @@ def _ospick_misses(cfgs, ids, runs):
         if not any(all(same(setpos(x, k, set()), v) for k, v in sw) for x in sets): out.append(nm)
     return out
 
+def _bridge_models(root):
+    """Every CompModel.h that `dk bridge` wrote for this project"""
+    import glob
+    return sorted(f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True) if not {'superseded', 'fixtures'} & set(f.replace('\\', '/').split('/')) and 'GMK_DK_BRIDGE' in read_text(f)[:400])
+
+def _constant_product(root, cfg, net_sha, ledger):
+    """True: no nonlinear part is left in the `dk bridge` product (`nl ports 0` in every config of its headers, which the release makes again from the emit: line and the netlist)
+    and an os-pick that counts measured that --linearize list against the full circuit: nobody hears the difference."""
+    import glob
+    hdrs = [h for c in _bridge_models(root) for h in glob.glob(os.path.join(glob.escape(os.path.dirname(c)), '*_dk.h'))]
+    made = {os.path.realpath(os.path.join(root, rel)) for rel, _ in _generated_dk_headers(root, {'dsp': cfg.get('dsp', [])})}
+    ports = [re.findall(r'^// .* nl ports (\d+)\s*$', read_text(h), re.M) for h in hdrs]
+    if not hdrs or not all(p and set(p) == {'0'} for p in ports) or not {os.path.realpath(h) for h in hdrs} <= made: return False
+    return any(re.search(r'^product: .*\| --linearize [^-\s]\S* \(Oracle: full circuit\)', t, re.M) for _, t, _ in _ospick_counting(root, net_sha, ledger)[0])
+
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
     (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product.
@@ -167,8 +182,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     before, an os-pick of another circuit or a 5 kHz audit ending in `=> SỬA` satisfied this gate."""
     import glob
     rd = lambda f: read_text(f)
-    cm = sorted(f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)
-                if 'superseded' not in f.replace('\\', '/').split('/') and 'fixtures' not in f.replace('\\', '/').split('/') and 'GMK_DK_BRIDGE' in rd(f)[:400])
+    cm = _bridge_models(root)
     if not cm: return 0, []
     k_os_vals = []
     for cf in cm:

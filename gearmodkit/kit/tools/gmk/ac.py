@@ -2,7 +2,7 @@
 import cmath, math, os, re, sys
 from gmk.core import (
     usage_exit, A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION,
-    register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
+    NO_PART, rcl, register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
 )
 from gmk.ear import EAR, fr_dev, verdict, worst
 from gmk.spice import fixtures
@@ -37,13 +37,11 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
     for ref, (typ, val, pins) in sorted(rows.items()):
         P = {p: n for p, n in pins.items() if n != '-'}
         v = check_sync.si(val) if val != '-' else None
-        if typ in ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET'): continue
-        if re.fullmatch(r'R(_\w+)?|RHEOSTAT|TRIMMER|POT|C(_\w+)?|L(_\w+)?', typ) and v is None:
+        if typ in NO_PART: continue
+        if (rcl(typ) or typ in ('RHEOSTAT', 'TRIMMER', 'POT')) and v is None:
             raise SystemExit(f'FAIL {ref}: unreadable value {val}')
         two = list(P.values())[:2]
-        if re.fullmatch(r'R(_\w+)?', typ) and len(P) == 2: el.append(('R', ref, *two, v))
-        elif re.fullmatch(r'C(_\w+)?', typ) and len(P) == 2: el.append(('C', ref, *two, v))
-        elif re.fullmatch(r'L(_\w+)?', typ) and len(P) == 2: el.append(('L', ref, *two, v))
+        if rcl(typ) and len(P) == 2: el.append((rcl(typ), ref, *two, v))
         elif typ in ('RHEOSTAT', 'TRIMMER') and len(P) == 2:
             x = 1.0 if '@' in val else knob(ref, 0.5)
             el.append(('R', ref, *two, max(v * x, RW)))
