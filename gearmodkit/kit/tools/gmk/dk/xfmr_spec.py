@@ -73,7 +73,7 @@ def fit_xfmr(net, opt, ref, specs, src):
     side = lambda c: {k: (e.get('TOP'), e.get('BOTTOM')) for k, e in w.items() if k.startswith('P') == (c == 'P')}
     td = tempfile.mkdtemp(prefix='gmk_xfspec_'); core = f'{ref}_SAT'
     mp = os.path.join(td, 'map.tsv')
-    with open(mp, 'w', encoding='utf-8') as fh: fh.writelines(f'{k}\t-\tmap of the project\t-\t{fx[k]!r}\n' for k in fx if k in {f'{ref}_{x}' for x in ('LM', 'DCR_P', 'DCR_S', 'K')})
+    with open(mp, 'w', encoding='utf-8') as fh: fh.writelines(f'{k}\t-\tmap of the project\t-\t{fx[k]!r}\n' for k in fx if k in {f'{ref}_{x}' for x in ('LM', 'DCR_P', 'DCR_S', 'K', 'HYST')})
 
     def circuit(q, i):
         """test circuit of spec q -> (thd(LS), text of the circuit)."""
@@ -87,8 +87,9 @@ def fit_xfmr(net, opt, ref, specs, src):
              '--at': 'PT', '--linearize': '', '--print': '', '--fit': ''}
         per = per_auto(q['f'], 'auto')
         from gmk.ac import elaborate, solve
-        el = elaborate(f_, None, {}, [], {'0V'}, fixtures([mp])[0])[0]; g = [abs(h) for h in solve(el, (inn, None), ('SEC', None), [q['f'], 1000.0], {'0V'})[0]]; loss = 20 * math.log10(g[1] / g[0])
-        if loss > 3: fail(f'{core}: {ref}_LM = {lm:g} H is too small for {q["name"]!r}: without any saturation the output at {q["f"]:g} Hz is already {loss:.1f} dB below 1 kHz: this transformer does not pass that frequency from that source, so the figure cannot be about it. Check {ref}_LM (H of ONE P winding) and rs')
+        k_ = fx.get(f'{ref}_K', 0.99999); fm = fixtures([mp])[0]; free = {**fm, f'{ref}_LM': 1e6 * lm, f'{ref}_K': math.sqrt(max(0.0, 1 - 1e-6 * (1 - k_ * k_)))}      # the same transformer without magnetising current: LM a million times larger, leakage (1 - K^2) LM kept
+        g = [abs(solve(elaborate(f_, None, {}, [], {'0V'}, m_)[0], (inn, None), ('SEC', None), [q['f']], {'0V'})[0][0]) for m_ in (fm, free)]; loss = 20 * math.log10(g[1] / g[0])
+        if loss > 3: fail(f'{core}: {ref}_LM = {lm:g} H is too small for {q["name"]!r}: without any saturation its magnetising current already takes {loss:.1f} dB of the output at {q["f"]:g} Hz: this transformer does not pass that frequency from that source, so the figure cannot be about it. Check {ref}_LM (H of ONE P winding) and rs')
         for _ in range(5):                                 # above 200 Hz the 30 periods are shorter than LM / rs: double until the magnetising current has settled
             cal = dk_sweep(dk_setup(f_, dict(o, **{'--core': 'off'})), [q['lev']], per, 10, ('PT', None))[0]
             if cal[4]: break
@@ -123,13 +124,13 @@ def fit_xfmr(net, opt, ref, specs, src):
             if abs(y / want - 1) < 2e-3: break
         else: sys.exit(f'FAIL {core}: no value gives {want:g} % (last {y:.4g} % at {x:.6g})')
         thd(x, final=True)
-        out = [f'# gmk {VERSION} dk fit --xfmr {ref} | netlist {net} sha256 {sha(net, 8)} | map {opt["--map"]} | {ref} {row[1]}, LM {lm:g} H per P winding, DCR {fx.get(ref + "_DCR_P", 1e-3):g}/{fx.get(ref + "_DCR_S", 1e-3):g} ohm',
+        out = [f'# gmk {VERSION} dk fit --xfmr {ref} | netlist {net} sha256 {sha(net, 8)} | map {opt["--map"]} | {ref} {row[1]}, LM {lm:g} H per P winding, DCR {fx.get(ref + "_DCR_P", 1e-3):g}/{fx.get(ref + "_DCR_S", 1e-3):g} ohm' + (f', HYST {fx[ref + "_HYST"]:g} A' if fx.get(f'{ref}_HYST') else ''),
                f'# test circuit: {txt}', f'fit  : {specs[0]["name"]} -> {y:.4f} % at {core} = {x:.6g}']
         for i, q in enumerate(specs[1:], 1):
             t2, tx2 = circuit(q, i); v = t2(x, final=True); out.append(f'check: {q["thd"]:g} % {q["lev"]:.4g} dBu {q["f"]:g} Hz (rs {q["rs"]:g}) -> {v:.4f} %, {100 * (v / q["thd"] - 1):+.1f} %' + (f' | circuit: {tx2}' if tx2 != txt else ''))
-        q = specs[0]
-        note = f'{src}: {q["thd"]:g} % THD {"limit (the real part may saturate later)" if q["limit"] else "point"} at {q["lev"]:.4g} dBu {q["f"]:g} Hz, rs {q["rs"]:g} rl {q["rl"] or 0:g}; dk fit --xfmr {ref} --spec {shlex.quote(q["name"])}'
-        out += ['row for sync_map.tsv:', f'{core}\t-\t{note}\tUNVERIFIED\t{x:.6g}', f'=> dk fit: {core} = {x:.6g} V.s gives {y:.4f} % for {want:g} %']
+        q = specs[0]; ld_ = f'rl {q["rl"]:g}' if q['rl'] else 'no load'
+        note = f'{src}: {q["thd"]:g} % THD {"limit (the real part may saturate later)" if q["limit"] else "point"} at {q["lev"]:.4g} dBu {q["f"]:g} Hz, rs {q["rs"]:g} {ld_}; dk fit --xfmr {ref} --spec {shlex.quote(q["name"])}'
+        out += ['row for sync_map.tsv:', f'{core}\t-\t{note}\tUNVERIFIED\t{x:.6g}', f'=> dk fit: {core} = {x:.6g} V.s gives {y:.4f} % for {want:g} %' + (f'. The line is a limit: it does not determine {core}, this is only the smallest value it allows (the real core may distort less); a measured THD does' if q['limit'] else '')]
         text = '\n'.join(out) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(text)
         print(text, end='')
