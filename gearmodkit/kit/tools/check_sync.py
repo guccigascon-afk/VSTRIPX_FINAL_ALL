@@ -32,7 +32,7 @@ import hashlib, os, re, sys
 
 def sha_file(path, n=64):
     """sha256 prefix of a file; text (no NUL in first 8 KiB) is hashed with CRLF -> LF so a CRLF checkout equals the LF ledger/MANIFEST; binary stays raw. Single implementation for gmk.py, gen_consts.py, audit_netlist.py."""
-    b = open(path, 'rb').read()
+    with open(path, 'rb') as f: b = f.read()
     if b'\0' not in b[:8192]: b = b.replace(b'\r\n', b'\n')
     return hashlib.sha256(b).hexdigest()[:n]
 

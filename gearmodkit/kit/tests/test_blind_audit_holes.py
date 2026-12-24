@@ -39,6 +39,8 @@ try:
             ('net::R1 = 11k behind the R1 = 10k of another namespace -> FAIL', net, 'd2.h', '#include "hide.h"\n' + USE, [], 1, '11000'),
             ('a sync_map expression that cannot be read -> FAIL, no traceback', net, 'd2.h', '#include "net_consts.h"\n' + USE, [m1], 1, 'FOO')):
         rc, o = run(CS, n_, w(f, '#pragma once\n' + text), *more); chk(name, rc == rc_ and word in o, o)
+    r = subprocess.run([sys.executable, '-X', 'utf8', '-I', '-W', 'always::ResourceWarning', '-c', f'import sys; sys.path.insert(0, {T!r}); import check_sync; print(check_sync.sha_file({net!r}, 8))'], capture_output=True, text=True)
+    chk('sha_file leaves no file open', r.returncode == 0 and len(r.stdout.strip()) == 8 and 'ResourceWarning' not in r.stderr, r.stdout + r.stderr)
     d = os.path.join(FX, 'bridge_suite'); emit = os.path.join(td, 'emit')
     rc, o = run(GMK, 'dk', 'emit', os.path.join(d, 'ce_bjt.net'), '--models', os.path.join(d, 'models.lib'), '--map', os.path.join(d, 'sync_map.tsv'), '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND', '--name', 'ce', '--config', 'MAIN=', '--outdir', emit)
     rc, o = run(CS, os.path.join(d, 'ce_bjt.net'), os.path.join(emit, next((f for f in sorted(os.listdir(emit)) if f.endswith('_dk.h')), 'none'))); chk('a header made by dk emit -> PASS, and the line says who checks its values', rc == 0 and 'PASS 0 constants' not in o and 'dk emit' in o.strip().splitlines()[-1], o)
