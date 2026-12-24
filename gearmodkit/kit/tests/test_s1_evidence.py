@@ -76,6 +76,11 @@ with tempfile.TemporaryDirectory(prefix='gmk_s1ev_') as td:
     sub(p, r'^- bom_args:.*', '- bom_args: sources/BOM.csv --allow "R5:10k=Metal film 10k 1%"', 'DECISIONS.md'); rc, o = release(p); chk('--allow with spaces, in quotes, on the Gate line', rows(o)['bom-diff'].startswith('PASS'), o)
     p = proj(); sub(p, r'^- op_args:.*', "- op_args: NONE the maker doesn't print them", 'DECISIONS.md'); rc, o = release(p); chk('... an apostrophe in a reason breaks nothing', rows(o)['op-compare'].startswith('NOT RUN: NONE the maker doesn'), o)
 
+    # E1 H2 again: an audit-diff that nobody cites is found wherever the project lies
+    for d, extra, say in (('amp [v2]', '=> FAIL audit-diff (1 row(s) above tolerance)', '=> FAIL audit-diff on disk'), ('superseded/amp', '=== LAYER 1B: FR ===\nSKIPPED: x\n=> PASS audit-diff', 'LAYER 1B SKIPPED')):
+        q = os.path.join(td, 'where', d); shutil.rmtree(q, ignore_errors=True); shutil.copytree(REF, q); os.makedirs(os.path.join(q, 'evidence')); wr('=== LAYER 1A ===\n' + extra + '\n', q, 'evidence', 'audit_diff_x.txt')
+        rc, o = release(q); chk(f'a bad audit-diff in a project at {d} is named', say in o and 'evidence/audit_diff_x.txt' in o, o)
+
     # the tool: two readings of one drawing; the names of the nets are free, values may be written in two ways
     A = '.section MAIN 1\nR1 R 4k7 1=IN 2=A\nC1 C 100n 1=A 2=0V\nQ1 NPN 2N3904 C=OUT B=A E=0V\nR2 R 1k 1=VCC 2=OUT\nJ1 EDGE IO 1=IN 2=OUT 3=0V 4=VCC\n'
     wr(A, td, 'a.net'); wr(A.replace('4k7', '4.7K').replace('100n', '0.1uF').replace('=A', '=N7').replace('1=IN 2=N7', '1=N7 2=IN'), td, 'same.net'); wr(A.replace('C=OUT B=A E=0V', 'C=0V B=A E=OUT'), td, 'ce.net'); wr(A.replace('4k7', '47k'), td, 'val.net'); wr(A.replace('2=0V\nQ1', '2=OUT\nQ1'), td, 'wire.net'); wr('R1 R\n', td, 'junk.net')

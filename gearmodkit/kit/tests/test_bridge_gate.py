@@ -213,6 +213,9 @@ def main():
             P = os.path.join(td, 'x', d); project(P); got = see(P)
             for k in plain: ok = got[k] == plain[k]; print(f"{'PASS' if ok else 'FAIL'} {k}, project at {d}: as anywhere else" + ('' if ok else f'\n  {got[k]}\n  expected {plain[k]}')); bad += not ok
             project(P, 4); ok = _bridge_gate(P, SHA, None, '') == red; print(f"{'PASS' if ok else 'FAIL'} a wrong OS is seen at {d}"); bad += not ok
+    from gmk.audit import dk_circuit_mismatch
+    with tempfile.TemporaryDirectory() as td:
+        d = os.path.join(td, 'amp [v2]', 'dsp'); os.makedirs(d); open(os.path.join(d, 'x_dk.h'), 'w').write('// gmk dk circuit | rs 600 | load - | gnd 0V\n'); got = dk_circuit_mismatch(d, {'--rs': '0', '--load': ''}); ok = bool(got) and '600' in got; print(f"{'PASS' if ok else 'FAIL'} audit-4b sees another --rs in a project at amp [v2]: {got}"); bad += not ok
     # 0.16.20 stage guide: audit-diff FAIL does not move on; MODEL GAP moves on only once DECISIONS.md states it
     from gmk.stage import _next_dsp
     for label, body, dec, want in (('PASS moves on', '=> PASS audit-diff', '', False), ('FAIL stays at audit-diff', '=> FAIL audit-diff (2 row(s) above tolerance)', '', True),

@@ -303,7 +303,7 @@ def dk_circuit_mismatch(dsp_dir, opt):
     """0.15.3: `// gmk dk circuit | rs R | load L | gnd G` lines of every *_dk.h under dsp_dir vs the Oracle's --rs/--load.
     -> text of the first mismatch, or None (no header with the line = nothing to compare)."""
     import glob, re
-    for h in sorted(glob.glob(os.path.join(dsp_dir, '**', '*_dk.h'), recursive=True)):
+    for h in sorted(glob.glob(os.path.join(glob.escape(dsp_dir), '**', '*_dk.h'), recursive=True)):
         m = re.search(r'(?m)^// gmk dk circuit \| rs (\S+) \| load (\S+)', open(h, encoding='utf8', errors='replace').read())
         if not m: continue
         rs_h, ld_h = float(m.group(1)), ('' if m.group(2) == '-' else m.group(2))

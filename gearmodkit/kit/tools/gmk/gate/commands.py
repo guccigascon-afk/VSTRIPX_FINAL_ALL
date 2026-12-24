@@ -340,14 +340,13 @@ def _cmd_check(a):
             elif not bn_.lower().startswith(('negctrl', *(stem for stem, _ in need))) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
                 for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
         # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
-        import glob as _glob
         _cited_ad = {os.path.realpath(os.path.join(root, t_)) for t_ in seen}
-        for _adp in sorted(_glob.glob(os.path.join(root, '**', 'audit_diff*'), recursive=True)):
+        for _adp in project_files(root, 'audit_diff*', ()):
             if not os.path.isfile(_adp) or not _adp.lower().endswith(('.txt', '.log', '.md')): continue
             # 0.16.32 (G4): no `superseded/` exemption here. A FAIL / MODEL GAP audit-diff hidden in a folder of that name (X20) passed --release; audit-diff output carries no netlist stamp, so nothing proves it is really replaced.
             _ab = read_text(_adp)
-            if re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', _ab) and 'superseded' not in _adp.replace('\\', '/').split('/'):
-                line('release', f'FAIL {os.path.relpath(_adp, root)}: FR not compared (LAYER 1B SKIPPED, an older kit): run audit-diff again, it now compares the response through transistors, tubes and diodes', False)
+            if re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', _ab) and _adp in project_files(root, 'audit_diff*'):
+                line('release', f'FAIL {os.path.relpath(_adp, root).replace(os.sep, "/")}: FR not compared (LAYER 1B SKIPPED, an older kit): run audit-diff again, it now compares the response through transistors, tubes and diodes', False)
             if os.path.realpath(_adp) in _cited_ad: continue
             _abn = os.path.relpath(_adp, root).replace('\\', '/')
             if re.search(r'^=> FAIL audit-diff', _ab, re.M) and not _has_valid_accept(_adp, text):

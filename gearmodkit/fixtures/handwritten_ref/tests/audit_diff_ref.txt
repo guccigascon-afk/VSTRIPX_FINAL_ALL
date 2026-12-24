@@ -6,8 +6,9 @@ N1                   0.000000     0.000000      -0.0000
 N2                   0.000000     0.000000      -0.0000
 OUT                  0.000000     0.000000      -0.0000
 
-=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===
-SKIPPED: linear ac cannot reach --out through an unmodelled (nonlinear) part
+=== LAYER 1B: FR (dk linearised at its DC point vs ngspice .ac, 73 pts, tol 0.05 dB solver / 0.1 dB model) ===
+max |dB_diff| = 0.00000 dB at 20000 Hz  solver
+max |dB_diff| = 0.00000 dB at 20000 Hz  model
 
 === LAYER 1C: THD (dk thd vs ngspice .tran, tol 0.05 dB gain / 0.2 dBc harm > -90 dBc) ===
 solver row = ngspice on `dk match` cards (decides); model row = ngspice on the full cards (diode caps, op-amp macromodel): reported, FAIL only above 1.0 dB
@@ -19,4 +20,4 @@ solver row = ngspice on `dk match` cards (decides); model row = ngspice on the f
   +10.0   -18.783   -18.783   0.0000    0.010  solver
           -18.783   -18.783   0.0000    0.010  model
 
-=> PASS audit-diff (FR not compared: linear ac cannot reach --out through an unmodelled (nonlinear) part)
+=> PASS audit-diff

@@ -12,6 +12,8 @@ Chưa có số dòng làm tay mới: phải đợi lượt thi cuối. Test nêu
 - `extra/wrapper_check.py`: plugin phải bằng `Engine` từng bit. Log pluginval cần dòng `gmk.py dsp-stamp --vst3`.
 - Năm bằng chứng của S1/S3 thiếu cái nào thì cửa nêu tên cái đó: Gate `- bom_args:` (bảng trị số chép từ bản vẽ), `- op_args:` (điểm DC), `evidence/netgen*.txt` (`s1_check.py lvs`: hai lần đọc bản vẽ), `evidence/audit_diff*.txt`; `audit-mutate` cửa tự chạy. `op_args`, `netgen` nhận `NONE <lý do>`, in ra chứ không im. `test_s1_evidence`.
 - `wrapper.txt` làm lại một lần: `callback_rt` nay vặn Drive, Output, Mix, Bypass của `Engine` ra khỏi mặc định và so với đúng tên núm (`tests/knob_check.h`, chép vào `dsp/tests/`). `test_wrapper_gate`.
+- `os-pick` đo cả pot có tên trong `--set` ở vị trí 1, mọi mức: chạy lại `os-pick` cho gear có pot. `test_ospick_config`.
+- `audit-diff` so đáp tuyến qua transistor, đèn, diode (trước đây bỏ qua); file cũ ghi `LAYER 1B SKIPPED` phải chạy lại; lệch hài do bước tính của ngspice không còn là FAIL; `ACCEPT` đã duyệt có tác dụng. `test_audit_diff_truth`.
 - DSP phải sinh từ đúng `lib:` và `map:` của Gate; header nêu file khác thì FAIL. `test_bridge_gate`.
 - `freeze` chạy lại cả `anchor`, `curve-check`, `wrapper`; ACCEPT chưa người duyệt: `FROZEN WITH n UNAPPROVED ACCEPT`, rc 2.
 - Đo lại gear dùng card `NE5532`, `NE5534`, `TL072`, `LM4562` (cực op-amp nay theo card; `TL072`, `LM4562` thêm `SR` 20 V/us) và `12AT7`/`ECC81` (fit lại theo số in của Philips).
