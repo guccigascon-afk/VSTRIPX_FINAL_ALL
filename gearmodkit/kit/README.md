@@ -58,6 +58,7 @@ gmk.py [--timeout SEC] check [--root P] [--decisions F] [--release] [--allow-acc
 gmk.py stage [check S0|S1|S2 | next] [--root P] [--json]  # cổng giai đoạn S0–S2 (chỉ rõ bước chưa đạt)
 gmk.py study [check|digest] [--root P] [--json]            # kiểm CASE_STUDY.md và tóm tắt telemetry.jsonl (1 trang)
 gmk.py anchor <net> --targets targets.tsv [--root P] [--in A] [--out B] [--save <project>/evidence/anchor_main.txt]   # Lớp 5: neo bench công khai (có holdout)
+gmk.py anchor A.net B.net C.net ... --targets targets.tsv ...   # xếp hạng nhiều cách nối: 1 bảng, ít đích trượt trước, rồi RMS lệch/dung sai; không phải bằng chứng phát hành
 gmk.py lock <net> [--name R3]               # block PASS: audit, ghi sha + bảng thay đổi sinh từ diff vào sổ
 gmk.py ac <net> --in A --out B [--map sync_map.tsv] [--set SW1=HI,SW4?30=HI,P1=0.5] [--close D1:A-K] [--csv f.csv] [--sens 5%]
                                             # --map: biến áp ghép (REF_LM, _DCR_P/S, _K) giống spice; không --map = lý tưởng như cũ

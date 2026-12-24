@@ -51,7 +51,7 @@
     s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--ignore-file scope.tsv] [--allow SPEC,...]   S1: netlist vs BOM
     s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib] [--map m] [--gnd GND,0V] [--tol 0.1]   S1: DC vs test point
     audit_mutate.py audit-mutate <net> [--board B]   Lớp 2: 20 ca đột biến
-  gmk.py init <DIR> [--no-study] | stage [check S0|S1|S2 | next] | study [check|digest] | anchor <net> --targets ... | audit-diff <net> ...
+  gmk.py init <DIR> [--no-study] | stage [check S0|S1|S2 | next] | study [check|digest] | anchor <net> [<net2> ...] --targets ... | audit-diff <net> ...
   gmk.py os-pick <net> ... | audit-4b <net> ... | curve-check <lib> ... | doctor | dsp-stamp [--root DIR]
   gmk.py dk verify-cpp|bridge|gr ... | spice gr ... | sources plan|log|grep|fetch|attach|audit
   gmk.py version | selftest [--fast]
