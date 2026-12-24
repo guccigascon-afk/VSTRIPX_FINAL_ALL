@@ -27,6 +27,7 @@ EXCLUDE_EXACT = {
     "docs/PROMPT_AGENT_HET_CO.md",
     "docs/SECONDARY_PROJECTS.md",
     "docs/NEXT_AGENT_PROMPT.md",
+    "kit/tools/bundle_runtime.py",   # reads kit/templates/dk_rt/ only
 }
 TOP = "gear-mod-kit"          # agentskills.io: the folder name must equal `name` in SKILL.md
 KEEP_FIXTURES = ("fixtures/handwritten_ref/", "fixtures/bridge_suite/", "fixtures/ts500_r2/")   # the only ones the shipped docs and tools use
@@ -40,6 +41,7 @@ EXCLUDE_PREFIXES = (
     "evidence/",
     "refs/",        # research archive: no shipped tool reads it
     "kit/tests/",   # selftest runs in the full kit
+    "kit/templates/dk_rt/",   # sources of kit/templates/gmk_dk_runtime.h: the tools read only that bundle
     "dist/",
     ".git/",
     "gmk_st",
@@ -161,7 +163,10 @@ def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
             zi = zipfile.ZipInfo(f"{TOP}/{rel}", date_time=ZIP_DATE)
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
-            zf.writestr(zi, p.read_bytes(), compresslevel=9)      # a ZipInfo ignores the level given to ZipFile
+            data = p.read_bytes()
+            if rel == "kit/MANIFEST":     # lists what ships: `check` fails on a listed file that is not there
+                data = b"".join(l for l in data.splitlines(True) if l.strip() and should_include(f"kit/{l.split()[0].decode()}"))
+            zf.writestr(zi, data, compresslevel=9)      # a ZipInfo ignores the level given to ZipFile
 
     return len(files), out_path.stat().st_size
 
