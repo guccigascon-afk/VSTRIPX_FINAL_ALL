@@ -92,7 +92,7 @@ class Config(Base):
         self.assertEqual(len(seen), 2); self.assertEqual(seen[0], seen[1])
 
     def test_a_malformed_config_is_one_line(self):
-        for c in ('CLEAN', 'A=SW1=LO;A=SW1=HI'):
+        for c in ('CLEAN', 'A=SW1=LO;A=SW1=HI', '', ' ; '):      # '' used to run as if --config had not been typed
             rc, out, err = self.run_('clip.net', '--config', c)
             self.assertNotEqual(rc, 0); self.assertRegex(err, r'^FAIL --config'); self.assertEqual(len(err.strip().splitlines()), 1, err)
 
@@ -171,6 +171,18 @@ class HighestLevel(Base):
         r, asked = self.limits({2: -999.0, 4: -3.2}, (-18.0, 12.0)); self.assertEqual(r[2], (None, -30.0)); self.assertLessEqual(len(asked), 6)
         self.assertTrue(r[4][0] <= -3.2 < r[4][1] and r[4][1] - r[4][0] <= 1.0, f'an OS that is over at any level (a filter error, not the level) must not use up the runs of the others: {r}')
         r, _ = self.limits({2: -10.0}, (-18.0, -6.0, 0.0)); self.assertTrue(r[2][0] <= -10.0 < r[2][1] <= -6.0, r)
+
+
+    def test_the_level_is_cleared_only_where_the_device_is_linear(self):
+        """C9: one try 12 dB lower and then `the level is not the cause`, for a clipping op-amp that passes a few dB below that. Now it goes on down until the full circuit is linear there, or the runs are used up."""
+        r, asked = self.limits({2: -24.0}, (-1.2,), linear=lambda lev: lev < -40); self.assertEqual(asked[:2], [-13.2, -25.2]); self.assertTrue(-25.2 <= r[2][0] <= -24.0 < r[2][1], r); self.assertLessEqual(len(asked), 6)
+        r, asked = self.limits({2: -999.0, 4: -24.0}, (0.0,), linear=lambda lev: lev < -40); self.assertEqual(r[2], (None, -48.0)); self.assertTrue(-36.0 <= r[4][0] < r[4][1] <= -12.0, r)      # 2x: a real filter error
+        r, asked = self.limits({2: -999.0}, (0.0,), linear=lambda lev: False); self.assertEqual((r[2], len(asked)), ((None, -72.0), 6))                                                           # never linear: it stops, and may claim nothing
+
+    @needs_cpp
+    def test_a_clipper_is_not_told_that_the_level_is_innocent(self):
+        rc, out, err = self.run_('clip.net', '--set', 'P1=1,SW1=HI', '--no-auto', '--os-list', '2', '--dbfs', '30')      # the diodes still clip at +18 dBFS
+        self.assertEqual(rc, 1, out + err); self.assertNotIn('not the cause', out); m = re.search(r'(?m)^  2x: up to ([-+.\d]+) dBFS', out); self.assertIsNotNone(m, out); self.assertLess(float(m.group(1)), 18.0)
 
 
 class Saved(Base):

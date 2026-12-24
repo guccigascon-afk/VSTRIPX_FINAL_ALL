@@ -24,8 +24,13 @@ CSV columns (header/comments ignored; `,` `;` or tab between columns, `1,5` deci
 """
 import math, os, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I drops the script dir: `import dk_engine` / `gmk.core` must still resolve
-import numpy as np
-from scipy.optimize import least_squares
+try:
+    import numpy as np
+    from scipy.optimize import least_squares
+except ModuleNotFoundError as e:                                 # run directly there is no gmk.py around it to say this (same line, same rc 3)
+    mod_ = (e.name or '').split('.')[0]
+    if mod_ not in ('numpy', 'scipy'): raise
+    print(f'FAIL {mod_} is not installed for this Python: "{sys.executable}" -m pip install {mod_}', file=sys.stderr); sys.exit(3)
 
 
 _CSV_SCHEMAS = {

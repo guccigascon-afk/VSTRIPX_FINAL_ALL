@@ -49,7 +49,17 @@ class Suite(unittest.TestCase):
         self.assertRegex(out, r'(?m)^# diag negative control: .*rejected'); self.assertRegex(out.splitlines()[-1], r'^=> PASS audit-4b: 2 config\(s\) x 2 frequencies x 3 level\(s\)')
         self.assertEqual(len(re.findall(r'(?m)^# took \d+ s$', out)), 1, 'the time of the whole run, once: freeze reads it')
 
+    def test_other_switches_than_the_product_are_refused(self):
+        """C2: a config named like one of the product but with other switches: at -40 dBu the diodes do not conduct, so both circuits measure alike and it ended in PASS. Pots are not compared: they are controls."""
+        for a in (('--config', 'CLEAN=SW1=HI,P1=1;CLIP=SW1=HI,P1=0.5'), ('--set', 'SW1=HI,P1=1'), ('--config', 'CLEAN=P1=1')):      # by --config; the plain form, config 0 = CLEAN; SW1 left out = MID, not LO
+            rc, out, err = self.audit(*a, '--level', '-40'); self.assertNotEqual(rc, 0, out); self.assertEqual(len(err.strip().splitlines()), 1, err)
+            self.assertRegex(err, r'^FAIL audit-4b: config CLEAN: SW1 is (HI|MID) here and LO in the product'); self.assertNotIn('=> PASS', out)
+        rc, out, err = self.audit('--config', 'CLIP=P1=0.7,SW1=HI', '--level', '-40'); self.assertEqual(rc, 0, 'control: same switches, another order and another pot position\n' + out + err)
+
     def test_a_wrong_config_is_named(self):
+        h = os.path.join(self.d, 'dsp', 'source', 'x_dk.h'); s = open(h, encoding='utf-8').read(); self.assertEqual(s.count('// CLEAN: --set SW1=LO'), 1)      # the header names other switches than it was built with: only the measurement can see it
+        self.addCleanup(lambda: open(h, 'w', encoding='utf-8').write(s))
+        with open(h, 'w', encoding='utf-8') as f: f.write(s.replace('// CLEAN: --set SW1=LO', '// CLEAN: --set SW1=HI'))
         rc, out, err = self.audit('--config', 'CLEAN=SW1=HI,P1=1;CLIP=SW1=HI,P1=0.5', '--level', '0', '--f', '1000')      # the product has SW1=LO in CLEAN
         self.assertEqual(rc, 1, out + err); self.assertRegex(err, r'(?m)^FAIL audit-4b: .*CLEAN 1000 Hz'); self.assertNotRegex(err, r'CLIP 1000 Hz')
         self.assertNotIn('=> PASS audit-4b', out); self.assertTrue(self.gate(out)[2], 'the gate must refuse it')
@@ -57,8 +67,12 @@ class Suite(unittest.TestCase):
     def test_a_config_left_out_is_reported(self):
         rc, out, err = self.audit('--config', 'CLIP=SW1=HI,P1=0.5', '--level', '-30')
         self.assertEqual(rc, 0, out + err); self.assertIn("'config': 1", out); self.assertRegex(out.splitlines()[-1], r'^=> PASS audit-4b.*NOT IN THIS EVIDENCE: config CLEAN$')
+        for a, left in ((('--set', 'SW1=LO,P1=1', '--f', '1000,5000'), 'CLIP'), (('--set', 'SW1=HI,P1=0.5', '--params', 'config=1,pot_P1=0.5', '--neg'), 'CLEAN')):      # C1: several --f or --neg without --config
+            rc, out, err = self.audit(*a, '--level', '-30'); self.assertEqual(rc, 0, out + err); self.assertRegex(out.splitlines()[-1], rf'^=> PASS audit-4b.*NOT IN THIS EVIDENCE: config {left}$')
+        rc, out, err = self.audit('--set', 'SW1=LO,P1=1', '--f', '1000,5000', '--level', '-30', '--json'); self.assertRegex(out.splitlines()[-2], r'^WARN configs: .*not in this evidence: CLIP')      # the last line is the JSON
+        rc, out, err = self.audit('--set', 'SW1=LO,P1=1', '--params', 'config=7', '--level', '-30'); self.assertNotEqual(rc, 0); self.assertRegex(err, r'^FAIL .*config')
         rc, out, err = self.audit('--set', 'SW1=HI,P1=0.5', '--params', 'config=1,pot_P1=0.5', '--level', '-30')            # one config by hand, as before
-        self.assertEqual(rc, 0, out + err); self.assertRegex(out, r'(?m)^WARN .*CLEAN'); self.assertRegex(out, r'(?m)^# took \d+ s$'); bad = [x for x in self.gate(out)[2] if 'frequency' not in x]
+        self.assertEqual(rc, 0, out + err); self.assertRegex(out.splitlines()[-1], r'^WARN configs: .*CLEAN'); self.assertRegex(out, r'(?m)^# took \d+ s$'); bad = [x for x in self.gate(out)[2] if 'frequency' not in x]
         self.assertEqual(len(bad), 1, bad); self.assertIn('for config CLEAN of the product', bad[0], 'the file is no failing file; the gate names the config that has none')
 
     def test_bad_input_is_one_line(self):
@@ -71,12 +85,44 @@ class Suite(unittest.TestCase):
         """A negative control that comes back as PASS (or dies for another reason) must fail the whole run."""
         import contextlib, io
         import gmk.audit as au
+        from gmk.gate import release_verdict_bad
         for rc_, text in ((0, '=> BỎ QUA\n'), (1, '')):
             real = lambda cmd, **k: subprocess.CompletedProcess(cmd, *((rc_, text, 'ValueError: x') if '"output":1' in ''.join(cmd) else (0, '=== 4B vs 4A ORACLE (x) ===\n=> BỎ QUA\n', '')))
             o, e = io.StringIO(), io.StringIO()
             with mock.patch.object(au, 'run_cmd', side_effect=real), contextlib.redirect_stdout(o), contextlib.redirect_stderr(e), self.assertRaises(SystemExit) as c:
                 au.cmd_audit_4b([os.path.join(self.d, 'x.net'), *self.NL[1:], '--dsp', os.path.join(self.d, 'dsp'), '--config', CFG, '--set', 'P1=1', '--neg'])
             self.assertNotIn(c.exception.code, (0, None)); self.assertIn('negative control', str(c.exception.code)); self.assertNotIn('=> PASS audit-4b', o.getvalue())
+            p = os.path.join(self.d, 'neg.txt'); open(p, 'w', encoding='utf-8').write(re.sub(r'(?m)^# dsp .*\n', '', o.getvalue()))      # C3: the evidence file itself must say so: `# diag` lines are not read by the release gate
+            self.assertRegex(' '.join(release_verdict_bad(p, '')), r'=> SỬA negative control', o.getvalue())
+
+    def test_a_control_beside_a_failing_baseline_proves_nothing(self):
+        import contextlib, io
+        import gmk.audit as au
+        real = lambda cmd, **k: subprocess.CompletedProcess(cmd, 1, '=== 4B vs 4A ORACLE (x) ===\n=> SỬA\n', '')
+        o = io.StringIO()
+        with mock.patch.object(au, 'run_cmd', side_effect=real), contextlib.redirect_stdout(o), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as c:
+            au.cmd_audit_4b([os.path.join(self.d, 'x.net'), *self.NL[1:], '--dsp', os.path.join(self.d, 'dsp'), '--config', CFG, '--set', 'P1=1', '--neg'])
+        self.assertRegex(o.getvalue(), r'(?m)^# diag negative control: .*not conclusive'); self.assertNotIn('rejected, as it must be', o.getvalue()); self.assertNotIn('negative control', str(c.exception.code))
+
+
+class Rheostat(unittest.TestCase):
+    def test_a_rheostat_is_a_knob_like_a_pot(self):
+        """C4: RH1 set in A only: the Oracle of B took 0.5, the product keeps the default of A, and the audit failed a right product. A trimmer is a factory setting: not asked for."""
+        import contextlib, io
+        import gmk.audit as au
+        with tempfile.TemporaryDirectory() as t:
+            j = lambda *x: os.path.join(t, *x); os.makedirs(j('dsp', 'source')); seen = []
+            with open(j('r.net'), 'w') as f: f.write('.section MAIN 1\nRH1 RHEOSTAT 10k 1=IN 2=OUT\nTR1 TRIMMER 10k 1=OUT 2=0V\nSW1 SWITCH - C=OUT HI=X LO=-\nR1 R 1k 1=X 2=0V\n')
+            with open(j('dsp', 'source', 'Params.h'), 'w') as f: f.write('// GMK dk bridge\nconstexpr const char* kId[]={"drive","output","pot_RH1","config"};\nconstexpr const char* kConfigNames[]={"A","B"};\n')
+            with open(j('dsp', 'source', 'r_dk.h'), 'w') as f: f.write('// A: --set SW1=LO,RH1=0.2 | M 1\n// B: --set SW1=HI | M 1\n')
+            def run(*a):
+                e = io.StringIO()
+                with mock.patch.object(au, 'run_cmd', side_effect=lambda cmd, **k: seen.append(cmd) or subprocess.CompletedProcess(cmd, 0, '', '')), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(e):
+                    try: au.cmd_audit_4b([j('r.net'), '--in', 'IN', '--out', 'OUT', '--gnd', '0V', '--dsp', j('dsp'), *a]); return 0, e.getvalue()
+                    except SystemExit as x: return x.code, e.getvalue() + str(x.code)
+            rc, e = run('--config', 'A=SW1=LO,RH1=0.2;B=SW1=HI'); self.assertNotEqual(rc, 0); self.assertRegex(e, r'FAIL --config B: .*RH1 not set'); self.assertEqual(seen, [])
+            rc, e = run('--set', 'SW1=LO', '--params', 'config=0'); self.assertNotEqual(rc, 0); self.assertRegex(e, r'FAIL audit-4b: .*RH1 not in --set')
+            rc, e = run('--config', 'A=SW1=LO,RH1=0.2;B=SW1=HI,RH1=0.7'); self.assertEqual(rc, 0, e); self.assertEqual(['"pot_RH1":0.7' in ' '.join(c) for c in seen], [False, True])
 
 
 class Help(unittest.TestCase):

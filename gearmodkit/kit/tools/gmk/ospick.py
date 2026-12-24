@@ -3,6 +3,7 @@ Measure (not a listening test): error = product - Oracle (everything the product
 a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
 import hashlib, math, os, re, shlex, shutil, subprocess, sys, tempfile, time
 from gmk.core import GMK, VERSION, build_cpp, sha, usage_exit
+from gmk.inputs import fail
 
 def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
 def _tq(f): import numpy as np; k = np.maximum(f, 20) / 1000; return 3.64 * k ** -0.8 - 6.5 * np.exp(-0.6 * (k - 3.3) ** 2) + 1e-3 * k ** 4
@@ -173,7 +174,7 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None):
         if not strict and (r.returncode or r.stdout.strip() != '0'): return None
         if r.returncode or r.stdout.strip() != '0':
             _lines = []; levels = levels or opt.get('levels')
-            stuck = next((f'. Stuck part: {t_}' for ln in r.stderr.splitlines() if ln.startswith('stuck_at p=') for t_ in [_stuck_part(net, opt, fs8, ln)] if t_), '')
+            stuck = next((f'. Stuck part: {t_}' for ln in r.stderr.splitlines() if ln.startswith('stuck_at p=') for t_ in [_stuck_part(net, opt, fs8, ln)] if t_), ''); core = 'Stuck part: none' in stuck      # the C++ core lost it, the circuit is fine
             for ln in [l_ for l_ in r.stderr.strip().splitlines() if not l_.startswith('stuck_at')][:4]:
                 m_si = re.match(r'^sig_idx=(\d+)\s+(.*)$', ln)
                 if m_si and levels and int(m_si.group(1)) < len(levels):
@@ -181,7 +182,7 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None):
                 else:
                     _lines.append(ln)
             det = '; '.join(_lines)
-            sys.exit(f'FAIL os-pick: the Oracle did not solve every sample at {fs8 / 1000:g} kHz (rc {r.returncode}, {r.stdout.strip() or "?"} failed{f"; {det}" if det else ""}): lower --levels or fix the circuit model{stuck}')
+            sys.exit(f'FAIL os-pick: the Oracle did not solve every sample at {fs8 / 1000:g} kHz (rc {r.returncode}, {r.stdout.strip() or "?"} failed{f"; {det}" if det else ""}): lower --levels{"" if core else " or fix the circuit model"}{stuck}')
         return [np.fromfile(p_) for p_ in fl[1::2]]
 
 def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=0.0):
@@ -284,19 +285,21 @@ def vfs_advice(net, opt, sets, argv):
           + f' ({why} {v:g} V peak; divided by the gain that is {v / g:.3g} V in: 0 dBFS in = that level, and the plugin has no gain of its own). Give both flags to os-pick and to dk bridge.', file=sys.stderr, flush=True)
     return True
 
-def level_limits(tested, judge, runs=6):
+def level_limits(tested, judge, runs=6, linear=lambda lev: True):
     """Every OS is over somewhere in `tested` = {os: {dBFS: passes}}: bisect on the level. judge(level, [os, ..]) -> {os: passes} is one more Oracle run (at most `runs`),
-    shared by every OS still open at that level. An OS over at the lowest tested level gets one try 12 dB below: over there as well = the level is not the cause.
+    shared by every OS still open at that level. An OS over at the lowest tested level goes down in steps of 12 dB until it passes or
+    linear(level) says that the circuit has nothing left to distort there: over there as well = the level is not the cause.
     -> {os: (highest level that passes with everything tested below it, or None; lowest level that is over)}, 1 dB apart when the runs suffice."""
     lim = {}
     for v, t in tested.items():
         hi = min(l for l in t if not t[l]); lim[v] = (max((l for l in t if l < hi), default=None), hi)
-    low = {v: round(lim[v][1] - 12.0, 1) for v in lim}; width = lambda v: (99.0 if lim[v][1] > low[v] else 0.0) if lim[v][0] is None else lim[v][1] - lim[v][0]
+    first = {v: lim[v][1] for v in lim}; cleared = lambda v: lim[v][0] is None and lim[v][1] < first[v] and linear(lim[v][1])
+    width = lambda v: 0.0 if cleared(v) else 99.0 if lim[v][0] is None else lim[v][1] - lim[v][0]
     for _ in range(runs):
         v = max(lim, key=lambda k: (width(k), k))
         if width(v) <= 1.0: break
-        lo, hi = lim[v]; lev = low[v] if lo is None else round((lo + hi) / 2, 1)
-        for k, ok in judge(lev, [k for k, (lo, hi) in lim.items() if lev < hi and (lo is None or lev > lo)]).items():
+        lo, hi = lim[v]; lev = round(hi - 12.0, 1) if lo is None else round((lo + hi) / 2, 1)
+        for k, ok in judge(lev, [k for k, (lo, hi) in lim.items() if lev < hi and (lo is None or lev > lo) and not cleared(k)]).items():
             lim[k] = (lev, lim[k][1]) if ok else (lim[k][0], lev)
     return lim
 
@@ -366,7 +369,7 @@ def _os_pick(a, memo=None):
     from gmk.audit import bridge_vfs, params_json, pots_not_set
     ORACLE_OS = 16                          # 0.16.25: an 8x reference has the alias of an 8x product, so 8x could never fail
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None, '--out': None, '--levels': None, '--dbfs': None, '--input-gain': '0',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None, '--config': ''}      # memo: the Oracle, verdicts and part search of one config of --config, kept between its runs
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None, '--config': None}      # memo: the Oracle, verdicts and part search of one config of --config, kept between its runs
     argv0 = list(a)
     for k in opt:
         eq = [idx for idx, tok in enumerate(a) if tok.startswith(k + '=')]
@@ -378,6 +381,7 @@ def _os_pick(a, memo=None):
     strict = '--strict' in a; auto = '--no-auto' not in a; a = [x for x in a if x not in ('--cpu-only', '--strict', '--no-auto')]
     if not cpu_only and (len(a) != 1 or not opt['--in'] or not opt['--out']): usage_exit(_os_pick.__doc__)
     if cpu_only: return _cpu_product(opt['--dsp'])
+    if opt['--config'] is not None and not opt['--config'].strip(' ;'): fail('--config is empty; example: --config "LOW=SW1=LO;HIGH=SW1=HI,P1=0.5" (or leave it out: --set is then the one position measured)')
     net = a[0]; fs = 48000; sec = 1.5; lim = _nums(opt['--nmr-limit'], '--nmr-limit', False); params = json.loads(params_json(opt['--params']))
     if opt['--config']:
         from gmk.spice import _ac_configs
@@ -440,15 +444,18 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
     def render(pr, x):                                    # through the product Engine, latency removed, V
         h = pr.create(float(fs)); L = pr.lib.probeLatency(h)
         y = pr.process(h, (np.concatenate([x, np.zeros(L)]) / vin).astype(np.float32)[:, None])[L:L + n, 0].astype(float) * vout; pr.free(h); return y
+    lin_at = {}; quiet = [min(levels), {(ps_, sn): y[win] for (ps_, sn, lev), (_, y) in refs.items() if lev == min(levels)}]      # lowest level measured so far (dBu) and what the full circuit gave there
     def judge(dbfs, oss):                                 # one more input level, for the products `oss`: the knob positions and signals of the first run
-        lev = dbfs_to_dbu([dbfs], vin, input_gain_db)[0]; res = dict.fromkeys(oss, True)
+        lev = dbfs_to_dbu([dbfs], vin, input_gain_db)[0]; res = dict.fromkeys(oss, True); here = {}
         for ps in posn:
             if ps != opt['--set'] and not (dbfs_mode or lin0 or lev < min(levels)): continue
             ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn in sigs], levels=[f'{lev:g} dBu'] * len(sigs))
             for sn, y8 in zip(sigs, ys):
-                yref = resample_poly(y8, 1, ORACLE_OS)[win]; x = amp(lev) * wave(sn, fs, n)
+                yref = here[ps, sn] = resample_poly(y8, 1, ORACLE_OS)[win]; x = amp(lev) * wave(sn, fs, n)
                 for v in oss:
                     if res[v]: res[v] = nmr(yref, render(kept[v][0][ps], x)[win] - yref, fs, music=True)[0] <= lim
+        if lev < quiet[0]:                                # linear = the output of the next level up is this one, scaled, to the ear: going lower changes nothing any more
+            up = amp(quiet[0]) / amp(lev); lin_at[dbfs] = all(nmr(up * y, quiet[1][k_] - up * y, fs, music=True)[0] <= lim for k_, y in here.items()); quiet[:] = lev, here
         return res
     if memo and memo.get('light'): queue = [(queue[0][0], memo['light'])]
     while queue:
@@ -527,10 +534,11 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
     if best is None and kept and not (memo or {}).get('again'):
         fs_of = dict(zip(levels, dbfs_levels))
         print('os-pick: every OS is over: looking for the highest input level each one still passes (up to 6 more Oracle runs)', file=sys.stderr, flush=True)
-        lim_ = level_limits({v: {fs_of[l]: x <= lim for l, x in by.items()} for v, (_, by) in kept.items()}, judge)
+        lim_ = level_limits({v: {fs_of[l]: x <= lim for l, x in by.items()} for v, (_, by) in kept.items()}, judge, linear=lambda l_: lin_at.get(l_, False))
         print('highest input level that still passes, per OS (bisection; the levels tested below it pass too):')
         for v, (lo, hi) in sorted(lim_.items()):
-            print(f'  {v}x: ' + (f'up to {lo:g} dBFS ({dbfs_to_dbu([lo], vin, input_gain_db)[0]:g} dBu), over at {hi:g} dBFS' if lo is not None else f'over at every level down to {hi:g} dBFS: the level is not the cause'))
+            print(f'  {v}x: ' + (f'up to {lo:g} dBFS ({dbfs_to_dbu([lo], vin, input_gain_db)[0]:g} dBu), over at {hi:g} dBFS' if lo is not None else f'over at every level down to {hi:g} dBFS: ' + ('the level is not the cause (the circuit is linear there)' if lin_at.get(hi)
+                  else 'the circuit still distorts there, a lower level was not measured (give one in --dbfs/--levels)')))
         print('  to ship with such a limit: give that level as the top of --dbfs/--levels, build with the --os it then prints, and write the limit in the Gap list of DECISIONS.md')
     for prs, _ in kept.values():
         for pr in prs.values(): pr.close()

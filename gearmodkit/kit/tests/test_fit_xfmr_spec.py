@@ -55,6 +55,26 @@ class XfmrSpec(unittest.TestCase):
         a, b = self.hand_thd(0.006, 0, 30, '--ppc', '1024'), self.hand_thd(0.006, 0, 50, '--ppc', '1024')
         rc, o, m = self.fit('T1', f'< {a:.4f} % 0 dBm@600 30 Hz rs=600 rl=25k', f'{2 * b:.4f}% 0dBu 50Hz rs=600 rl=25k'); self.assertEqual(rc, 0, o)
         self.assertLess(abs(float(m[2]) / 0.006 - 1), 0.05, o); self.assertRegex(o, r'check: .* 50 Hz .*-(4[89]|5[012])\.\d %'); self.assertIn('limit', m[1])
+        self.assertRegex(o, r'(?m)^=> dk fit: .*limit.*does not determine T1_SAT'); self.assertNotIn('does not determine', self.fit('T1', '1% 4dBu 30Hz rs=600 rl=25k')[1])      # a point does
+
+    def test_hysteresis_of_the_map_is_in_the_circuit(self):
+        """C6: T1_HYST in the map was dropped without a word: the SAT found then gave another THD in the real circuit."""
+        hy = 'T1_HYST\t-\tt\tt\t3e-3\n'; mp = self.put('hy.tsv', MAP + hy); rc, o, m = self.fit('T1', '1% 4dBu 30Hz rs=600 rl=25k', map_=mp); self.assertEqual(rc, 0, o); self.assertRegex(o, r'HYST 0\.003 A')
+        from gmk.dk.common import thd_pct
+        from gmk.dk.setup import dk_setup, dk_sweep
+        def drawn(map_):                                        # THD of the hand-drawn circuit with that whole map, at the generator level that gives 4 dBu without the core
+            q = {'--board': None, '--set': '', '--close': '', '--gnd': '0V', '--map': map_, '--models': None, '--load': '', '--in': 'GEN', '--out': 'SEC', '--f': '30', '--ppc': '512', '--rs': '0', '--at': 'PT', '--linearize': '', '--print': '', '--fit': ''}; net = self.put('h.net', HAND)
+            amp = dk_sweep(dk_setup(net, {**q, '--core': 'off'}), [4], 30, 10, ('PT', None))[0][5]; return thd_pct(dk_sweep(dk_setup(net, {**q, '--core': 'on', '--fit': f'T1_SAT={m[2]}'}), [4], 30, 10, ('PT', None), [amp])[0][3])
+        self.assertLess(abs(drawn(mp) - 1), 0.02); self.assertGreater(abs(drawn(self.map) - 1), 0.05, 'control: that SAT without T1_HYST gives another THD')
+
+    def test_no_load_is_said_in_the_row(self):
+        rc, o, m = self.fit('T1', '1% 4dBu 30Hz rs=600'); self.assertEqual(rc, 0, o); self.assertIn('rs 600 no load', m[1]); self.assertNotIn('rl 0', m[1])
+
+    def test_the_inductance_check_does_not_hang_on_1_khz(self):
+        """C6: LM = 0.01 H per winding takes 8 dB at 1 kHz from 600 ohm; compared with 1 kHz itself that was a loss of 0 dB and a confident SAT."""
+        small = self.put('s.tsv', MAP.replace('T1_LM\t-\tt\tt\t1.5', 'T1_LM\t-\tt\tt\t0.01'))
+        for f in ('1kHz', '2kHz'): rc, o, m = self.fit('T1', f'1% 4dBu {f} rs=600 rl=25k', map_=small); self.assertNotEqual(rc, 0, o); self.assertRegex(o, r'FAIL .*T1_LM = 0\.01 H is too small'); self.assertIsNone(m)
+        rc, o, m = self.fit('T1', '1% 20dBu 1kHz rs=600 rl=25k'); self.assertEqual(rc, 0, 'control: the inductance of the map, same frequency\n' + o)
 
     @unittest.skipUnless(ngspice_bin(), 'NOT RUN: ngspice not installed')
     def test_ngspice_agrees(self):
