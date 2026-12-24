@@ -147,6 +147,7 @@ def dk_nl(a):
     if mode == 'op':
         S = dk_setup(net, opt, prune_dead=False); x, ok = S['model'].dc()
         print('\n'.join(S['head'])); print(f'# op {"converged" if ok else "FAIL not converged"} | equilibrated cond(G) {dk.eq_cond(S["m"]["G"]):.2e}')
+        if S['model'].stuck: print(f'FAIL dk op, stuck part: {S["model"].stuck}', file=sys.stderr)
         w_ = grid_bias_warn(S, {})
         if w_: print('# ' + w_)
         for dv in S['devs']:
@@ -174,6 +175,7 @@ def dk_nl(a):
         txt = '\n'.join(out) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print(txt, end='')
+        if model.stuck: print(f'FAIL dk thd: {st["fail"]} of {st["samples"]} samples not solved. Stuck part: {model.stuck}', file=sys.stderr)
         if st['fail'] or not model.dc_ok or S['unsup']: sys.exit(1)
         return
     if mode == 'fit':
@@ -233,6 +235,7 @@ def dk_nl(a):
         txt = '\n'.join(out_l) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print('\n'.join(out_l[:len(S['head']) + 2]) + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+        if S['model'].stuck: print(f'FAIL dk gr: {S["model"].stats["fail"]} of {S["model"].stats["samples"]} samples not solved. Stuck part: {S["model"].stuck}', file=sys.stderr)
         if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']: sys.exit(1)
         return
     if mode == 'emit':
