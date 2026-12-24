@@ -214,7 +214,7 @@ def cmd_audit_diff(a):
 
 
 def cmd_curve_check(a):
-    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err PCT] [--out FILE|-] [--pol N|P] [--t 27] [--json]
+    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err PCT] [--out FILE|-] [--pol N|P] [--t 27] [--ia-min AMP] [--json]
     Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv."""
     args = list(a)
     if len(args) < 3:
@@ -222,7 +222,7 @@ def cmd_curve_check(a):
     if '--out' not in args:
         pos = []
         i = 0
-        val_opts = {'--kind', '--pol', '--t', '--max-err', '--out', '--root'}
+        val_opts = {'--kind', '--pol', '--t', '--max-err', '--out', '--root', '--ia-min'}
         root = '.'
         while i < len(args):
             if args[i] == '--root' and i + 1 < len(args):
