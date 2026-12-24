@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """wrapper_check.py — build the VST3 and compare the plugin with Engine, which is what verify-cpp / audit-4b / os-pick measure (dk bridge products).
 Usage: python3 -I kit/tools/extra/wrapper_check.py <dsp folder> [--juce JUCE] [--root PROJECT] [--save evidence/wrapper.txt]
-Runs the callback_rt of the kit (stereo and mono; default, both ends and 8 mixed settings of every control): the output must be the same to the last bit.
+Runs the callback_rt of the kit (stereo and mono; default, both ends and 8 mixed settings of every control): the output must be the same to the last bit;
+then Drive, Output, Mix and Bypass of Engine away from their defaults: each must do what its name says (a wrong sign in Block.h).
 --juce: default = the one of the last build, else JUCE_DIR / ~/JUCE.
 --no-build (for `gmk.py freeze`, no --save): runs the callback_rt that lies beside the built .vst3 again; NOT RUN when a source file is newer than that build. rc 0 PASS, 1 FAIL, 2 usage, 3 NOT RUN (no JUCE or cmake)."""
 import glob, os, re, shlex, shutil, subprocess, sys, time

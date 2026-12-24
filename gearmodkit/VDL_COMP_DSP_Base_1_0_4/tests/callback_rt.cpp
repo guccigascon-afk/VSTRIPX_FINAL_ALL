@@ -1,6 +1,7 @@
 #define VDL_RT_GUARD_ONLY
 #include "rt_guard.h"
 #include "PluginProcessor.h"
+#include "knob_check.h"
 // The plugin against Engine: every measurement of the kit drives Engine, so whatever the plugin does around it (a gain, a crossed knob, a cut range, a latency
 // the host is not told) shows only here. Default, each control at both ends, 8 mixed settings; stereo and mono. 0 = the same to the last bit.
 static int plugin_is_engine(){
@@ -44,6 +45,7 @@ static int plugin_is_engine(){
 int main(){
  juce::ScopedJuceInitialiser_GUI init;
  if(const int rc=plugin_is_engine())return rc;
+ if(const int rc=knobs_as_named())return rc;
  for(double sr:{44100.,48000.,96000.,192000.}){
   CompProcessor p;p.prepareToPlay(sr,8193);vdl_comp::Engine reference;reference.prepare(sr);
   if(p.getLatencySamples()!=reference.latencySamples()){std::printf("FAIL at %g Hz the plugin reports a latency of %d samples, Engine has %d\n",sr,p.getLatencySamples(),reference.latencySamples());return 6;}

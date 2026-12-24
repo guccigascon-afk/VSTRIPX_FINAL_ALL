@@ -234,7 +234,7 @@ def main():
         # no JUCE here (the real build: test_wrapper_gate.py): a stand-in .vst3 and a small callback_rt lie where the build leaves them, wrapper_check.py really runs it
         from gmk.gate.validators import vst3_sha
         bd = os.path.join(P, 'dsp', 'build', 'plugin'); vst = os.path.join(bd, 'T_artefacts', 'Release', 'VST3', 'Frz.vst3'); os.makedirs(os.path.dirname(vst)); open(vst, 'wb').write(b'\x7fELF stand-in')
-        src_ = os.path.join(td, 'cb.cpp'); open(src_, 'w', encoding='utf-8').write('#include <cstdio>\nint main(){std::puts("PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0");}\n')
+        src_ = os.path.join(td, 'cb.cpp'); open(src_, 'w', encoding='utf-8').write('#include <cstdio>\nint main(){std::puts("PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0\\nKNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults");}\n')
         rcb = gm.build_cpp(src_, os.path.join(bd, 'callback_rt' + ('.exe' if os.name == 'nt' else '')))
         if rcb[0] != 0: raise RuntimeError(f'setup callback_rt failed: {rcb[1]}')
         rw = subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py'), 'dsp', '--no-build'], cwd=P, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)

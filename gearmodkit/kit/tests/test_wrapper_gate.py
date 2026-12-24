@@ -33,12 +33,12 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
     wr(os.path.join(S, 'CompModel.h'), '#pragma once\n#define GMK_DK_BRIDGE 1\n')
     n, b = gate(P); chk('a bridge product without the evidence -> FAIL, the command is named', n == 1 and 'wrapper_check.py' in b, b)
     def good(**k):
-        d = dict(stamp=dsp_stamp_line(P), vst=f'# vst3 T.vst3 sha256 {vst3_sha(V)}', har=f'# callback_rt sha256 {harness_sha()}', line='PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69', rc='# callback_rt (rc 0)', end='=> PASS')
+        d = dict(stamp=dsp_stamp_line(P), vst=f'# vst3 T.vst3 sha256 {vst3_sha(V)}', har=f'# callback_rt sha256 {harness_sha()}', line='PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69', knobs='KNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults', rc='# callback_rt (rc 0)', end='=> PASS')
         d.update(k); return '\n'.join(x for x in d.values() if x) + '\n'
     wr(E, good()); n, b = gate(P); chk('the real thing -> PASS', n == 1 and b == 'PASS', b)
     for name, k, say in (('a failing report', dict(line='FAIL the plugin is not Engine: stereo channel 0, plugin = -0.1 x Engine, at drive=0', rc='# callback_rt (rc 6)', end='=> FAIL'), '-0.1 x Engine'),
                          ('a failing report with its last line turned into PASS', dict(line='FAIL the plugin is not Engine: stereo channel 0, plugin = -0.1 x Engine, at drive=0'), '-0.1 x Engine'),
-                         ('PASS without the comparison line', dict(line=''), 'PLUGIN = ENGINE'), ('0 settings compared', dict(line='PLUGIN = ENGINE to the last bit: 0 settings of 3 control(s), stereo and mono, latency 69'), 'PLUGIN = ENGINE'),
+                         ('PASS without the comparison line', dict(line=''), 'PLUGIN = ENGINE'), ('nothing about the knobs', dict(knobs=''), 'KNOBS'), ('a knob that failed', dict(knobs='FAIL the knob drive does not do what its name says'), 'drive'), ('0 settings compared', dict(line='PLUGIN = ENGINE to the last bit: 0 settings of 3 control(s), stereo and mono, latency 69'), 'PLUGIN = ENGINE'),
                          ('a cut file', dict(end=''), '=> PASS'), ('callback_rt stopped with rc 4', dict(rc='# callback_rt (rc 4)'), 'rc 0'), ('no dsp stamp', dict(stamp=''), 'STALE'), ('an older callback_rt.cpp', dict(har='# callback_rt sha256 00000000'), 'callback_rt'),
                          ('another VST3', dict(vst='# vst3 T.vst3 sha256 0123456789abcdef'), 'T.vst3'), ('no VST3 line', dict(vst=''), 'vst3')):
         wr(E, good(**k)); n, b = gate(P); chk(f'{name} -> FAIL', b != 'PASS' and say in b, b)
@@ -76,6 +76,29 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
     wr(os.path.join(Q, 'dsp', 'tests', 'callback_rt.cpp'), 'int main(){return 0;}\n')
     rc, o = run(WC, os.path.join(Q, 'dsp'), '--root', Q, '--juce', td); chk('a callback_rt.cpp that is not the kit\'s -> rc 1, says what to copy', rc == 1 and 'callback_rt.cpp' in o and 'cp ' in o, (rc, o))
 
+    # E1 H5: Drive, Output and Mix were measured at their defaults only, where a wrong sign or scale in Block.h does not show. knob_check.h turns them; Engine alone, so no JUCE
+    sys.path.insert(0, os.path.join(KIT, 'tools')); from gmk.core import build_cpp
+    OLD = 't.driveDb=p[0];t.outputDb=p[1];t.mix=p[2];t.bypass=bypass;'
+    WRONG = (('Drive turned round (the audit)', 't.driveDb=p[0]', 't.driveDb=-p[0]', 'drive'), ('Drive 10 % off', 't.driveDb=p[0]', 't.driveDb=p[0]*.9f', 'drive'), ('Drive dead', 't.driveDb=p[0]', 't.driveDb=0', 'drive'), ('Drive stops at 6 dB', 't.driveDb=p[0]', 't.driveDb=p[0]>6?6:p[0]', 'drive'),
+             ('Output turned round', 't.outputDb=p[1]', 't.outputDb=-p[1]', 'output'), ('Mix never below 0.5 (the audit)', 't.mix=p[2]', 't.mix=1.0f-0.5f*(1.0f-p[2])', 'mix'), ('Mix bent in the middle', 't.mix=p[2]', 't.mix=p[2]*p[2]', 'mix'),
+             ('Drive and Output crossed', OLD[:31], 't.driveDb=p[1];t.outputDb=p[0];', 'drive'), ('Bypass does nothing', 't.bypass=bypass', 't.bypass=false', 'bypass'))
+    K = os.path.join(td, 'k'); KD = os.path.join(K, 'dsp'); rc, o = run(GMK, 'init', K, '--name', 'Knob', '--code', 'Knb1', '--comp-base'); assert rc == 0, o
+    BA = [os.path.join(BS, 'ce_bjt.net'), '--models', os.path.join(BS, 'models.lib'), '--map', os.path.join(BS, 'sync_map.tsv'), '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND', '--name', 'ce', '--os', '2']
+    rc, o = run(GMK, 'dk', 'bridge', *BA, '--outdir', KD); assert rc == 0, o
+    BH = os.path.join(KD, 'source', 'Block.h'); bh = rd(BH); assert bh.count(OLD) == 1, bh
+    wr(os.path.join(td, 'kn.cpp'), '#include "knob_check.h"\nint main(){return knobs_as_named();}\n')
+    def knobs(text):
+        wr(BH, text); exe = os.path.join(td, 'kn.exe'); rc, log, _ = build_cpp(os.path.join(td, 'kn.cpp'), exe, include=[os.path.join(KD, 'source'), os.path.join(KD, 'tests')]); wr(BH, bh)
+        if rc is None: return None, log
+        if rc: return 99, log
+        r = subprocess.run([exe], capture_output=True, text=True); return r.returncode, r.stdout + r.stderr
+    rc, o = knobs(bh); have_cc = rc is not None
+    if not have_cc: print('  SKIP  knobs: ' + o)
+    else:
+        chk('knobs of an untouched dk bridge product -> rc 0', rc == 0 and re.search(r'^KNOBS do what their names say: drive, output, mix, bypass, \d+ settings', o, re.M), (rc, o[-900:]))
+        for name, a, b_, say in WRONG:
+            assert bh.count(a) == 1, a; rc, o = knobs(bh.replace(a, b_)); chk(f'{name} -> said', rc == 6 and f'FAIL the knob {say} ' in o, (rc, o[-900:]))
+
     J = os.environ.get('GMK_JUCE')
     if not J: print('  SKIP  real VST3 build: set GMK_JUCE=<JUCE source root>')
     else:
@@ -90,8 +113,9 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
         ok, say = freeze._rerun_wrapper(E, Q, 3600.0); chk('freeze: the build on disk is run again, nothing in the project changes', ok and 'not built again' in say and tree() == t0, (ok, say))
         cpp = os.path.join(D, 'source', 'PluginProcessor.cpp'); os.utime(cpp); t0 = tree(); ok, say = freeze._rerun_wrapper(E, Q, 3600.0); chk('freeze: a source newer than the build -> a fresh build in a copy, nothing in the project changes', ok and 'built again' in say and 'not built' not in say and tree() == t0, (ok, say))
         run(WC, 'dsp', cwd=Q)
-        cpp = os.path.join(D, 'source', 'PluginProcessor.cpp'); hh = cpp[:-3] + 'h'; s = rd(cpp); h = rd(hh)
-        for f, t, x, y, say in ((hh, h, 'setLatencySamples(engine.latencySamples())', 'setLatencySamples(sr>50000.?0:engine.latencySamples())', 'latency'),
+        cpp = os.path.join(D, 'source', 'PluginProcessor.cpp'); hh = cpp[:-3] + 'h'; bk = os.path.join(D, 'source', 'Block.h'); s = rd(cpp); h = rd(hh)
+        for f, t, x, y, say in ((bk, rd(bk), 't.driveDb=p[0]', 't.driveDb=-p[0]', 'FAIL the knob drive '),      # E1 H5: plugin = Engine, both with the wrong knob
+                                (hh, h, 'setLatencySamples(engine.latencySamples())', 'setLatencySamples(sr>50000.?0:engine.latencySamples())', 'latency'),
                                 (cpp, s, 'state.replaceState(juce::ValueTree::fromXml(*x))', '(void)x', 'saved'), (cpp, s, 'bypass->load(std::memory_order_relaxed)>.5f', 'false', 'bypass'),
                                 (cpp, s, ',vdl_comp::kSkew[i])', ',vdl_comp::kSkew[i]*.5f)', 'half way')):
             assert t.count(x) == 1, x; wr(f, t.replace(x, y)); rc, o = run(WC, 'dsp', cwd=Q); wr(f, t); chk(f'{y} -> rc 1, said', rc == 1 and 'FAIL' in o and say in o, (rc, o))
