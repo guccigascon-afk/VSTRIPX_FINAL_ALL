@@ -707,9 +707,17 @@ def cmd_sources(a):
     else:
         fp = tgt if os.path.isabs(tgt) else os.path.join(root, tgt.replace('\\', '/'))
         if not os.path.isfile(fp): sys.exit(f'FAIL source file not found: {fp}')
+        root_, src_ = os.path.realpath(root), os.path.realpath(os.path.dirname(mp)); mine_ = None
+        if not os.path.realpath(fp).startswith((root_ + os.sep, src_ + os.sep)):      # MP566 trial, row 1: a file from outside the project is copied in, or the manifest points at a place the project does not carry
+            to = os.path.join(root, 'sources', os.path.basename(fp))
+            if os.path.exists(to) and sha(to) != sha(fp): sys.exit(f'FAIL sources/{os.path.basename(fp)} is already there and is another file: rename yours, then add it')
+            if not os.path.exists(to): shutil.copyfile(fp, to); mine_ = to; print(f'copied {tgt} -> sources/{os.path.basename(fp)}')
+            fp = to
         kind, h, rel = 'excerpt' if excerpt else 'drawing' if drawing else 'file', sha(fp), os.path.relpath(fp, root).replace('\\', '/')
         err = drawing_err(root, rel, _ledger_text(root)) if drawing else None
-        if err: sys.exit(f'FAIL {sid}: {err}')
+        if err:
+            if mine_: os.remove(mine_)
+            sys.exit(f'FAIL {sid}: {err}')
     lines = open(mp, encoding='utf8').readlines(); mine, others = [], []
     for ln in lines:
         c = [x.strip() for x in ln.split('\t')]

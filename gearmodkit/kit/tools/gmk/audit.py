@@ -123,8 +123,10 @@ def cmd_audit_diff(a):
                 if r_sp.returncode: _err_tail(r_sp, 'spice op')
             mf_ = re.search(r'^# floating at DC \(common mode held by GMIN only\): (.*)$', r_dk.stdout, re.M)
             flo = set((mf_.group(1) if mf_ else '').replace('|', ' ').lower().split()) - {'-'}
+            mi_ = re.search(r'^# not in the circuit at this --set \(.*?\): (.*)$', r_sp.stdout, re.M); idle = set(mi_.group(1).lower().split() if mi_ else ())
             for nd in nodes:
                 k = nd.lower()
+                if k in idle and k not in v_sp: print(f'{nd:16s} {"-":>12s} {"-":>12s} {"-":>12s}  not in the circuit at this --set (only open contacts and connectors)'); continue
                 if k in flo:      # 0.16.26: capacitors only: its DC value is the leak each solver adds for its own convergence, not the circuit
                     print(f'{nd:16s} {"-":>12s} {"-":>12s} {"-":>12s}  floating at DC (capacitors only): no operating point to compare'); continue
                 if (k in v_dk) != (k in v_sp):
