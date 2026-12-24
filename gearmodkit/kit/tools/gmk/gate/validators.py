@@ -482,14 +482,15 @@ def _validate_hph(body, bn):
     if bad: errs.append(f'{bn} hph [FAIL]: {", ".join(bad)}')
     return errs
 
-def release_verdict_bad(path, decisions_text):
-    """L45/C1/C3. -> [msg] for an evidence file holding a failing/incomplete verdict line unless ACCEPTed in the last block of DECISIONS.md with matching sha256."""
+def release_verdict_bad(path, decisions_text, cited=False):
+    """L45/C1/C3. -> [msg] for an evidence file holding a failing/incomplete verdict line unless ACCEPTed in the last block of DECISIONS.md with matching sha256.
+    cited=True: a cited file of any other kind (curve-check, freeze, a mutation run, notes): only a verdict `=> FAIL | NOT .. | SỬA` or the mutation score counts, its text may talk about failures."""
     body = read_text(path)
     hits = []
     for l in body.splitlines():
         s = l.strip()
         if s.startswith('# diag'): continue        # 0.16.14: the full-band null of audit-4b is printed as a diagnostic copy (not gated); only the gated verdict counts
-        if (re.match(r'=>\s*(S[ỬUƯ]A|FAIL)\b', s, re.I) or re.match(r'FAIL\b', s)
+        if re.match(r'=>\s*(S[ỬUƯ]A|FAIL|NOT)\b', s, re.I) or not cited and (re.match(r'FAIL\b', s)
                 or re.search(r'\(FAIL[:)\s]', s) or re.search(r':\s*FAIL\b', s)
                 or re.match(r'rc=-?[1-9]', s) or 'verdict SỬA' in s
                 or re.match(r'FAILED\b', s) or re.search(r'(?<!\d )\bFAILED:', s) or re.search(r'\bFailed to run\b', s, re.I)
@@ -499,7 +500,7 @@ def release_verdict_bad(path, decisions_text):
             hits.append(s)
         else:
             mm = re.search(r'Mutation score:\s*(\d+)\s*/\s*(\d+)', s)
-            if mm and mm.group(1) != mm.group(2):
+            if mm and (mm.group(1) != mm.group(2) or int(mm.group(2)) < 20):      # audit-mutate runs 20 mutations and all must be caught
                 hits.append(s)
     if not hits: return []
     bn = os.path.basename(path)

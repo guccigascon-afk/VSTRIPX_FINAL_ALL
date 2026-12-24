@@ -123,6 +123,29 @@ try:
         open(os.path.join(P, "tests", "cpu_ref.txt"), "a", encoding="utf8").write(bad + "\n")
         must_fail(f"F5.{i} verdict line {bad!r}", b, P, "--allow-accept")
 
+    # F14 (audit H5, X12c): a file cited in the last block whose verdict line fails is no PASS, whatever its name; a negative control must fail, ACCEPT works as elsewhere
+    def cite(p, rel, body, accept=False):
+        fp = os.path.join(p, rel); os.makedirs(os.path.dirname(fp), exist_ok=True)
+        open(fp, "w", encoding="utf8", newline="\n").write(body)
+        with open(os.path.join(p, "DECISIONS.md"), "a", encoding="utf8") as f:
+            f.write(f"- `{rel}`\n" + (f"- ACCEPT {rel} sha256={sha64(fp)[:8]}: read and judged by the engineer\n" if accept else ""))
+
+    def must_pass(name, p):
+        global ran
+        ran += 1
+        rc, out = check(b, p, "--allow-accept")
+        if rc != 0:
+            fails.append(f"{name}: expected rc=0, got {rc}\n" + "\n".join(l for l in out.splitlines() if "FAIL" in l)[-500:])
+
+    for rel, body in (("tests/curve_1N4148.txt", "# curve-check 1N4148\n=> FAIL curve-check 1N4148 max err 87%\n"), ("evidence/notes.md", "=> NOT FROZEN (1)\n"), ("tests/fr_compare.log", "=> S\u1eecA\n"),
+                      ("tests/mutation_ref.txt", "Mutation score: 19/20\n"), ("tests/mut.txt", "Mutation score: 3/20\n"), ("tests/mut5.txt", "Mutation score: 5/5\n")):
+        P = fresh(b); cite(P, rel, body)
+        must_fail(f"F14 cited {rel} {body.splitlines()[-1]!r}", b, P, "--allow-accept", reason=re.escape(os.path.basename(rel)) + r" holds .*ACCEPT")
+        P = fresh(b); cite(P, rel, body, accept=True); must_pass(f"F14 the same, ACCEPTed {rel}", P)
+    for rel, body in (("tests/negctrl_gain.txt", "=> S\u1eecA\n"), ("tests/mutation_ref.txt", "Mutation score: 20/20\n"), ("tests/curve_1N4148.txt", "=> PASS (max-err 5%)\n"),
+                      ("tests/notes.md", "The line `=> FAIL` in an older log was a typing error.\n")):
+        P = fresh(b); cite(P, rel, body); must_pass(f"F14 control {rel}", P)
+
     # F6 CPU: `% CPU` field was never read; Gate cpu_max_pct was not capped
     P = fresh(b)
     edit(P, "tests/cpu_ref.txt", lambda t: re.sub(r"[0-9.]+% CPU", "99.0% CPU", t, count=1))

@@ -218,7 +218,7 @@ def _cmd_check(a):
     blk = last_block(text)
     for c_ in block_value_conflicts(text, blk, netp, set(cfg.get('board') or []), os.path.basename(dec)): line('block-table', 'FAIL ' + c_, False)
     head = blk.strip().splitlines()[0][4:] if blk.strip() else None
-    from gmk.stage import _holes, _strip_holes
+    from gmk.stage import _holes, _is_ear_mod_diff, _strip_holes
     holes = _holes(blk)
     if holes: todo.append(f'block cuối còn {len(holes)} ô chưa điền: ' + ', '.join(sorted(set(holes)))[:200])
     if holes and rel_gate: line('release', f'FAIL last block has {len(holes)} unfilled <…> cells', False)
@@ -325,16 +325,19 @@ def _cmd_check(a):
                 line('release', f'FAIL audit4b: only {audit4b_blocks} level block(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)', False)
         for t_ in sorted(seen):      # 0.16.2: cited negative-control / audit-diff evidence is read, not just checked for existence
             fp_ = os.path.join(root, t_); bn_ = os.path.basename(t_)
-            if not os.path.isfile(fp_) or not bn_.lower().endswith(('.txt', '.log', '.md')): continue
-            if re.match(r'negctrl', bn_, re.I):
+            if not os.path.isfile(fp_) or not bn_.lower().endswith(('.txt', '.log', '.md', '.json', '.csv')): continue
+            data_ = bn_.lower().endswith(('.json', '.csv'))
+            if re.match(r'negctrl', bn_, re.I) and not data_:
                 if not re.search(r'^(?:=>\s*(?:S[ỬUƯ]A|FAIL)\b|FAIL\b)', read_text(fp_), re.M):
                     line('release', f'FAIL {bn_}: a negative control must show the gate FAILing (`=> SỬA` / `FAIL ...`); this file has none', False)
-            elif re.match(r'audit_diff', bn_, re.I):
+            elif re.match(r'audit_diff', bn_, re.I) and not data_:
                 b_ = read_text(fp_)
                 if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
                 if re.search(r'^=> FAIL audit-diff', b_, re.M): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
                 if re.search(r'^=> MODEL GAP', b_, re.M) and 'MODEL GAP' not in text: line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md', False)
+            elif not any(bn_.lower().startswith(stem) for stem, _ in need) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
+                for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
         # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
         import glob as _glob
         _cited_ad = {os.path.realpath(os.path.join(root, t_)) for t_ in seen}
