@@ -421,8 +421,24 @@ def vst3_sha(path):
     h = hashlib.sha256()
     for f in sorted(os.path.join(dp, x) for dp, _, fn in os.walk(path) for x in fn) if os.path.isdir(path) else [path]:
         h.update(os.path.relpath(f, path).replace(os.sep, '/').encode() + b'\0')
+        if os.path.islink(f) and not os.path.isfile(f): h.update(os.readlink(f).encode()); continue
         with open(f, 'rb') as fh: h.update(hashlib.sha256(fh.read()).digest())
     return h.hexdigest()[:16]
+
+def hph_files(root):
+    """-> ([hph reports], [.vst3]) in a project, superseded/ left out, folder links not followed. A report is known by its name (hph*.txt|log|json) or by the
+    line hph_check.py writes, so `MP566_hph.txt` or a .md copy is read too and notes about hph are not."""
+    reps, vst = [], []
+    for dp, dn, fn in os.walk(root):
+        vst += [os.path.join(dp, x) for x in sorted(dn + fn) if x.lower().endswith('.vst3')]
+        dn[:] = sorted(d for d in dn if d not in ('superseded', '.git') and not d.lower().endswith('.vst3'))
+        for f in sorted(fn):
+            p = os.path.join(dp, f)
+            if not f.lower().endswith(('.txt', '.log', '.json', '.md')) or not os.path.isfile(p): continue
+            if re.match(r'hph.*(txt|log|json)$', f, re.I): reps.append(p); continue
+            with open(p, encoding='utf-8', errors='replace') as fh:
+                if re.search(r'^# hph validate ', fh.read(65536), re.M): reps.append(p)
+    return reps, vst
 
 def _validate_hph(body, bn):
     """Report written by tools/extra/hph_check.py around `hph validate` (hph 0.2.0). The numbers decide: hph prints [PASS] at any block-size or reset

@@ -22,7 +22,7 @@ def older_than_source(plugin, root):
     dec, err = find_ledger(root, None)
     if err: return None
     with open(dec, encoding='utf-8') as f: files, _ = dsp_stamp(root, gate_cfg(f.read()))
-    built = max((os.path.getmtime(os.path.join(dp, x)) for dp, _, fn in os.walk(plugin) for x in fn), default=os.path.getmtime(plugin))
+    built = max((os.lstat(os.path.join(dp, x)).st_mtime for dp, _, fn in os.walk(plugin) for x in fn), default=os.path.getmtime(plugin))
     new = max(files or [], key=lambda f: os.path.getmtime(os.path.join(root, f)), default=None)
     return new if new and os.path.getmtime(os.path.join(root, new)) > built else None
 
@@ -37,12 +37,16 @@ def main(a):
             if i + 1 >= len(a): print(__doc__, file=sys.stderr); return 2
             opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or a[0].startswith('-'): print(__doc__, file=sys.stderr); return 2
+    if not os.path.isdir(opt['--root']): print(f'FAIL no such project: {opt["--root"]}', file=sys.stderr); return 2
+    if opt['--save'] and os.path.isdir(opt['--save']): print(f'FAIL --save {opt["--save"]} is a folder', file=sys.stderr); return 2
+    try: limit = float(os.environ.get('GMK_TIMEOUT') or 300)
+    except ValueError: print('FAIL GMK_TIMEOUT is not a number of seconds', file=sys.stderr); return 2
     if not os.path.exists(a[0]): print(f'FAIL no such plugin: {a[0]}', file=sys.stderr); return 2
     plugin, name = os.path.abspath(a[0]), os.path.basename(os.path.abspath(a[0]))
     exe = os.path.abspath(os.environ['HPH']) if os.environ.get('HPH') else shutil.which('hph')
     if not exe or not os.path.isfile(exe) or not os.access(exe, os.X_OK):
         print('NOT RUN: no runnable hph (PATH, or HPH=<file>): github.com/cyrillsemenov/headless-plugin-host/releases v0.2.0', file=sys.stderr); return 3
-    errs, limit = [], float(os.environ.get('GMK_TIMEOUT') or 300)
+    errs = []
     with tempfile.TemporaryDirectory(prefix='gmk_hph_') as td:
         env = {**os.environ, 'GMK_HPH_HEAP': os.path.join(td, 'heap.txt')}
         if build_heap_counter(td): env['LD_PRELOAD'] = './hph_heap.so'                    # relative: ld.so splits the list on spaces and colons
@@ -50,9 +54,10 @@ def main(a):
             r = subprocess.run([exe, 'validate', plugin], cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=limit); rc, out = r.returncode, r.stdout
             if rc not in (0, 1) or not out.strip(): errs.append(f'hph ended with rc {rc}: {" ".join(r.stderr.split())[-300:]}')
         except subprocess.TimeoutExpired: rc, out = -9, ''; errs.append(f'hph did not finish in {limit:g} s')
+        except OSError as e: rc, out = 126, ''; errs.append(f'hph did not start: {e}')
         heap = open(env['GMK_HPH_HEAP'], encoding='utf-8').read() if os.path.isfile(env['GMK_HPH_HEAP']) else ''
     old = older_than_source(plugin, opt['--root'])
-    if old: errs.append(f'{name} is older than {old}: build it again')
+    if old: errs.append(f'{name} is older than {old} (file times): build it again')
     body = f'{dsp_stamp_line(opt["--root"])}\n# vst3 {name} sha256 {vst3_sha(plugin)}\n# hph validate {name} (rc {rc})\n# hph compares the left channel only (block size, reset)\n{heap}{out}'
     errs += [e[4:] for e in _validate_hph(body + '=> PASS\n', 'hph')]
     body += ('' if body.endswith('\n') else '\n') + ''.join(f'FAIL {e}\n' for e in errs) + (f'=> FAIL ({len(errs)})\n' if errs else '=> PASS\n')

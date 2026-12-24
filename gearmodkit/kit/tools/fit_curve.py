@@ -69,14 +69,16 @@ def _read_utd(path, lines, kind):
     mark = ',' if any(',' in t for r in rows for t in r) else '.'                       # Visual Basic writes the locale's decimal mark and no thousands mark
     try: v = np.array([[_num(t, mark) for t in r[:7]] for r in rows])
     except ValueError as e: sys.exit(f'FAIL {path}: {e}')
+    _read_csv.step = min(_tok_step(r[2], mark, 1e-3) for r in rows)
     ia, vg, va, vs = v[:, 2] * 1e-3, v[:, 4], v[:, 5], v[:, 6]
     return np.c_[vg, vs, 0 * va, va, ia] if kind == 'pentode' else np.c_[vg, va, ia]
 
 
-def _step(cur):
-    """Printed step of a current column [A]: its finest decimal place (0.05 mA, 1.25 mA -> 1e-5). A reading of 0 means "below about one step"."""
-    e = [int(m[m.index('e') + 1:]) - len(m[:m.index('e')].replace('.', '').rstrip('0')) + 1 for m in (f'{abs(v):.5e}' for v in cur if v)]
-    return 10.0 ** min(e) if e else 0.0
+def _tok_step(tok, mark, scale=1.0):
+    """Last printed digit of a number: '0.0500' -> 1e-4, '1.25e-3' -> 1e-5. A bare 0 says nothing. A reading of 0 means "below about one step"."""
+    m = re.fullmatch(r'[+-]?([\d.,]+)(?:[eE]([+-]?\d+))?', tok.strip())
+    if not m or m.group(1) == '0': return math.inf
+    return scale * float(f'1e{int(m.group(2) or 0) - (len(m.group(1)) - 1 - m.group(1).rfind(mark) if mark in m.group(1) else 0)}')
 
 
 def _floor_note(n_low, n, ia_min):
@@ -158,7 +160,8 @@ def _finite(path, d):
 
 
 def _read_csv(path, min_cols, max_cols=None, kind=None):
-    rows = []
+    """-> rows of the CSV schema of `kind`. `_read_csv.step` = printed step [A] of the current column of the last file read."""
+    rows, steps = [], []
     header = None
     bad_rows = 0
     if not os.path.isfile(path): sys.exit(f'FAIL no such file: {path}')
@@ -190,9 +193,9 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
                 if kind == 'pentode':
                     vg2 = _num(row_map['vg2_v'], mark)
                     vg3 = _num(row_map.get('vg3_v', '0') or '0.0', mark)
-                    rows.append([_num(row_map[vg_key], mark), vg2, vg3, _num(row_map['va_v'], mark), _num(row_map['current_ma'], mark) * 1e-3])
+                    steps.append(_tok_step(row_map['current_ma'], mark, 1e-3)); rows.append([_num(row_map[vg_key], mark), vg2, vg3, _num(row_map['va_v'], mark), _num(row_map['current_ma'], mark) * 1e-3])
                 else:
-                    rows.append([_num(row_map[vg_key], mark), _num(row_map['va_v'], mark), _num(row_map['current_ma'], mark) * 1e-3])
+                    steps.append(_tok_step(row_map['current_ma'], mark, 1e-3)); rows.append([_num(row_map[vg_key], mark), _num(row_map['va_v'], mark), _num(row_map['current_ma'], mark) * 1e-3])
             except (KeyError, ValueError):
                 bad_rows += 1
                 continue
@@ -200,7 +203,7 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
         if header and kind == 'triode' and 'point' in header and 'vg1_v' in header and 'va_v' in header and 'ia_ma' in header:
             row_map = dict(zip(header, parts))
             try:
-                rows.append([_num(row_map['vg1_v'], mark), _num(row_map['va_v'], mark), _num(row_map['ia_ma'], mark) * 1e-3])
+                steps.append(_tok_step(row_map['ia_ma'], mark, 1e-3)); rows.append([_num(row_map['vg1_v'], mark), _num(row_map['va_v'], mark), _num(row_map['ia_ma'], mark) * 1e-3])
             except (KeyError, ValueError):
                 bad_rows += 1
             continue
@@ -212,15 +215,16 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
         except ValueError:
             bad_rows += 1
             continue
-        rows.append(c)
+        if rows and len(c) != len(rows[0]): bad_rows += 1; continue                      # one row without ib_a must not switch the hFE check off
+        steps.append(_tok_step(parts[{'diode': 1, 'zener': 1, 'pentode': 4}.get(kind, min(2, len(c) - 1))], mark)); rows.append(c)
     if bad_rows > 0:
         schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
         sys.exit(f'FAIL {path}: {bad_rows} malformed/non-numeric row(s) found (expected schema for {kind or "csv"}: {schema})')
     if not rows:
         schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
         sys.exit(f'FAIL {path}: no usable numeric rows found (expected schema for {kind or "csv"}: {schema})')
-    nc = min(len(r) for r in rows)
-    return _finite(path, np.array([r[:nc] for r in rows], dtype=float))
+    _read_csv.step = min(steps)
+    return _finite(path, np.array(rows, dtype=float))
 
 
 # ngspice is the device model of diode, zener, BJT and JFET: the fit, `curve-check` and `gmk.py spice` use the same law. (name, start, low, high, log scale)
@@ -371,7 +375,7 @@ def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None):
 
 DEFAULT_MAX_ERR = 10.0     # = the VERIFIED bar of core.curve_evidence_err (max and median <= 10 %)
 
-def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0, max_err=None, max_cap=None, ia_min=None):
+def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0, max_err=None, max_cap=None, ia_min=None, step=0.0):
     """Run ngspice at every row of data and print raw comparison table against datasheet CSV."""
     if not shutil.which('ngspice'):
         print('# NOT RUN: ngspice not installed')
@@ -570,7 +574,7 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             for r in rows_out: print(f'{r[0]:22s} {r[1]:12.4e} {r[2]:12.4e}')
             return False
         low = [r for r in rows_out if r[1] == 0 or (ia_min is not None and abs(r[1]) < ia_min)]; rows_out = [r for r in rows_out if r not in low]
-        step = _step([r[1] for r in rows_out + low]); small = min((abs(r[1]) for r in rows_out + low if r[1]), default=0.0)
+        small = min((abs(r[1]) for r in rows_out + low if r[1]), default=0.0)
         has_any_hfe = any(r[5] is not None for r in rows_out)
         print(f'\n# ngspice verification: {model_name} ({kind}, {len(rows_out)} points)')
         hdr = f'{"Point":22s} {"Datasheet":>12s} {"ngspice":>12s} {"Delta":>12s} {"Rel%":>8s}'
@@ -584,12 +588,12 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             print(line)
         note = _floor_note(len(low), n_all, ia_min)
         if note: print(note)
-        tol = lambda r: max(2 * step, 0.01 * small, ia_min if ia_min is not None and r[1] else 0.0)      # what a left-out reading can be off by
+        tol = lambda r: max(2 * step if math.isfinite(step) else 0.0, 0.01 * small, ia_min if ia_min is not None and r[1] else 0.0)      # what a left-out reading can be off by
         wrong = [r for r in low if abs(r[2] - r[1]) > tol(r)]
         if wrong:
             print(f'FAIL curve-check: {len(wrong)} dropped point(s) far from the card, e.g. {wrong[0][0]}: measured {wrong[0][1]:.3g} A, card {wrong[0][2]:.3g} A, allowed difference {tol(wrong[0]):.3g} A')
             return False
-        need = min(5, n_all) if any(r[1] for r in low) else min(5, (n_all + 1) // 2)       # `0,0` in a table of 5 is no reason to refuse it
+        need = min(5, n_all) if not low else 5 if any(r[1] for r in low) else 4             # `0,0` beside 4 real points is no reason to refuse a table
         if len(rows_out) < need:
             print(f'FAIL curve-check: only {len(rows_out)} of {n_all} points left')
             return False
@@ -658,7 +662,7 @@ def main():
         if len(pos) != 1 or not opt['--out']: print('usage: fit_curve.py sanitize <in.sub|.lib|.inc> --out <file|->', file=sys.stderr); sys.exit(2)
         dropped = []
         if not os.path.isfile(pos[0]): sys.exit(f'FAIL no such file: {pos[0]}')
-        with open(pos[0], encoding='utf-8', errors='replace') as fh: txt = sanitize_tube_subckt(fh.read(), dropped)
+        with open(pos[0], encoding='utf-8-sig', errors='replace') as fh: txt = sanitize_tube_subckt(fh.read(), dropped)
         for c in dropped: print('dropped: ' + c[:160], file=sys.stderr if opt['--out'] == '-' else sys.stdout)
         if opt['--out'] == '-': print(txt, end=''); return
         with open(opt['--out'], 'w', encoding='utf-8') as fh: fh.write(txt)
@@ -688,7 +692,7 @@ def main():
         if me == 'bad' or (me is not None and not math.isfinite(me)):
             print(f'FAIL --max-err {opt["--max-err"]!r} is not a number (percent); example: --max-err 10  (or --max-err none)', file=sys.stderr); sys.exit(2)
         verify_with_ngspice.last_stats = {}
-        res = verify_with_ngspice(k_arg, card_str, mname.upper(), d, opt['--pol'], float(opt['--t']), me, DEFAULT_MAX_ERR if opt['--max-err'] is None else None, ia_min)
+        res = verify_with_ngspice(k_arg, card_str, mname.upper(), d, opt['--pol'], float(opt['--t']), me, DEFAULT_MAX_ERR if opt['--max-err'] is None else None, ia_min, _read_csv.step)
         stats = getattr(verify_with_ngspice, 'last_stats', {}) or {}
         if res is None:
             if want_json:

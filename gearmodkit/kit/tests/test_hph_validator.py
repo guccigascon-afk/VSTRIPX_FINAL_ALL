@@ -5,7 +5,7 @@ params_and_state.rs:223-228: a warning only); a plugin that kept old state came 
 Its heap count is the opposite: Linux mallinfo2 covers every thread, so the message thread of JUCE makes a clean plugin FAIL in some runs.
 tools/extra/hph_check.py counts per thread (hph_heap.c) and writes `# heap calls inside process(): same thread N, other threads M`.
 Usage: test_hph_validator.py [path/to/gmk.py]"""
-import os, shutil, subprocess, sys, tempfile
+import os, shutil, subprocess, sys, tempfile, time
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -85,9 +85,10 @@ for n, b in (('empty', ''), ('hello', 'hello\n'), ('no summary', REAL.split('\nS
 print('=== check --release ===')
 FX = os.path.join(HERE, '..', '..', 'fixtures', 'handwritten_ref'); tmp = tempfile.mkdtemp(prefix='gmk_hph_')
 def gate(p): r = subprocess.run([sys.executable, '-I', GMK, 'check', '--root', p, '--release'], capture_output=True, text=True, encoding='utf-8'); return r.returncode, r.stdout + r.stderr
-def release(name, body, stamp=True, fn='evidence/hph.txt', plugin=None):
+def release(name, body, stamp=True, fn='evidence/hph.txt', plugin=None, at='build/MP566.vst3', old=None):
     p = os.path.join(tmp, name); shutil.copytree(FX, p)
-    if plugin is not None: os.makedirs(os.path.join(p, 'build', 'MP566.vst3')); open(os.path.join(p, 'build', 'MP566.vst3', 'x.so'), 'w').write(plugin)
+    for d, t in ((at, plugin), ('old/MP566.vst3', old)):
+        if t is not None: os.makedirs(os.path.join(p, d)); open(os.path.join(p, d, 'x.so'), 'w').write(t)
     if body is not None:
         st = subprocess.run([sys.executable, '-I', GMK, 'dsp-stamp', '--root', p], capture_output=True, text=True, encoding='utf-8').stdout if stamp else ''
         f = os.path.join(p, *fn.split('/')); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'w', encoding='utf-8').write((st.replace('=', '=0', 1) if stamp == 'old' else st) + body)
@@ -97,8 +98,12 @@ try:
     rc, o = release('none', None); chk('no hph file: still PASS and says NOT RUN', rc == 0 and 'hph         NOT RUN' in o, o)
     rc, o = release('ok', ev()); chk('good report: PASS', rc == 0 and 'NOT RUN' not in ''.join(l for l in o.splitlines() if l.startswith('hph')), o)
     bad = ev(ed((BLK, 'across block sizes: 1.04e0')))
-    for fn in ('evidence/hph.txt', 'evidence/HPH_run2.TXT', 'evidence/sub/hph.log', 'evidence/hph.json'):
+    for fn in ('evidence/hph.txt', 'evidence/HPH_run2.TXT', 'evidence/sub/hph.log', 'evidence/hph.json', 'evidence/MP566_hph.txt', 'evidence/hph/mp566.log', 'evidence/hph_run.md'):
         rc, o = release('b' + fn.replace('/', '_'), bad, fn=fn); chk(f'block delta 1.04 in {fn}: rc 1', rc == 1 and fn in o, o)
+    rc, o = release('notes', '# notes\nhph is optional\n', False, fn='evidence/hph_notes.md'); chk('notes about hph are not a report: rc 0', rc == 0, o)
+    if os.name != 'nt':
+        rc, o = release('loop', None); p = os.path.join(tmp, 'loop'); os.symlink('.', os.path.join(p, 'loop')); t = time.time(); rc, o = gate(p)
+        chk('a folder link to itself: rc 0, no endless scan', rc == 0 and time.time() - t < 10, o)
     rc, o = release('sup', bad, fn='evidence/superseded/hph.txt'); chk('superseded/ is not read', rc == 0, o)
     rc, o = release('old', ev(), 'old'); chk('report of older DSP source: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
     rc, o = release('nost', ev(), False); chk('report without a source stamp: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
@@ -106,6 +111,11 @@ try:
     rc, o = release('other', ev(), plugin='another build'); chk('the plugin on disk is not the one tested: rc 1', rc == 1 and 'MP566.vst3' in o, o)
     d = os.path.join(tmp, 'MP566.vst3'); os.makedirs(d); open(os.path.join(d, 'x.so'), 'w').write('this build')
     rc, o = release('same', ev().replace('0' * 16, vst3_sha(d)), plugin='this build'); chk('the plugin on disk is the one tested: rc 0', rc == 0, o)
+    good = ev().replace('0' * 16, vst3_sha(d))
+    rc, o = release('ren', good, plugin='changed', at='build/MP566v2.vst3'); chk('only a plugin of another name on disk: rc 1', rc == 1 and 'MP566v2.vst3' in o, o)
+    rc, o = release('two', good, plugin='changed', old='this build'); chk('an old good copy does not cover the changed plugin: rc 1', rc == 1 and 'build/MP566.vst3' in o, o)
+    a = vst3_sha(d); os.rename(os.path.join(d, 'x.so'), os.path.join(d, 'y.so')); chk('file names are part of the plugin hash', vst3_sha(d) != a)
+    if os.name != 'nt': os.symlink('nowhere', os.path.join(d, 'dead')); chk('a dead link inside the .vst3 is hashed, not a traceback', vst3_sha(d) != a)
 finally: shutil.rmtree(tmp, ignore_errors=True)
 
 print('=== hph_check.py ===')
@@ -141,6 +151,10 @@ try:
         saved = os.path.join(tmp, 'e', 'hph.txt')
         rc, o = cli('X.vst3', '--save', 'e/hph.txt', **H); chk('clean plugin: rc 0, evidence saved and accepted', rc == 0 and '=> PASS' in o and V(open(saved, encoding='utf-8').read(), 'h') == [], o)
         chk('clean plugin: no heap call on the process() thread', 'same thread 0, other threads 0' in o, o)
+        chk('the report says what hph leaves out', 'left channel only' in o, o)
+        rc, o = cli('X.vst3', '--root', 'nowhere', **H); chk('no such project: rc 2', rc == 2, o)
+        rc, o = cli('X.vst3', '--save', '.', **H); chk('--save to a folder: rc 2', rc == 2 and 'Traceback' not in o, o)
+        rc, o = cli('X.vst3', GMK_TIMEOUT='abc', **H); chk('GMK_TIMEOUT is not a number: rc 2', rc == 2 and 'Traceback' not in o, o)
         rc, o = cli('nope.vst3', **H); chk('no such plugin: rc 2', rc == 2, o)
         rc, o = cli('X.vst3', '--sav', 'x', **H); chk('unknown option: rc 2', rc == 2, o)
         for mode in ('malloc', 'calloc', 'realloc', 'memalign', 'aligned', 'posix', 'valloc', 'pvalloc'):
@@ -156,6 +170,8 @@ try:
         p = os.path.join(tmp, 'proj'); shutil.copytree(FX, p); os.utime(os.path.join(tmp, 'X.vst3', 'x.so'), (1e9, 1e9))
         rc, o = cli('X.vst3', '--root', p, **H); chk('VST3 older than the DSP source: rc 1', rc == 1 and 'older' in o, o)
     if os.name != 'nt':
+        f = os.path.join(tmp, 'h3'); open(f, 'w').write('not a program'); os.chmod(f, 0o755); rc, o = cli('X.vst3', '--save', 'e/h3.txt', HPH=f)
+        chk('HPH is not a program: rc 1, evidence says so', rc == 1 and 'Traceback' not in o and '=> FAIL' in open(os.path.join(tmp, 'e', 'h3.txt'), encoding='utf-8').read(), o)
         f = os.path.join(tmp, 'h2'); open(f, 'w').write('#!/bin/sh\necho "GLIBC_2.39 not found" >&2; exit 1\n'); os.chmod(f, 0o755)
         rc, o = cli('X.vst3', HPH=f); chk('hph cannot start: rc 1 and its own words are shown', rc == 1 and 'GLIBC_2.39' in o, o)
 finally: shutil.rmtree(tmp, ignore_errors=True)

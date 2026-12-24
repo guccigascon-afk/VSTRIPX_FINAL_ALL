@@ -65,12 +65,12 @@ class TestCheckDeckMTrap(unittest.TestCase):
 class TestCheckDeckMTrapForms(unittest.TestCase):
     """ngspice reads every one of these as 1e-3; tube subcircuits keep such values in parameter lists."""
     def test_every_way_to_write_a_mega_with_M(self):
-        for l in ('R1 a b R=1M', 'R1 a b R = 1M', 'R1 a b .5M', 'R1 a b 1M0', 'R1 a b {1M}', 'R1 a b {2*1M}', 'R1 a b RMOD 1M', 'R1 a b 1M tc=1e-3', 'C1 a b C=1M', '.PARAM RG=1M', '.param rg = 1m',
+        for l in ('R1 a b R=1M', 'R1 a b R = 1M', 'R1 a b .5M', 'R1 a b 1M0', 'R1 a b {1M}', 'R1 a b {2*1M}', 'R1 a b RMOD 1M', 'R1 a b 1M tc=1e-3', 'C1 a b C=1M', '.PARAM RG=1M', '.PARAM RG = 2 * 1M', '.PARAM RG {1M}', '.param rg = 1m',
                   '.SUBCKT T P G K PARAMS: MU=100 RGI=1M', 'X1 p g k T PARAMS: RGI=2M'):
             r = run_cli('* t\n' + l + '\n'); self.assertEqual(r.returncode, 1, l); self.assertIn('M_TRAP', r.stderr, l)
 
     def test_other_values_are_not_flagged(self):
-        for l in ('R1 a b R=1Meg', 'R1 a b {1Meg*2}', 'R1 a b {RM}', 'R1 a b 10k M=2', 'R1 a b 4mohm', 'C1 a b C=1mF', 'L1 a b 1m', '.PARAM RG=1MEG LK=1m MU=100', '.param K2M=3',
+        for l in ('R1 a b R=1Meg', 'R1 a b {1Meg*2}', 'R1 a b {RM}', 'R1 a b 10k M=2', 'R1 a b 4mohm', 'C1 a b C=1mF', 'L1 a b 1m', '.PARAM RG=1MEG LK=1m MU=100', '.param K2M=3', '.param rise=1m', '.PARAM Rdson=17m ratio=5m rate=2m', 'X1 a b S RSER=20m', 'R1 a b 1k $ was 1M', '.PARAM A=1K B=1MEG',
                   '.SUBCKT T P G K PARAMS: MU=100 RGI=2000 CCG=1.6P', 'X1 p g k T PARAMS: RGI=1MEG'):
             r = run_cli('* t\n' + l + '\n'); self.assertEqual(r.returncode, 0, l + r.stderr)
 

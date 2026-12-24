@@ -425,7 +425,7 @@ def block_value_conflicts(text, blk, netp, boards, dec_name='DECISIONS.md'):
 
 def csv_method(path):
     """`method=` of the CSV's `# src=<id> page=<p> method=table|plot` header; 'missing' when absent."""
-    for l in open(path, encoding='utf8', errors='replace'):
+    for l in open(path, encoding='utf-8-sig', errors='replace'):
         if not l.startswith('#'): break
         m = re.search(r'\bmethod=(\w+)', l)
         if m: return m.group(1).lower()

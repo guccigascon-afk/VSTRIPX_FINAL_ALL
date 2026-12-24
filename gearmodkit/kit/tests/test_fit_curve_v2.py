@@ -486,6 +486,39 @@ class TestCurrentFloor(unittest.TestCase):
         rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--out', '-')
         self.assertEqual(rc, 0, o)
 
+    def test_origin_row_does_not_stand_in_for_real_points(self):
+        for zeros, n in (([(0.0, 0.0)], 1), ([(0.0, 0.0)], 3), ([(0.0, 0.0), (0.01, 0.0)], 3)):
+            self.diode(zeros + self.true_diode([0.6, 0.65, 0.7][:n]), card='IS=2.5e-9 N=1.75 RS=0')
+            rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--out', '-')
+            self.assertEqual(rc, 1, o); self.assertIn(f'only {n} of', o)
+
+    def test_printed_step_comes_from_the_text_of_the_table(self):
+        # `0.0100 ... 0.2000` is printed in 0.1 mA steps: `0.0000` where the card gives 9 mA is a wrong card, not rounding
+        i = dict(self.true_diode([0.68, 0.70, 0.72, 0.74, 0.76, 0.78])); self.assertGreater(i[0.68], 0.008)
+        for sep, dec in ((',', '.'), (';', ',')):
+            t = f'0.68{sep}0.0000\n' + ''.join(f'{v:g}{sep}{round(x, 2):.4f}\n' for v, x in list(i.items())[1:])
+            with open(os.path.join(self.td, 'd.csv'), 'w', encoding='utf-8') as f: f.write('# src=t page=1 method=table\n' + t.replace('.', dec))
+            with open(os.path.join(self.td, 'd.lib'), 'w', encoding='utf-8') as f: f.write('* gmk: VERIFIED src=t range="t"\n.MODEL DX D (IS=2.5e-9 N=1.75 RS=0)\n')
+            rc, o = self.cli('verify', 'd.lib', 'DX', 'd.csv', '--kind', 'diode', '--max-err', '60', '--out', '-')
+            self.assertEqual(rc, 1, o); self.assertIn('far from the card', o)
+
+    def test_one_bjt_row_without_ib_is_refused(self):
+        # it used to switch the hFE check off for the whole table
+        with open(os.path.join(KIT, 'models', 'curves', '2N3904_vbe_hfe.csv'), encoding='utf-8') as f: L = [l for l in f.read().splitlines() if l[:1] != '#']
+        with open(os.path.join(self.td, 'q.csv'), 'w', encoding='utf-8') as f: f.write('\n'.join(L[:-1] + [L[-1].rsplit(',', 1)[0]]) + '\n')
+        rc, o = self.cli('verify', os.path.join(KIT, 'models', 'audio_std.lib'), '2N3904', 'q.csv', '--kind', 'bjt', '--max-err', '50', '--out', '-')
+        self.assertEqual(rc, 1, o); self.assertIn('1 malformed', o)
+
+    def test_bom_file_is_read_by_every_reader(self):
+        from gmk.core import csv_method, digitizer_error
+        p = os.path.join(self.td, 'b.csv')
+        with open(p, 'w', encoding='utf-8-sig') as f: f.write('# src=t page=1 method=table\nv_v,i_a\n0.6,1e-3\n')
+        self.assertEqual(csv_method(p), 'table')
+        with open(p, 'w', encoding='utf-8-sig') as f: f.write('# src=t page=1 method=plot tool=eye\nv_v,i_a\n0.6,1e-3\n')
+        self.assertIsNotNone(digitizer_error(p))
+        with open(os.path.join(self.td, 'b.sub'), 'w', encoding='utf-8-sig') as f: f.write('.SUBCKT T P K\nR1 P K 1k\n.ENDS\n')
+        rc, o = self.cli('sanitize', 'b.sub', '--out', '-'); self.assertTrue(o.startswith('.SUBCKT'), repr(o[:20]))
+
     def test_one_to_four_points_left_is_a_FAIL(self):
         for left in (1, 4):
             rows = self.true_diode(np.linspace(0.5, 0.8, 12)); self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')

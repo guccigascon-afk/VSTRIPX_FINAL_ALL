@@ -36,7 +36,8 @@ _LC_M_TRAP_RE = re.compile(r'^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?M$')
 
 # `1M` in any other place a value can stand: `R=1M`, `.5M`, `1M0`, `{2*1M}`, `.PARAM RG=1M`, `PARAMS: RGI=1M`. Not 1Meg, 1mil, 4mohm, K2M
 _M_NUMBER = re.compile(r'(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?([mM])(?:\d+|[Oo][Hh][Mm]s?)?(?![A-Za-z\d])')
-_ASSIGN = re.compile(r'([A-Za-z_]\w*)=(\{[^}]*\}|[^\s,]+)')
+_ASSIGN = re.compile(r'([A-Za-z_]\w*)=(\{[^}]*\}|.*?)(?=[\s,]+[A-Za-z_]\w*=|\s*$)')
+_R_NAME = re.compile(r'R(G\w?|K|P|A|L|\d+)?$', re.I)                       # parameters that are plainly resistances; `rise=1m`, `Rdson=17m` are meant as milli
 
 _PIN_SYNONYMS = {
     'p': 'plate', 'a': 'plate', 'plate': 'plate', 'anode': 'plate',
@@ -59,7 +60,7 @@ _OPAMP_ROLE_SYNONYMS = {
 
 
 def _strip_inline_comment(line):
-    return line.split(';', 1)[0].strip()
+    return re.split(r';|\s\$', line, maxsplit=1)[0].strip()
 
 
 def _joined_lines(text):
@@ -127,7 +128,8 @@ def _m_traps(ref, text, lineno, small_m):
 
 
 def _param_traps(where, text, lineno):
-    return [e for n, v in _ASSIGN.findall(re.sub(r'\s*=\s*', '=', text)) for e in _m_traps(f'{where} {n}', v, lineno, n[0] in 'rR')]
+    if '=' not in text: return _m_traps(where, text, lineno, False)
+    return [e for n, v in _ASSIGN.findall(re.sub(r'\s*=\s*', '=', text)) for e in _m_traps(f'{where} {n}', v, lineno, bool(_R_NAME.match(n)))]
 
 
 def _check_three_pin_order(label, pins, lineno):
