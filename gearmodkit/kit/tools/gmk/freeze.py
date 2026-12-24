@@ -10,11 +10,12 @@
   4. cpu: a `g++ ... <file>.cpp -o <bin> && ./<bin>` command is rebuilt in a temp dir from files INSIDE the Project and re-measured;
      the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
-     those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
+     those files are re-run too, os_pick (the file with the heaviest OS; the others too when they are quick) at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
 import os, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, find_ledger, read_text
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
+from gmk.gate.bridge_gate import _ospick_counting
 from gmk.spice import lib_tags
 import audit_netlist
 
@@ -193,18 +194,23 @@ def _rerun_cpu(cmdline, root, timeout):
     finally: shutil.rmtree(work, ignore_errors=True)
 
 
-def _uncited_bridge(root, cited, stamp):
-    """-> ([audit4b/cpu files], os_pick file or None) which `_bridge_gate` counts although the ledger does not cite them; ([], None) if not a bridge product"""
+CHEAP_S = 300        # the lighter os-pick files are re-run too when all of them together took no longer last time
+
+def _uncited_bridge(root, cited, stamp, ledger=''):
+    """-> ([audit4b/cpu files], [os_pick files to re-run], [os_pick files left out]) which `_bridge_gate` counts although the ledger does not cite them; ([], [], []) if not a bridge product.
+    There is one os_pick file per setting: the one with the heaviest OS (the product has it) is always re-run, the others when they are cheap."""
     import glob
     rd = lambda f: open(f, encoding='utf8', errors='replace').read()
-    if not any('GMK_DK_BRIDGE' in rd(f)[:400] for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)): return [], None
+    if not any('GMK_DK_BRIDGE' in rd(f)[:400] for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)): return [], [], []
     have = {os.path.realpath(os.path.join(root, c)) for c in cited}; out = []
     for pat in ('audit4b*.txt', 'cpu*.txt'):
         for f in sorted(glob.glob(os.path.join(root, '**', pat), recursive=True)):
             if 'superseded' in os.path.relpath(f, root).split(os.sep) or os.path.realpath(f) in have: continue
             if parse_dsp_stamp(rd(f)) == stamp: out.append(os.path.relpath(f, root))          # another stamp = STALE, the gate skips it as well
-    op = [f for f in sorted(glob.glob(os.path.join(root, 'evidence', 'os_pick*.txt')), key=os.path.getmtime) if re.search(r'^=> os-pick: use --os \d+', rd(f), re.M)]
-    return out, (op[-1] if op else None)
+    os_of = {}; rows = net_rows(ledger)
+    for f, _, oss in _ospick_counting(root, rows[-1]['sha'] if rows else None, ledger)[0]: os_of[f] = max([os_of.get(f, 0), *oss])
+    op = sorted(os_of, key=lambda f: (-os_of[f], -os.path.getmtime(f))); secs = [_took(f) for f in op[1:]]
+    return (out, op, []) if None not in secs and sum(secs) <= CHEAP_S else (out, op[:1], op[1:])
 
 
 def _rerun_ospick(fp, root, timeout):
@@ -262,13 +268,14 @@ def cmd_freeze(a):
     part = _is_partitioned_dsp(root, cfg)
     seen = 0
     have = {os.path.normpath(c) for c in cited}; cited += [f for f in _verified_curves(root, cfg, ledger) if os.path.normpath(f) not in have]
-    extra, op_f = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root)))
+    extra, op_fs, op_no = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root)), ledger)
     kinds = {rel: _kind(rel, root) for rel in cited + extra}
-    todo = [rel for rel in cited + extra if kinds[rel]] + ([os.path.relpath(op_f, root)] if op_f else [])
+    todo = [rel for rel in cited + extra if kinds[rel]] + [os.path.relpath(f, root) for f in op_fs]
     if todo:
         secs = [_took(os.path.join(root, rel)) for rel in todo]; n_no = secs.count(None)
         print(f'freeze: re-runs {len(todo)} evidence file(s), {sum(s or 0 for s in secs)} s last time' + (f' + {n_no} with no time in it' if n_no else ''))
         print('\n'.join(f'  {rel:44s} ' + (f'{s} s' if s is not None else '?') for rel, s in zip(todo, secs)), flush=True)
+    if op_no: print(f'  not re-run: {", ".join(os.path.basename(f) for f in op_no)} (they chose no heavier OS than {os.path.basename(op_fs[0])})', flush=True)
     for rel in cited + extra:
         if rel in extra and bad: continue                    # already NOT FROZEN: do not spend minutes on the rest
         bn = os.path.basename(rel); fp = os.path.join(root, rel); stem = kinds[rel]
@@ -313,7 +320,8 @@ def cmd_freeze(a):
         es += drift[:3]
         lines.append(f'{bn:44s} ' + (f'MATCH {n} rows (tol {"1 %" if measured else f"{TOL:g}"})' if not es else 'FAIL ' + es[0][:100]))
         bad += [f'{bn}: {e} (run its `# cmd` again, it saves the measured numbers)' if measured else e for e in es]
-    if op_f and not bad:
+    for op_f in op_fs:
+        if bad: break
         err = _rerun_ospick(op_f, root, max(3 * to, limit(op_f))); bn = os.path.basename(op_f)
         lines.append(f'{bn:44s} ' + (f'FAIL {err[:100]}' if err else 'MATCH (fresh NMR under the limit at the same OS)'))
         if err: bad.append(f'{bn}: {err}')

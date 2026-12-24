@@ -124,6 +124,29 @@ def _ospick_bad_run(body, net_sha=None):
     m = re.search(r'^# cmd[^:\n]*:\s*(.+?)\s*$', t, re.M)
     return why, m.group(1) if m else ''
 
+def _ospick_counting(root, net_sha, ledger):
+    """The os-pick runs that count for the release: in evidence/os_pick*.txt, on the locked netlist, passing, with the constant parts of the product. -> ([(file, text of the run, [OS])], [problems], [why others are not counted])"""
+    bad, skipped = [], []
+    m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', strip_fences(ledger), re.M)
+    lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
+    picks = []
+    for f, body in _ospick_outputs(root):
+        rel = os.path.relpath(f, root).replace('\\', '/'); runs = _ospick_runs(body)
+        why, cmd = _ospick_bad_run(body, net_sha)
+        if why:
+            again = f' (its `# cmd` was `{cmd}`)' if cmd else ''
+            if not _has_valid_accept(f, ledger): bad.append(f'{rel.removeprefix("evidence/")} {why}: fix the cause and run it again{again}; a file that a later run replaced goes to superseded/; or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md')
+            continue                                          # ACCEPT excuses the file, it does not make it an os-pick
+        if not re.fullmatch(r'evidence/os_pick[^/]*\.txt', rel, re.I): continue
+        mine = [t for n_, t in runs if net_sha and n_ == net_sha[:8]]
+        if not mine: skipped.append(f'{os.path.basename(f)} (netlist {runs[-1][0] or "not stated"}, locked {net_sha})')
+        for t in mine:
+            mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', t, re.M)          # the last one is what os-pick ended with
+            lin_f = ','.join(sorted(mp[-1].split(','))) if mp and mp[-1] != '-' else ''
+            if lin_f != lin: skipped.append(f'{os.path.basename(f)} (measured --linearize {lin_f or "-"}, product has --linearize {lin or "-"}: build with what os-pick printed and write the same --linearize on the `- emit:` line of DECISIONS)'); continue
+            picks.append((f, t, [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', t, re.M)]))
+    return picks, bad, skipped
+
 def _ospick_misses(cfgs, ids, runs):
     """Names of the product's configs (`NAME=SET` of its dk emit header) whose switches stand in no `product: --set` line of these os-pick runs. Pots are left out: os-pick moves them itself."""
     from gmk.core import setpos
@@ -163,31 +186,14 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
         m_ = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})', body)
         if m_ and net_sha and m_.group(1) == net_sha[:8]: return True
         skipped.append(f'{os.path.basename(f)} (netlist {m_.group(1) if m_ else "not stated"}, locked {net_sha})'); return False
-    use = []
-    m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', strip_fences(ledger), re.M)
-    lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
-    picks = []                                                # the runs that count
-    for f, body in _ospick_outputs(root):
-        rel = os.path.relpath(f, root).replace('\\', '/'); runs = _ospick_runs(body)
-        why, cmd = _ospick_bad_run(body, net_sha)
-        if why:
-            if not _has_valid_accept(f, ledger): bad.append(f'{rel.removeprefix("evidence/")} {why}: fix the cause and run it again{f' (its `# cmd` was `{cmd}`)' if cmd else ''}; a file that a later run replaced goes to superseded/; or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md')
-            continue                                          # ACCEPT excuses the file, it does not make it an os-pick
-        if not re.fullmatch(r'evidence/os_pick[^/]*\.txt', rel, re.I): continue
-        mine = [t for n_, t in runs if net_sha and n_ == net_sha[:8]]
-        if not mine: skipped.append(f'{os.path.basename(f)} (netlist {runs[-1][0] or "not stated"}, locked {net_sha})')
-        for t in mine:
-            mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', t, re.M)          # the last one is what os-pick ended with
-            lin_f = ','.join(sorted(mp[-1].split(','))) if mp and mp[-1] != '-' else ''
-            if lin_f != lin: skipped.append(f'{os.path.basename(f)} (measured --linearize {lin_f or "-"}, product has --linearize {lin or "-"}: build with what os-pick printed and write the same --linearize on the `- emit:` line of DECISIONS)'); continue
-            use += [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', t, re.M)]; picks.append(t)
+    picks, b, sk = _ospick_counting(root, net_sha, ledger); use = [n for _, _, os_ in picks for n in os_]; bad += b; skipped += sk
     if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
     elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
     elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
     from gmk.audit import product_controls
     fq = set(); ids, names = max((product_controls(os.path.dirname(os.path.dirname(c))) for c in cm), key=lambda x: len(x[1])); seen_cfg = set()      # the switch positions of the product
     cfgs = max((_emit_cfgs(rd(h).splitlines()) for c in cm for h in glob.glob(os.path.join(os.path.dirname(c), '*_dk.h'))), key=len, default=[])
-    miss = _ospick_misses(cfgs, ids, picks) if picks and len(cfgs) > 1 else []
+    miss = _ospick_misses(cfgs, ids, [t for _, t, _ in picks]) if picks and len(cfgs) > 1 else []
     if miss: bad.append(f'no os-pick that counts for config {", ".join(miss)} of the product (it has {len(cfgs)}): run it once for all: `gmk.py os-pick <the same arguments> --config "{";".join(cfgs)}"`')
     for f in sorted(glob.glob(os.path.join(root, '**', 'audit4b*.txt'), recursive=True)):
         if 'superseded' in os.path.relpath(f, root).split(os.sep): continue

@@ -2,7 +2,7 @@
 Measure (not a listening test): error = product - Oracle (everything the product adds: alias, filter, gain), noise-to-mask ratio per Bark band against
 a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
 import hashlib, math, os, re, shlex, shutil, subprocess, sys, tempfile, time
-from gmk.core import GMK, VERSION, build_cpp, sha, usage_exit
+from gmk.core import GMK, VERSION, build_cpp, rel_or_abs, sha, usage_exit
 from gmk.inputs import fail
 
 def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
@@ -227,12 +227,21 @@ def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_
                   '  constant, nobody hears it : ' + (', '.join(keep) or '-')]
 
 def _save_path(a):
-    """--save, or evidence/os_pick_<netlist>[_<config names, else --set>].txt: one file per netlist and setting, so a run that passes takes the place of the one that failed, and no other."""
-    val = lambda k: next((a[i + 1] if x == k else x.split('=', 1)[1] for i, x in enumerate(a) if x == k and i + 1 < len(a) or x.startswith(k + '=')), '')
+    """--save, or evidence/os_pick_<netlist>[_<board>]_<in>_<out>[_<config names, else --set>]_<hash>.txt. The hash is over the circuit and its setting (netlist path, board, in, out, load, rs, close, every switch and pot;
+    order and way of writing do not matter): a run that passes takes the place of the one that failed at that setting, and of no other."""
+    val = lambda k: next((a[i + 1] if x == k else x.split('=', 1)[1] for i, x in enumerate(a) if x == k and i + 1 < len(a) or x.startswith(k + '=')), '').strip()
     if val('--save'): return val('--save')
-    tag = re.sub(r'\W+', '-', '-'.join(c.split('=', 1)[0].strip() for c in val('--config').split(';') if c) or val('--set')).strip('-')
-    net = next((os.path.splitext(os.path.basename(x))[0] for x in a if x.endswith('.net')), 'x')
-    return os.path.join('evidence', f'os_pick_{net}' + (f'_{tag if len(tag) <= 60 else hashlib.sha256(tag.encode()).hexdigest()[:8]}' if tag else '') + '.txt')
+    def num(v):
+        try: return f'{float(v):g}'
+        except ValueError: return v.strip()
+    kv = lambda s: {k.strip(): num(v) for k, _, v in (x.partition('=') for x in s.split(',') if x.strip())}
+    txt = lambda d: ','.join(f'{k}={v}' for k, v in sorted(d.items()))
+    cfgs = {n.strip(): txt({**kv(val('--set')), **kv(st)}) for n, _, st in (c.partition('=') for c in val('--config').split(';') if c.strip())}
+    if len(cfgs) < 2: cfgs = {'': next(iter(cfgs.values()), txt(kv(val('--set'))))}      # one --config is measured as a --set
+    net = next((x for x in a if x.endswith('.net')), 'x'); safe = lambda s: re.sub(r'[^\w.-]+', '-', s.replace('+', 'p'))
+    key = [rel_or_abs(net, '.').replace('\\', '/'), *map(val, ('--board', '--in', '--out', '--load', '--close')), num(val('--rs') or '0'), *(f'{n}={st}' for n, st in sorted(cfgs.items()))]
+    tag = [safe(x) for x in (os.path.splitext(os.path.basename(net))[0], val('--board'), val('--in'), val('--out'), '-'.join(sorted(cfgs)) or cfgs.get('', ''))]
+    return os.path.join('evidence', '_'.join(['os_pick', *(x for x in tag if x and len(x) <= 60), hashlib.sha256('\n'.join(key).encode()).hexdigest()[:8]]) + '.txt')
 
 def cmd_os_pick(a):
     if '--cpu-only' in a: return _os_pick(a)      # writes evidence/cpu_product.txt only, never the os_pick file
@@ -361,7 +370,7 @@ def _os_pick(a, memo=None):
     --linearize REF,..: your own choice instead of the search, the same parts as in your `dk bridge`; the product is linearised, the Oracle is not.
     Every POT is also measured at 1, at the lowest of --levels (--linearize: at all of them); the worst case decides.
     --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
-    The report is also written to --save FILE (default evidence/os_pick_<netlist>[_<config names or --set>].txt in the current folder), also when no OS
+    The report is also written to --save FILE (default evidence/os_pick_<netlist>[_<board>]_<in>_<out>[_<config names or --set>]_<hash of all that>.txt in the current folder), also when no OS
     passes: the gate then says so, until a run of the same netlist and setting passes.
     --wav DIR: also writes, per OS, the product and the Oracle of that OS's worst signal (float32 wav, 48 kHz), to listen to."""
     import numpy as np, importlib.util, json

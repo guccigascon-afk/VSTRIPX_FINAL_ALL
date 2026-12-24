@@ -203,8 +203,21 @@ class Saved(Base):
         rc, f = self.pick(self.BAD, 1, '--set', 'SW1=HI,P1=1', '--dbfs', '0'); self.assertEqual((rc, len(f)), (1, 1)); nm, = f; self.assertTrue(nm.startswith('os_pick_clip_') and nm.endswith('.txt') and self.BAD in f[nm], f)
         rc, f = self.pick(self.GOOD, 0, '--set', 'SW1=LO,P1=1'); self.assertEqual(len(f), 2, 'a pass at another switch position must not hide the failure'); self.assertIn(self.BAD, f[nm])
         rc, f = self.pick(self.GOOD, 0, '--set', 'SW1=HI,P1=1', '--dbfs', '-6'); self.assertEqual(len(f), 2); self.assertNotIn(self.BAD, f[nm]); self.assertIn(self.GOOD, f[nm])
-        n = len(self.pick(self.BAD, 1, '--config', 'A=SW1=LO;B=SW1=HI')[1]); f = self.pick(self.GOOD, 0, '--config=A=SW1=LO,P1=0.4;B=SW1=HI')[1]; self.assertEqual((n, len(f)), (3, 3)); self.assertIn('os_pick_clip_A-B.txt', f)
-        self.pick(self.GOOD, 0, '--set', ','.join(f'P{i}=0.5' for i in range(90))); self.assertIn('os_pick_clip.txt', self.pick(self.GOOD, 0)[1])
+        n = len(self.pick(self.BAD, 1, '--config', 'A=SW1=LO;B=SW1=HI')[1]); f = self.pick(self.GOOD, 0, '--config=B=SW1=HI;A=SW1=LO', '--dbfs', '-6')[1]; self.assertEqual((n, len(f)), (3, 3)); self.assertTrue(any(re.fullmatch(r'os_pick_clip_IN_A-B_[0-9a-f]{8}\.txt', x) for x in f), f)
+        self.pick(self.GOOD, 0, '--set', ','.join(f'P{i}=0.5' for i in range(90))); self.assertTrue(any(re.fullmatch(r'os_pick_clip_IN_[0-9a-f]{8}\.txt', x) for x in self.pick(self.GOOD, 0)[1]))
+    def test_the_name_is_the_circuit_and_its_setting(self):
+        from gmk.ospick import _save_path as P
+        N = ['netlist/x.net', '--in', 'A,B', '--out', 'C,D']; base = [*N, '--set', 'SW1=HI,P1=1']
+        for name, a in (('order of --set', [*N, '--set', 'P1=1,SW1=HI']), ('blanks', [*N, '--set', ' SW1=HI , P1=1 ']), ('1.0', [*N, '--set', 'SW1=HI,P1=1.0']), ('--set=', [*N, '--set=SW1=HI,P1=1']), ('order of the flags', ['--set', 'P1=1,SW1=HI', '--out', 'C,D', '--in', 'A,B', './netlist/x.net']),
+                        ('one --config is a --set', [*N, '--config', 'LOW=P1=1,SW1=HI']), ('a default said out loud', [*base, '--rs', '0']), ('other levels, OS and parts: the run that replaces the failed one', [*base, '--dbfs', '-6', '--os-list', '8', '--linearize', 'Q1', '--models', 'm.lib'])): self.assertEqual(P(a), P(base), name)
+        cf = [*N, '--config', 'A=SW1=LO,P1=1;B=SW1=HI,P1=1']; self.assertEqual(P(cf), P([*N, '--config', 'B=SW1=HI;A=SW1=LO', '--set', 'P1=1']), 'the same configs')
+        other = {'sign': [*N, '--set', 'P1=-1,SW1=HI'], 'plus': [*N, '--set', 'P1=1,SW1=HI,TR=+3dB'], 'minus': [*N, '--set', 'P1=1,SW1=HI,TR=-3dB'], 'point': [*N, '--set', 'P1=0.5'], 'comma': [*N, '--set', 'P1=0,5=1'], 'board A': [*base, '--board', 'A'], 'board B': [*base, '--board', 'B'],
+                 'in': ['netlist/x.net', '--in', 'L', '--out', 'C,D', '--set', 'SW1=HI,P1=1'], 'out': ['netlist/x.net', '--in', 'A,B', '--out', 'C', '--set', 'SW1=HI,P1=1'], 'folder': ['netlist/old/x.net', *base[1:]], 'load': [*base, '--load', 'C:10k'], 'rs': [*base, '--rs', '600'], 'close': [*base, '--close', 'K1:1-2'],
+                 'configs': cf, 'configs, same names': [*N, '--config', 'A=SW1=MID,P1=1;B=SW1=HI,P1=1'], 'no setting': N, 'base': base}
+        got = {k: P(a) for k, a in other.items()}; self.assertEqual(len({x.lower() for x in got.values()}), len(got), got)
+        for x in got.values(): self.assertRegex(x.replace('\\', '/'), r'^evidence/os_pick_[\w.-]+\.txt$')      # `check` reads names of these letters in the ledger
+        self.assertIn('_A_', got['board A']); self.assertIn('A-B_C-D', got['base']); self.assertIn('P1--1', got['sign']); self.assertIn('P1-0.5', got['point']); self.assertEqual(P([*base, '--save', 'z.txt']), 'z.txt')
+        for a in ([], ['--set'], ['x.net', '--config', 'A'], ['x.net', '--config', ' ; '], ['x.net', '--set', 'SW1']): self.assertTrue(P(a).endswith('.txt'), a)      # a mistyped command is judged by os-pick, not by a traceback here
     def test_a_circuit_that_stops_solving_is_seen_too(self):
         rc, f = self.pick('# cmd: x\n  2x: worst NMR -9 dB | NOT SOLVED: the full circuit at 2x', 'FAIL os-pick: the Oracle did not solve every sample'); from gmk.gate.bridge_gate import _ospick_bad
         self.assertEqual((rc, len(f)), (1, 1)); body, = f.values(); self.assertIn('FAIL os-pick: the Oracle did not solve', body); self.assertTrue(_ospick_bad('x.txt', body))

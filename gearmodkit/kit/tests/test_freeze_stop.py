@@ -57,4 +57,33 @@ class Stop(unittest.TestCase):
     def test_limit_follows_the_last_time(self):
         self.assertEqual([r[1] for r in self.freeze(took=('# took 1145 s\n', '# took 5 s\n'))[2]], [3435.0, 900.0]); self.assertEqual([r[1] for r in self.freeze('--timeout', '7', took=('# took 1145 s\n', ''))[2]], [7.0, 7.0])
 
+class OsPick(unittest.TestCase):
+    """one os-pick file per setting: the one that chose the heaviest OS (the product has it) is measured again, not simply the newest"""
+    def freeze(self, picks, tell='=> os-pick: use --os {os}\n', ledger=''):
+        """picks = [(name, OS, seconds or None, netlist sha, extra lines)], oldest first -> (exit code, text, [names re-run])"""
+        with tempfile.TemporaryDirectory() as d:
+            w = lambda p, t: (os.makedirs(os.path.dirname(os.path.join(d, p)), exist_ok=True), put(os.path.join(d, p), t))
+            w('dsp/source/CompModel.h', '#define GMK_DK_BRIDGE 1\n'); w('netlist/x.net', 'R1 R 1k 1=A 2=B\n'); w('DECISIONS.md', '# T\n\n## Netlist (nguồn duy nhất)\n| R1 | netlist/x.net | abcd1234 |\n\n## Gate\n- dsp_src: dsp/source/*\n' + ledger + '\n## Block\n### Block 1 — PASS\n- evidence/audit4b_a.txt\n')
+            a4 = BODY.replace('@STAMP@', dsp_stamp_line(d)).replace('@TOOK@', ''); w('evidence/audit4b_a.txt', a4)
+            for i, (nm, o_, s, sha_, more) in enumerate(picks):
+                w(f'evidence/{nm}', f'# cmd: python3 -I kit/tools/gmk.py os-pick netlist/x.net --in IN --out OUT --set {nm}\n# gmk 1 os-pick | netlist netlist/x.net sha256 {sha_}\n{more}=> os-pick: use --os {o_} in dk bridge\n' + (f'# took {s} s\n' if s is not None else '')); os.utime(os.path.join(d, 'evidence', nm), (1e9 + i, 1e9 + i))
+            runs, buf = [], io.StringIO()
+            def fake(cmd, **k):
+                if 'check' in cmd: return subprocess.CompletedProcess(cmd, 0, 'bằng chứng  evidence/audit4b_a.txt\n=> PASS\n', '')
+                if 'os-pick' not in cmd: return subprocess.CompletedProcess(cmd, 0, a4, '')
+                runs.append(cmd[cmd.index('--set') + 1]); return subprocess.CompletedProcess(cmd, 0, tell.format(os=cmd[cmd.index('--os-list') + 1]), '')
+            with mock.patch.object(freeze.subprocess, 'run', side_effect=fake), contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as c: freeze.cmd_freeze(['--root', d])
+            return c.exception.code, buf.getvalue(), runs
+    N = 'abcd1234'
+    def test_the_heaviest_not_the_newest(self):
+        rc, o, runs = self.freeze([('os_pick_CLIP.txt', 8, 400, self.N, ''), ('os_pick_CLEAN.txt', 2, 400, self.N, '')]); self.assertEqual((rc, runs), (0, ['os_pick_CLIP.txt']), o); self.assertRegex(o, r'(?m)^ +evidence/os_pick_CLIP\.txt +400 s$'); self.assertRegex(o, r'not re-run.*os_pick_CLEAN\.txt'); self.assertRegex(o, r'(?m)^os_pick_CLIP\.txt +MATCH')
+    def test_all_when_cheap(self):
+        rc, o, runs = self.freeze([('os_pick_CLIP.txt', 8, 400, self.N, ''), ('os_pick_CLEAN.txt', 2, 60, self.N, ''), ('os_pick_MID.txt', 4, 90, self.N, '')]); self.assertEqual((rc, runs), (0, ['os_pick_CLIP.txt', 'os_pick_MID.txt', 'os_pick_CLEAN.txt']), o); self.assertNotIn('not re-run', o)
+        self.assertEqual(self.freeze([('os_pick_CLIP.txt', 8, 400, self.N, ''), ('os_pick_CLEAN.txt', 2, None, self.N, '')])[2], ['os_pick_CLIP.txt'], 'no time in the file = not known to be cheap')
+    def test_only_files_that_count(self):
+        """another netlist, other constant parts, a failing file with an ACCEPT: the gate does not count them, so they are not the heaviest"""
+        rc, o, runs = self.freeze([('os_pick_A.txt', 4, 9, self.N, ''), ('os_pick_OLD.txt', 16, 9, 'deadbeef', ''), ('os_pick_LIN.txt', 16, 9, self.N, 'product: --set - | --linearize Q1 (Oracle: full circuit)\n'), ('os_pick_BAD.txt', 16, 9, self.N, 'FAIL os-pick: x\n')]); self.assertEqual((rc, runs), (0, ['os_pick_A.txt']), o)
+    def test_a_re_run_that_does_not_confirm(self):
+        rc, o, runs = self.freeze([('os_pick_CLIP.txt', 8, 5, self.N, ''), ('os_pick_CLEAN.txt', 2, 5, self.N, '')], tell='=> os-pick: no tested OS reaches the limit\n'); self.assertEqual((rc, runs), (1, ['os_pick_CLIP.txt'])); self.assertRegex(o, r'(?m)^freeze +FAIL os_pick_CLIP\.txt: fresh os-pick does not confirm --os 8')
+
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1])
