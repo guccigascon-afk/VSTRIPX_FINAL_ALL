@@ -173,7 +173,7 @@ def make_project(p_dir, tgmk, name='dut'):
         '=== 4B vs 4A ORACLE (+10 dBu)\n'
         'Null (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n'
         'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
-        'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
+        'H2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
         'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
         '=> PASS\n'
     )

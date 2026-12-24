@@ -49,7 +49,7 @@ def wr(p, t):
 
 
 LEVEL = ("=== 4B vs 4A ORACLE ({lv} dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n"
-         "H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n")
+         "H2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n")
 
 try:
     for d in ("netlist", "spice", "source", "sources/ev"):
