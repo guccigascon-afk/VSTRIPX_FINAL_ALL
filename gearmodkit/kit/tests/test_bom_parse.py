@@ -128,6 +128,7 @@ with tempfile.TemporaryDirectory(prefix='gmk_bomp_') as td:
     refused('D2 two values beside one ref', 'R1   10k   22k\n', ('R1',), say=['22k'])
     for sep in ('   ', ' '): same(f'D2 a type or value that is a bare number, header without qty ({sep!r})', '\n'.join(sep.join(r) for r in (('Reference', 'Value', 'Footprint'), ('U1,U2', '555', 'DIP8'), ('R1', '1', '0603'), ('C1', '10n', '0805'))) + '\n', {'U1': '555', 'U2': '555', 'R1': '1', 'C1': '10n'})
     same('D2 a unit one space off is no extra column', 'Ref Value Description\nC1 10 nF\nC2 22n Film\n', {'C1': '10n', 'C2': '22n'})
+    refused('D2 a header, but a row of other word count: 1 or 2?', 'Value Reference Qty\n1 R1, R2 2\n', ('R1',), line=2)
     refused('D2 no header: 555, a qty or the type?', 'U1,555,Op-amp\n', ('U1',), '.csv', say=['555'])
     refused('D2 no header: 555 behind a qty', 'U1,1,555\n', ('U1',), '.csv', say=['555'])
     refused('D2 no header: a value of 1 beside a chip size', 'R1,1,0603\n', ('R1',), '.csv', say=['0603'])

@@ -438,7 +438,7 @@ def cmd_bom_parse(a):
         nc = any(_NC.match(c) for c in [v, d, *(own if columns else [])]) or bool(_DNP.search((' | ' if columns else ' ').join(own)))
         if nc and v and not _NC.match(v): notes.append(f'line {ln}: {" ".join(refs)} not fitted, says the remark: {raw}')
         if not v and d and not nc: v = d; notes.append(f'line {ln}: no value for {" ".join(refs)}, description used: {d}')
-        one = H and H['n'] == 1
+        one = columns and H and H['n'] == 1                       # else no header vouches for the value
         left, lead = _left_over(refs, v, own, known, own if one else own[-1:] if columns and vote >= 0 else []); wrong = f'{" ".join(left)} on the same line not read' if left else '' if nc else _wrong_value(refs, v, q, own, one)
         if wrong: fails.append(f'FAIL line {ln}: {" ".join(refs)}: {wrong} (in a .txt copy write one part per line, `R1 10k`): {raw}'); continue
         if lead: notes.append(f'line {ln}: {" ".join(lead)} taken as a lead spacing, not as a part: {raw}')
