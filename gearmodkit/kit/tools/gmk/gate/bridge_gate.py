@@ -44,7 +44,7 @@ def _regen_generated(root, cfg, netp):
         cmd = [sys.executable, '-I', os.path.join(HERE, 'gmk.py'), 'dk', 'emit', os.path.relpath(netp, root), '--models', lib_p, '--map', map_p,
                '--config', ';'.join(cfgs), '--name', name] + args
         for k in ('rs', 'load', 'gnd'):
-            if k in circ: cmd += [f'--{k}', circ[k]]
+            if circ.get(k, '-') != '-': cmd += [f'--{k}', circ[k]]      # '-' = not given
         with tempfile.TemporaryDirectory(prefix='gmk_regen_') as td:
             r = subprocess.run(cmd + ['--outdir', td], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, cwd=root)
             gp = os.path.join(td, stem)

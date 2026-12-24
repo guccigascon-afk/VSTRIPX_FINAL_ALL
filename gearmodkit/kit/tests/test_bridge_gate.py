@@ -179,6 +179,19 @@ def main():
     linear('os-pick of another netlist', [0], True, psha='deadbeef')
     linear('the emit: line names no part', [0], True, lin='', pick='')
     linear('a header that the release does not make again (not on the dsp: line)', [0], True, listed=False)
+    # the release makes the header again: a product without --load has `load -` in its header, which is no --load to pass on (dk refuses it since 24/12: every such product was red)
+    import shutil
+    from gmk.gate.bridge_gate import _regen_generated
+    BS = os.path.join(KIT, '..', 'fixtures', 'bridge_suite')
+    for label, load in (('no --load', []), ('--load OUT,0V=24k', ['--load', 'OUT,0V=24k'])):
+        with tempfile.TemporaryDirectory() as td:
+            for f in ('ce_bjt.net', 'models.lib', 'sync_map.tsv'): shutil.copy(os.path.join(BS, f), td)
+            r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'dk', 'emit', 'ce_bjt.net', '--models', 'models.lib', '--map', 'sync_map.tsv', '--in', 'IN', '--out', 'OUT', *load, '--config', 'MAIN=', '--name', 'ce', '--outdir', '.'], cwd=td, capture_output=True, text=True, encoding='utf-8'); hp = os.path.join(td, 'ce_dk.h')
+            assert r.returncode == 0, r.stdout + r.stderr
+            cfg = {'dsp': ['ce_dk.h'], 'emit': ['ce_dk.h', '--in', 'IN', '--out', 'OUT']}; e = _regen_generated(td, cfg, os.path.join(td, 'ce_bjt.net')); print(f"{'PASS' if not e else 'FAIL'} header made again, {label}: {e}"); bad += bool(e)
+            with open(hp, encoding='utf-8') as fh: s = fh.read()
+            with open(hp, 'w', encoding='utf-8') as fh: fh.write(s.replace('constexpr int NS = ', 'constexpr int NS = 1'))
+            e = _regen_generated(td, cfg, os.path.join(td, 'ce_bjt.net')); ok = len(e) == 1 and 'differs from a fresh' in e[0]; print(f"{'PASS' if ok else 'FAIL'} ... {label}, edited by hand: {e}"); bad += not ok
     # 0.16.20 stage guide: audit-diff FAIL does not move on; MODEL GAP moves on only once DECISIONS.md states it
     from gmk.stage import _next_dsp
     for label, body, dec, want in (('PASS moves on', '=> PASS audit-diff', '', False), ('FAIL stays at audit-diff', '=> FAIL audit-diff (2 row(s) above tolerance)', '', True),
