@@ -89,7 +89,7 @@ def handle_session_start(payload):
                 ver_p = os.path.join(d, 'VERSION')
             ver = open(ver_p, encoding='utf-8').read().strip() if os.path.isfile(ver_p) else '?'
             msgs.append(
-                f"[gear-mod-kit {ver}] Kit workspace detected. Check `STATE.md` / `CLAUDE.md`; "
+                f"[gear-mod-kit {ver}] Kit workspace detected. Check `CLAUDE.md` / `docs/NEXT_AGENT_PROMPT.md`; "
                 f"run `python -X utf8 -I kit/tools/gmk.py selftest --fast` & `version --write` after tool edits."
             )
             break

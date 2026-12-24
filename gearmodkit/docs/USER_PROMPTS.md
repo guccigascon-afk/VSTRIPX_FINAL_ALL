@@ -1,5 +1,7 @@
 # Yêu cầu của user (Thang) — gom từ chat 2026-12-06
 
+> 24/12: `STATE.md`, `docs/archive/`, `evidence/archive/` nhắc trong file này đã xóa khỏi cây (`ea2f85e`). Tra bằng `git show 2507e25:gearmodkit/<đường dẫn>`. Việc đang mở chỉ ở `docs/NEXT_AGENT_PROMPT.md`.
+
 KHÔNG thuộc kit, KHÔNG vào bản phát hành (cùng CLAUDE.md, AUDIT_BRIEF.md, AGENT_ERRORS.md).
 Nguồn: (a) tin nhắn sau compact, trích gần nguyên văn kèm giờ NZ; (b) phần trước compact chỉ có từ bản tóm tắt phiên, KHÔNG đọc lại nguyên văn được → đánh dấu [tóm tắt]. Cột STATE = đã vào `STATE.md` chưa (đã grep 2026-12-06 20:10).
 
@@ -124,3 +126,52 @@ Chắc chưa? Xong là xong thế nào? Đã có trong STATE chưa? Đã đọc 
 - 23/12 khoảng 21:40 (NGUYÊN VĂN, kèm file `gmk_enhancement_proposal_v5.md` sha256 `4e0ccac0…` và bản tóm tắt của Gemini): "được, anh duyệt nhưng chưa làm vội, thêm vào list (số sách, note, log các thứ không biết ông sắp xếp, update thế nào đây, hết quota giữa chừng muốn đi tiếp thì làm sao ? mở chat mới prompt toàn bộ lại từ đầu à ?)" -> sổ #48; phần nối việc ở `NEXT_AGENT_PROMPT.md` viết lại theo hiện trạng.
 
 - 23/12 khoảng 21:40 (NGUYÊN VĂN): "yêu cầu: thay cho repeated making excuses "muốn tiếng thật nhất phải có máy thật", tìm cách enhance bộ kit với đúng mục đích của nó, thay cho trùng lặp, nhắc đi nhắc lại, làm qua loa, search qua loa như vụ MP573 và Neve / sao biết ? phán đâu ? có chứng minh được không ? nguồn đâu? có output lệnh thô hoặc nguồn sơ cấp không? đã biết trong quá khứ đã có gear thật, đã làm nhưng không thành công, fit/optimize loop đi đến revision mấy trăm vẫn sai bét không ? goal là gì ? kit cho ai ? tôi không trách gì, just want to set it straight, i have made myself clear a lot of time." Sau đó: "anh mệt rồi, nhắc từ 17/12 lại nhắc lại" -> đưa thang nguồn 17/12 vào `kit/AGENTS.md`, không hỏi lại.
+
+- 23/12 khoảng 21:55 (NGUYÊN VĂN): "giờ sao em nhỉ? anh có nên bỏ cuộc không ? em bỏ cuộc rồi à ? giờ mình prioritize cái gì nhỉ, just one thing at time ? ok" -> ưu tiên bộ kit. Sau đó: "4 5 bản proposal của gemini và các ý tưởng của nó được sử dụng rồi chứ ? cái gì fit vòng lặp, kiểm vòng lặp kín gì đó và các ý tưởng, đề xuất khác ?" -> `proposal_items.tsv` (đủ mọi bản, gồm V4): 93 mục, 55 đã chốt, 38 chưa (33 open, 5 queued); fit + vòng kín đã thử nhưng chưa vào kit, xếp thành bước 2b.
+
+- 23/12 khoảng 22:00 (NGUYÊN VĂN): "thế coi như chat này + chat với gemini anh ngồi từ tối qua vứt hết đi hả em ?" -> không; đã liệt kê PR đã merge, gộp đủ các bản đề xuất vào một bảng.
+
+- 23/12 khoảng 22:03 (NGUYÊN VĂN, trọng tâm): "thôi anh mất kiên nhẫn, không muốn kéo đến 2027, gọi team ra làm việc, lead /superpowers:executing-plans carefully [trích danh sách fix gear em kể] cái này làm tay, làm chay, thì chỉ có ở trong chat này, không vào kit, gear khác không cộng hưởng thì cũng bình thường thôi, đừng ảo tưởng sức mạnh, agent khác cũng làm được, nhiệm vụ khó hơn là làm tool/kit(GMK) cho agent khác không làm chay cơ (that's the whole point of the kit)" -> thước đo của kit là số chỗ agent lạ phải làm tay; THẺ xếp lại.
+- 23/12 khoảng 22:50 (NGUYÊN VĂN): "sắp hết quota, push và bàn giao" -> hai agent dừng, mọi nhánh đã push, THẺ NỐI VIỆC viết lại.
+
+- 24/12 19:41 NZ (NGUYÊN VĂN, bỏ link phiên chat): "nhớ dùng skills/connectors sẵn có, superpower, tdd, kiểm định cơ học 3 cửa, phân tích kiến trúc, và refactor lại theo kiến trúc phù hợp, chỉ rà soát dọn dẹp, clean up, sanitize, sync, hợp nhất mọi thứ, dọn dẹp repo, branches, revise plan, lock in, etc... cái gì thừa xóa đi, bỏ ra cho đỡ nhầm lẫn, rối rắm, nhưng đừng để phải ngồi chờ CI đến hết năm [@VSTRIPX và kit agent prompt] that chat went wrong over that (just waiting for CI and full self test, etc...)" -> dọn docs, branches, gộp plan về `NEXT_AGENT_PROMPT.md`; luật "không ngồi chờ CI" vào §1.
+
+- 24/12 19:42 NZ (NGUYÊN VĂN): "chứ bây giờ dọn thì có phải chạy lại full selftest không ? hay không ảnh hưởng ?" -> sửa docs không cần; mức test ghi ở `NEXT_AGENT_PROMPT.md` §1.
+
+- 24/12 19:48 NZ (NGUYÊN VĂN, kèm `phase2_1_runtime_solver.patch`, `phase2_2_fit_and_check_deck.patch`): "/using-superpowers plugin
+gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn tất: bắt được 1 lỗi Critical ẩn trên PR #51 (17eecd5) trước khi merge, dựng sẵn 2 file patch Phase 2.1 + 2.2 đã pass TDD RED→GREEN, và xác minh xong nguồn sơ cấp cho Phase 2.3 (hph v0.2.0)."
+"1. SỬA KHẨN PR #51 (`feat/phase1-kit-v2-green`) TRƯỚC KHI MERGE:
+   `test_d1_verify_cpp_shipped.py` đang FAIL (rc=1) trên `17eecd5` vì `dk/emit.py:31` thêm dòng 4 `// gmk dk args | ...` nhưng `gearmodkit/kit/tools/gmk/gate/bridge_gate.py:54` chưa bỏ qua dòng này khi so sánh `norm(L)`.
+   - Vá `bridge_gate.py:54` để lọc bỏ dòng bắt đầu bằng `// gmk dk args |` (tương tự dòng 2).
+   - Chạy `python3 -I gearmodkit/kit/tests/test_d1_verify_cpp_shipped.py` (phải rc=0), cập nhật `kit/MANIFEST`, push vào PR #51 và merge khi CI xanh.
+
+2. SAU KHI PR #51 MERGE -> VÀO THẲNG PHASE 2 BẰNG 2 PATCH ĐÃ KIỂM ĐỊNH:
+   - PR Phase 2.1: áp `phase2_1_runtime_solver.patch`, chạy `bundle_runtime.py --check`, sync vendored copies nếu cần, cập nhật `MANIFEST`.
+   - PR Phase 2.2: áp `phase2_2_fit_and_check_deck.patch`, chạy `test_fit_curve_v2.py`, `test_fit_closed_loop.py`, `test_check_deck.py`, cập nhật `MANIFEST`.
+   - PR Phase 2.3: gắn `hph v0.2.0` (`sha256 7dfb3bde9f2484ee203e8dc7067f6557a9e1f29ec46d65cbc0cab014b2931d04`) chạy song song `bridge-windows` trong `ci.yml` + `_validate_hph()` ở `validators.py`."" -> đoạn trong ngoặc kép là lời Gemini Thang chuyển, chưa phải bằng chứng; Phase 2.1 và 2.2 + 2.3 giao hai nhánh riêng, mỗi nhánh tự tái hiện lỗi trước.
+
+- 24/12 19:49 NZ (NGUYÊN VĂN): "Sau đó phân công nhiệm vụ luôn cho các subagent như plan đã bàn, bỏ qua refactor kiến trúc nếu không hợp lý, vì việc vẫn còn nhiều" -> không refactor kiến trúc; ghi ở `NEXT_AGENT_PROMPT.md` §1.
+
+- 24/12 20:05 NZ (NGUYÊN VĂN): "ủa, hợp nhất docs, chốt plan phải đi trước chứ sao lại làm song song, thế hợp nhất xong để đấy à ? plan vứt xó à ? tôi thực sử không hiểu bạn tính thế nào ? is this a joke ?" -> dừng hai việc Phase 2, chốt sổ việc trước.
+
+- 24/12 20:06 NZ (NGUYÊN VĂN): "lại bât đầu dở chứng,... chuẩn bị 7749 plan, cứ prompt cái gì là cắm mắt cắm mũi làm, không hiểu vì sao ? thế giải thích vì sao lại chạy 3 task song song ? giải thích rõ, kiểm điểm, viết vào agent error" -> `AGENT_ERRORS` #172.
+
+- 24/12 20:08 NZ (NGUYÊN VĂN): "thế là bạn đổ lỗi cho mình prompt, mình không biết gì, mình sai mình nhận, không sao, nhưng giờ bạn xem lại, plan lại" -> lỗi của agent, không phải của prompt; xếp lại thứ tự.
+
+- 24/12 20:09 NZ (NGUYÊN VĂN): "thế 2 subagent kia bỏ đi à ? phase 1 là gì 2 là gì 3 là gì tôi không đọc" -> mỗi chặng trong sổ việc có một dòng lời thường.
+
+- 24/12 20:11 NZ (NGUYÊN VĂN): "Ừ, thi trước" (trả lời câu "Làm theo thứ tự vá, thi, rồi nâng cấp nhé?") -> thứ tự đã chốt ở `NEXT_AGENT_PROMPT.md` §2.
+
+- 24/12 20:15 NZ (NGUYÊN VĂN): "Ừ, merge #52 luôn" (trả lời câu "Khi PR #51 đã merge và test của #52 xanh, mình cho merge #52 luôn nhé?").
+
+- 24/12 20:15 NZ (NGUYÊN VĂN, kèm `phase2_3_hph_smoke.patch` sha256 `16e1dad6…`): "gemini báo "Cập nhật tiếp sức cho Phase 2 (đã kiểm chứng thực tế trên `ngspice-39` và `178aaed`):
+1. LỖI THẬT TRONG `phase2_2_fit_and_check_deck.patch` (`gearmodkit/kit/tools/fit_curve.py:487`):
+   `wrdata ver_out.txt -i(VC) -i(VB)` bị `ngspice-39` parse thành phép trừ (chỉ xuất 1 cột -> 100% BJT verify ra `nan`).
+   Khi áp 2.2, đổi dòng 487 thành:
+   `ctrl_lines += [f'alter VB = {vbe:g}', f'alter VC = {vce:g}', 'op', 'let _ic = -i(VC)', 'let _ib = -i(VB)', 'wrdata ver_out.txt _ic _ib', 'destroy all']`
+   và thêm 1 test BJT vào `test_fit_curve_v2.py`.
+2. ĐÃ CÓ SẴN PATCH PHASE 2.3 (`phase2_3_hph_smoke.patch`, áp sạch trên `178aaed`, 17/17 test PASS, `S5_release_gate.md`=2046B <=2KB, `ci.yml` YAML OK):
+   Lưu ý binary `hph v0.2.0` cần GLIBC 2.38/2.39 (chạy được trên CI `ubuntu-24.04`, không chạy trên Debian 12 cũ).
+3. CẢNH BÁO TRƯỚC PHASE 3: Đối chiếu đủ 55 dòng `HANDWORK.md` (`gmk-gears#24`) cho thấy sau 2.1+2.2+2.3 vẫn còn 31 dòng làm tay phía kit (mục tiêu `<=10`, 0 script tay). Sau khi xong 2.1–2.3, ưu tiên chốt thêm Top 5 micro-fix 7749 (`spice --sens/--override`, `audit --rs` + full log, `sources/gmk -h`, `dk op` mặc định in áp + `dk bridge` tự ghi Gate, `anchor -h`) rồi mới chạy Phase 3 MP566 Re-Exam."" -> ghi vào mục 2.0, 2.2, 2.3; thứ tự vá, thi, nâng cấp giữ nguyên.
+
+- 24/12 20:15 NZ (NGUYÊN VĂN): "cấm hỏi duyệt nữa, auto pilot on, tôi đi ra ngoài" -> chạy tiếp theo sổ đã chốt, không dừng để hỏi.

@@ -2,6 +2,19 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.31 (24/12) — Phase 1 (PR #46, #47, #51)
+- `gmk ac` từ chối đèn, diode, BJT, JFET nằm trên đường `--in` → `--out`, trừ khi có `--allow-open`.
+- `sources`: không giả User-Agent trình duyệt khi bị 403; trang mở được mà ít chữ ghi `NO_TEXT`; câu trích trượt thì trang được cất ở `_pending`; `sources grep` bỏ qua sổ của chính kit.
+- `os-pick`: Oracle hỏng thì in đúng tín hiệu, mức, mẫu; giữ pot đã `--set`; nhận `--flag=val`; cảnh báo gain đỉnh > 20 dB.
+- Card `12AT7`/`ECC81` có dòng lưới (nguồn: luận án Dempwolf, ghi trong `audio_std.lib`). Op-amp ngoài danh sách sẵn dùng được qua `.lib` hoặc cờ. `bom-diff` in số dòng bị bỏ qua.
+- Nền SAT: `reset()` đưa engine về trạng thái sạch.
+
+## 0.16.31 (23/12) — việc làm tay ở từng gear đưa vào kit
+- `fit_curve.py` diode, zener, BJT, JFET: ngspice làm mô hình linh kiện, thay bốn bộ giải tự viết. Zener fit thêm `NBV`. Sai lệch lớn nhất so với sự thật (nhiễu 1,5 %, 5 lần): zener 5,1 V 63,8 % → 1,16 %, zener mềm 2,4 V 1720 % → 1,45 %; các loại khác như cũ. Cần cài ngspice.
+- BJT thiếu `VBBE` mà tiếp giáp B-E bị đẩy ngược quá 5 V: WARN nêu tên transistor, số vôn, khóa cần thêm và nguồn số (`dk thd`, `audit-4b`, `dk emit`, `dk partition`, `dk bridge`, `os-pick`). Lúc sinh DSP kit tự thử +6 dBFS, pot như `--set` và pot = 1. `dk emit` thiếu `--vfs-in`: NOTE theo giả định 0 dBFS = +24 dBu.
+- `audit-4b`: hài to và bằng nhau ở hai bên = `THD ... PASS` kèm trị số hài to nhất; trước đây in "mức quá nhỏ để kết luận". Mọi hài dưới ngưỡng nghe: vẫn là chưa kết luận.
+- Lệnh mới `dk regen <dsp>`: sinh lại DSP từ header của chính nó sau khi đổi trị số, in khác biệt trước/sau. Header sinh ra có thêm dòng `// gmk dk args`.
+
 ## 0.16.31 (23/12) — BJT đánh thủng ngược B-E (runtime `471d7de0`)
 - Khóa card mới, tùy chọn: `VBBE` (V, mặc định 0 = tắt), `NBBE` (1), `IBBE` (1e-6 A), tên theo VBIC. Dòng base thêm `-IBBE·exp(-(vbe+VBBE)/(NBBE·Vt))`, không thêm ẩn. Không có `VBBE`: header sinh ra và đầu ra giống từng bit bản cũ (TS500, MP573, rude tube; mono, stereo; có và không AVX2).
 - `gmk spice` thêm diode B-E cho transistor có `VBBE` (ngspice bỏ qua khóa này). Diode nằm ngoài RB, RE: chỉ gần đúng khi tiếp giáp B-C cũng dẫn (MP573 burst +24 dBFS: 175 ms, đặt ở tiếp giáp trong 160 ms = bộ giải DK).

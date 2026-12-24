@@ -19,4 +19,4 @@
 - Không sửa netlist (trả lại dưới `## Trả lại từ DSP` trong `DECISIONS.md`); không gõ tay trị số (dùng `// gmk:off ... // gmk:on`).
 
 ## Xử lý kẹt
-- `SHADOW`/`STALE`: chạy lại `gen_consts.py`/`dk emit`. Newton fail/lệch `spice`: kiểm `V+`/`V-` ở `sync_map.tsv` hoặc tăng `--ppc`.
+- `SHADOW`/`STALE`, đổi trị số: `gmk.py dk regen dsp` (in trước/sau) hoặc `gen_consts.py`. Newton fail/lệch `spice`: kiểm `V+`/`V-` ở `sync_map.tsv` hoặc tăng `--ppc`.
