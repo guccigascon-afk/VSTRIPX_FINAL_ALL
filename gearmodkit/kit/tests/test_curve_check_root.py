@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """`curve-check --root <Project>`: relative paths are read in the Project and the evidence goes there, from any folder, in the form the VERIFIED gate reads. Usage: test_curve_check_root.py <gmk.py>"""
-import math, os, shutil, subprocess, sys, tempfile, unittest
+import math, os, re, shutil, subprocess, sys, tempfile, unittest
 GMK = os.path.abspath(sys.argv[1]); sys.path.insert(0, os.path.dirname(GMK))
 from gmk.core import curve_evidence_err
 NG = shutil.which('ngspice')
@@ -16,6 +16,7 @@ class Root(unittest.TestCase):
     def good(self, *a):
         rc, o = self.cc(*a); self.assertEqual(rc, 0, o); self.assertEqual(os.listdir(self.t), ['proj'], 'written outside the Project')
         self.assertIsNone(curve_evidence_err(self.P, self.P + '/spice/models.lib', 'D_TEST'))
+        cmd = re.findall(r'(?m)^# cmd: (.*)$', open(self.P + '/evidence/curve_D_TEST.txt', encoding='utf-8').read()); self.assertEqual(cmd, ['gmk.py curve-check spice/models.lib D_TEST d.csv --kind diode --out evidence/curve_D_TEST.txt'], 'what `freeze` runs again in the Project')
     @unittest.skipUnless(NG, 'NOT RUN: ngspice')
     def test_paths_of_the_project(self): self.good()
     @unittest.skipUnless(NG, 'NOT RUN: ngspice')
