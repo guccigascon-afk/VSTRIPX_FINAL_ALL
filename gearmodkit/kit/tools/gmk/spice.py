@@ -573,7 +573,7 @@ def cmd_spice(a):
         for l in o.splitlines():
             if re.match(r'\s*v\(', l.lower()) or 'error' in l.lower(): print(l.strip())
         if len(all_nodes) > 60: print(f'({len(all_nodes) - 60} more; --print X to select)')
-        got = set(re.findall(r'(?m)^\s*v\(([^)]*)\)\s*=', o.lower())); lost = [x for x in shown.split(',') if x.strip() and x.strip().lower() not in got]
+        got = set(re.findall(r'(?m)^\s*v\(([^)]*)\)\s*=', o.lower())); lost = [x for x in shown.split(',') if x.strip() and x.strip().lower() not in got and x.strip() not in gnd | {'0'}]
         if lost and opt['--print']: raise SystemExit(f'FAIL spice op: no voltage for {", ".join(lost)}: not a node of this deck, or ngspice stopped (its own lines are above)')
         if shown and not got or re.search(r'(?mi)^\s*error\b|interrupted due to error', o): raise SystemExit('FAIL spice op: ngspice stopped with an error (its own lines are above)')
         if lost: print(f'# no voltage (part not modelled, so the node is not in the deck): {", ".join(lost)}')

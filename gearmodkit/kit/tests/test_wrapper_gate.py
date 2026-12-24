@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
     for name, k, say in (('a failing report', dict(line='FAIL the plugin is not Engine: stereo channel 0, plugin = -0.1 x Engine, at drive=0', rc='# callback_rt (rc 6)', end='=> FAIL'), '-0.1 x Engine'),
                          ('a failing report with its last line turned into PASS', dict(line='FAIL the plugin is not Engine: stereo channel 0, plugin = -0.1 x Engine, at drive=0'), '-0.1 x Engine'),
                          ('PASS without the comparison line', dict(line=''), 'PLUGIN = ENGINE'), ('0 settings compared', dict(line='PLUGIN = ENGINE to the last bit: 0 settings of 3 control(s), stereo and mono, latency 69'), 'PLUGIN = ENGINE'),
-                         ('a cut file', dict(end=''), '=> PASS'), ('no dsp stamp', dict(stamp=''), 'STALE'), ('an older callback_rt.cpp', dict(har='# callback_rt sha256 00000000'), 'callback_rt'),
+                         ('a cut file', dict(end=''), '=> PASS'), ('callback_rt stopped with rc 4', dict(rc='# callback_rt (rc 4)'), 'rc 0'), ('no dsp stamp', dict(stamp=''), 'STALE'), ('an older callback_rt.cpp', dict(har='# callback_rt sha256 00000000'), 'callback_rt'),
                          ('another VST3', dict(vst='# vst3 T.vst3 sha256 0123456789abcdef'), 'T.vst3'), ('no VST3 line', dict(vst=''), 'vst3')):
         wr(E, good(**k)); n, b = gate(P); chk(f'{name} -> FAIL', b != 'PASS' and say in b, b)
     wr(E, good()); wr(os.path.join(S, 'PluginProcessor.cpp'), 'int plugin; // b.applyGain(-0.1f)\n')
@@ -51,6 +51,14 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
     wr(E, good()); wr(os.path.join(P, 'evidence', 'wrapper_old.txt'), good(line='FAIL x', end='=> FAIL'))
     n, b = gate(P); chk('a second report that FAILs is not hidden by the good one', 'wrapper_old.txt' in b, b)
     os.remove(os.path.join(P, 'evidence', 'wrapper_old.txt'))
+    wr(os.path.join(P, 'evidence', 'wrapper_notes.md'), 'what the wrapper does: nothing but call Engine\n'); wr(os.path.join(S, '.DS_Store'), 'x')
+    n, b = gate(P); chk('a note named wrapper_notes.md and a .DS_Store block nothing', b == 'PASS', b)
+    B = os.path.join(td, 'p [v2]'); shutil.copytree(P, B); n, b = gate(B); chk('a project folder with [ ] in its name', n == 1 and b == 'PASS', (n, b))
+    import gmk.gate.wrapper_gate as wg; keep = wg.HARNESS; wg.HARNESS = [os.path.join(td, 'gone.cpp')]
+    try: b = gate(P)[1]
+    except SystemExit as e: b = f'exit {e}'
+    except OSError as e: b = f'crash {e}'
+    wg.HARNESS = keep; chk('a kit copied without VDL_COMP_DSP_Base -> a FAIL line, no crash', 'VDL_COMP_DSP_Base' in b and not b.startswith(('exit', 'crash')), b)
     wr(os.path.join(P, 'netlist', 'ce.net'), rd(os.path.join(BS, 'ce_bjt.net'))); wr(os.path.join(P, 'DECISIONS.md'), dec + '\n## Netlist (nguồn duy nhất)\n| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n')
     rc, o = run(GMK, 'lock', 'netlist/ce.net', '--name', 'R1', '--root', '.', cwd=P); assert rc == 0, o
     rc, o = run(GMK, 'check', '--root', P, '--release'); chk('check --release prints the line', 'wrapper     PASS' in o, [l for l in o.splitlines() if 'wrap' in l] or o)
@@ -75,7 +83,12 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
         dp = os.path.join(Q, 'DECISIONS.md'); wr(dp, rd(dp).replace('- dsp_src: <dsp/source/*>', '- dsp_src: dsp/source/*'))
         rc, o = run(WC, 'dsp', '--juce', J, '--save', 'evidence/wrapper.txt', cwd=Q); n, b = gate(Q)
         chk('real VST3, untouched: rc 0, PLUGIN = ENGINE, and check --release takes the file', rc == 0 and 'PLUGIN = ENGINE' in o and b == 'PASS', (rc, o, b))
-        cpp = os.path.join(D, 'source', 'PluginProcessor.cpp'); s = rd(cpp); a = 'bypassOn,nullptr,0);\n#else'; assert s.count(a) == 1
+        cpp = os.path.join(D, 'source', 'PluginProcessor.cpp'); hh = cpp[:-3] + 'h'; s = rd(cpp); h = rd(hh)
+        for f, t, x, y, say in ((hh, h, 'setLatencySamples(engine.latencySamples())', 'setLatencySamples(sr>50000.?0:engine.latencySamples())', 'latency'),
+                                (cpp, s, 'state.replaceState(juce::ValueTree::fromXml(*x))', '(void)x', 'saved'), (cpp, s, 'bypass->load(std::memory_order_relaxed)>.5f', 'false', 'bypass'),
+                                (cpp, s, ',vdl_comp::kSkew[i])', ',vdl_comp::kSkew[i]*.5f)', 'half way')):
+            assert t.count(x) == 1, x; wr(f, t.replace(x, y)); rc, o = run(WC, 'dsp', cwd=Q); wr(f, t); chk(f'{y} -> rc 1, said', rc == 1 and 'FAIL' in o and say in o, (rc, o))
+        a = 'bypassOn,nullptr,0);\n#else'; assert s.count(a) == 1
         wr(cpp, s.replace(a, a.replace('\n', 'b.applyGain(-0.1f);\n'))); n, b = gate(Q); chk('the -0.1 of the audit, evidence kept -> FAIL STALE', 'STALE' in b, b)
         rc, o = run(WC, 'dsp', '--save', 'evidence/wrapper.txt', cwd=Q); n, b = gate(Q)      # the JUCE folder is remembered by the build
         chk('the -0.1 of the audit, evidence made again -> rc 1, plugin = -0.1 x Engine, and check --release FAILs', rc == 1 and 'plugin = -0.1 x Engine' in o and '-0.1 x Engine' in b, (rc, o, b))

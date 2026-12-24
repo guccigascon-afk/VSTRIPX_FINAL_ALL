@@ -37,7 +37,7 @@ def main(a):
             r = run(*c)
             if r.returncode: print((r.stdout + r.stderr)[-3000:] + f'\nFAIL {" ".join(c[:3])} ended with rc {r.returncode}\n=> FAIL'); return 1
         exe = [p for p in (os.path.join(build, d, 'callback_rt' + x) for d in ('Release', '') for x in ('.exe', '')) if os.path.isfile(p)]
-        vst = sorted(glob.glob(os.path.join(build, '*_artefacts', '**', '*.vst3'), recursive=True)); vst = [v for v in vst if '.vst3' not in os.path.dirname(v)]
+        vst = sorted(glob.glob(os.path.join(glob.escape(build), '*_artefacts', '**', '*.vst3'), recursive=True)); vst = [v for v in vst if '.vst3' not in os.path.dirname(v)]
         if not exe or len(vst) != 1: print(f'FAIL the build left {len(exe)} callback_rt and {len(vst)} .vst3 in {build}, expected 1 and 1 (old builds: delete them)\n=> FAIL'); return 1
         r = run(exe[0], cwd=build)
     except subprocess.TimeoutExpired as e: print(f'FAIL {os.path.basename(str(e.cmd[0]))} did not finish in {limit:g} s\n=> FAIL'); return 1

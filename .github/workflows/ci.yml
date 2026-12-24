@@ -124,6 +124,10 @@ jobs:
         run: |
           export HPH="$(find "$RUNNER_TEMP/hph" -name hph -type f | head -n 1)"
           python3 -I gearmodkit/kit/tools/extra/hph_check.py "$(find "$RUNNER_TEMP/p/dsp/build" -name '*.vst3' -type d | head -n 1)" --root "$RUNNER_TEMP/p"
+      - name: a gain of -0.1 around Engine must not pass
+        run: |
+          p="$RUNNER_TEMP/p"; f="$p/dsp/source/PluginProcessor.cpp"; sed -i 's/bypassOn,nullptr,0);/&b.applyGain(-0.1f);/' "$f"; grep -c 'applyGain(-0.1f)' "$f"
+          if python3 -I gearmodkit/kit/tools/extra/wrapper_check.py "$p/dsp" --root "$p" > "$p/neg.txt"; then exit 1; fi; grep 'plugin = -0.1 x Engine' "$p/neg.txt"
 
   bridge-windows:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository

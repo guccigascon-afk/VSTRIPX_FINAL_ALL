@@ -21,13 +21,15 @@ def _validate_wrapper(body, bn):
 def _wrapper_gate(root, cur_dsp=None):
     """-> (n, [problems]); n = 0: no plugin made by `dk bridge` here."""
     out = lambda f: {'superseded', 'fixtures', 'build'} & set(os.path.relpath(f, root).replace('\\', '/').split('/'))
-    dirs = sorted({os.path.dirname(f) for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True) if not out(f) and 'GMK_DK_BRIDGE' in read_text(f)[:400]})
+    dirs = sorted({os.path.dirname(f) for f in glob.glob(os.path.join(glob.escape(root), '**', 'CompModel.h'), recursive=True) if not out(f) and 'GMK_DK_BRIDGE' in read_text(f)[:400]})
     if not dirs: return 0, []
     how = 'run `python3 -I kit/tools/extra/wrapper_check.py dsp --juce <JUCE> --save evidence/wrapper.txt`'
-    files = [f for f in sorted(glob.glob(os.path.join(root, '**', 'wrapper*.*'), recursive=True)) if os.path.isfile(f) and not out(f) and f.lower().endswith(('.txt', '.log', '.md'))]
+    if not all(os.path.isfile(h) for h in HARNESS): return 1, ['this kit has no VDL_COMP_DSP_Base beside kit/ (callback_rt.cpp): use the whole package']
+    files = [f for f in sorted(glob.glob(os.path.join(glob.escape(root), '**', 'wrapper*.*'), recursive=True)) if os.path.isfile(f) and not out(f) and f.lower().endswith(('.txt', '.log', '.md'))
+             and (os.path.basename(f) == 'wrapper.txt' or re.search(r'^(?:# callback_rt |PLUGIN = ENGINE|FAIL the plugin)', read_text(f), re.M))]      # a note about the wrapper is not a report
     if not files: return 1, [f'nothing shows that the plugin does what Engine does: {how}']
     bad, made = [], set()
-    loose = [r for d in dirs for f in sorted(os.listdir(d)) if '.bak-' not in f and os.path.isfile(os.path.join(d, f)) for r in [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')] if r not in (cur_dsp or {})]
+    loose = [r for d in dirs for f in sorted(os.listdir(d)) if '.bak-' not in f and f[0] != '.' and os.path.isfile(os.path.join(d, f)) for r in [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')] if r not in (cur_dsp or {})]
     if cur_dsp is not None and loose: bad.append(f'Gate `dsp_src:` does not list {", ".join(loose[:4])}: an edit there would go unseen (write `- dsp_src: dsp/source/*`)')
     for f in files:
         bn = os.path.relpath(f, root).replace(os.sep, '/'); body = read_text(f); bad += _validate_wrapper(body, bn)
@@ -42,6 +44,6 @@ def wrapper_lines(root, cur_dsp):
     """-> [(text, ok)] for the `wrapper` line of check --release"""
     n, bad = _wrapper_gate(root, cur_dsp)
     if n: return [('PASS' if not bad else 'FAIL ' + ' | '.join(bad)[:900], not bad)]
-    if any(os.path.isfile(f) for f in glob.glob(os.path.join(root, '**', 'PluginProcessor.cpp'), recursive=True)):
+    if any(os.path.isfile(f) for f in glob.glob(os.path.join(glob.escape(root), '**', 'PluginProcessor.cpp'), recursive=True)):
         return [('NOT CHECKED (not a dk bridge plugin): nothing here shows that the plugin does what the measured DSP does', True)]
     return []

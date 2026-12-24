@@ -53,11 +53,11 @@ def _expand_refs(tok):
         out += [p] if not m.group(4) else [f'{m.group(1)}{i}' for i in range(int(m.group(2)), int(m.group(4)) + 1)]
     return out
 
-_NO_REASON = {'tbd', 'todo', 'none', 'nil', 'null', 'xxx', 'yes', 'skip', 'ignore', 'ignored', 'reason'}
+_NO_REASON = {'tbd', 'todo', 'none', 'nil', 'null', 'xxx', 'yes', 'skip', 'ignore', 'ignored', 'reason', 'na', 'later', 'unknown', 'idk'}
 
 def _is_reason(why):
-    """At least one real word (3 letters or more), not only refs, dashes or a placeholder."""
-    return any(len(re.sub(r'[\W\d_]', '', x)) >= 3 and x.strip('.,;:!?()').lower() not in _NO_REASON and not _expand_refs(x.strip(',')) for x in why.split())
+    """At least two letters that are not a reference designator or a placeholder."""
+    return sum(len(y) for x in why.split() if not _expand_refs(x.strip(',')) for y in [re.sub(r'[\W\d_]', '', x)] if y.lower() not in _NO_REASON) >= 2
 
 def _ignore_file(path, instances):
     """-> ({REF or BOARD.REF}, [FAIL lines]): parts outside the modelled part of the machine, one reason per line; none of them may be in the netlist."""

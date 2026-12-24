@@ -422,7 +422,7 @@ def dsp_stamp(root, cfg):
     files, errs = {}, []
     for pat in pats + list(cfg.get('lib') or []):
         hits = []
-        for h in sorted(glob.glob(os.path.join(root, pat), recursive=True)):
+        for h in sorted(glob.glob(os.path.join(glob.escape(root), pat), recursive=True)):
             if os.path.isfile(h): hits.append(h)
             elif os.path.isdir(h):   # `source/*` also stamps files in sub-folders (a change there must make evidence STALE)
                 for dp, dn, fn in os.walk(h):
