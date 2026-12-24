@@ -391,6 +391,7 @@ def curve_evidence_err(root, libp, name):
     m = re.search(r'^# curve-check (\S+) card sha256 ([0-9a-f]{8}) csv (\S+) sha256 ([0-9a-f]{8}) method (\S+)', body, re.M)
     if not m or m.group(1).upper() != name.upper() or not re.search(r'^=> PASS(?: \(.*\))?\s*$', body, re.M): return f'{name}: curve evidence unreadable or not PASS'
     if m.group(2) != card_sha(libp, name): return f'{name}: STALE curve evidence (model card changed since curve-check)'
+    if re.search(r'^# dropped .*--ia-min', body, re.M): return f'{name}: readings were left out with --ia-min (fine for a fit, not for VERIFIED: run curve-check on the whole table)'
     cp = os.path.join(root, m.group(3))
     if not os.path.isfile(cp) or sha(cp, 8) != m.group(4): return f'{name}: STALE curve evidence (CSV {m.group(3)} missing or changed)'
     km_ = re.search(r'^# kind (\w+)', body, re.M); ty_ = lib_cards(libp).get(name.upper(), ('',))[0]
@@ -458,7 +459,7 @@ def block_value_conflicts(text, blk, netp, boards, dec_name='DECISIONS.md'):
 
 def csv_method(path):
     """`method=` of the CSV's `# src=<id> page=<p> method=table|plot` header; 'missing' when absent."""
-    for l in open(path, encoding='utf8', errors='replace'):
+    for l in open(path, encoding='utf-8-sig', errors='replace'):
         if not l.startswith('#'): break
         m = re.search(r'\bmethod=(\w+)', l)
         if m: return m.group(1).lower()

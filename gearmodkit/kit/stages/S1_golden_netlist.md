@@ -6,7 +6,7 @@
 ## Bước
 - Tool: `gmk.py tools S1`.
 1. Dựng `netlist/<MÁY>_R1.net` đúng `.section <BOARD> 1` và pin. Gate `- schematic: <id>` = bản vẽ đã đọc; không có: `NONE <lý do>`, cấm phát hành.
-   - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist hay ghi tỉ số tổng (2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau biến áp.
+   - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist hay ghi tỉ số tổng (2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau.
 2. `python3 -I <kit>/tools/extra/s1_check.py`:
    - `bom-parse <partslist> -o BOM.csv`, soát `not read`; `bom-diff <net> BOM.csv --board <B> [--allow ..] [--ignore-file ..]`
    - Đọc ảnh schematic 2 lần độc lập, `netgen-lvs`: phải ra `Circuits match uniquely.`
@@ -16,11 +16,11 @@
 5. `gmk.py lock <net> --root <Project>`.
 
 ## Ra
-- `netlist/<MÁY>_R1.net` đã lock; `bom-diff`, `op-compare` PASS, netgen khớp (`--allow` có lý do); gap mở ghi bậc thang; `gmk.py stage check S1` PASS.
+- `netlist/<MÁY>_R1.net` đã lock; `bom-diff`, `op-compare` PASS, netgen khớp (`--allow` có lý do); gap mở ghi bậc thang; `stage check S1` PASS.
 
 ## Cấm
 - Không sửa DSP; không giữ `SHADOW` hay node hở; không đóng gap nghe ra khi chưa chạy `ear`.
 
 ## Xử lý kẹt
-- Số trên đồ thị: `kit/TOOLS.md` → CSV → `targets.tsv`/`fit_curve.py`.
-- Lệch `op-compare`: kiểm `V+`/`V-` ở `sync_map.tsv` hoặc `--mode spice`. Thiếu `.model`: `audio_std.lib`/`fit_curve.py`.
+- Số đồ thị: `kit/TOOLS.md` → CSV → `targets.tsv`/`fit_curve.py`.
+- Lệch `op-compare`: `V+`/`V-` ở `sync_map.tsv`, `--mode spice`. Thiếu `.model`: `audio_std.lib`/`fit_curve.py`; `.cir` tải về: `check_deck.py`.
