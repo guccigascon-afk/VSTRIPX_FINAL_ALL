@@ -105,6 +105,13 @@ class LinearCardPole(unittest.TestCase):
         net = self.put('d.net', '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nD1 DIODE 1N4148 A=OUT K=0V\n')
         rc, o = self.run_('audit-diff', net, '--models', LIB, '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--levels', '-10')
         self.assertIn('SKIPPED: linear ac cannot reach', self.layer1b(o)); self.assertEqual(rc, 0, o[-1500:])
+        self.assertRegex(o.strip().splitlines()[-1], r'^=> PASS audit-diff \(FR not compared: linear ac cannot reach --out')      # the verdict line is the one people read
+
+    @needs_ng
+    def test_close_does_not_switch_layer_1b_off(self):
+        """C5: --close exists in `gmk ac` only, so LAYER 1B was skipped and the run still ended in a plain PASS. Neither side gets the link now: both see the circuit of LAYER 1A and 1C."""
+        rc, o = self.run_('audit-diff', self.put('d.net', RC), '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--levels', '-50', '--close', 'R1:1-2')
+        b = self.layer1b(o); self.assertNotIn('SKIPPED', b); self.assertRegex(b, r'max \|dB_diff\| = 0\.0'); self.assertRegex(o, r'(?m)^WARN --close R1:1-2'); self.assertEqual(rc, 0, o[-1500:]); self.assertEqual(o.strip().splitlines()[-1], '=> PASS audit-diff')
 
     @needs_ng
     def test_layer_1b_macromodel_is_a_model_gap(self):

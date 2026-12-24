@@ -3,7 +3,7 @@ import math, os, re, shutil, subprocess, sys, time
 from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
 from gmk.ear import cmd_ear, harmonics, loudest, read_fr, wav
 from gmk.spice import fixtures
-from gmk.inputs import fail, levels as parse_levels, num, take_opts
+from gmk.inputs import fail, levels as parse_levels, num, parse_sets, take_opts
 from gmk.ac import elaborate
 from gmk.dk import dk_setup
 import audit_netlist
@@ -119,11 +119,11 @@ def cmd_audit_diff(a):
         rails = [r for r in (fixtures([q for q in opt['--map'].split(',') if q])[0] if opt['--map'] else {}) if r in nodes and r not in (opt['--in'] + ',' + opt['--out']).split(',')]
         r1 = run_cmd([sys.executable, GMK, 'ac', net, *common[:-1], ','.join([opt['--gnd'], *rails]), *io,                    # a rail is AC ground; the frequencies are the ones ngspice used
                       '--f', f'{float(fb[0])!r}:{float(fb[-1])!r}:{len(fb)}' if len(fb) else opt['--fr-f'], '--csv', c_ac], default_timeout=180.0)
-        if opt['--close']:
-            print('\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: --close exists in gmk ac only, the ngspice deck has no such link')
-        elif r1.returncode == 0 and r2.returncode == 0 and os.path.exists(c_ac) and os.path.exists(c_sp):
+        no_fr = ''
+        if opt['--close']: print(f'WARN --close {opt["--close"]} is not used here: the ngspice deck has no such link, so every layer compares the circuit without it')
+        if r1.returncode == 0 and r2.returncode == 0 and os.path.exists(c_ac) and os.path.exists(c_sp):
             if re.search(r'^# OPEN \(.*?\): .* \*(,|$)', open(c_ac, encoding='utf-8').read(), re.M):      # the legend holds a `*` too
-                print('\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: nonlinear device on signal path (gmk ac leaves Q/J/V/D OPEN; use spice ac)')
+                no_fr = 'nonlinear device on signal path'; print(f'\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: {no_fr} (gmk ac leaves Q/J/V/D OPEN; use spice ac)')
             else:
                 fa, da, pa = read_fr(c_ac)
                 max_db = max(abs(a_ - b_) for a_, b_ in zip(da, db))
@@ -139,7 +139,7 @@ def cmd_audit_diff(a):
                         if f2: gap.append(f'FR {-dev[1]:.0f} Hz: gain {dev[0]:.3f} dB')
                         print(f'max |dB_diff| = {dev[0]:.5f} dB at {-dev[1]:.0f} Hz  model' + ('  FAIL' if f2 else ''))
         elif r2.returncode == 0 and ('OPEN parts on nodes reached from --in' in r1.stdout + r1.stderr or 'active/nonlinear OPEN part(s) on signal path' in r1.stdout + r1.stderr):
-            print('\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: linear ac cannot reach --out through an unmodelled (nonlinear) part')
+            no_fr = 'linear ac cannot reach --out through an unmodelled (nonlinear) part'; print(f'\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: {no_fr}')
         else:
             bad += 1
             print(f'\n=== LAYER 1B: FR FAILED TO RUN (ac_rc={r1.returncode}, sp_rc={r2.returncode}) ===')
@@ -205,13 +205,14 @@ def cmd_audit_diff(a):
                 sys.exit(subprocess.run([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10'], timeout=600).returncode)
             except subprocess.TimeoutExpired:
                 print('=> FAIL audit-diff (settled rerun timed out after 600s)'); sys.exit(1)
+        no_fr = f' (FR not compared: {no_fr})' if no_fr else ''
         if bad and bad == len(gap):      # 0.16.20: same thresholds and exit code; the solver agrees, the card holds parameters dk does not implement
             used = {m_.upper() for (_b, _r), (_t, m_, _p) in rows_n.items() if m_}
             drops = [l[2:].replace(' dropped (axis b)', '') for l in open(lib_m, encoding='utf-8', errors='replace') if ' dropped (axis b): ' in l and l.split()[1].upper() in used and not l.rstrip().endswith(': -')]
-            print('\n=> MODEL GAP audit-diff: solver PASS; the full cards differ at ' + ' | '.join(gap)
+            print('\n=> MODEL GAP audit-diff: solver PASS; the full cards differ at ' + ' | '.join(gap) + no_fr
                   + '\n   card parameters dk does not implement: ' + ('; '.join(x.strip() for x in drops) or 'see `dk match`')
                   + '\n   Check that these values are real for the part (datasheet), then write `MODEL GAP` with these numbers in the Gap list of DECISIONS.md.')
-        else: print(f'\n=> {"FAIL" if bad else "PASS"} audit-diff' + (f' ({bad} row(s) above tolerance)' if bad else ''))
+        else: print(f'\n=> {"FAIL" if bad else "PASS"} audit-diff' + (f' ({bad} row(s) above tolerance)' if bad else '') + no_fr)
         sys.exit(1 if bad else 0)
     finally:
         shutil.rmtree(td, ignore_errors=True)
@@ -269,15 +270,18 @@ def bridge_vfs(dsp_dir):
     m = re.search(r'kVfsIn = ([-+0-9.e]+), kVfsOut = ([-+0-9.e]+)', open(p, encoding='utf8', errors='replace').read()) if os.path.isfile(p) else None
     return (float(m.group(1)), float(m.group(2))) if m else (1.0, 1.0)
 
-def pots_not_set(net, board, sets):
-    """-> refs of user pots (type POT; trimmers are factory settings) with no position in --set."""
+def pots_not_set(net, board, sets, controls=()):
+    """-> refs of user pots (type POT, and a RHEOSTAT that is one of the `controls` of the product; trimmers are factory settings) with no position in --set."""
     from fnmatch import fnmatchcase
     keys = [kv.split('=', 1)[0] for kv in sets.split(',') if kv]
     out = []
     for (b, ref), row in audit_netlist.read(net)[0].items():
         if board and b not in (board, None): continue
-        if row[0].upper() == 'POT' and '@' not in str(row[1]) and not any(fnmatchcase(ref, k) for k in keys): out.append(ref)
+        if (row[0].upper() == 'POT' or row[0].upper() == 'RHEOSTAT' and knob_id(ref) in controls) and '@' not in str(row[1]) and not any(fnmatchcase(ref, k) for k in keys): out.append(ref)
     return sorted(out)
+
+
+def knob_id(ref): return 'pot_' + re.sub(r'\W', '_', ref[:-1] if ref[-1].isalpha() and len(ref) > 2 and ref[-2].isdigit() else ref)      # the control of a pot in a bridge product; a dual pot is one knob, as in dk emit
 
 
 def params_json(text):
@@ -298,6 +302,30 @@ def product_controls(dsp_dir):
     return tuple(re.findall(r'"([^"]*)"', m.group(1)) if m and 'GMK dk bridge' in t else [] for m in (re.search(k + r'\[\]=\{([^}]*)\}', t) for k in ('kId', 'kConfigNames')))
 
 
+def config_here(names, params):
+    """-> name of the product's config that `params` select (none given = the first one)."""
+    k = params.get('config', 0)
+    if k not in range(len(names)): fail(f'--params config={k}: the product has config 0..{len(names) - 1} ({", ".join(names)})')
+    return names[int(k)]
+
+
+def other_switches(net, board, dsp_dir, name, sets):
+    """The `// NAME: --set ..` line of a generated header says which switches config `name` was built with. -> text when `sets` puts one elsewhere, or None (also: no such line). Pots are controls, not compared."""
+    import glob
+    from gmk.core import setpos
+    same = lambda x, y: x == y or bool(re.fullmatch(r'[\d.]+', x) and re.fullmatch(r'[\d.]+', y)) and float(x) == float(y)
+    for h in sorted(glob.glob(os.path.join(glob.escape(dsp_dir), 'source', '*_dk.h'))):
+        m = re.search(rf'(?m)^// {re.escape(name)}: --set (.*?) \| ', open(h, encoding='utf8', errors='replace').read())
+        if not m: continue
+        built = parse_sets(m.group(1)); off = []
+        for (b, ref), (typ, _, _) in sorted(audit_netlist.read(net)[0].items()):
+            if board and b not in (board, None) or typ in ('POT', 'RHEOSTAT'): continue
+            here, prod = (setpos(s, ref, set()) or {'SWITCH': 'MID'}.get(typ, '0000' if typ.startswith('DG41') else '0.5') for s in (sets, built))      # defaults of ac.elaborate
+            if not same(here, prod): off.append(f'{ref} is {here} here and {prod} in the product')
+        return f'config {name}: {", ".join(off)} ({os.path.basename(h)}: --set {m.group(1)}); give the text that `dk bridge` got' if off else None
+    return None
+
+
 def _audit_4b_suite(argv):
     """audit-4b with --config, --neg or several --f: one plain audit-4b per config and frequency (up to four at a time), --params of each config from the product's own list, one evidence file."""
     import json, shlex
@@ -306,7 +334,9 @@ def _audit_4b_suite(argv):
     from gmk.core import setpos
     from gmk.spice import _ac_configs
     a = [x for x in argv if x not in ('--neg', '--json')]; neg, want_json = '--neg' in argv, '--json' in argv
-    opt = {'--config': '', '--set': '', '--f': '1000', '--params': '{}', '--levels': None, '--level': '0', '--dsp': None, '--board': None}; take_opts(a, opt)
+    opt = {'--config': None, '--set': '', '--f': '1000', '--params': '{}', '--levels': None, '--level': '0', '--dsp': None, '--board': None}; take_opts(a, opt)
+    if opt['--config'] is None: opt['--config'] = ''
+    elif not opt['--config'].strip(' ;'): fail('--config is empty; give the text that `dk bridge` got, e.g. --config "LOW=SW1=LO;HIGH=SW1=HI,P1=0.5"')
     if (opt['--config'] or neg) and not opt['--dsp']: fail('audit-4b --config / --neg need --dsp <the dk bridge product> (they set its controls); a --product wav holds one config at one frequency')
     if not a or a[0].startswith('--'): usage_exit(cmd_audit_4b.__doc__)
     net = a[0]; levs = opt['--levels'] if opt['--levels'] is not None else opt['--level']; n_lev = len(parse_levels(levs)); params = json.loads(params_json(opt['--params']))
@@ -317,13 +347,15 @@ def _audit_4b_suite(argv):
         typed = [k for k in params if k == 'config' or k.startswith('pot_')]
         if typed: fail(f'--params {", ".join(typed)}: with --config these are read from the product and --set; leave them out')
         if nm not in names: fail(f'--config {nm}: the product {opt["--dsp"]} has ' + (f'config(s) {", ".join(names)}; give the same --config as to `dk bridge`' if names else 'no config list (not made by `dk bridge`): give --set and --params'))
-        miss = pots_not_set(net, opt['--board'], st)
+        miss = pots_not_set(net, opt['--board'], st, ids)
         if miss: fail(f'--config {nm}: POT {", ".join(miss)} not set; state it there or in --set, e.g. --set {miss[0]}=1')
+        off = other_switches(net, opt['--board'], opt['--dsp'], nm, sets)
+        if off: fail(f'audit-4b: {off}')
         for (b, ref), row in audit_netlist.read(net)[0].items():
             v = setpos(sets, ref, set()) if row[0].upper() in ('POT', 'RHEOSTAT') and (not opt['--board'] or b in (opt['--board'], None)) else None
-            knob = 'pot_' + re.sub(r'\W', '_', ref[:-1] if ref[-1].isalpha() and len(ref) > 2 and ref[-2].isdigit() else ref)      # a dual pot is one knob, as in dk emit
-            if v is not None and knob in ids: prm[nm][knob] = num(v, f'--set {ref}', '0.5', lo=0, hi=1)
+            if v is not None and knob_id(ref) in ids: prm[nm][knob_id(ref)] = num(v, f'--set {ref}', '0.5', lo=0, hi=1)
         if len(names) > 1: prm[nm]['config'] = names.index(nm)
+    seen_cfg = set(prm) if opt['--config'] else {config_here(names, params)} if names else set(); out = [nm for nm in names if nm not in seen_cfg]
     def one(job, lv=levs):
         (nm, _, st), f, p = job
         return run_cmd([sys.executable, '-X', 'utf8', '-I', GMK, 'audit-4b', *a, *keep, '--set', st, '--f', f, '--levels', lv, '--params', json.dumps(p, separators=(',', ':')), *(['--json'] if want_json else [])], default_timeout=3600.0)
@@ -340,10 +372,12 @@ def _audit_4b_suite(argv):
             if r.returncode: bad.append(f'{c[0]} {f} Hz')
             if r.returncode and '=> SỬA' not in r.stdout: print(f'FAIL {c[0]} {f} Hz: {(r.stderr.strip().splitlines() or ["no output"])[-1][:300]}')
     if neg:
-        r = ctrl.result(); seen = r.returncode == 1 and '=> SỬA' in r.stdout; g = re.search(r'Gain tuyệt đối B/A\s+(\S+) dB', r.stdout)
-        print(f'# diag negative control: config {cfgs[0][0]}, the product with Output +1 dB: ' + (f'rejected, as it must be (gain {g.group(1) if g else "?"} dB)' if seen else 'NOT rejected'))
-        if not seen: bad.append('negative control (the product with Output +1 dB was not rejected: this check sees nothing)')
-    out = [nm for nm in names if opt['--config'] and nm not in prm]; print(f'# took {time.time() - t0:.0f} s')      # freeze lists it
+        r = ctrl.result(); seen = r.returncode == 1 and '=> SỬA' in r.stdout; g = re.search(r'Gain tuyệt đối B/A\s+(\S+) dB', r.stdout); nf = '1000' if '1000' in freqs else freqs[0]
+        print(f'# diag negative control: config {cfgs[0][0]}, the product with Output +1 dB: ' + ('NOT rejected' if not seen else f'not conclusive: the product itself already fails at that config and {nf} Hz' if f'{cfgs[0][0]} {nf} Hz' in bad
+              else f'rejected, as it must be (gain {g.group(1) if g else "?"} dB)'))
+        if not seen: print('=> SỬA negative control: the product with Output +1 dB was not rejected, so this check sees nothing'); bad.append('negative control (the product with Output +1 dB was not rejected: this check sees nothing)')
+    print(f'# took {time.time() - t0:.0f} s')      # freeze lists it
+    if out and (want_json or bad): print(f'WARN configs: not in this evidence: {", ".join(out)}')
     if want_json: print(json.dumps(json_schema_v1('audit-4b', not bad, levels=js)))
     if bad: sys.exit('FAIL audit-4b: ' + '; '.join(bad))
     if not want_json: print(f'=> PASS audit-4b: {len(cfgs)} config(s) x {len(freqs)} frequencies x {n_lev} level(s)' + (', negative control rejected' if neg else '') + (f'; NOT IN THIS EVIDENCE: config {", ".join(out)}' if out else ''))
@@ -390,9 +424,13 @@ def cmd_audit_4b(a):
     if opt['--linearize']:   # 0.16.24: it went to the Oracle, so product and reference were simplified alike and the null hid the error (JFET DI, P1=1, +6 dBu: -76 dB shown, -24 dB real)
         sys.exit('FAIL audit-4b: --linearize would simplify the Oracle too; leave it out (the product header already carries it, the Oracle must be the full circuit)')
     net = a[0]
-    miss_ = pots_not_set(net, opt['--board'], opt['--set'])
+    ids_, cfg_ = product_controls(opt['--dsp']) if opt['--dsp'] else ([], [])
+    miss_ = pots_not_set(net, opt['--board'], opt['--set'], ids_)
     if miss_:   # 0.16.11: an unset POT defaults to 0.5 in the Oracle while the product may sit elsewhere (TS500 P2: 0.5 vs 1)
         sys.exit(f'FAIL audit-4b: POT {", ".join(miss_)} not in --set; state each position (the one the product is rendered with), e.g. --set {miss_[0]}=1')
+    here = config_here(cfg_, json.loads(opt['--params'])) if cfg_ else None
+    off_ = other_switches(net, opt['--board'], opt['--dsp'], here, parse_sets(opt['--set'])) if here else None
+    if off_: sys.exit(f'FAIL audit-4b: {off_}')
     circ = dk_circuit_mismatch(opt['--dsp'], opt) if opt['--dsp'] else None
     if circ: sys.exit(f'FAIL audit-4b: Oracle circuit != product header ({circ}); pass the same --rs/--load as dk emit')
     levs = [l.strip() for l in (opt['--levels'] or opt['--level']).split(',') if l.strip()]
@@ -467,8 +505,6 @@ def cmd_audit_4b(a):
         print(f'# netlist {net} sha256 {sha(net, 8)}')
         print(dsp_stamp_line('.'))
         print(f'Oracle config: board {opt["--board"]} | --set {opt["--set"] or "-"} | --load {opt["--load"] or "-"} | --rs {float(opt["--rs"] or 0):g} | --close {opt["--close"] or "-"} | core {opt["--core"]} | product controls {opt["--params"]}')   # L38b/#74/#77: the switch/DG412 state is part of every result
-        cfg_ = product_controls(opt['--dsp'])[1] if opt['--dsp'] else []
-        if len(cfg_) > 1: here = cfg_[int(json.loads(opt['--params']).get('config', 0))]; print(f'WARN configs: the product has {", ".join(cfg_)}; this run covers {here} only (not {", ".join(c for c in cfg_ if c != here)}): --config "A=..;B=.." covers all')
         for idx, (prod_wav, lev_s) in enumerate(zip(prods, levs)):
             fs, x_prod = wavfile.read(prod_wav)
             n_spl = len(x_prod)
@@ -515,6 +551,7 @@ def cmd_audit_4b(a):
     finally:
         shutil.rmtree(td, ignore_errors=True)
     print(f'# took {time.time() - t0:.0f} s')      # freeze lists it
+    if len(cfg_) > 1: print(f'WARN configs: the product has {", ".join(cfg_)}; this run covers {here} only (not {", ".join(c for c in cfg_ if c != here)}): --config "A=..;B=.." covers all')
     if want_json:
         import json; print(json.dumps(json_schema_v1('audit-4b', not bad_4b, levels=lv_res)))
     if bad_4b and opt['--dsp'] and f_sig >= 3000:      # 0.16.25
