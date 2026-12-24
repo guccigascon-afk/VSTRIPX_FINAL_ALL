@@ -5,7 +5,7 @@ from gmk.core import HERE, parse_dsp_stamp, sha
 from gmk.core import read_text
 
 
-from gmk.gate.approvals import _has_valid_accept, strip_fences
+from gmk.gate.approvals import _has_valid_accept, _pfloat, strip_fences
 from gmk.gate.validators import _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad
 
 def _emit_cfgs(lines):
@@ -114,6 +114,19 @@ def _ospick_bad(body):
         if any(n == n_ and (not light or '--linearize' in rest) for n_, rest in use): return f'ends in `use --os {n}` but its row {n}x{light} says over: the verdict was changed or two runs are mixed; run os-pick again'
     return ''
 
+def _ospick_misses(cfgs, ids, runs):
+    """Names of the product's configs (`NAME=SET` of its dk emit header) whose switches stand in no `product: --set` line of these os-pick runs. Pots are left out: os-pick moves them itself."""
+    from gmk.core import setpos
+    sets = [dict(kv.split('=', 1) for kv in re.sub(r'^[\w.+-]+=(?=[^=,]+=)', '', st.strip()).split(',') if '=' in kv)      # `NAME=SW1=HI,..` of --config, or `SW1=HI,..`
+            for t in runs for l in re.findall(r'^product: --set (.*?) \| --linearize ', t, re.M) for st in l.split(' ; ')]
+    pot = lambda k: 'pot_' + re.sub(r'\W', '_', k[:-1] if k[-1:].isalpha() and len(k) > 2 and k[-2].isdigit() else k) in ids      # P1A, P1B are one knob, as in dk emit
+    same = lambda a, b: a is not None and (a.upper() == b.upper() or _pfloat(a) is not None and _pfloat(a) == _pfloat(b))
+    out = []
+    for nm, st in (c.split('=', 1) for c in cfgs):
+        sw = [kv.split('=', 1) for kv in st.split(',') if '=' in kv and not pot(kv.split('=', 1)[0])]
+        if not any(all(same(setpos(x, k, set()), v) for k, v in sw) for x in sets): out.append(nm)
+    return out
+
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
     (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product.
@@ -143,6 +156,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     use = []
     m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', strip_fences(ledger), re.M)
     lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
+    picks = []                                                # the runs that count
     for f, body in _ospick_outputs(root):
         rel = os.path.relpath(f, root).replace('\\', '/'); runs = _ospick_runs(body)
         why = next((w for n_, t in runs if not (n_ and net_sha and n_ != net_sha[:8]) for w in [_ospick_bad(t)] if w), '')      # a run that names no netlist counts: nothing proves it is another circuit
@@ -156,12 +170,15 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
             mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', t, re.M)          # the last one is what os-pick ended with
             lin_f = ','.join(sorted(mp[-1].split(','))) if mp and mp[-1] != '-' else ''
             if lin_f != lin: skipped.append(f'{os.path.basename(f)} (measured --linearize {lin_f or "-"}, product has --linearize {lin or "-"}: build with what os-pick printed and write the same --linearize on the `- emit:` line of DECISIONS)'); continue
-            use += [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', t, re.M)]
+            use += [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', t, re.M)]; picks.append(t)
     if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
     elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
     elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
     from gmk.audit import product_controls
-    fq = set(); names = max((product_controls(os.path.dirname(os.path.dirname(c)))[1] for c in cm), key=len); seen_cfg = set()      # the switch positions of the product
+    fq = set(); ids, names = max((product_controls(os.path.dirname(os.path.dirname(c))) for c in cm), key=lambda x: len(x[1])); seen_cfg = set()      # the switch positions of the product
+    cfgs = max((_emit_cfgs(rd(h).splitlines()) for c in cm for h in glob.glob(os.path.join(os.path.dirname(c), '*_dk.h'))), key=len, default=[])
+    miss = _ospick_misses(cfgs, ids, picks) if picks and len(cfgs) > 1 else []
+    if miss: bad.append(f'no os-pick that counts for config {", ".join(miss)} of the product (it has {len(cfgs)}): run it once for all: `gmk.py os-pick <the same arguments> --config "{";".join(cfgs)}"`')
     for f in sorted(glob.glob(os.path.join(root, '**', 'audit4b*.txt'), recursive=True)):
         if 'superseded' in os.path.relpath(f, root).split(os.sep): continue
         body = rd(f); fr = set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', body))
