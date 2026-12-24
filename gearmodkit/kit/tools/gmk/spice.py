@@ -1,6 +1,9 @@
 """gmk.spice — deck ngspice, spice op/ac/thd/gr. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, os, re, shutil, subprocess, sys
-from gmk.core import usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION, ngspice_bin, install_hint, run_cmd, setpos, sha, xfmr_params
+from gmk.core import (
+    usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION,
+    ngspice_bin, install_hint, register_opamps_from_lib, register_opamps_from_spec, run_cmd, setpos, sha, xfmr_params,
+)
 import audit_netlist, check_sync
 
 # ---------------------------------------------------------------- spice (ngspice deck from the netlist + THD sweep)
@@ -107,6 +110,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     rows = {r: v for (b, r), v in rows.items() if not board or b in (board, None)}
     import dk_engine as _dk
     mods, subs = subckts(models)
+    if models and os.path.exists(models): register_opamps_from_lib(models)
     cards = _dk.parse_models(models) if models and os.path.exists(models) else {}
     used, notes, open_, missing = set(), [], [], []
     def pos(ref, default):
@@ -405,11 +409,12 @@ def cmd_spice(a):
     if len(a) < 2 or a[0] not in ('deck', 'op', 'thd', 'ac', 'gr'): usage_exit(cmd_spice.__doc__)
     mode, a = a[0], list(a[1:])
     opt = {'--board': None, '--set': '', '--models': None, '--map': '', '--gnd': '0V,GND', '--load': '', '--in': None, '--out': None,
-           '--rs': '0', '--f': '1000', '--levels': '0', '--per': '30', '--ana': '10', '--csv': None, '--print': '', '--ppc': '256',
+           '--rs': '0', '--f': '1000', '--levels': '0', '--per': '30', '--ana': '10', '--csv': None, '--print': '', '--ppc': '256', '--opamp': '',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': '4', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5'}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1: usage_exit(cmd_spice.__doc__)
+    if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     net = a[0]; gnd = set(opt['--gnd'].split(','))
     sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv)
     fx, st = fixtures([p for p in opt['--map'].split(',') if p])

@@ -51,7 +51,7 @@ def run(mode, page, *a):
 def ev(): return open(P + '/sources/ev/' + sorted(os.listdir(P + '/sources/ev'))[-1]).read()
 try:
     rc, o, s = run('with', '/js', '--quote', Q); chk('1 JavaScript page read through the browser', rc == 0 and 'FOUND' in o and len(s) == 1 and 'via=browser ' in ev() and Q in ev(), o)
-    rc, o, s = run('without', '/js', '--quote', Q); chk('2 without Playwright: BLOCKED with the old attempts only', rc == 2 and 'direct:200:' in o and 'browser-ua:200:' in o and 'wayback:403:' in o and 'browser:' not in o, o)
+    rc, o, s = run('without', '/js', '--quote', Q); chk('2 without Playwright: BLOCKED with the old attempts only', rc == 2 and 'direct:200:' in o and 'browser-ua:' not in o and 'wayback:403:' in o and 'browser:' not in o, o)
     rc, o, s = run('with', '/private/js'); chk('3 robots.txt disallow -> browser not opened', rc == 2 and s == [] and 'robots' in o, o)
     for n, p in (('4 bot check', '/bot'), ('5 403', '/dead')):
         rc, o, s = run('with', p); chk(n + ' -> browser not opened', rc == 2 and s == [], o)

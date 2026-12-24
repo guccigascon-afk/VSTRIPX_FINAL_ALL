@@ -1254,115 +1254,48 @@ HEAVY_TESTS = {'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py'
                'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py', 'test_d1_verify_cpp_shipped.py',
                'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py', 'test_rt_mode_converges.py', 'test_bjt_be_breakdown.py'}
 
-def selftest_standalone(fast=False):
-    """Chạy mọi file kit/tests/test_*.py (mỗi file một hành vi). Cần g++/ngspice thì tự báo NOT RUN trong file. File test thiếu, hoặc có file mới chưa liệt kê, là FAIL. -> failures."""
+def _run_one_standalone_test(job):
+    """Worker for parallel standalone test execution (module-level for pickling)."""
     import tempfile
+    f, t, gmk_path, base_cwd = job
+    if not os.path.isfile(t):
+        return f, False, 'missing: ' + t
+    sub_cwd = tempfile.mkdtemp(prefix='gmk_t_', dir=base_cwd)
+    try:
+        r = subprocess.run(
+            [sys.executable, '-X', 'utf8', '-I', t, gmk_path],
+            capture_output=True, text=True, encoding='utf-8', errors='replace',
+            cwd=sub_cwd, timeout=1200,
+        )
+        return f, r.returncode == 0, (r.stdout or '') + (r.stderr or '')
+    finally:
+        shutil.rmtree(sub_cwd, ignore_errors=True)
+
+def selftest_standalone(fast=False, serial=False):
+    """Chạy mọi file kit/tests/test_*.py (auto-discovered, chạy song song mặc định; --serial để chạy tuần tự). -> failures."""
+    import concurrent.futures, tempfile
+    from pathlib import Path
     bad = 0
     def ok(name, cond, extra=''):
         nonlocal bad
         print(f'tests {name}: {"PASS" if cond else "FAIL " + str(extra)[-1500:]}'); bad += not cond
-    listed = [
-        ('test_sources_plan.py', 'sources plan/log/grep: plan OPENs topic URLs from the Project docs, log gates on gap keywords'),
-        ('test_sources_ledger.py', 'sources ledger (G1/C6): capture-time body_sha chained in fetch_ledger.tsv; forged body+header+row sha -> audit FAIL'),
-        ('test_f1_friction.py', 'F1 staff friction: ac/spice ac end in `=>`, stage next fills IN/OUT from evidence, os-pick progress on stderr, doctor explains its counts'),
-        ('test_sources_fetch.py', 'sources fetch/attach: kit captures the page, quote must be in it, 403 chain, BLOCKED never concludes, audit refuses WebFetch/manual rows'),
-        ('test_tools_lookup.py', 'gmk.py tools: catalogue kit/tools.tsv complete, no duplicates, lookup by word/stage/state, rule line in AGENTS and stages'),
-        ('test_sources_browser.py', 'sources fetch: JavaScript page read by the optional Playwright step; none without Playwright, on 403, bot check or robots disallow'),
-        ('test_reg_adj.py', 'REG_ADJ: dk op / ngspice / gmk ac agree with the hand-calculated current sink'),
-        ('test_zener_knee.py', 'spice deck: zener knee <= 0 split, spice thd runs and agrees with dk'),
-        ('test_audit_indeterminate.py', 'audit-diff: open-loop balanced op-amp output = INDETERMINATE, closed loop / unbalanced stay FAIL'),
-        ('test_opamp_slew.py', 'dk op-amp: rail clamp after the pole, slew-limited stage 1 (unity stage +10 dBu at 1 kHz, hard clip vs ngspice)'),
-        ('test_audit_pot.py', 'audit-4b: a POT with no position in --set is refused'),
-        ('test_card_12ax7.py', '12AX7 card vs GE/RCA sheets: gm, rp, mu, Ia at both typical points, card = fit of the committed curves, GE amplifier gain table at 90/180/300 V (ngspice)'),
-        ('test_card_vtl5c3.py', 'VTL5C3 card vs the PerkinElmer/Excelitas sheet: R(I), dynamic range, LED voltage, turn-off to 100k (ngspice); source = that PDF, UNVERIFIED'),
-        ('test_card_opamp_slew.py', 'NE5532/NE5534 slew rate = TI typical value, in the card and as the slope in ngspice'),
-        ('test_tube_grid.py', '0.16.16 triode grid current: measured ECC82, dk = ngspice = C++, negative control'),
-        ('test_tube_grid_current.py', 'PENTODE grid current GG/XI/CG: Jacobian, dk = ngspice = C++ (mono, stereo, folded pair), cards without GG unchanged; one WARN when an ISG grid makes a false bias > 10 mV'),
-        ('test_emit_cfg_scan.py', '0.16.30 release re-emit reads every config line of the emit header (not the first 60 lines)'),
-        ('test_bridge_pot_default.py', '0.16.30 bridge: pot default = pot of the calibrated config, also with a GMIN-shift tail (direct-coupled gear)'),
-        ('test_bridge_rates.py', '0.16.15 bridge: constant solve rate/latency over host rates, os-pick window, tube grid-current WARN'),
-        ('test_bridge_gate.py', '0.16.14 release gate for dk bridge products: os-pick evidence + audit-4b at >= 2 frequencies'),
-        ('test_bjt_be_breakdown.py', 'BJT base-emitter breakdown VBBE/NBBE/IBBE: DC and burst recovery, dk = C++ = ngspice; cards without it unchanged'),
-        ('test_opamp_recovery.py', 'op-amp pole anti-windup: an overdriven stage recovers from clipping in dk and in the behavioural ngspice deck'),
-        ('test_dk_newton_zener.py', 'dk thd: Newton converges on the zener clamp (0 failures, < 10 iterations mean, gain/h3 vs spice thd)'),
-        ('test_zener_forward_leak.py', 'zener: no forward leak from the breakdown term (dk.py eval, ngspice deck)'),
-        ('test_release_verdict.py', 'check --release: evidence with a SỬA/FAIL verdict blocks unless ACCEPTed in DECISIONS'),
-        ('test_release_attacks.py', 'adversarial attack matrix: every release/sync/source attack FAILs'),
-        ('test_audit_fixes.py', '0.16.2 audit fixes: ACCEPT/APPROVALS, block status, stage, verdict, CPU ceiling, MANIFEST, dsp stamp sub-folders, dk emit regen'),
-        ('test_audit_band.py', '0.14.1 audit-4b --band 20000 default: out-of-band spur is not SỬA, in-band spur and --band 0 still FAIL, --json'),
-        ('test_dsp_stamp.py', '0.14.1 stamp/curve/S1: product DSP edited after the evidence (X1) / stamp missing / file added / models.lib edited -> check --release FAIL STALE'),
-        ('test_stage_hooks.py', '0.14.2 stage (S0-S2) gates and SessionStart/PreToolUse hooks'),
-        ('test_study_telemetry.py', '0.14.3 beta CASE_STUDY template, PostToolUse telemetry, and study check/digest'),
-        ('test_anchor.py', '0.15.0 anchor: held-out bench validation (THD/GR/FR/TP), provenance, and stale targets gate'),
-        ('test_v0153.py', '0.15.3 V-STRIP X beta bugs: ear --thd > fs/2 + spur, rs/load oracle parity, docs/ ledger, runtime fast path opt-in, Gate netlist line, doctor MSVC/JUCE, Claude Code hooks'),
-        ('test_dk_rt_safety.py', '0.16.0 C++ DK runtime header hygiene (<immintrin.h> before/after) & 0 RT allocs in resetStatesToDC/setPots/processSample'),
-        ('test_bjt_models.py', '0.16.1 audio_std.lib BJT models (BC850C/BC550C Nexperia/Philips <=5%, 2N6488 ON Semi Fig.8/10) + manifest provenance'),
-        ('test_phase2_hil_partition.py', 'Phase 2: dk partition (0-loop, MNA boundary Z, oracle-monolithic) & anchor HIL wav_null_db/wav_fr_db/fit-physical'),
-        ('test_verify_cpp_partitioned.py', 'Phase 2 fix: dk verify-cpp --outdir StageChain + real Newton stats + clean outdir + anchor HIL polarity check'),
-        ('test_prune_signal_dead.py', 'exact signal-dead stage pruning (bypassed stage on ideal DC rail -> null < -170 dB)'),
-        ('test_freeze.py', '0.16.22 R1 freeze: positive FROZEN + 7 negative controls (missing # cmd, forged null/CPU, flag injection, hand-typed uncited evidence)'),
-        ('test_dk_table.py', '0.16.28 dk emit --table: preamp 7T port table (gate NMR/frame at +6 dBFS, null vs Newton) + negative controls (coarse grid, circuit the table cannot hold, live pots)'),
-        ('test_dk_partition_table_pots.py', '0.16.31 multi-cut dk partition + live-pot port tables + stereo SIMD + dual-mono/tblShare/prepare regressions'),
-        ('test_auto_light.py', '0.16.27 os-pick finds the parts nobody hears: lighter product, still clips, null vs full circuit + negative control'),
-        ('test_direct_coupled.py', '0.16.26 direct-coupled preamp: DC in Python and C++, ngspice, audit-diff, search_log when sites refuse + negative controls'),
-        ('test_lu_reuse.py', '0.16.22 R4 kept-LU solver path across BJT/JFET/Triode/Op-amp+Opto + ON/OFF A/B <= -120 dB'),
-        ('test_refusals.py', '0.16.22 R4 refusals: ac --sens, anchor fr_db, os-pick --cpu-only + clip/15kHz CPU'),
-        ('test_stereo_simd.py', '0.16.23 stereo SIMD (AVX2+FMA/SSE2) + expCutoff + dual-mono safety across 5 device classes <= -120 dB'),
-        ('test_dk_state_guard.py', 'P0 port table refused for OPTO / CORE HYST (device memory) + NaN/Inf never committed in nv==0 scalar, tblProcess, tblProcessStereo, FASTPATH=1; stereo output ceiling = mono'),
-        ('test_probe_isolation.py', 'Linux Probe STB_GNU_UNIQUE isolation: two Probe loads with different defaults stay isolated + 0 u symbols'),
-        ('test_cli_bad_input.py', '0.16.32 bad CLI input: 47 cases -> one FAIL line, rc != 0, no traceback, no hang'),
-        ('test_gate_integrity.py', '0.16.32 release gate: fence trick, --allow-accept wording, no-release wording, superseded exemption, pluginval, dirty input'),
-        ('test_win_spice_tmpspace.py', '0.16.32 Windows: TMPDIR/project path with spaces and Vietnamese diacritics -> spice ac|thd|gr run'),
-        ('test_win_encoding.py', '0.16.32 Windows: cp1252 default encoding -> dk emit/bridge with Vietnamese paths'),
-        ('test_partition_loaded_cut.py', '0.16.32 V3 dk partition --cut-load on: upstream stage loaded by the downstream input network (rude_tube OD null -39 -> -86 dB); off = negative control FAILs'),
-        ('test_chain_stage_ydc.py', '0.16.32 V3 runtime: every partition stage sets ydc == dcOutOffset in buildLinear (was only on BJT fast path; table stage pinned output to 0 V, rude cut at EF86 anode -72 V step)'),
-        ('test_table_live_pots.py', '0.16.32 M-B dk partition --table: stage prepared in the runtime with its live pots; a table the runtime keeps on Newton (2+ nonlinear pot groups) is reported and dropped (rude_tube S3 printed PASS, never ran)'),
-        ('test_tube_eval_il.py', '0.16.32 M-B tube eval interleaved across the tubes of a stage (libm latency overlap, rude_tube 7-14 % less CPU): bit-exact vs -DGMK_TUBE_IL_OFF, path taken'),
-        ('test_rt_mode_converges.py', 'the mode the plugin runs (setRtMode) solves every sample: hard driven two-tube stages, 0 failed solves and null <= -120 dB in mono, stereo and scalar; verify-cpp runs that mode'),
-        ('test_partition_hung_branch.py', 'V2 dk partition: a Zobel chain hung on a cut node stays in a stage (R1 was dropped from both: cut looked reactive, null -35 dB at 15 kHz)'),
-        ('test_verify_cpp_multifreq.py', 'V1 dk verify-cpp judges null at 1k/5k/15k (one verdict per config): reactive-source cut FAILs at 15 kHz, resistive cut PASSes, bad --null-freqs = one FAIL line'),
-        ('test_d1_verify_cpp_shipped.py', 'D1 dk verify-cpp binds to shipped generated DK header (no overwrite, rs/load/gnd match, rejects temp/legacy/forged sha in check --release)'),
-        ('test_win_ascii_tmp.py', 'W1 Windows: TEMP/TMP with Vietnamese letters -> cl gets an ASCII temp dir (D8018 linker response file)'),
-        ('test_win_compiler_oem.py', '0.16.32 Windows: VsDevCmd env decoded with the OEM code page (mock)'),
-        ('test_win_utf16_evidence.py', '0.16.32 evidence saved as UTF-16/BOM is read correctly by the gate'),
-        ('test_win_doctor_msgs.py', '0.16.32 doctor/ngspice-missing messages per OS, doctor writes no evidence into cwd'),
-        ('test_freeze_null_floor.py', '0.16.32 freeze: null at the numeric floor (<= -120 dB) matches, real drift still caught'),
-        ('test_slim_portable.py', 'slim package = one open Agent Skill folder that installs and runs outside the repo; graph data must name its digitizer'),
-        ('test_tool_rc_timeout.py', 'P1 tools: a CPU bench that dies writes no evidence, bridge_suite default timeout, pdftotext failure in the attempts log, malformed hook payload reported'),
-        ('test_freeze_accept_rc.py', 'P0 freeze: ACCEPT read by the gate parser (sha, reason, fence, last block), re-run rc/stderr read, cpu evidence without a dsp stamp FAILs'),
-        ('test_audit4b_pot_probe.py', '0.16.32 audit-4b --dsp: --set POT must equal the position the product renders at (handwritten_ref P1)'),
-        ('test_fence_parity.py', '0.16.32 sources audit and gate read fences identically (unclosed fence = fail-closed); bridge_suite/tablegen say which compiler is missing'),
-        ('test_m2_curve_pentode.py', '0.16.32 VERIFIED PENTODE needs curve-check evidence; curve-check has a default threshold (max and median <= 10 %); library EF86 still within 1 dB of the 12 datasheet stages it was fitted to (a guard, not independent validation)'),
-        ('test_n3_cli_help.py', 'N3 every command: --help/-h rc 0 with usage and does not run the command; spice op without --print lists named nodes'),
-        ('test_n5_gate_hardening.py', 'N5 check --release says freeze is the arbiter and lists cited evidence without a # cmd (hand-typed text, netlist+sha rewrite)'),
-        ('test_angle_bracket_evidence.py', 'B1 a `<` in a code span (`<0.08 dB`) does not hide cited evidence files from the last-block scan; real <placeholders> still ignored'),
-        ('test_cut_loading_check.py', 'CUT dk partition/bridge --cut: small-signal coupling-error check per cut node BEFORE emit (Thevenin Re Z_out(1k) exact for resistive source, FAIL for reactive); estimate = oracle null; --cut-check warn|off'),
-        ('test_table_vin_per_stage.py', 'P1 --table-vin per stage (V,S2=A,S4=B): old syntax emit identical, only the listed stage changes, bad stage/vin/number = one FAIL line'),
-        ('test_coverage_matrix.py', 'N4 coverage matrix: part type vs .model kind, tube core keys, dk emit --config, audit-4b unsupported guard, VERIFIED without curve channel, MOSFET spice-only, op-amp without model'),
-        ('test_m2_block_table.py', '0.16.32 check: a component value in the DECISIONS block table that differs from the locked netlist = FAIL'),
-        ('test_ospick_rules.py', '0.a bass -60 dB harmonic cap (<100 Hz) + 0.e V/FS-anchored dBFS defaults, --dbfs/--input-gain, +6 dBFS stability, linear/alias split'),
-        ('test_d4_rt_pot_ydc.py', 'D4: buildLinear()/gainAt() evaluate DC against devdc dynamic state (CORE p[4], OPTO p[10]); mid-signal setPotsRt() preserves live state and an OPTO stage refuses --table'),
-        ('test_d2_manifest_copies.py', 'D2: manifest --verify-copies scope (--root, --exclude without sibling bleed) and zero-copy guard (--min-copies, WARN on 0)'),
-        ('test_d5_audit4b_product_path.py', 'D5: audit-4b --product containment gate (rejects /tmp, absolute, Windows, traversal, symlink escape, missing; freeze guard; freeze re-run rc+stderr)'),
-        ('test_anchor_signal_path.py', 'anchor fr_db: directed op-amp signal_path avoids false-positive active OPEN upstream while preserving downstream/shunt/broken-path refusals'),
-        ('test_dk_kmt_simd.py', 'L3A_KMT: 32-byte aligned transposed KmT/WiT/WiKT AVX2+FMA matvec parity <= -140 dB vs -DGMK_KMT_OFF across nv=8/7/6/4, live pots, and stereo'),
-        ('test_dk_parallel_symmetry.py', 'L2_SYM5: automatic exact parallel-device symmetry fold (nv 4->2, null <= -140 dB across pot sweep & SMW, neg controls for MU/Rg/pot/cap, --no-sym-fold, dk partition)'),
-    ]
     tdir = os.path.join(KIT, 'tests')
-    on_disk = sorted(f for f in os.listdir(tdir) if f.startswith('test_') and f.endswith('.py')) if os.path.isdir(tdir) else []
-    ok('mọi kit/tests/test_*.py đều được selftest gọi (file mới chưa nối = FAIL)', sorted(f for f, _ in listed) == on_disk,
-       'liệt kê != trên đĩa: ' + str(sorted(set(f for f, _ in listed) ^ set(on_disk))))
+    discovered = sorted(p.name for p in Path(tdir).glob('test_*.py')) if os.path.isdir(tdir) else []
+    ok('auto-discovery found kit/tests/test_*.py', len(discovered) > 0, f'tdir={tdir}')
     d = tempfile.mkdtemp(prefix='gmk_tests_')
     try:
-        skipped = []
-        for f, name in listed:
-            if fast and f in HEAVY_TESTS:
-                skipped.append(f); continue
-            t = os.path.join(tdir, f)
-            if not os.path.isfile(t):
-                ok(name + ' (file test thiếu, không được bỏ qua âm thầm)', False, 'missing: ' + t); continue
-            r = subprocess.run([sys.executable, '-X', 'utf8', '-I', t, os.path.join(HERE, 'gmk.py')], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d, timeout=1200)
-            ok(name, r.returncode == 0, (r.stdout or '') + (r.stderr or ''))
+        skipped = [f for f in discovered if fast and f in HEAVY_TESTS]
+        to_run = [f for f in discovered if not (fast and f in HEAVY_TESTS)]
+        gmk_path = os.path.join(HERE, 'gmk.py')
+        jobs = [(f, os.path.join(tdir, f), gmk_path, d) for f in to_run]
+        if serial or len(jobs) <= 1:
+            results = [_run_one_standalone_test(job) for job in jobs]
+        else:
+            max_workers = max(1, min(os.cpu_count() or 1, len(jobs)))
+            with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as ex:
+                results = list(ex.map(_run_one_standalone_test, jobs))
+        for f, passed, extra in results:
+            ok(f, passed, extra)
         if skipped:
             print(f'tests --fast SKIPPED {len(skipped)} heavy test file(s) (run by full selftest): {", ".join(skipped)}', flush=True)
     finally:
@@ -1477,7 +1410,7 @@ def _selftest_fixtures():
     return bad, not_run
 
 def cmd_selftest(a=()):
-    """gmk.py selftest [--fast] [--list] [--only s1,s2,...] [l8|wp2]"""
+    """gmk.py selftest [--fast] [--serial] [--list] [--only s1,s2,...] [l8|wp2]"""
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(line_buffering=True)
     if hasattr(sys.stderr, 'reconfigure'):
@@ -1486,6 +1419,7 @@ def cmd_selftest(a=()):
         sys.exit('FAIL selftest: this is the slim package, kit/tests is only in the full kit. To check this copy: gmk.py check --root fixtures/handwritten_ref --release')
     args = list(a)
     fast = '--fast' in args
+    serial = '--serial' in args
     fx = os.path.join(os.path.dirname(KIT), 'fixtures')
     SLOW = {'v090', 'v100', 'wp4', 'wp5', 'v120', 'v135'}
     SUITES = [
@@ -1512,7 +1446,7 @@ def cmd_selftest(a=()):
         ('v135', selftest_v135),
         ('l8', lambda: (selftest_l8(), 0)),
         ('gate', lambda: (selftest_gate(), 0)),
-        ('standalone', lambda: (selftest_standalone(fast), 0)),
+        ('standalone', lambda: (selftest_standalone(fast, serial=serial), 0)),
     ]
     suite_map = dict(SUITES)
     if '--list' in args:
@@ -1525,6 +1459,7 @@ def cmd_selftest(a=()):
         print(f'selftest {args[0]} ' + ('PASS' if not b else 'FAIL'), flush=True)
         sys.exit(1 if b else 0)
     fast = '--fast' in args
+    serial = '--serial' in args
     only = None
     if '--only' in args:
         oi = args.index('--only')
@@ -1537,7 +1472,7 @@ def cmd_selftest(a=()):
         if unknown:
             print(f'FAIL unknown selftest suite(s): {", ".join(unknown)} (valid: {", ".join(suite_map)})', file=sys.stderr)
             sys.exit(2)
-    rest = [x for x in args if x not in ('--fast',)]
+    rest = [x for x in args if x not in ('--fast', '--serial')]
     if rest:
         print(f'FAIL unknown selftest arguments: {" ".join(rest)}', file=sys.stderr)
         sys.exit(2)

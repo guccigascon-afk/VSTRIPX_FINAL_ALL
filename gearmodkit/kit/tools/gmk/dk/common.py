@@ -1,5 +1,5 @@
 """gmk.dk.common — Shared helpers for DK setup, emit, bridge, and partition."""
-import math, os, shutil
+import fnmatch, math, os, shutil
 from gmk.core import KIT, sha
 import audit_netlist, check_sync
 
@@ -54,6 +54,23 @@ def grid_bias_warn(S, seen):
     return ('WARN tube grid bias is false: the reverse saturation current of the ISG grid (Vgk < 0) moves the grid at the operating point: '
             + ', '.join(f'{ref} v({nd}) ' + (f'{e:+.3f} V' if e is not None else 'not known (no operating point without that current)') + f' (card {card} ISG={isg:g})' for ref, nd, e, isg, card in new)
             + '. A real grid does not source it: use GG/XI/CG on the card, or a smaller ISG')
+
+
+def full_scale_warn(setup, sets, groups, opt, seen):
+    """-> WARN lines for transistors without VBBE that the plugin can drive into reverse breakdown: 30 ms of 1 kHz at +6 dBFS (the hottest input os-pick tests), pots as set and
+    all at 1. setup(sets) -> dk_setup result. Without --vfs-in full scale is not known (dk emit for a hand-written plugin): a NOTE when +24 dBu = 0 dBFS would do it.
+    A circuit without such a transistor costs nothing. seen = refs already named (shared by the configs of one command)."""
+    import numpy as np
+    out = []; full = ','.join([kv for kv in sets.split(',') if kv and not any(fnmatch.fnmatchcase(g, k := kv.split('=')[0]) or k[:-1] == g for g in groups)] + [f'{g}=1' for g in groups])
+    for st in dict.fromkeys((sets, full)):
+        S = setup(st)
+        if all(dv['kind'] != 'Q' or dv['p']['VBBE'] > 0 or dv['ref'] in seen for dv in S['devs']): continue
+        M = S['model']; M.set_fs(48000.0)
+        for vfs in ([float(opt['--vfs-in'])] if opt.get('--vfs-in') else [1.0, 17.36]):
+            M.be_rev = {}; M.run(2.0 * vfs * np.sin(2 * math.pi * 1000 / 48000 * np.arange(1440))); M.grid_pos = {}
+            w = M.drive_warn(seen)
+            out += w if vfs < 17 or opt.get('--vfs-in') else ['NOTE --vfs-in not given; if 0 dBFS is +24 dBu (17.36 V) in your plugin: ' + x for x in w]
+    return out
 
 
 def _pot_skew(net, board, group):

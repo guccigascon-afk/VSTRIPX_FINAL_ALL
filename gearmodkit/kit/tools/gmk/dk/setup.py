@@ -1,7 +1,8 @@
 """gmk.dk.setup — Netlist elaboration and DK operating-point / sweep setup."""
 import fnmatch, math, sys
 from gmk.core import (
-    A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, RW, VERSION, sha,
+    A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, RW, VERSION,
+    register_opamps_from_lib, register_opamps_from_spec, sha,
 )
 from gmk.spice import fixtures, lib_gate, card_gate, subckts
 from gmk.ac import elaborate
@@ -16,6 +17,8 @@ def dk_setup(net, opt, prune_dead=True):
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0]
     for kv in [x for x in opt.get('--fit', '').split(',') if x]:       # fit values tried by `dk fit` (override the map)
         k_, _, v_ = kv.partition('='); fx[k_] = float(v_)
+    if opt.get('--models'): register_opamps_from_lib(opt['--models'])
+    if opt.get('--opamp'): register_opamps_from_spec(opt['--opamp'])
     el, open_, notes = elaborate(net, opt['--board'], sets, [c for c in opt['--close'].split(',') if c], gnd, fx)
     rows = {r: v for (b, r), v in audit_netlist.read(net)[0].items() if not opt['--board'] or b in (opt['--board'], None)}
     cards = dk.parse_models(opt['--models']) if opt['--models'] else {}
@@ -29,7 +32,7 @@ def dk_setup(net, opt, prune_dead=True):
             ignored[val] = sorted(set(p) - set(dk.BJT_KEYS)); n = dict(P)
             for t, key in (('B', 'RB'), ('C', 'RC'), ('E', 'RE')):
                 if pp[key] > 0: el.append(('R', f'{ref}.{key}', P[t], f'{ref}:{t}', pp[key])); n[t] = f'{ref}:{t}'
-            devs.append(dict(kind='Q', ref=ref, k=k, p=pp, pol=1 if kind == 'npn' else -1, n=n)); k += 2; dnodes += list(n.values())
+            devs.append(dict(kind='Q', ref=ref, k=k, p=pp, pol=1 if kind == 'npn' else -1, n=n, card=val)); k += 2; dnodes += list(n.values())
         elif typ in ('D', 'DIODE', 'ZENER', 'LED') and {'A', 'K'} <= set(P):
             if val.upper() not in cards: sys.exit(f'FAIL {ref}: .model {val} not in {opt["--models"]}')
             _, p = cards[val.upper()]; pp = dict(dk.DIODE_DEF); pp.update({q: p[q] for q in dk.DIODE_KEYS if q in p})
@@ -221,4 +224,3 @@ def dk_sweep(S, levels, per, ana, at=None, amps=None):
         settled = all(abs(a - b) < 0.3 for a, b in zip(db(h), db(h0)) if max(a, b) > -100)
         rows.append((lev, 20 * math.log10(h[0] / (math.sqrt(2) * 0.7746)), 20 * math.log10(h[0] / A), db(h), settled, A))
     return rows
-

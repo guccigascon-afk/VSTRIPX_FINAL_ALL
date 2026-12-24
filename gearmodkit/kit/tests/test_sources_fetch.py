@@ -55,13 +55,14 @@ try:
     rc, o = run('sources', 'fetch', 'designer-forum', B + '/ok?kw=MX400', '--quote', Q)
     r = rows(); chk('3 real quote -> FOUND, tool=kit-fetch', rc == 0 and len(r) == 1 and r[0][7] == 'FOUND' and 'tool=kit-fetch' in r[0][8] and 'img_content=2' in r[0][8])
     rc, o = run('sources', 'fetch', 'web', B + '/ua?kw=MX400', '--quote', Q)
-    chk('4 403 for default UA recovered by the browser-UA attempt', rc == 0 and 'via=browser-ua' in open(P + '/sources/ev/S002.txt').read())
+    chk('4 403 for default UA is NOT auto-spoofed with Chrome UA (rc 2, BLOCKED, no browser-ua)', rc == 2 and last()[3] == 'BLOCKED' and last()[7] == '-' and 'browser-ua' not in o and 'browser-ua' not in open(P + '/sources/ev/S002.txt').read())
     rc, o = run('sources', 'fetch', 'patent', B + '/dead?kw=MX400')
     r = rows(); chk('5 always-403 -> rc 2, BLOCKED row, no result', rc == 2 and r[-1][3] == 'BLOCKED' and r[-1][7] == '-' and 'attach' in o)
     rc, o = run('sources', 'fetch', 'bench', B + '/wall?kw=MX400')
     chk('6 login wall -> blocked (rc 2)', rc == 2 and last()[3] == 'BLOCKED')
     rc, o = run('sources', 'fetch', 'datasheet', B + '/tiny?kw=MX400')
-    chk('7 tiny page without keyword never becomes NOT_FOUND (treated as blocked)', rc != 0 and last()[3] == 'BLOCKED' and last()[7] == '-')
+    _tiny_ev = open(P + '/sources/ev/' + last()[0] + '.txt', encoding='utf-8').read()
+    chk('7 tiny page without keyword never becomes NOT_FOUND (status=NO_TEXT, not BLOCKED)', rc == 2 and last()[3] == 'BLOCKED' and last()[7] == '-' and 'status=NO_TEXT' in _tiny_ev and '\nNO_TEXT ' in o)
     rc, o = run('sources', 'fetch', 'datasheet', B + '/big?kw=MX400')
     chk('8 big page without keyword -> NOT_FOUND', rc == 0 and last()[7] == 'NOT_FOUND')
     rc, o = run('sources', 'audit'); sid1 = rows()[0][0] if rows() else 'S001'
@@ -89,11 +90,39 @@ try:
     sidm = [x for x in rows() if 'tool=manual' in x[8]][0][0]
     open(P + '/DECISIONS.md', 'a').write(f'\n- ACCEPT_SRC {sidm}: thread read in full by Thang on 07/12, text pasted by hand\n')
     rc, o = run('sources', 'audit'); chk('10b ACCEPT_SRC with reason releases it', f'({sidm}): tool=manual' not in o)
-    ev = P + '/sources/ev/S002.txt'; s = open(ev).read(); open(ev, 'w').write(s.replace('twenty milliamps', 'forty milliamps', 1) if 'twenty milliamps' in s else s + 'x')
-    rc, o = run('sources', 'audit'); chk('11 evidence body edited after capture -> audit FAIL', ('sha mismatch' in o or 'body_sha' in o) and 'S002' in o)
+    ev = P + '/sources/ev/S001.txt'; s = open(ev).read(); open(ev, 'w').write(s.replace('twenty milliamps', 'forty milliamps', 1) if 'twenty milliamps' in s else s + 'x')
+    rc, o = run('sources', 'audit'); chk('11 evidence body edited after capture -> audit FAIL', ('sha mismatch' in o or 'body_sha' in o) and 'S001' in o)
     lp = P + '/sources/search_log.tsv'; L = open(lp).read().splitlines()
     open(lp, 'a').write('S099\tweb\thttps://x.example/q?MX400\tOPENED\t2026-12-07\tsources/ev/S003.txt\t' + 'ab' * 32 + '\tFOUND\ttool=WebFetch(condensed)\n')
     rc, o = run('sources', 'audit'); chk('12 legacy tool=WebFetch row -> audit FAIL (tool=webfetch)', 'S099' in o and 'tool=webfetch' in o.lower())
+    # Task 1.3: _pending save on quote miss, grep excludes manifest/fetch_ledger/search_log, _html_text keeps [LINK: ...], no _UA_BROWSER/Chrome spoof
+    rc, o = run('sources', 'fetch', 'web', B + '/ok?kw=MX400')
+    chk('13a quote miss saves _pending/*.txt', rc != 0 and '_pending/' in o and os.path.isdir(P + '/sources/ev/_pending') and any(f.endswith('.txt') for f in os.listdir(P + '/sources/ev/_pending')))
+    rc, o = run('sources', 'grep', 'MX400')
+    chk('13b sources grep excludes search_log.tsv / manifest.tsv / fetch_ledger.tsv', rc == 0 and 'search_log.tsv' not in o and 'manifest.tsv' not in o and 'fetch_ledger.tsv' not in o)
+    sys.path.insert(0, os.path.dirname(G))
+    import gmk.sources as _gs
+    _tx, _ = _gs._html_text('<a href="https://example.com/model.lib">Download SPICE</a> <a href="https://example.com/spec.pdf">Datasheet</a>')
+    chk('13c _html_text preserves .lib/.pdf/.cir/.zip href as [LINK: ...]', '[LINK: https://example.com/model.lib]' in _tx and '[LINK: https://example.com/spec.pdf]' in _tx)
+    _src_txt = open(os.path.join(os.path.dirname(G), 'gmk', 'sources.py'), encoding='utf-8').read()
+    chk('13d no Chrome/Mozilla _UA_BROWSER auto-spoof in sources.py', '_UA_BROWSER' not in _src_txt and 'Chrome/124' not in _src_txt)
+    chk('13e short HTTP 200 tagged :NO_TEXT and status=NO_TEXT', ':NO_TEXT' in _tiny_ev and 'status=NO_TEXT' in _tiny_ev)
+    # C1 (RED->GREEN): 2 NO_TEXT captures for web class must NOT satisfy class coverage in _sources_audit
+    P2 = os.path.join(t, 'proj_c1'); os.makedirs(P2 + '/sources/ev')
+    import hashlib
+    _ev_lines = []
+    for _i, _u in enumerate((B + '/tiny?a=1', B + '/tiny?a=2'), 1):
+        _sid = f'S{_i:03d}'
+        _body = f'URL {_u}\nall attempts failed: direct:200:50B:NO_TEXT wayback:200:50B:NO_TEXT\n'
+        _bsha = hashlib.sha256(_body.encode('utf-8')).hexdigest()
+        _txt = f'# sid: {_sid}\n# status=NO_TEXT attempts=direct:200:50B:NO_TEXT body_sha={_bsha}\n# ---\n{_body}'
+        _fp = os.path.join(P2, 'sources', 'ev', f'{_sid}.txt')
+        open(_fp, 'w', encoding='utf-8').write(_txt)
+        _fsha = hashlib.sha256(open(_fp, 'rb').read()).hexdigest()
+        _ev_lines.append(f'{_sid}\tweb\t{_u}\tBLOCKED\t2026-12-24\tsources/ev/{_sid}.txt\t{_fsha}\t-\ttool=kit-fetch')
+    open(P2 + '/sources/search_log.tsv', 'w', encoding='utf-8').write('\n'.join(_ev_lines) + '\n')
+    _n_c1, _bad_c1 = _gs._sources_audit(P2)
+    chk('14 C1: 2 NO_TEXT captures must NOT cover web class', any('class web:' in b for b in _bad_c1))
 except Exception as e:
     fails.append('crash: %r' % (e,))
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 26); sys.exit(1 if fails else 0)
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 32); sys.exit(1 if fails else 0)

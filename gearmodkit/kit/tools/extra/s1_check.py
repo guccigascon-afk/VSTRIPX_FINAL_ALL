@@ -47,9 +47,18 @@ def _norm_bom_val(board, kind, value):
 def cmd_bom_diff(a):
     """python3 kit/tools/extra/s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--allow SPEC,...]
       --ignore: comma-separated REF or BOARD.REF to skip (e.g. MAIN.J500)
-      --allow:  comma-separated [BOARD.]REF:NETVAL=BOMVAL for documented deltas"""
+      --allow:  comma-separated [BOARD.]REF:NETVAL=BOMVAL for documented deltas
+      CSV schema (header row, UTF-8/UTF-8-SIG):
+        refs (or ref)                       space-separated ref designators (required)
+        value_effective | value_as_printed | value   part value (one of these)
+        board                               optional board prefix (overrides --board)
+        qty                                 optional integer count (checked vs len(refs); 0 for NC/DNP)
+        status                              optional: fitted (default), or source_nc/nc/dnp/not_fitted"""
     import csv
     a = list(a)
+    if '-h' in a or '--help' in a:
+        print(cmd_bom_diff.__doc__)
+        return
     opt = {'--board': None, '--ignore': '', '--allow': ''}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
@@ -77,10 +86,20 @@ def cmd_bom_diff(a):
         allows.get(f'{b}.{r}') == (nv.upper(), bv.upper()) or allows.get(r) == (nv.upper(), bv.upper())
     )
     parts = {}
+    ignored_keys = set()
     errs = []
     collapsed_used = set()
     with open(bom_path, encoding='utf-8-sig', newline='') as f:
-        for row in csv.DictReader(f):
+        reader = csv.DictReader(f)
+        fields = {h.strip() for h in (reader.fieldnames or []) if h}
+        has_ref = bool(fields & {'refs', 'ref'})
+        has_val = bool(fields & {'value_effective', 'value_as_printed', 'value'})
+        missing_cols = []
+        if not has_ref: missing_cols.append('refs (or ref)')
+        if not has_val: missing_cols.append('value_effective|value_as_printed|value')
+        if missing_cols:
+            sys.exit(f'FAIL BOM CSV missing required column(s): {", ".join(missing_cols)}')
+        for row in reader:
             b = (row.get('board') or opt['--board'] or '').strip() or None
             if opt['--board'] and b not in (opt['--board'], None):
                 continue
@@ -121,6 +140,8 @@ def cmd_bom_diff(a):
                     continue
                 parts[key] = row
                 if is_ignored(b, r):
+                    ign_key = key if key in instances else ((None, r) if (None, r) in instances else key)
+                    ignored_keys.add(ign_key)
                     continue
                 inst_key = key if key in instances else ((None, r) if (None, r) in instances else None)
                 if inst_key is not None:
@@ -141,13 +162,16 @@ def cmd_bom_diff(a):
                             if not _bom_val_eq(kind, net_val, bom_val) and not is_allowed(b, sk[1], net_val, bom_val) and not is_allowed(b, r, net_val, bom_val):
                                 errs.append(f'FAIL {b}.{sk[1]}: value mismatch (netlist={net_val}, bom={bom_val})')
     for k in sorted(instances, key=lambda x: (x[0] or '', x[1])):
-        if k not in collapsed_used and not is_ignored(k[0], k[1]):
+        if k not in collapsed_used:
+            if is_ignored(k[0], k[1]):
+                ignored_keys.add(k)
+                continue
             tag = f'{k[0]}.{k[1]}' if k[0] else k[1]
             errs.append(f'FAIL {tag}: in netlist ({instances[k][0]} {instances[k][1]}) but missing in BOM')
     if errs:
         print('\n'.join(errs))
         sys.exit(1)
-    print(f'PASS | {len(parts)} BOM refs | {len(instances)} netlist instances | 0 mismatches')
+    print(f'PASS | {len(parts)} BOM refs | {len(instances)} netlist instances | 0 mismatches | ignored={len(ignored_keys)}')
 
 def cmd_op_compare(a):
     """python3 kit/tools/extra/s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib]

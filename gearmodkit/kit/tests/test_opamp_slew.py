@@ -22,4 +22,60 @@ if set(a) == set(b) == {10.0, 22.0, 26.0}:
     chk('22 dBu: h3 dk %.2f vs spice %.2f within 1 dB' % (a[22][3], b[22][3]), abs(a[22][3] - b[22][3]) < 1.0)
     chk('26 dBu hard clip: out dk %.2f vs spice %.2f within 0.5 dB' % (a[26][0], b[26][0]), abs(a[26][0] - b[26][0]) < 0.5)
     chk('26 dBu hard clip: h3 dk %.2f vs spice %.2f within 1.5 dB' % (a[26][3], b[26][3]), abs(a[26][3] - b[26][3]) < 1.5)
+# 1.6a: extensible op-amp registry via .lib (no edits to core.py OPAMP1/OPAMP2)
+open(t + '/lt1206.lib', 'w').write('* gmk: UNVERIFIED src=test range="test"\n.MODEL LT1206 OPAMP (A0=1e5 GBW=60e6 VHR=2.0 SR=900e6)\n')
+open(t + '/lt1206.net', 'w').write('# LT1206 follower\n.section MAIN 1\nU1 LT1206 LT1206 2=OUT 3=IN 4=V- 6=OUT 7=V+\nR1 R 100k 1=OUT 2=0V\n')
+rc_ac, o_ac = run('ac', 'lt1206.net', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,V+,V-', '--models', 'lt1206.lib')
+chk('1.6a ac --models recognises LT1206 (rc=%d)' % rc_ac, rc_ac == 0 and '1 kHz' in o_ac and 'OPAMP1/OPAMP2' not in o_ac)
+rc_ac_cli, o_ac_cli = run('ac', 'lt1206.net', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,V+,V-', '--opamp', 'LT1206:1')
+chk('1.6a ac --opamp LT1206:1 recognises LT1206 (rc=%d)' % rc_ac_cli, rc_ac_cli == 0 and '1 kHz' in o_ac_cli)
+rc_dk_lt, o_dk_lt = run('dk', 'op', 'lt1206.net', '--models', 'lt1206.lib', '--map', 'map.tsv', '--gnd', '0V,GND', '--in', 'IN', '--out', 'OUT')
+chk('1.6a dk op --models recognises LT1206 (rc=%d)' % rc_dk_lt, rc_dk_lt == 0 and 'devices 2' in o_dk_lt and 'op converged' in o_dk_lt and 'generic' not in o_dk_lt)
+rc_sp_lt, o_sp_lt = run('spice', 'deck', 'lt1206.net', '--models', 'lt1206.lib', '--map', 'map.tsv', '--gnd', '0V,GND')
+chk('1.6a spice deck --models recognises LT1206 (rc=%d)' % rc_sp_lt, rc_sp_lt == 0 and ('XU1' in o_sp_lt or 'EU1' in o_sp_lt or 'BU1' in o_sp_lt))
+# C3: --opamp flag supported on dk op, dk fr, and spice deck
+rc_dk_op_cli, o_dk_op_cli = run('dk', 'op', 'lt1206.net', '--map', 'map.tsv', '--gnd', '0V,GND', '--opamp', 'LT1206:1')
+chk('C3 dk op --opamp LT1206:1 recognises LT1206 (rc=%d)' % rc_dk_op_cli, rc_dk_op_cli == 0 and 'op converged' in o_dk_op_cli and 'generic' not in o_dk_op_cli)
+rc_dk_fr_cli, o_dk_fr_cli = run('dk', 'fr', 'lt1206.net', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,V+,V-', '--opamp', 'LT1206:1')
+chk('C3 dk fr --opamp LT1206:1 recognises LT1206 (rc=%d)' % rc_dk_fr_cli, rc_dk_fr_cli == 0 and 'PASS' in o_dk_fr_cli)
+rc_sp_cli, o_sp_cli = run('spice', 'deck', 'lt1206.net', '--map', 'map.tsv', '--gnd', '0V,GND', '--opamp', 'LT1206:1')
+chk('C3 spice deck --opamp LT1206:1 recognises LT1206 (rc=%d)' % rc_sp_cli, rc_sp_cli == 0 and ('XU1' in o_sp_cli or 'EU1' in o_sp_cli or 'BU1' in o_sp_cli))
+# C2, H1, H2: core.py op-amp registry (multi-line continuation, exclusive single/dual sets, built-in override)
+sys.path.insert(0, os.path.dirname(G))
+import gmk.core as gcore
+ml_lib = t + '/ml_opamp.lib'
+open(ml_lib, 'w').write(
+    '* gmk: UNVERIFIED src=test\n'
+    '.MODEL MLDUAL OPAMP (A0=1e5 GBW=10e6\n'
+    '+ DUAL=1)\n'
+    '.MODEL MLHALF OPAMP (A0=1e5\n'
+    '+ HALVES=2)\n'
+)
+gcore.register_opamps_from_lib(ml_lib)
+chk('C2 multi-line + DUAL=1 registers MLDUAL in OPAMP2', 'MLDUAL' in gcore.OPAMP2 and 'MLDUAL' not in gcore.OPAMP1)
+chk('C2 multi-line + HALVES=2 registers MLHALF in OPAMP2', 'MLHALF' in gcore.OPAMP2 and 'MLHALF' not in gcore.OPAMP1)
+# H1: re-registering single->dual and dual->single must NOT leave key in both sets
+gcore.register_opamp('TESTFLIP', dual=False)
+gcore.register_opamp('TESTFLIP', dual=True)
+chk('H1 re-register single->dual discards from OPAMP1', 'TESTFLIP' in gcore.OPAMP2 and 'TESTFLIP' not in gcore.OPAMP1)
+gcore.register_opamp('TESTFLIP', dual=False)
+chk('H1 re-register dual->single discards from OPAMP2', 'TESTFLIP' in gcore.OPAMP1 and 'TESTFLIP' not in gcore.OPAMP2)
+# H2: overriding built-in NE5534 via register_opamp and via lib DUAL=1
+_ne_orig_1, _ne_orig_2 = ('NE5534' in gcore.OPAMP1), ('NE5534' in gcore.OPAMP2)
+try:
+    gcore.register_opamp('NE5534', dual=True)
+    chk('H2 register_opamp overrides built-in NE5534 to dual', 'NE5534' in gcore.OPAMP2 and 'NE5534' not in gcore.OPAMP1)
+    gcore.register_opamp('NE5534', dual=False)
+    ov_lib = t + '/ov_ne5534.lib'
+    open(ov_lib, 'w').write('.MODEL NE5534 OPAMP (A0=1e5\n+ DUAL=1)\n')
+    gcore.register_opamps_from_lib(ov_lib)
+    chk('H2 lib DUAL=1 overrides built-in NE5534 to dual', 'NE5534' in gcore.OPAMP2 and 'NE5534' not in gcore.OPAMP1)
+finally:
+    gcore.OPAMP1.discard('NE5534'); gcore.OPAMP2.discard('NE5534')
+    if _ne_orig_1: gcore.OPAMP1.add('NE5534')
+    if _ne_orig_2: gcore.OPAMP2.add('NE5534')
+    gcore.OPAMP1.discard('TESTFLIP'); gcore.OPAMP2.discard('TESTFLIP')
+    gcore.OPAMP1.discard('MLDUAL'); gcore.OPAMP2.discard('MLDUAL')
+    gcore.OPAMP1.discard('MLHALF'); gcore.OPAMP2.discard('MLHALF')
 print('FAIL: ' + '; '.join(fails) if fails else 'PASS'); sys.exit(1 if fails else 0)
+

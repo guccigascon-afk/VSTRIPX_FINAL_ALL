@@ -1,10 +1,25 @@
 """gmk.ac — netlist -> MNA, gmk ac, reach, sens. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, re, sys
-from gmk.core import usage_exit, A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION, setpos, sha, xfmr_params
+from gmk.core import (
+    usage_exit, A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION,
+    register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
+)
 from gmk.ear import EAR, fr_dev, verdict, worst
 from gmk.spice import fixtures
 from gmk.inputs import check_map, freq_range, num, parse_sets, take_opts
 import audit_netlist, check_sync
+
+_ACTIVE_NL_TYPES = {
+    'NPN', 'PNP', 'NJF', 'PJF', 'BJT', 'JFET',
+    'MOSFET', 'NMOS', 'PMOS',
+    'TRIODE', 'PENTODE', 'V', 'TUBE',
+    'D', 'DIODE', 'ZENER', 'LED',
+    'VCA', 'OTA', 'OPTO', 'OPAMP', 'SUBCKT',
+}
+
+def _is_active_nl(typ):
+    t = (typ or '').strip().upper()
+    return t in _ACTIVE_NL_TYPES or t.startswith(('OPAMP', 'OPA'))
 
 def elaborate(net, board, sets, closes, gnd, fx=None):
     rows, err = audit_netlist.read(net)
@@ -174,11 +189,13 @@ def solve(el, src, out, freqs, gnd):
 
 def cmd_ac(a):
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-',
-           '--f': '10:40000:240', '--csv': None, '--sens': None, '--map': None}
+           '--f': '10:40000:240', '--csv': None, '--sens': None, '--map': None, '--models': None, '--opamp': None}
     a = list(a)
     allow_open = '--allow-open' in a; a = [x for x in a if x != '--allow-open']
     take_opts(a, opt)
-    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...]')
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...] [--models LIB] [--opamp NAME[:1|2]]')
+    if opt['--models']: register_opamps_from_lib(opt['--models'])
+    if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     sets = parse_sets(opt['--set'])
     gnd = set(opt['--gnd'].split(','))
     pair = lambda s: (s.split(',') + [None])[:2]
@@ -196,9 +213,8 @@ def cmd_ac(a):
                  f'OPEN parts on nodes reached from --in: {", ".join(touch) or "-"} -> --close the ones on the signal path, '
                  f'or the op-amp type is not in OPAMP1/OPAMP2.')
     if touch: open_ = [o + (' *' if o.split()[0] in touch else '') for o in open_]
-    _NONLIN = {'NPN', 'PNP', 'NJF', 'PJF', 'BJT', 'JFET', 'MOSFET', 'NMOS', 'PMOS', 'TRIODE', 'PENTODE', 'V', 'TUBE', 'D', 'DIODE', 'ZENER', 'LED'}
     _, _pnodes = signal_path(el, src, dst, gnd)
-    _bad_nl = sorted({o.split()[0] for o in open_ if rows[o.split()[0]][0] in _NONLIN and (set(rows[o.split()[0]][2].values()) & _pnodes)})
+    _bad_nl = sorted({o.split()[0] for o in open_ if _is_active_nl(rows[o.split()[0]][0]) and (set(rows[o.split()[0]][2].values()) & _pnodes)})
     if _bad_nl and not allow_open:
         print(f'FAIL ac: active/nonlinear OPEN part(s) on signal path ({opt["--in"]} -> {opt["--out"]}): {", ".join(_bad_nl)}. `gmk ac` leaves them open-circuit; use `gmk.py spice ac` or pass --allow-open.', file=sys.stderr)
         sys.exit(2)
@@ -219,9 +235,10 @@ def cmd_ac(a):
     print(f'=> ac {"WARN" if op_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {db[k]:+.3f} dB, {min(db):+.3f}..{max(db):+.3f} dB over {f0:g}-{f1:g} Hz'
           + (f'; {len(op_)} part(s) on the signal path are OPEN (not modelled, so this figure ignores them): {", ".join(op_)}' if op_ else '; every part on the signal path is modelled'))
     if opt['--sens']:
-        act = {r for (b_, r), (t_, _v, _p) in audit_netlist.read(a[0])[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'V', 'TUBE')}
-        bare = sorted({o.split()[0] for o in open_ if o.endswith(' *')} & act)
-        if bare: sys.exit(f'FAIL --sens: {", ".join(bare)} carry the signal but `ac` leaves them OPEN, so this ranking means nothing. Use `gmk.py spice ac` on two netlist values and `ear a.csv b.csv`.')
+        bare = sorted({o.split()[0] for o in open_ if o.endswith(' *') and _is_active_nl(rows[o.split()[0]][0])})
+        if bare and not allow_open:
+            print(f'FAIL --sens: {", ".join(bare)} carry the signal but `ac` leaves them OPEN, so this ranking means nothing. Use `gmk.py spice ac` on two netlist values and `ear a.csv b.csv`.', file=sys.stderr)
+            sys.exit(2)
         return sens(el, src, dst, freqs, gnd, opt['--sens'], db)
     if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
 

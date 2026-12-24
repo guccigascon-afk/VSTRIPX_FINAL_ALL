@@ -29,6 +29,8 @@ def _skel(l):
 def compare(old, new, tol=0.2):
     """Every non-# line of `old` must have a line in `new` with the same text skeleton (verdict words included) whose numbers differ <= tol.
     Extra lines in `new` (newer tool diagnostics) are fine. Returns (list of drift messages, n_lines_compared)."""
+    # the THD summary repeats the H rows above it, which are compared; before 23/12 its text said 'too small' for loud equal harmonics
+    old, new = (re.sub(r'^(THD \S+ dBu: )(?:BỎ QUA|PASS) \(.*', r'\1', b, flags=re.M) for b in (old, new))
     olds = [l for l in old.splitlines() if l.strip() and not l.lstrip().startswith('#')]
     news = [l for l in new.splitlines() if l.strip() and not l.lstrip().startswith('#')]
     used, drift, n = set(), [], 0

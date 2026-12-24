@@ -157,10 +157,46 @@ def main():
         out_h = r_h.stdout + r_h.stderr
         chk('(h) gmk ac allows nonlinear part on isolated rail', r_h.returncode == 0 and '=> ac OK:' in out_h, f'rc={r_h.returncode}\n{out_h}')
 
+        # (i)-(j) H1: VCA, OTA, OPTO, unknown OPAMP, lowercase npn, SUBCKT in main ac; BJT/DIODE in --sens -> rc=2 unless --allow-open
+        h1_cases = [
+            ('VCA', 'X1 VCA THAT2181 IN=OUT OUT=OUT2'),
+            ('OTA', 'X1 OTA LM13700 IN=OUT OUT=OUT2'),
+            ('OPTO', 'X1 OPTO VTL5C3 A=OUT K=0V'),
+            ('OPAMP', 'U9 OPAMP UNKNOWN_OP IN=OUT OUT=OUT2'),
+            ('npn', 'Q9 npn 2N3904 C=V+ B=OUT E=0V'),
+            ('SUBCKT', 'X9 SUBCKT MYBLK 1=OUT 2=0V'),
+        ]
+        for label, line in h1_cases:
+            nf = os.path.join(P, 'netlist', f'AC_H1_{label}.net')
+            open(nf, 'w', encoding='utf-8').write(
+                '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\n' + line + '\n'
+            )
+            r_x = run_gmk(P, 'ac', f'netlist/AC_H1_{label}.net', '--in', 'IN', '--out', 'OUT', '--f', '100:10000:5')
+            out_x = r_x.stdout + r_x.stderr
+            chk(f'(i-{label}) gmk ac refuses OPEN {label} on signal path (rc 2)',
+                r_x.returncode == 2 and 'FAIL ac:' in out_x, f'rc={r_x.returncode}\n{out_x}')
+        for label, line, ref in [
+            ('BJT', 'Q1 BJT 2N3904 C=V+ B=OUT E=0V', 'Q1'),
+            ('DIODE', 'D1 DIODE 1N4148 A=OUT K=0V', 'D1'),
+        ]:
+            nf = os.path.join(P, 'netlist', f'AC_SENS_{label}.net')
+            open(nf, 'w', encoding='utf-8').write(
+                '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\n' + line + '\n'
+            )
+            r_s = run_gmk(P, 'ac', f'netlist/AC_SENS_{label}.net', '--in', 'IN', '--out', 'OUT', '--f', '100:10000:5', '--sens', '5%', '--allow-open')
+            out_s = r_s.stdout + r_s.stderr
+            # Without --allow-open, must exit rc=2; with --allow-open, permitted
+            r_s0 = run_gmk(P, 'ac', f'netlist/AC_SENS_{label}.net', '--in', 'IN', '--out', 'OUT', '--f', '100:10000:5', '--sens', '5%')
+            out_s0 = r_s0.stdout + r_s0.stderr
+            chk(f'(j-{label}) gmk ac --sens refuses OPEN {label} (rc 2)',
+                r_s0.returncode == 2 and ref in out_s0, f'rc={r_s0.returncode}\n{out_s0}')
+            chk(f'(j-{label}-allow) gmk ac --sens --allow-open permits OPEN {label}',
+                r_s.returncode == 0, f'rc={r_s.returncode}\n{out_s}')
+
     finally:
         shutil.rmtree(td, ignore_errors=True)
 
-    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS test_anchor_signal_path (9 checks)')
+    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS test_anchor_signal_path (19 checks)')
     sys.exit(1 if fails else 0)
 
 
