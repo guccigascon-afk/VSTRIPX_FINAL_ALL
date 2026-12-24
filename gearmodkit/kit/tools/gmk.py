@@ -11,7 +11,7 @@
                                      after a block passes: audit, append sha row + generated change table (vs the
                                      previous row's file) to the ledger. First lock = golden. No hand-typed sha.
   gmk.py ac <net> --in N[,M] --out N[,M] [--map sync_map.tsv] [--board B] [--set SW1=HI,P1=0.5] [--close U7:2-3[=25]]
-            [--gnd 0V,V+,V-] [--f 10:40000:240] [--csv out.csv] [--sens 5%]
+            [--gnd 0V,V+,V-] [--f 10:40000:240] [--csv out.csv] [--sens 5%] [--models lib] [--load A,B=10k]
                                      small-signal FR from the netlist itself (MNA), no hand-written deck, no ngspice.
                                      FAIL when --out is not reached from --in through modelled parts (OPEN on the path).
                                      --sens TOL: every R/C/L moved +-TOL at this --set; ear verdict per ref. Refs below
@@ -58,7 +58,7 @@
 ac model (state it in the report): R/C/L as drawn; POT HI-W-LO split x = R(LO-W)/R (circuit fraction, no taper);
 RHEOSTAT x*R; TRIMMER `10k@1k5` at nominal; gang `P3=0.3` sets P3A, P3B...; SWITCH sections take position HI/MID/LO
 (MID and unset = open); XFMR a:b ideal, every winding 1 mOhm (with --map: coupled windings REF_LM, REF_DCR_P/S, REF_K, same as spice); dual/single op-amps from OPAMP below as VCVS
-A0 1e6, GBW 10 MHz (spice uses the same one-pole model), rails = AC ground. Everything else (diodes, transistors, DG412, heads, regulators) is OPEN and listed:
+A0 1e6, GBW 10 MHz, or the A0, GBW of its .MODEL OPAMP card with --models (spice uses the same one-pole model), rails = AC ground. Everything else (diodes, transistors, DG412, heads, regulators) is OPEN and listed:
 close a path explicitly with --close REF:pinA-pinB[=ohms]. --in on an op-amp output replaces that output.
 """
 

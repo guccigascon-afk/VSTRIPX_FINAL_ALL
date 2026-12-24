@@ -65,7 +65,7 @@ def cmd_audit_diff(a):
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_audit_diff.__doc__)
-    net = a[0]; bad = 0
+    net = a[0]; bad = 0; gap = []; lib_m = None
     td = tempfile.mkdtemp(prefix='gmk_diff_')
     try:
         common = [*(['--board', opt['--board']] if opt['--board'] else []),
@@ -110,26 +110,34 @@ def cmd_audit_diff(a):
                     print(f'{nd:16s} {v_dk[k]:12.6f} {v_sp[k]:12.6f} {dmv:+12.4f}' + (('  INDETERMINATE: ' + ind) if ind else '  FAIL' if abs(dmv) > 1.0 else ''))
         # 2. Small-signal FR differential (ac --map vs spice ac)
         c_ac = os.path.join(td, 'ac.csv'); c_sp = os.path.join(td, 'sp_ac.csv')
-        r1 = run_cmd([sys.executable, GMK, 'ac', net, *(['--board', opt['--board']] if opt['--board'] else []),
-                      *(['--map', opt['--map']] if opt['--map'] else []),
-                      *(['--set', opt['--set']] if opt['--set'] else []),
-                      *(['--close', opt['--close']] if opt['--close'] else []),
-                      '--gnd', opt['--gnd'], '--in', opt['--in'], '--out', opt['--out'], '--f', opt['--fr-f'], '--csv', c_ac],
-                     default_timeout=180.0)
-        r2 = run_cmd([sys.executable, GMK, 'spice', 'ac', net, *common,
-                      *(['--load', opt['--load']] if opt['--load'] else []),
-                      '--in', opt['--in'], '--out', opt['--out'], '--f', opt['--fr-f'], '--csv', c_sp],
-                     default_timeout=180.0)
-        if r1.returncode == 0 and r2.returncode == 0 and os.path.exists(c_ac) and os.path.exists(c_sp):
-            if 'OPEN (not modelled' in open(c_ac, encoding='utf-8').read() and '*' in open(c_ac, encoding='utf-8').read().split('OPEN (not modelled')[1].splitlines()[0]:
+        if opt['--models']:                                   # cards reduced to what dk implements: the solver rows of LAYER 1B and 1C run on it
+            lib_m = os.path.join(td, 'matched.lib'); run_cmd([sys.executable, GMK, 'dk', 'match', opt['--models'], lib_m], default_timeout=60.0)
+        cm = [q if q != opt['--models'] else lib_m for q in common]
+        io = [*(['--load', opt['--load']] if opt['--load'] else []), '--in', opt['--in'], '--out', opt['--out']]
+        r2 = run_cmd([sys.executable, GMK, 'spice', 'ac', net, *cm, *io, '--f', opt['--fr-f'], '--csv', c_sp], default_timeout=180.0)
+        fb, db, pb = read_fr(c_sp) if r2.returncode == 0 and os.path.exists(c_sp) else ([], [], [])
+        rails = [r for r in (fixtures([q for q in opt['--map'].split(',') if q])[0] if opt['--map'] else {}) if r in nodes and r not in (opt['--in'] + ',' + opt['--out']).split(',')]
+        r1 = run_cmd([sys.executable, GMK, 'ac', net, *common[:-1], ','.join([opt['--gnd'], *rails]), *io,                    # a rail is AC ground; the frequencies are the ones ngspice used
+                      '--f', f'{float(fb[0])!r}:{float(fb[-1])!r}:{len(fb)}' if len(fb) else opt['--fr-f'], '--csv', c_ac], default_timeout=180.0)
+        if opt['--close']:
+            print('\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: --close exists in gmk ac only, the ngspice deck has no such link')
+        elif r1.returncode == 0 and r2.returncode == 0 and os.path.exists(c_ac) and os.path.exists(c_sp):
+            if re.search(r'^# OPEN \(.*?\): .* \*(,|$)', open(c_ac, encoding='utf-8').read(), re.M):      # the legend holds a `*` too
                 print('\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: nonlinear device on signal path (gmk ac leaves Q/J/V/D OPEN; use spice ac)')
             else:
-                fa, da, pa = read_fr(c_ac); fb, db, pb = read_fr(c_sp)
+                fa, da, pa = read_fr(c_ac)
                 max_db = max(abs(a_ - b_) for a_, b_ in zip(da, db))
                 max_ph = max(abs((a_ - b_ + 180) % 360 - 180) for a_, b_ in zip(pa, pb))
                 if max_db > 0.05 or max_ph > 0.5: bad += 1
                 print(f'\n=== LAYER 1B: FR (gmk ac vs ngspice .ac, {len(fa)} pts, tol 0.05 dB / 0.5 deg) ===')
-                print(f'max |dB_diff| = {max_db:.5f} dB | max |deg_diff| = {max_ph:.4f} deg' + ('  FAIL' if (max_db > 0.05 or max_ph > 0.5) else ''))
+                print(f'max |dB_diff| = {max_db:.5f} dB | max |deg_diff| = {max_ph:.4f} deg' + ('  solver' if lib_m else '') + ('  FAIL' if (max_db > 0.05 or max_ph > 0.5) else ''))
+                if lib_m:                                     # the full cards (op-amp .SUBCKT, diode capacitance): same rule as LAYER 1C
+                    r2b = run_cmd([sys.executable, GMK, 'spice', 'ac', net, *common, *io, '--f', opt['--fr-f'], '--csv', c_sp + '.full'], default_timeout=180.0)
+                    if r2b.returncode: bad += 1; print(f'FAIL spice ac on the full cards (rc={r2b.returncode})'); _err_tail(r2b, 'spice ac')
+                    else:
+                        dev = max((abs(x - y), -f_) for f_, x, y in zip(fa, da, read_fr(c_sp + '.full')[1])); f2 = dev[0] > 0.05; bad += f2
+                        if f2: gap.append(f'FR {-dev[1]:.0f} Hz: gain {dev[0]:.3f} dB')
+                        print(f'max |dB_diff| = {dev[0]:.5f} dB at {-dev[1]:.0f} Hz  model' + ('  FAIL' if f2 else ''))
         elif r2.returncode == 0 and ('OPEN parts on nodes reached from --in' in r1.stdout + r1.stderr or 'active/nonlinear OPEN part(s) on signal path' in r1.stdout + r1.stderr):
             print('\n=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===\nSKIPPED: linear ac cannot reach --out through an unmodelled (nonlinear) part')
         else:
@@ -137,7 +145,7 @@ def cmd_audit_diff(a):
             print(f'\n=== LAYER 1B: FR FAILED TO RUN (ac_rc={r1.returncode}, sp_rc={r2.returncode}) ===')
             if r1.returncode: _err_tail(r1, 'ac')
             if r2.returncode: _err_tail(r2, 'spice ac')
-        thd_bad = False; gap = []
+        thd_bad = False
         # 3. Nonlinear THD differential
         c_dk = os.path.join(td, 'dk_thd.csv'); c_st = os.path.join(td, 'sp_thd.csv')
         r3 = run_cmd([sys.executable, GMK, 'dk', 'thd', net, *common,
@@ -157,9 +165,7 @@ def cmd_audit_diff(a):
             # that pair differs only by the solver. The raw row (full cards, op-amp subckt) shows the model difference dk does not implement.
             sm = None
             if opt['--models']:
-                lib_m = os.path.join(td, 'matched.lib'); c_sm = os.path.join(td, 'sp_matched.csv')
-                run_cmd([sys.executable, GMK, 'dk', 'match', opt['--models'], lib_m], default_timeout=60.0)
-                cm = [q if q != opt['--models'] else lib_m for q in common]
+                c_sm = os.path.join(td, 'sp_matched.csv')
                 r5 = run_cmd([sys.executable, GMK, 'spice', 'thd', net, *cm, *(['--load', opt['--load']] if opt['--load'] else []),
                               '--in', opt['--in'], '--out', opt['--out'], '--levels', opt['--levels'], '--f', opt['--f'], '--ppc', opt['--ppc'],
                               '--per', opt['--per'], '--ana', opt['--ana'], '--csv', c_sm], default_timeout=600.0)

@@ -5,9 +5,9 @@ import shlex, json, math, os, re, sys
 from decimal import Decimal, InvalidOperation
 from gmk.core import (
     json_schema_v1, usage_exit,
-    HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, sha,
+    HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, register_opamps_from_lib, sha,
 )
-from gmk.ac import elaborate, signal_path, solve
+from gmk.ac import elaborate, op_poles, signal_path, solve
 from gmk.dk import dk_setup, dk_sweep, per_auto, thd_pct
 from gmk.spice import fixtures, gr_measure
 
@@ -314,6 +314,7 @@ def evaluate_anchor(net, targets_path, opt):
                 k_ac = (b, s, cl, in_s, out_s)
                 if k_ac not in ac_cache:
                     sets_d = dict(kv.split('=', 1) for kv in s.split(',') if '=' in kv)
+                    register_opamps_from_lib(base_models)               # an op-amp known only by its .MODEL OPAMP card was OPEN here
                     el, _, _ = elaborate(net, b, sets_d, [x for x in cl.split(',') if x], gnd_set, fx or None)
                     pair = lambda x: (x.split(',') + [None])[:2]
                     src_p, dst_p = pair(in_s), pair(out_s)
@@ -329,7 +330,7 @@ def evaluate_anchor(net, targets_path, opt):
                         return None
                     ac_cache[k_ac] = (el, src_p, dst_p)
                 el, src_p, dst_p = ac_cache[k_ac]
-                H, _ = solve(el, src_p, dst_p, freq_list, gnd_set)
+                H, _ = solve(el, src_p, dst_p, freq_list, gnd_set, op_poles(net, b, base_models)[0])
                 return [20.0 * math.log10(max(abs(h), 1e-30)) for h in H]
 
             fs = [f_hz, ref_f] if ref_f is not None else [f_hz]
