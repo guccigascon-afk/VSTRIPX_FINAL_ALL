@@ -50,6 +50,28 @@ class Config(Base):
             _, msgs = _bridge_gate(self.d, sha, None, f'- emit: dsp/source/x_dk.h --in IN --out OUT{emit}\n')
             self.assertEqual(any('os-pick result' in m or 'without evidence/os_pick' in m for m in msgs), bad, (k_os, emit, msgs))
 
+    @needs_cpp
+    def test_a_knob_named_in_set_is_measured_at_1_too(self):
+        """H1 (blind audit): the plugin has every pot as a knob, wherever --set leaves it: `--set P1=0.1` must not release 2x when the knob at 1 needs 4x."""
+        want = {}
+        for st in ('P1=1', 'P1=0.1'):
+            rc, out, err = self.run_('clip.net', '--set', st + ',SW1=HI', '--levels', '-6,6', '--os-list', '2,4', '--no-auto', '--save', f'evidence/{st}.txt')
+            self.assertEqual(rc, 0, out + err); want[st] = re.findall(r'(?m)^=> os-pick: use --os (\d+)', out)
+        self.assertEqual(want, {'P1=1': ['4'], 'P1=0.1': ['4']})
+
+    def test_every_position_gets_every_level(self):
+        import contextlib, io, numpy as np
+        import gmk.ospick as osp
+        seen = set()
+        def oracle(g, n, o, f, xs, levels=None): seen.update((o['--set'], l) for l in levels); return [np.zeros(len(x)) for x in xs]
+        class Stop: returncode = 1; stderr = 'stub'; stdout = ''
+        for args, want in ((['--set', 'P1=0.1,SW1=HI'], {'P1=0.1,SW1=HI', 'SW1=HI,P1=1'}), (['--set', 'SW1=HI'], {'SW1=HI', 'SW1=HI,P1=1'}), (['--set', 'P*=0.1,SW1=HI'], {'P*=0.1,SW1=HI', 'SW1=HI,P1=1'}), (['--set', 'P1=1,SW1=HI'], {'P1=1,SW1=HI'})):
+            seen.clear()
+            with mock.patch.object(osp, 'oracle_runs', oracle), mock.patch.object(osp.subprocess, 'run', lambda *a, **k: Stop()), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                try: osp._os_pick([os.path.join(self.d, 'clip.net'), '--models', LIB, '--map', os.path.join(self.d, 'm.tsv'), '--gnd', '0V', '--in', 'IN', '--out', 'OUT', *args, '--levels', '-6,6', '--os-list', '2'])
+                except SystemExit: pass
+            self.assertEqual(seen, {(s, l) for s in want for l in ('-6 dBu', '6 dBu')}, args)
+
     def pick(self, nmr, light=(), parts=None, auto=True):
         """_os_pick_configs on a made-up product: nmr[config][os] = passes; parts[config] = what nobody hears there; light = the configs where the lighter circuit passes. -> (rc, stdout)"""
         import contextlib, io

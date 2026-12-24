@@ -261,12 +261,12 @@ def cmd_os_pick(a):
     sys.exit(code)
 
 def _knob_positions(sets, pots):
-    """-> [sets, sets with every pot at 1]: os-pick measures both, the worst case decides (0.16.25)."""
+    """-> [sets, sets with every pot at 1]: os-pick measures both, the worst case decides (0.16.25). `pots` = every pot, named in --set or not: in the plugin all of them turn."""
     import fnmatch
     grp = lambda p_: p_[:-1] if p_[-1].isalpha() and len(p_) > 2 and p_[-2].isdigit() else p_      # a dual pot (P1A, P1B) is one knob: P1, as in dk emit
     pots = sorted({grp(p_) for p_ in pots})
     full = ','.join([kv for kv in sets.split(',') if kv and not any(fnmatch.fnmatchcase(p_, kv.split('=')[0]) or grp(kv.split('=')[0]) == p_ for p_ in pots)] + [f'{p_}=1' for p_ in pots])
-    return [sets] + ([full] if pots and full != sets else [])
+    return [sets] + ([full] if pots and set(full.split(',')) != {kv for kv in sets.split(',') if kv} else [])
 
 def vfs_advice(net, opt, sets, argv):
     """No --vfs-in/--vfs-out/--dsp given and more than 20 dB of gain at 1 kHz in one of `sets`: print the pair to use; -> True if printed.
@@ -327,7 +327,7 @@ def _os_pick_configs(argv, opt, cfgs, auto):
     def run(nm, os_list):
         return _os_pick([*rest, '--set', next(st for n_, _, st in cfgs if n_ == nm), '--os-list', os_list] + (['--wav', os.path.join(opt['--wav'], nm)] if opt['--wav'] else []), memo[nm])
     from gmk.audit import pots_not_set
-    vfs_advice(opt['net'], opt, [ps for _, _, st in cfgs for ps in _knob_positions(st, pots_not_set(opt['net'], opt['--board'], st))], argv)
+    vfs_advice(opt['net'], opt, [ps for _, _, st in cfgs for ps in _knob_positions(st, pots_not_set(opt['net'], opt['--board'], ''))], argv)
     _print_cmd(argv, opt['net']); best = {}
     for nm, _, st in cfgs: print(f'--- config {nm}: --set {st or "-"}', flush=True); best[nm] = run(nm, opt['--os-list'])
     for nm, _, st in cfgs: print(f'config {nm:{tag}s} : ' + (f'--os {best[nm]}' if best[nm] else 'no tested OS reaches the limit'))
@@ -416,16 +416,15 @@ def _os_pick(a, memo=None):
         dbu0 = 20.0 * math.log10(max(vin, 1e-12) / (math.sqrt(2.0) * 0.7745966692414834))
         dbfs_levels = [round(l - dbu0 - input_gain_db, 1) for l in levels]
     lin = opt['--linearize']; opt['--linearize'] = ''      # 0.16.24: --linearize simplifies the PRODUCT; the Oracle stays the full circuit (before: the reverse, so the simplification was never measured)
-    pots = pots_not_set(net, opt['--board'], opt['--set'])
+    pots = pots_not_set(net, opt['--board'], '')
     posn = _knob_positions(opt['--set'], pots)
     hot = memo is not None or vfs_advice(net, opt, posn, argv0)
-    lv_of = lambda ps_: levels if (dbfs_mode or ps_ == opt['--set'] or lin) else [min(levels)]   # 0.e: in dBFS mode, test both knob positions at all levels up to 0 dBFS peak
     for k in ('--map', '--load', '--board', '--rs', '--close'):
         if opt[k] and opt[k] != '0': nl += [k, opt[k]]
     refs = {} if memo is None else memo.setdefault('refs', {}); fresh = not refs
     if fresh: print(f'os-pick: Oracle (full circuit, {ORACLE_OS}x oversampled) over {len(sigs)} signals x {len(posn)} knob position(s): the slow first step, 1-10 min, nothing prints until it ends', file=sys.stderr, flush=True)   # F1c: stderr, stdout is the evidence file
     for ps in posn if fresh else ():                                                # full circuit, no plugin around it
-        _pairs = [(sn, lev) for sn in sigs for lev in lv_of(ps)]
+        _pairs = [(sn, lev) for sn in sigs for lev in levels]
         ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn, lev in _pairs], levels=[f'{lev:g} dBu' for _, lev in _pairs])
         for (sn, lev), y8 in zip(_pairs, ys): refs[(ps, sn, lev)] = (amp(lev) * wave(sn, fs, n), resample_poly(y8, 1, ORACLE_OS))
     _gains_db = [20.0 * math.log10(max(float(np.abs(yr).max()), 1e-12) / max(float(np.abs(xr).max()), 1e-12)) for xr, yr in refs.values()]
@@ -457,7 +456,6 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
     def judge(dbfs, oss):                                 # one more input level, for the products `oss`: the knob positions and signals of the first run
         lev = dbfs_to_dbu([dbfs], vin, input_gain_db)[0]; res = dict.fromkeys(oss, True); here = {}
         for ps in posn:
-            if ps != opt['--set'] and not (dbfs_mode or lin0 or lev < min(levels)): continue
             ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn in sigs], levels=[f'{lev:g} dBu'] * len(sigs))
             for sn, y8 in zip(sigs, ys):
                 yref = here[ps, sn] = resample_poly(y8, 1, ORACLE_OS)[win]; x = amp(lev) * wave(sn, fs, n)

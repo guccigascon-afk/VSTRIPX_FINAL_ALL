@@ -335,7 +335,7 @@ def _cmd_check(a):
                 b_ = read_text(fp_)
                 if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
-                if re.search(r'^=> FAIL audit-diff', b_, re.M): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
+                if re.search(r'^=> FAIL audit-diff', b_, re.M) and not _has_valid_accept(fp_, text): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
                 if re.search(r'^=> MODEL GAP', b_, re.M) and 'MODEL GAP' not in text: line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md', False)
             elif not bn_.lower().startswith(('negctrl', *(stem for stem, _ in need))) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
                 for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
@@ -345,10 +345,12 @@ def _cmd_check(a):
         for _adp in sorted(_glob.glob(os.path.join(root, '**', 'audit_diff*'), recursive=True)):
             if not os.path.isfile(_adp) or not _adp.lower().endswith(('.txt', '.log', '.md')): continue
             # 0.16.32 (G4): no `superseded/` exemption here. A FAIL / MODEL GAP audit-diff hidden in a folder of that name (X20) passed --release; audit-diff output carries no netlist stamp, so nothing proves it is really replaced.
-            if os.path.realpath(_adp) in _cited_ad: continue
             _ab = read_text(_adp)
+            if re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', _ab) and 'superseded' not in _adp.replace('\\', '/').split('/'):
+                line('release', f'FAIL {os.path.relpath(_adp, root)}: FR not compared (LAYER 1B SKIPPED, an older kit): run audit-diff again, it now compares the response through transistors, tubes and diodes', False)
+            if os.path.realpath(_adp) in _cited_ad: continue
             _abn = os.path.relpath(_adp, root).replace('\\', '/')
-            if re.search(r'^=> FAIL audit-diff', _ab, re.M):
+            if re.search(r'^=> FAIL audit-diff', _ab, re.M) and not _has_valid_accept(_adp, text):
                 line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
             if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
                 line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
