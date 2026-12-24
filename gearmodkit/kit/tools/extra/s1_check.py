@@ -285,7 +285,7 @@ def _left_over(refs, v, own, known, lead_ok, named=None):
         col = next(i for i in range(len(own)) if m.start() < len(' | '.join(own[:i + 1])))
         if named and col not in named[0]:
             whole = r in _ref_list(own[col])[0] and not _ref_list(own[col])[1]      # `R1,10k,R2,22k` under four other names?
-            if _unit(nxt) and (whole and col + 1 not in named[0] or not whole and r not in known) or whole and m.group(1) == pfx and r not in known: left.append(r)
+            if _unit(nxt) and (whole and col + 1 not in named[0] or not whole and r not in known) or own[col].startswith(r) and m.group(1) == pfx and r not in known: left.append(r)
             elif r not in known and not r.islower(): other.append(r)      # `u47`: a marking
             continue
         valued = _unit(nxt) or re.search(r'\d.*\d', nxt) and not re.fullmatch(r'[\d.,]+k?V', nxt)
