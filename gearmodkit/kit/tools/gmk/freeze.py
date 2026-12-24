@@ -10,7 +10,7 @@
   4. cpu: a `g++ ... <file>.cpp -o <bin> && ./<bin>` command is rebuilt in a temp dir from files INSIDE the Project and re-measured;
      the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
-     those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp (checked by the gate).
+     those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
 import os, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, find_ledger, read_text
