@@ -107,6 +107,21 @@ try:
     _src_txt = open(os.path.join(os.path.dirname(G), 'gmk', 'sources.py'), encoding='utf-8').read()
     chk('13d no Chrome/Mozilla _UA_BROWSER auto-spoof in sources.py', '_UA_BROWSER' not in _src_txt and 'Chrome/124' not in _src_txt)
     chk('13e short HTTP 200 tagged :NO_TEXT and status=NO_TEXT', ':NO_TEXT' in _tiny_ev and 'status=NO_TEXT' in _tiny_ev)
+    # 15: the network of this machine refuses the host (the proxy answers CONNECT with 403): stop there, one line, no archive copy; 16: another proxy error keeps the old chain
+    class Px(BaseHTTPRequestHandler):
+        code = 403; asked = []
+        def log_message(self, *a): pass
+        def do_CONNECT(self): Px.asked.append(self.path); self.send_response(Px.code); self.end_headers()
+    px = HTTPServer(('127.0.0.1', 0), Px); threading.Thread(target=px.serve_forever, daemon=True).start(); old_env = env; env = dict(old_env, HTTPS_PROXY=f'http://127.0.0.1:{px.server_address[1]}'); env.pop('GMK_WAYBACK')
+    for k in ('no_proxy', 'NO_PROXY', 'all_proxy', 'ALL_PROXY'): env.pop(k, None)
+    rc, o = run('sources', 'fetch', 'web', 'https://maker.example/mx400.html', '--quote', Q); r = last()
+    chk('15a policy 403: only the page itself was asked for, never the archive', Px.asked == ['maker.example:443'])
+    chk('15b policy 403: rc 2, BLOCKED row, no result', rc == 2 and r[3] == 'BLOCKED' and r[7] == '-')
+    said = [l for l in o.splitlines() if 'maker.example' in l and not l.startswith('logged ')]
+    chk('15c policy 403: one line names the host, the web connector and the attach command', len(said) == 1 and 'this machine cannot reach maker.example' in said[0] and 'web connector' in said[0] and 'sources attach web https://maker.example/mx400.html' in said[0] and 'NEXT' not in o)
+    Px.code = 502; Px.asked.clear(); rc, o = run('sources', 'fetch', 'web', 'https://maker.example/mx400b.html', '--quote', Q)
+    chk('16 proxy 502 is not a policy: the archive is still tried', rc == 2 and Px.asked == ['maker.example:443', 'web.archive.org:443'] and 'NEXT' in o)
+    env = old_env; rc, o = run('sources', 'fetch', 'patent', B + '/dead?kw=MX400c'); chk('17 a 403 of the site itself still tries the archive', rc == 2 and 'direct:403' in o and 'wayback:403' in o)
     # C1 (RED->GREEN): 2 NO_TEXT captures for web class must NOT satisfy class coverage in _sources_audit
     P2 = os.path.join(t, 'proj_c1'); os.makedirs(P2 + '/sources/ev')
     import hashlib
@@ -125,4 +140,4 @@ try:
     chk('14 C1: 2 NO_TEXT captures must NOT cover web class', any('class web:' in b for b in _bad_c1))
 except Exception as e:
     fails.append('crash: %r' % (e,))
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 32); sys.exit(1 if fails else 0)
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 37); sys.exit(1 if fails else 0)

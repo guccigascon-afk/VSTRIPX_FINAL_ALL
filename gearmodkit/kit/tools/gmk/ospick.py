@@ -1,7 +1,7 @@
 """gmk.ospick — os-pick: lowest oversampling of a `dk bridge` plugin whose deviation from the 16x Oracle stays under the masking threshold.
 Measure (not a listening test): error = product - Oracle (everything the product adds: alias, filter, gain), noise-to-mask ratio per Bark band against
 a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
-import math, os, re, shlex, shutil, subprocess, sys, tempfile
+import hashlib, math, os, re, shlex, shutil, subprocess, sys, tempfile, time
 from gmk.core import GMK, VERSION, build_cpp, sha, usage_exit
 
 def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
@@ -225,19 +225,28 @@ def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_
                   '  kept nonlinear (heard)    : ' + (', '.join(f'{r} {one[r]:+.1f} dB' if one[r] < 900 else f'{r} (unstable)' for r in refs_ if r not in keep) or '-'),
                   '  constant, nobody hears it : ' + (', '.join(keep) or '-')]
 
+def _save_path(a):
+    """--save, or evidence/os_pick_<netlist>[_<config names, else --set>].txt: one file per netlist and setting, so a run that passes takes the place of the one that failed, and no other."""
+    val = lambda k: next((a[i + 1] if x == k else x.split('=', 1)[1] for i, x in enumerate(a) if x == k and i + 1 < len(a) or x.startswith(k + '=')), '')
+    if val('--save'): return val('--save')
+    tag = re.sub(r'\W+', '-', '-'.join(c.split('=', 1)[0].strip() for c in val('--config').split(';') if c) or val('--set')).strip('-')
+    net = next((os.path.splitext(os.path.basename(x))[0] for x in a if x.endswith('.net')), 'x')
+    return os.path.join('evidence', f'os_pick_{net}' + (f'_{tag if len(tag) <= 60 else hashlib.sha256(tag.encode()).hexdigest()[:8]}' if tag else '') + '.txt')
+
 def cmd_os_pick(a):
     if '--cpu-only' in a: return _os_pick(a)      # writes evidence/cpu_product.txt only, never the os_pick file
-    import io, contextlib, datetime
-    save = a[a.index('--save') + 1] if '--save' in a else os.path.join('evidence', f'os_pick_{datetime.date.today():%Y%m%d}.txt')
+    import io, contextlib
+    save = _save_path(a); t0 = time.time()
     buf = io.StringIO(); code = 0
     class _Tee:
         def write(self, t): sys.__stdout__.write(t); buf.write(t)
         def flush(self): sys.__stdout__.flush()
     try:
         with contextlib.redirect_stdout(_Tee()): _os_pick(list(a))
-    except SystemExit as e: code = e.code if isinstance(e.code, int) else (1 if e.code else 0); (print(e.code, file=sys.stderr) if isinstance(e.code, str) else None)
+    except SystemExit as e: code = e.code if isinstance(e.code, int) else (1 if e.code else 0); (print(e.code, file=sys.stderr), buf.write(e.code + '\n')) if isinstance(e.code, str) else None
     finally:
-        if code == 0 and buf.getvalue():
+        if buf.getvalue() and (code == 0 or re.search(r'^=> os-pick: |NOT SOLVED:', buf.getvalue(), re.M)):      # a product that was measured and is over must be seen by the gate as well
+            buf.write(f'# took {time.time() - t0:.0f} s\n')
             os.makedirs(os.path.dirname(os.path.abspath(save)), exist_ok=True); open(save, 'w', encoding='utf-8').write(buf.getvalue()); sys.__stdout__.write(f'(saved {save})\n')
     sys.exit(code)
 
@@ -349,7 +358,8 @@ def _os_pick(a, memo=None):
     --linearize REF,..: your own choice instead of the search, the same parts as in your `dk bridge`; the product is linearised, the Oracle is not.
     Every POT is also measured at 1, at the lowest of --levels (--linearize: at all of them); the worst case decides.
     --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
-    The report is also written to --save FILE (default evidence/os_pick_<date>.txt in the current folder).
+    The report is also written to --save FILE (default evidence/os_pick_<netlist>[_<config names or --set>].txt in the current folder), also when no OS
+    passes: the gate then says so, until a run of the same netlist and setting passes.
     --wav DIR: also writes, per OS, the product and the Oracle of that OS's worst signal (float32 wav, 48 kHz), to listen to."""
     import numpy as np, importlib.util, json
     from scipy.signal import resample_poly

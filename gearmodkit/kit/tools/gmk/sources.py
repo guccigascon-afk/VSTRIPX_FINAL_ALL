@@ -496,7 +496,7 @@ def _src_fetch_cmd(root, rest):
     if cls not in _SRC_CLASSES or cls in ('repo', 'project'): sys.exit(f'FAIL class {cls!r}: fetch is for designer-forum|build-thread|bench|patent|datasheet|web (repo -> `sources grep`, project -> `sources log`)')
     kws = _src_kw(root, cls, url, opt['--plan']); wb = os.environ.get('GMK_WAYBACK', 'https://web.archive.org/web/2/')
     chain = [('direct', url, _UA_DEFAULT), ('wayback', wb + url, _UA_DEFAULT)]
-    log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False
+    log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False; barred = False
     for name, u, ua in chain:   # `browser` is inserted after `direct` below, only for a JavaScript page
         st, ct, raw = _http_get(u, ua) if name != 'browser' else ua; why = f':{ct}' if name == 'browser' and not raw else ''
         if st == 200 and 'pdf' in ct.lower():
@@ -519,6 +519,7 @@ def _src_fetch_cmd(root, rest):
         no_tx = st == 200 and len(tx) < 1500 and not wall
         if wall: saw_wall = True
         if no_tx: saw_no_text = True
+        if name == 'direct' and st == 0 and b'Tunnel connection failed: 403' in raw: barred = True; log.append('direct:proxy-403:0B'); break      # the network policy of this machine, not the site: an archive copy would only go round it
         log.append(f'{name}:{st}:{len(tx)}B' + (':wall' if wall else ':NO_TEXT' if no_tx else '') + why)
         if st == 200 and len(tx) >= 1500 and not wall: text, imgs, used = tx, im, name; break
         if name == 'direct' and _js_shell(st, ct, raw, tx):
@@ -529,6 +530,9 @@ def _src_fetch_cmd(root, rest):
         st_tag = 'NO_TEXT' if (saw_no_text and not saw_wall) else 'BLOCKED'
         body = f'URL {url}\nall attempts failed: {attempts}\n'
         _src_store(root, cls, url, f'status={st_tag} attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
+        if barred:
+            import urllib.parse
+            print(f'BLOCKED {url}: this machine cannot reach {urllib.parse.urlsplit(url).hostname} (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
         print(f'{st_tag} {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
     hit = [k for k in kws if k.lower() in text.lower()]
     qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
@@ -634,7 +638,7 @@ def cmd_sources(a):
       sources log <class> <url_or_query> --evidence FILE --result FOUND|NOT_FOUND [--plan Pnn] [--note TXT] [--root DIR]
         copy the saved page text to sources/ev/, add the sha256 row to search_log.tsv; with --plan the evidence must contain a keyword of that row's gap.
         L50: for every class except repo/project this stamps tool=manual (agent-pasted text) which `sources audit` REFUSES -> use fetch/attach.
-      sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> Wayback), strips HTML,
+      sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> Wayback; direct only when this machine's own network refuses the host), strips HTML,
         records status/bytes/attempts/body_sha, decides FOUND/NOT_FOUND itself (keyword on page => --quote must be a real line of the captured text;
         NOT_FOUND only from a >=4000-char page). With Playwright installed (optional: pip install playwright && playwright install chromium) a page that
         only fills in with JavaScript is rendered after `direct`, if robots.txt allows; a 403, bot check or login is never retried with it. All attempts fail => BLOCKED/NO_TEXT row (NO_TEXT counts for nothing) + rc 2: go to the browser and `attach`.

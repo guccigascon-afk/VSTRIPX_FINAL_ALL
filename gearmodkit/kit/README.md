@@ -22,7 +22,7 @@ Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không 
 ```
 NL="netlist/<MÁY>_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT"
 # Thử lần đầu: init <Proj> ... --comp-base, chép fixtures/bridge_suite/ce_bjt.net (+ models.lib, sync_map.tsv cạnh nó) vào; IN/OUT ở đó đúng là IN và OUT. Tên IN/OUT của gear thật lấy từ netlist/DECISIONS của gear đó; `ac` và `spice ac` có cú pháp --set khác nhau (xem `gmk.py ac --help`).
-gmk.py os-pick $NL --set P1=0.3 --levels -6,6   # TRƯỚC bridge, 1-10 phút: OS nhẹ nhất + linh kiện không ai nghe ra là phi tuyến -> evidence/os_pick_<ngày>.txt; chép nguyên `--os N [--linearize ...]` nó in ra cho dk bridge. --levels: mức làm việc và mức ép mạnh nhất. Gear nhiều nấc: thêm `--config "OFF=..;ON=.."` của bridge (mỗi nấc một kết quả, dòng cuối đúng cho mọi nấc). Gain > 20 dB: nó in sẵn cặp `--vfs-in/--vfs-out`, đưa cho cả os-pick lẫn bridge. Mọi OS `over`: nó in mức vào cao nhất mỗi OS còn đạt
+gmk.py os-pick $NL --set P1=0.3 --levels -6,6   # TRƯỚC bridge, 1-10 phút: OS nhẹ nhất + linh kiện không ai nghe ra là phi tuyến -> evidence/os_pick_<netlist>_<nấc hoặc --set>.txt (cả khi trượt: gate chặn tới khi chạy lại đạt); chép nguyên `--os N [--linearize ...]` nó in ra cho dk bridge. --levels: mức làm việc và mức ép mạnh nhất. Gear nhiều nấc: thêm `--config "OFF=..;ON=.."` của bridge (mỗi nấc một kết quả, dòng cuối đúng cho mọi nấc). Gain > 20 dB: nó in sẵn cặp `--vfs-in/--vfs-out`, đưa cho cả os-pick lẫn bridge. Mọi OS `over`: nó in mức vào cao nhất mỗi OS còn đạt
 gmk.py dk bridge $NL --set P1=1 --outdir dsp --name ns [--config "OFF=SW1=LO;ON=SW1=HI"] [--os 8|4|2] [--names "P1=Volume"] [--vfs-out 50]
 python3 dsp/run.py check                      # 5/5. Gate của project cần thêm dòng `- emit: dsp/source/ns_dk.h --in IN --out OUT` (kèm `--linearize …` nếu bridge có dùng) (thông báo của check nói rõ)
 gmk.py audit-4b $NL --dsp dsp --config "OFF=SW1=LO;ON=SW1=HI" --set P1=0.3 --levels -20,-10,0 --f 1000,5000 --neg > evidence/audit4b.txt   # mọi nấc x mọi tần số + 1 negative control, `--params` tự lấy; một nấc: --set P1=0.3 --params pot_P1=0.3
@@ -93,7 +93,7 @@ fit_curve.py diode|zener|bjt|jfet|triode <data.csv> --name P --src ID [--pol N|P
 gmk.py init <dir> [--name N --code C] --comp-base  # dựng Project + VDL_COMP_DSP_Base -> dsp/ (bắt buộc cho dk bridge)
 gmk.py audit-diff <net> --models lib --map m --in A --out B [--levels -10,0,10]   # Lớp 1: dk vs ngspice (OP, FR, THD)
 extra/audit_mutate.py audit-mutate <net> [--board B]       # Lớp 2: Mutation Testing 20 ca bắt buộc FAIL đúng ref/node
-gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P] [--max-err 10]   # Lớp 3 (BJT: Ic + hFE); CSV cần `# src=<id> page=<p> method=table` để gắn VERIFIED (`method=plot tool=<tên>` giữ UNVERIFIED; thiếu `tool=` là FAIL, xem `TOOLS.md`)
+gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--root <Project>] [--pol N|P] [--max-err 10]   # Lớp 3 (BJT: Ic + hFE); CSV cần `# src=<id> page=<p> method=table` để gắn VERIFIED (`method=plot tool=<tên>` giữ UNVERIFIED; thiếu `tool=` là FAIL, xem `TOOLS.md`)
 gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--oracle-spice] [--oracle-wav cap.wav] [--outdir DIR]
                                             # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)

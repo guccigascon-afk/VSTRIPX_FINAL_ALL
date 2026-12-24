@@ -1,5 +1,5 @@
 """gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import math, os, re, shutil, subprocess, sys
+import math, os, re, shutil, subprocess, sys, time
 from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
 from gmk.ear import cmd_ear, harmonics, loudest, read_fr, wav
 from gmk.spice import fixtures
@@ -220,34 +220,30 @@ def cmd_audit_diff(a):
 
 
 def cmd_curve_check(a):
-    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err PCT] [--out FILE|-] [--pol N|P] [--t 27] [--json]
-    Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv."""
+    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--root <Project>] [--max-err PCT] [--out FILE|-] [--pol N|P] [--t 27] [--json]
+    Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv.
+    --root: the Project; relative paths are read there and evidence/curve_<MODEL_NAME>.txt is written there, from whatever folder you call it."""
     args = list(a)
+    o_ = {'--root': '.'}; take_opts(args, o_); root = o_['--root']
     if len(args) < 3:
         usage_exit(cmd_curve_check.__doc__)
     import numpy, scipy.optimize                         # fit_curve.py (a child process) needs both: gmk.py reports a missing one in one line
+    if not os.path.isdir(root): fail(f'curve-check: --root {root}: no such folder')
+    val_opts = {'--kind', '--pol', '--t', '--max-err', '--out'}
+    pos = [i for i, x in enumerate(args) if not x.startswith('-') and args[i - 1 if i else 0] not in val_opts]
+    if len(pos) < 3:
+        usage_exit(cmd_curve_check.__doc__)
+    for i in (pos[0], pos[2]):
+        if os.path.exists(os.path.join(root, args[i])): continue
+        if not os.path.exists(args[i]): fail(f'curve-check: {args[i]} not found in {os.path.abspath(root)}')
+        args[i] = os.path.relpath(args[i], root)          # typed from the current folder: the evidence must name the file as the Project sees it
     if '--out' not in args:
-        pos = []
-        i = 0
-        val_opts = {'--kind', '--pol', '--t', '--max-err', '--out', '--root'}
-        root = '.'
-        while i < len(args):
-            if args[i] == '--root' and i + 1 < len(args):
-                root = args[i + 1]; del args[i:i + 2]; continue
-            if args[i] in val_opts and i + 1 < len(args):
-                i += 2; continue
-            if args[i].startswith('-'):
-                i += 1; continue
-            pos.append(args[i]); i += 1
-        if len(pos) < 3:
-            usage_exit(cmd_curve_check.__doc__)
-        mname = pos[1].upper()
         is_proj = os.path.isdir(os.path.join(root, 'evidence')) or any(
             f.startswith('DECISIONS') and f.endswith('.md') for f in os.listdir(root) if os.path.isfile(os.path.join(root, f))
         )
         if is_proj:
-            args.extend(['--out', os.path.join(root, 'evidence', f'curve_{mname}.txt')])
-    r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *args], default_timeout=180.0, capture_output=False)
+            args.extend(['--out', os.path.join('evidence', f'curve_{args[pos[1]].upper()}.txt')])
+    r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *args], default_timeout=180.0, capture_output=False, cwd=root)
     sys.exit(r.returncode)
 
 
@@ -305,6 +301,7 @@ def product_controls(dsp_dir):
 def _audit_4b_suite(argv):
     """audit-4b with --config, --neg or several --f: one plain audit-4b per config and frequency (up to four at a time), --params of each config from the product's own list, one evidence file."""
     import json, shlex
+    t0 = time.time()
     from concurrent.futures import ThreadPoolExecutor
     from gmk.core import setpos
     from gmk.spice import _ac_configs
@@ -339,14 +336,14 @@ def _audit_4b_suite(argv):
         for (c, f, p), r in zip(jobs, ex.map(one, jobs)):
             print(f'--- config {c[0]}, {f} Hz: --set {c[2] or "-"}'); ls = r.stdout.splitlines()
             if want_json and ls and ls[-1].startswith('{'): js += [{'config': c[0], 'f': float(f), **x} for x in json.loads(ls.pop())['levels']]
-            print('\n'.join(l for l in ls if not l.startswith(('# cmd:', '# netlist ', '# dsp ', 'WARN configs:'))), flush=True)
+            print('\n'.join(l for l in ls if not l.startswith(('# cmd:', '# netlist ', '# dsp ', '# took ', 'WARN configs:'))), flush=True)
             if r.returncode: bad.append(f'{c[0]} {f} Hz')
             if r.returncode and '=> SỬA' not in r.stdout: print(f'FAIL {c[0]} {f} Hz: {(r.stderr.strip().splitlines() or ["no output"])[-1][:300]}')
     if neg:
         r = ctrl.result(); seen = r.returncode == 1 and '=> SỬA' in r.stdout; g = re.search(r'Gain tuyệt đối B/A\s+(\S+) dB', r.stdout)
         print(f'# diag negative control: config {cfgs[0][0]}, the product with Output +1 dB: ' + (f'rejected, as it must be (gain {g.group(1) if g else "?"} dB)' if seen else 'NOT rejected'))
         if not seen: bad.append('negative control (the product with Output +1 dB was not rejected: this check sees nothing)')
-    out = [nm for nm in names if opt['--config'] and nm not in prm]
+    out = [nm for nm in names if opt['--config'] and nm not in prm]; print(f'# took {time.time() - t0:.0f} s')      # freeze lists it
     if want_json: print(json.dumps(json_schema_v1('audit-4b', not bad, levels=js)))
     if bad: sys.exit('FAIL audit-4b: ' + '; '.join(bad))
     if not want_json: print(f'=> PASS audit-4b: {len(cfgs)} config(s) x {len(freqs)} frequencies x {n_lev} level(s)' + (', negative control rejected' if neg else '') + (f'; NOT IN THIS EVIDENCE: config {", ".join(out)}' if out else ''))
@@ -368,7 +365,7 @@ def cmd_audit_4b(a):
     oversampling, Block), same sine and units as the Oracle (dBu -> V, 1.0 FS = 1 V); --params '{"drive":0,...}' sets controls."""
     if '--config' in a or '--neg' in a or '--f' in a[:-1] and ',' in a[a.index('--f') + 1]: return _audit_4b_suite(a)
     import json, shlex, tempfile, numpy as np
-    orig_a = list(a)
+    orig_a = list(a); t0 = time.time()
     from scipy.io import wavfile
     from scipy.signal import resample_poly
     use_sum = '--sum' in a
@@ -517,6 +514,7 @@ def cmd_audit_4b(a):
                 bad_4b = True
     finally:
         shutil.rmtree(td, ignore_errors=True)
+    print(f'# took {time.time() - t0:.0f} s')      # freeze lists it
     if want_json:
         import json; print(json.dumps(json_schema_v1('audit-4b', not bad_4b, levels=lv_res)))
     if bad_4b and opt['--dsp'] and f_sig >= 3000:      # 0.16.25

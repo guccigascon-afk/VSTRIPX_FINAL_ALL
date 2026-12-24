@@ -47,6 +47,7 @@ class Suite(unittest.TestCase):
         self.assertEqual(re.findall(r'(?m)^--- config (\S+), (\d+) Hz', out), [('CLEAN', '1000'), ('CLEAN', '5000'), ('CLIP', '1000'), ('CLIP', '5000')])
         ctl = re.findall(r"controls \{.*?'pot_P1': ([\d.]+), 'config': ([\d.]+)\}", out); self.assertEqual([tuple(map(float, x)) for x in ctl], [(1, 0), (1, 0), (0.5, 1), (0.5, 1)], out)
         self.assertRegex(out, r'(?m)^# diag negative control: .*rejected'); self.assertRegex(out.splitlines()[-1], r'^=> PASS audit-4b: 2 config\(s\) x 2 frequencies x 3 level\(s\)')
+        self.assertEqual(len(re.findall(r'(?m)^# took \d+ s$', out)), 1, 'the time of the whole run, once: freeze reads it')
 
     def test_a_wrong_config_is_named(self):
         rc, out, err = self.audit('--config', 'CLEAN=SW1=HI,P1=1;CLIP=SW1=HI,P1=0.5', '--level', '0', '--f', '1000')      # the product has SW1=LO in CLEAN
@@ -57,7 +58,8 @@ class Suite(unittest.TestCase):
         rc, out, err = self.audit('--config', 'CLIP=SW1=HI,P1=0.5', '--level', '-30')
         self.assertEqual(rc, 0, out + err); self.assertIn("'config': 1", out); self.assertRegex(out.splitlines()[-1], r'^=> PASS audit-4b.*NOT IN THIS EVIDENCE: config CLEAN$')
         rc, out, err = self.audit('--set', 'SW1=HI,P1=0.5', '--params', 'config=1,pot_P1=0.5', '--level', '-30')            # one config by hand, as before
-        self.assertEqual(rc, 0, out + err); self.assertRegex(out, r'(?m)^WARN .*CLEAN'); self.assertEqual([x for x in self.gate(out)[2] if 'frequency' not in x], [], 'a warning, not a verdict')
+        self.assertEqual(rc, 0, out + err); self.assertRegex(out, r'(?m)^WARN .*CLEAN'); self.assertRegex(out, r'(?m)^# took \d+ s$'); bad = [x for x in self.gate(out)[2] if 'frequency' not in x]
+        self.assertEqual(len(bad), 1, bad); self.assertIn('for config CLEAN of the product', bad[0], 'the file is no failing file; the gate names the config that has none')
 
     def test_bad_input_is_one_line(self):
         for a, want in ((['--config', 'LOUD=SW1=LO,P1=1'], 'LOUD'), (['--config', CFG, '--set', 'P1=1', '--params', 'config=1'], '--params'), (['--config', CFG], 'P1'),
