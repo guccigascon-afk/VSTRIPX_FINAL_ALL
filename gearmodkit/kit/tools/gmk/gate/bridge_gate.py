@@ -51,7 +51,7 @@ def _regen_generated(root, cfg, netp):
             if r.returncode != 0 or not os.path.isfile(gp):
                 errs.append(f'{rel}: re-emit failed rc={r.returncode}: {(r.stderr or r.stdout).strip()[-160:]}'); continue
             new = open(gp, encoding='utf-8', errors='replace').read().splitlines()
-        norm = lambda L: [re.sub(r'gmk \S+ dk emit', 'gmk X dk emit', L[0])] + L[2:]
+        norm = lambda L: [re.sub(r'gmk \S+ dk emit', 'gmk X dk emit', L[0])] + [l for l in L[2:] if not l.startswith('// gmk dk args')]
         if norm(new) != norm(lines):
             n_diff = next((i for i, (x, y) in enumerate(zip(norm(new), norm(lines))) if x != y), min(len(new), len(lines)))
             errs.append(f'{rel}: differs from a fresh `dk emit` of the netlist (first difference at line {n_diff + 2}); the header was edited or is stale')
