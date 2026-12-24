@@ -89,15 +89,18 @@ gmk.py dk regen <dsp | x_dk.h> [--force]    # đổi trị số linh kiện / mo
                                             # IDENTICAL, hoặc CHANGED kèm gain, đáp tuyến, hài trước/sau. Header cũ: thêm --in, --out như dòng FAIL chỉ.
 gen_consts.py <net> <out.h> --board MAIN --name R2
 gmk.py sources init|add|check [--root P]   # WP1 sổ nguồn (sources/manifest.tsv): hash file, url=UNVERIFIED
-fit_curve.py diode|zener|bjt|jfet|triode <data.csv> --name P --src ID [--pol N|P] [--verify-spice]   # fit .MODEL + nhãn nguồn
+fit_curve.py diode|zener|bjt|jfet|triode <data.csv|.utd> --name P --src ID [--pol N|P] [--ia-min AMP] [--loss soft_l1] [--verify-spice]   # fit .MODEL + nhãn nguồn; đèn đọc thẳng .utd của uTracer
+fit_curve.py sanitize <tube.sub> --out <FILE|->            # .SUBCKT đèn PSpice/LTspice tải về -> cú pháp ngspice
+extra/check_deck.py <deck.cir> [--lib audio_std.lib]       # soi deck .cir/.sub tải về: 1M = milli, lệch thứ tự chân
 gmk.py init <dir> [--name N --code C] --comp-base  # dựng Project + VDL_COMP_DSP_Base -> dsp/ (bắt buộc cho dk bridge)
 gmk.py audit-diff <net> --models lib --map m --in A --out B [--levels -10,0,10]   # Lớp 1: dk vs ngspice (OP, FR, THD)
 extra/audit_mutate.py audit-mutate <net> [--board B]       # Lớp 2: Mutation Testing 20 ca bắt buộc FAIL đúng ref/node
-gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--root <Project>] [--pol N|P] [--max-err 10]   # Lớp 3 (BJT: Ic + hFE); CSV cần `# src=<id> page=<p> method=table` để gắn VERIFIED (`method=plot tool=<tên>` giữ UNVERIFIED; thiếu `tool=` là FAIL, xem `TOOLS.md`)
+gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--root <Project>] [--pol N|P] [--ia-min AMP] [--max-err 10]   # Lớp 3 (BJT: Ic + hFE); CSV cần `# src=<id> page=<p> method=table` để gắn VERIFIED (`method=plot tool=<tên>` giữ UNVERIFIED; thiếu `tool=` là FAIL, xem `TOOLS.md`)
 gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--oracle-spice] [--oracle-wav cap.wav] [--outdir DIR]
                                             # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)
 gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON | --config "A=..;B=.."] | --product <w1.wav,..>) --levels <d1,..> [--f 1000,5000] [--neg] [--null -60]   # 4b vs 4a Oracle (8x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
+extra/hph_check.py <plugin.vst3> --root P [--save P/evidence/hph.txt]   # soi VST3 lần hai bằng hph v0.2.0: khối dài ngắn, reset (hph chỉ so kênh trái), NaN, cấp phát bộ nhớ trong process(). Chỉ Linux, cần gcc. Không có hph: NOT RUN (rc 3)
 extra/s1_check.py bom-parse <partslist.pdf|.txt|.csv> -o BOM.csv [--board B]    # S1 parts list của hãng -> BOM.csv; đọc hết các dòng `not read`
 extra/s1_check.py bom-diff <net> <BOM.csv> --board B [--allow [B.]REF:NET=BOM,..] [--ignore REF,..] [--ignore-file scope.tsv]    # S1 netlist vs BOM; scope.tsv: `C20-C28 <lý do>` mỗi dòng, linh kiện ngoài phần mô hình
 extra/s1_check.py op-compare <net> <tp.tsv> --mode dk|spice --models lib --map m [--tol 0.1]            # S1 điểm DC vs test point

@@ -220,7 +220,7 @@ def cmd_audit_diff(a):
 
 
 def cmd_curve_check(a):
-    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--root <Project>] [--max-err PCT] [--out FILE|-] [--pol N|P] [--t 27] [--json]
+    """gmk.py curve-check <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--root <Project>] [--max-err PCT] [--out FILE|-] [--pol N|P] [--t 27] [--ia-min AMP] [--json]
     Layer 3 Quantitative Datasheet Curve Verification: sweeps MODEL_NAME in ngspice at every row of data.csv.
     --root: the Project; relative paths are read there and evidence/curve_<MODEL_NAME>.txt is written there, from whatever folder you call it."""
     args = list(a)
@@ -229,7 +229,7 @@ def cmd_curve_check(a):
         usage_exit(cmd_curve_check.__doc__)
     import numpy, scipy.optimize                         # fit_curve.py (a child process) needs both: gmk.py reports a missing one in one line
     if not os.path.isdir(root): fail(f'curve-check: --root {root}: no such folder')
-    val_opts = {'--kind', '--pol', '--t', '--max-err', '--out'}
+    val_opts = {'--kind', '--pol', '--t', '--max-err', '--out', '--ia-min'}
     pos = [i for i, x in enumerate(args) if not x.startswith('-') and args[i - 1 if i else 0] not in val_opts]
     if len(pos) < 3:
         usage_exit(cmd_curve_check.__doc__)

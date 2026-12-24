@@ -10,6 +10,9 @@ usage:
       every fit: [--loss linear|soft_l1]   soft_l1 ignores a few badly digitized points; on clean data it raises the max error, so linear is the default
   python3 -I fit_curve.py sanitize <tube.sub|.lib|.inc> --out <FILE|->     (public PSpice/LTspice tube .SUBCKT -> plain ngspice syntax)
   python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
+      every fit and verify: [--ia-min AMP]   points measured below AMP are dropped and counted (a tracer that prints 0.01 mA steps says nothing at 0.01 mA).
+      Without it only points printed as 0 are dropped. verify still FAILs when the card is far from a dropped reading, and evidence made with
+      readings left out by --ia-min does not give VERIFIED.
 
 CSV columns (header/comments ignored; `,` `;` or tab between columns, `1,5` decimals only with `;` or tab; a uTracer .utd measurement matrix is read as is for tubes):
   diode / zener: v_v, i_a               (zener includes negative V/I points for breakdown)
@@ -58,15 +61,29 @@ _UTD_HEAD = re.compile(r'\s*Point\s+Curve\s+Ia \(mA\)\s+Is \(mA\)\s+Vg \(V\)\s+V
 
 
 def _read_utd(path, lines, kind):
+    n_col = len(re.sub(r'\(\w+\)', '', lines[0]).split()); lines = lines[1:]
     if kind not in ('triode', 'pentode', None): sys.exit(f'FAIL {path}: a uTracer .utd file holds tube curves, not --kind {kind}')
     rows = [l.split() for l in lines if l.strip()]
-    bad = [r for r in rows if len(r) < 7]
+    bad = [r for r in rows if len(r) != n_col]                                          # one empty cell shifts every value after it
     if bad or not rows: sys.exit(f'FAIL {path}: {len(bad)} malformed row(s) of {len(rows)} in the uTracer table')
     mark = ',' if any(',' in t for r in rows for t in r) else '.'                       # Visual Basic writes the locale's decimal mark and no thousands mark
     try: v = np.array([[_num(t, mark) for t in r[:7]] for r in rows])
     except ValueError as e: sys.exit(f'FAIL {path}: {e}')
+    _read_csv.step = min(_tok_step(r[2], mark, 1e-3) for r in rows)
     ia, vg, va, vs = v[:, 2] * 1e-3, v[:, 4], v[:, 5], v[:, 6]
     return np.c_[vg, vs, 0 * va, va, ia] if kind == 'pentode' else np.c_[vg, va, ia]
+
+
+def _tok_step(tok, mark, scale=1.0):
+    """Last printed digit of a number: '0.0500' -> 1e-4, '1.25e-3' -> 1e-5. A bare 0 says nothing. A reading of 0 means "below about one step"."""
+    m = re.fullmatch(r'[+-]?([\d.,]+)(?:[eE]([+-]?\d+))?', tok.strip())
+    if not m or m.group(1) == '0': return math.inf
+    return scale * float(f'1e{int(m.group(2) or 0) - (len(m.group(1)) - 1 - m.group(1).rfind(mark) if mark in m.group(1) else 0)}')
+
+
+def _floor_note(n_low, n, ia_min):
+    if not n_low: return ''
+    return f'# dropped {n_low} of {n} points ' + ('with a reading of 0 (no relative error there)' if ia_min is None else f'measured below {ia_min:.3g} A by --ia-min: this evidence does not give VERIFIED')
 
 
 def _limit(x, lo, hi):
@@ -75,9 +92,12 @@ def _limit(x, lo, hi):
     return f'min(max({x},{lo}),{hi})'
 
 
+def _logic(c): return re.sub(r'(?<![&|])([&|])(?![&|])', r'\1\1', c)       # PSpice writes one & or |, ngspice needs two
+
+
 # PSpice functions that plain ngspice lacks (PWRS, IF: "no such function") or reads as something else (LIMIT is a random draw, pwr keeps the sign)
 _PSPICE_FN = {'URAMP': (1, lambda x: f'max({x},0)'), 'LIMIT': (3, _limit), 'PWR': (2, lambda x, y: f'(abs({x})**({y}))'),
-              'PWRS': (2, lambda x, y: f'(sgn({x})*abs({x})**({y}))'), 'IF': (3, lambda c, x, y: f'(({c})?({x}):({y}))')}
+              'PWRS': (2, lambda x, y: f'(sgn({x})*abs({x})**({y}))'), 'IF': (3, lambda c, x, y: f'(({_logic(c)})?({x}):({y}))')}
 _PSPICE_CALL = re.compile(r'\b(' + '|'.join(_PSPICE_FN) + r')\s*[({]', re.I)
 
 
@@ -126,19 +146,28 @@ def sanitize_tube_subckt(text, dropped=None):
             word = re.match(r'\.\w*', c).group().upper()
             f = re.match(r'(?i)\.FUNC\s+(\w+)', c)
             if word == '.END': continue
+            if word == '.PARAMS': word, c = '.PARAM', '.PARAM' + c[7:]                       # LTspice accepts both spellings
             if word not in _KEEP_CARDS or (f and f.group(1).upper() in _PSPICE_FN): drop.append(c); continue
             if word in ('.IF', '.ELSEIF'): out.append(c); continue
         out.append(_pspice_calls(c.replace('^', '**')))
     return '\n'.join(out) + ('\n' if out else '')
 
 
+def _finite(path, d):
+    bad = np.flatnonzero(~np.isfinite(d).all(axis=1))
+    if len(bad): sys.exit(f'FAIL {path}: {len(bad)} row(s) with nan or inf, first: data row {bad[0] + 1}')
+    return d
+
+
 def _read_csv(path, min_cols, max_cols=None, kind=None):
-    rows = []
+    """-> rows of the CSV schema of `kind`. `_read_csv.step` = printed step [A] of the current column of the last file read."""
+    rows, steps = [], []
     header = None
     bad_rows = 0
-    with open(path, encoding='utf8') as fh:
+    if not os.path.isfile(path): sys.exit(f'FAIL no such file: {path}')
+    with open(path, encoding='utf-8-sig', errors='replace') as fh:                       # Excel writes a BOM, old tools a cp1252 comment
         raw_lines = [l for l in fh if l.strip() and l.strip()[0] not in '#*']
-    if raw_lines and _UTD_HEAD.match(raw_lines[0]): return _read_utd(path, raw_lines[1:], kind)
+    if raw_lines and _UTD_HEAD.match(raw_lines[0]): return _finite(path, _read_utd(path, raw_lines, kind))
     body = '\n'.join(l.strip() for l in raw_lines)
     sep = ';' if ';' in body else '\t' if '\t' in body and not re.search(r',[ ]*\t|\t[ ]*,', body) else ','      # `0.5,<tab>1e-4` is a comma file
     split = lambda l: [x.strip() for x in l.strip().rstrip(sep if sep != ',' else '').split(sep)]
@@ -164,9 +193,9 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
                 if kind == 'pentode':
                     vg2 = _num(row_map['vg2_v'], mark)
                     vg3 = _num(row_map.get('vg3_v', '0') or '0.0', mark)
-                    rows.append([_num(row_map[vg_key], mark), vg2, vg3, _num(row_map['va_v'], mark), _num(row_map['current_ma'], mark) * 1e-3])
+                    steps.append(_tok_step(row_map['current_ma'], mark, 1e-3)); rows.append([_num(row_map[vg_key], mark), vg2, vg3, _num(row_map['va_v'], mark), _num(row_map['current_ma'], mark) * 1e-3])
                 else:
-                    rows.append([_num(row_map[vg_key], mark), _num(row_map['va_v'], mark), _num(row_map['current_ma'], mark) * 1e-3])
+                    steps.append(_tok_step(row_map['current_ma'], mark, 1e-3)); rows.append([_num(row_map[vg_key], mark), _num(row_map['va_v'], mark), _num(row_map['current_ma'], mark) * 1e-3])
             except (KeyError, ValueError):
                 bad_rows += 1
                 continue
@@ -174,7 +203,7 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
         if header and kind == 'triode' and 'point' in header and 'vg1_v' in header and 'va_v' in header and 'ia_ma' in header:
             row_map = dict(zip(header, parts))
             try:
-                rows.append([_num(row_map['vg1_v'], mark), _num(row_map['va_v'], mark), _num(row_map['ia_ma'], mark) * 1e-3])
+                steps.append(_tok_step(row_map['ia_ma'], mark, 1e-3)); rows.append([_num(row_map['vg1_v'], mark), _num(row_map['va_v'], mark), _num(row_map['ia_ma'], mark) * 1e-3])
             except (KeyError, ValueError):
                 bad_rows += 1
             continue
@@ -186,15 +215,16 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
         except ValueError:
             bad_rows += 1
             continue
-        rows.append(c)
+        if rows and len(c) != len(rows[0]): bad_rows += 1; continue                      # one row without ib_a must not switch the hFE check off
+        steps.append(_tok_step(parts[{'diode': 1, 'zener': 1, 'pentode': 4}.get(kind, min(2, len(c) - 1))], mark)); rows.append(c)
     if bad_rows > 0:
         schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
         sys.exit(f'FAIL {path}: {bad_rows} malformed/non-numeric row(s) found (expected schema for {kind or "csv"}: {schema})')
     if not rows:
         schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
         sys.exit(f'FAIL {path}: no usable numeric rows found (expected schema for {kind or "csv"}: {schema})')
-    nc = min(len(r) for r in rows)
-    return np.array([r[:nc] for r in rows], dtype=float)
+    _read_csv.step = min(steps)
+    return _finite(path, np.array(rows, dtype=float))
 
 
 # ngspice is the device model of diode, zener, BJT and JFET: the fit, `curve-check` and `gmk.py spice` use the same law. (name, start, low, high, log scale)
@@ -346,7 +376,7 @@ def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None):
 
 DEFAULT_MAX_ERR = 10.0     # = the VERIFIED bar of core.curve_evidence_err (max and median <= 10 %)
 
-def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0, max_err=None, max_cap=None):
+def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0, max_err=None, max_cap=None, ia_min=None, step=0.0):
     """Run ngspice at every row of data and print raw comparison table against datasheet CSV."""
     if not shutil.which('ngspice'):
         print('# NOT RUN: ngspice not installed')
@@ -536,6 +566,13 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
                     hfe_re = abs(hfe_sp - hfe_ds) / max(hfe_ds, 1e-12) * 100.0 if not math.isnan(hfe_sp) else float('nan')
                     hfe_info = (hfe_ds, hfe_sp, hfe_re)
                 rows_out.append((pt_lbl, meas, val, abs_e, rel_e, hfe_info))
+        n_all = len(rows_out)
+        if any(math.isnan(r[2]) for r in rows_out):                  # before any point is dropped: a point without a value is never "too small to matter"
+            print(f'FAIL curve-check: ngspice returned no value at {sum(math.isnan(r[2]) for r in rows_out)}/{n_all} points')
+            for r in rows_out: print(f'{r[0]:22s} {r[1]:12.4e} {r[2]:12.4e}')
+            return False
+        low = [r for r in rows_out if r[1] == 0 or (ia_min is not None and abs(r[1]) < ia_min)]; rows_out = [r for r in rows_out if r not in low]
+        small = min((abs(r[1]) for r in rows_out + low if r[1]), default=0.0)
         has_any_hfe = any(r[5] is not None for r in rows_out)
         print(f'\n# ngspice verification: {model_name} ({kind}, {len(rows_out)} points)')
         hdr = f'{"Point":22s} {"Datasheet":>12s} {"ngspice":>12s} {"Delta":>12s} {"Rel%":>8s}'
@@ -547,10 +584,18 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             if hi is not None:
                 line += f' {hi[0]:8.1f} {hi[1]:8.1f} {hi[2]:8.2f}%'
             print(line)
-        finite_rels = [r[4] for r in rows_out if not math.isnan(r[4])]
-        if len(finite_rels) != len(rows_out) or not rows_out:
-            print(f'FAIL curve-check: ngspice returned no value at {len(rows_out) - len(finite_rels)}/{len(rows_out)} points')
+        note = _floor_note(len(low), n_all, ia_min)
+        if note: print(note)
+        tol = lambda r: max(2 * step if math.isfinite(step) else 0.0, 0.01 * small, ia_min if ia_min is not None and r[1] else 0.0)      # what a left-out reading can be off by
+        wrong = [r for r in low if abs(r[2] - r[1]) > tol(r)]
+        if wrong:
+            print(f'FAIL curve-check: {len(wrong)} dropped point(s) far from the card, e.g. {wrong[0][0]}: measured {wrong[0][1]:.3g} A, card {wrong[0][2]:.3g} A, allowed difference {tol(wrong[0]):.3g} A')
             return False
+        need = min(5, n_all) if not low else 5 if any(r[1] for r in low) else 4             # `0,0` beside 4 real points is no reason to refuse a table
+        if len(rows_out) < need:
+            print(f'FAIL curve-check: only {len(rows_out)} of {n_all} points left')
+            return False
+        finite_rels = [r[4] for r in rows_out]
         max_rel = float(max(finite_rels))
         med = float(np.median(finite_rels))
         print(f'# max_rel_err = {max_rel:.2f}% | median_rel_err = {med:.2f}%')
@@ -563,7 +608,9 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             hfe_max = float(max(hfe_rels))
             hfe_med = float(np.median(hfe_rels))
             print(f'# hFE: max_rel_err = {hfe_max:.2f}% | median_rel_err = {hfe_med:.2f}%')
-        verify_with_ngspice.last_stats = {'max_rel_err': max_rel, 'median_rel_err': med, 'hfe_max_rel_err': hfe_max, 'hfe_median_rel_err': hfe_med, 'points': len(rows_out)}
+        if not (math.isfinite(max_rel) and math.isfinite(med)):
+            print('FAIL curve-check: the error is not a number'); return False
+        verify_with_ngspice.last_stats = {'max_rel_err': max_rel, 'median_rel_err': med, 'hfe_max_rel_err': hfe_max, 'hfe_median_rel_err': hfe_med, 'points': len(rows_out), 'dropped_points': len(low), 'floor_note': note}
         if max_cap is not None and max_rel > max_cap:       # no --max-err: the kit's own VERIFIED bar (core.curve_evidence_err: max AND median <= 10 %)
             print(f'FAIL curve-check: max_rel_err {max_rel:.2f}% > default threshold {max_cap:g}% (no --max-err; pass --max-err PCT to choose one, the VERIFIED gate still needs <= 10%)')
             return False
@@ -594,7 +641,7 @@ def main():
     verify_sp = '--verify-spice' in a
     want_json = '--json' in a
     a = [x for x in a if x not in ('--verify-spice', '--json')]
-    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None, '--out': None, '--gm': None, '--fit-va': None, '--fit-ia': None, '--loss': 'linear'}
+    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None, '--out': None, '--gm': None, '--fit-va': None, '--fit-ia': None, '--loss': 'linear', '--ia-min': None}
     pos = []
     i = 1
     while i < len(a):
@@ -604,13 +651,19 @@ def main():
             pos.append(a[i]); i += 1
     if opt['--loss'] not in ('linear', 'soft_l1'):
         print(f'FAIL --loss {opt["--loss"]!r}: expected linear or soft_l1', file=sys.stderr); sys.exit(2)
+    ia_min = None
+    if opt['--ia-min'] is not None:
+        try: ia_min = float(opt['--ia-min'])
+        except ValueError: ia_min = float('nan')
+        if not (math.isfinite(ia_min) and ia_min >= 0): print(f'FAIL --ia-min {opt["--ia-min"]!r}: expected a current in A, e.g. 3e-4', file=sys.stderr); sys.exit(2)
     if mode == 'sanitize':
         if len(pos) != 1 or not opt['--out']: print('usage: fit_curve.py sanitize <in.sub|.lib|.inc> --out <file|->', file=sys.stderr); sys.exit(2)
         dropped = []
-        with open(pos[0], encoding='utf-8', errors='replace') as fh: txt = sanitize_tube_subckt(fh.read(), dropped)
+        if not os.path.isfile(pos[0]): sys.exit(f'FAIL no such file: {pos[0]}')
+        with open(pos[0], encoding='utf-8-sig', errors='replace') as fh: txt = sanitize_tube_subckt(fh.read(), dropped)
+        for c in dropped: print('dropped: ' + c[:160], file=sys.stderr if opt['--out'] == '-' else sys.stdout)
         if opt['--out'] == '-': print(txt, end=''); return
         with open(opt['--out'], 'w', encoding='utf-8') as fh: fh.write(txt)
-        for c in dropped: print('dropped: ' + c[:160])
         print(f'wrote {opt["--out"]}: {txt.upper().count(".SUBCKT ")} subckt. Next: `* gmk: UNVERIFIED src=<id>` above each one, then tools/extra/check_deck.py')
         return
     if mode == 'verify':
@@ -637,7 +690,7 @@ def main():
         if me == 'bad' or (me is not None and not math.isfinite(me)):
             print(f'FAIL --max-err {opt["--max-err"]!r} is not a number (percent); example: --max-err 10  (or --max-err none)', file=sys.stderr); sys.exit(2)
         verify_with_ngspice.last_stats = {}
-        res = verify_with_ngspice(k_arg, card_str, mname.upper(), d, opt['--pol'], float(opt['--t']), me, DEFAULT_MAX_ERR if opt['--max-err'] is None else None)
+        res = verify_with_ngspice(k_arg, card_str, mname.upper(), d, opt['--pol'], float(opt['--t']), me, DEFAULT_MAX_ERR if opt['--max-err'] is None else None, ia_min, _read_csv.step)
         stats = getattr(verify_with_ngspice, 'last_stats', {}) or {}
         if res is None:
             if want_json:
@@ -666,7 +719,7 @@ def main():
                 hfe_line = f'# hFE: max_rel_err = {stats["hfe_max_rel_err"]:.2f}% | median_rel_err = {stats["hfe_median_rel_err"]:.2f}%\n'
             open(ep, 'w', encoding='utf8').write(f'# curve-check {mname.upper()} card sha256 {card_sha(lib_p, mname)} csv {csv_p.replace(os.sep, "/")} sha256 {_sha(csv_p, 8)} method {csv_method(csv_p)}\n'
                                                  f'# kind {k_arg} | max-err {thr_txt} | {len(d)} points | models {lib_p}\n'
-                                                 f'{err_line}{hfe_line}{concl}\n')
+                                                 f'{stats["floor_note"] + chr(10) if stats.get("floor_note") else ""}{err_line}{hfe_line}{concl}\n')
             print(f'# evidence written: {ep}')
         if want_json:
             import json
@@ -677,14 +730,20 @@ def main():
         sys.exit(__doc__)
     csv_p = pos[0]
     _refuse_by_eye(csv_p)
+    def drop_low(d, col):
+        keep = (d[:, col] != 0) & (np.abs(d[:, col]) >= (ia_min or 0.0))
+        note = _floor_note(int((~keep).sum()), len(d), ia_min)
+        if note: print(note.replace('# ', '* ', 1))
+        if not keep.any(): sys.exit('FAIL no point left to fit')
+        return d[keep]
     if mode in FIT_SPEC:
-        d = _read_csv(csv_p, *{'bjt': (3, 4), 'jfet': (3,)}.get(mode, (2,)))
+        d = drop_low(_read_csv(csv_p, *{'bjt': (3, 4), 'jfet': (3,)}.get(mode, (2,))), 1 if mode in ('diode', 'zener') else 2)
         body, mx, notes = fit_device(mode, d, opt['--pol'], float(opt['--t']), loss=opt['--loss'])
         rng = f'{d[:,0].min():g}..{d[:,0].max():g}V' if mode in ('diode', 'zener') else f'{"Vbe" if mode == "bjt" else "Vgs"}[{d[:,0].min():g},{d[:,0].max():g}]V'
         card = f".MODEL {opt['--name']} {body}"
         print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={rng} max_err={mx:.2f}%", card, *notes, sep='\n')
     else:
-        d = _read_csv(csv_p, 3)
+        d = drop_low(_read_csv(csv_p, 3), 2)
         small = None
         if opt['--gm']:
             _refuse_by_eye(opt['--gm']); small = _read_csv(opt['--gm'], 4)

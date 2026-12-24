@@ -62,6 +62,19 @@ class TestCheckDeckMTrap(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+class TestCheckDeckMTrapForms(unittest.TestCase):
+    """ngspice reads every one of these as 1e-3; tube subcircuits keep such values in parameter lists."""
+    def test_every_way_to_write_a_mega_with_M(self):
+        for l in ('R1 a b R=1M', 'R1 a b R = 1M', 'R1 a b .5M', 'R1 a b 1M0', 'R1 a b {1M}', 'R1 a b {2*1M}', 'R1 a b RMOD 1M', 'R1 a b 1M tc=1e-3', 'C1 a b C=1M', '.PARAM RG=1M', '.PARAM RG = 2 * 1M', '.PARAM RG {1M}', '.param rg = 1m',
+                  '.SUBCKT T P G K PARAMS: MU=100 RGI=1M', 'X1 p g k T PARAMS: RGI=2M'):
+            r = run_cli('* t\n' + l + '\n'); self.assertEqual(r.returncode, 1, l); self.assertIn('M_TRAP', r.stderr, l)
+
+    def test_other_values_are_not_flagged(self):
+        for l in ('R1 a b R=1Meg', 'R1 a b {1Meg*2}', 'R1 a b {RM}', 'R1 a b 10k M=2', 'R1 a b 4mohm', 'C1 a b C=1mF', 'L1 a b 1m', '.PARAM RG=1MEG LK=1m MU=100', '.param K2M=3', '.param rise=1m', '.PARAM Rdson=17m ratio=5m rate=2m', 'X1 a b S RSER=20m', 'R1 a b 1k $ was 1M', '.PARAM A=1K B=1MEG',
+                  '.SUBCKT T P G K PARAMS: MU=100 RGI=2000 CCG=1.6P', 'X1 p g k T PARAMS: RGI=1MEG'):
+            r = run_cli('* t\n' + l + '\n'); self.assertEqual(r.returncode, 0, l + r.stderr)
+
+
 class TestCheckDeckPinOrder(unittest.TestCase):
     def test_bjt_ebc_subckt_fails(self):
         r = run_cli('* bjt\n.SUBCKT MY_NPN E B C\nQ1 C B E 2N3904\n.ENDS\n.end\n')
@@ -108,5 +121,40 @@ class TestCheckDeckPinOrder(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+class TestDeckRealDecks(unittest.TestCase):
+    def test_spice_reads_1M_as_milli_in_ngspice(self):
+        # The premise of the whole M rule, checked on the simulator and not on our word
+        ng = shutil.which('ngspice')
+        if not ng:
+            self.skipTest('ngspice not installed')
+        with tempfile.TemporaryDirectory(prefix='gmk_cdn_') as td:
+            with open(os.path.join(td, 'a.cir'), 'w', encoding='utf-8') as f:
+                f.write('* t\nI1 0 a 1\nR1 a 0 1M\nI2 0 b 1u\nR2 b 0 1Meg\n.control\nop\nprint v(a) v(b)\nquit 0\n.endc\n.end\n')
+            o = subprocess.run([ng, '-b', 'a.cir'], capture_output=True, text=True, cwd=td, timeout=60).stdout
+        v = [float(l.split('=')[1]) for l in o.splitlines() if l.startswith('v(')]
+        self.assertEqual([round(x, 6) for x in v], [0.001, 1.0], o)
+
+    def test_decks_written_by_the_kit_are_not_flagged(self):
+        fx = os.path.join(os.path.dirname(KIT), 'fixtures', 'bridge_suite')
+        n = 0
+        for net in ('ce_bjt.net', 'triode_12ax7.net', 'jfet_cs.net', 'xfmr_amp.net'):
+            r = subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'gmk.py'), 'spice', 'deck', os.path.join(fx, net), '--models', os.path.join(fx, 'models.lib'),
+                                '--map', os.path.join(fx, 'sync_map.tsv')], capture_output=True, text=True, encoding='utf-8')
+            self.assertEqual(r.returncode, 0, net + r.stdout + r.stderr)
+            c = run_cli(r.stdout)
+            self.assertEqual(c.returncode, 0, net + c.stdout + c.stderr)
+            n += 1
+        self.assertEqual(n, 4)
+
+    def test_value_split_over_a_continuation_line_is_still_read(self):
+        r = run_cli('* t\nR1 a b\n+ 1M\n.end\n')
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('R1', r.stderr)
+
+    def test_control_block_and_comments_are_ignored(self):
+        r = run_cli('* R9 a b 1M\nR1 a b 1k ; was 1M\n.control\nR2 a b 1M\n.endc\n.end\n')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 if __name__ == '__main__':
-    unittest.main(verbosity=2)
+    unittest.main(argv=sys.argv[:1], verbosity=2)      # selftest passes the path of gmk.py: it is not a test name

@@ -5,10 +5,10 @@ Usage: python3 bridge_suite.py [--only name,..] [--os 8] [--keep DIR] [--null -6
 import os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(os.path.dirname(HERE)); ROOT = os.path.dirname(KIT)
 GMK = os.path.join(KIT, 'tools', 'gmk.py'); FX = os.path.join(ROOT, 'fixtures', 'bridge_suite'); BASE = os.path.join(ROOT, 'VDL_COMP_DSP_Base_1_0_4')
-# name: (in, out, --set, audit levels, audit freqs)
-SUITE = {'ce_bjt': ('IN', 'OUT', '', '-20,-6', '1000,5000'), 'jfet_cs': ('IN', 'OUT', '', '-20,-6', '1000,5000'),
-         'xfmr_amp': ('IN', 'SEC', '', '-10,6', '1000,5000'), 'opto_comp': ('IN', 'OUT', '', '-10,10', '1000,5000'),
-         'triode_12ax7': ('IN', 'OUT', 'P1=0.5', '-20,0', '1000,5000')}
+# name: (in, out, --set, audit levels, audit freqs, --vfs-out V = full scale above the output peak at the last level: the plugin clamps at 16 full scales)
+SUITE = {'ce_bjt': ('IN', 'OUT', '', '-20,-6', '1000,5000', '4'), 'jfet_cs': ('IN', 'OUT', '', '-20,-6', '1000,5000', '2'),
+         'xfmr_amp': ('IN', 'SEC', '', '-10,6', '1000,5000', '40'), 'opto_comp': ('IN', 'OUT', '', '-10,10', '1000,5000', '4'),
+         'triode_12ax7': ('IN', 'OUT', 'P1=0.5', '-20,0', '1000,5000', '40')}
 CPU = r'''#include "DspCore.h"
 #include <chrono>
 #include <cstdio>
@@ -33,10 +33,10 @@ def main(a):
     if os.name != 'nt' and not (shutil.which('g++') or shutil.which('clang++')):
         print('FAIL bridge_suite: no C++ compiler (g++/clang++) on PATH -> ' + install_hint('g++')); return 1
     for name in only:
-        i_, o_, st, levs, freqs = SUITE[name]; d = tempfile.mkdtemp(prefix=f'gmk_suite_{name}_'); dsp = os.path.join(d, 'dsp'); shutil.copytree(BASE, dsp)
+        i_, o_, st, levs, freqs, vfs = SUITE[name]; d = tempfile.mkdtemp(prefix=f'gmk_suite_{name}_'); dsp = os.path.join(d, 'dsp'); shutil.copytree(BASE, dsp)
         nl = [os.path.join(FX, name + '.net'), '--models', os.path.join(FX, 'models.lib'), '--map', os.path.join(FX, 'sync_map.tsv'), '--in', i_, '--out', o_, '--gnd', '0V,GND']
         if st: nl += ['--set', st]
-        rb = run([sys.executable, GMK, 'dk', 'bridge', *nl, '--outdir', dsp, '--name', name, '--os', osf])
+        rb = run([sys.executable, GMK, 'dk', 'bridge', *nl, '--outdir', dsp, '--name', name, '--os', osf, '--vfs-out', vfs])
         rc = run([sys.executable, os.path.join(dsp, 'run.py'), 'check']) if rb.returncode == 0 else None
         chk = 'PASS' if rc and rc.returncode == 0 else 'FAIL'
         worst = -999.0; verdicts = []
