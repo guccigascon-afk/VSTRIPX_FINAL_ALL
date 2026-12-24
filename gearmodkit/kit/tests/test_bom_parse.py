@@ -1,6 +1,6 @@
 """Row 12a: `s1_check.py bom-parse <partslist.pdf|.txt|.csv> -o BOM.csv`: a maker's parts list -> the CSV `bom-diff` reads.
-Invented parts lists in the layouts makers use; negative controls: a ref with two values, a ref with no value, a line with refs that cannot be read -> rc 1; every line not read is listed."""
-import csv, os, shutil, subprocess, sys, tempfile
+Invented parts lists in the layouts makers use; negative controls: a ref with two values, a ref with no value, a line with refs that cannot be read, a part left unread, a value taken from the wrong column -> rc 1; every line not read is listed."""
+import csv, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 S1 = os.path.join(os.path.dirname(HERE), 'tools', 'extra', 's1_check.py')
 fails = []
@@ -100,6 +100,56 @@ with tempfile.TemporaryDirectory(prefix='gmk_bomp_') as td:
     same('letters behind the number are read where the header names the ref column', 'QTY,PART,VALUE\n2,C2M / C9M,4.7uF / 25V\n', {'C2M': '4.7u', 'C9M': '4.7u'}, '.csv')
     same('a rating alone is not turned into a value', 'Reference  Value     Qty\nC1         100V      1\nR1         1/4W      1\nR2         100 1%    1\n', {'C1': '100V', 'R1': '1/4W', 'R2': '100'})
     same('spreadsheet export without a header, empty cells', '1,,R1,10k,,Resistor\n2,,"C1, C2",100n,,Film\n,,,,,\n1,,U1,TL072,,\n', {'R1': '10k', 'C1': '100n', 'C2': '100n', 'U1': 'TL072'}, '.csv')
+    # wave 3 D: a part is never dropped, a wrong value never written, with rc 0
+    def refused(name, text, wrong=(), ext='.txt', say=(), line=1):
+        """rc 1, a FAIL line with the line number and what to look at; `wrong`: refs that may not stand in the CSV with a value."""
+        rc, o, got, _ = parse(text + ('' if ext == '.csv' else 'R90        91k\n'), ext); f = '\n'.join(l for l in o.splitlines() if l.startswith(f'FAIL line {line}'))
+        chk(name, rc == 1 and bool(f) and all(w in f for w in say) and not set(wrong) & set(got), f'rc={rc} got={got} out={o!r}')
+    for t, say in (('R1 10k R2 22k R3 47k', 'R2 R3'), ('R1 10k, R2 22k, R3 47k', 'R2 R3'), ('R1=10k R2=22k', 'R2'), ('C1 100n; C2 10n', 'C2'), ('R1 thru R5    10k', 'R5'), ('R6 ~ R8    22k', 'R8'), ('R9:R11    4k7', 'R11'), ('R15 bis R17  2k2', 'R17'),
+                   ('D1 ~ D4    1N4148', 'D4'), ('R1    10k    1    R2', 'R2'), ('Q1 BC550 Q2 BC560', 'Q2'), ('C1 100n R5', 'R5'), ('R1 10k r2 22k', 'r2'), ('R1    R2', 'R2')):
+        refused(f'D1 dropped part: {t!r}', t + '\n', re.findall(r'[A-Z]+\d+', t), say=say.split())
+    refused('D1 dropped part under a header', 'Ref   Value   Qty\nR1    10k     1    R2    22k\n', ('R1', 'R2'), line=2, say=['R2'])
+    refused('D1 two parts on a line, value first: R1 is no lead spacing', '2   47u   C1/C2   Electro   1   3   R1   Resistor 1%\n', ('C1', 'C2'), say=['R1'])
+    refused('D1 two parts on a line, value first, ref last', '2   47u   C1/C2   1   47   R1\n', ('C1', 'C2'), say=['R1'])
+    refused('D1 a ref read elsewhere, here with another value', 'Q1 BC550 Q2 BC560\nQ2 BC550\n', ('Q1',), say=['Q2'])
+    o, _ = same('D1 control: refs in a remark, part markings, sizes and series are no dropped parts', 'Reference  Value   Qty  Description             Marking\nC1         100n    1    Film, close to U1 pin 8   R5\nU1         TL072   1    Op-amp\nQ1         2SK170  1    FET                     K170\nR1         10k     1    RN60D                   R1206\nR5         1k      1\nC2         1u      1    Film                    R2.5/R15\n',
+                {'C1': '100n', 'U1': 'TL072', 'Q1': '2SK170', 'R1': '10k', 'R5': '1k', 'C2': '1u'}); chk('  a lead spacing that is no known ref is said', 'R15' in o and 'lead spacing' in o and 'R5' not in o.replace('R2.5', '').replace('/R15', ''), o)
+
+    same('D1 control: endings of order codes are no refs', 'QTY,PART,VALUE,ORDER CODE\n2,D6 / D7,1N4007,625-1N4007E-E3/54\n1,IC2,TL783,588-RA-T220-25E\n1,Transformer,50 mm,tt-t30\n', {'D6': '1N4007', 'D7': '1N4007', 'IC2': 'TL783'}, '.csv')
+    same('D2 the cell under the value header, words one space apart', 'Ref Footprint Value\nR1 0805 10k\nR2, R3 1206 22k\n', {'R1': '10k', 'R2': '22k', 'R3': '22k'})
+    same('D2 the cell under the value header, columns', 'Ref   Mfr      Part       Value\nR1    Vishay   CRCW0805   10k\nU1    TI       DIP8       TL072\n', {'R1': '10k', 'U1': 'TL072'})
+    same('D2 the cell under the value header, one space', 'Ref Mfr Part Value\nR1 Vishay CRCW0805 10k\n', {'R1': '10k'})
+    same('D2 the value column wins over the comment column', 'Ref,Comment,Value\nR1,metal film,10k\nU1,low noise,TL072\n', {'R1': '10k', 'U1': 'TL072'}, '.csv')
+    refused('D2 more words than the header has columns', 'Ref Description Value\nC1 Film 100V 22n\n', ('C1',), line=2)
+    refused('D2 fewer cells than the header has columns', 'Ref   Mfr   Package   Value\nU1    TI    TL072\n', ('U1',), line=2)
+    refused('D2 no header: a size before the value', 'R1,0805,10k\nR2,0805,22k\n', ('R1', 'R2'), '.csv', say=['10k'])
+    refused('D2 no header: a package before the type', 'U1   DIP8   TL072\n', ('U1',), say=['DIP8'])
+    refused('D2 no header: value, refs, qty', '10k   R1 R2 R3   3\n', ('R1', 'R2', 'R3'), say=['10k'])
+    refused('D2 two values beside one ref', 'R1   10k   22k\n', ('R1',), say=['22k'])
+    for sep in ('   ', ' '): same(f'D2 a type or value that is a bare number, header without qty ({sep!r})', '\n'.join(sep.join(r) for r in (('Reference', 'Value', 'Footprint'), ('U1,U2', '555', 'DIP8'), ('R1', '1', '0603'), ('C1', '10n', '0805'))) + '\n', {'U1': '555', 'U2': '555', 'R1': '1', 'C1': '10n'})
+    same('D2 a unit one space off is no extra column', 'Ref Value Description\nC1 10 nF\nC2 22n Film\n', {'C1': '10n', 'C2': '22n'})
+    refused('D2 no header: 555, a qty or the type?', 'U1,555,Op-amp\n', ('U1',), '.csv', say=['555'])
+    refused('D2 no header: 555 behind a qty', 'U1,1,555\n', ('U1',), '.csv', say=['555'])
+    refused('D2 no header: a value of 1 beside a chip size', 'R1,1,0603\n', ('R1',), '.csv', say=['0603'])
+    for t, r_ in (('R1   1   47', 'R1'), ('47   R3   1', 'R3'), ('3   R1-R2   2', 'R1'), ('R1   Resistor 1%   47   1', 'R1'), ('1M   R1   1', 'R1'), ('47 R1 R2 R3 3', 'R1'), ('Q1   NPN transistor   2N3904   1', 'Q1'), ('U1   Op-amp   TL072   1', 'U1')): refused(f'D2 no header: which cell is the value? {t!r}', t + '\n', (r_,))
+    same('D2 control: no header, a plain number that can only be the value', '5   100   R10-R14   Resistor 1%\nR1   47   1   Resistor   0805\nLD1   Red   1   3mm LED\nSW1   SPDT   1   Toggle switch\n', {**{f'R{i}': '100' for i in range(10, 15)}, 'R1': '47', 'LD1': 'Red', 'SW1': 'SPDT'})
+    same('D2 no header: item and qty before the ref are no value', '1,1,C1,47u\n2,1,U1,LM317\n3,2,"Q1,Q2",BC560C\n', {'C1': '47u', 'U1': 'LM317', 'Q1': 'BC560C', 'Q2': 'BC560C'}, '.csv')
+    same('D2 control: the same value written twice', 'Ref   Value   Qty   Marking\nC1    100nF   1     0.1u\nR1    4K7     1     4.7k\nC2    22      1     220\n', {'C1': '100n', 'R1': '4K7', 'C2': '22'})
+    for v in ('10-100k', '10 - 100k', '10\u2013100k', '10..100k', '10 to 100k', '1,000uF', '4,700', '10,000 \u00b5F'): refused(f'D2 a range or a thousands mark: {v}', f'Reference   Value   Qty\nC1   {v}   1\n', ('C1',), line=2, say=[v])
+    same('D2 control: a decimal comma, a voltage behind a dash', 'Reference   Value   Qty\nC1   0,047uF   1\nC2   4,7uF   1\nC3   10n-100V   1\nC4   1,25n   1\n', {'C1': '0.047u', 'C2': '4.7u', 'C3': '10n', 'C4': '1.25n'})
+
+    for t in ('R1 10k 1 DNP\nR2 22k 1 not fitted\nR3 4k7 DNP\nR4 10k\n', 'R1 10k 1 DNP\nR2 22k 1 Resistor 1% not fitted\nR3 4k7 DNP on rev B\nR4 10k\n', 'Ref   Value   Qty   Remark\nR1    10k     1     DNP\nR2    22k     1     Resistor 1%, not fitted\nR3    4k7 (DNP)   1\nR4    10k     1     pin 5 not connected\n'):
+        rc, o, got, rows = parse(t); nc = {r for x in rows if x['status'] == 'nc' and x['qty'] == '0' for r in x['refs'].split()}; chk('D3 `not fitted` in a remark = nc', rc == 0 and got == {'R4': '10k'} and nc == {'R1', 'R2', 'R3'}, f'rc={rc} {rows} {o}')
+
+    for t in ('10k = R1, R2, R3', 'r1 10k', 'R001 10k', 'RTERM 100k', 'RLOW / RHIGH   68K', 'TL072 = U1, U2', 'XF1 A262A3C', '100nF   7   Capacitor Ceramic'): refused(f'D4 a line that holds a part is no mere note: {t!r}', t + '\n')
+    same('D4 less usual prefixes are read', 'RES1 10k\nMOV1 275V\nLDR1 VTL5C3\nE1 47u\n', {'RES1': '10k', 'MOV1': '275V', 'LDR1': 'VTL5C3', 'E1': '47u'})
+    o, _ = same('D4 control: titles, screws and sockets stay notes', 'XY100 V2 Parts list\nSchematic V1 - PCB V2\nR1 10k\nPCB assembly   M3x6   2   Screw\nM3 lock washer\n2 TO220 Heatsink\n1 XY100 front panel\n', {'R1': '10k'}); chk('  all six listed', o.count(': not read: ') == 6, o)
+
+    same('D5 an item number is no qty', 'Item   Qty   Reference   Part\n1      2     R1,R2       10k\n2      1     U1          TL072\n7      4     C1,C2,C3,   100n\n             C4\n', {'R1': '10k', 'R2': '10k', 'U1': 'TL072', **{f'C{i}': '100n' for i in range(1, 5)}})
+    same('D5 item, qty, value, refs', 'Item   Qty   Value   Reference\n1      2     TL072   U1, U2\n2      1     10k     R1\n', {'U1': 'TL072', 'U2': 'TL072', 'R1': '10k'})
+    for n_, t in (('header', 'Item   Qty   Reference   Part\n3      2     R1,R2       10k\n'), ('header without a qty column', 'Item   Reference   Value\n3      R1,R2       10k\n'), ('no header', '3      2     R1,R2       10k\n')):
+        rc, o, got, rows = parse(t); chk(f'D5 qty written and no false qty note ({n_})', rc == 0 and [x['qty'] for x in rows] == ['2'] and 'printed qty' not in o, f'rc={rc} {rows} {o}')
+
     src = os.path.join(td, 'same.csv'); open(src, 'w').write('Ref,Value\nR1,10k\n'); rc, o = run('bom-parse', src, '-o', src); chk('the output may not overwrite the parts list', rc == 1 and 'FAIL' in o and open(src).read() == 'Ref,Value\nR1,10k\n', o)
     rc, o, got, _ = parse('nothing here\n'); chk('no part at all: rc 1', rc == 1 and 'FAIL' in o, o)
     rc, o = run('bom-parse', os.path.join(td, 'none.txt'), '-o', os.path.join(td, 'x.csv')); chk('missing input file: rc 1, no traceback', rc == 1 and 'FAIL' in o and 'Traceback' not in o, o)
