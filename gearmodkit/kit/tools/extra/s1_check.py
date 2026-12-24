@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""s1_check.py bom-parse|bom-diff|op-compare ... (S1: parts list -> BOM.csv / netlist vs BOM / điểm DC).
+"""s1_check.py bom-parse|bom-diff|op-compare|lvs ... (S1: parts list -> BOM.csv / netlist vs BOM / điểm DC / hai lần đọc schematic).
 Chuyển từ gmk.py ở 0.14.0 (lệnh hiếm). Logic giữ nguyên; helper lấy từ gmk.py."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -622,8 +622,54 @@ def cmd_op_compare(a):
         sys.exit('FAIL op-compare: every test point is a rail you typed in, nothing was compared')
     print(f'PASS | op-compare: {n}/{n} test points within tolerance' + (f' ({n_fx} FIXTURE not counted)' if n_fx else ''))
 
+_SETUP = 'foreach s {1 2} { foreach c [cells list -all -circuit$s] { if {[string match -nocase np_* $c]} { permute "-circuit$s $c" p0 p1 } } }\n'      # R, C, L have no direction
+
+def _lvs_spice(net, board):
+    """The netlist as SPICE for netgen: every part is a black box named after its type, value and pins. 4k7 = 4.7K."""
+    rows, errs = audit_netlist.read(net); cells, body = {}, []
+    rows = {k: v for k, v in rows.items() if not board or k[0] in (board, None)}
+    if errs or not rows: sys.exit(f'FAIL lvs: {net} ' + ('is no clean netlist: ' + '; '.join(map(str, errs[:3])) if errs else 'holds no part' + (f' on board {board}' if board else '')))
+    for (b, ref), (kind, val, pins) in rows.items():
+        if len(pins) < 1: sys.exit(f'FAIL lvs: {net}: {ref} has no pin')
+        if kind in ('R', 'C', 'C_BP', 'C_POL', 'L'):
+            try: val = f'{check_sync.si(val):.6g}'
+            except (ValueError, KeyError, TypeError): pass
+        ps = sorted(pins.items()); cell = re.sub(r'\W', '_', ('NP_' if kind in ('R', 'C', 'C_BP', 'L') else 'PP_') + f'{kind}_{val}_' + '_'.join(p for p, _ in ps)); cells[cell] = len(ps)
+        body.append(f'X{b or ""}_{ref} ' + ' '.join(f'NC_{b or ""}_{ref}_{p}' if n == '-' else n for p, n in ps) + ' ' + cell)
+    return ''.join(f'.subckt {c} ' + ' '.join(f'p{i}' for i in range(n)) + '\n.ends\n' for c, n in cells.items()) + '.subckt top\n' + '\n'.join(body) + '\n.ends\n'
+
+def cmd_lvs(a):
+    """python3 kit/tools/extra/s1_check.py lvs <net> <second reading.net> [--board B] [--save evidence/netgen.txt]
+      The drawing read twice, without looking at the first netlist: netgen-lvs says whether both are the same circuit. Net names are free, pin names (B/C/E, A/K, 1/2) are not.
+      rc 0 `Circuits match uniquely.`, 1 they differ, 3 no netgen-lvs here (sudo apt-get install netgen-lvs; Windows: WSL). A part read wrong both times is not seen: bom-diff and op-compare."""
+    import shlex, shutil, subprocess, tempfile
+    cmd = '# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [os.path.relpath(os.path.abspath(__file__)).replace('\\', '/'), 'lvs', *a]); a = list(a); opt = {'--board': None, '--save': None}
+    for k in opt:
+        if k in a[:-1]: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if len(a) != 2 or a[0].startswith('-'): sys.exit(cmd_lvs.__doc__)
+    for f in a:
+        if not os.path.isfile(f): sys.exit(f'FAIL netlist not found: {f}')
+    shas = [check_sync.sha_file(f, 8) for f in a]
+    if shas[0] == shas[1]: sys.exit(f'FAIL lvs: {a[1]} is {a[0]} itself: read the drawing a second time')
+    exe = shutil.which('netgen-lvs')
+    texts = [_lvs_spice(f, opt['--board']) for f in a]
+    if not exe: print('NOT RUN: no netgen-lvs on PATH (sudo apt-get install netgen-lvs; Windows: in WSL). Not possible here: `- netgen: NONE <reason>` in the Gate', file=sys.stderr); sys.exit(3)
+    with tempfile.TemporaryDirectory(prefix='gmk_lvs_') as td:      # netgen reads .spice only, and returns 0 whatever it finds
+        for n, t in (('a.spice', texts[0]), ('b.spice', texts[1]), ('setup.tcl', _SETUP)):
+            with open(os.path.join(td, n), 'w', encoding='utf-8') as f: f.write(t)
+        r = subprocess.run([exe, '-batch', 'lvs', 'a.spice top', 'b.spice top', 'setup.tcl', 'out.txt', '-blackbox'], cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+        out = os.path.join(td, 'out.txt'); rep = open(out, encoding='utf-8', errors='replace').read() if os.path.isfile(out) else ''
+    res = re.findall(r'^Result: .*$', r.stdout, re.M); ok = res[-1:] == ['Result: Circuits match uniquely.']
+    rl = [l.rstrip() for l in rep.splitlines() if l.strip(' -')]; at = next((i for i, l in enumerate(rl) if 'ismatch' in l or '(no matching' in l), None)
+    diff = [] if ok else rl[at:at + 40] if at is not None else (r.stdout + r.stderr).splitlines()[-15:]
+    body = '\n'.join([cmd, *(f'# netlist {f} sha256 {s}'.replace('\\', '/') for f, s in zip(a, shas)), *diff, res[-1] if res else 'Result: none (netgen stopped)', f'=> {"PASS" if ok else "FAIL"} lvs']) + '\n'; print(body, end='')
+    if opt['--save']:
+        os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
+        with open(opt['--save'], 'w', encoding='utf-8') as f: f.write(body)
+    sys.exit(0 if ok else 1)
+
 if __name__ == '__main__':
-    cmds = {'bom-parse': cmd_bom_parse, 'bom-diff': cmd_bom_diff, 'op-compare': cmd_op_compare}
+    cmds = {'bom-parse': cmd_bom_parse, 'bom-diff': cmd_bom_diff, 'op-compare': cmd_op_compare, 'lvs': cmd_lvs}
     if sys.argv[1:2] == ['wire-diff']: sys.exit('FAIL `wire-diff` was removed from the kit: ' + REMOVED['wire-diff'])     # also what `check` prints for an old Gate key `wire_args:`
     if len(sys.argv) < 2 or sys.argv[1] not in cmds: sys.exit(__doc__)
     cmds[sys.argv[1]](sys.argv[2:])

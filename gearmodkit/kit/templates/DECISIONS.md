@@ -14,6 +14,8 @@ mỗi mục là `header[+sync_map][@BOARD]` (thiếu `@BOARD` thì dùng `board:
 - lib: spice/models.lib
 - sources: sources/manifest.tsv
 - schematic: <chỉ ghi id của bản vẽ đã đọc dây (`sources add … --drawing`), cách nhau dấu phẩy; không mở được bản vẽ: NONE + lý do>
+- bom_args: <sources/BOM.csv: trị số chép từ bản vẽ; thêm `--allow`, `--ignore-file` khi cần>
+- op_args: <tp.tsv --models spice/models.lib --map sync_map.tsv; hãng không in điện áp: NONE + lý do>
 - dsp: <dsp/source/net_consts.h> <dsp/source/gear_dk.h>
 - dsp_src: <dsp/source/*>
 
