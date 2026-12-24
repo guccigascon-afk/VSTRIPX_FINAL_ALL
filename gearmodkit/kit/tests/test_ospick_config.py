@@ -1,0 +1,179 @@
+"""os-pick for a product with several switch positions, a hot preamp and an overload (exam rows 22, 24, 25):
+--config "A=SET;B=SET" (as `dk bridge`) -> one verdict per config, one final line = the heaviest, readable by the release gate;
+a gain above 20 dB without --vfs-in/--vfs-out -> the pair to use; every OS over -> the highest level each one still passes."""
+import os, re, shutil, signal, subprocess, sys, tempfile, unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.join(os.path.dirname(HERE), 'tools'); GMK = os.path.join(TOOLS, 'gmk.py')
+LIB = os.path.join(os.path.dirname(HERE), 'models', 'audio_std.lib')
+sys.path.insert(0, TOOLS)
+needs_cpp = unittest.skipUnless(any(map(shutil.which, ('g++', 'clang++', 'cl'))), 'no C++ compiler: the parts of os-pick that build a product are NOT tested')
+# SW1=HI: a diode clipper (needs 4x at +6 dBu); SW1=LO: a plain divider (2x is enough). D3 only sets a bias far away: nobody hears it in either.
+CLIP = ('.section MAIN 1\nP1 POT 10k HI=IN W=W LO=0V\nR1 R 4k7 1=W 2=OUT\nSW1 SWITCH - C=OUT HI=DN LO=-\nD1 D 1N4148 A=DN K=0V\nD2 D 1N4148 A=0V K=DN\nRL R 100k 1=OUT 2=0V\n'
+        'R3 R 10k 1=V+ 2=X\nD3 D 1N4148 A=X K=0V\nR4 R 10M 1=X 2=OUT\n')
+HOT = '.section MAIN 1\nR1 R 1k 1=IN 2=N\nR2 R 560k 1=N 2=OUT\nU1 NE5534 NE5534 2=N 3=0V 4=V- 6=OUT 7=V+\nRL R 10k 1=OUT 2=0V\n'      # x560 = +55 dB, rails +-15 V, output stops 2 V below them
+CFG = 'CLEAN=SW1=LO;CLIP=SW1=HI'
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(prefix='gmk_ospcfg_'); self.addCleanup(t.cleanup); self.d = t.name
+        for n, x in (('clip.net', CLIP), ('hot.net', HOT), ('m.tsv', 'V+\t-\trail\tUNVERIFIED\t15\nV-\t-\trail\tUNVERIFIED\t-15\n')): self.put(n, x)
+
+    def put(self, name, text):
+        p = os.path.join(self.d, name); os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'w', encoding='utf-8') as f: f.write(text)
+
+    def cmd(self, net, *a): return [sys.executable, '-X', 'utf8', '-I', GMK, 'os-pick', net, '--models', LIB, '--map', 'm.tsv', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', *a]
+
+    def run_(self, net, *a):
+        r = subprocess.run(self.cmd(net, *a), cwd=self.d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
+        self.assertNotIn('Traceback', r.stderr); return r.returncode, r.stdout, r.stderr
+
+
+class Config(Base):
+    @needs_cpp
+    def test_one_verdict_per_config_and_the_heaviest_last(self):
+        rc, out, err = self.run_('clip.net', '--config', CFG, '--set', 'P1=1', '--levels', '6', '--os-list', '2,4', '--save', 'evidence/os_pick_all.txt')
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(re.findall(r'(?m)^config (\S+)\s*: --os (\d+)', out), [('CLEAN', '2'), ('CLIP', '4')], out)
+        last = re.findall(r'(?m)^=> os-pick: use --os (\d+)(?: --linearize (\S+))? in dk bridge', out)
+        self.assertEqual(last, [('4', 'D3')], 'one final line: the heaviest OS, and only the part nobody hears in ANY config (D1, D2 are off the path in CLEAN but heard in CLIP)\n' + out)
+        self.assertRegex(out, r'(?m)^  4x lighter: .*PASS', 'the lighter circuit was measured')
+        with open(os.path.join(self.d, 'evidence', 'os_pick_all.txt'), encoding='utf-8') as f: body = f.read()
+        self.assertEqual(len(re.findall(r'(?m)^# cmd: .*--config', body)), 1, 'one `# cmd`, the one `freeze` runs again'); self.assertEqual(body.count('# cmd:'), 1)
+        # today's release gate reads it: product at 4x + D3 accepted, at 2x refused, without the --linearize refused
+        from gmk.gate import _bridge_gate
+        sha = re.search(r'sha256 ([0-9a-f]{8})', body).group(1)
+        for k_os, emit, bad in ((4, ' --linearize D3', False), (2, ' --linearize D3', True), (4, '', True)):
+            self.put('dsp/source/CompModel.h', f'#define GMK_DK_BRIDGE 1\nstatic constexpr int kOs = {k_os};\n')
+            _, msgs = _bridge_gate(self.d, sha, None, f'- emit: dsp/source/x_dk.h --in IN --out OUT{emit}\n')
+            self.assertEqual(any('os-pick result' in m or 'without evidence/os_pick' in m for m in msgs), bad, (k_os, emit, msgs))
+
+    def pick(self, nmr, light=(), parts=None, auto=True):
+        """_os_pick_configs on a made-up product: nmr[config][os] = passes; parts[config] = what nobody hears there; light = the configs where the lighter circuit passes. -> (rc, stdout)"""
+        import contextlib, io
+        import gmk.ospick as osp
+        def one(argv, memo):
+            nm = argv[argv.index('--set') + 1]; memo['auto'] = lambda osf: (parts[nm], [])
+            for v in map(int, argv[argv.index('--os-list') + 1].split(',')):
+                if memo.get('light'): return v if nm in light else None
+                memo['ok'][v] = nmr[nm][v]
+                if nmr[nm][v]: return v
+        buf = io.StringIO(); rc = 0
+        with mock.patch.object(osp, '_os_pick', one), contextlib.redirect_stdout(buf):
+            try: osp._os_pick_configs(['x.net', '--vfs-in', '1'], {'--board': None, 'net': os.path.join(self.d, 'clip.net'), '--linearize': '', '--os-list': '2,4,8', '--wav': None, '--dsp': None}, [(nm, {}, nm) for nm in nmr], auto)
+            except SystemExit as e: rc = e.code
+        return rc, buf.getvalue()
+
+    def test_a_config_that_fails_is_named(self):
+        rc, out = self.pick({'CLEAN': {2: True}, 'CLIP': {2: False, 4: False, 8: False}})
+        self.assertEqual(rc, 1); self.assertRegex(out, r'(?m)^config CLEAN : --os 2\nconfig CLIP  : no tested OS')
+        self.assertRegex(out, r'(?m)^=> os-pick: no tested OS reaches the limit in config CLIP;'); self.assertNotIn('=> os-pick: use --os', out)
+
+    def test_the_os_holds_in_every_config(self):
+        rc, out = self.pick({'A': {2: True, 4: False, 8: True}, 'B': {2: False, 4: True, 8: True}}, auto=False)      # A alone stops at 2x, but fails at the 4x of B
+        self.assertEqual(rc, 0); self.assertRegex(out, r'(?m)^=> os-pick: use --os 8 in dk bridge')
+        rc, out = self.pick({'A': {2: True, 4: False, 8: False}, 'B': {2: False, 4: True, 8: True}}, auto=False)
+        self.assertEqual(rc, 1); self.assertNotIn('use --os', out)
+
+    def test_only_parts_constant_in_every_config(self):
+        nmr = {c: {2: True} for c in 'AB'}; end = lambda *a, **k: self.pick(nmr, *a, **k)[1].splitlines()[-1]
+        self.assertIn('--os 2 --linearize Q2,Q3 in dk bridge', end('AB', {'A': ['Q1', 'Q2', 'Q3'], 'B': ['Q2', 'Q3', 'Q4']}))
+        self.assertIn('--os 2 in dk bridge', end('AB', {'A': ['Q1'], 'B': ['Q4']}))
+        self.assertIn('--os 2 in dk bridge', end('A', {'A': ['Q2'], 'B': ['Q2']}), 'the lighter circuit is heard in B: not used')
+
+    def test_one_config_is_the_same_run_as_set(self):
+        import gmk.ospick as osp
+        seen = []
+        with mock.patch.object(osp, 'oracle_runs', side_effect=lambda gmk, net, opt, *a, **k: seen.append(opt['--set']) or sys.exit('stop here')):
+            for a in (['--config', 'A=SW1=HI', '--set', 'P1=0.3'], ['--set', 'SW1=HI,P1=0.3']):
+                with self.assertRaises(SystemExit): osp._os_pick([os.path.join(self.d, 'clip.net'), '--models', LIB, '--map', os.path.join(self.d, 'm.tsv'), '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--vfs-in', '1', *a])
+        self.assertEqual(len(seen), 2); self.assertEqual(seen[0], seen[1])
+
+    def test_a_malformed_config_is_one_line(self):
+        for c in ('CLEAN', 'A=SW1=LO;A=SW1=HI'):
+            rc, out, err = self.run_('clip.net', '--config', c)
+            self.assertNotEqual(rc, 0); self.assertRegex(err, r'^FAIL --config'); self.assertEqual(len(err.strip().splitlines()), 1, err)
+
+
+class Calibration(Base):
+    def before_the_oracle(self, net, *a):
+        """stderr up to the line that announces the slow Oracle, then the run is stopped."""
+        kw = {} if os.name == 'nt' else {'start_new_session': True}
+        p = subprocess.Popen(self.cmd(net, *a), cwd=self.d, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', **kw); got = []
+        for l in p.stderr:
+            if l.startswith('os-pick: Oracle (full circuit'): break
+            got.append(l)
+        p.kill() if os.name == 'nt' else os.killpg(p.pid, signal.SIGKILL); p.wait(); p.stderr.close()
+        self.assertNotIn('Traceback', ''.join(got)); return ''.join(got)
+
+    def pair(self, text):
+        m = re.search(r'--vfs-in (\S+) --vfs-out (\S+)', text); self.assertIsNotNone(m, text); return tuple(map(float, m.groups()))
+
+    def test_a_hot_preamp_gets_its_pair_before_the_slow_part(self):
+        out = self.before_the_oracle('hot.net'); vin, vout = self.pair(out)
+        self.assertEqual(len([l for l in out.splitlines() if l.startswith('WARN os-pick: high-gain stage')]), 1, out); self.assertAlmostEqual(float(re.search(r'([+-][\d.]+) dB at 1 kHz', out).group(1)), 55.0, delta=0.2)
+        self.assertTrue(12.0 <= vout <= 13.5, f'the op-amp stops 2 V below 15 V rails: {out}')
+        self.assertAlmostEqual(vout / vin / 560.0, 1.0, delta=0.03, msg='the pair takes the gain of the circuit out again')
+
+    def test_the_hottest_config_sets_the_pair(self):
+        self.put('two.net', HOT.replace('R2 R 560k 1=N 2=OUT', 'R2 R 560k 1=N 2=F\nR4 R 5k6 1=N 2=S\nSW1 SWITCH - C=OUT HI=F LO=S'))
+        for cfg in ('LOW=SW1=LO;HIGH=SW1=HI', 'HIGH=SW1=HI;LOW=SW1=LO'):
+            out = self.before_the_oracle('two.net', '--config', cfg); vin, vout = self.pair(out)
+            self.assertAlmostEqual(vout / vin / 560.0, 1.0, delta=0.03, msg=out); self.assertIn('SW1=HI', out)
+
+    def test_a_level_the_solver_cannot_do_does_not_spoil_the_next_one(self):
+        """The model counts its failed samples over all runs: a circuit x100 not solved above 20 mV in must give the highest level it is solved at (2 V out), not the last one before the first failure (1 V)."""
+        import contextlib, io, types
+        import numpy as np, gmk.dk, gmk.ospick as osp
+        m = types.SimpleNamespace(stats={'fail': 0}, dc_ok=True)
+        def run(u): m.stats['fail'] += np.abs(u).max() > 0.02; return 100 * u
+        m.run = run; buf = io.StringIO()
+        with mock.patch.object(gmk.dk, 'dk_setup', return_value={'model': m}), contextlib.redirect_stderr(buf): osp.vfs_advice('x.net', {}, [''], [])
+        vin, vout = self.pair(buf.getvalue()); self.assertAlmostEqual(vin, 0.02, delta=0.0025); self.assertAlmostEqual(vout, 2.0, delta=0.25)
+
+    def test_no_advice_when_not_needed(self):
+        self.assertNotIn('--vfs-out', self.before_the_oracle('clip.net', '--set', 'P1=1,SW1=HI'), 'a circuit without gain')
+        self.assertNotIn('--vfs-out', self.before_the_oracle('hot.net', '--vfs-in', '0.02', '--vfs-out', '13'), 'the user gave the pair')
+
+
+class HighestLevel(Base):
+    @needs_cpp
+    def test_every_os_over_prints_the_level_that_passes(self):
+        rc, out, err = self.run_('clip.net', '--set', 'P1=1,SW1=HI', '--no-auto', '--os-list', '2', '--dbfs', '-18,6')
+        self.assertEqual(rc, 1, out + err); self.assertRegex(out, r'(?m)^=> os-pick: no tested OS reaches the limit \(closest: --os 2')
+        m = re.search(r'(?m)^  2x: up to ([-+.\d]+) dBFS \(([-+.\d]+) dBu\), over at ([-+.\d]+) dBFS$', out); self.assertIsNotNone(m, out)
+        lo, dbu, hi = map(float, m.groups()); self.assertTrue(-18 <= lo < hi <= 6 and hi - lo <= 1.0, out); self.assertAlmostEqual(dbu - lo, -0.79, delta=0.02)
+        rc, out, err = self.run_('clip.net', '--set', 'P1=1,SW1=HI', '--no-auto', '--os-list', '2', f'--dbfs=-18,{lo:g}'); self.assertEqual(rc, 0, 'the same command up to that level passes\n' + out + err)
+
+    def limits(self, top, tested, **kw):
+        """level_limits on made-up products that pass up to top[os] dBFS -> ({os: (passes, over)}, levels asked)"""
+        import gmk.ospick as osp
+        asked = []
+        def judge(lev, oss): asked.append(lev); return {v: lev <= top[v] for v in oss}
+        return osp.level_limits({v: {l: l <= t for l in tested} for v, t in top.items()}, judge, **kw), asked
+
+    def test_bisection(self):
+        r, asked = self.limits({8: -5.3}, (-18.0, 0.0)); lo, hi = r[8]
+        self.assertTrue(lo <= -5.3 < hi and hi - lo <= 1.0, r); self.assertLessEqual(len(asked), 6)
+        r, asked = self.limits({2: -16.2, 4: -9.4, 8: -8.8}, (-18.0, 0.0))                       # one Oracle run serves every OS whose range holds that level
+        self.assertLessEqual(len(asked), 6); self.assertTrue(all(lo <= t < hi for (lo, hi), t in ((r[2], -16.2), (r[4], -9.4), (r[8], -8.8))), r)
+        self.assertLessEqual(max(hi - lo for lo, hi in r.values()), 3.0, r)
+        r, asked = self.limits({4: -25.0}, (-18.0, 0.0)); lo, hi = r[4]                          # even the lowest tested level is over: it looks below
+        self.assertTrue(lo <= -25.0 < hi and hi - lo <= 1.0, r); self.assertLessEqual(len(asked), 6)
+
+    def test_nothing_passes(self):
+        r, asked = self.limits({2: -999.0, 4: -3.2}, (-18.0, 12.0)); self.assertEqual(r[2], (None, -30.0)); self.assertLessEqual(len(asked), 6)
+        self.assertTrue(r[4][0] <= -3.2 < r[4][1] and r[4][1] - r[4][0] <= 1.0, f'an OS that is over at any level (a filter error, not the level) must not use up the runs of the others: {r}')
+        r, _ = self.limits({2: -10.0}, (-18.0, -6.0, 0.0)); self.assertTrue(r[2][0] <= -10.0 < r[2][1] <= -6.0, r)
+
+
+class Help(unittest.TestCase):
+    def test_help_names_the_flags(self):
+        r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'os-pick', '--help'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+        self.assertEqual(r.returncode, 0)
+        for w in ('--config', '--vfs-in', '--dbfs'): self.assertIn(w, r.stdout)
+
+
+if __name__ == '__main__': unittest.main(argv=sys.argv[:1])

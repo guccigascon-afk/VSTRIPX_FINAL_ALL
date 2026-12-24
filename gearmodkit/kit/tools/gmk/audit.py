@@ -3,7 +3,7 @@ import math, os, re, shutil, subprocess, sys
 from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, run_cmd, sha
 from gmk.ear import cmd_ear, harmonics, loudest, read_fr, wav
 from gmk.spice import fixtures
-from gmk.inputs import levels as parse_levels, num, take_opts
+from gmk.inputs import fail, levels as parse_levels, num, take_opts
 from gmk.ac import elaborate
 from gmk.dk import dk_setup
 import audit_netlist
@@ -295,9 +295,68 @@ def params_json(text):
     return json.dumps(d, separators=(',', ':'))
 
 
+def product_controls(dsp_dir):
+    """(control ids, config names) of a `dk bridge` product, from source/Params.h; ([], []) for any other product."""
+    p = os.path.join(dsp_dir, 'source', 'Params.h'); t = open(p, encoding='utf8', errors='replace').read() if os.path.isfile(p) else ''
+    return tuple(re.findall(r'"([^"]*)"', m.group(1)) if m and 'GMK dk bridge' in t else [] for m in (re.search(k + r'\[\]=\{([^}]*)\}', t) for k in ('kId', 'kConfigNames')))
+
+
+def _audit_4b_suite(argv):
+    """audit-4b with --config, --neg or several --f: one plain audit-4b per config and frequency (up to four at a time), --params of each config from the product's own list, one evidence file."""
+    import json, shlex
+    from concurrent.futures import ThreadPoolExecutor
+    from gmk.core import setpos
+    from gmk.spice import _ac_configs
+    a = [x for x in argv if x not in ('--neg', '--json')]; neg, want_json = '--neg' in argv, '--json' in argv
+    opt = {'--config': '', '--set': '', '--f': '1000', '--params': '{}', '--levels': None, '--level': '0', '--dsp': None, '--board': None}; take_opts(a, opt)
+    if (opt['--config'] or neg) and not opt['--dsp']: fail('audit-4b --config / --neg need --dsp <the dk bridge product> (they set its controls); a --product wav holds one config at one frequency')
+    if not a or a[0].startswith('--'): usage_exit(cmd_audit_4b.__doc__)
+    net = a[0]; levs = opt['--levels'] if opt['--levels'] is not None else opt['--level']; n_lev = len(parse_levels(levs)); params = json.loads(params_json(opt['--params']))
+    freqs = [f'{num(x, "--f", "30,1000,5000", positive=True, hi=1e6):g}' for x in opt['--f'].split(',')]
+    keep = [x for k in ('--dsp', '--board') if opt[k] for x in (k, opt[k])]
+    cfgs = _ac_configs(opt); ids, names = product_controls(opt['--dsp']) if opt['--dsp'] else ([], []); prm = {nm: dict(params) for nm, _, _ in cfgs}
+    for nm, sets, st in cfgs if opt['--config'] else ():
+        typed = [k for k in params if k == 'config' or k.startswith('pot_')]
+        if typed: fail(f'--params {", ".join(typed)}: with --config these are read from the product and --set; leave them out')
+        if nm not in names: fail(f'--config {nm}: the product {opt["--dsp"]} has ' + (f'config(s) {", ".join(names)}; give the same --config as to `dk bridge`' if names else 'no config list (not made by `dk bridge`): give --set and --params'))
+        miss = pots_not_set(net, opt['--board'], st)
+        if miss: fail(f'--config {nm}: POT {", ".join(miss)} not set; state it there or in --set, e.g. --set {miss[0]}=1')
+        for (b, ref), row in audit_netlist.read(net)[0].items():
+            v = setpos(sets, ref, set()) if row[0].upper() in ('POT', 'RHEOSTAT') and (not opt['--board'] or b in (opt['--board'], None)) else None
+            knob = 'pot_' + re.sub(r'\W', '_', ref[:-1] if ref[-1].isalpha() and len(ref) > 2 and ref[-2].isdigit() else ref)      # a dual pot is one knob, as in dk emit
+            if v is not None and knob in ids: prm[nm][knob] = num(v, f'--set {ref}', '0.5', lo=0, hi=1)
+        if len(names) > 1: prm[nm]['config'] = names.index(nm)
+    def one(job, lv=levs):
+        (nm, _, st), f, p = job
+        return run_cmd([sys.executable, '-X', 'utf8', '-I', GMK, 'audit-4b', *a, *keep, '--set', st, '--f', f, '--levels', lv, '--params', json.dumps(p, separators=(',', ':')), *(['--json'] if want_json else [])], default_timeout=3600.0)
+    print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [os.path.relpath(GMK).replace('\\', '/'), 'audit-4b', *argv]))
+    print(f'# netlist {net} sha256 {sha(net, 8)}'); print(dsp_stamp_line('.'), flush=True)
+    jobs = [(c, f, prm[c[0]]) for c in cfgs for f in freqs]; bad, js = [], []
+    print(f'audit-4b: {len(jobs)} runs{" + 1 negative control" if neg else ""}, {n_lev} level(s) each', file=sys.stderr, flush=True)
+    with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as ex:
+        ctrl = ex.submit(one, (cfgs[0], '1000' if '1000' in freqs else freqs[0], {**prm[cfgs[0][0]], 'output': prm[cfgs[0][0]].get('output', 0) + 1}), levs.split(',')[0]) if neg else None
+        for (c, f, p), r in zip(jobs, ex.map(one, jobs)):
+            print(f'--- config {c[0]}, {f} Hz: --set {c[2] or "-"}'); ls = r.stdout.splitlines()
+            if want_json and ls and ls[-1].startswith('{'): js += [{'config': c[0], 'f': float(f), **x} for x in json.loads(ls.pop())['levels']]
+            print('\n'.join(l for l in ls if not l.startswith(('# cmd:', '# netlist ', '# dsp ', 'WARN configs:'))), flush=True)
+            if r.returncode: bad.append(f'{c[0]} {f} Hz')
+            if r.returncode and '=> SỬA' not in r.stdout: print(f'FAIL {c[0]} {f} Hz: {(r.stderr.strip().splitlines() or ["no output"])[-1][:300]}')
+    if neg:
+        r = ctrl.result(); seen = r.returncode == 1 and '=> SỬA' in r.stdout; g = re.search(r'Gain tuyệt đối B/A\s+(\S+) dB', r.stdout)
+        print(f'# diag negative control: config {cfgs[0][0]}, the product with Output +1 dB: ' + (f'rejected, as it must be (gain {g.group(1) if g else "?"} dB)' if seen else 'NOT rejected'))
+        if not seen: bad.append('negative control (the product with Output +1 dB was not rejected: this check sees nothing)')
+    out = [nm for nm in names if opt['--config'] and nm not in prm]
+    if want_json: print(json.dumps(json_schema_v1('audit-4b', not bad, levels=js)))
+    if bad: sys.exit('FAIL audit-4b: ' + '; '.join(bad))
+    if not want_json: print(f'=> PASS audit-4b: {len(cfgs)} config(s) x {len(freqs)} frequencies x {n_lev} level(s)' + (', negative control rejected' if neg else '') + (f'; NOT IN THIS EVIDENCE: config {", ".join(out)}' if out else ''))
+
+
 def cmd_audit_4b(a):
     """gmk.py audit-4b <net> --models lib --map m --in A[,B] --out C[,D] (--product <4b.wav[,...]> | --dsp <dir> [--params JSON] [--fs 48000] [--sec 1] [--vfs-in 1 --vfs-out 1])
                 [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--sum] [--band 20000] [--json]
+                [--config "A=SET;B=SET"] [--f 30,1000,5000] [--neg]
+    --config: the text given to `dk bridge` (--set = the defaults): every config x every --f in one run and one evidence file; pot_* and config of --params come from the product.
+    --neg: also one negative control (the product with Output +1 dB must be rejected); its line is in the same file. A config of the product that is not covered is named.
     --rs/--load: the SAME source impedance / load as `dk emit` of the product (header line `// gmk dk circuit`); --dsp FAILs on a mismatch.
     A netlist with a transformer core: add a 20-50 Hz run at nominal level (core H2 lives there; 1 kHz levels cannot see it).
     --band HZ (default 20000, 0 = off): the null is judged on both signals through the same phase-linear low-pass (a sharper 4b anti-alias filter than the
@@ -306,7 +365,8 @@ def cmd_audit_4b(a):
     Render 4a DK Oracle to WAV matching <4b.wav> sample rate and compare 4b vs 4a via ear --align --null + THD.
     --dsp: the product is rendered here through the plugin's own Engine (dsp/tools/diagnostics.Probe: Params.h controls,
     oversampling, Block), same sine and units as the Oracle (dBu -> V, 1.0 FS = 1 V); --params '{"drive":0,...}' sets controls."""
-    import shlex, tempfile, numpy as np
+    if '--config' in a or '--neg' in a or '--f' in a[:-1] and ',' in a[a.index('--f') + 1]: return _audit_4b_suite(a)
+    import json, shlex, tempfile, numpy as np
     orig_a = list(a)
     from scipy.io import wavfile
     from scipy.signal import resample_poly
@@ -409,6 +469,8 @@ def cmd_audit_4b(a):
         print(f'# netlist {net} sha256 {sha(net, 8)}')
         print(dsp_stamp_line('.'))
         print(f'Oracle config: board {opt["--board"]} | --set {opt["--set"] or "-"} | --load {opt["--load"] or "-"} | --rs {float(opt["--rs"] or 0):g} | --close {opt["--close"] or "-"} | core {opt["--core"]} | product controls {opt["--params"]}')   # L38b/#74/#77: the switch/DG412 state is part of every result
+        cfg_ = product_controls(opt['--dsp'])[1] if opt['--dsp'] else []
+        if len(cfg_) > 1: here = cfg_[int(json.loads(opt['--params']).get('config', 0))]; print(f'WARN configs: the product has {", ".join(cfg_)}; this run covers {here} only (not {", ".join(c for c in cfg_ if c != here)}): --config "A=..;B=.." covers all')
         for idx, (prod_wav, lev_s) in enumerate(zip(prods, levs)):
             fs, x_prod = wavfile.read(prod_wav)
             n_spl = len(x_prod)
