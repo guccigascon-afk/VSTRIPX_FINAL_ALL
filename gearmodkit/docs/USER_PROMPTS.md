@@ -253,3 +253,13 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 - 25/12 00:24 NZ (NGUYÊN VĂN): "request gì yêu cầu nhiều nhất, nhì, ba, etc... chi tiết prompt ngày hôm nay hoặc user prompt, agent error / trong skills arsenal có gì ? liệu còn excuses gì không ? không fetch được web, không có tools, không có spice etc.... ? cứ sửa xong push, đợi CI xanh từ năm này sang năm sau à ? add thêm vào kit rồi lại bỏ ra à ? proposal thì sao ? cái prompt của gemini đã vào plan chưa ? giờ sao ? như nào ? ông quản lý kiểu gì ? sổ của ông đâu? subagent báo lại ông kiểm kiểu gì ?" -> đã trả lời từng câu; coordinator tự chạy lại test của subagent.
 
 - 25/12 00:26 NZ (NGUYÊN VĂN): "thôi ông lại bịa cách  chặn ở đâu ra ? không đọc skill audit à? tdd, cơ học 3 cửa, zero trust, blind/no context subagent audit, đói toán kiểm kháng ? dùng cái này kiểu gì ý nhỉ ? bất tiện quá" -> dùng đúng `gmk-adversarial-audit`, auditor mới không ngữ cảnh; `AGENT_ERRORS` #181.
+
+- 25/12 09:47 NZ (NGUYÊN VĂN): "anh giao deadline trong sáng nay, hoặc đến trưa, chiều phải xong việc, không có chill chill ngồi đợi nhau nữa đâu em ạ, em check và giám sát nhân viên liên tục, máy ngừng cái mà có việc vào chạy luôn, mỗi máy còn gọi thêm được nhân viên cho nó nữa, em lên plan sao cho chuẩn" -> hạn trong ngày; máy rảnh lấy việc kế ngay.
+
+- 25/12 10:26 NZ (NGUYÊN VĂN): "đến 3h là vẫn chưa xong đâu đúng không ? còn phase 2 nữa nhỉ ? em kiểm plan, so sánh đối chiếu với goal, objective, preference, proposals, etc... reply của gemini mà tôi copy tay, etc... xem rồi add vào lại plan hay thế nào ? tốt nhất như thế nào ? anh để em làm quản lý mà anh phải nói khản cả cổ" -> đối chiếu lại, hàng đợi ở sổ §3 chặng 3.
+
+- 25/12 10:27 NZ (NGUYÊN VĂN): "thế xong nâng cấp xong lại thi lại lại 1 vòng lặp hả em ? y xì két thế này ? hay nâng cấp trước rồi mới thi ? hay thế nào ? /brainstorm" -> không thi lại MP566; nâng cấp chạy song song; nghiệm thu một lần bằng gear nén.
+
+- 25/12 10:56 NZ (NGUYÊN VĂN): "Sao mình không cho nó làm từng bước rồi mổ sẻ ngay tại chỗ? Cứ làm 1 lượt làm gì" -> làm từng bước, vá và phát lại đúng bước đó.
+
+- 25/12 11:14 NZ (NGUYÊN VĂN): "kiểm tra tiến độ, hối thúc nhân viên, rà soát hiện trạng, revise lại plan đi em, đây là lần thứ bao nhiêu đổi plan rồi, em không nghĩ hướng à ?" -> plan một trang, không đổi nữa.

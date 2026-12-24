@@ -38,10 +38,22 @@ Tick = test riêng của mục chạy `rc=0` trên `178aaed` (đầu `kit#51`), 
 ### Chặng 2 — Thi: agent lạ dựng lại MP566 (Phase 3)
 *Lời thường: đưa kit cho một agent chưa biết gì, bảo nó tự dựng con preamp MP566 từ đầu, rồi đếm xem nó phải làm tay bao nhiêu chỗ. Lần 1: 55 chỗ, dừng ở S4.*
 - [x] **3.1 Thi lại MP566, lượt A (24/12, trên `8ca88f9`): CHƯA ĐẠT.** Tới S5, VST3, `pluginval 10` SUCCESS; 30 dòng làm tay; `check --release` FAIL (4); dây nối là đoán vì máy không mở được bản vẽ. Số liệu và 18 chỗ thiếu G1–G18: `exam_mp566_2/gaps.md` (kho chung của Project).
-- [ ] **3.2 Lượt thi cuối, MỘT lần.** **Trước:** PR nâng cấp qua audit mù và selftest đầy đủ. **Đạt khi:** S5, `check --release` PASS, `freeze` FROZEN, ≤ 10 dòng làm tay, 0 script vá tay. Trượt thì chỉ sửa đúng chỗ đó và chạy lại đúng bước đó trên project đang có.
+- [ ] **3.2 Bài thi trên `10f8ed6` (25/12), làm từng bước.** Xong bước nào mổ ngay bước đó: chỗ làm tay nào do kit thì vá rồi chỉ phát lại đúng bước đó (`exam_mp566_final/run/S*/work.tgz`). KHÔNG thi lại MP566 lần nữa. Dừng ở S4 với 5 dòng làm tay, nhưng nấc LOW và MID không còn phần phi tuyến mà mọi cửa vẫn PASS: chưa đạt.
+- [ ] **3.3 Nghiệm thu MỘT lần, cuối cùng:** một gear nén khác loại, không đưa tài liệu, sau khi hết hàng đợi ở chặng 3.
 
 ### Chặng 3 — Nâng cấp kit (Phase 2)
-*Lời thường: sửa đúng những chỗ bài thi cho thấy còn vướng, cộng ba việc đã có sẵn dưới đây.* Thứ tự trong chặng này xếp lại theo kết quả thi.
+*Lời thường: vá song song với bài thi, xếp theo đích: làm tay, tiếng, CPU, loại mạch.*
+
+| # | Việc | Xong khi |
+|---|---|---|
+| 1 | Dòng làm tay của bài thi: `sources add` không tự chép bản vẽ; thiếu card zener 5V1; `spice thd` kẹt ở hai zener đối đầu; `audit-diff` FAIL oan ở node chỉ chạm công tắc hở; `anchor fit-physical` hết giờ | phát lại đúng bước đó: 0 dòng |
+| 2 | Tiếng: hãng in đáp tuyến mà không có dòng đích FR; số "tối thiểu" của hãng dùng làm trị số thật; `os-pick` chọn mức vào làm mạch đèn không còn méo mà vẫn PASS | test đỏ rồi xanh; MP566 15 Hz-20 kHz trong ±1 dB hoặc ghi rõ vì sao chưa |
+| 3 | Méo số khi op-amp cắt cứng (mục G5 dưới) | NMR ≤ 0 dB ở 0 dBFS, hoặc có số chứng minh không được |
+| 4 | CPU (mục 2.1b), đo cả lúc yên lẫn lúc quá tải | nhẹ hơn ≥ 5 % ở MP566 và 5 mạch mẫu, null không xấu đi; không thì ghi số và bỏ |
+| 5 | Kho nguồn vào S0 (`items:77-94`): mở từng trang thật, thêm nhánh tìm theo linh kiện và họ mạch | agent mới tìm được số cho một linh kiện thiếu mà không có tên máy |
+| 6 | Gear nén: kiểm đường cong OPTO, VCA; đèn vari-mu; MOSFET trong lõi (§4) | mỗi loại một mạch mẫu qua `bridge_suite` |
+| 7 | `gmk.py run` (§4); chi², `Compatibility modes`, `Hypothesis` (mục 2.2) | test đỏ rồi xanh |
+| 8 | Windows, một LLM khác Claude | một bước S1-S3 chạy trọn, cùng 3.3 |
 
 Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --update` sau cùng, `manifest --check` rc=0; `selftest --fast` rc=0. Số có dấu † do task 24/12 20:07 báo, chưa ai chạy lại.
 - [ ] **2.0 Chỗ vướng từ bài thi (G1–G18) và lỗ PASS giả do audit mù.** Đã vá trong PR nâng cấp; tick khi 3.2 đếm lại số dòng làm tay. Bảng từng mục, lệnh + rc: mô tả PR nâng cấp và `CHANGELOG.md` (25/12). **Còn lại, chưa chữa:**
