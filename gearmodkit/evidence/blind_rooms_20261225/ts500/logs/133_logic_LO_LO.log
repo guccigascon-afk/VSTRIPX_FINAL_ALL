@@ -1,0 +1,10 @@
+../gmk spice op netlist/TS500_R1.net --models spice/models.lib --map sync_map.tsv --board LOGIC --set SW3=LO,SW4=LO --print HBE,HB1,HB2,LP1,LP2
+# gmk 0.16.31 spice op | netlist netlist/TS500_R1.net sha256 82a5acf7 | set SW3=LO,SW4=LO | models spice/models.lib c2bdb84a | map sync_map.tsv | load - | rs 0
+# OPEN (not modelled): -
+# models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED
+v(hbe) = 1.5999999248e+01
+v(hb1) = 1.5999998485e+01
+v(hb2) = 1.1938801172e+01
+v(lp1) = 1.5999997810e+01
+v(lp2) = 1.2350605597e+01
+rc=0

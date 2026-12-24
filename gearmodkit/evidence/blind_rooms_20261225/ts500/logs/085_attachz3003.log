@@ -1,0 +1,3 @@
+../gmk sources attach datasheet https://canford.co.uk/ProductResources/resources/O/OEP/OEP%20Z3003E.pdf --text ../dl/z3003.txt --quote Nominal inductance: 61.2H @ 100Hz, 0.27V --root .
+logged S010 [datasheet] https://canford.co.uk/ProductResources/resources/O/OEP/OEP%20Z3003E.pdf#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S010.txt sha=dfe115a49d61
+rc=0

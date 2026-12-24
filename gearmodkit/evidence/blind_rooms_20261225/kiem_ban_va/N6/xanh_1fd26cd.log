@@ -1,0 +1,38 @@
+## kit 1fd26cd
+$ gmk.py spice thd /mnt/project-files/exam_mp566_final/cham_doc_lap/zener_doi_dau.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --levels 0,20 --f 1000
+# gmk 0.16.31 spice thd | netlist /mnt/project-files/exam_mp566_final/cham_doc_lap/zener_doi_dau.net sha256 2dd6b3c5 | set - | models spice/models.lib 85e0d331 | map sync_map.tsv | load - | rs 0
+# f 1000 Hz | in IN out OUT | 30 periods, last 10 analysed | OPEN: - | D3 Z5V1: ngspice breakdown knee +0.09 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); D4 Z5V1: ngspice breakdown knee +0.09 V <= 0.1 -> emitted as forward diode 
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+0,-0.001,-0.001,-173.34,-154.32,-180.70,-160.04,-186.34,-170.60
+20,16.150,-3.850,-194.25,-14.34,-192.07,-29.24,-190.02,-39.85
+rc=0
+$ gmk.py audit-diff netlist/MP566_R1.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --set RLY1=LO,SW2=MID,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 --levels -30,-20
+          +36.533   +36.533   0.0000    0.100  model
+  -20.0   +36.533   +36.533   0.0000    0.030  solver
+          +36.533   +36.533   0.0000    0.030  model
+
+=> PASS audit-diff
+rc=0
+$ gmk.py sources add --root . thu_sch /tmp/tmp.j3olmo1Yjf/docs/ban_ve.pdf --drawing --page 1
+copied /tmp/tmp.j3olmo1Yjf/docs/ban_ve.pdf -> sources/ban_ve.pdf
+added thu_sch (drawing, sha=627716e2) -> ./sources/manifest.tsv
+rc=0
+ban_ve.pdf
+thu_sch	drawing	sources/ban_ve.pdf	2026-12-24	627716e2a21d14b54b6a9c6520220b24ed15ae8bfd4e0b7038d77dbc2bed34f7	1	-
+## phá: cùng tên khác nội dung; tên có dấu cách, tiếng Việt; node thật bị đứt phải vẫn FAIL
+$ gmk.py sources add --root . thu_sch2 /tmp/tmp.j3olmo1Yjf/docs/ban_ve.pdf --page 1
+FAIL sources/ban_ve.pdf is already there and is another file: rename yours, then add it
+rc=1
+$ gmk.py sources add --root . thu_vn /tmp/tmp.j3olmo1Yjf/Thư mục (1)/bảng kê 1.csv --page 1
+copied /tmp/tmp.j3olmo1Yjf/Thư mục (1)/bảng kê 1.csv -> sources/bảng kê 1.csv
+added thu_vn (file, sha=06120055) -> ./sources/manifest.tsv
+rc=0
+bảng kê 1.csv
+gốc: R22 R 100k 1=FB 2=K1
+$ gmk.py audit-diff netlist/dut.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --set RLY1=LO,SW2=MID,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 --levels -30,-20
+          +57.532   +57.532   0.0000    0.020  model
+  -20.0   +47.855   +47.855   0.0000    0.110  solver
+          +47.855   +47.855   0.0000    0.100  model
+
+=> PASS audit-diff
+rc=0

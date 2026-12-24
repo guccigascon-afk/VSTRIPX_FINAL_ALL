@@ -1,0 +1,3 @@
+../gmk sources add ds_oep_k30a06c sources/docs/oep-k30a06c.pdf --page 1-2 --note OEP K30A06C 10k:10k line input (1+1 to 2), candidate for T1 by can size 30x36 --root .
+added ds_oep_k30a06c (file, sha=1e954542) -> ./sources/manifest.tsv
+rc=0

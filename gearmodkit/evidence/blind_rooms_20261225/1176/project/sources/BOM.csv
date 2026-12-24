@@ -1,0 +1,80 @@
+refs,value_as_printed,qty,description,source
+C1,1uF,1,CAPACITOR FILM,mnats_revd_bom p.3-4
+C2,27pF,1,CAPACITOR CERAMIC,mnats_revd_bom p.3-4
+C3 C6,200pF,2,CAPACITOR MICA,mnats_revd_bom p.3-4
+C4 C5 C12 C21 C28,100uF,5,CAPACITOR ELECTROLYTIC,mnats_revd_bom p.3-4
+C7 C10 C17,1uF,3,CAP ELEC OR FILM,mnats_revd_bom p.3-4
+C8,.15uF,1,CAPACITOR FILM,mnats_revd_bom p.3-4
+C9 C22,.22uF,2,CAPACITOR FILM,mnats_revd_bom p.3-4
+C11,10pF,1,CAPACITOR CERAMIC,mnats_revd_bom p.3-4
+C13,270pF,1,CAPACITOR CERAMIC,mnats_revd_bom p.3-4
+C14,.033uF,1,CAPACITOR FILM,mnats_revd_bom p.3-4
+C15,.0047uF,1,CAPACITOR FILM,mnats_revd_bom p.3-4
+C18,47uF,1,CAPACITOR ELECTROLYTIC,mnats_revd_bom p.3-4
+C19 C20,6.8uF,2,CAPACITOR TANTALUM,mnats_revd_bom p.3-4
+C23,6.8uF,1,CAPACITOR ELECTROLYTIC,mnats_revd_bom p.3-4
+C24,2200uF,1,CAPACITOR ELECTROLYTIC,mnats_revd_bom p.3-4
+C25 C26,2200uF,2,CAPACITOR ELECTROLYTIC,mnats_revd_bom p.3-4
+C27,.022uF,1,CAPACITOR FILM,mnats_revd_bom p.3-4
+CR1,1N914,1,DIODE,mnats_revd_bom p.3-4
+CR2 CR3,FDH333,2,DIODE HIGH CONDUCTANCE,mnats_revd_bom p.3-4
+CR6,1N4740A,1,ZENER,mnats_revd_bom p.3-4
+CR7 CR8 CR9 CR10,1N4003,4,RECTIFIER,mnats_revd_bom p.3-4
+Q1 Q11,2N5457,2,TRANSISTOR FET,mnats_revd_bom p.3-4
+Q2 Q3 Q4 Q14,2N3391,4,TRANSISTOR BIPOLAR,mnats_revd_bom p.3-4
+Q5 Q7 Q8 Q9 Q10 Q12 Q13,2N3707,7,TRANSISTOR BIPOLAR,mnats_revd_bom p.3-4
+Q6,2N3053,1,TRANSISTOR BIPOLAR,mnats_revd_bom p.3-4
+R4,270R,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R5 R28,27k,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R6 R7,2.2M,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R8 R81 R82,1k,3,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R9,560k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R10 R31 R35 R66,10k,4,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R11,82,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R12,1.8k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R13 R36,1M,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R14,22k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R15 R17,6.8k,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R16,3.6k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R18 R50 R84,180,3,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R19 R26,68k,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R20 R21 R78,56k,3,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R22 R38 R46 R52 R53,47k,5,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R23,250k,1,POTENTIOMETER,mnats_revd_bom p.3-4
+R24 R25 R74,2.7M,3,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R27 R63 R64 R68 R69 R72,1.5k,6,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R29,1.2M,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R30,150k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R32,39R,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R33 R62,560R,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R34 R76 R77,8.2k,3,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R37,470k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R39 R51 R70,4.7k,3,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R40 R49,2.4k,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R41,270,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R42,182k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R43,38.3k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R44,1k,1,TRIMMER POTENTIOMETER,mnats_revd_bom p.3-4
+R45,10M,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R47,44.2k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R48,7.68k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R54 R61,470,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R55,25k,1,POTENTIOMETER,mnats_revd_bom p.3-4
+R56,5M,1,POTENTIOMETER,mnats_revd_bom p.3-4
+R57,270k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R58 R85,150,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R59 R71 R75,2k,3,TRIMMER POTENTIOMETER,mnats_revd_bom p.3-4
+R60 R67,3.9k,2,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R65,3.9M,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R73,680R,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R79,15k,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+R86,100R,1,TRIMMER POTENTIOMETER,mnats_revd_bom p.3-4
+R87,1.1k,1,RESISTOR 1 WATT,mnats_revd_bom p.3-4
+R89,220R,1,RESISTOR 1/4 WATT,mnats_revd_bom p.3-4
+VR1,7824,1,VOLTAGE REGULATOR,mnats_revd_bom p.3-4
+S2,4 POLE,1,LORLIN ROTARY SWITCH,mnats_revd_bom p.3-4
+S4,2 POLE,1,LORLIN ROTARY SWITCH,mnats_revd_bom p.3-4
+T1,UTC O-12,1,input transformer (UTC),urei_r10743; mnats lists the copy C-3837-1
+T2,UA-5002,1,output transformer (Universal Audio),urei_r10743; mnats lists the copy EA-5002 / CM96731
+R1A R1B,600,2,"bridged-T input attenuator, two gangs",ua_manual_2002 Fig.2 (PDF 11)
+R2 R3,620,2,bridged-T input attenuator,ua_manual_2002 Fig.2 (PDF 11)

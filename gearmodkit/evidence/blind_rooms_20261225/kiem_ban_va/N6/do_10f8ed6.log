@@ -1,0 +1,32 @@
+## kit 10f8ed6
+$ gmk.py spice thd /mnt/project-files/exam_mp566_final/cham_doc_lap/zener_doi_dau.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --levels 0,20 --f 1000
+FAIL ngspice tran:
+doAnalyses: TRAN:  Timestep too small; time = 7.75167e-06, timestep = 4.88281e-18: trouble with node "dz"
+run simulation(s) aborted
+rc=1
+$ gmk.py audit-diff netlist/MP566_R1.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --set RLY1=LO,SW2=MID,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 --levels -30,-20
+  [spice thd] FAIL ngspice tran:
+  [spice thd] doAnalyses: TRAN:  Timestep too small; time = 2.37559e-05, timestep = 2.44141e-18: trouble with node "tp3"
+  [spice thd] run simulation(s) aborted
+
+=> FAIL audit-diff (3 row(s) above tolerance)
+rc=1
+$ gmk.py sources add --root . thu_sch /tmp/tmp.Jnqw4KBkwf/docs/ban_ve.pdf --drawing --page 1
+FAIL thu_sch: ../docs/ban_ve.pdf is outside sources/: copy the drawing you opened into sources/
+rc=1
+(không chép vào project)
+## phá: cùng tên khác nội dung; tên có dấu cách, tiếng Việt; node thật bị đứt phải vẫn FAIL
+$ gmk.py sources add --root . thu_sch2 /tmp/tmp.Jnqw4KBkwf/docs/ban_ve.pdf --page 1
+added thu_sch2 (file, sha=517200cf) -> ./sources/manifest.tsv
+rc=0
+$ gmk.py sources add --root . thu_vn /tmp/tmp.Jnqw4KBkwf/Thư mục (1)/bảng kê 1.csv --page 1
+added thu_vn (file, sha=06120055) -> ./sources/manifest.tsv
+rc=0
+gốc: R22 R 100k 1=FB 2=K1
+$ gmk.py audit-diff netlist/dut.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --set RLY1=LO,SW2=MID,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 --levels -30,-20
+  [spice thd] FAIL ngspice tran:
+  [spice thd] doAnalyses: TRAN:  Timestep too small; time = 1.51299e-05, timestep = 2.44141e-18: trouble with node "tp3"
+  [spice thd] run simulation(s) aborted
+
+=> FAIL audit-diff (3 row(s) above tolerance)
+rc=1

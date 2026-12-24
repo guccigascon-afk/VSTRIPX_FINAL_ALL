@@ -1,0 +1,28 @@
+# targets.tsv — Gear Mod Kit Layer 5 External Reality Anchor (do not invent targets; cite src_id in sources/manifest.tsv)
+# Keep at least 1 row with role=holdout (never used in fit, checked by `gmk.py anchor`).
+# id	metric	role	cond	in_dbu	target	tol	src_id	grade	note
+# tol: - = kit default | number | number% | res=<step> = the maker prints the number with that step ("+48 dB": target 48, tol res=1)
+# Example (uncomment and fill with real sourced numbers):
+# T01	thd_pct	fit	f=1000	10	0.50	1.5	src_ap_01	ap_bench	SOS review THD at +10 dBu (assumed 1 kHz, 10k load)
+# T02	thd_pct	holdout	f=1000	4	0.15	1.5	src_ap_01	ap_bench	held-out level check
+# T03	gr_db	holdout	f=1000;lo=-30	0	-4.2	0.5	src_ap_01	ap_bench	steady-state gain reduction vs -30 dBu (negative dB: -4.2 = 4.2 dB GR)
+# T04	fr_db	holdout	f=40;ref_f=1000	-	-0.4	0.5	src_bench	forum	LF response relative to 1 kHz
+# T05	tp_v	holdout	node=TP1	-	5.0	0.2	src_sm_01	service_manual	DC bias test point
+# skip gdiy_mp573 gain 6: the 6 dB is one term of the sum in the designer's post; the sum (70 dB) is row M3
+# skip ss_mp573_page fr 10: anchor fr_db runs the linear solver and refuses a circuit with transistors; the point is row M4 (out_dbu)
+# skip ss_mp573_page fr 50000: same reason, the point is row M5 (out_dbu)
+M1	thd_max_pct	holdout	f=1000;rs=150;set=SW4?40=HI,SW3=HI,P1=0.5	-13	1	-	ss_mp573_page	service_manual	Maximum output level before clip: f=1kHz +27dBu (1 % read as the start of clipping; in = 27 - 40 dB)
+M2	out_dbu	holdout	f=1000;rs=150;set=SW4?10=HI,SW3=HI,P1=0	0	0	res=1	ss_mp573_page	service_manual	Minimum gain: 0dB
+M3	out_dbu	holdout	f=1000;rs=150;set=SW4?60=HI,SW3=HI,P1=1	-70	0	res=1	ss_mp573_page	service_manual	Maximum gain: +70dB (1200 Ohm)
+M3b	out_dbu	holdout	f=1000;rs=150;set=SW4?60=HI,SW3=HI,P1=1,RLY3=HI	-76	0	res=1	ss_mp573_page	service_manual	Maximum gain: +76dB in 300 Ohms
+M4	out_dbu	holdout	f=10;rs=150;set=SW4?40=HI,SW3=HI,P1=0.5	-40	0	1.5	ss_mp573_page	service_manual	Frequency response: Gain=+40dB Zin=150R Deviation < 1dB 10Hz-50kHz; tol = 1 dB + 0.5 dB kit default on the 40 dB reference
+M5	out_dbu	holdout	f=50000;rs=150;set=SW4?40=HI,SW3=HI,P1=0.5	-40	0	1.5	ss_mp573_page	service_manual	Frequency response: same line, 50 kHz end
+M5b	out_dbu	holdout	f=1000;rs=150;set=SW4?40=HI,SW3=HI,P1=0.5	-40	0	res=1	ss_mp573_page	service_manual	the 40 dB reference of the FR line, Trim knob at centre (manual: 10-60 dB switch, trim +-10 dB)
+M6	thd_max_pct	holdout	f=1000;rs=150;set=SW4?40=HI,SW3=HI,P1=0.5	-40	0.008	-	ss_mp573_page	service_manual	THD: f=1kHz Gain=+40dB < 0.008%; the maker prints no level: 0 dBu out is a GUESS (DOAN)
+M7	out_dbu	holdout	f=1000;in=DI_IN;set=SW4?60=HI,SW3=HI,P1=1,RLY1=LO	-48	0	res=1	ss_mp573_page	service_manual	DI gain range: +48dB
+M7b	out_dbu	holdout	f=1000;in=DI_IN;set=SW4?10=HI,SW3=HI,P1=0,RLY1=LO	0	-22	res=1	ss_mp573_page	service_manual	DI gain range: -22dB
+M8	thd_max_pct	holdout	f=1000;in=DI_IN;set=SW4?10=HI,SW3=HI,P1=0,RLY1=LO	15	1	-	ss_mp573_page	service_manual	DI max input level: +15dBu (1 % read as the start of clipping)
+S1	thd_max_pct	holdout	f=1000;rs=150;set=SW4?10=HI,SW3=HI,P1=0	20	1	-	sos_mp573	ap_bench	maximum input level nominally +20dBu at 1kHz (lowest gain and 1 % are GUESSED: SOS prints neither)
+S2	thd_max_pct	holdout	f=50;rs=150;set=SW4?10=HI,SW3=HI,P1=0	17	1	-	sos_mp573	ap_bench	maximum input at 50Hz +17dBu (same guess)
+S3	thd_max_pct	holdout	f=20;rs=150;set=SW4?10=HI,SW3=HI,P1=0	3	1	-	sos_mp573	ap_bench	maximum input +3dBu at 20Hz (same guess)
+T1	tp_v	holdout	node=TP4;set=SW4?40=HI,SW3=HI	-	3.0	0.1	ss_mp573_setup02	service_manual	setup guide step 4: P2 adjusted for 3.0 V between TP4 and TP2 (R47); P2 is a trimmer, so this row fixes its position

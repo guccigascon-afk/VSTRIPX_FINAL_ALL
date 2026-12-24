@@ -1,0 +1,27 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py bom-parse sources/docs/partslist04_main.txt -o sources/BOM.csv
+line 56: no value for HD1, description used: Simulation coil
+line 70: no value for TP1 TP2 TP3 TP4 TP5 TP6 TP7 TP8 TP9 TP10, description used: Test pin
+line 1: not read: TS500 Parts list
+line 2: not read: All the components in this list are included in the kit
+line 3: not read: Tous les composants de cette liste sont inclus dans le kit
+line 44: not read: Page 1/3 Copyright ©2016-today SoundSkulptor
+line 68: not read: 8 pins 10 IC socket
+line 69: not read: 16 pins 3 IC socket
+line 73: not read: 1 TO220 Heatsink
+line 74: not read: Main PCB 1 PCB
+line 75: not read: knob 2 Knob
+line 76: not read: 1 TS500 front panel
+line 77: not read: 1 Side plate
+line 78: not read: Front pannel assembly M3x6 2 Black screw countersunk
+line 79: not read: Cover assembly M3x6 4 Screw countersunk
+line 80: not read: Heatsink, meter PCB assembly M3x6 3 Screw pan head
+line 81: not read: Meter PCB assembly M3x10 2 Screw pan head
+line 82: not read: Meter PCB assembly M3 4 Metal washer
+line 83: not read: PCB assembly M3 4 Lock washer
+line 84: not read: Heatsink assembly M3 1 Self locking nut
+line 85: not read: Meter PCB assembly M3x20 2 Spacer fem/fem
+line 86: not read: Main PCB assembly M3x25 4 Spacer male/fem
+line 87: not read: Page 2/3 Copyright ©2016-today SoundSkulptor
+PASS bom-parse | 171 refs in 61 rows -> sources/BOM.csv | 0 row(s) not fitted | 21 line(s) not read (listed above: check that none is a part)
+NEXT `gmk.py sources plan --root <Project>` (the list saved as sources/BOM.csv): it now searches by part
+rc=0

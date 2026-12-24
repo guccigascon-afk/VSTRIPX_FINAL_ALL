@@ -1,0 +1,15 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/extra/s1_check.py bom-diff netlist/MP573_R1.net sources/BOM.csv --ignore-file sources/scope.tsv --ignore SW4,SW4a60,SW4a50,SW4a40,SW4a30,SW4a20,SW4a10,SW4b60,SW4b50,SW4b40,SW4b30,SW4c60,SW4c50,SW4c40,SW4c30,SW4c20,SW4c10,SW4d60,SW4d50,CT1S --allow T1:1:2=VTB9045,T2:1:1.7=VTB1847,P1a:4k7B=1KA+4K7A,P1b:1kB=1KA+4K7A,P2:5k@602=5K,RLY1a:DPDT=Submin relay DPDT 24V,RLY1b:DPDT=Submin relay DPDT 24V,RLY2a:DPDT=Submin relay DPDT 24V,RLY2b:DPDT=Submin relay DPDT 24V,RLY3a:DPDT=Submin relay DPDT 24V,RLY3b:DPDT=Submin relay DPDT 24V --board MAIN
+FAIL MAIN.R28: in BOM (1K2) but missing in netlist
+FAIL MAIN.R60: in BOM (330K) but missing in netlist
+FAIL MAIN.D2: in BOM (1N4004) but missing in netlist
+FAIL MAIN.D4: in BOM (1N4004) but missing in netlist
+FAIL MAIN.D5: in BOM (1N4004) but missing in netlist
+FAIL MAIN.U2: in BOM (7909) but missing in netlist
+FAIL MAIN.CN2: in BOM (DIL 2.54 socket 2x8 pins female) but missing in netlist
+FAIL MAIN.CN2b: in BOM (DIL 2.54 connector 2x8 pins male 90°) but missing in netlist
+FAIL MAIN.CN3a: in BOM (SIL 2.54 Socket 6 pins) but missing in netlist
+FAIL MAIN.CN3b: in BOM (SIL 2.54 Header 6 pins, length 18mm) but missing in netlist
+FAIL MAIN.CN4: in BOM (NYS2192) but missing in netlist
+FAIL MAIN.JMP2: in BOM ((for future use)) but missing in netlist
+FAIL MAIN.JMP3: in BOM (SIL 2.54 header 2 pins) but missing in netlist
+rc=1

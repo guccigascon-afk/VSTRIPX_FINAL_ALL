@@ -1,0 +1,4 @@
+../gmk sources fetch bench https://www.soundskulptor.com/forum/index.php?topic=83.0 --quote input signal = sine 1kHz, 0.4VAC --root /home/user/pl_ts500/work/TS500
+logged S001 [bench] https://www.soundskulptor.com/forum/index.php?topic=83.0 BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=5b91be136b39
+BLOCKED https://www.soundskulptor.com/forum/index.php?topic=83.0: this machine cannot reach www.soundskulptor.com (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach bench https://www.soundskulptor.com/forum/index.php?topic=83.0 --text FILE [--shot PNG] --quote "verbatim line" --root /home/user/pl_ts500/work/TS500`
+rc=2

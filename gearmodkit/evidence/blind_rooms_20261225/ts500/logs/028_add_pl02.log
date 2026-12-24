@@ -1,0 +1,3 @@
+../gmk sources add ss_ts500_pl02 sources/docs/ts500-partslist-02.pdf --page 1-3 --note TS500 older parts list 02 --root /home/user/pl_ts500/work/TS500
+added ss_ts500_pl02 (file, sha=5463e0da) -> /home/user/pl_ts500/work/TS500/sources/manifest.tsv
+rc=0

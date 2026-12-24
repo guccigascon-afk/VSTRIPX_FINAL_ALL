@@ -1,0 +1,11 @@
+$ python3 -B chain3.py HIGH 0.03
+### HIGH 0.03 V. columns: 3 tones 1.2/2.6/6 kHz | sawtooth lead 523 Hz | cymbal noise 5-16 kHz | full mix (pink noise) | solo high note 3.1 kHz | bass note 41 Hz + snare
+tubes 2x op-amps  8x ADAA   -12.2   -7.2    3.1   -7.6   21.8  -23.1 | worst +21.8
+tubes 4x op-amps  4x plain  -13.2  -10.3   -4.5  -13.9   11.0  -12.9 | worst +11.0
+tubes 4x op-amps  4x ADAA   -17.8   -1.4   -1.3    0.3   -0.2  -18.5 | worst +0.3
+tubes 4x op-amps  8x ADAA   -26.1  -17.4  -12.2  -17.8   -2.5  -32.7 | worst -2.5
+tubes 4x op-amps 16x ADAA   -28.3  -17.7  -14.6  -20.5   -2.2  -50.2 | worst -2.2
+tubes 8x op-amps  8x plain  -23.8  -23.4  -14.3  -23.9    6.7  -28.3 | worst +6.7
+tubes 8x op-amps  8x ADAA   -29.8  -20.2  -17.4  -22.6  -17.9  -33.4 | worst -17.4
+tubes 8x op-amps 16x ADAA   -38.4  -27.3  -25.6  -30.1  -27.2  -53.1 | worst -25.6
+rc=0

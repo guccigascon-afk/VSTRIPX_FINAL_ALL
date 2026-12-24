@@ -1,0 +1,5 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/audit_netlist.py MP573/netlist/MP573_R1.net
+netlist MP573/netlist/MP573_R1.net sha256 91e008d1
+125 rows, 75 nets, 0 structural error(s)
+PASS
+rc=0

@@ -1,0 +1,3 @@
+../gmk sources attach patent https://patents.google.com/patent/US5596646A/en --text ../dl/us5596646a.txt --quote This invention relates generally to audio signal processing and more specifically concerns audio signal processing which simulates analog tape saturation --root .
+logged S011 [patent] https://patents.google.com/patent/US5596646A/en#browser OPENED FOUND tool=browser evidence=sources/ev/S011.txt sha=ee3dcd1c0bcb
+rc=0

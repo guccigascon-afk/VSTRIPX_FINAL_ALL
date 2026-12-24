@@ -1,0 +1,3 @@
+../gmk anchor specs --root /home/user/pl_ts500/work/TS500
+# 0 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+rc=0

@@ -1,0 +1,4 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources fetch bench https://eprints.hud.ac.uk/id/eprint/35000/1/FINAL%20THESIS%20-%20Louis%20Woods.pdf --root MP573
+logged S004 [bench] https://eprints.hud.ac.uk/id/eprint/35000/1/FINAL%20THESIS%20-%20Louis%20Woods.pdf BLOCKED - tool=kit-fetch evidence=sources/ev/S004.txt sha=33d0e9fc31cc
+BLOCKED https://eprints.hud.ac.uk/id/eprint/35000/1/FINAL%20THESIS%20-%20Louis%20Woods.pdf: this machine cannot reach eprints.hud.ac.uk (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach bench https://eprints.hud.ac.uk/id/eprint/35000/1/FINAL%20THESIS%20-%20Louis%20Woods.pdf --text FILE [--shot PNG] --quote "verbatim line" --root MP573`
+rc=2

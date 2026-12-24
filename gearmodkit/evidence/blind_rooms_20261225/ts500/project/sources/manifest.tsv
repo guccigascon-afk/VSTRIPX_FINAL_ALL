@@ -1,0 +1,25 @@
+# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+# kind: file | drawing (shows the wiring, `sources add --drawing`; Gate `schematic:`) | url | excerpt
+ss_ts500_sch04	drawing	sources/docs/ts500-schematic-04.pdf	2026-12-24	df3514e631fd055787d5a2e19bd30cebc9aec2adc1c580bce1a560ebb600e6b5	1-4	Sound Skulptor TS500 schematic Sch Rev 1.4 (12/06/20), docs from DOCS-19
+ss_ts500_pl04	file	sources/docs/ts500-partslist-04.pdf	2026-12-24	12d1503f83f0c6f8fed9a2f19e0217f5025b8d83266948f9d3296df2ce30c679	1-3	TS500 parts list Schematic Rev 1.5 PCB Rev 1.5 (22/08/2025)
+ss_ts500_setup	file	sources/docs/ts500-setup-guide-01.pdf	2026-12-24	f6e9e738875637b1c219a2133ea591e33ae0c7c538f84a7db735d5242db1d4b6	1	TS500 setup guide rev 1.1
+ss_ts500_um	file	sources/docs/ts500-usermanual-01.pdf	2026-12-24	c70823c28dc6ebef8712a84f2a694ad08cea79af06f2cf813694dfc6f7427516	1-3	TS500 user manual rev 1.1
+ss_ts500_sch02	drawing	sources/docs/ts500-schematic-02.pdf	2026-12-24	374f7e5e96cd3551dc0ca3795da3859e5d56ce43ec6a98fe863ff397f64d9f9b	1-4	TS500 older schematic (DOCS-10..18)
+ss_ts500_sch01	drawing	sources/docs/ts500-schematic-01.pdf	2026-12-24	3a5e96ac40f98cfbcea32e1145c243cad24fa18c6b4da508507d9d8618e8276d	1-4	TS500 oldest schematic (DOCS-9)
+ss_ts500_lay04	file	sources/docs/ts500-layout-04.pdf	2026-12-24	0254ca8f9dca05739a343a1e9b9c01e78af37702363891312324b756685a07f8	1-2	TS500 component layout
+ss_ts500_asm04	file	sources/docs/ts500-assembly-guide-04.pdf	2026-12-24	61a342b7859dc116294efb69d6b2cc7c83f25655eb9e77f0470af5dbdd4f7405	1	TS500 assembly guide
+ss_ts500_pl03	file	sources/docs/ts500-partslist-03.pdf	2026-12-24	a0f62741aaaa6c6bbd6db46836d7f879c1a8ae4005684f984db7b7dbe2e5fd3d	1-3	TS500 older parts list 03
+ss_ts500_pl02	file	sources/docs/ts500-partslist-02.pdf	2026-12-24	5463e0da94647aa2176e94ee6e89213347bf23e9a883a0ac423a52a629c525e4	1-3	TS500 older parts list 02
+ss_ts500_pl01	file	sources/docs/ts500-partslist-01.pdf	2026-12-24	4ffb24f9597678dc8e4d2f4e4611430d90f2de54df18bb33b8dfc5b43870f72e	1-3	TS500 older parts list 01
+ss_forum83	file	sources/ev/S002.txt	2026-12-24	e0887cad518ec37a6b3648c2d04272426bdab45bc1629216878e858072b3cfde	1	Sound Skulptor forum topic 83 'Testing your TS500' (JPK, maker): 17 AC readings
+ss_forum196	file	sources/ev/S003.txt	2026-12-24	f4c691bed38379bf790068fefe58a53bfc4e78c448df9940c99b7b7e5779c6cf	1	forum topic 196 (JPK, maker): DC on TP1..TP5, TP7, U2-1, U11-1 no more than a few millivolts
+ss_forum106	file	sources/ev/S004.txt	2026-12-24	1ea595c2aa2d06b49b1fb4ef68a84f6ddd5c75128753717bd157e2e392d0952d	1	forum topic 106: a builder's readings of the same table, rails 15.99/-15.85 V
+ds_oep_k30a06c	file	sources/docs/oep-k30a06c.pdf	2026-12-24	1e95454202eaeacb38c573462c56426e472f4df55929017ad0e1daaba57dc629	1-2	OEP K30A06C 10k:10k line input (1+1 to 2), candidate for T1 by can size 30x36
+ds_oep_cui30a04e	file	sources/docs/carnhill-cui30a04e.pdf	2026-12-24	0288324bcdee4e4b7f22d4454f784b16eae1c39ec417665a02a83c3d22904e9c	1-2	OEP/Carnhill CUI30A04E 1+1:1+1 low profile output, T2 pads on the maker's photo match its pinout
+ss_sts_sch	drawing	sources/docs/sts-schematic-01.pdf	2026-12-24	9ab8097501e612d913e1b80b907c6bf838bb2bdd6cc083fb972dc7d1a3061c2c	1-3	STS, predecessor by the same maker: coils H1/H2 (topology differs)
+ss_sts_pl	file	sources/docs/sts-partslist-01.pdf	2026-12-24	9fc1e4d16d48c5f400955095f643857a1567dc9e6c171ecd6e183f768ef5536c	1-2	STS parts list: H1, H2 'Simulation coil', no value
+ds_oep_z3003e	file	sources/docs/oep-z3003e-iss6.pdf	2026-12-24	c4b99ab46aeda2e11e2e01dde9a28357917decb75ba806bf25280a14b40bd233	1	OEP Z3003E line bridging (1+1 to 2), candidate for T1 by DCR against the bench
+ss_forum134	file	sources/ev/S006.txt	2026-12-24	edf15fcace74cbfd86acebc146c245ac7a89e5aa8ca2b819b2fe9128ef26d767	1	forum topic 134: AC levels TP1..TP7 of a working unit (JPK, maker); coil swap moves LF level
+ss_forum176	file	sources/ev/S007.txt	2026-12-24	953bfaf42b24b2de8be82864c31ac0cbc646eecc4e32847650b075d80349cc27	1	forum topic 176: AC levels TP1..TP7 of two builds at 1 kHz
+ss_forum263	file	sources/ev/S008.txt	2026-12-24	9edba606fd861e3e9af5704a5f346da71a7f4d8c16f724a3aa1e40cf98877ee5	1	forum topic 263: OFF gain 0.861/0.959 V for 1 V; signal path when OFF

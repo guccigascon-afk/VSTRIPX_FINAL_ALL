@@ -1,0 +1,8 @@
+python3 -I ../handscripts/t2_lm.py sources/curves/cui30a04e_zin.csv sources/curves/cui30a04e_phase.csv
+   20 Hz |Z|  532.7 ph 18.86 deg -> L(series)  12.291 H, core loss R      4504 ohm -> LM per winding  3.073 H
+   30 Hz |Z|  556.5 ph 14.88 deg -> L(series)  10.793 H, core loss R      5464 ohm -> LM per winding  2.698 H
+   50 Hz |Z|  578.1 ph 10.85 deg -> L(series)   9.184 H, core loss R      6910 ohm -> LM per winding  2.296 H
+  100 Hz |Z|  596.5 ph  7.00 deg -> L(series)   7.326 H, core loss R      9194 ohm -> LM per winding  1.831 H
+  200 Hz |Z|  606.5 ph  4.78 deg -> L(series)   5.460 H, core loss R     11485 ohm -> LM per winding  1.365 H
+  500 Hz |Z|  616.4 ph  3.26 deg -> L(series)   3.251 H, core loss R     16009 ohm -> LM per winding  0.813 H
+rc=0

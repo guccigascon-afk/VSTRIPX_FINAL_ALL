@@ -1,0 +1,18 @@
+# NAME	expr (biểu thức ref, hoặc - = không thuộc netlist)	nguồn	trạng thái (hãng / số đo / PROXY / PLACEHOLDER / UNVERIFIED)	value (chỉ fixture, số; gmk.py spice đọc)
+# Ví dụ (bỏ dấu # để dùng; dòng có # bị mọi tool bỏ qua):
+#R35	R35+RV1	ví dụ: hằng DSP = tổng hai ref (trimmer ở trị số danh định)	hãng
+#VP	-	ví dụ: rail đặt tên như node trong netlist; setup guide, test point	số đo hãng	24
+#T1_LM	-	ví dụ: Lm mỗi cuộn sơ cấp; datasheet không công bố, `ac --sens` cho dưới ngưỡng trong 20 Hz–20 kHz	PLACEHOLDER	5
+#T1_DCR_P	-	ví dụ: DCR mỗi cuộn sơ cấp, datasheet hãng	hãng	24
+#kRon	-	ví dụ: không phải linh kiện netlist (DG412 Ron fixture 25 ohm)	UNVERIFIED
+V+	-	rail, setup guide step 3 "around +16V" (ss_ts500_setup p.1); a builder read 15.99 V (ss_forum106)	hãng	16
+V-	-	rail, setup guide step 3 "around -16V" (ss_ts500_setup p.1); a builder read -15.85 V (ss_forum106)	hãng	-16
+T1_LM	-	PROXY OEP Z3003E (ds_oep_z3003e p.1: 61.2 H @ 100 Hz, 0.27 V). Maker prints only "Ratio 1:1"; type chosen by DCR against TP1 and OFF gain, see Gap T1	PROXY	61.2
+T1_DCR_P	-	PROXY OEP Z3003E, primaries in series 2k1 +-15 % (ds_oep_z3003e p.1)	PROXY	2100
+T1_DCR_S	-	PROXY OEP Z3003E, secondary 2k2 +-15 % (ds_oep_z3003e p.1)	PROXY	2200
+T2_LM	-	OEP CUI30A04E, one P winding: 12.29 H series / 4 at 20 Hz, from |Z| and phase curves p.2 (sources/curves/cui30a04e_*.csv, logs 100-105); type identified from the pads on the maker photo, not printed by the maker	PROXY	3.073
+T2_DCR_P	-	OEP CUI30A04E 9.0 + 9.0 ohm +-15 % (ds_oep_cui30a04e p.1)	PROXY	9
+T2_DCR_S	-	OEP CUI30A04E 11.4 + 11.4 ohm +-15 % (ds_oep_cui30a04e p.1)	PROXY	11.4
+T2_K	-	from 2.5 mH leakage, primaries in series (ds_oep_cui30a04e p.1): 1-(2k/(1+k))^2 = 2.5 mH / 12.29 H	PROXY	0.999797
+HD1_L	-	no value published; R+L that gives |Z| 23.19 ohm at 1 kHz (maker levels TP2 6.0 V, TP3 2.7 V, ss_forum134) and 4.83 ohm at 100 Hz, through the drawn U2b network (logs 080, 132)	UNVERIFIED	0.003628
+HD1_R	-	no value published; from TP2 2.08 V, TP3 0.97 V at 100 Hz (ss_forum134, good unit): see HD1_L; holds eddy loss too, so it is no DCR reading	UNVERIFIED	4.26

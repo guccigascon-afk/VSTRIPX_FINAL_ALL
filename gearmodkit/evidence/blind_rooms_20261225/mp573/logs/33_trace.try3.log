@@ -1,0 +1,4 @@
+python3 -I handscripts/trace_curve.py dl/png/k600-2.png MP573/sources/2SK170BL_id_vgs.csv 770,2950,2245,4165 -0.6 0 0 12 7.75 7
+vertical lines [10.5, 730.0, 966.0, 1204.5, 1444.0] horizontal [6.0, 401.5, 598.0, 795.5, 993.5, 1190.0]
+1405 columns followed; end [-0.59476805 -0.02533784]
+rc=0

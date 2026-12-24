@@ -1,0 +1,66 @@
+$ python3 -I /home/user/pl_1176/kit/gear-mod-kit/kit/tools/gmk.py spice op netlist/UA1176LN_R1.net --models spice/models.lib --map sync_map_tp.tsv --set R1A=0,R1B=1,R23=0,SW20=HI,SW9=HI,R59=0.9 --in IN --out OUT
+# gmk 0.16.31 spice op | netlist netlist/UA1176LN_R1.net sha256 51c0d312 | set R1A=0,R1B=1,R23=0,SW20=HI,SW9=HI,R59=0.9 | models spice/models.lib bb774208 | map sync_map_tp.tsv | load - | rs 0
+# OPEN (not modelled): -
+# models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED
+v(atw) = -2.876686678e+00
+v(brn) = 2.8716991148e+01
+v(c1r) = 1.0562680102e+00
+v(c9l) = -2.876652761e+00
+v(cr1a) = 4.2375746053e-01
+v(cr2a) = -7.282955050e+00
+v(cr3a) = -7.282955050e+00
+v(det) = -2.876686760e+00
+v(fbw) = 2.3205527063e-05
+v(grc) = -2.876684448e+00
+v(grey) = 3.8857044395e-03
+v(in) = 0.0000000000e+00
+v(out) = 0.0000000000e+00
+v(pfb) = 9.0978307859e-01
+v(pre) = 0.0000000000e+00
+v(q10e) = 1.6738649568e+01
+v(q14e) = 1.1860466124e+01
+v(q1d) = -7.797295680e-08
+v(q1g) = -2.876659089e+00
+v(q1s) = -2.886659022e-08
+v(q2b) = 1.0562680112e+00
+v(q2c) = 1.7402175162e+00
+v(q2e) = 5.8770416579e-01
+v(q2t) = 2.9385208287e-01
+v(q3c) = 1.2467751730e+01
+v(q3e) = 1.1630173244e+00
+v(q3t) = 1.1123360286e+00
+v(q4b) = 9.7018621412e-01
+v(q4c) = 5.2190519915e+00
+v(q4e) = 4.1608914579e-01
+v(q5b) = 3.4405443546e+00
+v(q6b) = 2.8362819275e+00
+v(q7b) = 4.6325474823e+00
+v(q7c) = 1.5236267862e+01
+v(q7e) = 4.0346812889e+00
+v(q8e) = 1.4556119722e+01
+v(q9b) = 3.5142008544e+00
+v(q9c) = 1.7425867213e+01
+v(q9e) = 2.9204196037e+00
+v(qb) = -2.876235148e+00
+v(qbn) = -2.866878190e+00
+v(r31r) = 4.1608914163e-01
+v(r33r) = 2.8716991131e+01
+v(r40b) = 1.5978017275e+00
+v(r49b) = 1.2150454459e+00
+v(r86t) = 8.2926335036e-01
+v(rlw) = -2.876274415e+00
+v(scb) = 0.0000000000e+00
+v(scin) = 0.0000000000e+00
+v(t1m) = 0.0000000000e+00
+v(t1p) = 0.0000000000e+00
+v(t1s) = -3.316586848e-11
+v(tap12) = 0.0000000000e+00
+v(tap20) = 0.0000000000e+00
+v(tap4) = 0.0000000000e+00
+v(tap8) = 0.0000000000e+00
+v(th12) = -4.816544472e+00
+v(th20) = -7.282960063e+00
+v(th4) = -3.122939106e+00
+v(th8) = -3.895749321e+00
+(9 more; --print X to select)
+rc=0

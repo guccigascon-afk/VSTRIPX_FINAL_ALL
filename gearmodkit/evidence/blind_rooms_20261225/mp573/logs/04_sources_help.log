@@ -1,0 +1,37 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources --help
+usage: gmk.py sources ...
+  gmk.py sources init|add|check [--root DIR]
+                                     WP1 source ledger (`sources/manifest.tsv`): init, add file (auto-sha) or url, verify.
+  gmk.py dk verify-cpp|bridge|gr ... | spice gr ... | sources plan|log|grep|fetch|attach|audit
+
+gmk.py sources init|add|check [--root DIR]
+sources init [--root DIR]
+sources add <id> <file_or_url> --page <p> [--note <txt>] [--drawing | --excerpt] [--not-excerpt "<reason>"] [--root DIR]
+  --drawing: you opened this file and it shows the wiring (needs --page) -> kind=drawing, the only kind the Gate line `- schematic: <id>` takes; good everywhere kind=file is.
+    A fetched, attached or already added file: the same command with its path (`sources add <id> sources/ev/S001_shot1.png --page 1 --drawing`).
+  --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
+  `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`, under any id, until the file itself changes.
+  --not-excerpt "<reason>": --excerpt was a mistake, the file is the opened document itself: the entry becomes file (or drawing) and the reason stays in its note.
+sources check [--root DIR]   sha256 of every file; counts the excerpts
+sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
+  id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
+  FAIL: a required class has no row; result=NOT_FOUND or FOUND without action=OPENED; OPENED with evidence_file missing/empty/sha mismatch;
+  evidence lacking every >=4-char token of query_or_url; class=repo evidence without a '$ grep' line. Proves a page was opened and saved,
+  not that it was read correctly.
+sources plan [--root DIR]    K-A.9: build sources/search_plan.tsv from the Gap tables (DECISIONS.md '## Gap*', sync_map UNVERIFIED/PROXY rows) and from
+  the topic/URL leads already named in the Project's own text (e.g. 'topic 83' + forum index.php -> index.php?topic=83.0); one+ rows per class
+  (repo|project|designer-forum|build-thread|bench|patent|datasheet|web) with concrete query + domain; prints OPEN/GREP/SEARCH lines still TODO.
+sources grep [PATTERN] [--plan Pnn] [--root DIR]   run the repo grep (docs, sources, DECISIONS, sync_map, tests) and log it (evidence has the '$ grep' line)
+sources log <class> <url_or_query> --evidence FILE --result FOUND|NOT_FOUND [--plan Pnn] [--note TXT] [--root DIR]
+  copy the saved page text to sources/ev/, add the sha256 row to search_log.tsv; with --plan the evidence must contain a keyword of that row's gap.
+  L50: for every class except repo/project this stamps tool=manual (agent-pasted text) which `sources audit` REFUSES -> use fetch/attach.
+sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> Wayback; direct only when this machine's own network refuses the host), strips HTML,
+  records status/bytes/attempts/body_sha, decides FOUND/NOT_FOUND itself (keyword on page => --quote must be a real line of the captured text;
+  NOT_FOUND only from a >=4000-char page). With Playwright installed (optional: pip install playwright && playwright install chromium) a page that
+  only fills in with JavaScript is rendered after `direct`, if robots.txt allows; a 403, bot check or login is never retried with it. All attempts fail => BLOCKED/NO_TEXT row (NO_TEXT counts for nothing) + rc 2: go to the browser and `attach`.
+sources attach <class> <url> --text FILE [--shot PNG ...] [--quote ".."] [--plan Pnn]   browser capture (built-in browser / Chrome page text + screenshots):
+  text >=800 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.
+  `sources audit` (so check --release): tool must be kit-fetch|browser|kit-grep|project_search; body_sha re-verified; FOUND needs the quote inside the
+  page; a kit-fetch page with content images in designer-forum|build-thread|bench needs them downloaded by the kit (`# img:` lines) or a paired attach with a shot. Escape: DECISIONS.md line
+  `ACCEPT_SRC S0nn: reason >=15 chars`.
+rc=0

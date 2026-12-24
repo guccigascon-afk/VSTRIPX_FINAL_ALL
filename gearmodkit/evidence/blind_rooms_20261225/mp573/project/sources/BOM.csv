@@ -1,0 +1,75 @@
+board,status,refs,value_as_printed,value_effective,qty,description,source
+MAIN,fitted,R27,7R5,,1,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 6
+MAIN,fitted,R24,12R,,1,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 7
+MAIN,fitted,R20,47R,,1,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 8
+MAIN,fitted,R47,47R,,1,"Resistor 1%, 1/2W",mp573-partslist-04_edit.txt line 9
+MAIN,fitted,R3 R18 R19 R22 R67,270R,,5,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 10
+MAIN,fitted,R37,390R,,1,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 11
+MAIN,fitted,R6 R33 R69,470R,,3,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 12
+MAIN,fitted,R26,820R,,1,"Resistor 1%, 1/2W",mp573-partslist-04_edit.txt line 13
+MAIN,fitted,R9,1K,,1,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 14
+MAIN,fitted,R7 R13 R28 R43 R57,1K2,,5,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 15
+MAIN,fitted,R14 R21 R25 R34 R46,1K5,,5,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 16
+MAIN,fitted,R38 R66,1K8,,2,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 17
+MAIN,fitted,R10 R36 R40 R54,2K2,,4,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 18
+MAIN,fitted,R8 R12 R44,3K9,,3,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 19
+MAIN,fitted,R4 R5 R11 R15 R62,4K7,,5,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 20
+MAIN,fitted,R32,5K1,,1,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 21
+MAIN,fitted,R1 R2,6K8,,2,"Resistor 1‰, 1/4W",mp573-partslist-04_edit.txt line 22
+MAIN,fitted,R16 R23 R35 R53 R56,10K,,5,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 23
+MAIN,fitted,R45 R51 R58,15K,,3,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 24
+MAIN,fitted,R17 R30,27K,,2,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 25
+MAIN,fitted,R31 R39 R41 R48 R49 R50 R68,47K,,7,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 26
+MAIN,fitted,R29 R42,68K,,2,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 27
+MAIN,fitted,R52 R63 R64,100K,,3,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 28
+MAIN,fitted,R60,330K,,1,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 29
+MAIN,fitted,R55 R59,1M,,2,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 30
+MAIN,fitted,R61 R65,2M2,,2,"Resistor 1%, 1/4W",mp573-partslist-04_edit.txt line 31
+MAIN,fitted,PTC1,Thermistor PTC,,1,,mp573-partslist-04_edit.txt line 32
+MAIN,fitted,C4,47p-100V,47p,1,Capacitor Ceramic,mp573-partslist-04_edit.txt line 33
+MAIN,fitted,C16,100p-100V,100p,1,Capacitor Ceramic,mp573-partslist-04_edit.txt line 34
+MAIN,fitted,C5 C25,220p-100V,220p,2,Capacitor Ceramic,mp573-partslist-04_edit.txt line 35
+MAIN,fitted,C28,330p-100V,330p,1,Capacitor Ceramic,mp573-partslist-04_edit.txt line 36
+MAIN,fitted,C2 C3,470p-100V,470p,2,Capacitor Ceramic,mp573-partslist-04_edit.txt line 37
+MAIN,fitted,C17,680p-100V,680p,1,Capacitor Ceramic,mp573-partslist-04_edit.txt line 38
+MAIN,fitted,C21,1n-100V,1n,1,Capacitor Film,mp573-partslist-04_edit.txt line 39
+MAIN,fitted,C15,1n5-100V,1n5,1,Capacitor Film,mp573-partslist-04_edit.txt line 40
+MAIN,fitted,C26,4n7-100V,4n7,1,Capacitor Film,mp573-partslist-04_edit.txt line 41
+MAIN,fitted,C9,10n-100V,10n,1,Capacitor Film,mp573-partslist-04_edit.txt line 44
+MAIN,fitted,C34,470n-100V,470n,1,Capacitor Film,mp573-partslist-04_edit.txt line 45
+MAIN,fitted,C30 C31 C32 C33,1u-50V,1u,4,Capacitor Ceramic,mp573-partslist-04_edit.txt line 46
+MAIN,fitted,C14 C24,10u-25V,10u,2,Capacitor Tantale,mp573-partslist-04_edit.txt line 47
+MAIN,fitted,C20 C22,22u-16V,22u,2,Capacitor Tantale,mp573-partslist-04_edit.txt line 48
+MAIN,fitted,C18 C35,33u-35V,33u,2,"Capacitor Electro Low ESR, 105°",mp573-partslist-04_edit.txt line 49
+MAIN,fitted,C27,100u-25V,100u,1,"Capacitor Electro Low ESR, 105°",mp573-partslist-04_edit.txt line 50
+MAIN,fitted,C1,100u-63V,100u,1,"Capacitor Electro Low ESR, 105°",mp573-partslist-04_edit.txt line 51
+MAIN,fitted,C6 C8 C10 C11 C12 C19 C29 C36 C37,330u-25V,330u,9,"Capacitor Electro Low ESR, 105°",mp573-partslist-04_edit.txt line 53
+MAIN,fitted,C13 C23,1000u-25V,1000u,2,"Capacitor Electro Low ESR, 105°",mp573-partslist-04_edit.txt line 55
+MAIN,fitted,C7,1000u-35V,1000u,1,"Capacitor Electro Low ESR, 105°",mp573-partslist-04_edit.txt line 56
+MAIN,fitted,D6 D7 D8 D9 D11 D12,1N914,,6,Signal diode,mp573-partslist-04_edit.txt line 57
+MAIN,fitted,D10,Red/Green,,1,"2 colors LED, 2 pins",mp573-partslist-04_edit.txt line 58
+MAIN,fitted,D1 D2 D3 D4 D5,1N4004,,5,Rectifier diode,mp573-partslist-04_edit.txt line 59
+MAIN,fitted,Q1 Q2 Q3 Q4 Q5,BC550C,,5,NPN small signal transistor,mp573-partslist-04_edit.txt line 60
+MAIN,fitted,Q6,2N6488,,1,NPN power transistor,mp573-partslist-04_edit.txt line 61
+MAIN,fitted,Q7,2N7000,,1,N channel FET transistor,mp573-partslist-04_edit.txt line 62
+MAIN,fitted,Q8,2SK170,,1,N channel FET transistor,mp573-partslist-04_edit.txt line 63
+MAIN,fitted,U1,LM317T,,1,Variable voltage regulator,mp573-partslist-04_edit.txt line 64
+MAIN,fitted,U2,7909,,1,Negative voltage regulator,mp573-partslist-04_edit.txt line 65
+MAIN,fitted,U3,TL074CN,,1,Quad Op-Amp,mp573-partslist-04_edit.txt line 66
+MAIN,fitted,T1,VTB9045,,1,Mic input transformer 1:2,mp573-partslist-04_edit.txt line 67
+MAIN,fitted,T2,VTB1847,,1,"Line output transformer 1:1.5, gapped",mp573-partslist-04_edit.txt line 68
+MAIN,fitted,SW1,SPDT,,1,"Min toggle switch on/on, short lever, red cap",mp573-partslist-04_edit.txt line 69
+MAIN,fitted,SW2 SW3,DPDT,,2,Min toggle switch on/off/on,mp573-partslist-04_edit.txt line 70
+MAIN,fitted,SW4,4 x 6 pos,,1,Grayhill rotary switch 4 x 6,mp573-partslist-04_edit.txt line 71
+MAIN,fitted,CN1,SIL 2.54 connector 3 pins male,,1,,mp573-partslist-04_edit.txt line 72
+MAIN,fitted,CN2,DIL 2.54 socket 2x8 pins female,,1,,mp573-partslist-04_edit.txt line 73
+MAIN,fitted,CN2b,DIL 2.54 connector 2x8 pins male 90°,,1,,mp573-partslist-04_edit.txt line 74
+MAIN,fitted,CN3a,SIL 2.54 Socket 6 pins,,1,,mp573-partslist-04_edit.txt line 75
+MAIN,fitted,CN3b,"SIL 2.54 Header 6 pins, length 18mm",,1,,mp573-partslist-04_edit.txt line 76
+MAIN,fitted,CN4,NYS2192,,1,Stereo jack socket,mp573-partslist-04_edit.txt line 77
+MAIN,fitted,JMP1 JMP2,(for future use),,2,SIL 2.54 header 4 pins,mp573-partslist-04_edit.txt line 78
+MAIN,fitted,JMP3,SIL 2.54 header 2 pins,,1,,mp573-partslist-04_edit.txt line 79
+MAIN,fitted,TP1 TP2 TP3 TP4,Test pin,,4,,mp573-partslist-04_edit.txt line 82
+MAIN,fitted,P1,1KA+4K7A,,1,Dual potentiometer 1KA+4K7A,mp573-partslist-04_edit.txt line 83
+MAIN,fitted,P2,5K,,1,Trimmer pot,mp573-partslist-04_edit.txt line 84
+MAIN,fitted,RLY1 RLY2 RLY3,Submin relay DPDT 24V,,3,,mp573-partslist-04_edit.txt line 85

@@ -1,0 +1,11 @@
+$ bash setup_gmk_env.sh kit/gear-mod-kit/kit
+OK   ngspice: ** ngspice-42 : Circuit level simulation program
+OK   netgen-lvs: /usr/bin/netgen-lvs
+OK   g++: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+OK   cmake: cmake version 3.28.3
+OK   numpy/scipy: 2.5.3 1.18.1
+OK   JUCE: project(JUCE VERSION 8.0.12 LANGUAGES C CXX)
+OK   pluginval: pluginval - 1.0.4
+OK   Highway headers: highway 1.4.0: PASS 14 files in /root/.cache/gmk/highway-1.4.0
+ENV OK
+rc=0

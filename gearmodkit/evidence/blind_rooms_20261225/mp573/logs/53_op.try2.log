@@ -1,0 +1,5 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/extra/s1_check.py op-compare netlist/MP573_R1.net tp.tsv --models spice/models.lib --map sync_map.tsv --board MAIN --mode spice
+PASS TP4 | expected +3.0000 V | actual +2.9999 V | diff 0.0001 V (tol 0.1000 V)
+FIXTURE VP | expected +24.0000 V | actual +24.0000 V | diff 0.0000 V (tol 0.2000 V) | the rail you typed, not counted
+PASS | op-compare: 1/1 test points within tolerance (1 FIXTURE not counted)
+rc=0

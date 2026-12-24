@@ -1,0 +1,8 @@
+$ gmk.py stage check S1 --root /tmp/cham3_k1qdgvqb/P
+== gmk 0.16.31 stage check S1
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S1          FAIL: S0 chưa đạt | no drawing named in Gate: add the line `- schematic: <id>[, <id> ...]` under `## Gate`, <id> = the drawing(s) the wiring was read from in sources/manifest.tsv (`gmk.py sources add <id> <file> --page <N> --drawing`); no drawing could be opened: `- schematic: NONE <reason>` (work goes on, --release refuses) | chưa lock golden netlist (`gmk.py lock netlist/<MÁY>_R1.net`) | `## Gap map` còn ô chưa điền: <block>, <có / thiếu / khác trị số>, <không / gap>, <khối> | `## Gap` còn ô chưa điền: <1: datasheet → không có; 3: … → …>, <linh kiện/thông số>, <số, bậc>, <đóng / mở / NOT AVAILABLE>
+current     S0
+=> FAIL
+
+rc=1

@@ -1,0 +1,5 @@
+$ python3 -I ../kit/gear-mod-kit/kit/tools/extra/pdf_curve.py read dl/ds_mmbd1501.pdf --page 2 --line 319 --x 342.7=1e-4,517.6=1e-2,430.2=1e-3 --xlog --y 470.95=0.5,354.7=0.8,412.8=0.65 --cols v_v=y,i_a=x --src ds_mmbd1501 --out dl/fdh333.csv --n 9 --append
+check anchor x 430.2=0.001: off by 0.03 % of the anchor span
+check anchor y 412.8=0.65: off by 0.02 % of the anchor span
+9 points, x 0.0001001 to 0.009989, y 0.5503 to 0.7798 -> dl/fdh333.csv
+rc=0

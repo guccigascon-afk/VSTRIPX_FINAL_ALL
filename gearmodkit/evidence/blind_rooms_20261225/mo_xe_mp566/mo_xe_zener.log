@@ -1,0 +1,22 @@
+$ gmk.py spice thd t_z_none.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --levels 0,20 --f 1000
+.section MAIN 1
+R1 R 1k 1=IN 2=OUT
+D3 ZENER Z5V1 A=OUT K=DZ
+D4 ZENER Z5V1 A=0V K=DZ
+FAIL ngspice tran:
+doAnalyses: TRAN:  Timestep too small; time = 7.75167e-06, timestep = 4.88281e-18: trouble with node "dz"
+run simulation(s) aborted
+rc=1
+$ gmk.py spice thd t_z_10p.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --levels 0,20 --f 1000
+.section MAIN 1
+R1 R 1k 1=IN 2=OUT
+D3 ZENER Z5V1 A=OUT K=DZ
+D4 ZENER Z5V1 A=0V K=DZ
+CD3 C 10p 1=OUT 2=DZ
+CD4 C 10p 1=0V 2=DZ
+# gmk 0.16.31 spice thd | netlist t_z_10p.net sha256 1008403a | set - | models spice/models.lib 85e0d331 | map sync_map.tsv | load - | rs 0
+# f 1000 Hz | in IN out OUT | 30 periods, last 10 analysed | OPEN: - | D3 Z5V1: ngspice breakdown knee +0.09 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); D4 Z5V1: ngspice breakdown knee +0.09 V <= 0.1 -> emitted as forward diode + reverse-only breakdown source (L43); models not VERIFIED (source and fit range in the .lib): Z5V1 UNVERIFIED
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+0,-0.001,-0.001,-184.33,-151.09,-197.70,-156.27,-193.69,-162.69
+20,16.150,-3.850,-126.25,-14.34,-122.47,-29.24,-118.78,-39.85
+rc=0

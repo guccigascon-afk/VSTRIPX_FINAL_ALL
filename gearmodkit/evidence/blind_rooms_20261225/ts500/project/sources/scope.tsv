@@ -1,0 +1,5 @@
+# parts of the maker's list outside the modelled signal path, one reason per line
+R45-R49,D4,D5,C55,U14 peak meter driver, reads Vu1 and Vu2 through 182k and sends nothing back
+CN1 connector to the meter board
+R50,R51,D6,D7,C60,C61 supply entry, replaced by the rails V+ and V- in sync_map.tsv
+C9-C18,C42-C53,C56-C59 supply decoupling at the op-amps

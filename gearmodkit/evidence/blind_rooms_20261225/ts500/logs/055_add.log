@@ -1,0 +1,3 @@
+../gmk sources add ss_forum106 sources/ev/S004.txt --page 1 --note forum topic 106: a builder's readings of the same table, rails 15.99/-15.85 V --root .
+added ss_forum106 (file, sha=1ea595c2) -> ./sources/manifest.tsv
+rc=0

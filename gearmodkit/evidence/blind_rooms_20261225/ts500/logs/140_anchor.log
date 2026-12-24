@@ -1,0 +1,1 @@
+../gmk anchor netlist/TS500_R1.net --targets targets.tsv --root . --board MAIN --models spice/models.lib --map sync_map.tsv --in IN_P,IN_N --out OUT_P,OUT_N --save evidence/anchor_main.txt

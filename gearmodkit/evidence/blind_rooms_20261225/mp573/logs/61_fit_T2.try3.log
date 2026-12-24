@@ -1,0 +1,3 @@
+timeout 110 python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py dk fit MP573/netlist/MP573_R1.net --map MP573/sync_map.tsv --xfmr T2 --spec 1% 31.4dBu 20Hz rs=0 --src lo1166_data
+FAIL T2_SAT: this circuit cannot reach 1 % ('1% 31.4dBu 20Hz rs=0'): even with the core at a twentieth of the flux swing it gives 2.34e-10 %. A core distorts through the resistance that feeds it: check rs, T2_DCR_P and T2_LM = 0.3275 H
+rc=1

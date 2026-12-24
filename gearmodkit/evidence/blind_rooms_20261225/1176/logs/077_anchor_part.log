@@ -1,0 +1,11 @@
+$ cd UA1176LN && python3 -I /home/user/pl_1176/kit/gear-mod-kit/kit/tools/gmk.py anchor netlist/UA1176LN_R1.net --targets targets_part.tsv --root . --board MAIN --models spice/models.lib --map sync_map.tsv --in IN --out OUT
+# gmk 0.16.31 anchor | netlist UA1176LN_R1.net sha256 6f7082dd | targets targets_part.tsv sha256 5aac74b6
+# dsp stamp: none (no dsp_src: in Gate)
+# cmd: gmk.py anchor netlist/UA1176LN_R1.net --targets targets_part.tsv --root . --board MAIN --models spice/models.lib --map sync_map.tsv --in IN --out OUT
+=== FIT: 0 row(s) ===
+=== HOLDOUT (never used for fit): 2 row(s) ===
+PASS M3   out_dbu     @-45dBu  meas=-0.5208 target=0 (-0.521 dB, tol ±1 dB) [service_manual:ua_manual_2002] Gain: 45 dB, ± 1 dB
+FAIL M4   thd_max_pct @-23dBu  meas=0.598 target=0.5 (+0.09802%, tol <= 0.5%) [service_manual:ua_manual_2002] UA 2002 p.1: output of +22 dBm with no greater than 0.5 % THD; in = 22-45 dB gain (frequency not printed, 1 kHz assumed)
+Assumptions: M3: harmonic window >0.3 dB unsettled; M4: harmonic window >0.3 dB unsettled
+=> FAIL (1) (fit=0, holdout=2, fails=1)
+rc=1

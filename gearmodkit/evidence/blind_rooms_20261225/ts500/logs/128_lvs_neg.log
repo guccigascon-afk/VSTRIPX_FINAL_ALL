@@ -1,0 +1,47 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs /tmp/neg.net sources/read2.net
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs /tmp/neg.net sources/read2.net
+# netlist /tmp/neg.net sha256 9d87c81b
+# netlist sources/read2.net sha256 f338e306
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: top                             |Circuit 2: top
+Net: U9A_P                                 |Net: W8
+  PP_OPA2134_OPA2134_1_2_3_4_5_6_7_8/p2 =  |  NP_R_10000_1_2/(p0|p1) = 1
+  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_ |  NP_C_1_5e_07_1_2/(p0|p1) = 1
+  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_ |  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_
+  NP_C_3_3e_08_1_2/(p0|p1) = 1             |  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_
+  NP_R_470000_1_2/(p0|p1) = 1              |  PP_BUSSED_RN_10M_2_3_4_5_6_7_8_COM/p2 =
+                                           |
+(no matching net)                          |Net: W45
+                                           |  NP_R_470000_1_2/(p0|p1) = 1
+                                           |  NP_C_3_3e_08_1_2/(p0|p1) = 1
+                                           |  PP_OPA2134_OPA2134_1_2_3_4_5_6_7_8/p2 =
+                                           |  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_
+                                           |  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_
+                                           |
+(no matching net)                          |Net: W47
+                                           |  NP_R_1200_1_2/(p0|p1) = 1
+                                           |  NP_C_1_5e_07_1_2/(p0|p1) = 1
+                                           |  NP_C_6_8e_08_1_2/(p0|p1) = 1
+                                           |  NP_C_1e_07_1_2/(p0|p1) = 1
+                                           |  NP_C_3_3e_08_1_2/(p0|p1) = 1
+                                           |  NP_C_1_5e_08_1_2/(p0|p1) = 1
+                                           |  NP_C_2_2e_08_1_2/(p0|p1) = 1
+Net: HBBM                                  |(no matching net)
+  NP_C_1_5e_07_1_2/(p0|p1) = 1             |
+  NP_C_6_8e_08_1_2/(p0|p1) = 1             |
+  NP_C_1e_07_1_2/(p0|p1) = 1               |
+  NP_C_3_3e_08_1_2/(p0|p1) = 1             |
+  NP_C_1_5e_08_1_2/(p0|p1) = 1             |
+  NP_C_2_2e_08_1_2/(p0|p1) = 1             |
+                                           |
+Net: HBB                                   |(no matching net)
+  NP_R_10000_1_2/(p0|p1) = 1               |
+  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_ |
+  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_ |
+  PP_BUSSED_RN_10M_2_3_4_5_6_7_8_COM/p2 =  |
+  NP_C_1_5e_07_1_2/(p0|p1) = 1             |
+  NP_R_1200_1_2/(p0|p1) = 1                |
+Net: HB2                                   |Net: HB2
+Result: Netlists do not match.
+=> FAIL lvs
+rc=1

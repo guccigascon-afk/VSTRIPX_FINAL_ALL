@@ -1,0 +1,4 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources fetch patent https://patents.google.com/patent/US4567443A/en --root MP573
+logged S016 [patent] https://patents.google.com/patent/US4567443A/en BLOCKED - tool=kit-fetch evidence=sources/ev/S016.txt sha=842c52dca29e
+BLOCKED https://patents.google.com/patent/US4567443A/en: this machine cannot reach patents.google.com (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach patent https://patents.google.com/patent/US4567443A/en --text FILE [--shot PNG] --quote "verbatim line" --root MP573`
+rc=2

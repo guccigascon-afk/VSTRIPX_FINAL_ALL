@@ -1,0 +1,11 @@
+python3 -I handscripts/read2_vector.py dl/mp573-schematic-04.pdf MP573/sources/read2.net handscripts/read2_places.txt
+page 1: 1 stroke shortened by a `cut` line
+page 1: 410 strokes, 61 junction dots
+page 2: 290 strokes, 35 junction dots
+page 3: 246 strokes, 48 junction dots
+page 4: 309 strokes, 32 junction dots
+SHORT or alias: A2OUT = T2a
+SHORT or alias: VM = T2b
+123 parts 74 nets
+every pin met a wire
+rc=0

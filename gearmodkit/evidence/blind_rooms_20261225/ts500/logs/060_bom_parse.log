@@ -1,0 +1,75 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py bom-parse sources/docs/ts500-partslist-04.pdf -o sources/BOM.csv
+line 56: no value for HD1, description used: Simulation coil
+line 70: no value for TP1 TP2 TP3 TP4 TP5 TP6 TP7 TP8 TP9 TP10, description used: Test pin
+line 110: printed qty 4, but 2 ref(s): D13 D16
+line 1: not read: TS500 Parts list
+line 2: not read: All the components in this list are included in the kit
+line 3: not read: Tous les composants de cette liste sont inclus dans le kit
+line 44: not read: Page 1/3 Copyright ©2016-today SoundSkulptor
+line 68: not read: 8 pins 10 IC socket
+line 69: not read: 16 pins 3 IC socket
+line 73: not read: 1 TO220 Heatsink
+line 74: not read: Main PCB 1 PCB
+line 75: not read: knob 2 Knob
+line 76: not read: 1 TS500 front panel
+line 77: not read: 1 Side plate
+line 78: not read: Front pannel assembly M3x6 2 Black screw countersunk
+line 79: not read: Cover assembly M3x6 4 Screw countersunk
+line 80: not read: Heatsink, meter PCB assembly M3x6 3 Screw pan head
+line 81: not read: Meter PCB assembly M3x10 2 Screw pan head
+line 82: not read: Meter PCB assembly M3 4 Metal washer
+line 83: not read: PCB assembly M3 4 Lock washer
+line 84: not read: Heatsink assembly M3 1 Self locking nut
+line 85: not read: Meter PCB assembly M3x20 2 Spacer fem/fem
+line 86: not read: Main PCB assembly M3x25 4 Spacer male/fem
+line 87: not read: Page 2/3 Copyright ©2016-today SoundSkulptor
+line 88: not read: Meter
+line 114: not read: 4 pins 1 SIL 2.54 header 18mm
+line 115: not read: PCB 1 PCB
+line 117: not read: (1) Data can be changed without notice
+line 118: not read: (1) Les donnée peuvent être modifiées sans préavis
+line 119: not read: Schematic Rev 1.5 - PCB Rev 1.5
+line 120: not read: Last modified : 22/08/2025
+line 125: not read: Page 3/3 Copyright ©2016-today SoundSkulptor
+FAIL R1: two values: 6K2 (line 17) and 22R (line 89)
+FAIL R2: two values: 3K9 (line 14) and 22R (line 89)
+FAIL R3: two values: 2K2 (line 12) and 47R (line 90)
+FAIL R5: two values: 100K (line 24) and 82R (line 91)
+FAIL R4: two values: 2K2 (line 12) and 100R (line 92)
+FAIL R7: two values: 1K (line 9) and 100R (line 92)
+FAIL R6: two values: 5K6 (line 16) and 120R (line 93)
+FAIL R8: two values: 5K6 (line 16) and 120R (line 93)
+FAIL R9: two values: 10K (line 19) and 180R (line 94)
+FAIL R10: two values: 10K (line 19) and 220R (line 95)
+FAIL R11: two values: 100K (line 24) and 270R (line 96)
+FAIL R12: two values: 3K3 (line 13) and 330R (line 97)
+FAIL R18: two values: 620R (line 8) and 330R (line 97)
+FAIL R19: two values: 3K3 (line 13) and 330R (line 97)
+FAIL R13: two values: 10K (line 19) and 680R (line 98)
+FAIL R14: two values: 620R (line 8) and 1K (line 99)
+FAIL R15: two values: 620R (line 8) and 1K2 (line 100)
+FAIL R16: two values: 620R (line 8) and 2k7 (line 101)
+FAIL R17: two values: 620R (line 8) and 18k (line 102)
+FAIL R20: two values: 180K (line 25) and NC (line 103)
+FAIL P1: two values: 10KA (line 71) and 22k (line 104)
+FAIL C3: two values: BP10uF (line 53) and 100n-100V (line 105)
+FAIL C1: two values: 470pF (line 32) and 33u-35V (line 106)
+FAIL C2: two values: 470pF (line 32) and 33u-35V (line 106)
+FAIL C4: two values: 10nF (line 43) and NC (line 107)
+FAIL D1: two values: Z2V4 (line 61) and Green (line 108)
+FAIL D2: two values: Z2V4 (line 61) and Green (line 108)
+FAIL D3: two values: 1N914 (line 59) and Green (line 108)
+FAIL D4: two values: 1N914 (line 59) and Green (line 108)
+FAIL D5: two values: 1N914 (line 59) and Green (line 108)
+FAIL D6: two values: 1N4004 (line 60) and Green (line 108)
+FAIL D7: two values: 1N4004 (line 60) and Green (line 108)
+FAIL D8: two values: 1N914 (line 59) and Green (line 108)
+FAIL D9: two values: 1N914 (line 59) and Yellow (line 109)
+FAIL U1: two values: OPA2134 (line 63) and LM339N (line 112)
+FAIL U2: two values: OPA2134 (line 63) and LM339N (line 112)
+FAIL U3: two values: OPA2134 (line 63) and LM339N (line 112)
+FAIL U4: two values: OPA2134 (line 63) and LM339N (line 112)
+FAIL U5: two values: OPA2134 (line 63) and LM317LZ (line 113)
+FAIL U6: two values: DG412 (line 64) and LM317LZ (line 113)
+FAIL bom-parse: 40 line(s) to settle by hand | 178 refs in 86 rows -> sources/BOM.csv | 3 row(s) not fitted | 29 line(s) not read (listed above: check that none is a part)
+rc=1

@@ -1,0 +1,3 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources add gdiy_lo1166_table sources/docs/shot_lo1166_table.png --page post 3 table --note Whoops measures VTB1148 and LO1166 DCR and L, https://groupdiy.com/threads/chinese-neve-lo1166-clone-golden-age-pre-73-output-transformer.79926/ --root MP573
+added gdiy_lo1166_table (file, sha=324f952e) -> MP573/sources/manifest.tsv
+rc=0

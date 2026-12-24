@@ -1,0 +1,6 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/extra/pdf_curve.py read sources/docs/carnhill-cui30a04e.pdf --page 2 --line 189 --x 49.7=10,137.6=100,225.5=1000,313.3=10000 --xlog --y 484.4=0,295.3=900,358.35=600 --cols f_hz=x,z_ohm=y --src ds_oep_cui30a04e --out sources/curves/cui30a04e_zin.csv
+check anchor x 225.5=1000: off by 0.00 % of the anchor span
+check anchor x 313.3=10000: off by 0.11 % of the anchor span
+check anchor y 358.35=600: off by 0.01 % of the anchor span
+40 points, x 19.88 to 19.88, y 532.4 to 532.4 -> sources/curves/cui30a04e_zin.csv
+rc=0

@@ -1,0 +1,14 @@
+# sources/search_log.tsv — one row per source class searched (gmk sources plan|log|grep|fetch|attach|audit fill it; do not hand-write sha)
+# id	class	target	act	date	evidence	sha256	result	note
+S001	bench	https://www.soundskulptor.com/forum/index.php?topic=83.0	BLOCKED	2026-12-24	sources/ev/S001.txt	5b91be136b3924924c317dd1287f91742cf8785eb34b3a5a1fe952cfca0ea03a	-	tool=kit-fetch
+S002	bench	https://www.soundskulptor.com/forum/index.php?topic=83.0#browser	OPENED	2026-12-24	sources/ev/S002.txt	e0887cad518ec37a6b3648c2d04272426bdab45bc1629216878e858072b3cfde	FOUND	tool=browser
+S003	designer-forum	https://www.soundskulptor.com/forum/index.php?topic=196.0#browser	OPENED	2026-12-24	sources/ev/S003.txt	f4c691bed38379bf790068fefe58a53bfc4e78c448df9940c99b7b7e5779c6cf	FOUND	tool=browser
+S004	build-thread	https://www.soundskulptor.com/forum/index.php?topic=106.0#browser	OPENED	2026-12-24	sources/ev/S004.txt	1ea595c2aa2d06b49b1fb4ef68a84f6ddd5c75128753717bd157e2e392d0952d	FOUND	tool=browser
+S005	repo	grep:HD1|K30A06C|CUI30A04E|tape head	OPENED	2026-12-24	sources/ev/S005.txt	8cf7251a1f6819610d60aa89eeea7f5ba8c609898b97335391974f2f909577ff	FOUND	tool=kit-grep
+S006	bench	https://www.soundskulptor.com/forum/index.php?topic=134.0#browser	OPENED	2026-12-24	sources/ev/S006.txt	edf15fcace74cbfd86acebc146c245ac7a89e5aa8ca2b819b2fe9128ef26d767	FOUND	tool=browser
+S007	bench	https://www.soundskulptor.com/forum/index.php?topic=176.0#browser	OPENED	2026-12-24	sources/ev/S007.txt	953bfaf42b24b2de8be82864c31ac0cbc646eecc4e32847650b075d80349cc27	FOUND	tool=browser
+S008	build-thread	https://www.soundskulptor.com/forum/index.php?topic=263.0#browser	OPENED	2026-12-24	sources/ev/S008.txt	9edba606fd861e3e9af5704a5f346da71a7f4d8c16f724a3aa1e40cf98877ee5	FOUND	tool=browser
+S009	datasheet	https://carnhill.co.uk/wp-content/uploads/2019/07/CUI30A04E.pdf#browser	OPENED	2026-12-24	sources/ev/S009.txt	9bfaa4c6630e9110ee247f25debfed1ecbd1aeb776a14ed24f935a2427fe2de3	FOUND	tool=browser
+S010	datasheet	https://canford.co.uk/ProductResources/resources/O/OEP/OEP%20Z3003E.pdf#browser	OPENED	2026-12-24	sources/ev/S010.txt	dfe115a49d6134516bc82b132a9b9b0d8a08f5eda233b5cf38798330eb348e0d	NOT_FOUND	tool=browser
+S011	patent	https://patents.google.com/patent/US5596646A/en#browser	OPENED	2026-12-24	sources/ev/S011.txt	19423a85175f8e4b3f17f36bef711d1ee92adb461e0c5a489bd210086a623539	FOUND	tool=browser
+S012	web	https://www.soundonsound.com/reviews/sound-skulptor-sts#browser	OPENED	2026-12-24	sources/ev/S012.txt	1e3405abccae54058c84fbcb419d392f1f304dd2d5c0805cb92be5db36d08278	FOUND	tool=browser

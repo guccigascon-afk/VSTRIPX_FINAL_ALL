@@ -1,0 +1,7 @@
+../gmk stage check S0 --root .
+== gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          FAIL: search_log: class repo: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones); class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+current     S0
+=> FAIL
+rc=1

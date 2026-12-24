@@ -1,0 +1,7 @@
+$ cd UA1176LN && python3 -I /home/user/pl_1176/kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/UA1176LN_R1.net sources/read2.net --board MAIN --save evidence/netgen.txt
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/UA1176LN_R1.net sources/read2.net --board MAIN --save evidence/netgen.txt
+# netlist netlist/UA1176LN_R1.net sha256 6f7082dd
+# netlist sources/read2.net sha256 15a779f0
+Result: Circuits match uniquely.
+=> PASS lvs
+rc=0

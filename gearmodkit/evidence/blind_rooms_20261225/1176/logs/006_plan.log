@@ -1,0 +1,15 @@
+$ python3 -I /home/user/pl_1176/kit/gear-mod-kit/kit/tools/gmk.py sources plan --root work/UA1176LN
+WARN every row about the circuit names this machine only: add to the Gate `- family: <the original circuit, its sister units>` (own design: `- family: NONE <reason>`), then run this again
+sources plan: gear=UA1176LN gaps=0 rows=10 TODO=10 -> sources/search_plan.tsv
+GREP PFBAD [repo] gmk.py sources grep --root <P> --plan PFBAD   (pattern: UA1176LN)
+SEARCH P626E [project] UA1176LN   @ Claude Project knowledge (project_search)
+SEARCH P8ECE [designer-forum] site:groupdiy.com "UA1176LN"   @ groupdiy.com
+SEARCH P0BE7 [designer-forum] site:diyaudio.com "UA1176LN"   @ diyaudio.com
+SEARCH P99F0 [designer-forum] site:gearspace.com "UA1176LN"   @ gearspace.com
+SEARCH P0E59 [build-thread] "UA1176LN" build OR clone OR DIY OR schematic   @ groupdiy.com / diyaudio.com / gearspace.com
+SEARCH P47E6 [bench] "UA1176LN" review measured THD "maximum input" OR "test point" OR bench   @ soundonsound.com / audiosciencereview.com / web
+SEARCH PCF5E [patent] "UA1176LN" patent   @ patents.google.com
+SEARCH PEF95 [datasheet] UA1176LN datasheet   @ manufacturer site / alldatasheet.com
+SEARCH PE3F8 [web] "UA1176LN" schematic manual service manual   @ web
+Then per row: `gmk.py sources fetch <class> <url> --quote "<exact sentence>" --plan <id> --root <P>`; if the site blocks it, open it in a browser and run `sources attach <class> <url> --text F --shot PNG --quote "..."` (`sources log` is for class project only; the release audit refuses it elsewhere); the gate refuses evidence that holds none of the row keywords.
+rc=0

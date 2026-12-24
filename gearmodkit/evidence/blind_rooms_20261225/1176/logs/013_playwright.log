@@ -1,0 +1,17 @@
+$ npx playwright install chromium
+Downloading Chrome for Testing 160.0.8195.19 (playwright chromium v1259)[2m from http://127.0.0.1:1/builds/cft/160.0.8195.19/linux64/chrome-linux64.zip[22m
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+Failed to install browsers
+Error: Failed to download Chrome for Testing 160.0.8195.19 (playwright chromium v1259), caused by
+Error: Download failure, code=1
+    at ChildProcess.<anonymous> (/root/WebPlotDigitizer/node_modules/playwright-core/lib/coreBundle.js:34662:32)
+    at ChildProcess.emit (node:events:519:28)
+    at ChildProcess._handle.onexit (node:internal/child_process:293:12)
+rc=1

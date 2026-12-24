@@ -1,0 +1,3 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources add carnhill_guide sources/docs/carnhill_design_guide.pdf --page 3 (VTB1847), 8 (VTB9045) --note Carnhill Transformers Design Guide issue 1e, https://www.barryrudolph.com/recall/manuals/carnhill_design_guide.pdf --root MP573
+added carnhill_guide (file, sha=5c5f7c14) -> MP573/sources/manifest.tsv
+rc=0

@@ -1,0 +1,4 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py anchor specs --root MP573
+# 1 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M9	out_dbu	holdout	f=1000	-6	0	res=1	gdiy_mp573	service_manual	The total max gain of the MP573 settles as follow: 6dB (input TX) + 35dB (stage 1) + 25dB (stage 2) + 4dB (output TX) = 70dB
+rc=0

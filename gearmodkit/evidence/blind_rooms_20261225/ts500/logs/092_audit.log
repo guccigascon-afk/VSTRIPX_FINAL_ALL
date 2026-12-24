@@ -1,0 +1,3 @@
+../gmk sources audit --root .
+sources audit PASS: 12 row(s), 0 problem(s)
+rc=0

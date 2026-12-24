@@ -1,0 +1,142 @@
+# Sound Skulptor TS500, golden netlist. Drawing: ss_ts500_sch04 (Sch Rev 1.4, 12/06/20), sheets 1-3. Values: ss_ts500_pl04.
+# Reading 1, by eye. Left out (sources/scope.tsv): meter board, meter driver U14/D4/D5/U11b, supply entry, decoupling, parked U12b.
+# Positions: SWITCH HI = upper throw on the drawing. SW1 HI/MID/LO = Hi/Mid/Lo sat ([+] [~] [-]). SW2 HI = ON, MID = MUTE, LO = OFF.
+# SW3 HI/MID/LO = EQ+ / EQ~ / EQ- (BIAS right / centre / left). SW4 HI/MID/LO = 30 / 15 / 7.5 ips. SW3, SW4 are in LOGIC and drive the DG412 masks:
+# U6 mask = HBE LP2 LP1 HBE, U7 = U8 mask = HB1 HB1 HB2 HB2 (order of the pins 2-3, 6-7, 10-11, 14-15).
+# P1: maker prints 10KA and says linear; taper letter of the kit is A = log, B = linear, so P1 is 10kB and P2 (10KB, log) is 10kA here.
+.section MAIN 1
+J1   EDGE     IO       1=GND 10=IN_P 8=IN_N 2=OUT_P 4=OUT_N 11=BUS 5=0V 13=0V 12=V+ 14=V-
+C1   C        470p     1=IN_P 2=NCM
+C2   C        470p     1=IN_N 2=NCM
+C65  C        47p      1=NCM 2=GND
+T1   XFMR     1:1      P1_TOP=IN_P P1_BOTTOM=IN_N S1_TOP=T1S S1_BOTTOM=0V
+R1   R        6k2      1=T1S 2=BYP
+R2   R        3k9      1=BYP 2=U1B_N
+R60  R        10k      1=U1B_N 2=U1B_O
+U1   OPA2134  OPA2134  1=TP1 2=U1A_N 3=0V 4=V- 5=0V 6=U1B_N 7=U1B_O 8=V+
+R3   R        2k2      1=U1B_O 2=P1H
+P1   POT      10kB     HI=P1H W=P1W LO=P1L
+R4   R        2k2      1=P1L 2=TP1
+C3   C_BP     10u      1=P1W 2=U1A_N
+R5   R        100k     1=U1A_N 2=TP1
+TP1  TESTPOINT -       1=TP1
+SW2a SWITCH   DPDT     C=U2A_P HI=TP1 LO=-
+R6   R        5k6      1=U2A_P 2=0V
+U2   OPA2134  OPA2134  1=A 2=U2A_N 3=U2A_P 4=V- 5=0V 6=U2B_N 7=TP3 8=V+
+R7   R        1k       1=U2A_N 2=N7
+C4   C        10n      1=N7 2=0V
+R8   R        5k6      1=U2A_N 2=A
+C5   C        220p     1=U2A_N 2=A
+R9   R        10k      1=A 2=NCL
+R10  R        10k      1=NCL 2=SATC
+D1   ZENER    Z2V4     A=NCL K=NZ
+D2   ZENER    Z2V4     A=ND3 K=NZ
+D3   D        1N914    A=0V K=ND3
+SW1a SWITCH   DPDT     C=SATC HI=- LO=A
+SW1b SWITCH   DPDT     C=0V HI=ND3 LO=-
+C6   C        470n     1=SATC 2=U3B_P
+R11  R        100k     1=U3B_P 2=0V
+R13  R        10k      1=U3B_N 2=VU2
+C7   C_BP     10u      1=U3B_N 2=N12
+R12  R        3k3      1=N12 2=0V
+U3   OPA2134  OPA2134  1=U3A_O 2=U3A_O 3=VU2 4=V- 5=U3B_P 6=U3B_N 7=VU2 8=V+
+U4   OPA2134  OPA2134  1=TP2 2=TP2 3=VU2 4=V- 5=VU2 6=U4B_O 7=U4B_O 8=V+
+U5   OPA2134  OPA2134  1=U5A_O 2=U5A_O 3=VU2 4=V- 5=VU2 6=U5B_O 7=U5B_O 8=V+
+TP2  TESTPOINT -       1=TP2
+R14  R        620      1=U3A_O 2=HDN
+R15  R        620      1=U4B_O 2=HDN
+R16  R        620      1=TP2 2=HDN
+R17  R        620      1=U5B_O 2=HDN
+R18  R        620      1=U5A_O 2=HDN
+HD1  HEAD_COIL UNMARKED 1=HDN 2=0V
+C8   C_BP     100u     1=HDN 2=B
+R19  R        3k3      1=B 2=U2B_N
+R20  R        180k     1=U2B_N 2=TP3
+R21  R        22k      1=U2B_N 2=N21
+C19  C        22n      1=N21 2=TP3
+R22  R        15k      1=U2B_N 2=N22
+C20  C        10n      1=N22 2=TP3
+R23  R        10k      1=U2B_N 2=N23
+C21  C        4n7      1=N23 2=TP3
+R24  R        8k2      1=U2B_N 2=N24
+C22  C        2n2      1=N24 2=TP3
+TP3  TESTPOINT -       1=TP3
+R25  R        10k      1=TP3 2=U10A_P
+U6   DG412    DG412    1=HBE 2=U10A_P 3=N26 6=N37 7=0V 8=LP2 9=LP1 10=0V 11=N36 14=U10A_N 15=N29 16=HBE
+R26  R        10k      1=N26 2=HBA
+U7   DG412    DG412    1=HB1 2=HBA 3=C24T 6=C27R 7=U9B_P 8=HB1 9=HB2 10=U9B_P 11=C28R 14=C25T 15=HBA 16=HB2
+RN1  BUSSED_RN 10M     COM=0V 2=HBA 3=C24T 4=C25T 5=C27R 6=C28R
+C23  C        68n      1=HBA 2=HBAM
+C24  C        33n      1=C24T 2=HBAM
+C25  C        47n      1=C25T 2=HBAM
+C26  C        15n      1=HBAM 2=U9B_P
+C27  C        6n8      1=HBAM 2=C27R
+C28  C        10n      1=HBAM 2=C28R
+R27  R        470k     1=U9B_P 2=0V
+R28  R        1k2      1=HBAM 2=U9B_O
+U9   OPA2134  OPA2134  1=U9A_O 2=U9A_O 3=U9A_P 4=V- 5=U9B_P 6=U9B_O 7=U9B_O 8=V+
+R29  R        10k      1=N29 2=HBB
+U8   DG412    DG412    1=HB1 2=HBB 3=C30T 6=C33R 7=U9A_P 8=HB1 9=HB2 10=U9A_P 11=C34R 14=C31T 15=HBB 16=HB2
+RN2  BUSSED_RN 10M     COM=0V 2=N37 3=N36 4=HBB 5=C30T 6=C31T 7=C33R 8=C34R
+C29  C        150n     1=HBB 2=HBBM
+C30  C        68n      1=C30T 2=HBBM
+C31  C        100n     1=C31T 2=HBBM
+C32  C        33n      1=HBBM 2=U9A_P
+C33  C        15n      1=HBBM 2=C33R
+C34  C        22n      1=HBBM 2=C34R
+R30  R        470k     1=U9A_P 2=0V
+R31  R        1k2      1=HBBM 2=U9A_O
+U10  OPA2134  OPA2134  1=TP4 2=U10A_N 3=U10A_P 4=V- 5=U10B_P 6=TP5 7=TP5 8=V+
+R32  R        10k      1=U10A_N 2=TP4
+TP4  TESTPOINT -       1=TP4
+R33  R        3k3      1=TP4 2=N33
+C35  C        1n       1=N33 2=0V
+R34  R        3k3      1=N33 2=U10B_P
+C38  C        4n7      1=N33 2=TP5
+C36  C        2n2      1=U10B_P 2=N36
+C37  C        2n2      1=U10B_P 2=N37
+TP5  TESTPOINT -       1=TP5
+R35  R        5k6      1=TP5 2=U11A_N
+U11  OPA2134  OPA2134  1=U11A_O 2=U11A_N 3=0V 4=V- 8=V+
+R36  R        5k6      1=U11A_N 2=U11A_O
+R37  R        1k       1=U11A_N 2=N39
+C39  C        10n      1=N39 2=U11A_O
+C40  C        220p     1=U11A_N 2=U11A_O
+C41  C_BP     10u      1=U11A_O 2=P2H
+P2   POT      10kA     HI=P2H W=D LO=0V
+SW2b SWITCH   DPDT     C=TP6 HI=D LO=BYP
+TP6  TESTPOINT -       1=TP6
+R38  R        47k      1=TP6 2=0V
+U12  OPA2134  OPA2134  1=QB 2=U12A_N 3=TP6 4=V- 8=V+
+C64  C        47p      1=U12A_N 2=QB
+Q1   NPN      2N6488   B=QB C=V+ E=QE
+R41  R        33       1=QE 2=TP7
+R40  R        5k6      1=U12A_N 2=TP7
+C54  C        47p      1=U12A_N 2=TP7
+R39  R        5k6      1=U12A_N 2=0V
+U13  REG_ADJ  LM1086   IN=TP7 OUT=N42 ADJ=V-
+R42  R        39       1=N42 2=V-
+TP7  TESTPOINT -       1=TP7
+R44  R        4k7      1=TP7 2=BUS
+T2   XFMR     1:1      P1_TOP=TP7 P1_BOTTOM=0V P2_TOP=TP7 P2_BOTTOM=0V S1_TOP=OUT_P S1_BOTTOM=T2M S2_TOP=T2M S2_BOTTOM=OUT_N
+R43  R        1k       1=OUT_P 2=OUT_N
+TP8  TESTPOINT -       1=V+
+TP9  TESTPOINT -       1=V-
+TP10 TESTPOINT -       1=0V
+.section LOGIC 1
+SW3b SWITCH   DPDT     C=HBE HI=V- LO=-
+R52  R        47k      1=V+ 2=HBE
+SW3a SWITCH   DPDT     C=STD HI=- LO=V+
+R53  R        47k      1=STD 2=V-
+R56  R        47k      1=STD 2=LP1
+R54  R        220k     1=STD 2=LP2
+SW4a SWITCH   DPDT     C=N55 HI=V- LO=-
+R55  R        2k2      1=N55 2=HB1
+R58  R        47k      1=V+ 2=HB1
+C62  C        100n     1=HB1 2=V-
+D8   D        1N914    A=LP1 K=HB1
+SW4b SWITCH   DPDT     C=N57 HI=- LO=V+
+R57  R        2k2      1=N57 2=HB2
+C63  C        100n     1=HB2 2=V-
+R59  R        15k      1=HB2 2=V-
+D9   D        1N914    A=LP2 K=HB2

@@ -1,0 +1,3 @@
+../gmk sources add ds_oep_z3003e sources/docs/oep-z3003e-iss6.pdf --page 1 --note OEP Z3003E line bridging (1+1 to 2), candidate for T1 by DCR against the bench --root .
+added ds_oep_z3003e (file, sha=c4b99ab4) -> ./sources/manifest.tsv
+rc=0

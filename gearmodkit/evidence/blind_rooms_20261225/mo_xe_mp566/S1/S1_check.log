@@ -1,0 +1,12 @@
+$ gmk.py check --root /tmp/cham3_87iq28tg/P
+== gmk 0.16.31 check
+kit         0.16.31 MANIFEST ok
+DECISIONS   DECISIONS.md
+fixture     UNVERIFIED 7 (V+ V- V48+ T1_LM T2_LM T1_SAT) | có nguồn 5
+sources     sources/manifest.tsv: PASS (11 entries)
+schematic   WARN no drawing named in Gate: add the line `- schematic: <id>[, <id> ...]` under `## Gate`, <id> = the drawing(s) the wiring was read from in sources/manifest.tsv (`gmk.py sources add <id> <file> --page <N> --drawing`); no drawing could be opened: `- schematic: NONE <reason>` (work goes on, --release refuses)
+models      spice/models.lib: UNVERIFIED 78 (12AT7 12AU7 12AX7 12AY7 1N4004 1N4148) | VERIFIED 5
+netlist     FAIL no netlist: run gmk.py lock <netlist.net>
+=> FAIL (1)
+
+rc=1

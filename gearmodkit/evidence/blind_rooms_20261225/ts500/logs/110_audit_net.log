@@ -1,0 +1,5 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/audit_netlist.py netlist/TS500_R1.net
+netlist netlist/TS500_R1.net sha256 82a5acf7
+134 rows, 90 nets, 0 structural error(s)
+PASS
+rc=0

@@ -1,0 +1,4 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py anchor specs --root MP573
+# the saved page sources/ev/S002.txt prints 8 number(s) of the machine: first `gmk.py sources add <id> sources/ev/S002.txt --page 1`
+# 0 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+rc=0

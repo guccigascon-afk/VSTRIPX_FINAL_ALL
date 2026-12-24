@@ -1,0 +1,3 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources attach designer-forum https://groupdiy.com/threads/marinair-10468-t1444-green-meanie-input.13601 --text dl/m10468.md --quote 2-5 > 7 & 10 short (full sec shorted) 6.00 mH --root MP573
+logged S011 [designer-forum] https://groupdiy.com/threads/marinair-10468-t1444-green-meanie-input.13601#browser OPENED FOUND tool=browser evidence=sources/ev/S011.txt sha=ebc7b2d581e3
+rc=0

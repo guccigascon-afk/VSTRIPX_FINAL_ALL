@@ -1,0 +1,56 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources plan --root MP573
+sources plan: gear=Sound Skulptor MP573 gaps=0 rows=52 TODO=52 -> sources/search_plan.tsv
+OPEN P4958 [designer-forum] https://groupdiy.com/cdn-cgi/content?id=iyHKVGbe2W_gFTFcJ3Oe9iTTJoaTvIkjTnFouyqXaok-1786245881.0859387-1.2.1.1-HvaaK1_3l4Zvdm6n454jAGykStUdV0rXb2.WCqWHtA4  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN P6767 [designer-forum] https://groupdiy.com  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN PDB85 [designer-forum] https://groupdiy.com/search/?type=post  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN PD3C7 [designer-forum] https://groupdiy.com/search/?type=xfmg_media  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN P5E07 [designer-forum] https://www.pcbway.com/?from=GroupDIY2025B  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN P661D [web] https://www.justway.com/?from=gpdiy2026A  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN PA76C [designer-forum] https://gather.forum/groupdiy?utm_source=groupdiy&utm_medium=display&utm_campaign=forums&utm_content=sponsor_400x200  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN P22CB [designer-forum] https://groupdiy.com/misc/advertise  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN PBD56 [designer-forum] https://groupdiy.com/misc/location-info?location=Auch%2C+France  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN PF423 [web] http://www.soundskulptor.com/index.html  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN P89FB [web] http://www.soundskulptor.com/uk/proddetail.php?prod=MP573  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN P2856 [designer-forum] https://groupdiy.com/threads/mp573-is-there.40529/reply?quote=502011  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN P7299 [designer-forum] https://groupdiy.com/misc/location-info?location=West+Sussex.+UK  gap=-  from=sources/docs/gdiy_mp573.md
+OPEN P4C6B [designer-forum] https://groupdiy.com/threads/mp573-is-there.40529/reply?quote=502038  gap=-  from=sources/docs/gdiy_mp573.md
+GREP P27CF [repo] gmk.py sources grep --root <P> --plan P27CF   (pattern: VTB9045|VTB1847|VTB1148|BA283AM|BA283NV|10468)
+SEARCH P71F8 [project] Sound Skulptor MP573 VTB9045 VTB1847 VTB1148 BA283AM BA283NV 10468   @ Claude Project knowledge (project_search)
+SEARCH PD765 [designer-forum] site:groupdiy.com "Sound Skulptor MP573"   @ groupdiy.com
+SEARCH P17A0 [designer-forum] site:www.pcbway.com "Sound Skulptor MP573"   @ www.pcbway.com
+SEARCH P54E1 [designer-forum] site:diyaudio.com "Sound Skulptor MP573"   @ diyaudio.com
+SEARCH P3B69 [designer-forum] site:gearspace.com "Sound Skulptor MP573"   @ gearspace.com
+SEARCH PB287 [build-thread] "Sound Skulptor MP573" build OR clone OR DIY OR schematic   @ groupdiy.com / diyaudio.com / gearspace.com
+SEARCH P3246 [bench] "Sound Skulptor MP573" review measured THD "maximum input" OR "test point" OR bench   @ soundonsound.com / audiosciencereview.com / web
+SEARCH PC1C5 [bench] Carnhill VTB1148 audio transformer distortion % at 20Hz +dBu tested groupdiy   @ web
+SEARCH PF85E [bench] BA283AM distortion % vs level dBu tested harmonics 2nd 3rd groupdiy   @ web
+SEARCH PC911 [bench] BA283NV distortion % vs level dBu tested harmonics 2nd 3rd groupdiy   @ web
+SEARCH PC7BD [bench] Marinair 10468 audio transformer distortion % at 20Hz +dBu tested groupdiy   @ web
+SEARCH P2A64 [datasheet] BC550C datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH P8A10 [datasheet] 2N6488 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH PDE9A [datasheet] 2N7000 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH PEA0F [datasheet] 2SK170 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH P6396 [datasheet] TL074CN datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH PECBE [datasheet] VTB9045 audio transformer datasheet frequency response distortion graph   @ the maker's own page and its plots
+SEARCH PD11C [datasheet] VTB9045 audio transformer datasheet pdf RS components OR Farnell issue   @ distributors keep older issues: open each, look for graphs
+SEARCH P7367 [bench] VTB9045 audio transformer distortion % at 20Hz +dBu tested groupdiy   @ web
+SEARCH PCECC [datasheet] VTB1847 audio transformer datasheet frequency response distortion graph   @ the maker's own page and its plots
+SEARCH P220D [datasheet] VTB1847 audio transformer datasheet pdf RS components OR Farnell issue   @ distributors keep older issues: open each, look for graphs
+SEARCH PCF49 [bench] VTB1847 audio transformer distortion % at 20Hz +dBu tested groupdiy   @ web
+SEARCH PD3EF [web] Neve 1073 schematic service manual   @ web
+SEARCH P5D4C [bench] Neve 1073 measured THD frequency response   @ web
+SEARCH PB4A6 [designer-forum] Neve 1073 clone transformer substitute groupdiy   @ groupdiy.com
+SEARCH PF7A0 [web] Neve 1290 schematic service manual   @ web
+SEARCH P298A [bench] Neve 1290 measured THD frequency response   @ web
+SEARCH P2FB3 [designer-forum] Neve 1290 clone transformer substitute groupdiy   @ groupdiy.com
+SEARCH P037E [web] BA283 schematic service manual   @ web
+SEARCH PE96B [bench] BA283 measured THD frequency response   @ web
+SEARCH P02C5 [designer-forum] BA283 clone transformer substitute groupdiy   @ groupdiy.com
+SEARCH P9380 [patent] "Sound Skulptor MP573" patent Carnhill VTB1148 BA283AM BA283NV   @ patents.google.com
+SEARCH PE959 [datasheet] Carnhill VTB1148 datasheet   @ manufacturer site
+SEARCH PB184 [datasheet] BA283AM datasheet   @ manufacturer site
+SEARCH PA403 [datasheet] BA283NV datasheet   @ manufacturer site
+SEARCH P6165 [datasheet] Marinair 10468 datasheet   @ manufacturer site
+SEARCH PEC0D [web] "Sound Skulptor MP573" schematic manual service manual   @ web
+Then per row: `gmk.py sources fetch <class> <url> --quote "<exact sentence>" --plan <id> --root <P>`; if the site blocks it, open it in a browser and run `sources attach <class> <url> --text F --shot PNG --quote "..."` (`sources log` is for class project only; the release audit refuses it elsewhere); the gate refuses evidence that holds none of the row keywords.
+rc=0

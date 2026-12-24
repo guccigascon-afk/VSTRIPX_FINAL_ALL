@@ -1,0 +1,47 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/TS500_R1.net sources/read2.net
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/TS500_R1.net sources/read2.net
+# netlist netlist/TS500_R1.net sha256 82a5acf7
+# netlist sources/read2.net sha256 bff5bdbc
+NP_C_4_7e_10_1_2 (2)                       |NP_C_4_7e_10_1_2 (1) **Mismatch**
+NP_C_4_7e_11_1_2 (3)                       |NP_C_4_7e_11_1_2 (3)
+PP_XFMR_1_1_P1_BOTTOM_P1_TOP_S1_BOTTOM_S1_ |PP_XFMR_1_1_P1_BOTTOM_P1_TOP_S1_BOTTOM_S1_
+NP_R_6200_1_2 (1)                          |NP_R_6200_1_2 (1)
+NP_R_3900_1_2 (1)                          |NP_R_3900_1_2 (1)
+NP_R_10000_1_2 (9)                         |NP_R_10000_1_2 (9)
+PP_OPA2134_OPA2134_1_2_3_4_5_6_7_8 (7)     |PP_OPA2134_OPA2134_1_2_3_4_5_6_7_8 (7)
+NP_R_2200_1_2 (4)                          |NP_R_2200_1_2 (4)
+PP_POT_10kB_HI_LO_W (1)                    |PP_POT_10kB_HI_LO_W (1)
+NP_C_BP_1e_05_1_2 (3)                      |(no matching element)
+NP_R_100000_1_2 (2)                        |NP_R_100000_1_2 (2)
+PP_TESTPOINT___1 (10)                      |PP_TESTPOINT___1 (10)
+PP_SWITCH_DPDT_C_HI_LO (8)                 |PP_SWITCH_DPDT_C_HI_LO (1) **Mismatch**
+NP_R_5600_1_2 (6)                          |NP_R_5600_1_2 (5) **Mismatch**
+NP_R_1000_1_2 (3)                          |NP_R_1000_1_2 (3)
+NP_C_1e_08_1_2 (4)                         |NP_C_1e_08_1_2 (4)
+NP_C_2_2e_10_1_2 (2)                       |NP_C_2_2e_10_1_2 (2)
+PP_ZENER_Z2V4_A_K (2)                      |PP_ZENER_Z2V4_A_K (2)
+PP_D_1N914_A_K (3)                         |PP_D_1N914_A_K (3)
+NP_C_4_7e_07_1_2 (1)                       |NP_C_4_7e_07_1_2 (1)
+NP_R_3300_1_2 (4)                          |NP_R_3300_1_2 (4)
+NP_R_620_1_2 (5)                           |NP_R_620_1_2 (5)
+PP_HEAD_COIL_UNMARKED_1_2 (1)              |PP_HEAD_COIL_UNMARKED_1_2 (1)
+NP_C_BP_0_0001_1_2 (1)                     |(no matching element)
+NP_R_180000_1_2 (1)                        |NP_R_180000_1_2 (1)
+NP_R_22000_1_2 (1)                         |NP_R_22000_1_2 (1)
+NP_C_2_2e_08_1_2 (2)                       |NP_C_2_2e_08_1_2 (2)
+NP_R_15000_1_2 (2)                         |NP_R_15000_1_2 (2)
+NP_C_4_7e_09_1_2 (2)                       |NP_C_4_7e_09_1_2 (2)
+NP_R_8200_1_2 (1)                          |NP_R_8200_1_2 (1)
+NP_C_2_2e_09_1_2 (3)                       |NP_C_2_2e_09_1_2 (3)
+PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_8_ |PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_8_
+PP_BUSSED_RN_10M_2_3_4_5_6_COM (1)         |PP_BUSSED_RN_10M_2_3_4_5_6_COM (1)
+NP_C_6_8e_08_1_2 (2)                       |NP_C_6_8e_08_1_2 (2)
+NP_C_3_3e_08_1_2 (2)                       |NP_C_3_3e_08_1_2 (2)
+NP_C_4_7e_08_1_2 (1)                       |NP_C_4_7e_08_1_2 (1)
+NP_C_1_5e_08_1_2 (2)                       |NP_C_1_5e_08_1_2 (2)
+NP_C_6_8e_09_1_2 (1)                       |NP_C_6_8e_09_1_2 (1)
+NP_R_470000_1_2 (2)                        |NP_R_470000_1_2 (2)
+NP_R_1200_1_2 (2)                          |NP_R_1200_1_2 (2)
+Result: Netlists do not match.
+=> FAIL lvs
+rc=1

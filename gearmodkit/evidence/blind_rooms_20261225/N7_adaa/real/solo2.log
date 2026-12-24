@@ -1,0 +1,6 @@
+$ python3 -B solo2.py HIGH 0.1 8
+### HIGH 0.1 V solo high note 3.1 kHz, ref 64x | tubes 8x + op-amps 8x ADAA 4.7 | tubes 64x + op-amps 8x ADAA -5.5 | tubes 64x + op-amps 8x plain 9.5 | tubes 8x + op-amps 64x 5.2
+rc=0
+$ python3 -B solo2.py HIGH 0.085 8
+### HIGH 0.085 V solo high note 3.1 kHz, ref 64x | tubes 8x + op-amps 8x ADAA -0.1 | tubes 64x + op-amps 8x ADAA -7.2 | tubes 64x + op-amps 8x plain 6.9 | tubes 8x + op-amps 64x 1.2
+rc=0

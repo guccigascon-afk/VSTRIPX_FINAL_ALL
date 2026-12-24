@@ -1,0 +1,19 @@
+# sources/search_log.tsv — one row per source class searched (gmk sources plan|log|grep|fetch|attach|audit fill it; do not hand-write sha)
+# id	class	target	act	date	evidence	sha256	result	note
+S001	web	https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	BLOCKED	2026-12-24	sources/ev/S001.txt	97baee40b4e2a38efff7047d3570999687eca49b5c11f7a09d90bfe7ac981db8	-	tool=kit-fetch
+S002	web	https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html#browser	OPENED	2026-12-24	sources/ev/S002.txt	7be8b417fdfcccaac0ff90ff0be8bc799ca70260d2f34f3dbb5c221d90744b3f	FOUND	tool=browser
+S003	datasheet	https://www.barryrudolph.com/recall/manuals/carnhill_design_guide.pdf	BLOCKED	2026-12-24	sources/ev/S003.txt	801c11beb5bb2e7241fccac54d636c8599e3b47bbabb872909cc2d1c9ed50a59	-	tool=kit-fetch
+S004	bench	https://eprints.hud.ac.uk/id/eprint/35000/1/FINAL%20THESIS%20-%20Louis%20Woods.pdf	BLOCKED	2026-12-24	sources/ev/S004.txt	33d0e9fc31ccf2153498fd7d3b775694d24aefd2b0d614b4dafe59a29aa12ddc	-	tool=kit-fetch
+S005	bench	https://www.soundonsound.com/reviews/sound-skulptor-mp573-lunchbox	BLOCKED	2026-12-24	sources/ev/S005.txt	52a493bca6f90f439210044674dd71b342fbb39c4fab85bf0273f68d764a7294	-	tool=kit-fetch
+S007	bench	https://eprints.hud.ac.uk/id/eprint/35000/1/FINAL%20THESIS%20-%20Louis%20Woods.pdf#browser	OPENED	2026-12-24	sources/ev/S007.txt	5898dbbb17f64b42c11284fd0a0822ad218016a2b22529d0a986f50de51b3f54	FOUND	tool=browser
+S008	bench	https://www.soundonsound.com/reviews/sound-skulptor-mp573-lunchbox#browser	OPENED	2026-12-24	sources/ev/S008.txt	4221cd7c7e032b33ad5772bb44309b024cdbf2382451c4cefc0291b794f9ec40	FOUND	tool=browser
+S009	bench	https://jlmaudio.com/Neve%20transformer%20info.htm#browser	OPENED	2026-12-24	sources/ev/S009.txt	5730b0d87c1a82448c1521635566ccbaf48c5d22b5c7b6b50322d85050d36fec	FOUND	tool=browser
+S010	build-thread	https://groupdiy.com/threads/mp573-is-there.40529#browser	OPENED	2026-12-24	sources/ev/S010.txt	e187fa6997f7719a64be478400f3ecd00bf12bb5a97e62760326dba02d95976c	FOUND	tool=browser
+S011	designer-forum	https://groupdiy.com/threads/marinair-10468-t1444-green-meanie-input.13601#browser	OPENED	2026-12-24	sources/ev/S011.txt	724202384216ea1790c4936063ad5072a942147df0643a9f265b94169263212b	FOUND	tool=browser
+S012	designer-forum	https://groupdiy.com/threads/authentic-lo1166-neve-output-transformer.66523#browser	OPENED	2026-12-24	sources/ev/S012.txt	f154bc7afda1fcd5788d3b91c5d3a4bc17b5284c8edfd86595576bc7d1497fca	FOUND	tool=browser
+S013	designer-forum	https://groupdiy.com/threads/chinese-neve-lo1166-clone-golden-age-pre-73-output-transformer.79926/#browser	OPENED	2026-12-24	sources/ev/S013.txt	727632fa50009349b91a160e0263c10c8bb8f60ebaeedf8a92a5fea818d9d5cb	FOUND	tool=browser
+S014	repo	grep:MP573	OPENED	2026-12-24	sources/ev/S014.txt	3cfab775372500e22389ab9107307ef528fd679500a202a32a3faa50586e6758	FOUND	tool=kit-grep plan=P66F7 kw=
+S015	patent	https://patents.google.com/patent/GB765998A/en	BLOCKED	2026-12-24	sources/ev/S015.txt	7c94d1e5e80b7f02b4a82007e7fef9f1beb63322c57be4e3ffc8567228c5126d	-	tool=kit-fetch
+S016	patent	https://patents.google.com/patent/US4567443A/en	BLOCKED	2026-12-24	sources/ev/S016.txt	842c52dca29eeebdd74c75b6b8e1b2365e8d541981e40201d2f1bcec9dc8140e	-	tool=kit-fetch
+S017	datasheet	https://www.barryrudolph.com/recall/manuals/carnhill_design_guide.pdf#browser	OPENED	2026-12-24	sources/ev/S017.txt	a5cd0c90ab88f3c6163559f5309664f97f108aba34830751a7e03b4a43e7891b	NOT_FOUND	tool=browser  plan=PECBE kw=VTB9045
+S018	datasheet	https://www.audiomaintenance.com/downloads/carnhill_design_guide.pdf#browser	OPENED	2026-12-24	sources/ev/S018.txt	34a3d736d04f348f7a582254a2ed8105c4032d39e79b3fa91be6135b8f5ca512	NOT_FOUND	tool=browser  plan=PCECC kw=VTB1847

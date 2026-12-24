@@ -1,0 +1,47 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/MP573_R1.net sources/read2.net --save evidence/netgen.txt
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/MP573_R1.net sources/read2.net --save evidence/netgen.txt
+# netlist netlist/MP573_R1.net sha256 77c4a07e
+# netlist sources/read2.net sha256 c401718c
+Number of nets: 75 **Mismatch**            |Number of nets: 77 **Mismatch**
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: top                             |Circuit 2: top
+Net: A1IN                                  |Net: VN
+  PP_SWITCH_4x6_C_HI/p0 = 4                |  NP_R_270_1_2/(p0|p1) = 1
+  NP_R_27000_1_2/(p0|p1) = 1               |  NP_C_0_00033_1_2/(p0|p1) = 1
+  NP_C_1e_05_1_2/(p0|p1) = 1               |  NP_R_27000_1_2/(p0|p1) = 1
+                                           |  NP_R_5100_1_2/(p0|p1) = 1
+                                           |  PP_NPN_BC550C_B_C_E/p1 = 1
+                                           |
+Net: VN                                    |Net: T2b
+  NP_R_270_1_2/(p0|p1) = 1                 |  NP_R_12_1_2/(p0|p1) = 1
+  NP_C_0_00033_1_2/(p0|p1) = 1             |  NP_C_0_001_1_2/(p0|p1) = 1
+  NP_R_27000_1_2/(p0|p1) = 1               |  PP_XFMR_1_1_7_P1_BOTTOM_P1_TOP_P2_BOTTOM
+  NP_R_5100_1_2/(p0|p1) = 1                |  NP_R_68000_1_2/(p0|p1) = 1
+  PP_NPN_BC550C_B_C_E/p1 = 1               |  NP_C_0_00033_1_2/(p0|p1) = 1
+                                           |
+Net: VM                                    |Net: w47
+  NP_R_12_1_2/(p0|p1) = 1                  |  PP_DIODE_1N914_A_K/p1 = 1
+  NP_C_0_001_1_2/(p0|p1) = 1               |  NP_R_100000_1_2/(p0|p1) = 1
+  PP_XFMR_1_1_7_P1_BOTTOM_P1_TOP_P2_BOTTOM |  PP_NJF_2SK170_D_G_S/p0 = 1
+  NP_R_68000_1_2/(p0|p1) = 1               |  NP_C_0_00033_1_2/(p0|p1) = 1
+  NP_C_0_00033_1_2/(p0|p1) = 1             |  NP_R_470_1_2/(p0|p1) = 1
+                                           |
+Net: DIG                                   |Net: DIP
+  NP_R_4700_1_2/(p0|p1) = 1                |  PP_SWITCH_DPDT_C_LO_MID/p1 = 1
+  PP_DIODE_1N914_A_K/p0 = 1                |
+  PP_DIODE_1N914_A_K/p1 = 1                |
+  NP_R_2_2e_06_1_2/(p0|p1) = 1             |
+  PP_NJF_2SK170_D_G_S/p1 = 1               |
+                                           |
+Net: VDI                                   |Net: w49
+  PP_DIODE_1N914_A_K/p1 = 1                |  PP_NJF_2SK170_D_G_S/p1 = 1
+  NP_R_100000_1_2/(p0|p1) = 1              |
+  PP_NJF_2SK170_D_G_S/p0 = 1               |
+  NP_R_470_1_2/(p0|p1) = 1                 |
+  NP_C_0_00033_1_2/(p0|p1) = 1             |
+                                           |
+(no matching net)                          |Net: w53
+                                           |  NP_R_470_1_2/(p0|p1) = 1
+Result: Netlists do not match.
+=> FAIL lvs
+rc=1

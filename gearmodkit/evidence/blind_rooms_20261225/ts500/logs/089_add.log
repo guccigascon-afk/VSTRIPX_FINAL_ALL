@@ -1,0 +1,3 @@
+../gmk sources add ss_forum134 sources/ev/S006.txt --page 1 --note forum topic 134: AC levels TP1..TP7 of a working unit (JPK, maker); coil swap moves LF level --root .
+added ss_forum134 (file, sha=edf15fca) -> ./sources/manifest.tsv
+rc=0

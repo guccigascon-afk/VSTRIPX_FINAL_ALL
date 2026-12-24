@@ -1,0 +1,10 @@
+python3 -I handscripts/hd1_need.py
+JPK 1k             TP3/TP2 0.450 -> |Vhd/V2| 0.1838; pure L: wL 23.19 ohm L 3.69 mH
+t176 1k            TP3/TP2 0.357 -> |Vhd/V2| 0.1460; pure L: wL 18.30 ohm L 2.91 mH
+t176b 1k           TP3/TP2 0.410 -> |Vhd/V2| 0.1674; pure L: wL 21.06 ohm L 3.35 mH
+t134 good 100      TP3/TP2 0.466 -> |Vhd/V2| 0.0390; pure L: wL 4.83 ohm L 7.69 mH
+t134 bad coil 100  TP3/TP2 0.567 -> |Vhd/V2| 0.0474; pure L: wL 5.88 ohm L 9.36 mH
+80 TP2 3.53 V TP3 1.65 V |Vhd/V2| 0.0321 wL 3.98 L 7.92 mH; |Zf|/3k3 14.608
+1000 TP2 6.11 V TP3 2.70 V |Vhd/V2| 0.1805 wL 22.76 L 3.62 mH; |Zf|/3k3 2.448
+10000 TP2 12.89 V TP3 5.07 V |Vhd/V2| 0.3795 wL 50.87 L 0.81 mH; |Zf|/3k3 1.036
+rc=0

@@ -1,0 +1,3 @@
+../gmk sources add ss_ts500_lay04 sources/docs/ts500-layout-04.pdf --page 1-2 --note TS500 component layout --root /home/user/pl_ts500/work/TS500
+added ss_ts500_lay04 (file, sha=0254ca8f) -> /home/user/pl_ts500/work/TS500/sources/manifest.tsv
+rc=0

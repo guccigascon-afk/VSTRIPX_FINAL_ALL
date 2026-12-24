@@ -1,0 +1,14 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py bom-diff netlist/TS500_R1.net sources/BOM.csv --ignore-file sources/scope.tsv
+FAIL MAIN.HD1: value mismatch (netlist=UNMARKED, bom=Simulation coil)
+FAIL MAIN.T2: value mismatch (netlist=1:1, bom=1:2)
+FAIL MAIN.TP1: value mismatch (netlist=-, bom=Test pin)
+FAIL MAIN.TP2: value mismatch (netlist=-, bom=Test pin)
+FAIL MAIN.TP3: value mismatch (netlist=-, bom=Test pin)
+FAIL MAIN.TP4: value mismatch (netlist=-, bom=Test pin)
+FAIL MAIN.TP5: value mismatch (netlist=-, bom=Test pin)
+FAIL MAIN.TP6: value mismatch (netlist=-, bom=Test pin)
+FAIL MAIN.TP7: value mismatch (netlist=-, bom=Test pin)
+FAIL MAIN.TP8: value mismatch (netlist=-, bom=Test pin)
+FAIL MAIN.TP9: value mismatch (netlist=-, bom=Test pin)
+FAIL MAIN.TP10: value mismatch (netlist=-, bom=Test pin)
+rc=1

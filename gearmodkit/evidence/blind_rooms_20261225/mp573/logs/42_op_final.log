@@ -1,0 +1,16 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py spice op MP573/netlist/MP573_R1.net --models MP573/spice/models.lib --map MP573/sync_map.tsv --set SW4?40=HI,SW3=HI,P1=0.5 --print TP4,VM,A2OUT,E1,E2,E3,C1N,C2N,FBK,C4N,B6
+# gmk 0.16.31 spice op | netlist MP573/netlist/MP573_R1.net sha256 77c4a07e | set SW4?40=HI,SW3=HI,P1=0.5 | models MP573/spice/models.lib 685f741e | map MP573/sync_map.tsv | load - | rs 0
+# OPEN (not modelled): -
+# models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N6488 UNVERIFIED, 2SK170 UNVERIFIED, BC550C UNVERIFIED
+v(tp4) = 2.9999269721e+00
+v(vm) = 2.3222308710e+01
+v(a2out) = 2.2447974628e+01
+v(e1) = 1.9726445491e+00
+v(e2) = 3.4293407945e+00
+v(e3) = 1.2568917627e+01
+v(c1n) = 4.0837124172e+00
+v(c2n) = 1.3253679076e+01
+v(fbk) = 3.3540802057e-01
+v(c4n) = 4.1981374150e+00
+v(b6) = 3.5808622657e+00
+rc=0

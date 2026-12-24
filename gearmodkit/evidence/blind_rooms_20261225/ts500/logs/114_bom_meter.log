@@ -1,0 +1,13 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py bom-parse sources/docs/partslist04_meter.txt -o sources/BOM_meter.csv --board METER
+line 23: printed qty 4, but 2 ref(s): D13 D16
+line 1: not read: Meter
+line 27: not read: 4 pins 1 SIL 2.54 header 18mm
+line 28: not read: PCB 1 PCB
+line 30: not read: (1) Data can be changed without notice
+line 31: not read: (1) Les donnée peuvent être modifiées sans préavis
+line 32: not read: Schematic Rev 1.5 - PCB Rev 1.5
+line 33: not read: Last modified : 22/08/2025
+line 38: not read: Page 3/3 Copyright ©2016-today SoundSkulptor
+PASS bom-parse | 47 refs in 25 rows -> sources/BOM_meter.csv | 3 row(s) not fitted | 8 line(s) not read (listed above: check that none is a part)
+NEXT `gmk.py sources plan --root <Project>` (the list saved as sources/BOM.csv): it now searches by part
+rc=0

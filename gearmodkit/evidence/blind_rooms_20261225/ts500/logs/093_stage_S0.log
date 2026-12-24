@@ -1,0 +1,7 @@
+../gmk stage check S0 --root .
+== gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          PASS
+current     S1
+=> PASS
+rc=0

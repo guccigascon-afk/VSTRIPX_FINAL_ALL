@@ -1,0 +1,18 @@
+## kit 72770af
+$ gmk.py os-pick netlist/MP566_R2.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --set RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 --vfs-in 0.0081 --vfs-out 22 --dbfs -18,0
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+WARN os-pick: high-gain stage detected (peak gain +49.1 dB > +20 dB with --vfs-in 0.0081); verify preamp input calibration (--vfs-in / --levels).
+os-pick: building and measuring the product at 2x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+# cmd: python3 -I ../../w/xo/gearmodkit/kit/tools/gmk.py os-pick netlist/MP566_R2.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --set RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 --vfs-in 0.0081 --vfs-out 22 --dbfs -18,0
+# gmk 0.16.31 os-pick | netlist netlist/MP566_R2.net sha256 e6b312fb
+os-pick netlist/MP566_R2.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.0081/22, levels [-18.0, 0.0] dBFS ([-60.62, -42.62] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 ; RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=1,P2=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR    -4.8 dB @  15270 Hz (cymbal noise 5-16 kHz @ -60.62 dBu) | lin -0.14 dB/-2.2 deg, alias -7.9 dB | +6 dBFS stable | CPU 16.08 % | PASS
+auto-linearize at 2x, levels [-60.62, -42.62, np.float64(-36.6)] dBu (the last one = +6 dBFS or the top of --levels), 6 nonlinear part(s):
+  kept nonlinear (heard)    : -
+  constant, nobody hears it : D3, D4, V1A, V1B, U1A, U2A
+os-pick: building and measuring the product at 2x with the lighter circuit (D3,D4,V1A,V1B,U1A,U2A) (needs ~2 bridge build(s) + C++ compile, up to a few min)
+  2x lighter: worst NMR    -4.8 dB @  15270 Hz (cymbal noise 5-16 kHz @ -42.62 dBu) | lin -0.14 dB/-2.2 deg, alias -7.9 dB | +6 dBFS stable | CPU 4.24 % | PASS
+FAIL os-pick: every curve became a constant (D3,D4,V1A,V1B,U1A,U2A) in every setting: the product would hold no tube, transistor or op-amp curve at all. The levels are too low: the output holds 1 % of distortion from -23.0 dBu in. Run again with 0 dBFS at that level: --vfs-in 0.0778 --vfs-out 22 (or raise --levels to there), and give the same pair to dk bridge
+(saved evidence/os_pick_MP566_R2_INP-INN_OUTP-OUTN_CN2-HI-P1-0.5-P2-0.5-RLY1-LO-RLY2-HI-SW1-HI-SW2-MID-SW3-HI_05423fdd.txt)
+rc=1

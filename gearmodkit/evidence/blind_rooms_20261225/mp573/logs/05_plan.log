@@ -1,0 +1,15 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources plan --root MP573
+WARN every row about the circuit names this machine only: add to the Gate `- family: <the original circuit, its sister units>` (own design: `- family: NONE <reason>`), then run this again
+sources plan: gear=MP573 gaps=0 rows=10 TODO=10 -> sources/search_plan.tsv
+GREP P66F7 [repo] gmk.py sources grep --root <P> --plan P66F7   (pattern: MP573)
+SEARCH P6F33 [project] MP573   @ Claude Project knowledge (project_search)
+SEARCH P0890 [designer-forum] site:groupdiy.com "MP573"   @ groupdiy.com
+SEARCH P5552 [designer-forum] site:diyaudio.com "MP573"   @ diyaudio.com
+SEARCH PC173 [designer-forum] site:gearspace.com "MP573"   @ gearspace.com
+SEARCH P9132 [build-thread] "MP573" build OR clone OR DIY OR schematic   @ groupdiy.com / diyaudio.com / gearspace.com
+SEARCH P996D [bench] "MP573" review measured THD "maximum input" OR "test point" OR bench   @ soundonsound.com / audiosciencereview.com / web
+SEARCH PA1F0 [patent] "MP573" patent   @ patents.google.com
+SEARCH P8D52 [datasheet] MP573 datasheet   @ manufacturer site / alldatasheet.com
+SEARCH PBC45 [web] "MP573" schematic manual service manual   @ web
+Then per row: `gmk.py sources fetch <class> <url> --quote "<exact sentence>" --plan <id> --root <P>`; if the site blocks it, open it in a browser and run `sources attach <class> <url> --text F --shot PNG --quote "..."` (`sources log` is for class project only; the release audit refuses it elsewhere); the gate refuses evidence that holds none of the row keywords.
+rc=0

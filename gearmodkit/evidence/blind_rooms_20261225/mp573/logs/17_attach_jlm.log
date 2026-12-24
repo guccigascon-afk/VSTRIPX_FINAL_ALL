@@ -1,0 +1,3 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources attach bench https://jlmaudio.com/Neve%20transformer%20info.htm --text dl/jlm_neve.md --quote 0.5% THD @ +7dBM & 1% @ +9dBM at 20Hz --root MP573
+logged S009 [bench] https://jlmaudio.com/Neve%20transformer%20info.htm#browser OPENED FOUND tool=browser evidence=sources/ev/S009.txt sha=b035d512032a
+rc=0

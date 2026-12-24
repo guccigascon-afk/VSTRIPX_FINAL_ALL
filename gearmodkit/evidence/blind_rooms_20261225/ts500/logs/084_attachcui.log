@@ -1,0 +1,3 @@
+../gmk sources attach datasheet https://carnhill.co.uk/wp-content/uploads/2019/07/CUI30A04E.pdf --text ../dl/cui.txt --quote Primary inductance @ 1kHz, 1V: 1H min. (windings in series) --shot ../img/cui-1.png --root .
+logged S009 [datasheet] https://carnhill.co.uk/wp-content/uploads/2019/07/CUI30A04E.pdf#browser OPENED FOUND tool=browser evidence=sources/ev/S009.txt sha=7011c098ca9c
+rc=0

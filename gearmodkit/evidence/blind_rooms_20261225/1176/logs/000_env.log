@@ -1,0 +1,4 @@
+$ bash /home/user/pl_1176/setup_gmk_env.sh /home/user/pl_1176/kit/gear-mod-kit/kit
+E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 2852 (apt-get)
+E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using it?
+rc=100

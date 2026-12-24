@@ -1,0 +1,192 @@
+$ python3 -I /home/user/pl_1176/kit/gear-mod-kit/kit/tools/extra/s1_check.py bom-parse UA1176LN/sources/mnats_revD_v22.pdf -o UA1176LN/sources/BOM.csv --board MAIN
+line 2: not read: 30V
+line 4: not read: SIGNAL PREAMP
+line 10: not read: TO METER SWITCH
+line 21: not read: +
+line 27: not read: 2N3391
+line 29: not read: ALTRAN C-3837-1 .15uF BLK ORN
+line 35: not read: 8 2N3391 2N3391 Y
+line 44: not read: +
+line 49: not read: 6
+line 58: not read: +
+line 61: not read: PIN 1 XLR VIOLET
+line 80: not read: GR METER DRIVER
+line 81: not read: / /
+line 82: not read: / /
+line 83: not read: / /
+line 84: not read: GR / /
+line 85: not read: / ____________________________________________________________________ /
+line 86: not read: ___ +8
+line 88: not read: /
+line 90: not read: ROTARY SWITCH VERSION)
+line 91: not read: GR CONTROL AMP POWER SUPPLY
+line 94: not read: / +4
+line 111: not read: +
+line 116: not read: +
+line 124: not read: +
+line 132: not read: ATTACK 1N4003
+line 138: not read: +
+line 143: not read: +
+line 162: not read: +
+line 173: not read: BILL OF MATERIALS FOR MNATS 1176LN REV D VERSION 2.2 BOARDS
+line 177: not read: QUANTITY VALUE DESCRIPTION DESIGNATION NOTES
+line 217: not read: 1 1N914 DIODE CR1
+line 219: not read: 2 FDH333 DIODE HIGH CONDUCTANCE CR2,CR3 DO NOT SUBSTITUTE
+line 221: not read: 1 1N4740A ZENER CR6 10V
+line 223: not read: 4 1N4003 RECTIFIER CR7,CR8,CR9,CR10
+line 231: not read: OR SUB 2N5088 – USE ALTERNATE
+line 233: not read: BASE PADS ON PCB. REFER
+line 235: not read: TO DATASHEET FOR PINOUT
+line 318: not read: OR USE FRONT PANEL
+line 342: not read: ADDITIONAL COMPONENTS
+line 343: not read: 1 600 OHM T ATTENUATOR
+line 347: not read: 1 5002 OUTPUT TRANSFORMER FROM HAIRBALL AUDIO
+line 349: not read: 1 CM96731 OUTPUT TRANSFORMER ALTERNATE OUTPUT FROM CINEMAG
+line 351: not read: 1 50V CT POWER TRANSFORMER ~30VA
+FAIL line 5: R17: no value: R17
+FAIL line 7: R26: no value: R26
+FAIL line 8: C15: R33 on the same line not read (in a .txt copy write one part per line, `R1 10k`): 68k 10pF R33 C15
+FAIL line 11: R14: R13 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R13 R14 X
+FAIL line 12: R29: 22k or 1M? (in a .txt copy write one part per line, `R1 10k`): 1M 22k R29 BRN
+FAIL line 14: C10: no value: C10
+FAIL line 16: R24: no value: R24
+FAIL line 25: R9: R1 T1 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R1 T1 R9
+FAIL line 30: Q6: Q5 on the same line not read (in a .txt copy write one part per line, `R1 10k`): Q4 Q5 Q6
+FAIL line 33: Q3: 1k or 27k or 2N3707? (in a .txt copy write one part per line, `R1 10k`): PIN 2 XLR 4 27k 1k Q3 2N3707 PIN 3 XLR
+FAIL line 34: Q2: no value: Q2
+FAIL line 37: C14: Q1 R25 on the same line not read (in a .txt copy write one part per line, `R1 10k`): Q1 R25 C14 TO METER SWITCH
+FAIL line 39: C2: 2N5457 or 5? (in a .txt copy write one part per line, `R1 10k`): 5 2N5457 C2
+FAIL line 45: R11: R18 on the same line not read (in a .txt copy write one part per line, `R1 10k`): CW R18 R11 1uF C12 WHTRED
+FAIL line 46: R27: C28 on the same line not read (in a .txt copy write one part per line, `R1 10k`): C28 27pF 82 + R27
+FAIL line 51: C13: R31 on the same line not read (in a .txt copy write one part per line, `R1 10k`): 270R + R31 C13 GREY
+FAIL line 53: R32: R10 on the same line not read (in a .txt copy write one part per line, `R1 10k`): PIN 3 XLR R10 R32
+FAIL line 59: R23: R84 R85 C5 on the same line not read (in a .txt copy write one part per line, `R1 10k`): 10k R84 R85 R12 C5 R23 39R
+FAIL line 62: R15: C9 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R6 C9 R15
+FAIL line 63: R28: 6.8k or 2.2M? (in a .txt copy write one part per line, `R1 10k`): CHASSIS 2.2M .22uF 6.8k R28
+FAIL line 66: C3: C6 on the same line not read (in a .txt copy write one part per line, `R1 10k`): .22uF R7 C6 C3
+FAIL line 70: R86: no value: R86
+FAIL line 72: R63: R21 R20 R19 R78 R61 R62 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R21 R20 R19 R78 R61 R62 R63
+FAIL line 77: R64: R22 R58 R45 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R22 R58 R45 R64
+FAIL line 89: R77: no value: R77
+FAIL line 93: R79: no value: R79
+FAIL line 99: R65: / or 7824? (in a .txt copy write one part per line, `R1 10k`): R65 / 4.7k 7824 1N4003 AC1
+FAIL line 117: C25: C23 on the same line not read (in a .txt copy write one part per line, `R1 10k`): 44.2k C23 C25
+FAIL line 119: Q8: 470: the qty or the value? (in a .txt copy write one part per line, `R1 10k`): Q8 470
+FAIL line 125: Q10: Q11 on the same line not read (in a .txt copy write one part per line, `R1 10k`): Q11 R36 Q10
+FAIL line 126: R74: C18 on the same line not read (in a .txt copy write one part per line, `R1 10k`): 2N5457 R74 1M 2N3707 C18 R89
+FAIL line 128: R42: C17 on the same line not read (in a .txt copy write one part per line, `R1 10k`): C17 R42 47uF 6.8uF DIODE 220 CT
+FAIL line 129: Q7: 1uF or 182k? (in a .txt copy write one part per line, `R1 10k`): 1uF Q7 182k +
+FAIL line 130: Q9: no value: Q9
+FAIL line 133: R52: R40 R49 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R40 R49 R52 CR6
+FAIL line 149: R81: R56 R82 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R56 R82 R81 1N4003
+FAIL line 150: R41: RELEASE or 1k? (in a .txt copy write one part per line, `R1 10k`): R41 RELEASE 1k 1k
+FAIL line 152: R57: R44 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R44 180 R57
+FAIL line 154: R69: R68 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R68 R69 2k
+FAIL line 155: C21: R66 R53 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R66 R53 C21
+FAIL line 164: C20: R76 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R76 C20 CR3 10k
+FAIL line 166: R59: + or 4.7k? (in a .txt copy write one part per line, `R1 10k`): 4.7k + R59
+FAIL line 168: R73: R72 on the same line not read (in a .txt copy write one part per line, `R1 10k`): R72 R73 3.9k
+FAIL line 171: R71: no value: R71
+FAIL line 179: C1: CAPACITOR FILM or 1uF? (in a .txt copy write one part per line, `R1 10k`): 1 1uF CAPACITOR FILM C1
+FAIL line 181: C2: CAPACITOR CERAMIC or 27pF? (in a .txt copy write one part per line, `R1 10k`): 1 27pF CAPACITOR CERAMIC C2
+FAIL line 183: C3 C6: CAPACITOR MICA or 200pF? (in a .txt copy write one part per line, `R1 10k`): 2 200pF CAPACITOR MICA C3,C6
+FAIL line 185: C4 C5 C12 C21 C28: 35V or 100uF? (in a .txt copy write one part per line, `R1 10k`): 5 100uF CAPACITOR ELECTROLYTIC C4,C5,C12,C21,C28 35V
+FAIL line 187: C7 C10 C17: CAP ELEC OR FILM or 1uF? (in a .txt copy write one part per line, `R1 10k`): 3 1uF CAP ELEC OR FILM C7,C10,C17
+FAIL C8: two values: OUTPUT (line 28) and CAPACITOR FILM (line 189)
+FAIL C22: two values: CHASSIS (line 65) and CAPACITOR FILM (line 191)
+FAIL line 193: C10 C17: CAP ELEC OR FILM or 1uF? (in a .txt copy write one part per line, `R1 10k`): 2 1uF CAP ELEC OR FILM C10,C17
+FAIL line 195: C11: CAPACITOR CERAMIC or 10pF? (in a .txt copy write one part per line, `R1 10k`): 1 10pF CAPACITOR CERAMIC C11
+FAIL line 197: C13: CAPACITOR CERAMIC or 270pF? (in a .txt copy write one part per line, `R1 10k`): 1 270pF CAPACITOR CERAMIC C13
+FAIL line 203: C17: CAP ELEC OR FILM or 1uF? (in a .txt copy write one part per line, `R1 10k`): 1 1uF CAP ELEC OR FILM C17
+FAIL line 205: C18: 35V or 47uF? (in a .txt copy write one part per line, `R1 10k`): 1 47uF CAPACITOR ELECTROLYTIC C18 35V
+FAIL line 207: C19 C20: CAPACITOR TANTALUM or 6.8uF? (in a .txt copy write one part per line, `R1 10k`): 2 6.8uF CAPACITOR TANTALUM C19,C20,
+FAIL line 209: C23: 35V or 6.8uF? (in a .txt copy write one part per line, `R1 10k`): 1 6.8uF CAPACITOR ELECTROLYTIC C23 35V
+FAIL line 211: C24: 35V or 2200uF? (in a .txt copy write one part per line, `R1 10k`): 1 2200uF CAPACITOR ELECTROLYTIC C24 35V
+FAIL line 213: C25 C26: 50V or 2200uF? (in a .txt copy write one part per line, `R1 10k`): 2 2200uF CAPACITOR ELECTROLYTIC C25,C26 50V
+FAIL C27: two values: /___ (line 102) and ON RATIO BOARD (line 215)
+FAIL line 225: Q1 Q11: TRANSISTOR FET or 2N5457? (in a .txt copy write one part per line, `R1 10k`): 2 2N5457 TRANSISTOR FET Q1,Q11
+FAIL line 227: Q2 Q3 Q4 Q14: TRANSISTOR BIPOLAR or 2N3391? (in a .txt copy write one part per line, `R1 10k`): 4 2N3391 TRANSISTOR BIPOLAR Q2,Q3,Q4,Q14
+FAIL line 229: Q7 Q8 Q9 Q10: Q5 Q12 Q13 Q12 on the same line not read (in a .txt copy write one part per line, `R1 10k`): 7 2N3707 TRANSISTOR BIPOLAR Q5,Q7,Q8,Q9,Q10,Q12,Q13 Q7-Q10 HFE >250;Q12-Q13 MATCHED
+FAIL line 237: Q6: TRANSISTOR BIPOLAR or 2N3053? (in a .txt copy write one part per line, `R1 10k`): 1 2N3053 TRANSISTOR BIPOLAR Q6 USE TO-5 HEATSINK
+FAIL line 239: R4: RESISTOR 1/4 WATT or 270R? (in a .txt copy write one part per line, `R1 10k`): 1 270R RESISTOR 1/4 WATT R4
+FAIL line 241: R5 R28: RESISTOR 1/4 WATT or 27k? (in a .txt copy write one part per line, `R1 10k`): 2 27k RESISTOR 1/4 WATT R5,R28
+FAIL line 243: R6 R7: RESISTOR 1/4 WATT or 2.2M? (in a .txt copy write one part per line, `R1 10k`): 2 2.2M RESISTOR 1/4 WATT R6,R7
+FAIL line 245: R8 R81 R82: RESISTOR 1/4 WATT or 1k? (in a .txt copy write one part per line, `R1 10k`): 3 1k RESISTOR 1/4 WATT R8,R81,R82
+FAIL line 247: R9: RESISTOR 1/4 WATT or 560k? (in a .txt copy write one part per line, `R1 10k`): 1 560k RESISTOR 1/4 WATT R9
+FAIL line 249: R10 R31 R35 R66: RESISTOR 1/4 WATT or 10k? (in a .txt copy write one part per line, `R1 10k`): 4 10k RESISTOR 1/4 WATT R10,R31,R35,R66
+FAIL line 251: R11: RESISTOR 1/4 WATT or 82? (in a .txt copy write one part per line, `R1 10k`): 1 82 RESISTOR 1/4 WATT R11
+FAIL line 253: R12: RESISTOR 1/4 WATT or 1.8k? (in a .txt copy write one part per line, `R1 10k`): 1 1.8k RESISTOR 1/4 WATT R12
+FAIL line 255: R13 R36: RESISTOR 1/4 WATT or 1M? (in a .txt copy write one part per line, `R1 10k`): 2 1M RESISTOR 1/4 WATT R13,R36
+FAIL line 257: R14: RESISTOR 1/4 WATT or 22k? (in a .txt copy write one part per line, `R1 10k`): 1 22k RESISTOR 1/4 WATT R14
+FAIL line 259: R15 R17: RESISTOR 1/4 WATT or 6.8k? (in a .txt copy write one part per line, `R1 10k`): 2 6.8k RESISTOR 1/4 WATT R15,R17
+FAIL line 261: R16: ON METER BOARD or 3.6k? (in a .txt copy write one part per line, `R1 10k`): 1 3.6k RESISTOR 1/4 WATT R16 ON METER BOARD
+FAIL line 263: R18 R50 R84: 180: the qty or the value? (in a .txt copy write one part per line, `R1 10k`): 3 180 RESISTOR 1/4 WATT R18,R50,R84
+FAIL line 265: R19: R26 on the same line not read (in a .txt copy write one part per line, `R1 10k`): 2 68k RESISTOR 1/4 WATT R19,R26 R19 RATIO BOARD
+FAIL line 267: R78: R20 R21 on the same line not read (in a .txt copy write one part per line, `R1 10k`): 3 56k RESISTOR 1/4 WATT R20,R21,R78 R78 RATIO BOARD
+FAIL line 269: R22 R38 R46 R52 R53: RESISTOR 1/4 WATT or 47k? (in a .txt copy write one part per line, `R1 10k`): 5 47k RESISTOR 1/4 WATT R22,R38,R46,R52,R53
+FAIL line 271: R23: AUDIO TAPER or 250k? (in a .txt copy write one part per line, `R1 10k`): 1 250k POTENTIOMETER R23 AUDIO TAPER
+FAIL line 273: R24 R25 R74: RESISTOR 1/4 WATT or 2.7M? (in a .txt copy write one part per line, `R1 10k`): 3 2.7M RESISTOR 1/4 WATT R24,R25,R74
+FAIL line 275: R63: R27 R64 R68 R69 R72 on the same line not read (in a .txt copy write one part per line, `R1 10k`): 6 1.5k RESISTOR 1/4 WATT R27,R63,R64,R68,R69,R72 R63 RATIO BOARD
+FAIL line 277: R29: RESISTOR 1/4 WATT or 1.2M? (in a .txt copy write one part per line, `R1 10k`): 1 1.2M RESISTOR 1/4 WATT R29
+FAIL line 279: R30: RESISTOR 1/4 WATT or 150k? (in a .txt copy write one part per line, `R1 10k`): 1 150k RESISTOR 1/4 WATT R30
+FAIL line 281: R32: RESISTOR 1/4 WATT or 39R? (in a .txt copy write one part per line, `R1 10k`): 1 39R RESISTOR 1/4 WATT R32
+FAIL line 282: R33 R62: RESISTOR 1/4 WATT or 560R? (in a .txt copy write one part per line, `R1 10k`): 2 560R RESISTOR 1/4 WATT R33,R62
+FAIL line 284: R34 R76 R77: RESISTOR 1/4 WATT or 8.2k? (in a .txt copy write one part per line, `R1 10k`): 3 8.2k RESISTOR 1/4 WATT R34,R76,R77
+FAIL line 286: R37: RESISTOR 1/4 WATT or 470k? (in a .txt copy write one part per line, `R1 10k`): 1 470k RESISTOR 1/4 WATT R37
+FAIL line 288: R39 R51 R70: RESISTOR 1/4 WATT or 4.7k? (in a .txt copy write one part per line, `R1 10k`): 3 4.7k RESISTOR 1/4 WATT R39,R51,R70
+FAIL line 290: R40 R49: RESISTOR 1/4 WATT or 2.4k? (in a .txt copy write one part per line, `R1 10k`): 2 2.4k RESISTOR 1/4 WATT R40,R49
+FAIL line 292: R41: 270: the qty or the value? (in a .txt copy write one part per line, `R1 10k`): 1 270 RESISTOR 1/4 WATT R41
+FAIL line 294: R42: RESISTOR 1/4 WATT or 182k? (in a .txt copy write one part per line, `R1 10k`): 1 182k RESISTOR 1/4 WATT R42
+FAIL line 296: R43: RESISTOR 1/4 WATT or 38.3k? (in a .txt copy write one part per line, `R1 10k`): 1 38.3k RESISTOR 1/4 WATT R43
+FAIL line 298: R44: TRACKING ADJUSTMENT or 1k? (in a .txt copy write one part per line, `R1 10k`): 1 1k TRIMMER POTENTIOMETER R44 TRACKING ADJUSTMENT
+FAIL line 300: R45: RATIO BOARD or 10M? (in a .txt copy write one part per line, `R1 10k`): 1 10M RESISTOR 1/4 WATT R45 RATIO BOARD
+FAIL line 302: R47: RESISTOR 1/4 WATT or 44.2k? (in a .txt copy write one part per line, `R1 10k`): 1 44.2k RESISTOR 1/4 WATT R47
+FAIL line 304: R48: RESISTOR 1/4 WATT or 7.68k? (in a .txt copy write one part per line, `R1 10k`): 1 7.68k RESISTOR 1/4 WATT R48
+FAIL line 306: R54 R61: 470: the qty or the value? (in a .txt copy write one part per line, `R1 10k`): 2 470 RESISTOR 1/4 WATT R54,R61 RATIO BOARD
+FAIL line 308: R55: ATTACK POT or 25k? (in a .txt copy write one part per line, `R1 10k`): 1 25k POTENTIOMETER R55 ATTACK POT
+FAIL line 310: R56: RELEASE POT or 5M? (in a .txt copy write one part per line, `R1 10k`): 1 5M POTENTIOMETER R56 RELEASE POT
+FAIL line 312: R57: RESISTOR 1/4 WATT or 270k? (in a .txt copy write one part per line, `R1 10k`): 1 270k RESISTOR 1/4 WATT R57
+FAIL line 314: R58 R85: 150: the qty or the value? (in a .txt copy write one part per line, `R1 10k`): 2 150 RESISTOR 1/4 WATT R58,R85
+FAIL line 316: R59 R71 R75: MULTITURN or 2k? (in a .txt copy write one part per line, `R1 10k`): 3 2k var TRIMMER POTENTIOMETER R59,R71,R75 MULTITURN
+FAIL line 322: R60 R67: RESISTOR 1/4 WATT or 3.9k? (in a .txt copy write one part per line, `R1 10k`): 2 3.9k RESISTOR 1/4 WATT R60,R67
+FAIL line 324: R65: RATIO BOARD or 3.9M? (in a .txt copy write one part per line, `R1 10k`): 1 3.9M RESISTOR 1/4 WATT R65 RATIO BOARD
+FAIL line 326: R73: RESISTOR 1/4 WATT or 680R? (in a .txt copy write one part per line, `R1 10k`): 1 680R RESISTOR 1/4 WATT R73
+FAIL line 328: R79: RESISTOR 1/4 WATT or 15k? (in a .txt copy write one part per line, `R1 10k`): 1 15k RESISTOR 1/4 WATT R79
+FAIL line 330: R86: DISTORTION TRIM or 100R? (in a .txt copy write one part per line, `R1 10k`): 1 100R TRIMMER POTENTIOMETER R86 DISTORTION TRIM
+FAIL line 332: R87: MOUNT ABOVE BOARD or 1.1k? (in a .txt copy write one part per line, `R1 10k`): 1 1.1k RESISTOR 1 WATT R87 MOUNT ABOVE BOARD
+FAIL line 334: R89: RESISTOR 1/4 WATT or 220R? (in a .txt copy write one part per line, `R1 10k`): 1 220R RESISTOR 1/4 WATT R89
+FAIL line 336: VR1: VOLTAGE REGULATOR or 7824? (in a .txt copy write one part per line, `R1 10k`): 1 7824 VOLTAGE REGULATOR VR1 USE TO-220 HEATSINK
+FAIL S2: two values: 2.7M (line 127) and LORLIN ROTARY SWITCH (line 338)
+FAIL line 345: T1: INPUT TRANSFORMER or C-3837-1? (in a .txt copy write one part per line, `R1 10k`): 1 C-3837-1 INPUT TRANSFORMER T1 FROM HAIRBALL AUDIO
+FAIL line 3: holds a part but was not understood (one part per line, as many cells as the header): 8.2k
+FAIL line 9: holds a part but was not understood (one part per line, as many cells as the header): 560R .0047uF
+FAIL line 13: holds a part but was not understood (one part per line, as many cells as the header): 1.2M BLUE
+FAIL line 15: holds a part but was not understood (one part per line, as many cells as the header): 1uF PIN 2 XLR
+FAIL line 23: holds a part but was not understood (one part per line, as many cells as the header): 2.7M YEL
+FAIL line 24: holds a part but was not understood (one part per line, as many cells as the header): 100uF
+FAIL line 26: holds a part but was not understood (one part per line, as many cells as the header): 560k
+FAIL line 32: holds a part but was not understood (one part per line, as many cells as the header): CW CW 1uF 2N3391 2N3053
+FAIL line 47: holds a part but was not understood (one part per line, as many cells as the header): 1 180 100uF CHASSIS
+FAIL line 48: holds a part but was not understood (one part per line, as many cells as the header): 100uF 1.5k CR1
+FAIL line 52: holds a part but was not understood (one part per line, as many cells as the header): 10k 270pF
+FAIL line 60: holds a part but was not understood (one part per line, as many cells as the header): 180 150 1.8k 100uF OUTPUT
+FAIL line 64: holds a part but was not understood (one part per line, as many cells as the header): 27k
+FAIL line 67: holds a part but was not understood (one part per line, as many cells as the header): 2.2M 200pF 200pF
+FAIL line 71: holds a part but was not understood (one part per line, as many cells as the header): 100R
+FAIL line 73: holds a part but was not understood (one part per line, as many cells as the header): 56k 56k 68k 56k 470 560 1.5k
+FAIL line 78: holds a part but was not understood (one part per line, as many cells as the header): 47k S4(A) 150 10M S4(B) 1.5k
+FAIL line 87: holds a part but was not understood (one part per line, as many cells as the header): (R77 NOT USED IN GR OFF
+FAIL line 92: holds a part but was not understood (one part per line, as many cells as the header): 8.2k
+FAIL line 96: holds a part but was not understood (one part per line, as many cells as the header): 15k / 30V
+FAIL line 97: holds a part but was not understood (one part per line, as many cells as the header): / 3.6k
+FAIL line 105: holds a part but was not understood (one part per line, as many cells as the header): 47k 1.1k
+FAIL line 144: holds a part but was not understood (one part per line, as many cells as the header): R37 R39 2.4k R43 2.4k
+FAIL line 145: holds a part but was not understood (one part per line, as many cells as the header): Q12 Q13 470k R48 47k 1N4740A C24 C26
+FAIL line 146: holds a part but was not understood (one part per line, as many cells as the header): 4.7k 38.3k 2200uF 2200uF
+FAIL line 147: holds a part but was not understood (one part per line, as many cells as the header): 2N3707 7.68k
+FAIL line 156: holds a part but was not understood (one part per line, as many cells as the header): 10k 1.5k 1.5k 100uF
+FAIL line 169: holds a part but was not understood (one part per line, as many cells as the header): 1.5k 680
+FAIL line 172: holds a part but was not understood (one part per line, as many cells as the header): 2k
+FAIL line 320: holds a part but was not understood (one part per line, as many cells as the header): POT FOR R71 “0” SET
+FAIL bom-parse: 145 line(s) to settle by hand | 41 refs in 44 rows -> UA1176LN/sources/BOM.csv | 0 row(s) not fitted | 44 line(s) not read (listed above: check that none is a part)
+rc=1
