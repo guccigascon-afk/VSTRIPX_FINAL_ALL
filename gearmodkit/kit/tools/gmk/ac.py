@@ -199,6 +199,7 @@ def cmd_ac(a):
     sets = parse_sets(opt['--set'])
     gnd = set(opt['--gnd'].split(','))
     pair = lambda s: (s.split(',') + [None])[:2]
+    if opt['--sens']: sens_tol(opt['--sens'])
     f0, f1, n = freq_range(opt['--f'])
     freqs = [f0] if n == 1 else [f0 * (f1 / f0) ** (i / (n - 1)) for i in range(n)]
     if opt['--map'] is not None: check_map(opt['--map'])
@@ -207,16 +208,18 @@ def cmd_ac(a):
     src, dst = pair(opt['--in']), pair(opt['--out'])
     seen = reach(el, src, gnd)
     rows = {r: v for (b, r), v in audit_netlist.read(a[0])[0].items() if not opt['--board'] or b in (opt['--board'], None)}
+    spice_ac = ' '.join(['`gmk.py spice ac', a[0], *(x for k in ('--in', '--out', '--board', '--set') if opt[k] for x in (k, opt[k])),       # the same question with the tubes and transistors in
+                         '--models', opt['--models'] or '<lib>', '--map', opt['--map'] or '<map>', *(['--sens', opt['--sens']] if opt['--sens'] else [])]) + '`'
     touch = [o.split()[0] for o in open_ if set(rows[o.split()[0]][2].values()) & seen]
     if not any(n in seen for n in dst if n and n not in gnd):
         sys.exit(f'FAIL --out {opt["--out"]} is not reached from --in {opt["--in"]} through modelled parts.\n'
                  f'OPEN parts on nodes reached from --in: {", ".join(touch) or "-"} -> --close the ones on the signal path, '
-                 f'or the op-amp type is not in OPAMP1/OPAMP2.')
+                 f'or the op-amp type is not in OPAMP1/OPAMP2.' + (f' Tubes, transistors and diodes: {spice_ac}.' if any(_is_active_nl(rows[r][0]) for r in touch) else ''))
     if touch: open_ = [o + (' *' if o.split()[0] in touch else '') for o in open_]
     _, _pnodes = signal_path(el, src, dst, gnd)
     _bad_nl = sorted({o.split()[0] for o in open_ if _is_active_nl(rows[o.split()[0]][0]) and (set(rows[o.split()[0]][2].values()) & _pnodes)})
     if _bad_nl and not allow_open:
-        print(f'FAIL ac: active/nonlinear OPEN part(s) on signal path ({opt["--in"]} -> {opt["--out"]}): {", ".join(_bad_nl)}. `gmk ac` leaves them open-circuit; use `gmk.py spice ac` or pass --allow-open.', file=sys.stderr)
+        print(f'FAIL ac: active/nonlinear OPEN part(s) on signal path ({opt["--in"]} -> {opt["--out"]}): {", ".join(_bad_nl)}. `gmk ac` leaves them open-circuit; use {spice_ac} or pass --allow-open.', file=sys.stderr)
         sys.exit(2)
     H, drop = solve(el, src, dst, freqs, gnd)
     lines = [f'# gmk {VERSION} ac | netlist {a[0]} sha256 {sha(a[0], 8)} | board {opt["--board"] or "-"}',
@@ -237,7 +240,7 @@ def cmd_ac(a):
     if opt['--sens']:
         bare = sorted({o.split()[0] for o in open_ if o.endswith(' *') and _is_active_nl(rows[o.split()[0]][0])})
         if bare and not allow_open:
-            print(f'FAIL --sens: {", ".join(bare)} carry the signal but `ac` leaves them OPEN, so this ranking means nothing. Use `gmk.py spice ac` on two netlist values and `ear a.csv b.csv`.', file=sys.stderr)
+            print(f'FAIL --sens: {", ".join(bare)} carry the signal but `ac` leaves them OPEN, so this ranking means nothing. Use {spice_ac}.', file=sys.stderr)
             sys.exit(2)
         return sens(el, src, dst, freqs, gnd, opt['--sens'], db)
     if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
@@ -288,21 +291,24 @@ def signal_path(el, src, dst, gnd):
     rset = bfs(rev, dst)
     return fset, fset & rset
 
-def sens(el, src, dst, freqs, gnd, tol, base):
-    """Move each R/C/L by +-tol, rank by the ear table. Knob halves (P1.LO) and --close links are not moved."""
-    import numpy as np
+def sens_tol(tol):
+    """`20%` or `0.2` -> 0.2; between 0 and 100 %, both excluded."""
     try: t = float(tol.rstrip('%')) / (100 if tol.endswith('%') else 1)
-    except ValueError: sys.exit(f'FAIL --sens {tol}: invalid tolerance')
-    res = []
-    for i, e in enumerate(el):
-        if e[0] not in 'RCL' or '.' in e[1] or ':' in e[1]: continue
-        m = [0.0, 0.0, 0.0]
-        for k in (1 + t, 1 - t):
-            H, _ = solve(el[:i] + [e[:4] + (e[4] * k,)] + el[i + 1:], src, dst, freqs, gnd)
-            _, _, broad, nar = fr_dev(freqs, base, freqs, [20 * math.log10(max(abs(h), 1e-30)) for h in H])
-            m = [max(m[0], float(np.abs(broad).max())), max(m[1], float(max(nar.max(), 0))), max(m[2], float(max(-nar.min(), 0)))]
-        v = worst([verdict(x, lo, hi) for x, (_, lo, hi) in zip(m, EAR[:3])])
-        res.append((max(m[0] / EAR[0][1], m[1] / EAR[1][1], m[2] / EAR[2][1]), e[1], e[4], m, v))
+    except ValueError: t = 0.0
+    if not 0 < t < 1: sys.exit(f'FAIL --sens {tol}: invalid tolerance; give a part of the value between 0 and 100 %, e.g. --sens 20%')
+    return t
+
+def sens_row(ref, value, freqs, base, moved):
+    """One line of the --sens table: the worst broad / peak / dip change (dB) of the FRs in `moved` against `base`, and the ear verdict."""
+    import numpy as np
+    m = [0.0, 0.0, 0.0]
+    for db in moved:
+        _, _, broad, nar = fr_dev(freqs, base, freqs, db)
+        m = [max(m[0], float(np.abs(broad).max())), max(m[1], float(max(nar.max(), 0))), max(m[2], float(max(-nar.min(), 0)))]
+    v = worst([verdict(x, lo, hi) for x, (_, lo, hi) in zip(m, EAR[:3])])
+    return max(m[0] / EAR[0][1], m[1] / EAR[1][1], m[2] / EAR[2][1]), ref, value, m, v
+
+def sens_table(res, tol):
     res.sort(reverse=True)
     low = [r for r in res if r[4] == 'BỎ QUA']
     print(f'# sens +-{tol} at this --set: {len(res)} refs, {len(low)} below "ignore" (no tuning, no measurement needed)')
@@ -310,3 +316,12 @@ def sens(el, src, dst, freqs, gnd, tol, base):
     for _, r, v, m, vd in [x for x in res if x[4] != 'BỎ QUA'] + low[:5]:
         print(f'{r:10s} {v:10.4g} {m[0]:7.3f} {m[1]:7.3f} {m[2]:7.3f}  {vd}')
     if len(low) > 5: print(f'... {len(low) - 5} more below ignore: {" ".join(x[1] for x in low[5:])}')
+
+def sens(el, src, dst, freqs, gnd, tol, base):
+    """Move each R/C/L by +-tol, rank by the ear table. Knob halves (P1.LO) and --close links are not moved."""
+    t = sens_tol(tol); res = []
+    for i, e in enumerate(el):
+        if e[0] not in 'RCL' or '.' in e[1] or ':' in e[1]: continue
+        moved = [solve(el[:i] + [e[:4] + (e[4] * k,)] + el[i + 1:], src, dst, freqs, gnd)[0] for k in (1 + t, 1 - t)]
+        res.append(sens_row(e[1], e[4], freqs, base, [[20 * math.log10(max(abs(h), 1e-30)) for h in H] for H in moved]))
+    sens_table(res, tol)

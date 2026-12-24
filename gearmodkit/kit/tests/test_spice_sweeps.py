@@ -19,6 +19,10 @@ RUNAWAY = 'x\nV1 IN 0 dc 0 ac 1\nR1 IN OUT 10k\nC1 OUT 0 10n\n.control\nac dec 2
 def rc_db(f, r=1e4, c=1e-8): return -10 * math.log10(1 + (2 * math.pi * f * r * c) ** 2)
 
 
+def rd(name):
+    with open(os.path.join(FX, name), encoding='utf-8') as f: return f.read()
+
+
 def points(out): return [[float(x) for x in l.split(',')] for l in out.splitlines() if re.match(r'\d[\d.e+]*,', l)]
 
 
@@ -96,6 +100,87 @@ class Ceiling(Base):
 
     def test_bad_ceiling_is_refused(self):
         rc, _, err = self.call('core.run_cmd([sys.executable, "-c", "0"], mem=True)', 'lots'); self.one_line(rc, err, 2, 'GMK_MEM_MB')
+
+
+def table(out):
+    """rows of the --sens table: {ref: [value, broad, peak, dip, verdict]}"""
+    rows = {}
+    for l in out[out.index('# sens '):].splitlines()[2:]:
+        if l.startswith('#'): break
+        f = l.split(maxsplit=5)
+        if len(f) == 6 and f[0] != '...': rows[f[0]] = [float(x) for x in f[1:5]] + [f[5]]
+    return rows
+
+
+@needs_ng
+class Sens(Base):
+    PASSIVE = ('.section M 1\nRS R 600 1=IN 2=A\nC1 C 100n 1=A 2=B\nL1 L 100m 1=B 2=C\nR2 R 1k 1=C 2=0V\nC2 C 47n 1=C 2=0V\n'
+               'T1 XFMR 1:2 P1_TOP=C P1_BOTTOM=0V S1_TOP=OUT S1_BOTTOM=0V\nRL R 10k 1=OUT 2=0V\n')
+    MAP = 'T1_LM\t-\tt\tt\t2\nT1_DCR_P\t-\tt\tt\t50\nT1_DCR_S\t-\tt\tt\t200\nT1_K\t-\tt\tt\t0.999\nV_ELSE\t-\tt\tt\t15\n'
+
+    def dev(self, a, b):
+        """broad / peak / dip of FR b against FR a, computed by the kit's `ear` rule on two csv files."""
+        rc, out, err = self.py('-c', f'import sys; sys.path.insert(0, {TOOLS!r}); from gmk.ear import fr_dev, read_fr; A = read_fr({a!r}); B = read_fr({b!r}); '
+                               '_, _, w, n = fr_dev(A[0], A[1], B[0], B[1]); print(abs(w).max(), max(n.max(), 0), max(-n.min(), 0))')
+        self.assertEqual(rc, 0, err); return [float(x) for x in out.split()]
+
+    def test_passive_equals_gmk_ac_sens(self):
+        net, mp = self.put('p.net', self.PASSIVE), self.put('m.tsv', self.MAP)
+        rc, a, err = self.py(GMK, 'ac', net, '--map', mp, '--in', 'IN', '--out', 'OUT', '--sens', '20%'); self.assertEqual(rc, 0, err)
+        rc, b, err = self.ac('--map', mp, '--sens', '20%', net=net); self.assertEqual(rc, 0, b + err)
+        ta, tb = table(a), table(b)
+        self.assertEqual({'RS', 'C1', 'L1', 'R2', 'C2', 'RL'} & set(ta), {'RS', 'C1', 'L1', 'R2', 'C2', 'RL'} & set(tb), b)
+        self.assertGreaterEqual(len(set(ta) & set(tb)), 5)
+        for r in set(ta) & set(tb):
+            for x, y in zip(ta[r][:4], tb[r][:4]): self.assertAlmostEqual(x, y, delta=0.01, msg=r)
+            self.assertEqual(ta[r][4], tb[r][4])
+        self.assertIn('T1_K', b); self.assertIn('T1_LM', b)              # map fixtures are moved too, K by its leakage (1 + 20 % would be a coupling above 1)
+        self.assertNotIn('V_ELSE', tb); self.assertRegex(b, r'without effect[^\n]*V_ELSE')
+
+    def test_tube_stage_equals_runs_on_edited_files(self):
+        f = {n: rd(n) for n in ('triode_12ax7.net', 'models.lib', 'sync_map.tsv')}
+        def run(tag, *extra, **ch):
+            t = {n: ch[n.split('.')[-1]](x) if n.split('.')[-1] in ch else x for n, x in f.items()}
+            for n, new in t.items(): self.assertTrue(new != f[n] or n.split('.')[-1] not in ch, f'{tag}: edit did nothing')
+            p = {n: self.put(f'{tag}_{n}', x) for n, x in t.items()}; csv = os.path.join(self.d, tag + '.csv')
+            rc, out, err = self.ac('--models', p['models.lib'], '--map', p['sync_map.tsv'], '--csv', csv, *extra, net=p['triode_12ax7.net'], timeout=60)
+            self.assertEqual(rc, 0, out + err); return csv, out
+        base, out = run('base', '--sens', '20%'); t = table(out)
+        card = re.search(r'(?im)^\.model 12AX7 .*$', f['models.lib']).group(0); mu = float(re.search(r'\bMU=([\d.]+)', card).group(1))
+        edits = {'RP': ('net', lambda k: lambda x: x.replace('RP R 100k', f'RP R {round(100 * k)}k')),
+                 '12AX7.MU': ('lib', lambda k: lambda x: x.replace(card, card.replace(f'MU={mu:g}', f'MU={mu * k:.9g}'))),
+                 'BPLUS': ('tsv', lambda k: lambda x: x.replace('UNVERIFIED\t250', f'UNVERIFIED\t{250 * k:g}'))}
+        for ref, (part, ed) in edits.items():
+            self.assertIn(ref, t, out)
+            d = [self.dev(base, run(f'e{k}', **{part: ed(k)})[0]) for k in (1.2, 0.8)]
+            for i in range(3): self.assertAlmostEqual(t[ref][1 + i], max(x[i] for x in d), delta=0.002, msg=ref)
+        self.assertGreater(t['12AX7.MU'][1], 0.5)
+
+    def test_transistor_card_is_moved(self):
+        a = [os.path.join(FX, 'ce_bjt.net'), '--models', os.path.join(FX, 'models.lib'), '--map', os.path.join(FX, 'sync_map.tsv')]
+        rc, out, err = self.ac(*a[1:], '--sens', '20%', net=a[0], timeout=60)
+        self.assertEqual(rc, 0, out + err); self.assertIn('2N3904.BF', out); self.assertIn('RC', table(out))
+
+    def test_gmk_ac_names_the_command_for_a_tube(self):
+        tube = os.path.join(FX, 'triode_12ax7.net'); bridged = self.put('t.net', rd('triode_12ax7.net') + 'RX R 10M 1=G 2=P\n')
+        want = lambda n: f'`gmk.py spice ac {n} --in IN --out OUT --models <lib> --map m.tsv --sens 20%`'       # the tube cuts the path / lies on it
+        self.put('m.tsv', 'BPLUS\t-\tt\tt\t250\n')
+        for net, code in ((tube, 1), (bridged, 2)):
+            rc, _, err = self.py(GMK, 'ac', net, '--in', 'IN', '--out', 'OUT', '--map', 'm.tsv', '--sens', '20%')
+            self.assertEqual(rc, code, err); self.assertIn('V1', err); self.assertIn(want(net), err)
+
+    def test_bad_tolerance_is_one_line(self):
+        for tol in ('abc', '20', '100%', '0', '-5%', 'nan'):
+            for cmd in (('ac',), ('spice', 'ac')):
+                with self.subTest((tol, cmd)):
+                    rc, _, err = self.py(GMK, *cmd, self.net, '--in', 'IN', '--out', 'OUT', '--sens', tol); self.one_line(rc, err, 1, '--sens')
+
+    def test_a_variant_without_a_result_is_not_silent(self):
+        body = ('from gmk import spice; real = spice.ac_run\n'
+                'def ac_run(text):\n    if "CC1 OUT 0 1.2e-08" in text: raise SystemExit("FAIL ngspice:")\n    return real(text)\n'
+                f'spice.ac_run = ac_run; spice.cmd_spice(["ac", {self.net!r}, "--in", "IN", "--out", "OUT", "--sens", "20%"])')
+        rc, out, err = self.py('-c', f'import sys; sys.path.insert(0, {TOOLS!r}); ' + body)
+        self.one_line(rc, err, 1, 'C1'); self.assertIn('R1', table(out))
 
 
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1])
