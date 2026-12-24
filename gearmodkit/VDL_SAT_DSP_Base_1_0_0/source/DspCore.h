@@ -36,7 +36,9 @@ struct Engine {
         lastSr_=sr;
         for(auto& v:voices)v.prepare(sr);
         drive.setTime(kDriveSmoothMs,sr);out.setTime(kDriveSmoothMs,sr);
-        for(auto& m:modes)m.setTime(kModeFadeMs,sr);bypass.setTime(kBypassFadeMs,sr);first=true;
+        for(auto& m:modes)m.setTime(kModeFadeMs,sr);
+        bypass.setTime(kBypassFadeMs,sr);
+        first=true;
     }
     void reset(double sr) noexcept {prepare(sr);}
     void reset() noexcept {if(lastSr_>0.0)prepare(lastSr_);}

@@ -108,6 +108,55 @@ HALVES2 = (('1', '3', '2'), ('7', '5', '6'))              # (out, +in, -in) per 
 HALVES1 = (('6', '3', '2'),)
 A0, GBW, RW, GMIN = 1e6, 10e6, 1e-3, 1e-12
 
+def register_opamp(name, dual=False):
+    """Extend OPAMP1/OPAMP2 at runtime without editing the built-in sets."""
+    key = name.strip().upper()
+    if not key: return
+    if dual:
+        OPAMP1.discard(key); OPAMP2.add(key)
+    else:
+        OPAMP2.discard(key); OPAMP1.add(key)
+
+def register_opamps_from_lib(path):
+    """Register every `.MODEL <NAME> OPAMP (...)` in `path` (default single; DUAL=1 or HALVES=2 -> dual).
+    Joins SPICE `+` continuation lines and allows explicit DUAL/HALVES to override built-in polarity."""
+    if not path or not os.path.isfile(path): return []
+    logical = []
+    for raw in read_text(path).splitlines():
+        s = raw.strip()
+        if not s or s.startswith('*'): continue
+        if s.startswith('+') and logical:
+            logical[-1] += ' ' + s[1:].strip()
+        else:
+            logical.append(s)
+    added = []
+    for s in logical:
+        m = re.match(r'^\.model\s+(\S+)\s+opamp\b(.*)$', s, re.I)
+        if not m: continue
+        nm, rest = m.group(1).upper(), m.group(2)
+        has_dual1 = bool(re.search(r'\bDUAL\s*=\s*1\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*2\b', rest, re.I))
+        has_dual0 = bool(re.search(r'\bDUAL\s*=\s*0\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*1\b', rest, re.I))
+        has_explicit = has_dual1 or has_dual0
+        dual = False if has_dual0 else has_dual1
+        if has_explicit or (nm not in OPAMP1 and nm not in OPAMP2):
+            target = OPAMP2 if dual else OPAMP1
+            if nm not in target:
+                register_opamp(nm, dual=dual); added.append(nm)
+    return added
+
+def register_opamps_from_spec(spec):
+    """Parse `--opamp NAME[:1|2],...` into OPAMP1/OPAMP2."""
+    added = []
+    for tok in (spec or '').split(','):
+        tok = tok.strip()
+        if not tok: continue
+        nm, _, kind = tok.partition(':')
+        k = kind.strip()
+        if k not in ('', '1', '2'):
+            raise SystemExit(f'FAIL --opamp {tok}: expected NAME, NAME:1, or NAME:2')
+        register_opamp(nm, dual=(k == '2')); added.append(nm.strip().upper())
+    return added
+
 _HINTS = {   # tool -> (Windows, Linux/macOS): cách cài cho nhân viên không biết C++/dòng lệnh
     'python': ('python.org/downloads (tick "Add python.exe to PATH"), rồi `py -m pip install numpy scipy`', 'sudo apt-get install python3 python3-numpy python3-scipy (macOS: brew install python)'),
     'ngspice': ('`choco install ngspice` (hoặc ngspice.sourceforge.io; cần bản console ngspice_con.exe trên PATH)', 'sudo apt-get install ngspice (macOS: brew install ngspice)'),

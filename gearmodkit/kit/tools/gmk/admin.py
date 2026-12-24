@@ -116,12 +116,6 @@ def cmd_doctor(a):
         print('tip: đang chạy trong thư mục kit; hãy truyền `--root <Project>` khi kiểm cho một Project cụ thể.')
 
 def cmd_version(_):
-    # everything that decides a gate verdict or is copied into a Project: tools, runtime, templates, model library, curves
-    files = (['VERSION', 'models/audio_std.lib'] + sorted('models/curves/' + f for f in os.listdir(os.path.join(KIT, 'models', 'curves')) if f.endswith('.csv'))
-             + sorted('templates/' + f for f in os.listdir(os.path.join(KIT, 'templates')))
-             + sorted('tools/' + f for f in os.listdir(HERE) if f.endswith('.py'))
-             + sorted('tools/gmk/' + f for f in os.listdir(os.path.join(HERE, 'gmk')) if f.endswith('.py'))
-             + sorted('tools/extra/' + f for f in os.listdir(os.path.join(HERE, 'extra')) if f.endswith('.py')))
     if '--write' in _:      # 0.16.2: one writer (`manifest --update`); the old list here omitted tools/sources/manifest.tsv, which `check` now requires
         import io, contextlib
         from gmk.gate import cmd_manifest

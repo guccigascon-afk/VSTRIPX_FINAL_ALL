@@ -242,6 +242,30 @@ try:
 finally:
     shutil.rmtree(td3, ignore_errors=True)
 
+# 1.6c: s1_check.py bom-diff prints `| ignored=N` on PASS line + documents CSV schema in -h/--help
+td_bom = tempfile.mkdtemp()
+try:
+    s1_py = os.path.join(KIT, "tools", "extra", "s1_check.py")
+    net_b = os.path.join(td_bom, "b.net")
+    csv_b = os.path.join(td_bom, "b.csv")
+    open(net_b, "w", encoding="utf8").write(".section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 4k7 1=OUT 2=0V\n")
+    open(csv_b, "w", encoding="utf8").write("board,refs,value,qty,status\nMAIN,R1,10k,1,fitted\nMAIN,R2,4k7,1,fitted\n")
+    r0 = subprocess.run([sys.executable, "-I", s1_py, "bom-diff", net_b, csv_b], capture_output=True, text=True, encoding="utf8")
+    ran += 1
+    if r0.returncode != 0 or "| ignored=0" not in r0.stdout:
+        fails.append(f"1.6c bom-diff ignored=0 missing on PASS line: rc={r0.returncode} out={r0.stdout!r}")
+    r1 = subprocess.run([sys.executable, "-I", s1_py, "bom-diff", net_b, csv_b, "--ignore", "MAIN.R2"], capture_output=True, text=True, encoding="utf8")
+    ran += 1
+    if r1.returncode != 0 or "| ignored=1" not in r1.stdout:
+        fails.append(f"1.6c bom-diff ignored=1 missing on PASS line: rc={r1.returncode} out={r1.stdout!r}")
+    rh = subprocess.run([sys.executable, "-I", s1_py, "bom-diff", "-h"], capture_output=True, text=True, encoding="utf8")
+    htxt = rh.stdout + rh.stderr
+    ran += 1
+    if not all(col in htxt for col in ("board", "refs", "value", "qty", "status")):
+        fails.append(f"1.6c bom-diff -h missing CSV schema columns: {htxt!r}")
+finally:
+    shutil.rmtree(td_bom, ignore_errors=True)
+
 if fails:
     print(f"FAIL ({len(fails)}/{ran})")
     for f in fails:

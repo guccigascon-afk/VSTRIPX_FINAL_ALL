@@ -1,6 +1,0 @@
-# op-compare --mode dk netlist/AB763N_R2.net vs printed voltages (+-20%)
-PASS PN1 | expected +180.0000 V | actual +176.2511 V | diff 3.7489 V (tol 36.0000 V)
-PASS KN1 | expected +1.3000 V | actual +1.4090 V | diff 0.1090 V (tol 0.2600 V)
-PASS PN2 | expected +180.0000 V | actual +180.1173 V | diff 0.1173 V (tol 36.0000 V)
-PASS KA | expected +1.3000 V | actual +1.4771 V | diff 0.1771 V (tol 0.2600 V)
-PASS | op-compare: 4/4 test points within tolerance

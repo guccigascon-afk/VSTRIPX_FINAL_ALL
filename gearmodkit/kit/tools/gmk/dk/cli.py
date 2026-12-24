@@ -2,7 +2,8 @@
 import cmath, math, os, shutil, sys
 from gmk.core import (
     ngspice_bin, json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HERE, RW, VERSION,
-    build_cpp, dsp_stamp_line, is_generated_dk_header, is_partitioned_header, parse_dk_circuit_line, rel_or_abs, run_cmd, sha,
+    build_cpp, dsp_stamp_line, is_generated_dk_header, is_partitioned_header, parse_dk_circuit_line,
+    register_opamps_from_spec, rel_or_abs, run_cmd, sha,
 )
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
@@ -15,21 +16,23 @@ from gmk.dk.setup import dk_setup, dk_sweep
 from gmk.dk.emit import dk_emit
 from gmk.dk.bridge import dk_bridge
 from gmk.dk.partition import dk_partition
+from gmk.dk.regen import dk_regen
 
 def cmd_dk(a):
     """gmk.py dk fr|ir <net> --in N[,M] --out N[,M] [--map sync_map.tsv] [--board B] [--set ..] [--close ..] [--gnd 0V,V+,V-]
-         [--fs 48000] [--os 1] [--f 10:20000:240] [--n 65536] [--csv f.csv] [--wav ir.wav]
+         [--fs 48000] [--os 1] [--f 10:20000:240] [--n 65536] [--csv f.csv] [--wav ir.wav] [--opamp NAME[:1|2],...]
     fr: H(e^jw) of the DK state space (the recursion the plugin runs), checked against gmk ac at the bilinear-warped
         frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay)."""
     import numpy as np, dk_engine as dk
-    if a and a[0] in ('op', 'thd', 'match', 'fit', 'emit', 'gr', 'verify-cpp', 'bridge', 'partition'): return dk_nl(a)
+    if a and a[0] in ('op', 'thd', 'match', 'fit', 'emit', 'gr', 'verify-cpp', 'bridge', 'partition', 'regen'): return dk_nl(a)
     if len(a) < 2 or a[0] not in ('fr', 'ir'): usage_exit(cmd_dk.__doc__)
     mode, a = a[0], list(a[1:])
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-', '--map': None,
-           '--fs': '48000', '--os': '1', '--f': '10:20000:240', '--n': '65536', '--csv': None, '--wav': None}
+           '--fs': '48000', '--os': '1', '--f': '10:20000:240', '--n': '65536', '--csv': None, '--wav': None, '--opamp': ''}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_dk.__doc__)
+    if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     net = a[0]; sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv); gnd = set(opt['--gnd'].split(','))
     pair = lambda x: (x.split(',') + [None])[:2]
     src, dst = pair(opt['--in']), pair(opt['--out'])
@@ -79,14 +82,15 @@ def cmd_dk(a):
 
 
 def dk_nl(a):
-    """gmk.py dk op|thd|fit|match|emit|verify-cpp|bridge|partition|gr ...  (non-linear DK; README)
+    """gmk.py dk op|thd|fit|match|emit|verify-cpp|bridge|partition|regen|gr ...  (non-linear DK; README)
       dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--config ...] [--table ...] [--no-sym-fold]
-      dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 2] [--config ...] [--null-freqs 1000,5000,15000]
+      dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 4] [--config ...] [--null-freqs 1000,5000,15000]
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
       dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
+      dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
-      dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2]
+      dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2] [--opamp NAME[:1|2],...]
       dk thd <net> --models lib [--map m] [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--f 1000] [--levels 0,10,20]
              [--at N1,N2] [--per 30] [--ana 10] [--ppc auto] [--core off] [--csv f.csv]
              --at: level measured at those nodes (e.g. a transformer primary); csv adds thd_pct
@@ -95,6 +99,7 @@ def dk_nl(a):
     _raw_a = list(a)
     import numpy as np, dk_engine as dk
     mode, a = a[0], list(a[1:])
+    if mode == 'regen': return dk_regen(a)
     if '--help' in a or '-h' in a:
         print(dk_nl.__doc__)
         sys.exit(0)
@@ -113,10 +118,11 @@ def dk_nl(a):
         open(a[1], 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print('\n'.join(l for l in out if l.startswith('*'))); return
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
-           '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': '1', '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
+           '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '', '--opamp': '',
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
     take_opts(a, opt)
-    opt['--no-sym-fold'] = _no_sym_fold
+    opt['--no-sym-fold'] = _no_sym_fold; opt['_raw_a'] = _raw_a
+    if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
     if mode == 'thd': _levels(opt['--levels'])                            # '' / abc / nan / 100 levels: one FAIL line before any simulation
@@ -161,7 +167,7 @@ def dk_nl(a):
         out += [f'{lv:g},{od:.3f},{g:.3f},' + ','.join(f'{x_:.2f}' for x_ in h) + (f',{thd_pct(h):.5f}' if at else '') for lv, od, g, h, _, _ in rows]
         bad = [f'{r[0]:g}' for r in rows if not r[4]]
         if bad: out.insert(len(S['head']) + 1, f'# WARN not settled at {", ".join(bad)} dBu (last two windows differ > 0.3 dB): raise --per')
-        if model.grid_warn(): out.insert(len(S['head']) + 1, '# ' + model.grid_warn())
+        for w_ in model.drive_warn(): out.insert(len(S['head']) + 1, '# ' + w_)
         w_ = grid_bias_warn(S, {})
         if w_: out.insert(len(S['head']) + 1, '# ' + w_)
         txt = '\n'.join(out) + '\n'

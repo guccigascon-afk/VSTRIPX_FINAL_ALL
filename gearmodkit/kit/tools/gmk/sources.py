@@ -17,8 +17,11 @@ def _sources_audit(root, dec=None):
             elif act == 'OPENED': seen.add(cls)   # a SNIPPET_ONLY row does not cover a class (L50)
             elif act == 'BLOCKED':                # 0.16.26: a site that refuses everyone must not stop a release: two different pages refused to `sources fetch` itself cover the class
                 fp = os.path.join(root, ev.replace('\\', '/'))
-                if 'tool=kit-fetch' in note and os.path.isfile(fp) and len(h) >= 12 and sha(fp).startswith(h.lower()) and 'all attempts failed:' in open(fp, encoding='utf8', errors='replace').read():
-                    blocked.setdefault(cls, set()).add(q)
+                if 'tool=kit-fetch' in note and os.path.isfile(fp) and len(h) >= 12 and sha(fp).startswith(h.lower()):
+                    ev_txt = open(fp, encoding='utf8', errors='replace').read()
+                    ev_hd = '\n'.join(_src_split(ev_txt)[0])
+                    if 'status=BLOCKED' in ev_hd and 'status=NO_TEXT' not in ev_hd and 'all attempts failed:' in ev_txt:
+                        blocked.setdefault(cls, set()).add(q)
             if act not in ('OPENED', 'SNIPPET_ONLY', 'BLOCKED', 'NONE'): bad.append(f'{t}: unknown action {act!r}')
             if res not in ('FOUND', 'NOT_FOUND') and not (act in ('BLOCKED', 'SNIPPET_ONLY', 'NONE') and res == '-'): bad.append(f'{t}: unknown result {res!r}')
             if res in ('FOUND', 'NOT_FOUND') and act != 'OPENED': bad.append(f'{t}: result={res} but action={act} (only OPENED may conclude)')
@@ -351,6 +354,7 @@ def _src_grep_cmd(root, rest):
         base = os.path.join(root, sub)
         fl = [base] if os.path.isfile(base) else [os.path.join(dp, f) for dp, dns, fns in os.walk(base) if os.path.basename(dp) != 'ev' for f in fns] if os.path.isdir(base) else []
         for fp in sorted(fl):
+            if os.path.basename(fp).lower() in ('manifest.tsv', 'fetch_ledger.tsv', 'search_log.tsv'): continue
             if not fp.lower().endswith(('.md', '.txt', '.tsv', '.csv', '.json', '.cpp', '.h', '.py')): continue
             scanned += 1
             for n, l in enumerate(open(fp, encoding='utf8', errors='replace').read().splitlines(), 1):
@@ -364,7 +368,6 @@ def _src_grep_cmd(root, rest):
 
 # ---- L50 `sources fetch|attach`: the kit captures the page itself; the agent only names the URL and supplies a verbatim quote ----
 _UA_DEFAULT = 'gmk-sources/1.0'
-_UA_BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
 _WALL_RX = re.compile(r'(please (log ?in|sign ?in)|you (must|need to) (be )?(logged|log ?in|sign)|captcha|verify you are human|access denied|enable javascript|403 forbidden|just a moment|attention required)', re.I)   # NOT bare 'login': every forum page has a LOGIN link in its nav
 
 def _src_save_imgs(root, sid, base, imgs, cap=12):
@@ -372,7 +375,7 @@ def _src_save_imgs(root, sid, base, imgs, cap=12):
     import urllib.parse; out = []; evd = os.path.join(root, 'sources', 'ev')
     for k, u in enumerate(imgs[:max(cap * 4, 48)], 1):
         if len(out) >= cap: break
-        st, ct, b = _http_get(urllib.parse.urljoin(base, u), _UA_BROWSER)
+        st, ct, b = _http_get(urllib.parse.urljoin(base, u), _UA_DEFAULT)
         d = _png_dims(b) if st == 200 else None
         if st != 200 or not d or len(b) < 2000: continue
         ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{len(out) + 1}{ext}'; open(os.path.join(evd, fn), 'wb').write(b)
@@ -385,6 +388,9 @@ def _html_text(raw):
         def __init__(s): super().__init__(); s.o = []; s.skip = 0; s.imgs = []
         def handle_starttag(s, t, a):
             if t in ('script', 'style'): s.skip += 1
+            if t == 'a':
+                href = (dict(a).get('href') or '').strip()
+                if href and re.search(r'\.(pdf|lib|cir|zip)(\?|$)', href, re.I): s.o.append(f' [LINK: {href}] ')
             if t == 'img':
                 src = dict(a).get('src') or ''
                 if src and not re.search(r'avatar|smilie|emoji|icon|logo|spacer|button|Themes/|/Smileys/|/images/(misc|buttons|statusicon)|\.gif(\?|$)|sprite', src, re.I): s.imgs.append(src)
@@ -489,8 +495,8 @@ def _src_fetch_cmd(root, rest):
     cls, url = rest
     if cls not in _SRC_CLASSES or cls in ('repo', 'project'): sys.exit(f'FAIL class {cls!r}: fetch is for designer-forum|build-thread|bench|patent|datasheet|web (repo -> `sources grep`, project -> `sources log`)')
     kws = _src_kw(root, cls, url, opt['--plan']); wb = os.environ.get('GMK_WAYBACK', 'https://web.archive.org/web/2/')
-    chain = [('direct', url, _UA_DEFAULT), ('browser-ua', url, _UA_BROWSER), ('wayback', wb + url, _UA_BROWSER)]
-    log = []; text = None; imgs = []; used = None
+    chain = [('direct', url, _UA_DEFAULT), ('wayback', wb + url, _UA_DEFAULT)]
+    log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False
     for name, u, ua in chain:   # `browser` is inserted after `direct` below, only for a JavaScript page
         st, ct, raw = _http_get(u, ua) if name != 'browser' else ua; why = f':{ct}' if name == 'browser' and not raw else ''
         if st == 200 and 'pdf' in ct.lower():
@@ -510,22 +516,30 @@ def _src_fetch_cmd(root, rest):
             tx, im = _html_text(raw.decode('utf8', errors='replace')) if ('html' in ct.lower() or raw.lstrip()[:1] == b'<') else (raw.decode('utf8', errors='replace'), [])
         else: tx, im = '', []
         wall = st == 200 and len(tx) < 6000 and bool(_WALL_RX.search(tx)) and not any(k.lower() in tx.lower() for k in kws)   # a real page that mentions the gap keywords is not a wall
-        log.append(f'{name}:{st}:{len(tx)}B' + (':wall' if wall else '') + why)
+        no_tx = st == 200 and len(tx) < 1500 and not wall
+        if wall: saw_wall = True
+        if no_tx: saw_no_text = True
+        log.append(f'{name}:{st}:{len(tx)}B' + (':wall' if wall else ':NO_TEXT' if no_tx else '') + why)
         if st == 200 and len(tx) >= 1500 and not wall: text, imgs, used = tx, im, name; break
         if name == 'direct' and _js_shell(st, ct, raw, tx):
             rd = _http_render(url)
             if rd: chain.insert(1, ('browser', url, rd))
     attempts = ' '.join(log)
     if text is None:
+        st_tag = 'NO_TEXT' if (saw_no_text and not saw_wall) else 'BLOCKED'
         body = f'URL {url}\nall attempts failed: {attempts}\n'
-        _src_store(root, cls, url, f'status=BLOCKED attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
-        print(f'BLOCKED {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
+        _src_store(root, cls, url, f'status={st_tag} attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
+        print(f'{st_tag} {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
     hit = [k for k in kws if k.lower() in text.lower()]
     qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
     qt_ok = len(qt) >= 20 and qt.lower() in re.sub(r'\s+', ' ', text).lower()
     if hit or qt_ok:
         if not qt_ok:
-            sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Read the page, copy one real line (>=20 chars). Capture NOT logged.')
+            pdir = os.path.join(root, 'sources', 'ev', '_pending'); os.makedirs(pdir, exist_ok=True)
+            pf = os.path.join(pdir, hashlib.sha256(url.encode('utf8')).hexdigest()[:12] + '.txt')
+            open(pf, 'w', encoding='utf8', newline='\n').write(f'# pending: {url}\n' + text)
+            rel_pf = os.path.relpath(pf, root).replace('\\', '/')
+            sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Saved text to {rel_pf}; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.')
         res = 'FOUND'
     else:
         if len(text) < 4000: sys.exit(f'FAIL page has only {len(text)} chars and none of the keywords {kws[:6]}: too small to conclude NOT_FOUND. Capture NOT logged.')
@@ -618,12 +632,12 @@ def cmd_sources(a):
       sources log <class> <url_or_query> --evidence FILE --result FOUND|NOT_FOUND [--plan Pnn] [--note TXT] [--root DIR]
         copy the saved page text to sources/ev/, add the sha256 row to search_log.tsv; with --plan the evidence must contain a keyword of that row's gap.
         L50: for every class except repo/project this stamps tool=manual (agent-pasted text) which `sources audit` REFUSES -> use fetch/attach.
-      sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> browser UA -> Wayback), strips HTML,
+      sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> Wayback), strips HTML,
         records status/bytes/attempts/body_sha, decides FOUND/NOT_FOUND itself (keyword on page => --quote must be a real line of the captured text;
         NOT_FOUND only from a >=4000-char page). With Playwright installed (optional: pip install playwright && playwright install chromium) a page that
-        only fills in with JavaScript is rendered after `direct`, if robots.txt allows; a 403, bot check or login is never retried with it. All attempts fail => BLOCKED row (counts for nothing) + rc 2: go to the browser and `attach`.
+        only fills in with JavaScript is rendered after `direct`, if robots.txt allows; a 403, bot check or login is never retried with it. All attempts fail => BLOCKED/NO_TEXT row (NO_TEXT counts for nothing) + rc 2: go to the browser and `attach`.
       sources attach <class> <url> --text FILE [--shot PNG ...] [--quote ".."] [--plan Pnn]   browser capture (built-in browser / Chrome page text + screenshots):
-        text >=2000 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.
+        text >=800 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.
         `sources audit` (so check --release): tool must be kit-fetch|browser|kit-grep|project_search; body_sha re-verified; FOUND needs the quote inside the
         page; a kit-fetch page with content images in designer-forum|build-thread|bench needs them downloaded by the kit (`# img:` lines) or a paired attach with a shot. Escape: DECISIONS.md line
         `ACCEPT_SRC S0nn: reason >=15 chars`."""

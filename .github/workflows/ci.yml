@@ -26,6 +26,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Cache pip packages (Linux)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-linux-${{ runner.os }}-py312-numpy-scipy
+          restore-keys: |
+            pip-linux-${{ runner.os }}-py312-
       - name: Install toolchain & ngspice
         run: |
           sudo apt-get update
@@ -33,15 +40,43 @@ jobs:
           python3 -m pip install --upgrade pip numpy scipy
       - name: Fetch the pinned Highway headers (tube kernel)
         run: python3 -I gearmodkit/kit/tools/gmk.py highway fetch
-      - name: Check runtime bundle & kit MANIFEST (with vendored copies)
+      - name: Check runtime bundle & vendored copy parity (feature push, PR)
+        if: github.event_name != 'workflow_dispatch' && !(github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
+        run: |
+          python3 -I gearmodkit/kit/tools/bundle_runtime.py --check
+          python3 -I - <<'PY'
+          import hashlib, os, sys
+          canon = os.path.abspath("gearmodkit/kit/templates/gmk_dk_runtime.h")
+          def norm_sha(p):
+              raw = open(p, "rb").read().replace(b"\r\n", b"\n")
+              return hashlib.sha256(raw).hexdigest()
+          canon_h = norm_sha(canon)
+          canon_real = os.path.realpath(canon)
+          skip = {".git", "__pycache__", ".gmk_bak", "node_modules", "build"}
+          checked = 0
+          bad = []
+          for dp, dn, fn in os.walk("."):
+              dn[:] = sorted(d for d in dn if d not in skip)
+              if "gmk_dk_runtime.h" in fn:
+                  fp = os.path.join(dp, "gmk_dk_runtime.h")
+                  if os.path.realpath(fp) == canon_real:
+                      continue
+                  checked += 1
+                  if norm_sha(fp) != canon_h:
+                      bad.append(fp)
+          if bad:
+              print("FAIL vendored gmk_dk_runtime.h mismatch:", ", ".join(bad), file=sys.stderr)
+              sys.exit(1)
+          print(f"copy parity check: PASS ({checked} vendored copy/copies match canonical template; static MANIFEST hash skipped on feature PR/push)")
+          PY
+      - name: Check runtime bundle & full kit MANIFEST (main, tags, manual)
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
         run: |
           python3 -I gearmodkit/kit/tools/bundle_runtime.py --check
           python3 -I gearmodkit/kit/tools/gmk.py manifest --check --verify-copies
-      - name: Run release-gate, audit-fix, RT-safety & partition tests
+      - name: Run heavy RT-safety & partition tests (skipped by selftest --fast)
+        if: github.event_name != 'workflow_dispatch' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: |
-          python3 -I gearmodkit/kit/tests/test_release_verdict.py gearmodkit/kit/tools/gmk.py
-          python3 -I gearmodkit/kit/tests/test_release_attacks.py gearmodkit/kit/tools/gmk.py
-          python3 -I gearmodkit/kit/tests/test_audit_fixes.py gearmodkit/kit/tools/gmk.py
           python3 -I gearmodkit/kit/tests/test_dk_rt_safety.py gearmodkit/kit/tools/gmk.py
           python3 -I gearmodkit/kit/tests/test_dk_partition_table_pots.py
       - name: Run fast gmk.py selftest (feat push, PR)
@@ -62,6 +97,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Cache pip packages (Windows)
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\pip\Cache
+          key: pip-windows-${{ runner.os }}-py312-numpy-scipy
+          restore-keys: |
+            pip-windows-${{ runner.os }}-py312-
       - name: Install Python deps & ngspice
         shell: pwsh
         run: |
@@ -88,10 +130,20 @@ jobs:
         if: steps.cache-juce.outputs.cache-hit != 'true'
         shell: bash
         run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "${RUNNER_TEMP}/JUCE"
+      - name: Cache pluginval ${{ env.PLUGINVAL_VERSION }}
+        id: cache-pluginval
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/pv.zip
+          key: pluginval-${{ runner.os }}-${{ env.PLUGINVAL_VERSION }}
       - name: Fetch pluginval ${{ env.PLUGINVAL_VERSION }}
+        if: steps.cache-pluginval.outputs.cache-hit != 'true'
         shell: bash
         run: |
           curl -fSL "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip" -o "${RUNNER_TEMP}/pv.zip"
+      - name: Extract pluginval ${{ env.PLUGINVAL_VERSION }}
+        shell: bash
+        run: |
           python -m zipfile -e "${RUNNER_TEMP}/pv.zip" "${RUNNER_TEMP}/pv"
       - name: Tube kernel with MSVC (Highway headers, /W3 /WX)
         shell: pwsh
@@ -143,6 +195,13 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           python $g spice thd "$f\ce_bjt.net" --models "$f\models.lib" --map "$f\sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --levels -20 --per 6 --ana 2 --ppc 256
           if ($LASTEXITCODE) { exit 1 }
+      - name: Cache FetchContent / CMake build deps
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/p/dsp/build/_deps
+          key: fetchcontent-${{ runner.os }}-juce-${{ env.JUCE_VERSION }}
+          restore-keys: |
+            fetchcontent-${{ runner.os }}-
       - name: Build VST3
         shell: pwsh
         run: python "$env:RUNNER_TEMP/p/dsp/run.py" build --juce "$env:RUNNER_TEMP/JUCE"

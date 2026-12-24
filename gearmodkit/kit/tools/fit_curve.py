@@ -22,8 +22,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I drops the 
 import numpy as np
 from scipy.optimize import least_squares
 
-VT_27 = 1.38064852e-23 / 1.6021766208e-19 * 300.15
-
 
 _CSV_SCHEMAS = {
     'diode': 'v_v, i_a',
@@ -98,172 +96,47 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
     return np.array([r[:nc] for r in rows], dtype=float)
 
 
-def _diode_iv(v, is_, n, rs, bv=0.0, ibv=1e-3, vt=VT_27):
-    out = np.empty_like(v, dtype=float)
-    for idx, vv in enumerate(v):
-        x = max(min(vv, 1.0), -bv if bv > 0 else -10.0)
-        for _ in range(60):
-            ef = math.exp(min(x / (n * vt), 200.0))
-            ik = is_ * (ef - 1.0)
-            gk = is_ * ef / (n * vt)
-            if bv > 0.0:
-                er = math.exp(min(-(x + bv) / (n * vt), 200.0))
-                er0 = math.exp(max(-bv / (n * vt), -200.0))
-                ik -= ibv * (er - er0)
-                gk += ibv * er / (n * vt)
-            f = ik * rs + x - vv
-            df = gk * rs + 1.0
-            dx = -f / df
-            if abs(dx) > 0.2:
-                dx = math.copysign(0.2, dx)
-            x += dx
-            if abs(dx) < 1e-12:
-                break
-        ef = math.exp(min(x / (n * vt), 200.0))
-        ik = is_ * (ef - 1.0)
-        if bv > 0.0:
-            ik -= ibv * (math.exp(min(-(x + bv) / (n * vt), 200.0)) - math.exp(max(-bv / (n * vt), -200.0)))
-        out[idx] = ik
-    return out
+# ngspice is the device model of diode, zener, BJT and JFET: the fit, `curve-check` and `gmk.py spice` use the same law. (name, start, low, high, log scale)
+FIT_SPEC = {
+    'diode': (('D', 'D'), 'D1 c 0 M', [('IS', 1e-9, 1e-16, 1e-2, 1), ('N', 1.5, .5, 5, 0), ('RS', .5, 1e-6, 100, 0)]),
+    'zener': (('D', 'D'), 'D1 c 0 M', [('IS', 1e-14, 1e-16, 1e-4, 1), ('N', 1, .5, 5, 0), ('RS', 1, 1e-6, 100, 0), ('BV', 5, .8, 200, 0), ('IBV', 3e-3, 1e-9, 1, 1), ('NBV', 1.5, .5, 50, 1)]),
+    'bjt': (('NPN', 'PNP'), 'Q1 c b 0 M', [('IS', 1e-14, 1e-18, 1e-9, 1), ('BF', 200, 10, 2000, 0), ('VAF', 100, 20, 1000, 0), ('IKF', .1, 1e-4, 20, 1), ('NF', 1, .98, 2, 0),
+                                          ('RB', 10, .05, 500, 0), ('RE', .5, .005, 20, 0), ('ISE', 1e-13, 1e-18, 1e-8, 1), ('NE', 1.5, 1.1, 3, 0)]),
+    'jfet': (('NJF', 'PJF'), 'J1 c b 0 M', [('VTO', -2, -12, -.1, 0), ('BETA', 1e-3, 1e-6, .1, 1), ('LAMBDA', .01, 0, .2, 0)])}
 
 
-def fit_diode(v, i_meas, vt=VT_27):
-    def res(p):
-        is_, n, rs = 10.0 ** p[0], p[1], p[2]
-        i_pred = _diode_iv(v, is_, n, rs, 0.0, 1e-3, vt)
-        return np.log10(np.maximum(i_pred, 1e-18)) - np.log10(np.maximum(i_meas, 1e-18))
-
-    r = least_squares(res, [-9.0, 1.5, 0.5], bounds=([-16.0, 0.5, 0.0], [-2.0, 5.0, 100.0]))
-    is_, n, rs = 10.0 ** r.x[0], r.x[1], r.x[2]
-    i_pred = _diode_iv(v, is_, n, rs, 0.0, 1e-3, vt)
-    rel = np.max(np.abs(i_pred - i_meas) / np.maximum(np.abs(i_meas), 1e-12)) * 100.0
-    return dict(IS=is_, N=n, RS=rs, max_rel_pct=rel)
-
-
-def fit_zener(v, i_meas, vt=VT_27):
-    neg_v = v[v < 0]
-    bv0 = float(-np.median(neg_v)) if len(neg_v) else 5.0
-    bv0 = max(1.0, min(bv0, 100.0))
-
-    def res(p):
-        is_, n, rs, bv, ibv = 10.0 ** p[0], p[1], p[2], p[3], 10.0 ** p[4]
-        i_pred = _diode_iv(v, is_, n, rs, bv, ibv, vt)
-        s_pred = np.sign(i_pred) * np.log1p(np.abs(i_pred) * 1e12)
-        s_meas = np.sign(i_meas) * np.log1p(np.abs(i_meas) * 1e12)
-        return s_pred - s_meas
-
-    r = least_squares(res, [-11.0, 1.5, 1.0, bv0, -2.5],
-                      bounds=([-16.0, 0.5, 0.0, 0.8, -6.0], [-4.0, 5.0, 100.0, 200.0, 0.0]))
-    is_, n, rs, bv, ibv = 10.0 ** r.x[0], r.x[1], r.x[2], r.x[3], 10.0 ** r.x[4]
-    i_pred = _diode_iv(v, is_, n, rs, bv, ibv, vt)
-    rel = np.max(np.abs(i_pred - i_meas) / np.maximum(np.abs(i_meas), 1e-9)) * 100.0
-    return dict(IS=is_, N=n, RS=rs, BV=bv, IBV=ibv, max_rel_pct=rel)
-
-
-def fit_bjt(vbe, vce, ic_meas, ib_meas=None, pol='N', vt=VT_27):
-    sgn = 1.0 if (pol.upper() == 'N' or np.all(vce > 0)) else -1.0
-    vb, vc, icm = sgn * vbe, sgn * vce, np.abs(ic_meas)
-    ibm = np.abs(ib_meas) if ib_meas is not None else None
-
-    has_multi_vce = float(np.ptp(vc)) >= 0.5
-    use_ise = ibm is not None and len(vb) >= 5
-    def pred(p):
-        is_, bf = 10.0 ** p[0], p[1]
-        vaf = p[2] if has_multi_vce else 100.0
-        ikf, nf = 10.0 ** p[3], p[4]
-        rb, re = p[5], p[6]
-        ise = (10.0 ** p[7]) if use_ise else 0.0
-        ne = p[8] if use_ise else 1.5
-        ic_out = np.empty_like(vb)
-        ib_out = np.empty_like(vb)
-        for idx, (vbe_t, vce_t) in enumerate(zip(vb, vc)):
-            v_int = min(max(vbe_t, 0.1), 1.1)
-            for _ in range(40):
-                ef = math.exp(min(v_int / (nf * vt), 200.0))
-                cbe = is_ * (ef - 1.0)
-                gbe = is_ * ef / (nf * vt)
-                if ise > 0.0:
-                    en = math.exp(min(v_int / (ne * vt), 200.0))
-                    cben = ise * (en - 1.0)
-                    gben = ise * en / (ne * vt)
-                else:
-                    cben = gben = 0.0
-                vbc_t = v_int - vce_t
-                q1 = 1.0 / max(1.0 - vbc_t / vaf, 0.05)
-                q2 = cbe / ikf
-                sq = math.sqrt(max(1.0 + 4.0 * q2, 1e-30))
-                qb = q1 * (1.0 + sq) * 0.5
-                ic_i = cbe / qb
-                ib_i = cbe / bf + cben
-                f = v_int + ib_i * rb + (ic_i + ib_i) * re - vbe_t
-                dic = gbe / qb
-                dib = gbe / bf + gben
-                df = 1.0 + dib * rb + (dic + dib) * re
-                dx = -f / df
-                if abs(dx) > 0.1:
-                    dx = math.copysign(0.1, dx)
-                v_int += dx
-                if abs(dx) < 1e-11:
-                    break
-            ef = math.exp(min(v_int / (nf * vt), 200.0))
-            cbe = is_ * (ef - 1.0)
-            cben = ise * (math.exp(min(v_int / (ne * vt), 200.0)) - 1.0) if ise > 0.0 else 0.0
-            q1 = 1.0 / max(1.0 - (v_int - vce_t) / vaf, 0.05)
-            qb = q1 * (1.0 + math.sqrt(max(1.0 + 4.0 * cbe / ikf, 1e-30))) * 0.5
-            ic_out[idx] = cbe / qb
-            ib_out[idx] = cbe / bf + cben
-        return ic_out, ib_out
-
-    def res(p):
-        icp, ibp = pred(p)
-        err = list((np.log10(np.maximum(icp, 1e-15)) - np.log10(np.maximum(icm, 1e-15))))
-        if ibm is not None:
-            err += list((np.log10(np.maximum(ibp, 1e-15)) - np.log10(np.maximum(ibm, 1e-15))))
-        return np.array(err)
-
-    vaf_lo, vaf_hi = (20.0, 1000.0) if has_multi_vce else (99.99, 100.01)
-    p0 = [-14.0, 200.0, 100.0, -1.0, 1.0, 10.0, 0.5] + ([-13.0, 1.5] if use_ise else [])
-    blo = [-18.0, 10.0, vaf_lo, -4.0, 0.98, 0.05, 0.005] + ([-18.0, 1.1] if use_ise else [])
-    bhi = [-9.0, 2000.0, vaf_hi, 1.301, 2.0, 500.0, 20.0] + ([-8.0, 3.0] if use_ise else [])
-    r = least_squares(res, p0, bounds=(blo, bhi), x_scale='jac')
-    is_, bf = 10.0 ** r.x[0], r.x[1]
-    vaf = r.x[2] if has_multi_vce else 100.0
-    ikf, nf, rb, re = 10.0 ** r.x[3], r.x[4], r.x[5], r.x[6]
-    ise, ne = (10.0 ** r.x[7], r.x[8]) if use_ise else (0.0, 1.5)
-    icp, _ = pred(r.x)
-    rel = np.max(np.abs(icp - icm) / np.maximum(icm, 1e-12)) * 100.0
-    return dict(IS=is_, BF=bf, VAF=vaf, IKF=ikf, NF=nf, RB=rb, RE=re, ISE=ise, NE=ne, max_rel_pct=rel)
-
-
-def fit_jfet(vgs, vds, id_meas, pol='N'):
-    if pol.upper() == 'P':                                             # N-equivalent frame; accepts signed or positive-magnitude CSV
-        vg, vd = np.where(vds > 0, -np.abs(vgs), -vgs), np.abs(vds)
-    else:
-        vg, vd = vgs, vds
-    im = np.abs(id_meas)
-
-    has_multi_vds = float(np.ptp(vd)) >= 0.5
-    def pred(p):
-        vto, beta = p[0], 10.0 ** p[1]
-        lam = p[2] if has_multi_vds else 0.01
-        vgt = vg - vto
-        out = np.zeros_like(vd)
-        for idx, (u, d) in enumerate(zip(vgt, vd)):
-            if u <= 0:
-                out[idx] = 0.0
-            elif d < u:
-                out[idx] = beta * (2 * u - d) * d * (1 + lam * d)
-            else:
-                out[idx] = beta * u * u * (1 + lam * d)
-        return out
-
-    lam0, lam_lo, lam_hi = (0.002, 0.0, 0.2) if has_multi_vds else (0.01, 0.00999, 0.01001)
-    r = least_squares(lambda p: (pred(p) - im) / np.maximum(im, 1e-6),
-                      [-2.0, -3.0, lam0], bounds=([-12.0, -6.0, lam_lo], [-0.1, -1.0, lam_hi]))
-    vto, beta = r.x[0], 10.0 ** r.x[1]
-    lam = r.x[2] if has_multi_vds else 0.01
-    rel = np.max(np.abs(pred(r.x) - im) / np.maximum(im, 1e-9)) * 100.0
-    return dict(VTO=vto, BETA=beta, LAMBDA=lam, max_rel_pct=rel)
+def fit_device(kind, d, pol='N', temp_c=27.0):
+    """d = rows of the CSV schema. -> ('NPN (IS=... )', worst relative error %, notes). Parameters the data cannot determine stay at a fixed value."""
+    ng = shutil.which('ngspice_con') or shutil.which('ngspice')
+    if not ng:
+        print(f'FAIL fit {kind}: ngspice not installed (it is the device model of the fit)', file=sys.stderr); sys.exit(3)
+    typ, dev, spec = FIT_SPEC[kind]; typ = typ[pol.upper() == 'P']; two = kind in ('diode', 'zener'); fixed, notes = {}, []
+    vb, vc, cur = (0 * d[:, 0], d[:, 0], d[:, 1:2]) if two else (d[:, 0], d[:, 1], d[:, 2:])
+    cur = np.maximum(np.abs(cur), 1e-18)
+    if pol.upper() == 'P' and not two and vc.max() > 0: vb, vc = (-abs(vb) if kind == 'bjt' else abs(vb)), -abs(vc)      # positive-magnitude CSV
+    if not two and np.ptp(vc) < .5: fixed = {'VAF': 100, 'LAMBDA': .01}
+    if kind == 'bjt' and (cur.shape[1] < 2 or len(vc) < 5): fixed.update(ISE=0, NE=1.5)
+    if kind == 'zener':
+        rev = np.flatnonzero(vc < 0)
+        if len(rev) < 3: sys.exit(f'FAIL zener: {len(rev)} reverse points (v_v < 0), at least 3 are needed to fit the breakdown')
+        fixed['BV'] = -vc[rev[np.argmin(abs(np.log(cur[rev, 0] / 5e-3)))]]                 # BV and IBV are one point on the curve: BV = measured voltage nearest 5 mA, IBV is fitted
+        if vc.max() < .3: fixed.update(IS=1e-14, N=1); notes.append('* WARN no forward points: IS and N are generic values, the forward drop is not fitted')
+    free = [q for q in spec if q[0] not in fixed]
+    lin = lambda x, q: math.log10(x) if q[4] else x
+    def card(x):
+        val = {**fixed, **{q[0]: 10 ** y if q[4] else y for q, y in zip(free, x)}}
+        return f'{typ} (' + ' '.join(f'{q[0]}={val[q[0]]:.8g}' for q in spec if q[0] != 'ISE' and q[0] != 'NE' or val['ISE'] > 0) + ')'
+    with tempfile.TemporaryDirectory(prefix='gmk_fit_') as td:
+        def sim(x):
+            s = ['* fit', '.model M ' + card(x), dev, 'VC c 0 0', *([] if two else ['VB b 0 0']), f'.options tnom={temp_c:g} temp={temp_c:g} reltol=1e-6 abstol=1e-15', '.control', 'set numdgt=9']
+            for a, b in zip(vb, vc): s += [*([] if two else [f'alter VB={a:.9g}']), f'alter VC={b:.9g}', 'op', 'print i(vc)' + ('' if two else ' i(vb)')]
+            open(os.path.join(td, 'fit.cir'), 'w', encoding='utf-8').write('\n'.join(s + ['.endc', '.end', '']))
+            r = subprocess.run([ng, '-b', 'fit.cir'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=td, timeout=float(os.environ.get('GMK_TIMEOUT') or 60))
+            i = np.array([float(z) for z in re.findall(r'^i\(v[cb]\) = (\S+)', r.stdout, re.M)])
+            if len(i) != len(vc) * (1 if two else 2): sys.exit(f'FAIL fit {kind}: ngspice gave no value at some points: {(r.stderr or r.stdout).strip()[-200:]}')
+            return np.maximum(abs(i.reshape(len(vc), -1)[:, :cur.shape[1]]), 1e-18)
+        r = least_squares(lambda x: np.log10(sim(x) / cur).ravel(), [lin(q[1], q) for q in free], bounds=([lin(q[2], q) for q in free], [lin(q[3], q) for q in free]), x_scale='jac', diff_step=1e-3)
+        return card(r.x), float(abs(sim(r.x) / cur - 1)[:, 0].max() * 100), notes
 
 
 TRIODE_LO, TRIODE_HI = [5.0, 1.0, 10.0, 50.0, 10.0], [200.0, 2.5, 50000.0, 5000.0, 60000.0]     # MU EX KG1 KP KVB
@@ -623,36 +496,12 @@ def main():
         sys.exit(__doc__)
     csv_p = pos[0]
     _refuse_by_eye(csv_p)
-    vt = 1.38064852e-23 / 1.6021766208e-19 * (float(opt['--t']) + 273.15)
-    if mode == 'diode':
-        d = _read_csv(csv_p, 2)
-        res = fit_diode(d[:, 0], d[:, 1], vt)
-        print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={d[:,0].min():g}-{d[:,0].max():g}V max_err={res['max_rel_pct']:.2f}%")
-        card = f".MODEL {opt['--name']} D (IS={res['IS']:.4e} N={res['N']:.4f} RS={res['RS']:.4g})"
-        print(card)
-    elif mode == 'zener':
-        d = _read_csv(csv_p, 2)
-        res = fit_zener(d[:, 0], d[:, 1], vt)
-        print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={d[:,0].min():g}..{d[:,0].max():g}V max_err={res['max_rel_pct']:.2f}%")
-        card = f".MODEL {opt['--name']} D (IS={res['IS']:.4e} N={res['N']:.4f} RS={res['RS']:.4g} BV={res['BV']:.4g} IBV={res['IBV']:.4e})"
-        print(card)
-    elif mode == 'bjt':
-        d = _read_csv(csv_p, 3, 4)
-        ib = d[:, 3] if d.shape[1] >= 4 else None
-        res = fit_bjt(d[:, 0], d[:, 1], d[:, 2], ib, opt['--pol'], vt)
-        typ = 'NPN' if opt['--pol'].upper() == 'N' else 'PNP'
-        print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range=Vbe[{d[:,0].min():g},{d[:,0].max():g}]V max_err={res['max_rel_pct']:.2f}%")
-        ise_s = f" ISE={res['ISE']:.4e} NE={res['NE']:.4f}" if res.get('ISE', 0.0) > 0.0 else ""
-        card = (f".MODEL {opt['--name']} {typ} (IS={res['IS']:.4e} BF={res['BF']:.4g} VAF={res['VAF']:.4g} "
-                f"IKF={res['IKF']:.4e} NF={res['NF']:.4f} RB={res['RB']:.4g} RE={res['RE']:.4g}{ise_s})")
-        print(card)
-    elif mode == 'jfet':
-        d = _read_csv(csv_p, 3)
-        res = fit_jfet(d[:, 0], d[:, 1], d[:, 2], opt['--pol'])
-        typ = 'NJF' if opt['--pol'].upper() == 'N' else 'PJF'
-        print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range=Vgs[{d[:,0].min():g},{d[:,0].max():g}]V max_err={res['max_rel_pct']:.2f}%")
-        card = f".MODEL {opt['--name']} {typ} (VTO={res['VTO']:.4g} BETA={res['BETA']:.4e} LAMBDA={res['LAMBDA']:.4g})"
-        print(card)
+    if mode in FIT_SPEC:
+        d = _read_csv(csv_p, *{'bjt': (3, 4), 'jfet': (3,)}.get(mode, (2,)))
+        body, mx, notes = fit_device(mode, d, opt['--pol'], float(opt['--t']))
+        rng = f'{d[:,0].min():g}..{d[:,0].max():g}V' if mode in ('diode', 'zener') else f'{"Vbe" if mode == "bjt" else "Vgs"}[{d[:,0].min():g},{d[:,0].max():g}]V'
+        card = f".MODEL {opt['--name']} {body}"
+        print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={rng} max_err={mx:.2f}%", card, *notes, sep='\n')
     else:
         d = _read_csv(csv_p, 3)
         small = None

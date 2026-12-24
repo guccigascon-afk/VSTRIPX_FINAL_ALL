@@ -289,6 +289,7 @@ OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TA
 VCA_KEYS = ('EC_MV', 'R_IN', 'I_MAX')
 OTA_KEYS = ('VT_OTA', 'IS_ABC', 'N_ABC')
 PENTODE_KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG as TRIODE; GG > 0 replaces ISG
+BE_REV_MAX = 5.0          # V: lowest usual datasheet V(BR)EBO; a card without VBBE is wrong beyond it
 BJT_DEF = dict(IS=1e-16, BF=100, BR=1, NF=1, NR=1, VAF=0, VAR=0, IKF=0, IKR=0, ISE=0, NE=1.5, ISC=0, NC=2, NKF=0.5, RB=0, RC=0, RE=0, VBBE=0, NBBE=1, IBBE=1e-6)
 DIODE_DEF = dict(IS=1e-14, N=1, RS=0, BV=0, IBV=1e-3)
 JFET_DEF = dict(VTO=-2.0, BETA=1e-4, LAMBDA=0.0, IS=1e-14, N=1.0, RD=0.0, RS=0.0)
@@ -660,7 +661,7 @@ class NLModel:
                 if np.max(np.abs(self.Kmat)) > KPORT_MAX:
                     m['gshift'] = self.dev.gshift = GSHIFT; m['G'] = m['G'] + Ni @ self.dev.shift(Nv.shape[0]) @ Nv
         self.stats = dict(max_iter=0, fail=0, samples=0, iters=0)
-        self.grid_pos = {}
+        self.grid_pos = {}; self.be_rev = {}
         self.set_fs(fs)
 
     def set_fs(self, fs):
@@ -747,11 +748,17 @@ class NLModel:
             if ok: return v, tot, True
         return v_bad, tot, False
 
-    def grid_warn(self):
-        """0.16.15 -> '' or a WARN line: the grid went positive on a tube card without ISG (no grid conduction: blocking and H2 are then wrong by dBs)."""
+    def drive_warn(self, seen=None):
+        """-> WARN lines about physics the cards lack and this run needed. BJT: base-emitter junction driven beyond BE_REV_MAX in reverse on a card without VBBE.
+        Tube (0.16.15): the grid went positive on a card without ISG (no grid conduction: blocking and H2 are then wrong by dBs). seen: set of transistors already named, extended here."""
+        rev = {r: (v, c) for r, (v, c) in self.be_rev.items() if v < -BE_REV_MAX and r not in (seen or ())}
+        if seen is not None: seen.update(rev)
         hot = {r: g for r, g in self.grid_pos.items() if g > 0.1}
-        return '' if not hot else ('WARN tube grid driven positive but its .MODEL has no grid current (GG/XI/CG or ISG): ' + ', '.join(f'{r} Vgk max +{g:.2f} V' for r, g in sorted(hot.items()))
-                                   + '; level and harmonics above this drive are NOT the real tube. Add GG/XI/CG from a sourced Ig(Vgk) curve, or stay below this level')
+        return ([] if not rev else ['WARN transistor base-emitter junction driven far into reverse, but its .MODEL has no breakdown (VBBE): ' + ', '.join(f'{r} ({c}) {-v:.1f} V' for r, (v, c) in sorted(rev.items()))
+                                   + '. A real junction conducts there; without it the coupling capacitor over-charges and the plugin stays silent long after a loud pulse. Add VBBE=<volts> NBBE=<slope> IBBE=<amps at VBBE>'
+                                     ' to the .MODEL from a measured reverse base-emitter curve of this part or its family. V(BR)EBO in the datasheet (5 to 6 V) is a guaranteed minimum, not the breakdown voltage: '
+                                     'used as VBBE it is a lower bound, tag it UNVERIFIED']) + ([] if not hot else ['WARN tube grid driven positive but its .MODEL has no grid current (GG/XI/CG or ISG): ' + ', '.join(f'{r} Vgk max +{g:.2f} V' for r, g in sorted(hot.items()))
+                                   + '; level and harmonics above this drive are NOT the real tube. Add GG/XI/CG from a sourced Ig(Vgk) curve, or stay below this level'])
 
     def grid_bias(self):
         """-> [(device, x with its reverse grid current, x without it)] at the operating point, one per tube whose grid is an ISG junction at Vgk < 0.
@@ -786,6 +793,7 @@ class NLModel:
         v = self.v_dc.copy(); y = np.empty(len(u)); y2 = np.empty(len(u)); Q2 = 2 * K * m['Q']
         Pu, Pdc, PU = self.P; Xu, Xdc, XU, XN = self.Xu, self.Xdc, self.XU, self.XN; d = m['d']
         bare = [(dv['ref'], dv['k'] + (1 if dv['kind'] == 'V' else 2)) for dv in self.dev.d if dv['kind'] in ('V', 'PENTODE') and not dv['p'].get('ISG', 0.0) > 0.0 and not dv['p'].get('GG', 0.0) > 0.0]   # tubes whose card has no grid current
+        open_be = [(dv['ref'], dv['k'], dv.get('card', '?')) for dv in self.dev.d if dv['kind'] == 'Q' and not dv['p'].get('VBBE', 0.0) > 0.0]     # transistors whose card has no base-emitter breakdown
         for n, un in enumerate(u):
             p = Pu * un + Pdc + PU @ s
             v0 = v; v, it, conv = self.newton(p, v)
@@ -794,6 +802,8 @@ class NLModel:
             i, _ = self.dev.eval(v)
             for r_, q_ in bare:
                 if v[q_] > self.grid_pos.get(r_, 0.0): self.grid_pos[r_] = float(v[q_])
+            for r_, q_, c_ in open_be if conv else ():
+                if v[q_] < self.be_rev.get(r_, (0.0,))[0]: self.be_rev[r_] = (float(v[q_]), c_)
             x = Xu * un + Xdc + XU @ s - XN @ i
             for dv in self.dev.d:
                 if dv['kind'] == 'CORE' and dv['p'].get('HYST', 0.0) > 0.0:

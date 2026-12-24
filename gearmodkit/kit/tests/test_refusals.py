@@ -94,7 +94,7 @@ def main():
                 seen = {'oracle': [], 'bridge': []}
                 class NoBridge: returncode = 1; stderr = 'stub'; stdout = ''
                 keep = (op.oracle_runs, au.pots_not_set, op.subprocess.run)
-                op.oracle_runs = lambda g_, n_, o_, f_, xs_: (seen['oracle'].append((o_['--linearize'], o_['--set'])), [np.zeros(len(x_)) for x_ in xs_])[1]
+                op.oracle_runs = lambda g_, n_, o_, f_, xs_, levels=None: (seen['oracle'].append((o_['--linearize'], o_['--set'])), [np.zeros(len(x_)) for x_ in xs_])[1]
                 au.pots_not_set = lambda *a_: ['P1']
                 op.subprocess.run = lambda c_, **k_: (seen['bridge'].append(c_), NoBridge())[1]
                 try:
