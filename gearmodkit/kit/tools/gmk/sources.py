@@ -1,6 +1,6 @@
 """gmk.sources — sources init/add/check/plan/log/grep/fetch/attach/audit. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import hashlib, os, re, shlex, shutil, subprocess, sys
-from gmk.core import KIT, drawing_err, find_ledger, load_manifest, page_ok, sha
+from gmk.core import KIT, drawing_err, find_ledger, gate_cfg, load_manifest, page_ok, sha
 
 def _sources_audit(root, dec=None):
     """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
@@ -213,6 +213,41 @@ def _src_parts(root, items, gear):
     for mk, no in dict.fromkeys(re.findall(r'\b(Marinair|Neve|Sowter|Jensen|Lundahl|Cinemag|Haufe|UTC|Beyer)\s+(?:LO)?(\d{3,5})\b', text)): parts.append((f'{mk} {no}', no, 'bench'))   # parts whose name is a bare number
     return parts, noise
 
+_BOM_KIND = (('xfmr', r'transformer|\btransfo'), ('tube', r'\b(?:triode|pentode|tetrode|tube|valve)s?\b'), ('semi', r'op-?\s?amp|operational|transistor|\bfet\b|zener|opto|vactrol|\bldr\b|\bvca\b|\bota\b|amplifier'))
+
+def bom_parts(root):
+    """25/12/2026 -> [(refs, name as a person would search it, [codes], 'xfmr'|'tube'|'semi')]: the parts of the project's BOM.csv that make the sound. A transformer code loses its last letter (A262A3C -> A262A3:
+    the maker's page of a sister suffix is the same part). No row for passives, rectifiers, regulators, connectors."""
+    import csv
+    arg = (gate_cfg(_ledger_text(root)).get('bom_args') or ['sources/BOM.csv'])[0]; p = os.path.join(root, arg if arg != 'NONE' else 'sources/BOM.csv'); out = []
+    if not os.path.isfile(p): return out
+    with open(p, encoding='utf-8-sig', errors='replace', newline='') as f: rows = list(csv.DictReader(l for l in f if not l.lstrip().startswith('#')))
+    for r in rows:
+        refs, val, desc = ((r.get(k) or '').strip() for k in ('refs', 'value_as_printed', 'description'))
+        if (r.get('status') or 'fitted').strip().lower() in ('nc', 'dnp', 'omit', 'not fitted') or re.search(r'regulator|rectifier|\bled\b|relay|switch', desc, re.I): continue
+        kind = next((k for k, rx in _BOM_KIND if re.search(rx, f'{desc} {val}', re.I)), 'xfmr' if re.match(r'T\d', refs) else 'tube' if re.match(r'V\d', refs) else None)
+        codes = [c for c in re.findall(r'[A-Z0-9][A-Z0-9-]{2,}', val.upper()) if re.search(r'[A-Z]', c) and re.search(r'\d', c)]
+        if not kind or not codes: continue
+        if kind == 'xfmr': codes = list(dict.fromkeys(re.sub(r'(?<=\d)[A-Z]$', '', c) for c in codes))
+        mk = re.search(r'\(([A-Z][A-Za-z/& ]{2,})\)', desc)
+        out.append((refs, ' '.join([*([mk.group(1)] if mk else []), *codes]), codes, kind))
+    return out
+
+def src_family(root, gear):
+    """The circuits this gear is a version of: Gate `- family: Neve 1073, BA283` (`NONE <reason>` = an own design), else the donor in the title `# <donor> -> <gear>`. None = nobody said."""
+    text = _ledger_text(root); m = re.search(r'(?m)^\s*[-*]\s*family:\s*([^<\n]+)$', text)
+    if m: return [] if m.group(1).strip().upper().startswith('NONE') else [x.strip() for x in m.group(1).split(',') if x.strip()][:6]
+    t = re.search(r'(?m)^# (.+?)\s*→', text); d = t.group(1).strip() if t else ''
+    return [d] if d and '<' not in d and gear.lower() not in d.lower() else None
+
+def src_part_todo(root):
+    """-> ['T1 A262A3C: ...'] transformers and tubes of the BOM whose datasheet rows of the plan are not opened yet (a page that has nothing, logged NOT_FOUND, counts as opened)."""
+    rows = _src_plan(root)[2]; done = _src_done(root); out = []
+    for refs, _, codes, kind in bom_parts(root):
+        ids = [r['id'] for r in rows if r['cls'] == 'datasheet' and r['gap'] == refs and r['id'] not in done and r['target'] not in done]
+        if kind != 'semi' and ids: out.append((refs, codes, ids))
+    return out
+
 def _src_plan(root):
     """-> (gear, items, rows). row = dict(id, cls, kind, target, domain, gap, kws, lead). kind: grep|search|open|project."""
     gear, items = _gap_items(root); leads = _src_leads(root)
@@ -220,7 +255,9 @@ def _src_plan(root):
     for it in items: it['toks'] = [t for t in it['toks'] if t.upper() not in verdict_words]
     parts, noise = _src_parts(root, items, gear)
     for it in items: it['toks'] = [t for t in it['toks'] if not noise(t)]
-    allt = list(dict.fromkeys([t for _, t, _ in parts] + [t for it in items for t in it['toks']]))
+    bom = bom_parts(root); known = {c for _, _, codes, _ in bom for c in codes}; fam = src_family(root, gear)
+    parts = [p for p in parts if not any(p[1].startswith(c) or c.startswith(p[1]) for c in known)]
+    allt = list(dict.fromkeys([c for _, _, codes, k in bom if k != 'semi' for c in codes] + [t for _, t, _ in parts] + [t for it in items for t in it['toks']]))
     rows = []
     def add(cls, kind, target, domain='-', gap='-', kws=None, lead='-'):
         rows.append(dict(cls=cls, kind=kind, target=target, domain=domain, gap=gap, kws=list(kws if kws is not None else allt), lead=lead))
@@ -254,10 +291,21 @@ def _src_plan(root):
         xf = kind == 'bench' and (t.isdigit() or re.search(r'\bT\d+\b[^\n]*' + re.escape(t), '\n'.join(it['text'] for it in items) + _ledger_text(root)))
         # wording tested on the web 17/12/2026: "<part> THD distortion measurement" returns only articles ABOUT distortion; naming the kind of part, 20 Hz and dBu returns the benches
         add('bench', 'search', f'{name} audio transformer distortion % at 20Hz +dBu tested groupdiy' if xf else f'{name} distortion % vs level dBu tested harmonics 2nd 3rd groupdiy', 'web', name, [t])
+    for refs, name, codes, kind in bom:      # wording tested on the web 25/12/2026: both transformer lines return the maker's older issue that prints the measured graphs, which the newest issue left out
+        if kind == 'xfmr':
+            add('datasheet', 'search', f'{name} audio transformer datasheet frequency response distortion graph', 'the maker\'s own page and its plots', refs, codes)
+            add('datasheet', 'search', f'{codes[0]} audio transformer datasheet pdf RS components OR Farnell issue', 'distributors keep older issues: open each, look for graphs', refs, codes)
+            add('bench', 'search', f'{name} audio transformer distortion % at 20Hz +dBu tested groupdiy', 'web', refs, codes)
+        elif kind == 'tube': add('datasheet', 'search', f'{name} tube datasheet plate characteristics curves', 'frank.pocnet.net / maker', refs, codes)
+        else: add('datasheet', 'search', f'{name} datasheet curves', 'manufacturer site / alldatasheet.com / octopart.com', refs, codes)
+    for f_ in fam or ():      # the same circuit under another name has been measured far more often than this machine
+        kw = [w for w in re.findall(r'[A-Za-z0-9-]{3,}', f_)]
+        add('web', 'search', f'{f_} schematic service manual', 'web', f'family {f_}', kw); add('bench', 'search', f'{f_} measured THD frequency response', 'web', f'family {f_}', kw)
+        add('designer-forum', 'search', f'{f_} clone transformer substitute groupdiy', 'groupdiy.com', f'family {f_}', kw)
     add('patent', 'search', f'"{gear}" patent {" ".join(p[0] for p in parts[:3])}'.strip(), 'patents.google.com')
     for name, t, kind in [p for p in parts if p[2] == 'semi'][:8]: add('datasheet', 'search', f'{name} datasheet curves', 'manufacturer site / alldatasheet.com / octopart.com', t, [t])
     for name, t, kind in [p for p in parts if p[2] == 'bench'][:8]: add('datasheet', 'search', f'{name} datasheet', 'manufacturer site', t, [t])
-    if not parts: add('datasheet', 'search', f'{gear} datasheet {qk}'.strip(), 'manufacturer site / alldatasheet.com')
+    if not parts and not bom: add('datasheet', 'search', f'{gear} datasheet {qk}'.strip(), 'manufacturer site / alldatasheet.com')
     add('web', 'search', f'"{gear}" schematic manual service manual', 'web')
     import hashlib as _h
     for r in rows: r['id'] = 'P' + _h.sha1(f"{r['cls']}|{r['kind']}|{r['target']}".encode('utf8')).hexdigest()[:4].upper()   # stable: ids do not shift when rows are added/removed
@@ -281,6 +329,7 @@ def _src_plan_cmd(root):
         for r in rows:
             st = 'DONE' if (r['target'] in done or r['id'] in done) else 'TODO'; r['st'] = st
             f.write('\t'.join([r['id'], r['cls'], r['kind'], r['target'], r['domain'], r['gap'], ','.join(r['kws']), r['lead'], st]) + '\n')
+    if src_family(root, gear) is None: print('WARN every row about the circuit names this machine only: add to the Gate `- family: <the original circuit, its sister units>` (own design: `- family: NONE <reason>`), then run this again')
     todo = [r for r in rows if r['st'] == 'TODO']
     print(f'sources plan: gear={gear} gaps={len(items)} rows={len(rows)} TODO={len(todo)} -> sources/search_plan.tsv')
     for r in todo:

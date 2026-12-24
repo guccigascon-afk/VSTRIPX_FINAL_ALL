@@ -20,6 +20,16 @@ from gmk.gate.validators import (
 from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate, _constant_product
 from gmk.gate.wrapper_gate import wrapper_lines
 
+def gap_unwritten(report, ledger):
+    """What a `MODEL GAP` verdict of audit-diff says that no `MODEL GAP` line of DECISIONS.md does: the largest dB figure of each part (response, each level), rounding allowed. [] = written; ['-'] = no such line and no figure."""
+    v = re.search(r'^=> MODEL GAP([^\n]*)', report, re.M)
+    if not v: return []
+    led = [l for l in ledger.splitlines() if 'MODEL GAP' in l]; have = [x for l in led for x in re.findall(r'(?<![\w.])\d+(?:\.\d+)?', l)]
+    figs = [max(f, key=float) for f in (re.findall(r'(\d+(?:\.\d+)?) dB(?!u)', p) for p in v.group(1).split(' | ')) if f]
+    if not led: return figs or ['-']
+    return [f for f in figs if not any(round(float(f), len(h.partition('.')[2])) == float(h) for h in have if '.' in h or float(f) >= 10)]
+
+
 def _plugin_pluginval_errs(root):
     """0.16.32 (G5): a plugin product (root CMakeLists.txt with juce_add_plugin, or a root *.jucer) needs a passing pluginval log on disk even when the last block cites no .vst3
     (deleting evidence/pluginval*.txt used to PASS, X16). Every pluginval*.txt|log outside superseded/ must be strictness 10 SUCCESS with no FAILED line. -> [error]"""
@@ -336,7 +346,7 @@ def _cmd_check(a):
                 if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
                 if re.search(r'^=> FAIL audit-diff', b_, re.M) and not _has_valid_accept(fp_, text): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
-                if re.search(r'^=> MODEL GAP', b_, re.M) and 'MODEL GAP' not in text: line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md', False)
+                if (gw_ := gap_unwritten(b_, text)): line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
             elif not bn_.lower().startswith(('negctrl', *(stem for stem, _ in need))) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
                 for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
         # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
@@ -351,8 +361,8 @@ def _cmd_check(a):
             _abn = os.path.relpath(_adp, root).replace('\\', '/')
             if re.search(r'^=> FAIL audit-diff', _ab, re.M) and not _has_valid_accept(_adp, text):
                 line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
-            if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
-                line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
+            if (gw_ := gap_unwritten(_ab, text)):
+                line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
         # hph (tools/extra/hph_check.py): optional, but a report on disk is read whether DECISIONS.md names it or not
         hph_, vst_ = hph_files(root)
         if not hph_: line('hph', 'NOT RUN (optional second VST3 check: tools/extra/hph_check.py <plugin.vst3> --save evidence/hph.txt)', True)

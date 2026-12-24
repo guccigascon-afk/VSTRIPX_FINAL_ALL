@@ -51,7 +51,32 @@ def open_node():
     chk('NEG a node of the deck whose voltage is lost: FAIL', t.count('print(l.strip())') >= 1 and r.returncode == 1 and re.search(r'(?m)^B .*FAIL', r.stdout), (r.returncode, r.stdout + r.stderr))
 
 
-ROWS = [sources_add, zener_pair, open_node]
+def fit_physical():
+    """S2: `anchor fit-physical` measured all nine target rows at every step (9 minutes, cut off, nothing printed); only the fit rows steer it"""
+    sys.path.insert(0, os.path.dirname(GMK)); import contextlib, io, gmk.anchor as A
+    n = put('f/a.net', '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 1k 1=OUT 2=0V\nT1 XFMR 1:1 P_TOP=OUT P_BOTTOM=0V S_TOP=S S_BOTTOM=0V\nR3 R 100k 1=S 2=0V\n'); put('f/sources/manifest.tsv', '# id\n'); seen = []; real = A.evaluate_anchor
+    row = lambda i, role, f, t: f'{i}\tfr_db\t{role}\tf={f};ref_f=1000\t-\t{t}\t0.5\tds_onsemi_1n5221b\tservice_manual\tx\n'
+    t = put('f/t.tsv', row('T1', 'fit', 20, -3.0) + ''.join(row(f'H{k}', 'holdout', f, 0) for k, f in enumerate((500, 2000, 5000))))
+    def spy(*a): r = real(*a); seen.append([x['role'] for x in r['results']] or r['errors']); return r
+    A.evaluate_anchor = spy; o, e = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(o), contextlib.redirect_stderr(e): A._cmd_anchor_fit_physical([n, '--targets', t, '--bounds', 'T1_LM=0.5:20', '--root', os.path.join(TD, 'f'), '--in', 'IN', '--out', 'S', '--maxiter', '12'])
+    except SystemExit: pass
+    finally: A.evaluate_anchor = real
+    chk('every step measures the fit row only; the last one measures all', len(seen) > 5 and all(r == ['fit'] for r in seen[:-1]) and sorted(seen[-1]) == ['fit', 'holdout', 'holdout', 'holdout'], seen[:2] + seen[-1:])
+    chk('it prints where it is', len(re.findall(r'(?m)^# step \d+', e.getvalue())) > 5, e.getvalue()); chk('the answer still comes out with the holdout rows', 'fitted=' in o.getvalue() and 'holdout=3' in o.getvalue(), o.getvalue()); print(o.getvalue()) if '-v' in sys.argv else None
+
+
+def model_gap():
+    """a MODEL GAP line written once hid every later gap (independent check of 25/12): the figures of this report must be in it"""
+    sys.path.insert(0, os.path.dirname(GMK)); from gmk.gate.commands import gap_unwritten
+    v = 'x\n=> MODEL GAP audit-diff: solver PASS; the full cards differ at FR 20000 Hz: gain 2.113 dB | +0 dBu: gain 0.007 dB, harmonics 2.51 dB\n'
+    for what, led, want in (('an old line about something else', '- MODEL GAP: H2 5.0 dB (recorded)\n', ['2.113', '2.51']), ('only one of two', '- MODEL GAP: 20 kHz 2.113 dB\n', ['2.51']), ('both, rounded', '- MODEL GAP: FR 20 kHz 2.11 dB; 0 dBu harmonics 2.5 dB: CJO\n', []), ('the figures on a line that is no MODEL GAP', '2.113 2.51\nMODEL GAP: see above\n', ['2.113', '2.51']), ('nothing', '', ['2.113', '2.51'])):
+        got = gap_unwritten(v, led); chk(f'{what}: asks for {want or "nothing"}', got == want, got)
+    chk('a verdict without figures needs the word only', gap_unwritten('=> MODEL GAP audit-diff: solver PASS\n', '- MODEL GAP: noted\n') == [] and gap_unwritten('=> MODEL GAP audit-diff: solver PASS\n', '') != [])
+
+
+ROWS = [sources_add, zener_pair, open_node, fit_physical, model_gap]
 for f in ROWS:
-    if not sys.argv[2:] or f.__name__ in sys.argv[2:]: print(f'== {f.__name__}: {f.__doc__}'); f()
+    if not [a for a in sys.argv[2:] if a != '-v'] or f.__name__ in sys.argv[2:]: print(f'== {f.__name__}: {f.__doc__}'); f()
 shutil.rmtree(TD, ignore_errors=True); print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)
