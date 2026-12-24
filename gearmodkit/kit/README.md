@@ -58,6 +58,7 @@ gmk.py [--timeout SEC] check [--root P] [--decisions F] [--release] [--allow-acc
 gmk.py stage [check S0|S1|S2 | next] [--root P] [--json]  # cổng giai đoạn S0–S2 (chỉ rõ bước chưa đạt)
 gmk.py study [check|digest] [--root P] [--json]            # kiểm CASE_STUDY.md và tóm tắt telemetry.jsonl (1 trang)
 gmk.py anchor <net> --targets targets.tsv [--root P] [--in A] [--out B] [--save <project>/evidence/anchor_main.txt]   # Lớp 5: neo bench công khai (có holdout)
+gmk.py anchor A.net B.net C.net ... --targets targets.tsv ...   # xếp hạng nhiều cách nối: 1 bảng, ít đích trượt trước, rồi RMS lệch/dung sai; không phải bằng chứng phát hành
 gmk.py lock <net> [--name R3]               # block PASS: audit, ghi sha + bảng thay đổi sinh từ diff vào sổ
 gmk.py ac <net> --in A --out B [--map sync_map.tsv] [--models lib] [--set SW1=HI,SW4?30=HI,P1=0.5] [--close D1:A-K] [--csv f.csv] [--sens 5%]
                                             # --map: biến áp ghép (REF_LM, _DCR_P/S, _K) giống spice; không --map = lý tưởng như cũ
@@ -97,7 +98,8 @@ gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--ora
                                             # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)
 gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON] | --product <w1.wav,..>) --levels <d1,..> [--null -60]   # 4b vs 4a Oracle (8x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
-extra/s1_check.py bom-diff <net> <BOM.csv> --board B [--allow [B.]REF:NET=BOM,..] [--ignore REF,..]    # S1 netlist vs BOM
+extra/s1_check.py bom-parse <partslist.pdf|.txt|.csv> -o BOM.csv [--board B]    # S1 parts list của hãng -> BOM.csv; đọc hết các dòng `not read`
+extra/s1_check.py bom-diff <net> <BOM.csv> --board B [--allow [B.]REF:NET=BOM,..] [--ignore REF,..] [--ignore-file scope.tsv]    # S1 netlist vs BOM; scope.tsv: `C20-C28 <lý do>` mỗi dòng, linh kiện ngoài phần mô hình
 extra/s1_check.py op-compare <net> <tp.tsv> --mode dk|spice --models lib --map m [--tol 0.1]            # S1 điểm DC vs test point
 gmk.py dk gr | spice gr <net> --models lib --map m --in A --out B [--lo -30 --hi 0 --atk .. --rel ..]   # compressor: gr_ss, tau63
 gmk.py selftest

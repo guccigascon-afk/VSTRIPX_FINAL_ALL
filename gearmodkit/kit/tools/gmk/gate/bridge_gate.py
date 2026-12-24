@@ -5,7 +5,7 @@ from gmk.core import HERE, parse_dsp_stamp, sha
 from gmk.core import read_text
 
 
-from gmk.gate.approvals import strip_fences
+from gmk.gate.approvals import _has_valid_accept, strip_fences
 from gmk.gate.validators import _validate_audit4b, _validate_cpu, _validate_pluginval, release_verdict_bad
 
 def _emit_cfgs(lines):
@@ -63,6 +63,14 @@ def _release_stages(root, dec):
     res = evaluate_stages(root, dec, schematic=False)      # `check` prints its own `schematic` line: one FAIL, not three (S1, then S2 "S1 chưa đạt")
     return [f'stage {k} FAIL: {"; ".join(map(str, v.get("issues") or ["not passed"]))[:200]}' for k, v in res['stages'].items() if not v.get('pass')]
 
+def _ospick_bad(f, body):
+    """A failing os-pick verdict line, or (.txt) no verdict at all: -> why, or ''. A file may hold several verdicts (--config, two runs): one failing line is enough."""
+    m = re.search(r'^.*\bno tested OS reaches the limit\b.*$', body, re.M)
+    if not m: return '' if not f.endswith('.txt') or re.search(r'^=> os-pick: use --os \d+', body, re.M) else 'has no verdict line `=> os-pick: ...` (run killed or failed)'
+    near = re.search(r'closest: --os (\d+), ([-+0-9.]+ dB)', m.group(0))
+    at = re.findall(rf'^\s*{near.group(1)}x\b.*?worst NMR[^(|]*\(([^|]*)\) \|', body[:m.start()], re.M) if near else []
+    return 'says no tested OS reaches the limit' + (f' (closest --os {near.group(1)}: {near.group(2)}' + (f', {at[-1]}' if at else '') + ')' if near else '')
+
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
     (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product.
@@ -92,8 +100,14 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     use = []
     m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', strip_fences(ledger), re.M)
     lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
-    for f in sorted(glob.glob(os.path.join(ev, 'os_pick*.txt'))):
-        body = rd(f); hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]
+    for f in sorted(glob.glob(os.path.join(ev, '**', 'os_pick*'), recursive=True)):
+        rel = os.path.relpath(f, ev).replace('\\', '/')
+        if not f.endswith(('.txt', '.log', '.md')) or 'superseded' in rel.split('/'): continue
+        body = rd(f); why = _ospick_bad(f, body); m_n = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})', body)
+        if why and not (m_n and net_sha and m_n.group(1) != net_sha[:8]) and not _has_valid_accept(f, ledger):      # a file that names no netlist counts: nothing proves it is another circuit
+            bad.append(f'{rel} {why}: fix it or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md'); continue
+        if '/' in rel or not f.endswith('.txt'): continue
+        hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]
         if hits and on_net(f, body):
             mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', body, re.M)          # the last one is what os-pick ended with
             lin_f = ','.join(sorted(mp[-1].split(','))) if mp and mp[-1] != '-' else ''

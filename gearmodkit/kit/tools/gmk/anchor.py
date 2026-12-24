@@ -5,7 +5,7 @@ import shlex, json, math, os, re, sys
 from decimal import Decimal, InvalidOperation
 from gmk.core import (
     json_schema_v1, usage_exit,
-    HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, register_opamps_from_lib, sha,
+    HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, register_opamps_from_lib, run_cmd, sha,
 )
 from gmk.ac import elaborate, op_poles, signal_path, solve
 from gmk.dk import dk_setup, dk_sweep, per_auto, thd_pct
@@ -186,9 +186,8 @@ def _tol_check(metric, meas, target, tol_raw):
     return abs(diff) <= tol, f'{diff:+.4f} V', f'±{tol:.3g} V', ''
 
 
-def evaluate_anchor(net, targets_path, opt):
-    """Evaluate all rows in targets_path against net -> result dict."""
-    root = opt['--root']
+def _load_targets(targets_path, root):
+    """-> (rows, errors) of targets.tsv checked against the Project and kit source ledgers."""
     manifest, m_errs = ({}, [])
     src_p = os.path.join(root, 'sources', 'manifest.tsv')
     if os.path.isfile(src_p):
@@ -196,7 +195,13 @@ def evaluate_anchor(net, targets_path, opt):
     kit_ledger = load_manifest(os.path.join(HERE, 'sources', 'manifest.tsv'), HERE)[0]
 
     rows, t_errs = parse_targets(targets_path, root, manifest if os.path.isfile(src_p) else None, kit_ledger)
-    errs = list(m_errs) + list(t_errs)
+    return rows, list(m_errs) + list(t_errs)
+
+
+def evaluate_anchor(net, targets_path, opt):
+    """Evaluate all rows in targets_path against net -> result dict."""
+    root = opt['--root']
+    rows, errs = _load_targets(targets_path, root)
     if errs:
         return {'ok': False, 'errors': errs, 'results': [], 'assumptions': []}
 
@@ -477,12 +482,13 @@ def evaluate_anchor(net, targets_path, opt):
             'delta': delta_s, 'tol': tol_s, 'pass': ok_r,
             'src_id': r['src_id'], 'grade': r['grade'], 'note': snote or r['note'],
         })
+        if ok_r and m == 'tp_v' and (node in fx or node in gnd_set): results[-1]['fixture'] = True      # the typed number compared with itself, as FIXTURE in op-compare
 
     if errs:
         return {'ok': False, 'errors': errs, 'results': results, 'assumptions': sorted(set(assumptions))}
 
-    n_fit = sum(1 for x in results if x['role'] == 'fit')
-    n_hold = sum(1 for x in results if x['role'] == 'holdout')
+    n_fit = sum(1 for x in results if x['role'] == 'fit' and not x.get('fixture'))
+    n_hold = sum(1 for x in results if x['role'] == 'holdout' and not x.get('fixture'))
     fails = [x for x in results if not x['pass']]
     return {
         'ok': len(fails) == 0 and n_hold >= 1,
@@ -593,18 +599,65 @@ def _cmd_anchor_fit_physical(a):
         sys.exit(0 if ok_all else 1)
     print(f'anchor fit-physical: fitted={fitted}' + (f' (at_bound={at_bound})' if at_bound else ''))
     for x in final.get('results', []):
-        print(f'  {"PASS" if x["pass"] else "FAIL"} [{x["role"]:7s}] {x["id"]} {x["metric"]} meas={x["measured"]:.4g} target={x["target"]:.4g} ({x["delta"]})')
+        print(f'  {"FIXTURE" if x.get("fixture") else "PASS" if x["pass"] else "FAIL"} [{x["role"]:7s}] {x["id"]} {x["metric"]} meas={x["measured"]:.4g} target={x["target"]:.4g} ({x["delta"]})')
     print(f'=> {"PASS" if ok_all else "FAIL"} (fit={final.get("fit_count",0)}, holdout={final.get("holdout_count",0)})')
     sys.exit(0 if ok_all else 1)
 
+def _err_ratio(x):
+    """Error of one result in units of its tolerance (1 = on the edge): dB, V, % and ms rows can then share one RMS."""
+    num = lambda t: abs(float(re.search(r'[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?', t).group(0)))
+    if x['tol'].startswith('<='): return 0.0 if x['pass'] else 1.0 + num(x['delta']) / max(num(x['tol']), 1e-9)
+    return 0.0 if x['tol'].startswith('floor') else num(x['delta']) / max(num(x['tol']), 1e-9)
+
+
+def _anchor_rank(nets, tpath, opt, json_out, argv_cmd):
+    """Several netlists against one targets file: one `anchor --json` process per netlist, one table. -> exits; rc 0 only if the best netlist passes every target."""
+    from concurrent.futures import ThreadPoolExecutor
+    errs = _load_targets(tpath, opt['--root'])[1]
+    if errs: sys.exit('\n'.join(f'FAIL {e}' for e in errs))
+    flags = [t for k, v in opt.items() if v and k not in ('--save', '--targets') for t in (k, v)]
+    def one(net):
+        r = run_cmd([sys.executable, '-X', 'utf8', '-I', os.path.join(HERE, 'gmk.py'), 'anchor', net, '--targets', tpath, *flags, '--json'], default_timeout=1800.0)
+        try: d = json.loads(r.stdout)
+        except ValueError: d = {'errors': [(r.stderr.strip().splitlines() or [f'rc {r.returncode}'])[-1]]}
+        res = [x for x in d.get('results') or [] if not x.get('fixture')]; e = [_err_ratio(x) for x in res]
+        return {'netlist': net, 'netlist_sha': d.get('netlist_sha', '-'), 'ok': bool(d.get('ok')), 'errors': d['errors'], 'fails': sum(not x['pass'] for x in res), 'compared': len(res),
+                'rms_err_tol': math.sqrt(sum(v * v for v in e) / len(e)) if e else 0.0, 'results': res}
+    with ThreadPoolExecutor(min(len(nets), os.cpu_count() or 1)) as ex: rank = list(ex.map(one, nets))
+    rank.sort(key=lambda x: (bool(x['errors']), not x['compared'], x['fails'], x['rms_err_tol'])); best = rank[0]; ok = best['ok'] and not best['errors']
+    if json_out: body = json.dumps(json_schema_v1('anchor', ok, exit_code=(0 if ok else 1), ranking=rank, targets=tpath, targets_sha=sha(tpath, 8)), ensure_ascii=False) + '\n'
+    else:
+        w = max(len(n) for n in nets); ids = [x['id'] for x in next((x['results'] for x in rank if x['results'] and not x['errors']), [])]
+        lines = [f'# gmk {VERSION} anchor | {len(nets)} netlists ranked | targets {tpath} sha256 {sha(tpath, 8)}', f'# cmd: {argv_cmd}',
+                 f'{"rank":>4s} {"netlist":{w}s} {"sha256":8s} {"failed":>6s} {"RMS err/tol":>11s} | ' + ' '.join(f'{i:>10s}' for i in ids) + '   (measured; * = outside its tolerance)']
+        for i, x in enumerate(rank, 1):
+            head = f'{i:4d} {x["netlist"]:{w}s} {x["netlist_sha"]:8s} '
+            lines.append(head + 'ERROR ' + '; '.join(x['errors'])[:200] if x['errors'] else
+                         head + f'{x["fails"]}/{x["compared"]}'.rjust(6) + f' {x["rms_err_tol"]:11.3f} | ' + ' '.join(f'{v["measured"]:.4g}{"" if v["pass"] else "*"}'.rjust(10) for v in x['results']))
+        n_ok = sum(x['ok'] for x in rank)
+        if n_ok > 1: lines.append(f'{n_ok} netlists pass all targets: these targets cannot tell them apart.')
+        lines.append('The targets chose the netlist, so they no longer prove it: read the wiring off the schematic (Gate `- schematic:`).')
+        lines.append(f'=> best: {best["netlist"]} passes all {best["compared"]} targets; evidence for the release = `gmk.py anchor` on that netlist alone' if ok else
+                     f'=> FAIL no netlist passes all targets (best: {best["netlist"]}, ' + (f'{best["fails"]}/{best["compared"]} failed)' if not best['errors'] else 'error)'))
+        body = '\n'.join(lines) + '\n'
+    if opt['--save']:
+        os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
+        open(opt['--save'], 'w', encoding='utf-8').write(body)
+    print(body, end='')
+    sys.exit(0 if ok else 1)
+
+
 def cmd_anchor(a):
-    """gmk.py anchor <net> --targets targets.tsv [--root DIR] [--board B] [--models L] [--map M]
+    """gmk.py anchor <net> [<net2> ...] --targets targets.tsv [--root DIR] [--board B] [--models L] [--map M]
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
                  [--save evidence/anchor_main.txt] [--json]
     Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
     with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps.
     targets.tsv column tol: `-` = kit default, a number, number%, or `res=<step>` = the maker prints the number with that step ("+48 dB" -> res=1):
-    tolerance = max(kit default, step/2); a step coarser than the last digit of target is refused."""
+    tolerance = max(kit default, step/2); a step coarser than the last digit of target is refused.
+    Several netlists (guessed wirings, value variants): all are run in parallel and printed as one table, fewest failed targets first, then the smallest RMS error
+    (each error in units of its tolerance); rc 0 only if the best one passes all.
+    A tp_v row on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself."""
     if a and a[0] == 'fit-physical':
         return _cmd_anchor_fit_physical(a[1:])
     a = list(a)
@@ -623,8 +676,11 @@ def cmd_anchor(a):
                 usage_exit(cmd_anchor.__doc__)
             opt[k] = a[i + 1]
             del a[i:i + 2]
-    if len(a) != 1 or not opt['--targets']:
+    if not a or not opt['--targets'] or any(x.startswith('--') for x in a):
         usage_exit(cmd_anchor.__doc__)
+    if len(a) > 1:
+        tpath = opt['--targets'] if os.path.isfile(opt['--targets']) else os.path.join(opt['--root'], opt['--targets'])
+        _anchor_rank(a, tpath, opt, json_out, argv_cmd)
     net = a[0]
     if not os.path.isfile(net):
         cand = os.path.join(opt['--root'], net)
@@ -671,15 +727,16 @@ def cmd_anchor(a):
             sub = [x for x in res['results'] if x['role'] == role_key]
             lines.append(f'=== {role_lbl}: {len(sub)} row(s) ===')
             for x in sub:
-                st = 'PASS' if x['pass'] else 'FAIL'
+                st = 'FIXTURE' if x.get('fixture') else 'PASS' if x['pass'] else 'FAIL'
                 lv_s = f'@{x["in_dbu"]:g}dBu' if x['in_dbu'] is not None else ''
                 lines.append(
                     f'{st:4s} {x["id"]:4s} {x["metric"]:11s} {lv_s:8s} meas={x["measured"]:.4g} target={x["target"]:.4g} '
                     f'({x["delta"]}, tol {x["tol"]}) [{x["grade"]}:{x["src_id"]}]'
-                    + (f' {x["note"]}' if x['note'] else '')
+                    + (f' {x["note"]}' if x['note'] else '') + (' | the rail you typed, not counted' if x.get('fixture') else '')
                 )
         if res['assumptions']:
             lines.append('Assumptions: ' + '; '.join(res['assumptions'][:6]))
+        if not res['holdout_count']: lines.append('FAIL every holdout row is a rail you typed in, nothing was compared')
         verdict = 'PASS' if res['ok'] else f'FAIL ({res["fail_count"]})'
         lines.append(
             f'=> {verdict} '
