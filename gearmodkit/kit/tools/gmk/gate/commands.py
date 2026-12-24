@@ -375,7 +375,7 @@ def _cmd_check(a):
         else:   # 0.16.4: not a FAIL (Gate `targets:` stays optional), but never silent: no external hardware number gates this release
             out.append(f'{"anchor":11s} UNANCHORED: Gate has no `targets:`; no published/own hardware measurement is checked by this release (see `gmk.py anchor`, kit/templates/targets.tsv)')
     n_b, b_b = _bridge_gate(root, rows[-1]['sha'] if rows else None, cur_dsp if rel_gate and not dsp_errs else None, text) if rel_gate else (0, [])
-    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(b_b)[:900], not b_b)
+    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(x[:700] for x in b_b), not b_b)
     lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
     n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
     if rel_gate or (n_ and os.path.isfile(lp)):
