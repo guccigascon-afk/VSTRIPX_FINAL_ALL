@@ -419,8 +419,14 @@ def _spice_sens(tol, freqs, base, net, board, sets, models, fx, gnd, load, src, 
         shutil.rmtree(td, ignore_errors=True)
     pairs = [(j, got[2 * i:2 * i + 2]) for i, j in enumerate(jobs)]
     sens_table([sens_row(name, v, freqs, base, dbs) for (name, v, _), dbs in pairs if None not in dbs], tol)
-    if kc: print(f'# {" ".join(kc)}: the leakage 1 - K is moved, not K')
+    if set(kc) - set(idle): print(f'# {" ".join(n for n in kc if n not in idle)}: the leakage 1 - K is moved, not K')
+    fixed = [n for n in idle if fx[n] == (1 if n in kc else 0)]
+    if fixed: print(f'# map rows at 0 or K = 1, a percentage does not move them: {" ".join(fixed)}')
+    idle = [n for n in idle if n not in fixed]
     if idle: print(f'# map rows without effect on this deck, not moved: {" ".join(idle)}')
+    names = [j[0] for j in jobs]; seen = {n.split('.')[0] for n in names}                # ref, map row REF_LM, card.PARAM
+    rest = [r for r, (typ, val, _) in sorted(rows.items()) if typ not in ('SWITCH', 'TESTPOINT', 'EDGE', 'HEADER', 'SOCKET') and not {r, val.upper()} & seen and not any(n.startswith(r + '_') for n in names)]
+    if rest: print(f'# parts not in the table: {" ".join(rest)} (open, a pot, or a part --sens has no parameter for: change its card or its map row by hand)')
     lost = [j[0] for j, dbs in pairs if None in dbs]
     if lost: raise SystemExit(f'FAIL --sens: ngspice gave no result with {", ".join(lost)} moved by {tol}; not in the table')
 
@@ -449,7 +455,7 @@ def _ac_table(opt, run, curve, sweep, head):
             if len(h) != len(at): raise SystemExit(f'FAIL ngspice gave {len(h)} of {len(at)} frequencies')
             if opt['--csv']:
                 p, ext = os.path.splitext(opt['--csv']); files.append(f'{p}_{name}{ext}' if opt['--config'] else opt['--csv'])
-                fc, hc, _, _ = run(sets, [sweep])
+                fc, hc, _, _ = run(sets, sweep)
                 with open(files[-1], 'w', encoding='utf-8') as fh: fh.write('\n'.join(curve(info, fc, hc)) + '\n')
         except SystemExit as e:
             if opt['--config'] and isinstance(e.code, str): raise SystemExit(f'FAIL --config {name}: {e.code.removeprefix("FAIL ")}')
@@ -576,8 +582,10 @@ def cmd_spice(a):
         f0, f1, nd = freq_range(opt['--f'] if ':' in opt['--f'] else '10:40000:48', example='10:40000:48')      # nd = points per decade
         dec = math.log10(f1 / f0)
         if nd * dec > MAX_FREQ_POINTS: fail(f'--f {opt["--f"]}: {nd} per decade over {dec:.1f} decades is more than {MAX_FREQ_POINTS} points; example: --f 10:40000:48')
-        # ngspice steps by exp(ln(f1/f0) / floor(nd*decades)): under one step that is a division by 0 and a sweep that never ends (--f 1000:1100:2, 13 GB). Such a range is swept in one step: f0 and f1.
-        sweep = f'dec {nd if nd * dec >= 1 else math.floor(1 / dec) + 1} {f0:.12g} {f1:.12g}' if dec else f'lin 1 {f0:.12g} {f0:.12g}'
+        # ngspice steps by exp(ln(f1/f0) / floor(nd*decades)) of the printed ends: under one step that is a division by 0 and a sweep that never ends (--f 1000:1100:2, 13 GB; 1.2:12:1 is a hair under).
+        # So the count is made on the printed ends, and up to one step (+1e-6 for the floating point) the ends are solved as two points.
+        p0, p1 = f'{f0:.12g}', f'{f1:.12g}'
+        sweep = [f'dec {nd} {p0} {p1}'] if nd * math.log10(float(p1) / float(p0)) >= 1 + 1e-6 else [f'lin 1 {x} {x}' for x in dict.fromkeys((p0, p1))]
         src = (f'V_IN0 {pin[0]} 0 dc 0 ac 0.5\nV_IN1 {pin[1]} 0 dc 0 ac 0.5 180' if (pin[1] and pin[1] != '0') else f'V_IN0 {pin[0]} 0 dc 0 ac 1')
         an = lambda sweeps: '.control\nset appendwrite\n' + ''.join(f'ac {x}\nlet h = {expr}\nwrdata h.txt h\n' for x in sweeps) + '.endc'
         def run(sets_, sweeps):
@@ -587,7 +595,7 @@ def cmd_spice(a):
         def curve(info, fr, h):
             return [head(), info, 'f_hz,db,deg'] + [f'{f:.6g},{20 * math.log10(max(abs(x), 1e-30)):.5f},{math.degrees(cmath.phase(x)):.3f}' for f, x in zip(fr, h)]
         if opt['--config'] or opt['--at']: return _ac_table(opt, run, curve, sweep, head())
-        fr, h, open_, info = run(sets, [sweep])
+        fr, h, open_, info = run(sets, sweep)
         rows = curve(info, fr, h)
         txt = '\n'.join(rows) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
@@ -596,7 +604,7 @@ def cmd_spice(a):
         dbs_ = [20 * math.log10(max(abs(x), 1e-30)) for x in h]      # F1a: conclusion line before the CSV (same shape as `gmk ac`)
         print(f'=> spice ac {"WARN" if open_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {20 * math.log10(abs(h[k])):+.3f} dB, {min(dbs_):+.3f}..{max(dbs_):+.3f} dB over {fr[0]:g}-{fr[-1]:g} Hz'
               + (f'; {len(open_)} part(s) NOT modelled, the figure ignores them: {", ".join(open_)}' if open_ else ''))
-        if opt['--sens']: return _spice_sens(opt['--sens'], fr, dbs_, net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an([sweep]))
+        if opt['--sens']: return _spice_sens(opt['--sens'], fr, dbs_, net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an(sweep))
         if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
         return
     if mode == 'gr':

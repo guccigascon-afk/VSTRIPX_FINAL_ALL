@@ -329,6 +329,8 @@ def parse_models(path):
                 if x is None:
                     raise SystemExit(f'FAIL {path}: model {f[1]} param {k}={v} is not a SPICE number')
                 p[k.upper()] = x
+                if f[2].lower() == 'opamp' and k.upper() in ('A0', 'GBW', 'SR') and not 0.0 < x < math.inf:      # tau = A0 / (2 pi GBW), slew = SR tau
+                    raise SystemExit(f'FAIL {path}: model {f[1]} OPAMP {k.upper()}={x:g} must be above 0')
             cards[f[1].upper()] = (f[2].lower(), p)
     return cards
 
@@ -636,7 +638,10 @@ class Devices:
                 vc = p['VMID'] / p['A0']; vw = 2.0 * p['VHALF'] / p['A0']      # Newton guard: jump across the rail-clamp transition of stage 2 (VMID/VHALF are stage 2's)
                 if (vold[k] - vc) * (vnew[k] - vc) < 0.0 and abs(vnew[k] - vold[k]) > 5.0 * vw:
                     out[k] = vc
-            elif dv['kind'] == 'OPAMP_O': continue
+            elif dv['kind'] == 'OPAMP_O':                 # G4: a saturated tanh has no slope to come back on, so a step may not cross from rail to rail (it stops at the middle)
+                a, b, vh = vold[k] - p['VMID'], vnew[k] - p['VMID'], p['VHALF']      # nor grow |x - VMID| more than twofold beyond VHALF; two fast op-amps in series cycled for ever
+                if a * b < 0.0 and abs(b - a) > vh: out[k] = p['VMID']
+                elif abs(b) > max(vh, 2.0 * abs(a)): out[k] = p['VMID'] + math.copysign(max(vh, 2.0 * abs(a)), b)
             else:
                 for j, n in ((k, p['NF']), (k + 1, p['NR'])):
                     vt = n * VT; out[j] = pnjlim(vnew[j], vold[j], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30))))

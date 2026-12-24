@@ -3202,7 +3202,12 @@ private:
                 if ((vold[k] - vc) * (vnew[k] - vc) < 0.0 && std::fabs(vnew[k] - vold[k]) > 5.0 * vw) { vnew[k] = vc; hit = true; }
                 continue;
             }
-            if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) continue;
+            if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) {       // G4: same step limit as dk_engine.py (OPAMP_O)
+                const double a = vold[k] - p[0], b = vnew[k] - p[0], m_ = std::max(p[1], 2.0 * std::fabs(a));
+                if (a * b < 0.0 && std::fabs(b - a) > p[1]) { vnew[k] = p[0]; hit = true; }
+                else if (std::fabs(b) > m_) { vnew[k] = p[0] + std::copysign(m_, b); hit = true; }
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 1)) != 0) if (d.kind == 1) {
                 double a = vnew[k], b = vnew[k + 1];
                 vnew[k] = pnjlim(a, vold[k], p[3] * VT, vcrit[k]); vnew[k + 1] = pnjlim(b, vold[k + 1], p[4] * VT, vcrit[k + 1]);
@@ -3787,6 +3792,17 @@ private:
         return false;
     }
 
+    // An op-amp's anti-windup starts or ends between vJ (where the kept slopes were taken) and v: the slope jumps there, and slopes from the other side throw the point back, 4 iterations each
+    // time round, for ever (MP566 pink noise +5.23 dBu, 1 sample). dk_engine.py takes new slopes at every point. Below 3 VHALF this is always false.
+    bool windupChanged() const noexcept {
+        if constexpr ((GMK_DEV_MASK & (1u << 5)) != 0)
+            for (auto& d : dev) if (d.kind == 5) {
+                const double lim = 3.0 * d.p[3];
+                if ((std::fabs(vJ[d.k + 1] - d.p[2]) > lim) != (std::fabs(v[d.k + 1] - d.p[2]) > lim)) return true;
+            }
+        return false;
+    }
+
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
@@ -3848,7 +3864,7 @@ private:
                 }
             }
             if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
-            if (clamped || dmax > 0.25 * prev) luValid = false;
+            if (clamped || dmax > 0.25 * prev || windupChanged()) luValid = false;
             prev = dmax;
         }
         ++samples; iters += maxiter; maxit = std::max<long>(maxit, maxiter); ++fails; return false;

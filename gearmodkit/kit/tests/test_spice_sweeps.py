@@ -60,12 +60,23 @@ class Base(unittest.TestCase):
 
 class Range(Base):
     @needs_ng
+    def test_the_decade_sweep_keeps_its_ends_in_every_position(self):
+        """9 of the 360 ranges f0:10*f0:1 (all of them by hand once): one step per decade is one step at each f0."""
+        for f0 in (1.1, 1.3, 1.9, 2.3, 47, 110, 330, 1300, 7700):
+            with self.subTest(f0):
+                rc, out, err = self.ac('--f', f'{f0}:{10 * f0!r}:1', timeout=8)
+                self.assertEqual((rc, [x[0] for x in points(out)]), (0, [f0, 10 * f0]), out + err)
+
+    @needs_ng
     def test_narrow_sweep_returns_its_ends(self):
-        for rng, want in (('1000:1100:2', [1000, 1100]), ('100:1000:1', [100, 1000]), ('1000:1590:5', [1000, 1590]), ('1000:1000:2', [1000])):
+        for rng, want in (('1000:1100:2', [1000, 1100]), ('100:1000:1', [100, 1000]), ('1000:1590:5', [1000, 1590]), ('1000:1000:2', [1000]),
+                          # one step on paper, a hair under it in floating point (ngspice reads the 12 printed digits)
+                          ('1.2:12:1', [1.2, 12]), ('1000:2154.4346900318843:3', [1000, 2154.4346900318843]), ('1000:1258.9254117941673:10', [1000, 1258.9254117941673]),
+                          ('1000:1584.893192461114:5', [1000, 1584.893192461114]), ('1000:1000.0000001:2', [1000, 1000.0000001]), ('1000:1000.0000000001:2', [1000])):
             with self.subTest(rng):
                 rc, out, err = self.ac('--f', rng, timeout=8)
                 self.assertEqual(rc, 0, out + err)
-                p = points(out); self.assertEqual([round(x[0]) for x in p], want)
+                p = points(out); self.assertEqual([x[0] for x in p], [float(f'{f:.6g}') for f in want])
                 for f, db, _ in p: self.assertAlmostEqual(db, rc_db(f), delta=0.001)
 
     @needs_ng
@@ -90,6 +101,17 @@ class Ceiling(Base):
         run = f'r = core.run_cmd([sys.executable, "-c", {self.BIG!r}], mem=True, exit_on_error=True); print(r.stdout.strip())'
         rc, _, err = self.call(run, '300'); self.one_line(rc, err, 3, '300 MB', 'GMK_MEM_MB')
         rc, out, err = self.call(run, '1500'); self.assertEqual((rc, out.strip()), (0, 'ok'), err)
+
+    @unittest.skipUnless(POSIX, 'NOT RUN: needs /bin/sh')
+    def test_no_ceiling_no_claim(self):
+        """out of memory where no ceiling was set (Windows; a system that refuses `ulimit -v`): the line must not name one."""
+        die = 'r = core.run_cmd([sys.executable, "-c", "import sys; sys.exit(\\"cannot allocate\\")"], mem=True, exit_on_error=True)'
+        rc, _, err = self.call(die, '1500'); self.one_line(rc, err, 3, 'ran out of memory')
+        if sys.platform == 'linux': self.assertIn('1500 MB', err)
+        rc, _, err = self.call('import resource; resource.setrlimit(resource.RLIMIT_AS, (1900 * 2**20,) * 2); ' + die, '3000')       # /bin/sh cannot raise the limit it inherits: refused
+        self.one_line(rc, err, 3, 'ran out of memory', 'no ceiling'); self.assertNotIn('3000 MB', err)
+        rc, _, err = self.call('import os; os.name = "nt"; ' + die, '1500')
+        self.one_line(rc, err, 3, 'ran out of memory', 'no ceiling'); self.assertNotIn('1500 MB', err)
 
     @needs_ng
     @needs_linux
@@ -155,6 +177,15 @@ class Sens(Base):
             d = [self.dev(base, run(f'e{k}', **{part: ed(k)})[0]) for k in (1.2, 0.8)]
             for i in range(3): self.assertAlmostEqual(t[ref][1 + i], max(x[i] for x in d), delta=0.002, msg=ref)
         self.assertGreater(t['12AX7.MU'][1], 0.5)
+
+    def test_what_is_not_moved_is_named(self):
+        """a part or map row without a row in the table is not a part without influence: each one is named."""
+        net = self.put('n.net', '.section M 1\nR1 R 10k 1=IN 2=A\nC1 C 10n 1=A 2=0V\nR9 R 10k 1=A 2=-\nP1 POT 10k HI=A W=B LO=0V\nU1 TL071 TL071 2=OUT 3=B 4=V- 6=OUT 7=V+\n'
+                       'T1 XFMR 1:2 P1_TOP=OUT P1_BOTTOM=0V S1_TOP=O2 S1_BOTTOM=0V\nT2 XFMR 1:1 P1_TOP=O2 P1_BOTTOM=0V S1_TOP=O3 S1_BOTTOM=0V\nRL R 10k 1=O3 2=0V\n')
+        mp = self.put('n.tsv', 'T1_LM\t-\tt\tt\t2\nT1_K\t-\tt\tt\t1\nT1_DCR_P\t-\tt\tt\t0\nV_ELSE\t-\tt\tt\t15\n')
+        rc, out, err = self.py(GMK, 'spice', 'ac', net, '--in', 'IN', '--out', 'O3', '--map', mp, '--sens', '20%'); self.assertEqual(rc, 0, out + err)
+        self.assertRegex(out, r'(?m)^# parts not in the table: P1 R9 T2 U1( |$)'); self.assertRegex(out, r'(?m)^# map rows at 0 or K = 1[^\n]*: T1_K T1_DCR_P$')
+        self.assertRegex(out, r'without effect[^\n]*: V_ELSE$|without effect[^\n]*: V_ELSE\n')
 
     def test_transistor_card_is_moved(self):
         a = [os.path.join(FX, 'ce_bjt.net'), '--models', os.path.join(FX, 'models.lib'), '--map', os.path.join(FX, 'sync_map.tsv')]
