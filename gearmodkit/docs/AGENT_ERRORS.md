@@ -1,5 +1,7 @@
 # Lỗi của agent (chat 2026-12-06) và cơ chế chặn đề xuất
 
+> 24/12: `STATE.md`, `docs/archive/`, `evidence/archive/` nhắc trong file này đã xóa khỏi cây (`ea2f85e`). Tra bằng `git show 2507e25:gearmodkit/<đường dẫn>`. Việc đang mở chỉ ở `docs/NEXT_AGENT_PROMPT.md`.
+
 KHÔNG thuộc kit, KHÔNG đưa vào bản phát hành (loại cùng `CLAUDE.md`, `docs/AUDIT_BRIEF.md`). Mục đích: biến mỗi lỗi thành một gate/luật kiểm được. Cột "Chặn" là ĐỀ XUẤT, chưa làm trừ khi ghi "đã".
 
 | # | Lỗi | Bằng chứng | Chặn (đề xuất) |
@@ -404,3 +406,9 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 #168 (23/12) Tự đặt "điều kiện dừng" cho gear khi Thang không yêu cầu dừng. Chặn: không đề nghị đóng hoặc dừng; còn đường làm tốt hơn thì ghi thành việc kế.
 
 #169 (23/12) Lại viện cớ "phải có máy thật" (đã bị bác 08/12, 12/12, 14/12, 17/12; xem #145), và để mất thang nguồn Thang chốt 17/12: thang chỉ nằm trong `STATE.md`, bị cất vào archive khi dọn 21/12 (`ce8c238`), còn `kit/AGENTS.md` giữ một thang khác bắt đầu từ datasheet. Kèm: nói "kit chỉ in lệnh tìm theo tên máy" sau khi đếm trên `search_plan.tsv` cũ; chạy lại thì kit có dòng theo linh kiện. Sửa: thang của Thang nằm ngay trong `kit/AGENTS.md`; luật đã chốt không được chỉ để trong file trạng thái.
+
+#170 (23/12) Kể fix của từng gear như thành quả của kit. Kiểm lại: đánh thủng B-E có trong lõi nhưng 0 card bật, 0 dòng hướng dẫn, nên gear sau dính lại; fit zener vẫn lệch 73 %; đổi một trị số vẫn phải viết 3 script tay. Chặn: fix ở gear chỉ tính là xong khi agent cầm kit gặp cùng lỗi sẽ được kit báo hoặc sửa sẵn, có test.
+
+#171 (24/12) Commit `ea2f85e` xóa `STATE.md` và `docs/archive/` nhưng 6 file còn trỏ tới (`START_HERE.md` còn bảo agent mới đọc STATE để lấy plan), và luật §0e cùng danh sách hướng đã loại chỉ nằm trong file bị xóa (lặp #169). Cùng lượt gom Phase 1, phần hướng dẫn `dk regen` ở nhánh `feat/kit-no-handwork` bị rơi: lệnh có trong kit mà không file nào của gói slim nhắc tới (lặp #166). Chặn: trước khi xóa file, `git grep` tên file và chuyển luật sang file luật; lệnh kiểm ở `docs/HANDOFF.md` §4. Gom nhánh thì so cả file `.md`, không chỉ code.
+
+#172 (24/12) Coordinator mở 3 task song song (Phase 2.1, Phase 2.2 + 2.3, dọn docs và plan) khi plan chưa chốt. Bằng chứng: 19:41 Thang giao "hợp nhất ... revise plan, lock in"; 19:37 chính coordinator đã báo sổ việc 0/15 ô tick và START_HERE trỏ file đã xóa; 19:53 vẫn mở cả 3. Gốc: đọc "phân công nhiệm vụ luôn" thành "chạy hết cùng lúc", chỉ kiểm các task có đụng file nhau không, không kiểm việc nào cần kết quả của việc nào; lấy luôn danh sách việc của Gemini làm plan. Kèm: đổi thứ tự MP566 và Phase 2 hai lần trong 30 phút (lặp #164), mở 3 mũi khi #163 ghi tối đa 2. Chặn: trước khi mở task phải chỉ ra mục trong NEXT_AGENT_PROMPT.md và việc phải xong trước nó; không có thì không mở. Mặc định một task một lúc, chỉ song song khi plan ghi rõ. Prompt hay patch mới (của Thang hoặc LLM khác) thì xếp vào sổ trước, không chạy ngay. Đây là luật chữ, chưa có gate máy.

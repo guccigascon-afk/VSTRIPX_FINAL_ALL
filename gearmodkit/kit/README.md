@@ -78,6 +78,8 @@ gmk.py dk bridge <net> --models lib --map m --in A --out B --outdir dsp --name n
                                             # grDb = gain tín hiệu nhỏ @1 kHz − RMS ra/vào
 gmk.py dk emit <net> --models matched.lib --map sync_map.tsv --config NAME=SET[;..] --name ns --outdir DIR --in A,B --out C,D [--load ..] [--rs ..]
                                             # sinh DIR/<ns>_dk.h + DIR/gmk_dk_runtime.h; header ghi sha netlist + models + map (check bắt STALE)
+gmk.py dk regen <dsp | x_dk.h> [--force]    # đổi trị số linh kiện / model / netlist xong: sinh lại DSP (emit, partition, bridge) bằng lệnh ghi trong header;
+                                            # IDENTICAL, hoặc CHANGED kèm gain, đáp tuyến, hài trước/sau. Header cũ: thêm --in, --out như dòng FAIL chỉ.
 gen_consts.py <net> <out.h> --board MAIN --name R2
 gmk.py sources init|add|check [--root P]   # WP1 sổ nguồn (sources/manifest.tsv): hash file, url=UNVERIFIED
 fit_curve.py diode|zener|bjt|jfet|triode <data.csv> --name P --src ID [--pol N|P] [--verify-spice]   # fit .MODEL + nhãn nguồn
