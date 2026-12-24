@@ -1,0 +1,13 @@
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+os-pick: building and measuring the product at 2x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+# cmd: python3 -I ../../v/gearmodkit/kit/tools/gmk.py os-pick /home/user/w/g/mp573_gate/netlist/MP573_R2.net --models /home/user/w/g/mp573_gate/spice/models_dk.lib --map /home/user/w/g/mp573_gate/docs/sync_map.tsv --in IN_P,IN_N --out OUT_P,OUT_N --gnd GND,0V --rs 150 --load OUT_P,OUT_N=24k --set 'SW4?10=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.12039' --vfs-in 13.794 --vfs-out 13.794 --no-auto --save os_pick_mp573.txt
+# gmk 0.16.31 os-pick | netlist /home/user/w/g/mp573_gate/netlist/MP573_R2.net sha256 42b27d1c
+os-pick /home/user/w/g/mp573_gate/netlist/MP573_R2.net: NMR limit 0 dB, host 48000 Hz, V/FS 13.794/13.794, levels [-18.0, 0.0] dBFS ([4.0, 22.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW4?10=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.12039 ; SW4?10=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.12039,P1=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR    45.2 dB @   1920 Hz (solo high note 3.1 kHz @ 22 dBu, SW4?10=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.12039,P1=1) | lin -1.03 dB/-16.8 deg, alias +44.5 dB | +6 dBFS stable | CPU 14.59 % | over
+os-pick: building and measuring the product at 4x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+  4x: worst NMR    22.7 dB @    704 Hz (solo high note 3.1 kHz @ 22 dBu, SW4?10=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.12039,P1=1) | lin -1.12 dB/-3.6 deg, alias +22.7 dB | +6 dBFS stable | CPU 30.05 % | over
+os-pick: building and measuring the product at 8x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+  8x: worst NMR     5.8 dB @   1728 Hz (solo high note 3.1 kHz @ 22 dBu, SW4?10=HI,RLY1?=LO,SW1=LO,RLY2?=LO,RLY3?=LO,P2=0.12039,P1=1) | lin -0.81 dB/+0.3 deg, alias +5.8 dB | +6 dBFS stable | CPU 39.47 % | over
+=> os-pick: no tested OS reaches the limit (closest: --os 8, +5.8 dB); raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)
+rc=1
