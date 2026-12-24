@@ -104,6 +104,15 @@ def main():
     case('texts that only talk about os-pick, and logs of other tools, are no os-pick output', 8, 8, ['1000', '5000'], 1, False, more={
         '../DECISIONS.md': '```\n' + NO + '```\n', '../notes.md': '- os-pick: no verdict yet; `=> os-pick: no tested OS reaches the limit` is what HIGH gave\n', '../logs/cpu.log': '# gmk 0.16.31 os-pick --dsp dsp | g++ | stereo\n  stereo product: 3.00% @ 48k\n',
         '../logs/all.log': GOOD + A4.format(f='1000', s=SHA, null='-80.0', v='=> S\u1eecA'), 'os_pick_cpu.log': '  stereo product: 3.00% @ 48k\n', '../data.bin': '\0\0' + NO})
+    # a .md tells a story and may quote an old run: read only when the ledger cites it or when it holds a whole run (its header line); a note is not a killed run because of its name
+    STORY = '## S4\nthe first try:\n\n' + NO + '\nthen the model was corrected:\n' + USE
+    for nm in ('../CASE_STUDY.md', '../docs/s4.MD', 'os_pick_story.md'): case(f'{nm} quotes an old failing verdict: ignored', 8, 8, ['1000', '5000'], 1, False, more={nm: STORY})
+    case('... cited in DECISIONS.md: read', 8, 8, ['1000', '5000'], 1, True, more={'../CASE_STUDY.md': STORY}, ledger='## Block\n### K1 - PASS\n- evidence: `CASE_STUDY.md`\n', want=('CASE_STUDY.md', *hot))
+    case('... another file of the same name is cited: ignored', 8, 8, ['1000', '5000'], 1, False, more={'../docs/CASE_STUDY.md': STORY}, ledger='## Block\n### K1 - PASS\n- evidence: `old/CASE_STUDY.md`\n')
+    case('a .md that holds a whole failing run: read', 8, 8, ['1000', '5000'], 1, True, more={'../results/high.md': '# HIGH\n```\n' + ORC + RUN() + NO + '```\n'}, want=('high.md', *hot))
+    for nm, tx in (('os_pick_args.txt', '--levels -20,0 --config "MID=SW1=LO;HIGH=SW1=HI"\n'), ('os_pick_todo.txt', 'run os-pick again for HIGH, with --strict\n')): case(f'{nm}, a note: no killed run', 8, 8, ['1000', '5000'], 1, False, more={nm: tx})
+    for tx in (CMD0 := '# cmd: python3 -I ../kit/tools/gmk.py os-pick netlist/x.net --in IN --out OUT\n', ORC, ROW(2, 'over'), 'Traceback (most recent call last):\n  File "x"\nMemoryError\n', 'Killed\n', 'FAIL os-pick: base x not found (--base)\n', 'os-pick: building and measuring the product at 2x (needs ~1 bridge build(s) + C++ compile, up to a few min)\n'):
+        case(f'os_pick_hot.txt that stops after {tx.split(chr(10))[0][:40]!r}: a killed or failed run', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': tx}, want=('os_pick_hot.txt',))
     # every config of the product needs audit-4b evidence (Task 6 concern 1: a 3-position product passed with the evidence of one position)
     C = lambda k, f, s=SHA, v='=> BỎ QUA', **kw: f"product: dsp Engine @ 48000 Hz, latency 69 samples removed, controls {{'drive': 0.0, 'config': {k}}}\n" + A4.format(f=f, s=s, null=kw.get('null', '-80.0'), v=v)
     three = ('MID', 'HIGH', 'LOW'); one = lambda k, tag: {f'audit4b_{tag}_{f}.txt': C(k, f) for f in ('1000', '5000')}

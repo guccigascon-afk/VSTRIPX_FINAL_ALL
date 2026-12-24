@@ -71,9 +71,13 @@ def _ospick_loose(body):
         if not ok: return v
     return ''
 
-def _ospick_outputs(root):
-    """Every file of the project that holds an os-pick output, known by its content, or is an os_pick*.txt|log: [(path, text)]. Not read: superseded/, binaries, the ledger (it may quote one)."""
-    out = []
+_OSPICK_OUT = r'^(?:os-pick: Oracle \(|os-pick .*: NMR limit |# gmk \S+ os-pick \| netlist |=> os-pick: )'
+_OSPICK_CUT = r'^(?:# netlist |# cmd.*\bos-pick\b|os-pick: building |product: --set |\s*\d+x\b.*worst NMR |FAIL |Traceback |Terminated|Killed|Segmentation fault)'      # what a run that died early leaves behind
+
+def _ospick_outputs(root, ledger=''):
+    """Every file of the project that holds an os-pick output, known by its content: [(path, text)]. An os_pick*.txt|log counts too when it is empty or holds the start of a run (killed); a note of that name does not.
+    Not read: superseded/, binaries, the ledger, and a .md that quotes a verdict (CASE_STUDY.md tells of the old ones) unless the ledger cites it or it holds the header line of a run."""
+    out = []; led = strip_fences(ledger).replace('\\', '/')
     for dp, dn, fn in os.walk(root):
         dn[:] = sorted(d for d in dn if d not in ('superseded', '.git', '__pycache__') and not d.lower().endswith('.vst3'))
         for f in sorted(fn):
@@ -82,7 +86,9 @@ def _ospick_outputs(root):
             with open(p, 'rb') as fh: b = fh.read(4096); utf16 = b[:2] in (b'\xff\xfe', b'\xfe\xff') or b[1:2] == b[3:4] == b'\0' != b[:1]; b = b if b'\0' in b and not utf16 else b + fh.read()
             if not named and (b'\0' in b[:4096] and not utf16 or not utf16 and b'os-pick' not in b): continue
             t = read_text(p)
-            if re.search(r'^(?:os-pick: Oracle \(|os-pick .*: NMR limit |# gmk \S+ os-pick \| netlist |=> os-pick: )', t, re.M) or named and (named.group(1).lower() == 'txt' or not t.strip()): out.append((p, t))
+            if f.lower().endswith('.md') and not re.search(r'^# gmk \S+ os-pick \| netlist ', t, re.M):
+                if not re.search(rf'(?<![\w./-])(?:\./)?{re.escape(os.path.relpath(p, root).replace(os.sep, "/"))}(?![\w-])', led): continue
+            if re.search(_OSPICK_OUT, t, re.M) or named and (not t.strip() or re.search(_OSPICK_CUT, t, re.M)): out.append((p, t))
     return out
 
 def _ospick_runs(body):
@@ -130,7 +136,7 @@ def _ospick_counting(root, net_sha, ledger):
     m_l = re.search(r'^\s*[-*]?\s*emit:.*?--linearize[ =]+(\S+)', strip_fences(ledger), re.M)
     lin = ','.join(sorted(m_l.group(1).strip('`').split(','))) if m_l else ''      # 0.16.24: a linearised product must be the product os-pick measured
     picks = []
-    for f, body in _ospick_outputs(root):
+    for f, body in _ospick_outputs(root, ledger):
         rel = os.path.relpath(f, root).replace('\\', '/'); runs = _ospick_runs(body)
         why, cmd = _ospick_bad_run(body, net_sha)
         if why:
