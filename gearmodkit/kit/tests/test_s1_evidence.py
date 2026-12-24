@@ -54,6 +54,11 @@ with tempfile.TemporaryDirectory(prefix='gmk_s1ev_') as td:
     p = proj(); sub(p, r'^# netlist .*', '# netlist netlist/REF.net sha256 00000000', 'tests', 'audit_diff_ref.txt'); rc, o = release(p); chk('audit-diff of another netlist -> FAIL', rows(o)['audit-diff'].startswith('FAIL') and 'netlist' in rows(o)['audit-diff'], o)
     p = proj(); wr('node\texpected_v\ttol_v\nOUT\t1.0\t0.1\n', p, 'tp.tsv'); sub(p, r'^- op_args:.*', '- op_args: tp.tsv --models spice/models.lib --map sync_map.tsv --gnd 0V', 'DECISIONS.md'); rc, o = release(p); chk('op-compare is run by the gate: a wrong voltage -> FAIL OUT', rows(o)['op-compare'].startswith('FAIL') and 'OUT' in rows(o)['op-compare'], o)
 
+    # a netlist with a board name, asked without --board: a part that the list marks dnp is named as such (audit-mutate M15 escaped, so an honest project without `- board:` was refused)
+    wr('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 10k 1=OUT 2=0V\n', td, 'dnp.net'); wr('refs,value,status,qty\nR1,1k,fitted,1\nR2,10k,dnp,0\n', td, 'dnp.csv')
+    rc, o = run(S1, 'bom-diff', 'dnp.net', 'dnp.csv', cwd=td); chk('bom-diff without --board: R2 dnp in the list, present in the netlist -> said', rc == 1 and 'R2: dnp in BOM but present' in o, (rc, o))
+    rc, o = run(os.path.join(KIT, 'tools', 'extra', 'audit_mutate.py'), 'audit-mutate', 'dnp.net', cwd=td); chk('audit-mutate without --board on a netlist that names its board: 20/20', rc == 0 and '20/20' in o, (rc, o))
+
     # the tool: two readings of one drawing; the names of the nets are free, values may be written in two ways
     A = '.section MAIN 1\nR1 R 4k7 1=IN 2=A\nC1 C 100n 1=A 2=0V\nQ1 NPN 2N3904 C=OUT B=A E=0V\nR2 R 1k 1=VCC 2=OUT\nJ1 EDGE IO 1=IN 2=OUT 3=0V 4=VCC\n'
     wr(A, td, 'a.net'); wr(A.replace('4k7', '4.7K').replace('100n', '0.1uF').replace('=A', '=N7').replace('1=IN 2=N7', '1=N7 2=IN'), td, 'same.net'); wr(A.replace('C=OUT B=A E=0V', 'C=0V B=A E=OUT'), td, 'ce.net'); wr(A.replace('4k7', '47k'), td, 'val.net'); wr(A.replace('2=0V\nQ1', '2=OUT\nQ1'), td, 'wire.net'); wr('R1 R\n', td, 'junk.net')

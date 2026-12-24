@@ -155,7 +155,7 @@ def cmd_bom_diff(a):
                 if qty_s and qty_v != 0:
                     errs.append(f'FAIL {b or ""}.{refs_raw}: {status} has qty={qty_s} != 0')
                 for r in refs:
-                    if (b, r) in instances or (None, r) in instances:
+                    if any(k[1] == r and (b is None or k[0] in (b, None)) for k in instances):
                         errs.append(f'FAIL {f"{b}." if b else ""}{r}: {status} in BOM but present in netlist')
                 continue
             if status.lower() not in ('fitted', '') or not refs:
