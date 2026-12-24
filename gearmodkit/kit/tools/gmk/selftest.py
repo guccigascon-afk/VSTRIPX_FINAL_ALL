@@ -1195,7 +1195,7 @@ def selftest_v135():
                r3.returncode == 0 and re.search(r'null\s+-?[\d.]+ dB \(PASS <= -120 dB\) \| dc [\d.e+-]+ V \(PASS <= 1e-4\)', r3.stdout) is not None, r3.stdout[-500:] + r3.stderr[-300:])
             # 0.16.15: the step-error stop (GMK_DK_STEP_TOL) normally ends Newton before this floor matters; the control turns it off to reach the floor.
             # 0.16.17: verify-cpp also counts Newton failures in the 15 kHz run; without the source-stepping rescue the same netlist must FAIL there.
-            # TS500 needed the rescue for 3 samples until the op-amp output-stage limit (fb758c6) solved them; the 7-transistor preamp has no op-amp and needs it for 150 of 9600 samples at +19 dBu, g++ and clang alike.
+            # TS500 lost 3 samples without it until the op-amp output-stage limit (fb758c6) solved them; the 7-transistor preamp has no op-amp and needs it for 150 of 9600 samples at +19 dBu, g++ and clang alike.
             kms = j('kit_mut_step'); shutil.copytree(KIT, kms, ignore=shutil.ignore_patterns('sources', 'tests', '__pycache__'))
             rs_ = os.path.join(kms, 'templates', 'gmk_dk_runtime.h'); ts_ = open(rs_, encoding='utf8').read(); assert ts_.count(' && !sourceStep()') == 1
             open(rs_, 'w', encoding='utf8', newline='').write(ts_.replace(' && !sourceStep()', ''))
