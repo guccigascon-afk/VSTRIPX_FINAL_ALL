@@ -29,4 +29,4 @@
 ### Ref r1 — PASS (netlist Ref r1 195e83a8)
 
 - 1N4148: `UNVERIFIED` (`ref_d1`), `ear` `BỎ QUA` (synthetic reference fixture, zero external IP).
-- Evidence: `tests/verify_cpp_ref.txt`, `tests/audit4b_ref.txt`, `tests/cpu_ref.txt`, `tests/anchor_ref.txt`.
+- Evidence: `tests/verify_cpp_ref.txt`, `tests/audit4b_ref.txt` (`P1=0.6`), `tests/audit4b_ref_p05.txt` (`P1=0.5`), `tests/cpu_ref.txt`, `tests/anchor_ref.txt`.

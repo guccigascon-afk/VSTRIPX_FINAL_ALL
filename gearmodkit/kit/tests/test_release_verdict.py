@@ -65,6 +65,19 @@ chk('B4: 1 H row alone (no `> fs/2`, no Spur) = incomplete', has(_validate_audit
 chk('B5: 2 normal H rows = complete', not has(_validate_audit4b(HDR + H1 + 'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n', 'a.txt'), r'incomplete'))
 chk('B6: a Spur row cannot excuse a block without Null', has(_validate_audit4b('=== 4B vs 4A ORACLE (0 dBu)\nGain tuyệt đối B/A             +0.000 dB  PASS\n' + NY + SP, 'a.txt'), r'incomplete'))
 chk('B7: an audible alias spur is still caught in the relaxed branch', has(_validate_audit4b(HDR + NY + 'Spur không hài (alias)  -70.0 @1000 Hz /   -50.0 @1000 Hz dBc  (bỏ qua < -80)  SỬA\n', 'a.txt'), r'audible spur'))
+# audit4b_coverage: what the cited audit-4b files leave out together (the attacks on a whole project are F15-F17 of test_audit_fixes)
+from gmk.gate.validators import audit4b_coverage
+def lv(*dbu, h2='-50.0', head=''): return head + ''.join(f'=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 1000 Hz @ {d} dBu, Oracle 8x) ===\nH2   {h2} /   {h2} dBc\n' for d in dbu)
+NL_, LIN_ = {'Q1': ('NPN', 'BC547'), 'R1': ('R', '1k')}, {'R1': ('R', '1k'), 'SW1': ('SWITCH', '-'), 'T1': ('XFMR', '1:2')}
+chk('L1: 3 levels, one loud', audit4b_coverage([lv(-20, 0), lv(6)], NL_) == [])
+chk('L2: 2 levels', has(audit4b_coverage([lv(-20, 0), lv(0)], NL_), r'only 2 different level'))
+chk('L3: transistor, nothing audible', has(audit4b_coverage([lv(-20, 0, 6, h2='-61.0')], NL_), r'no level with a harmonic'))
+chk('L4: linear parts only have no harmonic to show', audit4b_coverage([lv(-20, 0, 6, h2='-150.0')], LIN_) == [])
+chk('L5: a transformer with a core curve has', has(audit4b_coverage([lv(-20, 0, 6, h2='-150.0')], LIN_, ['T1']), r'no level with a harmonic'))
+BR = lambda a, b: f"product: dsp Engine @ 48000 Hz, controls {{'drive': 0.0, 'pot_P1': {a}, 'pot_P2': {b}, 'config': 0}}\n"
+chk('P1: one more run moves every pot', audit4b_coverage([lv(-20, 0, 6, head=BR(0.5, 0.5)), lv(6, head=BR(1, 0.2))], NL_) == [])
+e_ = audit4b_coverage([lv(-20, 0, 6, head=BR(0.5, 0.5)), lv(6, head=BR(1, 0.5))], NL_)
+chk('P2: the pot that did not move is named, with the command', len(e_) == 1 and has(e_, r'P2 only at 0\.5: .*--set P2=1 --params pot_P2=1 ') and not has(e_, 'P1 only'))
 import shutil
 shutil.rmtree(t, ignore_errors=True)
 print('FAIL: ' + '; '.join(fails) if fails else 'PASS'); sys.exit(1 if fails else 0)

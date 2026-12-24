@@ -15,7 +15,7 @@ from gmk.gate.approvals import (
     _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp, _generated_dk_headers, accept_lines, strip_fences,
 )
 from gmk.gate.validators import (
-    CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, hph_files, vst3_sha, release_verdict_bad,
+    CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, hph_files, vst3_sha, audit4b_coverage, release_verdict_bad,
 )
 from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate
 
@@ -218,7 +218,7 @@ def _cmd_check(a):
     blk = last_block(text)
     for c_ in block_value_conflicts(text, blk, netp, set(cfg.get('board') or []), os.path.basename(dec)): line('block-table', 'FAIL ' + c_, False)
     head = blk.strip().splitlines()[0][4:] if blk.strip() else None
-    from gmk.stage import _holes, _strip_holes
+    from gmk.stage import _holes, _is_ear_mod_diff, _strip_holes
     holes = _holes(blk)
     if holes: todo.append(f'block cuối còn {len(holes)} ô chưa điền: ' + ', '.join(sorted(set(holes)))[:200])
     if holes and rel_gate: line('release', f'FAIL last block has {len(holes)} unfilled <…> cells', False)
@@ -264,7 +264,7 @@ def _cmd_check(a):
             for em in _plugin_pluginval_errs(root): line('release', f'FAIL {em}', False)
         if tgt_map: need.append(('anchor', 'anchor'))
         matched_targets = set()
-        audit4b_blocks = 0
+        a4b_bodies = []
         cpu_max_pct = CPU_FAIL
         if cfg.get('cpu_max_pct'):
             cm_v = _pfloat(cfg['cpu_max_pct'][0])
@@ -299,7 +299,7 @@ def _cmd_check(a):
                         for em in _validate_verify_cpp(body_, bn_, is_partitioned=_is_part, accepted=is_acc_, shipped_dk_headers=_gen_hdrs, root=root):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'audit4b':
-                        audit4b_blocks += len(re.findall(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b', body_, re.M))
+                        a4b_bodies.append(body_)
                         for em in _validate_audit4b(body_, bn_, accepted=is_acc_, root=root):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'cpu':
@@ -321,20 +321,24 @@ def _cmd_check(a):
                             line('release', f'FAIL STALE {os.path.basename(t_)}: dsp source changed since evidence ({"; ".join(f"{f_} {st_.get(f_, chr(8212))}->{cur_dsp.get(f_, chr(8212))}" for f_ in d_[:6])})', False)
         if any(re.fullmatch(r'audit4b[\w.-]*\.(?:txt|log|csv|json|md)', os.path.basename(t), re.I)
                and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0 for t in seen):
-            if audit4b_blocks < 3:
-                line('release', f'FAIL audit4b: only {audit4b_blocks} level block(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)', False)
+            rows_a, _e = audit_netlist.read(netp); gb_a = set(cfg.get('board') or []); rows_a = {ref: (typ, val) for (b_, ref), (typ, val, _p) in rows_a.items() if not gb_a or b_ in gb_a}
+            core_ = [ref for ref in rows_a if any(re.search(rf'^{re.escape(ref)}_SAT\t', read_text(m), re.M) for m in maps if os.path.isfile(m))]
+            for em in audit4b_coverage(a4b_bodies, rows_a, core_): line('release', f'FAIL {em}', False)
         for t_ in sorted(seen):      # 0.16.2: cited negative-control / audit-diff evidence is read, not just checked for existence
             fp_ = os.path.join(root, t_); bn_ = os.path.basename(t_)
-            if not os.path.isfile(fp_) or not bn_.lower().endswith(('.txt', '.log', '.md')): continue
-            if re.match(r'negctrl', bn_, re.I):
+            if not os.path.isfile(fp_) or not bn_.lower().endswith(('.txt', '.log', '.md', '.json', '.csv')): continue
+            data_ = bn_.lower().endswith(('.json', '.csv'))
+            if re.match(r'negctrl', bn_, re.I) and not data_:
                 if not re.search(r'^(?:=>\s*(?:S[ỬUƯ]A|FAIL)\b|FAIL\b)', read_text(fp_), re.M):
                     line('release', f'FAIL {bn_}: a negative control must show the gate FAILing (`=> SỬA` / `FAIL ...`); this file has none', False)
-            elif re.match(r'audit_diff', bn_, re.I):
+            elif re.match(r'audit_diff', bn_, re.I) and not data_:
                 b_ = read_text(fp_)
                 if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
                 if re.search(r'^=> FAIL audit-diff', b_, re.M): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
                 if re.search(r'^=> MODEL GAP', b_, re.M) and 'MODEL GAP' not in text: line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md', False)
+            elif not bn_.lower().startswith(('negctrl', *(stem for stem, _ in need))) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
+                for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
         # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
         import glob as _glob
         _cited_ad = {os.path.realpath(os.path.join(root, t_)) for t_ in seen}
@@ -371,7 +375,7 @@ def _cmd_check(a):
         else:   # 0.16.4: not a FAIL (Gate `targets:` stays optional), but never silent: no external hardware number gates this release
             out.append(f'{"anchor":11s} UNANCHORED: Gate has no `targets:`; no published/own hardware measurement is checked by this release (see `gmk.py anchor`, kit/templates/targets.tsv)')
     n_b, b_b = _bridge_gate(root, rows[-1]['sha'] if rows else None, cur_dsp if rel_gate and not dsp_errs else None, text) if rel_gate else (0, [])
-    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(b_b)[:900], not b_b)
+    if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(x[:700] for x in b_b), not b_b)
     lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
     n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
     if rel_gate or (n_ and os.path.isfile(lp)):
