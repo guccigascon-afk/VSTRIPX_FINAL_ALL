@@ -1,25 +1,34 @@
 #!/usr/bin/env python3
-"""hph_check.py — second VST3 check beside pluginval: block size, state after reset, NaN, heap calls in process().
+"""hph_check.py — second VST3 check beside pluginval: block size, state after reset, NaN, heap calls in process(). Linux only.
 Usage: python3 -I kit/tools/extra/hph_check.py <plugin.vst3> [--root PROJECT] [--save evidence/hph.txt]
 hph = github.com/cyrillsemenov/headless-plugin-host (MIT), v0.2.0: unpack hph on PATH, or set HPH=<file>. rc 0 PASS, 1 FAIL, 2 usage, 3 NOT RUN (no hph).
 The verdict comes from the numbers (gmk.gate.validators._validate_hph), not from the [PASS] badges or the exit code of hph.
-Linux: hph compares the heap of ALL threads before and after process(): false alarms from the message thread, and blind to malloc + free in one call.
-hph_heap.c (needs gcc) counts the calls per thread; the gate judges `same thread N`."""
-import os, re, shutil, subprocess, sys, tempfile
+hph compares the heap of ALL threads before and after process(): false alarms from the message thread, and blind to malloc + free in one call.
+hph_heap.c (needs gcc) counts the calls per thread; the gate judges `same thread N`. hph compares the LEFT channel only (block size, reset)."""
+import os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 
 def build_heap_counter(folder):
-    """-> path of the LD_PRELOAD library, or None (not Linux, no compiler)."""
+    """hph_heap.c -> hph_heap.so in `folder` (LD_PRELOAD library). False: not Linux, or no compiler."""
     cc = shutil.which('gcc') or shutil.which('cc') or shutil.which('clang')
-    if not sys.platform.startswith('linux') or not cc: return None
-    so = os.path.join(folder, 'hph_heap.so')
-    r = subprocess.run([cc, '-O1', '-shared', '-fPIC', '-o', so, os.path.join(HERE, 'hph_heap.c'), '-ldl'], capture_output=True, text=True)
+    if not sys.platform.startswith('linux') or not cc: return False
+    r = subprocess.run([cc, '-O1', '-shared', '-fPIC', '-o', 'hph_heap.so', os.path.join(HERE, 'hph_heap.c'), '-ldl'], cwd=folder, capture_output=True, text=True)
     if r.returncode: print('WARN hph_heap.c did not compile: ' + r.stderr.strip()[-300:], file=sys.stderr)
-    return so if r.returncode == 0 else None
+    return r.returncode == 0
+
+def older_than_source(plugin, root):
+    """The newest DSP source file (Gate `dsp_src:` + `lib:`) when it is newer than the plugin, else None."""
+    from gmk.core import find_ledger, dsp_stamp, gate_cfg
+    dec, err = find_ledger(root, None)
+    if err: return None
+    with open(dec, encoding='utf-8') as f: files, _ = dsp_stamp(root, gate_cfg(f.read()))
+    built = max((os.path.getmtime(os.path.join(dp, x)) for dp, _, fn in os.walk(plugin) for x in fn), default=os.path.getmtime(plugin))
+    new = max(files or [], key=lambda f: os.path.getmtime(os.path.join(root, f)), default=None)
+    return new if new and os.path.getmtime(os.path.join(root, new)) > built else None
 
 def main(a):
     from gmk.core import dsp_stamp_line
-    from gmk.gate.validators import _validate_hph
+    from gmk.gate.validators import _validate_hph, vst3_sha
     for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
     opt = {'--root': '.', '--save': None}
     for k in opt:
@@ -29,19 +38,24 @@ def main(a):
             opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or a[0].startswith('-'): print(__doc__, file=sys.stderr); return 2
     if not os.path.exists(a[0]): print(f'FAIL no such plugin: {a[0]}', file=sys.stderr); return 2
-    exe = os.environ.get('HPH') or shutil.which('hph')
-    if not exe or not os.path.isfile(exe):
-        print('NOT RUN: hph not found (PATH, or HPH=<file>): github.com/cyrillsemenov/headless-plugin-host/releases v0.2.0', file=sys.stderr); return 3
+    plugin, name = os.path.abspath(a[0]), os.path.basename(os.path.abspath(a[0]))
+    exe = os.path.abspath(os.environ['HPH']) if os.environ.get('HPH') else shutil.which('hph')
+    if not exe or not os.path.isfile(exe) or not os.access(exe, os.X_OK):
+        print('NOT RUN: no runnable hph (PATH, or HPH=<file>): github.com/cyrillsemenov/headless-plugin-host/releases v0.2.0', file=sys.stderr); return 3
+    errs, limit = [], float(os.environ.get('GMK_TIMEOUT') or 300)
     with tempfile.TemporaryDirectory(prefix='gmk_hph_') as td:
-        so = build_heap_counter(td); env = {**os.environ, **({'LD_PRELOAD': so} if so else {})}
-        try: r = subprocess.run([exe, 'validate', a[0]], capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=300)
-        except subprocess.TimeoutExpired: print('=> FAIL (1)\nFAIL hph did not finish in 300 s'); return 1
-    heap = ''.join(l + '\n' for l in r.stderr.splitlines() if re.match(r'# (heap|process\(\)) calls', l))
-    if not heap: heap = '# heap calls per thread: NOT COUNTED (needs Linux and gcc); hph itself misses a malloc and free inside one process() call\n'
-    body = f'{dsp_stamp_line(opt["--root"])}\n# hph validate {os.path.basename(a[0].rstrip("/"))} (rc {r.returncode})\n{heap}{r.stdout}'
-    errs = _validate_hph(body, 'hph')
-    if r.returncode not in (0, 1): errs.append(f'hph ended with rc {r.returncode}: {r.stderr.strip()[-200:]}')
-    body += ''.join(f'FAIL {e}\n' for e in errs) + (f'=> FAIL ({len(errs)})\n' if errs else '=> PASS\n')
+        env = {**os.environ, 'GMK_HPH_HEAP': os.path.join(td, 'heap.txt')}
+        if build_heap_counter(td): env['LD_PRELOAD'] = './hph_heap.so'                    # relative: ld.so splits the list on spaces and colons
+        try:
+            r = subprocess.run([exe, 'validate', plugin], cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=limit); rc, out = r.returncode, r.stdout
+            if rc not in (0, 1) or not out.strip(): errs.append(f'hph ended with rc {rc}: {" ".join(r.stderr.split())[-300:]}')
+        except subprocess.TimeoutExpired: rc, out = -9, ''; errs.append(f'hph did not finish in {limit:g} s')
+        heap = open(env['GMK_HPH_HEAP'], encoding='utf-8').read() if os.path.isfile(env['GMK_HPH_HEAP']) else ''
+    old = older_than_source(plugin, opt['--root'])
+    if old: errs.append(f'{name} is older than {old}: build it again')
+    body = f'{dsp_stamp_line(opt["--root"])}\n# vst3 {name} sha256 {vst3_sha(plugin)}\n# hph validate {name} (rc {rc})\n# hph compares the left channel only (block size, reset)\n{heap}{out}'
+    errs += [e[4:] for e in _validate_hph(body + '=> PASS\n', 'hph')]
+    body += ('' if body.endswith('\n') else '\n') + ''.join(f'FAIL {e}\n' for e in errs) + (f'=> FAIL ({len(errs)})\n' if errs else '=> PASS\n')
     print(body, end='')
     if opt['--save']:
         os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)

@@ -5,7 +5,7 @@ params_and_state.rs:223-228: a warning only); a plugin that kept old state came 
 Its heap count is the opposite: Linux mallinfo2 covers every thread, so the message thread of JUCE makes a clean plugin FAIL in some runs.
 tools/extra/hph_check.py counts per thread (hph_heap.c) and writes `# heap calls inside process(): same thread N, other threads M`.
 Usage: test_hph_validator.py [path/to/gmk.py]"""
-import json, os, shutil, subprocess, sys, tempfile
+import os, shutil, subprocess, sys, tempfile
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,88 +49,114 @@ def ed(*prs):
     return s
 RT_BAD = (('RT allocs: 0, RT frees: 0, bytes: 0', 'RT allocs: 1, RT frees: 1, bytes: 80'), ('[PASS] Real-Time', '[FAIL] Real-Time'), ('9/9 checks passed (0 failed)', '8/9 checks passed (1 failed)'))
 HEAP = '# heap calls inside process(): same thread %d, other threads 12\n'
+def ev(report=REAL, heap=HEAP % 0, rc=0, end='=> PASS\n'): return f'# vst3 MP566.vst3 sha256 {"0" * 16}\n# hph validate MP566.vst3 (rc {rc})\n{heap}{report}{end}'      # the file hph_check.py writes
 BLK, RST = 'across block sizes: 0.00e0', 'sample delta: 0.00e0'
 
 print('=== numbers beat badges ===')
-chk('real clean report', V(REAL, 'h') == [], V(REAL, 'h'))
-chk('[PASS] with block-size delta 1.04 -> FAIL', any('block' in e for e in V(ed((BLK, 'across block sizes: 1.04e0')), 'h')))
-chk('block delta at float noise 1.2e-7 -> ok', V(ed((BLK, 'across block sizes: 1.19e-7')), 'h') == [])
-chk('[PASS] with post-reset delta 0.48 -> FAIL', any('reset' in e for e in V(ed((RST, 'sample delta: 4.80e-1')), 'h')))
-chk('delta that is not a number -> FAIL', V(ed((BLK, 'across block sizes: NaN')), 'h') != [] and V(ed((BLK, 'across block sizes: inf')), 'h') != [])
-chk('block line missing -> FAIL', V(ed(('         -> Max delta across block sizes: 0.00e0\n', '')), 'h') != [])
-chk('[PASS] with NaNs: 3 -> FAIL', V(ed(('NaNs: 0', 'NaNs: 3')), 'h') != [])
+chk('real clean report', V(ev(), 'h') == [], V(ev(), 'h'))
+for d, bad in (('1.04e0', 1), ('1.10e-4', 1), ('9.90e-5', 0), ('NaN', 1), ('inf', 1), ('-1.0e0', 1)):
+    chk(f'block-size delta {d} beside [PASS] -> {"FAIL" if bad else "ok"}', any('block-size' in e for e in V(ev(ed((BLK, f'across block sizes: {d}'))), 'h')) == bool(bad))
+for d, bad in (('4.80e-1', 1), ('1.10e-5', 1), ('9.90e-6', 0), ('NaN', 1)):
+    chk(f'post-reset delta {d} beside [PASS] -> {"FAIL" if bad else "ok"}', any('post-reset' in e for e in V(ev(ed((RST, f'sample delta: {d}'))), 'h')) == bool(bad))
+for k in ('NaNs', 'Infs', 'Subnormals'): chk(f'[PASS] with {k}: 3 -> FAIL', any('3' in e for e in V(ev(ed((f'{k}: 0', f'{k}: 3'))), 'h')))
+for k in ('Max delta across block sizes', 'State bytes: 356, post-reset', 'NaNs: 0', 'RT allocs: 0'):
+    chk(f'number line `{k}` missing -> FAIL', any('missing' in e for e in V(ev(''.join(l + '\n' for l in REAL.splitlines() if k not in l)), 'h')) or any('match' in e for e in V(ev(''.join(l + '\n' for l in REAL.splitlines() if k not in l)), 'h')))
+    chk(f'number line `{k}` reworded -> FAIL', any('missing' in e for e in V(ev(REAL.replace(k, 'x')), 'h')))
 print('=== heap calls ===')
-chk('hph says 1 malloc 1 free, nothing per thread -> FAIL', V(ed(*RT_BAD), 'h') != [])
-chk('hph says 1 malloc 1 free, process() thread clean -> ok', V(HEAP % 0 + ed(*RT_BAD), 'h') == [], V(HEAP % 0 + ed(*RT_BAD), 'h'))
-chk('process() thread allocates while hph says 9/9 -> FAIL', any('heap' in e for e in V(HEAP % 2 + REAL, 'h')))
-chk('two heap lines, one bad -> FAIL', V(HEAP % 0 + HEAP % 2 + REAL, 'h') != [])
-chk('allocs with [PASS] badge -> FAIL', V(ed(RT_BAD[0]), 'h') != [])
-chk('thread violation is never excused by the heap line', V(HEAP % 0 + ed(('thread violations: 0', 'thread violations: 1')), 'h') != [])
-chk('another [FAIL] is never excused by the heap line', V(HEAP % 0 + ed(('[PASS] Ports', '[FAIL] Ports'), ('9/9 checks passed (0 failed)', '8/9 checks passed (1 failed)')), 'h') != [])
-chk('RT FAIL and a second failure hidden in the summary -> FAIL', V(HEAP % 0 + ed(RT_BAD[0], RT_BAD[1], ('9/9 checks passed (0 failed)', '7/9 checks passed (2 failed)')), 'h') != [])
-print('=== not a report ===')
-for n, b in (('empty', ''), ('hello', 'hello\n'), ('no summary', REAL.split('\nSummary')[0]), ('0 checks', '=== Validation Report: a (b) ===\nSummary: 0/0 checks passed (0 failed)\n'), ('bad json', '{x'), ('other json', '{"foo": 1}'), ('json list', '[1]')):
-    chk(f'{n} -> FAIL', V(b, 'h') != [])
-print('=== --json form gives the same verdict ===')
-def js(text):
-    L = text.splitlines(); c = []
-    for i, l in enumerate(L):
-        if l.startswith('  ['): c.append({'category': l[9:].split('|')[0].strip(), 'name': l.split('|')[1].rsplit('(', 1)[0].strip(), 'passed': l[3:7] == 'PASS', 'duration_ms': 1.0, 'details': L[i + 1].split('-> ')[1], 'warnings': []})
-    p = sum(x['passed'] for x in c)
-    return json.dumps({'descriptor': {'name': 'MP566'}, 'total_checks': len(c), 'passed_checks': p, 'failed_checks': len(c) - p, 'checks': c, 'extensions': [], 'diagnostics': {}}, indent=2)
-chk('json clean', V(js(REAL), 'h') == [], V(js(REAL), 'h'))
-chk('json clean behind # lines', V(HEAP % 0 + js(ed(*RT_BAD)), 'h') == [])
-chk('json block delta 1.04 -> FAIL', V(js(ed((BLK, 'across block sizes: 1.04e0'))), 'h') != [])
-chk('json RT FAIL without heap line -> FAIL', V(js(ed(*RT_BAD)), 'h') != [])
-chk('json counts that lie -> FAIL', V(js(REAL).replace('"passed": true', '"passed": false', 1), 'h') != [])
+chk('hph says 1 malloc 1 free, process() thread clean -> ok', V(ev(ed(*RT_BAD), rc=1), 'h') == [], V(ev(ed(*RT_BAD), rc=1), 'h'))
+chk('process() thread allocates while hph says 9/9 -> FAIL', any('heap' in e for e in V(ev(heap=HEAP % 2), 'h')))
+chk('two heap lines, one bad -> FAIL', V(ev(heap=HEAP % 0 + HEAP % 2), 'h') != [])
+chk('heap calls not counted -> FAIL', any('heap' in e for e in V(ev(heap=''), 'h')))
+chk('thread violation is never excused', V(ev(ed(('thread violations: 0', 'thread violations: 1'))), 'h') != [])
+chk('another [FAIL] is never excused', any('Ports' in e for e in V(ev(ed(('[PASS] Ports', '[FAIL] Ports'), ('9/9 checks passed (0 failed)', '8/9 checks passed (1 failed)')), rc=1), 'h')))
+chk('RT FAIL and a second failure hidden in the summary -> FAIL', V(ev(ed(RT_BAD[0], RT_BAD[1], ('9/9 checks passed (0 failed)', '7/9 checks passed (2 failed)')), rc=1), 'h') != [])
+print('=== the runner said FAIL, or the report is not whole ===')
+chk('hph crashed after a complete report (rc -6) -> FAIL', any('-6' in e for e in V(ev(rc=-6), 'h')))
+chk('FAIL line of hph_check.py is read back -> FAIL', V(ev(end='FAIL older than the DSP source\n=> PASS\n'), 'h') != [])
+chk('=> FAIL -> FAIL', V(ev(end='=> FAIL (1)\n'), 'h') != [])
+chk('no verdict at the end (cut file) -> FAIL', V(ev(end=''), 'h') != [])
+chk('raw hph output, not made by hph_check.py -> FAIL', V(REAL, 'h') != [])
+two = ''.join(l + '\n' for i, l in enumerate(REAL.splitlines()) if i not in (3, 4, 5, 6)).replace('9/9', '7/7')
+chk('two rows and the summary edited away -> FAIL', any('9' in e for e in V(ev(two), 'h')), V(ev(two), 'h'))
+chk('second report behind the first -> FAIL', V(ev(REAL + ed((BLK, 'across block sizes: 9.0e0'))), 'h') != [])
+for n, b in (('empty', ''), ('hello', 'hello\n'), ('no summary', REAL.split('\nSummary')[0]), ('0 checks', '=== Validation Report: a (b) ===\nSummary: 0/0 checks passed (0 failed)\n'), ('json', '{"total_checks": 9}')):
+    chk(f'{n} -> FAIL', V(ev(b), 'h') != [] and V(b, 'h') != [])
 
 print('=== check --release ===')
 FX = os.path.join(HERE, '..', '..', 'fixtures', 'handwritten_ref'); tmp = tempfile.mkdtemp(prefix='gmk_hph_')
-def release(name, body, stamp=True):
+def gate(p): r = subprocess.run([sys.executable, '-I', GMK, 'check', '--root', p, '--release'], capture_output=True, text=True, encoding='utf-8'); return r.returncode, r.stdout + r.stderr
+def release(name, body, stamp=True, fn='evidence/hph.txt', plugin=None):
     p = os.path.join(tmp, name); shutil.copytree(FX, p)
+    if plugin is not None: os.makedirs(os.path.join(p, 'build', 'MP566.vst3')); open(os.path.join(p, 'build', 'MP566.vst3', 'x.so'), 'w').write(plugin)
     if body is not None:
         st = subprocess.run([sys.executable, '-I', GMK, 'dsp-stamp', '--root', p], capture_output=True, text=True, encoding='utf-8').stdout if stamp else ''
-        os.makedirs(os.path.join(p, 'evidence'), exist_ok=True); open(os.path.join(p, 'evidence', 'hph.txt'), 'w', encoding='utf-8').write((st.replace('=', '=0', 1) if stamp == 'old' else st) + body)
-    r = subprocess.run([sys.executable, '-I', GMK, 'check', '--root', p, '--release'], capture_output=True, text=True, encoding='utf-8'); return r.returncode, r.stdout + r.stderr
+        f = os.path.join(p, *fn.split('/')); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'w', encoding='utf-8').write((st.replace('=', '=0', 1) if stamp == 'old' else st) + body)
+    return gate(p)
 try:
+    from gmk.gate.validators import vst3_sha
     rc, o = release('none', None); chk('no hph file: still PASS and says NOT RUN', rc == 0 and 'hph         NOT RUN' in o, o)
-    rc, o = release('ok', REAL); chk('good report: PASS', rc == 0, o)
-    rc, o = release('blk', ed((BLK, 'across block sizes: 1.04e0'))); chk('block delta 1.04 beside [PASS]: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
-    rc, o = release('old', REAL, 'old'); chk('report of older DSP source: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
-    rc, o = release('nost', REAL, False); chk('report without a source stamp: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
+    rc, o = release('ok', ev()); chk('good report: PASS', rc == 0 and 'NOT RUN' not in ''.join(l for l in o.splitlines() if l.startswith('hph')), o)
+    bad = ev(ed((BLK, 'across block sizes: 1.04e0')))
+    for fn in ('evidence/hph.txt', 'evidence/HPH_run2.TXT', 'evidence/sub/hph.log', 'evidence/hph.json'):
+        rc, o = release('b' + fn.replace('/', '_'), bad, fn=fn); chk(f'block delta 1.04 in {fn}: rc 1', rc == 1 and fn in o, o)
+    rc, o = release('sup', bad, fn='evidence/superseded/hph.txt'); chk('superseded/ is not read', rc == 0, o)
+    rc, o = release('old', ev(), 'old'); chk('report of older DSP source: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
+    rc, o = release('nost', ev(), False); chk('report without a source stamp: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
+    rc, o = release('crash', ev(rc=-6, end='FAIL hph ended with rc -6: \n=> FAIL (1)\n')); chk('hph crashed: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
+    rc, o = release('other', ev(), plugin='another build'); chk('the plugin on disk is not the one tested: rc 1', rc == 1 and 'MP566.vst3' in o, o)
+    d = os.path.join(tmp, 'MP566.vst3'); os.makedirs(d); open(os.path.join(d, 'x.so'), 'w').write('this build')
+    rc, o = release('same', ev().replace('0' * 16, vst3_sha(d)), plugin='this build'); chk('the plugin on disk is the one tested: rc 0', rc == 0, o)
 finally: shutil.rmtree(tmp, ignore_errors=True)
 
 print('=== hph_check.py ===')
-C = os.path.join(TOOLS, 'extra', 'hph_check.py'); tmp = tempfile.mkdtemp(prefix='gmk_hphc_')
-def fake(body, rc):   # stands in for the hph binary: the runner must judge its text, not its exit code
-    f = os.path.join(tmp, 'hph'); open(f, 'w', encoding='utf-8').write(f'#!{sys.executable}\nimport sys\nsys.stdout.write({body!r})\nsys.exit({rc})\n'); os.chmod(f, 0o755); return f
+C = os.path.join(TOOLS, 'extra', 'hph_check.py'); tmp = tempfile.mkdtemp(prefix='gmk hphc ')      # a space: ld.so splits LD_PRELOAD on spaces
 def cli(*a, **env):
-    r = subprocess.run([sys.executable, '-I', C, *a], capture_output=True, text=True, encoding='utf-8', cwd=tmp, env={**os.environ, **env}); return r.returncode, r.stdout + r.stderr
-try:
-    os.makedirs(os.path.join(tmp, 'X.vst3'))
-    rc, o = cli('X.vst3', HPH=os.path.join(tmp, 'no_such_hph'), PATH=''); chk('hph not installed: rc 3 NOT RUN', rc == 3 and 'NOT RUN' in o, o)
-    if os.name != 'nt':
-        rc, o = cli('X.vst3', '--save', 'e/hph.txt', HPH=fake(REAL, 0)); chk('clean plugin: rc 0, evidence saved', rc == 0 and '=> PASS' in o and os.path.isfile(os.path.join(tmp, 'e', 'hph.txt')), o)
-        rc, o = cli('X.vst3', HPH=fake(ed((BLK, 'across block sizes: 1.04e0')), 0)); chk('delta 1.04, hph rc 0: rc 1', rc == 1 and '=> FAIL' in o, o)
-        rc, o = cli('X.vst3', HPH=fake('', 139)); chk('hph crashed: rc 1', rc == 1 and '139' in o, o)
-        rc, o = cli('nope.vst3', HPH=fake(REAL, 0)); chk('no such plugin: rc 2', rc == 2, o)
-    if sys.platform.startswith('linux') and shutil.which('gcc'):
-        # a program that brackets a call with mallinfo2() the way hph does; the call allocates, or a second thread does
-        src = '''#include <malloc.h>
+    r = subprocess.run([sys.executable, '-I', C, *a], capture_output=True, text=True, encoding='utf-8', cwd=tmp, env={**os.environ, 'TMPDIR': tmp, **env}); return r.returncode, r.stdout + r.stderr
+# stands in for hph: prints the report in $BODY and brackets a call with mallinfo2() the way hph does; $MODE says what happens inside
+FAKE = r"""#define _GNU_SOURCE
+#include <errno.h>
+#include <malloc.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-static void*th(void*a){for(int i=0;i<3;++i){char*p=malloc(50);p[0]=1;free(p);}return 0;}
-int main(int c,char**v){int own=!strcmp(v[1],"own");pthread_t t;
- struct mallinfo2 a=mallinfo2(); if(own)th(0); struct mallinfo2 b=mallinfo2();
- a=mallinfo2(); if(!own){pthread_create(&t,0,th,0);pthread_join(t,0);} b=mallinfo2(); th(0); return (int)((a.arena+b.arena)*0);}'''
-        import hph_check
-        open(os.path.join(tmp, 'p.c'), 'w').write(src); subprocess.run(['gcc', '-O0', '-pthread', '-o', 'p', 'p.c'], cwd=tmp, check=True)
-        so = hph_check.build_heap_counter(tmp)
-        def heap(a): return subprocess.run([os.path.join(tmp, 'p'), a], capture_output=True, text=True, env={**os.environ, 'LD_PRELOAD': so}).stderr
-        o = heap('own'); chk('counter: 3 malloc + 3 free on the process() thread', 'same thread 6, other threads 0' in o, o)
-        import re
-        o = heap('other'); m = re.search(r'same thread (\d+), other threads (\d+)', o); chk('counter: work of another thread is told apart', bool(m) and int(m.group(2)) >= 6, o)
+#include <unistd.h>
+static char*m; static int is(const char*s){return !strcmp(m,s);}
+static void*work(void*a){void*volatile p=0;
+ if(is("calloc"))p=calloc(3,9); else if(is("realloc"))p=realloc(p,9); else if(is("memalign"))p=memalign(64,64); else if(is("aligned"))p=aligned_alloc(64,64);
+ else if(is("posix")){void*q=0;if(!posix_memalign(&q,64,64))p=q;} else if(is("valloc"))p=valloc(64); else if(is("pvalloc"))p=pvalloc(64); else p=malloc(50);
+ *(volatile char*)p=1; free(p); return a;}
+static volatile int go,done; static void*late(void*a){while(!go);work(0);done=1;return a;}
+int main(void){m=getenv("MODE"); if(!m)m="clean"; FILE*f=fopen(getenv("BODY"),"r"); int c; while((c=getc(f))!=EOF)putchar(c); fclose(f); fflush(stdout);
+ struct mallinfo2 a={0},b={0}; int own=strcmp(m,"clean")&&strcmp(m,"thread")&&strcmp(m,"nocount")&&strcmp(m,"crash")&&strcmp(m,"hang")&&strcmp(m,"einval"); pthread_t t;
+ if(is("nocount"))return 0;
+ if(is("thread"))pthread_create(&t,0,late,0);
+ a=mallinfo2(); if(own)work(0); if(is("thread")){go=1;while(!done);} if(is("einval")){void*q;if(posix_memalign(&q,3,8)!=EINVAL)return 1;} b=mallinfo2(); work(0);
+ fprintf(stderr,"bye"); if(is("hang"))sleep(60); if(is("crash"))abort(); return (int)((a.arena+b.arena)*0);}"""
+try:
+    os.makedirs(os.path.join(tmp, 'X.vst3')); open(os.path.join(tmp, 'X.vst3', 'x.so'), 'w').write('x'); body = os.path.join(tmp, 'body.txt'); open(body, 'w', encoding='utf-8').write(REAL)
+    rc, o = cli('X.vst3', HPH=os.path.join(tmp, 'no_such_hph'), PATH=''); chk('hph not installed: rc 3 NOT RUN', rc == 3 and 'NOT RUN' in o, o)
+    if sys.platform.startswith('linux') and shutil.which('gcc'):
+        open(os.path.join(tmp, 'p.c'), 'w').write(FAKE); subprocess.run(['gcc', '-O0', '-w', '-pthread', '-o', 'hph', 'p.c'], cwd=tmp, check=True); H = {'HPH': './hph', 'BODY': body}
+        saved = os.path.join(tmp, 'e', 'hph.txt')
+        rc, o = cli('X.vst3', '--save', 'e/hph.txt', **H); chk('clean plugin: rc 0, evidence saved and accepted', rc == 0 and '=> PASS' in o and V(open(saved, encoding='utf-8').read(), 'h') == [], o)
+        chk('clean plugin: no heap call on the process() thread', 'same thread 0, other threads 0' in o, o)
+        rc, o = cli('nope.vst3', **H); chk('no such plugin: rc 2', rc == 2, o)
+        rc, o = cli('X.vst3', '--sav', 'x', **H); chk('unknown option: rc 2', rc == 2, o)
+        for mode in ('malloc', 'calloc', 'realloc', 'memalign', 'aligned', 'posix', 'valloc', 'pvalloc'):
+            rc, o = cli('X.vst3', MODE=mode, **H); chk(f'{mode} + free inside process(), report says 9/9: rc 1', rc == 1 and 'same thread 2, other threads 0' in o, o)
+        rc, o = cli('X.vst3', MODE='thread', **H); chk('work of another thread is told apart: rc 0', rc == 0 and 'same thread 0' in o and 'other threads 0' not in o, o)
+        rc, o = cli('X.vst3', MODE='einval', **H); chk('posix_memalign still refuses a bad alignment', '(rc 0)' in o, o)
+        rc, o = cli('X.vst3', MODE='nocount', **H); chk('nothing counted: rc 1', rc == 1 and 'heap' in o, o)
+        rc, o = cli('X.vst3', '--save', 'e/hph.txt', MODE='crash', **H); chk('hph crashed after a complete report: rc 1, evidence says so', rc == 1 and 'rc -6' in o and V(open(saved, encoding='utf-8').read(), 'h') != [], o)
+        cli('X.vst3', '--save', 'e/hph.txt', **H); rc, o = cli('X.vst3', '--save', 'e/hph.txt', MODE='hang', GMK_TIMEOUT='1', **H)
+        chk('hph hangs: rc 1, the older PASS file is replaced', rc == 1 and 'did not finish' in o and V(open(saved, encoding='utf-8').read(), 'h') != [], o)
+        open(body, 'w', encoding='utf-8').write(ed((BLK, 'across block sizes: 1.04e0'))); rc, o = cli('X.vst3', **H); chk('delta 1.04, hph rc 0: rc 1', rc == 1 and '=> FAIL' in o, o)
+        open(body, 'w', encoding='utf-8').write(REAL); os.chmod(os.path.join(tmp, 'hph'), 0o644); rc, o = cli('X.vst3', **H); chk('hph not executable: rc 3', rc == 3 and 'Traceback' not in o, o); os.chmod(os.path.join(tmp, 'hph'), 0o755)
+        p = os.path.join(tmp, 'proj'); shutil.copytree(FX, p); os.utime(os.path.join(tmp, 'X.vst3', 'x.so'), (1e9, 1e9))
+        rc, o = cli('X.vst3', '--root', p, **H); chk('VST3 older than the DSP source: rc 1', rc == 1 and 'older' in o, o)
+    if os.name != 'nt':
+        f = os.path.join(tmp, 'h2'); open(f, 'w').write('#!/bin/sh\necho "GLIBC_2.39 not found" >&2; exit 1\n'); os.chmod(f, 0o755)
+        rc, o = cli('X.vst3', HPH=f); chk('hph cannot start: rc 1 and its own words are shown', rc == 1 and 'GLIBC_2.39' in o, o)
 finally: shutil.rmtree(tmp, ignore_errors=True)
 print('\n=> ' + (f'FAIL ({len(fails)}): ' + ', '.join(fails) if fails else 'PASS')); sys.exit(1 if fails else 0)

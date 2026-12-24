@@ -15,7 +15,7 @@ from gmk.gate.approvals import (
     _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp, _generated_dk_headers, accept_lines, strip_fences,
 )
 from gmk.gate.validators import (
-    CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, release_verdict_bad,
+    CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, vst3_sha, release_verdict_bad,
 )
 from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate
 
@@ -346,13 +346,17 @@ def _cmd_check(a):
             if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
                 line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
         # hph (tools/extra/hph_check.py): optional, but a report on disk is read whether DECISIONS.md names it or not
-        hph_ = [f_ for f_ in sorted(_glob.glob(os.path.join(root, '**', 'hph*'), recursive=True)) if os.path.isfile(f_) and f_.lower().endswith(('.txt', '.log', '.json')) and 'superseded' not in os.path.relpath(f_, root).split(os.sep)]
+        tree_ = [p_ for p_ in sorted(_glob.glob(os.path.join(root, '**', '*'), recursive=True)) if 'superseded' not in os.path.relpath(p_, root).split(os.sep)]
+        hph_ = [f_ for f_ in tree_ if re.match(r'hph.*\.(txt|log|json|md)$', os.path.basename(f_), re.I) and os.path.isfile(f_)]
         if not hph_: line('hph', 'NOT RUN (optional second VST3 check: tools/extra/hph_check.py <plugin.vst3> --save evidence/hph.txt)', True)
         for f_ in hph_:
             n_ = os.path.relpath(f_, root).replace(os.sep, '/'); b_ = read_text(f_); st_ = parse_dsp_stamp(b_)
             for em in _validate_hph(b_, n_): line('release', f'FAIL {em}', False)
             if cur_dsp is not None and not dsp_errs and st_ != cur_dsp:
                 line('release', f'FAIL STALE {n_}: {"no `# dsp sha256` stamp" if st_ is None else "dsp source changed since the report"} (re-run hph_check.py)', False)
+            v_ = re.search(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', b_, re.M); on_ = [p_ for p_ in tree_ if v_ and os.path.basename(p_) == v_.group(1)]
+            if on_ and v_.group(2) not in [vst3_sha(p_) for p_ in on_]:
+                line('release', f'FAIL STALE {n_}: {os.path.relpath(on_[0], root).replace(os.sep, "/")} is not the build that was tested (re-run hph_check.py)', False)
         ghi = [(os.path.basename(t_), l_.strip()) for t_ in sorted(seen) if re.match(r'(?:audit4b|ear)', os.path.basename(t_), re.I) and os.path.isfile(os.path.join(root, t_))
                for l_ in read_text(os.path.join(root, t_)).splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \((?:ABX|xem os-pick)', l_)]
         if ghi: out.append(f'{"ngưỡng tai":11s} {len(ghi)} dòng nằm GIỮA "bỏ qua" và "sửa" (không chặn, không phải "không nghe ra"): ' + ' | '.join(f'{a_}: {re.sub(chr(32) + "+", " ", b_)[:60]}' for a_, b_ in ghi[:4]))   # 0.16.24: passed without a word
