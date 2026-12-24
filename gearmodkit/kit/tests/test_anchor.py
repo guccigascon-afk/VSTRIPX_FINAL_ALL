@@ -268,6 +268,20 @@ try:
         chk(f'{m_} {meas_:g} vs {tgt_:g} {tol_}: {want_} (half step in the unit of the target, or the kit default)', tol_ok(m_, meas_, tgt_, tol_)[0] is want_, tol_ok(m_, meas_, tgt_, tol_))
     rc_n, o_n = res_run(-6, 'thd_max_pct', '0', '0.04', 'res=0.01'); chk('a ceiling ("< 0.04 %") is a limit, not a rounded number: res= refused', rc_n == 1 and 'FAIL A01:' in o_n and 'ceiling' in o_n, o_n)
 
+    # --- Part E: tp_v on a rail typed into sync_map.tsv (or on ground) compares the typed number with itself -> FIXTURE, not counted, as in op-compare
+    def tp_run(*rows_, args=()):
+        open(os.path.join(rp, 't.tsv'), 'w', encoding='utf-8').write('\n'.join('\t'.join([i_, 'tp_v', role_, f'node={n_}', '-', v_, '0.1', 'ds', 'service_manual', 'TP']) for i_, role_, n_, v_ in rows_) + '\n')
+        rc_, o_, e_ = run_gmk('anchor', 'netlist/E.net', '--targets', 't.tsv', '--root', rp, '--map', os.path.join(rp, 'sync_map.tsv'), *args); return rc_, o_ + e_
+    open(os.path.join(rp, 'sync_map.tsv'), 'w', encoding='utf-8').write('VCC\t-\ttyped\tVERIFIED\t30\n')
+    open(os.path.join(rp, 'netlist', 'E.net'), 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 10k 1=VCC 2=BIAS\nR2 R 10k 1=BIAS 2=0V\n')
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '30')); chk('tp_v: only the typed rail -> FAIL, nothing compared', rc_n == 1 and 'FIXTURE P1' in o_n and 'PASS P1' not in o_n and 'holdout=0' in o_n and 'nothing was compared' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', '0V', '0')); chk('tp_v: ground is typed too', rc_n == 1 and 'FIXTURE P1' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '30'), ('P2', 'holdout', 'BIAS', '15')); chk('tp_v: a real point counts, the rail does not', rc_n == 0 and 'FIXTURE P1' in o_n and 'PASS P2' in o_n and 'holdout=1' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '24'), ('P2', 'holdout', 'BIAS', '15')); chk('tp_v: a typed rail that contradicts the source still FAILs', rc_n == 1 and 'FAIL P1' in o_n and 'PASS P2' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '30'), ('P2', 'holdout', 'BIAS', '12')); chk('tp_v: a good rail does not hide a wrong point', rc_n == 1 and 'FAIL P2' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'fit', 'BIAS', '15'), ('P2', 'holdout', 'VCC', '30')); chk('tp_v: the only holdout row is a typed rail -> FAIL', rc_n == 1 and 'holdout=0' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '30'), args=('--json',)); chk('tp_v: --json says ok=false and fixture=true', rc_n == 1 and '"fixture": true' in o_n and '"ok": false' in o_n, o_n)
+
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
