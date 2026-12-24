@@ -22,10 +22,10 @@ Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không 
 ```
 NL="netlist/<MÁY>_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT"
 # Thử lần đầu: init <Proj> ... --comp-base, chép fixtures/bridge_suite/ce_bjt.net (+ models.lib, sync_map.tsv cạnh nó) vào; IN/OUT ở đó đúng là IN và OUT. Tên IN/OUT của gear thật lấy từ netlist/DECISIONS của gear đó; `ac` và `spice ac` có cú pháp --set khác nhau (xem `gmk.py ac --help`).
-gmk.py os-pick $NL --set P1=0.3 --levels -6,6   # TRƯỚC bridge, 1-10 phút: OS nhẹ nhất + linh kiện không ai nghe ra là phi tuyến -> evidence/os_pick_<ngày>.txt; chép nguyên `--os N [--linearize ...]` nó in ra cho dk bridge. --levels: mức làm việc và mức ép mạnh nhất
+gmk.py os-pick $NL --set P1=0.3 --levels -6,6   # TRƯỚC bridge, 1-10 phút: OS nhẹ nhất + linh kiện không ai nghe ra là phi tuyến -> evidence/os_pick_<ngày>.txt; chép nguyên `--os N [--linearize ...]` nó in ra cho dk bridge. --levels: mức làm việc và mức ép mạnh nhất. Gear nhiều nấc: thêm `--config "OFF=..;ON=.."` của bridge (mỗi nấc một kết quả, dòng cuối đúng cho mọi nấc). Gain > 20 dB: nó in sẵn cặp `--vfs-in/--vfs-out`, đưa cho cả os-pick lẫn bridge. Mọi OS `over`: nó in mức vào cao nhất mỗi OS còn đạt
 gmk.py dk bridge $NL --set P1=1 --outdir dsp --name ns [--config "OFF=SW1=LO;ON=SW1=HI"] [--os 8|4|2] [--names "P1=Volume"] [--vfs-out 50]
 python3 dsp/run.py check                      # 5/5. Gate của project cần thêm dòng `- emit: dsp/source/ns_dk.h --in IN --out OUT` (kèm `--linearize …` nếu bridge có dùng) (thông báo của check nói rõ)
-gmk.py audit-4b $NL --set P1=0.3 --dsp dsp --params pot_P1=0.3 --levels 0 --f 1000   # và --f 5000
+gmk.py audit-4b $NL --dsp dsp --config "OFF=SW1=LO;ON=SW1=HI" --set P1=0.3 --levels -20,-10,0 --f 1000,5000 --neg > evidence/audit4b.txt   # mọi nấc x mọi tần số + 1 negative control, `--params` tự lấy; một nấc: --set P1=0.3 --params pot_P1=0.3
 gmk.py os-pick --cpu-only --dsp dsp            # CPU stereo của plugin -> evidence/cpu_product.txt
 python3 dsp/run.py build --juce <JUCE>        # VST3
 python3 kit/tools/extra/bridge_suite.py       # 5 mạch mẫu (BJT, JFET, biến áp+lõi, opto, đèn) qua bridge, ~10 phút ở 8x
@@ -94,7 +94,7 @@ gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [
 gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--oracle-spice] [--oracle-wav cap.wav] [--outdir DIR]
                                             # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)
-gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON] | --product <w1.wav,..>) --levels <d1,..> [--null -60]   # 4b vs 4a Oracle (8x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
+gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON | --config "A=..;B=.."] | --product <w1.wav,..>) --levels <d1,..> [--f 1000,5000] [--neg] [--null -60]   # 4b vs 4a Oracle (8x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
 extra/s1_check.py bom-diff <net> <BOM.csv> --board B [--allow [B.]REF:NET=BOM,..] [--ignore REF,..]    # S1 netlist vs BOM
 extra/s1_check.py op-compare <net> <tp.tsv> --mode dk|spice --models lib --map m [--tol 0.1]            # S1 điểm DC vs test point
 gmk.py dk gr | spice gr <net> --models lib --map m --in A --out B [--lo -30 --hi 0 --atk .. --rel ..]   # compressor: gr_ss, tau63

@@ -51,7 +51,14 @@
     s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib] [--map m] [--gnd GND,0V] [--tol 0.1]   S1: DC vs test point
     audit_mutate.py audit-mutate <net> [--board B]   Lớp 2: 20 ca đột biến
   gmk.py init <DIR> [--no-study] | stage [check S0|S1|S2 | next] | study [check|digest] | anchor <net> --targets ... | audit-diff <net> ...
-  gmk.py os-pick <net> ... | audit-4b <net> ... | curve-check <lib> ... | doctor | dsp-stamp [--root DIR]
+  gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S | --config "A=SET;B=SET"] [--dbfs -18,0 | --levels dBu,..] [--vfs-in V --vfs-out V] [--os-list 2,4,8]
+                                     lightest oversampling + the parts nobody hears as nonlinear -> the `--os N [--linearize ..]` for dk bridge.
+                                     --config (as in dk bridge): one verdict per switch position, the last line holds in all of them. More than 20 dB of gain
+                                     without --vfs-in/--vfs-out: prints the pair to use. Every OS over: prints the highest input level each one passes.
+  gmk.py audit-4b <net> ... --dsp dsp [--set S --params JSON | --config "A=SET;B=SET"] --levels d1,d2,d3 [--f 30,1000,5000] [--neg]
+                                     product against the full circuit. --config: every switch position x every --f in one evidence file, --params read from
+                                     the product. --neg: with a negative control (Output +1 dB must be rejected) in the same file.
+  gmk.py curve-check <lib> ... | doctor | dsp-stamp [--root DIR]
   gmk.py dk verify-cpp|bridge|gr ... | spice gr ... | sources plan|log|grep|fetch|attach|audit
   gmk.py version | selftest [--fast]
 

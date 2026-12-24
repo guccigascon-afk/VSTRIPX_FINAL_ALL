@@ -77,4 +77,11 @@ class Suite(unittest.TestCase):
             self.assertNotIn(c.exception.code, (0, None)); self.assertIn('negative control', str(c.exception.code)); self.assertNotIn('=> PASS audit-4b', o.getvalue())
 
 
+class Help(unittest.TestCase):
+    def test_help_names_the_flags(self):
+        r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'audit-4b', '--help'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+        self.assertEqual(r.returncode, 0)
+        for w in ('--config', '--neg', '--f 30,1000,5000'): self.assertIn(w, r.stdout)
+
+
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1])
