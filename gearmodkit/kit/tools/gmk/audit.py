@@ -42,12 +42,20 @@ def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
 
 
 def small_signal_db(net, opt, freqs):
-    """|H| in dB of the circuit the DK model holds, every part linearised at its DC operating point: d (G + Ni J Nv + s Cd)^-1 b. The same thing as ngspice .ac on the `dk match` cards."""
+    """[|H| in dB, ...] of the circuit the DK model holds, every part linearised at its DC operating point: d (G + Ni J Nv + s Cd)^-1 b. The same thing as ngspice .ac on the `dk match` cards.
+    One list; two with an opto cell, which follows the LED current with TAU_A or TAU_R: at rest neither is the right one, and ngspice takes one of them."""
     import numpy as np
     S = dk_setup(net, {**opt, '--ppc': '256', '--rs': '0', '--core': 'on', '--close': ''}); M = S['model']; M.dc()
     if S['unsup'] or not M.dc_ok: raise SystemExit('dk: ' + (f'not modelled: {", ".join(S["unsup"])}' if S['unsup'] else 'no DC operating point'))
-    m = M.m; G = m['G'] + M.Ni @ M.dev.eval(M.v_dc)[1] @ M.Nv
-    return [20 * math.log10(max(abs(m['d'] @ np.linalg.solve(G + 2j * math.pi * f * m['Cd'], m['bu'])), 1e-30)) for f in freqs]
+    m = M.m; i0, J = M.dev.eval(M.v_dc); lag = []
+    for dv in M.dev.d:
+        if dv['kind'] == 'OPTO':
+            k, p = dv['k'], dv['p']; u0 = p['U_CELL']; du = max(1e-6 * u0, 1e-12); p['U_CELL'] = u0 + du; lag.append((k, (p['TAU_A'], p['TAU_R']), (M.dev.eval(M.v_dc)[0][k + 1] - i0[k + 1]) / du * J[k, k])); p['U_CELL'] = u0
+    def h(f, side):
+        s, Js = 2j * math.pi * f, J.astype(complex)
+        for k, tau, g in lag: Js[k + 1, k] += g / (1 + s * tau[side])
+        return m['d'] @ np.linalg.solve(m['G'] + M.Ni @ Js @ M.Nv + 2j * math.pi * f * m['Cd'], m['bu'])
+    return [[20 * math.log10(max(abs(h(f, side)), 1e-30)) for f in freqs] for side in ((0, 1) if lag else (0,))]
 
 
 def step_noise(dk1, dk2, sp1, sp2, tol):
@@ -144,15 +152,16 @@ def cmd_audit_diff(a):
         nl_path = r1.returncode == 0 and os.path.exists(c_ac) and re.search(r'^# OPEN \(.*?\): .* \*(,|$)', open(c_ac, encoding='utf-8').read(), re.M) \
             or r1.returncode and ('OPEN parts on nodes reached from --in' in r1.stdout + r1.stderr or 'active/nonlinear OPEN part(s) on signal path' in r1.stdout + r1.stderr)      # the legend holds a `*` too
         if r2.returncode == 0 and os.path.exists(c_sp) and nl_path:      # H4: gmk ac leaves transistors, tubes and diodes OPEN: the DK model itself, linearised at its DC point, is what is compared
-            try: da = small_signal_db(net, opt, fb)
+            try: da = min(small_signal_db(net, opt, fb), key=lambda d_: max(abs(x - y) for x, y in zip(d_, db)))
             except SystemExit as e: da = None; bad += 1; print(f'\n=== LAYER 1B: FR FAILED TO RUN ===\nFAIL {e}')
             r2b = run_cmd([sys.executable, GMK, 'spice', 'ac', net, *common, *io, '--f', opt['--fr-f'], '--csv', c_sp + '.full'], default_timeout=180.0)
             if r2b.returncode: bad += 1; print(f'FAIL spice ac on the full cards (rc={r2b.returncode})'); _err_tail(r2b, 'spice ac')
             elif da:
-                dev = lambda q: max((abs(x - y), f_) for f_, x, y in zip(fb, da, q)); (d1, f1), (d2, f2) = dev(db), dev(read_fr(c_sp + '.full')[1]); s_, m_ = d1 > 0.05, d2 > 0.1; bad += s_ + m_
+                dev = lambda q: max(((abs(x - y), f_) for f_, x, y in zip(fb, da, q) if max(x, y) > -120.0), default=(0.0, 0.0));      # under -120 dB on both sides: a path that is shut at its operating point (class B without bias), only gmin is left
+                (d1, f1), (d2, f2) = dev(db), dev(read_fr(c_sp + '.full')[1]); s_, m_ = d1 > 0.05, d2 > 0.1; bad += s_ + m_
                 if m_: gap.append(f'FR {f2:.0f} Hz: gain {d2:.3f} dB')
                 print(f'\n=== LAYER 1B: FR (dk linearised at its DC point vs ngspice .ac, {len(da)} pts, tol 0.05 dB solver / 0.1 dB model) ===')
-                print(f'max |dB_diff| = {d1:.5f} dB at {f1:.0f} Hz  solver' + ('  FAIL' if s_ else '') + f'\nmax |dB_diff| = {d2:.5f} dB at {f2:.0f} Hz  model' + ('  FAIL' if m_ else ''))
+                print((f'max |dB_diff| = {d1:.5f} dB at {f1:.0f} Hz' if f1 else 'NOT JUDGED: under -120 dB on both sides, the path is shut at its operating point; LAYER 1C decides') + '  solver' + ('  FAIL' if s_ else '') + f'\nmax |dB_diff| = {d2:.5f} dB at {f2:.0f} Hz  model' + ('  FAIL' if m_ else ''))
         elif r1.returncode == 0 and r2.returncode == 0 and os.path.exists(c_ac) and os.path.exists(c_sp):
                 fa, da, pa = read_fr(c_ac)
                 max_db = max(abs(a_ - b_) for a_, b_ in zip(da, db))

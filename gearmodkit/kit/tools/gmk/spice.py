@@ -349,12 +349,17 @@ def run_ngspice(text, workdir=None):
         if not workdir: shutil.rmtree(d, ignore_errors=True)
 
 
+def tight(text):
+    """the deck with a converged operating point: reltol 1e-4 leaves 1.6 mV on a 16 V rail, and 0.08 dB in an OTA stage."""
+    return text.replace('reltol=1e-4', 'reltol=1e-7', 1).replace('vntol=1e-7', 'vntol=1e-9', 1)
+
+
 def ac_run(text):
     """ngspice run of an `ac` deck whose last lines are `wrdata h.txt h` -> (f, complex h)."""
     import numpy as np, tempfile
     td = tempfile.mkdtemp(prefix='gmk_ac_')
     try:
-        out = os.path.join(td, 'h.txt'); o = run_ngspice(text, td)
+        out = os.path.join(td, 'h.txt'); o = run_ngspice(tight(text), td)
         if not os.path.exists(out): raise SystemExit('FAIL ngspice:\n' + '\n'.join(l for l in o.splitlines() if 'rror' in l)[:800])
         d = np.loadtxt(out, ndmin=2)
     finally:
@@ -573,7 +578,7 @@ def cmd_spice(a):
             an = '.control\nset numdgt=10\nop\n' + ''.join(f'print v({x})\n' for x in shown.split(',')) + '.endc'
         text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + quiet, an)
         if mode == 'deck': print(text); return
-        o = run_ngspice(text.replace('reltol=1e-4', 'reltol=1e-7', 1).replace('vntol=1e-7', 'vntol=1e-9', 1))      # 0.16.26: 1e-4 x a 16 V rail = 1.6 mV, more than the 1 mV audit-diff asks
+        o = run_ngspice(tight(text))      # 0.16.26: 1e-4 x a 16 V rail = 1.6 mV, more than the 1 mV audit-diff asks
         print(head()); print(f'# OPEN (not modelled): {", ".join(open_) or "-"}'); [print('# ' + x) for x in notes]
         if not opt['--print'] and not all_nodes: print('# no named node in the netlist: nothing to print')
         for l in o.splitlines():

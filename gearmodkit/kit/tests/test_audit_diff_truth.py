@@ -60,6 +60,16 @@ class Truth(unittest.TestCase):
         rc, o = self.diff(net, '--levels', '-20', gmk=self.kit('gmk/audit.py', "2j * math.pi * f * m['Cd']", "1.1 * 2j * math.pi * f * m['Cd']"))
         self.assertEqual(rc, 1, o[-1500:]); self.assertRegex(self.layer1b(o), r'solver +FAIL'); self.assertIn('=> FAIL audit-diff', o)
 
+    @needs_ng
+    def test_correct_circuits_are_not_failed_by_the_new_layer(self):
+        """three clean circuits that the first version of the fix called FAIL (review of 25/12)"""
+        ota = '.section MAIN 1\nR1 R 10k 1=IN 2=IP\nR2 R 220 1=IP 2=0V\nR3 R 220 1=IM 2=0V\nR4 R 30k 1=V+ 2=AB\nU1 OTA LM13700 IP=IP IM=IM IABC=AB OUT=OUT VEE=V- GND=0V\nRL R 10k 1=OUT 2=0V\nC1 C 1n 1=OUT 2=0V\n'      # ngspice stopped its operating point 0.08 dB early
+        opto = '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\nR3 R 1k 1=V+ 2=L\nR4 R 1k 1=OUT 2=L\nU1 OPTO VTL5C3 CP=L CN=0V A=OUT B=0V\n'      # the signal moves the LED: below 100 Hz the cell follows it
+        classb = '.section MAIN 1\nQ1 NPN 2N3904 C=V+ B=IN E=OUT\nQ2 PNP 2N3906 C=V- B=IN E=OUT\nRL R 1k 1=OUT 2=0V\n'      # shut at its operating point: -170 dB, no response to compare
+        for name, net, say in (('ota', ota, 'dB_diff'), ('opto', opto, 'dB_diff'), ('class B', classb, 'NOT JUDGED')):
+            with self.subTest(name):
+                b = self.layer1b(self.diff(net, '--levels', '0', map_='pm.tsv')[1]); self.assertNotRegex(b, 'solver +FAIL'); self.assertNotIn('SKIPPED', b); self.assertRegex(b, say + r'.*solver')
+
     # ---- H7
     @needs_ng
     def test_symmetric_clipper_is_not_failed_for_the_time_step(self):
