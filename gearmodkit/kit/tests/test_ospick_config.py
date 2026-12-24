@@ -62,7 +62,7 @@ class Config(Base):
                 if nmr[nm][v]: return v
         buf = io.StringIO(); rc = 0
         with mock.patch.object(osp, '_os_pick', one), contextlib.redirect_stdout(buf):
-            try: osp._os_pick_configs(['x.net'], {'net': os.path.join(self.d, 'clip.net'), '--linearize': '', '--os-list': '2,4,8', '--wav': None, '--dsp': None}, [(nm, {}, nm) for nm in nmr], auto)
+            try: osp._os_pick_configs(['x.net', '--vfs-in', '1'], {'--board': None, 'net': os.path.join(self.d, 'clip.net'), '--linearize': '', '--os-list': '2,4,8', '--wav': None, '--dsp': None}, [(nm, {}, nm) for nm in nmr], auto)
             except SystemExit as e: rc = e.code
         return rc, buf.getvalue()
 
@@ -95,6 +95,37 @@ class Config(Base):
         for c in ('CLEAN', 'A=SW1=LO;A=SW1=HI'):
             rc, out, err = self.run_('clip.net', '--config', c)
             self.assertNotEqual(rc, 0); self.assertRegex(err, r'^FAIL --config'); self.assertEqual(len(err.strip().splitlines()), 1, err)
+
+
+class Calibration(Base):
+    def before_the_oracle(self, net, *a):
+        """stderr up to the line that announces the slow Oracle, then the run is stopped."""
+        kw = {} if os.name == 'nt' else {'start_new_session': True}
+        p = subprocess.Popen(self.cmd(net, *a), cwd=self.d, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', **kw); got = []
+        for l in p.stderr:
+            if l.startswith('os-pick: Oracle (full circuit'): break
+            got.append(l)
+        p.kill() if os.name == 'nt' else os.killpg(p.pid, signal.SIGKILL); p.wait(); p.stderr.close()
+        self.assertNotIn('Traceback', ''.join(got)); return ''.join(got)
+
+    def pair(self, text):
+        m = re.search(r'--vfs-in (\S+) --vfs-out (\S+)', text); self.assertIsNotNone(m, text); return tuple(map(float, m.groups()))
+
+    def test_a_hot_preamp_gets_its_pair_before_the_slow_part(self):
+        out = self.before_the_oracle('hot.net'); vin, vout = self.pair(out)
+        self.assertEqual(len([l for l in out.splitlines() if l.startswith('WARN os-pick: high-gain stage')]), 1, out); self.assertAlmostEqual(float(re.search(r'([+-][\d.]+) dB at 1 kHz', out).group(1)), 55.0, delta=0.2)
+        self.assertTrue(12.0 <= vout <= 13.5, f'the op-amp stops 2 V below 15 V rails: {out}')
+        self.assertAlmostEqual(vout / vin / 560.0, 1.0, delta=0.03, msg='the pair takes the gain of the circuit out again')
+
+    def test_the_hottest_config_sets_the_pair(self):
+        self.put('two.net', HOT.replace('R2 R 560k 1=N 2=OUT', 'R2 R 560k 1=N 2=F\nR4 R 5k6 1=N 2=S\nSW1 SWITCH - C=OUT HI=F LO=S'))
+        for cfg in ('LOW=SW1=LO;HIGH=SW1=HI', 'HIGH=SW1=HI;LOW=SW1=LO'):
+            out = self.before_the_oracle('two.net', '--config', cfg); vin, vout = self.pair(out)
+            self.assertAlmostEqual(vout / vin / 560.0, 1.0, delta=0.03, msg=out); self.assertIn('SW1=HI', out)
+
+    def test_no_advice_when_not_needed(self):
+        self.assertNotIn('--vfs-out', self.before_the_oracle('clip.net', '--set', 'P1=1,SW1=HI'), 'a circuit without gain')
+        self.assertNotIn('--vfs-out', self.before_the_oracle('hot.net', '--vfs-in', '0.02', '--vfs-out', '13'), 'the user gave the pair')
 
 
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1])

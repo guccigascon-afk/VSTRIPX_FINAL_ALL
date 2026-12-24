@@ -227,6 +227,41 @@ def cmd_os_pick(a):
             os.makedirs(os.path.dirname(os.path.abspath(save)), exist_ok=True); open(save, 'w', encoding='utf-8').write(buf.getvalue()); sys.__stdout__.write(f'(saved {save})\n')
     sys.exit(code)
 
+def _knob_positions(sets, pots):
+    """-> [sets, sets with every pot at 1]: os-pick measures both, the worst case decides (0.16.25)."""
+    import fnmatch
+    grp = lambda p_: p_[:-1] if p_[-1].isalpha() and len(p_) > 2 and p_[-2].isdigit() else p_      # a dual pot (P1A, P1B) is one knob: P1, as in dk emit
+    pots = sorted({grp(p_) for p_ in pots})
+    full = ','.join([kv for kv in sets.split(',') if kv and not any(fnmatch.fnmatchcase(p_, kv.split('=')[0]) or grp(kv.split('=')[0]) == p_ for p_ in pots)] + [f'{p_}=1' for p_ in pots])
+    return [sets] + ([full] if pots and full != sets else [])
+
+def vfs_advice(net, opt, sets, argv):
+    """No --vfs-in/--vfs-out/--dsp given and more than 20 dB of gain at 1 kHz in one of `sets`: print the pair to use; -> True if printed.
+    1 V = full scale drives such a circuit far into clipping. The pair puts 0 dBFS in at the start of clipping (1 dB of gain lost) of the hottest setting and takes its gain out again."""
+    import numpy as np
+    from gmk.dk import dk_setup
+    if any(x.split('=', 1)[0] in ('--vfs-in', '--vfs-out', '--dsp') for x in argv): return False
+    u = np.sin(2 * np.pi * np.arange(6 * 64) / 64); hot = (10.0, None, None)      # 6 periods of 1 kHz from the operating point
+    def out(S, a):                                        # half the peak-to-peak output of the last 2 periods, V; None = not solved
+        y = S['model'].run(a * u)[-128:]; return None if S['model'].stats['fail'] or not S['model'].dc_ok else float(y.max() - y.min()) / 2
+    for st in sets:
+        try: S = dk_setup(net, {**opt, '--set': st, '--linearize': '', '--f': '1000', '--ppc': '64'})
+        except SystemExit: return False                   # the Oracle below stops on the same thing, with its message
+        g = (out(S, 1e-5) or 0.0) / 1e-5
+        if g > hot[0]: hot = (g, S, st)
+    g, S, st = hot
+    if S is None: return False
+    lo, hi, v, a = 1e-5, None, g * 1e-5, min(1.0 / g, 1.0)      # 10 dB steps from 1 V out up to the default 1 V in, then halves down to 1 dB
+    while hi is None and lo < 1.0 or hi and hi / lo > 10 ** 0.05:
+        v_ = out(S, a)
+        if v_ is None or v_ < g * a * 10 ** -0.05: hi = a
+        else: lo, v = a, v_
+        a = math.sqrt(lo * hi) if hi else min(lo * 10 ** 0.5, 1.0)
+    v = float(f'{v:.2g}'); db = 20 * math.log10(g)
+    print(f'WARN os-pick: high-gain stage detected ({db:+.1f} dB at 1 kHz' + (f', --set {st}' if st else '') + f'); without --vfs-in/--vfs-out 0 dBFS = 1 V in and 1 V out. Recommended: --vfs-in {v / g:.3g} --vfs-out {v:g}'
+          + f' ({"the output starts to clip at" if hi else "no clipping up to"} {v:g} V peak; divided by the gain that is {v / g:.3g} V in, so 0 dBFS in = {"the start of clipping" if hi else "that level"} and the plugin has no gain of its own). Give both flags to os-pick and to dk bridge.', file=sys.stderr, flush=True)
+    return True
+
 def _without(argv, *flags):
     """argv without `--flag value` / `--flag=value` of these flags."""
     out, skip = [], False
@@ -241,6 +276,8 @@ def _os_pick_configs(argv, opt, cfgs, auto):
     rest = [*_without(argv, '--config', '--set', '--os-list', '--wav', '--save'), '--no-auto']; memo = {nm: {'ok': {}} for nm, _, _ in cfgs}; lin = opt['--linearize']; tag = max(len(nm) for nm in memo)
     def run(nm, os_list):
         return _os_pick([*rest, '--set', next(st for n_, _, st in cfgs if n_ == nm), '--os-list', os_list] + (['--wav', os.path.join(opt['--wav'], nm)] if opt['--wav'] else []), memo[nm])
+    from gmk.audit import pots_not_set
+    vfs_advice(opt['net'], opt, [ps for _, _, st in cfgs for ps in _knob_positions(st, pots_not_set(opt['net'], opt['--board'], st))], argv)
     _print_cmd(argv, opt['net']); best = {}
     for nm, _, st in cfgs: print(f'--- config {nm}: --set {st or "-"}', flush=True); best[nm] = run(nm, opt['--os-list'])
     for nm, _, st in cfgs: print(f'config {nm:{tag}s} : ' + (f'--os {best[nm]}' if best[nm] else 'no tested OS reaches the limit'))
@@ -285,7 +322,7 @@ def _os_pick(a, memo=None):
     --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
     The report is also written to --save FILE (default evidence/os_pick_<date>.txt in the current folder).
     --wav DIR: also writes, per OS, the product and the Oracle of that OS's worst signal (float32 wav, 48 kHz), to listen to."""
-    import fnmatch, numpy as np, importlib.util, json
+    import numpy as np, importlib.util, json
     from scipy.signal import resample_poly
     from gmk.audit import bridge_vfs, params_json, pots_not_set
     ORACLE_OS = 16                          # 0.16.25: an 8x reference has the alias of an 8x product, so 8x could never fail
@@ -328,10 +365,8 @@ def _os_pick(a, memo=None):
         dbfs_levels = [round(l - dbu0 - input_gain_db, 1) for l in levels]
     lin = opt['--linearize']; opt['--linearize'] = ''      # 0.16.24: --linearize simplifies the PRODUCT; the Oracle stays the full circuit (before: the reverse, so the simplification was never measured)
     pots = pots_not_set(net, opt['--board'], opt['--set'])
-    grp = lambda p_: p_[:-1] if p_[-1].isalpha() and len(p_) > 2 and p_[-2].isdigit() else p_      # a dual pot (P1A, P1B) is one knob: P1, as in dk emit
-    pots = sorted({grp(p_) for p_ in pots})
-    full = ','.join([kv for kv in opt['--set'].split(',') if kv and not any(fnmatch.fnmatchcase(p_, kv.split('=')[0]) or grp(kv.split('=')[0]) == p_ for p_ in pots)] + [f'{p_}=1' for p_ in pots])
-    posn = [opt['--set']] + ([full] if pots and full != opt['--set'] else [])   # 0.16.25: always; the worst case decides
+    posn = _knob_positions(opt['--set'], pots)
+    hot = memo is not None or vfs_advice(net, opt, posn, argv0)
     lv_of = lambda ps_: levels if (dbfs_mode or ps_ == opt['--set'] or lin) else [min(levels)]   # 0.e: in dBFS mode, test both knob positions at all levels up to 0 dBFS peak
     for k in ('--map', '--load', '--board', '--rs', '--close'):
         if opt[k] and opt[k] != '0': nl += [k, opt[k]]
@@ -342,7 +377,7 @@ def _os_pick(a, memo=None):
         ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn, lev in _pairs], levels=[f'{lev:g} dBu' for _, lev in _pairs])
         for (sn, lev), y8 in zip(_pairs, ys): refs[(ps, sn, lev)] = (amp(lev) * wave(sn, fs, n), resample_poly(y8, 1, ORACLE_OS))
     _gains_db = [20.0 * math.log10(max(float(np.abs(yr).max()), 1e-12) / max(float(np.abs(xr).max()), 1e-12)) for xr, yr in refs.values()]
-    if _gains_db and max(_gains_db) > 20.0:
+    if not hot and _gains_db and max(_gains_db) > 20.0:
         print(f'WARN os-pick: high-gain stage detected (peak gain {max(_gains_db):+.1f} dB > +20 dB with --vfs-in {vin:g}); verify preamp input calibration (--vfs-in / --levels).', file=sys.stderr, flush=True)
     if lin: nl += ['--linearize', lin]
     if opt['--table']: nl += ['--table', opt['--table']]; auto = False      # 0.16.28: the product reads a port table (full circuit): nothing to linearise
