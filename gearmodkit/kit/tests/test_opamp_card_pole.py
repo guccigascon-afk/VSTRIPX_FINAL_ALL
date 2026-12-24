@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """The DK op-amp pole follows its .MODEL OPAMP card. Usage: test_opamp_card_pole.py <gmk.py>. Until 0.16.31 dk_setup read A0, GBW of the card for the device but stamped the pole
 with the kit-wide pair (1e6, 10 MHz: tau 15.9 ms), so a card with another A0/GBW got a wrong open-loop gain and slew rate in dk, right ones in ngspice.
-Cards NE5532, TL072, LM4562 of models/audio_std.lib: FR of dk vs `spice ac` (x1000 and x-100 stage, 20 Hz - 20 kHz, with and without rails) <= 0.05 dB; H2..H5 of `dk thd` vs `spice thd`
+Cards NE5532, TL072, LM4562, NE5534 (single) of models/audio_std.lib: FR of dk vs `spice ac` (x1000 and x-100 stage, 20 Hz - 20 kHz, with and without rails) <= 0.05 dB; H2..H5 of `dk thd` vs `spice thd`
 within the kit's harmonic gate; the emitted C++ has the card's pole and nulls with Python; without a card the matrices are the ones of the kit-wide pair, bit for bit."""
 import math, os, re, shutil, subprocess, sys, tempfile, unittest
 import numpy as np
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(KIT, 'tools'))
 GMK = os.path.join(KIT, 'tools', 'gmk.py'); LIB = os.path.join(KIT, 'models', 'audio_std.lib')
 import dk_engine as dk
-from gmk.core import A0, GBW, GMIN, RW, ngspice_bin
+from gmk.core import A0, GBW, GMIN, OPAMP1, RW, ngspice_bin
 from gmk.dk.setup import dk_setup
 from gmk.spice import _harm_ok
-CARDS = ('NE5532', 'TL072', 'LM4562')
+CARDS = ('NE5532', 'TL072', 'LM4562', 'NE5534')      # NE5534: single, its own pinout
 # half A: x1000 non-inverting; half B: x-100 inverting
 NET = '''.section MAIN 1
 U1 {0} {0} 1=ONI 2=FA 3=IN 4=V- 5=0V 6=FB 7=OINV 8=V+
@@ -22,8 +22,15 @@ RF2 R 10k 1=OINV 2=FB
 RL1 R 100k 1=ONI 2=0V
 RL2 R 100k 1=OINV 2=0V
 '''
+SINGLE = '''.section MAIN 1
+U1 {0} {0} 2=FA 3=IN 4=V- 6=ONI 7=V+
+U2 {0} {0} 2=FB 3=0V 4=V- 6=OINV 7=V+
+''' + NET.split('\n', 2)[2]
 RAILS = 'V+\t-\trails\tt\t15\nV-\t-\trails\tt\t-15\n'
 NG = bool(ngspice_bin())
+
+
+def netlist(card): return (SINGLE if card in OPAMP1 else NET).format(card)
 
 
 def csv(path): return np.array([[float(x) for x in l.split(',')] for l in open(path, encoding='utf-8') if re.match(r'^-?\d', l)])
@@ -39,7 +46,7 @@ class OpampCardPole(unittest.TestCase):
 
     def gmk(self, *a):
         r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, *a], capture_output=True, text=True, encoding='utf-8', cwd=self.td, timeout=100)
-        if 'NOT RUN: no C++ compiler' in r.stderr: self.skipTest('NOT RUN: no C++ compiler')
+        if 'NOT RUN: no C++ compiler' in r.stderr: return None                      # the caller checks what is there, then skips
         self.assertEqual(r.returncode, 0, f'{a}\n{r.stdout[-1500:]}{r.stderr[-1500:]}'); return r.stdout
 
     def setup_dk(self, net, out, mp, models=LIB, lin='*'):
@@ -48,7 +55,7 @@ class OpampCardPole(unittest.TestCase):
 
     def fr_dev(self, card, out, mp, models=LIB):
         """max |dk - spice ac| in dB, 20 Hz - 20 kHz (spice always with the kit card)."""
-        net = self.put(f'{card}.net', NET.format(card)); f = os.path.join(self.td, 'ac.csv')
+        net = self.put(f'{card}.net', netlist(card)); f = os.path.join(self.td, 'ac.csv')
         self.gmk('spice', 'ac', net, '--models', LIB, '--in', 'IN', '--out', out, '--f', '20:20000:6', '--csv', f, *(['--map', mp] if mp else []))
         sp = csv(f); m = self.setup_dk(net, out, mp, models)['m']
         return float(np.max(np.abs(20 * np.log10(np.abs(dk.fr_s(m, sp[:, 0]))) - sp[:, 1])))
@@ -71,7 +78,7 @@ class OpampCardPole(unittest.TestCase):
     def test_thd_follows_card(self):
         for card in CARDS:
             with self.subTest(card=card):
-                net = self.put(f'{card}.net', NET.format(card)); a = [net, '--models', LIB, '--map', self.map, '--gnd', '0V,GND', '--in', 'IN', '--out', 'ONI', '--levels', '-42,-38']
+                net = self.put(f'{card}.net', netlist(card)); a = [net, '--models', LIB, '--map', self.map, '--gnd', '0V,GND', '--in', 'IN', '--out', 'ONI', '--levels', '-42,-38']
                 d, s = os.path.join(self.td, 'd.csv'), os.path.join(self.td, 's.csv')
                 self.gmk('dk', 'thd', *a, '--csv', d); self.gmk('spice', 'thd', *a, '--ppc', '1024', '--csv', s)
                 for x, y in zip(csv(d), csv(s)):
@@ -94,11 +101,24 @@ class OpampCardPole(unittest.TestCase):
             m = self.setup_dk(net, 'OUT', mp)['m']; tau = {n: float(np.max(np.abs(q))) for n, q in zip(m['states'], m['Q'])}
             self.assertEqual((tau['opamp pole U1A'], tau['opamp pole U2A']), (1e5 / (2 * math.pi * 12e6), A0 / (2 * math.pi * GBW)))
 
+    def test_impossible_card_is_one_line(self):
+        """A0, GBW or SR of 0 or below: one FAIL line that names card and value, in every command that reads the card (was a traceback, or a curve at -600 dB)."""
+        net = self.put('z.net', netlist('NE5534'))
+        for par, v in (('A0', '0'), ('A0', '-5'), ('GBW', '0'), ('GBW', '-1e6'), ('SR', '0')):
+            p = {'A0': '1e5', 'GBW': '10e6', 'VHR': '2', 'SR': '6e6', par: v}
+            lib = self.put('z.lib', '* gmk: UNVERIFIED src=t range="t"\n.MODEL NE5534 OPAMP (' + ' '.join(f'{k}={x}' for k, x in p.items()) + ')\n')
+            for cmd in (['dk', 'fr'], ['dk', 'op'], ['ac'], *([['spice', 'ac']] if NG else [])):
+                with self.subTest(par=par, v=v, cmd=cmd):
+                    r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, *cmd, net, '--models', lib, '--map', self.map, '--in', 'IN', '--out', 'ONI'], capture_output=True, text=True, encoding='utf-8', cwd=self.td, timeout=60)
+                    e = r.stderr.strip(); self.assertNotEqual(r.returncode, 0, r.stdout[-300:]); self.assertEqual(len(e.splitlines()), 1, e[-400:])
+                    self.assertRegex(e, r'^FAIL '); self.assertIn('NE5534', e); self.assertIn(f'{par}={float(v):g}', e)
+
     def test_cpp_has_card_pole(self):
         net = self.put('c.net', NET.format('NE5532')); out = os.path.join(self.td, 'dsp')
         o = self.gmk('dk', 'verify-cpp', net, '--models', LIB, '--map', self.map, '--gnd', '0V,GND', '--in', 'IN', '--out', 'ONI', '--level', '-42', '--config', 'MAIN=', '--outdir', out)
         h = open(os.path.join(out, 'gear_dk.h'), encoding='utf-8').read()
         self.assertIn(repr(1e5 / (2 * math.pi * 12e6)), h); self.assertNotIn(repr(A0 / (2 * math.pi * GBW)), h)
+        if o is None: print('NOT RUN: no C++ compiler, the null of the C++ core with Python (the emitted header is checked)'); self.skipTest('NOT RUN: no C++ compiler')
         nulls = [float(x) for x in re.findall(r'\bnull (-\d+\.\d+) dB', o)]
         self.assertTrue(nulls and max(nulls) <= -120, o[-1500:])
 

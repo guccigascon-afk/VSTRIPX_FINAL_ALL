@@ -77,7 +77,9 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
     try:
         r = subprocess.run(argv, timeout=eff, capture_output=capture_output, text=text, check=check, **run_kw)
         if mem and r.returncode and re.search(r"(can|couldn|cannot).{1,3}allocate|out of memory", r.stderr[-2000:] + r.stdout[-2000:], re.I):
-            r.stderr = f'FAIL {os.path.basename(cmd[0])} ran out of memory: ceiling {mb} MB per run (GMK_MEM_MB=<MB> sets another)'; r.returncode = EXIT_TOOL_ERROR
+            held = os.name != 'nt' and subprocess.run(['/bin/sh', '-c', 'ulimit -v "$0"', str(mb * 1024)], capture_output=True).returncode == 0      # Windows has no ceiling, macOS may refuse it
+            r.stderr = f'FAIL {os.path.basename(cmd[0])} ran out of memory: ' + (f'ceiling {mb} MB per run (GMK_MEM_MB=<MB> sets another)' if held else 'the machine\'s own limit, no ceiling was set by the kit')
+            r.returncode = EXIT_TOOL_ERROR
             if exit_on_error:
                 print(r.stderr, file=sys.stderr)
                 sys.exit(EXIT_TOOL_ERROR)

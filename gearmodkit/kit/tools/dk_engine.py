@@ -329,6 +329,8 @@ def parse_models(path):
                 if x is None:
                     raise SystemExit(f'FAIL {path}: model {f[1]} param {k}={v} is not a SPICE number')
                 p[k.upper()] = x
+                if f[2].lower() == 'opamp' and k.upper() in ('A0', 'GBW', 'SR') and not 0.0 < x < math.inf:      # tau = A0 / (2 pi GBW), slew = SR tau
+                    raise SystemExit(f'FAIL {path}: model {f[1]} OPAMP {k.upper()}={x:g} must be above 0')
             cards[f[1].upper()] = (f[2].lower(), p)
     return cards
 

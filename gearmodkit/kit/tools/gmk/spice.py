@@ -419,8 +419,14 @@ def _spice_sens(tol, freqs, base, net, board, sets, models, fx, gnd, load, src, 
         shutil.rmtree(td, ignore_errors=True)
     pairs = [(j, got[2 * i:2 * i + 2]) for i, j in enumerate(jobs)]
     sens_table([sens_row(name, v, freqs, base, dbs) for (name, v, _), dbs in pairs if None not in dbs], tol)
-    if kc: print(f'# {" ".join(kc)}: the leakage 1 - K is moved, not K')
+    if set(kc) - set(idle): print(f'# {" ".join(n for n in kc if n not in idle)}: the leakage 1 - K is moved, not K')
+    fixed = [n for n in idle if fx[n] == (1 if n in kc else 0)]
+    if fixed: print(f'# map rows at 0 or K = 1, a percentage does not move them: {" ".join(fixed)}')
+    idle = [n for n in idle if n not in fixed]
     if idle: print(f'# map rows without effect on this deck, not moved: {" ".join(idle)}')
+    names = [j[0] for j in jobs]; seen = {n.split('.')[0] for n in names}                # ref, map row REF_LM, card.PARAM
+    rest = [r for r, (typ, val, _) in sorted(rows.items()) if typ not in ('SWITCH', 'TESTPOINT', 'EDGE', 'HEADER', 'SOCKET') and not {r, val.upper()} & seen and not any(n.startswith(r + '_') for n in names)]
+    if rest: print(f'# parts not in the table: {" ".join(rest)} (open, a pot, or a part --sens has no parameter for: change its card or its map row by hand)')
     lost = [j[0] for j, dbs in pairs if None in dbs]
     if lost: raise SystemExit(f'FAIL --sens: ngspice gave no result with {", ".join(lost)} moved by {tol}; not in the table')
 
