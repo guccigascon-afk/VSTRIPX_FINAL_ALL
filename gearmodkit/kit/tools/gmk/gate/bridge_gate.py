@@ -98,7 +98,7 @@ def _ospick_runs(body):
     runs = [(n, '\n'.join(t)) for n, t, _ in runs]
     return [(n, t) for n, t in runs if n or len(runs) == 1 or re.search(r'^(?:os-pick: Oracle \(|=> os-pick: )', t, re.M)]      # a mistyped command before the real one measured nothing
 
-def _ospick_bad(body):
+def _ospick_run_bad(body):
     """Why one os-pick run is no pass: a failing verdict, a run that failed or was killed, a verdict that its own rows deny; '' if it is one. One failing line is enough."""
     m = re.search(r'^.*\bno tested OS reaches the limit\b.*$', body, re.M)
     if m:
@@ -113,6 +113,10 @@ def _ospick_bad(body):
     for n, light in re.findall(r'^\s*(\d+)x( lighter\b.*?|):.*\| over\s*$', body, re.M):      # an over `lighter` row is only a circuit that was tried and not taken
         if any(n == n_ and (not light or '--linearize' in rest) for n_, rest in use): return f'ends in `use --os {n}` but its row {n}x{light} says over: the verdict was changed or two runs are mixed; run os-pick again'
     return ''
+
+def _ospick_bad(f, body, net_sha=None):
+    """Why the os-pick file f blocks a release: its first bad run on the locked netlist; '' = none. A run that names no netlist counts: nothing proves it is another circuit."""
+    return next((w for n, t in _ospick_runs(body) if not (n and net_sha and n != net_sha[:8]) for w in [_ospick_run_bad(t)] if w), '')
 
 def _ospick_misses(cfgs, ids, runs):
     """Names of the product's configs (`NAME=SET` of its dk emit header) whose switches stand in no `product: --set` line of these os-pick runs. Pots are left out: os-pick moves them itself."""
@@ -159,9 +163,9 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     picks = []                                                # the runs that count
     for f, body in _ospick_outputs(root):
         rel = os.path.relpath(f, root).replace('\\', '/'); runs = _ospick_runs(body)
-        why = next((w for n_, t in runs if not (n_ and net_sha and n_ != net_sha[:8]) for w in [_ospick_bad(t)] if w), '')      # a run that names no netlist counts: nothing proves it is another circuit
+        why = _ospick_bad(f, body, net_sha)
         if why:
-            if not _has_valid_accept(f, ledger): bad.append(f'{rel} {why}: fix it (a run that a later one of the same settings replaces belongs in superseded/) or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md')
+            if not _has_valid_accept(f, ledger): bad.append(f'{rel.removeprefix("evidence/")} {why}: fix it (a run that a later one of the same settings replaces belongs in superseded/) or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md')
             continue                                          # ACCEPT excuses the file, it does not make it an os-pick
         if not re.fullmatch(r'evidence/os_pick[^/]*\.txt', rel, re.I): continue
         mine = [t for n_, t in runs if net_sha and n_ == net_sha[:8]]
