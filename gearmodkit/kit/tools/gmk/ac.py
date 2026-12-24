@@ -176,6 +176,7 @@ def cmd_ac(a):
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-',
            '--f': '10:40000:240', '--csv': None, '--sens': None, '--map': None}
     a = list(a)
+    allow_open = '--allow-open' in a; a = [x for x in a if x != '--allow-open']
     take_opts(a, opt)
     if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...]')
     sets = parse_sets(opt['--set'])
@@ -195,6 +196,12 @@ def cmd_ac(a):
                  f'OPEN parts on nodes reached from --in: {", ".join(touch) or "-"} -> --close the ones on the signal path, '
                  f'or the op-amp type is not in OPAMP1/OPAMP2.')
     if touch: open_ = [o + (' *' if o.split()[0] in touch else '') for o in open_]
+    _NONLIN = {'NPN', 'PNP', 'NJF', 'PJF', 'BJT', 'JFET', 'MOSFET', 'NMOS', 'PMOS', 'TRIODE', 'PENTODE', 'V', 'TUBE', 'D', 'DIODE', 'ZENER', 'LED'}
+    _, _pnodes = signal_path(el, src, dst, gnd)
+    _bad_nl = sorted({o.split()[0] for o in open_ if rows[o.split()[0]][0] in _NONLIN and (set(rows[o.split()[0]][2].values()) & _pnodes)})
+    if _bad_nl and not allow_open:
+        print(f'FAIL ac: active/nonlinear OPEN part(s) on signal path ({opt["--in"]} -> {opt["--out"]}): {", ".join(_bad_nl)}. `gmk ac` leaves them open-circuit; use `gmk.py spice ac` or pass --allow-open.', file=sys.stderr)
+        sys.exit(2)
     H, drop = solve(el, src, dst, freqs, gnd)
     lines = [f'# gmk {VERSION} ac | netlist {a[0]} sha256 {sha(a[0], 8)} | board {opt["--board"] or "-"}',
              f'# in {opt["--in"]} out {opt["--out"]} | set {opt["--set"] or "-"} | close {opt["--close"] or "-"} | gnd {opt["--gnd"]}'

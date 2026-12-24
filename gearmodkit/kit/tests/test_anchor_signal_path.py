@@ -138,10 +138,29 @@ def main():
             r_e.returncode != 0 and 'Q1' in out_e and 'OPEN' in out_e and 'fr_db runs the linear solver' in out_e,
             f'rc={r_e.returncode}\n{out_e}')
 
+        # (f)-(h) Task 1.4: gmk ac refuses active/nonlinear OPEN parts on signal path (rc 2) unless --allow-open
+        net_nl = os.path.join(P, 'netlist', 'AC_NL.net')
+        open(net_nl, 'w', encoding='utf-8').write(
+            '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\nD1 DIODE 1N4148 A=OUT K=0V\n'
+        )
+        net_rail = os.path.join(P, 'netlist', 'AC_RAIL.net')
+        open(net_rail, 'w', encoding='utf-8').write(
+            '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\nD1 DIODE 1N4148 A=VRAIL K=0V\nR9 R 1k 1=VRAIL 2=0V\n'
+        )
+        r_f = run_gmk(P, 'ac', 'netlist/AC_NL.net', '--in', 'IN', '--out', 'OUT', '--f', '100:10000:5')
+        out_f = r_f.stdout + r_f.stderr
+        chk('(f) gmk ac refuses nonlinear OPEN on signal path (rc 2)', r_f.returncode == 2 and 'FAIL ac:' in out_f and 'D1' in out_f, f'rc={r_f.returncode}\n{out_f}')
+        r_g = run_gmk(P, 'ac', 'netlist/AC_NL.net', '--in', 'IN', '--out', 'OUT', '--f', '100:10000:5', '--allow-open')
+        out_g = r_g.stdout + r_g.stderr
+        chk('(g) gmk ac --allow-open permits linearised ac', r_g.returncode == 0 and '=> ac WARN:' in out_g, f'rc={r_g.returncode}\n{out_g}')
+        r_h = run_gmk(P, 'ac', 'netlist/AC_RAIL.net', '--in', 'IN', '--out', 'OUT', '--f', '100:10000:5')
+        out_h = r_h.stdout + r_h.stderr
+        chk('(h) gmk ac allows nonlinear part on isolated rail', r_h.returncode == 0 and '=> ac OK:' in out_h, f'rc={r_h.returncode}\n{out_h}')
+
     finally:
         shutil.rmtree(td, ignore_errors=True)
 
-    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS test_anchor_signal_path (6 checks)')
+    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS test_anchor_signal_path (9 checks)')
     sys.exit(1 if fails else 0)
 
 
