@@ -534,6 +534,10 @@ class TestCurrentFloor(unittest.TestCase):
     def test_missing_or_odd_files_give_a_FAIL_line(self):
         for a in (('triode', 'none.csv', '--name', 'F'), ('sanitize', 'none.sub', '--out', '-')):
             rc, o = self.cli(*a); self.assertNotEqual(rc, 0); self.assertIn('FAIL', o); self.assertNotIn('Traceback', o)
+        head = TestFitCurveEuropeanParser.UTD.split('\r\n')[0].encode() + b'\r\n'; rnd = np.random.default_rng(3)      # G7d: a binary file named .utd, alone and behind the real head line
+        for b in (b'', b'\x00' * 500, bytes(range(256)) * 8, rnd.bytes(3000), head + rnd.bytes(3000), head + b'\xff\xfe;\t1,2\x00', head.decode().encode('utf-16')):
+            with open(os.path.join(self.td, 'bin.utd'), 'wb') as f: f.write(b)
+            rc, o = self.cli('triode', 'bin.utd', '--name', 'F', '--src', 't'); self.assertEqual(rc, 1, o); self.assertRegex(o, r'^FAIL bin\.utd: '); self.assertEqual(len(o.strip().splitlines()), 1, o)
         rows = self.true_diode(np.linspace(0.5, 0.8, 10)); self.diode(rows, card='IS=2.5e-9 N=1.75 RS=0')
         with open(os.path.join(self.td, 'd.csv'), 'rb') as f: b = f.read()
         for enc in (b'# 20 \xb5A\n' + b, b'\xef\xbb\xbf' + b):                            # cp1252 comment, UTF-8 BOM (Excel)

@@ -218,9 +218,12 @@ def cmd_ac(a):
     if opt['--map'] is not None: check_map(opt['--map'])
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0] if opt['--map'] is not None else None
     el, open_, notes = elaborate(a[0], opt['--board'], sets, [c for c in opt['--close'].split(',') if c], gnd, fx)
+    known = gnd | {n_ for (b, _), (_, _, p) in audit_netlist.read(a[0])[0].items() if not opt['--board'] or b in (opt['--board'], None) for n_ in p.values()}
     for ld in [x for x in opt['--load'].split(';') if x]:                  # same text as spice/dk --load; the ':' keeps it out of --sens
         nn_, _, r_ = ld.partition('='); a_, _, b_ = nn_.partition(','); ohm = check_sync.si(r_) if r_ else None
         if not a_ or not ohm or ohm <= 0: fail(f'--load {ld!r} must be NODE[,NODE]=OHMS; example: --load OUT,0V=10k')
+        off = [n_ for n_ in (a_, b_) if n_ and n_ not in known]
+        if off: fail(f'--load {ld!r}: no node {", ".join(off)} in the netlist, so nothing would be loaded; use a node name of {a[0]}')
         el.append(('R', f'LOAD:{ld}', a_, b_ or opt['--gnd'].split(',')[0], ohm))
     src, dst = pair(opt['--in']), pair(opt['--out']); op_pole, cards_ = op_poles(a[0], opt['--board'], opt['--models'])
     seen = reach(el, src, gnd)

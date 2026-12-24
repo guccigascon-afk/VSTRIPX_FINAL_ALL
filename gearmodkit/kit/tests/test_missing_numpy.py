@@ -11,9 +11,9 @@ NET = next(os.path.join(d, f) for d, _, fs in os.walk(os.path.join(REF, 'netlist
 bad = 0
 
 
-def run(mod, args):
+def run(mod, args, script=GMK):
     with tempfile.TemporaryDirectory() as t:
-        r = subprocess.run([sys.executable, '-X', 'utf8', '-I', '-c', BLOCK, mod, GMK, *args], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=100, cwd=t)
+        r = subprocess.run([sys.executable, '-X', 'utf8', '-I', '-c', BLOCK, mod, script, *args], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=100, cwd=t)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -29,6 +29,10 @@ CASES += [('scipy', c) for c in (['os-pick', *NL], ['audit-4b', *NL, '--dsp', 'd
 for mod, args in CASES:
     rc, o = run(mod, args)
     say(rc == 3 and o.strip().splitlines()[-1:] == [f'FAIL {mod} is not installed for this Python: "{sys.executable}" -m pip install {mod}'] and 'Traceback' not in o and o.count('FAIL') == 1, f'{" ".join(args[:2 if args[0] in ("dk", "spice") else 1])} without {mod}: ends with that one line, rc 3', f'rc {rc} {o}')
+FIT = os.path.join(os.path.dirname(GMK), 'fit_curve.py')                 # also a script of its own (`fit_curve.py triode x.csv ..`)
+for mod in ('numpy', 'scipy'):
+    rc, o = run(mod, ['diode', 'x.csv', '--name', 'D', '--src', 's'], FIT)
+    say(rc == 3 and o.strip() == f'FAIL {mod} is not installed for this Python: "{sys.executable}" -m pip install {mod}', f'fit_curve.py run directly without {mod}: that one line, rc 3', f'rc {rc} {o}')
 rc, o = run('dk_engine', ['dk', 'op', *NL]); say(rc not in (0, 3) and 'pip install' not in o and 'dk_engine' in o, 'control: a missing module of the kit itself is not reported as a pip package', f'rc {rc} {o}')
 rc, o = run('scipy', ['dk', 'op', *NL]); say(rc == 0, 'control: dk op needs no scipy and runs without it', f'rc {rc} {o}')
 sys.exit(1 if bad else 0)

@@ -92,7 +92,7 @@ class Config(Base):
         self.assertEqual(len(seen), 2); self.assertEqual(seen[0], seen[1])
 
     def test_a_malformed_config_is_one_line(self):
-        for c in ('CLEAN', 'A=SW1=LO;A=SW1=HI'):
+        for c in ('CLEAN', 'A=SW1=LO;A=SW1=HI', '', ' ; '):      # '' used to run as if --config had not been typed
             rc, out, err = self.run_('clip.net', '--config', c)
             self.assertNotEqual(rc, 0); self.assertRegex(err, r'^FAIL --config'); self.assertEqual(len(err.strip().splitlines()), 1, err)
 
