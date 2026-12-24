@@ -1,6 +1,6 @@
 """gmk.freeze (0.16.22): the last step before a release is called done.
 `check --release` reads TEXT that an agent can write or re-stamp. `freeze` re-runs the evidence itself and judges the FRESH output:
-  1. `check --release` must PASS (rc 0). If it does not, freeze prints its failing lines and stops there: the re-runs take minutes to an hour and could not change the answer. `--all` re-runs them anyway.
+  1. `check --release` must PASS (rc 0). If it does not, freeze prints all it said and stops there: the re-runs take minutes to an hour and could not change the answer. `--all` re-runs them anyway.
      Then it lists the files it re-runs and the seconds each took last time (the `# took` line that audit-4b, dk verify-cpp and os-pick write).
   2. every cited verify_cpp*/audit4b*/cpu*/anchor*/curve_* evidence file, and the curve file of every VERIFIED card in use, must carry a `# cmd` line (no `# cmd` = cannot be re-run = FAIL).
   3. verify_cpp / audit4b: the `# cmd` is re-run in the Project root (only gmk.py audit-4b | dk verify-cpp; anything else is refused, never run);
@@ -253,7 +253,7 @@ def cmd_freeze(a):
     if r.returncode != 0:
         bad.append('check --release does not pass')
         if '--all' not in a:
-            print('\n'.join([lines[0], *('  ' + l for l in r.stdout.splitlines() if re.search(r'\bFAIL\b|^ACCEPT\b', l) and not l.startswith('=>')), *('  ' + l for l in r.stderr.strip().splitlines()[-3:])]))
+            print('\n'.join([lines[0], *('  ' + l for l in (r.stdout + '\n' + r.stderr).splitlines() if l.strip())]))      # all of it: a tool that died, or an AMBIGUOUS part, is a line without FAIL
             print('freeze      FAIL check --release does not pass: nothing was re-run (--all re-runs the evidence anyway)\n=> NOT FROZEN (1)'); sys.exit(1)
     cited = [m.group(1) for m in re.finditer(r'^bằng chứng\s+(\S+)', r.stdout, re.M)]
     dec, _ = find_ledger(root, None)
