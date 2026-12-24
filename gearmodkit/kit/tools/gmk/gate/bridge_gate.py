@@ -116,15 +116,18 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
     elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
     elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
-    fq = set()
+    from gmk.audit import product_controls
+    fq = set(); names = max((product_controls(os.path.dirname(os.path.dirname(c)))[1] for c in cm), key=len); seen_cfg = set()      # the switch positions of the product
     for f in sorted(glob.glob(os.path.join(root, '**', 'audit4b*.txt'), recursive=True)):
         if 'superseded' in os.path.relpath(f, root).split(os.sep): continue
         body = rd(f); fr = set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', body))
         if not fr or not on_net(f, body): continue
         if cur_dsp is not None and parse_dsp_stamp(body) != cur_dsp: skipped.append(f'{os.path.basename(f)} (STALE dsp source)'); continue
         if release_verdict_bad(f, ledger) or _validate_audit4b(body, os.path.basename(f), root=root): skipped.append(f'{os.path.basename(f)} (failing verdict)'); continue
-        fq |= fr
+        fq |= fr; seen_cfg |= {int(float(x)) for l in body.splitlines() if l.startswith(('product:', 'Oracle config:')) for x in re.findall(r'[\'"]config[\'"]: ?([0-9.]+)', l)}
     if len(fq) < 2: bad.append(f'audit-4b evidence covers {len(fq)} test frequency (need >= 2, e.g. --f 1000 and --f 5000)')
+    miss = [nm for k, nm in enumerate(names) if k not in seen_cfg] if len(names) > 1 else []
+    if miss: bad.append(f'no audit-4b evidence that counts for config {", ".join(miss)} of the product (it has {len(names)}): run `audit-4b ... --dsp dsp --config "A=..;B=.."` with the text given to `dk bridge`')
     # 0.16.19: plugin facts of a product that a circuit engineer builds without reading C++: whole product in stereo (verify-cpp measures one mono core), and pluginval
     cpu = [f for f in glob.glob(os.path.join(root, '**', 'cpu*.txt'), recursive=True) if 'superseded' not in os.path.relpath(f, root).split(os.sep)]
     cpu_bodies = [(f, rd(f)) for f in cpu]
