@@ -220,7 +220,7 @@ _SIZE = re.compile(r'[RCL](?:0402|0603|0805|1206|1210|1812|2010|2512)|RN[5-7][05
 _PKG = re.compile(r'(?:DIP|SOIC|SO|SOT|SOD|TO|DO)-?\d+\w*', re.I)
 _PACK = re.compile(r'[A-Z]{1,3}\d+(?:_\d+)?-\d+X\d+\S*|E\d+(?:[.,]\d+)?-\d+(?:[.,]\d+)?(?=[\s|]|$)')      # EAGLE packages: `C050-025X075`, `E2,5-6`
 _OHM = re.compile(r'(?<=\d)(\s*)(?:(kilo?|mega?|[km])\s?-?(ohms?|\u03a9|\u2126)|meg)(?![A-Za-z])', re.I)      # `10 kohm`, `2.2 Meg`: the unit words after a number
-_LOOSE = re.compile(r'(?:[kmgr]|kilo?|mega?|milli|micro)?[\s-]*(?:ohms?|\u03a9|\u2126)|kilo|mega?|[kmr](?:\d{1,2}|W)?|\S*\ufffd\S*', re.I)      # a word that may be the unit of the plain number before it: R; next: C and L
+_LOOSE = re.compile(r'(?:[kmgr]|kilo?|mega?|milli|micro)?[\s-]*(?:ohms?|\u03a9|\u2126)|kilo|mega?|[km](?:\d{1,2}|W)?|r|\S*\ufffd\S*', re.I)      # a word that may be the unit of the plain number before it: R; next: C and L
 _LOOSE_CL = re.compile(r'(?:[pnu\u00b5\u03bcmk]|mm|uu|\ufffd)?(?:fd?|hy?)s?|[pnu\u00b5\u03bcm]\d{0,2}|(?:pico|nano|micro|milli)?[\s-]*(?:farads?|henr(?:y|ys|ies))|pico|nano|micro|milli|\S*\ufffd\S*', re.I)
 _JOIN = {'or', 'and', 'to', 'alt', 'bis', 'oder', 'und', 'thru'}      # `10k or 22k`: two values, no remark
 _TITLE = re.compile(r'\b(?:parts? ?list|bom|schematic|pcb|rev|version|page)\b', re.I)
