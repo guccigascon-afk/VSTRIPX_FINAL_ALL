@@ -1,0 +1,16 @@
+rt  idle   base      mean   3683.9 ns (  +0.0 %)  worst block   4057.9 ns (  +0.0 %)  it/solve 2.0000 worst-block it 2.0000 maxit 2 fails 0
+rt  idle   g         mean   3591.0 ns (  -2.5 %)  worst block   3899.0 ns (  -3.9 %)  it/solve 2.0000 worst-block it 2.0000 maxit 2 fails 0
+rt  -18dB  base      mean   6011.6 ns (  +0.0 %)  worst block   6511.8 ns (  +0.0 %)  it/solve 3.2838 worst-block it 3.3047 maxit 8 fails 0
+rt  -18dB  g         mean   5920.4 ns (  -1.5 %)  worst block   6252.0 ns (  -4.0 %)  it/solve 3.2838 worst-block it 3.3047 maxit 8 fails 0
+rt  loud   base      mean   6503.9 ns (  +0.0 %)  worst block   7104.4 ns (  +0.0 %)  it/solve 3.9093 worst-block it 4.0801 maxit 21 fails 0
+rt  loud   g         mean   6461.4 ns (  -0.7 %)  worst block   6934.9 ns (  -2.4 %)  it/solve 3.9093 worst-block it 4.0801 maxit 21 fails 0
+rt  loud5k base      mean  10158.7 ns (  +0.0 %)  worst block  10627.2 ns (  +0.0 %)  it/solve 6.4930 worst-block it 6.6582 maxit 24 fails 0
+rt  loud5k g         mean   8686.0 ns ( -14.5 %)  worst block   9327.4 ns ( -12.2 %)  it/solve 6.4930 worst-block it 6.6582 maxit 24 fails 0
+mp  idle   base      mean   1422.3 ns (  +0.0 %)  worst block   1585.2 ns (  +0.0 %)  it/solve 1.0000 worst-block it 1.0000 maxit 1 fails 0
+mp  idle   g         mean   1446.1 ns (  +1.7 %)  worst block   1551.1 ns (  -2.2 %)  it/solve 1.0000 worst-block it 1.0000 maxit 1 fails 0
+mp  -18dB  base      mean   1390.8 ns (  +0.0 %)  worst block   1715.5 ns (  +0.0 %)  it/solve 1.0001 worst-block it 1.0078 maxit 2 fails 0
+mp  -18dB  g         mean   1429.6 ns (  +2.8 %)  worst block   1669.2 ns (  -2.7 %)  it/solve 1.0001 worst-block it 1.0078 maxit 2 fails 0
+mp  loud   base      mean   2468.4 ns (  +0.0 %)  worst block   2781.9 ns (  +0.0 %)  it/solve 1.3193 worst-block it 1.6055 maxit 9 fails 0
+mp  loud   g         mean   2464.0 ns (  -0.2 %)  worst block   2801.3 ns (  +0.7 %)  it/solve 1.3193 worst-block it 1.6055 maxit 9 fails 0
+mp  loud5k base      mean   2243.2 ns (  +0.0 %)  worst block   2603.9 ns (  +0.0 %)  it/solve 1.0002 worst-block it 1.0156 maxit 2 fails 0
+mp  loud5k g         mean   2238.7 ns (  -0.2 %)  worst block   2358.0 ns (  -9.4 %)  it/solve 1.0002 worst-block it 1.0156 maxit 2 fails 0

@@ -1,0 +1,7 @@
+$ python3 -X utf8 -I tests/test_dk_block_jac.py tools/gmk.py
+FAIL test_dk_block_jac: does not compile
+/tmp/tmphqskitcs/t.cpp:13:31: error: ‘blockMul’ is not a member of ‘gmkdk’
+/tmp/tmphqskitcs/t.cpp:13:53: error: ignoring return value of ‘_Tp* std::vector<_Tp, _Alloc>::data() [with _Tp = double; _Alloc = std::allocator<double>]’, declared with attribute ‘nodiscard’ [-Werror=unused-result]
+/tmp/tmphqskitcs/t.cpp:13:73: error: right operand of comma operator has no effect [-Werror=unused-value]
+/tmp/tmphqskitcs/t.cpp:13:72: error: ignoring return value of ‘_Tp* std::vector<_Tp, _Alloc>::data() [with _Tp = double; _Alloc = std::allocator<double>]’, declared with attribute ‘nodiscard’ [-Werror=unused-result]
+rc=1

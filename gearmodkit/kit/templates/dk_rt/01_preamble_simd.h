@@ -150,6 +150,20 @@ inline double dot(const double* a, const double* b, int n) noexcept {
     return (s0 + s1) + (s2 + s3);
 }
 
+// y = (A - B) x (B may be null), or y += A x with Add, for the n x n device Jacobian: blocks of bz[first port] = 1, 2 or 3 ports on the diagonal.
+// One block at a time without inner loops; same operations in the same order as a loop over the block, so the bits do not change.
+template <bool Add> inline void blockMul(const double* __restrict A, const double* __restrict B, const double* __restrict x, double* __restrict y, const int* __restrict bz, int n) noexcept {
+    auto e = [A, B](int i) noexcept { return B ? A[i] - B[i] : A[i]; };
+    auto put = [y](int q, double a) noexcept { if constexpr (Add) y[q] += a; else y[q] = a; };
+    for (int l = 0; l < n; ) {
+        const int nb = bz[l], d = l * (n + 1); const double x0 = x[l];                     // d = the block's first entry
+        if (nb == 1) put(l, e(d) * x0);
+        else if (nb == 2) { const double x1 = x[l + 1]; put(l, e(d) * x0 + e(d + 1) * x1); put(l + 1, e(d + n) * x0 + e(d + n + 1) * x1); }
+        else { const double x1 = x[l + 1], x2 = x[l + 2]; for (int r = 0, i = d; r < 3; ++r, i += n) put(l + r, e(i) * x0 + e(i + 1) * x1 + e(i + 2) * x2); }
+        l += nb;
+    }
+}
+
 // Called strictly off-thread inside prepare() — never lazy-static on the audio thread.
 #ifndef GMK_XSAVE_FN
 #define GMK_XSAVE_FN

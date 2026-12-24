@@ -421,6 +421,20 @@ inline double dot(const double* a, const double* b, int n) noexcept {
     return (s0 + s1) + (s2 + s3);
 }
 
+// y = (A - B) x (B may be null), or y += A x with Add, for the n x n device Jacobian: blocks of bz[first port] = 1, 2 or 3 ports on the diagonal.
+// One block at a time without inner loops; same operations in the same order as a loop over the block, so the bits do not change.
+template <bool Add> inline void blockMul(const double* __restrict A, const double* __restrict B, const double* __restrict x, double* __restrict y, const int* __restrict bz, int n) noexcept {
+    auto e = [A, B](int i) noexcept { return B ? A[i] - B[i] : A[i]; };
+    auto put = [y](int q, double a) noexcept { if constexpr (Add) y[q] += a; else y[q] = a; };
+    for (int l = 0; l < n; ) {
+        const int nb = bz[l], d = l * (n + 1); const double x0 = x[l];                     // d = the block's first entry
+        if (nb == 1) put(l, e(d) * x0);
+        else if (nb == 2) { const double x1 = x[l + 1]; put(l, e(d) * x0 + e(d + 1) * x1); put(l + 1, e(d + n) * x0 + e(d + n + 1) * x1); }
+        else { const double x1 = x[l + 1], x2 = x[l + 2]; for (int r = 0, i = d; r < 3; ++r, i += n) put(l + r, e(i) * x0 + e(i + 1) * x1 + e(i + 2) * x2); }
+        l += nb;
+    }
+}
+
 // Called strictly off-thread inside prepare() — never lazy-static on the audio thread.
 #ifndef GMK_XSAVE_FN
 #define GMK_XSAVE_FN
@@ -2836,7 +2850,7 @@ private:
         constexpr int MX = 8; const int nd = int(dev.size());
         if (nd > MX) return false;
         for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        if (Jo) std::memset(Jo, 0, sizeof(double) * size_t(nv) * size_t(nv));
         const double g = GMIN_DEV;
         double A[MX], EA[MX], L1[MX], SG[MX], E1[MX], PW[MX], SV[MX], AT[MX], PU[MX], TH[MX], EG[MX];
         bool on[MX], scr[MX];
@@ -2925,7 +2939,7 @@ private:
 #ifndef GMK_TUBE_IL_OFF
         if (evalTubesIL(vv, i, Jo)) return;
 #endif
-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        if (Jo) std::memset(Jo, 0, sizeof(double) * size_t(nv) * size_t(nv));
         const double g = GMIN_DEV;
         for (auto& d : dev) {
             int k = d.k; const double* p = d.p;
@@ -3735,10 +3749,8 @@ private:
         }
         else { for (int q = 0; q < n; ++q) dRef[q] = dv[q]; luSolveN<N>(dRef.data()); }
         double m1 = 0.0, m2 = 0.0;
-        for (int q = 0; q < n; ++q) {
-            double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += (Ji[q * n + l] - Jf[q * n + l]) * dRef[l];
-            gtmp[q] = a; m1 = std::max(m1, std::fabs(dRef[q]));
-        }
+        blockMul<false>(Ji.data(), Jf.data(), dRef.data(), gtmp.data(), bsz.data(), n);
+        for (int q = 0; q < n; ++q) m1 = std::max(m1, std::fabs(dRef[q]));
         if (wiOk) {
 #if defined(GMK_KMT_AVX2)
             if constexpr (N >= 1 && N <= 8) {
@@ -3861,7 +3873,7 @@ private:
                 double e = 0.0;                                                // i(v) - i_lin(v) ~ i'' (|point - vJ| + |dv|/2) |dv| ; i''/i' = curv
                 for (int q = 0; q < n; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
                 if (e < stepTol) {
-                    for (int q = 0; q < n; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * n + l] * dv[l]; cur[q] += a; }
+                    blockMul<true>(Ji.data(), nullptr, dv.data(), cur.data(), bsz.data(), n);
                     curOk = true; ++samples; iters += it; maxit = std::max<long>(maxit, it); return true;
                 }
             }

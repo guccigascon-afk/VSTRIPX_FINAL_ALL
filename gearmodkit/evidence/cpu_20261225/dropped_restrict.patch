@@ -1,0 +1,83 @@
+--- /tmp/n8/v/base/gmk_dk_runtime.h	2026-12-24 22:35:17.196606633 +0000
++++ /tmp/n8/restrict.h	2026-12-24 22:45:00.683500315 +0000
+@@ -104,7 +104,7 @@
+         i[k] = p[k] * sg + GMIN_DEV * v[k]; a[k] = d[k] * sg * K.imu[k] + p[k] * ds + GMIN_DEV; b[k] = d[k] * sg; }
+ }
+ // conduction part of the device law, all tubes of kind P (3 ports) or T (2 ports)
+-TKF void grid(TubePair& K, D4 vg, D4& i, D4& j) noexcept {
++TKF void grid(TubePair& HWY_RESTRICT K, D4 vg, D4& i, D4& j) noexcept {
+     const D4 g = set1(GMIN_DEV), a = mul(ld(K.cg), vg), onm = gt(a, set1(-14.0));
+     i = mul(g, vg); j = g;
+     if (any(onm)) {
+@@ -113,7 +113,7 @@
+         i = add(i, ig); j = add(j, band(onm, mul(mul(ld(K.xi), div(ig, s_)), sg)));
+     }
+ }
+-template <int NP> TKF void eval(TubePair& K, const D4* v, D4* i, D4 J[3][3]) noexcept {
++template <int NP> TKF void eval(TubePair& HWY_RESTRICT K, const D4* HWY_RESTRICT v, D4* HWY_RESTRICT i, D4 J[3][3]) noexcept {
+     const D4 g = set1(GMIN_DEV), one = set1(1.0), tiny = set1(1e-30);
+     if constexpr (NP == 3) {
+         const D4 vp = v[0], v2_ = v[1], vg = v[2];
+@@ -155,7 +155,7 @@
+         grid(K, vg, i[1], J[1][1]);
+     }
+ }
+-template <int NP> TKF void Kmul(TubePair& K, const D4* c, D4* y) noexcept {
++template <int NP> TKF void Kmul(TubePair& HWY_RESTRICT K, const D4* HWY_RESTRICT c, D4* HWY_RESTRICT y) noexcept {
+     D4 sc[3]; for (int j = 0; j < NP; ++j) sc[j] = swp(c[j]);
+     for (int i = 0; i < NP; ++i) { D4 a = mul(ld(K.Kd[i][0]), c[0]); a = fma(ld(K.Ko[i][0]), sc[0], a);
+         for (int j = 1; j < NP; ++j) { a = fma(ld(K.Kd[i][j]), c[j], a); a = fma(ld(K.Ko[i][j]), sc[j], a); } y[i] = a; }
+@@ -169,7 +169,7 @@
+     for (int k = NP - 2; k >= 0; --k) for (int l = k + 1; l < NP; ++l) for (int j = NP; j < NP + NR; ++j) A[k][j] = fnma(A[k][l], A[l][j], A[k][j]);
+ }
+ // (I + K J) dv = r for both channels: 2x2 blocks of NP x NP, both tubes eliminated at the same time
+-template <int NP> TKF void solve(TubePair& K, const D4 J[3][3], const D4* r, D4* dv) noexcept {
++template <int NP> TKF void solve(TubePair& HWY_RESTRICT K, const D4 J[3][3], const D4* HWY_RESTRICT r, D4* HWY_RESTRICT dv) noexcept {
+     const D4 one = set1(1.0);
+     D4 A[3][7], sJ[3][3];
+     for (int l = 0; l < NP; ++l) for (int j = l; j < NP; ++j) sJ[l][j] = swp(J[l][j]);
+@@ -192,7 +192,7 @@
+     for (int i = 0; i < NP; ++i) dv[i] = B[i][NP];
+ }
+ // returns false: not converged (state of the history untouched) -> caller runs the scalar solver
+-template <int NP> TKF bool newton(TubePair& K, const D4* pin) noexcept {
++template <int NP> TKF bool newton(TubePair& HWY_RESTRICT K, const D4* HWY_RESTRICT pin) noexcept {
+     D4 v[3], i[3], J[3][3], y[3], r[3], dv[3];
+     const D4 three = set1(3.0);
+     for (int p = 0; p < NP; ++p) v[p] = fma(three, sub(ld(K.v0[p]), ld(K.v1[p])), ld(K.v2[p]));
+@@ -225,7 +225,7 @@
+     }
+     ++K.fb; K.iters += GMK_TK_MAXIT; return false;
+ }
+-template <int NP> TKF void ports(TubePair& K, const double* sL, const double* sR, double uL, double uR, D4* pin) noexcept {
++template <int NP> TKF void ports(TubePair& HWY_RESTRICT K, const double* HWY_RESTRICT sL, const double* HWY_RESTRICT sR, double uL, double uR, D4* pin) noexcept {
+     const int n = K.ns; const double* c = K.Pc + n * 8; constexpr bool two = NP == 3;
+     D4 bl = set1(uL), br = set1(uR), aL = fma(ld(c), bl, ld(c + 8)), aR = fma(ld(c), br, ld(c + 8)), cL = aL, cR = aR;
+     if (two) { cL = fma(ld(c + 4), bl, ld(c + 12)); cR = fma(ld(c + 4), br, ld(c + 12)); }
+@@ -234,7 +234,7 @@
+     pin[0] = lolo(aL, aR); pin[1] = hihi(aL, aR); if (two) pin[2] = lolo(cL, cR);
+ }
+ // s' and y of one channel; cu = currents of that channel in row order. Returns false when a value is out of the state guard (NaN included)
+-template <int NP, int RV> TKF bool state(TubePair& K, const double* s, const double* cu, double u, double* s2, double& y) noexcept {
++template <int NP, int RV> TKF bool state(TubePair& HWY_RESTRICT K, const double* HWY_RESTRICT s, const double* HWY_RESTRICT cu, double u, double* HWY_RESTRICT s2, double& y) noexcept {
+     constexpr int R = 4 * RV; const double* c = K.Sc; const int n = K.ns; D4 a[RV];
+     { const D4 b = set1(s[0]); for (int r = 0; r < RV; ++r) a[r] = mul(ld(c + 4 * r), b); c += R; }
+     for (int j = 1; j < n; ++j, c += R) { const D4 b = set1(s[j]); for (int r = 0; r < RV; ++r) a[r] = fma(ld(c + 4 * r), b, a[r]); }
+@@ -245,7 +245,7 @@
+     y = t[n]; std::memcpy(s2, t, sizeof(double) * size_t(n));       // y sits right after the last state
+     return ok && std::fabs(y) < 1e6;
+ }
+-template <int NP, int RV> static HWY_NOINLINE bool stepN(TubePair& K, TubeIO& x) noexcept {
++template <int NP, int RV> static HWY_NOINLINE bool stepN(TubePair& HWY_RESTRICT K, TubeIO& x) noexcept {
+     D4 pin[3]; ports<NP>(K, x.sL, x.sR, x.uL, x.uR, pin);
+     if (!newton<NP>(K, pin)) return false;
+     alignas(32) double c_[2][8]; const D4 i0 = ld(K.cur[0]), i1 = ld(K.cur[1]);
+@@ -254,7 +254,7 @@
+     x.okL = state<NP, RV>(K, x.sL, c_[0], x.uL, x.s2L, x.yL); x.okR = state<NP, RV>(K, x.sR, c_[1], x.uR, x.s2R, x.yR);
+     return true;
+ }
+-inline bool tubeStepT(TubePair& K, TubeIO& x) noexcept {                          // false: not converged, nothing written
++inline bool tubeStepT(TubePair& HWY_RESTRICT K, TubeIO& x) noexcept {                          // false: not converged, nothing written
+     switch (K.np * 8 + K.rv) {
+         case 25: return stepN<3, 1>(K, x); case 26: return stepN<3, 2>(K, x); case 27: return stepN<3, 3>(K, x); case 28: return stepN<3, 4>(K, x);
+         case 17: return stepN<2, 1>(K, x); case 18: return stepN<2, 2>(K, x); case 19: return stepN<2, 3>(K, x); case 20: return stepN<2, 4>(K, x);

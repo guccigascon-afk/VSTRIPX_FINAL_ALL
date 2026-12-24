@@ -1,0 +1,207 @@
+--- /tmp/n8/v/base/gmk_dk_runtime.h	2026-12-24 22:35:17.196606633 +0000
++++ /tmp/n8/d1.h	2026-12-24 22:47:15.902941845 +0000
+@@ -393,9 +393,32 @@
+     }
+     return vnew;
+ }
++
++// probe d: the tube kernel's own polynomials (exp 2e-9, log 1e-8, atan 3e-9 relative) in scalar form
++inline double pbits(uint64_t u) noexcept { double d; std::memcpy(&d, &u, 8); return d; }
++inline uint64_t pubits(double d) noexcept { uint64_t u; std::memcpy(&u, &d, 8); return u; }
++inline double pexp(double x) noexcept {
++    x = x < -700.0 ? -700.0 : x; const double t = x * 1.4426950408889634074 + 6755399441055744.0, n = t - 6755399441055744.0;
++    const double r = (x - n * 6.93147180369123816490e-01) - n * 1.90821492927058770002e-10, r2 = r * r;
++    const double p = 0.0013933643522674873 * r2 * r2 + ((0.008363175565469668 * r + 0.04166646497612593) * r2 + (0.1666657700316027 * r + 0.500000001346222));
++    const double s = pbits((pubits(t) + 1023) << 52); return (p * r2 + r) * s + s;
++}
++inline double plog(double x) noexcept {
++    const uint64_t ix = pubits(x), t = ix - 0x3FE6A09E667F3BCDull; const double e = double(int64_t(t) >> 52), m = pbits(ix - (t & 0xFFF0000000000000ull));
++    const double f = m - 1.0, s = f / (m + 1.0), z = s * s, R = 0.2958099814096788 * z * z + (0.39988749742238844 * z + 0.6666668515246789);
++    return e * 6.93147180369123816490e-01 + (e * 1.90821492927058770002e-10 + (s * z * R + (s + s)));
++}
++inline double plog1p(double a) noexcept { const double u = 1.0 + a; return plog(u) + (a - (u - 1.0)) / u; }
++inline double ppow(double x, double y) noexcept { return pexp(y * plog(x)); }
++inline double patan(double x) noexcept {
++    double b = 0.0, n = x, d = 1.0; if (x > 2.414213562373095) { b = 1.57079632679489661923; n = -1.0; d = x; } else if (x > 0.4142135623730951) { b = 0.78539816339744830962; n = x - 1.0; d = x + 1.0; }
++    const double t = n / d, z = t * t, z2 = z * z, lo = (0.10746199593732682 * z - 0.14264223467299622) * z2 + (0.19999549816070158 * z - 0.3333333181230438);
++    return b + ((t * z) * (-0.06459047116501103 * z2 * z2 + lo) + t);
++}
++inline double ptanh(double x) noexcept { const double a = std::fabs(x); if (a < 1e-3) return x - x * x * x / 3; if (a > 20.0) return std::copysign(1.0, x); const double e = pexp(2.0 * a); return std::copysign((e - 1.0) / (e + 1.0), x); }
+ // 0.16.23: exact IEEE-754 reverse-bias cutoff: exp(-45) = 2.86e-20 < 0.0003 * ULP(1.0), bit-identical in (e - 1) and g + IS*e/vt.
+ inline double expCutoff(double x) noexcept {
+-    return x <= -45.0 ? 0.0 : std::exp(std::min(x, 200.0));
++    return x <= -45.0 ? 0.0 : pexp(std::min(x, 200.0));
+ }
+ // Grid current of a triode/pentode card with GG XI CG: Ig = GG (ln(1+exp(CG Vgk))/CG)^XI, dig = dIg/dVgk
+ inline void gridCurrent(double vgk, double gg, double xi, double cg, double& ig, double& dig) noexcept {
+@@ -2846,29 +2869,29 @@
+             if (d.kind == 4) {
+                 const double vpk = vv[k], vgk = vv[k + 1];
+                 on[j] = vpk > 0.0;
+-                if (on[j]) { const double sv = std::sqrt(p[4] + vpk * vpk); SV[j] = sv; const double a = p[3] * (1.0 / p[0] + vgk / sv); A[j] = a; EA[j] = std::exp(a > 50.0 ? -a : a); }
++                if (on[j]) { const double sv = std::sqrt(p[4] + vpk * vpk); SV[j] = sv; const double a = p[3] * (1.0 / p[0] + vgk / sv); A[j] = a; EA[j] = pexp(a > 50.0 ? -a : a); }
+                 if (p[5] > 0.0) { const double vt = p[6] * VT; EG[j] = expCutoff(vgk / vt); }
+             } else {
+                 const double vpk = vv[k], vg2k = vv[k + 1], vg1k = vv[k + 2], mu = p[0], ex = p[1];
+                 on[j] = !(vpk <= 0.0 || vg2k <= 1e-6);
+-                if (on[j]) { const double a = p[4] * (1.0 / mu + vg1k / vg2k); A[j] = a; EA[j] = std::exp(a > 50.0 ? -a : a); AT[j] = std::atan(vpk / p[5]); }
++                if (on[j]) { const double a = p[4] * (1.0 / mu + vg1k / vg2k); A[j] = a; EA[j] = pexp(a > 50.0 ? -a : a); AT[j] = patan(vpk / p[5]); }
+                 scr[j] = !(vg2k <= 0.0 || (vg2k / mu + vg1k) <= 1e-30);
+-                if (scr[j]) { const double u2 = vg2k / mu + vg1k; PU[j] = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)); TH[j] = vg2k < 0.5 ? std::tanh(vg2k * 100.0) : 1.0; }
++                if (scr[j]) { const double u2 = vg2k / mu + vg1k; PU[j] = (ex == 1.5 ? u2 * std::sqrt(u2) : ppow(u2, ex)); TH[j] = vg2k < 0.5 ? ptanh(vg2k * 100.0) : 1.0; }
+                 if (p[6] > 0.0) { const double vt = p[7] * VT; EG[j] = expCutoff(vg1k / vt); }
+             }
+         }
+         // phase 2: softplus
+         for (int j = 0; j < nd; ++j) if (on[j]) {
+             const double a = A[j], ea = EA[j];
+-            if (a > 50.0) { L1[j] = a + std::log1p(ea); SG[j] = 1.0 / (1.0 + ea); }
++            if (a > 50.0) { L1[j] = a + plog1p(ea); SG[j] = 1.0 / (1.0 + ea); }
+             else if (a < -50.0) { L1[j] = ea; SG[j] = ea / (1.0 + ea); }
+-            else { L1[j] = std::log1p(ea); SG[j] = ea / (1.0 + ea); }
++            else { L1[j] = plog1p(ea); SG[j] = ea / (1.0 + ea); }
+         }
+         // phase 3: e1^ex
+         for (int j = 0; j < nd; ++j) if (on[j]) {
+             const Dev& d = dev[j]; const double* p = d.p; const int k = d.k;
+             const double e1 = d.kind == 4 ? (vv[k] / p[3]) * L1[j] : (vv[k + 1] / p[4]) * L1[j]; E1[j] = e1;
+-            if (e1 > 1e-30) { const double ex = p[1]; PW[j] = ex == 1.5 ? e1 * std::sqrt(e1) : std::pow(e1, ex); }
++            if (e1 > 1e-30) { const double ex = p[1]; PW[j] = ex == 1.5 ? e1 * std::sqrt(e1) : ppow(e1, ex); }
+         }
+         // phase 4: assemble (formulas as in evalDev)
+         for (int j = 0; j < nd; ++j) {
+@@ -2934,9 +2957,9 @@
+                 if (l0 == 0.0 && p[3] <= 0.0 && std::fabs(a) < 1.0) {   // small signal: series, no libm
+                     double shm, chm; sinhCoshM1(a, shm, chm); i[k] = ls / L * shm; if (Jo) Jo[k * nv + k] = chm / L; continue; }
+                 double a0 = std::max(-50.0, std::min(50.0, l0 / ls)), c0 = (l0 == 0.0) ? 1.0 : std::cosh(a0), s0 = (l0 == 0.0) ? 0.0 : std::sinh(a0);   // cosh(0) = 1, sinh(0) = 0
+-                double ac = std::max(-50.0, std::min(50.0, a)), ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = std::exp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
++                double ac = std::max(-50.0, std::min(50.0, a)), ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = pexp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
+                 double ik = ls / L * (sh - s0) - c0 * vv[k] / L, gk = (ch - c0) / L;
+-                if (p[3] > 0.0) { double th = std::tanh((vv[k] - p[4]) / ls); ik += p[3] * th; gk += p[3] * (1.0 - th * th) / ls; }
++                if (p[3] > 0.0) { double th = ptanh((vv[k] - p[4]) / ls); ik += p[3] * th; gk += p[3] * (1.0 - th * th) / ls; }
+                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
+                 continue;
+             }
+@@ -2946,7 +2969,7 @@
+                 if (p[3] > 0.0 && vv[k] < 0.0) {
+                     double ibv = p[4] > 0.0 ? p[4] : 1e-3, vb = (p[5] > 0.0 ? p[5] : p[1]) * VT;
+                     double er = expCutoff(-(vv[k] + p[3]) / vb);
+-                    double er0 = std::exp(std::max(-p[3] / vb, -200.0));
++                    double er0 = pexp(std::max(-p[3] / vb, -200.0));
+                     ik -= ibv * (er - er0); gk += ibv * er / vb;
+                 }
+                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
+@@ -3002,9 +3025,9 @@
+                 } else {
+                     double sv = std::sqrt(kvb + vpk * vpk);
+                     double a = kp * (1.0 / mu + vgk / sv), l1p = 0.0, sig = 0.0;
+-                    if (a > 50.0) { double ea = std::exp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
+-                    else if (a < -50.0) { double ea = std::exp(a); l1p = ea; sig = ea / (1.0 + ea); }
+-                    else { double ea = std::exp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
++                    if (a > 50.0) { double ea = pexp(-a); l1p = a + plog1p(ea); sig = 1.0 / (1.0 + ea); }
++                    else if (a < -50.0) { double ea = pexp(a); l1p = ea; sig = ea / (1.0 + ea); }
++                    else { double ea = pexp(a); l1p = plog1p(ea); sig = ea / (1.0 + ea); }
+                     double e1 = (vpk / kp) * l1p;
+                     if (e1 <= 1e-30) {
+                         i[k] = g * vpk;
+@@ -3012,7 +3035,7 @@
+                     } else {
+                         double de1_pk = l1p / kp - (vpk * vpk * vgk / (sv * sv * sv)) * sig;
+                         double de1_gk = (vpk / sv) * sig;
+-                        const double coef = (2.0 / kg1) * (ex == 1.5 ? e1 * std::sqrt(e1) : std::pow(e1, ex));
++                        const double coef = (2.0 / kg1) * (ex == 1.5 ? e1 * std::sqrt(e1) : ppow(e1, ex));
+                         const double dcoef = ex * coef / e1;
+                         i[k] = coef + g * vpk;
+                         if (Jo) { Jo[k * nv + k] = dcoef * de1_pk + g; Jo[k * nv + k + 1] = dcoef * de1_gk; }
+@@ -3035,18 +3058,18 @@
+             if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (d.kind == 6) {
+                 double vt = p[1] * VT, e = expCutoff(vv[k] / vt);
+                 i[k] = p[0] * (e - 1.0) + g * vv[k];
+-                double xc = std::pow(std::max(p[10], 0.0) / p[3], p[6]), gldr = 1.0 / p[4] + xc / (p[5] + p[9] * xc);
++                double xc = ppow(std::max(p[10], 0.0) / p[3], p[6]), gldr = 1.0 / p[4] + xc / (p[5] + p[9] * xc);
+                 i[k + 1] = gldr * vv[k + 1];
+                 if (Jo) { Jo[k * nv + k] = p[0] * e / vt + g; Jo[k * nv + k + 1] = 0.0; Jo[(k + 1) * nv + k] = 0.0; Jo[(k + 1) * nv + k + 1] = gldr; }
+                 continue;
+             }
+             if constexpr ((GMK_DEV_MASK & (1u << 7)) != 0) if (d.kind == 7) {
+                 const double ec_mv = p[0], r_in = p[1], i_max = p[2], alpha = std::log(10.0) / (20.0 * ec_mv);
+-                double av = alpha * vv[k + 1], arg = std::max(-10.0, std::min(10.0, av)), gain = std::exp(arg);
++                double av = alpha * vv[k + 1], arg = std::max(-10.0, std::min(10.0, av)), gain = pexp(arg);
+                 double iin = vv[k] / r_in, iraw = -iin * gain;
+                 i[k] = iin; if (Jo) Jo[k * nv + k] = 1.0 / r_in;
+                 if (i_max > 0.0) {
+-                    double th = std::tanh(iraw / i_max), sech2 = 1.0 - th * th;
++                    double th = ptanh(iraw / i_max), sech2 = 1.0 - th * th;
+                     i[k + 1] = i_max * th;
+                     if (Jo) { Jo[(k + 1) * nv + k] = -(gain / r_in) * sech2; Jo[(k + 1) * nv + k + 1] = (av > -10.0 && av < 10.0) ? (-iin * gain * alpha) * sech2 : 0.0; }
+                 } else {
+@@ -3058,7 +3081,7 @@
+             if constexpr ((GMK_DEV_MASK & (1u << 8)) != 0) if (d.kind == 8) {
+                 const double vt_o = p[0], is_a = p[1], n_a = p[2], vt_a = n_a * VT;
+                 double ea = expCutoff(vv[k + 1] / vt_a), i_abc = is_a * (ea - 1.0) + g * vv[k + 1], g_abc = is_a * ea / vt_a + g;
+-                double arg = std::max(-50.0, std::min(50.0, vv[k] / (2.0 * vt_o))), th = std::tanh(arg), sech2 = 1.0 - th * th;
++                double arg = std::max(-50.0, std::min(50.0, vv[k] / (2.0 * vt_o))), th = ptanh(arg), sech2 = 1.0 - th * th;
+                 i[k] = -i_abc * th; i[k + 1] = i_abc;
+                 if (Jo) { Jo[k * nv + k] = -i_abc * sech2 / (2.0 * vt_o); Jo[k * nv + k + 1] = -g_abc * th; Jo[(k + 1) * nv + k + 1] = g_abc; }
+                 continue;
+@@ -3068,14 +3091,14 @@
+                 if (vpk <= 0.0 || vg2k <= 1e-6) { i[k] = g * vpk; if (Jo) Jo[k * nv + k] = g; }
+                 else {
+                     double a = kp * (1.0 / mu + vg1k / vg2k), ea, l1p, sig;
+-                    if (a > 50.0) { ea = std::exp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
+-                    else if (a < -50.0) { ea = std::exp(a); l1p = ea; sig = ea / (1.0 + ea); }
+-                    else { ea = std::exp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
++                    if (a > 50.0) { ea = pexp(-a); l1p = a + plog1p(ea); sig = 1.0 / (1.0 + ea); }
++                    else if (a < -50.0) { ea = pexp(a); l1p = ea; sig = ea / (1.0 + ea); }
++                    else { ea = pexp(a); l1p = plog1p(ea); sig = ea / (1.0 + ea); }
+                     double e1 = (vg2k / kp) * l1p;
+                     if (e1 <= 1e-30) { i[k] = g * vpk; if (Jo) Jo[k * nv + k] = g; }
+                     else {
+-                        double at = std::atan(vpk / kvb), dat = kvb / (kvb * kvb + vpk * vpk);
+-                        const double base = (ex == 1.5 ? e1 * std::sqrt(e1) : std::pow(e1, ex)) / kg1, dbase = ex * base / e1;
++                        double at = patan(vpk / kvb), dat = kvb / (kvb * kvb + vpk * vpk);
++                        const double base = (ex == 1.5 ? e1 * std::sqrt(e1) : ppow(e1, ex)) / kg1, dbase = ex * base / e1;
+                         double de1_g2 = l1p / kp - (vg1k / vg2k) * sig, de1_g1 = sig;
+                         i[k] = base * at + g * vpk;
+                         if (Jo) { Jo[k * nv + k] = base * dat + g; Jo[k * nv + k + 1] = dbase * de1_g2 * at; Jo[k * nv + k + 2] = dbase * de1_g1 * at; }
+@@ -3083,8 +3106,8 @@
+                 }
+                 if (vg2k <= 0.0 || (vg2k / mu + vg1k) <= 1e-30) { i[k + 1] = g * vg2k; if (Jo) Jo[(k + 1) * nv + k + 1] = g; }
+                 else {
+-                    double u2 = vg2k / mu + vg1k, pu2 = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)) / kg2, du2 = ex * pu2 / u2;
+-                    const double sg = vg2k < 0.5 ? std::tanh(vg2k * 100.0) : 1.0;
++                    double u2 = vg2k / mu + vg1k, pu2 = (ex == 1.5 ? u2 * std::sqrt(u2) : ppow(u2, ex)) / kg2, du2 = ex * pu2 / u2;
++                    const double sg = vg2k < 0.5 ? ptanh(vg2k * 100.0) : 1.0;
+                     const double dsg = vg2k < 0.5 ? 100.0 * (1.0 - sg * sg) : 0.0;
+                     i[k + 1] = pu2 * sg + g * vg2k;
+                     if (Jo) { Jo[(k + 1) * nv + k + 1] = du2 * sg / mu + pu2 * dsg + g; Jo[(k + 1) * nv + k + 2] = du2 * sg; }
+@@ -3096,7 +3119,7 @@
+             }
+             if constexpr ((GMK_DEV_MASK & (1u << 5)) != 0) if (d.kind == 5) {
+                 const double a0 = p[0], vsl = p[1];
+-                double th = std::tanh(std::max(-50.0, std::min(50.0, a0 * vv[k] / vsl)));
++                double th = ptanh(std::max(-50.0, std::min(50.0, a0 * vv[k] / vsl)));
+                 i[k] = -vsl * th;
+                 if (Jo) Jo[k * nv + k] = -a0 * (1.0 - th * th);
+                 const double e = vv[k + 1] - p[2], lim = kAwSpan * p[3];     // anti-windup, same as dk_engine.py (AW_SPAN, AW_OVER 0.5)
+@@ -3109,7 +3132,7 @@
+             }
+             if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) {
+                 const double vmid = p[0], vhalf = p[1];
+-                double th = std::tanh(std::max(-50.0, std::min(50.0, (vv[k] - vmid) / vhalf)));
++                double th = ptanh(std::max(-50.0, std::min(50.0, (vv[k] - vmid) / vhalf)));
+                 i[k] = -(vmid + vhalf * th);
+                 if (Jo) Jo[k * nv + k] = -(1.0 - th * th);
+                 continue;
+@@ -3135,9 +3158,9 @@
+                 } else {
+                     const double q1 = 1.0 / den, dq1be = q1 * q1 * ovb, dq1bc = q1 * q1 * ova;
+                     const double q2 = dc_[8] * cbe + dc_[9] * cbc;
+-                    const double arg = std::max(1 + 4 * q2, 1e-30), sq = (NKF == 0.5) ? std::sqrt(arg) : std::pow(arg, NKF);
++                    const double arg = std::max(1 + 4 * q2, 1e-30), sq = (NKF == 0.5) ? std::sqrt(arg) : ppow(arg, NKF);
+                     const double qb = q1 * (1 + sq) / 2;
+-                    const double dsq = (1 + 4 * q2 > 0) ? ((NKF == 0.5) ? 2.0 / sq : NKF * 4 * std::pow(arg, NKF - 1)) : 0.0;
++                    const double dsq = (1 + 4 * q2 > 0) ? ((NKF == 0.5) ? 2.0 / sq : NKF * 4 * ppow(arg, NKF - 1)) : 0.0;
+                     iqb = 1.0 / qb;
+                     dqbbe = dq1be * (1 + sq) / 2 + q1 * dsq * dc_[8] * gbe / 2;
+                     dqbbc = dq1bc * (1 + sq) / 2 + q1 * dsq * dc_[9] * gbc / 2;

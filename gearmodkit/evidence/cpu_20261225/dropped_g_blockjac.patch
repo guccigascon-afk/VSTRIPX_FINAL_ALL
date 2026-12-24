@@ -1,0 +1,176 @@
+diff --git a/gearmodkit/kit/templates/dk_rt/01_preamble_simd.h b/gearmodkit/kit/templates/dk_rt/01_preamble_simd.h
+index 8c8851e..bbaa446 100644
+--- a/gearmodkit/kit/templates/dk_rt/01_preamble_simd.h
++++ b/gearmodkit/kit/templates/dk_rt/01_preamble_simd.h
+@@ -150,6 +150,20 @@ inline double dot(const double* a, const double* b, int n) noexcept {
+     return (s0 + s1) + (s2 + s3);
+ }
+ 
++// y = (A - B) x (B may be null), or y += A x with Add, for the n x n device Jacobian: blocks of bz[first port] = 1, 2 or 3 ports on the diagonal.
++// One block at a time without inner loops; same operations in the same order as a loop over the block, so the bits do not change.
++template <bool Add> inline void blockMul(const double* __restrict A, const double* __restrict B, const double* __restrict x, double* __restrict y, const int* __restrict bz, int n) noexcept {
++    auto e = [A, B](int i) noexcept { return B ? A[i] - B[i] : A[i]; };
++    auto put = [y](int q, double a) noexcept { if constexpr (Add) y[q] += a; else y[q] = a; };
++    for (int l = 0; l < n; ) {
++        const int nb = bz[l], d = l * (n + 1); const double x0 = x[l];                     // d = the block's first entry
++        if (nb == 1) put(l, e(d) * x0);
++        else if (nb == 2) { const double x1 = x[l + 1]; put(l, e(d) * x0 + e(d + 1) * x1); put(l + 1, e(d + n) * x0 + e(d + n + 1) * x1); }
++        else { const double x1 = x[l + 1], x2 = x[l + 2]; for (int r = 0, i = d; r < 3; ++r, i += n) put(l + r, e(i) * x0 + e(i + 1) * x1 + e(i + 2) * x2); }
++        l += nb;
++    }
++}
++
+ // Called strictly off-thread inside prepare() — never lazy-static on the audio thread.
+ #ifndef GMK_XSAVE_FN
+ #define GMK_XSAVE_FN
+diff --git a/gearmodkit/kit/templates/dk_rt/04_model_newton.h b/gearmodkit/kit/templates/dk_rt/04_model_newton.h
+index 703ec8d..7912eb9 100644
+--- a/gearmodkit/kit/templates/dk_rt/04_model_newton.h
++++ b/gearmodkit/kit/templates/dk_rt/04_model_newton.h
+@@ -213,7 +213,7 @@
+         constexpr int MX = 8; const int nd = int(dev.size());
+         if (nd > MX) return false;
+         for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
+-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
++        if (Jo) std::memset(Jo, 0, sizeof(double) * size_t(nv) * size_t(nv));
+         const double g = GMIN_DEV;
+         double A[MX], EA[MX], L1[MX], SG[MX], E1[MX], PW[MX], SV[MX], AT[MX], PU[MX], TH[MX], EG[MX];
+         bool on[MX], scr[MX];
+@@ -302,7 +302,7 @@
+ #ifndef GMK_TUBE_IL_OFF
+         if (evalTubesIL(vv, i, Jo)) return;
+ #endif
+-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
++        if (Jo) std::memset(Jo, 0, sizeof(double) * size_t(nv) * size_t(nv));
+         const double g = GMIN_DEV;
+         for (auto& d : dev) {
+             int k = d.k; const double* p = d.p;
+@@ -1112,10 +1112,8 @@
+         }
+         else { for (int q = 0; q < n; ++q) dRef[q] = dv[q]; luSolveN<N>(dRef.data()); }
+         double m1 = 0.0, m2 = 0.0;
+-        for (int q = 0; q < n; ++q) {
+-            double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += (Ji[q * n + l] - Jf[q * n + l]) * dRef[l];
+-            gtmp[q] = a; m1 = std::max(m1, std::fabs(dRef[q]));
+-        }
++        blockMul<false>(Ji.data(), Jf.data(), dRef.data(), gtmp.data(), bsz.data(), n);
++        for (int q = 0; q < n; ++q) m1 = std::max(m1, std::fabs(dRef[q]));
+         if (wiOk) {
+ #if defined(GMK_KMT_AVX2)
+             if constexpr (N >= 1 && N <= 8) {
+@@ -1238,7 +1236,7 @@
+                 double e = 0.0;                                                // i(v) - i_lin(v) ~ i'' (|point - vJ| + |dv|/2) |dv| ; i''/i' = curv
+                 for (int q = 0; q < n; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
+                 if (e < stepTol) {
+-                    for (int q = 0; q < n; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * n + l] * dv[l]; cur[q] += a; }
++                    blockMul<true>(Ji.data(), nullptr, dv.data(), cur.data(), bsz.data(), n);
+                     curOk = true; ++samples; iters += it; maxit = std::max<long>(maxit, it); return true;
+                 }
+             }
+diff --git a/gearmodkit/kit/templates/gmk_dk_runtime.h b/gearmodkit/kit/templates/gmk_dk_runtime.h
+index 3522d46..af4a4d8 100644
+--- a/gearmodkit/kit/templates/gmk_dk_runtime.h
++++ b/gearmodkit/kit/templates/gmk_dk_runtime.h
+@@ -421,6 +421,20 @@ inline double dot(const double* a, const double* b, int n) noexcept {
+     return (s0 + s1) + (s2 + s3);
+ }
+ 
++// y = (A - B) x (B may be null), or y += A x with Add, for the n x n device Jacobian: blocks of bz[first port] = 1, 2 or 3 ports on the diagonal.
++// One block at a time without inner loops; same operations in the same order as a loop over the block, so the bits do not change.
++template <bool Add> inline void blockMul(const double* __restrict A, const double* __restrict B, const double* __restrict x, double* __restrict y, const int* __restrict bz, int n) noexcept {
++    auto e = [A, B](int i) noexcept { return B ? A[i] - B[i] : A[i]; };
++    auto put = [y](int q, double a) noexcept { if constexpr (Add) y[q] += a; else y[q] = a; };
++    for (int l = 0; l < n; ) {
++        const int nb = bz[l], d = l * (n + 1); const double x0 = x[l];                     // d = the block's first entry
++        if (nb == 1) put(l, e(d) * x0);
++        else if (nb == 2) { const double x1 = x[l + 1]; put(l, e(d) * x0 + e(d + 1) * x1); put(l + 1, e(d + n) * x0 + e(d + n + 1) * x1); }
++        else { const double x1 = x[l + 1], x2 = x[l + 2]; for (int r = 0, i = d; r < 3; ++r, i += n) put(l + r, e(i) * x0 + e(i + 1) * x1 + e(i + 2) * x2); }
++        l += nb;
++    }
++}
++
+ // Called strictly off-thread inside prepare() — never lazy-static on the audio thread.
+ #ifndef GMK_XSAVE_FN
+ #define GMK_XSAVE_FN
+@@ -2836,7 +2850,7 @@ private:
+         constexpr int MX = 8; const int nd = int(dev.size());
+         if (nd > MX) return false;
+         for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
+-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
++        if (Jo) std::memset(Jo, 0, sizeof(double) * size_t(nv) * size_t(nv));
+         const double g = GMIN_DEV;
+         double A[MX], EA[MX], L1[MX], SG[MX], E1[MX], PW[MX], SV[MX], AT[MX], PU[MX], TH[MX], EG[MX];
+         bool on[MX], scr[MX];
+@@ -2925,7 +2939,7 @@ private:
+ #ifndef GMK_TUBE_IL_OFF
+         if (evalTubesIL(vv, i, Jo)) return;
+ #endif
+-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
++        if (Jo) std::memset(Jo, 0, sizeof(double) * size_t(nv) * size_t(nv));
+         const double g = GMIN_DEV;
+         for (auto& d : dev) {
+             int k = d.k; const double* p = d.p;
+@@ -3735,10 +3749,8 @@ private:
+         }
+         else { for (int q = 0; q < n; ++q) dRef[q] = dv[q]; luSolveN<N>(dRef.data()); }
+         double m1 = 0.0, m2 = 0.0;
+-        for (int q = 0; q < n; ++q) {
+-            double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += (Ji[q * n + l] - Jf[q * n + l]) * dRef[l];
+-            gtmp[q] = a; m1 = std::max(m1, std::fabs(dRef[q]));
+-        }
++        blockMul<false>(Ji.data(), Jf.data(), dRef.data(), gtmp.data(), bsz.data(), n);
++        for (int q = 0; q < n; ++q) m1 = std::max(m1, std::fabs(dRef[q]));
+         if (wiOk) {
+ #if defined(GMK_KMT_AVX2)
+             if constexpr (N >= 1 && N <= 8) {
+@@ -3861,7 +3873,7 @@ private:
+                 double e = 0.0;                                                // i(v) - i_lin(v) ~ i'' (|point - vJ| + |dv|/2) |dv| ; i''/i' = curv
+                 for (int q = 0; q < n; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
+                 if (e < stepTol) {
+-                    for (int q = 0; q < n; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * n + l] * dv[l]; cur[q] += a; }
++                    blockMul<true>(Ji.data(), nullptr, dv.data(), cur.data(), bsz.data(), n);
+                     curOk = true; ++samples; iters += it; maxit = std::max<long>(maxit, it); return true;
+                 }
+             }
+diff --git a/gearmodkit/kit/tests/test_dk_block_jac.py b/gearmodkit/kit/tests/test_dk_block_jac.py
+new file mode 100644
+index 0000000..b8282c4
+--- /dev/null
++++ b/gearmodkit/kit/tests/test_dk_block_jac.py
+@@ -0,0 +1,36 @@
++#!/usr/bin/env python3
++"""The per-sample products with the device Jacobian (blocks of 1-3 ports) run one block at a time (dk_rt/01_preamble_simd.h blockMul). Verifies, bit for bit against
++the plain loop over all n x n entries: y = A x, y = (A - B) x, y += A x, for every order of blocks up to 8 ports, with and without the rows of a fixed size.
++Usage: python3 -I kit/tests/test_dk_block_jac.py [path/to/gmk.py]"""
++import os, shutil, subprocess, sys, tempfile
++KIT = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[1]))) if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++CC = shutil.which('g++') or shutil.which('clang++')
++if not CC: print('NOT RUN: g++ or clang++ not installed'); sys.exit(3)
++SRC = r'''#include "gmk_dk_runtime.h"
++static double rnd() { return double(std::rand()) / RAND_MAX * 2.0 - 1.0; }
++static long bad = 0, runs = 0;
++static void check(const std::vector<int>& sizes) {
++    int n = 0; for (int b : sizes) n += b;
++    std::vector<int> bz; for (int b : sizes) for (int k = 0; k < b; ++k) bz.push_back(b);
++    std::vector<double> A(size_t(n * n)), B(size_t(n * n)), x(size_t(n), 0.0), y(size_t(n), 0.0), z(size_t(n), 0.0), w;
++    for (int l0 = 0; l0 < n; l0 += bz[size_t(l0)]) for (int q = l0; q < l0 + bz[size_t(l0)]; ++q) { x[size_t(q)] = rnd(); y[size_t(q)] = rnd();
++        for (int l = l0; l < l0 + bz[size_t(l0)]; ++l) { A[size_t(q * n + l)] = rnd(); B[size_t(q * n + l)] = rnd(); } }
++    for (int mode = 0; mode < 3; ++mode) {
++        w = y; z = y;
++        for (int q = 0; q < n; ++q) { double a = 0.0; for (int l = 0; l < n; ++l) a += (A[size_t(q * n + l)] - (mode == 1 ? B[size_t(q * n + l)] : 0.0)) * x[size_t(l)]; w[size_t(q)] = mode == 2 ? w[size_t(q)] + a : a; }
++        if (mode == 0) gmkdk::blockMul<false>(A.data(), nullptr, x.data(), z.data(), bz.data(), n);
++        if (mode == 1) gmkdk::blockMul<false>(A.data(), B.data(), x.data(), z.data(), bz.data(), n);
++        if (mode == 2) gmkdk::blockMul<true>(A.data(), nullptr, x.data(), z.data(), bz.data(), n);
++        ++runs; for (int q = 0; q < n; ++q) bad += !(w[size_t(q)] == z[size_t(q)]);
++    }
++}
++static void all(std::vector<int>& s, int left) { if (!s.empty()) check(s); for (int b = 1; b <= 3 && b <= left; ++b) { s.push_back(b); all(s, left - b); s.pop_back(); } }
++int main() { std::vector<int> s; all(s, 8); std::printf("%ld runs, %ld wrong values\n", runs, bad); return bad || runs < 300; }
++'''
++with tempfile.TemporaryDirectory() as td:
++    p = os.path.join(td, 't.cpp'); exe = os.path.join(td, 't')
++    with open(p, 'w', encoding='utf-8') as fh: fh.write(SRC)
++    r = subprocess.run([CC, '-std=c++17', '-O2', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror', '-I', os.path.join(KIT, 'templates'), p, '-o', exe], capture_output=True, text=True, encoding='utf-8', errors='replace')
++    if r.returncode: print('FAIL test_dk_block_jac: does not compile\n' + '\n'.join([l for l in r.stderr.splitlines() if 'error' in l][:4])); sys.exit(1)
++    r = subprocess.run([exe], capture_output=True, text=True)
++    print(('PASS' if r.returncode == 0 else 'FAIL') + ' test_dk_block_jac: ' + r.stdout.strip()); sys.exit(r.returncode)

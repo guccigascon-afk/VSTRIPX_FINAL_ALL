@@ -1,0 +1,27 @@
+--- /tmp/n8/v/base/gmk_dk_runtime.h	2026-12-24 22:35:17.196606633 +0000
++++ /tmp/n8/p2.h	2026-12-24 22:42:08.256703297 +0000
+@@ -1517,7 +1517,7 @@
+     }
+ 
+ private:
+-    std::vector<double> vEx, vTan, pinPrev;                       // the two first guesses, port sources of the previous sample
++    std::vector<double> vEx, vTan, pinPrev; double v3H[64]{};                       // the two first guesses, port sources of the previous sample
+     double errEx = 0.0, errTan = 0.0;                             // running error of each guess
+     bool pinOk = false;
+     void luSolve(double* b) const noexcept {
+@@ -1535,13 +1535,13 @@
+         // signal: the estimate after one Newton step is above the tolerance), solve the last LU for the known change of the port sources instead: it costs one
+         // substitution and saves 1-3 device evaluations (MP573 at 96 kHz: -42 % instructions at clip, -15 % at 15 kHz). Only the start moves, not the solution.
+         bool tang = false;
+-        for (int q = 0; q < nv; ++q) vEx[q] = kStepTol > 0.0 ? 3 * (v[q] - vprev[q]) + vpp[q] : 2 * v[q] - vprev[q];
++        for (int q = 0; q < nv; ++q) vEx[q] = 4 * (v[q] + vpp[q]) - 6 * vprev[q] - v3H[q];
+         if (kStepTol > 0.0 && luValid && pinOk && 0.5 * errEx > kStepTol && errTan <= errEx) {
+             for (int q = 0; q < nv; ++q) vTan[q] = pinPrev[q] - pin[q];              // Jlu = -(I + Km J)
+             luSolve(vTan.data());
+             tang = true; for (int q = 0; q < nv; ++q) tang &= std::isfinite(vTan[q] += v[q]);
+         }
+-        for (int q = 0; q < nv; ++q) { vn[q] = tang ? vTan[q] : vEx[q]; vpp[q] = vprev[q]; vprev[q] = v[q]; pinPrev[q] = pin[q]; }
++        for (int q = 0; q < nv; ++q) { vn[q] = tang ? vTan[q] : vEx[q]; v3H[q] = pinOk ? vpp[q] : vprev[q]; vpp[q] = vprev[q]; vprev[q] = v[q]; pinPrev[q] = pin[q]; }
+         pinOk = true;
+         limit(vn.data(), v.data()); std::swap(v, vn);
+         curOk = false;

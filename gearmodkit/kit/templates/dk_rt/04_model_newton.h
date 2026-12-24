@@ -213,7 +213,7 @@
         constexpr int MX = 8; const int nd = int(dev.size());
         if (nd > MX) return false;
         for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        if (Jo) std::memset(Jo, 0, sizeof(double) * size_t(nv) * size_t(nv));
         const double g = GMIN_DEV;
         double A[MX], EA[MX], L1[MX], SG[MX], E1[MX], PW[MX], SV[MX], AT[MX], PU[MX], TH[MX], EG[MX];
         bool on[MX], scr[MX];
@@ -302,7 +302,7 @@
 #ifndef GMK_TUBE_IL_OFF
         if (evalTubesIL(vv, i, Jo)) return;
 #endif
-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        if (Jo) std::memset(Jo, 0, sizeof(double) * size_t(nv) * size_t(nv));
         const double g = GMIN_DEV;
         for (auto& d : dev) {
             int k = d.k; const double* p = d.p;
@@ -1112,10 +1112,8 @@
         }
         else { for (int q = 0; q < n; ++q) dRef[q] = dv[q]; luSolveN<N>(dRef.data()); }
         double m1 = 0.0, m2 = 0.0;
-        for (int q = 0; q < n; ++q) {
-            double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += (Ji[q * n + l] - Jf[q * n + l]) * dRef[l];
-            gtmp[q] = a; m1 = std::max(m1, std::fabs(dRef[q]));
-        }
+        blockMul<false>(Ji.data(), Jf.data(), dRef.data(), gtmp.data(), bsz.data(), n);
+        for (int q = 0; q < n; ++q) m1 = std::max(m1, std::fabs(dRef[q]));
         if (wiOk) {
 #if defined(GMK_KMT_AVX2)
             if constexpr (N >= 1 && N <= 8) {
@@ -1238,7 +1236,7 @@
                 double e = 0.0;                                                // i(v) - i_lin(v) ~ i'' (|point - vJ| + |dv|/2) |dv| ; i''/i' = curv
                 for (int q = 0; q < n; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
                 if (e < stepTol) {
-                    for (int q = 0; q < n; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * n + l] * dv[l]; cur[q] += a; }
+                    blockMul<true>(Ji.data(), nullptr, dv.data(), cur.data(), bsz.data(), n);
                     curOk = true; ++samples; iters += it; maxit = std::max<long>(maxit, it); return true;
                 }
             }

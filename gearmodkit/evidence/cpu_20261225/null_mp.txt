@@ -1,0 +1,12 @@
+mp    60 Hz  -18 dBFS ref truth fails 0 | base  -195.9 dB it 1.0001 fails 0 | p2  -205.5 dB it 1.0005 fails 0 | tol6  -195.9 dB it 1.0001 fails 0 | tol5  -195.1 dB it 1.0000 fails 0
+mp    60 Hz    0 dBFS ref truth fails 0 | base  -198.4 dB it 1.0001 fails 0 | p2  -189.8 dB it 1.0005 fails 0 | tol6  -175.0 dB it 1.0001 fails 0 | tol5  -175.0 dB it 1.0001 fails 0
+mp    60 Hz   20 dBFS ref truth fails 0 | base  -154.6 dB it 1.0447 fails 0 | p2  -145.4 dB it 1.0435 fails 0 | tol6  -133.5 dB it 1.0273 fails 0 | tol5  -114.4 dB it 1.0148 fails 0
+mp  1000 Hz  -18 dBFS ref truth fails 0 | base  -170.8 dB it 1.0001 fails 0 | p2  -182.9 dB it 1.0005 fails 0 | tol6  -170.8 dB it 1.0001 fails 0 | tol5  -170.1 dB it 1.0001 fails 0
+mp  1000 Hz    0 dBFS ref truth fails 0 | base  -156.5 dB it 1.0208 fails 0 | p2  -144.6 dB it 1.0005 fails 0 | tol6  -137.3 dB it 1.0832 fails 0 | tol5  -128.3 dB it 1.0001 fails 0
+mp  1000 Hz   20 dBFS ref truth fails 0 | base  -173.1 dB it 1.3003 fails 0 | p2  -148.6 dB it 1.3019 fails 0 | tol6  -153.2 dB it 1.1524 fails 0 | tol5  -132.4 dB it 1.0780 fails 0
+mp  5000 Hz  -18 dBFS ref truth fails 0 | base  -142.6 dB it 1.0001 fails 0 | p2  -141.3 dB it 1.0005 fails 0 | tol6  -139.9 dB it 1.0001 fails 0 | tol5  -139.9 dB it 1.0001 fails 0
+mp  5000 Hz    0 dBFS ref truth fails 0 | base  -166.8 dB it 1.0001 fails 0 | p2  -166.8 dB it 1.0006 fails 0 | tol6  -136.9 dB it 1.0001 fails 0 | tol5  -118.1 dB it 1.0001 fails 0
+mp  5000 Hz   20 dBFS ref truth fails 0 | base  -166.4 dB it 2.7370 fails 0 | p2  -166.4 dB it 2.7371 fails 0 | tol6  -146.9 dB it 2.2549 fails 0 | tol5  -129.1 dB it 1.7755 fails 0
+mp 15000 Hz  -18 dBFS ref truth fails 0 | base  -132.7 dB it 1.0001 fails 0 | p2  -133.7 dB it 1.0005 fails 0 | tol6  -122.6 dB it 1.0001 fails 0 | tol5  -112.2 dB it 1.0001 fails 0
+mp 15000 Hz    0 dBFS ref truth fails 0 | base  -148.0 dB it 1.3907 fails 0 | p2  -148.0 dB it 1.3912 fails 0 | tol6  -128.0 dB it 1.0001 fails 0 | tol5  -116.7 dB it 1.0001 fails 0
+mp 15000 Hz   20 dBFS ref truth fails 0 | base  -164.1 dB it 6.2465 fails 0 | p2  -164.1 dB it 6.2469 fails 0 | tol6  -145.4 dB it 5.4162 fails 0 | tol5  -123.7 dB it 4.7507 fails 0
