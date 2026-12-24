@@ -214,7 +214,8 @@ def _run_wrdata_batch(ng, td, deck_lines, out_name='fit_out.txt', timeout=60.0):
     cir_path = os.path.join(td, 'fit.cir')
     with open(cir_path, 'w', encoding='utf-8') as fh:
         fh.write('\n'.join(deck_lines))
-    r = subprocess.run([ng, '-b', 'fit.cir'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=td, timeout=timeout)
+    from gmk.core import run_cmd
+    r = run_cmd([ng, '-b', 'fit.cir'], timeout=timeout, cwd=td, exit_on_error=True, mem=True)
     if os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
         rows = []
         with open(out_path, encoding='utf-8', errors='replace') as fh:
@@ -428,11 +429,8 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             open(cir, 'w', encoding='utf-8').write(deck)
             ng = shutil.which('ngspice_con') or shutil.which('ngspice')
             _to = float(os.environ.get('GMK_TIMEOUT', '60') or '60')
-            try:
-                r = subprocess.run([ng, '-b', cir], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=td, timeout=_to)
-            except subprocess.TimeoutExpired:
-                print(f'FAIL timeout after {_to:g}s (ngspice)', file=sys.stderr)
-                sys.exit(3)
+            from gmk.core import run_cmd
+            r = run_cmd([ng, '-b', cir], timeout=_to, cwd=td, exit_on_error=True, mem=True)
             if r.returncode > 1 or (r.returncode != 0 and 'error' in (r.stderr or '').lower()):
                 print(f'FAIL curve-check: ngspice exited with rc={r.returncode}: {(r.stderr or r.stdout).strip()[:200]}', file=sys.stderr)
                 return False

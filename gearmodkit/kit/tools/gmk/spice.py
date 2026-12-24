@@ -4,6 +4,7 @@ from gmk.core import (
     usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION,
     ngspice_bin, install_hint, register_opamps_from_lib, register_opamps_from_spec, run_cmd, setpos, sha, xfmr_params,
 )
+from gmk.inputs import MAX_FREQ_POINTS, fail, freq_range
 import audit_netlist, check_sync
 
 # ---------------------------------------------------------------- spice (ngspice deck from the netlist + THD sweep)
@@ -336,7 +337,7 @@ def run_ngspice(text, workdir=None):
     d = workdir or tempfile.mkdtemp(prefix='gmk_')
     try:
         p = os.path.join(d, 'x.cir'); open(p, 'w', encoding='utf-8').write(text)
-        r = run_cmd([ng, '-b', 'x.cir'], default_timeout=600.0, cwd=d, exit_on_error=True)
+        r = run_cmd([ng, '-b', 'x.cir'], default_timeout=600.0, cwd=d, exit_on_error=True, mem=True)
         return r.stdout + r.stderr
     finally:
         if not workdir: shutil.rmtree(d, ignore_errors=True)
@@ -455,17 +456,20 @@ def cmd_spice(a):
     lin_vecs = f'v({po[0]}) v({po[1]})' if (po[1] and po[1] != '0') else f'v({po[0]})'
     if mode == 'ac':                                      # small-signal FR at the .op point: same csv as gmk ac
         import tempfile
-        rng = opt['--f'] if ':' in opt['--f'] else '10:40000:48'
-        f0, f1, nd = rng.split(':')
+        f0, f1, nd = freq_range(opt['--f'] if ':' in opt['--f'] else '10:40000:48', example='10:40000:48')      # nd = points per decade
+        dec = math.log10(f1 / f0)
+        if nd * dec > MAX_FREQ_POINTS: fail(f'--f {opt["--f"]}: {nd} per decade over {dec:.1f} decades is more than {MAX_FREQ_POINTS} points; example: --f 10:40000:48')
+        # ngspice steps by exp(ln(f1/f0) / floor(nd*decades)): under one step that is a division by 0 and a sweep that never ends (--f 1000:1100:2, 13 GB). Such a range is swept in one step: f0 and f1.
+        sweep = f'dec {max(nd, math.floor(1 / dec) + 1)} {f0:.12g} {f1:.12g}' if dec else f'lin 1 {f0:.12g} {f0:.12g}'
         src = (f'V_IN0 {pin[0]} 0 dc 0 ac 0.5\nV_IN1 {pin[1]} 0 dc 0 ac 0.5 180' if (pin[1] and pin[1] != '0') else f'V_IN0 {pin[0]} 0 dc 0 ac 1')
         td = tempfile.mkdtemp(prefix='gmk_ac_')
         try:
             out = os.path.join(td, 'h.txt')
-            an = f'.control\nac dec {int(nd)} {f0} {f1}\nlet h = {expr}\nwrdata h.txt h\n.endc'
+            an = f'.control\nac {sweep}\nlet h = {expr}\nwrdata h.txt h\n.endc'
             text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
             o = run_ngspice(text, td)
             if not os.path.exists(out): raise SystemExit('FAIL ngspice:\n' + '\n'.join(l for l in o.splitlines() if 'rror' in l)[:800])
-            d = np.loadtxt(out); h = d[:, 1] + 1j * d[:, 2]
+            d = np.loadtxt(out, ndmin=2); h = d[:, 1] + 1j * d[:, 2]
         finally:
             shutil.rmtree(td, ignore_errors=True)
         rows = [head(), f'# in {opt["--in"]} out {opt["--out"]} | .ac at the .op point | OPEN: {", ".join(open_) or "-"}'
