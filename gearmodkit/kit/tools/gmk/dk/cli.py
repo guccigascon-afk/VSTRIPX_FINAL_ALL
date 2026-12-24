@@ -96,7 +96,10 @@ def dk_nl(a):
              [--at N1,N2] [--per 30] [--ana 10] [--ppc auto] [--core off] [--csv f.csv]
              --at: level measured at those nodes (e.g. a transformer primary); csv adds thd_pct
       dk fit <net> ... --param T1_SAT --target target.csv   one named core parameter, bisection on the FIT row (first row),
-             the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`"""
+             the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`
+      dk fit <net> --map m --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k" [--spec ...] --src ID     T1_SAT from the distortion line of the datasheet: builds the test circuit itself
+             (source, rs, T1 with the ratio of the netlist and LM, DCR, K of the map, rl), fits the first --spec, checks the others, prints the sync_map row. Level = across the primary;
+             0dBm@600 = 0 dBm in 600 ohm; `<1%` = a limit; several windings: as wired in the netlist, or pri=series|parallel|P1, sec=series|parallel|S1"""
     _raw_a = list(a)
     import numpy as np, dk_engine as dk
     mode, a = a[0], list(a[1:])
@@ -121,11 +124,19 @@ def dk_nl(a):
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '', '--opamp': '',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
+    xf = None
+    if mode == 'fit' and '--xfmr' in a:                    # --spec may be given several times
+        sp_ = []; o_ = {'--xfmr': None, '--src': None}; take_opts(a, o_)
+        while '--spec' in a: q_ = {'--spec': None}; take_opts(a, q_); sp_.append(q_['--spec'])
+        xf = (o_['--xfmr'], sp_, o_['--src'])
     take_opts(a, opt)
     opt['--no-sym-fold'] = _no_sym_fold; opt['_raw_a'] = _raw_a
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
+    if xf:
+        from gmk.dk.xfmr_spec import fit_xfmr
+        return fit_xfmr(net, opt, *xf)
     if mode == 'thd': _levels(opt['--levels'])                            # '' / abc / nan / 100 levels: one FAIL line before any simulation
     if mode == 'verify-cpp':                                             # a bad number here used to surface as a traceback after the emit + g++ steps
         for k_, ex_, kw_ in (('--level', '0', {}), ('--f', '1000', {'positive': True}), ('--dur', '0.05', {'positive': True}), ('--bench-sec', '0.5', {'positive': True}),

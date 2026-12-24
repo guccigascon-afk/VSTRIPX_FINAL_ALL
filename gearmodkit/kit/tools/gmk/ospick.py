@@ -172,7 +172,7 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None):
         r = subprocess.run([exe, repr(fs8), *fl], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
         if not strict and (r.returncode or r.stdout.strip() != '0'): return None
         if r.returncode or r.stdout.strip() != '0':
-            _lines = []
+            _lines = []; levels = levels or opt.get('levels')
             stuck = next((f'. Stuck part: {t_}' for ln in r.stderr.splitlines() if ln.startswith('stuck_at p=') for t_ in [_stuck_part(net, opt, fs8, ln)] if t_), '')
             for ln in [l_ for l_ in r.stderr.strip().splitlines() if not l_.startswith('stuck_at')][:4]:
                 m_si = re.match(r'^sig_idx=(\d+)\s+(.*)$', ln)
@@ -198,7 +198,7 @@ def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_
     for d_ in dk_setup(net, {**opt, '--set': posn[0], '--linearize': ''})['devs']:
         if d_['kind'] != 'CORE' and d_['ref'] not in refs_: refs_.append(d_['ref'])
     def render(ps, lin, k, cs, strict=True):
-        ys = oracle_runs(gmk, net, {**opt, '--set': ps, '--linearize': lin}, float(fs * k), [amp(l) * wave(sn, fs * k, n) for sn, l in cs], strict, levels=[f'{l:g} dBu' for _, l in cs])
+        ys = oracle_runs(gmk, net, {**opt, '--set': ps, '--linearize': lin, 'levels': [f'{l:g} dBu' for _, l in cs]}, float(fs * k), [amp(l) * wave(sn, fs * k, n) for sn, l in cs], strict)
         return None if ys is None else [resample_poly(y, 1, k)[w] for y in ys]
     with ThreadPoolExecutor(2) as ex:
         own = dict(zip(posn, ex.map(lambda ps: render(ps, '', osf, cases), posn)))

@@ -59,7 +59,7 @@ gmk.py stage [check S0|S1|S2 | next] [--root P] [--json]  # cổng giai đoạn 
 gmk.py study [check|digest] [--root P] [--json]            # kiểm CASE_STUDY.md và tóm tắt telemetry.jsonl (1 trang)
 gmk.py anchor <net> --targets targets.tsv [--root P] [--in A] [--out B] [--save <project>/evidence/anchor_main.txt]   # Lớp 5: neo bench công khai (có holdout)
 gmk.py lock <net> [--name R3]               # block PASS: audit, ghi sha + bảng thay đổi sinh từ diff vào sổ
-gmk.py ac <net> --in A --out B [--map sync_map.tsv] [--set SW1=HI,SW4?30=HI,P1=0.5] [--close D1:A-K] [--csv f.csv] [--sens 5%]
+gmk.py ac <net> --in A --out B [--map sync_map.tsv] [--models lib] [--set SW1=HI,SW4?30=HI,P1=0.5] [--close D1:A-K] [--csv f.csv] [--sens 5%]
                                             # --map: biến áp ghép (REF_LM, _DCR_P/S, _K) giống spice; không --map = lý tưởng như cũ
 gmk.py spice op|thd|ac <net> --models spice/models.lib --map sync_map.tsv [--set ..] [--load OUT_P,OUT_N=24k] --in A,B --out C,D [--f 20 | --f 10:40000:48 cho ac] [--levels 0,10,20] [--ppc 256] [--csv thd.csv]
 gmk.py spice ac <net> ... --sens 20%        # độ nhạy khi có đèn/transistor: mỗi R/C/L, mỗi hằng số trong map, tham số chính của card đèn/transistor ±20%, bảng như `ac --sens`
@@ -69,13 +69,15 @@ gmk.py spice ac <net> ... --config "LOW=SW1=LO;HIGH=SW1=HI" --at 15,1000,30000 [
 gmk.py ear a.csv b.csv | a.wav b.wav [--null -90] [--align] [--abs-gain] [--ch N] | --thd [--band 20000] a.wav b.wav   (> ear_x.txt để trích)
                                             # --align bù trễ + gain (capture); --abs-gain chấm cả gain (cùng kích thích, cùng đơn vị)
                                             # csv FR, hoặc csv quét THD (spice thd / bảng đích in_dbu,thd_pct|thd_max_pct)
-gmk.py dk fr|ir <net> --in A --out B [--map sync_map.tsv] [--set ..] [--fs 48000] [--os 4] [--csv f.csv] [--wav ir.wav]
+gmk.py dk fr|ir <net> --in A --out B [--map sync_map.tsv] [--models lib] [--set ..] [--fs 48000] [--os 4] [--csv f.csv] [--wav ir.wav]
                                             # DK tuyến tính từ netlist: H(z) tự kiểm với ac (song tuyến), ir = đệ quy thời gian
 gmk.py dk match models.lib matched.lib       # card chỉ giữ tham số DC dk dùng (in phần bỏ = trục b)
 gmk.py dk op|thd <net> --models matched.lib --map sync_map.tsv [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--at N1,N2] [--f 1000] [--levels ..] [--ppc auto] [--core on|off] [--linearize REF*]
                                             # csv giống spice thd; in Newton (vòng, không hội tụ), nút thả nổi DC, cond sau cân bằng
 gmk.py dk fit <net> --models matched.lib --map sync_map.tsv --in A,B --out C,D --param T1_SAT --target target.csv [--csv out.csv]
                                             # fit một tham số *_SAT theo dòng đầu target.csv, các dòng sau để kiểm
+gmk.py dk fit <net> --map sync_map.tsv --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k" [--spec ...] --src <id>
+                                            # T1_SAT từ dòng méo của datasheet: tự dựng mạch thử (tỉ số ở netlist; LM, DCR, K ở map), in dòng sync_map; 0dBm@600 được; pri=/sec= chọn cách nối cuộn
 gmk.py dk bridge <net> --models lib --map m --in A --out B --outdir dsp --name ns [--set ..|--config ..] [--os 8|4|2]
                                             # <ns>_dk.h + CompModel.h/Params.h/Block.h cho VDL_COMP_DSP_Base: 1.0 FS = 1 V;
                                             # núm plugin = Drive, Output, Mix, mỗi pot (mặc định vị trí --set), chọn config; OS 8x
