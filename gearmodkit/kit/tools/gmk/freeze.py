@@ -10,9 +10,9 @@
      the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
      those files are re-run too, os_pick at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp (checked by the gate).
-Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = FAIL. One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
+Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
 import os, re, shlex, subprocess, sys, tempfile, shutil
-from gmk.core import GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
+from gmk.core import EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, parse_dsp_stamp, find_ledger
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
 
 TOL = 0.5
@@ -275,5 +275,9 @@ def cmd_freeze(a):
     if seen == 0: bad.append('no verify_cpp / audit4b / cpu evidence cited, nothing to re-run')
     print('\n'.join(lines))
     for b in bad: print('freeze      FAIL ' + b[:240])
-    print('=> FROZEN' if not bad else f'=> NOT FROZEN ({len(bad)})')
-    sys.exit(0 if not bad else 1)
+    wait = re.search(r'^=> PASS KÈM (\d+) ACCEPT CHƯA DUYỆT', last)       # only --allow-accept lets such a check through: the verdict says so, as `check` does
+    if bad: print(f'=> NOT FROZEN ({len(bad)})'); sys.exit(EXIT_FAIL)
+    if wait:
+        print(f'freeze      {wait.group(1)} ACCEPT line(s) no human approved: a person writes `<file><TAB><sha256>` rows in a file outside the Project, then `freeze --approvals FILE`')
+        print(f'=> FROZEN WITH {wait.group(1)} UNAPPROVED ACCEPT'); sys.exit(EXIT_ACCEPT_PENDING)
+    print('=> FROZEN'); sys.exit(EXIT_PASS)
