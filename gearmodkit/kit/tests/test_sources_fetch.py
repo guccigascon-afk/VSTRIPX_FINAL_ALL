@@ -94,6 +94,16 @@ try:
     lp = P + '/sources/search_log.tsv'; L = open(lp).read().splitlines()
     open(lp, 'a').write('S099\tweb\thttps://x.example/q?MX400\tOPENED\t2026-12-07\tsources/ev/S003.txt\t' + 'ab' * 32 + '\tFOUND\ttool=WebFetch(condensed)\n')
     rc, o = run('sources', 'audit'); chk('12 legacy tool=WebFetch row -> audit FAIL (tool=webfetch)', 'S099' in o and 'tool=webfetch' in o.lower())
+    # Task 1.3: _pending save on quote miss, grep excludes manifest/fetch_ledger/search_log, _html_text keeps [LINK: ...], :NO_TEXT tag
+    rc, o = run('sources', 'fetch', 'web', B + '/ok?kw=MX400')
+    chk('13a quote miss saves _pending/*.txt', rc != 0 and '_pending/' in o and os.path.isdir(P + '/sources/ev/_pending') and any(f.endswith('.txt') for f in os.listdir(P + '/sources/ev/_pending')))
+    rc, o = run('sources', 'grep', 'MX400')
+    chk('13b sources grep excludes search_log.tsv / manifest.tsv / fetch_ledger.tsv', rc == 0 and 'search_log.tsv' not in o and 'manifest.tsv' not in o and 'fetch_ledger.tsv' not in o)
+    sys.path.insert(0, os.path.dirname(G))
+    import gmk.sources as _gs
+    _tx, _ = _gs._html_text('<a href="https://example.com/model.lib">Download SPICE</a>')
+    chk('13c _html_text preserves .lib/.pdf/.cir/.zip href as [LINK: ...]', '[LINK: https://example.com/model.lib]' in _tx)
+    chk('13d short HTTP 200 tagged :NO_TEXT in sources.py', ':NO_TEXT' in open(os.path.join(os.path.dirname(G), 'gmk', 'sources.py'), encoding='utf-8').read())
 except Exception as e:
     fails.append('crash: %r' % (e,))
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 26); sys.exit(1 if fails else 0)
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 30); sys.exit(1 if fails else 0)
