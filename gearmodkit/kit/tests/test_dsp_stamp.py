@@ -87,6 +87,7 @@ try:
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
     if rlk.returncode != 0:
         raise RuntimeError(f"lock failed: {rlk.stdout}\n{rlk.stderr}")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(P, "netlist/T.net")
     nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
 
     stamp = gm.dsp_stamp_line(P)   # 0.14.1: the line audit-4b / verify-cpp write; hand-run evidence (cpu) gets it from `gmk.py dsp-stamp`
@@ -215,7 +216,7 @@ try:
     # ---- việc 3 (X3): S1 gate. bom_args in Gate -> check re-runs bom-diff with the saved flags
     def bom_setup(r2="10k"):
         open(os.path.join(P, "bom.csv"), "w").write(f"refs,value,qty\nR0 R1,10k,2\nR2,{r2},1\nD1,D_TEST,1\n")
-        d_ = open(dec_p, encoding="utf-8").read().replace("- dsp_src:", "- bom_args: bom.csv --board MAIN\n- dsp_src:", 1)
+        d_ = open(dec_p, encoding="utf-8").read().replace("- bom_args: sources/BOM.csv\n", "- bom_args: bom.csv --board MAIN\n", 1)
         open(dec_p, "w", encoding="utf-8").write(d_)
     reset(); bom_setup(); r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     if r.returncode != 0 or "S1 bom" not in r.stdout: fails.append("X3 control: matching BOM must PASS and be listed\n" + r.stdout[-500:])

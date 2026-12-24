@@ -81,6 +81,7 @@ try:
        "## Netlist (nguồn duy nhất)\n| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n")
     r = run("lock", "netlist/T.net", "--name", "R1", "--root", ".")
     assert r.returncode == 0, r.stdout + r.stderr
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(P, "netlist/T.net")
     nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
     stamp = gm.dsp_stamp_line(P)
     wr("verify_cpp_t.txt", f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n"
@@ -111,6 +112,8 @@ try:
     new = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
     for f in ("DECISIONS.md", "verify_cpp_t.txt", "audit4b_t.txt"):
         wr(f, rd(f).replace(old, new))
+    r = run(*REL); must("C4 netlist edited + sha re-written: the parts list of the drawing sees it (E1 H6)", r.returncode == 1 and "bom-diff" in r.stdout and "R2" in r.stdout, r)
+    s1_ready(P, "netlist/T.net")      # ... and the parts list re-typed as well
     r = run(*REL)
     must("C4a netlist edited + sha re-written: check --release is blind (rc 0, documents the hole)", r.returncode == 0 and last(r) == "=> PASS", r)
     must("C4b ... but the output says freeze was not run", "freeze" in freeze_line(r) and "gmk.py freeze" in freeze_line(r), r)

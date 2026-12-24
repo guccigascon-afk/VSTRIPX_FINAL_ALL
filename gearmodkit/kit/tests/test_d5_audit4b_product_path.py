@@ -166,6 +166,7 @@ def make_project(p_dir, tgmk):
     )
     rlk = run_gmk(tgmk, p_dir, 'lock', 'netlist/T.net', '--name', 'R1', '--root', '.')
     assert rlk.returncode == 0, f'lock failed:\n{rlk.stdout}\n{rlk.stderr}'
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(p_dir, 'netlist/T.net')
     nsha = gm.sha(os.path.join(p_dir, 'netlist', 'T.net'), 8)
     stamp = gm.dsp_stamp_line(p_dir)
 

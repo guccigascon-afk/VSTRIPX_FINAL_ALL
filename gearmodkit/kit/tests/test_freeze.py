@@ -173,6 +173,7 @@ def main():
         rlk = run_gmk(P, 'lock', 'netlist/CE_R1.net', '--name', 'R1', '--root', '.')
         if rlk.returncode != 0:
             raise RuntimeError(f'lock failed: {rlk.stdout}\n{rlk.stderr}')
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(P, 'netlist/CE_R1.net')
         nsha = gm.sha(os.path.join(P, 'netlist', 'CE_R1.net'), 8)
 
         # Append final PASS block citing verify_cpp, audit4b, cpu

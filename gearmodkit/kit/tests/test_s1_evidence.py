@@ -36,6 +36,10 @@ with tempfile.TemporaryDirectory(prefix='gmk_s1ev_') as td:
     p = proj(); sub(p, r'^(R5\s+R\s+)10k', 'R5  R     1k ', 'netlist', 'REF.net'); rc, o = run(GMK, 'lock', 'netlist/REF.net', '--name', 'x', '--note', 'test', '--root', p)
     rc, o = release(p); r = rows(o); chk('R5 10k on the drawing, 1k in the netlist: blocked by bom-diff, the part is named', rc == 1 and r['bom-diff'].startswith('FAIL') and 'R5' in r['bom-diff'], o)
 
+    p = proj(); shutil.copy(os.path.join(p, 'netlist', 'REF.net'), os.path.join(p, 'netlist', 'REF_R2.net')); sub(p, r'^(R5\s+R\s+)10k', 'R5  R     22k', 'netlist', 'REF_R2.net'); rc, o = run(GMK, 'lock', 'netlist/REF_R2.net', '--name', 'r2', '--note', 'mod: less level', '--root', p); assert rc == 0, o
+    rc, o = release(p); r = rows(o); chk('a mod (r2 locked after r1): bom-diff and netgen judge the netlist of the drawing, and say which', r['bom-diff'].startswith('PASS') and 'REF.net' in r['bom-diff'] and r['netgen'].startswith('PASS'), o)
+    chk('... the audit-diff of r1 does not cover r2', r['audit-diff'].startswith('FAIL') and 'STALE' in r['audit-diff'], o)
+
     # NONE + reason: for what the outside world may not give (test points, netgen on this computer); never for the values and never silent
     for k, key, line, ok in (('op-compare', 'op_args', 'NONE the maker prints no voltages', True), ('op-compare', 'op_args', 'NONE', False), ('netgen', 'netgen', 'NONE netgen-lvs does not run on this computer', True), ('netgen', 'netgen', 'NONE', False), ('bom-diff', 'bom_args', 'NONE no parts list', False)):
         p = proj(); os.remove(os.path.join(p, 'tests', 'netgen_ref.txt')) if k == 'netgen' else sub(p, rf'^- {key}:.*\n', '', 'DECISIONS.md'); sub(p, r'^- schematic:', f'- {key}: {line}\n- schematic:', 'DECISIONS.md')

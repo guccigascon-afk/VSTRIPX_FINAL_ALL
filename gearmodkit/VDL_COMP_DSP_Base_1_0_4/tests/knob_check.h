@@ -25,7 +25,8 @@ inline int knobs_as_named(){
   std::printf("FAIL the knob %s does not do what its name says: at %g the output is %+.2f dB from what it should be, error %.1f dB below it (Block.h: targets)\n",knob,at,20*std::log10(std::max(g,1e-12)/std::max(w,1e-12)),20*std::log10(std::max(w,1e-12)/std::max(e,1e-12)));return true;};
  const Buf wet=run(1,-1,0); Buf dry(2*N,0.f),x=input(1); for(int c=0;c<2;++c)for(int i=latency;i<N;++i)dry[size_t(c*N+i)]=x[size_t(c*N+i-latency)];
  const float db[]={-1e9f,-6.f,6.f,1e9f};
- if(D>=0){for(float v:db){v=std::clamp(v,kMin[D],kMax[D]);if(differ("drive",v,run(1,D,v),run(std::pow(10.,v/20.),-1,0)))return 6;}said+="drive, ";}
+ // loud enough to bend: through a clean circuit a Drive that works on the output would look the same
+ if(D>=0){for(float v:db){v=std::clamp(v,kMin[D],kMax[D]);if(differ("drive",v,run(8,D,v),run(8*std::pow(10.,v/20.),-1,0)))return 6;}said+="drive, ";}
  if(O>=0){for(float v:db){v=std::clamp(v,kMin[O],kMax[O]);Buf w=wet;for(float& s:w)s=std::clamp(s*float(std::pow(10.,v/20.)),-16.f,16.f);if(differ("output",v,run(1,O,v),w))return 6;}said+="output, ";}
  if(M>=0){for(float v:{0.f,.3f,.5f,1.f}){v=std::clamp(v,kMin[M],kMax[M]);Buf w=dry;for(size_t i=0;i<w.size();++i)w[i]+=v*(wet[i]-w[i]);if(differ("mix",v,run(1,M,v),w))return 6;}said+="mix, ";}
  if(differ("bypass",1,run(1,-1,0,true),dry))return 6;

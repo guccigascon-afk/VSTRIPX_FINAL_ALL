@@ -35,12 +35,12 @@ def _netgen(root, text):
 
 def _audit_diff(root, text):
     """-> (state, message). Its verdict (FAIL, MODEL GAP, ACCEPT) is judged with the cited evidence; here: is there one of this circuit at all."""
-    locked = {r['sha'][:8] for r in net_rows(text)}; old = ''
+    now = [r['sha'][:8] for r in net_rows(text)][-1:]; old = ''
     for f in project_files(root, 'audit_diff*'):
         if not os.path.isfile(f) or not f.lower().endswith(('.txt', '.log')): continue
         n = os.path.relpath(f, root).replace(os.sep, '/'); b = read_text(f); v = re.findall(r'^=> (PASS|FAIL|MODEL GAP) audit-diff', b, re.M); on = re.findall(r'^# netlist \S+ sha256 ([0-9a-f]{8})', b, re.M)
         if not v or 'LAYER 1A' not in b: old = old or f'{n} holds no whole audit-diff run'; continue
-        if on and not set(on) & locked: old = f'STALE {n}: made on another netlist ({on[0]})'; continue
+        if on and now and now[0] not in on: old = f'STALE {n}: made on another netlist ({on[0]})'; continue
         return 'PASS', f'{n} (=> {v[-1]}' + ('' if on else ', it names no netlist') + ')'
     return ('FAIL', old) if old else ('', '')
 
@@ -56,7 +56,11 @@ def s1_evidence(root, cfg, text, net, which=('bom-diff', 'netgen', 'op-compare',
             continue
         if name in ('bom-diff', 'op-compare') and v:
             brd = board if name == 'op-compare' and '--board' not in v else []
-            rc, _, why = _tool(root, 's1_check.py', name, net, *v, *brd); out.append((name, 'FAIL' if rc else 'PASS', f'{name} {" ".join(v)}' + (f': {why}' if rc else ''))); continue
+            rc, _, why = _tool(root, 's1_check.py', name, net, *v, *brd); via = ''
+            for r in net_rows(text)[:-1] if rc and name == 'bom-diff' else []:      # a mod is no longer the drawing: the netlist it started from is; the change table of `lock` holds the rest
+                f = r['file'] or ''
+                if f and f != net and os.path.isfile(os.path.join(root, f)) and sha(os.path.join(root, f), 8) == r['sha'][:8] and not _tool(root, 's1_check.py', name, f, *v)[0]: rc, via = 0, f' ({r["name"]} {f}, the drawing before the changes that `lock` lists)'; break
+            out.append((name, 'FAIL' if rc else 'PASS', f'{name} {" ".join(v)}' + (f': {why}' if rc else via))); continue
         if name == 'audit-mutate':
             rc, o, why = _tool(root, 'audit_mutate.py', name, net, *board); score = next((l for l in o if l.startswith('Mutation score')), '')
             esc = [l.split('  ')[0] for l in o if l.endswith('ESCAPE!')]

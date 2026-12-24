@@ -139,6 +139,9 @@ try:
     )
     open(dec_p, 'w', encoding='utf-8').write(dec)
 
+    rc, o, _ = run_gmk('stage', 'check', 'S1', '--root', proj)
+    chk('stage check S1 names bom-diff, netgen and op-compare while they are missing', rc == 1 and all(f'{k} missing' in o for k in ('bom-diff', 'netgen', 'op-compare')), o)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(proj, 'netlist/DEMO_R1.net')
     rc, o, e = run_gmk('stage', 'check', 'S1', '--root', proj, '--json')
     chk('stage check S1 passes after lock + Gap map', rc == 0, o + e)
     rc, _, _ = run_gmk('stage', 'check', 'S2', '--root', proj)

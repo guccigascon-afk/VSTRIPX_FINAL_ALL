@@ -91,6 +91,7 @@ try:
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
     if rlk.returncode != 0:
         raise RuntimeError(f"lock failed: {rlk.stdout}\n{rlk.stderr}")
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); from s1_ready import s1_ready; s1_ready(P, "netlist/T.net")
     nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
     rst = run_gmk(P, "dsp-stamp", "--root", ".")
     if rst.returncode != 0:
