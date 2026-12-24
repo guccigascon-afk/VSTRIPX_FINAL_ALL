@@ -231,9 +231,16 @@ def main():
         rc_ = run_gmk(P, 'os-pick', '--cpu-only', '--dsp', 'dsp')
         for nm_, r_ in (('audit-4b 5 kHz', r5), ('os-pick --cpu-only', rc_)):
             if r_.returncode != 0: fails.append(f'setup {nm_} failed rc={r_.returncode}:\n{r_.stdout[-400:]}\n{r_.stderr[-400:]}')
-        open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(f'{stamp}\n# vst3 Frz.vst3 sha256 {"0" * 16}\nStrictness level: 10\nSUCCESS\n')
-        from gmk.gate.wrapper_gate import harness_sha      # typed too: no JUCE here (the real build: test_wrapper_gate.py)
-        open(os.path.join(P, 'evidence', 'wrapper.txt'), 'w', encoding='utf-8').write(f'{stamp}\n# vst3 T.vst3 sha256 {"0" * 16}\n# callback_rt sha256 {harness_sha()}\nPLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0\n# callback_rt (rc 0)\n=> PASS\n')
+        # no JUCE here (the real build: test_wrapper_gate.py): a stand-in .vst3 and a small callback_rt lie where the build leaves them, wrapper_check.py really runs it
+        from gmk.gate.validators import vst3_sha
+        bd = os.path.join(P, 'dsp', 'build', 'plugin'); vst = os.path.join(bd, 'T_artefacts', 'Release', 'VST3', 'Frz.vst3'); os.makedirs(os.path.dirname(vst)); open(vst, 'wb').write(b'\x7fELF stand-in')
+        src_ = os.path.join(td, 'cb.cpp'); open(src_, 'w', encoding='utf-8').write('#include <cstdio>\nint main(){std::puts("PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0");}\n')
+        rcb = gm.build_cpp(src_, os.path.join(bd, 'callback_rt' + ('.exe' if os.name == 'nt' else '')))
+        if rcb[0] != 0: raise RuntimeError(f'setup callback_rt failed: {rcb[1]}')
+        rw = subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py'), 'dsp', '--no-build'], cwd=P, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+        if rw.returncode: fails.append(f'setup wrapper_check rc={rw.returncode}:\n{rw.stdout}\n{rw.stderr}')
+        open(os.path.join(P, 'evidence', 'wrapper.txt'), 'w', encoding='utf-8').write(rw.stdout.replace(' --no-build', ' --juce /none/JUCE --save evidence/wrapper.txt'))
+        open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(f'{stamp}\n# vst3 Frz.vst3 sha256 {vst3_sha(vst)}\nStrictness level: 10\nSUCCESS\n')
 
         # Pre-check
         rchk = run_gmk(P, 'check', '--root', '.', '--release')
@@ -242,7 +249,7 @@ def main():
 
         # --- Positive test: gmk freeze must PASS => FROZEN ---
         rf = run_gmk(P, 'freeze', '--root', '.')
-        if rf.returncode != 0 or '=> FROZEN' not in rf.stdout:
+        if rf.returncode != 0 or '=> FROZEN' not in rf.stdout or not re.search(r'(?m)^wrapper\.txt +MATCH .*not built again', rf.stdout):
             fails.append(f'F0 positive freeze expected rc=0 FROZEN, got rc={rf.returncode}:\n{rf.stdout}\n{rf.stderr}')
 
         # --- Negative control 1: strip # cmd from audit4b -> FAIL ---
@@ -287,6 +294,7 @@ def main():
                 ('audit4b_5k.txt', f'# netlist netlist/CE_R1.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 5000 Hz @ -6 dBu, Oracle 8x) ===\n'
                  'Null (B-A re A rms)            -80.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  BỎ QUA\nH3   -90.0 /   -90.0 dBc  BỎ QUA\n=> BỎ QUA\n', 'no # cmd'),
                 ('os_pick_ce.txt', f'# netlist netlist/CE_R1.net sha256 {nsha}\n=> os-pick: use --os 8 in dk bridge\n', 'no `# cmd`'),
+                ('wrapper.txt', ''.join(l_ for l_ in rw.stdout.splitlines(True) if not l_.startswith('# cmd')), 'wrapper.txt: no `# cmd`'),
                 ('pluginval.txt', 'Strictness level: 10\nSUCCESS\n', 'check --release does not pass')):
             f_ = os.path.join(P, 'evidence', nm_); keep = open(f_, encoding='utf-8').read()
             open(f_, 'w', encoding='utf-8').write(body_)
@@ -297,7 +305,7 @@ def main():
     finally:
         shutil.rmtree(td, ignore_errors=True)
 
-    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS (freeze: positive FROZEN + 7 negative controls caught)')
+    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS (freeze: positive FROZEN + 8 negative controls caught)')
     sys.exit(1 if fails else 0)
 
 
