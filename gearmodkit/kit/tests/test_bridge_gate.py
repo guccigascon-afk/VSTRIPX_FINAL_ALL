@@ -188,10 +188,31 @@ def main():
             for f in ('ce_bjt.net', 'models.lib', 'sync_map.tsv'): shutil.copy(os.path.join(BS, f), td)
             r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'dk', 'emit', 'ce_bjt.net', '--models', 'models.lib', '--map', 'sync_map.tsv', '--in', 'IN', '--out', 'OUT', *load, '--config', 'MAIN=', '--name', 'ce', '--outdir', '.'], cwd=td, capture_output=True, text=True, encoding='utf-8'); hp = os.path.join(td, 'ce_dk.h')
             assert r.returncode == 0, r.stdout + r.stderr
-            cfg = {'dsp': ['ce_dk.h'], 'emit': ['ce_dk.h', '--in', 'IN', '--out', 'OUT']}; e = _regen_generated(td, cfg, os.path.join(td, 'ce_bjt.net')); print(f"{'PASS' if not e else 'FAIL'} header made again, {label}: {e}"); bad += bool(e)
+            cfg = {'dsp': ['ce_dk.h'], 'lib': ['./models.lib'], 'map': ['sync_map.tsv'], 'emit': ['ce_dk.h', '--in', 'IN', '--out', 'OUT']}; e = _regen_generated(td, cfg, os.path.join(td, 'ce_bjt.net')); print(f"{'PASS' if not e else 'FAIL'} header made again, {label}: {e}"); bad += bool(e)
             with open(hp, encoding='utf-8') as fh: s = fh.read()
             with open(hp, 'w', encoding='utf-8') as fh: fh.write(s.replace('constexpr int NS = ', 'constexpr int NS = 1'))
             e = _regen_generated(td, cfg, os.path.join(td, 'ce_bjt.net')); ok = len(e) == 1 and 'differs from a fresh' in e[0]; print(f"{'PASS' if ok else 'FAIL'} ... {label}, edited by hand: {e}"); bad += not ok
+            # E1 H3: the header names the library and map it was made with; the release is judged on those of the Gate
+            with open(hp, 'w', encoding='utf-8') as fh: fh.write(s)
+            shutil.copy(os.path.join(td, 'models.lib'), os.path.join(td, 'other.lib')); shutil.copy(os.path.join(td, 'sync_map.tsv'), os.path.join(td, 'other.tsv'))
+            for key, val, want in (('lib', ['other.lib'], 'other.lib'), ('lib', [], '- lib: models.lib'), ('map', ['other.tsv'], 'other.tsv'), ('lib', ['other.lib', 'models.lib'], '')):
+                e = _regen_generated(td, {**cfg, key: val}, os.path.join(td, 'ce_bjt.net')); ok = (len(e) == 1 and want in e[0]) if want else not e; print(f"{'PASS' if ok else 'FAIL'} ... {label}, Gate {key}: {' '.join(val) or '(none)'}: {e}"); bad += not ok
+    # E1 H2: the same project gives the same answer wherever it lies: `[v2]` in its path is no glob pattern, and a parent folder named fixtures or superseded is not a folder of the project
+    from gmk import freeze, stage
+    from gmk.gate.commands import _plugin_pluginval_errs
+    def project(td, pick=8):
+        for nm, tx in {'dsp/source/CompModel.h': '#pragma once\n#define GMK_DK_BRIDGE 1\nstatic constexpr int kOs = 8;\n', 'evidence/os_pick_x.txt': N.format(s=SHA) + f'=> os-pick: use --os {pick} in dk bridge\n', 'evidence/pluginval.txt': PV + 'Strictness level: 10\nSUCCESS\n',
+                       'evidence/cpu_product.txt': 'stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k', 'evidence/audit_diff.txt': '=> PASS audit-diff\n', 'CMakeLists.txt': 'juce_add_plugin(X)\n',
+                       'DECISIONS.md': '# X\n', **{f'evidence/audit4b_{f}.txt': A4.format(f=f, s=SHA, null='-80.0', v='=> B\u1ece QUA') for f in ('1000', '5000')}}.items():
+            os.makedirs(os.path.dirname(os.path.join(td, nm)), exist_ok=True)
+            with open(os.path.join(td, nm), 'w', encoding='utf-8') as fh: fh.write(tx)
+    see = lambda P: {'bridge gate': _bridge_gate(P, SHA, None, ''), 'stage next': stage._next_dsp(P, [{'file': 'netlist/x.net', 'sha': SHA}]), 'freeze: uncited files': tuple(sorted(os.path.basename(f) for f in l) for l in freeze._uncited_bridge(P, [], None, '')), 'pluginval of the plugin': _plugin_pluginval_errs(P)}
+    with tempfile.TemporaryDirectory() as td:
+        project(os.path.join(td, 'a')); plain = see(os.path.join(td, 'a')); project(os.path.join(td, 'bad'), 4); red = see(os.path.join(td, 'bad'))['bridge gate']; assert plain['bridge gate'] == (1, []) and red[1], (plain, red)
+        for d in ('amp [v2]', 'fixtures/amp', 'superseded/amp', 'fixtures/amp [v2]'):
+            P = os.path.join(td, 'x', d); project(P); got = see(P)
+            for k in plain: ok = got[k] == plain[k]; print(f"{'PASS' if ok else 'FAIL'} {k}, project at {d}: as anywhere else" + ('' if ok else f'\n  {got[k]}\n  expected {plain[k]}')); bad += not ok
+            project(P, 4); ok = _bridge_gate(P, SHA, None, '') == red; print(f"{'PASS' if ok else 'FAIL'} a wrong OS is seen at {d}"); bad += not ok
     # 0.16.20 stage guide: audit-diff FAIL does not move on; MODEL GAP moves on only once DECISIONS.md states it
     from gmk.stage import _next_dsp
     for label, body, dec, want in (('PASS moves on', '=> PASS audit-diff', '', False), ('FAIL stays at audit-diff', '=> FAIL audit-diff (2 row(s) above tolerance)', '', True),

@@ -13,9 +13,9 @@
      those files are re-run too: wrapper.txt (plugin = Engine: the callback_rt of the build on disk when its .vst3 still has the recorded sha256, else a fresh build in a copy, which needs JUCE), os_pick (the file with the heaviest OS; the others too when they are quick) at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
 Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
 import os, pathlib, re, shlex, subprocess, sys, tempfile, shutil
-from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, find_ledger, read_text
+from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, project_files, find_ledger, read_text
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
-from gmk.gate.bridge_gate import _ospick_counting
+from gmk.gate.bridge_gate import _bridge_models, _ospick_counting
 from gmk.gate.wrapper_gate import wrapper_files
 from gmk.spice import lib_tags
 import audit_netlist
@@ -201,13 +201,12 @@ CHEAP_S = 300        # the lighter os-pick files are re-run too when all of them
 def _uncited_bridge(root, cited, stamp, ledger=''):
     """-> ([audit4b/cpu files], [os_pick files to re-run], [os_pick files left out]) which `_bridge_gate` counts although the ledger does not cite them; ([], [], []) if not a bridge product.
     There is one os_pick file per setting: the one with the heaviest OS (the product has it) is always re-run, the others when they are cheap."""
-    import glob
     rd = read_text
-    if not any('GMK_DK_BRIDGE' in rd(f)[:400] for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True)): return [], [], []
+    if not _bridge_models(root): return [], [], []
     have = {os.path.realpath(os.path.join(root, c)) for c in cited}; out = []
     for pat in ('audit4b*.txt', 'cpu*.txt'):
-        for f in sorted(glob.glob(os.path.join(root, '**', pat), recursive=True)):
-            if 'superseded' in os.path.relpath(f, root).split(os.sep) or os.path.realpath(f) in have: continue
+        for f in project_files(root, pat):
+            if os.path.realpath(f) in have: continue
             if parse_dsp_stamp(rd(f)) == stamp: out.append(os.path.relpath(f, root))          # another stamp = STALE, the gate skips it as well
     os_of = {}; rows = net_rows(ledger)
     for f, _, oss in _ospick_counting(root, rows[-1]['sha'] if rows else None, ledger)[0]: os_of[f] = max([os_of.get(f, 0), *oss])

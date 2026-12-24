@@ -341,6 +341,10 @@ def load_manifest(path, root):
 # ---------------------------------------------------------------- Gate config + DSP stamp (0.14.1 / việc 1)
 OPENED = ('file', 'drawing')     # manifest kinds that are a document somebody opened
 
+def project_files(root, pat, skip=('superseded',)):
+    """Every file or folder under root whose name fits pat, sorted; what lies in a folder of the project named in skip is left out. Neither `[v2]` in the path of the project nor the name of a parent folder changes the answer."""
+    return [f for f in sorted(glob.glob(os.path.join(glob.escape(root), '**', pat), recursive=True)) if not set(skip) & set(os.path.relpath(f, root).replace('\\', '/').split('/'))]
+
 def gate_cfg(text):
     """`## Gate` bullets `- key: v1 v2 ...` -> {key: [v1, v2, ...]} (backticks, <placeholders> and ` (comment)` stripped). Text the reader does not see (md_visible) is no Gate line. `schematic:` = schematic_gate."""
     cfg = {}

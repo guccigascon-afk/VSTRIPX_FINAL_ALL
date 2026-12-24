@@ -189,7 +189,7 @@ def _src_parts(root, items, gear):
     for l in led.splitlines():
         if l.startswith('## '): sec = l[3:]
         elif sec.startswith('Bản đồ linh hồn') and l.startswith('|'): soul.append(l)
-    for f in sorted(glob.glob(os.path.join(root, 'netlist', '*.net'))):
+    for f in sorted(glob.glob(os.path.join(glob.escape(root), 'netlist', '*.net'))):
         for l in rd(f).splitlines():
             m = re.match(r'([A-Z][A-Za-z0-9]*)\s+([A-Z_]+)\s+(\S+)\s', l)
             if m:

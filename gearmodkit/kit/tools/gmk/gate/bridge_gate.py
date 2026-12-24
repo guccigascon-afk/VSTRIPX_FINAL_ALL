@@ -1,7 +1,7 @@
 """gmk.gate.bridge_gate — Bridge product release checks and regen checks."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import os, re, subprocess, sys
-from gmk.core import HERE, parse_dsp_stamp, sha
+from gmk.core import HERE, parse_dsp_stamp, project_files, sha
 from gmk.core import read_text
 
 
@@ -33,6 +33,10 @@ def _regen_generated(root, cfg, netp):
         m1 = re.search(r'\|\s*models\s+(\S+)\s+([0-9a-f]{8})\s*\|\s*map\s+(\S+)\s*\|', lines[0])
         if not m1: errs.append(f'{rel}: header line 1 has no `models <lib> <sha8> | map <file>` fields'); continue
         lib_p, lib_s, map_p = m1.group(1), m1.group(2), m1.group(3)
+        same = lambda f, key: any(os.path.realpath(os.path.join(root, f)) == os.path.realpath(os.path.join(root, g)) for g in cfg.get(key) or [])
+        off = [(key, f) for key, f in (('lib', lib_p), ('map', map_p)) if not same(f, key)]
+        if off:
+            errs += [f'{rel}: made with {f}, but the Gate has `- {key}: {" ".join(cfg.get(key) or ["(nothing)"])}`: the DSP is another circuit than the one that is checked. Make it again with the file of the Gate, or write `- {key}: {f}` there' for key, f in off]; continue
         if not os.path.isfile(os.path.join(root, lib_p)) or not os.path.isfile(os.path.join(root, map_p)):
             errs.append(f'{rel}: models/map named in the header are missing ({lib_p}, {map_p})'); continue
         if sha(os.path.join(root, lib_p), 8) != lib_s: errs.append(f'{rel}: STALE models {lib_p} changed since emit ({lib_s}->{sha(os.path.join(root, lib_p), 8)})')
@@ -168,8 +172,7 @@ def _ospick_misses(cfgs, ids, runs):
 
 def _bridge_models(root):
     """Every CompModel.h that `dk bridge` wrote for this project"""
-    import glob
-    return sorted(f for f in glob.glob(os.path.join(root, '**', 'CompModel.h'), recursive=True) if not {'superseded', 'fixtures'} & set(f.replace('\\', '/').split('/')) and 'GMK_DK_BRIDGE' in read_text(f)[:400])
+    return [f for f in project_files(root, 'CompModel.h', ('superseded', 'fixtures')) if 'GMK_DK_BRIDGE' in read_text(f)[:400]]
 
 def _constant_product(root, cfg, net_sha, ledger):
     """True: no nonlinear part is left in the `dk bridge` product (`nl ports 0` in every config of its headers, which the release makes again from the emit: line and the netlist)
@@ -212,11 +215,10 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
     from gmk.audit import product_controls
     fq = set(); ids, names = max((product_controls(os.path.dirname(os.path.dirname(c))) for c in cm), key=lambda x: len(x[1])); seen_cfg = set()      # the switch positions of the product
-    cfgs = max((_emit_cfgs(rd(h).splitlines()) for c in cm for h in glob.glob(os.path.join(os.path.dirname(c), '*_dk.h'))), key=len, default=[])
+    cfgs = max((_emit_cfgs(rd(h).splitlines()) for c in cm for h in glob.glob(os.path.join(glob.escape(os.path.dirname(c)), '*_dk.h'))), key=len, default=[])
     miss = _ospick_misses(cfgs, ids, [t for _, t, _ in picks]) if picks and len(cfgs) > 1 else []
     if miss: bad.append(f'no os-pick that counts for config {", ".join(miss)} of the product (it has {len(cfgs)}): run it once for all: `gmk.py os-pick <the same arguments> --config "{";".join(cfgs)}"`')
-    for f in sorted(glob.glob(os.path.join(root, '**', 'audit4b*.txt'), recursive=True)):
-        if 'superseded' in os.path.relpath(f, root).split(os.sep): continue
+    for f in project_files(root, 'audit4b*.txt'):
         body = rd(f); fr = set(re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', body))
         if not fr or not on_net(f, body): continue
         if cur_dsp is not None and parse_dsp_stamp(body) != cur_dsp: skipped.append(f'{os.path.basename(f)} (STALE dsp source)'); continue
@@ -226,7 +228,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     miss = [nm for k, nm in enumerate(names) if k not in seen_cfg] if len(names) > 1 else []
     if miss: bad.append(f'no audit-4b evidence that counts for config {", ".join(miss)} of the product (it has {len(names)}): run `audit-4b ... --dsp dsp --config "A=..;B=.."` with the text given to `dk bridge`')
     # 0.16.19: plugin facts of a product that a circuit engineer builds without reading C++: whole product in stereo (verify-cpp measures one mono core), and pluginval
-    cpu = [f for f in glob.glob(os.path.join(root, '**', 'cpu*.txt'), recursive=True) if 'superseded' not in os.path.relpath(f, root).split(os.sep)]
+    cpu = project_files(root, 'cpu*.txt')
     cpu_bodies = [(f, rd(f)) for f in cpu]
     cpu_ok = [b for _, b in cpu_bodies if 'stereo' in b.lower() and (cur_dsp is None or parse_dsp_stamp(b) == cur_dsp)]
     if not cpu_ok:
@@ -239,7 +241,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
         for b in cpu_ok:
             for em in _validate_cpu(b, 'cpu_product.txt'):
                 bad.append(em)
-    pv = [f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True) if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
+    pv = [f for f in project_files(root, 'pluginval*', ()) if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
     pv_res = [(rd(f), _validate_pluginval(rd(f), os.path.relpath(f, root).replace(os.sep, '/'), root)) for f in pv]
     pv_ok = [b for b, e in pv_res if not e]
     if not pv_ok: bad.append('no pluginval strictness 10 SUCCESS log (evidence/pluginval*.txt)' + ''.join(': ' + e[0] for _, e in pv_res[:1]))

@@ -3,7 +3,7 @@
 import os, re, shutil, sys
 from gmk.core import read_text, _cap_audit
 from gmk.core import (
-    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, OPENED, page_ok, parse_dsp_stamp, run_cmd, schematic_gate, section, sha,
+    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, OPENED, page_ok, parse_dsp_stamp, project_files, run_cmd, schematic_gate, section, sha,
 )
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
@@ -25,11 +25,10 @@ def _plugin_pluginval_errs(root):
     (deleting evidence/pluginval*.txt used to PASS, X16). Every pluginval*.txt|log outside superseded/ must be strictness 10 SUCCESS with no FAILED line. -> [error]"""
     import glob
     cm = os.path.join(root, 'CMakeLists.txt')
-    try: is_plugin = bool(glob.glob(os.path.join(root, '*.jucer'))) or (os.path.isfile(cm) and 'juce_add_plugin' in open(cm, encoding='utf-8', errors='replace').read())
+    try: is_plugin = bool(glob.glob(os.path.join(glob.escape(root), '*.jucer'))) or (os.path.isfile(cm) and 'juce_add_plugin' in open(cm, encoding='utf-8', errors='replace').read())
     except OSError: is_plugin = False
     if not is_plugin: return []
-    logs = sorted(f for f in glob.glob(os.path.join(root, '**', 'pluginval*'), recursive=True)
-                  if os.path.isfile(f) and f.lower().endswith(('.txt', '.log')) and 'superseded' not in os.path.relpath(f, root).split(os.sep))
+    logs = [f for f in project_files(root, 'pluginval*') if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
     if not logs: return ['plugin product (juce_add_plugin / .jucer in the Project root) without a pluginval log: run pluginval --strictness-level 10 and keep evidence/pluginval*.txt']
     errs = []
     for f in logs: errs += _validate_pluginval(open(f, encoding='utf-8', errors='replace').read(), os.path.relpath(f, root).replace(os.sep, '/'), root)
