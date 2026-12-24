@@ -1170,11 +1170,22 @@
         return false;
     }
 
+    // An op-amp's anti-windup starts or ends between vJ (where the kept slopes were taken) and v: the slope jumps there, and slopes from the other side throw the point back, 4 iterations each
+    // time round, for ever (MP566 pink noise +5.23 dBu, 1 sample). dk_engine.py takes new slopes at every point. Below 3 VHALF this is always false.
+    bool windupChanged() const noexcept {
+        if constexpr ((GMK_DEV_MASK & (1u << 5)) != 0)
+            for (auto& d : dev) if (d.kind == 5) {
+                const double lim = 3.0 * d.p[3];
+                if ((std::fabs(vJ[d.k + 1] - d.p[2]) > lim) != (std::fabs(v[d.k + 1] - d.p[2]) > lim)) return true;
+            }
+        return false;
+    }
+
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
-        double prev = 1e300, rprev = 1e300;
+        double prev = 1e300;
         for (int it = 1; it <= maxiter; ++it) {
-            bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
+            const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
 #if defined(GMK_KMT_AVX2)
             if constexpr (N >= 1 && N <= 8) {
@@ -1198,10 +1209,6 @@
                 dv[q] = -acc; finite &= std::isfinite(acc); rmax = std::max(rmax, std::fabs(acc));
             }
             if (!finite) { ++samples; iters += it; ++fails; return false; }
-            // The residual grew on kept slopes: the last step landed where they do not hold (the anti-windup of an op-amp starts there). They would throw the point back, 4 iterations each
-            // time round, for ever; take the slopes of this point, as dk_engine.py does at every point. 1e-8 = the residual floor of the exit below.
-            if (!needJ && rmax > std::max(rprev, 1e-8)) { eval(v.data(), cur.data(), Ji.data()); needJ = true; }
-            rprev = rmax;
             if (needJ) {
                 for (int q = 0; q < n; ++q) vJ[q] = v[q];
                 if (it != 1 || damped || stepTol <= 0.0 || !luValid || !jfOk || !tryKeptN<N>(stepTol)) {
@@ -1235,7 +1242,7 @@
                 }
             }
             if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
-            if (clamped || dmax > 0.25 * prev) luValid = false;
+            if (clamped || dmax > 0.25 * prev || windupChanged()) luValid = false;
             prev = dmax;
         }
         ++samples; iters += maxiter; maxit = std::max<long>(maxit, maxiter); ++fails; return false;
