@@ -208,6 +208,8 @@ try:
 
     # --- prose that begins with the word is still read as the line (a guess could stand there), but the FAIL shows the line it read
     p = gate(proj(), L + '\nSchematic redrawn in KiCad.\n'); rel('C2 prose in the Gate: the FAIL quotes the line of the ledger', p, r'"Schematic redrawn in KiCad\."')
+    for name, new, q in (('a line under it', L + '  - read on 24 Dec\n', r'"- schematic: ref_sch / - read on 24 Dec"'), ('a paragraph right after it', L + 'Read twice.\n', r'"- schematic: ref_sch / Read twice\."'), ('a comment on it', '- schematic: ref_sch <!-- main sheet -->\n', r'"- schematic: ref_sch <!-- -->"')): rel(f'C2 {name}: quoted too', gate(proj(), new), q)
+    rel('C2 control: what the FAIL says to write instead', gate(proj(), L + '- note: Schematic redrawn in KiCad.\n'), '', ok=True)
     p = proj('ref_sch, nope_9'); rel('C2 a wrong id: the FAIL quotes the line', p, r'"- schematic: ref_sch, nope_9"')
 
     # --- C5: an opened file is a drawing only when somebody put that on record; the FAIL line prints the command that does it

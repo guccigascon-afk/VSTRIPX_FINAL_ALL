@@ -348,14 +348,14 @@ _NEW_LINE = re.compile(rf'[ \t]*(?:{_BULLET}|#|\||>|(?!NONE\b)\w+[ \t]*:)', re.I
 _COMMENT = ' <!-- --> '
 
 def schematic_values(text):
-    """[(value, line as written)] of every `schematic:` line of the Gate, with the lines that belong to it (wrapped, indented under it). Nothing is dropped: brackets and comments stay, so a guess written there is seen."""
-    vals = []; add = lambda v, l: vals.append((v, l.replace(_COMMENT, '').strip()))
+    """[(value, the line(s) as written)] of every `schematic:` line of the Gate, with the lines that belong to it (wrapped, indented under it). Nothing is dropped: brackets and comments stay, so a guess written there is seen."""
+    vals = []; add = lambda v, l: vals.append((v, ' '.join(l.split())))
     for sec in re.findall(r'^## Gate\s*$(.*?)(?=^## |\Z)', md_visible(text, code=True, mark=_COMMENT), re.M | re.S):
         base, gap = None, True
         for l in sec.split('\n'):
             if not l.replace(_COMMENT.strip(), '').strip(): gap = gap or not l.strip(); continue
             ind = _indent(l); m = _SCH_LINE.match(l)
-            if base is not None and (ind > base or not gap and not m and not _NEW_LINE.match(l)): vals[-1] = (vals[-1][0] + ' ' + l.strip(), vals[-1][1])
+            if base is not None and (ind > base or not gap and not m and not _NEW_LINE.match(l)): vals[-1] = (vals[-1][0] + ' ' + l.strip(), vals[-1][1] + ' / ' + ' '.join(l.split()))
             elif m and ind < 4: add(m.group(1).strip(), l); base = ind
             elif m and (not gap or re.search(r'\bNONE\b', l, re.I)): add('(line indented 4 spaces or more) ' + m.group(1).strip(), l); base = ind
             else: base = None
@@ -414,7 +414,7 @@ def schematic_gate(text, manifest, root):
             bad.append(f'{t}: {de}') if de else ok.append(f'{t} {e["target"]} {e["page"]}')
     if junk: bad.append(f'text that is no id: {" ".join(junk)} (only ids stand on this line; part of the wiring guessed: `- schematic: NONE <reason>`)')
     odd = [said[v] for v in filled if any(x.strip('`') not in manifest for x in re.split(r'[,;\s]+', v) if x.strip('`'))]
-    if odd: bad.append('read from the Gate line ' + ', '.join(f'"{l[:120]}"' for l in odd) + ' (a remark must not begin with "schematic")')
+    if odd: bad.append('read from the Gate line ' + ', '.join(f'"{l[:160]}"' for l in odd) + ' (a remark goes on a `- note: ...` line of its own)')
     return ('bad', '; '.join(bad)) if bad else ('ok', ' | '.join(ok))
 
 def dsp_stamp(root, cfg):
