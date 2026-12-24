@@ -18,5 +18,17 @@ int main(){
         }
         processor.releaseResources();
     }
+    // Stop/start: after a loud signal, prepareToPlay at the same or another rate, or reset() (the VST3 wrapper calls it when the host stops processing), must give a fresh plugin.
+    for(const char* how:{"stop/start","rate change","reset()"}){
+        juce::MidiBuffer midi;VdlProcessor fresh,used;fresh.prepareToPlay(48000.,512);fresh.setPlayConfigDetails(2,2,48000.,512);
+        const double before=how[0]=='r'&&how[1]=='a'?96000.:48000.;used.setPlayConfigDetails(2,2,before,512);used.prepareToPlay(before,512);
+        juce::AudioBuffer<float> a(2,512),b(2,512);
+        for(int k=0;k<8;++k){for(int i=0;i<512;++i)for(int c=0;c<2;++c)b.setSample(c,i,((k*512+i)/60)%2?.9f:-.9f);used.processBlock(b,midi);}
+        if(how[2]=='s')used.reset();else{used.releaseResources();used.setPlayConfigDetails(2,2,48000.,512);used.prepareToPlay(48000.,512);}
+        float worst=0;
+        for(int k=0;k<8;++k){for(int i=0;i<512;++i)for(int c=0;c<2;++c){const float x=.3f*std::sin(.05f*float(k*512+i));a.setSample(c,i,x);b.setSample(c,i,x);}
+            fresh.processBlock(a,midi);used.processBlock(b,midi);for(int c=0;c<2;++c)for(int i=0;i<512;++i)worst=std::max(worst,std::abs(a.getSample(c,i)-b.getSample(c,i)));}
+        std::printf("%s: difference to a fresh plugin %.3g\n",how,double(worst));if(worst>1e-6f)return 5;
+    }
     std::printf("JUCE processBlock: alloc=%lu free=%lu\n",allocations,frees);return allocations||frees?1:0;
 }
