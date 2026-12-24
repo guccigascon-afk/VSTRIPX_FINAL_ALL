@@ -9,13 +9,13 @@ sys.path.insert(0, os.path.dirname(G))
 FX = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(G))), 'fixtures', 'bridge_suite')
 t = tempfile.mkdtemp(prefix='gmk_b5_'); empty = os.path.join(t, 'empty'); os.makedirs(empty); cwd = os.path.join(t, 'cwd'); os.makedirs(cwd)
 def run(args, **env):
-    e = {k: v for k, v in os.environ.items() if k not in ('GMK_PROBE_WINDOWS',)}; e.update(env)
+    e = {k: v for k, v in os.environ.items() if k not in ('GMK_PROBE_WINDOWS', 'JUCE_DIR', 'JUCE_PATH')}; e.update(env)
     r = subprocess.run([sys.executable, '-I', G, *args], capture_output=True, text=True, encoding='utf-8', errors='replace', env=e, cwd=cwd, timeout=120)
     return r.returncode, r.stdout + r.stderr
 def chk(n, ok, extra=''):
     if not ok: fails.append(n + (f' [{extra[-200:]!r}]' if extra else ''))
 try:
-    rc, o = run(['doctor'], GMK_PROBE_WINDOWS='1', PATH=empty)
+    rc, o = run(['doctor'], GMK_PROBE_WINDOWS='1', PATH=empty, HOME=empty, USERPROFILE=empty)      # 'thieu het' = ca ~/JUCE cua may chay test
     for need in ('python.org', 'choco install ngspice', 'Desktop development with C++', 'cmake', 'JUCE', 'pluginval'):
         chk(f'doctor (Windows, thieu het): goi y co "{need}"', need in o, o)
     chk('doctor (Windows) khong goi y apt-get', 'apt-get' not in o, o)
