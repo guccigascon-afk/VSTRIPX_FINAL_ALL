@@ -67,6 +67,14 @@ def main():
     case('ACCEPT with the sha of an older file fails', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': BADV}, ledger=acc(BADV + 'x'), want=('os_pick_hot.txt',))
     case('ACCEPT is no os-pick: the only file fails and is ACCEPTed', 8, None, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': BADV}, ledger=acc(BADV), want=('bridge product without',))
     case('a lower OS that did not build, then a pass, passes', 8, 8, ['1000', '5000'], 1, False, more={'os_pick_mid.txt': H + '  2x: bridge FAIL\nFAIL dk bridge: x\n' + USE})
+    # an os-pick with a looser limit than the default is no proof that nobody hears it
+    LM = 'os-pick x.net: NMR limit {} dB, host 48000 Hz\n'; LC = '# cmd: python3 -I kit/tools/gmk.py os-pick x.net --in IN {} --out OUT\n'
+    for label, body in (('says NMR limit 6 dB', LM.format('6')), ('has --nmr-limit 6 in its # cmd line', LC.format('--nmr-limit 6')), ('has --nmr-limit=0.5', LC.format('--nmr-limit=0.5')), ('has an unreadable limit', LC.format('--nmr-limit x')),
+                        ('says 0 dB for one config and 12 dB for the next', LM.format('0') + LM.format('12'))):
+        case(f'os-pick that {label} fails', 8, None, ['1000', '5000'], 1, True, more={'os_pick_a.txt': H + body + USE}, want=('os_pick_a.txt', 'limit', 'bridge product without'))
+    case('the loosened one beside a good one fails too', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_a.txt': H + LM.format('6') + USE}, want=('os_pick_a.txt',))
+    case('ACCEPT excuses the file, but it is still no os-pick', 8, None, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': H + LM.format('6') + USE}, ledger=acc(H + LM.format('6') + USE), want=('bridge product without',), no=('os_pick_hot.txt',))
+    for lim in ('0', '-3'): case(f'NMR limit {lim} dB passes', 8, None, ['1000', '5000'], 1, False, more={'os_pick_a.txt': H + LC.format('--nmr-limit ' + lim) + LM.format(lim) + USE})
     # every config of the product needs audit-4b evidence (Task 6 concern 1: a 3-position product passed with the evidence of one position)
     C = lambda k, f, s=SHA, v='=> BỎ QUA', **kw: f"product: dsp Engine @ 48000 Hz, latency 69 samples removed, controls {{'drive': 0.0, 'config': {k}}}\n" + A4.format(f=f, s=s, null=kw.get('null', '-80.0'), v=v)
     three = ('MID', 'HIGH', 'LOW'); one = lambda k, tag: {f'audit4b_{tag}_{f}.txt': C(k, f) for f in ('1000', '5000')}

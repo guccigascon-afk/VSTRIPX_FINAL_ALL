@@ -63,9 +63,18 @@ def _release_stages(root, dec):
     res = evaluate_stages(root, dec, schematic=False)      # `check` prints its own `schematic` line: one FAIL, not three (S1, then S2 "S1 chưa đạt")
     return [f'stage {k} FAIL: {"; ".join(map(str, v.get("issues") or ["not passed"]))[:200]}' for k, v in res['stages'].items() if not v.get('pass')]
 
+def _ospick_loose(body):
+    """The --nmr-limit of an os-pick file when it is looser than the default 0 dB (or no number), from its report lines and its `# cmd`; '' otherwise."""
+    for v in re.findall(r'^os-pick .*?: NMR limit (\S+) dB', body, re.M) + re.findall(r'^# cmd.*?--nmr-limit[ =](\S+)', body, re.M):
+        try: ok = float(v) <= 0.0
+        except ValueError: ok = False
+        if not ok: return v
+    return ''
+
 def _ospick_bad(f, body):
     """A failing os-pick verdict line, or (.txt) no verdict at all: -> why, or ''. A file may hold several verdicts (--config, two runs): one failing line is enough."""
     m = re.search(r'^.*\bno tested OS reaches the limit\b.*$', body, re.M)
+    if not m and _ospick_loose(body): return f'was made with --nmr-limit {_ospick_loose(body)}: looser than the default 0 dB, it does not say that nobody hears the difference; run os-pick again without that flag'
     if not m: return '' if not f.endswith('.txt') or re.search(r'^=> os-pick: use --os \d+', body, re.M) else 'has no verdict line `=> os-pick: ...` (run killed or failed)'
     near = re.search(r'closest: --os (\d+), ([-+0-9.]+ dB)', m.group(0))
     at = re.findall(rf'^\s*{near.group(1)}x\b.*?worst NMR[^(|]*\(([^|]*)\) \|', body[:m.start()], re.M) if near else []
@@ -106,7 +115,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
         body = rd(f); why = _ospick_bad(f, body); m_n = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})', body)
         if why and not (m_n and net_sha and m_n.group(1) != net_sha[:8]) and not _has_valid_accept(f, ledger):      # a file that names no netlist counts: nothing proves it is another circuit
             bad.append(f'{rel} {why}: fix it or write `ACCEPT {os.path.basename(f)} sha256={sha(f, 8)}: <reason>` in the last block of DECISIONS.md'); continue
-        if '/' in rel or not f.endswith('.txt'): continue
+        if '/' in rel or not f.endswith('.txt') or _ospick_loose(body): continue
         hits = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)]
         if hits and on_net(f, body):
             mp = re.findall(r'^product: .*\| --linearize (\S+) \(Oracle: full circuit\)', body, re.M)          # the last one is what os-pick ended with
