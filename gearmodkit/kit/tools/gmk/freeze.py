@@ -248,8 +248,11 @@ def _rerun_wrapper(fp, root, timeout, build=True):
     ok = av[:2] == ['python3', '-I'] and len(av) > 3 and os.path.basename(av[2]) == 'wrapper_check.py'; av = av[3:]; given = {'--juce': '', '--root': '.', '--save': ''}
     for k in given:
         if k in av[:-1]: i = av.index(k); given[k] = av[i + 1]; del av[i:i + 2]
-    dsp = os.path.relpath(av[0], given['--root']).replace(os.sep, '/') if ok and len(av) == 1 and av[0][:1] != '-' else '..'      # the command may have been typed outside the Project
-    if dsp.split('/')[0] == '..' or os.path.isabs(dsp) or not os.path.isfile(os.path.join(root, dsp, 'CMakeLists.txt')): return False, f'refused to re-run (only wrapper_check.py <dsp folder of the Project>): {cmdl[:100]}; {how}'
+    dsp = '..'; at = lambda p: os.path.join(os.path.abspath(root), p)
+    if ok and len(av) == 1 and av[0][:1] != '-':
+        try: dsp = os.path.relpath(at(av[0]), at(given['--root'])).replace(os.sep, '/')      # the command may have been typed outside the Project, or on another machine
+        except ValueError: pass                                                              # Windows: two drives
+    if dsp.split('/')[0] == '..' or not os.path.isfile(os.path.join(root, dsp, 'CMakeLists.txt')): return False, f'refused to re-run (only wrapper_check.py <dsp folder of the Project>): {cmdl[:100]}; {how}'
     def run(*a):
         try: return subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py'), *a, '--root', '.'], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=3 * timeout, env={**os.environ, 'GMK_TIMEOUT': f'{timeout:g}'})
         except subprocess.TimeoutExpired as e: return subprocess.CompletedProcess(e.cmd, 1, f'FAIL did not finish in {3 * timeout:g} s', '')
