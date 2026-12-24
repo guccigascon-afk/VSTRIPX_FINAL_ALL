@@ -5,6 +5,7 @@ public:
     static constexpr int kMaxActive = 32;
     static constexpr double kSmwSpan = 0.25;
     static constexpr double kStepTol = GMK_DK_STEP_TOL;
+    static constexpr double kAwSpan = 3.0;                                 // op-amp anti-windup starts at this many VHALF, same as dk_engine.py AW_SPAN
 
     const Config* c = nullptr;
     const Model* tblShare = nullptr;                                       // set before prepare(): reuse the table of that (already prepared) Model instead of building a second one (stereo)
