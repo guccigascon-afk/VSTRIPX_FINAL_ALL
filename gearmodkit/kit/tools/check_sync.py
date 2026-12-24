@@ -9,7 +9,8 @@ usage: python3 check_sync.py <netlist.net> <dsp_header.h> [sync_map.tsv] [--boar
 3. A header written by gen_consts.py must also carry the netlist's sha256 and equal a fresh run (STALE / EDITED).
    A header written by `gmk.py dk emit` carries the sha256 of the netlist and of every models/map file it baked in (STALE).
 4. Prints netlist sha256 (first 8) for the report header. Exit 1 on any mismatch, ambiguous ref, unreadable
-   component value, ref-named constant that is not a plain number, or when nothing was checked.
+   component value, ref-named constant that is not a plain number, or when nothing was checked: 0 constants is a FAIL, except in a header made by
+   `dk emit` (its values are baked into matrices; the netlist/models/map sha256 are checked). `net::R1` counts when a header it includes defines it.
 5. A ref name (or sync_map name) declared in a form this script cannot read (#define, array, unknown type,
    `= expr`) is a FAIL, never skipped. Read: `const`/`constexpr` [unsigned|long|short] double|float|int|auto,
    `NAME = number` or `NAME{number}`, several per declaration.
@@ -222,6 +223,19 @@ def eval_expr(expr, vals):
     if pos[0] != len(toks): raise ValueError(f'unexpected token {toks[pos[0]]!r}')
     return res
 
+def net_uses(hdr, code):
+    """-> {name: number, None (not a plain number) or 'undefined'} for every `net::NAME` in the code, read from the local headers it includes (theirs too)."""
+    names = set(re.findall(r'\bnet::(\w+)', code))
+    if not names: return {}
+    found, todo, seen = {}, [os.path.abspath(hdr)], set()
+    while todo:
+        p = todo.pop()
+        if p in seen or not os.path.isfile(p): continue
+        seen.add(p); txt = open(p, encoding='utf8', errors='replace').read()
+        if p != os.path.abspath(hdr): found.update({k: v for k, v in _parse_consts(source(p)[0]).items() if k in names})
+        todo += [os.path.normpath(os.path.join(os.path.dirname(p), i)) for i in re.findall(r'(?m)^\s*#\s*include\s*"([^"]+)"', txt)]
+    return {n: found.get(n, 'undefined') for n in names}
+
 def main():
     if len(sys.argv) < 3: sys.exit(__doc__)
     args = sys.argv[1:]; board = None
@@ -317,9 +331,18 @@ def main():
     for c, lit, rs in sh:
         print(f'FAIL SHADOW {c}: literal {lit:g} = netlist {"/".join(rs[:4])}; use net::{rs[0]} or list {c} in sync_map'); bad += 1
     code_only = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', '""', re.sub(r'/\*.*?\*/', '', re.sub(r'//[^\n]*', '', text), flags=re.S))
-    if not n and not dk_g and not re.search(r'\bnet::\w', code_only):
-        print('FAIL no constant in the header carries a netlist ref name or uses net::'); bad += 1
-    print(f'{"PASS" if not bad else "FAIL"} {n} constants checked, {len(sh)} shadow, {bad} mismatch' + (f', {skipped} lines skipped (gmk:off)' if skipped else ''))
+    for name, v in sorted(net_uses(hdr, code_only).items()):
+        if name in consts: continue
+        n += 1; want = vals.get(name, (gang(name, vals) or (None,))[0])
+        if v == 'undefined': print(f'FAIL net::{name}: no header included by {os.path.basename(hdr)} defines it, nothing was compared'); bad += 1
+        elif name in mp and mp[name] == '-': n -= 1
+        elif want is None and name not in mp: print(f'FAIL net::{name}: not a part of the netlist (nor a sync_map row)'); bad += 1
+        elif v is None or abs(v - (eval_expr(mp[name], vals) if name in mp else want)) > 1e-6 * max(abs(v), 1e-30):
+            print(f'FAIL net::{name} = {v if v is None else format(v, "g")} in the included header, netlist {mp.get(name, name)} = {eval_expr(mp[name], vals) if name in mp else want:g}'); bad += 1
+    if not n and not dk_g:
+        print('FAIL no constant in the header carries a netlist ref name or uses net::: nothing was checked'); bad += 1
+    what = f'{n} constants checked' if n or not dk_g else 'no hand-written constant (made by dk emit: netlist, models and map sha256 checked)'
+    print(f'{"PASS" if not bad else "FAIL"} {what}, {len(sh)} shadow, {bad} mismatch' + (f', {skipped} lines skipped (gmk:off)' if skipped else ''))
     sys.exit(1 if bad else 0)
 
 if __name__ == '__main__': main()

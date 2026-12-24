@@ -135,6 +135,7 @@ def make_project(p_dir, tgmk):
                 f'# quote: d5 test page text with one quotable verbatim sentence\n# ---\n' + bd_
             ).encode('utf-8')
             tl_ = 'kit-fetch'
+            from gmk.sources import _ledger_add; _ledger_add(p_dir, f'S_{c_}', 'd5', hashlib.sha256(bd_.encode('utf-8')).hexdigest())      # as `sources fetch` does
         fp_ = os.path.join(p_dir, 'sources', 'ev', f'{c_}.txt')
         open(fp_, 'wb').write(ev_)
         srows.append('\t'.join([

@@ -72,6 +72,7 @@ try:
                    f"# capture: tool=kit-fetch status=200 via=direct text_bytes={len(bd_)} body_sha={hashlib.sha256(bd_.encode()).hexdigest()}\n"
                    f"# quote: attack test page text with one quotable verbatim sentence\n# ---\n" + bd_).encode("utf-8")
             tl_ = "kit-fetch"
+            from gmk.sources import _ledger_add; _ledger_add(P, f"S_{c_}", "atk", hashlib.sha256(bd_.encode("utf-8")).hexdigest())      # as `sources fetch` does
         open(os.path.join(P, "sources", "ev", f"{c_}.txt"), "wb").write(ev_)
         rows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
     wr("sources/search_log.tsv", "\n".join(rows) + "\n")

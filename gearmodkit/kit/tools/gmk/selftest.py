@@ -1023,6 +1023,7 @@ def selftest_v135():
                 bd_ = 'selftest page text with one quotable verbatim sentence\n'
                 bsh_ = hashlib.sha256(bd_.encode()).hexdigest()
                 ev_ = (f'# source: selftest\n# class: {c_}  fetched: 2026-12-06  plan: -\n# capture: tool=kit-fetch status=200 body_sha={bsh_}\n# quote: selftest page text with one quotable verbatim sentence\n# ---\n' + bd_).encode(); tl_ = 'kit-fetch'
+                from gmk.sources import _ledger_add; _ledger_add(P, f'S_{c_}', 'selftest', bsh_)
             open(os.path.join(P, 'sources', 'ev', c_ + '.txt'), 'wb').write(ev_)
             rows_.append('\t'.join([f'S_{c_}', c_, 'selftest', 'OPENED', '2026-12-06', f'sources/ev/{c_}.txt', hashlib.sha256(ev_).hexdigest(), 'FOUND', f'tool={tl_}']))
         open(os.path.join(P, 'sources', 'search_log.tsv'), 'w', encoding='utf8').write('\n'.join(rows_) + '\n')

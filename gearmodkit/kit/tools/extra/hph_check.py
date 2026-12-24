@@ -12,7 +12,7 @@ def build_heap_counter(folder):
     """hph_heap.c -> hph_heap.so in `folder` (LD_PRELOAD library). False: not Linux, or no compiler."""
     cc = shutil.which('gcc') or shutil.which('cc') or shutil.which('clang')
     if not sys.platform.startswith('linux') or not cc: return False
-    r = subprocess.run([cc, '-O1', '-shared', '-fPIC', '-o', 'hph_heap.so', os.path.join(HERE, 'hph_heap.c'), '-ldl'], cwd=folder, capture_output=True, text=True)
+    r = subprocess.run([cc, '-O1', '-shared', '-fPIC', '-o', 'hph_heap.so', os.path.join(HERE, 'hph_heap.c'), '-ldl'], cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace')
     if r.returncode: print('WARN hph_heap.c did not compile: ' + r.stderr.strip()[-300:], file=sys.stderr)
     return r.returncode == 0
 

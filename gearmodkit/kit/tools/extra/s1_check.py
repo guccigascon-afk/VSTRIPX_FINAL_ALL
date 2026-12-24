@@ -53,6 +53,12 @@ def _expand_refs(tok):
         out += [p] if not m.group(4) else [f'{m.group(1)}{i}' for i in range(int(m.group(2)), int(m.group(4)) + 1)]
     return out
 
+_NO_REASON = {'tbd', 'todo', 'none', 'nil', 'null', 'xxx', 'yes', 'skip', 'ignore', 'ignored', 'reason'}
+
+def _is_reason(why):
+    """At least one real word (3 letters or more), not only refs, dashes or a placeholder."""
+    return any(len(re.sub(r'[\W\d_]', '', x)) >= 3 and x.strip('.,;:!?()').lower() not in _NO_REASON and not _expand_refs(x.strip(',')) for x in why.split())
+
 def _ignore_file(path, instances):
     """-> ({REF or BOARD.REF}, [FAIL lines]): parts outside the modelled part of the machine, one reason per line; none of them may be in the netlist."""
     if not os.path.isfile(path): sys.exit(f'FAIL ignore file not found: {path}')
@@ -62,7 +68,7 @@ def _ignore_file(path, instances):
         tok, _, why = l.strip().replace('\t', ' ').partition(' '); why = why.strip()
         b, _, spec = tok.rpartition('.'); got = _expand_refs(spec)
         if got is None: errs.append(f'FAIL {bn} line {ln}: {tok!r} is not REF, REF-REF or a comma list of them (`C20-C28 power supply`)'); continue
-        if not why or all(_expand_refs(w.strip(',')) for w in why.split()): errs.append(f'FAIL {bn} line {ln}: {tok} has no reason (`{tok} power supply`)'); continue
+        if not _is_reason(why): errs.append(f'FAIL {bn} line {ln}: {tok} has no reason (`{tok} power supply`)'); continue
         for r in got:
             if any((k[1] == r or (k[1][:-1] == r and k[1][-1].isalpha())) and (not b or k[0] in (b, None)) for k in instances):
                 errs.append(f'FAIL {bn} line {ln}: {r} is in the netlist, so it is modelled: check it, do not ignore it')
