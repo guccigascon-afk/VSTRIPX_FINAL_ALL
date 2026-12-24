@@ -13,8 +13,8 @@
 - **Git:** PR nhỏ vào `feat/v1-kit-and-vstripx` (kit) và `main` (gears). Không đụng `main` của kit, không force, không rewrite history. Merge xong thì xóa nhánh.
 
 ## 2. Trạng thái (2026-12-24, xem lại bằng `git fetch` + danh sách PR trước khi tin)
-- **Đã merge vào `feat/v1-kit-and-vstripx`:** `kit#42` (303 tool + thang nguồn), `#44` (sổ việc này), `#46` (1.1), `#47` (1.4), `#51` (`71e5203`, phần còn lại của Phase 1), `#52` (sổ việc này). **gears `main`:** `#23` (MP573), `#24` (bài thi MP566).
-- `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`. **Việc kế: 3.1 Thi lại MP566.**
+- **Đã merge vào `feat/v1-kit-and-vstripx`:** `kit#42` (303 tool + thang nguồn), `#44` (sổ việc này), `#46` (1.1), `#47` (1.4), `#51` (`71e5203`, phần còn lại của Phase 1), `#52` (`8ca88f9`, sổ việc này). **gears `main`:** `#23` (MP573), `#24` (bài thi MP566), `#25` (docs).
+- `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`. **Đang chạy: 3.1 Thi lại MP566** (từ 24/12 20:31, trên `8ca88f9`).
 - **Thứ tự: vá kit → thi → nâng cấp → quay lại gear.** Thang chốt 24/12 20:11: "Ừ, thi trước". Số mục cũ giữ nguyên, nên chặng 2 mang số Phase 3 và chặng 3 mang số Phase 2.
 - **Mỗi lúc một việc** (`AGENT_ERRORS` #163, #172). Mở việc phải chỉ ra mục ở §3 và mục "Trước" của nó đã xong. Prompt hoặc bản vá mới: ghi vào sổ trước, không chạy ngay.
 - **Việc dở đang cất, không làm tiếp trước khi thi xong:** `feat/phase2-1-runtime-solver` (`f3b2b96`, chỉ script và số đo), `wip/phase2-2-fit-and-check-deck` (`ac2274a`).
@@ -51,11 +51,13 @@ Tick = test riêng của mục chạy `rc=0` trên `178aaed` (đầu `kit#51`), 
 Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --update` sau cùng, `manifest --check` rc=0; `selftest --fast` rc=0. Số có dấu † do task 24/12 20:07 báo, chưa ai chạy lại.
 - [ ] **2.0 Chỗ vướng từ bài thi** (điền sau 3.1). **Trước:** 3.1.
   - **Ứng viên Gemini đưa 24/12, xếp lại theo kết quả thi:** (a) `spice --sens/--override`: `-h` của `spice` hiện không có; (b) `sources -h`, `anchor -h` in đủ cờ: hiện chỉ in tên lệnh (đã chạy trên `178aaed`); (c) `dk op` in áp mọi nút mà không cần `--print`; (d) `audit --rs` + log đủ, `dk bridge` tự ghi Gate: chưa kiểm. Câu "còn 31 dòng làm tay" của Gemini chưa ai đếm lại.
+  - **Ứng viên tự gặp trên máy trống 24/12:** `dk op` khi thiếu `numpy` chết bằng `ModuleNotFoundError`, không chỉ cách cài (đã chạy lại trên `8ca88f9`); `S0_init.md` không nhắc chạy `doctor` đầu tiên (0 hit).
 - [ ] **2.1a Solver 96 kHz** — **ĐỀ XUẤT KHÉP LẠI, Thang quyết sau bài thi**
   - **Mục đích:** hết rung/loạn 15 kHz ở bước 96 kHz khi tầng ra clip (`MP573 3b-f`). Số 23/12: hai lần chạy lệch nhau −9…−16 dB; gears `docs/evidence_2026-12-23/checkpoint/mp573_m4/b_15k/`.
   - **Vì sao đề xuất khép:** bản vá `phase2_1_runtime_solver.patch` (sha256 `a612d9a9…`) hết hỗn loạn (null −179 dB†) nhưng tai vẫn nghe ra: 2x NMR +13,8 dB, thêm theta +14,0 (cần ≤ 0); 4x không theta đạt −2,5†. Theta 0,5263 mất 0,27 dB ở 20 kHz. Bản vá không kèm test và không chỗ nào trong kit gọi tới.
   - **Nếu làm tiếp:** file `kit/templates/dk_rt/*.h` → `bundle_runtime.py`; test đỏ là mạch tổng hợp trong `fixtures/` ở 96 kHz, xanh khi NMR ≤ 0 dB; `theta=0.5` phải trùng từng bit bản cũ (NOT RUN); xong thì đồng bộ 4 bản runtime ở gears (`docs/HANDOFF.md` §2).
 - [ ] **2.1b SIMD floor** — FTZ/DAZ: hai nền plugin đã có `juce::ScopedNoDenormals` trong `processBlock` (COMP `PluginProcessor.cpp:36`, SAT `:22`), đề xuất khép cùng 2.1a. Còn lại: đánh giá minimax `Exp/Tanh/Log` (~−100 dB) bằng `llvm-mca-19` (`V2.1:L48-60`, `AGENT_ERRORS #165`); không nhanh hơn ≥ 5 % thì ghi số và bỏ.
+  - **Đo cùng lúc:** `HWY_RESTRICT`, `HWY_COMPILE_ONLY_STATIC` (`V2.1:L54,L58`; 0 hit trong `kit/`); nạp căn lề cho nhân ma trận còn dùng `_mm256_loadu_pd` (`templates/dk_rt/01_preamble_simd.h:184-207`). Kernel đèn đã dùng `hn::Load`/`Store` căn lề (`00_tube_kernel.h:15-16,44-45`).
 - [ ] **2.2 `fit_curve.py` & `check_deck`**
   - **Mục đích:** bớt làm tay ở S1/S2: đọc thẳng file uTracer `.utd`, điểm số hóa hỏng không kéo lệch đường fit, làm sạch card đèn tải về, bắt lệch chân và bẫy `1M` = milli (`V1:L132-133`).
   - **Trước:** 3.1. **File:** `kit/tools/fit_curve.py`, `kit/tools/extra/check_deck.py` (mới), 2 test mới, `selftest.py` (đăng ký), `kit/README.md`, `kit/TOOLS.md`, `S1_golden_netlist.md`. Làm tiếp từ `wip/phase2-2-fit-and-check-deck`.
@@ -63,6 +65,7 @@ Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --updat
   - **Lỗi thêm của bản vá gốc:** `wrdata … -i(VC) -i(VB)` bị ngspice hiểu là phép trừ, ra một cột, nên BJT verify ra `nan` (Gemini báo, coordinator chạy lại trên ngspice 42: đúng). WIP dùng `i(VC) i(VB)` nên không dính; còn thiếu test BJT trong `test_fit_curve_v2`.
   - **Chờ Thang quyết:** đề xuất giữ `linear` làm mặc định, `soft_l1` là tùy chọn, vì `soft_l1` mặc định tăng sai số tối đa ở 18/23 bộ số liệu của kit†.
   - **Test:** đỏ rồi xanh: `test_check_deck` với tham số `gmk.py`. Đối chứng: `10mohm` và deck kit tự sinh từ `fixtures/` không bị báo nhầm; `test_fit_closed_loop`, `test_bjt_models` vẫn rc=0.
+  - **Bổ sung Gemini 24/12 (đã mở dòng gốc; (a), (b) 0 hit trong `kit/`):** (a) khoảng tin cậy tham số theo profile chi² (Δχ² = 3,841) trong `fit_curve.py`, để lộ tham số sai dù R² > 0,999 (`V1:L98,L132`); (b) `gmk/spice.py` đọc dòng `Note: Compatibility modes selected:` trong log và chặn ký tự cấm trong đường dẫn `.control` (`V1:L123,L124,L133`); (c) `Hypothesis` (mới có tên ở `kit/tools.tsv`, chưa thử) bọc `closedloop.py` (gears `checkpoint/replace/work/`), so với 5 seed cố định (`items:6`).
   - **Xong khi:** `selftest --fast` chạy được cả hai test mới và S1 có dòng gọi `check_deck`.
 - [ ] **2.3 S5 Smoke `hph`**
   - **Mục đích:** thêm phép kiểm plugin độc lập với `pluginval 10`: cấp phát trong `process()`, đổi block, trạng thái sót sau reset.
@@ -76,9 +79,11 @@ Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --updat
 *Lời thường: hoàn thiện `rude_tube`, MP573, TS500 bằng kit mới.* **Trước:** 3.1 đạt (thi lại nếu lần này chưa đạt). Danh sách ở §4; sau đó tới Arsenal ngoài: `@ADI` CSV exporter, `WebPlotDigitizer v5.5.1 cli.js`, `visqol-jax`, `TONE3000`/`NAM`.
 
 ## 4. Để sau bài thi (không làm bây giờ, ghi để khỏi quên)
-Chi tiết từng dòng: `git show 745046e:gearmodkit/docs/NEXT_AGENT_PROMPT.md` (số `#` là số trong bản đó).
-- **`rude_tube` (#8):** trầm `TR_OUT_LM` 15 → 6 H đang ở gears nhánh `feat/rude-tube-out-lm`; alias `P1_OD2`; `audit-diff` 4 dòng; `check --release` rc=1.
+Chi tiết từng dòng: `git show 745046e:gearmodkit/docs/NEXT_AGENT_PROMPT.md` (số `#` là số trong bản đó). Trong sổ này, `V1`, `V2.1` = `gmk_hw_enhancement_proposal.md`, `…proposal_v2_1.md`; `items:N` = dòng N của `proposal_items.tsv`; đều ở gears `docs/evidence_2026-12-23/checkpoint/proposal/`.
+- **`rude_tube` (#8):** trầm `TR_OUT_LM` 15 → 6 H đang ở gears nhánh `feat/rude-tube-out-lm`; alias `P1_OD2`; `audit-diff` 4 dòng; `check --release` rc=1. CPU đang tạm dừng, chỉ nối lại khi tiếng đã khóa: `v2` AVX2 ít lệnh hơn 5,8 đến 6,4 lần, `v3` chưa đo số lệnh, rồi tới bảng 1-D cho `softplus^x` và FIR AVX (gears `docs/evidence_2026-12-23/checkpoint/cpu/report.md`, mục "Next steps").
 - **MP573 (#10, #34):** CPU chưa đo bằng `os-pick`; quá một nhân ở 5 kHz +6 dBFS; `os-pick` 2x, 4x, 8x đều vượt ngưỡng khi `P1`=1 ở 0 dBFS (+45,2 / +22,7 / +5,8 dB, task 24/12, chưa chạy lại); H2 dải giữa thấp hơn Neve 1084 đo thật; nguồn `T1_SAT`.
-- **TS500 (#9):** H3 ở TP3, phổ bypass, 80 Hz, mã `T2`. **V-STRIP X (#20):** CPU, gate riêng, alias, hài MU524.
+- **TS500 (#9):** H3 ở TP3, phổ bypass, 80 Hz, mã `T2`. **V-STRIP X (#20):** CPU, gate riêng, alias; H3 của MU524 cao hơn máy thật 17 đến 21 dB ở các điểm xấu nhất, không núm đơn nào chữa được (gears `vstripx_src/evidence/mu524_h3_investigation_20261213.txt`).
 - **Kit:** test neo DC bằng `circuit-codex` (#16); điện dung liên cực triode (#19); dòng lưới `12AU7` (#11); tiêu chí "hết cỡ" vào `kit/AGENTS.md` (#24); bỏ chữ ABX còn sót (#26); máy sạch Windows/macOS + DAW thật (#25); LLM khác Claude chạy trọn một gear (#13); trích 219 bài SoundSkulptor (#22) rồi mới gỡ `refs/soundskulptor` khỏi kit (#28); 146 tool chưa thử trong `kit/tools.tsv`; đề xuất V5.1 phần chưa làm (#48); tag 1.0 (#14).
+- **Kit, mở rộng model (không phải lỗi):** `CURVE_TYPES` (`gmk/core.py:331`) chưa có OPTO/VCA/OTA/OPAMP, `dk` chưa có MOSFET; kit cố ý cảnh báo hoặc từ chối, `test_coverage_matrix.py` giữ. Đèn vari-mu: nguồn `items:69,79`, hoặc thử hai Koren song song (gears `checkpoint/replace/report.md` §13, chưa thử; có giúp H3 MU524 hay không là ĐOÁN). Opto ngoài `VTL5C3`: `items:71,80`, mở link gốc và kiểm license trước. Lõi biến áp: đã có `*_HYST`; còn thiếu mô hình Chan theo số liệu vật liệu (`items:53`).
+- **Công cụ phụ, thử khi cần:** `items:12` (`netlistsvg`), `:44` (`mull`/`mutmut`), `:62` (`reaper-harness`, chỉ Windows), `:87` (`pedalboard`, GPL-3: chỉ chạy, không chép), `:89` (`rtcheck`, `sccache`), `:78,:81` (link trong tài liệu là Google redirect: mở trang gốc trước khi đưa vào kit).
 - **Chờ Thang quyết:** `LICENSE` cho hai repo public (#44); viết lại lịch sử git để bỏ PDF bên thứ ba. **Chờ tín hiệu:** VS1 segfault pluginval (cần backtrace từ gears `tools/run_crashcatch.sh`).

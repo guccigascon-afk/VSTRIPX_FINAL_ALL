@@ -175,3 +175,33 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 3. CẢNH BÁO TRƯỚC PHASE 3: Đối chiếu đủ 55 dòng `HANDWORK.md` (`gmk-gears#24`) cho thấy sau 2.1+2.2+2.3 vẫn còn 31 dòng làm tay phía kit (mục tiêu `<=10`, 0 script tay). Sau khi xong 2.1–2.3, ưu tiên chốt thêm Top 5 micro-fix 7749 (`spice --sens/--override`, `audit --rs` + full log, `sources/gmk -h`, `dk op` mặc định in áp + `dk bridge` tự ghi Gate, `anchor -h`) rồi mới chạy Phase 3 MP566 Re-Exam."" -> ghi vào mục 2.0, 2.2, 2.3; thứ tự vá, thi, nâng cấp giữ nguyên.
 
 - 24/12 20:15 NZ (NGUYÊN VĂN): "cấm hỏi duyệt nữa, auto pilot on, tôi đi ra ngoài" -> chạy tiếp theo sổ đã chốt, không dừng để hỏi.
+
+- 24/12 20:37 NZ (NGUYÊN VĂN): "kit dựa vào scipy, ngspice các thứ mà lại không có thì vô dụng à ? what's going on ?" -> máy tạm chưa cài; `doctor` báo đủ món thiếu, nhưng `dk op` và `S0_init.md` thì không: ghi vào mục 2.0.
+
+- 24/12 20:38 NZ (NGUYÊN VĂN): "setup your environment properly, what do you need so no more excuses?" -> mọi phiên chạy kit phải cài đủ môi trường trước; không bỏ test vì thiếu công cụ.
+
+- 24/12 20:49 NZ (NGUYÊN VĂN): "thôi thôi, tìm cách workaround, ỉa ra project xong bắt người dùng dọn, vớ vẩn, làm được, đừng có excuses" (về 21 nhánh cũ mà agent không xóa được, HTTP 403).
+
+- 24/12 20:53 NZ (NGUYÊN VĂN): "ko có git, mở terminal code ra chạy, hoặc bảo cooridinator tìm cách".
+
+- 24/12 20:57 NZ (NGUYÊN VĂN): "bỏ mẹ hình như xóa nhầm rồi, trời ơi phiền phức quá, vào ngay claude in chrome xóa toàn bộ cho tôi" -> không xóa nhầm: chỉ mất `docs/ledger-2312n` (`70411a1`) và `feat/kit-no-handwork` (`67ad5d4`), đều trong danh sách. 19 nhánh cũ để nguyên, không ảnh hưởng gì; đừng đòi Thang dọn tay nữa.
+
+- 24/12 21:05 NZ (NGUYÊN VĂN, lời Gemini Thang chuyển, chưa phải bằng chứng): "gemini proposal: "Đối chiếu line-by-line giữa `VSTRIPX_FINAL_ALL` (`feat/v1-kit-and-vstripx` @ `8ca88f9`) và `gmk-gears` (`main` @ `75a4f62`, `proposal_items.tsv` 93 dòng + `checkpoint/cpu/report.md`). Các mục dưới đây THẬT SỰ BỊ RỚT khỏi `gearmodkit/docs/NEXT_AGENT_PROMPT.md` §3/§4 (đã lọc bỏ mục done/closed, mục cấm AI-police, và không tự viết tay `fit_pentode`). Đề nghị ghi bổ sung vào sổ (không phá thứ tự thi 3.1 đang chốt):
+
+1. [Kẹp vào Phase 2.2 — fit_curve.py & spice.py]
+   - Profile chi2 CI (delta_chi2 = 3.841, V1:L98,L132) trong `fit_curve.py` (hiện 0 hit trên cả `8ca88f9` và `ac2274a`) để bắt suy biến tham số khi R^2 > 0.999.
+   - `Hypothesis` property test bọc `closedloop.py` (`proposal_items.tsv:6`, queued).
+   - `gmk/spice.py`: parse dòng `Note: Compatibility modes selected:` đầu log ngspice + guard `control_path` (V1:L122-124,L133; hiện 0 hit toàn `kit/`).
+
+2. [Kẹp vào Phase 2.1b / §4 CPU — M-B phần dở]
+   - Đo thêm Highway `Load`/`Store` căn lề + `HWY_RESTRICT` + `HWY_COMPILE_ONLY_STATIC` cùng `llvm-mca` (V2.1:L54-58).
+   - Ghi lại đầu mối đang pause ở `gmk-gears/docs/evidence_2026-12-23/checkpoint/cpu/report.md` (`v2` AVX2 4-lane giảm 5.8x–6.4x ins, `v3` predictor chưa đo `./ins.sh`, 1-D table `softplus^x`, AVX FIR) để nối lại sau khi khóa tiếng `rude_tube`.
+
+3. [Ghi vào §4 Kit / V-STRIP X — Opto & Vari-Mu & Core]
+   - `CURVE_TYPES` (`gmk/core.py:331`) hiện thiếu `OPTO`, `VCA`, `OTA`, `OPAMP` (chỉ báo WARN không có kênh `curve-check`).
+   - Vari-Mu remote-cutoff: `04_model_newton.h:374-411,443-473` chỉ có Koren chuẩn. Cần kiểm nguồn `proposal_items.tsv:69,79` (`ExtractModel V4`, `ECC189.i5`, `Raffensperger DAFx-12`) hoặc thử nghiệm 2 Koren song song (`replace/report.md:185`, chưa kiểm) để xử lý gap H3 MU524 (`+17..21 dB`).
+   - Opto cell sources ngoài `VTL5C3`: mở link gốc & kiểm license `VTL5C2` (Eichas-Zölzer 2016), `NSL-32`, `T4B` (`proposal_items.tsv:71,80`).
+   - Transformer hysteresis (`04_model_newton.h:309-319` hiện anhysteretic `sinh`; `proposal_items.tsv:53` Chan core / Sowter 1987) và MOSFET `dk` (hiện `spice`-only).
+
+4. [Ghi gọn vào §4 Tooling phụ nếu cần sau thi]
+   - `netlistsvg` (`L12`), `mull`/`mutmut` (`L44`), `reaper-harness` Windows (`L62`), `rtcheck`+`sccache` (`L89`), `pedalboard` CI (`L87`), mở link gốc thay Google redirect ở danh sách archive V5.1 (`L78`, `L81`)." -> đã đối chiếu, ghi vào mục 2.1b, 2.2 và §4; thứ tự giữ nguyên. Chỗ không đúng: lõi biến áp đã có hysteresis (`*_HYST`); kernel đèn đã nạp căn lề; OPTO/VCA/MOSFET là giới hạn cố ý, không phải bị rớt.
