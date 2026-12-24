@@ -132,6 +132,49 @@ def main():
             except Exception as e:
                 say(False, f'H2 ospick empty array guard raised {type(e).__name__}: {e}')
 
+    # Task 1.5: ORACLE_CPP stderr diagnostics, --flag=val parsing, pots_not_set respects --set, >20 dB gain warn
+    say('sig_idx=%d sample_idx=%ld failed_count=%d' in _osp.ORACLE_CPP, 'T1.5 ORACLE_CPP reports sig_idx/sample_idx/failed_count')
+    import inspect, io
+    from contextlib import redirect_stdout, redirect_stderr
+    _src_os = inspect.getsource(_osp._os_pick)
+    say("tok.startswith(k + '=')" in _src_os, 'T1.5 _os_pick supports --flag=val (e.g. --dbfs=-18)')
+    say("pots_not_set(net, opt['--board'], opt['--set'])" in _src_os, 'T1.5 _os_pick preserves explicitly --set pots')
+    say('high-gain stage detected' in _src_os, 'T1.5 _os_pick warns on >20 dB peak gain')
+    say('V/FS {vin:g}/{vout:g}' in _src_os, 'T1.5 _os_pick prints V/FS clearly')
+    _r_eq = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'os-pick', os.path.join(FX, 'ce_bjt.net'), '--in', 'IN', '--out', 'OUT', '--dbfs=-18', '--levels=0'], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    say(_r_eq.returncode != 0 and 'not both' in (_r_eq.stdout + _r_eq.stderr), f'T1.5 --dbfs=-18 --levels=0 parsed via = form: rc={_r_eq.returncode}')
+    # T1.5(i) behavioral RED->GREEN: oracle_runs must include (sig_idx, level, sample_idx, failed_count) when Oracle fails
+    try:
+        def _mock_emit(_gmk, _net, _opt, d):
+            open(os.path.join(d, 'orc_dk.h'), 'w', encoding='utf-8').write('// nl ports 2\n')
+            return subprocess.CompletedProcess([], 0, '', '')
+        def _mock_run(_cmd, **_kw):
+            return subprocess.CompletedProcess(_cmd, 0, '3\n', 'sig_idx=1 sample_idx=42 failed_count=3\n')
+        with mock.patch.object(_osp, 'emit_cmd', side_effect=_mock_emit), \
+             mock.patch.object(_osp, 'build_cpp', return_value=(0, '', '')), \
+             mock.patch('subprocess.run', side_effect=_mock_run):
+            _msg = ''
+            try:
+                _osp.oracle_runs(GMK, os.path.join(FX, 'ce_bjt.net'), {'--gnd': '0V'}, 48000.0, [np.zeros(8), np.zeros(8)], levels=['-18 dBu', '0 dBu'])
+            except SystemExit as _e:
+                _msg = str(_e.code)
+        _ok_diag = all(tok in _msg for tok in ('sig_idx=1', 'level=0 dBu', 'sample_idx=42', 'failed_count=3')) and 'PASS' not in _msg
+        say(_ok_diag, f'T1.5(i) oracle_runs fail diagnostic has sig_idx/level/sample_idx/failed_count and no PASS: {_msg}')
+    except TypeError as _te:
+        say(False, f'T1.5(i) oracle_runs missing levels param: {_te}')
+    # T1.5(ii) negative-control: _os_pick must NEVER print PASS when Oracle fails
+    _buf_o, _buf_e = io.StringIO(), io.StringIO()
+    _fail_msg = ''
+    with mock.patch.object(_osp, 'oracle_runs', side_effect=SystemExit('FAIL os-pick: Oracle failed sig_idx=0 level=0 dBu sample_idx=7 failed_count=1')), \
+         mock.patch('gmk.audit.pots_not_set', return_value=[]), \
+         redirect_stdout(_buf_o), redirect_stderr(_buf_e):
+        try:
+            _osp._os_pick([os.path.join(FX, 'ce_bjt.net'), '--in', 'IN', '--out', 'OUT', '--models', 'lib', '--map', 'm'])
+        except SystemExit as _e:
+            _fail_msg = str(_e.code)
+    _all_out = _buf_o.getvalue() + _buf_e.getvalue() + _fail_msg
+    say('FAIL os-pick' in _fail_msg and 'PASS' not in _all_out, f'T1.5(ii) negative control: no PASS printed when Oracle fails (stdout={len(_buf_o.getvalue())}B)')
+
     sys.exit(1 if bad else 0)
 
 
