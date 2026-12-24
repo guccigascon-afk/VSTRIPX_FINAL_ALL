@@ -1,6 +1,6 @@
 """0.16.14 gate: a `dk bridge` product needs os-pick evidence with OS <= its kOs, and audit-4b evidence at >= 2 test frequencies.
 Negative controls: each missing piece must be reported; the complete set must pass."""
-import os, sys, tempfile
+import hashlib, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 from gmk.gate import _bridge_gate
 SHA = 'abcd1234'
@@ -10,7 +10,7 @@ A4 = N + '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f} Hz @ 0 dBu, Oracle 
 
 def main():
     bad = 0
-    def case(label, k_os, pick, freqs, want_n, want_bad, psha=SHA, asha=SHA, null='-80.0', v='=> BỎ QUA', cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k', pv='Strictness level: 10\nSUCCESS\n', prod='', ledger=''):
+    def case(label, k_os, pick, freqs, want_n, want_bad, psha=SHA, asha=SHA, null='-80.0', v='=> BỎ QUA', cpu='stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k', pv='Strictness level: 10\nSUCCESS\n', prod='', ledger='', more=None, want=()):
         nonlocal bad
         with tempfile.TemporaryDirectory() as td:
             os.makedirs(os.path.join(td, 'dsp', 'source')); os.makedirs(os.path.join(td, 'evidence'))
@@ -19,8 +19,10 @@ def main():
             for i, f in enumerate(freqs): open(os.path.join(td, 'evidence', f'audit4b_{i}.txt'), 'w', encoding='utf-8').write(A4.format(f=f, s=asha, null=null, v=v))
             for nm, tx in (('cpu_product.txt', cpu), ('pluginval.txt', pv)):
                 if tx: open(os.path.join(td, 'evidence', nm), 'w', encoding='utf-8').write(tx)
+            for nm, tx in (more or {}).items():
+                f = os.path.join(td, 'evidence', nm); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'w', encoding='utf-8', newline='\n').write(tx)
             n, b = _bridge_gate(td, SHA, None, ledger)
-            ok = n == want_n and bool(b) == want_bad
+            ok = n == want_n and bool(b) == want_bad and all(w in ' | '.join(b) for w in want)
             print(f"{'PASS' if ok else 'FAIL'} {label}: n={n} problems={b}"); bad += not ok
     case('complete evidence passes', 8, 8, ['1000', '5000'], 1, False)
     case('no os-pick file fails', 8, None, ['1000', '5000'], 1, True)
@@ -45,6 +47,25 @@ def main():
     case('linearised product measured as it ships passes', 8, 8, ['1000', '5000'], 1, False, ledger=EM, prod=PL.format('Q1'))
     case('plain product, os-pick of a linearised one fails', 8, 8, ['1000', '5000'], 1, True, prod=PL.format('Q1'))
     case('audit-4b with a -20 dB null is not evidence', 8, 8, ['1000', '5000'], 1, True, null='-20.0')
+    # an os-pick file that says "no tested OS reaches the limit" was ignored: a product above the ear limit passed beside a file that passes (MP566 HIGH at 0 dBFS, +4.2 dB)
+    H = N.format(s=SHA); OV = '  8x: worst NMR     4.2 dB @    315 Hz (mix @ 17.8 dBu, P1=1) | +6 dBFS stable | CPU 21 % | over\n'
+    BADV = H + OV + '=> os-pick: no tested OS reaches the limit (closest: --os 8, +4.2 dB); raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)\n'
+    USE = '=> os-pick: use --os 8 in dk bridge\n'; OTHER = N.format(s='deadbeef')
+    acc = lambda t, nm='os_pick_hot.txt': f'## Block\n### K1 - PASS\n- ACCEPT {nm} sha256={hashlib.sha256(t.encode()).hexdigest()[:8]}: nobody drives this input to 0 dBFS\n'
+    case('only passing os-pick files pass', 8, 8, ['1000', '5000'], 1, False, more={'os_pick_mid.txt': H + USE})
+    case('one failing beside one passing fails, names file, level and dB', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': BADV}, want=('os_pick_hot.txt', '17.8 dBu', '+4.2 dB', 'ACCEPT os_pick_hot.txt sha256='))
+    case('the only os-pick file fails', 8, None, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': BADV}, want=('os_pick_hot.txt',))
+    case('failing file one folder down, or a .log', 8, 8, ['1000', '5000'], 1, True, more={'high/os_pick_hot.txt': BADV, 'os_pick_b.log': BADV}, want=('high/os_pick_hot.txt', 'os_pick_b.log'))
+    case('a failing verdict in a file that also holds a passing one (--config, two runs) fails', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': BADV + USE}, want=('os_pick_hot.txt',))
+    case('a failing verdict that states no netlist fails (nothing proves it is another circuit)', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': BADV[len(H):]}, want=('os_pick_hot.txt',))
+    case('no verdict (killed run) fails', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': H + OV}, want=('os_pick_hot.txt', 'no verdict'))
+    case('empty file (killed before the first line) fails', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': ''}, want=('os_pick_hot.txt', 'no verdict'))
+    case('a failing file of another netlist is ignored', 8, 8, ['1000', '5000'], 1, False, more={'os_pick_hot.txt': OTHER + BADV[len(H):]})
+    case('a failing file in superseded/ is ignored', 8, 8, ['1000', '5000'], 1, False, more={'superseded/os_pick_hot.txt': BADV})
+    case('failing but ACCEPTed with its sha passes', 8, 8, ['1000', '5000'], 1, False, more={'os_pick_hot.txt': BADV}, ledger=acc(BADV))
+    case('ACCEPT with the sha of an older file fails', 8, 8, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': BADV}, ledger=acc(BADV + 'x'), want=('os_pick_hot.txt',))
+    case('ACCEPT is no os-pick: the only file fails and is ACCEPTed', 8, None, ['1000', '5000'], 1, True, more={'os_pick_hot.txt': BADV}, ledger=acc(BADV), want=('bridge product without',))
+    case('a lower OS that did not build, then a pass, passes', 8, 8, ['1000', '5000'], 1, False, more={'os_pick_mid.txt': H + '  2x: bridge FAIL\nFAIL dk bridge: x\n' + USE})
     with tempfile.TemporaryDirectory() as td:
         n, b = _bridge_gate(td); ok = n == 0 and not b; print(f"{'PASS' if ok else 'FAIL'} non-bridge project: gate does not apply"); bad += not ok
     # 0.16.20 stage guide: audit-diff FAIL does not move on; MODEL GAP moves on only once DECISIONS.md states it
