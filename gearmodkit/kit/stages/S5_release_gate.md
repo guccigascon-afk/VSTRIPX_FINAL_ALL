@@ -9,7 +9,7 @@
 2. `gmk.py sources check --root <Project>`.
 3. Sau lần sửa DSP cuối: `dk verify-cpp ... --oracle-spice` PASS, `python3 dsp/run.py check` 5/5, `audit-4b` bản sản phẩm ≥ 3 mức PASS + 1 negative control FAIL (nếu Gate có `targets:`, thêm `anchor*.txt` PASS).
 4. Rà `DECISIONS.md`: bảng Netlist khớp sha `.net` cuối; không còn `SHADOW`, `UNREADABLE`, `AMBIGUOUS`; mỗi gap mở ghi bậc thang đã đi (người kiểm). Nếu có `CASE_STUDY.md`, chạy `gmk.py study digest --root <Project>` rà ma sát, tổng kết. Báo xong theo AGENTS.
-5. `gmk.py freeze --root <Project>` chạy lại mọi `# cmd` (cả anchor, curve): ra đúng `=> FROZEN`.
+5. `gmk.py freeze --root <Project>`: chạy lại mọi `# cmd`, phải ra đúng `=> FROZEN`.
 
 ## Ra
 - `check --release` `=> PASS` (exit `0`) cùng các bước 2–3 PASS; `pluginval` PASS nếu có plugin.
