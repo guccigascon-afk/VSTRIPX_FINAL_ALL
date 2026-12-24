@@ -6,7 +6,7 @@
 ## Bước
 - Tool: `gmk.py tools S1`.
 1. Dựng `netlist/<MÁY>_R1.net` đúng `.section <BOARD> 1` và pin. Gate `- schematic: <id>` = bản vẽ đã đọc (`--drawing`); không có: `NONE <lý do>`, cấm phát hành.
-   - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist hay ghi tổng (2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau.
+   - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist ghi tổng (2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau.
 2. `python3 -I <kit>/tools/extra/s1_check.py`:
    - `bom-parse <partslist> -o BOM.csv`, soát `not read`; `bom-diff <net> BOM.csv --board <B> [--allow ..] [--ignore-file ..]`
    - Đọc ảnh schematic 2 lần độc lập, `netgen-lvs`: phải ra `Circuits match uniquely.`

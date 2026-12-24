@@ -116,7 +116,7 @@ try:
         P = os.path.join(td, "P_" + tag); os.makedirs(P); run(P, "init", P, "--name", "T", "--code", "T01")
         open(os.path.join(P, "netlist", "T.net"), "w").write(net); open(os.path.join(P, "spice", "models.lib"), "w").write(lib)
         # the drawing the wiring was read from: without one `check` warns (schematic_gate), and V0 below allows no WARN at all
-        open(os.path.join(P, "sources", "drawing.txt"), "w").write("schematic of T\n"); run(P, "sources", "add", "sch_t", "sources/drawing.txt", "--page", "1")
+        open(os.path.join(P, "sources", "drawing.txt"), "w").write("schematic of T\n"); run(P, "sources", "add", "sch_t", "sources/drawing.txt", "--page", "1", "--drawing")
         dp = os.path.join(P, "DECISIONS.md"); d = open(dp, encoding="utf-8").read(); d = re.sub(r"(?m)^- schematic:.*$", "- schematic: sch_t", d)
         open(dp, "w", encoding="utf-8").write(d if "- schematic: sch_t" in d else d.replace("## Gate\n", "## Gate\n- schematic: sch_t\n", 1))
         run(P, "lock", "netlist/T.net", "--root", "."); return P
