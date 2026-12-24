@@ -231,7 +231,8 @@ VLN   0 92 DC 40
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg=-4 V -> Ia=3.0 mA, gm=1750 umho, mu=44"
 .MODEL 12AY7 TRIODE (MU=44 EX=1.5 KG1=1901.12 KP=190.465 KVB=300)
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg=-2.0 V (200 ohm cathode bias) -> Ia=10 mA, gm=5500 umho, mu=60"
-.MODEL 12AT7 TRIODE (MU=60 EX=1.5 KG1=718.886 KP=211.35 KVB=300)
+* grid current GG/XI/CG: measured ECC81/12AT7 (tube ID 35 TT, Kg=625.9 uA/V^xi), K. Dempwolf PhD diss. (HSU Hamburg, https://www.hsu-hh.de/ant/wp-content/uploads/sites/699/2019/10/Dempwolf_Diss_Druckversion.pdf) Table B.4 p.158 (PDF p.166), units p.155 (PDF p.163), eq. (6.36) p.88 (PDF p.96); Ig0 omitted; other ECC81 there: 33 VAL GG=2.268e-4 XI=2 CG=4.85, 34 EI GG=7.175e-4 XI=1.11 CG=25.62, 36 TT GG=5.603e-4 XI=1.42 CG=18.59, 37 TFK GG=2.124e-3 XI=1.39 CG=10.41, 38 TFK GG=1.374e-3 XI=1.69 CG=10.57
+.MODEL 12AT7 TRIODE (MU=60 EX=1.5 KG1=718.886 KP=211.35 KVB=300 GG=6.259e-4 XI=1.42 CG=16.42)
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg=-2 V -> Ia=2.3 mA, gm=1600 umho, mu=70"
 .MODEL 6SL7GT TRIODE (MU=70 EX=1.5 KG1=2053.22 KP=245.193 KVB=300)
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg=-8 V -> Ia=9 mA, gm=2600 umho, mu=20"
