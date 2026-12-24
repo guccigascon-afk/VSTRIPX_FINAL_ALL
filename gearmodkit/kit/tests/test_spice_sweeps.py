@@ -60,12 +60,23 @@ class Base(unittest.TestCase):
 
 class Range(Base):
     @needs_ng
+    def test_the_decade_sweep_keeps_its_ends_in_every_position(self):
+        """9 of the 360 ranges f0:10*f0:1 (all of them by hand once): one step per decade is one step at each f0."""
+        for f0 in (1.1, 1.3, 1.9, 2.3, 47, 110, 330, 1300, 7700):
+            with self.subTest(f0):
+                rc, out, err = self.ac('--f', f'{f0}:{10 * f0!r}:1', timeout=8)
+                self.assertEqual((rc, [x[0] for x in points(out)]), (0, [f0, 10 * f0]), out + err)
+
+    @needs_ng
     def test_narrow_sweep_returns_its_ends(self):
-        for rng, want in (('1000:1100:2', [1000, 1100]), ('100:1000:1', [100, 1000]), ('1000:1590:5', [1000, 1590]), ('1000:1000:2', [1000])):
+        for rng, want in (('1000:1100:2', [1000, 1100]), ('100:1000:1', [100, 1000]), ('1000:1590:5', [1000, 1590]), ('1000:1000:2', [1000]),
+                          # one step on paper, a hair under it in floating point (ngspice reads the 12 printed digits)
+                          ('1.2:12:1', [1.2, 12]), ('1000:2154.4346900318843:3', [1000, 2154.4346900318843]), ('1000:1258.9254117941673:10', [1000, 1258.9254117941673]),
+                          ('1000:1584.893192461114:5', [1000, 1584.893192461114]), ('1000:1000.0000001:2', [1000, 1000.0000001]), ('1000:1000.0000000001:2', [1000])):
             with self.subTest(rng):
                 rc, out, err = self.ac('--f', rng, timeout=8)
                 self.assertEqual(rc, 0, out + err)
-                p = points(out); self.assertEqual([round(x[0]) for x in p], want)
+                p = points(out); self.assertEqual([x[0] for x in p], [float(f'{f:.6g}') for f in want])
                 for f, db, _ in p: self.assertAlmostEqual(db, rc_db(f), delta=0.001)
 
     @needs_ng
