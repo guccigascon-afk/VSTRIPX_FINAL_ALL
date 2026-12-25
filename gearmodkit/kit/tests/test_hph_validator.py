@@ -105,6 +105,18 @@ try:
         rc, o = release('loop', None); p = os.path.join(tmp, 'loop'); os.symlink('.', os.path.join(p, 'loop')); t = time.time(); rc, o = gate(p)
         chk('a folder link to itself: rc 0, no endless scan', rc == 0 and time.time() - t < 10, o)
     rc, o = release('sup', bad, fn='evidence/superseded/hph.txt'); chk('superseded/ is not read', rc == 0, o)
+    # a failing report of the very plugin that ships is not replaced by anything, wherever it lies
+    VS = lambda p: f'# vst3 MP566.vst3 sha256 {vst3_sha(p)}\n'; pvf = lambda v: v + 'Strictness level: 10\nStarted validating: MP566.vst3\n!!! Test 1 failed\nFAILED\n'
+    q = os.path.join(tmp, 'q', 'MP566.vst3'); os.makedirs(q); open(os.path.join(q, 'x.so'), 'w').write('ships'); own, oth = VS(q), '# vst3 MP566.vst3 sha256 0123456789abcdef\n'
+    for fn, mk in (('hph.txt', lambda v: v + bad), ('pluginval.txt', pvf), ('wrapper.txt', lambda v: '# callback_rt (rc 1)\n' + v + 'FAIL the plugin is not the engine\n=> FAIL\n')):
+        rc, o = release('sh_' + fn, mk(own), fn='evidence/superseded/' + fn, plugin='ships'); chk(f'superseded/{fn} FAILs on the plugin that ships: rc 1, named', rc == 1 and f'superseded/{fn}' in o and 'that ships' in o, o)
+        rc, o = release('so_' + fn, mk(oth), fn='evidence/superseded/' + fn, plugin='ships'); chk(f'superseded/{fn} of an older build: not read', 'superseded/' + fn not in o, o)
+    rc, o = release('sg', own + ev(), fn='evidence/superseded/hph.txt', plugin='ships'); chk('a passing report in superseded/ is no trouble', 'superseded/' not in o, o)
+    # os-pick: a run on the locked netlist that was put away is told, it does not block (another --os-list is an honest rerun)
+    from gmk.core import sha as _s; sh = _s(os.path.join(FX, 'netlist', 'REF.net'), 8)
+    osp = lambda s: f'# gmk 1 os-pick | netlist netlist/a.net sha256 {s}\n  8x: worst NMR 4.2 dB | over\n=> os-pick: no tested OS reaches the limit (closest: --os 8, +4.2 dB)\n'
+    rc, o = release('os1', osp(sh), False, fn='evidence/superseded/os_pick_hot.txt'); chk('a put away os-pick FAIL on the locked netlist: rc 0, told', rc == 0 and 'superseded/os_pick_hot.txt' in o, o)
+    rc, o = release('os2', osp('deadbeef'), False, fn='evidence/superseded/os_pick_hot.txt'); chk('... of an older netlist: silent', rc == 0 and 'superseded/' not in o, o)
     rc, o = release('old', ev(), 'old'); chk('report of older DSP source: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
     rc, o = release('nost', ev(), False); chk('report without a source stamp: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
     rc, o = release('crash', ev(rc=-6, end='FAIL hph ended with rc -6: \n=> FAIL (1)\n')); chk('hph crashed: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)

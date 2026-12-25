@@ -184,6 +184,26 @@ def _constant_product(root, cfg, net_sha, ledger):
     if not hdrs or not all(p and set(p) == {'0'} for p in ports) or not {os.path.realpath(h) for h in hdrs} <= made: return False
     return any(re.search(r'^product: .*\| --linearize [^-\s]\S* \(Oracle: full circuit\)', t, re.M) for _, t, _ in _ospick_counting(root, net_sha, ledger)[0])
 
+def superseded_lines(root, net_sha, ledger):
+    """What lies in superseded/ but was made on what ships -> [(text, ok)]. A FAIL of the shipped plugin blocks: no later run changes that binary. An os-pick on the locked netlist is told: a rerun with other options is honest."""
+    from gmk.gate.validators import _validate_hph, hph_files, vst3_sha
+    from gmk.gate.wrapper_gate import _validate_wrapper
+    out = []; ship = None
+    for d in project_files(root, 'superseded', ()):
+        if not os.path.isdir(d): continue
+        rel = lambda f: os.path.relpath(f, root).replace(os.sep, '/')
+        for f, t in _ospick_outputs(d):
+            why = next((w for n, r in _ospick_runs(t) if n and net_sha and n == net_sha[:8] for w in [_ospick_run_bad(r)] if w), '')
+            if why: out.append((f'{rel(f)}: put away, but it ran on this netlist and {why}'[:300], True))
+        for f in project_files(d, '*.*', ()):
+            bn = os.path.basename(f).lower(); kind = next((k for k in ('pluginval', 'hph', 'wrapper') if k in bn), '')
+            if not kind or not bn.endswith(('.txt', '.log', '.md', '.json')) or not os.path.isfile(f): continue
+            t = read_text(f); named = re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', t, re.M)
+            if ship is None: ship = {(os.path.basename(p), vst3_sha(p)) for p in hph_files(root)[1]}
+            bad = _validate_hph(t, '') if kind == 'hph' else _validate_wrapper(t, '') if kind == 'wrapper' else re.findall(r'^.*\bFAILED\b.*$|^!!! .*$', t, re.M)
+            if bad and set(named) & ship and not _has_valid_accept(f, ledger): out.append((f'FAIL {rel(f)} was made on the plugin that ships ({bad[0].strip()[:120]}): superseded/ is for older builds; fix it and build again', False))
+    return out
+
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
     (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product.

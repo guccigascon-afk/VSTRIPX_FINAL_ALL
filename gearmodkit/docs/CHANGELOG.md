@@ -3,6 +3,9 @@
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
 ## Chưa phát hành — vá theo bài thi MP566 25/12 (dừng ở S4)
+- `check --release` đọc cả `superseded/`: pluginval, hph, wrapper FAIL trên đúng plugin đang phát hành thì chặn; os-pick FAIL trên netlist đang khóa thì in ra, không chặn. `test_hph_validator`.
+- `sources fetch --plan`: trang không có từ khóa của chỗ thiếu thì ghi `NOT_FOUND`, dù trích dẫn đúng; `--quote` ngắn hơn 20 ký tự thì FAIL. `test_sources_fetch`, `test_s0_s1_hardening`.
+- `freeze --decisions X` dùng đúng sổ X khi dự án có hai sổ; `1MEG` đọc được; R, C, L trị không đọc được thì FAIL; tải Highway thử lại 3 lần. `test_freeze_two_decisions`, `test_s0_s1_hardening`.
 - [phòng] `sources add` nhận đường dẫn tính từ `--root` hoặc từ thư mục đang đứng; không thấy thì FAIL nêu cả hai chỗ đã tìm. `test_sources_connector path`.
 - [phòng] `gmk.py init --gear "1176LN"`: tên trên máy vào tựa sổ, `sources plan` và `anchor specs` tìm theo tên đó chứ không theo tên plugin; sổ có sẵn thì chỉ cảnh báo. `test_sources_connector gear`.
 - [phòng] Từ khoá nguồn khớp cả khi trang viết có dấu cách hoặc gạch nối (`VTB9045` = `VTB 9045`); `to 220 V` không phải `TO220`. `test_sources_connector keyword`.

@@ -620,7 +620,7 @@ def _src_fetch_cmd(root, rest):
     hit = _kw_hits(kws, text)
     qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
     qt_ok = len(qt) >= 20 and qt.lower() in re.sub(r'\s+', ' ', text).lower()
-    if hit or qt_ok:
+    if hit or qt_ok and not opt['--plan']:      # a page that never names the gap is off topic, however true the quote
         if not qt_ok:
             sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Saved text to {_src_pending(root, url, text)}; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.')
         res = 'FOUND'

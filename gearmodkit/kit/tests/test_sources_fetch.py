@@ -54,6 +54,12 @@ try:
     Q = 'The MX400 output stage idles at twenty milliamps according to the builder'
     rc, o = run('sources', 'fetch', 'designer-forum', B + '/ok?kw=MX400', '--quote', Q)
     r = rows(); chk('3 real quote -> FOUND, tool=kit-fetch', rc == 0 and len(r) == 1 and r[0][7] == 'FOUND' and 'tool=kit-fetch' in r[0][8] and 'img_content=2' in r[0][8])
+    sys.path.insert(0, os.path.dirname(os.path.abspath(G))); import gmk.sources as gs; from unittest import mock
+    with tempfile.TemporaryDirectory() as d2, mock.patch.dict(os.environ, env), mock.patch.object(gs, '_src_plan', return_value=('G', [], [dict(id='P1', kws=['zz9001'])])):
+        for k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'): os.environ.pop(k, None)
+        os.makedirs(d2 + '/sources'); gs._src_fetch_cmd(d2, ['web', B + '/ok2', '--plan', 'P1', '--quote', Q]); row = open(d2 + '/sources/search_log.tsv').read()
+        chk('3b a true quote from a page without the keyword of the gap is no FOUND', 'NOT_FOUND' in row)
+        gs._src_fetch_cmd(d2, ['web', B + '/ok', '--quote', Q]); chk('3c ... without a gap the quote is the evidence', '\tFOUND\t' in open(d2 + '/sources/search_log.tsv').read())
     rc, o = run('sources', 'fetch', 'web', B + '/ua?kw=MX400', '--quote', Q)
     chk('4 403 for default UA is NOT auto-spoofed with Chrome UA (rc 2, BLOCKED, no browser-ua)', rc == 2 and last()[3] == 'BLOCKED' and last()[7] == '-' and 'browser-ua' not in o and 'browser-ua' not in open(P + '/sources/ev/S002.txt').read())
     rc, o = run('sources', 'fetch', 'patent', B + '/dead?kw=MX400')
