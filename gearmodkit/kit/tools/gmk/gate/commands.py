@@ -3,7 +3,7 @@
 import os, re, shutil, sys
 from gmk.core import read_text, _cap_audit
 from gmk.core import (
-    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, OPENED, page_ok, parse_dsp_stamp, project_files, REMOVED, run_cmd, schematic_gate, section, sha,
+    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, OPENED, page_ok, parse_dsp_stamp, project_files, REMOVED, resolve_vdl_base, run_cmd, schematic_gate, section, sha,
 )
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
@@ -548,9 +548,9 @@ def cmd_init(a):
     lib_p = os.path.join(dest, 'spice', 'models.lib')                # Gate `lib:`; `src=` ids resolve in the kit ledger
     if not os.path.exists(lib_p): shutil.copy2(os.path.join(KIT, 'models', 'audio_std.lib'), lib_p)
     if comp:
-        base_dir = os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4')
+        base_dir = resolve_vdl_base()
         if not os.path.isdir(base_dir):
-            sys.exit(f'FAIL VDL_COMP_DSP_Base_1_0_4 not found at {base_dir}')
+            sys.exit(f'FAIL VDL DSP base not found at {base_dir}')
         dsp_dir = os.path.join(dest, 'dsp')
         if os.path.exists(dsp_dir):
             sys.exit(f'FAIL {dsp_dir} already exists')
