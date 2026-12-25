@@ -139,6 +139,52 @@ for note, forum in (('designer, https://groupdiy.com/threads/xq700-is-there.4052
     chk(('a forum post or a review: no row, the numbers are named: ' if forum else 'NEG the page of the maker is still read: ') + note, (not rows_of(d) and re.search(r'post \(a forum post or a review.*3 number\(s\).*gain 70', d) and 'anchor specs' not in s0()) if forum else len(rows_of(d)) == 3, d)
 W('sources/post.txt', 'XQ700 is there!\nReply #3\nPosts: 15\nGain: 40 dB\n'); run('sources', 'add', 'post', 'sources/post.txt', '--page', '1'); d = run('anchor', 'specs')[1]; chk('a forum page is known by its own marks when the note says nothing', not rows_of(d), d)
 W('sources/post.txt', 'nothing\n'); run('sources', 'add', 'post', 'sources/post.txt', '--page', '1')
+# bench tables a maker prints for builders (TS500: soundskulptor.com forum topics 83 and 134; the hand-written rows of the room are the reference). The same table as a web connector gives it: with `|`, or one cell a line
+J = 'JPK\nAdministrator\nHero Member\nPosts: 1503\nTesting your XQ700\n'; N = J.replace('JPK\nAdministrator', 'Christoph\nNewbie').replace('1503', '7'); HB = ('Conditions', 'Switch position', 'Output voltage (VAC)')
+SP = [("SPEED on 7.5'", 0), ("SPEED on 15'", 1), ("SPEED on 30'", 2)]; LF = ['TAPE SAT on left', 'BIAS on center', 'Both pots on 10']
+BT = [('sine 1kHz, 0.4VAC', ['(on input XLR between pins 2&3)', 'BIAS on right', 'TS500 ON', 'Both pots on 10'], [('TAPE SAT on left', '9.2'), ('TAPE\nSAT on center', '7.4'), ('TAPE\nSAT on right', '7.1')])] + [
+      (f'sine {f} – 0.25VAC', LF[:1] + [b] + LF[2:], [(SP[k][0], v) for k, v in enumerate(vs[:3])] + [(x, v) for x, v in zip(ex, vs[3:])]) for f, b, vs, ex in (
+      ('40 Hz', LF[1], ('9.4', '8.5', '7.5'), ()), ('60 Hz', LF[1], ('7.5', '9.3', '8.7'), ()), ('80 Hz', LF[1], ('5.4', '7.9', '9.3', '6.1'), ('BIAS on right',)), ('10kHz', 'BIAS on left', ('2.5', '4.1', '5.1', '5.1'), ("SPEED on 7.5' and\nBIAS on right",)))]
+def bench(pipe, hb=HB, bt=BT):
+    o = ''
+    for sig, com, rows in bt:
+        c = ['Input signal = ' + sig] + com; o += '\n|  |  |  |\n| --- | --- | --- |\n| ' + ' | '.join(f'**{h}**' for h in hb) + ' |\n' if pipe else '\n'.join(hb) + '\n'
+        for k in range(max(len(c), len(rows))):
+            a = c[k] if k < len(c) else ''; b, v = rows[k] if k < len(rows) else ('', ''); v = v and v + 'V'
+            o += f'| {a} | {b} | {v} |\n'.replace('TAPE\nSAT', 'TAPE SAT').replace('and\nBIAS', 'and BIAS') if pipe else ''.join(x + '\n' for x in (a, b, v) if x)
+    return o + '\n«\nLast Edit: May 17, 2021\n»\nLogged\n'
+db = lambda v: 20 * __import__('math').log10(float(v) / 0.7745966692)
+WANT = {(f'f={f}', f'{db(vi):.3f}', f'{db(vo):.2f}') for f, vi, vos in ((1000, .4, '9.2 7.4 7.1'), (40, .25, '9.4 8.5 7.5'), (60, .25, '7.5 9.3 8.7'), (80, .25, '5.4 7.9 9.3 6.1'), (10000, .25, '2.5 4.1 5.1')) for vo in vos.split()}
+TPS = "Here are the values taken from a working unit:  \nInput=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,  \nTP1 = 1.4 VAC  \nTP2 = 6.0 VAC  \nTP3.4.5 = 2.7 VAC  \nTP6 = 2.5 VAC  \nTP7 = 4.9 VAC  \nThese value may change 10% from unit to unit because of the input potentiometer precision.\n"
+def forum(txt, url='https://www.maker.com/forum/index.php?topic=83.0'): W('sources/post.txt', 'XQ700\n' + txt); run('sources', 'add', 'post', 'sources/post.txt', '--page', '1', '--note', url); W('targets.tsv', ''); return run('anchor', 'specs')[1]
+B3 = lambda d: {x[2:5] for x in rows_of(d)}; QT = lambda d: [l.split('\t')[9] for l in d.splitlines() if l.count('\t') == 9]; two('nothing', 'nothing')
+for pipe in (1, 0):
+    d = forum(J + bench(pipe)); w = 'with |' if pipe else 'one cell a line'; q = QT(d)
+    chk(f'the bench table {w}: 17 readings, f, input and output in dBu', B3(d) == WANT and len(q) == 17, f'missing {sorted(WANT - B3(d))} wrong {sorted(B3(d) - WANT)} {len(q)}\n{d}')
+    chk(f'the conditions of its row and of its table are quoted ({w})', len(q) == 17 and q[1].startswith('7.4 VAC') and 'TAPE SAT on center' in q[1] and 'SAT on left' not in q[1] and all(x in q[1] for x in ('BIAS on right', 'Both pots on 10', '0.4 VAC')) and "SPEED on 7.5' and BIAS on right" in q[16] and 'BIAS on left' in q[16], q)
+    chk(f'grade forum, the rows settle S0 ({w})', d.count('\tforum\t') == 17 and (W('targets.tsv', d), 'anchor specs' not in s0())[1], s0())
+d = forum(J + TPS); chk('test points: the node is the output, a list of points is one row each', B3(d) == {(f'f=1000;out=TP{k}', '-5.740', f'{db(v):.2f}') for k, v in ((1, 1.4), (2, 6.0), (3, 2.7), (4, 2.7), (5, 2.7), (6, 2.5), (7, 4.9))} and 'SPEED on 30' in QT(d)[0], d)
+d = forum(N + TPS + N + bench(1)); chk('NEG the same readings in the post of a reader: no row, but said', not rows_of(d) and re.search(r'post \(.*24 bench reading\(s\)', d), d)
+d = forum(J + 'Quote from: Christoph\n\n' + TPS); chk('NEG a reader quoted by the maker', not rows_of(d), d)
+d = forum(J + 'Quote from: Christoph\n\n> ' + TPS.replace('\n', '\n> ') + '\nThat is a lot. ' + TPS); chk('the answer below a marked quote counts, the quote does not', len(rows_of(d)) == 7, d)
+d = forum(bench(1), 'https://groupdiy.com/threads/x.1'); chk('NEG a forum page that does not show who wrote: no row', not rows_of(d) and 'bench reading' in d, d)
+def mk(txt): return two(txt, 'nothing')
+forum('nothing', 'x'); chk('the table in a guide of the maker: service_manual', mk(bench(1)).count('\tservice_manual\t') == 17, '')
+d = mk('DC Voltage Measurements\n        Test Point     Measurement\n           HV           330 VDC\n            A           320 VDC\n            F           1.3 VDC\n          TP4           -15 VDC'); chk('DC test points of a guide: tp_v', {(x[1], *x[2:5]) for x in rows_of(d)} == {('tp_v', 'node=HV', '-', '330'), ('tp_v', 'node=A', '-', '320'), ('tp_v', 'node=F', '-', '1.3'), ('tp_v', 'node=TP4', '-', '-15')}, d)
+W('targets.tsv', d); chk('its rows settle S0', 'anchor specs' not in s0(), s0())
+for w, t in (('two value columns: which unit is the good one?', '| Conditions | Switch position | Output voltage (VAC) | Output voltage (VAC) |\n| input signal = sine 1kHz, 1VAC | OFF | 0.861 | 0.959 |'),
+ ('units named good and bad, no unit of measure', '100Hz Input, 0.25VAC\n| TP | bad unit | good unit |\n| 1 | 0,52V | 0,52V |\n| 3 | 1,18V | 0,97V |'),
+ ('volts without AC or DC', 'Input=1kHz-0.4VAC\nTP3 = 10,38V\nTP4 = 10,39 V\nPin 1: 1.4V (+0.25V compared to the working unit)'),
+ ('no input level', 'TP1 = 1.4 VAC\n' + bench(1, bt=[('sine', LF, BT[0][2])])), ('no frequency', 'Input = 0.4VAC\nTP1 = 1.4 VAC'), ('no input frequency for the table', bench(0, bt=[('0.4VAC', LF, BT[0][2])])),
+ ('a table with a second frequency but one level', bench(1, bt=[('sine 1kHz, 0.4VAC', ['the same at 40 Hz'], BT[0][2])])),
+ ('points called 1, 2, 3 (measured between two pins) and pins of a transistor', 'Signal: Sine 1kHz @ 0dBu\n| Test Points | Description | Expected Value |\n| 1 | Edge card inputs | 0.200 VAC |\n| 11 | Edge card outputs | 4.00 VAC |\n| Q3 Base | 0.026 VAC |\n| 7 | IC 103B output | +1.1 VDC |'),
+ ('one point, another value per revision', '| Test Point | Revision A |\n| TP15 | 3.60 VDC |\n\n| Test Point | Revision D |\n| TP15 | 1.63 VDC |'),
+ ('a range, a pair, two states', '| Test Point | All |\n| TP18 | 0 VDC to -2.50 VDC |\n| TP5 | +1.45/+0.85 VDC |\n| TP1-TP2 | 3.0 VDC |\n| TP9 | +2.8 VDC (LED off)  0 VDC (LED on) |'),
+ ('the text of a drawing: the voltage beside a point belongs to another one (Mod Kits MOD102: TP1 is a grid, 177 V is TP4)', '     TP1                              100K               TP4                177 VDC\n   TP2          261 VDC\nTP5 258 VDC'),
+ ('a faulty unit', 'My broken unit: Input=1kHz-0.4VAC\nTP1 = 1.4 VAC\nTP2 = 3 VDC'), ('the input of an earlier paragraph', 'Input=1kHz-0.4VAC\n\n## Meter\nTP1 = 1.4 VAC'),
+ ('prose, parts and ratings', 'Set the generator to 1 kHz, 0.4 VAC and read the output voltage (VAC) on the XLR.\nAdjust P2 for 3.0 V between TP4 and TP2\nMains: 230 VAC\nFuse 125 mA / 115 VAC\nC12 100 uF 25 VDC')):
+    d = mk(t); chk('NEG ' + w, not rows_of(d), d)
+two('nothing', 'nothing')
 # the drafted rows are rows that `anchor` runs, on a circuit with a transistor, and S0 asks for nothing more
 table('XQ700\nFrequency response: 20 Hz - 20 kHz +/-1 dB\nMaximum output level: -20 dBu (1 % THD)'); os.makedirs(P + '/netlist', exist_ok=True); W('targets.tsv', run('anchor', 'specs')[1])
 W('netlist/Q.net', '.section MAIN 1\nC1 C 10u 1=IN 2=B\nR1 R 100k 1=VCC 2=B\nR2 R 100k 1=B 2=0V\nQ1 NPN 2N3904 C=VCC B=B E=OUT\nR3 R 1k 1=OUT 2=0V\n'); W('sync_map.tsv', 'VCC\t-\ttyped\tVERIFIED\t15\n')

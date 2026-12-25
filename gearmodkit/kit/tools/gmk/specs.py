@@ -1,5 +1,5 @@
 """The numbers a maker prints for the whole machine (response, distortion, gain, levels) as rows of targets.tsv: `gmk.py anchor specs`, asked for by `stage check S0`."""
-import glob, os, re, shutil, subprocess, sys, tempfile
+import glob, math, os, re, shutil, subprocess, sys, tempfile
 from gmk.core import find_ledger, gate_cfg, load_manifest, read_text
 
 _IO = r'(?:max\w*\.?|peak)(?: \w+)? {0}put\b|{0}put (?:level )?(?:headroom|clip)|{0}put level(?: before clip\w*)?$'
@@ -125,6 +125,78 @@ def _read(lab, lines):
         if out: break
     return out
 
+_OUTV = re.compile(r'(?:output|measured|expected)[\w /]{0,30}\(\s*(m?)V\s*(?:AC|rms)\s*\)$', re.I); _READ = re.compile(rf'([-+]?\s*{_U})\s*(m?)V\s*(AC|rms|DC)\W*$', re.I); _BAD = re.compile(r'\b(?:bad|fault\w*|defect\w*|broken|malfunction\w*)\b', re.I)
+volts = lambda v, m: num(v) / (1000 if m else 1); dbv = lambda v: 20 * math.log10(v / 0.7745966692)
+def _sig(s):
+    """`input signal = sine 1kHz, 0.4VAC` -> (f, dBu, level as printed): one frequency and one level, else None"""
+    f = {hz(*x) for x in _HZ.findall(s)}; lv = [(dbv(volts(*m.group(1, 2))), f'{m.group(1)} {m.group(2)}VAC') for m in re.finditer(rf'({_U})\s*(m?)V\s*(?:AC|rms)\b', s, re.I) if num(m.group(1))] + [(dbu(num(m.group(1)), m.group(2)), m.group(0).strip()) for m in re.finditer(_LV, s)]
+    return (*f, *lv[0]) if re.search(r'input|signal|sine|generator', s, re.I) and len(f) == 1 and lv and max(lv)[0] - min(lv)[0] < 0.1 else None
+
+def _bench(text):
+    """The readings a maker prints for builders -> ([(node or None, volts, f or None for DC, dBu in, words)], number of readings left out). Two shapes: a table with one column `Output voltage (VAC)` (with | or one cell a line) and test points `TP1 = 1.4 VAC`. A reading without its input level, its unit or a name of its own is left out."""
+    out = []; lost = 0; T = None; cond = None; age = 0; named = bad = False
+    def flush():
+        nonlocal T, lost
+        t, T = T, None
+        if not t or not t['rows']: return
+        cells = t['cells'] + t['pend']; al = cells + [w for _, w, _ in t['rows']]; own = [_sig(' '.join(c)) for _, _, c in t['rows']]; one = {x for x in map(_sig, al) if x}
+        if not all(own): own = [*one] * len(own) if len(one) == 1 and len({hz(*x) for c in al for x in _HZ.findall(c)}) == 1 else []
+        if t['n'] != 1 or not own: lost += len(t['rows']); return
+        out.extend((None, v, s[0], s[1], f'{g(v)} VAC out for {s[2]} in: {w} [{"; ".join(c for c in cells if c)}]') for (v, w, _), s in zip(t['rows'], own))
+    for raw in text.splitlines():
+        l = re.sub(r'[‐‑‒–—−]', '-', raw).replace('*', '').strip(); pipe = l.startswith('|'); c = [x.strip() for x in (l.strip('|').split('|') if pipe else re.split(r'\s{2,}|\t', l))]
+        if pipe and all(re.fullmatch(r':?-*:?', x) for x in c): continue
+        if not l:
+            if T and T['pipe']: flush()
+            continue
+        if re.match(r'#|«|\W*(?:Logged|Last Edit|Reply #|Posts:)', l): flush(); cond = None; named = bad = False; continue
+        hd = [(i, m.group(1)) for i, x in enumerate(c) for m in [_OUTV.match(x)] if m]
+        if hd:
+            if T and not T['rows'] + T['cells'] + T['pend']: T['n'] += len(hd)
+            else: flush(); T = dict(n=len(hd), m=hd[0][1], vi=hd[0][0], pipe=pipe, rows=[], cells=[], pend=[])
+            continue
+        if T and T['pipe'] and pipe:
+            v = c[T['vi']] if len(c) > T['vi'] else ''; m = re.fullmatch(rf'({_U})\s*(m?)V?\s*(?:AC|rms)?', v, re.I); w = c[:T['vi']]
+            if m: T['rows'].append((volts(m.group(1), m.group(2) or T['m']), ' '.join(w[1:] if len(w) > 1 else w), w))
+            else: lost += bool(v)
+            if len(w) > 1: T['cells'].append(w[0])
+            continue
+        if T and not T['pipe'] and not pipe and len(l) < 90 and len(re.findall(_PROSE, l, re.I)) < 2 and not re.fullmatch(r'conditions?|switch positions?|settings?', l, re.I):
+            m = re.fullmatch(rf'({_U})\s*(m?)V\s*(?:AC|rms)?', l, re.I); P = T['pend']
+            if m:
+                w = [P.pop()] if P else []
+                while P and (len(P[-1].split()) == 1 or re.search(r'(?:\band|[,&])$', P[-1])): w.insert(0, P.pop())      # a cell wrapped onto a second line
+                T['cells'] += P; T['pend'] = []; T['rows'].append((volts(*m.groups()), ' '.join(w), P + w))
+            else: P.append(l)
+            continue
+        flush()
+        if re.fullmatch(r'(?:DC )?test points?|TP', c[0], re.I) and len(c) > 1: named = len(c) * (len(c) == 2 or len(c) == 3 and bool(re.match(r'desc|name|locat', c[1], re.I))); continue      # neighbours in the text of a drawing are no pair: only a table with its header, or `TP1 = `
+        m = re.match(r'([^=:]+?)\s*[=:]\s*(.+)$', l); nm, v = (c[0], c[-1]) if named and len(c) == named or pipe and len(c) == 2 else m.groups() if m else ('', ''); m = _READ.fullmatch(v); nm = re.sub(r'\s*\(.*\)$', '', nm).strip('"“” ')
+        pts = [f'TP{k}' for k in re.findall(r'\d+', nm)] if re.fullmatch(r'TP ?\d+(?:(?:\.\d+){2,}|(?:\s*(?:,|&|and)\s*(?:TP ?)?\d+)*)', nm) else [nm] if named and re.fullmatch(r'(?!(?:IC|[QUDRCTVJKL])\d)[A-Z][A-Z0-9+]{0,3}', nm) else []
+        if pts and m and sum(bool(_READ.fullmatch(x)) for x in c) < 2:
+            x = volts(*m.group(1, 2)); dc = m.group(3).upper() == 'DC'
+            if bad or not dc and (not cond or x <= 0): lost += len(pts)
+            else: out.extend((k, x, None, None, f'{k} {g(x)} VDC') if dc else (k, x, *cond[0][:2], f'{k} = {g(x)} VAC for {cond[0][2]} in: {cond[1]}') for k in pts)
+            age = 0; continue
+        s = _sig(l); age += 1; bad = bool(_BAD.search(l)); named = named and len(l.split()) < 7
+        if s: cond = (s, l); age = 0
+        elif age > 6: cond = None
+    flush(); seen = {}
+    for k, x, f, i, _ in out: seen.setdefault((k, f, i), set()).add(x)
+    good = [r for r in dict.fromkeys(out) if r[0] is None or len(seen[(r[0], *r[2:4])]) == 1]; return good, lost + len(set(out)) - len(good)      # one point with two values: two revisions or two circuits
+
+def _staff(text):
+    """the posts of a forum's administrator (on the forum of a maker: the maker), without what they quote"""
+    out = []; tail = []; keep = quote = False
+    for l in text.splitlines():
+        s = l.strip()
+        if re.match(r'\W*Posts:\W*\d', s): keep = any(re.search(r'\badmin', t, re.I) for t in tail[-4:])
+        elif re.match(r'\W*(?:Reply #\d|Logged\b)', s): keep = False
+        elif re.match(r'\W*Quote from\b', s): quote = True
+        elif quote and s: quote = False; keep = keep and s[0] == '>'
+        out.append(l if keep and s[:1] != '>' else '#' if s else ''); tail += [s] if s else []
+    return '\n'.join(out)
+
 def _text(path):
     if path.lower().endswith('.pdf'):
         if not shutil.which('pdftotext'): return ''
@@ -170,16 +242,20 @@ def printed_specs(root, unread=None, ocr=False):
             why = f'does not name {gear}' + (f', yet holds {len(new)} number(s)' if new else '') if text.strip() else f'{n} page(s) without text, a scan: `--ocr`, or read it by eye' if n else 'no text, a picture or a damaged file: read it by eye'
             if scan and new: out.append((sid, 'scan', n, f'{sid} {why}: if it is this machine, write its name into {e["target"]}.txt, else `# skip {sid} scan {n}: <what it is>`', None)); continue
             unread.append(f'{sid} ({why})'); continue
-        if new and (_POST.search(text) or not p.lower().endswith('.pdf') and _FORUM.search(f'{urls.get(e["target"], "")} {e["note"]}')):
-            unread.append(f'{sid} (a forum post or a review, not a document of the maker: {len(new)} number(s) left to you: ' + ', '.join(f'{x[1]} {g(x[2])}' for x in new[:8]) + ')'); continue
+        forum = _POST.search(text) or not p.lower().endswith('.pdf') and _FORUM.search(f'{urls.get(e["target"], "")} {e["note"]}'); why = []; bn, lost = _bench(text)
+        if forum:
+            if new: why.append(f'a forum post or a review, not a document of the maker: {len(new)} number(s) left to you: ' + ', '.join(f'{x[1]} {g(x[2])}' for x in new[:8]))
+            k = lost + len(bn); new = []; bn = _bench(_staff(text))[0]; lost = k - len(bn)
+        if lost: why.append(f'{lost} bench reading(s) left out: no input level, an unclear point or unit, or the post of a reader')
+        new += [(sid, 'bench', x, w, '\t'.join(['tp_v' if f is None else 'out_dbu', 'holdout', f'node={k}' if f is None else f'f={g(f)}' + (f';out={k}' if k else ''), '-' if f is None else f'{i:.3f}', g(x) if f is None else f'{dbv(x):.2f}', '-', sid, 'forum' if forum else 'service_manual', w])) for k, x, f, i, w in bn]
         if scan: new = [(*x[:3], f'{x[3]} (read by OCR: compare with the page)', '# OCR ' + x[4]) for x in new]
-        if not new: unread.append(f'{sid} (names {gear}, no number found)')
+        if why or not new: unread.append(f'{sid} ({"; ".join(why) or f"names {gear}, no number found"})')
         if e['kind'] == 'page' and new: new = [(sid, 'page', 0.0, f'the saved page {e["target"]} prints {len(new)} number(s) of the machine: first `gmk.py sources add <id> {e["target"]} --page 1`', None)]
         out += new
     once = {}; by = {}; alt = {}; quote = lambda x: f'"{x[0]}" prints `{(x[4] or x[3]).split(chr(9))[-1].replace(LOW, "")}`'
     for x in sorted(out, key=lambda x: (x[4] or '')[:5] == '# OCR'):      # a number with a text layer before the same one read by OCR
-        c = (x[4] or '\t' * 8).split('\t'); k = (x[1], x[2], c[2], *([c[3]] if x[1] == 'thd' else c[4:6] if x[1] == 'fr' else [x[0]] if x[1] == 'scan' else [])); y = once.get(k)
-        if x[4]: by.setdefault((x[1], *k[2:4 if x[1] == 'thd' else 3]), {}).setdefault(x[0], set()).add(k)
+        c = (x[4] or '\t' * 8).split('\t'); k = (x[1], x[2], c[2], *([c[3]] if x[1] == 'thd' else c[4:6] if x[1] == 'fr' else [x[0]] if x[1] == 'scan' else c[3:] if x[1] == 'bench' else [])); y = once.get(k)
+        if x[4] and x[1] != 'bench': by.setdefault((x[1], *k[2:4 if x[1] == 'thd' else 3]), {}).setdefault(x[0], set()).add(k)
         if y and y[0] != x[0] and (LOW in x[3]) != (LOW in y[3]):      # `>` in one document, `less than` in the other
             x, y = (y, x) if LOW in x[3] else (x, y); t = f' (CONFLICT: {quote(y)}, {quote(x)}; taken from "{x[0]}")'; once[k] = (*x[:3], x[3] + t, x[4] + t)
         elif not y: once[k] = x
@@ -197,10 +273,12 @@ def specs_todo(root):
     dec = find_ledger(root, None)[0]; cfg = gate_cfg(read_text(dec)) if dec else {}; tp = os.path.join(root, (cfg.get('targets') or ['targets.tsv'])[0]); lines = read_text(tp).splitlines() if os.path.isfile(tp) else []
     rows = [c for c in ([x.strip() for x in l.split('\t')] for l in lines if not l.startswith('#')) if len(c) >= 10]; skip = [m.groups() for m in (re.match(r'#\s*skip\s+(\S+)\s+(\w+)\s+([-+.\d]+)\s*:\s*(\S.{9,})', l) for l in lines) if m]
     fl = lambda s: float(s) if re.fullmatch(r'[-+]?\d+(\.\d+)?', s) else None; eq = lambda a, b: a is not None and b is not None and abs(a - b) < 0.011
-    def covered(sid, kind, x, _q, _r, other=None):
+    def covered(sid, kind, x, _q, row, other=None):
         if other and covered(*other): return True
         if any(k == kind and eq(fl(v), x) and (s == sid or k != 'scan') for s, k, v, _ in skip): return True
+        r = (row or '').split('\t')
         for c in rows:
+            if kind == 'bench' and [c[1], *c[4:6]] == [r[0], *r[3:5]] and {*r[2].split(';')} <= {*c[3].split(';')}: return True
             f = re.search(r'(?:^|;)\s*f=([\d.]+)', c[3])
             if kind == 'fr' and (c[1] == 'fr_db' or c[1] == 'out_dbu' and 'ref_f=' in c[3]) and f and eq(fl(f.group(1)), x) or kind == 'thd' and c[1] in ('thd_pct', 'thd_max_pct') and eq(fl(c[5]), x): return True
             if kind == 'gain' and c[1] == 'out_dbu' and 'ref_f=' not in c[3] and fl(c[4]) is not None and eq(fl(c[5]) - fl(c[4]), x): return True
