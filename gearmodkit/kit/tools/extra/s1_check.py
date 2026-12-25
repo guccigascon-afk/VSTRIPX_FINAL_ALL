@@ -232,6 +232,7 @@ _PACK = re.compile(r'[A-Z]{1,3}\d+(?:_\d+)?-\d+X\d+\S*|E\d+(?:[.,]\d+)?-\d+(?:[.
 _OHM = re.compile(r'(?<=\d)(\s*)(?:(kilo?|mega?|[km])\s?-?(ohms?|\u03a9|\u2126)|meg)(?![A-Za-z])', re.I)      # `10 kohm`, `2.2 Meg`: the unit words after a number
 _LOOSE = re.compile(r'(?:[kmgr]|kilo?|mega?|milli|micro)?[\s-]*(?:ohms?|\u03a9|\u2126)|kilo|mega?|[km](?:\d{1,2}|W)?|r|\S*\ufffd\S*', re.I)      # a word that may be the unit of the plain number before it: R; next: C and L
 _LOOSE_CL = re.compile(r'(?:[pnu\u00b5\u03bcmk]|mm|uu|\ufffd)?(?:fd?|hy?)s?|[pnu\u00b5\u03bcm]\d{0,2}|(?:pico|nano|micro|milli)?[\s-]*(?:farads?|henr(?:y|ys|ies))|pico|nano|micro|milli|\S*\ufffd\S*', re.I)
+_MECH = re.compile(r'heat[\s-]*sink|socket|washer|screw|bolt|\bnuts?\b|insulat|mica\b|spacer|stand-?off|bracket|\bclips?\b|cooler', re.I)
 _JOIN = {'or', 'and', 'to', 'alt', 'bis', 'oder', 'und', 'thru'}      # `10k or 22k`: two values, no remark
 _TITLE = re.compile(r'\b(?:parts? ?list|bom|schematic|pcb|rev|version|page)\b', re.I)
 _HEAD = {'ref': ('ref refs reference references designator designators refdes', 'part parts position component components'),
@@ -484,6 +485,8 @@ def cmd_bom_parse(a):
         if y and y[1] and not y[3] and next_to(x, y) and (lone(x) or lone(y)): y[:] = [x[0] if lone(y) else y[0], x[1] + y[1], *(x[2:5] if lone(y) else y[2:5]), y[5], f'{x[6]} {y[6]}', x[7] + y[7], True, None]; del recs[k]
     unread += [(x[0], x[6]) for x in recs if not x[1]]; recs = [x for x in recs if x[1]]
     fails, notes, seen, out = [], [], {}, []; known = {r for x in recs for r in x[1]}
+    mech = lambda v: _MECH.search(v) and not _bare(v) and not any(re.search(r'\d{3}', w) and not _PKG.fullmatch(w) for w in v.split())      # `Heatsink TO220`, not `BD139 with heatsink`
+    electric = {r for x in recs if not mech(x[2] or x[4]) for r in x[1]}
     for ln, refs, v, q, d, _c, raw, own, columns, named in recs:
         nc = any(_NC.match(c) for c in [v, d, *(own if columns else [])]) or bool(_DNP.search((' | ' if columns else ' ').join(own)))
         if nc and v and not _NC.match(v): notes.append(f'line {ln}: {" ".join(refs)} not fitted, says the remark: {raw}')
@@ -492,6 +495,7 @@ def cmd_bom_parse(a):
         left, lead, alone = _left_over(refs, v, own, known, own if one else own[-1:] if columns and vote >= 0 else [], named)
         wrong, said = (f'{" ".join(left)} on the same line not read', []) if left else ('', []) if nc else _wrong_value(refs, v, q, own, one, named, ' | ' if columns else ' ')
         if wrong: fails.append(f'FAIL line {ln}: {" ".join(refs)}: {wrong} (in a .txt copy write one part per line, `R1 10k`): {raw}'); continue
+        if mech(v) and set(refs) <= electric: notes.append(f'line {ln}: a mechanical part of {" ".join(refs)}, not its value: {raw}'); continue
         if lead: notes.append(f'line {ln}: {" ".join(lead)} taken as a lead spacing, not as a part: {raw}')
         if alone: notes.append(f'line {ln}: {" ".join(alone)} stands in another column, not taken as a part: {raw}')
         if said: notes.append(f'line {ln}: {" ".join(refs)}: {v} used, not {" or ".join(said)} from the remark: {raw}')
@@ -502,7 +506,7 @@ def cmd_bom_parse(a):
             elif seen[r][0] != key: fails.append(f'FAIL {r}: two values: {seen[r][1]} (line {seen[r][2]}) and {v or "NC"} (line {ln})'); mine.append(r)
             else: notes.append(f'line {ln}: {r} again, same value as line {seen[r][2]}: written once')
         if not nc and is_n(q) and int(q) != len(refs): notes.append(f'line {ln}: printed qty {q}, but {len(refs)} ref(s): {" ".join(refs)}')
-        if mine: out.append([opt['--board'], 'nc' if nc else 'fitted', ' '.join(mine), v or ('NC' if nc else ''), eff if eff != v else '', 0 if nc else q if is_n(q) and len(mine) == len(refs) else len(mine), d if d != v else '', f'{os.path.basename(a[0])} line {ln}'])
+        if mine: out.append([opt['--board'], 'nc' if nc else 'fitted', ' '.join(mine), v or ('NC' if nc else ''), eff if eff != v else '', 0 if nc else q if is_n(q) and len(mine) == len(refs) and not refs[0].startswith('TP') else len(mine), d if d != v else '', f'{os.path.basename(a[0])} line {ln}'])
     for ln, raw in sorted(unread):
         cells = next(c for l_, _r, c, _k in lines if l_ == ln)
         if _holds_part(raw, cells, (H['ref'] if H else 0) + 1): fails.append(f'FAIL line {ln}: holds a part but was not understood (one part per line, as many cells as the header): {raw}')
