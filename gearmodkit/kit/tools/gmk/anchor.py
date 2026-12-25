@@ -18,7 +18,6 @@ GRADES = {'capture', 'ap_bench', 'service_manual', 'forum', 'spec_ceiling'}
 
 
 def _parse_cond(cond_str):
-    """Parse `;`-separated `key=val` condition tokens."""
     out = {}
     if not cond_str or cond_str.strip() == '-':
         return out
@@ -35,7 +34,7 @@ def _parse_cond(cond_str):
 
 
 def _res_err(metric, tgt_s, step_s):
-    """tol `res=<step>`: the published number is printed with that step. -> problem or None. A step coarser than the last digit typed in `target` would be a way to widen the gate."""
+    """tol `res=<step>` -> problem or None. A step coarser than the last digit of `target` would widen the gate."""
     try: step, tgt = Decimal(step_s), Decimal(tgt_s)
     except InvalidOperation: return f'invalid tol res={step_s!r} (expected a number, e.g. res=1)'
     if not step.is_finite() or step <= 0: return f'tol res={step_s} must be finite > 0'
@@ -45,7 +44,7 @@ def _res_err(metric, tgt_s, step_s):
 
 
 def parse_targets(path, root='.', manifest=None, kit_ledger=None):
-    """Parse targets.tsv -> (rows, errors). Enforces >=1 holdout row and src_id provenance."""
+    """-> (rows, errors)"""
     if not os.path.isfile(path):
         return [], [f'targets file missing: {path}']
     rows, errs = [], []
@@ -103,7 +102,7 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
             errs.append(f'{tid}: metric {metric} requires numeric in_dbu')
         cond_d = _parse_cond(cond_s)
         if metric == 'out_dbu' and cond_d.get('at', '').lower() == 'out':
-            errs.append(f'{tid}: at=out sets the output level that out_dbu measures, so the row would always pass: give in_dbu at the input')
+            errs.append(f'{tid}: at=out sets the level that out_dbu measures, the row would always pass: give in_dbu at the input')
         for ck in ('f', 'ref_f', 'lo', 'pre', 'atk', 'rel'):
             if ck in cond_d:
                 try:
@@ -133,9 +132,9 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
 
 
 def _tol_check(metric, meas, target, tol_raw):
-    """Return (passed, delta_str, tol_str, status_note)."""
+    """-> (passed, delta, tol, note)"""
     t_str = (tol_raw or '-').strip()
-    if t_str.startswith('res='):                          # max(kit default, half a step): the default check decides, or the reading rounds to the printed number
+    if t_str.startswith('res='):      # max(kit default, half a step)
         ok, d_s, t_s, note = _tol_check(metric, meas, target, '-')
         half = float(t_str[4:]) / 2.0; off = abs(meas - target); ok = ok or off <= half
         return ok, d_s, f'{t_s}, or half of {t_str}', note if ok else f'published number rounded to {t_str[4:]}: covers +-{half:g}, outside by {off - half:.2g}'
@@ -182,14 +181,13 @@ def _tol_check(metric, meas, target, tol_raw):
         ok = meas <= lim
         return ok, f'{meas - target:+.3f} dB', f'<= {lim:g} dB', ''
 
-    # tp_v
     tol = (abs(target) * t_num / 100.0) if is_pct else (max(0.1, 0.05 * abs(target)) if t_num is None else t_num)
     diff = meas - target
     return abs(diff) <= tol, f'{diff:+.4f} V', f'±{tol:.3g} V', ''
 
 
 def _load_targets(targets_path, root):
-    """-> (rows, errors) of targets.tsv checked against the Project and kit source ledgers."""
+    """-> (rows, errors), checked against both source ledgers"""
     manifest, m_errs = ({}, [])
     src_p = os.path.join(root, 'sources', 'manifest.tsv')
     if os.path.isfile(src_p):
@@ -201,7 +199,7 @@ def _load_targets(targets_path, root):
 
 
 def evaluate_anchor(net, targets_path, opt):
-    """Evaluate all rows in targets_path against net -> result dict."""
+    """-> result dict"""
     root = opt['--root']
     rows, errs = _load_targets(targets_path, root)
     if errs:
@@ -284,7 +282,7 @@ def evaluate_anchor(net, targets_path, opt):
                 for _ in range(8):
                     row = dk_sweep(S, [lv], per, 10, None, [math.sqrt(2) * 0.7746 * 10 ** (x / 20)])[0]
                     if last: slope = (row[1] - last[1]) / (x - last[0])
-                    if abs(row[1] - lv) < 0.05 or slope < 0.03: break      # there, or clipped flat
+                    if abs(row[1] - lv) < 0.05 or slope < 0.03: break
                     last = (x, row[1]); x += max(-20.0, min(20.0, (lv - row[1]) / slope))
                 if abs(row[1] - lv) > 0.3: short[(key, lv)] = row[1]
                 sweep.append(row)
@@ -410,7 +408,6 @@ def evaluate_anchor(net, targets_path, opt):
             wk = (b, s, cl, ni, no, ld, rs, core, os.path.abspath(in_wp), os.path.abspath(out_wp), vfs, opt.get('--fit', ''))
             if wk not in wav_cache:
                 import numpy as np
-                from scipy.io import wavfile
                 from gmk.ear import wav as _ear_wav, align as _ear_align, shift as _ear_shift
                 fs_in, x_in = _ear_wav(in_wp)
                 fs_out, y_ref = _ear_wav(out_wp)
@@ -452,7 +449,6 @@ def evaluate_anchor(net, targets_path, opt):
             null_db, fr_dev = wav_cache[wk]
             meas = null_db if m == 'wav_null_db' else fr_dev
         else:
-            # gr_db / tau_atk_ms / tau_rel_ms
             if not ni or not no:
                 errs.append(f'{r["id"]}: {m} needs --in and --out')
                 continue
@@ -497,7 +493,7 @@ def evaluate_anchor(net, targets_path, opt):
             'delta': delta_s, 'tol': tol_s, 'pass': ok_r,
             'src_id': r['src_id'], 'grade': r['grade'], 'note': snote or r['note'],
         })
-        if ok_r and m == 'tp_v' and (node in fx or node in gnd_set): results[-1]['fixture'] = True      # the typed number compared with itself, as FIXTURE in op-compare
+        if ok_r and m == 'tp_v' and (node in fx or node in gnd_set): results[-1]['fixture'] = True      # as FIXTURE in op-compare
 
     if errs:
         return {'ok': False, 'errors': errs, 'results': results, 'assumptions': sorted(set(assumptions))}
@@ -517,7 +513,7 @@ def evaluate_anchor(net, targets_path, opt):
 
 
 def _resolve_root_defaults(opt):
-    """If --root DIR has DECISIONS*.md and --models/--map/--board are omitted, fill from ## Gate."""
+    """fill --models/--map/--board from ## Gate"""
     root = opt['--root']
     dec, _ = find_ledger(root, None)
     if not dec:
@@ -622,14 +618,14 @@ def _cmd_anchor_fit_physical(a):
     sys.exit(0 if ok_all else 1)
 
 def _err_ratio(x):
-    """Error of one result in units of its tolerance (1 = on the edge): dB, V, % and ms rows can then share one RMS."""
+    """Error of one result in units of its tolerance (1 = on the edge)."""
     num = lambda t: abs(float(re.search(r'[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?', t).group(0)))
     if x['tol'].startswith('<='): return 0.0 if x['pass'] else 1.0 + num(x['delta']) / max(num(x['tol']), 1e-9)
     return 0.0 if x['tol'].startswith('floor') else num(x['delta']) / max(num(x['tol']), 1e-9)
 
 
 def _anchor_rank(nets, tpath, opt, json_out, argv_cmd):
-    """Several netlists against one targets file: one `anchor --json` process per netlist, one table. -> exits; rc 0 only if the best netlist passes every target."""
+    """One `anchor --json` process per netlist, one table; exits."""
     from concurrent.futures import ThreadPoolExecutor
     errs = _load_targets(tpath, opt['--root'])[1]
     if errs: sys.exit('\n'.join(f'FAIL {e}' for e in errs))
@@ -666,11 +662,11 @@ def _anchor_rank(nets, tpath, opt, json_out, argv_cmd):
 
 
 def _cmd_in_root(argv, root):
-    """The command line as it is typed in the Project folder, whatever folder it was called from: `freeze` runs it there. -> 'gmk.py anchor ...' """
+    """The command line as typed in the Project folder: `freeze` runs it there."""
     def rel(p, new=False):
         if not (new or os.path.exists(p)): return p
         try: return os.path.relpath(p, root).replace('\\', '/')
-        except ValueError: return os.path.abspath(p)              # another Windows drive
+        except ValueError: return os.path.abspath(p)
     out, prev = [], ''
     for x in argv:
         if prev == '--root': y = '.'
@@ -738,7 +734,7 @@ def cmd_anchor(a):
     net_sha = sha(net, 8)
     tgt_sha = sha(tpath, 8) if os.path.isfile(tpath) else 'missing'
     stamp = dsp_stamp_line(opt['--root'])
-    # relative to --root, not basename: two targets of one name in different folders must not satisfy each other
+    # relative to --root, not basename: one name in two folders is two targets
     tgt_rel = os.path.relpath(os.path.abspath(tpath), os.path.abspath(opt['--root'])).replace('\\', '/')
     hdr = [
         f'# gmk {VERSION} anchor | netlist {os.path.basename(net)} sha256 {net_sha} | targets {tgt_rel} sha256 {tgt_sha}',

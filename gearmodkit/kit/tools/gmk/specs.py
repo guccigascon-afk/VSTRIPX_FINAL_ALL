@@ -1,4 +1,4 @@
-"""The numbers a maker prints for the whole machine (response, distortion, gain, levels) as rows of targets.tsv: `gmk.py anchor specs`, asked for by `stage check S0`."""
+"""The numbers a maker prints for the machine as rows of targets.tsv: `gmk.py anchor specs`."""
 import glob, math, os, re, shutil, subprocess, sys, tempfile
 from gmk.core import find_ledger, gate_cfg, load_manifest, read_text
 
@@ -6,34 +6,34 @@ _IO = r'(?:max\w*\.?|peak)(?: \w+)? {0}put\b|{0}put (?:level )?(?:headroom|clip)
 _NOISE = r'noise|\bein\b|ratio|reduction|unity|filter|\bcut\b|boost|\w+.?pass\b|shel[fv]|side.?chain|indicat|nominal|impedance'
 _KIND = (('in', _IO.format('in'), _NOISE), ('out', _IO.format('out') + r'|clip\w* level', _NOISE), ('fr', r'frequency (?:response|range)|bandwidth', _NOISE),
          ('thd', r'\bt\.?h\.?d\b|distortion', r'intermod|\bimd\b|smpte|ccif|crossover|pedal|knob'), ('gain', r'^(?!with\b|at\b)[^@(]*\bgain\b', _NOISE))
-_U = r'(?:[1-9]\d{0,2}(?:,\d{3})+(?!\d)|\d+(?:[.,]\d+)?|\.\d+)'; _NUM = rf'[-+±]?\s*{_U}'                       # 20,000 | 0,5 | 0.5 | .5
+_U = r'(?:[1-9]\d{0,2}(?:,\d{3})+(?!\d)|\d+(?:[.,]\d+)?|\.\d+)'; _NUM = rf'[-+±]?\s*{_U}'
 _CPS = r'(?:Hz|c\.?p\.?s\b|c/s|cycles|(?<=k)c\b)'; _HZ = re.compile(rf'({_U})\s*(k?)\s*{_CPS}', re.I)
 _BAND = re.compile(rf'({_U}|\bDC)\s*(k?)\s*{_CPS}?\s*(?:-|to|\.\.+|~)\s*[<>]?\s*({_U})\s*(k?)\s*{_CPS}', re.I)
 _LV = rf'(?<![\d.])({_NUM})\s*[dD][bB]([uUvVmM])(?![A-Za-z/])'; _DB = rf'(?<![\d.±])([-+]?\s*{_U})\s*dB(?![A-Za-z/])'
-_CH = r'(?:mic\w*|line|inst\w*|di|hi-?z|main|unbal\w*|direct|headphone)(?: (?:in|out)put)?(?: level)?'               # a channel of the machine: `INST: 14dB` goes on with the label above it
+_CH = r'(?:mic\w*|line|inst\w*|di|hi-?z|main|unbal\w*|direct|headphone)(?: (?:in|out)put)?(?: level)?'
 _HEAD = re.compile(r'(?:(?:main|mic\w*|line|overall|total|harmonic|max\w*\.?|peak) )*(?:frequency (?:response|range)|bandwidth|(?:distortion|t\.?h\.?d\b\.?)(?: ?(?:and|&|\+|/) ?n(?:oise)?\b)?|gain(?: range)?|(?:in|out)put level(?: before clip\w*)?|max\w*\.? (?:in|out)put|clip\w* level)(?: ?\([^()]*\)|,? with\w* [\w ]{2,25})*:?', re.I)
 _PROSE = r'\b(?:the|is|are|was|were|will|you|your|that|which|when|this|it|should|we|can)\b'
 _SUM = rf'{_U}\s*dB\s*(?:\([^()]*\)\s*)?\+\s*{_U}\s*dB\b(?!\s*/)'
 _FORUM = re.compile(r'\bforums?\b|/threads?/|[?&]topic=|viewtopic|showthread|reddit\.com|\breviews?\b', re.I); _POST = re.compile(r'(?m)^\W*(?:Reply #\d|Posts:\W*\d|Quote from\b)')
-_REL = r'(?i:dB\w?\s*(?:below|above|under|lower|higher|relative|(?:down|up) from|over (?=max|clip|[-+]?\d+ ?dB)))'      # a level relative to another one is never read as that other one
-_PP = r'(?i:(?<![ABD-UW-Z])p(?:ea)?k?(?:[- ]to[- ]|[-/ ])?p(?:ea)?k?\b|V\s*p(?:ea)?k?\b)'
-_ODD = re.compile(rf'{_REL}|{_PP}|{_NUM}\s*(?:[dD][bB]\w?)?\s*(?:to|-|\.\.+|~|/)\s*{_NUM}\s*[dD][bB]|(?i:dBm\b)\D*(?!600\b)\d[\d.,]*\s*k?\s*(?i:ohm|Ω)')      # `-10 to +4 dBu`, `+10 dBm into 150 ohm`
-_NOG = r'match|accura|error|differen|track|toleran|balance\b|\bsteps?\b|variation|stabil|drift|\beq\b|equali|\bbands?\b|bass|treble|product'
+_REL = r'(?i:dB\w?\s*(?:below|above|under|lower|higher|rel|headroom|(?:down|up) from|over (?=max|clip|[-+]?\d+ ?dB)))'      # relative to another level
+_PP = r'(?i:p-p|pp\b|\bpk|k.to.p|V ?p(?:k|eak)?\b)'
+_ODD = re.compile(rf'{_REL}|{_PP}|{_NUM}\s*(?:[dD][bB]\w?)?\s*(?:to|-|\.\.+|~|/)\s*{_NUM}\s*[dD][bB]|(?i:dBm\b)\D*(?!600\b)\d[\d.,]*\s*k?\s*(?i:ohm|Ω)')
+_NOG = r'match|accura|error|differen|track|toleran|balance\b|\bsteps?\b|variation|stab|drift|\beq|\bband|bass|treble|product'
 LOW = ' (ĐOÁN: printed as `>`, read as at most)'
-FLAT = ' (ĐOÁN: no tolerance printed, read as flat)'
+FLAT = ' (ĐOÁN: no tolerance printed)'
 GUESS = ' (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)'
 def num(s): s = re.sub(r'[\s±+]', '', s); return float(s.replace(',', '') if re.search(r'[1-9]\d{0,2}(?:,\d{3})+$', s) else s.replace(',', '.'))
-g = lambda x: f'{x:g}'; hz = lambda a, k: 0.0 if a.upper() == 'DC' else round(num(a) * (1000 if k or re.fullmatch(r'[1-9]\d{0,2}\.000', a) else 1), 3); dbu = lambda x, u: round(x + 2.218, 1) if u == 'V' else x      # 0 dBV = 1 V = +2.218 dBu; dBv and dBm (600 ohm) = dBu
+g = lambda x: f'{x:g}'; hz = lambda a, k: 0.0 if a.upper() == 'DC' else round(num(a) * (1000 if k or re.fullmatch(r'[1-9]\d{0,2}\.000', a) else 1), 3); dbu = lambda x, u: round(x + 2.218, 1) if u == 'V' else x      # dBv and dBm (600 ohm) = dBu
 paren = lambda s: re.sub(r'\([^()]*\)', ' ', s); pm = lambda s: re.sub(r'\+\s*(?:/|or)?\s*-(?=\s*[\d.])', '±', s)
 
 def _statements(text):
-    """-> [(label, [value lines])]: `label   value`, `label: value`, a table row, or a heading above the value, with its wrapped lines. Prose has no label."""
+    """-> [(label, [value lines])]; prose has no label."""
     out = []; cur = None; gap = 0
     for raw in text.splitlines():
         l = re.sub(r'[‐‑‒–—−]', '-', raw).strip().strip('|').strip(); md = l.startswith('#'); b = re.match(r'(?:[•▪·*Ÿ!\uf000-\uf0ff](?=\s)|-(?=\s+[A-Z]))\s*', l); l = l[b.end():] if b else l.lstrip('# ')
         l = re.sub(r'^\*\*(.+?)\*\*:?\s*', r'\1    ', l).replace('*', ''); l = re.sub(r'\s*\|\s*|\s*(?:\.\s?){4,}|\s*…+\s*', '    ', l).strip()
-        if re.fullmatch(r'(?:-\s*)?\d{0,3}(?:\s*-)?', l): gap += not l; continue      # an empty line, a page number
-        m = _HEAD.match(l); l = f'{m.group(0)}    {l[m.end():].strip()}' if m and re.match(r'\s+[-+±<>≤]*\s*[\d.]+\s*(?:dB|k?Hz|%)', l[m.end():]) else l      # one space between label and value
+        if re.fullmatch(r'(?:-\s*)?\d{0,3}(?:\s*-)?', l): gap += not l; continue
+        m = _HEAD.match(l); l = f'{m.group(0)}    {l[m.end():].strip()}' if m and re.match(r'\s+[-+±<>≤]*\s*[\d.]+\s*(?:dB|k?Hz|%)', l[m.end():]) else l
         m = re.match(r'([A-Za-z][^:\t]{1,80}?)(?:\s{2,}|\t|:\s*|\s*=\s+)(\S.*)$', l); lab = m and m.group(1).strip(); known = lab and any(re.search(rx, lab, re.I) for _, rx, _n in _KIND)
         if m and not re.search(_PROSE, lab, re.I) and (known or not (cur and (not gap and re.fullmatch(_CH, lab, re.I) or (cur[2] or not gap) and '@' in lab))): cur = [lab, [m.group(2)], False]; out.append(cur)
         elif _HEAD.fullmatch(l): cur = [l.rstrip(':'), [], True]; out.append(cur)
@@ -45,12 +45,12 @@ def _statements(text):
     return [(lab, [' '.join(x.split()) for x in v]) for lab, v, _ in out if v]
 
 def _pieces(lines, rx):
-    """One piece per number (rx) with its own conditions: `A, 8 dBu, B, 36 dBu` -> `A, 8 dBu` and `B, 36 dBu`."""
+    """`A, 8 dBu, B, 36 dBu` -> `A, 8 dBu` and `B, 36 dBu`"""
     out = []; carry = ''
     for l in lines:
         cl = [c for c in re.split(r'(?<=[;,])\s+|(?<=\.)\s+(?=[A-Z@<>±+\-.\d])', l) if c.strip()]; has = [bool(re.search(rx, paren(c))) or bool(re.search(rx, c)) and not re.search(rx, paren(l)) for c in cl]
         if not any(has):
-            if out and not carry and not re.search(r'[\d@]', l): out[-1] += ' ' + l      # the wrapped end of the line above
+            if out and not carry and not re.search(r'[\d@]', l): out[-1] += ' ' + l
             else: carry += ' ' + l
             continue
         first = not has[0]; last = len(has) - 1 - has[::-1].index(True); cur = carry; carry = ''; full = False
@@ -62,14 +62,14 @@ def _pieces(lines, rx):
     return [p.strip().rstrip(',;') for p in out]
 
 def _freqs(s):
-    """Test frequencies: both ends of a band, else the first, else 1 kHz; not the meter bandwidth."""
+    """both ends of a band, else the first, else 1 kHz; not the meter bandwidth"""
     s = re.sub(rf'\b(?:bandwidth|bw)\s*[=:]?\s*{_BAND.pattern}|(?:{_BAND.pattern}|{_HZ.pattern})\s*(?:bandwidth|bw\b)', ' ', s, flags=re.I); b = _BAND.search(s); h = _HZ.search(s)
     f = [hz(*b.group(1, 2)), hz(*b.group(3, 4))] if b and b.start() <= h.start() else [hz(*h.groups())] if h else []
     return [x for x in f if x > 0] or [1000.0]
 
 def _fr(v):
     """-> [(f, dB against the middle, tolerance or None)]"""
-    s = re.sub(rf'gain\s*=?\s*{_NUM}\s*dB', ' ', pm(v), flags=re.I); s = re.sub(r'(?:less|better|not? (?:more|worse|greater)) than', '<', s, flags=re.I); out = []
+    s = re.sub(rf'gain\s*=?\s*{_NUM}\s*dB|\bref\w*\W*(?:to )?{_HZ.pattern}', ' ', pm(v), flags=re.I); s = re.sub(r'(?:less|better|not? (?:more|worse|greater)) than', '<', s, flags=re.I); out = []
     s = re.sub(rf'([<±+-]\s*)?({_U})\s*dB\s*(?:down|(up))\b|\bdown\s*(?:by\s*)?({_U})\s*dB', lambda m: f'{m[1] or "-+"[bool(m[3])]}{m[2] or m[4]} dB', s, flags=re.I)
     b = list(_BAND.finditer(s)); cut = [m.end() for m in b[:-1]] if b and re.search(r'dB|±', s[:b[0].start()], re.I) else [m.start() for m in b[1:]]
     for a, e in zip([0, *cut], [*cut, len(s)]):
@@ -77,38 +77,36 @@ def _fr(v):
         pts = [(hz(*fk), num(m[0]), None) for m in re.findall(pt, t, re.I) for fk in (m[1:3], m[3:5]) if fk[0]]; t = re.sub(pt, ' ', t, flags=re.I); m = _BAND.search(t)
         ends = [hz(*m.group(1, 2)), hz(*m.group(3, 4))] if m else [hz(*x) for x in _HZ.findall(t)][-2:]
         tol = [num(x) for x in re.findall(rf'(?:±|<|≤|deviation|within)\s*[=<≤]*\s*[-±]?\s*({_U})\s*dB', t, re.I)] + [max(num(x or '0'), num(y)) for x, y in re.findall(rf'(?:\+\s*({_U})\s*(?:dB\w?)?|(?<![\d.])0(?:\s*dB)?)\s*(?:[,/]|to)\s*-\s*({_U})(?![\d.])(?!\s*k?\s*{_CPS})', t, re.I)]
-        tol = tol or [x for x in map(num, re.findall(rf'(?<![\d.±+-])\s({_U})\s*dB', ' ' + t, re.I)) if x <= 3]
-        if tol == [3.0] and not re.search(r'[±<≤+/-]\s*3|within|deviation', t, re.I): continue      # `3 dB: 15 Hz - 40 kHz`: -3 dB or +-3 dB?
+        tol = tol or [x for x in map(num, re.findall(rf'(?<![\d.±+-])[\s(]({_U})\s*dB', ' ' + t, re.I)) if x <= 3]
+        if tol == [3.0] and not re.search(r'[±<≤+/-]\s*3|within|deviation', t, re.I): continue      # -3 dB or +-3 dB?
         one = None if tol else re.search(rf'(?<![\d.])-\s*({_U})\s*dB', t, re.I)
         out += [(f, -num(one.group(1)) if one else 0.0, max(tol) if tol else None) for f in ends] + pts
     return [x for x in out if x[0] > 0]
 
 def _gain(lines):
-    """-> [(text, highest gain, tolerance or None)], one per channel."""
+    """-> [(text, highest gain or None = refused, tolerance or None)], one per channel"""
     lines = [l if not re.search(_SUM, l, re.I) else l.rsplit('=', 1)[1] if '=' in l else '' for l in lines]; val = [l for l in lines if re.search(_DB, paren(l), re.I)]; ch = [l for l in val if re.match(_CH + r'\s*:', l, re.I)]
     if not val: return []
-    top = next((l for l in val if re.search(r'\bmax', l, re.I)), val[0]) if not ch else val[0]; t = ' '.join([l for l in lines[:lines.index(top)] if l not in val] + [top] + [l for l in ch if l is not top]); out = []
+    top = next((l for l in val if re.search(r'\bmax', l, re.I)), val[0]) if not ch else val[0]; t = ' '.join([l for l in lines[:lines.index(top)] if l not in val] + [top] + [l for l in ch if l is not top]); out = []; mm = lambda c: re.search(r'\bmin', c, re.I) and re.search(r'\bmax', c, re.I)
     for p in re.split(rf'(?=\b{_CH}\s*:)|;', t, flags=re.I):
         c = re.sub(rf'(?:in\s+)?[-+]?{_U}\s*dB\s*(?:steps?|increments?|pad)|±\s*{_U}\s*dB', ' ', pm(paren(p)), flags=re.I); r = re.search(rf'(?<![\d.±])([-+]?\s*{_U})\s*(?:dB)?\s*(?:-|to|\.\.+|~)\s*([-+]?\s*{_U})\s*dB(?![A-Za-z/])', c, re.I)
         vals = [num(x) for x in re.findall(_DB, c, re.I)]; tol = re.search(rf'±\s*({_U})\s*dB', pm(p), re.I)
-        if vals and (re.search(rf'{_REL}|(?:\d|dB)\s*/\s*[-+]?\d', c, re.I) or not r and (re.search(r'\bfrom\b|\b(?:less|more) than|[<>≤≥]|\bunder\b|at least', c, re.I) or len({*vals}) > 1 and not (re.search(r'\bmin', c, re.I) and re.search(r'\bmax', c, re.I)))): out.append((p.strip(), None, None))
-        elif vals: out.append((p.strip(), max(num(r.group(1)), num(r.group(2))) if r else max(vals) if re.search(r'\bmin', c, re.I) and re.search(r'\bmax', c, re.I) else vals[0], num(tol.group(1)) if tol else None))
+        if vals and (re.search(rf'{_REL}|(?:\d|dB)\s*/\s*[-+]?\d', c, re.I) or not r and (re.search(r'\bfrom\b|\b(?:less|more) than|[<>≤≥]|\b(?:under|over|between)\b|at least', c, re.I) or len({*vals}) > 1 and not mm(c))): out.append((p.strip(), None, None))
+        elif vals: out.append((p.strip(), max(num(r.group(1)), num(r.group(2))) if r else max(vals) if mm(c) else vals[0], num(tol.group(1)) if tol else None))
     return out
 
 def _read(lab, lines, miss=[]):
-    """One statement -> [(kind, value, words, metric, f, in_dbu, target, tol)]; `miss` takes the statement whose number is not plainly the target."""
-    v = ' '.join(lines); out = []; bad = []; hit = False; pct = rf'({_NUM})\s*%(?!\s*(?:off|of)\b)'; level = lambda p: re.search(_LV, p)
+    """One statement -> [(kind, value, words, metric, f, in_dbu, target, tol)]; `miss` takes what is not plainly the target."""
+    v = ' '.join(lines); out = []; bad = []; hit = False; pct = rf'({_NUM})\s*%(?!\s*(?:off|of)\b)'
     def lev(kind, name, ls, must):
-        ls = [re.sub(r'(?<![\d.])0\s*dB\w?\s*=\s*[\d.]+\s*V?\w*', ' ', l) for l in ls]; unit = any(level(paren(l)) for l in ls); rx = _LV if unit else rf'{_DB}()'; n0 = len(out)
+        ls = [re.sub(r'(?<![\d.])0\s*dB\w?\s*=\s*[\d.]+\s*V?\w*', ' ', l) for l in ls]; unit = any(re.search(_LV, paren(l)) for l in ls); rx = _LV if unit else rf'{_DB}()'
         for p in _pieces(ls, rx if unit else '(?i)' + rx):
             m = re.search(rx, paren(p), 0 if unit else re.I)
             if not m or not unit and re.search('headroom', name, re.I) or re.search(r'nominal|rated|\bled\b|lamp|meter|indicat', p, re.I) or must and not re.search(r'max|peak|clip', p, re.I): continue
-            x = [dbu(num(a), u) for a, u in re.findall(_LV, p)]
-            if _ODD.search(p) or x and max(x) - min(x) > .3 or re.search(r'noise|\bhum\b|crosstalk', re.sub(r'(?i)thd ?\+ ?noise', '', p), re.I): bad.append(p); continue
+            if _ODD.search(p) or len({round(dbu(num(a), u)) for a, u in re.findall(_LV, p)}) > 1 or re.search(r'(?<!\+)(?<!\+ )noise|\bhum\b|crosstalk', p, re.I): bad.append(p); continue
             d = re.search(rf'{pct}\s*(?:t\.?h\.?d|total|dist|\)|$)|(?:t\.?h\.?d\.?|dist\w*)\s*[<=≤]*\s*({_NUM})\s*%', p + (f' {lab}' if '%' in lab else ''), re.I)
             q = f'{name}: {p}' + ('' if d else GUESS) + ('' if unit or '775' in v else ' (ĐOÁN: dB without its reference, read as dBu)'); x = num(m.group(1))
             out.extend((kind, x, q, 'thd_max_pct', f, g(dbu(x, m.group(2))) + '@' * (kind == 'out'), num(d.group(1) or d.group(2)) if d else 1, '-') for f in _freqs(paren(p)))
-        return len(out) > n0
     def gain(name, ls):
         for p, x, t in _gain(ls):
             f = _freqs(p if _HZ.search(p) else lab)
@@ -117,7 +115,8 @@ def _read(lab, lines, miss=[]):
     def end():
         if bad or hit and not out and re.search(r'\d\s*(?:dB|%|[kM]?Hz|V|k\b)', v, re.I): miss.append(f'{lab}: {"; ".join(bad) or v}'[:90])
         return out
-    if re.fullmatch(r'(?:[\w-]+ ){0,2}(?:in|out)puts?', lab, re.I) and not re.match(r'max|peak', lab, re.I):      # `Output:  Maximum output is +26dBu ...`, `Microphone Input:  ... gain +80dB to +20dB`
+    if re.fullmatch(r'(?:[\w-]+ ){0,2}(?:in|out)puts?', lab, re.I) and not re.match(r'max|peak', lab, re.I):
+        hit = re.search(r'max\w*\.? (?:in|out)put|\bgain\b', v, re.I)
         for m in re.finditer(rf'max\w*\.? (in|out)put(?: level)?\s*(?:is|of|:|=)?\s*[<>]*\s*(?-i:{_LV})(?:[^.;]|\.\d)*', v, re.I): lev(m.group(1).lower(), lab, [m.group(0)], False)
         m = re.search(r'(?<!at )(?<!@ )(?<!with )\bgain\s*(?:of|range|=|:)?\s*([-+]?\s*[\d.].*)', v, re.I)
         if m: gain(f'{lab} gain', [m.group(1)])
@@ -138,10 +137,10 @@ def _read(lab, lines, miss=[]):
                 i = re.search(rf'(?:\binput(?: level)?|\bin)\s*=\s*(?-i:{_LV})|\binput(?: level)?\s*(?:of)?\s*(?-i:{_LV})|(?-i:{_LV})\s*(?:input|in(?=\s*(?:[,;)]|$)))', p, re.I); w = [x for x in i.groups() if x] if i else None
                 o = re.search(rf'(?:out\w*(?: level)?|at|@)\s*=?\s*(?-i:{_LV})', p, re.I); gn = re.search(rf'gain\s*=?\s*({_NUM})\s*dB', p, re.I)
                 at = re.search(rf'(?:^|\W)out\w*(?: level)?\s*(?:of|is|=|:)?\s*(?-i:{_LV})|(?-i:{_LV})\s*(?:out|o/p)', p, re.I); at = at and [x for x in at.groups() if x]
-                l = dbu(num(w[0]), w[1]) if w else dbu(num(o.group(1)), o.group(2)) - num(gn.group(1)) if o and gn else None      # `@ +4 dBu` alone: input or output? left open
+                l = dbu(num(w[0]), w[1]) if w else dbu(num(o.group(1)), o.group(2)) - num(gn.group(1)) if o and gn else None      # `@ +4 dBu` alone: in or out?
                 low = LOW if re.search(rf'(?:>|(?<!not )(?<!no )more than)\s*{re.escape(d.group(1).strip())}\s*%', p) else ''
                 out += [('thd', num(d.group(1)), f'{lab}: {p}{low}', 'thd_max_pct', f, g(l) if l is not None else g(dbu(num(at[0]), at[1])) + '@' if at else '-', num(d.group(1)), '-') for f in _freqs(p if _HZ.search(p) else lab)]
-            for k, o in enumerate(out):      # `< 0.5% ... Output of +22 dBm with no greater than 0.5%`
+            for k, o in enumerate(out):      # `Output of +22 dBm with no greater than 0.5%`
                 at = {x[5] for x in out if x[0] == 'out' and x[6] == o[6]}
                 if o[0] == 'thd' and o[5] == '-' and len(at) == 1: out[k] = (*o[:5], *at, *o[6:])
         if out: break
@@ -149,9 +148,9 @@ def _read(lab, lines, miss=[]):
 
 _OUTV = re.compile(r'(?!.*peak)(?:output|measured|expected)[\w /]{0,30}\(\s*(m?)V\s*(?:AC|rms)\s*\)$', re.I); _UV = rf'(?![1-9]\d{{0,2}},\d{{3}}(?!\d)){_U}'; _READ = re.compile(rf'([-+]?\s*{_UV})\s*(m?)V\s*(AC|rms|DC)\W*$', re.I); _BAD = re.compile(r'\b(?:bad|fault\w*|defect\w*|broken)\b', re.I)
 _SRC = r'(?:input|signal|generator|oscillator)'
-_NIL = re.compile(rf'{_REL}|{_PP}|\b(?:no|without|remove|disconnect|short)\b[\w ]{{0,12}}{_SRC}|{_SRC}\w*\s*(?:is\s*)?(?:off|short|remov|disconn|ground|mute)', re.I)
-_NOT = re.compile(rf'{_NIL.pattern}|{_BAND.pattern}|square|triang|\bpink|white noise|burst|pulse|sweep|\b(?:per|each|one|either) (?:leg|side|half|pin|phase)|\bTP ?\d|(?:at|on|from|for) (?:the )?out|out\w*\s*(?:level|volt|signal|=|at\b|of\b)|\d\s*(?:to|-|/|\.\.+)\s*{_U}\s*(?:m?V|dB)', re.I)      # not one sine of one RMS level at the input
-_NEW = re.compile(rf'{_NOT.pattern}|{_HZ.pattern}|\d\s*k\b|{_SRC}|\bsine|\btone\b|\blevel|\bdrive|\d\s*dB|\d\s*m?V\s?(?:AC|rms)|noise|quiescent|\bidle|repeat', re.I)      # the condition above ends here
+_NIL = re.compile(rf'{_REL}|{_PP}|\b(?:no|without|remove|disconnect|short)\b[\w ]{{0,12}}{_SRC}|{_SRC}\w* (?:is )?(?:off|short|remove|disconnect|mute)|\bpeak|average|\bground', re.I)
+_NOT = re.compile(rf'{_NIL.pattern}|{_BAND.pattern}|square|triang|noise|burst|pulse|sweep|\b(?:per|each|one|either) (?:leg|side|half|pin|phase)|\bTP ?\d|(?:at|on|from|for) (?:the )?out|out\w*\s*(?:level|volt|signal|=|at\b|of\b)|\d\s*(?:to|-|/|\.\.+)\s*{_U}\s*(?:m?V|dB)', re.I)      # not one sine of one RMS level
+_NEW = re.compile(rf'{_NOT.pattern}|{_HZ.pattern}|\d\s*k\b|{_SRC}|\bsine|\btone\b|\blevel|\bdrive|\d\s*dB|\d\s*m?V|quiescent|\bidle|repeat|unplug|until', re.I)      # ends the condition
 volts = lambda v, m: num(v) / (1000 if m else 1); dbv = lambda v: 20 * math.log10(v / 0.7745966692)
 def _sig(s):
     """`input signal = sine 1kHz, 0.4VAC` -> (f, dBu, level as printed), else None"""
@@ -165,7 +164,7 @@ def _bench(text):
         nonlocal T, lost
         t, T = T, None
         if not t: return
-        if not t['rows']: lost += sum(bool(re.search(r'\dV$', x)) for x in t['pend']); return      # cells run together
+        if not t['rows']: lost += sum(bool(re.search(r'\dV$', x)) for x in t['pend']); return
         cells = t['cells'] + t['pend']; one = _sig(' ; '.join(cells + [w for _, w in t['rows']]))
         if t['n'] != 1 or pp or not one: lost += len(t['rows']); return
         f, i, u = one; out.extend((None, v, f, i, f'{g(v)} VAC out for {u} in: {w} [{"; ".join(c for c in cells if c)}]') for v, w in t['rows'])
@@ -191,12 +190,12 @@ def _bench(text):
             m = re.fullmatch(rf'({_UV})\s*(m?)V\s*(?:AC|rms)?', l, re.I); P = T['pend']
             if m:
                 w = [P.pop()] if P else []
-                while P and (len(P[-1].split()) == 1 or re.search(r'(?:\band|[,&])$', P[-1])): w.insert(0, P.pop())      # a wrapped cell
+                while P and (len(P[-1].split()) == 1 or re.search(r'(?:\band|[,&])$', P[-1])): w.insert(0, P.pop())
                 T['cells'] += P; T['pend'] = []; T['rows'].append((volts(*m.groups()), ' '.join(w)))
             else: P.append(l)
             continue
         flush()
-        if re.fullmatch(r'(?:DC )?test points?|TP', c[0], re.I) and len(c) > 1: named = len(c) * (len(c) == 2 or len(c) == 3 and bool(re.match(r'desc|name|locat', c[1], re.I))); continue      # neighbours in a drawing are no pair
+        if re.fullmatch(r'(?:DC )?test points?|TP', c[0], re.I) and len(c) > 1: named = len(c) * (len(c) == 2 or len(c) == 3 and bool(re.match(r'desc|name|locat', c[1], re.I))); continue
         m = re.match(r'([^=:]+?)\s*[=:]\s*(.+)$', l); nm, v = (c[0], c[-1]) if named and len(c) == named or pipe and len(c) == 2 else m.groups() if m else ('', ''); m = _READ.fullmatch(v); par = ' '.join(re.findall(r'\(.*\)$', nm)); nm = re.sub(r'\s*\(.*\)$', '', nm).strip('"“” ')
         pts = [f'TP{k}' for k in re.findall(r'\d+', nm)] if re.fullmatch(r'TP ?\d+(?:(?:\.\d+){2,}|(?:\s*(?:,|&|and)\s*(?:TP ?)?\d+)*)', nm) else [nm] if named and re.fullmatch(r'(?!(?:IC|[QUDRCTVJKL])\d)[A-Z][A-Z0-9+]{0,3}', nm) else []
         if pts and m and sum(bool(_READ.fullmatch(x)) for x in c) < 2:
@@ -214,7 +213,7 @@ def _bench(text):
     good = [r for r in dict.fromkeys(out) if r[0] is None or len(seen[(r[0], *r[2:4])]) == 1]; return good, lost + len(set(out)) - len(good)      # two revisions
 
 def _staff(text):
-    """the administrator's posts (= the maker on his own forum), without quotes"""
+    """the administrator's posts, without quotes"""
     out = []; tail = []; keep = quote = False
     for l in text.splitlines():
         s = l.strip()
@@ -255,7 +254,7 @@ def _targets(root):
     dec = find_ledger(root, None)[0]; cfg = gate_cfg(read_text(dec)) if dec else {}; tp = os.path.join(root, (cfg.get('targets') or ['targets.tsv'])[0]); return cfg, read_text(tp).splitlines() if os.path.isfile(tp) else []
 
 def printed_specs(root, unread=None, ocr=False):
-    """-> [(src_id, kind, value, what is missing in words, draft row or None)] of the sources that name this gear. `unread` (a list) takes the others, with the reason."""
+    """-> [(src_id, kind, value, words, draft row or None)]; `unread` takes the sources not read, with the reason"""
     from gmk.sources import _gap_items
     cfg, _ = _targets(root); gear = _gap_items(root)[0]; out = []; unread = [] if unread is None else unread
     man = load_manifest(os.path.join(root, (cfg.get('sources') or ['sources/manifest.tsv'])[0]), root)[0] or {}
@@ -263,7 +262,7 @@ def printed_specs(root, unread=None, ocr=False):
     pages = [(os.path.splitext(os.path.basename(f))[0], {'kind': 'page', 'note': '', 'target': os.path.relpath(f, root).replace(os.sep, '/')}) for f in sorted(glob.glob(os.path.join(glob.escape(root), 'sources', 'ev', '*.txt'))) if os.path.realpath(f) not in seen]
     lp = os.path.join(root, 'sources', 'search_log.tsv'); urls = {c[5]: c[2] for c in (l.split('\t') for l in (read_text(lp).splitlines() if os.path.isfile(lp) else [])) if len(c) > 5}
     for sid, e in [*sorted(man.items()), *pages]:
-        if e['kind'] == 'page' and any(x[1] != 'scan' for x in out): break      # saved pages count only while no source prints a number
+        if e['kind'] == 'page' and any(x[1] != 'scan' for x in out): break
         p = os.path.join(root, e.get('target') or '')
         if e['kind'] not in ('file', 'drawing', 'page') or not os.path.isfile(p): continue
         text = _text(p); n = _pages(p) if len(text.strip()) < 40 else 0
@@ -273,7 +272,7 @@ def printed_specs(root, unread=None, ocr=False):
         elif n and e['kind'] == 'file': out.append((sid, 'scan', n, f'{sid} ({os.path.basename(p)}): {n} page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root {root}`; or read it by eye, then `# skip {sid} scan {n}: <what it holds>`', None)); continue
         miss = []; new = [(sid, kind, x, q, '\t'.join([metric, 'holdout', f'f={g(f)}' + (';ref_f=1000' if kind == 'fr' else ';at=out' if i[-1] == '@' else ''), i.rstrip('@'), g(t), tol, sid, 'service_manual', f'{lab}: {" ".join(v)}' + FLAT * (FLAT in q) if kind == 'fr' else q]))
                for lab, v in _statements(text) for kind, x, q, metric, f, i, t, tol in _read(lab, v, miss)]
-        if not _named(gear, text, scan):      # the datasheet of a part
+        if not _named(gear, text, scan):
             why = f'does not name {gear}' + (f', yet holds {len(new)} number(s)' if new else '') if text.strip() else f'{n} page(s) without text, a scan: `--ocr`' if n else 'no text: read it by eye'
             if scan and new: out.append((sid, 'scan', n, f'{sid} {why}: write the name into {e["target"]}.txt, or `# skip {sid} scan {n}: <what it is>`', None)); continue
             unread.append(f'{sid} ({why})'); continue
@@ -300,12 +299,12 @@ def printed_specs(root, unread=None, ocr=False):
         for k in {k for v in src.values() for k in v if k[0] == 'fr' and k[4] == '-' and any(q[3] == k[3] and q[4] != '-' for w in src.values() for q in w)}:      # the print with a tolerance
             once.pop(k); [v.discard(k) for v in src.values()]
         for i, j in ((i, j) for i in src for j in src if i < j):
-            A, B = (sorted(x, key=lambda k: ([m.lower() for m in re.findall(r'(?i)\b(?:mic|line|inst|di|hi-?z|unbal)', once[k][3])[:1]], -k[1])) for x in (src[i] - src[j], src[j] - src[i]))
-            for n in range(max(len(A), len(B)) if A and B else 0): p, q = A[min(n, len(A) - 1)], B[min(n, len(B) - 1)]; t = f'CONFLICT: {quote(once[p])}, {quote(once[q])}: choose one'; alt[p], alt[q] = (t, once[q]), (t, once[p])
+            A, B = (sorted(x, key=lambda k: (re.findall(r'\b(?:mic|line|inst|di|hi-?z|unbal)', once[k][3].lower())[:1], -k[1])) for x in (src[i] - src[j], src[j] - src[i]))
+            for p, q in zip(A + A[-1:] * (len(B) - len(A)), B + B[-1:] * (len(A) - len(B))): t = f'CONFLICT: {quote(once[p])}, {quote(once[q])}: choose one'; alt[p], alt[q] = (t, once[q]), (t, once[p])
     return [(*x[:3], alt[k][0], x[4], alt[k][1]) if k in alt else x for k, x in once.items()]
 
 def specs_todo(root):
-    """-> the printed_specs() that no row of targets.tsv covers and no line `# skip <src_id> <kind> <value>: <reason>` settles."""
+    """-> the printed_specs() that no row and no `# skip` line settles"""
     sp = printed_specs(root)
     if not sp: return []
     _, lines = _targets(root)
