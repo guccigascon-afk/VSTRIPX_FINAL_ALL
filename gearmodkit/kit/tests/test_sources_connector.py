@@ -129,6 +129,23 @@ def blocked():
     chk('NEG a refused fetch is still a BLOCKED row without a result', [x[3] + x[7] for x in rows(P)] == ['BLOCKED-'] * 2, rows(P)); px.shutdown()
 
 
-ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector, pdf=pdf, blocked=blocked)
+def failed():
+    """a result that says it failed, at any depth and in any type, is no opened page even with a text beside it; its good neighbours still are"""
+    P = proj('fa'); T = TXT('MP573'); U = f'{W}/MP573'; good = lambda w='MP573', **k: dict(url=f'{W}/{w}', markdown=TXT(w), metadata=dict(sourceURL=f'{W}/{w}', statusCode=200) | k)
+    at = lambda d, *a: gmk('sources', 'attach', 'web', *a, put('c/fa.json', d if isinstance(d, str) else json.dumps(d)), *Q('MP573'), *Q('TS500'), '--root', P); log = lambda: rd(P, 'sources/search_log.tsv')
+    for what, d in (('statusCode "403"', good(statusCode='403')), ('statusCode "403 Forbidden"', good(statusCode='403 Forbidden')), ('statusCode 0', good(statusCode=0)), ('success false beside the text', dict(good(), success=False)), ('success "false"', dict(good(), success='false')), ('success false above the text', dict(success=False, data=good())), ('success false two levels up', dict(success=False, data=dict(results=[good()]))),
+                    ('status "error"', dict(good(), status='error')), ('status "failed" above', dict(status='failed', data=[good()])), ('status "blocked"', dict(good(), status='blocked')), ('error beside the text', dict(good(), error=dict(code='E1', message='boom'))), ('error above the text', dict(error='SCRAPE_TIMEOUT', data=good())), ('metadata.error', good(error='net::ERR_FAILED')),
+                    ('crawl.httpStatusCode "500"', dict(good(), crawl=dict(httpStatusCode='500'))), ('response.status 403', dict(good(), response=dict(status=403))), ('isError of an MCP result', dict(isError=True, content=[dict(type='text', text=json.dumps(good()))])), ('an MCP text under a failed status', dict(status=502, body=json.dumps(good()))),
+                    ('errors with no URL next to it: which page failed is unknown', dict(results=[good()], errors=['timeout'])), ('its own URL among the errors', dict(results=[good()], errors=[dict(url=U, error='x')])), ('errors on the page itself', dict(good(), errors=[dict(message='partial')]))):
+        for a in ((), (U,)): b4 = log(), rd(P, 'sources/fetch_ledger.tsv'); rc, o = at(d, *a); chk(f'NEG {what}{", URL named" if a else ""}', rc == 1 and re.search('(?m)^FAIL ', o) and 'Traceback' not in o and (log(), rd(P, 'sources/fetch_ledger.tsv')) == b4, (rc, o))
+    for what, d in (('a list where one page failed', [good(), dict(good('TS500'), success=False)]), ('an error with its own URL next to a good page', dict(results=[good()], errors=[dict(url=f'{W}/TS500', error='gone')]))):
+        open(os.path.join(TD, P, 'sources/search_log.tsv'), 'w').write(''); rc, o = at(d); chk(f'{what}: the good one is logged, the other named, rc 1', rc == 1 and [r[2] for r in rows(P)] == [U + '#browser'] and re.search('(?m)^FAIL .*/TS500', o), (rc, o, log()))
+    for what, d in (('statusCode "200"', good(statusCode='200')), ('status "completed", error null, errors []', dict(success=True, status='completed', error=None, errors=[], data=[good()]))): rc, o = at(d); chk(f'{what}: opened', rc == 0, (rc, o))
+    b = dict(url=U, fetch=dict(loadedUrl=U, httpStatusCode=200), metadata=dict(title='t'), markdown=T); ap = lambda b_: json.dumps(dict(actorName='apify/web-fetch', status=200, body=json.dumps(b_), bytes=9)) + '\nGET /?url=x on apify/web-fetch returned HTTP 200'
+    rc, o = at(ap(b)); chk('Apify web-fetch as saved: JSON inside JSON, a line behind it', rc == 0 and rows(P)[-1][2] == U + '#browser' and 'actorName' not in rd(P, rows(P)[-1][5]), (rc, o))
+    n = log(); rc, o = at(ap(b | dict(fetch=dict(loadedUrl=U, httpStatusCode=404)))); chk('NEG Apify, the page itself answered 404', rc == 1 and '404' in o and log() == n, (rc, o)); rc, o = at(ap(b | dict(fetch=dict(loadedUrl=f'{W}/login', httpStatusCode=200)))); chk('NEG Apify, sent on to a login page', rc == 1 and 'login' in o and log() == n, (rc, o))
+
+
+ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector, pdf=pdf, blocked=blocked, failed=failed)
 for n_ in sys.argv[2:] or ROWS: print(n_ + ': ' + ROWS[n_].__doc__); ROWS[n_]()
 print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)

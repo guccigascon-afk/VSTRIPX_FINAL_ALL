@@ -686,31 +686,49 @@ def _src_pending(root, url, text):
     rel = 'sources/ev/_pending/' + hashlib.sha256(url.encode('utf8')).hexdigest()[:12] + '.txt'; pf = os.path.join(root, rel); os.makedirs(os.path.dirname(pf), exist_ok=True)
     open(pf, 'w', encoding='utf8', newline='\n').write(f'# pending: {url}\n' + text); return rel
 
+_OK_RX = re.compile(r'200\b.*|ok|true|success|succeeded|complete|completed|done|finished|handled|cached', re.I)
+
+def _conn_fail(x, md):
+    """what this level of a connector's result says went wrong, '' = nothing. A status nobody knows counts as a failure."""
+    for d in (x, md):
+        err = d.get('error') or d.get('isError')
+        if err: return str(err)[:200]
+        for k, v in d.items():
+            if v is not None and (k in ('success', 'ok') or d is x and k == 'status' or re.fullmatch(r'(?:http_?)?status_?code|http_?status|requestStatus', k, re.I)) and not isinstance(v, (dict, list)) and not _OK_RX.fullmatch(str(v).strip()): return f'HTTP {v}' if str(v)[:1].isdigit() else f'{k} {v}'
+    return ''
+
 def _conn_pages(raw):
     """Result file of a web connector -> [dict(urls, text, why, cut)]; why = the reason it is no opened page. None = not JSON: a text somebody saved. Known: Firecrawl, TinyFish, Bright Data, Parallel, Apify, bare or as MCP content."""
     import json
-    m = re.search(r'=====UNTRUSTED_\w+_BEGIN=====\n(.*)\n=====UNTRUSTED', raw, re.S); raw = (m.group(1) if m else raw).strip()
-    try: d = json.loads(raw)
-    except ValueError: return [dict(urls=[], text='', why='JSON that does not parse (cut or edited?)', cut=False)] if re.match(r'\{\s*"|\[\s*[{"]', raw) else None
+    m = re.search(r'=====UNTRUSTED_\w+_BEGIN=====\n(.*)\n=====UNTRUSTED', raw, re.S); raw = (m.group(1) if m else raw).strip(); none = lambda why: [dict(urls=[], text='', why=why, cut=False)]
+    if not re.match(r'\{\s*["}]|\[\s*[{"\]]', raw): return None
+    try: d = json.JSONDecoder().raw_decode(raw)[0]      # Apify writes a line of its own behind the JSON
+    except ValueError: return none('JSON that does not parse (cut or edited?)')
     out = []
-    def walk(x):
+    def walk(x, bad):
         if isinstance(x, list):
-            for y in x: walk(y)
+            for y in x: walk(y, bad)
         if not isinstance(x, dict): return
-        md = x.get('metadata') if isinstance(x.get('metadata'), dict) else {}; cr = x.get('crawl') if isinstance(x.get('crawl'), dict) else {}
-        urls = [u for u in (md.get('sourceURL'), x.get('url'), x.get('final_url'), md.get('url')) if isinstance(u, str) and u.startswith('http')]
-        k = next((k for k in ('full_content', 'markdown', 'text', 'content', 'html', 'rawHtml') if isinstance(x.get(k), str) and x[k].strip()), None)
-        if x.get('type') == 'text' and k and not urls:
-            sub = _conn_pages(x[k]); out.extend(sub if sub is not None else [dict(urls=[], text=x[k], why='', cut=False)]); return
-        st = next((v for v in (md.get('statusCode'), cr.get('httpStatusCode'), x.get('status')) if isinstance(v, int)), 200); err = x.get('error') or md.get('error')
-        if urls or k or err:
+        sub = lambda k: x[k] if isinstance(x.get(k), dict) else {}; md = sub('metadata'); bad = bad or _conn_fail(x, md)
+        urls = [u for u in (md.get('sourceURL'), x.get('url'), x.get('final_url'), md.get('url'), sub('fetch').get('loadedUrl'), sub('crawl').get('loadedUrl')) if isinstance(u, str) and u.startswith('http')]
+        k = next((k for k in ('full_content', 'markdown', 'text', 'content', 'html', 'rawHtml', 'body') if isinstance(x.get(k), str) and x[k].strip()), None); errs = x.get('errors') or []
+        if k and not urls and (inner := _conn_pages(x[k])) is not None: out.extend(dict(g, why=bad or g['why']) for g in inner); return
+        if k or bad and not any(x.get(c) for c in _BOX) or urls and not any(x.get(c) for c in _BOX):
             t = re.sub(r'\r\n?', '\n', x[k]) if k else ''
             t = _html_text(t)[0] if k in ('html', 'rawHtml') else re.sub(r'\\([\\`*_{}\[\]()#+.!|<>~-])', r'\1', t); t = re.sub(r'PHPSESSID=\w+(?:&amp;|&)?', '', t)
-            why = str(err)[:200] if err else f'HTTP {st}' if st != 200 else '' if k else 'an excerpt or a search result, not the page' if any(x.get(e) for e in ('excerpts', 'description', 'snippet')) else 'no text of the page in the result'
+            why = bad or next(filter(None, (_conn_fail(v, {}) for v in x.values() if isinstance(v, dict) and v is not md)), '') or str(errs)[:200] * bool(errs)
+            why = why or ('' if k else 'an excerpt or a search result, not the page' if any(x.get(e) for e in ('excerpts', 'description', 'snippet')) else 'no text of the page in the result')
             if not why and any(re.search(r'/(?:log-?in|sign-?in|register)\b', u, re.I) for u in urls[1:] if u != urls[0]): why = f'sent on to a login page {urls[-1]}'
             out.append(dict(urls=urls, text=t, why=why, cut=bool(x.get('next') or x.get('truncated')))); return
-        for k in ('data', 'results', 'errors', 'items', 'content', 'pages', 'web', 'news'): walk(x.get(k))
-    walk(d); return out or [dict(urls=[], text='', why='JSON with no page in it', cut=False)]
+        errs = errs if isinstance(errs, list) else [errs]; own = [e['url'] for e in errs if isinstance(e, dict) and isinstance(e.get('url'), str)]
+        out.extend(dict(urls=[e['url']], text='', why=str(e.get('error') or e)[:200], cut=False) for e in errs if isinstance(e, dict) and isinstance(e.get('url'), str))
+        if len(own) < len(errs): bad = bad or f'errors {errs}'[:200]      # which page failed is not said
+        n = len(out)
+        for c in _BOX: walk(x.get(c), bad)
+        for g in out[n:]:
+            if set(own) & set(g['urls']): g['why'] = g['why'] or 'its URL is among the errors'
+    walk(d, ''); return out or none('JSON with no page in it')
+_BOX = ('data', 'results', 'items', 'content', 'pages', 'web', 'news')
 
 def _src_attach_cmd(root, rest):
     opt = {'--plan': None, '--text': None}; shots = []; quotes = []; rc = 0; pages = []
