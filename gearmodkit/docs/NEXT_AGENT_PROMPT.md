@@ -14,7 +14,7 @@
 
 ## 2. Trạng thái (2026-12-24, xem lại bằng `git fetch` + danh sách PR trước khi tin)
 - **Đã merge vào `feat/v1-kit-and-vstripx`:** `kit#42` (303 tool + thang nguồn), `#44` (sổ việc này), `#46` (1.1), `#47` (1.4), `#51` (`71e5203`, phần còn lại của Phase 1), `#52` (`8ca88f9`, sổ việc này). **gears `main`:** `#23` (MP573), `#24` (bài thi MP566), `#25` (docs).
-- `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`. **Đang chạy:** PR nâng cấp duy nhất `feat/kit-upgrade-1` (mục 2.0, 2.2, 2.3), rồi thi lại một lần (3.2).
+- `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`. **Đang chạy:** PR 54 `feat/kit-upgrade-1` (2.0, 2.2, 2.3) chờ CI và chờ Thang gộp; việc tiếp theo ở bảng N1–N8, chặng 3.
 - **Thứ tự: vá kit → thi → nâng cấp → quay lại gear.** Thang chốt 24/12 20:11: "Ừ, thi trước". Số mục cũ giữ nguyên, nên chặng 2 mang số Phase 3 và chặng 3 mang số Phase 2.
 - **Mở việc phải chỉ ra mục ở §3** và mục "Trước" của nó đã xong (`AGENT_ERRORS` #163, #172). Plan đã chốt thì phần nào không đụng file nhau tách ra máy rảnh ngay, không để máy ngồi chờ (#177). Prompt hoặc bản vá mới: ghi vào sổ trước, không chạy ngay.
 - **Việc cất:** `feat/phase2-1-runtime-solver` (`f3b2b96`, chỉ script và số đo). `wip/phase2-2-fit-and-check-deck` đã gộp vào PR nâng cấp.
@@ -42,18 +42,22 @@ Tick = test riêng của mục chạy `rc=0` trên `178aaed` (đầu `kit#51`), 
 - [ ] **3.3 Nghiệm thu MỘT lần, cuối cùng:** một gear nén khác loại, không đưa tài liệu, sau khi hết hàng đợi ở chặng 3.
 
 ### Chặng 3 — Nâng cấp kit (Phase 2)
-*Lời thường: vá song song với bài thi, xếp theo đích: làm tay, tiếng, CPU, loại mạch.*
+**DỪNG 25/12 11:57 NZ theo lệnh Thang (hết quota). Người mới bắt đầu ở đây.** Mọi thứ đã ở trên GitHub, chưa gộp, chưa PR nào ngoài PR 54 (= `10f8ed6` + docs, selftest đầy đủ 140/140 rc=0; CI bị bỏ qua, CHƯA có kết quả). `E` = `gearmodkit/evidence/` trên nhánh ghi ở cột giữa. Nền chung: `wip/after-exam` (test chạm rc=0: `E/after_exam_20261225/touched*/rc.txt`; `selftest --fast`: NOT RUN). Môi trường cần: Python 3 (numpy, scipy, pdfplumber, pypdf), ngspice, g++, poppler-utils.
+Mỗi mục đi 4 bước: **đ** test đỏ từ chỗ hỏng thật, **x** xanh, **l** agent lạ chỉ có kit làm lại bước đó, **2** gear thứ hai. Đủ 4 mới xong; chỉ đúng cho MP566 thì không nhận.
 
-| # | Việc | Xong khi |
-|---|---|---|
-| 1 | Dòng làm tay của bài thi: `sources add` không tự chép bản vẽ; thiếu card zener 5V1; `spice thd` kẹt ở hai zener đối đầu; `audit-diff` FAIL oan ở node chỉ chạm công tắc hở; `anchor fit-physical` hết giờ | phát lại đúng bước đó: 0 dòng |
-| 2 | Tiếng: hãng in đáp tuyến mà không có dòng đích FR; số "tối thiểu" của hãng dùng làm trị số thật; `os-pick` chọn mức vào làm mạch đèn không còn méo mà vẫn PASS | test đỏ rồi xanh; MP566 15 Hz-20 kHz trong ±1 dB hoặc ghi rõ vì sao chưa |
-| 3 | Méo số khi op-amp cắt cứng (mục G5 dưới) | NMR ≤ 0 dB ở 0 dBFS, hoặc có số chứng minh không được |
-| 4 | CPU (mục 2.1b), đo cả lúc yên lẫn lúc quá tải | nhẹ hơn ≥ 5 % ở MP566 và 5 mạch mẫu, null không xấu đi; không thì ghi số và bỏ |
-| 5 | Kho nguồn vào S0 (`items:77-94`): mở từng trang thật, thêm nhánh tìm theo linh kiện và họ mạch | agent mới tìm được số cho một linh kiện thiếu mà không có tên máy |
-| 6 | Gear nén: kiểm đường cong OPTO, VCA; đèn vari-mu; MOSFET trong lõi (§4) | mỗi loại một mạch mẫu qua `bridge_suite` |
-| 7 | `gmk.py run` (§4); chi², `Compatibility modes`, `Hypothesis` (mục 2.2) | test đỏ rồi xanh |
-| 8 | Windows, một LLM khác Claude | một bước S1-S3 chạy trọn, cùng 3.3 |
+| # | Kit phải tự làm được | Nhánh, sha, đã tới đâu | Việc kế |
+|---|---|---|---|
+| N1 | Tìm nguồn theo từng linh kiện và họ mạch (G18) | `wip/after-exam` `1fd26cd`: đ x; câu tìm kit in ra tìm được đồ thị OEP issue 7 và EDCOR | l; 2 = MP573 |
+| N2 | Đồ thị vector trong PDF ra CSV bằng một lệnh (G7) | `wip/part-pdf-curve` `be16ce9`: đ x, đọc cả nét tô đặc; 4 đồ thị OEP và JJ E88CC ra số, 4 test chạm rc=0 | l |
+| N3 | Đồ thị biến áp ra model; cận "tối thiểu" không dùng làm trị số (G12) | `wip/part-xfmr-fr` (code `e9d79c4`, log `fb9c55b`): `test_fit_xfmr_fr` có; `test_freeze` ĐỎ 4 dòng "cited", chưa rõ gốc | tìm gốc `test_freeze` trước khi gộp; l |
+| N4 | `os-pick`: phần phi tuyến còn sống ở mọi nấc, 0 phần thì không PASS (G6) | `wip/part-ospick-vfs` (code `21c5716`, log `807ad01`), tách từ `10f8ed6` | gộp, chạy lại `test_ospick_config`, `test_ospick_rules`; l |
+| N5 | Số hãng in thành dòng đích, trước netlist (G2) | `1fd26cd` + `wip/part-specs` `0a1c68e`: đ x; 9 tài liệu của nhiều hãng 77/77 số, 0 đọc sai (trước 16/77, 9 sai); 2 tài liệu để riêng 12/13; 1 % THD của mức ra tối đa ghi ĐOÁN | l |
+| N6 | Chép bản vẽ, card zener 5V1, zener kẹt, node hở, `fit-physical`, `MODEL GAP` | `wip/after-exam` `bafba4c`, `1fd26cd`: đ x; làm lại S1, S3 trên bản lưu rc=0 | l; `bom-diff` nhận `12AT7/ECC81`, `Relay DPDT 24V`. `dk` chưa có tụ phi tuyến: `CJO` zener làm H3 lệch 18 dB ở -75 dBc |
+| N7 | Méo số khi op-amp cắt cứng (G5), rung 15 kHz ở 96 kHz (2.1a) | `wip/part-clip-alias` `ba51c64`: có gốc lỗi và 2 mẫu thử, chưa hướng nào đạt 5 ca, chưa đụng kit | `E/n7_clip_20261225/README.md`, mục "Làm tiếp từ đâu" |
+| N8 | CPU nhẹ hết cỡ và phẳng (2.1b) | `wip/part-cpu` `f159599`: chưa giữ bản nào; `GMK_DEV_MASK` bớt 2,9 tới 4,5 % số lệnh; code trên nhánh là bản thử, KHÔNG gộp | `E/cpu_20261225/RESULT.md`: đo gộp `mask` + `g` |
+
+Làm tiếp, đúng thứ tự: gộp N2, N5, N4, N3 vào `wip/after-exam` → `manifest --update`, `--check`, `selftest --fast` → agent lạ làm S0–S1 (nhánh `wip/blind-rooms` nếu đã có; mỗi dòng làm tay nhiều gear cùng vấp thành test đỏ) → N7 → N8.
+Sau N8, đúng thứ tự: kho nguồn (`items:77-94`) → gear nén (OPTO, VCA, vari-mu, MOSFET, §4) → `gmk.py run` (§4), chi², `Compatibility modes`, `Hypothesis` (2.2) → Windows và một LLM khác Claude → 3.3.
 
 Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --update` sau cùng, `manifest --check` rc=0; `selftest --fast` rc=0. Số có dấu † do task 24/12 20:07 báo, chưa ai chạy lại.
 - [ ] **2.0 Chỗ vướng từ bài thi (G1–G18) và lỗ PASS giả do audit mù.** Đã vá trong PR nâng cấp; tick khi 3.2 đếm lại số dòng làm tay. Bảng từng mục, lệnh + rc: mô tả PR nâng cấp và `CHANGELOG.md` (25/12). **Còn lại, chưa chữa:**
@@ -65,7 +69,7 @@ Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --updat
   - Kiểm mù 25/12 (`audit_2512/FINDINGS_kiem.md` E2, E3), chưa sửa. Giả mạo: `pluginval.txt` gõ tay, sửa số trong `wrapper.txt` (chỉ `freeze` thấy), `render_wav.cpp` trỏ sang DSP khác. Thật thà: nhật ký nguồn PASS khi mọi trang bị mạng chặn; dòng "chưa chạy ear" tính là đã kiểm; plugin viết tay chỉ `NOT CHECKED`; ACCEPT ghi tên trần thành "file missing"; chữ "không thể", "PLACEHOLDER" trong ghi chú làm FAIL; `lock` sai đường dẫn không nêu lý do; đầu vào bẩn ra traceback; diode clipper gain cao trượt ở 8x; Y5, G2i, os-pick trượt dời vào `superseded/` rồi hạ mức.
   - `bom-diff`: linh kiện ngoài phần mô hình (MP566: 83 ref) vẫn phải khai tay thành khoảng 10 dòng `--ignore-file`; kit chưa tự liệt kê cho người duyệt.
   - **Gear cũ phải làm lại một lần:** thêm `- schematic: <id>` (nguồn `--drawing`), `- bom_args:`, `- op_args:` vào Gate, `s1_check.py lvs`, `audit-diff`; đo lại gear dùng `NE5532/NE5534/TL072/LM4562/12AT7`; thêm một lượt `audit-4b` với pot ở chỗ khác; `wrapper_check.py`; log pluginval có `dsp-stamp --vst3`. FAIL in sẵn lệnh.
-- [x] **2.1a Solver 96 kHz (theta): KHÉP LẠI, không đưa vào kit.** Hết hỗn loạn (null −179 dB†) nhưng 2x vẫn NMR +14,0 dB (cần ≤ 0), 4x không theta đạt −2,5†, theta mất 0,27 dB ở 20 kHz. Gốc của rung 15 kHz ở 96 kHz vẫn chưa chữa. Số đo: `f3b2b96`.
+- [ ] **2.1a Rung 15 kHz ở 96 kHz: MỞ LẠI (N7).** Cách theta đã thử, không đưa vào kit: Hết hỗn loạn (null −179 dB†) nhưng 2x vẫn NMR +14,0 dB (cần ≤ 0), 4x không theta đạt −2,5†, theta mất 0,27 dB ở 20 kHz. Gốc của rung 15 kHz ở 96 kHz vẫn chưa chữa. Số đo: `f3b2b96`.
 - [ ] **2.1b SIMD floor** — FTZ/DAZ: hai nền plugin đã có `juce::ScopedNoDenormals` trong `processBlock` (COMP `PluginProcessor.cpp:36`, SAT `:22`), đề xuất khép cùng 2.1a. Còn lại: đánh giá minimax `Exp/Tanh/Log` (~−100 dB) bằng `llvm-mca-19` (`V2.1:L48-60`, `AGENT_ERRORS #165`); không nhanh hơn ≥ 5 % thì ghi số và bỏ.
   - **Đo cùng lúc:** `HWY_RESTRICT`, `HWY_COMPILE_ONLY_STATIC` (`V2.1:L54,L58`; 0 hit trong `kit/`); nạp căn lề cho nhân ma trận còn dùng `_mm256_loadu_pd` (`templates/dk_rt/01_preamble_simd.h:184-207`). Kernel đèn đã dùng `hn::Load`/`Store` căn lề (`00_tube_kernel.h:15-16,44-45`).
 - [x] **2.2 `fit_curve.py` & `check_deck`**: đọc `.utd`, bỏ điểm dưới bước đọc (`--ia-min`), `sanitize` card tải về, `check_deck.py` bắt lệch chân và bẫy `1M`. `linear` là mặc định, `soft_l1` tùy chọn. `test_fit_curve_v2`, `test_check_deck` rc=0. Chưa làm: khoảng tin cậy chi² (`V1:L98,L132`), đọc dòng `Compatibility modes` của ngspice, `Hypothesis` cho `closedloop.py`.
