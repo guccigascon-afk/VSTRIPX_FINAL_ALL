@@ -92,7 +92,7 @@ def _read(lab, lines):
             if not m or not unit and re.search('headroom', name, re.I) or re.search(r'nominal|rated|\bled\b|lamp|meter|indicat', p, re.I) or must and not re.search(r'max|peak|clip', p, re.I): continue
             d = re.search(rf'{pct}\s*(?:t\.?h\.?d|total|dist|\)|$)|(?:t\.?h\.?d\.?|dist\w*)\s*[<=≤]*\s*({_NUM})\s*%', p + (f' {lab}' if '%' in lab else ''), re.I)
             q = f'{name}: {p}' + ('' if d else GUESS) + ('' if unit or '775' in v else ' (ĐOÁN: dB without its reference, read as dBu)'); x = num(m.group(1))
-            out.extend((kind, x, q, 'thd_max_pct', f, g(dbu(x, m.group(2))) if kind == 'in' else '-', num(d.group(1) or d.group(2)) if d else 1, '-') for f in _freqs(paren(p)))
+            out.extend((kind, x, q, 'thd_max_pct', f, g(dbu(x, m.group(2))) + '@' * (kind == 'out'), num(d.group(1) or d.group(2)) if d else 1, '-') for f in _freqs(paren(p)))
         return len(out) > n0
     def gain(name, ls): out.extend(('gain', x, f'{name}: {p}', 'out_dbu', (_freqs(p) if len(_freqs(p)) == 1 else [1000.0])[0], g(-x), 0, g(t) if t else 'res=1' if x == int(x) else 'res=0.1') for p, x, t in _gain(ls))
     if re.fullmatch(r'(?:[\w-]+ ){0,2}(?:in|out)puts?', lab, re.I) and not re.match(r'max|peak', lab, re.I):      # `Output:  Maximum output is +26dBu ...`, `Microphone Input:  ... gain +80dB to +20dB`
@@ -103,17 +103,18 @@ def _read(lab, lines):
     for kind, rx, neg in _KIND:
         if not re.search(rx, lab, re.I) or re.search(neg, lab, re.I): continue
         if kind in ('in', 'out'): lev(kind, lab, lines, not re.search(r'max|peak|clip', lab, re.I))
-        elif kind == 'fr': out = [('fr', f, f'{lab} at {g(f)} Hz ({v})', 'fr_db', f, '-', y, g(t) if t is not None else '-') for f, y, t in _fr(v if re.search(r'dB', v, re.I) else f'{v} {lab}')]
+        elif kind == 'fr': out = [('fr', f, f'{lab} at {g(f)} Hz ({v})', 'out_dbu', f, '-60', y, g(t) if t is not None else '-') for f, y, t in _fr(v if re.search(r'dB', v, re.I) else f'{v} {lab}')]
         elif kind == 'gain': gain(lab, lines)
         else:
             for p in _pieces(lines, pct):
                 d = re.search(pct, paren(p)) or re.search(pct, p); o = re.search(rf'(?:^|[,.;] )(?:max\w*\.? )?out\w*(?: level)? (?:of|is) (?-i:{_LV}).*?{pct}', p, re.I)
-                if o: out.append(('out', num(o.group(1)), f'{lab}: {p}', 'thd_max_pct', _freqs(p)[0], '-', num(o.group(3)), '-')); continue
+                if o: out.append(('out', num(o.group(1)), f'{lab}: {p}', 'thd_max_pct', _freqs(p)[0], g(dbu(num(o.group(1)), o.group(2))) + '@', num(o.group(3)), '-')); continue
                 if not d or re.search(r'intermod|\bimd\b|smpte|ccif', p[:d.start()], re.I): continue
                 i = re.search(rf'(?:\binput(?: level)?|\bin)\s*=\s*(?-i:{_LV})|\binput(?: level)?\s*(?:of)?\s*(?-i:{_LV})|(?-i:{_LV})\s*(?:input|in(?=\s*(?:[,;)]|$)))', p, re.I); w = [x for x in i.groups() if x] if i else None
                 o = re.search(rf'(?:out\w*(?: level)?|at|@)\s*=?\s*(?-i:{_LV})', p, re.I); gn = re.search(rf'gain\s*=?\s*({_NUM})\s*dB', p, re.I)
-                l = dbu(num(w[0]), w[1]) if w else dbu(num(o.group(1)), o.group(2)) - num(gn.group(1)) if o and gn else None      # a level at the output without the gain gives no input level: left open
-                out += [('thd', num(d.group(1)), f'{lab}: {p}', 'thd_max_pct', f, g(l) if l is not None else '-', num(d.group(1)), '-') for f in _freqs(p if _HZ.search(p) else lab)]
+                at = re.search(rf'(?:^|\W)out\w*(?: level)?\s*(?:of|is|=|:)?\s*(?-i:{_LV})|(?-i:{_LV})\s*(?:out|o/p)', p, re.I); at = at and [x for x in at.groups() if x]
+                l = dbu(num(w[0]), w[1]) if w else dbu(num(o.group(1)), o.group(2)) - num(gn.group(1)) if o and gn else None      # `@ +4 dBu` alone is neither the input nor the output: left open
+                out += [('thd', num(d.group(1)), f'{lab}: {p}', 'thd_max_pct', f, g(l) if l is not None else g(dbu(num(at[0]), at[1])) + '@' if at else '-', num(d.group(1)), '-') for f in _freqs(p if _HZ.search(p) else lab)]
         if out: break
     return out
 
@@ -136,7 +137,7 @@ def printed_specs(root, unread=None):
         if e['kind'] not in ('file', 'drawing', 'page') or not os.path.isfile(p): continue
         text = _text(p)
         if gear.lower() not in text.lower(): unread.append(f'{sid} ({"does not name " + gear if text.strip() else "no text, a scan or a picture: read it by eye"})'); continue      # the datasheet of a part, not the manual of the machine
-        new = [(sid, kind, x, q, '\t'.join([metric, 'holdout', f'f={g(f)}' + (';ref_f=1000' if kind == 'fr' else ''), i, g(t), tol, sid, 'service_manual', f'{lab}: {" ".join(v)}' if kind == 'fr' else q]))
+        new = [(sid, kind, x, q, '\t'.join([metric, 'holdout', f'f={g(f)}' + (';ref_f=1000' if kind == 'fr' else ';at=out' if i[-1] == '@' else ''), i.rstrip('@'), g(t), tol, sid, 'service_manual', f'{lab}: {" ".join(v)}' if kind == 'fr' else q]))
                for lab, v in _statements(text) for kind, x, q, metric, f, i, t, tol in _read(lab, v)]
         if e['kind'] == 'page' and new: new = [(sid, 'page', 0.0, f'the saved page {e["target"]} prints {len(new)} number(s) of the machine: first `gmk.py sources add <id> {e["target"]} --page 1`', None)]
         out += new
@@ -157,8 +158,8 @@ def specs_todo(root):
         if any(k == kind and eq(fl(v), x) for _s, k, v, _ in skip): return True
         for c in rows:
             f = re.search(r'(?:^|;)\s*f=([\d.]+)', c[3])
-            if kind == 'fr' and c[1] == 'fr_db' and f and eq(fl(f.group(1)), x) or kind == 'thd' and c[1] in ('thd_pct', 'thd_max_pct') and eq(fl(c[5]), x): return True
-            if kind == 'gain' and c[1] == 'out_dbu' and fl(c[4]) is not None and eq(fl(c[5]) - fl(c[4]), x): return True
+            if kind == 'fr' and (c[1] == 'fr_db' or c[1] == 'out_dbu' and 'ref_f=' in c[3]) and f and eq(fl(f.group(1)), x) or kind == 'thd' and c[1] in ('thd_pct', 'thd_max_pct') and eq(fl(c[5]), x): return True
+            if kind == 'gain' and c[1] == 'out_dbu' and 'ref_f=' not in c[3] and fl(c[4]) is not None and eq(fl(c[5]) - fl(c[4]), x): return True
             if kind in ('in', 'out') and (eq(fl(c[4]), x) or eq(fl(c[5]), x) or re.search(rf'(?<![\d.]){re.escape(g(x))}(?![\d.])\s*dB', c[9])): return True
         return False
     return [s for s in sp if not covered(*s)]
@@ -166,7 +167,7 @@ def specs_todo(root):
 def cmd_specs(a):
     """gmk.py anchor specs [--root DIR]   the numbers the maker prints for this machine that targets.tsv does not hold yet, as rows ready to append:
          gmk.py anchor specs --root <P> >> <P>/targets.tsv
-       Read from the files in sources/manifest.tsv whose text names the gear; the others are listed as `not read`. Then add to `cond` the switch and pot positions the maker means (`;set=SW1=HI,P1=1`), and give in_dbu where the row holds `-` for a level.
+       Read from the files in sources/manifest.tsv whose text names the gear; the others are listed as `not read`. Then add to `cond` the switch and pot positions the maker means (`;set=SW1=HI,P1=1`), and give in_dbu where the row holds `-` for a level. The response is `out_dbu` with `ref_f` at -60 dBu (it runs through transistors, `fr_db` does not); `at=out` = the maker prints the level at the output.
        A number that cannot be a target: `# skip <src_id> <fr|thd|gain|in|out> <value>: <reason>` in targets.tsv."""
     a = list(a); root = '.'
     if '--root' in a and a.index('--root') + 1 < len(a): i = a.index('--root'); root = a[i + 1]; del a[i:i + 2]
