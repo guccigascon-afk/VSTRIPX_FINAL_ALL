@@ -322,7 +322,7 @@ def dk_circuit_mismatch(dsp_dir, opt):
             return f'{os.path.relpath(h, dsp_dir)} emitted with --rs {rs_h:g} --load {ld_h or "-"}, Oracle --rs {float(opt["--rs"] or 0):g} --load {opt["--load"] or "-"}'
     return None
 
-ORACLE_OS = 8                               # audit-4b reference: DK at 8x fs (8x vs 16x differs <= -99 dB on a clipping BJT stage)
+ORACLE_OS = 16                              # N7: audit-4b reference matches ospick.py (16x fs; 8x has the alias of an 8x product)
 
 def bridge_vfs(dsp_dir):
     """(V/FS in, V/FS out) written by `dk bridge --vfs-in/--vfs-out` into source/CompModel.h; (1, 1) for any other product."""
@@ -568,7 +568,7 @@ def cmd_audit_4b(a):
         for idx, (prod_wav, lev_s) in enumerate(zip(prods, levs)):
             fs, x_prod = wavfile.read(prod_wav)
             n_spl = len(x_prod)
-            S['model'].set_fs(float(fs) * ORACLE_OS)             # alias-free reference: 8x, then band-limited to fs
+            S['model'].set_fs(float(fs) * ORACLE_OS)             # alias-free reference: 16x, then band-limited to fs
             y_4a = resample_poly(S['model'].run(sine(lev_s, n_spl * ORACLE_OS, fs * ORACLE_OS)), 1, ORACLE_OS)
             if not getattr(S['model'], 'dc_ok', True) or S['model'].stats.get('fail', 0) > 0:
                 sys.exit(f'FAIL audit-4b: Oracle failed to converge (dc_ok={getattr(S["model"], "dc_ok", None)}, newton_fails={S["model"].stats.get("fail", 0)})')
