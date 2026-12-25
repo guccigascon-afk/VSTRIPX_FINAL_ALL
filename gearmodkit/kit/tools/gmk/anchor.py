@@ -226,7 +226,6 @@ def evaluate_anchor(net, targets_path, opt):
         parts = [x for x in (base_sets, cond.get('set', '')) if x]
         return ','.join(parts)
 
-    # Pre-batch sweeps & cache linear/DC setups
     ac_cache = {}
     op_cache = {}
     gr_cache = {}
@@ -254,7 +253,7 @@ def evaluate_anchor(net, targets_path, opt):
                 errs.append(f'{r["id"]}: {m} needs --in and --out (CLI or cond)')
                 continue
             at_mode = c.get('at', 'in').lower()
-            key = (b, s, cl, ni, no, ld, rs, core, f_hz, at_mode, '128' if m == 'out_dbu' and 'ref_f' in c else 'auto')      # a response has no harmonics to resolve
+            key = (b, s, cl, ni, no, ld, rs, core, f_hz, at_mode, '128' if m == 'out_dbu' and 'ref_f' in c else 'auto')
             thd_groups.setdefault(key, []).append(r)
             row_meta[r['id']] = key
             if key[10] != 'auto': thd_groups.setdefault(key[:8] + (float(c['ref_f']), *key[9:]), []).append(r)
@@ -262,7 +261,6 @@ def evaluate_anchor(net, targets_path, opt):
     if errs:
         return {'ok': False, 'errors': errs, 'results': [], 'assumptions': sorted(set(assumptions))}
 
-    # Execute batched dk_sweep per unique THD/out_dbu condition
     thd_vals, short = {}, {}
     for key, grp in thd_groups.items():
         b, s, cl, ni, no, ld, rs, core, f_hz, at_mode, ppc = key
@@ -277,7 +275,7 @@ def evaluate_anchor(net, targets_path, opt):
         per = per_auto(f_hz, 'auto')
         at = (dk_opt['--at'].split(',') + [None])[:2] if dk_opt['--at'] else None
         levels = sorted({r['in_dbu'] for r in grp})
-        if at:      # start from the gain at -60 dBu: a stage with gain must not be calibrated while it clips
+        if at:      # from the gain at -60 dBu, not while it clips
             sweep = []; g0 = dk_sweep(S, [-60.0], per, 10)[0][2]
             for lv in levels:
                 x, slope, last = lv - g0, 1.0, None
@@ -333,11 +331,11 @@ def evaluate_anchor(net, targets_path, opt):
                 k_ac = (b, s, cl, in_s, out_s)
                 if k_ac not in ac_cache:
                     sets_d = dict(kv.split('=', 1) for kv in s.split(',') if '=' in kv)
-                    register_opamps_from_lib(base_models)               # an op-amp known only by its .MODEL OPAMP card was OPEN here
+                    register_opamps_from_lib(base_models)
                     el, _, _ = elaborate(net, b, sets_d, [x for x in cl.split(',') if x], gnd_set, fx or None)
                     pair = lambda x: (x.split(',') + [None])[:2]
                     src_p, dst_p = pair(in_s), pair(out_s)
-                    fset, on_path = signal_path(el, src_p, dst_p, gnd_set)  # 0.16.21: `ac` leaves transistors/tubes OPEN, so a gain through one would be a wrong number
+                    fset, on_path = signal_path(el, src_p, dst_p, gnd_set)
                     non_gnd = [n for n in dst_p if n and n not in gnd_set]
                     reached = any(n in fset for n in non_gnd)
                     all_reached = bool(non_gnd) and all(n in fset for n in non_gnd)
@@ -668,7 +666,7 @@ def _anchor_rank(nets, tpath, opt, json_out, argv_cmd):
 def _cmd_in_root(argv, root):
     """The command line as it is typed in the Project folder, whatever folder it was called from: `freeze` runs it there. -> 'gmk.py anchor ...' """
     def rel(p, new=False):
-        if not (new or os.path.exists(p)): return p               # read in the Project already, or not there
+        if not (new or os.path.exists(p)): return p
         try: return os.path.relpath(p, root).replace('\\', '/')
         except ValueError: return os.path.abspath(p)              # another Windows drive
     out, prev = [], ''
@@ -716,7 +714,7 @@ def cmd_anchor(a):
             del a[i:i + 2]
     if not a or not opt['--targets'] or any(x.startswith('--') for x in a):
         usage_exit(cmd_anchor.__doc__)
-    argv_cmd = _cmd_in_root(argv, opt['--root'])          # evidence records how to re-run it
+    argv_cmd = _cmd_in_root(argv, opt['--root'])
     if len(a) > 1:
         tpath = opt['--targets'] if os.path.isfile(opt['--targets']) else os.path.join(opt['--root'], opt['--targets'])
         _anchor_rank(a, tpath, opt, json_out, argv_cmd)
@@ -738,8 +736,7 @@ def cmd_anchor(a):
     net_sha = sha(net, 8)
     tgt_sha = sha(tpath, 8) if os.path.isfile(tpath) else 'missing'
     stamp = dsp_stamp_line(opt['--root'])
-    # 0.15.2: targets path relative to --root (key used by `check --release`), not basename: two Gate targets
-    # with the same file name in different folders must not satisfy each other.
+    # relative to --root, not basename: two targets of one name in different folders must not satisfy each other
     tgt_rel = os.path.relpath(os.path.abspath(tpath), os.path.abspath(opt['--root'])).replace('\\', '/')
     hdr = [
         f'# gmk {VERSION} anchor | netlist {os.path.basename(net)} sha256 {net_sha} | targets {tgt_rel} sha256 {tgt_sha}',

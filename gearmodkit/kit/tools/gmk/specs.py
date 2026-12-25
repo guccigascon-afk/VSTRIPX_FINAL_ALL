@@ -22,7 +22,7 @@ g = lambda x: f'{x:g}'; hz = lambda a, k: 0.0 if a.upper() == 'DC' else round(nu
 paren = lambda s: re.sub(r'\([^()]*\)', ' ', s); pm = lambda s: re.sub(r'\+\s*(?:/|or)?\s*-(?=\s*[\d.])', '±', s)
 
 def _statements(text):
-    """-> [(label, [value lines])]: `label   value`, `label: value`, a table row of a web page, or a heading of its own above the value; wrapped lines and lines of further channels go with their label. Prose has no label."""
+    """-> [(label, [value lines])]: `label   value`, `label: value`, a table row, or a heading above the value, with its wrapped lines. Prose has no label."""
     out = []; cur = None; gap = 0
     for raw in text.splitlines():
         l = re.sub(r'[‐‑‒–—−]', '-', raw).strip().strip('|').strip(); md = l.startswith('#'); b = re.match(r'(?:[•▪·*Ÿ!\uf000-\uf0ff](?=\s)|-(?=\s+[A-Z]))\s*', l); l = l[b.end():] if b else l.lstrip('# ')
@@ -40,7 +40,7 @@ def _statements(text):
     return [(lab, [' '.join(x.split()) for x in v]) for lab, v, _ in out if v]
 
 def _pieces(lines, rx):
-    """The value lines cut into one piece per number (rx) with its own conditions: `A, 8 dBu, B, 36 dBu` -> `A, 8 dBu` and `B, 36 dBu`; `0.05% @ +4, 0.1% @ +28` -> one piece each."""
+    """One piece per number (rx) with its own conditions: `A, 8 dBu, B, 36 dBu` -> `A, 8 dBu` and `B, 36 dBu`."""
     out = []; carry = ''
     for l in lines:
         cl = [c for c in re.split(r'(?<=[;,])\s+|(?<=\.)\s+(?=[A-Z@<>±+\-.\d])', l) if c.strip()]; has = [bool(re.search(rx, paren(c))) or bool(re.search(rx, c)) and not re.search(rx, paren(l)) for c in cl]
@@ -57,7 +57,7 @@ def _pieces(lines, rx):
     return [p.strip().rstrip(',;') for p in out]
 
 def _freqs(s):
-    """The test frequencies of a line: both ends of a band, else the first one, else 1 kHz. The bandwidth of the meter is none."""
+    """Test frequencies: both ends of a band, else the first, else 1 kHz; not the meter bandwidth."""
     s = re.sub(rf'\b(?:bandwidth|bw)\s*[=:]?\s*{_BAND.pattern}|(?:{_BAND.pattern}|{_HZ.pattern})\s*(?:bandwidth|bw\b)', ' ', s, flags=re.I); b = _BAND.search(s); h = _HZ.search(s)
     f = [hz(*b.group(1, 2)), hz(*b.group(3, 4))] if b and b.start() <= h.start() else [hz(*h.groups())] if h else []
     return [x for x in f if x > 0] or [1000.0]
@@ -116,7 +116,7 @@ def _read(lab, lines):
                 i = re.search(rf'(?:\binput(?: level)?|\bin)\s*=\s*(?-i:{_LV})|\binput(?: level)?\s*(?:of)?\s*(?-i:{_LV})|(?-i:{_LV})\s*(?:input|in(?=\s*(?:[,;)]|$)))', p, re.I); w = [x for x in i.groups() if x] if i else None
                 o = re.search(rf'(?:out\w*(?: level)?|at|@)\s*=?\s*(?-i:{_LV})', p, re.I); gn = re.search(rf'gain\s*=?\s*({_NUM})\s*dB', p, re.I)
                 at = re.search(rf'(?:^|\W)out\w*(?: level)?\s*(?:of|is|=|:)?\s*(?-i:{_LV})|(?-i:{_LV})\s*(?:out|o/p)', p, re.I); at = at and [x for x in at.groups() if x]
-                l = dbu(num(w[0]), w[1]) if w else dbu(num(o.group(1)), o.group(2)) - num(gn.group(1)) if o and gn else None      # `@ +4 dBu` alone is neither the input nor the output: left open
+                l = dbu(num(w[0]), w[1]) if w else dbu(num(o.group(1)), o.group(2)) - num(gn.group(1)) if o and gn else None      # `@ +4 dBu` alone: input or output? left open
                 low = LOW if re.search(rf'>\s*{re.escape(d.group(1).strip())}\s*%', p) else ''
                 out += [('thd', num(d.group(1)), f'{lab}: {p}{low}', 'thd_max_pct', f, g(l) if l is not None else g(dbu(num(at[0]), at[1])) + '@' if at else '-', num(d.group(1)), '-') for f in _freqs(p if _HZ.search(p) else lab)]
             for k, o in enumerate(out):      # `< 0.5% ... Output of +22 dBm with no greater than 0.5%`
@@ -133,7 +133,7 @@ def _sig(s):
     return (*f, *lv[0]) if re.search(r'input|signal|sine|generator', s, re.I) and len(f) == 1 and lv and max(lv)[0] - min(lv)[0] < 0.1 else None
 
 def _bench(text):
-    """-> ([(node or None, volts, f or None for DC, dBu in, words)], readings left out): a table with one column `Output voltage (VAC)`, with | or one cell a line; test points `TP1 = 1.4 VAC`."""
+    """-> ([(node or None, volts, f or None for DC, dBu in, words)], readings left out)"""
     out = []; lost = 0; T = None; cond = None; age = 0; named = bad = False
     def flush():
         nonlocal T, lost
@@ -170,7 +170,7 @@ def _bench(text):
             else: P.append(l)
             continue
         flush()
-        if re.fullmatch(r'(?:DC )?test points?|TP', c[0], re.I) and len(c) > 1: named = len(c) * (len(c) == 2 or len(c) == 3 and bool(re.match(r'desc|name|locat', c[1], re.I))); continue      # in the text of a drawing neighbours are no pair
+        if re.fullmatch(r'(?:DC )?test points?|TP', c[0], re.I) and len(c) > 1: named = len(c) * (len(c) == 2 or len(c) == 3 and bool(re.match(r'desc|name|locat', c[1], re.I))); continue      # neighbours in a drawing are no pair
         m = re.match(r'([^=:]+?)\s*[=:]\s*(.+)$', l); nm, v = (c[0], c[-1]) if named and len(c) == named or pipe and len(c) == 2 else m.groups() if m else ('', ''); m = _READ.fullmatch(v); nm = re.sub(r'\s*\(.*\)$', '', nm).strip('"“” ')
         pts = [f'TP{k}' for k in re.findall(r'\d+', nm)] if re.fullmatch(r'TP ?\d+(?:(?:\.\d+){2,}|(?:\s*(?:,|&|and)\s*(?:TP ?)?\d+)*)', nm) else [nm] if named and re.fullmatch(r'(?!(?:IC|[QUDRCTVJKL])\d)[A-Z][A-Z0-9+]{0,3}', nm) else []
         if pts and m and sum(bool(_READ.fullmatch(x)) for x in c) < 2:
@@ -183,10 +183,10 @@ def _bench(text):
         elif age > 6: cond = None
     flush(); seen = {}
     for k, x, f, i, _ in out: seen.setdefault((k, f, i), set()).add(x)
-    good = [r for r in dict.fromkeys(out) if r[0] is None or len(seen[(r[0], *r[2:4])]) == 1]; return good, lost + len(set(out)) - len(good)      # two values for one point: two revisions
+    good = [r for r in dict.fromkeys(out) if r[0] is None or len(seen[(r[0], *r[2:4])]) == 1]; return good, lost + len(set(out)) - len(good)      # two revisions
 
 def _staff(text):
-    """the posts of the administrator (on the forum of a maker: the maker), without quotes"""
+    """the administrator's posts (= the maker on his own forum), without quotes"""
     out = []; tail = []; keep = quote = False
     for l in text.splitlines():
         s = l.strip()
@@ -215,7 +215,7 @@ def _ocr(path):
     with open(path + '.txt', 'w', encoding='utf-8') as fh: fh.write(text)
 
 def _named(gear, text, ocr):
-    """LA2A = `LA-2A` = `LA 2A`, not `XLA2A`, `LA2A5`; 511 is not in `R5 11` or `2.511`. ocr: O for 0, l for 1"""
+    """LA2A = `LA-2A` = `LA 2A`, not `XLA2A`; 511 is not in `2.511`. ocr: O for 0, l for 1"""
     pt = ''; last = ''; gap = r'[\s_-]?' if len(gear) > 3 else '-?'
     for c in re.sub(r'[\W_]+', '-', gear.lower()).strip('-'):
         if c != '-': pt += (gap if last and (last == '-' or last.isdigit() != c.isdigit()) else '') + (next((f'[{q}]' for q in ('o0', 'il1|') if c in q), c) if ocr else c)
@@ -227,7 +227,7 @@ def _targets(root):
     dec = find_ledger(root, None)[0]; cfg = gate_cfg(read_text(dec)) if dec else {}; tp = os.path.join(root, (cfg.get('targets') or ['targets.tsv'])[0]); return cfg, read_text(tp).splitlines() if os.path.isfile(tp) else []
 
 def printed_specs(root, unread=None, ocr=False):
-    """-> [(src_id, kind, value, what is missing in words, draft row or None)] of every specification line of the sources that name this gear. `unread` (a list) takes the sources that were not read, with the reason."""
+    """-> [(src_id, kind, value, what is missing in words, draft row or None)] of the sources that name this gear. `unread` (a list) takes the others, with the reason."""
     from gmk.sources import _gap_items
     cfg, _ = _targets(root); gear = _gap_items(root)[0]; out = []; unread = [] if unread is None else unread
     man = load_manifest(os.path.join(root, (cfg.get('sources') or ['sources/manifest.tsv'])[0]), root)[0] or {}
@@ -235,27 +235,27 @@ def printed_specs(root, unread=None, ocr=False):
     pages = [(os.path.splitext(os.path.basename(f))[0], {'kind': 'page', 'note': '', 'target': os.path.relpath(f, root).replace(os.sep, '/')}) for f in sorted(glob.glob(os.path.join(glob.escape(root), 'sources', 'ev', '*.txt'))) if os.path.realpath(f) not in seen]
     lp = os.path.join(root, 'sources', 'search_log.tsv'); urls = {c[5]: c[2] for c in (l.split('\t') for l in (read_text(lp).splitlines() if os.path.isfile(lp) else [])) if len(c) > 5}
     for sid, e in [*sorted(man.items()), *pages]:
-        if e['kind'] == 'page' and any(x[1] != 'scan' for x in out): break      # saved pages count only while no source of the project prints a number of the machine
+        if e['kind'] == 'page' and any(x[1] != 'scan' for x in out): break      # saved pages count only while no source prints a number
         p = os.path.join(root, e.get('target') or '')
         if e['kind'] not in ('file', 'drawing', 'page') or not os.path.isfile(p): continue
         text = _text(p); n = _pages(p) if len(text.strip()) < 40 else 0
         if n and ocr and not os.path.isfile(p + '.txt'): _ocr(p)
         scan = n and os.path.isfile(p + '.txt')
         if scan: text = read_text(p + '.txt')
-        elif n and e['kind'] == 'file': out.append((sid, 'scan', n, f'{sid} ({os.path.basename(p)}): {n} page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root {root}`; or read it by eye, write the rows, then `# skip {sid} scan {n}: <what it holds>`', None)); continue
+        elif n and e['kind'] == 'file': out.append((sid, 'scan', n, f'{sid} ({os.path.basename(p)}): {n} page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root {root}`; or read it by eye, then `# skip {sid} scan {n}: <what it holds>`', None)); continue
         new = [(sid, kind, x, q, '\t'.join([metric, 'holdout', f'f={g(f)}' + (';ref_f=1000' if kind == 'fr' else ';at=out' if i[-1] == '@' else ''), i.rstrip('@'), g(t), tol, sid, 'service_manual', f'{lab}: {" ".join(v)}' if kind == 'fr' else q]))
                for lab, v in _statements(text) for kind, x, q, metric, f, i, t, tol in _read(lab, v)]
         if not _named(gear, text, scan):      # the datasheet of a part
             why = f'does not name {gear}' + (f', yet holds {len(new)} number(s)' if new else '') if text.strip() else f'{n} page(s) without text, a scan: `--ocr`' if n else 'no text: read it by eye'
-            if scan and new: out.append((sid, 'scan', n, f'{sid} {why}: if it is this machine, write its name into {e["target"]}.txt, else `# skip {sid} scan {n}: <what it is>`', None)); continue
+            if scan and new: out.append((sid, 'scan', n, f'{sid} {why}: write the name into {e["target"]}.txt, or `# skip {sid} scan {n}: <what it is>`', None)); continue
             unread.append(f'{sid} ({why})'); continue
         forum = _POST.search(text) or not p.lower().endswith('.pdf') and _FORUM.search(f'{urls.get(e["target"], "")} {e["note"]}'); why = []; bn, lost = _bench(text)
         if forum:
             if new: why.append(f'a forum post or a review, {len(new)} number(s) not drafted: ' + ', '.join(f'{x[1]} {g(x[2])}' for x in new[:8]))
             k = lost + len(bn); new = []; bn = _bench(_staff(text))[0]; lost = k - len(bn)
-        if lost: why.append(f'{lost} bench reading(s) left out: no input level, unclear point or unit, post of a reader, or cells run together (save the page with `|` between the cells)')
-        new += [(sid, 'bench', x, w, '\t'.join(['tp_v' if f is None else 'out_dbu', 'holdout', f'node={k}' if f is None else f'f={g(f)}' + (f';out={k}' if k else ''), '-' if f is None else f'{i:.3f}', g(x) if f is None else f'{dbv(x):.2f}', '-', sid, 'forum' if forum else 'service_manual', w])) for k, x, f, i, w in bn]
-        if scan: new = [(*x[:3], f'{x[3]} (read by OCR: compare with the page)', '# OCR ' + x[4]) for x in new]
+        if lost: why.append(f'{lost} bench reading(s) left out: no input level, unclear point or unit, a reader\'s post, or cells run together (save the page with `|` between cells)')
+        new += [(sid, 'bench', x, w, '\t'.join([*(['tp_v', 'holdout', f'node={k}', '-', g(x)] if f is None else ['out_dbu', 'holdout', f'f={g(f)}' + f';out={k}' * bool(k), f'{i:.3f}', f'{dbv(x):.2f}']), '-', sid, 'forum' if forum else 'service_manual', w])) for k, x, f, i, w in bn]
+        if scan: new = [(*x[:3], f'{x[3]} (OCR: compare with the page)', '# OCR ' + x[4]) for x in new]
         if not new and not why: k = len(re.findall(r'\d\s*m?V\s?(?:AC|DC)\b', text)); why = [f'names {gear}, no number found' + f'; {k} voltage(s) for you to read' * (k > 0)]
         if why: unread.append(f'{sid} ({"; ".join(why)})')
         if e['kind'] == 'page' and new: new = [(sid, 'page', 0.0, f'the saved page {e["target"]} prints {len(new)} number(s) of the machine: first `gmk.py sources add <id> {e["target"]} --page 1`', None)]
@@ -295,20 +295,20 @@ def specs_todo(root):
     return [s for s in sp if not covered(*s)]
 
 def set_todo(root):
-    """-> the rows of targets.tsv that do not say where the switches and pots of the netlist stand, in words; '' without a netlist (S0)"""
+    """-> what S1 asks: rows without the switch and pot positions; '' without a netlist"""
     import audit_netlist
     cfg, lines = _targets(root); refs = set()
     for f in [os.path.join(root, x) for x in cfg.get('netlist') or []] or glob.glob(os.path.join(glob.escape(root), 'netlist', '*.net')):
         if os.path.isfile(f): refs |= {k[1] for k, v in audit_netlist.read(f)[0].items() if v[0] in ('SWITCH', 'POT')}
     ids = [c[0] for c in (l.split('\t') for l in lines if not l.startswith('#')) if len(c) >= 10 and c[1] != 'tp_v' and 'set=' not in c[3]]
-    refs = sorted(refs); return f'{", ".join(ids) or "each new row"}: add to cond the positions the maker means, `;set=<ref>=<position>,..` ({", ".join(refs[:12])}{", .." if len(refs) > 12 else ""})' if refs else ''
+    refs = sorted(refs); return f'{", ".join(ids) or "each new row"}: add the positions the maker means to cond, `;set=<ref>=<position>` ({", ".join(refs[:12])})' if refs else ''
 
 def cmd_specs(a):
     """gmk.py anchor specs [--ocr] [--root DIR]   the numbers the maker prints for this machine that targets.tsv does not hold yet, as rows ready to append:
          gmk.py anchor specs --root <P> >> <P>/targets.tsv
-       Read from the files in sources/manifest.tsv whose text names the gear; the others are listed as `not read`. Give in_dbu where the row holds `-` for a level. Switch and pot positions (`;set=SW1=HI,P1=1` in `cond`) come at S1: `stage check S1` lists the rows. The response is `out_dbu` with `ref_f`, which runs through transistors; `at=out`: the level at the output.
+       Read from the sources whose text names the gear; the others are listed as `not read`. Give in_dbu where the row holds `-` for a level. Switch and pot positions (`;set=SW1=HI,P1=1` in `cond`) come at S1: `stage check S1` lists the rows. The response is `out_dbu` with `ref_f`, which runs through transistors; `at=out`: the level at the output.
        --ocr: tesseract reads each scan into <file>.pdf.txt. `# OCR M..`: compare with the page, then remove `# OCR `. `# CHOOSE M..`: two documents disagree, remove `# CHOOSE ` from the one that holds.
-       A number that cannot be a target: `# skip <src_id> <fr|thd|gain|in|out> <value>: <reason>` in targets.tsv."""
+       No target: `# skip <src_id> <fr|thd|gain|in|out> <value>: <reason>` in targets.tsv."""
     a = list(a); root = '.'; ocr = '--ocr' in a; a = [x for x in a if x != '--ocr']
     if '--root' in a and a.index('--root') + 1 < len(a): i = a.index('--root'); root = a[i + 1]; del a[i:i + 2]
     if a: print(cmd_specs.__doc__); sys.exit(0 if a[0] in ('-h', '--help') else 2)
@@ -318,6 +318,6 @@ def cmd_specs(a):
         if t[4] is None: print('# ' + t[3])
     if unread: print('# not read: ' + ', '.join(unread))
     scans = sum(t[1] == 'scan' for t in todo); todo = [t for t in todo if t[4]]
-    print(f'# {len(todo)} number(s) printed by the maker without a row' + (f'; NOT A RESULT yet: {scans} scan(s) not read, see above' if scans else '') + (f'; {t}' if (t := set_todo(root)) else ''))
+    print(f'# {len(todo)} number(s) printed by the maker without a row' + (f'; NOT A RESULT: {scans} scan(s) not read' if scans else '') + (f'; {t}' if (t := set_todo(root)) else ''))
     for k, (_, _, _, q, r, *alt) in enumerate(todo, used + 1): print((f'# {q}\n# CHOOSE ' if alt else '') + ('# OCR ' if r[:6] == '# OCR ' else '') + f'M{k}\t' + r.removeprefix('# OCR '))
     if scans and not todo: sys.exit(1)

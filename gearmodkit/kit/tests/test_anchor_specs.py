@@ -184,7 +184,7 @@ for w, t in (('two value columns: which unit is the good one?', '| Conditions | 
  ('a faulty unit', 'My broken unit: Input=1kHz-0.4VAC\nTP1 = 1.4 VAC\nTP2 = 3 VDC'), ('the input of an earlier paragraph', 'Input=1kHz-0.4VAC\n\n## Meter\nTP1 = 1.4 VAC'),
  ('prose, parts and ratings', 'Set the generator to 1 kHz, 0.4 VAC and read the output voltage (VAC) on the XLR.\nAdjust P2 for 3.0 V between TP4 and TP2\nMains: 230 VAC\nFuse 125 mA / 115 VAC\nC12 100 uF 25 VDC')):
     d = mk(t); chk('NEG ' + w, not rows_of(d), d)
-d = mk("ConditionsSwitch position              Output voltage (VAC)\nInput signal = sine 80 Hz - 0.25VAC  SPEED on 7.5'5.4V\nPosition 19.3V\nBoth pots on 10BIAS on right6.1V"); chk('NEG cells run together (`Position 1` + `9.3V`): no row, counted, with what to do', not rows_of(d) and re.search(r'man \(3 bench reading\(s\) left out.*with `\|` between the cells', d), d)
+d = mk("ConditionsSwitch position              Output voltage (VAC)\nInput signal = sine 80 Hz - 0.25VAC  SPEED on 7.5'5.4V\nPosition 19.3V\nBoth pots on 10BIAS on right6.1V"); chk('NEG cells run together (`Position 1` + `9.3V`): no row, counted, with what to do', not rows_of(d) and re.search(r'man \(3 bench reading\(s\) left out.*with `\|` between cells', d), d)
 d = mk('V2 (pin 7)   V2 plate   258 VDC\nheater 6.3 VAC'); chk('voltages that no rule reads are counted', re.search(r'man \(names XQ700, no number found; 2 voltage\(s\)', d), d)
 two('nothing', 'nothing')
 # the switch and pot positions are asked for when there is a netlist that names them: S1, not S0
