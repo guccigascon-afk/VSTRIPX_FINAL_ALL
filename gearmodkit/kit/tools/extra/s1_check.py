@@ -40,6 +40,8 @@ def _norm_bom_val(board, kind, value):
         return {'Green': 'GRN', 'Yellow': 'YEL', 'Red': 'RED'}.get(v, v)
     if kind in ('POT', 'RHEOSTAT'):
         return re.sub(r'^\d+x\s*', '', v, flags=re.I).replace(' ', '')
+    if kind == 'SWITCH':
+        return re.sub(r'^(\d+)\s*[x\u00d7]\s*(\d+)\s*(?:pos(?:itions?)?|ways?)?\.?$', r'\1x\2', v, flags=re.I)
     if kind == 'TESTPOINT':
         return '-' if not v else v
     return v
@@ -59,6 +61,10 @@ def _is_reason(why):
     """At least two letters that are not a reference designator or a placeholder."""
     return sum(len(y) for x in why.split() if not _expand_refs(x.strip(',')) for y in [re.sub(r'[\W\d_]', '', x)] if y.lower() not in _NO_REASON) >= 2
 
+def _part_of(kind, name, ref):
+    """`SW1a` is a unit of SW1; `SW4b60` is a contact (pole b, position 60) of the rotary switch SW4."""
+    return name[:-1] == ref and name[-1].isalpha() or kind == 'SWITCH' and bool(re.fullmatch(re.escape(ref) + r'[A-Za-z]\d{1,3}', name))
+
 def _ignore_file(path, instances):
     """-> ({REF or BOARD.REF}, [FAIL lines]): parts outside the modelled part of the machine, one reason per line; none of them may be in the netlist."""
     if not os.path.isfile(path): sys.exit(f'FAIL ignore file not found: {path}')
@@ -72,7 +78,7 @@ def _ignore_file(path, instances):
         if n: errs.append(f'FAIL {bn} line {ln}: refs are joined by commas, not blanks: write `{",".join([tok, *(x.strip(",") for x in w[:n])])} {" ".join(w[n:])}`'); continue
         if not _is_reason(why): errs.append(f'FAIL {bn} line {ln}: {tok} has no reason (`{tok} power supply`)'); continue
         for r in got:
-            if any((k[1] == r or (k[1][:-1] == r and k[1][-1].isalpha())) and (not b or k[0] in (b, None)) for k in instances):
+            if any((k[1] == r or _part_of(instances[k][0], k[1], r)) and (not b or k[0] in (b, None)) for k in instances):
                 errs.append(f'FAIL {bn} line {ln}: {r} is in the netlist, so it is modelled: check it, do not ignore it')
             refs.add(f'{b}.{r}' if b else r)
     return refs, errs
@@ -168,7 +174,7 @@ def cmd_bom_diff(a):
             for r in refs:
                 b = row_b
                 if b is None:
-                    cand = {k[0] for k in instances if k[1] == r or (k[1][:-1] == r and k[1][-1:].isalpha())}
+                    cand = {k[0] for k in instances if k[1] == r or _part_of(instances[k][0], k[1], r)}
                     if len(cand) == 1: b = cand.pop()
                 key = (b, r)
                 tag = f'{b}.{r}' if b else r
@@ -188,10 +194,12 @@ def cmd_bom_diff(a):
                     if not _bom_val_eq(kind, net_val, bom_val) and not is_allowed(b, r, net_val, bom_val):
                         errs.append(f'FAIL {tag}: value mismatch (netlist={net_val}, bom={bom_val})')
                 else:
-                    sub_keys = [k for k in instances if k[0] == b and k[1].startswith(r) and len(k[1]) == len(r) + 1 and k[1][-1].isalpha()]
+                    sub_keys = [k for k in instances if k[0] == b and _part_of(instances[k][0], k[1], r)]
                     if not sub_keys:
                         errs.append(f'FAIL {tag}: in BOM ({val_raw}) but missing in netlist')
                     else:
+                        rot = [k[1][len(r):].lower() for k in sub_keys if len(k[1]) > len(r) + 1]; pos = max((sum(x[0] == y[0] for y in rot) for x in rot), default=0); mm = re.match(r'(\d+)x(\d+)$', _norm_bom_val(b, 'SWITCH', val_raw))
+                        if rot and mm and (len({x[0] for x in rot}) > int(mm[1]) or pos > int(mm[2])): errs.append(f'FAIL {tag}: {len({x[0] for x in rot})} poles, {pos} positions in the netlist, the BOM says {val_raw}')
                         for sk in sorted(sub_keys):
                             collapsed_used.add(sk)
                             kind, net_val, _ = instances[sk]

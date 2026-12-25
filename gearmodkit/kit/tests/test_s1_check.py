@@ -115,6 +115,19 @@ def main():
         ):
             open(ign, 'w', encoding='utf-8').write(body); r = run_s1('bom-diff', lnet, lbom, '--ignore-file', ign); o = r.stdout + r.stderr
             chk(f'--ignore-file: {name}', r.returncode == rc and all(w in o for w in want) and 'Traceback' not in o, f'rc={r.returncode} out={o!r}')
+        # rotary switch: one row per contact, SW4<pole><position>, is the one SW4 of the parts list
+        rows = ''.join(f'SW4{p}{n} SWITCH 4x6 C=C{p} HI=T{n}\n' for p in 'abcd' for n in (60, 50, 40, 30, 20, 10))
+        for name, net_, val, args, rc, want in (
+            ('24 rows are one SW4', rows, '4 x 6 pos', (), 0, ('PASS', '0 mismatches')),
+            ('another switch in the BOM is seen', rows, '2 x 6 pos', (), 1, ('SW4a60', 'value mismatch')),
+            ('a fifth pole is no contact of a 4x6', rows + 'SW4e60 SWITCH 4x6 C=Ce HI=T60\n', '4 x 6 pos', (), 1, ('SW4', '5 poles')),
+            ('a seventh position is no contact of a 4x6', rows + 'SW4a70 SWITCH 4x6 C=Ca HI=T70\n', '4 x 6 pos', (), 1, ('SW4', '7 positions')),
+            ('SW40 is not a contact of SW4', rows + 'SW40 SWITCH SPST C=X HI=Y\n', '4 x 6 pos', (), 1, ('SW40', 'missing in BOM')),
+            ('R4a60 is no rotary switch', 'R4a60 R 1k 1=A 2=B\n', '4 x 6 pos', (), 1, ('R4a60', 'missing in BOM')),
+        ):
+            open(lnet, 'w', encoding='utf-8').write('.section MAIN 1\nR3 R 1k 1=A 2=B\n' + net_); open(lbom, 'w', encoding='utf-8').write(f'refs,value\nR3,1k\nSW4,{val}\n')
+            r = run_s1('bom-diff', lnet, lbom, *args); o = r.stdout + r.stderr; chk(f'rotary: {name}', r.returncode == rc and all(w in o for w in want) and 'Traceback' not in o, f'rc={r.returncode} out={o!r}')
+        open(ign, 'w', encoding='utf-8').write('SW4 gain switch\n'); open(lnet, 'w', encoding='utf-8').write('.section MAIN 1\nR3 R 1k 1=A 2=B\n' + rows); r = run_s1('bom-diff', lnet, lbom, '--ignore-file', ign); o = r.stdout + r.stderr; chk('rotary: a modelled switch cannot be ignored', r.returncode == 1 and 'SW4 is in the netlist' in o, o)
         r = run_s1('bom-diff', inet, ibom, '--ignore-file', os.path.join(td, 'none.tsv')); chk('--ignore-file missing -> FAIL', r.returncode == 1 and 'FAIL' in r.stdout + r.stderr and 'none.tsv' in r.stdout + r.stderr, r.stdout + r.stderr)
 
     if fails:
