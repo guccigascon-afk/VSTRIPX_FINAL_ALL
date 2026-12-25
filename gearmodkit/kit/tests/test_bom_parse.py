@@ -178,6 +178,18 @@ with tempfile.TemporaryDirectory(prefix='gmk_bomp_') as td:
     for t, w_ in (('Ref,Value,Qty\nR1,10k,R2\n', 'R2'), ('Ref,Value,Notes,Price\nR1,10k,R2,22k\n', 'R2'), ('Ref,Value,Notes,Price\nR1,10k,R2,22k\nR2,47k,,\n', 'R2'), ('Ref,Value,Notes\nQ1,BC550,Q2 BC560\n', 'Q2'), ('Ref,Value,Notes\nR1,0805,10k\n', '10k'), ('refs,value_effective,value_as_printed\nR1,4K22,10K\n', '4K22'), ('Ref,Value,Alternative\nR1,10k,22k\n', '22k'), ('Ref,Value,Notes\nR1,1%,10k\n', '10k'), ('Ref,Value\nR1,10k,R2,22k\n', 'R2'), ('Ref,Value,Notes\nC1,100u,C43 100 uF\n', 'C43'), ('Ref,Value,Notes\nR1,100,and R42 10 k\n', 'R42')): refused(f'control under a header: {t!r}', t, ('R1', 'C1', 'Q1'), '.csv', line=2, say=[w_])
     rc, o, got, _ = parse('Id;Designator;Footprint;Quantity;Designation\n1;"R1,R2";R_Axial_DIN0207;2;10k\n', '.csv'); chk('no value column in the header: rc 1, a readable message', rc == 1 and not got and 'R1 R2: no value under the header; is it 10k?' in o and ':  or' not in o, o)
 
+    # a second row for the heatsink, socket or screws of a part is no second value; a real second value still is
+    HEAT = 'Reference     Value     Qty   Description\nQ6            2N6488    1     NPN power transistor\nU1            TL072     1     Dual op-amp\n'
+    for n_, row in (('ref and word in one cell', 'Q6 heatsink   13 K/W    1     Heatsink TO220\n'), ('word in the value cell', 'Q6            Heat sink TO220   1   Clip-on\n'), ('socket', 'U1            8 pins socket     1     DIL\n'), ('without header', None)):
+        t = HEAT + row if row else 'Q6   2N6488   1   NPN\nU1   TL072   1   Dual op-amp\nQ6 heatsink   13 K/W   1\n'
+        rc, o, got, rows = parse(t); chk(f'mechanical second row: {n_}', rc == 0 and got == {'Q6': '2N6488', 'U1': 'TL072'} and 'mechanical' in o, f'rc={rc} got={got} out={o!r}')
+    rc, o, got, _ = parse(HEAT.split('Q6')[0] + 'Q6 heatsink   13 K/W    1     Heatsink TO220\nQ6            2N6488    1     NPN\n'); chk('mechanical row first', rc == 0 and got == {'Q6': '2N6488'}, f'rc={rc} got={got} out={o!r}')
+    rc, o, got, _ = parse(HEAT + 'Q6            BD139 with heatsink   1\n'); chk('mechanical: another type with a heatsink is a second value: rc 1', rc == 1 and 'FAIL Q6: two values' in o, o)
+    rc, o, got, _ = parse('Reference     Value     Qty\nCN2           DIL socket 2x8   1\n'); chk('mechanical: a part that is a socket stays a part', rc == 0 and got == {'CN2': 'DIL socket 2x8'}, f'{got} {o}')
+    # test pins: the printed count is that of the bag; the CSV counts the refs, or `bom-diff` FAILs on a qty nobody can mend. Any other part: the printed count stays and bom-diff shows it
+    rc, o, got, rows = parse('Reference     Value     Qty   Description\nTP1, TP2                7     Test pin\nR1, R2        10k       3     Resistor\n'); q = {x['refs']: x['qty'] for x in rows}
+    chk('test pins: qty = the refs, the printed 7 is said', rc == 0 and q == {'TP1 TP2': '2', 'R1 R2': '3'} and 'printed qty 7' in o and 'printed qty 3' in o, f'{q} {o}')
+
     src = os.path.join(td, 'same.csv'); open(src, 'w').write('Ref,Value\nR1,10k\n'); rc, o = run('bom-parse', src, '-o', src); chk('the output may not overwrite the parts list', rc == 1 and 'FAIL' in o and open(src).read() == 'Ref,Value\nR1,10k\n', o)
     rc, o, got, _ = parse('nothing here\n'); chk('no part at all: rc 1', rc == 1 and 'FAIL' in o, o)
     rc, o = run('bom-parse', os.path.join(td, 'none.txt'), '-o', os.path.join(td, 'x.csv')); chk('missing input file: rc 1, no traceback', rc == 1 and 'FAIL' in o and 'Traceback' not in o, o)
