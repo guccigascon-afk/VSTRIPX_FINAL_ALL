@@ -59,6 +59,8 @@ def _is_reason(why):
     """At least two letters that are not a reference designator or a placeholder."""
     return sum(len(y) for x in why.split() if not _expand_refs(x.strip(',')) for y in [re.sub(r'[\W\d_]', '', x)] if y.lower() not in _NO_REASON) >= 2
 
+_ADD = '; the drawing shows it and the parts list does not (a split switch, a winding resistance): add a row to BOM.csv: refs={} value_as_printed={} source=<drawing, page>'
+
 def _ignore_file(path, instances):
     """-> ({REF or BOARD.REF}, [FAIL lines]): parts outside the modelled part of the machine, one reason per line; none of them may be in the netlist."""
     if not os.path.isfile(path): sys.exit(f'FAIL ignore file not found: {path}')
@@ -71,7 +73,7 @@ def _ignore_file(path, instances):
         if not _is_reason(why): errs.append(f'FAIL {bn} line {ln}: {tok} has no reason (`{tok} power supply`)'); continue
         for r in got:
             if any((k[1] == r or (k[1][:-1] == r and k[1][-1].isalpha())) and (not b or k[0] in (b, None)) for k in instances):
-                errs.append(f'FAIL {bn} line {ln}: {r} is in the netlist, so it is modelled: check it, do not ignore it')
+                errs.append(f'FAIL {bn} line {ln}: {r} is in the netlist, so it is modelled: check it, do not ignore it' + _ADD.format(r, '<value>'))
             refs.add(f'{b}.{r}' if b else r)
     return refs, errs
 
@@ -202,7 +204,7 @@ def cmd_bom_diff(a):
                 ignored_keys.add(k)
                 continue
             tag = f'{k[0]}.{k[1]}' if k[0] else k[1]
-            errs.append(f'FAIL {tag}: in netlist ({instances[k][0]} {instances[k][1]}) but missing in BOM')
+            errs.append(f'FAIL {tag}: in netlist ({instances[k][0]} {instances[k][1]}) but missing in BOM' + _ADD.format(k[1], instances[k][1]))
     if errs:
         print('\n'.join(errs))
         sys.exit(1)
