@@ -5,7 +5,7 @@ usage:
   python3 -I fit_curve.py diode  <data.csv> --name D_NAME --src SRC_ID [--t 27] [--verify-spice]
   python3 -I fit_curve.py zener  <data.csv> --name Z_NAME --src SRC_ID [--t 27] [--verify-spice]
   python3 -I fit_curve.py bjt    <data.csv> --name Q_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
-  python3 -I fit_curve.py jfet   <data.csv> --name J_NAME --src SRC_ID [--pol N|P] [--verify-spice]
+  python3 -I fit_curve.py jfet   <data.csv> --name J_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
   python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--gm <gm_mu.csv>] [--fit-va LO,HI] [--fit-ia LO,HI] [--verify-spice]
       every fit: [--loss linear|soft_l1]   soft_l1 ignores a few badly digitized points; on clean data it raises the max error, so linear is the default
   python3 -I fit_curve.py sanitize <tube.sub|.lib|.inc> --out <FILE|->     (public PSpice/LTspice tube .SUBCKT -> plain ngspice syntax)
@@ -340,7 +340,117 @@ def _koren_small_signal(p, va, ia):
     return ex * ia / e1 * de_g, de_g / de_a
 
 
-def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None):
+DELTA_CHI2_95_1DOF = 3.841   # chi2(1).ppf(0.95): 95% confidence interval threshold (1 degree of freedom)
+
+
+def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_chi2=DELTA_CHI2_95_1DOF, max_factor=10.0, n_steps=16):
+    """Profile chi-squared 95% (1-dof) confidence intervals to detect degenerate/unidentifiable parameters even when R^2 > 0.999.
+
+    For each parameter i, fixes x[i] while re-optimizing all remaining free parameters (true profile likelihood) and searches
+    in both directions from x_opt[i] toward the bounds (or max_factor * |x_opt[i]| if unbounded). A parameter is flagged
+    `identifiable=False` if either side fails to reach chi2_0 + delta_chi2 before hitting a bound or search limit."""
+    x0 = np.asarray(x_opt, dtype=float)
+    n = len(x0)
+    if names is None:
+        names = tuple(f'p{i}' for i in range(n))
+    if bounds is not None:
+        lo_b = np.asarray(bounds[0], dtype=float)
+        hi_b = np.asarray(bounds[1], dtype=float)
+    else:
+        lo_b = np.full(n, -np.inf)
+        hi_b = np.full(n, np.inf)
+
+    if sigma is not None:
+        sig = np.asarray(sigma, dtype=float)
+        if np.any(sig <= 0) or not np.all(np.isfinite(sig)):
+            raise ValueError('sigma must be strictly positive and finite')
+        def w_res(x):
+            return np.asarray(res_fn(x), dtype=float) / sig
+    else:
+        def w_res(x):
+            return np.asarray(res_fn(x), dtype=float)
+
+    chi2_0 = float(np.sum(w_res(x0) ** 2))
+    target = chi2_0 + float(delta_chi2)
+
+    def _eval_profile(idx, val, warm_free):
+        if n == 1:
+            r = w_res(np.array([val], dtype=float))
+            return float(np.sum(r ** 2)), warm_free
+        mask = np.ones(n, dtype=bool)
+        mask[idx] = False
+        sub_lo = lo_b[mask]
+        sub_hi = hi_b[mask]
+        init = np.clip(warm_free, sub_lo, sub_hi)
+
+        def sub_res(xf):
+            xp = np.empty(n, dtype=float)
+            xp[idx] = val
+            xp[mask] = xf
+            return w_res(xp)
+
+        sol = least_squares(
+            sub_res,
+            init,
+            bounds=(sub_lo, sub_hi),
+            x_scale='jac',
+            max_nfev=60,
+        )
+        return float(np.sum(sol.fun ** 2)), sol.x
+
+    def _search_side(idx, direction):
+        xi = float(x0[idx])
+        bnd = float(hi_b[idx] if direction > 0 else lo_b[idx])
+        span = max(abs(xi), 1.0)
+        if math.isfinite(bnd):
+            limit = bnd
+        else:
+            limit = xi + direction * span * max_factor
+        if (direction > 0 and limit <= xi) or (direction < 0 and limit >= xi):
+            return None, True
+
+        # Generate monotonically increasing/decreasing probe points (log-spaced near xi for nonlinear scales)
+        fracs = np.geomspace(1e-3, 1.0, max(2, int(n_steps)))
+        grid = xi + (limit - xi) * fracs
+        mask = np.ones(n, dtype=bool)
+        mask[idx] = False
+        warm = x0[mask].copy()
+        prev_v, prev_c = xi, chi2_0
+        for v in grid:
+            v = float(v)
+            c, warm = _eval_profile(idx, v, warm)
+            if not math.isfinite(c):
+                continue
+            if c >= target:
+                dc = c - prev_c
+                if dc > 0.0:
+                    t = (target - prev_c) / dc
+                    cross = prev_v + t * (v - prev_v)
+                else:
+                    cross = v
+                return float(cross), False
+            prev_v, prev_c = v, c
+        return None, True
+
+    out = {}
+    for i in range(n):
+        lo_ci, hit_lo = _search_side(i, -1)
+        hi_ci, hit_hi = _search_side(i, +1)
+        ident = (not hit_lo) and (not hit_hi) and (lo_ci is not None) and (hi_ci is not None)
+        denom = max(abs(float(x0[i])), 1e-12)
+        out[names[i]] = {
+            'value': float(x0[i]),
+            'lo': lo_ci,
+            'hi': hi_ci,
+            'identifiable': ident,
+            'hit_lo_bound': hit_lo,
+            'hit_hi_bound': hit_hi,
+            'rel_width': float((hi_ci - lo_ci) / denom) if ident else float('inf'),
+        }
+    return out
+
+
+def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None, check_profile=False, sigma=None):
     """Plate lines only: relative error of Ia. With `small` = rows (va, ia, gm, mu) of a Gm/mu graph: plate lines, gm and mu together, each divided by the
     spread of 12AX7 datasheet data (Ia 3.3 % + 25 uA, GE vs RCA lines; gm 4 %, mu 5 %) and by its number of points. Plate lines alone leave gm free: on the
     GE 12AX7 family (50-250 V, 0.1-2 mA) they give gm +20 % at 0.2 mA and -18 % at 1.5 mA (100 V)."""
@@ -376,6 +486,21 @@ def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None):
     out['at_bound'] = [k for k, x, lo, hi in zip(('MU', 'EX', 'KG1', 'KP', 'KVB'), r.x, TRIODE_LO, TRIODE_HI) if min(x / lo - 1.0, 1.0 - x / hi) < 1e-3]
     if small is not None:
         gm, m_ = _koren_small_signal(r.x, *small.T[:2]); out['gm_err'], out['mu_err'] = (gm / small[:, 2] - 1.0) * 100.0, (m_ / small[:, 3] - 1.0) * 100.0
+    if check_profile:
+        if sigma is not None:
+            def prof_res(p):
+                return koren_ia(p, vg, va) - ia_meas
+        else:
+            prof_res = res
+        ci = profile_chi2_ci(
+            prof_res,
+            r.x,
+            bounds=(TRIODE_LO, TRIODE_HI),
+            names=('MU', 'EX', 'KG1', 'KP', 'KVB'),
+            sigma=sigma,
+        )
+        out['profile_ci'] = ci
+        out['unidentifiable'] = [k for k, v in ci.items() if not v['identifiable']]
     return out
 
 
