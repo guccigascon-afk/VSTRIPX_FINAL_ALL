@@ -1,4 +1,4 @@
-# NAME	expr (biểu thức ref, hoặc - = không thuộc netlist)	nguồn	trạng thái (hãng / số đo / PROXY / PLACEHOLDER / UNVERIFIED)	value (chỉ fixture, số; gmk.py spice đọc)
+# NAME	expr (biểu thức ref, hoặc - = không thuộc netlist)	nguồn	trạng thái (hãng / số đo / PROXY / PLACEHOLDER / BOUND = chỉ là cận / UNVERIFIED)	value (chỉ fixture, số; gmk.py spice đọc)
 # Ví dụ (bỏ dấu # để dùng; dòng có # bị mọi tool bỏ qua):
 #R35	R35+RV1	ví dụ: hằng DSP = tổng hai ref (trimmer ở trị số danh định)	hãng
 #VP	-	ví dụ: rail đặt tên như node trong netlist; setup guide, test point	số đo hãng	24
