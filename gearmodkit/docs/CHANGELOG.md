@@ -6,6 +6,7 @@
 - [phòng] `sources add` nhận đường dẫn tính từ `--root` hoặc từ thư mục đang đứng; không thấy thì FAIL nêu cả hai chỗ đã tìm. `test_sources_connector path`.
 - [phòng] `gmk.py init --gear "1176LN"`: tên trên máy vào tựa sổ, `sources plan` và `anchor specs` tìm theo tên đó chứ không theo tên plugin; sổ có sẵn thì chỉ cảnh báo. `test_sources_connector gear`.
 - [phòng] Từ khoá nguồn khớp cả khi trang viết có dấu cách hoặc gạch nối (`VTB9045` = `VTB 9045`); `to 220 V` không phải `TO220`. `test_sources_connector keyword`.
+- [phòng] `sources plan` không còn lấy link đăng nhập, chia sẻ, tìm kiếm, quảng cáo trong trang đã lưu làm việc phải mở; trang đã `attach` tính là xong. `test_sources_connector leads`.
 - `sources add` tự chép file ngoài project vào `sources/`; trùng tên khác nội dung thì từ chối. `test_exam_rows`.
 - `sources plan` tìm theo từng linh kiện trong `sources/BOM.csv` (biến áp: bản của hãng và bản cũ ở nhà phân phối; đèn; op-amp) và theo họ mạch: Gate `- family:` hoặc `# <donor> → <máy>`. `stage check S1` nêu tên biến áp, đèn chưa ai mở datasheet. `test_sources_plan`.
 - `gmk.py anchor specs`: số hãng in (đáp tuyến, méo, gain, mức vào/ra) thành dòng `targets.tsv`; `stage check S0` nêu số chưa có dòng, bỏ thì ghi `# skip ...: lý do`. `test_anchor_specs`.

@@ -149,6 +149,9 @@ def _gap_items(root):
     for it in items: it['toks'] = _id_tokens(it['text'], gear)
     return gear, items
 
+# links around the text of a saved page: account, share, search, sponsor, front page
+_JUNK_RX = re.compile(r'^https?://[^/]+/?(?:index\.\w+)?$|/(?:log-?(?:in|out)|sign-?(?:in|up)|register|account|members?|search|share(?:r|\.php)?|intent|misc|help|cdn-cgi|reply|advertis\w*|privacy|terms|contact)(?:[/?.]|$)|[?&](?:utm_\w+|from|ref|aff\w*)=', re.I)
+
 def _src_leads(root):
     """Topic / URL leads already named in the Project's own text (docs, DECISIONS, sources notes) -> [dict(url, ctx, file)]."""
     skip = {'.git', 'ev', 'node_modules', 'build', '__pycache__', 'netlist', 'spice', 'source', 'dsp', 'results', 'libs'}
@@ -156,13 +159,14 @@ def _src_leads(root):
     for dp, dns, fns in os.walk(root):
         dns[:] = [d for d in dns if d not in skip]
         for f in fns:
-            if f.lower().endswith(('.md', '.txt', '.tsv')) and f not in ('search_plan.tsv', 'search_log.tsv', 'manifest.tsv') and os.path.getsize(os.path.join(dp, f)) < 2_000_000: files.append(os.path.join(dp, f))
+            if f.lower().endswith(('.md', '.txt', '.tsv')) and f not in ('search_plan.tsv', 'search_log.tsv', 'fetch_ledger.tsv', 'manifest.tsv') and os.path.getsize(os.path.join(dp, f)) < 2_000_000: files.append(os.path.join(dp, f))
     base_re = re.compile(r'(https?://[^\s)\]>"\'`]*?/index\.php)(?=[?\s)\]>"\'`.,;]|$)')
     texts = {f: open(f, encoding='utf8', errors='replace').read() for f in sorted(files)}
     bases = [m for t in texts.values() for m in base_re.findall(t)]
     gbase = max(set(bases), key=bases.count) if bases else ''
     leads = []; seen = set()
     for f, t in texts.items():
+        page = os.path.relpath(f, root).replace('\\', '/').startswith('sources/'); ads = set(re.findall(r'!\[[^\]]*\]\([^)]*\)\]\((https?://[^\s)]+)', t)) if page else ()
         fb = (base_re.findall(t) or [gbase])[0]; head = ''; sect = {}; cur = ''
         for l in t.splitlines():   # section body = context of every topic/URL named inside it
             if l.startswith('#'): cur = l
@@ -178,7 +182,7 @@ def _src_leads(root):
                     seen.add(u); leads.append(dict(url=u, ctx=sect.get(head, '') + ' ' + l, own=l + ' ' + sect.get(head, '')[:400], file=os.path.relpath(f, root).replace('\\', '/')))
             for u in re.findall(r'https?://[^\s)\]>"\'`|]+', l):
                 u = u.rstrip('.,;')
-                if u.lower().endswith(('.pdf', '.png', '.jpg')) or u in seen or 'topic=' in u and u.split('=')[-1] in seen: continue
+                if u.lower().endswith(('.pdf', '.png', '.jpg')) or u in seen or page and (u in ads or _JUNK_RX.search(u)) or 'topic=' in u and u.split('=')[-1] in seen: continue
                 seen.add(u); leads.append(dict(url=u, ctx=sect.get(head, '') + ' ' + l, own=l + ' ' + sect.get(head, '')[:400], file=os.path.relpath(f, root).replace('\\', '/')))
     return leads
 
@@ -325,7 +329,7 @@ def _src_done(root):
     if os.path.isfile(lp):
         for l in open(lp, encoding='utf8').read().splitlines():
             c = (l.split('\t') + [''] * 9)[:9]
-            if c[3].strip() == 'OPENED': done.add(c[2].strip())
+            if c[3].strip() == 'OPENED': done.add(c[2].strip().removesuffix('#browser'))
             m = re.search(r'plan=(P[0-9A-F]+)', c[8])
             if m and c[3].strip() == 'OPENED': done.add(m.group(1))
     return done

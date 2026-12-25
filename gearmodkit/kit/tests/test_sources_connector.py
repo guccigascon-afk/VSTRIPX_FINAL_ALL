@@ -48,6 +48,19 @@ def keyword():
     rc, o = ev('The VTB 9046 input transformer'); chk('NEG --plan: another part is still refused', rc == 1 and 'none of the gap keywords' in o, (rc, o))
 
 
-ROWS = dict(path=path, gear=gear, keyword=keyword)
+def leads():
+    """MP573: 14 OPEN rows were ads, logins, share and search links of a saved forum page (the URLs below are those rows)"""
+    P = proj('le'); G = 'https://groupdiy.com'; junk = [f'{G}/misc/advertise', f'{G}/threads/mp573-is-there.40529/reply?quote=502011', f'{G}/cdn-cgi/content?id=iyHK', 'https://www.pcbway.com/?from=GroupDIY2025B', 'https://www.justway.com/?from=gpdiy2026A', G,
+        f'{G}/misc/location-info?location=West+Sussex.+UK', 'https://gather.forum/groupdiy?utm_source=groupdiy&utm_medium=display', f'{G}/search/?type=post', 'http://www.soundskulptor.com/index.html', f'{G}/login/', f'{G}/register/', 'https://www.facebook.com/sharer/sharer.php?u=x', 'https://ads.example/banner']
+    good = ['https://www.soundskulptor.com/forum/index.php?topic=83.0', 'http://www.soundskulptor.com/uk/proddetail.php?prod=MP573', f'{G}/threads/marinair-10468.13601', 'https://maker.example/research/login-free-notes.html']
+    put('le/sources/docs/page.md', '# MP573, is there\n' + ''.join(f'[x]({u})\n' for u in junk[:-1]) + f'[![buy](https://ads.example/b.gif)]({junk[-1]})\n' + ''.join(f'see [the page]({u}) on the MP573\n' for u in good))
+    put('le/DECISIONS.md', '# MP573\n'); go = lambda: re.findall(r'(?m)^OPEN \S+ \[\S+\] (\S+)', gmk('sources', 'plan', '--root', P)[1]); got = go()
+    chk('no ad, login, share, search or front page is a lead', not set(got) & set(junk), sorted(set(got) & set(junk)))
+    chk('NEG the real pages stay leads', set(good) <= set(got), (sorted(set(good) - set(got)), got))
+    put('t83.txt', 'Bench readings of the MP573 on the test table. ' * 100); rc, o = gmk('sources', 'attach', 'bench', good[0], '--text', 't83.txt', '--quote', 'Bench readings of the MP573 on the test table', '--root', P); got = go()
+    chk('a page already attached is not asked for again', rc == 0 and good[0] not in got and good[2] in got, (rc, o, got))
+
+
+ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads)
 for n_ in sys.argv[2:] or ROWS: print(n_ + ': ' + ROWS[n_].__doc__); ROWS[n_]()
 print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)
