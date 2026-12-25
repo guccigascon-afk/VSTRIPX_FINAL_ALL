@@ -61,6 +61,33 @@ def leads():
     chk('a page already attached is not asked for again', rc == 0 and good[0] not in got and good[2] in got, (rc, o, got))
 
 
-ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads)
+W = 'https://maker.example'; TXT = lambda w: f'The {w} preamp gives 65 dB of gain, as the maker prints it. ' + 'Nothing else of interest stands in this paragraph. ' * 100
+Q = lambda w: ['--quote', f'The {w} preamp gives 65 dB of gain']
+def connector():
+    """all three rooms: a home-made script (json2txt.py, tf_text.py) turned each connector result into text, then one attach per page. Shapes below: real results saved on 25/12/2026"""
+    P = proj('co'); at = lambda *a: gmk('sources', 'attach', 'web', *a, '--root', P); n = lambda: len(rows(P)); fire = lambda w, **k: dict(markdown=TXT(w), metadata=dict(sourceURL=f'{W}/{w}', url=f'{W}/{w}', statusCode=200) | k)
+    f = put('c/fire.json', json.dumps(fire('MP573') | {'tools': [{'provider': 'x', 'description': 'y'}]})); rc, o = at(f, *Q('MP573'))
+    r = (rows(P) or [[''] * 9])[-1]; ev = rd(P, r[5]); chk('Firecrawl page: URL from the result, text without the JSON around it', rc == 0 and r[2] == f'{W}/MP573#browser' and r[7] == 'FOUND' and '"markdown"' not in ev and 'provider' not in ev, (rc, o, r))
+    chk('the audit agrees; the header names the file the text came from', f'({r[0]})' not in gmk('sources', 'audit', '--root', P)[1] and 'from=fire.json' in ev, ev[:400])
+    tiny = dict(results=[dict(url=f'{W}/{w}', final_url=f'{W}/{w}', title=w, text=TXT(w).replace('65 dB', '65\r\ndB'), links=['x']) for w in ('TS500', 'TS501')], errors=[dict(url=f'{W}/gone', error='page_not_found', status=404)])
+    k = n(); rc, o = at(put('c/tiny.json', json.dumps([dict(type='text', text=json.dumps(tiny))])), *Q('TS500'), *Q('TS501')); got = [x[2] for x in rows(P)[k:]]
+    chk('TinyFish, several pages in one call, a quote for each', got == [f'{W}/TS500#browser', f'{W}/TS501#browser'], (rc, o, got)); chk('NEG the page it could not open is named, not logged, rc 1', rc == 1 and re.search(r'FAIL .*/gone.*page_not_found', o) and 'gone' not in rd(P, 'sources/search_log.tsv'), (rc, o))
+    a = gmk('sources', 'audit', '--root', P)[1]; chk('the audit agrees on all of them', not re.search(r'row \d+', a), a)
+    b = json.dumps(dict(url=f'{W}/LA2', title='t', format='markdown', content=TXT('LA2'))); rc, o = at(put('c/bright.txt', f'SECURITY NOTICE: x\n=====UNTRUSTED_ab12_BEGIN=====\n{b}\n=====UNTRUSTED_ab12_END====='), *Q('LA2')); chk('Bright Data', rc == 0 and rows(P)[-1][2] == f'{W}/LA2#browser', (rc, o))
+    par = lambda **k: json.dumps(dict(results=[dict(url=f'{W}/API3', title='t', excerpts=[TXT('API3')], **k)], errors=[])); rc, o = at(put('c/par.txt', par(full_content=TXT('API3'))), *Q('API3')); chk('Parallel, full content', rc == 0 and rows(P)[-1][2] == f'{W}/API3#browser', (rc, o))
+    md = json.dumps(fire('EQ4') | dict(markdown='\\\\[sticky\\\\] ' .replace('\\\\', chr(92)) + TXT('EQ4') + ' https://f.example/i.php?PHPSESSID=0a1b2c&topic=3')); rc, o = at(put('d/a.json', md), '--quote', '[sticky] The EQ4 preamp gives 65 dB'); chk('markdown escapes and session ids are gone', rc == 0 and 'PHPSESSID' not in rd(P, rows(P)[-1][5]) and 'i.php?topic=3' in rd(P, rows(P)[-1][5]), (rc, o))
+    put('d/b.json', json.dumps(fire('EQ5'))); k = n(); rc, o = at(W + '/', 'd', *Q('EQ4'), *Q('EQ5')); chk('a folder of results, each with its own URL', rc == 0 and {x[2] for x in rows(P)} >= {f'{W}/EQ4#browser', f'{W}/EQ5#browser'}, (rc, o))
+    rc, o = at(f'{W}/MP573', '--text', f, *Q('MP573')); chk('the old form `<url> --text FILE` reads the same result', rc == 0 and '"markdown"' not in rd(P, rows(P)[-1][5]), (rc, o))
+    before = rd(P, 'sources/search_log.tsv'), rd(P, 'sources/fetch_ledger.tsv')
+    def no(what, body, *a, want=''): rc, o = at(*[x for x in a if x.startswith('http')], put('c/no.json', body if isinstance(body, str) else json.dumps(body)), *([] if '--quote' in a else Q('MP573')), *[x for x in a if not x.startswith('http')]); chk('NEG ' + what, rc == 1 and re.search(f'(?m)^FAIL .*(?:{want})', o) and (rd(P, 'sources/search_log.tsv'), rd(P, 'sources/fetch_ledger.tsv')) == before, (rc, o))
+    no('excerpts are not the page', par(), want='excerpt'); no('search results are not the page', dict(success=True, data=dict(web=[dict(url=f'{W}/MP573', title='t', description=TXT('MP573'))])), want='excerpt')
+    no('a 404 with a text', fire('MP573') | dict(metadata=dict(sourceURL=f'{W}/MP573', statusCode=404)), want='404'); no('the connector failed', dict(success=False, error='SCRAPE_TIMEOUT'), want='SCRAPE_TIMEOUT')
+    no('a login wall', dict(markdown='MP573 thread. You must be logged in to see this. ' * 3, metadata=dict(sourceURL=f'{W}/x', statusCode=200)), want='chars'); no('a long login wall', dict(markdown='Please log in to view this. ' * 40, metadata=dict(sourceURL=f'{W}/x', statusCode=200)), want='wall')
+    no('sent on to a login page', fire('MP573', url=f'{W}/login?next=MP573'), want='login'); no('another page than the URL named', fire('MP573'), f'{W}/TS500', want='not .*TS500')
+    no('JSON without a page', dict(a=[1, 2], note=TXT('MP573')), f'{W}/MP573', want='no page'); no('a JSON cut in half', json.dumps(fire('MP573'))[:3000], f'{W}/MP573', want='JSON'); no('no quote: refused', fire('MP573'), '--quote', 'an invented line of thirty chars', want='_pending')
+    no('a page the connector cut proves no NOT_FOUND', dict(url=f'{W}/zz99', content='Nothing of interest. ' * 400, next=dict(start=40000)), want='cut')
+
+
+ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector)
 for n_ in sys.argv[2:] or ROWS: print(n_ + ': ' + ROWS[n_].__doc__); ROWS[n_]()
 print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)
