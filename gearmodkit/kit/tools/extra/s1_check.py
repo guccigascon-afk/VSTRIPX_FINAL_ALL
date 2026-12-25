@@ -68,6 +68,8 @@ def _ignore_file(path, instances):
         tok, _, why = l.strip().replace('\t', ' ').partition(' '); why = why.strip()
         b, _, spec = tok.rpartition('.'); got = _expand_refs(spec)
         if got is None: errs.append(f'FAIL {bn} line {ln}: {tok!r} is not REF, REF-REF or a comma list of them (`C20-C28 power supply`)'); continue
+        w = why.split(); n = next((i for i, x in enumerate(w) if not _expand_refs(x.strip(',')) or re.match('[A-Za-z]+', x)[0] not in _PFX), 0)
+        if n: errs.append(f'FAIL {bn} line {ln}: refs are joined by commas, not blanks: write `{",".join([tok, *(x.strip(",") for x in w[:n])])} {" ".join(w[n:])}`'); continue
         if not _is_reason(why): errs.append(f'FAIL {bn} line {ln}: {tok} has no reason (`{tok} power supply`)'); continue
         for r in got:
             if any((k[1] == r or (k[1][:-1] == r and k[1][-1].isalpha())) and (not b or k[0] in (b, None)) for k in instances):

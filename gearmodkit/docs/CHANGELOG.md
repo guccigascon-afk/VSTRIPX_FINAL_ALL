@@ -19,6 +19,7 @@
 - Mỗi `MODEL GAP` mới phải có số của chính nó trong sổ; dòng cũ không che được. `test_exam_rows`.
 - `audit-4b` so với Oracle 16x (trước 8x): project cũ phải chạy lại `audit-4b` (dòng `# cmd` của từng file), không thì `freeze` báo DRIFT. `test_n7_oracle_os`.
 - `freeze` nhận `--decisions F`; `gmk.py run --decisions F` nay đóng băng đúng sổ đó. `test_freeze_stop`, `test_gmk_run`.
+- `scope.tsv`: `R1 R2 lý do` (cách bằng dấu trắng) là FAIL, in sẵn dòng đúng `R1,R2 lý do`; trước đây R2 lẫn vào lý do mà không báo. `test_s1_check`.
 
 ## 0.16.31 (25/12) — nâng cấp sau bài thi MP566 lượt A: bớt làm tay, bịt PASS giả
 Chưa có số dòng làm tay mới: phải đợi lượt thi cuối. Test nêu tên nằm trong `kit/tests/`.

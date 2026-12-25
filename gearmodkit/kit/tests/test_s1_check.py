@@ -105,6 +105,16 @@ def main():
             open(ign, 'w', encoding='utf-8').write(body)
             r = run_s1('bom-diff', inet, ibom, '--ignore-file', ign); o = r.stdout + r.stderr
             chk(f'--ignore-file: {name}', r.returncode == rc and all(w in o for w in want) and 'Traceback' not in o, f'rc={r.returncode} out={o!r}')
+        # a second ref behind a blank is no part of the reason: `R1 R2 supply` left R2 unlisted without a word
+        lnet = os.path.join(td, 'l.net'); lbom = os.path.join(td, 'l.csv'); open(lnet, 'w', encoding='utf-8').write('.section MAIN 1\nR3 R 1k 1=A 2=B\n'); open(lbom, 'w', encoding='utf-8').write('refs,value\nR3,1k\nR1 R2,10k\n')
+        for name, body, rc, want in (
+            ('`R1 R2 reason`: FAIL that shows the row to write', 'R1 R2 power supply\n', 1, ('FAIL scope.tsv line 1', '`R1,R2 power supply`')),
+            ('a range and a ref behind blanks', 'R1-R2 C5-C7 Q1 power supply\n', 1, ('FAIL scope.tsv line 1', '`R1-R2,C5-C7,Q1 power supply`')),
+            ('the row the message shows is accepted', 'R1,R2 power supply\n', 0, ('PASS', 'ignored=2')),
+            ('a ref later in the reason is no list', 'R1,R2 gate network of Q7\n', 0, ('PASS', 'ignored=2')),
+        ):
+            open(ign, 'w', encoding='utf-8').write(body); r = run_s1('bom-diff', lnet, lbom, '--ignore-file', ign); o = r.stdout + r.stderr
+            chk(f'--ignore-file: {name}', r.returncode == rc and all(w in o for w in want) and 'Traceback' not in o, f'rc={r.returncode} out={o!r}')
         r = run_s1('bom-diff', inet, ibom, '--ignore-file', os.path.join(td, 'none.tsv')); chk('--ignore-file missing -> FAIL', r.returncode == 1 and 'FAIL' in r.stdout + r.stderr and 'none.tsv' in r.stdout + r.stderr, r.stdout + r.stderr)
 
     if fails:
