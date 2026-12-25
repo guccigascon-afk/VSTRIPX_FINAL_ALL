@@ -102,6 +102,8 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
         if metric in ('thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms') and in_dbu is None:
             errs.append(f'{tid}: metric {metric} requires numeric in_dbu')
         cond_d = _parse_cond(cond_s)
+        if metric == 'out_dbu' and cond_d.get('at', '').lower() == 'out':
+            errs.append(f'{tid}: at=out sets the output level that out_dbu measures, so the row would always pass: give in_dbu at the input')
         for ck in ('f', 'ref_f', 'lo', 'pre', 'atk', 'rel'):
             if ck in cond_d:
                 try:
@@ -690,7 +692,7 @@ def cmd_anchor(a):
     tolerance = max(kit default, step/2); a step coarser than the last digit of target is refused.
     Several netlists (guessed wirings, value variants): all are run in parallel and printed as one table, fewest failed targets first, then the smallest RMS error
     (each error in units of its tolerance); rc 0 only if the best one passes all.
-    cond `at=out`: in_dbu is the level at --out; `ref_f=<Hz>` in an out_dbu row: the response against ref_f, through transistors too.
+    cond `at=out` (THD rows): in_dbu is the level at --out; `ref_f=<Hz>` in an out_dbu row: the response against ref_f, through transistors too.
     A tp_v row on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself."""
     if a and a[0] == 'specs':
         from gmk.specs import cmd_specs

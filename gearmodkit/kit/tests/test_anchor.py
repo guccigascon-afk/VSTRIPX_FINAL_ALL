@@ -322,6 +322,8 @@ try:
     rc_n, o_n = grow('Q', *[('out_dbu', f'f={f_:g};ref_f=1000', '-60', f'{w_:.3f}', '0.1') for f_, w_ in want.items()]); chk('out_dbu with ref_f = response against 1 kHz through a transistor, as ngspice', rc_n == 0 and o_n.count('PASS G') == 2, (want, o_n))
     rc_n, o_n = grow('Q', ('out_dbu', 'f=20;ref_f=1000', '-60', '0', '1')); chk('NEG the follower that loses the bass FAILs +-1 dB', rc_n == 1 and 'FAIL G1' in o_n, o_n)
     rc_n, o_n = grow('P', ('fr_db', 'f=50000;ref_f=1000', '-', '0', '9')); m_n = re.search(r'meas=(\S+)', o_n); rc_n, o_n = grow('P', ('out_dbu', 'f=50000;ref_f=1000', '-60', m_n.group(1) if m_n else '99', '0.05')); chk('the same number as fr_db on a passive circuit', rc_n == 0, (m_n and m_n.group(1), o_n))
+    for c_ in ('f=50000;ref_f=1000;at=out', 'f=50000;at=out', 'f=50000;ref_f=1000;AT=Out'):
+        rc_n, o_n = grow('P', ('out_dbu', c_, '-20', '0', '1')); chk(f'NEG out_dbu with {c_}: every frequency would get the same output level, a target compared with itself: refused with the reason', rc_n == 1 and 'PASS G1' not in o_n and re.search(r'G1: at=out.*out_dbu', o_n), o_n)
     rc_n, o_n = grow('A', ('thd_max_pct', 'f=1000;at=out', '-20', '0.1', '-')); chk('at=out: the level is reached at the output of a stage of 40 dB, not through clipping', rc_n == 0 and 'PASS G1' in o_n, o_n)
     rc_n, o_n = grow('A', ('thd_max_pct', 'f=1000;at=out', '10', '99', '-')); chk('NEG at=out: a level the circuit cannot reach is a FAIL, whatever the ceiling', rc_n == 1 and 'reaches' in o_n, o_n)
 
