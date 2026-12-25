@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hand-work rows of the three blind rooms of 25/12 (MP573, TS500, 1176LN), S0: sources that come through a web connector. One function per behaviour, NEG = an input that must still be refused.
 usage: python3 -X utf8 -I tests/test_sources_connector.py tools/gmk.py [row ...]   rc 0 = all pass. No network."""
-import json, os, re, subprocess, sys, tempfile, zlib
+import json, os, re, subprocess, sys, tempfile
 GMK = os.path.abspath(sys.argv[1]); bad = 0; TD = tempfile.mkdtemp(prefix='gmk_conn_')
 def chk(what, ok, got=''):
     global bad; bad += not ok; print(f'  {"PASS" if ok else "FAIL"}  {what}' + ('' if ok else f'\n        got: {str(got)[-900:]}'))
@@ -88,6 +88,33 @@ def connector():
     no('a page the connector cut proves no NOT_FOUND', dict(url=f'{W}/zz99', content='Nothing of interest. ' * 400, next=dict(start=40000)), want='cut')
 
 
-ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector)
+def mkpdf(*pages):
+    """smallest PDF: one content stream per page"""
+    o = ['<</Type/Catalog/Pages 2 0 R>>', f'<</Type/Pages/Count {len(pages)}/Kids[{" ".join(f"{4 + 2 * i} 0 R" for i in range(len(pages)))}]>>', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']
+    for i, c in enumerate(pages): o += [f'<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Resources<</Font<</F1 3 0 R>>>>/Contents {5 + 2 * i} 0 R>>', f'<</Length {len(c)}>>stream\n{c}\nendstream']
+    b = '%PDF-1.4\n'; at = []
+    for i, x in enumerate(o, 1): at.append(len(b)); b += f'{i} 0 obj{x}endobj\n'
+    return (b + f'xref\n0 {len(o) + 1}\n0000000000 65535 f \n' + ''.join(f'{a:010d} 00000 n \n' for a in at) + f'trailer<</Size {len(o) + 1}/Root 1 0 R>>\nstartxref\n{len(b)}\n%%EOF').encode('latin1')
+def pdf():
+    """all three rooms: every PDF of the maker was renamed, copied, added and turned to text by hand (`sources add` x7 in MP573, x11 in TS500)"""
+    P = proj('pd'); at = lambda *a: gmk('sources', 'attach', 'datasheet', *a, '--root', P); log = lambda: rd(P, 'sources/search_log.tsv'); man = lambda: rd(P, 'sources/manifest.tsv')
+    page = lambda *l: 'BT /F1 9 Tf 40 780 Td 11 TL ' + ' '.join(f'({x}) Tj T*' for x in l) + ' ET'; fill = [f'line {i} of the manual says nothing of interest to anybody at all' for i in range(30)]
+    A = mkpdf(page('Cover', *fill), page('MP573 maximum output level is +26 dBu', *fill)); U = f'{W}/skdocs/mp573-manual-02.pdf'; QA = ['--quote', 'MP573 maximum output level is +26 dBu']
+    a = put('p/mcp-blob-17.pdf', A, 'wb'); rc, o = at(U, a, *QA); C = 'sources/docs/mp573-manual-02.pdf'; r = (rows(P) or [[''] * 9])[-1]
+    chk('one call: text, hash, log row', rc == 0 and r[2] == U + '#browser' and r[7] == 'FOUND' and f'({r[0]})' not in gmk('sources', 'audit', '--root', P)[1], (rc, o, r))
+    chk('the PDF itself is kept under the name of its URL and in the manifest, page of the quote and URL noted', re.search(rf'(?m)^mp573-manual-02\tfile\t{C}\t\S+\t\w{{64}}\t2\t{re.escape(U)}$', man()) and open(os.path.join(TD, P, C), 'rb').read() == A and 'sources PASS' in gmk('sources', 'check', '--root', P)[1], man())
+    gmk('sources', 'add', 'mp573-manual-02', C, '--page', '2', '--drawing', '--root', P); m = man(); rc, o = at(U, a, *QA); chk('again: still one entry, `--drawing` stays', rc == 0 and man() == m and '\tdrawing\t' in m, (rc, o, man()))
+    f = put('q/res.txt', f'[Resource from Firecrawl at {W}/b.pdf] Binary content (application/pdf, 13KB) saved to /tmp/else/blob.pdf\n{{"metadata":{{"statusCode":200}}}}'); put('q/blob.pdf', mkpdf(page('TS500 maximum output', *fill)), 'wb'); rc, o = at(f, '--quote', 'line 7 of the manual says nothing'); chk('the text Firecrawl saves beside a PDF names URL and file', rc == 0 and rows(P)[-1][2] == f'{W}/b.pdf#browser' and '\tsources/docs/b.pdf\t' in man(), (rc, o))
+    put('f/x1.pdf', mkpdf(page('X1', *fill)), 'wb'); put('f/x2.pdf', mkpdf(page('X2', *fill[::-1])), 'wb'); rc, o = at(f'{W}/dl/', 'f', '--quote', 'line 8 of the manual says nothing'); chk('a folder of PDFs under one URL folder', rc == 0 and [x[2] for x in rows(P)[-2:]] == [f'{W}/dl/x1.pdf#browser', f'{W}/dl/x2.pdf#browser'], (rc, o))
+    b4 = log(); rc, o = at(f'{W}/sch-04.pdf', put('p/sch.pdf', mkpdf(page('R1 10k') + ' 50 50 m 300 300 l S'), 'wb')); chk('a drawing or a scan without text: kept, NOT logged as opened, rc 2, next command printed', rc == 2 and log() == b4 and '\tsources/docs/sch-04.pdf\t' in man() and 'NOT logged' in o and '--drawing' in o, (rc, o))
+    b4 = log(), man(), rd(P, 'sources/fetch_ledger.tsv')
+    def no(what, body, want, *a): rc, o = at(f'{W}/mp573-n.pdf', put('p/n.pdf', body, 'wb'), *a); chk('NEG ' + what, rc == 1 and re.search(f'(?m)^FAIL .*(?:{want})', o) and 'Traceback' not in o and (log(), man(), rd(P, 'sources/fetch_ledger.tsv')) == b4 and not os.path.exists(os.path.join(TD, P, 'sources/docs/mp573-n.pdf')), (rc, o))
+    no('an empty page', mkpdf(''), 'blank'); no('a file of 0 bytes', b'', 'chars'); no('a PDF cut in half', A[:300], 'pdftotext|blank'); no('a login page saved as .pdf', b'<html><body>' + b'Please log in to view this file. ' * 40 + b'</body></html>', 'wall'); no('text there, quote invented', A, 'quote', '--quote', 'MP573 maximum output level is +99 dBu')
+    rc, o = at(U, put('p/other.pdf', mkpdf(page('MP573 maximum output level is +26 dBu, issue 3', *fill, *fill)), 'wb'), *QA); chk('NEG another file under a kept name: refused, the first stays', rc == 1 and re.search('(?m)^FAIL .*another file', o) and (log(), man()) == b4[:2] and open(os.path.join(TD, P, C), 'rb').read() == A, (rc, o))
+    rc, o = at(a, *QA); chk('NEG a PDF without its URL', rc == 1 and re.search('(?m)^FAIL .*URL', o) and log() == b4[0], (rc, o))
+    gmk('sources', 'add', 'ex', put('p/ex.pdf', mkpdf(page('EX9', *fill)), 'wb'), '--excerpt', '--root', P); b4 = log(); rc, o = at(f'{W}/ex9.pdf', 'p/ex.pdf', '--quote', 'line 7 of the manual says nothing'); chk('NEG a file recorded as an excerpt is not logged as opened', rc == 1 and 'excerpt' in o and log() == b4, (rc, o))
+
+
+ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector, pdf=pdf)
 for n_ in sys.argv[2:] or ROWS: print(n_ + ': ' + ROWS[n_].__doc__); ROWS[n_]()
 print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)

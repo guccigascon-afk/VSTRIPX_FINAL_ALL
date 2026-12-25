@@ -585,14 +585,9 @@ def _src_fetch_cmd(root, rest):
             import tempfile
             with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as ntf:
                 ntf.write(raw); tf = ntf.name
-            try:
-                rp = subprocess.run(['pdftotext', '-layout', tf, '-'], capture_output=True, text=True, timeout=30, encoding='utf-8', errors='replace')
-                tx = rp.stdout if rp.returncode == 0 else ''
-                if rp.returncode != 0: why = f':pdftotext-rc={rp.returncode}'
-            except Exception as e: tx = ''; why = f':pdftotext-{type(e).__name__}'
-            finally:
-                try: os.remove(tf)
-                except OSError: pass
+            tx, w_ = _pdf_text(tf); why = f':{w_}' if w_ else why
+            try: os.remove(tf)
+            except OSError: pass
             im = []
         elif st == 200:
             tx, im = _html_text(raw.decode('utf8', errors='replace')) if ('html' in ct.lower() or raw.lstrip()[:1] == b'<') else (raw.decode('utf8', errors='replace'), [])
@@ -659,6 +654,32 @@ def _png_dims(b):
             i += 2 + struct.unpack('>H', b[i + 2:i + 4])[0]
     return None
 
+def _pdf_text(fp):
+    """-> (text, '' or what went wrong)"""
+    try: rp = subprocess.run(['pdftotext', '-layout', fp, '-'], capture_output=True, text=True, timeout=30, encoding='utf-8', errors='replace')
+    except Exception as e: return '', f'pdftotext-{type(e).__name__}'
+    return (rp.stdout, '') if rp.returncode == 0 else ('', f'pdftotext-rc={rp.returncode}')
+
+def _pdf_blank(fp):
+    r = subprocess.run(['pdftoppm', '-r', '20', '-gray', '-l', '9', fp], capture_output=True, timeout=60); return not re.sub(rb'P5\s\d+ \d+\s255\s', b'', r.stdout).strip(b'\xff')
+
+def _pdf_place(root, fp, url):
+    """-> (manifest id, path from root, already in the manifest?) for a PDF from this URL. Writes nothing; FAIL when the name is taken or the file is an excerpt."""
+    from urllib.parse import unquote, urlsplit
+    h = sha(fp); ents = load_manifest(os.path.join(root, 'sources', 'manifest.tsv'), root)[0]; old = next((k for k, e in ents.items() if e['sha'] == h), None)
+    if old and ents[old]['kind'] == 'excerpt': sys.exit(f'FAIL {old} records this file as an excerpt, not an opened document. Not logged.')
+    if old: return old, ents[old]['target'], True
+    stem = re.sub(r'\W+$|\.pdf$', '', re.sub(r'[^\w.-]+', '_', unquote(os.path.basename(urlsplit(url).path)))) or 'doc'; rel = f'sources/docs/{stem}.pdf'; to = os.path.join(root, rel)
+    if stem in ents or os.path.exists(to) and sha(to) != h: sys.exit(f'FAIL {stem} is already in sources/ and is another file: rename or remove that one first. Not logged.')
+    return stem, rel, False
+
+def _pdf_keep(root, fp, url, page, place):
+    sid, rel, old = place; to = os.path.join(root, rel)
+    if old: return
+    os.makedirs(os.path.dirname(to), exist_ok=True)
+    if not os.path.exists(to): shutil.copyfile(fp, to)
+    cmd_sources(['add', sid, rel, '--page', page, '--note', url, '--root', root])
+
 def _src_pending(root, url, text):
     """text of a page that is not logged yet, for the agent to read and quote"""
     rel = 'sources/ev/_pending/' + hashlib.sha256(url.encode('utf8')).hexdigest()[:12] + '.txt'; pf = os.path.join(root, rel); os.makedirs(os.path.dirname(pf), exist_ok=True)
@@ -705,7 +726,10 @@ def _src_attach_cmd(root, rest):
     if cls in ('repo', 'project') or cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} not attachable')
     bare = lambda u: re.sub(r'^https?://(?:www\.)?|/$', '', u.split('#')[0], flags=re.I)
     for u, f, many in files:
-        raw = open(f, encoding='utf8', errors='replace').read(); got = _conn_pages(raw); name = os.path.basename(f)
+        raw = open(f, encoding='utf8', errors='replace').read(); name = os.path.basename(f); m = re.match(r'\[Resource from .+? at (https?://\S+)\] Binary content \([^)]*\) saved to (\S+)', raw)
+        if m: f = _src_path(root, os.path.join(os.path.dirname(f), os.path.basename(m.group(2))), 'file', True)      # Firecrawl says beside the PDF where it came from
+        if open(f, 'rb').read(5) == b'%PDF-': tx, why = _pdf_text(f); got = [dict(urls=[m.group(1)] if m else [], text=tx, why=why or ('' if tx.strip() or not _pdf_blank(f) else 'a blank PDF'), cut=False, pdf=f)]
+        else: got = _conn_pages(raw)
         if got is None: got = [dict(urls=[], text=_html_text(raw)[0] if re.match(r'\s*<(?:!doctype|html)', raw, re.I) else raw, why='', cut=False)]; name = ''
         if many and u: u = None if any(g['urls'] for g in got) else u.rstrip('/') + '/' + os.path.basename(f)
         if u and any(g['urls'] for g in got):
@@ -717,7 +741,11 @@ def _src_attach_cmd(root, rest):
         try:
             if g['why']: sys.exit(f'FAIL {u or "?"} was not opened: {g["why"]}. Not logged.')
             if not u: sys.exit('FAIL no URL for this file: put the URL before it. Not logged.')
-            _src_attach(root, cls, u, g['text'], quotes, shots, opt['--plan'], src, g['cut'])
+            place = _pdf_place(root, g['pdf'], u) if g.get('pdf') else None
+            if place and len(g['text']) < 800:
+                _pdf_keep(root, g['pdf'], u, '-', place); rc = rc or 2; print(f'NOT logged as opened: {place[1]} has {len(g["text"])} chars of text (a drawing or a scan). Look at it, then `gmk.py sources add {place[0]} {place[1]} --page <N> --drawing --root {root}` if it shows the wiring'); continue
+            qt = _src_attach(root, cls, u, g['text'], quotes, shots, opt['--plan'], src, g['cut'])
+            if place: _pdf_keep(root, g['pdf'], u, next((str(i) for i, t in enumerate(g['text'].split('\f'), 1) if qt and qt.lower() in re.sub(r'\s+', ' ', t).lower()), '-'), place)
         except SystemExit as e: print(e.code if len(pages) < 2 or (u or '?') in str(e.code) else f'{e.code} [{u}]', file=sys.stderr); rc = 1
     return rc
 
@@ -750,7 +778,7 @@ def _src_attach(root, cls, url, text, quotes, shots, plan, src, cut):
     L = open(lp, encoding='utf8').read().splitlines()
     for i, l in enumerate(L):
         if l.startswith(sid + '\t'): c = l.split('\t'); c[6] = sha(fp); L[i] = '\t'.join(c)
-    open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n')
+    open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n'); return qt
 
 def cmd_sources(a):
     """gmk.py sources init|add|check [--root DIR]
@@ -780,6 +808,7 @@ def cmd_sources(a):
         only fills in with JavaScript is rendered after `direct`, if robots.txt allows; a 403, bot check or login is never retried with it. All attempts fail => BLOCKED/NO_TEXT row (NO_TEXT counts for nothing) + rc 2: go to the browser and `attach`.
       sources attach <class> [<url>] FILE|FOLDER ... [--shot PNG ...] [--quote ".." ...] [--plan Pnn]   what a browser or a web connector saved (`--text FILE` = FILE):
         its JSON result as it is (one or more pages, the URL is read from it) or the page text (URL before the file); one --quote per page. Excerpts, search results, an HTTP error are refused.
+        A PDF: text by pdftotext, the file kept in sources/docs/ and in manifest.tsv; without text (a drawing, a scan) it is kept, not logged, rc 2. A blank one is refused.
         text >=800 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.
         `sources audit` (so check --release): tool must be kit-fetch|browser|kit-grep|project_search; body_sha re-verified; FOUND needs the quote inside the
         page; a kit-fetch page with content images in designer-forum|build-thread|bench needs them downloaded by the kit (`# img:` lines) or a paired attach with a shot. Escape: DECISIONS.md line
