@@ -289,10 +289,19 @@ def specs_todo(root):
         return False
     return [s for s in sp if not covered(*s)]
 
+def set_todo(root):
+    """-> what S1 asks of targets.tsv, or '': the rows with a signal that do not say where the switches and pots of the netlist stand. No netlist yet (S0): nothing to name, nothing asked."""
+    import audit_netlist
+    dec = find_ledger(root, None)[0]; cfg = gate_cfg(read_text(dec)) if dec else {}; tp = os.path.join(root, (cfg.get('targets') or ['targets.tsv'])[0]); refs = set()
+    for f in [os.path.join(root, x) for x in cfg.get('netlist') or []] or glob.glob(os.path.join(glob.escape(root), 'netlist', '*.net')):
+        if os.path.isfile(f): refs |= {k[1] for k, v in audit_netlist.read(f)[0].items() if v[0] in ('SWITCH', 'POT')}
+    ids = [c[0] for c in (l.split('\t') for l in (read_text(tp).splitlines() if os.path.isfile(tp) else []) if not l.startswith('#')) if len(c) >= 10 and c[1] != 'tp_v' and 'set=' not in c[3]]
+    refs = sorted(refs); return f'{", ".join(ids) or "each new row"}: add to cond the positions the maker means, `;set=<ref>=<position>,..` ({", ".join(refs[:12])}{", .." if len(refs) > 12 else ""})' if refs else ''
+
 def cmd_specs(a):
     """gmk.py anchor specs [--ocr] [--root DIR]   the numbers the maker prints for this machine that targets.tsv does not hold yet, as rows ready to append:
          gmk.py anchor specs --root <P> >> <P>/targets.tsv
-       Read from the files in sources/manifest.tsv whose text names the gear; the others are listed as `not read`. Then add to `cond` the switch and pot positions the maker means (`;set=SW1=HI,P1=1`), and give in_dbu where the row holds `-` for a level. The response is `out_dbu` with `ref_f` at -60 dBu (it runs through transistors, `fr_db` does not); `at=out` = the maker prints the level at the output.
+       Read from the files in sources/manifest.tsv whose text names the gear; the others are listed as `not read`. Give in_dbu where the row holds `-` for a level. The switch and pot positions the maker means (`;set=SW1=HI,P1=1` in `cond`) come at S1, when the netlist names them: `stage check S1` lists the rows. The response is `out_dbu` with `ref_f` at -60 dBu (it runs through transistors, `fr_db` does not); `at=out` = the maker prints the level at the output.
        --ocr: a scan (a PDF without text) is read with tesseract into <file>.pdf.txt; its rows are `# OCR M..`: compare each number with the page, then remove `# OCR `.
        Two documents that disagree: `# CONFLICT` names both, their rows are `# CHOOSE M..`: remove `# CHOOSE ` from the one that holds.
        A number that cannot be a target: `# skip <src_id> <fr|thd|gain|in|out> <value>: <reason>` in targets.tsv."""
@@ -305,6 +314,6 @@ def cmd_specs(a):
         if t[4] is None: print('# ' + t[3])
     if unread: print('# not read: ' + ', '.join(unread))
     scans = sum(t[1] == 'scan' for t in todo); todo = [t for t in todo if t[4]]
-    print(f'# {len(todo)} number(s) printed by the maker without a row' + (f'; NOT A RESULT yet: {scans} scan(s) not read, see above' if scans else '') + '; add `;set=<switch and pot positions>` to cond')
+    print(f'# {len(todo)} number(s) printed by the maker without a row' + (f'; NOT A RESULT yet: {scans} scan(s) not read, see above' if scans else '') + (f'; {t}' if (t := set_todo(root)) else ''))
     for k, (_, _, _, q, r, *alt) in enumerate(todo, used + 1): print((f'# {q}\n# CHOOSE ' if alt else '') + ('# OCR ' if r[:6] == '# OCR ' else '') + f'M{k}\t' + r.removeprefix('# OCR '))
     if scans and not todo: sys.exit(1)

@@ -187,6 +187,13 @@ for w, t in (('two value columns: which unit is the good one?', '| Conditions | 
 d = mk("ConditionsSwitch position              Output voltage (VAC)\nInput signal = sine 80 Hz - 0.25VAC  SPEED on 7.5'5.4V\nPosition 19.3V\nBoth pots on 10BIAS on right6.1V"); chk('NEG cells run together (`Position 1` + `9.3V`): no row, counted, with what to do', not rows_of(d) and re.search(r'man \(3 bench reading\(s\) left out.*with `\|` between the cells', d), d)
 d = mk('V2 (pin 7)   V2 plate   258 VDC\nheater 6.3 VAC'); chk('voltages that no rule reads are counted', re.search(r'man \(names XQ700, no number found; 2 voltage\(s\)', d), d)
 two('nothing', 'nothing')
+# the switch and pot positions are asked for when there is a netlist that names them: S1, not S0
+S1 = lambda: run('stage', 'check', 'S1')[1]; d = mk('Gain: 45 dB'); chk('S0 does not ask for `;set=`', ';set=' not in d and ';set=' not in s0(), d); W('targets.tsv', d)
+os.makedirs(P + '/netlist', exist_ok=True); SN = '.section MAIN 1\nP1 POT 10kA 1=IN 2=OUT 3=0V\nSW1 SWITCH - C=OUT HI=A LO=0V\nR1 R 1k 1=A 2=0V\n'; W('netlist/S.net', SN); led = open(P + '/DECISIONS.md', encoding='utf-8').read(); run('lock', 'netlist/S.net')
+o = S1(); chk('S1 asks, by row and by part', re.search(r'M1\b.*;set=.*P1.*SW1', o), o); d = run('anchor', 'specs')[1]; chk('so does anchor specs once there is a netlist', ';set=' in table('Gain: 40 dB') and 'P1' in d + table('Gain: 40 dB'), d)
+W('targets.tsv', '\t'.join(['M1', 'out_dbu', 'holdout', 'f=1000;set=P1=1,SW1=HI', '-45', '0', '1', 'man', 'service_manual', 'x']) + '\n'); chk('NEG a row with its positions is not asked again', ';set=' not in S1(), S1())
+W('targets.tsv', '\t'.join(['M1', 'tp_v', 'holdout', 'node=A', '-', '0', '1', 'man', 'service_manual', 'x']) + '\n'); chk('NEG a DC point is not asked', ';set=' not in S1(), S1())
+W('DECISIONS.md', led); W('targets.tsv', '\t'.join(['M1', 'out_dbu', 'holdout', 'f=1000', '-45', '0', '1', 'man', 'service_manual', 'x']) + '\n'); W('netlist/S.net', SN.split('P1')[0] + 'R1 R 1k 1=IN 2=OUT\n'); run('lock', 'netlist/S.net'); chk('NEG a netlist without switches or pots is not asked', ';set=' not in S1(), S1()); W('DECISIONS.md', led); os.remove(P + '/netlist/S.net')
 # the drafted rows are rows that `anchor` runs, on a circuit with a transistor, and S0 asks for nothing more
 table('XQ700\nFrequency response: 20 Hz - 20 kHz +/-1 dB\nMaximum output level: -20 dBu (1 % THD)'); os.makedirs(P + '/netlist', exist_ok=True); W('targets.tsv', run('anchor', 'specs')[1])
 W('netlist/Q.net', '.section MAIN 1\nC1 C 10u 1=IN 2=B\nR1 R 100k 1=VCC 2=B\nR2 R 100k 1=B 2=0V\nQ1 NPN 2N3904 C=VCC B=B E=OUT\nR3 R 1k 1=OUT 2=0V\n'); W('sync_map.tsv', 'VCC\t-\ttyped\tVERIFIED\t15\n')

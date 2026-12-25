@@ -6,7 +6,7 @@ from gmk.core import (
     lib_cards, load_manifest, net_rows, OPENED, page_ok, project_files, read_text, schematic_gate, sha,
 )
 from gmk.sources import _sources_audit, src_part_todo
-from gmk.specs import specs_todo
+from gmk.specs import set_todo, specs_todo
 from gmk.spice import lib_tags
 import audit_netlist
 
@@ -200,6 +200,8 @@ def _eval_s1(root, text, cfg, rows, s0, schematic=True):
                     elif st_ != 'PASS': issues.append(f'{n_} ' + ('missing: ' if st_ == 'MISSING' else 'FAIL: ') + msg_)
 
     if schematic:
+        ask = set_todo(root)
+        if ask and not ask.startswith('each new row'): notes.append('targets.tsv ' + ask)
         for refs_, codes_, ids_ in src_part_todo(root):
             issues.append(f'{refs_} {"/".join(codes_)}: nobody looked for its datasheet curves yet: search the row(s) {" ".join(ids_)} of `gmk.py sources plan`, then `gmk.py sources fetch datasheet <url> --plan {ids_[0]}` for each page opened (nothing there: it logs NOT_FOUND)')
     gmap = _section_prefix(text, 'Gap map')
