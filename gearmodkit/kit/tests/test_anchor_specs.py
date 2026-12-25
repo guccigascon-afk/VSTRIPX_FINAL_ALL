@@ -4,7 +4,7 @@ import os, re, subprocess, sys, tempfile
 G = os.path.abspath(sys.argv[1]); bad = 0; T = tempfile.mkdtemp(prefix='gmk_specs_'); P = os.path.join(T, 'p'); os.makedirs(P + '/sources')
 def chk(w, ok, got=''):
     global bad; bad += not ok; print(f'  {"PASS" if ok else "FAIL"}  {w}' + ('' if ok else f'\n        got: {str(got)[-1500:]}'))
-def run(*a): r = subprocess.run([sys.executable, '-X', 'utf8', '-I', G, *a, '--root', P], capture_output=True, text=True, encoding='utf-8', cwd=T); return r.returncode, r.stdout + r.stderr
+def run(*a): r = subprocess.run([sys.executable, '-X', 'utf8', '-I', G, *a, *(['--new-version', 'this test rewrites its manuals'] if a[:2] == ('sources', 'add') else []), '--root', P], capture_output=True, text=True, encoding='utf-8', cwd=T); return r.returncode, r.stdout + r.stderr
 W = lambda p, s: open(os.path.join(P, p), 'w', encoding='utf-8').write(s)
 W('DECISIONS.md', '# XQ700 | Sổ\n\n## Gate\n\n- sources: sources/manifest.tsv\n- targets: targets.tsv\n')
 MAN = '''XQ700 user manual

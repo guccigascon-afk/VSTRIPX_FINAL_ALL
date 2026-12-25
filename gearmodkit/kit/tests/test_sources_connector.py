@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hand-work rows of the three blind rooms of 25/12 (MP573, TS500, 1176LN), S0: sources that come through a web connector. One function per behaviour, NEG = an input that must still be refused.
 usage: python3 -X utf8 -I tests/test_sources_connector.py tools/gmk.py [row ...]   rc 0 = all pass. No network."""
-import json, os, re, subprocess, sys, tempfile
+import hashlib, json, os, re, subprocess, sys, tempfile
 GMK = os.path.abspath(sys.argv[1]); bad = 0; TD = tempfile.mkdtemp(prefix='gmk_conn_')
 def chk(what, ok, got=''):
     global bad; bad += not ok; print(f'  {"PASS" if ok else "FAIL"}  {what}' + ('' if ok else f'\n        got: {str(got)[-900:]}'))
@@ -146,6 +146,40 @@ def failed():
     n = log(); rc, o = at(ap(b | dict(fetch=dict(loadedUrl=U, httpStatusCode=404)))); chk('NEG Apify, the page itself answered 404', rc == 1 and '404' in o and log() == n, (rc, o)); rc, o = at(ap(b | dict(fetch=dict(loadedUrl=f'{W}/login', httpStatusCode=200)))); chk('NEG Apify, sent on to a login page', rc == 1 and 'login' in o and log() == n, (rc, o))
 
 
-ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector, pdf=pdf, blocked=blocked, failed=failed)
+def handover():
+    """1176, second person: 13 PDFs of the maker were gone, the manifest had no URL, each was searched again by hand; `sources add` put another file under an old id without a word"""
+    import http.server, threading
+    P = proj('ha'); man = lambda: rd(P, 'sources/manifest.tsv'); row = lambda i: (re.findall(rf'(?m)^{i}\t.*$', man()) or [''])[0].split('\t'); A, B = mkpdf('0 0 m 9 9 l S'), mkpdf('0 0 m 99 9 l S'); web = {'/a.pdf': A, '/b.pdf': B}
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self): b = web.get(self.path); self.send_response(200 if b else 404); self.end_headers(); self.wfile.write(b or b'')
+    srv = http.server.HTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start(); S = f'http://127.0.0.1:{srv.server_address[1]}'; env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
+    go = lambda *a: gmk('sources', *a, '--root', P, env=env); f = lambda n: os.path.join(TD, P, 'sources', n)
+    for n, b in (('a', A), ('b', A + b'%b'), ('c', A + b'%c'), ('d', A + b'%d')): put(f'ha/sources/{n}.pdf', b, 'wb')
+    rc, o = go('add', 'a', 'sources/a.pdf', '--page', '1', '--drawing', '--note', 'Rev D', '--url', S + '/a.pdf'); chk('add --url: kept in the row, still 7 columns', rc == 0 and len(row('a')) == 7 and row('a')[6] == f'{S}/a.pdf | Rev D', (rc, o, row('a')))
+    go('add', 'a', 'sources/a.pdf', '--page', '1', '--drawing'); chk('added again without --url: URL and note stay', row('a')[6] == f'{S}/a.pdf | Rev D', row('a'))
+    rc, o = go('add', 'x', 'sources/a.pdf', '--url', 'maker.example/a'); chk('NEG --url that is no URL: refused', rc == 1 and re.search('(?m)^FAIL .*--url', o) and not row('x')[0], (rc, o))
+    go('add', 'b', 'sources/b.pdf', '--page', '1', '--note', f'the manual, {S}/b.pdf, issue 2'); go('add', 'c', 'sources/c.pdf', '--page', '1'); go('add', 'd', 'sources/d.pdf', '--page', '1', '--url', S + '/gone.pdf')
+    for n in 'abcd': os.remove(f(n + '.pdf'))
+    rc, o = go('check'); chk('check names every missing file, its URL (an old free-text note counts) and the command', rc == 1 and all(re.search(rf'(?m)^MISSING {n}: sources/{n}\.pdf .*{re.escape(u)}.*`gmk\.py sources refetch {n}{w} --root ha`', o) for n, u, w in (('a', S + '/a.pdf', ''), ('b', S + '/b.pdf', ''), ('c', 'no URL', ' <file>'), ('d', S + '/gone.pdf', ''))), (rc, o))
+    m = man(); rc, o = go('refetch', 'a'); chk('refetch: the same bytes are put back, the manifest untouched', rc == 0 and os.path.isfile(f('a.pdf')) and open(f('a.pdf'), 'rb').read() == A and man() == m, (rc, o))
+    rc, o = go('refetch', 'b'); chk('NEG the URL gives another version: FAIL with both sha, nothing put in place', rc == 1 and re.search('(?m)^FAIL b: another version', o) and row('b')[4][:12] in o and not os.path.exists(f('b.pdf')) and man() == m, (rc, o)); kept = re.search(r'sources/ev/_pending/\S+\.pdf', o); chk('what came is kept aside, with the command that adds it under a new id', kept and open(os.path.join(TD, P, kept.group()), 'rb').read() == B and 'sources add b_2 ' in o, o)
+    rc, o = go('refetch', 'd'); chk('NEG 404: FAIL, the connector call and the command to go on', rc == 1 and '404' in o and 'firecrawl_scrape {' in o and 'refetch d <saved file>' in o and not os.path.exists(f('d.pdf')), (rc, o))
+    rc, o = go('refetch', 'c'); chk('NEG no URL and no file given: FAIL', rc == 1 and re.search('(?m)^FAIL c: no URL', o), (rc, o)); rc, o = go('refetch', 'c', put('dl/found.pdf', A + b'%c', 'wb')); chk('a file found elsewhere: the sha decides', rc == 0 and os.path.isfile(f('c.pdf')), (rc, o))
+    rc, o = go('refetch'); chk('without an id: every missing file, rc 1 while one is left', rc == 1 and re.search('(?m)^FAIL b', o) and re.search('(?m)^FAIL d', o) and not re.search(r'(?m)^\w+ [ac]\b', o), (rc, o))
+    put('ha/sources/d.pdf', b'mine', 'wb'); rc, o = go('refetch', 'd', put('dl/d.pdf', A + b'%d', 'wb')); chk('NEG another file already stands there: not overwritten', rc == 1 and open(f('d.pdf'), 'rb').read() == b'mine', (rc, o))
+    put('ha/sources/manifest.tsv', man() + f'evil\tfile\t../out.pdf\t2026-12-25\t{hashlib.sha256(A).hexdigest()}\t1\t{S}/a.pdf\n'); rc, o = go('refetch', 'evil'); chk('NEG a manifest that points outside the project writes nothing there', rc == 1 and not os.path.exists(os.path.join(TD, 'out.pdf')), (rc, o)); srv.shutdown()
+
+
+def version():
+    """1176: `sources add` with an id in use replaced the row and its sha256 in silence: what cited the id now rests on another file"""
+    P = proj('ve'); man = lambda: rd(P, 'sources/manifest.tsv'); add = lambda *a: gmk('sources', 'add', *a, '--page', '1', '--root', P); old = hashlib.sha256(b'issue 1').hexdigest()
+    put('ve/sources/m.txt', 'issue 1'); add('m', 'sources/m.txt', '--note', 'the manual'); m = man(); put('ve/sources/m.txt', 'issue 2'); put('ve/sources/n.txt', 'issue 3')
+    for what, t in (('the file changed', 'sources/m.txt'), ('another file', 'sources/n.txt'), ('a bare URL', f'{W}/m')): rc, o = add('m', t); chk(f'NEG same id, {what}: refused, old sha named, row untouched', rc == 1 and re.search(f'(?m)^FAIL m .*{old[:12]}', o) and '--new-version' in o and man() == m, (rc, o))
+    rc, o = add('m', 'sources/m.txt', '--new-version', ' '); chk('NEG --new-version without a reason', rc == 1 and man() == m, (rc, o))
+    rc, o = add('m', 'sources/m.txt', '--new-version', 'issue 2 corrects R5'); chk('--new-version "<reason>": replaced, the old sha and the reason stay in the row', rc == 0 and re.search(rf'(?m)^m\tfile\t.*\twas sha256 {old[:12]}: issue 2 corrects R5$', man()), (rc, o, man()))
+
+
+ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector, pdf=pdf, blocked=blocked, failed=failed, handover=handover, version=version)
 for n_ in sys.argv[2:] or ROWS: print(n_ + ': ' + ROWS[n_].__doc__); ROWS[n_]()
 print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)

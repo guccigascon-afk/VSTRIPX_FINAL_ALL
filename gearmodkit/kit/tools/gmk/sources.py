@@ -808,6 +808,7 @@ def cmd_sources(a):
         --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
         `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`, under any id, until the file itself changes.
         --not-excerpt "<reason>": --excerpt was a mistake, the file is the opened document itself: the entry becomes file (or drawing) and the reason stays in its note.
+        --new-version "<reason>": the id already records another file: without this it is refused; the old sha256 and the reason stay in the note.
       sources check [--root DIR]   sha256 of every file; counts the excerpts
       sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
         id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
@@ -869,6 +870,8 @@ def cmd_sources(a):
         page = _pop_opt_val(rest, '--page')
     if '--note' in rest:
         note = _pop_opt_val(rest, '--note')
+    new = ' '.join(_pop_opt_val(rest, '--new-version').split()) if '--new-version' in rest else None
+    if new is not None and not re.search(r'\w{2}', new): sys.exit('FAIL --new-version "<reason>" needs the reason: what changed between the two files')
     undo = None
     if '--not-excerpt' in rest:
         i = rest.index('--not-excerpt'); undo = ' '.join(re.sub(r'<[^>]*>', '', (rest[i + 1:i + 2] or [''])[0]).split()); del rest[i:i + 2]
@@ -909,8 +912,13 @@ def cmd_sources(a):
         if c[1] == 'excerpt' and not excerpt and (kind == 'url' or same(c)): sys.exit(f'FAIL {sid} is recorded as an excerpt' + (' and the file has not changed' if kind != 'url' else '') + ': open the source itself, save it, then add that file' + (f'. The file is that source and --excerpt was a mistake: {fix(sid)}' if kind != 'url' else ''))
     for c in others if not undo else ():                             # the same mistake under a second id: `sources check` names it until that one is corrected too
         if same(c) and (c[1] == 'excerpt') != excerpt: sys.exit(f'FAIL the same file is recorded as kind={c[1]} under {c[0]}: ' + ('an excerpt stays one under any id; open the source itself, save it, then add that file; --excerpt was a mistake: ' + fix(c[0]) if not excerpt else f'one file is one thing, change that entry: sources add {c[0]} {rel} --excerpt'))
+    was = next((c for c in mine if c[1] != 'excerpt' and c[4] not in ('', '-') and not same(c)), None)      # what cites this id was read from the old file
+    if was and new is None:
+        if kind != 'url' and mine_: os.remove(mine_)
+        sys.exit(f'FAIL {sid} records another file ({was[2]}, sha256 {was[4][:12]}; this one is {h[:12]}): add this one under a new id, or `--new-version "<reason>"` if it replaces the old one and what cites {sid} was read again')
     note = note or next((c[6] for c in mine if same(c)), '-')       # marking an entry again keeps what was written about it
     if undo: note = f'was excerpt: {undo}' + (f' | {note}' if note not in ('', '-') else '')
+    if was: note = f'was sha256 {was[4][:12]}: {new}' + (f' | {note}' if note not in ('', '-') else '')
     dt = datetime.date.today().isoformat()
     row = f'{sid}\t{kind}\t{rel}\t{dt}\t{h}\t{page}\t{note}\n'
     at = [i for i, ln in enumerate(lines) if ln.strip() and not ln.lstrip().startswith('#') and ln.split('\t', 1)[0].strip() == sid]; replaced = bool(at)
