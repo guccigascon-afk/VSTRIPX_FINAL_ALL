@@ -608,9 +608,9 @@ def _src_fetch_cmd(root, rest):
         body = f'URL {url}\nall attempts failed: {attempts}\n'
         _src_store(root, cls, url, f'status={st_tag} attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
         if barred:
-            import json, urllib.parse
-            p = urllib.parse.urlsplit(url); pdf = p.path.lower().endswith('.pdf'); q = shlex.quote
-            print(f'BLOCKED {url}: this machine cannot reach {p.hostname} (its own network policy, not the site). Use your web connector, for example Firecrawl `firecrawl_scrape {json.dumps(dict(url=url, formats=["file" if pdf else "markdown"]))}`' + (' (no file, or over about 8 MB: formats markdown)' if pdf else '') + f', save the result as it is, then `gmk.py sources attach {cls} {q(url)} <saved file> --quote {q(opt["--quote"]) if opt["--quote"] else chr(34) + "<verbatim line>" + chr(34)}' + (f' --plan {opt["--plan"]}' if opt['--plan'] else '') + f' --root {q(root)}`'); return 2
+            import urllib.parse
+            q = shlex.quote
+            print(f'BLOCKED {url}: this machine cannot reach {urllib.parse.urlsplit(url).hostname} (its own network policy, not the site). Use {_conn_call(url)}, save the result as it is, then `gmk.py sources attach {cls} {q(url)} <saved file> --quote {q(opt["--quote"]) if opt["--quote"] else chr(34) + "<verbatim line>" + chr(34)}' + (f' --plan {opt["--plan"]}' if opt['--plan'] else '') + f' --root {q(root)}`'); return 2
         print(f'{st_tag} {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
     hit = _kw_hits(kws, text)
     qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
@@ -655,6 +655,37 @@ def _png_dims(b):
             i += 2 + struct.unpack('>H', b[i + 2:i + 4])[0]
     return None
 
+def _conn_call(url):
+    """the connector call that brings this URL"""
+    import json, urllib.parse
+    pdf = urllib.parse.urlsplit(url).path.lower().endswith('.pdf'); return f'your web connector, for example Firecrawl `firecrawl_scrape {json.dumps(dict(url=url, formats=["file" if pdf else "markdown"]))}`' + (' (no file, or over about 8 MB: formats markdown)' if pdf else '')
+
+def _note_url(note): m = re.search(r'https?://[^\s|]+', note); return m.group().rstrip('.,;)') if m else ''
+
+def _src_refetch(root, rest):
+    """put a missing file of the manifest back: from its URL, or from FILE; only the recorded sha256 is accepted"""
+    ents = load_manifest(os.path.join(root, 'sources', 'manifest.tsv'), root)[0]; at = lambda e: os.path.join(root, e['target']); left = 0; tail = f' --root {shlex.quote(root)}`'
+    for sid in rest[:1] or [k for k, e in ents.items() if e['kind'] != 'url' and not os.path.isfile(at(e))]:
+        e = ents.get(sid); left += 1
+        if not e or e['kind'] == 'url' or len(e['sha']) < 8: print(f'FAIL {sid}: no file with a sha256 under this id in the manifest'); continue
+        to = at(e); url = _note_url(e['note'])
+        if not os.path.realpath(to).startswith(os.path.realpath(root) + os.sep): print(f'FAIL {sid}: {e["target"]} is outside the project'); continue
+        if os.path.exists(to):
+            if sha(to).startswith(e['sha'].lower()): left -= 1; print(f'{sid}: {e["target"]} is there, sha256 as recorded')
+            else: print(f'FAIL {sid}: {e["target"]} is there and is another file than recorded: move it away first')
+            continue
+        if rest[1:]: b = open(_src_path(root, rest[1], 'file', True), 'rb').read()
+        elif not url: print(f'FAIL {sid}: no URL in its row: search the web by its name and note ({e["note"]}), then `gmk.py sources refetch {sid} <file>{tail}'); continue
+        else:
+            st, _, b = _http_get(url, _fetch_ua())
+            if st != 200: print(f'FAIL {sid}: {url} gave {st or b.decode(errors="replace")[:80]}. Use {_conn_call(url)}, then `gmk.py sources refetch {sid} <saved file>{tail}'); continue
+        h = hashlib.sha256(b).hexdigest()
+        if not h.startswith(e['sha'].lower()):
+            rel = f'sources/ev/_pending/{sid}_{h[:8]}{os.path.splitext(to)[1]}'; os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True); open(os.path.join(root, rel), 'wb').write(b)
+            print(f'FAIL {sid}: another version: recorded sha256 {e["sha"][:12]}, this one is {h[:12]} (kept as {rel}, {sid} unchanged). Read it; to use it: `gmk.py sources add {sid}_2 {rel} --page <N>' + (f' --url {shlex.quote(url)}' if url else '') + tail); continue
+        os.makedirs(os.path.dirname(to), exist_ok=True); open(to, 'wb').write(b); left -= 1; print(f'restored {sid}: {e["target"]}, sha256 as recorded')
+    return int(left > 0)
+
 def _pdf_text(fp):
     """-> (text, '' or what went wrong)"""
     try: rp = subprocess.run(['pdftotext', '-layout', fp, '-'], capture_output=True, text=True, timeout=30, encoding='utf-8', errors='replace')
@@ -679,7 +710,7 @@ def _pdf_keep(root, fp, url, page, place):
     if old: return
     os.makedirs(os.path.dirname(to), exist_ok=True)
     if not os.path.exists(to): shutil.copyfile(fp, to)
-    cmd_sources(['add', sid, rel, '--page', page, '--note', url, '--root', root])
+    cmd_sources(['add', sid, rel, '--page', page, '--url', url, '--root', root])
 
 def _src_pending(root, url, text):
     """text of a page that is not logged yet, for the agent to read and quote"""
@@ -802,14 +833,15 @@ def _src_attach(root, cls, url, text, quotes, shots, plan, src, cut):
 def cmd_sources(a):
     """gmk.py sources init|add|check [--root DIR]
       sources init [--root DIR]
-      sources add <id> <file_or_url> --page <p> [--note <txt>] [--drawing | --excerpt] [--not-excerpt "<reason>"] [--root DIR]
+      sources add <id> <file_or_url> --page <p> [--url <where it came from>] [--note <txt>] [--drawing | --excerpt] [--not-excerpt "<reason>"] [--root DIR]
         --drawing: you opened this file and it shows the wiring (needs --page) -> kind=drawing, the only kind the Gate line `- schematic: <id>` takes; good everywhere kind=file is.
           A fetched, attached or already added file: the same command with its path (`sources add <id> sources/ev/S001_shot1.png --page 1 --drawing`).
         --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
         `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`, under any id, until the file itself changes.
         --not-excerpt "<reason>": --excerpt was a mistake, the file is the opened document itself: the entry becomes file (or drawing) and the reason stays in its note.
         --new-version "<reason>": the id already records another file: without this it is refused; the old sha256 and the reason stay in the note.
-      sources check [--root DIR]   sha256 of every file; counts the excerpts
+      sources check [--root DIR]   sha256 of every file; counts the excerpts; names each missing file with its URL
+      sources refetch [<id> [FILE]] [--root DIR]   put missing files back from the URL in their row (or from FILE): only the recorded sha256 is accepted, another version is reported and kept aside
       sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
         id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
         FAIL: a required class has no row; result=NOT_FOUND or FOUND without action=OPENED; OPENED with evidence_file missing/empty/sha mismatch;
@@ -838,13 +870,14 @@ def cmd_sources(a):
     root = '.'
     if '--root' in a:
         root = _pop_opt_val(a, '--root')
-    if not a or a[0] not in ('init', 'add', 'check', 'audit', 'plan', 'log', 'grep', 'fetch', 'attach'): sys.exit(cmd_sources.__doc__)
+    if not a or a[0] not in ('init', 'add', 'check', 'audit', 'plan', 'log', 'grep', 'fetch', 'attach', 'refetch'): sys.exit(cmd_sources.__doc__)
     mode = a[0]; rest = a[1:]
     if mode == 'plan': sys.exit(_src_plan_cmd(root))
     if mode == 'log': sys.exit(_src_log_cmd(root, rest))
     if mode == 'grep': sys.exit(_src_grep_cmd(root, rest))
     if mode == 'fetch': sys.exit(_src_fetch_cmd(root, rest))
     if mode == 'attach': sys.exit(_src_attach_cmd(root, rest))
+    if mode == 'refetch': sys.exit(_src_refetch(root, rest))
     if mode == 'audit':
         n, bad = _sources_audit(root)
         for b in bad: print('FAIL ' + b)
@@ -861,6 +894,8 @@ def cmd_sources(a):
         return
     if mode == 'check':
         entries, errs = load_manifest(mp, root)
+        for k, e in entries.items():
+            if e['kind'] != 'url' and not os.path.isfile(os.path.join(root, e['target'])): u = _note_url(e['note']); print(f'MISSING {k}: {e["target"]} from {u or "no URL recorded, search by name"}: `gmk.py sources refetch {shlex.quote(k)}{"" if u else " <file>"} --root {shlex.quote(root)}`', flush=True)
         if errs: sys.exit('FAIL sources: ' + ' | '.join(errs))
         ex = sorted(k for k, e in entries.items() if e['kind'] == 'excerpt')
         print(f'sources PASS ({len(entries)} entries' + (f', {len(ex)} excerpt, not an opened document: {" ".join(ex)}' if ex else '') + ')')
@@ -870,6 +905,8 @@ def cmd_sources(a):
         page = _pop_opt_val(rest, '--page')
     if '--note' in rest:
         note = _pop_opt_val(rest, '--note')
+    url = _pop_opt_val(rest, '--url') if '--url' in rest else ''
+    if url and _note_url(url) != url: sys.exit(f'FAIL --url {url!r}: give the full http(s) address the file came from')
     new = ' '.join(_pop_opt_val(rest, '--new-version').split()) if '--new-version' in rest else None
     if new is not None and not re.search(r'\w{2}', new): sys.exit('FAIL --new-version "<reason>" needs the reason: what changed between the two files')
     undo = None
@@ -917,6 +954,7 @@ def cmd_sources(a):
         if kind != 'url' and mine_: os.remove(mine_)
         sys.exit(f'FAIL {sid} records another file ({was[2]}, sha256 {was[4][:12]}; this one is {h[:12]}): add this one under a new id, or `--new-version "<reason>"` if it replaces the old one and what cites {sid} was read again')
     note = note or next((c[6] for c in mine if same(c)), '-')       # marking an entry again keeps what was written about it
+    if url and url not in note: note = url + (f' | {note}' if note not in ('', '-') else '')
     if undo: note = f'was excerpt: {undo}' + (f' | {note}' if note not in ('', '-') else '')
     if was: note = f'was sha256 {was[4][:12]}: {new}' + (f' | {note}' if note not in ('', '-') else '')
     dt = datetime.date.today().isoformat()
