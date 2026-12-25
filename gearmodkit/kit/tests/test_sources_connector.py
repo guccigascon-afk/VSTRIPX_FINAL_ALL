@@ -33,6 +33,21 @@ def gear():
     rc, o = gmk('init', 'g3', '--gear'); chk('NEG --gear without a name: refused, no traceback, no folder', rc != 0 and 'Traceback' not in o and not os.path.exists(os.path.join(TD, 'g3')), (rc, o))
 
 
-ROWS = dict(path=path, gear=gear)
+def keyword():
+    """MP573: the maker prints `VTB 9045`, the keyword is VTB9045: logged NOT_FOUND although the page holds the part"""
+    P = proj('kw'); say = lambda w: put('kw_t.txt', f'{w} is described in this paragraph of the page. ' + 'Nothing else of interest stands here. ' * 130); U = 'https://maker.example/VTB9045'
+    go = lambda w, q=None, u=U: gmk('sources', 'attach', 'datasheet', u, '--text', say(w), *(['--quote', q] if q else []), '--root', P)
+    for w in ('VTB 9045', 'VTB-9045', 'VTB9045'):
+        rc, o = go(w); chk(f'{w}: seen, so a quote is asked', rc == 1 and '--quote missing' in o, (rc, o))
+        rc, o = go(w, f'{w} is described in this paragraph'); chk(f'{w}: FOUND with its quote, the audit agrees', rc == 0 and rows(P)[-1][7] == 'FOUND' and f'({rows(P)[-1][0]})' not in gmk('sources', 'audit', '--root', P)[1], (rc, o))
+    for w, u in (('VTB 90451', U), ('XVTB 9045', U), ('VTB then 9045', U), ('from 110 to 2200 V', 'https://maker.example/TO2200'), ('units 5000', 'https://maker.example/TS5000')):
+        rc, o = go(w, u=u); chk(f'NEG "{w}" is not {u[22:]}: NOT_FOUND', rc == 0 and rows(P)[-1][7] == 'NOT_FOUND', (rc, o))
+    put('kw/DECISIONS.md', '# Testgear 0.1\n\n## Gap\n\n| Gap | Cần |\n|---|---|\n| T1 | Carnhill VTB9045 |\n'); o = gmk('sources', 'plan', '--root', P)[1]; i = re.search(r'SEARCH (P\w+) \[datasheet\].*VTB9045', o).group(1)
+    ev = lambda w: gmk('sources', 'log', 'datasheet', 'https://maker.example/a', '--evidence', put('kw_e.txt', w), '--result', 'FOUND', '--plan', i, '--root', P)
+    rc, o = ev('The VTB 9045 input transformer'); a = gmk('sources', 'audit', '--root', P)[1]; chk('--plan: the page with the space holds the keyword, for `log` and for `audit`', rc == 0 and 'none of the gap keywords' not in a, (rc, o, a))
+    rc, o = ev('The VTB 9046 input transformer'); chk('NEG --plan: another part is still refused', rc == 1 and 'none of the gap keywords' in o, (rc, o))
+
+
+ROWS = dict(path=path, gear=gear, keyword=keyword)
 for n_ in sys.argv[2:] or ROWS: print(n_ + ': ' + ROWS[n_].__doc__); ROWS[n_]()
 print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)

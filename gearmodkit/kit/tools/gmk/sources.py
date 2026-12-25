@@ -29,7 +29,7 @@ def _sources_audit(root, dec=None):
                 fp = os.path.join(root, ev.replace('\\', '/'))
                 if not ev or not os.path.isfile(fp) or os.path.getsize(fp) == 0: bad.append(f'{t}: OPENED but evidence_file missing/empty: {ev}'); continue
                 if len(h) < 12 or not sha(fp).startswith(h.lower()): bad.append(f'{t}: evidence sha mismatch')
-                body = open(fp, encoding='utf8', errors='replace').read().lower()
+                full = open(fp, encoding='utf8', errors='replace').read(); body = full.lower()
                 bad += _src_strength(root, sid, cls, q, res, note, fp, ln, dec)
                 toks = [w for w in re.findall(r'[a-z0-9]{4,}', q.lower()) if w not in ('http', 'https', 'www')]
                 if toks and not any(w in body for w in toks): bad.append(f'{t}: evidence contains none of the query tokens {toks[:4]}')
@@ -37,7 +37,7 @@ def _sources_audit(root, dec=None):
                 mp_ = re.search(r'plan=(P[0-9A-F]+)', note); mk_ = re.search(r'kw=(\S+)', note)
                 if mp_ and res == 'FOUND':
                     kws_ = mk_.group(1).split(',') if mk_ else next((r['kws'] for r in _src_plan(root)[2] if r['id'] == mp_.group(1)), [])   # stored at log time; live plan only for rows logged without kw=
-                    if kws_ and not any(k.lower() in body for k in kws_): bad.append(f'{t}: evidence holds none of the gap keywords of {mp_.group(1)} {kws_[:6]}')
+                    if kws_ and not _kw_hits(kws_, full): bad.append(f'{t}: evidence holds none of the gap keywords of {mp_.group(1)} {kws_[:6]}')
         for c_ in classes:
             if c_ == 'project' or len(blocked.get(c_, ())) >= 2: continue      # `project` = a claude.ai Project's own files: most people have none
             if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)')
@@ -57,6 +57,15 @@ def _src_accept(root, sid, dec=None):
         m = re.match(r'^\s*[-*]?\s*ACCEPT_SRC\s+((?:S\d+\s*,\s*)*S\d+)\s*[:—-]\s*\S.{14,}$', l)
         if m and sid in re.findall(r'S\d+', m.group(1)): return True
     return False
+
+def _kw_hits(kws, text):
+    """keywords on the page. VTB9045 is also `VTB-9045` and `VTB 9045`; two letters or fewer before a space only in capitals (`to 220 V` is no TO220)."""
+    low = text.lower(); out = []
+    for k in kws:
+        run = re.findall(r'[a-z]+|\d+', k.lower())
+        near = re.finditer(r'(?<![A-Za-z0-9])' + r'[\s‐‑–-]?'.join(run) + r'(?![A-Za-z0-9])', text, re.I) if len(run) > 1 else ()
+        if k.lower() in low or any(len(run[0]) > 2 or not re.search(r'\s', m.group()) or m.group().isupper() for m in near): out.append(k)
+    return out
 
 def _src_split(text):
     """kit evidence file -> (header dict-ish lines, body after '# ---')."""
@@ -385,7 +394,7 @@ def _src_log_cmd(root, rest):
         _, _, rows = _src_plan(root); row = next((r for r in rows if r['id'] == opt['--plan']), None)
         if not row: sys.exit(f'FAIL plan id {opt["--plan"]} not in the plan (run `sources plan`)')
         kws = row['kws']
-        if opt['--result'] == 'FOUND' and kws and not any(k.lower() in low for k in kws):
+        if opt['--result'] == 'FOUND' and kws and not _kw_hits(kws, body):
             sys.exit(f'FAIL evidence holds none of the gap keywords {kws[:8]} (empty/blocked/unrelated page?) -> not logged')
     elif not any(w in low for w in re.findall(r'[a-z0-9]{4,}', target.lower()) if w not in ('http', 'https', 'www', 'index', 'topic')):
         sys.exit('FAIL evidence holds none of the target tokens -> not logged')
@@ -584,7 +593,7 @@ def _src_fetch_cmd(root, rest):
         elif st == 200:
             tx, im = _html_text(raw.decode('utf8', errors='replace')) if ('html' in ct.lower() or raw.lstrip()[:1] == b'<') else (raw.decode('utf8', errors='replace'), [])
         else: tx, im = '', []
-        wall = st == 200 and len(tx) < 6000 and bool(_WALL_RX.search(tx)) and not any(k.lower() in tx.lower() for k in kws)   # a real page that mentions the gap keywords is not a wall
+        wall = st == 200 and len(tx) < 6000 and bool(_WALL_RX.search(tx)) and not _kw_hits(kws, tx)   # a real page that mentions the gap keywords is not a wall
         no_tx = st == 200 and len(tx) < 1500 and not wall
         if wall: saw_wall = True
         if no_tx: saw_no_text = True
@@ -603,7 +612,7 @@ def _src_fetch_cmd(root, rest):
             import urllib.parse
             print(f'BLOCKED {url}: this machine cannot reach {urllib.parse.urlsplit(url).hostname} (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
         print(f'{st_tag} {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
-    hit = [k for k in kws if k.lower() in text.lower()]
+    hit = _kw_hits(kws, text)
     qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
     qt_ok = len(qt) >= 20 and qt.lower() in re.sub(r'\s+', ' ', text).lower()
     if hit or qt_ok:
@@ -666,7 +675,7 @@ def _src_attach_cmd(root, rest):
         b = open(sp, 'rb').read() if os.path.isfile(sp) else b''; d = _png_dims(b)
         if len(b) < 10000 or not d or d[0] < 300 or d[1] < 300: sys.exit(f'FAIL screenshot {sp}: need a real PNG/JPEG >=10 KB and >=300x300 (got {len(b)} B, dims {d})')
         shot_info.append((sp, b, d))
-    kws = _src_kw(root, cls, url, opt['--plan']); hit = [k for k in kws if k.lower() in text.lower()]; qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
+    kws = _src_kw(root, cls, url, opt['--plan']); hit = _kw_hits(kws, text); qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
     if not hit and _WALL_RX.search(text) and len(text) < 6000: sys.exit('FAIL text looks like a login/captcha wall (no gap keyword on it). Not logged.')
     if hit:
         if len(qt) < 20 or qt.lower() not in re.sub(r'\s+', ' ', text).lower(): sys.exit(f'FAIL keyword(s) {hit[:4]} on the page but --quote missing/short/not verbatim in the text. Not logged.')
