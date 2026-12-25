@@ -12,6 +12,7 @@
 - `anchor specs`: PDF không có lớp chữ được nêu tên, số trang và lệnh kế (rc 1, S0 cũng đòi); `--ocr` đọc bằng tesseract, dòng ra là `# OCR M..` chờ so với trang. `test_anchor_specs`.
 - `anchor specs`: số trong bài forum, bài review chỉ được nêu, không thành dòng; phép cộng thì lấy số sau `=`. `test_anchor_specs`.
 - `anchor specs`: bảng đo của hãng (`Output voltage (VAC)`, `TP1 = 1.4 VAC`, `Test Point | VDC`) thành `out_dbu`, `tp_v` kèm điều kiện; số của người đọc, thiếu mức vào, chữ dính nhau thì bỏ và đếm. `test_anchor_specs`.
+- `anchor specs`: tên máy khớp cả khi tài liệu viết gạch nối hay cách (`LA-2A`), không khớp khi nằm trong từ hay số khác. `test_anchor_specs`.
 - `;set=<núm, công tắc>` hỏi ở `stage check S1` (tên dòng, tên linh kiện trong netlist), không hỏi ở S0. `test_anchor_specs`.
 - `tools/extra/pdf_curve.py`: đọc nét vector trong PDF ra CSV, không cần trình duyệt. `test_pdf_curve`.
 - Card `Z5V1` (Motorola DL150, UNVERIFIED: một `NBV` không theo hết gối, dòng lệch tới 78 %). `test_card_z5v1`.
