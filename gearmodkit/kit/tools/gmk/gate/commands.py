@@ -26,12 +26,19 @@ BOUND_TXT = re.compile(r"\b(?:at (?:least|most)|min(?:\.|imum)?(?!\w)|max(?:\.|i
 
 def gap_unwritten(report, ledger):
     """What a `MODEL GAP` verdict of audit-diff says that no `MODEL GAP` line of DECISIONS.md does: the largest dB figure of each part (response, each level), rounding allowed. [] = written; ['-'] = no such line and no figure."""
+    from decimal import Decimal, ROUND_HALF_UP
     v = re.search(r'^=> MODEL GAP([^\n]*)', report, re.M)
     if not v: return []
     led = [l for l in ledger.splitlines() if 'MODEL GAP' in l]; have = [x for l in led for x in re.findall(r'(?<![\w.])\d+(?:\.\d+)?', l)]
-    figs = [max(f, key=float) for f in (re.findall(r'(\d+(?:\.\d+)?) dB(?!u)', p) for p in v.group(1).split(' | ')) if f]
+    figs = [max(f, key=Decimal) for f in (re.findall(r'(\d+(?:\.\d+)?) dB(?!u)', p) for p in v.group(1).split(' | ')) if f]
     if not led: return figs or ['-']
-    return [f for f in figs if not any(round(float(f), len(h.partition('.')[2])) == float(h) for h in have if '.' in h or float(f) >= 10)]
+    def _matches(f_s, h_s):
+        if '.' not in h_s and Decimal(f_s) < 10:
+            return False
+        nd = len(h_s.partition('.')[2])
+        prec = Decimal('1') if nd == 0 else Decimal('1').scaleb(-nd)
+        return Decimal(f_s).quantize(prec, rounding=ROUND_HALF_UP) == Decimal(h_s)
+    return [f for f in figs if not any(_matches(f, h) for h in have)]
 
 
 def _plugin_pluginval_errs(root):
@@ -421,10 +428,16 @@ def cmd_lock(a):
     opt = {'--name': None, '--root': '.', '--decisions': None, '--note': None}
     a = list(a)
     for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+        if k in a:
+            i = a.index(k)
+            if i + 1 >= len(a) or not a[i + 1] or a[i + 1].startswith('--'):
+                usage_exit(f'FAIL {k} needs an argument (usage: gmk.py lock <net> [--name R3] [--root DIR] [--decisions FILE] [--note TXT])', rc=EXIT_FAIL)
+            opt[k] = a[i + 1]
+            del a[i:i + 2]
     if len(a) != 1: usage_exit('usage: gmk.py lock <net> [--name R3] [--root DIR] [--decisions FILE]')
     root = opt['--root']; net = os.path.relpath(os.path.join(root, a[0]), root) if not os.path.isabs(a[0]) else a[0]
     netp = os.path.join(root, net)
+    if not os.path.isfile(netp): sys.exit(f'FAIL netlist not found: {netp}')
     dec, err = find_ledger(root, opt['--decisions'])
     if err: sys.exit(err)
     text = open(dec, encoding='utf8').read()
