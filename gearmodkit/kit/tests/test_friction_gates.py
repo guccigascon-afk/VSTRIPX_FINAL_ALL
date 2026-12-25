@@ -49,16 +49,16 @@ def scope():
 
 def heat():
     """a transistor at 1.4 W ran on a card of 27 C and nothing said so"""
-    lib = put('h/m.lib', '* gmk: UNVERIFIED src=t\n.MODEL QN NPN (IS=1e-14 BF=100)\n* gmk: UNVERIFIED src=t\n.MODEL QP PNP (IS=1e-14 BF=100)\n* gmk: UNVERIFIED src=t\n.MODEL JN NJF (VTO=-2 BETA=5e-3 LAMBDA=0)\n* gmk: UNVERIFIED src=t\n.MODEL DN D (IS=1e-14 N=1 BV=10 IBV=1e-3)\n'); mp = put('h/m.tsv', 'V+\t-\tt\tFIXTURE\t30\n')
-    net = lambda n, k: put(f'h/{n}.net', f'.section MAIN 1\nRB R {430 * k:g}k 1=V+ 2=B\nQ6 NPN QN C=V+ B=B E=E\nRE R {100 * k:g} 1=E 2=0V\nRP R {430 * k:g}k 1=0V 2=BP\nQ7 PNP QP C=0V B=BP E=EP\nRF R {100 * k:g} 1=EP 2=V+\nJ1 NJF JN D=V+ G=0V S=S\nRS R {10 * k:g} 1=S 2=0V\nRD R {100 * k:g} 1=V+ 2=K\nD1 ZENER DN A=0V K=K\n')
+    lib = put('h/m.lib', '* gmk: UNVERIFIED src=t\n.MODEL QN NPN (IS=1e-14 BF=100)\n* gmk: UNVERIFIED src=t\n.MODEL QP PNP (IS=1e-14 BF=100)\n* gmk: UNVERIFIED src=t\n.MODEL JN NJF (VTO=-2 BETA=5e-3 LAMBDA=0)\n* gmk: UNVERIFIED src=t\n.MODEL DN D (IS=1e-14 N=1 BV=10 IBV=1e-3)\n* gmk: UNVERIFIED src=t\n.MODEL Z5V1 D (IS=8.180065e-13 N=1.3183259 RS=3.8881328e-05 BV=5.1064 IBV=0.003834079 NBV=8.7182662)\n.SUBCKT OTHER 1 2\nDX1 1 2 DN\n.ENDS\n'); mp = put('h/m.tsv', 'V+\t-\tt\tFIXTURE\t30\n')
+    net = lambda n, k: put(f'h/{n}.net', f'.section MAIN 1\nRB R {430 * k:g}k 1=V+ 2=B\nQ6 NPN QN C=V+ B=B E=E\nRE R {100 * k:g} 1=E 2=0V\nRP R {430 * k:g}k 1=0V 2=BP\nQ7 PNP QP C=0V B=BP E=EP\nRF R {100 * k:g} 1=EP 2=V+\nJ1 NJF JN D=V+ G=0V S=S\nRS R {10 * k:g} 1=S 2=0V\nRD R {100 * k:g} 1=V+ 2=K\nD1 ZENER DN A=0V K=K\nRZ R {100 * k:g} 1=V+ 2=KZ\nD2 ZENER Z5V1 A=0V K=KZ\n')
     hot, cool = net('hot', 1), net('cool', 1000); want = {}
     for eng in ('spice', 'dk'):
         rc, o = run(GMK, eng, 'op', hot, '--models', lib, '--map', mp); w = (re.findall(r'(?m)^# WARN .*25-27 C.*', o) or [''])[0]; got = want[eng] = dict(re.findall(r'\b([QJD]\d) (\d+\.\d+) W', w))
-        chk(f'{eng} op: the hot parts by name with their watts, rc 0', rc == 0 and set(got) == {'Q6', 'Q7', 'J1', 'D1'} and '200 C/W' in w, (rc, o))
+        chk(f'{eng} op: the hot parts by name with their watts, rc 0', rc == 0 and set(got) == {'Q6', 'Q7', 'J1', 'D1', 'D2'} and '200 C/W' in w, (rc, o))
         rc, o = run(GMK, eng, 'op', cool, '--models', lib, '--map', mp); chk(f'NEG {eng} op: the same circuit at milliwatts prints nothing', rc == 0 and '25-27 C' not in o, (rc, o))
         rc, o = run(GMK, eng, 'op', hot, '--models', lib, '--map', mp, '--print', 'E'); chk(f'{eng} op --print: said too, the voltage lines unchanged', rc == 0 and '25-27 C' in o and len(re.findall(r'(?m)^v\(', o)) == 1, (rc, o))
     v = dict(re.findall(r'(?m)^(\w+),([-\d.e+]+)$', run(GMK, 'dk', 'op', hot, '--models', lib, '--map', mp)[1])); g = lambda n: float(v[n]); ib = (30 - g('B')) / 430e3
-    hand = dict(Q6=(30 - g('E')) * (g('E') / 100 - ib) + (g('B') - g('E')) * ib, J1=(30 - g('S')) * g('S') / 10, D1=g('K') * (30 - g('K')) / 100, Q7=g('EP') * (30 - g('EP')) / 100)
+    hand = dict(Q6=(30 - g('E')) * (g('E') / 100 - ib) + (g('B') - g('E')) * ib, J1=(30 - g('S')) * g('S') / 10, D1=g('K') * (30 - g('K')) / 100, D2=g('KZ') * (30 - g('KZ')) / 100, Q7=g('EP') * (30 - g('EP')) / 100)
     chk('both solvers agree with volts x amps from the resistors, 2 %', all(want[e].get(r) and abs(float(want[e][r]) - x) < 0.02 * x + 0.006 for e in want for r, x in hand.items()), (want, hand))
 
 

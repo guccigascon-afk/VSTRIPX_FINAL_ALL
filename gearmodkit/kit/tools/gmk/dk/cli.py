@@ -6,7 +6,7 @@ from gmk.core import (
     find_ledger, gate_cfg, read_text, setpos, register_opamps_from_lib, register_opamps_from_spec, rel_or_abs, run_cmd, sha,
 )
 from gmk.ear import align, shift
-from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
+from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, heat_warn, lib_tags
 from gmk.ac import elaborate, op_poles, reach, solve
 import audit_netlist
 from gmk.inputs import levels as _levels, num as _num, take_opts, table_vin as _table_vin, fail as _fail
@@ -166,6 +166,10 @@ def dk_nl(a):
         if S['model'].stuck: print(f'FAIL dk op, stuck part: {S["model"].stuck}', file=sys.stderr)
         w_ = grid_bias_warn(S, {})
         if w_: print('# ' + w_)
+        if ok and S['devs']:
+            v = S['model'].v_dc; i = S['model'].dev._eval(v)[0]; p2 = lambda k: i[k] * (v[k] - v[k + 1]) + i[k + 1] * v[k]      # ports of Q: vbe, vbc with Ic, Ib; of J: vgs, vgd with Id, Ig
+            w_ = heat_warn({dv['ref']: abs(i[dv['k']] * v[dv['k']] if dv['kind'] == 'D' else p2(dv['k'])) for dv in S['devs'] if dv['kind'] in 'QJD'})
+            if w_: print(w_)
         for dv in S['devs']:
             if dv['kind'] == 'CORE': print(f'# core {dv["ref"]}: DC flux offset {dv["p"]["L0"]:.4g} V.s (LS {dv["p"]["LS"]:g})')
         for nm in [x_ for x_ in opt['--print'].split(',') if x_]:

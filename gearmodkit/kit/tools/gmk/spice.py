@@ -21,6 +21,13 @@ def fixtures(paths):
                 fx[c[0].strip()] = v; st[c[0].strip()] = c[3].strip()
     return fx, st
 
+HEAT_W = 0.1      # W: +20 C at 200 C/W junction to ambient, TO-92 (onsemi 2N3903/D, thermal characteristics); TO-220 without a heatsink 62.5 C/W, +6 C (onsemi TIP31A/D)
+
+def heat_warn(watts):
+    """{ref: W} of the transistors and diodes at the operating point -> '' or one WARN line: their cards are curves at 25-27 C."""
+    hot = sorted(((w, r) for r, w in watts.items() if w >= HEAT_W), reverse=True)
+    return '# WARN hot part on a card of 25-27 C: ' + ', '.join(f'{r} {w:.2f} W' for w, r in hot) + ' (0.1 W is about +20 C in TO-92, 200 C/W; +6 C in TO-220 without a heatsink, 62.5 C/W): fit the card on the curves nearer to that temperature, or write in the Gap list what it moves' if hot else ''
+
 def subckts(models):
     """-> ({.model names}, {subckt name: [ports]}) from a SPICE library file."""
     mods, subs = set(), {}
@@ -654,11 +661,17 @@ def cmd_spice(a):
             an = '.control\nset numdgt=10\nop\n' + ''.join(f'print v({x})\n' for x in shown.split(',')) + '.endc'
         text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + quiet, an)
         if mode == 'deck': print(text); return
+        semi = re.findall(r'(?m)^([QJMDB])(\S+?)((?:_BE|_F|_R)?) ', re.sub(r'(?ims)^\.subckt.*?^\.ends', '', text.split('.control')[0])) if '.control' in text else []
+        text = text.replace('.endc', ''.join(f'print @{k}{r}{x}[{q}]\n' for k, r, x in semi if k != 'B' or x == '_R' for q in dict(D=('id', 'vd'), B=('i', 'v')).get(k, 'p')) + '.endc', 1)
         o = run_ngspice(tight(text))      # 0.16.26: 1e-4 x a 16 V rail = 1.6 mV, more than the 1 mV audit-diff asks
         print(head()); print(f'# OPEN (not modelled): {", ".join(open_) or "-"}'); [print('# ' + x) for x in notes]
         if not opt['--print'] and not all_nodes: print('# no named node in the netlist: nothing to print')
         for l in o.splitlines():
             if re.match(r'\s*v\(', l.lower()) or 'error' in l.lower(): print(l.strip())
+        heat = {}; got_ = {k_.lower(): float(w) for k_, w in re.findall(r'(?mi)^@(\S+\]) = (\S+)', o)}      # [p] of an ngspice diode reads inf: id x vd
+        for k, r, x in semi:
+            g_ = lambda q: got_.get(f'{k}{r}{x}[{q}]'.lower(), 0.0); heat[r] = heat.get(r, 0.0) + abs(g_('id') * g_('vd') + g_('i') * g_('v') + g_('p'))
+        if heat_warn(heat): print(heat_warn(heat))
         if len(all_nodes) > 60: print(f'({len(all_nodes) - 60} more; --print X to select)')
         got = set(re.findall(r'(?m)^\s*v\(([^)]*)\)\s*=', o.lower())); deck_ = set(re.sub(r'(?m)^\*.*$', '', text.split('.control')[0]).lower().replace('(', ' ').replace(')', ' ').replace(',', ' ').split()); lost = [x for x in shown.split(',') if x.strip() and x.strip().lower() not in got and x.strip() not in gnd | {'0'}]
         if lost and opt['--print'] and got:      # a node that only an open contact or a connector touches is in no line of the deck: nothing to read there, and nothing lost

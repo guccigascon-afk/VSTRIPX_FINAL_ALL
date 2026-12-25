@@ -16,6 +16,7 @@
 - [phòng] Một luật cho sổ nguồn trống và sổ đã ghi: thiếu lớp nguồn chỉ `--release` mới chặn, S0/S1/`check` nêu tên lớp còn thiếu; bằng chứng sai thì FAIL ngay. `test_friction_gates coverage`.
 - [phòng] `op-compare` không có `tol_v`, `--tol`, `--rel`: dùng luật `tp_v` của `anchor` (0,1 V hoặc 5 %, lấy số lớn), in luật ra. `test_friction_gates tolerance`.
 - [phòng] `bom-diff`: linh kiện có trong netlist mà danh sách hãng không có thì in sẵn dòng cần thêm vào `BOM.csv`. `test_friction_gates scope`.
+- [phòng] `spice op`, `dk op`: in tên và công suất của transistor, diode từ 0,1 W trở lên (khoảng +20 °C ở vỏ TO-92, 200 °C/W theo datasheet onsemi) vì card đo ở 25-27 °C. `test_friction_gates heat`.
 - `sources add` tự chép file ngoài project vào `sources/`; trùng tên khác nội dung thì từ chối. `test_exam_rows`.
 - `sources plan` tìm theo từng linh kiện trong `sources/BOM.csv` (biến áp: bản của hãng và bản cũ ở nhà phân phối; đèn; op-amp) và theo họ mạch: Gate `- family:` hoặc `# <donor> → <máy>`. `stage check S1` nêu tên biến áp, đèn chưa ai mở datasheet. `test_sources_plan`.
 - `gmk.py anchor specs`: số hãng in (đáp tuyến, méo, gain, mức vào/ra) thành dòng `targets.tsv`; `stage check S0` nêu số chưa có dòng, bỏ thì ghi `# skip ...: lý do`. `test_anchor_specs`.
