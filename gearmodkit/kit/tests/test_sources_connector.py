@@ -24,6 +24,15 @@ def path():
     rc, o = gmk('sources', 'add', 'c', 'sources/none.txt', '--root', P); chk('NEG no such file: FAIL names both places it looked in', rc == 1 and re.search(r'FAIL source file not found: pa/sources/none\.txt.*\bsources/none\.txt', o) and 'current folder' in o, (rc, o))
 
 
-ROWS = dict(path=path)
+def gear():
+    """1176: `init --name UA1176LN` made every search ask for "UA1176LN", a string no page holds"""
+    rc, o = gmk('init', 'g1', '--name', 'UA1176LN', '--gear', '1176LN'); plan = gmk('sources', 'plan', '--root', 'g1')[1]
+    chk('init --gear: the ledger title and the plan name the gear', rc == 0 and rd('g1/DECISIONS.md').startswith('# <Donor> → 1176LN |') and 'gear=1176LN ' in plan and '"1176LN" schematic' in plan and 'UA1176LN' not in plan, (rc, o, plan))
+    gmk('init', 'g2', '--name', 'MP573'); chk('without --gear the plugin name is searched, as before', 'gear=MP573 ' in gmk('sources', 'plan', '--root', 'g2')[1])
+    rc, o = gmk('init', 'g1', '--gear', 'LA-2A'); chk('NEG the ledger exists: --gear changes nothing and says so', rc == 0 and '→ 1176LN' in rd('g1/DECISIONS.md') and 'WARN' in o and '→' in o, (rc, o))
+    rc, o = gmk('init', 'g3', '--gear'); chk('NEG --gear without a name: refused, no traceback, no folder', rc != 0 and 'Traceback' not in o and not os.path.exists(os.path.join(TD, 'g3')), (rc, o))
+
+
+ROWS = dict(path=path, gear=gear)
 for n_ in sys.argv[2:] or ROWS: print(n_ + ': ' + ROWS[n_].__doc__); ROWS[n_]()
 print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)

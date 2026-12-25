@@ -538,7 +538,8 @@ def finish(out, bad, todo, accept_pending=0, release=True):
 
 # ---------------------------------------------------------------- v0.11: init, audit-diff, audit-mutate, curve-check
 def cmd_init(a):
-    """gmk.py init <proj_dir> [--name MyGear] [--code Mg01] [--comp-base] [--no-study]
+    """gmk.py init <proj_dir> [--name MyPlugin] [--gear "1176LN"] [--code Mg01] [--comp-base] [--no-study]
+    --gear: the name printed on the machine and in its manual (`sources plan`, `anchor specs` search it); default = --name.
     Bootstrap a new project with DECISIONS.md, CASE_STUDY.md, sync_map.tsv, sources/manifest.tsv, spice/models.lib (= kit audio_std.lib),
     netlist/, results/.
     With --comp-base: also scaffolds dsp/ from VDL_COMP_DSP_Base_1_0_4 and copies gmk_dk_runtime.h."""
@@ -546,9 +547,13 @@ def cmd_init(a):
     comp = '--comp-base' in a
     no_study = '--no-study' in a
     a = [x for x in a if x not in ('--comp-base', '--no-study')]
-    opt = {'--name': None, '--code': None}
+    opt = {'--name': None, '--code': None, '--gear': None}
     for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+        if k in a:
+            i = a.index(k)
+            if not (a[i + 1:i + 2] or [''])[0].strip() or a[i + 1].startswith('--'): usage_exit(f'FAIL {k} needs an argument')
+            opt[k] = a[i + 1]; del a[i:i + 2]
+    title = opt['--gear'] or opt['--name']
     if len(a) != 1 or a[0].startswith('-'): usage_exit(cmd_init.__doc__)   # `init --help` used to create a directory named --help
     dest = os.path.abspath(a[0])
     for sub in ('netlist', 'sources', 'spice', 'results', 'evidence'):
@@ -560,9 +565,10 @@ def cmd_init(a):
         dst_p = os.path.join(dest, dst_rel)
         if not os.path.exists(dst_p):
             shutil.copy2(os.path.join(KIT, 'templates', src_name), dst_p)
-            if src_name == 'DECISIONS.md' and opt['--name']:
-                txt = open(dst_p, encoding='utf8').read().replace('<Gear đích>', opt['--name'], 1)
+            if src_name == 'DECISIONS.md' and title:
+                txt = open(dst_p, encoding='utf8').read().replace('<Gear đích>', title, 1)
                 open(dst_p, 'w', encoding='utf8').write(txt)
+        elif src_name == 'DECISIONS.md' and opt['--gear']: print(f'WARN DECISIONS.md is already there: --gear not written, put the name in its title line `# <donor> → {title}`')
     lib_p = os.path.join(dest, 'spice', 'models.lib')                # Gate `lib:`; `src=` ids resolve in the kit ledger
     if not os.path.exists(lib_p): shutil.copy2(os.path.join(KIT, 'models', 'audio_std.lib'), lib_p)
     if comp:
