@@ -1,0 +1,32 @@
+# 2026-12-25T09:29:11Z cwd=/home/claude/lanes/A3 HEAD=9d53052 dirty=2
+$ python3 -I gearmodkit/kit/tests/test_sch_read.py gearmodkit/kit/tools/gmk.py
+  ok   without pdfplumber: rc 3 and the pip command
+  ok   two pages: every part and net, rc 0
+  ok   lvs against the first netlist: match
+  ok   values from the BOM, kit format, name of the PDF and its sha256
+  ok   a crossing without a dot: not joined, counted
+  ok   crossing: a line across two wires, no dots
+  ok   crossing: the same, drawn in pieces that end on the crossing
+  ok   crossing: with a dot it is one net
+  ok   crossing on a page without any dot: rc 1, place named
+  ok   two pin numbers exchanged: the reading shows it
+  ok     and lvs FAILs
+  FAIL a pin without a number: rc 1, U1a named, draft row with places :: ('EYE U1a: a pin without a number\nFAIL sch_read | 6 parts (0 by eye), 6 nets -> e.net | 1 point(s) need the eye: complete the rows of e.net.eye\n', 'U1 TL072 TL072 ?=1:220.0,98.0 1=1:248.0,105.0 2=1:220.0,112.0\n')
+  FAIL   the completed row settles it :: read.py", line 237, in <module>\n    if __name__ == \'__main__\': main()\n                               ~~~~^^\n  File "/home/claude/lanes/A3/gearmodkit/kit/tools/extra/sch_read.py", line 211, in main\n    t = pages[pg].th if pg in pages else 0; c = [(math.dist([max(b[i], min(p[i], b[i + 2])) for i in (0, 1)], p), (pg, i)) for i, b in enumerate(pages[pg].segs if t else [])] + [(math.dist(k[1], p), k) for k in list(up) if k[0] == pg and isinstance(k[1], tuple)]; d, ks[n or len(ks)] = min(c, default=(9, 0))\n                                                                                                                                                                                                                                                                                              ~~~^^^^^^^^^^^^^^^^^^^\nTypeError: \'<\' not supported between instances of \'tuple\' and \'int\'\n')
+  ok   a scan: rc 1, says so
+  ok   a line through both plates of C1: rc 1, a cut row
+  ok     the cut row settles it
+  ok   a symbol without a ref, a ref that is not drawn: rc 1, both named
+  ok   a shape it does not know: rc 1, the ref and its wire ends
+  ok     the completed row settles it
+  ok   eye row refused: a net name in place of a place
+  ok   eye row refused: a row left as drafted
+  ok   eye row refused: a place without a wire
+  ok   eye row refused: skip without a reason
+  ok   a ref of the scope file is not asked for
+  ok   bad call ('a.pdf',): no traceback, rc not 0
+  ok   bad call ('none.pdf',): no traceback, rc not 0
+  ok   bad call ('a.csv',): no traceback, rc not 0
+  ok   bad call ('a.pdf',): no traceback, rc not 0
+FAIL: a pin without a number: rc 1, U1a named, draft row with places;   the completed row settles it
+rc=1

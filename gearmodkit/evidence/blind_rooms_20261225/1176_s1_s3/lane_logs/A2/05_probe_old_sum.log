@@ -1,0 +1,9 @@
+$ /home/claude/lanes/log_A2/probe.sh MP573 gdiy=gdiy.txt=designer, https://groupdiy.com/threads/mp573-is-there.40529
+# 2026-12-25T09:17:11Z HEAD 361d2d4 dirty: 
+--- anchor specs 
+# 1 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-6	0	res=1	gdiy	service_manual	Total max gain: 6dB (input TX) + 35dB (stage 1) + 25dB (stage 2) + 4dB (output TX) = 70dB
+rc=0
+--- stage check S0 with these rows
+S0          FAIL: missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+rc=0

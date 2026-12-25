@@ -1,0 +1,18 @@
+$ handscripts/fetch_match.sh https://mouser.com/datasheet/2/308/MMBD1501A-1301290.pdf https://mouser.com/ds/2/149/mmbd1504a-302507.pdf https://docs.rs-online.com/53c2/0900766b816f7a80.pdf https://www.mouser.com/datasheet/2/149/MMBD1503A-195751.pdf https://docs.rs-online.com/e76b/0900766b810e258b.pdf https://mouser.com/datasheet/2/308/1/MMBD1501_D-2315753.pdf https://onsemi.com/pdf/datasheet/mmbd1501-d.pdf http://gyraf.dk/gy_pd/1176/1176.pdf https://mediadl.musictribe.com/x.pdf http://classes.berklee.edu/mpe/pdf_files/manuals_pdf/urei_1176ln.pdf http://waltzingbear.com/Schematics/Urei/Urei_1176_page_1.JPG https://medias.audiofanzine.com/files/urei-1176ln-manual-473204.pdf
+200 300441 0e76b1bace51 no-match https://mouser.com/datasheet/2/308/MMBD1501A-1301290.pdf
+curl: (92) HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR (err 2)
+000   no-match https://mouser.com/ds/2/149/mmbd1504a-302507.pdf
+200 301829 0d15ffd23f5d no-match https://docs.rs-online.com/53c2/0900766b816f7a80.pdf
+curl: (92) HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR (err 2)
+000   no-match https://www.mouser.com/datasheet/2/149/MMBD1503A-195751.pdf
+200 89265 ef0d54684f32 no-match https://docs.rs-online.com/e76b/0900766b810e258b.pdf
+200 326289 163691c63fb3 no-match https://mouser.com/datasheet/2/308/1/MMBD1501_D-2315753.pdf
+200 257240 78d0fa6c91dd no-match https://onsemi.com/pdf/datasheet/mmbd1501-d.pdf
+200 313678 a6656dff26ed no-match http://gyraf.dk/gy_pd/1176/1176.pdf
+curl: (56) CONNECT tunnel failed, response 502
+000   no-match https://mediadl.musictribe.com/x.pdf
+curl: (6) Could not resolve host: classes.berklee.edu
+000   no-match http://classes.berklee.edu/mpe/pdf_files/manuals_pdf/urei_1176ln.pdf
+200 93058 f471f6063e22 no-match http://waltzingbear.com/Schematics/Urei/Urei_1176_page_1.JPG
+200 120227 9801ff228392 no-match https://medias.audiofanzine.com/files/urei-1176ln-manual-473204.pdf
+rc=1

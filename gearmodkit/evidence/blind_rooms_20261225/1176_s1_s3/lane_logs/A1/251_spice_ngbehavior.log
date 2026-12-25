@@ -1,0 +1,30 @@
+$ timeout 200 python3 -I gearmodkit/kit/tests/test_spice_ngbehavior.py gearmodkit/kit/tools/gmk.py
+HEAD 301b9e2 dirty: 
+test_allowed_ngbehavior_default_empty (__main__.TestSpiceNgbehavior.test_allowed_ngbehavior_default_empty) ... ok
+test_check_deck_ngbehavior (__main__.TestSpiceNgbehavior.test_check_deck_ngbehavior) ... ok
+test_fit_curve_blocks_bad_deck_before_exec (__main__.TestSpiceNgbehavior.test_fit_curve_blocks_bad_deck_before_exec) ... /home/claude/lanes/A1/gearmodkit/kit/tools/fit_curve.py:613: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_curve_tbina33_/pentode_batch.cir' mode='w' encoding='utf-8'>
+  open(cir, 'w', encoding='utf-8').write(deck)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_fit_curve_blocks_bad_log_output (__main__.TestSpiceNgbehavior.test_fit_curve_blocks_bad_log_output) ... /home/claude/lanes/A1/gearmodkit/kit/tools/fit_curve.py:613: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_curve_nkhzexno/pentode_batch.cir' mode='w' encoding='utf-8'>
+  open(cir, 'w', encoding='utf-8').write(deck)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/fit_curve.py:613: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_curve_18b97b12/pentode_batch.cir' mode='w' encoding='utf-8'>
+  open(cir, 'w', encoding='utf-8').write(deck)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_guard_ngbehavior_allows_explicit_allowlist (__main__.TestSpiceNgbehavior.test_guard_ngbehavior_allows_explicit_allowlist) ... ok
+test_guard_ngbehavior_refuses_disallowed (__main__.TestSpiceNgbehavior.test_guard_ngbehavior_refuses_disallowed) ... ok
+test_inline_comment_is_not_a_setting (__main__.TestSpiceNgbehavior.test_inline_comment_is_not_a_setting) ... ok
+test_parse_ngbehavior_variants (__main__.TestSpiceNgbehavior.test_parse_ngbehavior_variants) ... ok
+test_run_ngspice_blocks_bad_deck_before_exec (__main__.TestSpiceNgbehavior.test_run_ngspice_blocks_bad_deck_before_exec) ... ok
+test_run_ngspice_blocks_bad_log_output (__main__.TestSpiceNgbehavior.test_run_ngspice_blocks_bad_log_output) ... /home/claude/lanes/A1/gearmodkit/kit/tools/gmk/spice.py:426: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_hyylusye/x.cir' mode='w' encoding='utf-8'>
+  p = os.path.join(d, 'x.cir'); open(p, 'w', encoding='utf-8').write(text)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.033s
+
+OK
+rc=0

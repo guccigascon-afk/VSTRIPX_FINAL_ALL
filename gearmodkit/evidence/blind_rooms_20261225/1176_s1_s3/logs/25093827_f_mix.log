@@ -1,0 +1,4 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources fetch web https://mixonline.com/recording/1176-revision-history-372048 --quote The\ extremely\ rare\ Rev\ A\ \(first\ produced\ on\ June\ 20\,\ 1967\)\ with\ serial\ numbers\ 101-125\ is\ the\ origin --root .
+logged S012 [web] https://mixonline.com/recording/1176-revision-history-372048 OPENED FOUND tool=kit-fetch evidence=sources/ev/S012.txt sha=84b446319fb6
+saved 8/8 content image(s) next to the evidence: LOOK at them (Read) before concluding
+rc=0

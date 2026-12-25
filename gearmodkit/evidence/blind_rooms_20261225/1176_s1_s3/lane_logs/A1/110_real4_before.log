@@ -1,0 +1,40 @@
+$ /home/claude/lanes/log_A1/real4.sh
+HEAD 41e5831 dirty: 
+8d40ec3b0e1756a1da8866643d108c918624ce34a8928896d2e81e4546fa6e70  /home/claude/lanes/log_A1/real/apify.txt
+dc79288ffcfdbf3be6cfe9ddae18f25044696112aa4b5bd2417209c5f6bf1422  /home/claude/lanes/log_A1/real/bright.txt
+1f5d31715b660c98b5dc962c891beb0dd40be4d37ef840c15deb5fdd712990ee  /home/claude/lanes/log_A1/real/parallel.txt
+d6f398055e14fbd25c8ab8b2af1a6c52205ebe8750ff490d64ceaf9d3a4bee8d  /home/claude/lanes/log_A1/real/tinyfish.txt
+$ sources attach web /home/claude/lanes/log_A1/real/tinyfish.txt
+FAIL keyword(s) ['wikipedia', 'wiki', 'dynamic', 'range'] on the page but --quote missing/short/not verbatim in the text. Not logged. Text in sources/ev/_pending/50f68c4aee8b.txt: read it, copy one real line (>=20 chars), run again. [https://en.wikipedia.org/wiki/Dynamic_range_compression]
+logged S001 [web] https://en.wikipedia.org/wiki/Transformer#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=a79fe7bdec1a
+rc=1
+$ sources attach web /home/claude/lanes/log_A1/real/apify.txt
+FAIL ? was not opened: JSON that does not parse (cut or edited?). Not logged.
+rc=1
+$ sources attach web /home/claude/lanes/log_A1/real/bright.txt
+FAIL keyword(s) ['wikipedia', 'wiki', 'dynamic', 'range'] on the page but --quote missing/short/not verbatim in the text. Not logged. Text in sources/ev/_pending/50f68c4aee8b.txt: read it, copy one real line (>=20 chars), run again.
+rc=1
+$ sources attach web /home/claude/lanes/log_A1/real/parallel.txt
+FAIL keyword(s) ['wikipedia', 'wiki', 'dynamic', 'range'] on the page but --quote missing/short/not verbatim in the text. Not logged. Text in sources/ev/_pending/50f68c4aee8b.txt: read it, copy one real line (>=20 chars), run again.
+rc=1
+S001	web	https://en.wikipedia.org/wiki/Transformer#browser	OPENED	2026-12-25	sources/ev/S001.txt	321eb0906001174fac5e9548ef3f3fc5bc7a095155e7e470f5cba3c93e919940	FOUND	tool=browser
+# capture: tool=browser text_bytes=65462 shots=0 from=tinyfish.txt file_sha=d6f398055e14 body_sha=e7d6f0280f13381d0d18ea1804f7caad234a32c4b392549ccc80291a8da55e46
+# quote: component that transfers electrical energy
+50f68c4aee8b.txt
+== P/sources/ev/_pending/50f68c4aee8b.txt
+**Dynamic range compression** ( **DRC** ) or simply **compression** , is an [audio signal processing](https://en.wikipedia.org/wiki/Audio_signal_processing "Audio signal processing") operation that re
+
+A dedicated electronic hardware unit or audio software that applies compression is called a **compressor** . In the 2000s, compressors became available as software plugins that run in [digital audio w
+
+Compression is used to improve performance and clarity in [public address systems](https://en.wikipedia.org/wiki/Public_address_system "Public address system") , as an [effect](https://en.wikipedia.or
+
+## Types
+== P/sources/ev/S001.txt
+From Wikipedia, the free encyclopedia
+
+Device to couple energy between circuits
+
+
+
+This article is about the electrical component. For other uses, see Transformer (disambiguation).
+rc=0

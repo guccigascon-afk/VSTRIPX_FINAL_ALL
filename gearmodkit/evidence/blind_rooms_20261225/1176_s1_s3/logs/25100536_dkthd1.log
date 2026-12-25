@@ -1,0 +1,11 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py dk thd /home/claude/room1176/work/UA1176LN/netlist/UA1176LN_R3.net --models /home/claude/room1176/work/UA1176LN/spice/models.lib --map /home/claude/room1176/work/UA1176LN/sync_map.tsv --in IN --out OUT --load OUT=600 --set R1=1\,R23=1\,SW9=LO --f 1000 --levels -33
+# gmk 0.16.31 dk | netlist /home/claude/room1176/work/UA1176LN/netlist/UA1176LN_R3.net sha256 c8fc8f5e | set R1=1,R23=1,SW9=LO | models /home/claude/room1176/work/UA1176LN/spice/models.lib f700e67c | map /home/claude/room1176/work/UA1176LN/sync_map.tsv | load OUT=600 | rs 0
+# floating at DC (common mode held by GMIN only): -
+# devices 14 (nl dims 25) | states 29 | core (target-fit, UNVERIFIED): off | ignored params (axis b): 1N914: CJO M TT; FDH333: -; 2N5457: -; 2N3707: CJC CJE CJS EG FC IRB ITF MJC MJE MJS PTF RBM TF TR VJC VJE VJS VTF XCJC XTB XTF XTI; 2N3391: CJC CJE MJC MJE VJC VJE; 2N3707_LOW: CJC CJE CJS EG FC IRB ITF MJC MJE MJS PTF RBM TF TR VJC VJE VJS VTF XCJC XTB XTF XTI; 2N3053: -
+# models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N3707_LOW PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED
+# f 1000 Hz | in IN out OUT | level at input | 30 periods, last 10 analysed | fs 256000 (256/period)
+# WARN not settled at -33 dBu (last two windows differ > 0.3 dB): raise --per
+# newton: 7680 samples, mean 3.00 it, max 3, not converged 0 | op ok | equilibrated cond(Aw) 4.56e+07
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-33,11.275,44.275,-80.64,-98.56,-98.02,-100.07,-101.53,-102.92
+rc=0

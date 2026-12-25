@@ -1,0 +1,12 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/extra/s1_check.py bom-diff netlist/UA1176LN_R1.net sources/BOM.csv --board MAIN --ignore-file sources/scope.tsv --allow T1:1.5811:1=UTC\ O-12\,T2:20:1=UA-5002
+FAIL scope.tsv line 14: SW4A is in the netlist, so it is modelled: check it, do not ignore it
+FAIL scope.tsv line 15: SW4B is in the netlist, so it is modelled: check it, do not ignore it
+FAIL scope.tsv line 16: SW9 is in the netlist, so it is modelled: check it, do not ignore it
+FAIL scope.tsv line 17: RT2F is in the netlist, so it is modelled: check it, do not ignore it
+FAIL MAIN.SW12A: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW12B: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW20A: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW20B: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW8A: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW8B: in netlist (SWITCH SPDT) but missing in BOM
+rc=1

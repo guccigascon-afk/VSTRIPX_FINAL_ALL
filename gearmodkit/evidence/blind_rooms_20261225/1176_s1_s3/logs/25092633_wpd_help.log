@@ -1,0 +1,105 @@
+$ node scripts/digitize/cli.js --help
+  node scripts/digitize/cli.js <command> [options]
+
+  prepare <file|folder>... --out <dir> [--scale 3] [--pages 1,3-5]
+      Images and PDFs (folders: every image/PDF inside) -> PNGs in
+      <dir>/images, one per image or PDF page, listed in <dir>/manifest.json.
+  crop <image> --box x0,y0,x1,y1 --out <png> [--scale 1]
+      Cut a figure out of a page.
+  grid <image> --out <png> [--box x0,y0,x1,y1] [--step px] [--zoom z]
+      The image (or a zoomed part) with a labelled pixel grid, to read
+      positions off by eye.
+  lines <image> [--box x0,y0,x1,y1] [--min-length 0.2] [--raw]
+      Long horizontal/vertical lines (axes, frame, grid lines) and the tick
+      marks on them, with exact pixel positions, one line each. Lines at
+      another angle than the axes (usually pieces of data) are left out;
+      --raw lists every line as JSON.
+  colors <image> [--box x0,y0,x1,y1] [--top 12] [--json]
+      The colors in a region (series colors first, then gray/black), one
+      line each, with the share of anti-aliased edge pixels and a
+      suggested color distance.
+  figures <page.png> [--crop <dir>] [--json]
+      The figures on a document page (a rendered PDF page): each plot with
+      its labels, legend and titles, not the body text or caption; panels
+      of one figure together. --crop writes <dir>/<page>-fig<k>.png.
+  panels <image> [--json]
+      The plots of a multi-panel figure in reading order: each frame (box
+      or x/y axes) and a crop box with room for its tick labels, to crop
+      or pass as --box.
+  series <image> [--box x0,y0,x1,y1] [--top 12] [--json]
+      The plot frame, the legend (entries: swatch color, kind, label box)
+      and one line per color: what it draws in the plot area with text and
+      legend left out (line, dashed, dotted, markers, line+markers, bars,
+      area, mixed), stroke width or marker size and shape, x coverage, the
+      suggested color distance and its legend entry; says when the chart
+      looks like a pie/donut or box plots.
+  axes <image> [--out <png>] [--labels "x:0,2,4 y:0.1,1,10"] [--montage] [--min-length 0.25] [--json]
+      The XY calibration: the plot frame, the major/minor tick marks on its
+      bottom and left lines (grid lines when there are none), their even
+      spacing, log spacing of minor ticks, and the tick labels read
+      (wpd.labelReader, checked against the tick spacing): "proposed:"
+      values, and when both axes are sure, the axes spec fragment right
+      away. Otherwise (or with --montage) one numbered montage of the tick
+      labels (default <image>-labels.png): read the labels, then --labels
+      with one value per major tick (x left to right, y bottom to top; _
+      skips a tick) prints an axes spec fragment: the end ticks calibrate,
+      the others are checks.
+  draft <image> [--clean] [--panel n [--append]] [--labels "x:... y:..." --names "L1:A,L2:B" --out <spec.json>] [--name N] [--json]
+      Start here. Without --labels: the axes, the grid, the data colors,
+      the tick labels read (proposed values; sure ones fill the next
+      command) and one montage of the tick labels not read for sure and the
+      legend labels (tags x1.., y1.., L1..). With them (or --out alone and
+      tick labels read for sure): writes a spec (axes from the ticks, a dataset per
+      data color over the plot area, algorithm auto, curves near "all"
+      for several curves of a color, ignoreGrid for colors of the grid's).
+      --clean: scans: the edits they need (straighten, flatten the paper,
+      remove specks) applied first and saved in the spec ("imageEdits").
+      --panel n: panel n of a multi-panel figure (the panels command), its
+      axes named "Panel n"; --append adds it to the spec at --out.
+  polar <image> [--out <png>] [--labels "r:0.2,0.4 a:0,45"] [--json]
+      A polar plot's grid: the center (sub-pixel, from circle fits of the
+      rings), the rings' radii, the spokes' angles, and a montage of their
+      labels (tags r1.. inner to outer, a1.. counterclockwise from east;
+      default <image>-labels.png). --labels with one value per ring and
+      spoke (_ skips one; 45° reads as 45) prints a polar axes spec
+      fragment: origin, p1/p2 on valued rings at valued angles, checks.
+  profile <image> --color C (--x 101,215 | --y 300) [--distance D] [--box B] [--json]
+      Runs of a color down columns (--x) or along rows (--y): where a line
+      crosses, how thick it is, which of two crossing lines is where. One
+      line per column/row. The distance defaults to the palette's.
+  pixels <image> --box x0,y0,x1,y1 [--color C] [--distance D]
+      A small box (at most 160x100 px) as characters, one per pixel: with
+      --color, '#' the color, '+' its edges, '.' other; without, a letter
+      per palette color ('.' background, ':' blends).
+  snap <image> --at x,y[;x,y...] [--radius 8] [--color C] [--distance D] [--json]
+      The exact position of what is near each approximate pixel: a marker
+      center, a point on a line's middle, a crossing (tick on an axis,
+      grid corner), a bar's edge at half coverage or its corner. With
+      --color only ink of that color. Points of a spec take "snap": true.
+  vectors <pdf> [--page 1] [--scale 3] [--box x0,y0,x1,y1] [--json]
+      A vector figure in a PDF page, read from its drawing: one line per
+      series (line, markers, bars, area) with its style, point count, bbox
+      and plot frame, and per frame the axes from the tick marks and their
+      numeric labels (an axes spec fragment). Coordinates are those of the
+      page rendered by prepare at --scale; with --box (page px), those of
+      `crop --box` at scale 1. Datasets take the exact points with
+      "vector": {"pdf": ..., "page": ..., "series": k}.
+  run <spec.json> [--out <dir>] [--project] [--projects-dir <dir>]
+                  [--export csv,xlsx,mat,python,json] [--overwrite] [--hide-masks]
+                  [--quiet] [--issue-views] [--set path=value ...]
+      Calibrate and digitize as the spec says. Writes <dir>/results.json and
+      <dir>/overlay-<image>.png (points, calibration and masks drawn on the
+      image; --hide-masks leaves the mask areas out). --project writes
+      <projects-dir>/<name>.tar.gz (default: ./projects); --export writes
+      <dir>/<name>.<ext>. --quiet prints one line per axes and dataset.
+      Each extracted dataset is checked by drawing its points back over its
+      color's ink: the share of ink explained, unexplained ink regions,
+      points off the ink, jumps (switching curves). --issue-views writes
+      <dir>/issues.png with only the flagged spots, cropped from the overlay.
+      --set changes the spec file first, e.g.
+      --set "datasets[0].extract.distance=90" --set "datasets[Series A].extract.params.xStep=5"
+      (quoted; a value is read as JSON when it parses, otherwise as text).
+
+Uses Playwright's Chromium if installed (npx playwright install chromium),
+otherwise Google Chrome.
+rc=1

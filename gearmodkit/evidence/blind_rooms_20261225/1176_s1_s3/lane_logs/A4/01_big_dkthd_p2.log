@@ -1,0 +1,12 @@
+$ timeout 200 python3 -I gearmodkit/kit/tools/gmk.py dk thd /home/claude/lanes/log_A4/w/big.net --models gearmodkit/kit/models/audio_std.lib --map /home/claude/lanes/log_A4/w/big_map.tsv --gnd 0V --in IN --out OUT --levels -60 --per 3 --ana 1 --ppc 512
+# HEAD 3e7edd4 dirty=0 2026-12-25T10:06:25Z
+# gmk 0.16.31 dk | netlist /home/claude/lanes/log_A4/w/big.net sha256 86c0c85f | set - | models gearmodkit/kit/models/audio_std.lib c2bdb84a | map /home/claude/lanes/log_A4/w/big_map.tsv | load - | rs 0
+# floating at DC (common mode held by GMIN only): S0_PX | S1_PX
+# devices 23 (nl dims 38) | states 19 | core (target-fit, UNVERIFIED): off | ignored params (axis b): 1N4148: CJO M TT; 2N4416: CGD CGS; BC550C: CJC CJE EG FC IRB ITF MJC MJE RBM TF VJC VJE VTF XCJC XTB XTF XTI; BC557B: CJC CJE CJS EG FC IRB ITF MJC MJE MJS PTF RBM TF TR VJC VJE VJS VTF XCJC XTB XTF XTI
+# models not VERIFIED (source and fit range in the .lib): 1N4148 UNVERIFIED, 2N4416 UNVERIFIED, BC550C UNVERIFIED, BC557B UNVERIFIED
+# f 1000 Hz | in IN out OUT | level at input | 3 periods, last 1 analysed | fs 512000 (512/period)
+# WARN not settled at -60 dBu (last two windows differ > 0.3 dB): raise --per
+# newton: 1536 samples, mean 2.00 it, max 2, not converged 0 | op ok | equilibrated cond(Aw) 8.29e+06
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-60,-32.533,27.467,-33.45,-36.97,-39.47,-41.41,-42.99,-44.33
+rc=0 seconds=4.707798929

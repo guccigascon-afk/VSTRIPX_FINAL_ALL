@@ -1,0 +1,2 @@
+# test_slim_portable in a COPY of the worktree whose MANIFEST is updated (the worktree itself is left alone, as asked)
+D=$(mktemp -d); cp -r /home/claude/lanes/A3/gearmodkit $D/; cd $D/gearmodkit; python3 -I kit/tools/gmk.py manifest --update | tail -3; python3 -I kit/tests/test_slim_portable.py kit/tools/gmk.py; echo "test rc=$?"; stat -c 'slim %s' $(python3 -I make_slim.py --out $D/s.zip >/dev/null; echo $D/s.zip); rm -rf $D

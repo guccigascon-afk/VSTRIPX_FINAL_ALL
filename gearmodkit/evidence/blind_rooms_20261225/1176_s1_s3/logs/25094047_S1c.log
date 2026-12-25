@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py stage check S1 --root .
+== gmk 0.16.31 stage check S1
+DECISIONS   DECISIONS.md | netlist R2 c4d3933d
+S1          FAIL: T1 O-12: nobody looked for its datasheet curves yet: search the row(s) P0026 of `gmk.py sources plan`, then `gmk.py sources fetch datasheet <url> --plan P0026` for each page opened (nothing there: it logs NOT_FOUND)
+current     S1
+=> FAIL
+rc=1

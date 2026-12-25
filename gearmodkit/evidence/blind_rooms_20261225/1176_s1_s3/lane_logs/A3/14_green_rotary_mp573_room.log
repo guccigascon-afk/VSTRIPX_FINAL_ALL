@@ -1,0 +1,4 @@
+# 2026-12-25T09:53:40Z cwd=/home/claude/lanes HEAD=d6c18ff dirty=0
+$ bash log_A3/mp573_bomdiff.sh
+PASS | 154 BOM refs | 125 netlist instances | 0 mismatches | ignored=55
+rc=0

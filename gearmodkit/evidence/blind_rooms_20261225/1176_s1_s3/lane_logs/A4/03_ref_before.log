@@ -1,0 +1,8 @@
+$ /home/claude/lanes/log_A4/ref.sh /home/claude/lanes/log_A4/w/old/gearmodkit/kit before
+# HEAD 3e7edd4 dirty=0 2026-12-25T10:07:23Z
+ce_bjt rc=0 seconds=94.547834528 => PASS audit-diff
+jfet_cs rc=1 seconds=6.083840100    Check that these values are real for the part (datasheet), then write `MODEL GAP` with these numbers in the Gap list of DECISIONS.md.
+opto_comp rc=0 seconds=5.383688329 => PASS audit-diff
+triode_12ax7 rc=0 seconds=7.300696865 => PASS audit-diff
+xfmr_amp rc=1 seconds=2.055836146 => FAIL audit-diff (7 row(s) above tolerance)
+discrete_preamp rc=0 seconds=19.831761169 => PASS audit-diff

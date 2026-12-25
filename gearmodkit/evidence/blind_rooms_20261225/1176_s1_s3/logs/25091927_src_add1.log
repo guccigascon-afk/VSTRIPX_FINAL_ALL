@@ -1,0 +1,3 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources add ds_mmbd1501 sources/ds_mmbd1501.pdf --page 2 --note Fairchild\ MMBD1500\ series\ Rev.\ B3\ \(2001\):\ Fig.3\,\ Fig.4\ VF\ vs\ IF\ 1\ uA\ to\ 10\ mA\;\ https://docs.rs-online.com/e76b/0900766b810e258b.pdf\;\ the\ copy\ with\ sha\ 11b0ded9\ was\ not\ found\ again --root /home/claude/room1176/work/UA1176LN
+updated ds_mmbd1501 (file, sha=a66f0aec) -> /home/claude/room1176/work/UA1176LN/sources/manifest.tsv
+rc=0

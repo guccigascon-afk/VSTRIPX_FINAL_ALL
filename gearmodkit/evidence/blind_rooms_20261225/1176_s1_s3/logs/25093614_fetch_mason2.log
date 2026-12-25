@@ -1,0 +1,5 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources fetch bench https://www.masonaudio.org/diy/comp1176 --quote The\ calculation\ of\ the\ \"real\ ratio\"\ was\ made\ measuring\ the\ relative\ change\ in\ Output\ for --root .
+logged S008 [bench] https://www.masonaudio.org/diy/comp1176 OPENED FOUND tool=kit-fetch evidence=sources/ev/S008.txt sha=76b63bd14c6f
+saved 12/20 content image(s) next to the evidence: LOOK at them (Read) before concluding
+NOTE 20 content image(s) on the page: data may live in them -> `sources attach bench https://www.masonaudio.org/diy/comp1176 --text FILE --shot PNG` (audit FAILs without it)
+rc=0

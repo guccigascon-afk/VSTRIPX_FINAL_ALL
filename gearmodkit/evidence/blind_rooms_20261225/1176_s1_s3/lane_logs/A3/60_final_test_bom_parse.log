@@ -1,0 +1,235 @@
+# 2026-12-25T09:52:56Z cwd=/home/claude/lanes/A3 HEAD=d6c18ff dirty=0
+$ python3 -I gearmodkit/kit/tests/test_bom_parse.py gearmodkit/kit/tools/gmk.py
+PASS ref-first table with a header, wrapped refs, second page shifted
+PASS   not-fitted refs: status nc, qty 0
+PASS   every line not read is listed with its number
+PASS   a value taken from the description is said
+PASS   printed value kept next to the cleaned one
+PASS qty-first table with a header
+PASS ref-first table without a header
+PASS qty-first table without a header
+PASS multi-column list
+PASS   its title line is listed
+PASS multi-column, ref and value one space apart
+PASS one part per line, single spaces
+PASS spreadsheet export (comma)
+PASS   its unreadable ref row is a FAIL line
+PASS spreadsheet export (semicolon, value first)
+PASS a ref with two values: rc 1, both values and lines named
+PASS a ref twice with the same value is one part
+PASS refs with no value: rc 1, named, not guessed
+PASS wrapped refs that do not add up to the qty: rc 1, not joined
+PASS a list with an unreadable ref: rc 1, line shown
+PASS `Q1 J201`: list or part number? rc 1, line shown
+PASS printed qty != number of refs is said
+PASS a type that is a bare number, qty beside it
+PASS value between words; two values are never picked from
+PASS a list whose last ref stands on the next line
+PASS no qty column: only a comma joins
+PASS letters behind the number are read where the header names the ref column
+PASS a rating alone is not turned into a value
+PASS spreadsheet export without a header, empty cells
+PASS D1 dropped part: 'R1 10k R2 22k R3 47k'
+PASS D1 dropped part: 'R1 10k, R2 22k, R3 47k'
+PASS D1 dropped part: 'R1=10k R2=22k'
+PASS D1 dropped part: 'C1 100n; C2 10n'
+PASS D1 dropped part: 'R1 thru R5    10k'
+PASS D1 dropped part: 'R6 ~ R8    22k'
+PASS D1 dropped part: 'R9:R11    4k7'
+PASS D1 dropped part: 'R15 bis R17  2k2'
+PASS D1 dropped part: 'D1 ~ D4    1N4148'
+PASS D1 dropped part: 'R1    10k    1    R2'
+PASS D1 dropped part: 'Q1 BC550 Q2 BC560'
+PASS D1 dropped part: 'C1 100n R5'
+PASS D1 dropped part: 'R1 10k r2 22k'
+PASS D1 dropped part: 'R1    R2'
+PASS D1 dropped part under a header
+PASS D1 two parts on a line, value first: R1 is no lead spacing
+PASS D1 two parts on a line, value first, ref last
+PASS D1 a ref read elsewhere, here with another value
+PASS D1 control: refs in a remark, part markings, sizes and series are no dropped parts
+PASS   a lead spacing that is no known ref is said
+PASS D1 control: endings of order codes are no refs
+PASS D2 the cell under the value header, words one space apart
+PASS D2 the cell under the value header, columns
+PASS D2 the cell under the value header, one space
+PASS D2 the value column wins over the comment column
+PASS D2 more words than the header has columns
+PASS D2 fewer cells than the header has columns
+PASS D2 no header: a size before the value
+PASS D2 no header: a package before the type
+PASS D2 no header: value, refs, qty
+PASS D2 two values beside one ref
+PASS D2 a type or value that is a bare number, header without qty ('   ')
+PASS D2 a type or value that is a bare number, header without qty (' ')
+PASS D2 a unit one space off is no extra column
+PASS D2 a header, but a row of other word count: 1 or 2?
+PASS D2 no header: 555, a qty or the type?
+PASS D2 no header: 555 behind a qty
+PASS D2 no header: a value of 1 beside a chip size
+PASS D2 no header: which cell is the value? 'R1   1   47'
+PASS D2 no header: which cell is the value? '47   R3   1'
+PASS D2 no header: which cell is the value? '3   R1-R2   2'
+PASS D2 no header: which cell is the value? 'R1   Resistor 1%   47   1'
+PASS D2 no header: which cell is the value? '1M   R1   1'
+PASS D2 no header: which cell is the value? '47 R1 R2 R3 3'
+PASS D2 no header: which cell is the value? 'Q1   NPN transistor   2N3904   1'
+PASS D2 no header: which cell is the value? 'U1   Op-amp   TL072   1'
+PASS D2 control: no header, a plain number that can only be the value
+PASS D2 no header: item and qty before the ref are no value
+PASS D2 control: the same value written twice
+PASS D2 a range or a thousands mark: 10-100k
+PASS D2 a range or a thousands mark: 10 - 100k
+PASS D2 a range or a thousands mark: 10–100k
+PASS D2 a range or a thousands mark: 10..100k
+PASS D2 a range or a thousands mark: 10 to 100k
+PASS D2 a range or a thousands mark: 1,000uF
+PASS D2 a range or a thousands mark: 4,700
+PASS D2 a range or a thousands mark: 10,000 µF
+PASS D2 control: a decimal comma, a voltage behind a dash
+PASS D3 `not fitted` in a remark = nc
+PASS D3 `not fitted` in a remark = nc
+PASS D3 `not fitted` in a remark = nc
+PASS D4 a line that holds a part is no mere note: '10k = R1, R2, R3'
+PASS D4 a line that holds a part is no mere note: 'r1 10k'
+PASS D4 a line that holds a part is no mere note: 'R001 10k'
+PASS D4 a line that holds a part is no mere note: 'RTERM 100k'
+PASS D4 a line that holds a part is no mere note: 'RLOW / RHIGH   68K'
+PASS D4 a line that holds a part is no mere note: 'TL072 = U1, U2'
+PASS D4 a line that holds a part is no mere note: 'XF1 A262A3C'
+PASS D4 a line that holds a part is no mere note: '100nF   7   Capacitor Ceramic'
+PASS D4 less usual prefixes are read
+PASS D4 control: titles, screws and sockets stay notes
+PASS   all six listed
+PASS D5 an item number is no qty
+PASS D5 item, qty, value, refs
+PASS D5 qty written and no false qty note (header)
+PASS D5 qty written and no false qty note (header without a qty column)
+PASS D5 qty written and no false qty note (no header)
+PASS unit R1 10 kΩ
+PASS unit R1   10 kΩ
+PASS unit R1 2.2 MΩ
+PASS unit R1   2.2 MΩ
+PASS unit R1 10 kohm
+PASS unit R1   10 kohm
+PASS unit R1 10 kOhm 1%
+PASS unit R1   10 kOhm 1%
+PASS unit R1 10 K Ohms
+PASS unit R1   10 K Ohms
+PASS unit R1 2.2 Mohm
+PASS unit R1   2.2 Mohm
+PASS unit R1 2.2 Meg
+PASS unit R1   2.2 Meg
+PASS unit R1 1 meg 5%
+PASS unit R1   1 meg 5%
+PASS unit R1 4,7 kilohm
+PASS unit R1   4,7 kilohm
+PASS unit R1 1 megohm
+PASS unit R1   1 megohm
+PASS unit R1 470 Ω
+PASS unit R1   470 Ω
+PASS unit R1 100 ohms 1W
+PASS unit R1   100 ohms 1W
+PASS unit R1 47kohm
+PASS unit R1   47kohm
+PASS unit R1 2.2Meg
+PASS unit R1   2.2Meg
+PASS unit R1 5 mΩ
+PASS unit R1   5 mΩ
+PASS unit R1 10 k�
+PASS unit R1   10 k�
+PASS unit C1 4.7 uf
+PASS unit C1 100 pf 50V
+PASS unit C1 100 n film
+PASS unit C1 10 uF/25V
+PASS unit words under a header
+PASS a unit that is not read: 'C1 10 microfarad'
+PASS a unit that is not read: 'C1   10 microfarad'
+PASS a unit that is not read: 'C1 10 mfd'
+PASS a unit that is not read: 'C1 100 mmf'
+PASS a unit that is not read: 'C1 10 MF'
+PASS a unit that is not read: 'C1   10MF'
+PASS a unit that is not read: 'C1 10 mf'
+PASS a unit that is not read: 'C1 100 N'
+PASS a unit that is not read: 'C1 4.7 �F'
+PASS a unit that is not read: 'L1 10 henries'
+PASS a unit that is not read: 'R1 10 kW'
+PASS a unit that is not read: 'R1 5 m'
+PASS a unit that is not read: 'R1 5 mohm'
+PASS a unit that is not read: 'R1 4 k7'
+PASS a unit that is not read: 'R1 10 - 100 kΩ'
+PASS a unit that is not read: 'R1 10-100 kohm'
+PASS a unit that is not read: 'R1   10-100kohm'
+PASS a unit in a column of its own
+PASS control: a plain number before an ordinary word
+PASS EAGLE export
+PASS   nothing to settle, no note
+PASS EAGLE export without its header
+PASS EAGLE lines, words one space apart
+PASS a second value in a remark: R3 4k7 use 5k6
+PASS   and it is said
+PASS a second value in a remark: columns
+PASS   and it is said
+PASS a second value in a remark: +4dBu
+PASS   and it is said
+PASS a second value in a remark: +4dBu, one space
+PASS   and it is said
+PASS a second value in a notes column
+PASS   and it is said
+PASS `5mm R5` is a lead spacing (' ')
+PASS   and it is said
+PASS `5mm R5` is a lead spacing ('   ')
+PASS   and it is said
+PASS a remark in its own column names a part that is not in the list
+PASS   said
+PASS a ref alone in another column is no part, but said
+PASS   said
+PASS a cell that holds the column mark itself
+PASS a plain number before its ref: R1 is no unit 'Value  Re'
+PASS a plain number before its ref: R1 is no unit '1 47 R1\n1'
+PASS a plain number before its ref: R1 is no unit 'Qty Value'
+PASS control: 'R1 10k or 22k'
+PASS control: 'C1 220nF or 4,7 nf'
+PASS control: 'R1 10k 22 kohm'
+PASS control: 'R1    1    change to 330 k for less gain'
+PASS control: 'R1    1    for +4dBu, 1k5 for -10dBV'
+PASS control: 'R1    1    - 330k'
+PASS control: 'R1    220 M    or 4.7 kohm'
+PASS control: 'R1    15 ohm    - 100 kohm'
+PASS control: 'R1 10k and 22k'
+PASS control: 'R1 10k 1% 22k'
+PASS control: 'R1   10k   22k'
+PASS control: 'R1   Resistor 1k   10k'
+PASS control: 'C1 100n E2 47u'
+PASS control: 'C1 100n E2-5 47u'
+PASS control: 'C1 100n 5mm R5 47'
+PASS control: 'C1 100n film R5'
+PASS control: 'R1 10k use R2 22k'
+PASS control under a header: 'Ref,Value,Qty\nR1,10k,R2\n'
+PASS control under a header: 'Ref,Value,Notes,Price\nR1,10k,R2,22k\n'
+PASS control under a header: 'Ref,Value,Notes,Price\nR1,10k,R2,22k\nR2,47k,,\n'
+PASS control under a header: 'Ref,Value,Notes\nQ1,BC550,Q2 BC560\n'
+PASS control under a header: 'Ref,Value,Notes\nR1,0805,10k\n'
+PASS control under a header: 'refs,value_effective,value_as_printed\nR1,4K22,10K\n'
+PASS control under a header: 'Ref,Value,Alternative\nR1,10k,22k\n'
+PASS control under a header: 'Ref,Value,Notes\nR1,1%,10k\n'
+PASS control under a header: 'Ref,Value\nR1,10k,R2,22k\n'
+PASS control under a header: 'Ref,Value,Notes\nC1,100u,C43 100 uF\n'
+PASS control under a header: 'Ref,Value,Notes\nR1,100,and R42 10 k\n'
+PASS no value column in the header: rc 1, a readable message
+PASS mechanical second row: ref and word in one cell
+PASS mechanical second row: word in the value cell
+PASS mechanical second row: socket
+PASS mechanical second row: without header
+PASS mechanical row first
+PASS mechanical: another type with a heatsink is a second value: rc 1
+PASS mechanical: a part that is a socket stays a part
+PASS test pins: qty = the refs, the printed 7 is said
+PASS the output may not overwrite the parts list
+PASS no part at all: rc 1
+PASS missing input file: rc 1, no traceback
+PASS bom-diff reads the CSV and PASSes
+PASS bom-diff still FAILs on a netlist part the list does not hold
+PASS PDF
+PASS PDF without text (scan): rc 1, says so
+rc=0

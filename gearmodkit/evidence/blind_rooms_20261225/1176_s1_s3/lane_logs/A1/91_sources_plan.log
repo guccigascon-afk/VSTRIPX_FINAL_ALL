@@ -1,0 +1,4 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_plan.py gearmodkit/kit/tools/gmk.py
+HEAD 41e5831 dirty: 
+PASS
+rc=0

@@ -1,0 +1,4 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_fetch.py gearmodkit/kit/tools/gmk.py
+HEAD 41e5831 dirty: 
+PASS test_sources_fetch (37 checks)
+rc=0

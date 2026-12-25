@@ -1,0 +1,6 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py stage next --root /home/claude/room1176/work/UA1176LN
+== gmk 0.16.31 stage
+DECISIONS   DECISIONS.md | netlist (unlocked)
+current     S0
+next        Hoàn tất S0: điền Đích và cách đo, Bản đồ linh hồn, sources/manifest.tsv (`kit/stages/S0_init.md`)
+rc=0

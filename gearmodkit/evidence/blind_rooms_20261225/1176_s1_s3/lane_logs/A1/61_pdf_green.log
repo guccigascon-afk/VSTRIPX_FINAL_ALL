@@ -1,0 +1,19 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py pdf
+HEAD 8ec8729 dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+pdf: all three rooms: every PDF of the maker was renamed, copied, added and turned to text by hand (`sources add` x7 in MP573, x11 in TS500)
+  PASS  one call: text, hash, log row
+  PASS  the PDF itself is kept under the name of its URL and in the manifest, page of the quote and URL noted
+  PASS  again: still one entry, `--drawing` stays
+  PASS  the text Firecrawl saves beside a PDF names URL and file
+  PASS  a folder of PDFs under one URL folder
+  PASS  a drawing or a scan without text: kept, NOT logged as opened, rc 2, next command printed
+  PASS  NEG an empty page
+  PASS  NEG a file of 0 bytes
+  PASS  NEG a PDF cut in half
+  PASS  NEG a login page saved as .pdf
+  PASS  NEG text there, quote invented
+  PASS  NEG another file under a kept name: refused, the first stays
+  PASS  NEG a PDF without its URL
+  PASS  NEG a file recorded as an excerpt is not logged as opened
+=> PASS (0 failed)
+rc=0

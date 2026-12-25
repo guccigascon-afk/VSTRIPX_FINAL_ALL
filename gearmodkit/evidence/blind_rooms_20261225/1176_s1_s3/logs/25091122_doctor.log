@@ -1,0 +1,9 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py doctor
+doctor: wrote /tmp/gmk_doctor/probe_2026-12-25.txt (48 lines; tool versions + a search of this folder for pluginval logs: 0 file name(s) and 26 file text(s) mention pluginval) | no --root: nothing written to ./evidence; pass --root <Project> to record evidence there
+toolchain: python3=OK, python=OK, ngspice=OK, g++=OK, cmake=OK, pluginval=MISSING, numpy=OK, scipy=OK, juce=MISSING, digitizer=MISSING, netgen-lvs=MISSING
+Cách cài (Linux/macOS):
+  - pluginval: tải pluginval_Linux.zip (macOS: pluginval_macOS.zip) ở github.com/Tracktion/pluginval/releases, thêm vào PATH
+  - juce: git clone --depth 1 --branch 8.0.12 https://github.com/juce-framework/JUCE.git ~/JUCE (hoặc đặt biến JUCE_DIR)
+  - digitizer: cài Node.js, rồi git clone https://github.com/automeris-io/WebPlotDigitizer.git ~/WebPlotDigitizer, trong đó chạy `npm install` rồi `npx playwright install chromium` (hoặc đặt biến WPD_DIR); cách dùng: kit/TOOLS.md
+  - netgen-lvs: sudo apt-get install -y netgen-lvs (S1: so hai lần đọc bản vẽ, `s1_check.py lvs`)
+rc=0

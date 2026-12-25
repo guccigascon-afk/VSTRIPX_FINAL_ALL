@@ -1,0 +1,12 @@
+$ python3 -I gearmodkit/kit/tests/test_friction_gates.py gearmodkit/kit/tools/gmk.py tolerance
+HEAD ef2d472 dirty: ?? gearmodkit/kit/tests/test_friction_gates.py 
+tolerance: op-compare: no rule for the voltages a maker prints as typical, the tolerance was free
+  FAIL  no tolerance given: 5 %, at least 0.1 V, and the rule is printed
+        got: (1, 'FAIL A | expected +10.4000 V | actual +10.0000 V | diff 0.4000 V (tol 0.1000 V)\nPASS B | expected +0.2800 V | actual +0.2000 V | diff 0.0800 V (tol 0.1000 V)\nFAIL op-compare: 1/2 test points out of tolerance\n')
+  PASS  NEG 6 % off: FAIL
+  PASS  NEG 0.11 V off at a low voltage: FAIL
+  PASS  NEG --tol given: it decides, no rule printed
+  PASS  NEG --rel given: it decides, no rule printed
+  PASS  NEG tol_v of the row decides
+=> FAIL (1 failed)
+rc=1

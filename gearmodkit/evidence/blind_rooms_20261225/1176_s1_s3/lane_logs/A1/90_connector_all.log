@@ -1,0 +1,73 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py
+HEAD 41e5831 dirty: 
+path: MP573: 6 failed calls, the path was joined to --root and nothing said so
+  PASS  add: a path from the current folder
+  PASS  add: a path from --root, as before
+  PASS  NEG no such file: FAIL names both places it looked in
+gear: 1176: `init --name UA1176LN` made every search ask for "UA1176LN", a string no page holds
+  PASS  init --gear: the ledger title and the plan name the gear
+  PASS  without --gear the plugin name is searched, as before
+  PASS  NEG the ledger exists: --gear changes nothing and says so
+  PASS  NEG --gear without a name: refused, no traceback, no folder
+keyword: MP573: the maker prints `VTB 9045`, the keyword is VTB9045: logged NOT_FOUND although the page holds the part
+  PASS  VTB 9045: seen, so a quote is asked
+  PASS  VTB 9045: FOUND with its quote, the audit agrees
+  PASS  VTB-9045: seen, so a quote is asked
+  PASS  VTB-9045: FOUND with its quote, the audit agrees
+  PASS  VTB9045: seen, so a quote is asked
+  PASS  VTB9045: FOUND with its quote, the audit agrees
+  PASS  NEG "VTB 90451" is not VTB9045: NOT_FOUND
+  PASS  NEG "XVTB 9045" is not VTB9045: NOT_FOUND
+  PASS  NEG "VTB then 9045" is not VTB9045: NOT_FOUND
+  PASS  NEG "from 110 to 2200 V" is not TO2200: NOT_FOUND
+  PASS  NEG "units 5000" is not TS5000: NOT_FOUND
+  PASS  --plan: the page with the space holds the keyword, for `log` and for `audit`
+  PASS  NEG --plan: another part is still refused
+leads: MP573: 14 OPEN rows were ads, logins, share and search links of a saved forum page (the URLs below are those rows)
+  PASS  no ad, login, share, search or front page is a lead
+  PASS  NEG the real pages stay leads
+  PASS  a page already attached is not asked for again
+connector: all three rooms: a home-made script (json2txt.py, tf_text.py) turned each connector result into text, then one attach per page. Shapes below: real results saved on 25/12/2026
+  PASS  Firecrawl page: URL from the result, text without the JSON around it
+  PASS  the audit agrees; the header names the file the text came from
+  PASS  TinyFish, several pages in one call, a quote for each
+  PASS  NEG the page it could not open is named, not logged, rc 1
+  PASS  the audit agrees on all of them
+  PASS  Bright Data
+  PASS  Parallel, full content
+  PASS  markdown escapes and session ids are gone
+  PASS  a folder of results, each with its own URL
+  PASS  the old form `<url> --text FILE` reads the same result
+  PASS  NEG excerpts are not the page
+  PASS  NEG search results are not the page
+  PASS  NEG a 404 with a text
+  PASS  NEG the connector failed
+  PASS  NEG a login wall
+  PASS  NEG a long login wall
+  PASS  NEG sent on to a login page
+  PASS  NEG another page than the URL named
+  PASS  NEG JSON without a page
+  PASS  NEG a JSON cut in half
+  PASS  NEG no quote: refused
+  PASS  NEG a page the connector cut proves no NOT_FOUND
+pdf: all three rooms: every PDF of the maker was renamed, copied, added and turned to text by hand (`sources add` x7 in MP573, x11 in TS500)
+  PASS  one call: text, hash, log row
+  PASS  the PDF itself is kept under the name of its URL and in the manifest, page of the quote and URL noted
+  PASS  again: still one entry, `--drawing` stays
+  PASS  the text Firecrawl saves beside a PDF names URL and file
+  PASS  a folder of PDFs under one URL folder
+  PASS  a drawing or a scan without text: kept, NOT logged as opened, rc 2, next command printed
+  PASS  NEG an empty page
+  PASS  NEG a file of 0 bytes
+  PASS  NEG a PDF cut in half
+  PASS  NEG a login page saved as .pdf
+  PASS  NEG text there, quote invented
+  PASS  NEG another file under a kept name: refused, the first stays
+  PASS  NEG a PDF without its URL
+  PASS  NEG a file recorded as an excerpt is not logged as opened
+blocked: all three rooms: the network of the machine refused every maker; the kit said "read it with your web connector" and not how, above all for a PDF
+  PASS  a PDF: the connector call that gives the original file, then the attach line, URL quoted for the shell
+  PASS  a page: the call for its text; the quote you gave is kept
+  PASS  NEG a refused fetch is still a BLOCKED row without a result
+=> PASS (0 failed)
+rc=0

@@ -1,0 +1,17 @@
+$ python3 -I gearmodkit/kit/tests/test_friction_gates.py gearmodkit/kit/tools/gmk.py heat
+HEAD ef2d472 dirty: ?? gearmodkit/kit/tests/test_friction_gates.py 
+heat: a transistor at 1.4 W ran on a card of 27 C and nothing said so
+  FAIL  spice op: the hot parts by name with their watts, rc 0
+        got: (0, '# gmk 0.16.31 spice op | netlist /tmp/gmk_fg_5bzun0xq/h/hot.net sha256 5b5d9b80 | set - | models /tmp/gmk_fg_5bzun0xq/h/m.lib 8e70fe08 | map /tmp/gmk_fg_5bzun0xq/h/m.tsv | load - | rs 0\n# OPEN (not modelled): -\n# models not VERIFIED (source and fit range in the .lib): DN UNVERIFIED, JN UNVERIFIED, QN UNVERIFIED, QP UNVERIFIED\nv(b) = 1.3764682413e+00\nv(bp) = 2.8623531156e+01\nv(e) = 6.7232043275e-01\nv(ep) = 2.9327678986e+01\nv(k) = 1.0136862933e+01\nv(s) = 1.6784043380e-01\nv(v+) = 3.0000000000e+01\n')
+  PASS  NEG spice op: the same circuit at milliwatts prints nothing
+  FAIL  spice op --print: said too, the voltage lines unchanged
+        got: (0, '# gmk 0.16.31 spice op | netlist /tmp/gmk_fg_5bzun0xq/h/hot.net sha256 5b5d9b80 | set - | models /tmp/gmk_fg_5bzun0xq/h/m.lib 8e70fe08 | map /tmp/gmk_fg_5bzun0xq/h/m.tsv | load - | rs 0\n# OPEN (not modelled): -\n# models not VERIFIED (source and fit range in the .lib): DN UNVERIFIED, JN UNVERIFIED, QN UNVERIFIED, QP UNVERIFIED\nv(e) = 6.7232043275e-01\n')
+  FAIL  dk op: the hot parts by name with their watts, rc 0
+        got: (0, '# gmk 0.16.31 dk | netlist /tmp/gmk_fg_5bzun0xq/h/hot.net sha256 5b5d9b80 | set - | models /tmp/gmk_fg_5bzun0xq/h/m.lib 8e70fe08 | map /tmp/gmk_fg_5bzun0xq/h/m.tsv | load - | rs 0\n# floating at DC (common mode held by GMIN only): -\n# devices 4 (nl dims 7) | states 0 | core (target-fit, UNVERIFIED): off | ignored params (axis b): DN: -; JN: -; QN: -; QP: -\n# models not VERIFIED (source and fit range in the .lib): DN UNVERIFIED, JN UNVERIFIED, QN UNVERIFIED, QP UNVERIFIED\n# op converged | equilibrated cond(G) 1.22e+00\nnode,volts\nB,1.376468e+00\nBP,2.862353e+01\nE,6.723204e-01\nEP,2.932768e+01\nK,1.013686e+01\nS,1.678404e-01\nV+,3.000000e+01\n')
+  PASS  NEG dk op: the same circuit at milliwatts prints nothing
+  FAIL  dk op --print: said too, the voltage lines unchanged
+        got: (0, '# gmk 0.16.31 dk | netlist /tmp/gmk_fg_5bzun0xq/h/hot.net sha256 5b5d9b80 | set - | models /tmp/gmk_fg_5bzun0xq/h/m.lib 8e70fe08 | map /tmp/gmk_fg_5bzun0xq/h/m.tsv | load - | rs 0\n# floating at DC (common mode held by GMIN only): -\n# devices 4 (nl dims 7) | states 0 | core (target-fit, UNVERIFIED): off | ignored params (axis b): DN: -; JN: -; QN: -; QP: -\n# models not VERIFIED (source and fit range in the .lib): DN UNVERIFIED, JN UNVERIFIED, QN UNVERIFIED, QP UNVERIFIED\n# op converged | equilibrated cond(G) 1.22e+00\nv(e) = 6.723204e-01\n')
+  FAIL  both solvers agree with volts x amps from the resistors, 2 %
+        got: ({'spice': {}, 'dk': {}}, {'Q6': 0.19527060864824067, 'J1': 0.500704160012784, 'D1': 2.0134986934040002, 'Q7': 0.19717585817599975})
+=> FAIL (5 failed)
+rc=1

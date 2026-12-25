@@ -1,0 +1,6 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py stage next --root .
+== gmk 0.16.31 stage
+DECISIONS   DECISIONS.md | netlist R2 c4d3933d
+current     S3+
+next        S3: so Oracle với ngspice (cần `=> PASS audit-diff`; nếu ra `=> MODEL GAP` thì ghi `MODEL GAP` + số vào Gap của DECISIONS.md): `gmk.py audit-diff netlist/UA1176LN_R2.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --levels -10,0,10 > evidence/audit_diff.txt`
+rc=0

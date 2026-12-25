@@ -1,0 +1,25 @@
+$ handscripts/fetch_match.sh https://media.digikey.com/pdf/Data%20Sheets/Fairchild%20PDFs/2N3390-2N3393.pdf https://sm0vpo.com/_pdf/2N/2N3390.pdf https://vakits.com/sites/default/files/2N3390.pdf http://gbppr.net/mil/1059/2N3391A.pdf https://njsemi.com/wp-content/uploads/2025/01/2N3390-2N3393.pdf https://njsemi.com/wp-content/uploads/2025/01/2N3707-2N3711.pdf http://farnell.com/datasheets/11848.pdf https://docs.rs-online.com/cecd/0900766b810e24f8.pdf https://mouser.com/datasheet/2/308/FDH333-1295027.pdf https://www.farnell.com/datasheets/1902905.pdf https://tvsat.com.pl/PDF/M/mmbd1501-05_fai.pdf https://farnell.com/datasheets/37417.pdf https://www.farnell.com/datasheets/37417.pdf https://onsemi.com/download/data-sheet/pdf/mmbd1501-d.pdf https://lost-manuals.com/pdf/urei--1176ln--user--ID16297.pdf https://ro.scribd.com/document/1101563525/UREI-1176LNmanual-pdf https://mnats.net/files/1176REVD.pdf http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176_page_1.htm
+200 303468 e390f2aa8e7a no-match https://media.digikey.com/pdf/Data%20Sheets/Fairchild%20PDFs/2N3390-2N3393.pdf
+curl: (35) Recv failure: Connection reset by peer
+000   no-match https://sm0vpo.com/_pdf/2N/2N3390.pdf
+200 303468 e390f2aa8e7a no-match https://vakits.com/sites/default/files/2N3390.pdf
+200 307223 095b8385c453 no-match http://gbppr.net/mil/1059/2N3391A.pdf
+200 66578 0ca96ce90e04 no-match https://njsemi.com/wp-content/uploads/2025/01/2N3390-2N3393.pdf
+200 43714 aabbf42c9bb5 no-match https://njsemi.com/wp-content/uploads/2025/01/2N3707-2N3711.pdf
+curl: (52) Empty reply from server
+000   no-match http://farnell.com/datasheets/11848.pdf
+200 235924 7671eeb4c643 no-match https://docs.rs-online.com/cecd/0900766b810e24f8.pdf
+200 278602 26e1e30f27ba sources/ds_fdh333.pdf https://mouser.com/datasheet/2/308/FDH333-1295027.pdf
+curl: (52) Empty reply from server
+000   no-match https://www.farnell.com/datasheets/1902905.pdf
+200 616197 1e9559ce4518 no-match https://tvsat.com.pl/PDF/M/mmbd1501-05_fai.pdf
+curl: (52) Empty reply from server
+000   no-match https://farnell.com/datasheets/37417.pdf
+curl: (52) Empty reply from server
+000   no-match https://www.farnell.com/datasheets/37417.pdf
+200 257240 78d0fa6c91dd no-match https://onsemi.com/download/data-sheet/pdf/mmbd1501-d.pdf
+200 36697 3fddbad7c8c7 no-match https://lost-manuals.com/pdf/urei--1176ln--user--ID16297.pdf
+200 1463507 cf80e6cac9c9 no-match https://ro.scribd.com/document/1101563525/UREI-1176LNmanual-pdf
+200 512512 91854efb3633 no-match https://mnats.net/files/1176REVD.pdf
+200 164 1385e61fd9b3 no-match http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176_page_1.htm
+rc=1

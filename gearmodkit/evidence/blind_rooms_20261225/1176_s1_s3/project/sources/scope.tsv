@@ -1,0 +1,13 @@
+Q11-Q13 GR meter driver, outside the audio path
+R65-R77 GR meter driver and its trimmers
+R44 GR meter tracking trimmer
+R16 meter series resistor
+R79 GR meter driver supply
+S2 meter selector switch
+S4 ratio switch, modelled as SW4A SW8A SW12A SW20A and SW4B to SW20B
+C23-C26 power supply
+CR6-CR10 power supply
+R81-R82 power supply
+R87 power supply
+R89 power supply
+VR1 power supply regulator

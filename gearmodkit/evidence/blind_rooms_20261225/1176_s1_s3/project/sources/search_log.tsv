@@ -1,0 +1,21 @@
+# sources/search_log.tsv — one row per source class searched (gmk sources plan|log|grep|fetch|attach|audit fill it; do not hand-write sha)
+# id	class	target	act	date	evidence	sha256	result	note
+S001	build-thread	https://hairballaudio.com/blog/resources/build-guides/calibration	OPENED	2026-12-25	sources/ev/S001.txt	8717509669001bb83795b1d48d638cad280d4053362d70843fef199445835de6	FOUND	tool=kit-fetch img_content=11
+S002	datasheet	https://delatsch.com/wp-content/uploads/2021/12/UA-5002-OT-Unwinding.pdf	OPENED	2026-12-25	sources/ev/S002.txt	826bb87c076a25f0e55830b76052d8384ac23a6fcb7105c1fb4789391e9fec0b	FOUND	tool=kit-fetch img_content=0 plan=P030D kw=UA-5002
+S003	datasheet	https://www.barryrudolph.com/recall/manuals/utc_transformer_info.pdf	BLOCKED	2026-12-25	sources/ev/S003.txt	ce1af2c9cb7fafe0adfe3fb3f1faaf9ad87d03520ab46a4649253cfb7ea2bb50	-	tool=kit-fetch  plan=PF763 kw=O-12
+S004	datasheet	https://kraft-werk.tech/catalog-page/5002-a-api-500-series	OPENED	2026-12-25	sources/ev/S004.txt	27d89eda311110f0e80c37502d47af2025c7bb006605ad0464c1ebb258eaffcc	FOUND	tool=kit-fetch img_content=16 plan=P437A kw=UA-5002
+S005	repo	grep:O-12|UA-5002|FDH333|UTM3502|UTC	OPENED	2026-12-25	sources/ev/S005.txt	9d7ae373be3d00b923dec632aa38894c2fe5ba36d910f16d5dd37e27aa8815bb	FOUND	tool=kit-grep plan=P2C69 kw=O-12,UA-5002,FDH333,UTM3502,UTC
+S006	designer-forum	https://groupdiy.com/threads/visual-check-before-i-turn-it-on-mnats-1176-rev-d.34385/	BLOCKED	2026-12-25	sources/ev/S006.txt	db79cb86c96b2730f4c915284e6b3aced9a9acc612afab1e5f885f06a1008d57	-	tool=kit-fetch
+S007	designer-forum	https://gearspace.com/threads/hairball-mnats-mouser-1176-rev-a-build-diary.808490/	BLOCKED	2026-12-25	sources/ev/S007.txt	90f7e7738e02023dc8310aa39e8d5e41a7f06956139128f14baba2ef10f7173a	-	tool=kit-fetch
+S008	bench	https://www.masonaudio.org/diy/comp1176	OPENED	2026-12-25	sources/ev/S008.txt	0c801d7185fe4e0228e1f5808f4da02ddbd80ee3b4bf708396c02498b6bf5009	FOUND	tool=kit-fetch img_content=20
+S009	datasheet	http://technicalaudio.com/pdf/UTC_United_Transformer_Corp+TRW+OPT/UTC_transformer_data_table.pdf	BLOCKED	2026-12-25	sources/ev/S009.txt	e55b3bc6a75f9904e9e131a416ea09d0337896a6e7300383cdf5098ecd2c916a	-	tool=kit-fetch  plan=P0026 kw=O-12
+S010	datasheet	https://www.ka-electronics.com/images/pdf/UTC_Transformer_Catalog_1974.pdf	BLOCKED	2026-12-25	sources/ev/S010.txt	9d006e4549b08ce04b5144dd2d0d4707d2d7a358a9ead09e254a2df133f855d1	-	tool=kit-fetch  plan=PF763 kw=O-12
+S012	web	https://mixonline.com/recording/1176-revision-history-372048	OPENED	2026-12-25	sources/ev/S012.txt	7db199ff27ce004cead00419886f5af9e86dc790a4a50625c3964730960c394b	FOUND	tool=kit-fetch img_content=8
+S013	patent	https://patents.google.com/patent/US5327101A/en	BLOCKED	2026-12-25	sources/ev/S013.txt	ad36fd33cc4e866fc4c0d457584cf536c1e020cad572927b812513acf8b86561	-	tool=kit-fetch
+S014	build-thread	https://hairballaudio.com/blog/resources/build-guides/calibration#browser	OPENED	2026-12-25	sources/ev/S014.txt	7f96322555b381d046a1e19db496a66f656e6003343ca892a056e4c1c8cb1a45	FOUND	tool=browser
+S015	bench	https://www.masonaudio.org/diy/comp1176#browser	OPENED	2026-12-25	sources/ev/S015.txt	0cfd3244c9cae8cacb26bff74258aede7280c55c65373c694c95e126df2d096e	FOUND	tool=browser
+S017	datasheet	https://bunkerofdoom.com/xfm/UTCCHART/utc_DATA.pdf	OPENED	2026-12-25	sources/ev/S017.txt	313eb6c0d7db9f43e6301249a56106b3d7e6408b4a896b7b06a2879a16c786a3	FOUND	tool=kit-fetch img_content=0
+S018	patent	https://patents.google.com/patent/US3588726A/en	BLOCKED	2026-12-25	sources/ev/S018.txt	726663d271198a2f3e1b2f4a8222fadd0c84df753a82af51f491404fc70df592	-	tool=kit-fetch
+S019	datasheet	https://flurrydynelabs.com/Transformer%20Catalogs/UTC_Transformers_Catalog_1962-1963.pdf	OPENED	2026-12-25	sources/ev/S019.txt	5c3fbc6d45cd00f2510c7f59ee59c96ce465a5910887d1e3ad5bcc5100e7e962	FOUND	tool=kit-fetch img_content=0 plan=P0026 kw=O-12
+S020	datasheet	https://kraft-werk.tech/catalog-page/ko12	OPENED	2026-12-25	sources/ev/S020.txt	7f7d61a5c4bebdafb52e32a2c4ea6fb98981bbc3eb77d53867e1398b55a0f702	FOUND	tool=kit-fetch img_content=10 plan=PF763 kw=O-12
+S021	datasheet	http://sowter.co.uk/specs/1260.php	OPENED	2026-12-25	sources/ev/S021.txt	c9f8fac017778ef50930a343ffa1927ca666288f7ae50248731327f6d9ee3b67	FOUND	tool=kit-fetch img_content=4

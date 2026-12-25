@@ -1,0 +1,27 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py connector
+HEAD 41e5831 dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+connector: all three rooms: a home-made script (json2txt.py, tf_text.py) turned each connector result into text, then one attach per page. Shapes below: real results saved on 25/12/2026
+  PASS  Firecrawl page: URL from the result, text without the JSON around it
+  PASS  the audit agrees; the header names the file the text came from
+  PASS  TinyFish, several pages in one call, a quote for each
+  PASS  NEG the page it could not open is named, not logged, rc 1
+  PASS  the audit agrees on all of them
+  PASS  Bright Data
+  PASS  Parallel, full content
+  PASS  markdown escapes and session ids are gone
+  PASS  a folder of results, each with its own URL
+  PASS  the old form `<url> --text FILE` reads the same result
+  PASS  NEG excerpts are not the page
+  PASS  NEG search results are not the page
+  PASS  NEG a 404 with a text
+  PASS  NEG the connector failed
+  PASS  NEG a login wall
+  PASS  NEG a long login wall
+  PASS  NEG sent on to a login page
+  PASS  NEG another page than the URL named
+  PASS  NEG JSON without a page
+  PASS  NEG a JSON cut in half
+  PASS  NEG no quote: refused
+  PASS  NEG a page the connector cut proves no NOT_FOUND
+=> PASS (0 failed)
+rc=0

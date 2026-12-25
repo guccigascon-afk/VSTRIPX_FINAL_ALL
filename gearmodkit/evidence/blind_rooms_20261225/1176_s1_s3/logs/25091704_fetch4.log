@@ -1,0 +1,6 @@
+$ handscripts/fetch_match.sh https://web.archive.org/web/20121114135524id_/http://mnats.net:80/files/1176REVD_VOLTS.pdf https://web.archive.org/web/20160928id_/http://mnats.net/files/1176LN_REVD_V2.2_DOC.pdf
+curl: (35) Recv failure: Connection reset by peer
+000   no-match https://web.archive.org/web/20121114135524id_/http://mnats.net:80/files/1176REVD_VOLTS.pdf
+curl: (35) Recv failure: Connection reset by peer
+000   no-match https://web.archive.org/web/20160928id_/http://mnats.net/files/1176LN_REVD_V2.2_DOC.pdf
+rc=1

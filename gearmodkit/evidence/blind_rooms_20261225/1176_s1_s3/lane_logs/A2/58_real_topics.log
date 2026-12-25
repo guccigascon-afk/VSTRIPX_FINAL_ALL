@@ -1,0 +1,16 @@
+$ /home/claude/lanes/log_A2/probe.sh TS500 t83=real_t83.txt=https://www.soundskulptor.com/forum/index.php?topic=83.0 t134=real_t134.txt=https://www.soundskulptor.com/forum/index.php?topic=134.0 t106=real_t106.txt=https://www.soundskulptor.com/forum/index.php?topic=106.0 t196=real_t196.txt=https://www.soundskulptor.com/forum/index.php?topic=196.0 t176=real_t176.txt=https://www.soundskulptor.com/forum/index.php?topic=176.0 t263=real_t263.txt=https://www.soundskulptor.com/forum/index.php?topic=263.0
+# 2026-12-25T09:50:10Z HEAD e1c22fe dirty: 
+--- anchor specs 
+# not read: t106 (names TS500, no number found), t176 (names TS500, no number found), t196 (names TS500, no number found), t263 (names TS500, no number found), t83 (names TS500, no number found)
+# 7 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000;out=TP1	-5.740	5.14	-	t134	forum	TP1 = 1.4 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M2	out_dbu	holdout	f=1000;out=TP2	-5.740	17.78	-	t134	forum	TP2 = 6 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M3	out_dbu	holdout	f=1000;out=TP3	-5.740	10.85	-	t134	forum	TP3 = 2.7 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M4	out_dbu	holdout	f=1000;out=TP4	-5.740	10.85	-	t134	forum	TP4 = 2.7 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M5	out_dbu	holdout	f=1000;out=TP5	-5.740	10.85	-	t134	forum	TP5 = 2.7 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M6	out_dbu	holdout	f=1000;out=TP6	-5.740	10.18	-	t134	forum	TP6 = 2.5 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M7	out_dbu	holdout	f=1000;out=TP7	-5.740	16.02	-	t134	forum	TP7 = 4.9 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+rc=0
+--- stage check S0 with these rows
+S0          FAIL: missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+rc=0

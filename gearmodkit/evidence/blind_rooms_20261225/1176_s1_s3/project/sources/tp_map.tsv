@@ -1,0 +1,11 @@
+# sync_map.tsv with the two rails of the measured unit, as printed on mnats_revd_volts p.1 (30.53 V at VR1, -9.75 V at CR6); only for op-compare
+V30	-	rail of the measured unit, mnats_revd_volts p.1	số đo	30.53
+VM10	-	rail of the measured unit, mnats_revd_volts p.1	số đo	-9.75
+T1_LM	-	UTC O-12, 500/600 side: L that gives -1 dB at 30 Hz between 600 ohm source and load (catalogue: +-1 dB 30-20000 Hz) = 3.1 H, a lower bound	PROXY	3.1
+T1_DCR_S	-	UTC O-12 catalogue: Pri. Resis. 12 ohm (200/250 winding, here the output side)	hãng	12
+T1_K	-	leakage not published; kit default 0.9999	PLACEHOLDER	0.9999
+T2_LM	-	UA-5002 copy Kraftwerk 5002-A: primary about 2.3 H at 100 Hz (UTM3502 prints 0.5 H)	PROXY	2.3
+T2_DCR_P	-	UA-5002 copy UTM3502: 35 ohm primary, 35 ohm secondary (Kraftwerk prints 54)	PROXY	35
+T2_DCR_S	-	UA-5002 copy Kraftwerk 5002-A: 20:1 winding of about 45 turns, 1.52 ohm = emitter winding; the 1:1 feedback winding (UTM3502: 260 ohm) carries 225 ohm more in RT2F	PROXY	1.52
+T2_K	-	leakage not published; kit default 0.9999	PLACEHOLDER	0.9999
+T1_DCR_P	-	UTC O-12, 500/600 side: 45 ohm (secondary DCR of the UTC list at bunkerofdoom.com, sources/ev/S017.txt; primary 12 ohm agrees with the UTC catalogue 1962-3 p.19)	UNVERIFIED	45

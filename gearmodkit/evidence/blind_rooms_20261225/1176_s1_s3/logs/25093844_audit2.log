@@ -1,0 +1,5 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources audit --root .
+FAIL row 13 (S011): evidence holds none of the gap keywords of PF763 ['O-12']
+FAIL class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+sources audit FAIL: 15 row(s), 2 problem(s)  NEXT: gmk.py sources plan --root .
+rc=1

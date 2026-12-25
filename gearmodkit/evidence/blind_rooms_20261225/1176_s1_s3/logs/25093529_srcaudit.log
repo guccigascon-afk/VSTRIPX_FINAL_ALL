@@ -1,0 +1,9 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources audit --root .
+FAIL row 3 (S001): page has 11 content image(s) (data may live in images) and only 10 saved by the kit: `sources fetch` must download them, or `sources attach build-thread https://hairballaudio.com/blog/resources/build-guides/calibration --shot`
+FAIL class repo: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class designer-forum: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class bench: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class web: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+sources audit FAIL: 4 row(s), 6 problem(s)  NEXT: gmk.py sources plan --root .
+rc=1

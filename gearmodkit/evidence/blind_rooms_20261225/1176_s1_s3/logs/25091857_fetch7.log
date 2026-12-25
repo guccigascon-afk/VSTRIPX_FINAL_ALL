@@ -1,0 +1,5 @@
+$ handscripts/fetch_match.sh http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176LN_series_D.JPG http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176LN_series_D.jpg http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176_page_2.JPG
+200 108307 428a0ebc1457 no-match http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176LN_series_D.JPG
+404 236 9448f8a1159c no-match http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176LN_series_D.jpg
+200 102531 7508a1132747 no-match http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176_page_2.JPG
+rc=1

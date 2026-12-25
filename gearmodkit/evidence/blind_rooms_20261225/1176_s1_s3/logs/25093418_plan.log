@@ -1,0 +1,34 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources plan --root .
+sources plan: gear=1176LN gaps=7 rows=31 TODO=30 -> sources/search_plan.tsv
+GREP P2C69 [repo] gmk.py sources grep --root <P> --plan P2C69   (pattern: O-12|UA-5002|FDH333|UTM3502|UTC)
+SEARCH PAAC1 [project] 1176LN O-12 UA-5002 FDH333 UTM3502 UTC   @ Claude Project knowledge (project_search)
+SEARCH PCB09 [designer-forum] site:groupdiy.com "1176LN"   @ groupdiy.com
+SEARCH P5421 [designer-forum] site:diyaudio.com "1176LN"   @ diyaudio.com
+SEARCH PFEF4 [designer-forum] site:gearspace.com "1176LN"   @ gearspace.com
+SEARCH PF3B4 [build-thread] "1176LN" build OR clone OR DIY OR schematic   @ groupdiy.com / diyaudio.com / gearspace.com
+SEARCH PC143 [bench] "1176LN" review measured THD "maximum input" OR "test point" OR bench   @ soundonsound.com / audiosciencereview.com / web
+SEARCH P6EE9 [bench] FDH333 distortion % vs level dBu tested harmonics 2nd 3rd groupdiy   @ web
+SEARCH PC12F [bench] UTM3502 audio transformer distortion % at 20Hz +dBu tested groupdiy   @ web
+SEARCH P50BE [datasheet] 1N4740A datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH P66CF [datasheet] 2N5457 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH P75CC [datasheet] 2N3391 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH PFCA0 [datasheet] 2N3707 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH P7265 [datasheet] 2N3053 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH PF763 [datasheet] UTC O-12 audio transformer datasheet frequency response distortion graph   @ the maker's own page and its plots
+SEARCH P0026 [datasheet] O-12 audio transformer datasheet pdf RS components OR Farnell issue   @ distributors keep older issues: open each, look for graphs
+SEARCH P9DBF [bench] UTC O-12 audio transformer distortion % at 20Hz +dBu tested groupdiy   @ web
+SEARCH P030D [datasheet] Universal Audio UA-5002 audio transformer datasheet frequency response distortion graph   @ the maker's own page and its plots
+SEARCH P437A [datasheet] UA-5002 audio transformer datasheet pdf RS components OR Farnell issue   @ distributors keep older issues: open each, look for graphs
+SEARCH P3C64 [bench] Universal Audio UA-5002 audio transformer distortion % at 20Hz +dBu tested groupdiy   @ web
+SEARCH PF658 [web] Universal Audio 1108 schematic service manual   @ web
+SEARCH PD89C [bench] Universal Audio 1108 measured THD frequency response   @ web
+SEARCH P5E1B [designer-forum] Universal Audio 1108 clone transformer substitute groupdiy   @ groupdiy.com
+SEARCH P663C [web] UREI 1176 schematic service manual   @ web
+SEARCH PCF47 [bench] UREI 1176 measured THD frequency response   @ web
+SEARCH PC388 [designer-forum] UREI 1176 clone transformer substitute groupdiy   @ groupdiy.com
+SEARCH PCFC6 [patent] "1176LN" patent FDH333 UTM3502   @ patents.google.com
+SEARCH P81D5 [datasheet] FDH333 datasheet   @ manufacturer site
+SEARCH P294F [datasheet] UTM3502 datasheet   @ manufacturer site
+SEARCH P0438 [web] "1176LN" schematic manual service manual   @ web
+Then per row: `gmk.py sources fetch <class> <url> --quote "<exact sentence>" --plan <id> --root <P>`; if the site blocks it, open it in a browser and run `sources attach <class> <url> --text F --shot PNG --quote "..."` (`sources log` is for class project only; the release audit refuses it elsewhere); the gate refuses evidence that holds none of the row keywords.
+rc=0

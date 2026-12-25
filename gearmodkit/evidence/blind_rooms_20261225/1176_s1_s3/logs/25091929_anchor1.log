@@ -1,0 +1,8 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py anchor netlist/UA1176LN_R1.net --targets targets.tsv --root .
+# gmk 0.16.31 anchor | netlist UA1176LN_R1.net sha256 6f7082dd | targets targets.tsv sha256 e7850c1f
+# dsp stamp: none (no dsp_src: in Gate)
+# cmd: gmk.py anchor netlist/UA1176LN_R1.net --targets targets.tsv --root .
+FAIL M3: out_dbu needs --in and --out (CLI or cond)
+FAIL M4: thd_max_pct needs --in and --out (CLI or cond)
+=> FAIL
+rc=1

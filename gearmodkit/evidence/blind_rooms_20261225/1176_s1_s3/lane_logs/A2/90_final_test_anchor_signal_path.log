@@ -1,0 +1,4 @@
+$ python3 -I gearmodkit/kit/tests/test_anchor_signal_path.py gearmodkit/kit/tools/gmk.py
+# 2026-12-25T09:59:11Z HEAD bcd11a9 dirty: 
+PASS test_anchor_signal_path (19 checks)
+rc=0

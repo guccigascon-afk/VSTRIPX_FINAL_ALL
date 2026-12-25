@@ -1,0 +1,3 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources attach bench https://www.masonaudio.org/diy/comp1176 --text ../shots/ma.txt --shot ../shots/ma.png --quote I\ obtained\ the\ compression\ curves\ and\ the\ real\ compression\ ratios. --root .
+logged S015 [bench] https://www.masonaudio.org/diy/comp1176#browser OPENED FOUND tool=browser evidence=sources/ev/S015.txt sha=b476dbfe4032
+rc=0

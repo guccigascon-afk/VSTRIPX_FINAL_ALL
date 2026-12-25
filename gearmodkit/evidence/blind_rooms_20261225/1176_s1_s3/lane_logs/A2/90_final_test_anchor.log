@@ -1,0 +1,4 @@
+$ python3 -I gearmodkit/kit/tests/test_anchor.py gearmodkit/kit/tools/gmk.py
+# 2026-12-25T09:57:39Z HEAD bcd11a9 dirty: 
+PASS test_anchor
+rc=0

@@ -1,0 +1,14 @@
+# 2026-12-25T09:53:46Z cwd=/home/claude/lanes HEAD=d6c18ff dirty=0
+$ bash log_A3/lvs_ts500_tapers.sh
+123,124c123,124
+< P1 POT 10kA HI=N5 W=N27 LO=N6
+< P2 POT 10kB HI=N63 W=D LO=0V
+---
+> P1 POT 10kB HI=N5 W=N27 LO=N6
+> P2 POT 10kA HI=N63 W=D LO=0V
+# cmd: python3 -I A3/gearmodkit/kit/tools/extra/s1_check.py lvs /home/claude/lanes/rooms/ts500/project/netlist/TS500_R1.net /home/claude/lanes/log_A3/scratch/tapers.net
+# netlist /home/claude/lanes/rooms/ts500/project/netlist/TS500_R1.net sha256 82a5acf7
+# netlist /home/claude/lanes/log_A3/scratch/tapers.net sha256 04e16643
+Result: Circuits match uniquely.
+=> PASS lvs
+rc=0

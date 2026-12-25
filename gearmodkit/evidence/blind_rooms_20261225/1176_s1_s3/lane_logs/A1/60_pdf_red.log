@@ -1,0 +1,31 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py pdf
+HEAD 8ec8729 dirty:  M gearmodkit/kit/tests/test_sources_connector.py 
+pdf: all three rooms: every PDF of the maker was renamed, copied, added and turned to text by hand (`sources add` x7 in MP573, x11 in TS500)
+  PASS  one call: text, hash, log row
+  FAIL  the PDF itself is kept under the name of its URL and in the manifest, page of the quote and URL noted
+        got: # sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+# kind: file | drawing (shows the wiring, `sources add --drawing`; Gate `schematic:`) | url | excerpt
+
+  FAIL  again: still one entry, `--drawing` stays
+        got: (0, 'logged S002 [datasheet] https://maker.example/skdocs/mp573-manual-02.pdf#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=a4e93ecf1dc3\n', '# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)\n# id\tkind\ttarget\tdate\tsha256\tpage\tnote\n# kind: file | drawing (shows the wiring, `sources add --drawing`; Gate `schematic:`) | url | excerpt\n')
+  FAIL  the text Firecrawl saves beside a PDF names URL and file
+        got: (1, 'FAIL no URL for this file: put the URL before it. Not logged.\n')
+  PASS  a folder of PDFs under one URL folder
+  FAIL  a drawing or a scan without text: kept, NOT logged as opened, rc 2, next command printed
+        got: (1, 'FAIL page text only 560 chars (<800): the browser did not give the page (login wall / lazy load). Not logged.\n')
+  FAIL  NEG an empty page
+        got: (1, 'FAIL page text only 494 chars (<800): the browser did not give the page (login wall / lazy load). Not logged.\n')
+  PASS  NEG a file of 0 bytes
+  FAIL  NEG a PDF cut in half
+        got: (1, 'FAIL page text only 300 chars (<800): the browser did not give the page (login wall / lazy load). Not logged.\n')
+  PASS  NEG a login page saved as .pdf
+  PASS  NEG text there, quote invented
+  FAIL  NEG another file under a kept name: refused, the first stays
+        got: (0, 'logged S005 [datasheet] https://maker.example/skdocs/mp573-manual-02.pdf#browser OPENED FOUND tool=browser evidence=sources/ev/S005.txt sha=ddab22926088\n')
+  FAIL  NEG a PDF without its URL
+        got: (1, 'FAIL no URL for this file: put the URL before it. Not logged.\n')
+  FAIL  NEG a file recorded as an excerpt is not logged as opened
+        got: (0, 'logged S006 [datasheet] https://maker.example/ex9.pdf#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S006.txt sha=7034e9cb7f5d\n')
+=> FAIL (9 failed)
+rc=1

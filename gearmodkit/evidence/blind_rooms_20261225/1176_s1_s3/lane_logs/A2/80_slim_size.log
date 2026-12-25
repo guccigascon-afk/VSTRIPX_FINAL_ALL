@@ -1,0 +1,10 @@
+$ bash -c python3 -I gearmodkit/make_slim.py --out /home/claude/lanes/log_A2/tmp/new.zip; ls -l /home/claude/lanes/log_A2/tmp/new.zip; git worktree list | head -3; git archive 361d2d4 | tar x -C /home/claude/lanes/log_A2/tmp --one-top-level=old; python3 -I /home/claude/lanes/log_A2/tmp/old/gearmodkit/make_slim.py --out /home/claude/lanes/log_A2/tmp/old.zip; ls -l /home/claude/lanes/log_A2/tmp/old.zip
+# 2026-12-25T09:56:32Z HEAD 3fe08e3 dirty:  M gearmodkit/docs/CHANGELOG.md  M gearmodkit/kit/tools/gmk/anchor.py 
+wrote /home/claude/lanes/log_A2/tmp/new.zip (215 files, 679,714 bytes)
+-rw-r--r-- 1 root root 679714 Dec 25 22:56 /home/claude/lanes/log_A2/tmp/new.zip
+/home/claude/kit       361d2d4 (detached HEAD)
+/home/claude/int       ef2d472 [feat/friction-rooms]
+/home/claude/k_54      65787d0 (detached HEAD)
+wrote /home/claude/lanes/log_A2/tmp/old.zip (215 files, 673,756 bytes)
+-rw-r--r-- 1 root root 673756 Dec 25 22:56 /home/claude/lanes/log_A2/tmp/old.zip
+rc=0

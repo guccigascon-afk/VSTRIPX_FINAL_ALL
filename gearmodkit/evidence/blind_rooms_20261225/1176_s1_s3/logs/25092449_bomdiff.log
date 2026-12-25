@@ -1,0 +1,16 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/extra/s1_check.py bom-diff netlist/UA1176LN_R1.net sources/BOM.csv --board MAIN --ignore-file sources/scope.tsv
+FAIL MAIN.R59: value mismatch (netlist=2k@506, bom=2k)
+FAIL MAIN.R86: value mismatch (netlist=100@30, bom=100R)
+FAIL MAIN.T1: value mismatch (netlist=1.5811:1, bom=UTC O-12)
+FAIL MAIN.T2: value mismatch (netlist=20:1, bom=UA-5002)
+FAIL MAIN.RT2F: in netlist (R 225) but missing in BOM
+FAIL MAIN.SW12A: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW12B: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW20A: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW20B: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW4A: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW4B: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW8A: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW8B: in netlist (SWITCH SPDT) but missing in BOM
+FAIL MAIN.SW9: in netlist (SWITCH SPDT) but missing in BOM
+rc=1

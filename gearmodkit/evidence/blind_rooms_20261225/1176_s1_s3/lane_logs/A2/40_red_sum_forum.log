@@ -1,0 +1,163 @@
+$ python3 -I gearmodkit/kit/tests/test_anchor_specs.py gearmodkit/kit/tools/gmk.py
+# 2026-12-25T09:40:03Z HEAD b2e043f dirty:  M gearmodkit/kit/tests/test_anchor_specs.py 
+  PASS  no targets: S0 names each printed number
+  PASS  NEG prose, input impedance, EIN and the datasheet of a part are not asked for
+  PASS  anchor specs prints ready rows
+  PASS  every row names the source and quotes the line
+  PASS  the printed rows put into targets.tsv: nothing left to ask
+  PASS  NEG one end of the response removed: named again
+  PASS  a written reason settles it
+  PASS  NEG a skip without a reason does not
+  PASS  "20Hz to 20kHz (+0/-0.5dB)": the wider side is the tolerance
+  PASS  numbers on a saved page that is no source yet: S0 gives the command that makes it one
+  PASS  a table with | is read: response, first gain, end of a gain range, THD
+  PASS  the same numbers in a second source are asked for once
+  PASS  range then tolerance; gain with its own tolerance
+  PASS  range then tolerance; gain with its own tolerance: its own rows settle it
+  PASS  20,000 is twenty thousand
+  PASS  20,000 is twenty thousand: its own rows settle it
+  PASS  0,005 % and 0,5 dB are decimals
+  PASS  0,005 % and 0,5 dB are decimals: its own rows settle it
+  PASS  cps and kc
+  PASS  cps and kc: its own rows settle it
+  PASS  .3 without a zero and without dB
+  PASS  .3 without a zero and without dB: its own rows settle it
+  PASS  (+0dB / -1dB)
+  PASS  (+0dB / -1dB): its own rows settle it
+  PASS  a level at a frequency is that level, not 0 dB
+  PASS  a level at a frequency is that level, not 0 dB: its own rows settle it
+  PASS  -3 dB ends
+  PASS  -3 dB ends: its own rows settle it
+  PASS  two ranges, each its own tolerance
+  PASS  two ranges, each its own tolerance: its own rows settle it
+  PASS  response under a heading, wrapped
+  PASS  response under a heading, wrapped: its own rows settle it
+  PASS  .05 % is not 5 %; the level is at the output
+  PASS  .05 % is not 5 %; the level is at the output: its own rows settle it
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency: its own rows settle it
+  PASS  THD at a printed input level
+  PASS  THD at a printed input level: its own rows settle it
+  PASS  headings above the values (web page)
+  PASS  headings above the values (web page): its own rows settle it
+  PASS  bold headings (web page)
+  PASS  bold headings (web page): its own rows settle it
+  PASS  the channels of one line and of the next line
+  PASS  the channels of one line and of the next line: its own rows settle it
+  PASS  a second setting on the next line
+  PASS  a second setting on the next line: its own rows settle it
+  PASS  the maximum gain among the lines under one label
+  PASS  the maximum gain among the lines under one label: its own rows settle it
+  PASS  two levels behind commas; clipping level
+  PASS  two levels behind commas; clipping level: its own rows settle it
+  PASS  gain ranges: the top, not the step, not the minus of a dash
+  PASS  gain ranges: the top, not the step, not the minus of a dash: its own rows settle it
+  PASS  gain and maximum output inside the lines Input and Output
+  PASS  gain and maximum output inside the lines Input and Output: its own rows settle it
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference: its own rows settle it
+  PASS  a gain at a printed frequency
+  PASS  a gain at a printed frequency: its own rows settle it
+  PASS  the dB in the label; two frequencies for one level
+  PASS  the dB in the label; two frequencies for one level: its own rows settle it
+  PASS  gain tolerance in brackets; a lamp is no maximum
+  PASS  gain tolerance in brackets; a lamp is no maximum: its own rows settle it
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels: its own rows settle it
+  PASS  one space between label and value, a second column on the page
+  PASS  one space between label and value, a second column on the page: its own rows settle it
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance: its own rows settle it
+  PASS  dot leaders
+  PASS  dot leaders: its own rows settle it
+  PASS  NEG noise, gain reduction, IMD, filters, meters
+  PASS  NEG noise, gain reduction, IMD, filters, meters: its own rows settle it
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose: its own rows settle it
+  PASS  the note quotes the line as printed, with its own conditions only
+  PASS  one row for the maximum, none for the lamp
+  PASS  maximum output without a THD: 1 % carries ĐOÁN in the note column
+  PASS  S0 says it too
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level: +18.3 dBu (at 0.5% THD+N)
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level at 0.5 % THD: +18.3 dBu
+  PASS  the maker's own THD is the target, no ĐOÁN: Output of +18.3 dBm with no greater than 0.5% T.H.D.
+  PASS  a level in dB without its reference: read as dBu, ĐOÁN
+  PASS  a file that does not name the gear is said to be unread
+  PASS  the level of the wrapped cell belongs to the same percentage of that cell
+  PASS  `>` against `less than`: the readable one is drafted, the conflict names both sources
+  PASS  `>` against `less than`: the readable one is drafted, the conflict names both sources
+  PASS  NEG the row does not come from the misprint
+  PASS  one document alone with `>`: drafted as a ceiling, marked ĐOÁN
+  PASS  NEG another percentage does not lend its level
+  PASS  two values: both shown with their sources, neither is a row yet
+  PASS  S0 names the conflict
+  PASS  NEG the lines as printed settle nothing
+  PASS  one of them chosen settles both
+  PASS  two tolerances for one response are a conflict too
+  PASS  NEG the same numbers, or a number only one of them prints: no conflict
+  PASS  a `!` is the bullet of the 2002 manual
+  PASS  a document of the machine without a number is named
+  PASS  a scan: rc 1, its name, its pages, the next command, no `0 number(s)` that looks like a result
+  PASS  S0 names the scan too
+  PASS  NEG the reason for one scan does not settle another of as many pages
+  PASS  a written reason settles it
+  PASS  --ocr reads the scan; its rows wait behind `# OCR ` for a look at the page
+  PASS  S0 asks for the numbers until the rows are taken
+  PASS  taken: settled
+  PASS  NEG the scan of a part, once read, gives no row and no complaint
+  PASS  a scan whose pages hold numbers but not the name of the machine: said, with what to do
+  PASS  the name as OCR reads it (O for 0) and with a hyphen
+  PASS  NEG a drawing without text is listed, S0 does not ask
+  FAIL  a sum in a document of the maker: the value after `=`
+        got: # scan (scan.pdf): 3 page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root /tmp/gmk_specs_9r5j_au_/p` reads it with tesseract; read by eye instead: write the rows, then `# skip scan scan 3: <what the pages hold>`
+# not read: again (names XQ700, no number found), dr (1 page(s) without text, a scan: `--ocr`, or read it by eye), ds (does not name XQ700, yet holds 2 number(s)), ds2 (does not name XQ700), scan2 (does not name XQ700), web573 (does not name XQ700)
+# 1 number(s) printed by the maker without a row; NOT A RESULT yet: 1 scan(s) not read, see above; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-6	0	res=1	man	service_manual	Total max gain: 6dB (input TX) + 35dB (stage 1) + 25dB (stage 2) + 4dB (output TX) = 70dB
+
+  FAIL  NEG a sum without its result gives no row
+        got: # scan (scan.pdf): 3 page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root /tmp/gmk_specs_9r5j_au_/p` reads it with tesseract; read by eye instead: write the rows, then `# skip scan scan 3: <what the pages hold>`
+# not read: again (names XQ700, no number found), dr (1 page(s) without text, a scan: `--ocr`, or read it by eye), ds (does not name XQ700, yet holds 2 number(s)), ds2 (does not name XQ700), scan2 (does not name XQ700), web573 (does not name XQ700)
+# 1 number(s) printed by the maker without a row; NOT A RESULT yet: 1 scan(s) not read, see above; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-40	0	res=1	man	service_manual	Gain: 40 dB + 20 dB
+
+  PASS  NEG brackets and ranges are no sums
+  FAIL  a forum post or a review: no row, the numbers are named: designer, https://groupdiy.com/threads/xq700-is-there.40529
+        got: # scan (scan.pdf): 3 page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root /tmp/gmk_specs_9r5j_au_/p` reads it with tesseract; read by eye instead: write the rows, then `# skip scan scan 3: <what the pages hold>`
+# not read: again (names XQ700, no number found), dr (1 page(s) without text, a scan: `--ocr`, or read it by eye), ds (does not name XQ700, yet holds 2 number(s)), ds2 (does not name XQ700), scan2 (does not name XQ700), web573 (does not name XQ700)
+# 5 number(s) printed by the maker without a row; NOT A RESULT yet: 1 scan(s) not read, see above; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-40	0	res=1	man	service_manual	Gain: 40 dB (45 dB max)
+M2	out_dbu	holdout	f=1000	-48	0	res=1	man	service_manual	DI gain range: -10 dB to +48 dB
+M3	out_dbu	holdout	f=1000	-6	0	res=1	post	service_manual	Total max gain: 6dB (input TX) + 35dB (stage 1) + 25dB (stage 2) + 4dB (output TX) = 70dB
+M4	out_dbu	holdout	f=20;ref_f=1000	-60	0	1	post	service_manual	Frequency response: 20 Hz - 20 kHz +/-1 dB
+M5	out_dbu	holdout	f=20000;ref_f=1000	-60	0	1	post	service_manual	Frequency response: 20 Hz - 20 kHz +/-1 dB
+
+  FAIL  a forum post or a review: no row, the numbers are named: Sound On Sound Apr 2012 review
+        got: # scan (scan.pdf): 3 page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root /tmp/gmk_specs_9r5j_au_/p` reads it with tesseract; read by eye instead: write the rows, then `# skip scan scan 3: <what the pages hold>`
+# not read: again (names XQ700, no number found), dr (1 page(s) without text, a scan: `--ocr`, or read it by eye), ds (does not name XQ700, yet holds 2 number(s)), ds2 (does not name XQ700), scan2 (does not name XQ700), web573 (does not name XQ700)
+# 5 number(s) printed by the maker without a row; NOT A RESULT yet: 1 scan(s) not read, see above; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-40	0	res=1	man	service_manual	Gain: 40 dB (45 dB max)
+M2	out_dbu	holdout	f=1000	-48	0	res=1	man	service_manual	DI gain range: -10 dB to +48 dB
+M3	out_dbu	holdout	f=1000	-6	0	res=1	post	service_manual	Total max gain: 6dB (input TX) + 35dB (stage 1) + 25dB (stage 2) + 4dB (output TX) = 70dB
+M4	out_dbu	holdout	f=20;ref_f=1000	-60	0	1	post	service_manual	Frequency response: 20 Hz - 20 kHz +/-1 dB
+M5	out_dbu	holdout	f=20000;ref_f=1000	-60	0	1	post	service_manual	Frequency response: 20 Hz - 20 kHz +/-1 dB
+
+  FAIL  NEG the page of the maker is still read: https://www.maker.com/xq700.html
+        got: # scan (scan.pdf): 3 page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root /tmp/gmk_specs_9r5j_au_/p` reads it with tesseract; read by eye instead: write the rows, then `# skip scan scan 3: <what the pages hold>`
+# not read: again (names XQ700, no number found), dr (1 page(s) without text, a scan: `--ocr`, or read it by eye), ds (does not name XQ700, yet holds 2 number(s)), ds2 (does not name XQ700), scan2 (does not name XQ700), web573 (does not name XQ700)
+# 5 number(s) printed by the maker without a row; NOT A RESULT yet: 1 scan(s) not read, see above; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-40	0	res=1	man	service_manual	Gain: 40 dB (45 dB max)
+M2	out_dbu	holdout	f=1000	-48	0	res=1	man	service_manual	DI gain range: -10 dB to +48 dB
+M3	out_dbu	holdout	f=1000	-6	0	res=1	post	service_manual	Total max gain: 6dB (input TX) + 35dB (stage 1) + 25dB (stage 2) + 4dB (output TX) = 70dB
+M4	out_dbu	holdout	f=20;ref_f=1000	-60	0	1	post	service_manual	Frequency response: 20 Hz - 20 kHz +/-1 dB
+M5	out_dbu	holdout	f=20000;ref_f=1000	-60	0	1	post	service_manual	Frequency response: 20 Hz - 20 kHz +/-1 dB
+
+  FAIL  a forum page is known by its own marks when the note says nothing
+        got: # scan (scan.pdf): 3 page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root /tmp/gmk_specs_9r5j_au_/p` reads it with tesseract; read by eye instead: write the rows, then `# skip scan scan 3: <what the pages hold>`
+# not read: again (names XQ700, no number found), dr (1 page(s) without text, a scan: `--ocr`, or read it by eye), ds (does not name XQ700, yet holds 2 number(s)), ds2 (does not name XQ700), scan2 (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; NOT A RESULT yet: 1 scan(s) not read, see above; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-40	0	res=1	man	service_manual	Gain: 40 dB (45 dB max)
+M2	out_dbu	holdout	f=1000	-48	0	res=1	man	service_manual	DI gain range: -10 dB to +48 dB
+
+  PASS  the drafted rows run as they are on a circuit with a transistor
+=> FAIL (6 failed)
+rc=1

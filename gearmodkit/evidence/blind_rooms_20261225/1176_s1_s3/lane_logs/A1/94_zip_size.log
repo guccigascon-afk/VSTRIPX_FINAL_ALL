@@ -1,0 +1,4 @@
+$ stat -c %s %n /tmp/a1_new.zip
+HEAD 41e5831 dirty: 
+677611 /tmp/a1_new.zip
+rc=0

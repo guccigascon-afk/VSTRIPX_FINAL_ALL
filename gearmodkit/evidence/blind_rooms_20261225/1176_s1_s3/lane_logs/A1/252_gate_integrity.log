@@ -1,0 +1,15 @@
+$ timeout 130 python3 -I gearmodkit/kit/tests/test_gate_integrity.py gearmodkit/kit/tools/gmk.py
+HEAD 301b9e2 dirty: 
+Traceback (most recent call last):
+  File "/home/claude/lanes/A1/gearmodkit/kit/tests/test_gate_integrity.py", line 95, in <module>
+    assert r.returncode == 0 and last(r) == "=> PASS", "clean fixture must PASS: " + r.stdout[-400:]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: clean fixture must PASS: chứng  audit4b_t.txt  => PASS
+bằng chứng  cpu_t.txt
+hph         NOT RUN (optional second VST3 check: tools/extra/hph_check.py <plugin.vst3> --save evidence/hph.txt)
+anchor      UNANCHORED: Gate has no `targets:`; no published/own hardware measurement is checked by this release (see `gmk.py anchor`, kit/templates/targets.tsv)
+search_log  8 row(s): PASS
+capability  0 claim line(s): PASS
+=> FAIL (1)
+
+rc=1

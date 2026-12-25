@@ -1,0 +1,39 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py ear results/thd_R1_uncalibrated.csv results/thd_R2_calibrated.csv
+# gmk 0.16.31 ear | A results/thd_R1_uncalibrated.csv | B results/thd_R2_calibrated.csv
+ -43.0 dBu gain +45.204 / +44.273 dB  SỬA
+ -43.0 dBu H2    -86.6 /   -89.8 dBc  (bỏ qua < -60.0)  BỎ QUA
+ -43.0 dBu H3    -95.9 /   -95.9 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -43.0 dBu H4    -98.2 /   -98.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -43.0 dBu H5   -100.2 /  -100.0 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -43.0 dBu H6   -101.7 /  -101.5 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -43.0 dBu H7   -103.1 /  -102.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+ -38.0 dBu gain +45.204 / +44.273 dB  SỬA
+ -38.0 dBu H2    -82.6 /   -86.1 dBc  (bỏ qua < -60.0)  BỎ QUA
+ -38.0 dBu H3    -96.3 /   -96.5 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -38.0 dBu H4    -98.2 /   -98.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -38.0 dBu H5   -100.2 /  -100.0 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -38.0 dBu H6   -101.8 /  -101.5 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -38.0 dBu H7   -103.1 /  -102.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+ -33.0 dBu gain +45.203 / +44.273 dB  SỬA
+ -33.0 dBu H2    -77.9 /   -81.3 dBc  (bỏ qua < -60.0)  BỎ QUA
+ -33.0 dBu H3    -97.7 /   -98.6 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -33.0 dBu H4    -98.3 /   -98.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -33.0 dBu H5   -100.2 /  -100.1 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -33.0 dBu H6   -101.8 /  -101.5 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -33.0 dBu H7   -103.2 /  -102.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+ -28.0 dBu gain +45.203 / +44.273 dB  SỬA
+ -28.0 dBu H2    -73.0 /   -76.2 dBc  (bỏ qua < -60.0)  BỎ QUA
+ -28.0 dBu H3   -104.0 /  -112.7 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -28.0 dBu H4    -98.5 /   -98.1 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -28.0 dBu H5   -100.4 /  -100.2 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -28.0 dBu H6   -101.9 /  -101.5 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -28.0 dBu H7   -103.3 /  -103.0 dBc  (bỏ qua < -81.8)  BỎ QUA
+ -23.0 dBu gain +45.203 / +44.266 dB  SỬA
+ -23.0 dBu H2    -67.8 /   -69.8 dBc  (bỏ qua < -60.0)  BỎ QUA
+ -23.0 dBu H3    -96.4 /   -64.2 dBc  (bỏ qua < -67.0)  SỬA
+ -23.0 dBu H4    -99.2 /   -92.5 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5   -100.7 /   -69.9 dBc  (bỏ qua < -75.9)  SỬA
+ -23.0 dBu H6   -102.0 /   -99.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7   -103.5 /   -82.3 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> SỬA
+rc=0

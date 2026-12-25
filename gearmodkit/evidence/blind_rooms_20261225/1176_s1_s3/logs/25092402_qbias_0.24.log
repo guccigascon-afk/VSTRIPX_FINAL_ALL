@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py spice ac netlist/UA1176LN_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set R1A=0\,R1B=1\,R23=1\,SW9=LO\,R86=0.3\,R59=0.24 --at 20\,1000\,20000 --config A=R59=0.24
+# gmk 0.16.31 spice ac | netlist netlist/UA1176LN_R1.net sha256 6f7082dd | set R1A=0,R1B=1,R23=1,SW9=LO,R86=0.3,R59=0.24 | models spice/models.lib 472656f4 | map sync_map.tsv | load OUT=600 | rs 0
+# in IN out OUT | .ac at the .op point | OPEN: - | models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED
+config           20 Hz     1000 Hz    20000 Hz
+A              +40.348     +39.830     +40.192
+=> spice ac OK: IN -> OUT, gain in dB, 1 config(s) x 3 frequencies
+rc=0

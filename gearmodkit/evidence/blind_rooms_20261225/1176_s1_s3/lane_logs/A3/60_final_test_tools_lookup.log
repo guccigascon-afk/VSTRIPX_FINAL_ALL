@@ -1,0 +1,4 @@
+# 2026-12-25T09:52:55Z cwd=/home/claude/lanes/A3 HEAD=d6c18ff dirty=0
+$ python3 -I gearmodkit/kit/tests/test_tools_lookup.py gearmodkit/kit/tools/gmk.py
+PASS test_tools_lookup
+rc=0

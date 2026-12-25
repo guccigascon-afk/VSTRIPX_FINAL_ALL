@@ -1,0 +1,4 @@
+$ timeout 200 python3 -I gearmodkit/kit/tests/test_sources_plan.py gearmodkit/kit/tools/gmk.py
+HEAD 41bf7f2 dirty: 
+PASS
+rc=0

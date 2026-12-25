@@ -1,0 +1,14 @@
+# targets.tsv — Gear Mod Kit Layer 5 External Reality Anchor (do not invent targets; cite src_id in sources/manifest.tsv)
+# Keep at least 1 row with role=holdout (never used in fit, checked by `gmk.py anchor`).
+# id	metric	role	cond	in_dbu	target	tol	src_id	grade	note
+# tol: - = kit default | number | number% | res=<step> = the maker prints the number with that step ("+48 dB": target 48, tol res=1)
+# Trimmers sit in the netlist (R2): R59 2k@506 = Q bias for a 1 dB drop (UA 2002 p.5, UREI SN7652+ p.20, PDF 23); R86 100@30 = distortion trim at minimum THD, 500 Hz, -30 dBu in, Input full, Output at 18, 20:1, GR off (hairballaudio.com calibration page, sources/ev/S001.txt; BOM names R86 DISTORTION TRIM); sweep work/logs/*trimb*.
+# M1, M2: `anchor specs` prints them as fr_db, which anchor refuses with transistors in the path. Asked as out_dbu instead, as its message says: the level at 20 Hz and 20 kHz must itself lie within 45 dB +- 1 dB. That is stricter than the sheet (gain +-1 dB and, on top, response +-1 dB).
+# skip ua_manual_2002 fr 20: asked as out_dbu in M1, fr_db cannot run with BJTs
+# skip ua_manual_2002 fr 20000: asked as out_dbu in M2, fr_db cannot run with BJTs
+# Example (uncomment and fill with real sourced numbers):
+M1	out_dbu	holdout	f=20;set=R1=1,R23=1,SW9=LO;load=OUT=600	-45	0	1	ua_manual_2002	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB (as level, gain 45 dB)
+M2	out_dbu	holdout	f=20000;set=R1=1,R23=1,SW9=LO;load=OUT=600	-45	0	1	ua_manual_2002	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB (as level, gain 45 dB)
+M3	out_dbu	holdout	f=1000;set=R1=1,R23=1,SW9=LO;load=OUT=600	-45	0	1	ua_manual_2002	service_manual	Gain: 45 dB, ± 1 dB
+M4	thd_max_pct	holdout	f=1000;set=R1=1,R23=1,SW9=LO;load=OUT=600	-23	0.5	-	ua_manual_2002	service_manual	UA 2002 p.1: output of +22 dBm with no greater than 0.5 % THD; in = 22-45 dB gain (frequency not printed, 1 kHz assumed)
+# Nguong tung nac, UREI SN7652+ p.2 (rev G/H, dau vao op-amp; +-2 dB): muc vao nguong toi thieu 20:1 -24 dB, 12:1 -25, 8:1 -26, 4:1 -30 (0 dB = 0.775 V). De S2/S3 lam dich GR, chua thanh dong vi rev D vao bien ap.

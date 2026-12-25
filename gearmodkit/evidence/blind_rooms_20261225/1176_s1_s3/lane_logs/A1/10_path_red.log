@@ -1,0 +1,10 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py path
+HEAD 361d2d4 dirty: ?? gearmodkit/kit/tests/test_sources_connector.py 
+path: MP573: 6 failed calls, the path was joined to --root and nothing said so
+  FAIL  add: a path from the current folder
+        got: (1, 'FAIL source file not found: pa/pa/sources/docs/a.txt\n')
+  PASS  add: a path from --root, as before
+  FAIL  NEG no such file: FAIL names both places it looked in
+        got: (1, 'FAIL source file not found: pa/sources/none.txt\n')
+=> FAIL (2 failed)
+rc=1

@@ -1,0 +1,36 @@
+# 2026-12-25T09:52:41Z cwd=/home/claude/lanes/A3 HEAD=d6c18ff dirty=0
+$ python3 -I gearmodkit/kit/tests/test_slim_portable.py gearmodkit/kit/tools/gmk.py
+  ok   fit: no tool -> rc 1
+  ok   fit: by eye -> rc 1
+  ok   fit: named digitizer -> rc 0
+  ok   fit: table -> rc 0
+  ok   make_slim.py builds
+  ok   one top folder gear-mod-kit/
+  ok   every SKILL.md frontmatter is loadable YAML (quote values holding ": " or " #")
+  ok   SKILL.md follows the open spec
+  ok   no refs, kit tests, logs or handoffs
+  ok   the runtime ships once: gmk_dk_runtime.h, not its parts
+  ok   zip <= 700000
+  FAIL unzipped copy: manifest --check is PASS :: manifest check: FAIL (93 entries, changed: tools/extra/s1_check.py)
+
+  FAIL unzipped copy: check on the sample is PASS :: rify_cpp_ref.txt
+bằng chứng  tests/audit4b_ref.txt  => BỎ QUA
+bằng chứng  tests/audit4b_ref_p05.txt  => BỎ QUA
+bằng chứng  tests/cpu_ref.txt
+bằng chứng  tests/anchor_ref.txt  => PASS (fit=1, holdout=1, fails=0)
+bằng chứng  tests/netgen_ref.txt  => PASS lvs
+bằng chứng  tests/audit_diff_ref.txt  => PASS audit-diff
+hph         NOT RUN (optional second VST3 check: tools/extra/hph_check.py <plugin.vst3> --save evidence/hph.txt)
+search_log  8 row(s): PASS
+capability  0 claim line(s): PASS
+=> FAIL (1)
+
+  ok   unzipped copy: selftest says the tests are in the full kit
+  ok   doctor reports the digitizer
+  ok   no vendor-only tool in the instructions
+  ok   SKILL.md points to kit/TOOLS.md
+  ok   kit/AGENTS.md points to kit/TOOLS.md
+  ok   kit/stages/S1_golden_netlist.md points to kit/TOOLS.md
+  ok   README tells how to install in other agents
+FAIL: unzipped copy: manifest --check is PASS, unzipped copy: check on the sample is PASS
+rc=1

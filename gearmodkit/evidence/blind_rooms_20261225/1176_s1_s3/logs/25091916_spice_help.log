@@ -1,0 +1,21 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py spice --help
+usage: gmk.py spice ...
+  gmk.py spice deck|op|thd|ac <net> [--set ..] [--models lib] [--map sync_map.tsv] [--load A,B=24k] [--in A,B] [--out C,D]
+            [--f 1000] [--levels -10,0,10,20] [--csv f.csv] [--print N1,N2]
+                                     ngspice deck generated from the netlist (no hand deck). Fixtures = sync_map rows
+                                     `NAME - source status value` (rails named as nodes, REF_LM/REF_DCR_P/REF_DCR_S/REF_K).
+                                     thd: transient per level, H2..H7 dBc csv stamped with netlist sha. Needs ngspice.
+                                     ac: small-signal FR at the .op point (transistors linearised), csv like gmk ac;
+                                     --f F0:F1:PER_DECADE (default 10:40000:48). No hand-swapped analysis line.
+                                     ac --sens TOL: the table of `gmk ac --sens` with tubes and transistors in: every R/C/L, every map
+                                     fixture and the main tube/transistor card parameters moved +-TOL, one run each, in parallel.
+                                     ac --config "A=SET;B=SET" [--at 15,1000,30000]: gain in dB, one row per config, one column per
+                                     frequency (default 20,1000,20000); --csv f.csv writes the curves f_A.csv, f_B.csv. Not with --sens.
+                                     Every ngspice run is limited to GMK_MEM_MB (4096) MB of memory (Windows: only by --timeout).
+  gmk.py dk verify-cpp|bridge|gr ... | spice gr ... | sources plan|log|grep|fetch|attach|audit
+
+gmk.py spice deck|op|thd <net> [--board B] [--set K=V,..] [--models F] [--map sync_map.tsv[,..]] [--gnd 0V,GND]
+[--load A,B=24k] [--rs 150] [--in A[,B]] [--out C[,D]] [--f 1000] [--levels -10,0,10] [--per 30] [--ana 10] [--ppc 256] [--csv F] [--print N1,N2]
+ac: [--sens 20%] | [--config "A=SET;B=SET"] [--at 15,1000,30000]
+--ppc: max time step = 1/(f ppc). Solver-vs-solver tests use a step where both are converged (hard clipping: >= 2048).
+rc=0

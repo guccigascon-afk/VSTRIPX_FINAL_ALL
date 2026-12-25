@@ -1,0 +1,7 @@
+$ handscripts/fetch_match.sh https://www.lost-manuals.com/pdf/urei--1176ln--user--ID16297.pdf http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176_page_1.JPG https://mouser.com/datasheet/2/308/FairchildSemiconductor_16142054259057-1117362.pdf https://www.mouser.com/datasheet/2/308/MMBD1501A-1118450.pdf
+200 36697 7b4bd24448fe no-match https://www.lost-manuals.com/pdf/urei--1176ln--user--ID16297.pdf
+200 93058 f471f6063e22 no-match http://www225.pair.com/audio/waltzingbear/Schematics/Urei/Urei_1176_page_1.JPG
+200 300862 b075e1a2135a sources/ds_2n3391.pdf https://mouser.com/datasheet/2/308/FairchildSemiconductor_16142054259057-1117362.pdf
+curl: (92) HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR (err 2)
+000   no-match https://www.mouser.com/datasheet/2/308/MMBD1501A-1118450.pdf
+rc=1

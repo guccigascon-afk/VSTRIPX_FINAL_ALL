@@ -1,0 +1,77 @@
+$ /home/claude/lanes/log_A1/probe.sh
+HEAD 361d2d4 dirty: 
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py init P --name UA1176LN --gear 1176LN
+gmk.py init <proj_dir> [--name MyGear] [--code Mg01] [--comp-base] [--no-study]
+Bootstrap a new project with DECISIONS.md, CASE_STUDY.md, sync_map.tsv, sources/manifest.tsv, spice/models.lib (= kit audio_std.lib),
+netlist/, results/.
+With --comp-base: also scaffolds dsp/ from VDL_COMP_DSP_Base_1_0_4 and copies gmk_dk_runtime.h.
+rc=2
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py init P --name UA1176LN
+initialized project -> /tmp/tmp.IrBlnVKVjN/P
+rc=0
+# <Donor> → UA1176LN | Sổ
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources plan --root P
+WARN every row about the circuit names this machine only: add to the Gate `- family: <the original circuit, its sister units>` (own design: `- family: NONE <reason>`), then run this again
+sources plan: gear=UA1176LN gaps=0 rows=10 TODO=10 -> sources/search_plan.tsv
+GREP PFBAD [repo] gmk.py sources grep --root <P> --plan PFBAD   (pattern: UA1176LN)
+SEARCH P626E [project] UA1176LN   @ Claude Project knowledge (project_search)
+SEARCH P8ECE [designer-forum] site:groupdiy.com "UA1176LN"   @ groupdiy.com
+SEARCH P0BE7 [designer-forum] site:diyaudio.com "UA1176LN"   @ diyaudio.com
+SEARCH P99F0 [designer-forum] site:gearspace.com "UA1176LN"   @ gearspace.com
+SEARCH P0E59 [build-thread] "UA1176LN" build OR clone OR DIY OR schematic   @ groupdiy.com / diyaudio.com / gearspace.com
+SEARCH P47E6 [bench] "UA1176LN" review measured THD "maximum input" OR "test point" OR bench   @ soundonsound.com / audiosciencereview.com / web
+SEARCH PCF5E [patent] "UA1176LN" patent   @ patents.google.com
+SEARCH PEF95 [datasheet] UA1176LN datasheet   @ manufacturer site / alldatasheet.com
+SEARCH PE3F8 [web] "UA1176LN" schematic manual service manual   @ web
+Then per row: `gmk.py sources fetch <class> <url> --quote "<exact sentence>" --plan <id> --root <P>`; if the site blocks it, open it in a browser and run `sources attach <class> <url> --text F --shot PNG --quote "..."` (`sources log` is for class project only; the release audit refuses it elsewhere); the gate refuses evidence that holds none of the row keywords.
+rc=0
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources attach web /home/claude/lanes/log_A1/fx/firecrawl_page.json --quote The 1176 uses a field-effect transistor --root P
+gmk.py sources init|add|check [--root DIR]
+sources init [--root DIR]
+sources add <id> <file_or_url> --page <p> [--note <txt>] [--drawing | --excerpt] [--not-excerpt "<reason>"] [--root DIR]
+  --drawing: you opened this file and it shows the wiring (needs --page) -> kind=drawing, the only kind the Gate line `- schematic: <id>` takes; good everywhere kind=file is.
+    A fetched, attached or already added file: the same command with its path (`sources add <id> sources/ev/S001_shot1.png --page 1 --drawing`).
+  --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
+  `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`, under any id, until the file itself changes.
+  --not-excerpt "<reason>": --excerpt was a mistake, the file is the opened document itself: the entry becomes file (or drawing) and the reason stays in its note.
+sources check [--root DIR]   sha256 of every file; counts the excerpts
+sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
+  id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
+  FAIL: a required class has no row; result=NOT_FOUND or FOUND without action=OPENED; OPENED with evidence_file missing/empty/sha mismatch;
+  evidence lacking every >=4-char token of query_or_url; class=repo evidence without a '$ grep' line. Proves a page was opened and saved,
+  not that it was read correctly.
+sources plan [--root DIR]    K-A.9: build sources/search_plan.tsv from the Gap tables (DECISIONS.md '## Gap*', sync_map UNVERIFIED/PROXY rows) and from
+  the topic/URL leads already named in the Project's own text (e.g. 'topic 83' + forum index.php -> index.php?topic=83.0); one+ rows per class
+  (repo|project|designer-forum|build-thread|bench|patent|datasheet|web) with concrete query + domain; prints OPEN/GREP/SEARCH lines still TODO.
+sources grep [PATTERN] [--plan Pnn] [--root DIR]   run the repo grep (docs, sources, DECISIONS, sync_map, tests) and log it (evidence has the '$ grep' line)
+sources log <class> <url_or_query> --evidence FILE --result FOUND|NOT_FOUND [--plan Pnn] [--note TXT] [--root DIR]
+  copy the saved page text to sources/ev/, add the sha256 row to search_log.tsv; with --plan the evidence must contain a keyword of that row's gap.
+  L50: for every class except repo/project this stamps tool=manual (agent-pasted text) which `sources audit` REFUSES -> use fetch/attach.
+sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> Wayback; direct only when this machine's own network refuses the host), strips HTML,
+  records status/bytes/attempts/body_sha, decides FOUND/NOT_FOUND itself (keyword on page => --quote must be a real line of the captured text;
+  NOT_FOUND only from a >=4000-char page). With Playwright installed (optional: pip install playwright && playwright install chromium) a page that
+  only fills in with JavaScript is rendered after `direct`, if robots.txt allows; a 403, bot check or login is never retried with it. All attempts fail => BLOCKED/NO_TEXT row (NO_TEXT counts for nothing) + rc 2: go to the browser and `attach`.
+sources attach <class> <url> --text FILE [--shot PNG ...] [--quote ".."] [--plan Pnn]   browser capture (built-in browser / Chrome page text + screenshots):
+  text >=800 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.
+  `sources audit` (so check --release): tool must be kit-fetch|browser|kit-grep|project_search; body_sha re-verified; FOUND needs the quote inside the
+  page; a kit-fetch page with content images in designer-forum|build-thread|bench needs them downloaded by the kit (`# img:` lines) or a paired attach with a shot. Escape: DECISIONS.md line
+  `ACCEPT_SRC S0nn: reason >=15 chars`.
+rc=1
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources attach web https://en.wikipedia.org/wiki/1176_Peak_Limiter --text /home/claude/lanes/log_A1/fx/firecrawl_page.json --quote The 1176 uses a field-effect transistor --root P
+logged S001 [web] https://en.wikipedia.org/wiki/1176_Peak_Limiter#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=44b04690e277
+rc=0
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources attach datasheet https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf --text /home/claude/lanes/log_A1/fx/firecrawl_file.pdf --root P
+FAIL keyword(s) ['resources'] on the page but --quote missing/short/not verbatim in the text. Not logged.
+rc=1
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources add a P/sources/docs/a.pdf --root P
+FAIL source file not found: P/P/sources/docs/a.pdf
+rc=1
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources attach datasheet https://maker.example/VTB9045 --text v.txt --root P
+logged S002 [datasheet] https://maker.example/VTB9045#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S002.txt sha=4189936ec5be
+rc=0
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources fetch datasheet https://no-such-maker.example/x.pdf --root P
+logged S003 [datasheet] https://no-such-maker.example/x.pdf BLOCKED - tool=kit-fetch evidence=sources/ev/S003.txt sha=80f9126351be
+BLOCKED https://no-such-maker.example/x.pdf: direct:0:0B wayback:0:0B
+NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach datasheet https://no-such-maker.example/x.pdf --text FILE [--shot PNG] --quote "verbatim line" --root P`
+rc=2
+rc=0

@@ -1,0 +1,11 @@
+$ python3 -I gearmodkit/kit/tests/test_friction_gates.py gearmodkit/kit/tools/gmk.py tolerance
+HEAD 80c246e dirty:  M gearmodkit/kit/tools/extra/s1_check.py 
+tolerance: op-compare: no rule for the voltages a maker prints as typical, the tolerance was free
+  PASS  no tolerance given: 5 %, at least 0.1 V, and the rule is printed
+  PASS  NEG 6 % off: FAIL
+  PASS  NEG 0.11 V off at a low voltage: FAIL
+  PASS  NEG --tol given: it decides, no rule printed
+  PASS  NEG --rel given: it decides, no rule printed
+  PASS  NEG tol_v of the row decides
+=> PASS (0 failed)
+rc=0

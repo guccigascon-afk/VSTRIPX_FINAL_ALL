@@ -1,0 +1,8 @@
+$ python3 -I gearmodkit/kit/tests/test_friction_gates.py gearmodkit/kit/tools/gmk.py scope
+HEAD 80c246e dirty:  M gearmodkit/kit/tools/extra/s1_check.py 
+scope: bom-diff refused a part of the netlist that the parts list does not hold and did not say what to do
+  PASS  not in the parts list: still FAIL, and the row to add is written out
+  PASS  put into scope.tsv: still FAIL, the message names the way out
+  PASS  the row as told: PASS
+=> PASS (0 failed)
+rc=0

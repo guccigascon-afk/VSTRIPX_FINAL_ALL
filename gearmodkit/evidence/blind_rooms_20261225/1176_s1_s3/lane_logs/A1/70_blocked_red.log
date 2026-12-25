@@ -1,0 +1,10 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py blocked
+HEAD 8713e3c dirty:  M gearmodkit/kit/tests/test_sources_connector.py 
+blocked: all three rooms: the network of the machine refused every maker; the kit said "read it with your web connector" and not how, above all for a PDF
+  FAIL  a PDF: the connector call that gives the original file, then the attach line, URL quoted for the shell
+        got: (2, 'logged S001 [datasheet] https://maker.example/sch-04.PDF?v=1&x=2 BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=e51a22fb6b56\nBLOCKED https://maker.example/sch-04.PDF?v=1&x=2: this machine cannot reach maker.example (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach datasheet https://maker.example/sch-04.PDF?v=1&x=2 --text FILE [--shot PNG] --quote "verbatim line" --root bl`\n')
+  FAIL  a page: the call for its text; the quote you gave is kept
+        got: (2, 'logged S002 [datasheet] https://maker.example/page BLOCKED - tool=kit-fetch evidence=sources/ev/S002.txt sha=35d0f55c4fe7\nBLOCKED https://maker.example/page: this machine cannot reach maker.example (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach datasheet https://maker.example/page --text FILE [--shot PNG] --quote "verbatim line" --root bl`\n')
+  PASS  NEG a refused fetch is still a BLOCKED row without a result
+=> FAIL (2 failed)
+rc=1

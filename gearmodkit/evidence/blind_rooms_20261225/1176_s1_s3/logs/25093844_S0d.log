@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py stage check S0 --root .
+== gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          FAIL: search_log: row 13 (S011): evidence holds none of the gap keywords of PF763 ['O-12']; class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+current     S0
+=> FAIL
+rc=1

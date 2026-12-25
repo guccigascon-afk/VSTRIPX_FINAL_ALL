@@ -1,0 +1,434 @@
+$ python3 -I gearmodkit/kit/tests/test_anchor_specs.py gearmodkit/kit/tools/gmk.py
+HEAD 41909ed dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+  PASS  no targets: S0 names each printed number
+  PASS  NEG prose, input impedance, EIN and the datasheet of a part are not asked for
+  PASS  anchor specs prints ready rows
+  PASS  every row names the source and quotes the line
+  PASS  the printed rows put into targets.tsv: nothing left to ask
+  PASS  NEG one end of the response removed: named again
+  PASS  a written reason settles it
+  PASS  NEG a skip without a reason does not
+  FAIL  "20Hz to 20kHz (+0/-0.5dB)": the wider side is the tolerance
+        got: # not read: ds (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  FAIL  numbers on a saved page that is no source yet: S0 gives the command that makes it one
+        got: == gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          FAIL: 6 number(s) the maker prints have no row in targets.tsv: Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit); Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit); Maximum gain: HIGH +68 dB; Frequency response at 15 Hz (Deviation=+/-1dB 15 Hz - 30 kHz); Frequency response at 30000 Hz (Deviation=+/-1dB 15 Hz - 30 kHz); Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04% -> `gmk.py anchor specs --root /tmp/gmk_specs_gcs82hz0/p >> targets.tsv`, or a line `# skip <src_id> <kind> <value>: <reason>` there | missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+current     S0
+=> FAIL
+
+  PASS  a table with | is read: response, first gain, end of a gain range, THD
+  PASS  the same numbers in a second source are asked for once
+  FAIL  range then tolerance; gain with its own tolerance
+        got: missing [('fr_db', '20', '-', '0', '1'), ('fr_db', '20000', '-', '0', '1'), ('out_dbu', '1000', '-45', '0', '1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  range then tolerance; gain with its own tolerance: its own rows settle it
+  FAIL  20,000 is twenty thousand
+        got: missing [('fr_db', '20', '-', '0', '1'), ('fr_db', '20000', '-', '0', '1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  20,000 is twenty thousand: its own rows settle it
+  FAIL  0,005 % and 0,5 dB are decimals
+        got: missing [('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('thd_max_pct', '1000', '-', '0.005', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  0,005 % and 0,5 dB are decimals: its own rows settle it
+  FAIL  cps and kc
+        got: missing [('fr_db', '15000', '-', '0', '1'), ('fr_db', '18000', '-', '0', '2'), ('fr_db', '20', '-', '0', '2'), ('fr_db', '30', '-', '0', '1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  cps and kc: its own rows settle it
+  FAIL  .3 without a zero and without dB
+        got: missing [('fr_db', '20000', '-', '0', '0.3'), ('fr_db', '30', '-', '0', '0.3')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  .3 without a zero and without dB: its own rows settle it
+  FAIL  (+0dB / -1dB)
+        got: missing [('fr_db', '20', '-', '0', '1')] wrong [('fr_db', '15', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  (+0dB / -1dB): its own rows settle it
+  FAIL  a level at a frequency is that level, not 0 dB
+        got: missing [('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('fr_db', '40000', '-', '-3', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  a level at a frequency is that level, not 0 dB: its own rows settle it
+  FAIL  -3 dB ends
+        got: missing [('fr_db', '10', '-', '-3', '-'), ('fr_db', '35000', '-', '-3', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  -3 dB ends: its own rows settle it
+  FAIL  two ranges, each its own tolerance
+        got: missing [('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('fr_db', '5', '-', '0', '3'), ('fr_db', '80000', '-', '0', '3')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  two ranges, each its own tolerance: its own rows settle it
+  FAIL  response under a heading, wrapped
+        got: missing [('fr_db', '10', '-', '0', '0.1'), ('fr_db', '120000', '-', '-2.6', '-'), ('fr_db', '31500', '-', '0', '0.1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  response under a heading, wrapped: its own rows settle it
+  FAIL  .05 % is not 5 %; the level is at the output, so in_dbu stays open
+        got: missing [('thd_max_pct', '1000', '-', '0.05', '-'), ('thd_max_pct', '1000', '-', '0.1', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  .05 % is not 5 %; the level is at the output, so in_dbu stays open: its own rows settle it
+  FAIL  THD over a band: both ends; the meter bandwidth is no test frequency
+        got: missing [('thd_max_pct', '10000', '-', '0.07', '-'), ('thd_max_pct', '50', '-', '0.07', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency: its own rows settle it
+  FAIL  THD at a printed input level
+        got: missing [('thd_max_pct', '100', '20', '0.015', '-'), ('thd_max_pct', '100', '20', '2', '-'), ('thd_max_pct', '1000', '-', '0.0025', '-'), ('thd_max_pct', '20', '-', '0.025', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  THD at a printed input level: its own rows settle it
+  FAIL  headings above the values (web page)
+        got: missing [('fr_db', '15000', '-', '0', '1'), ('fr_db', '30', '-', '0', '1'), ('out_dbu', '1000', '-40', '0', '1'), ('thd_max_pct', '1000', '-', '0.5', '-'), ('thd_max_pct', '1000', '16', '1', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  headings above the values (web page): its own rows settle it
+  FAIL  bold headings (web page)
+        got: missing [('thd_max_pct', '1000', '26', '1', '-'), ('thd_max_pct', '20', '-', '1', '-'), ('thd_max_pct', '30000', '-', '1', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  bold headings (web page): its own rows settle it
+  FAIL  the channels of one line and of the next line
+        got: missing [('out_dbu', '1000', '-50', '0', 'res=1'), ('thd_max_pct', '1000', '36', '1', '-'), ('thd_max_pct', '1000', '8', '1', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  the channels of one line and of the next line: its own rows settle it
+  FAIL  a second setting on the next line
+        got: missing [('thd_max_pct', '100', '-', '0.03', '-'), ('thd_max_pct', '100', '-', '1.5', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  a second setting on the next line: its own rows settle it
+  FAIL  the maximum gain among the lines under one label
+        got: missing [] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  the maximum gain among the lines under one label: its own rows settle it
+  FAIL  two levels behind commas; clipping level
+        got: missing [('thd_max_pct', '1000', '36', '1', '-'), ('thd_max_pct', '1000', '8', '1', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  two levels behind commas; clipping level: its own rows settle it
+  FAIL  gain ranges: the top, not the step, not the minus of a dash
+        got: missing [('out_dbu', '1000', '-40', '0', 'res=1'), ('out_dbu', '1000', '-60', '0', 'res=1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  gain ranges: the top, not the step, not the minus of a dash: its own rows settle it
+  FAIL  gain and maximum output inside the lines Input and Output
+        got: missing [('out_dbu', '1000', '-80', '0', 'res=1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  gain and maximum output inside the lines Input and Output: its own rows settle it
+  FAIL  dBV is 2.2 dB above dBu; plain dB with its reference
+        got: missing [('thd_max_pct', '1000', '12.2', '1', '-'), ('thd_max_pct', '1000', '20', '1', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference: its own rows settle it
+  FAIL  a gain at a printed frequency
+        got: missing [('out_dbu', '20', '-118', '0', 'res=1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  a gain at a printed frequency: its own rows settle it
+  FAIL  the dB in the label; two frequencies for one level
+        got: _db', '100000', '-', '-3', '-'), ('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('fr_db', '5', '-', '-3', '-'), ('fr_db', '60000', '-', '-1', '-'), ('fr_db', '8', '-', '-1', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  the dB in the label; two frequencies for one level: its own rows settle it
+  FAIL  gain tolerance in brackets; a lamp is no maximum
+        got: missing [('out_dbu', '1000', '-45', '0', '1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  gain tolerance in brackets; a lamp is no maximum: its own rows settle it
+  FAIL  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels
+        got: , '20000', '-', '-0.1', '-'), ('out_dbu', '1000', '-13', '0', 'res=1'), ('thd_max_pct', '1000', '-', '0.009', '-'), ('thd_max_pct', '1000', '18', '0.01', '-'), ('thd_max_pct', '2000', '-', '0.004', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels: its own rows settle it
+  FAIL  one space between label and value, a second column on the page
+        got: missing [('fr_db', '20', '-', '0', '1'), ('fr_db', '20000', '-', '0', '1'), ('thd_max_pct', '1000', '21', '1', '-')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  one space between label and value, a second column on the page: its own rows settle it
+  FAIL  a bullet is a line of its own; of two prints of one frequency the one with a tolerance
+        got: missing [('fr_db', '15000', '-', '0', '1'), ('fr_db', '30', '-', '0', '1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance: its own rows settle it
+  FAIL  dot leaders
+        got: missing [('out_dbu', '1000', '-66', '0', 'res=1')] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  dot leaders: its own rows settle it
+  FAIL  NEG noise, gain reduction, IMD, filters, meters
+        got: missing [] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  NEG noise, gain reduction, IMD, filters, meters: its own rows settle it
+  FAIL  NEG dates, serial and part numbers, addresses, pages, prices, prose
+        got: missing [] wrong [('fr_db', '15', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1'), ('out_dbu', '1000', '-68', '0', 'res=1'), ('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '1000', '-30', '0.04', '-'), ('thd_max_pct', '30', '20', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose: its own rows settle it
+  FAIL  the note quotes the line as printed, with its own conditions only
+        got: ['Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)', 'Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)', 'Maximum gain: HIGH +68 dB', 'Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz', 'Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz', 'Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%']
+  FAIL  one row for the maximum, none for the lamp
+        got: 
+  FAIL  maximum output without a THD: 1 % carries ĐOÁN in the note column
+        got: [('1', 'Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)'), ('1', 'Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)'), ('0', 'Maximum gain: HIGH +68 dB'), ('0', 'Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz'), ('0', 'Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz'), ('0.04', 'Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%')]
+  FAIL  S0 says it too
+        got: == gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          FAIL: 6 number(s) the maker prints have no row in targets.tsv: Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit); Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit); Maximum gain: HIGH +68 dB; Frequency response at 15 Hz (Deviation=+/-1dB 15 Hz - 30 kHz); Frequency response at 30000 Hz (Deviation=+/-1dB 15 Hz - 30 kHz); Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04% -> `gmk.py anchor specs --root /tmp/gmk_specs_gcs82hz0/p >> targets.tsv`, or a line `# skip <src_id> <kind> <value>: <reason>` there | missing `## Đích và cách đo` | missing `## Bản đồ linh hồn` | sources/manifest.tsv: web573: sha256 mismatch on sources/ev/S001.txt; again: sha256 mismatch on sources/again.txt
+current     S0
+=> FAIL
+
+  FAIL  the maker's own THD is the target, no ĐOÁN: Maximum output level: +18.3 dBu (at 0.5% THD+N)
+        got: []
+  FAIL  the maker's own THD is the target, no ĐOÁN: Maximum output level at 0.5 % THD: +18.3 dBu
+        got: []
+  FAIL  the maker's own THD is the target, no ĐOÁN: Output of +18.3 dBm with no greater than 0.5% T.H.D.
+        got: []
+  FAIL  a level in dB without its reference: read as dBu, ĐOÁN
+        got: [('1', 'Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)'), ('1', 'Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)'), ('0', 'Maximum gain: HIGH +68 dB'), ('0', 'Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz'), ('0', 'Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz'), ('0.04', 'Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%')]
+  FAIL  a file that does not name the gear is said to be unread
+        got: # not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+=> FAIL (42 failed)
+rc=1

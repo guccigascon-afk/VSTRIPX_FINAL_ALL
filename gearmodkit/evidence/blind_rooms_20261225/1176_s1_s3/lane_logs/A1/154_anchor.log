@@ -1,0 +1,4 @@
+$ timeout 400 python3 -I gearmodkit/kit/tests/test_anchor.py gearmodkit/kit/tools/gmk.py
+HEAD 41bf7f2 dirty: 
+PASS test_anchor
+rc=0

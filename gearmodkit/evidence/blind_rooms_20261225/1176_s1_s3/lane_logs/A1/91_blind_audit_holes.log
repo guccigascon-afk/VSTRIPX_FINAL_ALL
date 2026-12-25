@@ -1,0 +1,73 @@
+$ python3 -I gearmodkit/kit/tests/test_blind_audit_holes.py gearmodkit/kit/tools/gmk.py
+HEAD 41e5831 dirty: 
+=== H4 check_sync ===
+  PASS  a header that only mentions net::R1 -> FAIL
+  PASS  an empty header -> FAIL
+  PASS  constants of its own, none from the netlist -> FAIL
+  PASS  net::R1 from an included header with the right value -> PASS, counted
+  PASS  net::R1 from an included header with 11k -> FAIL
+  PASS  net::R9 that no included header defines -> FAIL
+  PASS  its own R1 = 10k -> PASS
+  PASS  #include found from the source folder, as the build does -> PASS
+  PASS  net_consts.h pulled in by whoever includes this header -> PASS
+  PASS  the same, with two headers that disagree on R1 -> FAIL
+  PASS  a helper function net::par() is not a constant
+  PASS  net::R1 on two boards, none named -> AMBIGUOUS, not a pass
+  PASS  net::R1 = 11k behind the R1 = 10k of another namespace -> FAIL
+  PASS  a sync_map expression that cannot be read -> FAIL, no traceback
+  PASS  sha_file leaves no file open
+  PASS  a header made by dk emit -> PASS, and the line says who checks its values
+=== H8 spice op ===
+  PASS  control: a real node -> rc 0
+  PASS  control: no --print -> rc 0, every node
+  PASS  --print of the ground beside a node -> rc 0
+  PASS  --print of a node that does not exist -> rc 1, named
+  PASS  one good node beside a wrong one -> rc 1, good value still shown
+  PASS  --load OUT=abc: ngspice stops -> rc not 0
+  PASS  control: --load OUT=10k: real nodes -> rc 0
+  PASS  control: --load COL,0V=10k: real nodes -> rc 0
+  PASS  control: --load COL,0=10k: real nodes -> rc 0
+  PASS  control: --load VCC,COL=10k: real nodes -> rc 0
+=== H7 sources ===
+  FAIL  control: the fixture, with its ledger -> PASS :: ff PASS tests/audit_diff_ref.txt (=> PASS)
+anchor      targets.tsv: 2 row(s) (fit=1, holdout=1)
+check_sync  source/ModelData.h@MAIN: PASS 4 constants checked, 0 shadow, 0 mismatch
+bằng chứng  tests/verify_cpp_ref.txt
+bằng chứng  tests/audit4b_ref.txt  => BỎ QUA
+bằng chứng  tests/audit4b_ref_p05.txt  => BỎ QUA
+bằng chứng  tests/cpu_ref.txt
+bằng chứng  tests/anchor_ref.txt  => PASS (fit=1, holdout=1, fails=0)
+bằng chứng  tests/netgen_ref.txt  => PASS lvs
+bằng chứng  tests/audit_diff_ref.txt  => PASS audit-diff
+hph         NOT RUN (optional second VST3 check: tools/extra/hph_check.py <plugin.vst3> --save evidence/hph.txt)
+search_log  8 row(s): PASS
+capability  0 claim line(s): PASS
+=> FAIL (1)
+
+  PASS  kit-fetch rows without fetch_ledger.tsv -> release FAIL, says how to capture again
+  PASS  kit-fetch rows without fetch_ledger.tsv -> sources audit FAIL
+=== G13b --ignore-file ===
+  PASS  reason 'power supply' -> PASS
+  PASS  reason 'nguồn' -> PASS
+  PASS  reason 'PSU' -> PASS
+  PASS  reason 'đế IC' -> PASS
+  PASS  reason 'PS' -> PASS
+  PASS  reason 'DC in' -> PASS
+  PASS  reason '电源' -> PASS
+  PASS  reason 'later' -> FAIL
+  PASS  reason 'unknown' -> FAIL
+  PASS  reason 'R7' -> FAIL
+  PASS  reason '-' -> FAIL
+  PASS  reason '--' -> FAIL
+  PASS  reason '?' -> FAIL
+  PASS  reason '...' -> FAIL
+  PASS  reason 'n/a' -> FAIL
+  PASS  reason 'N/A' -> FAIL
+  PASS  reason 'tbd' -> FAIL
+  PASS  reason 'TODO' -> FAIL
+  PASS  reason 'x' -> FAIL
+  PASS  reason 'none' -> FAIL
+  PASS  reason '' -> FAIL
+
+=> FAIL (1): control: the fixture, with its ledger -> PASS
+rc=1

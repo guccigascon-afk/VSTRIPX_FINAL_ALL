@@ -1,0 +1,74 @@
+$ /home/claude/lanes/log_A1/real4.sh
+HEAD 41e5831 dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+8d40ec3b0e1756a1da8866643d108c918624ce34a8928896d2e81e4546fa6e70  /home/claude/lanes/log_A1/real/apify.txt
+dc79288ffcfdbf3be6cfe9ddae18f25044696112aa4b5bd2417209c5f6bf1422  /home/claude/lanes/log_A1/real/bright.txt
+1f5d31715b660c98b5dc962c891beb0dd40be4d37ef840c15deb5fdd712990ee  /home/claude/lanes/log_A1/real/parallel.txt
+d6f398055e14fbd25c8ab8b2af1a6c52205ebe8750ff490d64ceaf9d3a4bee8d  /home/claude/lanes/log_A1/real/tinyfish.txt
+$ sources attach web /home/claude/lanes/log_A1/real/tinyfish.txt
+logged S001 [web] https://en.wikipedia.org/wiki/Transformer#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=a79fe7bdec1a
+logged S002 [web] https://en.wikipedia.org/wiki/Dynamic_range_compression#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=8aeb82331dd4
+rc=0
+$ sources attach web /home/claude/lanes/log_A1/real/apify.txt
+logged S003 [web] https://en.wikipedia.org/wiki/Dynamic_range_compression#browser OPENED FOUND tool=browser evidence=sources/ev/S003.txt sha=f93d2aa1f7bf
+rc=0
+$ sources attach web /home/claude/lanes/log_A1/real/bright.txt
+logged S004 [web] https://en.wikipedia.org/wiki/Dynamic_range_compression#browser OPENED FOUND tool=browser evidence=sources/ev/S004.txt sha=d17d95d4ffc5
+rc=0
+$ sources attach web /home/claude/lanes/log_A1/real/parallel.txt
+logged S005 [web] https://en.wikipedia.org/wiki/Dynamic_range_compression#browser OPENED FOUND tool=browser evidence=sources/ev/S005.txt sha=b6c1d2179715
+rc=0
+S001	web	https://en.wikipedia.org/wiki/Transformer#browser	OPENED	2026-12-25	sources/ev/S001.txt	321eb0906001174fac5e9548ef3f3fc5bc7a095155e7e470f5cba3c93e919940	FOUND	tool=browser
+S005	web	https://en.wikipedia.org/wiki/Dynamic_range_compression#browser	OPENED	2026-12-25	sources/ev/S005.txt	4d317de8b9741cd761d6492109845a7aa1e7be3777c98f49513a20acc0434cb4	FOUND	tool=browser
+P/sources/ev/S001.txt:# capture: tool=browser text_bytes=65462 shots=0 from=tinyfish.txt file_sha=d6f398055e14 body_sha=e7d6f0280f13381d0d18ea1804f7caad234a32c4b392549ccc80291a8da55e46
+P/sources/ev/S001.txt:# quote: component that transfers electrical energy
+P/sources/ev/S002.txt:# capture: tool=browser text_bytes=32993 shots=0 from=tinyfish.txt file_sha=d6f398055e14 body_sha=fb65c83d7c3136155108500c0b993177ea244b9d0258f5e0cb1ded7264e0e66e
+P/sources/ev/S002.txt:# quote: became available as software plugins that run in
+P/sources/ev/S003.txt:# capture: tool=browser text_bytes=73925 shots=0 from=apify.txt file_sha=8d40ec3b0e17 body_sha=ea4d1fd2c371715370424a82b3eb3ecc39364a99337f6870d9c2fd21cc6275d9
+P/sources/ev/S003.txt:# quote: became available as software plugins that run in
+P/sources/ev/S004.txt:# capture: tool=browser text_bytes=39774 shots=0 from=bright.txt file_sha=dc79288ffcfd cut=1 body_sha=9ad9f8f8e3abdc6302e241f08348ce1d3b575ebab5945faa51a93006b623c388
+P/sources/ev/S004.txt:# quote: became available as software plugins that run in
+P/sources/ev/S005.txt:# capture: tool=browser text_bytes=60236 shots=0 from=parallel.txt file_sha=1f5d31715b66 body_sha=f7caae1b1170aba26686541d83ed10977cf3423f37f7d8fded469a2ba7b5db9e
+P/sources/ev/S005.txt:# quote: became available as software plugins that run in
+== P/sources/ev/_pending/*
+sed: can't read P/sources/ev/_pending/*: No such file or directory
+== P/sources/ev/S001.txt
+From Wikipedia, the free encyclopedia
+
+Device to couple energy between circuits
+
+
+
+This article is about the electrical component. For other uses, see Transformer (disambiguation).
+== P/sources/ev/S002.txt
+From Wikipedia, the free encyclopedia
+
+Audio signal processing operation
+
+
+
+This article is about a process that intentionally reduces the dynamic range of audio signals. For similar reductions caused by circuit imperfections, see Gain compression. For processes that reduce t
+== P/sources/ev/S003.txt
+# Dynamic range compression
+
+[Jump to content](https://en.wikipedia.org/wiki/Dynamic_range_compression#bodyContent)
+
+From Wikipedia, the free encyclopedia
+
+Audio signal processing operation
+== P/sources/ev/S004.txt
+[Jump to content](#bodyContent) 
+
+Main menu 
+
+Main menu
+
+move to sidebar hide 
+== P/sources/ev/S005.txt
+This article is about a process that intentionally reduces the dynamic range of audio signals. For similar reductions caused by circuit imperfections, see [Gain compression](https://en.wikipedia.org/w
+
+[](https://en.wikipedia.org/wiki/File:Comp._rack_(Supernatural).jpg) A rack of audio compressors in a recording studio. From top to bottom: Retro Instruments/Gates STA level; Spectra Sonic 610; [Dbx](
+
+**Dynamic range compression** ( **DRC** ) or simply **compression** , is an [audio signal processing](https://en.wikipedia.org/wiki/Audio_signal_processing "Audio signal processing") operation that re
+
+A dedicated electronic hardware unit or audio software that applies compression is called a **compressor** . In the 2000s, compressors became available as software plugins that run in [digital audio w
+rc=0

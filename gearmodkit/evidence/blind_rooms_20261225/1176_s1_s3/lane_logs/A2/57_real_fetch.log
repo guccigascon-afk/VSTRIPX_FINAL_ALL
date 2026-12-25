@@ -1,0 +1,9 @@
+$ bash -c for t in 83 134 106 196 176 263; do python3 -I /home/claude/lanes/A2/gearmodkit/kit/tools/gmk.py sources fetch bench 'https://www.soundskulptor.com/forum/index.php?topic='$t'.0' --quote TS500 --root /home/claude/lanes/log_A2/tmp/real/TS500; done
+# 2026-12-25T09:49:22Z HEAD 613329b dirty:  M gearmodkit/kit/tests/test_anchor_specs.py  M gearmodkit/kit/tools/gmk/specs.py 
+FAIL gap keyword(s) ['forum'] are on the page but --quote is missing/short/not verbatim in the captured text (2197 chars). Saved text to sources/ev/_pending/63469910aa83.txt; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.
+FAIL gap keyword(s) ['forum'] are on the page but --quote is missing/short/not verbatim in the captured text (7956 chars). Saved text to sources/ev/_pending/7a152260cb94.txt; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.
+FAIL gap keyword(s) ['forum'] are on the page but --quote is missing/short/not verbatim in the captured text (2351 chars). Saved text to sources/ev/_pending/55bced51f248.txt; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.
+FAIL gap keyword(s) ['forum'] are on the page but --quote is missing/short/not verbatim in the captured text (3709 chars). Saved text to sources/ev/_pending/63e51000ca21.txt; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.
+FAIL gap keyword(s) ['forum'] are on the page but --quote is missing/short/not verbatim in the captured text (10543 chars). Saved text to sources/ev/_pending/682b0c7a19bf.txt; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.
+FAIL gap keyword(s) ['forum'] are on the page but --quote is missing/short/not verbatim in the captured text (4836 chars). Saved text to sources/ev/_pending/5a082c39301b.txt; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.
+rc=1

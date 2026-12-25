@@ -1,0 +1,4 @@
+$ python3 -I gearmodkit/kit/tests/test_schematic_gate.py gearmodkit/kit/tools/gmk.py
+HEAD 41909ed dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+PASS test_schematic_gate (181 checks)
+rc=0

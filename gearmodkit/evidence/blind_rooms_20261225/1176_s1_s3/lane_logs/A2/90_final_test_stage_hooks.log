@@ -1,0 +1,4 @@
+$ python3 -I gearmodkit/kit/tests/test_stage_hooks.py gearmodkit/kit/tools/gmk.py
+# 2026-12-25T10:00:24Z HEAD bcd11a9 dirty: 
+PASS test_stage_hooks (34 checks)
+rc=0

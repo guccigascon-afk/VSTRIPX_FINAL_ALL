@@ -1,0 +1,105 @@
+# UREI 1176LN Rev D → 1176LN | Sổ
+
+Sổ duy nhất của Project. Bảng Netlist và mục Block do `gmk.py lock` ghi; phần còn lại viết một lần, sửa khi đổi.
+
+## Gate
+
+Netlist hiện hành = dòng cuối bảng Netlist. `map:` = fixture cho `spice`/`dk` (`check` đếm PLACEHOLDER/PROXY/UNVERIFIED).
+`lib:` = model SPICE (`init` chép `audio_std.lib` của kit; nhãn `src=` tra sổ Project rồi sổ kit). `dsp:` cần từ giai đoạn DSP:
+mỗi mục là `header[+sync_map][@BOARD]` (thiếu `@BOARD` thì dùng `board:`); `<…>` = chưa điền, `check` bỏ qua.
+`dsp_src:` = mọi file nguồn DSP sản phẩm (glob được; cộng `lib:`): `--release` đòi evidence mang `# dsp sha256` của đúng các file này.
+
+- board: MAIN
+- map: sync_map.tsv
+- lib: spice/models.lib
+- sources: sources/manifest.tsv
+- schematic: mnats_revd_volts, ua_manual_2002, urei_r10743
+- family: Universal Audio 1108, UREI 1176
+- bom_args: sources/BOM.csv --ignore-file sources/scope.tsv --allow "T1:1.5811:1=UTC O-12,T2:20:1=UA-5002"
+- op_args: sources/tp.tsv --models spice/models.lib --map sources/tp_map.tsv --set SW9=HI,SW20A=HI,SW20B=HI
+- dsp: <dsp/source/net_consts.h> <dsp/source/gear_dk.h>
+- dsp_src: <dsp/source/*>
+
+## Netlist (nguồn duy nhất)
+
+| Tên | File | sha256 (8) | Ngày | Từ |
+|---|---|---|---|---|
+| R1 | `netlist/UA1176LN_R1.net` | 6f7082dd | 2026-12-25 | golden |
+| R2 | `netlist/UA1176LN_R2.net` | c4d3933d | 2026-12-25 | R1 |
+| R3 | `netlist/UA1176LN_R3.net` | c8fc8f5e | 2026-12-25 | R2 |
+
+## Đích và cách đo (chốt một lần)
+
+- Tham chiếu: sổ tay Universal Audio 1176LN 2002, trang 1 (`sources/ua1176ln_2002.pdf`, trang PDF 6): gain 45 dB ± 1, đáp tuyến ± 1 dB 20 Hz đến 20 kHz, ra +22 dBm với THD không quá 0,5 %, attack 20 đến 800 µs, release 50 ms đến 1,1 s; ngưỡng từng nấc: sổ tay UREI SN 7652+ trang 2 (`sources/urei1176ln_sn7652.pdf`, trang PDF 5). Revision dựng: Rev D (Rev C/D/E cùng mạch theo sổ tay UA 2002 trang 9).
+- Sound brief: limiter FET hồi tiếp ngưỡng cố định; núm Input đẩy tín hiệu qua ngưỡng nên quyết định lượng nén.
+  1. Attack cực nhanh (20 đến 800 µs): bắt đỉnh trống và phụ âm ngay trong một chu kỳ.
+  2. Release 50 ms đến 1,1 s: đặt nhanh thì nghe "pump", đặt chậm thì mượt.
+  3. Bốn nấc 4:1, 8:1, 12:1, 20:1 đổi cả tỉ số lẫn ngưỡng; bấm cả bốn nấc làm méo tăng mạnh và lệch bias.
+  4. Tắt nén (Attack ở OFF) máy vẫn cho "màu": tầng ra class A 2N3053 và biến áp ra có cuộn hồi tiếp.
+  5. Mạch LN giữ FET ở vùng tuyến tính: nén sâu mà méo hài thấp; méo tần số thấp tăng khi release nhanh.
+- Điều kiện: nguồn vào 0 Ω nối thẳng, tải ra 600 Ω; đo tĩnh với Input và Output vặn hết (R1A=0, R1B=1, R23=1), tắt nén (SW9=LO); 0 dBm = 0,775 V
+- Mốc mức của donor: hiệu chỉnh Q bias (R59) để đầu ra giảm 1 dB, sổ tay UA 2002 trang 5 và UREI SN 7652+ trang 20; điện áp DC điển hình của một máy đã hiệu chỉnh: `sources/mnats_revD_volts.pdf` trang 1
+
+## Bản đồ linh hồn (AGENTS › HW)
+
+| Khối linh hồn | Tai nghe gì | Đại lượng + mức | Dữ liệu cần | Số đích có (nguồn) |
+|---|---|---|---|---|
+| Q1 2N5457 (FET chia áp) + mạch LN (C28, R6/C3, R7/C6, R86) | nén cực nhanh, hài bậc 2 và 3 khi nén sâu | H2/H3 @1 kHz theo dB nén 0 đến 20 | ID(VGS), VGS(off), rDS | onsemi 2N5457/D trang 3 Fig. 3 (đường VGS(off) = -1,2 V) |
+| Mạch điều khiển Q7 đến Q10, CR2/CR3, C22, R55, R56 | attack, release, tỉ số, ngưỡng, all-button | GR theo mức vào mỗi nấc; attack 20 đến 800 µs; release 50 đến 1100 ms | ngưỡng từng nấc, VF của FDH333 | UREI SN 7652+ trang 2 (bảng ngưỡng), UA 2002 trang 1 |
+| Tầng ra class A Q4, Q5, Q6 2N3053 | bão hòa lệch đáy và đỉnh, hài bậc 2 | THD @1 kHz tới +22 dBm | IC(VBE), hFE của 2N3053 | UA 2002 trang 1: +22 dBm, THD không quá 0,5 %; RCA File 432 Fig. 7, 9 |
+| T2 UA-5002 (biến áp ra, cuộn hồi tiếp 20:1, cuộn emitter) | độ dày tiếng trầm, méo LF, độ mở tiếng cao | đáp tuyến 20 Hz đến 20 kHz ± 1 dB, THD @50 Hz | tỉ số, Lm, DCR, mức bão hòa | UA 2002 trang 1 (± 1 dB); số cuộn dây: bản sao (Kraftwerk 5002-A, UTM3502), không có số của UA |
+| T1 UTC O-12 (biến áp vào, dùng ngược 500:200) | hụt trầm nhẹ, méo LF khi vào to | đáp tuyến 30 Hz đến 20 kHz ± 1 dB, tối đa +8 dBm | tỉ số, Lm, DCR | catalogue UTC, dòng O-12 |
+
+## Gap map
+
+| Khối của đích | Donor có gì | Khoảng cách | Móc sẵn có | Phụ thuộc gap |
+|---|---|---|---|---|
+| Đường tín hiệu Rev D (T1, Q1, Q2 đến Q6, Q14, T2) | đúng mạch đó, bản vẽ mnats_revd_volts đối chiếu R-10743 | không: đích là chính máy này | R59 (Q bias), R86 (distortion trim) | biến áp T1, T2; thẻ Q1 |
+| Mạch điều khiển (Q7 đến Q10, CR2, CR3, R55, R56, S4) | đúng mạch đó | không | R55, R56, S4 | thẻ FDH333, 2N3707 |
+| Mạch đo GR, nguồn, đồng hồ | có trên bản vẽ | bỏ: không nằm trên đường tiếng (`sources/scope.tsv`) | cổng V30, VM10 | không |
+
+Đã tìm: `sources/search_log.tsv` (17 dòng, 8 lớp, `sources audit` PASS): sổ tay UA 2002 và 2009, UREI SN 7652+, R-10743, bộ mnats Rev D, trang hiệu chỉnh Hairball, số đo masonaudio, bài gỡ UA-5002 của Delatsch, catalogue UTC 1962-3.
+Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy thật nào cũng phải chỉnh hai núm này trước khi đo
+
+## Gap
+
+| Gap | Nghe ra? (lệnh) | Dây chuyền (bậc: nguồn → có gì) | Đang dùng | Trạng thái |
+|---|---|---|---|---|
+| Q1 2N5457, VGS(off) từng con | `spice ac --sens 20%`: 12,7 dB khi để nguyên R59; quy trình chỉnh R59 (giảm đúng 1 dB) khử phần này | 6: datasheet onsemi trang 4 Fig. 3 → đường mẫu -1,2 V | VTO -1,2516 (bậc 6), R59 = 506 ohm | mở: đường GR theo điều khiển phụ thuộc con FET, không có số đo của con thật |
+| T1 O-12: Lm, DCR, rò | --sens 20%: Lm dưới Bỏ qua, DCR 0,12 dB: GHI | 1: catalogue UTC 1962-3 trang 19 → 30 đến 20000 Hz ± 1 dB, 12 ohm; bảng UTC (bunkerofdoom) → 45 ohm | Lm 3,1 H, 12/45 ohm, K 0,9999 | đóng ở 1 kHz và đáp tuyến; bão hòa lõi: mở |
+| T2 UA-5002: Lm, DCR, rò, tỉ số cuộn emitter | --sens 20%: Lm 0,091 dB, DCR 0,098 dB: BỎ QUA | 3: bản sao Kraftwerk, UTM; 2: Delatsch đo máy gỡ ra → 20:1 | Lm 2,3 H, 35 ohm, 20:1 | đóng ở đáp tuyến; bão hòa lõi T2_SAT: mở, không nguồn nào in V·s hay THD ở 50 Hz |
+| 2N3707 (Q7 đến Q10) và Q5 | IS, BF, VAF ± 20 %: BỎ QUA | 6: TI 1973 không có đường cong; 2: điện áp in của một máy | thẻ thế BC546B, VBE hạ 66 mV theo Q7, Q9; Q5 hFE 100 | đóng: D2 2N3707 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
+| 2N3053 nóng (Q6 1,4 W) | BF, IS, VAF ± 20 %: BỎ QUA | 6: RCA File 432 Fig. 7, 9, đường 125 °C, số hóa bằng WebPlotDigitizer | thẻ 125 °C, lệch tối đa 14,7 % | đóng: D2 2N3053 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
+| 2N3391 | BF, IS, VAF ± 20 %: BỎ QUA | 6: PN100A Fig. 1, 4 | hFE 414 (khớp Q4C, trong 250 đến 500) | đóng: D2 2N3391 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
+| Ngưỡng từng nấc của Rev D | chưa đo được: hãng chỉ in cho SN 7652+ (đầu vào op-amp) | 4: UREI SN 7652+ trang 2 | chưa dùng làm đích | mở |
+
+## Block
+
+### R2 · hiệu chỉnh hai trimmer và chọn hFE của Q5 — PASS (netlist R2 c4d3933d, từ R1)
+
+| Ref | Cũ → mới | Pin | Lý do / nguồn |
+|---|---|---|---|
+| Q5 | 2N3707 → 2N3707_LOW | — | R-10743 ghi chú 1: Q5 và Q6 ghép hFE thấp với cao; hFE 100 = giới hạn dưới của TI (ds_ti_2n3707) |
+| R59 | 2k → 2k@506 | — | Q bias: vặn tới khi đầu ra giảm 1 dB (UREI SN 7652+ trang 20, PDF 23; UA 2002 trang 5); mô hình giảm 0,9 dB |
+| R86 | 100 → 100@30 | — | BOM ghi DISTORTION TRIM; 500 Hz, -30 dBu, vặn tới méo nhỏ nhất (sources/ev/S014.txt, trang hiệu chỉnh Hairball): H2 thấp nhất ở 30 ohm |
+
+- Kết quả: `evidence/anchor_main.txt` PASS 4/4: THD 0,077 % ở +22 dBm (đích không quá 0,5 %), gain 44,3 dB (đích 45 ± 1), 20 Hz và 20 kHz trong ± 1 dB. Trước/sau: `evidence/ear_R2_cal.txt` (nghe ra: gain giảm 0,93 dB, H3 ở +22 dBm); điểm DC 22/22 (`op_args`)
+- Phương án đã bỏ: để R86 giữa hành trình (THD 0,598 %, anchor FAIL); thẻ 2N3053 ở 25 °C (điểm DC Q5B, Q6B, WHTBLK lệch)
+
+### R3 · núm Input: R1A và R1B quay cùng một trục — PASS (netlist R3 c8fc8f5e, từ R2)
+
+| Ref | Cũ → mới | Pin | Lý do / nguồn |
+|---|---|---|---|
+| R1A | 600 → 600 | 1: IN→—; 2: T1P→—; HI: —→T1P; LO: —→IN; W: —→IN | kit đọc R1A, R1B là một núm đôi quay cùng chiều; trên bản vẽ (UA 2002 Fig. 2) R1A giảm khi R1B tăng. Nối R1A như biến trở 3 chân để đổi chiều; mạch điện không đổi |
+
+- Kết quả: đáp tuyến trùng R2 tới 0,001 dB ở ba vị trí núm, 20 Hz, 1 kHz, 20 kHz (`evidence/r3_same_as_r2.txt`)
+- Phương án đã bỏ: đặt tên khác cho R1B (thành hai núm rời, sai máy thật)
+
+## CPU (mỗi phiên bản DSP, cùng máy)
+
+| DSP | Netlist | CPU | Cách đo | Null với oracle |
+|---|---|---|---|---|
+
+## Trả lại từ DSP
+
+- <ngày> · <block> · <hành vi nghe hoặc sai lệch truy về mạch>

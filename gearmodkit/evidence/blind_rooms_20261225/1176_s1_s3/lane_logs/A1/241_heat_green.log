@@ -1,0 +1,12 @@
+$ python3 -I gearmodkit/kit/tests/test_friction_gates.py gearmodkit/kit/tools/gmk.py heat
+HEAD 1d9c64f dirty:  M gearmodkit/kit/tests/test_friction_gates.py  M gearmodkit/kit/tools/gmk/dk/cli.py  M gearmodkit/kit/tools/gmk/spice.py 
+heat: a transistor at 1.4 W ran on a card of 27 C and nothing said so
+  PASS  spice op: the hot parts by name with their watts, rc 0
+  PASS  NEG spice op: the same circuit at milliwatts prints nothing
+  PASS  spice op --print: said too, the voltage lines unchanged
+  PASS  dk op: the hot parts by name with their watts, rc 0
+  PASS  NEG dk op: the same circuit at milliwatts prints nothing
+  PASS  dk op --print: said too, the voltage lines unchanged
+  PASS  both solvers agree with volts x amps from the resistors, 2 %
+=> PASS (0 failed)
+rc=0

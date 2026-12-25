@@ -1,0 +1,4 @@
+$ timeout 580 python3 -I gearmodkit/kit/tests/test_schematic_gate.py gearmodkit/kit/tools/gmk.py
+HEAD 301b9e2 dirty: 
+PASS test_schematic_gate (181 checks)
+rc=0

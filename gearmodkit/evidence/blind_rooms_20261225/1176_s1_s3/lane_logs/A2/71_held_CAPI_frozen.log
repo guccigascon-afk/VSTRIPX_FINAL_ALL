@@ -1,0 +1,9 @@
+$ /home/claude/lanes/log_A2/probe.sh FC526 m=CAPI-FC526-XFMR-Test-Points-Guide-Rev_1.pdf
+# 2026-12-25T09:56:12Z HEAD 3fe08e3 dirty: 
+--- anchor specs 
+# not read: m (names FC526, no number found; 9 voltage(s) in V AC / V DC for you to read)
+# 0 number(s) printed by the maker without a row
+rc=0
+--- stage check S0 with these rows
+S0          FAIL: missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+rc=0

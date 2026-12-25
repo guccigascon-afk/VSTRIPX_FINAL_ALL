@@ -1,0 +1,12 @@
+$ bash /home/claude/lanes/log_A1/room1176_op.sh
+HEAD 1d9c64f dirty:  M gearmodkit/kit/tests/test_friction_gates.py  M gearmodkit/kit/tools/gmk/dk/cli.py  M gearmodkit/kit/tools/gmk/spice.py 
+$ gmk.py spice op /home/claude/lanes/rooms/1176/project/netlist/UA1176LN_R1.net --models /home/claude/lanes/rooms/1176/project/spice/models.lib --map /home/claude/lanes/rooms/1176/project/sync_map.tsv
+v(brn) = 2.8230369075e+01
+# WARN hot part on a card of 25-27 C: Q6 1.32 W (0.1 W is about +20 C in TO-92, 200 C/W; +6 C in TO-220 without a heatsink, 62.5 C/W): fit the card on the curves nearer to that temperature, or write in the Gap list what it moves
+rc=0
+$ gmk.py dk op /home/claude/lanes/rooms/1176/project/netlist/UA1176LN_R1.net --models /home/claude/lanes/rooms/1176/project/spice/models.lib --map /home/claude/lanes/rooms/1176/project/sync_map.tsv
+# WARN hot part on a card of 25-27 C: Q6 1.32 W (0.1 W is about +20 C in TO-92, 200 C/W; +6 C in TO-220 without a heatsink, 62.5 C/W): fit the card on the curves nearer to that temperature, or write in the Gap list what it moves
+BRN,2.823037e+01
+V30,3.000000e+01
+rc=0
+rc=0

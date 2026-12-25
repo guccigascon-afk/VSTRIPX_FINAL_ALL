@@ -1,0 +1,18 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py keyword
+HEAD 967699e dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+keyword: MP573: the maker prints `VTB 9045`, the keyword is VTB9045: logged NOT_FOUND although the page holds the part
+  PASS  VTB 9045: seen, so a quote is asked
+  PASS  VTB 9045: FOUND with its quote, the audit agrees
+  PASS  VTB-9045: seen, so a quote is asked
+  PASS  VTB-9045: FOUND with its quote, the audit agrees
+  PASS  VTB9045: seen, so a quote is asked
+  PASS  VTB9045: FOUND with its quote, the audit agrees
+  PASS  NEG "VTB 90451" is not VTB9045: NOT_FOUND
+  PASS  NEG "XVTB 9045" is not VTB9045: NOT_FOUND
+  PASS  NEG "VTB then 9045" is not VTB9045: NOT_FOUND
+  PASS  NEG "from 110 to 2200 V" is not TO2200: NOT_FOUND
+  PASS  NEG "units 5000" is not TS5000: NOT_FOUND
+  PASS  --plan: the page with the space holds the keyword, for `log` and for `audit`
+  PASS  NEG --plan: another part is still refused
+=> PASS (0 failed)
+rc=0

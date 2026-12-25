@@ -1,0 +1,17 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py anchor --help
+usage: gmk.py anchor ...
+  gmk.py init <DIR> [--no-study] | stage [check S0|S1|S2 | next] | study [check|digest] | anchor <net> [<net2> ...] --targets ... | audit-diff <net> ...
+
+gmk.py anchor <net> [<net2> ...] --targets targets.tsv [--root DIR] [--board B] [--models L] [--map M]
+             [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
+             [--save evidence/anchor_main.txt] [--json]
+gmk.py anchor fit-physical <net> --targets targets.tsv --bounds K=lo:hi[,K2=lo2:hi2] [--maxiter 30] [the options above except --save]
+gmk.py anchor specs [--root DIR]   the numbers the maker prints (response, distortion, gain, levels) as rows of targets.tsv, before the netlist
+Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
+with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps.
+targets.tsv column tol: `-` = kit default, a number, number%, or `res=<step>` = the maker prints the number with that step ("+48 dB" -> res=1):
+tolerance = max(kit default, step/2); a step coarser than the last digit of target is refused.
+Several netlists (guessed wirings, value variants): all are run in parallel and printed as one table, fewest failed targets first, then the smallest RMS error
+(each error in units of its tolerance); rc 0 only if the best one passes all.
+A tp_v row on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself.
+rc=0

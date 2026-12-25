@@ -1,0 +1,5 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources fetch patent https://patents.google.com/patent/US3588726A/en --root .
+logged S018 [patent] https://patents.google.com/patent/US3588726A/en BLOCKED - tool=kit-fetch evidence=sources/ev/S018.txt sha=726663d27119
+BLOCKED https://patents.google.com/patent/US3588726A/en: direct:503:0B wayback:0:0B
+NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach patent https://patents.google.com/patent/US3588726A/en --text FILE [--shot PNG] --quote "verbatim line" --root .`
+rc=2

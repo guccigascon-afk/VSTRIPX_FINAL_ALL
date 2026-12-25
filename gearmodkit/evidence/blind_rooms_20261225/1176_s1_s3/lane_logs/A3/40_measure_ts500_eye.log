@@ -1,0 +1,187 @@
+# 2026-12-25T09:53:37Z cwd=/home/claude/lanes HEAD=d6c18ff dirty=0
+$ bash log_A3/measure.sh ts500 TS500_R1 ts500-schematic-04.pdf 1-3 --eye log_A3/ts500_eye.txt
+df3514e631fd055787d5a2e19bd30cebc9aec2adc1c580bce1a560ebb600e6b5  /home/claude/lanes/docs_A3/ts500-schematic-04.pdf
+NOTE page 1: 4 crossing(s) without a dot, not joined
+NOTE page 2: 25 crossing(s) without a dot, not joined
+NOTE page 3: 4 crossing(s) without a dot, not joined
+NOTE ground signs kept apart: 0V GND_BARS
+PASS read2 | 134 parts (20 by eye), 97 nets -> /home/claude/lanes/log_A3/out_ts500_eye.net
+read2 rc=0
+--- draft rows
+--- reading
+# second reading by s1_check.py read2, ts500-schematic-04.pdf sha256 df3514e6
+.section MAIN 1
+R1 R 6K2 1=N1 2=BYPASS
+R2 R 3K9 1=BYPASS 2=N3
+R3 R 2K2 1=N4 2=N5
+R4 R 2K2 1=N6 2=N7
+R5 R 100K 1=N8 2=N7
+R8 R 5K6 1=N9 2=VU1
+R10 R 10K 1=N11 2=N12
+R13 R 10K 1=N13 2=VU2
+R14 R 620R 1=N15 2=N16
+R15 R 620R 1=N17 2=N16
+R16 R 620R 1=N18 2=N16
+R17 R 620R 1=N19 2=N16
+R18 R 620R 1=N20 2=N16
+R60 R 10K 1=N3 2=N4
+R6 R 5K6 1=N21 2=0V
+R7 R 1K 1=N9 2=N23
+R9 R 10K 1=VU1 2=N11
+R11 R 100K 1=N24 2=0V
+R12 R 3K3 1=N25 2=0V
+C6 C 470n 1=N12 2=N24
+C8 C 100u 1=N16 2=B
+C5 C 220p 1=N9 2=VU1
+C3 C 10u 1=N27 2=N8
+C1 C 470p 1=IN+(10) 2=N29
+C2 C 470p 1=IN-(8) 2=N29
+C4 C 10n 1=N23 2=0V
+C65 C 47p 1=N29 2=CHASSIS(1)
+C7 C 10u 1=N13 2=N25
+D1 ZENER Z2V4 A=N11 K=N32
+D2 ZENER Z2V4 A=N33 K=N32
+D3 DIODE 1N914 A=0V K=N33
+U1 OPA2134 OPA2134 3=0V 2=N8 1=N7 8=V+ 4=V- 5=0V 6=N3 7=N4
+U2 OPA2134 OPA2134 3=N21 2=N9 1=VU1 8=V+ 4=V- 5=0V 6=N36 7=N37
+U3 OPA2134 OPA2134 3=VU2 2=N15 1=N15 8=V+ 4=V- 5=N24 6=N13 7=VU2
+U4 OPA2134 OPA2134 3=VU2 2=N18 1=N18 8=V+ 4=V- 5=VU2 6=N17 7=N17
+U5 OPA2134 OPA2134 3=VU2 2=N20 1=N20 8=V+ 4=V- 5=VU2 6=N19 7=N19
+TP1 TESTPOINT - 1=N7
+TP2 TESTPOINT - 1=N18
+R19 R 3K3 1=B 2=N36
+R20 R 180K 1=N36 2=N37
+R21 R 22K 1=N36 2=N38
+R22 R 15K 1=N36 2=N39
+R23 R 10K 1=N36 2=N40
+R24 R 8K2 1=N36 2=N41
+R25 R 10K 1=N37 2=N42
+R28 R 1K2 1=N43 2=N44
+R31 R 1K2 1=N45 2=N46
+R32 R 10K 1=N47 2=N48
+R33 R 3K3 1=N48 2=N49
+R34 R 3K3 1=N49 2=N50
+R35 R 5K6 1=C 2=N52
+R36 R 5K6 1=N52 2=N53
+R37 R 1K 1=N52 2=N54
+R26 R 10K 1=N55 2=N56
+R27 R 470K 1=N57 2=0V
+R29 R 10K 1=N58 2=N59
+R30 R 470K 1=N60 2=0V
+C19 C 22n 1=N38 2=N37
+C20 C 10n 1=N39 2=N37
+C21 C 4.7n 1=N40 2=N37
+C22 C 2.2n 1=N41 2=N37
+C40 C 220p 1=N52 2=N53
+C39 C 10n 1=N54 2=N53
+C26 C 15n 1=N43 2=N57
+C27 C 6.8n 1=N43 2=N61
+C28 C 10n 1=N43 2=N62
+C41 C 10u 1=N53 2=N63
+C32 C 33n 1=N45 2=N60
+C33 C 15n 1=N45 2=N64
+C34 C 22n 1=N45 2=N65
+C38 C 4.7n 1=N49 2=C
+C36 C 2.2n 1=N50 2=N66
+C37 C 2.2n 1=N50 2=N67
+C35 C 1n 1=N49 2=0V
+C23 C 68n 1=N56 2=N43
+C24 C 33n 1=N68 2=N43
+C25 C 47n 1=N69 2=N43
+C29 C 150n 1=N59 2=N45
+C30 C 68n 1=N70 2=N45
+C31 C 100n 1=N71 2=N45
+U7 DG412 DG412 3=N68 1=HB1 2=N56 15=N56 16=HB2 14=N69 11=N62 9=HB2 10=N57 6=N61 8=HB1 7=N57
+U9 OPA2134 OPA2134 5=N57 6=N44 7=N44 3=N60 2=N46 1=N46 8=V+ 4=V-
+U10 OPA2134 OPA2134 3=N42 2=N47 1=N48 8=V+ 4=V- 5=N50 6=C 7=C
+U11 OPA2134 OPA2134 3=0V 2=N52 1=N53 8=V+ 4=V-
+U6 DG412 DG412 3=N55 1=HBE 2=N42 14=N47 15=N58 16=HBE 11=N66 9=LP1 10=0V 6=N67 8=LP2 7=0V
+U8 DG412 DG412 3=N70 1=HB1 2=N59 15=N59 16=HB2 14=N71 11=N65 9=HB2 10=N60 6=N64 8=HB1 7=N60
+TP3 TESTPOINT - 1=N37
+TP4 TESTPOINT - 1=N48
+TP5 TESTPOINT - 1=C
+R40 R 5K6 1=N77 2=N78
+R44 R 4K7 1=N78 2=BUSFEED(11)
+R54 R 220k 1=N80 2=LP2
+R55 R 2K2 1=N81 2=HB1
+R56 R 47K 1=N80 2=LP1
+R57 R 2K2 1=N82 2=HB2
+R38 R 47K 1=N83 2=0V
+R39 R 5K6 1=N77 2=0V
+R41 R 33R 1=N84 2=N78
+R42 R 39R 1=N85 2=V-
+R43 R 1K 1=OUT+(2) 2=OUT-(4)
+R52 R 47K 1=V+ 2=HBE
+R53 R 47K 1=N80 2=V-
+R58 R 47K 1=V+ 2=HB1
+R59 R 15K 1=HB2 2=V-
+C64 C 47p 1=N77 2=N88
+C54 C 47p 1=N77 2=N78
+C62 C 100n 1=HB1 2=V-
+C63 C 100n 1=HB2 2=V-
+D8 DIODE 1N914 A=LP1 K=HB1
+D9 DIODE 1N914 A=LP2 K=HB2
+Q1 NPN 2N6488 B=N88 C=V+ E=N84
+U12 OPA2134 OPA2134 3=N83 2=N77 1=N88 8=V+ 4=V-
+U13 REG_ADJ LM1086 OUT=N85 IN=N78 ADJ=V-
+TP6 TESTPOINT - 1=N83
+TP7 TESTPOINT - 1=N78
+SW2a SWITCH DPDT HI=N7 C=N21 LO=N89
+SW1a SWITCH DPDT HI=N90 C=N12 LO=VU1
+SW1b SWITCH DPDT HI=N33 C=0V LO=N91
+T1 XFMR 1:1 P1_TOP=IN+(10) P1_BOTTOM=IN-(8) S1_TOP=N1 S1_BOTTOM=0V
+HD1 HEAD_COIL UNMARKED 1=N16 2=0V
+P1 POT 10kA HI=N5 W=N27 LO=N6
+P2 POT 10kB HI=N63 W=D LO=0V
+RN1 BUSSED_RN 10M 2=N56 COM=0V 3=N68 4=N69 5=N61 6=N62
+RN2 BUSSED_RN 10M 2=N67 COM=0V 3=N66 4=N59 5=N70 6=N71 7=N64 8=N65
+T2 XFMR 1:1 P1_TOP=N78 P1_BOTTOM=0V P2_TOP=N78 P2_BOTTOM=0V S1_TOP=OUT+(2) S1_BOTTOM=N93 S2_TOP=N93 S2_BOTTOM=OUT-(4)
+SW2b SWITCH DPDT HI=D C=N83 LO=BYPASS
+SW3a SWITCH DPDT HI=N94 C=N80 LO=V+
+SW3b SWITCH DPDT HI=V- C=HBE LO=N95
+SW4a SWITCH DPDT HI=V- C=N81 LO=N96
+SW4b SWITCH DPDT HI=N97 C=N82 LO=V+
+TP8 TESTPOINT - 1=V+
+TP9 TESTPOINT - 1=0V
+TP10 TESTPOINT - 1=V-
+J1 EDGE IO 1=CHASSIS(1) 2=OUT+(2) 4=OUT-(4) 5=0V 8=IN-(8) 10=IN+(10) 11=BUSFEED(11) 12=V+ 13=0V 14=V-
+--- comparison
+first netlist: 134 parts, 90 nets | reading: 134 parts | compared: 134 parts
+nets right 88 | wrong 2 | missing 0
+parts only in the first netlist: 
+parts only in the reading: 
+not comparable (other pin names): 
+missing nets: 
+value text differs: P1: 10kB / 10kA; R14: 620 / 620R; R15: 620 / 620R; R16: 620 / 620R; R17: 620 / 620R; R18: 620 / 620R; C21: 4n7 / 4.7n; C22: 2n2 / 2.2n; C27: 6n8 / 6.8n; C38: 4n7 / 4.7n; C36: 2n2 / 2.2n; C37: 2n2 / 2.2n; P2: 10kA / 10kB; R41: 33 / 33R; R42: 39 / 39R
+WRONG 0V: 0V: C35.2 C4.2 D3.A HD1.2 J1.13 J1.5 P2.LO R11.2 R12.2 R27.2 R30.2 R38.2 R39.2 R6.2 RN1.COM RN2.COM SW1b.C T1.S1_BOTTOM T2.P1_BOTTOM T2.P2_BOTTOM U1.3 U1.5 U11.3 U2.5 U6.10 U6.7 (lacks TP10.1) | V-: TP9.1 (lacks C62.2 C63.2 J1.14 R42.2 R53.2 R59.2 SW3b.HI SW4a.HI U1.4 U10.4 U11.4 U12.4 U13.ADJ U2.4 U3.4 U4.4 U5.4 U9.4)
+WRONG V-: V-: C62.2 C63.2 J1.14 R42.2 R53.2 R59.2 SW3b.HI SW4a.HI U1.4 U10.4 U11.4 U12.4 U13.ADJ U2.4 U3.4 U4.4 U5.4 U9.4 (lacks TP9.1) | 0V: TP10.1 (lacks C35.2 C4.2 D3.A HD1.2 J1.13 J1.5 P2.LO R11.2 R12.2 R27.2 R30.2 R38.2 R39.2 R6.2 RN1.COM RN2.COM SW1b.C T1.S1_BOTTOM T2.P1_BOTTOM T2.P2_BOTTOM U1.3 U1.5 U11.3 U2.5 U6.10 U6.7)
+# cmd: python3 -I A3/gearmodkit/kit/tools/extra/s1_check.py lvs /home/claude/lanes/rooms/ts500/project/netlist/TS500_R1.net /home/claude/lanes/log_A3/out_ts500_eye.net
+# netlist /home/claude/lanes/rooms/ts500/project/netlist/TS500_R1.net sha256 82a5acf7
+# netlist /home/claude/lanes/log_A3/out_ts500_eye.net sha256 4671c3b4
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: top                             |Circuit 2: top
+Net: D                                     |Net: D
+  PP_POT_10kA_HI_LO_W/p2 = 1               |  PP_POT_10kB_HI_LO_W/p2 = 1
+  PP_SWITCH_DPDT_C_HI_LO/p1 = 1            |  PP_SWITCH_DPDT_C_HI_LO/p1 = 1
+                                           |
+Net: P2H                                   |Net: N63
+  NP_C_1e_05_1_2/(p0|p1) = 1               |  NP_C_1e_05_1_2/(p0|p1) = 1
+  PP_POT_10kA_HI_LO_W/p0 = 1               |  PP_POT_10kB_HI_LO_W/p0 = 1
+                                           |
+Net: P1W                                   |Net: N27
+  PP_POT_10kB_HI_LO_W/p2 = 1               |  NP_C_1e_05_1_2/(p0|p1) = 1
+  NP_C_1e_05_1_2/(p0|p1) = 1               |  PP_POT_10kA_HI_LO_W/p2 = 1
+                                           |
+Net: P1L                                   |Net: N6
+  PP_POT_10kB_HI_LO_W/p1 = 1               |  NP_R_2200_1_2/(p0|p1) = 1
+  NP_R_2200_1_2/(p0|p1) = 1                |  PP_POT_10kA_HI_LO_W/p1 = 1
+                                           |
+Net: P1H                                   |Net: N5
+  NP_R_2200_1_2/(p0|p1) = 1                |  NP_R_2200_1_2/(p0|p1) = 1
+  PP_POT_10kB_HI_LO_W/p0 = 1               |  PP_POT_10kA_HI_LO_W/p0 = 1
+Netlists do not match.
+Netlists do not match.
+Result: Netlists do not match.
+=> FAIL lvs
+lvs rc=1
+rc=0

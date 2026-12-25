@@ -1,0 +1,86 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py /tmp/old/gearmodkit/kit/tools/gmk.py failed
+HEAD 41e5831 dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+failed: a result that says it failed, at any depth and in any type, is no opened page even with a text beside it; its good neighbours still are
+  FAIL  NEG statusCode "403"
+        got: (0, 'logged S001 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=e6db49f347a7\n')
+  FAIL  NEG statusCode "403", URL named
+        got: (0, 'logged S002 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=e6db49f347a7\n')
+  FAIL  NEG statusCode "403 Forbidden"
+        got: (0, 'logged S003 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S003.txt sha=0334ddbecb25\n')
+  FAIL  NEG statusCode "403 Forbidden", URL named
+        got: (0, 'logged S004 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S004.txt sha=0334ddbecb25\n')
+  PASS  NEG statusCode 0
+  PASS  NEG statusCode 0, URL named
+  FAIL  NEG success false beside the text
+        got: (0, 'logged S005 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S005.txt sha=eafeeead2d61\n')
+  FAIL  NEG success false beside the text, URL named
+        got: (0, 'logged S006 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S006.txt sha=eafeeead2d61\n')
+  FAIL  NEG success "false"
+        got: (0, 'logged S007 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S007.txt sha=e4ffd9f20cf6\n')
+  FAIL  NEG success "false", URL named
+        got: (0, 'logged S008 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S008.txt sha=e4ffd9f20cf6\n')
+  FAIL  NEG success false above the text
+        got: (0, 'logged S009 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S009.txt sha=d3bc05b680e4\n')
+  FAIL  NEG success false above the text, URL named
+        got: (0, 'logged S010 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S010.txt sha=d3bc05b680e4\n')
+  FAIL  NEG success false two levels up
+        got: (0, 'logged S011 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S011.txt sha=65a4f7dbcb8c\n')
+  FAIL  NEG success false two levels up, URL named
+        got: (0, 'logged S012 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S012.txt sha=65a4f7dbcb8c\n')
+  FAIL  NEG status "error"
+        got: (0, 'logged S013 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S013.txt sha=9b05cf4a8681\n')
+  FAIL  NEG status "error", URL named
+        got: (0, 'logged S014 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S014.txt sha=9b05cf4a8681\n')
+  FAIL  NEG status "failed" above
+        got: (0, 'logged S015 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S015.txt sha=afb154b8cbca\n')
+  FAIL  NEG status "failed" above, URL named
+        got: (0, 'logged S016 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S016.txt sha=afb154b8cbca\n')
+  FAIL  NEG status "blocked"
+        got: (0, 'logged S017 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S017.txt sha=4f48f54032cc\n')
+  FAIL  NEG status "blocked", URL named
+        got: (0, 'logged S018 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S018.txt sha=4f48f54032cc\n')
+  PASS  NEG error beside the text
+  PASS  NEG error beside the text, URL named
+  PASS  NEG error above the text
+  PASS  NEG error above the text, URL named
+  PASS  NEG metadata.error
+  PASS  NEG metadata.error, URL named
+  FAIL  NEG crawl.httpStatusCode "500"
+        got: (0, 'logged S019 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S019.txt sha=723fb48a6735\n')
+  FAIL  NEG crawl.httpStatusCode "500", URL named
+        got: (0, 'logged S020 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S020.txt sha=723fb48a6735\n')
+  FAIL  NEG response.status 403
+        got: (0, 'logged S021 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S021.txt sha=2d24f9ba3bb1\n')
+  FAIL  NEG response.status 403, URL named
+        got: (0, 'logged S022 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S022.txt sha=2d24f9ba3bb1\n')
+  FAIL  NEG isError of an MCP result
+        got: (0, 'logged S023 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S023.txt sha=000fd334b1c9\n')
+  FAIL  NEG isError of an MCP result, URL named
+        got: (0, 'logged S024 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S024.txt sha=000fd334b1c9\n')
+  PASS  NEG an MCP text under a failed status
+  PASS  NEG an MCP text under a failed status, URL named
+  FAIL  NEG errors with no URL next to it: which page failed is unknown
+        got: (0, 'logged S025 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S025.txt sha=0199b2905a30\n')
+  FAIL  NEG errors with no URL next to it: which page failed is unknown, URL named
+        got: (0, 'logged S026 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S026.txt sha=0199b2905a30\n')
+  FAIL  NEG its own URL among the errors
+        got: (1, 'logged S027 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S027.txt sha=24adab3b90df\nFAIL https://maker.example/MP573 was not opened: x. Not logged.\n')
+  FAIL  NEG its own URL among the errors, URL named
+        got: (1, 'logged S028 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S028.txt sha=24adab3b90df\nFAIL https://maker.example/MP573 was not opened: x. Not logged.\n')
+  FAIL  NEG errors on the page itself
+        got: (0, 'logged S029 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S029.txt sha=864d12c176fe\n')
+  FAIL  NEG errors on the page itself, URL named
+        got: (0, 'logged S030 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S030.txt sha=864d12c176fe\n')
+  FAIL  a list where one page failed: the good one is logged, the other named, rc 1
+        got: (0, 'logged S001 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=5ab3b033f0da\nlogged S002 [web] https://maker.example/TS500#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=cee3584f5f1d\n', 'S001\tweb\thttps://maker.example/MP573#browser\tOPENED\t2026-12-25\tsources/ev/S001.txt\t0254ab1ca4d8cef06fdcb0218860bfc448acf3caf76bf2fcbc8cad5bf8a353a5\tFOUND\ttool=browser\nS002\tweb\thttps://maker.example/TS500#browser\tOPENED\t2026-12-25\tsources/ev/S002.txt\t237ab552ec3a2aff5f91da9593a35004bd067a037f6f7342c5aa9521fc967f50\tFOUND\ttool=browser\n')
+  PASS  an error with its own URL next to a good page: the good one is logged, the other named, rc 1
+  PASS  statusCode "200": opened
+  PASS  status "completed", error null, errors []: opened
+  FAIL  Apify web-fetch as saved: JSON inside JSON, a line behind it
+        got: (1, 'FAIL ? was not opened: JSON that does not parse (cut or edited?). Not logged.\n')
+  FAIL  NEG Apify, the page itself answered 404
+        got: (1, 'FAIL ? was not opened: JSON that does not parse (cut or edited?). Not logged.\n')
+  FAIL  NEG Apify, sent on to a login page
+        got: (1, 'FAIL ? was not opened: JSON that does not parse (cut or edited?). Not logged.\n')
+=> FAIL (34 failed)
+rc=1

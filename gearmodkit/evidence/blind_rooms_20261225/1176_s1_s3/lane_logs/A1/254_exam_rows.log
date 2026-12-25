@@ -1,0 +1,32 @@
+$ timeout 300 python3 -I gearmodkit/kit/tests/test_exam_rows.py gearmodkit/kit/tools/gmk.py
+HEAD 301b9e2 dirty: 
+== sources_add: S0: a drawing downloaded somewhere else is copied into sources/ by the kit
+  PASS  --drawing of a file outside the project: rc 0, copied, the manifest names the copy
+  PASS  the same command again: rc 0, still one row
+  PASS  a datasheet outside the project is copied too
+  PASS  NEG another file of the same name: refused, the first copy untouched
+  PASS  NEG a file of the project itself is still refused, not copied
+  PASS  NEG a copy of the netlist kept outside: refused, nothing left in sources/
+== zener_pair: S1: two back-to-back zeners: ngspice stopped with 'Timestep too small' (no capacitance at the node between them)
+  PASS  spice thd of two back-to-back zeners without CJO runs
+  PASS  a card with CJO keeps it when the kit splits the diode
+  PASS  audit-diff of the same pair: PASS (dk and ngspice still agree)
+== open_node: S3: a node that only touches a header and an open contact is in no ngspice deck: audit-diff called the correct circuit FAIL
+  PASS  contact open: not compared, named, PASS
+  PASS  contact closed: the node is compared
+  PASS  NEG a name that is not in the netlist still FAILs
+  PASS  NEG no node left to read: FAIL
+  PASS  NEG a node of the deck whose voltage is lost: FAIL
+== fit_physical: S2: `anchor fit-physical` measured all nine target rows at every step (9 minutes, cut off, nothing printed); only the fit rows steer it
+  PASS  every step measures the fit row only; the last one measures all
+  PASS  it prints where it is
+  PASS  the answer still comes out with the holdout rows
+== model_gap: a MODEL GAP line written once hid every later gap (independent check of 25/12): the figures of this report must be in it
+  PASS  an old line about something else: asks for ['2.113', '2.51']
+  PASS  only one of two: asks for ['2.51']
+  PASS  both, rounded: asks for nothing
+  PASS  the figures on a line that is no MODEL GAP: asks for ['2.113', '2.51']
+  PASS  nothing: asks for ['2.113', '2.51']
+  PASS  a verdict without figures needs the word only
+=> PASS (0 failed)
+rc=0

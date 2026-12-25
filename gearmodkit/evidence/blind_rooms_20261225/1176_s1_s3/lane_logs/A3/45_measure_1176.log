@@ -1,0 +1,196 @@
+# 2026-12-25T09:53:35Z cwd=/home/claude/lanes HEAD=d6c18ff dirty=0
+$ bash log_A3/measure.sh 1176 UA1176LN_R1 mnats_revD_v22.pdf 2
+d381558c8905bc2408a247254a88012728316e570df33f6120556c40c7b56c11  /home/claude/lanes/docs_A3/mnats_revD_v22.pdf
+NOTE page 2: 58 crossing(s) without a dot, not joined
+NOTE ground signs kept apart: 0V GND_BAR
+EYE R86: which end is HI?
+EYE R59: which end is HI?
+EYE R55: which end is HI?
+EYE R23: which end is HI?
+EYE R56: which end is HI?
+EYE R symbol at 2:121.1,87.5 has no ref beside it
+EYE R symbol at 2:91.2,87.8 has no ref beside it
+EYE R symbol at 2:99.1,109.8 has no ref beside it
+EYE T1: page 2, unknown shape
+EYE Q1: page 2, unknown shape
+EYE in the BOM, not on these pages: T2 R1A R1B R2 R3
+FAIL read2 | 94 parts (0 by eye), 64 nets -> /home/claude/lanes/log_A3/out_1176.net | 11 EYE point(s), draft rows in /home/claude/lanes/log_A3/out_1176.net.eye
+read2 rc=1
+--- draft rows
+Q1 ? 2N5457 ?=2:216.1,102.6 ?=2:216.1,109.1
+T1 XFMR UTCO-12 ?=2:154.5,84.2 ?=2:155.2,84.2 ?=2:155.9,84.2 ?=2:151.3,83.9 ?=2:158.8,90.4
+R86 POT 100R ?=2:308.9,169.5 W=2:312.5,167.3 ?=2:317.6,169.5  # HI, LO
+R59 POT 2k ?=2:562.3,387.7 W=2:565.9,385.5 ?=2:571.0,387.7  # HI, LO
+R55 POT 25k ?=2:544.0,326.8 W=2:547.6,324.7 ?=2:552.6,326.8  # HI, LO
+R23 POT 250k ?=2:413.0,119.5 W=2:415.1,123.1 ?=2:413.0,128.2  # HI, LO
+R56 POT 5M ?=2:565.9,350.2 W=2:563.8,355.3 ?=2:565.9,358.9  # HI, LO
+# loose wire end 2:127.6,87.5
+# loose wire end 2:99.1,103.3
+# loose wire end 2:97.7,87.8
+# loose wire end 2:154.5,110.2
+# loose wire end 2:155.2,110.2
+# loose wire end 2:155.9,110.2
+# loose wire end 2:151.3,111.2
+# loose wire end 2:158.8,104.8
+# loose wire end 2:40.4,313.1
+# loose wire end 2:40.4,319.6
+# loose wire end 2:103.4,356.3
+# loose wire end 2:131.5,302.7
+# loose wire end 2:146.3,302.7
+# loose wire end 2:129.7,297.7
+# loose wire end 2:148.1,297.7
+# loose wire end 2:240.5,115.6
+# loose wire end 2:286.6,206.6
+# loose wire end 2:286.6,198.7
+# loose wire end 2:315.8,206.9
+# loose wire end 2:347.8,206.6
+# loose wire end 2:347.8,198.7
+# loose wire end 2:377.3,206.9
+# loose wire end 2:377.3,199.0
+# loose wire end 2:564.8,206.9
+# loose wire end 2:564.8,199.0
+# loose wire end 2:535.3,198.7
+# loose wire end 2:503.3,206.9
+# loose wire end 2:503.3,199.0
+# loose wire end 2:474.1,206.6
+# loose wire end 2:474.1,198.7
+# loose wire end 2:479.5,374.7
+# loose wire end 2:290.6,329.7
+# loose wire end 2:277.6,258.8
+# loose wire end 2:276.2,250.9
+# loose wire end 2:171.1,245.8
+# loose wire end 2:171.4,258.8
+# loose wire end 2:179.3,258.8
+# loose wire end 2:171.4,271.7
+# loose wire end 2:179.3,271.7
+# loose wire end 2:171.8,284.7
+# loose wire end 2:179.7,284.7
+# loose wire end 2:171.8,297.7
+# loose wire end 2:179.7,297.7
+# loose wire end 2:171.4,310.6
+# loose wire end 2:179.3,310.6
+# loose wire end 2:643.3,62.3
+# loose wire end 2:643.3,70.9
+# loose wire end 2:643.0,91.8
+# loose wire end 2:643.0,100.4
+# loose wire end 2:651.6,83.9
+# loose wire end 2:651.6,75.2
+# loose wire end 2:651.6,100.1
+# loose wire end 2:651.6,91.4
+# loose wire end 2:651.6,70.9
+# loose wire end 2:651.6,62.3
+# loose wire end 2:116.8,87.5
+# loose wire end 2:125.4,87.5
+# loose wire end 2:120.4,85.3
+# loose wire end 2:86.9,87.8
+# loose wire end 2:95.5,87.8
+# loose wire end 2:90.5,85.7
+# loose wire end 2:99.1,105.5
+# loose wire end 2:99.1,114.1
+# loose wire end 2:101.3,109.1
+--- reading
+# second reading by s1_check.py read2, mnats_revD_v22.pdf sha256 d381558c: INCOMPLETE, 11 EYE point(s)
+.section MAIN 1
+R5 R 27k 1=N1 2=N2
+R17 R 6.8k 1=N3 2=30V
+R8 R 1k 1=N5 2=N6
+R6 R 2.2M 1=GND_BAR 2=N8
+R15 R 6.8k 1=N9 2=N10
+R78 R 56k 1=N11 2=N12
+R19 R 68k 1=N13 2=N11
+R20 R 56k 1=S4(A) 2=N13
+R21 R 56k 1=N15 2=S4(A)
+R61 R 470 1=N16 2=N17
+R62 R 560R 1=N17 2=N18
+R63 R 1.5k 1=N18 2=N19
+R51 R 4.7k 1=N20 2=30V
+R42 R 182k 1=N21 2=N22
+R39 R 4.7k 1=N23 2=N24
+R46 R 47k 1=N23 2=N25
+R54 R 470 1=N26 2=N27
+R35 R 10k 1=N28 2=N29
+R33 R 560R 1=BRN 2=N31
+R28 R 27k 1=N32 2=GREY
+R34 R 8.2k 1=N34 2=30V
+R31 R 10k 1=N32 2=N35
+R29 R 1.2M 1=N36 2=BRN
+R12 R 1.8k 1=N37 2=CT
+R11 R 82 1=N39 2=N37
+R14 R 22k 1=N3 2=N40
+R85 R 150 1=N41 2=N42
+R13 R 1M 1=N3 2=N43
+R9 R 560k 1=N37 2=N6
+R84 R 180 1=N44 2=CT
+R18 R 180 1=N41 2=N44
+R10 R 10k 1=N45 2=CT
+R7 R 2.2M 1=GND_BAR 2=N46
+R22 R 47k 1=N15 2=CT
+R58 R 150 1=N16 2=N47
+R64 R 1.5k 1=N19 2=N29
+R50 R 180 1=N48 2=CT
+R49 R 2.4k 1=N25 2=N48
+R48 R 7.68k 1=N49 2=N48
+R47 R 44.2k 1=N20 2=N50
+R43 R 38.3k 1=N22 2=N48
+R41 R 270 1=N24 2=CT
+R40 R 2.4k 1=N21 2=N24
+R38 R 47k 1=N20 2=N51
+R37 R 470k 1=N52 2=CT
+R36 R 1M 1=N51 2=N52
+R52 R 47k 1=N53 2=S4(B)
+R53 R 47k 1=S4(B) 2=N55
+R60 R 3.9k 1=N28 2=CT
+R57 R 270k 1=N56 2=N47
+R32 R 39R 1=WHTRED 2=CT
+R30 R 150k 1=N36 2=N58
+R27 R 1.5k 1=N32 2=CT
+R26 R 68k 1=N34 2=N59
+R25 R 2.7M 1=N60 2=CT
+R24 R 2.7M 1=N59 2=N60
+R4 R 270R 1=N1 2=CT
+R45 R 10M 1=N16 2=S4(B)
+C1 C 1uF 1=N2 2=N5
+C28 C 100uF 1=N45 2=N44
+C3 C 200pF 1=GND_BAR 2=N8
+C9 C .22uF 1=N8 2=N9
+C17 C 1uF 1=N61 2=N52
+C7 C 1uF 1=N10 2=N12
+C8 C .15uF 1=N62 2=N60
+C20 C 6.8uF 1=N21 2=N55
+C19 C 6.8uF 1=N25 2=N53
+C10 C 1uF 1=N59 2=N36
+C11 C 10pF 1=N36 2=BRN
+C27 C .022uF 1=N26 2=N27
+C13 C 270pF 1=N35 2=WHTRED
+C15 C .0047uF 1=N31 2=GREY
+C4 C 100uF 1=N3 2=CT
+C14 C .033uF 1=WHTBLK 2=CT
+C2 C 27pF 1=N6 2=CT
+C12 C 100uF 1=N34 2=CT
+C5 C 100uF 1=N37 2=CT
+C22 C .22uF 1=CT 2=N46
+C6 C 200pF 1=GND_BAR 2=N46
+C18 C 47uF 1=N20 2=CT
+C21 C 100uF 1=S4(B) 2=CT
+CR3 DIODE FDH333 A=N55 K=N26
+CR2 DIODE FDH333 A=N53 K=N26
+CR1 DIODE 1N914 A=N58 K=CT
+Q2 NPN 2N3391 B=N6 C=N43 E=N41
+Q7 NPN 2N3707 B=N52 C=N51 E=N23
+Q8 NPN 2N3707 B=N51 C=30V E=N21
+Q3 NPN 2N3391 B=N43 C=N40 E=N39
+Q14 NPN 2N3391 B=N40 C=30V E=N10
+Q9 NPN 2N3707 B=N22 C=N50 E=N49
+Q10 NPN 2N3707 B=N50 C=30V E=N25
+Q4 NPN 2N3391 B=N60 C=N59 E=N32
+Q5 NPN 2N3707 B=N36 C=N34 E=N64
+Q6 NPN 2N3053 B=N64 C=BRN E=WHTBLK
+--- comparison
+first netlist: 117 parts, 70 nets | reading: 94 parts | compared: 94 parts
+nets right 64 | wrong 0 | missing 6
+parts only in the first netlist: J1 R1A R2 R3 R1B T1 Q1 R86 R23 T2 RT2F SW4A SW8A SW12A SW20A SW9 R55 R56 R59 SW4B SW8B SW12B SW20B
+parts only in the reading: 
+not comparable (other pin names): 
+missing nets: IN OUT T1P T1M FBW SCB
+value text differs: R4: 270 / 270R; C28: 100u / 100uF; C1: 1u / 1uF; C2: 27p / 27pF; C5: 100u / 100uF; C4: 100u / 100uF; C9: .22u / .22uF; C3: 200p / 200pF; C6: 200p / 200pF; C22: .22u / .22uF; C7: 1u / 1uF; C8: .15u / .15uF; C12: 100u / 100uF; C10: 1u / 1uF; C11: 10p / 10pF; C14: .033u / .033uF; R32: 39 / 39R; C13: 270p / 270pF; R33: 560 / 560R; C15: .0047u / .0047uF; C17: 1u / 1uF; C18: 47u / 47uF; C19: 6.8u / 6.8uF; C20: 6.8u / 6.8uF; C21: 100u / 100uF; C27: .022u / .022uF; R62: 560 / 560R
+rc=0

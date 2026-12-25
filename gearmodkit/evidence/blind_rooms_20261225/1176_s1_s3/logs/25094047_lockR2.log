@@ -1,0 +1,6 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py lock netlist/UA1176LN_R2.net --root .
+locked R2 netlist/UA1176LN_R2.net c4d3933d in DECISIONS.md | 3 ref đổi so với R1: điền Lý do + Kết quả
+| Q5 | 2N3707 → 2N3707_LOW | — | <lý do, nguồn> |
+| R59 | 2k → 2k@506 | — | <lý do, nguồn> |
+| R86 | 100 → 100@30 | — | <lý do, nguồn> |
+rc=0
