@@ -6,7 +6,7 @@ ds_onsemi_2n3904	file	sources/2N3904-D.pdf	2026-12-04	618ea38ec0b307b7b09057185a
 ds_onsemi_2n3906	file	sources/2N3906-D.PDF	2026-12-04	7895038c455672875cb6f43d9e2d626b5717345b11d76868ab5a5b405141376d	p.2	Onsemi 2N3906/D (hFE 100..300@10mA, sim=195.1)
 ds_onsemi_bc550	file	sources/BC550-D.PDF	2026-12-04	aede5cb8d2dd561715468cae03b618f1b3f7d767e922f9e0b56dbe2fe0226f9a	p.2	Onsemi BC550/D (BC546/547 B:200..450 C:420..800, VBE=580..700mV)
 ds_onsemi_bc556b	file	sources/BC556B-D.PDF	2026-12-04	484ae9cf72cf2cf0c2fa507b39404a36929882426a20c2419e3fe29267cc0320	p.2	Onsemi BC556B/D (BC556B/557B:180..460 C:420..800, VBE=-550..-700mV)
-ds_ti_sbos058b	file	sources/sbos058b.pdf	2026-12-04	ede0a2dfc224c765e8198acd7784efec08e8e0ae17098d896bd0d557033945b7	p.7	TI OPA2134 SBOS058B (GBW=8MHz, SR=20V/us)
+ds_ti_sbos058b	file	sources/sbos058b.pdf	2026-12-04	ede0a2dfc224c765e4198acd7784efec08e8e0ae17098d896bd0d557033945b7	p.7	TI OPA2134 SBOS058B (GBW=8MHz, SR=20V/us)
 ltspice_dio	url	https://ltwiki.org/index.php?title=Standard.dio	2026-12-04	-	-	LTwiki standard.dio community SPICE lib
 ltspice_bjt	url	https://ltwiki.org/index.php?title=Standard.bjt	2026-12-04	-	-	LTwiki standard.bjt community SPICE lib
 ltspice_jft	url	https://ltwiki.org/index.php?title=Standard.jft	2026-12-04	-	-	LTwiki standard.jft community SPICE lib

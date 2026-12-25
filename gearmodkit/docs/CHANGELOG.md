@@ -11,6 +11,8 @@
 - `spice`: zener bị tách diode giữ `CJO/VJ/M/TT` của card, thiếu thì 10 pF; hai zener đối đầu hết kẹt `Timestep too small`. `test_exam_rows`.
 - `audit-diff` bỏ qua node chỉ chạm công tắc hở và đầu nối, in rõ tên; node mất số trong deck vẫn FAIL. `test_exam_rows`.
 - `anchor fit-physical` chỉ đo dòng `fit` ở mỗi bước, in tiến độ. `test_exam_rows`.
+- `gmk.py lock`, `gmk.py sources`: cờ thiếu trị số thì FAIL, không traceback. `GMK_FETCH_UA` đổi user agent; khác mặc định thì ghi `ua=` vào bằng chứng. `bundle_runtime.py --check --root DIR` so bản chép, bỏ qua CRLF. `op-compare` của cửa tự nhận `lib:`, `map:`. `test_pr_b_fixes`.
+- Số `MODEL GAP` làm tròn nửa lên: 1.25 dB ghi 1.3, sổ cũ ghi 1.2 phải sửa. `test_pr_b_fixes`.
 - Mỗi `MODEL GAP` mới phải có số của chính nó trong sổ; dòng cũ không che được. `test_exam_rows`.
 
 ## 0.16.31 (25/12) — nâng cấp sau bài thi MP566 lượt A: bớt làm tay, bịt PASS giả

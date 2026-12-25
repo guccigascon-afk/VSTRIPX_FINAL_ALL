@@ -45,7 +45,7 @@
 
 ## S5 — Release Gate & Tai người nghe
 - **Gate bắt được gì:** <`check --release` từng chặn lỗi nào (STALE, ACCEPT, curve-check, search_log) trước khi xanh>
-- **Kiểm chứng S5:** `ear.py` + `os-pick` (NMR ≤ 0 dB) + `pluginval --strictness-level 10`.
+- **Kiểm chứng S5:** `ear.py` + `os-pick` (NMR ≤ 0 dB) + `pluginval --strictness-level 10`: <NMR dB, kết quả pluginval, file bằng chứng>
 - **Chốt S5:** <`check --release` kết luận cuối>
 
 ## Tổng kết Beta & Đề xuất sửa Kit (điền cuối phiên)
