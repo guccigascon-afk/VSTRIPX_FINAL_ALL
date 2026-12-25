@@ -3,6 +3,16 @@
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
 ## Chưa phát hành — vá theo bài thi MP566 25/12 (dừng ở S4)
+- [phòng] `sources add` nhận đường dẫn tính từ `--root` hoặc từ thư mục đang đứng; không thấy thì FAIL nêu cả hai chỗ đã tìm. `test_sources_connector path`.
+- [phòng] `gmk.py init --gear "1176LN"`: tên trên máy vào tựa sổ, `sources plan` và `anchor specs` tìm theo tên đó chứ không theo tên plugin; sổ có sẵn thì chỉ cảnh báo. `test_sources_connector gear`.
+- [phòng] Từ khoá nguồn khớp cả khi trang viết có dấu cách hoặc gạch nối (`VTB9045` = `VTB 9045`); `to 220 V` không phải `TO220`. `test_sources_connector keyword`.
+- [phòng] `sources plan` không còn lấy link đăng nhập, chia sẻ, tìm kiếm, quảng cáo trong trang đã lưu làm việc phải mở; trang đã `attach` tính là xong. `test_sources_connector leads`.
+- [phòng] `sources attach <lớp> FILE|THƯ_MỤC...` đọc thẳng JSON của Firecrawl, TinyFish, Bright Data, Parallel, Apify: tự lấy URL, chữ, nhiều trang một lệnh, mỗi trang một `--quote`; đoạn trích, kết quả tìm kiếm, HTTP lỗi, trang đăng nhập, JSON hỏng vẫn FAIL. `test_sources_connector connector`.
+- [phòng] `sources attach` nhận PDF (hoặc thư mục PDF): tự rút chữ, giữ file ở `sources/docs/`, ghi manifest kèm trang có câu trích; bản vẽ, bản quét không có chữ thì giữ file nhưng không ghi là đã mở (rc 2); PDF trắng, hỏng vẫn FAIL. Trước đây byte thô của PDF được nhận là chữ. `test_sources_connector pdf`.
+- [phòng] `sources fetch` bị mạng của chính máy này chặn: in sẵn lệnh connector cho đúng URL (PDF: lấy file gốc; trang: lấy chữ) và lệnh `sources attach` kèm `--quote`, `--plan` đã gõ. `test_sources_connector blocked`.
+- [phòng] `sources attach`: kết quả connector tự báo hỏng (`success: false`, `error`, mã HTTP dạng số hoặc chữ, `status` lạ) ở tầng nào cũng FAIL dù có chữ đi kèm; trang tốt bên cạnh vẫn ghi; đọc được JSON thật của Apify web-fetch. `test_sources_connector failed`.
+- [phòng] `sources add` không còn lặng lẽ thay file và sha256 của một id đã có: FAIL, nêu sha cũ; thay thật thì `--new-version "<lý do>"`, sha cũ và lý do ở lại trong dòng. `test_sources_connector version`.
+- [phòng] `sources add --url U` giữ địa chỉ trong ghi chú (manifest cũ vẫn đọc được); `sources check` nêu từng file mất kèm URL và lệnh; `sources refetch [id [FILE]]` tải lại, chỉ nhận đúng sha256 đã ghi, bản khác thì báo và để riêng. `test_sources_connector handover`.
 - `sources add` tự chép file ngoài project vào `sources/`; trùng tên khác nội dung thì từ chối. `test_exam_rows`.
 - `sources plan` tìm theo từng linh kiện trong `sources/BOM.csv` (biến áp: bản của hãng và bản cũ ở nhà phân phối; đèn; op-amp) và theo họ mạch: Gate `- family:` hoặc `# <donor> → <máy>`. `stage check S1` nêu tên biến áp, đèn chưa ai mở datasheet. `test_sources_plan`.
 - `gmk.py anchor specs`: số hãng in (đáp tuyến, méo, gain, mức vào/ra) thành dòng `targets.tsv`; `stage check S0` nêu số chưa có dòng, bỏ thì ghi `# skip ...: lý do`. `test_anchor_specs`.

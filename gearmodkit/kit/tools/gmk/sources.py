@@ -29,7 +29,7 @@ def _sources_audit(root, dec=None):
                 fp = os.path.join(root, ev.replace('\\', '/'))
                 if not ev or not os.path.isfile(fp) or os.path.getsize(fp) == 0: bad.append(f'{t}: OPENED but evidence_file missing/empty: {ev}'); continue
                 if len(h) < 12 or not sha(fp).startswith(h.lower()): bad.append(f'{t}: evidence sha mismatch')
-                body = open(fp, encoding='utf8', errors='replace').read().lower()
+                full = open(fp, encoding='utf8', errors='replace').read(); body = full.lower()
                 bad += _src_strength(root, sid, cls, q, res, note, fp, ln, dec)
                 toks = [w for w in re.findall(r'[a-z0-9]{4,}', q.lower()) if w not in ('http', 'https', 'www')]
                 if toks and not any(w in body for w in toks): bad.append(f'{t}: evidence contains none of the query tokens {toks[:4]}')
@@ -37,7 +37,7 @@ def _sources_audit(root, dec=None):
                 mp_ = re.search(r'plan=(P[0-9A-F]+)', note); mk_ = re.search(r'kw=(\S+)', note)
                 if mp_ and res == 'FOUND':
                     kws_ = mk_.group(1).split(',') if mk_ else next((r['kws'] for r in _src_plan(root)[2] if r['id'] == mp_.group(1)), [])   # stored at log time; live plan only for rows logged without kw=
-                    if kws_ and not any(k.lower() in body for k in kws_): bad.append(f'{t}: evidence holds none of the gap keywords of {mp_.group(1)} {kws_[:6]}')
+                    if kws_ and not _kw_hits(kws_, full): bad.append(f'{t}: evidence holds none of the gap keywords of {mp_.group(1)} {kws_[:6]}')
         for c_ in classes:
             if c_ == 'project' or len(blocked.get(c_, ())) >= 2: continue      # `project` = a claude.ai Project's own files: most people have none
             if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)')
@@ -57,6 +57,15 @@ def _src_accept(root, sid, dec=None):
         m = re.match(r'^\s*[-*]?\s*ACCEPT_SRC\s+((?:S\d+\s*,\s*)*S\d+)\s*[:—-]\s*\S.{14,}$', l)
         if m and sid in re.findall(r'S\d+', m.group(1)): return True
     return False
+
+def _kw_hits(kws, text):
+    """keywords on the page. VTB9045 is also `VTB-9045` and `VTB 9045`; two letters or fewer before a space only in capitals (`to 220 V` is no TO220)."""
+    low = text.lower(); out = []
+    for k in kws:
+        run = re.findall(r'[a-z]+|\d+', k.lower())
+        near = re.finditer(r'(?<![A-Za-z0-9])' + r'[\s‐‑–-]?'.join(run) + r'(?![A-Za-z0-9])', text, re.I) if len(run) > 1 else ()
+        if k.lower() in low or any(len(run[0]) > 2 or not re.search(r'\s', m.group()) or m.group().isupper() for m in near): out.append(k)
+    return out
 
 def _src_split(text):
     """kit evidence file -> (header dict-ish lines, body after '# ---')."""
@@ -140,6 +149,9 @@ def _gap_items(root):
     for it in items: it['toks'] = _id_tokens(it['text'], gear)
     return gear, items
 
+# links around the text of a saved page: account, share, search, sponsor, front page
+_JUNK_RX = re.compile(r'^https?://[^/]+/?(?:index\.\w+)?$|/(?:log-?(?:in|out)|sign-?(?:in|up)|register|account|members?|search|share(?:r|\.php)?|intent|misc|help|cdn-cgi|reply|advertis\w*|privacy|terms|contact)(?:[/?.]|$)|[?&](?:utm_\w+|from|ref|aff\w*)=', re.I)
+
 def _src_leads(root):
     """Topic / URL leads already named in the Project's own text (docs, DECISIONS, sources notes) -> [dict(url, ctx, file)]."""
     skip = {'.git', 'ev', 'node_modules', 'build', '__pycache__', 'netlist', 'spice', 'source', 'dsp', 'results', 'libs'}
@@ -147,13 +159,14 @@ def _src_leads(root):
     for dp, dns, fns in os.walk(root):
         dns[:] = [d for d in dns if d not in skip]
         for f in fns:
-            if f.lower().endswith(('.md', '.txt', '.tsv')) and f not in ('search_plan.tsv', 'search_log.tsv', 'manifest.tsv') and os.path.getsize(os.path.join(dp, f)) < 2_000_000: files.append(os.path.join(dp, f))
+            if f.lower().endswith(('.md', '.txt', '.tsv')) and f not in ('search_plan.tsv', 'search_log.tsv', 'fetch_ledger.tsv', 'manifest.tsv') and os.path.getsize(os.path.join(dp, f)) < 2_000_000: files.append(os.path.join(dp, f))
     base_re = re.compile(r'(https?://[^\s)\]>"\'`]*?/index\.php)(?=[?\s)\]>"\'`.,;]|$)')
     texts = {f: open(f, encoding='utf8', errors='replace').read() for f in sorted(files)}
     bases = [m for t in texts.values() for m in base_re.findall(t)]
     gbase = max(set(bases), key=bases.count) if bases else ''
     leads = []; seen = set()
     for f, t in texts.items():
+        page = os.path.relpath(f, root).replace('\\', '/').startswith('sources/'); ads = set(re.findall(r'!\[[^\]]*\]\([^)]*\)\]\((https?://[^\s)]+)', t)) if page else ()
         fb = (base_re.findall(t) or [gbase])[0]; head = ''; sect = {}; cur = ''
         for l in t.splitlines():   # section body = context of every topic/URL named inside it
             if l.startswith('#'): cur = l
@@ -169,7 +182,7 @@ def _src_leads(root):
                     seen.add(u); leads.append(dict(url=u, ctx=sect.get(head, '') + ' ' + l, own=l + ' ' + sect.get(head, '')[:400], file=os.path.relpath(f, root).replace('\\', '/')))
             for u in re.findall(r'https?://[^\s)\]>"\'`|]+', l):
                 u = u.rstrip('.,;')
-                if u.lower().endswith(('.pdf', '.png', '.jpg')) or u in seen or 'topic=' in u and u.split('=')[-1] in seen: continue
+                if u.lower().endswith(('.pdf', '.png', '.jpg')) or u in seen or page and (u in ads or _JUNK_RX.search(u)) or 'topic=' in u and u.split('=')[-1] in seen: continue
                 seen.add(u); leads.append(dict(url=u, ctx=sect.get(head, '') + ' ' + l, own=l + ' ' + sect.get(head, '')[:400], file=os.path.relpath(f, root).replace('\\', '/')))
     return leads
 
@@ -316,7 +329,7 @@ def _src_done(root):
     if os.path.isfile(lp):
         for l in open(lp, encoding='utf8').read().splitlines():
             c = (l.split('\t') + [''] * 9)[:9]
-            if c[3].strip() == 'OPENED': done.add(c[2].strip())
+            if c[3].strip() == 'OPENED': done.add(c[2].strip().removesuffix('#browser'))
             m = re.search(r'plan=(P[0-9A-F]+)', c[8])
             if m and c[3].strip() == 'OPENED': done.add(m.group(1))
     return done
@@ -366,6 +379,11 @@ def _pop_opt_val(args, flag):
     del args[i:i + 2]
     return val
 
+def _src_path(root, p, what, cwd_first=False):
+    """a path as typed: from --root or from the current folder; FAIL names both"""
+    p = p.replace('\\', '/'); c = [os.path.join(root, p), p][::-1 if cwd_first else 1]
+    return next((x for x in c if os.path.isfile(x)), None) or sys.exit(f'FAIL {what} not found: {c[0]}' + ('' if os.path.isabs(p) else f', nor {c[1]} (looked from --root and from the current folder {os.getcwd()})'))
+
 def _src_log_cmd(root, rest):
     opt = {'--evidence': None, '--result': None, '--plan': None, '--note': ''}
     for k in list(opt):
@@ -380,7 +398,7 @@ def _src_log_cmd(root, rest):
         _, _, rows = _src_plan(root); row = next((r for r in rows if r['id'] == opt['--plan']), None)
         if not row: sys.exit(f'FAIL plan id {opt["--plan"]} not in the plan (run `sources plan`)')
         kws = row['kws']
-        if opt['--result'] == 'FOUND' and kws and not any(k.lower() in low for k in kws):
+        if opt['--result'] == 'FOUND' and kws and not _kw_hits(kws, body):
             sys.exit(f'FAIL evidence holds none of the gap keywords {kws[:8]} (empty/blocked/unrelated page?) -> not logged')
     elif not any(w in low for w in re.findall(r'[a-z0-9]{4,}', target.lower()) if w not in ('http', 'https', 'www', 'index', 'topic')):
         sys.exit('FAIL evidence holds none of the target tokens -> not logged')
@@ -567,19 +585,14 @@ def _src_fetch_cmd(root, rest):
             import tempfile
             with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as ntf:
                 ntf.write(raw); tf = ntf.name
-            try:
-                rp = subprocess.run(['pdftotext', '-layout', tf, '-'], capture_output=True, text=True, timeout=30, encoding='utf-8', errors='replace')
-                tx = rp.stdout if rp.returncode == 0 else ''
-                if rp.returncode != 0: why = f':pdftotext-rc={rp.returncode}'
-            except Exception as e: tx = ''; why = f':pdftotext-{type(e).__name__}'
-            finally:
-                try: os.remove(tf)
-                except OSError: pass
+            tx, w_ = _pdf_text(tf); why = f':{w_}' if w_ else why
+            try: os.remove(tf)
+            except OSError: pass
             im = []
         elif st == 200:
             tx, im = _html_text(raw.decode('utf8', errors='replace')) if ('html' in ct.lower() or raw.lstrip()[:1] == b'<') else (raw.decode('utf8', errors='replace'), [])
         else: tx, im = '', []
-        wall = st == 200 and len(tx) < 6000 and bool(_WALL_RX.search(tx)) and not any(k.lower() in tx.lower() for k in kws)   # a real page that mentions the gap keywords is not a wall
+        wall = st == 200 and len(tx) < 6000 and bool(_WALL_RX.search(tx)) and not _kw_hits(kws, tx)   # a real page that mentions the gap keywords is not a wall
         no_tx = st == 200 and len(tx) < 1500 and not wall
         if wall: saw_wall = True
         if no_tx: saw_no_text = True
@@ -596,18 +609,15 @@ def _src_fetch_cmd(root, rest):
         _src_store(root, cls, url, f'status={st_tag} attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
         if barred:
             import urllib.parse
-            print(f'BLOCKED {url}: this machine cannot reach {urllib.parse.urlsplit(url).hostname} (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
+            q = shlex.quote
+            print(f'BLOCKED {url}: this machine cannot reach {urllib.parse.urlsplit(url).hostname} (its own network policy, not the site). Use {_conn_call(url)}, save the result as it is, then `gmk.py sources attach {cls} {q(url)} <saved file> --quote {q(opt["--quote"]) if opt["--quote"] else chr(34) + "<verbatim line>" + chr(34)}' + (f' --plan {opt["--plan"]}' if opt['--plan'] else '') + f' --root {q(root)}`'); return 2
         print(f'{st_tag} {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
-    hit = [k for k in kws if k.lower() in text.lower()]
+    hit = _kw_hits(kws, text)
     qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
     qt_ok = len(qt) >= 20 and qt.lower() in re.sub(r'\s+', ' ', text).lower()
     if hit or qt_ok:
         if not qt_ok:
-            pdir = os.path.join(root, 'sources', 'ev', '_pending'); os.makedirs(pdir, exist_ok=True)
-            pf = os.path.join(pdir, hashlib.sha256(url.encode('utf8')).hexdigest()[:12] + '.txt')
-            open(pf, 'w', encoding='utf8', newline='\n').write(f'# pending: {url}\n' + text)
-            rel_pf = os.path.relpath(pf, root).replace('\\', '/')
-            sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Saved text to {rel_pf}; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.')
+            sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Saved text to {_src_pending(root, url, text)}; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.')
         res = 'FOUND'
     else:
         if len(text) < 4000: sys.exit(f'FAIL page has only {len(text)} chars and none of the keywords {kws[:6]}: too small to conclude NOT_FOUND. Capture NOT logged.')
@@ -645,54 +655,193 @@ def _png_dims(b):
             i += 2 + struct.unpack('>H', b[i + 2:i + 4])[0]
     return None
 
+def _conn_call(url):
+    """the connector call that brings this URL"""
+    import json, urllib.parse
+    pdf = urllib.parse.urlsplit(url).path.lower().endswith('.pdf'); return f'your web connector, for example Firecrawl `firecrawl_scrape {json.dumps(dict(url=url, formats=["file" if pdf else "markdown"]))}`' + (' (no file, or over about 8 MB: formats markdown)' if pdf else '')
+
+def _note_url(note): m = re.search(r'https?://[^\s|]+', note); return m.group().rstrip('.,;)') if m else ''
+
+def _src_refetch(root, rest):
+    """put a missing file of the manifest back: from its URL, or from FILE; only the recorded sha256 is accepted"""
+    ents = load_manifest(os.path.join(root, 'sources', 'manifest.tsv'), root)[0]; at = lambda e: os.path.join(root, e['target']); left = 0; tail = f' --root {shlex.quote(root)}`'
+    for sid in rest[:1] or [k for k, e in ents.items() if e['kind'] != 'url' and not os.path.isfile(at(e))]:
+        e = ents.get(sid); left += 1
+        if not e or e['kind'] == 'url' or len(e['sha']) < 8: print(f'FAIL {sid}: no file with a sha256 under this id in the manifest'); continue
+        to = at(e); url = _note_url(e['note'])
+        if not os.path.realpath(to).startswith(os.path.realpath(root) + os.sep): print(f'FAIL {sid}: {e["target"]} is outside the project'); continue
+        if os.path.exists(to):
+            if sha(to).startswith(e['sha'].lower()): left -= 1; print(f'{sid}: {e["target"]} is there, sha256 as recorded')
+            else: print(f'FAIL {sid}: {e["target"]} is there and is another file than recorded: move it away first')
+            continue
+        if rest[1:]: b = open(_src_path(root, rest[1], 'file', True), 'rb').read()
+        elif not url: print(f'FAIL {sid}: no URL in its row: search the web by its name and note ({e["note"]}), then `gmk.py sources refetch {sid} <file>{tail}'); continue
+        else:
+            st, _, b = _http_get(url, _fetch_ua())
+            if st != 200: print(f'FAIL {sid}: {url} gave {st or b.decode(errors="replace")[:80]}. Use {_conn_call(url)}, then `gmk.py sources refetch {sid} <saved file>{tail}'); continue
+        h = hashlib.sha256(b).hexdigest()
+        if not h.startswith(e['sha'].lower()):
+            rel = f'sources/ev/_pending/{sid}_{h[:8]}{os.path.splitext(to)[1]}'; os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True); open(os.path.join(root, rel), 'wb').write(b)
+            print(f'FAIL {sid}: another version: recorded sha256 {e["sha"][:12]}, this one is {h[:12]} (kept as {rel}, {sid} unchanged). Read it; to use it: `gmk.py sources add {sid}_2 {rel} --page <N>' + (f' --url {shlex.quote(url)}' if url else '') + tail); continue
+        os.makedirs(os.path.dirname(to), exist_ok=True); open(to, 'wb').write(b); left -= 1; print(f'restored {sid}: {e["target"]}, sha256 as recorded')
+    return int(left > 0)
+
+def _pdf_text(fp):
+    """-> (text, '' or what went wrong)"""
+    try: rp = subprocess.run(['pdftotext', '-layout', fp, '-'], capture_output=True, text=True, timeout=30, encoding='utf-8', errors='replace')
+    except Exception as e: return '', f'pdftotext-{type(e).__name__}'
+    return (rp.stdout, '') if rp.returncode == 0 else ('', f'pdftotext-rc={rp.returncode}')
+
+def _pdf_blank(fp):
+    r = subprocess.run(['pdftoppm', '-r', '20', '-gray', '-l', '9', fp], capture_output=True, timeout=60); return not re.sub(rb'P5\s\d+ \d+\s255\s', b'', r.stdout).strip(b'\xff')
+
+def _pdf_place(root, fp, url):
+    """-> (manifest id, path from root, already in the manifest?) for a PDF from this URL. Writes nothing; FAIL when the name is taken or the file is an excerpt."""
+    from urllib.parse import unquote, urlsplit
+    h = sha(fp); ents = load_manifest(os.path.join(root, 'sources', 'manifest.tsv'), root)[0]; old = next((k for k, e in ents.items() if e['sha'] == h), None)
+    if old and ents[old]['kind'] == 'excerpt': sys.exit(f'FAIL {old} records this file as an excerpt, not an opened document. Not logged.')
+    if old: return old, ents[old]['target'], True
+    stem = re.sub(r'\W+$|\.pdf$', '', re.sub(r'[^\w.-]+', '_', unquote(os.path.basename(urlsplit(url).path)))) or 'doc'; rel = f'sources/docs/{stem}.pdf'; to = os.path.join(root, rel)
+    if stem in ents or os.path.exists(to) and sha(to) != h: sys.exit(f'FAIL {stem} is already in sources/ and is another file: rename or remove that one first. Not logged.')
+    return stem, rel, False
+
+def _pdf_keep(root, fp, url, page, place):
+    sid, rel, old = place; to = os.path.join(root, rel)
+    if old: return
+    os.makedirs(os.path.dirname(to), exist_ok=True)
+    if not os.path.exists(to): shutil.copyfile(fp, to)
+    cmd_sources(['add', sid, rel, '--page', page, '--url', url, '--root', root])
+
+def _src_pending(root, url, text):
+    """text of a page that is not logged yet, for the agent to read and quote"""
+    rel = 'sources/ev/_pending/' + hashlib.sha256(url.encode('utf8')).hexdigest()[:12] + '.txt'; pf = os.path.join(root, rel); os.makedirs(os.path.dirname(pf), exist_ok=True)
+    open(pf, 'w', encoding='utf8', newline='\n').write(f'# pending: {url}\n' + text); return rel
+
+_OK_RX = re.compile(r'200\b.*|ok|true|success|succeeded|complete|completed|done|finished|handled|cached', re.I)
+
+def _conn_fail(x, md):
+    """what this level of a connector's result says went wrong, '' = nothing. A status nobody knows counts as a failure."""
+    for d in (x, md):
+        err = d.get('error') or d.get('isError')
+        if err: return str(err)[:200]
+        for k, v in d.items():
+            if v is not None and (k in ('success', 'ok') or d is x and k == 'status' or re.fullmatch(r'(?:http_?)?status_?code|http_?status|requestStatus', k, re.I)) and not isinstance(v, (dict, list)) and not _OK_RX.fullmatch(str(v).strip()): return f'HTTP {v}' if str(v)[:1].isdigit() else f'{k} {v}'
+    return ''
+
+def _conn_pages(raw):
+    """Result file of a web connector -> [dict(urls, text, why, cut)]; why = the reason it is no opened page. None = not JSON: a text somebody saved. Known: Firecrawl, TinyFish, Bright Data, Parallel, Apify, bare or as MCP content."""
+    import json
+    m = re.search(r'=====UNTRUSTED_\w+_BEGIN=====\n(.*)\n=====UNTRUSTED', raw, re.S); raw = (m.group(1) if m else raw).strip(); none = lambda why: [dict(urls=[], text='', why=why, cut=False)]
+    if not re.match(r'\{\s*["}]|\[\s*[{"\]]', raw): return None
+    try: d = json.JSONDecoder().raw_decode(raw)[0]      # Apify writes a line of its own behind the JSON
+    except ValueError: return none('JSON that does not parse (cut or edited?)')
+    out = []
+    def walk(x, bad):
+        if isinstance(x, list):
+            for y in x: walk(y, bad)
+        if not isinstance(x, dict): return
+        sub = lambda k: x[k] if isinstance(x.get(k), dict) else {}; md = sub('metadata'); bad = bad or _conn_fail(x, md)
+        urls = [u for u in (md.get('sourceURL'), x.get('url'), x.get('final_url'), md.get('url'), sub('fetch').get('loadedUrl'), sub('crawl').get('loadedUrl')) if isinstance(u, str) and u.startswith('http')]
+        k = next((k for k in ('full_content', 'markdown', 'text', 'content', 'html', 'rawHtml', 'body') if isinstance(x.get(k), str) and x[k].strip()), None); errs = x.get('errors') or []
+        if k and not urls and (inner := _conn_pages(x[k])) is not None: out.extend(dict(g, why=bad or g['why']) for g in inner); return
+        if k or bad and not any(x.get(c) for c in _BOX) or urls and not any(x.get(c) for c in _BOX):
+            t = re.sub(r'\r\n?', '\n', x[k]) if k else ''
+            t = _html_text(t)[0] if k in ('html', 'rawHtml') else re.sub(r'\\([\\`*_{}\[\]()#+.!|<>~-])', r'\1', t); t = re.sub(r'PHPSESSID=\w+(?:&amp;|&)?', '', t)
+            why = bad or next(filter(None, (_conn_fail(v, {}) for v in x.values() if isinstance(v, dict) and v is not md)), '') or str(errs)[:200] * bool(errs)
+            why = why or ('' if k else 'an excerpt or a search result, not the page' if any(x.get(e) for e in ('excerpts', 'description', 'snippet')) else 'no text of the page in the result')
+            if not why and any(re.search(r'/(?:log-?in|sign-?in|register)\b', u, re.I) for u in urls[1:] if u != urls[0]): why = f'sent on to a login page {urls[-1]}'
+            out.append(dict(urls=urls, text=t, why=why, cut=bool(x.get('next') or x.get('truncated')))); return
+        errs = errs if isinstance(errs, list) else [errs]; own = [e['url'] for e in errs if isinstance(e, dict) and isinstance(e.get('url'), str)]
+        out.extend(dict(urls=[e['url']], text='', why=str(e.get('error') or e)[:200], cut=False) for e in errs if isinstance(e, dict) and isinstance(e.get('url'), str))
+        if len(own) < len(errs): bad = bad or f'errors {errs}'[:200]      # which page failed is not said
+        n = len(out)
+        for c in _BOX: walk(x.get(c), bad)
+        for g in out[n:]:
+            if set(own) & set(g['urls']): g['why'] = g['why'] or 'its URL is among the errors'
+    walk(d, ''); return out or none('JSON with no page in it')
+_BOX = ('data', 'results', 'items', 'content', 'pages', 'web', 'news')
+
 def _src_attach_cmd(root, rest):
-    opt = {'--plan': None, '--quote': None, '--text': None}; shots = []
-    while '--shot' in rest: shots.append(_pop_opt_val(rest, '--shot'))
+    opt = {'--plan': None, '--text': None}; shots = []; quotes = []; rc = 0; pages = []
+    for k, l in (('--shot', shots), ('--quote', quotes)):
+        while k in rest: l.append(_pop_opt_val(rest, k))
     for k in list(opt):
         if k in rest: opt[k] = _pop_opt_val(rest, k)
-    if len(rest) != 2 or not opt['--text']: sys.exit(cmd_sources.__doc__)
-    cls, url = rest
+    cls, *todo = [*rest, *([opt['--text']] if opt['--text'] else [])] or ['']; url = None; files = []
+    for x in todo:      # a URL names the file after it; one that ends in / names the folder the files came from
+        if re.match(r'https?://', x, re.I): url = x; continue
+        d = next((d for d in (x, os.path.join(root, x)) if os.path.isdir(d)), None)
+        files += [(url, os.path.join(d, f), True) for f in sorted(os.listdir(d)) if f[0] != '.' and os.path.isfile(os.path.join(d, f))] if d else [(url, _src_path(root, x, 'file', True), False)]; url = None
+    if not files or url: sys.exit(cmd_sources.__doc__)
     if cls in ('repo', 'project') or cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} not attachable')
-    if not os.path.isfile(opt['--text']): sys.exit(f'FAIL --text file missing: {opt["--text"]}')
-    text = open(opt['--text'], encoding='utf8', errors='replace').read()
+    bare = lambda u: re.sub(r'^https?://(?:www\.)?|/$', '', u.split('#')[0], flags=re.I)
+    for u, f, many in files:
+        raw = open(f, encoding='utf8', errors='replace').read(); name = os.path.basename(f); m = re.match(r'\[Resource from .+? at (https?://\S+)\] Binary content \([^)]*\) saved to (\S+)', raw)
+        if m: f = _src_path(root, os.path.join(os.path.dirname(f), os.path.basename(m.group(2))), 'file', True)      # Firecrawl says beside the PDF where it came from
+        if open(f, 'rb').read(5) == b'%PDF-': tx, why = _pdf_text(f); got = [dict(urls=[m.group(1)] if m else [], text=tx, why=why or ('' if tx.strip() or not _pdf_blank(f) else 'a blank PDF'), cut=False, pdf=f)]
+        else: got = _conn_pages(raw)
+        if got is None: got = [dict(urls=[], text=_html_text(raw)[0] if re.match(r'\s*<(?:!doctype|html)', raw, re.I) else raw, why='', cut=False)]; name = ''
+        if many and u: u = None if any(g['urls'] for g in got) else u.rstrip('/') + '/' + os.path.basename(f)
+        if u and any(g['urls'] for g in got):
+            mine = [g for g in got if bare(u) in map(bare, g['urls'])]
+            got = mine or [dict(got[0], why=f'it holds {got[0]["urls"][0] if got[0]["urls"] else "another page"}, not {u}')]
+        pages += [(u or next(iter(g['urls']), None), g, name and f'{name} file_sha={sha(f)[:12]}') for g in got]
+    if shots and len(pages) != 1: sys.exit(f'FAIL --shot belongs to one page, this call has {len(pages)}')
+    for u, g, src in pages:
+        try:
+            if g['why']: sys.exit(f'FAIL {u or "?"} was not opened: {g["why"]}. Not logged.')
+            if not u: sys.exit('FAIL no URL for this file: put the URL before it. Not logged.')
+            place = _pdf_place(root, g['pdf'], u) if g.get('pdf') else None
+            if place and len(g['text']) < 800:
+                _pdf_keep(root, g['pdf'], u, '-', place); rc = rc or 2; print(f'NOT logged as opened: {place[1]} has {len(g["text"])} chars of text (a drawing or a scan). Look at it, then `gmk.py sources add {place[0]} {place[1]} --page <N> --drawing --root {root}` if it shows the wiring'); continue
+            qt = _src_attach(root, cls, u, g['text'], quotes, shots, opt['--plan'], src, g['cut'])
+            if place: _pdf_keep(root, g['pdf'], u, next((str(i) for i, t in enumerate(g['text'].split('\f'), 1) if qt and qt.lower() in re.sub(r'\s+', ' ', t).lower()), '-'), place)
+        except SystemExit as e: print(e.code if len(pages) < 2 or (u or '?') in str(e.code) else f'{e.code} [{u}]', file=sys.stderr); rc = 1
+    return rc
+
+def _src_attach(root, cls, url, text, quotes, shots, plan, src, cut):
     if len(text) < 800: sys.exit(f'FAIL page text only {len(text)} chars (<800): the browser did not give the page (login wall / lazy load). Not logged.')
     shot_info = []
     for sp in shots:
         b = open(sp, 'rb').read() if os.path.isfile(sp) else b''; d = _png_dims(b)
         if len(b) < 10000 or not d or d[0] < 300 or d[1] < 300: sys.exit(f'FAIL screenshot {sp}: need a real PNG/JPEG >=10 KB and >=300x300 (got {len(b)} B, dims {d})')
         shot_info.append((sp, b, d))
-    kws = _src_kw(root, cls, url, opt['--plan']); hit = [k for k in kws if k.lower() in text.lower()]; qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
+    kws = _src_kw(root, cls, url, plan); hit = _kw_hits(kws, text); flat = re.sub(r'\s+', ' ', text).lower()
+    qt = next((q for q in (re.sub(r'\s+', ' ', q).strip() for q in quotes) if len(q) >= 20 and q.lower() in flat), '')
     if not hit and _WALL_RX.search(text) and len(text) < 6000: sys.exit('FAIL text looks like a login/captcha wall (no gap keyword on it). Not logged.')
     if hit:
-        if len(qt) < 20 or qt.lower() not in re.sub(r'\s+', ' ', text).lower(): sys.exit(f'FAIL keyword(s) {hit[:4]} on the page but --quote missing/short/not verbatim in the text. Not logged.')
+        if not qt: sys.exit(f'FAIL keyword(s) {hit[:4]} on the page but --quote missing/short/not verbatim in the text. Not logged.' + (f' Text in {_src_pending(root, url, text)}: read it, copy one real line (>=20 chars), run again.' if src else ''))
         res = 'FOUND'
     else:
-        if len(text) < 800 or (len(text) < 4000 and (len(qt) < 20 or qt.lower() not in re.sub(r'\s+', ' ', text).lower())): sys.exit('FAIL no keyword and the page is <4000 chars: NOT_FOUND needs --quote (verbatim >=20 chars of the real thread text, proves the right page loaded) when 800<=len<4000. Not logged.')
+        if cut: sys.exit('FAIL the connector cut this page: no keyword in the part it gave proves nothing, get the rest first. Not logged.')
+        if len(text) < 4000 and not qt: sys.exit('FAIL no keyword and the page is <4000 chars: NOT_FOUND needs --quote (verbatim >=20 chars of the real thread text, proves the right page loaded) when 800<=len<4000. Not logged.')
         res = 'NOT_FOUND'
     lp = os.path.join(root, 'sources', 'search_log.tsv'); sid_next = _src_next_id(lp); evd = os.path.join(root, 'sources', 'ev'); os.makedirs(evd, exist_ok=True)
     shot_lines = ''
     for k, (sp, b, d) in enumerate(shot_info, 1):
         ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; dst = os.path.join(evd, f'{sid_next}_shot{k}{ext}'); open(dst, 'wb').write(b)
         shot_lines += f'# shot: sources/ev/{sid_next}_shot{k}{ext} sha={hashlib.sha256(b).hexdigest()} dims={d[0]}x{d[1]}\n'
-    hdr = f'text_bytes={len(text)} shots={len(shot_info)}'
-    sid = _src_store(root, cls, url + '#browser', hdr, text, res, 'browser', opt['--plan'], kws)
+    hdr = f'text_bytes={len(text)} shots={len(shot_info)}' + (f' from={src}' if src else '') + (' cut=1' if cut else '')
+    sid = _src_store(root, cls, url + '#browser', hdr, text, res, 'browser', plan, kws)
     fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = open(fp, encoding='utf8').read()
     raw = raw.replace('# ---\n', (f'# quote: {qt}\n' if qt and (res == 'FOUND' or len(text) < 4000) else '') + shot_lines + '# ---\n', 1); open(fp, 'w', encoding='utf8', newline='\n').write(raw)
     L = open(lp, encoding='utf8').read().splitlines()
     for i, l in enumerate(L):
         if l.startswith(sid + '\t'): c = l.split('\t'); c[6] = sha(fp); L[i] = '\t'.join(c)
-    open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n'); return 0
+    open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n'); return qt
 
 def cmd_sources(a):
     """gmk.py sources init|add|check [--root DIR]
       sources init [--root DIR]
-      sources add <id> <file_or_url> --page <p> [--note <txt>] [--drawing | --excerpt] [--not-excerpt "<reason>"] [--root DIR]
+      sources add <id> <file_or_url> --page <p> [--url <where it came from>] [--note <txt>] [--drawing | --excerpt] [--not-excerpt "<reason>"] [--root DIR]
         --drawing: you opened this file and it shows the wiring (needs --page) -> kind=drawing, the only kind the Gate line `- schematic: <id>` takes; good everywhere kind=file is.
           A fetched, attached or already added file: the same command with its path (`sources add <id> sources/ev/S001_shot1.png --page 1 --drawing`).
         --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
         `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`, under any id, until the file itself changes.
         --not-excerpt "<reason>": --excerpt was a mistake, the file is the opened document itself: the entry becomes file (or drawing) and the reason stays in its note.
-      sources check [--root DIR]   sha256 of every file; counts the excerpts
+        --new-version "<reason>": the id already records another file: without this it is refused; the old sha256 and the reason stay in the note.
+      sources check [--root DIR]   sha256 of every file; counts the excerpts; names each missing file with its URL
+      sources refetch [<id> [FILE]] [--root DIR]   put missing files back from the URL in their row (or from FILE): only the recorded sha256 is accepted, another version is reported and kept aside
       sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
         id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
         FAIL: a required class has no row; result=NOT_FOUND or FOUND without action=OPENED; OPENED with evidence_file missing/empty/sha mismatch;
@@ -709,7 +858,9 @@ def cmd_sources(a):
         records status/bytes/attempts/body_sha, decides FOUND/NOT_FOUND itself (keyword on page => --quote must be a real line of the captured text;
         NOT_FOUND only from a >=4000-char page). With Playwright installed (optional: pip install playwright && playwright install chromium) a page that
         only fills in with JavaScript is rendered after `direct`, if robots.txt allows; a 403, bot check or login is never retried with it. All attempts fail => BLOCKED/NO_TEXT row (NO_TEXT counts for nothing) + rc 2: go to the browser and `attach`.
-      sources attach <class> <url> --text FILE [--shot PNG ...] [--quote ".."] [--plan Pnn]   browser capture (built-in browser / Chrome page text + screenshots):
+      sources attach <class> [<url>] FILE|FOLDER ... [--shot PNG ...] [--quote ".." ...] [--plan Pnn]   what a browser or a web connector saved (`--text FILE` = FILE):
+        its JSON result as it is (one or more pages, the URL is read from it) or the page text (URL before the file); one --quote per page. Excerpts, search results, an HTTP error are refused.
+        A PDF: text by pdftotext, the file kept in sources/docs/ and in manifest.tsv; without text (a drawing, a scan) it is kept, not logged, rc 2. A blank one is refused.
         text >=800 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.
         `sources audit` (so check --release): tool must be kit-fetch|browser|kit-grep|project_search; body_sha re-verified; FOUND needs the quote inside the
         page; a kit-fetch page with content images in designer-forum|build-thread|bench needs them downloaded by the kit (`# img:` lines) or a paired attach with a shot. Escape: DECISIONS.md line
@@ -719,13 +870,14 @@ def cmd_sources(a):
     root = '.'
     if '--root' in a:
         root = _pop_opt_val(a, '--root')
-    if not a or a[0] not in ('init', 'add', 'check', 'audit', 'plan', 'log', 'grep', 'fetch', 'attach'): sys.exit(cmd_sources.__doc__)
+    if not a or a[0] not in ('init', 'add', 'check', 'audit', 'plan', 'log', 'grep', 'fetch', 'attach', 'refetch'): sys.exit(cmd_sources.__doc__)
     mode = a[0]; rest = a[1:]
     if mode == 'plan': sys.exit(_src_plan_cmd(root))
     if mode == 'log': sys.exit(_src_log_cmd(root, rest))
     if mode == 'grep': sys.exit(_src_grep_cmd(root, rest))
     if mode == 'fetch': sys.exit(_src_fetch_cmd(root, rest))
     if mode == 'attach': sys.exit(_src_attach_cmd(root, rest))
+    if mode == 'refetch': sys.exit(_src_refetch(root, rest))
     if mode == 'audit':
         n, bad = _sources_audit(root)
         for b in bad: print('FAIL ' + b)
@@ -742,6 +894,8 @@ def cmd_sources(a):
         return
     if mode == 'check':
         entries, errs = load_manifest(mp, root)
+        for k, e in entries.items():
+            if e['kind'] != 'url' and not os.path.isfile(os.path.join(root, e['target'])): u = _note_url(e['note']); print(f'MISSING {k}: {e["target"]} from {u or "no URL recorded, search by name"}: `gmk.py sources refetch {shlex.quote(k)}{"" if u else " <file>"} --root {shlex.quote(root)}`', flush=True)
         if errs: sys.exit('FAIL sources: ' + ' | '.join(errs))
         ex = sorted(k for k, e in entries.items() if e['kind'] == 'excerpt')
         print(f'sources PASS ({len(entries)} entries' + (f', {len(ex)} excerpt, not an opened document: {" ".join(ex)}' if ex else '') + ')')
@@ -751,6 +905,10 @@ def cmd_sources(a):
         page = _pop_opt_val(rest, '--page')
     if '--note' in rest:
         note = _pop_opt_val(rest, '--note')
+    url = _pop_opt_val(rest, '--url') if '--url' in rest else ''
+    if url and _note_url(url) != url: sys.exit(f'FAIL --url {url!r}: give the full http(s) address the file came from')
+    new = ' '.join(_pop_opt_val(rest, '--new-version').split()) if '--new-version' in rest else None
+    if new is not None and not re.search(r'\w{2}', new): sys.exit('FAIL --new-version "<reason>" needs the reason: what changed between the two files')
     undo = None
     if '--not-excerpt' in rest:
         i = rest.index('--not-excerpt'); undo = ' '.join(re.sub(r'<[^>]*>', '', (rest[i + 1:i + 2] or [''])[0]).split()); del rest[i:i + 2]
@@ -768,8 +926,7 @@ def cmd_sources(a):
         if excerpt or drawing or undo: sys.exit(f'FAIL {"--excerpt" if excerpt else "--drawing" if drawing else "--not-excerpt"} needs a file on disk ({"the excerpt text" if excerpt else "the drawing you opened" if drawing else "the document you opened"}), not a URL')
         kind, h, rel = 'url', '-', tgt
     else:
-        fp = tgt if os.path.isabs(tgt) else os.path.join(root, tgt.replace('\\', '/'))
-        if not os.path.isfile(fp): sys.exit(f'FAIL source file not found: {fp}')
+        fp = _src_path(root, tgt, 'source file')
         root_, src_ = os.path.realpath(root), os.path.realpath(os.path.dirname(mp)); mine_ = None
         if not os.path.realpath(fp).startswith((root_ + os.sep, src_ + os.sep)):      # MP566 trial, row 1: a file from outside the project is copied in, or the manifest points at a place the project does not carry
             to = os.path.join(root, 'sources', os.path.basename(fp))
@@ -792,8 +949,14 @@ def cmd_sources(a):
         if c[1] == 'excerpt' and not excerpt and (kind == 'url' or same(c)): sys.exit(f'FAIL {sid} is recorded as an excerpt' + (' and the file has not changed' if kind != 'url' else '') + ': open the source itself, save it, then add that file' + (f'. The file is that source and --excerpt was a mistake: {fix(sid)}' if kind != 'url' else ''))
     for c in others if not undo else ():                             # the same mistake under a second id: `sources check` names it until that one is corrected too
         if same(c) and (c[1] == 'excerpt') != excerpt: sys.exit(f'FAIL the same file is recorded as kind={c[1]} under {c[0]}: ' + ('an excerpt stays one under any id; open the source itself, save it, then add that file; --excerpt was a mistake: ' + fix(c[0]) if not excerpt else f'one file is one thing, change that entry: sources add {c[0]} {rel} --excerpt'))
+    was = next((c for c in mine if c[1] != 'excerpt' and c[4] not in ('', '-') and not same(c)), None)      # what cites this id was read from the old file
+    if was and new is None:
+        if kind != 'url' and mine_: os.remove(mine_)
+        sys.exit(f'FAIL {sid} records another file ({was[2]}, sha256 {was[4][:12]}; this one is {h[:12]}): add this one under a new id, or `--new-version "<reason>"` if it replaces the old one and what cites {sid} was read again')
     note = note or next((c[6] for c in mine if same(c)), '-')       # marking an entry again keeps what was written about it
+    if url and url not in note: note = url + (f' | {note}' if note not in ('', '-') else '')
     if undo: note = f'was excerpt: {undo}' + (f' | {note}' if note not in ('', '-') else '')
+    if was: note = f'was sha256 {was[4][:12]}: {new}' + (f' | {note}' if note not in ('', '-') else '')
     dt = datetime.date.today().isoformat()
     row = f'{sid}\t{kind}\t{rel}\t{dt}\t{h}\t{page}\t{note}\n'
     at = [i for i, ln in enumerate(lines) if ln.strip() and not ln.lstrip().startswith('#') and ln.split('\t', 1)[0].strip() == sid]; replaced = bool(at)
