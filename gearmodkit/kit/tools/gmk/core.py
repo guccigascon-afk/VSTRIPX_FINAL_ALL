@@ -485,10 +485,10 @@ def manifest_scan():
 
 STAMP_PREFIX = '# dsp sha256 '
 
-def dsp_stamp_line(root='.'):
+def dsp_stamp_line(root='.', decisions=None):
     """The evidence header line the tools write: `# dsp sha256 <file>=<8hex> ...`, or a `# dsp stamp: none (<why>)` line
     (a release then FAILs on it). Computed from the Gate of the ledger found in `root`."""
-    dec, err = find_ledger(root, None)
+    dec, err = find_ledger(root, decisions)
     if err: return f'# dsp stamp: none ({err})'
     with open(dec, encoding='utf8') as fh: files, errs = dsp_stamp(root, gate_cfg(fh.read()))
     if files is None or errs: return f'# dsp stamp: none ({"; ".join(errs)})'

@@ -625,6 +625,7 @@ def _src_fetch_cmd(root, rest):
             sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Saved text to {_src_pending(root, url, text)}; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.')
         res = 'FOUND'
     else:
+        if qt and len(qt) < 20: sys.exit(f'FAIL --quote must be >=20 chars (got {len(qt)}): "{qt}". Capture NOT logged.')
         if len(text) < 4000: sys.exit(f'FAIL page has only {len(text)} chars and none of the keywords {kws[:6]}: too small to conclude NOT_FOUND. Capture NOT logged.')
         res = 'NOT_FOUND'; qt = ''
     hdr = f'status=200 via={used} attempts={attempts} text_bytes={len(text)} img_content={len(imgs)}'

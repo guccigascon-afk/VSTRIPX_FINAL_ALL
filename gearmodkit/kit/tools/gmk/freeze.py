@@ -311,7 +311,7 @@ def cmd_freeze(a):
     part = _is_partitioned_dsp(root, cfg)
     seen = 0
     have = {os.path.normpath(c) for c in cited}; cited += [f for f in _verified_curves(root, cfg, ledger) if os.path.normpath(f) not in have]
-    extra, op_fs, op_no = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root)), ledger)
+    extra, op_fs, op_no = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root, given)), ledger)
     kinds = {rel: _kind(rel, root) for rel in cited + extra}
     todo = [rel for rel in cited + extra if kinds[rel]] + [os.path.relpath(f, root) for f in op_fs]
     wraps = [os.path.relpath(f, root).replace(os.sep, '/') for f in wrapper_files(root)]; todo += wraps
@@ -337,7 +337,7 @@ def cmd_freeze(a):
             else:
                 for o_, n_ in zip(ov, nv):
                     if o_ > 3.0 * max(n_, 0.01) or n_ > 3.0 * max(o_, 0.01): es.append(f'{bn} stored {o_}% vs fresh {n_}% differ by more than 3x')
-            cur = dsp_stamp_line(root); st_old = parse_dsp_stamp(old)
+            cur = dsp_stamp_line(root, given); st_old = parse_dsp_stamp(old)
             if st_old is None: es.append(f'{bn} has no `# dsp sha256` stamp (`gmk.py dsp-stamp` prints the line): the DSP source it measured is unknown')
             elif st_old != parse_dsp_stamp(cur): es.append(f'{bn} stamp differs from the DSP source on disk')
             lines.append(f'{bn:44s} ' + ('MATCH cpu ' + '/'.join(f'{x:g}%' for x in nv) if not es else 'FAIL ' + es[0][:90]))

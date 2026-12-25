@@ -52,6 +52,11 @@ def si(v):
     v = re.sub(r'((?i:lin|log|ohm)|[ABC]|Ω|[FHV])$', '', v)
     if re.fullmatch(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?', v):
         return float(v)
+    m = re.fullmatch(r'(\d*\.?\d+)(?i:meg)(\d*)', v)
+    if m:
+        a, b = m.groups()
+        if b and '.' in a: return None
+        return float(f"{a}{'.' + b if b else ''}e6")
     m = re.fullmatch(r'(\d*\.?\d+)([fpnuµmRkKMG]?)(\d*)', v)
     if not m: return None
     a, s, b = m.groups()

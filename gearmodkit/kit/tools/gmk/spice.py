@@ -155,10 +155,15 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
             for pk, pn in sorted(P.items()):
                 if pk != 'COM': L.append(f'R{ref}_{pk} {n(P["COM"])} {n(pn)} {si(val)}')
-        elif re.fullmatch(r'R(_\w+)?', typ) and len(P) == 2: L.append(f'R{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
+        elif re.fullmatch(r'R(_\w+)?', typ) and len(P) == 2:
+            if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
+            L.append(f'R{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
         elif re.fullmatch(r'C(_\w+)?', typ) and len(P) == 2:
+            if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
             a, b = (P['p'], P['n']) if {'p', 'n'} <= set(P) else list(P.values()); L.append(f'C{ref} {n(a)} {n(b)} {si(val)}')
-        elif re.fullmatch(r'L(_\w+)?', typ) and len(P) == 2: L.append(f'L{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
+        elif re.fullmatch(r'L(_\w+)?', typ) and len(P) == 2:
+            if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
+            L.append(f'L{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
         elif typ == 'SWITCH':
             p = pos(ref, 'MID')
             if p not in ('HI', 'MID', 'LO'): raise SystemExit(f'FAIL {ref}: position {p} is not HI/MID/LO')
