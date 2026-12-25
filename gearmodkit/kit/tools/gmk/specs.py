@@ -15,7 +15,7 @@ _HEAD = re.compile(r'(?:(?:main|mic\w*|line|overall|total|harmonic|max\w*\.?|pea
 _PROSE = r'\b(?:the|is|are|was|were|will|you|your|that|which|when|this|it|should|we|can)\b'
 _SUM = rf'{_U}\s*dB\s*(?:\([^()]*\)\s*)?\+\s*{_U}\s*dB\b(?!\s*/)'
 _FORUM = re.compile(r'\bforums?\b|/threads?/|[?&]topic=|viewtopic|showthread|reddit\.com|\breviews?\b', re.I); _POST = re.compile(r'(?m)^\W*(?:Reply #\d|Posts:\W*\d|Quote from\b)')
-_REL = r'(?i:dB\w?\s*(?:below|above|under|lower|higher|rel|headroom|(?:down|up) from|over (?=max|clip|[-+]?\d+ ?dB)))'      # relative to another level
+_REL = r'(?i:dB\w?\s*(?:below|above|under|lower|higher|rel|headroom|(?:down|up) from|over (?=max|clip|[-+]?\d+ ?dB)))'
 _PP = r'(?i:p-p|pp\b|\bpk|k.to.p|V ?p(?:k|eak)?\b)'
 _ODD = re.compile(rf'{_REL}|{_PP}|{_NUM}\s*(?:[dD][bB]\w?)?\s*(?:to|-|\.\.+|~|/)\s*{_NUM}\s*[dD][bB]|(?i:dBm\b)\D*(?!600\b)\d[\d.,]*\s*k?\s*(?i:ohm|Ω)')
 _NOG = r'match|accura|error|differen|track|toleran|balance\b|\bsteps?\b|variation|stab|drift|\beq|\bband|bass|treble|product'
@@ -23,7 +23,7 @@ LOW = ' (ĐOÁN: printed as `>`, read as at most)'
 FLAT = ' (ĐOÁN: no tolerance printed)'
 GUESS = ' (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)'
 def num(s): s = re.sub(r'[\s±+]', '', s); return float(s.replace(',', '') if re.search(r'[1-9]\d{0,2}(?:,\d{3})+$', s) else s.replace(',', '.'))
-g = lambda x: f'{x:g}'; hz = lambda a, k: 0.0 if a.upper() == 'DC' else round(num(a) * (1000 if k or re.fullmatch(r'[1-9]\d{0,2}\.000', a) else 1), 3); dbu = lambda x, u: round(x + 2.218, 1) if u == 'V' else x      # dBv and dBm (600 ohm) = dBu
+g = lambda x: f'{x:g}'; hz = lambda a, k: 0.0 if a.upper() == 'DC' else round(num(a) * (1000 if k or re.fullmatch(r'[1-9]\d{0,2}\.000', a) else 1), 3); dbu = lambda x, u: round(x + 2.218, 1) if u == 'V' else x
 paren = lambda s: re.sub(r'\([^()]*\)', ' ', s); pm = lambda s: re.sub(r'\+\s*(?:/|or)?\s*-(?=\s*[\d.])', '±', s)
 
 def _statements(text):
@@ -79,8 +79,9 @@ def _fr(v):
         tol = [num(x) for x in re.findall(rf'(?:±|<|≤|deviation|within)\s*[=<≤]*\s*[-±]?\s*({_U})\s*dB', t, re.I)] + [max(num(x or '0'), num(y)) for x, y in re.findall(rf'(?:\+\s*({_U})\s*(?:dB\w?)?|(?<![\d.])0(?:\s*dB)?)\s*(?:[,/]|to)\s*-\s*({_U})(?![\d.])(?!\s*k?\s*{_CPS})', t, re.I)]
         tol = tol or [x for x in map(num, re.findall(rf'(?<![\d.±+-])[\s(]({_U})\s*dB', ' ' + t, re.I)) if x <= 3]
         if tol == [3.0] and not re.search(r'[±<≤+/-]\s*3|within|deviation', t, re.I): continue      # -3 dB or +-3 dB?
-        one = None if tol else re.search(rf'(?<![\d.])-\s*({_U})\s*dB', t, re.I)
-        out += [(f, -num(one.group(1)) if one else 0.0, max(tol) if tol else None) for f in ends] + pts
+        one = {num(x) for x in re.findall(rf'(?<![\d.])-\s*({_U})\s*dB', t, re.I)} if not tol else {0}
+        if len(one) > 1: continue
+        out += [(f, -max(one, default=0) + 0.0, max(tol) if tol else None) for f in ends] + pts
     return [x for x in out if x[0] > 0]
 
 def _gain(lines):
@@ -89,9 +90,9 @@ def _gain(lines):
     if not val: return []
     top = next((l for l in val if re.search(r'\bmax', l, re.I)), val[0]) if not ch else val[0]; t = ' '.join([l for l in lines[:lines.index(top)] if l not in val] + [top] + [l for l in ch if l is not top]); out = []; mm = lambda c: re.search(r'\bmin', c, re.I) and re.search(r'\bmax', c, re.I)
     for p in re.split(rf'(?=\b{_CH}\s*:)|;', t, flags=re.I):
-        c = re.sub(rf'(?:in\s+)?[-+]?{_U}\s*dB\s*(?:steps?|increments?|pad)|±\s*{_U}\s*dB', ' ', pm(paren(p)), flags=re.I); r = re.search(rf'(?<![\d.±])([-+]?\s*{_U})\s*(?:dB)?\s*(?:-|to|\.\.+|~)\s*([-+]?\s*{_U})\s*dB(?![A-Za-z/])', c, re.I)
+        c = re.sub(rf'(?:in\s+)?[-+]?{_U}\s*dB\s*(?:steps?|increments?|(?:with )?pad)|\bpad\W*{_U}\s*dB|±\s*{_U}\s*dB', ' ', pm(paren(p)), flags=re.I); r = re.search(rf'(?<![\d.±])([-+]?\s*{_U})\s*(?:dB)?\s*(?:-|to|\.\.+|~)\s*([-+]?\s*{_U})\s*dB(?![A-Za-z/])', c, re.I)
         vals = [num(x) for x in re.findall(_DB, c, re.I)]; tol = re.search(rf'±\s*({_U})\s*dB', pm(p), re.I)
-        if vals and (re.search(rf'{_REL}|(?:\d|dB)\s*/\s*[-+]?\d', c, re.I) or not r and (re.search(r'\bfrom\b|\b(?:less|more) than|[<>≤≥]|\b(?:under|over|between)\b|at least', c, re.I) or len({*vals}) > 1 and not mm(c))): out.append((p.strip(), None, None))
+        if vals and (tol and num(tol[1]) > 3 or re.search(rf'{_REL}|(?:\d|dB)\s*/\s*[-+]?\d', c, re.I) or not r and (re.search(r'\bfrom\b|\b(?:less|more) than|[<>≤≥]|\b(?:under|over|between)\b|at least', c, re.I) or len({*vals}) > 1 and not mm(c))): out.append((p.strip(), None, None))
         elif vals: out.append((p.strip(), max(num(r.group(1)), num(r.group(2))) if r else max(vals) if mm(c) else vals[0], num(tol.group(1)) if tol else None))
     return out
 
@@ -125,7 +126,7 @@ def _read(lab, lines, miss=[]):
         if not re.search(rx, lab, re.I) or re.search(neg, lab, re.I): continue
         hit = True
         if kind in ('in', 'out'): lev(kind, lab, lines, not re.search(r'max|peak|clip', lab, re.I))
-        elif kind == 'fr' and re.search(_REL, v): bad.append(v)
+        elif kind == 'fr' and re.search(_REL + r'|dB\W*(?:per )?oct', v): bad.append(v)
         elif kind == 'fr': out = [('fr', f, f'{lab} at {g(f)} Hz ({v})' + FLAT * (t is None and y == 0), 'out_dbu', f, '-60', y, g(t) if t is not None else '-') for f, y, t in _fr(v if re.search(r'dB', v, re.I) else f'{v} {lab}')]
         elif kind == 'gain': re.search(_NOG, lab, re.I) or gain(lab, lines)
         else:
@@ -149,7 +150,7 @@ def _read(lab, lines, miss=[]):
 _OUTV = re.compile(r'(?!.*peak)(?:output|measured|expected)[\w /]{0,30}\(\s*(m?)V\s*(?:AC|rms)\s*\)$', re.I); _UV = rf'(?![1-9]\d{{0,2}},\d{{3}}(?!\d)){_U}'; _READ = re.compile(rf'([-+]?\s*{_UV})\s*(m?)V\s*(AC|rms|DC)\W*$', re.I); _BAD = re.compile(r'\b(?:bad|fault\w*|defect\w*|broken)\b', re.I)
 _SRC = r'(?:input|signal|generator|oscillator)'
 _NIL = re.compile(rf'{_REL}|{_PP}|\b(?:no|without|remove|disconnect|short)\b[\w ]{{0,12}}{_SRC}|{_SRC}\w* (?:is )?(?:off|short|remove|disconnect|mute)|\bpeak|average|\bground', re.I)
-_NOT = re.compile(rf'{_NIL.pattern}|{_BAND.pattern}|square|triang|noise|burst|pulse|sweep|\b(?:per|each|one|either) (?:leg|side|half|pin|phase)|\bTP ?\d|(?:at|on|from|for) (?:the )?out|out\w*\s*(?:level|volt|signal|=|at\b|of\b)|\d\s*(?:to|-|/|\.\.+)\s*{_U}\s*(?:m?V|dB)', re.I)      # not one sine of one RMS level
+_NOT = re.compile(rf'{_NIL.pattern}|{_BAND.pattern}|square|triang|noise|burst|pulse|sweep|\b(?:per|each|one|either) (?:leg|side|half|pin|phase)|\bTP ?\d|(?:at|on|from|for) (?:the )?out|out\w*\s*(?:level|volt|signal|=|at\b|of\b)|\d\s*(?:to|-|/|\.\.+)\s*{_U}\s*(?:m?V|dB)', re.I)
 _NEW = re.compile(rf'{_NOT.pattern}|{_HZ.pattern}|\d\s*k\b|{_SRC}|\bsine|\btone\b|\blevel|\bdrive|\d\s*dB|\d\s*m?V|quiescent|\bidle|repeat|unplug|until', re.I)      # ends the condition
 volts = lambda v, m: num(v) / (1000 if m else 1); dbv = lambda v: 20 * math.log10(v / 0.7745966692)
 def _sig(s):
@@ -230,7 +231,6 @@ def _text(path):
     return read_text(path) if path.lower().endswith(('.txt', '.md', '.htm', '.html', '.csv')) else ''
 
 def _pages(path):
-    """0 = no readable PDF"""
     if not path.lower().endswith('.pdf') or not shutil.which('pdfinfo'): return 0
     m = re.search(rb'(?m)^Pages:\s*(\d+)', subprocess.run(['pdfinfo', path], capture_output=True, timeout=60).stdout); return int(m.group(1)) if m else 0
 
@@ -296,7 +296,7 @@ def printed_specs(root, unread=None, ocr=False):
             x, y = (y, x) if LOW in x[3] else (x, y); t = f' (CONFLICT: {quote(y)}, {quote(x)}; taken from "{x[0]}")'; once[k] = (*x[:3], x[3] + t, x[4] + t)
         elif not y: once[k] = x
     for src in by.values():
-        for k in {k for v in src.values() for k in v if k[0] == 'fr' and k[4] == '-' and any(q[3] == k[3] and q[4] != '-' for w in src.values() for q in w)}:      # the print with a tolerance
+        for k in {k for v in src.values() for k in v if k[0] == 'fr' and k[4] == '-' and any(q[3] == k[3] and q[4] != '-' for w in src.values() for q in w)}:
             once.pop(k); [v.discard(k) for v in src.values()]
         for i, j in ((i, j) for i in src for j in src if i < j):
             A, B = (sorted(x, key=lambda k: (re.findall(r'\b(?:mic|line|inst|di|hi-?z|unbal)', once[k][3].lower())[:1], -k[1])) for x in (src[i] - src[j], src[j] - src[i]))
