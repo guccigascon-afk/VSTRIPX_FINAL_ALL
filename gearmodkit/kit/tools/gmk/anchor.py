@@ -434,7 +434,7 @@ def evaluate_anchor(net, targets_path, opt):
                 fb = np.fft.rfftfreq(len(a_al), 1.0 / fs_in)
                 pk = max(float(np.max(Fa)), 1e-30)
                 msk = (fb >= 20.0) & (fb <= 20000.0) & (Fa >= pk * 1e-3)
-                fr_dev = float(np.max(np.abs(20.0 * math.log10(np.maximum(Fb[msk], 1e-30) / np.maximum(Fa[msk], 1e-30))))) if np.any(msk) else 0.0
+                fr_dev = float(np.max(np.abs(20.0 * np.log10(np.maximum(Fb[msk], 1e-30) / np.maximum(Fa[msk], 1e-30))))) if np.any(msk) else 0.0
                 wav_cache[wk] = (null_db, fr_dev)
             null_db, fr_dev = wav_cache[wk]
             meas = null_db if m == 'wav_null_db' else fr_dev

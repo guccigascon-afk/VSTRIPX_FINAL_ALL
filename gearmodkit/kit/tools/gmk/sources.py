@@ -589,7 +589,7 @@ def _src_fetch_cmd(root, rest):
         if name == 'direct' and _js_shell(st, ct, raw, tx):
             rd = _http_render(url)
             if rd: chain.insert(1, ('browser', url, rd))
-    attempts = ' '.join(log)
+    attempts = ' '.join(log) + ('' if _fetch_ua() == _UA_DEFAULT else f' ua="{_fetch_ua()}"')      # a changed user agent shows in the evidence
     if text is None:
         st_tag = 'NO_TEXT' if (saw_no_text and not saw_wall) else 'BLOCKED'
         body = f'URL {url}\nall attempts failed: {attempts}\n'

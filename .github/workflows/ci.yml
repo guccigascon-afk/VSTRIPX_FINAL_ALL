@@ -81,6 +81,7 @@ jobs:
         run: |
           python3 -I gearmodkit/kit/tests/test_dk_rt_safety.py gearmodkit/kit/tools/gmk.py
           python3 -I gearmodkit/kit/tests/test_dk_partition_table_pots.py
+          python3 -I gearmodkit/kit/tests/test_release_attacks.py gearmodkit/kit/tools/gmk.py
       - name: Run fast gmk.py selftest (feat push, PR)
         if: github.event_name != 'workflow_dispatch' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: python3 -u -I gearmodkit/kit/tools/gmk.py selftest --fast

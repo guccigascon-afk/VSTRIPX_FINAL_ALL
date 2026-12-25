@@ -82,6 +82,20 @@ class TestBundleRuntime(unittest.TestCase):
         self.assertIn('stale', (r.stdout + r.stderr).lower())
         self.assertIn(os.path.basename(rel), r.stdout + r.stderr)
 
+    def test_check_copy_with_crlf_is_the_same_header(self):
+        dst = os.path.join(self.td, self.br.VENDORED_COPIES[0])
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, 'wb') as f:
+            f.write(self.br.build_bundle_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
+        r = self._run('--check', '--root', self.td)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_root_that_is_no_directory_rejected(self):
+        for mode in ('--check', '--sync'):
+            r = self._run(mode, '--root', os.path.join(self.td, 'nowhere'))
+            self.assertNotEqual(r.returncode, 0, mode)
+            self.assertIn('nowhere', r.stderr)
+
 
 class TestGapUnwrittenDecimal(unittest.TestCase):
     def test_round_half_up_1_25_matches_1_3(self):
@@ -150,8 +164,38 @@ class TestCmdLockGuards(unittest.TestCase):
         self.assertIn('does_not_exist.net', out)
         self.assertNotIn('DECISIONS', out)
 
+    def test_note_text_reaches_the_change_table(self):
+        net = '.section MAIN 1\nJ1 EDGE T 1=IN 2=OUT 3=0V\nR1 R %s 1=IN 2=OUT\nR2 R 10k 1=OUT 2=0V\n'
+        for name, val, extra in (('R1', '10k', ()), ('R2', '12k', ('--note', 'read twice 7f3a'))):
+            open(os.path.join(self.td, 'netlist', name + '.net'), 'w', encoding='utf-8').write(net % val)
+            r = self._run(f'netlist/{name}.net', '--name', name, *extra)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        rows = [l for l in open(os.path.join(self.td, 'DECISIONS.md'), encoding='utf-8') if 'R1' in l and '12k' in l]
+        self.assertTrue(rows and 'read twice 7f3a' in rows[0], rows)
+
 
 class TestSourcesFetchUAAndGuards(unittest.TestCase):
+    def _fetch(self, ua):
+        """a real capture, with the network replaced: -> (user agents sent, evidence text)"""
+        seen = []
+        def fake_get(url, agent, timeout=40):
+            seen.append(agent)
+            return 200, 'text/plain', ('measured on the bench with a sine of 1 kHz. ' * 60).encode()
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {'GMK_FETCH_UA': ua}), mock.patch.object(gmk_sources, '_http_get', side_effect=fake_get):
+            gmk_sources._src_fetch_cmd(td, ['web', 'https://example.com/p', '--quote', 'measured on the bench with a sine of 1 kHz.'])
+            ev = os.path.join(td, 'sources', 'ev'); fn = [f for f in os.listdir(ev) if f.endswith('.txt')][0]
+            return seen, open(os.path.join(ev, fn), encoding='utf-8').read()
+
+    def test_a_changed_user_agent_is_sent_and_written_in_the_evidence(self):
+        seen, ev = self._fetch('Custom Browser/9.9')
+        self.assertEqual(set(seen), {'Custom Browser/9.9'})
+        self.assertIn('ua="Custom Browser/9.9"', ev.split('# ---')[0])
+
+    def test_the_default_user_agent_names_the_kit(self):
+        seen, ev = self._fetch('')
+        self.assertEqual(set(seen), {'gmk-sources/1.0'})
+        self.assertNotIn('ua=', ev.split('# ---')[0])
+
     def test_fetch_ua_env_and_fallback(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop('GMK_FETCH_UA', None)

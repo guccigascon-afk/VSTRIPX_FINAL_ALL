@@ -4,6 +4,7 @@ with automated broken-link & version consistency validation."""
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -157,15 +158,41 @@ def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
             print("  -", e, file=sys.stderr)
         raise SystemExit(1)
 
+    slim_selftest_stub = (
+        '"""Slim package stub for gmk.selftest (full tests live in kit/tests/ of the full kit)."""\n'
+        'import sys\n\n\n'
+        'def cmd_selftest(a=()):\n'
+        '    """gmk.py selftest [--fast] [--serial] [--list] [--only s1,s2,...] [l8|wp2]"""\n'
+        '    sys.exit(\n'
+        '        "FAIL selftest: this is the slim package, kit/tests is only in the full kit. "\n'
+        '        "To check this copy: gmk.py check --root fixtures/handwritten_ref --release"\n'
+        '    )\n'
+    ).encode("utf-8")
+    slim_selftest_sha = hashlib.sha256(slim_selftest_stub).hexdigest().encode("ascii")
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for p, rel in files:
             zi = zipfile.ZipInfo(f"{TOP}/{rel}", date_time=ZIP_DATE)
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
-            data = p.read_bytes()
+            if rel == "kit/tools/gmk/selftest.py":
+                data = slim_selftest_stub
+            else:
+                data = p.read_bytes()
             if rel == "kit/MANIFEST":     # lists what ships: `check` fails on a listed file that is not there
-                data = b"".join(l for l in data.splitlines(True) if l.strip() and should_include(f"kit/{l.split()[0].decode()}"))
+                out_lines = []
+                for l in data.splitlines(True):
+                    if not l.strip():
+                        continue
+                    entry = l.split()[0].decode()
+                    if not should_include(f"kit/{entry}"):
+                        continue
+                    if entry == "tools/gmk/selftest.py":
+                        out_lines.append(f"{entry} {slim_selftest_sha.decode()}\n".encode("ascii"))
+                    else:
+                        out_lines.append(l)
+                data = b"".join(out_lines)
             zf.writestr(zi, data, compresslevel=9)      # a ZipInfo ignores the level given to ZipFile
 
     return len(files), out_path.stat().st_size

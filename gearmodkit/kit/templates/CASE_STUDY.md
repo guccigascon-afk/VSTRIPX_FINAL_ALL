@@ -45,7 +45,7 @@
 
 ## S5 — Release Gate & Tai người nghe
 - **Gate bắt được gì:** <`check --release` từng chặn lỗi nào (STALE, ACCEPT, curve-check, search_log) trước khi xanh>
-- **Tai người (U1):** <nhận xét nghe A/B của tester/người duyệt; khác biệt lớn nhất so với kỳ vọng>
+- **Kiểm chứng S5:** `ear.py` + `os-pick` (NMR ≤ 0 dB) + `pluginval --strictness-level 10`.
 - **Chốt S5:** <`check --release` kết luận cuối>
 
 ## Tổng kết Beta & Đề xuất sửa Kit (điền cuối phiên)

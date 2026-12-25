@@ -44,6 +44,9 @@ def main(argv=None):
             print('FAIL bundle_runtime: --root needs a directory argument', file=sys.stderr)
             return 1
         root = args[ri + 1]
+        if not os.path.isdir(root):
+            print(f'FAIL bundle_runtime: --root {root}: no such directory', file=sys.stderr)
+            return 1
         del args[ri:ri + 2]
     do_check = '--check' in args
     do_sync = '--sync' in args
@@ -65,7 +68,7 @@ def main(argv=None):
             if os.path.isfile(dst):
                 with open(dst, 'rb') as f:
                     vcur = f.read()
-                if vcur != data:
+                if vcur.replace(b'\r\n', b'\n') != data.replace(b'\r\n', b'\n'):      # a CRLF checkout is the same header
                     stale.append(rel)
         if stale:
             print('FAIL bundle_runtime: stale vendored copy(ies): ' + ', '.join(stale), file=sys.stderr)
