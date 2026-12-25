@@ -378,6 +378,12 @@ def guard_ngbehavior(log_text, allowed=None):
     return modes
 
 
+def _strip_inline_comment(line):
+    """Line without its `; ...` or ` $ ...` comment. Inside quotes neither starts a comment (ngspice 42: `set x="a;b" ngbehavior=ps` sets the mode);
+    a quote that is never closed keeps the rest of the line, so the guard still sees it."""
+    return re.sub(r'''("(?:\\.|[^"\\])*(?:"|$)|'[^']*(?:'|$))|(?:;|(?<=\s)\$\s).*''', lambda m: m.group(1) or '', line)
+
+
 def check_deck_ngbehavior(text, allowed=None):
     """Fail closed if a SPICE deck sets any ngbehavior compatibility mode not in `allowed`."""
     allowed_set = ALLOWED_NGBEHAVIOR if allowed is None else frozenset(m.lower() for m in allowed)
@@ -387,7 +393,7 @@ def check_deck_ngbehavior(text, allowed=None):
             line = raw.strip()
             if not line or line.startswith('*'):
                 continue
-            m = re.search(r'(?i)\bngbehavior\s*=\s*([^\r\n]+)', line)
+            m = re.search(r'(?i)\bngbehavior\s*=\s*([^\r\n]+)', _strip_inline_comment(line))
             if m:
                 modes.update(_extract_ngbehavior_tokens(m.group(1)))
     found = frozenset(modes)

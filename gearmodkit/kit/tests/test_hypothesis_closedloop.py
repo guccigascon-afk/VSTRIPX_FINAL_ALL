@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Hypothesis property-based closed-loop tests for fit_curve (Koren triode) and gmk.spice ngbehavior."""
 import os
+import subprocess
 import sys
 import unittest
 
@@ -19,6 +20,7 @@ try:
     HAVE_HYPOTHESIS = True
 except ImportError:
     HAVE_HYPOTHESIS = False
+    print('property tests: NOT RUN (hypothesis not installed: python3 -m pip install hypothesis)', flush=True)
 
 
 class TestClosedLoopProperties(unittest.TestCase):
@@ -92,6 +94,12 @@ class TestClosedLoopProperties(unittest.TestCase):
             self.assertGreaterEqual(ci['m']['hi'], slope)
             self.assertLessEqual(ci['b']['lo'], intercept)
             self.assertGreaterEqual(ci['b']['hi'], intercept)
+
+        def test_missing_hypothesis_is_reported_as_not_run(self):
+            code = "import runpy, sys; sys.modules['hypothesis'] = None; f = sys.argv[1]; sys.argv = [f]; runpy.run_path(f, run_name='__main__')"
+            r = subprocess.run([sys.executable, '-I', '-c', code, os.path.abspath(__file__)], capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-500:])
+            self.assertRegex(r.stdout, r'(?m)^property tests: NOT RUN \(hypothesis not installed')
     else:
         def test_deterministic_fallback_when_hypothesis_unavailable(self):
             p = (100.0, 1.4, 1060.0, 600.0, 300.0)

@@ -41,6 +41,29 @@ class TestProfileChi2CI(unittest.TestCase):
         self.assertGreater(ci['intercept']['hi'], 1.0)
         self.assertLess(ci['slope']['rel_width'], 0.2)
 
+    def test_linear_width_is_the_exact_one_for_any_search_range(self):
+        # Straight line with known sigma: the 95 % profile interval is exactly estimate +- 1.96 sd, however wide the bounds are.
+        x = np.linspace(0.0, 10.0, 25)
+        X = np.c_[x, np.ones(25)]
+        noise = np.random.default_rng(7).standard_normal(25)
+        for sigma in (0.2, 0.02):
+            y = 2.0 * x + 1.0 + sigma * noise
+            best = np.linalg.lstsq(X, y, rcond=None)[0]
+            half = 1.96 * sigma * np.sqrt(np.diag(np.linalg.inv(X.T @ X)))
+            for b in (10.0, 100.0, 1000.0, None):
+                ci = fit_curve.profile_chi2_ci(
+                    lambda p: X @ p - y,
+                    best,
+                    bounds=None if b is None else ([-b, -b], [b, b]),
+                    names=('slope', 'intercept'),
+                    sigma=sigma,
+                )
+                for i, k in enumerate(('slope', 'intercept')):
+                    with self.subTest(sigma=sigma, bounds=b, param=k):
+                        width = ci[k]['hi'] - ci[k]['lo']
+                        self.assertLess(abs(width / (2.0 * half[i]) - 1.0), 0.01, f'width / exact width = {width / (2.0 * half[i]):.3f}')
+                        self.assertLess(abs((ci[k]['hi'] - best[i]) / half[i] - 1.0), 0.01)
+
     def test_collinear_degenerate_params_flagged_unidentifiable_despite_high_r2(self):
         # y = (a + b) * x: R^2 = 1.0, yet neither `a` nor `b` is individually identifiable
         x = np.linspace(1.0, 10.0, 20)
@@ -93,6 +116,19 @@ class TestProfileChi2CI(unittest.TestCase):
         res = fit_curve.fit_triode(vg, va, ia)
         self.assertNotIn('profile_ci', res)
         self.assertNotIn('unidentifiable', res)
+
+    def test_fit_triode_check_profile_refuses_what_it_cannot_judge(self):
+        true_p = [100.0, 1.4, 1060.0, 600.0, 300.0]
+        vg = np.repeat([-0.5, -1.0, -1.5, -2.0], 6)
+        va = np.tile(np.linspace(80.0, 260.0, 6), 4)
+        ia = fit_curve.koren_ia(true_p, vg, va)
+        with self.assertRaisesRegex(ValueError, 'check_profile needs sigma'):       # 3.841 has a meaning only for residuals in units of sigma
+            fit_curve.fit_triode(vg, va, ia, check_profile=True)
+        sva, sia = np.full(3, 200.0), np.array([5e-4, 1e-3, 1.5e-3])
+        small = np.c_[sva, sia, np.c_[fit_curve._koren_small_signal(true_p, sva, sia)]]
+        with self.assertRaisesRegex(ValueError, 'small.*sigma'):                    # sigma is for Ia only: the gm and mu rows would be left out
+            fit_curve.fit_triode(vg, va, ia, small=small, check_profile=True, sigma=0.05 * ia)
+        self.assertNotIn('profile_ci', fit_curve.fit_triode(vg, va, ia, small=small))
 
     def test_fit_triode_check_profile_reports_ci_and_flags_narrow_range(self):
         # Very narrow Va range makes KVB nearly unidentifiable despite tiny Ia fit error

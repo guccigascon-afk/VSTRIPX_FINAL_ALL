@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """TDD tests for gmk.spice ngbehavior compatibility-mode guards."""
+import contextlib
+import io
 import os
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -10,6 +13,7 @@ TOOLS = os.path.join(KIT, 'tools')
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
+import fit_curve  # noqa: E402
 from gmk import spice  # noqa: E402
 
 
@@ -77,6 +81,42 @@ class TestSpiceNgbehavior(unittest.TestCase):
             spice.check_deck_ngbehavior(bad_decks[0], allowed=frozenset({'ps'})),
             frozenset({'ps'}),
         )
+
+    def test_inline_comment_is_not_a_setting(self):
+        for line in ('R1 1 0 1k ; ngbehavior=ps', 'R1 1 0 1k;ngbehavior=ps', 'R1 1 0 1k $ ngbehavior=ps', '.param a=1 ; "ngbehavior=ps'):
+            with self.subTest(line=line):
+                self.assertEqual(spice.check_deck_ngbehavior(f'* t\n{line}\n.op\n.end\n'), frozenset())
+        # ngspice 42 does set the mode on these lines: a comment after the setting, or a `;` or `$` inside quotes
+        for line in ('set ngbehavior=ps ; note', 'set x="a;b" ngbehavior=ps', "set x='a;b' ngbehavior=ps", 'set x="a $ b" ngbehavior=ps', 'set x="a\\";b" ngbehavior=ps'):
+            with self.subTest(line=line):
+                self.assertEqual(spice.check_deck_ngbehavior(f'* t\n.control\n{line}\n.endc\n.end\n', allowed={'ps'}), frozenset({'ps'}))
+                with self.assertRaises(SystemExit):
+                    spice.check_deck_ngbehavior(f'* t\n.control\n{line}\n.endc\n.end\n')
+
+    def _fit_curve_calls(self, extra=''):
+        """The two places where fit_curve.py starts ngspice itself, each as a call with `extra` as one more deck line."""
+        card = f'.SUBCKT P1 P G2 G1 K\nR1 P K 100k\n.ENDS\n{extra}'
+        def batch():
+            with tempfile.TemporaryDirectory(prefix='gmk_ngb_') as td:
+                fit_curve._run_wrdata_batch('ngspice', td, ['* t', 'R1 1 0 1k', extra, '.op', '.end', ''])
+        def pentode():
+            with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(fit_curve.shutil, 'which', return_value='/usr/bin/ngspice'):
+                fit_curve.verify_with_ngspice('pentode', card, 'P1', [(-1.0, 100.0, 0.0, 100.0, 1e-3)])
+        return {'batch': batch, 'pentode': pentode}
+
+    def test_fit_curve_blocks_bad_deck_before_exec(self):
+        for name, call in self._fit_curve_calls('.options ngbehavior=ps').items():
+            with self.subTest(name), mock.patch('gmk.core.run_cmd', return_value=mock.Mock(stdout='', stderr='', returncode=0)) as m_run:
+                with self.assertRaisesRegex(SystemExit, 'ngbehavior'):
+                    call()
+                m_run.assert_not_called()
+
+    def test_fit_curve_blocks_bad_log_output(self):
+        for name, call in self._fit_curve_calls().items():
+            for out, err in (('Note: Compatibility modes selected: ps\n', ''), ('', 'Note: Compatibility modes selected: ps\n')):
+                with self.subTest(name, stderr=bool(err)), mock.patch('gmk.core.run_cmd', return_value=mock.Mock(stdout=out, stderr=err, returncode=0)):
+                    with self.assertRaisesRegex(SystemExit, 'ngbehavior'):
+                        call()
 
     def test_run_ngspice_blocks_bad_deck_before_exec(self):
         bad_deck = '* t\n.control\nset ngbehavior=ltpsa\n.endc\n.end\n'

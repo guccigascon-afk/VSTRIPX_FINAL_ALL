@@ -241,6 +241,16 @@ FIT_SPEC = {
     'jfet': (('NJF', 'PJF'), 'J1 c b 0 M', [('VTO', -2, -12, -.1, 0), ('BETA', 1e-3, 1e-6, .1, 1), ('LAMBDA', .01, 0, .2, 0)])}
 
 
+def _run_guarded(ng, cir, text, td, timeout):
+    """ngspice -b on the deck `cir` (its text is `text`) with the ngbehavior guard of gmk.spice.run_ngspice: a compatibility mode changes the device laws."""
+    from gmk.core import run_cmd
+    from gmk.spice import check_deck_ngbehavior, guard_ngbehavior
+    check_deck_ngbehavior(text)
+    r = run_cmd([ng, '-b', cir], timeout=timeout, cwd=td, exit_on_error=True, mem=True)
+    guard_ngbehavior(r.stdout + '\n' + r.stderr)
+    return r
+
+
 def _run_wrdata_batch(ng, td, deck_lines, out_name='fit_out.txt', timeout=60.0):
     """Write a deck that appends op rows to `out_name` via wrdata and return parsed float matrix."""
     out_path = os.path.join(td, out_name)
@@ -249,8 +259,7 @@ def _run_wrdata_batch(ng, td, deck_lines, out_name='fit_out.txt', timeout=60.0):
     cir_path = os.path.join(td, 'fit.cir')
     with open(cir_path, 'w', encoding='utf-8') as fh:
         fh.write('\n'.join(deck_lines))
-    from gmk.core import run_cmd
-    r = run_cmd([ng, '-b', 'fit.cir'], timeout=timeout, cwd=td, exit_on_error=True, mem=True)
+    r = _run_guarded(ng, 'fit.cir', '\n'.join(deck_lines), td, timeout)
     if os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
         rows = []
         with open(out_path, encoding='utf-8', errors='replace') as fh:
@@ -348,7 +357,9 @@ def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_ch
 
     For each parameter i, fixes x[i] while re-optimizing all remaining free parameters (true profile likelihood) and searches
     in both directions from x_opt[i] toward the bounds (or max_factor * |x_opt[i]| if unbounded). A parameter is flagged
-    `identifiable=False` if either side fails to reach chi2_0 + delta_chi2 before hitting a bound or search limit."""
+    `identifiable=False` if either side fails to reach chi2_0 + delta_chi2 before hitting a bound or search limit.
+    The grid only brackets the crossing; bisection (again with all other parameters re-optimized) finds it to 0.1 % of its distance from x_opt[i].
+    delta_chi2 has its 95 % meaning only for residuals in units of their standard deviation: pass `sigma`, or a res_fn that is already divided by it."""
     x0 = np.asarray(x_opt, dtype=float)
     n = len(x0)
     if names is None:
@@ -415,21 +426,25 @@ def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_ch
         mask = np.ones(n, dtype=bool)
         mask[idx] = False
         warm = x0[mask].copy()
-        prev_v, prev_c = xi, chi2_0
+        prev_v, prev_warm = xi, warm
         for v in grid:
             v = float(v)
             c, warm = _eval_profile(idx, v, warm)
             if not math.isfinite(c):
                 continue
             if c >= target:
-                dc = c - prev_c
-                if dc > 0.0:
-                    t = (target - prev_c) / dc
-                    cross = prev_v + t * (v - prev_v)
-                else:
-                    cross = v
-                return float(cross), False
-            prev_v, prev_c = v, c
+                a, b, warm = prev_v, v, prev_warm                          # chi2(a) < target <= chi2(b)
+                while abs(b - a) > 1e-3 * abs(b - xi):
+                    m = 0.5 * (a + b)
+                    if m in (a, b):                                        # no float left between them
+                        break
+                    c, w = _eval_profile(idx, m, warm)
+                    if c >= target:
+                        b = m
+                    else:
+                        a, warm = m, w
+                return 0.5 * (a + b), False
+            prev_v, prev_warm = v, warm
         return None, True
 
     out = {}
@@ -454,6 +469,10 @@ def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None, check_p
     """Plate lines only: relative error of Ia. With `small` = rows (va, ia, gm, mu) of a Gm/mu graph: plate lines, gm and mu together, each divided by the
     spread of 12AX7 datasheet data (Ia 3.3 % + 25 uA, GE vs RCA lines; gm 4 %, mu 5 %) and by its number of points. Plate lines alone leave gm free: on the
     GE 12AX7 family (50-250 V, 0.1-2 mA) they give gm +20 % at 0.2 mA and -18 % at 1.5 mA (100 V)."""
+    if check_profile and sigma is None:
+        raise ValueError('check_profile needs sigma (standard deviation of ia_meas in A, one value or one per point): without it the chi2 limit 3.841 means nothing')
+    if small is not None and sigma is not None:
+        raise ValueError('small and sigma cannot be used together: sigma is for ia_meas only, so the profile would leave out the gm and mu rows of small')
     if f_scale is None:
         f_scale = 0.1 if small is None else 2.0
     if small is None:
@@ -487,13 +506,8 @@ def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None, check_p
     if small is not None:
         gm, m_ = _koren_small_signal(r.x, *small.T[:2]); out['gm_err'], out['mu_err'] = (gm / small[:, 2] - 1.0) * 100.0, (m_ / small[:, 3] - 1.0) * 100.0
     if check_profile:
-        if sigma is not None:
-            def prof_res(p):
-                return koren_ia(p, vg, va) - ia_meas
-        else:
-            prof_res = res
         ci = profile_chi2_ci(
-            prof_res,
+            lambda p: koren_ia(p, vg, va) - ia_meas,
             r.x,
             bounds=(TRIODE_LO, TRIODE_HI),
             names=('MU', 'EX', 'KG1', 'KP', 'KVB'),
@@ -589,8 +603,7 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             open(cir, 'w', encoding='utf-8').write(deck)
             ng = shutil.which('ngspice_con') or shutil.which('ngspice')
             _to = float(os.environ.get('GMK_TIMEOUT', '60') or '60')
-            from gmk.core import run_cmd
-            r = run_cmd([ng, '-b', cir], timeout=_to, cwd=td, exit_on_error=True, mem=True)
+            r = _run_guarded(ng, cir, deck, td, _to)
             if r.returncode > 1 or (r.returncode != 0 and 'error' in (r.stderr or '').lower()):
                 print(f'FAIL curve-check: ngspice exited with rc={r.returncode}: {(r.stderr or r.stdout).strip()[:200]}', file=sys.stderr)
                 return False
