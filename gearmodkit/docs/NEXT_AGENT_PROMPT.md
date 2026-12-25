@@ -14,7 +14,7 @@
 
 ## 2. Trạng thái (2026-12-24, xem lại bằng `git fetch` + danh sách PR trước khi tin)
 - **Đã merge vào `feat/v1-kit-and-vstripx`:** `kit#42` (303 tool + thang nguồn), `#44` (sổ việc này), `#46` (1.1), `#47` (1.4), `#51` (`71e5203`, phần còn lại của Phase 1), `#52` (`8ca88f9`, sổ việc này). **gears `main`:** `#23` (MP573), `#24` (bài thi MP566), `#25` (docs).
-- `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`. **Đang chạy:** PR 54 `feat/kit-upgrade-1` (2.0, 2.2, 2.3) chờ CI và chờ Thang gộp; việc tiếp theo ở bảng N1–N8, chặng 3.
+- `#45`, `#48`, `#49`, `#50` đã đóng, nội dung nằm trong `#51`. **Đang chạy:** chồng PR 55–59, xem chặng 3.
 - **Thứ tự: vá kit → thi → nâng cấp → quay lại gear.** Thang chốt 24/12 20:11: "Ừ, thi trước". Số mục cũ giữ nguyên, nên chặng 2 mang số Phase 3 và chặng 3 mang số Phase 2.
 - **Mở việc phải chỉ ra mục ở §3** và mục "Trước" của nó đã xong (`AGENT_ERRORS` #163, #172). Plan đã chốt thì phần nào không đụng file nhau tách ra máy rảnh ngay, không để máy ngồi chờ (#177). Prompt hoặc bản vá mới: ghi vào sổ trước, không chạy ngay.
 - **Việc cất:** `feat/phase2-1-runtime-solver` (`f3b2b96`, chỉ script và số đo). `wip/phase2-2-fit-and-check-deck` đã gộp vào PR nâng cấp.
@@ -42,21 +42,22 @@ Tick = test riêng của mục chạy `rc=0` trên `178aaed` (đầu `kit#51`), 
 - [ ] **3.3 Nghiệm thu MỘT lần, cuối cùng:** một gear nén khác loại, không đưa tài liệu, sau khi hết hàng đợi ở chặng 3.
 
 ### Chặng 3 — Nâng cấp kit (Phase 2)
-**DỪNG 25/12 11:57 NZ theo lệnh Thang (hết quota). Người mới bắt đầu ở đây.** Mọi thứ đã ở trên GitHub, chưa gộp, chưa PR nào ngoài PR 54 (= `10f8ed6` + docs, selftest đầy đủ 140/140 rc=0; CI bị bỏ qua, CHƯA có kết quả). `E` = `gearmodkit/evidence/` trên nhánh ghi ở cột giữa. Nền chung: `wip/after-exam` (test chạm rc=0: `E/after_exam_20261225/touched*/rc.txt`; `selftest --fast`: NOT RUN). Môi trường cần: Python 3 (numpy, scipy, pdfplumber, pypdf), ngspice, g++, poppler-utils.
+**Trạng thái 25/12 tối NZ: N1–N6, PR-B, chi², `ngbehavior`, `ORACLE_OS=16`, `gmk.py run` nằm trong chồng PR 55 → 58 → 56 → 57 → 59, mỗi PR chứa trọn PR trước.** Gộp đúng thứ tự đó, hoặc chỉ gộp 59 là đủ cả năm. PR 55 lúc đầu là bản chép tay từ `wip/*` qua GitHub API và có 6 dòng sai (`np.log10` thành `math.log10`, một chữ số trong sha256 của `sbos058b.pdf`...), MANIFEST được tính lại theo bản sai nên không bắt được: chuyển file bằng `git merge`, không chép tay; so `git rev-parse <nhánh>:<file>`. `test_ospick_config` 29 ca và `test_freeze` rc=0 trên `b4d0842`. `E` = `gearmodkit/evidence/` trên nhánh ghi ở cột giữa. Môi trường: Python 3 (numpy, scipy, pdfplumber, pypdf, hypothesis), ngspice, g++, poppler-utils.
+Chưa làm: hai file `DECISIONS*.md` ở gốc thì `freeze --decisions` vẫn báo NOT FROZEN (`dsp_stamp_line` tự tìm sổ); `fit_triode` bỏ cả bản fit khi profile từ chối; đường `taskkill` của `gmk.py run` trên Windows: NOT RUN.
 Mỗi mục đi 4 bước: **đ** test đỏ từ chỗ hỏng thật, **x** xanh, **l** agent lạ chỉ có kit làm lại bước đó, **2** gear thứ hai. Đủ 4 mới xong; chỉ đúng cho MP566 thì không nhận.
 
 | # | Kit phải tự làm được | Nhánh, sha, đã tới đâu | Việc kế |
 |---|---|---|---|
 | N1 | Tìm nguồn theo từng linh kiện và họ mạch (G18) | `wip/after-exam` `1fd26cd`: đ x; câu tìm kit in ra tìm được đồ thị OEP issue 7 và EDCOR | l; 2 = MP573 |
 | N2 | Đồ thị vector trong PDF ra CSV bằng một lệnh (G7) | `wip/part-pdf-curve` `be16ce9`: đ x, đọc cả nét tô đặc; 4 đồ thị OEP và JJ E88CC ra số, 4 test chạm rc=0 | l |
-| N3 | Đồ thị biến áp ra model; cận "tối thiểu" không dùng làm trị số (G12) | `wip/part-xfmr-fr` (code `e9d79c4`, log `fb9c55b`): `test_fit_xfmr_fr` có; `test_freeze` ĐỎ 4 dòng "cited", chưa rõ gốc | tìm gốc `test_freeze` trước khi gộp; l |
-| N4 | `os-pick`: phần phi tuyến còn sống ở mọi nấc, 0 phần thì không PASS (G6) | `wip/part-ospick-vfs` (code `21c5716`, log `807ad01`), tách từ `10f8ed6` | gộp, chạy lại `test_ospick_config`, `test_ospick_rules`; l |
+| N3 | Đồ thị biến áp ra model; cận "tối thiểu" không dùng làm trị số (G12) | `wip/part-xfmr-fr` (code `e9d79c4`, log `fb9c55b`): `test_fit_xfmr_fr` có; `test_freeze` rc=0 (lần đỏ trước là MANIFEST lệch giữa lúc chạy) | l |
+| N4 | `os-pick`: phần phi tuyến còn sống ở mọi nấc, 0 phần thì không PASS (G6) | `wip/part-ospick-vfs` (code `21c5716`, log `807ad01`), tách từ `10f8ed6`; đã gộp | l |
 | N5 | Số hãng in thành dòng đích, trước netlist (G2) | `1fd26cd` + `wip/part-specs` `0a1c68e`: đ x; 9 tài liệu của nhiều hãng 77/77 số, 0 đọc sai (trước 16/77, 9 sai); 2 tài liệu để riêng 12/13; 1 % THD của mức ra tối đa ghi ĐOÁN | l |
 | N6 | Chép bản vẽ, card zener 5V1, zener kẹt, node hở, `fit-physical`, `MODEL GAP` | `wip/after-exam` `bafba4c`, `1fd26cd`: đ x; làm lại S1, S3 trên bản lưu rc=0 | l; `bom-diff` nhận `12AT7/ECC81`, `Relay DPDT 24V`. `dk` chưa có tụ phi tuyến: `CJO` zener làm H3 lệch 18 dB ở -75 dBc |
 | N7 | Méo số khi op-amp cắt cứng (G5), rung 15 kHz ở 96 kHz (2.1a) | `wip/part-clip-alias` `ba51c64`: có gốc lỗi và 2 mẫu thử, chưa hướng nào đạt 5 ca, chưa đụng kit | `E/n7_clip_20261225/README.md`, mục "Làm tiếp từ đâu" |
 | N8 | CPU nhẹ hết cỡ và phẳng (2.1b) | `wip/part-cpu` `f159599`: chưa giữ bản nào; `GMK_DEV_MASK` bớt 2,9 tới 4,5 % số lệnh; code trên nhánh là bản thử, KHÔNG gộp | `E/cpu_20261225/RESULT.md`: đo gộp `mask` + `g` |
 
-Làm tiếp, đúng thứ tự: gộp N2, N5, N4, N3 vào `wip/after-exam` → `manifest --update`, `--check`, `selftest --fast` → agent lạ làm S0–S1 (nhánh `wip/blind-rooms` nếu đã có; mỗi dòng làm tay nhiều gear cùng vấp thành test đỏ) → N7 → N8.
+Làm tiếp, đúng thứ tự: gộp chồng PR → full CI trên trunk → agent lạ làm S0–S1 (nhánh `wip/blind-rooms` nếu đã có; mỗi dòng làm tay nhiều gear cùng vấp thành test đỏ) → N7 → N8.
 Sau N8, đúng thứ tự: kho nguồn (`items:77-94`) → gear nén (OPTO, VCA, vari-mu, MOSFET, §4) → `gmk.py run` (§4), chi², `Compatibility modes`, `Hypothesis` (2.2) → Windows và một LLM khác Claude → 3.3.
 
 Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --update` sau cùng, `manifest --check` rc=0; `selftest --fast` rc=0. Số có dấu † do task 24/12 20:07 báo, chưa ai chạy lại.

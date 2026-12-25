@@ -135,7 +135,7 @@ class Bound(Base):
 
     def test_a_bound_without_its_label_fails(self):
         """the row the contestant wrote on 25/12, word for word, and other ways of saying it"""
-        for src in (None, 'OEP p.1: 125 mH min. per winding', 'OEP: +/-1.5 dB at 30 Hz with 600 ohm source -> 0.645 H', 'catalogue >= 5 H', 'sheet: tối thiểu 5 H', 'minimum inductance 5 H', 'dk fit @50 Hz -> 0,0697 % <= 0,07 % (AMS 1073); mau toi da cho phep', 'below 1% THD at 30 Hz', 'no more than 0.5% THD', 'under 1% THD at 20 Hz', 'less than 0.5% THD'):
+        for src in (None, 'OEP p.1: 125 mH min. per winding', 'OEP: +/-1.5 dB at 30 Hz with 600 ohm source -> 0.645 H', 'catalogue >= 5 H', 'sheet: tối thiểu 5 H', 'minimum inductance 5 H', 'dk fit @50 Hz -> 0,0697 % <= 0,07 % (AMS 1073); mau toi da cho phep', 'below 1% THD at 30 Hz', 'no more than 0.5% THD', 'under 1% THD at 20 Hz', 'less than 0.5% THD', 'THD below 1 % at 30 Hz', 'distortion less than 0.5 %'):
             row = self.REAL % 'UNVERIFIED' if src is None else f'T2_LM\t-\t{src}\tUNVERIFIED\t5\n'
             l, o = self.check(row); self.assertTrue(any('FAIL' in x and 'T2_LM' in x for x in l), f'{src}\n{o[-900:]}')
 

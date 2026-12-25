@@ -21,7 +21,7 @@ from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate
 from gmk.gate.wrapper_gate import wrapper_lines
 
 XFMR_FIT = re.compile(r'\w+_(LM|SAT|K|C)')                 # transformer constants that a curve or a measurement decides
-BOUND_TXT = re.compile(r"\b(?:at (?:least|most)|min(?:\.|imum)?(?!\w)|max(?:\.|imum)?(?!\w)|or more|no less than|(?:no more than|less than|under|below)\s*[\d.,]+\s*%\s*(?:THD|distortion|méo)|toi (?:thieu|da))|tối (?:thiểu|đa)|ít nhất|(?:(?<![-=<>])[<>]=?|[≤≥])\s*[\d.,]+(?!\s*%(?!\s*(?:THD|distortion|méo))|[\d.,])|(?:\+/-|±)\s*[\d.]+\s*dB", re.I)      # a percentage counts only as distortion: "halves within ≤3 %" is a measurement
+BOUND_TXT = re.compile(r"\b(?:at (?:least|most)|min(?:\.|imum)?(?!\w)|max(?:\.|imum)?(?!\w)|or more|no less than|(?:no more than|less than|under|below)\s*[\d.,]+\s*%\s*(?:THD|distortion|méo)|(?:THD|distortion)\s*(?:no more than|less than|under|below)\s*[\d.,]+\s*%|toi (?:thieu|da))|tối (?:thiểu|đa)|ít nhất|(?:(?<![-=<>])[<>]=?|[≤≥])\s*[\d.,]+(?!\s*%(?!\s*(?:THD|distortion|méo))|[\d.,])|(?:\+/-|±)\s*[\d.]+\s*dB", re.I)      # a percentage counts only as distortion: "halves within ≤3 %" is a measurement
 
 
 def gap_unwritten(report, ledger):
@@ -58,10 +58,15 @@ def _plugin_pluginval_errs(root):
 def _opt_val(a, flag):
     """Value after `flag`; a flag with no value is one `FAIL` line (rc 1), not an IndexError traceback (0.16.32)."""
     i = a.index(flag)
-    if i + 1 >= len(a) or a[i + 1].startswith('--'): usage_exit(f'FAIL {flag} needs an argument (gmk.py check --help: gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json])', rc=EXIT_FAIL)
+    if i + 1 >= len(a) or not a[i + 1] or a[i + 1].startswith('--'): usage_exit(f'FAIL {flag} needs an argument (gmk.py check --help: gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json])', rc=EXIT_FAIL)
     return a[i + 1]
 
+def split_eq(a):
+    """`--flag=value` -> `--flag value`: the = form was dropped without a word"""
+    return [y for x in a for y in (x.split('=', 1) if re.match(r'--[a-z][\w-]*=', x) else [x])]
+
 def cmd_check(a):
+    a = split_eq(a)
     try:
         return _cmd_check(a)
     except UnicodeDecodeError as e:      # 0.16.32: the named files are checked in _cmd_check; any other input file that is not UTF-8 is one FAIL line, not a traceback

@@ -41,8 +41,11 @@ class Stop(unittest.TestCase):
             with mock.patch.object(freeze.subprocess, 'run', return_value=cp) as run, mock.patch.object(freeze, '_is_partitioned_dsp', return_value=False) as part, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
                 freeze.cmd_freeze(['--root', d, '--decisions', 'DECISIONS_X.md'])
             cmd = run.call_args_list[0].args[0]; self.assertIn('--decisions', cmd); self.assertEqual(cmd[cmd.index('--decisions') + 1], 'DECISIONS_X.md'); self.assertEqual(part.call_args.args[1].get('board'), ['BX'])
-            for tail in (['--decisions'], ['--decisions', '--all']):
-                r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'freeze', '--root', d, *tail], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+            r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'check', '--root', d, '--decisions=DECISIONS_NONE.md'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60); self.assertIn('DECISIONS_NONE.md', r.stdout + r.stderr, '`=` is read, not dropped')
+            with mock.patch.object(freeze.subprocess, 'run', return_value=cp) as run, mock.patch.object(freeze, '_is_partitioned_dsp', return_value=False) as part, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit): freeze.cmd_freeze(['--root', d, '--decisions=DECISIONS_X.md'])
+            self.assertEqual(part.call_args.args[1].get('board'), ['BX'], 'the = form names the ledger too')
+            for cmd, tail in [(c, t) for c in ('freeze', 'check') for t in (['--decisions'], ['--decisions', '--all'], ['--decisions', ''], ['--decisions='])]:
+                r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, cmd, '--root', d, *tail], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
                 self.assertEqual(r.returncode, 1); self.assertIn('FAIL --decisions needs an argument', r.stderr); self.assertNotIn('Traceback', r.stderr)
     def test_check_that_died_shows_its_error(self):
         rc, o, runs = self.freeze(check=(1, '', 'Traceback\nValueError: died-here\n')); self.assertEqual((rc, runs), (1, [])); self.assertIn('died-here', o); self.assertRegex(o, r'(?m)^=> NOT FROZEN')

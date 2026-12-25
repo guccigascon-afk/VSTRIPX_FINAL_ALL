@@ -15,6 +15,7 @@
 - Số `MODEL GAP` làm tròn nửa lên: 1.25 dB ghi 1.3, sổ cũ ghi 1.2 phải sửa. `test_pr_b_fixes`.
 - `fit_curve.py`: khoảng tin cậy 95 % theo profile chi² (`check_profile`, bắt buộc có `sigma`; bắt đầu từ cực tiểu của chính chi² đó). `test_fit_curve_profile_ci`.
 - ngspice chạy ở `ngbehavior` lạ thì FAIL trước khi chạy, cả trong `fit_curve.py`. `test_spice_ngbehavior`.
+- `check`, `freeze`: `--cờ=giá_trị` đọc như `--cờ giá_trị` (trước đây bị bỏ qua mà không báo). `test_freeze_stop`.
 - Mỗi `MODEL GAP` mới phải có số của chính nó trong sổ; dòng cũ không che được. `test_exam_rows`.
 - `audit-4b` so với Oracle 16x (trước 8x): project cũ phải chạy lại `audit-4b` (dòng `# cmd` của từng file), không thì `freeze` báo DRIFT. `test_n7_oracle_os`.
 - `freeze` nhận `--decisions F`; `gmk.py run --decisions F` nay đóng băng đúng sổ đó. `test_freeze_stop`, `test_gmk_run`.

@@ -15,7 +15,7 @@ Usage: gmk.py freeze [--root P] [--decisions F] [--approvals FILE] [--allow-acce
 import os, pathlib, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, project_files, find_ledger, read_text
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
-from gmk.gate.commands import _opt_val
+from gmk.gate.commands import _opt_val, split_eq
 from gmk.gate.bridge_gate import _bridge_models, _ospick_counting
 from gmk.gate.wrapper_gate import wrapper_files
 from gmk.spice import lib_tags
@@ -283,7 +283,7 @@ def _took(fp):
 
 
 def cmd_freeze(a):
-    a = list(a); to = 900.0; fixed = '--timeout' in a
+    a = split_eq(a); to = 900.0; fixed = '--timeout' in a
     if fixed:
         i = a.index('--timeout'); to = float(a[i + 1]); del a[i:i + 2]
     limit = lambda fp: to if fixed else max(to, 3.0 * (_took(fp) or 0))

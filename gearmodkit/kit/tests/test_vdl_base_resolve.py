@@ -19,8 +19,8 @@ def make_base(td, name, *drop):
     for d in ('source', 'tests'):
         if d not in drop:
             os.makedirs(os.path.join(base, d))
-    if 'tests' not in drop and 'callback_rt.cpp' not in drop:
-        open(os.path.join(base, 'tests', 'callback_rt.cpp'), 'w').close()
+    for f in ('callback_rt.cpp', 'rt_guard.h', 'knob_check.h'):
+        if 'tests' not in drop and f not in drop: open(os.path.join(base, 'tests', f), 'w').close()
     os.makedirs(base, exist_ok=True)
     return base
 
@@ -45,7 +45,7 @@ class TestVdlBaseResolve(unittest.TestCase):
 
     def test_incomplete_v2_does_not_shadow_v1(self):
         from gmk.core import resolve_vdl_base
-        for drop in (('source', 'tests'), ('source',), ('tests',), ('callback_rt.cpp',)):
+        for drop in (('source', 'tests'), ('source',), ('tests',), ('callback_rt.cpp',), ('rt_guard.h',), ('knob_check.h',)):
             with self.subTest(drop), tempfile.TemporaryDirectory() as td:
                 make_base(td, 'VDL_DSP_Base_2_0_0', *drop)
                 v1 = make_base(td, 'VDL_COMP_DSP_Base_1_0_4')
