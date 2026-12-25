@@ -1,6 +1,6 @@
 """gmk.sources — sources init/add/check/plan/log/grep/fetch/attach/audit. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import hashlib, os, re, shlex, shutil, subprocess, sys
-from gmk.core import KIT, drawing_err, find_ledger, load_manifest, page_ok, sha
+from gmk.core import KIT, drawing_err, find_ledger, gate_cfg, load_manifest, page_ok, sha
 
 def _sources_audit(root, dec=None):
     """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
@@ -213,6 +213,41 @@ def _src_parts(root, items, gear):
     for mk, no in dict.fromkeys(re.findall(r'\b(Marinair|Neve|Sowter|Jensen|Lundahl|Cinemag|Haufe|UTC|Beyer)\s+(?:LO)?(\d{3,5})\b', text)): parts.append((f'{mk} {no}', no, 'bench'))   # parts whose name is a bare number
     return parts, noise
 
+_BOM_KIND = (('xfmr', r'transformer|\btransfo'), ('tube', r'\b(?:triode|pentode|tetrode|tube|valve)s?\b'), ('semi', r'op-?\s?amp|operational|transistor|\bfet\b|zener|opto|vactrol|\bldr\b|\bvca\b|\bota\b|amplifier'))
+
+def bom_parts(root):
+    """25/12/2026 -> [(refs, name as a person would search it, [codes], 'xfmr'|'tube'|'semi')]: the parts of the project's BOM.csv that make the sound. A transformer code loses its last letter (A262A3C -> A262A3:
+    the maker's page of a sister suffix is the same part). No row for passives, rectifiers, regulators, connectors."""
+    import csv
+    arg = (gate_cfg(_ledger_text(root)).get('bom_args') or ['sources/BOM.csv'])[0]; p = os.path.join(root, arg if arg != 'NONE' else 'sources/BOM.csv'); out = []
+    if not os.path.isfile(p): return out
+    with open(p, encoding='utf-8-sig', errors='replace', newline='') as f: rows = list(csv.DictReader(l for l in f if not l.lstrip().startswith('#')))
+    for r in rows:
+        refs, val, desc = ((r.get(k) or '').strip() for k in ('refs', 'value_as_printed', 'description'))
+        if (r.get('status') or 'fitted').strip().lower() in ('nc', 'dnp', 'omit', 'not fitted') or re.search(r'regulator|rectifier|\bled\b|relay|switch', desc, re.I): continue
+        kind = next((k for k, rx in _BOM_KIND if re.search(rx, f'{desc} {val}', re.I)), 'xfmr' if re.match(r'T\d', refs) else 'tube' if re.match(r'V\d', refs) else None)
+        codes = [c for c in re.findall(r'[A-Z0-9][A-Z0-9-]{2,}', val.upper()) if re.search(r'[A-Z]', c) and re.search(r'\d', c)]
+        if not kind or not codes: continue
+        if kind == 'xfmr': codes = list(dict.fromkeys(re.sub(r'(?<=\d)[A-Z]$', '', c) for c in codes))
+        mk = re.search(r'\(([A-Z][A-Za-z/& ]{2,})\)', desc)
+        out.append((refs, ' '.join([*([mk.group(1)] if mk else []), *codes]), codes, kind))
+    return out
+
+def src_family(root, gear):
+    """The circuits this gear is a version of: Gate `- family: Neve 1073, BA283` (`NONE <reason>` = an own design), else the donor in the title `# <donor> -> <gear>`. None = nobody said."""
+    text = _ledger_text(root); m = re.search(r'(?m)^\s*[-*]\s*family:\s*([^<\n]+)$', text)
+    if m: return [] if m.group(1).strip().upper().startswith('NONE') else [x.strip() for x in m.group(1).split(',') if x.strip()][:6]
+    t = re.search(r'(?m)^# (.+?)\s*→', text); d = t.group(1).strip() if t else ''
+    return [d] if d and '<' not in d and gear.lower() not in d.lower() else None
+
+def src_part_todo(root):
+    """-> ['T1 A262A3C: ...'] transformers and tubes of the BOM whose datasheet rows of the plan are not opened yet (a page that has nothing, logged NOT_FOUND, counts as opened)."""
+    rows = _src_plan(root)[2]; done = _src_done(root); out = []
+    for refs, _, codes, kind in bom_parts(root):
+        ids = [r['id'] for r in rows if r['cls'] == 'datasheet' and r['gap'] == refs and r['id'] not in done and r['target'] not in done]
+        if kind != 'semi' and ids: out.append((refs, codes, ids))
+    return out
+
 def _src_plan(root):
     """-> (gear, items, rows). row = dict(id, cls, kind, target, domain, gap, kws, lead). kind: grep|search|open|project."""
     gear, items = _gap_items(root); leads = _src_leads(root)
@@ -220,7 +255,9 @@ def _src_plan(root):
     for it in items: it['toks'] = [t for t in it['toks'] if t.upper() not in verdict_words]
     parts, noise = _src_parts(root, items, gear)
     for it in items: it['toks'] = [t for t in it['toks'] if not noise(t)]
-    allt = list(dict.fromkeys([t for _, t, _ in parts] + [t for it in items for t in it['toks']]))
+    bom = bom_parts(root); known = {c for _, _, codes, _ in bom for c in codes}; fam = src_family(root, gear)
+    parts = [p for p in parts if not any(p[1].startswith(c) or c.startswith(p[1]) for c in known)]
+    allt = list(dict.fromkeys([c for _, _, codes, k in bom if k != 'semi' for c in codes] + [t for _, t, _ in parts] + [t for it in items for t in it['toks']]))
     rows = []
     def add(cls, kind, target, domain='-', gap='-', kws=None, lead='-'):
         rows.append(dict(cls=cls, kind=kind, target=target, domain=domain, gap=gap, kws=list(kws if kws is not None else allt), lead=lead))
@@ -254,10 +291,21 @@ def _src_plan(root):
         xf = kind == 'bench' and (t.isdigit() or re.search(r'\bT\d+\b[^\n]*' + re.escape(t), '\n'.join(it['text'] for it in items) + _ledger_text(root)))
         # wording tested on the web 17/12/2026: "<part> THD distortion measurement" returns only articles ABOUT distortion; naming the kind of part, 20 Hz and dBu returns the benches
         add('bench', 'search', f'{name} audio transformer distortion % at 20Hz +dBu tested groupdiy' if xf else f'{name} distortion % vs level dBu tested harmonics 2nd 3rd groupdiy', 'web', name, [t])
+    for refs, name, codes, kind in bom:      # wording tested on the web 25/12/2026: both transformer lines return the maker's older issue that prints the measured graphs, which the newest issue left out
+        if kind == 'xfmr':
+            add('datasheet', 'search', f'{name} audio transformer datasheet frequency response distortion graph', 'the maker\'s own page and its plots', refs, codes)
+            add('datasheet', 'search', f'{codes[0]} audio transformer datasheet pdf RS components OR Farnell issue', 'distributors keep older issues: open each, look for graphs', refs, codes)
+            add('bench', 'search', f'{name} audio transformer distortion % at 20Hz +dBu tested groupdiy', 'web', refs, codes)
+        elif kind == 'tube': add('datasheet', 'search', f'{name} tube datasheet plate characteristics curves', 'frank.pocnet.net / maker', refs, codes)
+        else: add('datasheet', 'search', f'{name} datasheet curves', 'manufacturer site / alldatasheet.com / octopart.com', refs, codes)
+    for f_ in fam or ():      # the same circuit under another name has been measured far more often than this machine
+        kw = [w for w in re.findall(r'[A-Za-z0-9-]{3,}', f_)]
+        add('web', 'search', f'{f_} schematic service manual', 'web', f'family {f_}', kw); add('bench', 'search', f'{f_} measured THD frequency response', 'web', f'family {f_}', kw)
+        add('designer-forum', 'search', f'{f_} clone transformer substitute groupdiy', 'groupdiy.com', f'family {f_}', kw)
     add('patent', 'search', f'"{gear}" patent {" ".join(p[0] for p in parts[:3])}'.strip(), 'patents.google.com')
     for name, t, kind in [p for p in parts if p[2] == 'semi'][:8]: add('datasheet', 'search', f'{name} datasheet curves', 'manufacturer site / alldatasheet.com / octopart.com', t, [t])
     for name, t, kind in [p for p in parts if p[2] == 'bench'][:8]: add('datasheet', 'search', f'{name} datasheet', 'manufacturer site', t, [t])
-    if not parts: add('datasheet', 'search', f'{gear} datasheet {qk}'.strip(), 'manufacturer site / alldatasheet.com')
+    if not parts and not bom: add('datasheet', 'search', f'{gear} datasheet {qk}'.strip(), 'manufacturer site / alldatasheet.com')
     add('web', 'search', f'"{gear}" schematic manual service manual', 'web')
     import hashlib as _h
     for r in rows: r['id'] = 'P' + _h.sha1(f"{r['cls']}|{r['kind']}|{r['target']}".encode('utf8')).hexdigest()[:4].upper()   # stable: ids do not shift when rows are added/removed
@@ -281,6 +329,7 @@ def _src_plan_cmd(root):
         for r in rows:
             st = 'DONE' if (r['target'] in done or r['id'] in done) else 'TODO'; r['st'] = st
             f.write('\t'.join([r['id'], r['cls'], r['kind'], r['target'], r['domain'], r['gap'], ','.join(r['kws']), r['lead'], st]) + '\n')
+    if src_family(root, gear) is None: print('WARN every row about the circuit names this machine only: add to the Gate `- family: <the original circuit, its sister units>` (own design: `- family: NONE <reason>`), then run this again')
     todo = [r for r in rows if r['st'] == 'TODO']
     print(f'sources plan: gear={gear} gaps={len(items)} rows={len(rows)} TODO={len(todo)} -> sources/search_plan.tsv')
     for r in todo:
@@ -309,10 +358,18 @@ def _src_append(root, cls, target, evfile_rel, res, note, act='OPENED'):
     lines.append('\t'.join([sid, cls, target, act, datetime.date.today().isoformat(), evfile_rel, sha(os.path.join(root, evfile_rel)), res, note or '-']))
     open(lp, 'w', encoding='utf8').write('\n'.join(lines) + '\n'); return sid
 
+def _pop_opt_val(args, flag):
+    i = args.index(flag)
+    if i + 1 >= len(args) or not args[i + 1] or args[i + 1].startswith('--'):
+        sys.exit(f'FAIL {flag} needs an argument')
+    val = args[i + 1]
+    del args[i:i + 2]
+    return val
+
 def _src_log_cmd(root, rest):
     opt = {'--evidence': None, '--result': None, '--plan': None, '--note': ''}
     for k in list(opt):
-        if k in rest: i = rest.index(k); opt[k] = rest[i + 1]; del rest[i:i + 2]
+        if k in rest: opt[k] = _pop_opt_val(rest, k)
     if len(rest) != 2 or not opt['--evidence'] or opt['--result'] not in ('FOUND', 'NOT_FOUND'): sys.exit(cmd_sources.__doc__)
     cls, target = rest
     if cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} must be one of {_SRC_CLASSES}')
@@ -342,7 +399,7 @@ def _src_log_cmd(root, rest):
 
 def _src_grep_cmd(root, rest):
     plan = None
-    if '--plan' in rest: i = rest.index('--plan'); plan = rest[i + 1]; del rest[i:i + 2]
+    if '--plan' in rest: plan = _pop_opt_val(rest, '--plan')
     _, _, rows = _src_plan(root)
     if rest: pat = rest[0]
     else:
@@ -371,12 +428,16 @@ def _src_grep_cmd(root, rest):
 _UA_DEFAULT = 'gmk-sources/1.0'
 _WALL_RX = re.compile(r'(please (log ?in|sign ?in)|you (must|need to) (be )?(logged|log ?in|sign)|captcha|verify you are human|access denied|enable javascript|403 forbidden|just a moment|attention required)', re.I)   # NOT bare 'login': every forum page has a LOGIN link in its nav
 
+def _fetch_ua():
+    return (os.environ.get('GMK_FETCH_UA') or '').strip() or _UA_DEFAULT
+
 def _src_save_imgs(root, sid, base, imgs, cap=12):
     """download the content images of a captured page next to its evidence (so the agent can LOOK at them with Read); -> [header lines]"""
     import urllib.parse; out = []; evd = os.path.join(root, 'sources', 'ev')
+    ua = _fetch_ua()
     for k, u in enumerate(imgs[:max(cap * 4, 48)], 1):
         if len(out) >= cap: break
-        st, ct, b = _http_get(urllib.parse.urljoin(base, u), _UA_DEFAULT)
+        st, ct, b = _http_get(urllib.parse.urljoin(base, u), ua)
         d = _png_dims(b) if st == 200 else None
         if st != 200 or not d or len(b) < 2000: continue
         ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{len(out) + 1}{ext}'; open(os.path.join(evd, fn), 'wb').write(b)
@@ -471,10 +532,11 @@ def _js_shell(st, ct, raw, tx):
 
 def _robots_ok(url):
     import urllib.parse, urllib.robotparser
-    p = urllib.parse.urlsplit(url); st, _, raw = _http_get(f'{p.scheme}://{p.netloc}/robots.txt', _UA_DEFAULT, 20)
+    ua = _fetch_ua()
+    p = urllib.parse.urlsplit(url); st, _, raw = _http_get(f'{p.scheme}://{p.netloc}/robots.txt', ua, 20)
     if st in (404, 410): return True
     if st != 200: return False
-    r = urllib.robotparser.RobotFileParser(); r.parse(raw.decode('utf8', errors='replace').splitlines()); return r.can_fetch(_UA_DEFAULT, url)
+    r = urllib.robotparser.RobotFileParser(); r.parse(raw.decode('utf8', errors='replace').splitlines()); return r.can_fetch(ua, url)
 
 def _http_render(url):
     """Optional step: page after JavaScript, from Playwright's Chromium. None when Playwright is not installed (nothing changes then)."""
@@ -491,12 +553,13 @@ def _http_render(url):
 def _src_fetch_cmd(root, rest):
     opt = {'--plan': None, '--quote': None}
     for k in list(opt):
-        if k in rest: i = rest.index(k); opt[k] = rest[i + 1]; del rest[i:i + 2]
+        if k in rest: opt[k] = _pop_opt_val(rest, k)
     if len(rest) != 2: sys.exit(cmd_sources.__doc__)
     cls, url = rest
     if cls not in _SRC_CLASSES or cls in ('repo', 'project'): sys.exit(f'FAIL class {cls!r}: fetch is for designer-forum|build-thread|bench|patent|datasheet|web (repo -> `sources grep`, project -> `sources log`)')
     kws = _src_kw(root, cls, url, opt['--plan']); wb = os.environ.get('GMK_WAYBACK', 'https://web.archive.org/web/2/')
-    chain = [('direct', url, _UA_DEFAULT), ('wayback', wb + url, _UA_DEFAULT)]
+    ua = _fetch_ua()
+    chain = [('direct', url, ua), ('wayback', wb + url, ua)]
     log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False; barred = False
     for name, u, ua in chain:   # `browser` is inserted after `direct` below, only for a JavaScript page
         st, ct, raw = _http_get(u, ua) if name != 'browser' else ua; why = f':{ct}' if name == 'browser' and not raw else ''
@@ -526,7 +589,7 @@ def _src_fetch_cmd(root, rest):
         if name == 'direct' and _js_shell(st, ct, raw, tx):
             rd = _http_render(url)
             if rd: chain.insert(1, ('browser', url, rd))
-    attempts = ' '.join(log)
+    attempts = ' '.join(log) + ('' if _fetch_ua() == _UA_DEFAULT else f' ua="{_fetch_ua()}"')      # a changed user agent shows in the evidence
     if text is None:
         st_tag = 'NO_TEXT' if (saw_no_text and not saw_wall) else 'BLOCKED'
         body = f'URL {url}\nall attempts failed: {attempts}\n'
@@ -584,9 +647,9 @@ def _png_dims(b):
 
 def _src_attach_cmd(root, rest):
     opt = {'--plan': None, '--quote': None, '--text': None}; shots = []
-    while '--shot' in rest: i = rest.index('--shot'); shots.append(rest[i + 1]); del rest[i:i + 2]
+    while '--shot' in rest: shots.append(_pop_opt_val(rest, '--shot'))
     for k in list(opt):
-        if k in rest: i = rest.index(k); opt[k] = rest[i + 1]; del rest[i:i + 2]
+        if k in rest: opt[k] = _pop_opt_val(rest, k)
     if len(rest) != 2 or not opt['--text']: sys.exit(cmd_sources.__doc__)
     cls, url = rest
     if cls in ('repo', 'project') or cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} not attachable')
@@ -655,7 +718,7 @@ def cmd_sources(a):
     a = list(a)
     root = '.'
     if '--root' in a:
-        i = a.index('--root'); root = a[i + 1]; del a[i:i + 2]
+        root = _pop_opt_val(a, '--root')
     if not a or a[0] not in ('init', 'add', 'check', 'audit', 'plan', 'log', 'grep', 'fetch', 'attach'): sys.exit(cmd_sources.__doc__)
     mode = a[0]; rest = a[1:]
     if mode == 'plan': sys.exit(_src_plan_cmd(root))
@@ -685,9 +748,9 @@ def cmd_sources(a):
         return
     page, note = '-', ''
     if '--page' in rest:
-        i = rest.index('--page'); page = rest[i + 1]; del rest[i:i + 2]
+        page = _pop_opt_val(rest, '--page')
     if '--note' in rest:
-        i = rest.index('--note'); note = rest[i + 1]; del rest[i:i + 2]
+        note = _pop_opt_val(rest, '--note')
     undo = None
     if '--not-excerpt' in rest:
         i = rest.index('--not-excerpt'); undo = ' '.join(re.sub(r'<[^>]*>', '', (rest[i + 1:i + 2] or [''])[0]).split()); del rest[i:i + 2]
@@ -707,9 +770,17 @@ def cmd_sources(a):
     else:
         fp = tgt if os.path.isabs(tgt) else os.path.join(root, tgt.replace('\\', '/'))
         if not os.path.isfile(fp): sys.exit(f'FAIL source file not found: {fp}')
+        root_, src_ = os.path.realpath(root), os.path.realpath(os.path.dirname(mp)); mine_ = None
+        if not os.path.realpath(fp).startswith((root_ + os.sep, src_ + os.sep)):      # MP566 trial, row 1: a file from outside the project is copied in, or the manifest points at a place the project does not carry
+            to = os.path.join(root, 'sources', os.path.basename(fp))
+            if os.path.exists(to) and sha(to) != sha(fp): sys.exit(f'FAIL sources/{os.path.basename(fp)} is already there and is another file: rename yours, then add it')
+            if not os.path.exists(to): shutil.copyfile(fp, to); mine_ = to; print(f'copied {tgt} -> sources/{os.path.basename(fp)}')
+            fp = to
         kind, h, rel = 'excerpt' if excerpt else 'drawing' if drawing else 'file', sha(fp), os.path.relpath(fp, root).replace('\\', '/')
         err = drawing_err(root, rel, _ledger_text(root)) if drawing else None
-        if err: sys.exit(f'FAIL {sid}: {err}')
+        if err:
+            if mine_: os.remove(mine_)
+            sys.exit(f'FAIL {sid}: {err}')
     lines = open(mp, encoding='utf8').readlines(); mine, others = [], []
     for ln in lines:
         c = [x.strip() for x in ln.split('\t')]

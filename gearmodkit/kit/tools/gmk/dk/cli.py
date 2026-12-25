@@ -100,7 +100,10 @@ def dk_nl(a):
              the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`
       dk fit <net> --map m --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k" [--spec ...] --src ID     T1_SAT from the distortion line of the datasheet: builds the test circuit itself
              (source, rs, T1 with the ratio of the netlist and LM, DCR, K of the map, rl), fits the first --spec, checks the others, prints the sync_map row. Level = across the primary;
-             0dBm@600 = 0 dBm in 600 ohm; `<1%` = a limit; several windings: as wired in the netlist, or pri=series|parallel|P1, sec=series|parallel|S1"""
+             0dBm@600 = 0 dBm in 600 ohm; `<1%` = a limit; several windings: as wired in the netlist, or pri=series|parallel|P1, sec=series|parallel|S1
+      dk fit <net> --map m --xfmr T1 --fr curve.csv --spec "rs=600 rl=6k pri=series sec=parallel [ref=1k] [tol=0.5]" --src ID     T1_LM, T1_K (leakage), T1_C (winding capacitance, F across each
+             S winding) from the response graph of the maker (`f_hz,db` lines); a part the curve does not determine comes out as a BOUND.
+             Several graphs (other loads): --fr a.csv --spec .. --fr b.csv --spec .., one transformer for all; that is what tells leakage from capacitance. Run it before the --spec with the distortion line"""
     _raw_a = list(a)
     import numpy as np, dk_engine as dk
     mode, a = a[0], list(a[1:])
@@ -127,8 +130,9 @@ def dk_nl(a):
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
     xf = None
     if mode == 'fit' and '--xfmr' in a:                    # --spec may be given several times
-        sp_ = []; o_ = {'--xfmr': None, '--src': None}; take_opts(a, o_)
+        sp_, fr_ = [], []; o_ = {'--xfmr': None, '--src': None}; take_opts(a, o_)
         while '--spec' in a: q_ = {'--spec': None}; take_opts(a, q_); sp_.append(q_['--spec'])
+        while '--fr' in a: q_ = {'--fr': None}; take_opts(a, q_); fr_.append(q_['--fr'])
         xf = (o_['--xfmr'], sp_, o_['--src'])
     take_opts(a, opt)
     opt['--no-sym-fold'] = _no_sym_fold; opt['_raw_a'] = _raw_a
@@ -136,8 +140,8 @@ def dk_nl(a):
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
     if xf:
-        from gmk.dk.xfmr_spec import fit_xfmr
-        return fit_xfmr(net, opt, *xf)
+        from gmk.dk.xfmr_spec import fit_xfmr, fit_xfmr_fr
+        return fit_xfmr_fr(net, opt, xf[0], fr_, *xf[1:]) if fr_ else fit_xfmr(net, opt, *xf)
     if mode == 'thd': _levels(opt['--levels'])                            # '' / abc / nan / 100 levels: one FAIL line before any simulation
     if mode == 'verify-cpp':                                             # a bad number here used to surface as a traceback after the emit + g++ steps
         for k_, ex_, kw_ in (('--level', '0', {}), ('--f', '1000', {'positive': True}), ('--dur', '0.05', {'positive': True}), ('--bench-sec', '0.5', {'positive': True}),
@@ -642,4 +646,3 @@ int main() {{
         shutil.rmtree(work_dir, ignore_errors=True)
         if not keep_out:
             shutil.rmtree(outdir, ignore_errors=True)
-

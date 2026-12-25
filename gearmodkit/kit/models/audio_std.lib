@@ -6,6 +6,9 @@
 * verified_ngspice: VZ=2.400V@20mA (2.28-2.52), ZZT=21.0ohm (<=30), IR=90.4uA@1V (<=100uA) | onsemi 1N5221B p.2
 * gmk: UNVERIFIED src=ds_onsemi_1n5221b range="Z2V4 generic 2.4V 500mW zener = 1N5221B substitute; fit to datasheet limits, no curve"
 .MODEL Z2V4 D (IS=1e-14 N=1 RS=10 BV=2.2 IBV=20m NBV=8.6)
+* verified_ngspice: VZ=5.184V@5mA (4.8-5.4), rdif=45.0ohm@5mA (<=60), 225ohm@1mA (<=480), IR=3.6nA@2V (<=2uA), VF=0.796V@10mA (<=0.9V), CJ=168/110/73pF@0/1/2.55V (Fig.6a; BZX79 Cd<=300pF) | limits NXP BZX79-C5V1 p.3-5, curves Motorola 500 mW DO-35 p.3-5
+* gmk: UNVERIFIED src=ds_motorola_500mw_do35 range="27C,IZ=10uA-19mA,IF=1-20mA(curve-check max=77.89%,median=34.63% > max 10%: one NBV cannot follow the knee at 1mA; same error in volts <=0.26V)"
+.MODEL Z5V1 D (IS=6.5294e-12 N=1.456 RS=0.00022867 BV=5.1035 IBV=3.5013m NBV=8.7041 CJO=168p VJ=1.55 M=.853)
 * verified_ngspice: vF=0.930V@1A (typ 0.93, max 1.1) | onsemi 1N4001 p.2
 * gmk: UNVERIFIED src=ds_onsemi_1n4001 range="25C, IF=1A single point (typ); rail protection, not in signal path"
 .MODEL 1N4004 D (IS=5.2e-9 N=1.8 RS=0.042)

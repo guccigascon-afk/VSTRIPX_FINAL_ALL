@@ -2,6 +2,24 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## Chưa phát hành — vá theo bài thi MP566 25/12 (dừng ở S4)
+- `sources add` tự chép file ngoài project vào `sources/`; trùng tên khác nội dung thì từ chối. `test_exam_rows`.
+- `sources plan` tìm theo từng linh kiện trong `sources/BOM.csv` (biến áp: bản của hãng và bản cũ ở nhà phân phối; đèn; op-amp) và theo họ mạch: Gate `- family:` hoặc `# <donor> → <máy>`. `stage check S1` nêu tên biến áp, đèn chưa ai mở datasheet. `test_sources_plan`.
+- `gmk.py anchor specs`: số hãng in (đáp tuyến, méo, gain, mức vào/ra) thành dòng `targets.tsv`; `stage check S0` nêu số chưa có dòng, bỏ thì ghi `# skip ...: lý do`. `test_anchor_specs`.
+- `tools/extra/pdf_curve.py`: đọc nét vector trong PDF ra CSV, không cần trình duyệt. `test_pdf_curve`.
+- Card `Z5V1` (Motorola DL150, UNVERIFIED: một `NBV` không theo hết gối, dòng lệch tới 78 %). `test_card_z5v1`.
+- `spice`: zener bị tách diode giữ `CJO/VJ/M/TT` của card, thiếu thì 10 pF; hai zener đối đầu hết kẹt `Timestep too small`. `test_exam_rows`.
+- `audit-diff` bỏ qua node chỉ chạm công tắc hở và đầu nối, in rõ tên; node mất số trong deck vẫn FAIL. `test_exam_rows`.
+- `anchor fit-physical` chỉ đo dòng `fit` ở mỗi bước, in tiến độ. `test_exam_rows`.
+- `gmk.py lock`, `gmk.py sources`: cờ thiếu trị số thì FAIL, không traceback. `GMK_FETCH_UA` đổi user agent; khác mặc định thì ghi `ua=` vào bằng chứng. `bundle_runtime.py --check --root DIR` so bản chép, bỏ qua CRLF. `op-compare` của cửa tự nhận `lib:`, `map:`. `test_pr_b_fixes`.
+- Số `MODEL GAP` làm tròn nửa lên: 1.25 dB ghi 1.3, sổ cũ ghi 1.2 phải sửa. `test_pr_b_fixes`.
+- `fit_curve.py`: khoảng tin cậy 95 % theo profile chi² (`check_profile`, bắt buộc có `sigma`; bắt đầu từ cực tiểu của chính chi² đó). `test_fit_curve_profile_ci`.
+- ngspice chạy ở `ngbehavior` lạ thì FAIL trước khi chạy, cả trong `fit_curve.py`. `test_spice_ngbehavior`.
+- `check`, `freeze`: `--cờ=giá_trị` đọc như `--cờ giá_trị` (trước đây bị bỏ qua mà không báo). `test_freeze_stop`.
+- Mỗi `MODEL GAP` mới phải có số của chính nó trong sổ; dòng cũ không che được. `test_exam_rows`.
+- `audit-4b` so với Oracle 16x (trước 8x): project cũ phải chạy lại `audit-4b` (dòng `# cmd` của từng file), không thì `freeze` báo DRIFT. `test_n7_oracle_os`.
+- `freeze` nhận `--decisions F`; `gmk.py run --decisions F` nay đóng băng đúng sổ đó. `test_freeze_stop`, `test_gmk_run`.
+
 ## 0.16.31 (25/12) — nâng cấp sau bài thi MP566 lượt A: bớt làm tay, bịt PASS giả
 Chưa có số dòng làm tay mới: phải đợi lượt thi cuối. Test nêu tên nằm trong `kit/tests/`.
 

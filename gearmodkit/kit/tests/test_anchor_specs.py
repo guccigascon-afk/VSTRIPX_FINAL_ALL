@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""The numbers the maker prints become target rows (MP566 trial 25/12: the manual prints "15 Hz - 30 kHz, +/-1 dB", targets.tsv had no FR row, and a model 2.6 dB off went on). usage: test_anchor_specs.py <gmk.py>; rc 0 = all pass."""
+import os, re, subprocess, sys, tempfile
+G = os.path.abspath(sys.argv[1]); bad = 0; T = tempfile.mkdtemp(prefix='gmk_specs_'); P = os.path.join(T, 'p'); os.makedirs(P + '/sources')
+def chk(w, ok, got=''):
+    global bad; bad += not ok; print(f'  {"PASS" if ok else "FAIL"}  {w}' + ('' if ok else f'\n        got: {str(got)[-1500:]}'))
+def run(*a): r = subprocess.run([sys.executable, '-X', 'utf8', '-I', G, *a, '--root', P], capture_output=True, text=True, encoding='utf-8', cwd=T); return r.returncode, r.stdout + r.stderr
+W = lambda p, s: open(os.path.join(P, p), 'w', encoding='utf-8').write(s)
+W('DECISIONS.md', '# XQ700 | Sổ\n\n## Gate\n\n- sources: sources/manifest.tsv\n- targets: targets.tsv\n')
+MAN = '''XQ700 user manual
+The IN pot sets the gain and at 20 dB the distortion is audible.
+Input impedance of mic input           f=1kHz                                            1.5 kOhm
+Maximum input level                                                                      > +20 dBu @ 30 Hz
+Maximum output level before clipping   f=1kHz                                            +26 dBu
+Minimum gain                                                                             -oo
+Maximum gain                           HIGH                                              +68 dB
+Frequency response                     Deviation=+/-1dB                                  15 Hz - 30 kHz
+Total harmonic distortion (THD)        f = 1kHz, Gain = +40 dB, Out level = +10dBu       < 0.04%
+EIN                                    Zin = 0, Bandwidth=0-30kHz                        -125 dBu
+'''
+W('sources/man.txt', MAN); W('sources/ds.txt', 'ZZ12 transformer data\nFrequency response: 30 Hz - 25 kHz +/-1.5 dB\n')
+for i, f in (('man', 'man.txt'), ('ds', 'ds.txt')): run('sources', 'add', i, 'sources/' + f, '--page', '1')
+s0 = lambda: run('stage', 'check', 'S0')[1]
+o = s0(); chk('no targets: S0 names each printed number', all(x in o for x in ('Frequency response', '15 Hz', 'Maximum gain', '68', '0.04', '26 dBu', '20 dBu')) and 'anchor specs' in o, o)
+chk('NEG prose, input impedance, EIN and the datasheet of a part are not asked for', not any(x in o for x in ('audible', '1.5 kOhm', '-125', '25 kHz')), o)
+rc, d = run('anchor', 'specs'); rows = [l.split('\t') for l in d.splitlines() if l and not l.startswith('#')]
+R = {(r[1], r[3].split(';')[0], r[4], r[5], r[6]) for r in rows if len(r) == 10}
+chk('anchor specs prints ready rows', rc == 0 and {('fr_db', 'f=15', '-', '0', '1'), ('fr_db', 'f=30000', '-', '0', '1'), ('out_dbu', 'f=1000', '-68', '0', 'res=1'), ('thd_max_pct', 'f=1000', '-30', '0.04', '-'), ('thd_max_pct', 'f=30', '20', '1', '-')} <= R, d)
+chk('every row names the source and quotes the line', rows and all(r[7] == 'man' and r[8] == 'service_manual' and r[2] == 'holdout' for r in rows), rows)
+W('targets.tsv', d); o = s0(); chk('the printed rows put into targets.tsv: nothing left to ask', 'anchor specs' not in o, o)
+keep = [l for l in d.splitlines() if 'f=30000' not in l]; W('targets.tsv', '\n'.join(keep) + '\n'); o = s0(); chk('NEG one end of the response removed: named again', '30000 Hz' in o and 'Maximum gain' not in o, o)
+W('targets.tsv', '\n'.join(keep) + '\n# skip man fr 30000: the drawing itself rolls off, C8 47p across R22\n'); o = s0(); chk('a written reason settles it', 'anchor specs' not in o, o)
+W('targets.tsv', '\n'.join(keep) + '\n# skip man fr 30000:\n'); chk('NEG a skip without a reason does not', '30000 Hz' in s0(), s0())
+W('sources/man2.txt', MAN.replace('Deviation=+/-1dB                                  15 Hz - 30 kHz', '20Hz to 20kHz (+0/-0.5dB)').replace('XQ700 user', 'XQ700 mk2')); run('sources', 'add', 'man', 'sources/man2.txt', '--page', '1'); W('targets.tsv', '')
+rc, d = run('anchor', 'specs'); chk('"20Hz to 20kHz (+0/-0.5dB)": the wider side is the tolerance', re.search(r'\tfr_db\tholdout\tf=20;ref_f=1000\t-\t0\t0\.5\t', d) and '\tf=20000;' in d, d)
+# a second machine: the table of a product page as a web connector saves it (MP573, soundskulptor.com, read 25/12), first in sources/ev only
+os.makedirs(P + '/sources/ev', exist_ok=True); W('sources/ev/S001.txt', '# XQ700\n| Measure | Conditions | Value |\n| Maximum output level before clip | f=1kHz | +27dBu |\n| Maximum gain |  | +70dB (+76dB in 300 Ohms) |\n| EIN | Zin=0 Bandwidth=0-30kHz | -126.5dBu |\n| Frequency response | Gain=+40dB  Zin=150 Deviation < 1dB | 10Hz-50kHz |\n| THD | f=1kHz Gain=+40dB | < 0.008% |\n| DI gain range |  | -22dB to +48dB |\n')
+W('sources/man2.txt', 'XQ700 mk2, no numbers here\n'); run('sources', 'add', 'man', 'sources/man2.txt', '--page', '1'); W('targets.tsv', ''); o = s0()
+chk('numbers on a saved page that is no source yet: S0 gives the command that makes it one', 'sources add' in o and 'sources/ev/S001.txt' in o, o)
+run('sources', 'add', 'web573', 'sources/ev/S001.txt', '--page', '1'); rc, d = run('anchor', 'specs'); R = {(r[1], r[3].split(';')[0], r[4], r[5], r[6]) for r in (l.split('\t') for l in d.splitlines()) if len(r) == 10}
+chk('a table with | is read: response, first gain, end of a gain range, THD', {('fr_db', 'f=10', '-', '0', '1'), ('fr_db', 'f=50000', '-', '0', '1'), ('out_dbu', 'f=1000', '-70', '0', 'res=1'), ('out_dbu', 'f=1000', '-48', '0', 'res=1'), ('thd_max_pct', 'f=1000', '-', '0.008', '-')} <= R and '126' not in d, d)
+W('sources/again.txt', open(P + '/sources/ev/S001.txt', encoding='utf-8').read().replace('| THD', '| Noise')); run('sources', 'add', 'again', 'sources/again.txt', '--page', '1'); chk('the same numbers in a second source are asked for once', run('anchor', 'specs')[1].count('f=50000') == 1, run('anchor', 'specs')[1])
+# lines of other makers (UA/UREI 1176LN, Rupert Neve Designs 511 and 5211, AMS Neve 1073, API 512c / T12 / TCS, Teletronix LA-2A, read 25/12) and lines that must give nothing. Every case is compared as an exact set of (metric, f, in_dbu, target, tol): a wrong number fails as well as a missing one.
+NO = 'thd_max_pct'; CASES = [
+ ('range then tolerance; gain with its own tolerance', 'Frequency Response           20 Hz to 20 kHz ± 1 dB\nGain                         45 dB, ± 1 dB', {('fr_db', '20', '-', '0', '1'), ('fr_db', '20000', '-', '0', '1'), ('out_dbu', '1000', '-45', '0', '1')}),
+ ('20,000 is twenty thousand', 'FREQUENCY RESPONSE: ±1 dB, 20-20,000 Hz.', {('fr_db', '20', '-', '0', '1'), ('fr_db', '20000', '-', '0', '1')}),
+ ('0,005 % and 0,5 dB are decimals', 'THD: 0,005 %\nFrequency response: 20 Hz - 20 kHz ±0,5 dB', {(NO, '1000', '-', '0.005', '-'), ('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5')}),
+ ('cps and kc', 'Frequency response: ±1 dB, 30 to 15,000 cps\nBandwidth: ±2 dB 20 cps to 18 kc', {('fr_db', '30', '-', '0', '1'), ('fr_db', '15000', '-', '0', '1'), ('fr_db', '20', '-', '0', '2'), ('fr_db', '18000', '-', '0', '2')}),
+ ('.3 without a zero and without dB', '| **Frequency Response:** | +0, -.3, 30 to 20 kHz |', {('fr_db', '30', '-', '0', '0.3'), ('fr_db', '20000', '-', '0', '0.3')}),
+ ('(+0dB / -1dB)', '| **Frequency Response:** | 20Hz – 30kHz (+0dB / -1dB) |', {('fr_db', '20', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1')}),
+ ('a level at a frequency is that level, not 0 dB', 'Frequency Response:   +/-0.5dB 20Hz to 20kHz, -3dB at 40kHz Eq Out.', {('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('fr_db', '40000', '-', '-3', '-')}),
+ ('-3 dB ends', 'Frequency Response: 10Hz – 35kHz (−3dB)', {('fr_db', '10', '-', '-3', '-'), ('fr_db', '35000', '-', '-3', '-')}),
+ ('two ranges, each its own tolerance', 'Frequency response: ±0.5 dB 20 Hz to 20 kHz, ±3 dB 5 Hz to 80 kHz', {('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('fr_db', '5', '-', '0', '3'), ('fr_db', '80000', '-', '0', '3')}),
+ ('response under a heading, wrapped', 'FREQUENCY RESPONSE\nMain output, no load\n        Main Output\t\t\t+/- 0.1dBu from 10Hz to \t\t\n\t\t\t     31.5kHz\n\t\t\t     -2.6dB @ 120kHz\n', {('fr_db', '10', '-', '0', '0.1'), ('fr_db', '31500', '-', '0', '0.1'), ('fr_db', '120000', '-', '-2.6', '-')}),
+ ('.05 % is not 5 %; the level is at the output, so in_dbu stays open', 'Distortion:    Less than .05% @ +4dBu out, Less than .1% @ +28dBu out', {(NO, '1000', '-', '0.05', '-'), (NO, '1000', '-', '0.1', '-')}),
+ ('THD over a band: both ends; the meter bandwidth is no test frequency', 'Distortion:           (80kHz bandwidth) Not more than 0.07% from 50Hz to 10kHz at +20dBu output', {(NO, '50', '-', '0.07', '-'), (NO, '10000', '-', '0.07', '-')}),
+ ('THD at a printed input level', 'TOTAL HARMONIC DISTORTION AND NOISE\n @ 1kHz, +20dBu output level, no load.             Better than 0.0025%\n @ 20Hz, +20dBu output level, no load.             0.025% Typical (2nd and\n                                             3rd harmonic)\n\nTOTAL HARMONIC DISTORTION AND NOISE WITH SILK ENGAGED\n TEXTURE @ min\n @ 100Hz, +20dBu input level, no load              0.015%, mostly 3rd\n                                             harmonic (typical)\n\n TEXTURE @ max\n @ 100Hz, +20dBu input level, no load              2%, mostly 2nd harmonic\n', {(NO, '1000', '-', '0.0025', '-'), (NO, '20', '-', '0.025', '-'), (NO, '100', '20', '0.015', '-'), (NO, '100', '20', '2', '-')}),
+ ('headings above the values (web page)', '#### Frequency Response\n\n+0/-1 dB 30 Hz to 15kHz\n\n#### Gain\n\n40 dB ±1dB\n\n#### Input Level\n\n+16 dB maximum\n\n#### Output Level\n\n+10 dB nominal, +16 dB maximum\n\n#### Distortion\n\nLess than 0.5% THD (0.25% typical) at ±10 dBm\n\n#### Noise\n\n70 dB below +10 dBm output level\n', {('fr_db', '30', '-', '0', '1'), ('fr_db', '15000', '-', '0', '1'), ('out_dbu', '1000', '-40', '0', '1'), (NO, '1000', '16', '1', '-'), (NO, '1000', '-', '1', '-'), (NO, '1000', '-', '0.5', '-')}),
+ ('bold headings (web page)', '**MAXIMUM INPUT LEVEL**@ 1 kHz:+26 dBu\n\n**MAXIMUM OUTPUT LEVEL**  \n1 kHz: +26.5 dBu  \n20 Hz to 30kHz +25 dBu\n', {(NO, '1000', '26', '1', '-'), (NO, '1000', '-', '1', '-'), (NO, '20', '-', '1', '-'), (NO, '30000', '-', '1', '-')}),
+ ('the channels of one line and of the next line', 'Gain Range:    MIC: 14dB min. 68dB max.\nINST: 14dB min. 50dB max.\n\nMaximum Input Levels:  MIC: +8dBu\nINST: +36dBu\n', {('out_dbu', '1000', '-68', '0', 'res=1'), ('out_dbu', '1000', '-50', '0', 'res=1'), (NO, '1000', '8', '1', '-'), (NO, '1000', '36', '1', '-')}),
+ ('a second setting on the next line', '**TOTAL HARMONIC DISTORTION AND NOISE (WITH SILK ENGAGED)**TEXTURE @ min, 100 Hz, +20 dBu O/P level, no load: 0.03%, mostly 3rd harmonic  \nTEXTURE @ max, 100 Hz, +20 dBu O/P level, no load: 1.5%, mostly 2nd harmonic', {(NO, '100', '-', '0.03', '-'), (NO, '100', '-', '1.5', '-')}),
+ ('the maximum gain among the lines under one label', 'GAIN: Microphone preamp level control \n 34dB nominal gain \n 68dB maximum gain \n 14dB minimum gain with -20dB pad engaged', {('out_dbu', '1000', '-68', '0', 'res=1')}),
+ ('two levels behind commas; clipping level', '| **Maximum Input Levels:** | MIC, +8 dBu, Unbal HI-Z Input, +36 dBu |\n| **Clipping Level:** | +30 dBu |', {(NO, '1000', '8', '1', '-'), (NO, '1000', '36', '1', '-'), (NO, '1000', '-', '1', '-')}),
+ ('gain ranges: the top, not the step, not the minus of a dash', 'Gain: 10-60 dB\nDI gain range: +40 dB to -10dB in 5dB steps', {('out_dbu', '1000', '-60', '0', 'res=1'), ('out_dbu', '1000', '-40', '0', 'res=1')}),
+ ('gain and maximum output inside the lines Input and Output', 'Microphone Input:     Input Impedance 300W or 1200W, gain +80db to +20dB in\n                      5dB steps.\n\nOutput:               Maximum output is >+26dBu into 600W. Output impedance is\n                      75W @1kHz.\n', {('out_dbu', '1000', '-80', '0', 'res=1'), (NO, '1000', '-', '1', '-')}),
+ ('dBV is 2.2 dB above dBu; plain dB with its reference', 'Maximum input level: +10 dBV\nPeak input level: +20 dB (Ref. 0.775 volts rms)', {(NO, '1000', '12.2', '1', '-'), (NO, '1000', '20', '1', '-')}),
+ ('a gain at a printed frequency', 'Open loop gain    @20Hz    118dB', {('out_dbu', '20', '-118', '0', 'res=1')}),
+ ('the dB in the label; two frequencies for one level', 'Bandwidth (-3 dB): 5 Hz to 100 kHz\nFrequency response: ±0.5 dB, 20 Hz to 20 kHz; -1 dB at 8 Hz and 60 kHz', {('fr_db', '5', '-', '-3', '-'), ('fr_db', '100000', '-', '-3', '-'), ('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('fr_db', '8', '-', '-1', '-'), ('fr_db', '60000', '-', '-1', '-')}),
+ ('gain tolerance in brackets; a lamp is no maximum', 'Maximum Gain: 45 dB (±1 dB)\nMaximum output level: +26 dBu into 10k ohm. Clip LED at +23 dBu', {('out_dbu', '1000', '-45', '0', '1'), (NO, '1000', '-', '1', '-')}),
+ ('"label= value" with the bullets of a DTP font; the maker prints the THD of his levels', ' \u0178 Maximum input level: +18dBu or 4.8V RMS @ 0.01% THD\n \u0178 Maximum Output with 100 kOhm load= +30dBu @.009%THD+N, BW 22Hz-22Khz, 1Khz sine\n \u0178 Frequency Response= -0.15dB @ 10Hz, -0.1dB @ 20KHz\n \u0178 Total Harmonic Distortion (2kHz sine @ +4dBu, BW 22Hz-22kHz) = 0.004 % THD+N\n \u0178 Maximum Gain= 13 dB', {(NO, '1000', '18', '0.01', '-'), (NO, '1000', '-', '0.009', '-'), ('fr_db', '10', '-', '-0.15', '-'), ('fr_db', '20000', '-', '-0.1', '-'), (NO, '2000', '-', '0.004', '-'), ('out_dbu', '1000', '-13', '0', 'res=1')}),
+ ('one space between label and value, a second column on the page', 'Maximum Input Level +21dBu\nMaximum Output Level +22dBu into 10k Ohms Load                     Conforming to IEC 127-2\nFrequency response 20 Hz - 20 kHz ±1 dB', {(NO, '1000', '21', '1', '-'), (NO, '1000', '-', '1', '-'), ('fr_db', '20', '-', '0', '1'), ('fr_db', '20000', '-', '0', '1')}),
+ ('a bullet is a line of its own; of two prints of one frequency the one with a tolerance', '* Frequency response 1 dB, 30 to 15,000 cps\n* Output level of 10 dBm and 40 dB gain\n* Low noise – less than 70 dB below ±10 dBm output\n\n#### Frequency Response\n\n+0/-1 dB 30 Hz to 15kHz', {('fr_db', '30', '-', '0', '1'), ('fr_db', '15000', '-', '0', '1')}),
+ ('dot leaders', 'Maximum gain ............ 66 dB', {('out_dbu', '1000', '-66', '0', 'res=1')}),
+ ('NEG noise, gain reduction, IMD, filters, meters', 'Unity Gain\t\t\t\tBetter than -103dBV\nLine Out (+30 dB Gain): -98 dBV, -96 dBu\nNoise at maximum gain: -60 dB\nMaximum gain reduction: 20 dB\nIntermodulation distortion (SMPTE): 0.05 %\nHigh pass filter frequency range: 20 Hz to 250 Hz\nLow cut frequency range    @-3dB    110 Hz - 10 kHz\nOutput Peak Indication: +27dBu\nNominal output level: +4 dBu\nOutput Headroom (Referenced to +4dBu): 26dB\nNOISE\nWith Gain @ +66dB\t\tBetter than -60dB\nSignal to noise ratio: 81 dB, 30 Hz to 18 kHz', set()),
+ ('NEG dates, serial and part numbers, addresses, pages, prices, prose', 'Revised: 2/01/16\nSerial No: 1176-2045\nGain cell part number: 910-0864-B\nOutput level pot: 65-00046\nMaximum output, page 22\nFrequency Response ........ 12\nDistortion pedal    20% off\nPrice of the gain upgrade: $ 45, 30 days\n8301 Patuxent Range Road, 20794\nControlled Distortion\nRunning most sources at 10% of the range through a 1 kHz tone\nDistortion\nThe 2% figure is what you hear when the level is +20 dBu at 1 kHz.\nOutput level of 10 dBm and 40 dB gain', set())]
+def table(txt): W('sources/man2.txt', 'XQ700 data\n\n' + txt + '\n'); run('sources', 'add', 'man', 'sources/man2.txt', '--page', '1'); W('targets.tsv', ''); return run('anchor', 'specs')[1]
+W('sources/ev/S001.txt', 'nothing\n'); W('sources/again.txt', 'nothing\n')
+for i, f in (('web573', 'ev/S001.txt'), ('again', 'again.txt')): run('sources', 'add', i, 'sources/' + f, '--page', '1')
+for w, txt, want in CASES:
+    d = table(txt); got = {(r[1], r[3].split(';')[0][2:], r[4], r[5], r[6]) for r in (l.split('\t') for l in d.splitlines()) if len(r) == 10}
+    chk(w, got == want, f'missing {sorted(want - got)} wrong {sorted(got - want)}\n{d}')
+    W('targets.tsv', d); chk(w + ': its own rows settle it', 'anchor specs' not in s0(), s0())
+d = table('MAXIMUM INPUT LEVEL: +20 dB maximum (Ref. 0.775 volts rms).\n\nDISTORTION WITH SILK\n @ 100Hz, +20dBu input level   0.015%, mostly 3rd\n              harmonic (typical)\n\n12\n\n TEXTURE @ max\n @ 100Hz, +20dBu input level   2%, mostly 2nd'); q = [l.split('\t')[9] for l in d.splitlines() if l.count('\t') == 9]
+chk('the note quotes the line as printed, with its own conditions only', len(q) == 3 and '(Ref. 0.775 volts rms).' in q[0] and 'harmonic (typical)' in q[1] and q[2] == 'DISTORTION WITH SILK: TEXTURE @ max @ 100Hz, +20dBu input level 2%, mostly 2nd', q)
+chk('one row for the maximum, none for the lamp', table('Maximum output level: +26 dBu into 10k ohm. Clip LED at +23 dBu').count('\tthd_max_pct\t') == 1, '')
+# 1 % THD at a maximum level: the kit's convention unless the maker prints the distortion
+note = lambda d: [(r[5], r[9]) for r in (l.split('\t') for l in d.splitlines()) if len(r) == 10]
+d = note(table('Maximum output level: +24 dBm into 600 ohm')); chk('maximum output without a THD: 1 % carries ĐOÁN in the note column', len(d) == 1 and d[0][0] == '1' and 'ĐOÁN' in d[0][1], d)
+d = s0(); chk('S0 says it too', 'ĐOÁN' in d and '24 dBm' in d, d)
+for t in ('Maximum output level: +18.3 dBu (at 0.5% THD+N)', 'Maximum output level at 0.5 % THD: +18.3 dBu', 'Distortion     > 0.2% T.H.D. from 50 Hz – 15 kHz\n               Output of +18.3 dBm with no greater than 0.5% T.H.D.'):
+    d = [x for x in note(table(t)) if '18.3' in x[1]]; chk("the maker's own THD is the target, no ĐOÁN: " + t.splitlines()[-1].strip(), [x[0] for x in d] == ['0.5'] and 'ĐOÁN' not in d[0][1], d)
+d = note(table('Input level: +16 dB maximum (1 % THD)')); chk('a level in dB without its reference: read as dBu, ĐOÁN', len(d) == 1 and 'ĐOÁN' in d[0][1] and 'dBu' in d[0][1], d)
+W('sources/man2.txt', 'YY1 data\nGain: 40 dB\n'); run('sources', 'add', 'man', 'sources/man2.txt', '--page', '1'); d = run('anchor', 'specs')[1]; chk('a file that does not name the gear is said to be unread', re.search(r'(?m)^# not read: .*\bman\b', d), d)
+print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)

@@ -1,10 +1,10 @@
 """gmk.gate.wrapper_gate — the plugin against Engine. verify-cpp, audit-4b, os-pick and cpu all drive Engine; a gain in PluginProcessor.cpp showed nowhere and was released.
 tools/extra/wrapper_check.py runs the kit's callback_rt on the built plugin and writes evidence/wrapper.txt; `check --release` reads it here."""
 import glob, hashlib, os, re, shlex
-from gmk.core import KIT, parse_dsp_stamp, read_text, tool_cmd
+from gmk.core import KIT, parse_dsp_stamp, read_text, resolve_vdl_base, tool_cmd
 from gmk.gate.validators import hph_files, vst3_sha
 
-HARNESS = [os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'tests', f) for f in ('callback_rt.cpp', 'rt_guard.h', 'knob_check.h')]
+HARNESS = [os.path.join(resolve_vdl_base(), 'tests', f) for f in ('callback_rt.cpp', 'rt_guard.h', 'knob_check.h')]
 SAME = re.compile(r'^PLUGIN = ENGINE to the last bit: ([1-9]\d*) settings of [1-9]\d* control\(s\), stereo and mono, latency \d+$', re.M)
 
 KNOBS = re.compile(r'^KNOBS do what their names say: (?:\w+, )*bypass, [1-9]\d* settings away from the defaults$', re.M)      # E1 H5: Drive, Output and Mix were measured at their defaults only

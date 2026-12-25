@@ -5,7 +5,7 @@ usage:
   python3 -I fit_curve.py diode  <data.csv> --name D_NAME --src SRC_ID [--t 27] [--verify-spice]
   python3 -I fit_curve.py zener  <data.csv> --name Z_NAME --src SRC_ID [--t 27] [--verify-spice]
   python3 -I fit_curve.py bjt    <data.csv> --name Q_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
-  python3 -I fit_curve.py jfet   <data.csv> --name J_NAME --src SRC_ID [--pol N|P] [--verify-spice]
+  python3 -I fit_curve.py jfet   <data.csv> --name J_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
   python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--gm <gm_mu.csv>] [--fit-va LO,HI] [--fit-ia LO,HI] [--verify-spice]
       every fit: [--loss linear|soft_l1]   soft_l1 ignores a few badly digitized points; on clean data it raises the max error, so linear is the default
   python3 -I fit_curve.py sanitize <tube.sub|.lib|.inc> --out <FILE|->     (public PSpice/LTspice tube .SUBCKT -> plain ngspice syntax)
@@ -241,6 +241,16 @@ FIT_SPEC = {
     'jfet': (('NJF', 'PJF'), 'J1 c b 0 M', [('VTO', -2, -12, -.1, 0), ('BETA', 1e-3, 1e-6, .1, 1), ('LAMBDA', .01, 0, .2, 0)])}
 
 
+def _run_guarded(ng, cir, text, td, timeout):
+    """ngspice -b on the deck `cir` (its text is `text`) with the ngbehavior guard of gmk.spice.run_ngspice: a compatibility mode changes the device laws."""
+    from gmk.core import run_cmd
+    from gmk.spice import check_deck_ngbehavior, guard_ngbehavior
+    check_deck_ngbehavior(text)
+    r = run_cmd([ng, '-b', cir], timeout=timeout, cwd=td, exit_on_error=True, mem=True)
+    guard_ngbehavior(r.stdout + '\n' + r.stderr)
+    return r
+
+
 def _run_wrdata_batch(ng, td, deck_lines, out_name='fit_out.txt', timeout=60.0):
     """Write a deck that appends op rows to `out_name` via wrdata and return parsed float matrix."""
     out_path = os.path.join(td, out_name)
@@ -249,8 +259,7 @@ def _run_wrdata_batch(ng, td, deck_lines, out_name='fit_out.txt', timeout=60.0):
     cir_path = os.path.join(td, 'fit.cir')
     with open(cir_path, 'w', encoding='utf-8') as fh:
         fh.write('\n'.join(deck_lines))
-    from gmk.core import run_cmd
-    r = run_cmd([ng, '-b', 'fit.cir'], timeout=timeout, cwd=td, exit_on_error=True, mem=True)
+    r = _run_guarded(ng, 'fit.cir', '\n'.join(deck_lines), td, timeout)
     if os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
         rows = []
         with open(out_path, encoding='utf-8', errors='replace') as fh:
@@ -340,10 +349,140 @@ def _koren_small_signal(p, va, ia):
     return ex * ia / e1 * de_g, de_g / de_a
 
 
-def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None):
+DELTA_CHI2_95_1DOF = 3.841   # chi2(1).ppf(0.95): 95% confidence interval threshold (1 degree of freedom)
+
+
+def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_chi2=DELTA_CHI2_95_1DOF, max_factor=10.0, n_steps=16):
+    """Profile chi-squared 95% (1-dof) confidence intervals to detect degenerate/unidentifiable parameters even when R^2 > 0.999.
+
+    For each parameter i, fixes x[i] while re-optimizing all remaining free parameters (true profile likelihood) and searches
+    in both directions from x_opt[i] toward the bounds (or max_factor * |x_opt[i]| if unbounded). A parameter is flagged
+    `identifiable=False` if either side fails to reach chi2_0 + delta_chi2 before hitting a bound or search limit.
+    The grid only brackets the crossing; bisection (again with all other parameters re-optimized) finds it to 0.1 % of its distance from x_opt[i].
+    The profile starts at the minimum of this chi2, searched from x_opt: `value` is that minimum. ValueError if a profile step still finds a lower chi2.
+    delta_chi2 has its 95 % meaning only for residuals in units of their standard deviation: pass `sigma`, or a res_fn that is already divided by it."""
+    x0 = np.asarray(x_opt, dtype=float)
+    n = len(x0)
+    if names is None:
+        names = tuple(f'p{i}' for i in range(n))
+    if bounds is not None:
+        lo_b = np.asarray(bounds[0], dtype=float)
+        hi_b = np.asarray(bounds[1], dtype=float)
+    else:
+        lo_b = np.full(n, -np.inf)
+        hi_b = np.full(n, np.inf)
+
+    if sigma is not None:
+        sig = np.asarray(sigma, dtype=float)
+        if np.any(sig <= 0) or not np.all(np.isfinite(sig)):
+            raise ValueError('sigma must be strictly positive and finite')
+        def w_res(x):
+            return np.asarray(res_fn(x), dtype=float) / sig
+    else:
+        def w_res(x):
+            return np.asarray(res_fn(x), dtype=float)
+
+    chi2_0 = float(np.sum(w_res(x0) ** 2))
+    # x_opt may be the minimum of another objective (relative error, soft_l1): move to the minimum of this chi2 first
+    best = least_squares(w_res, np.clip(x0, lo_b, hi_b), bounds=(lo_b, hi_b), x_scale='jac', ftol=1e-12, xtol=1e-12, gtol=1e-12)
+    if 2.0 * best.cost < chi2_0:
+        x0, chi2_0 = best.x, 2.0 * float(best.cost)
+    target = chi2_0 + float(delta_chi2)
+
+    def _checked(c):
+        if c < chi2_0 - 0.01 * float(delta_chi2):
+            raise ValueError(f'profile start is not the minimum: a profile step found chi2 {c:.6g} below chi2 {chi2_0:.6g} at the start; no interval is given, start from a better fit')
+        return c
+
+    def _eval_profile(idx, val, warm_free):
+        if n == 1:
+            r = w_res(np.array([val], dtype=float))
+            return _checked(float(np.sum(r ** 2))), warm_free
+        mask = np.ones(n, dtype=bool)
+        mask[idx] = False
+        sub_lo = lo_b[mask]
+        sub_hi = hi_b[mask]
+        init = np.clip(warm_free, sub_lo, sub_hi)
+
+        def sub_res(xf):
+            xp = np.empty(n, dtype=float)
+            xp[idx] = val
+            xp[mask] = xf
+            return w_res(xp)
+
+        sol = least_squares(
+            sub_res,
+            init,
+            bounds=(sub_lo, sub_hi),
+            x_scale='jac',
+            max_nfev=60,
+        )
+        return _checked(float(np.sum(sol.fun ** 2))), sol.x
+
+    def _search_side(idx, direction):
+        xi = float(x0[idx])
+        bnd = float(hi_b[idx] if direction > 0 else lo_b[idx])
+        span = max(abs(xi), 1.0)
+        if math.isfinite(bnd):
+            limit = bnd
+        else:
+            limit = xi + direction * span * max_factor
+        if (direction > 0 and limit <= xi) or (direction < 0 and limit >= xi):
+            return None, True
+
+        # Generate monotonically increasing/decreasing probe points (log-spaced near xi for nonlinear scales)
+        fracs = np.geomspace(1e-3, 1.0, max(2, int(n_steps)))
+        grid = xi + (limit - xi) * fracs
+        mask = np.ones(n, dtype=bool)
+        mask[idx] = False
+        warm = x0[mask].copy()
+        prev_v, prev_warm = xi, warm
+        for v in grid:
+            v = float(v)
+            c, warm = _eval_profile(idx, v, warm)
+            if not math.isfinite(c):
+                continue
+            if c >= target:
+                a, b, warm = prev_v, v, prev_warm                          # chi2(a) < target <= chi2(b)
+                while abs(b - a) > 1e-3 * abs(b - xi):
+                    m = 0.5 * (a + b)
+                    if m in (a, b):                                        # no float left between them
+                        break
+                    c, w = _eval_profile(idx, m, warm)
+                    if c >= target:
+                        b = m
+                    else:
+                        a, warm = m, w
+                return 0.5 * (a + b), False
+            prev_v, prev_warm = v, warm
+        return None, True
+
+    out = {}
+    for i in range(n):
+        lo_ci, hit_lo = _search_side(i, -1)
+        hi_ci, hit_hi = _search_side(i, +1)
+        ident = (not hit_lo) and (not hit_hi) and (lo_ci is not None) and (hi_ci is not None)
+        denom = max(abs(float(x0[i])), 1e-12)
+        out[names[i]] = {
+            'value': float(x0[i]),
+            'lo': lo_ci,
+            'hi': hi_ci,
+            'identifiable': ident,
+            'hit_lo_bound': hit_lo,
+            'hit_hi_bound': hit_hi,
+            'rel_width': float((hi_ci - lo_ci) / denom) if ident else float('inf'),
+        }
+    return out
+
+
+def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None, check_profile=False, sigma=None):
     """Plate lines only: relative error of Ia. With `small` = rows (va, ia, gm, mu) of a Gm/mu graph: plate lines, gm and mu together, each divided by the
     spread of 12AX7 datasheet data (Ia 3.3 % + 25 uA, GE vs RCA lines; gm 4 %, mu 5 %) and by its number of points. Plate lines alone leave gm free: on the
     GE 12AX7 family (50-250 V, 0.1-2 mA) they give gm +20 % at 0.2 mA and -18 % at 1.5 mA (100 V)."""
+    if check_profile and sigma is None:
+        raise ValueError('check_profile needs sigma (standard deviation of ia_meas in A, one value or one per point): without it the chi2 limit 3.841 means nothing')
+    if small is not None and sigma is not None:
+        raise ValueError('small and sigma cannot be used together: sigma is for ia_meas only, so the profile would leave out the gm and mu rows of small')
     if f_scale is None:
         f_scale = 0.1 if small is None else 2.0
     if small is None:
@@ -376,6 +515,16 @@ def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None):
     out['at_bound'] = [k for k, x, lo, hi in zip(('MU', 'EX', 'KG1', 'KP', 'KVB'), r.x, TRIODE_LO, TRIODE_HI) if min(x / lo - 1.0, 1.0 - x / hi) < 1e-3]
     if small is not None:
         gm, m_ = _koren_small_signal(r.x, *small.T[:2]); out['gm_err'], out['mu_err'] = (gm / small[:, 2] - 1.0) * 100.0, (m_ / small[:, 3] - 1.0) * 100.0
+    if check_profile:
+        ci = profile_chi2_ci(
+            lambda p: koren_ia(p, vg, va) - ia_meas,
+            r.x,
+            bounds=(TRIODE_LO, TRIODE_HI),
+            names=('MU', 'EX', 'KG1', 'KP', 'KVB'),
+            sigma=sigma,
+        )
+        out['profile_ci'] = ci
+        out['unidentifiable'] = [k for k, v in ci.items() if not v['identifiable']]
     return out
 
 
@@ -464,8 +613,7 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             open(cir, 'w', encoding='utf-8').write(deck)
             ng = shutil.which('ngspice_con') or shutil.which('ngspice')
             _to = float(os.environ.get('GMK_TIMEOUT', '60') or '60')
-            from gmk.core import run_cmd
-            r = run_cmd([ng, '-b', cir], timeout=_to, cwd=td, exit_on_error=True, mem=True)
+            r = _run_guarded(ng, cir, deck, td, _to)
             if r.returncode > 1 or (r.returncode != 0 and 'error' in (r.stderr or '').lower()):
                 print(f'FAIL curve-check: ngspice exited with rc={r.returncode}: {(r.stderr or r.stdout).strip()[:200]}', file=sys.stderr)
                 return False

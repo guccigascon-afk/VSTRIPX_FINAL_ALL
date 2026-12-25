@@ -2,13 +2,14 @@
 Measure (not a listening test): error = product - Oracle (everything the product adds: alias, filter, gain), noise-to-mask ratio per Bark band against
 a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
 import hashlib, math, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
-from gmk.core import GMK, VERSION, build_cpp, read_text, rel_or_abs, sha, usage_exit
+from gmk.core import GMK, VERSION, build_cpp, read_text, rel_or_abs, resolve_vdl_base, sha, usage_exit
 from gmk.inputs import fail
 
 def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
 def _tq(f): import numpy as np; k = np.maximum(f, 20) / 1000; return 3.64 * k ** -0.8 - 6.5 * np.exp(-0.6 * (k - 3.3) ** 2) + 1e-3 * k ** 4
 def _spread(dz): import numpy as np; return 15.81 + 7.5 * (dz + 0.474) - 17.5 * np.sqrt(1 + (dz + 0.474) ** 2)
 
+DBU_PK = -20.0 * math.log10(math.sqrt(2.0) * 0.7745966692414834)      # dBu of a sine of 1 V peak
 LIN_DB, LIN_DEG = 0.1, 5.0        # AGENTS ear table: a level/phase offset below this is not heard (also safe vs 35 us L/R phase cue, A38)
 BASS_HARM_CAP_DB = -60.0          # 0.a (A21/A22): below 100 Hz fundamental, cap each harmonic error at 0.1% (-60 dB)
 
@@ -255,7 +256,7 @@ def cmd_os_pick(a):
         with contextlib.redirect_stdout(_Tee()): _os_pick(list(a))
     except SystemExit as e: code = e.code if isinstance(e.code, int) else (1 if e.code else 0); (print(e.code, file=sys.stderr), buf.write(e.code + '\n')) if isinstance(e.code, str) else None
     finally:
-        if buf.getvalue() and (code == 0 or re.search(r'^=> os-pick: |NOT SOLVED:', buf.getvalue(), re.M)):      # a product that was measured and is over must be seen by the gate as well
+        if buf.getvalue() and (code == 0 or re.search(r'^=> os-pick: |NOT SOLVED:|^FAIL os-pick: every curve', buf.getvalue(), re.M)):      # a product that was measured and is over must be seen by the gate as well
             buf.write(f'# took {time.time() - t0:.0f} s\n')
             os.makedirs(os.path.dirname(os.path.abspath(save)), exist_ok=True); pathlib.Path(save).write_text(buf.getvalue(), encoding='utf-8'); sys.__stdout__.write(f'(saved {save})\n')
     sys.exit(code)
@@ -268,31 +269,68 @@ def _knob_positions(sets, pots):
     full = ','.join([kv for kv in sets.split(',') if kv and not any(fnmatch.fnmatchcase(p_, kv.split('=')[0]) or grp(kv.split('=')[0]) == p_ for p_ in pots)] + [f'{p_}=1' for p_ in pots])
     return [sets] + ([full] if pots and set(full.split(',')) != {kv for kv in sets.split(',') if kv} else [])
 
-def vfs_advice(net, opt, sets, argv):
-    """No --vfs-in/--vfs-out/--dsp given and more than 20 dB of gain at 1 kHz in one of `sets`: print the pair to use; -> True if printed.
-    1 V = full scale drives such a circuit far into clipping. The pair puts 0 dBFS in at the start of clipping (1 dB of gain lost) of the hottest setting and takes its gain out again."""
+def _onset(net, opt, st, top=10.0):
+    """One setting at 1 kHz -> (gain, V peak in where --out holds 1 % of H2..H7 or loses 1 dB, why the search ended); why '' = clean up to `top` V. None = the circuit does not build or has no gain.
+    The curve is y(a) minus a x the small-signal run, so the settling of the coupling capacitors is not read as distortion."""
     import numpy as np
     from gmk.dk import dk_setup
+    u = np.sin(2 * np.pi * np.arange(6 * 64) / 64)        # 6 periods from the operating point, the last 2 are read
+    try: m = dk_setup(net, {**opt, '--set': st, '--linearize': '', '--f': '1000', '--ppc': '64'})['model']
+    except (SystemExit, Exception): return None           # only advice: the Oracle that follows builds the same circuit and says what is wrong with it
+    def out(a): bad = m.stats['fail']; y = m.run(a * u)[-128:]; return None if m.stats['fail'] > bad or not m.dc_ok else y
+    y0 = out(1e-5)
+    if y0 is None or not (g := float(y0.max() - y0.min()) / 2e-5) > 0: return None
+    lo, hi, a, why = 1e-5, None, min(1.0 / g, top), ''    # 10 dB steps from 1 V out, then halves down to 0.25 dB
+    while hi is None and lo < top or hi and hi / lo > 10 ** 0.0125:
+        y = out(a)
+        if y is None: hi, why = a, 'the model is solved only up to'
+        else:
+            h = np.abs(np.fft.rfft(y - a / 1e-5 * y0)); f1 = np.abs(np.fft.rfft(y))[2]
+            if float(np.sqrt((h[4:15:2] ** 2).sum())) > 0.01 * f1 or f1 < 10 ** -0.05 * a / 1e-5 * np.abs(np.fft.rfft(y0))[2]: hi, why = a, 'the output holds 1 % of distortion from'
+            else: lo = a
+        a = math.sqrt(lo * hi) if hi else min(lo * 10 ** 0.5, top)
+    return g, lo, why
+
+def _pair(g, a):                                          # --vfs-in/--vfs-out that put 0 dBFS at `a` V in and take the gain out again
+    v = float(f'{g * a:.2g}'); return f'--vfs-in {v / g:.3g} --vfs-out {v:g}', v / g
+
+def vfs_advice(net, opt, sets, argv, names=None):
+    """No --vfs-in/--vfs-out/--dsp given and more than 20 dB of gain at 1 kHz in one of `sets`: print the pair to use; -> True if printed. `sets` holds one --set per switch position, or a list of them (its knob positions: the hottest counts).
+    1 V = full scale drives such a circuit far into clipping. 0 dBFS in = where the MIDDLE setting (in order of gain, the upper one of two) starts to distort: taken from the hottest one, the others never reach their curve."""
     if any(x.split('=', 1)[0] in ('--vfs-in', '--vfs-out', '--dsp') for x in argv): return False
-    u = np.sin(2 * np.pi * np.arange(6 * 64) / 64); hot = (10.0, None, None)      # 6 periods of 1 kHz from the operating point
-    def out(S, a):                                        # half the peak-to-peak output of the last 2 periods, V; None = not solved
-        m = S['model']; bad = m.stats['fail']; y = m.run(a * u)[-128:]; return None if m.stats['fail'] > bad or not m.dc_ok else float(y.max() - y.min()) / 2
-    for st in sets:
-        try: S = dk_setup(net, {**opt, '--set': st, '--linearize': '', '--f': '1000', '--ppc': '64'}); g = (out(S, 1e-5) or 0.0) / 1e-5
-        except (SystemExit, Exception): return False      # only advice: the Oracle that follows builds the same circuit and says what is wrong with it
-        if g > hot[0]: hot = (g, S, st)
-    g, S, st = hot
-    if S is None: return False
-    lo, hi, v, a, why = 1e-5, None, g * 1e-5, min(1.0 / g, 1.0), 'no clipping up to'      # 10 dB steps from 1 V out up to the default 1 V in, then halves down to 1 dB
-    while hi is None and lo < 1.0 or hi and hi / lo > 10 ** 0.05:
-        v_ = out(S, a)
-        if v_ is None or v_ < g * a * 10 ** -0.05: hi, why = a, 'the model is solved only up to' if v_ is None else 'the output starts to clip at'
-        else: lo, v = a, v_
-        a = math.sqrt(lo * hi) if hi else min(lo * 10 ** 0.5, 1.0)
-    v = float(f'{v:.2g}'); db = 20 * math.log10(g)
-    print(f'WARN os-pick: high-gain stage detected ({db:+.1f} dB at 1 kHz' + (f', --set {st}' if st else '') + f'); without --vfs-in/--vfs-out 0 dBFS = 1 V in and 1 V out. Recommended: --vfs-in {v / g:.3g} --vfs-out {v:g}'
-          + f' ({why} {v:g} V peak; divided by the gain that is {v / g:.3g} V in: 0 dBFS in = that level, and the plugin has no gain of its own). Give both flags to os-pick and to dk bridge.', file=sys.stderr, flush=True)
+    hot = []
+    for k, group in enumerate(sets):
+        got = [(*r, st) for st in ([group] if isinstance(group, str) else group) for r in [_onset(net, opt, st)] if r]
+        if not got: return False
+        hot.append((*max(got, key=lambda r: r[0]), names[k] if names else ''))
+    hot.sort(key=lambda r: r[0]); top = hot[-1]
+    if not top[0] > 10.0: return False
+    g, a, why, st, _ = hot[len(hot) // 2]; a = min(a, 1.0); pair, a = _pair(g, a); db = lambda x: 20 * math.log10(x)
+    print(f'WARN os-pick: high-gain stage detected ({db(top[0]):+.1f} dB at 1 kHz' + (f', --set {top[3]}' if top[3] else '') + f'); without --vfs-in/--vfs-out 0 dBFS = 1 V in and 1 V out. Recommended: {pair}'
+          + f' ({why or "no distortion up to"} {a:.3g} V peak in' + (f' at the middle setting, --set {st}' if len(hot) > 1 else '') + ': 0 dBFS in = that level, and the plugin has no gain of its own there). Give both flags to os-pick and to dk bridge.', file=sys.stderr, flush=True)
+    for g_, a_, why_, _, nm in hot if len(hot) > 1 else ():
+        print(f'  {nm}: gain {db(g_):+.1f} dB, ' + (f'1 % distortion at {db(a_) + DBU_PK:+.1f} dBu in = {db(a_ / a):+.1f} dBFS' if why_.startswith('the output') else f'{why_ or "clean up to"} {db(a_) + DBU_PK:+.1f} dBu in = {db(a_ / a):+.1f} dBFS')
+              + f'; 0 dBFS in = {db(a * g_) + DBU_PK:+.1f} dBu out', file=sys.stderr, flush=True)
+    for nm in [nm for _, a_, _, _, nm in hot if db(a_ / a) > 24.0]:                  # Rude Tube: overdrive 0.46 mV, clean path 113 mV: no pair serves both
+        print(f'  WARN {nm}: at 0 dBFS this setting is far below its distortion, so the product may hold no curve of it at all. Check that against the level the gear works at in this setting; if it does reach its curve there, run os-pick for {nm} alone (--set) with the pair of that level', file=sys.stderr, flush=True)
     return True
+
+def nothing_left(net, opt, sets, lin):
+    """'' or a FAIL line: --linearize makes a constant of every curve of a circuit with a tube, transistor or powered op-amp, although it does distort at some level (10 V in at most). Such a product is an equaliser, no model of the amplifier."""
+    from gmk.dk import dk_setup
+    if not lin: return ''
+    dv = [d_ for d_ in dk_setup(net, {**opt, '--set': sets[0], '--linearize': '', '--f': '1000', '--ppc': '64'})['devs'] if d_['kind'] != 'CORE']; const = {x.strip() for x in lin.split(',')}
+    if {d_['ref'] for d_ in dv} - const or not any(d_['kind'] not in ('D', 'OPTO') for d_ in dv): return ''
+    got = [(st, _onset(net, opt, st)) for st in sets]; lost = [st or 'default' for st, r in got if r is None]
+    hot = max((r for _, r in got if r and r[2]), key=lambda r: r[0], default=None)
+    if hot is None and not lost: return ''      # clean up to 10 V in every setting: no curve was lost
+    if hot is None:
+        return (f'FAIL os-pick: every curve became a constant ({lin}) in every setting: '
+                f'its distortion could not be measured at {"; ".join(lost)} (the circuit does not solve there or has no gain), so nobody knows what was lost. '
+                f'Check that setting with `dk op`, or keep every curve: --no-auto')
+    pair, a = _pair(*hot[:2])
+    return (f'FAIL os-pick: every curve became a constant ({lin}) in every setting: the product would hold no tube, transistor or op-amp curve at all. The levels are too low: {hot[2]} {20 * math.log10(a) + DBU_PK:+.1f} dBu in. '
+            f'Run again with 0 dBFS at that level: {pair} (or raise --levels to there), and give the same pair to dk bridge')
 
 def level_limits(tested, judge, runs=6, linear=lambda lev: True):
     """Every OS is over somewhere in `tested` = {os: {dBFS: passes}}: bisect on the level. judge(level, [os, ..]) -> {os: passes} is one more Oracle run (at most `runs`),
@@ -327,7 +365,8 @@ def _os_pick_configs(argv, opt, cfgs, auto):
     def run(nm, os_list):
         return _os_pick([*rest, '--set', next(st for n_, _, st in cfgs if n_ == nm), '--os-list', os_list] + (['--wav', os.path.join(opt['--wav'], nm)] if opt['--wav'] else []), memo[nm])
     from gmk.audit import pots_not_set
-    vfs_advice(opt['net'], opt, [ps for _, _, st in cfgs for ps in _knob_positions(st, pots_not_set(opt['net'], opt['--board'], ''))], argv)
+    posn = {nm: _knob_positions(st, pots_not_set(opt['net'], opt['--board'], '')) for nm, _, st in cfgs}
+    vfs_advice(opt['net'], opt, list(posn.values()), argv, list(posn))
     _print_cmd(argv, opt['net']); best = {}
     for nm, _, st in cfgs: print(f'--- config {nm}: --set {st or "-"}', flush=True); best[nm] = run(nm, opt['--os-list'])
     for nm, _, st in cfgs: print(f'config {nm:{tag}s} : ' + (f'--os {best[nm]}' if best[nm] else 'no tested OS reaches the limit'))
@@ -347,6 +386,7 @@ def _os_pick_configs(argv, opt, cfgs, auto):
             memo[nm]['light'] = keep; print(f'--- config {nm}, constant in every config: {",".join(keep)}')
             if not run(nm, str(osf)): keep = []; break
         lin = ','.join(keep)
+    if (none := nothing_left(opt['net'], opt, [ps for p_ in posn.values() for ps in p_], lin)): print(none); sys.exit(1)
     if opt['--dsp']: _cpu_product(opt['--dsp'])
     print(f'product: --set {" ; ".join(f"{nm}={st}" for nm, _, st in cfgs)} | --linearize {lin or "-"} (Oracle: full circuit)')      # the gate reads the last `product:` line
     print(f'=> os-pick: use --os {osf}' + (f' --linearize {lin}' if lin else '') + f' in dk bridge (the heaviest of {len(cfgs)} configs: {", ".join(f"{nm} {v}x" for nm, v in best.items())}' + (', lone sines included' if '--strict' in argv else '; lone test sines not asked, see --strict') + ')')
@@ -398,7 +438,7 @@ def _os_pick(a, memo=None):
         if len(cfgs) > 1: return _os_pick_configs(argv0, {**opt, 'net': net}, cfgs, auto and not opt['--table'])
         opt['--set'] = cfgs[0][2]
     here = os.path.dirname(os.path.abspath(__file__)); kit = os.path.dirname(os.path.dirname(here))
-    base = opt['--base'] or os.path.join(os.path.dirname(kit), 'VDL_COMP_DSP_Base_1_0_4')
+    base = opt['--base'] or resolve_vdl_base(os.path.dirname(kit))
     if not os.path.isdir(base): sys.exit(f'FAIL os-pick: base {base} not found (--base)')
     gmk = os.path.join(os.path.dirname(here), 'gmk.py'); n = int(fs * sec)
     sigs = (*MUSIC, *(SINES if strict else ()))
@@ -418,7 +458,7 @@ def _os_pick(a, memo=None):
     lin = opt['--linearize']; opt['--linearize'] = ''      # 0.16.24: --linearize simplifies the PRODUCT; the Oracle stays the full circuit (before: the reverse, so the simplification was never measured)
     pots = pots_not_set(net, opt['--board'], '')
     posn = _knob_positions(opt['--set'], pots)
-    hot = memo is not None or vfs_advice(net, opt, posn, argv0)
+    hot = memo is not None or vfs_advice(net, opt, [posn], argv0)
     for k in ('--map', '--load', '--board', '--rs', '--close'):
         if opt[k] and opt[k] != '0': nl += [k, opt[k]]
     refs = {} if memo is None else memo.setdefault('refs', {}); fresh = not refs
@@ -555,6 +595,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
         if lin: print(f'   --linearize {lin} is measured here against the full circuit: run again without it; if that passes, the linearised part is what is heard (do not ship it)')
         print('=> os-pick: no tested OS reaches the limit' + (f' (closest: --os {near[1]}, {near[0]:+.1f} dB)' if near else '') + '; raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)')
         sys.exit(1)
+    if (none := nothing_left(net, opt, posn, lin)): print(none); sys.exit(1)
     if opt['--dsp']: _cpu_product(opt['--dsp'])
     if lin != lin0: print(f'product: --set {" ; ".join(x_ or "-" for x_ in posn)} | --linearize {lin} (Oracle: full circuit)')      # the gate reads the last `product:` line
     print(f'=> os-pick: use --os {best}' + (f' --linearize {lin}' if lin else '') + ' in dk bridge (lowest OS under the masking threshold on these signals' + (', lone sines included' if strict else '; lone test sines not asked, see --strict') + ')')
