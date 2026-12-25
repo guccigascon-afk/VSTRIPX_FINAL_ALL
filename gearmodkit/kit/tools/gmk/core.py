@@ -217,12 +217,12 @@ def setpos(sets, ref, used):
     return None
 
 def xfmr_params(ref, val, fx, notes):
-    """One transformer model for ac --map, spice and dk: L winding = REF_LM*(turns/a)^2, DCR per side, K every pair."""
+    """One transformer model for ac --map, spice and dk: L winding = REF_LM*(turns/a)^2, DCR per side, K every pair, REF_C across each S winding (0 = none)."""
     m = re.fullmatch(r'(\d*\.?\d+):(\d*\.?\d+)', val)
     a, b = float(m.group(1)), float(m.group(2))
     lm = fx.get(f'{ref}_LM')
     if lm is None: lm = 10.0; notes.append(f'{ref}_LM missing: 10 H PLACEHOLDER')
-    return a, b, lm, fx.get(f'{ref}_K', 0.99999), fx.get(f'{ref}_DCR_P', 1e-3), fx.get(f'{ref}_DCR_S', 1e-3)
+    return a, b, lm, fx.get(f'{ref}_K', 0.99999), fx.get(f'{ref}_DCR_P', 1e-3), fx.get(f'{ref}_DCR_S', 1e-3), fx.get(f'{ref}_C', 0.0)
 
 # ---------------------------------------------------------------- ac (MNA)
 REG_VREF = 1.25                                          # LM317/LM1086 reference between OUT and ADJ (datasheet nominal)
