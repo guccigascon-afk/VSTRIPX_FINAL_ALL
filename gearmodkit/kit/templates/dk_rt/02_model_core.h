@@ -1,4 +1,6 @@
+class InnerSteps;                                                                // 04b_inner_steps.h
 class Model {
+    friend class InnerSteps;
 public:
     static constexpr int kMaxCore = 4;
     static constexpr int kMaxSmwPots = 8;
