@@ -637,7 +637,7 @@ def cmd_op_compare(a):
     print(f'PASS | op-compare: {n}/{n} test points within tolerance' + (f' ({n_fx} FIXTURE not counted)' if n_fx else ''))
 
 CLASS = {'R': 'R P RV VR RT TR', 'C': 'C CV', 'D': 'D CR LD LED ZD DZ Z', 'Q': 'Q T TR V', 'U': 'U IC VR OP A X'}
-TYPE = {'T': 'XFMR', 'SW': 'SWITCH', 'S': 'SWITCH', 'RLY': 'SWITCH', 'K': 'SWITCH', 'J': 'EDGE', 'CN': 'EDGE'}
+TYPE = {'T': 'XFMR', 'SW': 'SWITCH', 'RLY': 'SWITCH', 'J': 'EDGE'}
 near = lambda a, b, t: abs(a[0] - b[0]) <= t and abs(a[1] - b[1]) <= t
 mid = lambda b: ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
 size = lambda b: (b[2] - b[0], b[3] - b[1])
@@ -659,7 +659,7 @@ class Page:
     def __init__(s, page, no):
         s.segs, s.diag, s.dots, s.shapes, s.arcs = [], [], [], [], []      # segs: level and upright; shapes: [corners, dark?, box]
         s.pic = sum(m['width'] * m['height'] for m in page.images) / page.width / page.height
-        s.th = th = statistics.median([c['size'] for c in page.chars] or [6]); s.eps = max(.3, .1 * th)      # letter height: the scale of the drawing
+        s.th = th = statistics.median([c['size'] for c in page.chars] or [6]); s.eps = max(.3, .1 * th)      # letter height sets the scale
         for o in page.lines + page.curves + page.rects:
             q = [tuple(p) for p in o['pts']]; b = box(q); w, h = size(b); ops = ''.join(k[0] for k in o.get('path') or 'm'); blk = bool(o.get('fill') and dark(o.get('non_stroking_color'))); arc = re.search('[cvy]', ops)
             if (o.get('dash') or ([],))[0]: continue
@@ -789,7 +789,7 @@ def cmd_read2(a):
         for c in [c for w, _, pl in eye if w == 'cut' for _, pg, c in pl if pg == no]:
             P.segs = [s for b in P.segs for s in ([b] if not on(c, b, eps) else [b[:2] + (c[0] - eps, b[3]), (c[0] + eps,) + b[1:]] if size(b)[0] > size(b)[1] else [b[:3] + (c[1] - eps,), (b[0], c[1] + eps) + b[2:]]) if min(size(s)) >= 0]
         syms, body, ground = P.symbols(); S = P.segs; pages[no] = P; flat = [size(b)[0] > size(b)[1] for b in S]; used = set(); cross = []
-        dot = lambda p: any(near(p, d, eps) for d in P.dots); goes_on = lambda p, i: any(j != i and flat[j] == flat[i] and on(p, b, eps) for j, b in enumerate(S))      # line i continues behind p
+        dot = lambda p: any(near(p, d, eps) for d in P.dots); goes_on = lambda p, i: any(j != i and flat[j] == flat[i] and on(p, b, eps) for j, b in enumerate(S))
         for i, b in enumerate(S):
             find((no, i))
             for j, c in enumerate(S[:i]):

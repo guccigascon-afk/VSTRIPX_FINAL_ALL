@@ -76,7 +76,7 @@ plot-digitizer (LouisJoslyn)	Agent lấy điểm từ đồ thị	S1	https://git
 pywebplotdigitizer	Đọc file dự án WebPlotDigitizer bằng Python	S1	https://github.com/marcocaggioni/pywebplotdigitizer	MIT	python	unknown	unknown	UNTRIED	chưa thử	read only
 Tube_Sources	Mục lục datasheet và tài liệu đèn, có nguồn	S1	https://github.com/Muhaarnox/Tube_Sources	unknown	data	unknown	unknown	UNTRIED	chưa thử; đáng mở trước khi tìm datasheet đèn	read only
 tubes (dvdfreitag)	Datasheet đèn chép lại và dịch tiếng Anh	S1	https://github.com/dvdfreitag/tubes	unknown	data	unknown	unknown	UNTRIED	chưa thử	read only
-SchematicNetlist	Schematic PDF vector ra netlist (schematic PDF to netlist)	S1	https://github.com/sphrd/SchematicNetlist	MIT	desktop	unknown	unknown	UNTRIED	đọc README: không cho biết chân B/C/E, A/K; chưa chạy	read only
+SchematicNetlist	Schematic PDF vector ra netlist (schematic PDF to netlist)	S1	https://github.com/sphrd/SchematicNetlist	MIT	desktop	unknown	unknown	UNTRIED	chưa chạy; README: không biết chân B/C/E, A/K	read only
 atomisticskills digitizer	Lấy điểm từ đồ thị	S1	https://github.com/learningmatter-mit/AtomisticSkills	MIT	skill	unknown	unknown	NO	sai tối đa 743 %	gears docs/evidence_2026-12-23/bench_report.txt
 AVT5229-TubeTester_GUI	Khớp mô hình đèn	S1	https://github.com/Muhaarnox/AVT5229-TubeTester_GUI	MIT	python	unknown	unknown	NO	4.80 % trung vị, 176.4 % tối đa	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
 Curve Captor	Khớp Koren từ điểm	S1	https://sourceforge.net/projects/curvecaptor/	GPL (chỉ chạy, không chép)	R	unknown	unknown	NO	4.44 % trung vị, 166.9 % tối đa	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
