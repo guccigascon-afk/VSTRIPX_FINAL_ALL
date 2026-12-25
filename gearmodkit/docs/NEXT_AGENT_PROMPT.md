@@ -42,7 +42,7 @@ Tick = test riêng của mục chạy `rc=0` trên `178aaed` (đầu `kit#51`), 
 - [ ] **3.3 Nghiệm thu MỘT lần, cuối cùng:** một gear nén khác loại, không đưa tài liệu, sau khi hết hàng đợi ở chặng 3.
 
 ### Chặng 3 — Nâng cấp kit (Phase 2)
-**Trạng thái 25/12 tối NZ: N1–N6, PR-B, chi², `ngbehavior`, `ORACLE_OS=16`, `gmk.py run` nằm trong chồng PR 55 → 58 → 56 → 57 → 59, mỗi PR chứa trọn PR trước.** Gộp đúng thứ tự đó, hoặc chỉ gộp 59 là đủ cả năm. PR 55 lúc đầu là bản chép tay từ `wip/*` qua GitHub API và có 6 dòng sai (`np.log10` thành `math.log10`, một chữ số trong sha256 của `sbos058b.pdf`...), MANIFEST được tính lại theo bản sai nên không bắt được: chuyển file bằng `git merge`, không chép tay; so `git rev-parse <nhánh>:<file>`. `test_ospick_config` 29 ca và `test_freeze` rc=0 trên `b4d0842`. `E` = `gearmodkit/evidence/` trên nhánh ghi ở cột giữa. Môi trường: Python 3 (numpy, scipy, pdfplumber, pypdf, hypothesis), ngspice, g++, poppler-utils.
+**Trạng thái 25/12 đêm NZ: chồng PR 55–59 đã gộp, trunk `361d2d4`, full CI 3/3 trên `2e10101` (cùng nội dung; selftest đầy đủ PASS, 129 file test).** Chuyển file giữa các nhánh bằng `git merge`, không chép tay: bản chép qua GitHub API từng làm sai 6 dòng mà MANIFEST tính lại nên không báo. `E` = `gearmodkit/evidence/` trên nhánh ghi ở cột giữa. Môi trường: Python 3 (numpy, scipy, pdfplumber, pypdf, hypothesis), ngspice, g++, poppler-utils.
 Chưa làm: hai file `DECISIONS*.md` ở gốc thì `freeze --decisions` vẫn báo NOT FROZEN (`dsp_stamp_line` tự tìm sổ); `fit_triode` bỏ cả bản fit khi profile từ chối; đường `taskkill` của `gmk.py run` trên Windows: NOT RUN.
 Mỗi mục đi 4 bước: **đ** test đỏ từ chỗ hỏng thật, **x** xanh, **l** agent lạ chỉ có kit làm lại bước đó, **2** gear thứ hai. Đủ 4 mới xong; chỉ đúng cho MP566 thì không nhận.
 
@@ -57,7 +57,7 @@ Mỗi mục đi 4 bước: **đ** test đỏ từ chỗ hỏng thật, **x** xan
 | N7 | Méo số khi op-amp cắt cứng (G5), rung 15 kHz ở 96 kHz (2.1a) | `wip/part-clip-alias` `ba51c64`: có gốc lỗi và 2 mẫu thử, chưa hướng nào đạt 5 ca, chưa đụng kit | `E/n7_clip_20261225/README.md`, mục "Làm tiếp từ đâu" |
 | N8 | CPU nhẹ hết cỡ và phẳng (2.1b) | `wip/part-cpu` `f159599`: chưa giữ bản nào; `GMK_DEV_MASK` bớt 2,9 tới 4,5 % số lệnh; code trên nhánh là bản thử, KHÔNG gộp | `E/cpu_20261225/RESULT.md`: đo gộp `mask` + `g` |
 
-Làm tiếp, đúng thứ tự: gộp chồng PR → full CI trên trunk → agent lạ làm S0–S1 (nhánh `wip/blind-rooms` nếu đã có; mỗi dòng làm tay nhiều gear cùng vấp thành test đỏ) → N7 → N8.
+Đang chạy (nhánh `feat/friction-rooms`): vá 5 chỗ vướng lặp lại ở ba phòng mù (`wip/blind-rooms`, `E/blind_rooms_20261225/README.md`), và agent lạ làm tiếp 1176LN Rev D từ S1. Gears ghim `KIT_REF` ở `8ca88f9`: kit mới làm MP573 FAIL 16, TS500 FAIL 17 cho tới khi migrate (mục 2.0). Sau đó, đúng thứ tự: agent lạ làm S0–S1 (nhánh `wip/blind-rooms` nếu đã có; mỗi dòng làm tay nhiều gear cùng vấp thành test đỏ) → N7 → N8.
 Sau N8, đúng thứ tự: kho nguồn (`items:77-94`) → gear nén (OPTO, VCA, vari-mu, MOSFET, §4) → `gmk.py run` (§4), chi², `Compatibility modes`, `Hypothesis` (2.2) → Windows và một LLM khác Claude → 3.3.
 
 Mỗi mục một PR: cập nhật `CHANGELOG.md` và ô tick; `manifest --update` sau cùng, `manifest --check` rc=0; `selftest --fast` rc=0. Số có dấu † do task 24/12 20:07 báo, chưa ai chạy lại.
