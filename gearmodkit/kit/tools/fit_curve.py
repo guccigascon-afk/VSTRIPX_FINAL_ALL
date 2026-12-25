@@ -359,6 +359,7 @@ def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_ch
     in both directions from x_opt[i] toward the bounds (or max_factor * |x_opt[i]| if unbounded). A parameter is flagged
     `identifiable=False` if either side fails to reach chi2_0 + delta_chi2 before hitting a bound or search limit.
     The grid only brackets the crossing; bisection (again with all other parameters re-optimized) finds it to 0.1 % of its distance from x_opt[i].
+    The profile starts at the minimum of this chi2, searched from x_opt: `value` is that minimum. ValueError if a profile step still finds a lower chi2.
     delta_chi2 has its 95 % meaning only for residuals in units of their standard deviation: pass `sigma`, or a res_fn that is already divided by it."""
     x0 = np.asarray(x_opt, dtype=float)
     n = len(x0)
@@ -382,12 +383,21 @@ def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_ch
             return np.asarray(res_fn(x), dtype=float)
 
     chi2_0 = float(np.sum(w_res(x0) ** 2))
+    # x_opt may be the minimum of another objective (relative error, soft_l1): move to the minimum of this chi2 first
+    best = least_squares(w_res, np.clip(x0, lo_b, hi_b), bounds=(lo_b, hi_b), x_scale='jac', ftol=1e-12, xtol=1e-12, gtol=1e-12)
+    if 2.0 * best.cost < chi2_0:
+        x0, chi2_0 = best.x, 2.0 * float(best.cost)
     target = chi2_0 + float(delta_chi2)
+
+    def _checked(c):
+        if c < chi2_0 - 0.01 * float(delta_chi2):
+            raise ValueError(f'profile start is not the minimum: a profile step found chi2 {c:.6g} below chi2 {chi2_0:.6g} at the start; no interval is given, start from a better fit')
+        return c
 
     def _eval_profile(idx, val, warm_free):
         if n == 1:
             r = w_res(np.array([val], dtype=float))
-            return float(np.sum(r ** 2)), warm_free
+            return _checked(float(np.sum(r ** 2))), warm_free
         mask = np.ones(n, dtype=bool)
         mask[idx] = False
         sub_lo = lo_b[mask]
@@ -407,7 +417,7 @@ def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_ch
             x_scale='jac',
             max_nfev=60,
         )
-        return float(np.sum(sol.fun ** 2)), sol.x
+        return _checked(float(np.sum(sol.fun ** 2))), sol.x
 
     def _search_side(idx, direction):
         xi = float(x0[idx])

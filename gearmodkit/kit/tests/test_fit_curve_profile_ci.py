@@ -117,6 +117,33 @@ class TestProfileChi2CI(unittest.TestCase):
         self.assertNotIn('profile_ci', res)
         self.assertNotIn('unidentifiable', res)
 
+    def test_fit_triode_constant_sigma_profiles_from_the_weighted_minimum(self):
+        # fit_triode minimizes the relative error; with a constant sigma that point is far from the minimum of the profiled chi2.
+        true_p = np.array([100.0, 1.4, 1060.0, 600.0, 300.0])
+        names = ('MU', 'EX', 'KG1', 'KP', 'KVB')
+        vg = np.repeat([0.0, -0.5, -1.0, -1.5, -2.0], 8)
+        va = np.tile(np.linspace(60.0, 350.0, 8), 5)
+        ia = fit_curve.koren_ia(true_p, vg, va)
+        sigma = 0.01 * ia.max()
+        rng = np.random.default_rng(2)
+        covered = 0
+        for _ in range(12):
+            y = np.maximum(ia + sigma * rng.standard_normal(len(ia)), 1e-7)
+
+            def res(p):
+                return (fit_curve.koren_ia(p, vg, va) - y) / sigma
+
+            best = fit_curve.least_squares(res, true_p, bounds=(fit_curve.TRIODE_LO, fit_curve.TRIODE_HI), x_scale='jac')
+            ci = fit_curve.fit_triode(vg, va, y, check_profile=True, sigma=sigma)['profile_ci']
+            self.assertLess(np.sum(res([ci[k]['value'] for k in names]) ** 2) - 2.0 * best.cost, 0.01)
+            covered += sum((ci[k]['lo'] is None or ci[k]['lo'] <= t) and (ci[k]['hi'] is None or t <= ci[k]['hi']) for k, t in zip(names, true_p))
+        self.assertGreaterEqual(covered, 51, f'{covered} of 60 intervals hold the true value, 57 expected')
+
+    def test_refuses_when_the_profile_finds_a_lower_chi2(self):
+        # Two valleys: the start sits in the shallow one at -1 (chi2 0.36), the deep one at +1 has chi2 0.
+        with self.assertRaisesRegex(ValueError, 'not the minimum'):
+            fit_curve.profile_chi2_ci(lambda p: np.array([p[0] ** 2 - 1.0, 0.3 * (p[0] - 1.0)]), np.array([-1.0]), bounds=([-4.0], [4.0]), sigma=1.0)
+
     def test_fit_triode_check_profile_refuses_what_it_cannot_judge(self):
         true_p = [100.0, 1.4, 1060.0, 600.0, 300.0]
         vg = np.repeat([-0.5, -1.0, -1.5, -2.0], 6)
