@@ -141,7 +141,7 @@ class Bound(Base):
 
     def test_labelled_bound_and_measured_value_pass(self):
         l, o = self.check(self.REAL % 'BOUND'); self.assertFalse(any('FAIL' in x for x in l), o); self.assertTrue(any('T2_LM' in x for x in l), o)
-        for src in ('measured 8.0 H at 20 Hz 1 V, LCR meter', 'dk fit --xfmr T2 --fr edcor.csv: largest error 0.12 dB 20 Hz-20 kHz', 'terminal inductance, administrator sheet', 'CJ, LCR 1 kHz: 2-4 9,46 H, 3-5 9,55 H; lệch giữa hai nửa ≤3 %', 'source 600 ohm -> 2.58 H'):
+        for src in ('measured 8.0 H at 20 Hz 1 V, LCR meter', 'dk fit --xfmr T2 --fr edcor.csv: largest error 0.12 dB 20 Hz-20 kHz', 'terminal inductance, administrator sheet', 'CJ, LCR 1 kHz: 2-4 9,46 H, 3-5 9,55 H; lệch giữa hai nửa ≤3 %', 'source 600 ohm -> 2.58 H', 'LCR meter 8.0 H at 1 kHz, see table below', '8.0 H measured under 600 ohm load', '8.0 H measured below clipping', 'measured 8.0 H, error less than 2 %', 'tested under the same conditions as DCR'):
             l, o = self.check(f'T2_LM\t-\t{src}\tsố đo\t8\n'); self.assertEqual(l, [], o)
 
     def test_release_wants_the_bound_named(self):

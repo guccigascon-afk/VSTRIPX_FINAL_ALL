@@ -57,8 +57,15 @@ def s1_evidence(root, cfg, text, net, which=('bom-diff', 'netgen', 'op-compare',
             else: out.append((name, 'NONE', ' '.join(v)))
             continue
         if name in ('bom-diff', 'op-compare') and v:
-            brd = board if name == 'op-compare' and '--board' not in v else []
-            rc, _, why = _tool(root, 's1_check.py', name, net, *v, *brd); via = ''
+            extra = []
+            if name == 'op-compare':
+                if '--board' not in v:
+                    extra += board
+                if '--models' not in v and cfg.get('lib'):
+                    extra += ['--models', cfg['lib'][0]]
+                if '--map' not in v and cfg.get('map'):
+                    extra += ['--map', ','.join(cfg['map'])]
+            rc, _, why = _tool(root, 's1_check.py', name, net, *v, *extra); via = ''
             for r in net_rows(text)[:-1] if rc and name == 'bom-diff' else []:      # a mod is no longer the drawing: the netlist it started from is; the change table of `lock` holds the rest
                 f = r['file'] or ''
                 if f and f != net and os.path.isfile(os.path.join(root, f)) and sha(os.path.join(root, f), 8) == r['sha'][:8] and not _tool(root, 's1_check.py', name, f, *v)[0]: rc, via = 0, f' ({r["name"]} {f}, the drawing before the changes that `lock` lists)'; break

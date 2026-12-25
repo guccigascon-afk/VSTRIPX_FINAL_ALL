@@ -37,6 +37,17 @@ def build_bundle_bytes():
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    root = REPO
+    if '--root' in args:
+        ri = args.index('--root')
+        if ri + 1 >= len(args) or not args[ri + 1] or args[ri + 1].startswith('--'):
+            print('FAIL bundle_runtime: --root needs a directory argument', file=sys.stderr)
+            return 1
+        root = args[ri + 1]
+        if not os.path.isdir(root):
+            print(f'FAIL bundle_runtime: --root {root}: no such directory', file=sys.stderr)
+            return 1
+        del args[ri:ri + 2]
     do_check = '--check' in args
     do_sync = '--sync' in args
     data = build_bundle_bytes()
@@ -51,6 +62,17 @@ def main(argv=None):
         if cur != data:
             print(f'FAIL bundle_runtime: {OUT_PATH} out of sync with dk_rt/*.h', file=sys.stderr)
             return 1
+        stale = []
+        for rel in VENDORED_COPIES:
+            dst = os.path.join(root, rel)
+            if os.path.isfile(dst):
+                with open(dst, 'rb') as f:
+                    vcur = f.read()
+                if vcur.replace(b'\r\n', b'\n') != data.replace(b'\r\n', b'\n'):      # a CRLF checkout is the same header
+                    stale.append(rel)
+        if stale:
+            print('FAIL bundle_runtime: stale vendored copy(ies): ' + ', '.join(stale), file=sys.stderr)
+            return 1
         print(f'bundle_runtime check: PASS (sha256 {h_new[:12]})')
         return 0
 
@@ -60,7 +82,7 @@ def main(argv=None):
 
     if do_sync:
         for rel in VENDORED_COPIES:
-            dst = os.path.join(REPO, rel)
+            dst = os.path.join(root, rel)
             if os.path.isdir(os.path.dirname(dst)):
                 shutil.copy2(OUT_PATH, dst)
                 print(f'synced -> {rel}')

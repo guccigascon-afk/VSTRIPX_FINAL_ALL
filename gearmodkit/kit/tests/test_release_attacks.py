@@ -425,8 +425,60 @@ try:
     if "Layer 5 External Reality Anchor" not in (r_h4.stdout + r_h4.stderr):
         fails.append(f"A18 (H4) gmk.py anchor missing docstring:\n{r_h4.stdout}\n{r_h4.stderr}")
 
+    # PR-B Attack 22: lock rejects missing/empty/flag-like option values without Traceback
+    for lbl, l_args in (
+        ("A22a lock --name missing", ("lock", "netlist/T.net", "--name")),
+        ("A22b lock --root flag-like", ("lock", "netlist/T.net", "--root", "--name", "R2")),
+        ("A22c lock --decisions empty", ("lock", "netlist/T.net", "--decisions", "")),
+        ("A22d lock --note missing", ("lock", "netlist/T.net", "--note")),
+    ):
+        rl = run_gmk(P, *l_args)
+        chk_fail(lbl, rl.returncode, rl.stdout + rl.stderr)
+        if "Traceback" in rl.stderr:
+            fails.append(f"{lbl}: unexpected Traceback\n{rl.stderr[-300:]}")
+
+    # PR-B Attack 23: lock checks netlist existence before reading ledger
+    p_no_dec = os.path.join(td, "no_dec")
+    os.makedirs(p_no_dec, exist_ok=True)
+    r23 = run_gmk(p_no_dec, "lock", "netlist/missing.net", "--name", "R1")
+    chk_fail("A23 lock missing netlist before ledger", r23.returncode, r23.stdout + r23.stderr, reason=r"netlist not found")
+
+    # PR-B Attack 24: sources rejects missing values for --plan, --quote, --page, --note without Traceback
+    for lbl, s_args in (
+        ("A24a sources grep --plan missing", ("sources", "grep", "--plan")),
+        ("A24b sources fetch --quote missing", ("sources", "fetch", "web", "https://example.com", "--quote")),
+        ("A24c sources add --page missing", ("sources", "add", "s1", "https://example.com", "--page")),
+        ("A24d sources log --note missing", ("sources", "log", "project", "q", "--note")),
+    ):
+        rs = run_gmk(P, *s_args)
+        chk_fail(lbl, rs.returncode, rs.stdout + rs.stderr)
+        if "Traceback" in rs.stderr:
+            fails.append(f"{lbl}: unexpected Traceback\n{rs.stderr[-300:]}")
+
+    # PR-B Attack 25: bundle_runtime --check --root rejects missing/flag-like arg and stale vendored copy
+    br_script = os.path.join(KIT, "tools", "bundle_runtime.py")
+    for lbl, b_args in (
+        ("A25a bundle_runtime --root missing", ("--check", "--root")),
+        ("A25b bundle_runtime --root flag-like", ("--check", "--root", "--sync")),
+    ):
+        rb = subprocess.run([sys.executable, "-I", br_script, *b_args], capture_output=True, text=True, timeout=30)
+        chk_fail(lbl, rb.returncode, rb.stdout + rb.stderr, reason=r"--root")
+    stale_root = os.path.join(td, "stale_vendor")
+    stale_hdr = os.path.join(stale_root, "mp573_gate", "dsp", "source", "gmk_dk_runtime.h")
+    os.makedirs(os.path.dirname(stale_hdr), exist_ok=True)
+    open(stale_hdr, "w", encoding="utf-8").write("// tampered stale header\n")
+    rb_st = subprocess.run([sys.executable, "-I", br_script, "--check", "--root", stale_root], capture_output=True, text=True, timeout=30)
+    chk_fail("A25c bundle_runtime stale vendored copy", rb_st.returncode, rb_st.stdout + rb_st.stderr, reason=r"stale")
+
+    # PR-B Attack 26: gap_unwritten uses Decimal ROUND_HALF_UP (1.25 -> 1.3 matches; 1.1 does not)
+    from gmk.gate.commands import gap_unwritten
+    if gap_unwritten("=> MODEL GAP: H2 1.25 dB\n", "- MODEL GAP: H2 1.3 dB\n") != []:
+        fails.append("A26a gap_unwritten Decimal ROUND_HALF_UP: expected [] for 1.25 vs 1.3")
+    if gap_unwritten("=> MODEL GAP: H2 1.25 dB\n", "- MODEL GAP: H2 1.1 dB\n") != ["1.25"]:
+        fails.append("A26b gap_unwritten Decimal mismatch: expected ['1.25'] for 1.25 vs 1.1")
+
 finally:
     shutil.rmtree(td, ignore_errors=True)
 
-print("FAIL:\n" + "\n".join(fails) if fails else "PASS (43/43 adversarial & governance checks caught)")
+print("FAIL:\n" + "\n".join(fails) if fails else "PASS (55/55 adversarial & governance checks caught)")
 sys.exit(1 if fails else 0)

@@ -321,11 +321,13 @@ def nothing_left(net, opt, sets, lin):
     if not lin: return ''
     dv = [d_ for d_ in dk_setup(net, {**opt, '--set': sets[0], '--linearize': '', '--f': '1000', '--ppc': '64'})['devs'] if d_['kind'] != 'CORE']; const = {x.strip() for x in lin.split(',')}
     if {d_['ref'] for d_ in dv} - const or not any(d_['kind'] not in ('D', 'OPTO') for d_ in dv): return ''
-    hot = max((r for st in sets for r in [_onset(net, opt, st)] if r and r[2]), key=lambda r: r[0], default=None)
+    got = [(st, _onset(net, opt, st)) for st in sets]; lost = [st or 'default' for st, r in got if r is None]
+    hot = max((r for _, r in got if r and r[2]), key=lambda r: r[0], default=None)
+    if hot is None and not lost: return ''      # clean up to 10 V in every setting: no curve was lost
     if hot is None:
         return (f'FAIL os-pick: every curve became a constant ({lin}) in every setting: '
-                f'no distortion onset was measured within 10 V peak in '
-                f'(fail-closed: verify drive level, pad/attenuator, or --vfs-in/--vfs-out / --levels).')
+                f'its distortion could not be measured at {"; ".join(lost)} (the circuit does not solve there or has no gain), so nobody knows what was lost. '
+                f'Check that setting with `dk op`, or keep every curve: --no-auto')
     pair, a = _pair(*hot[:2])
     return (f'FAIL os-pick: every curve became a constant ({lin}) in every setting: the product would hold no tube, transistor or op-amp curve at all. The levels are too low: {hot[2]} {20 * math.log10(a) + DBU_PK:+.1f} dBu in. '
             f'Run again with 0 dBFS at that level: {pair} (or raise --levels to there), and give the same pair to dk bridge')
