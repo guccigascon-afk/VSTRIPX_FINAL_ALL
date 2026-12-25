@@ -20,6 +20,20 @@ from gmk.gate.validators import (
 from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate, _constant_product
 from gmk.gate.wrapper_gate import wrapper_lines
 
+XFMR_FIT = re.compile(r'\w+_(LM|SAT|K|C)')                 # transformer constants that a curve or a measurement decides
+BOUND_TXT = re.compile(r"\b(?:at (?:least|most)|min(?:\.|imum)?(?!\w)|max(?:\.|imum)?(?!\w)|or more|no (?:less|more) than|less than|under|below|toi (?:thieu|da))|tối (?:thiểu|đa)|ít nhất|(?:(?<![-=<>])[<>]=?|[≤≥])\s*[\d.,]+(?!\s*%(?!\s*(?:THD|distortion|méo))|[\d.,])|(?:\+/-|±)\s*[\d.]+\s*dB", re.I)      # a percentage counts only as distortion: "halves within ≤3 %" is a measurement
+
+
+def gap_unwritten(report, ledger):
+    """What a `MODEL GAP` verdict of audit-diff says that no `MODEL GAP` line of DECISIONS.md does: the largest dB figure of each part (response, each level), rounding allowed. [] = written; ['-'] = no such line and no figure."""
+    v = re.search(r'^=> MODEL GAP([^\n]*)', report, re.M)
+    if not v: return []
+    led = [l for l in ledger.splitlines() if 'MODEL GAP' in l]; have = [x for l in led for x in re.findall(r'(?<![\w.])\d+(?:\.\d+)?', l)]
+    figs = [max(f, key=float) for f in (re.findall(r'(\d+(?:\.\d+)?) dB(?!u)', p) for p in v.group(1).split(' | ')) if f]
+    if not led: return figs or ['-']
+    return [f for f in figs if not any(round(float(f), len(h.partition('.')[2])) == float(h) for h in have if '.' in h or float(f) >= 10)]
+
+
 def _plugin_pluginval_errs(root):
     """0.16.32 (G5): a plugin product (root CMakeLists.txt with juce_add_plugin, or a root *.jucer) needs a passing pluginval log on disk even when the last block cites no .vst3
     (deleting evidence/pluginval*.txt used to PASS, X16). Every pluginval*.txt|log outside superseded/ must be strictness 10 SUCCESS with no FAILED line. -> [error]"""
@@ -98,10 +112,14 @@ def _cmd_check(a):
         for l in open(m, encoding='utf8'):
             c = l.rstrip('\n').split('\t')
             if len(c) >= 2 and c[1].strip() == '-' and not c[0].startswith('#'):
-                t = next((k for k in ('PLACEHOLDER', 'PROXY', 'UNVERIFIED') if k in ' '.join(c[2:]).upper()), 'có nguồn')
+                t = next((k for k in ('PLACEHOLDER', 'PROXY', 'BOUND', 'UNVERIFIED') if k in ' '.join(c[2:]).upper()), 'có nguồn')
+                if t not in ('BOUND', 'PLACEHOLDER') and len(c) >= 5 and c[4].strip() and XFMR_FIT.fullmatch(c[0].strip()) and (b_ := BOUND_TXT.search(c[2])):      # MP566, 25/12: "at least 2.0 H" and "+/-1.5 dB at 30 Hz" went in as the inductance: 2.65 dB off
+                    line('fixture', f'FAIL {c[0].strip()}: the source text gives a bound ("{b_[0].strip()}"), not a value, and the row does not say so. Fit the response graph of the maker (dk fit --xfmr {c[0].rsplit("_", 1)[0]} --fr), or write BOUND in the status column', False)
                 tags.setdefault(t, []).append(c[0])
     if tags: out.append(f'{"fixture":11s} ' + ' | '.join(f'{k} {len(v)}' + (f' ({" ".join(v[:6])})' if k != 'có nguồn' else '') for k, v in sorted(tags.items())))
     if rel_gate and 'PLACEHOLDER' in tags: line('release', f'FAIL PLACEHOLDER fixture in --release: {" ".join(tags["PLACEHOLDER"][:8])}', False)
+    nb = [n_ for n_ in tags.get('BOUND', []) if not any(re.search(rf'(?<!\w){re.escape(n_)}(?!\w)', l_) for l_ in text.splitlines())] if rel_gate else []
+    if nb: line('release', f'FAIL BOUND fixture(s) not named in DECISIONS.md: {" ".join(nb[:8])}. Write what the bound costs (ac --sens from the bound to a likely value) and which sources were opened for a graph', False)
     src_path = os.path.join(root, (cfg.get('sources') or ['sources/manifest.tsv'])[0])
     has_manifest = bool(cfg.get('sources')) or os.path.exists(src_path)
     manifest, m_errs = load_manifest(src_path, root) if has_manifest else ({}, [])
@@ -336,7 +354,7 @@ def _cmd_check(a):
                 if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
                 if re.search(r'^=> FAIL audit-diff', b_, re.M) and not _has_valid_accept(fp_, text): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
-                if re.search(r'^=> MODEL GAP', b_, re.M) and 'MODEL GAP' not in text: line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md', False)
+                if (gw_ := gap_unwritten(b_, text)): line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
             elif not bn_.lower().startswith(('negctrl', *(stem for stem, _ in need))) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
                 for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
         # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
@@ -351,8 +369,8 @@ def _cmd_check(a):
             _abn = os.path.relpath(_adp, root).replace('\\', '/')
             if re.search(r'^=> FAIL audit-diff', _ab, re.M) and not _has_valid_accept(_adp, text):
                 line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
-            if re.search(r'^=> MODEL GAP', _ab, re.M) and 'MODEL GAP' not in text:
-                line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md', False)
+            if (gw_ := gap_unwritten(_ab, text)):
+                line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
         # hph (tools/extra/hph_check.py): optional, but a report on disk is read whether DECISIONS.md names it or not
         hph_, vst_ = hph_files(root)
         if not hph_: line('hph', 'NOT RUN (optional second VST3 check: tools/extra/hph_check.py <plugin.vst3> --save evidence/hph.txt)', True)
@@ -722,5 +740,3 @@ def cmd_manifest(a):
         extra = (', ' + ', '.join(parts)) if parts else ''
         print(f'manifest check: {"PASS" if ok else "FAIL"} ({count} entries' + (f', changed: {", ".join(diff)}' if diff else '') + extra + ')')
     sys.exit(EXIT_PASS if ok else EXIT_FAIL)
-
-
