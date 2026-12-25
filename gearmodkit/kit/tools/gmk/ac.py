@@ -79,8 +79,9 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
             wl = [(e['TOP'], e['BOTTOM'], float(m.group(1) if k.startswith('P') else m.group(2))) for k, e in sorted(w.items())]
             if fx is None: el.append(('X', ref, wl))
             else:
-                a_, _, lm, kc, dp, ds = xfmr_params(ref, val, fx, notes)
+                a_, _, lm, kc, dp, ds, cw = xfmr_params(ref, val, fx, notes)
                 el.append(('XL', ref, [(t, b_, lm * (n_ / a_) ** 2, dp if k.startswith('P') else ds) for (t, b_, n_), k in zip(wl, sorted(w))], kc))
+                if cw > 0: el += [('C', f'{ref}_C.{k}', e['TOP'], e['BOTTOM'], cw) for k, e in sorted(w.items()) if not k.startswith('P')]
         elif typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
             for i, (o, a, b) in enumerate(HALVES2 if (typ in OPAMP2 or val in OPAMP2) else HALVES1):
                 if all(k in pins for k in (o, a, b)): el.append(('A', f'{ref}{"AB"[i]}', pins[o], pins[a], pins[b]))

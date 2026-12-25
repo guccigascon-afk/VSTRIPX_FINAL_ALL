@@ -1,11 +1,12 @@
 """gmk.stage — S0–S2 stage gate evaluation and CLI (`gmk.py stage`)."""
-import json, os, re, subprocess, sys
+import json, os, re, shlex, subprocess, sys
 from gmk.core import (
     ART, CURVE_TYPES, HERE, VERSION,
     curve_evidence_err, find_ledger, gate_cfg, last_block,
     lib_cards, load_manifest, net_rows, OPENED, page_ok, project_files, read_text, schematic_gate, sha,
 )
-from gmk.sources import _sources_audit
+from gmk.sources import _sources_audit, src_part_todo
+from gmk.specs import specs_todo
 from gmk.spice import lib_tags
 import audit_netlist
 
@@ -88,8 +89,11 @@ def _check_models(root, cfg, manifest, kit_ledger):
     return issues
 
 
-def _eval_s0(root, text, cfg, rows):
+def _eval_s0(root, text, cfg, rows, schematic=True):
     issues = []
+    if schematic:
+        todo_ = specs_todo(root)
+        if todo_: issues.append(f'{len(todo_)} number(s) the maker prints have no row in targets.tsv: ' + '; '.join(x[3] for x in todo_) + f' -> `gmk.py anchor specs --root {shlex.quote(root)} >> targets.tsv`, or a line `# skip <src_id> <kind> <value>: <reason>` there')
     goal = _section_prefix(text, 'Đích và cách đo')
     if goal is None:
         issues.append('missing `## Đích và cách đo`')
@@ -195,6 +199,9 @@ def _eval_s1(root, text, cfg, rows, s0, schematic=True):
                     if st_ == 'NONE': notes.append(f'{n_} NOT RUN: {msg_}')
                     elif st_ != 'PASS': issues.append(f'{n_} ' + ('missing: ' if st_ == 'MISSING' else 'FAIL: ') + msg_)
 
+    if schematic:
+        for refs_, codes_, ids_ in src_part_todo(root):
+            issues.append(f'{refs_} {"/".join(codes_)}: nobody looked for its datasheet curves yet: search the row(s) {" ".join(ids_)} of `gmk.py sources plan`, then `gmk.py sources fetch datasheet <url> --plan {ids_[0]}` for each page opened (nothing there: it logs NOT_FOUND)')
     gmap = _section_prefix(text, 'Gap map')
     if gmap is None:
         if len(rows) < 2 and not cfg.get('dsp'):
@@ -273,8 +280,9 @@ def _next_dsp(root, rows):
         if m_ and os.path.basename(net['file']) in m_.group(0): io_ = (m_.group(1), m_.group(2)); break
     NL = f'{net["file"]} --models spice/models.lib --map sync_map.tsv --in {io_[0] if io_ else "<IN>"} --out {io_[1] if io_ else "<OUT>"}'
     hdr = [f for f in glob.glob(os.path.join(glob.escape(root), 'dsp', 'source', '*_dk.h')) if net['sha'][:8] in rd(f)[:400]]
-    dp, _ = find_ledger(root, None); gap_ok = bool(dp) and 'MODEL GAP' in rd(dp)
+    dp, _ = find_ledger(root, None); led_ = rd(dp) if dp else ''
     fq = {x for t in on('audit4b') for x in re.findall(r', ([0-9.]+) Hz @ -?[0-9.]+ dBu, Oracle', t)}
+    from gmk.gate.commands import gap_unwritten
     from gmk.gate.wrapper_gate import how_to
     from gmk.gate.validators import pots_to_move      # the second pot position `check --release` will ask for
     netp = os.path.join(root, net['file']); board = gate_cfg(rd(dp)).get('board') if dp else None
@@ -282,7 +290,7 @@ def _next_dsp(root, rows):
     one = pots_to_move(on('audit4b'), parts); to = lambda pre='': ','.join(f'{pre}{p}={x}' for p, (_, x) in one.items()); bridge = any("'pot_" in t for t in on('audit4b'))
     pots = f'--set {to()} --params ' + (to('pot_') if bridge else '<the control that turns it>') if one else ''
     steps = [
-        (any('=> PASS audit-diff' in t or ('=> MODEL GAP' in t and gap_ok) for f in files if os.path.basename(f).lower().startswith('audit_diff') for t in [rd(f)]), 'S3', f'so Oracle với ngspice (cần `=> PASS audit-diff`; nếu ra `=> MODEL GAP` thì ghi `MODEL GAP` + số vào Gap của DECISIONS.md): `gmk.py audit-diff {NL} --levels -10,0,10 > evidence/audit_diff.txt`'),
+        (any('=> PASS audit-diff' in t or ('=> MODEL GAP' in t and not gap_unwritten(t, led_)) for f in files if os.path.basename(f).lower().startswith('audit_diff') for t in [rd(f)]), 'S3', f'so Oracle với ngspice (cần `=> PASS audit-diff`; nếu ra `=> MODEL GAP` thì ghi `MODEL GAP` + số vào Gap của DECISIONS.md): `gmk.py audit-diff {NL} --levels -10,0,10 > evidence/audit_diff.txt`'),
         (any('oracle ngspice' in t for t in on('verify_cpp')), 'S3', f'kiểm C++: `gmk.py dk verify-cpp {NL} --oracle-spice > evidence/verify_cpp.txt`'),
         (any('=> os-pick: use' in t for t in on('os_pick')), 'S3', f'chọn oversampling nhẹ nhất chưa nghe ra: `gmk.py os-pick {NL} --set <pot> --levels <mức làm việc>,<mức ép mạnh nhất>` (nhiều nấc: `--config` như bridge)'),
         (bool(hdr), 'S3', f'sinh plugin: `gmk.py dk bridge {NL} --outdir dsp --name <ten> --os <N> [--linearize ...] (chép dòng `=> os-pick`, ghi vào `- emit:` của DECISIONS) --names "P1=Volume" [--vfs-out <V>]`, rồi `python3 dsp/run.py check`'),
@@ -310,7 +318,7 @@ def evaluate_stages(root='.', decisions=None, schematic=True):
     with open(dec, encoding='utf-8') as fh: text = fh.read()
     cfg = gate_cfg(text)
     rows = net_rows(text)
-    s0 = _eval_s0(root, text, cfg, rows)
+    s0 = _eval_s0(root, text, cfg, rows, schematic)
     s1 = _eval_s1(root, text, cfg, rows, s0, schematic)
     s2 = _eval_s2(root, text, cfg, rows, s1)
     if not s0['pass']:
