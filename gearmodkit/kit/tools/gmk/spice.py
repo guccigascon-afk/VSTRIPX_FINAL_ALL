@@ -185,7 +185,8 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                 # L43: the reverse branch is a behavioural source that conducts only for V(K,A) > 0 (a diode D_R would also leak IS_r*(1-exp(-V/vb)) ~ 1 uA at +0.2 V forward, which
                 # neither the datasheet nor ngspice's own breakdown has; dk.py applies the breakdown term only for v < 0 too). RS stays in series (internal node {ref}_zr).
                 kn_, an_ = n(P["K"]), n(P["A"]); mid_ = f'{ref}_zr' if rs_ > 0.0 else kn_
-                L += [f'.model {ref}_ZF D (IS={cd_["IS"]:g} N={cd_.get("N", 1.0):g} RS={cd_.get("RS", 0.0):g})',
+                cj_ = ''.join(f' {k_}={cd_[k_]:g}' for k_ in ('CJO', 'VJ', 'M', 'TT') if cd_.get(k_))      # the junction capacitance of the card; without one 10 pF, or .tran stops at the node between two back-to-back zeners (MP566: H3 the same to 0.01 dB for 1 to 165 pF)
+                L += [f'.model {ref}_ZF D (IS={cd_["IS"]:g} N={cd_.get("N", 1.0):g} RS={cd_.get("RS", 0.0):g}{cj_ if cd_.get("CJO") else " CJO=10p"})',
                       f'D{ref}_F {an_} {kn_} {ref}_ZF']
                 if rs_ > 0.0: L.append(f'R{ref}_ZRS {kn_} {mid_} {rs_:g}')
                 L.append(f'B{ref}_R {mid_} {an_} I=({isr_:.6g})*(exp(min(max(V({mid_},{an_}),0),{40 * vb_:.6g})/{vb_:.8g})-1)')
@@ -264,7 +265,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                 k, _, end = p.rpartition('_')
                 if end in ('TOP', 'BOTTOM'): w.setdefault(k, {})[end] = n(node)
             if not m or any(len(e) != 2 for e in w.values()): raise SystemExit(f'FAIL {ref}: cannot read transformer {val} {pins}')
-            a, b, lm, k_, dcp, dcs = xfmr_params(ref, val, fx, notes)
+            a, b, lm, k_, dcp, dcs, cw = xfmr_params(ref, val, fx, notes)
             names = []
             for kk, e in sorted(w.items()):
                 t = a if kk.startswith('P') else b
@@ -272,6 +273,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                 L += [f'R{ref}_{kk} {e["TOP"]} {ref}_{kk}_m {dcr}', f'L{ref}_{kk} {ref}_{kk}_m {e["BOTTOM"]} {lm * (t / a) ** 2}']
                 names.append(f'L{ref}_{kk}')
             L += [f'K{ref}_{i}{j} {names[i]} {names[j]} {k_}' for i in range(len(names)) for j in range(i + 1, len(names))]
+            if cw > 0: L += [f'C{ref}_{kk} {e["TOP"]} {e["BOTTOM"]} {cw}' for kk, e in sorted(w.items()) if not kk.startswith('P')]
         elif (val.upper() in subs or typ.upper() in subs) and not _single_sub_on_dip8(typ, val, subs):
             sc = val.upper() if val.upper() in subs else typ.upper(); ports = subs[sc]
             miss = [q for q in ports if q not in pins]
@@ -584,7 +586,15 @@ def cmd_spice(a):
         for l in o.splitlines():
             if re.match(r'\s*v\(', l.lower()) or 'error' in l.lower(): print(l.strip())
         if len(all_nodes) > 60: print(f'({len(all_nodes) - 60} more; --print X to select)')
-        got = set(re.findall(r'(?m)^\s*v\(([^)]*)\)\s*=', o.lower())); lost = [x for x in shown.split(',') if x.strip() and x.strip().lower() not in got and x.strip() not in gnd | {'0'}]
+        got = set(re.findall(r'(?m)^\s*v\(([^)]*)\)\s*=', o.lower())); deck_ = set(re.sub(r'(?m)^\*.*$', '', text.split('.control')[0]).lower().replace('(', ' ').replace(')', ' ').replace(',', ' ').split()); lost = [x for x in shown.split(',') if x.strip() and x.strip().lower() not in got and x.strip() not in gnd | {'0'}]
+        if lost and opt['--print'] and got:      # a node that only an open contact or a connector touches is in no line of the deck: nothing to read there, and nothing lost
+            tch_ = {}
+            for (b_, r_), (t_, _, p_) in audit_netlist.read(net)[0].items():
+                if not opt['--board'] or b_ in (opt['--board'], None):
+                    for nd in p_.values(): tch_.setdefault(nd.lower(), []).append(t_)
+            idle = [x for x in lost if x.strip().lower() in tch_ and x.strip().lower() not in deck_ and all(t_ in ('SWITCH', 'DG411', 'DG412', 'DG413', 'TESTPOINT', 'EDGE', 'HEADER', 'SOCKET') for t_ in tch_[x.strip().lower()])]
+            if idle: print(f'# not in the circuit at this --set (only open contacts and connectors): {" ".join(x.strip() for x in idle)}')
+            lost = [x for x in lost if x not in idle]
         if lost and opt['--print']: raise SystemExit(f'FAIL spice op: no voltage for {", ".join(lost)}: not a node of this deck, or ngspice stopped (its own lines are above)')
         if shown and not got or re.search(r'(?mi)^\s*error\b|interrupted due to error', o): raise SystemExit('FAIL spice op: ngspice stopped with an error (its own lines are above)')
         if lost: print(f'# no voltage (part not modelled, so the node is not in the deck): {", ".join(lost)}')
