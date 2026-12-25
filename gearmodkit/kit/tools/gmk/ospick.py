@@ -2,7 +2,7 @@
 Measure (not a listening test): error = product - Oracle (everything the product adds: alias, filter, gain), noise-to-mask ratio per Bark band against
 a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
 import hashlib, math, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
-from gmk.core import GMK, VERSION, build_cpp, read_text, rel_or_abs, sha, usage_exit
+from gmk.core import GMK, VERSION, build_cpp, read_text, rel_or_abs, resolve_vdl_base, sha, usage_exit
 from gmk.inputs import fail
 
 def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
@@ -436,7 +436,7 @@ def _os_pick(a, memo=None):
         if len(cfgs) > 1: return _os_pick_configs(argv0, {**opt, 'net': net}, cfgs, auto and not opt['--table'])
         opt['--set'] = cfgs[0][2]
     here = os.path.dirname(os.path.abspath(__file__)); kit = os.path.dirname(os.path.dirname(here))
-    base = opt['--base'] or os.path.join(os.path.dirname(kit), 'VDL_COMP_DSP_Base_1_0_4')
+    base = opt['--base'] or resolve_vdl_base(os.path.dirname(kit))
     if not os.path.isdir(base): sys.exit(f'FAIL os-pick: base {base} not found (--base)')
     gmk = os.path.join(os.path.dirname(here), 'gmk.py'); n = int(fs * sec)
     sigs = (*MUSIC, *(SINES if strict else ()))
