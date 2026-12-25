@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""s1_check.py bom-parse|bom-diff|op-compare|lvs ... (S1: parts list -> BOM.csv / netlist vs BOM / điểm DC / hai lần đọc schematic).
+"""s1_check.py bom-parse|bom-diff|op-compare|read2|lvs ... (S1: parts list -> BOM.csv / netlist vs BOM / điểm DC / hai lần đọc schematic).
 Chuyển từ gmk.py ở 0.14.0 (lệnh hiếm). Logic giữ nguyên; helper lấy từ gmk.py."""
-import os, re, sys
+import collections, math, os, re, statistics, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import audit_netlist, check_sync
 from gmk.core import REMOVED
@@ -636,6 +636,235 @@ def cmd_op_compare(a):
         sys.exit('FAIL op-compare: every test point is a rail you typed in, nothing was compared')
     print(f'PASS | op-compare: {n}/{n} test points within tolerance' + (f' ({n_fx} FIXTURE not counted)' if n_fx else ''))
 
+CLASS = {'R': 'R P RV VR RT TR', 'C': 'C CV', 'D': 'D CR LD LED ZD DZ Z', 'Q': 'Q T TR V', 'U': 'U IC VR OP A X'}
+TYPE = {'T': 'XFMR', 'SW': 'SWITCH', 'S': 'SWITCH', 'RLY': 'SWITCH', 'K': 'SWITCH', 'J': 'EDGE', 'CN': 'EDGE'}
+near = lambda a, b, t: abs(a[0] - b[0]) <= t and abs(a[1] - b[1]) <= t
+mid = lambda b: ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+size = lambda b: (b[2] - b[0], b[3] - b[1])
+gap = lambda a, b: math.hypot(max(0, a[0] - b[2], b[0] - a[2]), max(0, a[1] - b[3], b[1] - a[3]))      # between two boxes
+on = lambda p, b, t: b[0] - t <= p[0] <= b[2] + t and b[1] - t <= p[1] <= b[3] + t
+ends = lambda s: (s[:2], s[2:])
+prefix = lambda ref: re.match('[A-Za-z]*', ref)[0]
+spot = lambda no, p: f'{no}:{p[0]:.1f},{p[1]:.1f}'
+once = lambda pts, t: [p for i, p in enumerate(pts) if not any(near(p, q, t) for q in pts[:i])]
+def box(q): x, y = zip(*q); return min(x), min(y), max(x), max(y)
+def dark(c): c = c if isinstance(c, (list, tuple)) and c else [c or 0]; return (sum(c) / len(c) < .5) != (len(c) == 4)
+def depth(p, q):                                                 # of a place in a convex shape, < 0 outside
+    c = [((v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0])) / math.dist(u, v) for u, v in zip(q, q[1:] + q[:1])]; return max(min(c), -max(c))
+def tip(q):                                                      # of a triangle, between its equal sides, and the middle of its base
+    i = min(range(3), key=lambda i: abs(math.dist(q[i], q[i - 1]) - math.dist(q[i - 1], q[i - 2]))); return q[i - 1], mid(q[i] + q[i - 2])
+
+
+class Page:
+    def __init__(s, page, no):
+        s.segs, s.diag, s.dots, s.shapes, s.arcs = [], [], [], [], []      # segs: level and upright; shapes: [corners, dark?, box]
+        s.pic = sum(m['width'] * m['height'] for m in page.images) / page.width / page.height
+        s.th = th = statistics.median([c['size'] for c in page.chars] or [6]); s.eps = max(.3, .1 * th)      # letter height: the scale of the drawing
+        for o in page.lines + page.curves + page.rects:
+            q = [tuple(p) for p in o['pts']]; b = box(q); w, h = size(b); ops = ''.join(k[0] for k in o.get('path') or 'm'); blk = bool(o.get('fill') and dark(o.get('non_stroking_color'))); arc = re.search('[cvy]', ops)
+            if (o.get('dash') or ([],))[0]: continue
+            if arc and len(q) > 4 and abs(w - h) < .15 * w and blk and w < .8 * th: s.dots.append(mid(b))
+            elif arc and (len(q) < 5 or abs(w - h) >= .15 * w) or len(q) > 12: s.arcs.append(b)
+            elif 'h' in ops or o.get('fill') or o in page.rects or len(q) > 3 and near(q[0], q[-1], .05):
+                old = next((z for z in s.shapes if near(z[2], b, .3) and near(z[2][2:], b[2:], .3)), None)
+                if old: old[1] |= blk
+                else: s.shapes.append([[] if arc else [a for i, a in enumerate(q) if not near(a, q[i - 1], .05)], blk, b])
+            else:
+                for a, c in zip(q, q[1:]):
+                    w, h = sorted((abs(a[0] - c[0]), abs(a[1] - c[1])))
+                    if h > .4 * s.eps: s.segs.append(box((a, c))) if w < .1 else s.diag.append(a + c)
+        s.words = [(w['text'], (w['x0'], w['top'], w['x1'], w['bottom'])) for w in page.extract_words(x_tolerance_ratio=.3, y_tolerance=.25 * th)]; s.lines = [('', (0, 0, -99, -99))]
+        for t, b in sorted(s.words, key=lambda w: (round(w[1][3]), w[1][0])):      # the words of one line
+            l, c = s.lines[-1]
+            if abs(c[3] - b[3]) < .2 * th and -.3 * th < b[0] - c[2] < .7 * th: s.lines[-1] = l + t, c[:2] + b[2:]
+            else: s.lines.append((t, b))
+
+    def symbols(s):
+        """-> [(class, {pin: place}, box, what to look at)], bodies, ground signs. Shapes are looked for lying along x, then the page is turned; their strokes leave s.segs."""
+        th, eps, out, gone, ground = s.th, s.eps, [], set(), []
+        for T in (0, 1):
+            pt = (lambda p: p[::-1]) if T else tuple; fl = lambda b: pt(b[:2]) + pt(b[2:]); n0 = len(out)
+            segs, diag, shapes = [fl(b) for b in s.segs], [fl(b) for b in s.diag], [([pt(p) for p in q], k, fl(b)) for q, k, b in s.shapes]
+            level = [i for i, b in enumerate(segs) if size(b)[1] < .1]; tri = [(*tip(q), b) for q, k, b in shapes if k and len(q) == 3 and .3 * th < max(size(b)) < 2 * th]
+            put = lambda k, b, why='', **pins: out.append((k, {n.strip('_'): pt(p) for n, p in pins.items()}, fl(b), why))
+            lead = lambda p, g, t=eps: {i for i in level if on(p, segs[i], t) and abs(segs[i][1] - p[1]) < eps and max(segs[i][0] * g, segs[i][2] * g) > p[0] * g + .1}      # wires that leave p to the right (g = 1) or left (-1)
+            at = collections.defaultdict(list); seen = set(); key = lambda e: (round(e[0], 1), round(e[1], 1))
+            for i, d in enumerate(diag): [at[key(e)].append(i) for e in ends(d)]
+            for i in range(len(diag)):                           # zigzag: slanted strokes end to end
+                g, todo = [], [i]
+                while todo:
+                    if (j := todo.pop()) not in seen: seen.add(j); g += ends(diag[j]); todo += [k for e in ends(diag[j]) for k in at[key(e)]]
+                e = sorted(p for p in g if len(at[key(p)]) == 1)
+                if len(g) > 7 and len(e) == 2 and abs(e[0][1] - e[1][1]) < eps and (b := box(g))[1] + .3 < e[0][1] < b[3] - .3:
+                    w = [c for a, c, _ in tri if abs(a[0] - c[0]) < .1 and on(a, b, .6 * th)]; put('R', b, 'which end is HI?' if w else '', _1=e[0], _2=e[1], **({'W': w[0]} if w else {}))
+            bars = [(fl(b), None) for b in s.arcs] + [(b, i) for i, b in enumerate(segs)]
+            for q, k, b in shapes:
+                bars.append((b, None)); (w, h), y = size(b), mid(b)[1]
+                if len(q) == 4 and not k and 1.8 * h < w < 4 * th and h > .5 * th and lead((b[0], y), -1) and lead((b[2], y), 1): put('R', b, _1=(b[0], y), _2=(b[2], y))
+            bars = sorted(((b, i) for b, i in bars for w, h in [size(b)] if .6 * th < h < 3.2 * th and w < .34 * h), key=lambda z: z[0][0])      # short upright bars
+            for n, (a, i) in enumerate(bars):
+                w, h = size(a); x, y = c = mid(a)
+                for b, j in bars[n + 1:]:                        # capacitor: two equal bars, a wire at the outer face of each
+                    X, Y = mid(b); t = max(eps, w, size(b)[0])
+                    if abs(size(b)[1] - h) < .3 * h and .12 * h < X - x < .8 * h and abs(Y - y) < .08 * h and (l := lead((a[0], y), -1, t)) and (r := lead((b[2], Y), 1, t)): put('C', box((a[:2], b[2:])), 'a line runs through both plates' if l & r else '', _1=(a[0], y), _2=(b[2], Y)); gone |= {i, j} - {None}
+                for p, f, b in tri:                              # diode: a dark triangle with a bar at its tip
+                    g = 1 if p[0] > f[0] else -1
+                    if abs(p[1] - f[1]) < .1 and size(b)[0] > .5 * th and near(c, p, .3 * th) and h > .4 * size(b)[0] and lead(f, -g, .35 * th) and lead(p, g, .35 * th): gone |= {i} - {None}; put('Z' if any(near(e, f, .15 * th) for d in diag for e in ends(d) for f in ends(a)) else 'D', b, A=f, K=p)
+                leg = [(e, f) for d in diag for e, f in (ends(d), ends(d)[::-1]) if on(e, a, eps) and not on(f, a, .25 * th)]; ar = [z for l in leg for z in tri if on(mid(z[2]), box(l), .25 * th)]
+                if len(leg) == 2 and len(ar) == 1 and (leg[0][1][0] > x) == (leg[1][1][0] > x):      # transistor: two slanted legs on one side, the arrow is the emitter
+                    p, f, b = ar[0]; g = 1 if leg[0][1][0] > x else -1; (r, e), (_, k) = sorted(leg, key=lambda l: not on(mid(b), box(l), .25 * th)); base = [e for i in level for e in ends(segs[i]) if on(e, a, 2 * eps) and (x - e[0]) * g > -eps]
+                    if base: gone |= {i} - {None}; put('NPN' if math.dist(p, r) > math.dist(f, r) else 'PNP', box([r, e, k]), B=base[0], C=k, E=max(p, f, e, key=lambda z: math.dist(z, r)))
+                if len(lead(c, 1, w / 2 + eps) | lead(c, -1, w / 2 + eps)) == 1 and i not in gone and not any(on(c, fl(z[2]), eps + w) for z in out[n0:]) and (i is None or not any(j != i and on(e, b, eps) for j, b in enumerate(segs) for e in ends(a))):      # ground: a wire ends on the middle of a loose bar
+                    more = {j for b, j in bars if b != a and abs(mid(b)[0] - x) < 1.2 * th and abs(mid(b)[1] - y) < eps and size(b)[1] < h}; gone |= {i, *more} - {None}
+                    ground.append((pt(c), 'GND_BARS' if more else '0V' if any(near(e, a, eps) for d in diag for e in ends(d)) else 'GND_BAR', w / 2 + eps))
+        body = [(q, b) for q, _, b in s.shapes if len(q) in (3, 4) and 1.9 * th < min(size(b)) and b[2] - b[0] < 60 * th]
+        s.segs = [b for i, b in enumerate(s.segs) if i not in gone and not any(depth(mid(b), q) > .15 * th for q, _ in body)]; return out, body, ground
+
+
+def match(items, words, lim):
+    """{item number: word number}: nearest first, then swaps while the sum gets shorter; a free item may push a neighbour on to another word."""
+    ok = {(i, j): gap(b, w) + .1 * math.dist(mid(b), mid(w)) for i, b in enumerate(items) for j, (_, w) in enumerate(words) if gap(b, w) <= lim}; out = {}; go = True
+    for i, j in sorted(ok, key=ok.get):
+        if i not in out and j not in out.values(): out[i] = j
+    while go:
+        go = False
+        for i in range(len(items)):
+            for k in list(out):
+                j = out.get(i, min((j for j in range(len(words)) if (k, j) in ok and j not in out.values()), key=lambda j: ok[k, j], default=None))
+                if i != k and (i, out[k]) in ok and (k, j) in ok and (i not in out or ok[i, out[k]] + ok[k, j] < ok[i, j] + ok[k, out[k]] - 1e-6): out[i], out[k] = out[k], j; go = True
+    return out
+
+
+def read_eye(path):
+    """-> [(word, fields, [(pin, page, place)])]: a pin is given by its place, by nothing else."""
+    rows = []
+    for l in open(path, encoding='utf-8-sig').read().splitlines() if path else []:
+        f = l.split('#')[0].split()
+        if not f: continue
+        w = f[0] if f[0] in ('net', 'cut', 'skip') else 'part'; k = {'net': 2, 'part': 3}.get(w, 1); at = [re.fullmatch(r'(?:([^=?]+)=)?(\d+):([\d.]+),([\d.]+)', t) for t in (f[1:2] if w == 'skip' else f[k:])]
+        if w == 'skip' and len(f) > 2: at = [m for m in at if m]
+        elif '?' in f or not at or not all(at) or w == 'part' and not all(m[1] for m in at): sys.exit(f'FAIL read2: {path}: not completed, or a pin without a place P:X,Y: {l.strip()[:99]}')
+        rows.append((w, f[:k] if w == 'part' else f[1:2], [(m[1], int(m[2]), (float(m[3]), float(m[4]))) for m in at]))
+    return rows
+
+def cmd_read2(a):
+    """python3 kit/tools/extra/s1_check.py read2 <schematic.pdf> --bom BOM.csv -o sources/read2.net [--pages 1-3] [--ignore-file scope.tsv] [--eye rows.txt]
+      The second reading for `lvs`, from the vector lines of the PDF (needs pdfplumber), never from the first netlist: wires, dots, R, C, diodes, NPN/PNP, op-amps and boxes with numbered or named pins,
+      test points, ground signs, net names (equal name = one net on all pages); refs and values from the BOM. Lines that cross without a dot are not joined.
+      What it cannot read is an EYE line, rc 1, and <out>.eye holds draft rows with the place of every wire end: complete them from the drawing, run again with --eye. P:X,Y = page, points from the top left corner:
+        REF TYPE VALUE PIN=P:X,Y ..  a part     net NAME P:X,Y ..  one net     cut P:X,Y  the line is broken here     skip REF|P:X,Y why  no part of the circuit"""
+    import csv
+    a = list(a); opt = {'--bom': None, '-o': None, '--pages': '', '--ignore-file': None, '--eye': None}
+    for k in opt:
+        if k in a[:-1]: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if len(a) != 1 or not opt['--bom'] or not opt['-o']: sys.exit(cmd_read2.__doc__)
+    try: import pdfplumber
+    except ModuleNotFoundError as e: print(f'NOT RUN: "{sys.executable}" -m pip install {e.name}', file=sys.stderr); sys.exit(3)
+    try: doc = pdfplumber.open(a[0]).pages; bom = list(csv.DictReader(open(opt['--bom'], encoding='utf-8-sig', newline=''))); eye = read_eye(opt['--eye'])
+    except Exception as e: sys.exit(f'FAIL read2: {type(e).__name__}: {e}')
+    m = re.fullmatch(r'(\d+)(?:-(\d+))?', opt['--pages'] or f'1-{len(doc)}')
+    if not m or not 1 <= int(m[1]) <= int(m[2] or m[1]) <= len(doc): sys.exit(f'FAIL read2: --pages {opt["--pages"]}: the PDF has {len(doc)} page(s)')
+    val, off = {}, set()                                         # ref -> value; refs that are not wanted
+    for r in bom:
+        for x in (r.get('refs') or r.get('ref') or '').split():
+            val[x] = re.sub(r'\s', '', r.get('value_effective') or r.get('value_as_printed') or r.get('value') or '') or '-'
+            if (r.get('status') or 'fitted').lower() != 'fitted': off.add(x)
+    if not val: sys.exit(f'FAIL read2: no refs in {opt["--bom"]}')
+    if opt['--ignore-file']:
+        refs, errs = _ignore_file(opt['--ignore-file'], {}); off |= refs
+        if errs: sys.exit('\n'.join(errs))
+    unit = lambda t: t if t in val else t[:-1] if t[-1:].isalpha() and t[:-1] in val else None      # U1a -> U1
+    up = {}                                                      # union of wire pieces (page, number) and places
+    def find(k):
+        while up.setdefault(k, k) != k: k = up[k]
+        return k
+    def join(*ks): up.update({find(k): find(ks[0]) for k in ks})
+    parts, names, pages = {}, collections.defaultdict(list), {}; bad, draft, note, todo, lost, blocks, free = [], [], [], [], [], [], []
+    by_eye = {f[0] for w, f, _ in eye if w in ('part', 'skip')}; done = set(by_eye); halves = set()
+    def add(ref, typ, v, pins): parts.setdefault(ref, (typ, v, []))[2].extend(pins.items())
+    for no in range(int(m[1]), int(m[2] or m[1]) + 1):
+        P = Page(doc[no - 1], no); th, eps = P.th, P.eps
+        if not P.segs: bad.append(f'page {no}: no vector lines' + ', a scan' * (P.pic > 0) + ': read it by eye'); continue
+        if P.pic: (bad if P.pic > .25 else note).append(f'page {no}: a picture covers {P.pic:.0%}, it was not read')
+        for c in [c for w, _, pl in eye if w == 'cut' for _, pg, c in pl if pg == no]:
+            P.segs = [s for b in P.segs for s in ([b] if not on(c, b, eps) else [b[:2] + (c[0] - eps, b[3]), (c[0] + eps,) + b[1:]] if size(b)[0] > size(b)[1] else [b[:3] + (c[1] - eps,), (b[0], c[1] + eps) + b[2:]]) if min(size(s)) >= 0]
+        syms, body, ground = P.symbols(); S = P.segs; pages[no] = P; flat = [size(b)[0] > size(b)[1] for b in S]; used = set(); cross = []
+        dot = lambda p: any(near(p, d, eps) for d in P.dots); goes_on = lambda p, i: any(j != i and flat[j] == flat[i] and on(p, b, eps) for j, b in enumerate(S))      # line i continues behind p
+        for i, b in enumerate(S):
+            find((no, i))
+            for j, c in enumerate(S[:i]):
+                hit = [(e, x, y) for x, y in ((i, j), (j, i)) for e in ends(S[x]) if on(e, S[y], eps)]; p = max(b[0], c[0]), max(b[1], c[1]); e, x, y = hit[0] if hit else (p, 0, 0)
+                if not hit and on(p, b, 0) and on(p, c, 0) and not dot(p) or hit and flat[i] != flat[j] and not dot(e) and goes_on(e, x) and (len(hit) == 1 or goes_on(e, y)): cross.append(e)      # a crossing, maybe drawn in pieces
+                elif hit: join((no, i), (no, j))
+        for d in P.dots: join((no, d), *[(no, i) for i, b in enumerate(S) if on(d, b, eps)])
+        if cross := once(cross, eps): (note if P.dots else bad).append(f'page {no}: {len(cross)} crossing(s) without a dot, ' + ('not joined' if P.dots else f'and no dot on the page: joined? {spot(no, cross[0])}'))
+        def at(p, t=0):                                          # the net at a place
+            t = max(t, eps); used.update(e for b in S for e in ends(b) if near(e, p, 1.5 * t)); join((no, p), *[(no, i) for i, b in enumerate(S) if on(p, b, t)]); return no, p
+        refs = [w for w in P.words if unit(w[0])]; taken = set()
+        def name_it(boxes, cls, lim):                            # the ref of each symbol, or None
+            lab = [w for w in refs if w[1] not in taken and prefix(w[0]) in CLASS[cls].split()]; got = match(boxes, lab, lim * th); taken.update(lab[j][1] for j in got.values()); return [lab[got[i]][0] if i in got else None for i in range(len(boxes))]
+        for cls, kinds in (('R', 'R'), ('C', 'C'), ('D', 'DZ'), ('Q', ('NPN', 'PNP'))):
+            sy = [x for x in syms if x[0] in kinds]
+            for (k, pins, b, why), r in zip(sy, name_it([x[2] for x in sy], cls, 3.5)):
+                ks = {n: at(p, .3 * th * (cls in 'CD')) for n, p in pins.items()}; done.add(r)
+                if not r: lost.append((no, k, b, ks.values()))
+                elif {r, unit(r)} & (by_eye | off): pass
+                elif why: bad.append(f'{r}: {why}'); draft.append(f'cut {spot(no, mid(b))}  # {r}: {why}' if k == 'C' else f'{r} POT {val[unit(r)]} ?={spot(*ks["1"])} W={spot(*ks["W"])} ?={spot(*ks["2"])}  # HI, LO')
+                else: add(r, {'D': 'DIODE', 'Z': 'ZENER'}.get(k, k), val[unit(r)], ks)
+        own = [next((w for w in refs if on(mid(w[1]), b, 0)), None) for _, b in body]; taken.update(w[1] for w in own if w); rest = [b for (_, b), w in zip(body, own) if not w]; out = dict(zip(rest, name_it(rest, 'U', 2.5)))
+        for (q, b), w in zip(body, own):                         # box, op-amp: the pin of a wire end is the number beside it; in a box else the name inside
+            edge = lambda p: -.3 * th < depth(p, q) < .2 * th; e = once([p for s in S for p, f in (ends(s), ends(s)[::-1]) if edge(p) and not edge(f)], eps); r = w[0] if w else out[b]; done.add(r); halves.add(r); ks = [at(p) for p in e]
+            for lab, lim in ([w for w in P.words if r and re.fullmatch(r'\d{1,2}', w[0])], 1.6), ([l for l in P.lines if len(q) == 4 and on(mid(l[1]), b, 0)], 2):
+                if got := {i: lab[j][0].upper() for i, j in match([p + p for p in e], lab, lim * th).items()}: break
+            if not e or r and {r, unit(r)} & (by_eye | off): continue
+            pins = {got.get(i, i): k for i, k in enumerate(ks)}
+            if not r: (blocks if len(got) == len(e) else lost).append((no, 'box', b, pins if len(got) == len(e) else ks))
+            elif len(got) < len(e): bad.append(f'{r}: a pin without a number'); draft.append(f'{r} {val[unit(r)]} {val[unit(r)]} ' + ' '.join(f'{got.get(i, "?")}={spot(*k)}' for i, k in enumerate(ks)))
+            else: add(unit(r), 'REG_ADJ' if {*pins} == {'IN', 'OUT', 'ADJ'} else val[unit(r)], val[unit(r)], pins)
+        for p, n, t in ground: names[n].append(at(p, t))
+        loose = lambda: [e for i, b in enumerate(S) for e in ends(b) if e not in used and not any(j != i and on(e, c, eps) for j, c in enumerate(S))]
+        # an outline at the end of a wire is a sign: test point, supply, net name; pointing down without a text: ground
+        solid = [b for _, b in body] + [x[2] for x in syms]; small = [(q, b) for q, k, b in P.shapes if not k and max(size(b)) < 7 * th and .3 * th < min(size(b)) < 3 * th and not any(on(b, c, eps) and on(b[2:], c, eps) for c in solid)]
+        text = [l for l in P.lines if re.match(r'(?!\d+[^V\d]).*[A-Za-z]', l[0]) and (l[0][:2] == 'TP' or not any(on(mid(c), l[1], 0) for _, c in refs))]; port = [(e, *h[0]) for e in loose() if (h := [x for x in small if gap(e + e, x[1]) < .3 * th])]; got = match([x[2] for x in port], text, 2.2 * th)
+        for i, (e, q, b) in enumerate(port):
+            t, c = text[got[i]] if i in got else ('', b)
+            if len(q) == 3 and tip(q)[0][1] > tip(q)[1][1] + .2 * th and (not t or gap(b, c) > 1.3 * th): names['0V'].append(at(e))
+            elif not t: continue
+            elif unit(t): taken.add(c); done.add(t); add(t, 'TESTPOINT', '-', {'1': at(e)}) if t not in off | by_eye else 0
+            else: names[t.upper()].append(at(e))
+        free += [(no, e) for e in loose()]; todo += [(no, t, b) for t, b in refs if b not in taken and not {t, unit(t)} & (by_eye | off)]
+    for no, k, b, g in blocks:                                   # a block drawn on another page: its pins carry the names that stand there
+        if all(n in names for n in g): [names[n].append(k) for n, k in g.items()]
+        else: lost.append((no, k, b, g.values()))
+    for w, f, pl in eye:
+        ks = {}
+        for n, pg, p in pl if w in ('part', 'net') else []:
+            t = pages[pg].th if pg in pages else 0; c = [(math.dist([max(b[i], min(p[i], b[i + 2])) for i in (0, 1)], p), (pg, i)) for i, b in enumerate(pages[pg].segs if t else [])] + [(math.dist(k[1], p), k) for k in list(up) if k[0] == pg and isinstance(k[1], tuple)]; d, ks[n or len(ks)] = min(c, key=lambda z: z[0], default=(9, 0))
+            if d > t: sys.exit(f'FAIL read2: {opt["--eye"]}: {" ".join(f)} {n or ""}: no wire at {spot(pg, p)}')
+            free = [x for x in free if x[0] != pg or math.dist(x[1], p) > t]
+        if w == 'part': add(unit(f[0]) if f[0] in halves else f[0], *f[1:], ks)      # U1a: one half of U1
+        if w == 'net': names[f[0]] += ks.values()
+    for ks in names.values(): join(*ks)
+    for r, (_, _, p) in parts.items():
+        if any(n == o and find(k) != find(l) for i, (n, k) in enumerate(p) for o, l in p[:i]): bad.append(f'{r}: one pin number on two nets')
+        if len(p) == 2 and r not in by_eye and find(p[0][1]) == find(p[1][1]): bad.append(f'{r}: both pins on one net')
+    for no, k, b, ks in lost:
+        if not any(pg == no and on(p, b, pages[no].th) for w, _, pl in eye if w != 'cut' for _, pg, p in pl): bad.append(f'{k} symbol at {spot(no, mid(b))} has no ref beside it'); free += ks
+    todo = [x for x in todo if x[1] not in done]; rows = [[] for _ in todo]
+    for no, e in dict.fromkeys(free):
+        d, i = min(((gap(e + e, b), i) for i, (pg, _, b) in enumerate(todo) if pg == no), default=(9e9, 0)); far = d > 7 * pages[no].th; (draft if far else rows[i]).append(('# loose wire end ' if far else '?=') + spot(no, e))
+    for (no, t, _), r in zip(todo, rows): bad.append(f'{t}: page {no}, unknown shape'); draft.insert(0, f'{t} {TYPE.get(prefix(t), "?")} {val[unit(t)]} ' + ' '.join(r))
+    if miss := [r for r in val if r not in off | {unit(t) for t in done | {x[1] for x in todo} if t}]: bad.append('in the BOM, not on these pages: ' + ' '.join(miss))
+    g = [n for n in ('0V', 'GND_BAR', 'GND_BARS') if n in names]
+    if len({find(names[n][0]) for n in g}) > 1: note.append(f'ground signs kept apart: {" ".join(g)}')
+    label = {find(names[n][0]): n for n in sorted(names, key='0V'.__eq__)}; nets = {k: label.get(k, f'N{i}') for i, k in enumerate(dict.fromkeys(find(k) for _, _, p in parts.values() for _, k in p), 1)}
+    with open(opt['-o'], 'w', encoding='utf-8') as fh:
+        fh.write(f'# second reading by s1_check.py read2, {os.path.basename(a[0])} sha256 {check_sync.sha_file(a[0], 8)}' + f': INCOMPLETE, {len(bad)} EYE point(s)' * bool(bad) + '\n.section MAIN 1\n' + ''.join(f'{r} {t} {v} ' + ' '.join(f'{n}={nets[find(k)]}' for n, k in dict(p).items()) + '\n' for r, (t, v, p) in parts.items()))
+    print('\n'.join(['NOTE ' + x for x in note] + ['EYE ' + x for x in bad]))
+    rows = opt['-o'] + '.eye' + '2' * (opt['--eye'] == opt['-o'] + '.eye')
+    if bad: open(rows, 'w', encoding='utf-8').write('\n'.join(draft) + '\n')
+    print(f'{"FAIL" if bad else "PASS"} read2 | {len(parts)} parts ({sum(w == "part" for w, _, _ in eye)} by eye), {len(nets)} nets -> {opt["-o"]}' + f' | {len(bad)} EYE point(s), draft rows in {rows}' * bool(bad)); sys.exit(1 if bad else 0)
+
 _SETUP = 'foreach s {1 2} { foreach c [cells list -all -circuit$s] { if {[string match -nocase np_* $c]} { permute "-circuit$s $c" p0 p1 } } }\n'      # R, C, L have no direction
 
 def _lvs_spice(net, board):
@@ -645,10 +874,11 @@ def _lvs_spice(net, board):
     if errs or not rows: sys.exit(f'FAIL lvs: {net} ' + ('is no clean netlist: ' + '; '.join(map(str, errs[:3])) if errs else 'holds no part' + (f' on board {board}' if board else '')))
     for (b, ref), (kind, val, pins) in rows.items():
         if len(pins) < 1: sys.exit(f'FAIL lvs: {net}: {ref} has no pin')
-        if kind in ('R', 'C', 'C_BP', 'C_POL', 'L'):
+        kind = {'C_BP': 'C', 'D': 'DIODE'}.get(kind, kind)      # two names of one symbol
+        if kind in ('R', 'C', 'C_POL', 'L'):
             try: val = f'{check_sync.si(val):.6g}'
             except (ValueError, KeyError, TypeError): pass
-        ps = sorted(pins.items()); cell = re.sub(r'\W', '_', ('NP_' if kind in ('R', 'C', 'C_BP', 'L') else 'PP_') + f'{kind}_{val}_' + '_'.join(p for p, _ in ps)); cells[cell] = len(ps)
+        ps = sorted(pins.items()); cell = re.sub(r'\W', '_', ('NP_' if kind in ('R', 'C', 'L') else 'PP_') + f'{kind}_{val}_' + '_'.join(p for p, _ in ps)); cells[cell] = len(ps)
         body.append(f'X{b or ""}_{ref} ' + ' '.join(f'NC_{b or ""}_{ref}_{p}' if n == '-' else n for p, n in ps) + ' ' + cell)
     return ''.join(f'.subckt {c} ' + ' '.join(f'p{i}' for i in range(n)) + '\n.ends\n' for c, n in cells.items()) + '.subckt top\n' + '\n'.join(body) + '\n.ends\n'
 
@@ -683,7 +913,7 @@ def cmd_lvs(a):
     sys.exit(0 if ok else 1)
 
 if __name__ == '__main__':
-    cmds = {'bom-parse': cmd_bom_parse, 'bom-diff': cmd_bom_diff, 'op-compare': cmd_op_compare, 'lvs': cmd_lvs}
+    cmds = {'bom-parse': cmd_bom_parse, 'bom-diff': cmd_bom_diff, 'op-compare': cmd_op_compare, 'read2': cmd_read2, 'lvs': cmd_lvs}
     if sys.argv[1:2] == ['wire-diff']: sys.exit('FAIL `wire-diff` was removed from the kit: ' + REMOVED['wire-diff'])     # also what `check` prints for an old Gate key `wire_args:`
     if len(sys.argv) < 2 or sys.argv[1] not in cmds: sys.exit(__doc__)
     cmds[sys.argv[1]](sys.argv[2:])

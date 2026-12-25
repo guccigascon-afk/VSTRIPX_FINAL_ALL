@@ -7,11 +7,11 @@ Trước khi tự viết script hoặc đọc bằng mắt: chạy `gmk.py tools
 | Đồ thị trong PDF hoặc ảnh → CSV | **WebPlotDigitizer** (`WPD`, AGPL, chạy tách riêng, không chép vào kit hay plugin) | JJ E88CC trang 2, 23/12/2026, so với nét vector của chính PDF (2 đường, phần Ia > 1 mA): lệch trung vị 0,13 %, tối đa 1,34 %. Số đọc mắt cũ của cùng đồ thị (18 điểm): 9,1 % / 18,8 % |
 | Chữ, bảng số trong PDF | `pdftotext -layout`, `pdfplumber` | dùng trong `gmk.py sources` |
 | PDF có nét vector hay chỉ là ảnh quét | `pdf_curve.py list <pdf> --page N`; `pdfimages -list <pdf>`; WPD `vectors <pdf> --page N` (cần trình duyệt) | JJ E88CC: có nét vector; EF86 Philips, 6AS6 Tung-Sol: ảnh quét |
-| Đường cong vẽ bằng nét vector trong PDF → CSV | **`tools/extra/pdf_curve.py`** (cần `pip install pdfplumber`, không cần trình duyệt), xem mục dưới | Motorola 500 mW DO-35 (6-101) hình 11, đường 5,1 V, 11 điểm so với script đọc riêng: lệch tối đa 0,024 %. PDF dựng từ công thức: tối đa 0,01 %. Nét tô kín (không có nét kẻ): OEP A262A3E issue 7 trang 2, 4 đồ thị ra 4 đường; đường đáp tuyến và đường tổn hao, đọc riêng từng hình, khớp nhau trong 0,010 dB (201 tần số) |
+| Đường cong vẽ bằng nét vector trong PDF → CSV | **`tools/extra/pdf_curve.py`** (cần `pip install pdfplumber`, không cần trình duyệt), xem mục dưới | Motorola DO-35 (6-101) hình 11: lệch tối đa 0,024 %; nét tô kín OEP A262A3E: hai đường khớp trong 0,010 dB |
+| Bản vẽ schematic bằng nét vector → netlist lần 2 | **`s1_check.py read2`**, xem mục netgen | So với netlist đọc tay, chưa điền dòng nào: MP573 62/75 net đúng, TS500 85/90, 1176 Rev D 64/70; phần còn lại là `EYE` hoặc dấu đất, tên nguồn vẽ khác nhau. TS500 điền 20 linh kiện: `match uniquely`, trừ chữ taper P1, P2 |
 | CSV → `.MODEL` | `fit_curve.py`, kiểm bằng `gmk.py curve-check`; diode, zener (có `NBV`), BJT, JFET fit thẳng trên ngspice (cần cài ngspice). `--ia-min AMP` bỏ điểm nhỏ hơn bậc đọc của máy đo và in số điểm đã bỏ (bằng chứng có bỏ điểm kiểu này không cho VERIFIED); `--loss soft_l1` chỉ dùng khi có vài điểm số hóa hỏng | `test_fit_closed_loop.py`: card biết trước → ngspice → nhiễu 1,5 % → fit. Zener cần ít nhất 3 điểm ngược và vài điểm thuận |
 | Đường cong đèn → card PENTODE/TRIODE | **VTSpicer** (`4109code/vtspicer`, MIT), model `koren`, chạy bằng Node, xem mục dưới; triode còn có `fit_curve.py triode`, đọc thẳng `.utd` | EF86 Philips, 210 điểm Ia: trung vị 3,29 %, tối đa 24,3 % (`curve-check`). Khớp đường cong chưa đủ: card đó cho gain tầng RC thấp 1,7 đến 7,0 dB so với bảng datasheet, nên phải so thêm bảng tầng khuếch đại bằng `gmk.py spice ac` |
-| File đo đèn uTracer `.utd` → subckt SPICE | [`safe-tube-model-fit`](https://github.com/ivanshyu/safe-tube-model-fit) (MIT), chỉ để đối chiếu | Cùng 210 điểm EF86, công thức `derk`: trung vị 1,16 % (tốt hơn), tối đa 35,2 % (xấu hơn). Phương trình của nó không có trong runtime của kit, nên card không dùng được cho `dk` |
-| Số đo đèn thật (`.utd`) | [`audio-projects/tube-models`](https://github.com/audio-projects/tube-models), thư mục `src/test-assets` | ECC81, ECC82, ECC83 (155 đến 186 hàng), PF86 nối triode (217 hàng). Repo không có file giấy phép: đừng chép vào kit. Không có E88CC, 6AS6, EF86 nối pentode |
+| Số đo đèn `.utd` (uTracer) | `tube-models`, để đối chiếu `safe-tube-model-fit`: link ở `kit/tools.tsv` | tube-models: ECC81, ECC82, ECC83, PF86 nối triode; không giấy phép, đừng chép vào kit. Card `derk` (EF86: trung vị 1,16 %, tối đa 35,2 %) không chạy được trong `dk` |
 | Hai lần đọc schematic có ra cùng một mạch không | **netgen** (`netgen-lvs`, GPL, chạy tách riêng), xem mục dưới | TS500 golden so với bản chép nhóm dây độc lập: 198 linh kiện, 153 net, `match uniquely`. Đổi R6 5k6 thành 56k, nối sai R7, đảo D3, bỏ C5: báo lệch 4/4 |
 | Mô phỏng | `gmk.py spice` (ngspice), `gmk.py dk` | selftest |
 
@@ -27,17 +27,7 @@ Mọi tool ở `kit/tools.tsv`. Làm từ trên xuống, dừng khi có số c�
 
 Trang nhiều số đo mà không nêu máy đo, mạch đo, ảnh chụp thì chưa phải bằng chứng: đối chiếu với nguồn thứ hai.
 
-Đo 23/12/2026 từ một máy đám mây, số ký tự chữ đọc được:
-
-| Trang | `sources fetch` (urllib) | Playwright | trafilatura | Crawl4AI |
-|---|---|---|---|---|
-| soundskulptor.com, topic 101 | 7439 | 7168 | 1564 | 21003 (markdown) |
-| soundonsound.com, review MP573 | 8597 | 8777 | 4797 | 24996 (markdown) |
-| onsemi MJE15032 (PDF) | 36314 byte | không mở PDF | không đọc PDF | chưa thử |
-| groupdiy.com | 403 | 403 | 0 | không thử tiếp |
-| diyaudio.com | trang kiểm tra bot, 71 | trang kiểm tra bot, 52 | 51 | không thử tiếp |
-| skills.sh, trang tìm | 653 | 4691 | chưa thử | chưa thử |
-| registry.modelcontextprotocol.io | 437 | 16058 | chưa thử | chưa thử |
+Đo 23/12/2026 từ máy đám mây: `sources fetch` đọc đủ soundskulptor.com, soundonsound.com và PDF onsemi; groupdiy.com trả 403, diyaudio.com trả trang kiểm tra bot; skills.sh và registry.modelcontextprotocol.io chỉ đủ chữ khi có Playwright.
 
 ## netgen: so hai lần đọc schematic
 
@@ -45,23 +35,25 @@ Trang nhiều số đo mà không nêu máy đo, mạch đo, ảnh chụp thì c
 ```
 python3 -I kit/tools/extra/s1_check.py lvs netlist/X_R1.net sources/read2.net --save evidence/netgen.txt
 ```
+Bản đọc lần 2 lấy từ nét vector của chính bản vẽ:
+```
+python3 -I kit/tools/extra/s1_check.py read2 banve.pdf --bom sources/BOM.csv --ignore-file sources/scope.tsv -o sources/read2.net
+```
+Chỗ không đọc được là dòng `EYE` (rc 1): nhìn bản vẽ, điền dòng nháp trong `read2.net.eye`, chạy lại với `--eye <bản chép>`; không mở netlist lần 1 khi điền. Bản quét: đọc mắt.
+
 ĐẠT chỉ khi có `Result: Circuits match uniquely.` và rc 0 (netgen tự nó trả 0 cả khi lệch, tool đọc kết quả thay cho rc). Lệch thì tool in chỗ lệch: soi lại đúng chỗ đó trên bản vẽ. Hai bản cùng đọc sai một chỗ thì netgen không thấy: vẫn phải `bom-diff` và `op-compare`. Máy không cài được: Gate `- netgen: NONE <lý do>`.
 
 ## pdf_curve.py: đường vẽ bằng nét vector trong PDF
 
-Thử tool này trước WebPlotDigitizer. Đọc được cả đường vẽ bằng hình tô kín (Excel, driver in: mảnh tứ giác, thanh mảnh, hoặc một viền khép kín), `list` ghi `filled` cuối dòng. Ví dụ đường 5,1 V của hình VZ-IZ (trục I log), rồi nửa thuận của cùng card:
+Thử tool này trước WebPlotDigitizer; chạy không tham số để xem đủ cờ. Đọc được cả đường vẽ bằng hình tô kín (Excel, driver in), `list` ghi `filled` cuối dòng.
 ```
 T="python3 -I kit/tools/extra/pdf_curve.py"
-$T list d.pdf --page 5                      # số thứ tự các đường, vị trí lưới, chữ số nhãn trục; --box x0,y0,x1,y1 để lọc một đồ thị
-$T list d.pdf --page 5 --line 7             # tọa độ các điểm của đường 7
+$T list d.pdf --page 5 [--line 7]           # số thứ tự các đường, vị trí lưới, chữ số nhãn trục
 $T read d.pdf --page 5 --line 7 --x 124.4=-1,496.6=-16,298.1=-8 --y 217.9=-1e-4,93.9=-1e-2,155.9=-1e-3 --ylog --src ID --out z.csv
-$T read d.pdf --page 4 --line 356,23:5-8 --x 336.2=0.4,549.5=1.1,427.6=0.7 --y 650.3=1e-3,554.7=1e-1,602.4=1e-2 --ylog --y-in 1e-3,2e-2 --src ID --out z.csv --append
 ```
-- Mốc trục = vị trí đường lưới, không phải tâm chữ số. Mốc thứ ba là mốc kiểm: lệch quá 0,3 % thì FAIL (sai mốc, hoặc quên `--xlog`/`--ylog`). Dòng nghịch: ghi giá trị trục âm.
-- Đồ thị biến áp, đáp tuyến: `--xlog`, `--cols f_hz=x,fr_db=y`. Đường bị cắt khúc: đọc từng khúc, `--append`.
-- Không đọc được: ảnh quét (`list` in `image` hoặc FAIL), nét đứt bằng hình tô kín → WebPlotDigitizer, mục dưới.
-- `356,23:5-8` = đường giữa của đường 356 (min) và điểm 5 đến 8 của đường 23 (max).
-- Đèn, transistor: mỗi đường một lệnh, `--cols vg_v=-2,va_v=x,ia_a=y`, từ đường thứ hai thêm `--append`.
+- Mốc trục = vị trí đường lưới, không phải tâm chữ số; mốc thứ ba là mốc kiểm. Dòng nghịch: ghi giá trị trục âm.
+- Đồ thị biến áp, đáp tuyến: `--xlog`, `--cols f_hz=x,fr_db=y`. Đèn, transistor: mỗi đường một lệnh, `--cols vg_v=-2,va_v=x,ia_a=y`, từ đường thứ hai thêm `--append`.
+- Ảnh quét, nét đứt bằng hình tô kín: không đọc được → WebPlotDigitizer, mục dưới.
 
 ## WebPlotDigitizer
 
@@ -99,17 +91,8 @@ im = Image.open(src).convert('L').transpose(Image.ROTATE_270).crop(tuple(map(int
 im = im.point(lambda p: 0 if p < 128 else 255)
 im.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5)).save(dst)
 ```
-`w/spec.json` (tọa độ px đọc trên `w/open.png`; mỗi đường một mục trong `datasets`, `near` = chỗ đường đó cắt hàng y = 911):
-```
-{"name": "e88", "images": ["open.png"],
- "axes": [{"name": "P", "type": "xy", "xLog": false, "yLog": false,
-   "calibration": {"x1": [95.6, 991, 0], "x2": [1506.1, 992.7, 300], "y1": [95.6, 991, 0], "y2": [96.3, 56.7, 20]},
-   "checks": [{"px": [801, 991.8], "x": 150}, {"px": [800, 524.4], "y": 10}]}],
- "datasets": [{"name": "Vg0", "axes": "P", "extract": {"algorithm": "curves", "color": "#000000", "distance": 120,
-   "ignoreGrid": false, "box": [99, 60, 1503, 986], "params": {"near": [131, 911], "step": 10}}}]}
-```
-`near` x cho Vg 0 đến -10 V: 131, 241, 386, 532, 687, 821, 948, 1062, 1179, 1309, 1436. `ignoreGrid` phải là `false` vì lưới đã bị xóa.
-Kết quả so với 375 điểm số hóa bằng script riêng (hai cách khớp nhau, chưa phải sự thật): phủ 357 điểm, Ia > 1 mA lệch trung vị 0,45 %, tối đa 3,5 %. Không xóa lưới: phủ 0 đến 2 điểm. Tool vẫn báo `check FAILED` ở 10 đường vì đoạn sát trục hoành (dưới khoảng 1 mA) bị thiếu: đừng dùng đoạn đó.
+`w/spec.json` theo mẫu trong `SKILL.md` của WPD: tự khai bốn điểm trục và hai điểm `checks` (px đọc trên `w/open.png`), mỗi đường một mục `datasets` với `"algorithm": "curves"`, `"ignoreGrid": false` (lưới đã xóa), `near` = chỗ đường đó cắt một hàng ngang chung, `step` 10.
+So với 375 điểm số hóa bằng script riêng: phủ 357 điểm, Ia > 1 mA lệch trung vị 0,45 %, tối đa 3,5 %; không xóa lưới: phủ 0 đến 2 điểm. Đoạn dưới khoảng 1 mA bị thiếu (`check FAILED` ở 10 đường): đừng dùng đoạn đó.
 
 Dòng đầu CSV đưa vào kit: `# src=<id> page=<p> method=plot tool=WebPlotDigitizer`. PDF vector: `method=vector tool=...`. Bảng số in sẵn: `method=table`.
 `fit_curve.py` và `gmk.py curve-check` từ chối `method=plot` không ghi `tool=`, hoặc ghi `tool=eye`.
@@ -137,19 +120,6 @@ console.log(`.MODEL NAME PENTODE (MU=${f(p.MU)} EX=${f(p.EX)} KG1=${f(p.KG1 / 2)
 `w: 1 / r[5]` = sai số tương đối (bỏ đi thì tối đa 41,7 %). Card in ra vẫn là UNVERIFIED cho tới khi `curve-check` và datasheet xác nhận.
 
 ## Đã thử hoặc đã xem, không dùng
-Bốn skill số hóa khác, cùng ảnh JJ E88CC trang 2 (7 đường cùng màu trên lưới cùng màu), so với nét vector của PDF, phần Ia > 1 mA. Mỗi tool lấy cách chạy tốt nhất trong các cách đã thử:
+Bốn skill số hóa khác và `pdf-mcp`, cùng ảnh JJ E88CC trang 2: số đo ở `kit/tools.tsv` (`gmk.py tools NO`), sai tối đa 69 % đến 743 % vì nhảy sang đường lưới cùng màu; WebPlotDigitizer 2,2 %.
 
-| Tool | Số đường ra | Lệch trung vị | Lệch tối đa |
-|---|---|---|---|
-| **WebPlotDigitizer** `run`, `curves` | 7 | 0,18 % | 2,2 % |
-| [`atomisticskills`](https://github.com/learningmatter-mit/atomisticskills) general-plot-digitizer, mỗi đường một khung | 6 | 1,27 % | 743 % |
-| [`quantumbfs`](https://github.com/quantumbfs/claude-code-skills) digitize-plots | 1 | 1,17 % | 69 % |
-| [`scientific-plot-digitizer`](https://github.com/huangjn58/scientific-plot-digitizer), mỗi đường một khung | 7 | 33,6 % | 743 % |
-| [`thu-digitizer`](https://github.com/rimagination/thu-digitizer), `continuity` | 7 | 8,95 % | 695 % |
-
-Sai lớn là do nhảy sang đường lưới: không tool nào trong bốn tool tách được đường cong cùng màu với lưới.
-
-- `pdf-mcp` 3.10.0: từ chối cả E88CC JJ lẫn EF86 Philips ("no valid tick-series axes").
-- `fl4p/datasheet-chart-digitizer`: chỉ có họ đồ thị MOSFET, không có giấy phép; chưa chạy.
-- `easyeda/spice-model-skill` (Apache-2.0): dựng macromodel SPICE cho IC, không số hóa đồ thị; chưa chạy.
-- `AutoLineDigitizer` (LineFormer): app desktop; chưa chạy.
+Chưa chạy: `fl4p/datasheet-chart-digitizer` (chỉ MOSFET, không giấy phép), `easyeda/spice-model-skill` (macromodel cho IC), `AutoLineDigitizer` (app desktop).

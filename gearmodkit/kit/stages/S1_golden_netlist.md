@@ -10,7 +10,7 @@
 2. `python3 -I <kit>/tools/extra/s1_check.py`:
    - `bom-parse <partslist> -o sources/BOM.csv`, soát `not read`, rồi `gmk.py sources plan` (theo linh kiện, `- family:`); mở cả bản cũ, tìm đồ thị
    - `bom-diff <net> BOM.csv [--allow ..] [--ignore-file ..]`, cờ ở Gate `- bom_args:`
-   - Đọc schematic lần 2 độc lập: `lvs <net> <lần 2.net> --save evidence/netgen.txt`
+   - Đọc lần 2: `read2` (`EYE`: mắt), `lvs <net> <lần 2.net> --save evidence/netgen.txt`
    - `op-compare <net> <tp.tsv> --models .. --map ..` (rail tự gõ: không tính), Gate `- op_args:`
 3. Triage `## Gap`: `gmk.py spice ac <net> ... --sens 20%`, `spice thd` + `ear a.csv b.csv`. Dưới Bỏ qua → đóng; UNVERIFIED dưới ngưỡng ghi `D2 <MODEL> UNVERIFIED: dưới ngưỡng (<lệnh>, <số>)`; nghe ra → thang 7 bậc, `fit_curve.py`.
 4. Model nghe ra `* gmk: VERIFIED` chưa có đường cong: `gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P]` (lệch >10% → `fit_curve.py`; CSV cần `# src=<id> page=<p> method=table` mới `VERIFIED`, đồ thị: `method=plot tool=<tên>`, thiếu `tool=` là FAIL, giữ `UNVERIFIED`).
