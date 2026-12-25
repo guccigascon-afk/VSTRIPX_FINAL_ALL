@@ -774,7 +774,7 @@ def _page_key(u, lang=''):
 
 def _src_attach_cmd(root, rest):
     opt = {'--plan': None, '--text': None}; shots = []; quotes = []; rc = 0; pages = []
-    for k, l in (('--shot', shots), ('--quote', quotes)):
+    for k, l in {'--shot': shots, '--quote': quotes}.items():
         while k in rest: l.append(_pop_opt_val(rest, k))
     for k in list(opt):
         if k in rest: opt[k] = _pop_opt_val(rest, k)
