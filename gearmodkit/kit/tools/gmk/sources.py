@@ -358,10 +358,18 @@ def _src_append(root, cls, target, evfile_rel, res, note, act='OPENED'):
     lines.append('\t'.join([sid, cls, target, act, datetime.date.today().isoformat(), evfile_rel, sha(os.path.join(root, evfile_rel)), res, note or '-']))
     open(lp, 'w', encoding='utf8').write('\n'.join(lines) + '\n'); return sid
 
+def _pop_opt_val(args, flag):
+    i = args.index(flag)
+    if i + 1 >= len(args) or not args[i + 1] or args[i + 1].startswith('--'):
+        sys.exit(f'FAIL {flag} needs an argument')
+    val = args[i + 1]
+    del args[i:i + 2]
+    return val
+
 def _src_log_cmd(root, rest):
     opt = {'--evidence': None, '--result': None, '--plan': None, '--note': ''}
     for k in list(opt):
-        if k in rest: i = rest.index(k); opt[k] = rest[i + 1]; del rest[i:i + 2]
+        if k in rest: opt[k] = _pop_opt_val(rest, k)
     if len(rest) != 2 or not opt['--evidence'] or opt['--result'] not in ('FOUND', 'NOT_FOUND'): sys.exit(cmd_sources.__doc__)
     cls, target = rest
     if cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} must be one of {_SRC_CLASSES}')
@@ -391,7 +399,7 @@ def _src_log_cmd(root, rest):
 
 def _src_grep_cmd(root, rest):
     plan = None
-    if '--plan' in rest: i = rest.index('--plan'); plan = rest[i + 1]; del rest[i:i + 2]
+    if '--plan' in rest: plan = _pop_opt_val(rest, '--plan')
     _, _, rows = _src_plan(root)
     if rest: pat = rest[0]
     else:
@@ -420,12 +428,16 @@ def _src_grep_cmd(root, rest):
 _UA_DEFAULT = 'gmk-sources/1.0'
 _WALL_RX = re.compile(r'(please (log ?in|sign ?in)|you (must|need to) (be )?(logged|log ?in|sign)|captcha|verify you are human|access denied|enable javascript|403 forbidden|just a moment|attention required)', re.I)   # NOT bare 'login': every forum page has a LOGIN link in its nav
 
+def _fetch_ua():
+    return (os.environ.get('GMK_FETCH_UA') or '').strip() or _UA_DEFAULT
+
 def _src_save_imgs(root, sid, base, imgs, cap=12):
     """download the content images of a captured page next to its evidence (so the agent can LOOK at them with Read); -> [header lines]"""
     import urllib.parse; out = []; evd = os.path.join(root, 'sources', 'ev')
+    ua = _fetch_ua()
     for k, u in enumerate(imgs[:max(cap * 4, 48)], 1):
         if len(out) >= cap: break
-        st, ct, b = _http_get(urllib.parse.urljoin(base, u), _UA_DEFAULT)
+        st, ct, b = _http_get(urllib.parse.urljoin(base, u), ua)
         d = _png_dims(b) if st == 200 else None
         if st != 200 or not d or len(b) < 2000: continue
         ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{len(out) + 1}{ext}'; open(os.path.join(evd, fn), 'wb').write(b)
@@ -520,10 +532,11 @@ def _js_shell(st, ct, raw, tx):
 
 def _robots_ok(url):
     import urllib.parse, urllib.robotparser
-    p = urllib.parse.urlsplit(url); st, _, raw = _http_get(f'{p.scheme}://{p.netloc}/robots.txt', _UA_DEFAULT, 20)
+    ua = _fetch_ua()
+    p = urllib.parse.urlsplit(url); st, _, raw = _http_get(f'{p.scheme}://{p.netloc}/robots.txt', ua, 20)
     if st in (404, 410): return True
     if st != 200: return False
-    r = urllib.robotparser.RobotFileParser(); r.parse(raw.decode('utf8', errors='replace').splitlines()); return r.can_fetch(_UA_DEFAULT, url)
+    r = urllib.robotparser.RobotFileParser(); r.parse(raw.decode('utf8', errors='replace').splitlines()); return r.can_fetch(ua, url)
 
 def _http_render(url):
     """Optional step: page after JavaScript, from Playwright's Chromium. None when Playwright is not installed (nothing changes then)."""
@@ -540,12 +553,13 @@ def _http_render(url):
 def _src_fetch_cmd(root, rest):
     opt = {'--plan': None, '--quote': None}
     for k in list(opt):
-        if k in rest: i = rest.index(k); opt[k] = rest[i + 1]; del rest[i:i + 2]
+        if k in rest: opt[k] = _pop_opt_val(rest, k)
     if len(rest) != 2: sys.exit(cmd_sources.__doc__)
     cls, url = rest
     if cls not in _SRC_CLASSES or cls in ('repo', 'project'): sys.exit(f'FAIL class {cls!r}: fetch is for designer-forum|build-thread|bench|patent|datasheet|web (repo -> `sources grep`, project -> `sources log`)')
     kws = _src_kw(root, cls, url, opt['--plan']); wb = os.environ.get('GMK_WAYBACK', 'https://web.archive.org/web/2/')
-    chain = [('direct', url, _UA_DEFAULT), ('wayback', wb + url, _UA_DEFAULT)]
+    ua = _fetch_ua()
+    chain = [('direct', url, ua), ('wayback', wb + url, ua)]
     log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False; barred = False
     for name, u, ua in chain:   # `browser` is inserted after `direct` below, only for a JavaScript page
         st, ct, raw = _http_get(u, ua) if name != 'browser' else ua; why = f':{ct}' if name == 'browser' and not raw else ''
@@ -633,9 +647,9 @@ def _png_dims(b):
 
 def _src_attach_cmd(root, rest):
     opt = {'--plan': None, '--quote': None, '--text': None}; shots = []
-    while '--shot' in rest: i = rest.index('--shot'); shots.append(rest[i + 1]); del rest[i:i + 2]
+    while '--shot' in rest: shots.append(_pop_opt_val(rest, '--shot'))
     for k in list(opt):
-        if k in rest: i = rest.index(k); opt[k] = rest[i + 1]; del rest[i:i + 2]
+        if k in rest: opt[k] = _pop_opt_val(rest, k)
     if len(rest) != 2 or not opt['--text']: sys.exit(cmd_sources.__doc__)
     cls, url = rest
     if cls in ('repo', 'project') or cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} not attachable')
@@ -704,7 +718,7 @@ def cmd_sources(a):
     a = list(a)
     root = '.'
     if '--root' in a:
-        i = a.index('--root'); root = a[i + 1]; del a[i:i + 2]
+        root = _pop_opt_val(a, '--root')
     if not a or a[0] not in ('init', 'add', 'check', 'audit', 'plan', 'log', 'grep', 'fetch', 'attach'): sys.exit(cmd_sources.__doc__)
     mode = a[0]; rest = a[1:]
     if mode == 'plan': sys.exit(_src_plan_cmd(root))
@@ -734,9 +748,9 @@ def cmd_sources(a):
         return
     page, note = '-', ''
     if '--page' in rest:
-        i = rest.index('--page'); page = rest[i + 1]; del rest[i:i + 2]
+        page = _pop_opt_val(rest, '--page')
     if '--note' in rest:
-        i = rest.index('--note'); note = rest[i + 1]; del rest[i:i + 2]
+        note = _pop_opt_val(rest, '--note')
     undo = None
     if '--not-excerpt' in rest:
         i = rest.index('--not-excerpt'); undo = ' '.join(re.sub(r'<[^>]*>', '', (rest[i + 1:i + 2] or [''])[0]).split()); del rest[i:i + 2]
