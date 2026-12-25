@@ -105,7 +105,8 @@ def pdf():
     chk('the PDF itself is kept under the name of its URL and in the manifest, page of the quote and URL noted', re.search(rf'(?m)^mp573-manual-02\tfile\t{C}\t\S+\t\w{{64}}\t2\t{re.escape(U)}$', man()) and open(os.path.join(TD, P, C), 'rb').read() == A and 'sources PASS' in gmk('sources', 'check', '--root', P)[1], man())
     gmk('sources', 'add', 'mp573-manual-02', C, '--page', '2', '--drawing', '--root', P); m = man(); rc, o = at(U, a, *QA); chk('again: still one entry, `--drawing` stays', rc == 0 and man() == m and '\tdrawing\t' in m, (rc, o, man()))
     f = put('q/res.txt', f'[Resource from Firecrawl at {W}/b.pdf] Binary content (application/pdf, 13KB) saved to /tmp/else/blob.pdf\n{{"metadata":{{"statusCode":200}}}}'); put('q/blob.pdf', mkpdf(page('TS500 maximum output', *fill)), 'wb'); rc, o = at(f, '--quote', 'line 7 of the manual says nothing'); chk('the text Firecrawl saves beside a PDF names URL and file', rc == 0 and rows(P)[-1][2] == f'{W}/b.pdf#browser' and '\tsources/docs/b.pdf\t' in man(), (rc, o))
-    put('f/x1.pdf', mkpdf(page('X1', *fill)), 'wb'); put('f/x2.pdf', mkpdf(page('X2', *fill[::-1])), 'wb'); rc, o = at(f'{W}/dl/', 'f', '--quote', 'line 8 of the manual says nothing'); chk('a folder of PDFs under one URL folder', rc == 0 and [x[2] for x in rows(P)[-2:]] == [f'{W}/dl/x1.pdf#browser', f'{W}/dl/x2.pdf#browser'], (rc, o))
+    put('f/x1.pdf', mkpdf(page('X1', *fill)), 'wb'); put('f/x2.pdf', mkpdf(page('X2', *fill[::-1])), 'wb'); b4 = log(); rc, o = at(f'{W}/dl/', 'f', '--quote', 'line 8 of the manual says nothing'); chk('NEG a folder of PDFs: no URL is made up from their names', rc == 1 and all(f'no URL for this file ({n})' in o for n in ('x1.pdf', 'x2.pdf')) and log() == b4, (rc, o))
+    rc, o = at(f'{W}/dl/x1.pdf', 'f/x1.pdf', f'{W}/dl/x2.pdf', 'f/x2.pdf', '--quote', 'line 8 of the manual says nothing'); chk('several PDFs, each behind its URL', rc == 0 and [x[2] for x in rows(P)[-2:]] == [f'{W}/dl/x1.pdf#browser', f'{W}/dl/x2.pdf#browser'], (rc, o))
     b4 = log(); rc, o = at(f'{W}/sch-04.pdf', put('p/sch.pdf', mkpdf(page('R1 10k') + ' 50 50 m 300 300 l S'), 'wb')); chk('a drawing or a scan without text: kept, NOT logged as opened, rc 2, next command printed', rc == 2 and log() == b4 and '\tsources/docs/sch-04.pdf\t' in man() and 'NOT logged' in o and '--drawing' in o, (rc, o))
     b4 = log(), man(), rd(P, 'sources/fetch_ledger.tsv')
     def no(what, body, want, *a): rc, o = at(f'{W}/mp573-n.pdf', put('p/n.pdf', body, 'wb'), *a); chk('NEG ' + what, rc == 1 and re.search(f'(?m)^FAIL .*(?:{want})', o) and 'Traceback' not in o and (log(), man(), rd(P, 'sources/fetch_ledger.tsv')) == b4 and not os.path.exists(os.path.join(TD, P, 'sources/docs/mp573-n.pdf')), (rc, o))
@@ -113,6 +114,7 @@ def pdf():
     rc, o = at(U, put('p/other.pdf', mkpdf(page('MP573 maximum output level is +26 dBu, issue 3', *fill, *fill)), 'wb'), *QA); chk('NEG another file under a kept name: refused, the first stays', rc == 1 and re.search('(?m)^FAIL .*another file', o) and (log(), man()) == b4[:2] and open(os.path.join(TD, P, C), 'rb').read() == A, (rc, o))
     rc, o = at(a, *QA); chk('NEG a PDF without its URL', rc == 1 and re.search('(?m)^FAIL .*URL', o) and log() == b4[0], (rc, o))
     gmk('sources', 'add', 'ex', put('p/ex.pdf', mkpdf(page('EX9', *fill)), 'wb'), '--excerpt', '--root', P); b4 = log(); rc, o = at(f'{W}/ex9.pdf', 'p/ex.pdf', '--quote', 'line 7 of the manual says nothing'); chk('NEG a file recorded as an excerpt is not logged as opened', rc == 1 and 'excerpt' in o and log() == b4, (rc, o))
+    h = hashlib.sha256(open(os.path.join(TD, 'p/ex.pdf'), 'rb').read()).hexdigest(); put('pd/sources/manifest.tsv', man().replace(h, h[:12].upper())); rc, o = at(f'{W}/ex9.pdf', 'p/ex.pdf', '--quote', 'line 7 of the manual says nothing'); chk('NEG the same with 12 hex of the sha in the manifest', rc == 1 and 'excerpt' in o and log() == b4, (rc, o))
 
 
 def blocked():
@@ -146,6 +148,26 @@ def failed():
     n = log(); rc, o = at(ap(b | dict(fetch=dict(loadedUrl=U, httpStatusCode=404)))); chk('NEG Apify, the page itself answered 404', rc == 1 and '404' in o and log() == n, (rc, o)); rc, o = at(ap(b | dict(fetch=dict(loadedUrl=f'{W}/login', httpStatusCode=200)))); chk('NEG Apify, sent on to a login page', rc == 1 and 'login' in o and log() == n, (rc, o))
 
 
+def moved():
+    """audit R, H5: a page that ended on another address (a parked domain, the front page) was logged OPENED for the address that was asked"""
+    P = proj('mo'); U = f'{W}/threads/zx98.1'; log = lambda: (rd(P, 'sources/search_log.tsv'), rd(P, 'sources/fetch_ledger.tsv'))
+    def at(asked, final, *a, how='fire', **md):
+        T = TXT('MP573'); d = dict(fire=dict(markdown=T, metadata=dict(sourceURL=asked, url=final, statusCode=200) | md), tiny=dict(results=[dict(url=asked, final_url=final, text=T)], errors=[]), apify=dict(url=asked, markdown=T, fetch=dict(loadedUrl=final)))[how]
+        return gmk('sources', 'attach', 'web', *a, put('c/mo.json', json.dumps(d)), *Q('MP573'), '--root', P)
+    for f in ('https://parked.example/', W + '/', W + '/threads/other.2', W + '/threads/ZX98.1', 'https://forum.maker.example/threads/zx98.1', U + '?page=2', W + '/en/threads/zx98.1'):
+        for a in ((), (U,)): b4 = log(); rc, o = at(U, f, *a); chk(f'NEG sent on to {f}{", asked URL named" if a else ""}: not logged, the final URL is named', rc == 1 and re.search(f'(?m)^FAIL .*{re.escape(f)}(?!\\w)', o) and log() == b4, (rc, o))
+    for how in ('tiny', 'apify'): b4 = log(); rc, o = at(U, 'https://parked.example/', how=how); chk(f'NEG the same from {how}', rc == 1 and 'https://parked.example/' in o and log() == b4, (rc, o))
+    b4 = log(); rc, o = at(W + '/i.php?topic=83.0', W + '/i.php'); chk('NEG a dead topic sent to the index', rc == 1 and log() == b4, (rc, o))
+    b4 = log(); rc, o = at(W + '/de/x', W + '/en/x', language='en'); chk('NEG from one language to another', rc == 1 and log() == b4, (rc, o))
+    rc, o = at(U, W + '/threads/zx98-1.html', W + '/threads/zx98-1.html'); chk('the final URL named: logged under it', rc == 0 and rows(P)[-1][2] == W + '/threads/zx98-1.html#browser', (rc, o))
+    for what, a, f, md in (('https, www, slash, case of the host', 'http://maker.example/a/B', 'https://www.Maker.example/a/B/', {}), ('front page with and without its slash', W, W + '/', {}), ('order of the query', W + '/i.php?a=1&b=2', W + '/i.php?b=2&a=1', {}), ('a session id', W + '/i.php?topic=3', W + '/i.php?PHPSESSID=0a1b&topic=3', {}),
+                           ('%20', W + '/a%20b', W + '/a b', {}), ('the language that the page declares', W + '/x/y', W + '/en-us/x/y', dict(language='en')), ('the same, taken away', W + '/en/x', W + '/x', dict(language='en-US'))):
+        rc, o = at(a, f, **md); chk(f'the same page: {what}', rc == 0 and rows(P)[-1][2] == a + '#browser', (rc, o))
+    b4 = log(); rc, o = at(U, U, status=404); chk('NEG metadata.status 404', rc == 1 and '404' in o and log() == b4, (rc, o)); rc, o = at(U, U, status='published'); chk('metadata.status of an article is no HTTP status', rc == 0, (rc, o))
+    put('fo/readme.txt', TXT('MP573')); b4 = log(); rc, o = gmk('sources', 'attach', 'web', W + '/', 'fo', *Q('MP573'), '--root', P); chk('NEG a file of a folder that does not say its URL: none is made up from its name', rc == 1 and re.search('(?m)^FAIL .*no URL.*readme', o) and log() == b4, (rc, o))
+    put('c/two.json', json.dumps(dict(results=[dict(url=f'{W}/{w}', text=TXT(w)) for w in ('MP573', 'TS500')]))); b4 = log(); rc, o = gmk('sources', 'attach', 'web', 'c/two.json', '--shot', put('c/s.png', b'x', 'wb'), *Q('MP573'), *Q('TS500'), '--root', P); chk('NEG one --shot, two pages', rc == 1 and 'belongs to one page' in o and log() == b4, (rc, o))
+
+
 def handover():
     """1176, second person: 13 PDFs of the maker were gone, the manifest had no URL, each was searched again by hand; `sources add` put another file under an old id without a word"""
     import http.server, threading
@@ -169,7 +191,9 @@ def handover():
     rc, o = go('refetch'); chk('without an id: every missing file, rc 1 while one is left', rc == 1 and re.search('(?m)^FAIL b', o) and re.search('(?m)^FAIL d', o) and not re.search(r'(?m)^\w+ [ac]\b', o), (rc, o))
     web['/e.pdf'] = A + b'%e'; put('ha/sources/e.pdf', A + b'%e', 'wb'); go('add', 'e', 'sources/e.pdf', '--url', S + '/e.pdf'); os.remove(f('e.pdf')); rc, o = go('refetch'); chk('NEG a good file after a failed one does not turn rc to 0', rc == 1 and 'restored e' in o and 'FAIL b' in o, (rc, o))
     put('ha/sources/d.pdf', b'mine', 'wb'); rc, o = go('refetch', 'd', put('dl/d.pdf', A + b'%d', 'wb')); chk('NEG another file already stands there: not overwritten', rc == 1 and open(f('d.pdf'), 'rb').read() == b'mine', (rc, o))
-    put('ha/sources/manifest.tsv', man() + f'evil\tfile\t../out.pdf\t2026-12-25\t{hashlib.sha256(A).hexdigest()}\t1\t{S}/a.pdf\n'); rc, o = go('refetch', 'evil'); chk('NEG a manifest that points outside the project writes nothing there', rc == 1 and not os.path.exists(os.path.join(TD, 'out.pdf')), (rc, o)); srv.shutdown()
+    put('ha/sources/manifest.tsv', man() + f'evil\tfile\t../out.pdf\t2026-12-25\t{hashlib.sha256(A).hexdigest()}\t1\t{S}/a.pdf\n'); rc, o = go('refetch', 'evil'); chk('NEG a manifest that points outside the project writes nothing there', rc == 1 and not os.path.exists(os.path.join(TD, 'out.pdf')), (rc, o));
+    put('ha/sources/manifest.tsv', m + f'../../../../esc\tfile\tsources/z.pdf\t2026-12-25\t{"0" * 64}\t1\t{S}/a.pdf\n'); rc, o = go('refetch', '../../../../esc'); kept = re.search(r'kept as (\S+),', o); chk('NEG an id with ../ : what came stays inside the project', rc == 1 and kept and '..' not in kept.group(1) and not [x for x in os.listdir(TD) + os.listdir(os.path.join(TD, P)) if x.startswith('esc')], (rc, o))
+    web['/w.html'] = b'<p>\r\nMP573\r\n</p>\r\n'; put('ha/sources/w.html', web['/w.html'], 'wb'); go('add', 'w', 'sources/w.html', '--url', S + '/w.html'); os.remove(f('w.html')); rc, o = go('refetch', 'w'); chk('a text with CRLF: the same file is taken back, byte for byte', rc == 0 and os.path.isfile(f('w.html')) and open(f('w.html'), 'rb').read() == web['/w.html'], (rc, o)); srv.shutdown()
 
 
 def version():
@@ -181,6 +205,6 @@ def version():
     rc, o = add('m', 'sources/m.txt', '--new-version', 'issue 2 corrects R5'); chk('--new-version "<reason>": replaced, the old sha and the reason stay in the row', rc == 0 and re.search(rf'(?m)^m\tfile\t.*\twas sha256 {old[:12]}: issue 2 corrects R5$', man()), (rc, o, man()))
 
 
-ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector, pdf=pdf, blocked=blocked, failed=failed, handover=handover, version=version)
+ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector, pdf=pdf, blocked=blocked, failed=failed, moved=moved, handover=handover, version=version)
 for n_ in sys.argv[2:] or ROWS: print(n_ + ': ' + ROWS[n_].__doc__); ROWS[n_]()
 print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)

@@ -685,11 +685,10 @@ def _src_refetch(root, rest):
         else:
             st, _, b = _http_get(url, _fetch_ua())
             if st != 200: print(f'FAIL {sid}: {url} gave {st or b.decode(errors="replace")[:80]}. Use {_conn_call(url)}, then `gmk.py sources refetch {sid} <saved file>{tail}'); continue
-        h = hashlib.sha256(b).hexdigest()
+        safe = re.sub(r'[^\w-]+', '_', sid); rel = f'sources/ev/_pending/{safe}_{hashlib.sha256(b).hexdigest()[:8]}{os.path.splitext(to)[1]}'; new = os.path.join(root, rel); os.makedirs(os.path.dirname(new), exist_ok=True); open(new, 'wb').write(b); h = sha(new)
         if not h.startswith(e['sha'].lower()):
-            rel = f'sources/ev/_pending/{sid}_{h[:8]}{os.path.splitext(to)[1]}'; os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True); open(os.path.join(root, rel), 'wb').write(b)
-            print(f'FAIL {sid}: another version: recorded sha256 {e["sha"][:12]}, this one is {h[:12]} (kept as {rel}, {sid} unchanged). Read it; to use it: `gmk.py sources add {sid}_2 {rel} --page <N>' + (f' --url {shlex.quote(url)}' if url else '') + tail); continue
-        os.makedirs(os.path.dirname(to), exist_ok=True); open(to, 'wb').write(b); left -= 1; print(f'restored {sid}: {e["target"]}, sha256 as recorded')
+            print(f'FAIL {sid}: another version: recorded sha256 {e["sha"][:12]}, this one is {h[:12]} (kept as {rel}, {sid} unchanged). Read it; to use it: `gmk.py sources add {safe}_2 {rel} --page <N>' + (f' --url {shlex.quote(url)}' if url else '') + tail); continue
+        os.makedirs(os.path.dirname(to), exist_ok=True); os.replace(new, to); left -= 1; print(f'restored {sid}: {e["target"]}, sha256 as recorded')
     return int(left > 0)
 
 def _pdf_text(fp):
@@ -704,7 +703,7 @@ def _pdf_blank(fp):
 def _pdf_place(root, fp, url):
     """-> (manifest id, path from root, already in the manifest?) for a PDF from this URL. Writes nothing; FAIL when the name is taken or the file is an excerpt."""
     from urllib.parse import unquote, urlsplit
-    h = sha(fp); ents = load_manifest(os.path.join(root, 'sources', 'manifest.tsv'), root)[0]; old = next((k for k, e in ents.items() if e['sha'] == h), None)
+    h = sha(fp); ents = load_manifest(os.path.join(root, 'sources', 'manifest.tsv'), root)[0]; old = next((k for k, e in ents.items() if len(e['sha']) > 7 and h.startswith(e['sha'].lower())), None)
     if old and ents[old]['kind'] == 'excerpt': sys.exit(f'FAIL {old} records this file as an excerpt, not an opened document. Not logged.')
     if old: return old, ents[old]['target'], True
     stem = re.sub(r'\W+$|\.pdf$', '', re.sub(r'[^\w.-]+', '_', unquote(os.path.basename(urlsplit(url).path)))) or 'doc'; rel = f'sources/docs/{stem}.pdf'; to = os.path.join(root, rel)
@@ -731,7 +730,7 @@ def _conn_fail(x, md):
         err = d.get('error') or d.get('isError')
         if err: return str(err)[:200]
         for k, v in d.items():
-            if v is not None and (k in ('success', 'ok') or d is x and k == 'status' or re.fullmatch(r'(?:http_?)?status_?code|http_?status|requestStatus', k, re.I)) and not isinstance(v, (dict, list)) and not _OK_RX.fullmatch(str(v).strip()): return f'HTTP {v}' if str(v)[:1].isdigit() else f'{k} {v}'
+            if v is not None and (k in ('success', 'ok') or k == 'status' and (d is x or re.match(r'\d', str(v))) or re.fullmatch(r'(?:http_?|page)?status_?code|http_?status|requestStatus', k, re.I)) and not isinstance(v, (dict, list)) and not _OK_RX.fullmatch(str(v).strip()): return f'HTTP {v}' if str(v)[:1].isdigit() else f'{k} {v}'
     return ''
 
 def _conn_pages(raw):
@@ -756,7 +755,7 @@ def _conn_pages(raw):
             why = bad or next(filter(None, (_conn_fail(v, {}) for v in x.values() if isinstance(v, dict) and v is not md)), '') or str(errs)[:200] * bool(errs)
             why = why or ('' if k else 'an excerpt or a search result, not the page' if any(x.get(e) for e in ('excerpts', 'description', 'snippet')) else 'no text of the page in the result')
             if not why and any(re.search(r'/(?:log-?in|sign-?in|register)\b', u, re.I) for u in urls[1:] if u != urls[0]): why = f'sent on to a login page {urls[-1]}'
-            out.append(dict(urls=urls, text=t, why=why, cut=bool(x.get('next') or x.get('truncated')))); return
+            out.append(dict(urls=urls, text=t, why=why, cut=bool(x.get('next') or x.get('truncated')), lang=str(md.get('language')))); return
         errs = errs if isinstance(errs, list) else [errs]; own = [e['url'] for e in errs if isinstance(e, dict) and isinstance(e.get('url'), str)]
         out.extend(dict(urls=[e['url']], text='', why=str(e.get('error') or e)[:200], cut=False) for e in errs if isinstance(e, dict) and isinstance(e.get('url'), str))
         if len(own) < len(errs): bad = bad or f'errors {errs}'[:200]      # which page failed is not said
@@ -767,6 +766,12 @@ def _conn_pages(raw):
     walk(d, ''); return out or none('JSON with no page in it')
 _BOX = ('data', 'results', 'items', 'content', 'pages', 'web', 'news')
 
+def _page_key(u, lang=''):
+    """the page a URL names: without http(s), www, case of the host, last slash, order of the query, session id, and the language that the page declares"""
+    from urllib.parse import unquote
+    h, p, q = re.match(r'https?://(?:www\.)?([^/?#]*)([^?#]*)\??([^#]*)', u, re.I).groups(); p = unquote(p).rstrip('/'); m = re.match(r'/([a-z]{2})(?:[-_][a-z]{2})?(?=/|$)', p, re.I)
+    return re.sub(r':(80|443)$', '', h.lower()), p[m.end():] if m and m[1].lower() == lang[:2].lower() else p, sorted(x for x in unquote(q).split('&') if x and not x.startswith('PHPSESSID='))
+
 def _src_attach_cmd(root, rest):
     opt = {'--plan': None, '--text': None}; shots = []; quotes = []; rc = 0; pages = []
     for k, l in (('--shot', shots), ('--quote', quotes)):
@@ -774,29 +779,32 @@ def _src_attach_cmd(root, rest):
     for k in list(opt):
         if k in rest: opt[k] = _pop_opt_val(rest, k)
     cls, *todo = [*rest, *([opt['--text']] if opt['--text'] else [])] or ['']; url = None; files = []
-    for x in todo:      # a URL names the file after it; one that ends in / names the folder the files came from
+    for x in todo:      # a URL names the file after it; the files of a folder must say theirs: a file name is no URL
         if re.match(r'https?://', x, re.I): url = x; continue
         d = next((d for d in (x, os.path.join(root, x)) if os.path.isdir(d)), None)
-        files += [(url, os.path.join(d, f), True) for f in sorted(os.listdir(d)) if f[0] != '.' and os.path.isfile(os.path.join(d, f))] if d else [(url, _src_path(root, x, 'file', True), False)]; url = None
+        files += [(None, os.path.join(d, f)) for f in sorted(os.listdir(d)) if f[0] != '.' and os.path.isfile(os.path.join(d, f))] if d else [(url, _src_path(root, x, 'file', True))]; url = None
     if not files or url: sys.exit(cmd_sources.__doc__)
     if cls in ('repo', 'project') or cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} not attachable')
-    bare = lambda u: re.sub(r'^https?://(?:www\.)?|/$', '', u.split('#')[0], flags=re.I)
-    for u, f, many in files:
+    key = lambda u, g: _page_key(u, g.get('lang', ''))
+    for u, f in files:
         raw = open(f, encoding='utf8', errors='replace').read(); name = os.path.basename(f); m = re.match(r'\[Resource from .+? at (https?://\S+)\] Binary content \([^)]*\) saved to (\S+)', raw)
         if m: f = _src_path(root, os.path.join(os.path.dirname(f), os.path.basename(m.group(2))), 'file', True)      # Firecrawl says beside the PDF where it came from
         if open(f, 'rb').read(5) == b'%PDF-': tx, why = _pdf_text(f); got = [dict(urls=[m.group(1)] if m else [], text=tx, why=why or ('' if tx.strip() or not _pdf_blank(f) else 'a blank PDF'), cut=False, pdf=f)]
         else: got = _conn_pages(raw)
         if got is None: got = [dict(urls=[], text=_html_text(raw)[0] if re.match(r'\s*<(?:!doctype|html)', raw, re.I) else raw, why='', cut=False)]; name = ''
-        if many and u: u = None if any(g['urls'] for g in got) else u.rstrip('/') + '/' + os.path.basename(f)
+        for g in got: us = g['urls']; g['end'] = next((v for v in us[::-1] if key(v, g) != key(us[0], g)), next(iter(us), None))      # where it was sent on to
         if u and any(g['urls'] for g in got):
-            mine = [g for g in got if bare(u) in map(bare, g['urls'])]
-            got = mine or [dict(got[0], why=f'it holds {got[0]["urls"][0] if got[0]["urls"] else "another page"}, not {u}')]
-        pages += [(u or next(iter(g['urls']), None), g, name and f'{name} file_sha={sha(f)[:12]}') for g in got]
+            g = max(got, key=lambda g: key(u, g) in [key(v, g) for v in g['urls']])
+            got = [g for g in got if g['end'] and key(u, g) == key(g['end'], g)] or [dict(g, why=f'it holds {g["end"] or "another page"}, not {u}: to log that one, put its own URL before the file')]
+        elif not u:
+            for g in got:
+                if g['end'] != next(iter(g['urls']), None): g['why'] = g['why'] or f'it was sent on to {g["end"]}: to log that page, put this URL before the file'
+        pages += [(u or next(iter(g['urls']), None), g, name and f'{name} file_sha={sha(f)[:12]}', os.path.basename(f)) for g in got]
     if shots and len(pages) != 1: sys.exit(f'FAIL --shot belongs to one page, this call has {len(pages)}')
-    for u, g, src in pages:
+    for u, g, src, f in pages:
         try:
             if g['why']: sys.exit(f'FAIL {u or "?"} was not opened: {g["why"]}. Not logged.')
-            if not u: sys.exit('FAIL no URL for this file: put the URL before it. Not logged.')
+            if not u: sys.exit(f'FAIL no URL for this file ({f}): put the URL before it. Not logged.')
             place = _pdf_place(root, g['pdf'], u) if g.get('pdf') else None
             if place and len(g['text']) < 800:
                 _pdf_keep(root, g['pdf'], u, '-', place); rc = rc or 2; print(f'NOT logged as opened: {place[1]} has {len(g["text"])} chars of text (a drawing or a scan). Look at it, then `gmk.py sources add {place[0]} {place[1]} --page <N> --drawing --root {root}` if it shows the wiring'); continue
