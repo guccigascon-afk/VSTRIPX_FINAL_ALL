@@ -24,6 +24,7 @@
 - `bom-parse`: dòng thứ hai là đồ cơ khí (`Q6 heatsink 13 K/W`, đế, ốc) không còn thành "two values", in ghi chú; chân test `TP*` ghi số lượng theo số ref, số in khác vẫn được nêu. `test_bom_parse`.
 - `s1_check.py read2`: đọc bản vẽ lần 2 từ nét vector của PDF ra netlist cho `lvs`; chỗ không đọc được (ảnh quét, trang không có chấm nối, chân không số, hình lạ) là dòng `EYE`, rc 1, kèm dòng nháp để điền bằng mắt. `test_read2`.
 - `lvs` coi `C_BP` là `C`, `D` là `DIODE`: hai tên của một ký hiệu trên bản vẽ. `test_read2`.
+- README chỉ đúng chỗ netlist mẫu `fixtures/ts500_r2/TS500.net` (gói slim có sẵn, ở thư mục gốc cạnh `kit/`) và có dòng mẫu cho công tắc xoay.
 
 ## 0.16.31 (25/12) — nâng cấp sau bài thi MP566 lượt A: bớt làm tay, bịt PASS giả
 Chưa có số dòng làm tay mới: phải đợi lượt thi cuối. Test nêu tên nằm trong `kit/tests/`.
