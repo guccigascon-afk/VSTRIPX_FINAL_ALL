@@ -62,6 +62,8 @@
                                      the product. --neg: with a negative control (Output +1 dB must be rejected) in the same file.
   gmk.py curve-check <lib> ... | doctor | dsp-stamp [--root DIR] [--vst3 P.vst3]
   gmk.py dk verify-cpp|bridge|gr ... | spice gr ... | sources plan|log|grep|fetch|attach|audit
+  gmk.py run [--root DIR] [--from S3|S4|S5] [--to S3|S4|S5] [--decisions FILE] [--dry-run] [--json]
+                                     run S3->S5 sequentially fail-fast (stop on first FAIL, return exact rc).
   gmk.py version | selftest [--fast]
 
 ac model (state it in the report): R/C/L as drawn; POT HI-W-LO split x = R(LO-W)/R (circuit fraction, no taper);
@@ -85,6 +87,7 @@ from gmk.dk import cmd_dk
 from gmk.ear import cmd_ear
 from gmk.gate import cmd_check, cmd_init, cmd_lock, cmd_manifest
 from gmk.freeze import cmd_freeze
+from gmk.runner import cmd_run
 from gmk.selftest import cmd_selftest
 from gmk.sources import cmd_sources
 from gmk.spice import cmd_spice
@@ -120,7 +123,7 @@ if __name__ == '__main__':
             sys.exit(EXIT_TOOL_ERROR)
         set_cli_timeout(argv[ti + 1])
         del argv[ti:ti + 2]
-    cmds = {'highway': cmd_highway, 'freeze': cmd_freeze, 'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'os-pick': cmd_os_pick, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'manifest': cmd_manifest, 'version': cmd_version, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'tools': cmd_tools, 'selftest': cmd_selftest}
+    cmds = {'highway': cmd_highway, 'freeze': cmd_freeze, 'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'os-pick': cmd_os_pick, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'manifest': cmd_manifest, 'version': cmd_version, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'tools': cmd_tools, 'run': cmd_run, 'selftest': cmd_selftest}
     if argv and (argv[0] in ('--help', '-h') or (argv[0] in cmds and (len(argv) > 1 and argv[1] in ('--help', '-h') or argv[0] != 'dk' and ('--help' in argv or '-h' in argv)))):
         print(help_text(argv[0], cmds), end=''); sys.exit(0)             # help: usage on stdout, rc 0, the command is NOT run (doctor, selftest)
     if argv and argv[0] in REMOVED:
