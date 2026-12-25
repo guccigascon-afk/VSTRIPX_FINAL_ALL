@@ -13,6 +13,7 @@ _LV = rf'(?<![\d.])({_NUM})\s*[dD][bB]([uUvVmM])(?![A-Za-z/])'; _DB = rf'(?<![\d
 _CH = r'(?:mic\w*|line|inst\w*|di|hi-?z|main|unbal\w*|direct|headphone)(?: (?:in|out)put)?(?: level)?'               # a channel of the machine: `INST: 14dB` goes on with the label above it
 _HEAD = re.compile(r'(?:(?:main|mic\w*|line|overall|total|harmonic|max\w*\.?|peak) )*(?:frequency (?:response|range)|bandwidth|(?:distortion|t\.?h\.?d\b\.?)(?: ?(?:and|&|\+|/) ?n(?:oise)?\b)?|gain(?: range)?|(?:in|out)put level(?: before clip\w*)?|max\w*\.? (?:in|out)put|clip\w* level)(?: ?\([^()]*\)|,? with\w* [\w ]{2,25})*:?', re.I)
 _PROSE = r'\b(?:the|is|are|was|were|will|you|your|that|which|when|this|it|should|we|can)\b'
+LOW = ' (ĐOÁN: printed as `>`, read as at most)'
 GUESS = ' (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)'
 def num(s): s = re.sub(r'[\s±+]', '', s); return float(s.replace(',', '') if re.search(r'[1-9]\d{0,2}(?:,\d{3})+$', s) else s.replace(',', '.'))
 g = lambda x: f'{x:g}'; hz = lambda a, k: 0.0 if a.upper() == 'DC' else round(num(a) * (1000 if k else 1), 3); dbu = lambda x, u: round(x + 2.218, 1) if u == 'V' else x      # 0 dBV = 1 V = +2.218 dBu; dBv and dBm (600 ohm) = dBu
@@ -114,7 +115,11 @@ def _read(lab, lines):
                 o = re.search(rf'(?:out\w*(?: level)?|at|@)\s*=?\s*(?-i:{_LV})', p, re.I); gn = re.search(rf'gain\s*=?\s*({_NUM})\s*dB', p, re.I)
                 at = re.search(rf'(?:^|\W)out\w*(?: level)?\s*(?:of|is|=|:)?\s*(?-i:{_LV})|(?-i:{_LV})\s*(?:out|o/p)', p, re.I); at = at and [x for x in at.groups() if x]
                 l = dbu(num(w[0]), w[1]) if w else dbu(num(o.group(1)), o.group(2)) - num(gn.group(1)) if o and gn else None      # `@ +4 dBu` alone is neither the input nor the output: left open
-                out += [('thd', num(d.group(1)), f'{lab}: {p}', 'thd_max_pct', f, g(l) if l is not None else g(dbu(num(at[0]), at[1])) + '@' if at else '-', num(d.group(1)), '-') for f in _freqs(p if _HZ.search(p) else lab)]
+                low = LOW if re.search(rf'>\s*{re.escape(d.group(1).strip())}\s*%', p) else ''
+                out += [('thd', num(d.group(1)), f'{lab}: {p}{low}', 'thd_max_pct', f, g(l) if l is not None else g(dbu(num(at[0]), at[1])) + '@' if at else '-', num(d.group(1)), '-') for f in _freqs(p if _HZ.search(p) else lab)]
+            for k, o in enumerate(out):      # `< 0.5% from 50 Hz to 15 kHz ... Output of +22 dBm with no greater than 0.5%`: one cell, one percentage, one level
+                at = {x[5] for x in out if x[0] == 'out' and x[6] == o[6]}
+                if o[0] == 'thd' and o[5] == '-' and len(at) == 1: out[k] = (*o[:5], *at, *o[6:])
         if out: break
     return out
 
@@ -141,11 +146,19 @@ def printed_specs(root, unread=None):
                for lab, v in _statements(text) for kind, x, q, metric, f, i, t, tol in _read(lab, v)]
         if e['kind'] == 'page' and new: new = [(sid, 'page', 0.0, f'the saved page {e["target"]} prints {len(new)} number(s) of the machine: first `gmk.py sources add <id> {e["target"]} --page 1`', None)]
         out += new
-    once = {}
+    once = {}; by = {}; alt = {}; quote = lambda x: f'"{x[0]}" prints `{(x[4] or x[3]).split(chr(9))[-1].replace(LOW, "")}`'
     for x in out:
-        k = (x[1], x[2], *(x[4] or '').split('\t')[2:3])
-        if k not in once or x[1] == 'fr' and once[k][4].split('\t')[5] == '-' != x[4].split('\t')[5]: once[k] = x      # the same number twice: the print with a tolerance
-    return list(once.values())
+        c = (x[4] or '\t' * 8).split('\t'); k = (x[1], x[2], c[2], *([c[3]] if x[1] == 'thd' else c[4:6] if x[1] == 'fr' else [])); y = once.get(k)
+        if x[4]: by.setdefault((x[1], *k[2:4 if x[1] == 'thd' else 3]), {}).setdefault(x[0], set()).add(k)
+        if y and y[0] != x[0] and (LOW in x[3]) != (LOW in y[3]):      # `>` in one document, `less than` in the other
+            x, y = (y, x) if LOW in x[3] else (x, y); t = f' (CONFLICT: {quote(y)}, {quote(x)}; taken from "{x[0]}")'; once[k] = (*x[:3], x[3] + t, x[4] + t)
+        elif not y: once[k] = x
+    for src in by.values():
+        for k in {k for v in src.values() for k in v if k[0] == 'fr' and k[4] == '-' and any(q[3] == k[3] and q[4] != '-' for w in src.values() for q in w)}:      # the same number twice: the print with a tolerance
+            once.pop(k); [v.discard(k) for v in src.values()]
+        for i, j in ((i, j) for i in src for j in src if i < j):
+            if len(src[i] - src[j]) == len(src[j] - src[i]) == 1: p, q = *(src[i] - src[j]), *(src[j] - src[i]); t = f'CONFLICT: {quote(once[p])}, {quote(once[q])}: choose one'; alt[p], alt[q] = (t, once[q]), (t, once[p])
+    return [(*x[:3], alt[k][0], x[4], alt[k][1]) if k in alt else x for k, x in once.items()]
 
 def specs_todo(root):
     """-> the printed_specs() that no row of targets.tsv covers and no line `# skip <src_id> <kind> <value>: <reason>` settles."""
@@ -154,7 +167,8 @@ def specs_todo(root):
     dec = find_ledger(root, None)[0]; cfg = gate_cfg(read_text(dec)) if dec else {}; tp = os.path.join(root, (cfg.get('targets') or ['targets.tsv'])[0]); lines = read_text(tp).splitlines() if os.path.isfile(tp) else []
     rows = [c for c in ([x.strip() for x in l.split('\t')] for l in lines if not l.startswith('#')) if len(c) >= 10]; skip = [m.groups() for m in (re.match(r'#\s*skip\s+(\S+)\s+(\w+)\s+([-+.\d]+)\s*:\s*(\S.{9,})', l) for l in lines) if m]
     fl = lambda s: float(s) if re.fullmatch(r'[-+]?\d+(\.\d+)?', s) else None; eq = lambda a, b: a is not None and b is not None and abs(a - b) < 0.011
-    def covered(sid, kind, x, _q, _r):
+    def covered(sid, kind, x, _q, _r, other=None):
+        if other and covered(*other): return True
         if any(k == kind and eq(fl(v), x) for _s, k, v, _ in skip): return True
         for c in rows:
             f = re.search(r'(?:^|;)\s*f=([\d.]+)', c[3])
@@ -168,6 +182,7 @@ def cmd_specs(a):
     """gmk.py anchor specs [--root DIR]   the numbers the maker prints for this machine that targets.tsv does not hold yet, as rows ready to append:
          gmk.py anchor specs --root <P> >> <P>/targets.tsv
        Read from the files in sources/manifest.tsv whose text names the gear; the others are listed as `not read`. Then add to `cond` the switch and pot positions the maker means (`;set=SW1=HI,P1=1`), and give in_dbu where the row holds `-` for a level. The response is `out_dbu` with `ref_f` at -60 dBu (it runs through transistors, `fr_db` does not); `at=out` = the maker prints the level at the output.
+       Two documents that disagree: `# CONFLICT` names both, their rows are `# CHOOSE M..`: remove `# CHOOSE ` from the one that holds.
        A number that cannot be a target: `# skip <src_id> <fr|thd|gain|in|out> <value>: <reason>` in targets.tsv."""
     a = list(a); root = '.'
     if '--root' in a and a.index('--root') + 1 < len(a): i = a.index('--root'); root = a[i + 1]; del a[i:i + 2]
@@ -179,4 +194,4 @@ def cmd_specs(a):
     if unread: print('# not read: ' + ', '.join(unread))
     todo = [t for t in todo if t[4]]
     print(f'# {len(todo)} number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond')
-    for k, (_, _, _, _, r) in enumerate(todo, used + 1): print(f'M{k}\t{r}')
+    for k, (_, _, _, q, r, *alt) in enumerate(todo, used + 1): print((f'# {q}\n# CHOOSE ' if alt else '') + f'M{k}\t{r}')

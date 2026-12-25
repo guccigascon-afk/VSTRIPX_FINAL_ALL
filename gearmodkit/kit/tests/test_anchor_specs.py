@@ -91,6 +91,22 @@ for t in ('Maximum output level: +18.3 dBu (at 0.5% THD+N)', 'Maximum output lev
     d = [x for x in note(table(t)) if '18.3' in x[1]]; chk("the maker's own THD is the target, no ĐOÁN: " + t.splitlines()[-1].strip(), [x[0] for x in d] == ['0.5'] and 'ĐOÁN' not in d[0][1], d)
 d = note(table('Input level: +16 dB maximum (1 % THD)')); chk('a level in dB without its reference: read as dBu, ĐOÁN', len(d) == 1 and 'ĐOÁN' in d[0][1] and 'dBu' in d[0][1], d)
 W('sources/man2.txt', 'YY1 data\nGain: 40 dB\n'); run('sources', 'add', 'man', 'sources/man2.txt', '--page', '1'); d = run('anchor', 'specs')[1]; chk('a file that does not name the gear is said to be unread', re.search(r'(?m)^# not read: .*\bman\b', d), d)
+# two documents of one machine (UA 1176LN manuals of 2002 and 2009): `> 0.5 %` is a misprint, the level stands in the wrapped cell
+def two(a, b): W('sources/man2.txt', 'XQ700 data\n\n' + a + '\n'); W('sources/again.txt', 'XQ700 data\n\n' + b + '\n'); [run('sources', 'add', i, f'sources/{f}.txt', '--page', '1') for i, f in (('man', 'man2'), ('again', 'again'))]; W('targets.tsv', ''); return run('anchor', 'specs')[1]
+def rows_of(d): return {(r[0], r[1], r[3], r[4], r[5], r[6], r[7]) for r in (l.split('\t') for l in d.splitlines()) if len(r) == 10}
+LT = 'Distortion:       Less than 0.5% T.H.D. from 50 Hz to 15 kHz\n                  with limiting, at 1.1 seconds release setting.\n                  Output of +22 dBm with no greater than 0.5%\n                  T.H.D.'; GT = LT.replace('Less than', '>')
+d = two(LT, GT); r = rows_of(d); chk('the level of the wrapped cell belongs to the same percentage of that cell', {x[2:5] for x in r} == {('f=50;at=out', '22', '0.5'), ('f=15000;at=out', '22', '0.5'), ('f=1000;at=out', '22', '0.5')}, d)
+for d in (d, two(GT, LT)): chk('`>` against `less than`: the readable one is drafted, the conflict names both sources', 'CONFLICT' in d and all(x in d for x in ('"man"', '"again"')) and '> 0.5%' in d and 'Less than 0.5%' in d and len(rows_of(d)) == 3, d)
+chk('NEG the row does not come from the misprint', all(x[6] == 'again' for x in rows_of(d) if 'f=1000;' not in x[2]), d)
+d = two(GT, 'nothing'); chk('one document alone with `>`: drafted as a ceiling, marked ĐOÁN', 'printed as `>`' in d and 'ĐOÁN' in d and 'CONFLICT' not in d, d)
+d = table('Distortion: 0.2% from 50 Hz to 15 kHz\n            Output of +18 dBm with no greater than 0.5% T.H.D.'); chk('NEG another percentage does not lend its level', ('f=50', '-', '0.2') in {x[2:5] for x in rows_of(d)}, d)
+d = two('Gain: 45 dB', 'Gain: 40 dB'); chk('two values: both shown with their sources, neither is a row yet', 'CONFLICT' in d and '45 dB' in d and '40 dB' in d and not [l for l in d.splitlines() if re.match(r'M\d', l)] and d.count('# CHOOSE M') == 2, d)
+o = s0(); chk('S0 names the conflict', 'CONFLICT' in o and '45 dB' in o and '40 dB' in o, o)
+W('targets.tsv', d); chk('NEG the lines as printed settle nothing', 'CONFLICT' in s0(), s0())
+W('targets.tsv', d.replace('# CHOOSE M1\t', 'M1\t')); o = s0(); chk('one of them chosen settles both', 'CONFLICT' not in o and 'anchor specs' not in o, o)
+d = two('Frequency response: 20 Hz - 20 kHz +/-1 dB', 'Frequency response: 20 Hz - 20 kHz +/-0.5 dB'); chk('two tolerances for one response are a conflict too', d.count('CONFLICT') >= 2 and not [l for l in d.splitlines() if re.match(r'M\d', l)], d)
+d = two('Maximum gain: 70 dB\nMinimum gain: 0 dB\nTHD: 0.01 % at 1 kHz', 'Maximum gain: 70 dB\nTHD: 0.01 % at 1 kHz\nFrequency response: 20 Hz - 20 kHz +/-1 dB'); chk('NEG the same numbers, or a number only one of them prints: no conflict', 'CONFLICT' not in d and len(rows_of(d)) == 5, d)
+two('nothing', 'nothing')
 # the drafted rows are rows that `anchor` runs, on a circuit with a transistor, and S0 asks for nothing more
 table('XQ700\nFrequency response: 20 Hz - 20 kHz +/-1 dB\nMaximum output level: -20 dBu (1 % THD)'); os.makedirs(P + '/netlist', exist_ok=True); W('targets.tsv', run('anchor', 'specs')[1])
 W('netlist/Q.net', '.section MAIN 1\nC1 C 10u 1=IN 2=B\nR1 R 100k 1=VCC 2=B\nR2 R 100k 1=B 2=0V\nQ1 NPN 2N3904 C=VCC B=B E=OUT\nR3 R 1k 1=OUT 2=0V\n'); W('sync_map.tsv', 'VCC\t-\ttyped\tVERIFIED\t15\n')
