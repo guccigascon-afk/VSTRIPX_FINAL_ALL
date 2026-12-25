@@ -113,7 +113,7 @@ def resolve_vdl_base(root=None):
     base_root = os.path.dirname(KIT) if root is None else root
     for name in VDL_BASE_CANDIDATES:
         cand = os.path.join(base_root, name)
-        if os.path.isdir(cand):
+        if os.path.isdir(os.path.join(cand, 'source')) and os.path.isfile(os.path.join(cand, 'tests', 'callback_rt.cpp')):   # an incomplete copy must not shadow a good one
             return cand
     return os.path.join(base_root, VDL_BASE_CANDIDATES[0])
 

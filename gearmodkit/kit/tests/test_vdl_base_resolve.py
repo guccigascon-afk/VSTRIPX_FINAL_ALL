@@ -14,6 +14,17 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 
+def make_base(td, name, *drop):
+    base = os.path.join(td, name)
+    for d in ('source', 'tests'):
+        if d not in drop:
+            os.makedirs(os.path.join(base, d))
+    if 'tests' not in drop and 'callback_rt.cpp' not in drop:
+        open(os.path.join(base, 'tests', 'callback_rt.cpp'), 'w').close()
+    os.makedirs(base, exist_ok=True)
+    return base
+
+
 class TestVdlBaseResolve(unittest.TestCase):
     def test_candidates_order(self):
         from gmk.core import VDL_BASE_CANDIDATES
@@ -22,18 +33,23 @@ class TestVdlBaseResolve(unittest.TestCase):
     def test_prefers_v2_when_both_exist(self):
         from gmk.core import resolve_vdl_base
         with tempfile.TemporaryDirectory() as td:
-            v2 = os.path.join(td, 'VDL_DSP_Base_2_0_0')
-            v1 = os.path.join(td, 'VDL_COMP_DSP_Base_1_0_4')
-            os.makedirs(v2)
-            os.makedirs(v1)
+            v2 = make_base(td, 'VDL_DSP_Base_2_0_0')
+            make_base(td, 'VDL_COMP_DSP_Base_1_0_4')
             self.assertEqual(resolve_vdl_base(td), v2)
 
     def test_falls_back_to_v1_when_only_v1_exists(self):
         from gmk.core import resolve_vdl_base
         with tempfile.TemporaryDirectory() as td:
-            v1 = os.path.join(td, 'VDL_COMP_DSP_Base_1_0_4')
-            os.makedirs(v1)
+            v1 = make_base(td, 'VDL_COMP_DSP_Base_1_0_4')
             self.assertEqual(resolve_vdl_base(td), v1)
+
+    def test_incomplete_v2_does_not_shadow_v1(self):
+        from gmk.core import resolve_vdl_base
+        for drop in (('source', 'tests'), ('source',), ('tests',), ('callback_rt.cpp',)):
+            with self.subTest(drop), tempfile.TemporaryDirectory() as td:
+                make_base(td, 'VDL_DSP_Base_2_0_0', *drop)
+                v1 = make_base(td, 'VDL_COMP_DSP_Base_1_0_4')
+                self.assertEqual(resolve_vdl_base(td), v1)
 
     def test_returns_primary_candidate_when_none_exists(self):
         from gmk.core import VDL_BASE_CANDIDATES, resolve_vdl_base

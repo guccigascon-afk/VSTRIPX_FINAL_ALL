@@ -33,6 +33,17 @@ class Stop(unittest.TestCase):
         self.assertIn('no evidence file for CPU table', o); self.assertRegex(o, r'(?m)^=> NOT FROZEN'); self.assertIn('check --release does not pass', o); self.assertIn('--all', o)
     def test_pending_accept_stops_and_says_why(self):
         rc, o, runs = self.freeze(check=(2, 'ACCEPT      ACCEPT tests/audit4b_a.txt sha256=12345678: x\n=> PASS (1 ACCEPT CHƯA duyệt)\n', '')); self.assertEqual((rc, runs), (1, [])); self.assertIn('ACCEPT CHƯA duyệt', o); self.assertIn('ACCEPT tests/audit4b_a.txt', o)
+    def test_decisions_names_the_ledger(self):
+        """`--decisions F` goes to `check` and is the ledger freeze itself reads; without a value: one FAIL line"""
+        with tempfile.TemporaryDirectory() as d:
+            for n in 'AX': put(os.path.join(d, f'DECISIONS_{n}.md'), f'## Gate\n- board: B{n}\n')
+            cp = subprocess.CompletedProcess([], 0, '=> PASS\n', '')
+            with mock.patch.object(freeze.subprocess, 'run', return_value=cp) as run, mock.patch.object(freeze, '_is_partitioned_dsp', return_value=False) as part, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                freeze.cmd_freeze(['--root', d, '--decisions', 'DECISIONS_X.md'])
+            cmd = run.call_args_list[0].args[0]; self.assertIn('--decisions', cmd); self.assertEqual(cmd[cmd.index('--decisions') + 1], 'DECISIONS_X.md'); self.assertEqual(part.call_args.args[1].get('board'), ['BX'])
+            for tail in (['--decisions'], ['--decisions', '--all']):
+                r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'freeze', '--root', d, *tail], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+                self.assertEqual(r.returncode, 1); self.assertIn('FAIL --decisions needs an argument', r.stderr); self.assertNotIn('Traceback', r.stderr)
     def test_check_that_died_shows_its_error(self):
         rc, o, runs = self.freeze(check=(1, '', 'Traceback\nValueError: died-here\n')); self.assertEqual((rc, runs), (1, [])); self.assertIn('died-here', o); self.assertRegex(o, r'(?m)^=> NOT FROZEN')
     def test_every_line_of_the_check_is_shown(self):

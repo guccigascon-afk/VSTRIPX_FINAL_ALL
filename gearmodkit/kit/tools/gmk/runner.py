@@ -1,6 +1,7 @@
 """gmk.runner — S3->S5 fail-fast pipeline runner (`gmk.py run`)."""
 import json
 import os
+import signal
 import subprocess
 import sys
 
@@ -20,24 +21,35 @@ def _stage_commands(root, decisions=None):
     }
 
 
+def _kill_tree(p):
+    """Kill the stage and everything it started (ngspice, g++, a nested gmk.py)."""
+    try:
+        if os.name == 'nt':
+            subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
+    except OSError:
+        pass
+    p.kill()
+
+
 def _default_executor(stage, cmd, cwd):
     timeout = int(os.environ.get('GMK_RUN_STAGE_TIMEOUT', '1800'))
+    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         encoding='utf-8', errors='replace', start_new_session=True)   # its own group on POSIX; ignored on Windows
     try:
-        r = subprocess.run(
-            cmd,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            errors='replace',
-            timeout=timeout,
-        )
-        return r.returncode, r.stdout or '', r.stderr or ''
-    except subprocess.TimeoutExpired as e:
-        out_s = e.stdout if isinstance(e.stdout, str) else ''
-        err_s = e.stderr if isinstance(e.stderr, str) else ''
-        msg = f'FAIL {stage} timeout after {timeout}s'
-        return EXIT_TOOL_ERROR, out_s, (err_s + '\n' + msg).strip()
+        out, err = p.communicate(timeout=timeout)
+        return p.returncode, out, err
+    except subprocess.TimeoutExpired:
+        _kill_tree(p)
+        try:
+            out, err = p.communicate(timeout=10)
+        except subprocess.TimeoutExpired as e:   # a process that left the group still holds the pipe
+            out, err = (b.decode('utf-8', 'replace') if isinstance(b, bytes) else b or '' for b in (e.stdout, e.stderr))
+        return EXIT_TOOL_ERROR, out, f'{err}\nFAIL {stage} timeout after {timeout}s'.strip()
+    except BaseException:   # Ctrl-C does not reach the new group by itself
+        _kill_tree(p)
+        raise
 
 
 def run_pipeline(root='.', from_stage='S3', to_stage='S5', decisions=None, dry_run=False, executor=None):
@@ -72,7 +84,7 @@ def run_pipeline(root='.', from_stage='S3', to_stage='S5', decisions=None, dry_r
             failed_stage = stage
             break
 
-    return json_schema_v1(
+    payload = json_schema_v1(
         'run',
         exit_code == 0,
         status=('DRY_RUN' if dry_run else ('PASS' if exit_code == 0 else 'FAIL')),
@@ -85,6 +97,9 @@ def run_pipeline(root='.', from_stage='S3', to_stage='S5', decisions=None, dry_r
         failed_stage=failed_stage,
         stages=results,
     )
+    if dry_run:
+        payload['pass'] = None   # nothing ran
+    return payload
 
 
 def cmd_run(a, executor=None):

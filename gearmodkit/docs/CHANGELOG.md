@@ -12,6 +12,8 @@
 - `audit-diff` bỏ qua node chỉ chạm công tắc hở và đầu nối, in rõ tên; node mất số trong deck vẫn FAIL. `test_exam_rows`.
 - `anchor fit-physical` chỉ đo dòng `fit` ở mỗi bước, in tiến độ. `test_exam_rows`.
 - Mỗi `MODEL GAP` mới phải có số của chính nó trong sổ; dòng cũ không che được. `test_exam_rows`.
+- `audit-4b` so với Oracle 16x (trước 8x): project cũ phải chạy lại `audit-4b` (dòng `# cmd` của từng file), không thì `freeze` báo DRIFT. `test_n7_oracle_os`.
+- `freeze` nhận `--decisions F`; `gmk.py run --decisions F` nay đóng băng đúng sổ đó. `test_freeze_stop`, `test_gmk_run`.
 
 ## 0.16.31 (25/12) — nâng cấp sau bài thi MP566 lượt A: bớt làm tay, bịt PASS giả
 Chưa có số dòng làm tay mới: phải đợi lượt thi cuối. Test nêu tên nằm trong `kit/tests/`.

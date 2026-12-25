@@ -51,7 +51,7 @@ Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, M
 ## Lệnh
 
 ```
-gmk.py freeze [--root P] [--timeout S]      # bước cuối: chạy lại verify-cpp / audit-4b / CPU / anchor / curve-check / wrapper_check (plugin = Engine; build VST3 lại nếu bản trên đĩa đã khác, cần JUCE: đặt JUCE_DIR) theo dòng `# cmd` rồi chấm số MỚI; rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT
+gmk.py freeze [--root P] [--decisions F] [--timeout S]      # bước cuối: chạy lại verify-cpp / audit-4b / CPU / anchor / curve-check / wrapper_check (plugin = Engine; build VST3 lại nếu bản trên đĩa đã khác, cần JUCE: đặt JUCE_DIR) theo dòng `# cmd` rồi chấm số MỚI; rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT
 gmk.py [--timeout SEC] check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json]
                                             # gate + handoff; exit codes: 0=PASS, 1=FAIL, 2=ACCEPT_PENDING, 3=TOOL_ERROR/TIMEOUT
                                             # --release: numeric threshold re-validation on verify_cpp/audit4b/curve-check/cpu/pluginval
@@ -99,7 +99,7 @@ gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [
 gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--oracle-spice] [--oracle-wav cap.wav] [--outdir DIR]
                                             # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)
-gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON | --config "A=..;B=.."] | --product <w1.wav,..>) --levels <d1,..> [--f 1000,5000] [--neg] [--null -60]   # 4b vs 4a Oracle (8x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
+gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON | --config "A=..;B=.."] | --product <w1.wav,..>) --levels <d1,..> [--f 1000,5000] [--neg] [--null -60]   # 4b vs 4a Oracle (16x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
 extra/hph_check.py <plugin.vst3> --root P [--save P/evidence/hph.txt]   # soi VST3 lần hai bằng hph v0.2.0: khối dài ngắn, reset (hph chỉ so kênh trái), NaN, cấp phát bộ nhớ trong process(). Chỉ Linux, cần gcc. Không có hph: NOT RUN (rc 3)
 extra/s1_check.py bom-parse <partslist.pdf|.txt|.csv> -o BOM.csv [--board B]    # S1 parts list của hãng -> BOM.csv; đọc hết các dòng `not read`
 extra/s1_check.py bom-diff <net> <BOM.csv> --board B [--allow [B.]REF:NET=BOM,..] [--ignore REF,..] [--ignore-file scope.tsv]    # S1 netlist vs BOM; scope.tsv: `C20-C28 <lý do>` mỗi dòng, linh kiện ngoài phần mô hình

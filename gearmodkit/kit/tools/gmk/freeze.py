@@ -11,10 +11,11 @@
      the fresh figures must play in real time and stay within 3x of the stored ones (a 10x forged table cannot pass).
   5. `dk bridge` product (0.16.24): the release gate also counts evidence that the ledger does not cite (audit4b at a second frequency, cpu_product, os_pick);
      those files are re-run too: wrapper.txt (plugin = Engine: the callback_rt of the build on disk when its .vst3 still has the recorded sha256, else a fresh build in a copy, which needs JUCE), os_pick (the file with the heaviest OS; the others too when they are quick) at the oversampling it chose. pluginval needs a build: its log must carry the current DSP stamp and name the .vst3 on disk with its sha256 (checked by the gate).
-Usage: gmk.py freeze [--root P] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
+Usage: gmk.py freeze [--root P] [--decisions F] [--approvals FILE] [--allow-accept] [--all] [--timeout S]     rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT (--allow-accept and no human approval). One re-run may take 900 s, or 3x its last time if that is more; --timeout sets another limit"""
 import os, pathlib, re, shlex, subprocess, sys, tempfile, shutil
 from gmk.core import CURVE_TYPES, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, GMK, KIT, build_cpp, gate_cfg, dsp_stamp_line, lib_cards, net_rows, parse_dsp_stamp, project_files, find_ledger, read_text
 from gmk.gate import (_has_valid_accept, check_audit4b_product_paths, _validate_verify_cpp, _validate_audit4b, _validate_cpu, release_verdict_bad, _is_partitioned_dsp, _generated_dk_headers)
+from gmk.gate.commands import _opt_val
 from gmk.gate.bridge_gate import _bridge_models, _ospick_counting
 from gmk.gate.wrapper_gate import wrapper_files
 from gmk.spice import lib_tags
@@ -288,6 +289,8 @@ def cmd_freeze(a):
     limit = lambda fp: to if fixed else max(to, 3.0 * (_took(fp) or 0))
     root = a[a.index('--root') + 1] if '--root' in a else '.'
     chk = [sys.executable, '-I', GMK, 'check', '--root', root, '--release'] + [x for x in a if x in ('--allow-accept',)]
+    given = _opt_val(a, '--decisions') if '--decisions' in a else None
+    if given: chk += ['--decisions', given]
     if '--approvals' in a: chk += ['--approvals', a[a.index('--approvals') + 1]]
     try:
         r = subprocess.run(chk, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=to)
@@ -302,7 +305,7 @@ def cmd_freeze(a):
             print('\n'.join([lines[0], *('  ' + l for l in (r.stdout + '\n' + r.stderr).splitlines() if l.strip())]))      # all of it: a tool that died, or an AMBIGUOUS part, is a line without FAIL
             print('freeze      FAIL check --release does not pass: nothing was re-run (--all re-runs the evidence anyway)\n=> NOT FROZEN (1)'); sys.exit(1)
     cited = [m.group(1) for m in re.finditer(r'^bằng chứng\s+(\S+)', r.stdout, re.M)]
-    dec, _ = find_ledger(root, None)
+    dec, _ = find_ledger(root, given)
     ledger = read_text(dec) if dec else ''
     cfg = gate_cfg(ledger) if ledger else {}
     part = _is_partitioned_dsp(root, cfg)
