@@ -1,5 +1,5 @@
 """The numbers a maker prints for the whole machine (response, distortion, gain, levels) as rows of targets.tsv: `gmk.py anchor specs`, asked for by `stage check S0`."""
-import glob, os, re, shutil, subprocess, sys
+import glob, os, re, shutil, subprocess, sys, tempfile
 from gmk.core import find_ledger, gate_cfg, load_manifest, read_text
 
 _IO = r'(?:max\w*\.?|peak)(?: \w+)? {0}put\b|{0}put (?:level )?(?:headroom|clip)|{0}put level(?: before clip\w*)?$'
@@ -129,7 +129,22 @@ def _text(path):
         r = subprocess.run(['pdftotext', '-layout', path, '-'], capture_output=True, timeout=60); return r.stdout.decode('utf-8', 'replace') if r.returncode == 0 else ''
     return read_text(path) if path.lower().endswith(('.txt', '.md', '.htm', '.html', '.csv')) else ''
 
-def printed_specs(root, unread=None):
+def _pages(path):
+    """pages of a PDF, 0 = unreadable or no PDF"""
+    if not path.lower().endswith('.pdf') or not shutil.which('pdfinfo'): return 0
+    m = re.search(rb'(?m)^Pages:\s*(\d+)', subprocess.run(['pdfinfo', path], capture_output=True, timeout=60).stdout); return int(m.group(1)) if m else 0
+
+def _ocr(path):
+    """the pages of a scan as text in <path>.txt, read by tesseract"""
+    miss = [t for t in ('pdftoppm', 'tesseract') if not shutil.which(t)]
+    if miss: sys.exit(f'FAIL --ocr needs {" and ".join(miss)}: `sudo apt-get install -y poppler-utils tesseract-ocr`, or read the pages by eye, write the rows by hand and settle the scan with a `# skip` line')
+    with tempfile.TemporaryDirectory() as td:
+        subprocess.run(['pdftoppm', '-r', '200', '-gray', '-png', path, os.path.join(td, 'p')], check=True, timeout=600); png = sorted(glob.glob(os.path.join(glob.escape(td), '*.png')))
+        text = '\f'.join(subprocess.run(['tesseract', f, '-', '--psm', '6'], capture_output=True, timeout=300).stdout.decode('utf-8', 'replace') for f in png)
+    with open(path + '.txt', 'w', encoding='utf-8') as fh: fh.write(text)
+    print(f'# OCR: {os.path.basename(path)}, {len(png)} page(s) -> {os.path.basename(path)}.txt', flush=True)
+
+def printed_specs(root, unread=None, ocr=False):
     """-> [(src_id, kind, value, what is missing in words, draft row or None)] of every specification line of the sources that name this gear. `unread` (a list) takes the sources that were not read, with the reason."""
     from gmk.sources import _gap_items
     dec = find_ledger(root, None)[0]; cfg = gate_cfg(read_text(dec)) if dec else {}; gear = _gap_items(root)[0]; out = []; unread = [] if unread is None else unread
@@ -137,18 +152,26 @@ def printed_specs(root, unread=None):
     seen = {os.path.realpath(os.path.join(root, e.get('target') or '')) for e in man.values()}
     pages = [(os.path.splitext(os.path.basename(f))[0], {'kind': 'page', 'target': os.path.relpath(f, root).replace(os.sep, '/')}) for f in sorted(glob.glob(os.path.join(glob.escape(root), 'sources', 'ev', '*.txt'))) if os.path.realpath(f) not in seen]
     for sid, e in [*sorted(man.items()), *pages]:
-        if e['kind'] == 'page' and out: break      # saved pages count only while no source of the project prints a number of the machine
+        if e['kind'] == 'page' and any(x[1] != 'scan' for x in out): break      # saved pages count only while no source of the project prints a number of the machine
         p = os.path.join(root, e.get('target') or '')
         if e['kind'] not in ('file', 'drawing', 'page') or not os.path.isfile(p): continue
-        text = _text(p)
-        if gear.lower() not in text.lower(): unread.append(f'{sid} ({"does not name " + gear if text.strip() else "no text, a scan or a picture: read it by eye"})'); continue      # the datasheet of a part, not the manual of the machine
+        text = _text(p); n = _pages(p) if len(text.strip()) < 40 else 0      # a scan: no text layer
+        if n and ocr and not os.path.isfile(p + '.txt'): _ocr(p)
+        scan = n and os.path.isfile(p + '.txt')
+        if scan: text = read_text(p + '.txt')
+        elif n and e['kind'] == 'file': out.append((sid, 'scan', n, f'{sid} ({os.path.basename(p)}): {n} page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root {root}` reads it with tesseract; read by eye instead: write the rows, then `# skip {sid} scan {n}: <what the pages hold>`', None)); continue
         new = [(sid, kind, x, q, '\t'.join([metric, 'holdout', f'f={g(f)}' + (';ref_f=1000' if kind == 'fr' else ';at=out' if i[-1] == '@' else ''), i.rstrip('@'), g(t), tol, sid, 'service_manual', f'{lab}: {" ".join(v)}' if kind == 'fr' else q]))
                for lab, v in _statements(text) for kind, x, q, metric, f, i, t, tol in _read(lab, v)]
+        flat = lambda t: re.sub(r'[\W_]', '', t.lower()).translate(str.maketrans('oil', '011') if scan else {})
+        if flat(gear) not in flat(text):      # the datasheet of a part, not the manual of the machine
+            why = f'does not name {gear}' + (f', yet holds {len(new)} number(s)' if new else '') + (f': if it is this machine, write its name into {e["target"]}.txt' if new and scan else '') if text.strip() else f'{n} page(s) without text, a scan: `--ocr`, or read it by eye' if n else 'no text, a picture or a damaged file: read it by eye'
+            unread.append(f'{sid} ({why})'); continue
+        if scan: new = [(*x[:3], f'{x[3]} (read by OCR: compare with the page)', '# OCR ' + x[4]) for x in new]
         if not new: unread.append(f'{sid} (names {gear}, no number found)')
         if e['kind'] == 'page' and new: new = [(sid, 'page', 0.0, f'the saved page {e["target"]} prints {len(new)} number(s) of the machine: first `gmk.py sources add <id> {e["target"]} --page 1`', None)]
         out += new
     once = {}; by = {}; alt = {}; quote = lambda x: f'"{x[0]}" prints `{(x[4] or x[3]).split(chr(9))[-1].replace(LOW, "")}`'
-    for x in out:
+    for x in sorted(out, key=lambda x: (x[4] or '')[:5] == '# OCR'):      # a number with a text layer before the same one read by OCR
         c = (x[4] or '\t' * 8).split('\t'); k = (x[1], x[2], c[2], *([c[3]] if x[1] == 'thd' else c[4:6] if x[1] == 'fr' else [])); y = once.get(k)
         if x[4]: by.setdefault((x[1], *k[2:4 if x[1] == 'thd' else 3]), {}).setdefault(x[0], set()).add(k)
         if y and y[0] != x[0] and (LOW in x[3]) != (LOW in y[3]):      # `>` in one document, `less than` in the other
@@ -180,19 +203,21 @@ def specs_todo(root):
     return [s for s in sp if not covered(*s)]
 
 def cmd_specs(a):
-    """gmk.py anchor specs [--root DIR]   the numbers the maker prints for this machine that targets.tsv does not hold yet, as rows ready to append:
+    """gmk.py anchor specs [--ocr] [--root DIR]   the numbers the maker prints for this machine that targets.tsv does not hold yet, as rows ready to append:
          gmk.py anchor specs --root <P> >> <P>/targets.tsv
        Read from the files in sources/manifest.tsv whose text names the gear; the others are listed as `not read`. Then add to `cond` the switch and pot positions the maker means (`;set=SW1=HI,P1=1`), and give in_dbu where the row holds `-` for a level. The response is `out_dbu` with `ref_f` at -60 dBu (it runs through transistors, `fr_db` does not); `at=out` = the maker prints the level at the output.
+       --ocr: a scan (a PDF without text) is read with tesseract into <file>.pdf.txt; its rows are `# OCR M..`: compare each number with the page, then remove `# OCR `.
        Two documents that disagree: `# CONFLICT` names both, their rows are `# CHOOSE M..`: remove `# CHOOSE ` from the one that holds.
        A number that cannot be a target: `# skip <src_id> <fr|thd|gain|in|out> <value>: <reason>` in targets.tsv."""
-    a = list(a); root = '.'
+    a = list(a); root = '.'; ocr = '--ocr' in a; a = [x for x in a if x != '--ocr']
     if '--root' in a and a.index('--root') + 1 < len(a): i = a.index('--root'); root = a[i + 1]; del a[i:i + 2]
     if a: print(cmd_specs.__doc__); sys.exit(0 if a[0] in ('-h', '--help') else 2)
-    unread = []; printed_specs(root, unread); todo = specs_todo(root); tp = os.path.join(root, 'targets.tsv'); used = len(re.findall(r'(?m)^M\d+\t', read_text(tp))) if os.path.isfile(tp) else 0
+    unread = []; printed_specs(root, unread, ocr); todo = specs_todo(root); tp = os.path.join(root, 'targets.tsv'); used = len(re.findall(r'(?m)^M\d+\t', read_text(tp))) if os.path.isfile(tp) else 0
     if not shutil.which('pdftotext'): print('# WARN no `pdftotext` on this computer (poppler-utils): PDF manuals were not read')
     for t in todo:
         if t[4] is None: print('# ' + t[3])
     if unread: print('# not read: ' + ', '.join(unread))
-    todo = [t for t in todo if t[4]]
-    print(f'# {len(todo)} number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond')
-    for k, (_, _, _, q, r, *alt) in enumerate(todo, used + 1): print((f'# {q}\n# CHOOSE ' if alt else '') + f'M{k}\t{r}')
+    scans = sum(t[1] == 'scan' for t in todo); todo = [t for t in todo if t[4]]
+    print(f'# {len(todo)} number(s) printed by the maker without a row' + (f'; NOT A RESULT yet: {scans} scan(s) not read, see above' if scans else '') + '; add `;set=<switch and pot positions>` to cond')
+    for k, (_, _, _, q, r, *alt) in enumerate(todo, used + 1): print((f'# {q}\n# CHOOSE ' if alt else '') + ('# OCR ' if r[:6] == '# OCR ' else '') + f'M{k}\t' + r.removeprefix('# OCR '))
+    if scans and not todo: sys.exit(1)

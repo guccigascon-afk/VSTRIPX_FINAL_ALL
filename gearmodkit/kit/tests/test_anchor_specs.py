@@ -109,6 +109,23 @@ d = two('Maximum gain: 70 dB\nMinimum gain: 0 dB\nTHD: 0.01 % at 1 kHz', 'Maximu
 d = two('!   Frequency Response:       +/- 1 dB. 20Hz to 20 kHz\n\n!   Gain:                     45 dB, +/- 1dB', 'Gain: 45 dB, +/- 1dB'); chk('a `!` is the bullet of the 2002 manual', {x[2:5] for x in rows_of(d)} == {('f=20;ref_f=1000', '-60', '0'), ('f=20000;ref_f=1000', '-60', '0'), ('f=1000', '-45', '0')}, d)
 d = two('Gain: 45 dB', 'The unit sounds good.'); chk('a document of the machine without a number is named', re.search(r'(?m)^# not read: .*again \(names XQ700, no number found\)', d), d)
 two('nothing', 'nothing')
+# a scan (UREI 1176LN SN 7652+: 29 pages without a text layer): named with its pages and the next command, never a quiet 0; the text of OCR is only shown, a person compares it with the page
+def pdf(n): return '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count %d/Kids[%s]>>endobj\n' % (n, ' '.join(f'{3 + k} 0 R' for k in range(n))) + ''.join(f'{3 + k} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n' for k in range(n)) + 'trailer<</Root 1 0 R>>\n'
+W('sources/scan.pdf', pdf(3)); run('sources', 'add', 'scan', 'sources/scan.pdf', '--page', '1-3'); W('targets.tsv', ''); rc, d = run('anchor', 'specs')
+chk('a scan: rc 1, its name, its pages, the next command, no `0 number(s)` that looks like a result', rc == 1 and all(x in d for x in ('scan', '3 page(s)', 'anchor specs --ocr')) and 'NOT A RESULT' in d, d)
+o = s0(); chk('S0 names the scan too', '3 page(s)' in o and '--ocr' in o, o)
+W('targets.tsv', '# skip scan scan 3: the pages are the drawing and the parts list, read by eye\n'); chk('a written reason settles it', '--ocr' not in s0() and run('anchor', 'specs')[0] == 0, s0())
+B = os.path.join(T, 'bin'); os.makedirs(B); W('targets.tsv', '')
+for n, sh in (('pdftoppm', 'for x; do o=$x; done; echo a > $o-1.png; echo b > $o-2.png'), ('tesseract', 'case $1 in *-1.png) echo "XQ700 LIMITER";; *) printf "Frequency Response: 20 Hz to 20 kHz +/- 1 dB\\nGain: 45 dB\\n";; esac')): open(os.path.join(B, n), 'w').write(f'#!/bin/sh\n{sh}\n'); os.chmod(os.path.join(B, n), 0o755)
+old = os.environ['PATH']; os.environ['PATH'] = B + os.pathsep + old; rc, d = run('anchor', 'specs', '--ocr'); os.environ['PATH'] = old
+chk('--ocr reads the scan; its rows wait behind `# OCR ` for a look at the page', rc == 0 and d.count('# OCR M') == 3 and not re.search(r'(?m)^M\d', d) and '\tscan\t' in d and os.path.isfile(P + '/sources/scan.pdf.txt'), d)
+o = s0(); chk('S0 asks for the numbers until the rows are taken', '45 dB' in o and '--ocr' not in o, o)
+W('targets.tsv', d.replace('# OCR M', 'M')); chk('taken: settled', 'anchor specs' not in s0(), s0())
+W('sources/ds2.pdf', pdf(2)); W('sources/ds2.pdf.txt', 'ZZ9 transistor\nMaximum gain: 60 dB\n'); run('sources', 'add', 'ds2', 'sources/ds2.pdf', '--page', '1'); d = run('anchor', 'specs')[1]; chk('NEG the scan of a part, once read, gives no row and no complaint', '60' not in d and 'ds2 (does not name XQ700' in d and '--ocr' not in s0(), d)
+os.remove(P + '/sources/scan.pdf.txt'); W('targets.tsv', '# skip scan scan 3: read by eye, nothing in it\n')
+W('sources/ds2.pdf.txt', 'Specifications\nGain: 45 dB\n'); d = run('anchor', 'specs')[1]; chk('a scan whose pages hold numbers but not the name of the machine: said, with what to do', re.search(r'ds2 \(does not name XQ700, yet holds 1 number\(s\).*ds2\.pdf\.txt', d), d)
+W('sources/ds2.pdf.txt', 'The XQ-7OO\nGain: 45 dB\n'); d = run('anchor', 'specs')[1]; chk('the name as OCR reads it (O for 0) and with a hyphen', '# OCR M1\t' in d and '-45' in d, d); W('sources/ds2.pdf.txt', 'x\n')
+W('sources/dr.pdf', pdf(1)); run('sources', 'add', 'dr', 'sources/dr.pdf', '--page', '1', '--drawing'); chk('NEG a drawing without text is listed, S0 does not ask', 'dr (1 page(s) without text' in run('anchor', 'specs')[1] and '--ocr' not in s0(), run('anchor', 'specs')[1])
 # the drafted rows are rows that `anchor` runs, on a circuit with a transistor, and S0 asks for nothing more
 table('XQ700\nFrequency response: 20 Hz - 20 kHz +/-1 dB\nMaximum output level: -20 dBu (1 % THD)'); os.makedirs(P + '/netlist', exist_ok=True); W('targets.tsv', run('anchor', 'specs')[1])
 W('netlist/Q.net', '.section MAIN 1\nC1 C 10u 1=IN 2=B\nR1 R 100k 1=VCC 2=B\nR2 R 100k 1=B 2=0V\nQ1 NPN 2N3904 C=VCC B=B E=OUT\nR3 R 1k 1=OUT 2=0V\n'); W('sync_map.tsv', 'VCC\t-\ttyped\tVERIFIED\t15\n')
