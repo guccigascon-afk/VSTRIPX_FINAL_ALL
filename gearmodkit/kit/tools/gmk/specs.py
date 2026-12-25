@@ -164,7 +164,8 @@ def printed_specs(root, unread=None, ocr=False):
                for lab, v in _statements(text) for kind, x, q, metric, f, i, t, tol in _read(lab, v)]
         flat = lambda t: re.sub(r'[\W_]', '', t.lower()).translate(str.maketrans('oil', '011') if scan else {})
         if flat(gear) not in flat(text):      # the datasheet of a part, not the manual of the machine
-            why = f'does not name {gear}' + (f', yet holds {len(new)} number(s)' if new else '') + (f': if it is this machine, write its name into {e["target"]}.txt' if new and scan else '') if text.strip() else f'{n} page(s) without text, a scan: `--ocr`, or read it by eye' if n else 'no text, a picture or a damaged file: read it by eye'
+            why = f'does not name {gear}' + (f', yet holds {len(new)} number(s)' if new else '') if text.strip() else f'{n} page(s) without text, a scan: `--ocr`, or read it by eye' if n else 'no text, a picture or a damaged file: read it by eye'
+            if scan and new: out.append((sid, 'scan', n, f'{sid} {why}: if it is this machine, write its name into {e["target"]}.txt, else `# skip {sid} scan {n}: <what it is>`', None)); continue
             unread.append(f'{sid} ({why})'); continue
         if scan: new = [(*x[:3], f'{x[3]} (read by OCR: compare with the page)', '# OCR ' + x[4]) for x in new]
         if not new: unread.append(f'{sid} (names {gear}, no number found)')
@@ -172,7 +173,7 @@ def printed_specs(root, unread=None, ocr=False):
         out += new
     once = {}; by = {}; alt = {}; quote = lambda x: f'"{x[0]}" prints `{(x[4] or x[3]).split(chr(9))[-1].replace(LOW, "")}`'
     for x in sorted(out, key=lambda x: (x[4] or '')[:5] == '# OCR'):      # a number with a text layer before the same one read by OCR
-        c = (x[4] or '\t' * 8).split('\t'); k = (x[1], x[2], c[2], *([c[3]] if x[1] == 'thd' else c[4:6] if x[1] == 'fr' else [])); y = once.get(k)
+        c = (x[4] or '\t' * 8).split('\t'); k = (x[1], x[2], c[2], *([c[3]] if x[1] == 'thd' else c[4:6] if x[1] == 'fr' else [x[0]] if x[1] == 'scan' else [])); y = once.get(k)
         if x[4]: by.setdefault((x[1], *k[2:4 if x[1] == 'thd' else 3]), {}).setdefault(x[0], set()).add(k)
         if y and y[0] != x[0] and (LOW in x[3]) != (LOW in y[3]):      # `>` in one document, `less than` in the other
             x, y = (y, x) if LOW in x[3] else (x, y); t = f' (CONFLICT: {quote(y)}, {quote(x)}; taken from "{x[0]}")'; once[k] = (*x[:3], x[3] + t, x[4] + t)
@@ -193,7 +194,7 @@ def specs_todo(root):
     fl = lambda s: float(s) if re.fullmatch(r'[-+]?\d+(\.\d+)?', s) else None; eq = lambda a, b: a is not None and b is not None and abs(a - b) < 0.011
     def covered(sid, kind, x, _q, _r, other=None):
         if other and covered(*other): return True
-        if any(k == kind and eq(fl(v), x) for _s, k, v, _ in skip): return True
+        if any(k == kind and eq(fl(v), x) and (s == sid or k != 'scan') for s, k, v, _ in skip): return True
         for c in rows:
             f = re.search(r'(?:^|;)\s*f=([\d.]+)', c[3])
             if kind == 'fr' and (c[1] == 'fr_db' or c[1] == 'out_dbu' and 'ref_f=' in c[3]) and f and eq(fl(f.group(1)), x) or kind == 'thd' and c[1] in ('thd_pct', 'thd_max_pct') and eq(fl(c[5]), x): return True
