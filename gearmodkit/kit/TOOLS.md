@@ -8,12 +8,11 @@ Trước khi tự viết script hoặc đọc bằng mắt: chạy `gmk.py tools
 | Chữ, bảng số trong PDF | `pdftotext -layout`, `pdfplumber` | dùng trong `gmk.py sources` |
 | PDF có nét vector hay chỉ là ảnh quét | `pdf_curve.py list <pdf> --page N`; `pdfimages -list <pdf>`; WPD `vectors <pdf> --page N` (cần trình duyệt) | JJ E88CC: có nét vector; EF86 Philips, 6AS6 Tung-Sol: ảnh quét |
 | Đường cong vẽ bằng nét vector trong PDF → CSV | **`tools/extra/pdf_curve.py`** (cần `pip install pdfplumber`, không cần trình duyệt), xem mục dưới | Motorola DO-35 (6-101) hình 11: lệch tối đa 0,024 %; nét tô kín OEP A262A3E: hai đường khớp trong 0,010 dB |
-| Bản vẽ schematic bằng nét vector → netlist lần 2 | **`s1_check.py read2`**, xem mục netgen | So với netlist đọc tay, chưa điền dòng nào: MP573 62/75 net đúng, TS500 85/90, 1176 Rev D 64/70; phần còn lại là `EYE` hoặc dấu đất, tên nguồn vẽ khác nhau. TS500 điền 20 linh kiện: `match uniquely`, trừ chữ taper P1, P2 |
+| Bản vẽ schematic bằng nét vector → netlist lần 2 | **`s1_check.py read2`**, xem mục netgen | Net đúng so với netlist đọc tay, chưa điền dòng nào: MP573 62/75, TS500 85/90, 1176 Rev D 64/70. TS500 điền 20 linh kiện: khớp hết, trừ chữ taper P1, P2 |
 | CSV → `.MODEL` | `fit_curve.py`, kiểm bằng `gmk.py curve-check`; diode, zener (có `NBV`), BJT, JFET fit thẳng trên ngspice (cần cài ngspice). `--ia-min AMP` bỏ điểm nhỏ hơn bậc đọc của máy đo và in số điểm đã bỏ (bằng chứng có bỏ điểm kiểu này không cho VERIFIED); `--loss soft_l1` chỉ dùng khi có vài điểm số hóa hỏng | `test_fit_closed_loop.py`: card biết trước → ngspice → nhiễu 1,5 % → fit. Zener cần ít nhất 3 điểm ngược và vài điểm thuận |
 | Đường cong đèn → card PENTODE/TRIODE | **VTSpicer** (`4109code/vtspicer`, MIT), model `koren`, chạy bằng Node, xem mục dưới; triode còn có `fit_curve.py triode`, đọc thẳng `.utd` | EF86 Philips, 210 điểm Ia: trung vị 3,29 %, tối đa 24,3 % (`curve-check`). Khớp đường cong chưa đủ: card đó cho gain tầng RC thấp 1,7 đến 7,0 dB so với bảng datasheet, nên phải so thêm bảng tầng khuếch đại bằng `gmk.py spice ac` |
 | Số đo đèn `.utd` (uTracer) | `tube-models`, để đối chiếu `safe-tube-model-fit`: link ở `kit/tools.tsv` | tube-models: ECC81, ECC82, ECC83, PF86 nối triode; không giấy phép, đừng chép vào kit. Card `derk` (EF86: trung vị 1,16 %, tối đa 35,2 %) không chạy được trong `dk` |
 | Hai lần đọc schematic có ra cùng một mạch không | **netgen** (`netgen-lvs`, GPL, chạy tách riêng), xem mục dưới | TS500 golden so với bản chép nhóm dây độc lập: 198 linh kiện, 153 net, `match uniquely`. Đổi R6 5k6 thành 56k, nối sai R7, đảo D3, bỏ C5: báo lệch 4/4 |
-| Mô phỏng | `gmk.py spice` (ngspice), `gmk.py dk` | selftest |
 
 ## Tìm web và đọc trang: thang cho mọi agent
 
@@ -27,7 +26,7 @@ Mọi tool ở `kit/tools.tsv`. Làm từ trên xuống, dừng khi có số c�
 
 Trang nhiều số đo mà không nêu máy đo, mạch đo, ảnh chụp thì chưa phải bằng chứng: đối chiếu với nguồn thứ hai.
 
-Đo 23/12/2026 từ máy đám mây: `sources fetch` đọc đủ soundskulptor.com, soundonsound.com và PDF onsemi; groupdiy.com trả 403, diyaudio.com trả trang kiểm tra bot; skills.sh và registry.modelcontextprotocol.io chỉ đủ chữ khi có Playwright.
+Đo 23/12/2026 từ máy đám mây: `sources fetch` đọc đủ soundskulptor.com, soundonsound.com và PDF onsemi; groupdiy.com trả 403, diyaudio.com chặn bot.
 
 ## netgen: so hai lần đọc schematic
 
@@ -45,12 +44,7 @@ Chỗ không đọc được là dòng `EYE` (rc 1): nhìn bản vẽ, điền d
 
 ## pdf_curve.py: đường vẽ bằng nét vector trong PDF
 
-Thử tool này trước WebPlotDigitizer; chạy không tham số để xem đủ cờ. Đọc được cả đường vẽ bằng hình tô kín (Excel, driver in), `list` ghi `filled` cuối dòng.
-```
-T="python3 -I kit/tools/extra/pdf_curve.py"
-$T list d.pdf --page 5 [--line 7]           # số thứ tự các đường, vị trí lưới, chữ số nhãn trục
-$T read d.pdf --page 5 --line 7 --x 124.4=-1,496.6=-16,298.1=-8 --y 217.9=-1e-4,93.9=-1e-2,155.9=-1e-3 --ylog --src ID --out z.csv
-```
+Thử tool này trước WebPlotDigitizer. Cách gọi và ví dụ: `python3 -I kit/tools/extra/pdf_curve.py` không tham số. Hình tô kín (Excel, driver in) cũng đọc được.
 - Mốc trục = vị trí đường lưới, không phải tâm chữ số; mốc thứ ba là mốc kiểm. Dòng nghịch: ghi giá trị trục âm.
 - Đồ thị biến áp, đáp tuyến: `--xlog`, `--cols f_hz=x,fr_db=y`. Đèn, transistor: mỗi đường một lệnh, `--cols vg_v=-2,va_v=x,ia_a=y`, từ đường thứ hai thêm `--append`.
 - Ảnh quét, nét đứt bằng hình tô kín: không đọc được → WebPlotDigitizer, mục dưới.
