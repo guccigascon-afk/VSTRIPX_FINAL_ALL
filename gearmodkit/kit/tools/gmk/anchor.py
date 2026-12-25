@@ -204,6 +204,7 @@ def evaluate_anchor(net, targets_path, opt):
     rows, errs = _load_targets(targets_path, root)
     if errs:
         return {'ok': False, 'errors': errs, 'results': [], 'assumptions': []}
+    if opt.get('only_role'): rows = [r for r in rows if r['role'] == opt['only_role']]      # the steps of fit-physical
 
     base_sets = opt['--set']
     base_close = opt['--close']
@@ -433,7 +434,7 @@ def evaluate_anchor(net, targets_path, opt):
                 fb = np.fft.rfftfreq(len(a_al), 1.0 / fs_in)
                 pk = max(float(np.max(Fa)), 1e-30)
                 msk = (fb >= 20.0) & (fb <= 20000.0) & (Fa >= pk * 1e-3)
-                fr_dev = float(np.max(np.abs(20.0 * np.log10(np.maximum(Fb[msk], 1e-30) / np.maximum(Fa[msk], 1e-30))))) if np.any(msk) else 0.0
+                fr_dev = float(np.max(np.abs(20.0 * math.log10(np.maximum(Fb[msk], 1e-30) / np.maximum(Fa[msk], 1e-30))))) if np.any(msk) else 0.0
                 wav_cache[wk] = (null_db, fr_dev)
             null_db, fr_dev = wav_cache[wk]
             meas = null_db if m == 'wav_null_db' else fr_dev
@@ -521,7 +522,7 @@ def _cmd_anchor_fit_physical(a):
     """gmk.py anchor fit-physical <net> --targets targets.tsv --bounds K=lo:hi[,K2=lo2:hi2] [--root DIR]
                  [--board B] [--models L] [--map M] [--set S] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]]
                  [--load L] [--rs 0] [--core on|off] [--maxiter 30] [--json]
-    Bounded physical parameter fit strictly on role=fit rows, with mandatory role=holdout verification."""
+    Bounded physical parameter fit strictly on role=fit rows (one line per step on stderr), then one measurement of every row with the mandatory role=holdout ones."""
     import numpy as np
     from scipy.optimize import minimize
     a = list(a)
@@ -564,9 +565,11 @@ def _cmd_anchor_fit_physical(a):
     if not bounds:
         usage_exit(_cmd_anchor_fit_physical.__doc__)
 
+    import time
+    n_, t0_ = [0], time.time()
     def _score(vec):
         clamped = [min(max(float(v), lo), hi) for v, (_, lo, hi) in zip(vec, bounds)]
-        o2 = dict(opt)
+        o2 = dict(opt, only_role='fit')
         o2['--fit'] = ','.join(f'{k}={v:.8g}' for (k, _, _), v in zip(bounds, clamped))
         res = evaluate_anchor(net, tpath, o2)
         if res['errors']:
@@ -582,6 +585,7 @@ def _cmd_anchor_fit_physical(a):
                 err = r['measured'] - r['target']
             scale = max(abs(r['target']), 1.0)
             loss += (err / scale) ** 2
+        n_[0] += 1; print(f'# step {n_[0]}: {o2["--fit"]} loss {loss:.4g} ({time.time() - t0_:.0f} s)', file=sys.stderr, flush=True)
         return float(loss)
 
     x0 = np.array([0.5 * (lo + hi) for _, lo, hi in bounds], dtype=np.float64)
@@ -667,6 +671,7 @@ def cmd_anchor(a):
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
                  [--save evidence/anchor_main.txt] [--json]
     gmk.py anchor fit-physical <net> --targets targets.tsv --bounds K=lo:hi[,K2=lo2:hi2] [--maxiter 30] [the options above except --save]
+    gmk.py anchor specs [--root DIR]   the numbers the maker prints (response, distortion, gain, levels) as rows of targets.tsv, before the netlist
     Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
     with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps.
     targets.tsv column tol: `-` = kit default, a number, number%, or `res=<step>` = the maker prints the number with that step ("+48 dB" -> res=1):
@@ -674,6 +679,9 @@ def cmd_anchor(a):
     Several netlists (guessed wirings, value variants): all are run in parallel and printed as one table, fewest failed targets first, then the smallest RMS error
     (each error in units of its tolerance); rc 0 only if the best one passes all.
     A tp_v row on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself."""
+    if a and a[0] == 'specs':
+        from gmk.specs import cmd_specs
+        return cmd_specs(a[1:])
     if a and a[0] == 'fit-physical':
         return _cmd_anchor_fit_physical(a[1:])
     a = list(a)

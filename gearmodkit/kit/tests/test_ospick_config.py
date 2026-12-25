@@ -72,7 +72,7 @@ class Config(Base):
                 except SystemExit: pass
             self.assertEqual(seen, {(s, l) for s in want for l in ('-6 dBu', '6 dBu')}, args)
 
-    def pick(self, nmr, light=(), parts=None, auto=True):
+    def pick(self, nmr, light=(), parts=None, auto=True, left=lambda *a: ''):
         """_os_pick_configs on a made-up product: nmr[config][os] = passes; parts[config] = what nobody hears there; light = the configs where the lighter circuit passes. -> (rc, stdout)"""
         import contextlib, io
         import gmk.ospick as osp
@@ -83,7 +83,7 @@ class Config(Base):
                 memo['ok'][v] = nmr[nm][v]
                 if nmr[nm][v]: return v
         buf = io.StringIO(); rc = 0
-        with mock.patch.object(osp, '_os_pick', one), contextlib.redirect_stdout(buf):
+        with mock.patch.object(osp, '_os_pick', one), mock.patch.object(osp, 'nothing_left', left), contextlib.redirect_stdout(buf):      # Q1..Q4 are not parts of clip.net; NothingLeft tests the real call
             try: osp._os_pick_configs(['x.net', '--vfs-in', '1'], {'--board': None, 'net': os.path.join(self.d, 'clip.net'), '--linearize': '', '--os-list': '2,4,8', '--wav': None, '--dsp': None}, [(nm, {}, nm) for nm in nmr], auto)
             except SystemExit as e: rc = e.code
         return rc, buf.getvalue()
@@ -136,7 +136,7 @@ class Calibration(Base):
     def test_a_hot_preamp_gets_its_pair_before_the_slow_part(self):
         out = self.before_the_oracle('hot.net'); vin, vout = self.pair(out)
         self.assertEqual(len([l for l in out.splitlines() if l.startswith('WARN os-pick: high-gain stage')]), 1, out); self.assertAlmostEqual(float(re.search(r'([+-][\d.]+) dB at 1 kHz', out).group(1)), 55.0, delta=0.2)
-        self.assertTrue(12.0 <= vout <= 13.5, f'the op-amp stops 2 V below 15 V rails: {out}')
+        self.assertTrue(8.0 <= vout <= 13.5, f'the op-amp stops 2 V below 15 V rails, and x560 leaves little loop gain: 1 % from about 9 V: {out}')
         self.assertAlmostEqual(vout / vin / 560.0, 1.0, delta=0.03, msg='the pair takes the gain of the circuit out again')
 
     def test_the_hottest_config_sets_the_pair(self):
@@ -144,6 +144,18 @@ class Calibration(Base):
         for cfg in ('LOW=SW1=LO;HIGH=SW1=HI', 'HIGH=SW1=HI;LOW=SW1=LO'):
             out = self.before_the_oracle('two.net', '--config', cfg); vin, vout = self.pair(out)
             self.assertAlmostEqual(vout / vin / 560.0, 1.0, delta=0.03, msg=out); self.assertIn('SW1=HI', out)
+            self.assertRegex(out, r'(?m)^  WARN LOW: .*far below its distortion', 'Rude Tube: overdrive 1 % at 0.5 mV, clean path at 113 mV; with one pair the clean path is a straight wire and nobody said so')
+
+    def test_the_middle_setting_sets_the_pair_and_every_setting_is_named(self):
+        """MP566 exam, S4: gains of 28/48/68 dB; the pair of the hottest one (8 mV) left LOW and MID 20 and 40 dB below their first distortion: no tube was heard there. 0 dBFS = 1 % in the MIDDLE setting."""
+        self.put('three.net', HOT.replace('R2 R 560k 1=N 2=OUT', 'R2 R 560k 1=N 2=F\nR4 R 56k 1=N 2=M\nR5 R 5k6 1=N 2=S\nSW1 SWITCH - C=OUT HI=F MID=M LO=S'))
+        for cfg in ('LOW=SW1=LO;MID=SW1=MID;HIGH=SW1=HI', 'HIGH=SW1=HI;LOW=SW1=LO;MID=SW1=MID'):
+            out = self.before_the_oracle('three.net', '--config', cfg); vin, vout = self.pair(out)
+            self.assertTrue(0.19 <= vin <= 0.25, f'x56 clips at 13 V out: 0.23 V in\n{out}'); self.assertAlmostEqual(vout / vin / 56.0, 1.0, delta=0.05, msg=out)
+            for nm, db, at in (('LOW', 15.0, 20.0), ('MID', 35.0, 0.0), ('HIGH', 55.0, -22.0)):      # HIGH: little loop gain left, 1 % comes 3 dB earlier
+                m = re.search(rf'(?m)^  {nm} *: gain ([+-][\d.]+) dB, 1 % distortion at ([+-][\d.]+) dBu in = ([+-][\d.]+) dBFS', out); self.assertIsNotNone(m, (nm, out))
+                self.assertAlmostEqual(float(m.group(1)), db, delta=0.3); self.assertAlmostEqual(float(m.group(3)), at, delta=1.5)
+            self.assertNotIn('far below its distortion', out)
 
     def test_a_level_the_solver_cannot_do_does_not_spoil_the_next_one(self):
         """The model counts its failed samples over all runs: a circuit x100 not solved above 20 mV in must give the highest level it is solved at (2 V out), not the last one before the first failure (1 V)."""
@@ -158,6 +170,47 @@ class Calibration(Base):
     def test_no_advice_when_not_needed(self):
         self.assertNotIn('--vfs-out', self.before_the_oracle('clip.net', '--set', 'P1=1,SW1=HI'), 'a circuit without gain')
         self.assertNotIn('--vfs-out', self.before_the_oracle('hot.net', '--vfs-in', '0.02', '--vfs-out', '13'), 'the user gave the pair')
+
+
+class NothingLeft(Base):
+
+    def test_onset_none_fails_closed(self):
+        sys.path.insert(0, os.path.dirname(GMK))
+        import gmk.dk as dk_mod
+        import gmk.ospick as ospick_mod
+        with mock.patch.object(dk_mod, 'dk_setup', return_value={'devs': [{'ref': 'V1', 'kind': 'TRIODE'}]}), \
+             mock.patch.object(ospick_mod, '_onset', return_value=None):
+            msg = ospick_mod.nothing_left('dummy.net', {}, ['S=1'], 'V1')
+        self.assertTrue(msg.startswith('FAIL os-pick:'), f'Expected FAIL closed, got: {msg!r}')
+        self.assertIn('V1', msg)
+
+    """An amplifier whose every curve became a constant is no model of that amplifier: the levels were too low (MP566 exam, S4)."""
+    def said(self, net, lin, sets=('',), name='hot.net', **o):
+        import gmk.ospick as osp
+        self.put(name, net); opt = {'--board': None, '--models': LIB, '--map': os.path.join(self.d, 'm.tsv'), '--gnd': '0V', '--in': 'IN', '--out': 'OUT', '--set': '', '--close': '', '--load': '', '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', **o}
+        return osp.nothing_left(os.path.join(self.d, name), opt, list(sets), lin)
+
+    def test_an_amplifier_without_a_curve_is_refused_and_told_the_level(self):
+        w = self.said(HOT, 'U1A'); self.assertRegex(w, r'^FAIL os-pick: .*U1A'); m = re.search(r'--vfs-in (\S+) --vfs-out (\S+)', w); self.assertIsNotNone(m, w); self.assertTrue(0.014 <= float(m.group(1)) <= 0.025, w)
+        tube = '.section MAIN 1\nC1 C 100n 1=IN 2=G\nRG R 1M 1=G 2=0V\nV1 TRIODE 12AX7 P=P G=G K=K\nRP R 100k 1=B+ 2=P\nRK R 1k5 1=K 2=0V\nC2 C 100n 1=P 2=OUT\nRL R 1M 1=OUT 2=0V\n'
+        self.put('m.tsv', 'B+\t-\trail\tUNVERIFIED\t250\n'); self.assertRegex(self.said(tube, 'V1', name='tube.net'), r'^FAIL os-pick: .*V1')
+
+    def test_controls_that_must_not_be_refused(self):
+        self.assertEqual(self.said(HOT, ''), '', 'the op-amp still clips')
+        self.assertEqual(self.said('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 1k 1=OUT 2=0V\n', '', name='r.net'), '', 'no part with a curve')
+        self.assertEqual(self.said(CLIP, 'D1,D2,D3', ['P1=1,SW1=LO'], name='clip.net'), '', 'diodes only: a protection diode that never conducts is no amplifier')
+
+    def test_both_kinds_of_run_ask(self):
+        import gmk.ospick as osp
+        with mock.patch.object(osp, 'nothing_left', return_value='FAIL os-pick: stub') as m:
+            rc, out = Config.pick(self, {c: {2: True} for c in 'AB'}, 'AB', {'A': ['Q1'], 'B': ['Q1']}, left=m); self.assertEqual(rc, 1); self.assertIn('FAIL os-pick: stub', out); self.assertNotIn('=> os-pick: use', out); self.assertEqual(m.call_args[0][3], 'Q1')
+
+    @needs_cpp
+    def test_a_whole_run_ends_in_fail_and_the_gate_reads_it(self):
+        self.put('low.net', HOT.replace('560k', '5k6')); rc, out, err = self.run_('low.net', '--os-list', '4', '--vfs-in', '0.02', '--vfs-out', '0.112', '--dbfs', '-18,0', '--save', 'evidence/os_pick_low.txt')
+        self.assertEqual(rc, 1, out + err); self.assertRegex(out, r'(?m)^FAIL os-pick: .*U1A'); self.assertNotIn('=> os-pick: use', out)
+        from gmk.gate.bridge_gate import _ospick_run_bad
+        with open(os.path.join(self.d, 'evidence', 'os_pick_low.txt'), encoding='utf-8') as f: self.assertIn('holds a run that failed', _ospick_run_bad(f.read()))
 
 
 class HighestLevel(Base):
