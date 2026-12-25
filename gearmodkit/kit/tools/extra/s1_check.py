@@ -64,6 +64,7 @@ def _is_reason(why):
 def _part_of(kind, name, ref):
     """`SW1a` is a unit of SW1; `SW4b60` is a contact (pole b, position 60) of the rotary switch SW4."""
     return name[:-1] == ref and name[-1].isalpha() or kind == 'SWITCH' and bool(re.fullmatch(re.escape(ref) + r'[A-Za-z]\d{1,3}', name))
+_ADD = '; the drawing shows it and the parts list does not (a split switch, a winding resistance): add a row to BOM.csv: refs={} value_as_printed={} source=<drawing, page>'
 
 def _ignore_file(path, instances):
     """-> ({REF or BOARD.REF}, [FAIL lines]): parts outside the modelled part of the machine, one reason per line; none of them may be in the netlist."""
@@ -79,7 +80,7 @@ def _ignore_file(path, instances):
         if not _is_reason(why): errs.append(f'FAIL {bn} line {ln}: {tok} has no reason (`{tok} power supply`)'); continue
         for r in got:
             if any((k[1] == r or _part_of(instances[k][0], k[1], r)) and (not b or k[0] in (b, None)) for k in instances):
-                errs.append(f'FAIL {bn} line {ln}: {r} is in the netlist, so it is modelled: check it, do not ignore it')
+                errs.append(f'FAIL {bn} line {ln}: {r} is in the netlist, so it is modelled: check it, do not ignore it' + _ADD.format(r, '<value>'))
             refs.add(f'{b}.{r}' if b else r)
     return refs, errs
 
@@ -212,7 +213,7 @@ def cmd_bom_diff(a):
                 ignored_keys.add(k)
                 continue
             tag = f'{k[0]}.{k[1]}' if k[0] else k[1]
-            errs.append(f'FAIL {tag}: in netlist ({instances[k][0]} {instances[k][1]}) but missing in BOM')
+            errs.append(f'FAIL {tag}: in netlist ({instances[k][0]} {instances[k][1]}) but missing in BOM' + _ADD.format(k[1], instances[k][1]))
     if errs:
         print('\n'.join(errs))
         sys.exit(1)
@@ -521,12 +522,13 @@ def cmd_bom_parse(a):
 
 def cmd_op_compare(a):
     """python3 kit/tools/extra/s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib]
-         [--map sync_map.tsv] [--close ..] [--gnd GND,0V] [--tol 0.1] [--rel 0.0]
+         [--map sync_map.tsv] [--close ..] [--gnd GND,0V] [--tol V] [--rel 0.05]
+      Tolerance: tol_v of the row, else --tol / --rel, else the tp_v rule of `gmk.py anchor`: max(0.1 V, 5 %).
       A point on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself."""
     import csv
     a = list(a)
     opt = {'--mode': 'dk', '--board': None, '--set': '', '--models': None, '--map': '',
-           '--close': '', '--gnd': 'GND,0V', '--tol': '0.1', '--rel': '0.0', '--load': '',
+           '--close': '', '--gnd': 'GND,0V', '--tol': None, '--rel': None, '--load': '',
            '--in': None, '--out': None, '--rs': '0', '--core': 'on', '--f': '1000', '--ppc': 'auto', '--linearize': ''}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
@@ -547,9 +549,8 @@ def cmd_op_compare(a):
                 return row[k].strip()
         return None
 
-    tps = []
-    default_tol = float(opt['--tol'])
-    rel_tol = float(opt['--rel'])
+    tps = []; free = False
+    rule = opt['--tol'] is None and opt['--rel'] is None; default_tol = float(opt['--tol'] or 0.1); rel_tol = float(opt['--rel'] or 0)
     for idx, row in enumerate(rows, 1):
         node = pick(row, 'node', 'tp', 'net', 'pin')
         exp_s = pick(row, 'expected_v', 'v_dc', 'dc_v', 'expected', 'v')
@@ -558,7 +559,8 @@ def cmd_op_compare(a):
         tol_s = pick(row, 'tol_v', 'tol')
         a_, _, b_ = node.partition('-')
         if a_ and (a_ == b_ or opt['--mode'] == 'spice' and a_.lower() == b_.lower()): sys.exit(f'FAIL {tp_path} row {idx}: {node} is one node against itself, always 0 V: it compares nothing')
-        tps.append((node, float(exp_s), float(tol_s) if tol_s is not None else default_tol))
+        tps.append((node, float(exp_s), float(tol_s) if tol_s is not None else max(0.1, 0.05 * abs(float(exp_s))) if rule else default_tol)); free = free or rule and tol_s is None
+    if free: print('# no tol_v, --tol or --rel: a printed voltage is typical, tolerance max(0.1 V, 5 %)')
 
     gnd = set(opt['--gnd'].split(','))
     actual_v = {}

@@ -5,7 +5,7 @@ from gmk.core import (
     curve_evidence_err, find_ledger, gate_cfg, last_block,
     lib_cards, load_manifest, net_rows, OPENED, page_ok, project_files, read_text, schematic_gate, sha,
 )
-from gmk.sources import _sources_audit, src_part_todo
+from gmk.sources import src_cover, src_part_todo
 from gmk.specs import specs_todo
 from gmk.spice import lib_tags
 import audit_netlist
@@ -132,13 +132,9 @@ def _eval_s0(root, text, cfg, rows, schematic=True):
     kit_ledger = load_manifest(os.path.join(HERE, 'sources', 'manifest.tsv'), HERE)[0]
     issues.extend(_check_models(root, cfg, manifest, kit_ledger))
 
-    log_p = os.path.join(root, 'sources', 'search_log.tsv')
-    if os.path.isfile(log_p):
-        n_log, log_bad = _sources_audit(root)
-        if n_log and log_bad:
-            issues.append('search_log: ' + '; '.join(log_bad[:2]))
-
-    return {'pass': not issues, 'issues': issues}
+    _, log_bad, cover = src_cover(root)
+    if log_bad: issues.append('search_log: ' + '; '.join(log_bad[:2]))
+    return {'pass': not issues, 'issues': issues, 'notes': [cover] if cover else []}
 
 
 def _resolve_net(root, cfg, rows):
@@ -150,7 +146,7 @@ def _resolve_net(root, cfg, rows):
 
 
 def _eval_s1(root, text, cfg, rows, s0, schematic=True):
-    issues, notes = [], []
+    issues, notes = [], list(s0.get('notes', []))
     if not s0['pass']:
         issues.append('S0 chưa đạt')
     st_s, msg_s = schematic_gate(text, load_manifest(os.path.join(root, (cfg.get('sources') or ['sources/manifest.tsv'])[0]), root)[0], root)

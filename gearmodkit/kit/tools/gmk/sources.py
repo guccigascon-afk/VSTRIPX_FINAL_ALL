@@ -38,12 +38,17 @@ def _sources_audit(root, dec=None):
                 if mp_ and res == 'FOUND':
                     kws_ = mk_.group(1).split(',') if mk_ else next((r['kws'] for r in _src_plan(root)[2] if r['id'] == mp_.group(1)), [])   # stored at log time; live plan only for rows logged without kw=
                     if kws_ and not _kw_hits(kws_, full): bad.append(f'{t}: evidence holds none of the gap keywords of {mp_.group(1)} {kws_[:6]}')
-        for c_ in classes:
-            if c_ == 'project' or len(blocked.get(c_, ())) >= 2: continue      # `project` = a claude.ai Project's own files: most people have none
-            if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)')
+    for c_ in classes:
+        if c_ == 'project' or len(blocked.get(c_, ())) >= 2: continue      # `project` = a claude.ai Project's own files: most people have none
+        if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)')
     lg = _ledger_read(root)
     if lg is not None: bad += lg[1]
     return n, bad
+
+def src_cover(root, dec=None):
+    """-> (rows, what is wrong with the evidence, '' or the classes --release still needs). S0, S1 and a plain `check` stop on wrong evidence only, whether the log is empty or started."""
+    n, bad = _sources_audit(root, dec); miss = [b.split()[1][:-1] for b in bad if re.match(r'class [\w-]+: no row', b)]
+    return n, [b for b in bad if not re.match(r'class [\w-]+: no row|sources/search_log\.tsv missing$', b)], f'--release still needs {len(miss)} of the 7 source classes: {", ".join(miss)} (`gmk.py sources plan` lists what to open)' if miss else ''
 
 # ---- L50: the kit, not the agent, owns the page capture. A conclusion needs tool=kit-fetch | browser | kit-grep | project_search; WebFetch/WebSearch/manual text is weak ----
 _STRONG_TOOLS = ('kit-fetch', 'browser', 'kit-grep', 'project_search')
@@ -327,7 +332,7 @@ def _src_plan(root):
 def _src_done(root):
     lp = os.path.join(root, 'sources', 'search_log.tsv'); done = set()
     if os.path.isfile(lp):
-        for l in open(lp, encoding='utf8').read().splitlines():
+        for l in open(lp, encoding='utf8', errors='replace').read().splitlines():
             c = (l.split('\t') + [''] * 9)[:9]
             if c[3].strip() == 'OPENED': done.add(c[2].strip().removesuffix('#browser'))
             m = re.search(r'plan=(P[0-9A-F]+)', c[8])

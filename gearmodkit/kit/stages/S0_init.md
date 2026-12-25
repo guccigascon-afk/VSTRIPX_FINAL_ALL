@@ -8,7 +8,7 @@
 1. `gmk.py doctor` (cài đủ), rồi `gmk.py init <P> --name <Tên plugin> --gear "<tên trên máy>" --code <Mã4> --comp-base` (tạo `DECISIONS.md`, `sync_map.tsv`, `sources/`, `netlist/`, `dsp/`…). **Bắt buộc `--comp-base` cho MỌI gear** khi dùng `dk bridge`.
 2. Sound Brief 5 dòng + **Bản đồ linh hồn** trong `DECISIONS.md` trước bảng Gap. Số hãng in: `gmk.py anchor specs --root <P> >> <P>/targets.tsv`, trước netlist.
 3. Chọn donor; mỗi tài liệu sơ cấp: `gmk.py sources add <id> <file> --page <N> --note "<mô tả>" --root <P>`. Bản vẽ mạch: thêm `--drawing`. Chỉ có chữ trích, kể lại: `--excerpt` (không bao giờ `VERIFIED`).
-4. `gmk.py sources check --root <P>`. `--release` cần `search_log.tsv` 8 lớp (`repo`, `project`, `designer-forum`, `build-thread`, `bench`, `patent`, `datasheet`, `web`); chạy `gmk.py sources plan`. Không có → `NOT_FOUND`; chặn 2 URL → qua.
+4. `gmk.py sources check --root <P>`. Chỉ `--release` cần `search_log.tsv` 8 lớp (`repo`, `project`, `designer-forum`, `build-thread`, `bench`, `patent`, `datasheet`, `web`); chạy `gmk.py sources plan`. Không có → `NOT_FOUND`; chặn 2 URL → qua.
    **4-hop** (URL gốc sạch, **cấm** `google.com/search`):
    - H1 gear/schematic: `groupdiy.com`, `schematicheaven.net`.
    - H2 forum/repo: `github.com`, `diystompboxes.com`.
