@@ -335,9 +335,75 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     if unk: raise SystemExit(f'FAIL --set names not found: {", ".join(sorted(unk))}')
     return '\n'.join(L), open_, notes
 
-def run_ngspice(text, workdir=None):
+ALLOWED_NGBEHAVIOR = frozenset()
+
+
+def _extract_ngbehavior_tokens(raw_val):
+    cleaned = raw_val.replace('"', ' ').replace("'", ' ').replace(',', ' ').replace(';', ' ')
+    return {tok.lower() for tok in cleaned.split() if tok and tok.lower() not in ('none', 'off')}
+
+
+def parse_ngbehavior(log_text):
+    """Parse active ngspice compatibility modes from stdout/stderr log text.
+
+    Matches `Compatibility modes selected: ...`, `compatibility mode: ...`, and `ngbehavior = ...` lines
+    while ignoring SPICE comment lines starting with `*` and neutral values (`none`, `off`)."""
+    modes = set()
+    if not log_text:
+        return frozenset()
+    for raw in log_text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith('*'):
+            continue
+        m = re.search(r'(?i)\bcompatibility\s+modes?(?:\s+selected)?\s*[:=]\s*([^\r\n]+)', line)
+        if m:
+            modes.update(_extract_ngbehavior_tokens(m.group(1)))
+            continue
+        m = re.search(r'(?i)\bngbehavior\s*=\s*([^\r\n]+)', line)
+        if m:
+            modes.update(_extract_ngbehavior_tokens(m.group(1)))
+    return frozenset(modes)
+
+
+def guard_ngbehavior(log_text, allowed=None):
+    """Fail closed if ngspice ran with any compatibility mode not in `allowed` (default: ALLOWED_NGBEHAVIOR)."""
+    allowed_set = ALLOWED_NGBEHAVIOR if allowed is None else frozenset(m.lower() for m in allowed)
+    modes = parse_ngbehavior(log_text)
+    disallowed = sorted(modes - allowed_set)
+    if disallowed:
+        raise SystemExit(
+            f'FAIL ngspice compatibility mode disallowed (ngbehavior): {", ".join(disallowed)} '
+            f'(allowed: {", ".join(sorted(allowed_set)) or "none"})'
+        )
+    return modes
+
+
+def check_deck_ngbehavior(text, allowed=None):
+    """Fail closed if a SPICE deck sets any ngbehavior compatibility mode not in `allowed`."""
+    allowed_set = ALLOWED_NGBEHAVIOR if allowed is None else frozenset(m.lower() for m in allowed)
+    modes = set()
+    if text:
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line or line.startswith('*'):
+                continue
+            m = re.search(r'(?i)\bngbehavior\s*=\s*([^\r\n]+)', line)
+            if m:
+                modes.update(_extract_ngbehavior_tokens(m.group(1)))
+    found = frozenset(modes)
+    disallowed = sorted(found - allowed_set)
+    if disallowed:
+        raise SystemExit(
+            f'FAIL deck sets disallowed ngbehavior compatibility mode: {", ".join(disallowed)} '
+            f'(allowed: {", ".join(sorted(allowed_set)) or "none"})'
+        )
+    return found
+
+
+def run_ngspice(text, workdir=None, allow_ngbehavior=None):
     """workdir: ngspice runs with cwd = workdir and a relative deck name, so `wrdata h.txt` has no path (an absolute path with a space, e.g. C:\\Users\\Nguyen Van A\\AppData\\Local\\Temp, breaks wrdata)."""
     import tempfile
+    check_deck_ngbehavior(text, allowed=allow_ngbehavior)
     ng = ngspice_bin()
     if not ng:
         print('NOT RUN: ngspice not installed (' + install_hint('ngspice') + ')', file=sys.stderr)
@@ -346,7 +412,9 @@ def run_ngspice(text, workdir=None):
     try:
         p = os.path.join(d, 'x.cir'); open(p, 'w', encoding='utf-8').write(text)
         r = run_cmd([ng, '-b', 'x.cir'], default_timeout=600.0, cwd=d, exit_on_error=True, mem=True)
-        return r.stdout + r.stderr
+        out = r.stdout + r.stderr
+        guard_ngbehavior(out, allowed=allow_ngbehavior)
+        return out
     finally:
         if not workdir: shutil.rmtree(d, ignore_errors=True)
 
