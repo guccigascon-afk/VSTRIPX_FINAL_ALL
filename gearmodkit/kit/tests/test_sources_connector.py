@@ -115,6 +115,20 @@ def pdf():
     gmk('sources', 'add', 'ex', put('p/ex.pdf', mkpdf(page('EX9', *fill)), 'wb'), '--excerpt', '--root', P); b4 = log(); rc, o = at(f'{W}/ex9.pdf', 'p/ex.pdf', '--quote', 'line 7 of the manual says nothing'); chk('NEG a file recorded as an excerpt is not logged as opened', rc == 1 and 'excerpt' in o and log() == b4, (rc, o))
 
 
-ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector, pdf=pdf)
+def blocked():
+    """all three rooms: the network of the machine refused every maker; the kit said "read it with your web connector" and not how, above all for a PDF"""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    class Px(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_CONNECT(self): self.send_response(403); self.end_headers()
+    px = HTTPServer(('127.0.0.1', 0), Px); threading.Thread(target=px.serve_forever, daemon=True).start(); env = {k: v for k, v in os.environ.items() if k.lower() not in ('no_proxy', 'all_proxy')} | {'HTTPS_PROXY': f'http://127.0.0.1:{px.server_address[1]}', 'https_proxy': f'http://127.0.0.1:{px.server_address[1]}'}
+    P = proj('bl'); go = lambda u, *a: gmk('sources', 'fetch', 'datasheet', u, *a, '--root', P, env=env); call = lambda o: json.loads(re.search(r'firecrawl_scrape (\{.*?\})`', o).group(1)) if 'firecrawl_scrape {' in o else {}
+    rc, o = go(f'{W}/sch-04.PDF?v=1&x=2'); chk('a PDF: the connector call that gives the original file, then the attach line, URL quoted for the shell', rc == 2 and call(o) == {'url': f'{W}/sch-04.PDF?v=1&x=2', 'formats': ['file']} and f"sources attach datasheet '{W}/sch-04.PDF?v=1&x=2' <saved file>" in o, (rc, o))
+    rc, o = go(f'{W}/page', '--quote', "the maker's own line of text"); chk('a page: the call for its text; the quote you gave is kept', rc == 2 and call(o) == {'url': f'{W}/page', 'formats': ['markdown']} and '<saved file> --quote \'the maker\'"\'"\'s own line of text\' --root bl' in o, (rc, o))
+    chk('NEG a refused fetch is still a BLOCKED row without a result', [x[3] + x[7] for x in rows(P)] == ['BLOCKED-'] * 2, rows(P)); px.shutdown()
+
+
+ROWS = dict(path=path, gear=gear, keyword=keyword, leads=leads, connector=connector, pdf=pdf, blocked=blocked)
 for n_ in sys.argv[2:] or ROWS: print(n_ + ': ' + ROWS[n_].__doc__); ROWS[n_]()
 print(f'=> {"FAIL" if bad else "PASS"} ({bad} failed)'); sys.exit(1 if bad else 0)

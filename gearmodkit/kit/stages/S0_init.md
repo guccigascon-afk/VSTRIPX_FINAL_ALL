@@ -23,4 +23,4 @@
 - Không viết DSP; không bịa trị số/`.model` (thiếu ghi `## Gap`); không `VERIFIED` cho link chưa có PDF/capture.
 
 ## Xử lý kẹt
-- Chặn web: `gmk.py sources fetch <class> <url> --quote "…"`; nếu BLOCKED: `sources attach <class> <url> --text F --shot PNG --quote "…"`. Thiếu số: sang S1 kiểm độ nhạy.
+- Chặn web: `gmk.py sources fetch <class> <url> --quote "…"`; BLOCKED: `sources attach <class> <url> <JSON/PDF connector lưu> --quote "…"`. Thiếu số: S1 kiểm độ nhạy.

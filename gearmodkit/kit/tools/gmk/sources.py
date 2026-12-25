@@ -608,8 +608,9 @@ def _src_fetch_cmd(root, rest):
         body = f'URL {url}\nall attempts failed: {attempts}\n'
         _src_store(root, cls, url, f'status={st_tag} attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
         if barred:
-            import urllib.parse
-            print(f'BLOCKED {url}: this machine cannot reach {urllib.parse.urlsplit(url).hostname} (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
+            import json, urllib.parse
+            p = urllib.parse.urlsplit(url); pdf = p.path.lower().endswith('.pdf'); q = shlex.quote
+            print(f'BLOCKED {url}: this machine cannot reach {p.hostname} (its own network policy, not the site). Use your web connector, for example Firecrawl `firecrawl_scrape {json.dumps(dict(url=url, formats=["file" if pdf else "markdown"]))}`' + (' (no file, or over about 8 MB: formats markdown)' if pdf else '') + f', save the result as it is, then `gmk.py sources attach {cls} {q(url)} <saved file> --quote {q(opt["--quote"]) if opt["--quote"] else chr(34) + "<verbatim line>" + chr(34)}' + (f' --plan {opt["--plan"]}' if opt['--plan'] else '') + f' --root {q(root)}`'); return 2
         print(f'{st_tag} {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
     hit = _kw_hits(kws, text)
     qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
