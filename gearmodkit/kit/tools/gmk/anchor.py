@@ -254,10 +254,10 @@ def evaluate_anchor(net, targets_path, opt):
                 errs.append(f'{r["id"]}: {m} needs --in and --out (CLI or cond)')
                 continue
             at_mode = c.get('at', 'in').lower()
-            key = (b, s, cl, ni, no, ld, rs, core, f_hz, at_mode, '128' if m == 'out_dbu' and 'ref_f' in c else 'auto')      # a response needs no harmonics: 128 points a period keep 20 Hz quick
+            key = (b, s, cl, ni, no, ld, rs, core, f_hz, at_mode, '128' if m == 'out_dbu' and 'ref_f' in c else 'auto')      # a response has no harmonics to resolve
             thd_groups.setdefault(key, []).append(r)
             row_meta[r['id']] = key
-            if key[10] != 'auto': thd_groups.setdefault(key[:8] + (float(c['ref_f']), *key[9:]), []).append(r)      # response against ref_f, through transistors too
+            if key[10] != 'auto': thd_groups.setdefault(key[:8] + (float(c['ref_f']), *key[9:]), []).append(r)
 
     if errs:
         return {'ok': False, 'errors': errs, 'results': [], 'assumptions': sorted(set(assumptions))}
@@ -277,7 +277,7 @@ def evaluate_anchor(net, targets_path, opt):
         per = per_auto(f_hz, 'auto')
         at = (dk_opt['--at'].split(',') + [None])[:2] if dk_opt['--at'] else None
         levels = sorted({r['in_dbu'] for r in grp})
-        if at:      # a printed output level: the drive comes from the gain at -60 dBu, else a stage with gain is calibrated while it clips
+        if at:      # start from the gain at -60 dBu: a stage with gain must not be calibrated while it clips
             sweep = []; g0 = dk_sweep(S, [-60.0], per, 10)[0][2]
             for lv in levels:
                 x, slope, last = lv - g0, 1.0, None
@@ -692,7 +692,7 @@ def cmd_anchor(a):
     tolerance = max(kit default, step/2); a step coarser than the last digit of target is refused.
     Several netlists (guessed wirings, value variants): all are run in parallel and printed as one table, fewest failed targets first, then the smallest RMS error
     (each error in units of its tolerance); rc 0 only if the best one passes all.
-    cond `at=out`: in_dbu is the level at --out, as makers print it; `ref_f=<Hz>` in an out_dbu row: the level against the one at ref_f, the response of a circuit with transistors.
+    cond `at=out`: in_dbu is the level at --out; `ref_f=<Hz>` in an out_dbu row: the response against ref_f, through transistors too.
     A tp_v row on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself."""
     if a and a[0] == 'specs':
         from gmk.specs import cmd_specs
