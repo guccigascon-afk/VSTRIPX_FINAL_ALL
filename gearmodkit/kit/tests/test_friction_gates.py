@@ -49,7 +49,7 @@ def scope():
 
 def heat():
     """a transistor at 1.4 W ran on a card of 27 C and nothing said so"""
-    lib = put('h/m.lib', '* gmk: UNVERIFIED src=t\n.MODEL QN NPN (IS=1e-14 BF=100)\n* gmk: UNVERIFIED src=t\n.MODEL QP PNP (IS=1e-14 BF=100)\n* gmk: UNVERIFIED src=t\n.MODEL JN NJF (VTO=-2 BETA=5e-3 LAMBDA=0)\n* gmk: UNVERIFIED src=t\n.MODEL DN D (IS=1e-14 N=1 BV=10 IBV=1e-3)\n* gmk: UNVERIFIED src=t\n.MODEL Z5V1 D (IS=8.180065e-13 N=1.3183259 RS=3.8881328e-05 BV=5.1064 IBV=0.003834079 NBV=8.7182662)\n.SUBCKT OTHER 1 2\nDX1 1 2 DN\n.ENDS\n'); mp = put('h/m.tsv', 'V+\t-\tt\tFIXTURE\t30\n')
+    lib = put('h/m.lib', '* gmk: UNVERIFIED src=t\n.MODEL QN NPN (IS=1e-14 BF=100)\n* gmk: UNVERIFIED src=t\n.MODEL QP PNP (IS=1e-14 BF=100)\n* gmk: UNVERIFIED src=t\n.MODEL JN NJF (VTO=-2 BETA=5e-3 LAMBDA=0)\n* gmk: UNVERIFIED src=t\n.MODEL DN D (IS=1e-14 N=1 BV=10 IBV=1e-3)\n* gmk: UNVERIFIED src=t\n.MODEL Z5V1 D (IS=8.180065e-13 N=1.3183259 RS=3.8881328e-05 BV=5.1064 IBV=0.003834079 NBV=8.7182662)\n* gmk: UNVERIFIED src=t\n.MODEL OA OPAMP (A0=1e5 GBW=1e6)\n.SUBCKT OTHER 1 2\nDX1 1 2 DN\n.ENDS\n'); mp = put('h/m.tsv', 'V+\t-\tt\tFIXTURE\t30\n')
     net = lambda n, k: put(f'h/{n}.net', f'.section MAIN 1\nRB R {430 * k:g}k 1=V+ 2=B\nQ6 NPN QN C=V+ B=B E=E\nRE R {100 * k:g} 1=E 2=0V\nRP R {430 * k:g}k 1=0V 2=BP\nQ7 PNP QP C=0V B=BP E=EP\nRF R {100 * k:g} 1=EP 2=V+\nJ1 NJF JN D=V+ G=0V S=S\nRS R {10 * k:g} 1=S 2=0V\nRD R {100 * k:g} 1=V+ 2=K\nD1 ZENER DN A=0V K=K\nRZ R {100 * k:g} 1=V+ 2=KZ\nD2 ZENER Z5V1 A=0V K=KZ\n')
     hot, cool = net('hot', 1), net('cool', 1000); want = {}
     for eng in ('spice', 'dk'):
