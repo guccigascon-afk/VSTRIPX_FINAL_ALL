@@ -8,8 +8,8 @@
 `NL="<net> --models spice/models.lib --map sync_map.tsv --in <IN> --out <OUT>"` (+ `--set ...`, `--config "A=..;B=.."`).
 1. `gmk.py audit-diff $NL --levels -10,0,10` và `python3 -I kit/tools/extra/audit_mutate.py audit-mutate` (`20/20 CAUGHT`).
 2. `gmk.py dk verify-cpp $NL --os 8 --oracle-spice --level <dBu>` (mặc định 0 dBu; null `<= -120 dB`, `fails == 0`).
-3. `gmk.py dk bridge $NL --outdir dsp --name <ns>` (**bắt buộc** `init --comp-base` cho **mọi** gear: preamp/EQ/tube/sat/comp) → `python3 dsp/run.py check` (5/5). Gate: `- dsp: dsp/source/<ns>_dk.h@<B>`. Ngõ ra lớn: `--vfs-out <V>`; tên núm: `--names "P1=Vol"`.
-4. FR `dk ir` vs `ac`; THD `dk thd` vs `spice thd` (biến áp `dk fit --param T1_SAT`; **`T_SAT = V·s`**, vd `0.005` = `5 mV·s`); comp `dk gr` vs `spice gr`; có `targets.tsv` → `gmk.py anchor <net> --targets targets.tsv --save <project>/evidence/anchor_main.txt`. 1.0 FS = 1 V tại `--in`/`--out`.
+3. `gmk.py dk bridge $NL --outdir dsp --name <ns>` (**bắt buộc** `init --comp-base` cho **mọi** gear; có `TRIODE`/`PENTODE`: chạy `gmk.py highway fetch` trước, một lần mỗi máy, nhẹ CPU 4-6 lần) → `python3 dsp/run.py check` (5/5). Gate: `- dsp: dsp/source/<ns>_dk.h@<B>`. Rồi chạy lại đúng lệnh bước 2 `> evidence/verify_cpp.txt`: tool tự lấy header đó. Gain > 20 dB hoặc ngõ ra lớn: `--vfs-in/--vfs-out` mà `os-pick` (S4) in; tên núm: `--names "P1=Vol"`.
+4. FR `dk ir` vs `ac`; THD `dk thd` vs `spice thd` (biến áp: `dk fit <net> --map sync_map.tsv --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k" --src <id>`, in sẵn dòng map; **`T_SAT = V·s`**); comp `dk gr` vs `spice gr`; có `targets.tsv` → `gmk.py anchor <net> --targets targets.tsv --save <project>/evidence/anchor_main.txt`. 1.0 FS = 1 V tại `--in`/`--out`.
 5. Strip: ghi gain từng gear, bù digital, headroom dBu.
 
 ## Ra

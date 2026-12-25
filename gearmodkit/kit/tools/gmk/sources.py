@@ -1,6 +1,6 @@
 """gmk.sources — sources init/add/check/plan/log/grep/fetch/attach/audit. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import hashlib, os, re, shutil, subprocess, sys
-from gmk.core import KIT, find_ledger, load_manifest, sha
+import hashlib, os, re, shlex, shutil, subprocess, sys
+from gmk.core import KIT, drawing_err, find_ledger, load_manifest, page_ok, sha
 
 def _sources_audit(root, dec=None):
     """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
@@ -77,9 +77,10 @@ def _src_strength(root, sid, cls, q, res, note, fp, ln, dec=None):
     mb = re.search(r'body_sha=([0-9a-f]{64})', raw)
     if not mb or hashlib.sha256(body.encode('utf8')).hexdigest() != mb.group(1): bad.append(f'{t}: body_sha mismatch (evidence edited after capture)')
     lg = _ledger_read(root)
+    if lg is None and not _src_accept(root, sid, dec): bad.append(f'{t}: tool={tool} but there is no sources/fetch_ledger.tsv, which the kit writes at every capture: nothing shows this page was fetched -> capture it again with `sources fetch`/`attach` (or a DECISIONS line `ACCEPT_SRC {sid}: <reason >=15 chars>`)')
     if lg is not None:   # G1: the ledger line written at capture time, not the file's own header, decides
         ents, _ = lg; mine = [e for e in ents if e[0] == sid and e[1] == q]; pre = {x for e in ents if e[0] == '#pre' for x in e[1].split(',')}
-        if not mine and sid in pre: pass
+        if not mine and sid in pre and _src_accept(root, sid, dec): pass       # captured before the ledger existed: a person vouches for it, one real capture beside it does not
         elif not mine: bad.append(f'{t}: no fetch_ledger.tsv entry for this capture (ledger line deleted, or captured outside the kit) -> re-capture with `sources fetch`/`attach`')
         elif mine and hashlib.sha256(body.encode('utf8')).hexdigest() != mine[-1][2]: bad.append(f'{t}: body differs from the sha recorded in fetch_ledger.tsv at capture time (evidence edited, header body_sha recomputed)')
     if res == 'NOT_FOUND' and len(body) < 4000:
@@ -188,7 +189,7 @@ def _src_parts(root, items, gear):
     for l in led.splitlines():
         if l.startswith('## '): sec = l[3:]
         elif sec.startswith('Bản đồ linh hồn') and l.startswith('|'): soul.append(l)
-    for f in sorted(glob.glob(os.path.join(root, 'netlist', '*.net'))):
+    for f in sorted(glob.glob(os.path.join(glob.escape(root), 'netlist', '*.net'))):
         for l in rd(f).splitlines():
             m = re.match(r'([A-Z][A-Za-z0-9]*)\s+([A-Z_]+)\s+(\S+)\s', l)
             if m:
@@ -418,14 +419,14 @@ def _src_kw(root, cls, target, plan):
     return [w for w in re.findall(r'[a-z0-9]{4,}', target.lower()) if w not in ('http', 'https', 'www', 'index', 'topic', 'php')]
 
 # ---- G1 (C6): append-only chained ledger of capture-time body hashes. The evidence header carries its own body_sha, so editing body+header was undetectable;
-# the ledger is written by the kit at capture time and `sources audit` re-checks body_sha against it. A project with no ledger file is legacy and is not failed by this.
+# the ledger is written by the kit at capture time and `sources audit` re-checks body_sha against it. No ledger file, or a row older than the ledger = its kit-fetch/browser row FAILs unless ACCEPT_SRC names it (blind audit H7: a home-made header passed).
 # Limit (by design): the ledger lives in the project like everything else, so a writer who rewrites the ledger AND every later chain line still wins; it removes the one-file/two-file edit.
 _LEDGER = ('sources', 'fetch_ledger.tsv')
 
 def _ledger_chain(prev, sid, target, bsha): return hashlib.sha256(f'{prev}|{sid}|{target}|{bsha}'.encode('utf8')).hexdigest()
 
 def _ledger_read(root):
-    """-> None (no ledger = legacy) or ([(sid, target, body_sha, chain)], [chain problems])."""
+    """-> None (no ledger) or ([(sid, target, body_sha, chain)], [chain problems])."""
     lp = os.path.join(root, *_LEDGER)
     if not os.path.isfile(lp): return None
     ents = []; bad = []; prev = '0' * 64
@@ -496,7 +497,7 @@ def _src_fetch_cmd(root, rest):
     if cls not in _SRC_CLASSES or cls in ('repo', 'project'): sys.exit(f'FAIL class {cls!r}: fetch is for designer-forum|build-thread|bench|patent|datasheet|web (repo -> `sources grep`, project -> `sources log`)')
     kws = _src_kw(root, cls, url, opt['--plan']); wb = os.environ.get('GMK_WAYBACK', 'https://web.archive.org/web/2/')
     chain = [('direct', url, _UA_DEFAULT), ('wayback', wb + url, _UA_DEFAULT)]
-    log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False
+    log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False; barred = False
     for name, u, ua in chain:   # `browser` is inserted after `direct` below, only for a JavaScript page
         st, ct, raw = _http_get(u, ua) if name != 'browser' else ua; why = f':{ct}' if name == 'browser' and not raw else ''
         if st == 200 and 'pdf' in ct.lower():
@@ -519,6 +520,7 @@ def _src_fetch_cmd(root, rest):
         no_tx = st == 200 and len(tx) < 1500 and not wall
         if wall: saw_wall = True
         if no_tx: saw_no_text = True
+        if name == 'direct' and st == 0 and b'Tunnel connection failed: 403' in raw: barred = True; log.append('direct:proxy-403:0B'); break      # the network policy of this machine, not the site: an archive copy would only go round it
         log.append(f'{name}:{st}:{len(tx)}B' + (':wall' if wall else ':NO_TEXT' if no_tx else '') + why)
         if st == 200 and len(tx) >= 1500 and not wall: text, imgs, used = tx, im, name; break
         if name == 'direct' and _js_shell(st, ct, raw, tx):
@@ -529,6 +531,9 @@ def _src_fetch_cmd(root, rest):
         st_tag = 'NO_TEXT' if (saw_no_text and not saw_wall) else 'BLOCKED'
         body = f'URL {url}\nall attempts failed: {attempts}\n'
         _src_store(root, cls, url, f'status={st_tag} attempts={attempts}', body, '-', 'kit-fetch', opt['--plan'], kws, act='BLOCKED')
+        if barred:
+            import urllib.parse
+            print(f'BLOCKED {url}: this machine cannot reach {urllib.parse.urlsplit(url).hostname} (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
         print(f'{st_tag} {url}: {attempts}\nNEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach {cls} {url} --text FILE [--shot PNG] --quote "verbatim line" --root {root}`'); return 2
     hit = [k for k in kws if k.lower() in text.lower()]
     qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
@@ -618,8 +623,13 @@ def _src_attach_cmd(root, rest):
 def cmd_sources(a):
     """gmk.py sources init|add|check [--root DIR]
       sources init [--root DIR]
-      sources add <id> <file_or_url> --page <p> [--note <txt>] [--root DIR]
-      sources check [--root DIR]
+      sources add <id> <file_or_url> --page <p> [--note <txt>] [--drawing | --excerpt] [--not-excerpt "<reason>"] [--root DIR]
+        --drawing: you opened this file and it shows the wiring (needs --page) -> kind=drawing, the only kind the Gate line `- schematic: <id>` takes; good everywhere kind=file is.
+          A fetched, attached or already added file: the same command with its path (`sources add <id> sources/ev/S001_shot1.png --page 1 --drawing`).
+        --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
+        `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`, under any id, until the file itself changes.
+        --not-excerpt "<reason>": --excerpt was a mistake, the file is the opened document itself: the entry becomes file (or drawing) and the reason stays in its note.
+      sources check [--root DIR]   sha256 of every file; counts the excerpts
       sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
         id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
         FAIL: a required class has no row; result=NOT_FOUND or FOUND without action=OPENED; OPENED with evidence_file missing/empty/sha mismatch;
@@ -632,7 +642,7 @@ def cmd_sources(a):
       sources log <class> <url_or_query> --evidence FILE --result FOUND|NOT_FOUND [--plan Pnn] [--note TXT] [--root DIR]
         copy the saved page text to sources/ev/, add the sha256 row to search_log.tsv; with --plan the evidence must contain a keyword of that row's gap.
         L50: for every class except repo/project this stamps tool=manual (agent-pasted text) which `sources audit` REFUSES -> use fetch/attach.
-      sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> Wayback), strips HTML,
+      sources fetch <class> <url> [--plan Pnn] [--quote "verbatim >=20 chars"]   the KIT downloads the page (direct -> Wayback; direct only when this machine's own network refuses the host), strips HTML,
         records status/bytes/attempts/body_sha, decides FOUND/NOT_FOUND itself (keyword on page => --quote must be a real line of the captured text;
         NOT_FOUND only from a >=4000-char page). With Playwright installed (optional: pip install playwright && playwright install chromium) a page that
         only fills in with JavaScript is rendered after `direct`, if robots.txt allows; a 403, bot check or login is never retried with it. All attempts fail => BLOCKED/NO_TEXT row (NO_TEXT counts for nothing) + rc 2: go to the browser and `attach`.
@@ -670,32 +680,55 @@ def cmd_sources(a):
     if mode == 'check':
         entries, errs = load_manifest(mp, root)
         if errs: sys.exit('FAIL sources: ' + ' | '.join(errs))
-        print(f'sources PASS ({len(entries)} entries)')
+        ex = sorted(k for k, e in entries.items() if e['kind'] == 'excerpt')
+        print(f'sources PASS ({len(entries)} entries' + (f', {len(ex)} excerpt, not an opened document: {" ".join(ex)}' if ex else '') + ')')
         return
     page, note = '-', ''
     if '--page' in rest:
         i = rest.index('--page'); page = rest[i + 1]; del rest[i:i + 2]
     if '--note' in rest:
         i = rest.index('--note'); note = rest[i + 1]; del rest[i:i + 2]
+    undo = None
+    if '--not-excerpt' in rest:
+        i = rest.index('--not-excerpt'); undo = ' '.join(re.sub(r'<[^>]*>', '', (rest[i + 1:i + 2] or [''])[0]).split()); del rest[i:i + 2]
+        if '--excerpt' in rest: sys.exit('FAIL --not-excerpt and --excerpt exclude each other')
+        if not re.search(r'\w{2}', undo) or undo.startswith('--'): sys.exit('FAIL --not-excerpt "<reason>" needs the reason: what this file is and why --excerpt was a mistake')
+    excerpt, drawing = '--excerpt' in rest, '--drawing' in rest; rest = [x for x in rest if x not in ('--excerpt', '--drawing')]
     if len(rest) != 2: sys.exit(cmd_sources.__doc__)
+    if excerpt and drawing: sys.exit('FAIL --drawing and --excerpt exclude each other: an excerpt is not an opened drawing')
+    if drawing and not page_ok(page): sys.exit(f'FAIL --drawing needs --page <page or sheet of the drawing> (got {page!r})')
     sid, tgt = rest
     if not os.path.exists(mp):
         os.makedirs(os.path.dirname(mp), exist_ok=True)
         shutil.copy(os.path.join(KIT, 'templates', 'sources_manifest.tsv'), mp)
     if re.match(r'https?://', tgt, re.I):
+        if excerpt or drawing or undo: sys.exit(f'FAIL {"--excerpt" if excerpt else "--drawing" if drawing else "--not-excerpt"} needs a file on disk ({"the excerpt text" if excerpt else "the drawing you opened" if drawing else "the document you opened"}), not a URL')
         kind, h, rel = 'url', '-', tgt
     else:
         fp = tgt if os.path.isabs(tgt) else os.path.join(root, tgt.replace('\\', '/'))
         if not os.path.isfile(fp): sys.exit(f'FAIL source file not found: {fp}')
-        kind, h, rel = 'file', sha(fp), os.path.relpath(fp, root).replace('\\', '/')
+        kind, h, rel = 'excerpt' if excerpt else 'drawing' if drawing else 'file', sha(fp), os.path.relpath(fp, root).replace('\\', '/')
+        err = drawing_err(root, rel, _ledger_text(root)) if drawing else None
+        if err: sys.exit(f'FAIL {sid}: {err}')
+    lines = open(mp, encoding='utf8').readlines(); mine, others = [], []
+    for ln in lines:
+        c = [x.strip() for x in ln.split('\t')]
+        if len(c) >= 7 and not c[0].startswith('#'): (mine if c[0] == sid else others).append(c)
+    same = lambda c: h != '-' and c[4] not in ('', '-') and h.startswith(c[4].lower())
+    fix = lambda i_: f'`gmk.py sources add {shlex.quote(i_)} {shlex.quote(rel)} --page {shlex.quote(page) if page_ok(page) else "<N>"}{" --drawing" if drawing else ""} --not-excerpt "<reason>"' + ('' if root in ('.', '') else f' --root {shlex.quote(root)}') + '`'
+    if undo and not any(c[1] == 'excerpt' and same(c) for c in mine): sys.exit(f'FAIL {sid} is not recorded as an excerpt of this file: leave out --not-excerpt')
+    for c in mine if not undo else ():
+        if c[1] == 'excerpt' and not excerpt and (kind == 'url' or same(c)): sys.exit(f'FAIL {sid} is recorded as an excerpt' + (' and the file has not changed' if kind != 'url' else '') + ': open the source itself, save it, then add that file' + (f'. The file is that source and --excerpt was a mistake: {fix(sid)}' if kind != 'url' else ''))
+    for c in others if not undo else ():                             # the same mistake under a second id: `sources check` names it until that one is corrected too
+        if same(c) and (c[1] == 'excerpt') != excerpt: sys.exit(f'FAIL the same file is recorded as kind={c[1]} under {c[0]}: ' + ('an excerpt stays one under any id; open the source itself, save it, then add that file; --excerpt was a mistake: ' + fix(c[0]) if not excerpt else f'one file is one thing, change that entry: sources add {c[0]} {rel} --excerpt'))
+    note = note or next((c[6] for c in mine if same(c)), '-')       # marking an entry again keeps what was written about it
+    if undo: note = f'was excerpt: {undo}' + (f' | {note}' if note not in ('', '-') else '')
     dt = datetime.date.today().isoformat()
-    row = f'{sid}\t{kind}\t{rel}\t{dt}\t{h}\t{page}\t{note or "-"}\n'
-    lines = open(mp, encoding='utf8').readlines() if os.path.exists(mp) else []
-    replaced = False
-    for idx, ln in enumerate(lines):
-        if ln.strip() and not ln.lstrip().startswith('#') and ln.split('\t', 1)[0].strip() == sid:
-            lines[idx] = row; replaced = True; break
-    if not replaced:
+    row = f'{sid}\t{kind}\t{rel}\t{dt}\t{h}\t{page}\t{note}\n'
+    at = [i for i, ln in enumerate(lines) if ln.strip() and not ln.lstrip().startswith('#') and ln.split('\t', 1)[0].strip() == sid]; replaced = bool(at)
+    if replaced: lines[at[0]] = row; lines = [ln for i, ln in enumerate(lines) if i not in at[1:]]
+    else:
+        if lines and not lines[-1].endswith('\n'): lines[-1] += '\n'
         lines.append(row)
     with open(mp, 'w', encoding='utf8') as f:
         f.writelines(lines)

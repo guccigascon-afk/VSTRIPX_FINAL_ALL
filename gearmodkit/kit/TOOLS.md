@@ -7,8 +7,8 @@ Trước khi tự viết script hoặc đọc bằng mắt: chạy `gmk.py tools
 | Đồ thị trong PDF hoặc ảnh → CSV | **WebPlotDigitizer** (`WPD`, AGPL, chạy tách riêng, không chép vào kit hay plugin) | JJ E88CC trang 2, 23/12/2026, so với nét vector của chính PDF (2 đường, phần Ia > 1 mA): lệch trung vị 0,13 %, tối đa 1,34 %. Số đọc mắt cũ của cùng đồ thị (18 điểm): 9,1 % / 18,8 % |
 | Chữ, bảng số trong PDF | `pdftotext -layout`, `pdfplumber` | dùng trong `gmk.py sources` |
 | PDF có nét vector hay chỉ là ảnh quét | `pdfimages -list <pdf>`; WPD `vectors <pdf> --page N` | JJ E88CC: có nét vector; EF86 Philips, 6AS6 Tung-Sol: ảnh quét |
-| CSV → `.MODEL` | `fit_curve.py`, kiểm bằng `gmk.py curve-check`; diode, zener (có `NBV`), BJT, JFET fit thẳng trên ngspice (cần cài ngspice) | `test_fit_closed_loop.py`: card biết trước → ngspice → nhiễu 1,5 % → fit. Zener cần ít nhất 3 điểm ngược và vài điểm thuận |
-| Đường cong đèn → card PENTODE/TRIODE | **VTSpicer** (`4109code/vtspicer`, MIT), model `koren`, chạy bằng Node, xem mục dưới; triode còn có `fit_curve.py triode` | EF86 Philips, 210 điểm Ia: trung vị 3,29 %, tối đa 24,3 % (`curve-check`). Khớp đường cong chưa đủ: card đó cho gain tầng RC thấp 1,7 đến 7,0 dB so với bảng datasheet, nên phải so thêm bảng tầng khuếch đại bằng `gmk.py spice ac` |
+| CSV → `.MODEL` | `fit_curve.py`, kiểm bằng `gmk.py curve-check`; diode, zener (có `NBV`), BJT, JFET fit thẳng trên ngspice (cần cài ngspice). `--ia-min AMP` bỏ điểm nhỏ hơn bậc đọc của máy đo và in số điểm đã bỏ (bằng chứng có bỏ điểm kiểu này không cho VERIFIED); `--loss soft_l1` chỉ dùng khi có vài điểm số hóa hỏng | `test_fit_closed_loop.py`: card biết trước → ngspice → nhiễu 1,5 % → fit. Zener cần ít nhất 3 điểm ngược và vài điểm thuận |
+| Đường cong đèn → card PENTODE/TRIODE | **VTSpicer** (`4109code/vtspicer`, MIT), model `koren`, chạy bằng Node, xem mục dưới; triode còn có `fit_curve.py triode`, đọc thẳng `.utd` | EF86 Philips, 210 điểm Ia: trung vị 3,29 %, tối đa 24,3 % (`curve-check`). Khớp đường cong chưa đủ: card đó cho gain tầng RC thấp 1,7 đến 7,0 dB so với bảng datasheet, nên phải so thêm bảng tầng khuếch đại bằng `gmk.py spice ac` |
 | File đo đèn uTracer `.utd` → subckt SPICE | [`safe-tube-model-fit`](https://github.com/ivanshyu/safe-tube-model-fit) (MIT), chỉ để đối chiếu | Cùng 210 điểm EF86, công thức `derk`: trung vị 1,16 % (tốt hơn), tối đa 35,2 % (xấu hơn). Phương trình của nó không có trong runtime của kit, nên card không dùng được cho `dk` |
 | Số đo đèn thật (`.utd`) | [`audio-projects/tube-models`](https://github.com/audio-projects/tube-models), thư mục `src/test-assets` | ECC81, ECC82, ECC83 (155 đến 186 hàng), PF86 nối triode (217 hàng). Repo không có file giấy phép: đừng chép vào kit. Không có E88CC, 6AS6, EF86 nối pentode |
 | Hai lần đọc schematic có ra cùng một mạch không | **netgen** (`netgen-lvs`, GPL, chạy tách riêng), xem mục dưới | TS500 golden so với bản chép nhóm dây độc lập: 198 linh kiện, 153 net, `match uniquely`. Đổi R6 5k6 thành 56k, nối sai R7, đảo D3, bỏ C5: báo lệch 4/4 |
@@ -42,30 +42,9 @@ Trang nhiều số đo mà không nêu máy đo, mạch đo, ảnh chụp thì c
 
 `sudo apt-get install netgen-lvs` (Windows: chạy trong WSL). Tên net của hai bản không cần giống nhau; tên chân phải giống (`B/C/E`, `A/K`, `1/2`…). R, C không phân cực: đảo chân không tính là lệch.
 ```
-python3 -I lvs.py read1.net > a.spice ; python3 -I lvs.py read2.net > b.spice
-netgen-lvs -batch lvs "a.spice top" "b.spice top" setup.tcl out.txt -blackbox | grep "^Result"
+python3 -I kit/tools/extra/s1_check.py lvs netlist/X_R1.net sources/read2.net --save evidence/netgen.txt
 ```
-ĐẠT chỉ khi có dòng `Result: Circuits match uniquely.` **Đừng tin exit code: netgen trả 0 cả khi lệch hoặc không đọc được file** (đuôi phải là `.spice`). Lệch thì mở `out.txt`, soi lại đúng chỗ đó trên bản vẽ. Hai bản cùng đọc sai một chỗ thì netgen không thấy: vẫn phải `bom-diff` và `op-compare`.
-
-`setup.tcl`:
-```
-foreach s {1 2} { foreach c [cells list -all -circuit$s] { if {[string match -nocase np_* $c]} { permute "-circuit$s $c" p0 p1 } } }
-```
-`lvs.py` (đổi `.net` sang SPICE, mỗi linh kiện một hộp đen tên = kiểu + trị số + chân):
-```
-import re, sys
-cells, body = {}, []; board = ''
-for l in open(sys.argv[1], encoding='utf-8'):
-    t = l.split('#')[0].split()
-    if not t or t[0][0] == '.':
-        if t and t[0] == '.section': board = t[1]
-        continue
-    pins = sorted(x.split('=', 1) for x in t[2:] if '=' in x); val = '_'.join(x for x in t[1:] if '=' not in x)
-    cell = re.sub(r'\W', '_', ('NP_' if t[1] in ('R', 'C', 'C_BP', 'L') else 'PP_') + val + '_' + '_'.join(p for p, _ in pins)); cells[cell] = len(pins)
-    body.append(f'X{board}_{t[0]} ' + ' '.join(f'NC_{board}_{t[0]}_{p}' if n == '-' else n for p, n in pins) + ' ' + cell)
-for c, n in cells.items(): print('.subckt', c, *(f'p{i}' for i in range(n))); print('.ends')
-print('.subckt top', *body, '.ends', sep='\n')
-```
+ĐẠT chỉ khi có `Result: Circuits match uniquely.` và rc 0 (netgen tự nó trả 0 cả khi lệch, tool đọc kết quả thay cho rc). Lệch thì tool in chỗ lệch: soi lại đúng chỗ đó trên bản vẽ. Hai bản cùng đọc sai một chỗ thì netgen không thấy: vẫn phải `bom-diff` và `op-compare`. Máy không cài được: Gate `- netgen: NONE <lý do>`.
 
 ## WebPlotDigitizer
 

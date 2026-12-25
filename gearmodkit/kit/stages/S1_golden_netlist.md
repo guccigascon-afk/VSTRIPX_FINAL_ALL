@@ -1,26 +1,26 @@
-# S1 — Golden Netlist & Kiểm chứng phần cứng (`ROLE: HW`)
+# S1 — Golden Netlist (`ROLE: HW`)
 
 ## Vào
 - Schematic donor + BOM + bảng chân + `DECISIONS.md`.
 
 ## Bước
-- Tìm tool trước: `gmk.py tools S1`.
-1. Dựng `netlist/<MÁY>_R1.net` đúng `.section <BOARD> 1` và pin.
-   - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist hay ghi tỉ số tổng (vd 2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau biến áp.
-2. Chạy `python3 -I <kit>/tools/extra/s1_check.py`:
-   - `bom-diff <net> <BOM.csv> --board <B> [--allow REF:NET=BOM,..] [--ignore REF,..]`
-   - Đọc ảnh schematic hai lần độc lập ra hai `.net`, so bằng `netgen-lvs`: phải có `Circuits match uniquely.`
-   - `op-compare <net> <tp.tsv> --mode dk --models <lib> --map <map.tsv>`
-3. Triage `## Gap` (AGENTS): `gmk.py ac <net> ... --sens 20%` hoặc `spice thd` + `ear a.csv b.csv`. Dưới Bỏ qua → đóng; UNVERIFIED dưới ngưỡng ghi `D2 <MODEL> UNVERIFIED: dưới ngưỡng (<lệnh>, <số>)`; nghe ra → thang 7 bậc, `fit_curve.py`.
-4. Model nghe ra `* gmk: VERIFIED` chưa có đường cong: `gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P]` (lệch >10% → `fit_curve.py` hoặc `UNVERIFIED`; CSV cần `# src=<id> page=<p> method=table` mới gắn `VERIFIED`, từ đồ thị ghi `method=plot tool=<tên>`, thiếu `tool=` là FAIL, giữ `UNVERIFIED`).
+- Tool: `gmk.py tools S1`.
+1. Dựng `netlist/<MÁY>_R1.net` đúng `.section <BOARD> 1` và pin. Gate `- schematic: <id>` = bản vẽ đã đọc (`--drawing`); không có: `NONE <lý do>`, cấm phát hành.
+   - `XFMR a:b` là tỉ số **mỗi cuộn** (`P*`/`S*`). Partslist ghi tổng (2 cuộn nối tiếp, sơ cấp song song → `1:1`). Kiểm `spice ac` trước/sau.
+2. `python3 -I <kit>/tools/extra/s1_check.py`:
+   - `bom-parse <partslist> -o BOM.csv`, soát `not read`; `bom-diff <net> BOM.csv [--allow ..] [--ignore-file ..]`, ghi cờ vào Gate `- bom_args:`
+   - Đọc schematic lần 2 độc lập: `lvs <net> <lần 2.net> --save evidence/netgen.txt`
+   - `op-compare <net> <tp.tsv> --models .. --map ..` (rail tự gõ: không tính), Gate `- op_args:`
+3. Triage `## Gap`: `gmk.py spice ac <net> ... --sens 20%`, `spice thd` + `ear a.csv b.csv`. Dưới Bỏ qua → đóng; UNVERIFIED dưới ngưỡng ghi `D2 <MODEL> UNVERIFIED: dưới ngưỡng (<lệnh>, <số>)`; nghe ra → thang 7 bậc, `fit_curve.py`.
+4. Model nghe ra `* gmk: VERIFIED` chưa có đường cong: `gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [--pol N|P]` (lệch >10% → `fit_curve.py` hoặc `UNVERIFIED`; CSV cần `# src=<id> page=<p> method=table` mới `VERIFIED`, đồ thị: `method=plot tool=<tên>`, thiếu `tool=` là FAIL, giữ `UNVERIFIED`).
 5. `gmk.py lock <net> --root <Project>`.
 
 ## Ra
-- `netlist/<MÁY>_R1.net` đã lock (sha ở `DECISIONS.md`); `bom-diff`, `op-compare` PASS, netgen `match uniquely` (`--allow` có lý do); gap mở ghi bậc thang; `gmk.py stage check S1` PASS.
+- `netlist/<MÁY>_R1.net` đã lock; `bom-diff`, `op-compare` PASS, netgen khớp (`--allow` có lý do); gap mở ghi bậc thang; `stage check S1` PASS.
 
 ## Cấm
-- Không sửa DSP; không giữ `SHADOW` hay node hở; không đóng gap nghe ra khi chưa chạy `ear`.
+- Không sửa DSP; không giữ `SHADOW` hay node hở; không đóng gap nghe ra khi chưa `ear`.
 
 ## Xử lý kẹt
-- Số đồ thị: tool số hóa ở `kit/TOOLS.md` → CSV → `targets.tsv`/`fit_curve.py`.
-- Lệch `op-compare`: kiểm `V+`/`V-` ở `sync_map.tsv` hoặc `--mode spice`. Thiếu `.model`: `audio_std.lib`/`fit_curve.py`.
+- Số đồ thị: `kit/TOOLS.md` → CSV.
+- Lệch `op-compare`: `V+`/`V-` ở `sync_map.tsv`, `--mode spice`. Thiếu `.model`: `audio_std.lib`/`fit_curve.py`; `.cir` tải về: `check_deck.py`.

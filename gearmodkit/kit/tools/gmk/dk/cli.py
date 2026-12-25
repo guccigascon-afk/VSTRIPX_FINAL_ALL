@@ -1,13 +1,13 @@
 """gmk.dk.cli — cmd_dk, dk_nl, and dk_verify_cpp entry points."""
-import cmath, math, os, shutil, sys
+import cmath, math, os, re, shutil, sys, time
 from gmk.core import (
     ngspice_bin, json_schema_v1, usage_exit, A0, EXIT_TOOL_ERROR, GBW, GMIN, GMK, HERE, RW, VERSION,
     build_cpp, dsp_stamp_line, is_generated_dk_header, is_partitioned_header, parse_dk_circuit_line,
-    register_opamps_from_spec, rel_or_abs, run_cmd, sha,
+    find_ledger, gate_cfg, read_text, setpos, register_opamps_from_lib, register_opamps_from_spec, rel_or_abs, run_cmd, sha,
 )
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
-from gmk.ac import elaborate, reach, solve
+from gmk.ac import elaborate, op_poles, reach, solve
 import audit_netlist
 from gmk.inputs import levels as _levels, num as _num, take_opts, table_vin as _table_vin, fail as _fail
 
@@ -16,11 +16,11 @@ from gmk.dk.setup import dk_setup, dk_sweep
 from gmk.dk.emit import dk_emit
 from gmk.dk.bridge import dk_bridge
 from gmk.dk.partition import dk_partition
-from gmk.dk.regen import dk_regen
+from gmk.dk.regen import dk_regen, header_fields
 
 def cmd_dk(a):
     """gmk.py dk fr|ir <net> --in N[,M] --out N[,M] [--map sync_map.tsv] [--board B] [--set ..] [--close ..] [--gnd 0V,V+,V-]
-         [--fs 48000] [--os 1] [--f 10:20000:240] [--n 65536] [--csv f.csv] [--wav ir.wav] [--opamp NAME[:1|2],...]
+         [--fs 48000] [--os 1] [--f 10:20000:240] [--n 65536] [--csv f.csv] [--wav ir.wav] [--models lib] [--opamp NAME[:1|2],...]
     fr: H(e^jw) of the DK state space (the recursion the plugin runs), checked against gmk ac at the bilinear-warped
         frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay)."""
     import numpy as np, dk_engine as dk
@@ -28,10 +28,11 @@ def cmd_dk(a):
     if len(a) < 2 or a[0] not in ('fr', 'ir'): usage_exit(cmd_dk.__doc__)
     mode, a = a[0], list(a[1:])
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-', '--map': None,
-           '--fs': '48000', '--os': '1', '--f': '10:20000:240', '--n': '65536', '--csv': None, '--wav': None, '--opamp': ''}
+           '--fs': '48000', '--os': '1', '--f': '10:20000:240', '--n': '65536', '--csv': None, '--wav': None, '--opamp': '', '--models': None}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_dk.__doc__)
+    if opt['--models']: register_opamps_from_lib(opt['--models'])
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     net = a[0]; sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv); gnd = set(opt['--gnd'].split(','))
     pair = lambda x: (x.split(',') + [None])[:2]
@@ -40,19 +41,19 @@ def cmd_dk(a):
     el, open_, notes = elaborate(net, opt['--board'], sets, [c for c in opt['--close'].split(',') if c], gnd, fx)
     if not any(n in reach(el, src, gnd) for n in dst if n and n not in gnd):
         sys.exit(f'FAIL --out {opt["--out"]} is not reached from --in {opt["--in"]} through modelled parts (see gmk ac)')
-    fs = float(opt['--fs']) * int(opt['--os'])
-    m = dk.build(el, src, dst, gnd, A0, GBW, GMIN, RW); ss = dk.discretize(m, fs)
+    fs = float(opt['--fs']) * int(opt['--os']); op_pole, cards_ = op_poles(net, opt['--board'], opt['--models'])
+    m = dk.build(el, src, dst, gnd, A0, GBW, GMIN, RW, op_pole=op_pole); ss = dk.discretize(m, fs)
     f0, f1, n = opt['--f'].split(':'); f0, f1, n = float(f0), min(float(f1), 0.499 * fs), int(n)
     if n < 1: sys.exit('FAIL --f N must be >= 1')
     freqs = [f0] if n == 1 else [f0 * (f1 / f0) ** (i / (n - 1)) for i in range(n)]
     Hz = dk.fr_z(ss, freqs)
-    Ha, _ = solve(el, src, dst, dk.warp(freqs, fs), gnd)
+    Ha, _ = solve(el, src, dst, dk.warp(freqs, fs), gnd, op_pole)
     dev = max(abs(20 * math.log10(abs(x) / abs(y))) for x, y in zip(Hz, Ha))
     dph = max(abs((math.degrees(cmath.phase(x / y)) + 180) % 360 - 180) for x, y in zip(Hz, Ha))
     head = [f'# gmk {VERSION} dk {mode} | netlist {net} sha256 {sha(net, 8)} | board {opt["--board"] or "-"} | set {opt["--set"] or "-"}'
             f' | close {opt["--close"] or "-"} | map {opt["--map"] or "-"}',
             f'# in {opt["--in"]} out {opt["--out"]} | fs {fs:g} (os {opt["--os"]}) | states {ss["n"]} | cond {ss["cond"]:.2e} | '
-            f'spectral radius {ss["rho"]:.9f} | op-amp A0 {A0:g} GBW {GBW:g}',
+            f'spectral radius {ss["rho"]:.9f} | op-amp A0 {A0:g} GBW {GBW:g}{cards_}',
             f'# check vs gmk ac at bilinear-warped f: max {dev:.2e} dB, {dph:.2e} deg ({"PASS" if dev < 1e-6 and dph < 1e-4 else "FAIL"} < 1e-6 dB)',
             f'# OPEN (not modelled): {", ".join(open_) or "-"}']
     if ss['rho'] > 1 + 1e-9: head.append('# FAIL unstable: spectral radius > 1')
@@ -86,16 +87,20 @@ def dk_nl(a):
       dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--config ...] [--table ...] [--no-sym-fold]
       dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 4] [--config ...] [--null-freqs 1000,5000,15000]
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
+                    in a Project whose Gate names a `dk bridge` header, leave out --outdir: it tests that header, as it ships (this is the release evidence)
       dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
       dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
-      dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2] [--opamp NAME[:1|2],...]
+      dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2] [--opamp NAME[:1|2],...]      without --print: every net, `node,volts`
       dk thd <net> --models lib [--map m] [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--f 1000] [--levels 0,10,20]
              [--at N1,N2] [--per 30] [--ana 10] [--ppc auto] [--core off] [--csv f.csv]
              --at: level measured at those nodes (e.g. a transformer primary); csv adds thd_pct
       dk fit <net> ... --param T1_SAT --target target.csv   one named core parameter, bisection on the FIT row (first row),
-             the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`"""
+             the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`
+      dk fit <net> --map m --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k" [--spec ...] --src ID     T1_SAT from the distortion line of the datasheet: builds the test circuit itself
+             (source, rs, T1 with the ratio of the netlist and LM, DCR, K of the map, rl), fits the first --spec, checks the others, prints the sync_map row. Level = across the primary;
+             0dBm@600 = 0 dBm in 600 ohm; `<1%` = a limit; several windings: as wired in the netlist, or pri=series|parallel|P1, sec=series|parallel|S1"""
     _raw_a = list(a)
     import numpy as np, dk_engine as dk
     mode, a = a[0], list(a[1:])
@@ -120,11 +125,19 @@ def dk_nl(a):
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '', '--opamp': '',
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
+    xf = None
+    if mode == 'fit' and '--xfmr' in a:                    # --spec may be given several times
+        sp_ = []; o_ = {'--xfmr': None, '--src': None}; take_opts(a, o_)
+        while '--spec' in a: q_ = {'--spec': None}; take_opts(a, q_); sp_.append(q_['--spec'])
+        xf = (o_['--xfmr'], sp_, o_['--src'])
     take_opts(a, opt)
     opt['--no-sym-fold'] = _no_sym_fold; opt['_raw_a'] = _raw_a
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
+    if xf:
+        from gmk.dk.xfmr_spec import fit_xfmr
+        return fit_xfmr(net, opt, *xf)
     if mode == 'thd': _levels(opt['--levels'])                            # '' / abc / nan / 100 levels: one FAIL line before any simulation
     if mode == 'verify-cpp':                                             # a bad number here used to surface as a traceback after the emit + g++ steps
         for k_, ex_, kw_ in (('--level', '0', {}), ('--f', '1000', {'positive': True}), ('--dur', '0.05', {'positive': True}), ('--bench-sec', '0.5', {'positive': True}),
@@ -146,12 +159,17 @@ def dk_nl(a):
     if mode == 'op':
         S = dk_setup(net, opt, prune_dead=False); x, ok = S['model'].dc()
         print('\n'.join(S['head'])); print(f'# op {"converged" if ok else "FAIL not converged"} | equilibrated cond(G) {dk.eq_cond(S["m"]["G"]):.2e}')
+        if S['model'].stuck: print(f'FAIL dk op, stuck part: {S["model"].stuck}', file=sys.stderr)
         w_ = grid_bias_warn(S, {})
         if w_: print('# ' + w_)
         for dv in S['devs']:
             if dv['kind'] == 'CORE': print(f'# core {dv["ref"]}: DC flux offset {dv["p"]["L0"]:.4g} V.s (LS {dv["p"]["LS"]:g})')
         for nm in [x_ for x_ in opt['--print'].split(',') if x_]:
             print(f'v({nm.lower()}) = {x[S["ix"](nm)] if S["ix"](nm) >= 0 else 0.0:.6e}')
+        if not opt['--print']:
+            nd = S['m']['nodes']; nets = sorted({v_ for (b_, _), (_, _, p_) in audit_netlist.read(net)[0].items() if not opt['--board'] or b_ in (opt['--board'], None) for v_ in p_.values()} - set(opt['--gnd'].split(',')) - {'-'})
+            print('\n'.join(['node,volts'] + [f'{n_},{x[nd[n_]]:.6e}' for n_ in nets if n_ in nd])); off = [n_ for n_ in nets if n_ not in nd]
+            if off: print(f'# no voltage, only on parts dk leaves open: {" ".join(off)}')
         sys.exit(0 if ok and not S['unsup'] else 1)
     if not opt['--in'] or not opt['--out']: sys.exit(f'FAIL {mode} needs --in and --out')
     at = (opt['--at'].split(',') + [None])[:2] if opt['--at'] else None
@@ -173,6 +191,7 @@ def dk_nl(a):
         txt = '\n'.join(out) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print(txt, end='')
+        if model.stuck: print(f'FAIL dk thd: {st["fail"]} of {st["samples"]} samples not solved. Stuck part: {model.stuck}', file=sys.stderr)
         if st['fail'] or not model.dc_ok or S['unsup']: sys.exit(1)
         return
     if mode == 'fit':
@@ -232,6 +251,7 @@ def dk_nl(a):
         txt = '\n'.join(out_l) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         print('\n'.join(out_l[:len(S['head']) + 2]) + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+        if S['model'].stuck: print(f'FAIL dk gr: {S["model"].stats["fail"]} of {S["model"].stats["samples"]} samples not solved. Stuck part: {S["model"].stuck}', file=sys.stderr)
         if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']: sys.exit(1)
         return
     if mode == 'emit':
@@ -259,12 +279,47 @@ def _fk(f):
     return f'{f / 1000:g}k' if f >= 1000 else f'{f:g}'
 
 
+def _gate_header(net, opt):
+    """--outdir/--name not given and the Gate of the Project in the current folder names one `dk bridge` header: test that header as it ships. Fills in `opt` and `_raw_a` (the `# cmd` line) what the
+    command left out: --outdir, --name and the --config, --linearize, --rs, --load, --gnd of the header. An option that was given stays: it is compared with the header. -> line to print, or ''."""
+    raw = opt.get('_raw_a') or []; dec, _ = find_ledger('.', None)
+    if not dec or not raw or '--outdir' in raw or '--name' in raw: return ''
+    hs = {h for d in gate_cfg(read_text(dec)).get('dsp', []) for h in [os.path.normpath(d.split('+')[0].split('@')[0]).replace('\\', '/')] if h.endswith('_dk.h') and is_generated_dk_header(h)
+          and os.path.isfile(os.path.join(os.path.dirname(h), 'CompModel.h')) and 'GMK_DK_BRIDGE' in read_text(os.path.join(os.path.dirname(h), 'CompModel.h'))[:400]}
+    if len(hs) != 1: return ''
+    h = hs.pop(); f = header_fields(read_text(h).splitlines())
+    if f['inputs'] and f['inputs'][0][2] != sha(net, 64): return f'# header from the Gate not used: {h} was made on another state of the netlist. This run is no release evidence: run it again after `dk bridge` / `dk regen`'
+    args = f['args'] or []; add = ['--outdir', os.path.dirname(h) or '.', '--name', os.path.basename(h)[:-5]]
+    for k, v in (('--config', ';'.join(f['cfgs']) if '--set' not in raw or len(f['cfgs']) > 1 else ''), ('--linearize', args[args.index('--linearize') + 1] if '--linearize' in args else ''), *((f'--{c}', f['circ'].get(c)) for c in ('rs', 'load', 'gnd'))):
+        if k not in raw and v and v not in ('-', opt.get(k)): add += [k, v]
+    opt.update(zip(add[::2], add[1::2])); opt['_raw_a'] = [*raw, *add]
+    return '# header from the Gate: ' + ' '.join(add) + ' (the product as it ships)'
+
+
+def _cfg_mismatch(net, board, hdr_cfgs, cmd_cfgs):
+    """The first config (`NAME=SET`) whose switch or knob positions differ between a header and a command; '' = the same positions (names, order inside a SET, wildcards, gangs and defaults said out loud do not count)."""
+    cut = lambda c: (c.partition('=')[0].strip(), dict((x.strip() for x in kv.split('=', 1)) for kv in c.partition('=')[2].split(',') if '=' in kv))
+    h, c = [cut(x) for x in hdr_cfgs], [cut(x) for x in cmd_cfgs]
+    if len(h) != len(c): return f'header has {len(h)} config(s) ({", ".join(n for n, _ in h)}), cmd {len(c)} ({", ".join(n for n, _ in c)})'
+    rest = lambda typ: {'SWITCH': 'MID'}.get(typ, '0000' if typ.startswith('DG41') else '0.5')      # where ac.elaborate leaves a part that is not set
+    knobs = {r: rest(v[0]) for (b, r), v in sorted(audit_netlist.read(net)[0].items(), key=lambda x: x[0][1]) if (not board or b in (board, None)) and re.match('POT$|RHEOSTAT$|TRIMMER$|SWITCH$|DG41', v[0]) and '@' not in str(v[1])}
+    def val(sets, ref):
+        v = setpos(sets, ref, set()); v = knobs[ref] if v is None else v
+        try: return f'{float(v):g}'
+        except ValueError: return v.upper()
+    for (n, a), (_, b) in zip(h, c):
+        d = [f'{r} header={val(a, r)} vs cmd={val(b, r)}' for r in knobs if val(a, r) != val(b, r)]
+        if d: return f'{n}: ' + ', '.join(d[:6])
+    return ''
+
+
 def dk_verify_cpp(net, opt):
     """dk verify-cpp <net> --models lib --map m [--config NAME=SET;..] [--name ns] [--outdir DIR] --in A[,B] --out C[,D]
        [--fs 48000] [--os 4] [--f 1000] [--null-freqs 1000,5000,15000] [--level 0] [--dur 0.05] [--bench-sec 0.5]
     Automated WP6 pipeline: emit -> check_sync -> g++ -Werror -> null <= -120 dB (partitioned: --null, -60) at --f and at every --null-freqs tone
     (worst tone = the verdict) -> CPU benchmark -> aliasing floor."""
     import tempfile, numpy as np
+    given = [k for k in ('--config', '--set') if opt.get(k)]; from_gate = _gate_header(net, opt); t0 = time.time()
     keep_out = bool(opt.get('--outdir'))
     want_json = bool(opt.get('--json'))
     outdir = os.path.abspath(opt['--outdir'] or tempfile.mkdtemp(prefix='gmk_vcpp_'))
@@ -307,6 +362,12 @@ def dk_verify_cpp(net, opt):
             if mism:
                 print(f'FAIL existing header {hdr} circuit options mismatch ({"; ".join(mism)}); pass matching --rs/--load/--gnd or emit a new header')
                 sys.exit(1)
+            own = header_fields(read_text(hdr).splitlines())['cfgs']; diff = _cfg_mismatch(net, opt.get('--board'), own, [c for c in cfgs_str.split(';') if c.strip()]) if own else ''
+            if diff:
+                rest = [k for k in given if from_gate or k != '--config']; out_ = f'leave out {" and ".join(rest)}' if rest else ''
+                cure = out_ if from_gate else f'give it --config "{";".join(own)}"' + (f' and {out_}' if out_ else '')
+                print(f'FAIL existing header {rel_or_abs(hdr, ".")} was made at other switch / knob positions than this command: {diff}. verify-cpp measures the header as it ships: {cure} (other positions: a new header, `dk bridge`)')
+                sys.exit(1)
         elif not is_partitioned:
             dk_emit(net, o_emit)
         import shlex as _shlex
@@ -319,6 +380,7 @@ def dk_verify_cpp(net, opt):
         _hdr_label = (hdr if not keep_out else rel_or_abs(hdr, '.')).replace('\\', '/')
         _hdr_tag = ' (temp)' if not keep_out else ''
         print(f'# verify-cpp header: {_hdr_label}{_hdr_tag} sha256 {sha(hdr, 8)} | rs {cur_circ["rs"]} | load {cur_circ["load"]} | gnd {cur_circ["gnd"]}')
+        if from_gate: print(from_gate)
         # 1. check_sync (no SHADOW)
         cs_cmd = [sys.executable, os.path.join(HERE, 'check_sync.py'), net, hdr]
         if opt.get('--map'): cs_cmd += [opt['--map']]
@@ -572,6 +634,7 @@ int main() {{
                         'gain_diff_db': round(20.0 * math.log10(max(abs(gain), 1e-30)), 4),
                     }
                     print(f'oracle wav  : null {nd_w:7.2f} dB ({"PASS" if ok_w else "FAIL"} <= -60 dB) | lag {lag:+.2f} spl | gain_diff {20*math.log10(max(abs(gain),1e-30)):+.3f} dB')
+        print(f'# took {time.time() - t0:.0f} s')      # freeze lists it
         if want_json:
             import json; print(json.dumps(json_schema_v1('dk verify-cpp', bool(all_ok), compile=True, check_sync=bool(cs_ok), configs=j_cfgs, oracle=j_oracle)))
         if not all_ok: sys.exit(1)

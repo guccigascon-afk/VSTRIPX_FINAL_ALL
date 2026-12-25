@@ -981,7 +981,10 @@ def selftest_v135():
             'RC R 4k7 1=VCC 2=COL\nRE R 1k 1=E 2=0V\nC2 C 10u 1=COL 2=OUT\nRL R 100k 1=OUT 2=0V\n')
         open(os.path.join(P, 'sync_map.tsv'), 'a', encoding='utf-8').write('VCC\t-\trail\tselftest\t15\n')
         dec = os.path.join(P, 'DECISIONS.md'); t = open(dec, encoding='utf8').read()
-        open(dec, 'w', encoding='utf8').write(t.replace('- dsp: <dsp/source/net_consts.h> <dsp/source/gear_dk.h>\n- dsp_src: <dsp/source/*>', '- dsp: dsp/source/ce_dk.h@MAIN\n- dsp_src: dsp/source/*.h'))
+        open(dec, 'w', encoding='utf8').write(t.replace('- dsp: <dsp/source/net_consts.h> <dsp/source/gear_dk.h>\n- dsp_src: <dsp/source/*>', '- dsp: dsp/source/ce_dk.h@MAIN\n- dsp_src: dsp/source/*'))
+        open(os.path.join(P, 'sources', 'ce_sch.txt'), 'w', encoding='utf8').write('sheet 1: IN (RIN to 0V) - C1 - base of Q1, R1 to VCC, R2 to 0V; collector RC to VCC - C2 - OUT, RL to 0V; emitter RE to 0V\n')   # Gate `schematic:` (required by --release): the drawing this synthetic netlist stands for
+        run(me, 'sources', 'add', 'ce_sch', 'sources/ce_sch.txt', '--page', 'p.1', '--drawing', '--root', P, cwd=P); t = open(dec, encoding='utf8').read()
+        open(dec, 'w', encoding='utf8').write(re.sub(r'^- schematic: <.*>$', '- schematic: ce_sch', t, flags=re.M))
         lp_ce = os.path.join(P, 'spice', 'models.lib')            # 0.14.1: a VERIFIED BJT on the board needs curve-check evidence; this test is about the bridge, not provenance
         lt_ce = open(lp_ce, encoding='utf8').read()
         open(lp_ce, 'w', encoding='utf8').write(lt_ce.replace('* gmk: VERIFIED src=ds_onsemi_2n3904', '* gmk: UNVERIFIED src=ds_onsemi_2n3904'))
@@ -1003,7 +1006,7 @@ def selftest_v135():
         ok('0.14.1 dsp_stamp_line lists the Gate dsp_src files + models.lib', dsp_st.startswith('# dsp sha256 ') and 'dsp/source/ce_dk.h=' in dsp_st and 'spice/models.lib=' in dsp_st, dsp_st)
         ce_hdr_sha = sha(os.path.join(P, 'dsp', 'source', 'ce_dk.h'), 8)
         open(os.path.join(P, 'verify_cpp.txt'), 'w', encoding='utf-8').write(f'# cmd: gmk.py dk verify-cpp netlist/CE_R1.net --outdir dsp --name ce\n# verify-cpp header: dsp/source/ce_dk.h sha256 {ce_hdr_sha} | rs 0 | load  | gnd 0V\n# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n')
-        open(os.path.join(P, 'audit4b.log'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -88.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n')
+        open(os.path.join(P, 'audit4b.log'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -88.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n=> PASS\n')
         open(os.path.join(P, 'cpu.txt'), 'w', encoding='utf-8').write(dsp_st + '\nCPU 100.0 ns/spl PASS\n')
         open(os.path.join(P, 'cpu_empty.txt'), 'w', encoding='utf-8').close()
         dec_ = os.path.join(P, 'DECISIONS.md'); t_ = open(dec_, encoding='utf8').read()
@@ -1020,13 +1023,17 @@ def selftest_v135():
                 bd_ = 'selftest page text with one quotable verbatim sentence\n'
                 bsh_ = hashlib.sha256(bd_.encode()).hexdigest()
                 ev_ = (f'# source: selftest\n# class: {c_}  fetched: 2026-12-06  plan: -\n# capture: tool=kit-fetch status=200 body_sha={bsh_}\n# quote: selftest page text with one quotable verbatim sentence\n# ---\n' + bd_).encode(); tl_ = 'kit-fetch'
+                from gmk.sources import _ledger_add; _ledger_add(P, f'S_{c_}', 'selftest', bsh_)
             open(os.path.join(P, 'sources', 'ev', c_ + '.txt'), 'wb').write(ev_)
             rows_.append('\t'.join([f'S_{c_}', c_, 'selftest', 'OPENED', '2026-12-06', f'sources/ev/{c_}.txt', hashlib.sha256(ev_).hexdigest(), 'FOUND', f'tool={tl_}']))
         open(os.path.join(P, 'sources', 'search_log.tsv'), 'w', encoding='utf8').write('\n'.join(rows_) + '\n')
         os.makedirs(os.path.join(P, 'evidence'), exist_ok=True)       # 0.16.14: a dk bridge product needs os-pick + audit-4b at >= 2 frequencies
         open(os.path.join(P, 'evidence', 'os_pick_selftest.txt'), 'w', encoding='utf-8').write(f'# gmk os-pick | netlist netlist/CE_R1.net sha256 {ce_sha}\n=> os-pick: use --os 8 in dk bridge\n')
-        open(os.path.join(P, 'evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(dsp_st + '\nstereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k\n'); open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(dsp_st + '\nStrictness level: 10\nSUCCESS\n')   # 0.16.19
+        open(os.path.join(P, 'evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(dsp_st + '\nstereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k\n'); open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(dsp_st + '\n# vst3 Ce.vst3 sha256 0123456789abcdef\nStrictness level: 10\nSUCCESS\n')   # 0.16.19
+        from gmk.gate.wrapper_gate import harness_sha      # typed like pluginval.txt: no JUCE here (the real build: tests/test_wrapper_gate.py, ci.yml)
+        open(os.path.join(P, 'evidence', 'wrapper.txt'), 'w', encoding='utf-8').write(f'{dsp_st}\n# vst3 T.vst3 sha256 {"0" * 16}\n# callback_rt sha256 {harness_sha()}\nPLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0\nKNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults\n# callback_rt (rc 0)\n=> PASS\n')
         for f_ in ('1000', '5000'): open(os.path.join(P, 'evidence', f'audit4b_f{f_}.txt'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f_} Hz @ 0 dBu, Oracle 8x) ===\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n=> BỎ QUA\n')   # 0.16.15: netlist + dsp stamp + verdict are read
+        sys.path.insert(0, os.path.join(KIT, 'tests')); from s1_ready import s1_ready; s1_ready(P, 'netlist/CE_R1.net')      # the five checks of S1/S3 (tests/test_s1_evidence.py)
         r = run(me, 'check', '--root', P, '--release', cwd=P)
         fl = [l for l in r.stdout.splitlines() if 'FAIL' in l and not l.startswith(('kit', '=>')) and 'FAIL stage S' not in l and 'is generated by dk emit' not in l]   # 0.16.2: this synthetic ledger keeps the init placeholders; the stage gate in --release is tested in test_audit_fixes.py
         mp_ = os.path.join(P, 'sync_map.tsv'); orig = open(mp_, encoding='utf8').read()
@@ -1188,12 +1195,15 @@ def selftest_v135():
             ok('K3 TS500 verify-cpp: null <= -120 dB, dc <= 1e-4 V, no Newton failure (before 9c6153b: -100 dB; before the 1e-8 floor: newton fails=19)',
                r3.returncode == 0 and re.search(r'null\s+-?[\d.]+ dB \(PASS <= -120 dB\) \| dc [\d.e+-]+ V \(PASS <= 1e-4\)', r3.stdout) is not None, r3.stdout[-500:] + r3.stderr[-300:])
             # 0.16.15: the step-error stop (GMK_DK_STEP_TOL) normally ends Newton before this floor matters; the control turns it off to reach the floor.
-            # 0.16.17: verify-cpp also counts Newton failures in the 15 kHz run; without the source-stepping rescue the same netlist must FAIL there
+            # 0.16.17: verify-cpp also counts Newton failures in the 15 kHz run; without the source-stepping rescue the same netlist must FAIL there.
+            # TS500 lost 3 samples without it until the op-amp output-stage limit (fb758c6) solved them; the 7-transistor preamp has no op-amp and needs it for 150 of 9600 samples at +19 dBu, g++ and clang alike.
             kms = j('kit_mut_step'); shutil.copytree(KIT, kms, ignore=shutil.ignore_patterns('sources', 'tests', '__pycache__'))
             rs_ = os.path.join(kms, 'templates', 'gmk_dk_runtime.h'); ts_ = open(rs_, encoding='utf8').read(); assert ts_.count(' && !sourceStep()') == 1
             open(rs_, 'w', encoding='utf8', newline='').write(ts_.replace(' && !sourceStep()', ''))
-            r3s = subprocess.run([sys.executable, os.path.join(kms, 'tools', 'gmk.py'), 'dk', 'verify-cpp', ts_net, '--board', 'MAIN', '--models', j('ts.lib'), '--map', j('ts_map.tsv'), '--gnd', '0V',
-                                  '--set', 'SW1=MID,SW2=HI,SW3=MID,SW4=MID', '--in', 'IN_HOT,IN_COLD', '--out', 'OUT_HOT,OUT_COLD', '--load', 'OUT_HOT,OUT_COLD=10k', '--level', '-10', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+            dpa = os.path.join(os.path.dirname(KIT), 'fixtures', 'bridge_suite', 'discrete_preamp')
+            r3p, r3s = (subprocess.run([sys.executable, os.path.join(k_, 'tools', 'gmk.py'), 'dk', 'verify-cpp', dpa + '.net', '--models', lib, '--map', dpa + '_map.tsv', '--gnd', '0V,GND', '--in', 'IN', '--out', 'OUT', '--level', '19',
+                                        '--null-freqs', '15000', '--dur', '0.01', '--bench-sec', '0.02'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180) for k_ in (KIT, kms))
+            ok('0.16.17 discrete preamp at +19 dBu: verify-cpp PASS at 1 and 15 kHz with the source-stepping rescue', r3p.returncode == 0 and '15k -' in r3p.stdout, r3p.stdout[-300:] + r3p.stderr[-300:])
             ok('0.16.17 negative control: no source-stepping rescue -> verify-cpp FAILs on the 15 kHz run', r3s.returncode != 0 and 'at 15000 Hz' in r3s.stdout + r3s.stderr, r3s.stdout[-300:] + r3s.stderr[-300:])
             # L5: negative control. The 1e-8 V residual floor is what makes K3 pass (cond 2e12): with the floor at 1e-9 the same case must FAIL
             # (reproduced 2026-12-07: floor 1e-9 -> newton fails=32, 1e-10 -> 7850, 1e-8 -> 0). Second gear (biased BJT stage) is not floor-limited: null -153 dB at -80 dBu with the floor at 1e-8 or 1e-4.
@@ -1249,7 +1259,7 @@ def selftest_v135():
     return bad, not_run
 
 # ST1 (21/12): tests > ~25 s on CI (measured from CI log timestamps, run 50741626031); skipped by `selftest --fast`, always run by full `selftest`.
-HEAVY_TESTS = {'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_tube_grid_current.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
+HEAVY_TESTS = {'test_verify_cpp_gate_header.py', 'test_ospick_config.py', 'test_audit4b_config.py', 'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_tube_grid_current.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
                'test_lu_reuse.py', 'test_dk_partition_table_pots.py', 'test_v0153.py', 'test_stereo_simd.py', 'test_ospick_rules.py', 'test_direct_coupled.py',
                'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py', 'test_d1_verify_cpp_shipped.py',
                'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py', 'test_rt_mode_converges.py', 'test_bjt_be_breakdown.py'}

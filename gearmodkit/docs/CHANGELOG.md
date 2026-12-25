@@ -2,6 +2,44 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## 0.16.31 (25/12) — nâng cấp sau bài thi MP566 lượt A: bớt làm tay, bịt PASS giả
+Chưa có số dòng làm tay mới: phải đợi lượt thi cuối. Test nêu tên nằm trong `kit/tests/`.
+
+**Gear cũ sẽ FAIL cho tới khi làm lại (cố ý; dòng FAIL in sẵn lệnh):**
+- Gate cần `- schematic: <id>`, nguồn khai bằng `sources add ID FILE --page P --drawing`. Không có bản vẽ: `- schematic: NONE <lý do>`, đi được S2–S4, không `--release`.
+- `audit-4b`: 3 mức khác nhau, ít nhất 1 mức có hài so được (trừ mạch tuyến tính), mọi pot đo ở hai chỗ, đủ mọi nấc công tắc; `--band` hẹp hơn mặc định không tính.
+- `os-pick`: file trượt ở bất kỳ đâu trong project đều chặn, tới khi sửa, `ACCEPT` hoặc dời vào `superseded/`; `--nmr-limit` nới lỏng không tính.
+- `extra/wrapper_check.py`: plugin phải bằng `Engine` từng bit. Log pluginval cần dòng `gmk.py dsp-stamp --vst3`.
+- Năm bằng chứng của S1/S3 thiếu cái nào thì cửa nêu tên cái đó: Gate `- bom_args:` (bảng trị số chép từ bản vẽ), `- op_args:` (điểm DC), `evidence/netgen*.txt` (`s1_check.py lvs`: hai lần đọc bản vẽ), `evidence/audit_diff*.txt`; `audit-mutate` cửa tự chạy. `op_args`, `netgen` nhận `NONE <lý do>`, in ra chứ không im. `test_s1_evidence`.
+- `wrapper.txt` làm lại một lần: `callback_rt` nay vặn Drive, Output, Mix, Bypass của `Engine` ra khỏi mặc định và so với đúng tên núm (`tests/knob_check.h`, chép vào `dsp/tests/`). `test_wrapper_gate`.
+- `os-pick` đo cả pot có tên trong `--set` ở vị trí 1, mọi mức: chạy lại `os-pick` cho gear có pot. `test_ospick_config`.
+- `audit-diff` so đáp tuyến qua transistor, đèn, diode (trước đây bỏ qua); file cũ ghi `LAYER 1B SKIPPED` phải chạy lại; lệch hài do bước tính của ngspice không còn là FAIL; `ACCEPT` đã duyệt có tác dụng. `test_audit_diff_truth`.
+- DSP phải sinh từ đúng `lib:` và `map:` của Gate; header nêu file khác thì FAIL. `test_bridge_gate`.
+- `freeze` chạy lại cả `anchor`, `curve-check`, `wrapper`; ACCEPT chưa người duyệt: `FROZEN WITH n UNAPPROVED ACCEPT`, rc 2.
+- Đo lại gear dùng card `NE5532`, `NE5534`, `TL072`, `LM4562` (cực op-amp nay theo card; `TL072`, `LM4562` thêm `SR` 20 V/us) và `12AT7`/`ECC81` (fit lại theo số in của Philips).
+
+**Bỏ việc làm tay:**
+- `spice ac --sens TOL%` cho mạch đèn, transistor; `spice ac|os-pick|audit-4b --config`; `audit-4b --f 1000,5000 --neg` trong một lệnh và một file.
+- `s1_check.py bom-parse` đọc parts list PDF/TXT/CSV; `bom-diff --ignore-file scope.tsv`; `anchor A.net B.net ..` xếp hạng nhiều netlist.
+- `dk fit --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k"` ra dòng `T1_SAT` để dán.
+- `os-pick` in cặp `--vfs-in/--vfs-out` cho preamp gain cao và mức cao nhất còn đạt khi mọi OS đều trượt.
+- `dk verify-cpp` tự lấy header đang giao; `freeze` dừng sớm khi `check --release` FAIL; `curve-check --root`.
+- `doctor` in lệnh clone JUCE, gói apt, `highway fetch`; thiếu numpy/scipy: một dòng FAIL. `dk op` in áp mọi node. `sources -h`, `anchor -h` đủ cờ.
+- 21 card op-amp mới (`LT1206`, `OPA134`...) có trang datasheet. `fit_curve.py` đọc uTracer `.utd`, `--ia-min`, `sanitize`, `--loss soft_l1` (mặc định vẫn `linear`); `check_deck.py` soát deck tải về.
+- `sources fetch` bị mạng của máy chặn: dừng, chỉ sang connector web rồi `sources attach`.
+
+**Sửa số sai:**
+- `dk`, `gmk ac`, `dk fr|ir`, `anchor`: A0/GBW từng op-amp theo card (trước là hằng 1e6/10 MHz). `audit-diff` lớp 1B so FR thật (trước luôn SKIPPED).
+- Newton với op-amp nhanh: giới hạn bước ở nút cực và tính lại độ dốc khi qua mức chống windup. Mạch không có op-amp giữ nguyên từng bit; `ts500_l36` lệch bản cũ −116 dB ở 96 kHz, −10 dBu (bản cũ mất tới 142 mẫu, bản mới 0). Newton kẹt thì in tên linh kiện.
+- `spice ac` dải hẹp không treo nữa; mỗi tiến trình ngspice trần 4096 MB (`GMK_MEM_MB`).
+- `bridge_suite.py` dựng mỗi mạch với full scale đủ cao: cả 5 mạch mẫu PASS.
+
+**Cửa phát hành (audit mù trên bản cũ: 2 Critical, 9 High):** đọc mọi file được trích, `check_sync` 0 hằng số không còn là PASS, `spice op` báo lỗi khi ngspice hỏng, `hph` 0.2.0 đọc con số. Phần cố ý giả mạo chưa làm.
+
+**Đầu vào nay bị từ chối:** `--f 20:20k:48` (chữ k), `--sens 20` thiếu `%`, quá 5000 điểm, `--load` với node không có, card op-amp có `A0`/`GBW` ≤ 0.
+
+Gói slim: bỏ `templates/dk_rt/` (nguồn của bản gộp).
+
 ## 0.16.31 (24/12) — Phase 1 (PR #46, #47, #51)
 - `gmk ac` từ chối đèn, diode, BJT, JFET nằm trên đường `--in` → `--out`, trừ khi có `--allow-open`.
 - `sources`: không giả User-Agent trình duyệt khi bị 403; trang mở được mà ít chữ ghi `NO_TEXT`; câu trích trượt thì trang được cất ở `_pending`; `sources grep` bỏ qua sổ của chính kit.

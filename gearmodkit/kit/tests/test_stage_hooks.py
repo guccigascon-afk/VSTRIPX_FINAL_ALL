@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """0.14.2 test: `gmk.py stage` (S0-S2) gates + `gmk_hooks.py` SessionStart/PreToolUse. Usage: test_stage_hooks.py <gmk.py>"""
-import json, os, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 
@@ -114,8 +114,12 @@ try:
     )
     rc, o, e = run_gmk('lock', 'netlist/DEMO_R1.net', '--root', proj)
     chk('lock R1 golden netlist', rc == 0, o + e)
+    open(os.path.join(proj, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')
+    rc, o, e = run_gmk('sources', 'add', 'sch', 'sources/sch.txt', '--page', 'p.1', '--drawing', '--root', proj)      # Gate `schematic:` (required by S1)
+    chk('sources add the drawing', rc == 0, o + e)
 
     dec = open(dec_p, encoding='utf-8').read()
+    dec = re.sub(r'^- schematic: <.*>$', '- schematic: sch', dec, flags=re.M)
     dec = (
         dec.replace('<khối>', 'Buffer')
         .replace('<ref, tầng>', 'R1/R2')
@@ -135,6 +139,9 @@ try:
     )
     open(dec_p, 'w', encoding='utf-8').write(dec)
 
+    rc, o, _ = run_gmk('stage', 'check', 'S1', '--root', proj)
+    chk('stage check S1 names bom-diff, netgen and op-compare while they are missing', rc == 1 and all(f'{k} missing' in o for k in ('bom-diff', 'netgen', 'op-compare')), o)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(proj, 'netlist/DEMO_R1.net')
     rc, o, e = run_gmk('stage', 'check', 'S1', '--root', proj, '--json')
     chk('stage check S1 passes after lock + Gap map', rc == 0, o + e)
     rc, _, _ = run_gmk('stage', 'check', 'S2', '--root', proj)

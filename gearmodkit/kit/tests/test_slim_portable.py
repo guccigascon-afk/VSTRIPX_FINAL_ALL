@@ -2,8 +2,8 @@
 """The slim package is one open-standard Agent Skill folder (agentskills.io) that any LLM agent can install and run,
 and curve data read off a graph must name the digitizer that made it.
 1. make_slim.py builds; one top folder `gear-mod-kit/` whose SKILL.md follows the spec (name = folder, lengths).
-2. No dead weight: no refs/, tests, logs or handoffs; zip under 700 kB.
-3. The unzipped copy works away from the repo: `check` on the sample is PASS, `selftest` says where the tests are.
+2. No dead weight: no refs/, tests, logs or handoffs, no runtime parts (kit/templates/dk_rt/ are the sources of the shipped gmk_dk_runtime.h) nor their bundler; zip under 700 kB.
+3. The unzipped copy works away from the repo: `manifest --check` and `check` on the sample are PASS, `selftest` says where the tests are.
 4. No instruction needs a tool that only one vendor has; the tool table is reachable from SKILL.md, AGENTS and S1.
 5. curve-check / fit: `method=plot` without `tool=`, or a by-eye tool, is refused; a named digitizer passes."""
 import os, re, shutil, subprocess, sys, tempfile, zipfile
@@ -65,8 +65,12 @@ def package(td):
     ok('SKILL.md follows the open spec', name == 'gear-mod-kit' and 0 < len(fm.get('description', '').strip()) <= 1024 and 0 < len(fm.get('compatibility', '').strip()) <= 500, fm)
     dead = [n for n in names if re.search(r'/(refs|tests/spec|evidence_archive|docs)/|gear-mod-kit/kit/tests/|STATE\.md|USER_PROMPTS|AGENT_ERRORS|/HANDOFF\.md|NEXT_AGENT', n)]
     ok('no refs, kit tests, logs or handoffs', not dead, dead[:5])
+    parts = [n for n in names if re.search(r'/templates/dk_rt/|/bundle_runtime\.py$', n)]
+    ok('the runtime ships once: gmk_dk_runtime.h, not its parts', not parts and 'gear-mod-kit/kit/templates/gmk_dk_runtime.h' in names, parts[:3])
     ok(f'zip <= {MAX_ZIP}', os.path.getsize(z) <= MAX_ZIP, os.path.getsize(z))
     gmk = os.path.join(sk, 'kit', 'tools', 'gmk.py')
+    r = run([sys.executable, '-I', gmk, 'manifest', '--check'], td)
+    ok('unzipped copy: manifest --check is PASS', r.returncode == 0, r.stdout + r.stderr)
     r = run([sys.executable, '-I', gmk, 'check', '--root', os.path.join(sk, 'fixtures', 'handwritten_ref'), '--release'], td)
     ok('unzipped copy: check on the sample is PASS', r.returncode == 0 and '=> PASS' in r.stdout, r.stdout + r.stderr)
     r = run([sys.executable, '-I', gmk, 'selftest', '--fast'], td)

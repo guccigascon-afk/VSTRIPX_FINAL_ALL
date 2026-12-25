@@ -49,7 +49,7 @@ def wr(p, t):
 
 
 LEVEL = ("=== 4B vs 4A ORACLE ({lv} dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n"
-         "H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n")
+         "H2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n")
 
 try:
     for d in ("netlist", "spice", "source", "sources/ev"):
@@ -58,7 +58,9 @@ try:
     wr("spice/models.lib", "* gmk: UNVERIFIED src=s_unv\n.MODEL D_TEST D (IS=1e-14 N=1.0 RS=1.0)\n")
     wr("sync_map.tsv", "R1\t-\tsource\tschematic\t10k\n")
     wr("source/ModelData.h", "constexpr double R1 = 10000.0;\n")
-    wr("sources/manifest.tsv", "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n")
+    wr("sources/sch.txt", "test drawing, sheet 1: the circuit of this test, drawn by hand\n")      # Gate `schematic:` (required by --release)
+    wr("sources/manifest.tsv", "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
+       f"sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n")
     rows = []
     for c_ in ("repo", "project", "designer-forum", "build-thread", "bench", "patent", "datasheet", "web"):
         if c_ in ("repo", "project"):
@@ -69,15 +71,17 @@ try:
                    f"# capture: tool=kit-fetch status=200 via=direct text_bytes={len(bd_)} body_sha={hashlib.sha256(bd_.encode()).hexdigest()}\n"
                    f"# quote: attack test page text with one quotable verbatim sentence\n# ---\n" + bd_).encode("utf-8")
             tl_ = "kit-fetch"
+            from gmk.sources import _ledger_add; _ledger_add(P, f"S_{c_}", "atk", hashlib.sha256(bd_.encode("utf-8")).hexdigest())      # as `sources fetch` does
         open(os.path.join(P, "sources", "ev", f"{c_}.txt"), "wb").write(ev_)
         rows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
     wr("sources/search_log.tsv", "\n".join(rows) + "\n")
     wr("DECISIONS.md",
-       "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n- sources: sources/manifest.tsv\n"
+       "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n- sources: sources/manifest.tsv\n- schematic: sch\n"
        "- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n"
        "## Netlist (nguồn duy nhất)\n| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n")
     r = run("lock", "netlist/T.net", "--name", "R1", "--root", ".")
     assert r.returncode == 0, r.stdout + r.stderr
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(P, "netlist/T.net")
     nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
     stamp = gm.dsp_stamp_line(P)
     wr("verify_cpp_t.txt", f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n"
@@ -108,6 +112,8 @@ try:
     new = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
     for f in ("DECISIONS.md", "verify_cpp_t.txt", "audit4b_t.txt"):
         wr(f, rd(f).replace(old, new))
+    r = run(*REL); must("C4 netlist edited + sha re-written: the parts list of the drawing sees it (E1 H6)", r.returncode == 1 and "bom-diff" in r.stdout and "R2" in r.stdout, r)
+    s1_ready(P, "netlist/T.net")      # ... and the parts list re-typed as well
     r = run(*REL)
     must("C4a netlist edited + sha re-written: check --release is blind (rc 0, documents the hole)", r.returncode == 0 and last(r) == "=> PASS", r)
     must("C4b ... but the output says freeze was not run", "freeze" in freeze_line(r) and "gmk.py freeze" in freeze_line(r), r)

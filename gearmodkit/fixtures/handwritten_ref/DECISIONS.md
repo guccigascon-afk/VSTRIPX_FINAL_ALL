@@ -6,6 +6,9 @@
 - map: sync_map.tsv
 - lib: spice/models.lib
 - sources: sources/manifest.tsv
+- schematic: ref_sch
+- bom_args: sources/BOM.csv
+- op_args: NONE passive divider, every DC voltage is 0 V
 - targets: targets.tsv
 - dsp: source/ModelData.h+sync_map.tsv@MAIN
 - dsp_src: source/*
@@ -28,4 +31,4 @@
 ### Ref r1 — PASS (netlist Ref r1 195e83a8)
 
 - 1N4148: `UNVERIFIED` (`ref_d1`), `ear` `BỎ QUA` (synthetic reference fixture, zero external IP).
-- Evidence: `tests/verify_cpp_ref.txt`, `tests/audit4b_ref.txt`, `tests/cpu_ref.txt`, `tests/anchor_ref.txt`.
+- Evidence: `tests/verify_cpp_ref.txt`, `tests/audit4b_ref.txt` (`P1=0.6`), `tests/audit4b_ref_p05.txt` (`P1=0.5`), `tests/cpu_ref.txt`, `tests/anchor_ref.txt`, `tests/netgen_ref.txt`, `tests/audit_diff_ref.txt`.

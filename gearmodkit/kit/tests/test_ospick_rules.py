@@ -138,7 +138,6 @@ def main():
     from contextlib import redirect_stdout, redirect_stderr
     _src_os = inspect.getsource(_osp._os_pick)
     say("tok.startswith(k + '=')" in _src_os, 'T1.5 _os_pick supports --flag=val (e.g. --dbfs=-18)')
-    say("pots_not_set(net, opt['--board'], opt['--set'])" in _src_os, 'T1.5 _os_pick preserves explicitly --set pots')
     say('high-gain stage detected' in _src_os, 'T1.5 _os_pick warns on >20 dB peak gain')
     say('V/FS {vin:g}/{vout:g}' in _src_os, 'T1.5 _os_pick prints V/FS clearly')
     _r_eq = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'os-pick', os.path.join(FX, 'ce_bjt.net'), '--in', 'IN', '--out', 'OUT', '--dbfs=-18', '--levels=0'], capture_output=True, text=True, encoding='utf-8', errors='replace')

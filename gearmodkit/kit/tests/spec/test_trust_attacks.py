@@ -52,7 +52,9 @@ try:
     sys.path.insert(0, os.path.dirname(GMK))
     from gmk import core as gm
 
+    open(os.path.join(P, "sources", "sch.txt"), "w", encoding="utf-8").write("test drawing, sheet 1: the circuit of this test, drawn by hand\n")   # Gate `schematic:` (required by --release)
     open(os.path.join(P, "sources", "manifest.tsv"), "w", encoding="utf-8").write(
+        f"sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n"
         "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
         "s_prx\turl\thttps://example.com/p\t2026-12-07\t-\t-\tproxy test\n"
     )
@@ -70,6 +72,7 @@ try:
                 f"# quote: attack test page text with one quotable verbatim sentence\n# ---\n" + bd_
             ).encode("utf-8")
             tl_ = "kit-fetch"
+            from gmk.sources import _ledger_add; _ledger_add(P, f"S_{c_}", "atk", hashlib.sha256(bd_.encode("utf-8")).hexdigest())      # as `sources fetch` does
         fp_ = os.path.join(P, "sources", "ev", f"{c_}.txt")
         open(fp_, "wb").write(ev_)
         srows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
@@ -79,7 +82,7 @@ try:
     dec_p = os.path.join(P, "DECISIONS.md")
     open(dec_p, "w", encoding="utf-8").write(
         "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/*\n\n"
+        "- sources: sources/manifest.tsv\n- schematic: sch\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/*\n\n"
         "## Đích và cách đo\n- Tham chiếu: test schematic\n- Sound brief: transparent diode limiter\n"
         "- metric: null <= -60 dB, THD match <= 1 dB\n- fixture: 1 kHz clean/nominal/hot\n\n"
         "## Netlist (nguồn duy nhất)\n"
@@ -88,6 +91,7 @@ try:
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
     if rlk.returncode != 0:
         raise RuntimeError(f"lock failed: {rlk.stdout}\n{rlk.stderr}")
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); from s1_ready import s1_ready; s1_ready(P, "netlist/T.net")
     nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
     rst = run_gmk(P, "dsp-stamp", "--root", ".")
     if rst.returncode != 0:

@@ -13,8 +13,9 @@ import copy, math
 import numpy as np
 
 
-def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_opamps=()):
-    """-> dict with G, Cd, U, Q, b, d, n (unknowns), states (names). Stamps written independently of gmk.solve."""
+def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_opamps=(), op_pole=None):
+    """-> dict with G, Cd, U, Q, b, d, n (unknowns), states (names). Stamps written independently of gmk.solve.
+    op_pole: {op-amp element name: (A0, GBW)} from its .MODEL OPAMP card; an op-amp not in it takes A0, GBW."""
     nodes = {}
 
     def ix(n):
@@ -85,16 +86,16 @@ def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_op
             k = pos['L:' + e[1]]; branch(k, e[2], e[3])     # row: Va - Vb - L di/dt = 0
             Ucols.append(unit(k)); Qrows.append(-e[4] * unit(k)); states.append(f'L {e[1]}')
         elif t == 'A':
-            k = pos['A:' + e[1]]; o, p, m = e[2], e[3], e[4]
+            k = pos['A:' + e[1]]; o, p, m = e[2], e[3], e[4]; a0, gbw = (op_pole or {}).get(e[1], (A0, GBW))
             io = ix(o)
             if io >= 0: G[io, k] += 1; G[k, io] += 1        # output current unknown; row: v_o (1 + s tau) - A0 v_d = 0
             if e[1] not in nl_opamps:
-                if ix(p) >= 0: G[k, ix(p)] -= A0
-                if ix(m) >= 0: G[k, ix(m)] += A0
-                Ucols.append(unit(k)); Qrows.append(A0 / (2 * math.pi * GBW) * unit(io)); states.append(f'opamp pole {e[1]}')
+                if ix(p) >= 0: G[k, ix(p)] -= a0
+                if ix(m) >= 0: G[k, ix(m)] += a0
+                Ucols.append(unit(k)); Qrows.append(a0 / (2 * math.pi * gbw) * unit(io)); states.append(f'opamp pole {e[1]}')
             else:                                         # row k: v_o = g(x) (device OPAMP_O); row kx: x (1 + s tau) = f1(v_d) (device OPAMP); pole on x, not on the output
                 kx = pos['AX:' + e[1]]; G[kx, kx] += 1.0
-                Ucols.append(unit(kx)); Qrows.append(A0 / (2 * math.pi * GBW) * unit(kx)); states.append(f'opamp pole {e[1]}')
+                Ucols.append(unit(kx)); Qrows.append(a0 / (2 * math.pi * gbw) * unit(kx)); states.append(f'opamp pole {e[1]}')
         elif t == 'F':                                    # core flux of winding 0: lam' + lam/tau = Va - Vb - R i_w
             k = pos['F:' + e[1]]; ia, ib = ix(e[2]), ix(e[3])
             if ia >= 0: G[k, ia] -= 1
@@ -328,6 +329,8 @@ def parse_models(path):
                 if x is None:
                     raise SystemExit(f'FAIL {path}: model {f[1]} param {k}={v} is not a SPICE number')
                 p[k.upper()] = x
+                if f[2].lower() == 'opamp' and k.upper() in ('A0', 'GBW', 'SR') and not 0.0 < x < math.inf:      # tau = A0 / (2 pi GBW), slew = SR tau
+                    raise SystemExit(f'FAIL {path}: model {f[1]} OPAMP {k.upper()}={x:g} must be above 0')
             cards[f[1].upper()] = (f[2].lower(), p)
     return cards
 
@@ -635,7 +638,10 @@ class Devices:
                 vc = p['VMID'] / p['A0']; vw = 2.0 * p['VHALF'] / p['A0']      # Newton guard: jump across the rail-clamp transition of stage 2 (VMID/VHALF are stage 2's)
                 if (vold[k] - vc) * (vnew[k] - vc) < 0.0 and abs(vnew[k] - vold[k]) > 5.0 * vw:
                     out[k] = vc
-            elif dv['kind'] == 'OPAMP_O': continue
+            elif dv['kind'] == 'OPAMP_O':                 # G4: a saturated tanh has no slope to come back on, so a step may not cross from rail to rail (it stops at the middle)
+                a, b, vh = vold[k] - p['VMID'], vnew[k] - p['VMID'], p['VHALF']      # nor grow |x - VMID| more than twofold beyond VHALF; two fast op-amps in series cycled for ever
+                if a * b < 0.0 and abs(b - a) > vh: out[k] = p['VMID']
+                elif abs(b) > max(vh, 2.0 * abs(a)): out[k] = p['VMID'] + math.copysign(max(vh, 2.0 * abs(a)), b)
             else:
                 for j, n in ((k, p['NF']), (k + 1, p['NR'])):
                     vt = n * VT; out[j] = pnjlim(vnew[j], vold[j], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30))))
@@ -646,6 +652,15 @@ class Devices:
 
 
 KPORT_MAX, GSHIFT = 1e9, 1e-6        # ohm, S: see NLModel.__init__
+PORTS = dict(Q=('Vbe', 'Vbc'), D=('Vak',), J=('Vgs', 'Vgd'), V=('Vpk', 'Vgk'), PENTODE=('Vpk', 'Vg2k', 'Vgk'), CORE=('flux (V.s)',), OPAMP=('v(+)-v(-)',), OPAMP_O=('output stage input',),
+             VCA=('Vin', 'Vec'), OTA=('v(+)-v(-)', 'Vabc'), OPTO=('Vled', 'Vcell'))
+_JUNC = ('a junction switched hard within one sample: check the level, the series resistance in its .MODEL (RS, RB) and what limits its current')
+_TUBE = ('the grid driven hard positive or the plate pulled near 0 V: check the level, the grid stopper and GG XI CG of its .MODEL')
+STUCK = dict(Q=('transistor', _JUNC), D=('diode', _JUNC), J=('JFET', _JUNC), V=('triode', _TUBE), PENTODE=('pentode', _TUBE),
+             OPAMP=('op-amp', 'driven far past its rails while its loop gain within one sample is high ({g:.0f}x at {fs:g} kHz), so Newton jumps from rail to rail: raise the rate (--ppc, --os) or lower the level; '
+                              'do not lower the A0 or GBW of its .MODEL card'),
+             CORE=('transformer core', 'flux far above <REF>_SAT: check the level, the lowest frequency and the value of <REF>_SAT'),
+             VCA=('VCA', 'control voltage far outside the range of the card'), OTA=('OTA', 'control current far outside the range of the card'), OPTO=('opto cell', 'LED current far above I_REF of the card'))
 
 class NLModel:
     """x = Ainv (b_u u + b_dc + U s_{n-1}) - Ainv Ni i(v),  v = Nv x,  s_n = 2K Q x_n - s_{n-1}."""
@@ -660,7 +675,7 @@ class NLModel:
                 self.set_fs(0)
                 if np.max(np.abs(self.Kmat)) > KPORT_MAX:
                     m['gshift'] = self.dev.gshift = GSHIFT; m['G'] = m['G'] + Ni @ self.dev.shift(Nv.shape[0]) @ Nv
-        self.stats = dict(max_iter=0, fail=0, samples=0, iters=0)
+        self.stats = dict(max_iter=0, fail=0, samples=0, iters=0); self.stuck = ''     # stuck: text of name_stuck() for the first solve that failed
         self.grid_pos = {}; self.be_rev = {}
         self.set_fs(fs)
 
@@ -730,12 +745,39 @@ class NLModel:
             v, it, conv = self.newton(self.P[1], v, maxit=200); ok &= conv
             i, _ = self.dev.eval(v)
         ok &= settled
+        if not ok and not self.stuck: self.stuck = f'{self.name_stuck(self.P[1], np.zeros(len(v)))} [DC operating point]'
         x = self.Xdc - self.XN @ i
         for dv in self.dev.d:                             # DC magnetisation of the core (e.g. class-A current in a gapped output)
             if dv['kind'] == 'CORE': dv['p']['L0'] = dv['p']['LM'] * sum(r * x[q] for q, r in zip(dv['wpos'], dv['wratio']))
         self.set_fs(fs)
         self.x_dc, self.v_dc, self.dc_ok = x, v, ok
         return x, ok
+
+    def name_stuck(self, p, v0):
+        """-> one line: the part whose port still moves most when plain Newton runs from v0 (the last solved ports) to the port sources p, with its terminals, its voltages at v0 and the usual cause.
+        No part is named when Newton does solve that sample here (os-pick asks about samples its C++ core lost): then the core is what failed."""
+        if self.fs and self.newton(p, np.array(v0, float))[2]: return 'none: Python solves this sample, the C++ core does not. That is a limit of the core, not a fault of the circuit: raise the rate or lower the level'
+        v = np.array(v0, float); mv = np.zeros(len(v)); K = self.Kmat
+        for it in range(40):
+            i, J = self.dev.eval(v)
+            try: vn = self.dev.limit(v + np.linalg.solve(K @ J + np.eye(len(v)), p - K @ i - v), v)
+            except np.linalg.LinAlgError: break
+            if not np.isfinite(vn).all(): break
+            mv = np.maximum(mv, np.abs(vn - v)) if it > 25 else np.abs(vn - v); v = vn
+        top = {}                                          # ref -> its largest step
+        for dv in self.dev.d:
+            for q in range(dv['k'], dv['k'] + len(PORTS[dv['kind']])): top[dv['ref']] = max(top.get(dv['ref'], 0.0), float(mv[q]))
+        order = sorted(top, key=lambda r: -top[r])
+        if not order: return 'no nonlinear part'
+        ds = [dv for dv in self.dev.d if dv['ref'] == order[0]]; near = [r for r in order[1:4] if top[r] > 0.1 * top[order[0]]]
+        volts = ', '.join(f'{nm} {v0[dv["k"] + j] * dv["pol"]:.4g}' for dv in ds for j, nm in enumerate(PORTS[dv['kind']]))
+        kind, why = STUCK[ds[0]['kind']]
+        if not self.fs: why = 'no operating point found: check the rails, the bias and the DC feedback path of this part'
+        if kind == 'op-amp':
+            k, d_ = ds[0]['k'], ds[0]['p']; volts += f', swing {d_["VMID"] - d_["VHALF"]:+.4g} .. {d_["VMID"] + d_["VHALF"]:+.4g}'
+            why = why.format(g=d_['A0'] * abs(K[k + 1, k]), fs=self.fs / 1000)
+        return (f'{order[0]} ({kind}; ' + ' '.join(f'{a}={b}' for a, b in ds[0]['n'].items()) + f') at the last solved point: {volts} V' + (f'; moving with it: {", ".join(near)}' if near else '')
+                + f'. Usual cause: {why}')
 
     def source_step(self, p, v0, v_bad):
         """0.16.17 rescue, same as gmk_dk_runtime.h sourceStep(): walk the port sources from the previous sample (v0 solves p0 exactly) to p in 4, then 32 steps."""
@@ -798,6 +840,7 @@ class NLModel:
             p = Pu * un + Pdc + PU @ s
             v0 = v; v, it, conv = self.newton(p, v)
             if not conv: v, it, conv = self.source_step(p, v0, v)
+            if not conv and not self.stuck: self.stuck = f'{self.name_stuck(p, v0)} [first at {n / self.fs * 1000:.4g} ms]'
             st = self.stats; st['samples'] += 1; st['iters'] += it; st['max_iter'] = max(st['max_iter'], it); st['fail'] += not conv
             i, _ = self.dev.eval(v)
             for r_, q_ in bare:

@@ -1,7 +1,7 @@
 """gmk.gate.validators — Evidence validators for verify-cpp, audit-4b, CPU, and pluginval."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import math, os, posixpath, re, shlex, tempfile
-from gmk.core import last_block, sha
+import hashlib, math, os, posixpath, re, shlex, tempfile
+from gmk.core import is_linear, last_block, sha
 from gmk.core import read_text
 
 
@@ -35,7 +35,7 @@ def _is_in_tmp(entry, tmp_roots):
     )
 
 
-def _check_verify_cpp_outdir(cmd_line, bn, root=None):
+def _check_verify_cpp_outdir(cmd_line, bn, root=None, want='--outdir <dir> --name <name>'):
     """Validate that a verify-cpp `# cmd:` line passes a real in-Project `--outdir`."""
     try:
         tokens = _split_cmd_tokens(cmd_line)
@@ -55,7 +55,7 @@ def _check_verify_cpp_outdir(cmd_line, bn, root=None):
             outdirs.append(tok.split('=', 1)[1])
         i += 1
     if not outdirs:
-        return [f'{bn} `# cmd:` lacks `--outdir`; re-run `dk verify-cpp --outdir <dir> --name <name>`']
+        return [f'{bn} `# cmd:` lacks `--outdir`; re-run `dk verify-cpp {want}`']
     errs = []
     tmp_roots = _tmp_roots()
     root_real = os.path.realpath(root) if root is not None else None
@@ -82,6 +82,18 @@ def _check_verify_cpp_outdir(cmd_line, bn, root=None):
             if not (cand_real == root_real or cand_real.startswith(root_real + os.sep)):
                 errs.append(f'{bn} `--outdir` path {od!r} escapes Project root (outside Project)')
     return errs
+
+
+def _verify_cpp_rerun(body, header):
+    """-> ('--outdir D --name N' of the shipped header, the command of this file with them)."""
+    d, n = posixpath.split(header); want = f'--outdir {shlex.quote(d or ".")} --name {shlex.quote(n[:-5] if n.endswith("_dk.h") else n)}'
+    m = re.search(r'^#\s*cmd[^:\n]*:\s*(.*\bverify-cpp\b.*)$', body, re.M); cmd = 'gmk.py dk verify-cpp <net> ...'
+    if m:
+        try: t = _split_cmd_tokens(m.group(1))
+        except ValueError: t = []
+        t = [x for i, x in enumerate(t) if x not in ('--outdir', '--name') and not x.startswith(('--outdir=', '--name=')) and not (i and t[i - 1] in ('--outdir', '--name'))]
+        if t: cmd = shlex.join(t)
+    return want, f'{cmd} {want}'
 
 
 def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped_dk_headers=None, root=None):
@@ -150,7 +162,7 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped
         errs.append(f'{bn} missing `oracle ngspice:` line (run `dk verify-cpp --oracle-spice`; ngspice is the independent check)')
     # D1: when the Project ships a generated DK header (`dk emit` / `dk partition`), verify-cpp must test that exact header
     if shipped_dk_headers:
-        clean_body = strip_fences(body)
+        clean_body = strip_fences(body); want_, rerun_ = _verify_cpp_rerun(clean_body, posixpath.normpath(shipped_dk_headers[0][0].replace('\\', '/'))); n_before = len(errs)
         shipped_entries = []
         for h_rel, h_sha in shipped_dk_headers:
             h_norm = posixpath.normpath(h_rel.replace('\\', '/'))
@@ -159,12 +171,12 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped
         hlines = [h.strip() for h in re.findall(r'^#\s*verify-cpp\s+header:\s*(.*)$', clean_body, re.M)]
         if re.search(r'[/\\]tmp[/\\]gmk_vcpp_|gmk_vcpp_', body):
             prefix = '' if hlines else 'legacy report '
-            errs.append(f'{bn} {prefix}references temporary `/tmp/gmk_vcpp_` header instead of shipped DK header; re-run with `--outdir`')
+            errs.append(f'{bn} {prefix}references temporary `/tmp/gmk_vcpp_` header instead of shipped DK header; re-run with `{want_}`')
         if hlines:
             seen_valid = set()
             for hline in hlines:
                 if re.search(r'\(temp\)', hline, re.I):
-                    errs.append(f'{bn} tested a temporary header (`(temp)`) instead of the shipped DK header; re-run `dk verify-cpp --outdir <dir> --name <name>`')
+                    errs.append(f'{bn} tested a temporary header (`(temp)`) instead of the shipped DK header; re-run `dk verify-cpp {want_}`')
                     continue
                 if re.search(r'[/\\]tmp[/\\]gmk_vcpp_|gmk_vcpp_', hline):
                     errs.append(f'{bn} `# verify-cpp header:` references temporary `/tmp/gmk_vcpp_` header ({hline[:80]!r})')
@@ -221,12 +233,13 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped
         cmd_lines = re.findall(r'^#\s*cmd[^:\n]*:\s*(.*)$', clean_body, re.M)
         if not cmd_lines:
             if hlines:
-                errs.append(f'{bn} missing `# cmd:` line (cannot verify `--outdir`); re-run `dk verify-cpp --outdir <dir> --name <name>`')
+                errs.append(f'{bn} missing `# cmd:` line (cannot verify `--outdir`); re-run `dk verify-cpp {want_}`')
             else:
-                errs.append(f'{bn} legacy report missing `# verify-cpp header:` and `# cmd:` lines; re-run `dk verify-cpp --outdir <dir> --name <name>`')
+                errs.append(f'{bn} legacy report missing `# verify-cpp header:` and `# cmd:` lines; re-run `dk verify-cpp {want_}`')
         else:
             for cl in cmd_lines:
-                errs.extend(_check_verify_cpp_outdir(cl.strip(), bn, root=root))
+                errs.extend(_check_verify_cpp_outdir(cl.strip(), bn, root=root, want=want_))
+        if len(errs) > n_before: errs[n_before] += f'. In the Project run: {rerun_} (its output replaces {bn})'
     return errs
 
 def check_audit4b_product_paths(cmd_line, root):
@@ -288,6 +301,8 @@ def _validate_audit4b(body, bn, accepted=False, root=None):
         for cmd_line in re.findall(r'^#\s*cmd[^:\n]*:\s*(.+)$', body, re.M):
             for perr in check_audit4b_product_paths(cmd_line.strip(), root):
                 errs.append(f'{bn} {perr}')
+    low = [v for v in re.findall(r'^#\s*cmd.*?\s--band[ =](\S+)', body, re.M) + re.findall(r'^--- null band-limited to (\S+) Hz', body, re.M) if _pfloat(v) is None or 0.0 < float(v) < 20000.0]
+    if low: errs.append(f'{bn} judged the null only up to {low[0]} Hz, which hides what is above (alias): run the same audit-4b without --band (default 20000 Hz)')
     metric_hits = 0
     for l in body.splitlines():
         s = l.strip()
@@ -366,6 +381,45 @@ def _validate_audit4b(body, bn, accepted=False, root=None):
             errs.append(f'{bn} level block {bi_} incomplete: Null {n_null_}, abs Gain {n_gain_}, H rows {n_h_} (need 1, 1, >= 2)')
     return errs
 
+def pots_to_move(bodies, rows):
+    """{pot: (positions these audit-4b files have, another one)} of the pots that stood at one position only"""
+    from gmk.core import setpos
+    pots = {}
+    for body in bodies:
+        at = [kv.split('=', 1) for l in re.findall(r'^pots: product (\S+) = --set', body, re.M) for kv in l.split(',') if '=' in kv]
+        at += [x for l in re.findall(r'^product: (.*)', body, re.M) for x in re.findall(r"'pot_(\w+)': ?([-+0-9.eE]+)", l)]
+        if not at:                                            # the product does not state its pots: those of the netlist, where --set put them
+            for l in re.findall(r'^Oracle config: .*?--set (\S+)', body, re.M):
+                sets = dict(kv.split('=', 1) for kv in l.split(',') if '=' in kv)
+                at += [(ref, setpos(sets, ref, set())) for ref, (typ, val) in rows.items() if typ.upper() == 'POT' and '@' not in val]
+        for p, v in at:
+            if _pfloat(v) is not None: pots.setdefault(p, set()).add(float(v))
+    return {p: (sorted(v), 1 if max(v) <= 0.9 else 0.5) for p, v in sorted(pots.items()) if max(v) - min(v) < 0.0999}
+
+def audit4b_coverage(bodies, rows, saturating=(), constant=False):
+    """What the cited audit-4b files leave out, taken together: -> [error]. rows = {ref: (type, value)} of the Gate board, saturating = refs of transformers with a core curve in the map,
+    constant = nothing nonlinear is left in the product and os-pick confirms that nobody hears it (bridge_gate._constant_product): it has no harmonic to show at any level.
+    (1) 3 different input levels; (2) one of them with a harmonic above the ear floor, else a product without its diodes passes (a circuit of linear parts only has none);
+    (3) every pot of the product at two positions: a product can be right at its default position only."""
+    errs = []; levs, loud = set(), False
+    for body in bodies:
+        blocks = re.split(r'^(?====\s*4B\s+vs\s+4A\s+ORACLE\b)', body, flags=re.M)[1:]
+        for b in blocks:
+            m = re.search(r'([-+]?[0-9.]+)\s*dBu', b.splitlines()[0]); levs.add(round(_pfloat(m.group(1)) or 0.0, 1) if m else None)
+            loud = loud or 'KHÔNG phải PASS' not in b and any(max(_pfloat(x) or -999.0, _pfloat(y) or -999.0) >= -60.0 - 20.0 * math.log10(int(k) ** 2 / 4.0)
+                                                              for k, x, y in re.findall(r'^\s*H(\d+)\s+([^\s/]+)\s*/\s*(\S+)\s*dBc', b, re.M) if int(k) > 1)
+    if len(levs) < 3: errs.append(f'audit4b: only {len(levs)} different level(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)')
+    if not loud and not constant and (saturating or any(not is_linear(typ) and typ.upper() != 'XFMR' for typ, _ in rows.values())):
+        errs.append('audit4b: no level with a harmonic above the ear floor (the tool says `KHÔNG phải PASS`): the nonlinear parts were not compared; raise the highest of --levels until one `THD .. dBu: PASS` line appears; if the product differs from the Oracle up there because --linearize made its parts constant: '
+                    '`gmk.py os-pick <the same arguments> --no-auto`, then `dk bridge` without --linearize')
+    one = pots_to_move(bodies, rows)
+    if one:
+        old = ', '.join(f'{p}=..' for p in one); new = lambda pre='': ', '.join(f'{pre}{p}={x}' for p, (_, x) in one.items()); bridge = any("'pot_" in b for b in bodies)
+        errs.append('audit4b: ' + ', '.join(f'{p} only at {", ".join(f"{x:g}" for x in v)}' for p, (v, _) in one.items()) + ': a product may be right at that position only. Run the same audit-4b command once more, each pot at least 0.1 away: '
+                    f'{new()} in place of {old} in --set / --config' + (f' and {new("pot_")} in --params (with --config: leave --params out)' if bridge
+                    else ', and in --params the control that turns it (a pot that the user cannot turn is a TRIMMER in the netlist)') + '; ONE level is enough (`--levels -10`). Save it as evidence/audit4b_pots.txt and cite it')
+    return errs
+
 # 0.16.26: V Doan 16/12: "no threshold, as light as possible". 25 % was a FAIL that a busy computer decided (one binary: 25.1 % and 28.4 % an hour apart) and that no
 # 7-transistor preamp in clip could meet. A FAIL now means: does not play in real time. Above CPU_WARN the check says so in plain sight. 192 kHz hosts: WARN only.
 CPU_WARN, CPU_FAIL = 25.0, 95.0
@@ -403,7 +457,8 @@ def _validate_cpu(body, bn, max_pct=CPU_FAIL):
             errs.append(f'{bn} CPU {raw_s} s/s invalid or exceeds {max_pct / 100.0:.2f} s/s ({max_pct:g}% ceiling)')
     return errs
 
-def _validate_pluginval(body, bn):
+def _validate_pluginval(body, bn, root=None):
+    """root: the Project; the plugin on disk must be the one the log names (`# vst3 <name> sha256 <16 hex>`, the line of hph_check.py, here from `gmk.py dsp-stamp --vst3`)."""
     errs = []
     if not (re.search(r'Strictness level:\s*10\b', body) and re.search(r'^SUCCESS\s*$', body, re.M)):
         errs.append(f'{bn} missing pluginval strictness 10 SUCCESS')
@@ -411,16 +466,92 @@ def _validate_pluginval(body, bn):
                     if re.search(r'\bFAILED\b', l) and not re.search(r'\b0\s+FAILED\b', l)]
     if failed_lines:
         errs.append(f'{bn} pluginval contains {len(failed_lines)} FAILED line(s) (e.g. {failed_lines[0][:60]!r})')
+    again = f'`gmk.py dsp-stamp --vst3 <.vst3> > {bn or "evidence/pluginval.txt"}`, then `pluginval --strictness-level 10 --validate <.vst3>` >> it'
+    named = re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', body, re.M)
+    if not named: return errs + [f'{bn} does not say which plugin was tested: {again}']
+    ran = [re.split(r'[/\\]', x.strip().rstrip('/\\'))[-1] for x in re.findall(r'^Started validating: (.+\.vst3)[/\\]?\s*$', body, re.M | re.I)]
+    other = sorted(set(ran) - {n for n, _ in named})
+    if other: errs.append(f'{bn} pluginval ran on {", ".join(other)}, the `# vst3` line names {", ".join(n for n, _ in named)}: {again}')
+    disk = hph_files(root)[1] if root is not None else []; rel = lambda p: os.path.relpath(p, root).replace(os.sep, '/')
+    same = [(p, h) for p in disk for n, h in named if os.path.basename(p) == n]
+    empty = [rel(p) for p, _ in same if not vst3_binary(p)]; old = [rel(p) for p, h in same if vst3_sha(p) != h] if same else [rel(p) for p in disk]
+    if empty: errs.append(f'{bn} {", ".join(empty)}: no plugin binary inside, build it again')
+    if old: errs.append(f'STALE {bn}: not made on {", ".join(old[:4])}: {again} (old builds: delete them or move them to superseded/)')
     return errs
 
-def release_verdict_bad(path, decisions_text):
-    """L45/C1/C3. -> [msg] for an evidence file holding a failing/incomplete verdict line unless ACCEPTed in the last block of DECISIONS.md with matching sha256."""
+HPH_BLOCK_MAX, HPH_RESET_MAX = 1e-4, 1e-5      # hph 0.2.0 warns above these and still prints [PASS]
+HPH_CHECKS = ['ABI & Extensions', 'Bypass & Smoothing', 'DSP Invariance', 'Extended Contracts', 'Numerical Health', 'Parameters', 'Ports', 'Real-Time Safety', 'State & Determinism']
+
+def vst3_sha(path):
+    """sha256 (16) over the names and bytes of every file of a .vst3 (a folder on Linux/Windows/macOS, or one file)."""
+    h = hashlib.sha256()
+    for f in sorted(os.path.join(dp, x) for dp, _, fn in os.walk(path) for x in fn) if os.path.isdir(path) else [path]:
+        h.update(os.path.relpath(f, path).replace(os.sep, '/').encode() + b'\0')
+        if os.path.islink(f) and not os.path.isfile(f): h.update(os.readlink(f).encode()); continue
+        with open(f, 'rb') as fh: h.update(hashlib.sha256(fh.read()).digest())
+    return h.hexdigest()[:16]
+
+def vst3_binary(path):
+    """True when a .vst3 (folder or file) holds a program: ELF (Linux), PE (Windows) or Mach-O (macOS)."""
+    for f in [os.path.join(dp, x) for dp, _, fn in os.walk(path) for x in fn] if os.path.isdir(path) else [path]:
+        if not os.path.isfile(f): continue
+        with open(f, 'rb') as fh: b = fh.read(4)
+        if b[:2] == b'MZ' or b in (b'\x7fELF', b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xca\xfe\xba\xbe'): return True
+    return False
+
+def hph_files(root):
+    """-> ([hph reports], [.vst3]) in a project, superseded/ left out, folder links not followed. A report is known by its name (hph*.txt|log|json) or by the
+    line hph_check.py writes, so `MP566_hph.txt` or a .md copy is read too and notes about hph are not."""
+    reps, vst = [], []
+    for dp, dn, fn in os.walk(root):
+        vst += [os.path.join(dp, x) for x in sorted(dn + fn) if x.lower().endswith('.vst3')]
+        dn[:] = sorted(d for d in dn if d not in ('superseded', '.git') and not d.lower().endswith('.vst3'))
+        for f in sorted(fn):
+            p = os.path.join(dp, f)
+            if not f.lower().endswith(('.txt', '.log', '.json', '.md')) or not os.path.isfile(p): continue
+            if re.match(r'hph.*(txt|log|json)$', f, re.I): reps.append(p); continue
+            with open(p, encoding='utf-8', errors='replace') as fh:
+                if re.search(r'^# hph validate ', fh.read(65536), re.M): reps.append(p)
+    return reps, vst
+
+def _validate_hph(body, bn):
+    """Report written by tools/extra/hph_check.py around `hph validate` (hph 0.2.0). The numbers decide: hph prints [PASS] at any block-size or reset
+    difference. Its own heap count covers every thread and misses malloc + free in one call, so the per-thread line of hph_check.py replaces it. -> [error]"""
+    head = re.findall(r'^# hph validate .*\(rc (-?\d+)\)\s*$', body, re.M); reports = re.findall(r'^=== Validation Report: ', body, re.M)
+    m = re.search(r'^Summary: (\d+)/(\d+) checks passed \((\d+) failed\)', body, re.M)
+    if len(head) != 1: return [f'{bn} was not written by tools/extra/hph_check.py']
+    errs = [f'{bn} {l}' for l in re.findall(r'^(?:FAIL |=> FAIL).*', body, re.M)]
+    if head[0] not in ('0', '1'): errs.append(f'{bn} hph ended with rc {head[0]}')
+    if len(reports) != 1 or not m: return errs + [f'{bn} holds {len(reports)} whole hph report(s), expected 1']
+    if not re.search(r'^=> PASS\s*\Z', body, re.M) and not errs: errs.append(f'{bn} does not end with => PASS (cut file?)')
+    rows = [(c.strip(), b == 'PASS', t) for b, c, t in re.findall(r'^\s*\[(PASS|FAIL)\] ([^|\n]*)\|[^\n]*\n\s*-> ([^\n]*)', body, re.M)]
+    n_bad = sum(not ok for _, ok, _ in rows)
+    if sorted(c for c, _, _ in rows) != HPH_CHECKS or m.groups() != (str(len(rows) - n_bad), str(len(rows)), str(n_bad)):
+        errs.append(f'{bn} the {len(rows)} check(s) and `{m.group(0)}` do not match the 9 checks of hph 0.2.0')
+    det = ' | '.join(t for _, _, t in rows)
+    for label, rx, cap in (('block-size', r'Max delta across block sizes: ([^\s|]+)', HPH_BLOCK_MAX), ('post-reset', r'post-reset max sample delta: ([^\s|]+)', HPH_RESET_MAX)):
+        m = re.search(rx, det); v = _pfloat(m.group(1)) if m else None
+        if v is None or not 0.0 <= v <= cap: errs.append(f'{bn} {label} difference {m.group(1) if m else "missing"} (limit {cap:g}; the [PASS] of hph does not judge it)')
+    m = re.search(r'NaNs: (\d+), Infs: (\d+), Subnormals: (\d+)', det)
+    if not m or any(int(x) for x in m.groups()): errs.append(f'{bn} {m.group(0) if m else "NaN/Inf line missing"}')
+    m = re.search(r'RT allocs: \d+, RT frees: \d+, bytes: \d+, thread violations: (\d+)', det)
+    if not m or int(m.group(1)): errs.append(f'{bn} {m.group(1) + " thread violation(s)" if m else "real-time line missing"}')
+    heap = [int(x) for x in re.findall(r'^# heap calls inside process\(\): same thread (\d+)', body, re.M)]
+    if not heap: errs.append(f'{bn} heap calls inside process() were not counted (Linux and gcc needed)')
+    elif any(heap): errs.append(f'{bn} {max(heap)} heap call(s) on the audio thread inside process()')
+    bad = [c for c, ok, t in rows if not ok and not (heap and not any(heap) and c == 'Real-Time Safety')]
+    if bad: errs.append(f'{bn} hph [FAIL]: {", ".join(bad)}')
+    return errs
+
+def release_verdict_bad(path, decisions_text, cited=False):
+    """L45/C1/C3. -> [msg] for an evidence file holding a failing/incomplete verdict line unless ACCEPTed in the last block of DECISIONS.md with matching sha256.
+    cited=True: a cited file of any other kind (curve-check, freeze, a mutation run, notes): only a verdict `=> FAIL | NOT .. | SỬA` or the mutation score counts, its text may talk about failures."""
     body = read_text(path)
     hits = []
     for l in body.splitlines():
         s = l.strip()
         if s.startswith('# diag'): continue        # 0.16.14: the full-band null of audit-4b is printed as a diagnostic copy (not gated); only the gated verdict counts
-        if (re.match(r'=>\s*(S[ỬUƯ]A|FAIL)\b', s, re.I) or re.match(r'FAIL\b', s)
+        if re.match(r'=>\s*(S[ỬUƯ]A|FAIL|NOT)\b', s, re.I) or not cited and (re.match(r'FAIL\b', s)
                 or re.search(r'\(FAIL[:)\s]', s) or re.search(r':\s*FAIL\b', s)
                 or re.match(r'rc=-?[1-9]', s) or 'verdict SỬA' in s
                 or re.match(r'FAILED\b', s) or re.search(r'(?<!\d )\bFAILED:', s) or re.search(r'\bFailed to run\b', s, re.I)
@@ -430,7 +561,7 @@ def release_verdict_bad(path, decisions_text):
             hits.append(s)
         else:
             mm = re.search(r'Mutation score:\s*(\d+)\s*/\s*(\d+)', s)
-            if mm and mm.group(1) != mm.group(2):
+            if mm and (mm.group(1) != mm.group(2) or int(mm.group(2)) < 20):      # audit-mutate runs 20 mutations and all must be caught
                 hits.append(s)
     if not hits: return []
     bn = os.path.basename(path)

@@ -1,5 +1,6 @@
-"""0.16.22 R1: test `gmk freeze` (positive FROZEN + 4 negative controls: missing # cmd, forged null, forged CPU 10x, flag injection)."""
-import hashlib, os, re, shutil, subprocess, sys, tempfile
+"""0.16.22 R1: test `gmk freeze` (positive FROZEN + 4 negative controls: missing # cmd, forged null, forged CPU 10x, flag injection).
+cited_reruns(): anchor and curve-check evidence is measured again too (audit attacks Y7, Y8), on a copy of fixtures/handwritten_ref."""
+import contextlib, hashlib, io, math, os, re, shutil, subprocess, sys, tempfile
 
 GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'gmk.py'))
@@ -15,8 +16,61 @@ def run_gmk(cwd, *args):
     )
 
 
+def cited_reruns():
+    """-> [failure]. check, anchor and curve-check really run; the slow re-runs (audit-4b, verify-cpp, cpu) give back their stored text, they are tested in main()."""
+    if not (shutil.which('ngspice') or shutil.which('ngspice_con')): print('NOT RUN: anchor / curve-check re-runs (no ngspice)'); return []
+    sys.path.insert(0, os.path.dirname(GMK))
+    from gmk import freeze
+    from gmk.core import card_sha, dsp_stamp_line, sha
+    fails = []; td = tempfile.mkdtemp(prefix='gmk_frz_cite_'); P = os.path.join(td, 'ref')
+    rd = lambda f: open(os.path.join(P, f), encoding='utf-8').read()
+    def wr(f, t):
+        os.makedirs(os.path.dirname(os.path.join(P, f)), exist_ok=True); open(os.path.join(P, f), 'w', encoding='utf-8').write(t)
+    def frz():
+        real, buf, code = subprocess.run, io.StringIO(), None; stored = {w: rd(f) for w, f in (('drive=-1.583625', 'tests/audit4b_ref_p05.txt'), ('audit-4b', 'tests/audit4b_ref.txt'), ('verify-cpp', 'tests/verify_cpp_ref.txt'))}; cpu = freeze._rerun_cpu      # the --params of the second pot position
+        def run(cmd, **k): return next((subprocess.CompletedProcess(cmd, 0, t, '') for w, t in stored.items() if w in cmd), None) or real(cmd, **k)
+        freeze.subprocess.run = run; freeze._rerun_cpu = lambda *a: (rd('tests/cpu_ref.txt'), None)
+        try:
+            with contextlib.redirect_stdout(buf): freeze.cmd_freeze(['--root', P])
+        except SystemExit as e: code = e.code
+        finally: freeze.subprocess.run = real; freeze._rerun_cpu = cpu
+        return code, buf.getvalue()
+    def case(label, want_rc, *want):
+        before = {f: rd(f) for f in ('tests/anchor_ref.txt', CURVE) if os.path.isfile(os.path.join(P, f))}; rc, o = frz()
+        ok = rc == want_rc and all(w in o for w in want) and 'does not pass' not in o and before == {f: rd(f) for f in before}
+        print(f'{"PASS" if ok else "FAIL"} cited: {label}');
+        if not ok: fails.append(f'{label}: rc {rc} (want {want_rc}), want {want}:\n{o}')
+    CURVE = 'evidence/curve_1N4148.txt'; A = 'tests/anchor_ref.txt'
+    try:
+        shutil.copytree(os.path.join(ROOT_GMK, 'fixtures', 'handwritten_ref'), P); a0, t0 = rd(A), rd('targets.tsv')
+        case('control: a real anchor file', 0, 'anchor_ref.txt', '=> FROZEN\n')
+        # Y7: the target is 14.4 dB off the circuit, the measured number typed to fit it
+        wr('targets.tsv', t0.replace('-17.385', '-3.000')); h = sha(os.path.join(P, 'targets.tsv'), 8)
+        wr(A, re.sub(r'(targets targets\.tsv sha256 )\w+', r'\g<1>' + h, a0).replace('meas=-17.38 target=-17.39', 'meas=-3 target=-3')); case('Y7 anchor numbers typed to fit a wrong target', 1, 'FAIL anchor_ref.txt', '=> NOT FROZEN'); wr('targets.tsv', t0)
+        wr(A, a0.replace('meas=-17.38 target', 'meas=-17.10 target', 1)); case('a typed anchor number that would still pass', 1, 'anchor_ref.txt: DRIFT', 'run its `# cmd` again')
+        wr(A, ''.join(l + '\n' for l in a0.splitlines() if not l.startswith('# cmd'))); case('anchor file without `# cmd`: says how to make it', 1, 'gmk.py anchor netlist/REF.net --targets targets.tsv', '--save tests/anchor_ref.txt')
+        wr(A, a0.replace('gmk.py anchor netlist', 'gmk.py doctor netlist')); case('anchor file whose `# cmd` is another command', 1, 'refused to re-run'); wr(A, a0)
+        # Y8: a VERIFIED card
+        lib = 'spice/models.lib'; old = dsp_stamp_line(P); wr(lib, rd(lib).replace('UNVERIFIED src=ref_d1', 'VERIFIED src=ref_d1')); new = dsp_stamp_line(P)
+        for f in ('verify_cpp_ref', 'audit4b_ref', 'audit4b_ref_p05', 'cpu_ref', 'anchor_ref'): wr(f'tests/{f}.txt', rd(f'tests/{f}.txt').replace(old, new))
+        wr('sources/d1.csv', '# src=ref_d1 page=p.1 method=table\n' + ''.join(f'{2.52e-9 * (math.exp(v / 0.045313) - 1) * 0.568 + v:.6f},{2.52e-9 * (math.exp(v / 0.045313) - 1):.6e}\n' for v in (0.40, 0.50, 0.60, 0.65)))
+        r = run_gmk(P, 'curve-check', lib, '1N4148', 'sources/d1.csv', '--kind', 'diode')
+        if r.returncode: fails.append('setup curve-check: ' + r.stdout + r.stderr)
+        c0 = rd(CURVE); case('control: VERIFIED card with a real curve-check file', 0, 'curve_1N4148.txt', '=> FROZEN\n')
+        wr('sources/d1.csv', rd('sources/d1.csv').rsplit('\n', 2)[0] + '\n0.700000,9.9e-01\n'); hc = sha(os.path.join(P, 'sources/d1.csv'), 8)
+        typed = f'# curve-check 1N4148 card sha256 {card_sha(os.path.join(P, lib), "1N4148")} csv sources/d1.csv sha256 {hc} method table\n# kind diode | max-err 10 | 1 points\n# max_rel_err = 0.10% | median_rel_err = 0.10%\n=> PASS (max-err 10%: median)\n'
+        wr(CURVE, typed); case('Y8 curve file typed by hand, not cited, used by the VERIFIED tag', 1, 'FAIL curve_1N4148.txt', 'gmk.py curve-check spice/models.lib 1N4148 sources/d1.csv --kind diode --out evidence/curve_1N4148.txt')
+        cmd = next((l for l in c0.splitlines() if l.startswith('# cmd')), '# cmd: none'); wr(CURVE, cmd + '\n' + typed); case('Y8 with a `# cmd`: the fresh run disagrees', 1, 'FAIL curve_1N4148.txt: re-run rc 1', 'run its `# cmd`')
+        wr('DECISIONS.md', rd('DECISIONS.md').replace('`tests/anchor_ref.txt`', '`tests/anchor_ref.txt`, `tests/curve_x.txt`')); wr(lib, rd(lib).replace(' VERIFIED', ' UNVERIFIED'))
+        for f in ('verify_cpp_ref', 'audit4b_ref', 'audit4b_ref_p05', 'cpu_ref', 'anchor_ref'): wr(f'tests/{f}.txt', rd(f'tests/{f}.txt').replace(new, old))
+        wr('tests/curve_x.txt', typed); case('Y8 cited beside an UNVERIFIED card', 1, 'FAIL curve_x.txt')
+    finally: shutil.rmtree(td, ignore_errors=True)
+    return fails
+
+
 def main():
-    fails = []
+    fails = cited_reruns()
+    if '--cited' in sys.argv: print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS'); sys.exit(1 if fails else 0)
     td = tempfile.mkdtemp(prefix='gmk_freeze_test_')
     try:
         P = os.path.join(td, 'proj')
@@ -53,7 +107,9 @@ def main():
         sys.path.insert(0, os.path.dirname(GMK))
         from gmk import core as gm
 
+        open(os.path.join(P, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')   # Gate `schematic:` (required by --release)
         open(os.path.join(P, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
+            f'sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
             's_unv\turl\thttps://example.com/2n3904\t2026-12-16\t-\tp.1\t2N3904 datasheet\n'
         )
         srows = []
@@ -70,6 +126,7 @@ def main():
                     f'# quote: freeze test page text with one quotable verbatim sentence\n# ---\n' + bd_
                 ).encode('utf-8')
                 tl_ = 'kit-fetch'
+                from gmk.sources import _ledger_add; _ledger_add(P, f'S_{c_}', 'ce', hashlib.sha256(bd_.encode('utf-8')).hexdigest())      # as `sources fetch` does
             fp_ = os.path.join(P, 'sources', 'ev', f'{c_}.txt')
             open(fp_, 'wb').write(ev_)
             srows.append('\t'.join([f'S_{c_}', c_, 'ce', 'OPENED', '2026-12-16', f'sources/ev/{c_}.txt',
@@ -97,6 +154,7 @@ def main():
             '- map: sync_map.tsv\n'
             '- lib: spice/models.lib\n'
             '- sources: sources/manifest.tsv\n'
+            '- schematic: sch\n'
             '- dsp: dsp/source/ce_dk.h\n'
             '- dsp_src: dsp/source/*\n'
             '- emit: dsp/source/ce_dk.h --in IN --out OUT\n'
@@ -115,6 +173,7 @@ def main():
         rlk = run_gmk(P, 'lock', 'netlist/CE_R1.net', '--name', 'R1', '--root', '.')
         if rlk.returncode != 0:
             raise RuntimeError(f'lock failed: {rlk.stdout}\n{rlk.stderr}')
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(P, 'netlist/CE_R1.net')
         nsha = gm.sha(os.path.join(P, 'netlist', 'CE_R1.net'), 8)
 
         # Append final PASS block citing verify_cpp, audit4b, cpu
@@ -173,7 +232,16 @@ def main():
         rc_ = run_gmk(P, 'os-pick', '--cpu-only', '--dsp', 'dsp')
         for nm_, r_ in (('audit-4b 5 kHz', r5), ('os-pick --cpu-only', rc_)):
             if r_.returncode != 0: fails.append(f'setup {nm_} failed rc={r_.returncode}:\n{r_.stdout[-400:]}\n{r_.stderr[-400:]}')
-        open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(f'{stamp}\nStrictness level: 10\nSUCCESS\n')
+        # no JUCE here (the real build: test_wrapper_gate.py): a stand-in .vst3 and a small callback_rt lie where the build leaves them, wrapper_check.py really runs it
+        from gmk.gate.validators import vst3_sha
+        bd = os.path.join(P, 'dsp', 'build', 'plugin'); vst = os.path.join(bd, 'T_artefacts', 'Release', 'VST3', 'Frz.vst3'); os.makedirs(os.path.dirname(vst)); open(vst, 'wb').write(b'\x7fELF stand-in')
+        src_ = os.path.join(td, 'cb.cpp'); open(src_, 'w', encoding='utf-8').write('#include <cstdio>\nint main(){std::puts("PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0\\nKNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults");}\n')
+        rcb = gm.build_cpp(src_, os.path.join(bd, 'callback_rt' + ('.exe' if os.name == 'nt' else '')))
+        if rcb[0] != 0: raise RuntimeError(f'setup callback_rt failed: {rcb[1]}')
+        rw = subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py'), 'dsp', '--no-build'], cwd=P, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+        if rw.returncode: fails.append(f'setup wrapper_check rc={rw.returncode}:\n{rw.stdout}\n{rw.stderr}')
+        open(os.path.join(P, 'evidence', 'wrapper.txt'), 'w', encoding='utf-8').write(rw.stdout.replace(' --no-build', ' --juce /none/JUCE --save evidence/wrapper.txt'))
+        open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(f'{stamp}\n# vst3 Frz.vst3 sha256 {vst3_sha(vst)}\nStrictness level: 10\nSUCCESS\n')
 
         # Pre-check
         rchk = run_gmk(P, 'check', '--root', '.', '--release')
@@ -182,7 +250,7 @@ def main():
 
         # --- Positive test: gmk freeze must PASS => FROZEN ---
         rf = run_gmk(P, 'freeze', '--root', '.')
-        if rf.returncode != 0 or '=> FROZEN' not in rf.stdout:
+        if rf.returncode != 0 or '=> FROZEN' not in rf.stdout or not re.search(r'(?m)^wrapper\.txt +MATCH .*not built again', rf.stdout):
             fails.append(f'F0 positive freeze expected rc=0 FROZEN, got rc={rf.returncode}:\n{rf.stdout}\n{rf.stderr}')
 
         # --- Negative control 1: strip # cmd from audit4b -> FAIL ---
@@ -227,6 +295,7 @@ def main():
                 ('audit4b_5k.txt', f'# netlist netlist/CE_R1.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, 5000 Hz @ -6 dBu, Oracle 8x) ===\n'
                  'Null (B-A re A rms)            -80.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  BỎ QUA\nH3   -90.0 /   -90.0 dBc  BỎ QUA\n=> BỎ QUA\n', 'no # cmd'),
                 ('os_pick_ce.txt', f'# netlist netlist/CE_R1.net sha256 {nsha}\n=> os-pick: use --os 8 in dk bridge\n', 'no `# cmd`'),
+                ('wrapper.txt', ''.join(l_ for l_ in rw.stdout.splitlines(True) if not l_.startswith('# cmd')), 'wrapper.txt: no `# cmd`'),
                 ('pluginval.txt', 'Strictness level: 10\nSUCCESS\n', 'check --release does not pass')):
             f_ = os.path.join(P, 'evidence', nm_); keep = open(f_, encoding='utf-8').read()
             open(f_, 'w', encoding='utf-8').write(body_)
@@ -237,7 +306,7 @@ def main():
     finally:
         shutil.rmtree(td, ignore_errors=True)
 
-    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS (freeze: positive FROZEN + 7 negative controls caught)')
+    print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS (freeze: positive FROZEN + 8 negative controls caught)')
     sys.exit(1 if fails else 0)
 
 

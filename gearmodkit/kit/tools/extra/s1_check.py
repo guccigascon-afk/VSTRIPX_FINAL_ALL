@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""s1_check.py bom-diff|op-compare ... (S1: netlist vs BOM / điểm DC).
+"""s1_check.py bom-parse|bom-diff|op-compare|lvs ... (S1: parts list -> BOM.csv / netlist vs BOM / điểm DC / hai lần đọc schematic).
 Chuyển từ gmk.py ở 0.14.0 (lệnh hiếm). Logic giữ nguyên; helper lấy từ gmk.py."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -44,9 +44,42 @@ def _norm_bom_val(board, kind, value):
         return '-' if not v else v
     return v
 
+def _expand_refs(tok):
+    """`R7` / `R10-R14` / `R10-14` / `C20-C22,RLY1` -> [ref, ...]; None if any piece is not a reference designator or the range runs backwards."""
+    out = []
+    for p in tok.split(','):
+        m = re.fullmatch(r'([A-Za-z]{1,5})(\d{1,4})(?:-([A-Za-z]{0,5})(\d{1,4})|([A-Za-z]))?', p)
+        if not m or (m.group(4) and (m.group(3) not in ('', m.group(1)) or int(m.group(4)) < int(m.group(2)))): return None
+        out += [p] if not m.group(4) else [f'{m.group(1)}{i}' for i in range(int(m.group(2)), int(m.group(4)) + 1)]
+    return out
+
+_NO_REASON = {'tbd', 'todo', 'none', 'nil', 'null', 'xxx', 'yes', 'skip', 'ignore', 'ignored', 'reason', 'na', 'later', 'unknown', 'idk'}
+
+def _is_reason(why):
+    """At least two letters that are not a reference designator or a placeholder."""
+    return sum(len(y) for x in why.split() if not _expand_refs(x.strip(',')) for y in [re.sub(r'[\W\d_]', '', x)] if y.lower() not in _NO_REASON) >= 2
+
+def _ignore_file(path, instances):
+    """-> ({REF or BOARD.REF}, [FAIL lines]): parts outside the modelled part of the machine, one reason per line; none of them may be in the netlist."""
+    if not os.path.isfile(path): sys.exit(f'FAIL ignore file not found: {path}')
+    refs, errs, bn = set(), [], os.path.basename(path)
+    for ln, l in enumerate(open(path, encoding='utf-8-sig').read().splitlines(), 1):
+        if not l.strip() or l.lstrip().startswith('#'): continue
+        tok, _, why = l.strip().replace('\t', ' ').partition(' '); why = why.strip()
+        b, _, spec = tok.rpartition('.'); got = _expand_refs(spec)
+        if got is None: errs.append(f'FAIL {bn} line {ln}: {tok!r} is not REF, REF-REF or a comma list of them (`C20-C28 power supply`)'); continue
+        if not _is_reason(why): errs.append(f'FAIL {bn} line {ln}: {tok} has no reason (`{tok} power supply`)'); continue
+        for r in got:
+            if any((k[1] == r or (k[1][:-1] == r and k[1][-1].isalpha())) and (not b or k[0] in (b, None)) for k in instances):
+                errs.append(f'FAIL {bn} line {ln}: {r} is in the netlist, so it is modelled: check it, do not ignore it')
+            refs.add(f'{b}.{r}' if b else r)
+    return refs, errs
+
 def cmd_bom_diff(a):
-    """python3 kit/tools/extra/s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--allow SPEC,...]
+    """python3 kit/tools/extra/s1_check.py bom-diff <net> <bom.csv> [--board B] [--ignore REF,...] [--ignore-file scope.tsv] [--allow SPEC,...]
       --ignore: comma-separated REF or BOARD.REF to skip (e.g. MAIN.J500)
+      --ignore-file: parts outside the modelled part of the machine, one line each: `REF[-REF][,REF..] <reason>` (`C20-C28 power supply`);
+                a line without a reason, or a ref that is in the netlist, is a FAIL
       --allow:  comma-separated [BOARD.]REF:NETVAL=BOMVAL for documented deltas
       CSV schema (header row, UTF-8/UTF-8-SIG):
         refs (or ref)                       space-separated ref designators (required)
@@ -59,7 +92,7 @@ def cmd_bom_diff(a):
     if '-h' in a or '--help' in a:
         print(cmd_bom_diff.__doc__)
         return
-    opt = {'--board': None, '--ignore': '', '--allow': ''}
+    opt = {'--board': None, '--ignore': '', '--ignore-file': None, '--allow': ''}
     for k in opt:
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 2: sys.exit(cmd_bom_diff.__doc__)
@@ -69,6 +102,8 @@ def cmd_bom_diff(a):
     rows, _ = audit_netlist.read(net)
     instances = {k: v for k, v in rows.items() if not opt['--board'] or k[0] in (opt['--board'], None)}
     ignores = {x.strip() for x in opt['--ignore'].split(',') if x.strip()}
+    scope, scope_errs = _ignore_file(opt['--ignore-file'], instances) if opt['--ignore-file'] else (set(), [])
+    ignores |= scope
     is_ignored = lambda b, r: r in ignores or (f'{b}.{r}' in ignores if b else False)
     allows = {}
     for spec in [x.strip() for x in opt['--allow'].split(',') if x.strip()]:
@@ -87,7 +122,7 @@ def cmd_bom_diff(a):
     )
     parts = {}
     ignored_keys = set()
-    errs = []
+    errs = scope_errs
     collapsed_used = set()
     with open(bom_path, encoding='utf-8-sig', newline='') as f:
         reader = csv.DictReader(f)
@@ -120,7 +155,7 @@ def cmd_bom_diff(a):
                 if qty_s and qty_v != 0:
                     errs.append(f'FAIL {b or ""}.{refs_raw}: {status} has qty={qty_s} != 0')
                 for r in refs:
-                    if (b, r) in instances or (None, r) in instances:
+                    if any(k[1] == r and (b is None or k[0] in (b, None)) for k in instances):
                         errs.append(f'FAIL {f"{b}." if b else ""}{r}: {status} in BOM but present in netlist')
                 continue
             if status.lower() not in ('fitted', '') or not refs:
@@ -163,7 +198,7 @@ def cmd_bom_diff(a):
                                 errs.append(f'FAIL {b}.{sk[1]}: value mismatch (netlist={net_val}, bom={bom_val})')
     for k in sorted(instances, key=lambda x: (x[0] or '', x[1])):
         if k not in collapsed_used:
-            if is_ignored(k[0], k[1]):
+            if is_ignored(k[0], k[1]) or instances[k][0] == 'EDGE':      # `J1 EDGE` is where the model ends, no part to buy
                 ignored_keys.add(k)
                 continue
             tag = f'{k[0]}.{k[1]}' if k[0] else k[1]
@@ -173,9 +208,307 @@ def cmd_bom_diff(a):
         sys.exit(1)
     print(f'PASS | {len(parts)} BOM refs | {len(instances)} netlist instances | 0 mismatches | ignored={len(ignored_keys)}')
 
+_PFX = set('R RN RV VR RT PTC NTC C CV VC L FB D LED ZD DZ Z BR Q TR U IC V VT T TX K RL RLY RLA RY J JP CN CON P POT SW S F X XTAL Y TP LP HD OC OPTO RES CAP IND MOV VDR LDR E JMP LD'.split())      # designators read where no column header says which cell holds refs
+_REF = r'[A-Za-z]{1,5}[1-9]\d{0,3}[A-Ha-h]?(?![A-Za-z0-9]|\.\d)'      # not `X7R`, `R5K`; under a header that names the ref column any letter may follow (`C2M`)
+_SEP = r'(?:\s*(?:[-,;&+/\u2013\u2014\u2026]|\.{2,3})\s*|\s+(?:to\s+)?)'
+_BARE = re.compile(r'(?:[BN]P\s*)?(\d+(?:[.,]\d+)?)\s*(?:([pnu\u00b5\u03bcm])[FH]?|([kKMGRr])|([FH])|(?:\u2126|\u03a9|ohms?))?(\d*)((?:[\s/,-]+\d+(?:[.,/]\d+)?\s*(?:k?V|W|%|\u2030))*)', re.I)
+_NC = re.compile(r'(?:n\.?/?c\.?|dn[pfi]|not (?:connected|fitted|used|populated)|do not (?:fit|populate)|omit(?:ted)?|unused)\s*$', re.I)
+_DNP = re.compile(r'\b(?:DN[PFI]|(?:do )?not (?:fit|fitted|populated?|install|installed|stuff|stuffed))\b', re.I)      # the same inside a longer remark
+_ODD = re.compile(r'\d\s*[pnu\u00b5\u03bckKMR]?F?\s*(?:[-~\u2013\u2014\u2026]|\.{2,3}|\bto\b)\s*\d+(?:[.,]\d+)?\s*[pnu\u00b5\u03bckKMR](?![a-z])|(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?!\d)')      # a range (`10-100k`); `1,000uF`: a thousand or one?
+_ANY = re.compile(r'(?<![A-Za-z0-9.])(?<![A-Za-z0-9]-)([A-Za-z]{1,5})0*[1-9]\d{0,3}[A-Ha-h]?(?![A-Za-z0-9]|\.\d)')
+_SIZE = re.compile(r'[RCL](?:0402|0603|0805|1206|1210|1812|2010|2512)|RN[5-7][05][A-Z]?')      # chip sizes and resistor series that read like refs
+_PKG = re.compile(r'(?:DIP|SOIC|SO|SOT|SOD|TO|DO)-?\d+\w*', re.I)
+_PACK = re.compile(r'[A-Z]{1,3}\d+(?:_\d+)?-\d+X\d+\S*|E\d+(?:[.,]\d+)?-\d+(?:[.,]\d+)?(?=[\s|]|$)')      # EAGLE packages: `C050-025X075`, `E2,5-6`
+_OHM = re.compile(r'(?<=\d)(\s*)(?:(kilo?|mega?|[km])\s?-?(ohms?|\u03a9|\u2126)|meg)(?![A-Za-z])', re.I)      # `10 kohm`, `2.2 Meg`: the unit words after a number
+_LOOSE = re.compile(r'(?:[kmgr]|kilo?|mega?|milli|micro)?[\s-]*(?:ohms?|\u03a9|\u2126)|kilo|mega?|[km](?:\d{1,2}|W)?|r|\S*\ufffd\S*', re.I)      # a word that may be the unit of the plain number before it: R; next: C and L
+_LOOSE_CL = re.compile(r'(?:[pnu\u00b5\u03bcmk]|mm|uu|\ufffd)?(?:fd?|hy?)s?|[pnu\u00b5\u03bcm]\d{0,2}|(?:pico|nano|micro|milli)?[\s-]*(?:farads?|henr(?:y|ys|ies))|pico|nano|micro|milli|\S*\ufffd\S*', re.I)
+_JOIN = {'or', 'and', 'to', 'alt', 'bis', 'oder', 'und', 'thru'}      # `10k or 22k`: two values, no remark
+_TITLE = re.compile(r'\b(?:parts? ?list|bom|schematic|pcb|rev|version|page)\b', re.I)
+_HEAD = {'ref': ('ref refs reference references designator designators refdes', 'part parts position component components'),
+         'val': ('value values val comment value_as_printed', 'part type component device'), 'qty': ('qty quantity qnty pcs count amount', ''), 'desc': ('description desc', '')}
+
+def _ohm(v): return _OHM.sub(lambda m: m.group(0) if m.group(2) == 'm' and m.group(3)[0] in 'oO' else m.group(1) + ('M' if not m.group(2) or len(m.group(2)) > 1 and m.group(2)[0] in 'mM' else m.group(2)[0]), v)      # `10 kohm` -> `10 k`; not `5 mohm`: milli or mega?
+
+def _bare(v):
+    """`6K8- 0.1%` -> 6K8, `BP47uF-16V` -> 47u, `4,7 k` -> 4.7k, `10 kohm` -> 10k; '' if `v` is more than one R/C/L value with ratings."""
+    v = _ohm(v)
+    if _ODD.search(v): return ''
+    m = _BARE.fullmatch(v.strip()) if not re.match(r'1/\d+\s*W', v) else None
+    if not m and not re.search(r'\d\s*[x\u00d7*]\s*\d|\bor\b', v):                # `Elko 47uF/400V (7,5mm)`: the one value between the words
+        one = re.findall(r'(?<![\w.,])\d+(?:[.,]\d+)?\s*(?:[pnu\u00b5\u03bc]F?|[nu\u00b5\u03bcm]H|[kKMR])\d{0,2}(?![A-Za-z0-9])', v); m = _BARE.fullmatch(one[0]) if len(one) == 1 else None
+    if not m or (m.group(5) and ('.' in m.group(1) or ',' in m.group(1) or not (m.group(2) or m.group(3)))): return ''
+    return m.group(1).replace(',', '.') + (m.group(2) or m.group(3) or '').replace('\u00b5', 'u').replace('\u03bc', 'u') + m.group(5)
+
+def _ref_list(s, known=True):
+    """-> (refs, rest of the cell) for a cell that starts with designators, else ([], s). `known`: only the usual prefixes.
+    A list that goes on with something unreadable (`R1, Rx`), or `Q1 J201` (a list, or a part and its type?), is refused: ([], s)."""
+    ref1 = _REF if known else _REF.replace('A-Ha-h', 'A-Za-z'); m = re.match(rf'{ref1}(?:{_SEP}{ref1})*', s)
+    if not m: return [], s
+    refs = []; prev = None
+    for sep, ref in re.findall(rf'(^|{_SEP})({ref1})', m.group(0)):
+        pfx = re.match('[A-Za-z]+', ref).group(0); sep = sep.strip()
+        if known and pfx not in _PFX: return ([], s) if sep or not refs else (refs, s[s.index(ref, len(refs[0])):])
+        if refs and not sep and pfx != prev: return [], s
+        if sep and sep not in ',;&+/':
+            rng = _expand_refs(f'{refs[-1]}-{ref}')
+            if not rng: return [], s
+            refs += rng[1:]
+        else: refs.append(ref)
+        prev = pfx
+    rest = s[m.end():]
+    if re.match(r'\s*[,;&+/-]\s*\S', rest): return [], s
+    return refs, rest.strip(' ,;:=')
+
+def _unit(v):
+    """_bare(v) if it carries a unit letter (`10k`, not `0805`, `1N4148`, `1U`), else ''."""
+    e = _bare(v); return e if re.fullmatch(r'[\d.]+[pnukKMRr]\d{0,2}', e) or re.fullmatch(r'[\d.]+[PNU]', e) and re.search('[PNU]F', v) else ''
+
+def _glue(s, at='^'): return re.sub(at + r'(\d+(?:[.,]\d+)?)\s+(m[FHh]|(?i:[pnu\u00b5\u03bc]?[FH]|[kR]|meg|(?:kilo?|mega?|[km])?\s?-?(?:ohms?|\u03a9|\u2126))|[pnu\u00b5\u03bcM])(?![A-Za-z0-9])', lambda m: m.group(1) + re.sub(r'\s', '', m.group(2)), s)      # `10 nF ..` -> `10nF ..`, `10 k Ohm` -> `10kOhm`
+_glue_all = lambda s: _glue(s, r'(?<![\w.,])')
+
+def _words(s): return [w for w in re.split(r'[\s|;()=:]+|,(?!\d)', s) if w]
+
+def _refs_in(s): return [m for m in _ANY.finditer(s) if m.group(1).upper() in _PFX and not _SIZE.fullmatch(m.group(0))]
+
+def _left_over(refs, v, own, known, lead_ok, named=None):
+    """Refs that stand in the cells of a row read as `refs` = v -> ([parts nobody read], [lead spacings], [unknown refs in the other columns]). `known`: every ref read anywhere in the list; `lead_ok`: the cells in which `R5` may be a lead spacing;
+    `named`: a row with one cell per header column: (the columns of ref, value and qty, the only ones that hold parts; the columns of remarks)."""
+    text = ' | '.join(own); pfx = re.match('[A-Za-z]+', refs[0]).group(0); left, lead, other = [], [], []
+    for m in _refs_in(text):
+        r = m.group(0); nxt = (_words(_glue_all(text[m.end():]).lstrip(' |,')) or [''])[0]; pack = _PACK.match(text, m.start())
+        if r in refs: continue
+        far = pack and (_words(text[pack.end():].lstrip(' |,')) or [''])[0]
+        if pack and ('X' in pack.group(0) or pfx == 'C' and not _unit(far) and not re.match(r'\d\d', far)): continue
+        if pfx == 'C' and re.match(r'R\d', r) and not _unit(nxt) and (re.search(r'(?:spacing|pitch)\W*$', text[:m.start()], re.I) or re.search(r'\d\s*mm\W*$', text[:m.start()], re.I) and not re.search(r'\d', nxt) or any(r in c.split('/') and re.fullmatch(r'R\d+(?:\.\d+)?(?:/R\d+(?:\.\d+)?)*', c) for c in lead_ok)):
+            lead += [r] if r not in known else []; continue
+        if m.group(1) != pfx and pfx not in ('R', 'C', 'L', 'RN') and (re.search(rf'{r}(?!\d)', (v.split() or [''])[0]) or re.search(rf'\bor {r}\b', v)): continue      # `U1 L4949`, `Q1 2SK170 .. K170`: a type, not a ref
+        col = next(i for i in range(len(own)) if m.start() < len(' | '.join(own[:i + 1])))
+        if named and col not in named[0]:
+            whole = r in _ref_list(own[col])[0] and not _ref_list(own[col])[1]      # `R1,10k,R2,22k` under four other names?
+            if _unit(nxt) and (whole and col + 1 not in named[0] or not whole and r not in known) or own[col].startswith(r) and m.group(1) == pfx and r not in known: left.append(r)
+            elif r not in known and not r.islower(): other.append(r)      # `u47`: a marking
+            continue
+        valued = _unit(nxt) or re.search(r'\d.*\d', nxt) and not re.fullmatch(r'[\d.,]+k?V', nxt)
+        if not valued and (m.group(1).islower() or r in known and r not in v): continue      # named in a remark, read on its own line
+        left.append(r)
+    return left, lead, other
+
+def _wrong_value(refs, v, q, own, header, named, sep):
+    """-> (why `v` cannot be trusted as the value of `refs`, or '', [other values that stand in a remark])."""
+    pfx = re.match('[A-Za-z]+', refs[0]).group(0)
+    if re.fullmatch(r'\d{3}', q) and int(q) != len(refs): return f'{q}: the qty or the value?', []
+    if pfx not in ('R', 'C', 'L', 'RN'):
+        other = [c for c in own if c != v and re.fullmatch(r'\S*\d\S*\d\S*', c) and not re.fullmatch(r'\d{1,2}|[\d.,]+k?V', c) and not _PKG.fullmatch(c) and not _ref_list(c)[0]]
+        return (f'{v} or {" or ".join(other)}?' if not header and other and (_PKG.fullmatch(v) or not re.search(r'\d.*\d', v)) else ''), []
+    if _ODD.search(_ohm(v)): return f'{v} is a range, or its comma may be a thousands mark', []
+    w = [x for c in own for x in _words(_glue(c))]; m = re.fullmatch(r'([\d.,/-]*\d)(\S*)', (_words(_glue(v)) or [''])[0])      # `10 microfarad`, `10 | k`, `5mohm`
+    for unit in [m.group(2) if not _bare(m.group(0)) or m.group(2) in ('MF', 'Mf', 'mf') else ''] if m and m.group(2) else [b.strip('.,-') for a, b in zip(w, w[1:]) if m and a == m.group(0)]:
+        if (_LOOSE if pfx[0] == 'R' else _LOOSE_CL).fullmatch(unit): return f'{m.group(1)} {unit}: the unit was not read', []
+    rest = _ref_list(re.sub(r'^\d{1,3}\W+', '', sep.join(own)))[1].lstrip(' |')      # what stands behind the refs
+    if not header and q and rest.startswith(q + sep) and re.match(r'(?![BN]P)[^\d.]', v) and _unit(v): return f'{q} or {v}?', []      # `R1 | 1 | change to 330k`
+    if not header and not _unit(v):                               # `R1 | 1 | 47`, `47 | R1 | 1`: more plain numbers than a value and a qty
+        num = [c for c in own if c.isdigit() and not _SIZE.fullmatch('R' + c)]
+        for x in (v, str(len(refs))):
+            if x in num: num.remove(x)
+        if num: return f'{v} or {" or ".join(num)}?', []
+    if not header and _SIZE.fullmatch('R' + v): return f'{v} is a chip size', []
+    u = _unit(v); same_kind = lambda w: bool(re.search('[kKMRr]' if pfx[0] == 'R' else '[pnuPNU]', _unit(w)))
+    twice = lambda t: same_kind(t) and (not _bom_val_eq('R', _unit(t), u) if u else t not in _words(_glue_all(v)))
+    other = [t for t in _words(_glue_all(sep.join(own))) if twice(t)]
+    if not other: return '', []
+    if not v: return f'no value{" under the header" if header else ""}; is it {" or ".join(other)}?', []
+    free = named and (u or _bare(v) and not _SIZE.fullmatch('R' + v)); said = []      # `R3 4k7 use 5k6 for more gain`: the value stands right behind the ref, the other one behind a word
+    cells = [(c, i in named[1]) for i, c in enumerate(own) if i not in named[0]] if free else [(c, False) for c in rest[len(v):].split('|')] if u and rest.startswith(v) else []
+    for cell, word in cells:
+        for t in _words(_glue_all(cell)):
+            if twice(t): said.append(t if word else '')
+            elif re.fullmatch(r'[A-Za-z]{2,}', t.strip('.,')) and t.lower() not in _JOIN: word = True
+    if said and all(said): return '', said
+    return f'{v} or {" or ".join(dict.fromkeys(other))}?', []
+
+def _holds_part(raw, cells, n):
+    """Does a line that was not read plainly hold a part? n: the first cells, where a ref counts even beside a title word."""
+    if any(_unit(w) for w in [*cells, *_words(raw)]) or any(m.start() == 0 for c in cells[:n] for m in _refs_in(c)): return True
+    return not _TITLE.search(raw) and bool(_refs_in(raw) or re.match(r'(?!M\d)[A-Z]{1,5}0*[1-9]\d?[A-Za-z]?[\s:=,;/-]', raw))      # an unknown prefix, but not `M3 washer`, `TO220`
+
+def _bom_header(cells):
+    """-> {'ref': column, 'val': .., 'qty': .., 'desc': .., 'n': number of ref columns} or None."""
+    low = [re.sub(r'[\s.:]*(\(s\))?[\s.:]*$', '', c.lower()).replace('reference designators', 'refs').replace('reference designator', 'ref') for c in cells]; h = {}; n = 0
+    for tier in (0, 1):
+        for k, names in _HEAD.items():
+            nm = names[tier].split(); hit = [i for i, c in enumerate(low) if c in nm and i not in h.values()]
+            if k == 'val': hit.sort(key=lambda i: nm.index(low[i]))      # `Value` before `Comment`
+            if hit and k not in h: h[k] = hit[0]; n = len(hit) if k == 'ref' else n
+    if 'ref' not in h or not ('val' in h or 'qty' in h): return None
+    lo, hi = sorted((h['ref'], h.get('val', h['ref'])))
+    return {**h, 'n': n, 'cols': len(cells), 'note': {i for i, c in enumerate(low) if re.match('note|remark|comment|desc|info|marking', c)}, 'gap': any(i != h.get('qty') for i in range(lo + 1, hi))}      # gap: another column stands between ref and value
+
+def _bom_fields(seq, n, rcl, vq=None):
+    """Cells beside a ref list of n parts -> (value, qty, rest). vq: True = the header says value then qty, False = qty then value, None = no header."""
+    is_n = lambda c: bool(re.fullmatch(r'\d{1,3}', c)); seq = list(seq); q = ''
+    if not seq: return '', '', []
+    if len(seq) > 1:
+        m = re.fullmatch(r'(\d{1,4})\s+(\D.*)', seq[1])                       # qty and description one space apart
+        if m and (int(m.group(1)) == n or vq) and not is_n(seq[0]): seq[1:2] = [m.group(1), m.group(2)]
+    if is_n(seq[0]) and (vq is False or len(seq) > 1 and not is_n(seq[1]) and (not rcl or int(seq[0]) == n and _bare(seq[1])) or len(seq) == 1 and not rcl):      # a number: qty, or the type of a part (555) or an R/C/L value that has its qty beside it?
+        q = seq.pop(0)
+        if vq: return '', q, seq
+        return (seq[0], q, seq[1:]) if seq else ('', q, [])
+    if len(seq) > 1 and is_n(seq[1]): q = seq.pop(1)
+    else:
+        m = re.fullmatch(r'(.*\S)\s+(\d{1,4})', seq[0])                       # value and qty one space apart
+        if m and int(m.group(2)) == n: seq[0], q = m.groups()
+    return seq[0], q, seq[1:]
+
+def _bom_lines(path):
+    """-> [(line number, printed line, [cells], has empty cells kept)]"""
+    import csv, io, shutil, subprocess
+    if path.lower().endswith('.pdf'):
+        if not shutil.which('pdftotext'): sys.exit('FAIL bom-parse: no `pdftotext` on this computer (poppler-utils); save the PDF text to a .txt and pass that')
+        r = subprocess.run(['pdftotext', '-layout', path, '-'], capture_output=True, timeout=60)
+        if r.returncode: sys.exit(f'FAIL bom-parse: pdftotext {path}: {r.stderr.decode(errors="replace").strip()[-200:]}')
+        text = r.stdout.decode('utf-8', 'replace')
+        if not text.strip(): sys.exit(f'FAIL bom-parse: no text in {path} (a scan?): type the list into a .csv (`bom-diff -h` has the columns)')
+    else: text = open(path, encoding='utf-8-sig', errors='replace', newline='').read()
+    if path.lower().endswith(('.csv', '.tsv')):
+        first = '\n'.join(text.splitlines()[:20]); rd = csv.reader(io.StringIO(text), delimiter=max('\t;,', key=first.count))
+        return [(rd.line_num, ' | '.join(c for c in row if c.strip()), [' '.join(c.split()) for c in row], True) for row in rd if any(c.strip() for c in row)]
+    L = text.replace('\r', '').replace('\f', '').split('\n')
+    return [(i, ' '.join(l.split()), [c for c in re.split(r'\t+|\s{2,}', re.sub(rf',\s{{2,}}(?={_REF})', ', ', l).strip()) if c], False) for i, l in enumerate(L, 1) if l.strip()]
+
+def cmd_bom_parse(a):
+    """python3 kit/tools/extra/s1_check.py bom-parse <partslist.pdf|.txt|.csv> -o BOM.csv [--board B]
+      Reads the maker's parts list and writes the CSV that `bom-diff` reads. Lines hold refs (`R1`, `R1, R2 R5`, `R10-R14`) and a value, in either order, one or more parts per line;
+      PDF through `pdftotext -layout`; .csv = a spreadsheet export. value_effective = the bare R/C/L value (`6K8- 0.1%` -> 6K8).
+      Every line that was not read is listed: look at them. rc 1: a ref with two values, a ref without a value, a line that holds a part but could not be read whole,
+      a value that may come from the wrong column, a range, `1,000uF`. To settle one, write it as `R1 10k` in a .txt copy of the list and parse that.
+      A list of several boards that number their parts alike: save each board's lines to its own .txt and use --board."""
+    import csv
+    a = list(a); opt = {'-o': None, '--board': ''}
+    for k in opt:
+        if k in a and a.index(k) + 1 < len(a): i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if '-h' in a or '--help' in a: print(cmd_bom_parse.__doc__); return
+    if len(a) != 1 or not opt['-o']: sys.exit(cmd_bom_parse.__doc__)
+    if not os.path.isfile(a[0]): sys.exit(f'FAIL bom-parse: file not found: {a[0]}')
+    if os.path.exists(opt['-o']) and os.path.samefile(a[0], opt['-o']): sys.exit(f'FAIL bom-parse: -o would overwrite the parts list {a[0]}')
+    lines = _bom_lines(a[0]); is_n = lambda c: bool(re.fullmatch(r'\d{1,3}', c))
+    rcl = lambda refs: re.match('[A-Za-z]+', refs[0]).group(0) in ('R', 'C', 'L', 'RN')
+    if not any(_bom_header(c) for _, _, c, _ in lines): lines = [(ln, raw, [c for c in cells if c], False) for ln, raw, cells, _ in lines]
+    # headerless lists: are there several parts on a line, and does the value stand before or after the refs?
+    pos = [[i for i, c in enumerate(cells) if _ref_list(c)[0]] for _, _, cells, _ in lines]
+    side = lambda c, i: 0 <= i < len(c) and bool(_bare(c[i])) and not is_n(c[i])
+    vote = sum(side(c, p_[0] + 1) - side(c, p_[0] - 1) for p_, (_, _, c, _) in zip(pos, lines) if p_)
+    pos = [[i for i in p_ if not (i + 1 in p_ if vote < 0 else i - 1 in p_ and not _ref_list(c[i - 1])[1])] for p_, (_, _, c, _) in zip(pos, lines)]      # `U1 | L4949`: the neighbour of a ref is its value, even when it reads like a ref
+    several = lambda p_, cells: len(p_) > 1 and p_[0] == 0 and (p_[-1] < len(cells) - 1 or _ref_list(cells[p_[-1]])[1])
+    multi_doc = 2 * sum(bool(several(p_, c)) for p_, (_, _, c, _) in zip(pos, lines)) >= sum(1 for p_ in pos if p_)
+    H = None; recs = []; unread = []      # recs: [line number, refs, value, qty, description, refs cell ended in a comma, printed line, own cells, cells (not words)?, (the columns of ref, value and qty, those of remarks) if there is one cell per header column]
+    by_col = lambda: ({H[k] for k in ('ref', 'val', 'qty') if k in H}, H['note'])
+    for (ln, raw, cells, keep), p_ in zip(lines, pos):
+        h = _bom_header(cells) or (_bom_header(raw.split()) if len(cells) == 1 else None)
+        if h: H = h; continue
+        if H and not keep:                                        # as many cells as the header: by column; a header with a column between ref and value: by column or not at all
+            refs, rest = _ref_list(raw, known=False) if len(cells) == 1 and H['ref'] == 0 else ([], '')
+            w = [raw[:len(raw) - len(rest)].strip(' :=;'), *_glue(rest).split()] if refs else raw.split() if len(cells) == 1 else cells
+            refs, rest = _ref_list(w[H['ref']], known=False) if H['n'] == 1 and len(w) == H['cols'] else ([], '')
+            if refs and not rest and 'val' in H and ('qty' not in H or is_n(w[H['qty']])): recs.append([ln, refs, w[H['val']], w[H['qty']] if 'qty' in H else '', w[H['desc']] if 'desc' in H else '', w[H['ref']].endswith(','), raw, w, True, by_col()]); continue
+            if H['gap']: unread.append((ln, raw)); continue
+        one = H and H['n'] == 1 and (keep or len(cells) > 1)      # a table whose header names one ref column
+        if one:
+            vq = 'val' not in H or 'qty' not in H or H['val'] < H['qty']
+            if keep:
+                get = lambda k: cells[H[k]] if k in H and H[k] < len(cells) else ''
+                refs, rest = _ref_list(get('ref'), known=False)
+                if refs and not rest: recs.append([ln, refs, get('val'), get('qty'), get('desc'), False, raw, cells, True, by_col() if len(cells) == H['cols'] else None]); continue
+            else:
+                hit = [(i, *_ref_list(c, known=False)) for i, c in enumerate(cells[:H['ref'] + 1])]
+                hit = [x for x in hit if x[1] and (not x[2] or _ref_list(cells[x[0]])[0])]
+                if hit:
+                    qb = lambda: next((c for c in [before[H['qty']] if len(before) == H['ref'] else before[0] if before and H['qty'] == 0 else ''] if is_n(c)), '') if H.get('qty', H['ref']) < H['ref'] else ''      # qty before the refs; `Item` is none
+                    i, refs, rest = hit[-1]; after = ([rest] if rest else []) + cells[i + 1:]; before = cells[:i]; comma = cells[i].endswith(',')
+                    if H.get('val', H['ref'] + 1) > H['ref']:
+                        v, q, d = _bom_fields(after, len(refs), rcl(refs), vq)
+                        q = q or qb()
+                    else:
+                        if len(before) == H['ref']: v, q, d = before[H['val']], qb(), after
+                        else: v, q, d = _bom_fields(before, len(refs), rcl(refs), vq); d = d + after
+                        if not q and d and is_n(d[0]): q = d.pop(0)
+                    recs.append([ln, refs, v, q, d[0] if d else '', comma, raw, cells, True, None]); continue
+        elif (H and H['n'] > 1 or multi_doc) and p_ and p_[0] == 0:
+            for i, j in zip(p_, p_[1:] + [len(cells)]):
+                refs, rest = _ref_list(cells[i]); v, q, d = _bom_fields(([rest] if rest else []) + cells[i + 1:j], len(refs), rcl(refs))
+                recs.append([ln, refs, v, q, d[0] if d else '', cells[i].endswith(','), raw, cells[i:j], True, None])
+            continue
+        elif p_ and (len(cells) > 1 or not _ref_list(cells[0])[1]):
+            b_first = [i for i in p_ if i]; i = p_[0] if vote >= 0 or not b_first else b_first[0]
+            refs, rest = _ref_list(cells[i]); before = cells[:i]; after = ([rest] if rest else []) + cells[i + 1:]; q = ''
+            while before and is_n(before[0]) and (int(before[0]) == len(refs) and not q or len(before) > 1): q = before.pop(0)      # the last number is the qty, one before it an item number
+            va, qa, da = _bom_fields(after, len(refs), rcl(refs))
+            use_b = bool(before) and (not after or (bool(_bare(before[-1])) != bool(_bare(va)) and bool(_bare(before[-1])) if rcl(refs) else vote < 0))
+            v, d = (before[-1], after) if use_b else (va, da)
+            if q and not use_b and before and is_n(before[0]): q = before[0]
+            extra = [c for k, c in enumerate(cells) if k in p_ and k > i and (_bare(_ref_list(c)[1]) or k + 1 < len(cells) and _bare(cells[k + 1]))]
+            if not extra: recs.append([ln, refs, v, q or qa, d[0] if d else '', cells[i].endswith(','), raw, cells, True, None]); continue
+        if len(cells) == 1 or (H and not one):                     # words one space apart: `[qty] refs value ...` or `[qty] value refs`
+            s, q = raw, ''; m = re.match(r'(\d{1,3})\s*x?\s+(?=\S+\s)', s)
+            if m and not _ref_list(s)[0] and (_ref_list(s[m.end():])[0] or len(s[m.end():].split()) > 1): q, s = m.group(1), s[m.end():]
+            refs, rest = _ref_list(s)
+            if refs and rest and not re.fullmatch('[a-z]+', rest.split()[0]):
+                w = _glue(rest).split()
+                v, qa, d = _bom_fields(w, len(refs), rcl(refs))
+                if not re.search(r'\d', v): v, d = ' '.join([v, *d]), []
+                recs.append([ln, refs, v, q or qa, ' '.join(d), False, raw, [*raw[:len(raw) - len(rest)].split(), *w], False, None]); continue
+            m = re.match(r'(\S+)\s+(?=[A-Za-z])', s); refs, rest = _ref_list(s[m.end():]) if m and re.search(r'\d', m.group(1)) and not re.match(_REF, s) else ([], '')
+            if refs and not rest: recs.append([ln, refs, m.group(1), q, '', False, raw, raw.split(), False, None]); continue
+        if len(cells) > 1 and not re.match(_REF, cells[0]) and is_n(cells[1]): recs.append([ln, [], cells[0], cells[1], cells[2] if len(cells) > 2 else '', False, raw, cells, True, None]); continue      # a value row whose refs may stand on the lines around it
+        unread.append((ln, raw))
+    # a ref list wrapped over several lines: join only what adds up to the printed qty, or a list that ends in a comma and is followed by its own row
+    lone = lambda x: bool(x[1]) and not (x[2] or x[3] or x[4]); num = {ln: k for k, (ln, *_x) in enumerate(lines)}; next_to = lambda x, y: abs(num[x[0]] - num[y[0]]) == 1
+    for x in [x for x in recs if x[3] and is_n(x[3]) and x[2] and int(x[3]) > len(x[1])]:
+        k = recs.index(x); lo = hi = k
+        while lo and lone(recs[lo - 1]) and next_to(recs[lo - 1], recs[lo]): lo -= 1
+        while hi + 1 < len(recs) and lone(recs[hi + 1]) and next_to(recs[hi], recs[hi + 1]): hi += 1
+        fit = [(i, j) for i in range(lo, k + 1) for j in range(k, hi + 1) if sum(len(y[1]) for y in recs[i:j + 1]) == int(x[3])]
+        if len(fit) == 1: i, j = fit[0]; x[1] = [r for y in recs[i:j + 1] for r in y[1]]; recs[i:j + 1] = [x]
+    for x in [x for x in recs if x[1] and x[5] and not x[3]]:
+        k = recs.index(x); y = recs[k + 1] if k + 1 < len(recs) else None
+        if y and y[1] and not y[3] and next_to(x, y) and (lone(x) or lone(y)): y[:] = [x[0] if lone(y) else y[0], x[1] + y[1], *(x[2:5] if lone(y) else y[2:5]), y[5], f'{x[6]} {y[6]}', x[7] + y[7], True, None]; del recs[k]
+    unread += [(x[0], x[6]) for x in recs if not x[1]]; recs = [x for x in recs if x[1]]
+    fails, notes, seen, out = [], [], {}, []; known = {r for x in recs for r in x[1]}
+    for ln, refs, v, q, d, _c, raw, own, columns, named in recs:
+        nc = any(_NC.match(c) for c in [v, d, *(own if columns else [])]) or bool(_DNP.search((' | ' if columns else ' ').join(own)))
+        if nc and v and not _NC.match(v): notes.append(f'line {ln}: {" ".join(refs)} not fitted, says the remark: {raw}')
+        if not v and d and not nc: v = d; notes.append(f'line {ln}: no value for {" ".join(refs)}, description used: {d}')
+        one = columns and H and H['n'] == 1                       # else no header vouches for the value
+        left, lead, alone = _left_over(refs, v, own, known, own if one else own[-1:] if columns and vote >= 0 else [], named)
+        wrong, said = (f'{" ".join(left)} on the same line not read', []) if left else ('', []) if nc else _wrong_value(refs, v, q, own, one, named, ' | ' if columns else ' ')
+        if wrong: fails.append(f'FAIL line {ln}: {" ".join(refs)}: {wrong} (in a .txt copy write one part per line, `R1 10k`): {raw}'); continue
+        if lead: notes.append(f'line {ln}: {" ".join(lead)} taken as a lead spacing, not as a part: {raw}')
+        if alone: notes.append(f'line {ln}: {" ".join(alone)} stands in another column, not taken as a part: {raw}')
+        if said: notes.append(f'line {ln}: {" ".join(refs)}: {v} used, not {" or ".join(said)} from the remark: {raw}')
+        if not v and not nc: fails.append(f'FAIL line {ln}: {" ".join(refs)}: no value: {raw}')
+        eff = _bare(v) if rcl(refs) else ''; key = 'NC' if nc else (eff or re.sub(r'\s', '', v)).upper(); mine = []
+        for r in refs:
+            if r not in seen: seen[r] = (key, v or ('NC' if nc else '-'), ln); mine.append(r)
+            elif seen[r][0] != key: fails.append(f'FAIL {r}: two values: {seen[r][1]} (line {seen[r][2]}) and {v or "NC"} (line {ln})'); mine.append(r)
+            else: notes.append(f'line {ln}: {r} again, same value as line {seen[r][2]}: written once')
+        if not nc and is_n(q) and int(q) != len(refs): notes.append(f'line {ln}: printed qty {q}, but {len(refs)} ref(s): {" ".join(refs)}')
+        if mine: out.append([opt['--board'], 'nc' if nc else 'fitted', ' '.join(mine), v or ('NC' if nc else ''), eff if eff != v else '', 0 if nc else q if is_n(q) and len(mine) == len(refs) else len(mine), d if d != v else '', f'{os.path.basename(a[0])} line {ln}'])
+    for ln, raw in sorted(unread):
+        cells = next(c for l_, _r, c, _k in lines if l_ == ln)
+        if _holds_part(raw, cells, (H['ref'] if H else 0) + 1): fails.append(f'FAIL line {ln}: holds a part but was not understood (one part per line, as many cells as the header): {raw}')
+        else: notes.append(f'line {ln}: not read: {raw}')
+    if not out: sys.exit('\n'.join([*notes, *fails, f'FAIL bom-parse: no ref with a value found in {a[0]}']))
+    with open(opt['-o'], 'w', encoding='utf-8', newline='') as f:
+        w = csv.writer(f, lineterminator='\n'); w.writerow(['board', 'status', 'refs', 'value_as_printed', 'value_effective', 'qty', 'description', 'source']); w.writerows(out)
+    if notes or fails: print('\n'.join([*notes, *fails]))
+    msg = f'{len(seen)} refs in {len(out)} rows -> {opt["-o"]} | {sum(x[1] == "nc" for x in out)} row(s) not fitted | {sum(": not read: " in n_ for n_ in notes)} line(s) not read (listed above: check that none is a part)'
+    if fails: sys.exit(f'FAIL bom-parse: {len(fails)} line(s) to settle by hand | {msg}')
+    print(f'PASS bom-parse | {msg}')
+
 def cmd_op_compare(a):
     """python3 kit/tools/extra/s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib]
-         [--map sync_map.tsv] [--close ..] [--gnd GND,0V] [--tol 0.1] [--rel 0.0]"""
+         [--map sync_map.tsv] [--close ..] [--gnd GND,0V] [--tol 0.1] [--rel 0.0]
+      A point on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself."""
     import csv
     a = list(a)
     opt = {'--mode': 'dk', '--board': None, '--set': '', '--models': None, '--map': '',
@@ -209,6 +542,8 @@ def cmd_op_compare(a):
         if not node or exp_s is None:
             sys.exit(f'FAIL {tp_path} row {idx}: requires node and expected_v columns')
         tol_s = pick(row, 'tol_v', 'tol')
+        a_, _, b_ = node.partition('-')
+        if a_ and (a_ == b_ or opt['--mode'] == 'spice' and a_.lower() == b_.lower()): sys.exit(f'FAIL {tp_path} row {idx}: {node} is one node against itself, always 0 V: it compares nothing')
         tps.append((node, float(exp_s), float(tol_s) if tol_s is not None else default_tol))
 
     gnd = set(opt['--gnd'].split(','))
@@ -266,20 +601,75 @@ def cmd_op_compare(a):
             else:
                 actual_v[node] = sp_v(node)
 
-    bad = 0
+    low = str.lower if opt['--mode'] == 'spice' else str              # ngspice node names have no case
+    typed = {low(k) for k in fixtures([p for p in opt['--map'].split(',') if p])[0]} | {low(g) for g in gnd}
+    is_typed = lambda nd: low(nd) in typed or ('-' in nd and all(low(q) in typed for q in nd.split('-', 1)))
+    bad = n_fx = 0
     for node, exp_v, tol_v in tps:
         act_v = actual_v[node]
         err = abs(act_v - exp_v)
         lim = max(tol_v, rel_tol * abs(exp_v))
         ok = err <= lim
+        fx_ = is_typed(node)
         if not ok: bad += 1
-        print(f'{"PASS" if ok else "FAIL"} {node} | expected {exp_v:+.4f} V | actual {act_v:+.4f} V | diff {err:.4f} V (tol {lim:.4f} V)')
+        elif fx_: n_fx += 1
+        print(f'{"FAIL" if not ok else "FIXTURE" if fx_ else "PASS"} {node} | expected {exp_v:+.4f} V | actual {act_v:+.4f} V | diff {err:.4f} V (tol {lim:.4f} V)'
+              + ('' if not fx_ else ' | the rail you typed, not counted' if ok else ' | the rail you typed is not what the test guide says'))
+    n = len(tps) - n_fx
     if bad:
-        sys.exit(f'FAIL op-compare: {bad}/{len(tps)} test points out of tolerance')
-    print(f'PASS | op-compare: {len(tps)}/{len(tps)} test points within tolerance')
+        sys.exit(f'FAIL op-compare: {bad}/{n} test points out of tolerance')
+    if not n:
+        sys.exit('FAIL op-compare: every test point is a rail you typed in, nothing was compared')
+    print(f'PASS | op-compare: {n}/{n} test points within tolerance' + (f' ({n_fx} FIXTURE not counted)' if n_fx else ''))
+
+_SETUP = 'foreach s {1 2} { foreach c [cells list -all -circuit$s] { if {[string match -nocase np_* $c]} { permute "-circuit$s $c" p0 p1 } } }\n'      # R, C, L have no direction
+
+def _lvs_spice(net, board):
+    """The netlist as SPICE for netgen: every part is a black box named after its type, value and pins. 4k7 = 4.7K."""
+    rows, errs = audit_netlist.read(net); cells, body = {}, []
+    rows = {k: v for k, v in rows.items() if not board or k[0] in (board, None)}
+    if errs or not rows: sys.exit(f'FAIL lvs: {net} ' + ('is no clean netlist: ' + '; '.join(map(str, errs[:3])) if errs else 'holds no part' + (f' on board {board}' if board else '')))
+    for (b, ref), (kind, val, pins) in rows.items():
+        if len(pins) < 1: sys.exit(f'FAIL lvs: {net}: {ref} has no pin')
+        if kind in ('R', 'C', 'C_BP', 'C_POL', 'L'):
+            try: val = f'{check_sync.si(val):.6g}'
+            except (ValueError, KeyError, TypeError): pass
+        ps = sorted(pins.items()); cell = re.sub(r'\W', '_', ('NP_' if kind in ('R', 'C', 'C_BP', 'L') else 'PP_') + f'{kind}_{val}_' + '_'.join(p for p, _ in ps)); cells[cell] = len(ps)
+        body.append(f'X{b or ""}_{ref} ' + ' '.join(f'NC_{b or ""}_{ref}_{p}' if n == '-' else n for p, n in ps) + ' ' + cell)
+    return ''.join(f'.subckt {c} ' + ' '.join(f'p{i}' for i in range(n)) + '\n.ends\n' for c, n in cells.items()) + '.subckt top\n' + '\n'.join(body) + '\n.ends\n'
+
+def cmd_lvs(a):
+    """python3 kit/tools/extra/s1_check.py lvs <net> <second reading.net> [--board B] [--save evidence/netgen.txt]
+      The drawing read twice, without looking at the first netlist: netgen-lvs says whether both are the same circuit. Net names are free, pin names (B/C/E, A/K, 1/2) are not.
+      rc 0 `Circuits match uniquely.`, 1 they differ, 3 no netgen-lvs here (sudo apt-get install netgen-lvs; Windows: WSL). A part read wrong both times is not seen: bom-diff and op-compare."""
+    import shlex, shutil, subprocess, tempfile
+    cmd = '# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [os.path.relpath(os.path.abspath(__file__)).replace('\\', '/'), 'lvs', *a]); a = list(a); opt = {'--board': None, '--save': None}
+    for k in opt:
+        if k in a[:-1]: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    if len(a) != 2 or a[0].startswith('-'): sys.exit(cmd_lvs.__doc__)
+    for f in a:
+        if not os.path.isfile(f): sys.exit(f'FAIL netlist not found: {f}')
+    shas = [check_sync.sha_file(f, 8) for f in a]
+    if shas[0] == shas[1]: sys.exit(f'FAIL lvs: {a[1]} is {a[0]} itself: read the drawing a second time')
+    exe = shutil.which('netgen-lvs')
+    texts = [_lvs_spice(f, opt['--board']) for f in a]
+    if not exe: print('NOT RUN: no netgen-lvs on PATH (sudo apt-get install netgen-lvs; Windows: in WSL). Not possible here: `- netgen: NONE <reason>` in the Gate', file=sys.stderr); sys.exit(3)
+    with tempfile.TemporaryDirectory(prefix='gmk_lvs_') as td:      # netgen reads .spice only, and returns 0 whatever it finds
+        for n, t in (('a.spice', texts[0]), ('b.spice', texts[1]), ('setup.tcl', _SETUP)):
+            with open(os.path.join(td, n), 'w', encoding='utf-8') as f: f.write(t)
+        r = subprocess.run([exe, '-batch', 'lvs', 'a.spice top', 'b.spice top', 'setup.tcl', 'out.txt', '-blackbox'], cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+        out = os.path.join(td, 'out.txt'); rep = open(out, encoding='utf-8', errors='replace').read() if os.path.isfile(out) else ''
+    res = re.findall(r'^Result: .*$', r.stdout, re.M); ok = res[-1:] == ['Result: Circuits match uniquely.']
+    rl = [l.rstrip() for l in rep.splitlines() if l.strip(' -')]; at = next((i for i, l in enumerate(rl) if 'ismatch' in l or '(no matching' in l), None)
+    diff = [] if ok else rl[at:at + 40] if at is not None else (r.stdout + r.stderr).splitlines()[-15:]
+    body = '\n'.join([cmd, *(f'# netlist {f} sha256 {s}'.replace('\\', '/') for f, s in zip(a, shas)), *diff, res[-1] if res else 'Result: none (netgen stopped)', f'=> {"PASS" if ok else "FAIL"} lvs']) + '\n'; print(body, end='')
+    if opt['--save']:
+        os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
+        with open(opt['--save'], 'w', encoding='utf-8') as f: f.write(body)
+    sys.exit(0 if ok else 1)
 
 if __name__ == '__main__':
-    cmds = {'bom-diff': cmd_bom_diff, 'op-compare': cmd_op_compare}
+    cmds = {'bom-parse': cmd_bom_parse, 'bom-diff': cmd_bom_diff, 'op-compare': cmd_op_compare, 'lvs': cmd_lvs}
     if sys.argv[1:2] == ['wire-diff']: sys.exit('FAIL `wire-diff` was removed from the kit: ' + REMOVED['wire-diff'])     # also what `check` prints for an old Gate key `wire_args:`
     if len(sys.argv) < 2 or sys.argv[1] not in cmds: sys.exit(__doc__)
     cmds[sys.argv[1]](sys.argv[2:])

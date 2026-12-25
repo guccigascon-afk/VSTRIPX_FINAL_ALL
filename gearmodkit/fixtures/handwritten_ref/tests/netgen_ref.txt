@@ -1,0 +1,5 @@
+# cmd: python3 -I ../../kit/tools/extra/s1_check.py lvs netlist/REF.net sources/REF_read2.net --save tests/netgen_ref.txt
+# netlist netlist/REF.net sha256 195e83a8
+# netlist sources/REF_read2.net sha256 ebf30297
+Result: Circuits match uniquely.
+=> PASS lvs

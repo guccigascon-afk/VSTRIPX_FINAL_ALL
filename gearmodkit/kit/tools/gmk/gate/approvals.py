@@ -1,7 +1,7 @@
 """gmk.gate.approvals — External approval, ACCEPT, and path helpers."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re
-from gmk.core import is_generated_dk_header, is_partitioned_header, last_block, sha
+from gmk.core import is_generated_dk_header, is_partitioned_header, last_block, md_visible, sha
 
 
 def _pfloat(s):
@@ -14,8 +14,9 @@ def _pfloat(s):
 # 0.16.32 (G1): ONE place decides what a code fence hides and what an ACCEPT is. commands.py counted ACCEPT after stripping ``` over the WHOLE text, validators.py/approvals.py stripped
 # only inside the last block: one stray ``` line before the heading and one after the ACCEPT hid it from the count yet left it valid (a failing evidence passed, X13).
 # Now: strip over the whole text first, then cut the last block. A fence that is never closed hides the rest of the file (fail closed: a hidden ACCEPT is no ACCEPT).
+# Comments, ~~~ fences and 4-space blocks: the one rule in core.md_visible, the same that the Gate is read with.
 def strip_fences(text):
-    return re.sub(r'```.*?(?:```|\Z)', '', text or '', flags=re.S)
+    return re.sub(r'```.*?(?:```|\Z)', '', md_visible(text), flags=re.S)
 
 def accept_lines(text):
     """Every ACCEPT / ACCEPT_SRC line outside code fences (the count `check` prints)."""

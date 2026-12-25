@@ -1,6 +1,7 @@
 """gmk.admin — version, doctor, dsp-stamp. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import os, re, sys
-from gmk.core import HERE, KIT, VERSION, dsp_stamp_line, install_hint, is_windows, sha
+from gmk.core import HERE, JUCE_TAG, KIT, VERSION, dsp_stamp_line, install_hint, is_windows, sha
+from gmk import highway
 
 def find_juce(root='.'):
     """0.15.3: first JUCE tree (has modules/juce_core) from env JUCE_DIR/JUCE_PATH, then usual places. -> path or None."""
@@ -9,6 +10,18 @@ def find_juce(root='.'):
     for c in [c for c in cands if c]:
         if os.path.isdir(os.path.join(c, 'modules', 'juce_core')): return os.path.abspath(c)
     return None
+
+INCLUDE_DIRS = ('/usr/include', '/usr/local/include')
+JUCE_HEADERS = (   # header the VST3 of a bridge product needs on Linux (JUCE docs/Linux Dependencies.md, without curl/webkit/jack/ladspa/GL: off or not linked in the template) -> Debian/Ubuntu package
+    ('alsa/asoundlib.h', 'libasound2-dev'), ('freetype2/ft2build.h', 'libfreetype-dev'), ('fontconfig/fontconfig.h', 'libfontconfig1-dev'), ('X11/Xlib.h', 'libx11-dev'),
+    ('X11/extensions/Xcomposite.h', 'libxcomposite-dev'), ('X11/Xcursor/Xcursor.h', 'libxcursor-dev'), ('X11/extensions/XShm.h', 'libxext-dev'), ('X11/extensions/Xinerama.h', 'libxinerama-dev'),
+    ('X11/extensions/Xrandr.h', 'libxrandr-dev'), ('X11/extensions/Xrender.h', 'libxrender-dev'))
+
+def linux_missing():
+    """[(name, apt command)] of what a JUCE build and a headless pluginval need on Linux and this machine lacks: one line for the JUCE packages, one for Xvfb, one for netgen-lvs (S1)."""
+    import shutil
+    pk = [p for h, p in JUCE_HEADERS if not any(os.path.isfile(os.path.join(d, h)) for d in INCLUDE_DIRS)] + ([] if shutil.which('pkg-config') else ['pkg-config'])
+    return ([('juce-headers', 'sudo apt-get install -y ' + ' '.join(pk))] if pk else []) + ([] if shutil.which('Xvfb') else [('xvfb', 'sudo apt-get install -y xvfb (máy không màn hình: `xvfb-run -a pluginval ...`)')]) + ([] if shutil.which('netgen-lvs') else [('netgen-lvs', 'sudo apt-get install -y netgen-lvs (S1: so hai lần đọc bản vẽ, `s1_check.py lvs`)')])
 
 def find_msvc():
     """0.15.3: (cl.exe, VS-bundled cmake.exe) by globbing the Visual Studio folders under %ProgramFiles% / %ProgramFiles(x86)%
@@ -43,7 +56,7 @@ def cmd_doctor(a):
     probe_summary = []
     ng_exe = shutil.which('ngspice_con') or shutil.which('ngspice') or 'ngspice'
     for name, cmd in (('python3', ['python3', '--version']), ('python', ['python', '--version']), ('ngspice', [ng_exe, '--version']), ('g++', ['g++', '--version']),
-                      ('clang++', ['clang++', '--version']), ('cmake', ['cmake', '--version']), ('ninja', ['ninja', '--version']), ('pluginval', ['pluginval', '--version']), ('git', ['git', '--version'])):
+                      ('clang++', ['clang++', '--version']), ('cmake', ['cmake', '--version']), ('ninja', ['ninja', '--version']), ('pluginval', ['pluginval', '--version']), ('netgen-lvs', ['netgen-lvs', '-batch', 'quit']), ('git', ['git', '--version'])):
         exe = shutil.which(cmd[0])
         if not exe:
             out.append(f'{name}: NOT FOUND (shutil.which -> None)')
@@ -69,7 +82,7 @@ def cmd_doctor(a):
     juce = [os.environ[k] for k in ('JUCE_DIR', 'JUCE_PATH') if os.environ.get(k)]
     out.append('JUCE env: ' + (', '.join(juce) if juce else 'not set (JUCE_DIR/JUCE_PATH)'))
     # 0.15.3: toolchains off PATH (V-STRIP X beta: MSVC 18 + VS cmake + C:\JUCE present, doctor said MISSING)
-    jf = find_juce(root); out.append('JUCE: ' + (jf or 'NOT FOUND (env JUCE_DIR/JUCE_PATH, C:\\JUCE, ~/JUCE, <root>/../JUCE, /opt/JUCE)'))
+    jf = find_juce(root); out.append('JUCE: ' + (jf or 'NOT FOUND (env JUCE_DIR/JUCE_PATH, C:\\JUCE, ~/JUCE, <root>/../JUCE, /opt/JUCE)') + f' | tag of the kit: {JUCE_TAG}')
     probe_summary.append('juce=' + ('OK' if jf else 'MISSING'))
     if platform.system() == 'Windows' or os.environ.get('GMK_PROBE_WINDOWS'):
         cl, vs_cmake = find_msvc()
@@ -82,6 +95,9 @@ def cmd_doctor(a):
     wpd = next((d for d in (os.environ.get('WPD_DIR'), os.path.expanduser('~/WebPlotDigitizer')) if d and os.path.isfile(os.path.join(d, 'scripts', 'digitize', 'cli.js'))), None)
     node = shutil.which('node'); out.append(f'digitizer (WebPlotDigitizer): {wpd or "NOT FOUND (env WPD_DIR, ~/WebPlotDigitizer)"} | node: {node or "NOT FOUND"}')
     probe_summary.append('digitizer=' + ('OK' if wpd and node else 'MISSING'))
+    extra = linux_missing() if platform.system() == 'Linux' and not is_windows() else []
+    if highway.problems(highway.cache_dir()): extra.append(('highway', '`gmk.py highway fetch` (một lần, cần mạng; chỉ gear có đèn cần: tầng đèn nhẹ CPU 4-6 lần)'))
+    out += [f'{m}: MISSING -> {h}' for m, h in extra]; probe_summary += [f'{m}=MISSING' for m, _ in extra]
     out.append('## tree grep: pluginval / .vst3 (names, then text)')
     names, texts = [], []
     for dp, dn, fn in os.walk(root):
@@ -106,9 +122,9 @@ def cmd_doctor(a):
     miss = [m for m in ('ngspice', 'cmake', 'pluginval', 'juce', 'digitizer') if f'{m}=MISSING' in probe_summary]
     if 'g++=MISSING' in probe_summary and (('msvc=MISSING' in probe_summary) if is_windows() else 'clang++: NOT FOUND (shutil.which -> None)' in out): miss.insert(1, 'g++')
     if 'python3: NOT FOUND (shutil.which -> None)' in out and 'python: NOT FOUND (shutil.which -> None)' in out: miss.insert(0, 'python')
-    if miss:
+    if miss or extra:
         print(f'Cách cài ({"Windows" if is_windows() else "Linux/macOS"}):')
-        for m in miss: print(f'  - {m}: {install_hint(m)}')
+        for m, h in [(m, install_hint(m)) for m in miss] + extra: print(f'  - {m}: {h}')
     if py_missing:
         print(f'tip: thiếu {" ".join(py_missing)} cho đúng Python đang chạy gmk -> `"{sys.executable}" -m pip install {" ".join(py_missing)}` '
               '(không dùng `pip install --user`: gmk chạy với -I nên không thấy user site-packages).')
@@ -123,10 +139,15 @@ def cmd_version(_):
     print(f'Gear Mod Kit {VERSION}' + (' | MANIFEST written' if '--write' in _ else ''))
 
 def cmd_dsp_stamp(a):
-    """gmk.py dsp-stamp [--root DIR]   print the `# dsp sha256 <file>=<8hex> ...` line for the Gate `dsp_src:` + `lib:` files.
-    audit-4b and dk verify-cpp write it themselves; use this for hand-run evidence (cpu*.txt): run the benchmark, then put this line on top."""
-    root = a[a.index('--root') + 1] if '--root' in a else '.'
+    """gmk.py dsp-stamp [--root DIR] [--vst3 P.vst3]   print the `# dsp sha256 <file>=<8hex> ...` line for the Gate `dsp_src:` + `lib:` files.
+    audit-4b and dk verify-cpp write it themselves; use this for hand-run evidence (cpu*.txt): run the benchmark, then put this line on top.
+    --vst3: a second line, `# vst3 <name> sha256 <16 hex>`: which plugin the pluginval log below it is about (the gate compares it with the .vst3 on disk)."""
+    from gmk.gate.validators import vst3_binary, vst3_sha
+    from gmk.inputs import fail, take_opts
+    a = list(a); o = {'--root': '.', '--vst3': None}; take_opts(a, o); root, vst3 = o['--root'], o['--vst3']
+    if vst3 and not (os.path.exists(vst3) and vst3_binary(vst3)): fail(f'dsp-stamp: {vst3}: ' + ('no plugin binary inside, build it again' if os.path.exists(vst3) else 'no such plugin'))
     line = dsp_stamp_line(root); print(line)
+    if vst3: print(f'# vst3 {os.path.basename(os.path.abspath(vst3))} sha256 {vst3_sha(vst3)}')
     sys.exit(1 if line.startswith('# dsp stamp: none') else 0)
 
 def cmd_tools(a):

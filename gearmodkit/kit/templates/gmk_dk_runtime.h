@@ -913,6 +913,7 @@ public:
     static constexpr int kMaxActive = 32;
     static constexpr double kSmwSpan = 0.25;
     static constexpr double kStepTol = GMK_DK_STEP_TOL;
+    static constexpr double kAwSpan = 3.0;                                 // op-amp anti-windup starts at this many VHALF, same as dk_engine.py AW_SPAN
 
     const Config* c = nullptr;
     const Model* tblShare = nullptr;                                       // set before prepare(): reuse the table of that (already prepared) Model instead of building a second one (stereo)
@@ -3098,7 +3099,7 @@ private:
                 double th = std::tanh(std::max(-50.0, std::min(50.0, a0 * vv[k] / vsl)));
                 i[k] = -vsl * th;
                 if (Jo) Jo[k * nv + k] = -a0 * (1.0 - th * th);
-                const double e = vv[k + 1] - p[2], lim = 3.0 * p[3];     // anti-windup, same as dk.py (AW_SPAN 3, AW_OVER 0.5)
+                const double e = vv[k + 1] - p[2], lim = kAwSpan * p[3];     // anti-windup, same as dk_engine.py (AW_SPAN, AW_OVER 0.5)
                 if (std::fabs(e) > lim) {
                     const double aw = vsl / (0.5 * p[3]);
                     i[k] += aw * (e - std::copysign(lim, e));
@@ -3202,7 +3203,12 @@ private:
                 if ((vold[k] - vc) * (vnew[k] - vc) < 0.0 && std::fabs(vnew[k] - vold[k]) > 5.0 * vw) { vnew[k] = vc; hit = true; }
                 continue;
             }
-            if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) continue;
+            if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) {       // G4: same step limit as dk_engine.py (OPAMP_O)
+                const double a = vold[k] - p[0], b = vnew[k] - p[0], m_ = std::max(p[1], 2.0 * std::fabs(a));
+                if (a * b < 0.0 && std::fabs(b - a) > p[1]) { vnew[k] = p[0]; hit = true; }
+                else if (std::fabs(b) > m_) { vnew[k] = p[0] + std::copysign(m_, b); hit = true; }
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 1)) != 0) if (d.kind == 1) {
                 double a = vnew[k], b = vnew[k + 1];
                 vnew[k] = pnjlim(a, vold[k], p[3] * VT, vcrit[k]); vnew[k + 1] = pnjlim(b, vold[k + 1], p[4] * VT, vcrit[k + 1]);
@@ -3787,6 +3793,18 @@ private:
         return false;
     }
 
+    // An op-amp's anti-windup starts or ends between vJ (where the kept slopes were taken) and v: the slope jumps there, and slopes from the other side throw the point back, 4 iterations each
+    // time round, for ever (MP566 pink noise +5.23 dBu, 1 sample). dk_engine.py takes new slopes at every point. Below kAwSpan VHALF this is false, up to iteration 11.
+    // From iteration 12 on an op-amp circuit takes new slopes too: two NE5534 stages ran 100 iterations on the kept ones, now 20. No other circuit changes.
+    bool windupChanged(int it) const noexcept {
+        if constexpr ((GMK_DEV_MASK & (1u << 5)) != 0)
+            for (auto& d : dev) if (d.kind == 5) {
+                const double lim = kAwSpan * d.p[3];
+                if (it >= 12 || (std::fabs(vJ[d.k + 1] - d.p[2]) > lim) != (std::fabs(v[d.k + 1] - d.p[2]) > lim)) return true;
+            }
+        return false;
+    }
+
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
@@ -3848,7 +3866,7 @@ private:
                 }
             }
             if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
-            if (clamped || dmax > 0.25 * prev) luValid = false;
+            if (clamped || dmax > 0.25 * prev || windupChanged(it)) luValid = false;
             prev = dmax;
         }
         ++samples; iters += maxiter; maxit = std::max<long>(maxit, maxiter); ++fails; return false;

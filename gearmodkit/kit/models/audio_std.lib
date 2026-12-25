@@ -215,10 +215,63 @@ VLN   0 92 DC 40
 .MODEL NE5532 OPAMP (A0=1e5 GBW=12e6 VHR=2.0 SR=5e6)
 * gmk: UNVERIFIED src=ti_ne5534_slos070d range="25C,VS=+-15V,GBW=10MHz (p.5),SR=6V/us typ (p.6),both with Ccomp=22pF; Ccomp=0: 13V/us"
 .MODEL NE5534 OPAMP (A0=1e5 GBW=10e6 VHR=2.0 SR=6e6)
-* gmk: UNVERIFIED src=ti_tl072_slos080w range="25C,VS=+-15V,GBW=3-5.25MHz,SR=20V/us,VOM=+-13.5V"
-.MODEL TL072 OPAMP (A0=2e5 GBW=3e6 VHR=1.5)
-* gmk: UNVERIFIED src=ti_lm4562_snas326k range="25C,VS=+-15V,GBW=55MHz,SR=20V/us,VOM=+-14V"
-.MODEL LM4562 OPAMP (A0=1e6 GBW=55e6 VHR=1.0)
+* gmk: UNVERIFIED src=ti_tl072_slos080w range="25C,VS=+-15V,GBW=3-5.25MHz,SR=20V/us typ (p.16),VOM=+-13.5V"
+.MODEL TL072 OPAMP (A0=2e5 GBW=3e6 VHR=1.5 SR=20e6)
+* gmk: UNVERIFIED src=ti_lm4562_snas326k range="25C,VS=+-15V,GBW=55MHz,SR=20V/us typ (p.3),VOM=+-14V"
+.MODEL LM4562 OPAMP (A0=1e6 GBW=55e6 VHR=1.0 SR=20e6)
+* gmk: UNVERIFIED src=ds_ti_sbos058b range="25C,VS=+-15V,RL=2k:AOL=120dB,GBW=8MHz,SR=20V/us (p.7),VO=(V+)-1.5/(V-)+1.2 (p.8)"
+* one VHR for both rails: the mean of 1.5 and 1.2 V
+.MODEL OPA134 OPAMP (A0=1e6 GBW=8e6 VHR=1.35 SR=20e6)
+* gmk: UNVERIFIED src=ti_opa604_sbos019a range="25C,VS=+-15V:AOL=100dB RL=1k,GBW=20MHz,SR=25V/us,VO=+-12V RL=600 (p.3)"
+.MODEL OPA604 OPAMP (A0=1e5 GBW=20e6 VHR=3.0 SR=25e6)
+* gmk: UNVERIFIED src=ti_opa2227_sbos110c range="25C,VS=+-5..+-15V,RL=10k:AOL=160dB,GBW=8MHz,SR=2.3V/us,VO within 2 V of the rails (limit, no typical printed) (p.8)"
+.MODEL OPA2227 OPAMP (A0=1e8 GBW=8e6 VHR=2.0 SR=2.3e6)
+* gmk: UNVERIFIED src=ti_opa2227_sbos110c range="25C,VS=+-5..+-15V,RL=10k:AOL=160dB,GBW=33MHz,SR=11V/us,VO within 2 V of the rails (limit, no typical printed) (p.10)"
+* stable only at closed-loop gain >= 5 (p.10): the one-pole macro does not show the ringing below that
+.MODEL OPA2228 OPAMP (A0=1e8 GBW=33e6 VHR=2.0 SR=11e6)
+* gmk: UNVERIFIED src=ti_opa1612_sbos450c range="25C,VS=+-2.25..+-18V,RL=2k:GBW=80MHz at G=100 (40MHz at G=1),SR=27V/us (p.5),AOL=114dB,VO within 0.6 V of the rails (limit) (p.6)"
+* GBW of G=100: it is the one that sets the loop gain in the audio band
+.MODEL OPA1612 OPAMP (A0=5.01e5 GBW=80e6 VHR=0.6 SR=27e6)
+* gmk: UNVERIFIED src=ti_tl072_slos080w range="25C,VS=+-15V:AOL=200V/mV,VOM=+-13.5V RL=10k (p.15),GBW=3MHz (NS/PS and M parts; 5.25MHz the others) (p.15),SR=20V/us (p.16)"
+.MODEL TL071 OPAMP (A0=2e5 GBW=3e6 VHR=1.5 SR=20e6)
+* gmk: UNVERIFIED src=ti_tl082_slos081o range="25C,VS=+-15V:AOL=200V/mV,VOM=+-13.5V RL=10k (p.14),GBW=3MHz (NS/PS and M parts; 5.25MHz the others) (p.14),SR=20V/us (p.16)"
+.MODEL TL081 OPAMP (A0=2e5 GBW=3e6 VHR=1.5 SR=20e6)
+* gmk: UNVERIFIED src=ti_tl082_slos081o range="25C,VS=+-15V:AOL=200V/mV,VOM=+-13.5V RL=10k (p.14),GBW=3MHz (NS/PS and M parts; 5.25MHz the others) (p.14),SR=20V/us (p.16)"
+.MODEL TL082 OPAMP (A0=2e5 GBW=3e6 VHR=1.5 SR=20e6)
+* gmk: UNVERIFIED src=ti_lme49720_snas393d range="25C,VS=+-15V,RL=2k:AVOL=140dB,GBW=55MHz,SR=20V/us,VOUT=+-14.0V (p.5)"
+.MODEL LME49720 OPAMP (A0=1e7 GBW=55e6 VHR=1.0 SR=20e6)
+* gmk: UNVERIFIED src=ti_mc33078_slls633c range="25C,VS=+-15V,RL=2k:AVD=110dB,GBW=16MHz at 100kHz,SR=7V/us,VOM=+13.8/-13.7V (p.3)"
+* one VHR for both rails: the mean of 1.2 and 1.3 V
+.MODEL MC33078 OPAMP (A0=3.16e5 GBW=16e6 VHR=1.25 SR=7e6)
+* gmk: UNVERIFIED src=nisshinbo_njm4580_e range="25C,VS=+-15V,RL=2k:AV=110dB,GB=15MHz at 10kHz,SR=5V/us,VOM=+-13.5V (p.2)"
+.MODEL NJM4580 OPAMP (A0=3.16e5 GBW=15e6 VHR=1.5 SR=5e6)
+* gmk: UNVERIFIED src=ti_rc4558_slos073h range="25C,VS=+-15V,RL=2k:AVD=830V/mV,GBW=4MHz at 10kHz,SR=2.2V/us,VOUT=+-13.8V (p.6)"
+* parts before revision H of the sheet: 300 V/mV, 1.7 V/us (its revision history, p.18-19)
+.MODEL RC4558 OPAMP (A0=8.3e5 GBW=4e6 VHR=1.2 SR=2.2e6)
+* gmk: UNVERIFIED src=adi_op275_c range="25C,VS=+-15V,RL=2k:AVO=250V/mV min (no typical printed),GBP=9MHz,SR=22V/us,VO=+-13.9V (p.2)"
+.MODEL OP275 OPAMP (A0=2.5e5 GBW=9e6 VHR=1.1 SR=22e6)
+* gmk: UNVERIFIED src=adi_ad712_i range="25C,VS=+-15V:small-signal bandwidth 4.0MHz,SR=20V/us (p.3),AOL=400V/mV,VO=+13.9/-13.3V (p.4)"
+* one VHR for both rails: the mean of 1.1 and 1.7 V
+.MODEL AD712 OPAMP (A0=4e5 GBW=4e6 VHR=1.4 SR=20e6)
+* gmk: UNVERIFIED src=ti_lm358_slos068ab range="25C,LM358/LM358A (not the B):AOL=100V/mV,GBW=0.7MHz,SR=0.3V/us,positive swing 2 V from the rail at VS=30V RL=10k (p.10)"
+* the real part reaches 5 mV from V- (p.10) and its class-B output has crossover distortion: this macro clips both sides alike and has no crossover
+.MODEL LM358 OPAMP (A0=1e5 GBW=0.7e6 VHR=2.0 SR=0.3e6)
+* gmk: UNVERIFIED src=ti_ne5532_slos075k range="25C,VS=+-15V:AVD=100V/mV RL=2k,B1=12MHz,SR=5V/us (p.4); VHR of the NE5532 card, this revision prints no output swing"
+.MODEL NE5532A OPAMP (A0=1e5 GBW=12e6 VHR=2.0 SR=5e6)
+* gmk: UNVERIFIED src=ti_ne5534_slos070d range="25C,VS=+-15V:AVD=100V/mV,VO(PP)=26V,B1=10MHz (p.5),SR=6V/us (p.6),both with Ccomp=22pF; Ccomp=0: 13V/us"
+.MODEL NE5534A OPAMP (A0=1e5 GBW=10e6 VHR=2.0 SR=6e6)
+* gmk: UNVERIFIED src=adi_op27 range="25C,VS=+-15V,OP27G,RL=2k:AVO=1500V/mV,GBW=8MHz,SR=2.8V/us,VO=+-13.5V (p.4)"
+.MODEL OP27 OPAMP (A0=1.5e6 GBW=8e6 VHR=1.5 SR=2.8e6)
+* gmk: UNVERIFIED src=ti_opa627_sbos165d range="25C,VS=+-15V,OPA627AU,RL=1k:AOL=116dB,GBW=45MHz,SR=150V/us,VO=+-12.3V (p.7)"
+* metal-can OPA627AM/BM/SM: GBW 16 MHz, SR 55 V/us (p.9)
+.MODEL OPA627 OPAMP (A0=6.31e5 GBW=45e6 VHR=2.7 SR=150e6)
+* gmk: UNVERIFIED src=adi_ad797_k range="25C,VS=+-15V,AD797A,RL=2k:AOL=6V/uV,GBW=110MHz at G=1000,SR=20V/us,VO=+-13V (p.3)"
+.MODEL AD797 OPAMP (A0=6e6 GBW=110e6 VHR=2.0 SR=20e6)
+* gmk: UNVERIFIED src=lt_lt1206_fb range="25C,VS=+-15V:AV=71dB RL=50,SR=900V/us at AV=2,VOUT=+-12.5V RL=50,BW=60MHz at AV=2 RF=RG=620 RL=100 (p.3)"
+* CURRENT-FEEDBACK part, the kit has only this voltage-feedback one-pole macro. GBW 120e6 = 60 MHz x noise gain 2: it reproduces the closed-loop bandwidth at AV=2 (RF=RG=620) and no other;
+* the real bandwidth is set by RF and hardly falls with gain (p.4: 66/55/44 MHz at AV=1/2/10), here it is 120e6/gain. Real loop gain = ROL/RF (260k/620 = 52 dB), not A0/gain: do not read its distortion as the part.
+* real pins (p.2, DIP8/SO8): OUT 7, V+ 8, V- 6, S/D 4. Write them in the netlist in the single op-amp order of the kit: 2=-IN 3=+IN 4=V- 6=OUT 7=V+
+.MODEL LT1206 OPAMP (A0=3548 GBW=120e6 VHR=2.5 SR=900e6)
 * gmk: UNVERIFIED src=onsemi_2n6488_2n6487d range="25C,IC=0.2-10A,VCE=2V(Fig.8/10 vector-extracted from PDF; curve-check Ic max=71.56%,median=20.24%,hFE max=10.82%,median=3.96% > max 10%; Ic-at-Vbe error is ill-conditioned: 1 px of Fig.10 = 19 mV = x2 in Ic; quiescent 64mA extrapolated)"
 .MODEL 2N6488 NPN (IS=1.2573e-11 BF=234.1 VAF=100 IKF=0.90086 NF=1.0039 ISE=5.5377e-12 NE=1.5044 RB=0.0635 RE=0.05499 CJE=556e-12 VJE=0.65 MJE=0.37 CJC=273e-12 VJC=0.75 MJC=0.25 FC=0.5 TF=3.8e-9)
 * gmk: UNVERIFIED src=cc_12au7 range="Va=250V,Vg=-8.5V->10.5mA,mu=17 (circuit-codex CC0)"
@@ -230,11 +283,13 @@ VLN   0 92 DC 40
 * --- Tubes from circuit-codex models/ (CC0, commit 00e2616): one datasheet operating point each, large-signal shape approximate, no grid current ---
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg=-4 V -> Ia=3.0 mA, gm=1750 umho, mu=44"
 .MODEL 12AY7 TRIODE (MU=44 EX=1.5 KG1=1901.12 KP=190.465 KVB=300)
-* gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg=-2.0 V (200 ohm cathode bias) -> Ia=10 mA, gm=5500 umho, mu=60"
+* gmk: UNVERIFIED src=ds_philips_ecc81 range="fitted Va=50..300V,Ia=0.5..15mA (Philips p.4 anode lines, curves/12AT7_ia_va.csv): Ia median 1.5%, max 14.4%; whole family 0.2..25mA median 2.3%, max 40.6% (at 0.4mA)"
+* four printed points of p.2 (not fitted): Ia -1..+7%, gm -4..+4%, mu -3..+6%, Ri -4..+4%. RCA 1954 p.2 (not fitted): 100 V/270 ohm 3.44 mA (3.7), 250 V/200 ohm 9.90 mA (10). tests/test_card_12at7.py
+* previous card (one point, 250 V/-2 V, circuit-codex): 1.92 mA at 100 V/-1 V where Philips prints 3.0. One measured ECC81 (0.3..10 mA) lies 11% (median) below this card and 11% above the previous one; its worst point (low current) is further off this card (90% vs 56%)
 * grid current GG/XI/CG: measured ECC81/12AT7 (tube ID 35 TT, Kg=625.9 uA/V^xi), K. Dempwolf PhD diss. (HSU Hamburg, https://www.hsu-hh.de/ant/wp-content/uploads/sites/699/2019/10/Dempwolf_Diss_Druckversion.pdf) Table B.4 p.158 (PDF p.166), units p.155 (PDF p.163), eq. (6.36) p.88 (PDF p.96); Ig0 omitted; other ECC81 there: 33 VAL GG=2.268e-4 XI=2 CG=4.85, 34 EI GG=7.175e-4 XI=1.11 CG=25.62, 36 TT GG=5.603e-4 XI=1.42 CG=18.59, 37 TFK GG=2.124e-3 XI=1.39 CG=10.41, 38 TFK GG=1.374e-3 XI=1.69 CG=10.57
-.MODEL 12AT7 TRIODE (MU=60 EX=1.5 KG1=718.886 KP=211.35 KVB=300 GG=6.259e-4 XI=1.42 CG=16.42)
-* gmk: UNVERIFIED src=codex_tubes range="alias of 12AT7 (Va=250 V, Vg=-2.0 V -> Ia=10 mA, gm=5500 umho, mu=60); grid current GG/XI/CG: measured ECC81/12AT7 (tube ID 35 TT, Dempwolf PhD diss. Table B.4 p.158)"
-.MODEL ECC81 TRIODE (MU=60 EX=1.5 KG1=718.886 KP=211.35 KVB=300 GG=6.259e-4 XI=1.42 CG=16.42)
+.MODEL 12AT7 TRIODE (MU=84.68 EX=1.166 KG1=303.9 KP=216.2 KVB=5125 GG=6.259e-4 XI=1.42 CG=16.42)
+* gmk: UNVERIFIED src=ds_philips_ecc81 range="alias of 12AT7 (same fit); grid current GG/XI/CG: measured ECC81/12AT7 (tube ID 35 TT, Dempwolf PhD diss. Table B.4 p.158)"
+.MODEL ECC81 TRIODE (MU=84.68 EX=1.166 KG1=303.9 KP=216.2 KVB=5125 GG=6.259e-4 XI=1.42 CG=16.42)
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg=-2 V -> Ia=2.3 mA, gm=1600 umho, mu=70"
 .MODEL 6SL7GT TRIODE (MU=70 EX=1.5 KG1=2053.22 KP=245.193 KVB=300)
 * gmk: UNVERIFIED src=codex_tubes range="Va=250 V, Vg=-8 V -> Ia=9 mA, gm=2600 umho, mu=20"

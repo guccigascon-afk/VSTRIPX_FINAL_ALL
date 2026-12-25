@@ -1,5 +1,5 @@
 """gmk.core — hằng số, sha, ledger helper dùng chung. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import fnmatch, glob, math, os, re, shutil, subprocess, sys
+import fnmatch, glob, math, os, re, shlex, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # kit/tools
 sys.path.insert(0, HERE)
 GMK = os.path.join(HERE, 'gmk.py')   # dispatcher; subprocess gọi lại gmk.py
@@ -56,16 +56,34 @@ def effective_timeout(default=120.0):
             pass
     return float(default)
 
+def mem_ceiling_mb(default=4096):
+    """MB one ngspice process may allocate: GMK_MEM_MB, else 4096."""
+    env = os.environ.get('GMK_MEM_MB', '').strip()
+    if env and not re.fullmatch(r'[1-9]\d*', env): usage_exit(f'FAIL GMK_MEM_MB {env!r} must be a whole number of MB >= 1; example: GMK_MEM_MB=8192')
+    return int(env or default)
+
 def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, text=True,
-            encoding='utf-8', errors='replace', check=False, exit_on_error=False, **kw):
-    """Centralized subprocess runner respecting --timeout / GMK_TIMEOUT with clean TimeoutExpired handling (rc=3)."""
+            encoding='utf-8', errors='replace', check=False, exit_on_error=False, mem=False, **kw):
+    """Centralized subprocess runner respecting --timeout / GMK_TIMEOUT with clean TimeoutExpired handling (rc=3).
+    mem=True: the child gets the memory ceiling mem_ceiling_mb(). Linux/macOS: `ulimit -v` in a shell that execs cmd (same pid; a preexec_fn is not safe from
+    worker threads), where the system enforces it. Windows: no ceiling, only the timeout."""
     eff = effective_timeout(timeout if timeout is not None else default_timeout)
     run_kw = dict(kw)
     if text:
         run_kw.setdefault('encoding', encoding)
         run_kw.setdefault('errors', errors)
+    mb = mem_ceiling_mb() if mem else 0
+    argv = ['/bin/sh', '-c', 'ulimit -v "$0" 2>/dev/null; exec "$@"', str(mb * 1024), *cmd] if mem and os.name != 'nt' else cmd
     try:
-        return subprocess.run(cmd, timeout=eff, capture_output=capture_output, text=text, check=check, **run_kw)
+        r = subprocess.run(argv, timeout=eff, capture_output=capture_output, text=text, check=check, **run_kw)
+        if mem and r.returncode and re.search(r"(can|couldn|cannot).{1,3}allocate|out of memory", r.stderr[-2000:] + r.stdout[-2000:], re.I):
+            held = os.name != 'nt' and subprocess.run(['/bin/sh', '-c', 'ulimit -v "$0"', str(mb * 1024)], capture_output=True).returncode == 0      # Windows has no ceiling, macOS may refuse it
+            r.stderr = f'FAIL {os.path.basename(cmd[0])} ran out of memory: ' + (f'ceiling {mb} MB per run (GMK_MEM_MB=<MB> sets another)' if held else 'the machine\'s own limit, no ceiling was set by the kit')
+            r.returncode = EXIT_TOOL_ERROR
+            if exit_on_error:
+                print(r.stderr, file=sys.stderr)
+                sys.exit(EXIT_TOOL_ERROR)
+        return r
     except subprocess.TimeoutExpired as e:
         prog = cmd[0] if isinstance(cmd, (list, tuple)) and cmd else str(cmd)
         msg = f'FAIL timeout after {eff:g}s ({os.path.basename(str(prog))})'
@@ -88,13 +106,13 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
         return subprocess.CompletedProcess(cmd, EXIT_TOOL_ERROR, stdout='', stderr=msg)
 
 KIT = os.path.dirname(HERE)
-EXTRA = {'bom-diff': 's1_check.py', 'op-compare': 's1_check.py', 'audit-mutate': 'audit_mutate.py'}   # lệnh hiếm: tools/extra/
+EXTRA = {'bom-parse': 's1_check.py', 'bom-diff': 's1_check.py', 'op-compare': 's1_check.py', 'lvs': 's1_check.py', 'audit-mutate': 'audit_mutate.py'}   # lệnh hiếm: tools/extra/
 REMOVED = {   # deleted commands -> what to use
     'abx': '`gmk.py os-pick` decides between "ignore" and "fix"',
     'capability-audit': '`gmk.py check` runs the same rule (line `capability`)',
     'replay': '`gmk.py freeze --root <Project>` re-runs the evidence',
     'import-cir': 'write the `.net` netlist from the schematic (S1), one part per line',
-    'wire-diff': 'compare two independent readings with netgen-lvs (kit/TOOLS.md) and drop `wire_args:` from the Gate',
+    'wire-diff': 'compare two independent readings with netgen-lvs (`s1_check.py lvs`) and drop `wire_args:` from the Gate',
 }
 def _tool(cmd):
     """script that runs `cmd`: tools/extra/<file> for moved commands, else gmk.py"""
@@ -104,6 +122,14 @@ OPAMP2 = {'OPA2134', 'OPA2604', 'OPA2227', 'OPA1612', 'NE5532', 'TL072', 'TL082'
           'NJM4580', 'RC4558', 'OP275', 'AD712', 'LM358', 'OPA2228', 'NE5532A'}
 OPAMP1 = {'OPA134', 'OPA604', 'NE5534', 'NE5534A', 'TL071', 'TL081', 'OP27', 'OPA627', 'AD797', 'LM4562S'}
 ART = 'csv|wav|aif|aiff|flac|txt|log|json|xml|png|md|h|hpp|cpp|net|cir|sp|raw|vst3|zip'
+NO_PART = ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET')
+_LINEAR = {'RHEOSTAT', 'TRIMMER', 'POT', 'SWITCH', 'BUSSED_RN', 'HEAD_COIL', 'REG_ADJ', 'DG411', 'DG412', 'DG413', *NO_PART}
+def rcl(typ):
+    """'R', 'C' or 'L' for R, C, L, R_FUSE, C_FILM, L_AIR, ...; '' for any other type"""
+    return typ[0] if re.fullmatch(r'[RCL](_\w+)?', typ) else ''
+def is_linear(typ):
+    """A netlist type that `ac.elaborate` (so dk too) stamps as a linear part. Transformers and op-amps are not in it: a core curve, or the supplies, make them nonlinear."""
+    return bool(rcl(typ.upper())) or typ.upper() in _LINEAR
 HALVES2 = (('1', '3', '2'), ('7', '5', '6'))              # (out, +in, -in) per half, standard dual pinout
 HALVES1 = (('6', '3', '2'),)
 A0, GBW, RW, GMIN = 1e6, 10e6, 1e-3, 1e-12
@@ -157,12 +183,13 @@ def register_opamps_from_spec(spec):
         register_opamp(nm, dual=(k == '2')); added.append(nm.strip().upper())
     return added
 
+JUCE_TAG = '8.0.12'        # the JUCE release the kit builds with; .github/workflows/ci.yml JUCE_VERSION is the same (tests/test_doctor_env.py)
 _HINTS = {   # tool -> (Windows, Linux/macOS): cách cài cho nhân viên không biết C++/dòng lệnh
     'python': ('python.org/downloads (tick "Add python.exe to PATH"), rồi `py -m pip install numpy scipy`', 'sudo apt-get install python3 python3-numpy python3-scipy (macOS: brew install python)'),
     'ngspice': ('`choco install ngspice` (hoặc ngspice.sourceforge.io; cần bản console ngspice_con.exe trên PATH)', 'sudo apt-get install ngspice (macOS: brew install ngspice)'),
     'g++': ('Visual Studio Build Tools (visualstudio.microsoft.com/downloads, mục Build Tools), chọn workload "Desktop development with C++"', 'sudo apt-get install g++ (macOS: xcode-select --install)'),
     'cmake': ('`choco install cmake` hoặc cmake.org/download (chọn "Add CMake to PATH")', 'sudo apt-get install cmake (macOS: brew install cmake)'),
-    'juce': ('git clone https://github.com/juce-framework/JUCE C:\\JUCE (hoặc đặt biến JUCE_DIR)', 'git clone https://github.com/juce-framework/JUCE ~/JUCE (hoặc đặt biến JUCE_DIR)'),
+    'juce': (f'git clone --depth 1 --branch {JUCE_TAG} https://github.com/juce-framework/JUCE.git C:\\JUCE (hoặc đặt biến JUCE_DIR)', f'git clone --depth 1 --branch {JUCE_TAG} https://github.com/juce-framework/JUCE.git ~/JUCE (hoặc đặt biến JUCE_DIR)'),
     'pluginval': ('tải pluginval_Windows.zip ở github.com/Tracktion/pluginval/releases, giải nén, thêm thư mục vào PATH', 'tải pluginval_Linux.zip (macOS: pluginval_macOS.zip) ở github.com/Tracktion/pluginval/releases, thêm vào PATH'),
     'digitizer': ('cài Node.js (nodejs.org), rồi git clone https://github.com/automeris-io/WebPlotDigitizer.git ~/WebPlotDigitizer, trong đó chạy `npm install` rồi `npx playwright install chromium` (hoặc đặt biến WPD_DIR); cách dùng: kit/TOOLS.md', 'cài Node.js, rồi git clone https://github.com/automeris-io/WebPlotDigitizer.git ~/WebPlotDigitizer, trong đó chạy `npm install` rồi `npx playwright install chromium` (hoặc đặt biến WPD_DIR); cách dùng: kit/TOOLS.md'),
 }
@@ -201,6 +228,49 @@ def xfmr_params(ref, val, fx, notes):
 REG_VREF = 1.25                                          # LM317/LM1086 reference between OUT and ADJ (datasheet nominal)
 
 # ---------------------------------------------------------------- check (done gate)
+_MD_FENCE = re.compile(r'([ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*)(`{3,}(?=[^`]*$)|~{3,})')
+_MD_SPAN = re.compile(r'(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--')      # leftmost of: inline code (a `<!--` in it is text), start of a comment
+_MD_BREAK = re.compile(r' {0,3}(?:#{1,6}(?:\s|$)|([-*_])(?:\s*\1){2,}\s*$)')
+def _indent(l): return len(re.match(r'[ \t]*', l).group().expandtabs(4))
+
+def md_visible(text, code=False, mark=''): return _md_scan(text, code, mark)[0]
+def md_open(text): return _md_scan(text)[1]         # line where a fence or comment starts that hides the rest of the file, else None
+
+def _md_scan(text, code=False, mark=''):
+    """-> (visible text, line number or None). The ledger as its reader sees it: HTML comments, ``` and ~~~ fences and 4-space code blocks (after a blank line, heading or hidden line) become empty lines. A comment or fence that is never closed, or whose end
+    Markdown readers do not agree on, hides the rest of the file (fail closed). A line that begins inside a comment is hidden whole. code=True keeps the 4-space blocks; mark = text left in place of a comment (then such a line is kept)."""
+    out, fence, com, blank, at = [], None, False, True, 0       # fence = (char, length, indent of its text); '' as char: never closes
+    for n, l in enumerate((text or '').split('\n'), 1):
+        ind = _indent(l)
+        if fence:
+            m = re.fullmatch(r'[ \t]*(`{3,}|~{3,})[ \t]*', l)
+            if l.strip() and ind < fence[2]: fence = ('', 0, 0)    # text left of an indented fence: whether that ended it depends on the list around it, so the rest stays hidden
+            elif m and m[1][0] == fence[0] and len(m[1]) >= fence[1] and ind <= fence[2] + 3: fence = None if ind < 4 or fence[2] >= 4 else ('', 0, 0)
+            out.append(''); blank = True; continue
+        m = _MD_FENCE.match(l)
+        if m and not com: at = n; fence = (m[2][0], len(m[2]), len(m[1].expandtabs(4))); out.append(''); blank = True; continue
+        lead, buf = com or l.lstrip().startswith('<!--'), mark if com else ''
+        while True:
+            if com:
+                i = l.find('-->')
+                if i < 0: break
+                l = l[i + 3:]; com = False
+            m = next((x for x in _MD_SPAN.finditer(l) if x.group() == '<!--'), None)
+            if not m: buf += l; break
+            whole = ind < 4 and not (buf + l[:m.start()]).strip(); buf += l[:m.start()] + mark; l = l[m.end():]; at = n; com = True
+            if re.match('-?>', l) or not whole and '-->' not in l: fence = ('', 0, 0); com = False; break      # `<!-->`, or opened inside a line and not closed on it: a comment for some readers, plain text for others
+        if lead and not mark or not buf.strip() or not code and blank and _indent(buf) >= 4: out.append(''); blank = True; continue
+        out.append(buf); blank = bool(_MD_BREAK.match(buf))
+    return '\n'.join(out), at if fence or com else None
+
+_NO_PAGE = set('p pp pg page pages trang tr sheet none null nil na nan no not unknown unk known sure see todo tbd tba tbc fixme x xx xxx n không có chưa rõ biết thiếu'.split())
+def page_ok(page):
+    """A page/coordinate somebody can open. `?`, `-`, none, unknown, N/A, TODO, `<p>`, 0, `p.?` ... are placeholders. One rule for the schematic, VERIFIED models and `sources add --drawing`."""
+    s = (page or '').strip().lower()
+    if '?' in s or re.search(r'<[^>]*>', s) or re.fullmatch(r'n\W?a\W?', s): return False
+    if re.fullmatch(r'(?:p|pp|pg|pages?|trang|tr|sheet)\W*x|sheet\W*n', s): return True       # page ten in roman numbers, sheets named X and N; `x` alone and `p.N` are placeholders
+    return any(t not in _NO_PAGE and t.strip('0') for t in re.findall(r'[^\W_]+', s))
+
 def section(text, title):
     m = re.search(rf'^## {re.escape(title)}\s*$(.*?)(?=^## |\Z)', text, flags=re.M | re.S)
     return m.group(1) if m else None
@@ -236,8 +306,8 @@ def last_block(text):
     return b[i:] if i >= 0 else ''
 
 def load_manifest(path, root):
-    """Parse sources/manifest.tsv -> (entries_dict, errors_list)."""
-    entries, errs = {}, []
+    """Parse sources/manifest.tsv -> (entries_dict, errors_list). entry['err'] = what is wrong with that row, else None."""
+    entries, errs, shas = {}, [], []
     if not os.path.exists(path):
         return entries, [f'manifest {os.path.relpath(path, root)} missing']
     try:
@@ -251,26 +321,126 @@ def load_manifest(path, root):
         if len(c) < 7:
             errs.append(f'line {ln}: expected 7 tab-separated columns (id, kind, target, date, sha256, page, note)'); continue
         sid, kind, target, dt, h, page, note = [x.strip() for x in c[:7]]
-        if kind not in ('file', 'url'):
-            errs.append(f'{sid}: kind "{kind}" must be file or url'); continue
-        if kind == 'file':
+        if kind not in ('file', 'drawing', 'url', 'excerpt'):   # excerpt = search-engine excerpt / retelling (`sources add --excerpt`): a file on disk, but not an opened document; drawing = an opened file that shows the wiring (`--drawing`)
+            errs.append(f'{sid}: kind "{kind}" must be file, drawing, url or excerpt'); continue
+        err = f'{sid}: two rows with this id in the manifest, keep one' if sid in entries else None
+        if kind != 'url':
             fp = os.path.join(root, target.replace('\\', '/'))
-            if not os.path.isfile(fp):
-                errs.append(f'{sid}: file {target} missing')
-            elif h == '-' or len(h) < 8 or sha(fp)[:len(h)] != h.lower():
-                errs.append(f'{sid}: sha256 mismatch on {target}')
-        entries[sid] = dict(kind=kind, target=target, date=dt, sha=h, page=page, note=note)
+            real = sha(fp) if os.path.isfile(fp) else None
+            if not real: err = f'{sid}: file {target} missing'
+            elif h == '-' or len(h) < 8 or real[:len(h)] != h.lower(): err = err or f'{sid}: sha256 mismatch on {target}'
+            if real: shas.append((real, kind, sid))
+        if err: errs.append(err)
+        entries[sid] = dict(kind=kind, target=target, date=dt, sha=h, page=page, note=note, err=err)
+    exc = {r: i for r, k, i in shas if k == 'excerpt'}
+    for r, k, i in shas:
+        if k != 'excerpt' and r in exc and exc[r] != i:
+            entries[i]['err'] = f'{i}: kind={k}, but {exc[r]} records the same file as an excerpt'; errs.append(entries[i]['err'])
     return entries, errs
 
 # ---------------------------------------------------------------- Gate config + DSP stamp (0.14.1 / việc 1)
+OPENED = ('file', 'drawing')     # manifest kinds that are a document somebody opened
+
+def tool_cmd(root, tool):
+    """`python3 -I <path of this kit's tool>`, as it runs from the folder of the project"""
+    p = os.path.join(HERE, tool); root = os.path.abspath(root)
+    p = os.path.relpath(p, root) if os.path.splitdrive(root)[0] == os.path.splitdrive(p)[0] else p
+    return 'python3 -I ' + shlex.quote(p.replace(os.sep, '/'))
+
+def project_files(root, pat, skip=('superseded',)):
+    """Every file or folder under root whose name fits pat, sorted; what lies in a folder of the project named in skip is left out. Neither `[v2]` in the path of the project nor the name of a parent folder changes the answer."""
+    return [f for f in sorted(glob.glob(os.path.join(glob.escape(root), '**', pat), recursive=True)) if not set(skip) & set(os.path.relpath(f, root).replace('\\', '/').split('/'))]
+
 def gate_cfg(text):
-    """`## Gate` bullets `- key: v1 v2 ...` -> {key: [v1, v2, ...]} (backticks, <placeholders> and ` (comment)` stripped)."""
+    """`## Gate` bullets `- key: v1 v2 ...` -> {key: [v1, v2, ...]} (backticks, <placeholders> and ` (comment)` stripped). Text the reader does not see (md_visible) is no Gate line. `schematic:` = schematic_gate."""
     cfg = {}
-    for l in (section(text, 'Gate') or '').splitlines():
+    for l in (section(md_visible(text), 'Gate') or '').splitlines():
         m = re.match(r'\s*[-*]?\s*(\w+):\s*(.*)', l)
         # 0.15.2: a repeated key (two `- targets:` lines) extends the list; it used to silently drop all but the last line
-        if m: cfg.setdefault(m.group(1), []).extend(p.strip('`') for p in re.sub(r'\s\(.*$', '', re.sub(r'<[^>]*>', '', m.group(2))).split())
+        if not m: continue
+        v = re.sub(r'<[^>]*>', '', m.group(2))
+        if m.group(1).endswith('_args') and '"' in v:      # `--allow "RLY1:DPDT=Relay DPDT 24V"`: a value with spaces stands in double quotes
+            lex = shlex.shlex(v, posix=True); lex.whitespace_split = True; lex.quotes = '"'; lex.commenters = lex.escape = ''
+            try: words = [p.strip('`') for p in lex]
+            except ValueError: words = None
+            if words is not None: cfg.setdefault(m.group(1), []).extend(words); continue
+        cfg.setdefault(m.group(1), []).extend(p.strip('`') for p in re.sub(r'\s\(.*$', '', v).split())
     return cfg
+
+_BULLET = r'(?:[-*+]|\d{1,9}[.)])[ \t]+'
+_SCH_LINE = re.compile(rf'[ \t]*(?:{_BULLET}|[-*])?[*_`~]*schematics?(?![A-Za-z0-9]|_[A-Za-z0-9])[\s*_`~]*:?[\s*_`~]*(.*)', re.I)
+_NEW_LINE = re.compile(rf'[ \t]*(?:{_BULLET}|#|\||>|(?!NONE\b)\w+[ \t]*:)', re.I)
+_COMMENT = ' <!-- --> '
+
+def schematic_values(text):
+    """[(value, the line(s) as written)] of every `schematic:` line of the Gate, with the lines that belong to it (wrapped, indented under it). Nothing is dropped: brackets and comments stay, so a guess written there is seen."""
+    vals = []; add = lambda v, l: vals.append((v, ' '.join(l.split())))
+    for sec in re.findall(r'^## Gate\s*$(.*?)(?=^## |\Z)', md_visible(text, code=True, mark=_COMMENT), re.M | re.S):
+        base, gap = None, True
+        for l in sec.split('\n'):
+            if not l.replace(_COMMENT.strip(), '').strip(): gap = gap or not l.strip(); continue
+            ind = _indent(l); m = _SCH_LINE.match(l)
+            if base is not None and (ind > base or not gap and not m and not _NEW_LINE.match(l)): vals[-1] = (vals[-1][0] + ' ' + l.strip(), vals[-1][1] + ' / ' + ' '.join(l.split()))
+            elif m and ind < 4: add(m.group(1).strip(), l); base = ind
+            elif m and (not gap or re.search(r'\bNONE\b', l, re.I)): add('(line indented 4 spaces or more) ' + m.group(1).strip(), l); base = ind
+            else: base = None
+            gap = False
+    return vals
+
+def drawing_err(root, target, text=''):
+    """Why this file cannot be the drawing the wiring was read from, else None: it is empty, not under sources/, or a file the project or the kit wrote itself (netlist, ledger, model library ...). text = DECISIONS.md."""
+    fp = os.path.join(root, target.replace('\\', '/')); src = os.path.realpath(os.path.join(root, 'sources')); real = os.path.realpath(fp)
+    if not real.startswith(src + os.sep): return f'{target} is outside sources/: copy the drawing you opened into sources/'
+    if os.path.dirname(real) == src and os.path.basename(real).lower() in ('manifest.tsv', 'search_log.tsv', 'search_plan.tsv', 'fetch_ledger.tsv'): return f'{target} is a ledger of the kit, not a drawing'
+    with open(fp, 'rb') as fh: raw = fh.read()
+    if not raw.strip(b'\0\xef\xbb\xbf\xff\xfe \t\r\n'): return f'{target} is empty'
+    h = sha(fp); rows = net_rows(text)
+    if any(h.startswith(r['sha']) for r in rows): return f'{target} is a netlist of this project, not the drawing it was read from'
+    own = [f for pat in ('*', 'docs/*.md', 'netlist/*', 'spice/*') for f in glob.glob(os.path.join(glob.escape(root), pat)) if f.lower().endswith(('.md', '.net', '.cir', '.lib', '.tsv', '.map'))]      # text the project writes; a scan kept beside the netlist is no such file
+    own += [os.path.join(root, f) for f in [r['file'] for r in rows] + [v for k in ('netlist', 'map', 'lib', 'targets') for v in gate_cfg(text).get(k) or []] if f]
+    parts = lambda f: {' '.join(l.split()) for l in read_text(f).splitlines() if l.strip() and l.lstrip()[0] not in '#*;'}
+    mine = parts(fp) if len(raw) < 2_000_000 else set()
+    for f in sorted({os.path.realpath(f) for f in own if os.path.isfile(f)}):
+        if sha(f) == h or f.endswith('.net') and mine and parts(f) and parts(f) <= mine: return f'{target} holds {os.path.relpath(f, os.path.realpath(root)).replace(os.sep, "/")}, which the project wrote itself: not the drawing the netlist was read from'
+    man = os.path.join(KIT, 'MANIFEST')
+    if os.path.isfile(man) and h in read_text(man): return f'{target} is a file of the kit, not a drawing'
+    return None
+
+def schematic_gate(text, manifest, root):
+    """Gate `- schematic: <id>[, <id> ...]` = the drawing(s) the wiring was read from (manifest kind=drawing, `sources add --drawing`), or `NONE <reason>` = wiring GUESSED. text = DECISIONS.md.
+    Only ids may stand on the line; NONE anywhere on it, brackets included, = guessed. -> ('ok', what was read) | ('guessed', reason) | ('bad', what to fix)."""
+    hid = md_open(text)
+    if hid: return 'bad', f'DECISIONS line {hid}: a code fence or `<!--` comment starts here and does not clearly end, so everything after it is ignored: close it at the same indent, or delete it'
+    said = dict(x for x in schematic_values(text) if x[0]); vals = list(said); filled = [v for v in vals if not re.fullmatch(r'<[^<>]*>', v)]
+    for v in filled:
+        m = re.search(r'(?<![\w.-])NONE(?![\w-])', v, re.I)
+        if not m: continue
+        why = re.sub(r'^[\W_]+', '', re.sub(r'<[^<>]*>', '', v[m.end():])).rstrip()
+        if not re.search(r'[(\[<]', why): why = why.rstrip(')]>* ')
+        return ('guessed', why) if why else ('bad', 'schematic NONE needs a reason after it: `- schematic: NONE <reason>`')
+    if not filled:
+        return 'bad', ('no drawing named in Gate: add the line `- schematic: <id>[, <id> ...]` under `## Gate`, <id> = the drawing(s) the wiring was read from in sources/manifest.tsv '
+                       '(`gmk.py sources add <id> <file> --page <N> --drawing`); no drawing could be opened: `- schematic: NONE <reason>` (work goes on, --release refuses)')
+    bad, ok, junk = [], [], []; at = '' if root in ('.', '') else ' --root ' + shlex.quote(root)
+    if len(filled) < len(vals): bad.append('a second `schematic:` line is still an unfilled `<...>`: fill it or delete it')
+    for t in dict.fromkeys(x.strip('`') for v in filled for x in re.split(r'[,;\s]+', v)):
+        e = manifest.get(t)
+        if not t: continue
+        if not e and not re.fullmatch(r'[\w.-]+', t): junk.append(t)
+        elif not e: bad.append(f'{t}: not in sources/manifest.tsv')
+        elif e['kind'] not in OPENED: bad.append(f'{t}: kind={e["kind"]} is not an opened drawing: open it, then `gmk.py sources add {shlex.quote(t)} <file> --page <N> --drawing{at}`')
+        elif e['err']: bad.append(e['err'])
+        elif e['kind'] == 'file':
+            pg = shlex.quote(e['page']) if page_ok(e['page']) else '<N>'
+            bad.append(f'{t}: kind=file, nobody said that it shows the wiring. If it does: `gmk.py sources add {shlex.quote(t)} {shlex.quote(e["target"])} --page {pg} --drawing{at}`')
+        elif not page_ok(e['page']): bad.append(f'{t}: no page in the manifest (page {e["page"]!r})')
+        else:
+            de = drawing_err(root, e['target'], text)
+            bad.append(f'{t}: {de}') if de else ok.append(f'{t} {e["target"]} {e["page"]}')
+    if junk: bad.append(f'text that is no id: {" ".join(junk)} (only ids stand on this line; part of the wiring guessed: `- schematic: NONE <reason>`)')
+    odd = [said[v] for v in filled if any(x.strip('`') not in manifest for x in re.split(r'[,;\s]+', v) if x.strip('`'))]
+    if odd: bad.append('read from the Gate line ' + ', '.join(f'"{l[:160]}"' for l in odd) + ' (a remark goes on a `- note: ...` line of its own)')
+    return ('bad', '; '.join(bad)) if bad else ('ok', ' | '.join(ok))
 
 def dsp_stamp(root, cfg):
     """sha256 (8) of every file the shipped DSP is built from: Gate `dsp_src:` (globs ok) + `lib:` (models.lib).
@@ -280,7 +450,7 @@ def dsp_stamp(root, cfg):
     files, errs = {}, []
     for pat in pats + list(cfg.get('lib') or []):
         hits = []
-        for h in sorted(glob.glob(os.path.join(root, pat), recursive=True)):
+        for h in sorted(glob.glob(os.path.join(glob.escape(root), pat), recursive=True)):
             if os.path.isfile(h): hits.append(h)
             elif os.path.isdir(h):   # `source/*` also stamps files in sub-folders (a change there must make evidence STALE)
                 for dp, dn, fn in os.walk(h):
@@ -309,7 +479,7 @@ def dsp_stamp_line(root='.'):
     (a release then FAILs on it). Computed from the Gate of the ledger found in `root`."""
     dec, err = find_ledger(root, None)
     if err: return f'# dsp stamp: none ({err})'
-    files, errs = dsp_stamp(root, gate_cfg(open(dec, encoding='utf8').read()))
+    with open(dec, encoding='utf8') as fh: files, errs = dsp_stamp(root, gate_cfg(fh.read()))
     if files is None or errs: return f'# dsp stamp: none ({"; ".join(errs)})'
     if any(' ' in f for f in files): return '# dsp stamp: none (a DSP file name holds a space)'
     return STAMP_PREFIX + ' '.join(f'{f}={h}' for f, h in sorted(files.items()))
@@ -357,6 +527,7 @@ def curve_evidence_err(root, libp, name):
     m = re.search(r'^# curve-check (\S+) card sha256 ([0-9a-f]{8}) csv (\S+) sha256 ([0-9a-f]{8}) method (\S+)', body, re.M)
     if not m or m.group(1).upper() != name.upper() or not re.search(r'^=> PASS(?: \(.*\))?\s*$', body, re.M): return f'{name}: curve evidence unreadable or not PASS'
     if m.group(2) != card_sha(libp, name): return f'{name}: STALE curve evidence (model card changed since curve-check)'
+    if re.search(r'^# dropped .*--ia-min', body, re.M): return f'{name}: readings were left out with --ia-min (fine for a fit, not for VERIFIED: run curve-check on the whole table)'
     cp = os.path.join(root, m.group(3))
     if not os.path.isfile(cp) or sha(cp, 8) != m.group(4): return f'{name}: STALE curve evidence (CSV {m.group(3)} missing or changed)'
     km_ = re.search(r'^# kind (\w+)', body, re.M); ty_ = lib_cards(libp).get(name.upper(), ('',))[0]
@@ -424,7 +595,7 @@ def block_value_conflicts(text, blk, netp, boards, dec_name='DECISIONS.md'):
 
 def csv_method(path):
     """`method=` of the CSV's `# src=<id> page=<p> method=table|plot` header; 'missing' when absent."""
-    for l in open(path, encoding='utf8', errors='replace'):
+    for l in open(path, encoding='utf-8-sig', errors='replace'):
         if not l.startswith('#'): break
         m = re.search(r'\bmethod=(\w+)', l)
         if m: return m.group(1).lower()
@@ -529,7 +700,7 @@ def _cap_audit(root):
     bad, n = [], 0
     for f in files:
         fp = f
-        for ln, l in enumerate(open(fp, encoding='utf-8', errors='replace').read().splitlines(), 1):
+        for ln, l in enumerate(read_text(fp).splitlines(), 1):
             if not claim.search(l): continue
             n += 1; tag = f'{os.path.basename(fp)}:{ln}'
             cited = probe.findall(l)

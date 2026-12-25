@@ -92,7 +92,9 @@ def make_project(p_dir, tgmk, name='dut'):
         '# name\texpr\tsource\tstatus\tvalue\n'
     )
 
+    open(os.path.join(p_dir, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')   # Gate `schematic:` (required by --release)
     open(os.path.join(p_dir, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
+        f'sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(p_dir, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
         's_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n'
     )
     srows = []
@@ -109,6 +111,7 @@ def make_project(p_dir, tgmk, name='dut'):
                 f'# quote: d1 test page text with one quotable verbatim sentence\n# ---\n' + bd_
             ).encode('utf-8')
             tl_ = 'kit-fetch'
+            from gmk.sources import _ledger_add; _ledger_add(p_dir, f'S_{c_}', 'd1', hashlib.sha256(bd_.encode('utf-8')).hexdigest())      # as `sources fetch` does
         fp_ = os.path.join(p_dir, 'sources', 'ev', f'{c_}.txt')
         open(fp_, 'wb').write(ev_)
         srows.append('\t'.join([
@@ -127,6 +130,7 @@ def make_project(p_dir, tgmk, name='dut'):
         '- map: sync_map.tsv\n'
         '- lib: spice/models.lib\n'
         '- sources: sources/manifest.tsv\n'
+        '- schematic: sch\n'
         f'- dsp: source/{name}_dk.h@MAIN\n'
         '- dsp_src: source/*\n'
         f'- emit: source/{name}_dk.h --in IN --out OUT --board MAIN\n\n'
@@ -139,6 +143,7 @@ def make_project(p_dir, tgmk, name='dut'):
     )
     rlk = run_gmk(tgmk, p_dir, 'lock', 'netlist/T.net', '--name', 'R1', '--root', '.')
     assert rlk.returncode == 0, f'lock failed:\n{rlk.stdout}\n{rlk.stderr}'
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(p_dir, 'netlist/T.net')
     nsha = gm.sha(os.path.join(p_dir, 'netlist', 'T.net'), 8)
 
     re_ = run_gmk(
@@ -170,7 +175,7 @@ def make_project(p_dir, tgmk, name='dut'):
         '=== 4B vs 4A ORACLE (+10 dBu)\n'
         'Null (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n'
         'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
-        'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
+        'H2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
         'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
         '=> PASS\n'
     )

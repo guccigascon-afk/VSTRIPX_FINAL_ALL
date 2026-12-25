@@ -5,7 +5,7 @@
 - metrics: thd_pct, thd_max_pct, out_dbu, fr_db, tp_v, gr_db, tau_atk_ms
 - optional `targets:` in Gate (`check --release` requires valid non-stale anchor*.txt)
 Usage: test_anchor.py <gmk.py>"""
-import json, os, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 
@@ -164,6 +164,10 @@ try:
                                 '--root', proj, '--in', 'IN', '--out', 'OUT', '--save', ev_anchor)
     chk('anchor header writes targets path relative to --root', rc_b1 == 0 and 'targets blkB/targets.tsv sha256' in open(ev_anchor, encoding='utf-8').read(), o_b1 + e_b1)
     chk('anchor evidence records `# cmd: gmk.py anchor`', '# cmd: gmk.py anchor netlist/CLIP_R1.net' in open(ev_anchor, encoding='utf-8').read())
+    r_up = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'anchor', os.path.basename(proj) + '/netlist/CLIP_R1.net', '--targets', 'blkB/targets.tsv', '--root', os.path.basename(proj), '--map', os.path.join(proj, 'sync_map.tsv'),
+                           '--in', 'IN', '--out', 'OUT', '--save', os.path.basename(proj) + '/evidence/anchor_up.txt'], cwd=os.path.dirname(proj), capture_output=True, text=True, encoding='utf-8', errors='replace')
+    chk('anchor called from another folder: the `# cmd` is the one for the Project folder (freeze runs it there)',
+        '\n# cmd: gmk.py anchor netlist/CLIP_R1.net --targets blkB/targets.tsv --root . --map sync_map.tsv --in IN --out OUT --save evidence/anchor_up.txt\n' in r_up.stdout, r_up.stdout[:600] + r_up.stderr)
     if os.path.exists(os.path.join(proj, 'evidence', 'anchor_a.txt')):
         os.remove(os.path.join(proj, 'evidence', 'anchor_a.txt'))
     rc_col, o_col, _ = run_gmk('check', '--root', proj, '--release')
@@ -217,7 +221,6 @@ try:
         '--pre', '0.03', '--atk', '0.1', '--rel', '0.1',
     )
     chk('opto dk gr runs', rc == 0 and 'gr_ss' in gr_o, gr_o + gr_e)
-    import re
     m_gr = re.search(r'gr_ss\s+([-0-9.]+)\s+dB\s+\|\s+tau63_atk\s+([-0-9.]+)\s+ms', gr_o)
     chk('parsed gr_ss & tau63_atk', m_gr is not None, gr_o)
     if m_gr:
@@ -239,8 +242,73 @@ try:
         rc, ao2, ae2 = run_gmk('anchor', cnet_bad, '--targets', ctgt, '--root', comp, '--in', 'IN', '--out', 'OUT')
         chk('wrong compressor threshold/drive caught by GR anchor', rc == 1 and 'FAIL G1' in ao2, ao2 + ae2)
 
+    # --- Part D: tol `res=<step>` = the maker prints the number with that step -> tolerance max(kit default, step/2), nothing else is widened
+    rp = os.path.join(tmp, 'ResProj'); run_gmk('init', rp, '--name', 'Res', '--code', 'Rs01', '--no-study')
+    open(os.path.join(rp, 'sources', 'ds.txt'), 'w', encoding='utf-8').write('maximum gain -6 dB\n')
+    run_gmk('sources', 'add', 'ds', 'sources/ds.txt', '--page', 'p.1', '--root', rp)
+    r_top = lambda db: 1e4 * (10 ** (-db / 20) - 1)                                   # divider R_top over 10k (no load) with that gain in dB
+    def res_run(gain_db, metric, in_dbu, target, tol):
+        rnet_ = os.path.join(rp, 'netlist', 'D.net')
+        open(rnet_, 'w', encoding='utf-8').write(f'.section MAIN 1\nR1 R {r_top(gain_db):.6g} 1=IN 2=OUT\nR2 R 10k 1=OUT 2=0V\n')
+        open(os.path.join(rp, 't.tsv'), 'w', encoding='utf-8').write('\t'.join(['A01', metric, 'holdout', 'f=1000', in_dbu, target, tol, 'ds', 'spec_ceiling', 'maker']) + '\n')
+        rc_, o_, e_ = run_gmk('anchor', rnet_, '--targets', 't.tsv', '--root', rp, '--gnd', '0V', '--in', 'IN', '--out', 'OUT'); return rc_, o_ + e_
+    why = 'published number rounded to 1: covers +-0.5, outside by 0.022'
+    for metric_, in_ in (('out_dbu', '0'), ('fr_db', '-')):                          # negative control = the MP566 exam row A01: +0.522 dB against an integer
+        rc_n, o_n = res_run(-5.478, metric_, in_, '-6', 'res=1'); chk(f'{metric_}: +0.522 dB against an integer still FAILs with res=1 and says why', rc_n == 1 and 'FAIL A01' in o_n and '+0.522 dB' in o_n and why in o_n, o_n)
+        rc_n, o_n = res_run(-5.522, metric_, in_, '-6', 'res=1'); chk(f'{metric_}: +0.478 dB PASSes with res=1', rc_n == 0 and 'PASS A01' in o_n and 'published number' not in o_n, o_n)
+    rc_n, o_n = res_run(-5.478, 'out_dbu', '0', '-6', '-'); chk('the same row without res= keeps its old output', rc_n == 1 and 'published number' not in o_n, o_n)
+    rc_n, o_n = res_run(-5.6, 'fr_db', '-', '-6.0', 'res=0.1'); chk('a fine step never narrows the kit default (0.4 dB off, default 0.5)', rc_n == 0, o_n)
+    for tgt_, tol_, good_ in (('48', 'res=1', 1), ('48', 'res=0.5', 1), ('48.0', 'res=0.1', 1), ('48', 'res=2', 0), ('48', 'res=10', 0), ('48.0', 'res=1', 0), ('48.0', 'res=0.5', 0), ('5e1', 'res=10', 0),
+                              ('48', 'res=0', 0), ('48', 'res=-1', 0), ('48', 'res=nan', 0), ('48', 'res=inf', 0), ('48', 'res=x', 0), ('48', 'res=', 0)):
+        rc_n, o_n = res_run(-6, 'fr_db', '-', tgt_, tol_)                            # -6 dB vs 48: always out of tolerance, so rc is 1 either way; the reason tells
+        chk(f'target {tgt_} tol {tol_}: {"accepted" if good_ else "refused"}', rc_n == 1 and ('FAIL A01:' not in o_n) == bool(good_) and (good_ or 'res=' in o_n), o_n)
+    sys.path.insert(0, os.path.dirname(GMK)); from gmk.anchor import _tol_check
+    def tol_ok(*q):
+        try: return _tol_check(*q)
+        except ValueError as ex: return None, str(ex)
+    for m_, meas_, tgt_, tol_, want_ in (('thd_pct', 1.4, 1.0, 'res=1', True), ('thd_pct', 1.6, 1.0, 'res=1', False), ('thd_pct', 0.59, 0.5, 'res=0.1', True), ('tp_v', 5.4, 5.0, 'res=1', True), ('tp_v', 5.6, 5.0, 'res=1', False),
+                                         ('tau_atk_ms', 1.4, 1.0, 'res=1', True), ('tau_atk_ms', 1.6, 1.0, 'res=1', False), ('tau_rel_ms', 119.0, 100.0, 'res=1', True), ('gr_db', -4.5, -4.0, 'res=1', True)):
+        chk(f'{m_} {meas_:g} vs {tgt_:g} {tol_}: {want_} (half step in the unit of the target, or the kit default)', tol_ok(m_, meas_, tgt_, tol_)[0] is want_, tol_ok(m_, meas_, tgt_, tol_))
+    rc_n, o_n = res_run(-6, 'thd_max_pct', '0', '0.04', 'res=0.01'); chk('a ceiling ("< 0.04 %") is a limit, not a rounded number: res= refused', rc_n == 1 and 'FAIL A01:' in o_n and 'ceiling' in o_n, o_n)
+
+    # --- Part E: tp_v on a rail typed into sync_map.tsv (or on ground) compares the typed number with itself -> FIXTURE, not counted, as in op-compare
+    def tp_run(*rows_, args=()):
+        open(os.path.join(rp, 't.tsv'), 'w', encoding='utf-8').write('\n'.join('\t'.join([i_, 'tp_v', role_, f'node={n_}', '-', v_, '0.1', 'ds', 'service_manual', 'TP']) for i_, role_, n_, v_ in rows_) + '\n')
+        rc_, o_, e_ = run_gmk('anchor', 'netlist/E.net', '--targets', 't.tsv', '--root', rp, '--map', os.path.join(rp, 'sync_map.tsv'), *args); return rc_, o_ + e_
+    open(os.path.join(rp, 'sync_map.tsv'), 'w', encoding='utf-8').write('VCC\t-\ttyped\tVERIFIED\t30\n')
+    open(os.path.join(rp, 'netlist', 'E.net'), 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 10k 1=VCC 2=BIAS\nR2 R 10k 1=BIAS 2=0V\n')
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '30')); chk('tp_v: only the typed rail -> FAIL, nothing compared', rc_n == 1 and 'FIXTURE P1' in o_n and 'PASS P1' not in o_n and 'holdout=0' in o_n and 'nothing was compared' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', '0V', '0')); chk('tp_v: ground is typed too', rc_n == 1 and 'FIXTURE P1' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '30'), ('P2', 'holdout', 'BIAS', '15')); chk('tp_v: a real point counts, the rail does not', rc_n == 0 and 'FIXTURE P1' in o_n and 'PASS P2' in o_n and 'holdout=1' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '24'), ('P2', 'holdout', 'BIAS', '15')); chk('tp_v: a typed rail that contradicts the source still FAILs', rc_n == 1 and 'FAIL P1' in o_n and 'PASS P2' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '30'), ('P2', 'holdout', 'BIAS', '12')); chk('tp_v: a good rail does not hide a wrong point', rc_n == 1 and 'FAIL P2' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'fit', 'BIAS', '15'), ('P2', 'holdout', 'VCC', '30')); chk('tp_v: the only holdout row is a typed rail -> FAIL', rc_n == 1 and 'holdout=0' in o_n, o_n)
+    rc_n, o_n = tp_run(('P1', 'holdout', 'VCC', '30'), args=('--json',)); chk('tp_v: --json says ok=false and fixture=true', rc_n == 1 and '"fixture": true' in o_n and '"ok": false' in o_n, o_n)
+
+    # --- Part F: several netlists = one table, ranked by failed targets then RMS error; a netlist that errors is a row, not a crash
+    def div(name, top): open(os.path.join(rp, 'netlist', name), 'w', encoding='utf-8').write(f'.section MAIN 1\nR1 R {top} 1=VCC 2=BIAS\nR2 R 10k 1=BIAS 2=TAP\nR3 R 10k 1=TAP 2=0V\n')
+    for name, top in (('good.net', '10k'), ('near.net', '10.1k'), ('far.net', '12k')): div(name, top)
+    open(os.path.join(rp, 'netlist', 'one.net'), 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 10k 1=VCC 2=BIAS\nR2 R 18k 1=BIAS 2=TAP\nR3 R 2k 1=TAP 2=0V\n')      # one target wrong by a lot; far.net: two wrong by a little
+    open(os.path.join(rp, 'netlist', 'broken.net'), 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 10k 1=VCC 2=NOWHERE\nR2 R 10k 1=NOWHERE 2=0V\n')
+    open(os.path.join(rp, 't.tsv'), 'w', encoding='utf-8').write('\n'.join('\t'.join([i_, 'tp_v', role_, f'node={n_}', '-', v_, '0.5', 'ds', 'service_manual', 'TP']) for i_, role_, n_, v_ in (('P1', 'fit', 'BIAS', '20'), ('P2', 'holdout', 'TAP', '10'), ('P3', 'holdout', 'VCC', '30'))) + '\n')
+    def rank(*nets, args=()):
+        rc_, o_, e_ = run_gmk('anchor', *[f'netlist/{n_}' for n_ in nets], '--targets', 't.tsv', '--root', rp, '--map', os.path.join(rp, 'sync_map.tsv'), *args)
+        return rc_, o_ + e_, [os.path.basename(l.split()[1]) for l in o_.splitlines() if re.match(r'\s*\d+\s+\S+\.net\b', l)]
+    rc_n, o_n, order = rank('far.net', 'broken.net', 'near.net', 'one.net', 'good.net')
+    chk('rank: failed targets first, then RMS error, errors last', order == ['good.net', 'near.net', 'one.net', 'far.net', 'broken.net'], o_n)
+    chk('rank: rc 0 when the best passes all', rc_n == 0 and 'good.net passes' in o_n and '2 netlists pass all' in o_n, o_n)
+    chk('rank: the netlist that errors is a row with its reason', any('broken.net' in l and 'ERROR' in l and 'BIAS' in l for l in o_n.splitlines()) and 'Traceback' not in o_n, o_n)
+    chk('rank: columns name every compared target, the typed rail is no evidence', all(k in o_n for k in ('P1', 'P2')) and any('good.net' in l and ' 0/2 ' in l for l in o_n.splitlines()), o_n)
+    rc_n, o_n, order = rank('far.net', 'one.net'); chk('rank: rc 1 when no netlist passes all', rc_n == 1 and len(order) == 2 and '=> FAIL' in o_n, o_n)
+    rc_n, o_n, order = rank('broken.net', 'none.net'); chk('rank: only errors, or a missing file: rows and rc 1, no crash', rc_n == 1 and sorted(order) == ['broken.net', 'none.net'] and 'Traceback' not in o_n, o_n)
+    rc_n, o_n, order = rank('near.net', 'good.net', args=('--json',)); chk('rank: --json holds the ranked rows', rc_n == 0 and [os.path.basename(x['netlist']) for x in json.loads(o_n)['ranking']] == ['good.net', 'near.net'], o_n)
+    ev_r = os.path.join(rp, 'evidence', 'anchor_rank.txt'); rc_n, o_n, order = rank('near.net', 'good.net', args=('--save', ev_r)); sv = open(ev_r, encoding='utf-8').read() if os.path.isfile(ev_r) else ''
+    chk('rank: --save writes the table; it is no release evidence (no `=> PASS`)', rc_n == 0 and 'good.net' in sv and '=> PASS' not in sv and '# cmd: gmk.py anchor' in sv, o_n + sv)
+    rc_n, o_n, _ = rank('good.net'); chk('one netlist: the old report', rc_n == 0 and '=== FIT: 1 row(s) ===' in o_n and '=> PASS (fit=1, holdout=1, fails=0)' in o_n and 'rank' not in o_n, o_n)
+    open(os.path.join(rp, 't.tsv'), 'a', encoding='utf-8').write('bad line\n'); rc_n, o_n, _ = rank('near.net', 'good.net'); chk('rank: a bad targets file fails once, not once per netlist', rc_n == 1 and o_n.count('expected 10 tab-separated') == 1, o_n)
+
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_anchor (18 checks)')
+print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_anchor')
 sys.exit(1 if fails else 0)

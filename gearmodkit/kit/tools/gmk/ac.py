@@ -1,12 +1,12 @@
 """gmk.ac — netlist -> MNA, gmk ac, reach, sens. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
-import cmath, math, re, sys
+import cmath, math, os, re, sys
 from gmk.core import (
     usage_exit, A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION,
-    register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
+    NO_PART, rcl, register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
 )
 from gmk.ear import EAR, fr_dev, verdict, worst
 from gmk.spice import fixtures
-from gmk.inputs import check_map, freq_range, num, parse_sets, take_opts
+from gmk.inputs import check_map, fail, freq_range, num, parse_sets, take_opts
 import audit_netlist, check_sync
 
 _ACTIVE_NL_TYPES = {
@@ -37,13 +37,11 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
     for ref, (typ, val, pins) in sorted(rows.items()):
         P = {p: n for p, n in pins.items() if n != '-'}
         v = check_sync.si(val) if val != '-' else None
-        if typ in ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET'): continue
-        if re.fullmatch(r'R(_\w+)?|RHEOSTAT|TRIMMER|POT|C(_\w+)?|L(_\w+)?', typ) and v is None:
+        if typ in NO_PART: continue
+        if (rcl(typ) or typ in ('RHEOSTAT', 'TRIMMER', 'POT')) and v is None:
             raise SystemExit(f'FAIL {ref}: unreadable value {val}')
         two = list(P.values())[:2]
-        if re.fullmatch(r'R(_\w+)?', typ) and len(P) == 2: el.append(('R', ref, *two, v))
-        elif re.fullmatch(r'C(_\w+)?', typ) and len(P) == 2: el.append(('C', ref, *two, v))
-        elif re.fullmatch(r'L(_\w+)?', typ) and len(P) == 2: el.append(('L', ref, *two, v))
+        if rcl(typ) and len(P) == 2: el.append((rcl(typ), ref, *two, v))
         elif typ in ('RHEOSTAT', 'TRIMMER') and len(P) == 2:
             x = 1.0 if '@' in val else knob(ref, 0.5)
             el.append(('R', ref, *two, max(v * x, RW)))
@@ -102,7 +100,20 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
     if unk: raise SystemExit(f'FAIL --set names not found: {", ".join(sorted(unk))}')
     return el, open_, notes
 
-def solve(el, src, out, freqs, gnd):
+def op_poles(net, board, models):
+    """{op-amp element: (A0, GBW)} of the parts with a .MODEL OPAMP card in `models` (the rule of spice_deck and dk_setup), and the header text that names them ('' = none)."""
+    if not models: return {}, ''
+    if not os.path.isfile(models): fail(f'--models {models}: file not found')
+    import dk_engine as dk
+    cards = dk.parse_models(models); pole, txt = {}, []
+    for (b, ref), (typ, val, _) in sorted(audit_netlist.read(net)[0].items(), key=lambda r: r[0][1]):
+        kind, p = cards.get(val.upper(), ('', {}))
+        if kind != 'opamp' or (board and b not in (board, None)) or not {typ, val} & (OPAMP1 | OPAMP2): continue
+        v = (p.get('A0', A0), p.get('GBW', GBW)); pole.update({f'{ref}{h}': v for h in 'AB'}); txt.append(f'{ref} A0 {v[0]:g} GBW {v[1]:g}')
+    return pole, ' | card: ' + ', '.join(txt) if txt else ''
+
+def solve(el, src, out, freqs, gnd, op_pole=None):
+    """op_pole: {op-amp element: (A0, GBW)} from its card (op_poles); an op-amp not in it takes the kit-wide pair."""
     nodes = {}
     def ix(n):
         if n in gnd or n is None: return -1
@@ -153,7 +164,7 @@ def solve(el, src, out, freqs, gnd):
                 if ix(d[4]) >= 0: Y[ix(d[4]), k] += 1
             elif kind == 'A':
                 _, _, o, a, b = d; vs(k, o, None)
-                A = A0 / (1 + s * A0 / (2 * math.pi * GBW))
+                a0, gbw = (op_pole or {}).get(d[1], (A0, GBW)); A = a0 / (1 + s * a0 / (2 * math.pi * gbw))
                 if ix(a) >= 0: Y[k, ix(a)] -= A
                 if ix(b) >= 0: Y[k, ix(b)] += A
             elif kind == 'M':
@@ -189,39 +200,49 @@ def solve(el, src, out, freqs, gnd):
 
 def cmd_ac(a):
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-',
-           '--f': '10:40000:240', '--csv': None, '--sens': None, '--map': None, '--models': None, '--opamp': None}
+           '--f': '10:40000:240', '--csv': None, '--sens': None, '--map': None, '--models': None, '--opamp': None, '--load': ''}
     a = list(a)
     allow_open = '--allow-open' in a; a = [x for x in a if x != '--allow-open']
     take_opts(a, opt)
-    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...] [--models LIB] [--opamp NAME[:1|2]]')
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...] [--models LIB] [--load A,B=10k] [--opamp NAME[:1|2]]')
     if opt['--models']: register_opamps_from_lib(opt['--models'])
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     sets = parse_sets(opt['--set'])
     gnd = set(opt['--gnd'].split(','))
     pair = lambda s: (s.split(',') + [None])[:2]
+    if opt['--sens']: sens_tol(opt['--sens'])
     f0, f1, n = freq_range(opt['--f'])
     freqs = [f0] if n == 1 else [f0 * (f1 / f0) ** (i / (n - 1)) for i in range(n)]
     if opt['--map'] is not None: check_map(opt['--map'])
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0] if opt['--map'] is not None else None
     el, open_, notes = elaborate(a[0], opt['--board'], sets, [c for c in opt['--close'].split(',') if c], gnd, fx)
-    src, dst = pair(opt['--in']), pair(opt['--out'])
+    known = gnd | {n_ for (b, _), (_, _, p) in audit_netlist.read(a[0])[0].items() if not opt['--board'] or b in (opt['--board'], None) for n_ in p.values()}
+    for ld in [x for x in opt['--load'].split(';') if x]:                  # same text as spice/dk --load; the ':' keeps it out of --sens
+        nn_, _, r_ = ld.partition('='); a_, _, b_ = nn_.partition(','); ohm = check_sync.si(r_) if r_ else None
+        if not a_ or not ohm or ohm <= 0: fail(f'--load {ld!r} must be NODE[,NODE]=OHMS; example: --load OUT,0V=10k')
+        off = [n_ for n_ in (a_, b_) if n_ and n_ not in known]
+        if off: fail(f'--load {ld!r}: no node {", ".join(off)} in the netlist, so nothing would be loaded; use a node name of {a[0]}')
+        el.append(('R', f'LOAD:{ld}', a_, b_ or opt['--gnd'].split(',')[0], ohm))
+    src, dst = pair(opt['--in']), pair(opt['--out']); op_pole, cards_ = op_poles(a[0], opt['--board'], opt['--models'])
     seen = reach(el, src, gnd)
     rows = {r: v for (b, r), v in audit_netlist.read(a[0])[0].items() if not opt['--board'] or b in (opt['--board'], None)}
+    spice_ac = ' '.join(['`gmk.py spice ac', a[0], *(x for k in ('--in', '--out', '--board', '--set') if opt[k] for x in (k, opt[k])),       # the same question with the tubes and transistors in
+                         '--models', opt['--models'] or '<lib>', '--map', opt['--map'] or '<map>', *(['--sens', opt['--sens']] if opt['--sens'] else [])]) + '`'
     touch = [o.split()[0] for o in open_ if set(rows[o.split()[0]][2].values()) & seen]
     if not any(n in seen for n in dst if n and n not in gnd):
         sys.exit(f'FAIL --out {opt["--out"]} is not reached from --in {opt["--in"]} through modelled parts.\n'
                  f'OPEN parts on nodes reached from --in: {", ".join(touch) or "-"} -> --close the ones on the signal path, '
-                 f'or the op-amp type is not in OPAMP1/OPAMP2.')
+                 f'or the op-amp type is not in OPAMP1/OPAMP2.' + (f' Tubes, transistors and diodes: {spice_ac}.' if any(_is_active_nl(rows[r][0]) for r in touch) else ''))
     if touch: open_ = [o + (' *' if o.split()[0] in touch else '') for o in open_]
     _, _pnodes = signal_path(el, src, dst, gnd)
     _bad_nl = sorted({o.split()[0] for o in open_ if _is_active_nl(rows[o.split()[0]][0]) and (set(rows[o.split()[0]][2].values()) & _pnodes)})
     if _bad_nl and not allow_open:
-        print(f'FAIL ac: active/nonlinear OPEN part(s) on signal path ({opt["--in"]} -> {opt["--out"]}): {", ".join(_bad_nl)}. `gmk ac` leaves them open-circuit; use `gmk.py spice ac` or pass --allow-open.', file=sys.stderr)
+        print(f'FAIL ac: active/nonlinear OPEN part(s) on signal path ({opt["--in"]} -> {opt["--out"]}): {", ".join(_bad_nl)}. `gmk ac` leaves them open-circuit; use {spice_ac} or pass --allow-open.', file=sys.stderr)
         sys.exit(2)
-    H, drop = solve(el, src, dst, freqs, gnd)
+    H, drop = solve(el, src, dst, freqs, gnd, op_pole)
     lines = [f'# gmk {VERSION} ac | netlist {a[0]} sha256 {sha(a[0], 8)} | board {opt["--board"] or "-"}',
-             f'# in {opt["--in"]} out {opt["--out"]} | set {opt["--set"] or "-"} | close {opt["--close"] or "-"} | gnd {opt["--gnd"]}'
-             f' | map {opt["--map"] or "-"} (XFMR {"coupled L, DCR, K" if fx is not None else "ideal"}) | op-amp A0 {A0:g} GBW {GBW:g}',
+             f'# in {opt["--in"]} out {opt["--out"]} | set {opt["--set"] or "-"} | close {opt["--close"] or "-"} | gnd {opt["--gnd"]}{" | load " + opt["--load"] if opt["--load"] else ""}'
+             f' | map {opt["--map"] or "-"} (XFMR {"coupled L, DCR, K" if fx is not None else "ideal"}) | op-amp A0 {A0:g} GBW {GBW:g}{cards_}',
              f'# defaults: {"; ".join(notes) or "-"}', f'# replaced by source: {", ".join(drop) or "-"}',
              f'# OPEN (not modelled; * = on a node reached from --in): {", ".join(open_) or "-"}', 'f_hz,db,deg']
     lines += [f'{f:.6g},{20 * math.log10(max(abs(h), 1e-30)):.5f},{math.degrees(cmath.phase(h)):.3f}' for f, h in zip(freqs, H)]
@@ -237,9 +258,9 @@ def cmd_ac(a):
     if opt['--sens']:
         bare = sorted({o.split()[0] for o in open_ if o.endswith(' *') and _is_active_nl(rows[o.split()[0]][0])})
         if bare and not allow_open:
-            print(f'FAIL --sens: {", ".join(bare)} carry the signal but `ac` leaves them OPEN, so this ranking means nothing. Use `gmk.py spice ac` on two netlist values and `ear a.csv b.csv`.', file=sys.stderr)
+            print(f'FAIL --sens: {", ".join(bare)} carry the signal but `ac` leaves them OPEN, so this ranking means nothing. Use {spice_ac}.', file=sys.stderr)
             sys.exit(2)
-        return sens(el, src, dst, freqs, gnd, opt['--sens'], db)
+        return sens(el, src, dst, freqs, gnd, opt['--sens'], db, op_pole)
     if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
 
 def reach(el, src, gnd):
@@ -288,21 +309,24 @@ def signal_path(el, src, dst, gnd):
     rset = bfs(rev, dst)
     return fset, fset & rset
 
-def sens(el, src, dst, freqs, gnd, tol, base):
-    """Move each R/C/L by +-tol, rank by the ear table. Knob halves (P1.LO) and --close links are not moved."""
-    import numpy as np
+def sens_tol(tol):
+    """`20%` or `0.2` -> 0.2; between 0 and 100 %, both excluded."""
     try: t = float(tol.rstrip('%')) / (100 if tol.endswith('%') else 1)
-    except ValueError: sys.exit(f'FAIL --sens {tol}: invalid tolerance')
-    res = []
-    for i, e in enumerate(el):
-        if e[0] not in 'RCL' or '.' in e[1] or ':' in e[1]: continue
-        m = [0.0, 0.0, 0.0]
-        for k in (1 + t, 1 - t):
-            H, _ = solve(el[:i] + [e[:4] + (e[4] * k,)] + el[i + 1:], src, dst, freqs, gnd)
-            _, _, broad, nar = fr_dev(freqs, base, freqs, [20 * math.log10(max(abs(h), 1e-30)) for h in H])
-            m = [max(m[0], float(np.abs(broad).max())), max(m[1], float(max(nar.max(), 0))), max(m[2], float(max(-nar.min(), 0)))]
-        v = worst([verdict(x, lo, hi) for x, (_, lo, hi) in zip(m, EAR[:3])])
-        res.append((max(m[0] / EAR[0][1], m[1] / EAR[1][1], m[2] / EAR[2][1]), e[1], e[4], m, v))
+    except ValueError: t = 0.0
+    if not 0 < t < 1: sys.exit(f'FAIL --sens {tol}: invalid tolerance; give a part of the value between 0 and 100 %, e.g. --sens 20%')
+    return t
+
+def sens_row(ref, value, freqs, base, moved):
+    """One line of the --sens table: the worst broad / peak / dip change (dB) of the FRs in `moved` against `base`, and the ear verdict."""
+    import numpy as np
+    m = [0.0, 0.0, 0.0]
+    for db in moved:
+        _, _, broad, nar = fr_dev(freqs, base, freqs, db)
+        m = [max(m[0], float(np.abs(broad).max())), max(m[1], float(max(nar.max(), 0))), max(m[2], float(max(-nar.min(), 0)))]
+    v = worst([verdict(x, lo, hi) for x, (_, lo, hi) in zip(m, EAR[:3])])
+    return max(m[0] / EAR[0][1], m[1] / EAR[1][1], m[2] / EAR[2][1]), ref, value, m, v
+
+def sens_table(res, tol):
     res.sort(reverse=True)
     low = [r for r in res if r[4] == 'BỎ QUA']
     print(f'# sens +-{tol} at this --set: {len(res)} refs, {len(low)} below "ignore" (no tuning, no measurement needed)')
@@ -310,3 +334,12 @@ def sens(el, src, dst, freqs, gnd, tol, base):
     for _, r, v, m, vd in [x for x in res if x[4] != 'BỎ QUA'] + low[:5]:
         print(f'{r:10s} {v:10.4g} {m[0]:7.3f} {m[1]:7.3f} {m[2]:7.3f}  {vd}')
     if len(low) > 5: print(f'... {len(low) - 5} more below ignore: {" ".join(x[1] for x in low[5:])}')
+
+def sens(el, src, dst, freqs, gnd, tol, base, op_pole=None):
+    """Move each R/C/L by +-tol, rank by the ear table. Knob halves (P1.LO) and --close links are not moved."""
+    t = sens_tol(tol); res = []
+    for i, e in enumerate(el):
+        if e[0] not in 'RCL' or '.' in e[1] or ':' in e[1]: continue
+        moved = [solve(el[:i] + [e[:4] + (e[4] * k,)] + el[i + 1:], src, dst, freqs, gnd, op_pole)[0] for k in (1 + t, 1 - t)]
+        res.append(sens_row(e[1], e[4], freqs, base, [[20 * math.log10(max(abs(h), 1e-30)) for h in H] for H in moved]))
+    sens_table(res, tol)

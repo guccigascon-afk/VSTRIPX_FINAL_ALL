@@ -4,12 +4,12 @@
 - Project hoàn chỉnh sau S0–S4.
 
 ## Bước
-- Tìm tool trước: `gmk.py tools S5`.
-1. `gmk.py check --root <Project> --release`: thêm cấm PROXY, PLACEHOLDER, thiếu `dsp:`, ô `<…>` ở block cuối. Block Gate cuối phải trích file không rỗng khớp `verify_cpp*`, `audit4b*`, `cpu*` (và `pluginval*` nếu trích `.vst3`). Verdict trong file (`=> FAIL`, `=> SỬA`, `NOT RUN`, `rc=1`, compile FAIL) chặn, trừ khi DECISIONS có `ACCEPT <file> sha256=<8 hex>: <lý do>`. Gate không build: bước 3 bắt buộc. `verify_cpp*`, `audit4b*`, `cpu*` phải mang dòng `# dsp sha256 <file>=<8 hex> …` của các file Gate `dsp_src:` + `lib:` (`audit-4b`, `dk verify-cpp` tự ghi; `cpu*` chạy tay: `gmk.py dsp-stamp`); DSP đổi sau evidence → `FAIL STALE`, chạy lại tool (không ACCEPT, không sửa stamp tay).
+- Tool: `gmk.py tools S5`.
+1. `gmk.py check --root <Project> --release`: thêm cấm PROXY, PLACEHOLDER, thiếu `dsp:`/`schematic:`, dây đoán, ô `<…>` ở block cuối. Block Gate cuối phải trích file không rỗng khớp `verify_cpp*`, `audit4b*`, `cpu*` (và `pluginval*` nếu trích `.vst3`). Verdict trong file (`=> FAIL`, `=> SỬA`, `NOT RUN`, `rc=1`, compile FAIL) chặn, trừ khi DECISIONS có `ACCEPT <file> sha256=<8 hex>: <lý do>`. Gate không build: bước 3 bắt buộc. `verify_cpp*`, `audit4b*`, `cpu*` phải mang dòng `# dsp sha256 <file>=<8 hex> …` của các file Gate `dsp_src:` + `lib:` (`audit-4b`, `dk verify-cpp` tự ghi; `cpu*` chạy tay: `gmk.py dsp-stamp`); DSP đổi sau evidence → `FAIL STALE`, chạy lại tool (không ACCEPT, không sửa stamp tay).
 2. `gmk.py sources check --root <Project>`.
 3. Sau lần sửa DSP cuối: `dk verify-cpp ... --oracle-spice` PASS, `python3 dsp/run.py check` 5/5, `audit-4b` bản sản phẩm ≥ 3 mức PASS + 1 negative control FAIL (nếu Gate có `targets:`, thêm `anchor*.txt` PASS).
 4. Rà `DECISIONS.md`: bảng Netlist khớp sha `.net` cuối; không còn `SHADOW`, `UNREADABLE`, `AMBIGUOUS`; mỗi gap mở ghi bậc thang đã đi (người kiểm). Nếu có `CASE_STUDY.md`, chạy `gmk.py study digest --root <Project>` rà ma sát, tổng kết. Báo xong theo AGENTS.
-5. `gmk.py freeze --root <Project>`: tự chạy lại bằng chứng, phải ra `=> FROZEN`.
+5. `gmk.py freeze --root <Project>`: chạy lại mọi `# cmd`, phải ra đúng `=> FROZEN`.
 
 ## Ra
 - `check --release` `=> PASS` (exit `0`) cùng các bước 2–3 PASS; `pluginval` PASS nếu có plugin.

@@ -15,6 +15,8 @@ concurrency:
 env:
   JUCE_VERSION: "8.0.12"
   PLUGINVAL_VERSION: "v1.0.4"
+  HPH_VERSION: "v0.2.0"
+  HPH_SHA256: "7dfb3bde9f2484ee203e8dc7067f6557a9e1f29ec46d65cbc0cab014b2931d04"
 
 jobs:
   kit-selftest:
@@ -87,6 +89,45 @@ jobs:
         run: python3 -u -I gearmodkit/kit/tools/gmk.py selftest
       - name: Run handwritten_ref release gate
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root gearmodkit/fixtures/handwritten_ref --release
+
+  hph-linux:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    name: Netlist -> VST3 -> hph (Linux)
+    runs-on: ubuntu-24.04   # hph needs glibc 2.39
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain, ngspice & JUCE packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice g++ cmake pkg-config python3-numpy python3-scipy libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libcurl4-openssl-dev libglu1-mesa-dev mesa-common-dev
+      - name: Cache JUCE ${{ env.JUCE_VERSION }}
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/JUCE
+          key: juce-linux-${{ env.JUCE_VERSION }}
+      - name: Fetch JUCE ${{ env.JUCE_VERSION }}
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        run: git clone --depth 1 --branch "$JUCE_VERSION" https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
+      - name: Fetch hph ${{ env.HPH_VERSION }} (sha256 pinned)
+        run: |
+          curl -fSL "https://github.com/cyrillsemenov/headless-plugin-host/releases/download/${HPH_VERSION}/hph-x86_64-unknown-linux-gnu.tar.gz" -o "$RUNNER_TEMP/hph.tgz"
+          echo "$HPH_SHA256  $RUNNER_TEMP/hph.tgz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/hph"; tar -xzf "$RUNNER_TEMP/hph.tgz" -C "$RUNNER_TEMP/hph"
+      - name: Make a VST3 from a netlist
+        run: |
+          g=gearmodkit/kit/tools/gmk.py; f=gearmodkit/fixtures/bridge_suite; p="$RUNNER_TEMP/p"
+          python3 -I $g init "$p" --name BridgeCi --code Brc1 --comp-base
+          python3 -I $g dk bridge $f/ce_bjt.net --models $f/models.lib --map $f/sync_map.tsv --in IN --out OUT --gnd "0V,GND" --outdir "$p/dsp" --name ce
+          python3 -I gearmodkit/kit/tools/extra/wrapper_check.py "$p/dsp" --juce "$RUNNER_TEMP/JUCE" --root "$p"      # builds it, then plugin = Engine
+      - name: hph on that VST3 (the numbers decide, not its [PASS])
+        run: |
+          export HPH="$(find "$RUNNER_TEMP/hph" -name hph -type f | head -n 1)"
+          python3 -I gearmodkit/kit/tools/extra/hph_check.py "$(find "$RUNNER_TEMP/p/dsp/build" -name '*.vst3' -type d | head -n 1)" --root "$RUNNER_TEMP/p"
+      - name: a gain of -0.1 around Engine must not pass
+        run: |
+          p="$RUNNER_TEMP/p"; f="$p/dsp/source/PluginProcessor.cpp"; sed -i 's/bypassOn,nullptr,0);/&b.applyGain(-0.1f);/' "$f"; grep -c 'applyGain(-0.1f)' "$f"
+          if python3 -I gearmodkit/kit/tools/extra/wrapper_check.py "$p/dsp" --root "$p" > "$p/neg.txt"; then exit 1; fi; grep 'plugin = -0.1 x Engine' "$p/neg.txt"
 
   bridge-windows:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository

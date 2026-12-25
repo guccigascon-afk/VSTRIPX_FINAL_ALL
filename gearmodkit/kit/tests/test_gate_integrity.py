@@ -2,7 +2,7 @@
 """0.16.32 group C: release-gate integrity (G1-G5). Every case below was a silent PASS before.
 G1 fence trick (one ``` line + self-signed ACCEPT => failing evidence passes)   G2 --allow-accept must say so on the verdict line
 G3 `check` without --release must say it is not a release verdict               G4 superseded/ must not hide `=> FAIL audit-diff`
-G5 a plugin product (juce_add_plugin / .jucer / cited .vst3) needs a valid pluginval log; deleting it must FAIL
+G5 a plugin product (juce_add_plugin / .jucer / cited .vst3) needs a valid pluginval log that names the plugin it tested; deleting it must FAIL
 G7 dirty input (missing arg, binary DECISIONS.md, bad bytes in the netlist) => one `FAIL <reason>` line, rc != 0, no traceback.
 Usage: python3 -I kit/tests/test_gate_integrity.py <path/to/gmk.py>"""
 import hashlib, os, re, shutil, subprocess, sys, tempfile
@@ -50,7 +50,7 @@ def wr(p, t):
 
 
 LEVEL = ("=== 4B vs 4A ORACLE ({lv} dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n"
-         "H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n")
+         "H2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n")
 
 try:
     for d in ("netlist", "spice", "source", "sources/ev"):
@@ -59,7 +59,9 @@ try:
     wr("spice/models.lib", "* gmk: UNVERIFIED src=s_unv\n.MODEL D_TEST D (IS=1e-14 N=1.0 RS=1.0)\n")
     wr("sync_map.tsv", "R1\t-\tsource\tschematic\t10k\n")
     wr("source/ModelData.h", "constexpr double R1 = 10000.0;\n")
-    wr("sources/manifest.tsv", "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n")
+    wr("sources/sch.txt", "test drawing, sheet 1: the circuit of this test, drawn by hand\n")      # Gate `schematic:` (required by --release)
+    wr("sources/manifest.tsv", "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
+       f"sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n")
     rows = []
     for c_ in ("repo", "project", "designer-forum", "build-thread", "bench", "patent", "datasheet", "web"):
         if c_ in ("repo", "project"):
@@ -70,15 +72,17 @@ try:
                    f"# capture: tool=kit-fetch status=200 via=direct text_bytes={len(bd_)} body_sha={hashlib.sha256(bd_.encode()).hexdigest()}\n"
                    f"# quote: attack test page text with one quotable verbatim sentence\n# ---\n" + bd_).encode("utf-8")
             tl_ = "kit-fetch"
+            from gmk.sources import _ledger_add; _ledger_add(P, f"S_{c_}", "atk", hashlib.sha256(bd_.encode("utf-8")).hexdigest())      # as `sources fetch` does
         open(os.path.join(P, "sources", "ev", f"{c_}.txt"), "wb").write(ev_)
         rows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
     wr("sources/search_log.tsv", "\n".join(rows) + "\n")
     wr("DECISIONS.md",
-       "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n- sources: sources/manifest.tsv\n"
+       "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n- sources: sources/manifest.tsv\n- schematic: sch\n"
        "- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n"
        "## Netlist (nguồn duy nhất)\n| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n")
     r = run("lock", "netlist/T.net", "--name", "R1", "--root", ".")
     assert r.returncode == 0, r.stdout + r.stderr
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(P, "netlist/T.net")
     nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
     stamp = gm.dsp_stamp_line(P)
     wr("verify_cpp_t.txt", f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n"
@@ -179,17 +183,38 @@ try:
     # ---- G5: plugin product needs a valid pluginval log (X16)
     wr("CMakeLists.txt", "juce_add_plugin(T FORMATS VST3)\n")
     r = run(*REL); must_fail("G5a plugin product (juce_add_plugin) without any pluginval log", r, r"pluginval")
-    wr("evidence/pluginval_t.txt", f"{stamp}\nStrictness level: 10\nSUCCESS\n")
+    NAMED = "# vst3 T.vst3 sha256 " + "0" * 16 + "\n"      # built and tested elsewhere: no T.vst3 on disk to compare with
+    wr("evidence/pluginval_t.txt", f"{stamp}\n{NAMED}Strictness level: 10\nSUCCESS\n")
     r = run(*REL); must("G5b plugin product with a valid log: PASS", r.returncode == 0, r)
     wr("evidence/pluginval_t.txt", "Strictness level: 10\nFAILED: crash\n")
     r = run(*REL); must_fail("G5c X16b log replaced by a failing one", r, r"pluginval")
-    wr("evidence/pluginval_t.txt", "Strictness level: 10\nSUCCESS\n"); wr("evidence/pluginval_old.txt", "Strictness level: 5\nSUCCESS\n")
+    wr("evidence/pluginval_t.txt", f"{NAMED}Strictness level: 10\nSUCCESS\n"); wr("evidence/pluginval_old.txt", f"{NAMED}Strictness level: 5\nSUCCESS\n")
     r = run(*REL); must_fail("G5d one valid log does not hide a bad one on disk", r, r"pluginval_old")
     os.remove(os.path.join(P, "CMakeLists.txt"))
     r = run(*REL); must("G5e not a plugin product (no CMake/jucer/vst3): pluginval stays optional", r.returncode == 0, r)
     reset()
     wr("T.jucer", "<JUCERPROJECT/>\n")
     r = run(*REL); must_fail("G5f Project.jucer counts as a plugin product", r, r"pluginval")
+    # which plugin the log is about: name and sha256, written by `gmk.py dsp-stamp --vst3` (Y9: a typed log for an empty Fake.vst3 passed check and freeze)
+    LOG = "Started validating: /somewhere/T.vst3\nStrictness level: 10\nSUCCESS\n"; SO = "build/T.vst3/Contents/x86_64-linux/T.so"
+    def stamped(path):
+        r_ = run("dsp-stamp", "--vst3", path); return r_, r_.stdout + LOG
+    wr("evidence/pluginval_t.txt", f"{stamp}\n{LOG}"); r = run(*REL); must_fail("G5g log that does not say which plugin", r, r"pluginval_t\.txt.*dsp-stamp --vst3")
+    wr(SO, "\x7fELF this build"); r_, good = stamped("build/T.vst3")
+    must("G5h dsp-stamp --vst3 prints the source stamp and the plugin line", r_.returncode == 0 and re.fullmatch(r"# dsp sha256 .*\n# vst3 T\.vst3 sha256 [0-9a-f]{16}\n", r_.stdout), r_)
+    wr("evidence/pluginval_t.txt", good); r = run(*REL); must("G5i log of the plugin on disk: PASS", r.returncode == 0, r)
+    wr(SO, "\x7fELF next build"); r = run(*REL); must_fail("G5j plugin built again after the log", r, r"STALE .*pluginval_t\.txt.*build/T\.vst3")
+    os.rename(os.path.join(P, "build/T.vst3"), os.path.join(P, "build/New.vst3")); r = run(*REL); must_fail("G5k only a plugin of another name on disk", r, r"New\.vst3")
+    shutil.rmtree(os.path.join(P, "build")); wr("evidence/pluginval_t.txt", good.replace("/somewhere/T.vst3", "/somewhere/Other.vst3")); r = run(*REL); must_fail("G5l pluginval ran on another plugin than the line names", r, r"Other\.vst3")
+    reset()
+    for tag, make in (("an empty file", lambda: wr("Fake.vst3", "")), ("a folder without a binary", lambda: wr("Fake.vst3/Contents/moduleinfo.json", "{}"))):
+        make(); wr("DECISIONS.md", rd("DECISIONS.md") + "- Fake.vst3 evidence/pluginval_t.txt\n"); typed = f"{stamp}\nStrictness level: 10\nSUCCESS\n"
+        wr("evidence/pluginval_t.txt", typed); r = run(*REL); must_fail(f"G5m Y9 typed log, {tag}", r, r"pluginval_t\.txt")
+        r_, _ = stamped("Fake.vst3"); must(f"G5n dsp-stamp --vst3 refuses {tag}", r_.returncode == 2 and r_.stdout == "" and r_.stderr.startswith("FAIL") and len(r_.stderr.splitlines()) == 1, r_)
+        sys.path.insert(0, os.path.dirname(GMK)); from gmk.gate.validators import vst3_sha
+        wr("evidence/pluginval_t.txt", f"# vst3 Fake.vst3 sha256 {vst3_sha(os.path.join(P, 'Fake.vst3'))}\n{typed}"); r = run(*REL); must_fail(f"G5o Y9 typed log with the right sha of {tag}", r, r"no plugin binary")
+        reset()
+    r_ = run("dsp-stamp", "--vst3", "none.vst3"); must("G5p dsp-stamp --vst3 on a missing file", r_.returncode == 2 and "none.vst3" in r_.stderr and "Traceback" not in r_.stderr, r_)
     reset()
 
     # ---- G7: dirty input => one FAIL line, rc != 0, no traceback

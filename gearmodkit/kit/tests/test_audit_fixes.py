@@ -123,6 +123,60 @@ try:
         open(os.path.join(P, "tests", "cpu_ref.txt"), "a", encoding="utf8").write(bad + "\n")
         must_fail(f"F5.{i} verdict line {bad!r}", b, P, "--allow-accept")
 
+    # F14 (audit H5, X12c): a file cited in the last block whose verdict line fails is no PASS, whatever its name; a negative control must fail, ACCEPT works as elsewhere
+    def cite(p, rel, body, accept=False):
+        fp = os.path.join(p, rel); os.makedirs(os.path.dirname(fp), exist_ok=True)
+        open(fp, "w", encoding="utf8", newline="\n").write(body)
+        with open(os.path.join(p, "DECISIONS.md"), "a", encoding="utf8") as f:
+            f.write(f"- `{rel}`\n" + (f"- ACCEPT {rel} sha256={sha64(fp)[:8]}: read and judged by the engineer\n" if accept else ""))
+
+    def must_pass(name, p):
+        global ran
+        ran += 1
+        rc, out = check(b, p, "--allow-accept")
+        if rc != 0:
+            fails.append(f"{name}: expected rc=0, got {rc}\n" + "\n".join(l for l in out.splitlines() if "FAIL" in l)[-500:])
+
+    for rel, body in (("tests/curve_1N4148.txt", "# curve-check 1N4148\n=> FAIL curve-check 1N4148 max err 87%\n"), ("evidence/notes.md", "=> NOT FROZEN (1)\n"), ("tests/fr_compare.log", "=> S\u1eecA\n"),
+                      ("tests/mutation_ref.txt", "Mutation score: 19/20\n"), ("tests/mut.txt", "Mutation score: 3/20\n"), ("tests/mut5.txt", "Mutation score: 5/5\n")):
+        P = fresh(b); cite(P, rel, body)
+        must_fail(f"F14 cited {rel} {body.splitlines()[-1]!r}", b, P, "--allow-accept", reason=re.escape(os.path.basename(rel)) + r" holds .*ACCEPT")
+        P = fresh(b); cite(P, rel, body, accept=True); must_pass(f"F14 the same, ACCEPTed {rel}", P)
+    for rel, body in (("tests/negctrl_gain.txt", "=> S\u1eecA\n"), ("tests/mutation_ref.txt", "Mutation score: 20/20\n"), ("tests/curve_1N4148.txt", "=> PASS (max-err 5%)\n"),
+                      ("tests/notes.md", "The line `=> FAIL` in an older log was a typing error.\n")):
+        P = fresh(b); cite(P, rel, body); must_pass(f"F14 control {rel}", P)
+
+    # F15 (audit H1, Y2, Y3b): three level blocks are three DIFFERENT levels, and one of them is loud enough for the harmonics to be compared
+    A4 = ("tests/audit4b_ref.txt", "tests/audit4b_ref_p05.txt")
+    def levels(*pick):                                   # (block, level) of the shipped evidence -> evidence with these blocks
+        def fn(t):
+            head, *blk = re.split(r"(?m)^(?==== 4B vs 4A ORACLE)", t)
+            tail = re.search(r"(?m)^# took .*\Z", blk[-1], re.S); blk = [x.replace(tail.group(0), "") if tail else x for x in blk]
+            return head + "".join(re.sub(r"@ \S+ dBu", f"@ {lv} dBu", blk[i]).replace(re.search(r"THD (\S+) dBu", blk[i]).group(0), f"THD {lv} dBu") for i, lv in pick) + (tail.group(0) if tail else "")
+        return fn
+
+    for name, pick, reason in (("Y2 one level three times", ((2, "6"),) * 3, r"1 different level"), ("the same level written three ways", ((2, "6"), (2, "6.0"), (2, "+6")), r"1 different level"),
+                               ("Y3b every level under the ear floor", ((0, "-60"), (0, "-50"), (0, "-40")), r"no level with a harmonic above the ear floor.*--levels")):
+        P = fresh(b)
+        for f in A4: edit(P, f, levels(*pick))
+        must_fail(f"F15 {name}", b, P, "--allow-accept", reason=reason)
+    P = fresh(b); edit(P, A4[1], levels((0, "-20"))); must_pass("F15 control: the levels are counted over all files", P)
+
+    # F16 (audit H2, Y12b): a null judged on less than the audible band hides alias
+    for name, fn in (("--band 1500 in the command", lambda t: t.replace(" --levels ", " --band 1500 --levels ", 1)), ("--band=15000", lambda t: t.replace(" --levels ", " --band=15000 --levels ", 1)),
+                     ("the null line itself", lambda t: t.replace("band-limited to 20000 Hz", "band-limited to 1500 Hz"))):
+        P = fresh(b); edit(P, A4[0], fn); must_fail(f"F16 {name}", b, P, "--allow-accept", reason=r"audit4b_ref.txt.*without --band")
+    for band in ("20000", "0", "22000"):
+        P = fresh(b); edit(P, A4[0], lambda t: t.replace(" --levels ", f" --band {band} --levels ", 1)); must_pass(f"F16 control: --band {band}", P)
+
+    # F17 (audit H3, Y4): a product that is right at one position of a pot only
+    P = fresh(b); edit(P, "DECISIONS.md", lambda t: t.replace("`tests/audit4b_ref_p05.txt`", "a second file")); must_fail("F17 P1 at one position", b, P, "--allow-accept", reason=r"P1 only at 0\.6.*audit-4b .*P1=")
+    P = fresh(b); edit(P, A4[1], lambda t: t.replace("0.500000", "0.601000")); must_fail("F17 two positions 0.001 apart", b, P, "--allow-accept", reason=r"P1 only at 0\.6")
+    P = fresh(b)
+    for f in A4: edit(P, f, lambda t: re.sub(r"(?m)^pots: .*", "pots: NOT CHECKED (no tests/pots_probe.cpp)", t))
+    os.remove(os.path.join(P, "tests", "pots_probe.cpp")); must_pass("F17 control: no pot probe, positions read from --set", P)
+    edit(P, A4[1], lambda t: t.replace("P1=0.5", "P1=0.6")); must_fail("F17 no pot probe, one position", b, P, "--allow-accept", reason=r"P1 only at 0\.6")
+
     # F6 CPU: `% CPU` field was never read; Gate cpu_max_pct was not capped
     P = fresh(b)
     edit(P, "tests/cpu_ref.txt", lambda t: re.sub(r"[0-9.]+% CPU", "99.0% CPU", t, count=1))

@@ -412,3 +412,25 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 #171 (24/12) Commit `ea2f85e` xóa `STATE.md` và `docs/archive/` nhưng 6 file còn trỏ tới (`START_HERE.md` còn bảo agent mới đọc STATE để lấy plan), và luật §0e cùng danh sách hướng đã loại chỉ nằm trong file bị xóa (lặp #169). Cùng lượt gom Phase 1, phần hướng dẫn `dk regen` ở nhánh `feat/kit-no-handwork` bị rơi: lệnh có trong kit mà không file nào của gói slim nhắc tới (lặp #166). Chặn: trước khi xóa file, `git grep` tên file và chuyển luật sang file luật; lệnh kiểm ở `docs/HANDOFF.md` §4. Gom nhánh thì so cả file `.md`, không chỉ code.
 
 #172 (24/12) Coordinator mở 3 task song song (Phase 2.1, Phase 2.2 + 2.3, dọn docs và plan) khi plan chưa chốt. Bằng chứng: 19:41 Thang giao "hợp nhất ... revise plan, lock in"; 19:37 chính coordinator đã báo sổ việc 0/15 ô tick và START_HERE trỏ file đã xóa; 19:53 vẫn mở cả 3. Gốc: đọc "phân công nhiệm vụ luôn" thành "chạy hết cùng lúc", chỉ kiểm các task có đụng file nhau không, không kiểm việc nào cần kết quả của việc nào; lấy luôn danh sách việc của Gemini làm plan. Kèm: đổi thứ tự MP566 và Phase 2 hai lần trong 30 phút (lặp #164), mở 3 mũi khi #163 ghi tối đa 2. Chặn: trước khi mở task phải chỉ ra mục trong NEXT_AGENT_PROMPT.md và việc phải xong trước nó; không có thì không mở. Mặc định một task một lúc, chỉ song song khi plan ghi rõ. Prompt hay patch mới (của Thang hoặc LLM khác) thì xếp vào sổ trước, không chạy ngay. Đây là luật chữ, chưa có gate máy.
+
+> 24/12 tối đến 00:22 25/12: 51 tin của Thang về kit, 31 tin là nhắc hoặc hỏi lại chuyện đã dặn (dùng đồ có sẵn 11, plan 9, tới đâu rồi 8, chậm hoặc ngồi chờ 7, tự làm đi 6; một tin có thể thuộc hai nhóm; agent tự xếp nhóm). Các lỗi dưới đây là của coordinator, trừ khi ghi khác.
+
+#173 (24/12) Brief bài thi MP566 không ghi được dùng connector web. Mạng máy từ chối trang hãng, agent dự thi phải đoán dây nối cả mạch, nên lượt thi không so được với lần 1. Sau đó còn bảo Thang chỉnh Network access (22:07), trong khi Firecrawl mở được cả ba PDF ngay lần đầu, sha trùng bộ của lần 1. Thang 22:10: "Gọi connector ra, lý do lý trấu". Cổng áp dụng: Bước 0 của `gmk-adversarial-audit` (thiếu tài liệu nguồn thì không tính là đạt), bổ sung connector vào mẫu giao việc.
+
+#174 (24/12) Ra lệnh thi lại từ đầu lúc 22:11 dù lượt vừa xong đã đủ để rút danh sách lỗi, và plan lúc đó thành thi, sửa, thi, sửa, mỗi vòng một lần CI. Hủy lúc 22:18 (lặp #164). Cổng áp dụng: "mỗi đòn một lần" (kỷ luật 10), không chạy lại lượt dài khi chưa có câu hỏi mới.
+
+#175 (24/12) Thang nhắc superpowers đích danh 4 lần trong tối (18:53, 19:41, 19:48, 22:17), cộng lần 23/12 21:20, nhưng tới 22:18 chưa brief nào của coordinator ghi tên skill. Biết mà không chuyển xuống agent thì agent không dùng. Cổng áp dụng: TDD của superpowers cho người sửa, `gmk-adversarial-audit` cho người kiểm; brief ghi tên skill, báo cáo nêu test đỏ kèm rc.
+
+#176 (24/12) 22:21 xếp việc bỏ 24 dòng làm tay xuống CUỐI PR, sau fit curve và hph, dù số dòng làm tay chính là thước đo của kit. Thang phải hỏi "vẫn phải viết tay 1 đống mà" mới đổi. Cổng áp dụng: đích và thước đo ở sổ §1 đi trước việc đang dở.
+
+#177 (24-25/12) Dồn hết 18 lỗi, fit curve và hph cho một máy từ 22:33 tới 00:16, trong khi máy của người coi thi ngồi không. Trên máy bận, một agent nằm `sleep 580` rồi `sleep 560` đợi `audit-4b` MP566 đầy đủ (chạy từ 23:51) mà lượt thi cuối sẽ chạy lại. Coordinator chỉ biết khi Thang hỏi "chậm quá vậy". Cổng áp dụng: kỷ luật 9 (lệnh nặng chạy nền, trong lúc đó làm việc nhẹ). Phần không đụng file nhau thì tách ra máy rảnh; #172 chỉ cấm song song khi plan chưa chốt.
+
+#178 (24/12) Nói số trước khi kiểm: "27 dòng do kit" (đếm lại là 24), "chưa tìm ra nguồn" của H3 MU524 (file nằm sẵn trong gears, lặp #1). Cổng áp dụng: zero-trust, kỷ luật 1: mỗi tuyên bố một lệnh, kể cả tuyên bố của chính coordinator.
+
+#179 (24/12) Đẩy việc vặt về Thang bốn lần: link Connect GitHub (đã connect sẵn), dán tin sang main channel, xóa tay 21 nhánh, chỉnh Network access. Ba trong bốn việc hoặc thừa hoặc agent tự làm được. Cổng áp dụng: tự làm hoặc dùng connector trước; việc vô hại thì để yên.
+
+#180 (24/12) Task lo PR #51 bỏ full selftest local vì máy thiếu `scipy`, `ngspice`, tưởng phải xin phép mới được cài. Cổng áp dụng: kỷ luật 7 (`NOT RUN` không phải `PASS`) và mục "Thiếu ngspice: thử cài trước khi ghi NOT RUN".
+
+#181 (25/12) Soạn cột "Chặn" cho #173 đến #180 bằng luật tự nghĩ ra, trong khi Thang đã có sẵn `gmk-adversarial-audit` (zero-trust, ba cổng, auditor không mang ngữ cảnh của người sửa, đối kháng) và coordinator vừa mở skill đó ra đọc. Kèm: giao "máy kiểm" cầm sẵn danh sách lỗi của bên sửa, nên không phải kiểm mù. Thang 00:26: "thôi ông lại bịa cách chặn ở đâu ra ? không đọc skill audit à?". Đã sửa: cột trên trỏ về đúng mục của skill; bản gộp phải qua đủ ba cổng do một agent mới, không ngữ cảnh, chạy.
+
+Gốc chung của #173 đến #181: coordinator phản ứng theo tin nhắn mới nhất và tự nghĩ luật, thay vì dùng quy trình Thang đã dựng. Không thêm luật mới; quy trình duy nhất để ra GO là ba cổng của `gmk-adversarial-audit`.
