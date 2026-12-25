@@ -254,21 +254,22 @@ def evaluate_anchor(net, targets_path, opt):
                 errs.append(f'{r["id"]}: {m} needs --in and --out (CLI or cond)')
                 continue
             at_mode = c.get('at', 'in').lower()
-            key = (b, s, cl, ni, no, ld, rs, core, f_hz, at_mode)
+            key = (b, s, cl, ni, no, ld, rs, core, f_hz, at_mode, '128' if m == 'out_dbu' and 'ref_f' in c else 'auto')      # a response needs no harmonics: 128 points a period keep 20 Hz quick
             thd_groups.setdefault(key, []).append(r)
             row_meta[r['id']] = key
+            if key[10] != 'auto': thd_groups.setdefault(key[:8] + (float(c['ref_f']), *key[9:]), []).append(r)      # response against ref_f, through transistors too
 
     if errs:
         return {'ok': False, 'errors': errs, 'results': [], 'assumptions': sorted(set(assumptions))}
 
     # Execute batched dk_sweep per unique THD/out_dbu condition
-    thd_vals = {}
+    thd_vals, short = {}, {}
     for key, grp in thd_groups.items():
-        b, s, cl, ni, no, ld, rs, core, f_hz, at_mode = key
+        b, s, cl, ni, no, ld, rs, core, f_hz, at_mode, ppc = key
         dk_opt = {
             '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
             '--models': base_models, '--load': ld, '--in': ni, '--out': no,
-            '--f': str(f_hz), '--per': 'auto', '--ana': '10', '--ppc': 'auto',
+            '--f': str(f_hz), '--per': 'auto', '--ana': '10', '--ppc': ppc,
             '--rs': str(rs), '--core': core, '--at': no if at_mode == 'out' else '',
             '--linearize': '', '--fit': opt.get('--fit', ''),
         }
@@ -276,7 +277,18 @@ def evaluate_anchor(net, targets_path, opt):
         per = per_auto(f_hz, 'auto')
         at = (dk_opt['--at'].split(',') + [None])[:2] if dk_opt['--at'] else None
         levels = sorted({r['in_dbu'] for r in grp})
-        sweep = dk_sweep(S, levels, per, 10, at)
+        if at:      # a printed output level: the drive comes from the gain at -60 dBu, else a stage with gain is calibrated while it clips
+            sweep = []; g0 = dk_sweep(S, [-60.0], per, 10)[0][2]
+            for lv in levels:
+                x, slope, last = lv - g0, 1.0, None
+                for _ in range(8):
+                    row = dk_sweep(S, [lv], per, 10, None, [math.sqrt(2) * 0.7746 * 10 ** (x / 20)])[0]
+                    if last: slope = (row[1] - last[1]) / (x - last[0])
+                    if abs(row[1] - lv) < 0.05 or slope < 0.03: break      # there, or clipped flat
+                    last = (x, row[1]); x += max(-20.0, min(20.0, (lv - row[1]) / slope))
+                if abs(row[1] - lv) > 0.3: short[(key, lv)] = row[1]
+                sweep.append(row)
+        else: sweep = dk_sweep(S, levels, per, 10)
         if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']:
             errs.append(f'dk sweep failed or non-convergent at f={f_hz:g}, set={s or "-"}')
         for lv, od, _g, h, settled, _amp in sweep:
@@ -306,6 +318,7 @@ def evaluate_anchor(net, targets_path, opt):
         if m in ('thd_pct', 'thd_max_pct', 'out_dbu'):
             t_p, o_d, settled = thd_vals[(row_meta[r['id']], r['in_dbu'])]
             meas = o_d if m == 'out_dbu' else t_p
+            if m == 'out_dbu' and 'ref_f' in c: meas -= thd_vals[(row_meta[r['id']][:8] + (float(c['ref_f']), *row_meta[r['id']][9:]), r['in_dbu'])][1]
             if not settled:
                 assumptions.append(f'{r["id"]}: harmonic window >0.3 dB unsettled')
         elif m == 'fr_db':
@@ -331,7 +344,7 @@ def evaluate_anchor(net, targets_path, opt):
                     scope = on_path if all_reached else fset
                     act_ = sorted(r_ for (_b, r_), (t_, _m, p_) in __import__('audit_netlist').read(net)[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE') and (not b or _b in (b, None)) and set(p_.values()) & scope)
                     if act_:
-                        sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(act_)} OPEN. Use metric `out_dbu` with in=<node>;out=<node> at a level below clip.')
+                        sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(act_)} OPEN. Use metric `out_dbu` with ref_f=<Hz> (in_dbu -60) or in=<node>;out=<node> at a level below clip.')
                     if not reached:
                         return None
                     ac_cache[k_ac] = (el, src_p, dst_p)
@@ -477,6 +490,7 @@ def evaluate_anchor(net, targets_path, opt):
             meas = gm['gr_ss_db'] if m == 'gr_db' else gm['tau_atk_ms'] if m == 'tau_atk_ms' else gm['tau_rel_ms']
 
         ok_r, delta_s, tol_s, snote = _tol_check(m, meas, r['target'], r['tol_raw'])
+        if m in ('thd_pct', 'thd_max_pct') and (row_meta[r['id']], r['in_dbu']) in short: ok_r, snote = False, f'the output reaches {short[(row_meta[r["id"]], r["in_dbu"])]:.1f} dBu, not the printed {r["in_dbu"]:g}'
         results.append({
             'id': r['id'], 'metric': m, 'role': r['role'], 'in_dbu': r['in_dbu'],
             'cond': r['cond_raw'], 'measured': meas, 'target': r['target'],
@@ -678,6 +692,7 @@ def cmd_anchor(a):
     tolerance = max(kit default, step/2); a step coarser than the last digit of target is refused.
     Several netlists (guessed wirings, value variants): all are run in parallel and printed as one table, fewest failed targets first, then the smallest RMS error
     (each error in units of its tolerance); rc 0 only if the best one passes all.
+    cond `at=out`: in_dbu is the level at --out, as makers print it; `ref_f=<Hz>` in an out_dbu row: the level against the one at ref_f, the response of a circuit with transistors.
     A tp_v row on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself."""
     if a and a[0] == 'specs':
         from gmk.specs import cmd_specs
