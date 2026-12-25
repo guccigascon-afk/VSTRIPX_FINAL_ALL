@@ -13,6 +13,8 @@ _LV = rf'(?<![\d.])({_NUM})\s*[dD][bB]([uUvVmM])(?![A-Za-z/])'; _DB = rf'(?<![\d
 _CH = r'(?:mic\w*|line|inst\w*|di|hi-?z|main|unbal\w*|direct|headphone)(?: (?:in|out)put)?(?: level)?'               # a channel of the machine: `INST: 14dB` goes on with the label above it
 _HEAD = re.compile(r'(?:(?:main|mic\w*|line|overall|total|harmonic|max\w*\.?|peak) )*(?:frequency (?:response|range)|bandwidth|(?:distortion|t\.?h\.?d\b\.?)(?: ?(?:and|&|\+|/) ?n(?:oise)?\b)?|gain(?: range)?|(?:in|out)put level(?: before clip\w*)?|max\w*\.? (?:in|out)put|clip\w* level)(?: ?\([^()]*\)|,? with\w* [\w ]{2,25})*:?', re.I)
 _PROSE = r'\b(?:the|is|are|was|were|will|you|your|that|which|when|this|it|should|we|can)\b'
+_SUM = rf'{_U}\s*dB\s*(?:\([^()]*\)\s*)?\+\s*{_U}\s*dB\b(?!\s*/)'                                            # `6dB (input) + 35dB (stage 1) = 41dB`: a term is no gain
+_FORUM = re.compile(r'\bforums?\b|/threads?/|[?&]topic=|viewtopic|showthread|reddit\.com|\breviews?\b', re.I); _POST = re.compile(r'(?m)^\W*(?:Reply #\d|Posts:\W*\d|Quote from\b)')
 LOW = ' (ĐOÁN: printed as `>`, read as at most)'
 GUESS = ' (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)'
 def num(s): s = re.sub(r'[\s±+]', '', s); return float(s.replace(',', '') if re.search(r'[1-9]\d{0,2}(?:,\d{3})+$', s) else s.replace(',', '.'))
@@ -74,7 +76,7 @@ def _fr(v):
 
 def _gain(lines):
     """-> [(text, highest gain, tolerance or None)], one per channel."""
-    val = [l for l in lines if re.search(_DB, paren(l), re.I)]; ch = [l for l in val if re.match(_CH + r'\s*:', l, re.I)]
+    lines = [l if not re.search(_SUM, l, re.I) else l.rsplit('=', 1)[1] if '=' in l else '' for l in lines]; val = [l for l in lines if re.search(_DB, paren(l), re.I)]; ch = [l for l in val if re.match(_CH + r'\s*:', l, re.I)]
     if not val: return []
     top = next((l for l in val if re.search(r'\bmax', l, re.I)), val[0]) if not ch else val[0]; t = ' '.join([l for l in lines[:lines.index(top)] if l not in val] + [top] + [l for l in ch if l is not top]); out = []
     for p in re.split(rf'(?=\b{_CH}\s*:)|;', t, flags=re.I):
@@ -150,7 +152,8 @@ def printed_specs(root, unread=None, ocr=False):
     dec = find_ledger(root, None)[0]; cfg = gate_cfg(read_text(dec)) if dec else {}; gear = _gap_items(root)[0]; out = []; unread = [] if unread is None else unread
     man = load_manifest(os.path.join(root, (cfg.get('sources') or ['sources/manifest.tsv'])[0]), root)[0] or {}
     seen = {os.path.realpath(os.path.join(root, e.get('target') or '')) for e in man.values()}
-    pages = [(os.path.splitext(os.path.basename(f))[0], {'kind': 'page', 'target': os.path.relpath(f, root).replace(os.sep, '/')}) for f in sorted(glob.glob(os.path.join(glob.escape(root), 'sources', 'ev', '*.txt'))) if os.path.realpath(f) not in seen]
+    pages = [(os.path.splitext(os.path.basename(f))[0], {'kind': 'page', 'note': '', 'target': os.path.relpath(f, root).replace(os.sep, '/')}) for f in sorted(glob.glob(os.path.join(glob.escape(root), 'sources', 'ev', '*.txt'))) if os.path.realpath(f) not in seen]
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); urls = {c[5]: c[2] for c in (l.split('\t') for l in (read_text(lp).splitlines() if os.path.isfile(lp) else [])) if len(c) > 5}
     for sid, e in [*sorted(man.items()), *pages]:
         if e['kind'] == 'page' and any(x[1] != 'scan' for x in out): break      # saved pages count only while no source of the project prints a number of the machine
         p = os.path.join(root, e.get('target') or '')
@@ -167,6 +170,8 @@ def printed_specs(root, unread=None, ocr=False):
             why = f'does not name {gear}' + (f', yet holds {len(new)} number(s)' if new else '') if text.strip() else f'{n} page(s) without text, a scan: `--ocr`, or read it by eye' if n else 'no text, a picture or a damaged file: read it by eye'
             if scan and new: out.append((sid, 'scan', n, f'{sid} {why}: if it is this machine, write its name into {e["target"]}.txt, else `# skip {sid} scan {n}: <what it is>`', None)); continue
             unread.append(f'{sid} ({why})'); continue
+        if new and (_POST.search(text) or not p.lower().endswith('.pdf') and _FORUM.search(f'{urls.get(e["target"], "")} {e["note"]}')):
+            unread.append(f'{sid} (a forum post or a review, not a document of the maker: {len(new)} number(s) left to you: ' + ', '.join(f'{x[1]} {g(x[2])}' for x in new[:8]) + ')'); continue
         if scan: new = [(*x[:3], f'{x[3]} (read by OCR: compare with the page)', '# OCR ' + x[4]) for x in new]
         if not new: unread.append(f'{sid} (names {gear}, no number found)')
         if e['kind'] == 'page' and new: new = [(sid, 'page', 0.0, f'the saved page {e["target"]} prints {len(new)} number(s) of the machine: first `gmk.py sources add <id> {e["target"]} --page 1`', None)]

@@ -127,6 +127,18 @@ os.remove(P + '/sources/scan.pdf.txt'); W('targets.tsv', '# skip scan scan 3: re
 W('sources/ds2.pdf.txt', 'Specifications\nGain: 45 dB\n'); d = run('anchor', 'specs')[1]; chk('a scan whose pages hold numbers but not the name of the machine: said, with what to do', re.search(r'ds2 .*does not name XQ700, yet holds 1 number\(s\).*ds2\.pdf\.txt', d) and 'NOT A RESULT' in d and 'yet holds 1' in s0(), d)
 W('sources/ds2.pdf.txt', 'The XQ-7OO\nGain: 45 dB\n'); d = run('anchor', 'specs')[1]; chk('the name as OCR reads it (O for 0) and with a hyphen', '# OCR M1\t' in d and '-45' in d, d); W('sources/ds2.pdf.txt', 'x\n')
 W('sources/dr.pdf', pdf(1)); run('sources', 'add', 'dr', 'sources/dr.pdf', '--page', '1', '--drawing'); chk('NEG a drawing without text is listed, S0 does not ask', 'dr (1 page(s) without text' in run('anchor', 'specs')[1] and '--ocr' not in s0(), run('anchor', 'specs')[1])
+# one term of a sum is no gain (designer's post on the MP573); the prose of a forum post or a review is not drafted, whoever wrote it
+SUM = 'Total max gain: 6dB (input TX) + 35dB (stage 1) + 25dB (stage 2) + 4dB (output TX) = 70dB'
+d = two(SUM, 'nothing'); chk('a sum in a document of the maker: the value after `=`', {x[2:5] for x in rows_of(d)} == {('f=1000', '-70', '0')}, d)
+d = two('Gain: 40 dB + 20 dB', 'nothing'); chk('NEG a sum without its result gives no row', not rows_of(d), d)
+d = two('Gain: 40 dB (45 dB max)\nDI gain range: -10 dB to +48 dB', 'nothing'); chk('NEG brackets and ranges are no sums', {x[3] for x in rows_of(d)} == {'-40', '-48'}, d)
+two('nothing', 'nothing'); run('sources', 'add', 'scan', 'sources/n.txt', '--page', '1')
+W('sources/post.txt', 'XQ700 is there!\n' + SUM + '\nFrequency response: 20 Hz - 20 kHz +/-1 dB\n')
+for note, forum in (('designer, https://groupdiy.com/threads/xq700-is-there.40529', 1), ('Sound On Sound Apr 2012 review', 1), ('https://www.maker.com/xq700.html', 0)):
+    run('sources', 'add', 'post', 'sources/post.txt', '--page', '1', '--note', note); d = run('anchor', 'specs')[1]
+    chk(('a forum post or a review: no row, the numbers are named: ' if forum else 'NEG the page of the maker is still read: ') + note, (not rows_of(d) and re.search(r'post \(a forum post or a review.*3 number\(s\).*gain 70', d) and 'anchor specs' not in s0()) if forum else len(rows_of(d)) == 3, d)
+W('sources/post.txt', 'XQ700 is there!\nReply #3\nPosts: 15\nGain: 40 dB\n'); run('sources', 'add', 'post', 'sources/post.txt', '--page', '1'); d = run('anchor', 'specs')[1]; chk('a forum page is known by its own marks when the note says nothing', not rows_of(d), d)
+W('sources/post.txt', 'nothing\n'); run('sources', 'add', 'post', 'sources/post.txt', '--page', '1')
 # the drafted rows are rows that `anchor` runs, on a circuit with a transistor, and S0 asks for nothing more
 table('XQ700\nFrequency response: 20 Hz - 20 kHz +/-1 dB\nMaximum output level: -20 dBu (1 % THD)'); os.makedirs(P + '/netlist', exist_ok=True); W('targets.tsv', run('anchor', 'specs')[1])
 W('netlist/Q.net', '.section MAIN 1\nC1 C 10u 1=IN 2=B\nR1 R 100k 1=VCC 2=B\nR2 R 100k 1=B 2=0V\nQ1 NPN 2N3904 C=VCC B=B E=OUT\nR3 R 1k 1=OUT 2=0V\n'); W('sync_map.tsv', 'VCC\t-\ttyped\tVERIFIED\t15\n')
