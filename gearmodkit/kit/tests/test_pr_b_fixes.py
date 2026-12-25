@@ -293,6 +293,15 @@ class TestSelftestHeavyTests(unittest.TestCase):
     def test_release_attacks_in_heavy_tests(self):
         self.assertIn('test_release_attacks.py', gmk_selftest.HEAVY_TESTS)
 
+    def test_a_test_over_its_time_fails_by_name_and_leaves_the_others(self):
+        with tempfile.TemporaryDirectory() as td:
+            for f, body in (('test_slow.py', 'import time; print("step 7", flush=True); time.sleep(30)'), ('test_ok.py', 'pass')):
+                open(os.path.join(td, f), 'w', encoding='utf-8').write(body)
+            with mock.patch.object(gmk_selftest, 'TEST_LIMIT_S', 2, create=True):
+                got = [gmk_selftest._run_one_standalone_test((f, os.path.join(td, f), GMK, td)) for f in ('test_slow.py', 'test_ok.py')]
+        self.assertEqual([(f, ok) for f, ok, _ in got], [('test_slow.py', False), ('test_ok.py', True)])
+        self.assertIn('2 s', got[0][2]); self.assertIn('step 7', got[0][2])
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0]])

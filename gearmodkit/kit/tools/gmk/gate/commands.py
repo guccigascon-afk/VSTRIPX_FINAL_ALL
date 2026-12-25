@@ -21,7 +21,7 @@ from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate
 from gmk.gate.wrapper_gate import wrapper_lines
 
 XFMR_FIT = re.compile(r'\w+_(LM|SAT|K|C)')                 # transformer constants that a curve or a measurement decides
-BOUND_TXT = re.compile(r"\b(?:at (?:least|most)|min(?:\.|imum)?(?!\w)|max(?:\.|imum)?(?!\w)|or more|no (?:less|more) than|less than|under|below|toi (?:thieu|da))|tối (?:thiểu|đa)|ít nhất|(?:(?<![-=<>])[<>]=?|[≤≥])\s*[\d.,]+(?!\s*%(?!\s*(?:THD|distortion|méo))|[\d.,])|(?:\+/-|±)\s*[\d.]+\s*dB", re.I)      # a percentage counts only as distortion: "halves within ≤3 %" is a measurement
+BOUND_TXT = re.compile(r"\b(?:at (?:least|most)|min(?:\.|imum)?(?!\w)|max(?:\.|imum)?(?!\w)|or more|no less than|(?:no more than|less than|under|below)\s*[\d.,]+\s*%\s*(?:THD|distortion|méo)|toi (?:thieu|da))|tối (?:thiểu|đa)|ít nhất|(?:(?<![-=<>])[<>]=?|[≤≥])\s*[\d.,]+(?!\s*%(?!\s*(?:THD|distortion|méo))|[\d.,])|(?:\+/-|±)\s*[\d.]+\s*dB", re.I)      # a percentage counts only as distortion: "halves within ≤3 %" is a measurement
 
 
 def gap_unwritten(report, ledger):
