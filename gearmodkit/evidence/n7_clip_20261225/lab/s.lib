@@ -1,0 +1,8 @@
+* gmk: UNVERIFIED src=synthetic range="t"
+.MODEL QS npn (IS=1.6e-14 BF=400 BR=8 NF=1 NR=1 VAF=70 RB=300 RC=0.5 RE=0.6 VBBE=8 NBBE=1 IBBE=1e-05)
+* gmk: UNVERIFIED src=synthetic range="t"
+.MODEL QP npn (IS=1.2e-11 BF=200 NF=1 VAF=100 RB=0.06 RE=0.05 VBBE=6 NBBE=1 IBBE=1e-05)
+* gmk: UNVERIFIED src=synthetic range="t"
+.MODEL FASTAMP OPAMP (A0=1e5 GBW=10e6 VHR=2.0 SR=13e6)
+* gmk: UNVERIFIED src=synthetic range="t"
+.MODEL DS D (IS=2.5e-9 N=1.75 RS=0.5)

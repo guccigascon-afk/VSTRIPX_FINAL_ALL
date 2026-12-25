@@ -1,0 +1,20 @@
+$ python3 split.py mp573p1_base 13.794 0
+mp573p1_base level 0.0 NMR dB, ref 64 x | signals ['3 tones 1.2/2.', 'sawtooth lead ', 'cymbal noise 5', 'solo high note']
+  2x plain                 +8.2     -0.4    +19.7    +44.5  cpu 26.04 21.17 35.11 42.17 fails ['0', '0', '0', '0']
+  4x plain                -11.2    -14.0    +14.5    +23.0  cpu 31.66 21.82 51.53 31.37 fails ['0', '0', '0', '0']
+  8x plain                -24.7    -25.0     +7.5     +4.1  cpu 49.25 34.15 57.54 46.34 fails ['0', '0', '0', '0']
+ 16x plain                -37.6    -36.9    -19.6    -16.0  cpu 92.16 94.15 93.39 83.93 fails ['0', '0', '0', '0']
+ 32x plain                -58.6    -50.2    -33.0    -22.0  cpu 216.70 123.25 235.59 120.32 fails ['0', '0', '0', '0']
+  2x exact ODE, kernel 0    +12.1     +2.3    +17.1    +39.2
+  2x exact ODE, kernel 1     -8.7    -17.0    -11.0     +1.8
+  2x exact ODE, kernel 2    -26.1    -34.7    -28.2    -23.6
+  2x exact ODE, kernel 4    -50.1    -48.3    -46.2    -23.6
+  4x exact ODE, kernel 0     -1.6     -0.7     +7.1    +26.5
+  4x exact ODE, kernel 1    -26.0    -26.1    -27.6    -20.1
+  4x exact ODE, kernel 2    -55.1    -50.3    -52.1    -45.8
+  4x exact ODE, kernel 4    -63.0    -60.7    -66.0    -57.7
+  8x exact ODE, kernel 0    -18.8    -20.9    -12.4    +12.7
+  8x exact ODE, kernel 1    -67.9    -52.4    -53.2    -36.0
+  8x exact ODE, kernel 2   -999.0   -999.0   -999.0   -999.0
+  8x exact ODE, kernel 4   -999.0   -999.0   -999.0   -999.0
+rc=0

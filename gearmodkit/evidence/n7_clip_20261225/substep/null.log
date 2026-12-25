@@ -1,0 +1,5 @@
+plain 4x eps 1e-09: null     -5     -5     -5     -5     -5     -5
+plain 8x eps 1e-09: null     -5     -4     -4     -4     -5     -4
+plain 16x eps 1e-09: null    -17    -17    -17    -17    -16    -16
+plain 32x eps 1e-09: null   -155   -161   -150   -132   -130   -117
+plain 64x eps 1e-09: null   -177   -175   -175   -175   -175   -175

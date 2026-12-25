@@ -1,0 +1,7 @@
+.section MAIN 1
+R1 R 1k 1=IN 2=A
+C1 C 10n 1=A 2=0V
+D1 D DS A=A K=0V
+D2 D DS A=0V K=A
+C2 C 100n 1=A 2=OUT
+R2 R 47k 1=OUT 2=0V

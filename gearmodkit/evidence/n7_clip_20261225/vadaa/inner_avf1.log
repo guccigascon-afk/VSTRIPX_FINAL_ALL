@@ -1,0 +1,26 @@
+$ inner.py avf1 diode,opclip
+diode    outer 2x inner  1 (total   2x) kernel 1:    +3.9    +1.7   +12.1   +36.0 | fails 0 cpu 266.7
+diode    outer 2x inner  1 (total   2x) kernel 2:    +3.9    +1.7   +12.1   +36.0 | fails 0 cpu 266.7
+diode    outer 2x inner  2 (total   4x) kernel 1:   -18.9   -23.3    -7.8   +11.6 | fails 0 cpu 317.6
+diode    outer 2x inner  2 (total   4x) kernel 2:   -19.7   -23.4    -7.8   +11.6 | fails 0 cpu 317.6
+diode    outer 4x inner  1 (total   4x) kernel 1:   -19.8   -23.6    -7.8   +11.6 | fails 0 cpu 317.6
+diode    outer 4x inner  1 (total   4x) kernel 2:   -19.8   -23.6    -7.8   +11.6 | fails 0 cpu 317.6
+diode    outer 2x inner  4 (total   8x) kernel 1:   -19.9   -30.5   -20.5    -4.1 | fails 0 cpu 552.2
+diode    outer 2x inner  4 (total   8x) kernel 2:   -34.4   -34.5   -29.6   -12.1 | fails 0 cpu 552.2
+diode    outer 4x inner  2 (total   8x) kernel 1:   -38.0   -35.1   -29.6   -12.1 | fails 0 cpu 552.2
+diode    outer 4x inner  2 (total   8x) kernel 2:   -38.1   -35.1   -28.5   -12.1 | fails 0 cpu 552.2
+diode    outer 4x inner  4 (total  16x) kernel 1:   -45.8   -47.2   -39.5   -38.6 | fails 0 cpu 1011.0
+diode    outer 4x inner  4 (total  16x) kernel 2:   -51.0   -47.2   -44.4   -62.8 | fails 0 cpu 1011.0
+opclip   outer 2x inner  1 (total   2x) kernel 1:   +14.0   +16.3   +19.1   +40.4 | fails 0 cpu 317.0
+opclip   outer 2x inner  1 (total   2x) kernel 2:   +14.0   +16.3   +19.1   +40.4 | fails 0 cpu 317.0
+opclip   outer 2x inner  2 (total   4x) kernel 1:    +2.8    +1.4    +7.3    +6.5 | fails 0 cpu 776.5
+opclip   outer 2x inner  2 (total   4x) kernel 2:    +2.8    +1.4    +7.3    +6.5 | fails 0 cpu 776.5
+opclip   outer 4x inner  1 (total   4x) kernel 1:    +2.8    +1.4    +7.3    +6.5 | fails 0 cpu 776.5
+opclip   outer 4x inner  1 (total   4x) kernel 2:    +2.8    +1.4    +7.3    +6.5 | fails 0 cpu 776.5
+opclip   outer 2x inner  4 (total   8x) kernel 1:   -13.3   -10.4    -5.6    +4.2 | fails 0 cpu 1084.9
+opclip   outer 2x inner  4 (total   8x) kernel 2:   -15.2   -11.1    -5.9    +2.4 | fails 0 cpu 1084.9
+opclip   outer 4x inner  2 (total   8x) kernel 1:   -15.3   -11.0    -5.9    +2.4 | fails 0 cpu 1084.9
+opclip   outer 4x inner  2 (total   8x) kernel 2:   -15.3   -11.0    -5.9    +2.4 | fails 0 cpu 1084.9
+opclip   outer 4x inner  4 (total  16x) kernel 1:   -27.3   -23.4   -18.5   -24.0 | fails 0 cpu 2053.4
+opclip   outer 4x inner  4 (total  16x) kernel 2:   -27.7   -23.4   -18.5   -24.0 | fails 0 cpu 2053.4
+rc=0

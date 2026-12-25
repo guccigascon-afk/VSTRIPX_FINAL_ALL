@@ -1,0 +1,8 @@
+$ python3 lab/score.py lab/plain.cpp /home/claude/lanes/N7/gearmodkit/kit/templates --k 4 --cases chaos,opclip,diode,mp573p1,mp573
+runner /home/claude/lanes/log_N7/work/lab/plain.cpp [] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+FAIL chaos     4x NMR   -12.0   -16.5   +14.8    +9.4 | 1e-9 null   -173 dB | 20 kHz -0.029 dB (plain -0.029) | fails 0
+FAIL opclip    4x NMR   -14.4   -14.3    +2.7   +18.2 | 1e-9 null   -197 dB | 20 kHz -0.004 dB (plain -0.004) | fails 0
+FAIL diode     4x NMR   -23.5   -23.7   -10.2    +3.2 | 1e-9 null   -187 dB | 20 kHz -0.194 dB (plain -0.194) | fails 0
+FAIL mp573p1   4x NMR   -11.2   -14.0   +14.5   +23.0 | 1e-9 null     -8 dB | 20 kHz -0.023 dB (plain -0.023) | fails 0
+PASS mp573     4x NMR   -15.3   -20.4    -2.5   -16.4 | 1e-9 null   -177 dB | 20 kHz -0.023 dB (plain -0.023) | fails 0
+rc=1

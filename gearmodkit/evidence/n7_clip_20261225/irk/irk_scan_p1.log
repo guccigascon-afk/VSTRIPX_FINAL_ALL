@@ -1,0 +1,12 @@
+$ python3 lab/score.py irk/irk.cpp /home/claude/lanes/N7/gearmodkit/kit/templates --k 4 --cases mp573p1 --defs -DSCHEME=1,-DMSUB=2
+runner /home/claude/lanes/log_N7/work/irk/irk.cpp ['-DSCHEME=1', '-DMSUB=2'] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+PASS mp573p1   4x NMR   -32.1   -32.6   -14.8    -2.8 | 1e-9 null   -183 dB | 20 kHz -0.004 dB (plain -0.023) | fails 0
+rc=0
+$ python3 lab/score.py irk/irk.cpp /home/claude/lanes/N7/gearmodkit/kit/templates --k 4 --cases mp573p1 --defs -DSCHEME=1,-DMSUB=4
+runner /home/claude/lanes/log_N7/work/irk/irk.cpp ['-DSCHEME=1', '-DMSUB=4'] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+PASS mp573p1   4x NMR   -47.1   -44.6   -29.2   -22.8 | 1e-9 null   -183 dB | 20 kHz -0.001 dB (plain -0.023) | fails 0
+rc=0
+$ python3 lab/score.py irk/irk.cpp /home/claude/lanes/N7/gearmodkit/kit/templates --k 4 --cases mp573p1 --defs -DSCHEME=0,-DMSUB=8
+runner /home/claude/lanes/log_N7/work/irk/irk.cpp ['-DSCHEME=0', '-DMSUB=8'] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+PASS mp573p1   4x NMR   -45.1   -48.6   -33.0   -22.0 | 1e-9 null   -131 dB | 20 kHz -0.000 dB (plain -0.023) | fails 0
+rc=0

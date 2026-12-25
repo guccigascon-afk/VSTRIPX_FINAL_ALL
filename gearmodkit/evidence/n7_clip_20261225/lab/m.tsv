@@ -1,0 +1,8 @@
+VPM	-	fixture	set	24
+T2_LM	-	fixture	set	0.65
+T2_K	-	fixture	set	0.9996
+T2_DCR_P	-	fixture	set	16
+T2_DCR_S	-	fixture	set	43
+T2_SAT	-	fixture	set	0.03
+V+	-	fixture	set	15
+V-	-	fixture	set	-15

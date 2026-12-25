@@ -1,0 +1,53 @@
+runner /mnt/attach/project-files/audit_2512/n7_goc/vadaa/poly1.cpp [] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+poly1.cpp_diode_7b43c0 96000.0 1.i solves/sample 4.27 | per level 1.000 1.033 1.199 0.735 0.306
+poly1.cpp_diode_7b43c0 96000.0 4.i solves/sample 1.00 | per level 1.000 0.000 0.000 0.000 0.000
+poly1.cpp_diode_7b43c0 96000.0 3.i solves/sample 7.23 | per level 1.000 1.413 1.780 1.867 1.165
+poly1.cpp_diode_7b43c0 96000.0 0.i solves/sample 8.13 | per level 1.000 1.499 2.118 2.220 1.296
+poly1.cpp_diode_7b43c0 96000.0 2.i solves/sample 13.08 | per level 1.000 1.690 2.744 3.882 3.769
+poly1.cpp_diode_7b43c0 96000.0 5.i solves/sample 18.62 | per level 1.000 1.750 3.125 5.375 7.375
+poly1.cpp_diode_7b43c0 96000.0 6.i solves/sample 18.62 | per level 1.000 1.750 3.125 5.375 7.375
+poly1.cpp_diode_7b43c0 96000.0 0.i solves/sample 8.13 | per level 1.000 1.499 2.118 2.220 1.296
+poly1.cpp_diode_7b43c0 96000.0 1.i solves/sample 4.27 | per level 1.000 1.033 1.199 0.735 0.306
+poly1.cpp_diode_7b43c0 96000.0 2.i solves/sample 13.08 | per level 1.000 1.690 2.744 3.882 3.769
+poly1.cpp_diode_7b43c0 96000.0 3.i solves/sample 7.23 | per level 1.000 1.413 1.780 1.867 1.165
+poly1.cpp_diode_7b43c0 96000.0 4.i solves/sample 1.00 | per level 1.000 0.000 0.000 0.000 0.000
+FAIL diode     2x NMR    +4.9    +5.8    +7.9    +6.7 | 1e-9 null   -192 dB | 20 kHz -0.883 dB (plain -0.883) | fails 0 | CPU % mono 32.3 13.7 47.1 25.2 quiet 2.6
+poly1.cpp_diode_7b43c0 192000.0 1.i solves/sample 2.13 | per level 1.000 0.605 0.368 0.153 0.000
+poly1.cpp_diode_7b43c0 192000.0 3.i solves/sample 3.66 | per level 1.000 0.889 0.933 0.583 0.253
+poly1.cpp_diode_7b43c0 192000.0 4.i solves/sample 1.00 | per level 1.000 0.000 0.000 0.000 0.000
+poly1.cpp_diode_7b43c0 192000.0 0.i solves/sample 4.06 | per level 1.000 1.063 1.111 0.648 0.239
+poly1.cpp_diode_7b43c0 192000.0 2.i solves/sample 6.95 | per level 1.000 1.406 1.953 1.888 0.704
+poly1.cpp_diode_7b43c0 192000.0 5.i solves/sample 12.81 | per level 1.000 1.687 2.812 3.500 3.812
+poly1.cpp_diode_7b43c0 192000.0 6.i solves/sample 12.81 | per level 1.000 1.687 2.812 3.500 3.812
+poly1.cpp_diode_7b43c0 192000.0 0.i solves/sample 4.06 | per level 1.000 1.063 1.111 0.648 0.239
+poly1.cpp_diode_7b43c0 192000.0 1.i solves/sample 2.13 | per level 1.000 0.605 0.368 0.153 0.000
+poly1.cpp_diode_7b43c0 192000.0 2.i solves/sample 6.95 | per level 1.000 1.406 1.953 1.888 0.704
+poly1.cpp_diode_7b43c0 192000.0 3.i solves/sample 3.66 | per level 1.000 0.889 0.933 0.583 0.253
+poly1.cpp_diode_7b43c0 192000.0 4.i solves/sample 1.00 | per level 1.000 0.000 0.000 0.000 0.000
+PASS diode     4x NMR    -8.6   -12.8    -9.0    -9.4 | 1e-9 null   -191 dB | 20 kHz -0.194 dB (plain -0.194) | fails 0 | CPU % mono 41.7 21.1 47.9 26.9 quiet 9.6
+poly1.cpp_opclip_7b43c 96000.0 1.i solves/sample 2.84 | per level 1.000 0.366 0.429 0.510 0.534
+poly1.cpp_opclip_7b43c 96000.0 4.i solves/sample 1.00 | per level 1.000 0.000 0.000 0.000 0.000
+poly1.cpp_opclip_7b43c 96000.0 3.i solves/sample 4.31 | per level 1.000 0.504 0.719 0.943 1.148
+poly1.cpp_opclip_7b43c 96000.0 0.i solves/sample 5.14 | per level 1.000 0.693 0.946 1.175 1.327
+poly1.cpp_opclip_7b43c 96000.0 2.i solves/sample 8.69 | per level 1.000 1.149 1.653 2.227 2.658
+poly1.cpp_opclip_7b43c 96000.0 5.i solves/sample 9.75 | per level 1.000 1.125 1.500 2.250 3.875
+poly1.cpp_opclip_7b43c 96000.0 6.i solves/sample 9.75 | per level 1.000 1.125 1.500 2.250 3.875
+poly1.cpp_opclip_7b43c 96000.0 0.i solves/sample 5.14 | per level 1.000 0.693 0.946 1.175 1.327
+poly1.cpp_opclip_7b43c 96000.0 1.i solves/sample 2.84 | per level 1.000 0.366 0.429 0.510 0.534
+poly1.cpp_opclip_7b43c 96000.0 2.i solves/sample 8.69 | per level 1.000 1.149 1.653 2.227 2.658
+poly1.cpp_opclip_7b43c 96000.0 3.i solves/sample 4.31 | per level 1.000 0.504 0.719 0.943 1.148
+poly1.cpp_opclip_7b43c 96000.0 4.i solves/sample 1.00 | per level 1.000 0.000 0.000 0.000 0.000
+FAIL opclip    2x NMR    +4.9    +1.4    +7.8    +6.9 | 1e-9 null   -188 dB | 20 kHz -0.022 dB (plain -0.022) | fails 0 | CPU % mono 40.7 20.6 60.6 29.5 quiet 6.2
+poly1.cpp_opclip_7b43c 192000.0 1.i solves/sample 1.87 | per level 1.000 0.217 0.256 0.267 0.134
+poly1.cpp_opclip_7b43c 192000.0 3.i solves/sample 3.03 | per level 1.000 0.362 0.475 0.580 0.611
+poly1.cpp_opclip_7b43c 192000.0 4.i solves/sample 1.00 | per level 1.000 0.000 0.000 0.000 0.000
+poly1.cpp_opclip_7b43c 192000.0 0.i solves/sample 3.33 | per level 1.000 0.479 0.589 0.663 0.604
+poly1.cpp_opclip_7b43c 192000.0 2.i solves/sample 5.67 | per level 1.000 0.856 1.130 1.340 1.343
+poly1.cpp_opclip_7b43c 192000.0 6.i solves/sample 8.00 | per level 1.000 0.750 1.125 1.937 3.187
+poly1.cpp_opclip_7b43c 192000.0 5.i solves/sample 8.00 | per level 1.000 0.750 1.125 1.937 3.187
+poly1.cpp_opclip_7b43c 192000.0 0.i solves/sample 3.33 | per level 1.000 0.479 0.589 0.663 0.604
+poly1.cpp_opclip_7b43c 192000.0 1.i solves/sample 1.87 | per level 1.000 0.217 0.256 0.267 0.134
+poly1.cpp_opclip_7b43c 192000.0 2.i solves/sample 5.67 | per level 1.000 0.856 1.130 1.340 1.343
+poly1.cpp_opclip_7b43c 192000.0 3.i solves/sample 3.03 | per level 1.000 0.362 0.475 0.580 0.611
+poly1.cpp_opclip_7b43c 192000.0 4.i solves/sample 1.00 | per level 1.000 0.000 0.000 0.000 0.000
+PASS opclip    4x NMR    -9.0   -13.8    -7.6   -11.4 | 1e-9 null   -188 dB | 20 kHz -0.004 dB (plain -0.004) | fails 0 | CPU % mono 44.5 22.3 77.5 41.5 quiet 9.8

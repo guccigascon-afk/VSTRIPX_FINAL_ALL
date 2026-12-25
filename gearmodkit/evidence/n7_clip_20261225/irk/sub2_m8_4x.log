@@ -1,0 +1,8 @@
+$ python3 lab/score.py substep/sub2.cpp /home/claude/lanes/N7/gearmodkit/kit/templates --k 4 --cases chaos,opclip,diode,mp573p1,mp573
+runner /home/claude/lanes/log_N7/work/substep/sub2.cpp [] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+FAIL chaos     4x NMR   -14.4   -14.0    -7.8    +1.3 | 1e-9 null   -179 dB | 20 kHz +0.092 dB (plain -0.029) | fails 0
+FAIL opclip    4x NMR   -24.7   -13.7   -13.8   -12.2 | 1e-9 null   -192 dB | 20 kHz -0.129 dB (plain -0.004) | fails 0
+PASS diode     4x NMR   -33.2   -26.6   -29.2   -22.0 | 1e-9 null   -193 dB | 20 kHz +0.016 dB (plain -0.194) | fails 0
+FAIL mp573p1   4x NMR   -11.7   -17.6    -0.7    +1.7 | 1e-9 null    -26 dB | 20 kHz +0.114 dB (plain -0.023) | fails 0
+FAIL mp573     4x NMR   -17.3   -25.8    +2.1   -11.6 | 1e-9 null   -144 dB | 20 kHz +0.128 dB (plain -0.023) | fails 0
+rc=1

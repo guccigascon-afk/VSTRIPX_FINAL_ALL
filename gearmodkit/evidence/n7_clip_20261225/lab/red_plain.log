@@ -1,0 +1,13 @@
+$ python3 score.py plain.cpp <kit>/templates --k 2,4 --cpu --cases chaos,opclip,diode,mp573p1,mp573
+runner /mnt/attach/project-files/audit_2512/n7_goc/lab/plain.cpp [] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+FAIL chaos     2x NMR    -1.6    -3.1   +13.1   +28.9 | 1e-9 null    -38 dB | 20 kHz -0.140 dB (plain -0.140) | fails 0 | CPU % mono 16.7 14.3 18.0 45.9 quiet 3.9
+FAIL chaos     4x NMR   -12.0   -16.5   +14.8    +9.4 | 1e-9 null   -173 dB | 20 kHz -0.029 dB (plain -0.029) | fails 0 | CPU % mono 20.1 14.3 16.4 37.3 quiet 8.8
+FAIL opclip    2x NMR    -1.3    -2.5   +13.9   +32.8 | 1e-9 null   -177 dB | 20 kHz -0.022 dB (plain -0.022) | fails 0 | CPU % mono 6.4 3.5 7.3 3.9 quiet 2.5
+FAIL opclip    4x NMR   -14.4   -14.3    +2.7   +18.2 | 1e-9 null   -197 dB | 20 kHz -0.004 dB (plain -0.004) | fails 0 | CPU % mono 7.6 9.2 14.1 9.3 quiet 2.9
+FAIL diode     2x NMR    +1.2    +0.2   +11.5   +34.0 | 1e-9 null   -191 dB | 20 kHz -0.883 dB (plain -0.883) | fails 0 | CPU % mono 2.9 2.3 3.4 2.8 quiet 1.3
+FAIL diode     4x NMR   -23.5   -23.7   -10.2    +3.2 | 1e-9 null   -187 dB | 20 kHz -0.194 dB (plain -0.194) | fails 0 | CPU % mono 4.4 3.7 6.9 6.9 quiet 2.7
+FAIL mp573p1   2x NMR    +8.2    -0.4   +19.7   +44.5 | 1e-9 null   -173 dB | 20 kHz -0.110 dB (plain -0.110) | fails 0 | CPU % mono 24.4 20.8 30.7 36.0 quiet 6.0
+FAIL mp573p1   4x NMR   -11.2   -14.0   +14.5   +23.0 | 1e-9 null     -8 dB | 20 kHz -0.023 dB (plain -0.023) | fails 0 | CPU % mono 34.2 21.1 50.2 55.1 quiet 10.7
+FAIL mp573     2x NMR    -5.5    -7.6   +13.8    +9.6 | 1e-9 null     -9 dB | 20 kHz -0.112 dB (plain -0.112) | fails 0 | CPU % mono 12.3 8.9 11.1 15.4 quiet 6.4
+PASS mp573     4x NMR   -15.3   -20.4    -2.5   -16.4 | 1e-9 null   -177 dB | 20 kHz -0.023 dB (plain -0.023) | fails 0 | CPU % mono 18.7 15.0 20.6 39.3 quiet 10.8
+rc=1

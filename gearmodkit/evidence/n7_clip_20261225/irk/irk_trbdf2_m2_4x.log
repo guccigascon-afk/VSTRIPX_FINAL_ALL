@@ -1,0 +1,8 @@
+$ python3 lab/score.py irk/irk.cpp /home/claude/lanes/N7/gearmodkit/kit/templates --k 4 --cases chaos,opclip,diode,mp573p1,mp573 --defs -DSCHEME=1,-DMSUB=2
+runner /home/claude/lanes/log_N7/work/irk/irk.cpp ['-DSCHEME=1', '-DMSUB=2'] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+PASS chaos     4x NMR   -27.1   -34.4   -21.9    -2.2 | 1e-9 null   -181 dB | 20 kHz -0.004 dB (plain -0.029) | fails 0
+FAIL opclip    4x NMR   -31.8   -33.8   -16.4    +4.0 | 1e-9 null   -189 dB | 20 kHz -0.001 dB (plain -0.004) | fails 0
+PASS diode     4x NMR   -46.4   -41.2   -37.1   -22.8 | 1e-9 null   -192 dB | 20 kHz -0.023 dB (plain -0.194) | fails 0
+PASS mp573p1   4x NMR   -32.1   -32.6   -14.8    -2.8 | 1e-9 null   -183 dB | 20 kHz -0.004 dB (plain -0.023) | fails 0
+PASS mp573     4x NMR   -46.5   -39.3   -39.8   -29.5 | 1e-9 null   -180 dB | 20 kHz -0.004 dB (plain -0.023) | fails 0
+rc=1

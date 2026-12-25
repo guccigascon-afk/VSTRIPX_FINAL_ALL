@@ -1,0 +1,22 @@
+$ score.py avf1.cpp --k 2,4 --cases diode,opclip --defs -DORD=1
+runner /mnt/attach/project-files/audit_2512/n7_goc/vadaa/avf1.cpp ['-DORD=1'] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+FAIL diode     2x NMR    +3.9    +1.7   +12.1   +36.0 | 1e-9 null   -185 dB | 20 kHz -0.920 dB (plain -0.883) | fails 0
+FAIL diode     4x NMR   -19.8   -23.6    -7.8   +11.6 | 1e-9 null   -190 dB | 20 kHz -0.194 dB (plain -0.194) | fails 0
+FAIL opclip    2x NMR   +14.0   +16.3   +19.1   +40.4 | 1e-9 null   -195 dB | 20 kHz -1.403 dB (plain -0.022) | fails 0
+FAIL opclip    4x NMR    +2.8    +1.4    +7.3    +6.5 | 1e-9 null   -191 dB | 20 kHz -0.322 dB (plain -0.004) | fails 0
+
+real	1m44.254s
+user	2m51.093s
+sys	0m1.075s
+rc=1
+$ score.py avf1.cpp --k 2,4 --cases diode,opclip --defs -DORD=2
+runner /mnt/attach/project-files/audit_2512/n7_goc/vadaa/avf1.cpp ['-DORD=2'] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+FAIL diode     2x NMR    +4.1    +6.5   +12.2   +36.0 | 1e-9 null   -184 dB | 20 kHz +0.574 dB (plain -0.883) | fails 0
+FAIL diode     4x NMR   -10.6   -22.7    -7.8   +11.6 | 1e-9 null   -188 dB | 20 kHz +0.131 dB (plain -0.194) | fails 0
+FAIL opclip    2x NMR   +16.7   +16.4   +19.0   +40.5 | 1e-9 null   -191 dB | 20 kHz +0.091 dB (plain -0.022) | fails 0
+FAIL opclip    4x NMR    +5.3    +6.5    +8.0    +6.8 | 1e-9 null   -189 dB | 20 kHz +0.002 dB (plain -0.004) | fails 0
+
+real	1m47.512s
+user	2m41.965s
+sys	0m0.971s
+rc=1

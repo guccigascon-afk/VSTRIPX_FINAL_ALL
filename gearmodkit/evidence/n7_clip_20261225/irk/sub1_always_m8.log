@@ -1,0 +1,4 @@
+$ env TOL=-1 python3 lab/score.py substep/sub1.cpp /home/claude/lanes/N7/gearmodkit/kit/templates --k 4 --cases mp573p1 --defs -DMSUB=8
+runner /home/claude/lanes/log_N7/work/substep/sub1.cpp ['-DMSUB=8'] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+PASS mp573p1   4x NMR   -46.4   -46.8   -33.0   -22.0 | 1e-9 null   -133 dB | 20 kHz +0.004 dB (plain -0.023) | fails 0
+rc=0

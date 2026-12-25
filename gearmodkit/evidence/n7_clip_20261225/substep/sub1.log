@@ -1,0 +1,12 @@
+$ score.py sub1.cpp --k 4 --cases chaos,opclip,diode --defs -DTOL=-1 --cpu
+runner /mnt/attach/project-files/audit_2512/n7_goc/substep/sub1.cpp ['-DTOL=-1'] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+PASS chaos     4x NMR   -32.8   -37.7   -28.4   -12.2 | 1e-9 null   -179 dB | 20 kHz +0.018 dB (plain -0.029) | fails 0 | CPU % mono 51.9 53.5 53.7 70.8 quiet 58.0
+PASS opclip    4x NMR   -36.3   -35.7   -26.7   -15.8 | 1e-9 null   -191 dB | 20 kHz +0.019 dB (plain -0.004) | fails 0 | CPU % mono 21.1 20.6 28.4 18.1 quiet 12.6
+PASS diode     4x NMR   -44.5   -49.2   -44.7   -60.8 | 1e-9 null   -193 dB | 20 kHz +0.008 dB (plain -0.194) | fails 0 | CPU % mono 11.9 10.7 13.3 11.3 quiet 10.1
+rc=0
+$ score.py sub1.cpp --k 4 --cases chaos,opclip,diode --cpu
+runner /mnt/attach/project-files/audit_2512/n7_goc/substep/sub1.cpp [] | signals 3 tones 1.2/2. | sawtooth lead  | cymbal noise 5 | solo high note
+PASS chaos     4x NMR   -15.7   -23.4    -8.3    -1.3 | 1e-9 null   -180 dB | 20 kHz -0.031 dB (plain -0.029) | fails 0 | CPU % mono 28.5 24.3 25.6 54.6 quiet 13.5
+PASS opclip    4x NMR   -34.8   -28.2   -24.0   -15.6 | 1e-9 null   -191 dB | 20 kHz -0.007 dB (plain -0.004) | fails 0 | CPU % mono 15.1 16.6 32.2 20.3 quiet 5.0
+FAIL diode     4x NMR   -24.4   -21.6   -16.0   -10.7 | 1e-9 null   -193 dB | 20 kHz -0.196 dB (plain -0.194) | fails 0 | CPU % mono 10.5 7.2 13.8 9.5 quiet 4.3
+rc=1
