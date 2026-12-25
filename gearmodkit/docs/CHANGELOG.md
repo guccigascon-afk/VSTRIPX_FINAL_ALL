@@ -23,6 +23,14 @@
 - `sources add` tự chép file ngoài project vào `sources/`; trùng tên khác nội dung thì từ chối. `test_exam_rows`.
 - `sources plan` tìm theo từng linh kiện trong `sources/BOM.csv` (biến áp: bản của hãng và bản cũ ở nhà phân phối; đèn; op-amp) và theo họ mạch: Gate `- family:` hoặc `# <donor> → <máy>`. `stage check S1` nêu tên biến áp, đèn chưa ai mở datasheet. `test_sources_plan`.
 - `gmk.py anchor specs`: số hãng in (đáp tuyến, méo, gain, mức vào/ra) thành dòng `targets.tsv`; `stage check S0` nêu số chưa có dòng, bỏ thì ghi `# skip ...: lý do`. `test_anchor_specs`.
+- `anchor`: dòng `out_dbu` có `ref_f=<Hz>` = đáp tuyến so với tần số đó, chạy được qua transistor; cond `at=out` = mức hãng in ở ngõ ra, mạch không tới mức đó thì FAIL. `test_anchor`.
+- `anchor specs` viết đáp tuyến bằng `out_dbu;ref_f=1000` ở -60 dBu (hết `fr_db` bị từ chối với transistor), mức ra bằng `at=out`; `stage check S0` nhận đúng dạng đó. `test_anchor_specs`.
+- `anchor specs`: hai tài liệu cùng máy in khác nhau thì in `CONFLICT` kèm hai nguồn, dòng chờ chọn là `# CHOOSE M..`; `> 0.5%` đối `less than 0.5%` thì lấy bản đọc được, có ghi. Mức in ở ô xuống dòng được đọc. `test_anchor_specs`.
+- `anchor specs`: PDF không có lớp chữ được nêu tên, số trang và lệnh kế (rc 1, S0 cũng đòi); `--ocr` đọc bằng tesseract, dòng ra là `# OCR M..` chờ so với trang. `test_anchor_specs`.
+- `anchor specs`: số trong bài forum, bài review chỉ được nêu, không thành dòng; phép cộng thì lấy số sau `=`. `test_anchor_specs`.
+- `anchor specs`: bảng đo của hãng (`Output voltage (VAC)`, `TP1 = 1.4 VAC`, `Test Point | VDC`) thành `out_dbu`, `tp_v` kèm điều kiện; số của người đọc, thiếu mức vào, chữ dính nhau thì bỏ và đếm. `test_anchor_specs`.
+- `anchor specs`: tên máy khớp cả khi tài liệu viết gạch nối hay cách (`LA-2A`), không khớp khi nằm trong từ hay số khác. `test_anchor_specs`.
+- `;set=<núm, công tắc>` hỏi ở `stage check S1` (tên dòng, tên linh kiện trong netlist), không hỏi ở S0. `test_anchor_specs`.
 - `tools/extra/pdf_curve.py`: đọc nét vector trong PDF ra CSV, không cần trình duyệt. `test_pdf_curve`.
 - Card `Z5V1` (Motorola DL150, UNVERIFIED: một `NBV` không theo hết gối, dòng lệch tới 78 %). `test_card_z5v1`.
 - `spice`: zener bị tách diode giữ `CJO/VJ/M/TT` của card, thiếu thì 10 pF; hai zener đối đầu hết kẹt `Timestep too small`. `test_exam_rows`.
