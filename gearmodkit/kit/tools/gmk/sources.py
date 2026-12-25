@@ -366,6 +366,11 @@ def _pop_opt_val(args, flag):
     del args[i:i + 2]
     return val
 
+def _src_path(root, p, what, cwd_first=False):
+    """a path as typed: from --root or from the current folder; FAIL names both"""
+    p = p.replace('\\', '/'); c = [os.path.join(root, p), p][::-1 if cwd_first else 1]
+    return next((x for x in c if os.path.isfile(x)), None) or sys.exit(f'FAIL {what} not found: {c[0]}' + ('' if os.path.isabs(p) else f', nor {c[1]} (looked from --root and from the current folder {os.getcwd()})'))
+
 def _src_log_cmd(root, rest):
     opt = {'--evidence': None, '--result': None, '--plan': None, '--note': ''}
     for k in list(opt):
@@ -768,8 +773,7 @@ def cmd_sources(a):
         if excerpt or drawing or undo: sys.exit(f'FAIL {"--excerpt" if excerpt else "--drawing" if drawing else "--not-excerpt"} needs a file on disk ({"the excerpt text" if excerpt else "the drawing you opened" if drawing else "the document you opened"}), not a URL')
         kind, h, rel = 'url', '-', tgt
     else:
-        fp = tgt if os.path.isabs(tgt) else os.path.join(root, tgt.replace('\\', '/'))
-        if not os.path.isfile(fp): sys.exit(f'FAIL source file not found: {fp}')
+        fp = _src_path(root, tgt, 'source file')
         root_, src_ = os.path.realpath(root), os.path.realpath(os.path.dirname(mp)); mine_ = None
         if not os.path.realpath(fp).startswith((root_ + os.sep, src_ + os.sep)):      # MP566 trial, row 1: a file from outside the project is copied in, or the manifest points at a place the project does not carry
             to = os.path.join(root, 'sources', os.path.basename(fp))
