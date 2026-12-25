@@ -111,6 +111,12 @@ try:
     for fn, mk in (('hph.txt', lambda v: v + bad), ('pluginval.txt', pvf), ('wrapper.txt', lambda v: '# callback_rt (rc 1)\n' + v + 'FAIL the plugin is not the engine\n=> FAIL\n')):
         rc, o = release('sh_' + fn, mk(own), fn='evidence/superseded/' + fn, plugin='ships'); chk(f'superseded/{fn} FAILs on the plugin that ships: rc 1, named', rc == 1 and f'superseded/{fn}' in o and 'that ships' in o, o)
         rc, o = release('so_' + fn, mk(oth), fn='evidence/superseded/' + fn, plugin='ships'); chk(f'superseded/{fn} of an older build: not read', 'superseded/' + fn not in o, o)
+    for i, (n, fn, t) in enumerate((('hph under another name', 'MP566_val.txt', own + bad), ('pluginval under another name', 'run7.out', pvf(own)), ('the bundle was renamed', 'hph.txt', own.replace('MP566', 'Amp') + bad))):
+        rc, o = release(f'ren{i}', t, fn='evidence/superseded/' + fn, plugin='ships'); chk(f'{n}: still found, rc 1', rc == 1 and 'superseded/' + fn in o and 'that ships' in o, o)
+    PVOK = own + 'Strictness level: 10\n12 tests, 0 FAILED\nSUCCESS\n'
+    for i, (n, fn, t) in enumerate((('a cut report', 'hph_cut.txt', (own + ev()).split('  [PASS] Extended')[0]), ('heap calls not counted (macOS)', 'hph_mac.txt', (own + ev()).replace(HEAP % 0, '')), ('`0 FAILED` of a SUCCESS', 'pluginval.txt', PVOK),
+            ('wrapper report of an older kit', 'wrapper_old.txt', own + '# callback_rt sha256 00000000\n# callback_rt (rc 0)\nPLUGIN = ENGINE to the last bit\n=> PASS\n'))):
+        rc, o = release(f'hon{i}', t, fn='evidence/superseded/' + fn, plugin='ships'); chk(f'{n} put away: measured no failure, not blocked', 'superseded/' not in o, o)
     rc, o = release('sg', own + ev(), fn='evidence/superseded/hph.txt', plugin='ships'); chk('a passing report in superseded/ is no trouble', 'superseded/' not in o, o)
     # os-pick: a run on the locked netlist that was put away is told, it does not block (another --os-list is an honest rerun)
     from gmk.core import sha as _s; sh = _s(os.path.join(FX, 'netlist', 'REF.net'), 8)

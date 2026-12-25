@@ -187,7 +187,6 @@ def _constant_product(root, cfg, net_sha, ledger):
 def superseded_lines(root, net_sha, ledger):
     """What lies in superseded/ but was made on what ships -> [(text, ok)]. A FAIL of the shipped plugin blocks: no later run changes that binary. An os-pick on the locked netlist is told: a rerun with other options is honest."""
     from gmk.gate.validators import _validate_hph, hph_files, vst3_sha
-    from gmk.gate.wrapper_gate import _validate_wrapper
     out = []; ship = None
     for d in project_files(root, 'superseded', ()):
         if not os.path.isdir(d): continue
@@ -195,13 +194,14 @@ def superseded_lines(root, net_sha, ledger):
         for f, t in _ospick_outputs(d):
             why = next((w for n, r in _ospick_runs(t) if n and net_sha and n == net_sha[:8] for w in [_ospick_run_bad(r)] if w), '')
             if why: out.append((f'{rel(f)}: put away, but it ran on this netlist and {why}'[:300], True))
-        for f in project_files(d, '*.*', ()):
-            bn = os.path.basename(f).lower(); kind = next((k for k in ('pluginval', 'hph', 'wrapper') if k in bn), '')
-            if not kind or not bn.endswith(('.txt', '.log', '.md', '.json')) or not os.path.isfile(f): continue
-            t = read_text(f); named = re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', t, re.M)
-            if ship is None: ship = {(os.path.basename(p), vst3_sha(p)) for p in hph_files(root)[1]}
-            bad = _validate_hph(t, '') if kind == 'hph' else _validate_wrapper(t, '') if kind == 'wrapper' else re.findall(r'^.*\bFAILED\b.*$|^!!! .*$', t, re.M)
-            if bad and set(named) & ship and not _has_valid_accept(f, ledger): out.append((f'FAIL {rel(f)} was made on the plugin that ships ({bad[0].strip()[:120]}): superseded/ is for older builds; fix it and build again', False))
+        for f in project_files(d, '*', ()):
+            if not os.path.isfile(f) or '.vst3/' in rel(f).lower() or os.path.getsize(f) > 5_000_000: continue
+            t = read_text(f); named = {h for h in re.findall(r'^# vst3 .+ sha256 ([0-9a-f]{16})$', t, re.M)}      # known by its content, as hph_files does
+            if not named: continue
+            if ship is None: ship = {vst3_sha(p) for p in hph_files(root)[1]}
+            if re.search(r'^# hph validate ', t, re.M): bad = [e for e in _validate_hph(t, '') if not re.search(r'not written|whole hph|does not end|do not match|missing|not counted', e)]      # cut or incomplete is no measured failure
+            else: bad = re.findall(r'^(?:FAIL |=> FAIL|!!! ).*$|^(?!.*\b0 FAILED\b).*\bFAILED\b.*$', t, re.M)
+            if bad and named & ship and not _has_valid_accept(f, ledger): out.append((f'FAIL {rel(f)} was made on the plugin that ships ({bad[0].strip()[:120]}): superseded/ is for older builds; fix it and build again', False))
     return out
 
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
