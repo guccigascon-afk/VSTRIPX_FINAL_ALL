@@ -214,6 +214,14 @@ def _ocr(path):
         text = '\f'.join(subprocess.run(['tesseract', f, '-', '--psm', '6'], capture_output=True, timeout=300).stdout.decode('utf-8', 'replace') for f in png)
     with open(path + '.txt', 'w', encoding='utf-8') as fh: fh.write(text)
 
+def _named(gear, text, ocr):
+    """LA2A = `LA-2A` = `LA 2A`, not `XLA2A`, `LA2A5`; 511 is not in `R5 11` or `2.511`. ocr: O for 0, l for 1"""
+    pt = ''; last = ''; gap = r'[\s_-]?' if len(gear) > 3 else '-?'
+    for c in re.sub(r'[\W_]+', '-', gear.lower()).strip('-'):
+        if c != '-': pt += (gap if last and (last == '-' or last.isdigit() != c.isdigit()) else '') + (next((f'[{q}]' for q in ('o0', 'il1|') if c in q), c) if ocr else c)
+        last = c
+    return bool(re.search(rf'(?<![^\W_])(?<!\d[.,]){pt}(?![^\W_]|[.,]\d)', re.sub('[‐‑‒–—−]', '-', text), re.I))
+
 def _targets(root):
     """-> (Gate, lines of targets.tsv)"""
     dec = find_ledger(root, None)[0]; cfg = gate_cfg(read_text(dec)) if dec else {}; tp = os.path.join(root, (cfg.get('targets') or ['targets.tsv'])[0]); return cfg, read_text(tp).splitlines() if os.path.isfile(tp) else []
@@ -237,8 +245,7 @@ def printed_specs(root, unread=None, ocr=False):
         elif n and e['kind'] == 'file': out.append((sid, 'scan', n, f'{sid} ({os.path.basename(p)}): {n} page(s) without text, a scan, NOT READ: `gmk.py anchor specs --ocr --root {root}`; or read it by eye, write the rows, then `# skip {sid} scan {n}: <what it holds>`', None)); continue
         new = [(sid, kind, x, q, '\t'.join([metric, 'holdout', f'f={g(f)}' + (';ref_f=1000' if kind == 'fr' else ';at=out' if i[-1] == '@' else ''), i.rstrip('@'), g(t), tol, sid, 'service_manual', f'{lab}: {" ".join(v)}' if kind == 'fr' else q]))
                for lab, v in _statements(text) for kind, x, q, metric, f, i, t, tol in _read(lab, v)]
-        flat = lambda t: re.sub(r'[\W_]', '', t.lower()).translate(str.maketrans('oil', '011') if scan else {})
-        if flat(gear) not in flat(text):      # the datasheet of a part
+        if not _named(gear, text, scan):      # the datasheet of a part
             why = f'does not name {gear}' + (f', yet holds {len(new)} number(s)' if new else '') if text.strip() else f'{n} page(s) without text, a scan: `--ocr`' if n else 'no text: read it by eye'
             if scan and new: out.append((sid, 'scan', n, f'{sid} {why}: if it is this machine, write its name into {e["target"]}.txt, else `# skip {sid} scan {n}: <what it is>`', None)); continue
             unread.append(f'{sid} ({why})'); continue

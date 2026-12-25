@@ -194,6 +194,12 @@ o = S1(); chk('S1 asks, by row and by part', re.search(r'M1\b.*;set=.*P1.*SW1', 
 W('targets.tsv', '\t'.join(['M1', 'out_dbu', 'holdout', 'f=1000;set=P1=1,SW1=HI', '-45', '0', '1', 'man', 'service_manual', 'x']) + '\n'); chk('NEG a row with its positions is not asked again', ';set=' not in S1(), S1())
 W('targets.tsv', '\t'.join(['M1', 'tp_v', 'holdout', 'node=A', '-', '0', '1', 'man', 'service_manual', 'x']) + '\n'); chk('NEG a DC point is not asked', ';set=' not in S1(), S1())
 W('DECISIONS.md', led); W('targets.tsv', '\t'.join(['M1', 'out_dbu', 'holdout', 'f=1000', '-45', '0', '1', 'man', 'service_manual', 'x']) + '\n'); W('netlist/S.net', SN.split('P1')[0] + 'R1 R 1k 1=IN 2=OUT\n'); run('lock', 'netlist/S.net'); chk('NEG a netlist without switches or pots is not asked', ';set=' not in S1(), S1()); W('DECISIONS.md', led); os.remove(P + '/netlist/S.net')
+# the name of the machine: with a hyphen or a space (LA-2A for LA2A), never inside another word or number
+NM = open(P + '/DECISIONS.md', encoding='utf-8').read()
+def named(gear, txt): W('DECISIONS.md', NM.replace('XQ700', gear)); W('sources/man2.txt', txt + '\nGain: 40 dB\n'); run('sources', 'add', 'man', 'sources/man2.txt', '--page', '1'); W('targets.tsv', ''); return '\t-40\t' in run('anchor', 'specs')[1]
+for gear, txt, want in (('LA2A', 'Model LA-2A', 1), ('LA2A', 'The LA 2A leveler', 1), ('LA-2A', 'LA2A manual', 1), ('LA2A', 'LA\u20112A', 1), ('1176LN', 'Model 1176-LN.', 1), ('TS500', 'TS500_manual', 1), ('LA2A', 'XLA2A board', 0), ('LA2A', 'LA-2A5 board', 0), ('LA2A', 'LA-2 A4 paper', 0), ('511', 'part 65511-2', 0), ('511', 'R5 11 ohm', 0), ('511', '2.511 V', 0), ('511', '511.5 mm', 0), ('A2', 'a 2 dB step', 0), ('A2', 'Model A-2', 1), ('511', 'Model 511, mk2', 1)):
+    chk(f'{"" if want else "NEG "}{gear} in `{txt}`', named(gear, txt) == bool(want), gear)
+W('DECISIONS.md', NM); two('nothing', 'nothing')
 # the drafted rows are rows that `anchor` runs, on a circuit with a transistor, and S0 asks for nothing more
 table('XQ700\nFrequency response: 20 Hz - 20 kHz +/-1 dB\nMaximum output level: -20 dBu (1 % THD)'); os.makedirs(P + '/netlist', exist_ok=True); W('targets.tsv', run('anchor', 'specs')[1])
 W('netlist/Q.net', '.section MAIN 1\nC1 C 10u 1=IN 2=B\nR1 R 100k 1=VCC 2=B\nR2 R 100k 1=B 2=0V\nQ1 NPN 2N3904 C=VCC B=B E=OUT\nR3 R 1k 1=OUT 2=0V\n'); W('sync_map.tsv', 'VCC\t-\ttyped\tVERIFIED\t15\n')
