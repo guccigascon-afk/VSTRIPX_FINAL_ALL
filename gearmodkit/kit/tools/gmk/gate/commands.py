@@ -7,7 +7,7 @@ from gmk.core import (
 )
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
-from gmk.sources import _sources_audit
+from gmk.sources import _sources_audit, src_cover
 import audit_netlist
 
 
@@ -408,11 +408,8 @@ def _cmd_check(a):
     n_b, b_b = _bridge_gate(root, rows[-1]['sha'] if rows else None, cur_dsp if rel_gate and not dsp_errs else None, text) if rel_gate else (0, [])
     if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(x[:700] for x in b_b), not b_b)
     for v_, ok_ in (wrapper_lines(root, cur_dsp if not dsp_errs else None) if rel_gate else []): line('wrapper', v_, ok_)      # C2: the plugin itself, not only Engine
-    lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
-    n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
-    if rel_gate or (n_ and os.path.isfile(lp)):
-        line('search_log', f'{n_} row(s): ' + ('PASS' if not b_ else 'FAIL ' + ' | '.join(b_)[:300]), not b_)
-    else: out.append(f'{"search_log":11s} empty or absent (required by --release; `sources init` creates it; `sources plan` lists what to open)')
+    n_, b_, w_ = (*_sources_audit(root, dec), '') if rel_gate else src_cover(root, dec)   # K-A.1: anti 'no source' from snippets
+    line('search_log', f'{n_} row(s): ' + ('FAIL ' + ' | '.join(b_)[:300] if b_ else w_ or 'PASS'), not b_)
     n_, b_ = _cap_audit(root)   # K-A.3: a claim 'NOT RUN / không thể / không có log' must cite evidence/probe_<date>.txt (`gmk.py doctor`)
     if rel_gate: line('capability', f'{n_} claim line(s): ' + ('PASS' if not b_ else 'FAIL ' + ' | '.join(b_)[:300]), not b_)
     elif b_: out.append(f'{"capability":11s} WARN {len(b_)} claim(s) without probe (blocks --release): ' + ' | '.join(b_)[:300])
