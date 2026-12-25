@@ -106,6 +106,8 @@ W('targets.tsv', d); chk('NEG the lines as printed settle nothing', 'CONFLICT' i
 W('targets.tsv', d.replace('# CHOOSE M1\t', 'M1\t')); o = s0(); chk('one of them chosen settles both', 'CONFLICT' not in o and 'anchor specs' not in o, o)
 d = two('Frequency response: 20 Hz - 20 kHz +/-1 dB', 'Frequency response: 20 Hz - 20 kHz +/-0.5 dB'); chk('two tolerances for one response are a conflict too', d.count('CONFLICT') >= 2 and not [l for l in d.splitlines() if re.match(r'M\d', l)], d)
 d = two('Maximum gain: 70 dB\nMinimum gain: 0 dB\nTHD: 0.01 % at 1 kHz', 'Maximum gain: 70 dB\nTHD: 0.01 % at 1 kHz\nFrequency response: 20 Hz - 20 kHz +/-1 dB'); chk('NEG the same numbers, or a number only one of them prints: no conflict', 'CONFLICT' not in d and len(rows_of(d)) == 5, d)
+d = two('!   Frequency Response:       +/- 1 dB. 20Hz to 20 kHz\n\n!   Gain:                     45 dB, +/- 1dB', 'Gain: 45 dB, +/- 1dB'); chk('a `!` is the bullet of the 2002 manual', {x[2:5] for x in rows_of(d)} == {('f=20;ref_f=1000', '-60', '0'), ('f=20000;ref_f=1000', '-60', '0'), ('f=1000', '-45', '0')}, d)
+d = two('Gain: 45 dB', 'The unit sounds good.'); chk('a document of the machine without a number is named', re.search(r'(?m)^# not read: .*again \(names XQ700, no number found\)', d), d)
 two('nothing', 'nothing')
 # the drafted rows are rows that `anchor` runs, on a circuit with a transistor, and S0 asks for nothing more
 table('XQ700\nFrequency response: 20 Hz - 20 kHz +/-1 dB\nMaximum output level: -20 dBu (1 % THD)'); os.makedirs(P + '/netlist', exist_ok=True); W('targets.tsv', run('anchor', 'specs')[1])

@@ -23,7 +23,7 @@ def _statements(text):
     """-> [(label, [value lines])]: `label   value`, `label: value`, a table row of a web page, or a heading of its own above the value; wrapped lines and lines of further channels go with their label. Prose has no label."""
     out = []; cur = None; gap = 0
     for raw in text.splitlines():
-        l = re.sub(r'[‐‑‒–—−]', '-', raw).strip().strip('|').strip(); md = l.startswith('#'); b = re.match(r'(?:[•▪·*Ÿ\uf000-\uf0ff](?=\s)|-(?=\s+[A-Z]))\s*', l); l = l[b.end():] if b else l.lstrip('# ')
+        l = re.sub(r'[‐‑‒–—−]', '-', raw).strip().strip('|').strip(); md = l.startswith('#'); b = re.match(r'(?:[•▪·*Ÿ!\uf000-\uf0ff](?=\s)|-(?=\s+[A-Z]))\s*', l); l = l[b.end():] if b else l.lstrip('# ')
         l = re.sub(r'^\*\*(.+?)\*\*:?\s*', r'\1    ', l).replace('*', ''); l = re.sub(r'\s*\|\s*|\s*(?:\.\s?){4,}|\s*…+\s*', '    ', l).strip()
         if re.fullmatch(r'(?:-\s*)?\d{0,3}(?:\s*-)?', l): gap += not l; continue      # an empty line, a page number
         m = _HEAD.match(l); l = f'{m.group(0)}    {l[m.end():].strip()}' if m and re.match(r'\s+[-+±<>≤]*\s*[\d.]+\s*(?:dB|k?Hz|%)', l[m.end():]) else l      # one space between label and value
@@ -144,6 +144,7 @@ def printed_specs(root, unread=None):
         if gear.lower() not in text.lower(): unread.append(f'{sid} ({"does not name " + gear if text.strip() else "no text, a scan or a picture: read it by eye"})'); continue      # the datasheet of a part, not the manual of the machine
         new = [(sid, kind, x, q, '\t'.join([metric, 'holdout', f'f={g(f)}' + (';ref_f=1000' if kind == 'fr' else ';at=out' if i[-1] == '@' else ''), i.rstrip('@'), g(t), tol, sid, 'service_manual', f'{lab}: {" ".join(v)}' if kind == 'fr' else q]))
                for lab, v in _statements(text) for kind, x, q, metric, f, i, t, tol in _read(lab, v)]
+        if not new: unread.append(f'{sid} (names {gear}, no number found)')
         if e['kind'] == 'page' and new: new = [(sid, 'page', 0.0, f'the saved page {e["target"]} prints {len(new)} number(s) of the machine: first `gmk.py sources add <id> {e["target"]} --page 1`', None)]
         out += new
     once = {}; by = {}; alt = {}; quote = lambda x: f'"{x[0]}" prints `{(x[4] or x[3]).split(chr(9))[-1].replace(LOW, "")}`'
