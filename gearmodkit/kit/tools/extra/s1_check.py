@@ -503,7 +503,7 @@ def cmd_bom_parse(a):
     if notes or fails: print('\n'.join([*notes, *fails]))
     msg = f'{len(seen)} refs in {len(out)} rows -> {opt["-o"]} | {sum(x[1] == "nc" for x in out)} row(s) not fitted | {sum(": not read: " in n_ for n_ in notes)} line(s) not read (listed above: check that none is a part)'
     if fails: sys.exit(f'FAIL bom-parse: {len(fails)} line(s) to settle by hand | {msg}')
-    print(f'PASS bom-parse | {msg}')
+    print(f'PASS bom-parse | {msg}\nNEXT `gmk.py sources plan --root <Project>` (the list saved as sources/BOM.csv): it now searches by part')
 
 def cmd_op_compare(a):
     """python3 kit/tools/extra/s1_check.py op-compare <net> <tp.tsv> [--mode dk|spice] [--board B] [--set ..] [--models lib]
