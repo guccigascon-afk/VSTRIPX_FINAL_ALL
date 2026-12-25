@@ -685,7 +685,7 @@ def cmd_anchor(a):
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
                  [--save evidence/anchor_main.txt] [--json]
     gmk.py anchor fit-physical <net> --targets targets.tsv --bounds K=lo:hi[,K2=lo2:hi2] [--maxiter 30] [the options above except --save]
-    gmk.py anchor specs [--root DIR]   the numbers the maker prints (response, distortion, gain, levels) as rows of targets.tsv, before the netlist
+    gmk.py anchor specs [--ocr] [--root DIR]   the numbers the maker prints (response, distortion, gain, levels) as rows of targets.tsv, before the netlist
     Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
     with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps.
     targets.tsv column tol: `-` = kit default, a number, number%, or `res=<step>` = the maker prints the number with that step ("+48 dB" -> res=1):
