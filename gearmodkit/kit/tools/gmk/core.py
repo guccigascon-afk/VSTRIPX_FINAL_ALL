@@ -106,6 +106,17 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
         return subprocess.CompletedProcess(cmd, EXIT_TOOL_ERROR, stdout='', stderr=msg)
 
 KIT = os.path.dirname(HERE)
+VDL_BASE_CANDIDATES = ('VDL_DSP_Base_2_0_0', 'VDL_COMP_DSP_Base_1_0_4')
+
+def resolve_vdl_base(root=None):
+    """Resolve the VDL DSP base directory, preferring VDL_DSP_Base_2_0_0 over VDL_COMP_DSP_Base_1_0_4."""
+    base_root = os.path.dirname(KIT) if root is None else root
+    for name in VDL_BASE_CANDIDATES:
+        cand = os.path.join(base_root, name)
+        if os.path.isdir(cand):
+            return cand
+    return os.path.join(base_root, VDL_BASE_CANDIDATES[0])
+
 EXTRA = {'bom-parse': 's1_check.py', 'bom-diff': 's1_check.py', 'op-compare': 's1_check.py', 'lvs': 's1_check.py', 'audit-mutate': 'audit_mutate.py'}   # lệnh hiếm: tools/extra/
 REMOVED = {   # deleted commands -> what to use
     'abx': '`gmk.py os-pick` decides between "ignore" and "fix"',
@@ -630,7 +641,7 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
     cc, env = shutil.which('g++') or shutil.which('clang++'), None
     if os.name == 'nt':
         import importlib.util
-        cp = os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'tools', 'compiler.py')
+        cp = os.path.join(resolve_vdl_base(), 'tools', 'compiler.py')
         if os.path.isfile(cp):
             spec = importlib.util.spec_from_file_location('vdl_cc_kit', cp); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
             try: cc, env = mod.toolchain()
