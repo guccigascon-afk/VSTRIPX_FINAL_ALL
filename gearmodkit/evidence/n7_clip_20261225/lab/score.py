@@ -15,7 +15,7 @@ def build(src,inc,ns,defs=()):
     r=subprocess.run(['g++','-std=c++17','-O2','-mavx2','-mfma','-fno-access-control','-DGMK_TK_OFF',f'-DNS={ns}',f'-DGEAR="{ns}_dk.h"',*defs,'-I'+inc,'-I'+HERE+'/hdr',src,'-o',exe],capture_output=True,text=True)
     if r.returncode: sys.exit(r.stderr[-3000:])
     return exe
-def runs(exe,k,pot,xs,reps=1,par=4):
+def runs(exe,k,pot,xs,reps=1,par=int(os.environ.get('SCORE_PAR','1'))):
     def one(i):
         a,b=f'{W}/{os.path.basename(exe)}_{k}_{pot}_{i}.i',f'{W}/{os.path.basename(exe)}_{k}_{pot}_{i}.o'; np.asarray(xs[i],float).tofile(a)
         r=subprocess.run([exe,repr(float(fs*k)),str(pot),str(reps),a,b],capture_output=True,text=True)

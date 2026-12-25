@@ -3924,10 +3924,11 @@ private:
 
 // Hard clipping without audible aliasing at 2x-4x (N7; measurements: gearmodkit/evidence/n7_clip_20261225). OFF unless `steps` > 0 is set before prepare(): then the circuit is
 // solved on `steps` TR-BDF2 steps inside every sample, and the output is the mean over a triangle two samples wide, its droop undone up to 20 kHz by five taps.
-//   gmkdk::InnerSteps m; m.steps = 3;  m.prepare(cfg, 4 * 48000.0, pots);  y = m.process(u);   // 3 at 4x or 6 at 2x; y is latency() samples late (0 when off)
+//   gmkdk::InnerSteps m; m.steps = 5;  m.prepare(cfg, 2 * 48000.0, pots);  y = m.process(u);   // 5 at 2x or 3 at 4x; y is latency() samples late (0 when off)
 // Two solves per step. TR-BDF2 with gamma = 2 - sqrt 2 is L-stable (the trapezoidal rule is not: it turns clipped stages chaotic) and both of its stages use the same matrices:
 // Bonaventura, Della Rocca, MOX report 50/2020, eq. (1), (2). A Model holds s = K q + q' after a solve and s2 = K q - q', and a solve reads s = K x (the known part of the stage's q).
-// prepare() allocates; process(), processStereo(), setPotsRt(), resetStatesToDC() do not. Meant for 88.2 kHz and up. A port table is not used while on (tables belong to one rate).
+// prepare() allocates; process(), processStereo(), setPotsRt(), resetStatesToDC() do not. Costs 2 x steps solves per sample (turn it on only for a circuit that needs it). Two hard clippers in series far past their rails need more steps than that.
+// Meant for 88.2 kHz and up. A port table is not used while on (tables belong to one rate).
 class InnerSteps {
 public:
     static constexpr int kMaxSteps = 8;

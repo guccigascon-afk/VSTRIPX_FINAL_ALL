@@ -1,0 +1,16 @@
+$ bash -c cd /home/claude/lanes/N7/gearmodkit/kit; for t in test_dk_state_guard test_dk_kmt_simd test_dk_rt_safety test_opamp_recovery; do echo "== $t"; python3 tests/$t.py $PWD/tools/gmk.py | tail -2; echo "t_rc=${PIPESTATUS[0]}"; done
+== test_dk_state_guard
+PASS nv==0 Inf stereo: samples counts every sample (9600 of 9600)
+=> PASS
+t_rc=0
+== test_dk_kmt_simd
+PASS test_dk_kmt_simd (avx2_host=1): bjt8(nv=8): rms=-212.0dB pk=-206.1dB cpu=11247->8815ns(-21.6%) | tube7(nv=7): rms=-214.1dB pk=-206.5dB cpu=625530->664875ns(+6.3%) | tube6(nv=6): rms=-215.8dB pk=-210.4dB cpu=556011->494311ns(-11.1%) | tube4(nv=4): rms=-234.5dB pk=-234.1dB cpu=9915->7745ns(-21.9%)
+t_rc=0
+== test_dk_rt_safety
+PASS (header order before/after <immintrin.h>, CompModel RT/reset-repeat, -Wall -Wextra -Werror, 0 RT allocs)
+t_rc=0
+== test_opamp_recovery
+PASS spice: out 23.82 dBu in 22..26 (rail-limited fundamental)
+PASS
+t_rc=0
+rc=0

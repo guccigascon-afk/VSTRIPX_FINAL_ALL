@@ -2,7 +2,8 @@
 """Usage: test_inner_steps.py <gmk.py>. gmkdk::InnerSteps (templates/dk_rt/04b_inner_steps.h): hard clipping without audible aliasing at 2x-4x.
 OFF (steps 0, the default) = Model bit for bit, mono and stereo. ON: worst NMR <= 0 dB where the plain solve is above it, a 1e-9 input change stays under -120 dB
 where the plain solve turns chaotic (transistor stage at 2x), 20 kHz within 0.1 dB, the latency it reports, both channels of a pair = two mono, a NaN is survived,
-silence = the DC output. The plain solve is the negative control in every row: if it passes, the row proves nothing and FAILS. Reference: plain solve at 64x."""
+silence = the DC output. The plain solve is the negative control in every row: if it passes, the row proves nothing and FAILS. Reference: plain solve at 64x.
+Known limit, not hidden: the two-clipper chain is tested at 3 V; at 12 V it stays above 0 dB with 3 steps, and so does the plain solve at 32x (evidence/n7_clip_20261225/irk/chain.log)."""
 import os, subprocess, sys, tempfile
 import numpy as np
 from scipy.signal import resample_poly
@@ -38,7 +39,8 @@ template <class T> int go(T& a, T& b, bool st, const V& x, V& y) {
     if (st) for (size_t i = 0; i < x.size(); ++i) a.processStereo(b, x[i], .5 * x[i], y[2 * i], y[2 * i + 1]); else for (size_t i = 0; i < x.size(); ++i) y[i] = a.process(x[i]);
     return 0; }
 int main(int, char** v) {
-    const std::string n = v[1]; const gmkdk::Config& c = n == "opclip" ? *opclip::configs[0] : n == "opto" ? *opto::configs[0] : *chaos::configs[0];
+    const std::string n = v[1]; gmkdk::Config two = *opclip::configs[0]; two.stages = {*opclip::configs[0], *opclip::configs[0]};       // chain = the clipper twice, as dk partition writes it
+    const gmkdk::Config& c = n == "chain" ? two : n == "opclip" ? *opclip::configs[0] : n == "opto" ? *opto::configs[0] : *chaos::configs[0];
     const double fs = std::atof(v[2]); const int steps = std::atoi(v[3]); const bool st = v[4][0] == 's';
     std::FILE* f = std::fopen(v[5], "rb"); std::fseek(f, 0, SEEK_END); const size_t N = size_t(std::ftell(f)) / 8; std::rewind(f); V x(N), y(st ? 2 * N : N); if (std::fread(x.data(), 8, N, f) != N) return 2; std::fclose(f);
     long bad; int lat = 0; double dc;
@@ -54,25 +56,25 @@ def run(c, fs, steps, x, mode='mono'):
     np.asarray(x, float).tofile(t + '/i'); q = subprocess.run([t + '/r', c, repr(float(fs)), str(steps), mode, t + '/i', t + '/o'], capture_output=True, text=True); assert q.returncode == 0, q.stderr
     a = q.stdout.split(); y = np.fromfile(t + '/o'); return (y.reshape(-1, 2) if mode == 'stereo' else y), int(a[0]), int(a[1]), float(a[2])
 FS = 48000; N = 28800; W = slice(4800, 26400)
-for c, k, A in (('opclip', 4, 12.), ('chaos', 4, 8.)):
+for c, k, A in (('opclip', 4, 12.), ('chaos', 4, 8.), ('chain', 4, 12.)):
     x = A * wave(MUSIC[4], FS * k, N)[:6000]
     for m in ('mono', 'stereo'): chk(f'{c}: steps 0 (default) = Model, bit for bit, {m}', run(c, FS * k, 0, x, m)[0].tobytes() == run(c, FS * k, -1, x, m)[0].tobytes())
-# aliasing: the plain solve must be red, three inner steps green
-for c, k, A, s in (('opclip', 4, 12., 4), ('opclip', 4, 12., 2), ('chaos', 4, 8., 4)):
+# aliasing (chain: two stages): the plain solve must be red, three inner steps green
+for c, k, inner, A, s in (('opclip', 4, 3, 12., 4), ('opclip', 4, 3, 12., 2), ('opclip', 2, 5, 12., 4), ('chaos', 4, 3, 8., 4), ('chain', 4, 3, 3., 4)):
     ref = resample_poly(run(c, FS * 64, -1, A * wave(MUSIC[s], FS * 64, N))[0], 1, 64); L = 0; v = {}
-    for st in (-1, 3):
+    for st in (-1, inner):
         y, bad, L, _ = run(c, FS * k, st, A * wave(MUSIC[s], FS * k, N)); y = np.concatenate([y[L:], np.zeros(L)]); v[st] = nmr(ref[W], resample_poly(y, 1, k)[W] - ref[W], FS, music=True)[0]
-    chk(f'{c} {k}x "{MUSIC[s][:15]}": NMR {v[3]:+.1f} dB <= 0 with 3 inner steps, plain {v[-1]:+.1f} (must be > 0), failed solves {bad}', v[3] <= 0 < v[-1] and bad == 0)
+    chk(f'{c} {k}x "{MUSIC[s][:15]}": NMR {v[inner]:+.1f} dB <= 0 with {inner} inner steps, plain {v[-1]:+.1f} (must be > 0), failed solves {bad}', v[inner] <= 0 < v[-1] and bad == 0)
 # chaos: 15 kHz at full level, input changed by 1e-9
 x = 8. * np.sin(2 * np.pi * 15000 * np.arange(96000) / 96000); d = {}
-for st in (-1, 6):
+for st in (-1, 5):
     a, b = (run('chaos', 96000, st, z)[0][48000:] for z in (x, x * (1 + 1e-9))); d[st] = 10 * np.log10(np.sum((a - b) ** 2) / np.sum(a ** 2) + 1e-40)
-chk(f'chaos 2x: null of a 1e-9 input change {d[6]:.0f} dB <= -120 with 6 inner steps, plain {d[-1]:.0f} (must be > -120)', d[6] <= -120 < d[-1])
+chk(f'chaos 2x: null of a 1e-9 input change {d[5]:.0f} dB <= -120 with 5 inner steps, plain {d[-1]:.0f} (must be > -120)', d[5] <= -120 < d[-1])
 # small-signal 20 kHz: level and phase after the reported latency, against 64x
 def tone(y, fs): n = len(y) // 2; i = np.arange(n, 2 * n); return 2 * np.mean(y[n:] * np.exp(-2j * np.pi * 20000 * i / fs))
 def sine(fs): return .01 * np.sin(2 * np.pi * 20000 * np.arange(fs // 10) / fs)
 r0 = tone(run('opclip', FS * 64, -1, sine(FS * 64))[0], FS * 64)
-for k, st in ((4, 3), (4, 1), (2, 6)):
+for k, st in ((4, 3), (4, 1), (2, 5)):
     y, _, L, _ = run('opclip', FS * k, st, sine(FS * k)); h = tone(y, FS * k) * np.exp(2j * np.pi * 20000 * L / (FS * k)) / r0
     chk(f'20 kHz at {k}x, {st} inner steps: {20 * np.log10(abs(h)):+.4f} dB, {np.degrees(np.angle(h)):+.3f} deg after {L} samples (limits 0.1 dB, 1 deg)', abs(20 * np.log10(abs(h))) <= .1 and abs(np.degrees(np.angle(h))) <= 1)
 x = 8. * wave(MUSIC[4], FS * 4, N)[:6000]; y2 = run('chaos', FS * 4, 3, x, 'stereo')[0]; e = max(abs(y2[:, 0] - run('chaos', FS * 4, 3, x)[0]).max(), abs(y2[:, 1] - run('chaos', FS * 4, 3, .5 * x)[0]).max())

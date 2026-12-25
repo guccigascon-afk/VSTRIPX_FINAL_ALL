@@ -1,0 +1,33 @@
+$ python3 lab/cg.py lab/plain.cpp 4 lab/plain.cpp 8 lab/plain.cpp 16 lab/plain.cpp 32 irk/irk.cpp 4 -DSCHEME=1 -DMSUB=3 irk/irk.cpp 2 -DSCHEME=1 -DMSUB=6
+instructions per 48 kHz sample | solo 0 dBFS | saw 0 dBFS | saw -40 dB
+chaos    plain.cpp   4x                                   80063      31424      19869
+chaos    plain.cpp   8x                                   88549      54064      39705
+chaos    plain.cpp  16x                                  116987     103773      74128
+chaos    plain.cpp  32x                                  193761     201560     148256
+chaos    irk.cpp     4x -DSCHEME=1 -DMSUB=3              168850     157718     121948
+chaos    irk.cpp     2x -DSCHEME=1 -DMSUB=6              168735     157569     121790
+opclip   plain.cpp   4x                                   12144      11468       7210
+opclip   plain.cpp   8x                                   20145      19694      13496
+opclip   plain.cpp  16x                                   36454      34990      26947
+opclip   plain.cpp  32x                                   63980      62651      53891
+opclip   irk.cpp     4x -DSCHEME=1 -DMSUB=3               55818      53113      44796
+opclip   irk.cpp     2x -DSCHEME=1 -DMSUB=6               55657      53017      44642
+diode    plain.cpp   4x                                   10000       8558       7033
+diode    plain.cpp   8x                                   16258      14755      13112
+diode    plain.cpp  16x                                   28299      26887      26224
+diode    plain.cpp  32x                                   54245      53195      52448
+diode    irk.cpp     4x -DSCHEME=1 -DMSUB=3               44830      43984      43286
+diode    irk.cpp     2x -DSCHEME=1 -DMSUB=6               44673      43821      43129
+mp573p1  plain.cpp   4x                                   66749      44801      25063
+mp573p1  plain.cpp   8x                                   91377      72517      48866
+mp573p1  plain.cpp  16x                                  143170     128431      94870
+mp573p1  plain.cpp  32x                                  245112     234711     181824
+mp573p1  irk.cpp     4x -DSCHEME=1 -DMSUB=3              202895     191656     152102
+mp573p1  irk.cpp     2x -DSCHEME=1 -DMSUB=6              202729     191535     151944
+mp573    plain.cpp   4x                                   47272      32751      24088
+mp573    plain.cpp   8x                                   79138      62348      48711
+mp573    plain.cpp  16x                                  140379     122754      90912
+mp573    plain.cpp  32x                                  237040     232949     181824
+mp573    irk.cpp     4x -DSCHEME=1 -DMSUB=3              209019     188330     151636
+mp573    irk.cpp     2x -DSCHEME=1 -DMSUB=6              208903     188186     151478
+rc=0

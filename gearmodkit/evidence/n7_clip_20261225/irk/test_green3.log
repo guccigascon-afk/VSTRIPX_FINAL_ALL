@@ -1,0 +1,25 @@
+$ python3 /home/claude/lanes/N7/gearmodkit/kit/tests/test_inner_steps.py /home/claude/lanes/N7/gearmodkit/kit/tools/gmk.py
+PASS gmkdk::InnerSteps compiles with -Wall -Wextra -Werror
+PASS opclip: steps 0 (default) = Model, bit for bit, mono
+PASS opclip: steps 0 (default) = Model, bit for bit, stereo
+PASS chaos: steps 0 (default) = Model, bit for bit, mono
+PASS chaos: steps 0 (default) = Model, bit for bit, stereo
+PASS chain: steps 0 (default) = Model, bit for bit, mono
+PASS chain: steps 0 (default) = Model, bit for bit, stereo
+PASS opclip 4x "solo high note ": NMR -7.4 dB <= 0 with 3 inner steps, plain +18.2 (must be > 0), failed solves 0
+PASS opclip 4x "cymbal noise 5-": NMR -26.4 dB <= 0 with 3 inner steps, plain +2.2 (must be > 0), failed solves 0
+PASS opclip 2x "solo high note ": NMR -13.2 dB <= 0 with 5 inner steps, plain +32.8 (must be > 0), failed solves 0
+PASS chaos 4x "solo high note ": NMR -8.6 dB <= 0 with 3 inner steps, plain +9.7 (must be > 0), failed solves 0
+PASS chain 4x "solo high note ": NMR -4.6 dB <= 0 with 3 inner steps, plain +20.3 (must be > 0), failed solves 0
+PASS chaos 2x: null of a 1e-9 input change -182 dB <= -120 with 5 inner steps, plain -54 (must be > -120)
+PASS 20 kHz at 4x, 3 inner steps: -0.0003 dB, -0.012 deg after 8 samples (limits 0.1 dB, 1 deg)
+PASS 20 kHz at 4x, 1 inner steps: -0.0026 dB, -0.113 deg after 8 samples (limits 0.1 dB, 1 deg)
+PASS 20 kHz at 2x, 5 inner steps: +0.0002 dB, -0.018 deg after 8 samples (limits 0.1 dB, 1 deg)
+PASS stereo pair = two mono: largest difference 9.8e-11 V <= 1e-7
+PASS opclip: silence after a reset = the DC output 0, plain 0
+PASS opclip: one NaN: output finite, 144 failed solves > 0, back within 0.0e+00 V <= 1e-3 after 1 s
+PASS chaos: silence after a reset = the DC output 7.61497884e-09, plain -6.52988774e-12
+PASS chaos: one NaN: output finite, 144 failed solves > 0, back within 1.2e-05 V <= 1e-3 after 1 s
+PASS opto attack and release: 2.44e-04 / 4.17e-06 V off the plain solve, <= 0.5 % of its 0.5 V range
+PASS
+rc=0

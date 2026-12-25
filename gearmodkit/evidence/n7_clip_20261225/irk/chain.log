@@ -1,0 +1,7 @@
+$ python3 work/off/chain.py /home/claude/lanes/N7/gearmodkit/kit/tests/test_inner_steps.py /home/claude/lanes/N7/gearmodkit/kit/tools/gmk.py
+PASS gmkdk::InnerSteps compiles with -Wall -Wextra -Werror
+level 12 V "solo high note" ref plain 128x | plain4x +35.2 plain16x +17.3 plain24x +18.9 plain32x +12.2 plain64x -3.6 | inner 4x/2 +26.5 inner 4x/3 +21.3 inner 4x/4 +10.8 inner 4x/6 +11.7 inner 4x/8 +6.1 inner 2x/5 +14.5
+level 12 V "cymbal noise 5" ref plain 128x | plain4x +14.8 plain16x -2.2 plain24x -7.8 plain32x -11.5 plain64x -30.0 | inner 4x/2 +0.1 inner 4x/3 -4.5 inner 4x/4 -8.1 inner 4x/6 -13.9 inner 4x/8 -17.5 inner 2x/5 -3.0
+level 3 V "solo high note" ref plain 128x | plain4x +20.3 plain16x -12.8 plain24x -9.2 plain32x -17.8 plain64x -25.0 | inner 4x/2 +3.2 inner 4x/3 -4.6 inner 4x/4 -19.2 inner 4x/6 -16.8 inner 4x/8 -25.1 inner 2x/5 -11.3
+level 3 V "cymbal noise 5" ref plain 128x | plain4x +3.0 plain16x -25.6 plain24x -29.8 plain32x -33.8 plain64x -47.2 | inner 4x/2 -15.3 inner 4x/3 -26.2 inner 4x/4 -32.1 inner 4x/6 -36.3 inner 4x/8 -40.4 inner 2x/5 -20.6
+rc=0

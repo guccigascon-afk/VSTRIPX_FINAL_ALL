@@ -1,0 +1,6 @@
+$ python3 -I /home/claude/lanes/N7/gearmodkit/kit/tools/bundle_runtime.py --check
+bundle_runtime check: PASS (sha256 3b9358e760a0)
+rc=0
+$ python3 -I /home/claude/lanes/N7/gearmodkit/kit/tools/bundle_runtime.py --check
+bundle_runtime check: PASS (sha256 ef6df60f28f3)
+rc=0

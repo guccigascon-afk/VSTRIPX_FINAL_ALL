@@ -1,0 +1,22 @@
+$ python3 /home/claude/lanes/N7/gearmodkit/kit/tests/test_inner_steps.py /home/claude/lanes/N7/gearmodkit/kit/tools/gmk.py
+FAIL dk emit opclip: 6] [--csv f.csv] [--wav ir.wav] [--models lib] [--opamp NAME[:1|2],...]
+fr: H(e^jw) of the DK state space (the recursion the plugin runs), checked against gmk ac at the bilinear-warped
+    frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay).
+
+FAIL: dk emit opclip: 6] [--csv f.csv] [--wav ir.wav] [--models lib] [--opamp NAME[:1|2],...]
+fr: H(e^jw) of the DK state space (the recursion the plugin runs), checked against gmk ac at the bilinear-warped
+    frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay).
+
+rc=1
+$ python3 /home/claude/lanes/N7/gearmodkit/kit/tests/test_inner_steps.py /home/claude/lanes/N7/gearmodkit/kit/tools/gmk.py
+FAIL dk emit opclip: nse graph of the maker (`f_hz,db` lines); a part the curve does not determine comes out as a BOUND.
+       Several graphs (other loads): --fr a.csv --spec .. --fr b.csv --spec .., one transformer for all; that is what tells leakage from capacitance. Run it before the --spec with the distortion line
+
+FAIL: dk emit opclip: nse graph of the maker (`f_hz,db` lines); a part the curve does not determine comes out as a BOUND.
+       Several graphs (other loads): --fr a.csv --spec .. --fr b.csv --spec .., one transformer for all; that is what tells leakage from capacitance. Run it before the --spec with the distortion line
+
+rc=1
+$ python3 /home/claude/lanes/N7/gearmodkit/kit/tests/test_inner_steps.py /home/claude/lanes/N7/gearmodkit/kit/tools/gmk.py
+FAIL gmkdk::InnerSteps compiles with -Wall -Wextra -Werror: /tmp/gmk_inner_2h5muclb/r.cpp:18:19: error: ‘InnerSteps’ is not a member of ‘gmkdk’
+FAIL: gmkdk::InnerSteps compiles with -Wall -Wextra -Werror: /tmp/gmk_inner_2h5muclb/r.cpp:18:19: error: ‘InnerSteps’ is not a member of ‘gmkdk’
+rc=1

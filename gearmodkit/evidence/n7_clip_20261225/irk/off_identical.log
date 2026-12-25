@@ -1,0 +1,22 @@
+$ python3 off/off_identical.py /home/claude/lanes/N7 361d2d4
+FAIL dk emit needs --config NAME=SET (e.g. --config MAIN=): without it the header has 0 configs, an empty model
+
+rc=1
+$ python3 off/off_identical.py /home/claude/lanes/N7 361d2d4
+ce_bjt        old Model                sha256 62b621cc3895325b5a94206ca5760c7748f4e9f5f6d2c03cdb657cb650e034c3 energy 1.55044e+06 instructions 258941618 tube kernel headers False
+ce_bjt        new Model                sha256 62b621cc3895325b5a94206ca5760c7748f4e9f5f6d2c03cdb657cb650e034c3 energy 1.55044e+06 instructions 258941618 tube kernel headers False
+ce_bjt        new InnerSteps, steps 0  sha256 62b621cc3895325b5a94206ca5760c7748f4e9f5f6d2c03cdb657cb650e034c3 energy 1.55044e+06 instructions 260420946 tube kernel headers False
+PASS ce_bjt three builds, same output bits
+triode_12ax7  old Model                sha256 8a26f683064b0f0c232759f1a6d4559090db9144f43807bdc323b90782fe69ac energy 3.37183e+07 instructions 287870346 tube kernel headers True
+triode_12ax7  new Model                sha256 8a26f683064b0f0c232759f1a6d4559090db9144f43807bdc323b90782fe69ac energy 3.37183e+07 instructions 287870346 tube kernel headers True
+triode_12ax7  new InnerSteps, steps 0  sha256 8a26f683064b0f0c232759f1a6d4559090db9144f43807bdc323b90782fe69ac energy 3.37183e+07 instructions 289349674 tube kernel headers True
+PASS triode_12ax7 three builds, same output bits
+opto_comp     old Model                sha256 87e5e34ab720b07dde0c8f2c7bef5e635ce48106ade6ed66ca2a0dd956330297 energy 84800.5 instructions 225808270 tube kernel headers False
+opto_comp     new Model                sha256 87e5e34ab720b07dde0c8f2c7bef5e635ce48106ade6ed66ca2a0dd956330297 energy 84800.5 instructions 225808270 tube kernel headers False
+opto_comp     new InnerSteps, steps 0  sha256 87e5e34ab720b07dde0c8f2c7bef5e635ce48106ade6ed66ca2a0dd956330297 energy 84800.5 instructions 227287598 tube kernel headers False
+PASS opto_comp three builds, same output bits
+xfmr_amp      old Model                sha256 a0ea64062116d0c765beb6d67d600a6b01f84927bf8421fc1fa51e088be187e6 energy 2.04249e+07 instructions 306804202 tube kernel headers False
+xfmr_amp      new Model                sha256 a0ea64062116d0c765beb6d67d600a6b01f84927bf8421fc1fa51e088be187e6 energy 2.04249e+07 instructions 306804202 tube kernel headers False
+xfmr_amp      new InnerSteps, steps 0  sha256 a0ea64062116d0c765beb6d67d600a6b01f84927bf8421fc1fa51e088be187e6 energy 2.04249e+07 instructions 308283530 tube kernel headers False
+PASS xfmr_amp three builds, same output bits
+rc=0

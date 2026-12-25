@@ -1,0 +1,18 @@
+$ python3 lab/cg.py irk/kit.cpp 4 -DSTEPS=3 irk/kit.cpp 2 -DSTEPS=5 irk/kit.cpp 4 -DSTEPS=2
+instructions per 48 kHz sample | solo 0 dBFS | saw 0 dBFS | saw -40 dB
+chaos    kit.cpp     4x -DSTEPS=3                        172350     161218     125448
+chaos    kit.cpp     2x -DSTEPS=5                        146880     135157     104452
+chaos    kit.cpp     4x -DSTEPS=2                        120772     108208      83720
+opclip   kit.cpp     4x -DSTEPS=3                         58610      55905      47588
+opclip   kit.cpp     2x -DSTEPS=5                         47239      48078      39748
+opclip   kit.cpp     4x -DSTEPS=2                         39329      38808      32030
+diode    kit.cpp     4x -DSTEPS=3                         47622      46776      46078
+diode    kit.cpp     2x -DSTEPS=5                         39977      38844      38556
+diode    kit.cpp     4x -DSTEPS=2                         32599      31348      31139
+mp573p1  kit.cpp     4x -DSTEPS=3                        206671     195432     155878
+mp573p1  kit.cpp     2x -DSTEPS=5                        177205     165338     129972
+mp573p1  kit.cpp     4x -DSTEPS=2                        148512     135637     104323
+mp573    kit.cpp     4x -DSTEPS=3                        212795     192106     155412
+mp573    kit.cpp     2x -DSTEPS=5                        181031     161429     129422
+mp573    kit.cpp     4x -DSTEPS=2                        148708     130329     103696
+rc=0
