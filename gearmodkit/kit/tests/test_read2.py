@@ -3,7 +3,7 @@
 Page 1: R1 zigzag, R2 upright, C1, op-amp U1a with numbered pins, D1, Q1, ground signs, names; page 2: R3 as a box, joined to page 1 by the name OUT only.
 Controls that must not pass: a scan; crossings (no dot = not joined, also when drawn in four pieces; dot = joined; no dot on the whole page = FAIL); two pin numbers exchanged; a pin without a number; a line through a capacitor;
 a shape the tool does not know; a symbol without a ref; a ref that is not drawn; an eye row that gives a net name in place of a place. With netgen-lvs here, `s1_check.py lvs` says the same."""
-import os, re, shutil, subprocess, sys, tempfile
+import math, os, re, shutil, subprocess, sys, tempfile
 T = os.path.dirname(os.path.abspath(sys.argv[1])); TOOL = os.path.join(T, 'extra', 's1_check.py'); fails = []; t = tempfile.mkdtemp(prefix='gmk_sch_')
 def chk(n, ok, why=''):
     print(('  ok   ' if ok else '  FAIL ') + n + ('' if ok else f' :: {str(why)[-900:]}'))
@@ -73,6 +73,22 @@ line = lambda *x: ''.join(wire((a, 75), (b, 75)) for a, b in zip(x, x[1:])); cut
 for n, c, f, w in (('a line across two wires, no dots', line(314.4, 440), str, apart), ('the same, drawn in pieces that end on the crossing', line(314.4, 350, 400, 440), cut, apart), ('with a dot it is one net', line(314.4, 440) + dot(400, 75), str, one)):
     rc, o, nets, _ = read('c', [f(page1(cross=c + tail)), page2], bom=bom45); chk(f'crossing: {n}', rc == 0 and nets == w, (rc, nets, o))
 rc, o, _, _ = read('c', [page1(cross=line(314.4, 440) + tail, dots=0), page2], bom=bom45); chk('crossing on a page without any dot: rc 1, place named', rc == 1 and 'no dot on the page' in o and re.search(r'1:(350|400)\.0,75\.0', o), o)
+
+# audit R, H6: a junction drawn as a shape that is no small round dot was read as "not joined", with a NOTE only
+sq = lambda x, y, r=1.7: path([(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)], 'h f'); poly = lambda x, y: path([(x + 1.7 * math.cos(math.pi * i / 8), y + 1.7 * math.sin(math.pi * i / 8)) for i in range(16)], 'h f')
+for n, d in (('square', sq), ('large', lambda x, y: ring(x, y, 3.2, 'h f')), ('polygon', poly), ('hollow', lambda x, y: ring(x, y, 1.7, 'h S')), ('grey', lambda x, y: '.7 g\n' + dot(x, y) + '0 g\n')):
+    rc, o, nets, eye = read('c', [page1(cross=line(314.4, 440) + d(400, 75) + tail), page2], bom=bom45); chk(f'crossing with a {n} dot: rc 1, that place and no other', rc == 1 and re.search(r'(?m)^EYE page 1: .*no round dot.* 1:400\.0,75\.0$', o) and '1 crossing(s) without a dot, not joined' in o, (rc, o))
+rc, o, nets, _ = read('c', [page1(cross=line(314.4, 440) + sq(375, 75) + dot(400, 75) + tail), page2], bom=bom45); chk('  a square beside the crossing changes nothing', rc == 0 and nets == one, (rc, nets, o))
+pg = [page1(cross=line(314.4, 440) + sq(400, 75) + tail), page2]; eye = read('c', pg, bom=bom45)[3]
+for n, row, ok, w in (('left as drafted', eye, 1, None), ('dot = joined', 'dot 1:400.0,75.0\n', 0, one), ('skip = not joined', 'skip 1:400.0,75.0 a pad, not joined\n', 0, apart), ('another place', 'dot 1:350.0,75.0\n', 1, None)):
+    open(os.path.join(t, 'c.txt'), 'w').write(row); rc, o, nets, _ = read('c', pg, '--eye', 'c.txt', bom=bom45); chk(f'  its eye row, {n}: rc {ok}', rc == ok and '1:400.0,75.0' in eye and (not w or nets == w), (rc, o, eye))
+open(os.path.join(t, 'c.txt'), 'w').write('skip 1:350.0,75.0 not joined\ndot 1:400.0,75.0\n'); rc, o, nets, _ = read('c', [page1(cross=line(314.4, 440) + tail, dots=0), page2], '--eye', 'c.txt', bom=bom45); chk('a page without any dot: a row for each crossing settles it', rc == 0 and nets == one, (rc, nets, o))
+open(os.path.join(t, 'c.txt'), 'w').write('dot 1:400.0,75.0\n'); rc, o, _, _ = read('c', [page1(cross=line(314.4, 440) + tail, dots=0), page2], '--eye', 'c.txt', bom=bom45); chk('  one row settles one crossing, the other stays open', rc == 1 and re.search(r'(?m)^EYE .*no dot on the page.* 1:350\.0,75\.0$', o), (rc, o))
+# what the audit could break without a test turning red
+rc, o, _, _ = read('n', [page1(extra=zig(500, 300) + text(502, 292, 'R1') + wire((490, 300), (500, 300)) + gnd(490, 300) + wire((514.4, 300), (530, 300)) + gnd(530, 300)), page2]); chk('a ref that stands at two symbols: rc 1, one pin number on two nets', rc == 1 and 'EYE R1: one pin number on two nets' in o, (rc, o))
+rc, o, _, _ = read('n', [page1(extra=wire((95, 100), (95, 110), (120, 110), (120, 100))), page2]); chk('a wire round R1: rc 1, both pins on one net', rc == 1 and 'EYE R1: both pins on one net' in o, (rc, o))
+for w, r_, tag in ((200, 1, 'EYE'), (100, 0, 'NOTE')): rc, o, _, _ = read('n', [page1(extra=f'q {w} 0 0 400 400 0 cm /I Do Q\n'), page2]); chk(f'a picture over {w / 6:.0f} % of the page: {tag}, rc {r_}', rc == r_ and f'{tag} page 1: a picture covers' in o, (rc, o))
+rc, o, nets, _ = read('n', [page1(extra='[2 2] 0 d\n' + wire((150, 130), (200, 130), (200, 100)) + wire((300, 105), (350, 105)) + '[] 0 d\n'), page2]); chk('a dashed line is no wire', rc == 0 and nets == want, (rc, nets, o))
 
 rc, o, nets, _ = read('d', [page1(plus='2', minus='3'), page2]); r = lvs('d'); chk('two pin numbers exchanged: the reading shows it', nets != want and any({'U1.2', 'C1.1'} <= set(s) for s in nets), nets); chk('  and lvs FAILs', r is None or r[0] == 1, r)
 rc, o, _, eye = read('e', [page1(plus=''), page2]); chk('a pin without a number: rc 1, U1a named, draft row with places', rc == 1 and 'EYE U1a: a pin without a number' in o and re.search(r'^U1a TL072 TL072 .*\?=1:220\.0,98\.0', eye, re.M), (o, eye))

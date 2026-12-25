@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import audit_netlist, check_sync
 from gmk.core import REMOVED
 from gmk.dk import dk_setup
+from gmk.gate.s1_gate import one_reading
 from gmk.spice import fixtures, run_ngspice, spice_deck
 
 def _bom_val_eq(kind, net_val, bom_val):
@@ -659,14 +660,15 @@ def tip(q):                                                      # of a triangle
 
 class Page:
     def __init__(s, page, no):
-        s.segs, s.diag, s.dots, s.shapes, s.arcs = [], [], [], [], []      # segs: level and upright; shapes: [corners, dark?, box]
+        s.segs, s.diag, s.dots, s.odd, s.shapes, s.arcs = [], [], [], [], [], []      # segs: level and upright; shapes: [corners, dark?, box]
         s.pic = sum(m['width'] * m['height'] for m in page.images) / page.width / page.height
         s.th = th = statistics.median([c['size'] for c in page.chars] or [6]); s.eps = max(.3, .1 * th)      # letter height sets the scale
         for o in page.lines + page.curves + page.rects:
             q = [tuple(p) for p in o['pts']]; b = box(q); w, h = size(b); ops = ''.join(k[0] for k in o.get('path') or 'm'); blk = bool(o.get('fill') and dark(o.get('non_stroking_color'))); arc = re.search('[cvy]', ops)
             if (o.get('dash') or ([],))[0]: continue
-            if arc and len(q) > 4 and abs(w - h) < .15 * w and blk and w < .8 * th: s.dots.append(mid(b))
-            elif arc and (len(q) < 5 or abs(w - h) >= .15 * w) or len(q) > 12: s.arcs.append(b)
+            if arc and len(q) > 4 and abs(w - h) < .15 * w and blk and w < .8 * th: s.dots.append(mid(b)); continue
+            if max(w, h) < 1.5 * th and min(w, h) > .5 * max(w, h) and (arc or 'h' in ops or o.get('fill') or o in page.rects or near(q[0], q[-1], .05)): s.odd.append(b)      # maybe a dot too
+            if arc and (len(q) < 5 or abs(w - h) >= .15 * w) or len(q) > 12: s.arcs.append(b)
             elif 'h' in ops or o.get('fill') or o in page.rects or len(q) > 3 and near(q[0], q[-1], .05):
                 old = next((z for z in s.shapes if near(z[2], b, .3) and near(z[2][2:], b[2:], .3)), None)
                 if old: old[1] |= blk
@@ -743,7 +745,7 @@ def read_eye(path):
     for l in open(path, encoding='utf-8-sig').read().splitlines() if path else []:
         f = l.split('#')[0].split()
         if not f: continue
-        w = f[0] if f[0] in ('net', 'cut', 'skip') else 'part'; k = {'net': 2, 'part': 3}.get(w, 1); at = [re.fullmatch(r'(?:([^=?]+)=)?(\d+):([\d.]+),([\d.]+)', t) for t in (f[1:2] if w == 'skip' else f[k:])]
+        w = f[0] if f[0] in ('net', 'cut', 'skip', 'dot') else 'part'; k = {'net': 2, 'part': 3}.get(w, 1); at = [re.fullmatch(r'(?:([^=?]+)=)?(\d+):([\d.]+),([\d.]+)', t) for t in (f[1:2] if w == 'skip' else f[k:])]
         if w == 'skip' and len(f) > 2: at = [m for m in at if m]
         elif '?' in f or not at or not all(at) or w == 'part' and not all(m[1] for m in at): sys.exit(f'FAIL read2: {path}: not completed, or a pin without a place P:X,Y: {l.strip()[:99]}')
         rows.append((w, f[:k] if w == 'part' else f[1:2], [(m[1], int(m[2]), (float(m[3]), float(m[4]))) for m in at]))
@@ -754,7 +756,7 @@ def cmd_read2(a):
       The second reading for `lvs`, from the vector lines of the PDF (needs pdfplumber), never from the first netlist: wires, dots, R, C, diodes, NPN/PNP, op-amps and boxes with numbered or named pins,
       test points, ground signs, net names (equal name = one net on all pages); refs and values from the BOM. Lines that cross without a dot are not joined.
       What it cannot read is an EYE line, rc 1, and <out>.eye holds draft rows with the place of every wire end: complete them from the drawing, run again with --eye. P:X,Y = page, points from the top left corner:
-        REF TYPE VALUE PIN=P:X,Y ..  a part     net NAME P:X,Y ..  one net     cut P:X,Y  the line is broken here     skip REF|P:X,Y why  no part of the circuit"""
+        REF TYPE VALUE PIN=P:X,Y ..  a part     net NAME P:X,Y ..  one net     cut P:X,Y  the line is broken here     dot P:X,Y  the crossing is joined     skip REF|P:X,Y why  no part of the circuit, or a crossing not joined"""
     import csv
     a = list(a); opt = {'--bom': None, '-o': None, '--pages': '', '--ignore-file': None, '--eye': None}
     for k in opt:
@@ -790,7 +792,7 @@ def cmd_read2(a):
         if P.pic: (bad if P.pic > .25 else note).append(f'page {no}: a picture covers {P.pic:.0%}, it was not read')
         for c in [c for w, _, pl in eye if w == 'cut' for _, pg, c in pl if pg == no]:
             P.segs = [s for b in P.segs for s in ([b] if not on(c, b, eps) else [b[:2] + (c[0] - eps, b[3]), (c[0] + eps,) + b[1:]] if size(b)[0] > size(b)[1] else [b[:3] + (c[1] - eps,), (b[0], c[1] + eps) + b[2:]]) if min(size(s)) >= 0]
-        syms, body, ground = P.symbols(); S = P.segs; pages[no] = P; flat = [size(b)[0] > size(b)[1] for b in S]; used = set(); cross = []
+        syms, body, ground = P.symbols(); S = P.segs; pages[no] = P; flat = [size(b)[0] > size(b)[1] for b in S]; used = set(); cross = []; dots = [*P.dots]; said = [(w, c) for w, _, pl in eye if w in ('dot', 'skip') for _, pg, c in pl if pg == no]; P.dots += [c for w, c in said if w == 'dot']
         dot = lambda p: any(near(p, d, eps) for d in P.dots); goes_on = lambda p, i: any(j != i and flat[j] == flat[i] and on(p, b, eps) for j, b in enumerate(S))
         for i, b in enumerate(S):
             find((no, i))
@@ -799,7 +801,9 @@ def cmd_read2(a):
                 if not hit and on(p, b, 0) and on(p, c, 0) and not dot(p) or hit and flat[i] != flat[j] and not dot(e) and goes_on(e, x) and (len(hit) == 1 or goes_on(e, y)): cross.append(e)      # a crossing, maybe drawn in pieces
                 elif hit: join((no, i), (no, j))
         for d in P.dots: join((no, d), *[(no, i) for i, b in enumerate(S) if on(d, b, eps)])
-        if cross := once(cross, eps): (note if P.dots else bad).append(f'page {no}: {len(cross)} crossing(s) without a dot, ' + ('not joined' if P.dots else f'and no dot on the page: joined? {spot(no, cross[0])}'))
+        cross = once(cross, eps); ask = [p for p in cross if not any(near(p, c, eps) for _, c in said) and (not dots or any(on(p, b, 0) for b in P.odd))]
+        if len(cross) > len(ask): note.append(f'page {no}: {len(cross) - len(ask)} crossing(s) without a dot, not joined')
+        if ask: bad.append(f'page {no}: {len(ask)} crossing(s) ' + ('with a shape that is no round dot' if dots else 'without a dot, and no dot on the page') + ': joined? ' + ' '.join(spot(no, p) for p in ask)); draft += [f'? {spot(no, p)}  # joined: dot P:X,Y; not: skip P:X,Y why' for p in ask]
         def at(p, t=0):                                          # the net at a place
             t = max(t, eps); used.update(e for b in S for e in ends(b) if near(e, p, 1.5 * t)); join((no, p), *[(no, i) for i, b in enumerate(S) if on(p, b, t)]); return no, p
         refs = [w for w in P.words if unit(w[0])]; taken = set()
@@ -899,6 +903,7 @@ def cmd_lvs(a):
     if shas[0] == shas[1]: sys.exit(f'FAIL lvs: {a[1]} is {a[0]} itself: read the drawing a second time')
     exe = shutil.which('netgen-lvs')
     texts = [_lvs_spice(f, opt['--board']) for f in a]
+    if why := one_reading(*a): sys.exit(f'FAIL lvs: {why}')
     if not exe: print('NOT RUN: no netgen-lvs on PATH (sudo apt-get install netgen-lvs; Windows: in WSL). Not possible here: `- netgen: NONE <reason>` in the Gate', file=sys.stderr); sys.exit(3)
     with tempfile.TemporaryDirectory(prefix='gmk_lvs_') as td:      # netgen reads .spice only, and returns 0 whatever it finds
         for n, t in (('a.spice', texts[0]), ('b.spice', texts[1]), ('setup.tcl', _SETUP)):
