@@ -138,6 +138,7 @@ def _bench(text):
     def flush():
         nonlocal T, lost
         t, T = T, None
+        if t and not t['rows']: lost += sum(bool(re.search(r'\dV$', x)) for x in t['pend'])      # cells run together
         if not t or not t['rows']: return
         cells = t['cells'] + t['pend']; al = cells + [w for _, w, _ in t['rows']]; own = [_sig(' '.join(c)) for _, _, c in t['rows']]; one = {x for x in map(_sig, al) if x}
         if not all(own): own = [*one] * len(own) if len(one) == 1 and len({hz(*x) for c in al for x in _HZ.findall(c)}) == 1 else []
@@ -246,10 +247,12 @@ def printed_specs(root, unread=None, ocr=False):
         if forum:
             if new: why.append(f'a forum post or a review, not a document of the maker: {len(new)} number(s) left to you: ' + ', '.join(f'{x[1]} {g(x[2])}' for x in new[:8]))
             k = lost + len(bn); new = []; bn = _bench(_staff(text))[0]; lost = k - len(bn)
-        if lost: why.append(f'{lost} bench reading(s) left out: no input level, an unclear point or unit, or the post of a reader')
+        if lost: why.append(f'{lost} bench reading(s) left out: no input level, an unclear point or unit, the post of a reader, or cells run together (save the page with `|` between the cells)')
         new += [(sid, 'bench', x, w, '\t'.join(['tp_v' if f is None else 'out_dbu', 'holdout', f'node={k}' if f is None else f'f={g(f)}' + (f';out={k}' if k else ''), '-' if f is None else f'{i:.3f}', g(x) if f is None else f'{dbv(x):.2f}', '-', sid, 'forum' if forum else 'service_manual', w])) for k, x, f, i, w in bn]
         if scan: new = [(*x[:3], f'{x[3]} (read by OCR: compare with the page)', '# OCR ' + x[4]) for x in new]
-        if why or not new: unread.append(f'{sid} ({"; ".join(why) or f"names {gear}, no number found"})')
+        k = len(re.findall(r'\d\s*m?V\s?(?:AC|DC)\b', text))
+        if not new and not why: why = [f'names {gear}, no number found' + (f'; {k} voltage(s) in V AC / V DC for you to read' if k else '')]
+        if why: unread.append(f'{sid} ({"; ".join(why)})')
         if e['kind'] == 'page' and new: new = [(sid, 'page', 0.0, f'the saved page {e["target"]} prints {len(new)} number(s) of the machine: first `gmk.py sources add <id> {e["target"]} --page 1`', None)]
         out += new
     once = {}; by = {}; alt = {}; quote = lambda x: f'"{x[0]}" prints `{(x[4] or x[3]).split(chr(9))[-1].replace(LOW, "")}`'
