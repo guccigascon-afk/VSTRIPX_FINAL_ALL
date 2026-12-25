@@ -173,6 +173,7 @@ class Calibration(Base):
 
 
 class NothingLeft(Base):
+    """An amplifier whose every curve became a constant is no model of that amplifier: the levels were too low (MP566 exam, S4)."""
 
     def test_onset_none_fails_closed(self):
         sys.path.insert(0, os.path.dirname(GMK))
@@ -183,8 +184,15 @@ class NothingLeft(Base):
             msg = ospick_mod.nothing_left('dummy.net', {}, ['S=1'], 'V1')
         self.assertTrue(msg.startswith('FAIL os-pick:'), f'Expected FAIL closed, got: {msg!r}')
         self.assertIn('V1', msg)
+        self.assertIn('S=1', msg)
 
-    """An amplifier whose every curve became a constant is no model of that amplifier: the levels were too low (MP566 exam, S4)."""
+    def test_a_circuit_clean_up_to_10_v_is_not_refused(self):
+        """a follower on +-15 V rails: the op-amp may become a constant, there is no curve to lose"""
+        net = '.section MAIN 1\nRI R 100k 1=IN 2=0V\nU1 NE5534 NE5534 2=OUT 3=IN 4=V- 6=OUT 7=V+\nRL R 10k 1=OUT 2=0V\n'
+        import gmk.ospick as osp
+        seen, real = [], osp._onset
+        with mock.patch.object(osp, '_onset', side_effect=lambda *x: seen.append(real(*x)) or seen[-1]): self.assertEqual(self.said(net, 'U1A', name='f.net'), '')
+        self.assertEqual((seen[0][1:]), (10.0, ''), 'the probe did run, clean to 10 V')
     def said(self, net, lin, sets=('',), name='hot.net', **o):
         import gmk.ospick as osp
         self.put(name, net); opt = {'--board': None, '--models': LIB, '--map': os.path.join(self.d, 'm.tsv'), '--gnd': '0V', '--in': 'IN', '--out': 'OUT', '--set': '', '--close': '', '--load': '', '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', **o}

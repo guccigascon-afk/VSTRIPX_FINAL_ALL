@@ -36,7 +36,7 @@ Nguồn: (a) tin nhắn sau compact, trích gần nguyên văn kèm giờ NZ; (b
 | Tìm connector khi được bảo; chỉ cài khi cần | 19:47 | AGENT_ERRORS #14 |
 | Duyệt hết; file mất mà cần thì dựng lại, nói thẳng | 07/12 13:37 | STATE 3b, AGENT_ERRORS #102 |
 | Lệch 0,1 dB bỏ qua ngay, không tốn thời gian; mục 'chưa' nào quan trọng, sót thì làm ngay | 07/12 14:11 | DECISIONS ACCEPT, STATE L45 |
-| Đếm số bước còn lại và khoảng cách tới sản phẩm cuối; kiểm L36–L40; revise việc vô nghĩa; không tin nhn done/verified, kiểm bằng máy; nhìn như head of UAD/Softube | 07/12 14:36 | STATE 3c, 3d |
+| Đếm số bước còn lại và khoảng cách tới sản phẩm cuối; kiểm L36–L40; revise việc vô nghĩa; không tin nhãn done/verified, kiểm bằng máy; nhìn như head of UAD/Softube | 07/12 14:36 | STATE 3c, 3d |
 | Dùng extension / trình duyệt tích hợp / skills để research và mày mò (JPK bench TS500, DIYRE colour bundle): kit đã kích hoạt chưa; lưu state, organize, clean up, sync | 07/12 14:51 | STATE 3d |
 
 ## D. Sức khỏe / bối cảnh
@@ -199,7 +199,7 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 
 3. [Ghi vào §4 Kit / V-STRIP X — Opto & Vari-Mu & Core]
    - `CURVE_TYPES` (`gmk/core.py:331`) hiện thiếu `OPTO`, `VCA`, `OTA`, `OPAMP` (chỉ báo WARN không có kênh `curve-check`).
-   - Vari-Mu remote-cutoff: `04_model_newton.h:374-411,443-473` ch có Koren chuẩn. Cần kiểm nguồn `proposal_items.tsv:69,79` (`ExtractModel V4`, `ECC189.i5`, `Raffensperger DAFx-12`) hoặc thử nghiệm 2 Koren song song (`replace/report.md:185`, chưa kiểm) để xử lý gap H3 MU524 (`+17..21 dB`).
+   - Vari-Mu remote-cutoff: `04_model_newton.h:374-411,443-473` chỉ có Koren chuẩn. Cần kiểm nguồn `proposal_items.tsv:69,79` (`ExtractModel V4`, `ECC189.i5`, `Raffensperger DAFx-12`) hoặc thử nghiệm 2 Koren song song (`replace/report.md:185`, chưa kiểm) để xử lý gap H3 MU524 (`+17..21 dB`).
    - Opto cell sources ngoài `VTL5C3`: mở link gốc & kiểm license `VTL5C2` (Eichas-Zölzer 2016), `NSL-32`, `T4B` (`proposal_items.tsv:71,80`).
    - Transformer hysteresis (`04_model_newton.h:309-319` hiện anhysteretic `sinh`; `proposal_items.tsv:53` Chan core / Sowter 1987) và MOSFET `dk` (hiện `spice`-only).
 
@@ -256,7 +256,7 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 
 - 25/12 09:47 NZ (NGUYÊN VĂN): "anh giao deadline trong sáng nay, hoặc đến trưa, chiều phải xong việc, không có chill chill ngồi đợi nhau nữa đâu em ạ, em check và giám sát nhân viên liên tục, máy ngừng cái mà có việc vào chạy luôn, mỗi máy còn gọi thêm được nhân viên cho nó nữa, em lên plan sao cho chuẩn" -> hạn trong ngày; máy rảnh lấy việc kế ngay.
 
-- 25/12 10:26 NZ (NGUYÊN VĂN): "đến 3h là vẫn chưa xong đâu đúng không ? còn phase 2 nữa nhỉ ? em kiểm plan, so sánh đối chiếu với goal, objective, preference, proposals, etc... reply của gemini mà tôi copy tay, etc... xem rồi add vào lại plan hay thế nào ? tốt nhất như thế nào ? anh để em làm quản lý mà anh phải nói khản cả cổ" -> đối chiếu lại, hng đợi ở sổ §3 chặng 3.
+- 25/12 10:26 NZ (NGUYÊN VĂN): "đến 3h là vẫn chưa xong đâu đúng không ? còn phase 2 nữa nhỉ ? em kiểm plan, so sánh đối chiếu với goal, objective, preference, proposals, etc... reply của gemini mà tôi copy tay, etc... xem rồi add vào lại plan hay thế nào ? tốt nhất như thế nào ? anh để em làm quản lý mà anh phải nói khản cả cổ" -> đối chiếu lại, hàng đợi ở sổ §3 chặng 3.
 
 - 25/12 10:27 NZ (NGUYÊN VĂN): "thế xong nâng cấp xong lại thi lại lại 1 vòng lặp hả em ? y xì két thế này ? hay nâng cấp trước rồi mới thi ? hay thế nào ? /brainstorm" -> không thi lại MP566; nâng cấp chạy song song; nghiệm thu một lần bằng gear nén.
 
