@@ -3,6 +3,8 @@
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
 ## Chưa phát hành — vá theo bài thi MP566 25/12 (dừng ở S4)
+- `anchor`: dòng `out_dbu` kèm `at=out` bị từ chối (tự so mức với chính nó, luôn PASS). `anchor specs` không đoán p-p, "10 dB below", dải trị, cân bằng kênh: nêu ra là chưa đọc. `test_anchor`, `test_anchor_specs`.
+- `sources attach`: trang bị chuyển sang địa chỉ khác thì không ghi là đã mở; file trong thư mục phải tự nêu URL. `s1_check.py lvs` từ chối hai bản đều do `read2` sinh ra hoặc bản `INCOMPLETE`. `test_sources_connector`, `test_read2`.
 - `check --release` đọc cả `superseded/`: pluginval, hph, wrapper FAIL trên đúng plugin đang phát hành thì chặn; os-pick FAIL trên netlist đang khóa thì in ra, không chặn. `test_hph_validator`.
 - `sources fetch --plan`: trang không có từ khóa của chỗ thiếu thì ghi `NOT_FOUND`, dù trích dẫn đúng; `--quote` ngắn hơn 20 ký tự thì FAIL. `test_sources_fetch`, `test_s0_s1_hardening`.
 - `freeze --decisions X` dùng đúng sổ X khi dự án có hai sổ; `1MEG` đọc được; R, C, L trị không đọc được thì FAIL; tải Highway thử lại 3 lần. `test_freeze_two_decisions`, `test_s0_s1_hardening`.
