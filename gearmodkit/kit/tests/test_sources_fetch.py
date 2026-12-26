@@ -25,6 +25,7 @@ def png(w, h):
     return b'\x89PNG\r\n\x1a\n' + ck(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ck(b'IDAT', zlib.compress(raw, 1)) + ck(b'IEND', b'')
 
 PNG1 = png(320, 320)
+MOVED = {'/patent/US123zx': '/big', '/txt-old': '/plain', '/nt-old': '/notype', '/pdf-old.pdf': '/other.pdf', '/big2': '/big2/'}; TYPES = {'/plain': 'text/plain', '/notype': None, '/other.pdf': 'application/pdf'}; PAGES['/big2/'] = PAGES['/big']; PAGES.update({k: PAGES['/big'] for k in TYPES}); PAGES['/meta-old'] = PAGES['/big'].replace('<body>', '<head><meta http-equiv="refresh" content="0; url=/ok"></head><body>')
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -33,8 +34,16 @@ class H(BaseHTTPRequestHandler):
         if p.startswith('/http'): p = '/' + p.split('/', 3)[3] if p.count('/') >= 3 else p
         ua = self.headers.get('User-Agent', '')
         if p == '/attachments/scope1.png': self.send_response(200); self.send_header('Content-Type', 'image/png'); self.end_headers(); self.wfile.write(PNG1); return
+        if p in MOVED: self.send_response(302); self.send_header('Location', MOVED[p]); self.end_headers(); return
         if p == '/dead' or (p == '/ua' and 'Mozilla' not in ua) or p not in PAGES: self.send_response(403); self.end_headers(); return
-        self.send_response(200); self.send_header('Content-Type', 'text/html'); self.end_headers(); self.wfile.write(PAGES[p].encode())
+        self.send_response(200); t_ = TYPES.get(p, 'text/html'); t_ and self.send_header('Content-Type', t_); self.end_headers(); self.wfile.write(PAGES[p].encode())
+import contextlib, types
+@contextlib.contextmanager
+def mock_browser(at):
+    from unittest import mock
+    sys.path.insert(0, os.path.dirname(os.path.abspath(G))); import gmk.sources as gs
+    pg = mock.MagicMock(); pg.url = at; pg.goto.return_value.status = 200; pg.content.return_value = 'x'; pw = mock.MagicMock(); pw.__enter__.return_value.chromium.launch.return_value.new_page.return_value = pg
+    with mock.patch.dict(sys.modules, {'playwright': types.ModuleType('playwright'), 'playwright.sync_api': types.SimpleNamespace(sync_playwright=lambda: pw)}), mock.patch.object(gs, '_robots_ok', return_value=True): yield gs
 srv = HTTPServer(('127.0.0.1', 0), H); port = srv.server_address[1]; threading.Thread(target=srv.serve_forever, daemon=True).start()
 B = f'http://127.0.0.1:{port}'
 env = dict(os.environ, GMK_WAYBACK=B + '/web/2/', NO_PROXY='127.0.0.1', no_proxy='127.0.0.1'); env.pop('HTTP_PROXY', None); env.pop('HTTPS_PROXY', None); env.pop('http_proxy', None); env.pop('https_proxy', None)
@@ -54,6 +63,12 @@ try:
     Q = 'The MX400 output stage idles at twenty milliamps according to the builder'
     rc, o = run('sources', 'fetch', 'designer-forum', B + '/ok?kw=MX400', '--quote', Q)
     r = rows(); chk('3 real quote -> FOUND, tool=kit-fetch', rc == 0 and len(r) == 1 and r[0][7] == 'FOUND' and 'tool=kit-fetch' in r[0][8] and 'img_content=2' in r[0][8])
+    n0 = len(rows())
+    for u, to in (('/patent/US123zx', '/big'), ('/txt-old', '/plain'), ('/nt-old', '/notype'), ('/pdf-old.pdf', '/other.pdf'), ('/meta-old', '/ok')):      # the archive of this server sends on too
+        rc, o = run('sources', 'fetch', 'patent', B + u); chk(f'3b {u} sends on to another page: rc 2, no row, the command for the new URL', rc == 2 and f"fetch patent {B}{to}" in o and len(rows()) == n0)
+    with mock_browser(B + '/big') as gs_: chk('3b in the browser step too', gs_._http_render(B + '/ok')[:2] == (302, B + '/big') and gs_._http_render(B + '/big')[0] == 200)
+    rc, o = run('sources', 'fetch', 'web', 'file:///etc/hostname'); chk('3b a file: URL is refused without a crash', rc != 0 and 'Traceback' not in o)
+    rc, o = run('sources', 'fetch', 'web', B + '/big2'); chk('3c sent on to the same page with a slash: logged as before', rc == 0 and rows()[-1][7] == 'NOT_FOUND')
     sys.path.insert(0, os.path.dirname(os.path.abspath(G))); import gmk.sources as gs; from unittest import mock
     with tempfile.TemporaryDirectory() as d2, mock.patch.dict(os.environ, env), mock.patch.object(gs, '_src_plan', return_value=('G', [], [dict(id='P1', kws=['zz9001'])])):
         for k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'): os.environ.pop(k, None)

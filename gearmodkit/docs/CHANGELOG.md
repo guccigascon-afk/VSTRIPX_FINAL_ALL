@@ -3,6 +3,7 @@
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
 ## Chưa phát hành — vá theo bài thi MP566 25/12 (dừng ở S4)
+- **26/12, after the re-audit of `3b2ca48` (NO-GO, 3 High) and the 1176LN exam:** (1) more than 8 pot elements: `setPotsRt` put the old value back without a word, every gate passed with dead knobs; the runtime now keeps 32 live and `dk emit`/`dk partition` refuse more (`test_d4_rt_pot_ydc.py`, 10 elements: 0.0108991824 stayed, now 0.00114715412 = fresh build). (2) `superseded/`: a first `hph_check.py` run that timed out, was cut or could not count heap calls no longer blocks a clean rerun; a pluginval FAILED in the same file as a passing hph report blocks again. (3) `sources fetch`: a page that sends on to another page is not logged as that page, the new URL is named.
 - `anchor`: dòng `out_dbu` kèm `at=out` bị từ chối (tự so mức với chính nó, luôn PASS). `anchor specs` không đoán p-p, "10 dB below", dải trị, cân bằng kênh: nêu ra là chưa đọc. `test_anchor`, `test_anchor_specs`.
 - `sources attach`: trang bị chuyển sang địa chỉ khác thì không ghi là đã mở; file trong thư mục phải tự nêu URL. `s1_check.py lvs` từ chối hai bản đều do `read2` sinh ra hoặc bản `INCOMPLETE`. `test_sources_connector`, `test_read2`.
 - `check --release` đọc cả `superseded/`: pluginval, hph, wrapper FAIL trên đúng plugin đang phát hành thì chặn; os-pick FAIL trên netlist đang khóa thì in ra, không chặn. `test_hph_validator`.

@@ -4,7 +4,7 @@ from gmk.core import KIT, VERSION, rel_or_abs, setpos, sha
 from gmk import highway
 import audit_netlist, check_sync
 
-from gmk.dk.common import bjt_params, full_scale_warn, grid_bias_warn, pentode_params
+from gmk.dk.common import bjt_params, full_scale_warn, grid_bias_warn, pentode_params, pots_live
 from gmk.dk.regen import args_line
 from gmk.dk.setup import dk_setup
 from gmk.dk.symfold import fold_parallel_symmetry
@@ -59,6 +59,7 @@ def dk_emit(net, opt):
             grp = base[:-1] if base[-1].isalpha() and len(base) > 2 and base[-2].isdigit() else base
             tot = check_sync.si(rows[base][1].split('@')[0])
             pots.append((ia, ib, tot, 1 if e[1].endswith('.HI') else 0, groups.index(grp)))
+        pots_live(name, pots)
         model = S['model']; devs = []
         for dv in S['devs']:
             p = dv['p']

@@ -911,7 +911,7 @@ class Model {
     friend class InnerSteps;
 public:
     static constexpr int kMaxCore = 4;
-    static constexpr int kMaxSmwPots = 8;
+    static constexpr int kMaxSmwPots = 32;                                 // pot elements that stay live; dk emit refuses more
     static constexpr int kMaxActive = 32;
     static constexpr double kSmwSpan = 0.25;
     static constexpr double kStepTol = GMK_DK_STEP_TOL;
@@ -1152,6 +1152,7 @@ public:
             ok = smwUpdateFrom(anchors[best]);
         }
         if (!ok) {
+            ++fails;                                                        // the knob did not move: never without a sign
             for (int g = 0; g < ngSave; ++g) pot[size_t(g)] = potPrev[g];
             return;
         }
@@ -2693,9 +2694,13 @@ private:
             pot[0] = saved;
             setPots(pot.data(), true);
             dcStale = false;
-        } else {
+        } else {                                                           // away from the ends: from 1 mOhm (a pot at 0 or 1) the way back to a high-ohm pot is singular
+            const std::vector<double> saved = pot; bool atEnd = false;
+            for (auto& x : pot) { const double y = std::min(std::max(x, 0.05), 0.95); if (y != x) { x = y; atEnd = true; } }
+            if (atEnd) rebuild(2 * fs);
             makeSmwRef(anchors[0]);
             nAnchors = 1;
+            if (atEnd) { const std::vector<double> x = saved; setPots(x.data(), true); dcStale = false; }
         }
     }
 

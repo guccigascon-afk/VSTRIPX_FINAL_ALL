@@ -492,13 +492,20 @@ def _html_text(raw):
     p = P(); p.feed(raw); txt = re.sub(r'[ \t\r\f\v]+', ' ', ''.join(p.o)); txt = re.sub(r'\n\s*\n+', '\n', txt).strip()
     return txt, p.imgs
 
-def _http_get(url, ua, timeout=40):
-    import urllib.request, urllib.error, http.client
+def _http_get(url, ua, timeout=40, page=None):
+    """-> status, type, body. page: the URL that is asked for; status 302 and the new URL when the server or the page itself sends on to another page: that is no answer about this one"""
+    import urllib.request, urllib.error, urllib.parse, http.client
     rq = urllib.request.Request(url, headers={'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml,text/plain,*/*;q=0.8', 'Accept-Language': 'en'})
     try:
-        with urllib.request.urlopen(rq, timeout=timeout) as r: return r.status, r.headers.get('Content-Type', ''), r.read()
+        with urllib.request.urlopen(rq, timeout=timeout) as r: got = r.status, r.headers.get('Content-Type', ''), r.read(); at = r.geturl()
     except urllib.error.HTTPError as e: return e.code, '', b''
     except (urllib.error.URLError, OSError, TimeoutError, http.client.HTTPException, ValueError) as e: return 0, '', str(e).encode()
+    m = re.search(rb'<meta[^>]+http-equiv=["\']?refresh["\']?[^>]*?url=\s*["\']?([^"\'>\s]+)', got[2][:20000], re.I) if b'<' in got[2][:200] else None
+    return _sent_on(page, urllib.parse.urljoin(at, m[1].decode('utf8', 'replace')) if m else at) or got
+
+def _sent_on(page, at):
+    at = re.sub(r'^https?://[^/]+/web/\d+[a-z_]*/(?=https?:)', '', at, flags=re.I)      # an archive names the page behind its own address
+    return (302, at, b'') if page and _page_key(at) != _page_key(page) else None
 
 def _src_kw(root, cls, target, plan):
     if plan:
@@ -574,7 +581,7 @@ def _http_render(url):
     try:
         with sync_playwright() as pw:
             b = pw.chromium.launch()
-            try: pg = b.new_page(); r = pg.goto(url, wait_until='domcontentloaded', timeout=40000); pg.wait_for_timeout(2500); return (r.status if r else 0), 'text/html', pg.content().encode('utf8')
+            try: pg = b.new_page(); r = pg.goto(url, wait_until='domcontentloaded', timeout=40000); pg.wait_for_timeout(2500); return _sent_on(url, pg.url) or ((r.status if r else 0), 'text/html', pg.content().encode('utf8'))
             finally: b.close()
     except Exception as e: return 0, type(e).__name__, b''
 
@@ -588,9 +595,9 @@ def _src_fetch_cmd(root, rest):
     kws = _src_kw(root, cls, url, opt['--plan']); wb = os.environ.get('GMK_WAYBACK', 'https://web.archive.org/web/2/')
     ua = _fetch_ua()
     chain = [('direct', url, ua), ('wayback', wb + url, ua)]
-    log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False; barred = False
+    log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False; barred = False; moved = ''
     for name, u, ua in chain:   # `browser` is inserted after `direct` below, only for a JavaScript page
-        st, ct, raw = _http_get(u, ua) if name != 'browser' else ua; why = f':{ct}' if name == 'browser' and not raw else ''
+        st, ct, raw = _http_get(u, ua, page=url) if name != 'browser' else ua; why = f':sent on to {ct}' if st == 302 else f':{ct}' if name == 'browser' and not raw else ''
         if st == 200 and 'pdf' in ct.lower():
             import tempfile
             with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as ntf:
@@ -606,6 +613,7 @@ def _src_fetch_cmd(root, rest):
         no_tx = st == 200 and len(tx) < 1500 and not wall
         if wall: saw_wall = True
         if no_tx: saw_no_text = True
+        if st == 302: moved = moved or ct
         if name == 'direct' and st == 0 and b'Tunnel connection failed: 403' in raw: barred = True; log.append('direct:proxy-403:0B'); break      # the network policy of this machine, not the site: an archive copy would only go round it
         log.append(f'{name}:{st}:{len(tx)}B' + (':wall' if wall else ':NO_TEXT' if no_tx else '') + why)
         if st == 200 and len(tx) >= 1500 and not wall: text, imgs, used = tx, im, name; break
@@ -613,6 +621,8 @@ def _src_fetch_cmd(root, rest):
             rd = _http_render(url)
             if rd: chain.insert(1, ('browser', url, rd))
     attempts = ' '.join(log) + ('' if _fetch_ua() == _UA_DEFAULT else f' ua="{_fetch_ua()}"')      # a changed user agent shows in the evidence
+    if text is None and moved:      # neither an answer nor a refusal
+        print(f'MOVED {url}: sent on to {moved}\nNOT logged. If that is the page you want: `gmk.py sources fetch {cls} {shlex.quote(moved)}' + (f' --plan {opt["--plan"]}' if opt['--plan'] else '') + f' --quote "verbatim line" --root {shlex.quote(root)}`'); return 2
     if text is None:
         st_tag = 'NO_TEXT' if (saw_no_text and not saw_wall) else 'BLOCKED'
         body = f'URL {url}\nall attempts failed: {attempts}\n'
@@ -774,7 +784,9 @@ _BOX = ('data', 'results', 'items', 'content', 'pages', 'web', 'news')
 def _page_key(u, lang=''):
     """the page a URL names: without http(s), www, case of the host, last slash, order of the query, session id, and the language that the page declares"""
     from urllib.parse import unquote
-    h, p, q = re.match(r'https?://(?:www\.)?([^/?#]*)([^?#]*)\??([^#]*)', u, re.I).groups(); p = unquote(p).rstrip('/'); m = re.match(r'/([a-z]{2})(?:[-_][a-z]{2})?(?=/|$)', p, re.I)
+    m = re.match(r'https?://(?:www\.)?([^/?#]*)([^?#]*)\??([^#]*)', u, re.I)
+    if not m: return u, '', []
+    h, p, q = m.groups(); p = unquote(p).rstrip('/'); m = re.match(r'/([a-z]{2})(?:[-_][a-z]{2})?(?=/|$)', p, re.I)
     return re.sub(r':(80|443)$', '', h.lower()), p[m.end():] if m and m[1].lower() == lang[:2].lower() else p, sorted(x for x in unquote(q).split('&') if x and not x.startswith('PHPSESSID='))
 
 def _src_attach_cmd(root, rest):

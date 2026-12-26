@@ -1,5 +1,5 @@
 """gmk.dk.common — Shared helpers for DK setup, emit, bridge, and partition."""
-import fnmatch, math, os, shutil
+import sys, fnmatch, math, os, shutil
 from gmk.core import KIT, sha
 import audit_netlist, check_sync
 
@@ -99,6 +99,10 @@ def _merge_cfgs_set(cfg_str, set_str):
     return ';'.join(out)
 
 
+def pots_live(name, pots):
+    """above kMaxSmwPots (templates/dk_rt/02_model_core.h) setPotsRt keeps the old value: the knobs of the plugin would stand still"""
+    if len(pots) > 32: sys.exit(f'FAIL {len(pots)} pot elements in config {name}: the runtime keeps 32 live, the knobs would stand still. Lock those that are no knob of the product (`100k@0.3`)')
+
 def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
     import numpy as np
     m = S['m']; model = S['model']
@@ -119,6 +123,7 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
         grp = base[:-1] if base[-1].isalpha() and len(base) > 2 and base[-2].isdigit() else base
         tot = check_sync.si(rows[base][1].split('@')[0])
         pots.append((ia, ib, tot, 1 if e[1].endswith('.HI') else 0, groups.index(grp)))
+    pots_live(name, pots)
     devs = []; dev_mask = 0
     for dv in S['devs']:
         p = dv['p']

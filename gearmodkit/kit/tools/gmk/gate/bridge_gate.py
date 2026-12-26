@@ -186,7 +186,7 @@ def _constant_product(root, cfg, net_sha, ledger):
 
 def superseded_lines(root, net_sha, ledger):
     """What lies in superseded/ but was made on what ships -> [(text, ok)]. A FAIL of the shipped plugin blocks: no later run changes that binary. An os-pick on the locked netlist is told: a rerun with other options is honest."""
-    from gmk.gate.validators import _validate_hph, hph_files, vst3_sha
+    from gmk.gate.validators import hph_files, hph_measured, vst3_sha
     out = []; ship = None
     for d in project_files(root, 'superseded', ()):
         if not os.path.isdir(d): continue
@@ -209,9 +209,9 @@ def superseded_lines(root, net_sha, ledger):
                         out.append((f'FAIL {rel(f)} was moved to superseded/ with failing audit-4b verdict ({bad_a[0].strip()[:120]})', False))
                 continue
             if ship is None: ship = {vst3_sha(p) for p in hph_files(root)[1]}
-            if re.search(r'^# hph validate ', t, re.M): bad = [e for e in _validate_hph(t, '') if not re.search(r'not written|whole hph|does not end|do not match|missing|not counted', e)]      # cut or incomplete is no measured failure
-            else: bad = re.findall(r'^(?:FAIL |=> FAIL|!!! ).*$|^(?!.*\b0 FAILED\b).*\bFAILED\b.*$', t, re.M)
-            if bad and named & ship and not _has_valid_accept(f, ledger): out.append((f'FAIL {rel(f)} was made on the plugin that ships ({bad[0].strip()[:120]}): superseded/ is for older builds; fix it and build again', False))
+            rx = r'^# hph validate .*?(?:^=> [^\n]*|\Z)'; bad = [e for h in re.findall(rx, t, re.M | re.S) for e in hph_measured(h)]      # the hph report by its numbers, what stands beside it by its words
+            bad += re.findall(r'^(?:FAIL |=> FAIL|!!! ).*$|^(?!.*\b0 FAILED\b).*\bFAILED\b.*$', re.sub(rx, '', t, flags=re.M | re.S), re.M)
+            if bad and named & ship and not _has_valid_accept(f, ledger): out.append((f'FAIL {rel(f)} was made on the plugin that ships ({bad[0].strip()[:120]}): superseded/ is for older builds; fix the plugin and build again', False))
     return out
 
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):

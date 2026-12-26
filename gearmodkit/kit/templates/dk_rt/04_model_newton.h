@@ -68,9 +68,13 @@
             pot[0] = saved;
             setPots(pot.data(), true);
             dcStale = false;
-        } else {
+        } else {                                                           // away from the ends: from 1 mOhm (a pot at 0 or 1) the way back to a high-ohm pot is singular
+            const std::vector<double> saved = pot; bool atEnd = false;
+            for (auto& x : pot) { const double y = std::min(std::max(x, 0.05), 0.95); if (y != x) { x = y; atEnd = true; } }
+            if (atEnd) rebuild(2 * fs);
             makeSmwRef(anchors[0]);
             nAnchors = 1;
+            if (atEnd) { const std::vector<double> x = saved; setPots(x.data(), true); dcStale = false; }
         }
     }
 
