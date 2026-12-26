@@ -1,0 +1,17 @@
+$ python3 -I atk/src2.py new
+## pdf p3 (0, 'logged S001 [datasheet] https://maker.example/MP573.pdf#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=1c2904268a64\nadded MP573 (file, sha=26819906) -> p/sources/manifest.tsv')
+MP573	file	sources/docs/MP573.pdf	2026-12-26	268199060acff9756f7bea89d8d81aa817f096c8eaec37e2858413fb494782a3	3	https://maker.example/MP573.pdf
+[['S001', 'datasheet', 'https://maker.example/MP573.pdf#browser', 'OPENED', '2026-12-26', 'sources/ev/S001.txt', '8a2ab180d9ef7ef7fb6e469d99407ad954c27f2d6e9b664f0c61fa8528f3e9a5', 'FOUND', 'tool=browser\n']]
+## same pdf, manifest with a 12-hex sha (0, 'logged S002 [datasheet] https://maker.example/MP573.pdf#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=1c2904268a64')
+## .. other url (0, 'logged S003 [datasheet] https://maker.example/other/copy-MP573.pdf#browser OPENED FOUND tool=browser evidence=sources/ev/S003.txt sha=686d756bbe93')
+['# kind: file | drawing (shows the wiring, `sources add --drawing`; Gate `schematic:`) | url | excerpt', 'MP573\tfile\tsources/docs/MP573.pdf\t2026-12-26\t268199060acf\t3\thttps://maker.example/MP573.pdf']
+## excerpt short sha (1, 'FAIL MP573 records this file as an excerpt, not an opened document. Not logged.')
+[['https://maker.example/MP573.pdf#browser', 'OPENED'], ['https://maker.example/other/copy-MP573.pdf#browser', 'OPENED']]
+CHECK (0, 'sources PASS (1 entries, 1 excerpt, not an opened document: MP573)')
+## dead thread sent to home page (1, 'FAIL https://maker.example/threads/zx99.1 was not opened: it was sent on to https://maker.example/: to log that page, put this URL before the file. Not logged.')
+['S003', 'datasheet', 'https://maker.example/other/copy-MP573.pdf#browser', 'OPENED', '2026-12-26', 'sources/ev/S003.txt', '4f894e01d3289aed5d7c8bf6bcd471d69eb3e2f3197122e4fee454b60df31953', 'FOUND', 'tool=browser\n']
+## sent to another site (1, 'FAIL https://maker.example/threads/zx98.1 was not opened: it was sent on to https://parked.example/: to log that page, put this URL before the file. Not logged.')
+['S003', 'datasheet', 'https://maker.example/other/copy-MP573.pdf#browser', 'OPENED', '2026-12-26', 'sources/ev/S003.txt', '4f894e01d3289aed5d7c8bf6bcd471d69eb3e2f3197122e4fee454b60df31953', 'FOUND', 'tool=browser\n']
+## id ../../../../esc (1, 'FAIL ../../../../esc: another version: recorded sha256 000000000000, this one is 268199060acf (kept as sources/ev/_pending/_esc_26819906.bin, ../../../../esc unchanged). Read it; to use it: `gmk.py sources add _esc_2 sources/ev/_pending/_esc_26819906.bin --page <N> --root p`')
+written outside project: []
+rc=0

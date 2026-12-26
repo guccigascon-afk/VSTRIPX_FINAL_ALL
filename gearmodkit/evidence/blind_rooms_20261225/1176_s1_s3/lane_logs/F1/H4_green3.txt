@@ -1,0 +1,292 @@
+# HEAD 9f4a8003aace01fdbf3ce8ab0fcaef6999374560 dirty:  M gearmodkit/kit/tests/test_anchor_specs.py  M gearmodkit/kit/tools/gmk/specs.py 
+$ python3 -I gearmodkit/kit/tests/test_anchor_specs.py gearmodkit/kit/tools/gmk.py
+  PASS  no targets: S0 names each printed number
+  PASS  NEG prose, input impedance, EIN and the datasheet of a part are not asked for
+  PASS  anchor specs prints ready rows
+  PASS  every row names the source and quotes the line
+  PASS  the printed rows put into targets.tsv: nothing left to ask
+  PASS  NEG one end of the response removed: named again
+  PASS  a written reason settles it
+  PASS  NEG a skip without a reason does not
+  PASS  "20Hz to 20kHz (+0/-0.5dB)": the wider side is the tolerance
+  PASS  numbers on a saved page that is no source yet: S0 gives the command that makes it one
+  PASS  a table with | is read: response, first gain, end of a gain range, THD
+  PASS  the same numbers in a second source are asked for once
+  PASS  range then tolerance; gain with its own tolerance
+  PASS  range then tolerance; gain with its own tolerance: its own rows settle it
+  PASS  20,000 is twenty thousand
+  PASS  20,000 is twenty thousand: its own rows settle it
+  PASS  0,005 % and 0,5 dB are decimals
+  PASS  0,005 % and 0,5 dB are decimals: its own rows settle it
+  PASS  cps and kc
+  PASS  cps and kc: its own rows settle it
+  PASS  .3 without a zero and without dB
+  PASS  .3 without a zero and without dB: its own rows settle it
+  PASS  (+0dB / -1dB)
+  PASS  (+0dB / -1dB): its own rows settle it
+  PASS  a level at a frequency is that level, not 0 dB
+  PASS  a level at a frequency is that level, not 0 dB: its own rows settle it
+  PASS  -3 dB ends
+  PASS  -3 dB ends: its own rows settle it
+  PASS  two ranges, each its own tolerance
+  PASS  two ranges, each its own tolerance: its own rows settle it
+  PASS  response under a heading, wrapped
+  PASS  response under a heading, wrapped: its own rows settle it
+  PASS  .05 % is not 5 %; the level is at the output
+  PASS  .05 % is not 5 %; the level is at the output: its own rows settle it
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency: its own rows settle it
+  PASS  THD at a printed input level
+  PASS  THD at a printed input level: its own rows settle it
+  PASS  headings above the values (web page)
+  PASS  headings above the values (web page): its own rows settle it
+  PASS  bold headings (web page)
+  PASS  bold headings (web page): its own rows settle it
+  PASS  the channels of one line and of the next line
+  PASS  the channels of one line and of the next line: its own rows settle it
+  PASS  a second setting on the next line
+  PASS  a second setting on the next line: its own rows settle it
+  PASS  the maximum gain among the lines under one label
+  PASS  the maximum gain among the lines under one label: its own rows settle it
+  PASS  two levels behind commas; clipping level
+  PASS  two levels behind commas; clipping level: its own rows settle it
+  PASS  gain ranges: the top, not the step, not the minus of a dash
+  PASS  gain ranges: the top, not the step, not the minus of a dash: its own rows settle it
+  PASS  gain and maximum output inside the lines Input and Output
+  PASS  gain and maximum output inside the lines Input and Output: its own rows settle it
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference: its own rows settle it
+  PASS  a gain at a printed frequency
+  PASS  a gain at a printed frequency: its own rows settle it
+  PASS  the dB in the label; two frequencies for one level
+  PASS  the dB in the label; two frequencies for one level: its own rows settle it
+  PASS  gain tolerance in brackets; a lamp is no maximum
+  PASS  gain tolerance in brackets; a lamp is no maximum: its own rows settle it
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels: its own rows settle it
+  PASS  one space between label and value, a second column on the page
+  PASS  one space between label and value, a second column on the page: its own rows settle it
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance: its own rows settle it
+  PASS  dot leaders
+  PASS  dot leaders: its own rows settle it
+  PASS  NEG noise, gain reduction, IMD, filters, meters
+  PASS  NEG noise, gain reduction, IMD, filters, meters: its own rows settle it
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose: its own rows settle it
+  PASS  the note quotes the line as printed, with its own conditions only
+  PASS  one row for the maximum, none for the lamp
+  PASS  maximum output without a THD: 1 % carries ĐOÁN in the note column
+  PASS  S0 says it too
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level: +18.3 dBu (at 0.5% THD+N)
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level at 0.5 % THD: +18.3 dBu
+  PASS  the maker's own THD is the target, no ĐOÁN: Output of +18.3 dBm with no greater than 0.5% T.H.D.
+  PASS  a level in dB without its reference: read as dBu, ĐOÁN
+  PASS  a file that does not name the gear is said to be unread
+  PASS  the level of the wrapped cell belongs to the same percentage of that cell
+  PASS  `>` against `less than`: the readable one is drafted, the conflict names both sources
+  PASS  `>` against `less than`: the readable one is drafted, the conflict names both sources
+  PASS  NEG the row does not come from the misprint
+  PASS  one document alone with `>`: drafted as a ceiling, marked ĐOÁN
+  PASS  NEG another percentage does not lend its level
+  PASS  two values: both shown with their sources, neither is a row yet
+  PASS  S0 names the conflict
+  PASS  NEG the lines as printed settle nothing
+  PASS  one of them chosen settles both
+  PASS  two tolerances for one response are a conflict too
+  PASS  NEG the same numbers, or a number only one of them prints: no conflict
+  PASS  a `!` is the bullet of the 2002 manual
+  PASS  a document of the machine without a number is named
+  PASS  a scan: rc 1, its name, its pages, the next command, no `0 number(s)` that looks like a result
+  PASS  S0 names the scan too
+  PASS  NEG the reason for one scan does not settle another of as many pages
+  PASS  a written reason settles it
+  PASS  --ocr reads the scan; its rows wait behind `# OCR ` for a look at the page
+  PASS  S0 asks for the numbers until the rows are taken
+  PASS  taken: settled
+  PASS  NEG the scan of a part, once read, gives no row and no complaint
+  PASS  a scan whose pages hold numbers but not the name of the machine: said, with what to do
+  PASS  the name as OCR reads it (O for 0) and with a hyphen
+  PASS  NEG a drawing without text is listed, S0 does not ask
+  PASS  a sum in a document of the maker: the value after `=`
+  PASS  NEG a sum without its result gives no row
+  PASS  NEG brackets and ranges are no sums
+  PASS  a forum post or a review: no row, the numbers are named: designer, https://groupdiy.com/threads/xq700-is-there.40529
+  PASS  a forum post or a review: no row, the numbers are named: Sound On Sound Apr 2012 review
+  PASS  NEG the page of the maker is still read: https://www.maker.com/xq700.html
+  PASS  a forum page is known by its own marks when the note says nothing
+  PASS  the bench table with |: 17 readings, f, input and output in dBu
+  PASS  the conditions of its row and of its table are quoted (with |)
+  PASS  grade forum, the rows settle S0 (with |)
+  PASS  the bench table one cell a line: 17 readings, f, input and output in dBu
+  PASS  the conditions of its row and of its table are quoted (one cell a line)
+  PASS  grade forum, the rows settle S0 (one cell a line)
+  PASS  test points: the node is the output, a list of points is one row each
+  PASS  NEG the same readings in the post of a reader: no row, but said
+  PASS  NEG a reader quoted by the maker
+  PASS  the answer below a marked quote counts, the quote does not
+  PASS  NEG a forum page that does not show who wrote: no row
+  PASS  the table in a guide of the maker: service_manual
+  PASS  DC test points of a guide: tp_v
+  PASS  its rows settle S0
+  PASS  NEG two value columns: which unit is the good one?
+  PASS  NEG units named good and bad, no unit of measure
+  PASS  NEG volts without AC or DC
+  PASS  NEG no input level
+  PASS  NEG no frequency
+  PASS  NEG no input frequency for the table
+  PASS  NEG a table with a second frequency but one level
+  PASS  NEG points called 1, 2, 3 (measured between two pins) and pins of a transistor
+  PASS  NEG one point, another value per revision
+  PASS  NEG a range, a pair, two states
+  PASS  NEG the text of a drawing: the voltage beside a point belongs to another one (Mod Kits MOD102: TP1 is a grid, 177 V is TP4)
+  PASS  NEG a faulty unit
+  PASS  NEG the input of an earlier paragraph
+  PASS  NEG prose, parts and ratings
+  PASS  NEG cells run together (`Position 1` + `9.3V`): no row, counted, with what to do
+  PASS  voltages that no rule reads are counted
+  PASS  'THD: 0.1% at 10 dB below maximum output of +24 dBu': 0 row(s), 1 line(s) not drafted
+  PASS  'THD: 0.1% at 3 dB below +24 dBu output': 0 row(s), 1 line(s) not drafted
+  PASS  'THD: 0.05%, 6 dB above +4 dBu output': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum output level: 1 dB below clip +25 dBu': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum output level: 20 dB above +4 dBu': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum input level: +4 to +24 dBu': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum input level: +4 dBu to +24 dBu': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum output level: -10 dBu / +4 dBu switchable': 0 row(s), 1 line(s) not drafted
+  PASS  'Input level: +4 dBu (max +24 dBu)': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum output level: +20 dBu (17.8 dBV)': 1 row(s), 0 line(s) not drafted
+  PASS  'Maximum output level: +18 dBu balanced, +12 dBu unbalanced': 2 row(s), 0 line(s) not drafted
+  PASS  'Maximum output level: 24 Vp-p': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum output level: 10 V RMS': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum output level: +10 dBm into 150 ohms': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum output level: +22 dBm (600 ohm)': 1 row(s), 0 line(s) not drafted
+  PASS  'Output: Maximum output is +26 dBu, noise -90 dBu out': 1 row(s), 1 line(s) not drafted
+  PASS  'Input: maximum input is +4 dBu to +20 dBu': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain matching: 0.2 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain accuracy: 0.5 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain error: 0.1 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Channel gain difference: 1 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain tracking: 0.5 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain balance L/R: 0.3 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'EQ gain: 12 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: ±15 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain step: 5 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: -20 dB pad, +60 dB': 1 row(s), 0 line(s) not drafted
+  PASS  'Gain: 26 dB unbalanced, 20 dB balanced': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: variable from 20 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: less than 60 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: up to 60 dB': 1 row(s), 0 line(s) not drafted
+  PASS  'Gain at 10 kHz: 30 dB': 1 row(s), 0 line(s) not drafted
+  PASS  'Gain: 60/40 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum gain: 40 dB at 100 Hz, 60 dB at 1 kHz': 0 row(s), 1 line(s) not drafted
+  PASS  'Unbalanced gain: 26 dB': 1 row(s), 0 line(s) not drafted
+  PASS  'Gain: 6 dB below unity': 0 row(s), 1 line(s) not drafted
+  PASS  'Frequency response: 3 dB down at 15 Hz': 1 row(s), 0 line(s) not drafted
+  PASS  'Frequency response: 3 dB down at 15 Hz and 40 kHz': 2 row(s), 0 line(s) not drafted
+  PASS  'Frequency response: down 3 dB at 15 Hz': 1 row(s), 0 line(s) not drafted
+  PASS  'Frequency response: 20 Hz - 20 kHz, less than 1 dB down': 2 row(s), 0 line(s) not drafted
+  PASS  'Frequency response: 20 Hz - 20 kHz better than 0.5 dB': 2 row(s), 0 line(s) not drafted
+  PASS  'Frequency response: 20 - 20.000 Hz ±1 dB': 2 row(s), 0 line(s) not drafted
+  PASS  'Frequency response: 20-20k ±1 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Frequency response: +1 dB, -3 dB, 20 Hz to 20 kHz': 2 row(s), 0 line(s) not drafted
+  PASS  'Frequency response: +2 dB up at 50 Hz': 1 row(s), 0 line(s) not drafted
+  PASS  'Bandwidth: 0.5 MHz': 0 row(s), 1 line(s) not drafted
+  PASS  'THD: 0.001% to 0.1% variable': 0 row(s), 1 line(s) not drafted
+  PASS  'Distortion: 2nd harmonic 0.3%, 3rd harmonic 0.1%': 0 row(s), 1 line(s) not drafted
+  PASS  'THD: -80 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Distortion (60 Hz + 7 kHz, 4:1): 0.1%': 0 row(s), 1 line(s) not drafted
+  PASS  'THD: 0.1% at -10 dBu to +20 dBu output': 0 row(s), 1 line(s) not drafted
+  PASS  'Bandwidth (3 dB): 15 Hz - 40 kHz': 0 row(s), 1 line(s) not drafted
+  PASS  'Frequency response: -0.5 dB @ 20 Hz and 20 kHz ref 1 kHz': 2 row(s), 0 line(s) not drafted
+  PASS  'Frequency response: 1 dB, 20 Hz to 20 kHz': 2 row(s), 0 line(s) not drafted
+  PASS  'Frequency response: ±0.5 dB at 10 dB below max output, 20 Hz - 20 kHz': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum output level: 16 dB headroom over +4 dBu': 0 row(s), 1 line(s) not drafted
+  PASS  'Maximum output level: -2 dB rel. +24 dBu': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: 20 dB ± 0.1 dB between channels': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: adjustable over 30 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: 40 dB ± 1 dB': 1 row(s), 0 line(s) not drafted
+  PASS  'Output: 50 ohm, max output 10 dB above +4 dBu': 0 row(s), 1 line(s) not drafted
+  PASS  'Frequency response: rolls off 6 dB per octave below 30 Hz': 0 row(s), 1 line(s) not drafted
+  PASS  'Frequency response: 20 Hz -0.8 dB, 20 kHz -1.2 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: 40 dB; -20 dB with pad': 1 row(s), 0 line(s) not drafted
+  PASS  'Gain: 40 dB, pad -20 dB': 1 row(s), 0 line(s) not drafted
+  PASS  'Gain: output trim +/-10 dB, gain 50 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'Gain: 40 dB ± 15 dB': 0 row(s), 1 line(s) not drafted
+  PASS  'THD: 0.1% at -10 dBu out, 1% at +20 dBu in': 2 row(s), 0 line(s) not drafted
+  PASS  bench, then 'Now set the generator to 10 kHz\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'With no signal\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Generator off\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Remove the input signal\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Short the input\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Raise the level by 10 dB\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Increase the drive to 1 VAC\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Repeat at 100 Hz\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Sweep 20 Hz to 20 kHz at 0.4 VAC input\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Oscillator at 400 cps\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 1 kHz, 1 VAC p-p\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 1 kHz, 1 Vpp\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 1 kHz square wave, 0.4 VAC\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input signal 1 kHz, 10 dB below 0 dBu\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input signal 1 kHz, 0.4 VAC on each leg\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Adjust the generator, 1 kHz, for 4 VAC at the output\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 1 kHz, 0.1 to 0.4 VAC\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 20-20,000 Hz, 0.4 VAC\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 1 kHz, 1,234 mVAC\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Quiescent, no input\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 1 kHz, 0 dBu, input shorted\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'All voltages below are peak-to-peak\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Unplug the cable\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then '600 mV now\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Turn it up until it clips\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 1 kHz, 0.4 VAC (peak)\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 1 kHz, 0.4 VAC average\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 1 kHz, 0.4 VAC between pin 2 and ground\nTP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Input 10 kHz, 1 VAC\nTP2 = 3.0 VAC': 1 row(s), 0 left out
+  PASS  bench, then 'SPEED on 7.5, BIAS off\nTP2 = 3.0 VAC': 1 row(s), 0 left out
+  PASS  bench, then 'TP2 = 3.0 VAC at 10 kHz': 0 row(s), 1 left out
+  PASS  bench, then 'TP2 (at 10 kHz) = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'TP2 (no signal) = 0.01 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'TP2 = 3.0 VAC p-p': 0 row(s), 1 left out
+  PASS  bench, then 'TP2 (p-p) = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'TP2 = 3.0 Vpp': 0 row(s), 1 left out
+  PASS  bench, then 'TP2 (scope, peak) = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'TP2 = 1,234 mVAC': 0 row(s), 1 left out
+  PASS  bench, then 'TP2 = 2.5 to 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'TP2-4 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'Right channel: TP2 = 3.0 VAC': 0 row(s), 1 left out
+  PASS  bench, then 'TP2 = 3000 mVAC': 1 row(s), 0 left out
+  PASS  a switch line between two readings is quoted with the second only
+  PASS  a response without a tolerance says so
+  PASS  peak-to-peak is not RMS
+  PASS  NEG a table with another level in a row
+  PASS  NEG a table with no signal in a row
+  PASS  NEG a table with peak to peak in the heading
+  PASS  the state of a DC reading is quoted
+  PASS  two gains against two gains: a conflict per channel
+  PASS  two gains against another one
+  PASS  NEG a number that one of them leaves out is no conflict
+  PASS  S0 does not ask for `;set=`
+  PASS  S1 asks, by row and by part
+  PASS  so does anchor specs once there is a netlist
+  PASS  NEG a row with its positions is not asked again
+  PASS  NEG a DC point is not asked
+  PASS  NEG a netlist without switches or pots is not asked
+  PASS  LA2A in `Model LA-2A`
+  PASS  LA2A in `The LA 2A leveler`
+  PASS  LA-2A in `LA2A manual`
+  PASS  LA2A in `LA‑2A`
+  PASS  1176LN in `Model 1176-LN.`
+  PASS  TS500 in `TS500_manual`
+  PASS  NEG LA2A in `XLA2A board`
+  PASS  NEG LA2A in `LA-2A5 board`
+  PASS  NEG LA2A in `LA-2 A4 paper`
+  PASS  NEG 511 in `part 65511-2`
+  PASS  NEG 511 in `R5 11 ohm`
+  PASS  NEG 511 in `2.511 V`
+  PASS  NEG 511 in `511.5 mm`
+  PASS  NEG A2 in `a 2 dB step`
+  PASS  A2 in `Model A-2`
+  PASS  511 in `Model 511, mk2`
+  PASS  the drafted rows run as they are on a circuit with a transistor
+=> PASS (0 failed)
+rc=0

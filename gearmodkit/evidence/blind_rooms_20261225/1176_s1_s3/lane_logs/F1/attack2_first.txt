@@ -1,0 +1,104 @@
+# HEAD 1d72718792e9a14c55241af5e9d7bab255612921 dirty:  M gearmodkit/kit/tools/gmk/specs.py 
+$ python3 -I /tmp/f1/wave2.py /home/claude/lanes/F1
+ok   Bandwidth (3 dB): 15 Hz - 40 kHz 
+ok   Bandwidth, -3 dB: 15 Hz to 40 kHz 
+WRONG READ Frequency response: -0.5 dB @ 20 Hz and 20 kHz ref 1 kHz 
+      want {('fr', 20.0, '-60', -0.5, '-'), ('fr', 20000.0, '-60', -0.5, '-')} 0
+      got  {('fr', 20000.0, '-60', -0.5, '-'), ('fr', 20.0, '-60', -0.5, '-'), ('fr', 1000.0, '-60', 0.0, '-')} 0
+ok   Frequency response: 20 Hz to 20 kHz within 0.25 dB 
+ok   Frequency response: 20 Hz - 20 kHz, +0/-0.5 dB at 10 dB below max output 
+ok   Frequency response: no more than 1.5 dB down at 20 Hz and 20 kHz 
+ok   Frequency response: down 1 dB at 20 kHz, down 3 dB at 60 kHz 
+ok   Frequency response: 1 dB down at 20 kHz, 3 dB down at 60 kHz 
+ok   Frequency response: 20 Hz - 20 kHz ±0.5 dB, 3 dB down at 80 kHz 
+under-read Frequency response (bypass): 5 Hz - 200 kHz ±0.1 dB 
+      want {('fr', 5.0, '-60', 0.0, '0.1'), ('fr', 200000.0, '-60', 0.0, '0.1')} 0
+      got  set() 0
+ok   Maximum output level: greater than +24 dBu 
+ok   Maximum output level: +24 dBu ±1 dB 
+ok   Maximum output level: +26 dBu balanced (+20 dBu unbalanced) 
+ok   Maximum output level: +28 dBu into 600 ohms, 20 Hz 
+under-read Maximum output level: +18 dBu, 6 dB lower into 600 ohms 
+      want {('out', 1000.0, '18@', 1, '-')} 0
+      got  set() 1
+ok   Maximum output level: 22 dBu ref. to +4 dBu 
+ok   Maximum output level: +20dBm into 600R 
+ok   Maximum output level: +20 dBm into 10k ohm 
+ok   Maximum input level: +22 dBu, 0.05% THD 
+ok   Maximum input level: +10 dBu mic, +28 dBu line 
+ok   Maximum input level: -20 dBu mute off 
+WRONG READ Maximum output level: 16 dB headroom over +4 dBu 
+      want set() 1
+      got  {('out', 1000.0, '4@', 1, '-')} 0
+ok   Peak output: 40 dBm (10 W) 
+WRONG READ Maximum output level: -2 dB rel. +24 dBu 
+      want set() 1
+      got  {('out', 1000.0, '24@', 1, '-')} 0
+ok   Maximum output level: 18 dBu / 6.2 V 
+ok   Clipping level: 2 dB above +22 dBu 
+ok   Maximum output level: +15 dBu...+21 dBu 
+ok   Gain: 60 dB max, 20 dB min 
+ok   Gain: 34 dB (balanced in, unbalanced out) 
+ok   Gain: 0 dB (bypass), 20 dB (active) 
+ok   Gain: 20 to 65 dB in 5 dB steps, ±0.5 dB 
+WRONG READ Gain: 10, 20, 30, 40 dB 
+      want set() 1
+      got  {('gain', 1000.0, '-40', 0, 'res=1')} 0
+WRONG READ Gain: 20 dB ± 0.1 dB between channels 
+      want set() 1
+      got  {('gain', 1000.0, '-20', 0, '0.1')} 0
+ok   Gain: x100 (40 dB) 
+ok   Maximum gain: 40.5 dB at 1 kHz 
+ok   Gain: +6 dB higher than the original 
+WRONG READ Gain: adjustable over 30 dB 
+      want set() 1
+      got  {('gain', 1000.0, '-30', 0, 'res=1')} 0
+ok   Overall gain: 50 dB, 3 dB less in balanced mode 
+ok   Gain difference between channels: 0.5 dB 
+ok   Voltage gain: 26 dB at 10 kHz 
+ok   Gain: 40 dB with 20 dB pad 
+ok   Gain variation: 1 dB 
+under-read Gain unity to 60 dB 
+      want set() 1
+      got  set() 0
+ok   THD: 0.05% typical, 0.1% max 
+ok   THD: 0.02% 20 Hz - 20 kHz at +18 dBu out 
+ok   THD: 0.1% 1 dB below clipping 
+ok   THD: 0.1% just below clip (+24 dBu out) 
+ok   THD: 0.05 to 0.5 %, +10 dBu out 
+WRONG READ THD: 0.1% at +4 dBu in / +24 dBu out 
+      want {('thd', 1000.0, '4', 0.1, '-')} 0
+      got  {('thd', 1000.0, '24@', 0.1, '-')} 0
+ok   THD: K3 = 0.2% 
+ok   THD: 0.3% at 20 dB of gain reduction, +10 dBu out 
+ok   THD: 0.01% at 5 Vp-p output 
+ok   THD: 0.1% at +20 dBm into 150 ohm output 
+ok   THD (bypass): 0.002% 
+ok   THD: 1 % ± 0.2 % 
+ok   THD: 0.1% at 12 dBu above nominal output 
+ok   Input: 10 kOhm, maximum input: +22 dBu 
+under-read Output: 50 ohm, max output 10 dB above +4 dBu 
+      want set() 1
+      got  set() 0
+58 sentences, 11 differ
+ok   'Input 1 kHz, 0 dBu\nTP1 = 0.775 VAC\nLeft channel only\nTP2 = 1 VAC' 
+ok   'Input signal 1 kHz, 0.4 VAC\nMute on\nTP1 = 0.001 VAC' 
+ok   'Signal generator set to 1 kHz at -20 dBu\nTP1 = 0.0775 VAC\nswitch the generator to 100 Hz\nTP2 = 0.07 VAC\nTP3 = 0.06 VAC' 
+ok   'Input 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC\nTone off\nTP2 = 0 VAC' 
+WRONG READ 'Input 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC\nUnplug the cable\nTP2 = 0.002 VAC' want 1,1 got 2,0
+WRONG READ 'Input 1 kHz, 0.4 VAC (peak)\nTP1 = 1.4 VAC' want 0,1 got 1,0
+WRONG READ 'Input 1 kHz, 0.4 VAC average\nTP1 = 1.4 VAC' want 0,1 got 1,0
+ok   'Input 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC max' 
+ok   'Input 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC\nNow 10k\nTP2 = 2 VAC' 
+ok   'Input 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC\nf = 5 kHz\nTP2 = 2 VAC' 
+ok   'Input 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC, TP2 = 2 VAC' 
+ok   'Input 1 kHz, 0.4 VAC ±10%\nTP1 = 1.4 VAC' 
+ok   'Input 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC\nConnect the generator to the line input\nTP2 = 2 VAC' 
+WRONG READ 'Input 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC\n600 mV now\nTP2 = 2 VAC' want 1,1 got 2,0
+WRONG READ 'Input 1 kHz, 0.4 VAC between pin 2 and ground\nTP1 = 1.4 VAC' want 0,1 got 1,0
+WRONG READ 'Input 1 kHz, 0.4 VAC\nTP1 (scope, peak) = 1.4 VAC' want 0,1 got 1,0
+ok   'Input 1 kHz, 0.4 VAC\nReadings are differential, p-p.\nTP1 = 1.4 VAC' 
+ok   'Input 1 MHz, 0.4 VAC\nTP1 = 1.4 VAC' 
+WRONG READ 'Input 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC\nIncrease until clipping\nTP2 = 9 VAC' want 1,1 got 2,0
+19 bench texts, 7 differ
+rc=0

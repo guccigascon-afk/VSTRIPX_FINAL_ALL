@@ -1,0 +1,93 @@
+$ nice -n 5 timeout 500 python3 -X utf8 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py moved pdf handover
+# HEAD 4a17c48abc0129189da7fdc5e09e0e90a95d1671 dirty: gearmodkit/kit/tests/test_sources_connector.py 
+moved: audit R, H5: a page that ended on another address (a parked domain, the front page) was logged OPENED for the address that was asked
+  FAIL  NEG sent on to https://parked.example/: not logged, the final URL is named
+        got: (0, 'logged S001 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=4826a7048dd8\n')
+  FAIL  NEG sent on to https://parked.example/, asked URL named: not logged, the final URL is named
+        got: (0, 'logged S002 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=4826a7048dd8\n')
+  FAIL  NEG sent on to https://maker.example/: not logged, the final URL is named
+        got: (0, 'logged S003 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S003.txt sha=7386326fbf23\n')
+  FAIL  NEG sent on to https://maker.example/, asked URL named: not logged, the final URL is named
+        got: (0, 'logged S004 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S004.txt sha=7386326fbf23\n')
+  FAIL  NEG sent on to https://maker.example/threads/other.2: not logged, the final URL is named
+        got: (0, 'logged S005 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S005.txt sha=953b5ec863d0\n')
+  FAIL  NEG sent on to https://maker.example/threads/other.2, asked URL named: not logged, the final URL is named
+        got: (0, 'logged S006 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S006.txt sha=953b5ec863d0\n')
+  FAIL  NEG sent on to https://maker.example/threads/ZX98.1: not logged, the final URL is named
+        got: (0, 'logged S007 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S007.txt sha=04792ec5bcac\n')
+  FAIL  NEG sent on to https://maker.example/threads/ZX98.1, asked URL named: not logged, the final URL is named
+        got: (0, 'logged S008 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S008.txt sha=04792ec5bcac\n')
+  FAIL  NEG sent on to https://forum.maker.example/threads/zx98.1: not logged, the final URL is named
+        got: (0, 'logged S009 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S009.txt sha=5c325812c219\n')
+  FAIL  NEG sent on to https://forum.maker.example/threads/zx98.1, asked URL named: not logged, the final URL is named
+        got: (0, 'logged S010 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S010.txt sha=5c325812c219\n')
+  FAIL  NEG sent on to https://maker.example/threads/zx98.1?page=2: not logged, the final URL is named
+        got: (0, 'logged S011 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S011.txt sha=fcd230861f1f\n')
+  FAIL  NEG sent on to https://maker.example/threads/zx98.1?page=2, asked URL named: not logged, the final URL is named
+        got: (0, 'logged S012 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S012.txt sha=fcd230861f1f\n')
+  FAIL  NEG sent on to https://maker.example/en/threads/zx98.1: not logged, the final URL is named
+        got: (0, 'logged S013 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S013.txt sha=b3868e4a0d04\n')
+  FAIL  NEG sent on to https://maker.example/en/threads/zx98.1, asked URL named: not logged, the final URL is named
+        got: (0, 'logged S014 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S014.txt sha=b3868e4a0d04\n')
+  FAIL  NEG the same from tiny
+        got: (0, 'logged S015 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S015.txt sha=43d33fc29ff5\n')
+  FAIL  NEG the same from apify
+        got: (0, 'logged S016 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S016.txt sha=1b29473ff833\n')
+  FAIL  NEG a dead topic sent to the index
+        got: (0, 'logged S017 [web] https://maker.example/i.php?topic=83.0#browser OPENED FOUND tool=browser evidence=sources/ev/S017.txt sha=ff0bc3d00882\n')
+  FAIL  NEG from one language to another
+        got: (0, 'logged S018 [web] https://maker.example/de/x#browser OPENED FOUND tool=browser evidence=sources/ev/S018.txt sha=a7fa167d4757\n')
+  PASS  the final URL named: logged under it
+  PASS  the same page: https, www, slash, case of the host
+  PASS  the same page: front page with and without its slash
+  PASS  the same page: order of the query
+  PASS  the same page: a session id
+  PASS  the same page: %20
+  PASS  the same page: the language that the page declares
+  PASS  the same page: the same, taken away
+  FAIL  NEG metadata.status 404
+        got: (0, 'logged S027 [web] https://maker.example/threads/zx98.1#browser OPENED FOUND tool=browser evidence=sources/ev/S027.txt sha=4ec2262a8f52\n')
+  PASS  metadata.status of an article is no HTTP status
+  FAIL  NEG a file of a folder that does not say its URL: none is made up from its name
+        got: (0, 'logged S029 [web] https://maker.example/readme.txt#browser OPENED FOUND tool=browser evidence=sources/ev/S029.txt sha=74d358b515d2\n')
+  PASS  NEG one --shot, two pages
+pdf: all three rooms: every PDF of the maker was renamed, copied, added and turned to text by hand (`sources add` x7 in MP573, x11 in TS500)
+  PASS  one call: text, hash, log row
+  PASS  the PDF itself is kept under the name of its URL and in the manifest, page of the quote and URL noted
+  PASS  again: still one entry, `--drawing` stays
+  PASS  the text Firecrawl saves beside a PDF names URL and file
+  FAIL  NEG a folder of PDFs: no URL is made up from their names
+        got: (0, 'logged S004 [datasheet] https://maker.example/dl/x1.pdf#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S004.txt sha=a9c9a88a531f\nadded x1 (file, sha=7f0d3d56) -> pd/sources/manifest.tsv\nlogged S005 [datasheet] https://maker.example/dl/x2.pdf#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S005.txt sha=d381a0942bd4\nadded x2 (file, sha=1f8ad20c) -> pd/sources/manifest.tsv\n')
+  PASS  several PDFs, each behind its URL
+  PASS  a drawing or a scan without text: kept, NOT logged as opened, rc 2, next command printed
+  PASS  NEG an empty page
+  PASS  NEG a file of 0 bytes
+  PASS  NEG a PDF cut in half
+  PASS  NEG a login page saved as .pdf
+  PASS  NEG text there, quote invented
+  PASS  NEG another file under a kept name: refused, the first stays
+  PASS  NEG a PDF without its URL
+  PASS  NEG a file recorded as an excerpt is not logged as opened
+  FAIL  NEG the same with 12 hex of the sha in the manifest
+        got: (1, 'logged S008 [datasheet] https://maker.example/ex9.pdf#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S008.txt sha=d6849ccd71e8\nFAIL the same file is recorded as kind=excerpt under ex: an excerpt stays one under any id; open the source itself, save it, then add that file; --excerpt was a mistake: `gmk.py sources add ex sources/docs/ex9.pdf --page 1 --not-excerpt "<reason>" --root pd`\n')
+handover: 1176, second person: 13 PDFs of the maker were gone, the manifest had no URL, each was searched again by hand; `sources add` put another file under an old id without a word
+  PASS  add --url: kept in the row, still 7 columns
+  PASS  added again without --url: URL and note stay
+  PASS  NEG --url that is no URL: refused
+  PASS  check names every missing file, its URL (an old free-text note counts) and the command
+  PASS  refetch: the same bytes are put back, the manifest untouched
+  PASS  NEG the URL gives another version: FAIL with both sha, nothing put in place
+  PASS  what came is kept aside, with the command that adds it under a new id
+  PASS  NEG 404: FAIL, the connector call and the command to go on
+  PASS  NEG no URL and no file given: FAIL
+  PASS  a file found elsewhere: the sha decides
+  PASS  without an id: every missing file, rc 1 while one is left
+  PASS  NEG a good file after a failed one does not turn rc to 0
+  PASS  NEG another file already stands there: not overwritten
+  PASS  NEG a manifest that points outside the project writes nothing there
+  FAIL  NEG an id with ../ : what came stays inside the project
+        got: (1, 'FAIL ../../../../esc: another version: recorded sha256 000000000000, this one is bd71019c4fe7 (kept as sources/ev/_pending/../../../../esc_bd71019c.pdf, ../../../../esc unchanged). Read it; to use it: `gmk.py sources add ../../../../esc_2 sources/ev/_pending/../../../../esc_bd71019c.pdf --page <N> --url http://127.0.0.1:40663/a.pdf --root ha`\n')
+  FAIL  a text with CRLF: the same file is taken back, byte for byte
+        got: (1, 'FAIL w: another version: recorded sha256 43a0dcc315c0, this one is bc15a6178dc8 (kept as sources/ev/_pending/w_bc15a617.html, w unchanged). Read it; to use it: `gmk.py sources add w_2 sources/ev/_pending/w_bc15a617.html --page <N> --url http://127.0.0.1:40663/w.html --root ha`\n')
+=> FAIL (24 failed)
+rc=1

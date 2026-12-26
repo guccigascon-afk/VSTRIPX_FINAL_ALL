@@ -1,0 +1,5 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py spice gr netlist/UA1176LN_R3.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI\,SW20A=HI\,SW20B=HI\,R1=1\,R23=0.3\,R56=0.5\,R55=0.9 --lo -45 --hi -12 --f 5000 --pre 0.1 --atk 0.05 --rel 0.05
+# gmk 0.16.31 spice gr | netlist netlist/UA1176LN_R3.net sha256 c8fc8f5e | set SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=0.3,R56=0.5,R55=0.9 | models spice/models.lib f38ea727 | map sync_map.tsv | load OUT=600 | rs 0
+# f 5000 Hz | lo -45 hi -12 dBu | pre 0.1 atk 0.05 rel 0.05 s | ppc 256
+# gr_ss -6.157 dB | tau63_atk 0.50 ms | tau63_rel nan ms
+rc=0

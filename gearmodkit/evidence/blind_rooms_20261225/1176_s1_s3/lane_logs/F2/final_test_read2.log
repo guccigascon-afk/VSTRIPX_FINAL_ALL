@@ -1,0 +1,54 @@
+$ nice -n 5 timeout 500 python3 -X utf8 -I gearmodkit/kit/tests/test_read2.py gearmodkit/kit/tools/gmk.py 
+# HEAD b0ebc1d0d99ec63331b05304d480e9207742d7ae dirty: 
+  ok   without pdfplumber: rc 3 and the pip command
+  ok   two pages: every part and net, rc 0
+  ok   lvs against the first netlist: match
+  ok   values from the BOM, kit format, name of the PDF and its sha256
+  ok   a crossing without a dot: not joined, counted
+  ok   crossing: a line across two wires, no dots
+  ok   crossing: the same, drawn in pieces that end on the crossing
+  ok   crossing: with a dot it is one net
+  ok   crossing on a page without any dot: rc 1, place named
+  ok   crossing with a square dot: rc 1, that place and no other
+  ok   crossing with a large dot: rc 1, that place and no other
+  ok   crossing with a polygon dot: rc 1, that place and no other
+  ok   crossing with a hollow dot: rc 1, that place and no other
+  ok   crossing with a grey dot: rc 1, that place and no other
+  ok     a square beside the crossing changes nothing
+  ok     its eye row, left as drafted: rc 1
+  ok     its eye row, dot = joined: rc 0
+  ok     its eye row, skip = not joined: rc 0
+  ok     its eye row, another place: rc 1
+  ok   a page without any dot: a row for each crossing settles it
+  ok     one row settles one crossing, the other stays open
+  ok   a ref that stands at two symbols: rc 1, one pin number on two nets
+  ok   a wire round R1: rc 1, both pins on one net
+  ok   a picture over 33 % of the page: EYE, rc 1
+  ok   a picture over 17 % of the page: NOTE, rc 0
+  ok   a dashed line is no wire
+  ok   two pin numbers exchanged: the reading shows it
+  ok     and lvs FAILs
+  ok   a pin without a number: rc 1, U1a named, draft row with places
+  ok     the completed row settles it
+  ok   a scan: rc 1, says so
+  ok   a line through both plates of C1: rc 1, a cut row
+  ok     the cut row settles it
+  ok   a symbol without a ref, a ref that is not drawn: rc 1, both named
+  ok   a shape it does not know: rc 1, the ref and its wire ends
+  ok     the completed row settles it
+  ok   eye row refused: a net name in place of a place
+  ok   eye row refused: a row left as drafted
+  ok   eye row refused: a place without its pin
+  ok   eye row refused: a place without a wire
+  ok   eye row refused: skip without a reason
+  ok   a ref of the scope file is not asked for
+  ok   PNP, zener, box with names, test point, shifted refs, block of another page
+  ok   ground signs of two shapes are kept apart, and said
+  ok   a --bom without refs (a netlist, say) is refused
+  ok   rows completed in <out>.eye itself are not overwritten while a point is open
+  ok   bad call ('a.pdf',): no traceback, rc not 0
+  ok   bad call ('none.pdf',): no traceback, rc not 0
+  ok   bad call ('a.csv',): no traceback, rc not 0
+  ok   bad call ('a.pdf',): no traceback, rc not 0
+PASS test_read2
+rc=0

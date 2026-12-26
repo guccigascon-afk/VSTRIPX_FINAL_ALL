@@ -1,0 +1,12 @@
+hand_other_names             lvs rc 0 => PASS lvs
+RC, all nets named in drawing lvs rc 1 FAIL lvs: both files hold the same rows, nets named alike: a copy, no second reading
+.. other row order           lvs rc 1 FAIL lvs: both files hold the same rows, nets named alike: a copy, no second reading
+.. value 10K vs 10k          lvs rc 0 => PASS lvs
+Traceback (most recent call last):
+  File "/home/claude/scratchR/fix6.py", line 9, in <module>
+    L('RC, all nets named in drawing',sm,'# typed by B\n'+sm); L('.. other row order',sm,'.section MAIN 1\nC1 C 10n 1=OUT 2=0V\nR1 R 10k 1=IN 2=OUT\n'); L('.. value 10K vs 10k',sm,sm.replace('10k','10K')); L('.. pins 1/2 swapped',sm,sm.replace('1=IN 2=OUT','1=OUT 2=IN'))
+                                                                                                                                                                                                              ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/scratchR/fix6.py", line 5, in L
+    open(f'{t}/{n}1.net','w').write(a); open(f'{t}/{n}2.net','w').write(b); r=run(T2+'extra/s1_check.py','lvs',f'{n}1.net',f'{n}2.net'); print(f'{n:28s} lvs rc',r[0],r[1].strip().splitlines()[-1][:160])
+    ~~~~^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/gmk_sch_eabbrvwo/.. pins 1/2 swapped1.net'

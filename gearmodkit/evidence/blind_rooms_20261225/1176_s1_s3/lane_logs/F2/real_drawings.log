@@ -1,0 +1,40 @@
+$ read2 ts500 ts500-schematic-04.pdf pages 1-3   [int]
+rc=1
+NOTE page 1: 4 crossing(s) without a dot, not joined
+NOTE page 2: 25 crossing(s) without a dot, not joined
+NOTE page 3: 4 crossing(s) without a dot, not joined
+FAIL read2 | 113 parts (0 by eye), 89 nets -> /tmp/tmp.TlHy4uTX58/ts500.net | 31 EYE point(s), draft rows in /tmp/tmp.TlHy4uTX58/ts500.net.eye
+b920697789a25c707663bf0f3e29b48945460a4c9bff78062bfad0c3122e81ff  -
+$ read2 ts500 ts500-schematic-04.pdf pages 1-3   [lanes/F2]
+rc=1
+NOTE page 1: 4 crossing(s) without a dot, not joined
+NOTE page 2: 25 crossing(s) without a dot, not joined
+NOTE page 3: 4 crossing(s) without a dot, not joined
+FAIL read2 | 113 parts (0 by eye), 89 nets -> /tmp/tmp.TlHy4uTX58/ts500.net | 31 EYE point(s), draft rows in /tmp/tmp.TlHy4uTX58/ts500.net.eye
+b920697789a25c707663bf0f3e29b48945460a4c9bff78062bfad0c3122e81ff  -
+$ read2 mp573 mp573-schematic-04.pdf pages 1-4   [int]
+rc=1
+NOTE page 1: 21 crossing(s) without a dot, not joined
+NOTE page 2: 3 crossing(s) without a dot, not joined
+NOTE page 3: 16 crossing(s) without a dot, not joined
+NOTE page 4: 10 crossing(s) without a dot, not joined
+FAIL read2 | 88 parts (0 by eye), 66 nets -> /tmp/tmp.TlHy4uTX58/mp573.net | 28 EYE point(s), draft rows in /tmp/tmp.TlHy4uTX58/mp573.net.eye
+8b8befa0cef745e9394d1ce7b3c51af8eb301eedd7c4163dd131d864ab156802  -
+$ read2 mp573 mp573-schematic-04.pdf pages 1-4   [lanes/F2]
+rc=1
+NOTE page 1: 21 crossing(s) without a dot, not joined
+NOTE page 2: 3 crossing(s) without a dot, not joined
+NOTE page 3: 16 crossing(s) without a dot, not joined
+NOTE page 4: 10 crossing(s) without a dot, not joined
+FAIL read2 | 88 parts (0 by eye), 66 nets -> /tmp/tmp.TlHy4uTX58/mp573.net | 28 EYE point(s), draft rows in /tmp/tmp.TlHy4uTX58/mp573.net.eye
+8b8befa0cef745e9394d1ce7b3c51af8eb301eedd7c4163dd131d864ab156802  -
+$ read2 1176 mnats_revD_v22.pdf pages 2   [int]
+rc=1
+NOTE page 2: 58 crossing(s) without a dot, not joined
+FAIL read2 | 94 parts (0 by eye), 64 nets -> /tmp/tmp.TlHy4uTX58/1176.net | 11 EYE point(s), draft rows in /tmp/tmp.TlHy4uTX58/1176.net.eye
+50ab7a8a8eaf9574073e2bf173517b2e88d9f79eb481e629125a27c40d562328  -
+$ read2 1176 mnats_revD_v22.pdf pages 2   [lanes/F2]
+rc=1
+NOTE page 2: 58 crossing(s) without a dot, not joined
+FAIL read2 | 94 parts (0 by eye), 64 nets -> /tmp/tmp.TlHy4uTX58/1176.net | 11 EYE point(s), draft rows in /tmp/tmp.TlHy4uTX58/1176.net.eye
+50ab7a8a8eaf9574073e2bf173517b2e88d9f79eb481e629125a27c40d562328  -

@@ -1,0 +1,15 @@
+## pdf p3 (0, 'logged S001 [datasheet] https://maker.example/MP573.pdf#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=1c2904268a64\nadded MP573 (file, sha=26819906) -> p/sources/manifest.tsv')
+MP573	file	sources/docs/MP573.pdf	2026-12-26	268199060acff9756f7bea89d8d81aa817f096c8eaec37e2858413fb494782a3	3	https://maker.example/MP573.pdf
+[['S001', 'datasheet', 'https://maker.example/MP573.pdf#browser', 'OPENED', '2026-12-26', 'sources/ev/S001.txt', '8a2ab180d9ef7ef7fb6e469d99407ad954c27f2d6e9b664f0c61fa8528f3e9a5', 'FOUND', 'tool=browser\n']]
+## same pdf, manifest with a 12-hex sha (1, 'FAIL MP573 is already in sources/ and is another file: rename or remove that one first. Not logged.')
+## .. other url (0, 'logged S002 [datasheet] https://maker.example/other/copy-MP573.pdf#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=686d756bbe93\nadded copy-MP573 (file, sha=26819906) -> p/sources/manifest.tsv')
+['MP573\tfile\tsources/docs/MP573.pdf\t2026-12-26\t268199060acf\t3\thttps://maker.example/MP573.pdf', 'copy-MP573\tfile\tsources/docs/copy-MP573.pdf\t2026-12-26\t268199060acff9756f7bea89d8d81aa817f096c8eaec37e2858413fb494782a3\t3\thttps://maker.example/other/copy-MP573.pdf']
+## excerpt short sha (1, 'logged S003 [datasheet] https://maker.example/third/new-MP573.pdf#browser OPENED FOUND tool=browser evidence=sources/ev/S003.txt sha=c1b0052e8534\nFAIL the same file is recorded as kind=excerpt under MP573: an excerpt stays one under any id; open the source itself, save it, then add that file; --excerpt was a mistake: `gmk.py sources add MP573 sources/docs/new-MP573.pdf --page 3 --not-excerpt "<reason>" --root p`')
+[['https://maker.example/MP573.pdf#browser', 'OPENED'], ['https://maker.example/other/copy-MP573.pdf#browser', 'OPENED'], ['https://maker.example/third/new-MP573.pdf#browser', 'OPENED']]
+CHECK (0, 'sources PASS (1 entries, 1 excerpt, not an opened document: MP573)')
+## dead thread sent to home page (0, 'logged S004 [web] https://maker.example/threads/zx99.1#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S004.txt sha=d892f43a5573')
+['S004', 'web', 'https://maker.example/threads/zx99.1#browser', 'OPENED', '2026-12-26', 'sources/ev/S004.txt', 'd892f43a557312ecf07d5ddc2149d4a33f79efe771b807acb39dc1f07aa3ed66', 'NOT_FOUND', 'tool=browser\n']
+## sent to another site (0, 'logged S005 [web] https://maker.example/threads/zx98.1#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S005.txt sha=33db35e35a8e')
+['S005', 'web', 'https://maker.example/threads/zx98.1#browser', 'OPENED', '2026-12-26', 'sources/ev/S005.txt', '33db35e35a8e3613aeb6be692fab76fe6c9780ab0a654d92016dd297bf36e47c', 'NOT_FOUND', 'tool=browser\n']
+## id ../../../../esc (1, 'FAIL ../../../../esc: another version: recorded sha256 000000000000, this one is 268199060acf (kept as sources/ev/_pending/../../../../esc_26819906.bin, ../../../../esc unchanged). Read it; to use it: `gmk.py sources add ../../../../esc_2 sources/ev/_pending/../../../../esc_26819906.bin --page <N> --root p`')
+written outside project: ['esc_26819906.bin']

@@ -1,0 +1,37 @@
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/gmk.py os-pick netlist/UA1176LN_R4.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --config 'R4=SW9=HI,SW4A=HI,SW4B=HI;R8=SW9=HI,SW8A=HI,SW8B=HI;R12=SW9=HI,SW12A=HI,SW12B=HI;R20=SW9=HI,SW20A=HI,SW20B=HI;ALL=SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI;OFF=SW9=LO' --set R1=0.5,R23=0.3,R55=0.5,R56=0.5 --vfs-in 0.123 --vfs-out 20 --levels -30,-19 --os-list 4 --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9
+# gmk 0.16.31 os-pick | netlist netlist/UA1176LN_R4.net sha256 1c722ce2
+--- config R4: --set SW9=HI,SW4A=HI,SW4B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5
+os-pick netlist/UA1176LN_R4.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW4A=HI,SW4B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 ; SW9=HI,SW4A=HI,SW4B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  4x: worst NMR   -27.2 dB @  12869 Hz (cymbal noise 5-16 kHz @ -19 dBu, SW9=HI,SW4A=HI,SW4B=HI,R1=1,R23=1,R55=1,R56=1) | +6 dBFS stable | CPU 42.67 % | PASS
+--- config R8: --set SW9=HI,SW8A=HI,SW8B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5
+os-pick netlist/UA1176LN_R4.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW8A=HI,SW8B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 ; SW9=HI,SW8A=HI,SW8B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  4x: worst NMR   -26.0 dB @  12809 Hz (cymbal noise 5-16 kHz @ -19 dBu, SW9=HI,SW8A=HI,SW8B=HI,R1=1,R23=1,R55=1,R56=1) | +6 dBFS stable | CPU 49.19 % | PASS
+--- config R12: --set SW9=HI,SW12A=HI,SW12B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5
+os-pick netlist/UA1176LN_R4.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW12A=HI,SW12B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 ; SW9=HI,SW12A=HI,SW12B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  4x: worst NMR    -7.3 dB @   2840 Hz (cymbal noise 5-16 kHz @ -19 dBu, SW9=HI,SW12A=HI,SW12B=HI,R1=1,R23=1,R55=1,R56=1) | +6 dBFS stable | CPU 56.90 % | PASS
+--- config R20: --set SW9=HI,SW20A=HI,SW20B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5
+os-pick netlist/UA1176LN_R4.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW20A=HI,SW20B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 ; SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  4x: worst NMR    -7.1 dB @   2840 Hz (cymbal noise 5-16 kHz @ -19 dBu, SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1) | +6 dBFS stable | CPU 53.61 % | PASS
+--- config ALL: --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5
+os-pick netlist/UA1176LN_R4.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 ; SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  4x: worst NMR     4.0 dB @   3435 Hz (cymbal noise 5-16 kHz @ -19 dBu, SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1) | lin -0.01 dB/-0.2 deg, alias +3.3 dB | +6 dBFS stable | CPU 75.65 % | over
+highest input level that still passes, per OS (bisection; the levels tested below it pass too):
+  4x: up to -0.7 dBFS (-19.69 dBu), over at -0 dBFS
+  to ship with such a limit: give that level as the top of --dbfs/--levels, build with the --os it then prints, and write the limit in the Gap list of DECISIONS.md
+--- config OFF: --set SW9=LO,R1=0.5,R23=0.3,R55=0.5,R56=0.5
+os-pick netlist/UA1176LN_R4.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=LO,R1=0.5,R23=0.3,R55=0.5,R56=0.5 ; SW9=LO,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  4x: worst NMR    -7.0 dB @   2840 Hz (cymbal noise 5-16 kHz @ -19 dBu, SW9=LO,R1=1,R23=1,R55=1,R56=1) | +6 dBFS stable | CPU 38.49 % | PASS
+config R4  : --os 4
+config R8  : --os 4
+config R12 : --os 4
+config R20 : --os 4
+config ALL : no tested OS reaches the limit
+config OFF : --os 4
+=> os-pick: no tested OS reaches the limit in config ALL; raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)
+# took 2238 s

@@ -1,0 +1,14 @@
+# HEAD 9bb3cac8ed3565841ec30b9c6c33fec8957971da dirty: 
+$ python3 -I gearmodkit/kit/tests/test_s0_s1_hardening.py gearmodkit/kit/tools/gmk.py
+../usr/local/lib/python3.13/unittest/case.py:606: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 43699)>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./home/claude/lanes/F1/gearmodkit/kit/tools/gmk/sources.py:133: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_spec_9xbskoio/DECISIONS.md' mode='r' encoding='utf8'>
+  for l in open(dp, encoding='utf8', errors='replace').read().splitlines():
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...
+----------------------------------------------------------------------
+Ran 6 tests in 1.464s
+
+OK
+rc=0

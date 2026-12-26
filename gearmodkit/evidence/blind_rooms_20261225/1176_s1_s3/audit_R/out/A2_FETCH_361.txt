@@ -1,0 +1,10 @@
+FETCH 302 ->/home: (0, 'logged S001 [patent] http://127.0.0.1:PORT/patent/US123zx OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=f3dca4977389')
+('http://127.0.0.1:PORT/patent/US123zx', 'OPENED', 'NOT_FOUND')
+False # source: http://127.0.0.1:PORT/patent/US123zx
+# class: patent  fetched: 2026-12-26  plan: -
+# capture: tool=kit-fetch status=200 via=direct attempts=direct:200:PORTB text_bytes=10799 img_content=0 body_sha=8a3f9b1fd6b3e9463d7850171abbd1e8fc4c88911e74965d428100b848c86d3d
+# ---
+Welcome to our site, news and shop.
+Welcome to our site, news and shop.
+Welcome to our site, news and shop.
+Welcome to our site, news and sh

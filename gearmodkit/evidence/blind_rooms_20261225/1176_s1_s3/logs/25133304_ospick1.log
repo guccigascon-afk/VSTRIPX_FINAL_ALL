@@ -1,0 +1,12 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py os-pick netlist/UA1176LN_R3.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI\,SW20A=HI\,SW20B=HI\,R1=0.5\,R23=0.3\,R55=0.5\,R56=0.5 --levels -20\,-5
+WARN os-pick: high-gain stage detected (+44.2 dB at 1 kHz, --set SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1); without --vfs-in/--vfs-out 0 dBFS = 1 V in and 1 V out. Recommended: --vfs-in 0.123 --vfs-out 20 (the output holds 1 % of distortion from 0.123 V peak in: 0 dBFS in = that level, and the plugin has no gain of its own there). Give both flags to os-pick and to dk bridge.
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+os-pick: building and measuring the product at 2x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/gmk.py os-pick netlist/UA1176LN_R3.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI,SW20A=HI,SW20B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 --levels -20,-5
+# gmk 0.16.31 os-pick | netlist netlist/UA1176LN_R3.net sha256 c8fc8f5e
+os-pick netlist/UA1176LN_R3.net: NMR limit 0 dB, host 48000 Hz, V/FS 1/1, levels [-19.2, -4.2] dBFS ([-20.0, -5.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW20A=HI,SW20B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 ; SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR    35.3 dB @   9169 Hz (bass note 41 Hz + snare @ -5 dBu, SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1) | lin -3.43 dB/-5.4 deg, alias +35.0 dB | +6 dBFS stable | CPU 214.44 % | over
+os-pick: building and measuring the product at 4x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+  4x: worst NMR    35.3 dB @   9169 Hz (bass note 41 Hz + snare @ -5 dBu, SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1) | lin -3.42 dB/-5.4 deg, alias +35.0 dB | +6 dBFS stable | CPU 651.18 % | over
+os-pick: building and measuring the product at 8x (needs ~2 bridge build(s) + C++ compile, up to a few min)

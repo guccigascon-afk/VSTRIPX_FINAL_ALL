@@ -1,0 +1,9 @@
+$ python3 -I atk/r2gate.py new
+read2 (square dot at 1:400,75 on a page with round dots) rc 1 NOTE page 1: 1 crossing(s) without a dot, not joined
+EYE page 1: 1 crossing(s) with a shape that is no round dot: joined? 1:400.0,75.0
+FAIL read2 | 9 parts (0 by eye), 7 nets -> j.net | 1 EYE point(s), draft rows in j.net.eye
+lvs rc 1 => gate netgen: ('', '')
+read2 INCOMPLETE rc 1 EYE page 1: 1 crossing(s) without a dot, and no dot on the page: joined? 1:350.0,130.0
+FAIL read2 | 7 parts (0 by eye), 6 nets -> inc.net | 1 EYE point(s), draft rows in inc.net.eye
+lvs rc 1 => gate netgen: ('', '')
+rc=0

@@ -1,0 +1,4 @@
+# HEAD 9bb3cac8ed3565841ec30b9c6c33fec8957971da dirty: 
+$ python3 -I gearmodkit/kit/tests/test_anchor.py gearmodkit/kit/tools/gmk.py
+PASS test_anchor
+rc=0

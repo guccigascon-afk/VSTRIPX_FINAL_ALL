@@ -1,0 +1,15 @@
+## base: rc=0 reading RIGHT | lvs rc 0 | PASS read2 | 7 parts (0 by eye), 6 nets -> base.net
+## 4-way joint with dot normal rc 0 RIGHT lvs 0 NOTE page 1: 1 crossing(s) without a dot, not joined / PASS read2 | 9 parts (0 by eye), 6 nets -> j.net
+## 4-way joint with dot big r=3.2 rc 1 WRONG lvs 1 NOTE page 1: 1 crossing(s) without a dot, not joined / EYE page 1: 1 crossing(s) with a shape that is no round dot: joined? 1:400.0,75.0 / FAIL read2 | 9 parts (0 by eye), 7 nets -> j.net | 1 EYE point(s), draft rows in j.net.eye
+## 4-way joint with dot square rc 1 WRONG lvs 1 NOTE page 1: 1 crossing(s) without a dot, not joined / EYE page 1: 1 crossing(s) with a shape that is no round dot: joined? 1:400.0,75.0 / FAIL read2 | 9 parts (0 by eye), 7 nets -> j.net | 1 EYE point(s), draft rows in j.net.eye
+## 4-way joint with dot polygon16 rc 1 WRONG lvs 1 NOTE page 1: 1 crossing(s) without a dot, not joined / EYE page 1: 1 crossing(s) with a shape that is no round dot: joined? 1:400.0,75.0 / FAIL read2 | 9 parts (0 by eye), 7 nets -> j.net | 1 EYE point(s), draft rows in j.net.eye
+## 4-way joint with dot hollow rc 1 WRONG lvs 1 NOTE page 1: 1 crossing(s) without a dot, not joined / EYE page 1: 1 crossing(s) with a shape that is no round dot: joined? 1:400.0,75.0 / FAIL read2 | 9 parts (0 by eye), 7 nets -> j.net | 1 EYE point(s), draft rows in j.net.eye
+## dashed extra link: rc=0 reading RIGHT | lvs rc 0 | PASS read2 | 7 parts (0 by eye), 6 nets -> dashed extra link.net
+## white wire shorts R1: rc=1 reading WRONG | lvs rc 1 | EYE R1: both pins on one net / FAIL read2 | 7 parts (0 by eye), 5 nets -> white wire shorts R1.net | 1 EYE point(s), draft rows in white wire shorts R1.net.eye
+## wire end 0.6pt short of wire: rc=0 reading RIGHT | lvs rc 0 | PASS read2 | 7 parts (0 by eye), 6 nets -> wire end 0.6pt short of wire.net
+## name OUT vs OUTX: rc=0 reading WRONG | lvs rc 1 | PASS read2 | 7 parts (0 by eye), 7 nets -> name OUT vs OUTX.net
+## value text 100k drawn beside R1: rc=0 reading RIGHT | lvs rc 0 | PASS read2 | 7 parts (0 by eye), 6 nets -> value text 100k drawn beside R1.net
+## INCOMPLETE rc 1 lvs 1 FAIL lvs: inc.net is INCOMPLETE: settle its EYE points, `read2 --eye` /  # second reading by s1_check.py read2, inc.pdf sha256 8c15fb8c: INCOMPLETE, 1 EYE point(s)
+## INCOMPLETE2 rc 1 lvs 1  read2, inc2.pdf sha256 8644bdff: INCOMPLETE, 1 EYE point(s)
+## read2 output copied as first netlist: lvs rc 1
+## header kept, one newline added: lvs rc 1 FAIL lvs: both files are the output of read2: read the drawing once without it / 

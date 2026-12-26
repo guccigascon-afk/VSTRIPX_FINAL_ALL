@@ -1,0 +1,12 @@
+$ python3 -I mut_F2.py
+KILLED   test_sources_connector rc 1 if shots and len(pages) != 1: ['FAIL  NEG one --shot, two pages']
+KILLED   test_sources_fetch rc 1 hit or qt_ok and not opt['--plan'] ['FAIL: 3b a true quote from a page without the keyword of the gap is no FOUND']
+KILLED   test_read2 rc 1 if any(n == o and find(k) != find(l) for i, (n, k) in enumerate(p) for ["FAIL a ref that stands at two symbols: rc 1, one pin number on two nets :: (0, '\\nPASS read2 | 7 parts (0 by e"]
+KILLED   test_read2 rc 1 if len(p) == 2 and r not in by_eye and find(p[0][1]) == find(p[1][1]): ["FAIL a wire round R1: rc 1, both pins on one net :: (0, '\\nPASS read2 | 7 parts (0 by eye), 5 nets -> n.net\\n'"]
+KILLED   test_read2 rc 1 (bad if P.pic > .25 else note) ["FAIL a picture over 33 % of the page: EYE, rc 1 :: (0, 'NOTE page 1: a picture covers 33%, it was not read\\nPA"]
+KILLED   test_read2 rc 1 if (o.get('dash') or ([],))[0]: continue ["FAIL a dashed line is no wire :: (0, [['C1.1', 'R1.2', 'U1.3'], ['C1.2', 'D1.K', 'Q1.E', 'R3.2'], ['D1.A', 'Q1"]
+KILLED   test_read2 rc 1 any(on(p, b, 0) for b in P.odd) ["FAIL crossing with a square dot: rc 1, that place and no other :: (0, 'NOTE page 1: 2 crossing(s) without a do"]
+KILLED   test_sources_connector rc 1 re.sub(r'[^\w-]+', '_', sid) ['FAIL  NEG an id with ../ : what came stays inside the project']
+KILLED   test_sources_connector rc 1 and m[1].lower() == lang[:2].lower() ['FAIL  NEG sent on to https://maker.example/en/threads/zx98.1: not logged, the final URL is named']
+KILLED   test_s1_evidence rc 1 if why := one_reading(*fs): ['FAIL  gate netgen: both carry the header of read2 -> FAIL, said']
+rc=0

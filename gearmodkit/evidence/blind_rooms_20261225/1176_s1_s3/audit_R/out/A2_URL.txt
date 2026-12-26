@@ -1,0 +1,42 @@
+ok   http->https                        LOG logged S001 [web] http://maker.example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=3c3ef15492f9
+ok   www                                LOG logged S002 [web] https://maker.example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=ffacf6cec6f7
+ok   slash                              LOG logged S003 [web] https://maker.example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S003.txt sha=8f1b0a912395
+ok   host case                          LOG logged S004 [web] https://Maker.Example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S004.txt sha=44c2e924bc28
+ok   fragment                           LOG logged S005 [web] https://maker.example/a#x#browser OPENED FOUND tool=browser evidence=sources/ev/S005.txt sha=478c040cc23a
+ok   lang prefix declared               LOG logged S006 [web] https://maker.example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S006.txt sha=c3f7def0447b
+ok   lang prefix en-US                  LOG logged S007 [web] https://maker.example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S007.txt sha=860cc249b3bd
+BAD  lang prefix, no language field     REFUSE FAIL https://maker.example/a was not opened: it was sent on to https://maker.example/en/a: to log that page, put this URL before the file. Not logged.
+ok   lang declared other (fr page)      LOG logged S008 [web] https://maker.example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S008.txt sha=4816fd934fd3
+ok   en -> de page                      REFUSE FAIL https://maker.example/en/a was not opened: it was sent on to https://maker.example/de/a: to log that page, put this URL before the file. Not logged.
+ok   query order                        LOG logged S009 [web] https://maker.example/i.php?a=1&b=2#browser OPENED FOUND tool=browser evidence=sources/ev/S009.txt sha=f9afe0e8c46d
+ok   PHPSESSID                          LOG logged S010 [web] https://maker.example/i.php?topic=1#browser OPENED FOUND tool=browser evidence=sources/ev/S010.txt sha=5d7dbd5c6c9f
+ok   encoded                            LOG logged S011 [web] https://maker.example/a%20b#browser OPENED FOUND tool=browser evidence=sources/ev/S011.txt sha=ba3f4b5a869f
+ok   port                               LOG logged S012 [web] https://maker.example:443/a#browser OPENED FOUND tool=browser evidence=sources/ev/S012.txt sha=3c4e6b611e87
+BAD  utm added                          REFUSE FAIL https://maker.example/a was not opened: it was sent on to https://maker.example/a?utm_source=x: to log that page, put this URL before the file. Not logged.
+BAD  index.html                         REFUSE FAIL https://maker.example/ was not opened: it was sent on to https://maker.example/index.html: to log that page, put this URL before the file. Not logged.
+BAD  .html dropped                      REFUSE FAIL https://maker.example/a.html was not opened: it was sent on to https://maker.example/a: to log that page, put this URL before the file. Not logged.
+BAD  path case                          REFUSE FAIL https://maker.example/A was not opened: it was sent on to https://maker.example/a: to log that page, put this URL before the file. Not logged.
+ok   forum slug                         REFUSE FAIL https://maker.example/index.php?topic=40529.0 was not opened: it was sent on to https://maker.example/threads/mp573.40529/: to log that page, put this URL before the file. Not logged.
+ok   .. with its own URL                LOG logged S013 [web] https://maker.example/threads/mp573.40529/#browser OPENED FOUND tool=browser evidence=sources/ev/S013.txt sha=312593638302
+ok   .. with the first URL              REFUSE FAIL https://maker.example/index.php?topic=40529.0 was not opened: it holds https://maker.example/threads/mp573.40529/, not https://maker.example/index.php?topic=40529.0: to log that one, put its own URL before the file. Not logge
+ok   home by language                   REFUSE FAIL https://maker.example/a was not opened: it was sent on to https://maker.example/en: to log that page, put this URL before the file. Not logged.
+ok   home /                             REFUSE FAIL https://maker.example/a was not opened: it was sent on to https://maker.example/: to log that page, put this URL before the file. Not logged.
+ok   other topic                        REFUSE FAIL https://maker.example/i.php?topic=1 was not opened: it was sent on to https://maker.example/i.php?topic=2: to log that page, put this URL before the file. Not logged.
+BAD  subdomain m.                       REFUSE FAIL https://maker.example/a was not opened: it was sent on to https://m.maker.example/a: to log that page, put this URL before the file. Not logged.
+ok   odd url field                      REFUSE /home/claude/scratchR/new2/gearmodkit/kit/tools/gmk/sources.py", line 772, in _page_key /     h, p, q = re.match(r'https?://(?:www\.)?([^/?#]*)([^?#]*)\??([^#]*)', u, re.I).groups(); p = unquote(p).rstrip('/'); m = re.match(r'/([a-z
+ok   final_url at top                   REFUSE FAIL https://maker.example/a was not opened: it was sent on to https://parked.example/: to log that page, put this URL before the file. Not logged.
+ok   final_url same; md.url other       REFUSE FAIL https://maker.example/a was not opened: it was sent on to https://maker.example/z: to log that page, put this URL before the file. Not logged.
+ok   dict loadedUrl other               REFUSE FAIL https://maker.example/a was not opened: it was sent on to https://parked.example/: to log that page, put this URL before the file. Not logged.
+ok   a -> login -> a?                   LOG logged S014 [web] https://maker.example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S014.txt sha=fb30eba334bd
+ok   it section, page in Italian        LOG logged S015 [web] https://maker.example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S015.txt sha=90a2841247bd
+ok   status Active                      LOG logged S016 [web] https://maker.example/a#browser OPENED FOUND tool=browser evidence=sources/ev/S016.txt sha=ec20c11801bc
+FETCH 302 ->/home: (0, 'logged S017 [patent] http://127.0.0.1:PORT/patent/US123zx OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S017.txt sha=7aec804d5b6b')
+('http://127.0.0.1:PORT/patent/US123zx', 'OPENED', 'NOT_FOUND')
+False # source: http://127.0.0.1:PORT/patent/US123zx
+# class: patent  fetched: 2026-12-26  plan: -
+# capture: tool=kit-fetch status=200 via=direct attempts=direct:200:PORTB text_bytes=10799 img_content=0 body_sha=8a3f9b1fd6b3e9463d7850171abbd1e8fc4c88911e74965d428100b848c86d3d
+# ---
+Welcome to our site, news and shop.
+Welcome to our site, news and shop.
+Welcome to our site, news and shop.
+Welcome to our site, news and sh

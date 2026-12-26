@@ -1,0 +1,31 @@
+--- must BLOCK
+base                               BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+pv                                 BLOCK FAIL evidence/superseded/pluginval.txt was made on the plugin that ships (!!! Test 1 failed): superseded/ is for older builds; fix it and build again
+hph renamed MP566_val.txt          silent
+pluginval renamed pv10.txt         silent
+pluginval renamed pluginval1.out   silent
+hph no extension                   silent
+dir Superseded                     silent
+dir superseded_old                 silent
+nested superseded/x                BLOCK FAIL evidence/superseded/x/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is fo
+hidden file                        silent
+hidden dir                         silent
+utf16le bom                        BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+utf16le nobom                      BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+utf16be nobom                      silent
+utf8sig                            BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+crlf                               BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+vst3 line missing                  silent
+vst3 line indented                 silent
+sha uppercase                      silent
+bundle renamed on disk             silent
+disk name case                     silent
+pv crash no FAILED                 silent
+pv strictness 5                    silent
+pv lower failed                    silent
+--- honest, must not block
+pv SUCCESS, 0 FAILED               BLOCK FAIL evidence/superseded/pluginval.txt was made on the plugin that ships (12 tests, 0 FAILED): superseded/ is for older builds; fix it and build again
+hph cut file, rerun PASS           BLOCK FAIL evidence/superseded/hph_cut.txt was made on the plugin that ships (holds 1 whole hph report(s), expected 1): superseded/ is for older builds; fix it and build again
+hph on mac: heap not counted       BLOCK FAIL evidence/superseded/hph_mac.txt was made on the plugin that ships (heap calls inside process() were not counted (Linux and gcc needed)): superseded/ is for older bui
+wrapper of older kit harness       BLOCK FAIL evidence/superseded/wrapper_old.txt was made on the plugin that ships (was not made with the callback_rt.cpp of this kit): superseded/ is for older builds; fix it an
+hph passing of rebuilt same        silent

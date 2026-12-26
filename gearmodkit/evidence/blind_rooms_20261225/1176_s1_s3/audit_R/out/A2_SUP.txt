@@ -1,0 +1,31 @@
+--- must BLOCK
+base                               BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+pv                                 BLOCK FAIL evidence/superseded/pluginval.txt was made on the plugin that ships (!!! Test 1 failed): superseded/ is for older builds; fix it and build again
+hph renamed MP566_val.txt          BLOCK FAIL evidence/superseded/MP566_val.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ i
+pluginval renamed pv10.txt         BLOCK FAIL evidence/superseded/pv10.txt was made on the plugin that ships (!!! Test 1 failed): superseded/ is for older builds; fix it and build again
+pluginval renamed pluginval1.out   BLOCK FAIL evidence/superseded/pluginval.out was made on the plugin that ships (!!! Test 1 failed): superseded/ is for older builds; fix it and build again
+hph no extension                   BLOCK FAIL evidence/superseded/hph was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for olde
+dir Superseded                     silent
+dir superseded_old                 silent
+nested superseded/x                BLOCK FAIL evidence/superseded/x/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is fo
+hidden file                        silent
+hidden dir                         silent
+utf16le bom                        BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+utf16le nobom                      BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+utf16be nobom                      silent
+utf8sig                            BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+crlf                               BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+vst3 line missing                  silent
+vst3 line indented                 silent
+sha uppercase                      silent
+bundle renamed on disk             BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+disk name case                     BLOCK FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for 
+pv crash no FAILED                 silent
+pv strictness 5                    silent
+pv lower failed                    silent
+--- honest, must not block
+pv SUCCESS, 0 FAILED               silent
+hph cut file, rerun PASS           silent
+hph on mac: heap not counted       silent
+wrapper of older kit harness       silent
+hph passing of rebuilt same        silent

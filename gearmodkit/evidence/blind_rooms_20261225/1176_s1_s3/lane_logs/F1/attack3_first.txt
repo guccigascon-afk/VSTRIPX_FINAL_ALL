@@ -1,0 +1,66 @@
+# HEAD 1d72718792e9a14c55241af5e9d7bab255612921 dirty:  M gearmodkit/kit/tests/test_anchor_specs.py  M gearmodkit/kit/tools/gmk/anchor.py  M gearmodkit/kit/tools/gmk/specs.py 
+$ python3 -I /tmp/f1/wave3.py /home/claude/lanes/F1
+ok   Frequency Response: 20 Hz to 20 kHz +0.1/-0.3 dB, -3 dB at 10 Hz & 200 kHz 
+ok   Frequency response: 30 - 15.000 Hz, ± 2 dB 
+ok   Frequency response: ±2 dB from 50 c/s to 15 kc/s 
+ok   Frequency response: 20 Hz to 20 kHz, 0 to -1 dB 
+WRONG READ Frequency response: rolls off 6 dB per octave below 30 Hz 
+      want set() 1
+      got  {('fr', 30.0, '-60', 0.0, '-')} 0
+ok   Frequency response: -3 dB points 12 Hz and 90 kHz 
+WRONG READ Frequency response: 20 Hz: -0.8 dB, 20 kHz: -1.2 dB 
+      want {('fr', 20000.0, '-60', -1.2, '-'), ('fr', 20.0, '-60', -0.8, '-')} 0
+      got  {('fr', 20.0, '-60', -0.8, '-'), ('fr', 20000.0, '-60', -0.8, '-')} 0
+WRONG READ Frequency response: 20 Hz -0.8 dB, 20 kHz -1.2 dB 
+      want {('fr', 20000.0, '-60', -1.2, '-'), ('fr', 20.0, '-60', -0.8, '-')} 0
+      got  {('fr', 20.0, '-60', -0.8, '-'), ('fr', 20000.0, '-60', -0.8, '-')} 0
+ok   Bandwidth: 10 Hz - 50 kHz (-1 dB), 5 Hz - 100 kHz (-3 dB) 
+under-read Maximum output level: 1.23 V (+4 dBu) 
+      want {('out', 1000.0, '4@', 1, '-')} 0
+      got  set() 1
+ok   Maximum output level: +27 dBu balanced, unloaded, 0.1% THD 
+ok   Maximum output level: +24 dBu @ <0.01% THD+N, 20 Hz - 22 kHz 
+ok   Maximum output level: +24 dBu before the 10 dB pad 
+ok   Maximum output level: +21 dBV 
+ok   Maximum output level: +14 to 18 dBm 
+ok   Maximum input level: +8 dBu at 20 dB gain 
+ok   Maximum input level: +8 dBu at minimum gain, -40 dBu at maximum gain 
+ok   Maximum input level (pad in): +24 dBu 
+ok   Maximum input level: +21 dBu, 10 dB more with pad 
+under-read Maximum input level: 21 dBu (10 dB higher with pad) 
+      want {('in', 1000.0, '21', 1, '-')} 0
+      got  set() 1
+ok   Maximum input level: +4 dBu nominal, +24 dBu max 
+ok   Maximum output level: 20 dB over nominal 
+ok   Gain: 60 dB (70 dB with transformer) 
+ok   Gain: 50 dB, noise -128 dBu 
+under-read Gain: 40 dB, pad -20 dB 
+      want {('gain', 1000.0, '-40', 0, 'res=1')} 0
+      got  set() 1
+WRONG READ Gain: 40 dB; -20 dB with pad 
+      want {('gain', 1000.0, '-40', 0, 'res=1')} 0
+      got  {('gain', 1000.0, '-40', 0, 'res=1'), ('gain', 1000.0, '20', 0, 'res=1')} 0
+ok   Gain: 45 dB to 65 dB 
+ok   Gain: 40 dB nominal, +/- 2 dB 
+ok   Gain range: 60 dB 
+ok   Gain: 30 dB below maximum 
+WRONG READ Gain: output trim +/-10 dB, gain 50 dB 
+      want {('gain', 1000.0, '-50', 0, 'res=1')} 0
+      got  {('gain', 1000.0, '-50', 0, '10')} 0
+ok   Gain: 18 dB per channel 
+ok   Gain: 0,5 dB 
+ok   Gain: 6 dB/octave 
+ok   THD: <0.1% at 1 kHz, 15 dB below clip 
+ok   THD: 0.02% (A-weighted), 0 dBu in 
+ok   THD: 0.03 % (+10 dBu in, 1 kHz) 
+ok   THD: 0,03 % at 1 kHz, +4 dBu output, 0,1 % at 100 Hz, +4 dBu output 
+ok   THD: 10 % at +30 dBu output 
+ok   THD: 0.1% @ 0 dBFS 
+ok   THD: 0.5% to 1% depending on drive 
+under-read THD: not measured above 80 kHz 
+      want set() 0
+      got  set() 1
+ok   THD: 0.3% with 50% drive 
+ok   THD: 0.2% -40 dBu to +10 dBu in 
+44 sentences, 9 differ
+rc=0

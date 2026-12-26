@@ -1,0 +1,8 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py dk gr netlist/UA1176LN_R3.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI\,SW20A=HI\,SW20B=HI\,R1=1\,R23=0.3\,R55=1\,R56=1 --lo -45 --hi -12 --f 1000 --pre 0.1 --atk 0.1 --rel 0.4
+# gmk 0.16.31 dk | netlist netlist/UA1176LN_R3.net sha256 c8fc8f5e | set SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=0.3,R55=1,R56=1 | models spice/models.lib f38ea727 | map sync_map.tsv | load OUT=600 | rs 0
+# floating at DC (common mode held by GMIN only): -
+# devices 14 (nl dims 25) | states 29 | core (target-fit, UNVERIFIED): off | ignored params (axis b): 1N914: CJO M TT; FDH333: -; 2N5457: -; 2N3707: CJC CJE CJS EG FC IRB ITF MJC MJE MJS PTF RBM TF TR VJC VJE VJS VTF XCJC XTB XTF XTI; 2N3391: CJC CJE MJC MJE VJC VJE; 2N3707_LOW: CJC CJE CJS EG FC IRB ITF MJC MJE MJS PTF RBM TF TR VJC VJE VJS VTF XCJC XTB XTF XTI; 2N3053: -
+# models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N3707_LOW PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED
+# f 1000 Hz | lo -45 hi -12 dBu | pre 0.1 atk 0.1 rel 0.4 s | ppc 64
+# gr_ss -5.828 dB | tau63_atk 1.50 ms | tau63_rel 87.50 ms
+rc=0

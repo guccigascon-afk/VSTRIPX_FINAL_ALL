@@ -1,0 +1,10 @@
+# HEAD 9f4a8003aace01fdbf3ce8ab0fcaef6999374560 dirty:  M gearmodkit/kit/tests/test_anchor_specs.py 
+$ python3 -I /tmp/f1/quick.py
+DIFF Frequency response: rolls off 6 dB per octave below 30 Hz want set() 1 got {('30', '-60', '0', '-')} []
+DIFF Frequency response: 20 Hz -0.8 dB, 20 kHz -1.2 dB want set() 1 got {('20000', '-60', '-0.8', '-'), ('20', '-60', '-0.8', '-')} []
+DIFF Gain: 40 dB; -20 dB with pad want {('1000', '-40', '0', 'res=1')} 0 got {('1000', '20', '0', 'res=1'), ('1000', '-40', '0', 'res=1')} []
+DIFF Gain: 40 dB, pad -20 dB want {('1000', '-40', '0', 'res=1')} 0 got set() ['Gain: 40 dB, pad -20 dB']
+DIFF Gain: output trim +/-10 dB, gain 50 dB want set() 1 got {('1000', '-50', '0', '10')} []
+DIFF Gain: 40 dB ± 15 dB want set() 1 got {('1000', '-40', '0', '15')} []
+68 sentences 6 differ
+rc=0

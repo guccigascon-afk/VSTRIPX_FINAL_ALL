@@ -1,0 +1,8 @@
+$ nice -n 5 timeout 500 python3 -X utf8 -I gearmodkit/kit/tests/test_sources_fetch.py gearmodkit/kit/tools/gmk.py 
+# HEAD b0ebc1d0d99ec63331b05304d480e9207742d7ae dirty: 
+logged S001 [web] http://127.0.0.1:38653/ok2 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=276e2ffba7f4
+saved 1/1 content image(s) next to the evidence: LOOK at them (Read) before concluding
+logged S002 [web] http://127.0.0.1:38653/ok OPENED FOUND tool=kit-fetch evidence=sources/ev/S002.txt sha=4ddb46d8e530
+saved 1/2 content image(s) next to the evidence: LOOK at them (Read) before concluding
+PASS test_sources_fetch (37 checks)
+rc=0

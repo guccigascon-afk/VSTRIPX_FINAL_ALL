@@ -1,0 +1,4 @@
+$ nice -n 5 timeout 500 python3 -X utf8 -I gearmodkit/kit/tests/test_sources_ledger.py gearmodkit/kit/tools/gmk.py 
+# HEAD b0ebc1d0d99ec63331b05304d480e9207742d7ae dirty: 
+PASS test_sources_ledger (12 checks)
+rc=0

@@ -17,8 +17,10 @@ mỗi mục là `header[+sync_map][@BOARD]` (thiếu `@BOARD` thì dùng `board:
 - family: Universal Audio 1108, UREI 1176
 - bom_args: sources/BOM.csv --ignore-file sources/scope.tsv --allow "T1:1.5811:1=UTC O-12,T2:20:1=UA-5002"
 - op_args: sources/tp.tsv --models spice/models.lib --map sources/tp_map.tsv --set SW9=HI,SW20A=HI,SW20B=HI
-- dsp: <dsp/source/net_consts.h> <dsp/source/gear_dk.h>
-- dsp_src: <dsp/source/*>
+- dsp: dsp/source/ua1176_dk.h@MAIN
+- emit: dsp/source/ua1176_dk.h --in IN --out OUT --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9
+- targets: targets.tsv
+- dsp_src: dsp/source/*
 
 ## Netlist (nguồn duy nhất)
 
@@ -27,6 +29,7 @@ mỗi mục là `header[+sync_map][@BOARD]` (thiếu `@BOARD` thì dùng `board:
 | R1 | `netlist/UA1176LN_R1.net` | 6f7082dd | 2026-12-25 | golden |
 | R2 | `netlist/UA1176LN_R2.net` | c4d3933d | 2026-12-25 | R1 |
 | R3 | `netlist/UA1176LN_R3.net` | c8fc8f5e | 2026-12-25 | R2 |
+| R4 | `netlist/UA1176LN_R4.net` | 1c722ce2 | 2026-12-26 | R3 |
 
 ## Đích và cách đo (chốt một lần)
 
@@ -94,6 +97,15 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 
 - Kết quả: đáp tuyến trùng R2 tới 0,001 dB ở ba vị trí núm, 20 Hz, 1 kHz, 20 kHz (`evidence/r3_same_as_r2.txt`)
 - Phương án đã bỏ: đặt tên khác cho R1B (thành hai núm rời, sai máy thật)
+
+### R4 · chiều núm Attack — PASS (netlist R4 1c722ce2, từ R3)
+
+| Ref | Cũ → mới | Pin | Lý do / nguồn |
+|---|---|---|---|
+| R55 | 25k → 25k | HI: DET→GRC; LO: GRC→DET | trên máy vặn theo chiều kim đồng hồ là nhanh hơn (sổ tay UA 2009, mục Attack; quy trình UREI trang 20: CCW = OFF); đổi hai đầu biến trở để vị trí 1 = nhanh nhất, mạch điện không đổi |
+
+- Kết quả: GR và attack trùng R3 ở hai vị trí đối xứng (`evidence/r4_same_as_r3.txt`)
+- Phương án đã bỏ: để nguyên và đổi tên núm (dễ nhầm khi dùng)
 
 ## CPU (mỗi phiên bản DSP, cùng máy)
 

@@ -1,0 +1,28 @@
+# HEAD 4a17c48abc0129189da7fdc5e09e0e90a95d1671 dirty:  M gearmodkit/kit/tests/test_anchor.py 
+$ python3 -I gearmodkit/kit/tests/test_anchor.py gearmodkit/kit/tools/gmk.py
+FAIL: NEG out_dbu with f=50000;ref_f=1000;at=out: every frequency would get the same output level, a target compared with itself: refused with the reason (# gmk 0.16.31 anchor | netlist P.net sha256 9a442610 | targets t.tsv sha256 61d3ab63
+# dsp stamp: none (no dsp_src: in Gate)
+# cmd: gmk.py anchor netlist/P.net --targets t.tsv --root . --models ../../../home/claude/lanes/F1/gearmodkit/kit/models/audio_std.lib --map sync_map.tsv --in IN --out OUT
+=== FIT: 0 row(s) ===
+=== HOLDOUT (never used for fit): 1 row(s) ===
+PASS G1   out_dbu     @-20dBu  meas=7.105e-15 target=0 (+0.000 dB, tol ±1 dB) [service_manual:ds] x
+Assumptions: load: unloaded (no --load or cond load= specified)
+=> PASS (fit=0, holdout=1, fails=0)
+); NEG out_dbu with f=50000;at=out: every frequency would get the same output level, a target compared with itself: refused with the reason (# gmk 0.16.31 anchor | netlist P.net sha256 9a442610 | targets t.tsv sha256 8278bb67
+# dsp stamp: none (no dsp_src: in Gate)
+# cmd: gmk.py anchor netlist/P.net --targets t.tsv --root . --models ../../../home/claude/lanes/F1/gearmodkit/kit/models/audio_std.lib --map sync_map.tsv --in IN --out OUT
+=== FIT: 0 row(s) ===
+=== HOLDOUT (never used for fit): 1 row(s) ===
+FAIL G1   out_dbu     @-20dBu  meas=-20 target=0 (-20.000 dB, tol ±1 dB) [service_manual:ds] x
+Assumptions: load: unloaded (no --load or cond load= specified)
+=> FAIL (1) (fit=0, holdout=1, fails=1)
+); NEG out_dbu with f=50000;ref_f=1000;AT=Out: every frequency would get the same output level, a target compared with itself: refused with the reason (# gmk 0.16.31 anchor | netlist P.net sha256 9a442610 | targets t.tsv sha256 a72cc44a
+# dsp stamp: none (no dsp_src: in Gate)
+# cmd: gmk.py anchor netlist/P.net --targets t.tsv --root . --models ../../../home/claude/lanes/F1/gearmodkit/kit/models/audio_std.lib --map sync_map.tsv --in IN --out OUT
+=== FIT: 0 row(s) ===
+=== HOLDOUT (never used for fit): 1 row(s) ===
+PASS G1   out_dbu     @-20dBu  meas=7.105e-15 target=0 (+0.000 dB, tol ±1 dB) [service_manual:ds] x
+Assumptions: load: unloaded (no --load or cond load= specified)
+=> PASS (fit=0, holdout=1, fails=0)
+)
+rc=1
