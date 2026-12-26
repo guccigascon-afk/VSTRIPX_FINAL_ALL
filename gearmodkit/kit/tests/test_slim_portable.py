@@ -2,14 +2,15 @@
 """The slim package is one open-standard Agent Skill folder (agentskills.io) that any LLM agent can install and run,
 and curve data read off a graph must name the digitizer that made it.
 1. make_slim.py builds; one top folder `gear-mod-kit/` whose SKILL.md follows the spec (name = folder, lengths).
-2. No dead weight: no refs/, tests, logs or handoffs, no runtime parts (kit/templates/dk_rt/ are the sources of the shipped gmk_dk_runtime.h) nor their bundler; zip under 700 kB.
+2. No dead weight: no refs/, tests, logs or handoffs, no runtime parts (kit/templates/dk_rt/ are the sources of the shipped gmk_dk_runtime.h) nor their bundler; zip under 5 MB (anti-binary guard; full repo is primary).
 3. The unzipped copy works away from the repo: `manifest --check` and `check` on the sample are PASS, `selftest` says where the tests are.
 4. No instruction needs a tool that only one vendor has; the tool table is reachable from SKILL.md, AGENTS and S1.
 5. curve-check / fit: `method=plot` without `tool=`, or a by-eye tool, is refused; a named digitizer passes."""
 import os, re, shutil, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(HERE); ROOT = os.path.dirname(KIT)
-MAX_ZIP = 700_000
+MAX_ZIP = 5_000_000  # anti-binary-bloat guard (full repo is primary; no artificial 700 kB choke-point)
+BANNED_BIN_EXT = ('.wav', '.vst3', '.so', '.dll', '.exe', '.dylib', '.a')
 fails = []
 
 
@@ -68,6 +69,8 @@ def package(td):
     parts = [n for n in names if re.search(r'/templates/dk_rt/|/bundle_runtime\.py$', n)]
     ok('the runtime ships once: gmk_dk_runtime.h, not its parts', not parts and 'gear-mod-kit/kit/templates/gmk_dk_runtime.h' in names, parts[:3])
     ok(f'zip <= {MAX_ZIP}', os.path.getsize(z) <= MAX_ZIP, os.path.getsize(z))
+    bins = [n for n in names if n.lower().endswith(BANNED_BIN_EXT)]
+    ok('no stray audio/plugin/compiled binaries in slim zip', not bins, bins[:5])
     gmk = os.path.join(sk, 'kit', 'tools', 'gmk.py')
     r = run([sys.executable, '-I', gmk, 'manifest', '--check'], td)
     ok('unzipped copy: manifest --check is PASS', r.returncode == 0, r.stdout + r.stderr)
