@@ -215,6 +215,45 @@ def _emit_and_run(cxx, td, sub, net, models, mp, mode, partition=False, out_node
     return r
 
 
+MANY = r"""#include <cmath>
+#include <cstdio>
+#include <vector>
+#include "syn_dk.h"
+int main() {      // what setPotsRt gives must be what a fresh build at the same knob positions gives
+    const auto& c = *syn::configs[0]; std::vector<double> x((size_t)c.npotgroups);
+    gmkdk::Model rt, fresh; rt.prepare(c, 48000.0, nullptr); double y0 = 0, y1 = 0, y2 = 0;
+    for (int i = 0; i < 2000; ++i) y0 = rt.process(1.0);
+    for (size_t g = 0; g < x.size(); ++g) x[g] = 0.1 + 0.8 * double(g % 3) / 2;
+    rt.setPotsRt(x.data()); fresh.prepare(c, 48000.0, x.data());
+    for (int i = 0; i < 2000; ++i) { y1 = rt.process(1.0); y2 = fresh.process(1.0); }
+    std::printf("%d elements: before %.9g, setPotsRt %.9g, fresh %.9g\\n", (int)c.pots.size(), y0, y1, y2);
+    const bool ok = std::fabs(y1 - y2) < 1e-6 * std::fabs(y2) && std::fabs(y1 - y0) > 0.1 * std::fabs(y0); std::puts(ok ? "OK" : "FAIL dead knobs"); return !ok;
+}
+"""
+
+def _many_net(n):
+    """n pots with two live halves each (2n elements), in a ladder"""
+    l = ['.section MAIN 1']
+    for i in range(n): a, b = 'IN' if i == 0 else f'N{i}', 'OUT' if i == n - 1 else f'N{i + 1}'; l += [f'P{i + 1} POT 10k HI={a} W={b} LO=0V']
+    return '\n'.join(l + ['R_OUT R 100k 1=OUT 2=0V', 'C1 C 1n 1=OUT 2=0V', ''])
+
+def test_many_pots():
+    """exam 1176LN (26/12/2026): above 8 pot elements setPotsRt put the old value back without a word; every gate passed with dead knobs"""
+    cxx = os.environ.get('CXX') or shutil.which('g++') or shutil.which('clang++')
+    with tempfile.TemporaryDirectory(prefix='gmk_pots_') as td:
+        for n in (4, 5, 16, 17):      # 8, 10, 32 and 34 elements; 32 is the limit of the runtime
+            wd = os.path.join(td, str(n)); os.makedirs(wd)
+            for name, text in (('c.net', _many_net(n)), ('models.lib', CORE_MODELS), ('map.tsv', '# name\texpr\tsource\tstatus\tvalue\n'), ('h.cpp', MANY)):
+                with open(os.path.join(wd, name), 'w', encoding='utf-8') as f: f.write(text)
+            p = subprocess.run([sys.executable, '-I', GMK, 'dk', 'emit', 'c.net', '--models', 'models.lib', '--map', 'map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V',
+                                '--config', 'MAIN=' + ','.join(f'P{i + 1}=0.5' for i in range(n)), '--name', 'syn', '--outdir', 'o'], cwd=wd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+            if n == 17: assert p.returncode != 0 and '34 pot elements' in p.stdout + p.stderr, f'34 elements must be refused by name: rc={p.returncode} {p.stdout[-400:]} {p.stderr[-400:]}'; print('34 elements: refused'); continue
+            assert p.returncode == 0, p.stdout + p.stderr
+            exe = os.path.join(wd, 'h' + ('.exe' if os.name == 'nt' else '')); c = subprocess.run([cxx, '-O1', '-std=c++17', '-Io', 'h.cpp', '-o', exe], cwd=wd, capture_output=True, text=True); assert c.returncode == 0, c.stderr[-2000:]
+            r = subprocess.run([exe], capture_output=True, text=True); print(r.stdout.rstrip()); assert r.returncode == 0, f'{2 * n} elements: {r.stdout}'
+    print('PASS test_many_pots')
+
+
 def test_d4_rt_pot_ydc():
     cxx = os.environ.get('CXX') or shutil.which('g++') or shutil.which('clang++')
     assert cxx, 'no C++ compiler'
@@ -239,4 +278,4 @@ def test_d4_rt_pot_ydc():
 
 
 if __name__ == '__main__':
-    test_d4_rt_pot_ydc()
+    test_d4_rt_pot_ydc(); test_many_pots()

@@ -25,6 +25,7 @@ def png(w, h):
     return b'\x89PNG\r\n\x1a\n' + ck(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ck(b'IDAT', zlib.compress(raw, 1)) + ck(b'IEND', b'')
 
 PNG1 = png(320, 320)
+MOVED = {'/patent/US123zx': '/big', '/ok-old': '/big', '/big2': '/big2/'}; PAGES['/big2/'] = PAGES['/big']
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -33,6 +34,7 @@ class H(BaseHTTPRequestHandler):
         if p.startswith('/http'): p = '/' + p.split('/', 3)[3] if p.count('/') >= 3 else p
         ua = self.headers.get('User-Agent', '')
         if p == '/attachments/scope1.png': self.send_response(200); self.send_header('Content-Type', 'image/png'); self.end_headers(); self.wfile.write(PNG1); return
+        if p in MOVED: self.send_response(302); self.send_header('Location', MOVED[p]); self.end_headers(); return
         if p == '/dead' or (p == '/ua' and 'Mozilla' not in ua) or p not in PAGES: self.send_response(403); self.end_headers(); return
         self.send_response(200); self.send_header('Content-Type', 'text/html'); self.end_headers(); self.wfile.write(PAGES[p].encode())
 srv = HTTPServer(('127.0.0.1', 0), H); port = srv.server_address[1]; threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -54,6 +56,9 @@ try:
     Q = 'The MX400 output stage idles at twenty milliamps according to the builder'
     rc, o = run('sources', 'fetch', 'designer-forum', B + '/ok?kw=MX400', '--quote', Q)
     r = rows(); chk('3 real quote -> FOUND, tool=kit-fetch', rc == 0 and len(r) == 1 and r[0][7] == 'FOUND' and 'tool=kit-fetch' in r[0][8] and 'img_content=2' in r[0][8])
+    n0 = len([x for x in rows() if x[7] in ('FOUND', 'NOT_FOUND')]); rc, o = run('sources', 'fetch', 'patent', B + '/patent/US123zx')
+    chk('3b a page that sends on to another page is not that page: no NOT_FOUND, the new URL is named', rc != 0 and B + '/big' in o and len([x for x in rows() if x[7] in ('FOUND', 'NOT_FOUND')]) == n0)
+    rc, o = run('sources', 'fetch', 'web', B + '/big2'); chk('3c sent on to the same page with a slash: logged as before', rc == 0 and rows()[-1][7] == 'NOT_FOUND')
     sys.path.insert(0, os.path.dirname(os.path.abspath(G))); import gmk.sources as gs; from unittest import mock
     with tempfile.TemporaryDirectory() as d2, mock.patch.dict(os.environ, env), mock.patch.object(gs, '_src_plan', return_value=('G', [], [dict(id='P1', kws=['zz9001'])])):
         for k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'): os.environ.pop(k, None)

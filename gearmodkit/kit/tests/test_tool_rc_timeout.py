@@ -57,7 +57,7 @@ def main():
 
     def no_pdftotext(cmd, **k): raise FileNotFoundError('pdftotext')
     buf = io.StringIO()
-    with tempfile.TemporaryDirectory(prefix='gmk_rcto_') as td, patched(sources, '_http_get', lambda u, ua: (200, 'application/pdf', b'%PDF-1.4')), \
+    with tempfile.TemporaryDirectory(prefix='gmk_rcto_') as td, patched(sources, '_http_get', lambda u, ua, **k: (200, 'application/pdf', b'%PDF-1.4')), \
             patched(sources, '_src_kw', lambda *a: ['kw']), patched(sources.subprocess, 'run', no_pdftotext), contextlib.redirect_stdout(buf):
         sources._src_fetch_cmd(td, ['datasheet', 'https://example.invalid/a.pdf'])
     chk('pdftotext' in buf.getvalue().split('NEXT')[0] and 'FileNotFoundError' in buf.getvalue(), 'sources fetch: the pdftotext failure is in the attempts log', buf.getvalue())

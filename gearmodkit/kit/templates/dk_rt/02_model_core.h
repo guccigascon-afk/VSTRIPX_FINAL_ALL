@@ -1,7 +1,7 @@
 class Model {
 public:
     static constexpr int kMaxCore = 4;
-    static constexpr int kMaxSmwPots = 8;
+    static constexpr int kMaxSmwPots = 32;                                 // pot elements that stay live; dk emit refuses more
     static constexpr int kMaxActive = 32;
     static constexpr double kSmwSpan = 0.25;
     static constexpr double kStepTol = GMK_DK_STEP_TOL;

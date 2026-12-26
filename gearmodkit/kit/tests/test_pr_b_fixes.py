@@ -178,7 +178,7 @@ class TestSourcesFetchUAAndGuards(unittest.TestCase):
     def _fetch(self, ua):
         """a real capture, with the network replaced: -> (user agents sent, evidence text)"""
         seen = []
-        def fake_get(url, agent, timeout=40):
+        def fake_get(url, agent, timeout=40, **k):
             seen.append(agent)
             return 200, 'text/plain', ('measured on the bench with a sine of 1 kHz. ' * 60).encode()
         with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {'GMK_FETCH_UA': ua}), mock.patch.object(gmk_sources, '_http_get', side_effect=fake_get):
@@ -208,7 +208,7 @@ class TestSourcesFetchUAAndGuards(unittest.TestCase):
     def test_fetch_ua_used_by_save_imgs_and_robots_ok(self):
         seen_uas = []
 
-        def fake_get(url, ua, timeout=40):
+        def fake_get(url, ua, timeout=40, **k):
             seen_uas.append(ua)
             return 404, '', b''
 

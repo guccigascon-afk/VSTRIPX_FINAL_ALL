@@ -487,11 +487,13 @@ def _html_text(raw):
     p = P(); p.feed(raw); txt = re.sub(r'[ \t\r\f\v]+', ' ', ''.join(p.o)); txt = re.sub(r'\n\s*\n+', '\n', txt).strip()
     return txt, p.imgs
 
-def _http_get(url, ua, timeout=40):
+def _http_get(url, ua, timeout=40, to_page=False):
     import urllib.request, urllib.error, http.client
     rq = urllib.request.Request(url, headers={'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml,text/plain,*/*;q=0.8', 'Accept-Language': 'en'})
     try:
-        with urllib.request.urlopen(rq, timeout=timeout) as r: return r.status, r.headers.get('Content-Type', ''), r.read()
+        with urllib.request.urlopen(rq, timeout=timeout) as r:
+            ct = r.headers.get('Content-Type', '')
+            return (302, 'sent on to ' + r.geturl(), b'') if to_page and 'html' in ct.lower() and _page_key(r.geturl()) != _page_key(url) else (r.status, ct, r.read())      # another page is no answer about this one
     except urllib.error.HTTPError as e: return e.code, '', b''
     except (urllib.error.URLError, OSError, TimeoutError, http.client.HTTPException, ValueError) as e: return 0, '', str(e).encode()
 
@@ -569,7 +571,7 @@ def _http_render(url):
     try:
         with sync_playwright() as pw:
             b = pw.chromium.launch()
-            try: pg = b.new_page(); r = pg.goto(url, wait_until='domcontentloaded', timeout=40000); pg.wait_for_timeout(2500); return (r.status if r else 0), 'text/html', pg.content().encode('utf8')
+            try: pg = b.new_page(); r = pg.goto(url, wait_until='domcontentloaded', timeout=40000); pg.wait_for_timeout(2500); return (302, 'sent on to ' + pg.url, b'') if _page_key(pg.url) != _page_key(url) else ((r.status if r else 0), 'text/html', pg.content().encode('utf8'))
             finally: b.close()
     except Exception as e: return 0, type(e).__name__, b''
 
@@ -585,7 +587,7 @@ def _src_fetch_cmd(root, rest):
     chain = [('direct', url, ua), ('wayback', wb + url, ua)]
     log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False; barred = False
     for name, u, ua in chain:   # `browser` is inserted after `direct` below, only for a JavaScript page
-        st, ct, raw = _http_get(u, ua) if name != 'browser' else ua; why = f':{ct}' if name == 'browser' and not raw else ''
+        st, ct, raw = _http_get(u, ua, to_page=name == 'direct') if name != 'browser' else ua; why = f':{ct}' if st == 302 or name == 'browser' and not raw else ''
         if st == 200 and 'pdf' in ct.lower():
             import tempfile
             with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as ntf:
