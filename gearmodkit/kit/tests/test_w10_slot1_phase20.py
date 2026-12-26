@@ -163,14 +163,15 @@ R2  R  1k  1=OUT 2=GND
 
 
 class TestCapAuditFencesAndEar(unittest.TestCase):
-    def test_ignores_khong_the_inside_fenced_code_block(self):
+    def test_audits_khong_the_inside_fenced_code_block(self):
         with tempfile.TemporaryDirectory() as td:
             _write(
                 os.path.join(td, 'DECISIONS.md'),
                 "# Decisions\n\n```text\nkhông thể chạy ở đây là ví dụ log\n```\n",
             )
             n, bad = _cap_audit(td)
-            self.assertEqual((n, bad), (0, []), f'False positive inside fence: n={n}, bad={bad}')
+            self.assertEqual(n, 1, f'Expected fenced claim to be audited (Medium 3), got n={n}, bad={bad}')
+            self.assertEqual(len(bad), 1, f'Expected 1 problem for fenced claim, got {bad}')
 
     def test_detects_chua_chay_ear_without_probe(self):
         with tempfile.TemporaryDirectory() as td:
