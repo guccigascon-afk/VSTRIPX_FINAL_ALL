@@ -1,0 +1,8 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py spice thd ../logs/swap_fdh.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI\,SW20A=HI\,SW20B=HI\,R1=0\,R23=0.3\,R55=1\,R56=1 --f 1000 --levels -24\,-15\,-8 --per 200 --csv results/swap_swap_fdh.csv
+# gmk 0.16.31 spice thd | netlist ../logs/swap_fdh.net sha256 13fba37b | set SW9=HI,SW20A=HI,SW20B=HI,R1=0,R23=0.3,R55=1,R56=1 | models spice/models.lib f38ea727 | map sync_map.tsv | load OUT=600 | rs 0
+# f 1000 Hz | in IN out OUT | 200 periods, last 10 analysed | OPEN: - | models not VERIFIED (source and fit range in the .lib): 1N4148 UNVERIFIED, 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N3707_LOW PROXY, 2N5457 UNVERIFIED
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-24,9.895,33.895,-81.83,-48.06,-97.32,-91.43,-103.85,-74.35
+-15,14.714,29.714,-57.01,-63.08,-66.57,-68.77,-71.36,-72.95
+-8,15.170,23.170,-51.65,-58.30,-62.03,-64.03,-66.81,-68.17
+rc=0

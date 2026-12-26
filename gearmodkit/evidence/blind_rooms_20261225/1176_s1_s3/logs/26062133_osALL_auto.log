@@ -1,0 +1,4 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py os-pick netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI\,SW4A=HI\,SW4B=HI\,SW8A=HI\,SW8B=HI\,SW12A=HI\,SW12B=HI\,SW20A=HI\,SW20B=HI\,R1=0\,R23=1\,R55=1\,R56=1 --vfs-in 0.123 --vfs-out 20 --levels -30\,-19 --os-list 8 --save ../logs/osALL_auto.txt
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+WARN os-pick: high-gain stage detected (peak gain +45.5 dB > +20 dB with --vfs-in 0.123); verify preamp input calibration (--vfs-in / --levels).
+os-pick: building and measuring the product at 8x (needs ~2 bridge build(s) + C++ compile, up to a few min)

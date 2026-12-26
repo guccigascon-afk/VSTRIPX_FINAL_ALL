@@ -6,5 +6,5 @@ PLUGIN = ENGINE to the last bit: 50 settings of 8 control(s), stereo and mono, l
 KNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults
 JUCE callback alloc=0 free=0 (external SC bus not exercised here)
 # callback_rt (rc 0)
-# took 627 s
+# took 18 s
 => PASS

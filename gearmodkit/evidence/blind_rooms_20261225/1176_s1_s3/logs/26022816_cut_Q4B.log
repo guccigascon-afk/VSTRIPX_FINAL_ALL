@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py dk bridge netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --config R4=SW9=HI\,SW4A=HI\,SW4B=HI\;R8=SW9=HI\,SW8A=HI\,SW8B=HI\;R12=SW9=HI\,SW12A=HI\,SW12B=HI\;R20=SW9=HI\,SW20A=HI\,SW20B=HI\;ALL=SW9=HI\,SW4A=HI\,SW4B=HI\,SW8A=HI\,SW8B=HI\,SW12A=HI\,SW12B=HI\,SW20A=HI\,SW20B=HI\;OFF=SW9=LO --set R1=0.5\,R23=0.3\,R55=0.5\,R56=0.5 --outdir dsp --name ua1176 --os 8 --linearize CR1\,Q14\,Q2\,Q3\,Q5\,Q8\,Q9 --vfs-in 0.123 --vfs-out 20 --cut Q4B --names R1=Input\ Atten\,R23=Volume\,R55=Attack\,R56=Release
+  cut Q4B: loaded by Re Zin(1k) = 2.76413e+06 ohm behind a 0.01 Hz DC block
+partition R4 @ Q4B: S1(M=66,ns=19,nv=8) -> S2(M=27,ns=10,nv=4)
+  cut Q4B: loading error -0.0 dB FAIL (limit -60 dB; Thevenin source Re Z_out(1k) vs reactive/loaded node)
+  cut end-to-end linear coupling error 0.0 dB FAIL (limit -60 dB)
+FAIL dk partition: cut Q4B is not transparent (linear coupling error 0.0 dB > -60 dB at R4); cut a node with light reverse load / resistive source impedance, merge the stages, or pass --cut-check warn|off to emit anyway
+rc=1

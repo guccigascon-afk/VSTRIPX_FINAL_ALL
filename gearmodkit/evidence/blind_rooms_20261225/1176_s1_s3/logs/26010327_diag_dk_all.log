@@ -1,0 +1,10 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py dk thd netlist/UA1176LN_R4.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI\,SW4A=HI\,SW4B=HI\,SW8A=HI\,SW8B=HI\,SW12A=HI\,SW12B=HI\,SW20A=HI\,SW20B=HI\,R1=1\,R23=1\,R55=1\,R56=1 --f 5000 --levels -19 --per 300
+# gmk 0.16.31 dk | netlist netlist/UA1176LN_R4.net sha256 1c722ce2 | set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | models spice/models.lib f38ea727 | map sync_map.tsv | load OUT=600 | rs 0
+# floating at DC (common mode held by GMIN only): -
+# devices 14 (nl dims 25) | states 29 | core (target-fit, UNVERIFIED): off | ignored params (axis b): 1N914: CJO M TT; FDH333: -; 2N5457: -; 2N3707: CJC CJE CJS EG FC IRB ITF MJC MJE MJS PTF RBM TF TR VJC VJE VJS VTF XCJC XTB XTF XTI; 2N3391: CJC CJE MJC MJE VJC VJE; 2N3707_LOW: CJC CJE CJS EG FC IRB ITF MJC MJE MJS PTF RBM TF TR VJC VJE VJS VTF XCJC XTB XTF XTI; 2N3053: -
+# models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N3707_LOW PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED
+# f 5000 Hz | in IN out OUT | level at input | 300 periods, last 10 analysed | fs 1.28e+06 (256/period)
+# newton: 76800 samples, mean 3.83 it, max 8, not converged 0 | op ok | equilibrated cond(Aw) 7.26e+08
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-19,24.701,43.701,-46.83,-45.34,-55.46,-51.36,-60.36,-55.86
+rc=0

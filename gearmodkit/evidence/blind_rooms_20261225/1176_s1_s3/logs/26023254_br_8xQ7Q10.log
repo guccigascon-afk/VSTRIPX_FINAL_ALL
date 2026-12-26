@@ -1,0 +1,5 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py dk bridge netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --config R4=SW9=HI\,SW4A=HI\,SW4B=HI\;R8=SW9=HI\,SW8A=HI\,SW8B=HI\;R12=SW9=HI\,SW12A=HI\,SW12B=HI\;R20=SW9=HI\,SW20A=HI\,SW20B=HI\;ALL=SW9=HI\,SW4A=HI\,SW4B=HI\,SW8A=HI\,SW8B=HI\,SW12A=HI\,SW12B=HI\,SW20A=HI\,SW20B=HI\;OFF=SW9=LO --set R1=0.5\,R23=0.3\,R55=0.5\,R56=0.5 --outdir dsp --name ua1176 --os 8 --linearize CR1\,Q14\,Q2\,Q3\,Q5\,Q8\,Q9\,Q7\,Q10 --vfs-in 0.123 --vfs-out 20 --names R1=Input\ Atten\,R23=Volume\,R55=Attack\,R56=Release
+ua1176_dk.h: 6 configs, pot groups ['R1', 'R23', 'R55', 'R56'] -> dsp/source
+dk bridge: controls ['drive', 'output', 'mix', 'pot_R1', 'pot_R23', 'pot_R55', 'pot_R56', 'config'] -> Params.h, Block.h
+dk bridge: CompModel.h + ua1176_dk.h + gmk_dk_runtime.h -> dsp/source
+rc=0

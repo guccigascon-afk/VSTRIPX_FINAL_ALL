@@ -74,6 +74,9 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 | T2 UA-5002: Lm, DCR, rò, tỉ số cuộn emitter | --sens 20%: Lm 0,091 dB, DCR 0,098 dB: BỎ QUA | 3: bản sao Kraftwerk, UTM; 2: Delatsch đo máy gỡ ra → 20:1 | Lm 2,3 H, 35 ohm, 20:1 | đóng ở đáp tuyến; bão hòa lõi T2_SAT: mở, không nguồn nào in V·s hay THD ở 50 Hz |
 | 2N3707 (Q7 đến Q10) và Q5 | IS, BF, VAF ± 20 %: BỎ QUA | 6: TI 1973 không có đường cong; 2: điện áp in của một máy | thẻ thế BC546B, VBE hạ 66 mV theo Q7, Q9; Q5 hFE 100 | đóng: D2 2N3707 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
 | 2N3053 nóng (Q6 1,4 W) | BF, IS, VAF ± 20 %: BỎ QUA | 6: RCA File 432 Fig. 7, 9, đường 125 °C, số hóa bằng WebPlotDigitizer | thẻ 125 °C, lệch tối đa 14,7 % | đóng: D2 2N3053 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
+| 1N914 (CR1) | đổi sang MBR0520L: `ear` không có dòng nào trên Bỏ qua | 6: Vishay | thẻ của kit | đóng: D2 1N914 UNVERIFIED: dưới ngưỡng (`spice thd` + `ear`, results/swap_swap_cr1.csv) |
+| FDH333 (CR2, CR3) | đổi sang 1N4148: ngưỡng nén dời, GR sâu thêm 1,0 dB, `ear` SỬA | 6: MMBD1501 Fig. 3, 4 (Process 1M), không có đường cong của chính FDH333 | thẻ khớp lệch tối đa 22 % | mở: D2 FDH333 UNVERIFIED: NGHE RA (`spice gr`, `spice thd` + `ear`, results/swap_swap_fdh.csv) |
+| 2N5457 (Q1) | xem dòng Q1 đầu bảng | 6: onsemi Fig. 3 | thẻ mẫu -1,2 V, `curve-check` trung vị 3,10 % | mở: D2 2N5457 UNVERIFIED: NGHE RA (`spice ac --sens 20%`, VTO 12,7 dB trước khi chỉnh R59) |
 | 2N3391 | BF, IS, VAF ± 20 %: BỎ QUA | 6: PN100A Fig. 1, 4 | hFE 414 (khớp Q4C, trong 250 đến 500) | đóng: D2 2N3391 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
 | Ngưỡng từng nấc của Rev D | chưa đo được: hãng chỉ in cho SN 7652+ (đầu vào op-amp) | 4: UREI SN 7652+ trang 2 | chưa dùng làm đích | mở |
 | CPU của bản 8x: 15 kHz ở 0,5 FS vượt 95 % một nhân | có: máy yếu sẽ rè | nấc ALL (UA 2009, trang PDF 22, "About All-Button Mode") cần 8x ở 0 dBFS; bốn cách nhẹ hơn đều trượt NMR ở nấc đó, `--cut` bị kit từ chối | 8x | mở: gate CPU FAIL. Đường kit in ra: chặn mức ở -0,7 dBFS (-19,69 dBu) thì 4x đạt; đó là hạ mức thử, để người quyết |
@@ -119,6 +122,8 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 | R1B | 600 → 600 | 1: T1M→—; 2: 0V→—; HI: —→T1M; LO: —→0V; W: —→0V | trả R1A về đúng hai chân như bản vẽ và đảo R1B. Runtime chỉ nhận 8 phần tử núm sống (`dsp/source/gmk_dk_runtime.h` dòng 912, 2681); R4 có 9 nên cả bốn núm của plugin đứng im. Núm nay tính theo độ suy giảm: 0 = vào hết cỡ, 1 = tắt |
 
 - Kết quả: đáp tuyến trùng R4 ở ba vị trí đối xứng (`evidence/r5_same_as_r4.txt`); núm đổi gain plugin 29,12 thành 44,27 dB (`work/logs`, probe_gain2)
+- Bằng chứng DSP: `evidence/audit_diff.txt`, `evidence/verify_cpp.txt`, `evidence/anchor_main.txt`, `evidence/os_pick_UA1176LN_R5_IN_OUT_ALL-OFF-R12-R20-R4-R8_9f7a81c2.txt`, `evidence/audit4b.txt`, `evidence/audit4b_pots.txt`, `evidence/cpu_product.txt`, `evidence/wrapper.txt`, `evidence/pluginval.txt`, `evidence/hph.txt`
+- CPU chưa đạt: 15 kHz ở 0,5 FS, stereo, 111 % một nhân lúc máy rảnh (Xeon 2,1 GHz), giới hạn của gate là 95 %. Không hạ mức thử, không bỏ nấc ALL
 - Phương án đã bỏ: giữ R4 (núm chết)
 
 ## CPU (mỗi phiên bản DSP, cùng máy)

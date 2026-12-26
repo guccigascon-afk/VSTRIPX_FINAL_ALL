@@ -1,0 +1,15 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py os-pick --cpu-only --dsp dsp
+  stereo product, 1 kHz at 0.05 FS: 49.05% @ 48k
+  stereo product, 1 kHz at 0.50 FS: 50.33% @ 48k
+  stereo product, 1 kHz at 2.00 FS (clip): 64.79% @ 48k
+  stereo product, 15 kHz at 0.50 FS: 94.51% @ 48k
+  stereo product, 1 kHz at 0.05 FS: 49.95% @ 96k
+  stereo product, 1 kHz at 0.50 FS: 51.10% @ 96k
+  stereo product, 1 kHz at 2.00 FS (clip): 63.82% @ 96k
+  stereo product, 15 kHz at 0.50 FS: 96.02% @ 96k
+  stereo product, 1 kHz at 0.05 FS: 50.11% @ 192k
+  stereo product, 1 kHz at 0.50 FS: 50.21% @ 192k
+  stereo product, 1 kHz at 2.00 FS (clip): 62.72% @ 192k
+  stereo product, 15 kHz at 0.50 FS: 95.80% @ 192k
+  (saved evidence/cpu_product.txt)
+rc=0

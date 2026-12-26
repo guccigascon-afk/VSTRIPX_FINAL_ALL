@@ -1,0 +1,20 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py audit-4b --help
+usage: gmk.py audit-4b ...
+  gmk.py audit-4b <net> ... --dsp dsp [--set S --params JSON | --config "A=SET;B=SET"] --levels d1,d2,d3 [--f 30,1000,5000] [--neg]
+                                     product against the full circuit. --config: every switch position x every --f in one evidence file, --params read from
+                                     the product. --neg: with a negative control (Output +1 dB must be rejected) in the same file.
+
+gmk.py audit-4b <net> --models lib --map m --in A[,B] --out C[,D] (--product <4b.wav[,...]> | --dsp <dir> [--params JSON] [--fs 48000] [--sec 1] [--vfs-in 1 --vfs-out 1])
+            [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--sum] [--band 20000] [--json]
+            [--config "A=SET;B=SET"] [--f 30,1000,5000] [--neg]
+--config: the text given to `dk bridge` (--set = the defaults): every config x every --f in one run and one evidence file; pot_* and config of --params come from the product.
+--neg: also one negative control (the product with Output +1 dB must be rejected); its line is in the same file. A config of the product that is not covered is named.
+--rs/--load: the SAME source impedance / load as `dk emit` of the product (header line `// gmk dk circuit`); --dsp FAILs on a mismatch.
+A netlist with a transformer core: add a 20-50 Hz run at nominal level (core H2 lives there; 1 kHz levels cannot see it).
+--band HZ (default 20000, 0 = off): the null is judged on both signals through the same phase-linear low-pass (a sharper 4b anti-alias filter than the
+4a resampler is not a defect above the audible band); the full-band null is printed as a diagnostic. THD/aliasing is NOT filtered (gate alias test stays independent).
+--json: last output line = {"pass":bool,"levels":[{"level","null","thd"}]}
+Render 4a DK Oracle to WAV matching <4b.wav> sample rate and compare 4b vs 4a via ear --align --null + THD.
+--dsp: the product is rendered here through the plugin's own Engine (dsp/tools/diagnostics.Probe: Params.h controls,
+oversampling, Block), same sine and units as the Oracle (dBu -> V, 1.0 FS = 1 V); --params '{"drive":0,...}' sets controls.
+rc=0

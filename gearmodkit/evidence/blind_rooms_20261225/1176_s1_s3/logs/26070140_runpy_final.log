@@ -1,0 +1,7 @@
+$ python3 dsp/run.py check
+PASS guard negative control: new
+PASS guard negative control: reset
+PASS guard negative control: malloc
+PASS core RT/reset/finite/silence/bypass-PDC, five rates
+PASS model/runtime contracts
+rc=0

@@ -24,7 +24,7 @@
       "name": "core RT/reset/finite/silence/bypass-PDC, five rates",
       "status": "PASS",
       "returncode": 0,
-      "output": "daw_stress_44k: cpu=76.4% peak=0.00 (limit <=16.0, cpu<100%)\nrate=44100 latency=79 accumulated_failures=0\nrate=48000 latency=79 accumulated_failures=0\nrate=88200 latency=79 accumulated_failures=0\nrate=96000 latency=79 accumulated_failures=0\nrate=192000 latency=79 accumulated_failures=0\nalloc=0 free=0 failures=0\n"
+      "output": "daw_stress_44k: cpu=59.8% peak=0.00 (limit <=16.0, cpu<100%)\nrate=44100 latency=79 accumulated_failures=0\nrate=48000 latency=79 accumulated_failures=0\nrate=88200 latency=79 accumulated_failures=0\nrate=96000 latency=79 accumulated_failures=0\nrate=192000 latency=79 accumulated_failures=0\nalloc=0 free=0 failures=0\n"
     },
     {
       "name": "model/runtime contracts",
