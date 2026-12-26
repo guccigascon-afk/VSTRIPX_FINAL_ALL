@@ -20,7 +20,7 @@ env:
 
 jobs:
   kit-selftest:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !(github.head_ref == 'main' || startsWith(github.head_ref, 'feat/'))
     name: Gear Mod Kit selftest (Linux)
     runs-on: ubuntu-24.04
     steps:
@@ -97,7 +97,7 @@ jobs:
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root gearmodkit/fixtures/handwritten_ref --release
 
   hph-linux:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !(github.head_ref == 'main' || startsWith(github.head_ref, 'feat/'))
     name: Netlist -> VST3 -> hph (Linux)
     runs-on: ubuntu-24.04   # hph needs glibc 2.39
     steps:
@@ -136,7 +136,7 @@ jobs:
           if python3 -I gearmodkit/kit/tools/extra/wrapper_check.py "$p/dsp" --root "$p" > "$p/neg.txt"; then exit 1; fi; grep 'plugin = -0.1 x Engine' "$p/neg.txt"
 
   bridge-windows:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !(github.head_ref == 'main' || startsWith(github.head_ref, 'feat/'))
     name: Netlist -> plugin (Windows, staff path)
     runs-on: windows-2022
     steps:
