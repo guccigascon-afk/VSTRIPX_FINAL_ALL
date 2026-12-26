@@ -107,23 +107,39 @@ class TestHighBypassBStripFences(unittest.TestCase):
 
 
 class TestHighBypassBCapAudit(unittest.TestCase):
-    def test_a_tilde_fence_ignored(self):
+    def test_a_tilde_fence_audited(self):
         with tempfile.TemporaryDirectory() as td:
             _write(
                 os.path.join(td, 'DECISIONS.md'),
                 '# D\n\n~~~text\nkhông thể chạy ở đây\n~~~\n',
             )
             n, bad = _cap_audit(td)
-            self.assertEqual((n, bad), (0, []), f'Expected (0, []), got ({n}, {bad})')
+            self.assertEqual(n, 1, f'Expected claim inside tilde fence to be audited, got ({n}, {bad})')
+            self.assertEqual(len(bad), 1, f'Expected 1 problem for fenced claim, got {bad}')
 
-    def test_b_four_backtick_fence_ignored(self):
+    def test_b_four_backtick_and_triple_fence_audited(self):
+        for label, body in (
+            ('triple', '```\n- pluginval NOT RUN\n```\n'),
+            ('four_backtick', '````md\n```\nexample\n```\nkhông thể chạy ở đây\n````\n'),
+        ):
+            with self.subTest(fence=label), tempfile.TemporaryDirectory() as td:
+                _write(os.path.join(td, 'DECISIONS.md'), '# D\n\n' + body)
+                n, bad = _cap_audit(td)
+                self.assertEqual(n, 1, f'[{label}] Expected 1 claim inside fence, got ({n}, {bad})')
+                self.assertEqual(len(bad), 1, f'[{label}] Expected 1 problem, got {bad}')
+
+    def test_g_dot_slash_probe_accepted_and_traversal_rejected(self):
         with tempfile.TemporaryDirectory() as td:
-            _write(
-                os.path.join(td, 'DECISIONS.md'),
-                '# D\n\n````md\n```\nexample\n```\nkhông thể chạy ở đây\n````\n',
-            )
+            _write(os.path.join(td, 'evidence', 'probe_2026-12-26.txt'), 'probe ok\n')
+            _write(os.path.join(td, 'DECISIONS.md'), '# D\n\n- pluginval NOT RUN (./evidence/probe_2026-12-26.txt)\n')
             n, bad = _cap_audit(td)
-            self.assertEqual((n, bad), (0, []), f'Expected (0, []), got ({n}, {bad})')
+            self.assertEqual((n, bad), (1, []), f'Expected ./evidence/probe to pass, got ({n}, {bad})')
+        with tempfile.TemporaryDirectory() as td:
+            _write(os.path.join(td, 'evidence', 'probe_2026-12-26.txt'), 'probe ok\n')
+            _write(os.path.join(td, 'DECISIONS.md'), '# D\n\n- pluginval NOT RUN (./../evidence/probe_2026-12-26.txt)\n')
+            n, bad = _cap_audit(td)
+            self.assertEqual(n, 1)
+            self.assertTrue(bad, f'Expected ./../evidence/probe to be rejected, got bad={bad}')
 
     def test_c_symlinked_probe_outside_root_rejected(self):
         with tempfile.TemporaryDirectory() as td:

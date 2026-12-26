@@ -276,7 +276,7 @@ def _onset(net, opt, st, top=10.0):
     from gmk.dk import dk_setup
     u = np.sin(2 * np.pi * np.arange(6 * 64) / 64)        # 6 periods from the operating point, the last 2 are read
     try: m = dk_setup(net, {**opt, '--set': st, '--linearize': '', '--f': '1000', '--ppc': '64'})['model']
-    except Exception: return None                         # only advice: the Oracle that follows builds the same circuit and says what is wrong with it
+    except (Exception, SystemExit): return None           # only advice: the Oracle that follows builds the same circuit and says what is wrong with it
     def out(a): bad = m.stats['fail']; y = m.run(a * u)[-128:]; return None if m.stats['fail'] > bad or not m.dc_ok else y
     y0 = out(1e-5)
     if y0 is None or not (g := float(y0.max() - y0.min()) / 2e-5) > 0: return None

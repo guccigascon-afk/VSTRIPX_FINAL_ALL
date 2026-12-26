@@ -252,6 +252,13 @@ def strip_cpp_comments(raw: bytes) -> bytes:
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
+REQUIRED_VDL_TEST_FILES = (
+    "VDL_COMP_DSP_Base_1_0_4/tests/callback_rt.cpp",
+    "VDL_COMP_DSP_Base_1_0_4/tests/rt_guard.h",
+    "VDL_COMP_DSP_Base_1_0_4/tests/knob_check.h",
+)
+
+
 def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
     ver = (ROOT / "kit" / "VERSION").read_text(encoding="utf-8").strip()
     files: list[tuple[Path, str]] = []
@@ -262,7 +269,11 @@ def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
         if should_include(rel, strip_pdf=strip_pdf):
             files.append((p, rel))
 
+    shipped = {rel for _, rel in files}
+    missing_vdl = [r for r in REQUIRED_VDL_TEST_FILES if r not in shipped]
     errs = check_versions(ver) + check_links(files)
+    if missing_vdl:
+        errs.append(f"missing required VDL base test file(s) for resolve_vdl_base: {', '.join(missing_vdl)}")
     if errs:
         print("FAIL slim package validation:", file=sys.stderr)
         for e in errs:

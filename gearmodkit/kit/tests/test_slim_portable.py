@@ -84,6 +84,27 @@ def package(td):
     ok('no vendor-only tool in the instructions', not [n for n, t in md.items() if re.search(r'pdf-reading|mcp__|WebFetch', t)], [n for n, t in md.items() if re.search(r'pdf-reading|mcp__|WebFetch', t)])
     for n in ('SKILL.md', 'kit/AGENTS.md', 'kit/stages/S1_golden_netlist.md'):
         ok(f'{n} points to kit/TOOLS.md', 'TOOLS.md' in md.get('gear-mod-kit/' + n, ''))
+    vdl_req = ('callback_rt.cpp', 'rt_guard.h', 'knob_check.h')
+    miss_vdl = [f for f in vdl_req if f'gear-mod-kit/VDL_COMP_DSP_Base_1_0_4/tests/{f}' not in names]
+    ok('VDL_COMP_DSP_Base_1_0_4/tests required by resolve_vdl_base are shipped', not miss_vdl, miss_vdl)
+    proj = os.path.join(td, 'slim_proj')
+    r = run([sys.executable, '-I', gmk, 'init', proj, '--comp-base'], td)
+    ok('unzipped copy: init --comp-base succeeds', r.returncode == 0
+       and all(os.path.isfile(os.path.join(proj, 'dsp', rel)) for rel in ('source/Params.h', 'source/Transport.h', 'source/gmk_dk_runtime.h', 'tests/callback_rt.cpp')),
+       r.stdout + r.stderr)
+    if r.returncode == 0:
+        open(os.path.join(proj, 'c.net'), 'w', encoding='utf-8').write(
+            '.section MAIN 1\nR0 R 10k 1=IN 2=A\nP1 POT 10k HI=A W=OUT LO=0V\n'
+            'R1 R 100k 1=OUT 2=0V\nC1 C 1n 1=OUT 2=0V\n'
+            'D1 DIODE 1N4148 A=OUT K=0V\nD2 DIODE 1N4148 A=0V K=OUT\n'
+        )
+        open(os.path.join(proj, 'map.tsv'), 'w', encoding='utf-8').write('# name\texpr\tsource\tstatus\tvalue\n')
+        r_br = run([sys.executable, '-I', gmk, 'dk', 'bridge', 'c.net',
+                    '--models', os.path.join(sk, 'kit', 'models', 'audio_std.lib'),
+                    '--map', 'map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V',
+                    '--config', 'MAIN=P1=0.5', '--name', 'syn', '--os', '2', '--outdir', 'dsp'], proj)
+        cm = os.path.join(proj, 'dsp', 'source', 'CompModel.h')
+        ok('unzipped copy: dk bridge succeeds', r_br.returncode == 0 and os.path.isfile(cm) and 'GMK_DK_BRIDGE' in open(cm, encoding='utf-8').read(), r_br.stdout + r_br.stderr)
     ok('README tells how to install in other agents', all(w in md.get('gear-mod-kit/README.md', '') for w in ('.agents/skills', 'Codex', 'Gemini')))
 
 

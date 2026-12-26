@@ -311,7 +311,8 @@ def main():
             if line.strip() and not line.startswith('#'):
                 p = line.rstrip('\n').split('\t')
                 if len(p) < 2: sys.exit(f'FAIL sync_map {args[2]}: expected tab-separated columns in {line!r}')
-                if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_+-]*', p[0]): sys.exit(f'FAIL sync_map {args[2]}: invalid identifier {p[0]!r}')
+                key_re = r'(?:[A-Za-z_][A-Za-z0-9_.+-]*|[+-][A-Za-z0-9_.+-]+|\d+(?:\.\d+)?[A-Za-z][A-Za-z0-9_.+-]*)' if p[1].strip() == '-' else r'[A-Za-z_][A-Za-z0-9_+-]*'
+                if not re.fullmatch(key_re, p[0]): sys.exit(f'FAIL sync_map {args[2]}: invalid identifier {p[0]!r}')
                 if not p[1].strip(): sys.exit(f'FAIL sync_map {args[2]}: empty expression for {p[0]!r}')
                 mp[p[0]] = p[1]
     print(f'netlist {net} sha256 {sha[:8]}' + (f' board {board}' if board else ''))

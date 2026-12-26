@@ -31,7 +31,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         p = self.path.split('?')[0]
         if p.startswith('/web/2/'): p = p[6:]   # fake wayback prefix /web/2/<url path>
-        if p.startswith('/http'): p = '/' + p.split('/', 3)[3] if p.count('/') >= 3 else p
+        if p.startswith('/http'): p = re.sub(r'^/https?://[^/]+', '', p) or '/'
         ua = self.headers.get('User-Agent', '')
         if p == '/attachments/scope1.png': self.send_response(200); self.send_header('Content-Type', 'image/png'); self.end_headers(); self.wfile.write(PNG1); return
         if p in MOVED: self.send_response(302); self.send_header('Location', MOVED[p]); self.end_headers(); return
@@ -159,6 +159,20 @@ try:
     open(P2 + '/sources/search_log.tsv', 'w', encoding='utf-8').write('\n'.join(_ev_lines) + '\n')
     _n_c1, _bad_c1 = _gs._sources_audit(P2)
     chk('14 C1: 2 NO_TEXT captures must NOT cover web class', any('class web:' in b for b in _bad_c1))
+    # Medium 1: direct archive URL -> OPENED (not MOVED); archive redirecting to another URL -> MOVED; meta-refresh &amp; + malformed + comment
+    PAGES['/meta_amp'] = PAGES['/big'].replace('<body>', '<head><meta http-equiv="refresh" content="0;url=/meta_amp?a=1&amp;b=2"></head><body>')
+    PAGES['/meta_cmt'] = PAGES['/big'].replace('<body>', '<head><!-- <meta http-equiv="refresh" content="0;url=/ok"> --></head><body>')
+    PAGES['/meta_bad'] = PAGES['/big'].replace('<body>', '<head><meta http-equiv="refresh" content="0;url=http://[bad"></head><body>')
+    rc, o = run('sources', 'fetch', 'web', B + '/web/2/' + B + '/big')
+    chk('18a M1: direct archive URL opens as NOT_FOUND, not MOVED', rc == 0 and 'MOVED ' not in o and last()[7] == 'NOT_FOUND')
+    rc, o = run('sources', 'fetch', 'web', B + '/web/2/' + B + '/patent/US123zx')
+    chk('18b M1: archive URL redirecting to another page still MOVED', rc == 2 and 'MOVED ' in o and f'{B}/big' in o)
+    rc, o = run('sources', 'fetch', 'web', B + '/meta_amp?a=1&b=2')
+    chk('18c M1: meta refresh to self with &amp; opens cleanly', rc == 0 and 'MOVED ' not in o)
+    rc, o = run('sources', 'fetch', 'web', B + '/meta_cmt')
+    chk('18d M1: meta refresh inside HTML comment ignored', rc == 0 and 'MOVED ' not in o)
+    rc, o = run('sources', 'fetch', 'web', B + '/meta_bad')
+    chk('18e M1: meta refresh to malformed URL does not crash', rc != 0 and 'Traceback' not in o)
 except Exception as e:
     fails.append('crash: %r' % (e,))
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 37); sys.exit(1 if fails else 0)
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 42); sys.exit(1 if fails else 0)

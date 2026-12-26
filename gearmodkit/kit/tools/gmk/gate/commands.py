@@ -254,7 +254,7 @@ def _cmd_check(a):
     if holes and rel_gate: line('release', f'FAIL last block has {len(holes)} unfilled <…> cells', False)
     seen = set()
     for tok in re.findall(r'[\w./\\-]+\.(?:' + ART + r')\b', _strip_holes(blk)):
-        if tok in seen or tok.endswith('.net'): continue
+        if tok in seen or tok.endswith('.net') or 'superseded' in tok.replace('\\', '/').split('/'): continue
         seen.add(tok); f = os.path.join(root, tok)
         if not os.path.isfile(f) and not (tok.lower().endswith('.vst3') and os.path.isdir(f)): line('bằng chứng', f'FAIL {tok} cited in the last block, file missing', False); continue
         if f.lower().endswith(('.wav', '.png', '.aif', '.aiff', '.flac', '.vst3', '.zip')): out.append(f'{"bằng chứng":11s} {tok}'); continue
@@ -371,15 +371,32 @@ def _cmd_check(a):
                 for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
         # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
         _cited_ad = {os.path.realpath(os.path.join(root, t_)) for t_ in seen}
-        for _adp in project_files(root, 'audit_diff*', ()):
-            if not os.path.isfile(_adp) or not _adp.lower().endswith(('.txt', '.log', '.md')): continue
-            # 0.16.32 (G4): no `superseded/` exemption here. A FAIL / MODEL GAP audit-diff hidden in a folder of that name (X20) passed --release; audit-diff output carries no netlist stamp, so nothing proves it is really replaced.
+        _all_ad = [p for p in project_files(root, 'audit_diff*', ()) if os.path.isfile(p) and p.lower().endswith(('.txt', '.log', '.md'))]
+        def _ad_has_layer1b(t_):
+            return bool(
+                re.search(r'LAYER 1A', t_) and re.search(r'LAYER 1B', t_) and re.search(r'LAYER 1C', t_)
+                and re.search(r'\bdGain\b', t_)
+                and not re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', t_)
+                and re.search(r'^=>\s+PASS\b', t_, re.M)
+                and not re.search(r'^=>\s+(?:FAIL|S[ỬUƯ]A|NOT)\b', t_, re.M | re.I)
+            )
+        _norm_ws = lambda s_: re.sub(r'[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000]+', ' ', s_)
+        _has_active_layer1b = any(
+            _ad_has_layer1b(_norm_ws(read_text(_p)))
+            for _p in _all_ad
+            if 'superseded' not in os.path.relpath(_p, root).replace(os.sep, '/').split('/')
+        )
+        for _adp in _all_ad:
+            # 0.16.32 (G4): audit-diff carries no netlist stamp, so superseded FAIL / MODEL GAP still blocks.
+            # Exempt LAYER 1B SKIPPED in superseded/ only when an active passing audit-diff already compares LAYER 1B (or ACCEPT).
             _ab = read_text(_adp)
-            _ab_norm = re.sub(r'[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000]+', ' ', _ab)
+            _ab_norm = _norm_ws(_ab)
+            _abn = os.path.relpath(_adp, root).replace(os.sep, '/')
+            _in_sup = 'superseded' in _abn.split('/')
             if re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', _ab_norm):
-                line('release', f'FAIL {os.path.relpath(_adp, root).replace(os.sep, "/")}: FR not compared (LAYER 1B SKIPPED, an older kit): run audit-diff again, it now compares the response through transistors, tubes and diodes', False)
+                if not (_in_sup and _has_active_layer1b) and not _has_valid_accept(_adp, text):
+                    line('release', f'FAIL {_abn}: FR not compared (LAYER 1B SKIPPED, an older kit): run audit-diff again, it now compares the response through transistors, tubes and diodes', False)
             if os.path.realpath(_adp) in _cited_ad: continue
-            _abn = os.path.relpath(_adp, root).replace('\\', '/')
             if re.search(r'^=>\s+FAIL\s+audit-diff', _ab_norm, re.M) and not _has_valid_accept(_adp, text):
                 line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
             if (gw_ := gap_unwritten(_ab_norm, text)):
@@ -409,7 +426,7 @@ def _cmd_check(a):
     n_b, b_b = _bridge_gate(root, rows[-1]['sha'] if rows else None, cur_dsp if rel_gate and not dsp_errs else None, text) if rel_gate else (0, [])
     if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(x[:700] for x in b_b), not b_b)
     for v_, ok_ in (wrapper_lines(root, cur_dsp if not dsp_errs else None) if rel_gate else []): line('wrapper', v_, ok_)      # C2: the plugin itself, not only Engine
-    for v_, ok_ in (superseded_lines(root, rows[-1]['sha'] if rows else None, text) if rel_gate else []): line('superseded', v_, ok_)
+    for v_, ok_ in (superseded_lines(root, rows[-1]['sha'] if rows else None, text, cur_dsp if not dsp_errs else None) if rel_gate else []): line('superseded', v_, ok_)
     n_, b_, w_ = (*_sources_audit(root, dec), '') if rel_gate else src_cover(root, dec)   # K-A.1: anti 'no source' from snippets
     line('search_log', f'{n_} row(s): ' + ('FAIL ' + ' | '.join(b_)[:300] if b_ else w_ or 'PASS'), not b_)
     n_, b_ = _cap_audit(root)   # K-A.3: a claim 'NOT RUN / không thể / không có log' must cite evidence/probe_<date>.txt (`gmk.py doctor`)

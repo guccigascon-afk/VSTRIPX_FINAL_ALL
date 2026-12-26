@@ -43,9 +43,9 @@ def _sources_audit(root, dec=None):
     for c_ in classes:
         if c_ == 'project' or len(blocked.get(c_, ())) >= 2: continue      # `project` = a claude.ai Project's own files: most people have none
         if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)')
-    req_classes = [c_ for c_ in classes if c_ != 'project']
-    if blocked and found_count == 0 and all(c_ not in seen and len(blocked.get(c_, ())) >= 2 for c_ in req_classes):
-        bad.append('all source classes are BLOCKED (0 FOUND rows across search_log.tsv): release cannot PASS without at least one verified source')
+    ext_classes = [c_ for c_ in classes if c_ not in ('project', 'repo')]
+    if blocked and all(c_ not in seen and len(blocked.get(c_, ())) >= 2 for c_ in ext_classes):
+        bad.append('all external source classes are BLOCKED (0 external pages opened across search_log.tsv): release cannot PASS without opening at least one external source')
     lg = _ledger_read(root)
     if lg is not None: bad += lg[1]
     return n, bad
@@ -492,20 +492,32 @@ def _html_text(raw):
     p = P(); p.feed(raw); txt = re.sub(r'[ \t\r\f\v]+', ' ', ''.join(p.o)); txt = re.sub(r'\n\s*\n+', '\n', txt).strip()
     return txt, p.imgs
 
+def _strip_archive_prefix(u):
+    return re.sub(r'^https?://[^/]+/web/\d+[a-z_]*/(?=https?:)', '', u, flags=re.I)
+
 def _http_get(url, ua, timeout=40, page=None):
     """-> status, type, body. page: the URL that is asked for; status 302 and the new URL when the server or the page itself sends on to another page: that is no answer about this one"""
-    import urllib.request, urllib.error, urllib.parse, http.client
+    import html, urllib.request, urllib.error, urllib.parse, http.client
     rq = urllib.request.Request(url, headers={'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml,text/plain,*/*;q=0.8', 'Accept-Language': 'en'})
     try:
         with urllib.request.urlopen(rq, timeout=timeout) as r: got = r.status, r.headers.get('Content-Type', ''), r.read(); at = r.geturl()
     except urllib.error.HTTPError as e: return e.code, '', b''
     except (urllib.error.URLError, OSError, TimeoutError, http.client.HTTPException, ValueError) as e: return 0, '', str(e).encode()
-    m = re.search(rb'<meta[^>]+http-equiv=["\']?refresh["\']?[^>]*?url=\s*["\']?([^"\'>\s]+)', got[2][:20000], re.I) if b'<' in got[2][:200] else None
-    return _sent_on(page, urllib.parse.urljoin(at, m[1].decode('utf8', 'replace')) if m else at) or got
+    raw_head = re.sub(rb'<!--.*?-->', b'', got[2][:20000], flags=re.S) if b'<' in got[2][:200] else b''
+    m = re.search(rb'<meta[^>]+http-equiv=["\']?refresh["\']?[^>]*?url=\s*["\']?([^"\'>\s]+)', raw_head, re.I)
+    if m:
+        try:
+            ref_url = urllib.parse.urljoin(at, html.unescape(m[1].decode('utf8', 'replace')))
+        except ValueError:
+            return 0, '', b'malformed refresh URL'
+    else:
+        ref_url = at
+    return _sent_on(page, ref_url) or got
 
 def _sent_on(page, at):
-    at = re.sub(r'^https?://[^/]+/web/\d+[a-z_]*/(?=https?:)', '', at, flags=re.I)      # an archive names the page behind its own address
-    return (302, at, b'') if page and _page_key(at) != _page_key(page) else None
+    at_s = _strip_archive_prefix(at)
+    page_s = _strip_archive_prefix(page) if page else page
+    return (302, at_s, b'') if page_s and _page_key(at_s) != _page_key(page_s) else None
 
 def _src_kw(root, cls, target, plan):
     if plan:
@@ -594,7 +606,7 @@ def _src_fetch_cmd(root, rest):
     if cls not in _SRC_CLASSES or cls in ('repo', 'project'): sys.exit(f'FAIL class {cls!r}: fetch is for designer-forum|build-thread|bench|patent|datasheet|web (repo -> `sources grep`, project -> `sources log`)')
     kws = _src_kw(root, cls, url, opt['--plan']); wb = os.environ.get('GMK_WAYBACK', 'https://web.archive.org/web/2/')
     ua = _fetch_ua()
-    chain = [('direct', url, ua), ('wayback', wb + url, ua)]
+    chain = [('direct', url, ua)] if _strip_archive_prefix(url) != url else [('direct', url, ua), ('wayback', wb + url, ua)]
     log = []; text = None; imgs = []; used = None; saw_no_text = False; saw_wall = False; barred = False; moved = ''
     for name, u, ua in chain:   # `browser` is inserted after `direct` below, only for a JavaScript page
         st, ct, raw = _http_get(u, ua, page=url) if name != 'browser' else ua; why = f':sent on to {ct}' if st == 302 else f':{ct}' if name == 'browser' and not raw else ''

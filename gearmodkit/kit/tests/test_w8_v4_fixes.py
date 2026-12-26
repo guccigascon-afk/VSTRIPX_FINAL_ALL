@@ -80,6 +80,8 @@ def test_f3_check_sync_corrupted_map():
         cases = [
             ('nul_and_bad', b'BAD\tMALFORMED\n\x00\t123\n'),
             ('invalid_ident', b'123BAD\t10k\n'),
+            ('invalid_at_rail', b'@BAD\t-\trail\th\xc3\xa3ng\t15\n'),
+            ('invalid_num_rail', b'12345\t-\trail\th\xc3\xa3ng\t15\n'),
             ('empty_expr', b'R1\t\n'),
         ]
         for name, data in cases:
@@ -91,9 +93,21 @@ def test_f3_check_sync_corrupted_map():
             )
             if r.returncode == 0:
                 errs.append(f'{name}: expected rc!=0, got rc=0 out={r.stdout.strip()!r}')
+        # High 4: fixture rail names (+24V, +15V, -15V, 48V, VCC.A) must be accepted like `dk op`
+        good_rails = open(good_map, 'r', encoding='utf-8').read() + ''.join(
+            f'{rn}\t-\trail\thãng\t15\n' for rn in ('+24V', '+15V', '-15V', '48V', 'VCC.A')
+        )
+        rmp = os.path.join(td, 'rails.tsv')
+        _write(rmp, good_rails)
+        r_rail = subprocess.run(
+            [sys.executable, '-I', CHECK_SYNC, net, hdr, rmp],
+            capture_output=True, text=True, encoding='utf-8', errors='replace',
+        )
+        if r_rail.returncode != 0:
+            errs.append(f'rails: expected rc=0, got rc={r_rail.returncode} out={r_rail.stdout.strip()!r} err={r_rail.stderr.strip()!r}')
     if errs:
         raise AssertionError('; '.join(errs))
-    return 'OK (baseline rc=0; corrupted/NUL/invalid_ident/empty_expr rc!=0)'
+    return 'OK (baseline + rails rc=0; corrupted/NUL/invalid_ident/empty_expr rc!=0)'
 
 
 def test_b5a_b5b_superseded_blocking():
@@ -135,28 +149,56 @@ def test_b5a_b5b_superseded_blocking():
 def test_b3a_all_classes_blocked():
     from gmk import sources as gs
     classes = ('repo', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
+    def _make_blocked(root, cls, sid, k):
+        url = f'https://example.invalid/{cls}/{k}'
+        body = f'URL {url}\nall attempts failed: direct:403:0B wayback:403:0B\n'
+        bsha = hashlib.sha256(body.encode('utf-8')).hexdigest()
+        txt = f'# sid: {sid}\n# status=BLOCKED attempts=direct:403 wayback:403 body_sha={bsha}\n# ---\n{body}'
+        fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt')
+        _write(fp, txt)
+        fsha = hashlib.sha256(open(fp, 'rb').read()).hexdigest()
+        return f'{sid}\t{cls}\t{url}\tBLOCKED\t2026-12-26\tsources/ev/{sid}.txt\t{fsha}\t-\ttool=kit-fetch'
+
     with tempfile.TemporaryDirectory() as root:
-        ev_dir = os.path.join(root, 'sources', 'ev')
-        os.makedirs(ev_dir, exist_ok=True)
         rows = []
         idx = 1
         for cls in classes:
             for k in (1, 2):
-                sid = f'S{idx:03d}'
-                idx += 1
-                url = f'https://example.invalid/{cls}/{k}'
-                body = f'URL {url}\nall attempts failed: direct:403:0B wayback:403:0B\n'
-                bsha = hashlib.sha256(body.encode('utf-8')).hexdigest()
-                txt = f'# sid: {sid}\n# status=BLOCKED attempts=direct:403 wayback:403 body_sha={bsha}\n# ---\n{body}'
-                fp = os.path.join(ev_dir, f'{sid}.txt')
-                _write(fp, txt)
-                fsha = hashlib.sha256(open(fp, 'rb').read()).hexdigest()
-                rows.append(f'{sid}\t{cls}\t{url}\tBLOCKED\t2026-12-26\tsources/ev/{sid}.txt\t{fsha}\t-\ttool=kit-fetch')
+                rows.append(_make_blocked(root, cls, f'S{idx:03d}', k)); idx += 1
         _write(os.path.join(root, 'sources', 'search_log.tsv'), '\n'.join(rows) + '\n')
         n, bad = gs._sources_audit(root)
         if not bad:
             raise AssertionError(f'B3a: all {len(classes)} classes BLOCKED returned PASS (n={n}, bad={bad})')
-    return f'OK (all-BLOCKED rejected: {bad[0]})'
+
+    # Medium 2 (X-L1): repo OPENED via grep + all 6 external classes BLOCKED twice must STILL FAIL
+    with tempfile.TemporaryDirectory() as root:
+        rows = []
+        body_r = '$ grep -rniE \'Testgear\' docs\ndocs/a.md:1:Testgear\n[1 match(es) in 1 file(s)]\n'
+        fp_r = os.path.join(root, 'sources', 'ev', 'S001.txt')
+        _write(fp_r, body_r)
+        fsha_r = hashlib.sha256(open(fp_r, 'rb').read()).hexdigest()
+        rows.append(f'S001\trepo\tgrep:Testgear\tOPENED\t2026-12-26\tsources/ev/S001.txt\t{fsha_r}\tFOUND\ttool=kit-grep')
+        idx = 2
+        for cls in classes[1:]:
+            for k in (1, 2):
+                rows.append(_make_blocked(root, cls, f'S{idx:03d}', k)); idx += 1
+        _write(os.path.join(root, 'sources', 'search_log.tsv'), '\n'.join(rows) + '\n')
+        n2, bad2 = gs._sources_audit(root)
+        if not bad2 or not any('BLOCKED' in b for b in bad2):
+            raise AssertionError(f'M2: repo OPENED + 6 external BLOCKED returned PASS (n={n2}, bad={bad2})')
+
+        # Positive control: opening 1 external class (web) releases the all-external-BLOCKED rule
+        body_w = '# source: https://example.invalid/web/ok\n# capture: tool=kit-fetch status=200 body_sha=' + hashlib.sha256(b'testgear specs').hexdigest() + '\n# ---\ntestgear specs\n'
+        fp_w = os.path.join(root, 'sources', 'ev', f'S{idx:03d}.txt')
+        _write(fp_w, body_w)
+        fsha_w = hashlib.sha256(open(fp_w, 'rb').read()).hexdigest()
+        rows = [r for r in rows if '\tweb\t' not in r]
+        rows.append(f'S{idx:03d}\tweb\thttps://example.invalid/web/ok\tOPENED\t2026-12-26\tsources/ev/S{idx:03d}.txt\t{fsha_w}\tFOUND\ttool=kit-fetch')
+        _write(os.path.join(root, 'sources', 'search_log.tsv'), '\n'.join(rows) + '\n')
+        _, bad3 = gs._sources_audit(root)
+        if any('all external source classes are BLOCKED' in b for b in bad3):
+            raise AssertionError(f'M2 control: 1 external class OPENED still triggered all-BLOCKED: {bad3}')
+    return f'OK (all-BLOCKED & repo+6-ext-BLOCKED rejected: {bad2[0]})'
 
 
 def test_f4_timeout_cap_and_extra_checks():

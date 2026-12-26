@@ -716,11 +716,11 @@ def _cap_audit(root):
             fp = os.path.join(dp, f)
             if 'pluginval' in f.lower() and f.lower().endswith(('.txt', '.log')):
                 logs.append(os.path.relpath(fp, root))
-    from gmk.gate.approvals import _inside, strip_fences
+    from gmk.gate.approvals import _inside
     bad, n = [], 0
     for f in files:
         fp = f
-        for ln, l in enumerate(strip_fences(read_text(fp)).splitlines(), 1):
+        for ln, l in enumerate(read_text(fp).splitlines(), 1):
             l_norm = unicodedata.normalize('NFC', l)
             if not claim.search(l_norm): continue
             n += 1; tag = f'{os.path.basename(fp)}:{ln}'
@@ -728,7 +728,7 @@ def _cap_audit(root):
             if not cited: bad.append(f'{tag}: claim without probe citation: {l_norm.strip()[:90]}')
             else:
                 for c in cited:
-                    c_norm = c.replace('\\', '/')
+                    c_norm = re.sub(r'^(?:\./)+', '', c.replace('\\', '/'))
                     if '../' in c_norm or c_norm.startswith('/') or os.path.isabs(c) or not valid_probe.fullmatch(c_norm):
                         bad.append(f'{tag}: invalid probe path: {c}')
                         continue
