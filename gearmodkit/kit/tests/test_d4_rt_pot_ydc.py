@@ -226,8 +226,22 @@ int main() {      // what setPotsRt gives must be what a fresh build at the same
     for (size_t g = 0; g < x.size(); ++g) x[g] = 0.1 + 0.8 * double(g % 3) / 2;
     rt.setPotsRt(x.data()); fresh.prepare(c, 48000.0, x.data());
     for (int i = 0; i < 2000; ++i) { y1 = rt.process(1.0); y2 = fresh.process(1.0); }
-    std::printf("%d elements: before %.9g, setPotsRt %.9g, fresh %.9g\\n", (int)c.pots.size(), y0, y1, y2);
+    std::printf("%d elements: before %.9g, setPotsRt %.9g, fresh %.9g\n", (int)c.pots.size(), y0, y1, y2);
     const bool ok = std::fabs(y1 - y2) < 1e-6 * std::fabs(y2) && std::fabs(y1 - y0) > 0.1 * std::fabs(y0); std::puts(ok ? "OK" : "FAIL dead knobs"); return !ok;
+}
+"""
+
+ENDS = r"""#include <cmath>
+#include <cstdio>
+#include "syn_dk.h"
+int main() {
+    int bad = 0;
+    for (double from : {0.0, 1e-3, 0.5, 1.0}) for (double to : {0.6, 1.0, 0.0}) {
+        gmkdk::Model rt, fresh; const double a[2] = {from, 0.5}, b[2] = {to, 0.5}; rt.prepare(*syn::configs[0], 96000.0, a); fresh.prepare(*syn::configs[0], 96000.0, b);
+        rt.setPotsRt(b); const double y = rt.process(1.0), z = fresh.process(1.0); const bool ok = std::fabs(y - z) < 1e-6 && rt.fails == 0; bad += !ok;
+        std::printf("5M pot %.3f -> %.1f: setPotsRt %.6f fresh %.6f %s\n", from, to, y, z, ok ? "ok" : "FAIL");
+    }
+    return bad;
 }
 """
 
@@ -251,6 +265,15 @@ def test_many_pots():
             assert p.returncode == 0, p.stdout + p.stderr
             exe = os.path.join(wd, 'h' + ('.exe' if os.name == 'nt' else '')); c = subprocess.run([cxx, '-O1', '-std=c++17', '-Io', 'h.cpp', '-o', exe], cwd=wd, capture_output=True, text=True); assert c.returncode == 0, c.stderr[-2000:]
             r = subprocess.run([exe], capture_output=True, text=True); print(r.stdout.rstrip()); assert r.returncode == 0, f'{2 * n} elements: {r.stdout}'
+        # dk partition has the same limit, and a pot at its end when the session opens can leave it again (5M volume)
+        wd = os.path.join(td, '17'); p = subprocess.run([sys.executable, '-I', GMK, 'dk', 'partition', 'c.net', '--cut', 'N16', '--cut-check', 'warn', '--models', 'models.lib', '--map', 'map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V', '--set', ','.join(f'P{i + 1}=0.5' for i in range(17)), '--name', 'syn', '--outdir', 'o'], cwd=wd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+        assert p.returncode != 0 and 'pot elements' in p.stdout + p.stderr, p.stdout + p.stderr
+        wd = os.path.join(td, 'end'); os.makedirs(wd)
+        for name, text in (('c.net', '.section MAIN 1\nP1 POT 5M HI=IN W=OUT LO=0V\nR1 R 10M 1=OUT 2=0V\nP2 POT 10k HI=IN W=X LO=0V\nR2 R 100k 1=X 2=0V\n'), ('models.lib', CORE_MODELS), ('map.tsv', '# name\texpr\tsource\tstatus\tvalue\n'), ('h.cpp', ENDS)):
+            with open(os.path.join(wd, name), 'w', encoding='utf-8') as f: f.write(text)
+        p = subprocess.run([sys.executable, '-I', GMK, 'dk', 'emit', 'c.net', '--models', 'models.lib', '--map', 'map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V', '--config', 'MAIN=P1=0,P2=0.5', '--name', 'syn', '--outdir', 'o'], cwd=wd, capture_output=True, text=True, encoding='utf-8', errors='replace'); assert p.returncode == 0, p.stdout + p.stderr
+        exe = os.path.join(wd, 'h' + ('.exe' if os.name == 'nt' else '')); c = subprocess.run([cxx, '-O1', '-std=c++17', '-Io', 'h.cpp', '-o', exe], cwd=wd, capture_output=True, text=True); assert c.returncode == 0, c.stderr[-2000:]
+        r = subprocess.run([exe], capture_output=True, text=True); print(r.stdout.rstrip()); assert r.returncode == 0, r.stdout
     print('PASS test_many_pots')
 
 

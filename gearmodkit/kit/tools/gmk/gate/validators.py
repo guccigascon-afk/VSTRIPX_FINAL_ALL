@@ -544,6 +544,13 @@ def _validate_hph(body, bn):
     if bad: errs.append(f'{bn} hph [FAIL]: {", ".join(bad)}')
     return errs
 
+def hph_measured(body):
+    """Failures that this report of hph_check.py measured: a number over its limit, a [FAIL] row, a crash. A run that never started, was stopped or cut has none -> [error]"""
+    if not re.search(r'^Summary: ', body, re.M): body = re.sub(r'[^\n]*\n*((?:^(?:FAIL |=> ).*\n?)*)\Z', r'\1', body, count=1, flags=re.M)      # the last line may end inside a number
+    heap = re.search(r'^# heap calls inside', body, re.M); num = r'(?:nan|inf|[-+]?\d+\.?\d*(?:e[-+]?\d+)?)'
+    rx = rf'ended with rc (?:-(?:4|6|7|8|10|11)|\d{{9,}})$|difference {num} \(limit|NaNs: |thread violation|heap call\(s\)|hph \[FAIL\]: ' + ('' if heap else '(?!Real-Time Safety$)')
+    return [e.strip() for e in _validate_hph(re.sub(r'^(?:FAIL |=> ).*\n?', '', body, flags=re.M), '') if re.search(rx, e, re.I)]
+
 def release_verdict_bad(path, decisions_text, cited=False):
     """L45/C1/C3. -> [msg] for an evidence file holding a failing/incomplete verdict line unless ACCEPTed in the last block of DECISIONS.md with matching sha256.
     cited=True: a cited file of any other kind (curve-check, freeze, a mutation run, notes): only a verdict `=> FAIL | NOT .. | SỬA` or the mutation score counts, its text may talk about failures."""

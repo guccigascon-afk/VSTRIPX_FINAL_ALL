@@ -242,6 +242,7 @@ public:
             ok = smwUpdateFrom(anchors[best]);
         }
         if (!ok) {
+            ++fails;                                                        // the knob did not move: never without a sign
             for (int g = 0; g < ngSave; ++g) pot[size_t(g)] = potPrev[g];
             return;
         }

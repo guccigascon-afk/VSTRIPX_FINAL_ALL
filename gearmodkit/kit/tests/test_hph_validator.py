@@ -5,7 +5,7 @@ params_and_state.rs:223-228: a warning only); a plugin that kept old state came 
 Its heap count is the opposite: Linux mallinfo2 covers every thread, so the message thread of JUCE makes a clean plugin FAIL in some runs.
 tools/extra/hph_check.py counts per thread (hph_heap.c) and writes `# heap calls inside process(): same thread N, other threads M`.
 Usage: test_hph_validator.py [path/to/gmk.py]"""
-import os, shutil, subprocess, sys, tempfile, time
+import re, os, shutil, subprocess, sys, tempfile, time
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -122,10 +122,11 @@ try:
         b = own + f'# hph validate MP566.vst3 (rc {rc_})\n# hph compares the left channel only (block size, reset)\n{heap}{out}'; b += '' if b.endswith('\n') else '\n'
         er = list(e) + [x[4:] for x in V(b + '=> PASS\n', 'hph')]; return b + ''.join(f'FAIL {x}\n' for x in er) + f'=> FAIL ({len(er)})\n'
     for i, (n, t) in enumerate((('heap calls not counted', tool(0, '', REAL)), ('... and hph saw 1 malloc of another thread', tool(1, '', ed(*RT_BAD))), ('timed out', tool(-9, '', '', 'hph did not finish in 30 s')), ('cut output', tool(0, HEAP % 0, REAL.split('  [PASS] Extended')[0])),
-            ('hph not started', tool(126, '', '', 'hph did not start: x')), ('older than the source', tool(0, HEAP % 0, REAL, 'MP566.vst3 is older than dsp/x.h (file times): build it again')))):
+            ('hph not started', tool(126, '', '', 'hph did not start: x')), ('older than the source', tool(0, HEAP % 0, REAL, 'MP 566.vst3 is older than dsp/x.h (file times): build it again')), ('no GLIBC', tool(1, '', '', 'hph ended with rc 1: GLIBC_2.39 not found')), ('no library', tool(127, '', '', 'hph ended with rc 127: x')),
+            ('killed', tool(-9, '', '', 'hph ended with rc -9: ')), ('terminated', tool(-15, HEAP % 0, '', 'hph ended with rc -15: ')), ('empty output', tool(0, '', '', 'hph ended with rc 0: ')), ('cut inside a number', tool(0, HEAP % 0, re.sub(r'(?s)(across block sizes: ).*', r'\g<1>9.0', REAL))))):
         rc, o = release(f'real{i}', t, fn='evidence/superseded/hph_first.txt', plugin='ships'); chk(f'{n}, as hph_check.py writes it: not blocked', 'superseded/' not in o, o)
     for i, (n, t) in enumerate((('block delta 1.04', tool(0, HEAP % 0, ed((BLK, 'across block sizes: 1.04e0')))), ('... in a cut report', tool(0, HEAP % 0, ed((BLK, 'across block sizes: 1.04e0')).split('  [PASS] Extended')[0])), ('crash', tool(-11, '', '', 'hph ended with rc -11: x')),
-            ('2 heap calls', tool(0, HEAP % 2, REAL)), ('pluginval FAILED behind a passing hph', own + ev() + pvf('')), ('pluginval FAILED before a passing hph', own + pvf('') + ev()), ('wrapper FAIL behind a passing hph', own + ev() + 'FAIL the plugin is not the engine: gain +0.5 dB\n=> FAIL\n'))):
+            ('2 heap calls', tool(0, HEAP % 2, REAL)), ('pluginval FAILED behind a passing hph', own + ev() + pvf('')), ('pluginval FAILED before a passing hph', own + pvf('') + ev()), ('wrapper crash behind a passing hph', own + ev() + '# callback_rt (rc -11)\n=> FAIL\n'), ('wrapper `missing` behind a passing hph', own + ev() + 'FAIL parameter "Drive" missing\n=> FAIL\n'), ('wrapper FAIL behind a passing hph', own + ev() + 'FAIL the plugin is not the engine: gain +0.5 dB\n=> FAIL\n'))):
         rc, o = release(f'meas{i}', t, fn='evidence/superseded/hph_first.txt', plugin='ships'); chk(f'{n}: a measured failure, rc 1', rc == 1 and 'superseded/hph_first.txt' in o and 'that ships' in o, o)
     rc, o = release('sg', own + ev(), fn='evidence/superseded/hph.txt', plugin='ships'); chk('a passing report in superseded/ is no trouble', 'superseded/' not in o, o)
     # os-pick: a run on the locked netlist that was put away is told, it does not block (another --os-list is an honest rerun)

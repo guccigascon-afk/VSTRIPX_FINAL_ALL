@@ -186,7 +186,7 @@ def _constant_product(root, cfg, net_sha, ledger):
 
 def superseded_lines(root, net_sha, ledger):
     """What lies in superseded/ but was made on what ships -> [(text, ok)]. A FAIL of the shipped plugin blocks: no later run changes that binary. An os-pick on the locked netlist is told: a rerun with other options is honest."""
-    from gmk.gate.validators import _validate_hph, hph_files, vst3_sha
+    from gmk.gate.validators import hph_files, hph_measured, vst3_sha
     out = []; ship = None
     for d in project_files(root, 'superseded', ()):
         if not os.path.isdir(d): continue
@@ -199,10 +199,8 @@ def superseded_lines(root, net_sha, ledger):
             t = read_text(f); named = {h for h in re.findall(r'^# vst3 .+ sha256 ([0-9a-f]{16})$', t, re.M)}      # known by its content, as hph_files does
             if not named: continue
             if ship is None: ship = {vst3_sha(p) for p in hph_files(root)[1]}
-            hph = re.search(r'^# hph validate ', t, re.M); bad = re.findall(r'^(?:FAIL |=> FAIL|!!! ).*$|^(?!.*\b0 FAILED\b).*\bFAILED\b.*$', t, re.M)
-            if hph: bad = _validate_hph(re.sub(r'^(?:FAIL |=> FAIL).*\n?', '', t, flags=re.M), '') + [l for l in bad if l[:2] != '=>']      # the numbers are read again; `=> FAIL (n)` only counts the lines above it
-            gone = re.search(r'^FAIL hph did not (?:finish|start)', t, re.M)      # a run that went wrong, cut or incomplete is no measured failure
-            bad = [e for e in bad if '!!!' in e or 'FAILED' in e or not re.search(r'^FAIL (?:hph did not (?:finish|start)|\S+ is older than )' + (r'|not written|whole hph|does not end|do not match|missing|not counted' + ('' if re.search(r'^# heap calls inside', t, re.M) else r'|hph \[FAIL\]: Real-Time Safety$') if hph else '') + (r'|ended with rc (?:-9|126)$' if gone else ''), e)]
+            rx = r'^# hph validate .*?(?:^=> [^\n]*|\Z)'; bad = [e for h in re.findall(rx, t, re.M | re.S) for e in hph_measured(h)]      # the hph report by its numbers, what stands beside it by its words
+            bad += re.findall(r'^(?:FAIL |=> FAIL|!!! ).*$|^(?!.*\b0 FAILED\b).*\bFAILED\b.*$', re.sub(rx, '', t, flags=re.M | re.S), re.M)
             if bad and named & ship and not _has_valid_accept(f, ledger): out.append((f'FAIL {rel(f)} was made on the plugin that ships ({bad[0].strip()[:120]}): superseded/ is for older builds; fix the plugin and build again', False))
     return out
 
