@@ -7,8 +7,8 @@
 # skip ua_manual_2002 fr 20: asked as out_dbu in M1, fr_db cannot run with BJTs
 # skip ua_manual_2002 fr 20000: asked as out_dbu in M2, fr_db cannot run with BJTs
 # Example (uncomment and fill with real sourced numbers):
-M1	out_dbu	holdout	f=20;set=R1=1,R23=1,SW9=LO;load=OUT=600	-45	0	1	ua_manual_2002	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB (as level, gain 45 dB)
-M2	out_dbu	holdout	f=20000;set=R1=1,R23=1,SW9=LO;load=OUT=600	-45	0	1	ua_manual_2002	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB (as level, gain 45 dB)
-M3	out_dbu	holdout	f=1000;set=R1=1,R23=1,SW9=LO;load=OUT=600	-45	0	1	ua_manual_2002	service_manual	Gain: 45 dB, ± 1 dB
-M4	thd_max_pct	holdout	f=1000;set=R1=1,R23=1,SW9=LO;load=OUT=600	-23	0.5	-	ua_manual_2002	service_manual	UA 2002 p.1: output of +22 dBm with no greater than 0.5 % THD; in = 22-45 dB gain (frequency not printed, 1 kHz assumed)
+M1	out_dbu	holdout	f=20;set=R1=0,R23=1,SW9=LO;load=OUT=600	-45	0	1	ua_manual_2002	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB (as level, gain 45 dB)
+M2	out_dbu	holdout	f=20000;set=R1=0,R23=1,SW9=LO;load=OUT=600	-45	0	1	ua_manual_2002	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB (as level, gain 45 dB)
+M3	out_dbu	holdout	f=1000;set=R1=0,R23=1,SW9=LO;load=OUT=600	-45	0	1	ua_manual_2002	service_manual	Gain: 45 dB, ± 1 dB
+M4	thd_max_pct	holdout	f=1000;set=R1=0,R23=1,SW9=LO;load=OUT=600	-23	0.5	-	ua_manual_2002	service_manual	UA 2002 p.1: output of +22 dBm with no greater than 0.5 % THD; in = 22-45 dB gain (frequency not printed, 1 kHz assumed)
 # Nguong tung nac, UREI SN7652+ p.2 (rev G/H, dau vao op-amp; +-2 dB): muc vao nguong toi thieu 20:1 -24 dB, 12:1 -25, 8:1 -26, 4:1 -30 (0 dB = 0.775 V). De S2/S3 lam dich GR, chua thanh dong vi rev D vao bien ap.

@@ -1,0 +1,29 @@
+# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=642e0bf7 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=89a36137 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=7e703619 dsp/source/ua1176_dk.h=774837ac spice/models.lib=f38ea727
+# vst3 UA1176LN.vst3 sha256 aafd678e21e5e214
+# hph validate UA1176LN.vst3 (rc 1)
+# hph compares the left channel only (block size, reset)
+# heap calls inside process(): same thread 0, other threads 31 (1233 calls watched)
+=== Validation Report: UA1176LN (ABCDEF019182FAEB5664616E55313736) ===
+  [PASS] ABI & Extensions   | Descriptor & Extension VTable Integrity       (0.00 ms)
+         -> 8/12 extensions implemented with valid function tables
+  [PASS] Ports              | Audio & Note Port Topology                    (0.00 ms)
+         -> 2 audio ports, 0 note ports verified
+  [PASS] Parameters         | Parameter Bounds, Uniqueness & Text Formatting (0.06 ms)
+         -> Audited 9 parameters
+  [PASS] State & Determinism | State Save/Load Roundtrip & Reset Determinism (74.89 ms)
+         -> State bytes: 408, post-reset max sample delta: 2.98e-8
+  [PASS] DSP Invariance     | Variable Block-Size Invariance (1, 17, 64, 512) (50.51 ms)
+         -> Max delta across block sizes: 0.00e0
+  [PASS] Numerical Health   | Subnormal, +24 dBFS Overload & Recovery Health (278.06 ms)
+         -> NaNs: 0, Infs: 0, Subnormals: 0 | Nom(-12dB) Gain=-15.1dB | Hot(+24dB) Gain=-32.4dB (TP=-7.9dBTP) | Recovery delta=15.61dB
+         WARN: Extended post-overload release/tail decay: output at -12 dBFS differed from pre-overload nominal by 15.61 dB after 128 ms
+  [FAIL] Real-Time Safety   | Zero-Allocation Audio Thread & Thread-Check Audit (281.96 ms)
+         -> RT allocs: 0, RT frees: 1, bytes: 0, thread violations: 0
+         WARN: Real-time violation: 0 malloc(s) (0 bytes) and 1 free(s) inside process()
+  [PASS] Bypass & Smoothing | Bypass Null-Test & Parameter Zipper-Noise Audit (99.41 ms)
+         -> Bypass null residual: -400.0 dBFS | Max step slew: 0.3960/sample
+  [PASS] Extended Contracts | Format-Specific Extended Host & Plugin Contracts (0.02 ms)
+         -> IHostApplication::createInstance (IMessage + IAttributeList), IComponentHandler2 (setDirty & groupEdit), IProcessContextRequirements (0x07FF), IEditController2 (setKnobMode), IUnitInfo (1 units, 1 lists), IMidiMapping (0 standard CCs mapped)
+
+Summary: 8/9 checks passed (1 failed)
+=> PASS

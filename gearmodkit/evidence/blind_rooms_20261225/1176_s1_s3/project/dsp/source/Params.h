@@ -5,7 +5,7 @@
 namespace vdl_comp {
 inline constexpr int kParamCount=8;
 inline constexpr const char* kId[]={"drive","output","mix","pot_R1","pot_R23","pot_R55","pot_R56","config"};
-inline constexpr const char* kName[]={"Drive dB","Output dB","Mix","Input","Output","Attack","Release","Mode"};
+inline constexpr const char* kName[]={"Drive dB","Output dB","Mix","Input Atten","Volume","Attack","Release","Mode"};
 inline constexpr float kMin[]={-24,-48,0,0,0,0,0,0},kMax[]={24,24,1,1,1,1,1,5},kDefault[]={0,0,1,0.5f,0.3f,0.5f,0.5f,0},kStep[]={0.1f,0.1f,0.001f,0.001f,0.001f,0.001f,0.001f,1};
 inline constexpr float kSkew[]={1,1,1,1,0.365368f,1,1,1};   // host knob travel (pot taper A/C in the netlist); the parameter value is the track position, as in --set
 inline constexpr int kConfigCount=6;

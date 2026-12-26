@@ -4,7 +4,7 @@
 // re-run `gmk.py dk bridge`. Circuit units: 1.0 float = 0.123 V at --in and 20 V at --out (--vfs-in / --vfs-out).
 // Controls: the circuit's pots are the gear controls (setPot, positions of the emitted config by default).
 // ModelTargets (threshold/ratio/attack/release/knee) are NOT used by a circuit model.
-// Oversampling: the runtime calls processFrame at 2x; this adapter solves the circuit at 4x a 44.1/48 kHz host (--os), and halves the
+// Oversampling: the runtime calls processFrame at 2x; this adapter solves the circuit at 8x a 44.1/48 kHz host (--os), and halves the
 // factor per octave of host rate (88.2/96 kHz: half, 176.4/192 kHz: a quarter, never below 1x host): same solve rate, same alias, same CPU. Latency is constant.
 // 1x host (0.16.25): the second frame of each pair is the host sample itself (centre tap of the runtime's half-band), so only that one is solved.
 // Metering: grDb() = small-signal gain at 1 kHz (linearised at the operating point of the last prepare/reset) minus the
@@ -32,7 +32,7 @@ struct CompModel {
     CompModel(const CompModel&) = delete;                      // the right channel's Model points into the left one (tblShare): a copy would dangle
     CompModel& operator=(const CompModel&) = delete;
     static constexpr double kVfsIn = 0.123, kVfsOut = 20.0;   // volts at 1.0 full scale
-    static constexpr int kOs = 4, kOsMax = 4;
+    static constexpr int kOs = 8, kOsMax = 8;
     static constexpr int kSub = kOs / 2, kSubMax = kOsMax / 2; // circuit solves per processFrame at 44.1/48 kHz
     static int subAtFor(double osRate, int targetOs) noexcept { int s = std::max(targetOs / 2, 1); for (double r = 1.1 * 96000.0; s > 1 && osRate > r; r *= 2.0) s /= 2; return s; }
     static bool onceAtFor(double osRate, int targetOs) noexcept { return osRate > 1.1 * 48000.0 * targetOs; }

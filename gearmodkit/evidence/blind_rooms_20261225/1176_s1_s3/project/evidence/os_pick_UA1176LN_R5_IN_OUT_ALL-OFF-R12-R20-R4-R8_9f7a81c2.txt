@@ -1,0 +1,35 @@
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/gmk.py os-pick netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --config 'R4=SW9=HI,SW4A=HI,SW4B=HI;R8=SW9=HI,SW8A=HI,SW8B=HI;R12=SW9=HI,SW12A=HI,SW12B=HI;R20=SW9=HI,SW20A=HI,SW20B=HI;ALL=SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI;OFF=SW9=LO' --set R1=0,R23=1,R55=1,R56=1 --vfs-in 0.123 --vfs-out 20 --levels -30,-19 --os-list 8 --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9
+# gmk 0.16.31 os-pick | netlist netlist/UA1176LN_R5.net sha256 cc9d6aad
+--- config R4: --set SW9=HI,SW4A=HI,SW4B=HI,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW4A=HI,SW4B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW4A=HI,SW4B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  8x: worst NMR   -32.5 dB @  13660 Hz (full mix (pink noise) @ -19 dBu) | +6 dBFS stable | CPU 61.13 % | PASS
+--- config R8: --set SW9=HI,SW8A=HI,SW8B=HI,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW8A=HI,SW8B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW8A=HI,SW8B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  8x: worst NMR   -29.7 dB @    512 Hz (3 tones 1.2/2.6/6 kHz @ -19 dBu) | +6 dBFS stable | CPU 62.58 % | PASS
+--- config R12: --set SW9=HI,SW12A=HI,SW12B=HI,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW12A=HI,SW12B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW12A=HI,SW12B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  8x: worst NMR   -23.8 dB @    733 Hz (3 tones 1.2/2.6/6 kHz @ -19 dBu) | +6 dBFS stable | CPU 60.79 % | PASS
+--- config R20: --set SW9=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  8x: worst NMR   -17.9 dB @    512 Hz (3 tones 1.2/2.6/6 kHz @ -19 dBu) | +6 dBFS stable | CPU 63.20 % | PASS
+--- config ALL: --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  8x: worst NMR    -0.4 dB @   9391 Hz (bass note 41 Hz + snare @ -19 dBu) | +6 dBFS stable | CPU 83.24 % | PASS
+--- config OFF: --set SW9=LO,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=LO,R1=0,R23=1,R55=1,R56=1 ; SW9=LO,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+  8x: worst NMR   -18.0 dB @    512 Hz (3 tones 1.2/2.6/6 kHz @ -19 dBu) | +6 dBFS stable | CPU 70.43 % | PASS
+config R4  : --os 8
+config R8  : --os 8
+config R12 : --os 8
+config R20 : --os 8
+config ALL : --os 8
+config OFF : --os 8
+product: --set R4=SW9=HI,SW4A=HI,SW4B=HI,R1=0,R23=1,R55=1,R56=1 ; R8=SW9=HI,SW8A=HI,SW8B=HI,R1=0,R23=1,R55=1,R56=1 ; R12=SW9=HI,SW12A=HI,SW12B=HI,R1=0,R23=1,R55=1,R56=1 ; R20=SW9=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 ; ALL=SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 ; OFF=SW9=LO,R1=0,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+=> os-pick: use --os 8 --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 in dk bridge (the heaviest of 6 configs: R4 8x, R8 8x, R12 8x, R20 8x, ALL 8x, OFF 8x; lone test sines not asked, see --strict)
+# took 1327 s

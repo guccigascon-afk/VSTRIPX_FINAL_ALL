@@ -30,6 +30,7 @@ mỗi mục là `header[+sync_map][@BOARD]` (thiếu `@BOARD` thì dùng `board:
 | R2 | `netlist/UA1176LN_R2.net` | c4d3933d | 2026-12-25 | R1 |
 | R3 | `netlist/UA1176LN_R3.net` | c8fc8f5e | 2026-12-25 | R2 |
 | R4 | `netlist/UA1176LN_R4.net` | 1c722ce2 | 2026-12-26 | R3 |
+| R5 | `netlist/UA1176LN_R5.net` | cc9d6aad | 2026-12-26 | R4 |
 
 ## Đích và cách đo (chốt một lần)
 
@@ -106,6 +107,16 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 
 - Kết quả: GR và attack trùng R3 ở hai vị trí đối xứng (`evidence/r4_same_as_r3.txt`)
 - Phương án đã bỏ: để nguyên và đổi tên núm (dễ nhầm khi dùng)
+
+### R5 · núm Input Atten, còn 8 phần tử núm sống — PASS (netlist R5 cc9d6aad, từ R4)
+
+| Ref | Cũ → mới | Pin | Lý do / nguồn |
+|---|---|---|---|
+| R1A | 600 → 600 | 1: —→IN; 2: —→T1P; HI: T1P→—; LO: IN→—; W: IN→— | trả R1A về đúng hai chân như bản vẽ và đảo R1B. Runtime chỉ nhận 8 phần tử núm sống (`gmk_dk_runtime.h` dòng 912, 2681); R4 có 9 nên cả bốn núm của plugin đứng im. Núm nay tính theo độ suy giảm: 0 = vào hết cỡ, 1 = tắt |
+| R1B | 600 → 600 | 1: T1M→—; 2: 0V→—; HI: —→T1M; LO: —→0V; W: —→0V | trả R1A về đúng hai chân như bản vẽ và đảo R1B. Runtime chỉ nhận 8 phần tử núm sống (`gmk_dk_runtime.h` dòng 912, 2681); R4 có 9 nên cả bốn núm của plugin đứng im. Núm nay tính theo độ suy giảm: 0 = vào hết cỡ, 1 = tắt |
+
+- Kết quả: đáp tuyến trùng R4 ở ba vị trí đối xứng (`evidence/r5_same_as_r4.txt`); núm đổi gain plugin 29,12 thành 44,27 dB (`work/logs`, probe_gain2)
+- Phương án đã bỏ: giữ R4 (núm chết)
 
 ## CPU (mỗi phiên bản DSP, cùng máy)
 

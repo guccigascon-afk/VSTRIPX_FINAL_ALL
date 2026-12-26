@@ -1,6 +1,6 @@
-# gmk 0.16.31 anchor | netlist UA1176LN_R2.net sha256 c4d3933d | targets targets.tsv sha256 f22f6469
-# dsp stamp: none (no dsp_src: in Gate)
-# cmd: gmk.py anchor netlist/UA1176LN_R2.net --targets targets.tsv --root . --in IN --out OUT --map sync_map.tsv --models spice/models.lib --save evidence/anchor_main.txt
+# gmk 0.16.31 anchor | netlist UA1176LN_R5.net sha256 cc9d6aad | targets targets.tsv sha256 7063f60b
+# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=642e0bf7 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=89a36137 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=7e703619 dsp/source/ua1176_dk.h=774837ac spice/models.lib=f38ea727
+# cmd: gmk.py anchor netlist/UA1176LN_R5.net --targets targets.tsv --root . --in IN --out OUT --map sync_map.tsv --models spice/models.lib --save evidence/anchor_main.txt
 === FIT: 0 row(s) ===
 === HOLDOUT (never used for fit): 4 row(s) ===
 PASS M1   out_dbu     @-45dBu  meas=-0.24 target=0 (-0.240 dB, tol ±1 dB) [service_manual:ua_manual_2002] Frequency Response: 20 Hz to 20 kHz ± 1 dB (as level, gain 45 dB)
