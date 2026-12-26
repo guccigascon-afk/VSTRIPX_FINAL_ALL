@@ -365,8 +365,8 @@ def _cmd_check(a):
                 b_ = read_text(fp_)
                 if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
-                if re.search(r'^=> FAIL audit-diff', b_, re.M) and not _has_valid_accept(fp_, text): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
-                if (gw_ := gap_unwritten(b_, text)): line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
+                if re.search(r'^=>\s+FAIL\s+audit-diff', re.sub(r'[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000]+', ' ', b_), re.M) and not _has_valid_accept(fp_, text): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
+                if (gw_ := gap_unwritten(re.sub(r'[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000]+', ' ', b_), text)): line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
             elif not bn_.lower().startswith(('negctrl', *(stem for stem, _ in need))) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
                 for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
         # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
@@ -375,13 +375,14 @@ def _cmd_check(a):
             if not os.path.isfile(_adp) or not _adp.lower().endswith(('.txt', '.log', '.md')): continue
             # 0.16.32 (G4): no `superseded/` exemption here. A FAIL / MODEL GAP audit-diff hidden in a folder of that name (X20) passed --release; audit-diff output carries no netlist stamp, so nothing proves it is really replaced.
             _ab = read_text(_adp)
-            if re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', _ab) and _adp in project_files(root, 'audit_diff*'):
+            _ab_norm = re.sub(r'[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000]+', ' ', _ab)
+            if re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', _ab_norm):
                 line('release', f'FAIL {os.path.relpath(_adp, root).replace(os.sep, "/")}: FR not compared (LAYER 1B SKIPPED, an older kit): run audit-diff again, it now compares the response through transistors, tubes and diodes', False)
             if os.path.realpath(_adp) in _cited_ad: continue
             _abn = os.path.relpath(_adp, root).replace('\\', '/')
-            if re.search(r'^=> FAIL audit-diff', _ab, re.M) and not _has_valid_accept(_adp, text):
+            if re.search(r'^=>\s+FAIL\s+audit-diff', _ab_norm, re.M) and not _has_valid_accept(_adp, text):
                 line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
-            if (gw_ := gap_unwritten(_ab, text)):
+            if (gw_ := gap_unwritten(_ab_norm, text)):
                 line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
         # hph (tools/extra/hph_check.py): optional, but a report on disk is read whether DECISIONS.md names it or not
         hph_, vst_ = hph_files(root)

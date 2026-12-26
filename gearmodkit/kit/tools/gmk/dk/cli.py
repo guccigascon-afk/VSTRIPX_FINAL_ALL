@@ -39,6 +39,60 @@ def cmd_dk(a):
     src, dst = pair(opt['--in']), pair(opt['--out'])
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0] if opt['--map'] is not None else None
     el, open_, notes = elaborate(net, opt['--board'], sets, [c for c in opt['--close'].split(',') if c], gnd, fx)
+    if open_:
+        has_vca_ota = any(o.split()[1].upper() in ('VCA', 'OTA') for o in open_)
+        if has_vca_ota and opt['--models'] and os.path.isfile(opt['--models']):
+            cards_dk = dk.parse_models(opt['--models'])
+            rows_dk = {r: v for (b, r), v in audit_netlist.read(net)[0].items() if not opt['--board'] or b in (opt['--board'], None)}
+            op_opt = dict(opt)
+            op_opt['--f'] = '1000'
+            op_opt.setdefault('--ppc', 'auto')
+            if op_opt['--map'] is None: op_opt['--map'] = ''
+            for k_def, v_def in (('--load', ''), ('--rs', '0'), ('--core', 'on'), ('--fit', ''), ('--linearize', '')):
+                op_opt.setdefault(k_def, v_def)
+            S_op = dk_setup(net, op_opt, prune_dead=False)
+            x_op, ok_op = S_op['model'].dc()
+            if ok_op:
+                ix_op = S_op['ix']
+                v_op = lambda nd_: float(x_op[ix_op(nd_)]) if ix_op(nd_) >= 0 else 0.0
+                kept_open = []
+                for o in open_:
+                    ref_o, typ_o = o.split()[:2]
+                    typ_u = typ_o.upper()
+                    val_o, pins_o = rows_dk[ref_o][1], {k: v for k, v in rows_dk[ref_o][2].items() if v != '-'}
+                    if typ_u == 'VCA' and {'IN', 'OUT'} <= set(pins_o) and ('ECP' in pins_o or 'EC' in pins_o) and val_o.upper() in cards_dk:
+                        _, p_ = cards_dk[val_o.upper()]
+                        ec_mv = float(p_.get('EC_MV', dk.VCA_DEF['EC_MV']))
+                        r_in = float(p_.get('R_IN', dk.VCA_DEF['R_IN']))
+                        i_max = float(p_.get('I_MAX', dk.VCA_DEF['I_MAX']))
+                        ng_ = pins_o.get('GND', '0V')
+                        v_ec = v_op(pins_o.get('ECP') or pins_o['EC']) - v_op(pins_o.get('ECN', '0V'))
+                        v_in = v_op(pins_o['IN']) - v_op(ng_)
+                        alpha = math.log(10.0) / (20.0 * ec_mv)
+                        gain = math.exp(max(-10.0, min(10.0, alpha * v_ec)))
+                        g_in = 1.0 / max(r_in, 1e-6)
+                        if i_max > 0.0:
+                            th_ = math.tanh(-(v_in * g_in) * gain / i_max)
+                            sech2 = 1.0 - th_ * th_
+                        else:
+                            sech2 = 1.0
+                        g_m = g_in * gain * sech2
+                        el.append(('VCA', ref_o, pins_o['IN'], pins_o['OUT'], ng_, g_in, g_m))
+                    elif typ_u == 'OTA' and {'IP', 'IM', 'IABC', 'OUT'} <= set(pins_o) and val_o.upper() in cards_dk:
+                        _, p_ = cards_dk[val_o.upper()]
+                        vt_o = float(p_.get('VT_OTA', dk.OTA_DEF['VT_OTA']))
+                        is_abc = float(p_.get('IS_ABC', dk.OTA_DEF['IS_ABC']))
+                        n_abc = float(p_.get('N_ABC', dk.OTA_DEF['N_ABC']))
+                        ng_ = pins_o.get('GND', '0V')
+                        v_ab = v_op(pins_o['IABC']) - v_op(pins_o.get('VEE', '0V'))
+                        i_abc = max(0.0, is_abc * (math.exp(min(v_ab / (n_abc * dk.VT), 200.0)) - 1.0))
+                        v_diff = v_op(pins_o['IP']) - v_op(pins_o['IM'])
+                        t_ = math.tanh(max(-50.0, min(50.0, v_diff / (2.0 * vt_o))))
+                        g_m = (i_abc / max(2.0 * vt_o, 1e-6)) * (1.0 - t_ * t_)
+                        el.append(('OTA', ref_o, pins_o['IP'], pins_o['IM'], pins_o['OUT'], ng_, g_m))
+                    else:
+                        kept_open.append(o)
+                open_ = kept_open
     if not any(n in reach(el, src, gnd) for n in dst if n and n not in gnd):
         sys.exit(f'FAIL --out {opt["--out"]} is not reached from --in {opt["--in"]} through modelled parts (see gmk ac)')
     fs = float(opt['--fs']) * int(opt['--os']); op_pole, cards_ = op_poles(net, opt['--board'], opt['--models'])
@@ -48,8 +102,8 @@ def cmd_dk(a):
     freqs = [f0] if n == 1 else [f0 * (f1 / f0) ** (i / (n - 1)) for i in range(n)]
     Hz = dk.fr_z(ss, freqs)
     Ha, _ = solve(el, src, dst, dk.warp(freqs, fs), gnd, op_pole)
-    dev = max(abs(20 * math.log10(abs(x) / abs(y))) for x, y in zip(Hz, Ha))
-    dph = max(abs((math.degrees(cmath.phase(x / y)) + 180) % 360 - 180) for x, y in zip(Hz, Ha))
+    dev = max(abs(20 * math.log10(max(abs(x), 1e-30) / max(abs(y), 1e-30))) for x, y in zip(Hz, Ha))
+    dph = max(abs((math.degrees(cmath.phase(x / y)) + 180) % 360 - 180) if (abs(x) > 1e-30 and abs(y) > 1e-30) else 0.0 for x, y in zip(Hz, Ha))
     head = [f'# gmk {VERSION} dk {mode} | netlist {net} sha256 {sha(net, 8)} | board {opt["--board"] or "-"} | set {opt["--set"] or "-"}'
             f' | close {opt["--close"] or "-"} | map {opt["--map"] or "-"}',
             f'# in {opt["--in"]} out {opt["--out"]} | fs {fs:g} (os {opt["--os"]}) | states {ss["n"]} | cond {ss["cond"]:.2e} | '
@@ -68,7 +122,7 @@ def cmd_dk(a):
         tail = 10 * math.log10(max(float(np.sum(y[-N // 10:] ** 2)), 1e-300) / max(float(np.sum(y ** 2)), 1e-300))
         Y = np.fft.rfft(y); fb = np.fft.rfftfreq(N, 1 / fs)
         Hi = np.interp(np.log(freqs), np.log(fb[1:]), np.abs(Y[1:]))
-        di = max(abs(20 * math.log10(x / abs(h))) for x, h in zip(Hi, Hz))
+        di = max(abs(20 * math.log10(max(x, 1e-30) / max(abs(h), 1e-30))) for x, h in zip(Hi, Hz))
         head.append(f'# impulse N {N}: tail energy {tail:.1f} dB, FFT vs H(z) max {di:.2e} dB'
                     + (' (tail not decayed: use dk fr)' if tail > -100 else ''))
         rows = [f'{f:.6g},{20 * math.log10(max(x, 1e-30)):.6f}' for f, x in zip(freqs, Hi)]

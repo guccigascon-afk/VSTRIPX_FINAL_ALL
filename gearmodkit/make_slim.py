@@ -141,6 +141,117 @@ def check_links(files: list[tuple[Path, str]]) -> list[str]:
     return errs
 
 
+def strip_cpp_comments(raw: bytes) -> bytes:
+    """Lossless packaging-time C++ comment & blank-line stripper.
+
+    Removes // and /* */ comments outside string/char/raw-string literals,
+    handles CRLF line continuations inside //, avoids confusing C++14 digit
+    separators with char literals, replaces block comments with whitespace
+    to prevent token pasting, trims trailing horizontal whitespace, and drops
+    empty lines while preserving all code, literals, indentation, and
+    preprocessor directives.
+    """
+    text = raw.decode("utf-8")
+    out: list[str] = []
+    i, n = 0, len(text)
+    in_str = False
+    in_chr = False
+    hex_digits = "0123456789abcdefABCDEF"
+
+    def _is_raw_string_start(pos: int) -> bool:
+        if text[pos] != "R" or pos + 1 >= n or text[pos + 1] != '"':
+            return False
+        if pos == 0 or not (text[pos - 1].isalnum() or text[pos - 1] == "_"):
+            return True
+        if text[pos - 1] in ("u", "U", "L"):
+            return pos == 1 or not (text[pos - 2].isalnum() or text[pos - 2] == "_")
+        if pos >= 2 and text[pos - 2:pos] == "u8":
+            return pos == 2 or not (text[pos - 3].isalnum() or text[pos - 3] == "_")
+        return False
+
+    def _is_digit_sep(pos: int) -> bool:
+        if pos <= 0 or pos + 1 >= n:
+            return False
+        prev_c, next_c = text[pos - 1], text[pos + 1]
+        if prev_c not in hex_digits or next_c not in hex_digits:
+            return False
+        # Exclude u8'x' UTF-8 char literal prefix
+        if prev_c == "8" and pos >= 2 and text[pos - 2] == "u":
+            if pos == 2 or not (text[pos - 3].isalnum() or text[pos - 3] == "_"):
+                return False
+        return True
+
+    while i < n:
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == '"':
+                in_str = False
+            i += 1
+        elif in_chr:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == "'":
+                in_chr = False
+            i += 1
+        elif _is_raw_string_start(i):
+            lparen = text.find("(", i + 2)
+            if lparen != -1:
+                delim = text[i + 2:lparen]
+                if len(delim) <= 16 and not any(ch in delim for ch in " \t\r\n\\)"):
+                    closer = ")" + delim + '"'
+                    end = text.find(closer, lparen + 1)
+                    if end != -1:
+                        out.append(text[i:end + len(closer)])
+                        i = end + len(closer)
+                        continue
+            out.append(c)
+            i += 1
+        elif c == '"':
+            in_str = True
+            out.append(c)
+            i += 1
+        elif c == "'":
+            if _is_digit_sep(i):
+                out.append(c)
+                i += 1
+            else:
+                in_chr = True
+                out.append(c)
+                i += 1
+        elif c == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                if text[i] == "\\":
+                    if i + 2 < n and text[i + 1] == "\r" and text[i + 2] == "\n":
+                        i += 3
+                        continue
+                    if i + 1 < n and text[i + 1] == "\n":
+                        i += 2
+                        continue
+                i += 1
+        elif c == "/" and i + 1 < n and text[i + 1] == "*":
+            i += 2
+            out.append(" ")
+            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                if text[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    lines = [line.rstrip() for line in "".join(out).splitlines() if line.strip()]
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
 def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
     ver = (ROOT / "kit" / "VERSION").read_text(encoding="utf-8").strip()
     files: list[tuple[Path, str]] = []
@@ -168,7 +279,17 @@ def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
         '        "To check this copy: gmk.py check --root fixtures/handwritten_ref --release"\n'
         '    )\n'
     ).encode("utf-8")
-    slim_selftest_sha = hashlib.sha256(slim_selftest_stub).hexdigest().encode("ascii")
+    slim_overrides: dict[str, bytes] = {
+        "kit/tools/gmk/selftest.py": slim_selftest_stub,
+    }
+    rt_path = ROOT / "kit" / "templates" / "gmk_dk_runtime.h"
+    if rt_path.is_file():
+        slim_overrides["kit/templates/gmk_dk_runtime.h"] = strip_cpp_comments(rt_path.read_bytes())
+    manifest_overrides: dict[str, str] = {
+        rel[len("kit/"):]: hashlib.sha256(buf).hexdigest()
+        for rel, buf in slim_overrides.items()
+        if rel.startswith("kit/")
+    }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
@@ -176,8 +297,8 @@ def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
             zi = zipfile.ZipInfo(f"{TOP}/{rel}", date_time=ZIP_DATE)
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
-            if rel == "kit/tools/gmk/selftest.py":
-                data = slim_selftest_stub
+            if rel in slim_overrides:
+                data = slim_overrides[rel]
             else:
                 data = p.read_bytes()
             if rel == "kit/MANIFEST":     # lists what ships: `check` fails on a listed file that is not there
@@ -188,8 +309,8 @@ def build_slim(out_path: Path, strip_pdf: bool = False) -> tuple[int, int]:
                     entry = l.split()[0].decode()
                     if not should_include(f"kit/{entry}"):
                         continue
-                    if entry == "tools/gmk/selftest.py":
-                        out_lines.append(f"{entry} {slim_selftest_sha.decode()}\n".encode("ascii"))
+                    if entry in manifest_overrides:
+                        out_lines.append(f"{entry} {manifest_overrides[entry]}\n".encode("ascii"))
                     else:
                         out_lines.append(l)
                 data = b"".join(out_lines)

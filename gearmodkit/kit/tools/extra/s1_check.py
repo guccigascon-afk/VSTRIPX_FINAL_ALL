@@ -908,8 +908,10 @@ def cmd_lvs(a):
     with tempfile.TemporaryDirectory(prefix='gmk_lvs_') as td:      # netgen reads .spice only, and returns 0 whatever it finds
         for n, t in (('a.spice', texts[0]), ('b.spice', texts[1]), ('setup.tcl', _SETUP)):
             with open(os.path.join(td, n), 'w', encoding='utf-8') as f: f.write(t)
-        r = subprocess.run([exe, '-batch', 'lvs', 'a.spice top', 'b.spice top', 'setup.tcl', 'out.txt', '-blackbox'], cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
-        out = os.path.join(td, 'out.txt'); rep = open(out, encoding='utf-8', errors='replace').read() if os.path.isfile(out) else ''
+        out = os.path.join(td, 'out.txt')
+        tp = lambda n: os.path.join(td, n).replace('\\', '/')
+        r = subprocess.run([exe, '-batch', 'lvs', f'{{{tp("a.spice")}}} top', f'{{{tp("b.spice")}}} top', tp("setup.tcl"), tp("out.txt"), '-blackbox'], cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+        rep = open(out, encoding='utf-8', errors='replace').read() if os.path.isfile(out) else ''
     res = re.findall(r'^Result: .*$', r.stdout, re.M); ok = res[-1:] == ['Result: Circuits match uniquely.']
     rl = [l.rstrip() for l in rep.splitlines() if l.strip(' -')]; at = next((i for i, l in enumerate(rl) if 'ismatch' in l or '(no matching' in l), None)
     diff = [] if ok else rl[at:at + 40] if at is not None else (r.stdout + r.stderr).splitlines()[-15:]

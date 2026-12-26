@@ -5,7 +5,7 @@ from gmk.core import KIT, drawing_err, find_ledger, gate_cfg, load_manifest, pag
 def _sources_audit(root, dec=None):
     """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
     classes = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
-    lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0; blocked = {}
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0; blocked = {}; found_count = 0
     if not os.path.isfile(lp): bad.append('sources/search_log.tsv missing')
     else:
         try: log_txt = open(lp, encoding='utf8').read()
@@ -14,7 +14,9 @@ def _sources_audit(root, dec=None):
             if not l.strip() or l.lstrip().startswith('#'): continue
             c = (l.split('\t') + [''] * 9)[:9]; sid, cls, q, act, dt, ev, h, res, note = [x.strip() for x in c]; n += 1; t = f'row {ln} ({sid})'
             if cls not in classes: bad.append(f'{t}: unknown class {cls!r}')
-            elif act == 'OPENED': seen.add(cls)   # a SNIPPET_ONLY row does not cover a class (L50)
+            elif act == 'OPENED':
+                seen.add(cls)   # a SNIPPET_ONLY row does not cover a class (L50)
+                if res == 'FOUND': found_count += 1
             elif act == 'BLOCKED':                # 0.16.26: a site that refuses everyone must not stop a release: two different pages refused to `sources fetch` itself cover the class
                 fp = os.path.join(root, ev.replace('\\', '/'))
                 if 'tool=kit-fetch' in note and os.path.isfile(fp) and len(h) >= 12 and sha(fp).startswith(h.lower()):
@@ -41,6 +43,9 @@ def _sources_audit(root, dec=None):
     for c_ in classes:
         if c_ == 'project' or len(blocked.get(c_, ())) >= 2: continue      # `project` = a claude.ai Project's own files: most people have none
         if c_ not in seen: bad.append(f'class {c_}: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)')
+    req_classes = [c_ for c_ in classes if c_ != 'project']
+    if blocked and found_count == 0 and all(c_ not in seen and len(blocked.get(c_, ())) >= 2 for c_ in req_classes):
+        bad.append('all source classes are BLOCKED (0 FOUND rows across search_log.tsv): release cannot PASS without at least one verified source')
     lg = _ledger_read(root)
     if lg is not None: bad += lg[1]
     return n, bad

@@ -118,10 +118,10 @@ try:
             ('wrapper report of an older kit', 'wrapper_old.txt', own + '# callback_rt sha256 00000000\n# callback_rt (rc 0)\nPLUGIN = ENGINE to the last bit\n=> PASS\n'))):
         rc, o = release(f'hon{i}', t, fn='evidence/superseded/' + fn, plugin='ships'); chk(f'{n} put away: measured no failure, not blocked', 'superseded/' not in o, o)
     rc, o = release('sg', own + ev(), fn='evidence/superseded/hph.txt', plugin='ships'); chk('a passing report in superseded/ is no trouble', 'superseded/' not in o, o)
-    # os-pick: a run on the locked netlist that was put away is told, it does not block (another --os-list is an honest rerun)
+    # os-pick: B5b (v4 hardening) blocks a failing run on the locked netlist put away in superseded/ unless validly ACCEPTed
     from gmk.core import sha as _s; sh = _s(os.path.join(FX, 'netlist', 'REF.net'), 8)
     osp = lambda s: f'# gmk 1 os-pick | netlist netlist/a.net sha256 {s}\n  8x: worst NMR 4.2 dB | over\n=> os-pick: no tested OS reaches the limit (closest: --os 8, +4.2 dB)\n'
-    rc, o = release('os1', osp(sh), False, fn='evidence/superseded/os_pick_hot.txt'); chk('a put away os-pick FAIL on the locked netlist: rc 0, told', rc == 0 and 'superseded/os_pick_hot.txt' in o, o)
+    rc, o = release('os1', osp(sh), False, fn='evidence/superseded/os_pick_hot.txt'); chk('a put away os-pick FAIL on the locked netlist: rc 1, blocked (B5b)', rc == 1 and 'FAIL evidence/superseded/os_pick_hot.txt' in o, o)
     rc, o = release('os2', osp('deadbeef'), False, fn='evidence/superseded/os_pick_hot.txt'); chk('... of an older netlist: silent', rc == 0 and 'superseded/' not in o, o)
     rc, o = release('old', ev(), 'old'); chk('report of older DSP source: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
     rc, o = release('nost', ev(), False); chk('report without a source stamp: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)

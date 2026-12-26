@@ -717,9 +717,9 @@ def cmd_spice(a):
         txt = '\n'.join(rows) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         k = int(np.argmin(np.abs(fr - 1000)))
-        print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(abs(h[k])):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+        print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(max(abs(h[k]), 1e-30)):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         dbs_ = [20 * math.log10(max(abs(x), 1e-30)) for x in h]      # F1a: conclusion line before the CSV (same shape as `gmk ac`)
-        print(f'=> spice ac {"WARN" if open_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {20 * math.log10(abs(h[k])):+.3f} dB, {min(dbs_):+.3f}..{max(dbs_):+.3f} dB over {fr[0]:g}-{fr[-1]:g} Hz'
+        print(f'=> spice ac {"WARN" if open_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {20 * math.log10(max(abs(h[k]), 1e-30)):+.3f} dB, {min(dbs_):+.3f}..{max(dbs_):+.3f} dB over {fr[0]:g}-{fr[-1]:g} Hz'
               + (f'; {len(open_)} part(s) NOT modelled, the figure ignores them: {", ".join(open_)}' if open_ else ''))
         if opt['--sens']: return _spice_sens(opt['--sens'], fr, dbs_, net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an(sweep))
         if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
@@ -771,8 +771,9 @@ def cmd_spice(a):
         finally:
             shutil.rmtree(td, ignore_errors=True)
         h = [Y[ana * k] for k in range(1, 8)]
-        rows.append(f'{lev:g},{20 * math.log10(h[0] / (math.sqrt(2) * 0.7746)):.3f},{20 * math.log10(h[0] / A):.3f},'
-                    + ','.join(f'{20 * math.log10(max(x, 1e-15) / h[0]):.2f}' for x in h[1:]))
+        h0 = max(abs(h[0]), 1e-30)
+        rows.append(f'{lev:g},{20 * math.log10(h0 / (math.sqrt(2) * 0.7746)):.3f},{20 * math.log10(h0 / A):.3f},'
+                    + ','.join(f'{20 * math.log10(max(x, 1e-15) / h0):.2f}' for x in h[1:]))
     rows[1] += f' | OPEN: {", ".join(open_) or "-"}' + (f' | {"; ".join(notes)}' if notes else '')
     txt = '\n'.join(rows) + '\n'
     if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)

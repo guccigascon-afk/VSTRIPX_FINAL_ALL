@@ -25,7 +25,7 @@ def _kill_tree(p):
     """Kill the stage and everything it started (ngspice, g++, a nested gmk.py)."""
     try:
         if os.name == 'nt':
-            subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True)
+            subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True, timeout=15)
         else:
             os.killpg(p.pid, signal.SIGKILL)
     except OSError:

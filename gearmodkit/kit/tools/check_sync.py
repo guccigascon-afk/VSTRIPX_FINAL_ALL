@@ -305,10 +305,14 @@ def main():
     _, regions, errs = source(hdr); skipped = sum(b - a - 1 for a, b, _ in regions)
     mp = {}
     if len(args) > 2:
-        for line in open(args[2], encoding='utf8'):
+        sm_txt = open(args[2], encoding='utf8').read()
+        if '\x00' in sm_txt: sys.exit(f'FAIL sync_map {args[2]}: contains NUL byte')
+        for line in sm_txt.splitlines():
             if line.strip() and not line.startswith('#'):
                 p = line.rstrip('\n').split('\t')
                 if len(p) < 2: sys.exit(f'FAIL sync_map {args[2]}: expected tab-separated columns in {line!r}')
+                if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_+-]*', p[0]): sys.exit(f'FAIL sync_map {args[2]}: invalid identifier {p[0]!r}')
+                if not p[1].strip(): sys.exit(f'FAIL sync_map {args[2]}: empty expression for {p[0]!r}')
                 mp[p[0]] = p[1]
     print(f'netlist {net} sha256 {sha[:8]}' + (f' board {board}' if board else ''))
     for e in errs:

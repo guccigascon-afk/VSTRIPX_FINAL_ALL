@@ -568,6 +568,12 @@ def cmd_audit_4b(a):
         for idx, (prod_wav, lev_s) in enumerate(zip(prods, levs)):
             fs, x_prod = wavfile.read(prod_wav)
             n_spl = len(x_prod)
+            if x_prod.dtype.kind == 'f':
+                _clamp_thr = 16.0 * vout
+                _n_clamp = int(np.sum(np.abs(np.asarray(x_prod, dtype=float)) >= _clamp_thr - 1e-5))
+                if _n_clamp:
+                    _vfs_note = f', i.e. ±16 * vfs-out {vout:g}' if vout != 1.0 else ''
+                    print(f'WARN audit-4b: product output hits ±{_clamp_thr:g} clamp ({_n_clamp} sample(s) >= ±{_clamp_thr:g}{_vfs_note})')
             S['model'].set_fs(float(fs) * ORACLE_OS)             # alias-free reference: 16x, then band-limited to fs
             y_4a = resample_poly(S['model'].run(sine(lev_s, n_spl * ORACLE_OS, fs * ORACLE_OS)), 1, ORACLE_OS)
             if not getattr(S['model'], 'dc_ok', True) or S['model'].stats.get('fail', 0) > 0:

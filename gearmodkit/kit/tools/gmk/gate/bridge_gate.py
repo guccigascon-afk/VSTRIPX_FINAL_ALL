@@ -193,11 +193,21 @@ def superseded_lines(root, net_sha, ledger):
         rel = lambda f: os.path.relpath(f, root).replace(os.sep, '/')
         for f, t in _ospick_outputs(d):
             why = next((w for n, r in _ospick_runs(t) if n and net_sha and n == net_sha[:8] for w in [_ospick_run_bad(r)] if w), '')
-            if why: out.append((f'{rel(f)}: put away, but it ran on this netlist and {why}'[:300], True))
+            if why and not _has_valid_accept(f, ledger): out.append((f'FAIL {rel(f)}: put away, but it ran on this netlist and {why}'[:300], False))
         for f in project_files(d, '*', ()):
             if not os.path.isfile(f) or '.vst3/' in rel(f).lower() or os.path.getsize(f) > 5_000_000: continue
             t = read_text(f); named = {h for h in re.findall(r'^# vst3 .+ sha256 ([0-9a-f]{16})$', t, re.M)}      # known by its content, as hph_files does
-            if not named: continue
+            if not named:
+                if re.fullmatch(r'audit4b[^/]*\.txt', os.path.basename(f), re.I):
+                    m_net = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})', t)
+                    if m_net and net_sha and m_net.group(1) != net_sha[:8]: continue
+                    bad_a = _validate_audit4b(t, rel(f), accepted=_has_valid_accept(f, ledger), root=root)
+                    if not bad_a:
+                        m_bad = re.search(r'^(?:FAIL |=> FAIL|=> SỬA|!!! ).*$', t, re.M)
+                        if m_bad: bad_a = [m_bad.group(0)]
+                    if bad_a and not _has_valid_accept(f, ledger):
+                        out.append((f'FAIL {rel(f)} was moved to superseded/ with failing audit-4b verdict ({bad_a[0].strip()[:120]})', False))
+                continue
             if ship is None: ship = {vst3_sha(p) for p in hph_files(root)[1]}
             if re.search(r'^# hph validate ', t, re.M): bad = [e for e in _validate_hph(t, '') if not re.search(r'not written|whole hph|does not end|do not match|missing|not counted', e)]      # cut or incomplete is no measured failure
             else: bad = re.findall(r'^(?:FAIL |=> FAIL|!!! ).*$|^(?!.*\b0 FAILED\b).*\bFAILED\b.*$', t, re.M)

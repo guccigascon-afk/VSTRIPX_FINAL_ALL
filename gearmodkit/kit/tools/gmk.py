@@ -123,6 +123,16 @@ if __name__ == '__main__':
             sys.exit(EXIT_TOOL_ERROR)
         set_cli_timeout(argv[ti + 1])
         del argv[ti:ti + 2]
+    else:
+        for ti, arg in enumerate(argv):
+            if arg.startswith('--timeout='):
+                val = arg.split('=', 1)[1]
+                if not val:
+                    print('FAIL --timeout requires a value in seconds', file=sys.stderr)
+                    sys.exit(EXIT_TOOL_ERROR)
+                set_cli_timeout(val)
+                del argv[ti]
+                break
     cmds = {'highway': cmd_highway, 'freeze': cmd_freeze, 'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'os-pick': cmd_os_pick, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'manifest': cmd_manifest, 'version': cmd_version, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'tools': cmd_tools, 'run': cmd_run, 'selftest': cmd_selftest}
     if argv and (argv[0] in ('--help', '-h') or (argv[0] in cmds and (len(argv) > 1 and argv[1] in ('--help', '-h') or argv[0] != 'dk' and ('--help' in argv or '-h' in argv)))):
         print(help_text(argv[0], cmds), end=''); sys.exit(0)             # help: usage on stdout, rc 0, the command is NOT run (doctor, selftest)

@@ -27,7 +27,7 @@ def _validate_wrapper(body, bn):
 
 def _bridge_dirs(root):
     """The dsp/source folders of the plugins that `dk bridge` made here"""
-    return sorted({os.path.dirname(f) for f in glob.glob(os.path.join(glob.escape(root), '**', 'CompModel.h'), recursive=True) if not _left_out(root, f) and 'GMK_DK_BRIDGE' in read_text(f)[:400]})
+    return sorted({os.path.dirname(f) for f in glob.glob(os.path.join(glob.escape(root), '**', 'CompModel.h'), recursive=True) if not _left_out(root, f) and 'GMK_DK_BRIDGE' in read_text(f)})
 
 def _left_out(root, f): return {'superseded', 'fixtures', 'build'} & set(os.path.relpath(f, root).replace('\\', '/').split('/'))
 
@@ -47,7 +47,8 @@ def _wrapper_gate(root, cur_dsp=None):
     files = wrapper_files(root)
     if not files: return 1, [f'nothing shows that the plugin does what Engine does: {how}']
     bad, made = [], set()
-    loose = [r for d in dirs for f in sorted(os.listdir(d)) if '.bak-' not in f and f[0] != '.' and os.path.isfile(os.path.join(d, f)) for r in [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')] if r not in (cur_dsp or {})]
+    _src_exts = ('.cpp', '.cc', '.cxx', '.h', '.hpp')
+    loose = [r for d in dirs for f in sorted(os.listdir(d)) if (f.lower().endswith(_src_exts) or ('.bak-' not in f and f[0] != '.')) and os.path.isfile(os.path.join(d, f)) for r in [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')] if r not in (cur_dsp or {})]
     if cur_dsp is not None and loose: bad.append(f'Gate `dsp_src:` does not list {", ".join(loose[:4])}: an edit there would go unseen (write `- dsp_src: dsp/source/*`)')
     for f in files:
         bn = os.path.relpath(f, root).replace(os.sep, '/'); body = read_text(f); bad += _validate_wrapper(body, bn)
