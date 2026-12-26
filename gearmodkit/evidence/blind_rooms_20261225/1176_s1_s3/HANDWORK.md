@@ -34,3 +34,4 @@
 | (mốc) S2 | snapshot chup_S2 | stage check S2 rc=0 | logs/*_S2a.log | 0 | - |
 | (mốc) S3 | snapshot chup_S3 | audit-diff, verify-cpp, run.py rc=0 on R5 | logs/*_auditdiff5.log, *_vcpp5.log, *_runpy5.log | 0 | - |
 | S4 | CPU below the 95 % gate | os-pick prints CPU 61-83 % at 8x as PASS, then cpu-only measures 126 % at 15 kHz and the gate refuses above 95 % | read validators.py; try the kit's --cut on a copy | 15 | os-pick judging the same three CPU signals as the gate |
+| S4 | a variant that passes both NMR and CPU | os-pick auto-linearise was run on one config; no command searches OS x linearise x CPU over all configs | four variants by hand on a copy: 8x -0.4 dB / 123 %; 8x+Q10 +2.4 dB / 95 %; 8x+Q7,Q10 +5.3 dB / 73 %; 4x +4.0 dB / 80 % (15 kHz CPU); --cut VOL, PRE, Q4B refused (0 dB error with --linearize, -20 dB without), Q14E crosses a loop | 75 | os-pick returning the Pareto list; --cut working together with --linearize |

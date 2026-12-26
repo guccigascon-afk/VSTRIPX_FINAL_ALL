@@ -76,6 +76,9 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 | 2N3053 nóng (Q6 1,4 W) | BF, IS, VAF ± 20 %: BỎ QUA | 6: RCA File 432 Fig. 7, 9, đường 125 °C, số hóa bằng WebPlotDigitizer | thẻ 125 °C, lệch tối đa 14,7 % | đóng: D2 2N3053 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
 | 2N3391 | BF, IS, VAF ± 20 %: BỎ QUA | 6: PN100A Fig. 1, 4 | hFE 414 (khớp Q4C, trong 250 đến 500) | đóng: D2 2N3391 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
 | Ngưỡng từng nấc của Rev D | chưa đo được: hãng chỉ in cho SN 7652+ (đầu vào op-amp) | 4: UREI SN 7652+ trang 2 | chưa dùng làm đích | mở |
+| CPU của bản 8x: 15 kHz ở 0,5 FS vượt 95 % một nhân | có: máy yếu sẽ rè | nấc ALL (UA 2009, trang PDF 22, "About All-Button Mode") cần 8x ở 0 dBFS; bốn cách nhẹ hơn đều trượt NMR ở nấc đó, `--cut` bị kit từ chối | 8x | mở: gate CPU FAIL. Đường kit in ra: chặn mức ở -0,7 dBFS (-19,69 dBu) thì 4x đạt; đó là hạ mức thử, để người quyết |
+| Nhả hai chặng: giữ nén 1 s thì nhả 0,55 đến 3,3 s, giữ 0,1 s thì từ 87 ms; hãng in 50 ms đến 1,1 s | có | 1: sổ tay không in độ dài xung thử; C9 .22u nạp qua R6 + R7 4,4M | theo mạch | mở: ĐOÁN là điều kiện đo của hãng khác |
+| Bão hòa lõi T1 (bản sao Ko12: +8 dBm cho 2 % ở 30 Hz) | chưa đo; T1 làm việc dưới -19 dBu khi Input hết cỡ | 3: Kraftwerk Ko12, `sources/search_log.tsv` | không mô hình | mở |
 
 ## Block
 
@@ -112,8 +115,8 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 
 | Ref | Cũ → mới | Pin | Lý do / nguồn |
 |---|---|---|---|
-| R1A | 600 → 600 | 1: —→IN; 2: —→T1P; HI: T1P→—; LO: IN→—; W: IN→— | trả R1A về đúng hai chân như bản vẽ và đảo R1B. Runtime chỉ nhận 8 phần tử núm sống (`gmk_dk_runtime.h` dòng 912, 2681); R4 có 9 nên cả bốn núm của plugin đứng im. Núm nay tính theo độ suy giảm: 0 = vào hết cỡ, 1 = tắt |
-| R1B | 600 → 600 | 1: T1M→—; 2: 0V→—; HI: —→T1M; LO: —→0V; W: —→0V | trả R1A về đúng hai chân như bản vẽ và đảo R1B. Runtime chỉ nhận 8 phần tử núm sống (`gmk_dk_runtime.h` dòng 912, 2681); R4 có 9 nên cả bốn núm của plugin đứng im. Núm nay tính theo độ suy giảm: 0 = vào hết cỡ, 1 = tắt |
+| R1A | 600 → 600 | 1: —→IN; 2: —→T1P; HI: T1P→—; LO: IN→—; W: IN→— | trả R1A về đúng hai chân như bản vẽ và đảo R1B. Runtime chỉ nhận 8 phần tử núm sống (`dsp/source/gmk_dk_runtime.h` dòng 912, 2681); R4 có 9 nên cả bốn núm của plugin đứng im. Núm nay tính theo độ suy giảm: 0 = vào hết cỡ, 1 = tắt |
+| R1B | 600 → 600 | 1: T1M→—; 2: 0V→—; HI: —→T1M; LO: —→0V; W: —→0V | trả R1A về đúng hai chân như bản vẽ và đảo R1B. Runtime chỉ nhận 8 phần tử núm sống (`dsp/source/gmk_dk_runtime.h` dòng 912, 2681); R4 có 9 nên cả bốn núm của plugin đứng im. Núm nay tính theo độ suy giảm: 0 = vào hết cỡ, 1 = tắt |
 
 - Kết quả: đáp tuyến trùng R4 ở ba vị trí đối xứng (`evidence/r5_same_as_r4.txt`); núm đổi gain plugin 29,12 thành 44,27 dB (`work/logs`, probe_gain2)
 - Phương án đã bỏ: giữ R4 (núm chết)
@@ -122,7 +125,13 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 
 | DSP | Netlist | CPU | Cách đo | Null với oracle |
 |---|---|---|---|---|
+| 8x đủ mạch (trước tối ưu) | R5 | 122 đến 329 % một kênh (bản R3) | `dk verify-cpp` CPU, 1 kHz, `work/logs/25132345_vcpp_try.log` | -142 dB trở xuống so với Python DK |
+| 4x, hằng CR1 Q14 Q2 Q3 Q5 Q8 Q9 | R5 | stereo 29 / 36 / 64 / 80 % @ 48k (0,05 FS / 0,5 FS / clip / 15 kHz) | `os-pick --cpu-only` | os-pick: nấc ALL NMR +4,0 dB, trượt; năm nấc kia đạt |
+| **8x, cùng bộ hằng (đang giao)** | R5 | stereo 58 / 61 / 83 / 125 % @ 48k | `os-pick --cpu-only`, `evidence/cpu_product.txt` | os-pick sáu nấc đạt, xấu nhất ALL -0,4 dB |
+| 8x, thêm hằng Q10 | R5 | 49 / 50 / 65 / 95 % @ 48k | như trên | nấc ALL NMR +2,4 dB, trượt |
+| 8x, thêm hằng Q7 Q10 | R5 | 35 / 36 / 46 / 73 % @ 48k | như trên | nấc ALL NMR +5,3 dB, trượt |
 
 ## Trả lại từ DSP
 
-- <ngày> · <block> · <hành vi nghe hoặc sai lệch truy về mạch>
+- 2026-12-26 · Input · bốn núm plugin đứng im vì 9 phần tử núm sống, giới hạn runtime là 8 → R5
+- 2026-12-25 · Attack · núm quay ngược chiều máy thật → R4
