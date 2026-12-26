@@ -546,8 +546,8 @@ def _validate_hph(body, bn):
 
 def hph_measured(body):
     """Failures that this report of hph_check.py measured: a number over its limit, a [FAIL] row, a crash. A run that never started, was stopped or cut has none -> [error]"""
-    if not re.search(r'^Summary: ', body, re.M): body = re.sub(r'[^\n]*\n*((?:^(?:FAIL |=> ).*\n?)*)\Z', r'\1', body, count=1, flags=re.M)      # the last line may end inside a number
-    heap = re.search(r'^# heap calls inside', body, re.M); num = r'(?:nan|inf|[-+]?\d+\.?\d*(?:e[-+]?\d+)?)'
+    if '=== Validation Report: ' in body and not re.search(r'^Summary: ', body, re.M): body = re.sub(r'^(?!#)[^\n]*\n*((?:^(?:FAIL |=> ).*\n?)*)\Z', r'\1', body, count=1, flags=re.M)      # the last line may end inside a number
+    heap = re.search(r'^# heap calls inside', body, re.M); num = r'[-+]?(?:nan|inf|\d+\.?\d*(?:e[-+]?\d+)?)'
     rx = rf'ended with rc (?:-(?:4|6|7|8|10|11)|\d{{9,}})$|difference {num} \(limit|NaNs: |thread violation|heap call\(s\)|hph \[FAIL\]: ' + ('' if heap else '(?!Real-Time Safety$)')
     return [e.strip() for e in _validate_hph(re.sub(r'^(?:FAIL |=> ).*\n?', '', body, flags=re.M), '') if re.search(rx, e, re.I)]
 

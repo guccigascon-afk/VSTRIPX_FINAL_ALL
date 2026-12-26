@@ -209,8 +209,9 @@ def superseded_lines(root, net_sha, ledger):
                         out.append((f'FAIL {rel(f)} was moved to superseded/ with failing audit-4b verdict ({bad_a[0].strip()[:120]})', False))
                 continue
             if ship is None: ship = {vst3_sha(p) for p in hph_files(root)[1]}
-            rx = r'^# hph validate .*?(?:^=> [^\n]*|\Z)'; bad = [e for h in re.findall(rx, t, re.M | re.S) for e in hph_measured(h)]      # the hph report by its numbers, what stands beside it by its words
-            bad += re.findall(r'^(?:FAIL |=> FAIL|!!! ).*$|^(?!.*\b0 FAILED\b).*\bFAILED\b.*$', re.sub(rx, '', t, flags=re.M | re.S), re.M)
+            rx = r'^# hph validate .*?(?:^=> [^\n]*|(?=\n(?:# (?:vst3|callback_rt|gmk|hph validate)\b|Started validating:|Strictness level:))|\Z)'
+            bad = [e for h in re.findall(rx, t, re.M | re.S) for e in hph_measured(h)]      # the hph report by its numbers, what stands beside it by its words
+            bad += re.findall(r'^(?:FAIL |=> FAIL).*$', re.sub(rx, '', t, flags=re.M | re.S), re.M) + re.findall(r'^!!! .*$|^(?!.*\b0 FAILED\b).*\bFAILED\b.*$', t, re.M)
             if bad and named & ship and not _has_valid_accept(f, ledger): out.append((f'FAIL {rel(f)} was made on the plugin that ships ({bad[0].strip()[:120]}): superseded/ is for older builds; fix the plugin and build again', False))
     return out
 
