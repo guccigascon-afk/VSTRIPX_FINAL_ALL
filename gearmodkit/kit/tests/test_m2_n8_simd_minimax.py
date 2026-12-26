@@ -78,6 +78,17 @@ int main() {
             if (rel > maxExpRel) maxExpRel = rel;
         }
     }
+    // Check upper finite boundary [709.0, 709.78] where k=1024 would overflow IEEE-754 exponent 2047 if unsplit
+    for (double x : {709.0, 709.436, 709.437, 709.5, 709.78}) {
+        double got = gmkdk::fastExp(x);
+        double ref = std::exp(x);
+        double rel = std::isfinite(got) ? std::fabs(got - ref) / ref : 1.0;
+        if (!(std::isfinite(got) && rel < 1e-12)) {
+            std::printf("fastExp hi-edge fail x=%.4f got=%.17g ref=%.17g rel=%.3e\n", x, got, ref, rel);
+            ++fails;
+        }
+        if (rel > maxExpRel) maxExpRel = rel;
+    }
     // expCutoff edge cases
     if (gmkdk::expCutoff(-45.0) != 0.0 || gmkdk::expCutoff(-100.0) != 0.0) {
         std::printf("expCutoff(-45) != 0\n"); ++fails;
@@ -328,6 +339,150 @@ int main() {
 """
 
 
+
+NV12_KEPT_LU_CPP = r"""
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+#define private public
+#include "gmk_dk_runtime.h"
+#undef private
+
+static gmkdk::Config makeNv12KeptLuConfig() {
+    gmkdk::Config c;
+    c.name = "nv12_kept_lu";
+    c.M = 12;
+    c.ns = 0;
+    c.nv = 12;
+    for (int i = 0; i < 12; ++i) {
+        c.G0.push_back({i, i, 2.0e-3});
+        if (i + 1 < 12) {
+            c.G0.push_back({i, i + 1, -0.5e-3});
+            c.G0.push_back({i + 1, i, -0.5e-3});
+        }
+        c.Nv.push_back({i, i, 1.0});
+        c.Ni.push_back({i, i, 1.0});
+        c.bu.push_back({i, 0, 1.0e-3 * (1.0 + 0.05 * i)});
+        c.d.push_back({0, i, 1.0 / 12.0});
+        gmkdk::Dev d{};
+        d.kind = 0;
+        d.k = i;
+        d.p[0] = 2.5e-9 * (1.0 + 0.1 * i);
+        d.p[1] = 1.75;
+        d.p[2] = 0.0;
+        c.dev.push_back(d);
+    }
+    return c;
+}
+
+int main() {
+    auto cfg = makeNv12KeptLuConfig();
+    gmkdk::Model m;
+    m.prepare(cfg, 192000.0, nullptr);
+    if (!m.dcok) { std::fprintf(stderr, "DC FAIL\n"); return 2; }
+    bool sawWi = false;
+    for (int i = 0; i < 64; ++i) {
+        double u = 0.8 + 0.01 * std::sin(6.283185307179586 * 1000.0 * i / 192000.0);
+        double y = m.processSample(u);
+        (void)y;
+        if (m.wiOk) { sawWi = true; break; }
+    }
+    if (!sawWi) { std::fprintf(stderr, "FAIL: wiOk never triggered\n"); return 3; }
+#if defined(GMK_KMT_AVX2)
+    if (m.hasAvx2) {
+        double maxJluCol = 0.0;
+        for (int i = 0; i < 16 * 16; ++i) maxJluCol = std::max(maxJluCol, std::fabs(m.JluCol[i]));
+        if (!(maxJluCol > 0.0)) {
+            std::fprintf(stderr, "FAIL: JluCol is all zeros while wiOk=1 on AVX2\n");
+            return 4;
+        }
+    }
+#endif
+    std::fwrite(m.Wi.data(), sizeof(double), m.Wi.size(), stdout);
+    std::fwrite(m.WiK.data(), sizeof(double), m.WiK.size(), stdout);
+    return 0;
+}
+"""
+
+
+
+MIXED_SIGN_LU_CPP = r"""
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <random>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+#define private public
+#include "gmk_dk_runtime.h"
+#undef private
+
+template <int N>
+static int checkN() {
+    std::mt19937_64 rng(0xC0FFEE123456789ULL + N);
+    std::uniform_real_distribution<double> dist(-1.0, 1.0);
+    int fails = 0;
+    for (int trial = 0; trial < 20; ++trial) {
+        std::vector<int> bk(N), bz(N);
+        int pos = 0;
+        while (pos < N) {
+            int rem = N - pos;
+            int nb = (trial == 0) ? 1 : (1 + static_cast<int>(rng() % std::min(3, rem)));
+            for (int l = 0; l < nb; ++l) { bk[pos + l] = pos; bz[pos + l] = nb; }
+            pos += nb;
+        }
+        std::vector<double> Km(N * N), Ji(N * N, 0.0), rhs(N);
+        for (int i = 0; i < N * N; ++i) Km[i] = dist(rng);
+        for (int j = 0; j < N; ++j) {
+            for (int r = 0; r < bz[j]; ++r) Ji[(bk[j] + r) * N + j] = dist(rng);
+            rhs[j] = dist(rng);
+        }
+        gmkdk::Model a, b;
+        for (gmkdk::Model* m : {&a, &b}) {
+            m->nv = N; m->Km = Km; m->Ji = Ji; m->blk = bk; m->bsz = bz;
+            m->Jlu.assign(N * N, 0.0); m->invd.assign(N, 0.0); m->jpiv.assign(N, 0);
+            m->Wi.assign(N * N, 0.0); m->WiK.assign(N * N, 0.0);
+            m->syncKmT(); m->luValid = false; m->wiOk = false;
+        }
+        a.hasAvx2 = true; b.hasAvx2 = false;
+        a.template refreshJN<N>();
+        b.template refreshJN<N>();
+        std::vector<double> xa = rhs, xb = rhs;
+        a.template luSolveN<N>(xa.data());
+        b.template luSolveN<N>(xb.data());
+        double maxDiff = 0.0, maxNorm = 1.0;
+        for (int i = 0; i < N; ++i) {
+            maxDiff = std::max(maxDiff, std::fabs(xa[i] - xb[i]));
+            maxNorm = std::max(maxNorm, std::fabs(xb[i]));
+        }
+        if (!(maxDiff / maxNorm < 1e-10)) {
+            std::fprintf(stderr, "FAIL N=%d trial=%d rel=%.3e\n", N, trial, maxDiff / maxNorm);
+            ++fails;
+        }
+    }
+    return fails;
+}
+
+int main() {
+    int fails = checkN<9>() + checkN<12>() + checkN<16>();
+    return fails ? 1 : 0;
+}
+"""
+
 class TestM2N8SimdMinimax(unittest.TestCase):
     def test_minimax_fast_math_accuracy_and_guards(self):
         self.assertIsNotNone(CC, "g++ or clang++ required")
@@ -353,9 +508,9 @@ class TestM2N8SimdMinimax(unittest.TestCase):
             with open(src, "w", encoding="utf-8") as f:
                 f.write(NV12_NULL_CPP)
             inc = f"-I{os.path.dirname(RUNTIME_H)}"
-            r1 = subprocess.run([CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", inc, src, "-o", exe_fast], capture_output=True, text=True)
+            r1 = subprocess.run([CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-DGMK_DK_STEP_TOL=1e-6", inc, src, "-o", exe_fast], capture_output=True, text=True)
             self.assertEqual(r1.returncode, 0, f"fast compile failed:\n{r1.stderr}")
-            r2 = subprocess.run([CC, "-std=c++17", "-O2", "-DGMK_DK_LIBM_REF", "-DGMK_KMT_OFF", inc, src, "-o", exe_ref], capture_output=True, text=True)
+            r2 = subprocess.run([CC, "-std=c++17", "-O2", "-DGMK_DK_STEP_TOL=1e-6", "-DGMK_DK_LIBM_REF", "-DGMK_KMT_OFF", inc, src, "-o", exe_ref], capture_output=True, text=True)
             self.assertEqual(r2.returncode, 0, f"ref compile failed:\n{r2.stderr}")
             o1 = subprocess.run([exe_fast], capture_output=True)
             o2 = subprocess.run([exe_ref], capture_output=True)
@@ -390,6 +545,48 @@ class TestM2N8SimdMinimax(unittest.TestCase):
             self.assertEqual(res.returncode, 0, f"solverFails compile failed:\n{res.stderr}")
             run = subprocess.run([exe], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0)
+
+
+
+    def test_nv12_kept_lu_wi_wik_matches_scalar_ref(self):
+        self.assertIsNotNone(CC, "g++ or clang++ required")
+        with tempfile.TemporaryDirectory(prefix="m2_nv12_wi_") as td:
+            src = os.path.join(td, "wi.cpp")
+            exe_fast = os.path.join(td, "wi_fast")
+            exe_ref = os.path.join(td, "wi_ref")
+            with open(src, "w", encoding="utf-8") as f:
+                f.write(NV12_KEPT_LU_CPP)
+            inc = f"-I{os.path.dirname(RUNTIME_H)}"
+            r1 = subprocess.run([CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-DGMK_DK_STEP_TOL=1e-6", inc, src, "-o", exe_fast], capture_output=True, text=True)
+            self.assertEqual(r1.returncode, 0, f"fast compile failed:\n{r1.stderr}")
+            r2 = subprocess.run([CC, "-std=c++17", "-O2", "-DGMK_DK_STEP_TOL=1e-6", "-DGMK_KMT_OFF", inc, src, "-o", exe_ref], capture_output=True, text=True)
+            self.assertEqual(r2.returncode, 0, f"ref compile failed:\n{r2.stderr}")
+            o1 = subprocess.run([exe_fast], capture_output=True)
+            o2 = subprocess.run([exe_ref], capture_output=True)
+            self.assertEqual(o1.returncode, 0, f"fast run failed rc={o1.returncode} {o1.stderr.decode(errors='replace')}")
+            self.assertEqual(o2.returncode, 0, f"ref run failed rc={o2.returncode} {o2.stderr.decode(errors='replace')}")
+            v1 = struct.unpack(f"<{len(o1.stdout)//8}d", o1.stdout)
+            v2 = struct.unpack(f"<{len(o2.stdout)//8}d", o2.stdout)
+            self.assertEqual(len(v1), len(v2))
+            max_diff = max(abs(a - b) for a, b in zip(v1, v2))
+            self.assertLess(max_diff, 1e-11, f"Wi/WiK max diff {max_diff:.3e} >= 1e-11")
+
+
+
+    def test_mixed_sign_avx2_lu_n9_n12_n16(self):
+        self.assertIsNotNone(CC, "g++ or clang++ required")
+        with tempfile.TemporaryDirectory(prefix="m2_mixlu_") as td:
+            src = os.path.join(td, "mixlu.cpp")
+            exe = os.path.join(td, "mixlu")
+            with open(src, "w", encoding="utf-8") as f:
+                f.write(MIXED_SIGN_LU_CPP)
+            res = subprocess.run(
+                [CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", f"-I{os.path.dirname(RUNTIME_H)}", src, "-o", exe],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(res.returncode, 0, f"mixlu compile failed:\n{res.stderr}")
+            run = subprocess.run([exe], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, f"mixlu check failed:\n{run.stdout}\n{run.stderr}")
 
 
 if __name__ == "__main__":

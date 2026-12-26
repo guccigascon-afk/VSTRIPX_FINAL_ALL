@@ -1094,6 +1094,11 @@
             Jm[0] = j00; Jm[1] = j01; Jm[2] = f; Jm[3] = j11;
             invd[0] = 1.0 / j00; invd[1] = 1.0 / j11; luValid = true; return;
         }
+#if defined(GMK_KMT_AVX2)
+        if constexpr (N >= 9 && N <= 16) {
+            if (hasAvx2) { refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); luValid = true; return; }
+        }
+#endif
         if constexpr (N >= 3) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
         const int* __restrict bz = bsz.data();
         for (int q = 0; q < n; ++q) {
@@ -1237,6 +1242,11 @@
             b[0] = (b[0] - Jm[1] * b[1]) * invd[0];
             return;
         }
+#if defined(GMK_KMT_AVX2)
+        if constexpr (N >= 9 && N <= 16) {
+            if (hasAvx2) { luSolve1Col_avx2<N>(JluCol, jpiv.data(), invd.data(), b); return; }
+        }
+#endif
         if constexpr (N >= 3) { luSolveSmall<N>(Jm, b, std::make_integer_sequence<int, N>{}); return; }
         for (int k = 0; k < n; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
         for (int i = 0; i < n; ++i) { double acc = b[i]; for (int j = 0; j < i; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc; }

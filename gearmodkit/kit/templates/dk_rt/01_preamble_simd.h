@@ -135,6 +135,14 @@ inline double fastExp(double x) noexcept {
         + 8.33333087291547245e-03) * r + 4.16666666713734202e-02) * r
         + 1.66666666749997805e-01) * r + 5.00000000003602119e-01) * r
         + 9.99999999999229505e-01) * r + 9.99999999999975353e-01;
+    if (k > 1023) {
+        const uint64_t b1 = static_cast<uint64_t>(1023 + 1023) << 52;
+        const uint64_t b2 = static_cast<uint64_t>((k - 1023) + 1023) << 52;
+        double s1, s2;
+        std::memcpy(&s1, &b1, sizeof(s1));
+        std::memcpy(&s2, &b2, sizeof(s2));
+        return (p * s2) * s1;
+    }
     const uint64_t bits = static_cast<uint64_t>(k + 1023) << 52;
     double scale;
     std::memcpy(&scale, &bits, sizeof(scale));
@@ -472,11 +480,11 @@ GMK_AVX2_FN inline void refreshKmJiColAvx2(const double* __restrict KT, const do
         const __m256d m = kMask[k & 3];
         if (kb == 0) {
             const __m256d orig0 = _mm256_load_pd(ck + 0);
-            const __m256d l0 = _mm256_mul_pd(_mm256_and_pd(orig0, m), vinv);
+            const __m256d l0 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig0, m), vinv), m);
             const __m256d l1 = _mm256_mul_pd(_mm256_load_pd(ck + 4), vinv);
             const __m256d l2 = _mm256_mul_pd(_mm256_load_pd(ck + 8), vinv);
             const __m256d l3 = (S == 16) ? _mm256_mul_pd(_mm256_load_pd(ck + 12), vinv) : _mm256_setzero_pd();
-            _mm256_store_pd(ck + 0, _mm256_or_pd(_mm256_andnot_pd(m, orig0), l0));
+            _mm256_store_pd(ck + 0, _mm256_blendv_pd(orig0, l0, m));
             _mm256_store_pd(ck + 4, l1);
             _mm256_store_pd(ck + 8, l2);
             if constexpr (S == 16) _mm256_store_pd(ck + 12, l3);
@@ -490,10 +498,10 @@ GMK_AVX2_FN inline void refreshKmJiColAvx2(const double* __restrict KT, const do
             }
         } else if (kb == 1) {
             const __m256d orig1 = _mm256_load_pd(ck + 4);
-            const __m256d l1 = _mm256_mul_pd(_mm256_and_pd(orig1, m), vinv);
+            const __m256d l1 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig1, m), vinv), m);
             const __m256d l2 = _mm256_mul_pd(_mm256_load_pd(ck + 8), vinv);
             const __m256d l3 = (S == 16) ? _mm256_mul_pd(_mm256_load_pd(ck + 12), vinv) : _mm256_setzero_pd();
-            _mm256_store_pd(ck + 4, _mm256_or_pd(_mm256_andnot_pd(m, orig1), l1));
+            _mm256_store_pd(ck + 4, _mm256_blendv_pd(orig1, l1, m));
             _mm256_store_pd(ck + 8, l2);
             if constexpr (S == 16) _mm256_store_pd(ck + 12, l3);
             for (int j = k + 1; j < N; ++j) {
@@ -505,9 +513,9 @@ GMK_AVX2_FN inline void refreshKmJiColAvx2(const double* __restrict KT, const do
             }
         } else if (kb == 2) {
             const __m256d orig2 = _mm256_load_pd(ck + 8);
-            const __m256d l2 = _mm256_mul_pd(_mm256_and_pd(orig2, m), vinv);
+            const __m256d l2 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig2, m), vinv), m);
             const __m256d l3 = (S == 16) ? _mm256_mul_pd(_mm256_load_pd(ck + 12), vinv) : _mm256_setzero_pd();
-            _mm256_store_pd(ck + 8, _mm256_or_pd(_mm256_andnot_pd(m, orig2), l2));
+            _mm256_store_pd(ck + 8, _mm256_blendv_pd(orig2, l2, m));
             if constexpr (S == 16) _mm256_store_pd(ck + 12, l3);
             for (int j = k + 1; j < N; ++j) {
                 double* __restrict cj = W + j * S;
