@@ -1,0 +1,31 @@
+== rail names with a sign or digit in sync_map
+check_sync  source/ModelData.h@MAIN: FAIL sync_map sync_map.tsv: invalid identifier '+15V'
+=> FAIL (1)
+check_sync  source/ModelData.h@MAIN: FAIL sync_map sync_map.tsv: invalid identifier '48V'
+=> FAIL (1)
+=> PASS
+check_sync  source/ModelData.h@MAIN: FAIL sync_map sync_map.tsv: invalid identifier 'VCC.A'
+=> FAIL (1)
+== bad GMK_TIMEOUT
+- abc
+    raise ValueError(f'FAIL invalid GMK_TIMEOUT value: {env!r} (must be a finite number > 0 and <= {MAX_TIMEOUT:g})')
+ValueError: FAIL invalid GMK_TIMEOUT value: 'abc' (must be a finite number > 0 and <= 86400)
+- 0
+    raise ValueError(f'FAIL invalid GMK_TIMEOUT value: {env!r} (must be a finite number > 0 and <= {MAX_TIMEOUT:g})')
+ValueError: FAIL invalid GMK_TIMEOUT value: '0' (must be a finite number > 0 and <= 86400)
+- 90000
+    raise ValueError(f'FAIL invalid GMK_TIMEOUT value: {env!r} (must be a finite number > 0 and <= {MAX_TIMEOUT:g})')
+ValueError: FAIL invalid GMK_TIMEOUT value: '90000' (must be a finite number > 0 and <= 86400)
+== NOT RUN claims
+- claim, no probe: capability  0 claim line(s): PASS|=> PASS|
+- claim in a fence: capability  0 claim line(s): PASS|=> PASS|
+- claim with ./evidence probe: capability  0 claim line(s): PASS|=> PASS|
+- claim with evidence probe: capability  0 claim line(s): PASS|=> PASS|
+t/misc.sh: line 3: printf: -1: invalid option
+printf: usage: printf [-v var] format [arguments]
+t/misc.sh: line 7: printf: - : invalid option
+printf: usage: printf [-v var] format [arguments]
+t/misc.sh: line 7: printf: - : invalid option
+printf: usage: printf [-v var] format [arguments]
+t/misc.sh: line 7: printf: - : invalid option
+printf: usage: printf [-v var] format [arguments]

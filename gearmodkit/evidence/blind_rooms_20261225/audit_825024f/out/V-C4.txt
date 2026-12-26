@@ -1,0 +1,18 @@
+same  http://x.com/a -> https://x.com/a
+same  https://x.com/a -> https://www.x.com/a
+same  https://x.com/a -> https://x.com/a/
+same  https://x.com:443/a -> https://x.com/a
+OTHER https://x.com/A -> https://x.com/a
+OTHER https://x.com/a -> https://x.com/a/en
+OTHER https://x.com/a -> https://m.x.com/a
+same  https://x.com/a?PHPSESSID=1 -> https://x.com/a
+same  https://x.com/a?b=1&c=2 -> https://x.com/a?c=2&b=1
+OTHER https://x.com/index.php?topic=5.0 -> https://x.com/topic/slug-5
+OTHER https://x.com/ -> https://x.com/index.html
+OTHER https://x.com/a?u=1 -> https://x.com/a?u=1&jsessionid=2
+OTHER https://x.com/a;jsessionid=2 -> https://x.com/a
+CRASH file:///etc/passwd AttributeError 'NoneType' object has no attribute 'groups'
+CRASH ftp://x/a AttributeError 'NoneType' object has no attribute 'groups'
+CRASH about:blank AttributeError 'NoneType' object has no attribute 'groups'
+CRASH chrome-error://chromewebdata/ AttributeError 'NoneType' object has no attribute 'groups'
+CRASH data:text/html,x AttributeError 'NoneType' object has no attribute 'groups'

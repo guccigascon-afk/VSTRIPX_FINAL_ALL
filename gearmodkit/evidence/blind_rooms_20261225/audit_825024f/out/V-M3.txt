@@ -1,0 +1,5 @@
+KILLED B6 other tools FAIL lines ignored: test_hph_validator rc=1 83s pluginval FAILED behind a passing hph: a measured failure, rc 1 ; pluginval FAILED before a passing hph: a measured failure, rc 1 ; wrapper FAIL behind a passing hph: a measured failure, rc 1
+SURVIVED B7 gone excuses any crash: 
+KILLED B8 validator returns at a cut report: test_hph_validator rc=1 83s ... in a cut report: a measured failure, rc 1
+KILLED B9 validator: whole-report error dropped: test_hph_validator rc=1 80s no summary -> FAIL ::
+KILLED B10 rc not judged: test_hph_validator rc=1 78s hph crashed after a complete report (rc -6) -> FAIL ::

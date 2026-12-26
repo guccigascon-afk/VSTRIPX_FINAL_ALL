@@ -1,0 +1,11 @@
+rc 2 MOVED B/patent/US9zz: sent on to B/other
+NOT logged. If that is the page you want: `gmk.py sources fetch web B/other --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+
+--- the printed NEXT command, followed to the letter
+rc 0 logged S001 [web] B/patent/US9zz#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S001.txt sha=72d8a8192b13
+
+--- without quote
+rc 0 logged S002 [web] B/patent/US9zz#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S002.txt sha=72d8a8192b13
+
+S002	web	B/patent/US9zz#browser	OPENED	2026-12-26	sources/ev/S002.txt	72d8a8192b13089f3ed281e39aba3da392b077c75bc4434c959e1497d493c3b4	NOT_FOUND	tool=browser
+

@@ -1,0 +1,22 @@
+## ASKED URL IS AN ARCHIVE PAGE (exact time stamp): rc=0 log=[('OPENED', 'NOT_FOUND', 'B/web/20150102030405/http://dead.example/amp.html')]
+    logged S001 [web] B/web/20150102030405/http://dead.example/amp.html OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=b55ccb7eb93c
+## meta refresh, content before http-equiv: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m1')]
+    logged S001 [web] B/m1 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=2c0dbdf3a0ca
+## noscript meta refresh, page has its text: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m2')]
+    logged S001 [web] B/m2 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=d51b0447cefd
+## meta refresh of itself without url: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m3')]
+    logged S001 [web] B/m3 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=bc54dff84a29
+## meta refresh of itself with url: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m4')]
+    logged S001 [web] B/m4 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=d06a2d22ab59
+## meta refresh of itself, &amp;: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m5?a=1&b=2')]
+    logged S001 [web] B/m5?a=1&b=2 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=0b8c45625b86
+## meta refresh in a comment: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m6')]
+    logged S001 [web] B/m6 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=429dc36d7ea6
+## HTTP Refresh header: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m7')]
+    logged S001 [web] B/m7 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=83358da1ff41
+## JS location, long body: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m8')]
+    logged S001 [web] B/m8 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=bf0574b9bb5a
+## meta refresh to a malformed URL: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m9')]
+    logged S001 [web] B/m9 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=7a089ad27b8c
+## moved, archive holds the asked page: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/n1')]
+    logged S001 [web] B/n1 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=cb11dfe7fb80

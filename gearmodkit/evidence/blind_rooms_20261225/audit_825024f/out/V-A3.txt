@@ -1,0 +1,6 @@
+syn_dk.h: 1 configs, pot groups ['P1', 'P2'] -> o
+volume 5M, session opened at 0.0000, moved to 0.6: before 0.000000 after setPotsRt 0.000000 fresh build 0.535714 fails=0 <-- DEAD, no sign
+volume 5M, session opened at 0.0001, moved to 0.6: before 0.000100 after setPotsRt 0.535714 fresh build 0.535714 fails=0 ok
+volume 5M, session opened at 0.0010, moved to 0.6: before 0.001000 after setPotsRt 0.535714 fresh build 0.535714 fails=0 ok
+volume 5M, session opened at 0.5000, moved to 0.6: before 0.444444 after setPotsRt 0.535714 fresh build 0.535714 fails=0 ok
+volume 5M, session opened at 1.0000, moved to 0.6: before 1.000000 after setPotsRt 1.000000 fresh build 0.535714 fails=0 <-- DEAD, no sign

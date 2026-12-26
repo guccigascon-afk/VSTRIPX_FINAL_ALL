@@ -1,0 +1,12 @@
+clean project: gate rc=0
+real audit-4b on the buggy DSP rc 1 | ['# dsp sha256 source/DspCore.h=a8876645 source/ModelData.h=b17c182c spice/models.lib=7913066a', '=> SỬA'] FAIL audit-4b: 4b product differs from 4a Oracle above the ear thresholds (verdict SỬA)
+
+1. DSP mended, the old failing audit-4b (other dsp sha, same netlist) put in superseded/: gate rc=0
+   with an ACCEPT line: gate rc=1
+     ACCEPT      ACCEPT tests/superseded/audit4b_first.txt sha256=b14a99f6: made on the DSP before the R5 fix, replaced
+     bằng chứng  tests/superseded/audit4b_first.txt  => SỬA
+real os-pick --os-list 1 rc 1 | ['=> os-pick: no tested OS reaches the limit; raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)']
+real os-pick --os-list 2,4,8 rc 0 | ['=> os-pick: use --os 4 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)']
+2. first os-pick (list too short) put in superseded/, as the kit itself says: gate rc=0
+     superseded  tests/superseded/os_pick_first.txt: put away, but it ran on this netlist and says no tested OS reaches the limit
+3. audit-diff of an older kit (LAYER 1B SKIPPED) put in superseded/, new one in tests/: gate rc=0

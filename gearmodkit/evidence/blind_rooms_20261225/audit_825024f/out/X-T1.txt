@@ -1,0 +1,29 @@
+same 69803 kit/templates/gmk_dk_runtime.h
+same 1088 VDL_COMP_DSP_Base_1_0_4/source/Transport.h
+same 572 VDL_COMP_DSP_Base_1_0_4/source/CompModel.h
+same 241 VDL_COMP_DSP_Base_1_0_4/source/DspCore.h
+same 315 VDL_COMP_DSP_Base_1_0_4/source/Block.h
+same 374 VDL_COMP_DSP_Base_1_0_4/source/PluginProcessor.h
+same 542 VDL_COMP_DSP_Base_1_0_4/source/Params.h
+same 1130 VDL_COMP_DSP_Base_1_0_4/source/CompRuntime.h
+same 876 VDL_COMP_DSP_Base_1_0_4/source/PluginProcessor.cpp
+same 1568 VDL_SAT_DSP_Base_1_0_0/source/CubicAdaa.h
+same 1088 VDL_SAT_DSP_Base_1_0_0/source/Transport.h
+same 1352 VDL_SAT_DSP_Base_1_0_0/source/DspCore.h
+same 728 VDL_SAT_DSP_Base_1_0_0/source/Adaa.h
+same 1657 VDL_SAT_DSP_Base_1_0_0/source/RawBlocks.h
+same 194 VDL_SAT_DSP_Base_1_0_0/source/ModelData.h
+same 21 VDL_SAT_DSP_Base_1_0_0/source/Compensation.h
+same 306 VDL_SAT_DSP_Base_1_0_0/source/PluginProcessor.h
+same 686 VDL_SAT_DSP_Base_1_0_0/source/PluginProcessor.cpp
+--- synthetic
+same      url in string 
+same      digit sep 
+DIFFERENT raw string blank line and trailing space ('const char* a = R"(x  \n\n// no comment\ny)";', 'const char* a = R"(x\n// no comment\ny)";')
+DIFFERENT macro continued into a comment line ('int b = 1 + 2; int c; ', 'int c; ')
+DIFFERENT block comment over two lines in a macro ('int b = 5; ', ' 5 int b = ; ')
+same      char literal after hex letter 
+same      comment ends with backslash 
+same      line sep U+2028 in a string 
+same      form feed 
+DIFFERENT __LINE__ ('int a = 4; ', 'int a = 1; ')

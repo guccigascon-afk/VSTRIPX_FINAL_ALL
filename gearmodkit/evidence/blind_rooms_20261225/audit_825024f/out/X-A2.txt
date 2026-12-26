@@ -1,0 +1,14 @@
+mixer8 rc 0 mid-range hash b9fba0d9fc06e95f
+pots at ends, against an exact rebuild: worst |dy| 0.00e+00 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+mixer8nl rc 0 mid-range hash f26db6ff2a998df9
+pots at ends, against an exact rebuild: worst |dy| 0.00e+00 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+mixer16 rc 0 mid-range hash b1c597fc871fb5b9
+pots at ends, against an exact rebuild: worst |dy| 0.00e+00 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+mixer16nl rc 0 mid-range hash 833a449986696fe7
+pots at ends, against an exact rebuild: worst |dy| 0.00e+00 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+rheo9nl rc 0 mid-range hash 90be6ad07fda8cb4
+pots at ends, against an exact rebuild: worst |dy| 0.00e+00 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+laddernl32 rc 0 mid-range hash 429925ff1b2f7c93
+pots at ends, against an exact rebuild: worst |dy| 0.00e+00 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+grid5M rc 0 mid-range hash 8ee867cf29dfaef0
+pots at ends, against an exact rebuild: worst |dy| 0.00e+00 worst |d op point| 0.00e+00 worst idle drift 0.00e+00

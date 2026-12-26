@@ -1,0 +1,8 @@
+fence in a list item, 5 spaces -> []
+quoted fence -> []
+plain -> []
+tilde -> []
+grep rc 0 logged S001 [repo] grep:Testgear FOUND evidence=sources/ev/S001.txt sha=a005a4a42247
+
+6 classes refused twice (404), repo by grep, 0 page opened: audit rc 0 sources audit PASS: 13 row(s), 0 problem(s)
+

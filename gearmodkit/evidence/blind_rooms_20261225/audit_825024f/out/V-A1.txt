@@ -1,0 +1,21 @@
+lin8 rc 1 elements 8 groups 4 M 10 ns 2 nv 0 | moves 84 silent 0 | worst matrix rel err 6.11e-05 (start 1 move 0) worst |dy| 3.31e-10 | allocs 0 | setPotsRt us mean 0.7 max 2.5 | anchors 0 fails
+lin10 rc 1 elements 10 groups 5 M 12 ns 2 nv 0 | moves 84 silent 0 | worst matrix rel err 1.08e-03 (start 1 move 0) worst |dy| 2.99e-10 | allocs 0 | setPotsRt us mean 1.2 max 3.1 | anchors 0 fails
+lin16 rc 1 elements 16 groups 8 M 18 ns 3 nv 0 | moves 84 silent 0 | worst matrix rel err 1.85e-03 (start 1 move 0) worst |dy| 6.05e-11 | allocs 0 | setPotsRt us mean 3.1 max 8.0 | anchors 0 fails
+lin24 rc 1 elements 24 groups 12 M 26 ns 4 nv 0 | moves 84 silent 0 | worst matrix rel err 1.39e-03 (start 1 move 2) worst |dy| 5.05e-12 | allocs 0 | setPotsRt us mean 7.1 max 17.9 | anchors 0 fails
+lin32 rc 1 elements 32 groups 16 M 34 ns 6 nv 0 | moves 84 silent 0 | worst matrix rel err 5.50e-04 (start 1 move 2) worst |dy| 3.97e-13 | allocs 0 | setPotsRt us mean 13.2 max 25.3 | anchors 0 fails
+mix8 rc 1 elements 8 groups 4 M 10 ns 2 nv 0 | moves 84 silent 0 | worst matrix rel err 1.43e-04 (start 1 move 0) worst |dy| 1.56e-09 | allocs 0 | setPotsRt us mean 0.8 max 4.7 | anchors 0 fails
+mix10 rc 1 elements 10 groups 5 M 12 ns 2 nv 0 | moves 84 silent 0 | worst matrix rel err 2.10e-04 (start 1 move 0) worst |dy| 2.90e-11 | allocs 0 | setPotsRt us mean 1.2 max 4.3 | anchors 0 fails
+mix16 rc 1 elements 16 groups 8 M 18 ns 3 nv 0 | moves 84 silent 0 | worst matrix rel err 1.88e-04 (start 1 move 3) worst |dy| 6.44e-11 | allocs 0 | setPotsRt us mean 2.9 max 5.7 | anchors 0 fails
+mix32 rc 1 elements 32 groups 16 M 34 ns 6 nv 0 | moves 84 silent 0 | worst matrix rel err 1.59e-04 (start 1 move 0) worst |dy| 1.39e-13 | allocs 0 | setPotsRt us mean 12.7 max 28.3 | anchors 0 fails
+nl10 emit rc 1 FAIL models without a `* gmk: VERIFIED|UNVERIFIED|PROXY src=<source>` tag in models.lib: 1N4148. Add the tag with the real source (datasheet, measurement, fit); never fill parameters from memory.
+
+nl16 emit rc 1 FAIL models without a `* gmk: VERIFIED|UNVERIFIED|PROXY src=<source>` tag in models.lib: 1N4148. Add the tag with the real source (datasheet, measurement, fit); never fill parameters from memory.
+
+nl32 emit rc 1 FAIL models without a `* gmk: VERIFIED|UNVERIFIED|PROXY src=<source>` tag in models.lib: 1N4148. Add the tag with the real source (datasheet, measurement, fit); never fill parameters from memory.
+
+nlmix10 emit rc 1 FAIL models without a `* gmk: VERIFIED|UNVERIFIED|PROXY src=<source>` tag in models.lib: 1N4148. Add the tag with the real source (datasheet, measurement, fit); never fill parameters from memory.
+
+nlmix32 emit rc 1 FAIL models without a `* gmk: VERIFIED|UNVERIFIED|PROXY src=<source>` tag in models.lib: 1N4148. Add the tag with the real source (datasheet, measurement, fit); never fill parameters from memory.
+
+hiz_1M_open10M rc 1 elements 10 groups 5 M 12 ns 2 nv 0 | moves 84 silent 0 | worst matrix rel err 3.85e-01 (start 1 move 6) worst |dy| 6.01e-09 | allocs 0 | setPotsRt us mean 1.2 max 3.4 | anchors 0 fails
+hiz_2M2x2 (4 elements) rc 1 elements 4 groups 2 M 6 ns 1 nv 0 | moves 84 silent 0 | worst matrix rel err 5.38e-02 (start 1 move 0) worst |dy| 1.39e-08 | allocs 0 | setPotsRt us mean 0.3 max 1.7 | anchors 0 fails

@@ -1,0 +1,4 @@
+f_hz,db,deg
+1000,-7.884340,-32.1511
+1001,-7.886802,-32.1769
+nonlinear core small signal at 1 kHz -7.8843 dB

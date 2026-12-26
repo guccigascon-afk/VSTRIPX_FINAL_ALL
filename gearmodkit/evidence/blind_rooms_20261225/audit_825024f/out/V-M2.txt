@@ -1,0 +1,10 @@
+SURVIVED B1 !!! not kept: 
+SURVIVED B2 FAILED not kept: 
+KILLED B3 gone off: test_hph_validator rc=1 84s timed out, as hph_check.py writes it: not blocked ; hph not started, as hph_check.py writes it: not blocked
+KILLED B4 older not excused: test_hph_validator rc=1 85s older than the source, as hph_check.py writes it: not blocked
+SURVIVED B5 RT excuse always: 
+KILLED C1 to_page off: test_sources_fetch rc=1 3s 3b a page that sends on to another page is not that page: no NOT_FOUND, the new 
+SURVIVED C2 render redirect off: 
+KILLED C3 any html redirect refused: test_sources_fetch rc=1 3s 3c sent on to the same page with a slash: logged as before
+SURVIVED C4 html test dropped: 
+KILLED C5 reason not shown: test_sources_fetch rc=1 3s 3b a page that sends on to another page is not that page: no NOT_FOUND, the new 
