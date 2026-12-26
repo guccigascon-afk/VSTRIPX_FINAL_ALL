@@ -127,6 +127,8 @@ def solve(el, src, out, freqs, gnd, op_pole=None):
         elif e[0] == 'X': [ix(n) for a, b, _ in e[2] for n in (a, b)]
         elif e[0] == 'XL': [ix(n) for a, b, _, _ in e[2] for n in (a, b)]
         elif e[0] == 'REG': [ix(n) for n in e[2:5]]
+        elif e[0] == 'VCA': [ix(n) for n in e[2:5]]
+        elif e[0] == 'OTA': [ix(n) for n in e[2:6]]
     for n in (*src, *out):
         if n and n not in gnd and n not in nodes: raise SystemExit(f'FAIL node {n} is not on the modelled circuit')
     ex = []                                               # extra unknowns: source, op-amp outputs, windings
@@ -151,6 +153,19 @@ def solve(el, src, out, freqs, gnd, op_pole=None):
             if e[0] == 'R': stamp(e[2], e[3], 1 / e[4])
             elif e[0] == 'C': stamp(e[2], e[3], s * e[4])
             elif e[0] == 'L': stamp(e[2], e[3], 1 / (s * e[4]) if f else 1e12)
+            elif e[0] == 'VCA':
+                _, _, ni, no, ng, g_in, g_m = e
+                stamp(ni, ng, g_in)
+                for row, sg in ((ix(no), -1), (ix(ng), 1)):
+                    if row >= 0:
+                        if ix(ni) >= 0: Y[row, ix(ni)] += sg * g_m
+                        if ix(ng) >= 0: Y[row, ix(ng)] -= sg * g_m
+            elif e[0] == 'OTA':
+                _, _, np_, nm_, no, ng, g_m = e
+                for row, sg in ((ix(no), -1), (ix(ng), 1)):
+                    if row >= 0:
+                        if ix(np_) >= 0: Y[row, ix(np_)] += sg * g_m
+                        if ix(nm_) >= 0: Y[row, ix(nm_)] -= sg * g_m
         def vs(k, p, n):
             ip, in_ = ix(p), ix(n)
             if ip >= 0: Y[ip, k] += 1; Y[k, ip] += 1
@@ -273,6 +288,8 @@ def reach(el, src, gnd):
         if e[0] in 'RCL': link(e[2], e[3])
         elif e[0] == 'A': link(e[3], e[2]); link(e[4], e[2])
         elif e[0] == 'REG': link(e[2], e[3]); link(e[3], e[4])
+        elif e[0] == 'VCA': link(e[2], e[3])
+        elif e[0] == 'OTA': link(e[2], e[4]); link(e[3], e[4])
         elif e[0] in ('X', 'XL'):
             ns = [n for a, b, *_ in e[2] for n in (a, b) if n not in gnd]
             for n in ns[1:]: link(ns[0], n)
@@ -297,6 +314,8 @@ def signal_path(el, src, dst, gnd):
         if e[0] in 'RCL': blink(e[2], e[3])
         elif e[0] == 'A': dlink(e[3], e[2]); dlink(e[4], e[2])
         elif e[0] == 'REG': blink(e[2], e[3]); blink(e[3], e[4])
+        elif e[0] == 'VCA': dlink(e[2], e[3])
+        elif e[0] == 'OTA': dlink(e[2], e[4]); dlink(e[3], e[4])
         elif e[0] in ('X', 'XL'):
             ns = [n for a, b, *_ in e[2] for n in (a, b) if n not in gnd]
             for n in ns[1:]: blink(ns[0], n)

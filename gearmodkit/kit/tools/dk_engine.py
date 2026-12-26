@@ -37,7 +37,10 @@ def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_op
         elif e[0] == 'X': [ix(n) for a, b, _ in e[2] for n in (a, b)]
         elif e[0] == 'XL': [ix(n) for a, b, _, _ in e[2] for n in (a, b)]
         elif e[0] == 'F': ix(e[2]); ix(e[3])
-        elif e[0] == 'REG': [ix(n) for n in e[2:5]]
+        elif t_ := e[0]:
+            if t_ == 'REG': [ix(n) for n in e[2:5]]
+            elif t_ == 'VCA': [ix(n) for n in e[2:5]]
+            elif t_ == 'OTA': [ix(n) for n in e[2:6]]
     vs = vsrc or [('src', src[0], src[1], 1.0, 0.0)]
     for _, p_, n_, _, _ in vs: ix(p_); ix(n_)
     for n in extra_nodes: ix(n)
@@ -79,6 +82,19 @@ def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_op
     for e in el:
         t = e[0]
         if t == 'R': g2(e[2], e[3], 1.0 / e[4])
+        elif t == 'VCA':
+            _, _, ni, no, ng, g_in, g_m = e
+            g2(ni, ng, g_in)
+            for row, sg in ((ix(no), -1), (ix(ng), 1)):
+                if row >= 0:
+                    if ix(ni) >= 0: G[row, ix(ni)] += sg * g_m
+                    if ix(ng) >= 0: G[row, ix(ng)] -= sg * g_m
+        elif t == 'OTA':
+            _, _, np_, nm_, no, ng, g_m = e
+            for row, sg in ((ix(no), -1), (ix(ng), 1)):
+                if row >= 0:
+                    if ix(np_) >= 0: G[row, ix(np_)] += sg * g_m
+                    if ix(nm_) >= 0: G[row, ix(nm_)] -= sg * g_m
         elif t == 'C':
             u = unit(ix(e[2])) - unit(ix(e[3]))
             Ucols.append(u); Qrows.append(e[4] * u); states.append(f'C {e[1]}')
@@ -166,6 +182,8 @@ def element_nodes(e):
     if e[0] in ('X', 'XL'): return [n for w in e[2] for n in w[:2]]
     if e[0] == 'F': return [e[2], e[3]]
     if e[0] == 'REG': return [e[2], e[3], e[4]]
+    if e[0] == 'VCA': return list(e[2:5])
+    if e[0] == 'OTA': return list(e[2:6])
     return []
 
 

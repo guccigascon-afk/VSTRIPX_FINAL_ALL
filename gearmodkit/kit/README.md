@@ -12,10 +12,11 @@ J1  EDGE     IO      1=IN 2=OUT 3=0V 4=V+ 5=V-     # khai node vào/ra/nguồn; 
 R1  R        10k     1=IN 2=N1                     # R, C, L: pin 1, 2
 P1  POT      10kA    HI=N1 W=OUT LO=0V             # RHEOSTAT/TRIMMER 2 pin: 1, 2 · đuôi A = log, B = tuyến tính
 SW1 SWITCH   SPDT    C=OUT HI=N9 LO=-              # `-` = không nối; DPDT khai SW1a, SW1b
+SW4a60 SWITCH 4x6    C=IN HI=N2                 # công tắc xoay: cực a, nấc 60, mỗi tiếp điểm một dòng; BOM vẫn là một SW4
 D1  DIODE    1N4148  A=N1 K=0V                     # TRỊ = tên .model trong spice/models.lib
 U1  OPA2134  OPA2134 1=OUT 2=INV 3=NINV 4=V- 8=V+  # op-amp kép: nửa A 1/2/3, nửa B 7/6/5 · đơn: 6/2/3
 ```
-Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không dùng thì xóa khỏi dòng `J1` (nếu không `lock` báo `floating net`); đất là `0V` hoặc `GND`. Điện áp nguồn: hai dòng `V+`, `V-` trong `sync_map.tsv` (node, `-`, ghi chú, nguồn, volt). Mỗi `.model` cần tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<nguồn>`. Kiểu khác (BJT, JFET, XFMR, đèn, VCA…): xem netlist mẫu `fixtures/ts500_r2/` (project gear thật `VDLTS500_0_1_6` đã chuyển sang `gmk-gears`).
+Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không dùng thì xóa khỏi dòng `J1` (nếu không `lock` báo `floating net`); đất là `0V` hoặc `GND`. Điện áp nguồn: hai dòng `V+`, `V-` trong `sync_map.tsv` (node, `-`, ghi chú, nguồn, volt). Mỗi `.model` cần tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<nguồn>`. Kiểu khác (BJT, JFET, XFMR, đèn, VCA…): xem netlist mẫu `fixtures/ts500_r2/TS500.net` ở thư mục gốc của gói, cạnh `kit/` (công tắc, biến áp, op-amp).
 
 ## Netlist → plugin (không viết C++)
 
@@ -104,6 +105,7 @@ extra/hph_check.py <plugin.vst3> --root P [--save P/evidence/hph.txt]   # soi VS
 extra/s1_check.py bom-parse <partslist.pdf|.txt|.csv> -o BOM.csv [--board B]    # S1 parts list của hãng -> BOM.csv; đọc hết các dòng `not read`
 extra/s1_check.py bom-diff <net> <BOM.csv> --board B [--allow [B.]REF:NET=BOM,..] [--ignore REF,..] [--ignore-file scope.tsv]    # S1 netlist vs BOM; scope.tsv: `C20-C28 <lý do>` mỗi dòng, linh kiện ngoài phần mô hình
 extra/s1_check.py op-compare <net> <tp.tsv> --mode dk|spice --models lib --map m [--tol 0.1]            # S1 điểm DC vs test point
+extra/s1_check.py read2 <schematic.pdf> --bom <BOM.csv> -o read2.net   # S1 đọc bản vẽ lần 2 từ nét vector
 extra/s1_check.py lvs <net> <net đọc lần 2> [--board B] [--save evidence/netgen.txt]      # S1 hai lần đọc schematic có ra cùng một mạch (netgen-lvs)
 gmk.py dk gr | spice gr <net> --models lib --map m --in A --out B [--lo -30 --hi 0 --atk .. --rel ..]   # compressor: gr_ss, tau63
 gmk.py selftest

@@ -103,7 +103,7 @@ def dk_setup(net, opt, prune_dead=True):
     vs += [(f'rail {r}', r, None, 0.0, v) for r, v in fx.items() if r in netnodes and r not in gnd]
     anyn = next((n_ for n_ in sorted(netnodes - gnd) if n_ != '-' and not n_.startswith('?') and S_ok(n_, el)), None)
     if not anyn and (not pin[0] or not po[0]): sys.exit('FAIL dk: no valid node found in netlist')
-    nl_opamps = set(); op_pole = {}; gen_op = []; no_pole = []; lib_subs = subckts(opt['--models'])[1] if opt['--models'] else {}
+    nl_opamps = set(); op_pole = {}; gen_op = []; sub_op = []; no_pole = []; lib_subs = subckts(opt['--models'])[1] if opt['--models'] else {}
     for ref, (typ, val, pins) in rows.items():
         if typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
             is_dual = (typ in OPAMP2 or val in OPAMP2)
@@ -113,6 +113,7 @@ def dk_setup(net, opt, prune_dead=True):
                 card = cards[val.upper()][1]; op_p.update(card); lack = [f'{q} {op_p[q]:g}' for q in ('A0', 'GBW') if q not in card]
                 if lack: no_pole.append(f'{ref} {val} {" ".join(lack)}')
             elif opt['--models'] and val.upper() not in lib_subs and typ.upper() not in lib_subs: gen_op.append(f'{ref} {val}')
+            elif opt['--models']: sub_op.append(f'{ref} {val}')
             op_pole.update({f'{ref}{h}': (op_p['A0'], op_p['GBW']) for h in 'AB'})
             vhr_ = op_p['VHR']
             if pins.get(vpp_pin) in fx and pins.get('4') in fx and fx[pins[vpp_pin]] > fx[pins['4']] + 2 * vhr_:
@@ -204,6 +205,7 @@ def dk_setup(net, opt, prune_dead=True):
             + (f' | pruned signal-dead: {len(dead_refs)}' if dead_refs else '')]
     if wm: head.append('# ' + wm)
     if gen_op: head.append(f'# WARN op-amp with no .model OPAMP and no .subckt in the lib: generic A0 {A0:g} GBW {GBW:g} (no source): {", ".join(gen_op)}')
+    if sub_op: head.append(f'# WARN op-amp with .subckt only (no .model OPAMP card); dk uses generic A0 {A0:g} GBW {GBW:g} (no source): {", ".join(sub_op)}')
     if no_pole: head.append(f'# WARN op-amp card without A0 or GBW, the value of the kit is used (no source): {", ".join(no_pole)}')
     if unsup: head.append(f'# FAIL not modelled in dk (OPEN): {", ".join(unsup)}')
     return dict(model=model, head=head, ix=ix, m=m, devs=devs, el=el, vs=vs, unsup=unsup, ppc=ppc, f=f, po=po, grid_bias=bias)

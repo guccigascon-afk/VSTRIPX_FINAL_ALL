@@ -3,9 +3,37 @@
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
 ## Chưa phát hành — vá theo bài thi MP566 25/12 (dừng ở S4)
+- **26/12, after the re-audit of `3b2ca48` (NO-GO, 3 High) and the 1176LN exam:** (1) more than 8 pot elements: `setPotsRt` put the old value back without a word, every gate passed with dead knobs; the runtime now keeps 32 live and `dk emit`/`dk partition` refuse more (`test_d4_rt_pot_ydc.py`, 10 elements: 0.0108991824 stayed, now 0.00114715412 = fresh build). (2) `superseded/`: a first `hph_check.py` run that timed out, was cut or could not count heap calls no longer blocks a clean rerun; a pluginval FAILED in the same file as a passing hph report blocks again. (3) `sources fetch`: a page that sends on to another page is not logged as that page, the new URL is named.
+- `anchor`: dòng `out_dbu` kèm `at=out` bị từ chối (tự so mức với chính nó, luôn PASS). `anchor specs` không đoán p-p, "10 dB below", dải trị, cân bằng kênh: nêu ra là chưa đọc. `test_anchor`, `test_anchor_specs`.
+- `sources attach`: trang bị chuyển sang địa chỉ khác thì không ghi là đã mở; file trong thư mục phải tự nêu URL. `s1_check.py lvs` từ chối hai bản đều do `read2` sinh ra hoặc bản `INCOMPLETE`. `test_sources_connector`, `test_read2`.
+- `check --release` đọc cả `superseded/`: pluginval, hph, wrapper FAIL trên đúng plugin đang phát hành thì chặn; os-pick FAIL trên netlist đang khóa thì in ra, không chặn. `test_hph_validator`.
+- `sources fetch --plan`: trang không có từ khóa của chỗ thiếu thì ghi `NOT_FOUND`, dù trích dẫn đúng; `--quote` ngắn hơn 20 ký tự thì FAIL. `test_sources_fetch`, `test_s0_s1_hardening`.
+- `freeze --decisions X` dùng đúng sổ X khi dự án có hai sổ; `1MEG` đọc được; R, C, L trị không đọc được thì FAIL; tải Highway thử lại 3 lần. `test_freeze_two_decisions`, `test_s0_s1_hardening`.
+- [phòng] `sources add` nhận đường dẫn tính từ `--root` hoặc từ thư mục đang đứng; không thấy thì FAIL nêu cả hai chỗ đã tìm. `test_sources_connector path`.
+- [phòng] `gmk.py init --gear "1176LN"`: tên trên máy vào tựa sổ, `sources plan` và `anchor specs` tìm theo tên đó chứ không theo tên plugin; sổ có sẵn thì chỉ cảnh báo. `test_sources_connector gear`.
+- [phòng] Từ khoá nguồn khớp cả khi trang viết có dấu cách hoặc gạch nối (`VTB9045` = `VTB 9045`); `to 220 V` không phải `TO220`. `test_sources_connector keyword`.
+- [phòng] `sources plan` không còn lấy link đăng nhập, chia sẻ, tìm kiếm, quảng cáo trong trang đã lưu làm việc phải mở; trang đã `attach` tính là xong. `test_sources_connector leads`.
+- [phòng] `sources attach <lớp> FILE|THƯ_MỤC...` đọc thẳng JSON của Firecrawl, TinyFish, Bright Data, Parallel, Apify: tự lấy URL, chữ, nhiều trang một lệnh, mỗi trang một `--quote`; đoạn trích, kết quả tìm kiếm, HTTP lỗi, trang đăng nhập, JSON hỏng vẫn FAIL. `test_sources_connector connector`.
+- [phòng] `sources attach` nhận PDF (hoặc thư mục PDF): tự rút chữ, giữ file ở `sources/docs/`, ghi manifest kèm trang có câu trích; bản vẽ, bản quét không có chữ thì giữ file nhưng không ghi là đã mở (rc 2); PDF trắng, hỏng vẫn FAIL. Trước đây byte thô của PDF được nhận là chữ. `test_sources_connector pdf`.
+- [phòng] `sources fetch` bị mạng của chính máy này chặn: in sẵn lệnh connector cho đúng URL (PDF: lấy file gốc; trang: lấy chữ) và lệnh `sources attach` kèm `--quote`, `--plan` đã gõ. `test_sources_connector blocked`.
+- [phòng] `sources attach`: kết quả connector tự báo hỏng (`success: false`, `error`, mã HTTP dạng số hoặc chữ, `status` lạ) ở tầng nào cũng FAIL dù có chữ đi kèm; trang tốt bên cạnh vẫn ghi; đọc được JSON thật của Apify web-fetch. `test_sources_connector failed`.
+- [phòng] `sources add` không còn lặng lẽ thay file và sha256 của một id đã có: FAIL, nêu sha cũ; thay thật thì `--new-version "<lý do>"`, sha cũ và lý do ở lại trong dòng. `test_sources_connector version`.
+- [phòng] `sources add --url U` giữ địa chỉ trong ghi chú (manifest cũ vẫn đọc được); `sources check` nêu từng file mất kèm URL và lệnh; `sources refetch [id [FILE]]` tải lại, chỉ nhận đúng sha256 đã ghi, bản khác thì báo và để riêng. `test_sources_connector handover`.
+- [phòng] Một luật cho sổ nguồn trống và sổ đã ghi: thiếu lớp nguồn chỉ `--release` mới chặn, S0/S1/`check` nêu tên lớp còn thiếu; bằng chứng sai thì FAIL ngay. `test_friction_gates coverage`.
+- [phòng] `op-compare` không có `tol_v`, `--tol`, `--rel`: dùng luật `tp_v` của `anchor` (0,1 V hoặc 5 %, lấy số lớn), in luật ra. `test_friction_gates tolerance`.
+- [phòng] `bom-diff`: linh kiện có trong netlist mà danh sách hãng không có thì in sẵn dòng cần thêm vào `BOM.csv`. `test_friction_gates scope`.
+- [phòng] `spice op`, `dk op`: in tên và công suất của transistor, diode từ 0,1 W trở lên (khoảng +20 °C ở vỏ TO-92, 200 °C/W theo datasheet onsemi) vì card đo ở 25-27 °C. `test_friction_gates heat`.
 - `sources add` tự chép file ngoài project vào `sources/`; trùng tên khác nội dung thì từ chối. `test_exam_rows`.
 - `sources plan` tìm theo từng linh kiện trong `sources/BOM.csv` (biến áp: bản của hãng và bản cũ ở nhà phân phối; đèn; op-amp) và theo họ mạch: Gate `- family:` hoặc `# <donor> → <máy>`. `stage check S1` nêu tên biến áp, đèn chưa ai mở datasheet. `test_sources_plan`.
 - `gmk.py anchor specs`: số hãng in (đáp tuyến, méo, gain, mức vào/ra) thành dòng `targets.tsv`; `stage check S0` nêu số chưa có dòng, bỏ thì ghi `# skip ...: lý do`. `test_anchor_specs`.
+- `anchor`: dòng `out_dbu` có `ref_f=<Hz>` = đáp tuyến so với tần số đó, chạy được qua transistor; cond `at=out` = mức hãng in ở ngõ ra, mạch không tới mức đó thì FAIL. `test_anchor`.
+- `anchor specs` viết đáp tuyến bằng `out_dbu;ref_f=1000` ở -60 dBu (hết `fr_db` bị từ chối với transistor), mức ra bằng `at=out`; `stage check S0` nhận đúng dạng đó. `test_anchor_specs`.
+- `anchor specs`: hai tài liệu cùng máy in khác nhau thì in `CONFLICT` kèm hai nguồn, dòng chờ chọn là `# CHOOSE M..`; `> 0.5%` đối `less than 0.5%` thì lấy bản đọc được, có ghi. Mức in ở ô xuống dòng được đọc. `test_anchor_specs`.
+- `anchor specs`: PDF không có lớp chữ được nêu tên, số trang và lệnh kế (rc 1, S0 cũng đòi); `--ocr` đọc bằng tesseract, dòng ra là `# OCR M..` chờ so với trang. `test_anchor_specs`.
+- `anchor specs`: số trong bài forum, bài review chỉ được nêu, không thành dòng; phép cộng thì lấy số sau `=`. `test_anchor_specs`.
+- `anchor specs`: bảng đo của hãng (`Output voltage (VAC)`, `TP1 = 1.4 VAC`, `Test Point | VDC`) thành `out_dbu`, `tp_v` kèm điều kiện; số của người đọc, thiếu mức vào, chữ dính nhau thì bỏ và đếm. `test_anchor_specs`.
+- `anchor specs`: tên máy khớp cả khi tài liệu viết gạch nối hay cách (`LA-2A`), không khớp khi nằm trong từ hay số khác. `test_anchor_specs`.
+- `;set=<núm, công tắc>` hỏi ở `stage check S1` (tên dòng, tên linh kiện trong netlist), không hỏi ở S0. `test_anchor_specs`.
 - `tools/extra/pdf_curve.py`: đọc nét vector trong PDF ra CSV, không cần trình duyệt. `test_pdf_curve`.
 - Card `Z5V1` (Motorola DL150, UNVERIFIED: một `NBV` không theo hết gối, dòng lệch tới 78 %). `test_card_z5v1`.
 - `spice`: zener bị tách diode giữ `CJO/VJ/M/TT` của card, thiếu thì 10 pF; hai zener đối đầu hết kẹt `Timestep too small`. `test_exam_rows`.
@@ -19,6 +47,12 @@
 - Mỗi `MODEL GAP` mới phải có số của chính nó trong sổ; dòng cũ không che được. `test_exam_rows`.
 - `audit-4b` so với Oracle 16x (trước 8x): project cũ phải chạy lại `audit-4b` (dòng `# cmd` của từng file), không thì `freeze` báo DRIFT. `test_n7_oracle_os`.
 - `freeze` nhận `--decisions F`; `gmk.py run --decisions F` nay đóng băng đúng sổ đó. `test_freeze_stop`, `test_gmk_run`.
+- `scope.tsv`: `R1 R2 lý do` (cách bằng dấu trắng) là FAIL, in sẵn dòng đúng `R1,R2 lý do`; trước đây R2 lẫn vào lý do mà không báo. `test_s1_check`.
+- `bom-diff`: các dòng `SW4<cực><nấc>` (`SW4b60 SWITCH 4x6`) là một SW4 của BOM, hết phải liệt kê vào `--ignore`; nhiều cực hoặc nấc hơn BOM ghi thì FAIL. `test_s1_check`.
+- `bom-parse`: dòng thứ hai là đồ cơ khí (`Q6 heatsink 13 K/W`, đế, ốc) không còn thành "two values", in ghi chú; chân test `TP*` ghi số lượng theo số ref, số in khác vẫn được nêu. `test_bom_parse`.
+- `s1_check.py read2`: đọc bản vẽ lần 2 từ nét vector của PDF ra netlist cho `lvs`; chỗ không đọc được (ảnh quét, trang không có chấm nối, chân không số, hình lạ) là dòng `EYE`, rc 1, kèm dòng nháp để điền bằng mắt. `test_read2`.
+- `lvs` coi `C_BP` là `C`, `D` là `DIODE`: hai tên của một ký hiệu trên bản vẽ. `test_read2`.
+- README chỉ đúng chỗ netlist mẫu `fixtures/ts500_r2/TS500.net` (gói slim có sẵn, ở thư mục gốc cạnh `kit/`) và có dòng mẫu cho công tắc xoay.
 
 ## 0.16.31 (25/12) — nâng cấp sau bài thi MP566 lượt A: bớt làm tay, bịt PASS giả
 Chưa có số dòng làm tay mới: phải đợi lượt thi cuối. Test nêu tên nằm trong `kit/tests/`.

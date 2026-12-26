@@ -522,11 +522,12 @@ def _validate_hph(body, bn):
     if len(head) != 1: return [f'{bn} was not written by tools/extra/hph_check.py']
     errs = [f'{bn} {l}' for l in re.findall(r'^(?:FAIL |=> FAIL).*', body, re.M)]
     if head[0] not in ('0', '1'): errs.append(f'{bn} hph ended with rc {head[0]}')
-    if len(reports) != 1 or not m: return errs + [f'{bn} holds {len(reports)} whole hph report(s), expected 1']
+    if len(reports) != 1 or not m: errs.append(f'{bn} holds {len(reports) if m else 0} whole hph report(s), expected 1')
+    if len(reports) != 1: return errs      # a cut report still holds the numbers above the cut
     if not re.search(r'^=> PASS\s*\Z', body, re.M) and not errs: errs.append(f'{bn} does not end with => PASS (cut file?)')
     rows = [(c.strip(), b == 'PASS', t) for b, c, t in re.findall(r'^\s*\[(PASS|FAIL)\] ([^|\n]*)\|[^\n]*\n\s*-> ([^\n]*)', body, re.M)]
     n_bad = sum(not ok for _, ok, _ in rows)
-    if sorted(c for c, _, _ in rows) != HPH_CHECKS or m.groups() != (str(len(rows) - n_bad), str(len(rows)), str(n_bad)):
+    if m and (sorted(c for c, _, _ in rows) != HPH_CHECKS or m.groups() != (str(len(rows) - n_bad), str(len(rows)), str(n_bad))):
         errs.append(f'{bn} the {len(rows)} check(s) and `{m.group(0)}` do not match the 9 checks of hph 0.2.0')
     det = ' | '.join(t for _, _, t in rows)
     for label, rx, cap in (('block-size', r'Max delta across block sizes: ([^\s|]+)', HPH_BLOCK_MAX), ('post-reset', r'post-reset max sample delta: ([^\s|]+)', HPH_RESET_MAX)):
@@ -542,6 +543,17 @@ def _validate_hph(body, bn):
     bad = [c for c, ok, t in rows if not ok and not (heap and not any(heap) and c == 'Real-Time Safety')]
     if bad: errs.append(f'{bn} hph [FAIL]: {", ".join(bad)}')
     return errs
+
+def hph_measured(body):
+    """Failures that this report of hph_check.py measured: a number over its limit, a [FAIL] row, a crash. A run that never started, was stopped or cut has none -> [error]"""
+    if '=== Validation Report: ' in body and not re.search(r'^Summary: ', body, re.M):
+        body = re.sub(
+            r'^(?!#)[^\n]*(?:across block sizes|sample delta):\s*[-+]?(?:\d+\.\d*[eE][-+]?|\d+[eE][-+]?|\d+\.)\s*\n*((?:^(?:FAIL |=> ).*\n?)*)\Z',
+            r'\1', body, count=1, flags=re.M,
+        )      # only drop the last line when cut mid-number (e.g. 0.00e, 9.0e-, 1.); keep complete numbers (1.04, 2, 1.5, 1.04e0, NaN, inf, NaNs: 3)
+    heap = re.search(r'^# heap calls inside', body, re.M); num = r'[-+]?(?:nan|inf|\d+\.?\d*(?:e[-+]?\d+)?)'
+    rx = rf'ended with rc (?:-(?:4|6|7|8|10|11)|\d{{9,}})$|difference {num} \(limit|NaNs: |thread violation|heap call\(s\)|hph \[FAIL\]: ' + ('' if heap else '(?!Real-Time Safety$)')
+    return [e.strip() for e in _validate_hph(re.sub(r'^(?:FAIL |=> ).*\n?', '', body, flags=re.M), '') if re.search(rx, e, re.I)]
 
 def release_verdict_bad(path, decisions_text, cited=False):
     """L45/C1/C3. -> [msg] for an evidence file holding a failing/incomplete verdict line unless ACCEPTed in the last block of DECISIONS.md with matching sha256.

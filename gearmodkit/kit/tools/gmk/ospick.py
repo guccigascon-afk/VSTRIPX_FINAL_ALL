@@ -195,7 +195,7 @@ def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_
     from scipy.signal import resample_poly
     from gmk.dk import dk_setup
     fs = 48000; n = int(fs * 1.5); w = slice(n - fs - 2400, n - 2400); amp = lambda lev: np.sqrt(2.0) * 0.7745966692414834 * 10.0 ** (lev / 20.0)
-    hot = 20 * np.log10(2 * vin * 10.0 ** (input_gain_db / 20.0) / amp(0.0)); lv = sorted({round(x, 2) for x in (*levels, max(hot, max(levels)))}); cases = [(sn, l) for l in reversed(lv) for sn in sigs]
+    hot = 20 * np.log10(2 * vin * 10.0 ** (input_gain_db / 20.0) / amp(0.0)); lv = sorted({round(float(x), 2) for x in (*levels, max(float(hot), max(levels)))}); cases = [(sn, l) for l in reversed(lv) for sn in sigs]
     refs_ = []
     for d_ in dk_setup(net, {**opt, '--set': posn[0], '--linearize': ''})['devs']:
         if d_['kind'] != 'CORE' and d_['ref'] not in refs_: refs_.append(d_['ref'])
@@ -276,7 +276,7 @@ def _onset(net, opt, st, top=10.0):
     from gmk.dk import dk_setup
     u = np.sin(2 * np.pi * np.arange(6 * 64) / 64)        # 6 periods from the operating point, the last 2 are read
     try: m = dk_setup(net, {**opt, '--set': st, '--linearize': '', '--f': '1000', '--ppc': '64'})['model']
-    except (SystemExit, Exception): return None           # only advice: the Oracle that follows builds the same circuit and says what is wrong with it
+    except (Exception, SystemExit): return None           # only advice: the Oracle that follows builds the same circuit and says what is wrong with it
     def out(a): bad = m.stats['fail']; y = m.run(a * u)[-128:]; return None if m.stats['fail'] > bad or not m.dc_ok else y
     y0 = out(1e-5)
     if y0 is None or not (g := float(y0.max() - y0.min()) / 2e-5) > 0: return None

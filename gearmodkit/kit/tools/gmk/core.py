@@ -32,16 +32,20 @@ def json_schema_v1(command, passed, *, status=None, exit_code=None, **extra):
     return out
 
 _CLI_TIMEOUT = None
+MAX_TIMEOUT = 86400.0
 
 def set_cli_timeout(val):
     global _CLI_TIMEOUT
     try:
         t = float(val)
-        if not math.isfinite(t) or t <= 0:
-            raise ValueError('timeout must be > 0')
+        if not math.isfinite(t) or t <= 0 or t > MAX_TIMEOUT:
+            raise ValueError(f'timeout must be > 0 and <= {MAX_TIMEOUT:g}')
         _CLI_TIMEOUT = t
     except (TypeError, ValueError):
         raise SystemExit(f'FAIL invalid --timeout value: {val!r}')
+
+def cli_timeout():
+    return _CLI_TIMEOUT
 
 def effective_timeout(default=120.0):
     if _CLI_TIMEOUT is not None:
@@ -50,10 +54,11 @@ def effective_timeout(default=120.0):
     if env:
         try:
             t = float(env)
-            if math.isfinite(t) and t > 0:
+            if math.isfinite(t) and 0 < t <= MAX_TIMEOUT:
                 return t
         except ValueError:
             pass
+        raise ValueError(f'FAIL invalid GMK_TIMEOUT value: {env!r} (must be a finite number > 0 and <= {MAX_TIMEOUT:g})')
     return float(default)
 
 def mem_ceiling_mb(default=4096):
@@ -77,7 +82,7 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
     try:
         r = subprocess.run(argv, timeout=eff, capture_output=capture_output, text=text, check=check, **run_kw)
         if mem and r.returncode and re.search(r"(can|couldn|cannot).{1,3}allocate|out of memory", r.stderr[-2000:] + r.stdout[-2000:], re.I):
-            held = os.name != 'nt' and subprocess.run(['/bin/sh', '-c', 'ulimit -v "$0"', str(mb * 1024)], capture_output=True).returncode == 0      # Windows has no ceiling, macOS may refuse it
+            held = os.name != 'nt' and subprocess.run(['/bin/sh', '-c', 'ulimit -v "$0"', str(mb * 1024)], capture_output=True, timeout=10).returncode == 0      # Windows has no ceiling, macOS may refuse it
             r.stderr = f'FAIL {os.path.basename(cmd[0])} ran out of memory: ' + (f'ceiling {mb} MB per run (GMK_MEM_MB=<MB> sets another)' if held else 'the machine\'s own limit, no ceiling was set by the kit')
             r.returncode = EXIT_TOOL_ERROR
             if exit_on_error:
@@ -485,10 +490,12 @@ def manifest_scan():
 
 STAMP_PREFIX = '# dsp sha256 '
 
-def dsp_stamp_line(root='.'):
+def dsp_stamp_line(root='.', decisions=None):
     """The evidence header line the tools write: `# dsp sha256 <file>=<8hex> ...`, or a `# dsp stamp: none (<why>)` line
     (a release then FAILs on it). Computed from the Gate of the ledger found in `root`."""
-    dec, err = find_ledger(root, None)
+    if decisions is None:
+        decisions = os.environ.get('GMK_DECISIONS') or None
+    dec, err = find_ledger(root, decisions)
     if err: return f'# dsp stamp: none ({err})'
     with open(dec, encoding='utf8') as fh: files, errs = dsp_stamp(root, gate_cfg(fh.read()))
     if files is None or errs: return f'# dsp stamp: none ({"; ".join(errs)})'
@@ -695,12 +702,13 @@ def parse_dk_circuit_line(path):
 
 def _cap_audit(root):
     """-> (n_claim_lines, [problems]) K-A.3; used by `check`."""
-    import re
+    import re, unicodedata
     files = [os.path.join(root, f) for f in ('STATE.md', os.path.join('docs', 'HANDOFF.md'), 'DECISIONS.md') if os.path.isfile(os.path.join(root, f))]
     led = find_ledger(root, None)[0]     # 0.16.2: also the Gate's own ledger (DECISIONS_X.md, docs/DECISIONS_*.md), not only a file named DECISIONS.md
     if led and os.path.isfile(led) and led not in files: files.append(led)
-    claim = re.compile(r'NOT RUN|không thể|chưa chạy được|thiếu extension|không có log|no log', re.I)
-    probe = re.compile(r'evidence/probe_\d{4}-\d{2}-\d{2}\.txt')
+    claim = re.compile(r'NOT\s+RUN|không\s+thể|chưa\s+chạy\s+được|chưa\s+chạy\s+ear|thiếu\s+extension|không\s+có\s+log|no\s+log', re.I)
+    probe = re.compile(r'(?:[A-Za-z]:)?(?:[^\s()`"\']*[/\\])?evidence[/\\]probe_\d{4}-\d{2}-\d{2}\.txt')
+    valid_probe = re.compile(r'evidence/probe_\d{4}-\d{2}-\d{2}\.txt')
     logs = []
     for dp, dn, fn in os.walk(root):
         dn[:] = [d for d in dn if d not in ('.git', 'node_modules')]
@@ -708,17 +716,29 @@ def _cap_audit(root):
             fp = os.path.join(dp, f)
             if 'pluginval' in f.lower() and f.lower().endswith(('.txt', '.log')):
                 logs.append(os.path.relpath(fp, root))
+    from gmk.gate.approvals import _inside
     bad, n = [], 0
     for f in files:
         fp = f
         for ln, l in enumerate(read_text(fp).splitlines(), 1):
-            if not claim.search(l): continue
+            l_norm = unicodedata.normalize('NFC', l)
+            if not claim.search(l_norm): continue
             n += 1; tag = f'{os.path.basename(fp)}:{ln}'
-            cited = probe.findall(l)
-            if not cited: bad.append(f'{tag}: claim without probe citation: {l.strip()[:90]}')
+            cited = probe.findall(l_norm)
+            if not cited: bad.append(f'{tag}: claim without probe citation: {l_norm.strip()[:90]}')
             else:
                 for c in cited:
-                    if not os.path.isfile(os.path.join(root, c)): bad.append(f'{tag}: cited probe missing: {c}')
-            if re.search(r'không có log|no log', l, re.I) and re.search(r'pluginval', l, re.I) and logs:
+                    c_norm = re.sub(r'^(?:\./)+', '', c.replace('\\', '/'))
+                    if '../' in c_norm or c_norm.startswith('/') or os.path.isabs(c) or not valid_probe.fullmatch(c_norm):
+                        bad.append(f'{tag}: invalid probe path: {c}')
+                        continue
+                    p = os.path.join(root, c_norm)
+                    if not _inside(root, os.path.realpath(p)):
+                        bad.append(f'{tag}: cited probe escapes root: {c}')
+                    elif not os.path.isfile(p):
+                        bad.append(f'{tag}: cited probe missing: {c}')
+                    elif os.path.getsize(p) <= 0:
+                        bad.append(f'{tag}: cited probe empty: {c}')
+            if re.search(r'không\s+có\s+log|no\s+log', l_norm, re.I) and re.search(r'pluginval', l_norm, re.I) and logs:
                 bad.append(f'{tag}: says no pluginval log but found: {", ".join(logs[:3])}')
     return n, bad

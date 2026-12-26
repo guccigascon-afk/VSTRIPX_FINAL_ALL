@@ -12,7 +12,7 @@ def build_heap_counter(folder):
     """hph_heap.c -> hph_heap.so in `folder` (LD_PRELOAD library). False: not Linux, or no compiler."""
     cc = shutil.which('gcc') or shutil.which('cc') or shutil.which('clang')
     if not sys.platform.startswith('linux') or not cc: return False
-    r = subprocess.run([cc, '-O1', '-shared', '-fPIC', '-o', 'hph_heap.so', os.path.join(HERE, 'hph_heap.c'), '-ldl'], cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    r = subprocess.run([cc, '-O1', '-shared', '-fPIC', '-o', 'hph_heap.so', os.path.join(HERE, 'hph_heap.c'), '-ldl'], cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
     if r.returncode: print('WARN hph_heap.c did not compile: ' + r.stderr.strip()[-300:], file=sys.stderr)
     return r.returncode == 0
 
@@ -39,8 +39,9 @@ def main(a):
     if len(a) != 1 or a[0].startswith('-'): print(__doc__, file=sys.stderr); return 2
     if not os.path.isdir(opt['--root']): print(f'FAIL no such project: {opt["--root"]}', file=sys.stderr); return 2
     if opt['--save'] and os.path.isdir(opt['--save']): print(f'FAIL --save {opt["--save"]} is a folder', file=sys.stderr); return 2
-    try: limit = float(os.environ.get('GMK_TIMEOUT') or 300)
-    except ValueError: print('FAIL GMK_TIMEOUT is not a number of seconds', file=sys.stderr); return 2
+    from gmk.core import effective_timeout
+    try: limit = effective_timeout(300.0)
+    except ValueError as e: print(str(e), file=sys.stderr); return 2
     if not os.path.exists(a[0]): print(f'FAIL no such plugin: {a[0]}', file=sys.stderr); return 2
     plugin, name = os.path.abspath(a[0]), os.path.basename(os.path.abspath(a[0]))
     exe = os.path.abspath(os.environ['HPH']) if os.environ.get('HPH') else shutil.which('hph')

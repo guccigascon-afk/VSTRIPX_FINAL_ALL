@@ -277,3 +277,7 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 - 25/12 11:30 NZ (NGUYÊN VĂN): "repo thế nào, các file ra sao ? workspace ở đâu? nếu bị hết quota thì đợi sang năm à ? bàn giao ra sao ? note ở đâu ? sổ làm việc ở đâu ? commit chưa? push chưa ?" -> sổ này là bản gốc, mỗi mục một commit và đẩy ngay.
 
 - 25/12 11:56 NZ (NGUYÊN VĂN): "thôi dừng lại em ơi, anh bỏ cuộc, em đẩy hết lên github, dừng mọi thứ lại, anh không đủ quota dùng ở đây, anh không thể đợi đến năm sau được, hoặc em nghĩ thế nào tốt nhất, chứ anh muốn bỏ cuộc quả" -> dừng, đẩy hết lên GitHub, bàn giao ở sổ chặng 3.
+
+- 25/12 19:46 NZ (NGUYÊN VĂN): "Kiểm việc gemini làm trước, setup environment, làm việc theo nhóm, subagents" -> cả 5 PR 55–59 bị 4 auditor trả NO-GO, vá xong, full CI 3/3 trên `2e10101`.
+
+- 25/12 22:07 NZ (NGUYÊN VĂN): "Được, tôi giao cho bạn take over, không bỏ cuộc, kiểm plan và goal, mọi thứ có đang align không, xem user prompts [...] Luôn luôn kiểm tra hối thúc nhân viên, soi mói, giám sát, bắt đưa raw output log lệnh chạy thật, nguồn sơ cấp cho mọi claim. Cả bạn cũng thế. Làm việc có hệ thống, nhìn trước nhìn sau, không để cả team ngồi nhìn nhau đợi 1 thằng CI xanh xong vá xong lặp đi lặp lại no result, wasting time and tokens. Be ambitious, dont ignore the skills loaded, or available connectors" -> gộp #59 (`361d2d4`, chứa đủ 55–58); lấy ba phòng thi mù làm đường găng: ba người vá chỗ vướng lặp lại, một agent lạ làm tiếp 1176LN từ S1, chạy cùng lúc.

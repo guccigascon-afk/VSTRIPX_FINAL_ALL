@@ -24,8 +24,9 @@ def main(a):
     dsp, root = os.path.abspath(a[0]), opt['--root']; build = os.path.join(dsp, 'build', 'plugin'); cache = os.path.join(build, 'CMakeCache.txt')
     if not os.path.isfile(os.path.join(dsp, 'CMakeLists.txt')): print(f'FAIL no CMakeLists.txt in {a[0]}', file=sys.stderr); return 2
     if not os.path.isdir(root): print(f'FAIL no such project: {root}', file=sys.stderr); return 2
-    try: limit = float(os.environ.get('GMK_TIMEOUT') or 3600)
-    except ValueError: print('FAIL GMK_TIMEOUT is not a number of seconds', file=sys.stderr); return 2
+    from gmk.core import effective_timeout
+    try: limit = effective_timeout(3600.0)
+    except ValueError as e: print(str(e), file=sys.stderr); return 2
     for h in HARNESS:
         p = os.path.join(dsp, 'tests', os.path.basename(h))
         if not os.path.isfile(p) or read_text(p) != read_text(h): print(f'FAIL {p} is not the one of this kit: cp {shlex.quote(h)} {shlex.quote(p)}\n=> FAIL'); return 1

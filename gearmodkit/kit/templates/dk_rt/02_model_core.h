@@ -1,7 +1,9 @@
+class InnerSteps;                                                                // 04b_inner_steps.h
 class Model {
+    friend class InnerSteps;
 public:
     static constexpr int kMaxCore = 4;
-    static constexpr int kMaxSmwPots = 8;
+    static constexpr int kMaxSmwPots = 32;                                 // pot elements that stay live; dk emit refuses more
     static constexpr int kMaxActive = 32;
     static constexpr double kSmwSpan = 0.25;
     static constexpr double kStepTol = GMK_DK_STEP_TOL;
@@ -242,6 +244,7 @@ public:
             ok = smwUpdateFrom(anchors[best]);
         }
         if (!ok) {
+            ++fails;                                                        // the knob did not move: never without a sign
             for (int g = 0; g < ngSave; ++g) pot[size_t(g)] = potPrev[g];
             return;
         }

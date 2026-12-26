@@ -18,7 +18,6 @@ GRADES = {'capture', 'ap_bench', 'service_manual', 'forum', 'spec_ceiling'}
 
 
 def _parse_cond(cond_str):
-    """Parse `;`-separated `key=val` condition tokens."""
     out = {}
     if not cond_str or cond_str.strip() == '-':
         return out
@@ -35,7 +34,7 @@ def _parse_cond(cond_str):
 
 
 def _res_err(metric, tgt_s, step_s):
-    """tol `res=<step>`: the published number is printed with that step. -> problem or None. A step coarser than the last digit typed in `target` would be a way to widen the gate."""
+    """tol `res=<step>` -> problem or None. A step coarser than the last digit of `target` would widen the gate."""
     try: step, tgt = Decimal(step_s), Decimal(tgt_s)
     except InvalidOperation: return f'invalid tol res={step_s!r} (expected a number, e.g. res=1)'
     if not step.is_finite() or step <= 0: return f'tol res={step_s} must be finite > 0'
@@ -45,7 +44,7 @@ def _res_err(metric, tgt_s, step_s):
 
 
 def parse_targets(path, root='.', manifest=None, kit_ledger=None):
-    """Parse targets.tsv -> (rows, errors). Enforces >=1 holdout row and src_id provenance."""
+    """-> (rows, errors)"""
     if not os.path.isfile(path):
         return [], [f'targets file missing: {path}']
     rows, errs = [], []
@@ -102,6 +101,8 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
         if metric in ('thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms') and in_dbu is None:
             errs.append(f'{tid}: metric {metric} requires numeric in_dbu')
         cond_d = _parse_cond(cond_s)
+        if metric == 'out_dbu' and cond_d.get('at', '').lower() == 'out':
+            errs.append(f'{tid}: at=out sets the level that out_dbu measures, the row would always pass: give in_dbu at the input')
         for ck in ('f', 'ref_f', 'lo', 'pre', 'atk', 'rel'):
             if ck in cond_d:
                 try:
@@ -131,9 +132,9 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
 
 
 def _tol_check(metric, meas, target, tol_raw):
-    """Return (passed, delta_str, tol_str, status_note)."""
+    """-> (passed, delta, tol, note)"""
     t_str = (tol_raw or '-').strip()
-    if t_str.startswith('res='):                          # max(kit default, half a step): the default check decides, or the reading rounds to the printed number
+    if t_str.startswith('res='):      # max(kit default, half a step)
         ok, d_s, t_s, note = _tol_check(metric, meas, target, '-')
         half = float(t_str[4:]) / 2.0; off = abs(meas - target); ok = ok or off <= half
         return ok, d_s, f'{t_s}, or half of {t_str}', note if ok else f'published number rounded to {t_str[4:]}: covers +-{half:g}, outside by {off - half:.2g}'
@@ -180,14 +181,13 @@ def _tol_check(metric, meas, target, tol_raw):
         ok = meas <= lim
         return ok, f'{meas - target:+.3f} dB', f'<= {lim:g} dB', ''
 
-    # tp_v
     tol = (abs(target) * t_num / 100.0) if is_pct else (max(0.1, 0.05 * abs(target)) if t_num is None else t_num)
     diff = meas - target
     return abs(diff) <= tol, f'{diff:+.4f} V', f'±{tol:.3g} V', ''
 
 
 def _load_targets(targets_path, root):
-    """-> (rows, errors) of targets.tsv checked against the Project and kit source ledgers."""
+    """-> (rows, errors), checked against both source ledgers"""
     manifest, m_errs = ({}, [])
     src_p = os.path.join(root, 'sources', 'manifest.tsv')
     if os.path.isfile(src_p):
@@ -199,7 +199,7 @@ def _load_targets(targets_path, root):
 
 
 def evaluate_anchor(net, targets_path, opt):
-    """Evaluate all rows in targets_path against net -> result dict."""
+    """-> result dict"""
     root = opt['--root']
     rows, errs = _load_targets(targets_path, root)
     if errs:
@@ -226,7 +226,6 @@ def evaluate_anchor(net, targets_path, opt):
         parts = [x for x in (base_sets, cond.get('set', '')) if x]
         return ','.join(parts)
 
-    # Pre-batch sweeps & cache linear/DC setups
     ac_cache = {}
     op_cache = {}
     gr_cache = {}
@@ -254,21 +253,21 @@ def evaluate_anchor(net, targets_path, opt):
                 errs.append(f'{r["id"]}: {m} needs --in and --out (CLI or cond)')
                 continue
             at_mode = c.get('at', 'in').lower()
-            key = (b, s, cl, ni, no, ld, rs, core, f_hz, at_mode)
+            key = (b, s, cl, ni, no, ld, rs, core, f_hz, at_mode, '128' if m == 'out_dbu' and 'ref_f' in c else 'auto')
             thd_groups.setdefault(key, []).append(r)
             row_meta[r['id']] = key
+            if key[10] != 'auto': thd_groups.setdefault(key[:8] + (float(c['ref_f']), *key[9:]), []).append(r)
 
     if errs:
         return {'ok': False, 'errors': errs, 'results': [], 'assumptions': sorted(set(assumptions))}
 
-    # Execute batched dk_sweep per unique THD/out_dbu condition
-    thd_vals = {}
+    thd_vals, short = {}, {}
     for key, grp in thd_groups.items():
-        b, s, cl, ni, no, ld, rs, core, f_hz, at_mode = key
+        b, s, cl, ni, no, ld, rs, core, f_hz, at_mode, ppc = key
         dk_opt = {
             '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
             '--models': base_models, '--load': ld, '--in': ni, '--out': no,
-            '--f': str(f_hz), '--per': 'auto', '--ana': '10', '--ppc': 'auto',
+            '--f': str(f_hz), '--per': 'auto', '--ana': '10', '--ppc': ppc,
             '--rs': str(rs), '--core': core, '--at': no if at_mode == 'out' else '',
             '--linearize': '', '--fit': opt.get('--fit', ''),
         }
@@ -276,7 +275,18 @@ def evaluate_anchor(net, targets_path, opt):
         per = per_auto(f_hz, 'auto')
         at = (dk_opt['--at'].split(',') + [None])[:2] if dk_opt['--at'] else None
         levels = sorted({r['in_dbu'] for r in grp})
-        sweep = dk_sweep(S, levels, per, 10, at)
+        if at:      # from the gain at -60 dBu, not while it clips
+            sweep = []; g0 = dk_sweep(S, [-60.0], per, 10)[0][2]
+            for lv in levels:
+                x, slope, last = lv - g0, 1.0, None
+                for _ in range(8):
+                    row = dk_sweep(S, [lv], per, 10, None, [math.sqrt(2) * 0.7746 * 10 ** (x / 20)])[0]
+                    if last: slope = (row[1] - last[1]) / (x - last[0])
+                    if abs(row[1] - lv) < 0.05 or slope < 0.03: break
+                    last = (x, row[1]); x += max(-20.0, min(20.0, (lv - row[1]) / slope))
+                if abs(row[1] - lv) > 0.3: short[(key, lv)] = row[1]
+                sweep.append(row)
+        else: sweep = dk_sweep(S, levels, per, 10)
         if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']:
             errs.append(f'dk sweep failed or non-convergent at f={f_hz:g}, set={s or "-"}')
         for lv, od, _g, h, settled, _amp in sweep:
@@ -306,6 +316,7 @@ def evaluate_anchor(net, targets_path, opt):
         if m in ('thd_pct', 'thd_max_pct', 'out_dbu'):
             t_p, o_d, settled = thd_vals[(row_meta[r['id']], r['in_dbu'])]
             meas = o_d if m == 'out_dbu' else t_p
+            if m == 'out_dbu' and 'ref_f' in c: meas -= thd_vals[(row_meta[r['id']][:8] + (float(c['ref_f']), *row_meta[r['id']][9:]), r['in_dbu'])][1]
             if not settled:
                 assumptions.append(f'{r["id"]}: harmonic window >0.3 dB unsettled')
         elif m == 'fr_db':
@@ -320,18 +331,18 @@ def evaluate_anchor(net, targets_path, opt):
                 k_ac = (b, s, cl, in_s, out_s)
                 if k_ac not in ac_cache:
                     sets_d = dict(kv.split('=', 1) for kv in s.split(',') if '=' in kv)
-                    register_opamps_from_lib(base_models)               # an op-amp known only by its .MODEL OPAMP card was OPEN here
+                    register_opamps_from_lib(base_models)
                     el, _, _ = elaborate(net, b, sets_d, [x for x in cl.split(',') if x], gnd_set, fx or None)
                     pair = lambda x: (x.split(',') + [None])[:2]
                     src_p, dst_p = pair(in_s), pair(out_s)
-                    fset, on_path = signal_path(el, src_p, dst_p, gnd_set)  # 0.16.21: `ac` leaves transistors/tubes OPEN, so a gain through one would be a wrong number
+                    fset, on_path = signal_path(el, src_p, dst_p, gnd_set)
                     non_gnd = [n for n in dst_p if n and n not in gnd_set]
                     reached = any(n in fset for n in non_gnd)
                     all_reached = bool(non_gnd) and all(n in fset for n in non_gnd)
                     scope = on_path if all_reached else fset
                     act_ = sorted(r_ for (_b, r_), (t_, _m, p_) in __import__('audit_netlist').read(net)[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE') and (not b or _b in (b, None)) and set(p_.values()) & scope)
                     if act_:
-                        sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(act_)} OPEN. Use metric `out_dbu` with in=<node>;out=<node> at a level below clip.')
+                        sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(act_)} OPEN. Use metric `out_dbu` with ref_f=<Hz> (in_dbu -60) or in=<node>;out=<node> at a level below clip.')
                     if not reached:
                         return None
                     ac_cache[k_ac] = (el, src_p, dst_p)
@@ -397,7 +408,6 @@ def evaluate_anchor(net, targets_path, opt):
             wk = (b, s, cl, ni, no, ld, rs, core, os.path.abspath(in_wp), os.path.abspath(out_wp), vfs, opt.get('--fit', ''))
             if wk not in wav_cache:
                 import numpy as np
-                from scipy.io import wavfile
                 from gmk.ear import wav as _ear_wav, align as _ear_align, shift as _ear_shift
                 fs_in, x_in = _ear_wav(in_wp)
                 fs_out, y_ref = _ear_wav(out_wp)
@@ -439,7 +449,6 @@ def evaluate_anchor(net, targets_path, opt):
             null_db, fr_dev = wav_cache[wk]
             meas = null_db if m == 'wav_null_db' else fr_dev
         else:
-            # gr_db / tau_atk_ms / tau_rel_ms
             if not ni or not no:
                 errs.append(f'{r["id"]}: {m} needs --in and --out')
                 continue
@@ -477,13 +486,14 @@ def evaluate_anchor(net, targets_path, opt):
             meas = gm['gr_ss_db'] if m == 'gr_db' else gm['tau_atk_ms'] if m == 'tau_atk_ms' else gm['tau_rel_ms']
 
         ok_r, delta_s, tol_s, snote = _tol_check(m, meas, r['target'], r['tol_raw'])
+        if m in ('thd_pct', 'thd_max_pct') and (row_meta[r['id']], r['in_dbu']) in short: ok_r, snote = False, f'the output reaches {short[(row_meta[r["id"]], r["in_dbu"])]:.1f} dBu, not the printed {r["in_dbu"]:g}'
         results.append({
             'id': r['id'], 'metric': m, 'role': r['role'], 'in_dbu': r['in_dbu'],
             'cond': r['cond_raw'], 'measured': meas, 'target': r['target'],
             'delta': delta_s, 'tol': tol_s, 'pass': ok_r,
             'src_id': r['src_id'], 'grade': r['grade'], 'note': snote or r['note'],
         })
-        if ok_r and m == 'tp_v' and (node in fx or node in gnd_set): results[-1]['fixture'] = True      # the typed number compared with itself, as FIXTURE in op-compare
+        if ok_r and m == 'tp_v' and (node in fx or node in gnd_set): results[-1]['fixture'] = True      # as FIXTURE in op-compare
 
     if errs:
         return {'ok': False, 'errors': errs, 'results': results, 'assumptions': sorted(set(assumptions))}
@@ -503,7 +513,7 @@ def evaluate_anchor(net, targets_path, opt):
 
 
 def _resolve_root_defaults(opt):
-    """If --root DIR has DECISIONS*.md and --models/--map/--board are omitted, fill from ## Gate."""
+    """fill --models/--map/--board from ## Gate"""
     root = opt['--root']
     dec, _ = find_ledger(root, None)
     if not dec:
@@ -608,14 +618,14 @@ def _cmd_anchor_fit_physical(a):
     sys.exit(0 if ok_all else 1)
 
 def _err_ratio(x):
-    """Error of one result in units of its tolerance (1 = on the edge): dB, V, % and ms rows can then share one RMS."""
+    """Error of one result in units of its tolerance (1 = on the edge)."""
     num = lambda t: abs(float(re.search(r'[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?', t).group(0)))
     if x['tol'].startswith('<='): return 0.0 if x['pass'] else 1.0 + num(x['delta']) / max(num(x['tol']), 1e-9)
     return 0.0 if x['tol'].startswith('floor') else num(x['delta']) / max(num(x['tol']), 1e-9)
 
 
 def _anchor_rank(nets, tpath, opt, json_out, argv_cmd):
-    """Several netlists against one targets file: one `anchor --json` process per netlist, one table. -> exits; rc 0 only if the best netlist passes every target."""
+    """One `anchor --json` process per netlist, one table; exits."""
     from concurrent.futures import ThreadPoolExecutor
     errs = _load_targets(tpath, opt['--root'])[1]
     if errs: sys.exit('\n'.join(f'FAIL {e}' for e in errs))
@@ -652,11 +662,11 @@ def _anchor_rank(nets, tpath, opt, json_out, argv_cmd):
 
 
 def _cmd_in_root(argv, root):
-    """The command line as it is typed in the Project folder, whatever folder it was called from: `freeze` runs it there. -> 'gmk.py anchor ...' """
+    """The command line as typed in the Project folder: `freeze` runs it there."""
     def rel(p, new=False):
-        if not (new or os.path.exists(p)): return p               # read in the Project already, or not there
+        if not (new or os.path.exists(p)): return p
         try: return os.path.relpath(p, root).replace('\\', '/')
-        except ValueError: return os.path.abspath(p)              # another Windows drive
+        except ValueError: return os.path.abspath(p)
     out, prev = [], ''
     for x in argv:
         if prev == '--root': y = '.'
@@ -671,13 +681,14 @@ def cmd_anchor(a):
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
                  [--save evidence/anchor_main.txt] [--json]
     gmk.py anchor fit-physical <net> --targets targets.tsv --bounds K=lo:hi[,K2=lo2:hi2] [--maxiter 30] [the options above except --save]
-    gmk.py anchor specs [--root DIR]   the numbers the maker prints (response, distortion, gain, levels) as rows of targets.tsv, before the netlist
+    gmk.py anchor specs [--ocr] [--root DIR]   the numbers the maker prints (response, distortion, gain, levels) as rows of targets.tsv, before the netlist
     Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
     with mandatory `holdout` rows and netlist/targets/DSP sha256 stamps.
     targets.tsv column tol: `-` = kit default, a number, number%, or `res=<step>` = the maker prints the number with that step ("+48 dB" -> res=1):
     tolerance = max(kit default, step/2); a step coarser than the last digit of target is refused.
     Several netlists (guessed wirings, value variants): all are run in parallel and printed as one table, fewest failed targets first, then the smallest RMS error
     (each error in units of its tolerance); rc 0 only if the best one passes all.
+    cond `at=out` (THD rows): in_dbu is the level at --out; `ref_f=<Hz>` in an out_dbu row: the response against ref_f, through transistors too.
     A tp_v row on a rail typed into --map (or ground) is printed FIXTURE and not counted: it compares the typed number with itself."""
     if a and a[0] == 'specs':
         from gmk.specs import cmd_specs
@@ -701,7 +712,7 @@ def cmd_anchor(a):
             del a[i:i + 2]
     if not a or not opt['--targets'] or any(x.startswith('--') for x in a):
         usage_exit(cmd_anchor.__doc__)
-    argv_cmd = _cmd_in_root(argv, opt['--root'])          # evidence records how to re-run it
+    argv_cmd = _cmd_in_root(argv, opt['--root'])
     if len(a) > 1:
         tpath = opt['--targets'] if os.path.isfile(opt['--targets']) else os.path.join(opt['--root'], opt['--targets'])
         _anchor_rank(a, tpath, opt, json_out, argv_cmd)
@@ -723,8 +734,7 @@ def cmd_anchor(a):
     net_sha = sha(net, 8)
     tgt_sha = sha(tpath, 8) if os.path.isfile(tpath) else 'missing'
     stamp = dsp_stamp_line(opt['--root'])
-    # 0.15.2: targets path relative to --root (key used by `check --release`), not basename: two Gate targets
-    # with the same file name in different folders must not satisfy each other.
+    # relative to --root, not basename: one name in two folders is two targets
     tgt_rel = os.path.relpath(os.path.abspath(tpath), os.path.abspath(opt['--root'])).replace('\\', '/')
     hdr = [
         f'# gmk {VERSION} anchor | netlist {os.path.basename(net)} sha256 {net_sha} | targets {tgt_rel} sha256 {tgt_sha}',
