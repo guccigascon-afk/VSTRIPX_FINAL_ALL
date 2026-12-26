@@ -23,9 +23,12 @@ def run_gmk(cwd, *args):
     return subprocess.run([sys.executable, "-I", GMK, *args], cwd=cwd, capture_output=True, text=True, timeout=180)
 
 
-def chk_fail(name, rc, out):
+def chk_fail(name, rc, out, reason=None):
+    """reason= (regex that must be in the output): a FAIL for another cause does not count (0.16.32, G6: X2 stayed green on STALE alone)."""
     if rc == 0:
         fails.append(f"{name}: expected FAIL (rc!=0), got PASS (rc=0)\n{out[-300:]}")
+    elif reason and not re.search(reason, out):
+        fails.append(f"{name}: failed (rc={rc}) but not for /{reason}/\n{out[-300:]}")
 
 
 try:
@@ -49,7 +52,9 @@ try:
     sys.path.insert(0, os.path.dirname(GMK))
     from gmk import core as gm
 
+    open(os.path.join(P, "sources", "sch.txt"), "w", encoding="utf-8").write("test drawing, sheet 1: the circuit of this test, drawn by hand\n")   # Gate `schematic:` (required by --release)
     open(os.path.join(P, "sources", "manifest.tsv"), "w", encoding="utf-8").write(
+        f"sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n"
         "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
         "s_prx\turl\thttps://example.com/p\t2026-12-07\t-\t-\tproxy test\n"
     )
@@ -67,6 +72,7 @@ try:
                 f"# quote: attack test page text with one quotable verbatim sentence\n# ---\n" + bd_
             ).encode("utf-8")
             tl_ = "kit-fetch"
+            from gmk.sources import _ledger_add; _ledger_add(P, f"S_{c_}", "atk", hashlib.sha256(bd_.encode("utf-8")).hexdigest())      # as `sources fetch` does
         fp_ = os.path.join(P, "sources", "ev", f"{c_}.txt")
         open(fp_, "wb").write(ev_)
         srows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
@@ -76,23 +82,35 @@ try:
     dec_p = os.path.join(P, "DECISIONS.md")
     open(dec_p, "w", encoding="utf-8").write(
         "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n\n## Netlist (nguồn duy nhất)\n"
+        "- sources: sources/manifest.tsv\n- schematic: sch\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/*\n\n"
+        "## Đích và cách đo\n- Tham chiếu: test schematic\n- Sound brief: transparent diode limiter\n"
+        "- metric: null <= -60 dB, THD match <= 1 dB\n- fixture: 1 kHz clean/nominal/hot\n\n"
+        "## Netlist (nguồn duy nhất)\n"
         "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
     )
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
     if rlk.returncode != 0:
         raise RuntimeError(f"lock failed: {rlk.stdout}\n{rlk.stderr}")
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); from s1_ready import s1_ready; s1_ready(P, "netlist/T.net")
     nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
+    rst = run_gmk(P, "dsp-stamp", "--root", ".")
+    if rst.returncode != 0:
+        raise RuntimeError(f"dsp-stamp failed: {rst.stdout}\n{rst.stderr}")
+    dsp_stamp = rst.stdout.strip()
 
     open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{dsp_stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     a4b_p = os.path.join(P, "audit4b_t.txt")
     open(a4b_p, "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n=== 4B vs 4A ORACLE\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{dsp_stamp}\n"
+        "=== 4B vs 4A ORACLE (-20 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n"
+        "=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n"
+        "=== 4B vs 4A ORACLE (+12 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n"
+        "H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n"
     )
     asha = gm.sha(a4b_p, 8)
-    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write("CPU 120.0 ns/spl PASS\n")
+    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(f"{dsp_stamp}\nCPU 120.0 ns/spl PASS\n")
 
     dec_txt = open(dec_p, encoding="utf-8").read()
     dec_txt += (
@@ -124,9 +142,7 @@ try:
 
     # X1 M3: product DSP source NOT bound to the netlist edited after the evidence was produced
     open(os.path.join(P, "source", "Core.h"), "w", encoding="utf-8").write("constexpr double kVfs = 13.790;\n")
-    r0 = rel()
-    if r0.returncode != 0:
-        fails.append("X1 setup: Core.h added, release must still PASS today (no stamp binding yet); got rc=%d\n%s" % (r0.returncode, r0.stdout[-200:]))
+    r0 = rel(); chk_fail("X1 setup (0.16.31): Core.h added after stamp binding MUST fail as STALE", r0.returncode, r0.stdout)
     open(os.path.join(P, "source", "Core.h"), "w", encoding="utf-8").write("constexpr double kVfs = 17.790;\n")
     r = rel(); chk_fail("X1 M3: Core.h kVfs 13.79->17.79 after evidence", r.returncode, r.stdout)
     reset()
@@ -137,8 +153,22 @@ try:
     with open(os.path.join(P, "sources", "manifest.tsv"), "a", encoding="utf-8") as f:
         f.write("s_ver\tfile\tsources/ds.txt\t2026-12-09\t%s\tp.1\tverified-claim test\n" % hashlib.sha256(ds).hexdigest())
     lp_ = os.path.join(P, "spice", "models.lib")
-    open(lp_, "w", encoding="utf-8").write(open(lp_, encoding="utf-8").read().replace("UNVERIFIED src=s_unv", "VERIFIED src=s_ver"))
-    r = rel(); chk_fail("X2: VERIFIED model with no curve-check evidence", r.returncode, r.stdout)
+    lib_new = open(lp_, encoding="utf-8").read().replace("UNVERIFIED src=s_unv", "VERIFIED src=s_ver")   # 0.16.32: read BEFORE open(..., "w") truncates (it wrote an EMPTY lib, so only STALE fired)
+    open(lp_, "w", encoding="utf-8").write(lib_new)
+    new_stamp = gm.dsp_stamp_line(P)       # models.lib is in the stamp: re-stamp so STALE cannot be the reason this FAILs
+    for fn in ("verify_cpp_t.txt", "audit4b_t.txt"):
+        fp_ = os.path.join(P, fn)
+        body_ = open(fp_, encoding="utf-8").read()          # read first: open(fp_, "w") truncates
+        open(fp_, "w", encoding="utf-8").write(re.sub(r"^# dsp sha256 .*", new_stamp, body_, flags=re.M))
+    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(new_stamp + "\nCPU 120.0 ns/spl PASS\n")
+    a_sha = gm.sha(a4b_p, 8)
+    d_ = open(dec_p, encoding="utf-8").read().replace(asha, a_sha); open(dec_p, "w", encoding="utf-8").write(d_)
+    r = rel(); chk_fail("X2: VERIFIED model with no curve-check evidence", r.returncode, r.stdout, reason=r"(?m)^verified\s+FAIL D_TEST: VERIFIED but no evidence/curve_D_TEST\.txt")
+    if "STALE" in r.stdout:
+        fails.append("X2: STALE fired too: the case must isolate the VERIFIED rule\n" + r.stdout[-300:])
+    n_fail_lines = len(re.findall(r"(?m)^(?!=>)\S+\s+FAIL\b", r.stdout)); m_cnt = re.search(r"=> FAIL \((\d+)\)", r.stdout)
+    if not m_cnt or int(m_cnt.group(1)) != n_fail_lines:   # the `verified` line must COUNT (stage S1 repeats the reason, so rc alone would stay 1 if commands.py stopped counting it)
+        fails.append(f"X2: {n_fail_lines} FAIL line(s) printed but the verdict counts {m_cnt.group(1) if m_cnt else None}: a printed FAIL that does not count\n" + r.stdout[-300:])
     reset()
 
 finally:

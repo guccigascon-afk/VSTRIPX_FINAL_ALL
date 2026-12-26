@@ -1,0 +1,2 @@
+# Synthetic reference diode card note (zero external IP)
+1N4148 synthetic parameters IS=2.52e-9 N=1.752 RS=0.568 (UNVERIFIED fixture card).

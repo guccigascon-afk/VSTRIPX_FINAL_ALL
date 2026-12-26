@@ -1,0 +1,8 @@
+S_repo	repo	ref_d1	OPENED	2026-12-21	sources/ev/repo.txt	39aa31fb56ffe400a3e394ab759ddee8b054352dede334d286ad074282996795	FOUND	tool=kit-grep
+S_project	project	ref_d1	OPENED	2026-12-21	sources/ev/project.txt	39aa31fb56ffe400a3e394ab759ddee8b054352dede334d286ad074282996795	FOUND	tool=project_search
+S_designer-forum	designer-forum	ref_d1	OPENED	2026-12-21	sources/ev/designer-forum.txt	cc5d408456d27118a795f8d55692735fa08a4e974210346f42b724cfc823b86e	FOUND	tool=kit-fetch
+S_build-thread	build-thread	ref_d1	OPENED	2026-12-21	sources/ev/build-thread.txt	a84a71b8b5a722a41675afa2e467fff39a950d78404c54205670ddab2e941c15	FOUND	tool=kit-fetch
+S_bench	bench	ref_d1	OPENED	2026-12-21	sources/ev/bench.txt	c95e044832fd4b4b88d5090c937496bf9a615d6a31925ccffe3f7bec5ad0ed1f	FOUND	tool=kit-fetch
+S_patent	patent	ref_d1	OPENED	2026-12-21	sources/ev/patent.txt	e3b7bbeed55cf89ec2a4dc53c05edb75d75225cab7d72c13d8ee319b2947cae6	FOUND	tool=kit-fetch
+S_datasheet	datasheet	ref_d1	OPENED	2026-12-21	sources/ev/datasheet.txt	09007279aea5972a766bf80b9352cce3e10218f418d533ee412b8f25c1d6c929	FOUND	tool=kit-fetch
+S_web	web	ref_d1	OPENED	2026-12-21	sources/ev/web.txt	33a799692ff5a093b1bc21e859b1c4cee1c01c562df308c939627a7126e64558	FOUND	tool=kit-fetch

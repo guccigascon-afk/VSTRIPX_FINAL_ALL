@@ -1,0 +1,7 @@
+.section MAIN 1
+J1  EDGE  IO      1=IN 2=OUT 3=0V
+R1  R     10k     1=IN 2=N1
+R5  R     10k     1=N1 2=N2
+P1  POT   10kB    HI=N2 W=OUT LO=0V
+D1  D     1N4148  A=OUT K=0V
+RL  R     10k     1=OUT 2=0V

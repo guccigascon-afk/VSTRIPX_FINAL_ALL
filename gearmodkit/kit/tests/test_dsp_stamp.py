@@ -51,7 +51,9 @@ try:
     sys.path.insert(0, os.path.dirname(GMK))
     from gmk import core as gm
 
+    open(os.path.join(P, "sources", "sch.txt"), "w", encoding="utf-8").write("test drawing, sheet 1: the circuit of this test, drawn by hand\n")   # Gate `schematic:` (required by --release)
     open(os.path.join(P, "sources", "manifest.tsv"), "w", encoding="utf-8").write(
+        f"sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n"
         "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
         "s_prx\turl\thttps://example.com/p\t2026-12-07\t-\t-\tproxy test\n"
     )
@@ -69,6 +71,7 @@ try:
                 f"# quote: attack test page text with one quotable verbatim sentence\n# ---\n" + bd_
             ).encode("utf-8")
             tl_ = "kit-fetch"
+            from gmk.sources import _ledger_add; _ledger_add(P, f"S_{c_}", "atk", hashlib.sha256(bd_.encode("utf-8")).hexdigest())      # as `sources fetch` does
         fp_ = os.path.join(P, "sources", "ev", f"{c_}.txt")
         open(fp_, "wb").write(ev_)
         srows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
@@ -78,22 +81,23 @@ try:
     dec_p = os.path.join(P, "DECISIONS.md")
     open(dec_p, "w", encoding="utf-8").write(
         "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Netlist (nguồn duy nhất)\n"
+        "- sources: sources/manifest.tsv\n- schematic: sch\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n## Netlist (nguồn duy nhất)\n"
         "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
     )
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
     if rlk.returncode != 0:
         raise RuntimeError(f"lock failed: {rlk.stdout}\n{rlk.stderr}")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(P, "netlist/T.net")
     nsha = gm.sha(os.path.join(P, "netlist", "T.net"), 8)
 
     stamp = gm.dsp_stamp_line(P)   # 0.14.1: the line audit-4b / verify-cpp write; hand-run evidence (cpu) gets it from `gmk.py dsp-stamp`
     assert stamp.startswith("# dsp sha256 "), stamp
     open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
     )
     a4b_p = os.path.join(P, "audit4b_t.txt")
     open(a4b_p, "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n"
+        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -82.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
     )
     asha = gm.sha(a4b_p, 8)
     open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 120.0 ns/spl PASS\n")
@@ -202,7 +206,7 @@ try:
         attack("X2b card edited after curve-check", "STALE curve evidence (model card", card_changed)
         def csv_changed(): ok_ev(); edit("d_test.csv", "0.450", "0.451")
         attack("X2c CSV edited after curve-check", "STALE curve evidence (CSV", csv_changed)
-        def plot_data(): ds_setup(); curve("plot"); restamp()
+        def plot_data(): ds_setup(); curve("plot tool=WebPlotDigitizer"); restamp()
         attack("X2d data read from a plot -> never VERIFIED", "method=plot", plot_data)
         def fake_ev(): ds_setup(); open(os.path.join(P, "evidence"), "w") if False else None; os.makedirs(os.path.join(P, "evidence"), exist_ok=True); open(os.path.join(P, "evidence", "curve_D_TEST.txt"), "w").write("hello\n")
         attack("X2e hand-typed evidence file", "unreadable or not PASS", fake_ev)
@@ -212,13 +216,14 @@ try:
     # ---- việc 3 (X3): S1 gate. bom_args in Gate -> check re-runs bom-diff with the saved flags
     def bom_setup(r2="10k"):
         open(os.path.join(P, "bom.csv"), "w").write(f"refs,value,qty\nR0 R1,10k,2\nR2,{r2},1\nD1,D_TEST,1\n")
-        d_ = open(dec_p, encoding="utf-8").read().replace("- dsp_src:", "- bom_args: bom.csv --board MAIN\n- dsp_src:", 1)
+        d_ = open(dec_p, encoding="utf-8").read().replace("- bom_args: sources/BOM.csv\n", "- bom_args: bom.csv --board MAIN\n", 1)
         open(dec_p, "w", encoding="utf-8").write(d_)
     reset(); bom_setup(); r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     if r.returncode != 0 or "S1 bom" not in r.stdout: fails.append("X3 control: matching BOM must PASS and be listed\n" + r.stdout[-500:])
     attack("X3 BOM disagrees with netlist (R2 22k vs 10k)", "FAIL", lambda: bom_setup("22k"))
     def bom_gone(): bom_setup(); os.remove(os.path.join(P, "bom.csv"))
     attack("X3b saved BOM file removed", "S1 bom", bom_gone)
+    attack("X3c old Gate key wire_args is refused, not skipped", "netgen", lambda: edit("DECISIONS.md", "- dsp_src:", "- wire_args: groups.txt\n- dsp_src:"))
 
     # X1g: evidence glued from two runs: a second stamp line from other source must not hide behind the first
     def two_stamps():
@@ -241,5 +246,5 @@ try:
 finally:
     shutil.rmtree(td, ignore_errors=True)
 
-print("FAIL:\n" + "\n".join(fails) if fails else "PASS (X0, X1, X1b-h, X2, X2b-e, X3, X3b caught; controls pass)")
+print("FAIL:\n" + "\n".join(fails) if fails else "PASS (X0, X1, X1b-h, X2, X2b-e, X3, X3b, X3c caught; controls pass)")
 sys.exit(1 if fails else 0)

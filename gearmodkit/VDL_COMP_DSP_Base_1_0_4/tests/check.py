@@ -22,14 +22,20 @@ def main():
                 r=subprocess.run([str(exe)]+([arg] if arg else []),capture_output=True,text=True)
                 name='guard negative control: '+arg if arg else 'core RT/reset/finite/silence/bypass-PDC, five rates'
                 ok=r.returncode==expected
-                result['checks'].append({'name':name,'status':'PASS' if ok else 'FAIL','returncode':r.returncode,'output':r.stdout+r.stderr})
+                out_txt=r.stdout+r.stderr
+                result['checks'].append({'name':name,'status':'PASS' if ok else 'FAIL','returncode':r.returncode,'output':out_txt})
                 print(('PASS ' if ok else 'FAIL ')+name,flush=True)
+                if not ok and out_txt.strip():
+                    print('\n'.join(out_txt.strip().splitlines()[-30:]),file=sys.stderr,flush=True)
         with tempfile.TemporaryDirectory(dir=ROOT) as td:
             exe=compile_cpp(ROOT/'tests/runtime_check.cpp',Path(td)/('runtime.exe' if sys.platform=='win32' else 'runtime'),[ROOT/'source'])
             r=subprocess.run([str(exe)],capture_output=True,text=True)
             ok=r.returncode==0
-            result['checks'].append({'name':'model/runtime contracts','status':'PASS' if ok else 'FAIL','output':r.stdout+r.stderr})
+            out_txt=r.stdout+r.stderr
+            result['checks'].append({'name':'model/runtime contracts','status':'PASS' if ok else 'FAIL','output':out_txt})
             print(('PASS ' if ok else 'FAIL ')+'model/runtime contracts',flush=True)
+            if not ok and out_txt.strip():
+                print('\n'.join(out_txt.strip().splitlines()[-30:]),file=sys.stderr,flush=True)
         result['status']='PASS' if all(c['status']=='PASS' for c in result['checks']) else 'FAIL'
     except Exception as e:
         result.update(status='FAIL',error=str(e));print('STOP: '+str(e),file=sys.stderr)

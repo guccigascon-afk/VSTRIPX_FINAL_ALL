@@ -6,6 +6,7 @@ class VdlProcessor final:public juce::AudioProcessor {
 public:
     VdlProcessor();
     void prepareToPlay(double,int) override;
+    void reset() override;
     void releaseResources() override {}
     void processBlock(juce::AudioBuffer<float>&,juce::MidiBuffer&) override;
     bool isBusesLayoutSupported(const BusesLayout&) const override;

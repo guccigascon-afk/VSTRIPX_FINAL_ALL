@@ -15,7 +15,7 @@
 - **Chốt S0:** <`gmk.py stage check S0` + file/sha chính>
 
 ## S1 — Golden Netlist & Gap Triage
-- **Độ khớp schematic ↔ netlist:** <bom-diff / wire-diff / op-compare bắt được lỗi gì hay trơn tru>
+- **Độ khớp schematic ↔ netlist:** <bom-diff / netgen / op-compare bắt được lỗi gì hay trơn tru>
 - **Tư duy triage Gap:** <gap nào BỎ QUA qua `ac --sens`/`ear`, gap nào phải đào thang 6 bậc>
 - **Bất ngờ phần cứng:** <điểm DC/tải/pinout nào khác dự đoán ban đầu>
 - **Suýt sót / Ma sát kit:** <lỗi cú pháp `.net`, model `.lib`, hoặc chỗ định điền tay>
@@ -45,7 +45,7 @@
 
 ## S5 — Release Gate & Tai người nghe
 - **Gate bắt được gì:** <`check --release` từng chặn lỗi nào (STALE, ACCEPT, curve-check, search_log) trước khi xanh>
-- **Tai người (U1):** <nhận xét nghe A/B của tester/người duyệt; khác biệt lớn nhất so với kỳ vọng>
+- **Kiểm chứng S5:** `ear.py` + `os-pick` (NMR ≤ 0 dB) + `pluginval --strictness-level 10`: <NMR dB, kết quả pluginval, file bằng chứng>
 - **Chốt S5:** <`check --release` kết luận cuối>
 
 ## Tổng kết Beta & Đề xuất sửa Kit (điền cuối phiên)

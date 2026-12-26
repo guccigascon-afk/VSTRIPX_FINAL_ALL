@@ -1,0 +1,9 @@
+gear_dk.h: 2 configs, pot groups ['RV1'] -> /tmp/gmk_vcpp_5ucduqci
+# netlist netlist/BA283AM_R1.net sha256 1681932b
+# mode: monolithic
+# dsp sha256 dsp/source/Block.h=ebe986cf dsp/source/CompModel.h=7c7b1a17 dsp/source/CompRuntime.h=5c7fca2d dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=463e93d6 dsp/source/PluginProcessor.cpp=89225973 dsp/source/PluginProcessor.h=f3695244 dsp/source/Transport.h=efdfe119 dsp/source/ba283_dk.h=2858000e dsp/source/gmk_dk_runtime.h=5e3be2c0 spice/models.lib=8d298747
+check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 33 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+Norm        : null -167.87 dB (PASS <= -120 dB) | dc 3.3e-08 V (PASS <= 1e-4) | CPU   260.1 ns/spl ( 4.99% @ 192k,  20.0x RT) | nl=4 state=10 newton=1.13/5 | alias@15k -101.2 dBc (re max(15k, 1k out))
+Boost       : null -171.31 dB (PASS <= -120 dB) | dc 3.7e-08 V (PASS <= 1e-4) | CPU   253.7 ns/spl ( 4.87% @ 192k,  20.5x RT) | nl=4 state=11 newton=1.18/5 | alias@15k  -96.3 dBc (re max(15k, 1k out))
+oracle ngspice: gain +14.497 vs +14.497 dB (diff 0.0003 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -300.0 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)

@@ -2,6 +2,276 @@
 
 > Lưu ý 0.13.1: mọi chỗ ghi "31/31 VERIFIED" bên dưới nghĩa là đạt spec datasheet tại điểm đo, không phải khớp đường cong (xem `HANDOFF.md` §2).
 
+## Chưa phát hành — vá theo bài thi MP566 25/12 (dừng ở S4)
+- **26/12, after the re-audit of `3b2ca48` (NO-GO, 3 High) and the 1176LN exam:** (1) more than 8 pot elements: `setPotsRt` put the old value back without a word, every gate passed with dead knobs; the runtime now keeps 32 live and `dk emit`/`dk partition` refuse more (`test_d4_rt_pot_ydc.py`, 10 elements: 0.0108991824 stayed, now 0.00114715412 = fresh build). (2) `superseded/`: a first `hph_check.py` run that timed out, was cut or could not count heap calls no longer blocks a clean rerun; a pluginval FAILED in the same file as a passing hph report blocks again. (3) `sources fetch`: a page that sends on to another page is not logged as that page, the new URL is named.
+- `anchor`: dòng `out_dbu` kèm `at=out` bị từ chối (tự so mức với chính nó, luôn PASS). `anchor specs` không đoán p-p, "10 dB below", dải trị, cân bằng kênh: nêu ra là chưa đọc. `test_anchor`, `test_anchor_specs`.
+- `sources attach`: trang bị chuyển sang địa chỉ khác thì không ghi là đã mở; file trong thư mục phải tự nêu URL. `s1_check.py lvs` từ chối hai bản đều do `read2` sinh ra hoặc bản `INCOMPLETE`. `test_sources_connector`, `test_read2`.
+- `check --release` đọc cả `superseded/`: pluginval, hph, wrapper FAIL trên đúng plugin đang phát hành thì chặn; os-pick FAIL trên netlist đang khóa thì in ra, không chặn. `test_hph_validator`.
+- `sources fetch --plan`: trang không có từ khóa của chỗ thiếu thì ghi `NOT_FOUND`, dù trích dẫn đúng; `--quote` ngắn hơn 20 ký tự thì FAIL. `test_sources_fetch`, `test_s0_s1_hardening`.
+- `freeze --decisions X` dùng đúng sổ X khi dự án có hai sổ; `1MEG` đọc được; R, C, L trị không đọc được thì FAIL; tải Highway thử lại 3 lần. `test_freeze_two_decisions`, `test_s0_s1_hardening`.
+- [phòng] `sources add` nhận đường dẫn tính từ `--root` hoặc từ thư mục đang đứng; không thấy thì FAIL nêu cả hai chỗ đã tìm. `test_sources_connector path`.
+- [phòng] `gmk.py init --gear "1176LN"`: tên trên máy vào tựa sổ, `sources plan` và `anchor specs` tìm theo tên đó chứ không theo tên plugin; sổ có sẵn thì chỉ cảnh báo. `test_sources_connector gear`.
+- [phòng] Từ khoá nguồn khớp cả khi trang viết có dấu cách hoặc gạch nối (`VTB9045` = `VTB 9045`); `to 220 V` không phải `TO220`. `test_sources_connector keyword`.
+- [phòng] `sources plan` không còn lấy link đăng nhập, chia sẻ, tìm kiếm, quảng cáo trong trang đã lưu làm việc phải mở; trang đã `attach` tính là xong. `test_sources_connector leads`.
+- [phòng] `sources attach <lớp> FILE|THƯ_MỤC...` đọc thẳng JSON của Firecrawl, TinyFish, Bright Data, Parallel, Apify: tự lấy URL, chữ, nhiều trang một lệnh, mỗi trang một `--quote`; đoạn trích, kết quả tìm kiếm, HTTP lỗi, trang đăng nhập, JSON hỏng vẫn FAIL. `test_sources_connector connector`.
+- [phòng] `sources attach` nhận PDF (hoặc thư mục PDF): tự rút chữ, giữ file ở `sources/docs/`, ghi manifest kèm trang có câu trích; bản vẽ, bản quét không có chữ thì giữ file nhưng không ghi là đã mở (rc 2); PDF trắng, hỏng vẫn FAIL. Trước đây byte thô của PDF được nhận là chữ. `test_sources_connector pdf`.
+- [phòng] `sources fetch` bị mạng của chính máy này chặn: in sẵn lệnh connector cho đúng URL (PDF: lấy file gốc; trang: lấy chữ) và lệnh `sources attach` kèm `--quote`, `--plan` đã gõ. `test_sources_connector blocked`.
+- [phòng] `sources attach`: kết quả connector tự báo hỏng (`success: false`, `error`, mã HTTP dạng số hoặc chữ, `status` lạ) ở tầng nào cũng FAIL dù có chữ đi kèm; trang tốt bên cạnh vẫn ghi; đọc được JSON thật của Apify web-fetch. `test_sources_connector failed`.
+- [phòng] `sources add` không còn lặng lẽ thay file và sha256 của một id đã có: FAIL, nêu sha cũ; thay thật thì `--new-version "<lý do>"`, sha cũ và lý do ở lại trong dòng. `test_sources_connector version`.
+- [phòng] `sources add --url U` giữ địa chỉ trong ghi chú (manifest cũ vẫn đọc được); `sources check` nêu từng file mất kèm URL và lệnh; `sources refetch [id [FILE]]` tải lại, chỉ nhận đúng sha256 đã ghi, bản khác thì báo và để riêng. `test_sources_connector handover`.
+- [phòng] Một luật cho sổ nguồn trống và sổ đã ghi: thiếu lớp nguồn chỉ `--release` mới chặn, S0/S1/`check` nêu tên lớp còn thiếu; bằng chứng sai thì FAIL ngay. `test_friction_gates coverage`.
+- [phòng] `op-compare` không có `tol_v`, `--tol`, `--rel`: dùng luật `tp_v` của `anchor` (0,1 V hoặc 5 %, lấy số lớn), in luật ra. `test_friction_gates tolerance`.
+- [phòng] `bom-diff`: linh kiện có trong netlist mà danh sách hãng không có thì in sẵn dòng cần thêm vào `BOM.csv`. `test_friction_gates scope`.
+- [phòng] `spice op`, `dk op`: in tên và công suất của transistor, diode từ 0,1 W trở lên (khoảng +20 °C ở vỏ TO-92, 200 °C/W theo datasheet onsemi) vì card đo ở 25-27 °C. `test_friction_gates heat`.
+- `sources add` tự chép file ngoài project vào `sources/`; trùng tên khác nội dung thì từ chối. `test_exam_rows`.
+- `sources plan` tìm theo từng linh kiện trong `sources/BOM.csv` (biến áp: bản của hãng và bản cũ ở nhà phân phối; đèn; op-amp) và theo họ mạch: Gate `- family:` hoặc `# <donor> → <máy>`. `stage check S1` nêu tên biến áp, đèn chưa ai mở datasheet. `test_sources_plan`.
+- `gmk.py anchor specs`: số hãng in (đáp tuyến, méo, gain, mức vào/ra) thành dòng `targets.tsv`; `stage check S0` nêu số chưa có dòng, bỏ thì ghi `# skip ...: lý do`. `test_anchor_specs`.
+- `anchor`: dòng `out_dbu` có `ref_f=<Hz>` = đáp tuyến so với tần số đó, chạy được qua transistor; cond `at=out` = mức hãng in ở ngõ ra, mạch không tới mức đó thì FAIL. `test_anchor`.
+- `anchor specs` viết đáp tuyến bằng `out_dbu;ref_f=1000` ở -60 dBu (hết `fr_db` bị từ chối với transistor), mức ra bằng `at=out`; `stage check S0` nhận đúng dạng đó. `test_anchor_specs`.
+- `anchor specs`: hai tài liệu cùng máy in khác nhau thì in `CONFLICT` kèm hai nguồn, dòng chờ chọn là `# CHOOSE M..`; `> 0.5%` đối `less than 0.5%` thì lấy bản đọc được, có ghi. Mức in ở ô xuống dòng được đọc. `test_anchor_specs`.
+- `anchor specs`: PDF không có lớp chữ được nêu tên, số trang và lệnh kế (rc 1, S0 cũng đòi); `--ocr` đọc bằng tesseract, dòng ra là `# OCR M..` chờ so với trang. `test_anchor_specs`.
+- `anchor specs`: số trong bài forum, bài review chỉ được nêu, không thành dòng; phép cộng thì lấy số sau `=`. `test_anchor_specs`.
+- `anchor specs`: bảng đo của hãng (`Output voltage (VAC)`, `TP1 = 1.4 VAC`, `Test Point | VDC`) thành `out_dbu`, `tp_v` kèm điều kiện; số của người đọc, thiếu mức vào, chữ dính nhau thì bỏ và đếm. `test_anchor_specs`.
+- `anchor specs`: tên máy khớp cả khi tài liệu viết gạch nối hay cách (`LA-2A`), không khớp khi nằm trong từ hay số khác. `test_anchor_specs`.
+- `;set=<núm, công tắc>` hỏi ở `stage check S1` (tên dòng, tên linh kiện trong netlist), không hỏi ở S0. `test_anchor_specs`.
+- `tools/extra/pdf_curve.py`: đọc nét vector trong PDF ra CSV, không cần trình duyệt. `test_pdf_curve`.
+- Card `Z5V1` (Motorola DL150, UNVERIFIED: một `NBV` không theo hết gối, dòng lệch tới 78 %). `test_card_z5v1`.
+- `spice`: zener bị tách diode giữ `CJO/VJ/M/TT` của card, thiếu thì 10 pF; hai zener đối đầu hết kẹt `Timestep too small`. `test_exam_rows`.
+- `audit-diff` bỏ qua node chỉ chạm công tắc hở và đầu nối, in rõ tên; node mất số trong deck vẫn FAIL. `test_exam_rows`.
+- `anchor fit-physical` chỉ đo dòng `fit` ở mỗi bước, in tiến độ. `test_exam_rows`.
+- `gmk.py lock`, `gmk.py sources`: cờ thiếu trị số thì FAIL, không traceback. `GMK_FETCH_UA` đổi user agent; khác mặc định thì ghi `ua=` vào bằng chứng. `bundle_runtime.py --check --root DIR` so bản chép, bỏ qua CRLF. `op-compare` của cửa tự nhận `lib:`, `map:`. `test_pr_b_fixes`.
+- Số `MODEL GAP` làm tròn nửa lên: 1.25 dB ghi 1.3, sổ cũ ghi 1.2 phải sửa. `test_pr_b_fixes`.
+- `fit_curve.py`: khoảng tin cậy 95 % theo profile chi² (`check_profile`, bắt buộc có `sigma`; bắt đầu từ cực tiểu của chính chi² đó). `test_fit_curve_profile_ci`.
+- ngspice chạy ở `ngbehavior` lạ thì FAIL trước khi chạy, cả trong `fit_curve.py`. `test_spice_ngbehavior`.
+- `check`, `freeze`: `--cờ=giá_trị` đọc như `--cờ giá_trị` (trước đây bị bỏ qua mà không báo). `test_freeze_stop`.
+- Mỗi `MODEL GAP` mới phải có số của chính nó trong sổ; dòng cũ không che được. `test_exam_rows`.
+- `audit-4b` so với Oracle 16x (trước 8x): project cũ phải chạy lại `audit-4b` (dòng `# cmd` của từng file), không thì `freeze` báo DRIFT. `test_n7_oracle_os`.
+- `freeze` nhận `--decisions F`; `gmk.py run --decisions F` nay đóng băng đúng sổ đó. `test_freeze_stop`, `test_gmk_run`.
+- `scope.tsv`: `R1 R2 lý do` (cách bằng dấu trắng) là FAIL, in sẵn dòng đúng `R1,R2 lý do`; trước đây R2 lẫn vào lý do mà không báo. `test_s1_check`.
+- `bom-diff`: các dòng `SW4<cực><nấc>` (`SW4b60 SWITCH 4x6`) là một SW4 của BOM, hết phải liệt kê vào `--ignore`; nhiều cực hoặc nấc hơn BOM ghi thì FAIL. `test_s1_check`.
+- `bom-parse`: dòng thứ hai là đồ cơ khí (`Q6 heatsink 13 K/W`, đế, ốc) không còn thành "two values", in ghi chú; chân test `TP*` ghi số lượng theo số ref, số in khác vẫn được nêu. `test_bom_parse`.
+- `s1_check.py read2`: đọc bản vẽ lần 2 từ nét vector của PDF ra netlist cho `lvs`; chỗ không đọc được (ảnh quét, trang không có chấm nối, chân không số, hình lạ) là dòng `EYE`, rc 1, kèm dòng nháp để điền bằng mắt. `test_read2`.
+- `lvs` coi `C_BP` là `C`, `D` là `DIODE`: hai tên của một ký hiệu trên bản vẽ. `test_read2`.
+- README chỉ đúng chỗ netlist mẫu `fixtures/ts500_r2/TS500.net` (gói slim có sẵn, ở thư mục gốc cạnh `kit/`) và có dòng mẫu cho công tắc xoay.
+
+## 0.16.31 (25/12) — nâng cấp sau bài thi MP566 lượt A: bớt làm tay, bịt PASS giả
+Chưa có số dòng làm tay mới: phải đợi lượt thi cuối. Test nêu tên nằm trong `kit/tests/`.
+
+**Gear cũ sẽ FAIL cho tới khi làm lại (cố ý; dòng FAIL in sẵn lệnh):**
+- Gate cần `- schematic: <id>`, nguồn khai bằng `sources add ID FILE --page P --drawing`. Không có bản vẽ: `- schematic: NONE <lý do>`, đi được S2–S4, không `--release`.
+- `audit-4b`: 3 mức khác nhau, ít nhất 1 mức có hài so được (trừ mạch tuyến tính), mọi pot đo ở hai chỗ, đủ mọi nấc công tắc; `--band` hẹp hơn mặc định không tính.
+- `os-pick`: file trượt ở bất kỳ đâu trong project đều chặn, tới khi sửa, `ACCEPT` hoặc dời vào `superseded/`; `--nmr-limit` nới lỏng không tính.
+- `extra/wrapper_check.py`: plugin phải bằng `Engine` từng bit. Log pluginval cần dòng `gmk.py dsp-stamp --vst3`.
+- Năm bằng chứng của S1/S3 thiếu cái nào thì cửa nêu tên cái đó: Gate `- bom_args:` (bảng trị số chép từ bản vẽ), `- op_args:` (điểm DC), `evidence/netgen*.txt` (`s1_check.py lvs`: hai lần đọc bản vẽ), `evidence/audit_diff*.txt`; `audit-mutate` cửa tự chạy. `op_args`, `netgen` nhận `NONE <lý do>`, in ra chứ không im. `test_s1_evidence`.
+- `wrapper.txt` làm lại một lần: `callback_rt` nay vặn Drive, Output, Mix, Bypass của `Engine` ra khỏi mặc định và so với đúng tên núm (`tests/knob_check.h`, chép vào `dsp/tests/`). `test_wrapper_gate`.
+- `os-pick` đo cả pot có tên trong `--set` ở vị trí 1, mọi mức: chạy lại `os-pick` cho gear có pot. `test_ospick_config`.
+- `audit-diff` so đáp tuyến qua transistor, đèn, diode (trước đây bỏ qua); file cũ ghi `LAYER 1B SKIPPED` phải chạy lại; lệch hài do bước tính của ngspice không còn là FAIL; `ACCEPT` đã duyệt có tác dụng. `test_audit_diff_truth`.
+- DSP phải sinh từ đúng `lib:` và `map:` của Gate; header nêu file khác thì FAIL. `test_bridge_gate`.
+- `freeze` chạy lại cả `anchor`, `curve-check`, `wrapper`; ACCEPT chưa người duyệt: `FROZEN WITH n UNAPPROVED ACCEPT`, rc 2.
+- Đo lại gear dùng card `NE5532`, `NE5534`, `TL072`, `LM4562` (cực op-amp nay theo card; `TL072`, `LM4562` thêm `SR` 20 V/us) và `12AT7`/`ECC81` (fit lại theo số in của Philips).
+
+**Bỏ việc làm tay:**
+- `spice ac --sens TOL%` cho mạch đèn, transistor; `spice ac|os-pick|audit-4b --config`; `audit-4b --f 1000,5000 --neg` trong một lệnh và một file.
+- `s1_check.py bom-parse` đọc parts list PDF/TXT/CSV; `bom-diff --ignore-file scope.tsv`; `anchor A.net B.net ..` xếp hạng nhiều netlist.
+- `dk fit --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k"` ra dòng `T1_SAT` để dán.
+- `os-pick` in cặp `--vfs-in/--vfs-out` cho preamp gain cao và mức cao nhất còn đạt khi mọi OS đều trượt.
+- `dk verify-cpp` tự lấy header đang giao; `freeze` dừng sớm khi `check --release` FAIL; `curve-check --root`.
+- `doctor` in lệnh clone JUCE, gói apt, `highway fetch`; thiếu numpy/scipy: một dòng FAIL. `dk op` in áp mọi node. `sources -h`, `anchor -h` đủ cờ.
+- 21 card op-amp mới (`LT1206`, `OPA134`...) có trang datasheet. `fit_curve.py` đọc uTracer `.utd`, `--ia-min`, `sanitize`, `--loss soft_l1` (mặc định vẫn `linear`); `check_deck.py` soát deck tải về.
+- `sources fetch` bị mạng của máy chặn: dừng, chỉ sang connector web rồi `sources attach`.
+
+**Sửa số sai:**
+- `dk`, `gmk ac`, `dk fr|ir`, `anchor`: A0/GBW từng op-amp theo card (trước là hằng 1e6/10 MHz). `audit-diff` lớp 1B so FR thật (trước luôn SKIPPED).
+- Newton với op-amp nhanh: giới hạn bước ở nút cực và tính lại độ dốc khi qua mức chống windup. Mạch không có op-amp giữ nguyên từng bit; `ts500_l36` lệch bản cũ −116 dB ở 96 kHz, −10 dBu (bản cũ mất tới 142 mẫu, bản mới 0). Newton kẹt thì in tên linh kiện.
+- `spice ac` dải hẹp không treo nữa; mỗi tiến trình ngspice trần 4096 MB (`GMK_MEM_MB`).
+- `bridge_suite.py` dựng mỗi mạch với full scale đủ cao: cả 5 mạch mẫu PASS.
+
+**Cửa phát hành (audit mù trên bản cũ: 2 Critical, 9 High):** đọc mọi file được trích, `check_sync` 0 hằng số không còn là PASS, `spice op` báo lỗi khi ngspice hỏng, `hph` 0.2.0 đọc con số. Phần cố ý giả mạo chưa làm.
+
+**Đầu vào nay bị từ chối:** `--f 20:20k:48` (chữ k), `--sens 20` thiếu `%`, quá 5000 điểm, `--load` với node không có, card op-amp có `A0`/`GBW` ≤ 0.
+
+Gói slim: bỏ `templates/dk_rt/` (nguồn của bản gộp).
+
+## 0.16.31 (24/12) — Phase 1 (PR #46, #47, #51)
+- `gmk ac` từ chối đèn, diode, BJT, JFET nằm trên đường `--in` → `--out`, trừ khi có `--allow-open`.
+- `sources`: không giả User-Agent trình duyệt khi bị 403; trang mở được mà ít chữ ghi `NO_TEXT`; câu trích trượt thì trang được cất ở `_pending`; `sources grep` bỏ qua sổ của chính kit.
+- `os-pick`: Oracle hỏng thì in đúng tín hiệu, mức, mẫu; giữ pot đã `--set`; nhận `--flag=val`; cảnh báo gain đỉnh > 20 dB.
+- Card `12AT7`/`ECC81` có dòng lưới (nguồn: luận án Dempwolf, ghi trong `audio_std.lib`). Op-amp ngoài danh sách sẵn dùng được qua `.lib` hoặc cờ. `bom-diff` in số dòng bị bỏ qua.
+- Nền SAT: `reset()` đưa engine về trạng thái sạch.
+
+## 0.16.31 (23/12) — việc làm tay ở từng gear đưa vào kit
+- `fit_curve.py` diode, zener, BJT, JFET: ngspice làm mô hình linh kiện, thay bốn bộ giải tự viết. Zener fit thêm `NBV`. Sai lệch lớn nhất so với sự thật (nhiễu 1,5 %, 5 lần): zener 5,1 V 63,8 % → 1,16 %, zener mềm 2,4 V 1720 % → 1,45 %; các loại khác như cũ. Cần cài ngspice.
+- BJT thiếu `VBBE` mà tiếp giáp B-E bị đẩy ngược quá 5 V: WARN nêu tên transistor, số vôn, khóa cần thêm và nguồn số (`dk thd`, `audit-4b`, `dk emit`, `dk partition`, `dk bridge`, `os-pick`). Lúc sinh DSP kit tự thử +6 dBFS, pot như `--set` và pot = 1. `dk emit` thiếu `--vfs-in`: NOTE theo giả định 0 dBFS = +24 dBu.
+- `audit-4b`: hài to và bằng nhau ở hai bên = `THD ... PASS` kèm trị số hài to nhất; trước đây in "mức quá nhỏ để kết luận". Mọi hài dưới ngưỡng nghe: vẫn là chưa kết luận.
+- Lệnh mới `dk regen <dsp>`: sinh lại DSP từ header của chính nó sau khi đổi trị số, in khác biệt trước/sau. Header sinh ra có thêm dòng `// gmk dk args`.
+
+## 0.16.31 (23/12) — BJT đánh thủng ngược B-E (runtime `471d7de0`)
+- Khóa card mới, tùy chọn: `VBBE` (V, mặc định 0 = tắt), `NBBE` (1), `IBBE` (1e-6 A), tên theo VBIC. Dòng base thêm `-IBBE·exp(-(vbe+VBBE)/(NBBE·Vt))`, không thêm ẩn. Không có `VBBE`: header sinh ra và đầu ra giống từng bit bản cũ (TS500, MP573, rude tube; mono, stereo; có và không AVX2).
+- `gmk spice` thêm diode B-E cho transistor có `VBBE` (ngspice bỏ qua khóa này). Diode nằm ngoài RB, RE: chỉ gần đúng khi tiếp giáp B-C cũng dẫn (MP573 burst +24 dBFS: 175 ms, đặt ở tiếp giáp trong 160 ms = bộ giải DK).
+- Test `test_bjt_be_breakdown.py` (nhóm chậm, `selftest --fast` bỏ qua).
+
+## 0.16.31 (23/12) — kit gọn + bộ giải luôn hội tụ
+- Bộ giải: plugin sinh ra không còn chặn số vòng Newton rồi lặp lại điện áp mẫu trước (`test_rt_mode_converges.py`). Nhân đèn stereo viết bằng google/highway; tải header bằng `gmk.py highway fetch`, thiếu thì dùng bộ giải scalar. COMP base xóa trạng thái khi khởi động lại.
+- Xóa lệnh `abx`, `capability-audit`, `replay`, `import-cir`, `wire-diff` (so netlist dùng netgen, đọc dòng `Result:`), `make_full.py` (dùng `git archive -o kit_full.zip HEAD gearmodkit`), fixture `ts500_r3` (trùng `ts500_l36`).
+- `AGENTS.md` HW: luật chọn bản vẽ gốc.
+
+## 0.16.31 (23/12) — gói slim thành một thư mục Agent Skill cài được vào nhiều agent
+- `make_slim.py`: zip có đúng một thư mục `gear-mod-kit/`, bỏ refs/test/log/handoff. `kit/TOOLS.md` chỉ agent tới tool số hóa đồ thị.
+- `fit_curve.py` / `curve-check`: CSV `method=plot` thiếu `tool=` (hoặc đọc bằng mắt) bị từ chối.
+- Sửa: `description` của `SKILL.md` gốc không bọc nháy (có `: `) làm skills CLI 1.12.2 bỏ qua skill; `test_slim_portable.py` kiểm mọi `SKILL.md`.
+- `test_dsp_stamp.py` ca X2d ghi thêm `tool=` (dữ liệu tổng hợp) để vẫn kiểm: dữ liệu đồ thị không bao giờ thành VERIFIED.
+- Cài bằng `npx skills add` và `gemini skills install`: đo ở mức file + gate, chưa chạy LLM (bảng trong `README.md`).
+
+## 0.16.31 (23/12) — P0 sau kiểm toán 3 nhóm (runtime `13e7168f4741`)
+- Runtime: tầng OPTO / CORE có HYST không dùng bảng cổng nữa; NaN/Inf không còn vào trạng thái ở `nv == 0` scalar và đường bảng (mono, stereo); mẫu lỗi được đếm trong `samples`. Test `test_dk_state_guard.py`; `test_d4_rt_pot_ydc.py` đổi đặc tả ca `opto_tbl`.
+- `freeze`: ACCEPT sai sha / trong fence / lý do ngắn / block cũ không còn được tính; `returncode` và `stderr` của lệnh chạy lại được đọc; bằng chứng CPU thiếu `# dsp sha256` = FAIL. Test `test_freeze_accept_rc.py`.
+
+## 0.16.31 (21/12) — đợt 2: N3/N4/N5/B1/CUT/P1 (sau đợt 1 bên dưới)
+- `gmk.py <lệnh> --help|-h` in usage, rc 0, không chạy lệnh (trừ `dk <mode> --help`). `spice op` thiếu `--print` in các node có tên.
+- Ma trận phủ theo lớp linh kiện (test_coverage_matrix): loại part khác loại `.model`, lõi triode/pentode thiếu khoá, `dk emit` không `--config`, audit-4b bỏ part không hỗ trợ, VERIFIED không có kênh curve, MOSFET chỉ spice, op-amp không có card: từ FAIL/WARN một dòng thay vì chạy ngầm.
+- audit-diff giữ sàn −90 dBc (độ phân giải so dk với ngspice, không phải ngưỡng nghe).
+
+## 0.16.31 (21/12) — đợt 1: sửa sau audit wave2b
+- Sửa: hồi quy Probe `STB_GNU_UNIQUE` (`make_shared` -> `shared_ptr(new)` trong dk_rt; đầu ra bit-identical); `freeze` coi null ≤ −120 dB là khớp (sàn số học); `spice` chạy được khi TEMP/đường dẫn có dấu cách; 68 chỗ thiếu `encoding='utf-8'`; bằng chứng UTF-16/BOM đọc đúng; `doctor` chỉ cách cài theo HĐH; 47 đầu vào bẩn của CLI -> một dòng FAIL (trần 5000 điểm `--f`, 64 mức `--levels`).
+- Gate: fence trick (một bộ phân tích fence dùng chung, fail-closed); `--allow-accept` in `PASS KÈM n ACCEPT CHƯA DUYỆT`; `check` không --release ghi rõ không phải phán quyết phát hành; bỏ miễn trừ `superseded`; pluginval bắt buộc khi có `juce_add_plugin`; PENTODE VERIFIED cần curve-check; `curve-check` mặc định max và median ≤ 10 %; bảng block DECISIONS lệch netlist = FAIL; `sources audit` đọc fence như gate.
+- Test: spec `test_trust_attacks.py` đổi (thêm `reason=`, sửa ca X2 từng xanh giả vì models.lib bị cắt rỗng): sha mới khác 3af69bac. Test mới: cli_bad_input, gate_integrity, win_* (5), freeze_null_floor, fence_parity, m2_curve_pentode, m2_block_table. `test_v0153` F4a sửa đường dẫn `.gmk_bak/` (lỗi có sẵn từ wave2b).
+- Dọn: xoá `pot_group`, `encode_config`, `sync_runtime_header`, `study.STAGES`; `tools/dk.py` -> `tools/dk_engine.py`; `_cap_audit` xuống core (phá vòng admin<->gate); docstring `extra/*.py`.
+- Đo lại evidence MP573 trên runtime ceb723af (null 15 kHz −99.4 -> −95.3 dB; CPU đo bằng phương pháp khác, xem `# note:` trong file).
+- Giới hạn: phần Windows chỉ mô phỏng trên Linux; `tablegen --table` chưa dùng được với chỉ MSVC.
+
+## 0.16.31 (wave2b, bổ sung: thay đổi hành vi đã có trong cây nhưng chưa được ghi; so với nhánh cũ bằng diff, 21/12)
+- `dk bridge` (C++ sinh ra trong `dk/bridge.py`): thêm `--os-max {2,4,8}` (>= `--os`) và `setOversampling(os)` đổi OS lúc chạy (`kOs`, `kOsMax`); `fadeStep_` 0,025 s -> 0,012 s; `potCoeff_` đổi từ `1-exp(-8/(0,010 fs))` sang `1-exp(-1/(0,015 fs))` (núm chậm hơn, mượt hơn); chuyển config crossfade bằng sin/cos (giữ công suất) thay vì tuyến tính; bỏ `updateRestGain()` (độ lợi nghỉ chỉ đọc từ cache `restGainCache_` dựng ở `prepare`); `setPots(..., false)` -> `setPotsRt(...)` trên đường audio.
+- `dk partition` (`dk/partition.py`): bước đo đỉnh tín hiệu pot lấy thêm `pk_lo` (so với `pk_hi`, lấy lớn hơn); trần đỉnh `max(4 pk_n, 10 vin) <= 30` -> `max(10 pk_n, 15 vin) <= 50`.
+- `dk emit`, `dk partition`, `dk bridge` (`bridge_controls`): khi `gmk_dk_runtime.h` trong outdir bị sửa tay, bản đó được lưu vào `<outdir>/.gmk_bak/` rồi mới ghi đè (kèm cảnh báo WARN), không còn mất âm thầm.
+- `check --release` / `_validate_audit4b` **NỚI**: không còn đòi >= 2 dòng hài (`n_h >= 2`) nếu bằng chứng có >= 2 dòng `H.. > fs/2` và >= 1 dòng `Spur không hài (alias)`. CHƯA có test riêng cho nhánh nới này (ghi để khỏi tưởng đã được bảo vệ).
+- `_bridge_gate`: đọc `kOs` từ mọi `CompModel.h` của sản phẩm; khác nhau -> FAIL `inconsistent kOs across CompModel.h files`; bỏ qua thư mục `superseded` và `fixtures` khi tìm `CompModel.h`.
+- `manifest --verify-copies`: kiểm cả 3 bản `gmk_dk_runtime.h` vendored (mp573_gate/, vstripx_src/) trùng với `templates/gmk_dk_runtime.h`.
+- `dk`: có `--help`/`-h`; `--table-vin` dùng sai chỗ (không phải emit/partition, hoặc thiếu `--table`) in cảnh báo WARN thay vì bị bỏ qua im lặng.
+- Cấu trúc: `tools/gmk/dkcmd.py` tách thành package `tools/gmk/dk/` (bridge, cli, common, emit, partition, setup); `tools/gmk/gate.py` tách thành `tools/gmk/gate/` (approvals, bridge_gate, commands, validators). Runtime C++ nay là các mảnh `templates/dk_rt/*.h` (NGUỒN) + `tools/bundle_runtime.py` sinh `templates/gmk_dk_runtime.h` (`--check`, `--sync` ra 3 bản vendored). Không sửa tay bản gộp.
+- Sửa trong bản bổ sung này: (a) hồi quy `STB_GNU_UNIQUE` của probe: `std::make_shared<TblCacheEntry>` (sinh `_Sp_make_shared_tag`) -> `std::shared_ptr<TblCacheEntry>(new ...)` ở `dk_rt/03_model_table.h`, chỉ chạy ở `prepare()` (ngoài đường audio); `test_probe_isolation` xanh lại; (b) `gmk freeze`: null ở đáy số học (<= -120 dB) coi là khớp số lưu (trước đó -209 vs -190 dB bị DRIFT "19,3 > 0,5" trên TS500), null lệch thật vẫn bị bắt (`test_freeze_null_floor.py`); build lại cpu bằng `core.build_cpp` (g++/clang++/Visual Studio) thay vì cứng `g++`, luôn build C++17 và bỏ cờ `-std` của lệnh lưu.
+
+## 0.16.31 (18/12, pot mặc định của sản phẩm bridge đúng với config đã calibrate)
+- `dk bridge`: `bridge_controls` đọc pot mặc định bằng regex chỉ biết `{pot0}};`; config có GMIN-shift (gear ghép trực tiếp, vd AB528) kết thúc `{pot0}, {}, 0.0, gshift};` nên mọi núm lặng lẽ mặc định 0,5 bất kể `--set P1=1` (AB528: lệch -6 dB ngay khi mở). Sửa regex. Test: `test_bridge_pot_default.py` (FAIL 2/3 trước, PASS 3/3 sau).
+- `check --release` (re-emit của header `dk emit`, `gate.py`): chỉ đọc 60 dòng đầu của header nên chỉ thấy 4-5 config đầu; sản phẩm 18 config (AB528, 11 dòng/config) re-emit ra header 4 config và luôn báo "differs from a fresh dk emit". Sửa: `_emit_cfgs` đọc cả header. Test: `test_emit_cfg_scan.py`. Tái hiện trên AB528: `check --release` FAIL "differs ... line 65" trước, hết dòng đó sau.
+
+## 0.16.30 (18/12, kiểm toán 0.16.29: stereo dùng chung bảng)
+- `dk bridge`: kênh phải đọc bảng cổng của kênh trái (`tblShare`, trước đó không ai đặt: dựng bảng hai lần, `prepare` ~1,3 s/kênh và 2 × 6,3 MB cho preamp 7T). `CompModel` không còn copy được (con trỏ sang kênh trái sẽ treo). Runtime không đổi, bằng chứng MP573 giữ nguyên.
+- `test_dk_table.py`: thêm kiểm bridge stereo: kênh phải dùng bảng kênh trái (FAIL trên bản cũ: `share 1 1 0 0`), 0 cấp phát heap trong `processFrame` đường bảng, đầu ra hữu hạn.
+- Audit 18/12 (ghi để khỏi đo lại): preamp 7T bảng, pluginval s10 SUCCESS (Linux), audit-4b 0 dBu PASS; ở +5 dBu 1 kHz audit-4b SỬA H4/H8 ở 2x, y hệt bản không bảng (do OS 2x vs Oracle 8x, không do bảng).
+
+## 0.16.29 (18/12, luật trần bass 0.a thật sự chạy)
+- `os-pick`: thêm tín hiệu `bass note 41 Hz + snare` (41/82/123 Hz + dải 200-5000 Hz) vào MUSIC. Trước đó trần −60 dB cho hài ở cơ bản < 100 Hz chỉ có unit test, không tín hiệu nào của MUSIC chiếm ≥ 10 % công suất ở một vạch < 100 Hz (audit 18/12). Test: `test_ospick_rules.py` (FAIL trên bản cũ, PASS mới).
+- Đo lại 18/12 với tín hiệu mới: JFET DI 2x PASS (−13,4 dB), opto 2x PASS, preamp 7T `--table auto` 2x PASS (−33,8 dB, 1,80 %). MP573 chưa đo lại. Bảng tablegen dùng chung MUSIC nên cũng gate thêm tín hiệu này (preamp 7T vẫn qua).
+
+## 0.16.28 (18/12, bảng cổng thay Newton cho preamp 7T)
+- **`dk emit|bridge --table K,R,N|auto [--table-fs ..]`** (`tools/gmk/tablegen.py`, `Model::tblSetup/tblProcess` trong `gmk_dk_runtime.h`): bảng k trục thay Newton, tra bậc 3 theo thời gian không đổi. Mỗi tốc độ giải một bảng; **cổng ngay lúc emit** so với Newton trên 22 tín hiệu ở +6 và -3 dBFS (NMR <= -6 dB, khung 43 ms <= -3 dB), rate nào trượt thì không có bảng và runtime giữ Newton. Config có núm sống không có bảng. `os-pick --table` đo sản phẩm dùng bảng.
+- Preamp 7T 2x stereo 48k (os-pick, cùng NMR -33,8 dB vs Oracle 16x): CPU 94,3 % -> 1,79 %. Lõi 77-79 ns phẳng so với Newton 559-729 ns (tín hiệu nhẹ; tới 10 us khi clip). `evidence/preamp7t_20261218/`.
+- Bảng cũ trong `evidence/table_engine_20261217` (tab.py) KHÔNG đạt ở +6 dBFS: thiếu train trầm, bass + snare +21 dB; sửa bằng LF22/45/70 + độ dài train theo fs (`tablegen.train_signals`).
+- Sửa 2 lỗi audit: `test_probe_isolation` ép `CXX=g++`; `os-pick --dbfs/--input-gain/--levels/--nmr-limit` sai định dạng ra một dòng FAIL, không traceback.
+
+## 0.16.27 (17/12, CPU nhẹ hết mức tai cho phép)
+- **`os-pick` tự tìm linh kiện không ai nghe ra là phi tuyến** (nguồn dòng, diode bias...) và đưa chúng ra khỏi bộ giải. So trực tiếp với mạch đầy đủ ở cùng OS, 5 tín hiệu, mọi mức trong `--levels` và +6 dBFS vào plugin, mọi vị trí pot; chỉ giữ khi mọi ca dưới ngưỡng che, nên clip vẫn còn. In ra `--os N --linearize ...` để chép cho `dk bridge`. `--no-auto` để tắt.
+- Preamp 7 transistor, 2x, stereo 48k (0,5 FS / clip / 15 kHz): 74 / 81 / 52 % -> 20 / 23 / 20 %; null so mạch đầy đủ -121 dB ở -20 dBu, -62 dB khi đang clip. MP573 và JFET DI: linh kiện nào cũng nghe ra, không bỏ được.
+- Gate: sản phẩm nặng hơn kết quả `os-pick` (OS cao hơn, hoặc không dùng `--linearize` nó in) là FAIL.
+- Bộ giải có bản tối ưu thêm cho 7, 9, 10, 12 cổng phi tuyến.
+
+## 0.16.26 (17/12, lượt dùng thật đầu tiên bởi phiên khác: AB528 kẹt ở S3)
+- **C++ `dcok=0` trên preamp rời ghép trực tiếp: sửa gốc.** Nút chỉ chạm transistor/diode (Q3→Q4, LED bias, tải nguồn dòng) làm điện trở cổng tới 1e11 ohm, double không đủ chữ số. Nay khi điện trở cổng ở DC > 1e9 ohm, 1 µS qua mỗi mối nối được chuyển từ linh kiện sang ma trận tuyến tính (i = S·v + i'): cùng phương trình, không thêm linh kiện, netlist giữ nguyên. Áp cho cả Python lẫn C++. Mạch không có nút như vậy: ra giống từng bit bản 0.16.25 (5 mạch, 48–384 kHz).
+- Dò điểm DC: bước nâng nguồn giữa chừng không hội tụ không còn bị tính là hỏng, điểm ở đủ nguồn quyết định; trượt thì thử lại 200 bước.
+- `audit-diff`: ngspice `op` chạy `reltol 1e-7` (trước 1e-4 = 1,6 mV trên rail 16 V, lớn hơn ngưỡng 1 mV); nút chỉ có tụ được nêu tên, không so. Ngưỡng 1 mV không đổi.
+- `search_log`: bỏ lớp `project` khỏi phần bắt buộc; lớp bị chặn ở 2 trang khác nhau do chính `sources fetch` ghi thì coi như đã đi tìm.
+- **Trần CPU 25 % không còn là FAIL** (theo yêu cầu "không có ngưỡng, nhẹ hết cỡ"): trên 25 % báo WARN kèm cách làm nhẹ, FAIL chỉ khi trên 95 % ở host tới 96k (không chạy nổi realtime) hoặc thiếu phép đo.
+- CPU mạch lớn (từ 9 cổng phi tuyến): LU dùng AVX2, nhẹ hơn khoảng 25 %. Vẫn nặng khi ép clip: preamp 7 transistor 2x.
+- Mạch mẫu và test: `fixtures/bridge_suite/discrete_preamp.net`, `kit/tests/test_direct_coupled.py`. AB528 gốc CHƯA chạy lại ở đây (netlist nằm ở phiên khác).
+
+## 0.16.25 (16/12, CPU: nhẹ nhất mà nhạc còn che hết sai lệch)
+- **`os-pick` chọn OS theo từng mạch, chạy TRƯỚC `dk bridge`** (khoảng 30-60 giây, trước 3-8 phút; Oracle là lõi C++ giải mạch đủ ở 16x). Chấm 5 tín hiệu giống nhạc (3 tông, saw lead, cymbal, full mix, solo nốt cao 3,1 kHz); dừng ở mức đầu tiên đạt. Lệch gain < 0,1 dB và pha < 5° không tính là nhiễu (MP573 2x 15 kHz: +5,4 dB -> bỏ ra). Pot = 1 luôn được đo thêm ở mức thấp nhất của `--levels`. Đổi tiêu chí: sine đơn 5 kHz và 9+11 kHz ở mức quá tải chỉ còn chấm khi thêm `--strict`.
+- Kết quả mạch mẫu (-6/+6 dBu): 12AX7 2x; BJT, biến áp+lõi 4x; JFET 8x; MP573 (+4/+18 dBu) 2x. Trước: 8x cho tất cả.
+- Runtime: điểm khởi đầu của mỗi mẫu dùng LU cũ + thay đổi nguồn khi ngoại suy không đủ chính xác. Cùng nghiệm (<= -137 dB trên 6 mạch, 48-384 kHz; riêng MP573 ở 36 V, giải 48 kHz: -28 dB, tốc độ này kit không dùng). Vòng Newton còn khoảng một nửa trên tín hiệu rộng băng. MP573 trong strip, +20 dB: 38,3 -> 25,7 % (48k), 43,0 -> 24,4 % (96k).
+- `dk bridge`: `--os 2` ở host 88,2k trở lên và `--os 4` ở 176,4k trở lên giải một lần mỗi mẫu host (trước: hai lần), latency không đổi. MP573 2x: 96k -22..-31 %, 192k -22..-47 %.
+- `os-pick --cpu-only` từ chối DSP demo (bridge hỏng thì từng báo "0,5 %"). `audit-4b` nói rõ khi chỉ trượt vì alias của sine đơn. Ngưỡng gate không đổi.
+
+## 0.16.24 (16/12, kiểm toán đối kháng 0.16.23)
+- **Gate:** `audit-4b --linearize` và `os-pick --linearize` đơn giản hoá cả Oracle, nên sai lệch tự triệt tiêu. JFET DI của B5 lượt 3 (`--linearize Q1`), P1=1, +6 dBu: in null -76 dB, thật -24 dB, NMR +20,3 dB (nghe ra); release vẫn PASS. Nay `audit-4b` từ chối cờ đó; `os-pick` chỉ linearize sản phẩm, đo thêm mọi pot ở 1; release đòi os-pick có cùng `--linearize` với dòng `emit:`.
+- Runtime: LU cỡ 3-8 mở vòng sẵn (cùng phép tính, cùng thứ tự; trùng từng bit trên 7 mạch). Mạch 2 transistor, sine 15 kHz: CPU khoảng 30 -> 24 %, nên không cần linearize để qua trần 25 %.
+- `VDL_COMP_DSP_Base`: nối lại bus side-chain ngoài thì xoá mẫu cũ trong bộ lọc (0.16.23 bỏ qua bộ lọc khi bus ngắt, tiếng cũ làm nén giật ở block đầu).
+- `run.py build`: `--parallel` có số job theo số nhân (0.16.23 để trống = `make -j` không giới hạn, hết RAM ở máy 8 GB).
+- `freeze`, `replay`: đọc output UTF-8 rõ ràng (code page Windows cp1252: luôn NOT FROZEN). `freeze` vào S5 và README.
+- `check --release` in số dòng nằm giữa "bỏ qua" và "sửa" (trước im lặng).
+- `VDL_SAT_DSP_Base/run.py check|build` chạy được từ thư mục bất kỳ. MP573: đo lại 5 bằng chứng trên runtime mới (CI đỏ ở 0.16.23 vì chép runtime sau khi chạy selftest).
+
+## 0.16.23 (16/12)
+- Runtime: giải hai kênh một lượt (`processStereo`, AVX2+FMA / SSE2 / NEON), `expCutoff`, LU cỡ 1-2 viết sẵn. `dk bridge` dùng đường stereo. Windows: mọi file tạm của `spice`/`dk` ghi UTF-8. Test `test_stereo_simd.py`.
+
+## 0.16.22 (16/12)
+- Lệnh `freeze`; `audit-4b`, `dk verify-cpp` tự ghi `# cmd`; release đòi dòng `oracle ngspice` và đủ Null/Gain/hài mỗi mức; CPU sản phẩm đo thêm mức clip và 15 kHz; quét `audit_diff*` chưa trích. Test `test_freeze.py`, `test_lu_reuse.py`, `test_refusals.py`.
+
+## 0.16.21 (16/12, B5 lượt 2)
+- Runtime DK giữ LU của Jacobian qua nhiều mẫu, sửa bằng một bước refinement tự đo sai số, trượt thì tính lại như cũ (backoff 1-16 mẫu). BA284 (3 BJT, 8x): CPU stereo 28-29 % -> 21-23,5 %; output lệch runtime cũ <= -141 dB (20 điểm, 50 Hz-15 kHz, 0,5-200 mV). KHÔNG nhanh hơn khi overdrive. Chưa có test riêng trong selftest cho đường này.
+- `anchor` metric `fr_db` từ chối khi tín hiệu đi qua transistor/đèn (trước: ra -52 dB thay vì 18). Docs: `verify-cpp --level`, `dsp-stamp` trước pluginval, `- mod: none`.
+
+## 0.16.20 (16/12, những gì B5 vấp; test: `kit/tests/test_bridge_gate.py`)
+- Card `BC550C`, `BC850C`: bỏ `TR=800us` của vendor. Transistor tín hiệu nhỏ không có thời gian tích trữ cỡ đó (2N3904: 250 ns); nó làm ngspice mất 14,6 dB ở BA283 +10 dBu khi clip. DK không dùng `TR` nên âm thanh plugin không đổi.
+- `audit-diff` in verdict cuối: `PASS` / `FAIL` / `MODEL GAP` (solver khớp, card có tham số DK không mô hình; liệt kê tên). Ngưỡng và exit code không đổi. `stage next` không đi tiếp khi FAIL; `MODEL GAP` phải ghi vào DECISIONS.md, release kiểm file được trích.
+- CPU sản phẩm: đo thời gian CPU của tiến trình (Windows: đồng hồ thường), 20 vòng xen kẽ các mức. Trước: cùng plugin dao động 17-39 % nên gate FAIL oan. Đo riêng: `os-pick --cpu-only --dsp dsp` (khoảng 15 giây, không đụng file os-pick).
+- `ac --sens` từ chối khi transistor/đèn mang tín hiệu (trước: vẫn chấm SỬA trên mạch đã bỏ transistor). `spice op` thiếu `--print` thì nói rõ. `sources plan` không còn tìm bằng chữ verdict (QUA, GHI, H2).
+
+## 0.16.19 (16/12, B4: những gì B2 vấp)
+- CPU runtime DK: ước lượng sai số tính đúng độ cong của anode (yếu hơn lưới μ lần), bỏ tính dòng lưới khi lưới âm sâu, vòng Newton/LU biết trước cỡ ma trận. Plugin AB763 (2 đèn, 3 núm, stereo 48k): 35,3 → 22,6 % một nhân.
+- `dk bridge`: `--vfs-in/--vfs-out` (V ứng 1.0 FS; `audit-4b`, `os-pick` tự đọc lại), `--names "P1=Volume"`, pot đuôi A/C có hành trình log/antilog ở núm host (giá trị tham số không đổi).
+- `dsp/run.py check`: ngưỡng so lặp lại theo đỉnh tín hiệu (trước 1e-6 tuyệt đối, ngõ ra 19 V báo FAIL giả), in lý do khi FAIL.
+- `os-pick --dsp dsp`: đo CPU stereo của plugin ở 48/96/192k, ghi `evidence/cpu_product.txt` kèm dấu DSP.
+- Gate product từ bridge đòi thêm CPU stereo và log pluginval 10 SUCCESS (trước: bỏ qua pluginval hoặc đo một kênh mono vẫn PASS); nhận bundle `.vst3` là thư mục.
+- `stage next` chỉ lệnh kế tiếp cho S3–S5. Docs: 8 lớp nguồn ở S0, trần CPU ở S4. `sources plan` chỉ đúng lệnh `fetch`/`attach`. `import-cir`: pentode đọc đúng, số chân lạ thì FAIL, dòng bỏ qua có WARN. Thêm netlist đèn mẫu `fixtures/bridge_suite/triode_12ax7.net`.
+
+## 0.16.18 (16/12, B3)
+- Windows: kit dùng Visual Studio trước, rồi mới clang/g++, ở mọi lệnh (`run.py check`, `audit-4b`, `os-pick`, `dk verify-cpp`). Trước: `verify-cpp` chỉ nhận g++/clang++, nên máy chỉ có Visual Studio không qua được `check --release`.
+- Project ở ổ khác với thư mục tạm (D: và C:): `dk verify-cpp` hết crash. Đường dẫn có dấu cách: `check_sync` trước đây bỏ qua im lặng việc kiểm models/map, nay kiểm.
+- `gmk_dk_runtime.h` biên dịch được bằng clang trên Windows (trước: 20 lỗi `requires target feature 'avx'`; `dsp/run.py check` chọn clang nếu có trong PATH). CI có job Windows đi từ netlist tới pluginval.
+
+## 0.16.17 (16/12, B1)
+- `dk verify-cpp` đếm Newton fail cả ở lần chạy 15 kHz (trước chỉ 1 kHz). TS500 toàn mạch, runtime 0.16.14: 11480/16384 mẫu không hội tụ mà vẫn PASS; nay FAIL.
+- C++ và Oracle Python có bước cứu cuối khi Newton thường và Newton damped đều hỏng: đi từ nghiệm mẫu trước theo 4 rồi 32 nấc. Trước đó cả hai cho số sai (tới 1,1 V) ở 3–4 mẫu đầu của sine 15 kHz bật từ im lặng; nay khớp nhau 1,8e-7 V. Mẫu phải cứu tốn thời gian hơn bình thường, mạch lớn cần đo riêng.
+
+## 0.16.16 (16/12, dòng lưới đèn; test: `kit/tests/test_tube_grid.py`)
+- Triode có dòng lưới: `GG`, `XI`, `CG` trong `.MODEL … TRIODE`, `Ig = GG·(ln(1+exp(CG·Vgk))/CG)^XI` (Dempwolf & Zölzer, DAFx-11), trong dk, deck ngspice và C++. `12AX7`: tham số đo thật (Table 1, đèn RSD-1). `12AU7`: fit một ECC82 đo bằng uTracer (manual tr. 52, `models/curves/12AU7_ig_vg.csv`, sai lớn nhất 9,4 % ở +5/+10 V); `CG` mượn của 12AX7.
+- Tầng 12AX7 (lưới 68k, +10 dBu): mức ra −2,6 dB, H2 −21,5 → −10,3 dBc so với card cũ. dk và ngspice lệch 0,001 dB, C++ null −223 dB. Ba đèn 12AX7 trong paper khác nhau khoảng 0,1 dB mức ra.
+- Deck ngspice của triode: dòng anode bị giữ ở exp(50) khi lưới dương mạnh, lệch dk 0,12 dB ở +24 dBu. Đã sửa, còn ≤ 0,001 dB.
+- Thêm 14 card đèn từ circuit-codex (CC0): 12AY7, 12AT7, 6SL7GT, 6CG7, 6AT6, EL84, EL34, 6L6GC, KT66, EF86, 6SJ7, 5879, 6973, 7591. UNVERIFIED, mỗi card fit một điểm datasheet, chưa có dòng lưới.
+
+## 0.16.15 (15/12, auditor tổng; test: `kit/tests/test_bridge_rates.py`, `test_bridge_gate.py`)
+- `dk bridge`: hệ số oversampling giảm nửa mỗi octave host rate (8x @44.1/48k, 4x @88.2/96k, 2x @176.4/192k), latency không đổi (79 mẫu). Trước: 8x ở mọi rate, 1 tầng 12AX7 stereo = 129 % một nhân ở 192k.
+- `gmk_dk_runtime.h`: Newton dừng theo ước lượng sai số còn lại (`GMK_DK_STEP_TOL` 1e-7 V), dòng linh kiện lấy từ chính bước đó (không eval lại), đoán bậc 2, triode/pentode chỉ một `pow`. So nghiệm cũ ≤ −160 dB. Fuzz BJT+2 diode 48k: 37,9 → 24,4 %; 12AX7: 40,0 → 17,3 % (stereo, một nhân, Xeon 2,3 GHz).
+- `os-pick`: cửa sổ Hann, bỏ 50 ms cuối. "+1,1 dB" của `xfmr_amp` ở 8x là rò phổ từ mép mảng, không phải sản phẩm (nay −22,0 dB, PASS). In sha netlist.
+- Gate bridge: os-pick và audit-4b chỉ được tính khi làm trên netlist đã lock, đúng DSP source, không có verdict xấu. Trước: os-pick của mạch khác, hoặc 4b 5 kHz kết bằng `=> SỬA`, vẫn cho `check --release` PASS.
+- `dk thd`, `audit-4b`: WARN khi lưới đèn bị kéo dương mà `.MODEL` không có dòng lưới (`ISG`). Card `12AX7`, `12AU7`, `6V6GT` của kit không có `ISG`.
+
+## 0.16.9 (15/12)
+- Gear mẫu TS500 không còn dòng ACCEPT chờ ký (r5 đã bị r10 thay); selftest và `test_audit_fixes.py` kiểm ACCEPT chưa ký trên bản copy có mục giả.
+
+## 0.16.8 (15/12)
+- `check`: ACCEPT chưa được người duyệt không còn in là "đã duyệt" khi dùng `--allow-accept` (in "ACCEPT CHƯA duyệt"); selftest kiểm chuỗi này.
+
+## 0.16.5 (14/12, CPU runtime DK, cùng nghiệm)
+- `kit/templates/gmk_dk_runtime.h`: BJT dùng nghịch đảo tính sẵn (`Dev::c[]`, 1 phép chia `1/qb`), lõi bão hòa dùng chuỗi Taylor cho |a|<1 (không `sinh/cosh`) và 1 `exp` cho |a|≥1, `refreshJ` dùng con trỏ + `invd`, fast path unroll khi ncore==2. Không đổi thuật toán/ngưỡng Newton. MP573 mono 96 kHz: −21…−24 % CPU; lệch so với 0.16.4 ≤ 4.4e-9 V (rms −238…−248 dB), `fails` giống bản cũ.
+- Đã thử và bỏ (nghiệm sai hoặc không lợi): thoát Newton theo tốc độ hội tụ, bỏ refreshJ ở it==1, predictor bậc 2, thoát solveCores sớm (sai −28 V vs −24.29 V ở hot_glide).
+
+## 0.16.4 (12/12, neo hardware không còn im lặng)
+- `check --release`: Gate không khai `targets:` (Lớp 5 External Reality Anchor) thì in `UNANCHORED: …` thay vì im lặng. Vẫn không FAIL (khai `targets:` là tùy chọn; biến thành bắt buộc là quyết định của user). Test: `test_audit_fixes.py` F13 (TS500 hiện chưa khai `targets:` → có dòng), `test_anchor.py` (có `targets:` → không có dòng). Negative control: bỏ dòng → chỉ F13 FAIL.
+- Hiện trạng (đối chiếu 12/12): TS500 tham chiếu số đo máy thật JPK + 4 builder (`bench_jpk` 23/23) nhưng chưa khai `targets:` trong Gate; MP573 và strip không có capture/số đo máy thật, chỉ schematic + manual.
+
+## 0.16.3 (12/12, replay + sửa lỗi phát hiện khi xem lại 4b)
+- Mới `gmk.py replay <evidence.txt> [--tol 0.2]`: chạy lại dòng `# cmd` (chỉ `python3 -I <kit>/gmk.py audit-4b|audit-diff|dk verify-cpp|ear`, đường dẫn thay bằng kit đang chạy; lệnh khác bị từ chối, không chạy) và so từng dòng không-`#`: cùng khung chữ (kể cả verdict), số lệch ≤ tol. Số bịa, verdict đổi, dòng mất = `DRIFT` rc 1. Evidence TS500 audit4b r5: các dòng H2–H9 khớp ≤0.1 dB, chỉ lệch dòng `Oracle config` (tool cũ chưa in `--rs 0`) → cần sinh lại evidence trước khi nối vào CI (sinh lại đổi sha ACCEPT = quyết định của người duyệt).
+- `ear --thd`: hết traceback `TypeError` khi f0 của A và B nằm hai bên ranh giới fs/2 (audit-4b ở 8 kHz); test F11, F12 trong `test_audit_fixes.py`.
+- Phát hiện (chưa sửa, cần quyết): 4b TS500 ở 8 kHz product lệch Oracle pha +7.07° (≈2.5 µs, tỉ lệ theo f; null sau bù −104.5 dB) nên gate pha 5° báo `SỬA`; 100 Hz gain −0.32 dB.
+
+## 0.16.2 (12/12, Sửa theo kiểm toán đối kháng `AUDIT_REPORT.md`; test đỏ trên 0.16.1 → xanh: `kit/tests/test_audit_fixes.py`)
+- `check --release`: đếm ACCEPT chờ duyệt không phân biệt hoa/thường (trước: `accept` viết thường qua mặt rc 2); không đọc `APPROVALS.tsv` trong Project (chỉ `--approvals FILE` ngoài cây Project; file trong cây bị báo FAIL).
+- `check --release`: tiêu đề block cuối phải có `PASS`; chạy S0–S2 (`gmk stage`); regex verdict rộng hơn (`rc=-11`, `FAILED:`, `Segmentation fault`, `Mutation score: a / b`); trần CPU mặc định 25 % (Gate chỉ hạ được, tối đa 50 %), đọc cả dòng `x% CPU`; `negctrl*` phải chứa dòng FAIL, `audit_diff*` phải có LAYER 1A/1C + dGain.
+- Header sinh bởi `dk emit` được emit lại từ netlist và so từng dòng khi `--release` (Gate `- emit: <header> --in A,B --out C,D`); sửa tay hệ số trong khối `gmk:off` + sửa stamp không còn qua.
+- `dsp_src: source/*` stamp cả thư mục con; MANIFEST bắt file chưa liệt kê (vd `tools/glob.py` che stdlib); `version --write` dùng chung bộ ghi với `manifest --update`; netlist dòng thiếu giá trị = audit FAIL; `capability` quét cả ledger của Gate; `ACCEPT_SRC` trong code fence không có hiệu lực.
+- Chưa sửa (ghi ở AUDIT_REPORT): evidence là chữ, không chữ ký (kit không giữ khoá); `check_sync` miễn kiểm khi có stamp DK giả, bỏ sót biến không `const`.
+
 ## 0.16.1 (10/12, Sửa thư viện BJT dùng chung từ kiểm chứng V-STRIP X r5)
 - `kit/models/audio_std.lib`: thêm `BC850C` & `BC550C` (Nexperia `BC850C` Ext 42/2018 Date 2026-03-10, kiểm chứng ngspice `@2 mA, 5 V` vs datasheet Philips `BC549; BC550` p.4: `VBE=660.0 mV`, `Ic=-1.73%`, `hFE=496.8 vs 520 -4.46%`); thay `2N6488` thô (`10^7%` sai số theo `fit_curve.py`) bằng bản fit ON Semi `2N6487/D` Fig.7/8/10, khai báo `> max 10%` và giữ `UNVERIFIED` (trên 12 điểm trích từ vector PDF: `Ic max=71.56%, median=20.24%` do 1 px Fig.10 ≈ 19 mV ≈ 2× `Ic`, `hFE max=10.82%, median=3.96%`).
 - `kit/models/curves/`: thêm `BC550C_vbe_hfe.csv` (`method=table`) và `2N6488_vbe_hfe.csv` (`method=vector`, sinh bởi `evidence/extract_2n6488_vector.py`) để `gmk curve-check` kiểm tự động.

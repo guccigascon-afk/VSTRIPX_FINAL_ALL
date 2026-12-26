@@ -1,9 +1,10 @@
-"""gmk.ear — ear, abx, so FR/THD/WAV theo ngưỡng tai. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
+"""gmk.ear — ear, so FR/THD/WAV theo ngưỡng tai. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, sys
-from gmk.core import VERSION, sha
+from gmk.core import json_schema_v1, usage_exit, VERSION
+from gmk.inputs import fail, num, take_opts
 
 # ---------------------------------------------------------------- ear
-EAR = [  # row, ignore below, fix above (AGENTS.md table; reference values, ABX decides the middle)
+EAR = [  # row, ignore below, fix above (AGENTS.md table; reference values, os-pick decides the middle)
     ('Gain/FR rộng băng (1 oct)', 0.1, 0.5),
     ('Đỉnh hẹp', 0.3, 1.0),
     ('Dip hẹp', 0.6, 2.0),
@@ -13,14 +14,21 @@ SPUR_FLOOR = -80.0   # 0.15.3 THEORY: inharmonic, so no n^2/4 masking credit; B 
 def verdict(x, lo, hi):
     if x < lo: return 'BỎ QUA'
     if hi is not None and x > hi: return 'SỬA'
-    return 'GHI (ABX nếu cần)'
+    return 'GHI (xem os-pick)'
 
 def read_fr(p):
     f, d, ph = [], [], []
-    for line in open(p):
+    try: text = open(p, encoding='utf-8').read()
+    except FileNotFoundError: fail(f'{p}: file not found; give the csv written by `gmk.py ac --csv` (columns f_hz,db,deg)')
+    except (UnicodeDecodeError, OSError) as e: fail(f'{p}: not readable UTF-8 text ({type(e).__name__}); give the csv written by `gmk.py ac --csv`')
+    for n, line in enumerate(text.splitlines(), 1):
         if line.startswith('#') or not line.strip() or line[0].isalpha(): continue
-        c = [float(x) for x in line.replace(';', ',').split(',')[:3]]
+        try: c = [float(x) for x in line.replace(';', ',').split(',')[:3]]
+        except ValueError: fail(f'{p} line {n}: {line.strip()[:40]!r} is not numbers; expected f_hz,db[,deg] per row, e.g. 1000,-0.35,2.1')
+        if len(c) < 2 or not all(math.isfinite(x) for x in c) or c[0] <= 0:
+            fail(f'{p} line {n}: {line.strip()[:40]!r} needs finite f_hz > 0 and db; e.g. 1000,-0.35,2.1')
         f.append(c[0]); d.append(c[1]); ph.append(c[2] if len(c) > 2 else None)
+    if len(f) < 2: fail(f'{p}: {len(f)} data row(s); an FR csv needs at least 2 rows f_hz,db[,deg] (e.g. the output of `gmk.py ac --csv`)')
     return f, d, ph
 
 def fr_dev(fa, da, fb, db):
@@ -32,7 +40,7 @@ def fr_dev(fa, da, fb, db):
     return g, L, broad, d - broad
 
 def worst(vs):
-    return 'SỬA' if 'SỬA' in vs else ('GHI (ABX nếu cần)' if any(v.startswith('GHI') for v in vs) else 'BỎ QUA')
+    return 'SỬA' if 'SỬA' in vs else ('GHI (xem os-pick)' if any(v.startswith('GHI') for v in vs) else 'BỎ QUA')
 
 def compare_fr(fa, da, pa, fb, db, pb, out):
     import numpy as np
@@ -53,10 +61,16 @@ CH = 0
 def wav(p):
     from scipy.io import wavfile
     import numpy as np
-    r, x = wavfile.read(p)
+    try: r, x = wavfile.read(p)
+    except FileNotFoundError: fail(f'{p}: file not found; give two WAV files, e.g. ear a.wav b.wav')
+    except Exception as e: fail(f'{p}: not a readable WAV file ({str(e)[:60]}); re-export it as PCM/float WAV')
+    if len(x) < 2: fail(f'{p}: only {len(x)} sample(s); a recording to compare has thousands of samples; re-export the file')
     x = x.astype(float) / (np.iinfo(x.dtype).max + 1 if x.dtype.kind == 'i' else 1)
     if x.ndim > 1: print(f'# {p}: kênh {CH} của {x.shape[1]} (--ch N để kiểm kênh khác)')
-    return r, x if x.ndim == 1 else x[:, CH]
+    if x.ndim > 1 and not 0 <= CH < x.shape[1]: fail(f'{p}: --ch {CH} but the file has {x.shape[1]} channel(s) (0..{x.shape[1] - 1})')
+    x = x if x.ndim == 1 else x[:, CH]
+    if not np.isfinite(x).all(): fail(f'{p}: contains NaN/inf samples; re-render the file')
+    return r, x
 
 def align(xa, xb):
     """Lag of B behind A in samples (parabolic sub-sample peak of the cross-correlation) and LS gain B = g*A."""
@@ -102,6 +116,11 @@ def harmonics(x, r, n=9):
     ph = {h: math.atan2(-co[2 * i + 1], co[2 * i]) for i, h in enumerate(hs)}
     return (f0, [20 * math.log10(max(amp[h] / amp[1], 1e-12)) if h in amp else None for h in range(2, n + 1)],
             [ph[h] - h * ph[1] if h in ph else None for h in range(2, n + 1)])
+
+def loudest(ha, hb):
+    """-> (order, A dBc, B dBc) of the harmonic furthest above the ear floor in A or B; None when every one is under it."""
+    c = [(max(x, y) + 60 + 20 * math.log10(h * h / 4), h, x, y) for h, (x, y) in enumerate(zip(ha, hb), 2) if x is not None and y is not None]
+    m = max(c, default=(-1,)); return m[1:] if m[0] >= 0 else None
 
 def spur(x, r, f0, n=9, band=20000.0):
     """0.15.3+/0.16.0: largest non-harmonic component (dBc re the fundamental) = aliasing / folded harmonics / tones. 4-term Blackman-Harris
@@ -175,7 +194,7 @@ def compare_sweep(A, B, out):
             x, y = a.get(f'h{k}'), b.get(f'h{k}')
             if x is None or y is None: continue
             floor = -60 - 20 * math.log10(k * k / 4)
-            v = 'BỎ QUA' if max(x, y) < floor or abs(x - y) < 1 else 'SỬA' if abs(x - y) > 6 else 'GHI (ABX nếu cần)'
+            v = 'BỎ QUA' if max(x, y) < floor or abs(x - y) < 1 else 'SỬA' if abs(x - y) > 6 else 'GHI (xem os-pick)'
             out['rows'].append(f'{lev:+6.1f} dBu H{k}  {x:7.1f} / {y:7.1f} dBc  (bỏ qua < {floor:5.1f})  {v}')
         ev = lambda d: (sum(10 ** (d[f'h{k}'] / 10) for k in (2, 4, 6) if f'h{k}' in d), sum(10 ** (d[f'h{k}'] / 10) for k in (3, 5, 7) if f'h{k}' in d))
         audible = any(d.get(f'h{k}', -999) > -60 - 20 * math.log10(k * k / 4) for d in (a, b) for k in range(2, 8))
@@ -189,18 +208,19 @@ def compare_sweep(A, B, out):
         if 'thd_pct' in a:
             dd = 20 * math.log10(max(tb, 1e-9) / a['thd_pct'])
             out['rows'].append(f'{lev:+6.1f} dBu THD {a["thd_pct"]:g}% / {tb:.4f}% ({dd:+.1f} dB, quy tắc bậc hài)  '
-                               + ('SỬA' if abs(dd) > 6 else 'BỎ QUA' if abs(dd) < 1 else 'GHI (ABX nếu cần)'))
+                               + ('SỬA' if abs(dd) > 6 else 'BỎ QUA' if abs(dd) < 1 else 'GHI (xem os-pick)'))
 
 def cmd_ear(a):
     o = {'rows': [], 'sum': '--sum' in a}
-    thd = '--thd' in a; null = None; al = '--align' in a; absg = '--abs-gain' in a; lag_fix = None; no_fr = '--no-fr' in a; band = 20000.0
-    a = [x for x in a if x not in ('--sum', '--thd', '--align', '--abs-gain', '--no-fr')]
-    if '--null' in a: i = a.index('--null'); null = float(a[i + 1]); del a[i:i + 2]
-    if '--lag' in a: i = a.index('--lag'); lag_fix = float(a[i + 1]); al = True; del a[i:i + 2]   # known latency: no search (a sine is ambiguous by T/2)
-    if '--band' in a: i = a.index('--band'); band = float(a[i + 1]); del a[i:i + 2]
+    thd = '--thd' in a; null = None; al = '--align' in a; absg = '--abs-gain' in a; lag_fix = None; no_fr = '--no-fr' in a; band = 20000.0; want_json = '--json' in a
+    a = [x for x in a if x not in ('--sum', '--thd', '--align', '--abs-gain', '--no-fr', '--json')]
+    ov = {'--null': None, '--lag': None, '--band': None, '--ch': None}; take_opts(a, ov)
+    if ov['--null'] is not None: null = num(ov['--null'], '--null', '-60')
+    if ov['--lag'] is not None: lag_fix = num(ov['--lag'], '--lag', '0', lo=-1e7, hi=1e7); al = True   # known latency: no search (a sine is ambiguous by T/2)
+    if ov['--band'] is not None: band = num(ov['--band'], '--band', '20000', lo=0)
     global CH
-    if '--ch' in a: i = a.index('--ch'); CH = int(a[i + 1]); del a[i:i + 2]
-    if len(a) != 2: sys.exit(__doc__)
+    if ov['--ch'] is not None: CH = num(ov['--ch'], '--ch', '0', lo=0, integer=True)
+    if len(a) != 2: usage_exit('usage: gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--thd] [--ch N] [--json]')
     print(f'# gmk {VERSION} ear | A {a[0]} | B {a[1]}')
     if a[0].lower().endswith('.csv') and 'in_dbu' in open(a[0], encoding='utf8').read():
         compare_sweep(read_sweep(a[0]), read_sweep(a[1]), o)
@@ -211,6 +231,8 @@ def cmd_ear(a):
         ra, xa = wav(a[0]); rb, xb = wav(a[1])
         if ra != rb: sys.exit('FAIL sample rates differ')
         n = min(len(xa), len(xb)); xa, xb = xa[:n], xb[:n]
+        for nm_, x_ in ((a[0], xa), (a[1], xb)):
+            if not np.any(x_): fail(f'{nm_}: the signal is silent (all samples 0); render a file with the test tone before comparing')
         if not thd:
             if lag_fix is None: lag, gain = align(xa, xb)
             else: lag = lag_fix; xs = shift(xa, xb, lag, 1.0); gain = float(xs[0] @ xs[1] / max(xs[0] @ xs[0], 1e-30))
@@ -227,23 +249,25 @@ def cmd_ear(a):
             print(f'f0 {f0:.2f} Hz | order: A dBc / B dBc')
             for i, (x, y) in enumerate(zip(ha, hb)):
                 h = i + 2; floor = -60 - 20 * math.log10(h * h / 4)      # Shorter n^2/4 order weighting, H2/H3 ~ -60
+                if x is None or y is None:                                 # 0.16.3: either side above Nyquist (f0 on the fs/2 boundary) -> skip, never crash
+                    x = y = None
                 if x is None:                                              # 0.15.3: above Nyquist, folds are judged by the spur row
                     o['rows'].append(f'H{h:<2d}  > fs/2 ({h * f0 / 1000:.1f} kHz), không đo bậc này; xem dòng Spur'); continue
                 sign = h % 2 == 0 and max(x, y) > floor and math.cos(pa[i] - pb[i]) < 0
                 v = ('BỎ QUA' if max(x, y) < floor or abs(x - y) < 1 else 'SỬA' if abs(x - y) > 6 or sign
-                     else 'GHI (ABX nếu cần)')                                       # below the floor = inaudible, first
+                     else 'GHI (xem os-pick)')                                       # below the floor = inaudible, first
                 o['rows'].append(f'H{h:<2d} {x:7.1f} / {y:7.1f} dBc  (bỏ qua < {floor:5.1f}){"  lệch dấu" if sign else ""}  {v}')
             (sa, fa_), (sb, fb_) = spur(xa, ra, f0, band=band), spur(xb, rb, f0, band=band)
-            v = 'BỎ QUA' if max(sa, sb) < SPUR_FLOOR or sb - sa < 1 else 'SỬA' if sb - sa > 6 else 'GHI (ABX nếu cần)'
+            v = 'BỎ QUA' if max(sa, sb) < SPUR_FLOOR or sb - sa < 1 else 'SỬA' if sb - sa > 6 else 'GHI (xem os-pick)'
             o['rows'].append(f'Spur không hài (alias) {sa:7.1f} @{fa_:.0f} Hz / {sb:7.1f} @{fb_:.0f} Hz dBc  (bỏ qua < {SPUR_FLOOR:g})  {v}')
             ua_res = spur_ultrasonic(xa, ra, f0, band=band)
             ub_res = spur_ultrasonic(xb, rb, f0, band=band)
             if ua_res is not None and ub_res is not None:
                 o['rows'].append(f'# diag ultrasonic spur (> {band:g} Hz): {ua_res[0]:7.1f} @{ua_res[1]:.0f} Hz / {ub_res[0]:7.1f} @{ub_res[1]:.0f} Hz dBc')
+            loud = loudest(ha, hb)
             ha = [x for x in ha if x is not None]; hb = [x for x in hb if x is not None]
             ea = sum(10 ** (x / 10) for x in ha[::2]); oa = sum(10 ** (x / 10) for x in ha[1::2])
             eb = sum(10 ** (x / 10) for x in hb[::2]); ob = sum(10 ** (x / 10) for x in hb[1::2])
-            loud = any(max(x, y) > -60 - 20 * math.log10((i + 2) ** 2 / 4) for i, (x, y) in enumerate(zip(ha, hb)))
             if loud and (ea > oa) != (eb > ob): o['rows'].append('Chẵn/lẻ trội đổi chiều  SỬA')
         else:
             from scipy import signal
@@ -256,7 +280,7 @@ def cmd_ear(a):
             else:
                 o['rows'].append(f'Null (B-A re A rms)          {depth:7.1f} dB' + (f'  {"PASS" if depth <= null else "FAIL"} (ngưỡng {null:g})' if null is not None else ''))
             if split is not None:
-                o['rows'].append(f'Tỉ số phức B/A @{split[3]:.0f} Hz {split[0]:+.3f} dB, pha {split[1]:+.2f}°  pha ' + ('BỎ QUA (< 5°)' if ph_ok else ('SỬA (--sum)' if o['sum'] else 'GHI (ABX nếu cần; ≥ 5°)')) + f'; null sau bù gain+pha {split[2]:.1f} dB')
+                o['rows'].append(f'Tỉ số phức B/A @{split[3]:.0f} Hz {split[0]:+.3f} dB, pha {split[1]:+.2f}°  pha ' + ('BỎ QUA (< 5°)' if ph_ok else ('SỬA (--sum)' if o['sum'] else 'GHI (xem os-pick; ≥ 5°)')) + f'; null sau bù gain+pha {split[2]:.1f} dB')
             if no_fr: f, Pab, Paa = np.zeros(1), np.zeros(1), np.zeros(1)   # sine stimulus: harmonics are judged by --thd
             else: f, Pab = signal.csd(xa, xb, ra, nperseg=8192); _, Paa = signal.welch(xa, ra, nperseg=8192)
             coh = np.zeros(1) if no_fr else signal.coherence(xa, xb, ra, nperseg=8192)[1]
@@ -270,44 +294,9 @@ def cmd_ear(a):
     print('\n'.join(o['rows']))
     worst = 'SỬA' if any('SỬA' in r or 'FAIL' in r for r in o['rows']) else ('GHI' if any('GHI' in r for r in o['rows']) else 'BỎ QUA')
     print(f'=> {worst}')
+    if want_json:
+        import json
+        v_en = {'BỎ QUA': 'IGNORE', 'GHI': 'LOG', 'SỬA': 'FIX'}.get(worst, worst)
+        passed = (worst != 'SỬA')
+        print(json.dumps(json_schema_v1('ear', passed, status=('PASS' if passed else 'FAIL'), verdict=v_en, worst=worst, a=a[0], b=a[1], rows=o['rows']), ensure_ascii=False))
     return worst
-
-# ---------------------------------------------------------------- abx
-def cmd_abx(a):
-    import json, secrets
-    import numpy as np
-    from scipy.io import wavfile
-    def load(p):
-        r, x = wavfile.read(p)
-        return r, x.astype(float) / (np.iinfo(x.dtype).max + 1 if x.dtype.kind == 'i' else 1)
-    if a[:1] == ['make'] and len(a) in (4, 6):
-        n = int(a[a.index('--n') + 1]) if '--n' in a else 16
-        A, B, d = a[1:4]
-        ra, xa = load(A); rb, xb = load(B)
-        if ra != rb or xa.ndim != xb.ndim: sys.exit('FAIL A/B differ in rate or channel count')
-        m = min(len(xa), len(xb)); xa, xb = xa[:m], xb[:m]
-        g = math.sqrt((xa ** 2).mean() / max((xb ** 2).mean(), 1e-30)); xb = xb * g     # RMS match (not loudness)
-        f = np.minimum(1, np.minimum(np.arange(m), np.arange(m)[::-1]) / (0.01 * ra))  # 10 ms fades
-        xa, xb = (xa.T * f).T, (xb.T * f).T
-        peak = max(np.abs(xa).max(), np.abs(xb).max())
-        if peak > 1: xa, xb = xa / peak, xb / peak
-        os.makedirs(d, exist_ok=True)
-        seq = ''.join(secrets.choice('AB') for _ in range(n))
-        wavfile.write(os.path.join(d, 'A.wav'), ra, xa.astype('float32')); wavfile.write(os.path.join(d, 'B.wav'), ra, xb.astype('float32'))
-        for i, c in enumerate(seq, 1): wavfile.write(os.path.join(d, f'X{i:02d}.wav'), ra, (xa if c == 'A' else xb).astype('float32'))
-        json.dump({'A': A, 'B': B, 'sha_A': sha(A, 8), 'sha_B': sha(B, 8), 'gain_B_db': 20 * math.log10(g), 'seq': seq},
-                  open(os.path.join(d, '.key.json'), 'w'))
-        print(f'# gmk {VERSION} abx | A {A} {sha(A, 8)} | B {B} {sha(B, 8)} | B {20 * math.log10(g):+.2f} dB (RMS match)')
-        print(f'{n} trials -> {d}/X01..X{n:02d}.wav. Nghe A.wav, B.wav, mỗi X ghi A hoặc B; không mở .key.json.')
-        print(f'Rồi: gmk.py abx score {d} <{n} chữ A/B>')
-    elif a[:1] == ['score'] and len(a) == 3:
-        d, ans = a[1], a[2].upper()
-        k = json.load(open(os.path.join(d, '.key.json')))
-        if len(ans) != len(k['seq']) or set(ans) - set('AB'): sys.exit(f'FAIL need {len(k["seq"])} letters A/B')
-        n, c = len(ans), sum(x == y for x, y in zip(ans, k['seq']))
-        p = sum(math.comb(n, i) for i in range(c, n + 1)) / 2 ** n
-        txt = (f'# gmk {VERSION} abx | A {k["A"]} {k["sha_A"]} | B {k["B"]} {k["sha_B"]} | B {k["gain_B_db"]:+.2f} dB\n'
-               f'{c}/{n} đúng, p = {p:.4f} (một phía) => {"NGHE RA" if p <= 0.05 else "KHÔNG NGHE RA"}\n')
-        open(os.path.join(d, 'abx_result.txt'), 'w', encoding='utf8').write(txt); print(txt, end='')
-        return p
-    else: sys.exit(__doc__)

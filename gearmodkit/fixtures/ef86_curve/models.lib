@@ -1,0 +1,2 @@
+* gmk: src=ds_philips_ef86 (EF86 model line from rude_tube_proj_src/spice/models.lib; real curve data: EF86_curves.csv, Philips/Valvo 11.11.1966 digitized); fixture for test_m2_curve_pentode
+.MODEL EF86 PENTODE (MU=41.06 EX=1.07 KG1=647.3 KG2=2469 KP=216.3 KVB=12.15 ISG=1e-6 NG=1.5)

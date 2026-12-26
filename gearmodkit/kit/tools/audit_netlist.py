@@ -21,7 +21,12 @@ import check_sync
 
 def read(path):
     rows, err, cur = {}, [], None
-    for n, line in enumerate(open(path, encoding='utf8'), 1):
+    try:
+        with open(path, encoding='utf8') as fh: text = fh.read()
+    except FileNotFoundError: return rows, [f'netlist {path}: file not found']
+    except (UnicodeDecodeError, OSError) as e: return rows, [f'netlist {path}: not readable UTF-8 text ({type(e).__name__}); re-save it as UTF-8']
+    if '\x00' in text: return rows, [f'netlist {path}: contains NUL bytes (binary or corrupt file); re-export the netlist as text']
+    for n, line in enumerate(text.split('\n'), 1):
         line = line.split('#')[0].strip()
         if line.startswith('.section'):
             f = line.split(); cur = f[1] if len(f) > 1 else None; continue
@@ -29,6 +34,7 @@ def read(path):
         f = line.split()
         key = (cur, f[0])
         if len(f) < 4: err.append(f'line {n}: {key[1]} has no pins'); continue
+        if '=' in f[2]: err.append(f'line {n}: {key[1]} has no value (3rd field "{f[2]}" is a pin; write `-` if the part has none)'); continue
         pins = {}
         for t in f[3:]:
             p, _, node = t.partition('=')

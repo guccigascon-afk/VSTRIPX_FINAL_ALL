@@ -49,9 +49,9 @@ try:
         chk('F2d audit-4b --dsp without the emit --rs/--load: FAIL names the mismatch', rc != 0 and 'Oracle circuit != product header' in o, o)
         rtp = os.path.join(td, 'dsp', 'Source', 'gmk_dk_runtime.h'); open(rtp, 'a').write('// hand edit\n')
         rc, o = gmk('dk', 'emit', 't.net', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--rs', '1000', '--load', 'OUT=1k', '--config', 'MAIN=', '--name', 'tt', '--outdir', 'dsp/Source')
-        baks = [f for f in os.listdir(os.path.join(td, 'dsp', 'Source')) if f.startswith('gmk_dk_runtime.h.bak-')]
+        bakd = os.path.join(td, 'dsp', 'Source', '.gmk_bak'); baks = [f for f in (os.listdir(bakd) if os.path.isdir(bakd) else []) if f.startswith('gmk_dk_runtime.h.bak-')]
         chk('F4a dk emit over a hand-edited runtime: WARN + .bak kept (was overwritten silently)', 'WARN gmk_dk_runtime.h' in o and len(baks) == 1
-            and open(os.path.join(td, 'dsp', 'Source', baks[0])).read().endswith('// hand edit\n'), o)
+            and open(os.path.join(bakd, baks[0])).read().endswith('// hand edit\n'), o)
         rt = open(rtp).read()
         chk('F4b kit runtime ships the fast path opt-in, default off (GMK_DK_FASTPATH 0, Newton tol 1e-10)',
             '#define GMK_DK_FASTPATH 0' in rt and '#define GMK_DK_NEWTON_TOL 1e-10' in rt and 'void buildLinear()' in rt, rt[:400])

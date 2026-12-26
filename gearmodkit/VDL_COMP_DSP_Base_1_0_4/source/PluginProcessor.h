@@ -5,13 +5,20 @@ static_assert(std::atomic<float>::is_always_lock_free,"Lock-free parameters requ
 class CompProcessor final:public juce::AudioProcessor {
 public:
  CompProcessor();
- void prepareToPlay(double sr,int) override {engine.prepare(sr);setLatencySamples(engine.latencySamples());}
+ void prepareToPlay(double sr,int) override {if(std::abs(sr-lastSr_)>1e-6){lastSr_=sr;engine.prepare(sr);}else engine.reset();setLatencySamples(engine.latencySamples());}
  void releaseResources() override {}
+ void reset() override {engine.reset();}                                       // the VST3 wrapper calls it when the host stops processing
  void processBlock(juce::AudioBuffer<float>&,juce::MidiBuffer&) override;
  bool isBusesLayoutSupported(const BusesLayout&) const override;
  const juce::String getName() const override{return JucePlugin_Name;}
  bool acceptsMidi() const override{return false;}bool producesMidi() const override{return false;}
- double getTailLengthSeconds() const override{return 0;}
+ double getTailLengthSeconds() const override{
+#ifdef GMK_DK_BRIDGE
+ return 0.25;
+#else
+ return 0;
+#endif
+ }
  bool hasEditor() const override{return true;}
  juce::AudioProcessorEditor* createEditor() override{return new juce::GenericAudioProcessorEditor(*this);}
  int getNumPrograms() override{return 1;}int getCurrentProgram() override{return 0;}
@@ -24,4 +31,5 @@ private:
  vdl_comp::Engine engine;
  std::atomic<float>* param[vdl_comp::kParamCount]{};
  std::atomic<float>* bypass=nullptr;
+ double lastSr_=0.0;
 };

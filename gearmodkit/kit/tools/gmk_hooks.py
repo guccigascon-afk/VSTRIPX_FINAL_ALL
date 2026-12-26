@@ -89,7 +89,7 @@ def handle_session_start(payload):
                 ver_p = os.path.join(d, 'VERSION')
             ver = open(ver_p, encoding='utf-8').read().strip() if os.path.isfile(ver_p) else '?'
             msgs.append(
-                f"[gear-mod-kit {ver}] Kit workspace detected. Check `STATE.md` / `CLAUDE.md`; "
+                f"[gear-mod-kit {ver}] Kit workspace detected. Check `CLAUDE.md` / `docs/NEXT_AGENT_PROMPT.md`; "
                 f"run `python -X utf8 -I kit/tools/gmk.py selftest --fast` & `version --write` after tool edits."
             )
             break
@@ -271,7 +271,7 @@ def _extract_subcmd(cmd):
         gi = next((i for i, t in enumerate(tokens) if t.endswith('gmk.py')), None)
         if gi is not None and gi + 1 < len(tokens):
             sub = tokens[gi + 1]
-            if sub in ('dk', 'spice', 'sources', 'stage', 'study', 'abx') and gi + 2 < len(tokens) and not tokens[gi + 2].startswith('-'):
+            if sub in ('dk', 'spice', 'sources', 'stage', 'study') and gi + 2 < len(tokens) and not tokens[gi + 2].startswith('-'):
                 return f'{sub} {tokens[gi + 2]}'
             return sub
     for tool in ('s1_check.py', 'fit_curve.py', 'audit_mutate.py', 'check_sync.py', 'cmake', 'pluginval', 'ctest'):
@@ -361,7 +361,8 @@ def main():
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
-    except Exception:
+    except Exception as e:
+        print(f'gmk_hooks: unreadable hook payload ({type(e).__name__}: {e}); no gate rule was applied to this call', file=sys.stderr)
         payload = {}
     cc = 'tool_name' in payload or 'hook_event_name' in payload
     payload = from_claude_code(payload)

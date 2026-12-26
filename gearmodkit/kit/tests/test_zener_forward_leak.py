@@ -8,7 +8,7 @@ import numpy as np
 G = os.path.abspath(sys.argv[1]); fails = []
 def chk(n, ok):
     if not ok: fails.append(n)
-spec = importlib.util.spec_from_file_location('gmk_dk_under_test', os.path.join(os.path.dirname(G), 'dk.py')); dk = importlib.util.module_from_spec(spec); sys.modules['gmk_dk_under_test'] = dk; spec.loader.exec_module(dk)
+spec = importlib.util.spec_from_file_location('gmk_dk_under_test', os.path.join(os.path.dirname(G), 'dk_engine.py')); dk = importlib.util.module_from_spec(spec); sys.modules['gmk_dk_under_test'] = dk; spec.loader.exec_module(dk)
 p = dict(dk.DIODE_DEF); p.update(IS=1e-14, N=1.0, RS=0.0, BV=2.2, IBV=20e-3, NBV=8.6)
 def cur(v):
     i, J = dk.Devices([dict(k=0, kind='D', p=p)]).eval(np.array([v])); return float(i[0])

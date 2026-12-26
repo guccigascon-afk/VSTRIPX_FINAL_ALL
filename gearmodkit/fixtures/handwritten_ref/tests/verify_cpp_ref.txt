@@ -1,0 +1,10 @@
+gear_dk.h: 1 configs, pot groups ['P1'] -> /tmp/gmk_vcpp__pvb639j
+# cmd: python3 -I ../../kit/tools/gmk.py dk verify-cpp netlist/REF.net --board MAIN --models spice/models.lib --map sync_map.tsv --gnd 0V --in IN --out OUT --set P1=0.6 --fs 48000 --os 2 --dur 0.05 --bench-sec 0.05 --oracle-spice
+# netlist netlist/REF.net sha256 195e83a8
+# mode: monolithic
+# dsp sha256 source/DspCore.h=a8876645 source/ModelData.h=05c62efa spice/models.lib=7913066a
+# verify-cpp header: /tmp/gmk_vcpp__pvb639j/gear_dk.h (temp) sha256 b6b4fb5a | rs 0 | load - | gnd 0V
+check_sync  : PASS (PASS 0 constants checked, 0 shadow, 0 mismatch, 22 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+MAIN        : null -191.19 dB (PASS <= -120 dB) | dc 1.0e-11 V (PASS <= 1e-4) | null@f [1k -204.45, 5k -192.55, 15k -191.19] dB | CPU   142.9 ns/spl ( 1.37% @ 96k,  72.9x RT) | nl=1 state=0 newton=1.15/2 | alias@15k  -99.8 dBc (re max(15k, 1k out))
+oracle ngspice: gain -17.389 vs -17.390 dB (diff 0.0006 dB) | max harm diff (> -90 dBc) 0.01 dB, max residual -138.3 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)

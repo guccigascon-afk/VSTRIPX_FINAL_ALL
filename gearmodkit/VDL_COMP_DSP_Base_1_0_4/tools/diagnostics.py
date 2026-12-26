@@ -187,7 +187,7 @@ def compare(pred,reference,out,policy=None):
  pred=load_scalars(pred);ref=load_scalars(reference)
  if pred.get('map_sha256') and ref.get('map_sha256') and pred['map_sha256']!=ref['map_sha256']:raise ValueError('Incompatible measurement map')
  if pred['definition']!=ref['definition'] or pred.get('stimulus_sha256')!=ref.get('stimulus_sha256'):raise ValueError('Incompatible measurement definition or stimulus; no comparison performed.')
- cfg=json.loads(Path(policy).read_text()) if policy else {}
+ cfg=json.loads(Path(policy).read_text(encoding='utf-8')) if policy else {}
  if not isinstance(cfg,dict) or not isinstance(cfg.get('metrics',{}),dict):raise ValueError('Policy must contain a metrics mapping')
  approval=cfg.get('approval',{});approved=approval.get('status')=='user_approved' and bool(approval.get('reference'))
  limits=cfg.get('metrics',{})
@@ -226,7 +226,7 @@ def compare(pred,reference,out,policy=None):
 def predict_c3(project,stim,out,settings=None,reader=None):
  if reader is None:raise ValueError('Specify --reader PATH_TO_C3_ADDON; stimulus/reader remain separate.')
  reader=Path(reader).resolve()
- contract=json.loads((ROOT/'tools/READER_CONTRACT.json').read_text())
+ contract=json.loads((ROOT/'tools/READER_CONTRACT.json').read_text(encoding='utf-8'))
  for name,digest in contract['files'].items():
   if not (reader/name).is_file() or sha(reader/name)!=digest:raise ValueError('Reader version mismatch: '+name+'; prediction not run. Existing reader preserved.')
  import soundfile as sf
@@ -278,19 +278,19 @@ def alias(project,out,settings=None,smoke=False,policy=None,levels=None):
    try:y=probe.process(h,x)[:,0]
    finally:probe.free(h)
    dbc,f=spur(y,sr,hz);rows.append({'sample_rate':sr,'frequency_hz':hz,'level_dbfs_rms':level,'max_nonharmonic_spur_dbc':dbc,'spur_hz':f})
-  cfg=json.loads(Path(policy).read_text()) if policy else {};a=cfg.get('approval',{});gate=cfg.get('max_nonharmonic_spur_dbc');approved=a.get('status')=='user_approved' and bool(a.get('reference'))
+  cfg=json.loads(Path(policy).read_text(encoding='utf-8')) if policy else {};a=cfg.get('approval',{});gate=cfg.get('max_nonharmonic_spur_dbc');approved=a.get('status')=='user_approved' and bool(a.get('reference'))
   if gate is not None and (isinstance(gate,bool) or not isinstance(gate,(int,float)) or not math.isfinite(gate)):raise ValueError('Invalid alias tolerance')
   for r in rows:r['status']='NOT RUN' if not approved or gate is None else 'PASS' if r['max_nonharmonic_spur_dbc']<=gate else 'FAIL'
   status='NOT RUN' if not approved or gate is None else 'FAIL' if any(r['status']=='FAIL' for r in rows) else 'PASS'
   result={'schema':'vdl.comp.alias.1','status':status,'profile':'smoke' if smoke else 'stationary_40_tones_x_levels','execution_status':'COMPLETED','levels_dbfs_rms':levels,'coverage':'Only current explicit control settings; mono; last second of a 3s coherent sine.','scope':'Inherited stationary NONHARMONIC SPUR screen, not an alias-only decomposition. Gain modulation/noise/drift can contribute; folded components coincident with harmonic bins are excluded. No transient or stereo alias validation.','approval':a,'limit_dbc':gate,'provenance':probe.provenance(),'worst':max(rows,key=lambda x:x['max_nonharmonic_spur_dbc']),'rows':rows}
-  dump(folder/'ALIAS.json',result);(folder/'ALIAS_REPORT.txt').write_text(json.dumps(result,indent=2)+'\n');print('ALIAS DIAGNOSTIC COMPLETED; gate '+status,flush=True);return result
+  dump(folder/'ALIAS.json',result);(folder/'ALIAS_REPORT.txt').write_text(json.dumps(result,indent=2)+'\n', encoding='utf-8');print('ALIAS DIAGNOSTIC COMPLETED; gate '+status,flush=True);return result
  except Exception as e:dump(folder/'STATUS.json',{'status':'FAIL','reason':str(e)});raise
  finally:
   if probe:probe.close()
 
 def predict_tones(project,out,settings=None,plan=None):
  """Synthetic forward prediction only; no reference audio and no parameter search."""
- cfg=json.loads(Path(plan).read_text()) if plan else {'sample_rate':48000,'duration_s':3,'frequencies_hz':[1000,7300],'levels_dbfs_peak':[-18,-6]}
+ cfg=json.loads(Path(plan).read_text(encoding='utf-8')) if plan else {'sample_rate':48000,'duration_s':3,'frequencies_hz':[1000,7300],'levels_dbfs_peak':[-18,-6]}
  sr=cfg.get('sample_rate');dur=cfg.get('duration_s');freqs=cfg.get('frequencies_hz');levels=cfg.get('levels_dbfs_peak')
  if isinstance(sr,bool) or not isinstance(sr,int) or not 8000<=sr<=384000:raise ValueError('sample_rate: integer 8000..384000')
  if isinstance(dur,bool) or not isinstance(dur,(int,float)) or not math.isfinite(dur) or not 2<=dur<=60:raise ValueError('duration_s: finite 2..60; final second measured')
@@ -338,7 +338,7 @@ def main():
  args=p.parse_args()
  if args.command=='compare':result=compare(args.prediction,args.reference,args.out,args.policy)
  else:
-  settings=json.loads(args.params.read_text()) if args.params else None
+  settings=json.loads(args.params.read_text(encoding='utf-8')) if args.params else None
   if args.command=='alias':result=alias(ROOT,args.out,settings,args.smoke,args.policy,args.levels)
   elif args.protocol=='c3':
    if not args.reader or not args.stim or args.plan:raise ValueError('C3 needs --reader and --stim; --plan is for tones only')

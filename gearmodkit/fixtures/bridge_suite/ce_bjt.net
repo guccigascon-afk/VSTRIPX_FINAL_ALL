@@ -1,0 +1,11 @@
+# bridge suite 1: biased BJT common-emitter stage (2N3904)
+.section MAIN 1
+RIN R 1M 1=IN 2=0V
+C1 C 10u 1=IN 2=B
+R1 R 47k 1=VCC 2=B
+R2 R 10k 1=B 2=0V
+Q1 NPN 2N3904 C=COL B=B E=E
+RC R 4k7 1=VCC 2=COL
+RE R 1k 1=E 2=0V
+C2 C 10u 1=COL 2=OUT
+RL R 100k 1=OUT 2=0V

@@ -1,0 +1,8 @@
+# bridge suite 2: self-biased JFET common-source stage (2N4416)
+.section MAIN 1
+RG R 1M 1=IN 2=G
+J1 NJF 2N4416 D=D G=G S=S
+RS R 470 1=S 2=0V
+RD R 4k7 1=VCC 2=D
+C2 C 10u 1=D 2=OUT
+RL R 100k 1=OUT 2=0V

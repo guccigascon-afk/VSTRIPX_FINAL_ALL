@@ -1,7 +1,5 @@
 # Build directories & compiled binaries
 build/
-vstripx_src/build/
-vstripx_src/build*/
 *.o
 *.obj
 *.so
@@ -20,6 +18,11 @@ __pycache__/
 .agents/
 scratch/
 *.tmp
+*.bak*
+*_lp.wav
 gearmodkit/kit/gmk_st*/
 gearmodkit/kit/tmp*/
 gearmodkit/dist/
+
+# telemetry (local, never commit)
+**/evidence/telemetry.jsonl

@@ -1,0 +1,313 @@
+# Kho tool của kit. Tra: gmk.py tools [từ khóa|S0..S5|USE|OPTION|UNTRIED|NO]. USE = kit chọn; OPTION = đã chạy, dùng được; UNTRIED = chưa thử; NO = đã thử hoặc đã đọc, bỏ (lý do ghi rõ "đọc" là chưa chạy).
+# GPL/AGPL/LGPL: chỉ chạy như chương trình riêng, không chép mã vào kit hay plugin. gears = repo gears-sync-tools. unknown = chưa biết.
+name	job	stage	url	licence	runs	install_linux	install_windows	state	reason	evidence
+Firecrawl MCP	Đọc trọn 1 trang thành markdown (scrape), tìm web	all	https://mcp.firecrawl.dev	service (server AGPL-3.0) (chỉ chạy, không chép)	MCP	connector của agent	connector của agent	USE	topic 101 soundskulptor: đủ 12 bài; mỗi lần đọc 1 credit, tìm 2 credit	thử 23/12/2026, số ở cột reason
+gmk sources fetch	Đọc trang và PDF, lưu làm bằng chứng (web scraper của kit)	all	kit/tools/gmk/sources.py	kit	command	python3 kit/tools/gmk.py sources fetch LỚP URL	python3 kit/tools/gmk.py sources fetch LỚP URL	USE	11/13 trang thử đọc được; groupdiy 403 và diyaudio chặn bot thì ghi BLOCKED	thử 23/12/2026, số ở cột reason
+Parallel Search MCP	Tìm web, trả đoạn trích đọc được ngay (web search)	all	https://search.parallel.ai/mcp	service	MCP	connector của agent	connector của agent	USE	1 câu hỏi 1073 THD: 10 trang, có số đo thật của Sound On Sound ngay trong đoạn trích	thử 23/12/2026, số ở cột reason
+Playwright + Chromium	Mở trang cần JavaScript (rendered browser)	all	https://github.com/microsoft/playwright-python	Apache-2.0	python	pip install playwright && playwright install chromium	pip install playwright && playwright install chromium	USE	skills.sh 653 thành 4691 ký tự, MCP registry 437 thành 16058; không mở được trang đã từ chối	thử 23/12/2026, số ở cột reason
+Bright Data MCP	Đọc trang, tìm Bing/Google	all	https://mcp.brightdata.com/mcp	service	MCP	connector của agent	connector của agent	OPTION	topic 101 đủ 12 bài; tìm kiếm ra nhiều trang rác; không dùng để vượt trang đã từ chối	thử 23/12/2026, số ở cột reason
+Crawl4AI	Đọc trang ra markdown bằng trình duyệt (scraper)	all	https://github.com/unclecode/crawl4ai	Apache-2.0	python	pip install crawl4ai && crawl4ai-setup	pip install crawl4ai && crawl4ai-setup	OPTION	2/2 trang: 21003 và 24996 ký tự markdown; có soát robots	thử 23/12/2026, số ở cột reason
+dsh-rep-verify	Kiểm bằng chứng agent nộp	all	unknown	Apache-2.0	command	unknown	unknown	OPTION	17/17 bằng chứng sai bị từ chối; chỉ là bộ kiểm	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+DVC	Khóa file bằng chứng theo hash	all	https://github.com/iterative/dvc	Apache-2.0	command	pip install dvc	pip install dvc	OPTION	báo file bị sửa; sha256sum 79/79 đủ dùng	gears docs/evidence_2026-12-23/reuse_report.txt
+Glama MCP directory	Danh bạ MCP server (marketplace)	all	https://glama.ai/mcp/servers	service	web	https://glama.ai/mcp/servers?query=spice	https://glama.ai/mcp/servers?query=spice	OPTION	trang tìm đọc được bằng `sources fetch`	thử 23/12/2026, số ở cột reason
+Jina Reader	Đọc 1 trang thành markdown, không cần tài khoản	all	https://r.jina.ai	service (Apache-2.0 code)	command	curl https://r.jina.ai/URL	curl https://r.jina.ai/URL	OPTION	review 5208 byte, topic 101 27419 byte; bản miễn phí có giới hạn tốc độ	thử 23/12/2026, số ở cột reason
+MCP Registry	Danh bạ MCP server chính thức (marketplace)	all	https://registry.modelcontextprotocol.io	MIT	web	https://registry.modelcontextprotocol.io/v0/servers?search=TỪ	https://registry.modelcontextprotocol.io/v0/servers?search=TỪ	OPTION	API trả lời không cần khóa	thử 23/12/2026, số ở cột reason
+monolith	Lưu trọn trang thành 1 file HTML	all	https://github.com/Y2Z/monolith	0BSD	command	cargo install monolith	cargo install monolith	OPTION	đã lưu trang ESP	gears docs/evidence_2026-12-23/reuse_report.txt
+shot-scraper	Chụp ảnh trang làm bằng chứng (screenshot)	all	https://github.com/simonw/shot-scraper	Apache-2.0	command	pip install shot-scraper	pip install shot-scraper	OPTION	đã chụp trang ESP	gears docs/evidence_2026-12-23/reuse_report.txt
+skills CLI (skills.sh)	Kho skill cho mọi agent (marketplace)	all	https://skills.sh	MIT	command	npx skills add OWNER/REPO	npx skills add OWNER/REPO	OPTION	đã mở trang tìm; đọc mã skill trước khi cài	thử 23/12/2026, số ở cột reason
+TinyFish MCP	Tìm web và đọc trang (web search, fetch)	all	https://agent.tinyfish.ai/mcp	service	MCP	connector của agent	connector của agent	OPTION	tìm ra trang đo biến áp của JLM ở kết quả số 1; đọc review và trang JLM đủ, nhưng topic forum chỉ ra 1/12 bài	thử 23/12/2026, số ở cột reason
+trafilatura	Lấy phần bài viết, bỏ menu	all	https://github.com/adbar/trafilatura	Apache-2.0	python	pip install trafilatura	pip install trafilatura	OPTION	review 4797 ký tự tốt; forum mất nhiều bài (1564 so với 7439)	thử 23/12/2026, số ở cột reason
+Aegis	Bắt agent lấy số gốc và bằng chứng trước khi sửa	all	https://github.com/GanyuanRan/Aegis	MIT	skill	unknown	unknown	UNTRIED	chưa thử	read only
+anthropics/skills	Skill pdf, xlsx, skill-creator cho Claude (marketplace)	all	https://github.com/anthropics/skills	unknown	skill	/plugin marketplace add anthropics/skills	/plugin marketplace add anthropics/skills	UNTRIED	chưa đo cho kit	read only
+Apify MCP	Đọc trang và PDF lớn	all	https://mcp.apify.com	service	MCP	connector của agent	connector của agent	UNTRIED	đề xuất V4.2 báo: đọc PDF Carnhill 5.4 MB; bên mình chưa kiểm	gears docs/evidence_2026-12-23/checkpoint/proposal/512885c7-gmk_enhancement_proposal_v4_2.md
+Brave Search MCP	Tìm web (web search)	all	https://github.com/brave/brave-search-mcp-server	MIT	MCP	cần khóa	cần khóa	UNTRIED	chưa thử; cần khóa	read only
+browser-use MCP	Agent điều khiển trình duyệt thật (bấm, gõ, cuộn)	all	https://github.com/browser-use/browser-use	MIT	MCP	pip install browser-use	pip install browser-use	UNTRIED	chưa thử; dùng khi trang cần thao tác	read only
+Canny	Chặn agent báo xong khi chưa có bằng chứng	all	https://github.com/qkal/Canny	MIT	plugin	unknown	unknown	UNTRIED	chưa thử; cần node 22	read only
+Claude plugin marketplace	Kho plugin cho Claude Code (marketplace)	all	https://github.com/anthropics/claude-plugins-official	Apache-2.0	plugin	/plugin install TÊN@claude-plugins-official	/plugin install TÊN@claude-plugins-official	UNTRIED	kho chính thức, có sẵn trong Claude Code	read only
+Codex plugin directory	Kho plugin và skill cho Codex (marketplace)	all	https://developers.openai.com/codex/plugins	service	plugin	codex /plugins	codex /plugins	UNTRIED	chưa thử	read only
+curl_cffi	Tải trang với vân tay trình duyệt	all	https://github.com/lexiforest/curl_cffi	MIT	python	pip install curl_cffi	pip install curl_cffi	UNTRIED	không dùng để vượt trang đã từ chối	read only
+ddgs	Tìm web không cần khóa (web search)	all	https://github.com/deedy5/ddgs	MIT	python	pip install ddgs	pip install ddgs	UNTRIED	thử từ máy đám mây hỏng: 3/3 câu hỏi ra 0 kết quả; máy ở nhà chưa thử	thử 23/12/2026, số ở cột reason
+evidence-verify	Soát gói bằng chứng theo SHA-256	all	https://github.com/FiniumAI/evidence-verify	Apache-2.0	command	unknown	unknown	UNTRIED	chưa thử; sha256sum đủ dùng	read only
+Exa MCP	Tìm web theo nghĩa (web search)	all	https://mcp.exa.ai/mcp	service	MCP	connector của agent	connector của agent	UNTRIED	chưa thử; có hạn mức miễn phí	read only
+free-search-api	Máy tìm kiếm tự dựng (web search)	all	https://github.com/Ethos6/free-search-api	MIT	python	unknown	unknown	UNTRIED	chưa thử	read only
+Gemini CLI extensions	Kho extension cho Gemini CLI (marketplace)	all	https://geminicli.com/extensions/	service	plugin	gemini extensions install URL	gemini extensions install URL	UNTRIED	chưa thử	read only
+Hypothesis	Test ngẫu nhiên cho gmk.py	all	https://github.com/HypothesisWorks/hypothesis	MPL-2.0	python	pip install hypothesis	pip install hypothesis	UNTRIED	chưa thử	read only
+isnad	Chấm nguồn của từng khẳng định của agent	all	https://github.com/alizahidraja/isnad	Apache-2.0	command	unknown	unknown	UNTRIED	chưa thử	read only
+mcp-searxng	Cho agent gọi SearXNG	all	https://github.com/ihor-sokoliuk/mcp-searxng	MIT	MCP	npx -y mcp-searxng	npx -y mcp-searxng	UNTRIED	chưa thử; cần SearXNG trước	read only
+mutmut	Cấy lỗi Python xem test có bắt	all	https://github.com/boxed/mutmut	BSD-3-Clause	python	pip install mutmut	pip install mutmut	UNTRIED	chưa thử	read only
+nullius	Bắt agent dẫn bằng chứng	all	https://github.com/TejasViswa/nullius	MIT	skill	unknown	unknown	UNTRIED	chưa thử	read only
+open-webSearch	Tìm web nhiều máy không cần khóa (web search)	all	https://github.com/Aas-ee/open-webSearch	Apache-2.0	MCP	npx open-websearch	npx open-websearch	UNTRIED	chưa thử	read only
+openai/skills	Skill cho Codex (marketplace)	all	https://github.com/openai/skills	per skill	skill	npx skills add openai/skills	npx skills add openai/skills	UNTRIED	chưa thử	read only
+Playwright MCP	Cho agent bất kỳ một trình duyệt tại máy	all	https://github.com/microsoft/playwright-mcp	Apache-2.0	MCP	npx @playwright/mcp@latest	npx @playwright/mcp@latest	UNTRIED	bản Python cùng lõi đã chạy; bản MCP chưa chạy riêng	read only
+Scrapling	Đọc trang, dò lại phần tử khi web đổi	all	https://github.com/D4Vinci/Scrapling	BSD-3-Clause	python	pip install scrapling	pip install scrapling	UNTRIED	cấm dùng chế độ vượt Cloudflare	read only
+searxNcrawl	SearXNG và Crawl4AI gộp một server	all	https://github.com/DasDigitaleMomentum/searxNcrawl	MIT	MCP	unknown	unknown	UNTRIED	chưa thử	read only
+SearXNG	Máy tìm kiếm tự dựng, không cần khóa (web search)	all	https://github.com/searxng/searxng	AGPL-3.0 (chỉ chạy, không chép)	command	docker run -p 8888:8080 searxng/searxng	docker run -p 8888:8080 searxng/searxng	UNTRIED	máy thử không có docker chạy; chạy trên máy ở nhà	read only
+SingleFileZ	Lưu trọn trang thành 1 file	all	https://github.com/gildas-lormeau/SingleFileZ	AGPL-3.0 (chỉ chạy, không chép)	browser extension	unknown	unknown	UNTRIED	chưa thử	read only
+superpowers	Skill TDD, debug, lập kế hoạch	all	https://github.com/obra/superpowers	MIT	plugin	/plugin install superpowers@claude-plugins-official	/plugin install superpowers@claude-plugins-official	UNTRIED	có trong phiên này; chưa đo lợi ích cho kit	read only
+Tavily MCP	Tìm web (web search)	all	https://mcp.tavily.com/mcp/	service	MCP	cần khóa	cần khóa	UNTRIED	đề xuất V4.2 báo 1000 credit/tháng; chưa thử	read only
+trailofbits skills	Skill soát mã và test	all	https://github.com/trailofbits/skills	CC-BY-SA-4.0	skill	/plugin marketplace add trailofbits/skills	/plugin marketplace add trailofbits/skills	UNTRIED	chưa thử	read only
+wayback-downloader	Tải trang cũ từ Wayback	all	https://github.com/tigranbs/wayback-downloader	MIT	command	unknown	unknown	UNTRIED	chưa thử; web.archive.org chặn máy đám mây	read only
+waybackpy	Tìm bản lưu của trang đã mất (Wayback)	all	https://github.com/akamhy/waybackpy	MIT	python	pip install waybackpy	pip install waybackpy	UNTRIED	thử từ máy đám mây hỏng: web.archive.org ngắt kết nối; máy ở nhà chưa thử	thử 23/12/2026, số ở cột reason
+webcrawl	Tìm và đọc web tại máy	all	https://github.com/brainfish-ai/webcrawl	MIT	command	npx webcrawl	npx webcrawl	UNTRIED	chưa thử; có giả vân tay TLS: không dùng để vượt chặn	read only
+yt-dlp	Lấy phụ đề video đo máy (transcript)	all	https://github.com/yt-dlp/yt-dlp	Unlicense	python	pip install yt-dlp	pip install yt-dlp	UNTRIED	thử từ máy đám mây hỏng: YouTube đòi đăng nhập (429); máy ở nhà chưa thử, không dùng cookie	thử 23/12/2026, số ở cột reason
+abicheck	So ABI	all	https://github.com/abicheck/abicheck	Apache-2.0	command	unknown	unknown	NO	không có việc trong kit	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+Agent-Cockpit	Theo dõi agent	all	https://github.com/chutingyean/Agent-Cockpit	AGPL-3.0 (chỉ chạy, không chép)	desktop	unknown	unknown	NO	đọc, không cần	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+Browserbase MCP	Trình duyệt đám mây	all	https://github.com/browserbase/mcp-server-browserbase	Apache-2.0	MCP	unknown	unknown	NO	đọc: kho đã lưu trữ, cần khóa	read only
+csr2-research-toolkit	Sổ bằng chứng	all	https://github.com/King-Jaeyong/csr2-research-toolkit	MIT	skill	unknown	unknown	NO	sửa kho mà không bị phát hiện	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+evidence-ledger (jinxuansama)	Sổ bằng chứng	all	https://github.com/jinxuansama/evidence-ledger	MIT	skill	unknown	unknown	NO	tác giả yêu cầu không đưa mã cho Claude	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+factcircuit	Sổ khẳng định và bằng chứng	all	https://github.com/superwesleyhys-ux/factcircuit	MIT	command	unknown	unknown	NO	đọc: kit đã có ledger	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+pdf_curve	Đọc đường cong vẽ bằng nét vector trong PDF (kẻ hoặc tô kín, đồ thị datasheet, đáp tuyến biến áp) ra CSV, trục lin/log, không cần trình duyệt (digitize curve, transformer graph)	S1	kit/tools/extra/pdf_curve.py	kit	command	pip install pdfplumber	pip install pdfplumber	USE	Motorola 500 mW DO-35 (6-101) hình 11: 11 điểm lệch tối đa 0.024 % so với script riêng; OEP A262A3E (nét tô kín) 4/4 đồ thị; ảnh quét thì báo FAIL	kit/tests/test_pdf_curve.py
+s1_check read2	Schematic PDF vector ra netlist đọc lần hai cho lvs (schematic PDF to netlist)	S1	kit/tools/extra/s1_check.py	kit	command	pip install pdfplumber	pip install pdfplumber	USE	số đo: kit/TOOLS.md	test_read2.py
+pdfplumber	Đọc bảng và nét vẽ vector trong PDF	S1	https://github.com/jsvine/pdfplumber	MIT	python	pip install pdfplumber	pip install pdfplumber	USE	dùng khi pdftotext làm vỡ bảng	kit/TOOLS.md
+poppler (pdftotext, pdfimages, pdftoppm)	Đọc chữ, bảng, ảnh từ PDF datasheet	S1	https://poppler.freedesktop.org	GPL-2.0 (chỉ chạy, không chép)	command	apt install poppler-utils	winget install oschwartz10612.Poppler	USE	kit gọi pdftotext trong `sources fetch`	gears docs/evidence_2026-12-23/reuse_plan.txt
+VTSpicer	Khớp mô hình đèn pentode/triode từ điểm datasheet (tube model fit)	S1	https://github.com/4109code/vtspicer	MIT	python	git clone https://github.com/4109code/vtspicer	git clone https://github.com/4109code/vtspicer	USE	EF86 trung vị 3.29 %, tối đa 24.3 %; MIT chỉ ghi trong README	kit/TOOLS.md
+WebPlotDigitizer	Lấy điểm số từ đồ thị trong datasheet (digitize curve)	S1	https://github.com/automeris-io/WebPlotDigitizer	AGPL-3.0 (chỉ chạy, không chép)	desktop	https://automeris.io	https://automeris.io	USE	JJ E88CC lệch trung vị 0.13-0.18 %, tối đa 1.3-2.2 %; bản v5 đóng nguồn	kit/TOOLS.md
+pcbparts-mcp	Tra linh kiện và số chân (pinout)	S1	https://github.com/Averyy/pcbparts-mcp	MIT	MCP	https://pcbparts.dev/mcp	https://pcbparts.dev/mcp	OPTION	NE5532 đúng chân; đèn 0 kết quả; có thể trả nhầm linh kiện mà không báo: luôn đối chiếu datasheet	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+safe-tube-model-fit	Khớp mô hình đèn, dùng để so chéo (tube fit)	S1	https://github.com/ivanshyu/safe-tube-model-fit	MIT	python	git clone https://github.com/ivanshyu/safe-tube-model-fit	git clone https://github.com/ivanshyu/safe-tube-model-fit	OPTION	derk trung vị 1.16 % nhưng tối đa 35.2 %: chỉ so chéo	kit/TOOLS.md
+tube-models (audio-projects)	Dữ liệu đo thật của đèn, file .utd (uTracer)	S1	https://github.com/audio-projects/tube-models	unknown	data	git clone https://github.com/audio-projects/tube-models	git clone https://github.com/audio-projects/tube-models	OPTION	không có giấy phép: chỉ đo, không chép số vào repo	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+datasheet-cli	Hỏi datasheet bằng LLM	S1	https://github.com/akiselev/datasheet-cli	GPL-3.0 (chỉ chạy, không chép)	command	unknown	unknown	UNTRIED	cần khóa Gemini	read only
+engauge-digitizer	Lấy điểm từ đồ thị, có trục log	S1	https://github.com/akhuettel/engauge-digitizer	GPL-2.0 (chỉ chạy, không chép)	desktop	apt install engauge-digitizer	github releases	UNTRIED	dự phòng cho WebPlotDigitizer	read only
+I-CAN-hack pdf-mcp	Cho agent xem trang PDF dạng ảnh	S1	https://github.com/I-CAN-hack/pdf-mcp	MIT	MCP	unknown	unknown	UNTRIED	chưa thử	read only
+magnet-curve-digitizer	Lấy điểm đường B-H của lõi từ	S1	https://github.com/jw9357250/magnet-curve-digitizer	unknown	python	unknown	unknown	UNTRIED	chưa thử; đúng việc biến áp	read only
+nexar-mcp	Tìm linh kiện qua Octopart	S1	https://github.com/Farad-Labs/nexar-mcp	unknown	MCP	unknown	unknown	UNTRIED	cần khóa API	read only
+partreel	Danh bạ linh kiện KiCad không cần đăng nhập	S1	https://github.com/mingyo186/partreel	MIT	service	unknown	unknown	UNTRIED	chưa thử	read only
+Partuno	Tìm linh kiện và chân (part, pinout)	S1	https://github.com/JPMarhefka/Partuno	Apache-2.0	MCP	unknown	unknown	UNTRIED	cần khóa API	read only
+plot-digitizer (LouisJoslyn)	Agent lấy điểm từ đồ thị	S1	https://github.com/LouisJoslyn/plot-digitizer	MIT	MCP	unknown	unknown	UNTRIED	chưa thử	read only
+pywebplotdigitizer	Đọc file dự án WebPlotDigitizer bằng Python	S1	https://github.com/marcocaggioni/pywebplotdigitizer	MIT	python	unknown	unknown	UNTRIED	chưa thử	read only
+Tube_Sources	Mục lục datasheet và tài liệu đèn, có nguồn	S1	https://github.com/Muhaarnox/Tube_Sources	unknown	data	unknown	unknown	UNTRIED	chưa thử; đáng mở trước khi tìm datasheet đèn	read only
+tubes (dvdfreitag)	Datasheet đèn chép lại và dịch tiếng Anh	S1	https://github.com/dvdfreitag/tubes	unknown	data	unknown	unknown	UNTRIED	chưa thử	read only
+SchematicNetlist	Schematic PDF vector ra netlist (schematic PDF to netlist)	S1	https://github.com/sphrd/SchematicNetlist	MIT	desktop	unknown	unknown	UNTRIED	chưa chạy; README: không biết chân B/C/E, A/K	read only
+atomisticskills digitizer	Lấy điểm từ đồ thị	S1	https://github.com/learningmatter-mit/AtomisticSkills	MIT	skill	unknown	unknown	NO	sai tối đa 743 %	gears docs/evidence_2026-12-23/bench_report.txt
+AVT5229-TubeTester_GUI	Khớp mô hình đèn	S1	https://github.com/Muhaarnox/AVT5229-TubeTester_GUI	MIT	python	unknown	unknown	NO	4.80 % trung vị, 176.4 % tối đa	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+Curve Captor	Khớp Koren từ điểm	S1	https://sourceforge.net/projects/curvecaptor/	GPL (chỉ chạy, không chép)	R	unknown	unknown	NO	4.44 % trung vị, 166.9 % tối đa	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+datasheet2spice	Datasheet thành mô hình SPICE	S1	https://github.com/lisiqi1983/datasheet2spice	Apache-2.0	python	unknown	unknown	NO	29.07 % / 80.26 % so với 5.22 % / 24.14 % của kit	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+digitize-plots (quantumbfs)	Lấy điểm từ đồ thị	S1	unknown	MIT	skill	unknown	unknown	NO	trung vị 1.17 %, tối đa 69 %, chỉ ra 1 đường	gears docs/evidence_2026-12-23/bench_report.txt
+DocLayout-YOLO	Tìm vùng đồ thị trong trang PDF	S1	https://github.com/opendatalab/DocLayout-YOLO	AGPL-3.0 (chỉ chạy, không chép)	python	unknown	unknown	NO	chưa có nhu cầu	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+docling	PDF scan thành chữ/bảng	S1	https://github.com/docling-project/docling	MIT	python	pip install docling	pip install docling	NO	chậm trên CPU, pdftotext đủ; chỉ xét lại khi datasheet là ảnh scan	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+Electrona_uTracer	Khớp đèn từ uTracer	S1	https://github.com/rrMacKinnon/Electrona_uTracer	unknown	python	unknown	unknown	NO	đọc: không giấy phép	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+extract-diode-parameters	Khớp diode từ I-V	S1	https://github.com/mattwachter/extract-diode-parameters	MIT	python	unknown	unknown	NO	đọc: kit đã có fit diode	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+ExtractModel (Reefman)	Khớp mô hình đèn	S1	https://www.dos4ever.com/uTracer3/uTracer3_pag14.html	freeware	desktop	unknown	unknown	NO	chưa chạy: chỉ có bản Windows đóng nguồn	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+kicad-happy	Tải datasheet từ LCSC và soát KiCad	S1	https://github.com/aklofas/kicad-happy	MIT	skill	unknown	unknown	NO	0/8 datasheet tải được	gears docs/evidence_2026-12-23/reuse_report.txt
+marker	PDF scan thành markdown	S1	https://github.com/datalab-to/marker	Apache-2.0	python	pip install marker-pdf	pip install marker-pdf	NO	chưa có nhu cầu, cần model nặng	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+MinerU	PDF scan thành markdown	S1	https://github.com/opendatalab/MinerU	Apache-2.0 + extra terms	python	pip install mineru	pip install mineru	NO	chưa có nhu cầu, cần model nặng	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+mosfet-spice-extraction	Trích tham số MOSFET	S1	https://github.com/ilo-love7/mosfet-spice-extraction	MIT	python	unknown	unknown	NO	đọc: chỉ mượn ý cách kiểm	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+OpenDigitizer	Lấy điểm từ đồ thị	S1	https://github.com/bankh/OpenDigitizer	AGPL-3.0 (chỉ chạy, không chép)	desktop	unknown	unknown	NO	dự phòng của WebPlotDigitizer, chưa chạy	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+pcb-schematic-parser	Đọc ảnh sơ đồ mạch	S1	https://github.com/zc-cc1/pcb-schematic-parser	MIT	python	unknown	unknown	NO	không ra netlist đúng	gears docs/evidence_2026-12-23/reuse_plan.txt
+pdf-mcp	Đọc đồ thị PDF	S1	https://pypi.org/project/pdf-mcp/	unknown	MCP	unknown	unknown	NO	bản 3.10.0 từ chối trục của đồ thị datasheet	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+pdf2plot	Lấy đường cong vector trong PDF ra CSV	S1	https://github.com/adamkucharski/pdf2plot	MIT (cần PyMuPDF, AGPL)	python	git clone https://github.com/adamkucharski/pdf2plot	git clone https://github.com/adamkucharski/pdf2plot	NO	đọc: chỉ đọc trang đầu của PDF, không có mốc kiểm trục, cần PyMuPDF	read only
+pdfgraph2csv	Lấy điểm đánh dấu (marker) vector trong PDF ra CSV	S1	https://github.com/Derek-Jones/pdfgraph2csv	MIT	python	git clone https://github.com/Derek-Jones/pdfgraph2csv	git clone https://github.com/Derek-Jones/pdfgraph2csv	NO	đọc: README ghi đồ thị đường không có marker thì không ra điểm nào	read only
+PlotDigitizer (dilawar)	Lấy điểm từ đồ thị	S1	https://github.com/dilawar/PlotDigitizer	GPL-3.0 (chỉ chạy, không chép)	python	pip install plotdigitizer	pip install plotdigitizer	NO	đọc: không có trục log	read only
+plottracer	Lấy điểm từ đồ thị	S1	https://github.com/katalystnord/plottracer	AGPL-3.0 (chỉ chạy, không chép)	desktop	unknown	unknown	NO	dự phòng của WebPlotDigitizer, chưa chạy	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+scientific-plot-digitizer	Lấy điểm từ đồ thị	S1	https://github.com/huangjn58/scientific-plot-digitizer	MIT	skill	unknown	unknown	NO	33.6 % trung vị, 743 % tối đa	gears docs/evidence_2026-12-23/bench_report.txt
+sheetsdata-mcp	Đọc datasheet qua dịch vụ	S1	https://pypi.org/project/sheetsdata-mcp/	MIT	MCP	unknown	unknown	NO	25 lần/tháng miễn phí, chỉ là proxy	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+thu-digitizer	Lấy điểm từ đồ thị	S1	https://github.com/Rimagination/thu-digitizer	MIT	skill	unknown	unknown	NO	8.95 % trung vị, 695 % tối đa	gears docs/evidence_2026-12-23/bench_report.txt
+tracesmith	Lấy điểm từ đồ thị	S1	https://github.com/will21133/tracesmith	GPL-3.0 (chỉ chạy, không chép)	desktop	unknown	unknown	NO	dự phòng của WebPlotDigitizer, chưa chạy	read only
+tube-amp-cad	Khớp mô hình đèn	S1	https://github.com/kothf/tube-amp-cad	MIT	python	unknown	unknown	NO	9.84 % trung vị, 175.5 % tối đa	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+Tube-curve-fitting Koren	Khớp Koren triode	S1	https://github.com/Gleb-Zaslavsky/Tube-curve-fitting-by-Koren-triode-model	MIT	python	unknown	unknown	NO	12.93 % trung vị, 625 % tối đa	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+unplot	Lấy đường cong vector trong PDF (thư viện)	S1	https://pypi.org/project/unplot/	MIT	python	pip install unplot	pip install unplot	NO	đọc: README ghi chưa có trục log	read only
+UnPlotter	Lấy đường cong vector trong PDF ra CSV	S1	https://github.com/ramcdona/unplotter	MIT	browser	git clone https://github.com/ramcdona/unplotter	git clone https://github.com/ramcdona/unplotter	NO	đọc: chỉ chạy trong trình duyệt, người bấm chuột	read only
+valveforge	Khớp mô hình đèn	S1	https://github.com/avabag01-ai/valveforge	BSD-3-Clause	python	unknown	unknown	NO	đọc, không chạy	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+netgen-lvs	So hai netlist độc lập (LVS)	S2	https://github.com/RTimothyEdwards/netgen	GPL (chỉ chạy, không chép)	command	apt install netgen-lvs	WSL: apt install netgen-lvs	USE	100/100 lỗi cấy bị bắt; TS500 khớp	kit/TOOLS.md
+ngspice	Mô phỏng SPICE làm chuẩn cho DSP	S2	https://ngspice.sourceforge.io	BSD-3-Clause	command	apt install ngspice	https://ngspice.sourceforge.io/download.html	USE	kit gọi trực tiếp	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+scipy	Khớp tham số linh kiện (least squares fit)	S2	https://github.com/scipy/scipy	BSD-3-Clause	python	pip install scipy	pip install scipy	USE	zener vòng kín xấu nhất 72.90 % xuống 1.16 %; 27/27 ca	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+circuit-codex	44 sơ đồ ampli đèn đã kiểm, làm mẫu so topology	S2	https://github.com/TheAnalogMaker/circuit-codex	MIT code, CC0 models, CC-BY-SA-4.0 amps	data	git clone https://github.com/TheAnalogMaker/circuit-codex	git clone https://github.com/TheAnalogMaker/circuit-codex	OPTION	44 mạch, 474 nút, 1.2 s, 0 lỗi; chạy từ clone	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+lmfit	Khớp tham số có sai số	S2	https://github.com/lmfit/lmfit-py	BSD-3-Clause	python	pip install lmfit	pip install lmfit	OPTION	cùng cực tiểu với scipy, không bớt dòng nào	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+optuna	Tìm tham số nhiều cực tiểu	S2	https://github.com/optuna/optuna	MIT	python	pip install optuna	pip install optuna	OPTION	41 s so với scipy 5.3 s; gain khớp hơn (0.24 so với 0.30 dB) nhưng Ig2 lệch 183 %	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+PyOpenMagnetics / MKF	Tính biến áp từ lõi và dây quấn	S2	https://github.com/OpenMagnetics/MKF	MIT	python	pip install PyOpenMagnetics	pip install PyOpenMagnetics	OPTION	nhận vật liệu tự khai; điện cảm rò chưa tin được	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+SKiDL	Soát lỗi điện của netlist (ERC)	S2	https://github.com/devbisme/skidl	MIT	python	pip install skidl	pip install skidl	OPTION	bắt thêm nguồn op-amp hở và ngõ ra chập; 19 cảnh báo trên netlist sạch	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+spice-lint	Soát lỗi cú pháp deck ngspice	S2	https://github.com/lionelsaintecluque/spice-lint	MIT	python	git clone https://github.com/lionelsaintecluque/spice-lint	git clone https://github.com/lionelsaintecluque/spice-lint	OPTION	chỉ dùng cho deck, không cho netlist .net của kit	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+spice_order_stress (shortwavlabs)	Đảo thứ tự dòng netlist xem kết quả có đổi	S2	https://github.com/shortwavlabs/agent-skills	unknown	skill	git clone https://github.com/shortwavlabs/agent-skills	git clone https://github.com/shortwavlabs/agent-skills	OPTION	60/60 thứ tự; không giấy phép: chỉ chạy, không chép	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+universal-netlist	Hỏi netlist và soát lỗi nối dây	S2	https://github.com/IntelligentElectron/universal-netlist	Apache-2.0	MCP	npx universal-netlist	npx universal-netlist	OPTION	0 báo nhầm trên netlist sạch; bắt 4 loại lỗi	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+akcli	Thiết kế sơ đồ KiCad bằng agent	S2	https://github.com/tipoLi5890/akcli	MIT	command	unknown	unknown	UNTRIED	chưa thử	read only
+ampfactory	Sơ đồ ampli đèn guitar/bass dạng KiCad	S2	https://github.com/a-wai/ampfactory	GPL-3.0 (chỉ chạy, không chép)	data	unknown	unknown	UNTRIED	chưa thử	read only
+Aspice	Skill SPICE mức transistor	S2	https://github.com/JonathanLiu1401/Aspice	MIT	skill	unknown	unknown	UNTRIED	chưa thử; làm cho CMOS	read only
+cda (kahrs)	Soát tĩnh netlist kiểu cũ	S2	https://github.com/kahrs/cda	unknown	command	unknown	unknown	UNTRIED	chưa thử	read only
+CdS photocell dataset	Đo quang trở CdS cho opto compressor	S2	https://zenodo.org/records/22668408	CC-BY-4.0	data	unknown	unknown	UNTRIED	chưa thử	read only
+circuit-skills	Skill ngspice cho agent	S2	https://github.com/punkfab/circuit-skills	unknown	skill	unknown	unknown	UNTRIED	chưa thử; không giấy phép	read only
+CL1B dataset	Thu âm CL1B thật để so compressor	S2	https://zenodo.org/records/6497085	unknown	data	unknown	unknown	UNTRIED	chưa thử	read only
+CVC	Soát lỗi điện của netlist CDL	S2	https://github.com/d-m-bailey/cvc	GPL-3.0 (chỉ chạy, không chép)	command	unknown	unknown	UNTRIED	chưa thử; làm cho chip	read only
+dune	SPICE viết lại bằng Rust, làm máy so thứ hai	S2	https://github.com/milkway/dune	BSD-3-Clause	command	unknown	unknown	UNTRIED	chưa thử	read only
+edakit	Mạch dạng chữ và luật soát	S2	https://github.com/tgd1975/edakit	MIT	skill	unknown	unknown	UNTRIED	chưa thử	read only
+FEMM	Tính từ trường lõi biến áp 2D	S2	https://www.femm.info	Aladdin	desktop	unknown	https://www.femm.info/wiki/Download	UNTRIED	chưa thử; Windows	read only
+fitR	Khớp diode có điện trở nối tiếp	S2	https://github.com/DavidWinge/fitR	GPL-3.0 (chỉ chạy, không chép)	python	unknown	unknown	UNTRIED	chưa thử	read only
+gainstagefx REDD.47	Topology và điểm DC của REDD.47	S2	https://github.com/BurningTreeC/gainstagefx	MIT/Apache-2.0	data	git clone https://github.com/BurningTreeC/gainstagefx	git clone https://github.com/BurningTreeC/gainstagefx	UNTRIED	đọc số, chưa chạy lại	gears docs/evidence_2026-12-23/checkpoint/readymade/report.md
+germaniumbjts	Đo và mô hình BJT germanium	S2	https://github.com/grwhitehead/germaniumbjts	MIT	data	unknown	unknown	UNTRIED	chưa thử	read only
+impede	Vẽ và giải mạch pedal	S2	https://github.com/roytu/impede	MIT	desktop	unknown	unknown	UNTRIED	chưa thử	read only
+iv-curve-fitting	Khớp diode bằng Lambert W	S2	https://github.com/dr-davismunene/iv-curve-fitting	MIT	python	unknown	unknown	UNTRIED	chưa thử	read only
+JAmodel (Octave)	Mô hình Jiles-Atherton đầy đủ	S2	https://github.com/romanszewczyk/JAmodel	MIT	octave	unknown	unknown	UNTRIED	chưa thử; đáng thử cho biến áp	read only
+JLM Audio Neve transformer info	Mức vào cho 0.5 % và 1 % THD ở 20 Hz của Neve 10468 và bản thay thế	S2	https://jlmaudio.com/Neve%20transformer%20info.htm	copyright	data	unknown	unknown	UNTRIED	trang mở được 23/12/2026; mỗi loại đo 1 con; đo biến áp VÀO, không phải ngõ ra	read only
+LiveSPICE	Nghe mạch SPICE thời gian thực	S2	https://github.com/dsharlet/LiveSPICE	MIT	desktop	unknown	https://www.livespice.org	UNTRIED	chưa thử; Windows	read only
+LiveSPICE-Amp-Collection	Mẫu mạch preamp guitar	S2	https://github.com/Yahiake/LiveSPICE-Amp-Collection	MIT	data	unknown	unknown	UNTRIED	chưa thử	read only
+ltspice-mcp	Cho agent chạy LTspice	S2	https://github.com/Cognitohazard/ltspice-mcp	GPL-3.0 (chỉ chạy, không chép)	MCP	unknown	unknown	UNTRIED	chưa thử	read only
+lyngspice	Gọi ngspice từ Python	S2	https://github.com/eps82/lyngspice	MIT	python	unknown	unknown	UNTRIED	chưa thử	read only
+MagNet (Princeton)	Dữ liệu B-H đo thật	S2	https://github.com/PrincetonUniversity/magnet	MIT	data	unknown	unknown	UNTRIED	chưa thử; vật liệu ferrite, không phải thép audio	read only
+NetlistDraw	Tự vẽ sơ đồ từ netlist SPICE	S2	https://github.com/flxkrlv/NetlistDraw	MIT	command	unknown	unknown	UNTRIED	chưa thử	read only
+netlistsvg	Vẽ netlist ra hình để mắt soát	S2	https://github.com/nturley/netlistsvg	MIT	node	npm i -g netlistsvg	npm i -g netlistsvg	UNTRIED	chưa thử	read only
+opensource-analog-circuits	31 mạch analog mẫu	S2	https://github.com/jialinlu/opensource-analog-circuits	mixed	data	unknown	unknown	UNTRIED	chưa thử; mạch chip	read only
+PHSI (SINTEF)	Học hệ có năng lượng, thử cho lõi từ	S2	unknown	MIT	python	unknown	unknown	UNTRIED	đọc README: cần số đo của biến áp thật	read only
+SA-2A dataset	Thu âm SA-2A thật	S2	https://zenodo.org/records/19720792	unknown	data	unknown	unknown	UNTRIED	chưa thử	read only
+schemdraw	Vẽ sơ đồ bằng Python	S2	https://github.com/cdelker/schemdraw	MIT	python	pip install schemdraw	pip install schemdraw	UNTRIED	chưa thử	read only
+scikit-rf	Khớp mạng tuyến tính (vector fitting)	S2	https://github.com/scikit-rf/scikit-rf	BSD-3-Clause	python	pip install scikit-rf	pip install scikit-rf	UNTRIED	chưa thử	read only
+SignalTrain LA-2A	Thu âm LA-2A thật để so compressor	S2	https://zenodo.org/records/3824876	unknown	data	unknown	unknown	UNTRIED	chưa thử	read only
+skidl-skills	Dạy agent dùng SKiDL	S2	https://github.com/nickkraakman/skidl-skills	MIT	skill	npx skills add nickkraakman/skidl-skills	npx skills add nickkraakman/skidl-skills	UNTRIED	chưa thử	read only
+spice-netlist-ls	Soát và định dạng netlist SPICE	S2	https://github.com/smprather/spice-netlist-ls	MIT	command	unknown	unknown	UNTRIED	chưa thử	read only
+spicelib	Chạy lô mô phỏng LTspice/ngspice	S2	https://github.com/nunobrum/spicelib	GPL-3.0 (chỉ chạy, không chép)	python	pip install spicelib	pip install spicelib	UNTRIED	chưa thử	read only
+spiceybun	Gọi ngspice từ Python	S2	https://github.com/fhormot/spiceybun	MIT	python	unknown	unknown	UNTRIED	chưa thử	read only
+TONE3000 captures	Thu âm NAM của preamp thật (1073 clone)	S2	https://www.tone3000.com	T3K licence	data	unknown	unknown	UNTRIED	chưa thử; hộp đen, chỉ so nghe	read only
+analog-canvas	Vẽ sơ đồ analog	S2	https://github.com/cascode-ai/analog-canvas	AGPL-3.0 (chỉ chạy, không chép)	desktop	unknown	unknown	NO	không có việc trong kit	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+BetterSPICE	Mô phỏng khi vẽ	S2	https://github.com/arwidcool/BetterSPICE	AGPL-3.0 + Commons Clause (chỉ chạy, không chép)	desktop	unknown	unknown	NO	đọc: giấy phép hạn chế	read only
+BOMDiff	So hai BOM	S2	https://github.com/emreeoz/BOMDiff	MIT	node	unknown	unknown	NO	4/6 so với kit 6/6	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+CACE	Chạy bảng test SPICE	S2	https://github.com/fossi-foundation/cace	Apache-2.0	python	unknown	unknown	NO	lỗi PDK_ROOT, chỉ nhận file .sch	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+circuit-recognition	Ảnh sơ đồ thành netlist	S2	https://github.com/HR-DONK/circuit-recognition	MIT	python	unknown	unknown	NO	không ra netlist	gears docs/evidence_2026-12-23/reuse_plan.txt
+CircuitSchematicImageInterpreter	Ảnh sơ đồ thành netlist	S2	https://pypi.org/project/CircuitSchematicImageInterpreter/	MIT	python	unknown	unknown	NO	lỗi IndexError	gears docs/evidence_2026-12-23/reuse_report.txt
+CircuitToSPICE	Ảnh sơ đồ thành SPICE	S2	https://github.com/RishabSA/CircuitToSPICE	Apache-2.0	python	unknown	unknown	NO	không kèm trọng số nên không chạy được	gears docs/evidence_2026-12-23/reuse_report.txt
+circulax	Mô phỏng mạch bằng JAX	S2	https://github.com/gdsfactory/circulax	Apache-2.0	python	unknown	unknown	NO	không có việc trong kit	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+copper-kicad-mcp	Vẽ KiCad	S2	https://github.com/claynicholson/copper-kicad-mcp	MIT	MCP	unknown	unknown	NO	đọc: gear thật không có file KiCad	read only
+frictionless	Kiểm bảng TSV	S2	https://github.com/frictionlessdata/frictionless-py	MIT	python	pip install frictionless	pip install frictionless	NO	11/16 lỗi so với 16/16 của kit	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+jaes_ferromag	Mô hình từ tính audio	S2	https://github.com/JNaj/jaes_ferromag	unknown	data	unknown	unknown	NO	chỉ có file wav	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+jafit	Khớp Jiles-Atherton từ B-H (hysteresis)	S2	https://github.com/Zubax/jafit	GPL-3.0 (chỉ chạy, không chép)	python	git clone https://github.com/Zubax/jafit	git clone https://github.com/Zubax/jafit	NO	464 lần tính trong 600 s vẫn ở điểm đầu	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+JAmodel_Python	Mô hình Jiles-Atherton	S2	https://github.com/RomanSzewczykC/JAmodel_Python	MIT	python	git clone https://github.com/RomanSzewczykC/JAmodel_Python	git clone https://github.com/RomanSzewczykC/JAmodel_Python	NO	không tìm lại được tham số đã biết	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+kicad-mcp-pro	Vẽ và đọc KiCad	S2	https://github.com/oaslananka/kicad-mcp-pro	AGPL-3.0 (chỉ chạy, không chép)	MCP	unknown	unknown	NO	gear thật không có file KiCad	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+KiCAD-MCP-Server	Vẽ và đọc KiCad	S2	https://github.com/mixelpixx/KiCAD-MCP-Server	MIT	MCP	unknown	unknown	NO	đọc: gear thật không có file KiCad	read only
+labwired-core	Mô phỏng mạch và vi điều khiển	S2	https://github.com/w1ne/labwired-core	MIT	command	unknown	unknown	NO	đọc: không phải audio	read only
+lcapy	Giải mạch bằng ký hiệu	S2	https://github.com/mph-/lcapy	LGPL-2.1 (chỉ chạy, không chép)	python	pip install lcapy	pip install lcapy	NO	khớp ngspice 6e-08 dB nhưng lặp lại lỗi của netlist	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+ltspice-mcp-addon	Soát netlist LTspice	S2	https://github.com/ksugahar/ltspice-mcp-addon	GPL-3.0 (chỉ chạy, không chép)	MCP	unknown	unknown	NO	chỉ bắt trùng tên và nút treo	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+Masala-CHAI	Ảnh sơ đồ thành netlist	S2	https://github.com/jitendra-bhandari/Masala-CHAI	unknown	python	unknown	unknown	NO	scan thật chỉ nhận 19/31 điện trở	gears docs/evidence_2026-12-23/reuse_plan.txt
+Netlistify	Ảnh sơ đồ thành netlist	S2	https://github.com/NYCU-AI-EDA/Netlistify	unknown	python	unknown	unknown	NO	không dùng được cho sơ đồ audio	gears docs/evidence_2026-12-23/reuse_plan.txt
+nevergrad	Tối ưu không đạo hàm	S2	https://github.com/facebookresearch/nevergrad	MIT	python	pip install nevergrad	pip install nevergrad	NO	scipy đủ, không chạy	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+ngspice-mcp	Cho agent chạy ngspice	S2	https://github.com/gtnoble/ngspice-mcp	MIT	MCP	unknown	unknown	NO	đọc: kit gọi ngspice trực tiếp	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+pyjam	Mô hình Jiles-Atherton	S2	https://github.com/Ryan-O-Connor/pyjam	MIT	python	unknown	unknown	NO	đọc, không chạy	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+PySpice	Gọi ngspice từ Python	S2	https://github.com/PySpice-org/PySpice	GPL-3.0 (chỉ chạy, không chép)	python	pip install PySpice	pip install PySpice	NO	nhiều lỗi mở, kit gọi ngspice trực tiếp	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+schematic-extractor	Ảnh sơ đồ thành netlist	S2	https://github.com/D4NGYY/schematic-extractor	MIT	python	unknown	unknown	NO	đọc: tác giả tự khai F1 0.42-0.89	read only
+SINA	Ảnh sơ đồ thành netlist	S2	https://arxiv.org/abs/2601.22114	unknown	python	unknown	unknown	NO	cần khóa API, làm chập nút	gears docs/evidence_2026-12-23/reuse_report.txt
+spicebridge	Cho agent chạy ngspice	S2	https://github.com/clanker-lover/spicebridge	GPL-3.0 (chỉ chạy, không chép)	MCP	unknown	unknown	NO	đọc: kit đã gọi ngspice	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+SpiceMCP	Cho agent chạy LTspice	S2	https://github.com/oniondas/SpiceMCP	MIT	MCP	unknown	unknown	NO	chỉ Windows	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+Highway	SIMD chọn theo máy lúc chạy (CPU)	S3	https://github.com/google/highway	Apache-2.0/BSD-3-Clause	c++	cmake FetchContent	cmake FetchContent	USE	nhanh hơn bản đang giao 2.6-2.9 lần; chậm hơn viết tay 6-19 %	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+JUCE	Khung plugin VST3	S3	https://github.com/juce-framework/JUCE	AGPL-3.0 or commercial (chỉ chạy, không chép)	c++	cmake FetchContent	cmake FetchContent	USE	kit dựng trên JUCE; giấy phép AGPL hoặc mua	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+SIMDe	Chạy mã AVX2 trên ARM	S3	https://github.com/simd-everywhere/simde	MIT	c++	header	header	USE	aarch64 (qemu) null -154 dB	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+Eigen	Đại số ma trận	S3	https://gitlab.com/libeigen/eigen	MPL-2.0	c++	apt install libeigen3-dev	header	OPTION	đúng nhưng LU nhỏ chậm 13 lần	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+hiir	Oversampling IIR trễ thấp	S3	https://github.com/unevens/hiir	WTFPL	c++	header	header	OPTION	trễ 5.5 mẫu so với 78.8; 66 so với 109 ns; alias -160.6 dBc; pha không tuyến tính	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+libmvec	Hàm toán SIMD của glibc	S3	https://sourceware.org/glibc/wiki/libmvec	LGPL (chỉ chạy, không chép)	c	glibc	unknown	OPTION	chỉ Linux	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+SLEEF	Hàm exp/log/tanh SIMD	S3	https://github.com/shibatch/sleef	BSL-1.0	c	apt install libsleef-dev	build	OPTION	toán đúng	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+VCL2 vectorclass	SIMD và hàm toán	S3	https://github.com/vectorclass/version2	Apache-2.0	c++	header	header	OPTION	toán đúng	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+xsimd	SIMD và hàm toán	S3	https://github.com/xtensor-stack/xsimd	BSD-3-Clause	c++	header	header	OPTION	toán đúng	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+ADAA_Examples (Holters)	Mẫu ADAA cho mạch có nhớ	S3	https://github.com/martinholters/ADAA_Examples.jl	MIT	julia	unknown	unknown	UNTRIED	chưa thử	read only
+audio-plugin-template	Mẫu dự án JUCE CMake	S3	https://github.com/JanWilczek/audio-plugin-template	Unlicense	c++	unknown	unknown	UNTRIED	chưa thử	read only
+Bad-Circuit-Modelling	Ví dụ mô hình mạch bằng WDF và nodal	S3	https://github.com/jatinchowdhury18/Bad-Circuit-Modelling	MIT	c++	unknown	unknown	UNTRIED	chưa thử	read only
+Cathodyne	Mô phỏng mạch audio thời gian thực	S3	https://github.com/mmsaudio/Cathodyne	GPL-3.0 (chỉ chạy, không chép)	c++	unknown	unknown	UNTRIED	chưa thử	read only
+chowdsp_wdf	Wave digital filter để so chéo	S3	https://github.com/Chowdhury-DSP/chowdsp_wdf	BSD-3-Clause	c++	header	header	UNTRIED	chưa thử	read only
+CoreAudioML	Huấn luyện mô hình ampli	S3	https://github.com/Alec-Wright/CoreAudioML	GPL-3.0 (chỉ chạy, không chép)	python	unknown	unknown	UNTRIED	chưa thử	read only
+eve	SIMD C++20	S3	https://github.com/jfalcou/eve	BSL-1.0	c++	unknown	unknown	UNTRIED	chưa thử	read only
+fairchild-670-jsfx	Compressor vari-mu 670 trong Reaper	S3	https://github.com/superdandi/fairchild-670-jsfx	MIT	jsfx	unknown	unknown	UNTRIED	chưa thử	read only
+headroom	68 ampli, pedal, compressor mô hình mạch	S3	https://github.com/braedonsaunders/headroom	GPL-3.0 (chỉ chạy, không chép)	c++	unknown	unknown	UNTRIED	chưa thử; để so nghe	read only
+iPlug3 audio-plugin-dev-skills	Skill viết plugin	S3	https://github.com/iPlug3/audio-plugin-dev-skills	MIT	skill	unknown	unknown	UNTRIED	chưa thử	read only
+juce-agent-toolkit	Skill JUCE cho agent	S3	unknown	MIT	skill	unknown	unknown	UNTRIED	đề xuất V4 cũng loại	read only
+juce-skills	Skill JUCE cho agent	S3	unknown	MIT	skill	unknown	unknown	UNTRIED	đề xuất V4 cũng loại	read only
+MUD	Làm plugin audio bằng agent, biên dịch lại tức thì	S3	https://github.com/Mergemat/mud	MIT	command	unknown	unknown	UNTRIED	chưa thử	read only
+NeuralAmpModelerCore	Chạy file NAM để so với capture	S3	https://github.com/sdatkinson/NeuralAmpModelerCore	MIT	c++	unknown	unknown	UNTRIED	chưa thử; làm mốc nghe	read only
+oversimple	Oversampling gói sẵn hiir và r8brain	S3	https://github.com/unevens/oversimple	Apache-2.0	c++	unknown	unknown	UNTRIED	chưa thử	read only
+Patina	Thư viện khối analog (BBD, đèn, diode)	S3	https://github.com/ShmKnd/Patina	MIT	c++	unknown	unknown	UNTRIED	chưa thử; đọc ý, không thay netlist	read only
+ReSinc	Oversampling một file header	S3	https://github.com/jedlamartin/ReSinc	MIT	c++	header	header	UNTRIED	chưa thử	read only
+RTNeural	Chạy mạng nơ-ron trong plugin	S3	https://github.com/jatinchowdhury18/RTNeural	BSD-3-Clause	c++	unknown	unknown	UNTRIED	chưa thử; kit làm hộp trắng	read only
+SchematicAmpSim	Plugin giải thẳng sơ đồ ampli	S3	https://github.com/nicolasquijano/SchematicAmpSim	AGPL-3.0 (chỉ chạy, không chép)	c++	unknown	unknown	UNTRIED	chưa thử	read only
+Signalsmith linear	FFT và đại số SIMD	S3	https://github.com/Signalsmith-Audio/linear	MIT	c++	unknown	unknown	UNTRIED	chưa thử	read only
+soemdsp vactrols	Mô hình vactrol VTL5C3/VTL5C4 cho opto	S3	https://github.com/elanhickler/soemdsp-sandbox-vactrols	Soundemote Noncommercial	c++	unknown	unknown	UNTRIED	chưa thử; giấy phép cấm thương mại	read only
+sonic-skills	Skill DSP	S3	https://github.com/kunitoki/sonic-skills	Unlicense	skill	unknown	unknown	UNTRIED	chưa thử	read only
+tube-kmethod-sim	Preamp đèn 2 tầng bằng K-method	S3	https://github.com/jpb-1729/tube-kmethod-sim	MIT	python	unknown	unknown	UNTRIED	chưa thử; so chéo với `dk`	read only
+Vintamped	Mô phỏng ampli và pedal theo mạch	S3	https://github.com/MarkusWoeckener/Vintamped	GPL-3.0 (chỉ chạy, không chép)	c++	unknown	unknown	UNTRIED	chưa thử	read only
+ADAA (jatinchowdhury18)	Chống alias ADAA	S3	https://github.com/jatinchowdhury18/ADAA	BSD-3-Clause	c++	unknown	unknown	NO	chỉ khối không nhớ	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+analog-to-vst	Skill mạch thành VST	S3	https://github.com/somewheresystems/analog-to-vst	MIT	skill	unknown	unknown	NO	9 test qua nhưng không có đèn, JFET, biến áp	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+AnalogTapeModel	Mô hình băng từ	S3	https://github.com/jatinchowdhury18/AnalogTapeModel	GPL-3.0 (chỉ chạy, không chép)	c++	unknown	unknown	NO	GPL: chỉ đọc ý	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+casadi	Đạo hàm tự động và sinh C	S3	https://github.com/casadi/casadi	LGPL-3.0 (chỉ chạy, không chép)	python	pip install casadi	pip install casadi	NO	chưa cần	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+Celine	Netlist thành DSP	S3	https://github.com/Celine-audio/Celine	AGPL-3.0 (chỉ chạy, không chép)	c++	unknown	unknown	NO	AGPL	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+ceres-solver	Bình phương tối thiểu	S3	https://github.com/ceres-solver/ceres-solver	BSD-3-Clause	c++	unknown	unknown	NO	scipy đủ	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+choc	Bộ hàm C++ audio	S3	https://github.com/Tracktion/choc	ISC	c++	unknown	unknown	NO	không có chỗ trống	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+chowdsp_utils	Bộ hàm DSP cho JUCE	S3	https://github.com/Chowdhury-DSP/chowdsp_utils	mixed BSD-3-Clause and GPL-3.0 (chỉ chạy, không chép)	c++	unknown	unknown	NO	phần cần là GPL	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+circuit-to-dsp	Netlist thành DSP	S3	unknown	MIT	skill	unknown	unknown	NO	không có đèn và BJT	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+cmajor	Ngôn ngữ DSP	S3	https://github.com/cmajor-lang/cmajor	GPL-3.0 or commercial (chỉ chạy, không chép)	c++	unknown	unknown	NO	không hợp kit	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+Fastor	Tensor nhỏ SIMD	S3	https://github.com/romeric/Fastor	MIT	c++	unknown	unknown	NO	không có chỗ dùng	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+FFTConvolver	Tích chập	S3	https://github.com/HiFi-LoFi/FFTConvolver	unknown	c++	unknown	unknown	NO	không có chỗ trống	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+ISPC	Trình dịch SIMD	S3	https://github.com/ispc/ispc	BSD-3-Clause	command	unknown	unknown	NO	libm chạy từng phần tử	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+KFR	FFT và bộ lọc SIMD	S3	https://github.com/kfrlib/kfr	GPL-2.0 or commercial (chỉ chạy, không chép)	c++	unknown	unknown	NO	GPL hoặc trả tiền	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+libadawata	Chống alias ADAA dạng bảng	S3	https://github.com/maxmarsc/libadawata	MIT	c++	unknown	unknown	NO	benchmark là GPL; chưa có chỗ dùng	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+lolremez	Tìm đa thức xấp xỉ	S3	https://github.com/samhocevar/lolremez	WTFPL	command	unknown	unknown	NO	chưa cần	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+math_approx	Xấp xỉ tanh/exp	S3	https://github.com/Chowdhury-DSP/math_approx	BSD-3-Clause	c++	unknown	unknown	NO	chỉ độ chính xác đơn	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+Melange	Netlist thành DSP	S3	unknown	GPL-3.0 (chỉ chạy, không chép)	command	unknown	unknown	NO	mã sinh ra cũng GPL	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+NDK-Framework	Sinh C++ nodal DK	S3	https://github.com/jatinchowdhury18/NDK-Framework	MIT	python	unknown	unknown	NO	ra NaN; H1 lệch -17.5 dB	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+nlopt	Tối ưu phi tuyến	S3	https://github.com/stevengj/nlopt	MIT/LGPL (chỉ chạy, không chép)	c	unknown	unknown	NO	scipy đủ	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+osqp	Quy hoạch bậc hai	S3	https://github.com/osqp/osqp	Apache-2.0	c	unknown	unknown	NO	không có chỗ trống	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+pedalkernel	Netlist thành DSP	S3	https://github.com/ajmwagar/pedalkernel	AGPL-3.0 (chỉ chạy, không chép)	rust	unknown	unknown	NO	AGPL	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+pffft	FFT nhanh	S3	https://github.com/marton78/pffft	BSD	c	unknown	unknown	NO	không có chỗ trống	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+PolyADAA	Chống alias ADAA	S3	https://github.com/LOGUNIVPM/PolyADAA	unknown	c++	unknown	unknown	NO	không giấy phép, chỉ khối không nhớ	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+r8brain	Đổi tần số mẫu	S3	https://github.com/avaneev/r8brain-free-src	MIT	c++	unknown	unknown	NO	không có chỗ trống	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+Signalsmith dsp	Bộ hàm DSP	S3	https://github.com/Signalsmith-Audio/dsp	MIT	c++	unknown	unknown	NO	không có chỗ trống	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+Sollya	Tìm đa thức xấp xỉ	S3	https://www.sollya.org	CeCILL-C	command	apt install sollya	unknown	NO	chưa cần	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+soxr	Đổi tần số mẫu	S3	https://github.com/chirlu/soxr	LGPL-2.1 (chỉ chạy, không chép)	c	apt install libsoxr-dev	unknown	NO	không có chỗ trống	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+SymPy cse	Sinh Jacobian bằng ký hiệu	S3	https://github.com/sympy/sympy	BSD-3-Clause	python	pip install sympy	pip install sympy	NO	77.2 so với 76.4 ns: không nhanh hơn; dùng được để kiểm Jacobian	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+vdt	Hàm toán nhanh	S3	https://github.com/dpiparo/vdt	LGPL-3.0 (chỉ chạy, không chép)	c++	unknown	unknown	NO	LGPL, SLEEF đủ	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+wdf_compiler	Sinh wave digital filter	S3	https://github.com/Chowdhury-DSP/wdf_compiler	MIT	jai	unknown	unknown	NO	đọc: viết bằng Jai, trình dịch chưa phát hành	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+pluginval	Kiểm plugin VST3 chạy được trong host	S4	https://github.com/Tracktion/pluginval	GPL-3.0 (chỉ chạy, không chép)	command	github releases	github releases	USE	kit gọi trước khi giao	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+audio-dsp-skills	Skill soát DSP	S4	https://github.com/cwalo/audio-dsp-skills	MIT	skill	npx skills add cwalo/audio-dsp-skills	npx skills add cwalo/audio-dsp-skills	OPTION	bắt NaN, bỏ sót click 0.2	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+DawDreamer	Chạy VST3 theo block size khác nhau	S4	https://github.com/DBraun/DawDreamer	GPL-3.0 (chỉ chạy, không chép)	python	pip install dawdreamer	pip install dawdreamer	OPTION	block 1..4096 lệch 1.2e-7; bắt được trạng thái sống qua stop/start	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+HART	Test hồi quy âm thanh trong C++	S4	https://github.com/daleonov/HART	MIT	c++	cmake FetchContent	cmake FetchContent	OPTION	3/3 lỗi bị bắt	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+headless-plugin-host (hph)	Đo THD, trễ, block size của VST3 không cần DAW	S4	https://github.com/cyrillsemenov/headless-plugin-host	MIT	command	tải hph-x86_64-unknown-linux-gnu.tar.gz ở releases v0.2.0 (cần glibc 2.39)	cargo build --release	OPTION	không tin chữ [PASS]: chạy qua tools/extra/hph_check.py, gate đọc con số; bộ đếm cấp phát của hph sót malloc+free trong cùng một process()	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+nanobench	Đo CPU từng khối (ns/mẫu)	S4	https://github.com/martinus/nanobench	MIT	c++	header	header	OPTION	14.8-20.4 us/mẫu đo được	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+pedalboard	Chạy VST3 từ Python	S4	https://github.com/spotify/pedalboard	GPL-3.0 (chỉ chạy, không chép)	python	pip install pedalboard	pip install pedalboard	OPTION	H2..H5 bằng `gmk ear`; lỗi mở số 535, 539	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+RTSan	Bắt cấp phát và khóa trong luồng audio	S4	https://github.com/realtime-sanitizer/rtsan	Apache-2.0 LLVM exc.	command	clang-20 -fsanitize=realtime	unknown	OPTION	5/5 lỗi cấy so với rt_guard 2/5; Linux/macOS	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+aliasingMeasurement	Đo alias	S4	https://github.com/hrtlacek/aliasingMeasurement	GPL-3.0 (chỉ chạy, không chép)	python	unknown	unknown	UNTRIED	chưa thử	read only
+asm-differ	So mã máy hai bản dựng	S4	https://github.com/simonlindholm/asm-differ	Unlicense	python	unknown	unknown	UNTRIED	chưa thử	read only
+audio-analyzer-rs	Cho agent phân tích file âm thanh	S4	https://github.com/JuzzyDee/audio-analyzer-rs	MIT	MCP	unknown	unknown	UNTRIED	chưa thử	read only
+Catch2	Khung test C++	S4	https://github.com/catchorg/Catch2	BSL-1.0	c++	cmake FetchContent	cmake FetchContent	UNTRIED	chưa cần	read only
+criterion (C++)	Đo CPU nhỏ gọn	S4	https://github.com/p-ranav/criterion	MIT	c++	unknown	unknown	UNTRIED	nanobench đủ	read only
+ctrack	Đo thời gian từng hàm trong plugin	S4	https://github.com/Compaile/ctrack	MIT	c++	unknown	unknown	UNTRIED	chưa thử	read only
+dsp-props	Test tính chất DSP: cắt block ngẫu nhiên, NaN	S4	https://github.com/clement-basdevant/dsp-props	BSD-3-Clause	python	unknown	unknown	UNTRIED	đọc README: bản alpha	read only
+hyperfine	Đo thời gian lệnh nhiều lần	S4	https://github.com/sharkdp/hyperfine	MIT/Apache-2.0	command	cargo install hyperfine	winget install sharkdp.hyperfine	UNTRIED	chưa thử; đo cả chương trình, không đo từng khối	read only
+krate-audio testing-dsp-analysis	Skill test DSP	S4	https://github.com/rolandzwaga/krate-audio	MIT	skill	unknown	unknown	UNTRIED	chưa thử	read only
+llvm-mca	Xem nghẽn cổng CPU của vòng lặp	S4	https://llvm.org/docs/CommandGuide/llvm-mca.html	Apache-2.0 LLVM exc.	command	apt install llvm	winget install LLVM.LLVM	UNTRIED	đã cài v18, chưa dùng ra số	read only
+melatonin_perfetto	Perfetto trong JUCE	S4	https://github.com/sudara/melatonin_perfetto	unknown	c++	unknown	unknown	UNTRIED	chưa thử	read only
+melatonin_test_helpers	Hàm so AudioBlock trong test JUCE	S4	https://github.com/sudara/melatonin_test_helpers	MIT	c++	unknown	unknown	UNTRIED	chưa thử	read only
+mull	Cấy lỗi C++ xem test có bắt (mutation)	S4	https://github.com/mull-project/mull	Apache-2.0	command	unknown	unknown	UNTRIED	chưa thử; tốt cho net::	read only
+nanoBench (andreas-abel)	Đo bộ đếm phần cứng CPU	S4	https://github.com/andreas-abel/nanoBench	AGPL-3.0 (chỉ chạy, không chép)	command	unknown	unknown	UNTRIED	chưa thử	read only
+patch-render	Render VST3 từ JSON	S4	https://github.com/blablack/patch-render	AGPL-3.0 (chỉ chạy, không chép)	command	unknown	unknown	UNTRIED	chưa thử	read only
+Perfetto	Xem vết thời gian	S4	https://github.com/google/perfetto	Apache-2.0	desktop	unknown	unknown	UNTRIED	chưa thử	read only
+picobench	Đo CPU nhỏ gọn	S4	https://github.com/iboB/picobench	MIT	c++	unknown	unknown	UNTRIED	nanobench đủ	read only
+Plugalyzer	Chạy VST3 qua file wav	S4	https://github.com/CrushedPixel/Plugalyzer	GPL-3.0 (chỉ chạy, không chép)	command	github releases	github releases	UNTRIED	chưa thử	read only
+plugin-analyser	Đo plugin có kịch bản	S4	https://github.com/Conceptual-Machines/plugin-analyser	MIT	desktop	unknown	unknown	UNTRIED	chưa thử	read only
+plugin-bench	Đo plugin	S4	https://github.com/6ix-star/plugin-bench	MIT	command	unknown	unknown	UNTRIED	đọc	read only
+plugprobe	Chạy và so plugin không DAW, cho agent	S4	https://github.com/lucianodato/plugprobe	GPL-3.0 (chỉ chạy, không chép)	command	unknown	unknown	UNTRIED	chưa thử	read only
+py-umik-base-app	Khung đo âm thanh dòng lệnh	S4	https://github.com/danielfcollier/py-umik-base-app	MIT	python	unknown	unknown	UNTRIED	chưa thử; dành cho đo máy thật	read only
+RapidCheck	Test ngẫu nhiên có thu nhỏ ca lỗi C++	S4	https://github.com/emil-e/rapidcheck	BSD-2-Clause	c++	unknown	unknown	UNTRIED	chưa thử	read only
+RavenClaude audio-dsp	Skill DSP	S4	https://github.com/mcorbett51090/RavenClaude	MIT	skill	unknown	unknown	UNTRIED	chưa thử	read only
+reaper-harness	Kiểm plugin trong Reaper thật	S4	https://github.com/synchain-oss/reaper-harness	MIT	command	unknown	unknown	UNTRIED	chưa thử; Windows	read only
+RenderMan	Chạy VST từ Python	S4	https://github.com/fedden/RenderMan	Unlicense	python	unknown	unknown	UNTRIED	cũ	read only
+rigol-mcp	Agent đọc máy hiện sóng Rigol	S4	https://github.com/erebusnz/rigol-mcp	MIT	MCP	unknown	unknown	UNTRIED	chưa thử; khi có máy thật trên bàn	read only
+siglent-sds-mcp	Agent đọc máy hiện sóng Siglent	S4	https://github.com/MagnusJohansson/siglent-sds-mcp	MIT	MCP	unknown	unknown	UNTRIED	chưa thử; khi có máy thật trên bàn	read only
+Tracy	Xem thời gian từng khối trong plugin đang chạy	S4	https://github.com/wolfpld/tracy	BSD-3-Clause	desktop	unknown	unknown	UNTRIED	chưa thử	read only
+ubench.h	Đo CPU nhỏ gọn	S4	https://github.com/sheredom/ubench.h	Unlicense	c	unknown	unknown	UNTRIED	nanobench đủ	read only
+uiCA	Dự đoán chu kỳ vòng lặp x86	S4	https://github.com/andreas-abel/uiCA	AGPL-3.0 (chỉ chạy, không chép)	python	unknown	unknown	UNTRIED	để sau	read only
+vernier	Đo CPU C++23 có profiler	S4	https://github.com/apexedgesystems/vernier	MIT	c++	unknown	unknown	UNTRIED	chưa thử	read only
+VSTCompare	So hai bản VST3	S4	https://github.com/nyahotama/VSTCompare	CC0-1.0	command	unknown	unknown	UNTRIED	chưa thử	read only
+AFL++	Fuzz đầu vào	S4	https://github.com/AFLplusplus/AFLplusplus	AGPL-3.0 (chỉ chạy, không chép)	command	apt install afl++	unknown	NO	không phải nhu cầu	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+aidaw	DAW chạy qua MCP	S4	https://github.com/momuandteasteam/aidaw	AGPL-3.0 (chỉ chạy, không chép)	MCP	unknown	unknown	NO	không có việc trong kit	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+ARC-AudioBench	Đo plugin	S4	unknown	MIT	python	unknown	unknown	NO	đọc, không dùng	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+bloaty	Đo kích thước file	S4	https://github.com/google/bloaty	Apache-2.0	command	unknown	unknown	NO	không phải mục tiêu	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+clap-validator	Kiểm plugin CLAP	S4	https://github.com/free-audio/clap-validator	MIT	command	unknown	unknown	NO	kit không ra CLAP	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+InstaShadow	Mô phỏng compressor	S4	https://github.com/hariel1985/InstaShadow	GPL-3.0 (chỉ chạy, không chép)	unknown	unknown	unknown	NO	GPL, đọc	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+open_audio_analyzer	Phân tích audio	S4	https://github.com/JonasGrunau/open_audio_analyzer	GPL-3.0 (chỉ chạy, không chép)	desktop	unknown	unknown	NO	đọc, không dùng	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+pamplejuce	Mẫu JUCE có CI	S4	https://github.com/sudara/pamplejuce	MIT	c++	unknown	unknown	NO	đọc: kit đã có CMake	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+plughost	Chạy plugin không DAW	S4	https://github.com/emulette/plughost	MIT	command	unknown	unknown	NO	hph đủ	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+VST3PluginAnalyzer	Đo plugin có giao diện	S4	https://github.com/JClones/VST3PluginAnalyzer	MIT	desktop	unknown	unknown	NO	chỉ Linux/macOS, có cửa sổ	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+t3k-mushra	Thử nghe mù MUSHRA trên trình duyệt	S5	https://github.com/tone-3000/t3k-mushra	MIT	node	git clone https://github.com/tone-3000/t3k-mushra	git clone https://github.com/tone-3000/t3k-mushra	OPTION	3/3 bài thử; không tính p-value ABX	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+zimtohrli	Chấm độ khác nghe được giữa hai file	S5	https://github.com/google/zimtohrli	Apache-2.0	command	build	build	OPTION	đơn điệu nhưng không có ngưỡng	gears docs/evidence_2026-12-23/reuse_report.txt
+ab-match	So A/B đã cân độ to (LUFS) trong trình duyệt	S5	https://github.com/Tapetown-Audio/ab-match	MIT	web	unknown	unknown	UNTRIED	chưa thử	read only
+ABX (jaakkopasanen)	Thử nghe ABX có p-value	S5	https://github.com/jaakkopasanen/ABX	MIT	web	unknown	unknown	UNTRIED	chưa thử; bù chỗ thiếu của t3k-mushra	read only
+audio-compare	Thử nghe A/B và ABX trên máy	S5	https://github.com/kelvinlim/audio-compare	MIT	desktop	unknown	unknown	UNTRIED	chưa thử	read only
+beaqlejs	Thử nghe trên trình duyệt	S5	https://github.com/HSU-ANT/beaqlejs	GPL-3.0 (chỉ chạy, không chép)	web	unknown	unknown	UNTRIED	chưa thử	read only
+BlindCard	Plugin thử nghe mù trong DAW	S5	https://github.com/SugoiAudioTech/BlindCard	AGPL-3.0 (chỉ chạy, không chép)	plugin	unknown	unknown	UNTRIED	chưa thử	read only
+listen-and-rate	Thử nghe chấm điểm	S5	https://github.com/sp-nitech/listen-and-rate	BSD-3-Clause	web	unknown	unknown	UNTRIED	chưa thử	read only
+pymushra	Máy chủ cho webMUSHRA	S5	https://github.com/nils-werner/pymushra	MIT	python	unknown	unknown	UNTRIED	chưa thử	read only
+QxLab listening-test	Nền tảng thử nghe trên trình duyệt	S5	https://github.com/QxLabIreland/listening-test	MIT	web	unknown	unknown	UNTRIED	chưa thử	read only
+webMUSHRA	Thử nghe mù MUSHRA	S5	https://github.com/audiolabs/webMUSHRA	Fraunhofer licence	web	unknown	unknown	UNTRIED	chưa thử; giấy phép riêng	read only
+auraloss	Hàm lỗi âm thanh	S5	https://github.com/csteinmetz1/auraloss	Apache-2.0	python	pip install auraloss	pip install auraloss	NO	kéo theo PyTorch	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
+pyloudnorm	Đo LUFS	S5	https://github.com/csteinmetz1/pyloudnorm	MIT	python	pip install pyloudnorm	pip install pyloudnorm	NO	chưa có chỗ dùng	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
+ViSQOL	Chấm chất lượng nghe	S5	https://github.com/google/visqol	Apache-2.0	command	unknown	unknown	NO	đọc: làm cho codec, không cho méo analog	read only
