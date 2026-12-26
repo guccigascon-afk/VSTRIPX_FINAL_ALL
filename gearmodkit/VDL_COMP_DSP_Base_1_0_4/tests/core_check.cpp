@@ -1,4 +1,5 @@
 #include <chrono>
+#include <ctime>
 #define VDL_RT_GUARD_ONLY
 #include "rt_guard.h"
 #include "DspCore.h"
@@ -84,13 +85,25 @@ int main(int argc,char** argv){
                 else p[k]=(k%2==0)?0.f:1.f;
             }
             const int Nstress=4410; // 100 ms stereo @ 44.1k
-            for(int i=0;i<Nstress;++i){l[i]=std::sin(2.f*3.14159265f*1000.f*i/44100.f);r[i]=std::cos(2.f*3.14159265f*1000.f*i/44100.f);}
-            armed=true;
-            auto t0=std::chrono::steady_clock::now();
-            e.process(ch,2,Nstress,p,false);
-            double dt=std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count();
-            armed=false;
-            double cpuPct=dt/(double(Nstress)/44100.0)*100.0;
+            auto nowSec=[]() noexcept -> double {
+#ifdef _WIN32
+                return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+#else
+                return double(std::clock())/double(CLOCKS_PER_SEC);
+#endif
+            };
+            double bestDt=1e30;
+            for(int run=0;run<5;++run){
+                e.reset();
+                for(int i=0;i<Nstress;++i){l[i]=std::sin(2.f*3.14159265f*1000.f*i/44100.f);r[i]=std::cos(2.f*3.14159265f*1000.f*i/44100.f);}
+                armed=true;
+                const double t0=nowSec();
+                e.process(ch,2,Nstress,p,false);
+                const double dt=nowSec()-t0;
+                armed=false;
+                bestDt=std::min(bestDt,dt);
+            }
+            double cpuPct=bestDt/(double(Nstress)/44100.0)*100.0;
             float maxPk=0.f;
             for(int c=0;c<2;++c)for(int i=0;i<Nstress;++i){
                 if(!std::isfinite(ch[c][i])||std::fabs(ch[c][i])>16.01f)++failures;

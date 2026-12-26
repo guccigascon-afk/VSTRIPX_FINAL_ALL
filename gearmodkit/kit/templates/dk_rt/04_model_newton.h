@@ -227,14 +227,14 @@
             if (d.kind == 4) {
                 const double vpk = vv[k], vgk = vv[k + 1];
                 on[j] = vpk > 0.0;
-                if (on[j]) { const double sv = std::sqrt(p[4] + vpk * vpk); SV[j] = sv; const double a = p[3] * (1.0 / p[0] + vgk / sv); A[j] = a; EA[j] = std::exp(a > 50.0 ? -a : a); }
+                if (on[j]) { const double sv = std::sqrt(p[4] + vpk * vpk); SV[j] = sv; const double a = p[3] * (1.0 / p[0] + vgk / sv); A[j] = a; EA[j] = fastExp(a > 50.0 ? -a : a); }
                 if (p[5] > 0.0) { const double vt = p[6] * VT; EG[j] = expCutoff(vgk / vt); }
             } else {
                 const double vpk = vv[k], vg2k = vv[k + 1], vg1k = vv[k + 2], mu = p[0], ex = p[1];
                 on[j] = !(vpk <= 0.0 || vg2k <= 1e-6);
-                if (on[j]) { const double a = p[4] * (1.0 / mu + vg1k / vg2k); A[j] = a; EA[j] = std::exp(a > 50.0 ? -a : a); AT[j] = std::atan(vpk / p[5]); }
+                if (on[j]) { const double a = p[4] * (1.0 / mu + vg1k / vg2k); A[j] = a; EA[j] = fastExp(a > 50.0 ? -a : a); AT[j] = std::atan(vpk / p[5]); }
                 scr[j] = !(vg2k <= 0.0 || (vg2k / mu + vg1k) <= 1e-30);
-                if (scr[j]) { const double u2 = vg2k / mu + vg1k; PU[j] = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)); TH[j] = vg2k < 0.5 ? std::tanh(vg2k * 100.0) : 1.0; }
+                if (scr[j]) { const double u2 = vg2k / mu + vg1k; PU[j] = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)); TH[j] = vg2k < 0.5 ? fastTanh(vg2k * 100.0) : 1.0; }
                 if (p[6] > 0.0) { const double vt = p[7] * VT; EG[j] = expCutoff(vg1k / vt); }
             }
         }
@@ -302,10 +302,205 @@
         }
         return true;
     }
+    bool evalSemiIL(const double* vv, double* i, double* Jo) noexcept {
+#if defined(GMK_KMT_AVX2) && !defined(GMK_DK_LIBM_REF)
+        if (!hasAvx2) return false;
+        if constexpr ((GMK_DEV_MASK & ((1u << 0) | (1u << 1) | (1u << 3))) == 0) return false;
+        const int nd = int(dev.size());
+        if (nd == 0 || nd > 16) return false;
+        for (int j = 0; j < nd; ++j) {
+            const int kd = dev[j].kind;
+            if (kd != 0 && kd != 1 && kd != 3) return false;
+            if (kd == 0 && dev[j].p[3] > 0.0) return false;
+        }
+        double* __restrict ea = eaScratch;
+        double* __restrict er = erScratch;
+        int off[16];
+        int na = 0;
+        for (int j = 0; j < nd; ++j) {
+            if (na + 5 > 80) return false;
+            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
+            off[j] = na;
+            if (d.kind == 0) {
+                const double vt = p[1] * VT;
+                ea[na++] = vv[k] / vt;
+            } else if (d.kind == 3) {
+                const double vt = p[4] * VT;
+                ea[na++] = vv[k] / vt;
+                ea[na++] = vv[k + 1] / vt;
+            } else { // kind == 1 BJT
+                const double* dc_ = d.c;
+                const double vbe = vv[k], vbc = vv[k + 1];
+                ea[na++] = vbe * dc_[0];
+                ea[na++] = vbc * dc_[1];
+                if (p[9] != 0.0) ea[na++] = vbe * dc_[2];
+                if (p[11] != 0.0) ea[na++] = vbc * dc_[3];
+                if (vbe < dc_[11]) ea[na++] = -(vbe + p[17]) * dc_[10];
+            }
+        }
+        evalExpBatchAvx2(ea, er, na);
+        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        const double g = GMIN_DEV;
+        // Pre-pass: batch 4-wide AVX2 div/sqrt/div for up to 4 high-injection NKF==0.5 BJTs.
+        int bjtIdx[4]; int nbjt = 0;
+        alignas(32) double bjtCbe[4], bjtGbe[4], bjtCbc[4], bjtGbc[4], bjtCben[4], bjtGben[4], bjtCbcn[4], bjtGbcn[4];
+        alignas(32) double bjtDen[4], bjtArg[4], bjtInvDen[4], bjtSq[4], bjtInvOp[4];
+        bool allBjtFast = true;
+        for (int j = 0; j < nd; ++j) {
+            const Dev& d = dev[j];
+            if (d.kind == 1) {
+                if (nbjt < 4 && d.p[13] == 0.5 && (d.c[8] != 0.0 || d.c[9] != 0.0)) bjtIdx[nbjt++] = j;
+                else allBjtFast = false;
+            }
+        }
+        if (allBjtFast && nbjt == 4) {
+            for (int b = 0; b < 4; ++b) {
+                const Dev& d = dev[bjtIdx[b]]; const int k = d.k; const double* p = d.p; const double* dc_ = d.c;
+                int idx = off[bjtIdx[b]];
+                const double IS = p[0], ISE = p[9], ISC = p[11];
+                const double vbe = vv[k], vbc = vv[k + 1];
+                const double ef = er[idx++], er_ = er[idx++];
+                const double cbe = IS * (ef - 1.0) + g * vbe, gbe = IS * ef * dc_[0] + g;
+                const double cbc = IS * (er_ - 1.0) + g * vbc, gbc = IS * er_ * dc_[1] + g;
+                double cben = 0.0, gben = 0.0, cbcn = 0.0, gbcn = 0.0;
+                if (ISE != 0.0) { const double en = er[idx++]; cben = ISE * (en - 1.0); gben = ISE * en * dc_[2]; }
+                if (ISC != 0.0) { const double en = er[idx++]; cbcn = ISC * (en - 1.0); gbcn = ISC * en * dc_[3]; }
+                if (vbe < dc_[11]) { const double eb = p[19] * er[idx++]; cben -= eb; gben += eb * dc_[10]; }
+                double den = 1.0 - dc_[6] * vbc - dc_[7] * vbe;
+                if (std::fabs(den) < 1e-12) den = (den >= 0.0) ? 1e-12 : -1e-12;
+                bjtCbe[b] = cbe; bjtGbe[b] = gbe; bjtCbc[b] = cbc; bjtGbc[b] = gbc;
+                bjtCben[b] = cben; bjtGben[b] = gben; bjtCbcn[b] = cbcn; bjtGbcn[b] = gbcn;
+                bjtDen[b] = den;
+                bjtArg[b] = std::max(1.0 + 4.0 * (dc_[8] * cbe + dc_[9] * cbc), 1e-30);
+            }
+            bjt4HighInjAvx2(bjtDen, bjtArg, bjtInvDen, bjtSq, bjtInvOp);
+            for (int b = 0; b < 4; ++b) {
+                const Dev& d = dev[bjtIdx[b]]; const int k = d.k; const double* dc_ = d.c;
+                const double invDen = bjtInvDen[b], sq = bjtSq[b], invOp = bjtInvOp[b];
+                const double cbe = bjtCbe[b], gbe = bjtGbe[b], cbc = bjtCbc[b], gbc = bjtGbc[b];
+                const double iqb = 2.0 * bjtDen[b] * invOp;
+                const double it = (cbe - cbc) * iqb;
+                i[k] = it - cbc * dc_[5] - bjtCbcn[b];
+                i[k + 1] = cbe * dc_[4] + bjtCben[b] + cbc * dc_[5] + bjtCbcn[b];
+                if (Jo) {
+                    const double dsqInvOp = (bjtArg[b] > 1e-30) ? (2.0 / (sq + bjtArg[b])) : 0.0;
+                    const double idqbe = invDen * dc_[7] + dsqInvOp * dc_[8] * gbe;
+                    const double idqbc = invDen * dc_[6] + dsqInvOp * dc_[9] * gbc;
+                    Jo[k * nv + k] = gbe * iqb - it * idqbe;
+                    Jo[k * nv + k + 1] = -gbc * iqb - it * idqbc - gbc * dc_[5] - bjtGbcn[b];
+                    Jo[(k + 1) * nv + k] = gbe * dc_[4] + bjtGben[b];
+                    Jo[(k + 1) * nv + k + 1] = gbc * dc_[5] + bjtGbcn[b];
+                }
+            }
+        }
+        const bool skipBjt = (allBjtFast && nbjt == 4);
+        for (int j = 0; j < nd; ++j) {
+            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
+            int idx = off[j];
+            if (d.kind == 0) {
+                const double vt = p[1] * VT, e = er[idx++];
+                i[k] = p[0] * (e - 1.0) + g * vv[k];
+                if (Jo) Jo[k * nv + k] = p[0] * e / vt + g;
+            } else if (d.kind == 3) {
+                const double vgs = vv[k], vgd = vv[k + 1], vto = p[0], beta = p[1], lam = p[2], is = p[3], vt = p[4] * VT;
+                const double egs = er[idx++], egd = er[idx++];
+                const double iggs = is * (egs - 1.0) + g * vgs, ggs = is * egs / vt + g;
+                const double iggd = is * (egd - 1.0) + g * vgd, ggd = is * egd / vt + g;
+                const double vds = vgs - vgd;
+                double cd = 0.0, dcd_gs = 0.0, dcd_gd = 0.0;
+                if (vds >= 0.0) {
+                    const double vgst = vgs - vto;
+                    if (vgst > 0.0) {
+                        const double lmod = 1.0 + lam * vds;
+                        if (vgst <= vds) {
+                            cd = beta * vgst * vgst * lmod;
+                            dcd_gs = 2.0 * beta * vgst * lmod + beta * vgst * vgst * lam;
+                            dcd_gd = -beta * vgst * vgst * lam;
+                        } else {
+                            cd = beta * vds * (2.0 * vgst - vds) * lmod;
+                            dcd_gs = beta * (2.0 * vgst * lmod + vds * (2.0 * vgst - vds) * lam);
+                            dcd_gd = -beta * ((2.0 * vgst - 2.0 * vds) * lmod + vds * (2.0 * vgst - vds) * lam);
+                        }
+                    }
+                } else {
+                    const double vgdt = vgd - vto;
+                    if (vgdt > 0.0) {
+                        const double lmod = 1.0 - lam * vds, va = -vds;
+                        if (vgdt <= va) {
+                            cd = -beta * vgdt * vgdt * lmod;
+                            dcd_gs = beta * vgdt * vgdt * lam;
+                            dcd_gd = -2.0 * beta * vgdt * lmod - beta * vgdt * vgdt * lam;
+                        } else {
+                            cd = -beta * va * (2.0 * vgdt - va) * lmod;
+                            dcd_gs = beta * ((2.0 * vgdt - 2.0 * va) * lmod + va * (2.0 * vgdt - va) * lam);
+                            dcd_gd = -beta * (2.0 * vgdt * lmod + va * (2.0 * vgdt - va) * lam);
+                        }
+                    }
+                }
+                i[k] = cd - iggd; i[k + 1] = iggs + iggd;
+                if (Jo) {
+                    Jo[k * nv + k] = dcd_gs; Jo[k * nv + k + 1] = dcd_gd - ggd;
+                    Jo[(k + 1) * nv + k] = ggs; Jo[(k + 1) * nv + k + 1] = ggd;
+                }
+            } else if (!skipBjt) {
+                const double IS = p[0], ISE = p[9], ISC = p[11], NKF = p[13];
+                const double* dc_ = d.c;
+                const double vbe = vv[k], vbc = vv[k + 1];
+                const double ef = er[idx++], er_ = er[idx++];
+                const double cbe = IS * (ef - 1.0) + g * vbe, gbe = IS * ef * dc_[0] + g;
+                const double cbc = IS * (er_ - 1.0) + g * vbc, gbc = IS * er_ * dc_[1] + g;
+                double cben = 0.0, gben = 0.0, cbcn = 0.0, gbcn = 0.0;
+                if (ISE != 0.0) { const double en = er[idx++]; cben = ISE * (en - 1.0); gben = ISE * en * dc_[2]; }
+                if (ISC != 0.0) { const double en = er[idx++]; cbcn = ISC * (en - 1.0); gbcn = ISC * en * dc_[3]; }
+                if (vbe < dc_[11]) { const double eb = p[19] * er[idx++]; cben -= eb; gben += eb * dc_[10]; }
+                const double ova = dc_[6], ovb = dc_[7];
+                double den = 1.0 - ova * vbc - ovb * vbe;
+                if (std::fabs(den) < 1e-12) den = (den >= 0.0) ? 1e-12 : -1e-12;
+                double iqb, idqbe, idqbc;
+                if (dc_[8] == 0.0 && dc_[9] == 0.0) {
+                    const double q1 = 1.0 / den;
+                    iqb = den; idqbe = q1 * ovb; idqbc = q1 * ova;
+                } else if (NKF == 0.5) {
+                    const double q2 = dc_[8] * cbe + dc_[9] * cbc;
+                    const double arg = std::max(1.0 + 4.0 * q2, 1e-30);
+                    const double sq = std::sqrt(arg);
+                    const double invDen = 1.0 / den;
+                    const double invOp = 1.0 / (1.0 + sq);
+                    const double dsqInvOp = (1.0 + 4.0 * q2 > 0.0) ? (2.0 / (sq + arg)) : 0.0;
+                    iqb = 2.0 * den * invOp;
+                    idqbe = invDen * ovb + dsqInvOp * dc_[8] * gbe;
+                    idqbc = invDen * ova + dsqInvOp * dc_[9] * gbc;
+                } else {
+                    const double q1 = 1.0 / den, dq1be = q1 * q1 * ovb, dq1bc = q1 * q1 * ova;
+                    const double q2 = dc_[8] * cbe + dc_[9] * cbc;
+                    const double arg = std::max(1.0 + 4.0 * q2, 1e-30), sq = std::pow(arg, NKF);
+                    const double qb = q1 * (1.0 + sq) * 0.5;
+                    const double dsq = (1.0 + 4.0 * q2 > 0.0) ? (NKF * 4.0 * std::pow(arg, NKF - 1.0)) : 0.0;
+                    iqb = 1.0 / qb;
+                    idqbe = iqb * (dq1be * (1.0 + sq) * 0.5 + q1 * dsq * dc_[8] * gbe * 0.5);
+                    idqbc = iqb * (dq1bc * (1.0 + sq) * 0.5 + q1 * dsq * dc_[9] * gbc * 0.5);
+                }
+                const double it = (cbe - cbc) * iqb;
+                i[k] = it - cbc * dc_[5] - cbcn;
+                i[k + 1] = cbe * dc_[4] + cben + cbc * dc_[5] + cbcn;
+                if (Jo) {
+                    Jo[k * nv + k] = gbe * iqb - it * idqbe;
+                    Jo[k * nv + k + 1] = -gbc * iqb - it * idqbc - gbc * dc_[5] - gbcn;
+                    Jo[(k + 1) * nv + k] = gbe * dc_[4] + gben;
+                    Jo[(k + 1) * nv + k + 1] = gbc * dc_[5] + gbcn;
+                }
+            }
+        }
+        return true;
+#else
+        (void)vv; (void)i; (void)Jo; return false;
+#endif
+    }
     void evalDev(const double* vv, double* i, double* Jo) noexcept {
 #ifndef GMK_TUBE_IL_OFF
         if (evalTubesIL(vv, i, Jo)) return;
 #endif
+        if (evalSemiIL(vv, i, Jo)) return;
         if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
         for (auto& d : dev) {
@@ -315,9 +510,9 @@
                 if (l0 == 0.0 && p[3] <= 0.0 && std::fabs(a) < 1.0) {   // small signal: series, no libm
                     double shm, chm; sinhCoshM1(a, shm, chm); i[k] = ls / L * shm; if (Jo) Jo[k * nv + k] = chm / L; continue; }
                 double a0 = std::max(-50.0, std::min(50.0, l0 / ls)), c0 = (l0 == 0.0) ? 1.0 : std::cosh(a0), s0 = (l0 == 0.0) ? 0.0 : std::sinh(a0);   // cosh(0) = 1, sinh(0) = 0
-                double ac = std::max(-50.0, std::min(50.0, a)), ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = std::exp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
+                double ac = std::max(-50.0, std::min(50.0, a)), ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = fastExp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
                 double ik = ls / L * (sh - s0) - c0 * vv[k] / L, gk = (ch - c0) / L;
-                if (p[3] > 0.0) { double th = std::tanh((vv[k] - p[4]) / ls); ik += p[3] * th; gk += p[3] * (1.0 - th * th) / ls; }
+                if (p[3] > 0.0) { double th = fastTanh((vv[k] - p[4]) / ls); ik += p[3] * th; gk += p[3] * (1.0 - th * th) / ls; }
                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
                 continue;
             }
@@ -327,7 +522,7 @@
                 if (p[3] > 0.0 && vv[k] < 0.0) {
                     double ibv = p[4] > 0.0 ? p[4] : 1e-3, vb = (p[5] > 0.0 ? p[5] : p[1]) * VT;
                     double er = expCutoff(-(vv[k] + p[3]) / vb);
-                    double er0 = std::exp(std::max(-p[3] / vb, -200.0));
+                    double er0 = fastExp(std::max(-p[3] / vb, -200.0));
                     ik -= ibv * (er - er0); gk += ibv * er / vb;
                 }
                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
@@ -383,9 +578,9 @@
                 } else {
                     double sv = std::sqrt(kvb + vpk * vpk);
                     double a = kp * (1.0 / mu + vgk / sv), l1p = 0.0, sig = 0.0;
-                    if (a > 50.0) { double ea = std::exp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
-                    else if (a < -50.0) { double ea = std::exp(a); l1p = ea; sig = ea / (1.0 + ea); }
-                    else { double ea = std::exp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
+                    if (a > 50.0) { double ea = fastExp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
+                    else if (a < -50.0) { double ea = fastExp(a); l1p = ea; sig = ea / (1.0 + ea); }
+                    else { double ea = fastExp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
                     double e1 = (vpk / kp) * l1p;
                     if (e1 <= 1e-30) {
                         i[k] = g * vpk;
@@ -422,12 +617,12 @@
                 continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 7)) != 0) if (d.kind == 7) {
-                const double ec_mv = p[0], r_in = p[1], i_max = p[2], alpha = std::log(10.0) / (20.0 * ec_mv);
-                double av = alpha * vv[k + 1], arg = std::max(-10.0, std::min(10.0, av)), gain = std::exp(arg);
+                const double ec_mv = p[0], r_in = p[1], i_max = p[2], alpha = fastLog(10.0) / (20.0 * ec_mv);
+                double av = alpha * vv[k + 1], arg = std::max(-10.0, std::min(10.0, av)), gain = fastExp(arg);
                 double iin = vv[k] / r_in, iraw = -iin * gain;
                 i[k] = iin; if (Jo) Jo[k * nv + k] = 1.0 / r_in;
                 if (i_max > 0.0) {
-                    double th = std::tanh(iraw / i_max), sech2 = 1.0 - th * th;
+                    double th = fastTanh(iraw / i_max), sech2 = 1.0 - th * th;
                     i[k + 1] = i_max * th;
                     if (Jo) { Jo[(k + 1) * nv + k] = -(gain / r_in) * sech2; Jo[(k + 1) * nv + k + 1] = (av > -10.0 && av < 10.0) ? (-iin * gain * alpha) * sech2 : 0.0; }
                 } else {
@@ -439,7 +634,7 @@
             if constexpr ((GMK_DEV_MASK & (1u << 8)) != 0) if (d.kind == 8) {
                 const double vt_o = p[0], is_a = p[1], n_a = p[2], vt_a = n_a * VT;
                 double ea = expCutoff(vv[k + 1] / vt_a), i_abc = is_a * (ea - 1.0) + g * vv[k + 1], g_abc = is_a * ea / vt_a + g;
-                double arg = std::max(-50.0, std::min(50.0, vv[k] / (2.0 * vt_o))), th = std::tanh(arg), sech2 = 1.0 - th * th;
+                double arg = std::max(-50.0, std::min(50.0, vv[k] / (2.0 * vt_o))), th = fastTanh(arg), sech2 = 1.0 - th * th;
                 i[k] = -i_abc * th; i[k + 1] = i_abc;
                 if (Jo) { Jo[k * nv + k] = -i_abc * sech2 / (2.0 * vt_o); Jo[k * nv + k + 1] = -g_abc * th; Jo[(k + 1) * nv + k + 1] = g_abc; }
                 continue;
@@ -449,9 +644,9 @@
                 if (vpk <= 0.0 || vg2k <= 1e-6) { i[k] = g * vpk; if (Jo) Jo[k * nv + k] = g; }
                 else {
                     double a = kp * (1.0 / mu + vg1k / vg2k), ea, l1p, sig;
-                    if (a > 50.0) { ea = std::exp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
-                    else if (a < -50.0) { ea = std::exp(a); l1p = ea; sig = ea / (1.0 + ea); }
-                    else { ea = std::exp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
+                    if (a > 50.0) { ea = fastExp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
+                    else if (a < -50.0) { ea = fastExp(a); l1p = ea; sig = ea / (1.0 + ea); }
+                    else { ea = fastExp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
                     double e1 = (vg2k / kp) * l1p;
                     if (e1 <= 1e-30) { i[k] = g * vpk; if (Jo) Jo[k * nv + k] = g; }
                     else {
@@ -465,7 +660,7 @@
                 if (vg2k <= 0.0 || (vg2k / mu + vg1k) <= 1e-30) { i[k + 1] = g * vg2k; if (Jo) Jo[(k + 1) * nv + k + 1] = g; }
                 else {
                     double u2 = vg2k / mu + vg1k, pu2 = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)) / kg2, du2 = ex * pu2 / u2;
-                    const double sg = vg2k < 0.5 ? std::tanh(vg2k * 100.0) : 1.0;
+                    const double sg = vg2k < 0.5 ? fastTanh(vg2k * 100.0) : 1.0;
                     const double dsg = vg2k < 0.5 ? 100.0 * (1.0 - sg * sg) : 0.0;
                     i[k + 1] = pu2 * sg + g * vg2k;
                     if (Jo) { Jo[(k + 1) * nv + k + 1] = du2 * sg / mu + pu2 * dsg + g; Jo[(k + 1) * nv + k + 2] = du2 * sg; }
@@ -477,7 +672,7 @@
             }
             if constexpr ((GMK_DEV_MASK & (1u << 5)) != 0) if (d.kind == 5) {
                 const double a0 = p[0], vsl = p[1];
-                double th = std::tanh(std::max(-50.0, std::min(50.0, a0 * vv[k] / vsl)));
+                double th = fastTanh(std::max(-50.0, std::min(50.0, a0 * vv[k] / vsl)));
                 i[k] = -vsl * th;
                 if (Jo) Jo[k * nv + k] = -a0 * (1.0 - th * th);
                 const double e = vv[k + 1] - p[2], lim = kAwSpan * p[3];     // anti-windup, same as dk_engine.py (AW_SPAN, AW_OVER 0.5)
@@ -490,7 +685,7 @@
             }
             if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) {
                 const double vmid = p[0], vhalf = p[1];
-                double th = std::tanh(std::max(-50.0, std::min(50.0, (vv[k] - vmid) / vhalf)));
+                double th = fastTanh(std::max(-50.0, std::min(50.0, (vv[k] - vmid) / vhalf)));
                 i[k] = -(vmid + vhalf * th);
                 if (Jo) Jo[k * nv + k] = -(1.0 - th * th);
                 continue;
@@ -604,7 +799,7 @@
         const double a = (vv + l0) / ls;
         if (l0 == 0.0 && std::fabs(a) < 1.0) { double shm, chm; sinhCoshM1(a, shm, chm); gk = chm / L; return ls / L * shm; }
         const double a0 = std::max(-50.0, std::min(50.0, l0 / ls)), c0 = (l0 == 0.0) ? 1.0 : std::cosh(a0), s0 = (l0 == 0.0) ? 0.0 : std::sinh(a0);
-        const double ac = std::max(-50.0, std::min(50.0, a)); double ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = std::exp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
+        const double ac = std::max(-50.0, std::min(50.0, a)); double ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = fastExp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
         gk = (ch - c0) / L;
         return ls / L * (sh - s0) - c0 * vv / L;
     }
@@ -1098,7 +1293,7 @@
         const int n = N ? N : nv;
         if (wiOk) {
 #if defined(GMK_KMT_AVX2)
-            if constexpr (N >= 1 && N <= 8) {
+            if constexpr (N >= 1 && N <= 16) {
                 if (hasAvx2) gemvT_N_avx2<N>(WiT, dv.data(), dRef.data());
                 else {
                     const double* __restrict W = Wi.data(); const double* __restrict x = dv.data(); double* __restrict y = dRef.data();
@@ -1122,7 +1317,7 @@
         }
         if (wiOk) {
 #if defined(GMK_KMT_AVX2)
-            if constexpr (N >= 1 && N <= 8) {
+            if constexpr (N >= 1 && N <= 16) {
                 if (hasAvx2) gemvT_N_avx2<N>(WiKT, gtmp.data(), rRef.data());
                 else {
                     const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
@@ -1140,7 +1335,7 @@
         }
         else {
 #if defined(GMK_KMT_AVX2)
-            if constexpr (N >= 1 && N <= 8) {
+            if constexpr (N >= 1 && N <= 16) {
                 if (hasAvx2) gemvT_N_avx2<N>(KmT, gtmp.data(), rRef.data());
                 else for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
             } else {
@@ -1154,7 +1349,30 @@
         for (int q = 0; q < n; ++q) m2 = std::max(m2, std::fabs(rRef[q]));
         if (!(m2 <= 0.25 * m1) || !(m2 * m2 <= 1e-3 * stepTol * m1)) return false;
         for (int q = 0; q < n; ++q) dv[q] = dRef[q] + rRef[q];
-        if (!wiOk) {                                                           // reused at least once: the next samples multiply instead of substituting
+        if (!wiOk && ++keepHits >= 2) {                                        // reused twice in a row: build Wi / WiK (next samples multiply instead of substituting)
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 9 && N <= 16) {
+                if (hasAvx2) {
+                    alignas(32) double B4[N * 4];
+                    for (int j0 = 0; j0 < N; j0 += 4) {
+                        const int nb = (j0 + 4 <= N) ? 4 : (N - j0);
+                        std::memset(B4, 0, sizeof(B4));
+                        for (int c = 0; c < nb; ++c) B4[(j0 + c) * 4 + c] = 1.0;
+                        luSolve4Col_avx2<N>(JluCol, jpiv.data(), invd.data(), B4);
+                        for (int q = 0; q < N; ++q)
+                            for (int c = 0; c < nb; ++c) Wi[q * N + j0 + c] = B4[q * 4 + c];
+                        for (int q = 0; q < N; ++q)
+                            for (int c = 0; c < nb; ++c) B4[q * 4 + c] = Km[q * N + j0 + c];
+                        luSolve4Col_avx2<N>(JluCol, jpiv.data(), invd.data(), B4);
+                        for (int q = 0; q < N; ++q)
+                            for (int c = 0; c < nb; ++c) WiK[q * N + j0 + c] = B4[q * 4 + c];
+                    }
+                    wiOk = true;
+                    syncWiT();
+                    return true;
+                }
+            }
+#endif
             for (int j = 0; j < n; ++j) {
                 for (int q = 0; q < n; ++q) dRef[q] = q == j ? 1.0 : 0.0;
                 luSolveN<N>(dRef.data()); for (int q = 0; q < n; ++q) Wi[q * n + j] = dRef[q];
@@ -1170,7 +1388,7 @@
     template <int N> bool tryKeptN(double stepTol) noexcept {
         if (keepWait > 0) { --keepWait; return false; }
         if (solveKeptN<N>(stepTol)) { keepBack = 1; return true; }
-        keepWait = keepBack; keepBack = std::min(2 * keepBack, 16);
+        keepHits = 0; keepWait = keepBack; keepBack = std::min(2 * keepBack, 16);
         return false;
     }
 
@@ -1193,7 +1411,7 @@
             const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
 #if defined(GMK_KMT_AVX2)
-            if constexpr (N >= 1 && N <= 8) {
+            if constexpr (N >= 1 && N <= 16) {
                 if (hasAvx2) gemvT_N_avx2<N>(KmT, cur.data(), gtmp.data());
                 else {
                     const double* __restrict Km_ = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
@@ -1219,7 +1437,7 @@
                 if (it != 1 || damped || stepTol <= 0.0 || !luValid || !jfOk || !tryKeptN<N>(stepTol)) {
                     refreshJN<N>();
                     std::memcpy(Jf.data(), Ji.data(), sizeof(double) * size_t(n) * size_t(n));
-                    jfOk = true; wiOk = false; luSolveN<N>(dv.data());
+                    jfOk = true; wiOk = false; keepHits = 0; luSolveN<N>(dv.data());
                 }
             } else luSolveN<N>(dv.data());
             for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];

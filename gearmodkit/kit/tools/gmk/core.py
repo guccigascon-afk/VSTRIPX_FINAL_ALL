@@ -493,8 +493,6 @@ STAMP_PREFIX = '# dsp sha256 '
 def dsp_stamp_line(root='.', decisions=None):
     """The evidence header line the tools write: `# dsp sha256 <file>=<8hex> ...`, or a `# dsp stamp: none (<why>)` line
     (a release then FAILs on it). Computed from the Gate of the ledger found in `root`."""
-    if decisions is None:
-        decisions = os.environ.get('GMK_DECISIONS') or None
     dec, err = find_ledger(root, decisions)
     if err: return f'# dsp stamp: none ({err})'
     with open(dec, encoding='utf8') as fh: files, errs = dsp_stamp(root, gate_cfg(fh.read()))
@@ -655,7 +653,8 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
             except (RuntimeError, subprocess.CalledProcessError): pass
     if not cc: return None, 'no C++ compiler (Windows: Visual Studio with the C++ workload; Linux: g++)', '-'
     if os.path.splitext(os.path.basename(cc))[0].lower() == 'cl':
-        fl = ['/nologo', '/O2', '/std:c++17', '/EHsc', '/utf-8', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS'] + (['/W3', '/WX'] if warn else [])
+        msvc_opt = {'-O0': '/Od', '-O1': '/O1', '-O2': '/O2', '-O3': '/O2', '-Os': '/O2'}.get(opt, '/O2')
+        fl = ['/nologo', msvc_opt, '/std:c++17', '/EHsc', '/utf-8', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS'] + (['/W3', '/WX'] if warn else [])
         cmd = [cc, *fl, *['/D' + x for x in defs], *['/I' + str(p) for p in include], src, '/Fo:' + out + '.obj', '/Fe:' + out]
     else:
         fl = ['-std=c++17', opt] + (['-Wall', '-Wextra', '-Werror'] if warn else [])

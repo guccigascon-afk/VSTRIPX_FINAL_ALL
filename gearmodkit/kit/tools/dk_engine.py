@@ -297,7 +297,11 @@ def simulate(ss, u):
 # ================================================================ non-linear part (v0.9 / P2)
 # Device equations = SPICE3/ngspice DC equations (Gummel-Poon without charges, Shockley diode), so that ngspice run on
 # the `matched` model card (same parameters, charges and RB modulation removed) is a pure test of this solver.
-VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15          # ngspice-42 constants at TNOM 27 C
+def vt_at(temp_c=27.0):
+    """Thermal voltage k*T/q in volts (ngspice-42 constants; default TNOM 27 C)."""
+    return 1.38064852e-23 / 1.6021766208e-19 * (273.15 + float(temp_c))
+
+VT = vt_at(27.0)                                          # ngspice-42 constants at TNOM 27 C
 BJT_KEYS = ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE', 'VBBE', 'NBBE', 'IBBE')     # VBBE/NBBE/IBBE: base-emitter breakdown, names and form of VBIC; VBBE 0 = none
 DIODE_KEYS = ('IS', 'N', 'RS', 'BV', 'IBV', 'NBV')   # NBV: breakdown emission (ngspice); absent = N
 JFET_KEYS = ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')
@@ -377,12 +381,12 @@ def grid_current(vg, gg, xi, cg):
     return ig, xi * ig / s * sig
 
 
-def tube_grid(p, vg, no_reverse=False):
+def tube_grid(p, vg, no_reverse=False, vt_therm=None):
     """-> (Ig, dIg/dVg) of a triode/pentode card: GG/XI/CG when GG > 0, else the ISG/NG junction, else none (GMIN is added by the caller).
     no_reverse: leave out the reverse saturation current of the ISG junction (Vgk < 0); only NLModel.grid_bias asks for it."""
     if p.get('GG', 0.0) > 0.0: return grid_current(vg, p['GG'], p['XI'], p['CG'])
     if not p['ISG'] > 0.0 or (no_reverse and vg < 0.0): return 0.0, 0.0
-    vt = p['NG'] * VT; eg = math.exp(min(vg / vt, 200.0))
+    vt = p['NG'] * (VT if vt_therm is None else vt_therm); eg = math.exp(min(vg / vt, 200.0))
     return p['ISG'] * (eg - 1.0), p['ISG'] * eg / vt
 
 
@@ -398,8 +402,8 @@ def pnjlim(vnew, vold, vt, vcrit):
 class Devices:
     """Junction voltages v (2 per BJT: vbe, vbc; 1 per diode) -> device currents i (2 per BJT: Ic, Ib; 1 per diode), Jacobian."""
 
-    def __init__(self, devs, gmin=1e-12, gshift=0.0):
-        self.d = devs; self.gmin = gmin; self.gshift = gshift; self.no_reverse = frozenset()     # ports k of tubes, see tube_grid
+    def __init__(self, devs, gmin=1e-12, gshift=0.0, vt=None):
+        self.d = devs; self.gmin = gmin; self.gshift = gshift; self.vt = VT if vt is None else float(vt); self.no_reverse = frozenset()     # ports k of tubes, see tube_grid
 
     def shift(self, nv):
         """0.16.26: S of the exact split i(v) = S v + i'(v): `gshift` siemens across every junction (diode; BE and BC, GS and GD) sits in the linear matrix, not here."""
@@ -431,11 +435,11 @@ class Devices:
                 i[k], J[k, k] = ik, gk
                 continue
             if dv['kind'] == 'D':
-                vt = p['N'] * VT; e = math.exp(min(v[k] / vt, 200.0))
+                vt = p['N'] * self.vt; e = math.exp(min(v[k] / vt, 200.0))
                 ik = p['IS'] * (math.expm1(v[k] / vt) if v[k] / vt < 200.0 else e - 1.0) + g * v[k]; gk = p['IS'] * e / vt + g
                 bv = p.get('BV', 0.0)
                 if bv > 0.0 and v[k] < 0.0:
-                    ibv = p.get('IBV', 1e-3); vb = (p.get('NBV') or p['N']) * VT
+                    ibv = p.get('IBV', 1e-3); vb = (p.get('NBV') or p['N']) * self.vt
                     er = math.exp(min(-(v[k] + bv) / vb, 200.0))
                     er0 = math.exp(max(-bv / vb, -200.0))
                     ik -= ibv * (er0 * math.expm1(-v[k] / vb) if -(v[k] + bv) / vb < 200.0 and -bv / vb > -200.0 else er - er0); gk += ibv * er / vb
@@ -443,7 +447,7 @@ class Devices:
                 continue
             if dv['kind'] == 'J':
                 vgs, vgd = v[k], v[k + 1]
-                vt = p['N'] * VT
+                vt = p['N'] * self.vt
                 egs = math.exp(min(vgs / vt, 200.0)); egd = math.exp(min(vgd / vt, 200.0))
                 iggs = p['IS'] * (egs - 1.0) + g * vgs; ggs = p['IS'] * egs / vt + g
                 iggd = p['IS'] * (egd - 1.0) + g * vgd; ggd = p['IS'] * egd / vt + g
@@ -503,12 +507,12 @@ class Devices:
                         i[k] = coef + g * vpk
                         J[k, k] = dcoef * de1_pk + g
                         J[k, k + 1] = dcoef * de1_gk
-                ig, dig = tube_grid(p, vgk, k in self.no_reverse)
+                ig, dig = tube_grid(p, vgk, k in self.no_reverse, self.vt)
                 i[k + 1] = ig + g * vgk; J[k + 1, k + 1] = dig + g
                 continue
             if dv['kind'] == 'OPTO':
                 vctrl, vab = v[k], v[k + 1]
-                vt = p['N_LED'] * VT; e = math.exp(min(vctrl / vt, 200.0))
+                vt = p['N_LED'] * self.vt; e = math.exp(min(vctrl / vt, 200.0))
                 i[k] = p['IS_LED'] * (e - 1.0) + g * vctrl
                 J[k, k] = p['IS_LED'] * e / vt + g
                 xc = (max(p['U_CELL'], 0.0) / p['I_REF']) ** p['GAMMA']; gldr = 1.0 / p['R_DARK'] + xc / (p['R_ON'] + p.get('R_MIN', 0.0) * xc)
@@ -531,7 +535,7 @@ class Devices:
                 continue
             if dv['kind'] == 'OTA':
                 vt_o, is_a, n_a = p['VT_OTA'], p['IS_ABC'], p['N_ABC']
-                vt_a = n_a * VT; ea = math.exp(min(v[k + 1] / vt_a, 200.0))
+                vt_a = n_a * self.vt; ea = math.exp(min(v[k + 1] / vt_a, 200.0))
                 i_abc = is_a * (ea - 1.0) + g * v[k + 1]; g_abc = is_a * ea / vt_a + g
                 arg = max(-50.0, min(50.0, v[k] / (2.0 * vt_o))); th = math.tanh(arg); sech2 = 1.0 - th * th
                 i[k] = -i_abc * th; i[k + 1] = i_abc
@@ -567,7 +571,7 @@ class Devices:
                     i[k + 1] = (u2 ** ex_) / kg2_ + g * vg2k
                     du2 = ex_ * (u2 ** (ex_ - 1.0)) / kg2_
                     J[k + 1, k + 1] = du2 / mu_ + g; J[k + 1, k + 2] = du2
-                ig, dig = tube_grid(p, vg1k, k in self.no_reverse)
+                ig, dig = tube_grid(p, vg1k, k in self.no_reverse, self.vt)
                 i[k + 2] = ig + g * vg1k; J[k + 2, k + 2] = dig + g
                 continue
             if dv['kind'] == 'OPAMP':                     # stage 1: current-limited gm stage into the pole (slew rate = VSL / tau)
@@ -590,14 +594,14 @@ class Devices:
                 J[k, k] = -(1.0 - th * th)
                 continue
             vbe, vbc = v[k], v[k + 1]
-            ef = math.exp(min(vbe / (p['NF'] * VT), 200)); er = math.exp(min(vbc / (p['NR'] * VT), 200))
-            cbe = p['IS'] * (ef - 1) + g * vbe; gbe = p['IS'] * ef / (p['NF'] * VT) + g
-            cbc = p['IS'] * (er - 1) + g * vbc; gbc = p['IS'] * er / (p['NR'] * VT) + g
+            ef = math.exp(min(vbe / (p['NF'] * self.vt), 200)); er = math.exp(min(vbc / (p['NR'] * self.vt), 200))
+            cbe = p['IS'] * (ef - 1) + g * vbe; gbe = p['IS'] * ef / (p['NF'] * self.vt) + g
+            cbc = p['IS'] * (er - 1) + g * vbc; gbc = p['IS'] * er / (p['NR'] * self.vt) + g
             if p['ISE']:
-                en = math.exp(min(vbe / (p['NE'] * VT), 200)); cben = p['ISE'] * (en - 1); gben = p['ISE'] * en / (p['NE'] * VT)
+                en = math.exp(min(vbe / (p['NE'] * self.vt), 200)); cben = p['ISE'] * (en - 1); gben = p['ISE'] * en / (p['NE'] * self.vt)
             else: cben = gben = 0.0
             if p['ISC']:
-                en = math.exp(min(vbc / (p['NC'] * VT), 200)); cbcn = p['ISC'] * (en - 1); gbcn = p['ISC'] * en / (p['NC'] * VT)
+                en = math.exp(min(vbc / (p['NC'] * self.vt), 200)); cbcn = p['ISC'] * (en - 1); gbcn = p['ISC'] * en / (p['NC'] * self.vt)
             else: cbcn = gbcn = 0.0
             ova = 1 / p['VAF'] if p['VAF'] else 0.0; ovb = 1 / p['VAR'] if p['VAR'] else 0.0
             den = 1 - ova * vbc - ovb * vbe
@@ -617,7 +621,7 @@ class Devices:
             dic_bc = -gbc / qb - it / qb * dqbbc - gbc / p['BR'] - gbcn
             dib_be = gbe / p['BF'] + gben
             if p.get('VBBE', 0.0) > 0.0:                    # base-emitter breakdown: Ib -= IBBE exp(-(vbe + VBBE)/(NBBE Vt)); nothing above the cutoff exp(-45)
-                vb = p['NBBE'] * VT; a = -(vbe + p['VBBE']) / vb
+                vb = p['NBBE'] * self.vt; a = -(vbe + p['VBBE']) / vb
                 if a > -45.0: eb = p['IBBE'] * math.exp(min(a, 200.0)); ib -= eb; dib_be += eb / vb
             dib_bc = gbc / p['BR'] + gbcn
             # polarity: v already multiplied by pol; currents returned in the device's own sign (pol applied by the incidence)
@@ -631,27 +635,27 @@ class Devices:
             k, p = dv['k'], dv['p']
             if dv['kind'] == 'CORE': continue
             if dv['kind'] == 'D':
-                vt = p['N'] * VT; is_ = max(p['IS'], 1e-30)
+                vt = p['N'] * self.vt; is_ = max(p['IS'], 1e-30)
                 vn = pnjlim(vnew[k], vold[k], vt, vt * math.log(vt / (math.sqrt(2) * is_)))
                 bv = p.get('BV', 0.0)
                 if bv > 0.0 and vn < -bv:
-                    ibv = max(p.get('IBV', 1e-3), 1e-30); vb = (p.get('NBV') or p['N']) * VT
+                    ibv = max(p.get('IBV', 1e-3), 1e-30); vb = (p.get('NBV') or p['N']) * self.vt
                     vn = -bv - pnjlim(-(vn + bv), -(vold[k] + bv), vb, vb * math.log(vb / (math.sqrt(2) * ibv)))
                 out[k] = vn
             elif dv['kind'] == 'J':
-                vt = p['N'] * VT; vc = vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30)))
+                vt = p['N'] * self.vt; vc = vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30)))
                 out[k] = pnjlim(vnew[k], vold[k], vt, vc); out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vc)
             elif dv['kind'] == 'V':
                 if p['ISG'] > 0.0 and not p.get('GG', 0.0) > 0.0:
-                    vt = p['NG'] * VT; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
+                    vt = p['NG'] * self.vt; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
             elif dv['kind'] == 'OPTO':
-                vt = p['N_LED'] * VT; out[k] = pnjlim(vnew[k], vold[k], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS_LED'], 1e-30))))
+                vt = p['N_LED'] * self.vt; out[k] = pnjlim(vnew[k], vold[k], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS_LED'], 1e-30))))
             elif dv['kind'] == 'VCA': continue
             elif dv['kind'] == 'OTA':
-                vt = p['N_ABC'] * VT; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS_ABC'], 1e-30))))
+                vt = p['N_ABC'] * self.vt; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS_ABC'], 1e-30))))
             elif dv['kind'] == 'PENTODE':
                 if p['ISG'] > 0.0 and not p.get('GG', 0.0) > 0.0:
-                    vt = p['NG'] * VT; out[k + 2] = pnjlim(vnew[k + 2], vold[k + 2], vt, vt * math.log(vt / (math.sqrt(2) * max(p['ISG'], 1e-30))))
+                    vt = p['NG'] * self.vt; out[k + 2] = pnjlim(vnew[k + 2], vold[k + 2], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
             elif dv['kind'] == 'OPAMP':
                 vc = p['VMID'] / p['A0']; vw = 2.0 * p['VHALF'] / p['A0']      # Newton guard: jump across the rail-clamp transition of stage 2 (VMID/VHALF are stage 2's)
                 if (vold[k] - vc) * (vnew[k] - vc) < 0.0 and abs(vnew[k] - vold[k]) > 5.0 * vw:
@@ -662,10 +666,10 @@ class Devices:
                 elif abs(b) > max(vh, 2.0 * abs(a)): out[k] = p['VMID'] + math.copysign(max(vh, 2.0 * abs(a)), b)
             else:
                 for j, n in ((k, p['NF']), (k + 1, p['NR'])):
-                    vt = n * VT; out[j] = pnjlim(vnew[j], vold[j], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30))))
+                    vt = n * self.vt; out[j] = pnjlim(vnew[j], vold[j], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30))))
                 bv = p.get('VBBE', 0.0)
                 if bv > 0.0 and out[k] < -bv:
-                    vb = p['NBBE'] * VT; out[k] = -bv - pnjlim(-(out[k] + bv), -(vold[k] + bv), vb, vb * math.log(vb / (math.sqrt(2) * p['IBBE'])))
+                    vb = p['NBBE'] * self.vt; out[k] = -bv - pnjlim(-(out[k] + bv), -(vold[k] + bv), vb, vb * math.log(vb / (math.sqrt(2) * p['IBBE'])))
         return out
 
 
@@ -683,8 +687,9 @@ STUCK = dict(Q=('transistor', _JUNC), D=('diode', _JUNC), J=('JFET', _JUNC), V=(
 class NLModel:
     """x = Ainv (b_u u + b_dc + U s_{n-1}) - Ainv Ni i(v),  v = Nv x,  s_n = 2K Q x_n - s_{n-1}."""
 
-    def __init__(self, m, Nv, Ni, devs, fs):
-        self.m, self.Nv, self.Ni, self.dev = m, Nv, Ni, Devices(devs, gshift=m.get('gshift', 0.0))
+    def __init__(self, m, Nv, Ni, devs, fs, temp_c=27.0):
+        self.temp_c = float(temp_c); self.vt = vt_at(temp_c)
+        self.m, self.Nv, self.Ni, self.dev = m, Nv, Ni, Devices(devs, gshift=m.get('gshift', 0.0), vt=self.vt)
         if 'gshift' not in m:
             # 0.16.26: a node that touches transistors/diodes only (direct coupling, LED bias, current-source load) is held by GMIN alone: port resistances of 1e11 ohm,
             # and Newton cannot get below its own rounding noise (C++: dcok=0). Move GSHIFT from the devices into the matrix: same equations, well conditioned.

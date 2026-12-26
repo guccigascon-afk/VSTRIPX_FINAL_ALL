@@ -77,6 +77,83 @@ namespace vdl {
         }
     };
 
+    // Polyphase allpass IIR 2x oversampler (Laurent de Soras / unevens/hiir v1.30 Ansari elliptic half-band design).
+    // Kept opt-in alongside linear-phase kBE FIR so lag-0 null checks against FIR references remain unaffected.
+    inline constexpr double kHiir8Coefs[8] = {
+        0.03583278843106211, 0.13409014194306690, 0.27204014339645760, 0.42432487127186852,
+        0.57205719723570025, 0.70629214213863944, 0.82712476199732399, 0.94150309417375511
+    };  // tbw = 0.05, passband ripple < 1e-6 dB, stopband >= 106.59 dB
+    inline constexpr double kHiir12Coefs[12] = {
+        0.01905900555847816, 0.07350243453590233, 0.15595824835004349, 0.25649919975582064,
+        0.36505369019691541, 0.47327898479453673, 0.57550107979153264, 0.66880950143571882,
+        0.75264474712868645, 0.82822659299557388, 0.89806364643390790, 0.96567015903493525
+    };  // tbw = 0.04, passband ripple < 1e-6 dB, stopband >= 148.87 dB
+
+    template <int NC = 8>
+    struct HiirUp2  // 1 sample in -> 2 samples out (polyphase allpass IIR)
+    {
+        static_assert (NC == 8 || NC == 12, "HiirUp2 supports NC=8 or NC=12");
+        double coef[NC];
+        double x0[NC] = {}, y0[NC] = {};
+        HiirUp2() noexcept {
+            const double* src = (NC == 8) ? kHiir8Coefs : kHiir12Coefs;
+            for (int i = 0; i < NC; ++i) coef[i] = src[i];
+        }
+        explicit HiirUp2 (const double* c) noexcept {
+            for (int i = 0; i < NC; ++i) coef[i] = c[i];
+        }
+        void reset() noexcept {
+            std::fill (x0, x0 + NC, 0.0);
+            std::fill (y0, y0 + NC, 0.0);
+        }
+        void process (float in, float& o0, float& o1) noexcept {
+            double even = double (in);
+            double odd  = double (in);
+            for (int i = 0; i < NC; i += 2) {
+                const double ye = coef[i] * (even - y0[i]) + x0[i];
+                x0[i] = even; y0[i] = ye; even = ye;
+                const double yo = coef[i + 1] * (odd - y0[i + 1]) + x0[i + 1];
+                x0[i + 1] = odd; y0[i + 1] = yo; odd = yo;
+            }
+            o0 = float (even);
+            o1 = float (odd);
+        }
+    };
+
+    template <int NC = 8>
+    struct HiirDown2  // 2 samples in -> 1 sample out (polyphase allpass IIR)
+    {
+        static_assert (NC == 8 || NC == 12, "HiirDown2 supports NC=8 or NC=12");
+        double coef[NC];
+        double x0[NC] = {}, y0[NC] = {};
+        double prevOdd = 0.0;
+        HiirDown2() noexcept {
+            const double* src = (NC == 8) ? kHiir8Coefs : kHiir12Coefs;
+            for (int i = 0; i < NC; ++i) coef[i] = src[i];
+        }
+        explicit HiirDown2 (const double* c) noexcept {
+            for (int i = 0; i < NC; ++i) coef[i] = c[i];
+        }
+        void reset() noexcept {
+            std::fill (x0, x0 + NC, 0.0);
+            std::fill (y0, y0 + NC, 0.0);
+            prevOdd = 0.0;
+        }
+        float process (float a, float b) noexcept {
+            // Exact half-band polyphase decimator: even sample -> even-indexed branch (c[0], c[2]...), previous odd sample -> odd-indexed branch (c[1], c[3]...).
+            double even = double (a);
+            double odd  = prevOdd;
+            prevOdd = double (b);
+            for (int i = 0; i < NC; i += 2) {
+                const double ye = coef[i] * (even - y0[i]) + x0[i];
+                x0[i] = even; y0[i] = ye; even = ye;
+                const double yo = coef[i + 1] * (odd - y0[i + 1]) + x0[i + 1];
+                x0[i + 1] = odd; y0[i + 1] = yo; odd = yo;
+            }
+            return float (0.5 * (even + odd));
+        }
+    };
+
     // Fixed mode curves, constructed without allocation.
     inline float dbToGain (float db) { return std::exp (0.11512925465f * db); }   // ln(10)/20
 

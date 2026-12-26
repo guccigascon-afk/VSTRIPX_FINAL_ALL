@@ -86,6 +86,21 @@ def _replica_lines(dn_path, cnode, common, devs, mid):
     return [' '.join(w if '=' not in w or w.split('=', 1)[1] != cnode else w.split('=', 1)[0] + '=' + mid for w in pas[i][0]) for i in sorted(take)]
 
 
+def _filter_linearize(lin_str, refs):
+    """Filter comma-separated --linearize ref/glob tokens to those matching at least one part in `refs`."""
+    out = []
+    seen = set()
+    ref_list = tuple(refs or ())
+    for tok in str(lin_str or '').split(','):
+        t = tok.strip()
+        if not t or t in seen:
+            continue
+        if any(fnmatch.fnmatchcase(r, t) for r in ref_list):
+            out.append(t)
+            seen.add(t)
+    return ','.join(out)
+
+
 def dk_partition(net, opt):
     """dk partition <net> --cut NODE[,NODE2,...] --models lib --map m --in A[,B] --out C[,D] [--board B]
        --config NAME=SET[;...] --name ns [--outdir DIR] [--table auto|K,R,N] [--table-fs 96000,...] [--table-vin V|V,S2=A,S4=B|S2=A] [--vfs-in V] [--os 2|4|8]
@@ -285,7 +300,7 @@ def dk_partition(net, opt):
             for ci, cnode in enumerate(cut_nodes):
                 cur_refs = {r for (b, r) in audit_netlist.read(cur_net)[0] if not opt['--board'] or b in (opt['--board'], None)}
                 o_cur = dict(o_mono, **{'--in': cur_in, '--rs': cur_rs, '--set': filter_set(full_set, cur_refs)})
-                S_cur = dk_setup(cur_net, o_cur)
+                S_cur = dk_setup(cur_net, dict(o_cur, **{'--linearize': ''}))
                 rails = {v[1] for v in S_cur['vs']} - set(cur_in.split(',')) - set(dst_nodes)
                 try:
                     up_refs, dn_refs, _, _ = dk.partition_graph(S_cur['el'], S_cur['devs'], cur_in.split(','), dst_nodes, [cnode], gnd, rails)
@@ -346,7 +361,10 @@ def dk_partition(net, opt):
                                                   'loading is exact only at the emitted knob position' if z_rep is not None else '; knob-dependent input network could not be copied')
                         print(f'  cut {cnode}: loaded by {lname}{why}')
                 set_up = filter_set(full_set, r_up)
-                o_up = dict(o_cur, **{'--set': set_up, '--out': cnode, '--load': '', '--linearize': opt.get('--linearize-stage1', '') if ci == 0 else ''})
+                lin_up = _filter_linearize(opt.get('--linearize', ''), r_up)
+                if ci == 0 and opt.get('--linearize-stage1'):
+                    lin_up = ','.join(dict.fromkeys(x.strip() for x in (lin_up + ',' + opt['--linearize-stage1']).split(',') if x.strip()))
+                o_up = dict(o_cur, **{'--set': set_up, '--out': cnode, '--load': '', '--linearize': lin_up})
                 S_up = _st_setup(n_up, o_up); M_up = S_up['model']; x_dc, ok_up = M_up.dc()
                 if not ok_up:
                     sys.exit(f'FAIL dk partition Stage {ci + 1} DC failed for {name}')
@@ -369,7 +387,8 @@ def dk_partition(net, opt):
                 cur_net, cur_in, cur_rs = n_dn, cnode, f'{rs_next:.8g}'
 
             r_last = {r for (b, r) in audit_netlist.read(cur_net)[0] if not opt['--board'] or b in (opt['--board'], None)}
-            o_last = dict(o_mono, **{'--in': cur_in, '--rs': cur_rs, '--set': filter_set(full_set, r_last), '--linearize': ''})
+            lin_last = _filter_linearize(opt.get('--linearize', ''), r_last)
+            o_last = dict(o_mono, **{'--in': cur_in, '--rs': cur_rs, '--set': filter_set(full_set, r_last), '--linearize': lin_last})
             S_last = dk_setup(cur_net, o_last); M_last = S_last['model']; _, ok_last = M_last.dc()
             if not ok_last:
                 sys.exit(f'FAIL dk partition final stage DC failed for {name}')

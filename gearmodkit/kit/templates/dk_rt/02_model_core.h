@@ -184,7 +184,7 @@ public:
         for (size_t i = 0; i < dev.size(); ++i)
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
-        luValid = false; keepWait = 0; keepBack = 1;
+        luValid = false; keepWait = 0; keepBack = 1; keepHits = 0;
         if (tblOn) tblInit();
     }
 
@@ -220,6 +220,7 @@ public:
             dcStale = true;
             return;
         }
+        if (npe > kMaxSmwPots || c->npotgroups > kMaxSmwPots) { ++fails; return; }
         if (potx != pot.data()) {
             bool anyChanged = false;
             for (const auto& p : c->pots) {
@@ -680,7 +681,7 @@ private:
     std::vector<int> piv, blk, bsz;
     std::vector<double> Wi, WiK;                                  // W^-1 and W^-1 Km of the kept LU, built once it has been reused
     bool wiOk = false;
-    int keepWait = 0, keepBack = 1;                               // after a refused reuse, refactor for 1, 2, 4 .. 16 samples before trying again
+    int keepWait = 0, keepBack = 1, keepHits = 0;                 // after a refused reuse, refactor for 1, 2, 4 .. 16 samples; build Wi/WiK after 2 consecutive reuses
     std::vector<double> Jf, dRef, rRef;                           // device slopes inside the kept LU, refinement work
     bool jfOk = false;                                            // Jlu/Jf belong to the current Km (0.16.21: an LU may outlive its sample)
     std::vector<double> vpp, vJ, curv;                              // predictor history, linearisation point, 1/V curvature scale of each port
@@ -695,9 +696,12 @@ private:
     std::vector<double> curDc, Bv, Av, Blin, Alin, Clin, ds, dvLin, invScale, rfp, gtmp, gtmp2;
     std::vector<int> coreIsLin;
 #if defined(GMK_KMT_AVX2)
-    alignas(32) double KmT[8 * 8]{};
-    alignas(32) double WiT[8 * 8]{};
-    alignas(32) double WiKT[8 * 8]{};
+    alignas(32) double KmT[16 * 16]{};
+    alignas(32) double WiT[16 * 16]{};
+    alignas(32) double WiKT[16 * 16]{};
+    alignas(32) double JluCol[16 * 16]{};
+    alignas(32) double eaScratch[80]{};
+    alignas(32) double erScratch[80]{};
     alignas(32) double PUT[32 * 16]{};
     alignas(32) double SUT[32 * 32]{};
     alignas(32) double SNT[16 * 32]{};
@@ -706,11 +710,12 @@ private:
     alignas(32) double SuP[32]{};
     alignas(32) double SdcP[32]{};
     inline void syncKmT() noexcept {
-        if (nv > 0 && nv <= 8 && (int)Km.size() >= nv * nv) {
-            std::memset(KmT, 0, sizeof(KmT));
+        if (nv > 0 && nv <= 16 && (int)Km.size() >= nv * nv) {
+            const int stride = (nv <= 8) ? 8 : 16;
+            std::memset(KmT, 0, sizeof(double) * (size_t)nv * (size_t)stride);
             for (int q = 0; q < nv; ++q)
                 for (int j = 0; j < nv; ++j)
-                    KmT[j * 8 + q] = Km[q * nv + j];
+                    KmT[j * stride + q] = Km[q * nv + j];
         }
         if (ns >= 0 && ns <= 32 && nv >= 0 && nv <= 16) {
             if ((int)Pu.size() >= nv && (int)Pdc.size() >= nv && (int)PU.size() >= nv * ns) {
@@ -739,13 +744,14 @@ private:
         }
     }
     inline void syncWiT() noexcept {
-        if (nv > 0 && nv <= 8) {
-            std::memset(WiT, 0, sizeof(WiT));
-            std::memset(WiKT, 0, sizeof(WiKT));
+        if (nv > 0 && nv <= 16) {
+            const int stride = (nv <= 8) ? 8 : 16;
+            std::memset(WiT, 0, sizeof(double) * (size_t)nv * (size_t)stride);
+            std::memset(WiKT, 0, sizeof(double) * (size_t)nv * (size_t)stride);
             for (int q = 0; q < nv; ++q)
                 for (int j = 0; j < nv; ++j) {
-                    WiT[j * 8 + q] = Wi[q * nv + j];
-                    WiKT[j * 8 + q] = WiK[q * nv + j];
+                    WiT[j * stride + q] = Wi[q * nv + j];
+                    WiKT[j * stride + q] = WiK[q * nv + j];
                 }
         }
     }

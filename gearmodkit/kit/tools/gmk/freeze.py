@@ -308,13 +308,14 @@ def cmd_freeze(a):
             print('freeze      FAIL check --release does not pass: nothing was re-run (--all re-runs the evidence anyway)\n=> NOT FROZEN (1)'); sys.exit(1)
     cited = [m.group(1) for m in re.finditer(r'^bằng chứng\s+(\S+)', r.stdout, re.M)]
     dec, _ = find_ledger(root, given)
-    child_env = {**os.environ, 'GMK_DECISIONS': os.path.abspath(dec)} if (given and dec) else None
+    child_env = None
     ledger = read_text(dec) if dec else ''
     cfg = gate_cfg(ledger) if ledger else {}
     part = _is_partitioned_dsp(root, cfg)
     seen = 0
     have = {os.path.normpath(c) for c in cited}; cited += [f for f in _verified_curves(root, cfg, ledger) if os.path.normpath(f) not in have]
-    extra, op_fs, op_no = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root, given)), ledger)
+    cur_stamp = parse_dsp_stamp(dsp_stamp_line(root, given))
+    extra, op_fs, op_no = _uncited_bridge(root, cited, cur_stamp, ledger)
     kinds = {rel: _kind(rel, root) for rel in cited + extra}
     todo = [rel for rel in cited + extra if kinds[rel]] + [os.path.relpath(f, root) for f in op_fs]
     wraps = [os.path.relpath(f, root).replace(os.sep, '/') for f in wrapper_files(root)]; todo += wraps
@@ -360,6 +361,7 @@ def cmd_freeze(a):
             if o_ and n_ and o_.group(1) != n_.group(1): es.append(f'{bn} netlist sha differs from the fresh run ({o_.group(1)} vs {n_.group(1)})')
         so, sn = parse_dsp_stamp(old), parse_dsp_stamp(fresh)
         if so is not None and sn is not None and so != sn: es.append(f'{bn} dsp stamp differs from the fresh run (evidence made on other source)')
+        elif so is not None and sn is None and cur_stamp is not None and so != cur_stamp: es.append(f'{bn} dsp stamp differs from the DSP source on disk')
         if measured:                                          # exact calculations: 1 %; a curve-check file holds its numbers in `#` lines
             plain = lambda b: '\n'.join(l.lstrip('# ') for l in b.splitlines() if not l.startswith('# cmd') and (stem == 'curve' or not l.startswith('#')))
             drift, n = compare(plain(old), plain(fresh), 0.01, 0.01)

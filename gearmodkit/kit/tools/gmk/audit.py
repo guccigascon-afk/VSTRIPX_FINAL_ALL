@@ -1,6 +1,6 @@
 """gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shlex, shutil, subprocess, sys, time
-from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, read_text, run_cmd, sha
+from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, read_text, run_cmd, setpos, sha
 from gmk.ear import cmd_ear, harmonics, loudest, read_fr, wav
 from gmk.spice import fixtures
 from gmk.inputs import fail, levels as parse_levels, num, parse_sets, take_opts
@@ -258,10 +258,12 @@ def cmd_audit_diff(a):
         # A THD FAIL with default --per/--ana is re-judged once with 240 periods; a real solver mismatch still FAILs there.
         if thd_bad and not settle_given:
             print('\nTHD FAIL at --per 15: re-running settled (--per 240 --ana 10); the result below decides.', flush=True)
-            try:
-                sys.exit(subprocess.run([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10'], timeout=2400).returncode)
-            except subprocess.TimeoutExpired:
-                print('=> FAIL audit-diff (settled rerun timed out after 2400s)'); sys.exit(1)
+            r_set = run_cmd([sys.executable, GMK, 'audit-diff', *argv0, '--per', '240', '--ana', '10'], default_timeout=2400.0, capture_output=False)
+            if r_set.returncode == EXIT_TOOL_ERROR and 'FAIL timeout after ' in (r_set.stderr or ''):
+                m_to = re.search(r'FAIL timeout after (\S+)', r_set.stderr or '')
+                lim_s = m_to.group(1) if m_to else '2400s'
+                print(f'=> FAIL audit-diff (settled rerun timed out after {lim_s})'); sys.exit(1)
+            sys.exit(r_set.returncode)
         if bad and bad == len(gap):      # 0.16.20: same thresholds and exit code; the solver agrees, the card holds parameters dk does not implement
             used = {m_.upper() for (_b, _r), (_t, m_, _p) in rows_n.items() if m_}
             drops = [l[2:].replace(' dropped (axis b)', '') for l in open(lib_m, encoding='utf-8', errors='replace') if ' dropped (axis b): ' in l and l.split()[1].upper() in used and not l.rstrip().endswith(': -')]
@@ -332,12 +334,12 @@ def bridge_vfs(dsp_dir):
 
 def pots_not_set(net, board, sets, controls=()):
     """-> refs of user pots (type POT, and a RHEOSTAT that is one of the `controls` of the product; trimmers are factory settings) with no position in --set."""
-    from fnmatch import fnmatchcase
-    keys = [kv.split('=', 1)[0] for kv in sets.split(',') if kv]
+    parsed = parse_sets(sets)
+    used = set()
     out = []
     for (b, ref), row in audit_netlist.read(net)[0].items():
         if board and b not in (board, None): continue
-        if (row[0].upper() == 'POT' or row[0].upper() == 'RHEOSTAT' and knob_id(ref) in controls) and '@' not in str(row[1]) and not any(fnmatchcase(ref, k) for k in keys): out.append(ref)
+        if (row[0].upper() == 'POT' or row[0].upper() == 'RHEOSTAT' and knob_id(ref) in controls) and '@' not in str(row[1]) and setpos(parsed, ref, used) is None: out.append(ref)
     return sorted(out)
 
 
@@ -517,15 +519,18 @@ def cmd_audit_4b(a):
             if os.path.isfile(pp_src):   # 0.16.32 TS-X8: the product states its pot positions; --set must match them (TS500 P1 0.5 vs 0.525886 hid 0.6 dB)
                 r_pp = run_cmd([str(cc_.compile_cpp(pp_src, os.path.join(td, 'pots_probe'), [os.path.join(dd, 'source')])), *ctl], default_timeout=60.0, exit_on_error=True)
                 if r_pp.returncode: sys.exit(f'FAIL audit-4b: tests/pots_probe rc {r_pp.returncode} (controls {ctl})')
-                sets_ = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if '=' in kv)
+                sets_ = parse_sets(opt['--set'])
                 bad_p = []
                 pots_ = [kv.split('=', 1) for kv in r_pp.stdout.strip().split(',') if kv.count('=') == 1]
                 try: [float(v_) for _, v_ in pots_]
                 except ValueError: pots_ = []
                 if not pots_: sys.exit(f'FAIL audit-4b: tests/pots_probe printed no NAME=position list ({r_pp.stdout.strip()[:80]!r})')
+                used_p = set()
                 for k_, v_ in pots_:
-                    try: given = float(sets_[k_])
-                    except (KeyError, ValueError): bad_p.append(f'POT {k_} not a number in --set (product renders at {k_}={float(v_):g})'); continue
+                    raw_ = setpos(sets_, k_, used_p)
+                    try: given = float(raw_) if raw_ is not None else float('nan')
+                    except ValueError: bad_p.append(f'POT {k_} not a number in --set (product renders at {k_}={float(v_):g})'); continue
+                    if not math.isfinite(given): bad_p.append(f'POT {k_} not a number in --set (product renders at {k_}={float(v_):g})'); continue
                     if abs(given - float(v_)) > 1e-3: bad_p.append(f'POT {k_}: --set {given:g} but the product renders at {k_}={float(v_):.6f}')
                 if bad_p: sys.exit('FAIL audit-4b: ' + '; '.join(bad_p) + f' (controls {ctl}; tests/pots_probe.cpp)')
                 print(f'pots: product {r_pp.stdout.strip()} = --set (tol 1e-3)')

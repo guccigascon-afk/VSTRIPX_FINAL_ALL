@@ -391,6 +391,45 @@ def _os_pick_configs(argv, opt, cfgs, auto):
     print(f'product: --set {" ; ".join(f"{nm}={st}" for nm, _, st in cfgs)} | --linearize {lin or "-"} (Oracle: full circuit)')      # the gate reads the last `product:` line
     print(f'=> os-pick: use --os {osf}' + (f' --linearize {lin}' if lin else '') + f' in dk bridge (the heaviest of {len(cfgs)} configs: {", ".join(f"{nm} {v}x" for nm, v in best.items())}' + (', lone sines included' if '--strict' in argv else '; lone test sines not asked, see --strict') + ')')
 
+def _parse_cpu_pct(cpu):
+    try:
+        v = float(cpu)
+        return v if math.isfinite(v) else float('inf')
+    except (TypeError, ValueError):
+        return float('inf')
+
+def pareto_front(candidates):
+    """Non-dominated Pareto front minimizing (cpu_pct, nmr_db) across evaluated os-pick candidates."""
+    items = list(candidates)
+    if not items:
+        return []
+    front = []
+    for i, a in enumerate(items):
+        ca, na = _parse_cpu_pct(a.get('cpu')), float(a.get('nmr_db', float('inf')))
+        dominated = False
+        for j, b in enumerate(items):
+            if i == j:
+                continue
+            cb, nb = _parse_cpu_pct(b.get('cpu')), float(b.get('nmr_db', float('inf')))
+            if cb <= ca and nb <= na and (cb < ca or nb < na):
+                dominated = True
+                break
+        if not dominated:
+            front.append(a)
+    front.sort(key=lambda c: (_parse_cpu_pct(c.get('cpu')), float(c.get('nmr_db', 0.0)), int(c.get('osf', 0))))
+    return front
+
+def _format_pareto(candidates):
+    front = pareto_front(candidates)
+    if not front:
+        return ''
+    parts = []
+    for c in front:
+        tag = f"{c['osf']}x" + (f"({c['lin']})" if c.get('lin') else '')
+        cpu_s = c['cpu'] if isinstance(c.get('cpu'), str) else f"{c['cpu']:.2f}"
+        parts.append(f"{tag} nmr={c['nmr_db']:.1f}dB cpu={cpu_s}% {'PASS' if c.get('ok') else 'over'}")
+    return '# pareto: ' + ' | '.join(parts)
+
 def _print_cmd(argv, net):
     print('# cmd: python3 -I ' + ' '.join(shlex.quote(x_) for x_ in [os.path.relpath(GMK).replace('\\', '/'), 'os-pick', *argv]))      # 0.16.24: `freeze` re-runs it
     print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
@@ -476,7 +515,7 @@ def _os_pick(a, memo=None):
     else: memo['auto'] = lambda osf_: auto_linearize(gmk, net, opt, posn, osf_, levels, vin, sigs, lim, input_gain_db=input_gain_db)
     if fresh: print(f'os-pick {net}: NMR limit {lim:g} dB, host {fs} Hz, V/FS {vin:g}/{vout:g}, levels {dbfs_levels} dBFS ({levels} dBu' + (f', +{input_gain_db:g} dB input gain' if input_gain_db else '') + f'), signal = 85 dB SPL (assumption), error = product - {ORACLE_OS}x Oracle')
     if fresh: print(f'product: --set {" ; ".join(x_ or "-" for x_ in posn)} | --linearize {lin or "-"} (Oracle: full circuit)')
-    best = None; results = []; warned = []; cpu_src = r'''#include "DspCore.h"
+    best = None; results = []; pareto = []; warned = []; cpu_src = r'''#include "DspCore.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -551,7 +590,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
         pathlib.Path(d, 'cpu.cpp').write_text(cpu_src, encoding='utf-8')
         cpu = '-'
         exe = os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else ''))
-        if build_cpp(os.path.join(d, 'cpu.cpp'), exe, [os.path.join(dsp, 'source')], opt='-O3')[0] == 0:
+        if build_cpp(os.path.join(d, 'cpu.cpp'), exe, [os.path.join(dsp, 'source')], opt='-O2')[0] == 0:
             rc_ = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
             cpu = rc_.stdout.strip() if rc_.returncode == 0 else f'NOT MEASURED (bench rc={rc_.returncode})'
         ok = worst[0] <= lim
@@ -567,6 +606,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
             except SystemExit: print(row + f'NOT SOLVED: the full circuit at {osf}x, up to +6 dBFS (reason below)', flush=True); raise
         print(row + ('PASS' if ok else 'over'), flush=True)
         results.append((worst[0], osf))
+        pareto.append({'osf': osf, 'lin': ','.join(parts) if parts else lin0, 'nmr_db': float(worst[0]), 'cpu': cpu, 'ok': ok})
         if memo is not None and not parts: memo['ok'][osf] = ok
         shutil.rmtree(d, ignore_errors=True)
         if not ok and not parts: continue
@@ -590,6 +630,8 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
     for prs, _ in kept.values():
         for pr in prs.values(): pr.close()
     if memo is not None: return best
+    p_line = _format_pareto(pareto)
+    if p_line: print(p_line)
     if best is None:
         near = min(results) if results else None
         if lin: print(f'   --linearize {lin} is measured here against the full circuit: run again without it; if that passes, the linearised part is what is heard (do not ship it)')

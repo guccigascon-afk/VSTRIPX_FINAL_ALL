@@ -519,11 +519,38 @@ def _sent_on(page, at):
     page_s = _strip_archive_prefix(page) if page else page
     return (302, at_s, b'') if page_s and _page_key(at_s) != _page_key(page_s) else None
 
+_URL_BOILERPLATE = frozenset(('http', 'https', 'www', 'index', 'topic', 'php', 'html', 'htm', 'pdf', 'en', 'abstract', 'claims', 'description'))
+_PATENT_BOILERPLATE = frozenset(('patent', 'patents', 'google', 'uspto', 'epo', 'espacenet', 'wipo'))
+_PATENT_NUM_RX = re.compile(r'^(?:us|ep|wo|jp|de|gb|cn|fr)\d+[a-z0-9]*$', re.I)
+
 def _src_kw(root, cls, target, plan):
     if plan:
         row = next((r for r in _src_plan(root)[2] if r['id'] == plan), None)
         if not row: sys.exit(f'FAIL plan id {plan} not in the plan (run `sources plan`)')
         return row['kws']
+    if cls == 'patent':
+        sp_path = os.path.join(root, 'sources', 'search_plan.tsv')
+        if os.path.isfile(sp_path):
+            pat_kws, gen_kws = [], []
+            with open(sp_path, encoding='utf8', errors='replace') as _spf:
+                _sp_lines = _spf.read().splitlines()
+            for l in _sp_lines:
+                if not l.strip() or l.startswith('#'): continue
+                cols = l.split('\t')
+                if len(cols) >= 7 and cols[6].strip():
+                    toks = [w.strip() for w in cols[6].split(',') if w.strip() and w.strip().lower() not in _PATENT_BOILERPLATE and w.strip().lower() not in _URL_BOILERPLATE]
+                    if cols[1].strip() == 'patent': pat_kws.extend(toks)
+                    elif cols[1].strip() != 'repo': gen_kws.extend(toks)
+            chosen = list(dict.fromkeys(pat_kws or gen_kws))
+            if chosen:
+                return chosen
+        import urllib.parse
+        ps = urllib.parse.urlsplit(target)
+        raw_part = f'{ps.path} {ps.query}' if ps.scheme else target
+        return [
+            w for w in re.findall(r'[a-z0-9]{4,}', raw_part.lower())
+            if w not in _URL_BOILERPLATE and w not in _PATENT_BOILERPLATE and not _PATENT_NUM_RX.fullmatch(w)
+        ]
     return [w for w in re.findall(r'[a-z0-9]{4,}', target.lower()) if w not in ('http', 'https', 'www', 'index', 'topic', 'php')]
 
 # ---- G1 (C6): append-only chained ledger of capture-time body hashes. The evidence header carries its own body_sha, so editing body+header was undetectable;
@@ -647,7 +674,7 @@ def _src_fetch_cmd(root, rest):
     hit = _kw_hits(kws, text)
     qt = re.sub(r'\s+', ' ', opt['--quote'] or '').strip()
     qt_ok = len(qt) >= 20 and qt.lower() in re.sub(r'\s+', ' ', text).lower()
-    if hit or qt_ok and not opt['--plan']:      # a page that never names the gap is off topic, however true the quote
+    if hit or (qt_ok and not opt['--plan'] and cls != 'patent'):      # a page that never names the gap (or a patent without keyword hit) is off topic, however true the quote
         if not qt_ok:
             sys.exit(f'FAIL gap keyword(s) {hit[:4]} are on the page but --quote is missing/short/not verbatim in the captured text ({len(text)} chars). Saved text to {_src_pending(root, url, text)}; read it, copy one real line (>=20 chars), and re-run. Capture NOT logged.')
         res = 'FOUND'

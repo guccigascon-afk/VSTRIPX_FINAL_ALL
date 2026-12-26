@@ -14,6 +14,7 @@ struct CompModel {
     double rate=96000,env=0,a=0,r=0;ModelTargets t;
     void prepare(double osRate) noexcept {rate=osRate;env=0;setTargets({});}
     void reset() noexcept {env=0;}
+    long solverFails() const noexcept { return 0; }
     void setTargets(const ModelTargets& in) noexcept {
         t.thresholdDb=safe(in.thresholdDb,-60,0,-18);t.ratio=safe(in.ratio,1,20,4);
         t.attackMs=safe(in.attackMs,.1f,200,10);t.releaseMs=safe(in.releaseMs,5,3000,100);
