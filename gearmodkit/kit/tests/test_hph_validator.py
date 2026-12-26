@@ -123,10 +123,16 @@ try:
         er = list(e) + [x[4:] for x in V(b + '=> PASS\n', 'hph')]; return b + ''.join(f'FAIL {x}\n' for x in er) + f'=> FAIL ({len(er)})\n'
     for i, (n, t) in enumerate((('heap calls not counted', tool(0, '', REAL)), ('... and hph saw 1 malloc of another thread', tool(1, '', ed(*RT_BAD))), ('timed out', tool(-9, '', '', 'hph did not finish in 30 s')), ('cut output', tool(0, HEAP % 0, REAL.split('  [PASS] Extended')[0])),
             ('hph not started', tool(126, '', '', 'hph did not start: x')), ('older than the source', tool(0, HEAP % 0, REAL, 'MP 566.vst3 is older than dsp/x.h (file times): build it again')), ('no GLIBC', tool(1, '', '', 'hph ended with rc 1: GLIBC_2.39 not found')), ('no library', tool(127, '', '', 'hph ended with rc 127: x')),
-            ('killed', tool(-9, '', '', 'hph ended with rc -9: ')), ('terminated', tool(-15, HEAP % 0, '', 'hph ended with rc -15: ')), ('empty output', tool(0, '', '', 'hph ended with rc 0: ')), ('cut inside a number', tool(0, HEAP % 0, re.sub(r'(?s)(across block sizes: ).*', r'\g<1>9.0', REAL))))):
+            ('killed', tool(-9, '', '', 'hph ended with rc -9: ')), ('terminated', tool(-15, HEAP % 0, '', 'hph ended with rc -15: ')), ('empty output', tool(0, '', '', 'hph ended with rc 0: ')),
+            ('cut inside a number', tool(0, HEAP % 0, re.sub(r'(?s)(across block sizes: ).*', r'\g<1>9.0e-', REAL))),
+            ('cut inside a number (0.00e)', tool(0, HEAP % 0, re.sub(r'(?s)(across block sizes: ).*', r'\g<1>0.00e', REAL))),
+            ('cut inside a number (1.)', tool(0, HEAP % 0, re.sub(r'(?s)(across block sizes: ).*', r'\g<1>1.', REAL))))):
         rc, o = release(f'real{i}', t, fn='evidence/superseded/hph_first.txt', plugin='ships'); chk(f'{n}, as hph_check.py writes it: not blocked', 'superseded/' not in o, o)
     for i, (n, t) in enumerate((('block delta 1.04', tool(0, HEAP % 0, ed((BLK, 'across block sizes: 1.04e0')))), ('... in a cut report', tool(0, HEAP % 0, ed((BLK, 'across block sizes: 1.04e0')).split('  [PASS] Extended')[0])),
             ('block delta 1.04 on last line', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + ed((BLK, 'across block sizes: 1.04e0')).split('  [PASS] Numerical')[0]),
+            ('block delta 1.04 (no exp)', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + re.sub(r'(?s)(across block sizes: ).*', r'\g<1>1.04', REAL)),
+            ('block delta 2 (int)', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + re.sub(r'(?s)(across block sizes: ).*', r'\g<1>2', REAL)),
+            ('post-reset delta 1.5 (no exp)', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + re.sub(r'(?s)(sample delta: ).*', r'\g<1>1.5', REAL)),
             ('block delta 1.04 on last line, rc -15', own + '# hph validate MP566.vst3 (rc -15)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + ed((BLK, 'across block sizes: 1.04e0')).split('  [PASS] Numerical')[0]),
             ('NaNs 3 on last line', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + ed(('NaNs: 0', 'NaNs: 3')).split('         WARN: Extended post-overload')[0]),
             ('crash', tool(-11, '', '', 'hph ended with rc -11: x')),

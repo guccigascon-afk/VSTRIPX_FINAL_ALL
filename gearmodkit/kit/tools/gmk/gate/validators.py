@@ -548,9 +548,9 @@ def hph_measured(body):
     """Failures that this report of hph_check.py measured: a number over its limit, a [FAIL] row, a crash. A run that never started, was stopped or cut has none -> [error]"""
     if '=== Validation Report: ' in body and not re.search(r'^Summary: ', body, re.M):
         body = re.sub(
-            r'^(?!#)[^\n]*(?:across block sizes|sample delta):\s*[-+]?\d+(?:\.\d*)?(?:[eE][-+]?)?\s*\n*((?:^(?:FAIL |=> ).*\n?)*)\Z',
+            r'^(?!#)[^\n]*(?:across block sizes|sample delta):\s*[-+]?(?:\d+\.\d*[eE][-+]?|\d+[eE][-+]?|\d+\.)\s*\n*((?:^(?:FAIL |=> ).*\n?)*)\Z',
             r'\1', body, count=1, flags=re.M,
-        )      # only drop the last line when cut inside a scientific number (e.g. 9.0 or 0.00e); keep complete measured values (1.04e0, NaN, inf, NaNs: 3)
+        )      # only drop the last line when cut mid-number (e.g. 0.00e, 9.0e-, 1.); keep complete numbers (1.04, 2, 1.5, 1.04e0, NaN, inf, NaNs: 3)
     heap = re.search(r'^# heap calls inside', body, re.M); num = r'[-+]?(?:nan|inf|\d+\.?\d*(?:e[-+]?\d+)?)'
     rx = rf'ended with rc (?:-(?:4|6|7|8|10|11)|\d{{9,}})$|difference {num} \(limit|NaNs: |thread violation|heap call\(s\)|hph \[FAIL\]: ' + ('' if heap else '(?!Real-Time Safety$)')
     return [e.strip() for e in _validate_hph(re.sub(r'^(?:FAIL |=> ).*\n?', '', body, flags=re.M), '') if re.search(rx, e, re.I)]

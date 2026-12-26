@@ -15,8 +15,8 @@
 ## 2. Trạng thái & Lộ trình Khóa Cứng (M1 → M2 → M3a → M3b → M4)
 - **Đã merge vào `feat/v1-kit-and-vstripx` (`361d2d4`):** `kit#42`..`#59` (Phase 1 + N1–N6 + 2.2 + 2.3; full CI 3/3 PASS). **gears `main`:** `#23`–`#25`; `gmk-gears#26` đang ghim `KIT_REF` ở `8ca88f9`.
 - **Phân vai (1 sổ duy nhất, không giẫm chân):**
-  - **Build lane:** Vá patch theo TDD, chạy test + `manifest --check` + `selftest --fast`, push `wip/*` tới CI 3/3 xanh rồi **HARD STOP** (không tự merge).
-  - **Fresh Blind Auditor (đối xứng 2 LLM qua GitHub):** Kiểm mù độc lập đúng SHA trước khi merge PR.
+  - **Build lane (Antigravity — Sole Builder/Fixer):** Vá patch theo TDD, chạy test + `manifest --check` + `selftest --fast`, push `wip/*` tới CI 3/3 xanh rồi **HARD STOP** (không tự merge).
+  - **Supervisor & Fresh-Context Blind Auditor (Gemini):** Kiểm mù độc lập đúng SHA trước khi merge PR; **bỏ Claude khỏi active loop**.
 - **Thứ tự khóa cứng:**
   - **M1 (HIỆN TẠI):** Xanh **PR #60** (`wip/friction-rooms`: vá dứt điểm 4 High + 5 Medium từ comment `#issuecomment-8087512882`, raw ledger `wip/exam-1176` `2f286ef4`) → Auditor chấm mù độc lập → Merge vào `feat/v1-kit-and-vstripx` → Dọn nhánh `wip/*` cũ đã thay thế. **Sau M1: đóng băng vá gate** (chỉ mở lại nếu M2 đụng lỗi tái hiện được).
   - **M2 (`wip/exam-1176`):** Hoàn tất 1176LN S2→S5 trên nền kit đã merge, kéo **`HANDWORK.md` từ `32` → `≤ 10` dòng**, 0 script vá tay, `check --release` PASS (hiện `7e100bb` FAIL (5): CPU 111%@15kHz > 95%, `T1_K`/`T2_K` PLACEHOLDER, 2N3707 PROXY).
@@ -49,7 +49,7 @@ Mỗi mục N đi 4 bước: **đ** test đỏ, **x** xanh, **l** agent lạ là
 
 - [ ] **2.0 M1 — Xanh PR #60 (`wip/friction-rooms`):** Vá 4 High (`ospick._onset` advice-only, `make_slim.py` giữ 3 file `VDL_COMP_DSP_Base_1_0_4/tests/` + test `init --comp-base`/`dk bridge`, `superseded/` không khóa nhầm 3 ca gate, `check_sync` nhận rail `+24V`/`+15V`/`-15V`/`48V`/`VCC.A`) + 5 Medium (`sources fetch` archive→MOVED, luật mọi lớp ngoài `repo`/`project` BLOCKED, `NOT RUN` trong fence vẫn bị soát, `./evidence/probe_*.txt`, dòng cuối báo cáo `hph` bị cắt).
 - [ ] **2.1a Rung 15 kHz @ 96 kHz (N7):** Mở, chờ trích patch sạch từ `wip/n7-average` sau M2.
-- [ ] **2.1b SIMD floor (N8):** FTZ/DAZ (`ScopedNoDenormals`) đã có ở COMP & SAT; còn đo minimax `Exp/Tanh/Log` bằng `llvm-mca-19`.
+- [ ] **2.1b SIMD floor (N8):** FTZ/DAZ (`ScopedNoDenormals`) đã có ở COMP & SAT; thêm `HWY_DYNAMIC_DISPATCH` 1 lần/block (hoặc `HWY_COMPILE_ONLY_STATIC`+`HWY_SKIP_NON_BEST_BASELINE` tránh `-mavx2` `#1460/#1570/#1707`), `Chowdhury-DSP/math_approx` (`BSD-3`: `exp/log/tanh/Wright-Omega`) + `lolremez` (`WTFPL`)/`Sollya` (`fpminimax`), `unevens/hiir` (`v1.30` polyphase IIR OS); đo bằng `llvm-mca-19`.
 - [x] **2.2 `fit_curve.py` & `check_deck`:** HOÀN TẤT (`99/99` PASS `rc=0`).
 - [x] **2.3 S5 Smoke `hph` 0.2.0:** `test_hph_validator` PASS (`rc=0`). Binary Linux; Windows/macOS: `NOT RUN`.
 
@@ -57,7 +57,8 @@ Mỗi mục N đi 4 bước: **đ** test đỏ, **x** xanh, **l** agent lạ là
 *Điều kiện mở khóa:* Đạt **M2 + M3a + M3b**. Cập nhật `KIT_REF` ở `gmk-gears#26`, tái tạo `FILES_SHA256.json` VDL (11/11 lệch, 0 corrupt).
 
 ## 4. Kho backlog M3a–M4 (không làm trước M2)
-- **M3a — Họ Compressor:** `CURVE_TYPES` (`gmk/core.py:331`) thêm `OPTO/VCA/OTA/OPAMP`; `dk` thêm `MOSFET`; vari-mu (2 Koren song song cho H3 MU524); opto ngoài `VTL5C3` (`VTL5C2` Eichas-Zölzer 2016); lõi biến áp Chan; thi mù **SSL G-Bus**.
-- **M3b — 12 nâng cấp Full-Power:** Cache (`ngspice`/C++/bridge); Anti-403 + **BATROC-GMK 5-Hop**; Digitizer 3 tầng (`WebPlotDigitizer v5.5.1 cli.js`); `VDL_DSP_Base_2_0_0`; batch `ngspice`; Capped-Step Newton / Chebyshev / Holters ADAA; Headless CI (`DawDreamer` / `hph` / `bpts` / `pluginval 10` / `RTSan` / `visqol` / `auraloss` / `rtcheck`); Open Vaults (`@ADI` 15,685 linh kiện / `Partuno` / `pcbparts-mcp` / `KiCad-Spice-Library` / `models_ugr.7z` / `circuit-codex`); `gmk` full-repo packaging theo Hướng 1.
+- **M3a — Họ Compressor:** `CURVE_TYPES` (`gmk/core.py:519`) thêm `OPTO/VCA/OTA/OPAMP/MOSFET/VARI_MU`; `dk` thêm `MOSFET`; vari-mu (2 Koren song song cho H3 MU524); opto ngoài `VTL5C3` (`VTL5C2` Eichas-Zölzer 2016); lõi biến áp Chan + `Rpar` song song ngoài (eddy-current loss); diode đẳng nhiệt `I_S(T)`; thi mù **SSL G-Bus**.
+- **M3b — 12 nâng cấp Full-Power:** Cache `~/.gmk_cache/` SHA-256 (`ngspice`/C++/bridge); `gmk/spice.py` `control_path()` guard (chặn `' " $ \` \ { } ~` & Windows non-ASCII trong `.control`); Anti-403 + `@Stagehand Api` (Cloudflare/GroupDIY) + **BATROC-GMK 5-Hop**; `.wav`/`.frd`/`.zma` parser (`scipy.signal`) + `gmk.py digitize` + `overlay.png` (`WebPlotDigitizer v5.5.1 cli.js`) + Welford online mean/var `.utd` & cột `Ig` uTracer6; `VDL_DSP_Base_2_0_0`; batch `ngspice`; Capped-Step Newton / Chebyshev / Holters ADAA; Headless CI (`DawDreamer` / `hph` / `bpts` / `pluginval 10` / `RTSan` / `visqol` / `auraloss` / `rtcheck`; **CẤM `Spotify pedalboard` cho test block-size `#535/#539`**); Open Vaults (`@ADI` 15,685 linh kiện / `Partuno` / `pcbparts-mcp` / `KiCad-Spice-Library` / `models_ugr.7z` / `circuit-codex`); `gmk` full-repo packaging theo Hướng 1.
 - **M4 — Gear còn lại:** **`rude_tube`** (`TR_OUT_LM` 15→6 H, alias `P1_OD2`, CPU M-B `v2` AVX2 4-lane `5.8x–6.4x` null `-155.1 dB`, `v3` predictor, bảng `softplus^x`, FIR AVX); **MP573** (`os-pick` 2x/4x/8x `P1=1`, H2 dải giữa, `T1_SAT`); **TS500** (H3 TP3, 80 Hz, `T2`); **V-STRIP X** (CPU, gate riêng, H3 MU524).
 - **Dài hạn:** Điện dung liên cực triode (#19), dòng lưới `12AU7` (#11), máy sạch Windows/macOS + DAW thật (#25), LLM khác Claude chạy trọn 1 gear (#13), trích 219 bài SoundSkulptor (#22/#28), tag `1.0` (#14), G5/G7/G14 mở rộng nếu M2/M3 đụng, VS1 segfault `pluginval` (cần backtrace từ `tools/run_crashcatch.sh`).
+- **Loại trừ vĩnh viễn (CẤM đề xuất lại):** `SymPy`, `Eigen`, `lmfit`, `PySpice`, `Browserbase` (archived), `pulp`, `mcp-octopart`, `AI-police hooks`, ABX 1 tai, `Spotify pedalboard` (`#535/#539`).

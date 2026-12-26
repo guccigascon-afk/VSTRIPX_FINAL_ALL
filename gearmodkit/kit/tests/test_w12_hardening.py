@@ -195,5 +195,47 @@ class TestHighBypassBCapAudit(unittest.TestCase):
                     self.assertEqual(len(bad), 1, f'[{label}] Expected 1 problem, got {bad}')
 
 
+class TestHphMeasuredCutNumber(unittest.TestCase):
+    """Item 2 (PR #60 #issuecomment-8090820014): validators.py:551 must only drop truly truncated scientific/decimal tokens."""
+
+    _HDR = (
+        '# hph validate MP566.vst3 (rc 0)\n'
+        '# hph compares the left channel only (block size, reset)\n'
+        '# heap calls inside process(): same thread 0, other threads 0\n'
+        '=== Validation Report: MP566 (ABCDEF019182FAEB5664616E4D353636) ===\n'
+    )
+    _BLK_ROW = '  [PASS] DSP Invariance     | Variable Block-Size Invariance (1, 17, 64, 512) (7.68 ms)\n'
+    _RST_ROW = '  [PASS] State & Determinism | State Save/Load Roundtrip & Reset Determinism (18.88 ms)\n'
+
+    def _run(self, row, tail):
+        from gmk.gate.validators import hph_measured
+        return hph_measured(self._HDR + row + tail)
+
+    def test_hph_measured_keeps_plain_decimal_block_delta_1_04(self):
+        errs = self._run(self._BLK_ROW, '         -> Max delta across block sizes: 1.04\n')
+        self.assertTrue(errs, f'Expected plain decimal 1.04 to be kept and flagged, got {errs}')
+        self.assertTrue(any('1.04' in e for e in errs), f'Expected 1.04 in errors, got {errs}')
+
+    def test_hph_measured_keeps_plain_integer_block_delta_2(self):
+        errs = self._run(self._BLK_ROW, '         -> Max delta across block sizes: 2\n')
+        self.assertTrue(errs, f'Expected plain integer 2 to be kept and flagged, got {errs}')
+        self.assertTrue(any('2' in e for e in errs), f'Expected 2 in errors, got {errs}')
+
+    def test_hph_measured_keeps_plain_decimal_reset_delta_1_5(self):
+        errs = self._run(self._RST_ROW, '         -> State bytes: 356, post-reset max sample delta: 1.5\n')
+        self.assertTrue(errs, f'Expected plain decimal reset delta 1.5 to be kept and flagged, got {errs}')
+        self.assertTrue(any('1.5' in e for e in errs), f'Expected 1.5 in errors, got {errs}')
+
+    def test_hph_measured_drops_only_truncated_number_suffixes(self):
+        for tok in ('0.00e', '9.0e-', '1.'):
+            for label, row, line in (
+                ('block', self._BLK_ROW, f'         -> Max delta across block sizes: {tok}\n'),
+                ('reset', self._RST_ROW, f'         -> State bytes: 356, post-reset max sample delta: {tok}\n'),
+            ):
+                with self.subTest(label=label, tok=tok):
+                    errs = self._run(row, line)
+                    self.assertEqual(errs, [], f'Expected truncated token {tok!r} ({label}) to be dropped, got {errs}')
+
+
 if __name__ == '__main__':
     unittest.main(argv=sys.argv[:1], verbosity=2)
