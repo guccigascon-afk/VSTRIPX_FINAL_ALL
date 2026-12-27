@@ -596,6 +596,7 @@ def run_ngspice(text, workdir=None, allow_ngbehavior=None):
             if os.path.isfile(out_p):
                 with open(out_p, 'r', encoding='utf-8', errors='replace') as _fh:
                     cached_out = _fh.read()
+                guard_ngbehavior(cached_out, allowed=allow_ngbehavior)
                 if workdir is not None:
                     for fn in os.listdir(hit):
                         if fn in ('_READY', 'stdout.txt'):
