@@ -2,7 +2,7 @@ R&D: SOLVER KHỐI, SOUL-GAP, FUZZ, V-STRIP X                       nhánh rd/de
 Mọi số dưới đây có file raw trong thư mục này. Chỗ nào chưa có nguồn hoặc chưa đo được ghi là ĐOÁN hoặc CHƯA ĐO.
 
 KẾT LUẬN
-2A  Bộ giải tự tách mạch lớn thành khối. SSL G-Bus (11 cổng) nhanh hơn @CPU@, cùng nghiệm (null từ -157 dB), 0 mẫu hỏng. 1176LN không tách được có lợi: vẫn chạy đường cũ, không chậm đi.
+2A  Bộ giải tự tách mạch lớn thành khối. SSL G-Bus (11 cổng) nhanh hơn 1,35 lần ở 1 kHz và 1,8 đến 2,1 lần ở 15 kHz, cùng nghiệm (null từ -157 dB), 0 mẫu hỏng. 1176LN không tách được có lợi: vẫn chạy đường cũ, không chậm đi.
 2B  SSL (PR #67): nấc 2:1/4:1/10:1 thật ra nén 1,1:1 đến 1,3:1, và nhả nhanh gấp 4,5 lần số linh kiện. Cả hai do netlist thiếu tầng đệm. MU524: điểm triệt H3 là hai nguồn méo triệt nhau.
     1176: 4 dòng PROXY lõi từ CHƯA xóa được; nguồn hiện có chỉ cho biên dưới.
 2C  Bộ fuzz tìm ra 1 lỗi thật ở `dk bridge`: đổi chế độ sau khi vặn núm phát ra xung tới 6,3 lần toàn thang khi đầu vào im lặng. Có reproducer và bản vá riêng.
@@ -15,12 +15,18 @@ SSL: {D1,D2} -> {Q1} -> {Q2,Q3} -> {D3} -> {VCA}. Khối nào không hội tụ 
 Tách trong C++ lúc prepare(), không trong dk/setup.py như đề bài gợi ý: ma trận Km đổi theo núm nên lúc sinh code chưa biết khối.
 
 CPU, SSL G-Bus, ns mỗi mẫu, một kênh:
-@TABLE@
+  tín hiệu                   trước (feat 95345e4)   sau, tắt tách khối   sau, tách khối    nhanh hơn
+  96 kHz, 1 kHz, 1 V         1638                   1668                 1217              1,35 lần
+  96 kHz, 15 kHz, 3 V        3687                   3762                 1813              2,03 lần
+  192 kHz, 15 kHz, 3 V       3070                   3061                 1673              1,84 lần
+  Máy rảnh, ghim một nhân, nhỏ nhất của 6 vòng xen kẽ     raw: solver/cpu_ssl.txt
+  Biên dịch cứng cho đúng 11 cổng (GMK_DK_NV_ONLY): 1298 / 2877 / 2346 ns, vẫn chậm hơn tách khối.
+  1176LN, không tách, trước/sau: 572/607 ns (1 kHz), 1452/1419 và 1735/1810 ns (15 kHz): trong mức nhiễu.     raw: solver/cpu_ua1176.txt
 Sai số: null -157,2 đến -166,0 dB (1k/5k/15k, 192 kHz, 3 nấc), DC lệch tối đa 4,3e-11 V, ngspice lệch gain 0,0003 dB, hài lệch tối đa 0,27 dB, 0 mẫu hỏng     raw: ssl/verify_cpp_blocks_r2.txt
 Test: kit/tests/test_port_blocks.py (mạch một chiều, mạch hồi tiếp yếu 5 G, mạch vòng; núm đang vặn, reset, mono và stereo, 1 và 15 kHz ở 192 kHz).
 1176LN (12 cổng): tách 8+4 cho 846 so với 593 ns ở 1 kHz; tách 3 khối còn chậm hơn. Vòng nén hồi tiếp nối các khối với nhau, nên luật "khối lớn nhất không quá nửa số cổng" giữ nó ở bộ giải đặc.
 Lỗi gặp dọc đường, đã sửa trong cùng thay đổi: ngưỡng dừng Newton của VCA bỏ qua phần bão hòa tanh, vài mẫu đầu sau reset sai tới 0,25 %.
-Biến áp Chan có hysteresis: chưa có test riêng cho trường hợp lõi nằm trong một khối tách. Phải có trước khi merge.
+Biến áp Chan có hysteresis nằm trong khối tách, 15 kHz ở 192 kHz, 10 V: sai số -142,7 dB rms; mẫu tệ nhất 3,5e-6 của đỉnh (-109 dB), bộ giải đặc đang phát hành là 9,6e-6. Mẫu đơn này chưa đạt -120 dB ở cả hai bộ giải.
 
 ================================================================ 2B. SOUL-GAP
 --- SSL G-Bus: tỉ số nén (đọc netlist PR #67, không sửa nhánh đó)
