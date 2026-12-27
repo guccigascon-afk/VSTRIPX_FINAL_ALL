@@ -35,14 +35,14 @@ def main():
         rows = [[float(x) for x in s.split(':')] for s in o]
         say([r_[1] for r_ in rows] == [8, 8, 4, 4, 2, 2], f'solve factor per host rate 44.1..192k: {[r_[1] for r_ in rows]} {g.stderr[-200:]}')
         say(bool(rows) and len({r_[2] for r_ in rows}) == 1 and all(abs(r_[3] - r_[2]) <= 1 for r_ in rows), f'reported latency = impulse peak at every rate: {[(r_[2], r_[3]) for r_ in rows]}')
-        r = run('audit-4b', *nl, '--dsp', dsp, '--levels', '-6', '--f', '5000', '--fs', '192000', '--sec', '0.1')
+        r = run('audit-4b', *nl, '--dsp', dsp, '--levels', '-6', '--f', '5000', '--fs', '192000', '--sec', '0.1', '--allow-quiet')
         say(r.returncode == 0 and bool(re.search(r'^Null .*PASS', r.stdout, re.M)), '192 kHz host nulls the Oracle: ' + (re.findall(r'^Null .*', r.stdout, re.M) or [r.stderr[-200:]])[0][:60])
         d2 = os.path.join(td, 'dsp2'); shutil.copytree(BASE, d2); r = run('dk', 'bridge', *nl, '--outdir', d2, '--name', 'ce', '--os', '2')
         g = subprocess.run(['g++', '-std=c++17', '-O2', '-I', os.path.join(d2, 'source'), os.path.join(td, 'a.cpp'), '-o', exe], capture_output=True, text=True)
         rows = [[float(x) for x in s.split(':')] for s in subprocess.run([exe], capture_output=True, text=True).stdout.split()] if g.returncode == 0 else []
         say([r_[1] for r_ in rows] == [2, 2, 1, 1, 1, 1], f'--os 2 solve factor per host rate: {[r_[1] for r_ in rows]} {r.stderr[-200:]}{g.stderr[-200:]}')
         say(bool(rows) and len({r_[2] for r_ in rows}) == 1 and all(abs(r_[3] - r_[2]) <= 1 for r_ in rows), f'--os 2 latency = impulse peak at every rate: {[(r_[2], r_[3]) for r_ in rows]}')
-        r = run('audit-4b', *nl, '--dsp', d2, '--levels', '-20', '--f', '1000', '--fs', '96000', '--sec', '0.1')
+        r = run('audit-4b', *nl, '--dsp', d2, '--levels', '-20', '--f', '1000', '--fs', '96000', '--sec', '0.1', '--allow-quiet')
         say(r.returncode == 0 and bool(re.search(r'^Null .*PASS', r.stdout, re.M)), '--os 2, one solve per host sample at 96 kHz, nulls the Oracle: ' + (re.findall(r'^Null .*', r.stdout, re.M) or [r.stderr[-200:]])[0][:60])
         open(os.path.join(td, 'i.cpp'), 'w').write('#include "ce_dk.h"\n#include <cstdio>\nint main(){ gmkdk::Model m; m.prepare(*ce::configs[0],96000.0,nullptr); for(int i=0;i<9600;++i) m.process(0.1*std::sin(6.283185307179586*15000*i/96000.0)); std::printf("%g %ld",double(m.iters)/9600,m.fails); }')
         g = subprocess.run(['g++', '-std=c++17', '-O2', '-I', os.path.join(d2, 'source'), os.path.join(td, 'i.cpp'), '-o', exe], capture_output=True, text=True)

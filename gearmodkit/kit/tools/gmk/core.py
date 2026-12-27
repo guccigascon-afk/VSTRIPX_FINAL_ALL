@@ -695,7 +695,8 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
             bin_p = os.path.join(hit, 'bin')
             log_p = os.path.join(hit, 'log.txt')
             if os.path.isfile(bin_p) and os.path.isfile(log_p):
-                shutil.copy2(bin_p, out_exe)
+                shutil.copyfile(bin_p, out_exe)
+                os.utime(out_exe, None)
                 if os.name != 'nt':
                     os.chmod(out_exe, 0o755)
                 with open(log_p, 'r', encoding='utf-8', errors='replace') as _fh:
