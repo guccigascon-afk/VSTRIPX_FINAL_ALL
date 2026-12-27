@@ -1,10 +1,10 @@
-# cmd: python3 -I ../../../../../../wt-m2-readonly/gearmodkit/kit/tools/extra/wrapper_check.py dsp --juce /working_dir/c_bc4a9c285811bc79/deps/JUCE --root . --save evidence/wrapper.txt
-# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=642e0bf7 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=89a36137 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=367904a8 dsp/source/ua1176_dk.h=6b0329db spice/models.lib=be42ed27
-# vst3 UA1176LN.vst3 sha256 3438cb1d05dc1d1b
-# callback_rt sha256 bcc248cc
+# cmd: python3 -I ../../../../kit/tools/extra/wrapper_check.py dsp --juce /tmp/ext/JUCE --root . --save /tmp/logs/wrapper.txt
+# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=65493a03 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=c3eea31f dsp/source/ua1176_dk.h=3b78b1f8 spice/models.lib=095797a5
+# vst3 UA1176LN.vst3 sha256 0734290a439acdb5
+# callback_rt sha256 ac12ed34
 PLUGIN = ENGINE to the last bit: 50 settings of 8 control(s), stereo and mono, latency 79
 KNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults
 JUCE callback alloc=0 free=0 (external SC bus not exercised here)
 # callback_rt (rc 0)
-# took 916 s
+# took 23 s
 => PASS

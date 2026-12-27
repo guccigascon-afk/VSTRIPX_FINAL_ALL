@@ -79,7 +79,7 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 | 2N5457 (Q1) | xem dòng Q1 đầu bảng | 6: onsemi Fig. 3 | thẻ mẫu -1,2 V, `curve-check` trung vị 3,10 % | mở: D2 2N5457 UNVERIFIED: NGHE RA (`spice ac --sens 20%`, VTO 12,7 dB trước khi chỉnh R59) |
 | 2N3391 | BF, IS, VAF ± 20 %: BỎ QUA | 6: PN100A Fig. 1, 4 | hFE 414 (khớp Q4C, trong 250 đến 500) | đóng: D2 2N3391 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
 | Ngưỡng từng nấc của Rev D | chưa đo được: hãng chỉ in cho SN 7652+ (đầu vào op-amp) | 4: UREI SN 7652+ trang 2 | chưa dùng làm đích | mở |
-| CPU của bản 8x: 15 kHz ở 0,5 FS vượt 95 % một nhân | có: máy yếu sẽ rè | M2 runtime (`dsp/source/gmk_dk_runtime.h` `367904a8`, `nl=12` SIMD 12-port) hạ CPU 8x xuống 78,30 % @ 48k / 81,05 % @ 192k ≤ 95 %; thử đổi Q5→Q7 bị `os-pick` bác ở nấc ALL (+9,3 dB NMR), nên giữ `--linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9` | 8x M2 (`nl=12`, Q5 và Q8 hằng) | 27/12: bản Q5, Q8 hằng với thẻ `2N3707` cũ đo 84,44 % ở 15 kHz @ 48k; bỏ Q8 khỏi danh sách thì 151,84 %, vượt trần 95 % |
+| CPU của bản 8x: 15 kHz ở 0,5 FS vượt 95 % một nhân | có: máy yếu sẽ rè | M2 runtime (`dsp/source/gmk_dk_runtime.h` `367904a8`, `nl=12` SIMD 12-port) hạ CPU 8x xuống 78,30 % @ 48k / 81,05 % @ 192k ≤ 95 %; thử đổi Q5→Q7 bị `os-pick` bác ở nấc ALL (+9,3 dB NMR), nên giữ `--linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9` | 8x M2 (`nl=12`, Q5 và Q8 hằng) | 27/12: bản Q5, Q8 hằng với thẻ `2N3707` cũ đo 82,39 % ở 15 kHz @ 48k, 84,22 % @ 192k; bỏ Q8 khỏi danh sách thì 151,84 %, vượt trần 95 % |
 | Nhả hai chặng: giữ nén 1 s thì nhả 0,55 đến 3,3 s, giữ 0,1 s thì từ 87 ms; hãng in 50 ms đến 1,1 s | có | 1: sổ tay không in độ dài xung thử; C9 .22u nạp qua R6 + R7 4,4M | theo mạch | mở: ĐOÁN là điều kiện đo của hãng khác |
 | Bão hòa lõi T1 (bản sao Ko12: +8 dBm cho 2 % ở 30 Hz) | chưa đo; T1 làm việc dưới -19 dBu khi Input hết cỡ | 3: Kraftwerk Ko12, `sources/search_log.tsv` | không mô hình | mở |
 
@@ -135,7 +135,7 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 | 8x, bộ hằng cũ (Q5 hằng, trước M2) | R5 | stereo 58 / 61 / 83 / 125 % @ 48k | `os-pick --cpu-only` (trước M2) | os-pick sáu nấc đạt, xấu nhất ALL -0,4 dB |
 | 8x, M2 runtime, hằng CR1 Q14 Q2 Q3 Q7 Q8 Q9 (đã loại) | R5 | stereo 41,5 / 42,0 / 51,5 / 78,3 % @ 48k (81,05 % @ 192k) | `os-pick --cpu-only --dsp dsp`, `evidence/cpu_product.txt` | verify-cpp -131,2 đến -159,2 dB; **os-pick nấc ALL NMR +9,3 dB, trượt (loại, quay về hằng Q5)** |
 | 8x, thẻ `2N3707` mới, bỏ Q8 khỏi hằng (đã loại 27/12) | R5 | 15 kHz 151,84 % @ 48k | `os-pick --cpu-only --dsp dsp` | nấc ALL NMR -10,0 dB, đạt; CPU trượt |
-| 8x, thẻ `2N3707` cũ, hằng CR1 Q14 Q2 Q3 Q5 Q8 Q9 (Thang chọn 27/12) | R5 | 15 kHz 84,44 % @ 48k | `os-pick --cpu-only --dsp dsp`, `evidence/cpu_product.txt` | nấc ALL NMR -0,4 dB, đạt |
+| 8x, thẻ `2N3707` cũ, hằng CR1 Q14 Q2 Q3 Q5 Q8 Q9 (Thang chọn 27/12) | R5 | 44 / 45 / 55 / 82 % @ 48k (15 kHz 84,22 % @ 192k) | `os-pick --cpu-only --dsp dsp`, `evidence/cpu_product.txt` | nấc ALL NMR -0,4 dB, đạt |
 | 8x, thêm hằng Q10 | R5 | 49 / 50 / 65 / 95 % @ 48k | như trên | nấc ALL NMR +2,4 dB, trượt |
 | 8x, thêm hằng Q7 Q10 | R5 | 35 / 36 / 46 / 73 % @ 48k | như trên | nấc ALL NMR +5,3 dB, trượt |
 
