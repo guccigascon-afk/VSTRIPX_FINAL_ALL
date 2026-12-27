@@ -28,7 +28,6 @@ int main(int c,char**v){ gmkdk::Model m; m.prepare(*@NS@::configs[@IDX@],atof(v[
 RUN = r'''#include <cstdio>
 #include <cstdlib>
 #include <vector>
-#include <cmath>
 #include "@NS@_dk.h"
 int main(int c,char**v){ gmkdk::Model m; m.prepare(*@NS@::configs[@IDX@],atof(v[1]),nullptr); if(!m.tableOn()) return 3;
  for(int a=2;a+1<c;a+=2){ FILE*f=fopen(v[a],"rb"); std::vector<double> x; double u; while(fread(&u,8,1,f)==1) x.push_back(u); fclose(f); std::vector<double> y0(x.size()),y1(x.size());
