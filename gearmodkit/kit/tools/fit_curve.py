@@ -9,7 +9,7 @@ usage:
   python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--gm <gm_mu.csv>] [--fit-va LO,HI] [--fit-ia LO,HI] [--verify-spice]
       every fit: [--loss linear|soft_l1]   soft_l1 ignores a few badly digitized points; on clean data it raises the max error, so linear is the default
   python3 -I fit_curve.py sanitize <tube.sub|.lib|.inc> --out <FILE|->     (public PSpice/LTspice tube .SUBCKT -> plain ngspice syntax)
-  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
+  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|vca|ota|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
       every fit and verify: [--ia-min AMP]   points measured below AMP are dropped and counted (a tracer that prints 0.01 mA steps says nothing at 0.01 mA).
       Without it only points printed as 0 are dropped. verify still FAILs when the card is far from a dropped reading, and evidence made with
       readings left out by --ia-min does not give VERIFIED.
@@ -18,12 +18,16 @@ CSV columns (header/comments ignored; `,` `;` or tab between columns, `1,5` deci
   diode / zener: v_v, i_a               (zener includes negative V/I points for breakdown)
   bjt          : vbe_v, vce_v, ic_a, ib_a  (3 cols vbe,vce,ic also accepted if ib_a omitted)
   jfet         : vgs_v, vds_v, id_a
+  vca          : vin_v, ec_v, iout_a
+  ota          : vid_v, vabc_v, iout_a
   triode       : vg_v, va_v, ia_a
   triode --gm  : va_v, ia_a, gm_s, mu   (Gm and mu graph vs plate current; fitted together with the plate lines)
   pentode      : vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma
 """
 import math, os, re, shutil, subprocess, sys, tempfile
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I drops the script dir: `import dk_engine` / `gmk.core` must still resolve
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)   # -I drops the script dir: `import dk_engine` / `gmk.core` must still resolve
 try:
     import numpy as np
     from scipy.optimize import least_squares
@@ -38,9 +42,86 @@ _CSV_SCHEMAS = {
     'zener': 'v_v, i_a',
     'bjt': 'vbe_v, vce_v, ic_a[, ib_a]',
     'jfet': 'vgs_v, vds_v, id_a',
+    'vca': 'vin_v, ec_v, iout_a',
+    'ota': 'vid_v, vabc_v, iout_a',
     'triode': 'vg_v, va_v, ia_a',
     'pentode': 'vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma (filters quantity==Ia, converts mA->A)',
 }
+
+
+def _find_ngspice():
+    return shutil.which('ngspice_con') or shutil.which('ngspice')
+
+
+def _gmk_timeout():
+    return float(os.environ.get('GMK_TIMEOUT', '60') or '60')
+
+
+def _ngspice_failed(r):
+    if r.returncode > 1 or (r.returncode != 0 and 'error' in (r.stderr or '').lower()):
+        print(f'FAIL curve-check: ngspice exited with rc={r.returncode}: {(r.stderr or r.stdout).strip()[:200]}', file=sys.stderr)
+        return True
+    return False
+
+
+def _csv_schema_err(path, kind, min_cols, msg):
+    schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
+    sys.exit(f'FAIL {path}: {msg} (expected schema for {kind or "csv"}: {schema})')
+
+
+def _load_model_card(td, model_card, model_name, defaults):
+    import dk_engine as _dk
+    lib_p = os.path.join(td, f'{model_name.lower()}_tmp.lib')
+    with open(lib_p, 'w', encoding='utf-8') as fh:
+        fh.write(model_card + '\n')
+    cards = _dk.parse_models(lib_p)
+    p = dict(defaults)
+    p.update(cards[model_name.upper()][1])
+    return _dk, p
+
+
+def _eval_row(pt_lbl, meas, val, hfe_info=None):
+    if math.isnan(val):
+        return (pt_lbl, meas, float('nan'), float('nan'), float('nan'), None)
+    abs_e = val - meas
+    rel_e = abs(abs_e) / max(abs(meas), 1e-12) * 100.0
+    return (pt_lbl, meas, val, abs_e, rel_e, hfe_info)
+
+
+def _zener_df_dr_lines(ref, an, kn, card_p, vt):
+    """Emit forward diode + reverse-only breakdown branch matching gmk.spice (L31/L43)."""
+    isr_ = card_p['IBV'] * math.exp(-card_p['BV'] / (card_p['NBV'] * vt))
+    rs_ = card_p.get('RS', 0.0)
+    vb_ = card_p['NBV'] * vt
+    mid_ = f'{ref}_zr' if rs_ > 0.0 else kn
+    cj_ = ''.join(f' {k_}={card_p[k_]:g}' for k_ in ('CJO', 'VJ', 'M', 'TT') if card_p.get(k_))
+    out = [
+        f'.model {ref}_ZF D (IS={card_p["IS"]:g} N={card_p.get("N", 1.0):g} RS={rs_:g}{cj_ if card_p.get("CJO") else " CJO=10p"})',
+        f'D{ref}_F {an} {kn} {ref}_ZF',
+    ]
+    if rs_ > 0.0:
+        out.append(f'R{ref}_ZRS {kn} {mid_} {rs_:g}')
+    out.append(f'B{ref}_R {mid_} {an} I=({isr_:.6g})*(exp(min(max(V({mid_},{an}),0),{40 * vb_:.6g})/{vb_:.8g})-1)')
+    return out
+
+
+def _zener_verify_lines(model_name, model_card, td=None):
+    """Return (hdr_lines, split_used) for zener verify/fit: 2-branch DF+DR for BV < 3.3 V or low effective knee."""
+    import dk_engine as _dk
+    from gmk.spice import ZENER_KNEE_MIN, zener_knee
+    own_td = td is None
+    if own_td:
+        td = tempfile.mkdtemp(prefix='gmk_zen_')
+    try:
+        _, cd_ = _load_model_card(td, model_card, model_name, _dk.DIODE_DEF)
+    finally:
+        if own_td:
+            shutil.rmtree(td, ignore_errors=True)
+    bv_ = cd_.get('BV', 0.0)
+    xb_ = zener_knee(cd_)
+    if bv_ > 0.0 and cd_.get('NBV') and cd_.get('IBV') and cd_.get('IS') and (bv_ < 3.3 or (xb_ is not None and xb_ <= ZENER_KNEE_MIN)):
+        return _zener_df_dr_lines('1', 'a', '0', cd_, _dk.VT), True
+    return [model_card, f'D1 a 0 {model_name}'], False
 
 
 def _decimal_mark(toks, sep):
@@ -61,47 +142,27 @@ def _decimal_mark(toks, sep):
 def _num(t, mark): return float(t.replace('.', '').replace(',', '.') if mark == ',' else t.replace(',', ''))
 
 
-def welford_stats(vals):
-    """Online Welford mean and population variance -> (n, mean, var)."""
-    n = 0
-    mean = 0.0
-    m2 = 0.0
-    for x in vals:
-        xf = float(x)
-        n += 1
-        delta = xf - mean
-        mean += delta / n
-        m2 += delta * (xf - mean)
-    return n, mean, (m2 / n if n > 0 else 0.0)
-
-
-# uTracer GUI "Save Measurement Matrix" (.utd): uTracer3/3+ (Point Curve Ia Is Vg Va Vs Vf) or uTracer6 (+ optional Ig column)
-_UTD_HEAD = re.compile(r'\s*Point\s+Curve\s+Ia \(mA\)\s+Is \(mA\)(?:\s+Ig \(mA\))?\s+Vg \(V\)\s+Va \(V\)\s+Vs \(V\)', re.I)
+# uTracer GUI "Save Measurement Matrix" (.utd): space-padded columns Point Curve Ia Is Vg Va Vs Vf, currents in mA, decimal mark of the Windows locale
+_UTD_HEAD = re.compile(r'\s*Point\s+Curve\s+Ia \(mA\)\s+Is \(mA\)\s+Vg \(V\)\s+Va \(V\)\s+Vs \(V\)', re.I)
 
 
 def _read_utd(path, lines, kind):
-    cols = [c.lower() for c in re.sub(r'\(\w+\)', '', lines[0]).split()]
-    n_col = len(cols); lines = lines[1:]
+    if not lines or not lines[0].strip():
+        sys.exit(f'FAIL {path}: empty uTracer .utd table')
+    n_col = len(re.sub(r'\(\w+\)', '', lines[0]).split()); lines = lines[1:]
+    if n_col < 7:
+        sys.exit(f'FAIL {path}: uTracer .utd header has {n_col} column(s), expected at least 7')
     if kind not in ('triode', 'pentode', None): sys.exit(f'FAIL {path}: a uTracer .utd file holds tube curves, not --kind {kind}')
     rows = [l.split() for l in lines if l.strip()]
     bad = [r for r in rows if len(r) != n_col]                                          # one empty cell shifts every value after it
     if bad or not rows: sys.exit(f'FAIL {path}: {len(bad)} malformed row(s) of {len(rows)} in the uTracer table')
-    mark = ',' if any(',' in t for r in rows for t in r) else '.'                       # Visual Basic writes the locale's decimal mark and no thousands mark
-    col_idx = {name: idx for idx, name in enumerate(cols)}
-    for req in ('ia', 'vg', 'va', 'vs'):
-        if req not in col_idx:
-            sys.exit(f'FAIL {path}: missing column {req!r} in uTracer header')
-    i_ia, i_vg, i_va, i_vs = col_idx['ia'], col_idx['vg'], col_idx['va'], col_idx['vs']
-    i_ig = col_idx.get('ig')
-    try: v = np.array([[_num(t, mark) for t in r] for r in rows])
+    mark = _decimal_mark([t for r in rows for t in r[:7]], ';')                         # Visual Basic writes the locale's decimal mark; refuse mixed marks
+    try: v = np.array([[_num(t, mark) for t in r[:7]] for r in rows], dtype=float)
     except ValueError as e: sys.exit(f'FAIL {path}: {e}')
-    _read_csv.step = min(_tok_step(r[i_ia], mark, 1e-3) for r in rows)
-    ia, vg, va, vs = v[:, i_ia] * 1e-3, v[:, i_vg], v[:, i_va], v[:, i_vs]
-    ig = v[:, i_ig] * 1e-3 if i_ig is not None else None
-    _read_utd.last_ig = ig
-    _read_utd.last_stats = {'ia': welford_stats(ia)}
-    if ig is not None:
-        _read_utd.last_stats['ig'] = welford_stats(ig)
+    if not np.isfinite(v).all():
+        sys.exit(f'FAIL {path}: non-finite value in uTracer .utd table')
+    _read_csv.step = min(_tok_step(r[2], mark, 1e-3) for r in rows)
+    ia, vg, va, vs = v[:, 2] * 1e-3, v[:, 4], v[:, 5], v[:, 6]
     return np.c_[vg, vs, 0 * va, va, ia] if kind == 'pentode' else np.c_[vg, va, ia]
 
 
@@ -132,8 +193,10 @@ _PSPICE_FN = {'URAMP': (1, lambda x: f'max({x},0)'), 'LIMIT': (3, _limit), 'PWR'
 _PSPICE_CALL = re.compile(r'\b(' + '|'.join(_PSPICE_FN) + r')\s*[({]', re.I)
 
 
-def _pspice_calls(line):
+def _pspice_calls(line, _depth=0):
     """Rewrite the calls named in _PSPICE_FN, nested ones too. `LIMIT{a,b,c}` is the same call as `LIMIT(a,b,c)`."""
+    if _depth > 64:
+        sys.exit(f'FAIL sanitize: expression nesting too deep: {line.strip()[:120]}')
     m = _PSPICE_CALL.search(line)
     if not m: return line
     n, fn = _PSPICE_FN[m.group(1).upper()]
@@ -141,10 +204,13 @@ def _pspice_calls(line):
     for i in range(m.end(), len(line)):
         ch = line[i]
         depth += (ch in '({') - (ch in ')}')
-        if depth == 0 or (ch == ',' and depth == 1): args.append(_pspice_calls(line[start:i].strip())); start = i + 1
+        if depth < 0:
+            sys.exit(f'FAIL sanitize: unbalanced parentheses: {line.strip()[:120]}')
+        if depth == 0 or (ch == ',' and depth == 1):
+            args.append(_pspice_calls(line[start:i].strip(), _depth + 1)); start = i + 1
         if depth == 0:
             if len(args) != n: sys.exit(f'FAIL sanitize: {m.group(1)} with {len(args)} argument(s), expected {n}: {line.strip()[:120]}')
-            return line[:m.start()] + fn(*args) + _pspice_calls(line[i + 1:])
+            return line[:m.start()] + fn(*args) + _pspice_calls(line[i + 1:], _depth + 1)
     sys.exit(f'FAIL sanitize: unbalanced parentheses: {line.strip()[:120]}')
 
 
@@ -156,6 +222,10 @@ def sanitize_tube_subckt(text, dropped=None):
 
     Joins `+` lines first (calls and dropped cards may span lines), removes `;` comments, keeps only the cards in _KEEP_CARDS (no .LIB, .INC, .OPTIONS,
     analysis, .CONTROL block, .END), `^` -> `**`, and rewrites the functions of _PSPICE_FN. Dropped cards are appended to the list `dropped`."""
+    if text is None:
+        return ''
+    if not isinstance(text, str):
+        sys.exit(f'FAIL sanitize: expected text input, got {type(text).__name__}')
     drop = dropped if dropped is not None else []
     cards, in_control = [], False
     for raw in text.replace('\r\n', '\n').replace('\r', '\n').split('\n'):
@@ -170,11 +240,14 @@ def sanitize_tube_subckt(text, dropped=None):
             if i is None: sys.exit(f'FAIL sanitize: `+` line with nothing to continue: {s[:120]}')
             cards[i] += ' ' + s[1:].strip()
         else: cards.append(s)
+    if in_control:
+        sys.exit('FAIL sanitize: unclosed .CONTROL block (missing .ENDC)')
     out = []
     for c in cards:
         if c[0] == '*': out.append(c); continue
         if c[0] == '.':
-            word = re.match(r'\.\w*', c).group().upper()
+            wm = re.match(r'\.\w*', c)
+            word = wm.group().upper() if wm else '.'
             f = re.match(r'(?i)\.FUNC\s+(\w+)', c)
             if word == '.END': continue
             if word == '.PARAMS': word, c = '.PARAM', '.PARAM' + c[7:]                       # LTspice accepts both spellings
@@ -209,8 +282,7 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
             header = [p.lower() for p in parts]
             if ('point' in header or 'curve' in header) and 'quantity' not in header:
                 if not (kind == 'triode' and 'vg1_v' in header and 'va_v' in header and 'ia_ma' in header):
-                    schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
-                    sys.exit(f'FAIL {path}: incompatible named CSV columns {header} for --kind {kind or "csv"} (expected: {schema})')
+                    _csv_schema_err(path, kind, min_cols, f'incompatible named CSV columns {header}')
             continue
         if header and 'quantity' in header and 'current_ma' in header and 'va_v' in header:
             row_map = dict(zip(header, parts))
@@ -249,11 +321,9 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
         if rows and len(c) != len(rows[0]): bad_rows += 1; continue                      # one row without ib_a must not switch the hFE check off
         steps.append(_tok_step(parts[{'diode': 1, 'zener': 1, 'pentode': 4}.get(kind, min(2, len(c) - 1))], mark)); rows.append(c)
     if bad_rows > 0:
-        schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
-        sys.exit(f'FAIL {path}: {bad_rows} malformed/non-numeric row(s) found (expected schema for {kind or "csv"}: {schema})')
+        _csv_schema_err(path, kind, min_cols, f'{bad_rows} malformed/non-numeric row(s) found')
     if not rows:
-        schema = _CSV_SCHEMAS.get(kind, f'{min_cols} numeric columns')
-        sys.exit(f'FAIL {path}: no usable numeric rows found (expected schema for {kind or "csv"}: {schema})')
+        _csv_schema_err(path, kind, min_cols, 'no usable numeric rows found')
     _read_csv.step = min(steps)
     return _finite(path, np.array(rows, dtype=float))
 
@@ -303,7 +373,7 @@ def _run_wrdata_batch(ng, td, deck_lines, out_name='fit_out.txt', timeout=60.0):
 
 def fit_device(kind, d, pol='N', temp_c=27.0, loss='linear', f_scale=0.05):
     """d = rows of the CSV schema. -> ('NPN (IS=... )', worst relative error %, notes). Parameters the data cannot determine stay at a fixed value."""
-    ng = shutil.which('ngspice_con') or shutil.which('ngspice')
+    ng = _find_ngspice()
     if not ng:
         print(f'FAIL fit {kind}: ngspice not installed (it is the device model of the fit)', file=sys.stderr); sys.exit(3)
     typ, dev, spec = FIT_SPEC[kind]; typ = typ[pol.upper() == 'P']; two = kind in ('diode', 'zener'); fixed, notes = {}, []
@@ -319,15 +389,22 @@ def fit_device(kind, d, pol='N', temp_c=27.0, loss='linear', f_scale=0.05):
         if vc.max() < .3: fixed.update(IS=1e-14, N=1); notes.append('* WARN no forward points: IS and N are generic values, the forward drop is not fitted')
     free = [q for q in spec if q[0] not in fixed]
     lin = lambda x, q: math.log10(x) if q[4] else x
+    def _vals(x):
+        return {**fixed, **{q[0]: 10 ** y if q[4] else y for q, y in zip(free, x)}}
     def card(x):
-        val = {**fixed, **{q[0]: 10 ** y if q[4] else y for q, y in zip(free, x)}}
+        val = _vals(x)
         return f'{typ} (' + ' '.join(f'{q[0]}={val[q[0]]:.8g}' for q in spec if q[0] != 'ISE' and q[0] != 'NE' or val['ISE'] > 0) + ')'
-    to = float(os.environ.get('GMK_TIMEOUT') or 60)
+    to = _gmk_timeout()
     with tempfile.TemporaryDirectory(prefix='gmk_fit_') as td:
         def sim(x, fatal=True):
-            s = ['* fit', '.model M ' + card(x), dev, 'VC c 0 0', *([] if two else ['VB b 0 0']),
-                 f'.options tnom={temp_c:g} temp={temp_c:g} reltol=1e-6 abstol=1e-15',
-                 '.control', 'set numdgt=9', 'set wr_singlescale', 'set appendwrite']
+            if kind == 'zener' and _vals(x)['BV'] < 3.3:
+                import dk_engine as _dk
+                z_lines = _zener_df_dr_lines('1', 'c', '0', _vals(x), _dk.VT)
+                s = ['* fit (zener DF+DR)', *z_lines, 'VC c 0 0']
+            else:
+                s = ['* fit', '.model M ' + card(x), dev, 'VC c 0 0', *([] if two else ['VB b 0 0'])]
+            s += [f'.options tnom={temp_c:g} temp={temp_c:g} reltol=1e-6 abstol=1e-15',
+                  '.control', 'set numdgt=9', 'set wr_singlescale', 'set appendwrite']
             vec = 'i(vc)' if two else 'i(vc) i(vb)'
             for a, b in zip(vb, vc):
                 s += [*([] if two else [f'alter VB={a:.9g}']), f'alter VC={b:.9g}', 'op', f'wrdata fit_out.txt {vec}', 'destroy all']
@@ -556,11 +633,90 @@ def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None, check_p
 
 DEFAULT_MAX_ERR = 10.0     # = the VERIFIED bar of core.curve_evidence_err (max and median <= 10 %)
 
+def _build_verify_deck(td, kind, model_card, model_name, data, pol):
+    """Build (hdr_lines, ctrl_lines, eval_meta, exp_cols) for batched wrdata verification."""
+    ctrl_lines = ['set numdgt=9', 'set wr_singlescale', 'set appendwrite']
+    eval_meta = []
+    if kind in ('diode', 'zener'):
+        if kind == 'zener':
+            z_lines, _ = _zener_verify_lines(model_name, model_card, td)
+            hdr_lines = [*z_lines, 'V1 a 0 0']
+        else:
+            hdr_lines = [model_card, 'V1 a 0 0', f'D1 a 0 {model_name}']
+        for row in data:
+            vv, im = row[0], row[1]
+            ctrl_lines += [f'alter V1 = {vv:g}', 'op', 'wrdata ver_out.txt i(V1)', 'destroy all']
+            eval_meta.append((f'V={vv:g}V', im, None))
+        return hdr_lines, ctrl_lines, eval_meta, 1
+    if kind == 'bjt':
+        hdr_lines = [model_card, 'VB b 0 0', 'VC c 0 0', f'Q1 c b 0 {model_name}']
+        for row in data:
+            vbe, vce, icm = row[0], row[1], row[2]
+            ibm = row[3] if len(row) >= 4 else None
+            if pol.upper() == 'P' and vce > 0:
+                vbe, vce, icm = -abs(vbe), -abs(vce), -abs(icm)
+                if ibm is not None:
+                    ibm = -abs(ibm)
+            ctrl_lines += [f'alter VB = {vbe:g}', f'alter VC = {vce:g}', 'op', 'wrdata ver_out.txt i(VC) i(VB)', 'destroy all']
+            eval_meta.append((f'Vbe={vbe:g},Vce={vce:g}', icm, ibm))
+        return hdr_lines, ctrl_lines, eval_meta, 2
+    if kind == 'jfet':
+        hdr_lines = [model_card, 'VG g 0 0', 'VD d 0 0', f'J1 d g 0 {model_name}']
+        for row in data:
+            vgs, vds, idm = row[0], row[1], row[2]
+            if pol.upper() == 'P' and vds > 0:
+                vgs, vds, idm = abs(vgs), -abs(vds), -abs(idm)
+            ctrl_lines += [f'alter VG = {vgs:g}', f'alter VD = {vds:g}', 'op', 'wrdata ver_out.txt i(VD)', 'destroy all']
+            eval_meta.append((f'Vgs={vgs:g},Vds={vds:g}', idm, None))
+        return hdr_lines, ctrl_lines, eval_meta, 1
+    if kind == 'vca':
+        import dk_engine as _dk
+        from gmk.spice import _vca_gain_expr
+        _, vp = _load_model_card(td, model_card, model_name, _dk.VCA_DEF)
+        alpha = math.log(10.0) / (20.0 * vp['EC_MV'])
+        gain_e = _vca_gain_expr(alpha, 'ec', '0')
+        if vp['I_MAX'] > 0:
+            b_expr = f'{vp["I_MAX"]:g}*tanh(-(V(in,0)/{vp["R_IN"]:g})*{gain_e}/{vp["I_MAX"]:g})'
+        else:
+            b_expr = f'-(V(in,0)/{vp["R_IN"]:g})*{gain_e}'
+        hdr_lines = ['VIN in 0 0', 'VEC ec 0 0', 'VOUT out 0 0', f'R1_IN in 0 {vp["R_IN"]:g}', f'B1_OUT out 0 I={{{b_expr}}}']
+        for row in data:
+            vin, ec, im = row[0], row[1], row[2]
+            ctrl_lines += [f'alter VIN = {vin:g}', f'alter VEC = {ec:g}', 'op', 'wrdata ver_out.txt i(VOUT)', 'destroy all']
+            eval_meta.append((f'Vin={vin:g},Ec={ec:g}', im, None))
+        return hdr_lines, ctrl_lines, eval_meta, 1
+    if kind == 'ota':
+        import dk_engine as _dk
+        _, op = _load_model_card(td, model_card, model_name, _dk.OTA_DEF)
+        vt_a = op['N_ABC'] * _dk.VT
+        hdr_lines = [
+            'VIP ip 0 0', 'VABC iabc 0 0', 'VOUT out 0 0',
+            f'B1_ABC iabc 0 I={{ {op["IS_ABC"]:g}*(exp(min(V(iabc,0)/{vt_a:.12g},200))-1) }}',
+            f'B1_OUT out 0 I={{ -({op["IS_ABC"]:g}*(exp(min(V(iabc,0)/{vt_a:.12g},200))-1))*tanh(V(ip,0)/{2 * op["VT_OTA"]:.12g}) }}',
+        ]
+        for row in data:
+            vid, vabc, im = row[0], row[1], row[2]
+            ctrl_lines += [f'alter VIP = {vid:g}', f'alter VABC = {vabc:g}', 'op', 'wrdata ver_out.txt i(VOUT)', 'destroy all']
+            eval_meta.append((f'Vid={vid:g},Vabc={vabc:g}', im, None))
+        return hdr_lines, ctrl_lines, eval_meta, 1
+    import dk_engine as _dk
+    _, tp = _load_model_card(td, model_card, model_name, _dk.TRIODE_DEF)
+    b_expr = f'(V(p,0) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V(p,0)/{tp["KP"]:g})*ln(1+exp(min({tp["KP"]:g}*(1/{tp["MU"]:g}+V(g,0)/sqrt({tp["KVB"]:g}+V(p,0)*V(p,0))),50))),0),{tp["EX"]:g}) : 0'
+    hdr_lines = ['VG g 0 0', 'VP p 0 0', f'B1 p 0 I={{{b_expr}}}']
+    for row in data:
+        vg, va, iam = row[0], row[1], row[2]
+        ctrl_lines += [f'alter VG = {vg:g}', f'alter VP = {va:g}', 'op', 'wrdata ver_out.txt i(VP)', 'destroy all']
+        eval_meta.append((f'Vg={vg:g},Va={va:g}', iam, None))
+    return hdr_lines, ctrl_lines, eval_meta, 1
+
+
 def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0, max_err=None, max_cap=None, ia_min=None, step=0.0):
     """Run ngspice at every row of data and print raw comparison table against datasheet CSV."""
-    if not shutil.which('ngspice'):
+    ng = _find_ngspice()
+    if not ng:
         print('# NOT RUN: ngspice not installed')
         return
+    _to = _gmk_timeout()
     td = tempfile.mkdtemp(prefix='gmk_curve_')
     try:
         rows_out = []
@@ -580,10 +736,7 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
                 body_lines = [model_card, inst_line]
             else:
                 import dk_engine as _dk
-                lib_p = os.path.join(td, 'p.lib')
-                open(lib_p, 'w', encoding='utf-8').write(model_card + '\n')
-                cards = _dk.parse_models(lib_p)
-                pp = dict(_dk.PENTODE_DEF); pp.update(cards[model_name.upper()][1])
+                _, pp = _load_model_card(td, model_card, model_name, _dk.PENTODE_DEF)
                 b_expr = (
                     f'(V(p,0) > 0 && V(g2,0) > 1e-6) ? '
                     f'(1/{pp["KG1"]:g})*pwr(max((V(g2,0)/{pp["KP"]:g})*ln(1+exp(min({pp["KP"]:g}*(1/{pp["MU"]:g}+V(g1,0)/V(g2,0)),50))),0),{pp["EX"]:g})*atan(V(p,0)/{pp["KVB"]:g}) : 0'
@@ -636,12 +789,10 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
                 '',
             ])
             cir = os.path.join(td, 'pentode_batch.cir')
-            open(cir, 'w', encoding='utf-8').write(deck)
-            ng = shutil.which('ngspice_con') or shutil.which('ngspice')
-            _to = float(os.environ.get('GMK_TIMEOUT', '60') or '60')
+            with open(cir, 'w', encoding='utf-8') as fh:
+                fh.write(deck)
             r = _run_guarded(ng, cir, deck, td, _to)
-            if r.returncode > 1 or (r.returncode != 0 and 'error' in (r.stderr or '').lower()):
-                print(f'FAIL curve-check: ngspice exited with rc={r.returncode}: {(r.stderr or r.stdout).strip()[:200]}', file=sys.stderr)
+            if _ngspice_failed(r):
                 return False
             vals = []
             for l in r.stdout.splitlines():
@@ -654,59 +805,9 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             for idx, (vg1, vg2, vg3, va, iam) in enumerate(eval_rows):
                 pt_lbl = f'Vg1={vg1:g},Vg2={vg2:g},Va={va:g}' if n_pins == 4 else f'Vg1={vg1:g},Vg2={vg2:g},Vg3={vg3:g},Va={va:g}'
                 val = vals[idx] if idx < len(vals) else float('nan')
-                if math.isnan(val):
-                    rows_out.append((pt_lbl, iam, float('nan'), float('nan'), float('nan'), None))
-                else:
-                    abs_e = val - iam
-                    rel_e = abs(abs_e) / max(abs(iam), 1e-12) * 100.0
-                    rows_out.append((pt_lbl, iam, val, abs_e, rel_e, None))
+                rows_out.append(_eval_row(pt_lbl, iam, val))
         else:
-            ng = shutil.which('ngspice_con') or shutil.which('ngspice')
-            _to = float(os.environ.get('GMK_TIMEOUT', '60') or '60')
-            eval_meta = []
-            ctrl_lines = ['set numdgt=9', 'set wr_singlescale', 'set appendwrite']
-            if kind in ('diode', 'zener'):
-                hdr_lines = [model_card, 'V1 a 0 0', f'D1 a 0 {model_name}']
-                for row in data:
-                    vv, im = row[0], row[1]
-                    ctrl_lines += [f'alter V1 = {vv:g}', 'op', 'wrdata ver_out.txt i(V1)', 'destroy all']
-                    eval_meta.append((f'V={vv:g}V', im, None))
-                exp_cols = 1
-            elif kind == 'bjt':
-                hdr_lines = [model_card, 'VB b 0 0', 'VC c 0 0', f'Q1 c b 0 {model_name}']
-                for row in data:
-                    vbe, vce, icm = row[0], row[1], row[2]
-                    ibm = row[3] if len(row) >= 4 else None
-                    if pol.upper() == 'P' and vce > 0:
-                        vbe, vce, icm = -abs(vbe), -abs(vce), -abs(icm)
-                        if ibm is not None:
-                            ibm = -abs(ibm)
-                    ctrl_lines += [f'alter VB = {vbe:g}', f'alter VC = {vce:g}', 'op', 'wrdata ver_out.txt i(VC) i(VB)', 'destroy all']
-                    eval_meta.append((f'Vbe={vbe:g},Vce={vce:g}', icm, ibm))
-                exp_cols = 2
-            elif kind == 'jfet':
-                hdr_lines = [model_card, 'VG g 0 0', 'VD d 0 0', f'J1 d g 0 {model_name}']
-                for row in data:
-                    vgs, vds, idm = row[0], row[1], row[2]
-                    if pol.upper() == 'P' and vds > 0:
-                        vgs, vds, idm = abs(vgs), -abs(vds), -abs(idm)
-                    ctrl_lines += [f'alter VG = {vgs:g}', f'alter VD = {vds:g}', 'op', 'wrdata ver_out.txt i(VD)', 'destroy all']
-                    eval_meta.append((f'Vgs={vgs:g},Vds={vds:g}', idm, None))
-                exp_cols = 1
-            else:
-                import dk_engine as _dk
-                lib_p = os.path.join(td, 't.lib')
-                with open(lib_p, 'w', encoding='utf-8') as fh:
-                    fh.write(model_card + '\n')
-                cards = _dk.parse_models(lib_p)
-                tp = dict(_dk.TRIODE_DEF); tp.update(cards[model_name.upper()][1])
-                b_expr = f'(V(p,0) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V(p,0)/{tp["KP"]:g})*ln(1+exp(min({tp["KP"]:g}*(1/{tp["MU"]:g}+V(g,0)/sqrt({tp["KVB"]:g}+V(p,0)*V(p,0))),50))),0),{tp["EX"]:g}) : 0'
-                hdr_lines = ['VG g 0 0', 'VP p 0 0', f'B1 p 0 I={{{b_expr}}}']
-                for row in data:
-                    vg, va, iam = row[0], row[1], row[2]
-                    ctrl_lines += [f'alter VG = {vg:g}', f'alter VP = {va:g}', 'op', 'wrdata ver_out.txt i(VP)', 'destroy all']
-                    eval_meta.append((f'Vg={vg:g},Va={va:g}', iam, None))
-                exp_cols = 1
+            hdr_lines, ctrl_lines, eval_meta, exp_cols = _build_verify_deck(td, kind, model_card, model_name, data, pol)
             deck_lines = [
                 '* verify (batched wrdata)',
                 f'.option tnom={temp_c:g}',
@@ -724,8 +825,7 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             except subprocess.TimeoutExpired:
                 print(f'FAIL timeout after {_to:g}s (ngspice)', file=sys.stderr)
                 sys.exit(3)
-            if r.returncode > 1 or (r.returncode != 0 and 'error' in (r.stderr or '').lower()):
-                print(f'FAIL curve-check: ngspice exited with rc={r.returncode}: {(r.stderr or r.stdout).strip()[:200]}', file=sys.stderr)
+            if _ngspice_failed(r):
                 return False
             if mat.shape != (len(eval_meta), exp_cols):              # a point that does not converge writes no row: the rows left cannot be tied to their points
                 print(f'# ngspice wrote {mat.shape[0]} of {len(eval_meta)} points: {(r.stderr or r.stdout).strip()[-200:]}')
@@ -733,18 +833,13 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             for (pt_lbl, meas, ibm), i_row in zip(eval_meta, -mat):       # i(V) flows into the + terminal: device current = -i(V)
                 has_hfe = (kind == 'bjt' and ibm is not None and abs(ibm) > 0)
                 val, ib_val = float(i_row[0]), float(i_row[-1])
-                if math.isnan(val):
-                    rows_out.append((pt_lbl, meas, float('nan'), float('nan'), float('nan'), None))
-                    continue
-                abs_e = val - meas
-                rel_e = abs(abs_e) / max(abs(meas), 1e-12) * 100.0
                 hfe_info = None
-                if has_hfe:
+                if has_hfe and not math.isnan(val):
                     hfe_ds = abs(meas / ibm)
                     hfe_sp = abs(val / ib_val) if abs(ib_val) > 1e-18 else float('nan')
                     hfe_re = abs(hfe_sp - hfe_ds) / max(hfe_ds, 1e-12) * 100.0 if not math.isnan(hfe_sp) else float('nan')
                     hfe_info = (hfe_ds, hfe_sp, hfe_re)
-                rows_out.append((pt_lbl, meas, val, abs_e, rel_e, hfe_info))
+                rows_out.append(_eval_row(pt_lbl, meas, val, hfe_info))
         n_all = len(rows_out)
         if any(math.isnan(r[2]) for r in rows_out):                  # before any point is dropped: a point without a value is never "too small to matter"
             print(f'FAIL curve-check: ngspice returned no value at {sum(math.isnan(r[2]) for r in rows_out)}/{n_all} points')
@@ -806,7 +901,6 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
 
 def _refuse_by_eye(csv_p):
     if not os.path.isfile(csv_p): return                     # the reader reports a missing file
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from gmk.core import digitizer_error
     e = digitizer_error(csv_p)
     if e: print('FAIL ' + e, file=sys.stderr); sys.exit(1)
@@ -853,7 +947,6 @@ def main():
             print('FAIL fit_curve.py verify requires --out <path> (or --out - to skip writing evidence)', file=sys.stderr)
             sys.exit(2)
         lib_p, mname, csv_p = pos
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import dk_engine as _dk
         from gmk.core import card_sha, csv_method, json_schema_v1, sha as _sha
         _refuse_by_eye(csv_p)
