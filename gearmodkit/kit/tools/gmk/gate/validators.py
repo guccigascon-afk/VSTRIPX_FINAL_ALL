@@ -600,3 +600,4 @@ def release_verdict_bad(path, decisions_text, cited=False):
     fsha = sha(path, 8)
     if _has_valid_accept(path, decisions_text): return []     # 0.16.32: the one ACCEPT parser (approvals.py)
     return [f'{bn} holds {len(hits)} failing verdict line(s) (e.g. {hits[0][:60]!r}); fix it or write `ACCEPT {bn} sha256={fsha}: <reason>` in the last block of DECISIONS.md']
+
