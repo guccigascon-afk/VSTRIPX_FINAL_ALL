@@ -79,7 +79,7 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 | 2N5457 (Q1) | xem dòng Q1 đầu bảng | 6: onsemi Fig. 3 | thẻ mẫu -1,2 V, `curve-check` trung vị 3,10 % | mở: D2 2N5457 UNVERIFIED: NGHE RA (`spice ac --sens 20%`, VTO 12,7 dB trước khi chỉnh R59) |
 | 2N3391 | BF, IS, VAF ± 20 %: BỎ QUA | 6: PN100A Fig. 1, 4 | hFE 414 (khớp Q4C, trong 250 đến 500) | đóng: D2 2N3391 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
 | Ngưỡng từng nấc của Rev D | chưa đo được: hãng chỉ in cho SN 7652+ (đầu vào op-amp) | 4: UREI SN 7652+ trang 2 | chưa dùng làm đích | mở |
-| CPU của bản 8x: 15 kHz ở 0,5 FS vượt 95 % một nhân | có: máy yếu sẽ rè | M2 runtime (`gmk_dk_runtime.h` `367904a8`, `nl=12` SIMD 12-port) hạ CPU 8x xuống 78,30 % @ 48k / 81,05 % @ 192k ≤ 95 %; thử đổi Q5→Q7 bị `os-pick` bác ở nấc ALL (+9,3 dB NMR), nên giữ `--linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9` | 8x M2 (`nl=12`, Q5 hằng) | cần chạy lại chuỗi devbox (`dk bridge` + `os-pick` + `audit-4b` + `cpu-only` + `hph` + `pluginval --vst3validator`) với Q5 hằng |
+| CPU của bản 8x: 15 kHz ở 0,5 FS vượt 95 % một nhân | có: máy yếu sẽ rè | M2 runtime (`dsp/source/gmk_dk_runtime.h` `367904a8`, `nl=12` SIMD 12-port) hạ CPU 8x xuống 78,30 % @ 48k / 81,05 % @ 192k ≤ 95 %; thử đổi Q5→Q7 bị `os-pick` bác ở nấc ALL (+9,3 dB NMR), nên giữ `--linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9` | 8x M2 (`nl=12`, Q5 hằng) | cần chạy lại chuỗi devbox (`dk bridge` + `os-pick` + `audit-4b` + `cpu-only` + `hph` + `pluginval --vst3validator`) với Q5 hằng |
 | Nhả hai chặng: giữ nén 1 s thì nhả 0,55 đến 3,3 s, giữ 0,1 s thì từ 87 ms; hãng in 50 ms đến 1,1 s | có | 1: sổ tay không in độ dài xung thử; C9 .22u nạp qua R6 + R7 4,4M | theo mạch | mở: ĐOÁN là điều kiện đo của hãng khác |
 | Bão hòa lõi T1 (bản sao Ko12: +8 dBm cho 2 % ở 30 Hz) | chưa đo; T1 làm việc dưới -19 dBu khi Input hết cỡ | 3: Kraftwerk Ko12, `sources/search_log.tsv` | không mô hình | mở |
 
@@ -91,7 +91,7 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 |---|---|---|---|
 | Q5 | 2N3707 → 2N3707_LOW | — | R-10743 ghi chú 1: Q5 và Q6 ghép hFE thấp với cao; Bf=200 (< 250 theo R-10743 ghi chú 1; TI/Central Semi hFE 100–400; 22/22 op-compare PASS, WHTBLK +2,1178 V) |
 | R59 | 2k → 2k@506 | — | Q bias: vặn tới khi đầu ra giảm 1 dB (UREI SN 7652+ trang 20, PDF 23; UA 2002 trang 5); mô hình giảm 0,9 dB |
-| R86 | 100 → 100@30 | — | BOM ghi DISTORTION TRIM; 500 Hz, -30 dBu, vặn tới méo nhỏ nhất (sources/ev/S014.txt, trang hiệu chỉnh Hairball): H2 thấp nhất ở 30 ohm |
+| R86 | 100 → 100@30 | — | BOM ghi DISTORTION TRIM; 500 Hz, -30 dBu, vặn tới méo nhỏ nhất (sources/ev/S022.txt, trang hiệu chỉnh Hairball): H2 thấp nhất ở 30 ohm |
 
 - Kết quả: `evidence/anchor_main.txt` PASS 4/4: THD 0,077 % ở +22 dBm (đích không quá 0,5 %), gain 44,3 dB (đích 45 ± 1), 20 Hz và 20 kHz trong ± 1 dB. Trước/sau: `evidence/ear_R2_cal.txt` (nghe ra: gain giảm 0,93 dB, H3 ở +22 dBm); điểm DC 22/22 (`op_args`)
 - Phương án đã bỏ: để R86 giữa hành trình (THD 0,598 %, anchor FAIL); thẻ 2N3053 ở 25 °C (điểm DC Q5B, Q6B, WHTBLK lệch)
@@ -123,7 +123,7 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 
 - Kết quả: đáp tuyến trùng R4 ở ba vị trí đối xứng (`evidence/r5_same_as_r4.txt`); núm đổi gain plugin 29,12 thành 44,27 dB (`work/logs`, probe_gain2)
 - Bằng chứng DSP: `evidence/audit_diff.txt`, `evidence/verify_cpp.txt`, `evidence/anchor_main.txt`, `evidence/os_pick_UA1176LN_R5_IN_OUT_ALL-OFF-R12-R20-R4-R8_9f7a81c2.txt`, `evidence/audit4b.txt`, `evidence/audit4b_pots.txt`, `evidence/cpu_product.txt`, `evidence/wrapper.txt`, `evidence/pluginval.txt`, `evidence/hph.txt`
-- Trạng thái M2 (`93ad284`): runtime `gmk_dk_runtime.h` (`367904a8`) hạ CPU 8x `nl=12` xuống 78,30 % @ 48k / 81,05 % @ 192k (≤ 95 %) và `wrapper_check.py` xác nhận `JUCE callback alloc=0 free=0`. Lưu ý: bản thử `--linearize CR1,Q14,Q2,Q3,Q7,Q8,Q9` bị `os-pick` bác ở nấc ALL (+9,3 dB NMR), nên cần giữ `--linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9` khi chạy lại chuỗi phát hành trên devbox (có `hph` GLIBC ≥ 2.38 và `vst3validator`)
+- Trạng thái M2 (`93ad284`): runtime `dsp/source/gmk_dk_runtime.h` (`367904a8`) hạ CPU 8x `nl=12` xuống 78,30 % @ 48k / 81,05 % @ 192k (≤ 95 %) và `wrapper_check.py` xác nhận `JUCE callback alloc=0 free=0`. Lưu ý: bản thử `--linearize CR1,Q14,Q2,Q3,Q7,Q8,Q9` bị `os-pick` bác ở nấc ALL (+9,3 dB NMR), nên cần giữ `--linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9` khi chạy lại chuỗi phát hành trên devbox (có `hph` GLIBC ≥ 2.38 và `vst3validator`)
 - Phương án đã bỏ: giữ R4 (núm chết)
 
 ## CPU (mỗi phiên bản DSP, cùng máy)
