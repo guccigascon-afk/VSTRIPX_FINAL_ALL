@@ -204,11 +204,18 @@ def dk_setup(net, opt, prune_dead=True):
         else:
             ecp_, _, ecn_ = sl_s.partition(',')
             ecp_, ecn_ = ecp_.strip(), (ecn_.strip() or None)
-        if not ecp_ or (ix(ecp_) < 0 and (not ecn_ or ix(ecn_) < 0)):
+        nodes = m['nodes']
+        if not ecp_ or (ecp_ not in nodes and ecp_ not in gnd):
             sys.exit(f'FAIL --stereo-link {sl_!r}: control node {ecp_!r} not found in circuit')
+        if ecn_ and ecn_ not in nodes and ecn_ not in gnd:
+            sys.exit(f'FAIL --stereo-link {sl_!r}: reference node {ecn_!r} not found in circuit')
+        iecp = nodes.get(ecp_, -1)
+        iecn = nodes.get(ecn_, -1) if ecn_ else -1
+        if iecp < 0 and iecn < 0:
+            sys.exit(f'FAIL --stereo-link {sl_!r}: control node(s) resolve to ground only')
         bEc = np.zeros(m['M'])
-        if ix(ecp_) >= 0: bEc[ix(ecp_)] = 1.0
-        if ecn_ and ix(ecn_) >= 0: bEc[ix(ecn_)] = -1.0
+        if iecp >= 0: bEc[iecp] = 1.0
+        if iecn >= 0: bEc[iecn] = -1.0
     f = float(opt['--f']); ppc = int(opt['--ppc']) if opt['--ppc'] != 'auto' else max(256, math.ceil(192000 / f))
     model = dk.NLModel(m, Nv, Ni, devs, f * ppc)
     bias = None

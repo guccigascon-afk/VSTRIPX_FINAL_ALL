@@ -127,7 +127,7 @@ def dk_bridge(net, opt):
     dk_type = 'gmkdk::InnerSteps' if use_inner else 'gmkdk::Model'
     m_acc = '.model' if use_inner else ''
     sc_define = '\n#define GMK_DK_BRIDGE_SC 1' if stereo_link else ''
-    sc_param = 'sc' if stereo_link else '/*sc*/'
+    sc_param = 'sc' if use_sc_det else '/*sc*/'
     sc_struct = """    struct SidechainDetector {
         double env = 0.0, atk = 0.0, rel = 0.0;
         void prepare(double fs) noexcept {
@@ -147,24 +147,32 @@ def dk_bridge(net, opt):
 """ if use_sc_det else ''
     sc_prepare = '        sc_.prepare(rate * sub);\n' if use_sc_det else ''
     sc_reset = '        sc_.reset();\n' if use_sc_det else ''
-    _ec_line = '                    const double ec = sc_.process(xSc * kVfsIn);\n' if use_sc_det else ''
-    _ec_arg = 'ec' if use_sc_det else 'xSc * kVfsIn'
-    sc_set_stereo = (
-        '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
-        + _ec_line
-        + f'                    m0{m_acc}.setEc({_ec_arg}); m1{m_acc}.setEc({_ec_arg});\n'
-    ) if stereo_link else ''
-    sc_set_stereo_fade = (
-        '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
-        + _ec_line
-        + f'                    m0{m_acc}.setEc({_ec_arg}); m1{m_acc}.setEc({_ec_arg}); p0{m_acc}.setEc({_ec_arg}); p1{m_acc}.setEc({_ec_arg});\n'
-    ) if stereo_link else ''
-    sc_set_mono = (
-        '                    const double xSc = (sc && sc != input) ? double(sc[0]) : double(u[c][k]);\n'
-        + _ec_line
-        + f'                    dk_[size_t(c)][size_t(cfg_)]{m_acc}.setEc({_ec_arg});\n'
-        + f'                    if (fading) dk_[size_t(c)][size_t(prevCfg_)]{m_acc}.setEc({_ec_arg});\n'
-    ) if stereo_link else ''
+    if use_sc_det:
+        sc_set_stereo = (
+            '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
+            '                    const double ec = sc_.process(xSc * kVfsIn);\n'
+            f'                    m0{m_acc}.setEc(ec); m1{m_acc}.setEc(ec);\n'
+        )
+        sc_set_stereo_fade = (
+            '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
+            '                    const double ec = sc_.process(xSc * kVfsIn);\n'
+            f'                    m0{m_acc}.setEc(ec); m1{m_acc}.setEc(ec); p0{m_acc}.setEc(ec); p1{m_acc}.setEc(ec);\n'
+        )
+        sc_set_mono = (
+            '                    const double xSc = (sc && sc != input) ? double(sc[0]) : double(u[c][k]);\n'
+            '                    const double ec = sc_.process(xSc * kVfsIn);\n'
+            f'                    dk_[size_t(c)][size_t(cfg_)]{m_acc}.setEc(ec);\n'
+            f'                    if (fading) dk_[size_t(c)][size_t(prevCfg_)]{m_acc}.setEc(ec);\n'
+        )
+    elif stereo_link:
+        sc_set_stereo = f'                    m0{m_acc}.setEc(0.0); m1{m_acc}.setEc(0.0);\n'
+        sc_set_stereo_fade = f'                    m0{m_acc}.setEc(0.0); m1{m_acc}.setEc(0.0); p0{m_acc}.setEc(0.0); p1{m_acc}.setEc(0.0);\n'
+        sc_set_mono = (
+            f'                    dk_[size_t(c)][size_t(cfg_)]{m_acc}.setEc(0.0);\n'
+            f'                    if (fading) dk_[size_t(c)][size_t(prevCfg_)]{m_acc}.setEc(0.0);\n'
+        )
+    else:
+        sc_set_stereo = sc_set_stereo_fade = sc_set_mono = ''
     inner_set = '                ch[size_t(k)].steps = kInnerSteps;\n' if use_inner else ''
     comp_h = os.path.join(src_dir, 'CompModel.h')
     open(comp_h, 'w', encoding='utf8').write(f"""#pragma once
@@ -458,4 +466,3 @@ private:
 """)
     print(f'dk bridge: CompModel.h + {ns_}_dk.h + gmk_dk_runtime.h -> {src_dir}')
     if not opt.get('--os'): print('dk bridge: no --os given = 8x, 2-4 times the CPU many circuits need: run `gmk.py os-pick` with the same options and bridge again with the --os it prints')
-
