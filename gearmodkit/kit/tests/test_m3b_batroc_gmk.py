@@ -96,5 +96,37 @@ class TestBatrocGates(unittest.TestCase):
             shutil.rmtree(td, ignore_errors=True)
 
 
+    def test_sources_audit_batroc_strict_flag_and_default_warn(self):
+        import subprocess
+        td = tempfile.mkdtemp(prefix='gmk_batroc_strict_')
+        try:
+            os.makedirs(os.path.join(td, 'sources', 'ev'), exist_ok=True)
+            body = '# source: https://samehost.org/p1\n# body_sha=' + hashlib.sha256(b'THD 0.1% at 1kHz').hexdigest() + '\n# ---\nTHD 0.1% at 1kHz\n'
+            ev1 = os.path.join(td, 'sources', 'ev', 'S001.txt')
+            ev2 = os.path.join(td, 'sources', 'ev', 'S002.txt')
+            with open(ev1, 'w', encoding='utf-8') as fh: fh.write(body)
+            with open(ev2, 'w', encoding='utf-8') as fh: fh.write(body.replace('p1', 'p2'))
+            with open(ev1, 'rb') as fh: h1 = hashlib.sha256(fh.read()).hexdigest()
+            with open(ev2, 'rb') as fh: h2 = hashlib.sha256(fh.read()).hexdigest()
+            with open(os.path.join(td, 'sources', 'search_log.tsv'), 'w', encoding='utf-8') as fh:
+                fh.write(
+                    f'S001\tbench\thttps://samehost.org/p1\tOPENED\t2026-12-27\tsources/ev/S001.txt\t{h1}\tFOUND\ttool=kit-fetch\n'
+                    f'S002\tweb\thttps://samehost.org/p2\tOPENED\t2026-12-27\tsources/ev/S002.txt\t{h2}\tFOUND\ttool=kit-fetch\n'
+                )
+            _, bad_default = gmk_sources._sources_audit(td)
+            self.assertFalse(any('GATE_LINEAGE_INDEPENDENCE' in b for b in bad_default), bad_default)
+            _, bad_strict = gmk_sources._sources_audit(td, batroc_strict=True)
+            self.assertTrue(any('GATE_LINEAGE_INDEPENDENCE' in b for b in bad_strict), bad_strict)
+            gmk_py = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'tools', 'gmk.py'))
+            r_def = subprocess.run([sys.executable, '-X', 'utf8', '-I', gmk_py, 'sources', 'audit', '--root', td],
+                                   capture_output=True, text=True, encoding='utf-8', errors='replace')
+            self.assertIn('WARN GATE_LINEAGE_INDEPENDENCE', r_def.stdout)
+            r_str = subprocess.run([sys.executable, '-X', 'utf8', '-I', gmk_py, 'sources', 'audit', '--batroc-strict', '--root', td],
+                                   capture_output=True, text=True, encoding='utf-8', errors='replace')
+            self.assertEqual(r_str.returncode, 1)
+            self.assertIn('FAIL GATE_LINEAGE_INDEPENDENCE', r_str.stdout)
+        finally:
+            shutil.rmtree(td, ignore_errors=True)
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0]], verbosity=2)

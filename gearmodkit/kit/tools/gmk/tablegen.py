@@ -28,6 +28,7 @@ int main(int c,char**v){ gmkdk::Model m; m.prepare(*@NS@::configs[@IDX@],atof(v[
 RUN = r'''#include <cstdio>
 #include <cstdlib>
 #include <vector>
+#include <cmath>
 #include "@NS@_dk.h"
 int main(int c,char**v){ gmkdk::Model m; m.prepare(*@NS@::configs[@IDX@],atof(v[1]),nullptr); if(!m.tableOn()) return 3;
  for(int a=2;a+1<c;a+=2){ FILE*f=fopen(v[a],"rb"); std::vector<double> x; double u; while(fread(&u,8,1,f)==1) x.push_back(u); fclose(f); std::vector<double> y0(x.size()),y1(x.size());
@@ -55,9 +56,9 @@ def compiler():
 def _cc(cxx, src, exe, inc, extra=()):
     from gmk import cache as _gmk_cache
     fl = ['-O2', '-std=c++17', *extra]
-    ckey = _gmk_cache.cpp_build_key(os.path.basename(cxx), fl, (), src, (inc,)) if _gmk_cache.enabled() else None
+    ckey = _gmk_cache.cpp_build_key(_gmk_cache.tool_id(cxx), fl, (), src, (inc,)) if _gmk_cache.enabled() else None
     if ckey:
-        hit = _gmk_cache.get_dir('cpp', ckey)
+        hit = _gmk_cache.get_dir('cpp', ckey, required=('bin',))
         if hit and os.path.isfile(os.path.join(hit, 'bin')):
             shutil.copy2(os.path.join(hit, 'bin'), exe)
             if os.name != 'nt':

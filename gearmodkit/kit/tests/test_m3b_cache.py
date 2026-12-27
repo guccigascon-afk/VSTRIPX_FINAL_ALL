@@ -100,5 +100,87 @@ class TestGmkCache(unittest.TestCase):
         self.assertIsNone(gmk_cache.get_dir('unit', 'any_key'))
 
 
+    def test_spice_cache_hit_runs_review_job(self):
+        from unittest import mock
+        from gmk import spice as gmk_spice
+        deck = '* test\nR1 1 0 10k\n.op\n.end\n'
+        fake_ng = os.path.join(self.td, 'ngspice')
+        with open(fake_ng, 'wb') as fh:
+            fh.write(b'#!/bin/sh\necho fake\n')
+        ng_id = gmk_cache.tool_id(fake_ng)
+        key = gmk_cache.spice_cache_key(deck, ngspice_id=ng_id)
+        bad_log = 'Circuit: * test\nWarning: singular matrix: check nodes\n'
+        gmk_cache.put_dir('ngspice', key, {'stdout.txt': bad_log.encode('utf-8'), 'extra.txt': b'abc'})
+        wd = os.path.join(self.td, 'wd_hit')
+        os.makedirs(wd, exist_ok=True)
+        with mock.patch.object(gmk_spice, 'ngspice_bin', return_value=fake_ng), \
+             mock.patch.object(gmk_spice, 'run_cmd') as m_run:
+            with self.assertRaises(SystemExit) as ctx:
+                gmk_spice.run_ngspice(deck, workdir=wd)
+            self.assertIn('review_job', str(ctx.exception))
+            m_run.assert_not_called()
+            self.assertEqual(os.listdir(wd), [])
+
+    def test_tool_id_distinguishes_different_binaries_same_basename(self):
+        b1_dir = os.path.join(self.td, 'v1')
+        b2_dir = os.path.join(self.td, 'v2')
+        os.makedirs(b1_dir); os.makedirs(b2_dir)
+        b1 = os.path.join(b1_dir, 'ngspice')
+        b2 = os.path.join(b2_dir, 'ngspice')
+        with open(b1, 'wb') as fh: fh.write(b'binary-v1')
+        with open(b2, 'wb') as fh: fh.write(b'binary-v2')
+        id1 = gmk_cache.tool_id(b1)
+        id2 = gmk_cache.tool_id(b2)
+        self.assertNotEqual(id1, id2)
+        deck = '* test\nR1 1 0 10k\n.end\n'
+        self.assertNotEqual(
+            gmk_cache.spice_cache_key(deck, ngspice_id=id1),
+            gmk_cache.spice_cache_key(deck, ngspice_id=id2),
+        )
+
+    def test_normalize_spice_deck_single_quoted_unquoted_and_lib(self):
+        d1 = os.path.join(self.td, 'inc1')
+        d2 = os.path.join(self.td, 'inc2')
+        os.makedirs(d1); os.makedirs(d2)
+        body = '.model D1 D (IS=1e-14)\n'
+        f1 = os.path.join(d1, 'a.lib'); f2 = os.path.join(d2, 'b.lib')
+        with open(f1, 'w', encoding='utf-8') as fh: fh.write(body)
+        with open(f2, 'w', encoding='utf-8') as fh: fh.write(body)
+        for fmt in ('.include "{p}"', ".include '{p}'", '.include {p}', '.inc {p}', '.lib "{p}" TT', ".lib '{p}' TT", '.lib {p} TT'):
+            n1 = gmk_cache.normalize_spice_deck(fmt.format(p=f1) + '\n.end\n')
+            n2 = gmk_cache.normalize_spice_deck(fmt.format(p=f2) + '\n.end\n')
+            self.assertEqual(n1, n2, fmt)
+            self.assertNotIn(f1, n1, fmt)
+            self.assertIn('sha256:', n1, fmt)
+
+    def test_get_dir_invalidates_missing_or_truncated_cached_file(self):
+        d = gmk_cache.put_dir('unit', 'integ_key', {'out.txt': b'hello world'})
+        self.assertIsNotNone(d)
+        self.assertEqual(gmk_cache.get_dir('unit', 'integ_key'), d)
+        with open(os.path.join(d, 'out.txt'), 'wb') as fh:
+            fh.write(b'')
+        self.assertIsNone(gmk_cache.get_dir('unit', 'integ_key'))
+        os.remove(os.path.join(d, 'out.txt'))
+        self.assertIsNone(gmk_cache.get_dir('unit', 'integ_key'))
+
+    def test_cpp_headers_use_relative_path_not_basename(self):
+        root = os.path.join(self.td, 'proj')
+        os.makedirs(os.path.join(root, 'sub_a'))
+        os.makedirs(os.path.join(root, 'sub_b'))
+        with open(os.path.join(root, 'sub_a', 'defs.h'), 'w', encoding='utf-8') as fh:
+            fh.write('inline int fa() { return 1; }\n')
+        with open(os.path.join(root, 'sub_b', 'defs.h'), 'w', encoding='utf-8') as fh:
+            fh.write('inline int fb() { return 2; }\n')
+        src = os.path.join(root, 'main.cpp')
+        with open(src, 'w', encoding='utf-8') as fh:
+            fh.write('#include "sub_a/defs.h"\n#include "sub_b/defs.h"\nint main(){return fa()+fb();}\n')
+        k1 = gmk_cache.cpp_build_key('g++', ['-O2'], (), src, (root,))
+        with open(os.path.join(root, 'sub_a', 'defs.h'), 'w', encoding='utf-8') as fh:
+            fh.write('inline int fb() { return 2; }\n')
+        with open(os.path.join(root, 'sub_b', 'defs.h'), 'w', encoding='utf-8') as fh:
+            fh.write('inline int fa() { return 1; }\n')
+        k2 = gmk_cache.cpp_build_key('g++', ['-O2'], (), src, (root,))
+        self.assertNotEqual(k1, k2)
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0]], verbosity=2)
