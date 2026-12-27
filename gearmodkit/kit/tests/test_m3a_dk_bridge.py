@@ -249,6 +249,30 @@ class TestStereoLinkAndConfigTail(unittest.TestCase):
             self.assertIn('m0.setEc(ec); m1.setEc(ec);', cm_on)
             self.assertIn(', {}, true, {{0,0,1.0}}};', hdr_on)
 
+    def test_setup_stereo_link_missing_node_fails_fast_without_mutating_nodes(self):
+        with tempfile.TemporaryDirectory(prefix='gmk_m3a_sl_guard_') as td:
+            net, lib = _diode_fixture(td)
+            # Baseline nodes snapshot without --stereo-link
+            S_base = dk_setup(net, _base_opt(lib))
+            base_nodes = dict(S_base['m']['nodes'])
+
+            for sl_bad in ('SC_LINK', 'OUT,MISSING_REF', '0V'):
+                opt = _base_opt(lib, **{'--stereo-link': sl_bad})
+                with self.assertRaises(SystemExit) as cm:
+                    dk_setup(net, opt)
+                self.assertIn('FAIL --stereo-link', str(cm.exception))
+
+            # Successful --stereo-link must not mutate nodes or collide with MNA branch rows (e.g. V:in)
+            S_ok = dk_setup(net, _base_opt(lib, **{'--stereo-link': 'OUT'}))
+            self.assertEqual(S_ok['m']['nodes'], base_nodes)
+            self.assertIsNotNone(S_ok['bEc'])
+            iecp = base_nodes['OUT']
+            self.assertEqual(float(S_ok['bEc'][iecp]), 1.0)
+            self.assertEqual(int(np.count_nonzero(S_ok['bEc'])), 1)
+            for name, idx in S_ok['m']['pos'].items():
+                if name.startswith('V:'):
+                    self.assertEqual(float(S_ok['bEc'][idx]), 0.0, f'bEc collided with branch row {name}')
+
     def test_bridge_stereo_link_det_none_and_invalid(self):
         with tempfile.TemporaryDirectory(prefix='gmk_m3a_sl_none_') as td:
             net, lib = _diode_fixture(td)
@@ -259,12 +283,93 @@ class TestStereoLinkAndConfigTail(unittest.TestCase):
             self.assertIn('#define GMK_DK_BRIDGE_SC 1', cm_none)
             self.assertNotIn('SidechainDetector', cm_none)
             self.assertNotIn('sc_.', cm_none)
-            self.assertIn('setEc(xSc * kVfsIn)', cm_none)
+            self.assertNotIn('setEc(xSc * kVfsIn)', cm_none)
+            self.assertIn('setEc(0.0)', cm_none)
+            self.assertIn('/*sc*/', cm_none)
 
             dsp_bad = os.path.join(td, 'dsp_bad')
             _write_comp_base(dsp_bad)
             with self.assertRaises(SystemExit):
                 dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_bad, '--os': '4', '--stereo-link': '1', '--stereo-link-det': 'bogus'}))
+
+    def test_bridge_stereo_link_det_none_vca_reproducer_cpp_oracle_parity(self):
+        import shutil
+        transport_src = os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'source', 'Transport.h')
+        self.assertTrue(os.path.isfile(transport_src), f'missing {transport_src}')
+        with tempfile.TemporaryDirectory(prefix='gmk_m3a_vca_sl_') as td:
+            net = os.path.join(td, 'vca_link.net')
+            lib = os.path.join(td, 'vca_link.lib')
+            with open(net, 'w', encoding='utf-8') as f:
+                f.write(
+                    'R_IN R 10k 1=IN 2=VCA_IN\n'
+                    'U1 VCA DBX202C IN=VCA_IN OUT=OUT ECP=EC ECN=0V GND=0V\n'
+                    'R_LOAD R 10k 1=OUT 2=0V\n'
+                    'R_LINK R 1 1=SC_LINK 2=0V\n'
+                    'R_LINK_SUM R 100k 1=SC_LINK 2=EC\n'
+                )
+            with open(lib, 'w', encoding='utf-8') as f:
+                f.write(
+                    '* gmk: UNVERIFIED src=test\n'
+                    '.MODEL DBX202C VCA (EC_MV=6.1e-3 R_IN=1.0 I_MAX=2e-3)\n'
+                )
+
+            dsp_base = os.path.join(td, 'dsp_base')
+            src_base = _write_comp_base(dsp_base)
+            shutil.copyfile(transport_src, os.path.join(src_base, 'Transport.h'))
+            dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_base, '--os': '4'}))
+
+            dsp_linked = os.path.join(td, 'dsp_linked')
+            src_linked = _write_comp_base(dsp_linked)
+            shutil.copyfile(transport_src, os.path.join(src_linked, 'Transport.h'))
+            dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_linked, '--os': '4', '--stereo-link': 'SC_LINK', '--stereo-link-det': 'none'}))
+
+            harness = os.path.join(td, 'harness.cpp')
+            with open(harness, 'w', encoding='utf-8') as f:
+                f.write(
+                    '#include <cmath>\n'
+                    '#include <cstdio>\n'
+                    '#include <vector>\n'
+                    '#include "CompModel.h"\n'
+                    'int main() {\n'
+                    '    vdl_comp::CompModel m;\n'
+                    '    const double fs = 96000.0;\n'
+                    '    m.prepare(fs);\n'
+                    '    const int N = 2048;\n'
+                    '    const double f0 = 1000.0;\n'
+                    '    const double amp = 0.25;\n'
+                    '    const double pi2 = 6.28318530717958647692;\n'
+                    '    for (int i = 0; i < N; ++i) {\n'
+                    '        const float s = static_cast<float>(amp * std::sin(pi2 * f0 * i / fs));\n'
+                    '        const float in[2] = {s, s};\n'
+                    '        float out[2] = {0.0f, 0.0f};\n'
+                    '        m.processFrame(in, in, out, 2);\n'
+                    '        std::printf("%.9g\\n", static_cast<double>(out[0]));\n'
+                    '    }\n'
+                    '    return 0;\n'
+                    '}\n'
+                )
+
+            outputs = {}
+            for label, src_dir in (('base', src_base), ('linked', src_linked)):
+                bin_path = os.path.join(td, f'run_{label}')
+                comp = subprocess.run(
+                    ['g++', '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', f'-I{src_dir}', harness, '-o', bin_path],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(comp.returncode, 0, f'g++ failed for {label}:\nstdout={comp.stdout}\nstderr={comp.stderr}')
+                run = subprocess.run([bin_path], capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, f'run failed for {label}: {run.stderr}')
+                outputs[label] = np.array([float(line) for line in run.stdout.splitlines() if line.strip()], dtype=np.float64)
+
+            y_base, y_linked = outputs['base'], outputs['linked']
+            self.assertEqual(len(y_base), 2048)
+            self.assertEqual(len(y_linked), 2048)
+            max_err = float(np.max(np.abs(y_linked - y_base)))
+            rms_base = float(np.sqrt(np.mean(y_base ** 2)))
+            rms_err = float(np.sqrt(np.mean((y_linked - y_base) ** 2)))
+            null_db = 20.0 * math.log10(max(rms_err, 1e-18) / max(rms_base, 1e-18))
+            self.assertLess(max_err, 1e-6, f'max_err={max_err:.3e}, null_db={null_db:.2f} dB')
+            self.assertLessEqual(null_db, -120.0, f'null_db={null_db:.2f} dB > -120 dB (max_err={max_err:.3e})')
 
     def test_with_tables_apply_preserves_stereo_link_tail(self):
         ls = ['inline const gmkdk::Config cfg_MAIN = {"MAIN", 2, 0, 1, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0, {}, {}, 0.0, 0.0, {}, true, {{0,0,1.0}}};']
