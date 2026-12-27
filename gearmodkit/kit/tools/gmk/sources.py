@@ -2,7 +2,7 @@
 import hashlib, os, re, shlex, shutil, subprocess, sys
 from gmk.core import KIT, drawing_err, find_ledger, gate_cfg, load_manifest, page_ok, sha
 
-def _sources_audit(root, dec=None):
+def _sources_audit(root, dec=None, batroc_strict=None):
     """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
     classes = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
     lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0; blocked = {}; found_count = 0; rows = []
@@ -51,7 +51,9 @@ def _sources_audit(root, dec=None):
         bad.append('all external source classes are BLOCKED (0 external pages opened across search_log.tsv): release cannot PASS without opening at least one external source')
     lg = _ledger_read(root)
     if lg is not None: bad += lg[1]
-    bad += _batroc_gates(rows, root=root, strict=False)
+    if batroc_strict is None:
+        batroc_strict = (os.environ.get('GMK_BATROC_STRICT') or '').strip().lower() in ('1', 'true', 'yes', 'on')
+    bad += _batroc_gates(rows, root=root, strict=bool(batroc_strict))
     return n, bad
 
 
@@ -972,7 +974,7 @@ def cmd_sources(a):
         --new-version "<reason>": the id already records another file: without this it is refused; the old sha256 and the reason stay in the note.
       sources check [--root DIR]   sha256 of every file; counts the excerpts; names each missing file with its URL
       sources refetch [<id> [FILE]] [--root DIR]   put missing files back from the URL in their row (or from FILE): only the recorded sha256 is accepted, another version is reported and kept aside
-      sources audit [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets): columns
+      sources audit [--batroc-strict] [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets; --batroc-strict or GMK_BATROC_STRICT=1 fails on the 4 BATROC gates instead of warning): columns
         id class query_or_url action date evidence_file sha256 result note; class in repo|project|designer-forum|build-thread|bench|patent|datasheet|web.
         FAIL: a required class has no row; result=NOT_FOUND or FOUND without action=OPENED; OPENED with evidence_file missing/empty/sha mismatch;
         evidence lacking every >=4-char token of query_or_url; class=repo evidence without a '$ grep' line. Proves a page was opened and saved,
@@ -1009,7 +1011,15 @@ def cmd_sources(a):
     if mode == 'attach': sys.exit(_src_attach_cmd(root, rest))
     if mode == 'refetch': sys.exit(_src_refetch(root, rest))
     if mode == 'audit':
-        n, bad = _sources_audit(root)
+        b_strict = '--batroc-strict' in rest
+        rest = [x for x in rest if x != '--batroc-strict']
+        env_strict = (os.environ.get('GMK_BATROC_STRICT') or '').strip().lower() in ('1', 'true', 'yes', 'on')
+        use_strict = b_strict or env_strict
+        n, bad = _sources_audit(root, batroc_strict=use_strict)
+        if not use_strict:
+            _, bad_all = _sources_audit(root, batroc_strict=True)
+            for w in [x for x in bad_all if x.startswith('GATE_') and x not in bad]:
+                print('WARN ' + w)
         for b in bad: print('FAIL ' + b)
         print(f'sources audit {"FAIL" if bad else "PASS"}: {n} row(s), {len(bad)} problem(s)' + (f'  NEXT: gmk.py sources plan --root {root}' if bad else ''))
         sys.exit(1 if bad else 0)
