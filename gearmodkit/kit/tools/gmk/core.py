@@ -134,6 +134,7 @@ def _tool(cmd):
     """script that runs `cmd`: tools/extra/<file> for moved commands, else gmk.py"""
     return os.path.join(HERE, 'extra', EXTRA[cmd]) if cmd in EXTRA else GMK
 VERSION = open(os.path.join(KIT, 'VERSION'), encoding='utf-8').read().strip()
+OPAMP4 = {'TL074'}
 OPAMP2 = {'OPA2134', 'OPA2604', 'OPA2227', 'OPA1612', 'NE5532', 'TL072', 'TL082', 'LM4562', 'LME49720', 'MC33078',
           'NJM4580', 'RC4558', 'OP275', 'AD712', 'LM358', 'OPA2228', 'NE5532A'}
 OPAMP1 = {'OPA134', 'OPA604', 'NE5534', 'NE5534A', 'TL071', 'TL081', 'OP27', 'OPA627', 'AD797', 'LM4562S'}
@@ -146,22 +147,40 @@ def rcl(typ):
 def is_linear(typ):
     """A netlist type that `ac.elaborate` (so dk too) stamps as a linear part. Transformers and op-amps are not in it: a core curve, or the supplies, make them nonlinear."""
     return bool(rcl(typ.upper())) or typ.upper() in _LINEAR
-HALVES2 = (('1', '3', '2'), ('7', '5', '6'))              # (out, +in, -in) per half, standard dual pinout
-HALVES1 = (('6', '3', '2'),)
+HALVES4 = (('1', '3', '2'), ('7', '5', '6'), ('8', '10', '9'), ('14', '12', '13'))   # (out, +in, -in) per section, standard DIP-14 quad pinout (V+=4, V-=11)
+HALVES2 = (('1', '3', '2'), ('7', '5', '6'))              # (out, +in, -in) per half, standard DIP-8 dual pinout (V+=8, V-=4)
+HALVES1 = (('6', '3', '2'),)                              # DIP-8 single pinout (V+=7, V-=4)
 A0, GBW, RW, GMIN = 1e6, 10e6, 1e-3, 1e-12
 
-def register_opamp(name, dual=False):
-    """Extend OPAMP1/OPAMP2 at runtime without editing the built-in sets."""
+def opamp_layout(typ, val):
+    """Return (halves, vpp_pin, vnn_pin, labels) for a known op-amp type/value, or None."""
+    if typ in OPAMP4 or val in OPAMP4:
+        return (HALVES4, '4', '11', 'ABCD')
+    if typ in OPAMP2 or val in OPAMP2:
+        return (HALVES2, '8', '4', 'AB')
+    if typ in OPAMP1 or val in OPAMP1:
+        return (HALVES1, '7', '4', 'A')
+    return None
+
+def register_opamp(name, dual=False, halves=None):
+    """Extend OPAMP1/OPAMP2/OPAMP4 at runtime without editing the built-in sets."""
     key = name.strip().upper()
     if not key: return
-    if dual:
-        OPAMP1.discard(key); OPAMP2.add(key)
+    if halves is None:
+        halves = 2 if dual else 1
+    if halves not in (1, 2, 4):
+        raise ValueError(f'expected halves in (1, 2, 4), got {halves!r}')
+    OPAMP1.discard(key); OPAMP2.discard(key); OPAMP4.discard(key)
+    if halves == 4:
+        OPAMP4.add(key)
+    elif halves == 2:
+        OPAMP2.add(key)
     else:
-        OPAMP2.discard(key); OPAMP1.add(key)
+        OPAMP1.add(key)
 
 def register_opamps_from_lib(path):
-    """Register every `.MODEL <NAME> OPAMP (...)` in `path` (default single; DUAL=1 or HALVES=2 -> dual).
-    Joins SPICE `+` continuation lines and allows explicit DUAL/HALVES to override built-in polarity."""
+    """Register every `.MODEL <NAME> OPAMP (...)` in `path` (default single; DUAL=1/HALVES=2 -> dual; QUAD=1/HALVES=4 -> quad).
+    Joins SPICE `+` continuation lines and allows explicit DUAL/QUAD/HALVES to override built-in polarity."""
     if not path or not os.path.isfile(path): return []
     logical = []
     for raw in read_text(path).splitlines():
@@ -176,27 +195,28 @@ def register_opamps_from_lib(path):
         m = re.match(r'^\.model\s+(\S+)\s+opamp\b(.*)$', s, re.I)
         if not m: continue
         nm, rest = m.group(1).upper(), m.group(2)
+        has_quad = bool(re.search(r'\bQUAD\s*=\s*1\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*4\b', rest, re.I))
         has_dual1 = bool(re.search(r'\bDUAL\s*=\s*1\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*2\b', rest, re.I))
-        has_dual0 = bool(re.search(r'\bDUAL\s*=\s*0\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*1\b', rest, re.I))
-        has_explicit = has_dual1 or has_dual0
-        dual = False if has_dual0 else has_dual1
-        if has_explicit or (nm not in OPAMP1 and nm not in OPAMP2):
-            target = OPAMP2 if dual else OPAMP1
+        has_single = bool(re.search(r'\bDUAL\s*=\s*0\b', rest, re.I)) or bool(re.search(r'\bQUAD\s*=\s*0\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*1\b', rest, re.I))
+        has_explicit = has_quad or has_dual1 or has_single
+        halves = 4 if has_quad else (2 if has_dual1 else 1)
+        if has_explicit or (nm not in OPAMP1 and nm not in OPAMP2 and nm not in OPAMP4):
+            target = OPAMP4 if halves == 4 else (OPAMP2 if halves == 2 else OPAMP1)
             if nm not in target:
-                register_opamp(nm, dual=dual); added.append(nm)
+                register_opamp(nm, halves=halves); added.append(nm)
     return added
 
 def register_opamps_from_spec(spec):
-    """Parse `--opamp NAME[:1|2],...` into OPAMP1/OPAMP2."""
+    """Parse `--opamp NAME[:1|2|4],...` into OPAMP1/OPAMP2/OPAMP4."""
     added = []
     for tok in (spec or '').split(','):
         tok = tok.strip()
         if not tok: continue
         nm, _, kind = tok.partition(':')
         k = kind.strip()
-        if k not in ('', '1', '2'):
-            raise SystemExit(f'FAIL --opamp {tok}: expected NAME, NAME:1, or NAME:2')
-        register_opamp(nm, dual=(k == '2')); added.append(nm.strip().upper())
+        if k not in ('', '1', '2', '4'):
+            raise SystemExit(f'FAIL --opamp {tok}: expected NAME, NAME:1, NAME:2, or NAME:4')
+        register_opamp(nm, halves=(int(k) if k else 1)); added.append(nm.strip().upper())
     return added
 
 JUCE_TAG = '8.0.12'        # the JUCE release the kit builds with; .github/workflows/ci.yml JUCE_VERSION is the same (tests/test_doctor_env.py)
@@ -514,7 +534,7 @@ def parse_dsp_stamp(body):
     return out if found else None
 
 # ---------------------------------------------------------------- VERIFIED <=> curve-check evidence (0.14.1 / việc 2)
-CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE'}   # .model types `curve-check` can verify against a datasheet table
+CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'OPTO', 'VCA', 'OTA', 'NMOS', 'PMOS'}   # .model types `curve-check` can verify against a datasheet table
 
 def lib_cards(path):
     """-> {NAME: (type, definition text)} for every .model in a SPICE library (continuation lines `+` joined, whitespace folded)."""
@@ -547,7 +567,12 @@ def curve_evidence_err(root, libp, name):
     cp = os.path.join(root, m.group(3))
     if not os.path.isfile(cp) or sha(cp, 8) != m.group(4): return f'{name}: STALE curve evidence (CSV {m.group(3)} missing or changed)'
     km_ = re.search(r'^# kind (\w+)', body, re.M); ty_ = lib_cards(libp).get(name.upper(), ('',))[0]
-    want_ = {'TRIODE': {'triode'}, 'PENTODE': {'pentode'}, 'D': {'diode', 'zener'}, 'NPN': {'bjt'}, 'PNP': {'bjt'}, 'NJF': {'jfet'}, 'PJF': {'jfet'}}.get(ty_)
+    want_ = {
+        'TRIODE': {'triode'}, 'PENTODE': {'pentode'}, 'D': {'diode', 'zener'},
+        'NPN': {'bjt'}, 'PNP': {'bjt'}, 'NJF': {'jfet'}, 'PJF': {'jfet'},
+        'OPTO': {'opto'}, 'VCA': {'vca'}, 'OTA': {'ota'},
+        'NMOS': {'mosfet', 'nmos'}, 'PMOS': {'mosfet', 'pmos'},
+    }.get(ty_)
     if km_ and want_ and km_.group(1) not in want_: return f'{name}: curve evidence kind={km_.group(1)} does not fit a {ty_} model (expected {"/".join(sorted(want_))})'
     if m.group(5) != 'table': return f'{name}: curve data method={m.group(5)} (only `# ... method=table` data may give VERIFIED)'
     # F3 numeric re-validation: parse max_rel_err / median_rel_err and verify finite and <= 10.0%

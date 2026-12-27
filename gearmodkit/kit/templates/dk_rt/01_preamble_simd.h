@@ -22,7 +22,7 @@
 #define GMK_DK_STEP_TOL 1e-7
 #endif
 #ifndef GMK_DEV_MASK
-#define GMK_DEV_MASK 0x7FFu
+#define GMK_DEV_MASK 0xFFFu
 #endif
 #ifndef GMK_DK_ENABLE_GAIN_AT
 #define GMK_DK_ENABLE_GAIN_AT 0
@@ -77,9 +77,9 @@ namespace gmkdk {
 struct Trip { int r, c; double v; };
 struct Pot { int a, b; double tot; int hi; int group; };            // R = tot*x (hi=0) or tot*(1-x) (hi=1), min 1 mOhm
 struct Dev {
-    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode
+    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode, 11 MOSFET
     int k;         // first port index
-    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
+    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | MOSFET: KP VTO LAMBDA IS_BD N_BD | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opto: IS_LED N_LED R_LED I_REF R_DARK R_ON GAMMA TAU_A TAU_R R_MIN U_CELL TAU_A2 TAU_R2 W2 U_CELL2 | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[13] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR, 1/(NBBE*VT), vbe where the breakdown starts, its pnjlim vcrit), filled in Model::prepare; not emitted
 };
@@ -101,6 +101,8 @@ struct Config {
     double dcOutSubtract = 0.0;                                     // optional DC offset removed at stage output
     double gshift = 0.0;                                            // S across every junction already inside G0, taken out of the device currents (dk.py GSHIFT); 0 = none
     std::vector<TableBasis> tables = {};                            // optional, see TableBasis; empty = Newton
+    bool hasEc = false;                                             // optional external control port (stereo-link sidechain)
+    std::vector<Trip> bEc = {};                                     // M x 1 RHS vector (c = 0) scaled by Model::ecVal
 };
 
 constexpr double VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;

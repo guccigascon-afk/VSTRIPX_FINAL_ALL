@@ -1,5 +1,5 @@
 # SỔ VIỆC DUY NHẤT — Gear Mod Kit (`VSTRIPX_FINAL_ALL`, nhánh `feat/v1-kit-and-vstripx`)
-> **Cập nhật:** 2026-12-26 (Hướng 1 đã duyệt). **Giữ file này < 100 dòng.** Đích, luật, trạng thái, hàng đợi chỉ nằm ở đây; KHÔNG tự lập plan mới, không tạo file `.md`/plan khác. Luật nền và hướng đã loại: `docs/HANDOFF.md`.
+> **Cập nhật:** 2026-12-27 (Wave 3 `wip/m3a-kit`, nền `93ad284`). **Giữ file này < 100 dòng.** Đích, luật, trạng thái, hàng đợi chỉ nằm ở đây; KHÔNG tự lập plan mới, không tạo file `.md`/plan khác. Luật nền và hướng đã loại: `docs/HANDOFF.md`.
 
 ## 1. Đích & Luật Cứng (Hướng 1 đã duyệt)
 - **Đích duy nhất:** Một bộ kit trên **Full GitHub repo (`VSTRIPX_FINAL_ALL`) làm nguồn chính** giúp **một agent lạ** tự dựng bất kỳ gear analog mới nào từ netlist + internet công khai (S0 → S5 VST3 + `pluginval 10`) với **số chỗ phải làm tay tối thiểu**, 0 gate PASS giả, chất lượng ngang hãng (**NMR ≤ 0 dB + sàn méo dải trầm `<100 Hz`**), CPU thấp & phẳng nhất.
@@ -13,16 +13,16 @@
 - **Git & Rò rỉ:** PR nhỏ vào `feat/v1-kit-and-vstripx` (kit) và `main` (gears). **CẤM đụng `main`, PR #2, `gmk-gears` (đang đóng băng). CẤM raw-merge `wip/n7-average`** (commit `789ba06` còn `mp573_dk.h` trong lịch sử; chỉ trích patch sạch).
 
 ## 2. Trạng thái & Lộ trình Khóa Cứng (M1 → M2 → M3a → M3b → M4)
-- **Đã merge vào `feat/v1-kit-and-vstripx` (`361d2d4`):** `kit#42`..`#59` (Phase 1 + N1–N6 + 2.2 + 2.3; full CI 3/3 PASS). **gears `main`:** `#23`–`#25`; `gmk-gears#26` đang ghim `KIT_REF` ở `8ca88f9`.
+- **Đã merge vào `feat/v1-kit-and-vstripx` (`93ad284`):** `kit#42`..`#59` (`361d2d4`), PR `#60` (`bacf10c0`, M1), PR `#61` (`e3988bf` → `93ad284`, M2 kit & gỡ `gmk_hooks.py`). **gears `main`:** `#23`–`#25`; `gmk-gears#26` đang ghim `KIT_REF` ở `8ca88f9`.
 - **Phân vai (1 sổ duy nhất, không giẫm chân):**
   - **Build lane (Antigravity — Sole Builder/Fixer):** Vá patch theo TDD, chạy test + `manifest --check` + `selftest --fast`, push `wip/*` tới CI 3/3 xanh rồi **HARD STOP** (không tự merge).
   - **Supervisor & Fresh-Context Blind Auditor (Gemini):** Kiểm mù độc lập đúng SHA trước khi merge PR; **bỏ Claude khỏi active loop**.
 - **LEASE:** Khóa 3 file nóng (`MANIFEST`, `gmk_dk_runtime.h`, `selftest.py`) — đúng 1 chủ sở hữu tại 1 thời điểm.
 - **Thứ tự khóa cứng:**
-  - **M1 (XONG):** **PR #60** đã merge (`bacf10c0` vào `feat/v1-kit-and-vstripx`). **Đóng băng vá gate** (chỉ mở lại nếu M2 đụng lỗi tái hiện được).
-  - **M2 (HIỆN TẠI — `wip/m2-kit-first-1176` / `wip/exam-1176`):** Hoàn tất 1176LN S2→S5 trên nền kit đã merge, kéo **`HANDWORK.md` từ `32` → `≤ 10` dòng**, 0 script vá tay, `check --release` PASS (hiện `7e100bb` FAIL (5): CPU 111%@15kHz > 95%, `T1_K`/`T2_K` PLACEHOLDER, 2N3707 PROXY).
-  - **M3a (Họ Compressor + Thi mù SSL G-Bus):** Mở rộng `CURVE_TYPES` (`OPTO/VCA/OTA/OPAMP`) + `MOSFET` + nguồn vari-mu/opto → Thi mù nghiệm thu cuối **SSL G-Bus** (3.3, không đưa tài liệu).
-  - **M3b (Nâng cấp Full-Power):** (1) Cache (`ngspice`/C++/bridge), (2) Anti-403 + (3) **BATROC-GMK 5-Hop**, (4) Digitizer 3 tầng, (5) `VDL_DSP_Base_2_0_0`, (6) batch `ngspice`, (8) Chebyshev, (10) Headless CI (`DawDreamer`/`hph`/`bpts`/`pluginval 10`/`RTSan`/`rtcheck`), (11) Open Vaults (`@ADI`/`Partuno`/`models_ugr.7z`/`circuit-codex`), (12) `gmk` full-repo packaging theo Hướng 1.
+  - **M1 (XONG):** **PR #60** đã merge (`bacf10c0` vào `feat/v1-kit-and-vstripx`). **Đóng băng vá gate** (chỉ mở lại nếu đụng lỗi tái hiện được).
+  - **M2 (Kit XONG — PR #61 `e3988bf` → `93ad284`):** Đóng nốt CI Step 11, gỡ `gmk_hooks.py`, `M2-RUNCHECK-CPU`, `M2-SPICE-GUARD`, `tools.tsv`. Bài thi 1176LN (`wip/exam-1176`) chạy song song S2→S5 trên nền `93ad284` để kéo `HANDWORK.md` `32 → ≤ 10` dòng.
+  - **M3a (HIỆN TẠI — Wave 3 `wip/m3a-kit` từ `93ad284`):** Mở rộng họ Compressor (`CURVE_TYPES`, `MOSFET`, `OPAMP4`, `VTL5C2`, `I_S(T)`, `--inner-steps`, `--stereo-link`, `circuit-codex`, `fit_curve.py`; chi tiết §4) → Thi mù nghiệm thu cuối **SSL G-Bus** (3.3, không đưa tài liệu).
+  - **M3b (KẾ):** Nâng cấp Full-Power — danh sách chi tiết duy nhất tại **§4**.
   - **M4 (Mở băng `gmk-gears`):** Cập nhật `KIT_REF` ở `gmk-gears#26`, tái tạo `FILES_SHA256.json` VDL, nối lại **CPU M-B `rude_tube`**, `MP573`, `TS500`, `V-STRIP X`.
 
 ## 3. Hàng đợi thực thi (Strict TDD)
@@ -45,11 +45,11 @@ Mỗi mục N đi 4 bước: **đ** test đỏ, **x** xanh, **l** agent lạ là
 | N4 | `os-pick`: phần phi tuyến sống mọi nấc (G6) | Đã merge `361d2d4` (`wip/part-ospick-vfs` `807ad01`) | l |
 | N5 | Số hãng in thành dòng đích trước netlist (G2) | Đã merge `361d2d4` (77/77 số, 0 sai; 12/13 holdout) | l |
 | N6 | Zener 5V1, node hở, `fit-physical`, `MODEL GAP` | Đã merge `361d2d4` (`dk` chưa có tụ phi tuyến `CJO` zener) | l; `bom-diff` |
-| N7 | Méo số khi op-amp cắt cứng (G5), rung 15 kHz @ 96 kHz | `wip/n7-average` `d4e853c` (TR-BDF2 4x, mặc định TẮT). **CẤM raw-merge** (`mp573_dk.h` ở `789ba06`) | Patch sạch sau M2 nếu cần |
+| N7 | Méo số khi op-amp cắt cứng (G5), rung 15 kHz @ 96 kHz | `04b_inner_steps.h` đã ở `93ad284`; nối cờ trên `wip/m3a-kit`. **CẤM raw-merge** `wip/n7-average` (`mp573_dk.h` ở `789ba06`) | Kiểm định `s=1,2,4` (`s=8` lẻ) |
 | N8 | CPU nhẹ & phẳng (2.1b) | `wip/part-cpu` `f159599` (KHÔNG gộp) | Đo `mask`+`g` sau M2 |
 
 - [x] **2.0 M1 — Xanh PR #60 (`bacf10c0`):** Đã merge vào `feat/v1-kit-and-vstripx` (vá 4 High + 5 Medium từ `wip/friction-rooms`; xác minh bởi `git log`).
-- [ ] **2.1a Rung 15 kHz @ 96 kHz (N7):** Mở, chờ trích patch sạch từ `wip/n7-average` sau M2.
+- [ ] **2.1a Rung 15 kHz @ 96 kHz (N7):** Đang nối cờ CLI/bridge `--inner-steps` trên `wip/m3a-kit` (`04b_inner_steps.h` đã ở `93ad284`; cấm raw-merge `wip/n7-average`).
 - [ ] **2.1b SIMD floor (N8):** FTZ/DAZ (`ScopedNoDenormals`) đã có ở COMP & SAT; thêm `HWY_DYNAMIC_DISPATCH` 1 lần/block (hoặc `HWY_COMPILE_ONLY_STATIC`+`HWY_SKIP_NON_BEST_BASELINE` tránh `-mavx2` `#1460/#1570/#1707`), `lolremez` (`WTFPL`)/`Sollya` (`fpminimax`), `unevens/hiir` (`v1.30` polyphase IIR OS); đo bằng `llvm-mca-19`.
 - [x] **2.2 `fit_curve.py` & `check_deck`:** HOÀN TẤT (`99/99` PASS `rc=0`).
 - [x] **2.3 S5 Smoke `hph` 0.2.0:** `test_hph_validator` PASS (`rc=0`). Binary Linux; Windows/macOS: `NOT RUN`.
@@ -57,9 +57,9 @@ Mỗi mục N đi 4 bước: **đ** test đỏ, **x** xanh, **l** agent lạ là
 ### Chặng 4 — Mở băng `gmk-gears` (M4)
 *Điều kiện mở khóa:* Đạt **M2 + M3a + M3b**. Cập nhật `KIT_REF` ở `gmk-gears#26`, tái tạo `FILES_SHA256.json` VDL (11/11 lệch, 0 corrupt).
 
-## 4. Kho backlog M3a–M4 (không làm trước M2)
-- **M3a — Họ Compressor:** `CURVE_TYPES` (`gmk/core.py:519`) thêm `OPTO/VCA/OTA/OPAMP/MOSFET/VARI_MU`; `dk` thêm `MOSFET`; vari-mu (2 Koren song song cho H3 MU524); opto ngoài `VTL5C3` (`VTL5C2` Eichas-Zölzer 2016); lõi biến áp Chan + `Rpar` song song ngoài (eddy-current loss); diode đẳng nhiệt `I_S(T)`; thi mù **SSL G-Bus**.
-- **M3b — Nâng cấp Full-Power:** Cache `~/.gmk_cache/` SHA-256 (`ngspice`/C++/bridge); Anti-403 + `@Stagehand Api` (Cloudflare/GroupDIY) + **BATROC-GMK 5-Hop**; `.wav`/`.frd`/`.zma` parser (`scipy.signal`) + `gmk.py digitize` + `overlay.png` (`WebPlotDigitizer v5.5.1 cli.js`) + Welford online mean/var `.utd` & cột `Ig` uTracer6; `VDL_DSP_Base_2_0_0`; batch `ngspice`; Chebyshev; Headless CI (`hph` / `bpts` / `pluginval 10` / `RTSan` / `rtcheck`); Open Vaults (`@ADI` 15,685 linh kiện / `Partuno` / `models_ugr.7z` / `circuit-codex`); `gmk` full-repo packaging theo Hướng 1.
+## 4. Kho backlog M3a–M4 (chi tiết duy nhất)
+- **M3a — Họ Compressor:** `CURVE_TYPES` (`gmk/core.py:537`) thêm `OPTO/VCA/OTA/NMOS/PMOS`; `dk` thêm `MOSFET` (`kind==11`); `OPAMP4` (`TL074` DIP-14); vari-mu guard; `VTL5C2` dual-tau (`p[14]`/`U_CELL2`); Chan `RPAR`; diode đẳng nhiệt `I_S(T)` (cấm đè `VT` toàn cục); `--inner-steps` & `--stereo-link`; 9 file CC0 `circuit-codex` (`d447cecaf`, 12 subckt); `fit_curve.py` (VCA/OTA, zener `<3.3V` `DF+DR`, dedup); thi mù **SSL G-Bus**.
+- **M3b — Nâng cấp Full-Power:** Cache `~/.gmk_cache/` SHA-256 (`ngspice`/C++/bridge); Anti-403 + `@Stagehand Api` (Cloudflare/GroupDIY) + **BATROC-GMK 5-Hop**; `.wav`/`.frd`/`.zma` parser (`scipy.signal`) + `gmk.py digitize` + `overlay.png` (`WebPlotDigitizer v5.5.1 cli.js`) + Welford online mean/var `.utd` & cột `Ig` uTracer6; `VDL_DSP_Base_2_0_0`; batch `ngspice`; Chebyshev; Headless CI (`DawDreamer`/`hph`/`bpts`/`pluginval 10`/`RTSan`/`rtcheck`); Open Vaults (`@ADI` 15,685 linh kiện / `Partuno` / `models_ugr.7z` / `circuit-codex`); `gmk` full-repo packaging theo Hướng 1.
 - **M4 — Gear còn lại:** **`rude_tube`** (`TR_OUT_LM` 15→6 H, alias `P1_OD2`, CPU M-B `v2` AVX2 4-lane `5.8x–6.4x` null `-155.1 dB`, `v3` predictor, bảng `softplus^x`, FIR AVX); **MP573** (`os-pick` 2x/4x/8x `P1=1`, H2 dải giữa, `T1_SAT`); **TS500** (H3 TP3, 80 Hz, `T2`); **V-STRIP X** (CPU, gate riêng, H3 MU524).
 - **Dài hạn:** Điện dung liên cực triode (#19), dòng lưới `12AU7` (#11), máy sạch Windows/macOS + DAW thật (#25), LLM khác Claude chạy trọn 1 gear (#13), trích 219 bài SoundSkulptor (#22/#28), tag `1.0` (#14), G5/G7/G14 mở rộng nếu M2/M3 đụng, VS1 segfault `pluginval` (cần backtrace từ `tools/run_crashcatch.sh`).
 - **Loại trừ vĩnh viễn (CẤM đề xuất lại):** `Capped-Step Newton`; `math_approx` trong `double`; `Holters ADAA`/`PolyADAA`/`theta` damping; `auraloss`/`visqol` làm oracle độc lập; `pcbparts-mcp` đèn cổ & copy `KiCad-Spice-Library`; nhóm tool/opt đo thua (`gemvAvx2` aligned, `HWY_RESTRICT`, `blockMul`, `Spotify pedalboard` `#535/#539`, `SymPy`, `Eigen`, `lmfit`, `jafit`, `optuna`, `lcapy`, `wdf_compiler`, `PHSI`, tự viết `fit_pentode`); `PySpice`, `Browserbase` (archived), `pulp`, `mcp-octopart`, `AI-police hooks`, ABX 1 tai.

@@ -64,12 +64,16 @@ def dk_emit(net, opt):
         for dv in S['devs']:
             p = dv['p']
             if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p)
-            elif dv['kind'] == 'D': kind, pv = 0, [p['IS'], p['N'], p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
+            elif dv['kind'] == 'D':
+                import dk_engine as dk
+                is_eff, n_eff = dk.diode_is_at(p['IS'], p['N'], float(opt.get('--temp') or 27.0), p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
+                kind, pv = 0, [is_eff, n_eff, p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
             elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
+            elif dv['kind'] == 'M': kind, pv = 11, [p[k_] for k_ in ('KP', 'VTO', 'LAMBDA')] + [p.get('IS_BD', 0.0), p.get('N_BD', 1.0)]
             elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')]
             elif dv['kind'] == 'OPAMP': kind, pv = 5, [p['A0'], p['VSL'], p['VMID'], p['VHALF']]
             elif dv['kind'] == 'OPAMP_O': kind, pv = 10, [p['VMID'], p['VHALF']]
-            elif dv['kind'] == 'OPTO': kind, pv = 6, [p[k_] for k_ in ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R')] + [p.get('R_MIN', 0.0), 0.0]
+            elif dv['kind'] == 'OPTO': kind, pv = 6, [p[k_] for k_ in ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R')] + [p.get('R_MIN', 0.0), 0.0, p.get('TAU_A2', 0.0), p.get('TAU_R2', 0.0), p.get('W2', 0.0), 0.0]
             elif dv['kind'] == 'VCA': kind, pv = 7, [p[k_] for k_ in ('EC_MV', 'R_IN', 'I_MAX')]
             elif dv['kind'] == 'OTA': kind, pv = 8, [p[k_] for k_ in ('VT_OTA', 'IS_ABC', 'N_ABC')]
             elif dv['kind'] == 'PENTODE': kind, pv = 9, pentode_params(p)
@@ -85,6 +89,13 @@ def dk_emit(net, opt):
             v_ = next((setpos(sets_c, r_, set()) for r_ in livepots if (r_[:-1] if r_[-1].isalpha() and len(r_) > 2 and r_[-2].isdigit() else r_) == g_), None)
             pot0.append(min(max(float(v_ if v_ is not None else 0.5), 0.0), 1.0))
         vec = lambda v: fmt([(i, 0, float(v[i])) for i in np.nonzero(v)[0]])
+        has_ec = S.get('bEc') is not None
+        if has_ec:
+            cfg_tail = f', {{}}, 0.0, {float(m.get("gshift") or 0.0)!r}, {{}}, true, {vec(S["bEc"])}'
+        elif m.get('gshift'):
+            cfg_tail = f', {{}}, 0.0, {m["gshift"]!r}'
+        else:
+            cfg_tail = ''
         cid = 'cfg_' + re.sub(r'\W', '_', name)
         for _sn in sym_notes:
             print(f'  sym-fold {name}: {_sn}')
@@ -94,8 +105,8 @@ def dk_emit(net, opt):
                   f'  {fmt(tri(G))},', f'  {fmt(tri(m["U"]))},', f'  {fmt(tri(m["Q"]))},', f'  {fmt(tri(model.Nv))},', f'  {fmt(tri(model.Ni))},',
                   f'  {vec(m["bu"])}, {vec(m["bdc"])}, {vec(m["d"])},', f'  {{{",".join(devs)}}},',
                   f'  {{{",".join(f"{{{a},{b},{t!r},{h},{g}}}" for a, b, t, h, g in pots)}}}, {len(groups)},',
-                  f'  {{{",".join(repr(x) for x in pot0)}}}' + (f', {{}}, 0.0, {m["gshift"]!r}' if m.get('gshift') else '') + '};']
-        names.append((name, cid)); tail.append((len(lines) - 1, bool(m.get('gshift')), not pots, name))
+                  f'  {{{",".join(repr(x) for x in pot0)}}}' + cfg_tail + '};']
+        names.append((name, cid)); tail.append((len(lines) - 1, bool(m.get('gshift')), not pots, name, has_ec))
     lines += [f'constexpr int M = {max_M};',
               f'constexpr int NS = {max_NS};',
               f'constexpr int NV = {max_NV};',
@@ -130,7 +141,8 @@ def _emit_tables(lines, tail, opt, outdir, ns_, net, cfgs):
     kit_rt = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
     tmps = []
     got = {}
-    for idx, (li, gs, ok, nm) in enumerate(tail):
+    for idx, entry in enumerate(tail):
+        li, gs, ok, nm = entry[:4]
         if not ok: print(f'WARN --table: config {nm} has live pots, no table (the table is for fixed circuits)'); continue
         def build(tabs, idx=idx):
             d = tempfile.mkdtemp(prefix='gmk_tblh_'); tmps.append(d)
@@ -145,7 +157,13 @@ def _emit_tables(lines, tail, opt, outdir, ns_, net, cfgs):
     return out
 
 def with_tables_apply(ls, tail, idx, tabs):
-    li, gs, ok, nm = tail[idx]; ls = list(ls)
-    assert ls[li].endswith('};'); ls[li] = ls[li][:-2] + ('' if gs else ', {}, 0.0, 0.0') + ', {' + ','.join(tabs.values()) + '}};'
+    entry = tail[idx]; li, gs, ok, nm = entry[:4]; has_ec = entry[4] if len(entry) > 4 else False; ls = list(ls)
+    assert ls[li].endswith('};')
+    if has_ec:
+        m_ec = re.search(r',\s*\{\},\s*true,\s*(\{.*\})\};$', ls[li])
+        assert m_ec, f'with_tables_apply: unexpected stereo-link Config tail for {nm}'
+        ls[li] = ls[li][:m_ec.start()] + ', {' + ','.join(tabs.values()) + '}, true, ' + m_ec.group(1) + '};'
+    else:
+        ls[li] = ls[li][:-2] + ('' if gs else ', {}, 0.0, 0.0') + ', {' + ','.join(tabs.values()) + '}};'
     return ls
 

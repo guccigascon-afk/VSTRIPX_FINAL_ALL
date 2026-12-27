@@ -14,7 +14,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout(){
  }
  p.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"bypass",1},"Bypass",false));return p;
 }
-#ifdef GMK_DK_BRIDGE
+#if defined(GMK_DK_BRIDGE) && !defined(GMK_DK_BRIDGE_SC)
 CompProcessor::CompProcessor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),state(*this,nullptr,"STATE",layout()){
 #else
 CompProcessor::CompProcessor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true).withInput("Sidechain",juce::AudioChannelSet::stereo(),false)),state(*this,nullptr,"STATE",layout()){
@@ -24,7 +24,7 @@ CompProcessor::CompProcessor():AudioProcessor(BusesProperties().withInput("Input
 }
 bool CompProcessor::isBusesLayoutSupported(const BusesLayout& l) const{
  const auto m=l.getMainInputChannelSet();if(m!=l.getMainOutputChannelSet()||(m!=juce::AudioChannelSet::mono()&&m!=juce::AudioChannelSet::stereo()))return false;
-#ifdef GMK_DK_BRIDGE
+#if defined(GMK_DK_BRIDGE) && !defined(GMK_DK_BRIDGE_SC)
  return l.inputBuses.size()==1&&l.outputBuses.size()==1;
 #else
  if(l.inputBuses.size()!=2||l.outputBuses.size()!=1)return false;
@@ -37,7 +37,7 @@ void CompProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&){
  float values[vdl_comp::kParamCount];
  for(int i=0;i<vdl_comp::kParamCount;++i)values[i]=param[i]->load(std::memory_order_relaxed);
  const bool bypassOn=bypass->load(std::memory_order_relaxed)>.5f;
-#ifdef GMK_DK_BRIDGE
+#if defined(GMK_DK_BRIDGE) && !defined(GMK_DK_BRIDGE_SC)
  engine.process(b.getArrayOfWritePointers(),getMainBusNumInputChannels(),b.getNumSamples(),values,bypassOn,nullptr,0);
 #else
  const int count=getChannelCountOfBus(true,1);

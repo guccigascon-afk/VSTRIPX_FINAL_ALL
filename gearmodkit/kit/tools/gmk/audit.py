@@ -1,6 +1,6 @@
 """gmk.audit — audit-diff, audit-4b, curve-check. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import math, os, re, shlex, shutil, subprocess, sys, time
-from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HALVES1, HALVES2, HERE, OPAMP1, OPAMP2, dsp_stamp_line, read_text, run_cmd, setpos, sha
+from gmk.core import install_hint, ngspice_bin, json_schema_v1, usage_exit, EXIT_TOOL_ERROR, GMK, HERE, dsp_stamp_line, opamp_layout, read_text, run_cmd, setpos, sha
 from gmk.ear import cmd_ear, harmonics, loudest, read_fr, wav
 from gmk.spice import fixtures
 from gmk.inputs import fail, levels as parse_levels, num, parse_sets, take_opts
@@ -26,9 +26,9 @@ def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
         if e[0] in ('R', 'L') and e[2] not in gnd and e[3] not in gnd: adj.setdefault(e[2], set()).add(e[3]); adj.setdefault(e[3], set()).add(e[2])
     val_ = lambda d, n: 0.0 if n in gnd else d.get(n.lower())
     for ref, (typ, val, pins) in rows.items():
-        dual = typ in OPAMP2 or val in OPAMP2
-        if not (dual or typ in OPAMP1 or val in OPAMP1): continue
-        for o, a, b in (HALVES2 if dual else HALVES1):
+        lay = opamp_layout(typ, val)
+        if lay is None: continue
+        for o, a, b in lay[0]:
             if pins.get(o) != node or a not in pins or b not in pins: continue
             ins = (pins[a], pins[b]); seen, todo = {node}, [node]
             while todo:
@@ -50,7 +50,16 @@ def small_signal_db(net, opt, freqs):
     m = M.m; i0, J = M.dev.eval(M.v_dc); lag = []
     for dv in M.dev.d:
         if dv['kind'] == 'OPTO':
-            k, p = dv['k'], dv['p']; u0 = p['U_CELL']; du = max(1e-6 * u0, 1e-12); p['U_CELL'] = u0 + du; lag.append((k, (p['TAU_A'], p['TAU_R']), (M.dev.eval(M.v_dc)[0][k + 1] - i0[k + 1]) / du * J[k, k])); p['U_CELL'] = u0
+            k, p = dv['k'], dv['p']; u0 = p['U_CELL']; du = max(1e-6 * u0, 1e-12)
+            w2, ta2, tr2 = p.get('W2', 0.0), p.get('TAU_A2', 0.0), p.get('TAU_R2', 0.0)
+            p['U_CELL'] = u0 + du
+            lag.append((k, (p['TAU_A'], p['TAU_R']), (M.dev.eval(M.v_dc)[0][k + 1] - i0[k + 1]) / du * J[k, k]))
+            p['U_CELL'] = u0
+            if w2 > 0.0 and ta2 > 0.0 and tr2 > 0.0:
+                u20 = p.get('U_CELL2', 0.0); du2 = max(1e-6 * u20, 1e-12)
+                p['U_CELL2'] = u20 + du2
+                lag.append((k, (ta2, tr2), (M.dev.eval(M.v_dc)[0][k + 1] - i0[k + 1]) / du2 * J[k, k]))
+                p['U_CELL2'] = u20
     def h(f, side):
         s, Js = 2j * math.pi * f, J.astype(complex)
         for k, tau, g in lag: Js[k + 1, k] += g / (1 + s * tau[side])

@@ -293,7 +293,7 @@ HWY_AFTER_NAMESPACE();
 #define GMK_DK_STEP_TOL 1e-7
 #endif
 #ifndef GMK_DEV_MASK
-#define GMK_DEV_MASK 0x7FFu
+#define GMK_DEV_MASK 0xFFFu
 #endif
 #ifndef GMK_DK_ENABLE_GAIN_AT
 #define GMK_DK_ENABLE_GAIN_AT 0
@@ -348,9 +348,9 @@ namespace gmkdk {
 struct Trip { int r, c; double v; };
 struct Pot { int a, b; double tot; int hi; int group; };            // R = tot*x (hi=0) or tot*(1-x) (hi=1), min 1 mOhm
 struct Dev {
-    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode
+    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode, 11 MOSFET
     int k;         // first port index
-    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
+    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | MOSFET: KP VTO LAMBDA IS_BD N_BD | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opto: IS_LED N_LED R_LED I_REF R_DARK R_ON GAMMA TAU_A TAU_R R_MIN U_CELL TAU_A2 TAU_R2 W2 U_CELL2 | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[13] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR, 1/(NBBE*VT), vbe where the breakdown starts, its pnjlim vcrit), filled in Model::prepare; not emitted
 };
@@ -372,6 +372,8 @@ struct Config {
     double dcOutSubtract = 0.0;                                     // optional DC offset removed at stage output
     double gshift = 0.0;                                            // S across every junction already inside G0, taken out of the device currents (dk.py GSHIFT); 0 = none
     std::vector<TableBasis> tables = {};                            // optional, see TableBasis; empty = Newton
+    bool hasEc = false;                                             // optional external control port (stereo-link sidechain)
+    std::vector<Trip> bEc = {};                                     // M x 1 RHS vector (c = 0) scaled by Model::ecVal
 };
 
 constexpr double VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
@@ -1453,6 +1455,11 @@ public:
     // Audio thread mode. It used to cap the solver at 16 + 12 iterations and then keep the old voltages: audible on hard driven tube stages, and not the mode
     // `dk verify-cpp` checked. The iteration limits are now the same in every mode (still hard limits), so this only marks the model.
     bool rtMode = false;
+    double ecVal = 0.0;
+    void setEc(double ec) noexcept {
+        ecVal = ec;
+        for (auto& st : subStages) st.setEc(ec);
+    }
     double dcOutOffset() const noexcept { return dcOutOff; }
     void setRtMode(bool on) noexcept {
         rtMode = on;
@@ -1507,7 +1514,8 @@ public:
             return;
         }
         hasChain = false; subStages.clear();
-        M = cfg.M; ns = cfg.ns; nv = cfg.nv; nr = 2 + ns + nv;
+        hasEc = cfg.hasEc;
+        M = cfg.M; ns = cfg.ns; nv = cfg.nv; nr = 2 + ns + nv + (hasEc ? 1 : 0);
         dev = cfg.dev;
         for (auto& d : dev) if (d.kind == 1) {                                // BJT: reciprocals once instead of ~14 divisions per eval
             const double* p = d.p;
@@ -1524,7 +1532,7 @@ public:
         for (auto& d : dev) {
             if (d.kind != 10) blk[d.k] = d.k;                  // kind 10 (op-amp output) sits in its stage 1's block
             if (d.kind == 5) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
-            if (d.kind == 1 || d.kind == 3 || d.kind == 4 || d.kind == 6 || d.kind == 7 || d.kind == 8) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
+            if (d.kind == 1 || d.kind == 3 || d.kind == 4 || d.kind == 6 || d.kind == 7 || d.kind == 8 || d.kind == 11) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
             if (d.kind == 9) { blk[d.k + 1] = d.k; blk[d.k + 2] = d.k; bsz[d.k] = bsz[d.k + 1] = bsz[d.k + 2] = 3; }
         }
         vcrit.assign(nv, 0);
@@ -1536,6 +1544,7 @@ public:
             if (d.kind == 6) { double vt = d.p[1] * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[0])); }
             if (d.kind == 8) { double vt = d.p[2] * VT; vcrit[d.k + 1] = vt * std::log(vt / (std::sqrt(2.0) * std::max(d.p[1], 1e-30))); }
             if (d.kind == 9 && d.p[6] > 0.0 && !(d.p[8] > 0.0)) { double vt = d.p[7] * VT; vcrit[d.k + 2] = vt * std::log(vt / (std::sqrt(2.0) * d.p[6])); }
+            if (d.kind == 11 && d.p[3] > 0.0) { double nbd = d.p[4] > 0.0 ? d.p[4] : 1.0; double vt = nbd * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[3])); }
         }
         curv.assign(nv, 1e-3);
         for (auto& d : dev) {                                                 // how fast the device current bends with each port voltage (1/V)
@@ -1553,24 +1562,26 @@ public:
                 case 7: curv[k] = curv[k + 1] = std::log(10.0) / (20.0 * p[0]); break;
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
+                case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
                 default: break;
             }
         }
         tkp.setup(dev, curv, nv);
         Jlu.assign(nv * nv, 0); invd.assign(nv, 0); jpiv.assign(nv, 0); luValid = false;
         G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0);
-        Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); dd.assign(M, 0);
+        Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); bec.assign(M, 0); dd.assign(M, 0);
         for (auto& t : cfg.U) Um[t.r * ns + t.c] += t.v;
         for (auto& t : cfg.Q) Qm[t.r * M + t.c] += t.v;
         for (auto& t : cfg.Nv) NvM[t.r * M + t.c] += t.v;
         for (auto& t : cfg.Ni) NiM[t.r * nv + t.c] += t.v;
         for (auto& t : cfg.bu) bu[t.r] += t.v;
         for (auto& t : cfg.bdc) bdc[t.r] += t.v;
+        if (hasEc) for (auto& t : cfg.bEc) bec[t.r] += t.v;
         for (auto& t : cfg.d) dd[t.r] += t.v;
         for (int i = 0; i < M; ++i) for (int j = 0; j < M; ++j) {                // Cd = U Q
             double acc = 0; for (int q = 0; q < ns; ++q) acc += Um[i * ns + q] * Qm[q * M + j]; Cd[i * M + j] = acc; }
-        Pu.assign(nv, 0); Pdc.assign(nv, 0); PU.assign(nv * ns, 0); Km.assign(nv * nv, 0); syncKmT();
-        Su.assign(ns, 0); Sdc.assign(ns, 0); SU.assign(ns * ns, 0); SN.assign(ns * nv, 0); DU.assign(ns, 0); DN.assign(nv, 0);
+        Pu.assign(nv, 0); Pdc.assign(nv, 0); Pec.assign(nv, 0); PU.assign(nv * ns, 0); Km.assign(nv * nv, 0); syncKmT();
+        Su.assign(ns, 0); Sdc.assign(ns, 0); Sec.assign(ns, 0); Dec = 0.0; SU.assign(ns * ns, 0); SN.assign(ns * nv, 0); DU.assign(ns, 0); DN.assign(nv, 0);
         s.assign(ns, 0); s2.assign(ns, 0); v.assign(nv, 0); vdc.assign(nv, 0); vn.assign(nv, 0); cur.assign(nv, 0); Ji.assign(nv * nv, 0);
         JiDc.assign(nv * nv, 0); Mschur.assign(nv * nv, 0); Yschur.assign(nv, 0); Sschur.assign(ns * nv, 0);
         dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); pinPrev.assign(nv, 0); vEx.assign(nv, 0); vTan.assign(nv, 0); errEx = errTan = 0.0; pinOk = false; vprev.assign(nv, 0); vpp.assign(nv, 0); vJ.assign(nv, 0); dRef.assign(nv, 0); rRef.assign(nv, 0); Jf.assign(nv * nv, 0); jfOk = false; wiOk = false; keepWait = 0; keepBack = 1; Wi.assign(nv * nv, 0); WiK.assign(nv * nv, 0); syncWiT(); vsave.assign(nv, 0);
@@ -1580,6 +1591,7 @@ public:
         McV.assign((size_t)nv * kMaxCore, 0); ScV.assign((size_t)ns * kMaxCore, 0);
         gtmp.assign(std::max(ns, nv) + 8, 0.0); gtmp2.assign(std::max(ns, nv) + 8, 0.0);
         linAllowed = (GMK_DK_FASTPATH != 0);
+        if (cfg.hasEc) linAllowed = false;
         for (auto& d : dev) {
             if (d.kind == 1) invScale[d.k + 1] = 0.0;   // reverse-biased vbc is linear until collector saturation (v > 0.3 V)
             if (d.kind == 2) { invScale[d.k] = 0.0; coreIsLin[d.k] = 1; if (d.p[3] > 0.0) linAllowed = false; }
@@ -1609,6 +1621,7 @@ public:
 
     // Strictly real-time safe state reset: 0 heap allocations, 0 dc() / M x M LU calls.
     void resetStatesToDC() noexcept {
+        ecVal = 0.0;
         if (hasChain) { for (auto& st : subStages) st.resetStatesToDC(); return; }
         s = sdc;
         v = vdc; ++tkGen;
@@ -1698,7 +1711,7 @@ public:
         }
         for (int g = 0; g < c->npotgroups; ++g) pot[size_t(g)] = potx[g];
         bool ok = false;
-        if (nAnchors > 0) {
+        if (!hasEc && nAnchors > 0) {
             int best = 0; double bestDist = 1e30;
             for (int a = 0; a < nAnchors; ++a) {
                 double dmax = 0.0;
@@ -1709,7 +1722,7 @@ public:
         }
         if (!ok) {
             rebuild(2 * fs);
-            if (nAnchors == 0 && npe > 0 && npe <= kMaxSmwPots) {
+            if (!hasEc && nAnchors == 0 && npe > 0 && npe <= kMaxSmwPots) {
                 makeSmwRef(anchors[0]);
                 nAnchors = 1;
             }
@@ -1776,13 +1789,13 @@ public:
     double process(double u) noexcept {
         if (tblOn) return tblProcess(u);
         if (nv == 0 && !hasChain) {
-            const double y = Du * u + Ddc + dot(DU.data(), s.data(), ns);
+            const double y = Du * u + Ddc + (hasEc ? Dec * ecVal : 0.0) + dot(DU.data(), s.data(), ns);
             double* __restrict sn = s2.data();
             const double* __restrict sp = s.data();
             const double* __restrict su = SU.data();
             bool ok = std::isfinite(y);
             for (int i = 0; i < ns; ++i) {
-                double a = Su[i] * u + Sdc[i];
+                double a = Su[i] * u + Sdc[i] + (hasEc ? Sec[i] * ecVal : 0.0);
                 const double* __restrict row = su + size_t(i) * size_t(ns);
                 for (int j = 0; j < ns; ++j) a += row[j] * sp[j];
                 sn[i] = a;
@@ -1858,16 +1871,16 @@ public:
     }
 
     double processFullNewton(double u) noexcept {
-        { double yl, yr; if (tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
+        { double yl, yr; if (!hasEc && tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
         gemv(PU.data(), nv, ns, s.data(), gtmp.data(), hasAvx2);
-        for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + gtmp[q];
+        for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + (hasEc ? Pec[q] * ecVal : 0.0) + gtmp[q];
         solveNonlinearStep();
-        const double y = Du * u + Ddc + dot(DU.data(), s.data(), ns) - dot(DN.data(), cur.data(), nv);
+        const double y = Du * u + Ddc + (hasEc ? Dec * ecVal : 0.0) + dot(DU.data(), s.data(), ns) - dot(DN.data(), cur.data(), nv);
         gemv(SU.data(), ns, ns, s.data(), gtmp.data(), hasAvx2);
         gemv(SN.data(), ns, nv, cur.data(), gtmp2.data(), hasAvx2);
         bool sOk = std::isfinite(y) && std::fabs(y) < 1e6;
         for (int i = 0; i < ns; ++i) {
-            const double sn = Su[i] * u + Sdc[i] + gtmp[i] - gtmp2[i];
+            const double sn = Su[i] * u + Sdc[i] + (hasEc ? Sec[i] * ecVal : 0.0) + gtmp[i] - gtmp2[i];
             s2[i] = sn;
             sOk &= std::isfinite(sn) && std::fabs(sn) < 1e7;
         }
@@ -1925,7 +1938,7 @@ public:
         if (tblOn || R.tblOn) { yL = process(uL); yR = R.process(uR); return; }
         if (nv == 0 && !hasChain) {
 #ifdef GMK_KMT_AVX2
-            if (hasAvx2 && c == R.c && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
+            if (hasAvx2 && !hasEc && !R.hasEc && c == R.c && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
                 stereoOutStateColAvx2(Du, Ddc, DU.data(), nullptr, SUT, nullptr, SuP, SdcP,
                                       s.data(), R.s.data(), nullptr, nullptr, uL, uR, yL, yR, s2.data(), R.s2.data(), 0, ns);
                 commitCh(*this, yL); commitCh(R, yR);
@@ -1951,9 +1964,9 @@ public:
             yL = xL; yR = xR;
             return;
         }
-        if (tkp.on && !linReady && !R.linReady && tubeStep(R, uL, uR, yL, yR)) return;
+        if (!hasEc && !R.hasEc && tkp.on && !linReady && !R.linReady && tubeStep(R, uL, uR, yL, yR)) return;
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
-        if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
+        if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || hasEc || R.hasEc || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
             yL = process(uL); yR = R.process(uR); return;
         }
 #ifdef GMK_X64_AVX2
@@ -2095,7 +2108,14 @@ private:
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)
-            for (auto& d : dev) if (d.kind == 6) { double ic = std::max(cur[d.k], 0.0), uc = d.p[10], tau = (ic > uc) ? d.p[7] : d.p[8]; d.p[10] = uc + (1.0 - std::exp(-1.0 / (fs * std::max(tau, 1e-9)))) * (ic - uc); }
+            for (auto& d : dev) if (d.kind == 6) {
+                double ic = std::max(cur[d.k], 0.0), uc = d.p[10], tau = (ic > uc) ? d.p[7] : d.p[8];
+                d.p[10] = uc + (1.0 - std::exp(-1.0 / (fs * std::max(tau, 1e-9)))) * (ic - uc);
+                if (d.p[13] > 0.0 && d.p[11] > 0.0 && d.p[12] > 0.0) {
+                    double uc2 = d.p[14], tau2 = (ic > uc2) ? d.p[11] : d.p[12];
+                    d.p[14] = uc2 + (1.0 - std::exp(-1.0 / (fs * std::max(tau2, 1e-9)))) * (ic - uc2);
+                }
+            }
     }
 public:
 
@@ -2107,9 +2127,11 @@ private:
     };
 
     bool hasChain = false;
+    bool hasEc = false;
     double dcOutOff = 0.0;
+    double Dec = 0.0;
     std::vector<Model> subStages;
-    std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, dd, pot, eqr, eqc;
+    std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, bec, dd, pot, eqr, eqc;
     std::vector<int> piv, blk, bsz;
     std::vector<double> Wi, WiK;                                  // W^-1 and W^-1 Km of the kept LU, built once it has been reused
     bool wiOk = false;
@@ -2123,7 +2145,7 @@ private:
     std::vector<int> jpiv;
     bool luValid = false;
     std::vector<Dev> dev, devdc;
-    std::vector<double> Pu, Pdc, PU, Km, Su, Sdc, SU, SN, DU, DN, s, s2, v, vdc, vn, cur, Ji, dv, xdc, pin;
+    std::vector<double> Pu, Pdc, Pec, PU, Km, Su, Sdc, Sec, SU, SN, DU, DN, s, s2, v, vdc, vn, cur, Ji, dv, xdc, pin;
     std::vector<double> JiDc, Mschur, Yschur, Sschur;
     std::vector<double> curDc, Bv, Av, Blin, Alin, Clin, ds, dvLin, invScale, rfp, gtmp, gtmp2;
     std::vector<int> coreIsLin;
@@ -3211,7 +3233,7 @@ private:
 
     void precomputeSmwAnchors() {
         nAnchors = 0;
-        if (npe == 0 || npe > kMaxSmwPots || c->npotgroups <= 0) return;
+        if (hasEc || npe == 0 || npe > kMaxSmwPots || c->npotgroups <= 0) return;
         if (c->npotgroups == 1) {
             const double saved = pot[0];
             static constexpr double kPts[kMaxAnchors] = {0.05, 0.25, 0.50, 0.75, 0.95};
@@ -3235,6 +3257,7 @@ private:
     }
 
     bool smwUpdateFrom(const SmwAnchor& anc) noexcept {
+        if (hasEc) return false;
         const int m = npe;
         double D[kMaxSmwPots];
         for (int k = 0; k < m; ++k) { const Pot& p = c->pots[k]; D[k] = potG(p, pot[p.group]) - anc.gRef[k]; }
@@ -3318,7 +3341,9 @@ private:
             for (int i = 0; i < M; ++i) {
                 int src = piv[i]; double b;
                 if (col == 0) b = bu[src]; else if (col == 1) b = bdc[src];
-                else if (col < 2 + ns) b = Um[src * ns + (col - 2)]; else b = NiM[src * nv + (col - 2 - ns)];
+                else if (col < 2 + ns) b = Um[src * ns + (col - 2)];
+                else if (col < 2 + ns + nv) b = NiM[src * nv + (col - 2 - ns)];
+                else b = bec[src];
                 X[i * nr + col] = b * eqr[src];
             }
             for (int i = 0; i < M; ++i) { double acc = X[i * nr + col]; for (int j = 0; j < i; ++j) acc -= A[i * M + j] * X[j * nr + col]; X[i * nr + col] = acc; }
@@ -3350,6 +3375,26 @@ private:
             for (int j = 0; j < ns; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + j); SU[a * ns + j] = acc - (a == j ? 1.0 : 0.0); }
             for (int j = 0; j < nv; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + ns + j); SN[a * nv + j] = acc; }
         }
+        if (hasEc) {
+            const int ecCol = 2 + ns + nv;
+            for (int q = 0; q < nv; ++q) {
+                double ae = 0;
+                for (int i = 0; i < M; ++i) { double w = NvM[q * M + i]; if (w != 0) ae += w * Xc(i, ecCol); }
+                Pec[q] = ae;
+            }
+            double de = 0;
+            for (int i = 0; i < M; ++i) de += dd[i] * Xc(i, ecCol);
+            Dec = de;
+            for (int a = 0; a < ns; ++a) {
+                double se = 0;
+                for (int i = 0; i < M; ++i) { double w = 2 * K * Qm[a * M + i]; if (w != 0) se += w * Xc(i, ecCol); }
+                Sec[a] = se;
+            }
+        } else {
+            std::fill(Pec.begin(), Pec.end(), 0.0);
+            std::fill(Sec.begin(), Sec.end(), 0.0);
+            Dec = 0.0;
+        }
         syncKmT(); tubeMats();
     }
 
@@ -3372,7 +3417,7 @@ private:
         if constexpr ((GMK_DEV_MASK & ((1u << 4) | (1u << 9))) == 0) return false;   // no tube in this build: per-device path
         constexpr int MX = 8; const int nd = int(dev.size());
         if (nd > MX) return false;
-        for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
+        for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0) && !(d.p[10] > 0.0 && d.p[11] > 0.0)))) return false; }
         if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
         double A[MX], EA[MX], L1[MX], SG[MX], E1[MX], PW[MX], SV[MX], AT[MX], PU[MX], TH[MX], EG[MX];
@@ -3726,6 +3771,60 @@ private:
                 }
                 continue;
             }
+            if constexpr ((GMK_DEV_MASK & (1u << 11)) != 0) if (d.kind == 11) {
+                // Shichman-Hodges Level 1 MOSFET (ngspice-39 convention: v0 = v_DS, v1 = v_GS, pol via Nv/Ni).
+                // p[0]=KP, p[1]=VTO, p[2]=LAMBDA, p[3]=IS_BD (0 disables), p[4]=N_BD (default 1.0).
+                // When vds < 0, swap effective D/S (va=-vds, vgd=vgs-vds); body diode (anode=S/B, cathode=D) conducts for -vds > 0.
+                const double vds = vv[k], vgs = vv[k + 1], kp = p[0], vto = p[1], lam = p[2], is_bd = p[3];
+                double id_ch = 0.0, gds_ch = 0.0, gm_ch = 0.0;
+                if (vds >= 0.0) {
+                    const double vgst = vgs - vto;
+                    if (vgst > 0.0) {
+                        const double lmod = 1.0 + lam * vds;
+                        if (vgst <= vds) {
+                            id_ch = 0.5 * kp * vgst * vgst * lmod;
+                            gm_ch = kp * vgst * lmod;
+                            gds_ch = 0.5 * kp * vgst * vgst * lam;
+                        } else {
+                            id_ch = kp * (vgst - 0.5 * vds) * vds * lmod;
+                            gm_ch = kp * vds * lmod;
+                            gds_ch = kp * ((vgst - vds) * lmod + (vgst - 0.5 * vds) * vds * lam);
+                        }
+                    }
+                } else {
+                    const double va = -vds, vgdt = (vgs - vds) - vto;
+                    if (vgdt > 0.0) {
+                        const double lmod = 1.0 + lam * va;
+                        double id_rev, gm_rev, gds_rev;
+                        if (vgdt <= va) {
+                            id_rev = 0.5 * kp * vgdt * vgdt * lmod;
+                            gm_rev = kp * vgdt * lmod;
+                            gds_rev = 0.5 * kp * vgdt * vgdt * lam;
+                        } else {
+                            id_rev = kp * (vgdt - 0.5 * va) * va * lmod;
+                            gm_rev = kp * va * lmod;
+                            gds_rev = kp * ((vgdt - va) * lmod + (vgdt - 0.5 * va) * va * lam);
+                        }
+                        id_ch = -id_rev;
+                        gm_ch = -gm_rev;
+                        gds_ch = gds_rev + gm_rev;
+                    }
+                }
+                double i_bd = 0.0, g_bd = 0.0;
+                if (is_bd > 0.0) {
+                    const double n_bd = p[4] > 0.0 ? p[4] : 1.0, vt_bd = n_bd * VT;
+                    const double ebd = expCutoff(-vds / vt_bd);
+                    i_bd = -is_bd * (ebd - 1.0);
+                    g_bd = is_bd * ebd / vt_bd;
+                }
+                i[k] = id_ch + i_bd + g * vds;
+                i[k + 1] = g * vgs;
+                if (Jo) {
+                    Jo[k * nv + k] = gds_ch + g_bd + g; Jo[k * nv + k + 1] = gm_ch;
+                    Jo[(k + 1) * nv + k] = 0.0;        Jo[(k + 1) * nv + k + 1] = g;
+                }
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 4)) != 0) if (d.kind == 4) {
                 const double vpk = vv[k], vgk = vv[k + 1], mu = p[0], ex = p[1], kg1 = p[2], kp = p[3], kvb = p[4], isg = p[5], ng = p[6];
                 if (vpk <= 0.0) {
@@ -3767,7 +3866,8 @@ private:
             if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (d.kind == 6) {
                 double vt = p[1] * VT, e = expCutoff(vv[k] / vt);
                 i[k] = p[0] * (e - 1.0) + g * vv[k];
-                double xc = std::pow(std::max(p[10], 0.0) / p[3], p[6]), gldr = 1.0 / p[4] + xc / (p[5] + p[9] * xc);
+                const double u_eff = (p[13] > 0.0 && p[11] > 0.0 && p[12] > 0.0) ? ((1.0 - p[13]) * p[10] + p[13] * p[14]) : p[10];
+                double xc = std::pow(std::max(u_eff, 0.0) / p[3], p[6]), gldr = 1.0 / p[4] + xc / (p[5] + p[9] * xc);
                 i[k + 1] = gldr * vv[k + 1];
                 if (Jo) { Jo[k * nv + k] = p[0] * e / vt + g; Jo[k * nv + k + 1] = 0.0; Jo[(k + 1) * nv + k] = 0.0; Jo[(k + 1) * nv + k + 1] = gldr; }
                 continue;
@@ -3907,6 +4007,15 @@ private:
                 double vt = p[4] * VT, a = vnew[k], b = vnew[k + 1];
                 vnew[k] = pnjlim(a, vold[k], vt, vcrit[k]); vnew[k + 1] = pnjlim(b, vold[k + 1], vt, vcrit[k + 1]);
                 hit |= (vnew[k] != a) || (vnew[k + 1] != b); continue;
+            }
+            if constexpr ((GMK_DEV_MASK & (1u << 11)) != 0) if (d.kind == 11) {
+                if (p[3] > 0.0) {
+                    const double n_bd = p[4] > 0.0 ? p[4] : 1.0, vt = n_bd * VT;
+                    const double vbd_n = -vnew[k], vbd_o = -vold[k];
+                    const double vbd_l = pnjlim(vbd_n, vbd_o, vt, vcrit[k]);
+                    if (vbd_l != vbd_n) { vnew[k] = -vbd_l; hit = true; }
+                }
+                continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 4)) != 0) if (d.kind == 4) {
                 if (p[5] > 0.0 && !(p[7] > 0.0)) {
@@ -4300,7 +4409,7 @@ private:
             if (devdc.size() != dev.size()) return;
             for (size_t i = 0; i < dev.size(); ++i) {
                 if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (dev[i].kind == 2) std::swap(dev[i].p[4], devdc[i].p[4]);
-                if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) std::swap(dev[i].p[10], devdc[i].p[10]);
+                if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) { std::swap(dev[i].p[10], devdc[i].p[10]); std::swap(dev[i].p[14], devdc[i].p[14]); }
             }
         }
     }
@@ -4646,7 +4755,7 @@ private:
 
     bool dc() {
         ++dcCalls;
-        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) d.p[10] = 0.0; }
+        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } }
         rebuild(0.0); luValid = false;
         std::fill(v.begin(), v.end(), 0.0);
         bool ok = nv == 0;
@@ -4664,7 +4773,15 @@ private:
         bool settled = false;
         for (int it = 0; it < 100 && !settled; ++it) {
             double dm = 0;
-            for (auto& d : dev) if (d.kind == 6) { const double ic = std::max(cur[d.k], 0.0); dm = std::max(dm, std::fabs(ic - d.p[10])); d.p[10] = ic; }
+            for (auto& d : dev) if (d.kind == 6) {
+                const double ic = std::max(cur[d.k], 0.0);
+                dm = std::max(dm, std::fabs(ic - d.p[10]));
+                d.p[10] = ic;
+                if (d.p[13] > 0.0 && d.p[11] > 0.0 && d.p[12] > 0.0) {
+                    dm = std::max(dm, std::fabs(ic - d.p[14]));
+                    d.p[14] = ic;
+                }
+            }
             if (dm < 1e-12) { settled = true; break; }
             luValid = false; ok &= dcNewton(pin.data());
             eval(v.data(), cur.data(), nullptr);
@@ -4770,7 +4887,7 @@ public:
 private:
     static constexpr int kTaps = 12, kHalf = kTaps / 2;
     static constexpr double kRoot2 = 1.41421356237309504880, kGamma = 2.0 - kRoot2, kR = (kRoot2 / 4) / (kGamma / 2);      // kR: weight of q' of the first two stages over that of the third
-    struct Leaf { Model* m; std::vector<double> s0, d0, mem, mem0; const double* at; };      // one circuit of a chain; s0, d0 = K q + q' and q' at the start of the step
+    struct Leaf { Model* m; std::vector<double> s0, d0, mem, mem0, mem2, mem20; const double* at; };      // one circuit of a chain; s0, d0 = K q + q' and q' at the start of the step
     int n = 0, pos = 0; bool lost = false;
     std::vector<Leaf> leaf;
     double at[2 * kMaxSteps + 1]{}, w0[2 * kMaxSteps + 1]{}, w1[2 * kMaxSteps + 1]{}, tap[2 * kMaxSteps + 1][kTaps]{};
@@ -4778,8 +4895,9 @@ private:
 
     static double bessel0(double z) noexcept { double t = 1.0, s = 1.0; for (int k = 1; k < 40; ++k) { t *= (z / (2 * k)) * (z / (2 * k)); s += t; } return s; }
     double meanGain(double w) const noexcept { double g = 0.0; for (int i = 0; i <= 2 * n; ++i) g += w0[i] * std::cos(w * at[i]) + w1[i] * std::cos(w * (1 - at[i])); return g; }
-    void addLeaf(Model& m) { const size_t k = size_t(m.ns), d = m.dev.size(); leaf.push_back({&m, std::vector<double>(k), std::vector<double>(k), std::vector<double>(d), std::vector<double>(d), nullptr}); }
+    void addLeaf(Model& m) { const size_t k = size_t(m.ns), d = m.dev.size(); leaf.push_back({&m, std::vector<double>(k), std::vector<double>(k), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), nullptr}); }
     static double* memory(Dev& d) noexcept { return d.kind == 6 ? &d.p[10] : d.kind == 2 && d.p[3] > 0.0 ? &d.p[4] : nullptr; }      // devices with a clock of their own: opto cell, core with HYST
+    static double* memory2(Dev& d) noexcept { return d.kind == 6 && d.p[13] > 0.0 ? &d.p[14] : nullptr; }                             // secondary opto cell (VTL5C2 dual-tau)
     void push(double u) noexcept { x[pos] = x[pos + kTaps] = u; pos = pos + 1 == kTaps ? 0 : pos + 1; }
     double input(int i) const noexcept { double a = 0.0; const double* q = x + pos; for (int k = 0; k < kTaps; ++k) a += tap[i][k] * q[k]; return a; }
     double finish(double m0, double m1) noexcept {
@@ -4792,10 +4910,16 @@ private:
             Model& m = *l.m; const size_t k = l.s0.size();
             if (i & 1) {                                              // stage 1: the trapezoidal rule over gamma x step, from the state as it is
                 for (size_t a = 0; a < k; ++a) { l.s0[a] = m.s[a]; l.d0[a] = 0.5 * (m.s[a] - m.s2[a]); }
-                for (size_t a = 0; a < m.dev.size(); ++a) if (const double* q = memory(m.dev[a])) l.mem0[a] = *q;
+                for (size_t a = 0; a < m.dev.size(); ++a) {
+                    if (const double* q = memory(m.dev[a])) l.mem0[a] = *q;
+                    if (const double* q = memory2(m.dev[a])) l.mem20[a] = *q;
+                }
             } else {                                                  // stage 2: BDF2 to the end of the step
                 if (!lost) for (size_t a = 0; a < k; ++a) m.s[a] = l.s0[a] - l.d0[a] + kR * (l.d0[a] + 0.5 * (m.s[a] - m.s2[a]));
-                for (size_t a = 0; a < m.dev.size(); ++a) if (const double* q = memory(m.dev[a])) l.mem[a] = *q;
+                for (size_t a = 0; a < m.dev.size(); ++a) {
+                    if (const double* q = memory(m.dev[a])) l.mem[a] = *q;
+                    if (const double* q = memory2(m.dev[a])) l.mem2[a] = *q;
+                }
             }
             l.at = m.s.data();
         }
@@ -4807,7 +4931,10 @@ private:
         for (auto& l : leaf) {
             Model& m = *l.m;
             if (lost) for (size_t a = 0; a < l.s0.size(); ++a) { m.s[a] = l.s0[a]; m.s2[a] = l.s0[a] - 2 * l.d0[a]; }       // back to the start of the step: same rule as Model, keep the last good state
-            for (size_t a = 0; a < m.dev.size(); ++a) if (double* q = memory(m.dev[a])) *q = lost ? l.mem0[a] : l.mem[a] + (1 - kGamma) / kGamma * (*q - l.mem[a]);       // the Model's clock ran gamma x step; this stage is (1 - gamma) x step long
+            for (size_t a = 0; a < m.dev.size(); ++a) {
+                if (double* q = memory(m.dev[a])) *q = lost ? l.mem0[a] : l.mem[a] + (1 - kGamma) / kGamma * (*q - l.mem[a]);       // the Model's clock ran gamma x step; this stage is (1 - gamma) x step long
+                if (double* q = memory2(m.dev[a])) *q = lost ? l.mem20[a] : l.mem2[a] + (1 - kGamma) / kGamma * (*q - l.mem2[a]);
+            }
         }
     }
 };

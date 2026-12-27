@@ -1,8 +1,8 @@
 """gmk.ac — netlist -> MNA, gmk ac, reach, sens. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, os, re, sys
 from gmk.core import (
-    usage_exit, A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION,
-    NO_PART, rcl, register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
+    usage_exit, A0, GBW, GMIN, REG_VREF, RW, VERSION,
+    NO_PART, opamp_layout, rcl, register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
 )
 from gmk.ear import EAR, fr_dev, verdict, worst
 from gmk.spice import fixtures
@@ -96,9 +96,9 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
                 a_, _, lm, kc, dp, ds, cw = xfmr_params(ref, val, fx, notes)
                 el.append(('XL', ref, [(t, b_, lm * (n_ / a_) ** 2, dp if k.startswith('P') else ds) for (t, b_, n_), k in zip(wl, sorted(w))], kc))
                 if cw > 0: el += [('C', f'{ref}_C.{k}', e['TOP'], e['BOTTOM'], cw) for k, e in sorted(w.items()) if not k.startswith('P')]
-        elif typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
-            for i, (o, a, b) in enumerate(HALVES2 if (typ in OPAMP2 or val in OPAMP2) else HALVES1):
-                if all(k in pins for k in (o, a, b)): el.append(('A', f'{ref}{"AB"[i]}', pins[o], pins[a], pins[b]))
+        elif (lay := opamp_layout(typ, val)) is not None:
+            for i, (o, a, b) in enumerate(lay[0]):
+                if all(k in pins for k in (o, a, b)): el.append(('A', f'{ref}{lay[3][i]}', pins[o], pins[a], pins[b]))
         else:
             open_.append(f'{ref} {typ}')
     for c in closes:
@@ -123,8 +123,9 @@ def op_poles(net, board, models):
     cards = dk.parse_models(models); pole, txt = {}, []
     for (b, ref), (typ, val, _) in sorted(audit_netlist.read(net)[0].items(), key=lambda r: r[0][1]):
         kind, p = cards.get(val.upper(), ('', {}))
-        if kind != 'opamp' or (board and b not in (board, None)) or not {typ, val} & (OPAMP1 | OPAMP2): continue
-        v = (p.get('A0', A0), p.get('GBW', GBW)); pole.update({f'{ref}{h}': v for h in 'AB'}); txt.append(f'{ref} A0 {v[0]:g} GBW {v[1]:g}')
+        lay = opamp_layout(typ, val)
+        if kind != 'opamp' or (board and b not in (board, None)) or lay is None: continue
+        v = (p.get('A0', A0), p.get('GBW', GBW)); pole.update({f'{ref}{h}': v for h in lay[3]}); txt.append(f'{ref} A0 {v[0]:g} GBW {v[1]:g}')
     return pole, ' | card: ' + ', '.join(txt) if txt else ''
 
 def solve(el, src, out, freqs, gnd, op_pole=None):
@@ -234,7 +235,7 @@ def cmd_ac(a):
     a = list(a)
     allow_open = '--allow-open' in a; a = [x for x in a if x != '--allow-open']
     take_opts(a, opt)
-    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...] [--models LIB] [--load A,B=10k] [--opamp NAME[:1|2]]')
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...] [--models LIB] [--load A,B=10k] [--opamp NAME[:1|2|4]]')
     if opt['--models']: register_opamps_from_lib(opt['--models'])
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     sets = parse_sets(opt['--set'])
@@ -262,7 +263,7 @@ def cmd_ac(a):
     if not any(n in seen for n in dst if n and n not in gnd):
         sys.exit(f'FAIL --out {opt["--out"]} is not reached from --in {opt["--in"]} through modelled parts.\n'
                  f'OPEN parts on nodes reached from --in: {", ".join(touch) or "-"} -> --close the ones on the signal path, '
-                 f'or the op-amp type is not in OPAMP1/OPAMP2.' + (f' Tubes, transistors and diodes: {spice_ac}.' if any(_is_active_nl(rows[r][0]) for r in touch) else ''))
+                 f'or the op-amp type is not in OPAMP1/OPAMP2/OPAMP4.' + (f' Tubes, transistors and diodes: {spice_ac}.' if any(_is_active_nl(rows[r][0]) for r in touch) else ''))
     if touch: open_ = [o + (' *' if o.split()[0] in touch else '') for o in open_]
     _, _pnodes = signal_path(el, src, dst, gnd)
     _bad_nl = sorted({o.split()[0] for o in open_ if _is_active_nl(rows[o.split()[0]][0]) and (set(rows[o.split()[0]][2].values()) & _pnodes)})
