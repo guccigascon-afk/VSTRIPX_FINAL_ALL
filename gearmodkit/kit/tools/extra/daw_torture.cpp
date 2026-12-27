@@ -89,6 +89,13 @@ int main(int argc, char** argv) {
             click = std::max(click, std::max(away(a, std::min(q0.l, q1.l), std::max(q0.l, q1.l)), away(b, std::min(q0.r, q1.r), std::max(q0.r, q1.r))));
             E q = make(48000); settle(*m, 48000, p, 20, 1e-6); settle(*q, 48000, p, 20, 1e-6); play(*m, 48000, l, r, p); play(*q, 48000, l1, r1, p); knobs = std::max(knobs, std::max(diff(l1, l), diff(r1, r)));
         }
+        for (int s = 0; s < 2 && n > 1; ++s) {      // the knobs move in this mode, then away from it and back before the fade has ended
+            for (int k = 0; k < kParamCount; ++k) if (isKnob(k)) p[k] = float(U(kMin[k], kMax[k]));
+            settle(*m, 48000, p, 20, 1e-6); const Rest q0 = restOf(48000, p); const float here = p[mode];
+            p[mode] = float(int(kMin[mode]) + (int(here) - int(kMin[mode]) + 1 + int(g() % unsigned(n - 1))) % n); const Rest q1 = restOf(48000, p);
+            V a(144, 0), b(144, 0), c(9600, 0), d(9600, 0); run(*m, a, b, p, one, 1); p[mode] = here; run(*m, c, d, p, one, 1); a.insert(a.end(), c.begin(), c.end()); b.insert(b.end(), d.begin(), d.end());
+            click = std::max(click, std::max(away(a, std::min(q0.l, q1.l), std::max(q0.l, q1.l)), away(b, std::min(q0.r, q1.r), std::max(q0.r, q1.r))));
+        }
         std::printf("click %g\nknobs %g\n", click, knobs);
     }
     std::printf("fails_end %ld\nmodes %d\nend 1\n", gaveUp(*e), mode >= 0 ? int(kMax[mode] - kMin[mode]) + 1 : 1);

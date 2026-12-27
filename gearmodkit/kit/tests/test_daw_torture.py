@@ -21,9 +21,10 @@ class Judge(unittest.TestCase):
             with self.subTest(bad): e = daw_torture.judge(CLEAN.replace(good, bad, 1)); self.assertEqual(len(e), 1, e); self.assertIn(say, e[0])
 
     def test_release_asks_for_the_line(self):
-        self.assertIn('DAW TORTURE', ' '.join(_validate_wrapper('=> PASS\n', 'w')))
-        self.assertNotIn('DAW TORTURE', ' '.join(_validate_wrapper('DAW TORTURE: 4 session(s) of 24 step(s), 2 mode(s): clean\n=> PASS\n', 'w')))
-        self.assertIn('DAW TORTURE', ' '.join(_validate_wrapper('DAW TORTURE: 0 session(s) of 24 step(s), 2 mode(s): clean\n=> PASS\n', 'w')))
+        said = lambda t: ' '.join(e for e in _validate_wrapper(t + '\n=> PASS\n', 'w') if 'TORTURE' in e or 'torture' in e); head = f'# daw_torture sha256 {daw_torture.sha()}\n'; line = 'DAW TORTURE: 4 session(s) of 24 step(s), 2 mode(s): clean'
+        self.assertEqual(said(head + line), '')
+        for t in ('', head, line, head.replace(daw_torture.sha(), '0' * 8) + line, head + line.replace('4 session', '0 session'), head + line.replace('4 session', '1 session'), head + line.replace('24 step', '1 step')):
+            with self.subTest(t): self.assertTrue(said(t))
 
 
 @unittest.skipUnless(shutil.which('g++') or shutil.which('clang++') or os.name == 'nt', 'NOT RUN: no C++ compiler')
@@ -52,6 +53,10 @@ class Product(unittest.TestCase):
 
     def test_mode_that_wakes_up_with_old_knobs(self):
         ok, text = self.torture('mode', ('CompModel.h', 'm.setPotsRt(pots_.data());\n        if (m.dcStale) m.recomputeDC();', 'm.setPotsRt(pots_.data());')); self.assertFalse(ok, text); self.assertIn('mode', text)
+
+    def test_mode_switched_back_during_the_fade(self):
+        old = 'for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);\n                fade_ = 0.0;'
+        ok, text = self.torture('back', ('CompModel.h', old, 'for (auto& ch : dk_) { ch[size_t(cfg_)].setPotsRt(pots_.data()); ch[size_t(cfg_)].resetStatesToDC(); }\n                fade_ = 0.0;')); self.assertFalse(ok, text); self.assertIn('mode', text)
 
     def test_mode_that_plays_old_knobs(self):
         ok, text = self.torture('old', ('CompModel.h', 'if (fz::nPotGroups) m.setPotsRt(pots_.data());', '')); self.assertFalse(ok, text); self.assertIn('knobs', text)

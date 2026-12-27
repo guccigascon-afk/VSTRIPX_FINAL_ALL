@@ -18,7 +18,7 @@ def rd(p):
     with open(p, encoding='utf-8') as f: return f.read()
 def run(*a, cwd=None, env=None):
     r = subprocess.run([sys.executable, '-I', *a], cwd=cwd, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=1500); return r.returncode, r.stdout + r.stderr
-try: from gmk.gate.wrapper_gate import _wrapper_gate, harness_sha
+try: from gmk.gate.wrapper_gate import _wrapper_gate, harness_sha, torture_sha
 except ImportError as e: chk('gmk.gate.wrapper_gate exists', False, e); print('=> FAIL (1)'); sys.exit(1)
 
 def gate(P):
@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
     n, b = gate(P); chk('a bridge product without the evidence -> FAIL, the command is named', n == 1 and 'wrapper_check.py' in b, b)
     tool = re.search(r'`python3 -I (\S+wrapper_check\.py) ', b); chk('... with a path that runs from the folder of the project', bool(tool) and os.path.isfile(os.path.join(P, tool.group(1))), b)
     def good(**k):
-        d = dict(stamp=dsp_stamp_line(P), vst=f'# vst3 T.vst3 sha256 {vst3_sha(V)}', har=f'# callback_rt sha256 {harness_sha()}', line='PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69', knobs='KNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults', tort='DAW TORTURE: 4 session(s) of 24 step(s), 1 mode(s): clean', rc='# callback_rt (rc 0)', end='=> PASS')
+        d = dict(stamp=dsp_stamp_line(P), vst=f'# vst3 T.vst3 sha256 {vst3_sha(V)}', har=f'# callback_rt sha256 {harness_sha()}', line='PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69', knobs='KNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults', tort=f'# daw_torture sha256 {torture_sha()}\nDAW TORTURE: 4 session(s) of 24 step(s), 1 mode(s): clean', rc='# callback_rt (rc 0)', end='=> PASS')
         d.update(k); return '\n'.join(x for x in d.values() if x) + '\n'
     wr(E, good()); n, b = gate(P); chk('the real thing -> PASS', n == 1 and b == 'PASS', b)
     for name, k, say in (('a failing report', dict(line='FAIL the plugin is not Engine: stereo channel 0, plugin = -0.1 x Engine, at drive=0', rc='# callback_rt (rc 6)', end='=> FAIL'), '-0.1 x Engine'),
