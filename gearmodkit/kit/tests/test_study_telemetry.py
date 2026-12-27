@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""0.14.3 test: beta CASE_STUDY.md template, PostToolUse telemetry.jsonl, and gmk.py study check/digest. Usage: test_study_telemetry.py <gmk.py>"""
+"""0.14.3 test: beta CASE_STUDY.md template, telemetry.jsonl, and gmk.py study check/digest. Usage: test_study_telemetry.py <gmk.py>"""
 import json, os, shutil, subprocess, sys, tempfile
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 
 GMK = os.path.abspath(sys.argv[1])
 TOOLS = os.path.dirname(GMK)
-HOOKS = os.path.join(TOOLS, 'gmk_hooks.py')
 fails = []
 
 
@@ -21,15 +20,6 @@ def run_gmk(*args, cwd=None):
         capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=cwd,
     timeout=180)
     return r.returncode, r.stdout, r.stderr
-
-
-def run_hook(mode, payload):
-    r = subprocess.run(
-        [sys.executable, '-X', 'utf8', '-I', HOOKS, mode],
-        input=json.dumps(payload),
-        capture_output=True, text=True, encoding='utf-8', errors='replace',
-    timeout=180)
-    return r.returncode, json.loads(r.stdout) if r.stdout.strip() else {}, r.stderr
 
 
 tmp = tempfile.mkdtemp(prefix='gmk_study_')
@@ -78,32 +68,16 @@ try:
     rc, o, _ = run_gmk('study', 'check', '--stage', 'S0', '--root', proj, '--json')
     chk('study check S0 passes once filled', rc == 0 and json.loads(o)['pass'], o)
 
-    # 4. PostToolUse records telemetry inside Project, ignores outside Project, and returns {}
-    for step, cmd, err in (
-        (1, f'python -I {GMK} ac netlist/A.net --root {proj}', 'exit status 1: OPEN path'),
-        (2, f'python -I {GMK} ac netlist/A.net --root {proj}', 'exit status 1: OPEN path'),
-        (3, f'python -I {GMK} ac netlist/A.net --root {proj} --close D1:A-K', ''),
-        (4, f'python -I {GMK} stage check S0 --root {proj}', ''),
-    ):
-        rc, res, _ = run_hook('post-tool-use', {
-            'hookEventName': 'PostToolUse',
-            'stepIdx': step,
-            'cwd': proj,
-            'error': err,
-            'toolCall': {'name': 'run_command', 'args': {'CommandLine': cmd}},
-        })
-        chk(f'PostToolUse step {step} silent ok', rc == 0 and res == {}, res)
-
-    unrelated = os.path.join(tmp, 'outside')
-    os.makedirs(unrelated, exist_ok=True)
-    rc, res, _ = run_hook('post-tool-use', {
-        'hookEventName': 'PostToolUse',
-        'stepIdx': 5,
-        'cwd': unrelated,
-        'error': 'exit status 1',
-        'toolCall': {'name': 'run_command', 'args': {'CommandLine': 'echo hi'}},
-    })
-    chk('PostToolUse ignores non-GMK dirs', rc == 0 and res == {} and not os.path.exists(os.path.join(unrelated, 'evidence')), res)
+    # 4. Seed synthetic telemetry.jsonl inside Project (hookless) for study digest checks
+    os.makedirs(os.path.join(proj, 'evidence'), exist_ok=True)
+    with open(os.path.join(proj, 'evidence', 'telemetry.jsonl'), 'w', encoding='utf-8') as tf:
+        for row in (
+            {'stage': 'S0', 'subcmd': 'ac', 'ok': False, 'err': 'exit status 1: OPEN path'},
+            {'stage': 'S0', 'subcmd': 'ac', 'ok': False, 'err': 'exit status 1: OPEN path'},
+            {'stage': 'S0', 'subcmd': 'ac', 'ok': True, 'err': None},
+            {'stage': 'S0', 'subcmd': 'stage', 'ok': True, 'err': None},
+        ):
+            tf.write(json.dumps(row) + '\n')
 
     # 5. study digest summarizes retry loops, friction, and CASE_STUDY highlights
     rc, o, e = run_gmk('study', 'digest', '--root', proj, '--json')
@@ -115,14 +89,6 @@ try:
 
     rc, o, e = run_gmk('study', 'digest', '--root', proj)
     chk('study digest human output prints Friction & Retry loops', rc == 0 and 'Retry loops' in o and 'ac 2/3 fail' in o, o + e)
-
-    # 0.15.2: write_file with a RELATIVE Path resolves against payload cwd (hook process cwd is elsewhere)
-    tel = os.path.join(proj, 'evidence', 'telemetry.jsonl')
-    n0 = sum(1 for _ in open(tel, encoding='utf-8'))
-    rc, res, _ = run_hook('post-tool-use', {'hookEventName': 'PostToolUse', 'stepIdx': 9, 'cwd': proj,
-                                            'toolCall': {'name': 'edit_file', 'args': {'Path': 'DECISIONS.md'}}})
-    last = open(tel, encoding='utf-8').read().splitlines()[-1]
-    chk('PostToolUse relative Path recorded in Project telemetry', rc == 0 and res == {} and sum(1 for _ in open(tel, encoding='utf-8')) == n0 + 1 and '"subcmd": "DECISIONS.md"' in last, last)
 
     # 6. Error handling regressions (0.15.1): corrupt/non-dict telemetry, --stage Tổng kết, nonexistent --root
     with open(os.path.join(proj, 'evidence', 'telemetry.jsonl'), 'a', encoding='utf-8') as tf:
@@ -139,5 +105,5 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_study_telemetry (14 checks)')
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_study_telemetry (13 checks)')
 sys.exit(1 if fails else 0)

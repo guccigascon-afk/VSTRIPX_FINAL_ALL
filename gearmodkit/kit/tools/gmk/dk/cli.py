@@ -181,7 +181,7 @@ def dk_nl(a):
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '', '--opamp': '',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000', '--decisions': None}
     xf = None
     if mode == 'fit' and '--xfmr' in a:                    # --spec may be given several times
         sp_, fr_ = [], []; o_ = {'--xfmr': None, '--src': None}; take_opts(a, o_)
@@ -344,7 +344,7 @@ def _fk(f):
 def _gate_header(net, opt):
     """--outdir/--name not given and the Gate of the Project in the current folder names one `dk bridge` header: test that header as it ships. Fills in `opt` and `_raw_a` (the `# cmd` line) what the
     command left out: --outdir, --name and the --config, --linearize, --rs, --load, --gnd of the header. An option that was given stays: it is compared with the header. -> line to print, or ''."""
-    raw = opt.get('_raw_a') or []; dec, _ = find_ledger('.', None)
+    raw = opt.get('_raw_a') or []; dec, _ = find_ledger('.', opt.get('--decisions'))
     if not dec or not raw or '--outdir' in raw or '--name' in raw: return ''
     hs = {h for d in gate_cfg(read_text(dec)).get('dsp', []) for h in [os.path.normpath(d.split('+')[0].split('@')[0]).replace('\\', '/')] if h.endswith('_dk.h') and is_generated_dk_header(h)
           and os.path.isfile(os.path.join(os.path.dirname(h), 'CompModel.h')) and 'GMK_DK_BRIDGE' in read_text(os.path.join(os.path.dirname(h), 'CompModel.h'))[:400]}
@@ -438,7 +438,7 @@ def dk_verify_cpp(net, opt):
             print('# cmd: python3 -I ' + ' '.join(_shlex.quote(x) for x in [_rg, 'dk', *opt['_raw_a']]))
         print(f'# netlist {net} sha256 {sha(net, 8)}')
         print(f'# mode: {"partitioned" if is_partitioned else "monolithic"}')
-        print(dsp_stamp_line('.'))
+        print(dsp_stamp_line('.', opt.get('--decisions')))
         _hdr_label = (hdr if not keep_out else rel_or_abs(hdr, '.')).replace('\\', '/')
         _hdr_tag = ' (temp)' if not keep_out else ''
         print(f'# verify-cpp header: {_hdr_label}{_hdr_tag} sha256 {sha(hdr, 8)} | rs {cur_circ["rs"]} | load {cur_circ["load"]} | gnd {cur_circ["gnd"]}')

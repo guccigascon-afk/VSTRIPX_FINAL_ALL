@@ -14,7 +14,7 @@ def main(a):
     from gmk.gate.validators import vst3_sha
     from gmk.gate.wrapper_gate import HARNESS, _validate_wrapper, harness_sha
     for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
-    cmd = '# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [os.path.relpath(os.path.abspath(__file__)).replace('\\', '/'), *a]); opt = {'--juce': None, '--root': '.', '--save': None}; t0 = time.time(); again = '--no-build' in a; a = [x for x in a if x != '--no-build']
+    cmd = '# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [os.path.relpath(os.path.abspath(__file__)).replace('\\', '/'), *a]); opt = {'--juce': None, '--root': '.', '--save': None, '--decisions': None}; t0 = time.time(); again = '--no-build' in a; a = [x for x in a if x != '--no-build']
     for k in opt:
         if k in a:
             i = a.index(k)
@@ -48,7 +48,7 @@ def main(a):
         if not exe or len(vst) != 1: print(f'FAIL the build left {len(exe)} callback_rt and {len(vst)} .vst3 in {build}, expected 1 and 1 (old builds: delete them)\n=> FAIL'); return 1
         r = run(exe[0], cwd=build)
     except subprocess.TimeoutExpired as e: print(f'FAIL {os.path.basename(str(e.cmd[0]))} did not finish in {limit:g} s\n=> FAIL'); return 1
-    body = f'{cmd}\n{dsp_stamp_line(root)}\n# vst3 {os.path.basename(vst[0])} sha256 {vst3_sha(vst[0])}\n# callback_rt sha256 {harness_sha()}\n{(r.stdout + r.stderr).strip()}\n# callback_rt (rc {r.returncode})\n# took {time.time() - t0:.0f} s\n'
+    body = f'{cmd}\n{dsp_stamp_line(root, opt["--decisions"])}\n# vst3 {os.path.basename(vst[0])} sha256 {vst3_sha(vst[0])}\n# callback_rt sha256 {harness_sha()}\n{(r.stdout + r.stderr).strip()}\n# callback_rt (rc {r.returncode})\n# took {time.time() - t0:.0f} s\n'
     errs = _validate_wrapper(body + '=> PASS\n', 'callback_rt'); body += '=> FAIL\n' if errs else '=> PASS\n'
     print(body, end='')
     if opt['--save']:

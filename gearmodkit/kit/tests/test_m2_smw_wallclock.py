@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M2 Item 2 (SMW-POTS bounds guard) & Item 4 (WALLCLOCK best-of-5 CPU time) tests.
+"""M2 Item 2 (SMW-POTS bounds guard) & Item 4 (WALLCLOCK best-of-3 thread CPU time) tests.
 
 Stdlib-only, unittest-based, complies with test_selftest_contract.py.
 """
@@ -181,17 +181,18 @@ class TestM2SmwAndWallclock(unittest.TestCase):
                 run = subprocess.run([exe], capture_output=True, text=True)
                 self.assertEqual(run.returncode, 0, f"{name} failed:\n{run.stdout}\n{run.stderr}")
 
-    def test_core_check_wallclock_uses_best_of_5_cpu_time(self):
+    def test_core_check_wallclock_uses_best_of_3_thread_cpu_time(self):
         self.assertIsNotNone(CC, "g++ or clang++ required")
         with open(CORE_CHECK_CPP, "r", encoding="utf-8") as f:
             src = f.read()
-        self.assertIn("std::clock()", src, "core_check.cpp must use std::clock() on POSIX")
-        self.assertIn("CLOCKS_PER_SEC", src, "core_check.cpp must divide by CLOCKS_PER_SEC on POSIX")
+        self.assertIn("CLOCK_THREAD_CPUTIME_ID", src, "core_check.cpp must use CLOCK_THREAD_CPUTIME_ID on POSIX")
+        self.assertIn("clock_gettime", src, "core_check.cpp must call clock_gettime on POSIX")
         self.assertIn("_WIN32", src, "core_check.cpp must keep steady_clock fallback on _WIN32")
-        self.assertIn("steady_clock", src, "core_check.cpp must keep steady_clock on _WIN32")
-        # Must run best-of-5 loop
-        self.assertRegex(src, r"for\s*\(\s*int\s+\w+\s*=\s*0\s*;\s*\w+\s*<\s*5\s*;", "core_check.cpp must run best-of-5 timing")
+        self.assertIn("steady_clock", src, "core_check.cpp must keep steady_clock on _WIN32 and for wall=")
+        # Must run best-of-3 loop
+        self.assertRegex(src, r"for\s*\(\s*int\s+\w+\s*=\s*0\s*;\s*\w+\s*<\s*3\s*;", "core_check.cpp must run best-of-3 timing")
         self.assertIn("std::min(", src, "core_check.cpp must take best (minimum) timing across runs")
+        self.assertIn("wall=", src, "core_check.cpp must print wall= on daw_stress_44k line")
         self.assertIn("cpuPct>=100.0", src, "core_check.cpp must keep cpuPct >= 100.0 check")
         self.assertIn("16.01f", src, "core_check.cpp must keep maxPk <= 16.01f check")
         self.assertRegex(src, r"armed\s*=\s*true;[\s\S]{0,200}e\.process\(", "armed=true must wrap e.process")

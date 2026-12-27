@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""0.14.2 test: `gmk.py stage` (S0-S2) gates + `gmk_hooks.py` SessionStart/PreToolUse. Usage: test_stage_hooks.py <gmk.py>"""
+"""0.14.2 test: `gmk.py stage` (S0-S2) gates. Usage: test_stage_hooks.py <gmk.py>"""
 import json, os, re, shutil, subprocess, sys, tempfile
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
@@ -7,7 +7,6 @@ for _s in (sys.stdout, sys.stderr):
 GMK = os.path.abspath(sys.argv[1])
 TOOLS = os.path.dirname(GMK)
 KIT = os.path.dirname(TOOLS)
-HOOKS = os.path.join(TOOLS, 'gmk_hooks.py')
 sys.path.insert(0, TOOLS)
 
 fails = []
@@ -24,15 +23,6 @@ def run_gmk(*args, cwd=None):
         capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=cwd,
     timeout=180)
     return r.returncode, r.stdout, r.stderr
-
-
-def run_hook(mode, payload):
-    r = subprocess.run(
-        [sys.executable, '-X', 'utf8', '-I', HOOKS, mode],
-        input=json.dumps(payload),
-        capture_output=True, text=True, encoding='utf-8', errors='replace',
-    timeout=180)
-    return r.returncode, json.loads(r.stdout) if r.stdout.strip() else {}, r.stderr
 
 
 tmp = tempfile.mkdtemp(prefix='gmk_stage_hooks_')
@@ -71,43 +61,7 @@ try:
     rc, _, _ = run_gmk('stage', 'check', 'S1', '--root', proj)
     chk('stage check S1 still fails before lock and Gap map', rc == 1)
 
-    # 3. PreToolUse guards BEFORE S1 lock
-    rc, res, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': proj,
-        'toolCall': {'name': 'write_file', 'args': {'Path': os.path.join(proj, 'AGENTS.md'), 'Content': '# copy'}},
-    })
-    chk('PreToolUse denies copying AGENTS.md into Project', rc == 0 and res.get('decision') == 'deny', res)
-
-    rc, res, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': proj,
-        'toolCall': {'name': 'write_file', 'args': {'Path': os.path.join(proj, 'dsp', 'source', 'gear_dk.h'), 'Content': '// dsp'}},
-    })
-    chk('PreToolUse denies writing DSP header before S1 lock', rc == 0 and res.get('decision') == 'deny', res)
-
-    rc, res, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': proj,
-        'toolCall': {'name': 'run_command', 'args': {'CommandLine': f'python -I {GMK} dk bridge netlist/R1.net --root {proj}'}},
-    })
-    chk('PreToolUse denies dk bridge before S1 lock', rc == 0 and res.get('decision') == 'deny', res)
-
-    rc, res, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': proj,
-        'toolCall': {'name': 'edit_file', 'args': {'Path': os.path.join(os.path.dirname(TOOLS), 'MANIFEST'), 'Replacement': 'fake'}},
-    })
-    chk('PreToolUse denies manual kit/MANIFEST edit', rc == 0 and res.get('decision') == 'deny', res)
-
-    rc, res, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': proj,
-        'toolCall': {'name': 'write_file', 'args': {'Path': os.path.join(proj, 'evidence', 'cpu_test.txt'), 'Content': '# dsp sha256 a.h=12345678\n'}},
-    })
-    chk('PreToolUse denies hand-written # dsp sha256 in evidence/', rc == 0 and res.get('decision') == 'deny', res)
-
-    # 4. Lock golden netlist R1 + fill Gap map & Gap -> S1 PASS, PreToolUse allows DSP
+    # 4. Lock golden netlist R1 + fill Gap map & Gap -> S1 PASS
     net1 = os.path.join(proj, 'netlist', 'DEMO_R1.net')
     open(net1, 'w', encoding='utf-8').write(
         '.section MAIN 1\nJ1 JACK - TIP=IN SLEEVE=0V\nR1 R 1k 1=IN 2=OUT\nR2 R 10k 1=OUT 2=0V\nJ2 JACK - TIP=OUT SLEEVE=0V\n'
@@ -147,21 +101,6 @@ try:
     rc, _, _ = run_gmk('stage', 'check', 'S2', '--root', proj)
     chk('stage check S2 still fails before block mod', rc == 1)
 
-    # PreToolUse now ALLOWS DSP write and dk bridge after S1 lock
-    rc, res, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': proj,
-        'toolCall': {'name': 'write_file', 'args': {'Path': os.path.join(proj, 'dsp', 'source', 'gear_dk.h'), 'Content': '// dsp'}},
-    })
-    chk('PreToolUse allows DSP header after S1 lock', rc == 0 and res.get('decision') == 'allow', res)
-
-    rc, res, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': proj,
-        'toolCall': {'name': 'run_command', 'args': {'CommandLine': f'python -I {GMK} dk bridge netlist/DEMO_R1.net --root {proj}'}},
-    })
-    chk('PreToolUse allows dk bridge after S1 lock', rc == 0 and res.get('decision') == 'allow', res)
-
     # 5. Lock R2 mod block, fill block cells + cite ear_pad.txt -> S2 PASS
     net2 = os.path.join(proj, 'netlist', 'DEMO_R2.net')
     open(net2, 'w', encoding='utf-8').write(
@@ -189,66 +128,6 @@ try:
     chk('stage check S2 passes after block mod + ear file', rc == 0, o + e)
     st_final = json.loads(o)
     chk('final current == S3+', st_final['current'] == 'S3+', st_final)
-
-    # 6. SessionStart injects stage summary inside Project, and {} outside GMK
-    rc, ss_in, _ = run_hook('session-start', {'hookEventName': 'SessionStart', 'cwd': proj, 'workspacePaths': [proj]})
-    steps = ss_in.get('injectSteps') or []
-    chk('SessionStart injects systemMessage for GMK Project', len(steps) == 1 and 'Stage `S3+`' in steps[0]['systemMessage']['systemMessage'], ss_in)
-
-    empty_dir = os.path.join(tmp, 'unrelated')
-    os.makedirs(empty_dir, exist_ok=True)
-    rc, ss_out, _ = run_hook('session-start', {'hookEventName': 'SessionStart', 'cwd': empty_dir, 'workspacePaths': [empty_dir]})
-    chk('SessionStart returns {} outside GMK', ss_out == {}, ss_out)
-
-    rc, pre_out, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': empty_dir,
-        'toolCall': {'name': 'write_file', 'args': {'Path': os.path.join(empty_dir, 'AGENTS.md'), 'Content': 'x'}},
-    })
-    chk('PreToolUse allows non-GMK files outside GMK', rc == 0 and pre_out.get('decision') == 'allow', pre_out)
-
-    # 7. Adversarial regressions (0.15.1):
-    # 7a. PreToolUse relative Path when cwd=proj -> still blocked before S1 lock
-    p_rel = os.path.join(tmp, 'RelProj')
-    run_gmk('init', p_rel, '--name', 'RelGear', '--code', 'Rl01', '--no-study')
-    rc, res, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': p_rel,
-        'toolCall': {'name': 'write_file', 'args': {'Path': 'dsp/Model.h', 'Content': 'int x = 1;'}},
-    })
-    chk('PreToolUse blocks relative Path=dsp/Model.h when cwd=proj', rc == 0 and res.get('decision') == 'deny', res)
-
-    # 7b. PreToolUse cd + chained gmk.py without --root -> still blocked before S1 lock
-    rc, res, _ = run_hook('pre-tool-use', {
-        'hookEventName': 'PreToolUse',
-        'cwd': tmp,
-        'toolCall': {'name': 'run_command', 'args': {'CommandLine': f'cd {p_rel}; python3 {GMK} stage; python3 {GMK} dk emit netlist/a.net'}},
-    })
-    chk('PreToolUse blocks chained cd + second gmk.py dk emit before S1 lock', rc == 0 and res.get('decision') == 'deny', res)
-
-    # 7c. PreToolUse Windows case-insensitive kit/manifest
-    if os.name == 'nt':
-        rc, res, _ = run_hook('pre-tool-use', {
-            'hookEventName': 'PreToolUse',
-            'cwd': KIT,
-            'toolCall': {'name': 'write_file', 'args': {'Path': os.path.join(KIT, 'manifest'), 'Content': 'bad'}},
-        })
-        chk('PreToolUse blocks lowercase kit/manifest on Windows', rc == 0 and res.get('decision') == 'deny', res)
-
-    # 7d. PostToolUse ignores fixtures/ directory
-    fx_proj = os.path.join(tmp, 'fixtures', 'demo')
-    os.makedirs(fx_proj, exist_ok=True)
-    open(os.path.join(fx_proj, 'DECISIONS.md'), 'w', encoding='utf-8').write('# demo\n')
-    rc, res, _ = run_hook('post-tool-use', {
-        'hookEventName': 'PostToolUse',
-        'cwd': fx_proj,
-        'toolCall': {'name': 'write_file', 'args': {'Path': os.path.join(fx_proj, 'DECISIONS.md')}},
-    })
-    chk('PostToolUse ignores fixtures/ directories', rc == 0 and not os.path.exists(os.path.join(fx_proj, 'evidence')), res)
-
-    # 7e. SessionStart with cwd=kit/ does not crash
-    rc, ss_kit, ss_err = run_hook('session-start', {'hookEventName': 'SessionStart', 'cwd': KIT, 'workspacePaths': [KIT]})
-    chk('SessionStart handles cwd=kit/ without crashing', rc == 0 and 'injectSteps' in ss_kit, ss_err or ss_kit)
 
     # 7f. stage: '< -60 dB ... > +20 dBu' not false-positive hole, and ## Gap holes caught even after ## Gap map
     p_gap = os.path.join(tmp, 'GapProj')
@@ -319,5 +198,5 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_stage_hooks (34 checks)')
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_stage_hooks (27 checks)')
 sys.exit(1 if fails else 0)

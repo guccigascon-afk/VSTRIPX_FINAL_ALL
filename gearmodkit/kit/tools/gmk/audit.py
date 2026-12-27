@@ -396,14 +396,14 @@ def _audit_4b_suite(argv):
     from gmk.core import setpos
     from gmk.spice import _ac_configs
     a = [x for x in argv if x not in ('--neg', '--json')]; neg, want_json = '--neg' in argv, '--json' in argv
-    opt = {'--config': None, '--set': '', '--f': '1000', '--params': '{}', '--levels': None, '--level': '0', '--dsp': None, '--board': None}; take_opts(a, opt)
+    opt = {'--config': None, '--set': '', '--f': '1000', '--params': '{}', '--levels': None, '--level': '0', '--dsp': None, '--board': None, '--decisions': None}; take_opts(a, opt)
     if opt['--config'] is None: opt['--config'] = ''
     elif not opt['--config'].strip(' ;'): fail('--config is empty; give the text that `dk bridge` got, e.g. --config "LOW=SW1=LO;HIGH=SW1=HI,P1=0.5"')
     if (opt['--config'] or neg) and not opt['--dsp']: fail('audit-4b --config / --neg need --dsp <the dk bridge product> (they set its controls); a --product wav holds one config at one frequency')
     if not a or a[0].startswith('--'): usage_exit(cmd_audit_4b.__doc__)
     net = a[0]; levs = opt['--levels'] if opt['--levels'] is not None else opt['--level']; n_lev = len(parse_levels(levs)); params = json.loads(params_json(opt['--params']))
     freqs = [f'{num(x, "--f", "30,1000,5000", positive=True, hi=1e6):g}' for x in opt['--f'].split(',')]
-    keep = [x for k in ('--dsp', '--board') if opt[k] for x in (k, opt[k])]
+    keep = [x for k in ('--dsp', '--board', '--decisions') if opt[k] for x in (k, opt[k])]
     cfgs = _ac_configs(opt); ids, names = product_controls(opt['--dsp']) if opt['--dsp'] else ([], []); prm = {nm: dict(params) for nm, _, _ in cfgs}
     for nm, sets, st in cfgs if opt['--config'] else ():
         typed = [k for k in params if k == 'config' or k.startswith('pot_')]
@@ -422,7 +422,7 @@ def _audit_4b_suite(argv):
         (nm, _, st), f, p = job
         return run_cmd([sys.executable, '-X', 'utf8', '-I', GMK, 'audit-4b', *a, *keep, '--set', st, '--f', f, '--levels', lv, '--params', json.dumps(p, separators=(',', ':')), *(['--json'] if want_json else [])], default_timeout=3600.0)
     print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [os.path.relpath(GMK).replace('\\', '/'), 'audit-4b', *argv]))
-    print(f'# netlist {net} sha256 {sha(net, 8)}'); print(dsp_stamp_line('.'), flush=True)
+    print(f'# netlist {net} sha256 {sha(net, 8)}'); print(dsp_stamp_line('.', opt['--decisions']), flush=True)
     jobs = [(c, f, prm[c[0]]) for c in cfgs for f in freqs]; bad, js = [], []
     print(f'audit-4b: {len(jobs)} runs{" + 1 negative control" if neg else ""}, {n_lev} level(s) each', file=sys.stderr, flush=True)
     with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as ex:
@@ -469,7 +469,7 @@ def cmd_audit_4b(a):
     a = [x for x in a if x not in ('--sum', '--json')]
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '',
            '--in': None, '--out': None, '--product': None, '--f': '1000', '--level': '0', '--levels': None, '--null': '-60',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': None, '--vfs-out': None, '--band': '20000'}
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': None, '--vfs-out': None, '--band': '20000', '--decisions': None}
     take_opts(a, opt)
     if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): usage_exit(cmd_audit_4b.__doc__)
     if opt['--levels'] is not None: parse_levels(opt['--levels'])       # '' / abc / nan / 100 levels: FAIL now (an empty list used to fall back to --level silently, nan ran for minutes)
@@ -568,7 +568,7 @@ def cmd_audit_4b(a):
         rel_gmk = os.path.relpath(GMK).replace('\\', '/')
         print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [rel_gmk, 'audit-4b', *orig_a]))
         print(f'# netlist {net} sha256 {sha(net, 8)}')
-        print(dsp_stamp_line('.'))
+        print(dsp_stamp_line('.', opt['--decisions']))
         print(f'Oracle config: board {opt["--board"]} | --set {opt["--set"] or "-"} | --load {opt["--load"] or "-"} | --rs {float(opt["--rs"] or 0):g} | --close {opt["--close"] or "-"} | core {opt["--core"]} | product controls {opt["--params"]}')   # L38b/#74/#77: the switch/DG412 state is part of every result
         for idx, (prod_wav, lev_s) in enumerate(zip(prods, levs)):
             fs, x_prod = wavfile.read(prod_wav)
