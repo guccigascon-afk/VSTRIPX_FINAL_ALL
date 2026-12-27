@@ -27,13 +27,15 @@ inline float safe(float x, float lo, float hi, float fallback) noexcept {
     return std::isfinite(x) ? std::clamp(x, lo, hi) : fallback;
 }
 constexpr int latencyOf(int s) noexcept { return s == 1 ? 0 : (s == 2 ? 14 : 20); }      // 2x samples
+constexpr int latencyOfInner(int s, int inner) noexcept { return inner > 0 ? (latencyOf(s) + (8 / s)) : latencyOf(s); }
 struct CompModel {
     CompModel() = default;
     CompModel(const CompModel&) = delete;                      // the right channel's Model points into the left one (tblShare): a copy would dangle
     CompModel& operator=(const CompModel&) = delete;
     static constexpr double kVfsIn = 0.123, kVfsOut = 20.0;   // volts at 1.0 full scale
-    static constexpr int kOs = 8, kOsMax = 8;
+    static constexpr int kOs = 8, kOsMax = 8, kInnerSteps = 0;
     static constexpr int kSub = kOs / 2, kSubMax = kOsMax / 2; // circuit solves per processFrame at 44.1/48 kHz
+    static_assert(kInnerSteps == 0 || kSubMax <= 4, "InnerSteps latency is odd at sub=8");
     static int subAtFor(double osRate, int targetOs) noexcept { int s = std::max(targetOs / 2, 1); for (double r = 1.1 * 96000.0; s > 1 && osRate > r; r *= 2.0) s /= 2; return s; }
     static bool onceAtFor(double osRate, int targetOs) noexcept { return osRate > 1.1 * 48000.0 * targetOs; }
     static int subAt(double osRate) noexcept { return subAtFor(osRate, kOs); }
@@ -41,8 +43,9 @@ struct CompModel {
     static bool onceAt(double osRate) noexcept { return onceAtFor(osRate, kOs); }
     int osMode_ = kOs, sub = kSub, phase = 0;
     bool once = false;
-    // halfband pair delay 13 lower-rate samples + 2 pad samples per chain: even integer at 2x; fixed at kSubMax for glitchless OS switching
-    static constexpr int kLatencyOs = latencyOf(kSubMax);
+    // halfband pair delay 13 lower-rate samples + 2 pad samples per chain (+ InnerSteps latency when enabled): even integer at 2x; fixed at kSubMax for glitchless OS switching
+    static constexpr int kLatencyOs = (kInnerSteps > 0 && kSubMax == 1) ? 16 : latencyOfInner(kSubMax, kInnerSteps);
+    static_assert(kLatencyOs >= 0 && kLatencyOs % 2 == 0, "kLatencyOs must be nonnegative and even at 2x");
     static constexpr double kGrRefHz = 1000.0;
     double lastOsRate_ = 0.0, rate = 96000.0, inEnv = 0.0, outEnv = 0.0, envCoeff = 0.0, lastGrDb = 0.0, restGainDb = 0.0;
     bool restGainOk = false;
@@ -237,7 +240,8 @@ struct CompModel {
                 const float b = s.down2.process(d[2], d[3]);
                 y = s.down1.process(a, b);
             }
-            y = s.delayN(y, (kLatencyOs - latencyOf(sub)) / (once ? 2 : 1));
+            const int curLat = (kInnerSteps > 0 && once) ? 16 : latencyOfInner(sub, kInnerSteps);
+            y = s.delayN(y, (kLatencyOs - curLat) / (once ? 2 : 1));
             const float yOut = once ? 2.0f * y : y;                 // centre tap of the decimator = 0.5
             output[c] = yOut;
             inSq += double(input[c]) * input[c];
