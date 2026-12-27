@@ -5,7 +5,7 @@ M2	out_dbu	holdout	f=20000;set=RV1=0.75,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R
 M3	out_dbu	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	-20	0.5	gyraf_ssl_sch	service_manual	Unity gain below threshold at 1 kHz (15k/15k DBX202C path, RV1=0.75)
 M4	thd_max_pct	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	0.5	-	gyraf_ssl_sch	service_manual	Below-threshold THD at -20 dBu 1 kHz <= 0.5% (RV1=0.75)
 C1	gr_db	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO	0	-2.26	0.5	gyraf_ssl_sch	service_manual	Ratio 2:1 steady-state GR at 0 dBu (RV1=0.75, unified Blackmer RMS)
-C2	gr_db	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO	10	-3.20	0.5	gyraf_ssl_gbus	service_manual	Ratio 2:1 steady-state GR at +10 dBu (RV1=0.75, unified Blackmer RMS)
+C2	gr_db	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO	10	-3.20	0.5	gyraf_ssl_sch	service_manual	Ratio 2:1 steady-state GR at +10 dBu (RV1=0.75, unified Blackmer RMS)
 C3	gr_db	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	0	-2.22	0.5	gyraf_ssl_sch	service_manual	Ratio 4:1 steady-state GR at 0 dBu (RV1=0.75, unified Blackmer RMS)
 C4	gr_db	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	10	-3.68	0.5	gyraf_ssl_sch	service_manual	Ratio 4:1 steady-state GR at +10 dBu (RV1=0.75, unified Blackmer RMS)
 C5	gr_db	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO	0	-0.59	0.5	gyraf_ssl_sch	service_manual	Ratio 10:1 steady-state GR at 0 dBu (RV1=0.75, unified Blackmer RMS)

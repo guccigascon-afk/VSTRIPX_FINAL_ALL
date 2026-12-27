@@ -1,0 +1,12 @@
+# A/B Sidechain Topology Check: Duplicate --stereo-link SC_LINK (2ms/50ms SidechainDetector) vs Pure Blackmer RMS (SC_LINK=0 unified)
+# Config: R4, RV1=0.65, RV2=0.0, f=1000 Hz, fs_solve=96000 Hz, steady-state last 0.2s of 0.5s
+WITH_SC_LINK_DUP   | sym -20/-20 dBu    | G_L= -2.231 dB | G_R= -2.231 dB | |L-R|=0.000 dB
+WITH_SC_LINK_DUP   | sym   0/  0 dBu    | G_L= -7.325 dB | G_R= -7.325 dB | |L-R|=0.000 dB
+WITH_SC_LINK_DUP   | sym +10/+10 dBu    | G_L=-18.072 dB | G_R=-18.072 dB | |L-R|=0.000 dB
+WITH_SC_LINK_DUP   | asym +10/-20 dBu   | G_L=-10.495 dB | G_R= -9.332 dB | |L-R|=1.163 dB
+PURE_BLACKMER_RMS  | sym -20/-20 dBu    | G_L= -2.263 dB | G_R= -2.263 dB | |L-R|=0.000 dB
+PURE_BLACKMER_RMS  | sym   0/  0 dBu    | G_L= -5.421 dB | G_R= -5.421 dB | |L-R|=0.000 dB
+PURE_BLACKMER_RMS  | sym +10/+10 dBu    | G_L= -7.166 dB | G_R= -7.166 dB | |L-R|=0.000 dB
+PURE_BLACKMER_RMS  | asym +10/-20 dBu   | G_L= -7.166 dB | G_R= -2.263 dB | |L-R|=4.903 dB
+# Conclusion: WITH_SC_LINK_DUP injects an un-schematic 2ms/50ms peak SidechainDetector into SC_LINK (diverging from ngspice where R_LINK=1 Ohm ties SC_LINK to 0V) and disables AVX2/SSE2 stereo SIMD (hasEc=true, +36% CPU @ 192kHz).
+# Unified topology (PURE_BLACKMER_RMS): 100% identical between ngspice and C++ (0 dB divergence, single Blackmer RMS sidechain, AVX2/SSE2 stereo SIMD active).

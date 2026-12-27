@@ -1,11 +1,19 @@
-# gmk 0.16.31 anchor | netlist SSL_GBUS_R1.net sha256 6a351217 | targets targets.tsv sha256 e51b38e5
-# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=3b44ad27 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=1fa0d902 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=73835cdc spice/models.lib=65f8ec32
-# cmd: gmk.py anchor netlist/SSL_GBUS_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --targets targets.tsv --save evidence/anchor_main.txt
+# gmk 0.16.31 anchor | netlist SSL_GBUS_R2.net sha256 26d96694 | targets targets.tsv sha256 6ad9bb38
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=fa48a073 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=776304c2 spice/models.lib=65f8ec32
+# cmd: gmk.py anchor netlist/SSL_GBUS_R2.net --targets targets.tsv --models spice/models.lib --map sync_map.tsv --in IN --out OUT --set RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI --save evidence/anchor_main.txt
 === FIT: 0 row(s) ===
-=== HOLDOUT (never used for fit): 4 row(s) ===
-PASS M1   out_dbu     @-20dBu  meas=-20.01 target=-20 (-0.014 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 20 Hz (+/-0.5 dB flat response)
-PASS M2   out_dbu     @-20dBu  meas=-20.27 target=-20 (-0.267 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 20 kHz (+/-0.5 dB flat response)
-PASS M3   out_dbu     @-20dBu  meas=-20.01 target=-20 (-0.011 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 1 kHz (15k/15k DBX202C path)
-PASS M4   thd_max_pct @-20dBu  meas=0.0001179 target=0.5 (-0.4999%, tol <= 0.5%) [service_manual:gyraf_ssl_sch] Below-threshold THD at -20 dBu 1 kHz <= 0.5%
-Assumptions: M1: harmonic window >0.3 dB unsettled; load: unloaded (no --load or cond load= specified)
-=> PASS (fit=0, holdout=4, fails=0)
+=== HOLDOUT (never used for fit): 12 row(s) ===
+PASS M1   out_dbu     @-20dBu  meas=-20.34 target=-20 (-0.343 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 20 Hz (+/-0.5 dB flat response, RV1=0.75)
+PASS M2   out_dbu     @-20dBu  meas=-20.28 target=-20 (-0.281 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 20 kHz (+/-0.5 dB flat response, RV1=0.75)
+PASS M3   out_dbu     @-20dBu  meas=-20.27 target=-20 (-0.265 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 1 kHz (15k/15k DBX202C path, RV1=0.75)
+PASS M4   thd_max_pct @-20dBu  meas=0.006541 target=0.5 (-0.4935%, tol <= 0.5%) [service_manual:gyraf_ssl_sch] Below-threshold THD at -20 dBu 1 kHz <= 0.5% (RV1=0.75)
+PASS C1   gr_db       @0dBu    meas=-2.258 target=-2.26 (+0.002 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Ratio 2:1 steady-state GR at 0 dBu (RV1=0.75, unified Blackmer RMS)
+PASS C2   gr_db       @10dBu   meas=-3.2 target=-3.2 (-0.000 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Ratio 2:1 steady-state GR at +10 dBu (RV1=0.75, unified Blackmer RMS)
+PASS C3   gr_db       @0dBu    meas=-2.222 target=-2.22 (-0.002 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Ratio 4:1 steady-state GR at 0 dBu (RV1=0.75, unified Blackmer RMS)
+PASS C4   gr_db       @10dBu   meas=-3.676 target=-3.68 (+0.004 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Ratio 4:1 steady-state GR at +10 dBu (RV1=0.75, unified Blackmer RMS)
+PASS C5   gr_db       @0dBu    meas=-0.5932 target=-0.59 (-0.003 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Ratio 10:1 steady-state GR at 0 dBu (RV1=0.75, unified Blackmer RMS)
+PASS C6   gr_db       @10dBu   meas=-2.201 target=-2.2 (-0.001 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Ratio 10:1 steady-state GR at +10 dBu (RV1=0.75, unified Blackmer RMS)
+PASS T1   tau_atk_ms  @10dBu   meas=7.5 target=7.5 (0.0%, tol ±30%) [service_manual:gyraf_ssl_sch] Attack tau63 at panel 1ms pos (R_ATK=8.2k, C_REL=0.47u, R*C=3.854ms + RMS lag)
+PASS T2   tau_rel_ms  @10dBu   meas=22.5 target=22.5 (0.0%, tol ±30%) [service_manual:gyraf_ssl_sch] Release tau63 at panel 0.1s pos (R_REL=180k shunted by 51k CV sum -> R_eff=39.7k)
+Assumptions: M1: harmonic window >0.3 dB unsettled; M3: harmonic window >0.3 dB unsettled; M4: harmonic window >0.3 dB unsettled; load: unloaded (no --load or cond load= specified)
+=> PASS (fit=0, holdout=12, fails=0)
