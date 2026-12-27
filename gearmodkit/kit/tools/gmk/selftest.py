@@ -1262,7 +1262,9 @@ def selftest_v135():
 HEAVY_TESTS = {'test_verify_cpp_gate_header.py', 'test_ospick_config.py', 'test_audit4b_config.py', 'test_table_live_pots.py', 'test_auto_light.py', 'test_freeze.py', 'test_dk_table.py', 'test_tube_grid.py', 'test_tube_grid_current.py', 'test_table_vin_per_stage.py', 'test_bridge_rates.py',
                'test_lu_reuse.py', 'test_dk_partition_table_pots.py', 'test_v0153.py', 'test_stereo_simd.py', 'test_ospick_rules.py', 'test_direct_coupled.py',
                'test_f1_friction.py', 'test_verify_cpp_multifreq.py', 'test_dk_rt_safety.py', 'test_anchor.py', 'test_d4_rt_pot_ydc.py', 'test_d1_verify_cpp_shipped.py',
-               'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py', 'test_rt_mode_converges.py', 'test_bjt_be_breakdown.py'}
+               'test_dk_kmt_simd.py', 'test_dk_parallel_symmetry.py', 'test_rt_mode_converges.py', 'test_bjt_be_breakdown.py', 'test_release_attacks.py'}
+
+TEST_LIMIT_S = 3600      # one file; test_ospick_config alone took 985 s on an idle machine, and they run in parallel
 
 def _run_one_standalone_test(job):
     """Worker for parallel standalone test execution (module-level for pickling)."""
@@ -1275,9 +1277,11 @@ def _run_one_standalone_test(job):
         r = subprocess.run(
             [sys.executable, '-X', 'utf8', '-I', t, gmk_path],
             capture_output=True, text=True, encoding='utf-8', errors='replace',
-            cwd=sub_cwd, timeout=1200,
+            cwd=sub_cwd, timeout=TEST_LIMIT_S,
         )
         return f, r.returncode == 0, (r.stdout or '') + (r.stderr or '')
+    except subprocess.TimeoutExpired as e:      # a FAIL of this file; the results of the others stay
+        return f, False, ''.join(x.decode('utf-8', 'replace') if isinstance(x, bytes) else x or '' for x in (e.stdout, e.stderr)) + f'\nstopped after {TEST_LIMIT_S} s'
     finally:
         shutil.rmtree(sub_cwd, ignore_errors=True)
 

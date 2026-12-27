@@ -133,5 +133,29 @@ class OpampCardPole(unittest.TestCase):
         nulls = [float(x) for x in re.findall(r'\bnull (-\d+\.\d+) dB', o)]
         self.assertTrue(nulls and max(nulls) <= -120, o[-1500:])
 
+    def test_quad_tl074_poles_and_dip14_pinout(self):
+        """TL074 (OPAMP4, DIP-14: 4=V+, 11=V-): ac.op_poles stamps A..D and spice_deck emits all four halves with rails."""
+        from gmk.ac import op_poles
+        qnet = self.put(
+            'tl074.net',
+            '.section MAIN 1\n'
+            'U1 TL074 TL074 1=OA 2=MA 3=IN 4=V+ 5=0V 6=MB 7=OB 8=OC 9=MC 10=0V 11=V- 12=0V 13=MD 14=OD\n'
+            'RFA R 10k 1=OA 2=MA\nRGA R 1k 1=MA 2=0V\n'
+            'RFB R 10k 1=OB 2=MB\nRGB R 1k 1=OA 2=MB\n'
+            'RFC R 10k 1=OC 2=MC\nRGC R 1k 1=OB 2=MC\n'
+            'RFD R 10k 1=OD 2=MD\nRGD R 1k 1=OC 2=MD\n'
+            'RL R 10k 1=OD 2=0V\n',
+        )
+        poles, _ = op_poles(qnet, 'MAIN', LIB)
+        for h in 'ABCD':
+            self.assertEqual(poles[f'U1{h}'], (2e5, 3e6))
+        deck, sp_open, _ = spice_deck(qnet, 'MAIN', {}, LIB, fixtures([self.map])[0], {'0V'}, [], 'V1 IN 0 0', '.op')
+        self.assertEqual(sp_open, [])
+        for h in 'ABCD':
+            self.assertIn(f'BU1{h} ', deck)
+            self.assertIn(f'EU1{h} ', deck)
+        self.assertIn('V_V+ V+ 0 15.0', deck)
+        self.assertIn('V_V- V- 0 -15.0', deck)
+
 
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1], warnings='ignore')

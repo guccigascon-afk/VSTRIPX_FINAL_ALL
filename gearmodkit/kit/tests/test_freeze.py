@@ -29,7 +29,7 @@ def cited_reruns():
     def frz():
         real, buf, code = subprocess.run, io.StringIO(), None; stored = {w: rd(f) for w, f in (('drive=-1.583625', 'tests/audit4b_ref_p05.txt'), ('audit-4b', 'tests/audit4b_ref.txt'), ('verify-cpp', 'tests/verify_cpp_ref.txt'))}; cpu = freeze._rerun_cpu      # the --params of the second pot position
         def run(cmd, **k): return next((subprocess.CompletedProcess(cmd, 0, t, '') for w, t in stored.items() if w in cmd), None) or real(cmd, **k)
-        freeze.subprocess.run = run; freeze._rerun_cpu = lambda *a: (rd('tests/cpu_ref.txt'), None)
+        freeze.subprocess.run = run; freeze._rerun_cpu = lambda *a, **_k: (rd('tests/cpu_ref.txt'), None)
         try:
             with contextlib.redirect_stdout(buf): freeze.cmd_freeze(['--root', P])
         except SystemExit as e: code = e.code

@@ -16,7 +16,24 @@ def _pfloat(s):
 # Now: strip over the whole text first, then cut the last block. A fence that is never closed hides the rest of the file (fail closed: a hidden ACCEPT is no ACCEPT).
 # Comments, ~~~ fences and 4-space blocks: the one rule in core.md_visible, the same that the Gate is read with.
 def strip_fences(text):
-    return re.sub(r'```.*?(?:```|\Z)', '', md_visible(text), flags=re.S)
+    out, fence = [], None
+    for line in md_visible(text).split('\n'):
+        if fence:
+            m_close = re.fullmatch(r' {0,3}(`{3,}|~{3,})[ \t]*', line)
+            if m_close and m_close.group(1)[0] == fence[0] and len(m_close.group(1)) >= fence[1]:
+                fence = None
+            out.append('')
+            continue
+        m_open = re.match(r' {0,3}(`{3,}|~{3,})(.*)$', line)
+        if m_open:
+            ch, info = m_open.group(1)[0], m_open.group(2)
+            # CommonMark: backtick fence info string cannot contain backticks
+            if ch != '`' or '`' not in info:
+                fence = (ch, len(m_open.group(1)))
+                out.append('')
+                continue
+        out.append(line)
+    return '\n'.join(out)
 
 def accept_lines(text):
     """Every ACCEPT / ACCEPT_SRC line outside code fences (the count `check` prints)."""

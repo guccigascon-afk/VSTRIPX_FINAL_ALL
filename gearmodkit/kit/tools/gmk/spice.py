@@ -1,8 +1,8 @@
 """gmk.spice — deck ngspice, spice op/ac/thd/gr. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, os, re, shutil, subprocess, sys
 from gmk.core import (
-    usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION,
-    ngspice_bin, install_hint, register_opamps_from_lib, register_opamps_from_spec, run_cmd, setpos, sha, xfmr_params,
+    usage_exit, A0, EXIT_TOOL_ERROR, GBW, REG_VREF, VERSION,
+    is_windows, ngspice_bin, install_hint, opamp_layout, register_opamps_from_lib, register_opamps_from_spec, run_cmd, setpos, sha, xfmr_params,
 )
 from gmk.inputs import MAX_FREQ_POINTS, fail, freq_range, num, parse_sets, take_opts
 import audit_netlist, check_sync
@@ -20,6 +20,13 @@ def fixtures(paths):
                 if v is None: raise SystemExit(f'FAIL {p}: value "{c[4]}" of {c[0]} is not a number')
                 fx[c[0].strip()] = v; st[c[0].strip()] = c[3].strip()
     return fx, st
+
+HEAT_W = 0.1      # W: +20 C at 200 C/W junction to ambient, TO-92 (onsemi 2N3903/D, thermal characteristics); TO-220 without a heatsink 62.5 C/W, +6 C (onsemi TIP31A/D)
+
+def heat_warn(watts):
+    """{ref: W} of the transistors and diodes at the operating point -> '' or one WARN line: their cards are curves at 25-27 C."""
+    hot = sorted(((w, r) for r, w in watts.items() if w >= HEAT_W), reverse=True)
+    return '# WARN hot part on a card of 25-27 C: ' + ', '.join(f'{r} {w:.2f} W' for w, r in hot) + ' (0.1 W is about +20 C in TO-92, 200 C/W; +6 C in TO-220 without a heatsink, 62.5 C/W): fit the card on the curves nearer to that temperature, or write in the Gap list what it moves' if hot else ''
 
 def subckts(models):
     """-> ({.model names}, {subckt name: [ports]}) from a SPICE library file."""
@@ -83,7 +90,17 @@ def card_gate(ref, typ, val, cards):
 def _single_sub_on_dip8(typ, val, subs):
     """True when an 8-pin op-amp package (dual or single) maps to a single 5-pin macromodel (1=+in 2=-in 3=V+ 4=V- 5=out)."""
     sc = val.upper() if val.upper() in subs else typ.upper()
-    return (typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1) and sc in subs and sorted(subs[sc]) == ['1', '2', '3', '4', '5']
+    lay = opamp_layout(typ, val)
+    return lay is not None and len(lay[0]) in (1, 2) and sc in subs and sorted(subs[sc]) == ['1', '2', '3', '4', '5']
+
+
+def _vca_gain_expr(alpha, necp, necn, c=30.0, lin=20.0, step_lim=120.0):
+    """C1-smooth VCA exponent soft-clamp bounded in (-c, c) with inner step-limiter (-step_lim, step_lim).
+    Linear (exact) for |x| <= lin (~+-173.7 dB for lin=20) so audio gain ranges have 0% compression error."""
+    tail = c - lin
+    u = f'min(max({alpha:.12g}*V({necp},{necn}),-{step_lim:g}),{step_lim:g})'
+    soft = f'(({u}>{lin:g})?({lin:g}+{tail:g}*tanh(({u}-{lin:g})/{tail:g})):(({u}<-{lin:g})?(-{lin:g}-{tail:g}*tanh((-{u}-{lin:g})/{tail:g})):({u})))'
+    return f'exp({soft})'
 
 
 ZENER_KNEE_MIN = 0.1                                      # V; ngspice .tran is reliable above this (NBV 2.9 -> +0.08 V ran, 3.0 -> +0.003 V stopped)
@@ -105,10 +122,89 @@ def _tube_grid(ref, g, k, p):
     return []
 
 
-def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
+_CONTROL_PATH_BAD = ("'", '"', '$', '`', '\\', '{', '}')
+
+
+def control_path(path):
+    """Validate a path before embedding it inside an ngspice .include / .control line.
+
+    Rejects shell/SPICE metacharacters (', ", $, `, \\, {, }), ASCII control characters,
+    leading `~` (home-dir expansion), empty paths, and non-ASCII characters when
+    `is_windows()` is True. Spaces are allowed on all OSes; UTF-8 paths are allowed on POSIX."""
+    if path is None:
+        raise SystemExit('FAIL spice control_path: path is empty')
+    if not isinstance(path, (str, os.PathLike)):
+        raise SystemExit(f'FAIL spice control_path: path must be a str or PathLike, got {type(path).__name__}')
+    try:
+        s = os.fspath(path)
+    except TypeError as e:
+        raise SystemExit(f'FAIL spice control_path: invalid path ({e})')
+    if not isinstance(s, str) or not s:
+        raise SystemExit('FAIL spice control_path: path must be a non-empty string')
+    for ch in _CONTROL_PATH_BAD:
+        if ch in s:
+            raise SystemExit(f'FAIL spice control_path: forbidden character {ch!r} in {s!r}')
+    if any(ord(c) < 32 or ord(c) == 127 for c in s):
+        raise SystemExit(f'FAIL spice control_path: ASCII control character in {s!r}')
+    if s.lstrip().startswith('~'):
+        raise SystemExit(f'FAIL spice control_path: leading ~ is not allowed in {s!r}')
+    if is_windows() and not s.isascii():
+        raise SystemExit(f'FAIL spice control_path: non-ASCII path is not allowed on Windows: {s!r}')
+    return s
+
+
+_OVERRIDE_VALUED = re.compile(r'^(?:[RCL](?:_\w+)?|BUSSED_RN|POT|TRIMMER|RHEOSTAT)$')
+
+
+def parse_overrides(spec):
+    """Parse `--override REF=VAL[,REF2=VAL2]` (str, iterable of str, or dict) -> {REF: VAL}."""
+    if spec is None:
+        return {}
+    if isinstance(spec, dict):
+        items = list(spec.items())
+    else:
+        raw_list = [spec] if isinstance(spec, str) else list(spec)
+        items = []
+        for raw in raw_list:
+            if not isinstance(raw, str) or not raw.strip():
+                raise SystemExit('FAIL --override: empty value; example: --override R1=2k,C1=10n')
+            for tok in raw.split(','):
+                tok = tok.strip()
+                if not tok:
+                    raise SystemExit(f'FAIL --override {raw!r}: empty entry; example: --override R1=2k,C1=10n')
+                k, eq, v = tok.partition('=')
+                if not eq:
+                    raise SystemExit(f'FAIL --override {tok!r} must be REF=VAL; example: --override R1=2k')
+                items.append((k, v))
+    out, seen = {}, set()
+    for k, v in items:
+        ref = str(k).strip()
+        val = str(v).strip()
+        if not ref or not val:
+            raise SystemExit(f'FAIL --override {k!r}={v!r}: REF and VAL must both be non-empty; example: --override R1=2k')
+        if ref.upper() in seen:
+            raise SystemExit(f'FAIL --override: duplicate reference {ref}')
+        if '@' in val:
+            parts = val.split('@')
+            if len(parts) != 2:
+                raise SystemExit(f'FAIL --override {ref}={val}: invalid value')
+            num_vals = [check_sync.si(p) for p in parts]
+        else:
+            num_vals = [check_sync.si(val)]
+        if any(x is None or not math.isfinite(x) or x <= 0 for x in num_vals):
+            raise SystemExit(f'FAIL --override {ref}={val}: value must be a positive finite SPICE number')
+        seen.add(ref.upper())
+        out[ref] = val
+    return out
+
+
+def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis, overrides=None):
     rows, err = audit_netlist.read(net)
     if err: raise SystemExit('FAIL netlist structure:\n' + '\n'.join(err))
     rows = {r: v for (b, r), v in rows.items() if not board or b in (board, None)}
+    ovr = parse_overrides(overrides) if overrides is not None else {}
+    ovr_map = {k.upper(): (k, v) for k, v in ovr.items()}
+    ovr_used = set()
     import dk_engine as _dk
     mods, subs = subckts(models)
     if models and os.path.exists(models): register_opamps_from_lib(models)
@@ -133,25 +229,69 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                 if len(toks) >= 3 and toks[0].lower() == '.model' and toks[2].lower() in ('triode', 'opamp', 'opto', 'vca', 'ota', 'pentode'):
                     inc_lines.append('* ' + raw_l.rstrip())
                     skip_cont = True
+                elif re.match(r'^\.(?:include|inc)(?:\s|$)', st_l, re.I):
+                    rest = re.sub(r'^\.(?:include|inc)\s*', '', st_l, count=1, flags=re.I)
+                    if rest[:1] in ('"', "'"):
+                        m_q = re.match(r'^([\'"])(.*?)\1(?:\s*(?:;.*)?$)', rest)
+                        inc_path = m_q.group(2) if m_q else rest
+                    else:
+                        inc_path = rest.split(';', 1)[0].strip()
+                    if is_windows():
+                        inc_path = inc_path.replace('\\', '/')
+                    control_path(inc_path)
+                    inc_lines.append(raw_l.rstrip())
+                elif re.match(r'^\.lib(?:\s|$)', st_l, re.I):
+                    rest = re.sub(r'^\.lib\s*', '', st_l, count=1, flags=re.I)
+                    inc_path = None
+                    if rest[:1] in ('"', "'"):
+                        m_q = re.match(r'^([\'"])(.*?)\1(?:\s+(\S+.*))?$', rest)
+                        if not m_q:
+                            inc_path = rest
+                        elif m_q.group(3) and m_q.group(3).strip():
+                            inc_path = m_q.group(2)
+                    else:
+                        parts = rest.strip().split(None, 1)
+                        if len(parts) >= 2:
+                            inc_path = parts[0]
+                    if inc_path is not None:
+                        if is_windows():
+                            inc_path = inc_path.replace('\\', '/')
+                        control_path(inc_path)
+                    inc_lines.append(raw_l.rstrip())
                 else:
                     inc_lines.append(raw_l.rstrip())
         else:
-            inc_lines.append(f'.include "{os.path.abspath(models)}"')
+            # On Windows, normalize directory separators to '/' before control_path() so real Windows paths pass while literal '\' stays rejected.
+            inc_path = os.path.abspath(models)
+            if is_windows():
+                inc_path = inc_path.replace('\\', '/')
+            inc_lines.append(f'.include "{control_path(inc_path)}"')
     L = [f'* gmk {VERSION} spice | netlist {os.path.basename(net)} sha256 {sha(net, 8)} | board {board or "-"}',
          *inc_lines,
          '.options gmin=1e-12 rshunt=1e12 reltol=1e-4 abstol=1e-12 vntol=1e-7']
     for ref, (typ, val, pins) in sorted(rows.items()):
         P = {p: v for p, v in pins.items() if v != '-'}
         if typ in ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET'): continue
+        if ref.upper() in ovr_map:
+            orig_k, new_val = ovr_map[ref.upper()]
+            if not _OVERRIDE_VALUED.match(typ):
+                raise SystemExit(f'FAIL --override {orig_k}={new_val}: component {ref} of type {typ} does not accept a numeric value override')
+            val = new_val
+            ovr_used.add(ref.upper())
         card_gate(ref, typ, val, cards)
         if typ == 'BUSSED_RN' and 'COM' in P:
             if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
             for pk, pn in sorted(P.items()):
                 if pk != 'COM': L.append(f'R{ref}_{pk} {n(P["COM"])} {n(pn)} {si(val)}')
-        elif re.fullmatch(r'R(_\w+)?', typ) and len(P) == 2: L.append(f'R{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
+        elif re.fullmatch(r'R(_\w+)?', typ) and len(P) == 2:
+            if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
+            L.append(f'R{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
         elif re.fullmatch(r'C(_\w+)?', typ) and len(P) == 2:
+            if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
             a, b = (P['p'], P['n']) if {'p', 'n'} <= set(P) else list(P.values()); L.append(f'C{ref} {n(a)} {n(b)} {si(val)}')
-        elif re.fullmatch(r'L(_\w+)?', typ) and len(P) == 2: L.append(f'L{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
+        elif re.fullmatch(r'L(_\w+)?', typ) and len(P) == 2:
+            if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
+            L.append(f'L{ref} {" ".join(n(x) for x in P.values())} {si(val)}')
         elif typ == 'SWITCH':
             p = pos(ref, 'MID')
             if p not in ('HI', 'MID', 'LO'): raise SystemExit(f'FAIL {ref}: position {p} is not HI/MID/LO')
@@ -212,7 +352,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                 ngnd = n(P.get('GND', '0V'))
                 alpha = math.log(10.0) / (20.0 * vp['EC_MV'])
                 L.append(f'R{ref}_IN {nin} {ngnd} {vp["R_IN"]:g}')
-                gain_e = f'exp(min(max({alpha:.12g}*V({necp},{necn}),-10),10))'
+                gain_e = _vca_gain_expr(alpha, necp, necn)
                 if vp['I_MAX'] > 0:
                     L.append(f'B{ref}_OUT {nout} {ngnd} I={{ {vp["I_MAX"]:g}*tanh(-(V({nin},{ngnd})/{vp["R_IN"]:g})*{gain_e}/{vp["I_MAX"]:g}) }}')
                 else:
@@ -265,7 +405,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                 k, _, end = p.rpartition('_')
                 if end in ('TOP', 'BOTTOM'): w.setdefault(k, {})[end] = n(node)
             if not m or any(len(e) != 2 for e in w.values()): raise SystemExit(f'FAIL {ref}: cannot read transformer {val} {pins}')
-            a, b, lm, k_, dcp, dcs = xfmr_params(ref, val, fx, notes)
+            a, b, lm, k_, dcp, dcs, cw = xfmr_params(ref, val, fx, notes)
             names = []
             for kk, e in sorted(w.items()):
                 t = a if kk.startswith('P') else b
@@ -273,14 +413,14 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
                 L += [f'R{ref}_{kk} {e["TOP"]} {ref}_{kk}_m {dcr}', f'L{ref}_{kk} {ref}_{kk}_m {e["BOTTOM"]} {lm * (t / a) ** 2}']
                 names.append(f'L{ref}_{kk}')
             L += [f'K{ref}_{i}{j} {names[i]} {names[j]} {k_}' for i in range(len(names)) for j in range(i + 1, len(names))]
+            if cw > 0: L += [f'C{ref}_{kk} {e["TOP"]} {e["BOTTOM"]} {cw}' for kk, e in sorted(w.items()) if not kk.startswith('P')]
         elif (val.upper() in subs or typ.upper() in subs) and not _single_sub_on_dip8(typ, val, subs):
             sc = val.upper() if val.upper() in subs else typ.upper(); ports = subs[sc]
             miss = [q for q in ports if q not in pins]
             if miss: raise SystemExit(f'FAIL {ref}: subckt {sc} ports {ports}, netlist pins lack {miss}')
             L.append(f'X{ref} {" ".join(n(pins[q]) if pins[q] != "-" else f"{ref}_nc_{q}" for q in ports)} {sc}')
-        elif typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
-            is_dual = (typ in OPAMP2 or val in OPAMP2)
-            vpp_pin = '8' if is_dual else '7'
+        elif (lay := opamp_layout(typ, val)) is not None:
+            halves, vpp_pin, vnn_pin, labels = lay
             op_p = dict(_dk.OPAMP_DEF); op_p['A0'] = A0; op_p['GBW'] = GBW
             if val.upper() in cards and cards[val.upper()][0] == 'opamp':
                 card = cards[val.upper()][1]; op_p.update(card); lack = [f'{q} {op_p[q]:g}' for q in ('A0', 'GBW') if q not in card]
@@ -288,21 +428,21 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
             elif models and val.upper() not in subs and typ.upper() not in subs:
                 notes.append(f'WARN {ref} {val}: no .model OPAMP and no .subckt in the lib: generic op-amp A0 {op_p["A0"]:g} GBW {op_p["GBW"]:g} (no source)')
             a0_, gbw_, vhr_ = op_p['A0'], op_p['GBW'], op_p['VHR']
-            has_rails = P.get(vpp_pin) in fx and P.get('4') in fx and fx[P[vpp_pin]] > fx[P['4']] + 2 * vhr_
+            has_rails = P.get(vpp_pin) in fx and P.get(vnn_pin) in fx and fx[P[vpp_pin]] > fx[P[vnn_pin]] + 2 * vhr_
             sc = val.upper() if val.upper() in subs else typ.upper()
             if _single_sub_on_dip8(typ, val, subs):
-                for i, (o, pp, nn) in enumerate(HALVES2 if is_dual else HALVES1):
+                for i, (o, pp, nn) in enumerate(halves):
                     if all(P.get(k) for k in (o, pp, nn)):
-                        h = f'{ref}{"AB"[i]}'
-                        port = {'1': P[pp], '2': P[nn], '3': P.get(vpp_pin), '4': P.get('4'), '5': P[o]}
-                        if not port['3'] or not port['4']: raise SystemExit(f'FAIL {ref}: subckt {sc} needs supply pins {vpp_pin} and 4')
+                        h = f'{ref}{labels[i]}'
+                        port = {'1': P[pp], '2': P[nn], '3': P.get(vpp_pin), '4': P.get(vnn_pin), '5': P[o]}
+                        if not port['3'] or not port['4']: raise SystemExit(f'FAIL {ref}: subckt {sc} needs supply pins {vpp_pin} and {vnn_pin}')
                         L.append(f'X{h} {" ".join(n(port[q]) for q in subs[sc])} {sc}')
                 continue
-            for i, (o, pp, nn) in enumerate(HALVES2 if is_dual else HALVES1):
+            for i, (o, pp, nn) in enumerate(halves):
                 if all(P.get(k) for k in (o, pp, nn)):
-                    h = f'{ref}{"AB"[i]}'
+                    h = f'{ref}{labels[i]}'
                     if has_rails:
-                        vhi, vlo = fx[P[vpp_pin]] - vhr_, fx[P['4']] + vhr_
+                        vhi, vlo = fx[P[vpp_pin]] - vhr_, fx[P[vnn_pin]] + vhr_
                         vmid, vhalf = 0.5 * (vhi + vlo), 0.5 * (vhi - vlo)
                         vsl_ = op_p['SR'] * a0_ / (2 * math.pi * gbw_)          # stage 1 current limit: slew rate SR into the pole (tau = A0 / 2 pi GBW)
                         aw_, lim_ = vsl_ / (_dk.AW_OVER * vhalf), _dk.AW_SPAN * vhalf                        # anti-windup, same as dk.py
@@ -332,20 +472,159 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis):
     L += [src, analysis, '.end']
     unk = set(sets) - used
     if unk: raise SystemExit(f'FAIL --set names not found: {", ".join(sorted(unk))}')
+    unk_ovr = sorted(orig_k for uk, (orig_k, _) in ovr_map.items() if uk not in ovr_used)
+    if unk_ovr: raise SystemExit(f'FAIL --override ref not found in netlist: {", ".join(unk_ovr)}')
     return '\n'.join(L), open_, notes
 
-def run_ngspice(text, workdir=None):
+ALLOWED_NGBEHAVIOR = frozenset()
+
+
+def _extract_ngbehavior_tokens(raw_val):
+    cleaned = raw_val.replace('"', ' ').replace("'", ' ').replace(',', ' ').replace(';', ' ')
+    return {tok.lower() for tok in cleaned.split() if tok and tok.lower() not in ('none', 'off')}
+
+
+def parse_ngbehavior(log_text):
+    """Parse active ngspice compatibility modes from stdout/stderr log text.
+
+    Matches `Compatibility modes selected: ...`, `compatibility mode: ...`, and `ngbehavior = ...` lines
+    while ignoring SPICE comment lines starting with `*` and neutral values (`none`, `off`)."""
+    modes = set()
+    if not log_text:
+        return frozenset()
+    for raw in log_text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith('*'):
+            continue
+        m = re.search(r'(?i)\bcompatibility\s+modes?(?:\s+selected)?\s*[:=]\s*([^\r\n]+)', line)
+        if m:
+            modes.update(_extract_ngbehavior_tokens(m.group(1)))
+            continue
+        m = re.search(r'(?i)\bngbehavior\s*=\s*([^\r\n]+)', line)
+        if m:
+            modes.update(_extract_ngbehavior_tokens(m.group(1)))
+    return frozenset(modes)
+
+
+def guard_ngbehavior(log_text, allowed=None):
+    """Fail closed if ngspice ran with any compatibility mode not in `allowed` (default: ALLOWED_NGBEHAVIOR)."""
+    allowed_set = ALLOWED_NGBEHAVIOR if allowed is None else frozenset(m.lower() for m in allowed)
+    modes = parse_ngbehavior(log_text)
+    disallowed = sorted(modes - allowed_set)
+    if disallowed:
+        raise SystemExit(
+            f'FAIL ngspice compatibility mode disallowed (ngbehavior): {", ".join(disallowed)} '
+            f'(allowed: {", ".join(sorted(allowed_set)) or "none"})'
+        )
+    return modes
+
+
+def _strip_inline_comment(line):
+    """Line without its `; ...` or ` $ ...` comment. Inside quotes neither starts a comment (ngspice 42: `set x="a;b" ngbehavior=ps` sets the mode);
+    a quote that is never closed keeps the rest of the line, so the guard still sees it."""
+    return re.sub(r'''("(?:\\.|[^"\\])*(?:"|$)|'[^']*(?:'|$))|(?:;|(?<=\s)\$\s).*''', lambda m: m.group(1) or '', line)
+
+
+def check_deck_ngbehavior(text, allowed=None):
+    """Fail closed if a SPICE deck sets any ngbehavior compatibility mode not in `allowed`."""
+    allowed_set = ALLOWED_NGBEHAVIOR if allowed is None else frozenset(m.lower() for m in allowed)
+    modes = set()
+    if text:
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line or line.startswith('*'):
+                continue
+            m = re.search(r'(?i)\bngbehavior\s*=\s*([^\r\n]+)', _strip_inline_comment(line))
+            if m:
+                modes.update(_extract_ngbehavior_tokens(m.group(1)))
+    found = frozenset(modes)
+    disallowed = sorted(found - allowed_set)
+    if disallowed:
+        raise SystemExit(
+            f'FAIL deck sets disallowed ngbehavior compatibility mode: {", ".join(disallowed)} '
+            f'(allowed: {", ".join(sorted(allowed_set)) or "none"})'
+        )
+    return found
+
+
+_REVIEW_FATAL_RE = re.compile(
+    r'(?i)(?:'
+    r'timestep too small'
+    r'|run simulation(?:\(s\)|s)? aborted'
+    r'|failed to converge'
+    r'|no convergence'
+    r'|singular matrix'
+    r'|simulation aborted'
+    r'|analysis aborted'
+    r'|internal error'
+    r'|doAnalyses:\s*.*failed'
+    r')'
+)
+
+
+def review_job(log_text):
+    """Post-run ngspice log reviewer. Fail closed on fatal solver/analysis messages."""
+    if not log_text:
+        return []
+    bad = []
+    for raw in log_text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith('*') or line.lower().startswith(('circuit:', 'note:')):
+            continue
+        if _REVIEW_FATAL_RE.search(line):
+            bad.append(line)
+    if bad:
+        raise SystemExit('FAIL ngspice review_job: ' + ' | '.join(bad[:10]))
+    return []
+
+
+def run_ngspice(text, workdir=None, allow_ngbehavior=None):
     """workdir: ngspice runs with cwd = workdir and a relative deck name, so `wrdata h.txt` has no path (an absolute path with a space, e.g. C:\\Users\\Nguyen Van A\\AppData\\Local\\Temp, breaks wrdata)."""
     import tempfile
+    from gmk import cache as _gmk_cache
+    check_deck_ngbehavior(text, allowed=allow_ngbehavior)
     ng = ngspice_bin()
     if not ng:
         print('NOT RUN: ngspice not installed (' + install_hint('ngspice') + ')', file=sys.stderr)
         sys.exit(EXIT_TOOL_ERROR)
+    can_cache = _gmk_cache.enabled() and (workdir is None or not os.listdir(workdir))
+    ckey = _gmk_cache.spice_cache_key(text, ngspice_id=_gmk_cache.tool_id(ng)) if can_cache else None
+    if ckey:
+        hit = _gmk_cache.get_dir('ngspice', ckey, required=('stdout.txt',))
+        if hit:
+            out_p = os.path.join(hit, 'stdout.txt')
+            if os.path.isfile(out_p):
+                with open(out_p, 'r', encoding='utf-8', errors='replace') as _fh:
+                    cached_out = _fh.read()
+                guard_ngbehavior(cached_out, allowed=allow_ngbehavior)
+                review_job(cached_out)
+                if workdir is not None:
+                    for fn in os.listdir(hit):
+                        if fn in ('_READY', 'stdout.txt'):
+                            continue
+                        src_f = os.path.join(hit, fn)
+                        if os.path.isfile(src_f):
+                            shutil.copy2(src_f, os.path.join(workdir, fn))
+                return cached_out
     d = workdir or tempfile.mkdtemp(prefix='gmk_')
     try:
-        p = os.path.join(d, 'x.cir'); open(p, 'w', encoding='utf-8').write(text)
+        p = os.path.join(d, 'x.cir')
+        with open(p, 'w', encoding='utf-8') as _fh:
+            _fh.write(text)
         r = run_cmd([ng, '-b', 'x.cir'], default_timeout=600.0, cwd=d, exit_on_error=True, mem=True)
-        return r.stdout + r.stderr
+        out = r.stdout + r.stderr
+        guard_ngbehavior(out, allowed=allow_ngbehavior)
+        review_job(out)
+        if ckey:
+            payload = {'stdout.txt': out.encode('utf-8', errors='replace')}
+            for fn in os.listdir(d):
+                if fn == 'x.cir':
+                    continue
+                fp = os.path.join(d, fn)
+                if os.path.isfile(fp):
+                    payload[fn] = fp
+            _gmk_cache.put_dir('ngspice', ckey, payload)
+        return out
     finally:
         if not workdir: shutil.rmtree(d, ignore_errors=True)
 
@@ -385,7 +664,7 @@ def _lib_scaled(text, model, par, k):
     return '\n'.join(out) + '\n'
 
 
-def _spice_sens(tol, freqs, base, net, board, sets, models, fx, gnd, load, src, an):
+def _spice_sens(tol, freqs, base, net, board, sets, models, fx, gnd, load, src, an, overrides=None):
     """`spice ac --sens TOL`: the table of `gmk ac --sens` with every device at its .op point. Each part R/C/L, map fixture and main tube/transistor parameter
     is moved by +-TOL, one ngspice run each, at most os.cpu_count() at a time."""
     import tempfile
@@ -393,7 +672,7 @@ def _spice_sens(tol, freqs, base, net, board, sets, models, fx, gnd, load, src, 
     import numpy as np, dk_engine as _dk
     from gmk.ac import sens_row, sens_table, sens_tol
     ks = (1 + sens_tol(tol), 1 - sens_tol(tol))
-    deck = lambda lib=models, f=fx: spice_deck(net, board, sets, lib, f, gnd, load, src, an)[0]
+    deck = lambda lib=models, f=fx: spice_deck(net, board, sets, lib, f, gnd, load, src, an, overrides=overrides)[0]
     rows = {r: v for (b, r), v in audit_netlist.read(net)[0].items() if not board or b in (board, None)}
     text0 = deck(); lines = text0.split('\n'); jobs, idle = [], []        # jobs: (name, value, [deck at +tol, deck at -tol])
     for ref, (typ, _, _) in sorted(rows.items()):
@@ -538,7 +817,7 @@ def gr_measure(y, f, ppc, t_pre, t_atk, t_rel, lo_dbu, hi_dbu):
     return dict(gr_ss_db=gr_ss, tau_atk_ms=tau_atk_ms, tau_rel_ms=tau_rel_ms, t_ms=t_ms, in_dbu=in_dbu, gain_db=gain_db, gr_db=gr_db)
 
 def cmd_spice(a):
-    """gmk.py spice deck|op|thd <net> [--board B] [--set K=V,..] [--models F] [--map sync_map.tsv[,..]] [--gnd 0V,GND]
+    """gmk.py spice deck|op|thd <net> [--board B] [--set K=V,..] [--override REF=VAL[,..]] [--models F] [--map sync_map.tsv[,..]] [--gnd 0V,GND]
          [--load A,B=24k] [--rs 150] [--in A[,B]] [--out C[,D]] [--f 1000] [--levels -10,0,10] [--per 30] [--ana 10] [--ppc 256] [--csv F] [--print N1,N2]
          ac: [--sens 20%] | [--config "A=SET;B=SET"] [--at 15,1000,30000]
          --ppc: max time step = 1/(f ppc). Solver-vs-solver tests use a step where both are converged (hard clipping: >= 2048)."""
@@ -547,9 +826,19 @@ def cmd_spice(a):
     mode, a = a[0], list(a[1:])
     opt = {'--board': None, '--set': '', '--models': None, '--map': '', '--gnd': '0V,GND', '--load': '', '--in': None, '--out': None,
            '--rs': '0', '--f': '1000', '--levels': '0', '--per': '30', '--ana': '10', '--csv': None, '--print': '', '--ppc': '256', '--opamp': '',
+           '--override': None,
            '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': '4', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5'}
     if mode == 'ac': opt.update({'--sens': None, '--config': '', '--at': ''})
+    raw_overrides = []
+    i = 0
+    while i < len(a):
+        if a[i] == '--override' and (i == 0 or a[i - 1] not in opt):
+            if i + 1 >= len(a): fail('--override needs a value, e.g. --override R1=2k (the command line ends after --override)')
+            raw_overrides.append(a[i + 1]); del a[i:i + 2]; continue
+        i += 1
     take_opts(a, opt)
+    if raw_overrides: opt['--override'] = raw_overrides
+    if opt['--override'] is not None: parse_overrides(opt['--override'])
     if len(a) != 1: usage_exit(cmd_spice.__doc__)
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     net = a[0]; gnd = set(opt['--gnd'].split(','))
@@ -577,13 +866,19 @@ def cmd_spice(a):
         shown = ','.join(all_nodes[:60]) if all_nodes else opt['--print']
         if mode == 'op' and shown:
             an = '.control\nset numdgt=10\nop\n' + ''.join(f'print v({x})\n' for x in shown.split(',')) + '.endc'
-        text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + quiet, an)
+        text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + quiet, an, overrides=opt['--override'])
         if mode == 'deck': print(text); return
+        semi = re.findall(r'(?m)^([QJMDB])(\S+?)((?:_BE|_F|_R)?) ', re.sub(r'(?ims)^\.subckt.*?^\.ends', '', text.split('.control')[0])) if '.control' in text else []
+        text = text.replace('.endc', ''.join(f'print @{k}{r}{x}[{q}]\n' for k, r, x in semi if k != 'B' or x == '_R' for q in dict(D=('id', 'vd'), B=('i', 'v')).get(k, 'p')) + '.endc', 1)
         o = run_ngspice(tight(text))      # 0.16.26: 1e-4 x a 16 V rail = 1.6 mV, more than the 1 mV audit-diff asks
         print(head()); print(f'# OPEN (not modelled): {", ".join(open_) or "-"}'); [print('# ' + x) for x in notes]
         if not opt['--print'] and not all_nodes: print('# no named node in the netlist: nothing to print')
         for l in o.splitlines():
             if re.match(r'\s*v\(', l.lower()) or 'error' in l.lower(): print(l.strip())
+        heat = {}; got_ = {k_.lower(): float(w) for k_, w in re.findall(r'(?mi)^@(\S+\]) = (\S+)', o)}      # [p] of an ngspice diode reads inf: id x vd
+        for k, r, x in semi:
+            g_ = lambda q: got_.get(f'{k}{r}{x}[{q}]'.lower(), 0.0); heat[r] = heat.get(r, 0.0) + abs(g_('id') * g_('vd') + g_('i') * g_('v') + g_('p'))
+        if heat_warn(heat): print(heat_warn(heat))
         if len(all_nodes) > 60: print(f'({len(all_nodes) - 60} more; --print X to select)')
         got = set(re.findall(r'(?m)^\s*v\(([^)]*)\)\s*=', o.lower())); deck_ = set(re.sub(r'(?m)^\*.*$', '', text.split('.control')[0]).lower().replace('(', ' ').replace(')', ' ').replace(',', ' ').split()); lost = [x for x in shown.split(',') if x.strip() and x.strip().lower() not in got and x.strip() not in gnd | {'0'}]
         if lost and opt['--print'] and got:      # a node that only an open contact or a connector touches is in no line of the deck: nothing to read there, and nothing lost
@@ -613,7 +908,7 @@ def cmd_spice(a):
         src = (f'V_IN0 {pin[0]} 0 dc 0 ac 0.5\nV_IN1 {pin[1]} 0 dc 0 ac 0.5 180' if (pin[1] and pin[1] != '0') else f'V_IN0 {pin[0]} 0 dc 0 ac 1')
         an = lambda sweeps: '.control\nset appendwrite\n' + ''.join(f'ac {x}\nlet h = {expr}\nwrdata h.txt h\n' for x in sweeps) + '.endc'
         def run(sets_, sweeps):
-            text, open_, notes = spice_deck(net, opt['--board'], sets_, opt['--models'], fx, gnd, load, rs_txt + src, an(sweeps))
+            text, open_, notes = spice_deck(net, opt['--board'], sets_, opt['--models'], fx, gnd, load, rs_txt + src, an(sweeps), overrides=opt['--override'])
             fr, h = ac_run(text)
             return fr, h, open_, f'# in {opt["--in"]} out {opt["--out"]} | .ac at the .op point | OPEN: {", ".join(open_) or "-"}' + (f' | {"; ".join(notes)}' if notes else '')
         def curve(info, fr, h):
@@ -624,11 +919,11 @@ def cmd_spice(a):
         txt = '\n'.join(rows) + '\n'
         if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
         k = int(np.argmin(np.abs(fr - 1000)))
-        print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(abs(h[k])):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
+        print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(max(abs(h[k]), 1e-30)):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         dbs_ = [20 * math.log10(max(abs(x), 1e-30)) for x in h]      # F1a: conclusion line before the CSV (same shape as `gmk ac`)
-        print(f'=> spice ac {"WARN" if open_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {20 * math.log10(abs(h[k])):+.3f} dB, {min(dbs_):+.3f}..{max(dbs_):+.3f} dB over {fr[0]:g}-{fr[-1]:g} Hz'
+        print(f'=> spice ac {"WARN" if open_ else "OK"}: {opt["--in"]} -> {opt["--out"]} at 1 kHz {20 * math.log10(max(abs(h[k]), 1e-30)):+.3f} dB, {min(dbs_):+.3f}..{max(dbs_):+.3f} dB over {fr[0]:g}-{fr[-1]:g} Hz'
               + (f'; {len(open_)} part(s) NOT modelled, the figure ignores them: {", ".join(open_)}' if open_ else ''))
-        if opt['--sens']: return _spice_sens(opt['--sens'], fr, dbs_, net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an(sweep))
+        if opt['--sens']: return _spice_sens(opt['--sens'], fr, dbs_, net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an(sweep), overrides=opt['--override'])
         if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
         return
     if mode == 'gr':
@@ -645,7 +940,7 @@ def cmd_spice(a):
         try:
             out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc); t_tot = t_pre + t_atk + t_rel
             an = f'.tran {dt} {t_tot} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata y.txt {expr}\n.endc'
-            text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
+            text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an, overrides=opt['--override'])
             o = run_ngspice(text, td)
             y = ng_tran(o, out, t_tot)
         finally:
@@ -672,14 +967,15 @@ def cmd_spice(a):
         try:
             out = os.path.join(td, 'y.txt'); dt = 1 / (f * ppc)
             an = f'.tran {dt} {per / f} 0 {dt}\n.control\nrun\nlinearize {lin_vecs}\nwrdata y.txt {expr}\n.endc'
-            text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an)
+            text, open_, notes = spice_deck(net, opt['--board'], sets, opt['--models'], fx, gnd, load, rs_txt + src, an, overrides=opt['--override'])
             o = run_ngspice(text, td)
             y = ng_tran(o, out, per / f); N = ana * ppc; y = y[-N:]; Y = np.abs(np.fft.rfft(y)) / N * 2
         finally:
             shutil.rmtree(td, ignore_errors=True)
         h = [Y[ana * k] for k in range(1, 8)]
-        rows.append(f'{lev:g},{20 * math.log10(h[0] / (math.sqrt(2) * 0.7746)):.3f},{20 * math.log10(h[0] / A):.3f},'
-                    + ','.join(f'{20 * math.log10(max(x, 1e-15) / h[0]):.2f}' for x in h[1:]))
+        h0 = max(abs(h[0]), 1e-30)
+        rows.append(f'{lev:g},{20 * math.log10(h0 / (math.sqrt(2) * 0.7746)):.3f},{20 * math.log10(h0 / A):.3f},'
+                    + ','.join(f'{20 * math.log10(max(x, 1e-15) / h0):.2f}' for x in h[1:]))
     rows[1] += f' | OPEN: {", ".join(open_) or "-"}' + (f' | {"; ".join(notes)}' if notes else '')
     txt = '\n'.join(rows) + '\n'
     if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)

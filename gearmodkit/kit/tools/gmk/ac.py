@@ -1,8 +1,8 @@
 """gmk.ac — netlist -> MNA, gmk ac, reach, sens. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, os, re, sys
 from gmk.core import (
-    usage_exit, A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, RW, VERSION,
-    NO_PART, rcl, register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
+    usage_exit, A0, GBW, GMIN, REG_VREF, RW, VERSION,
+    NO_PART, opamp_layout, rcl, register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
 )
 from gmk.ear import EAR, fr_dev, verdict, worst
 from gmk.spice import fixtures
@@ -43,11 +43,25 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
         two = list(P.values())[:2]
         if rcl(typ) and len(P) == 2: el.append((rcl(typ), ref, *two, v))
         elif typ in ('RHEOSTAT', 'TRIMMER') and len(P) == 2:
-            x = 1.0 if '@' in val else knob(ref, 0.5)
-            el.append(('R', ref, *two, max(v * x, RW)))
+            if '@' in val:
+                tot = check_sync.si(val.split('@')[0])
+                r_set = check_sync.si(val.split('@')[-1])
+                if tot is None or tot <= 0 or r_set is None:
+                    raise SystemExit(f'FAIL {ref}: unreadable value {val}')
+                if r_set < 0 or r_set > tot:
+                    raise SystemExit(f'FAIL {ref}: wiper value {r_set:g} outside [0, {tot:g}] in {val}')
+                el.append(('R', ref, *two, max(r_set, RW)))
+            else:
+                x = knob(ref, 0.5)
+                el.append(('R', ref, *two, max(v * x, RW)))
         elif typ in ('POT', 'TRIMMER') and {'HI', 'W', 'LO'} <= set(P):
             tot = check_sync.si(val.split('@')[0])
-            x = v / tot if '@' in val else knob(ref, 0.5)
+            if '@' in val:
+                if tot is None or tot <= 0 or v < 0 or v > tot:
+                    raise SystemExit(f'FAIL {ref}: wiper value {v:g} outside [0, {tot if tot is not None else "?"}] in {val}')
+                x = v / tot
+            else:
+                x = knob(ref, 0.5)
             el += [('R', ref + '.LO', P['LO'], P['W'], max(tot * x, RW)), ('R', ref + '.HI', P['W'], P['HI'], max(tot * (1 - x), RW))]
         elif typ == 'SWITCH':
             p = pos(ref, 'MID')
@@ -79,11 +93,12 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
             wl = [(e['TOP'], e['BOTTOM'], float(m.group(1) if k.startswith('P') else m.group(2))) for k, e in sorted(w.items())]
             if fx is None: el.append(('X', ref, wl))
             else:
-                a_, _, lm, kc, dp, ds = xfmr_params(ref, val, fx, notes)
+                a_, _, lm, kc, dp, ds, cw = xfmr_params(ref, val, fx, notes)
                 el.append(('XL', ref, [(t, b_, lm * (n_ / a_) ** 2, dp if k.startswith('P') else ds) for (t, b_, n_), k in zip(wl, sorted(w))], kc))
-        elif typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
-            for i, (o, a, b) in enumerate(HALVES2 if (typ in OPAMP2 or val in OPAMP2) else HALVES1):
-                if all(k in pins for k in (o, a, b)): el.append(('A', f'{ref}{"AB"[i]}', pins[o], pins[a], pins[b]))
+                if cw > 0: el += [('C', f'{ref}_C.{k}', e['TOP'], e['BOTTOM'], cw) for k, e in sorted(w.items()) if not k.startswith('P')]
+        elif (lay := opamp_layout(typ, val)) is not None:
+            for i, (o, a, b) in enumerate(lay[0]):
+                if all(k in pins for k in (o, a, b)): el.append(('A', f'{ref}{lay[3][i]}', pins[o], pins[a], pins[b]))
         else:
             open_.append(f'{ref} {typ}')
     for c in closes:
@@ -108,8 +123,9 @@ def op_poles(net, board, models):
     cards = dk.parse_models(models); pole, txt = {}, []
     for (b, ref), (typ, val, _) in sorted(audit_netlist.read(net)[0].items(), key=lambda r: r[0][1]):
         kind, p = cards.get(val.upper(), ('', {}))
-        if kind != 'opamp' or (board and b not in (board, None)) or not {typ, val} & (OPAMP1 | OPAMP2): continue
-        v = (p.get('A0', A0), p.get('GBW', GBW)); pole.update({f'{ref}{h}': v for h in 'AB'}); txt.append(f'{ref} A0 {v[0]:g} GBW {v[1]:g}')
+        lay = opamp_layout(typ, val)
+        if kind != 'opamp' or (board and b not in (board, None)) or lay is None: continue
+        v = (p.get('A0', A0), p.get('GBW', GBW)); pole.update({f'{ref}{h}': v for h in lay[3]}); txt.append(f'{ref} A0 {v[0]:g} GBW {v[1]:g}')
     return pole, ' | card: ' + ', '.join(txt) if txt else ''
 
 def solve(el, src, out, freqs, gnd, op_pole=None):
@@ -126,6 +142,8 @@ def solve(el, src, out, freqs, gnd, op_pole=None):
         elif e[0] == 'X': [ix(n) for a, b, _ in e[2] for n in (a, b)]
         elif e[0] == 'XL': [ix(n) for a, b, _, _ in e[2] for n in (a, b)]
         elif e[0] == 'REG': [ix(n) for n in e[2:5]]
+        elif e[0] == 'VCA': [ix(n) for n in e[2:5]]
+        elif e[0] == 'OTA': [ix(n) for n in e[2:6]]
     for n in (*src, *out):
         if n and n not in gnd and n not in nodes: raise SystemExit(f'FAIL node {n} is not on the modelled circuit')
     ex = []                                               # extra unknowns: source, op-amp outputs, windings
@@ -150,6 +168,19 @@ def solve(el, src, out, freqs, gnd, op_pole=None):
             if e[0] == 'R': stamp(e[2], e[3], 1 / e[4])
             elif e[0] == 'C': stamp(e[2], e[3], s * e[4])
             elif e[0] == 'L': stamp(e[2], e[3], 1 / (s * e[4]) if f else 1e12)
+            elif e[0] == 'VCA':
+                _, _, ni, no, ng, g_in, g_m = e
+                stamp(ni, ng, g_in)
+                for row, sg in ((ix(no), -1), (ix(ng), 1)):
+                    if row >= 0:
+                        if ix(ni) >= 0: Y[row, ix(ni)] += sg * g_m
+                        if ix(ng) >= 0: Y[row, ix(ng)] -= sg * g_m
+            elif e[0] == 'OTA':
+                _, _, np_, nm_, no, ng, g_m = e
+                for row, sg in ((ix(no), -1), (ix(ng), 1)):
+                    if row >= 0:
+                        if ix(np_) >= 0: Y[row, ix(np_)] += sg * g_m
+                        if ix(nm_) >= 0: Y[row, ix(nm_)] -= sg * g_m
         def vs(k, p, n):
             ip, in_ = ix(p), ix(n)
             if ip >= 0: Y[ip, k] += 1; Y[k, ip] += 1
@@ -204,7 +235,7 @@ def cmd_ac(a):
     a = list(a)
     allow_open = '--allow-open' in a; a = [x for x in a if x != '--allow-open']
     take_opts(a, opt)
-    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...] [--models LIB] [--load A,B=10k] [--opamp NAME[:1|2]]')
+    if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit('usage: gmk.py ac <net> --in N[,M] --out N[,M] [--board B] [--set ...] [--models LIB] [--load A,B=10k] [--opamp NAME[:1|2|4]]')
     if opt['--models']: register_opamps_from_lib(opt['--models'])
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
     sets = parse_sets(opt['--set'])
@@ -232,7 +263,7 @@ def cmd_ac(a):
     if not any(n in seen for n in dst if n and n not in gnd):
         sys.exit(f'FAIL --out {opt["--out"]} is not reached from --in {opt["--in"]} through modelled parts.\n'
                  f'OPEN parts on nodes reached from --in: {", ".join(touch) or "-"} -> --close the ones on the signal path, '
-                 f'or the op-amp type is not in OPAMP1/OPAMP2.' + (f' Tubes, transistors and diodes: {spice_ac}.' if any(_is_active_nl(rows[r][0]) for r in touch) else ''))
+                 f'or the op-amp type is not in OPAMP1/OPAMP2/OPAMP4.' + (f' Tubes, transistors and diodes: {spice_ac}.' if any(_is_active_nl(rows[r][0]) for r in touch) else ''))
     if touch: open_ = [o + (' *' if o.split()[0] in touch else '') for o in open_]
     _, _pnodes = signal_path(el, src, dst, gnd)
     _bad_nl = sorted({o.split()[0] for o in open_ if _is_active_nl(rows[o.split()[0]][0]) and (set(rows[o.split()[0]][2].values()) & _pnodes)})
@@ -272,6 +303,8 @@ def reach(el, src, gnd):
         if e[0] in 'RCL': link(e[2], e[3])
         elif e[0] == 'A': link(e[3], e[2]); link(e[4], e[2])
         elif e[0] == 'REG': link(e[2], e[3]); link(e[3], e[4])
+        elif e[0] == 'VCA': link(e[2], e[3])
+        elif e[0] == 'OTA': link(e[2], e[4]); link(e[3], e[4])
         elif e[0] in ('X', 'XL'):
             ns = [n for a, b, *_ in e[2] for n in (a, b) if n not in gnd]
             for n in ns[1:]: link(ns[0], n)
@@ -296,6 +329,8 @@ def signal_path(el, src, dst, gnd):
         if e[0] in 'RCL': blink(e[2], e[3])
         elif e[0] == 'A': dlink(e[3], e[2]); dlink(e[4], e[2])
         elif e[0] == 'REG': blink(e[2], e[3]); blink(e[3], e[4])
+        elif e[0] == 'VCA': dlink(e[2], e[3])
+        elif e[0] == 'OTA': dlink(e[2], e[4]); dlink(e[3], e[4])
         elif e[0] in ('X', 'XL'):
             ns = [n for a, b, *_ in e[2] for n in (a, b) if n not in gnd]
             for n in ns[1:]: blink(ns[0], n)

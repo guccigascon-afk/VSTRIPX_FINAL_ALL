@@ -3,11 +3,11 @@
 import os, re, shutil, sys
 from gmk.core import read_text, _cap_audit
 from gmk.core import (
-    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, OPENED, page_ok, parse_dsp_stamp, project_files, REMOVED, run_cmd, schematic_gate, section, sha,
+    json_schema_v1, usage_exit, CURVE_TYPES, ART, EXIT_ACCEPT_PENDING, EXIT_FAIL, EXIT_PASS, curve_evidence_err, block_value_conflicts, lib_cards, HERE, KIT, VERSION, dsp_stamp, find_ledger, gate_cfg, last_block, load_manifest, manifest_scan, net_rows, OPENED, page_ok, parse_dsp_stamp, project_files, REMOVED, resolve_vdl_base, run_cmd, schematic_gate, section, sha,
 )
 from gmk.anchor import parse_targets
 from gmk.spice import lib_tags
-from gmk.sources import _sources_audit
+from gmk.sources import _sources_audit, src_cover
 import audit_netlist
 
 
@@ -17,17 +17,28 @@ from gmk.gate.approvals import (
 from gmk.gate.validators import (
     CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, hph_files, vst3_sha, audit4b_coverage, release_verdict_bad,
 )
-from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate, _constant_product
+from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate, _constant_product, superseded_lines
 from gmk.gate.wrapper_gate import wrapper_lines
+
+XFMR_FIT = re.compile(r'\w+_(LM|SAT|K|C)')                 # transformer constants that a curve or a measurement decides
+BOUND_TXT = re.compile(r"\b(?:at (?:least|most)|min(?:\.|imum)?(?!\w)|max(?:\.|imum)?(?!\w)|or more|no less than|(?:no more than|less than|under|below)\s*[\d.,]+\s*%\s*(?:THD|distortion|méo)|(?:THD|distortion)\s*(?:no more than|less than|under|below)\s*[\d.,]+\s*%|toi (?:thieu|da))|tối (?:thiểu|đa)|ít nhất|(?:(?<![-=<>])[<>]=?|[≤≥])\s*[\d.,]+(?!\s*%(?!\s*(?:THD|distortion|méo))|[\d.,])|(?:\+/-|±)\s*[\d.]+\s*dB", re.I)      # a percentage counts only as distortion: "halves within ≤3 %" is a measurement
+
 
 def gap_unwritten(report, ledger):
     """What a `MODEL GAP` verdict of audit-diff says that no `MODEL GAP` line of DECISIONS.md does: the largest dB figure of each part (response, each level), rounding allowed. [] = written; ['-'] = no such line and no figure."""
+    from decimal import Decimal, ROUND_HALF_UP
     v = re.search(r'^=> MODEL GAP([^\n]*)', report, re.M)
     if not v: return []
     led = [l for l in ledger.splitlines() if 'MODEL GAP' in l]; have = [x for l in led for x in re.findall(r'(?<![\w.])\d+(?:\.\d+)?', l)]
-    figs = [max(f, key=float) for f in (re.findall(r'(\d+(?:\.\d+)?) dB(?!u)', p) for p in v.group(1).split(' | ')) if f]
+    figs = [max(f, key=Decimal) for f in (re.findall(r'(\d+(?:\.\d+)?) dB(?!u)', p) for p in v.group(1).split(' | ')) if f]
     if not led: return figs or ['-']
-    return [f for f in figs if not any(round(float(f), len(h.partition('.')[2])) == float(h) for h in have if '.' in h or float(f) >= 10)]
+    def _matches(f_s, h_s):
+        if '.' not in h_s and Decimal(f_s) < 10:
+            return False
+        nd = len(h_s.partition('.')[2])
+        prec = Decimal('1') if nd == 0 else Decimal('1').scaleb(-nd)
+        return Decimal(f_s).quantize(prec, rounding=ROUND_HALF_UP) == Decimal(h_s)
+    return [f for f in figs if not any(_matches(f, h) for h in have)]
 
 
 def _plugin_pluginval_errs(root):
@@ -47,10 +58,15 @@ def _plugin_pluginval_errs(root):
 def _opt_val(a, flag):
     """Value after `flag`; a flag with no value is one `FAIL` line (rc 1), not an IndexError traceback (0.16.32)."""
     i = a.index(flag)
-    if i + 1 >= len(a) or a[i + 1].startswith('--'): usage_exit(f'FAIL {flag} needs an argument (gmk.py check --help: gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json])', rc=EXIT_FAIL)
+    if i + 1 >= len(a) or not a[i + 1] or a[i + 1].startswith('--'): usage_exit(f'FAIL {flag} needs an argument (gmk.py check --help: gmk.py check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json])', rc=EXIT_FAIL)
     return a[i + 1]
 
+def split_eq(a):
+    """`--flag=value` -> `--flag value`: the = form was dropped without a word"""
+    return [y for x in a for y in (x.split('=', 1) if re.match(r'--[a-z][\w-]*=', x) else [x])]
+
 def cmd_check(a):
+    a = split_eq(a)
     try:
         return _cmd_check(a)
     except UnicodeDecodeError as e:      # 0.16.32: the named files are checked in _cmd_check; any other input file that is not UTF-8 is one FAIL line, not a traceback
@@ -108,10 +124,14 @@ def _cmd_check(a):
         for l in open(m, encoding='utf8'):
             c = l.rstrip('\n').split('\t')
             if len(c) >= 2 and c[1].strip() == '-' and not c[0].startswith('#'):
-                t = next((k for k in ('PLACEHOLDER', 'PROXY', 'UNVERIFIED') if k in ' '.join(c[2:]).upper()), 'có nguồn')
+                t = next((k for k in ('PLACEHOLDER', 'PROXY', 'BOUND', 'UNVERIFIED') if k in ' '.join(c[2:]).upper()), 'có nguồn')
+                if t not in ('BOUND', 'PLACEHOLDER') and len(c) >= 5 and c[4].strip() and XFMR_FIT.fullmatch(c[0].strip()) and (b_ := BOUND_TXT.search(c[2])):      # MP566, 25/12: "at least 2.0 H" and "+/-1.5 dB at 30 Hz" went in as the inductance: 2.65 dB off
+                    line('fixture', f'FAIL {c[0].strip()}: the source text gives a bound ("{b_[0].strip()}"), not a value, and the row does not say so. Fit the response graph of the maker (dk fit --xfmr {c[0].rsplit("_", 1)[0]} --fr), or write BOUND in the status column', False)
                 tags.setdefault(t, []).append(c[0])
     if tags: out.append(f'{"fixture":11s} ' + ' | '.join(f'{k} {len(v)}' + (f' ({" ".join(v[:6])})' if k != 'có nguồn' else '') for k, v in sorted(tags.items())))
     if rel_gate and 'PLACEHOLDER' in tags: line('release', f'FAIL PLACEHOLDER fixture in --release: {" ".join(tags["PLACEHOLDER"][:8])}', False)
+    nb = [n_ for n_ in tags.get('BOUND', []) if not any(re.search(rf'(?<!\w){re.escape(n_)}(?!\w)', l_) for l_ in text.splitlines())] if rel_gate else []
+    if nb: line('release', f'FAIL BOUND fixture(s) not named in DECISIONS.md: {" ".join(nb[:8])}. Write what the bound costs (ac --sens from the bound to a likely value) and which sources were opened for a graph', False)
     src_path = os.path.join(root, (cfg.get('sources') or ['sources/manifest.tsv'])[0])
     has_manifest = bool(cfg.get('sources')) or os.path.exists(src_path)
     manifest, m_errs = load_manifest(src_path, root) if has_manifest else ({}, [])
@@ -234,7 +254,7 @@ def _cmd_check(a):
     if holes and rel_gate: line('release', f'FAIL last block has {len(holes)} unfilled <…> cells', False)
     seen = set()
     for tok in re.findall(r'[\w./\\-]+\.(?:' + ART + r')\b', _strip_holes(blk)):
-        if tok in seen or tok.endswith('.net'): continue
+        if tok in seen or tok.endswith('.net') or 'superseded' in tok.replace('\\', '/').split('/'): continue
         seen.add(tok); f = os.path.join(root, tok)
         if not os.path.isfile(f) and not (tok.lower().endswith('.vst3') and os.path.isdir(f)): line('bằng chứng', f'FAIL {tok} cited in the last block, file missing', False); continue
         if f.lower().endswith(('.wav', '.png', '.aif', '.aiff', '.flac', '.vst3', '.zip')): out.append(f'{"bằng chứng":11s} {tok}'); continue
@@ -345,23 +365,41 @@ def _cmd_check(a):
                 b_ = read_text(fp_)
                 if not (re.search(r'LAYER 1A', b_) and re.search(r'LAYER 1C', b_) and re.search(r'\bdGain\b', b_)):
                     line('release', f'FAIL {bn_}: no LAYER 1A / LAYER 1C / dGain table (not an audit-diff output)', False)
-                if re.search(r'^=> FAIL audit-diff', b_, re.M) and not _has_valid_accept(fp_, text): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
-                if (gw_ := gap_unwritten(b_, text)): line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
+                if re.search(r'^=>\s+FAIL\s+audit-diff', re.sub(r'[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000]+', ' ', b_), re.M) and not _has_valid_accept(fp_, text): line('release', f'FAIL {bn_}: => FAIL audit-diff (dk and ngspice disagree)', False)
+                if (gw_ := gap_unwritten(re.sub(r'[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000]+', ' ', b_), text)): line('release', f'FAIL {bn_}: MODEL GAP not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
             elif not bn_.lower().startswith(('negctrl', *(stem for stem, _ in need))) and not (bn_.lower().startswith('ear') and _is_ear_mod_diff(read_text(fp_).splitlines())):      # H5: any other cited file (`ear` of two mod states: the difference is the point)
                 for msg in release_verdict_bad(fp_, text, cited=True): line('release', f'FAIL {msg}', False)
         # 0.16.22 (R4 Debt #6): scan on-disk audit_diff* files too so an uncited MODEL GAP / FAIL cannot slip past --release
         _cited_ad = {os.path.realpath(os.path.join(root, t_)) for t_ in seen}
-        for _adp in project_files(root, 'audit_diff*', ()):
-            if not os.path.isfile(_adp) or not _adp.lower().endswith(('.txt', '.log', '.md')): continue
-            # 0.16.32 (G4): no `superseded/` exemption here. A FAIL / MODEL GAP audit-diff hidden in a folder of that name (X20) passed --release; audit-diff output carries no netlist stamp, so nothing proves it is really replaced.
+        _all_ad = [p for p in project_files(root, 'audit_diff*', ()) if os.path.isfile(p) and p.lower().endswith(('.txt', '.log', '.md'))]
+        def _ad_has_layer1b(t_):
+            return bool(
+                re.search(r'LAYER 1A', t_) and re.search(r'LAYER 1B', t_) and re.search(r'LAYER 1C', t_)
+                and re.search(r'\bdGain\b', t_)
+                and not re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', t_)
+                and re.search(r'^=>\s+PASS\b', t_, re.M)
+                and not re.search(r'^=>\s+(?:FAIL|S[ỬUƯ]A|NOT)\b', t_, re.M | re.I)
+            )
+        _norm_ws = lambda s_: re.sub(r'[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000]+', ' ', s_)
+        _has_active_layer1b = any(
+            _ad_has_layer1b(_norm_ws(read_text(_p)))
+            for _p in _all_ad
+            if 'superseded' not in os.path.relpath(_p, root).replace(os.sep, '/').split('/')
+        )
+        for _adp in _all_ad:
+            # 0.16.32 (G4): audit-diff carries no netlist stamp, so superseded FAIL / MODEL GAP still blocks.
+            # Exempt LAYER 1B SKIPPED in superseded/ only when an active passing audit-diff already compares LAYER 1B (or ACCEPT).
             _ab = read_text(_adp)
-            if re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', _ab) and _adp in project_files(root, 'audit_diff*'):
-                line('release', f'FAIL {os.path.relpath(_adp, root).replace(os.sep, "/")}: FR not compared (LAYER 1B SKIPPED, an older kit): run audit-diff again, it now compares the response through transistors, tubes and diodes', False)
+            _ab_norm = _norm_ws(_ab)
+            _abn = os.path.relpath(_adp, root).replace(os.sep, '/')
+            _in_sup = 'superseded' in _abn.split('/')
+            if re.search(r'=== LAYER 1B[^\n]*\n+SKIPPED', _ab_norm):
+                if not (_in_sup and _has_active_layer1b) and not _has_valid_accept(_adp, text):
+                    line('release', f'FAIL {_abn}: FR not compared (LAYER 1B SKIPPED, an older kit): run audit-diff again, it now compares the response through transistors, tubes and diodes', False)
             if os.path.realpath(_adp) in _cited_ad: continue
-            _abn = os.path.relpath(_adp, root).replace('\\', '/')
-            if re.search(r'^=> FAIL audit-diff', _ab, re.M) and not _has_valid_accept(_adp, text):
+            if re.search(r'^=>\s+FAIL\s+audit-diff', _ab_norm, re.M) and not _has_valid_accept(_adp, text):
                 line('release', f'FAIL {_abn}: => FAIL audit-diff on disk (uncited in DECISIONS.md)', False)
-            if (gw_ := gap_unwritten(_ab, text)):
+            if (gw_ := gap_unwritten(_ab_norm, text)):
                 line('release', f'FAIL {_abn}: MODEL GAP on disk not written in the Gap list of DECISIONS.md' + (f' with the figures of this report: {", ".join(gw_)} dB' if gw_ != ['-'] else ''), False)
         # hph (tools/extra/hph_check.py): optional, but a report on disk is read whether DECISIONS.md names it or not
         hph_, vst_ = hph_files(root)
@@ -388,11 +426,9 @@ def _cmd_check(a):
     n_b, b_b = _bridge_gate(root, rows[-1]['sha'] if rows else None, cur_dsp if rel_gate and not dsp_errs else None, text) if rel_gate else (0, [])
     if rel_gate and n_b: line('bridge', 'PASS' if not b_b else 'FAIL ' + ' | '.join(x[:700] for x in b_b), not b_b)
     for v_, ok_ in (wrapper_lines(root, cur_dsp if not dsp_errs else None) if rel_gate else []): line('wrapper', v_, ok_)      # C2: the plugin itself, not only Engine
-    lp = os.path.join(root, 'sources', 'search_log.tsv')   # K-A.1: anti 'no source' from snippets
-    n_, b_ = _sources_audit(root, dec) if (os.path.isfile(lp) or rel_gate) else (0, ['absent'])
-    if rel_gate or (n_ and os.path.isfile(lp)):
-        line('search_log', f'{n_} row(s): ' + ('PASS' if not b_ else 'FAIL ' + ' | '.join(b_)[:300]), not b_)
-    else: out.append(f'{"search_log":11s} empty or absent (required by --release; `sources init` creates it; `sources plan` lists what to open)')
+    for v_, ok_ in (superseded_lines(root, rows[-1]['sha'] if rows else None, text, cur_dsp if not dsp_errs else None) if rel_gate else []): line('superseded', v_, ok_)
+    n_, b_, w_ = (*_sources_audit(root, dec), '') if rel_gate else src_cover(root, dec)   # K-A.1: anti 'no source' from snippets
+    line('search_log', f'{n_} row(s): ' + ('FAIL ' + ' | '.join(b_)[:300] if b_ else w_ or 'PASS'), not b_)
     n_, b_ = _cap_audit(root)   # K-A.3: a claim 'NOT RUN / không thể / không có log' must cite evidence/probe_<date>.txt (`gmk.py doctor`)
     if rel_gate: line('capability', f'{n_} claim line(s): ' + ('PASS' if not b_ else 'FAIL ' + ' | '.join(b_)[:300]), not b_)
     elif b_: out.append(f'{"capability":11s} WARN {len(b_)} claim(s) without probe (blocks --release): ' + ' | '.join(b_)[:300])
@@ -413,10 +449,16 @@ def cmd_lock(a):
     opt = {'--name': None, '--root': '.', '--decisions': None, '--note': None}
     a = list(a)
     for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+        if k in a:
+            i = a.index(k)
+            if i + 1 >= len(a) or not a[i + 1] or a[i + 1].startswith('--'):
+                usage_exit(f'FAIL {k} needs an argument (usage: gmk.py lock <net> [--name R3] [--root DIR] [--decisions FILE] [--note TXT])', rc=EXIT_FAIL)
+            opt[k] = a[i + 1]
+            del a[i:i + 2]
     if len(a) != 1: usage_exit('usage: gmk.py lock <net> [--name R3] [--root DIR] [--decisions FILE]')
     root = opt['--root']; net = os.path.relpath(os.path.join(root, a[0]), root) if not os.path.isabs(a[0]) else a[0]
     netp = os.path.join(root, net)
+    if not os.path.isfile(netp): sys.exit(f'FAIL netlist not found: {netp}')
     dec, err = find_ledger(root, opt['--decisions'])
     if err: sys.exit(err)
     text = open(dec, encoding='utf8').read()
@@ -512,7 +554,8 @@ def finish(out, bad, todo, accept_pending=0, release=True):
 
 # ---------------------------------------------------------------- v0.11: init, audit-diff, audit-mutate, curve-check
 def cmd_init(a):
-    """gmk.py init <proj_dir> [--name MyGear] [--code Mg01] [--comp-base] [--no-study]
+    """gmk.py init <proj_dir> [--name MyPlugin] [--gear "1176LN"] [--code Mg01] [--comp-base] [--no-study]
+    --gear: the name printed on the machine and in its manual (`sources plan`, `anchor specs` search it); default = --name.
     Bootstrap a new project with DECISIONS.md, CASE_STUDY.md, sync_map.tsv, sources/manifest.tsv, spice/models.lib (= kit audio_std.lib),
     netlist/, results/.
     With --comp-base: also scaffolds dsp/ from VDL_COMP_DSP_Base_1_0_4 and copies gmk_dk_runtime.h."""
@@ -520,9 +563,13 @@ def cmd_init(a):
     comp = '--comp-base' in a
     no_study = '--no-study' in a
     a = [x for x in a if x not in ('--comp-base', '--no-study')]
-    opt = {'--name': None, '--code': None}
+    opt = {'--name': None, '--code': None, '--gear': None}
     for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+        if k in a:
+            i = a.index(k)
+            if not (a[i + 1:i + 2] or [''])[0].strip() or a[i + 1].startswith('--'): usage_exit(f'FAIL {k} needs an argument')
+            opt[k] = a[i + 1]; del a[i:i + 2]
+    title = opt['--gear'] or opt['--name']
     if len(a) != 1 or a[0].startswith('-'): usage_exit(cmd_init.__doc__)   # `init --help` used to create a directory named --help
     dest = os.path.abspath(a[0])
     for sub in ('netlist', 'sources', 'spice', 'results', 'evidence'):
@@ -534,15 +581,16 @@ def cmd_init(a):
         dst_p = os.path.join(dest, dst_rel)
         if not os.path.exists(dst_p):
             shutil.copy2(os.path.join(KIT, 'templates', src_name), dst_p)
-            if src_name == 'DECISIONS.md' and opt['--name']:
-                txt = open(dst_p, encoding='utf8').read().replace('<Gear đích>', opt['--name'], 1)
+            if src_name == 'DECISIONS.md' and title:
+                txt = open(dst_p, encoding='utf8').read().replace('<Gear đích>', title, 1)
                 open(dst_p, 'w', encoding='utf8').write(txt)
+        elif src_name == 'DECISIONS.md' and opt['--gear']: print(f'WARN DECISIONS.md is already there: --gear not written, put the name in its title line `# <donor> → {title}`')
     lib_p = os.path.join(dest, 'spice', 'models.lib')                # Gate `lib:`; `src=` ids resolve in the kit ledger
     if not os.path.exists(lib_p): shutil.copy2(os.path.join(KIT, 'models', 'audio_std.lib'), lib_p)
     if comp:
-        base_dir = os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4')
+        base_dir = resolve_vdl_base()
         if not os.path.isdir(base_dir):
-            sys.exit(f'FAIL VDL_COMP_DSP_Base_1_0_4 not found at {base_dir}')
+            sys.exit(f'FAIL VDL DSP base not found at {base_dir}')
         dsp_dir = os.path.join(dest, 'dsp')
         if os.path.exists(dsp_dir):
             sys.exit(f'FAIL {dsp_dir} already exists')
@@ -732,5 +780,3 @@ def cmd_manifest(a):
         extra = (', ' + ', '.join(parts)) if parts else ''
         print(f'manifest check: {"PASS" if ok else "FAIL"} ({count} entries' + (f', changed: {", ".join(diff)}' if diff else '') + extra + ')')
     sys.exit(EXIT_PASS if ok else EXIT_FAIL)
-
-

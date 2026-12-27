@@ -9,7 +9,7 @@ Kit: `<kit>` = thư mục `kit/` của skill gear-mod-kit (SKILL.md gốc nằm 
 
 1. `python3 -I <kit>/tools/gmk.py check --root <Project>` rồi đọc `DECISIONS.md` một lần. Nêu một dòng `netlist <tên> <sha8>` + hướng đã chốt, chờ lệnh.
 2. Mở đầu: AGENTS › HW › S0–S2 (runbook `<kit>/stages/S0_init.md`, `S1_golden_netlist.md`). Lập bản đồ linh hồn trước gap map; đi dây chuyền tìm mạch và số liệu, dùng trình duyệt khi gặp tường chặn. Golden xong: `gmk.py lock`.
-3. Gap linh kiện: hỏi "có nghe ra không" trước khi đào: `ac --sens` cho tuyến tính; `spice thd` với proxy và một model khác hẳn rồi `ear a.csv b.csv` cho phi tuyến. Dưới ngưỡng thì đóng; nghe ra thì đi thang 6 bậc (AGENTS › HW) và ghi cột Dây chuyền.
+3. Gap linh kiện: hỏi "có nghe ra không" trước khi đào: `ac --sens` cho tuyến tính; `spice thd` với proxy và một model khác hẳn rồi `ear a.csv b.csv` cho phi tuyến. Dưới ngưỡng thì đóng; nghe ra thì đi thang 7 bậc (AGENTS › HW) và ghi cột Dây chuyền.
 4. Block: AGENTS › HW › S2: vòng block (`<kit>/stages/S2_mod_block.md`). `ac ... --sens 5%` → `ac` trước/sau mod `--csv` (+ `spice thd` nếu block phi tuyến) → `ear ... > ear_<block>.txt` → PASS thì `lock <net>`, điền Lý do + Kết quả.
 5. Kết thúc: dán khối `check` lên đầu câu trả lời, dưới đó mỗi ý yêu cầu gốc một dòng.
 

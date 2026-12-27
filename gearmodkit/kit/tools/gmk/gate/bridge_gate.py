@@ -184,6 +184,73 @@ def _constant_product(root, cfg, net_sha, ledger):
     if not hdrs or not all(p and set(p) == {'0'} for p in ports) or not {os.path.realpath(h) for h in hdrs} <= made: return False
     return any(re.search(r'^product: .*\| --linearize [^-\s]\S* \(Oracle: full circuit\)', t, re.M) for _, t, _ in _ospick_counting(root, net_sha, ledger)[0])
 
+def _ospick_meta(txt):
+    """-> (lin_set, sets_set) from the last `product: --set ... | --linearize ...` line of an os-pick run."""
+    lines = re.findall(r'^product: --set (.*?) \| --linearize (\S+) \(Oracle: full circuit\)', txt, re.M)
+    if not lines: return set(), set()
+    sets_s, lin_s = lines[-1]
+    lin_set = set() if lin_s == '-' else {x.strip() for x in lin_s.split(',') if x.strip()}
+    sets_set = {frozenset(kv.strip() for kv in st.split(',') if kv.strip()) for st in sets_s.split(' ; ') if st.strip()}
+    return lin_set, sets_set
+
+def superseded_lines(root, net_sha, ledger, cur_dsp=None):
+    """What lies in superseded/ but was made on what ships -> [(text, ok)]. A FAIL of the shipped plugin blocks: no later run changes that binary. An os-pick on the locked netlist is told: a rerun with other options is honest."""
+    from gmk.gate.validators import hph_files, hph_measured, vst3_sha
+    out = []; ship = None
+    active_runs = []
+    if net_sha:
+        for af, abody in _ospick_outputs(root, ledger):
+            arel = os.path.relpath(af, root).replace(os.sep, '/')
+            if not re.fullmatch(r'evidence/os_pick[^/]*\.txt', arel, re.I): continue
+            for an, ar in _ospick_runs(abody):
+                if an and an == net_sha[:8] and not _ospick_run_bad(ar):
+                    os_vals = [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', ar, re.M)]
+                    if not os_vals: continue
+                    alin, asets = _ospick_meta(ar)
+                    active_runs.append((max(os_vals), alin, asets))
+    def _run_replaced(r_bad):
+        tested_os = [int(x) for x in re.findall(r'^\s*(\d+)x\b.*worst NMR', r_bad, re.M)]
+        slin, ssets = _ospick_meta(r_bad)
+        for aos, alin, asets in active_runs:
+            if ssets != asets and not (ssets and ssets <= asets): continue
+            if alin == slin and tested_os and max(tested_os) < aos: return aos
+            if slin and alin < slin: return aos
+        return None
+    for d in project_files(root, 'superseded', ()):
+        if not os.path.isdir(d): continue
+        rel = lambda f: os.path.relpath(f, root).replace(os.sep, '/')
+        for f, t in _ospick_outputs(d):
+            bad_runs = [(r, w) for n, r in _ospick_runs(t) if n and net_sha and n == net_sha[:8] for w in [_ospick_run_bad(r)] if w]
+            if not bad_runs: continue
+            reps = [_run_replaced(r_bad) for r_bad, _ in bad_runs]
+            if all(x is not None for x in reps):
+                out.append((f'{rel(f)}: put away, replaced by passing --os {max(reps)} run', True))
+            elif not _has_valid_accept(f, ledger):
+                first_why = next(w for (_, w), x in zip(bad_runs, reps) if x is None)
+                out.append((f'FAIL {rel(f)}: put away, but it ran on this netlist and {first_why}'[:300], False))
+        for f in project_files(d, '*', ()):
+            if not os.path.isfile(f) or '.vst3/' in rel(f).lower() or os.path.getsize(f) > 5_000_000: continue
+            t = read_text(f); named = {h for h in re.findall(r'^# vst3 .+ sha256 ([0-9a-f]{16})$', t, re.M)}      # known by its content, as hph_files does
+            if not named:
+                if re.fullmatch(r'audit4b[^/]*\.txt', os.path.basename(f), re.I):
+                    m_net = re.search(r'netlist\s+\S+\s+sha256\s+([0-9a-f]{8})', t)
+                    if m_net and net_sha and m_net.group(1) != net_sha[:8]: continue
+                    st_a = parse_dsp_stamp(t)
+                    if cur_dsp is not None and st_a is not None and st_a != cur_dsp: continue
+                    bad_a = _validate_audit4b(t, rel(f), accepted=_has_valid_accept(f, ledger), root=root)
+                    if not bad_a:
+                        m_bad = re.search(r'^(?:FAIL |=> FAIL|=> SỬA|!!! ).*$', t, re.M)
+                        if m_bad: bad_a = [m_bad.group(0)]
+                    if bad_a and not _has_valid_accept(f, ledger):
+                        out.append((f'FAIL {rel(f)} was moved to superseded/ with failing audit-4b verdict ({bad_a[0].strip()[:120]})', False))
+                continue
+            if ship is None: ship = {vst3_sha(p) for p in hph_files(root)[1]}
+            rx = r'^# hph validate .*?(?:^=> [^\n]*|(?=\n(?:# (?:vst3|callback_rt|gmk|hph validate)\b|Started validating:|Strictness level:))|\Z)'
+            bad = [e for h in re.findall(rx, t, re.M | re.S) for e in hph_measured(h)]      # the hph report by its numbers, what stands beside it by its words
+            bad += re.findall(r'^(?:FAIL |=> FAIL).*$', re.sub(rx, '', t, flags=re.M | re.S), re.M) + re.findall(r'^!!! .*$|^(?!.*\b0 FAILED\b).*\bFAILED\b.*$', t, re.M)
+            if bad and named & ship and not _has_valid_accept(f, ledger): out.append((f'FAIL {rel(f)} was made on the plugin that ships ({bad[0].strip()[:120]}): superseded/ is for older builds; fix the plugin and build again', False))
+    return out
+
 def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     """0.16.14: a product made with `dk bridge` (CompModel.h has GMK_DK_BRIDGE) needs (1) an os-pick result whose OS <= the product's kOs and
     (2) audit-4b evidence at >= 2 test frequencies (1 kHz alone hides alias: it lands on the harmonics). -> (n, [problems]); n = 0 if not a bridge product.

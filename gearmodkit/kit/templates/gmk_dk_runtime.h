@@ -293,7 +293,7 @@ HWY_AFTER_NAMESPACE();
 #define GMK_DK_STEP_TOL 1e-7
 #endif
 #ifndef GMK_DEV_MASK
-#define GMK_DEV_MASK 0x7FFu
+#define GMK_DEV_MASK 0xFFFu
 #endif
 #ifndef GMK_DK_ENABLE_GAIN_AT
 #define GMK_DK_ENABLE_GAIN_AT 0
@@ -308,6 +308,7 @@ HWY_AFTER_NAMESPACE();
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -347,9 +348,9 @@ namespace gmkdk {
 struct Trip { int r, c; double v; };
 struct Pot { int a, b; double tot; int hi; int group; };            // R = tot*x (hi=0) or tot*(1-x) (hi=1), min 1 mOhm
 struct Dev {
-    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode
+    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode, 11 MOSFET
     int k;         // first port index
-    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
+    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | MOSFET: KP VTO LAMBDA IS_BD N_BD | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opto: IS_LED N_LED R_LED I_REF R_DARK R_ON GAMMA TAU_A TAU_R R_MIN U_CELL TAU_A2 TAU_R2 W2 U_CELL2 | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[13] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR, 1/(NBBE*VT), vbe where the breakdown starts, its pnjlim vcrit), filled in Model::prepare; not emitted
 };
@@ -371,6 +372,8 @@ struct Config {
     double dcOutSubtract = 0.0;                                     // optional DC offset removed at stage output
     double gshift = 0.0;                                            // S across every junction already inside G0, taken out of the device currents (dk.py GSHIFT); 0 = none
     std::vector<TableBasis> tables = {};                            // optional, see TableBasis; empty = Newton
+    bool hasEc = false;                                             // optional external control port (stereo-link sidechain)
+    std::vector<Trip> bEc = {};                                     // M x 1 RHS vector (c = 0) scaled by Model::ecVal
 };
 
 constexpr double VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
@@ -386,23 +389,94 @@ inline void sinhCoshM1(double a, double& shm, double& chm) noexcept {
     shm = a * a2 * (1.0 / 6 + a2 * (1.0 / 120 + a2 * (1.0 / 5040 + a2 * (1.0 / 362880 + a2 * (1.0 / 39916800 + a2 * (1.0 / 6227020800.0 + a2 * (1.0 / 1307674368000.0 + a2 * (1.0 / 355687428096000.0 + a2 * (1.0 / 121645100408832000.0)))))))));
     chm = a2 * (0.5 + a2 * (1.0 / 24 + a2 * (1.0 / 720 + a2 * (1.0 / 40320 + a2 * (1.0 / 3628800 + a2 * (1.0 / 479001600 + a2 * (1.0 / 87178291200.0 + a2 * (1.0 / 20922789888000.0 + a2 * (1.0 / 6402373705728000.0))))))))); 
 }
+// Header-only double-precision minimax math (rel/abs error < 1e-12; define GMK_DK_LIBM_REF to compare against libm).
+#ifdef GMK_DK_LIBM_REF
+inline double fastExp(double x) noexcept { return std::exp(x); }
+inline double fastLog(double x) noexcept { return std::log(x); }
+inline double fastTanh(double x) noexcept { return std::tanh(x); }
+#else
+inline double fastExp(double x) noexcept {
+    if (!(x > -708.0)) return (x <= -708.0) ? 0.0 : x;
+    if (x > 709.78271289338397) return std::numeric_limits<double>::infinity();
+    const double kd = std::rint(x * 1.4426950408889634074);
+    const int64_t k = static_cast<int64_t>(kd);
+    double r = x - kd * 6.93147180369123816490e-01;
+    r -= kd * 1.90821492927058770002e-10;
+    // Degree-9 minimax polynomial for exp(r) on [-ln(2)/2, ln(2)/2] (max rel error ~5.2e-14).
+    const double p = ((((((((2.66108953174428071e-06 * r + 2.48647126248846846e-05) * r
+        + 1.98439530085098932e-04) * r + 1.38888498653123534e-03) * r
+        + 8.33333087291547245e-03) * r + 4.16666666713734202e-02) * r
+        + 1.66666666749997805e-01) * r + 5.00000000003602119e-01) * r
+        + 9.99999999999229505e-01) * r + 9.99999999999975353e-01;
+    if (k > 1023) {
+        const uint64_t b1 = static_cast<uint64_t>(1023 + 1023) << 52;
+        const uint64_t b2 = static_cast<uint64_t>((k - 1023) + 1023) << 52;
+        double s1, s2;
+        std::memcpy(&s1, &b1, sizeof(s1));
+        std::memcpy(&s2, &b2, sizeof(s2));
+        return (p * s2) * s1;
+    }
+    const uint64_t bits = static_cast<uint64_t>(k + 1023) << 52;
+    double scale;
+    std::memcpy(&scale, &bits, sizeof(scale));
+    return p * scale;
+}
+inline double fastLog(double x) noexcept {
+    if (!(x > 0.0)) return (x == 0.0) ? -std::numeric_limits<double>::infinity() : std::numeric_limits<double>::quiet_NaN();
+    if (x == std::numeric_limits<double>::infinity()) return x;
+    int64_t eadj = 0;
+    if (x < 2.2250738585072014e-308) { x *= 4503599627370496.0; eadj = -52; }
+    int64_t ix;
+    std::memcpy(&ix, &x, sizeof(ix));
+    const int64_t t = ix - 0x3FE6A09E667F3BCDLL;
+    const int64_t eb = t & static_cast<int64_t>(0xFFF0000000000000ULL);
+    const int64_t mb = ix - eb;
+    double m;
+    std::memcpy(&m, &mb, sizeof(m));
+    const double e = static_cast<double>((eb >> 52) + eadj);
+    const double s = (m - 1.0) / (m + 1.0);
+    const double z = s * s;
+    const double poly = ((((((2.0 / 15.0) * z + (2.0 / 13.0)) * z + (2.0 / 11.0)) * z
+        + (2.0 / 9.0)) * z + (2.0 / 7.0)) * z + (2.0 / 5.0)) * z + (2.0 / 3.0);
+    const double l = (2.0 * s) + (s * z) * poly;
+    return l + e * 6.93147180369123816490e-01 + e * 1.90821492927058770002e-10;
+}
+inline double fastTanh(double x) noexcept {
+    const double ax = std::fabs(x);
+    if (!(ax < 19.0)) return (x >= 19.0) ? 1.0 : ((x <= -19.0) ? -1.0 : x);
+    if (ax < 0.4) {
+        const double z = x * x;
+        // Degree-7 odd minimax polynomial in x^2 on [0, 0.4] (max rel error ~2.2e-13).
+        const double p = (((((-1.72550251475548050e-03 * z + 3.84156986350153457e-03) * z
+            - 8.92412375916298850e-03) * z + 2.18763330326579436e-02) * z
+            - 5.39686342559174415e-02) * z + 1.33333342954016498e-01) * z
+            - 3.33333333414137567e-01;
+        return x + x * z * p;
+    }
+    const double e = fastExp(-2.0 * ax);
+    const double t = (1.0 - e) / (1.0 + e);
+    return std::copysign(t, x);
+}
+#endif
+
 inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept {
     if (vnew > vcrit && std::fabs(vnew - vold) > 2 * vt) {
-        if (vold > 0) { double arg = 1 + (vnew - vold) / vt; return arg > 0 ? vold + vt * std::log(arg) : vcrit; }
-        return std::min(vcrit, vt * std::log(vnew / vt));
+        if (vold > 0) { double arg = 1 + (vnew - vold) / vt; return arg > 0 ? vold + vt * fastLog(arg) : vcrit; }
+        return std::min(vcrit, vt * fastLog(vnew / vt));
     }
     return vnew;
 }
 // 0.16.23: exact IEEE-754 reverse-bias cutoff: exp(-45) = 2.86e-20 < 0.0003 * ULP(1.0), bit-identical in (e - 1) and g + IS*e/vt.
 inline double expCutoff(double x) noexcept {
-    return x <= -45.0 ? 0.0 : std::exp(std::min(x, 200.0));
+    if (!(x > -45.0)) return (x <= -45.0) ? 0.0 : x;
+    return fastExp(x < 200.0 ? x : 200.0);
 }
 // Grid current of a triode/pentode card with GG XI CG: Ig = GG (ln(1+exp(CG Vgk))/CG)^XI, dig = dIg/dVgk
 inline void gridCurrent(double vgk, double gg, double xi, double cg, double& ig, double& dig) noexcept {
     const double a = cg * vgk; ig = 0.0; dig = 0.0;
     if (a > -14.0) {                                          // below: < 1 pA, skip log1p/pow
         double s_ = vgk, sg = 1.0;
-        if (a <= 40.0) { const double ea = std::exp(a); s_ = std::log1p(ea) / cg; sg = ea / (1.0 + ea); }
+        if (a <= 40.0) { const double ea = fastExp(a); s_ = std::log1p(ea) / cg; sg = ea / (1.0 + ea); }
         ig = gg * std::pow(s_, xi); dig = xi * ig / s_ * sg;
     }
 }
@@ -484,10 +558,57 @@ GMK_AVX2_FN inline void gemvAvx2(const double* A, int rows, int cols, const doub
 
 #if defined(GMK_X64_AVX2) && !defined(GMK_KMT_OFF)
 #define GMK_KMT_AVX2 1
+#ifdef GMK_DK_LIBM_REF
+GMK_AVX2_FN inline __m256d fastExpCutoff4Avx2(__m256d x) noexcept {
+    alignas(32) double v[4];
+    _mm256_store_pd(v, x);
+    for (int i = 0; i < 4; ++i) v[i] = expCutoff(v[i]);
+    return _mm256_load_pd(v);
+}
+#else
+GMK_AVX2_FN inline __m256d fastExpCutoff4Avx2(__m256d x) noexcept {
+    const __m256d lo = _mm256_set1_pd(-45.0);
+    const __m256d hi = _mm256_set1_pd(200.0);
+    const __m256d onMask = _mm256_cmp_pd(x, lo, _CMP_GT_OQ);
+    const __m256d nanMask = _mm256_cmp_pd(x, x, _CMP_UNORD_Q);
+    const __m256d xc = _mm256_max_pd(lo, _mm256_min_pd(hi, x));
+    const __m256d log2e = _mm256_set1_pd(1.4426950408889634074);
+    const __m256d kd = _mm256_round_pd(_mm256_mul_pd(xc, log2e), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+    __m256d r = _mm256_fnmadd_pd(kd, _mm256_set1_pd(6.93147180369123816490e-01), xc);
+    r = _mm256_fnmadd_pd(kd, _mm256_set1_pd(1.90821492927058770002e-10), r);
+    // Degree-9 minimax polynomial for exp(r) on [-ln(2)/2, ln(2)/2] (max rel error ~5.2e-14).
+    __m256d p = _mm256_fmadd_pd(_mm256_set1_pd(2.66108953174428071e-06), r, _mm256_set1_pd(2.48647126248846846e-05));
+    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(1.98439530085098932e-04));
+    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(1.38888498653123534e-03));
+    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(8.33333087291547245e-03));
+    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(4.16666666713734202e-02));
+    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(1.66666666749997805e-01));
+    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(5.00000000003602119e-01));
+    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(9.99999999999229505e-01));
+    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(9.99999999999975353e-01));
+    const __m128i ki = _mm256_cvtpd_epi32(kd);
+    const __m256i ke = _mm256_add_epi64(_mm256_cvtepi32_epi64(ki), _mm256_set1_epi64x(1023));
+    const __m256d scale = _mm256_castsi256_pd(_mm256_slli_epi64(ke, 52));
+    const __m256d res = _mm256_and_pd(onMask, _mm256_mul_pd(p, scale));
+    return _mm256_blendv_pd(res, x, nanMask);
+}
+#endif
+GMK_AVX2_FN inline void evalExpBatchAvx2(const double* __restrict args, double* __restrict out, int n) noexcept {
+    int i = 0;
+    for (; i + 4 <= n; i += 4)
+        _mm256_store_pd(out + i, fastExpCutoff4Avx2(_mm256_load_pd(args + i)));
+    if (i < n) {
+        alignas(32) double tmp[4] = {-100.0, -100.0, -100.0, -100.0};
+        for (int k = 0; i + k < n; ++k) tmp[k] = args[i + k];
+        _mm256_store_pd(tmp, fastExpCutoff4Avx2(_mm256_load_pd(tmp)));
+        for (int k = 0; i + k < n; ++k) out[i + k] = tmp[k];
+    }
+}
+
 template <int N>
 GMK_AVX2_FN inline void gemvT_N_avx2(const double* __restrict MT, const double* __restrict x, double* __restrict y) noexcept {
-    static_assert(N >= 1 && N <= 8, "gemvT_N_avx2 supports 1 <= N <= 8");
-    // MT has stride 8; row j stores column j of M (M[0..N-1, j]), 32-byte aligned.
+    static_assert(N >= 1 && N <= 16, "gemvT_N_avx2 supports 1 <= N <= 16");
+    // For N <= 8, MT has stride 8; for 9 <= N <= 16, MT has stride 16; 32-byte aligned.
     if constexpr (N <= 4) {
         __m256d acc = _mm256_mul_pd(_mm256_load_pd(MT), _mm256_set1_pd(x[0]));
         for (int j = 1; j < N; ++j)
@@ -495,7 +616,7 @@ GMK_AVX2_FN inline void gemvT_N_avx2(const double* __restrict MT, const double* 
         alignas(32) double t[4];
         _mm256_store_pd(t, acc);
         for (int i = 0; i < N; ++i) y[i] = t[i];
-    } else {
+    } else if constexpr (N <= 8) {
         __m256d a0 = _mm256_mul_pd(_mm256_load_pd(MT), _mm256_set1_pd(x[0]));
         __m256d a1 = _mm256_mul_pd(_mm256_load_pd(MT + 4), _mm256_set1_pd(x[0]));
         for (int j = 1; j < N; ++j) {
@@ -511,6 +632,49 @@ GMK_AVX2_FN inline void gemvT_N_avx2(const double* __restrict MT, const double* 
             alignas(32) double t[4];
             _mm256_store_pd(t, a1);
             for (int i = 4; i < N; ++i) y[i] = t[i - 4];
+        }
+    } else if constexpr (N <= 12) {
+        __m256d a0 = _mm256_mul_pd(_mm256_load_pd(MT), _mm256_set1_pd(x[0]));
+        __m256d a1 = _mm256_mul_pd(_mm256_load_pd(MT + 4), _mm256_set1_pd(x[0]));
+        __m256d a2 = _mm256_mul_pd(_mm256_load_pd(MT + 8), _mm256_set1_pd(x[0]));
+        for (int j = 1; j < N; ++j) {
+            const __m256d xj = _mm256_set1_pd(x[j]);
+            const double* __restrict r = MT + j * 16;
+            a0 = _mm256_fmadd_pd(_mm256_load_pd(r), xj, a0);
+            a1 = _mm256_fmadd_pd(_mm256_load_pd(r + 4), xj, a1);
+            a2 = _mm256_fmadd_pd(_mm256_load_pd(r + 8), xj, a2);
+        }
+        _mm256_storeu_pd(y, a0);
+        _mm256_storeu_pd(y + 4, a1);
+        if constexpr (N == 12) {
+            _mm256_storeu_pd(y + 8, a2);
+        } else {
+            alignas(32) double t[4];
+            _mm256_store_pd(t, a2);
+            for (int i = 8; i < N; ++i) y[i] = t[i - 8];
+        }
+    } else {
+        __m256d a0 = _mm256_mul_pd(_mm256_load_pd(MT), _mm256_set1_pd(x[0]));
+        __m256d a1 = _mm256_mul_pd(_mm256_load_pd(MT + 4), _mm256_set1_pd(x[0]));
+        __m256d a2 = _mm256_mul_pd(_mm256_load_pd(MT + 8), _mm256_set1_pd(x[0]));
+        __m256d a3 = _mm256_mul_pd(_mm256_load_pd(MT + 12), _mm256_set1_pd(x[0]));
+        for (int j = 1; j < N; ++j) {
+            const __m256d xj = _mm256_set1_pd(x[j]);
+            const double* __restrict r = MT + j * 16;
+            a0 = _mm256_fmadd_pd(_mm256_load_pd(r), xj, a0);
+            a1 = _mm256_fmadd_pd(_mm256_load_pd(r + 4), xj, a1);
+            a2 = _mm256_fmadd_pd(_mm256_load_pd(r + 8), xj, a2);
+            a3 = _mm256_fmadd_pd(_mm256_load_pd(r + 12), xj, a3);
+        }
+        _mm256_storeu_pd(y, a0);
+        _mm256_storeu_pd(y + 4, a1);
+        _mm256_storeu_pd(y + 8, a2);
+        if constexpr (N == 16) {
+            _mm256_storeu_pd(y + 12, a3);
+        } else {
+            alignas(32) double t[4];
+            _mm256_store_pd(t, a3);
+            for (int i = 12; i < N; ++i) y[i] = t[i - 12];
         }
     }
 }
@@ -528,6 +692,211 @@ GMK_AVX2_FN inline void kmJiCol_5to8_avx2(const double* __restrict KT, const dou
     }
     _mm256_store_pd(colOut, s0);
     _mm256_store_pd(colOut + 4, s1);
+}
+template <int N>
+GMK_AVX2_FN inline void refreshKmJiColAvx2(const double* __restrict KT, const double* __restrict Jp,
+                                           const int* __restrict bk, const int* __restrict bz,
+                                           double* __restrict W, int* __restrict jpiv, double* __restrict invd) noexcept {
+    static_assert(N >= 9 && N <= 16, "refreshKmJiColAvx2 supports 9 <= N <= 16");
+    constexpr int S = (N <= 12) ? 12 : 16;
+    // Build W = -(Km * Ji) - I directly column-major with 32-byte aligned stride S (12 or 16) from KmT (stride 16).
+    for (int j = 0; j < N; ++j) {
+        const int l0 = bk[j], nb = bz[j];
+        const double* __restrict kr0 = KT + l0 * 16;
+        const __m256d a0 = _mm256_set1_pd(-Jp[l0 * N + j]);
+        __m256d s0 = _mm256_mul_pd(_mm256_load_pd(kr0), a0);
+        __m256d s1 = _mm256_mul_pd(_mm256_load_pd(kr0 + 4), a0);
+        __m256d s2 = _mm256_mul_pd(_mm256_load_pd(kr0 + 8), a0);
+        __m256d s3 = (S == 16) ? _mm256_mul_pd(_mm256_load_pd(kr0 + 12), a0) : _mm256_setzero_pd();
+        for (int l = 1; l < nb; ++l) {
+            const double* __restrict kr = KT + (l0 + l) * 16;
+            const __m256d al = _mm256_set1_pd(-Jp[(l0 + l) * N + j]);
+            s0 = _mm256_fmadd_pd(_mm256_load_pd(kr), al, s0);
+            s1 = _mm256_fmadd_pd(_mm256_load_pd(kr + 4), al, s1);
+            s2 = _mm256_fmadd_pd(_mm256_load_pd(kr + 8), al, s2);
+            if constexpr (S == 16) s3 = _mm256_fmadd_pd(_mm256_load_pd(kr + 12), al, s3);
+        }
+        double* __restrict wj = W + j * S;
+        _mm256_store_pd(wj + 0, s0);
+        _mm256_store_pd(wj + 4, s1);
+        _mm256_store_pd(wj + 8, s2);
+        if constexpr (S == 16) _mm256_store_pd(wj + 12, s3);
+        wj[j] -= 1.0;
+    }
+    const __m256d kMask[4] = {
+        _mm256_castsi256_pd(_mm256_set_epi64x(-1LL, -1LL, -1LL,  0LL)),
+        _mm256_castsi256_pd(_mm256_set_epi64x(-1LL, -1LL,  0LL,  0LL)),
+        _mm256_castsi256_pd(_mm256_set_epi64x(-1LL,  0LL,  0LL,  0LL)),
+        _mm256_setzero_pd()
+    };
+    for (int k = 0; k < N; ++k) {
+        double* __restrict ck = W + k * S;
+        int pv = k;
+        double best = std::fabs(ck[k]);
+        for (int i = k + 1; i < N; ++i) {
+            const double a = std::fabs(ck[i]);
+            if (a > best) { best = a; pv = i; }
+        }
+        jpiv[k] = pv;
+        if (pv != k) {
+            for (int j = 0; j < N; ++j) {
+                double* __restrict cj = W + j * S;
+                const double t = cj[k]; cj[k] = cj[pv]; cj[pv] = t;
+            }
+        }
+        double pivv = ck[k];
+        if (pivv == 0.0) { pivv = 1e-30; ck[k] = pivv; }
+        const double inv = 1.0 / pivv;
+        invd[k] = inv;
+        const __m256d vinv = _mm256_set1_pd(inv);
+        const int kb = k >> 2;
+        const __m256d m = kMask[k & 3];
+        if (kb == 0) {
+            const __m256d orig0 = _mm256_load_pd(ck + 0);
+            const __m256d l0 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig0, m), vinv), m);
+            const __m256d l1 = _mm256_mul_pd(_mm256_load_pd(ck + 4), vinv);
+            const __m256d l2 = _mm256_mul_pd(_mm256_load_pd(ck + 8), vinv);
+            const __m256d l3 = (S == 16) ? _mm256_mul_pd(_mm256_load_pd(ck + 12), vinv) : _mm256_setzero_pd();
+            _mm256_store_pd(ck + 0, _mm256_blendv_pd(orig0, l0, m));
+            _mm256_store_pd(ck + 4, l1);
+            _mm256_store_pd(ck + 8, l2);
+            if constexpr (S == 16) _mm256_store_pd(ck + 12, l3);
+            for (int j = k + 1; j < N; ++j) {
+                double* __restrict cj = W + j * S;
+                const __m256d u = _mm256_set1_pd(cj[k]);
+                if (k < 3) _mm256_store_pd(cj + 0, _mm256_fnmadd_pd(l0, u, _mm256_load_pd(cj + 0)));
+                _mm256_store_pd(cj + 4, _mm256_fnmadd_pd(l1, u, _mm256_load_pd(cj + 4)));
+                _mm256_store_pd(cj + 8, _mm256_fnmadd_pd(l2, u, _mm256_load_pd(cj + 8)));
+                if constexpr (S == 16) _mm256_store_pd(cj + 12, _mm256_fnmadd_pd(l3, u, _mm256_load_pd(cj + 12)));
+            }
+        } else if (kb == 1) {
+            const __m256d orig1 = _mm256_load_pd(ck + 4);
+            const __m256d l1 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig1, m), vinv), m);
+            const __m256d l2 = _mm256_mul_pd(_mm256_load_pd(ck + 8), vinv);
+            const __m256d l3 = (S == 16) ? _mm256_mul_pd(_mm256_load_pd(ck + 12), vinv) : _mm256_setzero_pd();
+            _mm256_store_pd(ck + 4, _mm256_blendv_pd(orig1, l1, m));
+            _mm256_store_pd(ck + 8, l2);
+            if constexpr (S == 16) _mm256_store_pd(ck + 12, l3);
+            for (int j = k + 1; j < N; ++j) {
+                double* __restrict cj = W + j * S;
+                const __m256d u = _mm256_set1_pd(cj[k]);
+                if (k < 7) _mm256_store_pd(cj + 4, _mm256_fnmadd_pd(l1, u, _mm256_load_pd(cj + 4)));
+                _mm256_store_pd(cj + 8, _mm256_fnmadd_pd(l2, u, _mm256_load_pd(cj + 8)));
+                if constexpr (S == 16) _mm256_store_pd(cj + 12, _mm256_fnmadd_pd(l3, u, _mm256_load_pd(cj + 12)));
+            }
+        } else if (kb == 2) {
+            const __m256d orig2 = _mm256_load_pd(ck + 8);
+            const __m256d l2 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig2, m), vinv), m);
+            const __m256d l3 = (S == 16) ? _mm256_mul_pd(_mm256_load_pd(ck + 12), vinv) : _mm256_setzero_pd();
+            _mm256_store_pd(ck + 8, _mm256_blendv_pd(orig2, l2, m));
+            if constexpr (S == 16) _mm256_store_pd(ck + 12, l3);
+            for (int j = k + 1; j < N; ++j) {
+                double* __restrict cj = W + j * S;
+                const __m256d u = _mm256_set1_pd(cj[k]);
+                if (k < 11) _mm256_store_pd(cj + 8, _mm256_fnmadd_pd(l2, u, _mm256_load_pd(cj + 8)));
+                if constexpr (S == 16) _mm256_store_pd(cj + 12, _mm256_fnmadd_pd(l3, u, _mm256_load_pd(cj + 12)));
+            }
+        } else {
+            for (int i = k + 1; i < N; ++i) ck[i] *= inv;
+            for (int j = k + 1; j < N; ++j) {
+                double* __restrict cj = W + j * S;
+                const double u = cj[k];
+                for (int i = k + 1; i < N; ++i) cj[i] -= ck[i] * u;
+            }
+        }
+    }
+}
+template <int N>
+GMK_AVX2_FN inline void luSolve1Col_avx2(const double* __restrict W, const int* __restrict jpiv,
+                                         const double* __restrict invd, double* __restrict b) noexcept {
+    constexpr int S = (N <= 12) ? 12 : 16;
+    for (int k = 0; k < N; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
+    for (int k = 0; k < N - 1; ++k) {
+        const double bk = b[k];
+        const double* __restrict c = W + k * S;
+        for (int i = k + 1; i < N; ++i) b[i] -= c[i] * bk;
+    }
+    for (int k = N - 1; k >= 0; --k) {
+        const double bk = (b[k] *= invd[k]);
+        const double* __restrict c = W + k * S;
+        for (int i = 0; i < k; ++i) b[i] -= c[i] * bk;
+    }
+}
+template <int N>
+GMK_AVX2_FN inline void luSolve4Col_avx2(const double* __restrict W, const int* __restrict jpiv,
+                                         const double* __restrict invd, double* __restrict B4) noexcept {
+    constexpr int S = (N <= 12) ? 12 : 16;
+    for (int k = 0; k < N; ++k) {
+        const int pv = jpiv[k];
+        if (pv != k) {
+            const __m256d tk = _mm256_load_pd(B4 + k * 4);
+            const __m256d tp = _mm256_load_pd(B4 + pv * 4);
+            _mm256_store_pd(B4 + k * 4, tp);
+            _mm256_store_pd(B4 + pv * 4, tk);
+        }
+    }
+    if constexpr (N == 12) {
+        __m256d b0 = _mm256_load_pd(B4 + 0),  b1 = _mm256_load_pd(B4 + 4),  b2 = _mm256_load_pd(B4 + 8),  b3 = _mm256_load_pd(B4 + 12);
+        __m256d b4 = _mm256_load_pd(B4 + 16), b5 = _mm256_load_pd(B4 + 20), b6 = _mm256_load_pd(B4 + 24), b7 = _mm256_load_pd(B4 + 28);
+        __m256d b8 = _mm256_load_pd(B4 + 32), b9 = _mm256_load_pd(B4 + 36), b10 = _mm256_load_pd(B4 + 40), b11 = _mm256_load_pd(B4 + 44);
+        #define GMK_F12(k, bk) { const double* __restrict c = W + (k) * 12; \
+            if constexpr ((k) < 1)  b1  = _mm256_fnmadd_pd(_mm256_set1_pd(c[1]),  bk, b1); \
+            if constexpr ((k) < 2)  b2  = _mm256_fnmadd_pd(_mm256_set1_pd(c[2]),  bk, b2); \
+            if constexpr ((k) < 3)  b3  = _mm256_fnmadd_pd(_mm256_set1_pd(c[3]),  bk, b3); \
+            if constexpr ((k) < 4)  b4  = _mm256_fnmadd_pd(_mm256_set1_pd(c[4]),  bk, b4); \
+            if constexpr ((k) < 5)  b5  = _mm256_fnmadd_pd(_mm256_set1_pd(c[5]),  bk, b5); \
+            if constexpr ((k) < 6)  b6  = _mm256_fnmadd_pd(_mm256_set1_pd(c[6]),  bk, b6); \
+            if constexpr ((k) < 7)  b7  = _mm256_fnmadd_pd(_mm256_set1_pd(c[7]),  bk, b7); \
+            if constexpr ((k) < 8)  b8  = _mm256_fnmadd_pd(_mm256_set1_pd(c[8]),  bk, b8); \
+            if constexpr ((k) < 9)  b9  = _mm256_fnmadd_pd(_mm256_set1_pd(c[9]),  bk, b9); \
+            if constexpr ((k) < 10) b10 = _mm256_fnmadd_pd(_mm256_set1_pd(c[10]), bk, b10); \
+            if constexpr ((k) < 11) b11 = _mm256_fnmadd_pd(_mm256_set1_pd(c[11]), bk, b11); }
+        GMK_F12(0,b0) GMK_F12(1,b1) GMK_F12(2,b2) GMK_F12(3,b3) GMK_F12(4,b4) GMK_F12(5,b5)
+        GMK_F12(6,b6) GMK_F12(7,b7) GMK_F12(8,b8) GMK_F12(9,b9) GMK_F12(10,b10)
+        #undef GMK_F12
+        #define GMK_B12(k, bk) { const double* __restrict c = W + (k) * 12; bk = _mm256_mul_pd(bk, _mm256_set1_pd(invd[k])); \
+            if constexpr ((k) > 0)  b0  = _mm256_fnmadd_pd(_mm256_set1_pd(c[0]),  bk, b0); \
+            if constexpr ((k) > 1)  b1  = _mm256_fnmadd_pd(_mm256_set1_pd(c[1]),  bk, b1); \
+            if constexpr ((k) > 2)  b2  = _mm256_fnmadd_pd(_mm256_set1_pd(c[2]),  bk, b2); \
+            if constexpr ((k) > 3)  b3  = _mm256_fnmadd_pd(_mm256_set1_pd(c[3]),  bk, b3); \
+            if constexpr ((k) > 4)  b4  = _mm256_fnmadd_pd(_mm256_set1_pd(c[4]),  bk, b4); \
+            if constexpr ((k) > 5)  b5  = _mm256_fnmadd_pd(_mm256_set1_pd(c[5]),  bk, b5); \
+            if constexpr ((k) > 6)  b6  = _mm256_fnmadd_pd(_mm256_set1_pd(c[6]),  bk, b6); \
+            if constexpr ((k) > 7)  b7  = _mm256_fnmadd_pd(_mm256_set1_pd(c[7]),  bk, b7); \
+            if constexpr ((k) > 8)  b8  = _mm256_fnmadd_pd(_mm256_set1_pd(c[8]),  bk, b8); \
+            if constexpr ((k) > 9)  b9  = _mm256_fnmadd_pd(_mm256_set1_pd(c[9]),  bk, b9); \
+            if constexpr ((k) > 10) b10 = _mm256_fnmadd_pd(_mm256_set1_pd(c[10]), bk, b10); }
+        GMK_B12(11,b11) GMK_B12(10,b10) GMK_B12(9,b9) GMK_B12(8,b8) GMK_B12(7,b7) GMK_B12(6,b6)
+        GMK_B12(5,b5) GMK_B12(4,b4) GMK_B12(3,b3) GMK_B12(2,b2) GMK_B12(1,b1) GMK_B12(0,b0)
+        #undef GMK_B12
+        _mm256_store_pd(B4 + 0,  b0);  _mm256_store_pd(B4 + 4,  b1);  _mm256_store_pd(B4 + 8,  b2);  _mm256_store_pd(B4 + 12, b3);
+        _mm256_store_pd(B4 + 16, b4);  _mm256_store_pd(B4 + 20, b5);  _mm256_store_pd(B4 + 24, b6);  _mm256_store_pd(B4 + 28, b7);
+        _mm256_store_pd(B4 + 32, b8);  _mm256_store_pd(B4 + 36, b9);  _mm256_store_pd(B4 + 40, b10); _mm256_store_pd(B4 + 44, b11);
+        return;
+    }
+    for (int k = 0; k < N - 1; ++k) {
+        const __m256d bk = _mm256_load_pd(B4 + k * 4);
+        const double* __restrict c = W + k * S;
+        for (int i = k + 1; i < N; ++i)
+            _mm256_store_pd(B4 + i * 4, _mm256_fnmadd_pd(_mm256_set1_pd(c[i]), bk, _mm256_load_pd(B4 + i * 4)));
+    }
+    for (int k = N - 1; k >= 0; --k) {
+        const __m256d bk = _mm256_mul_pd(_mm256_load_pd(B4 + k * 4), _mm256_set1_pd(invd[k]));
+        _mm256_store_pd(B4 + k * 4, bk);
+        const double* __restrict c = W + k * S;
+        for (int i = 0; i < k; ++i)
+            _mm256_store_pd(B4 + i * 4, _mm256_fnmadd_pd(_mm256_set1_pd(c[i]), bk, _mm256_load_pd(B4 + i * 4)));
+    }
+}
+GMK_AVX2_FN inline void bjt4HighInjAvx2(const double* __restrict den, const double* __restrict arg,
+                                        double* __restrict invDen, double* __restrict sq, double* __restrict invOp) noexcept {
+    const __m256d one = _mm256_set1_pd(1.0);
+    const __m256d id = _mm256_div_pd(one, _mm256_load_pd(den));
+    const __m256d s  = _mm256_sqrt_pd(_mm256_load_pd(arg));
+    const __m256d io = _mm256_div_pd(one, _mm256_add_pd(one, s));
+    _mm256_store_pd(invDen, id);
+    _mm256_store_pd(sq, s);
+    _mm256_store_pd(invOp, io);
 }
 #endif
 
@@ -682,30 +1051,80 @@ GMK_AVX2_FN inline void stereoOutStateAvx2(
         s2L[i] = t[0]; s2R[i] = t[1];
     }
 }
+GMK_AVX2_FN inline void storeTailAvx2(double* dst, __m256d v, int rem) noexcept {
+    if (rem >= 4) _mm256_storeu_pd(dst, v);
+    else if (rem > 0) { alignas(32) double t[4]; _mm256_store_pd(t, v); for (int k = 0; k < rem; ++k) dst[k] = t[k]; }
+}
 GMK_AVX2_FN inline void stereoPinColAvx2(
     const double* __restrict pPUT, const double* __restrict pPuP, const double* __restrict pPdcP,
     const double* __restrict sL, const double* __restrict sR, double uL, double uR,
     double* __restrict pinL, double* __restrict pinR, int nv, int ns) noexcept {
     const __m256d uLv = _mm256_set1_pd(uL);
     const __m256d uRv = _mm256_set1_pd(uR);
-    for (int q = 0; q < nv; q += 4) {
-        __m256d pu = _mm256_loadu_pd(pPuP + q);
-        __m256d dc = _mm256_loadu_pd(pPdcP + q);
-        __m256d accL = _mm256_fmadd_pd(pu, uLv, dc);
-        __m256d accR = _mm256_fmadd_pd(pu, uRv, dc);
+    if (nv <= 4) {
+        __m256d pu = _mm256_load_pd(pPuP), dc = _mm256_load_pd(pPdcP);
+        __m256d aL = _mm256_fmadd_pd(pu, uLv, dc), aR = _mm256_fmadd_pd(pu, uRv, dc);
         for (int j = 0; j < ns; ++j) {
-            __m256d w = _mm256_loadu_pd(pPUT + (size_t)j * 16 + q);
-            accL = _mm256_fmadd_pd(w, _mm256_set1_pd(sL[j]), accL);
-            accR = _mm256_fmadd_pd(w, _mm256_set1_pd(sR[j]), accR);
+            const __m256d w = _mm256_load_pd(pPUT + (size_t)j * 16);
+            aL = _mm256_fmadd_pd(w, _mm256_set1_pd(sL[j]), aL);
+            aR = _mm256_fmadd_pd(w, _mm256_set1_pd(sR[j]), aR);
         }
-        if (q + 4 <= nv) {
-            _mm256_storeu_pd(pinL + q, accL);
-            _mm256_storeu_pd(pinR + q, accR);
-        } else {
-            alignas(32) double tL[4], tR[4];
-            _mm256_store_pd(tL, accL); _mm256_store_pd(tR, accR);
-            for (int k = 0; q + k < nv; ++k) { pinL[q + k] = tL[k]; pinR[q + k] = tR[k]; }
+        storeTailAvx2(pinL, aL, nv); storeTailAvx2(pinR, aR, nv);
+    } else if (nv <= 8) {
+        __m256d aL0 = _mm256_fmadd_pd(_mm256_load_pd(pPuP), uLv, _mm256_load_pd(pPdcP));
+        __m256d aR0 = _mm256_fmadd_pd(_mm256_load_pd(pPuP), uRv, _mm256_load_pd(pPdcP));
+        __m256d aL1 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 4), uLv, _mm256_load_pd(pPdcP + 4));
+        __m256d aR1 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 4), uRv, _mm256_load_pd(pPdcP + 4));
+        for (int j = 0; j < ns; ++j) {
+            const double* __restrict c = pPUT + (size_t)j * 16;
+            const __m256d sl = _mm256_set1_pd(sL[j]), sr = _mm256_set1_pd(sR[j]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4);
+            aL0 = _mm256_fmadd_pd(w0, sl, aL0); aR0 = _mm256_fmadd_pd(w0, sr, aR0);
+            aL1 = _mm256_fmadd_pd(w1, sl, aL1); aR1 = _mm256_fmadd_pd(w1, sr, aR1);
         }
+        _mm256_storeu_pd(pinL, aL0); _mm256_storeu_pd(pinR, aR0);
+        storeTailAvx2(pinL + 4, aL1, nv - 4); storeTailAvx2(pinR + 4, aR1, nv - 4);
+    } else if (nv <= 12) {
+        __m256d aL0 = _mm256_fmadd_pd(_mm256_load_pd(pPuP), uLv, _mm256_load_pd(pPdcP));
+        __m256d aR0 = _mm256_fmadd_pd(_mm256_load_pd(pPuP), uRv, _mm256_load_pd(pPdcP));
+        __m256d aL1 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 4), uLv, _mm256_load_pd(pPdcP + 4));
+        __m256d aR1 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 4), uRv, _mm256_load_pd(pPdcP + 4));
+        __m256d aL2 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 8), uLv, _mm256_load_pd(pPdcP + 8));
+        __m256d aR2 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 8), uRv, _mm256_load_pd(pPdcP + 8));
+        for (int j = 0; j < ns; ++j) {
+            const double* __restrict c = pPUT + (size_t)j * 16;
+            const __m256d sl = _mm256_set1_pd(sL[j]), sr = _mm256_set1_pd(sR[j]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4), w2 = _mm256_load_pd(c + 8);
+            aL0 = _mm256_fmadd_pd(w0, sl, aL0); aR0 = _mm256_fmadd_pd(w0, sr, aR0);
+            aL1 = _mm256_fmadd_pd(w1, sl, aL1); aR1 = _mm256_fmadd_pd(w1, sr, aR1);
+            aL2 = _mm256_fmadd_pd(w2, sl, aL2); aR2 = _mm256_fmadd_pd(w2, sr, aR2);
+        }
+        _mm256_storeu_pd(pinL, aL0); _mm256_storeu_pd(pinR, aR0);
+        _mm256_storeu_pd(pinL + 4, aL1); _mm256_storeu_pd(pinR + 4, aR1);
+        storeTailAvx2(pinL + 8, aL2, nv - 8); storeTailAvx2(pinR + 8, aR2, nv - 8);
+    } else {
+        __m256d aL0 = _mm256_fmadd_pd(_mm256_load_pd(pPuP), uLv, _mm256_load_pd(pPdcP));
+        __m256d aR0 = _mm256_fmadd_pd(_mm256_load_pd(pPuP), uRv, _mm256_load_pd(pPdcP));
+        __m256d aL1 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 4), uLv, _mm256_load_pd(pPdcP + 4));
+        __m256d aR1 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 4), uRv, _mm256_load_pd(pPdcP + 4));
+        __m256d aL2 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 8), uLv, _mm256_load_pd(pPdcP + 8));
+        __m256d aR2 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 8), uRv, _mm256_load_pd(pPdcP + 8));
+        __m256d aL3 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 12), uLv, _mm256_load_pd(pPdcP + 12));
+        __m256d aR3 = _mm256_fmadd_pd(_mm256_load_pd(pPuP + 12), uRv, _mm256_load_pd(pPdcP + 12));
+        for (int j = 0; j < ns; ++j) {
+            const double* __restrict c = pPUT + (size_t)j * 16;
+            const __m256d sl = _mm256_set1_pd(sL[j]), sr = _mm256_set1_pd(sR[j]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4);
+            const __m256d w2 = _mm256_load_pd(c + 8), w3 = _mm256_load_pd(c + 12);
+            aL0 = _mm256_fmadd_pd(w0, sl, aL0); aR0 = _mm256_fmadd_pd(w0, sr, aR0);
+            aL1 = _mm256_fmadd_pd(w1, sl, aL1); aR1 = _mm256_fmadd_pd(w1, sr, aR1);
+            aL2 = _mm256_fmadd_pd(w2, sl, aL2); aR2 = _mm256_fmadd_pd(w2, sr, aR2);
+            aL3 = _mm256_fmadd_pd(w3, sl, aL3); aR3 = _mm256_fmadd_pd(w3, sr, aR3);
+        }
+        _mm256_storeu_pd(pinL, aL0); _mm256_storeu_pd(pinR, aR0);
+        _mm256_storeu_pd(pinL + 4, aL1); _mm256_storeu_pd(pinR + 4, aR1);
+        _mm256_storeu_pd(pinL + 8, aL2); _mm256_storeu_pd(pinR + 8, aR2);
+        storeTailAvx2(pinL + 12, aL3, nv - 12); storeTailAvx2(pinR + 12, aR3, nv - 12);
     }
 }
 GMK_AVX2_FN inline void stereoOutStateColAvx2(
@@ -719,7 +1138,7 @@ GMK_AVX2_FN inline void stereoOutStateColAvx2(
     __m256d yLv = _mm256_setzero_pd(), yRv = _mm256_setzero_pd();
     int j = 0;
     for (; j + 4 <= ns; j += 4) {
-        __m256d w = _mm256_loadu_pd(pDU + j);
+        const __m256d w = _mm256_loadu_pd(pDU + j);
         yLv = _mm256_fmadd_pd(w, _mm256_loadu_pd(sL + j), yLv);
         yRv = _mm256_fmadd_pd(w, _mm256_loadu_pd(sR + j), yRv);
     }
@@ -733,29 +1152,136 @@ GMK_AVX2_FN inline void stereoOutStateColAvx2(
 
     const __m256d uLv = _mm256_set1_pd(uL);
     const __m256d uRv = _mm256_set1_pd(uR);
-    for (int i = 0; i < ns; i += 4) {
-        __m256d su = _mm256_loadu_pd(pSuP + i);
-        __m256d dc = _mm256_loadu_pd(pSdcP + i);
-        __m256d accL = _mm256_fmadd_pd(su, uLv, dc);
-        __m256d accR = _mm256_fmadd_pd(su, uRv, dc);
+    int i = 0;
+    for (; i + 16 <= ns; i += 16) {
+        __m256d aL0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i),      uLv, _mm256_load_pd(pSdcP + i));
+        __m256d aR0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i),      uRv, _mm256_load_pd(pSdcP + i));
+        __m256d aL1 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 4),  uLv, _mm256_load_pd(pSdcP + i + 4));
+        __m256d aR1 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 4),  uRv, _mm256_load_pd(pSdcP + i + 4));
+        __m256d aL2 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 8),  uLv, _mm256_load_pd(pSdcP + i + 8));
+        __m256d aR2 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 8),  uRv, _mm256_load_pd(pSdcP + i + 8));
+        __m256d aL3 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 12), uLv, _mm256_load_pd(pSdcP + i + 12));
+        __m256d aR3 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 12), uRv, _mm256_load_pd(pSdcP + i + 12));
         for (int k = 0; k < ns; ++k) {
-            __m256d w = _mm256_loadu_pd(pSUT + (size_t)k * 32 + i);
-            accL = _mm256_fmadd_pd(w, _mm256_set1_pd(sL[k]), accL);
-            accR = _mm256_fmadd_pd(w, _mm256_set1_pd(sR[k]), accR);
+            const double* __restrict c = pSUT + (size_t)k * 32 + i;
+            const __m256d sl = _mm256_set1_pd(sL[k]), sr = _mm256_set1_pd(sR[k]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4);
+            const __m256d w2 = _mm256_load_pd(c + 8), w3 = _mm256_load_pd(c + 12);
+            aL0 = _mm256_fmadd_pd(w0, sl, aL0); aR0 = _mm256_fmadd_pd(w0, sr, aR0);
+            aL1 = _mm256_fmadd_pd(w1, sl, aL1); aR1 = _mm256_fmadd_pd(w1, sr, aR1);
+            aL2 = _mm256_fmadd_pd(w2, sl, aL2); aR2 = _mm256_fmadd_pd(w2, sr, aR2);
+            aL3 = _mm256_fmadd_pd(w3, sl, aL3); aR3 = _mm256_fmadd_pd(w3, sr, aR3);
         }
         for (int q = 0; q < nv; ++q) {
-            __m256d w = _mm256_loadu_pd(pSNT + (size_t)q * 32 + i);
-            accL = _mm256_fnmadd_pd(w, _mm256_set1_pd(cL[q]), accL);
-            accR = _mm256_fnmadd_pd(w, _mm256_set1_pd(cR[q]), accR);
+            const double* __restrict c = pSNT + (size_t)q * 32 + i;
+            const __m256d cl = _mm256_set1_pd(cL[q]), cr = _mm256_set1_pd(cR[q]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4);
+            const __m256d w2 = _mm256_load_pd(c + 8), w3 = _mm256_load_pd(c + 12);
+            aL0 = _mm256_fnmadd_pd(w0, cl, aL0); aR0 = _mm256_fnmadd_pd(w0, cr, aR0);
+            aL1 = _mm256_fnmadd_pd(w1, cl, aL1); aR1 = _mm256_fnmadd_pd(w1, cr, aR1);
+            aL2 = _mm256_fnmadd_pd(w2, cl, aL2); aR2 = _mm256_fnmadd_pd(w2, cr, aR2);
+            aL3 = _mm256_fnmadd_pd(w3, cl, aL3); aR3 = _mm256_fnmadd_pd(w3, cr, aR3);
         }
-        if (i + 4 <= ns) {
-            _mm256_storeu_pd(s2L + i, accL);
-            _mm256_storeu_pd(s2R + i, accR);
-        } else {
-            alignas(32) double tL[4], tR[4];
-            _mm256_store_pd(tL, accL); _mm256_store_pd(tR, accR);
-            for (int k = 0; i + k < ns; ++k) { s2L[i + k] = tL[k]; s2R[i + k] = tR[k]; }
+        _mm256_storeu_pd(s2L + i, aL0);      _mm256_storeu_pd(s2R + i, aR0);
+        _mm256_storeu_pd(s2L + i + 4, aL1);  _mm256_storeu_pd(s2R + i + 4, aR1);
+        _mm256_storeu_pd(s2L + i + 8, aL2);  _mm256_storeu_pd(s2R + i + 8, aR2);
+        _mm256_storeu_pd(s2L + i + 12, aL3); _mm256_storeu_pd(s2R + i + 12, aR3);
+    }
+    const int rem = ns - i;
+    if (rem > 12) {
+        __m256d aL0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i),      uLv, _mm256_load_pd(pSdcP + i));
+        __m256d aR0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i),      uRv, _mm256_load_pd(pSdcP + i));
+        __m256d aL1 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 4),  uLv, _mm256_load_pd(pSdcP + i + 4));
+        __m256d aR1 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 4),  uRv, _mm256_load_pd(pSdcP + i + 4));
+        __m256d aL2 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 8),  uLv, _mm256_load_pd(pSdcP + i + 8));
+        __m256d aR2 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 8),  uRv, _mm256_load_pd(pSdcP + i + 8));
+        __m256d aL3 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 12), uLv, _mm256_load_pd(pSdcP + i + 12));
+        __m256d aR3 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 12), uRv, _mm256_load_pd(pSdcP + i + 12));
+        for (int k = 0; k < ns; ++k) {
+            const double* __restrict c = pSUT + (size_t)k * 32 + i;
+            const __m256d sl = _mm256_set1_pd(sL[k]), sr = _mm256_set1_pd(sR[k]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4);
+            const __m256d w2 = _mm256_load_pd(c + 8), w3 = _mm256_load_pd(c + 12);
+            aL0 = _mm256_fmadd_pd(w0, sl, aL0); aR0 = _mm256_fmadd_pd(w0, sr, aR0);
+            aL1 = _mm256_fmadd_pd(w1, sl, aL1); aR1 = _mm256_fmadd_pd(w1, sr, aR1);
+            aL2 = _mm256_fmadd_pd(w2, sl, aL2); aR2 = _mm256_fmadd_pd(w2, sr, aR2);
+            aL3 = _mm256_fmadd_pd(w3, sl, aL3); aR3 = _mm256_fmadd_pd(w3, sr, aR3);
         }
+        for (int q = 0; q < nv; ++q) {
+            const double* __restrict c = pSNT + (size_t)q * 32 + i;
+            const __m256d cl = _mm256_set1_pd(cL[q]), cr = _mm256_set1_pd(cR[q]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4);
+            const __m256d w2 = _mm256_load_pd(c + 8), w3 = _mm256_load_pd(c + 12);
+            aL0 = _mm256_fnmadd_pd(w0, cl, aL0); aR0 = _mm256_fnmadd_pd(w0, cr, aR0);
+            aL1 = _mm256_fnmadd_pd(w1, cl, aL1); aR1 = _mm256_fnmadd_pd(w1, cr, aR1);
+            aL2 = _mm256_fnmadd_pd(w2, cl, aL2); aR2 = _mm256_fnmadd_pd(w2, cr, aR2);
+            aL3 = _mm256_fnmadd_pd(w3, cl, aL3); aR3 = _mm256_fnmadd_pd(w3, cr, aR3);
+        }
+        _mm256_storeu_pd(s2L + i, aL0);     _mm256_storeu_pd(s2R + i, aR0);
+        _mm256_storeu_pd(s2L + i + 4, aL1); _mm256_storeu_pd(s2R + i + 4, aR1);
+        _mm256_storeu_pd(s2L + i + 8, aL2); _mm256_storeu_pd(s2R + i + 8, aR2);
+        storeTailAvx2(s2L + i + 12, aL3, rem - 12); storeTailAvx2(s2R + i + 12, aR3, rem - 12);
+    } else if (rem > 8) {
+        __m256d aL0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i),     uLv, _mm256_load_pd(pSdcP + i));
+        __m256d aR0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i),     uRv, _mm256_load_pd(pSdcP + i));
+        __m256d aL1 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 4), uLv, _mm256_load_pd(pSdcP + i + 4));
+        __m256d aR1 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 4), uRv, _mm256_load_pd(pSdcP + i + 4));
+        __m256d aL2 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 8), uLv, _mm256_load_pd(pSdcP + i + 8));
+        __m256d aR2 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 8), uRv, _mm256_load_pd(pSdcP + i + 8));
+        for (int k = 0; k < ns; ++k) {
+            const double* __restrict c = pSUT + (size_t)k * 32 + i;
+            const __m256d sl = _mm256_set1_pd(sL[k]), sr = _mm256_set1_pd(sR[k]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4), w2 = _mm256_load_pd(c + 8);
+            aL0 = _mm256_fmadd_pd(w0, sl, aL0); aR0 = _mm256_fmadd_pd(w0, sr, aR0);
+            aL1 = _mm256_fmadd_pd(w1, sl, aL1); aR1 = _mm256_fmadd_pd(w1, sr, aR1);
+            aL2 = _mm256_fmadd_pd(w2, sl, aL2); aR2 = _mm256_fmadd_pd(w2, sr, aR2);
+        }
+        for (int q = 0; q < nv; ++q) {
+            const double* __restrict c = pSNT + (size_t)q * 32 + i;
+            const __m256d cl = _mm256_set1_pd(cL[q]), cr = _mm256_set1_pd(cR[q]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4), w2 = _mm256_load_pd(c + 8);
+            aL0 = _mm256_fnmadd_pd(w0, cl, aL0); aR0 = _mm256_fnmadd_pd(w0, cr, aR0);
+            aL1 = _mm256_fnmadd_pd(w1, cl, aL1); aR1 = _mm256_fnmadd_pd(w1, cr, aR1);
+            aL2 = _mm256_fnmadd_pd(w2, cl, aL2); aR2 = _mm256_fnmadd_pd(w2, cr, aR2);
+        }
+        _mm256_storeu_pd(s2L + i, aL0);     _mm256_storeu_pd(s2R + i, aR0);
+        _mm256_storeu_pd(s2L + i + 4, aL1); _mm256_storeu_pd(s2R + i + 4, aR1);
+        storeTailAvx2(s2L + i + 8, aL2, rem - 8); storeTailAvx2(s2R + i + 8, aR2, rem - 8);
+    } else if (rem > 4) {
+        __m256d aL0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i),     uLv, _mm256_load_pd(pSdcP + i));
+        __m256d aR0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i),     uRv, _mm256_load_pd(pSdcP + i));
+        __m256d aL1 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 4), uLv, _mm256_load_pd(pSdcP + i + 4));
+        __m256d aR1 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i + 4), uRv, _mm256_load_pd(pSdcP + i + 4));
+        for (int k = 0; k < ns; ++k) {
+            const double* __restrict c = pSUT + (size_t)k * 32 + i;
+            const __m256d sl = _mm256_set1_pd(sL[k]), sr = _mm256_set1_pd(sR[k]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4);
+            aL0 = _mm256_fmadd_pd(w0, sl, aL0); aR0 = _mm256_fmadd_pd(w0, sr, aR0);
+            aL1 = _mm256_fmadd_pd(w1, sl, aL1); aR1 = _mm256_fmadd_pd(w1, sr, aR1);
+        }
+        for (int q = 0; q < nv; ++q) {
+            const double* __restrict c = pSNT + (size_t)q * 32 + i;
+            const __m256d cl = _mm256_set1_pd(cL[q]), cr = _mm256_set1_pd(cR[q]);
+            const __m256d w0 = _mm256_load_pd(c), w1 = _mm256_load_pd(c + 4);
+            aL0 = _mm256_fnmadd_pd(w0, cl, aL0); aR0 = _mm256_fnmadd_pd(w0, cr, aR0);
+            aL1 = _mm256_fnmadd_pd(w1, cl, aL1); aR1 = _mm256_fnmadd_pd(w1, cr, aR1);
+        }
+        _mm256_storeu_pd(s2L + i, aL0); _mm256_storeu_pd(s2R + i, aR0);
+        storeTailAvx2(s2L + i + 4, aL1, rem - 4); storeTailAvx2(s2R + i + 4, aR1, rem - 4);
+    } else if (rem > 0) {
+        __m256d aL0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i), uLv, _mm256_load_pd(pSdcP + i));
+        __m256d aR0 = _mm256_fmadd_pd(_mm256_load_pd(pSuP + i), uRv, _mm256_load_pd(pSdcP + i));
+        for (int k = 0; k < ns; ++k) {
+            const __m256d w0 = _mm256_load_pd(pSUT + (size_t)k * 32 + i);
+            aL0 = _mm256_fmadd_pd(w0, _mm256_set1_pd(sL[k]), aL0);
+            aR0 = _mm256_fmadd_pd(w0, _mm256_set1_pd(sR[k]), aR0);
+        }
+        for (int q = 0; q < nv; ++q) {
+            const __m256d w0 = _mm256_load_pd(pSNT + (size_t)q * 32 + i);
+            aL0 = _mm256_fnmadd_pd(w0, _mm256_set1_pd(cL[q]), aL0);
+            aR0 = _mm256_fnmadd_pd(w0, _mm256_set1_pd(cR[q]), aR0);
+        }
+        storeTailAvx2(s2L + i, aL0, rem); storeTailAvx2(s2R + i, aR0, rem);
     }
 }
 #endif
@@ -906,10 +1432,12 @@ inline bool tubeRun(TubePair& K, TubeIO& x, bool avx2) noexcept {
 }
 #endif
 
+class InnerSteps;                                                                // 04b_inner_steps.h
 class Model {
+    friend class InnerSteps;
 public:
     static constexpr int kMaxCore = 4;
-    static constexpr int kMaxSmwPots = 8;
+    static constexpr int kMaxSmwPots = 32;                                 // pot elements that stay live; dk emit refuses more
     static constexpr int kMaxActive = 32;
     static constexpr double kSmwSpan = 0.25;
     static constexpr double kStepTol = GMK_DK_STEP_TOL;
@@ -927,6 +1455,11 @@ public:
     // Audio thread mode. It used to cap the solver at 16 + 12 iterations and then keep the old voltages: audible on hard driven tube stages, and not the mode
     // `dk verify-cpp` checked. The iteration limits are now the same in every mode (still hard limits), so this only marks the model.
     bool rtMode = false;
+    double ecVal = 0.0;
+    void setEc(double ec) noexcept {
+        ecVal = ec;
+        for (auto& st : subStages) st.setEc(ec);
+    }
     double dcOutOffset() const noexcept { return dcOutOff; }
     void setRtMode(bool on) noexcept {
         rtMode = on;
@@ -981,7 +1514,8 @@ public:
             return;
         }
         hasChain = false; subStages.clear();
-        M = cfg.M; ns = cfg.ns; nv = cfg.nv; nr = 2 + ns + nv;
+        hasEc = cfg.hasEc;
+        M = cfg.M; ns = cfg.ns; nv = cfg.nv; nr = 2 + ns + nv + (hasEc ? 1 : 0);
         dev = cfg.dev;
         for (auto& d : dev) if (d.kind == 1) {                                // BJT: reciprocals once instead of ~14 divisions per eval
             const double* p = d.p;
@@ -998,7 +1532,7 @@ public:
         for (auto& d : dev) {
             if (d.kind != 10) blk[d.k] = d.k;                  // kind 10 (op-amp output) sits in its stage 1's block
             if (d.kind == 5) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
-            if (d.kind == 1 || d.kind == 3 || d.kind == 4 || d.kind == 6 || d.kind == 7 || d.kind == 8) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
+            if (d.kind == 1 || d.kind == 3 || d.kind == 4 || d.kind == 6 || d.kind == 7 || d.kind == 8 || d.kind == 11) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
             if (d.kind == 9) { blk[d.k + 1] = d.k; blk[d.k + 2] = d.k; bsz[d.k] = bsz[d.k + 1] = bsz[d.k + 2] = 3; }
         }
         vcrit.assign(nv, 0);
@@ -1010,6 +1544,7 @@ public:
             if (d.kind == 6) { double vt = d.p[1] * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[0])); }
             if (d.kind == 8) { double vt = d.p[2] * VT; vcrit[d.k + 1] = vt * std::log(vt / (std::sqrt(2.0) * std::max(d.p[1], 1e-30))); }
             if (d.kind == 9 && d.p[6] > 0.0 && !(d.p[8] > 0.0)) { double vt = d.p[7] * VT; vcrit[d.k + 2] = vt * std::log(vt / (std::sqrt(2.0) * d.p[6])); }
+            if (d.kind == 11 && d.p[3] > 0.0) { double nbd = d.p[4] > 0.0 ? d.p[4] : 1.0; double vt = nbd * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[3])); }
         }
         curv.assign(nv, 1e-3);
         for (auto& d : dev) {                                                 // how fast the device current bends with each port voltage (1/V)
@@ -1027,24 +1562,26 @@ public:
                 case 7: curv[k] = curv[k + 1] = std::log(10.0) / (20.0 * p[0]); break;
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
+                case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
                 default: break;
             }
         }
         tkp.setup(dev, curv, nv);
         Jlu.assign(nv * nv, 0); invd.assign(nv, 0); jpiv.assign(nv, 0); luValid = false;
         G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0);
-        Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); dd.assign(M, 0);
+        Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); bec.assign(M, 0); dd.assign(M, 0);
         for (auto& t : cfg.U) Um[t.r * ns + t.c] += t.v;
         for (auto& t : cfg.Q) Qm[t.r * M + t.c] += t.v;
         for (auto& t : cfg.Nv) NvM[t.r * M + t.c] += t.v;
         for (auto& t : cfg.Ni) NiM[t.r * nv + t.c] += t.v;
         for (auto& t : cfg.bu) bu[t.r] += t.v;
         for (auto& t : cfg.bdc) bdc[t.r] += t.v;
+        if (hasEc) for (auto& t : cfg.bEc) bec[t.r] += t.v;
         for (auto& t : cfg.d) dd[t.r] += t.v;
         for (int i = 0; i < M; ++i) for (int j = 0; j < M; ++j) {                // Cd = U Q
             double acc = 0; for (int q = 0; q < ns; ++q) acc += Um[i * ns + q] * Qm[q * M + j]; Cd[i * M + j] = acc; }
-        Pu.assign(nv, 0); Pdc.assign(nv, 0); PU.assign(nv * ns, 0); Km.assign(nv * nv, 0); syncKmT();
-        Su.assign(ns, 0); Sdc.assign(ns, 0); SU.assign(ns * ns, 0); SN.assign(ns * nv, 0); DU.assign(ns, 0); DN.assign(nv, 0);
+        Pu.assign(nv, 0); Pdc.assign(nv, 0); Pec.assign(nv, 0); PU.assign(nv * ns, 0); Km.assign(nv * nv, 0); syncKmT();
+        Su.assign(ns, 0); Sdc.assign(ns, 0); Sec.assign(ns, 0); Dec = 0.0; SU.assign(ns * ns, 0); SN.assign(ns * nv, 0); DU.assign(ns, 0); DN.assign(nv, 0);
         s.assign(ns, 0); s2.assign(ns, 0); v.assign(nv, 0); vdc.assign(nv, 0); vn.assign(nv, 0); cur.assign(nv, 0); Ji.assign(nv * nv, 0);
         JiDc.assign(nv * nv, 0); Mschur.assign(nv * nv, 0); Yschur.assign(nv, 0); Sschur.assign(ns * nv, 0);
         dv.assign(nv, 0); xdc.assign(M, 0); pin.assign(nv, 0); pinPrev.assign(nv, 0); vEx.assign(nv, 0); vTan.assign(nv, 0); errEx = errTan = 0.0; pinOk = false; vprev.assign(nv, 0); vpp.assign(nv, 0); vJ.assign(nv, 0); dRef.assign(nv, 0); rRef.assign(nv, 0); Jf.assign(nv * nv, 0); jfOk = false; wiOk = false; keepWait = 0; keepBack = 1; Wi.assign(nv * nv, 0); WiK.assign(nv * nv, 0); syncWiT(); vsave.assign(nv, 0);
@@ -1054,6 +1591,7 @@ public:
         McV.assign((size_t)nv * kMaxCore, 0); ScV.assign((size_t)ns * kMaxCore, 0);
         gtmp.assign(std::max(ns, nv) + 8, 0.0); gtmp2.assign(std::max(ns, nv) + 8, 0.0);
         linAllowed = (GMK_DK_FASTPATH != 0);
+        if (cfg.hasEc) linAllowed = false;
         for (auto& d : dev) {
             if (d.kind == 1) invScale[d.k + 1] = 0.0;   // reverse-biased vbc is linear until collector saturation (v > 0.3 V)
             if (d.kind == 2) { invScale[d.k] = 0.0; coreIsLin[d.k] = 1; if (d.p[3] > 0.0) linAllowed = false; }
@@ -1083,6 +1621,7 @@ public:
 
     // Strictly real-time safe state reset: 0 heap allocations, 0 dc() / M x M LU calls.
     void resetStatesToDC() noexcept {
+        ecVal = 0.0;
         if (hasChain) { for (auto& st : subStages) st.resetStatesToDC(); return; }
         s = sdc;
         v = vdc; ++tkGen;
@@ -1090,7 +1629,7 @@ public:
         for (size_t i = 0; i < dev.size(); ++i)
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
-        luValid = false; keepWait = 0; keepBack = 1;
+        luValid = false; keepWait = 0; keepBack = 1; keepHits = 0;
         if (tblOn) tblInit();
     }
 
@@ -1126,6 +1665,7 @@ public:
             dcStale = true;
             return;
         }
+        if (npe > kMaxSmwPots || c->npotgroups > kMaxSmwPots) { ++fails; return; }
         if (potx != pot.data()) {
             bool anyChanged = false;
             for (const auto& p : c->pots) {
@@ -1150,6 +1690,7 @@ public:
             ok = smwUpdateFrom(anchors[best]);
         }
         if (!ok) {
+            ++fails;                                                        // the knob did not move: never without a sign
             for (int g = 0; g < ngSave; ++g) pot[size_t(g)] = potPrev[g];
             return;
         }
@@ -1170,7 +1711,7 @@ public:
         }
         for (int g = 0; g < c->npotgroups; ++g) pot[size_t(g)] = potx[g];
         bool ok = false;
-        if (nAnchors > 0) {
+        if (!hasEc && nAnchors > 0) {
             int best = 0; double bestDist = 1e30;
             for (int a = 0; a < nAnchors; ++a) {
                 double dmax = 0.0;
@@ -1181,7 +1722,7 @@ public:
         }
         if (!ok) {
             rebuild(2 * fs);
-            if (nAnchors == 0 && npe > 0 && npe <= kMaxSmwPots) {
+            if (!hasEc && nAnchors == 0 && npe > 0 && npe <= kMaxSmwPots) {
                 makeSmwRef(anchors[0]);
                 nAnchors = 1;
             }
@@ -1248,13 +1789,13 @@ public:
     double process(double u) noexcept {
         if (tblOn) return tblProcess(u);
         if (nv == 0 && !hasChain) {
-            const double y = Du * u + Ddc + dot(DU.data(), s.data(), ns);
+            const double y = Du * u + Ddc + (hasEc ? Dec * ecVal : 0.0) + dot(DU.data(), s.data(), ns);
             double* __restrict sn = s2.data();
             const double* __restrict sp = s.data();
             const double* __restrict su = SU.data();
             bool ok = std::isfinite(y);
             for (int i = 0; i < ns; ++i) {
-                double a = Su[i] * u + Sdc[i];
+                double a = Su[i] * u + Sdc[i] + (hasEc ? Sec[i] * ecVal : 0.0);
                 const double* __restrict row = su + size_t(i) * size_t(ns);
                 for (int j = 0; j < ns; ++j) a += row[j] * sp[j];
                 sn[i] = a;
@@ -1330,16 +1871,16 @@ public:
     }
 
     double processFullNewton(double u) noexcept {
-        { double yl, yr; if (tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
+        { double yl, yr; if (!hasEc && tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
         gemv(PU.data(), nv, ns, s.data(), gtmp.data(), hasAvx2);
-        for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + gtmp[q];
+        for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + (hasEc ? Pec[q] * ecVal : 0.0) + gtmp[q];
         solveNonlinearStep();
-        const double y = Du * u + Ddc + dot(DU.data(), s.data(), ns) - dot(DN.data(), cur.data(), nv);
+        const double y = Du * u + Ddc + (hasEc ? Dec * ecVal : 0.0) + dot(DU.data(), s.data(), ns) - dot(DN.data(), cur.data(), nv);
         gemv(SU.data(), ns, ns, s.data(), gtmp.data(), hasAvx2);
         gemv(SN.data(), ns, nv, cur.data(), gtmp2.data(), hasAvx2);
         bool sOk = std::isfinite(y) && std::fabs(y) < 1e6;
         for (int i = 0; i < ns; ++i) {
-            const double sn = Su[i] * u + Sdc[i] + gtmp[i] - gtmp2[i];
+            const double sn = Su[i] * u + Sdc[i] + (hasEc ? Sec[i] * ecVal : 0.0) + gtmp[i] - gtmp2[i];
             s2[i] = sn;
             sOk &= std::isfinite(sn) && std::fabs(sn) < 1e7;
         }
@@ -1397,7 +1938,7 @@ public:
         if (tblOn || R.tblOn) { yL = process(uL); yR = R.process(uR); return; }
         if (nv == 0 && !hasChain) {
 #ifdef GMK_KMT_AVX2
-            if (hasAvx2 && c == R.c && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
+            if (hasAvx2 && !hasEc && !R.hasEc && c == R.c && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && !R.hasChain && !linReady && !R.linReady && R.nv == 0 && ns == R.ns && ns <= 32) {
                 stereoOutStateColAvx2(Du, Ddc, DU.data(), nullptr, SUT, nullptr, SuP, SdcP,
                                       s.data(), R.s.data(), nullptr, nullptr, uL, uR, yL, yR, s2.data(), R.s2.data(), 0, ns);
                 commitCh(*this, yL); commitCh(R, yR);
@@ -1423,9 +1964,9 @@ public:
             yL = xL; yR = xR;
             return;
         }
-        if (tkp.on && !linReady && !R.linReady && tubeStep(R, uL, uR, yL, yR)) return;
+        if (!hasEc && !R.hasEc && tkp.on && !linReady && !R.linReady && tubeStep(R, uL, uR, yL, yR)) return;
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
-        if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
+        if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || hasEc || R.hasEc || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
             yL = process(uL); yR = R.process(uR); return;
         }
 #ifdef GMK_X64_AVX2
@@ -1567,7 +2108,14 @@ private:
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)
-            for (auto& d : dev) if (d.kind == 6) { double ic = std::max(cur[d.k], 0.0), uc = d.p[10], tau = (ic > uc) ? d.p[7] : d.p[8]; d.p[10] = uc + (1.0 - std::exp(-1.0 / (fs * std::max(tau, 1e-9)))) * (ic - uc); }
+            for (auto& d : dev) if (d.kind == 6) {
+                double ic = std::max(cur[d.k], 0.0), uc = d.p[10], tau = (ic > uc) ? d.p[7] : d.p[8];
+                d.p[10] = uc + (1.0 - std::exp(-1.0 / (fs * std::max(tau, 1e-9)))) * (ic - uc);
+                if (d.p[13] > 0.0 && d.p[11] > 0.0 && d.p[12] > 0.0) {
+                    double uc2 = d.p[14], tau2 = (ic > uc2) ? d.p[11] : d.p[12];
+                    d.p[14] = uc2 + (1.0 - std::exp(-1.0 / (fs * std::max(tau2, 1e-9)))) * (ic - uc2);
+                }
+            }
     }
 public:
 
@@ -1579,13 +2127,15 @@ private:
     };
 
     bool hasChain = false;
+    bool hasEc = false;
     double dcOutOff = 0.0;
+    double Dec = 0.0;
     std::vector<Model> subStages;
-    std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, dd, pot, eqr, eqc;
+    std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, bec, dd, pot, eqr, eqc;
     std::vector<int> piv, blk, bsz;
     std::vector<double> Wi, WiK;                                  // W^-1 and W^-1 Km of the kept LU, built once it has been reused
     bool wiOk = false;
-    int keepWait = 0, keepBack = 1;                               // after a refused reuse, refactor for 1, 2, 4 .. 16 samples before trying again
+    int keepWait = 0, keepBack = 1, keepHits = 0;                 // after a refused reuse, refactor for 1, 2, 4 .. 16 samples; build Wi/WiK after 2 consecutive reuses
     std::vector<double> Jf, dRef, rRef;                           // device slopes inside the kept LU, refinement work
     bool jfOk = false;                                            // Jlu/Jf belong to the current Km (0.16.21: an LU may outlive its sample)
     std::vector<double> vpp, vJ, curv;                              // predictor history, linearisation point, 1/V curvature scale of each port
@@ -1595,14 +2145,17 @@ private:
     std::vector<int> jpiv;
     bool luValid = false;
     std::vector<Dev> dev, devdc;
-    std::vector<double> Pu, Pdc, PU, Km, Su, Sdc, SU, SN, DU, DN, s, s2, v, vdc, vn, cur, Ji, dv, xdc, pin;
+    std::vector<double> Pu, Pdc, Pec, PU, Km, Su, Sdc, Sec, SU, SN, DU, DN, s, s2, v, vdc, vn, cur, Ji, dv, xdc, pin;
     std::vector<double> JiDc, Mschur, Yschur, Sschur;
     std::vector<double> curDc, Bv, Av, Blin, Alin, Clin, ds, dvLin, invScale, rfp, gtmp, gtmp2;
     std::vector<int> coreIsLin;
 #if defined(GMK_KMT_AVX2)
-    alignas(32) double KmT[8 * 8]{};
-    alignas(32) double WiT[8 * 8]{};
-    alignas(32) double WiKT[8 * 8]{};
+    alignas(32) double KmT[16 * 16]{};
+    alignas(32) double WiT[16 * 16]{};
+    alignas(32) double WiKT[16 * 16]{};
+    alignas(32) double JluCol[16 * 16]{};
+    alignas(32) double eaScratch[80]{};
+    alignas(32) double erScratch[80]{};
     alignas(32) double PUT[32 * 16]{};
     alignas(32) double SUT[32 * 32]{};
     alignas(32) double SNT[16 * 32]{};
@@ -1611,11 +2164,12 @@ private:
     alignas(32) double SuP[32]{};
     alignas(32) double SdcP[32]{};
     inline void syncKmT() noexcept {
-        if (nv > 0 && nv <= 8 && (int)Km.size() >= nv * nv) {
-            std::memset(KmT, 0, sizeof(KmT));
+        if (nv > 0 && nv <= 16 && (int)Km.size() >= nv * nv) {
+            const int stride = (nv <= 8) ? 8 : 16;
+            std::memset(KmT, 0, sizeof(double) * (size_t)nv * (size_t)stride);
             for (int q = 0; q < nv; ++q)
                 for (int j = 0; j < nv; ++j)
-                    KmT[j * 8 + q] = Km[q * nv + j];
+                    KmT[j * stride + q] = Km[q * nv + j];
         }
         if (ns >= 0 && ns <= 32 && nv >= 0 && nv <= 16) {
             if ((int)Pu.size() >= nv && (int)Pdc.size() >= nv && (int)PU.size() >= nv * ns) {
@@ -1644,13 +2198,14 @@ private:
         }
     }
     inline void syncWiT() noexcept {
-        if (nv > 0 && nv <= 8) {
-            std::memset(WiT, 0, sizeof(WiT));
-            std::memset(WiKT, 0, sizeof(WiKT));
+        if (nv > 0 && nv <= 16) {
+            const int stride = (nv <= 8) ? 8 : 16;
+            std::memset(WiT, 0, sizeof(double) * (size_t)nv * (size_t)stride);
+            std::memset(WiKT, 0, sizeof(double) * (size_t)nv * (size_t)stride);
             for (int q = 0; q < nv; ++q)
                 for (int j = 0; j < nv; ++j) {
-                    WiT[j * 8 + q] = Wi[q * nv + j];
-                    WiKT[j * 8 + q] = WiK[q * nv + j];
+                    WiT[j * stride + q] = Wi[q * nv + j];
+                    WiKT[j * stride + q] = WiK[q * nv + j];
                 }
         }
     }
@@ -2678,7 +3233,7 @@ private:
 
     void precomputeSmwAnchors() {
         nAnchors = 0;
-        if (npe == 0 || npe > kMaxSmwPots || c->npotgroups <= 0) return;
+        if (hasEc || npe == 0 || npe > kMaxSmwPots || c->npotgroups <= 0) return;
         if (c->npotgroups == 1) {
             const double saved = pot[0];
             static constexpr double kPts[kMaxAnchors] = {0.05, 0.25, 0.50, 0.75, 0.95};
@@ -2691,13 +3246,18 @@ private:
             pot[0] = saved;
             setPots(pot.data(), true);
             dcStale = false;
-        } else {
+        } else {                                                           // away from the ends: from 1 mOhm (a pot at 0 or 1) the way back to a high-ohm pot is singular
+            const std::vector<double> saved = pot; bool atEnd = false;
+            for (auto& x : pot) { const double y = std::min(std::max(x, 0.05), 0.95); if (y != x) { x = y; atEnd = true; } }
+            if (atEnd) rebuild(2 * fs);
             makeSmwRef(anchors[0]);
             nAnchors = 1;
+            if (atEnd) { const std::vector<double> x = saved; setPots(x.data(), true); dcStale = false; }
         }
     }
 
     bool smwUpdateFrom(const SmwAnchor& anc) noexcept {
+        if (hasEc) return false;
         const int m = npe;
         double D[kMaxSmwPots];
         for (int k = 0; k < m; ++k) { const Pot& p = c->pots[k]; D[k] = potG(p, pot[p.group]) - anc.gRef[k]; }
@@ -2781,7 +3341,9 @@ private:
             for (int i = 0; i < M; ++i) {
                 int src = piv[i]; double b;
                 if (col == 0) b = bu[src]; else if (col == 1) b = bdc[src];
-                else if (col < 2 + ns) b = Um[src * ns + (col - 2)]; else b = NiM[src * nv + (col - 2 - ns)];
+                else if (col < 2 + ns) b = Um[src * ns + (col - 2)];
+                else if (col < 2 + ns + nv) b = NiM[src * nv + (col - 2 - ns)];
+                else b = bec[src];
                 X[i * nr + col] = b * eqr[src];
             }
             for (int i = 0; i < M; ++i) { double acc = X[i * nr + col]; for (int j = 0; j < i; ++j) acc -= A[i * M + j] * X[j * nr + col]; X[i * nr + col] = acc; }
@@ -2813,6 +3375,26 @@ private:
             for (int j = 0; j < ns; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + j); SU[a * ns + j] = acc - (a == j ? 1.0 : 0.0); }
             for (int j = 0; j < nv; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + ns + j); SN[a * nv + j] = acc; }
         }
+        if (hasEc) {
+            const int ecCol = 2 + ns + nv;
+            for (int q = 0; q < nv; ++q) {
+                double ae = 0;
+                for (int i = 0; i < M; ++i) { double w = NvM[q * M + i]; if (w != 0) ae += w * Xc(i, ecCol); }
+                Pec[q] = ae;
+            }
+            double de = 0;
+            for (int i = 0; i < M; ++i) de += dd[i] * Xc(i, ecCol);
+            Dec = de;
+            for (int a = 0; a < ns; ++a) {
+                double se = 0;
+                for (int i = 0; i < M; ++i) { double w = 2 * K * Qm[a * M + i]; if (w != 0) se += w * Xc(i, ecCol); }
+                Sec[a] = se;
+            }
+        } else {
+            std::fill(Pec.begin(), Pec.end(), 0.0);
+            std::fill(Sec.begin(), Sec.end(), 0.0);
+            Dec = 0.0;
+        }
         syncKmT(); tubeMats();
     }
 
@@ -2835,7 +3417,7 @@ private:
         if constexpr ((GMK_DEV_MASK & ((1u << 4) | (1u << 9))) == 0) return false;   // no tube in this build: per-device path
         constexpr int MX = 8; const int nd = int(dev.size());
         if (nd > MX) return false;
-        for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
+        for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0) && !(d.p[10] > 0.0 && d.p[11] > 0.0)))) return false; }
         if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
         double A[MX], EA[MX], L1[MX], SG[MX], E1[MX], PW[MX], SV[MX], AT[MX], PU[MX], TH[MX], EG[MX];
@@ -2846,14 +3428,14 @@ private:
             if (d.kind == 4) {
                 const double vpk = vv[k], vgk = vv[k + 1];
                 on[j] = vpk > 0.0;
-                if (on[j]) { const double sv = std::sqrt(p[4] + vpk * vpk); SV[j] = sv; const double a = p[3] * (1.0 / p[0] + vgk / sv); A[j] = a; EA[j] = std::exp(a > 50.0 ? -a : a); }
+                if (on[j]) { const double sv = std::sqrt(p[4] + vpk * vpk); SV[j] = sv; const double a = p[3] * (1.0 / p[0] + vgk / sv); A[j] = a; EA[j] = fastExp(a > 50.0 ? -a : a); }
                 if (p[5] > 0.0) { const double vt = p[6] * VT; EG[j] = expCutoff(vgk / vt); }
             } else {
                 const double vpk = vv[k], vg2k = vv[k + 1], vg1k = vv[k + 2], mu = p[0], ex = p[1];
                 on[j] = !(vpk <= 0.0 || vg2k <= 1e-6);
-                if (on[j]) { const double a = p[4] * (1.0 / mu + vg1k / vg2k); A[j] = a; EA[j] = std::exp(a > 50.0 ? -a : a); AT[j] = std::atan(vpk / p[5]); }
+                if (on[j]) { const double a = p[4] * (1.0 / mu + vg1k / vg2k); A[j] = a; EA[j] = fastExp(a > 50.0 ? -a : a); AT[j] = std::atan(vpk / p[5]); }
                 scr[j] = !(vg2k <= 0.0 || (vg2k / mu + vg1k) <= 1e-30);
-                if (scr[j]) { const double u2 = vg2k / mu + vg1k; PU[j] = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)); TH[j] = vg2k < 0.5 ? std::tanh(vg2k * 100.0) : 1.0; }
+                if (scr[j]) { const double u2 = vg2k / mu + vg1k; PU[j] = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)); TH[j] = vg2k < 0.5 ? fastTanh(vg2k * 100.0) : 1.0; }
                 if (p[6] > 0.0) { const double vt = p[7] * VT; EG[j] = expCutoff(vg1k / vt); }
             }
         }
@@ -2921,10 +3503,205 @@ private:
         }
         return true;
     }
+    bool evalSemiIL(const double* vv, double* i, double* Jo) noexcept {
+#if defined(GMK_KMT_AVX2) && !defined(GMK_DK_LIBM_REF)
+        if (!hasAvx2) return false;
+        if constexpr ((GMK_DEV_MASK & ((1u << 0) | (1u << 1) | (1u << 3))) == 0) return false;
+        const int nd = int(dev.size());
+        if (nd == 0 || nd > 16) return false;
+        for (int j = 0; j < nd; ++j) {
+            const int kd = dev[j].kind;
+            if (kd != 0 && kd != 1 && kd != 3) return false;
+            if (kd == 0 && dev[j].p[3] > 0.0) return false;
+        }
+        double* __restrict ea = eaScratch;
+        double* __restrict er = erScratch;
+        int off[16];
+        int na = 0;
+        for (int j = 0; j < nd; ++j) {
+            if (na + 5 > 80) return false;
+            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
+            off[j] = na;
+            if (d.kind == 0) {
+                const double vt = p[1] * VT;
+                ea[na++] = vv[k] / vt;
+            } else if (d.kind == 3) {
+                const double vt = p[4] * VT;
+                ea[na++] = vv[k] / vt;
+                ea[na++] = vv[k + 1] / vt;
+            } else { // kind == 1 BJT
+                const double* dc_ = d.c;
+                const double vbe = vv[k], vbc = vv[k + 1];
+                ea[na++] = vbe * dc_[0];
+                ea[na++] = vbc * dc_[1];
+                if (p[9] != 0.0) ea[na++] = vbe * dc_[2];
+                if (p[11] != 0.0) ea[na++] = vbc * dc_[3];
+                if (vbe < dc_[11]) ea[na++] = -(vbe + p[17]) * dc_[10];
+            }
+        }
+        evalExpBatchAvx2(ea, er, na);
+        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        const double g = GMIN_DEV;
+        // Pre-pass: batch 4-wide AVX2 div/sqrt/div for up to 4 high-injection NKF==0.5 BJTs.
+        int bjtIdx[4]; int nbjt = 0;
+        alignas(32) double bjtCbe[4], bjtGbe[4], bjtCbc[4], bjtGbc[4], bjtCben[4], bjtGben[4], bjtCbcn[4], bjtGbcn[4];
+        alignas(32) double bjtDen[4], bjtArg[4], bjtInvDen[4], bjtSq[4], bjtInvOp[4];
+        bool allBjtFast = true;
+        for (int j = 0; j < nd; ++j) {
+            const Dev& d = dev[j];
+            if (d.kind == 1) {
+                if (nbjt < 4 && d.p[13] == 0.5 && (d.c[8] != 0.0 || d.c[9] != 0.0)) bjtIdx[nbjt++] = j;
+                else allBjtFast = false;
+            }
+        }
+        if (allBjtFast && nbjt == 4) {
+            for (int b = 0; b < 4; ++b) {
+                const Dev& d = dev[bjtIdx[b]]; const int k = d.k; const double* p = d.p; const double* dc_ = d.c;
+                int idx = off[bjtIdx[b]];
+                const double IS = p[0], ISE = p[9], ISC = p[11];
+                const double vbe = vv[k], vbc = vv[k + 1];
+                const double ef = er[idx++], er_ = er[idx++];
+                const double cbe = IS * (ef - 1.0) + g * vbe, gbe = IS * ef * dc_[0] + g;
+                const double cbc = IS * (er_ - 1.0) + g * vbc, gbc = IS * er_ * dc_[1] + g;
+                double cben = 0.0, gben = 0.0, cbcn = 0.0, gbcn = 0.0;
+                if (ISE != 0.0) { const double en = er[idx++]; cben = ISE * (en - 1.0); gben = ISE * en * dc_[2]; }
+                if (ISC != 0.0) { const double en = er[idx++]; cbcn = ISC * (en - 1.0); gbcn = ISC * en * dc_[3]; }
+                if (vbe < dc_[11]) { const double eb = p[19] * er[idx++]; cben -= eb; gben += eb * dc_[10]; }
+                double den = 1.0 - dc_[6] * vbc - dc_[7] * vbe;
+                if (std::fabs(den) < 1e-12) den = (den >= 0.0) ? 1e-12 : -1e-12;
+                bjtCbe[b] = cbe; bjtGbe[b] = gbe; bjtCbc[b] = cbc; bjtGbc[b] = gbc;
+                bjtCben[b] = cben; bjtGben[b] = gben; bjtCbcn[b] = cbcn; bjtGbcn[b] = gbcn;
+                bjtDen[b] = den;
+                bjtArg[b] = std::max(1.0 + 4.0 * (dc_[8] * cbe + dc_[9] * cbc), 1e-30);
+            }
+            bjt4HighInjAvx2(bjtDen, bjtArg, bjtInvDen, bjtSq, bjtInvOp);
+            for (int b = 0; b < 4; ++b) {
+                const Dev& d = dev[bjtIdx[b]]; const int k = d.k; const double* dc_ = d.c;
+                const double invDen = bjtInvDen[b], sq = bjtSq[b], invOp = bjtInvOp[b];
+                const double cbe = bjtCbe[b], gbe = bjtGbe[b], cbc = bjtCbc[b], gbc = bjtGbc[b];
+                const double iqb = 2.0 * bjtDen[b] * invOp;
+                const double it = (cbe - cbc) * iqb;
+                i[k] = it - cbc * dc_[5] - bjtCbcn[b];
+                i[k + 1] = cbe * dc_[4] + bjtCben[b] + cbc * dc_[5] + bjtCbcn[b];
+                if (Jo) {
+                    const double dsqInvOp = (bjtArg[b] > 1e-30) ? (2.0 / (sq + bjtArg[b])) : 0.0;
+                    const double idqbe = invDen * dc_[7] + dsqInvOp * dc_[8] * gbe;
+                    const double idqbc = invDen * dc_[6] + dsqInvOp * dc_[9] * gbc;
+                    Jo[k * nv + k] = gbe * iqb - it * idqbe;
+                    Jo[k * nv + k + 1] = -gbc * iqb - it * idqbc - gbc * dc_[5] - bjtGbcn[b];
+                    Jo[(k + 1) * nv + k] = gbe * dc_[4] + bjtGben[b];
+                    Jo[(k + 1) * nv + k + 1] = gbc * dc_[5] + bjtGbcn[b];
+                }
+            }
+        }
+        const bool skipBjt = (allBjtFast && nbjt == 4);
+        for (int j = 0; j < nd; ++j) {
+            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
+            int idx = off[j];
+            if (d.kind == 0) {
+                const double vt = p[1] * VT, e = er[idx++];
+                i[k] = p[0] * (e - 1.0) + g * vv[k];
+                if (Jo) Jo[k * nv + k] = p[0] * e / vt + g;
+            } else if (d.kind == 3) {
+                const double vgs = vv[k], vgd = vv[k + 1], vto = p[0], beta = p[1], lam = p[2], is = p[3], vt = p[4] * VT;
+                const double egs = er[idx++], egd = er[idx++];
+                const double iggs = is * (egs - 1.0) + g * vgs, ggs = is * egs / vt + g;
+                const double iggd = is * (egd - 1.0) + g * vgd, ggd = is * egd / vt + g;
+                const double vds = vgs - vgd;
+                double cd = 0.0, dcd_gs = 0.0, dcd_gd = 0.0;
+                if (vds >= 0.0) {
+                    const double vgst = vgs - vto;
+                    if (vgst > 0.0) {
+                        const double lmod = 1.0 + lam * vds;
+                        if (vgst <= vds) {
+                            cd = beta * vgst * vgst * lmod;
+                            dcd_gs = 2.0 * beta * vgst * lmod + beta * vgst * vgst * lam;
+                            dcd_gd = -beta * vgst * vgst * lam;
+                        } else {
+                            cd = beta * vds * (2.0 * vgst - vds) * lmod;
+                            dcd_gs = beta * (2.0 * vgst * lmod + vds * (2.0 * vgst - vds) * lam);
+                            dcd_gd = -beta * ((2.0 * vgst - 2.0 * vds) * lmod + vds * (2.0 * vgst - vds) * lam);
+                        }
+                    }
+                } else {
+                    const double vgdt = vgd - vto;
+                    if (vgdt > 0.0) {
+                        const double lmod = 1.0 - lam * vds, va = -vds;
+                        if (vgdt <= va) {
+                            cd = -beta * vgdt * vgdt * lmod;
+                            dcd_gs = beta * vgdt * vgdt * lam;
+                            dcd_gd = -2.0 * beta * vgdt * lmod - beta * vgdt * vgdt * lam;
+                        } else {
+                            cd = -beta * va * (2.0 * vgdt - va) * lmod;
+                            dcd_gs = beta * ((2.0 * vgdt - 2.0 * va) * lmod + va * (2.0 * vgdt - va) * lam);
+                            dcd_gd = -beta * (2.0 * vgdt * lmod + va * (2.0 * vgdt - va) * lam);
+                        }
+                    }
+                }
+                i[k] = cd - iggd; i[k + 1] = iggs + iggd;
+                if (Jo) {
+                    Jo[k * nv + k] = dcd_gs; Jo[k * nv + k + 1] = dcd_gd - ggd;
+                    Jo[(k + 1) * nv + k] = ggs; Jo[(k + 1) * nv + k + 1] = ggd;
+                }
+            } else if (!skipBjt) {
+                const double IS = p[0], ISE = p[9], ISC = p[11], NKF = p[13];
+                const double* dc_ = d.c;
+                const double vbe = vv[k], vbc = vv[k + 1];
+                const double ef = er[idx++], er_ = er[idx++];
+                const double cbe = IS * (ef - 1.0) + g * vbe, gbe = IS * ef * dc_[0] + g;
+                const double cbc = IS * (er_ - 1.0) + g * vbc, gbc = IS * er_ * dc_[1] + g;
+                double cben = 0.0, gben = 0.0, cbcn = 0.0, gbcn = 0.0;
+                if (ISE != 0.0) { const double en = er[idx++]; cben = ISE * (en - 1.0); gben = ISE * en * dc_[2]; }
+                if (ISC != 0.0) { const double en = er[idx++]; cbcn = ISC * (en - 1.0); gbcn = ISC * en * dc_[3]; }
+                if (vbe < dc_[11]) { const double eb = p[19] * er[idx++]; cben -= eb; gben += eb * dc_[10]; }
+                const double ova = dc_[6], ovb = dc_[7];
+                double den = 1.0 - ova * vbc - ovb * vbe;
+                if (std::fabs(den) < 1e-12) den = (den >= 0.0) ? 1e-12 : -1e-12;
+                double iqb, idqbe, idqbc;
+                if (dc_[8] == 0.0 && dc_[9] == 0.0) {
+                    const double q1 = 1.0 / den;
+                    iqb = den; idqbe = q1 * ovb; idqbc = q1 * ova;
+                } else if (NKF == 0.5) {
+                    const double q2 = dc_[8] * cbe + dc_[9] * cbc;
+                    const double arg = std::max(1.0 + 4.0 * q2, 1e-30);
+                    const double sq = std::sqrt(arg);
+                    const double invDen = 1.0 / den;
+                    const double invOp = 1.0 / (1.0 + sq);
+                    const double dsqInvOp = (1.0 + 4.0 * q2 > 0.0) ? (2.0 / (sq + arg)) : 0.0;
+                    iqb = 2.0 * den * invOp;
+                    idqbe = invDen * ovb + dsqInvOp * dc_[8] * gbe;
+                    idqbc = invDen * ova + dsqInvOp * dc_[9] * gbc;
+                } else {
+                    const double q1 = 1.0 / den, dq1be = q1 * q1 * ovb, dq1bc = q1 * q1 * ova;
+                    const double q2 = dc_[8] * cbe + dc_[9] * cbc;
+                    const double arg = std::max(1.0 + 4.0 * q2, 1e-30), sq = std::pow(arg, NKF);
+                    const double qb = q1 * (1.0 + sq) * 0.5;
+                    const double dsq = (1.0 + 4.0 * q2 > 0.0) ? (NKF * 4.0 * std::pow(arg, NKF - 1.0)) : 0.0;
+                    iqb = 1.0 / qb;
+                    idqbe = iqb * (dq1be * (1.0 + sq) * 0.5 + q1 * dsq * dc_[8] * gbe * 0.5);
+                    idqbc = iqb * (dq1bc * (1.0 + sq) * 0.5 + q1 * dsq * dc_[9] * gbc * 0.5);
+                }
+                const double it = (cbe - cbc) * iqb;
+                i[k] = it - cbc * dc_[5] - cbcn;
+                i[k + 1] = cbe * dc_[4] + cben + cbc * dc_[5] + cbcn;
+                if (Jo) {
+                    Jo[k * nv + k] = gbe * iqb - it * idqbe;
+                    Jo[k * nv + k + 1] = -gbc * iqb - it * idqbc - gbc * dc_[5] - gbcn;
+                    Jo[(k + 1) * nv + k] = gbe * dc_[4] + gben;
+                    Jo[(k + 1) * nv + k + 1] = gbc * dc_[5] + gbcn;
+                }
+            }
+        }
+        return true;
+#else
+        (void)vv; (void)i; (void)Jo; return false;
+#endif
+    }
     void evalDev(const double* vv, double* i, double* Jo) noexcept {
 #ifndef GMK_TUBE_IL_OFF
         if (evalTubesIL(vv, i, Jo)) return;
 #endif
+        if (evalSemiIL(vv, i, Jo)) return;
         if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
         for (auto& d : dev) {
@@ -2934,9 +3711,9 @@ private:
                 if (l0 == 0.0 && p[3] <= 0.0 && std::fabs(a) < 1.0) {   // small signal: series, no libm
                     double shm, chm; sinhCoshM1(a, shm, chm); i[k] = ls / L * shm; if (Jo) Jo[k * nv + k] = chm / L; continue; }
                 double a0 = std::max(-50.0, std::min(50.0, l0 / ls)), c0 = (l0 == 0.0) ? 1.0 : std::cosh(a0), s0 = (l0 == 0.0) ? 0.0 : std::sinh(a0);   // cosh(0) = 1, sinh(0) = 0
-                double ac = std::max(-50.0, std::min(50.0, a)), ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = std::exp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
+                double ac = std::max(-50.0, std::min(50.0, a)), ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = fastExp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
                 double ik = ls / L * (sh - s0) - c0 * vv[k] / L, gk = (ch - c0) / L;
-                if (p[3] > 0.0) { double th = std::tanh((vv[k] - p[4]) / ls); ik += p[3] * th; gk += p[3] * (1.0 - th * th) / ls; }
+                if (p[3] > 0.0) { double th = fastTanh((vv[k] - p[4]) / ls); ik += p[3] * th; gk += p[3] * (1.0 - th * th) / ls; }
                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
                 continue;
             }
@@ -2946,7 +3723,7 @@ private:
                 if (p[3] > 0.0 && vv[k] < 0.0) {
                     double ibv = p[4] > 0.0 ? p[4] : 1e-3, vb = (p[5] > 0.0 ? p[5] : p[1]) * VT;
                     double er = expCutoff(-(vv[k] + p[3]) / vb);
-                    double er0 = std::exp(std::max(-p[3] / vb, -200.0));
+                    double er0 = fastExp(std::max(-p[3] / vb, -200.0));
                     ik -= ibv * (er - er0); gk += ibv * er / vb;
                 }
                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
@@ -2994,6 +3771,60 @@ private:
                 }
                 continue;
             }
+            if constexpr ((GMK_DEV_MASK & (1u << 11)) != 0) if (d.kind == 11) {
+                // Shichman-Hodges Level 1 MOSFET (ngspice-39 convention: v0 = v_DS, v1 = v_GS, pol via Nv/Ni).
+                // p[0]=KP, p[1]=VTO, p[2]=LAMBDA, p[3]=IS_BD (0 disables), p[4]=N_BD (default 1.0).
+                // When vds < 0, swap effective D/S (va=-vds, vgd=vgs-vds); body diode (anode=S/B, cathode=D) conducts for -vds > 0.
+                const double vds = vv[k], vgs = vv[k + 1], kp = p[0], vto = p[1], lam = p[2], is_bd = p[3];
+                double id_ch = 0.0, gds_ch = 0.0, gm_ch = 0.0;
+                if (vds >= 0.0) {
+                    const double vgst = vgs - vto;
+                    if (vgst > 0.0) {
+                        const double lmod = 1.0 + lam * vds;
+                        if (vgst <= vds) {
+                            id_ch = 0.5 * kp * vgst * vgst * lmod;
+                            gm_ch = kp * vgst * lmod;
+                            gds_ch = 0.5 * kp * vgst * vgst * lam;
+                        } else {
+                            id_ch = kp * (vgst - 0.5 * vds) * vds * lmod;
+                            gm_ch = kp * vds * lmod;
+                            gds_ch = kp * ((vgst - vds) * lmod + (vgst - 0.5 * vds) * vds * lam);
+                        }
+                    }
+                } else {
+                    const double va = -vds, vgdt = (vgs - vds) - vto;
+                    if (vgdt > 0.0) {
+                        const double lmod = 1.0 + lam * va;
+                        double id_rev, gm_rev, gds_rev;
+                        if (vgdt <= va) {
+                            id_rev = 0.5 * kp * vgdt * vgdt * lmod;
+                            gm_rev = kp * vgdt * lmod;
+                            gds_rev = 0.5 * kp * vgdt * vgdt * lam;
+                        } else {
+                            id_rev = kp * (vgdt - 0.5 * va) * va * lmod;
+                            gm_rev = kp * va * lmod;
+                            gds_rev = kp * ((vgdt - va) * lmod + (vgdt - 0.5 * va) * va * lam);
+                        }
+                        id_ch = -id_rev;
+                        gm_ch = -gm_rev;
+                        gds_ch = gds_rev + gm_rev;
+                    }
+                }
+                double i_bd = 0.0, g_bd = 0.0;
+                if (is_bd > 0.0) {
+                    const double n_bd = p[4] > 0.0 ? p[4] : 1.0, vt_bd = n_bd * VT;
+                    const double ebd = expCutoff(-vds / vt_bd);
+                    i_bd = -is_bd * (ebd - 1.0);
+                    g_bd = is_bd * ebd / vt_bd;
+                }
+                i[k] = id_ch + i_bd + g * vds;
+                i[k + 1] = g * vgs;
+                if (Jo) {
+                    Jo[k * nv + k] = gds_ch + g_bd + g; Jo[k * nv + k + 1] = gm_ch;
+                    Jo[(k + 1) * nv + k] = 0.0;        Jo[(k + 1) * nv + k + 1] = g;
+                }
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 4)) != 0) if (d.kind == 4) {
                 const double vpk = vv[k], vgk = vv[k + 1], mu = p[0], ex = p[1], kg1 = p[2], kp = p[3], kvb = p[4], isg = p[5], ng = p[6];
                 if (vpk <= 0.0) {
@@ -3002,9 +3833,9 @@ private:
                 } else {
                     double sv = std::sqrt(kvb + vpk * vpk);
                     double a = kp * (1.0 / mu + vgk / sv), l1p = 0.0, sig = 0.0;
-                    if (a > 50.0) { double ea = std::exp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
-                    else if (a < -50.0) { double ea = std::exp(a); l1p = ea; sig = ea / (1.0 + ea); }
-                    else { double ea = std::exp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
+                    if (a > 50.0) { double ea = fastExp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
+                    else if (a < -50.0) { double ea = fastExp(a); l1p = ea; sig = ea / (1.0 + ea); }
+                    else { double ea = fastExp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
                     double e1 = (vpk / kp) * l1p;
                     if (e1 <= 1e-30) {
                         i[k] = g * vpk;
@@ -3035,18 +3866,19 @@ private:
             if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (d.kind == 6) {
                 double vt = p[1] * VT, e = expCutoff(vv[k] / vt);
                 i[k] = p[0] * (e - 1.0) + g * vv[k];
-                double xc = std::pow(std::max(p[10], 0.0) / p[3], p[6]), gldr = 1.0 / p[4] + xc / (p[5] + p[9] * xc);
+                const double u_eff = (p[13] > 0.0 && p[11] > 0.0 && p[12] > 0.0) ? ((1.0 - p[13]) * p[10] + p[13] * p[14]) : p[10];
+                double xc = std::pow(std::max(u_eff, 0.0) / p[3], p[6]), gldr = 1.0 / p[4] + xc / (p[5] + p[9] * xc);
                 i[k + 1] = gldr * vv[k + 1];
                 if (Jo) { Jo[k * nv + k] = p[0] * e / vt + g; Jo[k * nv + k + 1] = 0.0; Jo[(k + 1) * nv + k] = 0.0; Jo[(k + 1) * nv + k + 1] = gldr; }
                 continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 7)) != 0) if (d.kind == 7) {
-                const double ec_mv = p[0], r_in = p[1], i_max = p[2], alpha = std::log(10.0) / (20.0 * ec_mv);
-                double av = alpha * vv[k + 1], arg = std::max(-10.0, std::min(10.0, av)), gain = std::exp(arg);
+                const double ec_mv = p[0], r_in = p[1], i_max = p[2], alpha = fastLog(10.0) / (20.0 * ec_mv);
+                double av = alpha * vv[k + 1], arg = std::max(-10.0, std::min(10.0, av)), gain = fastExp(arg);
                 double iin = vv[k] / r_in, iraw = -iin * gain;
                 i[k] = iin; if (Jo) Jo[k * nv + k] = 1.0 / r_in;
                 if (i_max > 0.0) {
-                    double th = std::tanh(iraw / i_max), sech2 = 1.0 - th * th;
+                    double th = fastTanh(iraw / i_max), sech2 = 1.0 - th * th;
                     i[k + 1] = i_max * th;
                     if (Jo) { Jo[(k + 1) * nv + k] = -(gain / r_in) * sech2; Jo[(k + 1) * nv + k + 1] = (av > -10.0 && av < 10.0) ? (-iin * gain * alpha) * sech2 : 0.0; }
                 } else {
@@ -3058,7 +3890,7 @@ private:
             if constexpr ((GMK_DEV_MASK & (1u << 8)) != 0) if (d.kind == 8) {
                 const double vt_o = p[0], is_a = p[1], n_a = p[2], vt_a = n_a * VT;
                 double ea = expCutoff(vv[k + 1] / vt_a), i_abc = is_a * (ea - 1.0) + g * vv[k + 1], g_abc = is_a * ea / vt_a + g;
-                double arg = std::max(-50.0, std::min(50.0, vv[k] / (2.0 * vt_o))), th = std::tanh(arg), sech2 = 1.0 - th * th;
+                double arg = std::max(-50.0, std::min(50.0, vv[k] / (2.0 * vt_o))), th = fastTanh(arg), sech2 = 1.0 - th * th;
                 i[k] = -i_abc * th; i[k + 1] = i_abc;
                 if (Jo) { Jo[k * nv + k] = -i_abc * sech2 / (2.0 * vt_o); Jo[k * nv + k + 1] = -g_abc * th; Jo[(k + 1) * nv + k + 1] = g_abc; }
                 continue;
@@ -3068,9 +3900,9 @@ private:
                 if (vpk <= 0.0 || vg2k <= 1e-6) { i[k] = g * vpk; if (Jo) Jo[k * nv + k] = g; }
                 else {
                     double a = kp * (1.0 / mu + vg1k / vg2k), ea, l1p, sig;
-                    if (a > 50.0) { ea = std::exp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
-                    else if (a < -50.0) { ea = std::exp(a); l1p = ea; sig = ea / (1.0 + ea); }
-                    else { ea = std::exp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
+                    if (a > 50.0) { ea = fastExp(-a); l1p = a + std::log1p(ea); sig = 1.0 / (1.0 + ea); }
+                    else if (a < -50.0) { ea = fastExp(a); l1p = ea; sig = ea / (1.0 + ea); }
+                    else { ea = fastExp(a); l1p = std::log1p(ea); sig = ea / (1.0 + ea); }
                     double e1 = (vg2k / kp) * l1p;
                     if (e1 <= 1e-30) { i[k] = g * vpk; if (Jo) Jo[k * nv + k] = g; }
                     else {
@@ -3084,7 +3916,7 @@ private:
                 if (vg2k <= 0.0 || (vg2k / mu + vg1k) <= 1e-30) { i[k + 1] = g * vg2k; if (Jo) Jo[(k + 1) * nv + k + 1] = g; }
                 else {
                     double u2 = vg2k / mu + vg1k, pu2 = (ex == 1.5 ? u2 * std::sqrt(u2) : std::pow(u2, ex)) / kg2, du2 = ex * pu2 / u2;
-                    const double sg = vg2k < 0.5 ? std::tanh(vg2k * 100.0) : 1.0;
+                    const double sg = vg2k < 0.5 ? fastTanh(vg2k * 100.0) : 1.0;
                     const double dsg = vg2k < 0.5 ? 100.0 * (1.0 - sg * sg) : 0.0;
                     i[k + 1] = pu2 * sg + g * vg2k;
                     if (Jo) { Jo[(k + 1) * nv + k + 1] = du2 * sg / mu + pu2 * dsg + g; Jo[(k + 1) * nv + k + 2] = du2 * sg; }
@@ -3096,7 +3928,7 @@ private:
             }
             if constexpr ((GMK_DEV_MASK & (1u << 5)) != 0) if (d.kind == 5) {
                 const double a0 = p[0], vsl = p[1];
-                double th = std::tanh(std::max(-50.0, std::min(50.0, a0 * vv[k] / vsl)));
+                double th = fastTanh(std::max(-50.0, std::min(50.0, a0 * vv[k] / vsl)));
                 i[k] = -vsl * th;
                 if (Jo) Jo[k * nv + k] = -a0 * (1.0 - th * th);
                 const double e = vv[k + 1] - p[2], lim = kAwSpan * p[3];     // anti-windup, same as dk_engine.py (AW_SPAN, AW_OVER 0.5)
@@ -3109,7 +3941,7 @@ private:
             }
             if constexpr ((GMK_DEV_MASK & (1u << 10)) != 0) if (d.kind == 10) {
                 const double vmid = p[0], vhalf = p[1];
-                double th = std::tanh(std::max(-50.0, std::min(50.0, (vv[k] - vmid) / vhalf)));
+                double th = fastTanh(std::max(-50.0, std::min(50.0, (vv[k] - vmid) / vhalf)));
                 i[k] = -(vmid + vhalf * th);
                 if (Jo) Jo[k * nv + k] = -(1.0 - th * th);
                 continue;
@@ -3176,6 +4008,15 @@ private:
                 vnew[k] = pnjlim(a, vold[k], vt, vcrit[k]); vnew[k + 1] = pnjlim(b, vold[k + 1], vt, vcrit[k + 1]);
                 hit |= (vnew[k] != a) || (vnew[k + 1] != b); continue;
             }
+            if constexpr ((GMK_DEV_MASK & (1u << 11)) != 0) if (d.kind == 11) {
+                if (p[3] > 0.0) {
+                    const double n_bd = p[4] > 0.0 ? p[4] : 1.0, vt = n_bd * VT;
+                    const double vbd_n = -vnew[k], vbd_o = -vold[k];
+                    const double vbd_l = pnjlim(vbd_n, vbd_o, vt, vcrit[k]);
+                    if (vbd_l != vbd_n) { vnew[k] = -vbd_l; hit = true; }
+                }
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 4)) != 0) if (d.kind == 4) {
                 if (p[5] > 0.0 && !(p[7] > 0.0)) {
                     double vt = p[6] * VT, b = vnew[k + 1];
@@ -3223,7 +4064,7 @@ private:
         const double a = (vv + l0) / ls;
         if (l0 == 0.0 && std::fabs(a) < 1.0) { double shm, chm; sinhCoshM1(a, shm, chm); gk = chm / L; return ls / L * shm; }
         const double a0 = std::max(-50.0, std::min(50.0, l0 / ls)), c0 = (l0 == 0.0) ? 1.0 : std::cosh(a0), s0 = (l0 == 0.0) ? 0.0 : std::sinh(a0);
-        const double ac = std::max(-50.0, std::min(50.0, a)); double ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = std::exp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
+        const double ac = std::max(-50.0, std::min(50.0, a)); double ch, sh; if (std::fabs(ac) >= 1.0) { const double e_ = fastExp(ac), ei_ = 1.0 / e_; ch = 0.5 * (e_ + ei_); sh = 0.5 * (e_ - ei_) + (a - ac) * ch; } else { ch = std::cosh(ac); sh = std::sinh(ac) + (a - ac) * ch; }
         gk = (ch - c0) / L;
         return ls / L * (sh - s0) - c0 * vv / L;
     }
@@ -3518,6 +4359,11 @@ private:
             Jm[0] = j00; Jm[1] = j01; Jm[2] = f; Jm[3] = j11;
             invd[0] = 1.0 / j00; invd[1] = 1.0 / j11; luValid = true; return;
         }
+#if defined(GMK_KMT_AVX2)
+        if constexpr (N >= 9 && N <= 16) {
+            if (hasAvx2) { refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); luValid = true; return; }
+        }
+#endif
         if constexpr (N >= 3) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
         const int* __restrict bz = bsz.data();
         for (int q = 0; q < n; ++q) {
@@ -3563,7 +4409,7 @@ private:
             if (devdc.size() != dev.size()) return;
             for (size_t i = 0; i < dev.size(); ++i) {
                 if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (dev[i].kind == 2) std::swap(dev[i].p[4], devdc[i].p[4]);
-                if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) std::swap(dev[i].p[10], devdc[i].p[10]);
+                if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) { std::swap(dev[i].p[10], devdc[i].p[10]); std::swap(dev[i].p[14], devdc[i].p[14]); }
             }
         }
     }
@@ -3661,6 +4507,11 @@ private:
             b[0] = (b[0] - Jm[1] * b[1]) * invd[0];
             return;
         }
+#if defined(GMK_KMT_AVX2)
+        if constexpr (N >= 9 && N <= 16) {
+            if (hasAvx2) { luSolve1Col_avx2<N>(JluCol, jpiv.data(), invd.data(), b); return; }
+        }
+#endif
         if constexpr (N >= 3) { luSolveSmall<N>(Jm, b, std::make_integer_sequence<int, N>{}); return; }
         for (int k = 0; k < n; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
         for (int i = 0; i < n; ++i) { double acc = b[i]; for (int j = 0; j < i; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc; }
@@ -3717,7 +4568,7 @@ private:
         const int n = N ? N : nv;
         if (wiOk) {
 #if defined(GMK_KMT_AVX2)
-            if constexpr (N >= 1 && N <= 8) {
+            if constexpr (N >= 1 && N <= 16) {
                 if (hasAvx2) gemvT_N_avx2<N>(WiT, dv.data(), dRef.data());
                 else {
                     const double* __restrict W = Wi.data(); const double* __restrict x = dv.data(); double* __restrict y = dRef.data();
@@ -3741,7 +4592,7 @@ private:
         }
         if (wiOk) {
 #if defined(GMK_KMT_AVX2)
-            if constexpr (N >= 1 && N <= 8) {
+            if constexpr (N >= 1 && N <= 16) {
                 if (hasAvx2) gemvT_N_avx2<N>(WiKT, gtmp.data(), rRef.data());
                 else {
                     const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
@@ -3759,7 +4610,7 @@ private:
         }
         else {
 #if defined(GMK_KMT_AVX2)
-            if constexpr (N >= 1 && N <= 8) {
+            if constexpr (N >= 1 && N <= 16) {
                 if (hasAvx2) gemvT_N_avx2<N>(KmT, gtmp.data(), rRef.data());
                 else for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
             } else {
@@ -3773,7 +4624,30 @@ private:
         for (int q = 0; q < n; ++q) m2 = std::max(m2, std::fabs(rRef[q]));
         if (!(m2 <= 0.25 * m1) || !(m2 * m2 <= 1e-3 * stepTol * m1)) return false;
         for (int q = 0; q < n; ++q) dv[q] = dRef[q] + rRef[q];
-        if (!wiOk) {                                                           // reused at least once: the next samples multiply instead of substituting
+        if (!wiOk && ++keepHits >= 2) {                                        // reused twice in a row: build Wi / WiK (next samples multiply instead of substituting)
+#if defined(GMK_KMT_AVX2)
+            if constexpr (N >= 9 && N <= 16) {
+                if (hasAvx2) {
+                    alignas(32) double B4[N * 4];
+                    for (int j0 = 0; j0 < N; j0 += 4) {
+                        const int nb = (j0 + 4 <= N) ? 4 : (N - j0);
+                        std::memset(B4, 0, sizeof(B4));
+                        for (int c = 0; c < nb; ++c) B4[(j0 + c) * 4 + c] = 1.0;
+                        luSolve4Col_avx2<N>(JluCol, jpiv.data(), invd.data(), B4);
+                        for (int q = 0; q < N; ++q)
+                            for (int c = 0; c < nb; ++c) Wi[q * N + j0 + c] = B4[q * 4 + c];
+                        for (int q = 0; q < N; ++q)
+                            for (int c = 0; c < nb; ++c) B4[q * 4 + c] = Km[q * N + j0 + c];
+                        luSolve4Col_avx2<N>(JluCol, jpiv.data(), invd.data(), B4);
+                        for (int q = 0; q < N; ++q)
+                            for (int c = 0; c < nb; ++c) WiK[q * N + j0 + c] = B4[q * 4 + c];
+                    }
+                    wiOk = true;
+                    syncWiT();
+                    return true;
+                }
+            }
+#endif
             for (int j = 0; j < n; ++j) {
                 for (int q = 0; q < n; ++q) dRef[q] = q == j ? 1.0 : 0.0;
                 luSolveN<N>(dRef.data()); for (int q = 0; q < n; ++q) Wi[q * n + j] = dRef[q];
@@ -3789,7 +4663,7 @@ private:
     template <int N> bool tryKeptN(double stepTol) noexcept {
         if (keepWait > 0) { --keepWait; return false; }
         if (solveKeptN<N>(stepTol)) { keepBack = 1; return true; }
-        keepWait = keepBack; keepBack = std::min(2 * keepBack, 16);
+        keepHits = 0; keepWait = keepBack; keepBack = std::min(2 * keepBack, 16);
         return false;
     }
 
@@ -3812,7 +4686,7 @@ private:
             const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
 #if defined(GMK_KMT_AVX2)
-            if constexpr (N >= 1 && N <= 8) {
+            if constexpr (N >= 1 && N <= 16) {
                 if (hasAvx2) gemvT_N_avx2<N>(KmT, cur.data(), gtmp.data());
                 else {
                     const double* __restrict Km_ = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
@@ -3838,7 +4712,7 @@ private:
                 if (it != 1 || damped || stepTol <= 0.0 || !luValid || !jfOk || !tryKeptN<N>(stepTol)) {
                     refreshJN<N>();
                     std::memcpy(Jf.data(), Ji.data(), sizeof(double) * size_t(n) * size_t(n));
-                    jfOk = true; wiOk = false; luSolveN<N>(dv.data());
+                    jfOk = true; wiOk = false; keepHits = 0; luSolveN<N>(dv.data());
                 }
             } else luSolveN<N>(dv.data());
             for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];
@@ -3881,7 +4755,7 @@ private:
 
     bool dc() {
         ++dcCalls;
-        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) d.p[10] = 0.0; }
+        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } }
         rebuild(0.0); luValid = false;
         std::fill(v.begin(), v.end(), 0.0);
         bool ok = nv == 0;
@@ -3899,7 +4773,15 @@ private:
         bool settled = false;
         for (int it = 0; it < 100 && !settled; ++it) {
             double dm = 0;
-            for (auto& d : dev) if (d.kind == 6) { const double ic = std::max(cur[d.k], 0.0); dm = std::max(dm, std::fabs(ic - d.p[10])); d.p[10] = ic; }
+            for (auto& d : dev) if (d.kind == 6) {
+                const double ic = std::max(cur[d.k], 0.0);
+                dm = std::max(dm, std::fabs(ic - d.p[10]));
+                d.p[10] = ic;
+                if (d.p[13] > 0.0 && d.p[11] > 0.0 && d.p[12] > 0.0) {
+                    dm = std::max(dm, std::fabs(ic - d.p[14]));
+                    d.p[14] = ic;
+                }
+            }
             if (dm < 1e-12) { settled = true; break; }
             luValid = false; ok &= dcNewton(pin.data());
             eval(v.data(), cur.data(), nullptr);
@@ -3916,6 +4798,144 @@ private:
         sdc = s; devdc = dev;
         buildLinear();
         return ok;
+    }
+};
+
+
+// Hard clipping without audible aliasing at 2x-4x (N7; measurements: gearmodkit/evidence/n7_clip_20261225). OFF unless `steps` > 0 is set before prepare(): then the circuit is
+// solved on `steps` TR-BDF2 steps inside every sample, and the output is the mean over a triangle two samples wide, its droop undone up to 20 kHz by five taps.
+//   gmkdk::InnerSteps m; m.steps = 5;  m.prepare(cfg, 2 * 48000.0, pots);  y = m.process(u);   // 5 at 2x or 3 at 4x; y is latency() samples late (0 when off)
+// Two solves per step. TR-BDF2 with gamma = 2 - sqrt 2 is L-stable (the trapezoidal rule is not: it turns clipped stages chaotic) and both of its stages use the same matrices:
+// Bonaventura, Della Rocca, MOX report 50/2020, eq. (1), (2). A Model holds s = K q + q' after a solve and s2 = K q - q', and a solve reads s = K x (the known part of the stage's q).
+// prepare() allocates; process(), processStereo(), setPotsRt(), resetStatesToDC() do not. Costs 2 x steps solves per sample (turn it on only for a circuit that needs it). Two hard clippers in series far past their rails need more steps than that.
+// Meant for 88.2 kHz and up. A port table is not used while on (tables belong to one rate).
+class InnerSteps {
+public:
+    static constexpr int kMaxSteps = 8;
+    int steps = 0;                                                    // set before prepare(); 0 = off = Model bit for bit
+    Model model;
+
+    InnerSteps() = default;
+    InnerSteps(const InnerSteps&) = delete;
+    InnerSteps& operator=(const InnerSteps&) = delete;
+    InnerSteps(InnerSteps&&) = delete;
+    InnerSteps& operator=(InnerSteps&&) = delete;
+
+    void prepare(const Config& cfg, double sampleRate, const double* potx = nullptr) {
+        n = steps < 0 ? 0 : steps > kMaxSteps ? kMaxSteps : steps;
+        leaf.clear();
+        model.prepare(cfg, n ? sampleRate * n / kGamma : sampleRate, potx);
+        if (n == 0) return;
+        model.setTable(false);
+        if (model.hasChain) for (auto& st : model.subStages) addLeaf(st); else addLeaf(model);
+        const int P = 2 * n;
+        for (int i = 0; i <= P; ++i) {                                // node times in samples; input there by a 12-tap Kaiser (beta 7) sinc; weights of a piecewise linear y under the two halves of the triangle
+            at[i] = ((i >> 1) + ((i & 1) ? kGamma : 0.0)) / n; w0[i] = w1[i] = 0.0;
+            double sum = 0.0;
+            for (int k = 0; k < kTaps; ++k) {
+                const double d = (k - (kHalf - 1)) - at[i], a = d / kHalf, x = 3.14159265358979323846 * d;
+                tap[i][k] = (std::fabs(a) < 1.0 ? bessel0(7.0 * std::sqrt(1.0 - a * a)) : 0.0) * (std::fabs(d) < 1e-12 ? 1.0 : std::sin(x) / x); sum += tap[i][k];
+            }
+            for (int k = 0; k < kTaps; ++k) tap[i][k] /= sum;
+        }
+        for (int i = 0; i < P; ++i) {
+            const double a = at[i], b = at[i + 1], h = b - a, l = h * (2 * a + b) / 6, r = h * (a + 2 * b) / 6;
+            w1[i] += l; w1[i + 1] += r; w0[i] += h / 2 - l; w0[i + 1] += h / 2 - r;
+        }
+        const double wHi = 2 * 3.14159265358979323846 * std::min(20000.0 / sampleRate, 0.25), wLo = 0.7 * wHi;       // the taps are exact at 0, 0.7 and 1 x this
+        const double a = 2 * (std::cos(wLo) - 1), b = 2 * (std::cos(2 * wLo) - 1), c = 2 * (std::cos(wHi) - 1), d = 2 * (std::cos(2 * wHi) - 1);
+        const double p = 1 / meanGain(wLo) - 1, q = 1 / meanGain(wHi) - 1, det = a * d - b * c;
+        f1 = (p * d - b * q) / det; f2 = (a * q - c * p) / det; f0 = 1 - 2 * f1 - 2 * f2;
+        resetStatesToDC();
+    }
+    int latency() const noexcept { return n ? kHalf + 2 : 0; }
+    double dcOutOffset() const noexcept { return model.dcOutOffset(); }
+    void setRtMode(bool on) noexcept { model.setRtMode(on); }
+    void setPotsRt(const double* potx) noexcept { model.setPotsRt(potx); }
+    void setPots(const double* potx, bool allowRebuild = true) { model.setPots(potx, allowRebuild); }
+    void resetToDC() noexcept { resetStatesToDC(); }
+    void resetStatesToDC() noexcept {
+        model.resetStatesToDC();
+        if (n == 0) return;
+        for (auto& l : leaf) l.m->s2 = l.m->s;                        // q' = 0 (same size: no allocation)
+        for (double& q : x) q = 0.0;
+        pos = 0; last = model.hasChain ? model.subStages.back().ydc - model.subStages.back().dcOutOff : model.ydc;
+        carry = 0.0; for (int i = 0; i <= 2 * n; ++i) carry += w1[i] * last;
+        for (double& q : out) q = last;
+    }
+
+    double process(double u) noexcept {
+        if (n == 0) return model.process(u);
+        push(u); double m0 = w0[0] * last, m1 = w1[0] * last;
+        for (int i = 1; i <= 2 * n; ++i) {
+            before(i); last = model.process(input(i)); after(i);
+            m0 += w0[i] * last; m1 += w1[i] * last;
+        }
+        return finish(m0, m1);
+    }
+    void processStereo(InnerSteps& R, double uL, double uR, double& yL, double& yR) noexcept {
+        if (n == 0 && R.n == 0) { model.processStereo(R.model, uL, uR, yL, yR); return; }
+        if (n != R.n) { yL = process(uL); yR = R.process(uR); return; }
+        push(uL); R.push(uR); double l0 = w0[0] * last, l1 = w1[0] * last, r0 = R.w0[0] * R.last, r1 = R.w1[0] * R.last;
+        for (int i = 1; i <= 2 * n; ++i) {
+            before(i); R.before(i); model.processStereo(R.model, input(i), R.input(i), last, R.last); after(i); R.after(i);
+            l0 += w0[i] * last; l1 += w1[i] * last; r0 += R.w0[i] * R.last; r1 += R.w1[i] * R.last;
+        }
+        yL = finish(l0, l1); yR = R.finish(r0, r1);
+    }
+
+private:
+    static constexpr int kTaps = 12, kHalf = kTaps / 2;
+    static constexpr double kRoot2 = 1.41421356237309504880, kGamma = 2.0 - kRoot2, kR = (kRoot2 / 4) / (kGamma / 2);      // kR: weight of q' of the first two stages over that of the third
+    struct Leaf { Model* m; std::vector<double> s0, d0, mem, mem0, mem2, mem20; const double* at; };      // one circuit of a chain; s0, d0 = K q + q' and q' at the start of the step
+    int n = 0, pos = 0; bool lost = false;
+    std::vector<Leaf> leaf;
+    double at[2 * kMaxSteps + 1]{}, w0[2 * kMaxSteps + 1]{}, w1[2 * kMaxSteps + 1]{}, tap[2 * kMaxSteps + 1][kTaps]{};
+    double f0 = 1.0, f1 = 0.0, f2 = 0.0, x[2 * kTaps]{}, out[5]{}, last = 0.0, carry = 0.0;
+
+    static double bessel0(double z) noexcept { double t = 1.0, s = 1.0; for (int k = 1; k < 40; ++k) { t *= (z / (2 * k)) * (z / (2 * k)); s += t; } return s; }
+    double meanGain(double w) const noexcept { double g = 0.0; for (int i = 0; i <= 2 * n; ++i) g += w0[i] * std::cos(w * at[i]) + w1[i] * std::cos(w * (1 - at[i])); return g; }
+    void addLeaf(Model& m) { const size_t k = size_t(m.ns), d = m.dev.size(); leaf.push_back({&m, std::vector<double>(k), std::vector<double>(k), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), nullptr}); }
+    static double* memory(Dev& d) noexcept { return d.kind == 6 ? &d.p[10] : d.kind == 2 && d.p[3] > 0.0 ? &d.p[4] : nullptr; }      // devices with a clock of their own: opto cell, core with HYST
+    static double* memory2(Dev& d) noexcept { return d.kind == 6 && d.p[13] > 0.0 ? &d.p[14] : nullptr; }                             // secondary opto cell (VTL5C2 dual-tau)
+    void push(double u) noexcept { x[pos] = x[pos + kTaps] = u; pos = pos + 1 == kTaps ? 0 : pos + 1; }
+    double input(int i) const noexcept { double a = 0.0; const double* q = x + pos; for (int k = 0; k < kTaps; ++k) a += tap[i][k] * q[k]; return a; }
+    double finish(double m0, double m1) noexcept {
+        const double z = carry + m0; carry = m1;
+        for (int i = 0; i < 4; ++i) out[i] = out[i + 1];
+        out[4] = z; return f0 * out[2] + f1 * (out[1] + out[3]) + f2 * (out[0] + out[4]);
+    }
+    void before(int i) noexcept {
+        for (auto& l : leaf) {
+            Model& m = *l.m; const size_t k = l.s0.size();
+            if (i & 1) {                                              // stage 1: the trapezoidal rule over gamma x step, from the state as it is
+                for (size_t a = 0; a < k; ++a) { l.s0[a] = m.s[a]; l.d0[a] = 0.5 * (m.s[a] - m.s2[a]); }
+                for (size_t a = 0; a < m.dev.size(); ++a) {
+                    if (const double* q = memory(m.dev[a])) l.mem0[a] = *q;
+                    if (const double* q = memory2(m.dev[a])) l.mem20[a] = *q;
+                }
+            } else {                                                  // stage 2: BDF2 to the end of the step
+                if (!lost) for (size_t a = 0; a < k; ++a) m.s[a] = l.s0[a] - l.d0[a] + kR * (l.d0[a] + 0.5 * (m.s[a] - m.s2[a]));
+                for (size_t a = 0; a < m.dev.size(); ++a) {
+                    if (const double* q = memory(m.dev[a])) l.mem[a] = *q;
+                    if (const double* q = memory2(m.dev[a])) l.mem2[a] = *q;
+                }
+            }
+            l.at = m.s.data();
+        }
+        if (i & 1) lost = false;
+    }
+    void after(int i) noexcept {
+        for (auto& l : leaf) lost |= !l.s0.empty() && l.m->s.data() == l.at;                         // a refused solve does not swap s and s2
+        if (i & 1) return;
+        for (auto& l : leaf) {
+            Model& m = *l.m;
+            if (lost) for (size_t a = 0; a < l.s0.size(); ++a) { m.s[a] = l.s0[a]; m.s2[a] = l.s0[a] - 2 * l.d0[a]; }       // back to the start of the step: same rule as Model, keep the last good state
+            for (size_t a = 0; a < m.dev.size(); ++a) {
+                if (double* q = memory(m.dev[a])) *q = lost ? l.mem0[a] : l.mem[a] + (1 - kGamma) / kGamma * (*q - l.mem[a]);       // the Model's clock ran gamma x step; this stage is (1 - gamma) x step long
+                if (double* q = memory2(m.dev[a])) *q = lost ? l.mem20[a] : l.mem2[a] + (1 - kGamma) / kGamma * (*q - l.mem2[a]);
+            }
+        }
     }
 };
 

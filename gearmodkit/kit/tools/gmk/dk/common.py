@@ -1,5 +1,5 @@
 """gmk.dk.common — Shared helpers for DK setup, emit, bridge, and partition."""
-import fnmatch, math, os, shutil
+import sys, fnmatch, math, os, shutil
 from gmk.core import KIT, sha
 import audit_netlist, check_sync
 
@@ -99,8 +99,12 @@ def _merge_cfgs_set(cfg_str, set_str):
     return ';'.join(out)
 
 
-def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
-    import numpy as np
+def pots_live(name, pots):
+    """above kMaxSmwPots (templates/dk_rt/02_model_core.h) setPotsRt keeps the old value: the knobs of the plugin would stand still"""
+    if len(pots) > 32: sys.exit(f'FAIL {len(pots)} pot elements in config {name}: the runtime keeps 32 live, the knobs would stand still. Lock those that are no knob of the product (`100k@0.3`)')
+
+def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0, temp_c=27.0):
+    import numpy as np, dk_engine as dk
     m = S['m']; model = S['model']
     tri = lambda Mx: [(i, j, float(Mx[i, j])) for i, j in zip(*np.nonzero(Mx))]
     fmt = lambda T: '{' + ','.join(f'{{{i},{j},{v!r}}}' for i, j, v in T) + '}'
@@ -119,16 +123,20 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0):
         grp = base[:-1] if base[-1].isalpha() and len(base) > 2 and base[-2].isdigit() else base
         tot = check_sync.si(rows[base][1].split('@')[0])
         pots.append((ia, ib, tot, 1 if e[1].endswith('.HI') else 0, groups.index(grp)))
+    pots_live(name, pots)
     devs = []; dev_mask = 0
     for dv in S['devs']:
         p = dv['p']
         if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p)
-        elif dv['kind'] == 'D': kind, pv = 0, [p['IS'], p['N'], p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
+        elif dv['kind'] == 'D':
+            is_eff, n_eff = dk.diode_is_at(p['IS'], p['N'], temp_c, p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
+            kind, pv = 0, [is_eff, n_eff, p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
         elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
+        elif dv['kind'] == 'M': kind, pv = 11, [p[k_] for k_ in ('KP', 'VTO', 'LAMBDA')] + [p.get('IS_BD', 0.0), p.get('N_BD', 1.0)]
         elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')]
         elif dv['kind'] == 'OPAMP': kind, pv = 5, [p['A0'], p['VSL'], p['VMID'], p['VHALF']]
         elif dv['kind'] == 'OPAMP_O': kind, pv = 10, [p['VMID'], p['VHALF']]
-        elif dv['kind'] == 'OPTO': kind, pv = 6, [p[k_] for k_ in ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R')] + [p.get('R_MIN', 0.0), 0.0]
+        elif dv['kind'] == 'OPTO': kind, pv = 6, [p[k_] for k_ in ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R')] + [p.get('R_MIN', 0.0), 0.0, p.get('TAU_A2', 0.0), p.get('TAU_R2', 0.0), p.get('W2', 0.0), 0.0]
         elif dv['kind'] == 'VCA': kind, pv = 7, [p[k_] for k_ in ('EC_MV', 'R_IN', 'I_MAX')]
         elif dv['kind'] == 'OTA': kind, pv = 8, [p[k_] for k_ in ('VT_OTA', 'IS_ABC', 'N_ABC')]
         elif dv['kind'] == 'PENTODE': kind, pv = 9, pentode_params(p)

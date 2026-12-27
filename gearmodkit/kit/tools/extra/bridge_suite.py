@@ -4,7 +4,9 @@ Per circuit: dk bridge -> dsp/run.py check -> audit-4b (product Engine vs Oracle
 Usage: python3 bridge_suite.py [--only name,..] [--os 8] [--keep DIR] [--null -60]   (needs g++, scipy, numpy; ngspice not needed)"""
 import os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(os.path.dirname(HERE)); ROOT = os.path.dirname(KIT)
-GMK = os.path.join(KIT, 'tools', 'gmk.py'); FX = os.path.join(ROOT, 'fixtures', 'bridge_suite'); BASE = os.path.join(ROOT, 'VDL_COMP_DSP_Base_1_0_4')
+sys.path.insert(0, os.path.join(KIT, 'tools'))
+from gmk.core import resolve_vdl_base
+GMK = os.path.join(KIT, 'tools', 'gmk.py'); FX = os.path.join(ROOT, 'fixtures', 'bridge_suite'); BASE = resolve_vdl_base(ROOT)
 # name: (in, out, --set, audit levels, audit freqs, --vfs-out V = full scale above the output peak at the last level: the plugin clamps at 16 full scales)
 SUITE = {'ce_bjt': ('IN', 'OUT', '', '-20,-6', '1000,5000', '4'), 'jfet_cs': ('IN', 'OUT', '', '-20,-6', '1000,5000', '2'),
          'xfmr_amp': ('IN', 'SEC', '', '-10,6', '1000,5000', '40'), 'opto_comp': ('IN', 'OUT', '', '-10,10', '1000,5000', '4'),

@@ -1,10 +1,10 @@
 """gmk.gate.wrapper_gate — the plugin against Engine. verify-cpp, audit-4b, os-pick and cpu all drive Engine; a gain in PluginProcessor.cpp showed nowhere and was released.
 tools/extra/wrapper_check.py runs the kit's callback_rt on the built plugin and writes evidence/wrapper.txt; `check --release` reads it here."""
 import glob, hashlib, os, re, shlex
-from gmk.core import KIT, parse_dsp_stamp, read_text, tool_cmd
+from gmk.core import KIT, parse_dsp_stamp, read_text, resolve_vdl_base, tool_cmd
 from gmk.gate.validators import hph_files, vst3_sha
 
-HARNESS = [os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'tests', f) for f in ('callback_rt.cpp', 'rt_guard.h', 'knob_check.h')]
+HARNESS = [os.path.join(resolve_vdl_base(), 'tests', f) for f in ('callback_rt.cpp', 'rt_guard.h', 'knob_check.h')]
 SAME = re.compile(r'^PLUGIN = ENGINE to the last bit: ([1-9]\d*) settings of [1-9]\d* control\(s\), stereo and mono, latency \d+$', re.M)
 
 KNOBS = re.compile(r'^KNOBS do what their names say: (?:\w+, )*bypass, [1-9]\d* settings away from the defaults$', re.M)      # E1 H5: Drive, Output and Mix were measured at their defaults only
@@ -27,7 +27,7 @@ def _validate_wrapper(body, bn):
 
 def _bridge_dirs(root):
     """The dsp/source folders of the plugins that `dk bridge` made here"""
-    return sorted({os.path.dirname(f) for f in glob.glob(os.path.join(glob.escape(root), '**', 'CompModel.h'), recursive=True) if not _left_out(root, f) and 'GMK_DK_BRIDGE' in read_text(f)[:400]})
+    return sorted({os.path.dirname(f) for f in glob.glob(os.path.join(glob.escape(root), '**', 'CompModel.h'), recursive=True) if not _left_out(root, f) and 'GMK_DK_BRIDGE' in read_text(f)})
 
 def _left_out(root, f): return {'superseded', 'fixtures', 'build'} & set(os.path.relpath(f, root).replace('\\', '/').split('/'))
 
@@ -47,7 +47,8 @@ def _wrapper_gate(root, cur_dsp=None):
     files = wrapper_files(root)
     if not files: return 1, [f'nothing shows that the plugin does what Engine does: {how}']
     bad, made = [], set()
-    loose = [r for d in dirs for f in sorted(os.listdir(d)) if '.bak-' not in f and f[0] != '.' and os.path.isfile(os.path.join(d, f)) for r in [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')] if r not in (cur_dsp or {})]
+    _src_exts = ('.cpp', '.cc', '.cxx', '.h', '.hpp')
+    loose = [r for d in dirs for f in sorted(os.listdir(d)) if (f.lower().endswith(_src_exts) or ('.bak-' not in f and f[0] != '.')) and os.path.isfile(os.path.join(d, f)) for r in [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')] if r not in (cur_dsp or {})]
     if cur_dsp is not None and loose: bad.append(f'Gate `dsp_src:` does not list {", ".join(loose[:4])}: an edit there would go unseen (write `- dsp_src: dsp/source/*`)')
     for f in files:
         bn = os.path.relpath(f, root).replace(os.sep, '/'); body = read_text(f); bad += _validate_wrapper(body, bn)

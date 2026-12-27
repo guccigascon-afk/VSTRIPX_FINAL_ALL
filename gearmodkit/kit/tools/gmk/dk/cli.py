@@ -6,7 +6,7 @@ from gmk.core import (
     find_ledger, gate_cfg, read_text, setpos, register_opamps_from_lib, register_opamps_from_spec, rel_or_abs, run_cmd, sha,
 )
 from gmk.ear import align, shift
-from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, lib_tags
+from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, heat_warn, lib_tags
 from gmk.ac import elaborate, op_poles, reach, solve
 import audit_netlist
 from gmk.inputs import levels as _levels, num as _num, take_opts, table_vin as _table_vin, fail as _fail
@@ -39,6 +39,60 @@ def cmd_dk(a):
     src, dst = pair(opt['--in']), pair(opt['--out'])
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0] if opt['--map'] is not None else None
     el, open_, notes = elaborate(net, opt['--board'], sets, [c for c in opt['--close'].split(',') if c], gnd, fx)
+    if open_:
+        has_vca_ota = any(o.split()[1].upper() in ('VCA', 'OTA') for o in open_)
+        if has_vca_ota and opt['--models'] and os.path.isfile(opt['--models']):
+            cards_dk = dk.parse_models(opt['--models'])
+            rows_dk = {r: v for (b, r), v in audit_netlist.read(net)[0].items() if not opt['--board'] or b in (opt['--board'], None)}
+            op_opt = dict(opt)
+            op_opt['--f'] = '1000'
+            op_opt.setdefault('--ppc', 'auto')
+            if op_opt['--map'] is None: op_opt['--map'] = ''
+            for k_def, v_def in (('--load', ''), ('--rs', '0'), ('--core', 'on'), ('--fit', ''), ('--linearize', '')):
+                op_opt.setdefault(k_def, v_def)
+            S_op = dk_setup(net, op_opt, prune_dead=False)
+            x_op, ok_op = S_op['model'].dc()
+            if ok_op:
+                ix_op = S_op['ix']
+                v_op = lambda nd_: float(x_op[ix_op(nd_)]) if ix_op(nd_) >= 0 else 0.0
+                kept_open = []
+                for o in open_:
+                    ref_o, typ_o = o.split()[:2]
+                    typ_u = typ_o.upper()
+                    val_o, pins_o = rows_dk[ref_o][1], {k: v for k, v in rows_dk[ref_o][2].items() if v != '-'}
+                    if typ_u == 'VCA' and {'IN', 'OUT'} <= set(pins_o) and ('ECP' in pins_o or 'EC' in pins_o) and val_o.upper() in cards_dk:
+                        _, p_ = cards_dk[val_o.upper()]
+                        ec_mv = float(p_.get('EC_MV', dk.VCA_DEF['EC_MV']))
+                        r_in = float(p_.get('R_IN', dk.VCA_DEF['R_IN']))
+                        i_max = float(p_.get('I_MAX', dk.VCA_DEF['I_MAX']))
+                        ng_ = pins_o.get('GND', '0V')
+                        v_ec = v_op(pins_o.get('ECP') or pins_o['EC']) - v_op(pins_o.get('ECN', '0V'))
+                        v_in = v_op(pins_o['IN']) - v_op(ng_)
+                        alpha = math.log(10.0) / (20.0 * ec_mv)
+                        gain = math.exp(max(-10.0, min(10.0, alpha * v_ec)))
+                        g_in = 1.0 / max(r_in, 1e-6)
+                        if i_max > 0.0:
+                            th_ = math.tanh(-(v_in * g_in) * gain / i_max)
+                            sech2 = 1.0 - th_ * th_
+                        else:
+                            sech2 = 1.0
+                        g_m = g_in * gain * sech2
+                        el.append(('VCA', ref_o, pins_o['IN'], pins_o['OUT'], ng_, g_in, g_m))
+                    elif typ_u == 'OTA' and {'IP', 'IM', 'IABC', 'OUT'} <= set(pins_o) and val_o.upper() in cards_dk:
+                        _, p_ = cards_dk[val_o.upper()]
+                        vt_o = float(p_.get('VT_OTA', dk.OTA_DEF['VT_OTA']))
+                        is_abc = float(p_.get('IS_ABC', dk.OTA_DEF['IS_ABC']))
+                        n_abc = float(p_.get('N_ABC', dk.OTA_DEF['N_ABC']))
+                        ng_ = pins_o.get('GND', '0V')
+                        v_ab = v_op(pins_o['IABC']) - v_op(pins_o.get('VEE', '0V'))
+                        i_abc = max(0.0, is_abc * (math.exp(min(v_ab / (n_abc * dk.VT), 200.0)) - 1.0))
+                        v_diff = v_op(pins_o['IP']) - v_op(pins_o['IM'])
+                        t_ = math.tanh(max(-50.0, min(50.0, v_diff / (2.0 * vt_o))))
+                        g_m = (i_abc / max(2.0 * vt_o, 1e-6)) * (1.0 - t_ * t_)
+                        el.append(('OTA', ref_o, pins_o['IP'], pins_o['IM'], pins_o['OUT'], ng_, g_m))
+                    else:
+                        kept_open.append(o)
+                open_ = kept_open
     if not any(n in reach(el, src, gnd) for n in dst if n and n not in gnd):
         sys.exit(f'FAIL --out {opt["--out"]} is not reached from --in {opt["--in"]} through modelled parts (see gmk ac)')
     fs = float(opt['--fs']) * int(opt['--os']); op_pole, cards_ = op_poles(net, opt['--board'], opt['--models'])
@@ -48,8 +102,8 @@ def cmd_dk(a):
     freqs = [f0] if n == 1 else [f0 * (f1 / f0) ** (i / (n - 1)) for i in range(n)]
     Hz = dk.fr_z(ss, freqs)
     Ha, _ = solve(el, src, dst, dk.warp(freqs, fs), gnd, op_pole)
-    dev = max(abs(20 * math.log10(abs(x) / abs(y))) for x, y in zip(Hz, Ha))
-    dph = max(abs((math.degrees(cmath.phase(x / y)) + 180) % 360 - 180) for x, y in zip(Hz, Ha))
+    dev = max(abs(20 * math.log10(max(abs(x), 1e-30) / max(abs(y), 1e-30))) for x, y in zip(Hz, Ha))
+    dph = max(abs((math.degrees(cmath.phase(x / y)) + 180) % 360 - 180) if (abs(x) > 1e-30 and abs(y) > 1e-30) else 0.0 for x, y in zip(Hz, Ha))
     head = [f'# gmk {VERSION} dk {mode} | netlist {net} sha256 {sha(net, 8)} | board {opt["--board"] or "-"} | set {opt["--set"] or "-"}'
             f' | close {opt["--close"] or "-"} | map {opt["--map"] or "-"}',
             f'# in {opt["--in"]} out {opt["--out"]} | fs {fs:g} (os {opt["--os"]}) | states {ss["n"]} | cond {ss["cond"]:.2e} | '
@@ -68,7 +122,7 @@ def cmd_dk(a):
         tail = 10 * math.log10(max(float(np.sum(y[-N // 10:] ** 2)), 1e-300) / max(float(np.sum(y ** 2)), 1e-300))
         Y = np.fft.rfft(y); fb = np.fft.rfftfreq(N, 1 / fs)
         Hi = np.interp(np.log(freqs), np.log(fb[1:]), np.abs(Y[1:]))
-        di = max(abs(20 * math.log10(x / abs(h))) for x, h in zip(Hi, Hz))
+        di = max(abs(20 * math.log10(max(x, 1e-30) / max(abs(h), 1e-30))) for x, h in zip(Hi, Hz))
         head.append(f'# impulse N {N}: tail energy {tail:.1f} dB, FFT vs H(z) max {di:.2e} dB'
                     + (' (tail not decayed: use dk fr)' if tail > -100 else ''))
         rows = [f'{f:.6g},{20 * math.log10(max(x, 1e-30)):.6f}' for f, x in zip(freqs, Hi)]
@@ -88,7 +142,7 @@ def dk_nl(a):
       dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 4] [--config ...] [--null-freqs 1000,5000,15000]
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
                     in a Project whose Gate names a `dk bridge` header, leave out --outdir: it tests that header, as it ships (this is the release evidence)
-      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
+      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
       dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
@@ -100,7 +154,10 @@ def dk_nl(a):
              the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`
       dk fit <net> --map m --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k" [--spec ...] --src ID     T1_SAT from the distortion line of the datasheet: builds the test circuit itself
              (source, rs, T1 with the ratio of the netlist and LM, DCR, K of the map, rl), fits the first --spec, checks the others, prints the sync_map row. Level = across the primary;
-             0dBm@600 = 0 dBm in 600 ohm; `<1%` = a limit; several windings: as wired in the netlist, or pri=series|parallel|P1, sec=series|parallel|S1"""
+             0dBm@600 = 0 dBm in 600 ohm; `<1%` = a limit; several windings: as wired in the netlist, or pri=series|parallel|P1, sec=series|parallel|S1
+      dk fit <net> --map m --xfmr T1 --fr curve.csv --spec "rs=600 rl=6k pri=series sec=parallel [ref=1k] [tol=0.5]" --src ID     T1_LM, T1_K (leakage), T1_C (winding capacitance, F across each
+             S winding) from the response graph of the maker (`f_hz,db` lines); a part the curve does not determine comes out as a BOUND.
+             Several graphs (other loads): --fr a.csv --spec .. --fr b.csv --spec .., one transformer for all; that is what tells leakage from capacitance. Run it before the --spec with the distortion line"""
     _raw_a = list(a)
     import numpy as np, dk_engine as dk
     mode, a = a[0], list(a[1:])
@@ -117,18 +174,23 @@ def dk_nl(a):
         if len(a) != 2: usage_exit(dk_nl.__doc__)
         cards = dk.parse_models(a[0]); tg = lib_tags(a[0]); out = [f'* gmk {VERSION} dk match | from {a[0]} sha256 {sha(a[0], 8)} | parameters dk implements only']
         for name, (kind, p) in cards.items():
-            if kind not in ('npn', 'pnp', 'd', 'njf', 'pjf', 'triode', 'opamp', 'opto', 'vca', 'ota', 'pentode'): out.append(f'* {name} {kind}: not implemented in dk'); continue
+            if kind not in ('npn', 'pnp', 'd', 'njf', 'pjf', 'nmos', 'pmos', 'triode', 'opamp', 'opto', 'vca', 'ota', 'pentode'): out.append(f'* {name} {kind}: not implemented in dk'); continue
             card, dropped = dk.matched_card(name, kind, p)
             out += ([tg[name]['line']] if tg.get(name, {}).get('line') else []) + [f'* {name} dropped (axis b): {" ".join(dropped) or "-"}', card]
         open(a[1], 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print('\n'.join(l for l in out if l.startswith('*'))); return
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '', '--opamp': '',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000'}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--inner-steps': '0', '--stereo-link': '', '--stereo-link-det': 'peak', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000', '--decisions': None}
+    if '--stereo-link' in a:
+        _si = a.index('--stereo-link')
+        if _si + 1 >= len(a) or a[_si + 1].startswith('-'):
+            a[_si:_si + 1] = ['--stereo-link', '1']
     xf = None
     if mode == 'fit' and '--xfmr' in a:                    # --spec may be given several times
-        sp_ = []; o_ = {'--xfmr': None, '--src': None}; take_opts(a, o_)
+        sp_, fr_ = [], []; o_ = {'--xfmr': None, '--src': None}; take_opts(a, o_)
         while '--spec' in a: q_ = {'--spec': None}; take_opts(a, q_); sp_.append(q_['--spec'])
+        while '--fr' in a: q_ = {'--fr': None}; take_opts(a, q_); fr_.append(q_['--fr'])
         xf = (o_['--xfmr'], sp_, o_['--src'])
     take_opts(a, opt)
     opt['--no-sym-fold'] = _no_sym_fold; opt['_raw_a'] = _raw_a
@@ -136,8 +198,8 @@ def dk_nl(a):
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
     if xf:
-        from gmk.dk.xfmr_spec import fit_xfmr
-        return fit_xfmr(net, opt, *xf)
+        from gmk.dk.xfmr_spec import fit_xfmr, fit_xfmr_fr
+        return fit_xfmr_fr(net, opt, xf[0], fr_, *xf[1:]) if fr_ else fit_xfmr(net, opt, *xf)
     if mode == 'thd': _levels(opt['--levels'])                            # '' / abc / nan / 100 levels: one FAIL line before any simulation
     if mode == 'verify-cpp':                                             # a bad number here used to surface as a traceback after the emit + g++ steps
         for k_, ex_, kw_ in (('--level', '0', {}), ('--f', '1000', {'positive': True}), ('--dur', '0.05', {'positive': True}), ('--bench-sec', '0.5', {'positive': True}),
@@ -162,6 +224,10 @@ def dk_nl(a):
         if S['model'].stuck: print(f'FAIL dk op, stuck part: {S["model"].stuck}', file=sys.stderr)
         w_ = grid_bias_warn(S, {})
         if w_: print('# ' + w_)
+        if ok and S['devs']:
+            v = S['model'].v_dc; i = S['model'].dev._eval(v)[0]; p2 = lambda k: i[k] * (v[k] - v[k + 1]) + i[k + 1] * v[k]      # ports of Q: vbe, vbc with Ic, Ib; of J: vgs, vgd with Id, Ig
+            w_ = heat_warn({dv['ref']: abs(i[dv['k']] * v[dv['k']] if dv['kind'] == 'D' else p2(dv['k'])) for dv in S['devs'] if dv['kind'] in 'QJD'})
+            if w_: print(w_)
         for dv in S['devs']:
             if dv['kind'] == 'CORE': print(f'# core {dv["ref"]}: DC flux offset {dv["p"]["L0"]:.4g} V.s (LS {dv["p"]["LS"]:g})')
         for nm in [x_ for x_ in opt['--print'].split(',') if x_]:
@@ -282,7 +348,7 @@ def _fk(f):
 def _gate_header(net, opt):
     """--outdir/--name not given and the Gate of the Project in the current folder names one `dk bridge` header: test that header as it ships. Fills in `opt` and `_raw_a` (the `# cmd` line) what the
     command left out: --outdir, --name and the --config, --linearize, --rs, --load, --gnd of the header. An option that was given stays: it is compared with the header. -> line to print, or ''."""
-    raw = opt.get('_raw_a') or []; dec, _ = find_ledger('.', None)
+    raw = opt.get('_raw_a') or []; dec, _ = find_ledger('.', opt.get('--decisions'))
     if not dec or not raw or '--outdir' in raw or '--name' in raw: return ''
     hs = {h for d in gate_cfg(read_text(dec)).get('dsp', []) for h in [os.path.normpath(d.split('+')[0].split('@')[0]).replace('\\', '/')] if h.endswith('_dk.h') and is_generated_dk_header(h)
           and os.path.isfile(os.path.join(os.path.dirname(h), 'CompModel.h')) and 'GMK_DK_BRIDGE' in read_text(os.path.join(os.path.dirname(h), 'CompModel.h'))[:400]}
@@ -376,7 +442,7 @@ def dk_verify_cpp(net, opt):
             print('# cmd: python3 -I ' + ' '.join(_shlex.quote(x) for x in [_rg, 'dk', *opt['_raw_a']]))
         print(f'# netlist {net} sha256 {sha(net, 8)}')
         print(f'# mode: {"partitioned" if is_partitioned else "monolithic"}')
-        print(dsp_stamp_line('.'))
+        print(dsp_stamp_line('.', opt.get('--decisions')))
         _hdr_label = (hdr if not keep_out else rel_or_abs(hdr, '.')).replace('\\', '/')
         _hdr_tag = ' (temp)' if not keep_out else ''
         print(f'# verify-cpp header: {_hdr_label}{_hdr_tag} sha256 {sha(hdr, 8)} | rs {cur_circ["rs"]} | load {cur_circ["load"]} | gnd {cur_circ["gnd"]}')
@@ -642,4 +708,3 @@ int main() {{
         shutil.rmtree(work_dir, ignore_errors=True)
         if not keep_out:
             shutil.rmtree(outdir, ignore_errors=True)
-

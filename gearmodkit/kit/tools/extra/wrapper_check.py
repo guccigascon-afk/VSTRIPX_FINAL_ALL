@@ -14,7 +14,7 @@ def main(a):
     from gmk.gate.validators import vst3_sha
     from gmk.gate.wrapper_gate import HARNESS, _validate_wrapper, harness_sha
     for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
-    cmd = '# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [os.path.relpath(os.path.abspath(__file__)).replace('\\', '/'), *a]); opt = {'--juce': None, '--root': '.', '--save': None}; t0 = time.time(); again = '--no-build' in a; a = [x for x in a if x != '--no-build']
+    cmd = '# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [os.path.relpath(os.path.abspath(__file__)).replace('\\', '/'), *a]); opt = {'--juce': None, '--root': '.', '--save': None, '--decisions': None}; t0 = time.time(); again = '--no-build' in a; a = [x for x in a if x != '--no-build']
     for k in opt:
         if k in a:
             i = a.index(k)
@@ -24,8 +24,9 @@ def main(a):
     dsp, root = os.path.abspath(a[0]), opt['--root']; build = os.path.join(dsp, 'build', 'plugin'); cache = os.path.join(build, 'CMakeCache.txt')
     if not os.path.isfile(os.path.join(dsp, 'CMakeLists.txt')): print(f'FAIL no CMakeLists.txt in {a[0]}', file=sys.stderr); return 2
     if not os.path.isdir(root): print(f'FAIL no such project: {root}', file=sys.stderr); return 2
-    try: limit = float(os.environ.get('GMK_TIMEOUT') or 3600)
-    except ValueError: print('FAIL GMK_TIMEOUT is not a number of seconds', file=sys.stderr); return 2
+    from gmk.core import effective_timeout
+    try: limit = effective_timeout(3600.0)
+    except ValueError as e: print(str(e), file=sys.stderr); return 2
     for h in HARNESS:
         p = os.path.join(dsp, 'tests', os.path.basename(h))
         if not os.path.isfile(p) or read_text(p) != read_text(h): print(f'FAIL {p} is not the one of this kit: cp {shlex.quote(h)} {shlex.quote(p)}\n=> FAIL'); return 1
@@ -47,7 +48,7 @@ def main(a):
         if not exe or len(vst) != 1: print(f'FAIL the build left {len(exe)} callback_rt and {len(vst)} .vst3 in {build}, expected 1 and 1 (old builds: delete them)\n=> FAIL'); return 1
         r = run(exe[0], cwd=build)
     except subprocess.TimeoutExpired as e: print(f'FAIL {os.path.basename(str(e.cmd[0]))} did not finish in {limit:g} s\n=> FAIL'); return 1
-    body = f'{cmd}\n{dsp_stamp_line(root)}\n# vst3 {os.path.basename(vst[0])} sha256 {vst3_sha(vst[0])}\n# callback_rt sha256 {harness_sha()}\n{(r.stdout + r.stderr).strip()}\n# callback_rt (rc {r.returncode})\n# took {time.time() - t0:.0f} s\n'
+    body = f'{cmd}\n{dsp_stamp_line(root, opt["--decisions"])}\n# vst3 {os.path.basename(vst[0])} sha256 {vst3_sha(vst[0])}\n# callback_rt sha256 {harness_sha()}\n{(r.stdout + r.stderr).strip()}\n# callback_rt (rc {r.returncode})\n# took {time.time() - t0:.0f} s\n'
     errs = _validate_wrapper(body + '=> PASS\n', 'callback_rt'); body += '=> FAIL\n' if errs else '=> PASS\n'
     print(body, end='')
     if opt['--save']:

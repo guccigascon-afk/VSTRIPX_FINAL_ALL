@@ -18,6 +18,13 @@ def _tool(root, script, *args):
     r = run_cmd([sys.executable, os.path.join(HERE, 'extra', script), *args], default_timeout=120.0, cwd=root); o = (r.stdout + r.stderr).strip().splitlines()
     return r.returncode, o, ' | '.join(x.replace('FAIL ', '', 1) for x in o if x.startswith('FAIL'))[:300] or f'rc {r.returncode}: {" | ".join(o[-1:])[:200]}'
 
+def one_reading(*nets):
+    """why these netlists are not two readings of the drawing, '' = nothing seen"""
+    head = [re.search(r'(?m)^\W*second reading by s1_check\.py read2(.*: INCOMPLETE, \d)?', read_text(f)) for f in nets]; rows = [sorted((r, k, v, sorted(p.items())) for (_, r), (k, v, p) in audit_netlist.read(f)[0].items()) for f in nets]
+    for f, h in zip(nets, head):
+        if h and h[1]: return f'{os.path.basename(f)} is INCOMPLETE: settle its EYE points, `read2 --eye`'
+    return '' if len(nets) < 2 else 'both files are the output of read2: read the drawing once without it' if all(head) else 'both files hold the same rows, nets named alike: a copy, no second reading' if rows[0] == rows[1] else ''
+
 def _netgen(root, text):
     """-> (state, message): the newest state of evidence/netgen*.txt; one report that fails is enough"""
     locked = {r['sha'][:8] for r in net_rows(text)}; good = ''
@@ -28,10 +35,13 @@ def _netgen(root, text):
         if nets[0][1] == nets[1][1]: return 'FAIL', f'{n} compares {nets[0][0]} with itself'
         mine = [x for x in nets if x[1] in locked]
         if not mine: return 'FAIL', f'STALE {n}: {nets[0][0]} {nets[0][1]} is not a locked netlist; run its `# cmd` again'
+        fs = []
         for p, s in nets:
-            on = [q for q in (os.path.join(root, p), *project_files(root, os.path.basename(p), ())) if os.path.isfile(q)]
-            if (p, s) not in mine and not any(sha(q, 8) == s for q in on): return 'FAIL', f'STALE {n}: {p} is not the file that was compared ({s}); run its `# cmd` again'
+            on = next((q for q in (os.path.join(root, p), *project_files(root, os.path.basename(p), ()), *(os.path.join(root, r['file'] or '') for r in net_rows(text))) if os.path.isfile(q) and sha(q, 8) == s), '')
+            if on: fs.append(on)
+            elif (p, s) not in mine: return 'FAIL', f'STALE {n}: {p} is not the file that was compared ({s}); run its `# cmd` again'
         if res[-1:] != ['Result: Circuits match uniquely.'] or not re.search(r'^=> PASS lvs\s*\Z', b, re.M): return 'FAIL', f'{n}: the two readings do not match ({res[-1] if res else "no result"})'
+        if why := one_reading(*fs): return 'FAIL', f'{n}: {why}'
         good = f'{n}: {nets[0][0]} = {nets[1][0]}'
     return ('PASS', good) if good else ('', '')
 
@@ -57,8 +67,15 @@ def s1_evidence(root, cfg, text, net, which=('bom-diff', 'netgen', 'op-compare',
             else: out.append((name, 'NONE', ' '.join(v)))
             continue
         if name in ('bom-diff', 'op-compare') and v:
-            brd = board if name == 'op-compare' and '--board' not in v else []
-            rc, _, why = _tool(root, 's1_check.py', name, net, *v, *brd); via = ''
+            extra = []
+            if name == 'op-compare':
+                if '--board' not in v:
+                    extra += board
+                if '--models' not in v and cfg.get('lib'):
+                    extra += ['--models', cfg['lib'][0]]
+                if '--map' not in v and cfg.get('map'):
+                    extra += ['--map', ','.join(cfg['map'])]
+            rc, _, why = _tool(root, 's1_check.py', name, net, *v, *extra); via = ''
             for r in net_rows(text)[:-1] if rc and name == 'bom-diff' else []:      # a mod is no longer the drawing: the netlist it started from is; the change table of `lock` holds the rest
                 f = r['file'] or ''
                 if f and f != net and os.path.isfile(os.path.join(root, f)) and sha(os.path.join(root, f), 8) == r['sha'][:8] and not _tool(root, 's1_check.py', name, f, *v)[0]: rc, via = 0, f' ({r["name"]} {f}, the drawing before the changes that `lock` lists)'; break

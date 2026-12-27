@@ -12,10 +12,11 @@ J1  EDGE     IO      1=IN 2=OUT 3=0V 4=V+ 5=V-     # khai node vào/ra/nguồn; 
 R1  R        10k     1=IN 2=N1                     # R, C, L: pin 1, 2
 P1  POT      10kA    HI=N1 W=OUT LO=0V             # RHEOSTAT/TRIMMER 2 pin: 1, 2 · đuôi A = log, B = tuyến tính
 SW1 SWITCH   SPDT    C=OUT HI=N9 LO=-              # `-` = không nối; DPDT khai SW1a, SW1b
+SW4a60 SWITCH 4x6    C=IN HI=N2                 # công tắc xoay: cực a, nấc 60, mỗi tiếp điểm một dòng; BOM vẫn là một SW4
 D1  DIODE    1N4148  A=N1 K=0V                     # TRỊ = tên .model trong spice/models.lib
 U1  OPA2134  OPA2134 1=OUT 2=INV 3=NINV 4=V- 8=V+  # op-amp kép: nửa A 1/2/3, nửa B 7/6/5 · đơn: 6/2/3
 ```
-Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không dùng thì xóa khỏi dòng `J1` (nếu không `lock` báo `floating net`); đất là `0V` hoặc `GND`. Điện áp nguồn: hai dòng `V+`, `V-` trong `sync_map.tsv` (node, `-`, ghi chú, nguồn, volt). Mỗi `.model` cần tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<nguồn>`. Kiểu khác (BJT, JFET, XFMR, đèn, VCA…): xem netlist mẫu `fixtures/ts500_r2/` (project gear thật `VDLTS500_0_1_6` đã chuyển sang `gmk-gears`).
+Mọi pin của `J1 EDGE` phải nối vào một linh kiện khác, pin không dùng thì xóa khỏi dòng `J1` (nếu không `lock` báo `floating net`); đất là `0V` hoặc `GND`. Điện áp nguồn: hai dòng `V+`, `V-` trong `sync_map.tsv` (node, `-`, ghi chú, nguồn, volt). Mỗi `.model` cần tag `* gmk: VERIFIED|UNVERIFIED|PROXY src=<nguồn>`. Kiểu khác (BJT, JFET, XFMR, đèn, VCA…): xem netlist mẫu `fixtures/ts500_r2/TS500.net` ở thư mục gốc của gói, cạnh `kit/` (công tắc, biến áp, op-amp).
 
 ## Netlist → plugin (không viết C++)
 
@@ -51,7 +52,7 @@ Bridge sinh `CompModel.h`, `Params.h`, `Block.h`: núm plugin = Drive, Output, M
 ## Lệnh
 
 ```
-gmk.py freeze [--root P] [--timeout S]      # bước cuối: chạy lại verify-cpp / audit-4b / CPU / anchor / curve-check / wrapper_check (plugin = Engine; build VST3 lại nếu bản trên đĩa đã khác, cần JUCE: đặt JUCE_DIR) theo dòng `# cmd` rồi chấm số MỚI; rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT
+gmk.py freeze [--root P] [--decisions F] [--timeout S]      # bước cuối: chạy lại verify-cpp / audit-4b / CPU / anchor / curve-check / wrapper_check (plugin = Engine; build VST3 lại nếu bản trên đĩa đã khác, cần JUCE: đặt JUCE_DIR) theo dòng `# cmd` rồi chấm số MỚI; rc 0 = FROZEN, 1 = NOT FROZEN, 2 = FROZEN WITH n UNAPPROVED ACCEPT
 gmk.py [--timeout SEC] check [--root P] [--decisions F] [--release] [--allow-accept] [--approvals FILE] [--json]
                                             # gate + handoff; exit codes: 0=PASS, 1=FAIL, 2=ACCEPT_PENDING, 3=TOOL_ERROR/TIMEOUT
                                             # --release: numeric threshold re-validation on verify_cpp/audit4b/curve-check/cpu/pluginval
@@ -99,11 +100,12 @@ gmk.py curve-check <lib> <MODEL> <data.csv> --kind diode|zener|bjt|jfet|triode [
 gmk.py dk verify-cpp <net> ... [--set ..|--config ..] [--fs 48000 --os 4] [--oracle-spice] [--oracle-wav cap.wav] [--outdir DIR]
                                             # Lớp 4: C++ -Werror null ≤ −120 dB vs Python DK; --oracle-spice: gain ≤ 0.1 dB, H2..H7
                                             # ≤ 0.2 dB hoặc phần dư ≤ −70 dBc vs ngspice (cùng cửa sổ chu kỳ 11–15)
-gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON | --config "A=..;B=.."] | --product <w1.wav,..>) --levels <d1,..> [--f 1000,5000] [--neg] [--null -60]   # 4b vs 4a Oracle (8x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
+gmk.py audit-4b <net> ... (--dsp <dsp> [--params JSON | --config "A=..;B=.."] | --product <w1.wav,..>) --levels <d1,..> [--f 1000,5000] [--neg] [--null -60]   # 4b vs 4a Oracle (16x): null, gain tuyệt đối, THD; --dsp render qua Engine plugin, bù PDC
 extra/hph_check.py <plugin.vst3> --root P [--save P/evidence/hph.txt]   # soi VST3 lần hai bằng hph v0.2.0: khối dài ngắn, reset (hph chỉ so kênh trái), NaN, cấp phát bộ nhớ trong process(). Chỉ Linux, cần gcc. Không có hph: NOT RUN (rc 3)
 extra/s1_check.py bom-parse <partslist.pdf|.txt|.csv> -o BOM.csv [--board B]    # S1 parts list của hãng -> BOM.csv; đọc hết các dòng `not read`
 extra/s1_check.py bom-diff <net> <BOM.csv> --board B [--allow [B.]REF:NET=BOM,..] [--ignore REF,..] [--ignore-file scope.tsv]    # S1 netlist vs BOM; scope.tsv: `C20-C28 <lý do>` mỗi dòng, linh kiện ngoài phần mô hình
 extra/s1_check.py op-compare <net> <tp.tsv> --mode dk|spice --models lib --map m [--tol 0.1]            # S1 điểm DC vs test point
+extra/s1_check.py read2 <schematic.pdf> --bom <BOM.csv> -o read2.net   # S1 đọc bản vẽ lần 2 từ nét vector
 extra/s1_check.py lvs <net> <net đọc lần 2> [--board B] [--save evidence/netgen.txt]      # S1 hai lần đọc schematic có ra cùng một mạch (netgen-lvs)
 gmk.py dk gr | spice gr <net> --models lib --map m --in A --out B [--lo -30 --hi 0 --atk .. --rel ..]   # compressor: gr_ss, tau63
 gmk.py selftest

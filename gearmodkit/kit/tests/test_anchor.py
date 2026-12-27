@@ -5,7 +5,7 @@
 - metrics: thd_pct, thd_max_pct, out_dbu, fr_db, tp_v, gr_db, tau_atk_ms
 - optional `targets:` in Gate (`check --release` requires valid non-stale anchor*.txt)
 Usage: test_anchor.py <gmk.py>"""
-import json, os, re, shutil, subprocess, sys, tempfile
+import json, math, os, re, shutil, subprocess, sys, tempfile
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 
@@ -306,6 +306,26 @@ try:
     chk('rank: --save writes the table; it is no release evidence (no `=> PASS`)', rc_n == 0 and 'good.net' in sv and '=> PASS' not in sv and '# cmd: gmk.py anchor' in sv, o_n + sv)
     rc_n, o_n, _ = rank('good.net'); chk('one netlist: the old report', rc_n == 0 and '=== FIT: 1 row(s) ===' in o_n and '=> PASS (fit=1, holdout=1, fails=0)' in o_n and 'rank' not in o_n, o_n)
     open(os.path.join(rp, 't.tsv'), 'a', encoding='utf-8').write('bad line\n'); rc_n, o_n, _ = rank('near.net', 'good.net'); chk('rank: a bad targets file fails once, not once per netlist', rc_n == 1 and o_n.count('expected 10 tab-separated') == 1, o_n)
+
+    # --- Part G: the rows that `anchor specs` drafts run on a circuit with transistors: response as out_dbu against ref_f, and a level the maker prints at the output (at=out)
+    open(os.path.join(rp, 'netlist', 'Q.net'), 'w', encoding='utf-8').write('.section MAIN 1\nC1 C 100n 1=IN 2=B\nR1 R 100k 1=VCC 2=B\nR2 R 100k 1=B 2=0V\nQ1 NPN 2N3904 C=VCC B=B E=E1\nR3 R 1k 1=E1 2=0V\nR4 R 1k 1=E1 2=OUT\nC2 C 4.7n 1=OUT 2=0V\n')
+    open(os.path.join(rp, 'netlist', 'P.net'), 'w', encoding='utf-8').write('.section MAIN 1\nC1 C 100n 1=IN 2=B\nR1 R 47k 1=B 2=0V\nR4 R 1k 1=B 2=OUT\nC2 C 4.7n 1=OUT 2=0V\n')
+    open(os.path.join(rp, 'netlist', 'A.net'), 'w', encoding='utf-8').write('.section MAIN 1\nR9 R 47k 1=IN 2=0V\nU1 NE5532 NE5532 1=O1 2=FB 3=IN 4=VEE 5=- 6=- 7=- 8=VCC\nR1 R 10k 1=O1 2=FB\nR2 R 100 1=FB 2=0V\nR3 R 1k 1=O1 2=OUT\nD1 DIODE 1N4148 A=OUT K=0V\nD2 DIODE 1N4148 A=0V K=OUT\n')
+    open(os.path.join(rp, 'sync_map.tsv'), 'w', encoding='utf-8').write('VCC\t-\ttyped\tVERIFIED\t15\nVEE\t-\ttyped\tVERIFIED\t-15\n')
+    def grow(net_, *rows_):
+        open(os.path.join(rp, 't.tsv'), 'w', encoding='utf-8').write('\n'.join('\t'.join([f'G{k_}', m_, 'holdout', c_, i_, t_, tol_, 'ds', 'service_manual', 'x']) for k_, (m_, c_, i_, t_, tol_) in enumerate(rows_, 1)) + '\n')
+        rc_, o_, e_ = run_gmk('anchor', f'netlist/{net_}.net', '--targets', 't.tsv', '--root', rp, '--models', LIB, '--map', os.path.join(rp, 'sync_map.tsv'), '--in', 'IN', '--out', 'OUT'); return rc_, o_ + e_
+    rc_n, o_n, e_n = run_gmk('spice', 'ac', os.path.join(rp, 'netlist', 'Q.net'), '--models', LIB, '--map', os.path.join(rp, 'sync_map.tsv'), '--in', 'IN', '--out', 'OUT')
+    spc = [(math.log(float(l.split(',')[0])), float(l.split(',')[1])) for l in o_n.splitlines() if re.match(r'[\d.]+,-?[\d.]+', l)]
+    def at_f(f_): (a_, y_), (b_, z_) = next(((p_, q_) for p_, q_ in zip(spc, spc[1:]) if p_[0] <= math.log(f_) <= q_[0]), ((0, 0), (1, 0))); return y_ + (z_ - y_) * (math.log(f_) - a_) / (b_ - a_)
+    want = {f_: at_f(f_) - at_f(1000.0) for f_ in (20.0, 30000.0)}; chk('ngspice gives the reference of the follower', want[20.0] < -3 and want[30000.0] < -1, (want, o_n[-300:] + e_n))
+    rc_n, o_n = grow('Q', *[('out_dbu', f'f={f_:g};ref_f=1000', '-60', f'{w_:.3f}', '0.1') for f_, w_ in want.items()]); chk('out_dbu with ref_f = response against 1 kHz through a transistor, as ngspice', rc_n == 0 and o_n.count('PASS G') == 2, (want, o_n))
+    rc_n, o_n = grow('Q', ('out_dbu', 'f=20;ref_f=1000', '-60', '0', '1')); chk('NEG the follower that loses the bass FAILs +-1 dB', rc_n == 1 and 'FAIL G1' in o_n, o_n)
+    rc_n, o_n = grow('P', ('fr_db', 'f=50000;ref_f=1000', '-', '0', '9')); m_n = re.search(r'meas=(\S+)', o_n); rc_n, o_n = grow('P', ('out_dbu', 'f=50000;ref_f=1000', '-60', m_n.group(1) if m_n else '99', '0.05')); chk('the same number as fr_db on a passive circuit', rc_n == 0, (m_n and m_n.group(1), o_n))
+    for c_ in ('f=50000;ref_f=1000;at=out', 'f=50000;at=out', 'f=50000;ref_f=1000;AT=Out'):
+        rc_n, o_n = grow('P', ('out_dbu', c_, '-20', '0', '1')); chk(f'NEG out_dbu with {c_}: every frequency would get the same output level, a target compared with itself: refused with the reason', rc_n == 1 and 'PASS G1' not in o_n and re.search(r'G1: at=out.*out_dbu', o_n), o_n)
+    rc_n, o_n = grow('A', ('thd_max_pct', 'f=1000;at=out', '-20', '0.1', '-')); chk('at=out: the level is reached at the output of a stage of 40 dB, not through clipping', rc_n == 0 and 'PASS G1' in o_n, o_n)
+    rc_n, o_n = grow('A', ('thd_max_pct', 'f=1000;at=out', '10', '99', '-')); chk('NEG at=out: a level the circuit cannot reach is a FAIL, whatever the ceiling', rc_n == 1 and 'reaches' in o_n, o_n)
 
 finally:
     shutil.rmtree(tmp, ignore_errors=True)

@@ -32,16 +32,20 @@ def json_schema_v1(command, passed, *, status=None, exit_code=None, **extra):
     return out
 
 _CLI_TIMEOUT = None
+MAX_TIMEOUT = 86400.0
 
 def set_cli_timeout(val):
     global _CLI_TIMEOUT
     try:
         t = float(val)
-        if not math.isfinite(t) or t <= 0:
-            raise ValueError('timeout must be > 0')
+        if not math.isfinite(t) or t <= 0 or t > MAX_TIMEOUT:
+            raise ValueError(f'timeout must be > 0 and <= {MAX_TIMEOUT:g}')
         _CLI_TIMEOUT = t
     except (TypeError, ValueError):
         raise SystemExit(f'FAIL invalid --timeout value: {val!r}')
+
+def cli_timeout():
+    return _CLI_TIMEOUT
 
 def effective_timeout(default=120.0):
     if _CLI_TIMEOUT is not None:
@@ -50,10 +54,11 @@ def effective_timeout(default=120.0):
     if env:
         try:
             t = float(env)
-            if math.isfinite(t) and t > 0:
+            if math.isfinite(t) and 0 < t <= MAX_TIMEOUT:
                 return t
         except ValueError:
             pass
+        raise ValueError(f'FAIL invalid GMK_TIMEOUT value: {env!r} (must be a finite number > 0 and <= {MAX_TIMEOUT:g})')
     return float(default)
 
 def mem_ceiling_mb(default=4096):
@@ -77,7 +82,7 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
     try:
         r = subprocess.run(argv, timeout=eff, capture_output=capture_output, text=text, check=check, **run_kw)
         if mem and r.returncode and re.search(r"(can|couldn|cannot).{1,3}allocate|out of memory", r.stderr[-2000:] + r.stdout[-2000:], re.I):
-            held = os.name != 'nt' and subprocess.run(['/bin/sh', '-c', 'ulimit -v "$0"', str(mb * 1024)], capture_output=True).returncode == 0      # Windows has no ceiling, macOS may refuse it
+            held = os.name != 'nt' and subprocess.run(['/bin/sh', '-c', 'ulimit -v "$0"', str(mb * 1024)], capture_output=True, timeout=10).returncode == 0      # Windows has no ceiling, macOS may refuse it
             r.stderr = f'FAIL {os.path.basename(cmd[0])} ran out of memory: ' + (f'ceiling {mb} MB per run (GMK_MEM_MB=<MB> sets another)' if held else 'the machine\'s own limit, no ceiling was set by the kit')
             r.returncode = EXIT_TOOL_ERROR
             if exit_on_error:
@@ -106,6 +111,17 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
         return subprocess.CompletedProcess(cmd, EXIT_TOOL_ERROR, stdout='', stderr=msg)
 
 KIT = os.path.dirname(HERE)
+VDL_BASE_CANDIDATES = ('VDL_DSP_Base_2_0_0', 'VDL_COMP_DSP_Base_1_0_4')
+
+def resolve_vdl_base(root=None):
+    """Resolve the VDL DSP base directory, preferring VDL_DSP_Base_2_0_0 over VDL_COMP_DSP_Base_1_0_4."""
+    base_root = os.path.dirname(KIT) if root is None else root
+    for name in VDL_BASE_CANDIDATES:
+        cand = os.path.join(base_root, name)
+        if os.path.isdir(os.path.join(cand, 'source')) and all(os.path.isfile(os.path.join(cand, 'tests', f)) for f in ('callback_rt.cpp', 'rt_guard.h', 'knob_check.h')):   # an incomplete copy must not shadow a good one
+            return cand
+    return os.path.join(base_root, VDL_BASE_CANDIDATES[0])
+
 EXTRA = {'bom-parse': 's1_check.py', 'bom-diff': 's1_check.py', 'op-compare': 's1_check.py', 'lvs': 's1_check.py', 'audit-mutate': 'audit_mutate.py'}   # lệnh hiếm: tools/extra/
 REMOVED = {   # deleted commands -> what to use
     'abx': '`gmk.py os-pick` decides between "ignore" and "fix"',
@@ -118,6 +134,7 @@ def _tool(cmd):
     """script that runs `cmd`: tools/extra/<file> for moved commands, else gmk.py"""
     return os.path.join(HERE, 'extra', EXTRA[cmd]) if cmd in EXTRA else GMK
 VERSION = open(os.path.join(KIT, 'VERSION'), encoding='utf-8').read().strip()
+OPAMP4 = {'TL074'}
 OPAMP2 = {'OPA2134', 'OPA2604', 'OPA2227', 'OPA1612', 'NE5532', 'TL072', 'TL082', 'LM4562', 'LME49720', 'MC33078',
           'NJM4580', 'RC4558', 'OP275', 'AD712', 'LM358', 'OPA2228', 'NE5532A'}
 OPAMP1 = {'OPA134', 'OPA604', 'NE5534', 'NE5534A', 'TL071', 'TL081', 'OP27', 'OPA627', 'AD797', 'LM4562S'}
@@ -130,22 +147,40 @@ def rcl(typ):
 def is_linear(typ):
     """A netlist type that `ac.elaborate` (so dk too) stamps as a linear part. Transformers and op-amps are not in it: a core curve, or the supplies, make them nonlinear."""
     return bool(rcl(typ.upper())) or typ.upper() in _LINEAR
-HALVES2 = (('1', '3', '2'), ('7', '5', '6'))              # (out, +in, -in) per half, standard dual pinout
-HALVES1 = (('6', '3', '2'),)
+HALVES4 = (('1', '3', '2'), ('7', '5', '6'), ('8', '10', '9'), ('14', '12', '13'))   # (out, +in, -in) per section, standard DIP-14 quad pinout (V+=4, V-=11)
+HALVES2 = (('1', '3', '2'), ('7', '5', '6'))              # (out, +in, -in) per half, standard DIP-8 dual pinout (V+=8, V-=4)
+HALVES1 = (('6', '3', '2'),)                              # DIP-8 single pinout (V+=7, V-=4)
 A0, GBW, RW, GMIN = 1e6, 10e6, 1e-3, 1e-12
 
-def register_opamp(name, dual=False):
-    """Extend OPAMP1/OPAMP2 at runtime without editing the built-in sets."""
+def opamp_layout(typ, val):
+    """Return (halves, vpp_pin, vnn_pin, labels) for a known op-amp type/value, or None."""
+    if typ in OPAMP4 or val in OPAMP4:
+        return (HALVES4, '4', '11', 'ABCD')
+    if typ in OPAMP2 or val in OPAMP2:
+        return (HALVES2, '8', '4', 'AB')
+    if typ in OPAMP1 or val in OPAMP1:
+        return (HALVES1, '7', '4', 'A')
+    return None
+
+def register_opamp(name, dual=False, halves=None):
+    """Extend OPAMP1/OPAMP2/OPAMP4 at runtime without editing the built-in sets."""
     key = name.strip().upper()
     if not key: return
-    if dual:
-        OPAMP1.discard(key); OPAMP2.add(key)
+    if halves is None:
+        halves = 2 if dual else 1
+    if halves not in (1, 2, 4):
+        raise ValueError(f'expected halves in (1, 2, 4), got {halves!r}')
+    OPAMP1.discard(key); OPAMP2.discard(key); OPAMP4.discard(key)
+    if halves == 4:
+        OPAMP4.add(key)
+    elif halves == 2:
+        OPAMP2.add(key)
     else:
-        OPAMP2.discard(key); OPAMP1.add(key)
+        OPAMP1.add(key)
 
 def register_opamps_from_lib(path):
-    """Register every `.MODEL <NAME> OPAMP (...)` in `path` (default single; DUAL=1 or HALVES=2 -> dual).
-    Joins SPICE `+` continuation lines and allows explicit DUAL/HALVES to override built-in polarity."""
+    """Register every `.MODEL <NAME> OPAMP (...)` in `path` (default single; DUAL=1/HALVES=2 -> dual; QUAD=1/HALVES=4 -> quad).
+    Joins SPICE `+` continuation lines and allows explicit DUAL/QUAD/HALVES to override built-in polarity."""
     if not path or not os.path.isfile(path): return []
     logical = []
     for raw in read_text(path).splitlines():
@@ -160,27 +195,28 @@ def register_opamps_from_lib(path):
         m = re.match(r'^\.model\s+(\S+)\s+opamp\b(.*)$', s, re.I)
         if not m: continue
         nm, rest = m.group(1).upper(), m.group(2)
+        has_quad = bool(re.search(r'\bQUAD\s*=\s*1\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*4\b', rest, re.I))
         has_dual1 = bool(re.search(r'\bDUAL\s*=\s*1\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*2\b', rest, re.I))
-        has_dual0 = bool(re.search(r'\bDUAL\s*=\s*0\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*1\b', rest, re.I))
-        has_explicit = has_dual1 or has_dual0
-        dual = False if has_dual0 else has_dual1
-        if has_explicit or (nm not in OPAMP1 and nm not in OPAMP2):
-            target = OPAMP2 if dual else OPAMP1
+        has_single = bool(re.search(r'\bDUAL\s*=\s*0\b', rest, re.I)) or bool(re.search(r'\bQUAD\s*=\s*0\b', rest, re.I)) or bool(re.search(r'\bHALVES\s*=\s*1\b', rest, re.I))
+        has_explicit = has_quad or has_dual1 or has_single
+        halves = 4 if has_quad else (2 if has_dual1 else 1)
+        if has_explicit or (nm not in OPAMP1 and nm not in OPAMP2 and nm not in OPAMP4):
+            target = OPAMP4 if halves == 4 else (OPAMP2 if halves == 2 else OPAMP1)
             if nm not in target:
-                register_opamp(nm, dual=dual); added.append(nm)
+                register_opamp(nm, halves=halves); added.append(nm)
     return added
 
 def register_opamps_from_spec(spec):
-    """Parse `--opamp NAME[:1|2],...` into OPAMP1/OPAMP2."""
+    """Parse `--opamp NAME[:1|2|4],...` into OPAMP1/OPAMP2/OPAMP4."""
     added = []
     for tok in (spec or '').split(','):
         tok = tok.strip()
         if not tok: continue
         nm, _, kind = tok.partition(':')
         k = kind.strip()
-        if k not in ('', '1', '2'):
-            raise SystemExit(f'FAIL --opamp {tok}: expected NAME, NAME:1, or NAME:2')
-        register_opamp(nm, dual=(k == '2')); added.append(nm.strip().upper())
+        if k not in ('', '1', '2', '4'):
+            raise SystemExit(f'FAIL --opamp {tok}: expected NAME, NAME:1, NAME:2, or NAME:4')
+        register_opamp(nm, halves=(int(k) if k else 1)); added.append(nm.strip().upper())
     return added
 
 JUCE_TAG = '8.0.12'        # the JUCE release the kit builds with; .github/workflows/ci.yml JUCE_VERSION is the same (tests/test_doctor_env.py)
@@ -217,12 +253,12 @@ def setpos(sets, ref, used):
     return None
 
 def xfmr_params(ref, val, fx, notes):
-    """One transformer model for ac --map, spice and dk: L winding = REF_LM*(turns/a)^2, DCR per side, K every pair."""
+    """One transformer model for ac --map, spice and dk: L winding = REF_LM*(turns/a)^2, DCR per side, K every pair, REF_C across each S winding (0 = none)."""
     m = re.fullmatch(r'(\d*\.?\d+):(\d*\.?\d+)', val)
     a, b = float(m.group(1)), float(m.group(2))
     lm = fx.get(f'{ref}_LM')
     if lm is None: lm = 10.0; notes.append(f'{ref}_LM missing: 10 H PLACEHOLDER')
-    return a, b, lm, fx.get(f'{ref}_K', 0.99999), fx.get(f'{ref}_DCR_P', 1e-3), fx.get(f'{ref}_DCR_S', 1e-3)
+    return a, b, lm, fx.get(f'{ref}_K', 0.99999), fx.get(f'{ref}_DCR_P', 1e-3), fx.get(f'{ref}_DCR_S', 1e-3), fx.get(f'{ref}_C', 0.0)
 
 # ---------------------------------------------------------------- ac (MNA)
 REG_VREF = 1.25                                          # LM317/LM1086 reference between OUT and ADJ (datasheet nominal)
@@ -474,10 +510,10 @@ def manifest_scan():
 
 STAMP_PREFIX = '# dsp sha256 '
 
-def dsp_stamp_line(root='.'):
+def dsp_stamp_line(root='.', decisions=None):
     """The evidence header line the tools write: `# dsp sha256 <file>=<8hex> ...`, or a `# dsp stamp: none (<why>)` line
     (a release then FAILs on it). Computed from the Gate of the ledger found in `root`."""
-    dec, err = find_ledger(root, None)
+    dec, err = find_ledger(root, decisions)
     if err: return f'# dsp stamp: none ({err})'
     with open(dec, encoding='utf8') as fh: files, errs = dsp_stamp(root, gate_cfg(fh.read()))
     if files is None or errs: return f'# dsp stamp: none ({"; ".join(errs)})'
@@ -498,7 +534,7 @@ def parse_dsp_stamp(body):
     return out if found else None
 
 # ---------------------------------------------------------------- VERIFIED <=> curve-check evidence (0.14.1 / việc 2)
-CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE'}   # .model types `curve-check` can verify against a datasheet table
+CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'OPTO', 'VCA', 'OTA', 'NMOS', 'PMOS'}   # .model types `curve-check` can verify against a datasheet table
 
 def lib_cards(path):
     """-> {NAME: (type, definition text)} for every .model in a SPICE library (continuation lines `+` joined, whitespace folded)."""
@@ -531,7 +567,12 @@ def curve_evidence_err(root, libp, name):
     cp = os.path.join(root, m.group(3))
     if not os.path.isfile(cp) or sha(cp, 8) != m.group(4): return f'{name}: STALE curve evidence (CSV {m.group(3)} missing or changed)'
     km_ = re.search(r'^# kind (\w+)', body, re.M); ty_ = lib_cards(libp).get(name.upper(), ('',))[0]
-    want_ = {'TRIODE': {'triode'}, 'PENTODE': {'pentode'}, 'D': {'diode', 'zener'}, 'NPN': {'bjt'}, 'PNP': {'bjt'}, 'NJF': {'jfet'}, 'PJF': {'jfet'}}.get(ty_)
+    want_ = {
+        'TRIODE': {'triode'}, 'PENTODE': {'pentode'}, 'D': {'diode', 'zener'},
+        'NPN': {'bjt'}, 'PNP': {'bjt'}, 'NJF': {'jfet'}, 'PJF': {'jfet'},
+        'OPTO': {'opto'}, 'VCA': {'vca'}, 'OTA': {'ota'},
+        'NMOS': {'mosfet', 'nmos'}, 'PMOS': {'mosfet', 'pmos'},
+    }.get(ty_)
     if km_ and want_ and km_.group(1) not in want_: return f'{name}: curve evidence kind={km_.group(1)} does not fit a {ty_} model (expected {"/".join(sorted(want_))})'
     if m.group(5) != 'table': return f'{name}: curve data method={m.group(5)} (only `# ... method=table` data may give VERIFIED)'
     # F3 numeric re-validation: parse max_rel_err / median_rel_err and verify finite and <= 10.0%
@@ -630,20 +671,40 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
     cc, env = shutil.which('g++') or shutil.which('clang++'), None
     if os.name == 'nt':
         import importlib.util
-        cp = os.path.join(os.path.dirname(KIT), 'VDL_COMP_DSP_Base_1_0_4', 'tools', 'compiler.py')
+        cp = os.path.join(resolve_vdl_base(), 'tools', 'compiler.py')
         if os.path.isfile(cp):
             spec = importlib.util.spec_from_file_location('vdl_cc_kit', cp); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
             try: cc, env = mod.toolchain()
             except (RuntimeError, subprocess.CalledProcessError): pass
     if not cc: return None, 'no C++ compiler (Windows: Visual Studio with the C++ workload; Linux: g++)', '-'
     if os.path.splitext(os.path.basename(cc))[0].lower() == 'cl':
-        fl = ['/nologo', '/O2', '/std:c++17', '/EHsc', '/utf-8', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS'] + (['/W3', '/WX'] if warn else [])
+        msvc_opt = {'-O0': '/Od', '-O1': '/O1', '-O2': '/O2', '-O3': '/O2', '-Os': '/O2'}.get(opt, '/O2')
+        fl = ['/nologo', msvc_opt, '/std:c++17', '/EHsc', '/utf-8', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS'] + (['/W3', '/WX'] if warn else [])
         cmd = [cc, *fl, *['/D' + x for x in defs], *['/I' + str(p) for p in include], src, '/Fo:' + out + '.obj', '/Fe:' + out]
     else:
         fl = ['-std=c++17', opt] + (['-Wall', '-Wextra', '-Werror'] if warn else [])
         cmd = [cc, *fl, *['-D' + x for x in defs], *[f'-I{p}' for p in include], src, '-o', out]
+    label = f'{os.path.basename(cc)} {" ".join(fl)}'
+    from gmk import cache as _gmk_cache
+    cc_id = f'{_gmk_cache.tool_id(cc, env=env)}|{" ".join(fl)}' if _gmk_cache.enabled() else ''
+    ckey = _gmk_cache.cpp_build_key(cc_id, fl, defs, src, include) if _gmk_cache.enabled() else None
+    out_exe = out + ('.exe' if os.name == 'nt' and not out.lower().endswith('.exe') else '')
+    if ckey:
+        hit = _gmk_cache.get_dir('cpp', ckey, required=('bin', 'log.txt'))
+        if hit:
+            bin_p = os.path.join(hit, 'bin')
+            log_p = os.path.join(hit, 'log.txt')
+            if os.path.isfile(bin_p) and os.path.isfile(log_p):
+                shutil.copy2(bin_p, out_exe)
+                if os.name != 'nt':
+                    os.chmod(out_exe, 0o755)
+                with open(log_p, 'r', encoding='utf-8', errors='replace') as _fh:
+                    return 0, _fh.read(), label
     r = run_cmd(cmd, default_timeout=180.0, **({'env': env} if env else {}))
-    return r.returncode, (r.stdout or '') + (r.stderr or ''), f'{os.path.basename(cc)} {" ".join(fl)}'
+    log = (r.stdout or '') + (r.stderr or '')
+    if ckey and r.returncode == 0 and os.path.isfile(out_exe):
+        _gmk_cache.put_dir('cpp', ckey, {'bin': out_exe, 'log.txt': log.encode('utf-8', errors='replace')})
+    return r.returncode, log, label
 
 
 def is_partitioned_header(path):
@@ -684,12 +745,13 @@ def parse_dk_circuit_line(path):
 
 def _cap_audit(root):
     """-> (n_claim_lines, [problems]) K-A.3; used by `check`."""
-    import re
+    import re, unicodedata
     files = [os.path.join(root, f) for f in ('STATE.md', os.path.join('docs', 'HANDOFF.md'), 'DECISIONS.md') if os.path.isfile(os.path.join(root, f))]
     led = find_ledger(root, None)[0]     # 0.16.2: also the Gate's own ledger (DECISIONS_X.md, docs/DECISIONS_*.md), not only a file named DECISIONS.md
     if led and os.path.isfile(led) and led not in files: files.append(led)
-    claim = re.compile(r'NOT RUN|không thể|chưa chạy được|thiếu extension|không có log|no log', re.I)
-    probe = re.compile(r'evidence/probe_\d{4}-\d{2}-\d{2}\.txt')
+    claim = re.compile(r'NOT\s+RUN|không\s+thể|chưa\s+chạy\s+được|chưa\s+chạy\s+ear|thiếu\s+extension|không\s+có\s+log|no\s+log', re.I)
+    probe = re.compile(r'(?:[A-Za-z]:)?(?:[^\s()`"\']*[/\\])?evidence[/\\]probe_\d{4}-\d{2}-\d{2}\.txt')
+    valid_probe = re.compile(r'evidence/probe_\d{4}-\d{2}-\d{2}\.txt')
     logs = []
     for dp, dn, fn in os.walk(root):
         dn[:] = [d for d in dn if d not in ('.git', 'node_modules')]
@@ -697,17 +759,29 @@ def _cap_audit(root):
             fp = os.path.join(dp, f)
             if 'pluginval' in f.lower() and f.lower().endswith(('.txt', '.log')):
                 logs.append(os.path.relpath(fp, root))
+    from gmk.gate.approvals import _inside
     bad, n = [], 0
     for f in files:
         fp = f
         for ln, l in enumerate(read_text(fp).splitlines(), 1):
-            if not claim.search(l): continue
+            l_norm = unicodedata.normalize('NFC', l)
+            if not claim.search(l_norm): continue
             n += 1; tag = f'{os.path.basename(fp)}:{ln}'
-            cited = probe.findall(l)
-            if not cited: bad.append(f'{tag}: claim without probe citation: {l.strip()[:90]}')
+            cited = probe.findall(l_norm)
+            if not cited: bad.append(f'{tag}: claim without probe citation: {l_norm.strip()[:90]}')
             else:
                 for c in cited:
-                    if not os.path.isfile(os.path.join(root, c)): bad.append(f'{tag}: cited probe missing: {c}')
-            if re.search(r'không có log|no log', l, re.I) and re.search(r'pluginval', l, re.I) and logs:
+                    c_norm = re.sub(r'^(?:\./)+', '', c.replace('\\', '/'))
+                    if '../' in c_norm or c_norm.startswith('/') or os.path.isabs(c) or not valid_probe.fullmatch(c_norm):
+                        bad.append(f'{tag}: invalid probe path: {c}')
+                        continue
+                    p = os.path.join(root, c_norm)
+                    if not _inside(root, os.path.realpath(p)):
+                        bad.append(f'{tag}: cited probe escapes root: {c}')
+                    elif not os.path.isfile(p):
+                        bad.append(f'{tag}: cited probe missing: {c}')
+                    elif os.path.getsize(p) <= 0:
+                        bad.append(f'{tag}: cited probe empty: {c}')
+            if re.search(r'không\s+có\s+log|no\s+log', l_norm, re.I) and re.search(r'pluginval', l_norm, re.I) and logs:
                 bad.append(f'{tag}: says no pluginval log but found: {", ".join(logs[:3])}')
     return n, bad

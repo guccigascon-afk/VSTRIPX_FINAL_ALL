@@ -36,7 +36,7 @@ class XfmrSpec(unittest.TestCase):
 
     def fit(self, ref, *specs, map_=None, src=('--src', 'maker_sheet')):
         rc, o = self.run_('dk', 'fit', self.net, '--map', map_ or self.map, '--xfmr', ref, *[x for s in specs for x in ('--spec', s)], *src)
-        m = re.search(rf'^{ref}_SAT\t-\t(.*)\tUNVERIFIED\t(\S+)$', o, re.M); return rc, o, m
+        m = re.search(rf'^{ref}_SAT\t-\t(.*)\t(?:UNVERIFIED|BOUND)\t(\S+)$', o, re.M); return rc, o, m
 
     def hand_thd(self, sat, lev, f, *extra):
         mp = self.put('h.tsv', MAP + f'T1_SAT\t-\tt\tt\t{sat}\n')

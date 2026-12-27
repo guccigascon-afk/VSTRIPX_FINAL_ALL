@@ -44,7 +44,7 @@ def run(evidence, accept='', rc=0, stderr='', name=NAME, fresh=None, verdict='=>
         real, buf, code = subprocess.run, io.StringIO(), None
         real_cpu = freeze._rerun_cpu
         freeze.subprocess.run = fake
-        freeze._rerun_cpu = lambda *a: (out_fresh, None)
+        freeze._rerun_cpu = lambda *a, **_k: (out_fresh, None)
         try:
             with contextlib.redirect_stdout(buf): freeze.cmd_freeze(['--root', td])
         except SystemExit as e: code = e.code

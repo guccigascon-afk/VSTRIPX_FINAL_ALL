@@ -1,6 +1,6 @@
 """E1 H6 (audit 2512): `check --release` and `stage check S1` said nothing when bom-diff, netgen-lvs, op-compare, audit-mutate or audit-diff was missing; a drawing with R5 = 10k and a netlist with 1k was FROZEN.
 Each one that is missing is named with the command that makes it; the reference project, which has them all, passes."""
-import os, re, shutil, subprocess, sys, tempfile
+import hashlib, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.dirname(HERE); sys.path.insert(0, os.path.join(KIT, 'tools')); GMK = os.path.join(KIT, 'tools', 'gmk.py'); S1 = os.path.join(KIT, 'tools', 'extra', 's1_check.py')
 REF = os.path.join(KIT, '..', 'fixtures', 'handwritten_ref'); bad = []
 for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
@@ -57,6 +57,18 @@ with tempfile.TemporaryDirectory(prefix='gmk_s1ev_') as td:
                             ('a netlist compared with itself', r'^# netlist (\S+read2\S*) sha256 \w+', '# netlist netlist/REF.net sha256 ' + re.search(r'^# netlist netlist/REF\.net sha256 (\w+)', rd(REF, *NG), re.M).group(1) if os.path.isfile(os.path.join(REF, *NG)) else '', 'itself')):
         p = proj(); sub(p, a, b, *NG); rc, o = release(p); r = rows(o); chk(f'{name} -> FAIL, said', r['netgen'].startswith('FAIL') and say in r['netgen'], o)
     p = proj(); sub(p, r'^\Z', '# read again\n', 'sources', 'REF_read2.net'); rc, o = release(p); chk('the second reading changed after the report -> FAIL', rows(o)['netgen'].startswith('FAIL'), o)
+    # audit R, H6: the output of read2 plus one newline passed as both readings; an unfinished reading passed
+    HD = '# second reading by s1_check.py read2, x.pdf sha256 00000000'; pin = lambda l: ' '.join(l.split()[:3] + l.split()[:2:-1])      # the pins of a row in another order
+    def pair(p, first, second):
+        """both files written, first one locked, the report made to fit them"""
+        for f, t in (('netlist/REF.net', first), ('sources/REF_read2.net', second)):
+            old = re.search(rf'^# netlist {re.escape(f)} sha256 (\w+)', rd(p, *NG), re.M).group(1); wr(t, p, f); new = hashlib.sha256(t.encode()).hexdigest(); sub(p, old, new[:8], *NG); d = rd(p, 'DECISIONS.md'); assert f[0] == 's' or old in d; wr(re.sub(old + r'\w*', lambda m: new[:len(m[0])], d), p, 'DECISIONS.md')
+    net, sec = rd(REF, 'netlist', 'REF.net'), rd(REF, 'sources', 'REF_read2.net'); rows_ = [l.split('#')[0].rstrip() for l in net.splitlines() if l.strip() and l.lstrip()[0] not in '#.']; again = '# my own reading\n.section MAIN 1\n' + '\n\n'.join(map(pin, rows_[::-1])) + '  # last\n'
+    CASES = (('both carry the header of read2', HD + '\n' + net, HD + '\n\n' + sec, 'both'), ('the same but for blanks, comments and order', net, again, 'same'), ('the second one is INCOMPLETE', net, HD + ': INCOMPLETE, 1 EYE point(s)\n' + sec, 'INCOMPLETE'), ('the first one is INCOMPLETE', HD + ': INCOMPLETE, 2 EYE point(s)\n' + net, sec, 'INCOMPLETE'),
+             ('control: one by read2, one by hand', net, HD + '\n' + sec, ''))
+    for name, x, y, say in CASES:
+        p = proj(); pair(p, x, y); rc, o = release(p); r = rows(o); chk(f'gate netgen: {name} -> ' + ('FAIL, said' if say else 'PASS'), (r['netgen'].startswith('FAIL') and say in r['netgen']) if say else r['netgen'].startswith('PASS'), r['netgen'])
+        if shutil.which('netgen-lvs'): wr(x, td, 'x1.net'); wr(y, td, 'x2.net'); rc, o = run(S1, 'lvs', 'x1.net', 'x2.net', '--save', 'x.txt', cwd=td); chk(f'lvs: {name} -> rc {int(bool(say))}', rc == int(bool(say)) and (not say or re.search(f'(?m)^FAIL lvs: .*{say}', o)) and os.path.exists(os.path.join(td, 'x.txt')) == (not say), (rc, o))
     p = proj(); sub(p, r'^# netlist .*', '# netlist netlist/REF.net sha256 00000000', 'tests', 'audit_diff_ref.txt'); rc, o = release(p); chk('audit-diff of another netlist -> FAIL', rows(o)['audit-diff'].startswith('FAIL') and 'netlist' in rows(o)['audit-diff'], o)
     p = proj(); wr('node\texpected_v\ttol_v\nOUT\t1.0\t0.1\n', p, 'tp.tsv'); sub(p, r'^- op_args:.*', '- op_args: tp.tsv --models spice/models.lib --map sync_map.tsv --gnd 0V', 'DECISIONS.md'); rc, o = release(p); chk('op-compare is run by the gate: a wrong voltage -> FAIL OUT', rows(o)['op-compare'].startswith('FAIL') and 'OUT' in rows(o)['op-compare'], o)
 

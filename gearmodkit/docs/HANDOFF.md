@@ -30,14 +30,14 @@
 - Việc dài chạy `setsid nohup`, xem dòng `rc=` cuối log.
 
 ## 2. Phát hành một bản kit
-1. Đồng bộ `gmk_dk_runtime.h` sang đủ 4 bản: `vstripx_src/source/mp573`, `mp573_gate/dsp/MP573DK/Source`, `mp573_gate/dsp/source`, `rude_tube_proj_src/dsp/source`.
-2. Runtime đổi thì đo lại 5 bằng chứng MP573, rồi mới selftest.
-3. Cập nhật CHANGELOG, `docs/NEXT_AGENT_PROMPT.md`, phiên bản (mục 4), `gmk.py manifest --update`.
+1. `gmk_dk_runtime.h` parity trong repo kit (`bundle_runtime.py --check` + `manifest --check --verify-copies`). 4 bản gear cũ (`vstripx_src/source/mp573`, `mp573_gate/dsp/MP573DK/Source`, `mp573_gate/dsp/source`, `rude_tube_proj_src/dsp/source`) đã chuyển sang repo `guccigascon-afk/gmk-gears` (đang đóng băng tới M4; chỉ đồng bộ khi mở băng `gmk-gears`).
+2. Runtime đổi thì chạy lại bộ test runtime/parity của kit (đo lại 5 bằng chứng MP573 nằm bên `gmk-gears` khi mở băng), rồi mới selftest.
+3. Cập nhật CHANGELOG, `docs/NEXT_AGENT_PROMPT.md`, phiên bản (mục 3), `gmk.py manifest --update`.
 4. `gmk.py selftest` bản full một lần (gồm `test_slim_portable.py`: dựng gói slim, giải nén, chạy `check`). Push, đợi CI Linux + Windows của đúng commit đó.
 5. `python3 make_slim.py` ra gói cho nhân viên.
 
-## 4. Quy tắc cho người sửa kit
+## 3. Quy tắc cho người sửa kit
 - Sửa tool: đổi version ở `kit/VERSION`, `README.md`, `SKILL.md`, `.claude-plugin/plugin.json`, `kit/AGENTS.md`, `docs/HANDOFF.md` → chạy `gmk.py selftest` → chạy `gmk.py version --write` cập nhật `kit/MANIFEST`.
 - Mỗi lỗi tái hiện được phải kèm test hồi quy trong `selftest`.
 - Xóa hoặc đổi tên file: kiểm không còn chỗ trỏ chết (phải không in gì):
-  `git grep -nE 'STATE\.md|docs/archive|evidence/archive' -- '*.md' '*.py' ':!*USER_PROMPTS.md' ':!*AGENT_ERRORS.md' ':!*CHANGELOG.md' | grep -vE 'git (show|grep)|STATE.md. §0|make_slim.py|test_slim_portable.py|core.py:517'`
+  `git grep -nE 'STATE\.md|docs/archive|evidence/archive' -- '*.md' '*.py' ':!*USER_PROMPTS.md' ':!*AGENT_ERRORS.md' ':!*CHANGELOG.md' | grep -vE 'git (show|grep)|STATE.md. §0|make_slim.py|test_slim_portable.py|core.py:730'`

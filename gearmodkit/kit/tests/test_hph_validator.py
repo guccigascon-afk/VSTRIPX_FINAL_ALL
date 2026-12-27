@@ -5,7 +5,7 @@ params_and_state.rs:223-228: a warning only); a plugin that kept old state came 
 Its heap count is the opposite: Linux mallinfo2 covers every thread, so the message thread of JUCE makes a clean plugin FAIL in some runs.
 tools/extra/hph_check.py counts per thread (hph_heap.c) and writes `# heap calls inside process(): same thread N, other threads M`.
 Usage: test_hph_validator.py [path/to/gmk.py]"""
-import os, shutil, subprocess, sys, tempfile, time
+import re, os, shutil, subprocess, sys, tempfile, time
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, 'reconfigure'): _s.reconfigure(encoding='utf-8', errors='replace')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +105,51 @@ try:
         rc, o = release('loop', None); p = os.path.join(tmp, 'loop'); os.symlink('.', os.path.join(p, 'loop')); t = time.time(); rc, o = gate(p)
         chk('a folder link to itself: rc 0, no endless scan', rc == 0 and time.time() - t < 10, o)
     rc, o = release('sup', bad, fn='evidence/superseded/hph.txt'); chk('superseded/ is not read', rc == 0, o)
+    # a failing report of the very plugin that ships is not replaced by anything, wherever it lies
+    VS = lambda p: f'# vst3 MP566.vst3 sha256 {vst3_sha(p)}\n'; pvf = lambda v: v + 'Strictness level: 10\nStarted validating: MP566.vst3\n!!! Test 1 failed\nFAILED\n'
+    q = os.path.join(tmp, 'q', 'MP566.vst3'); os.makedirs(q); open(os.path.join(q, 'x.so'), 'w').write('ships'); own, oth = VS(q), '# vst3 MP566.vst3 sha256 0123456789abcdef\n'
+    for fn, mk in (('hph.txt', lambda v: v + bad), ('pluginval.txt', pvf), ('wrapper.txt', lambda v: '# callback_rt (rc 1)\n' + v + 'FAIL the plugin is not the engine\n=> FAIL\n')):
+        rc, o = release('sh_' + fn, mk(own), fn='evidence/superseded/' + fn, plugin='ships'); chk(f'superseded/{fn} FAILs on the plugin that ships: rc 1, named', rc == 1 and f'superseded/{fn}' in o and 'that ships' in o, o)
+        rc, o = release('so_' + fn, mk(oth), fn='evidence/superseded/' + fn, plugin='ships'); chk(f'superseded/{fn} of an older build: not read', 'superseded/' + fn not in o, o)
+    for i, (n, fn, t) in enumerate((('hph under another name', 'MP566_val.txt', own + bad), ('pluginval under another name', 'run7.out', pvf(own)), ('the bundle was renamed', 'hph.txt', own.replace('MP566', 'Amp') + bad))):
+        rc, o = release(f'ren{i}', t, fn='evidence/superseded/' + fn, plugin='ships'); chk(f'{n}: still found, rc 1', rc == 1 and 'superseded/' + fn in o and 'that ships' in o, o)
+    PVOK = own + 'Strictness level: 10\n12 tests, 0 FAILED\nSUCCESS\n'
+    for i, (n, fn, t) in enumerate((('a cut report', 'hph_cut.txt', (own + ev()).split('  [PASS] Extended')[0]), ('heap calls not counted (macOS)', 'hph_mac.txt', (own + ev()).replace(HEAP % 0, '')), ('`0 FAILED` of a SUCCESS', 'pluginval.txt', PVOK),
+            ('wrapper report of an older kit', 'wrapper_old.txt', own + '# callback_rt sha256 00000000\n# callback_rt (rc 0)\nPLUGIN = ENGINE to the last bit\n=> PASS\n'))):
+        rc, o = release(f'hon{i}', t, fn='evidence/superseded/' + fn, plugin='ships'); chk(f'{n} put away: measured no failure, not blocked', 'superseded/' not in o, o)
+    # what hph_check.py itself writes after a run that went wrong (its FAIL lines and `=> FAIL (n)` with it), put away beside a clean rerun
+    def tool(rc_, heap, out, *e):
+        b = own + f'# hph validate MP566.vst3 (rc {rc_})\n# hph compares the left channel only (block size, reset)\n{heap}{out}'; b += '' if b.endswith('\n') else '\n'
+        er = list(e) + [x[4:] for x in V(b + '=> PASS\n', 'hph')]; return b + ''.join(f'FAIL {x}\n' for x in er) + f'=> FAIL ({len(er)})\n'
+    for i, (n, t) in enumerate((('heap calls not counted', tool(0, '', REAL)), ('... and hph saw 1 malloc of another thread', tool(1, '', ed(*RT_BAD))), ('timed out', tool(-9, '', '', 'hph did not finish in 30 s')), ('cut output', tool(0, HEAP % 0, REAL.split('  [PASS] Extended')[0])),
+            ('hph not started', tool(126, '', '', 'hph did not start: x')), ('older than the source', tool(0, HEAP % 0, REAL, 'MP 566.vst3 is older than dsp/x.h (file times): build it again')), ('no GLIBC', tool(1, '', '', 'hph ended with rc 1: GLIBC_2.39 not found')), ('no library', tool(127, '', '', 'hph ended with rc 127: x')),
+            ('killed', tool(-9, '', '', 'hph ended with rc -9: ')), ('terminated', tool(-15, HEAP % 0, '', 'hph ended with rc -15: ')), ('empty output', tool(0, '', '', 'hph ended with rc 0: ')),
+            ('cut inside a number', tool(0, HEAP % 0, re.sub(r'(?s)(across block sizes: ).*', r'\g<1>9.0e-', REAL))),
+            ('cut inside a number (0.00e)', tool(0, HEAP % 0, re.sub(r'(?s)(across block sizes: ).*', r'\g<1>0.00e', REAL))),
+            ('cut inside a number (1.)', tool(0, HEAP % 0, re.sub(r'(?s)(across block sizes: ).*', r'\g<1>1.', REAL))))):
+        rc, o = release(f'real{i}', t, fn='evidence/superseded/hph_first.txt', plugin='ships'); chk(f'{n}, as hph_check.py writes it: not blocked', 'superseded/' not in o, o)
+    for i, (n, t) in enumerate((('block delta 1.04', tool(0, HEAP % 0, ed((BLK, 'across block sizes: 1.04e0')))), ('... in a cut report', tool(0, HEAP % 0, ed((BLK, 'across block sizes: 1.04e0')).split('  [PASS] Extended')[0])),
+            ('block delta 1.04 on last line', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + ed((BLK, 'across block sizes: 1.04e0')).split('  [PASS] Numerical')[0]),
+            ('block delta 1.04 (no exp)', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + re.sub(r'(?s)(across block sizes: ).*', r'\g<1>1.04', REAL)),
+            ('block delta 2 (int)', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + re.sub(r'(?s)(across block sizes: ).*', r'\g<1>2', REAL)),
+            ('post-reset delta 1.5 (no exp)', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + re.sub(r'(?s)(sample delta: ).*', r'\g<1>1.5', REAL)),
+            ('block delta 1.04 on last line, rc -15', own + '# hph validate MP566.vst3 (rc -15)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + ed((BLK, 'across block sizes: 1.04e0')).split('  [PASS] Numerical')[0]),
+            ('NaNs 3 on last line', own + '# hph validate MP566.vst3 (rc 0)\n# hph compares the left channel only (block size, reset)\n' + HEAP % 0 + ed(('NaNs: 0', 'NaNs: 3')).split('         WARN: Extended post-overload')[0]),
+            ('crash', tool(-11, '', '', 'hph ended with rc -11: x')),
+            ('crash without compares line', own + '# hph validate MP566.vst3 (rc -11)\nFAIL hph ended with rc -11: segfault\n=> FAIL (1)\n'),
+            ('2 heap calls', tool(0, HEAP % 2, REAL)), ('pluginval FAILED behind a passing hph', own + ev() + pvf('')), ('pluginval FAILED before a passing hph', own + pvf('') + ev()), ('wrapper crash behind a passing hph', own + ev() + '# callback_rt (rc -11)\n=> FAIL\n'), ('wrapper `missing` behind a passing hph', own + ev() + 'FAIL parameter "Drive" missing\n=> FAIL\n'), ('wrapper FAIL behind a passing hph', own + ev() + 'FAIL the plugin is not the engine: gain +0.5 dB\n=> FAIL\n'),
+            ('pluginval FAILED behind unclosed hph rc 1', own + '# hph validate MP566.vst3 (rc 1)\nhph: GLIBC_2.39 not found\n' + pvf('')),
+            ('pluginval FAILED behind cut hph rc 0', (own + ev()).split('  [PASS] Extended')[0] + '\n' + pvf('')),
+            ('wrapper crash behind unclosed hph rc 1', own + '# hph validate MP566.vst3 (rc 1)\nhph: GLIBC_2.39 not found\n# callback_rt (rc -11)\n=> FAIL\n'),
+            *((f'block delta {d}', tool(0, HEAP % 0, ed((BLK, f'across block sizes: {d}')))) for d in ('-inf', '+inf', '-nan', 'NaN', 'inf')),
+            ('post-reset delta -inf', tool(0, HEAP % 0, ed((RST, 'sample delta: -inf')))))):
+        rc, o = release(f'meas{i}', t, fn='evidence/superseded/hph_first.txt', plugin='ships'); chk(f'{n}: a measured failure, rc 1', rc == 1 and 'superseded/hph_first.txt' in o and 'that ships' in o, o)
+    rc, o = release('sg', own + ev(), fn='evidence/superseded/hph.txt', plugin='ships'); chk('a passing report in superseded/ is no trouble', 'superseded/' not in o, o)
+    # os-pick: B5b (v4 hardening) blocks a failing run on the locked netlist put away in superseded/ unless validly ACCEPTed
+    from gmk.core import sha as _s; sh = _s(os.path.join(FX, 'netlist', 'REF.net'), 8)
+    osp = lambda s: f'# gmk 1 os-pick | netlist netlist/a.net sha256 {s}\n  8x: worst NMR 4.2 dB | over\n=> os-pick: no tested OS reaches the limit (closest: --os 8, +4.2 dB)\n'
+    rc, o = release('os1', osp(sh), False, fn='evidence/superseded/os_pick_hot.txt'); chk('a put away os-pick FAIL on the locked netlist: rc 1, blocked (B5b)', rc == 1 and 'FAIL evidence/superseded/os_pick_hot.txt' in o, o)
+    rc, o = release('os2', osp('deadbeef'), False, fn='evidence/superseded/os_pick_hot.txt'); chk('... of an older netlist: silent', rc == 0 and 'superseded/' not in o, o)
     rc, o = release('old', ev(), 'old'); chk('report of older DSP source: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
     rc, o = release('nost', ev(), False); chk('report without a source stamp: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
     rc, o = release('crash', ev(rc=-6, end='FAIL hph ended with rc -6: \n=> FAIL (1)\n')); chk('hph crashed: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)

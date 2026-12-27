@@ -25,6 +25,9 @@ import re
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.normpath(os.path.join(_HERE, '..'))
+if _TOOLS not in sys.path:
+    sys.path.insert(0, _TOOLS)
 _DEFAULT_LIB = os.path.normpath(os.path.join(_HERE, '..', '..', 'models', 'audio_std.lib'))
 
 # Resistor value patterns
@@ -152,6 +155,12 @@ def _check_three_pin_order(label, pins, lineno):
 def check_deck_text(text, lib_text=''):
     """Lint SPICE deck text and return list of error strings (empty = PASS)."""
     errors = []
+    from gmk.spice import check_deck_ngbehavior
+    try:
+        check_deck_ngbehavior(text)
+    except SystemExit as e:
+        msg = str(e.code).strip()
+        errors.append(msg[5:].strip() if msg.startswith('FAIL ') else (msg or 'disallowed ngbehavior'))
     subckts = {}
     if lib_text:
         subckts.update(_parse_subckts(lib_text))

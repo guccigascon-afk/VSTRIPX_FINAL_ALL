@@ -61,7 +61,7 @@ def place(outdir, dev_mask):
 
 
 def fetch():
-    import tempfile, urllib.request
+    import tempfile, time, urllib.request
     d = cache_dir()
     if not problems(d): return d
     if os.environ.get('GMK_HIGHWAY_DIR'): sys.exit(f'FAIL highway: GMK_HIGHWAY_DIR={d}: {problems(d)[0]} (need {VERSION}, commit {COMMIT})')
@@ -69,9 +69,16 @@ def fetch():
     with tempfile.TemporaryDirectory(dir=os.path.dirname(d)) as td:
         t = os.path.join(td, 'h')
         for rel, want in FILES.items():
-            try:
-                with urllib.request.urlopen(URL + rel, timeout=60) as r: data = r.read()
-            except OSError as e: sys.exit(f'FAIL highway fetch {URL + rel}: {e}\n=> without it tube stages use the scalar solver; or copy a {VERSION} checkout here and set GMK_HIGHWAY_DIR')
+            req = urllib.request.Request(URL + rel, headers={'User-Agent': f'gmk-highway-fetch/{VERSION}'})
+            last_err = None
+            for attempt in range(3):
+                try:
+                    with urllib.request.urlopen(req, timeout=60) as r: data = r.read()
+                    last_err = None; break
+                except OSError as e:
+                    last_err = e
+                    if attempt < 2: time.sleep(1.0 * (attempt + 1))
+            if last_err is not None: sys.exit(f'FAIL highway fetch {URL + rel}: {last_err}\n=> without it tube stages use the scalar solver; or copy a {VERSION} checkout here and set GMK_HIGHWAY_DIR')
             if hashlib.sha256(data).hexdigest() != want: sys.exit(f'FAIL highway fetch: {rel} does not match the pinned sha256')
             p = os.path.join(t, *rel.split('/')); os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, 'wb') as f: f.write(data)

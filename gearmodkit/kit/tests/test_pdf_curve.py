@@ -5,7 +5,9 @@ page 2 = a scanned page (one image, nothing drawn).
 1. `list` names every line (points, width, box), the grid positions and the axis numbers, so no script is needed to find them.
 2. `read` gives back the formula within 0.3 % (straight pieces, Bezier, middle of two lines, part of a line), in the CSV that fit_curve.py reads.
 3. A third axis anchor prints its error. Control: the same command with the log axis called linear is refused and writes nothing.
-4. Scanned page, missing line, missing pdfplumber: one FAIL line, no traceback."""
+4. Scanned page, missing line, missing pdfplumber: one FAIL line, no traceback.
+5. Second PDF: the same graphs with nothing stroked (Excel or GDI print to PDF): grid = thin filled bars, curves = filled quads with join triangles, one curve = one closed outline.
+   They read back within 0.3 %; a background box, an arrow head and letter outlines are not lines; a page with only those says so."""
 import math, os, subprocess, sys, tempfile
 G = os.path.abspath(sys.argv[1]); T = os.path.dirname(G); TOOL = os.path.join(T, 'extra', 'pdf_curve.py'); fails = []; t = tempfile.mkdtemp()
 sys.path.insert(0, T)
@@ -93,4 +95,44 @@ for n, a, w in (('scanned page', ['list', 'g.pdf', '--page', '2'], 'scan'), ('li
                 ('not a PDF', ['list', 'a.csv', '--page', '1'], 'a.csv'), ('no such file', ['list', 'none.pdf', '--page', '1'], 'none.pdf'), ('bad anchor', ['read', 'g.pdf', '--page', '1', '--line', str(curve), '--x', '50', '--y', '1=1,2=2', '--src', 'demo', '--out', '-'], '--x'),
                 ('log axis through zero', ['read', 'g.pdf', '--page', '1', '--line', str(curve), '--x', '50=0,250=10', '--xlog', '--y', '1=1,2=2', '--src', 'demo', '--out', '-'], '--x')):
     rc, o = run(*a); chk('4 ' + n + ': one FAIL line', fail1(rc, o, w), (rc, o))
+# 5. nothing stroked: every line is a filled shape. Coordinates rounded to 0.01 pt as print drivers do.
+poly = lambda p: ' '.join(f'{x:.2f} {y:.2f} {"l" if k else "m"}' for k, (x, y) in enumerate(p)) + ' h f\n'
+def side(a, b, d): l = math.dist(a, b); return -(b[1] - a[1]) / l * d, (b[0] - a[0]) / l * d
+def quads(p, w, cap=0):                                               # one quad per piece, a triangle fills the outer side of each join
+    o = ''
+    for k, (a, b) in enumerate(zip(p, p[1:])):
+        dx, dy = side(a, b, w / 2); cx, cy = side(a, b, cap); o += poly([(a[0] + dx - cy, a[1] + dy + cx), (b[0] + dx + cy, b[1] + dy - cx), (b[0] - dx + cy, b[1] - dy - cx), (a[0] - dx - cy, a[1] - dy + cx)])
+        if k + 2 < len(p): ex, ey = side(b, p[k + 2], w / 2); s = -1 if dx * ey - dy * ex > 0 else 1; o += poly([(b[0] + s * dx, b[1] + s * dy), (b[0] + s * ex, b[1] + s * ey), b])
+    return o
+def outline(p, w):                                             # up one side of the line, back down the other
+    n = [side(p[max(k - 1, 0)], p[min(k + 1, len(p) - 1)], w / 2) for k in range(len(p))]
+    return poly([(x + a, y + b) for (x, y), (a, b) in zip(p, n)] + [(x - a, y - b) for (x, y), (a, b) in zip(p, n)][::-1])
+bar = lambda x0, y0, x1, y1, w=.45: f'{x0 - w / 2 * (x0 == x1):.2f} {y0 - w / 2 * (y0 == y1):.2f} {x1 - x0 or w:.2f} {y1 - y0 or w:.2f} re f\n'
+junk = '1 1 .8 rg 50 60 200 300 re f 350 60 200 300 re f\n0 0 .5 rg ' + poly([(150, 200), (180, 206), (180, 194)]) + poly([(400, 300), (428, 308), (420, 300), (428, 292)])      # backgrounds, two arrow heads
+S = [(3 * math.sin(.35 * k), 9 - .9 * k) for k in range(19)]; junk += outline([(200 + x, 100 + y) for x, y in S], 1.1) + poly([(210, 92), (211, 92), (211, 107), (210, 107)])      # letters S and l
+junk += poly([(100 + 6 * k, 20 + 3 * math.sin(math.pi * k / 10)) for k in range(11)])      # a long thin crescent (hatched area, arrow): no even width
+f = junk + '0 g ' + ''.join(bar(x0 + 40 * k, 60, x0 + 40 * k, 360) for x0 in (50, 350) for k in range(6)) + ''.join(bar(x0, 60 + 100 * k, x0 + 200, 60 + 100 * k) for x0 in (50, 350) for k in range(4)) + ''.join(bar(20, 60 + 100 * k, 20, 160 + 100 * k) for k in range(3)) + poly([(60, 19.5), (90, 19.5), (90, 20.5), (93, 23.5), (90, 20.5), (60, 20.5)]) + '0 0 .5 rg '      # a table border in three pieces; a line whose outline has a hair that runs out and back
+xs = [XA(.6)]
+while xs[-1] < XA(9.6): xs.append(xs[-1] + (1.2, .45, .9, 2, .9, .3)[len(xs) % 6])                                     # pieces shorter than the line is wide, and square ones
+f += quads([(x, Y(bent((x - 50) / 20))) for x in xs], .9) + quads([(XA(v), Y(law(v))) for v in (.3, 2, 2.02, 5, 9.9)], .9)      # the second line crosses the first
+f += outline([(XB(.45 + .0025 * k), Y(bent(10 * (.05 + .0025 * k)))) for k in range(37, 361)], .9)
+pdf(t + '/f.pdf', [(f, 0), (junk, 0), ('0 0 .5 rg ' + quads([(x, Y(bent((x - 50) / 20))) for x in xs], .9, .45), 0),      # page 3: every piece half a width longer at both ends (square line caps)
+                    ('0 g ' + ''.join(bar(50 + 40 * k, 60, 50 + 40 * k, 360, .9) for k in range(6)) + ''.join(bar(50, 60 + 100 * k, 250, 60 + 100 * k, .9) for k in range(4)) + quads([(90 + 2 * k, 60 + .03 * k * k) for k in range(80)], .9), 0)])      # page 4: grid and curve in one colour and width, the curve starts at the foot of a grid line
+rc, o = run('list', 'f.pdf', '--page', '1'); F = {}
+for l in o.splitlines():
+    w = l.split()
+    if len(w) >= 7 and w[0][:1] == '#' and w[0][1:].isdigit(): F[int(w[0][1:])] = [float(x) for x in w[1:7]]
+near = lambda x0, x1: next((k for k, a in F.items() if abs(a[1] - .9) < .1 and abs(a[2] - x0) < .5 and abs(a[4] - x1) < .5), None)
+fc, fl, fo = near(xs[0], xs[-1]), near(XA(.3), XA(9.9)), near(XB(.5425), XB(1.35))
+chk('5 list: three filled curves, one line each; no box, arrow head or letter among them', rc == 0 and len(F) == 3 and None not in (fc, fl, fo), (fc, fl, fo, o))
+chk('5 list: thin filled bars are the grid, also one drawn in pieces', all(x in o for x in ('vertical x: 20.0 50.0 90.0 130.0', 'horizontal y: 40.0 140.0 240.0 340.0 380.0')), o)
+for n, k, a, g, lo5, hi5 in (('quads with join triangles', fc, A, bent, .6, 9.6), ('a line that crosses it', fl, A, law, .3, 9.9), ('one closed outline', fo, B, lambda v: bent(10 * (v - .4)), .5425, 1.35)):
+    rc, o = run('read', 'f.pdf', '--page', '1', '--line', str(k), *a, '--n', '60', '--src', 'demo', '--out', 'f.csv')
+    r = rows('f.csv') if rc == 0 else []; e = max((abs(i / g(v) - 1) for v, i in r), default=9)
+    chk(f'5 {n} within 0.3 % of its formula (worst {e:.2%}), end to end', len(r) == 60 and e < .003 and min(v for v, _ in r) < lo5 + .03 and max(v for v, _ in r) > hi5 - .03, (r[:3], o))
+rc, o = run('read', 'f.pdf', '--page', '3', '--line', '1', *A, '--n', '60', '--src', 'demo', '--out', 'f.csv'); r = rows('f.csv') if rc == 0 else []; e = max((abs(i / bent(v) - 1) for v, i in r), default=9)
+chk(f'5 pieces with square caps: one line within 0.3 % (worst {e:.2%}), end to end', len(r) == 60 and e < .003 and min(v for v, _ in r) < .63 and max(v for v, _ in r) > 9.57, (r[:3], o))
+rc, o = run('list', 'f.pdf', '--page', '4'); r = [l.split()[1:7] for l in o.splitlines() if l[:1] == '#']
+chk('5 a curve that starts at the end of a grid line of its own colour and width stays one line of its own', r == [['80', '0.90', '90.0', '152.8', '248.0', '340.0']] and 'vertical x: 50.0 90.0' in o, o)
+rc, o = run('list', 'f.pdf', '--page', '2'); chk('5 control: only a background, arrow heads and letters -> FAIL says what was seen', fail1(rc, o, 'filled') and '#' not in o, (rc, o))
 print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_pdf_curve'); sys.exit(1 if fails else 0)

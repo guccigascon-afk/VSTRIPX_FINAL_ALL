@@ -119,31 +119,12 @@ try:
         rc, o = gmk('spice', 'thd', 'd.net', '--models', 'm.lib', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', cwd=SP)
         chk('F5c spice thd with the models file in a folder with a space (.include quoted)', rc == 0 and '\n0,' in o, o)
     else: print('NOT RUN F5c (no ngspice)')
-    # ---- F6 doctor finds MSVC / JUCE off PATH; Claude Code hooks
-    import json
+    # ---- F6 doctor finds MSVC / JUCE off PATH
     FK = os.path.join(td, 'fk'); cl = os.path.join(FK, 'PF', 'Microsoft Visual Studio', '18', 'Community', 'VC', 'Tools', 'MSVC', '14.50.1', 'bin', 'Hostx64', 'x64')
     os.makedirs(cl); open(os.path.join(cl, 'cl.exe'), 'w').close(); os.makedirs(os.path.join(FK, 'J', 'modules', 'juce_core'))
     env = dict(os.environ, GMK_PROBE_WINDOWS='1', ProgramFiles=os.path.join(FK, 'PF'), JUCE_DIR=os.path.join(FK, 'J'))
     r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'doctor', '--root', FK], capture_output=True, text=True, encoding='utf-8', env=env, timeout=180)
     chk('F6a doctor: MSVC under Program Files + JUCE tree found (summary msvc=OK, juce=OK)', 'msvc=OK' in r.stdout and 'juce=OK' in r.stdout, r.stdout + r.stderr)
-    HK = os.path.join(os.path.dirname(GMK), 'gmk_hooks.py')
-    U = os.path.join(td, 'U'); gmk('init', U, '--name', 'Ux', '--code', 'Ux01')
-    def hook(mode, pl):
-        r_ = subprocess.run([sys.executable, '-X', 'utf8', '-I', HK, mode], input=json.dumps(pl), capture_output=True, text=True, encoding='utf-8', timeout=180)
-        try: return json.loads(r_.stdout)
-        except Exception: return {'raw': r_.stdout + r_.stderr}
-    d = hook('pre-tool-use', {'hook_event_name': 'PreToolUse', 'cwd': U, 'tool_name': 'Write', 'tool_input': {'file_path': 'dsp/source/x.cpp', 'content': 'int x;'}})
-    chk('F6b Claude Code PreToolUse Write (relative path, netlist unlocked) -> hookSpecificOutput deny',
-        d.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny', str(d))
-    hook('post-tool-use', {'hook_event_name': 'PostToolUse', 'cwd': U, 'tool_name': 'Bash', 'tool_input': {'command': f'python3 -I {GMK} check --root .'}, 'tool_response': {'stdout': ''}})
-    tl = os.path.join(U, 'evidence', 'telemetry.jsonl')
-    chk('F6c Claude Code PostToolUse Bash -> evidence/telemetry.jsonl row (subcmd check)', os.path.isfile(tl) and '"subcmd": "check"' in open(tl, encoding='utf-8').read(),
-        open(tl, encoding='utf-8').read() if os.path.isfile(tl) else 'no telemetry.jsonl')
-    HJ = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(GMK))), 'hooks', 'hooks.json')
-    hj = json.load(open(HJ, encoding='utf-8')) if os.path.isfile(HJ) else {}
-    pre = (hj.get('hooks', {}).get('PreToolUse') or [{}])[0]
-    chk('F6d plugin hooks/hooks.json: Claude Code tool names + ${CLAUDE_PLUGIN_ROOT} path',
-        all(t in pre.get('matcher', '') for t in ('Write', 'Edit', 'Bash', 'PowerShell')) and '${CLAUDE_PLUGIN_ROOT}/kit/tools/gmk_hooks.py' in json.dumps(hj), HJ)
 finally:
     shutil.rmtree(td, ignore_errors=True)
 print('FAIL:\n' + '\n'.join(fails) if fails else 'PASS (0.15.3 regressions)')

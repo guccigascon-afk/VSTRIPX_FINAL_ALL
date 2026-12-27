@@ -25,16 +25,25 @@ def png(w, h):
     return b'\x89PNG\r\n\x1a\n' + ck(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ck(b'IDAT', zlib.compress(raw, 1)) + ck(b'IEND', b'')
 
 PNG1 = png(320, 320)
+MOVED = {'/patent/US123zx': '/big', '/txt-old': '/plain', '/nt-old': '/notype', '/pdf-old.pdf': '/other.pdf', '/big2': '/big2/'}; TYPES = {'/plain': 'text/plain', '/notype': None, '/other.pdf': 'application/pdf'}; PAGES['/big2/'] = PAGES['/big']; PAGES.update({k: PAGES['/big'] for k in TYPES}); PAGES['/meta-old'] = PAGES['/big'].replace('<body>', '<head><meta http-equiv="refresh" content="0; url=/ok"></head><body>')
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         p = self.path.split('?')[0]
         if p.startswith('/web/2/'): p = p[6:]   # fake wayback prefix /web/2/<url path>
-        if p.startswith('/http'): p = '/' + p.split('/', 3)[3] if p.count('/') >= 3 else p
+        if p.startswith('/http'): p = re.sub(r'^/https?://[^/]+', '', p) or '/'
         ua = self.headers.get('User-Agent', '')
         if p == '/attachments/scope1.png': self.send_response(200); self.send_header('Content-Type', 'image/png'); self.end_headers(); self.wfile.write(PNG1); return
+        if p in MOVED: self.send_response(302); self.send_header('Location', MOVED[p]); self.end_headers(); return
         if p == '/dead' or (p == '/ua' and 'Mozilla' not in ua) or p not in PAGES: self.send_response(403); self.end_headers(); return
-        self.send_response(200); self.send_header('Content-Type', 'text/html'); self.end_headers(); self.wfile.write(PAGES[p].encode())
+        self.send_response(200); t_ = TYPES.get(p, 'text/html'); t_ and self.send_header('Content-Type', t_); self.end_headers(); self.wfile.write(PAGES[p].encode())
+import contextlib, types
+@contextlib.contextmanager
+def mock_browser(at):
+    from unittest import mock
+    sys.path.insert(0, os.path.dirname(os.path.abspath(G))); import gmk.sources as gs
+    pg = mock.MagicMock(); pg.url = at; pg.goto.return_value.status = 200; pg.content.return_value = 'x'; pw = mock.MagicMock(); pw.__enter__.return_value.chromium.launch.return_value.new_page.return_value = pg
+    with mock.patch.dict(sys.modules, {'playwright': types.ModuleType('playwright'), 'playwright.sync_api': types.SimpleNamespace(sync_playwright=lambda: pw)}), mock.patch.object(gs, '_robots_ok', return_value=True): yield gs
 srv = HTTPServer(('127.0.0.1', 0), H); port = srv.server_address[1]; threading.Thread(target=srv.serve_forever, daemon=True).start()
 B = f'http://127.0.0.1:{port}'
 env = dict(os.environ, GMK_WAYBACK=B + '/web/2/', NO_PROXY='127.0.0.1', no_proxy='127.0.0.1'); env.pop('HTTP_PROXY', None); env.pop('HTTPS_PROXY', None); env.pop('http_proxy', None); env.pop('https_proxy', None)
@@ -54,6 +63,18 @@ try:
     Q = 'The MX400 output stage idles at twenty milliamps according to the builder'
     rc, o = run('sources', 'fetch', 'designer-forum', B + '/ok?kw=MX400', '--quote', Q)
     r = rows(); chk('3 real quote -> FOUND, tool=kit-fetch', rc == 0 and len(r) == 1 and r[0][7] == 'FOUND' and 'tool=kit-fetch' in r[0][8] and 'img_content=2' in r[0][8])
+    n0 = len(rows())
+    for u, to in (('/patent/US123zx', '/big'), ('/txt-old', '/plain'), ('/nt-old', '/notype'), ('/pdf-old.pdf', '/other.pdf'), ('/meta-old', '/ok')):      # the archive of this server sends on too
+        rc, o = run('sources', 'fetch', 'patent', B + u); chk(f'3b {u} sends on to another page: rc 2, no row, the command for the new URL', rc == 2 and f"fetch patent {B}{to}" in o and len(rows()) == n0)
+    with mock_browser(B + '/big') as gs_: chk('3b in the browser step too', gs_._http_render(B + '/ok')[:2] == (302, B + '/big') and gs_._http_render(B + '/big')[0] == 200)
+    rc, o = run('sources', 'fetch', 'web', 'file:///etc/hostname'); chk('3b a file: URL is refused without a crash', rc != 0 and 'Traceback' not in o)
+    rc, o = run('sources', 'fetch', 'web', B + '/big2'); chk('3c sent on to the same page with a slash: logged as before', rc == 0 and rows()[-1][7] == 'NOT_FOUND')
+    sys.path.insert(0, os.path.dirname(os.path.abspath(G))); import gmk.sources as gs; from unittest import mock
+    with tempfile.TemporaryDirectory() as d2, mock.patch.dict(os.environ, env), mock.patch.object(gs, '_src_plan', return_value=('G', [], [dict(id='P1', kws=['zz9001'])])):
+        for k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'): os.environ.pop(k, None)
+        os.makedirs(d2 + '/sources'); gs._src_fetch_cmd(d2, ['web', B + '/ok2', '--plan', 'P1', '--quote', Q]); row = open(d2 + '/sources/search_log.tsv').read()
+        chk('3b a true quote from a page without the keyword of the gap is no FOUND', 'NOT_FOUND' in row)
+        gs._src_fetch_cmd(d2, ['web', B + '/ok', '--quote', Q]); chk('3c ... without a gap the quote is the evidence', '\tFOUND\t' in open(d2 + '/sources/search_log.tsv').read())
     rc, o = run('sources', 'fetch', 'web', B + '/ua?kw=MX400', '--quote', Q)
     chk('4 403 for default UA is NOT auto-spoofed with Chrome UA (rc 2, BLOCKED, no browser-ua)', rc == 2 and last()[3] == 'BLOCKED' and last()[7] == '-' and 'browser-ua' not in o and 'browser-ua' not in open(P + '/sources/ev/S002.txt').read())
     rc, o = run('sources', 'fetch', 'patent', B + '/dead?kw=MX400')
@@ -138,6 +159,20 @@ try:
     open(P2 + '/sources/search_log.tsv', 'w', encoding='utf-8').write('\n'.join(_ev_lines) + '\n')
     _n_c1, _bad_c1 = _gs._sources_audit(P2)
     chk('14 C1: 2 NO_TEXT captures must NOT cover web class', any('class web:' in b for b in _bad_c1))
+    # Medium 1: direct archive URL -> OPENED (not MOVED); archive redirecting to another URL -> MOVED; meta-refresh &amp; + malformed + comment
+    PAGES['/meta_amp'] = PAGES['/big'].replace('<body>', '<head><meta http-equiv="refresh" content="0;url=/meta_amp?a=1&amp;b=2"></head><body>')
+    PAGES['/meta_cmt'] = PAGES['/big'].replace('<body>', '<head><!-- <meta http-equiv="refresh" content="0;url=/ok"> --></head><body>')
+    PAGES['/meta_bad'] = PAGES['/big'].replace('<body>', '<head><meta http-equiv="refresh" content="0;url=http://[bad"></head><body>')
+    rc, o = run('sources', 'fetch', 'web', B + '/web/2/' + B + '/big')
+    chk('18a M1: direct archive URL opens as NOT_FOUND, not MOVED', rc == 0 and 'MOVED ' not in o and last()[7] == 'NOT_FOUND')
+    rc, o = run('sources', 'fetch', 'web', B + '/web/2/' + B + '/patent/US123zx')
+    chk('18b M1: archive URL redirecting to another page still MOVED', rc == 2 and 'MOVED ' in o and f'{B}/big' in o)
+    rc, o = run('sources', 'fetch', 'web', B + '/meta_amp?a=1&b=2')
+    chk('18c M1: meta refresh to self with &amp; opens cleanly', rc == 0 and 'MOVED ' not in o)
+    rc, o = run('sources', 'fetch', 'web', B + '/meta_cmt')
+    chk('18d M1: meta refresh inside HTML comment ignored', rc == 0 and 'MOVED ' not in o)
+    rc, o = run('sources', 'fetch', 'web', B + '/meta_bad')
+    chk('18e M1: meta refresh to malformed URL does not crash', rc != 0 and 'Traceback' not in o)
 except Exception as e:
     fails.append('crash: %r' % (e,))
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 37); sys.exit(1 if fails else 0)
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 42); sys.exit(1 if fails else 0)

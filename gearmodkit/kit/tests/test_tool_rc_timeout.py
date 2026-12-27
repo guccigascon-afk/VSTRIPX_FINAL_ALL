@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """P1 tools read what their child processes and inputs say: os-pick CPU benches that die are not a measurement, bridge_suite.run has a default timeout,
-a PDF that pdftotext cannot read is named in the capture log, a malformed hook payload is reported on stderr."""
+a PDF that pdftotext cannot read is named in the capture log."""
 import contextlib, io, os, subprocess, sys, tempfile
 
 TOOLS = os.path.dirname(os.path.abspath(sys.argv[1])) if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools')
@@ -57,13 +57,11 @@ def main():
 
     def no_pdftotext(cmd, **k): raise FileNotFoundError('pdftotext')
     buf = io.StringIO()
-    with tempfile.TemporaryDirectory(prefix='gmk_rcto_') as td, patched(sources, '_http_get', lambda u, ua: (200, 'application/pdf', b'%PDF-1.4')), \
+    with tempfile.TemporaryDirectory(prefix='gmk_rcto_') as td, patched(sources, '_http_get', lambda u, ua, **k: (200, 'application/pdf', b'%PDF-1.4')), \
             patched(sources, '_src_kw', lambda *a: ['kw']), patched(sources.subprocess, 'run', no_pdftotext), contextlib.redirect_stdout(buf):
         sources._src_fetch_cmd(td, ['datasheet', 'https://example.invalid/a.pdf'])
     chk('pdftotext' in buf.getvalue().split('NEXT')[0] and 'FileNotFoundError' in buf.getvalue(), 'sources fetch: the pdftotext failure is in the attempts log', buf.getvalue())
 
-    r = subprocess.run([sys.executable, '-I', os.path.join(TOOLS, 'gmk_hooks.py'), 'pre-tool-use'], input='{not json', capture_output=True, text=True, encoding='utf-8', timeout=60)
-    chk(r.returncode == 0 and 'payload' in r.stderr and 'Traceback' not in r.stderr, 'gmk_hooks: a malformed payload is reported on stderr', f'rc={r.returncode} {r.stdout!r} {r.stderr!r}')
     print('=> PASS' if not BAD else f'=> FAIL ({len(BAD)})')
     return 1 if BAD else 0
 

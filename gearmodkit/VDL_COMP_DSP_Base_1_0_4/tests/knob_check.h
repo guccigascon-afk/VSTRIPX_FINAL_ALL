@@ -10,7 +10,7 @@
 // What each name says, against the same Engine: Drive d = the input d dB louder; Output o = the output o dB louder (the runtime stops at 16.0 FS); Mix m = (1-m) of the
 // input, in time, plus m of the effect; Bypass = the input, in time. Pots are not here: audit-4b compares their positions with the Oracle.
 inline int knobs_as_named(){
- using namespace vdl_comp; constexpr int N=6000,NC=2; using Buf=std::vector<float>;
+ using namespace vdl_comp; static constexpr int N=6000,NC=2; using Buf=std::vector<float>;
  auto find=[](const char* id){for(int k=0;k<kParamCount;++k)if(sameId(kId[k],id))return k;return -1;};
  const int D=find("drive"),O=find("output"),M=find("mix"); int latency=0,settings=0; std::string said;
  auto input=[](double gain){Buf x(2*N);for(int i=0;i<N;++i){x[i]=float(gain*(.03*std::sin(.071*i)+.02*std::sin(.313*i)));x[N+i]=float(gain*(.04*std::sin(.047*i)-.01*std::sin(.9*i)));}return x;};
