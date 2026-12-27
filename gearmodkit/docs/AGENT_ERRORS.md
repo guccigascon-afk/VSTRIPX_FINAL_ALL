@@ -433,4 +433,8 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 
 #181 (25/12) Soạn cột "Chặn" cho #173 đến #180 bằng luật tự nghĩ ra, trong khi Thang đã có sẵn `gmk-adversarial-audit` (zero-trust, ba cổng, auditor không mang ngữ cảnh của người sửa, đối kháng) và coordinator vừa mở skill đó ra đọc. Kèm: giao "máy kiểm" cầm sẵn danh sách lỗi của bên sửa, nên không phải kiểm mù. Thang 00:26: "thôi ông lại bịa cách chặn ở đâu ra ? không đọc skill audit à?". Đã sửa: cột trên trỏ về đúng mục của skill; bản gộp phải qua đủ ba cổng do một agent mới, không ngữ cảnh, chạy.
 
+#182 (27/12) `f74d93e` đổi thẻ `2N3707` của 1176LN sang `Bf=535,1`, ghi "verified" và bỏ nhãn PROXY mà chỉ soi `op-compare` 22/22, không tính hFE ở dòng làm việc (thật khoảng 177 đến 200, R-10743 đòi từ 250) và không chạy lại `os-pick`: nấc ALL trượt +6,5 dB. Đã sửa: trả lại thẻ cũ kèm nhãn PROXY. Đổi thẻ model thì chạy lại `os-pick` đủ nấc trước khi ghi đã đóng.
+
+#183 (27/12) Thang đã bấm chọn trên thẻ hỏi mà agent vẫn ghi "bạn không cần chọn" và đi theo phương án khác, vì gửi tin trước khi đọc kết quả đóng thẻ. Đã sửa: dừng, dựng lại bản Thang chọn, hỏi lại kèm số CPU mới.
+
 Gốc chung của #173 đến #181: coordinator phản ứng theo tin nhắn mới nhất và tự nghĩ luật, thay vì dùng quy trình Thang đã dựng. Không thêm luật mới; quy trình duy nhất để ra GO là ba cổng của `gmk-adversarial-audit`.

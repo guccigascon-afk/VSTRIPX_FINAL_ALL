@@ -281,3 +281,7 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 - 25/12 19:46 NZ (NGUYÊN VĂN): "Kiểm việc gemini làm trước, setup environment, làm việc theo nhóm, subagents" -> cả 5 PR 55–59 bị 4 auditor trả NO-GO, vá xong, full CI 3/3 trên `2e10101`.
 
 - 25/12 22:07 NZ (NGUYÊN VĂN): "Được, tôi giao cho bạn take over, không bỏ cuộc, kiểm plan và goal, mọi thứ có đang align không, xem user prompts [...] Luôn luôn kiểm tra hối thúc nhân viên, soi mói, giám sát, bắt đưa raw output log lệnh chạy thật, nguồn sơ cấp cho mọi claim. Cả bạn cũng thế. Làm việc có hệ thống, nhìn trước nhìn sau, không để cả team ngồi nhìn nhau đợi 1 thằng CI xanh xong vá xong lặp đi lặp lại no result, wasting time and tokens. Be ambitious, dont ignore the skills loaded, or available connectors" -> gộp #59 (`361d2d4`, chứa đủ 55–58); lấy ba phòng thi mù làm đường găng: ba người vá chỗ vướng lặp lại, một agent lạ làm tiếp 1176LN từ S1, chạy cùng lúc.
+
+- 27/12 (tóm tắt lệnh `/anthropic-skills:superpowers`): Track 1 chốt xanh Wave 2 1176LN trên `wip/exam-1176` tới `check --release` PASS, mở PR, đăng READY lên Issue #62; Track 2 R&D trên `rd/deep-solver-soul-fuzz` (solver khối, soul-gap, fuzz, V-STRIP X), push, chưa merge. -> PR #71, PR #69.
+
+- 27/12 (bấm thẻ): "Cho tải qua Firecrawl/TinyFish"; "Bỏ Q8, giữ thẻ 2N3707 mới", rồi sau khi có số CPU 152 %: "Đổi sang thẻ 2N3707 cũ, giữ Q8".

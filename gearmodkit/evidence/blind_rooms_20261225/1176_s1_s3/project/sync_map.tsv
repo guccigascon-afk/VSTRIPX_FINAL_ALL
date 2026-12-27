@@ -8,7 +8,7 @@
 V30	-	rail +30 V, UREI SN 7652+ manual p.20 (+30 V +-0.5)	hãng	30
 VM10	-	rail -10 V, UREI SN 7652+ manual p.20 (-10 V +-0.5)	hãng	-10
 T1_LM	-	UTC O-12, 500/600 side: L that gives -1 dB at 30 Hz between 600 ohm source and load (catalogue: +-1 dB 30-20000 Hz) = 3.1 H, a lower bound; the graph of the 1962-3 catalogue p.19 falls a little more at 30 Hz	PROXY	3.1
-T1_DCR_P	-	UTC O-12, 500/600 side: 45 ohm (secondary DCR of the UTC list at bunkerofdoom.com, sources/ev/S017.txt; primary 12 ohm agrees with the UTC catalogue 1962-3 p.19)	UNVERIFIED	45
+T1_DCR_P	-	UTC O-12, 500/600 side: 45 ohm (secondary DCR of the UTC list at bunkerofdoom.com, sources/ev/S033.txt; primary 12 ohm agrees with the UTC catalogue 1962-3 p.19)	UNVERIFIED	45
 T1_DCR_S	-	UTC O-12 catalogue: Pri. Resis. 12 ohm (200/250 winding, here the output side)	hãng	12
 T1_K	-	UTC O-12 / Sowter 1260 (sowter_1260_specs + sowter_1260_plot): Lp=9 H, DCR=91 ohm, L_leak=1.1170 mH fitted to 26 AP plot points	UNVERIFIED	0.99993794
 T2_LM	-	UA-5002 copy Kraftwerk 5002-A: primary about 2.3 H at 100 Hz (UTM3502 prints 0.5 H)	PROXY	2.3
