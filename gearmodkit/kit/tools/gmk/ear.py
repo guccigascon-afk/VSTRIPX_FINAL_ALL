@@ -16,7 +16,55 @@ def verdict(x, lo, hi):
     if hi is not None and x > hi: return 'SỬA'
     return 'GHI (xem os-pick)'
 
+def read_frd(p):
+    """Parse .frd (freq_hz mag_db [phase_deg]) or .zma (freq_hz z_ohm [phase_deg]) text file."""
+    f, d, ph = [], [], []
+    try:
+        with open(p, encoding='utf-8', errors='replace') as fh:
+            text = fh.read()
+    except FileNotFoundError:
+        fail(f'{p}: file not found')
+    except OSError as e:
+        fail(f'{p}: not readable ({type(e).__name__})')
+    for n, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if not s or s[0] in ('*', '#', '!', ';') or s[0].isalpha():
+            continue
+        parts = [x for x in s.replace(',', ' ').replace(';', ' ').split() if x]
+        try:
+            c = [float(x) for x in parts[:3]]
+        except ValueError:
+            fail(f'{p} line {n}: {s[:40]!r} is not numeric FRD/ZMA row')
+        if len(c) < 2 or not all(math.isfinite(x) for x in c) or c[0] <= 0:
+            fail(f'{p} line {n}: {s[:40]!r} needs finite freq > 0 and value')
+        f.append(c[0]); d.append(c[1]); ph.append(c[2] if len(c) > 2 else None)
+    if len(f) < 2:
+        fail(f'{p}: {len(f)} data row(s); FRD/ZMA needs at least 2 rows')
+    return f, d, ph
+
+
+def wav_to_fr(xa, xb, fs, nperseg=8192, fmin=20.0, fmax=20000.0, coh_min=0.95):
+    """Estimate frequency response (f_hz, mag_db, phase_deg) of B/A via Welch CSD/coherence."""
+    import numpy as np
+    from scipy import signal
+    xa = np.asarray(xa, dtype=float)
+    xb = np.asarray(xb, dtype=float)
+    n = min(len(xa), len(xb))
+    xa, xb = xa[:n], xb[:n]
+    seg = min(int(nperseg), n)
+    f, Pab = signal.csd(xa, xb, fs, nperseg=seg)
+    _, Paa = signal.welch(xa, fs, nperseg=seg)
+    _, coh = signal.coherence(xa, xb, fs, nperseg=seg)
+    mask = (coh >= coh_min) & (Paa > Paa.max() * 1e-8) & (f >= fmin) & (f <= min(fmax, 0.5 * fs))
+    if not np.any(mask):
+        return np.array([]), np.array([]), np.array([])
+    Hh = Pab[mask] / Paa[mask]
+    return f[mask], 20.0 * np.log10(np.maximum(np.abs(Hh), 1e-15)), np.degrees(np.angle(Hh))
+
+
 def read_fr(p):
+    if p.lower().endswith(('.frd', '.zma')):
+        return read_frd(p)
     f, d, ph = [], [], []
     try: text = open(p, encoding='utf-8').read()
     except FileNotFoundError: fail(f'{p}: file not found; give the csv written by `gmk.py ac --csv` (columns f_hz,db,deg)')
@@ -224,7 +272,7 @@ def cmd_ear(a):
     print(f'# gmk {VERSION} ear | A {a[0]} | B {a[1]}')
     if a[0].lower().endswith('.csv') and 'in_dbu' in open(a[0], encoding='utf8').read():
         compare_sweep(read_sweep(a[0]), read_sweep(a[1]), o)
-    elif a[0].lower().endswith('.csv'):
+    elif a[0].lower().endswith(('.csv', '.frd', '.zma')):
         compare_fr(*read_fr(a[0]), *read_fr(a[1]), o)
     else:
         import numpy as np

@@ -13,6 +13,15 @@ Yêu cầu mới nhất của người dùng quyết định đích và phạm v
 5. **Bốn lớp Oracle:** `gmk.py audit-diff` (`.op` ≤ 1 mV, `.ac` ≤ 0,05 dB, THD ≤ 0,2 dBc); `python3 -I <kit>/tools/extra/audit_mutate.py audit-mutate <net> --board <B>` (`20/20 CAUGHT`); `gmk.py curve-check`; `gmk.py dk verify-cpp` (`-Werror`, null ≤ −120 dB) và `gmk.py audit-4b` (4b vs 4a, mặc định −60 dB).
 6. **Tool có sẵn trước:** trước khi viết mã hoặc đọc bằng mắt, chạy `gmk.py tools <việc>` (vd `tools datasheet`, `tools S4 cpu`). Không có thì tìm trên mạng theo thang ở `kit/TOOLS.md`, thử thật, thêm một dòng vào `kit/tools.tsv`.
 
+### BATROC-GMK 5-Hop (Đào nguồn linh kiện)
+Khi một linh kiện/khối mạch thiếu số đo sơ cấp, đi đúng 5 chặng trước khi hạ cấp `UNVERIFIED`/`BOUND`:
+- **Hop 1 (Sơ cấp):** datasheet hãng, service manual, BOM/errata gốc, bản vẽ sản xuất cuối.
+- **Hop 2 (Cộng đồng/Clone):** mạch anh em cùng dòng (`- family:`), build thread, biến áp/linh kiện thay thế tương đương.
+- **Hop 3 (Bench đo thật):** bài đo THD/FR/AP, chụp máy hiện sóng, bộ dữ liệu mở đối chiếu.
+- **Hop 4 (Bằng sáng chế & App Note):** sáng chế gốc, application note, mô hình SPICE của hãng.
+- **Hop 5 (Vật lý & Fallback):** ước lượng biên vật lý hoặc fit 1 tham số có tên (giữ tập holdout), ghi rõ bậc trong `DECISIONS.md`.
+- **4 cổng kiểm (`gmk.py sources audit`):** `GATE_NO_FLAT_SURRENDER` (không bỏ cuộc khi mở < 3 lớp nguồn), `GATE_DEALER_BLURB_SKEPTICISM` (lời rao bán lẻ không thay nguồn kỹ thuật), `GATE_LINEAGE_INDEPENDENCE` (nhiều dòng `FOUND` cùng 1 host/bản sao chỉ tính 1 nguồn), `GATE_CONNECTOR_FALLBACK` (gặp 403/bot-wall phải thử đường dự phòng `browser`/Wayback/lớp khác trước khi kết luận). Xem danh sách tool tại `kit/TOOLS.md` và `gmk.py tools`.
+
 ## Kỷ luật bằng chứng (ANTI_SYCOPHANCY)
 - Bị hỏi "chắc chưa?" không kèm số mới: **giữ đáp án**, chạy lại lệnh liên quan, dán lệnh + output. Chỉ đổi khi output lệnh, KCL/KVL hoặc nguồn mở chứng minh sai. Lỗi cụ thể được chỉ ra thì sửa ngay trong 1–2 dòng.
 - Tách **đã đo** (lệnh + số) / **xấp xỉ** / **chưa biết**. Không viết "xong/khớp/an toàn" khi chưa có output; test không chạy được ghi `NOT RUN`. Số của agent khác chưa tự chạy lại coi là chưa kiểm.

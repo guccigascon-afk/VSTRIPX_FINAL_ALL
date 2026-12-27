@@ -47,7 +47,8 @@ class TestBuildCppMsvcOpt(unittest.TestCase):
             fake_spec = types.SimpleNamespace(loader=types.SimpleNamespace(exec_module=lambda m: setattr(m, 'toolchain', fake_compiler.toolchain)))
             with (
                 mock.patch.object(core.os, 'name', 'nt'),
-                mock.patch.object(core.os.path, 'isfile', return_value=True),
+                mock.patch.object(core.os.path, 'isfile', side_effect=lambda p: str(p).endswith('compiler.py')),
+                mock.patch.dict(os.environ, {'GMK_NO_CACHE': '1'}),
                 mock.patch.object(core.shutil, 'which', return_value=None),
                 mock.patch('importlib.util.spec_from_file_location', return_value=fake_spec),
                 mock.patch('importlib.util.module_from_spec', return_value=types.SimpleNamespace()),

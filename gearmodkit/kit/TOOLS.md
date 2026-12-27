@@ -117,3 +117,19 @@ console.log(`.MODEL NAME PENTODE (MU=${f(p.MU)} EX=${f(p.EX)} KG1=${f(p.KG1 / 2)
 Bốn skill số hóa khác và `pdf-mcp`, cùng ảnh JJ E88CC trang 2: số đo ở `kit/tools.tsv` (`gmk.py tools NO`), sai tối đa 69 % đến 743 % vì nhảy sang đường lưới cùng màu; WebPlotDigitizer 2,2 %.
 
 Chưa chạy: `fl4p/datasheet-chart-digitizer` (chỉ MOSFET, không giấy phép), `easyeda/spice-model-skill` (macromodel cho IC), `AutoLineDigitizer` (app desktop).
+
+## S5 Soul-Gap (chỉ dùng để bác bỏ — falsify-only)
+
+Các bộ thu/mô hình ngoài chỉ dùng để **bác bỏ** (so sánh đáp tuyến, hành vi nén, hài/aliasing với bản vật lý DK/SPICE), **CẤM** fit hộp đen hoặc nhúng trọng số neural vào DSP sản phẩm:
+
+- **SignalTrain LA-2A v1.1** (dữ liệu thu phần cứng quang-đèn): kiểm chéo thời gian attack/release và độ méo ở các mức nén.
+- **Aalto Tape** (dữ liệu đo băng từ): kiểm chéo tổn hao cao tần, nén bão hòa từ và head-bump.
+- **TONE3000** chạy qua **NeuralAmpModelerCore** (MIT, out-of-process): dựng tham chiếu A/B để soi sai biệt linh hồn (soul-gap) ở S5, tuyệt đối không dùng làm tầng xử lý trong plugin.
+
+### External Arsenal (100% out-of-process, kiểm bằng `gmk.py doctor --arsenal`)
+
+- **WebPlotDigitizer** (AGPLv3, `(oop)`): `gmk.py digitize <vectors|prepare|crop|draft|run>` gọi `node scripts/digitize/cli.js` + kiểm `overlay.png`.
+- **VTSpicer** (MIT, Node.js): fit `koren` cho đèn 5 cực (`KG1` của kit = `KG1` VTSpicer / 2).
+- **aliasingMeasurement** (`git clone`, `(oop)`): đo aliasing ngoài quy trình.
+- **dawdreamer** (GPLv3, `(oop)`): render VST3 tự động bằng Python cho kiểm thử ngoài tiến trình.
+- **netgen-lvs** (GPL, `(oop)`), **hph** (GPLv3, `(oop)`): LVS netlist và kiểm cấp phát bộ nhớ audio thread.
