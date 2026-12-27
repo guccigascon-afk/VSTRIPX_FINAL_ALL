@@ -1,16 +1,10 @@
-# sources/search_log.tsv — one row per source class searched (gmk sources plan|log|grep|fetch|attach|audit fill it; do not hand-write sha)
-# id	class	target	act	date	evidence	sha256	result	note
-S001	repo	grep:DBX202C|TL074|stereo-link	OPENED	2026-12-27	sources/ev/S001.txt	fbf021fb44cc51cd235d1ceb8de1ba8b31baba02cb006a015fd29bae7b329bd0	FOUND	tool=kit-grep
-S002	build-thread	https://www.gyraf.dk/gy_pd/ssl/ssl_clone.htm	BLOCKED	2026-12-27	sources/ev/S002.txt	0912ac3cfe7d22318a464011cb3ac137172887bb8b45f93a620016be9723daa9	-	tool=kit-fetch
-S003	datasheet	https://www.thatcorp.com/datasheets/dn127.pdf	BLOCKED	2026-12-27	sources/ev/S003.txt	0086792c294e50ddc17363882335adb412c4e6506e8ddca91b9df2195e7a1483	-	tool=kit-fetch
-S004	bench	https://solidstatelogic.com/products/g-series-stereo-bus-compressor	BLOCKED	2026-12-27	sources/ev/S004.txt	aa0009c18d20db8c575d5e163da067f604c541d126359b087525ac94b442c8b4	-	tool=kit-fetch
-S005	patent	https://patents.google.com/patent/US3681618A/en	OPENED	2026-12-27	sources/ev/S005.txt	4a7e165442d2c89523c87ad6cfb9ad0c287985f699f970a35ddd758ef119ca66	NOT_FOUND	tool=kit-fetch img_content=2
-S006	designer-forum	https://groupdiy.com/threads/gssl-help-thread.47/	BLOCKED	2026-12-27	sources/ev/S006.txt	f5684d65325ef8b98b84321779f81968809477aec4b6edae2fbe3236ef978b21	-	tool=kit-fetch
-S007	web	https://www.ti.com/lit/ds/symlink/tl074.pdf	BLOCKED	2026-12-27	sources/ev/S007.txt	24848114df495f41f71d7b5544927da9f6b7dd2584a121f310fd441e79a7b037	-	tool=kit-fetch
-S008	bench	https://www.solidstatelogic.com/assets/uploads/downloads/The_Bus_User_Guide_1.1.pdf	BLOCKED	2026-12-27	sources/ev/S008.txt	47ae2e302a2dc9e4acbe2a28e57f10b80e0da1cf60c6ed5b0c3f631cf396313f	-	tool=kit-fetch
-S009	web	https://www.expataudio.com/diy/cavendish/Cavendish%20Manual%20pg1p1.pdf	BLOCKED	2026-12-27	sources/ev/S009.txt	7a46ad629b0f1b94c233f8216f68c14798e74f5c7b4f43cea74f6a8809f9e778	-	tool=kit-fetch
-S010	designer-forum	https://gearspace.com/board/geekzone/544880-gssl-build-questions.html	BLOCKED	2026-12-27	sources/ev/S010.txt	4ffb400d38d2e8a18f72634755f4e596db2fd32583912d61fb4dfd3597eace9c	-	tool=kit-fetch
-S011	build-thread	https://www.gyraf.dk/gy_pd/ssl/ssl.htm	OPENED	2026-12-27	sources/ev/S011.txt	5428075ceb7d9549ab51fc81bddd87a653843def030c0fb08b5cd59b4e39613a	FOUND	tool=kit-fetch img_content=3
-S012	datasheet	https://thatcorp.com/datashts/dn127.pdf	OPENED	2026-12-27	sources/ev/S012.txt	fd73d706d9e3c1044ea4c4ae2f0e1597d791861eac7c73d9f7d3f5f67c34fca4	FOUND	tool=kit-fetch img_content=0
-S013	bench	https://www.soundonsound.com/reviews/solid-state-logic-xlogic-g-series-compressor	BLOCKED	2026-12-27	sources/ev/S013.txt	ff7ff1952c764f4bcbfcbe15146d2ea9d1487955193b01dbb3474ab91377bce8	-	tool=kit-fetch
-S014	web	https://en.wikipedia.org/wiki/Dynamic_range_compression	OPENED	2026-12-27	sources/ev/S014.txt	cf4266c64f1568b8d28906336b8dd316b492dfed312c8689bf75707e27f72bdc	FOUND	tool=kit-fetch img_content=17
+S001	repo	grep:DBX202C|TL074|OPAMP4	OPENED	2026-12-27	sources/ev/S001.txt	050c0aecd8d3a24764914cd6eefdfe1213338643571590a66c2fe8af19110299	FOUND	tool=kit-grep
+S002	web	https://help.uaudio.com/hc/en-us/articles/30847649785748-SSL-4000-G-Bus-Compressor-Manual	OPENED	2026-12-27	sources/ev/S002.txt	d4287f5753eafedb0e6d548a7d744e774b1ae11654cfa754b8d93f818ae38821	FOUND	tool=kit-fetch img_content=5
+S003	designer-forum	https://groupdiy.com/threads/gssl-help-thread.47/	BLOCKED	2026-12-27	sources/ev/S003.txt	f5684d65325ef8b98b84321779f81968809477aec4b6edae2fbe3236ef978b21	-	tool=kit-fetch
+S004	designer-forum	https://gearspace.com/board/geekzone/544880-gssl-build-questions.html	BLOCKED	2026-12-27	sources/ev/S004.txt	4ffb400d38d2e8a18f72634755f4e596db2fd32583912d61fb4dfd3597eace9c	-	tool=kit-fetch
+S005	build-thread	https://www.gyraf.dk/gy_pd/ssl/ssl.htm	OPENED	2026-12-27	sources/ev/S005.txt	2204707c8c18e9d4e8099ec91ff56eb3790f3b142c57273fff3c1f7abc50cf67	FOUND	tool=kit-fetch img_content=3
+S006	datasheet	https://thatcorp.com/datashts/dn127.pdf	OPENED	2026-12-27	sources/ev/S006.txt	b1909bd1fa6724e8fbda9b21d7e30e753ec3f87cc28c834511de503efe141200	FOUND	tool=kit-fetch img_content=0
+S007	datasheet	https://thatcorp.com/datashts/dn00A.pdf	OPENED	2026-12-27	sources/ev/S007.txt	edd2875116fa83633553c6c061b40f3d31b111fed0f2ba7553a617890d9fc52d	FOUND	tool=kit-fetch img_content=0
+S008	bench	https://www.solidstatelogic.com/assets/uploads/downloads/SSL_500_Series_G_Comp_Module_User_Guide.pdf	BLOCKED	2026-12-27	sources/ev/S008.txt	520200d2927118a0af6348be070859f6d449d8e4c3a6f68658626dccc03f5927	-	tool=kit-fetch
+S009	bench	https://igsaudio.com/wp-content/uploads/2024/05/WcAPS9ck.pdf	OPENED	2026-12-27	sources/ev/S009.txt	6cd3c9b8474675d64b7c3f473684a0ce2e9236ebcc23fb64d28e2b747e235e2b	FOUND	tool=kit-fetch img_content=0
+S010	patent	https://patents.google.com/patent/US3681618A/en	OPENED	2026-12-27	sources/ev/S010.txt	65408c38f2407b8d56f4c3b2a3c5c3fd42db2b7b2f81833f930812a9efdcacf8	NOT_FOUND	tool=kit-fetch img_content=2

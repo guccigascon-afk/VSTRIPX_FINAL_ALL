@@ -63,8 +63,6 @@ R_MK_TOP,550k,Makeup divider from -12V (-1.0V top of 50k pot)
 RV2,50k,Gyraf ssl.pdf p.1/p.2 Makeup pot 50K LIN (0 to +20 dB)
 R_MK_SUM,100k,Makeup summing resistor to VCA EC
 R_EC_GND,100k,EC reference load
-R_LINK,1,Stereo-link external SC shunt (1 Ohm = 1 V/A for bEc)
-R_LINK_SUM,100k,Stereo-link external SC summing resistor
 R101,820,Gyraf ssl.pdf p.1 SW3 Attack 0.1ms (820R)
 R102,2.7k,Gyraf ssl.pdf p.1 SW3 Attack 0.3ms (2K7)
 R103,27k,Gyraf ssl.pdf p.1 SW3 Attack 3ms (27K)

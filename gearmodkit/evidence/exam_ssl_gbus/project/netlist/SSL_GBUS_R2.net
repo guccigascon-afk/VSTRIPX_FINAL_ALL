@@ -1,0 +1,88 @@
+# SSL 4000 G-Series Bus Compressor (Gyraf GSSL Rev #9/#11 + Discrete 3-BJT Blackmer RMS)
+# Sources: gyraf_ssl_sch (Gyraf Audio ssl.pdf Rev #9 06-2013 / Rev #11 01-2013), ds_that_dn127 (DBX202C -50mV/dB)
+# Topology: NO .subckt (flat nodal netlist for dk/setup.py).
+#   Audio path: NE5534 input -> DBX202C VCA (EC_MV=-50e-3) -> NE5532 I-to-V + output driver
+#   Sidechain:  OPAMP4 TL074 (A/B=FWR, C/D=Log+2xLog) + 3-BJT 2N3904 Blackmer RMS (R_MIN=10MEG)
+#               -> TL072A 2.048x buffer (6.1 mV/dB) -> TL072B Threshold/Ratio diff amp (2:1/4:1/10:1) + 1N4148 clamp
+#               + Attack (SW3) / Release (SW4) timing + Makeup (unified Blackmer RMS sidechain)
+.section MAIN 1
+
+# --- Audio Input Stage (U1 NE5534 inverting unity receiver, Gyraf ssl.pdf p.1) ---
+R_IN_BLEED	R	47k	1=IN 2=0V
+C_IN	C	22u	1=IN 2=N_IN_AC
+R_IN1	R	22k	1=N_IN_AC 2=U1_M
+R_FB1	R	22k	1=U1_OUT 2=U1_M
+C_HF1	C	33p	1=U1_OUT 2=U1_M
+R_IN_GND	R	22k	1=U1_P 2=0V
+C_HF2	C	33p	1=U1_P 2=0V
+U1	NE5534	NE5534	2=U1_M 3=U1_P 4=V15N 6=U1_OUT 7=V15P
+
+# --- Audio Main VCA (DBX202C, EC_MV=-50e-3, unity 15k/15k at EC=0V) ---
+C_AC1	C	22u	1=U1_OUT 2=N_VCA_PRE
+R_VCA_IN	R	15k	1=N_VCA_PRE 2=VCA_IN
+U_VCA	VCA	DBX202C	IN=VCA_IN OUT=VCA_OUT ECP=EC ECN=0V GND=0V
+
+# --- Audio Output I-to-V & Driver (U2 NE5532 dual, Gyraf ssl.pdf p.1) ---
+R_IV	R	15k	1=U2A_OUT 2=VCA_OUT
+C_IV	C	100p	1=U2A_OUT 2=VCA_OUT
+R_IV_GND	R	470	1=U2A_P 2=0V
+R_INV1	R	10k	1=U2A_OUT 2=U2B_M
+R_INV2	R	10k	1=U2B_OUT 2=U2B_M
+C_INV	C	100p	1=U2B_OUT 2=U2B_M
+R_INV_GND	R	10k	1=U2B_P 2=0V
+U2	NE5532	NE5532	1=U2A_OUT 2=VCA_OUT 3=U2A_P 4=V15N 5=U2B_P 6=U2B_M 7=U2B_OUT 8=V15P
+R_OUT	R	100	1=U2B_OUT 2=N_OUT_AC
+C_OUT	C	100u	1=N_OUT_AC 2=OUT
+R_OUT_GND	R	47k	1=OUT 2=0V
+
+# --- Sidechain: OPAMP4 TL074 (DIP-14: 4=V12P 11=V12N, A=1/3/2 B=7/5/6 C=8/10/9 D=14/12/13) ---
+# Sections A & B: Precision Full-Wave Rectifier
+R_SC1	R	10k	1=U1_OUT 2=U3A_M
+D1	D	1N4148	A=U3A_O K=U3A_M
+D2	D	1N4148	A=HWR K=U3A_O
+R_SC2	R	10k	1=HWR 2=U3A_M
+R_SC3	R	10k	1=U1_OUT 2=U3B_M
+R_SC4	R	5k	1=HWR 2=U3B_M
+R_SC5	R	10k	1=FWR 2=U3B_M
+# Sections C & D: Discrete 3-BJT Blackmer True-RMS Core (R_MIN=10MEG)
+R_LOG	R	10k	1=FWR 2=U3C_M
+Q1	NPN	2N3904	C=U3C_M B=0V E=U3C_O
+R_MIN	R	10MEG	1=V12P 2=U3C_M
+R_L1	R	10k	1=U3C_O 2=U3D_M
+R_L2	R	20k	1=V_LOG2 2=U3D_M
+U3	TL074	TL074	1=U3A_O 2=U3A_M 3=0V 4=V12P 5=0V 6=U3B_M 7=FWR 8=U3C_O 9=U3C_M 10=0V 11=V12N 12=0V 13=U3D_M 14=V_LOG2
+Q2	NPN	2N3904	C=V12P B=V_LOG2 E=CT
+Q3	NPN	2N3904	C=CT B=CT E=0V
+C_T	C	0.47u	1=CT 2=0V
+
+# --- Sidechain Buffer (2.048x => 6.1 mV/dB) + Threshold / Ratio Switch (2:1, 4:1, 10:1) (U4 TL072) ---
+R_BUF1	R	10k	1=U4A_M 2=0V
+R_BUF2	R	10.48k	1=V_SC_6P1 2=U4A_M
+R_THR_TOP	R	250k	1=V12P 2=N_THR_HI
+RV1	POT	50k	HI=N_THR_HI W=V_THR LO=0V
+R_RAT_M	R	10k	1=V_THR 2=U4B_M
+R_RAT_FB	R	100k	1=CV_RAW 2=U4B_M
+R_R4A	R	150k	1=CV_RAW 2=N_R4A
+SW_R4A	SWITCH	SPDT	C=N_R4A HI=U4B_M LO=CV_RAW
+R_R2A	R	43k	1=CV_RAW 2=N_R2A
+SW_R2A	SWITCH	SPDT	C=N_R2A HI=U4B_M LO=CV_RAW
+R_RAT_P	R	10k	1=V_SC_6P1 2=U4B_P
+R_RAT_G	R	100k	1=U4B_P 2=0V
+R_R4B	R	150k	1=N_R4B 2=0V
+SW_R4B	SWITCH	SPDT	C=N_R4B HI=U4B_P LO=0V
+R_R2B	R	43k	1=N_R2B 2=0V
+SW_R2B	SWITCH	SPDT	C=N_R2B HI=U4B_P LO=0V
+U4	TL072	TL072	1=V_SC_6P1 2=U4A_M 3=CT 4=V12N 5=U4B_P 6=U4B_M 7=CV_RAW 8=V12P
+
+# --- Rectifier Clamp + Attack (SW3 1ms=8.2k) / Release (SW4 0.1s=180k, 0.47u) + Makeup ---
+D3	D	1N4148	A=CV_RAW K=CV_POS
+R_ATK	R	8.2k	1=CV_POS 2=CV_ENV
+C_REL	C	0.47u	1=CV_ENV 2=0V
+R_REL	R	180k	1=CV_ENV 2=0V
+R_CV_SUM	R	1k	1=CV_ENV 2=EC
+R_MK_TOP	R	550k	1=V12N 2=N_MK_LO
+RV2	POT	50k	HI=N_MK_LO W=V_MK LO=0V
+R_MK_SUM	R	100k	1=V_MK 2=EC
+R_EC_GND	R	100k	1=EC 2=0V
+C_SC_LP	C	1n	1=FWR 2=U3B_M
+C_CV_LP	C	100n	1=EC 2=0V
