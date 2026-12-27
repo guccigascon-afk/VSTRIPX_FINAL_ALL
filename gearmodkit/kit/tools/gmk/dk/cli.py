@@ -142,7 +142,7 @@ def dk_nl(a):
       dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 4] [--config ...] [--null-freqs 1000,5000,15000]
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
                     in a Project whose Gate names a `dk bridge` header, leave out --outdir: it tests that header, as it ships (this is the release evidence)
-      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
+      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
       dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
@@ -181,7 +181,7 @@ def dk_nl(a):
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '', '--opamp': '',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--inner-steps': '0', '--stereo-link': '', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000', '--decisions': None}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--inner-steps': '0', '--stereo-link': '', '--stereo-link-det': 'peak', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000', '--decisions': None}
     if '--stereo-link' in a:
         _si = a.index('--stereo-link')
         if _si + 1 >= len(a) or a[_si + 1].startswith('-'):
