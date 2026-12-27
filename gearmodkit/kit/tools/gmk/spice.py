@@ -1,8 +1,8 @@
 """gmk.spice — deck ngspice, spice op/ac/thd/gr. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, math, os, re, shutil, subprocess, sys
 from gmk.core import (
-    usage_exit, A0, EXIT_TOOL_ERROR, GBW, HALVES1, HALVES2, OPAMP1, OPAMP2, REG_VREF, VERSION,
-    is_windows, ngspice_bin, install_hint, register_opamps_from_lib, register_opamps_from_spec, run_cmd, setpos, sha, xfmr_params,
+    usage_exit, A0, EXIT_TOOL_ERROR, GBW, REG_VREF, VERSION,
+    is_windows, ngspice_bin, install_hint, opamp_layout, register_opamps_from_lib, register_opamps_from_spec, run_cmd, setpos, sha, xfmr_params,
 )
 from gmk.inputs import MAX_FREQ_POINTS, fail, freq_range, num, parse_sets, take_opts
 import audit_netlist, check_sync
@@ -90,7 +90,17 @@ def card_gate(ref, typ, val, cards):
 def _single_sub_on_dip8(typ, val, subs):
     """True when an 8-pin op-amp package (dual or single) maps to a single 5-pin macromodel (1=+in 2=-in 3=V+ 4=V- 5=out)."""
     sc = val.upper() if val.upper() in subs else typ.upper()
-    return (typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1) and sc in subs and sorted(subs[sc]) == ['1', '2', '3', '4', '5']
+    lay = opamp_layout(typ, val)
+    return lay is not None and len(lay[0]) in (1, 2) and sc in subs and sorted(subs[sc]) == ['1', '2', '3', '4', '5']
+
+
+def _vca_gain_expr(alpha, necp, necn, c=30.0, lin=20.0, step_lim=120.0):
+    """C1-smooth VCA exponent soft-clamp bounded in (-c, c) with inner step-limiter (-step_lim, step_lim).
+    Linear (exact) for |x| <= lin (~+-173.7 dB for lin=20) so audio gain ranges have 0% compression error."""
+    tail = c - lin
+    u = f'min(max({alpha:.12g}*V({necp},{necn}),-{step_lim:g}),{step_lim:g})'
+    soft = f'(({u}>{lin:g})?({lin:g}+{tail:g}*tanh(({u}-{lin:g})/{tail:g})):(({u}<-{lin:g})?(-{lin:g}-{tail:g}*tanh((-{u}-{lin:g})/{tail:g})):({u})))'
+    return f'exp({soft})'
 
 
 ZENER_KNEE_MIN = 0.1                                      # V; ngspice .tran is reliable above this (NBV 2.9 -> +0.08 V ran, 3.0 -> +0.003 V stopped)
@@ -342,7 +352,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis, overrides
                 ngnd = n(P.get('GND', '0V'))
                 alpha = math.log(10.0) / (20.0 * vp['EC_MV'])
                 L.append(f'R{ref}_IN {nin} {ngnd} {vp["R_IN"]:g}')
-                gain_e = f'exp(min(max({alpha:.12g}*V({necp},{necn}),-10),10))'
+                gain_e = _vca_gain_expr(alpha, necp, necn)
                 if vp['I_MAX'] > 0:
                     L.append(f'B{ref}_OUT {nout} {ngnd} I={{ {vp["I_MAX"]:g}*tanh(-(V({nin},{ngnd})/{vp["R_IN"]:g})*{gain_e}/{vp["I_MAX"]:g}) }}')
                 else:
@@ -409,9 +419,8 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis, overrides
             miss = [q for q in ports if q not in pins]
             if miss: raise SystemExit(f'FAIL {ref}: subckt {sc} ports {ports}, netlist pins lack {miss}')
             L.append(f'X{ref} {" ".join(n(pins[q]) if pins[q] != "-" else f"{ref}_nc_{q}" for q in ports)} {sc}')
-        elif typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
-            is_dual = (typ in OPAMP2 or val in OPAMP2)
-            vpp_pin = '8' if is_dual else '7'
+        elif (lay := opamp_layout(typ, val)) is not None:
+            halves, vpp_pin, vnn_pin, labels = lay
             op_p = dict(_dk.OPAMP_DEF); op_p['A0'] = A0; op_p['GBW'] = GBW
             if val.upper() in cards and cards[val.upper()][0] == 'opamp':
                 card = cards[val.upper()][1]; op_p.update(card); lack = [f'{q} {op_p[q]:g}' for q in ('A0', 'GBW') if q not in card]
@@ -419,21 +428,21 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis, overrides
             elif models and val.upper() not in subs and typ.upper() not in subs:
                 notes.append(f'WARN {ref} {val}: no .model OPAMP and no .subckt in the lib: generic op-amp A0 {op_p["A0"]:g} GBW {op_p["GBW"]:g} (no source)')
             a0_, gbw_, vhr_ = op_p['A0'], op_p['GBW'], op_p['VHR']
-            has_rails = P.get(vpp_pin) in fx and P.get('4') in fx and fx[P[vpp_pin]] > fx[P['4']] + 2 * vhr_
+            has_rails = P.get(vpp_pin) in fx and P.get(vnn_pin) in fx and fx[P[vpp_pin]] > fx[P[vnn_pin]] + 2 * vhr_
             sc = val.upper() if val.upper() in subs else typ.upper()
             if _single_sub_on_dip8(typ, val, subs):
-                for i, (o, pp, nn) in enumerate(HALVES2 if is_dual else HALVES1):
+                for i, (o, pp, nn) in enumerate(halves):
                     if all(P.get(k) for k in (o, pp, nn)):
-                        h = f'{ref}{"AB"[i]}'
-                        port = {'1': P[pp], '2': P[nn], '3': P.get(vpp_pin), '4': P.get('4'), '5': P[o]}
-                        if not port['3'] or not port['4']: raise SystemExit(f'FAIL {ref}: subckt {sc} needs supply pins {vpp_pin} and 4')
+                        h = f'{ref}{labels[i]}'
+                        port = {'1': P[pp], '2': P[nn], '3': P.get(vpp_pin), '4': P.get(vnn_pin), '5': P[o]}
+                        if not port['3'] or not port['4']: raise SystemExit(f'FAIL {ref}: subckt {sc} needs supply pins {vpp_pin} and {vnn_pin}')
                         L.append(f'X{h} {" ".join(n(port[q]) for q in subs[sc])} {sc}')
                 continue
-            for i, (o, pp, nn) in enumerate(HALVES2 if is_dual else HALVES1):
+            for i, (o, pp, nn) in enumerate(halves):
                 if all(P.get(k) for k in (o, pp, nn)):
-                    h = f'{ref}{"AB"[i]}'
+                    h = f'{ref}{labels[i]}'
                     if has_rails:
-                        vhi, vlo = fx[P[vpp_pin]] - vhr_, fx[P['4']] + vhr_
+                        vhi, vlo = fx[P[vpp_pin]] - vhr_, fx[P[vnn_pin]] + vhr_
                         vmid, vhalf = 0.5 * (vhi + vlo), 0.5 * (vhi - vlo)
                         vsl_ = op_p['SR'] * a0_ / (2 * math.pi * gbw_)          # stage 1 current limit: slew rate SR into the pole (tau = A0 / 2 pi GBW)
                         aw_, lim_ = vsl_ / (_dk.AW_OVER * vhalf), _dk.AW_SPAN * vhalf                        # anti-windup, same as dk.py

@@ -68,8 +68,8 @@ class TestThermalParameterization(unittest.TestCase):
         vd_85 = float(x_85[m['ix']('A')])
         # Backward compat: default == explicit 27 C
         self.assertAlmostEqual(vd_def, vd_27, places=12)
-        # Higher temp -> higher VT -> higher Vf for same IS (pure VT shift, ~+120 mV for 27->85 C at fixed IS)
-        self.assertGreater(vd_85, vd_27 + 0.05)
+        # Higher temp -> exponential IS(T) growth dominates VT(T) increase (~-110 mV / -2 mV/K for 27->85 C silicon diode)
+        self.assertLess(vd_85, vd_27 - 0.05)
 
 
 class TestRheostatTrimmerAt(unittest.TestCase):

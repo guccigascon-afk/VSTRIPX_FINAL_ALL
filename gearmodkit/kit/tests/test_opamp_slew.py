@@ -50,10 +50,18 @@ open(ml_lib, 'w').write(
     '+ DUAL=1)\n'
     '.MODEL MLHALF OPAMP (A0=1e5\n'
     '+ HALVES=2)\n'
+    '.MODEL MLQUAD OPAMP (A0=1e5\n'
+    '+ QUAD=1)\n'
+    '.MODEL MLQ4 OPAMP (A0=1e5\n'
+    '+ HALVES=4)\n'
 )
 gcore.register_opamps_from_lib(ml_lib)
 chk('C2 multi-line + DUAL=1 registers MLDUAL in OPAMP2', 'MLDUAL' in gcore.OPAMP2 and 'MLDUAL' not in gcore.OPAMP1)
 chk('C2 multi-line + HALVES=2 registers MLHALF in OPAMP2', 'MLHALF' in gcore.OPAMP2 and 'MLHALF' not in gcore.OPAMP1)
+chk('C2 multi-line + QUAD=1 registers MLQUAD in OPAMP4', 'MLQUAD' in gcore.OPAMP4 and 'MLQUAD' not in gcore.OPAMP1 | gcore.OPAMP2)
+chk('C2 multi-line + HALVES=4 registers MLQ4 in OPAMP4', 'MLQ4' in gcore.OPAMP4 and 'MLQ4' not in gcore.OPAMP1 | gcore.OPAMP2)
+gcore.register_opamps_from_spec('SPECQ:4')
+chk('C2 spec NAME:4 registers SPECQ in OPAMP4', 'SPECQ' in gcore.OPAMP4 and 'SPECQ' not in gcore.OPAMP1 | gcore.OPAMP2)
 # H1: re-registering single->dual and dual->single must NOT leave key in both sets
 gcore.register_opamp('TESTFLIP', dual=False)
 gcore.register_opamp('TESTFLIP', dual=True)
@@ -71,11 +79,12 @@ try:
     gcore.register_opamps_from_lib(ov_lib)
     chk('H2 lib DUAL=1 overrides built-in NE5534 to dual', 'NE5534' in gcore.OPAMP2 and 'NE5534' not in gcore.OPAMP1)
 finally:
-    gcore.OPAMP1.discard('NE5534'); gcore.OPAMP2.discard('NE5534')
+    gcore.OPAMP1.discard('NE5534'); gcore.OPAMP2.discard('NE5534'); gcore.OPAMP4.discard('NE5534')
     if _ne_orig_1: gcore.OPAMP1.add('NE5534')
     if _ne_orig_2: gcore.OPAMP2.add('NE5534')
-    gcore.OPAMP1.discard('TESTFLIP'); gcore.OPAMP2.discard('TESTFLIP')
-    gcore.OPAMP1.discard('MLDUAL'); gcore.OPAMP2.discard('MLDUAL')
-    gcore.OPAMP1.discard('MLHALF'); gcore.OPAMP2.discard('MLHALF')
+    gcore.OPAMP1.discard('TESTFLIP'); gcore.OPAMP2.discard('TESTFLIP'); gcore.OPAMP4.discard('TESTFLIP')
+    gcore.OPAMP1.discard('MLDUAL'); gcore.OPAMP2.discard('MLDUAL'); gcore.OPAMP4.discard('MLDUAL')
+    gcore.OPAMP1.discard('MLHALF'); gcore.OPAMP2.discard('MLHALF'); gcore.OPAMP4.discard('MLHALF')
+    gcore.OPAMP4.discard('MLQUAD'); gcore.OPAMP4.discard('MLQ4'); gcore.OPAMP4.discard('SPECQ')
 print('FAIL: ' + '; '.join(fails) if fails else 'PASS'); sys.exit(1 if fails else 0)
 

@@ -4,6 +4,7 @@ from gmk.core import (
     A0, GBW, GMIN, HALVES1, HALVES2, OPAMP1, OPAMP2, RW, VERSION,
     register_opamps_from_lib, register_opamps_from_spec, sha,
 )
+import gmk.core as _core
 from gmk.spice import fixtures, lib_gate, card_gate, subckts
 from gmk.ac import elaborate
 import audit_netlist, check_sync
@@ -46,6 +47,11 @@ def dk_setup(net, opt, prune_dead=True):
             for t, key in (('D', 'RD'), ('S', 'RS')):
                 if pp[key] > 0: el.append(('R', f'{ref}.{key}', P[t], f'{ref}:{t}', pp[key])); n[t] = f'{ref}:{t}'
             devs.append(dict(kind='J', ref=ref, k=k, p=pp, pol=1 if kind == 'njf' else -1, n=n)); k += 2; dnodes += list(n.values())
+        elif typ in ('NMOS', 'PMOS', 'MOSFET') and {'D', 'G', 'S'} <= set(P):
+            if val.upper() not in cards: sys.exit(f'FAIL {ref}: .model {val} not in {opt["--models"]}')
+            kind, p = cards[val.upper()]; pp = dict(dk.MOSFET_DEF); pp.update({q: p[q] for q in dk.MOSFET_KEYS if q in p})
+            ignored[val] = sorted(set(p) - set(dk.MOSFET_KEYS)); n = dict(P)
+            devs.append(dict(kind='M', ref=ref, k=k, p=pp, pol=1 if kind == 'nmos' else -1, n=n)); k += 2; dnodes += list(n.values())
         elif typ == 'VCA' and {'IN', 'OUT'} <= set(P) and ('ECP' in P or 'EC' in P):
             if val.upper() not in cards: sys.exit(f'FAIL {ref}: .model {val} not in {opt["--models"]}')
             _, p = cards[val.upper()]; pp = dict(dk.VCA_DEF); pp.update({q: p[q] for q in dk.VCA_KEYS if q in p})
@@ -83,6 +89,9 @@ def dk_setup(net, opt, prune_dead=True):
         for e in [e for e in el if e[0] == 'XL' and f'{e[1]}_SAT' in fx]:
             a_, b_, L1, R1 = e[2][0]
             el.append(('F', e[1], a_, b_, f'M:{e[1]}.0', R1, DK_TAU))
+            rpar_ = fx.get(f'{e[1]}_RPAR')
+            if rpar_ is not None and rpar_ > 0:
+                el.append(('R', f'{e[1]}.RPAR', a_, b_, rpar_))
             devs.append(dict(kind='CORE', ref=e[1], k=k, p=dict(LS=fx[f'{e[1]}_SAT'], LM=L1, L0=0.0, HYST=fx.get(f'{e[1]}_HYST', 0.0), L_HIST=0.0), pol=1, n={'A': a_, 'K': b_},
                              wnames=[f'M:{e[1]}.{j}' for j in range(len(e[2]))], wratio=[math.sqrt(w[2] / L1) for w in e[2]]))
             cores.append(f'{e[1]}_SAT={fx[e[1] + "_SAT"]:g}'); k += 1
@@ -104,22 +113,22 @@ def dk_setup(net, opt, prune_dead=True):
     anyn = next((n_ for n_ in sorted(netnodes - gnd) if n_ != '-' and not n_.startswith('?') and S_ok(n_, el)), None)
     if not anyn and (not pin[0] or not po[0]): sys.exit('FAIL dk: no valid node found in netlist')
     nl_opamps = set(); op_pole = {}; gen_op = []; sub_op = []; no_pole = []; lib_subs = subckts(opt['--models'])[1] if opt['--models'] else {}
+    op4 = getattr(_core, 'OPAMP4', ())
     for ref, (typ, val, pins) in rows.items():
-        if typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
-            is_dual = (typ in OPAMP2 or val in OPAMP2)
-            vpp_pin = '8' if is_dual else '7'
+        if typ in op4 or val in op4 or typ in OPAMP2 or val in OPAMP2 or typ in OPAMP1 or val in OPAMP1:
+            halves, vpp_pin, vnn_pin, labels = _core.opamp_layout(typ, val)
             op_p = dict(dk.OPAMP_DEF); op_p['A0'] = A0; op_p['GBW'] = GBW
             if val.upper() in cards and cards[val.upper()][0] == 'opamp':
                 card = cards[val.upper()][1]; op_p.update(card); lack = [f'{q} {op_p[q]:g}' for q in ('A0', 'GBW') if q not in card]
                 if lack: no_pole.append(f'{ref} {val} {" ".join(lack)}')
             elif opt['--models'] and val.upper() not in lib_subs and typ.upper() not in lib_subs: gen_op.append(f'{ref} {val}')
             elif opt['--models']: sub_op.append(f'{ref} {val}')
-            op_pole.update({f'{ref}{h}': (op_p['A0'], op_p['GBW']) for h in 'AB'})
+            op_pole.update({f'{ref}{h}': (op_p['A0'], op_p['GBW']) for h in labels})
             vhr_ = op_p['VHR']
-            if pins.get(vpp_pin) in fx and pins.get('4') in fx and fx[pins[vpp_pin]] > fx[pins['4']] + 2 * vhr_:
-                vhi, vlo = fx[pins[vpp_pin]] - vhr_, fx[pins['4']] + vhr_
-                for i, (o, a, b) in enumerate(HALVES2 if is_dual else HALVES1):
-                    h = f'{ref}{"AB"[i]}'
+            if pins.get(vpp_pin) in fx and pins.get(vnn_pin) in fx and fx[pins[vpp_pin]] > fx[pins[vnn_pin]] + 2 * vhr_:
+                vhi, vlo = fx[pins[vpp_pin]] - vhr_, fx[pins[vnn_pin]] + vhr_
+                for i, (o, a, b) in enumerate(halves):
+                    h = f'{ref}{labels[i]}'
                     if all(q in pins for q in (o, a, b)) and pins[o] != (pin[0] or anyn) and any(e[0] == 'A' and e[1] == h for e in el):
                         nl_opamps.add(h)
                         tau_ = op_p['A0'] / (2 * math.pi * op_p['GBW'])
@@ -139,7 +148,7 @@ def dk_setup(net, opt, prune_dead=True):
             k = 0
             for dv in devs:
                 dv['k'] = k
-                k += 3 if dv['kind'] == 'PENTODE' else 2 if dv['kind'] in ('Q', 'J', 'V', 'OPTO', 'VCA', 'OTA') else 1
+                k += 3 if dv['kind'] == 'PENTODE' else 2 if dv['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1
             dnodes = [n_ for dv in devs for n_ in dv['n'].values()]
             live_a = {e[1] for e in el if e[0] == 'A'}
             nl_opamps = {h for h in nl_opamps if h in live_a}
@@ -156,6 +165,9 @@ def dk_setup(net, opt, prune_dead=True):
             dv['wpos'] = [m['pos'][w] for w in dv['wnames']]
         elif dv['kind'] == 'J':
             Nv[j] = pol * (u(ix(n['G'])) - u(ix(n['S']))); Nv[j + 1] = pol * (u(ix(n['G'])) - u(ix(n['D'])))
+            Ni[:, j] = pol * (u(ix(n['D'])) - u(ix(n['S']))); Ni[:, j + 1] = pol * (u(ix(n['G'])) - u(ix(n['S'])))
+        elif dv['kind'] == 'M':
+            Nv[j] = pol * (u(ix(n['D'])) - u(ix(n['S']))); Nv[j + 1] = pol * (u(ix(n['G'])) - u(ix(n['S'])))
             Ni[:, j] = pol * (u(ix(n['D'])) - u(ix(n['S']))); Ni[:, j + 1] = pol * (u(ix(n['G'])) - u(ix(n['S'])))
         elif dv['kind'] == 'PENTODE':
             Nv[j] = u(ix(n['P'])) - u(ix(n['K'])); Nv[j + 1] = u(ix(n['G2'])) - u(ix(n['K'])); Nv[j + 2] = u(ix(n['G'])) - u(ix(n['K']))
@@ -179,6 +191,24 @@ def dk_setup(net, opt, prune_dead=True):
         else:
             Nv[j] = pol * (u(ix(n['B'])) - u(ix(n['E']))); Nv[j + 1] = pol * (u(ix(n['B'])) - u(ix(n['C'])))
             Ni[:, j] = pol * (u(ix(n['C'])) - u(ix(n['E']))); Ni[:, j + 1] = pol * (u(ix(n['B'])) - u(ix(n['E'])))
+    bEc = None
+    sl_ = opt.get('--stereo-link')
+    if sl_ and str(sl_).lower() not in ('0', 'off', 'false'):
+        sl_s = str(sl_).strip()
+        if sl_s.lower() in ('1', 'on', 'true', 'yes'):
+            vca_ = next((dv for dv in devs if dv['kind'] == 'VCA'), None)
+            if vca_ is not None:
+                ecp_, ecn_ = vca_['n'].get('ECP'), vca_['n'].get('ECN')
+            else:
+                ecp_, ecn_ = (pin[0] or anyn), None
+        else:
+            ecp_, _, ecn_ = sl_s.partition(',')
+            ecp_, ecn_ = ecp_.strip(), (ecn_.strip() or None)
+        if not ecp_ or (ix(ecp_) < 0 and (not ecn_ or ix(ecn_) < 0)):
+            sys.exit(f'FAIL --stereo-link {sl_!r}: control node {ecp_!r} not found in circuit')
+        bEc = np.zeros(m['M'])
+        if ix(ecp_) >= 0: bEc[ix(ecp_)] = 1.0
+        if ecn_ and ix(ecn_) >= 0: bEc[ix(ecn_)] = -1.0
     f = float(opt['--f']); ppc = int(opt['--ppc']) if opt['--ppc'] != 'auto' else max(256, math.ceil(192000 / f))
     model = dk.NLModel(m, Nv, Ni, devs, f * ppc)
     bias = None
@@ -186,13 +216,13 @@ def dk_setup(net, opt, prune_dead=True):
     if lin:                                                   # 4b: small-signal model at the exact DC op point (op unchanged)
         bias = grid_bias_errors(model, ix)                    # a linearised tube keeps its bias but leaves the device list: judge it here
         model.dc(); v0 = model.v_dc; i0, J0 = model.dev.eval(v0)
-        idx = [q for d_ in lin for q in range(d_['k'], d_['k'] + (3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'V', 'OPTO', 'VCA', 'OTA') else 1))]
+        idx = [q for d_ in lin for q in range(d_['k'], d_['k'] + (3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1))]
         Nl, Il, Jl = Nv[idx], Ni[:, idx], J0[np.ix_(idx, idx)]
         m['G'] = m['G'] + Il @ Jl @ Nl
         m['bdc'] = m['bdc'] - Il @ (i0[idx] - Jl @ v0[idx])
-        keep = [d_ for d_ in devs if d_ not in lin]; kk = [q for d_ in keep for q in range(d_['k'], d_['k'] + (3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'V', 'OPTO', 'VCA', 'OTA') else 1))]
+        keep = [d_ for d_ in devs if d_ not in lin]; kk = [q for d_ in keep for q in range(d_['k'], d_['k'] + (3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1))]
         Nv, Ni = Nv[kk], Ni[:, kk]; nk = 0
-        for d_ in keep: d_['k'] = nk; nk += 3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'V', 'OPTO', 'VCA', 'OTA') else 1
+        for d_ in keep: d_['k'] = nk; nk += 3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1
         devs = keep; nv = nk
         model = dk.NLModel(m, Nv, Ni, devs, f * ppc)
     head = [f'# gmk {VERSION} dk | netlist {net} sha256 {sha(net, 8)} | set {opt["--set"] or "-"} | models {opt["--models"] or "-"} '
@@ -208,7 +238,7 @@ def dk_setup(net, opt, prune_dead=True):
     if sub_op: head.append(f'# WARN op-amp with .subckt only (no .model OPAMP card); dk uses generic A0 {A0:g} GBW {GBW:g} (no source): {", ".join(sub_op)}')
     if no_pole: head.append(f'# WARN op-amp card without A0 or GBW, the value of the kit is used (no source): {", ".join(no_pole)}')
     if unsup: head.append(f'# FAIL not modelled in dk (OPEN): {", ".join(unsup)}')
-    return dict(model=model, head=head, ix=ix, m=m, devs=devs, el=el, vs=vs, unsup=unsup, ppc=ppc, f=f, po=po, grid_bias=bias)
+    return dict(model=model, head=head, ix=ix, m=m, devs=devs, el=el, vs=vs, unsup=unsup, ppc=ppc, f=f, po=po, grid_bias=bias, bEc=bEc)
 
 
 def dk_sweep(S, levels, per, ana, at=None, amps=None):

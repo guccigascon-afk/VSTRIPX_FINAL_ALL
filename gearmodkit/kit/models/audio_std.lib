@@ -210,6 +210,9 @@ VLN   0 92 DC 40
 * gmk: VERIFIED src=ds_that_2181 range="-60..+40dB EC=6.1mV/dB"
 .MODEL THAT2181 VCA (EC_MV=6.1e-3 R_IN=1.0 I_MAX=2e-3)
 
+* gmk: UNVERIFIED src=ds_that_dn127 range="dbx 202C Gold Can: EC=-50mV/dB (THAT DN127 p.3); R_IN=1.0, I_MAX=2e-3 generic placeholder"
+.MODEL DBX202C VCA (EC_MV=-50e-3 R_IN=1.0 I_MAX=2e-3)
+
 * gmk: VERIFIED src=ds_ti_lm13700 range="Iabc=5u..2mA gm=19.2*Iabc"
 .MODEL LM13700 OTA (VT_OTA=0.02586419 IS_ABC=1e-12 N_ABC=2.0)
 
@@ -220,6 +223,8 @@ VLN   0 92 DC 40
 .MODEL NE5534 OPAMP (A0=1e5 GBW=10e6 VHR=2.0 SR=6e6)
 * gmk: UNVERIFIED src=ti_tl072_slos080w range="25C,VS=+-15V,GBW=3-5.25MHz,SR=20V/us typ (p.16),VOM=+-13.5V"
 .MODEL TL072 OPAMP (A0=2e5 GBW=3e6 VHR=1.5 SR=20e6)
+* gmk: UNVERIFIED src=ti_tl072_slos080w range="25C,VS=+-15V:AOL=200V/mV,VOM=+-13.5V RL=10k (p.15),GBW=3MHz (NS/PS and M parts; 5.25MHz the others) (p.15),SR=20V/us (p.16)"
+.MODEL TL074 OPAMP (A0=2e5 GBW=3e6 VHR=1.5 SR=20e6)
 * gmk: UNVERIFIED src=ti_lm4562_snas326k range="25C,VS=+-15V,GBW=55MHz,SR=20V/us typ (p.3),VOM=+-14V"
 .MODEL LM4562 OPAMP (A0=1e6 GBW=55e6 VHR=1.0 SR=20e6)
 * gmk: UNVERIFIED src=ds_ti_sbos058b range="25C,VS=+-15V,RL=2k:AOL=120dB,GBW=8MHz,SR=20V/us (p.7),VO=(V+)-1.5/(V-)+1.2 (p.8)"
@@ -319,3 +324,29 @@ VLN   0 92 DC 40
 .MODEL 6973 PENTODE (MU=9.47914 EX=1.5 KG1=1367.43 KG2=10959.3 KP=39.5955 KVB=30)
 * gmk: UNVERIFIED src=codex_tubes range="Va=300 V, Vg2=300 V, Vg1=-10 V -> Ia=60 mA, Ig2=8 mA, gm=10200 umho"
 .MODEL 7591 PENTODE (MU=16.8 EX=1.5 KG1=567.599 KG2=2753 KP=93.5451 KVB=30)
+
+* --- Tubes from circuit-codex models/ (CC0 1.0, commit d447cecaf): triodes KG1 doubled (GMK uses 2/KG1 vs upstream 1/KG1); pentodes KG1 1x ---
+* gmk: UNVERIFIED src=codex_tubes_d447 range="6eu7.inc: Va=250 V/-2 V -> Ia=1.2 mA, gm=1600 umho AND Va=100 V/-1 V -> Ia=0.5 mA, mu=100 (no grid current)"
+.MODEL 6EU7 TRIODE (MU=100 EX=1.5 KG1=1315.924 KP=679.774 KVB=25690.8)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="6j5.inc: Va=250 V, Vg=-8 V -> Ia=9 mA, gm=2600 umho, mu=20 (no grid current)"
+.MODEL 6J5 TRIODE (MU=20 EX=1.5 KG1=2269.54 KP=127.155 KVB=300)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="6sc7.inc: Va=250 V, Vg=-2.0 V -> Ia=2.0 mA, gm=1325 umho, mu=70 (no grid current)"
+.MODEL 6SC7 TRIODE (MU=70 EX=1.5 KG1=2450.94 KP=224.683 KVB=300)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="6sn7gt.inc: Va=250 V, Vg=-8 V -> Ia=9 mA, gm=2600 umho, mu=20 (no grid current)"
+.MODEL 6SN7GT TRIODE (MU=20 EX=1.5 KG1=2269.54 KP=127.155 KVB=300)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="5881.inc: RC-19 6L6-GC anchor Va=250 V, Vg2=250 V, Vg1=-14 V -> Ia=72 mA, Ig2=5 mA, gm=6000 umho (no grid current)"
+.MODEL 5881 PENTODE (MU=8 EX=1.5 KG1=1465.24 KG2=14328.9 KP=49.2357 KVB=30)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="7027a.inc: Va=250 V, Vg2=250 V, Vg1=-14 V -> Ia=72 mA, Ig2=5 mA, gm=6000 umho (no grid current)"
+.MODEL 7027A PENTODE (MU=8 EX=1.5 KG1=1465.24 KG2=14328.9 KP=49.2357 KVB=30)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="12dw7.inc sec 1 (high-mu): Va=250 V/-2 V -> Ia=1.2 mA, gm=1600 umho AND Va=100 V/-1 V -> Ia=0.5 mA, mu=100 (no grid current)"
+.MODEL 12DW7A TRIODE (MU=100 EX=1.5 KG1=1315.924 KP=679.774 KVB=25690.8)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="12dw7.inc sec 2 (medium-mu): Va=250 V, Vg=-8.5 V -> Ia=10.5 mA, gm=2200 umho, mu=17 (no grid current)"
+.MODEL 12DW7B TRIODE (MU=17 EX=1.5 KG1=3147.24 KP=92.0856 KVB=300)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="7199.inc pentode: Va=220 V, Vg2=130 V, Vg1=-0.992 V -> Ia=12.5 mA, Ig2=3.5 mA, gm=7000 umho (mu=35.8841 solved, no grid current)"
+.MODEL 7199P PENTODE (MU=35.8841 EX=1.5 KG1=492.483 KG2=1219.15 KP=208.631 KVB=30)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="7199.inc triode: Va=215 V, Vg=-8.5 V -> Ia=9 mA, gm=2100 umho, mu=17 (no grid current)"
+.MODEL 7199T TRIODE (MU=17 EX=1.5 KG1=2481.74 KP=65.1006 KVB=300)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="ecf82.inc pentode: Va=125 V, Vg2=110 V, Vg1=-1 V -> Ia=9.5 mA, Ig2=3.5 mA, gm=5000 umho (mu=28.9805 solved, no grid current)"
+.MODEL ECF82P PENTODE (MU=28.9805 EX=1.5 KG1=660.682 KG2=1335.54 KP=163.582 KVB=30)
+* gmk: UNVERIFIED src=codex_tubes_d447 range="ecf82.inc triode: Va=125 V, Vg=-1 V -> Ia=13.5 mA, gm=7500 umho, mu=40 (no grid current)"
+.MODEL ECF82T TRIODE (MU=40 EX=1.5 KG1=518.966 KP=107.503 KVB=300)

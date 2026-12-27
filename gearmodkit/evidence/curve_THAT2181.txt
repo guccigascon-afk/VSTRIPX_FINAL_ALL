@@ -1,0 +1,15 @@
+# analytic-spec-check THAT2181 card sha256 7f01931b git 93ad284d2862cf076c1bce1bda723cfe7474b626
+# source: ds_that_2181 (EC=6.1mV/dB, -60..+40dB); NO digitized PDF curve CSV in kit/models/curves/ yet
+# note: NOT a method=table curve-check evidence file; verifies ngspice-42 B-source law + C=30 soft-clamp parity
+# ngspice verification: THAT2181 (vca, 8 points)
+Point                     Datasheet      ngspice        Delta     Rel%
+Vin=1e-05,Ec=-0.366     -1.0000e-08  -1.0000e-08  -8.3337e-20    0.00%
+Vin=1e-05,Ec=-0.244     -1.0000e-07  -1.0000e-07  -3.3334e-18    0.00%
+Vin=1e-05,Ec=-0.122     -1.0000e-06  -1.0000e-06  -3.3325e-17    0.00%
+Vin=1e-05,Ec=-0.0366    -5.0119e-06  -5.0119e-06  +2.5398e-16    0.00%
+Vin=1e-05,Ec=0          -9.9999e-06  -9.9999e-06  +4.9999e-16    0.00%
+Vin=1e-05,Ec=0.0366     -1.9952e-05  -1.9952e-05  -4.1556e-15    0.00%
+Vin=1e-05,Ec=0.122      -9.9917e-05  -9.9917e-05  +5.7600e-15    0.00%
+Vin=1e-05,Ec=0.244      -9.2423e-04  -9.2423e-04  +2.0020e-14    0.00%
+# max_rel_err = 0.00% | median_rel_err = 0.00%
+=> PASS (analytic-spec-check, ngspice-42)

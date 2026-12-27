@@ -73,8 +73,20 @@ struct Block {{
     print(f'dk bridge: controls {[c[0] for c in ctl]} -> Params.h, Block.h')
 
 
+def inner_steps_latency_2x(sub, inner_steps, once=False):
+    """Latency in 2x samples for CompModel. Raises ValueError if sub=8 with inner_steps>0 (odd latency 21)."""
+    base = 0 if sub == 1 else (14 if sub == 2 else 20)
+    if inner_steps <= 0:
+        return base
+    if once:
+        return 16  # 8 samples at 1x solve rate == 16 samples at 2x
+    if sub > 4:
+        raise ValueError(f'InnerSteps latency is odd ({base + 8 // sub}) at sub={sub}; max supported sub is 4 (8x)')
+    return base + (8 // sub)
+
+
 def dk_bridge(net, opt):
-    """dk bridge <net> --models lib --map m --outdir <dsp_dir> --in A[,B] --out C[,D] [--config ...] [--name ns]
+    """dk bridge <net> --models lib --map m --outdir <dsp_dir> --in A[,B] --out C[,D] [--config ...] [--name ns] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]]
     Emit <ns>_dk.h + gmk_dk_runtime.h into <dsp_dir>/source and generate a CompModel.h adapter for VDL_COMP_DSP_Base."""
     dsp_dir = opt.get('--outdir')
     if not dsp_dir: sys.exit('FAIL dk bridge needs --outdir <proj/dsp>')
@@ -86,6 +98,17 @@ def dk_bridge(net, opt):
     if os_f not in (2, 4, 8): sys.exit('FAIL dk bridge --os must be 2, 4 or 8')
     os_max = int(opt.get('--os-max') or os_f)
     if os_max not in (2, 4, 8) or os_max < os_f: sys.exit('FAIL dk bridge --os-max must be 2, 4 or 8 and >= --os')
+    try:
+        inner_steps = int(opt.get('--inner-steps') or 0)
+    except ValueError:
+        sys.exit(f'FAIL dk bridge --inner-steps must be an integer 0..8, got {opt.get("--inner-steps")!r}')
+    if not (0 <= inner_steps <= 8):
+        sys.exit(f'FAIL dk bridge --inner-steps must be 0..8, got {inner_steps}')
+    if inner_steps > 0 and opt.get('--table'):
+        sys.exit('FAIL dk bridge: --inner-steps cannot be combined with --table (InnerSteps calls setTable(false) in 04b_inner_steps.h:26)')
+    inner_steps_latency_2x(os_max // 2, inner_steps)
+    sl_raw = opt.get('--stereo-link')
+    stereo_link = bool(sl_raw) and str(sl_raw).strip().lower() not in ('0', 'off', 'false')
     cfgs_str = _merge_cfgs_set(opt.get('--config'), opt.get('--set'))
     o_emit = dict(opt); o_emit['--vfs-in'] = opt.get('--vfs-in') or '1'; o_emit['--os'] = str(os_f); o_emit['--outdir'] = src_dir; o_emit['--name'] = ns_; o_emit['--config'] = cfgs_str
     if opt.get('--cut'):
@@ -96,9 +119,50 @@ def dk_bridge(net, opt):
     bridge_controls(src_dir, ns_, net, opt.get('--board'), opt.get('--names') or '')
     vin_, vout_ = float(opt.get('--vfs-in') or 1), float(opt.get('--vfs-out') or 1)
     if not (vin_ > 0 and vout_ > 0): sys.exit('FAIL dk bridge --vfs-in/--vfs-out must be > 0 volts')
+    use_inner = inner_steps > 0
+    dk_type = 'gmkdk::InnerSteps' if use_inner else 'gmkdk::Model'
+    m_acc = '.model' if use_inner else ''
+    sc_define = '\n#define GMK_DK_BRIDGE_SC 1' if stereo_link else ''
+    sc_param = 'sc' if stereo_link else '/*sc*/'
+    sc_struct = """    struct SidechainDetector {
+        double env = 0.0, atk = 0.0, rel = 0.0;
+        void prepare(double fs) noexcept {
+            const double sr = std::max(fs, 1.0);
+            atk = 1.0 - std::exp(-1.0 / (0.002 * sr));
+            rel = 1.0 - std::exp(-1.0 / (0.050 * sr));
+            env = 0.0;
+        }
+        void reset() noexcept { env = 0.0; }
+        double process(double x) noexcept {
+            const double a = std::fabs(x);
+            env += (a > env ? atk : rel) * (a - env);
+            return env;
+        }
+    };
+    SidechainDetector sc_;
+""" if stereo_link else ''
+    sc_prepare = '        sc_.prepare(rate * sub);\n' if stereo_link else ''
+    sc_reset = '        sc_.reset();\n' if stereo_link else ''
+    sc_set_stereo = (
+        '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
+        '                    const double ec = sc_.process(xSc * kVfsIn);\n'
+        f'                    m0{m_acc}.setEc(ec); m1{m_acc}.setEc(ec);\n'
+    ) if stereo_link else ''
+    sc_set_stereo_fade = (
+        '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
+        '                    const double ec = sc_.process(xSc * kVfsIn);\n'
+        f'                    m0{m_acc}.setEc(ec); m1{m_acc}.setEc(ec); p0{m_acc}.setEc(ec); p1{m_acc}.setEc(ec);\n'
+    ) if stereo_link else ''
+    sc_set_mono = (
+        '                    const double xSc = (sc && sc != input) ? double(sc[0]) : double(u[c][k]);\n'
+        '                    const double ec = sc_.process(xSc * kVfsIn);\n'
+        f'                    dk_[size_t(c)][size_t(cfg_)]{m_acc}.setEc(ec);\n'
+        + (f'                    if (fading) dk_[size_t(c)][size_t(prevCfg_)]{m_acc}.setEc(ec);\n' if stereo_link else '')
+    ) if stereo_link else ''
+    inner_set = '                ch[size_t(k)].steps = kInnerSteps;\n' if use_inner else ''
     comp_h = os.path.join(src_dir, 'CompModel.h')
     open(comp_h, 'w', encoding='utf8').write(f"""#pragma once
-#define GMK_DK_BRIDGE 1
+#define GMK_DK_BRIDGE 1{sc_define}
 // GENERATED by gmk {VERSION} dk bridge: VDL_COMP_DSP_Base adapter for the Gear Mod Kit DK model {ns_}_dk.h. Do not edit;
 // re-run `gmk.py dk bridge`. Circuit units: 1.0 float = {vin_:g} V at --in and {vout_:g} V at --out (--vfs-in / --vfs-out).
 // Controls: the circuit's pots are the gear controls (setPot, positions of the emitted config by default).
@@ -126,13 +190,15 @@ inline float safe(float x, float lo, float hi, float fallback) noexcept {{
     return std::isfinite(x) ? std::clamp(x, lo, hi) : fallback;
 }}
 constexpr int latencyOf(int s) noexcept {{ return s == 1 ? 0 : (s == 2 ? 14 : 20); }}      // 2x samples
+constexpr int latencyOfInner(int s, int inner) noexcept {{ return inner > 0 ? (latencyOf(s) + (8 / s)) : latencyOf(s); }}
 struct CompModel {{
     CompModel() = default;
     CompModel(const CompModel&) = delete;                      // the right channel's Model points into the left one (tblShare): a copy would dangle
     CompModel& operator=(const CompModel&) = delete;
     static constexpr double kVfsIn = {vin_!r}, kVfsOut = {vout_!r};   // volts at 1.0 full scale
-    static constexpr int kOs = {os_f}, kOsMax = {os_max};
+    static constexpr int kOs = {os_f}, kOsMax = {os_max}, kInnerSteps = {inner_steps};
     static constexpr int kSub = kOs / 2, kSubMax = kOsMax / 2; // circuit solves per processFrame at 44.1/48 kHz
+    static_assert(kInnerSteps == 0 || kSubMax <= 4, "InnerSteps latency is odd at sub=8");
     static int subAtFor(double osRate, int targetOs) noexcept {{ int s = std::max(targetOs / 2, 1); for (double r = 1.1 * 96000.0; s > 1 && osRate > r; r *= 2.0) s /= 2; return s; }}
     static bool onceAtFor(double osRate, int targetOs) noexcept {{ return osRate > 1.1 * 48000.0 * targetOs; }}
     static int subAt(double osRate) noexcept {{ return subAtFor(osRate, kOs); }}
@@ -140,16 +206,17 @@ struct CompModel {{
     static bool onceAt(double osRate) noexcept {{ return onceAtFor(osRate, kOs); }}
     int osMode_ = kOs, sub = kSub, phase = 0;
     bool once = false;
-    // halfband pair delay 13 lower-rate samples + 2 pad samples per chain: even integer at 2x; fixed at kSubMax for glitchless OS switching
-    static constexpr int kLatencyOs = latencyOf(kSubMax);
+    // halfband pair delay 13 lower-rate samples + 2 pad samples per chain (+ InnerSteps latency when enabled): even integer at 2x; fixed at kSubMax for glitchless OS switching
+    static constexpr int kLatencyOs = (kInnerSteps > 0 && kSubMax == 1) ? 16 : latencyOfInner(kSubMax, kInnerSteps);
+    static_assert(kLatencyOs >= 0 && kLatencyOs % 2 == 0, "kLatencyOs must be nonnegative and even at 2x");
     static constexpr double kGrRefHz = 1000.0;
     double lastOsRate_ = 0.0, rate = 96000.0, inEnv = 0.0, outEnv = 0.0, envCoeff = 0.0, lastGrDb = 0.0, restGainDb = 0.0;
     bool restGainOk = false;
     std::array<double, {ns_}::nConfigs> restGainCache_{{}};
     std::array<bool, {ns_}::nConfigs> restGainCacheOk_{{}};
     ModelTargets t;
-    std::array<std::array<gmkdk::Model, {ns_}::nConfigs>, 2> dk_;
-    std::array<double, size_t(kMaxPots)> pots_{{}}, potTarget_{{}};
+    std::array<std::array<{dk_type}, {ns_}::nConfigs>, 2> dk_;
+{sc_struct}    std::array<double, size_t(kMaxPots)> pots_{{}}, potTarget_{{}};
     int cfg_ = 0, prevCfg_ = 0, wantCfg_ = 0, tick_ = 0, grTick_ = 0;
     double fade_ = 1.0, fadeStep_ = 0.0, potCoeff_ = 0.0;
     bool potsMoving_ = false, primed_ = false, gainAtReady_ = false;
@@ -187,15 +254,15 @@ struct CompModel {{
         const auto& c0 = *{ns_}::configs[0];
         for (int g = 0; g < {ns_}::nPotGroups; ++g) pots_[size_t(g)] = size_t(g) < c0.pot0.size() ? c0.pot0[size_t(g)] : 0.5;
         potTarget_ = pots_;
-        for (size_t c = 0; c < dk_.size(); ++c) {{
+{sc_prepare}        for (size_t c = 0; c < dk_.size(); ++c) {{
             auto& ch = dk_[c];
             for (int k = 0; k < {ns_}::nConfigs; ++k) {{
-                ch[size_t(k)].tblShare = c ? &dk_[0][size_t(k)] : nullptr;      // 0.16.30: right channel reads the left channel's port table (built once)
+{inner_set}                ch[size_t(k)]{m_acc}.tblShare = c ? &dk_[0][size_t(k)]{m_acc} : nullptr;      // 0.16.30: right channel reads the left channel's port table (built once)
                 ch[size_t(k)].prepare(*{ns_}::configs[k], rate * sub, {ns_}::nPotGroups ? pots_.data() : nullptr);
                 ch[size_t(k)].setRtMode(true);
                 if (c == 0) {{
-                    ch[size_t(k)].prepareGainAt();
-                    const double g = ch[size_t(k)].gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
+                    ch[size_t(k)]{m_acc}.prepareGainAt();
+                    const double g = ch[size_t(k)]{m_acc}.gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
                     restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
                     restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
                 }}
@@ -211,15 +278,15 @@ struct CompModel {{
         tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; phase = 0;
         pots_ = potTarget_;
         applyPots();
-        for (size_t c = 0; c < dk_.size(); ++c) {{
+{sc_reset}        for (size_t c = 0; c < dk_.size(); ++c) {{
             auto& ch = dk_[c];
             for (int k = 0; k < {ns_}::nConfigs; ++k) {{
                 auto& m = ch[size_t(k)];
-                const bool stale = m.dcStale;
-                if (stale) m.recomputeDC();
+                const bool stale = m{m_acc}.dcStale;
+                if (stale) m{m_acc}.recomputeDC();
                 m.resetStatesToDC();
                 if (c == 0 && stale && gainAtReady_) {{
-                    const double g = m.gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
+                    const double g = m{m_acc}.gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
                     restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
                     restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
                 }}
@@ -262,7 +329,7 @@ struct CompModel {{
                 pots_ = potTarget_; potsMoving_ = false; applyPots();
                 for (auto& ch : dk_) {{
                     auto& m = ch[size_t(cfg_)];
-                    if (m.dcStale) m.recomputeDC();
+                    if (m{m_acc}.dcStale) m{m_acc}.recomputeDC();
                     m.resetStatesToDC();
                 }}
                 restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
@@ -270,7 +337,7 @@ struct CompModel {{
         }}
     }}
     double grDb() const noexcept {{ return lastGrDb; }}
-    void processFrame(const float* input, const float* /*sc*/, float* output, int channels) noexcept {{
+    void processFrame(const float* input, const float* {sc_param}, float* output, int channels) noexcept {{
         const int n = std::min(channels, 2);
         double inSq = 0.0, outSq = 0.0;
         if (once && (phase ^= 1)) {{                                 // interpolated frame: not solved; the runtime's decimator takes the other one
@@ -294,7 +361,7 @@ struct CompModel {{
             if (!fading) {{
                 for (int k = 0; k < sub; ++k) {{
                     double y0 = 0.0, y1 = 0.0;
-                    m0.processStereo(m1, double(u[0][k]) * kVfsIn, double(u[1][k]) * kVfsIn, y0, y1);
+{sc_set_stereo}                    m0.processStereo(m1, double(u[0][k]) * kVfsIn, double(u[1][k]) * kVfsIn, y0, y1);
                     v[0][k] = float(y0 / kVfsOut);
                     v[1][k] = float(y1 / kVfsOut);
                 }}
@@ -306,7 +373,7 @@ struct CompModel {{
                 for (int k = 0; k < sub; ++k) {{
                     double y0 = 0.0, y1 = 0.0, o0 = 0.0, o1 = 0.0;
                     const double x0 = double(u[0][k]) * kVfsIn, x1 = double(u[1][k]) * kVfsIn;
-                    m0.processStereo(m1, x0, x1, y0, y1);
+{sc_set_stereo_fade}                    m0.processStereo(m1, x0, x1, y0, y1);
                     p0.processStereo(p1, x0, x1, o0, o1);
                     v[0][k] = float((gOld * o0 + gNew * y0) / kVfsOut);
                     v[1][k] = float((gOld * o1 + gNew * y1) / kVfsOut);
@@ -316,7 +383,7 @@ struct CompModel {{
             for (int c = 0; c < n; ++c) {{
                 for (int k = 0; k < sub; ++k) {{
                     const double uv = double(u[c][k]) * kVfsIn;
-                    double y = dk_[size_t(c)][size_t(cfg_)].process(uv);
+{sc_set_mono}                    double y = dk_[size_t(c)][size_t(cfg_)].process(uv);
                     if (fading) {{
                         const double ang = fade_ * 1.5707963267948966;
                         const double old = dk_[size_t(c)][size_t(prevCfg_)].process(uv);
@@ -336,7 +403,8 @@ struct CompModel {{
                 const float b = s.down2.process(d[2], d[3]);
                 y = s.down1.process(a, b);
             }}
-            y = s.delayN(y, (kLatencyOs - latencyOf(sub)) / (once ? 2 : 1));
+            const int curLat = (kInnerSteps > 0 && once) ? 16 : latencyOfInner(sub, kInnerSteps);
+            y = s.delayN(y, (kLatencyOs - curLat) / (once ? 2 : 1));
             const float yOut = once ? 2.0f * y : y;                 // centre tap of the decimator = 0.5
             output[c] = yOut;
             inSq += double(input[c]) * input[c];
