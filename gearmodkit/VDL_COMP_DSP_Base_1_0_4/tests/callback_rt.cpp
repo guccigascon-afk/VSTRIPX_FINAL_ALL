@@ -74,5 +74,26 @@ int main(){
    fresh.processBlock(a,midi);used.processBlock(b,midi);for(int c=0;c<2;++c)for(int i=0;i<512;++i)worst=std::max(worst,std::abs(a.getSample(c,i)-b.getSample(c,i)));}
   if(worst>1e-6f){std::printf("FAIL state survives %s: difference to a fresh plugin %.3g\n",how?"reset()":"stop/start",double(worst));return 5;}
  }
- std::printf("JUCE callback alloc=%lu free=%lu (external SC bus not exercised here)\n",allocations,frees);return allocations||frees?1:0;
+#if !defined(GMK_DK_BRIDGE) || defined(GMK_DK_BRIDGE_SC)
+ {
+  CompProcessor p;
+  auto l=p.getBusesLayout();
+  l.inputBuses.getReference(0)=l.outputBuses.getReference(0)=juce::AudioChannelSet::stereo();
+  l.inputBuses.getReference(1)=juce::AudioChannelSet::stereo();
+  if(!p.setBusesLayout(l)){std::printf("FAIL the plugin refuses stereo sidechain bus\n");return 6;}
+  p.prepareToPlay(48000.,512);
+  juce::MidiBuffer midi;juce::AudioBuffer<float> b(4,512);
+  for(int i=0;i<512;++i){
+   b.setSample(0,i,.5f*std::sin(.03f*float(i)));
+   b.setSample(1,i,.4f*std::sin(.05f*float(i)));
+   b.setSample(2,i,.8f*std::sin(.09f*float(i)));
+   b.setSample(3,i,.7f*std::sin(.11f*float(i)));
+  }
+  armed=true;p.processBlock(b,midi);armed=false;
+  for(int c=0;c<2;++c)for(int i=0;i<512;++i)if(!std::isfinite(b.getSample(c,i))){std::printf("FAIL external SC output not finite at ch %d sample %d\n",c,i);return 2;}
+ }
+ std::printf("JUCE callback alloc=%lu free=%lu (external SC bus exercised)\n",allocations,frees);return allocations||frees?1:0;
+#else
+ std::printf("JUCE callback alloc=%lu free=%lu (external SC bus disabled for this bridge build)\n",allocations,frees);return allocations||frees?1:0;
+#endif
 }
