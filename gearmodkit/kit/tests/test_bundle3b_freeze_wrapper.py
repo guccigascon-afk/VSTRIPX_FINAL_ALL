@@ -42,6 +42,7 @@ def _good_wrapper(project_dir, vst_dir):
         f'# callback_rt sha256 {harness_sha()}',
         'PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69',
         'KNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults',
+        'DAW TORTURE: 4 session(s) of 24 step(s), 1 mode(s): clean',
         '# callback_rt (rc 0)',
         '=> PASS',
     ]) + '\n'
