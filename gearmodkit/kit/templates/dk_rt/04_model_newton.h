@@ -325,61 +325,75 @@
         }
         return true;
     }
-    bool evalSemiIL(const double* vv, double* i, double* Jo) noexcept {
+    bool evalSemiIL(const double* vv, double* i, double* Jo, uint64_t& doneMask, bool& joZeroed) noexcept {
+        doneMask = 0;
+        joZeroed = false;
 #if defined(GMK_KMT_AVX2) && !defined(GMK_DK_LIBM_REF)
         if (!hasAvx2) return false;
         if constexpr ((GMK_DEV_MASK & ((1u << 0) | (1u << 1) | (1u << 3))) == 0) return false;
         const int nd = int(dev.size());
-        if (nd == 0 || nd > 16) return false;
-        for (int j = 0; j < nd; ++j) {
-            const int kd = dev[j].kind;
-            if (kd != 0 && kd != 1 && kd != 3) return false;
-            if (kd == 0 && dev[j].p[3] > 0.0) return false;
-        }
+        if (nd == 0) return false;
         double* __restrict ea = eaScratch;
         double* __restrict er = erScratch;
-        int off[16];
+        int off[64];
+        uint64_t eligMask = 0;
         int na = 0;
-        for (int j = 0; j < nd; ++j) {
-            if (na + 5 > 80) return false;
-            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
-            off[j] = na;
-            if (d.kind == 0) {
-                const double vt = p[1] * VT;
-                ea[na++] = vv[k] / vt;
-            } else if (d.kind == 3) {
-                const double vt = p[4] * VT;
-                ea[na++] = vv[k] / vt;
-                ea[na++] = vv[k + 1] / vt;
-            } else { // kind == 1 BJT
+        const int ndCap = (nd < 64) ? nd : 64;
+        for (int j = 0; j < ndCap; ++j) {
+            const Dev& d = dev[size_t(j)];
+            const int kd = d.kind;
+            if (kd == 0) {
+                if (d.p[3] > 0.0) continue;
+                if (na + 1 > 80) continue;
+                off[j] = na;
+                const double vt = d.p[1] * VT;
+                ea[na++] = vv[d.k] / vt;
+                eligMask |= (uint64_t(1) << j);
+            } else if (kd == 3) {
+                if (na + 2 > 80) continue;
+                off[j] = na;
+                const double vt = d.p[4] * VT;
+                ea[na++] = vv[d.k] / vt;
+                ea[na++] = vv[d.k + 1] / vt;
+                eligMask |= (uint64_t(1) << j);
+            } else if (kd == 1) { // kind == 1 BJT
                 const double* dc_ = d.c;
-                const double vbe = vv[k], vbc = vv[k + 1];
+                const double* p = d.p;
+                const double vbe = vv[d.k], vbc = vv[d.k + 1];
+                const int need = 2 + (p[9] != 0.0 ? 1 : 0) + (p[11] != 0.0 ? 1 : 0) + (vbe < dc_[11] ? 1 : 0);
+                if (na + need > 80) continue;
+                off[j] = na;
                 ea[na++] = vbe * dc_[0];
                 ea[na++] = vbc * dc_[1];
                 if (p[9] != 0.0) ea[na++] = vbe * dc_[2];
                 if (p[11] != 0.0) ea[na++] = vbc * dc_[3];
                 if (vbe < dc_[11]) ea[na++] = -(vbe + p[17]) * dc_[10];
+                eligMask |= (uint64_t(1) << j);
             }
         }
+        if (na == 0) return false;
         evalExpBatchAvx2(ea, er, na);
-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        if (Jo) {
+            for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+            joZeroed = true;
+        }
         const double g = GMIN_DEV;
-        // Pre-pass: batch 4-wide AVX2 div/sqrt/div for up to 4 high-injection NKF==0.5 BJTs.
-        int bjtIdx[4]; int nbjt = 0;
+        // Pre-pass: batch 4-wide AVX2 div/sqrt/div in chunks of 4 for high-injection NKF==0.5 BJTs.
+        int bjtIdx[32]; int nbjt = 0;
         alignas(32) double bjtCbe[4], bjtGbe[4], bjtCbc[4], bjtGbc[4], bjtCben[4], bjtGben[4], bjtCbcn[4], bjtGbcn[4];
         alignas(32) double bjtDen[4], bjtArg[4], bjtInvDen[4], bjtSq[4], bjtInvOp[4];
-        bool allBjtFast = true;
-        for (int j = 0; j < nd; ++j) {
-            const Dev& d = dev[j];
-            if (d.kind == 1) {
-                if (nbjt < 4 && d.p[13] == 0.5 && (d.c[8] != 0.0 || d.c[9] != 0.0)) bjtIdx[nbjt++] = j;
-                else allBjtFast = false;
+        for (int j = 0; j < ndCap; ++j) {
+            if (((eligMask >> j) & 1u) == 0) continue;
+            const Dev& d = dev[size_t(j)];
+            if (d.kind == 1 && nbjt < 32 && d.p[13] == 0.5 && (d.c[8] != 0.0 || d.c[9] != 0.0)) {
+                bjtIdx[nbjt++] = j;
             }
         }
-        if (allBjtFast && nbjt == 4) {
+        uint64_t bjtDoneMask = 0;
+        for (int b0 = 0; b0 + 4 <= nbjt; b0 += 4) {
             for (int b = 0; b < 4; ++b) {
-                const Dev& d = dev[bjtIdx[b]]; const int k = d.k; const double* p = d.p; const double* dc_ = d.c;
-                int idx = off[bjtIdx[b]];
+                const Dev& d = dev[size_t(bjtIdx[b0 + b])]; const int k = d.k; const double* p = d.p; const double* dc_ = d.c;
+                int idx = off[bjtIdx[b0 + b]];
                 const double IS = p[0], ISE = p[9], ISC = p[11];
                 const double vbe = vv[k], vbc = vv[k + 1];
                 const double ef = er[idx++], er_ = er[idx++];
@@ -398,7 +412,8 @@
             }
             bjt4HighInjAvx2(bjtDen, bjtArg, bjtInvDen, bjtSq, bjtInvOp);
             for (int b = 0; b < 4; ++b) {
-                const Dev& d = dev[bjtIdx[b]]; const int k = d.k; const double* dc_ = d.c;
+                const int dj = bjtIdx[b0 + b];
+                const Dev& d = dev[size_t(dj)]; const int k = d.k; const double* dc_ = d.c;
                 const double invDen = bjtInvDen[b], sq = bjtSq[b], invOp = bjtInvOp[b];
                 const double cbe = bjtCbe[b], gbe = bjtGbe[b], cbc = bjtCbc[b], gbc = bjtGbc[b];
                 const double iqb = 2.0 * bjtDen[b] * invOp;
@@ -414,11 +429,13 @@
                     Jo[(k + 1) * nv + k] = gbe * dc_[4] + bjtGben[b];
                     Jo[(k + 1) * nv + k + 1] = gbc * dc_[5] + bjtGbcn[b];
                 }
+                bjtDoneMask |= (uint64_t(1) << dj);
             }
         }
-        const bool skipBjt = (allBjtFast && nbjt == 4);
-        for (int j = 0; j < nd; ++j) {
-            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
+        for (int j = 0; j < ndCap; ++j) {
+            if (((eligMask >> j) & 1u) == 0) continue;
+            if (((bjtDoneMask >> j) & 1u) != 0) continue;
+            const Dev& d = dev[size_t(j)]; const int k = d.k; const double* p = d.p;
             int idx = off[j];
             if (d.kind == 0) {
                 const double vt = p[1] * VT, e = er[idx++];
@@ -465,7 +482,7 @@
                     Jo[k * nv + k] = dcd_gs; Jo[k * nv + k + 1] = dcd_gd - ggd;
                     Jo[(k + 1) * nv + k] = ggs; Jo[(k + 1) * nv + k + 1] = ggd;
                 }
-            } else if (!skipBjt) {
+            } else { // scalar BJT (tail < 4 or non-NKF==0.5)
                 const double IS = p[0], ISE = p[9], ISC = p[11], NKF = p[13];
                 const double* dc_ = d.c;
                 const double vbe = vv[k], vbc = vv[k + 1];
@@ -514,7 +531,12 @@
                 }
             }
         }
-        return true;
+        doneMask = eligMask;
+        if (nd <= 64) {
+            const uint64_t allMask = (nd == 64) ? ~uint64_t(0) : ((uint64_t(1) << nd) - 1u);
+            return eligMask == allMask;
+        }
+        return false;
 #else
         (void)vv; (void)i; (void)Jo; return false;
 #endif
@@ -523,10 +545,14 @@
 #ifndef GMK_TUBE_IL_OFF
         if (evalTubesIL(vv, i, Jo)) return;
 #endif
-        if (evalSemiIL(vv, i, Jo)) return;
-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        uint64_t doneMask = 0;
+        bool joZeroed = false;
+        if (evalSemiIL(vv, i, Jo, doneMask, joZeroed)) return;
+        if (Jo && !joZeroed) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
-        for (auto& d : dev) {
+        for (int dj = 0; dj < int(dev.size()); ++dj) {
+            if (dj < 64 && ((doneMask >> dj) & 1u) != 0) continue;
+            auto& d = dev[size_t(dj)];
             int k = d.k; const double* p = d.p;
             if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (d.kind == 2) {
                 double ls = p[0], L = p[1], l0 = p[2], a = (vv[k] + l0) / ls;
@@ -1186,7 +1212,7 @@
             if (hasAvx2) { refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); luValid = true; return; }
         }
 #endif
-        if constexpr (N >= 3) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
+        if constexpr (N >= 3 && N <= 12) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
         const int* __restrict bz = bsz.data();
         for (int q = 0; q < n; ++q) {
             const double* __restrict kq = Kp + q * n; double* __restrict jq = Jm + q * n;
@@ -1334,7 +1360,7 @@
             if (hasAvx2) { luSolve1Col_avx2<N>(JluCol, jpiv.data(), invd.data(), b); return; }
         }
 #endif
-        if constexpr (N >= 3) { luSolveSmall<N>(Jm, b, std::make_integer_sequence<int, N>{}); return; }
+        if constexpr (N >= 3 && N <= 12) { luSolveSmall<N>(Jm, b, std::make_integer_sequence<int, N>{}); return; }
         for (int k = 0; k < n; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
         for (int i = 0; i < n; ++i) { double acc = b[i]; for (int j = 0; j < i; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc; }
         for (int i = n - 1; i >= 0; --i) { double acc = b[i]; for (int j = i + 1; j < n; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc * invd[i]; }
@@ -1379,7 +1405,10 @@
             case 5: return newtonN<5>(p, maxiter, tol, damped, stepTol); case 6: return newtonN<6>(p, maxiter, tol, damped, stepTol);
             case 7: return newtonN<7>(p, maxiter, tol, damped, stepTol); case 8: return newtonN<8>(p, maxiter, tol, damped, stepTol);
             case 9: return newtonN<9>(p, maxiter, tol, damped, stepTol); case 10: return newtonN<10>(p, maxiter, tol, damped, stepTol);
-            case 12: return newtonN<12>(p, maxiter, tol, damped, stepTol); default: return newtonN<0>(p, maxiter, tol, damped, stepTol);
+            case 11: return newtonN<11>(p, maxiter, tol, damped, stepTol); case 12: return newtonN<12>(p, maxiter, tol, damped, stepTol);
+            case 13: return newtonN<13>(p, maxiter, tol, damped, stepTol); case 14: return newtonN<14>(p, maxiter, tol, damped, stepTol);
+            case 15: return newtonN<15>(p, maxiter, tol, damped, stepTol); case 16: return newtonN<16>(p, maxiter, tol, damped, stepTol);
+            default: return newtonN<0>(p, maxiter, tol, damped, stepTol);
         }
 #endif
     }
@@ -1504,6 +1533,7 @@
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
+        int chordOnClamp = 0;
         for (int it = 1; it <= maxiter; ++it) {
             const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
@@ -1539,6 +1569,10 @@
             } else luSolveN<N>(dv.data());
             for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];
             bool clamped = limit(vn.data(), v.data());
+            double clampDelta = 0.0;
+            if (!damped && clamped) {
+                for (int q = 0; q < n; ++q) clampDelta = std::max(clampDelta, std::fabs((v[q] + dv[q]) - vn[q]));
+            }
             if (damped) {
                 double rn = resid(p, vn.data()), lam = 1.0;
                 while (lam > 1e-4 && !(rn < rmax)) {
@@ -1562,7 +1596,17 @@
                 }
             }
             if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
-            if (clamped || dmax > 0.25 * prev || windupChanged(it)) luValid = false;
+            if (clamped) {
+                if (!damped && luValid && !windupChanged(it) && clampDelta <= 0.1 && (dmax <= 0.25 * prev || it == 1) && chordOnClamp < 2) {
+                    ++chordOnClamp;
+                } else {
+                    luValid = false;
+                    chordOnClamp = 0;
+                }
+            } else if (dmax > 0.25 * prev || windupChanged(it)) {
+                luValid = false;
+                chordOnClamp = 0;
+            }
             prev = dmax;
         }
         ++samples; iters += maxiter; maxit = std::max<long>(maxit, maxiter); ++fails; return false;
