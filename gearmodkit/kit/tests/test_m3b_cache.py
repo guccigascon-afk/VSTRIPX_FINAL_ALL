@@ -182,5 +182,35 @@ class TestGmkCache(unittest.TestCase):
         k2 = gmk_cache.cpp_build_key('g++', ['-O2'], (), src, (root,))
         self.assertNotEqual(k1, k2)
 
+    def test_relative_include_with_base_dir_is_cwd_independent(self):
+        wd = os.path.join(self.td, 'workdir')
+        cwd_a = os.path.join(self.td, 'cwd_a')
+        cwd_b = os.path.join(self.td, 'cwd_b')
+        os.makedirs(os.path.join(wd, 'models'))
+        os.makedirs(cwd_a)
+        os.makedirs(cwd_b)
+        with open(os.path.join(wd, 'models', 'd.lib'), 'w', encoding='utf-8') as fh:
+            fh.write('.model D1 D (IS=1e-14)\n')
+        deck = '.include "models/d.lib"\nR1 1 0 10k\n.end\n'
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(cwd_a)
+            k1 = gmk_cache.spice_cache_key(deck, ngspice_id='ng1', base_dir=wd)
+            n1 = gmk_cache.normalize_spice_deck(deck, base_dir=wd)
+            os.chdir(cwd_b)
+            k2 = gmk_cache.spice_cache_key(deck, ngspice_id='ng1', base_dir=wd)
+            n2 = gmk_cache.normalize_spice_deck(deck, base_dir=wd)
+        finally:
+            os.chdir(old_cwd)
+        self.assertEqual(k1, k2)
+        self.assertEqual(n1, n2)
+        self.assertIn('sha256:', n1)
+        # Also verify content change invalidates key
+        with open(os.path.join(wd, 'models', 'd.lib'), 'w', encoding='utf-8') as fh:
+            fh.write('.model D1 D (IS=2e-14)\n')
+        k3 = gmk_cache.spice_cache_key(deck, ngspice_id='ng1', base_dir=wd)
+        self.assertNotEqual(k1, k3)
+
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0]], verbosity=2)
