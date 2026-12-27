@@ -633,9 +633,35 @@ private:
 #else
         switch (nv) {
             case 1: luSolveN<1>(b); break; case 2: luSolveN<2>(b); break; case 3: luSolveN<3>(b); break; case 4: luSolveN<4>(b); break;
-            case 5: luSolveN<5>(b); break; case 6: luSolveN<6>(b); break; case 7: luSolveN<7>(b); break; case 8: luSolveN<8>(b); break; case 9: luSolveN<9>(b); break; case 10: luSolveN<10>(b); break; case 12: luSolveN<12>(b); break; default: luSolveN<0>(b);
+            case 5: luSolveN<5>(b); break; case 6: luSolveN<6>(b); break; case 7: luSolveN<7>(b); break; case 8: luSolveN<8>(b); break;
+            case 9: luSolveN<9>(b); break; case 10: luSolveN<10>(b); break; case 11: luSolveN<11>(b); break; case 12: luSolveN<12>(b); break;
+            case 13: luSolveN<13>(b); break; case 14: luSolveN<14>(b); break; case 15: luSolveN<15>(b); break; case 16: luSolveN<16>(b); break;
+            default: luSolveN<0>(b);
         }
 #endif
+    }
+    void wiMul(const double* __restrict x, double* __restrict y) const noexcept {
+#if defined(GMK_KMT_AVX2)
+        if (hasAvx2 && nv >= 1 && nv <= 16) {
+            switch (nv) {
+                case 1: gemvT_N_avx2<1>(WiT, x, y); return; case 2: gemvT_N_avx2<2>(WiT, x, y); return;
+                case 3: gemvT_N_avx2<3>(WiT, x, y); return; case 4: gemvT_N_avx2<4>(WiT, x, y); return;
+                case 5: gemvT_N_avx2<5>(WiT, x, y); return; case 6: gemvT_N_avx2<6>(WiT, x, y); return;
+                case 7: gemvT_N_avx2<7>(WiT, x, y); return; case 8: gemvT_N_avx2<8>(WiT, x, y); return;
+                case 9: gemvT_N_avx2<9>(WiT, x, y); return; case 10: gemvT_N_avx2<10>(WiT, x, y); return;
+                case 11: gemvT_N_avx2<11>(WiT, x, y); return; case 12: gemvT_N_avx2<12>(WiT, x, y); return;
+                case 13: gemvT_N_avx2<13>(WiT, x, y); return; case 14: gemvT_N_avx2<14>(WiT, x, y); return;
+                case 15: gemvT_N_avx2<15>(WiT, x, y); return; case 16: gemvT_N_avx2<16>(WiT, x, y); return;
+                default: break;
+            }
+        }
+#endif
+        const double* __restrict W = Wi.data();
+        for (int i = 0; i < nv; ++i) {
+            double a = 0.0;
+            for (int j = 0; j < nv; ++j) a += W[size_t(i) * size_t(nv) + size_t(j)] * x[j];
+            y[i] = a;
+        }
     }
     inline void solveNonlinearStep() noexcept {
         // 0.16.25: first guess of the sample. Extrapolation of the last 3 solutions is free and exact enough on slow signals. When it is not (fast or clipped
@@ -644,9 +670,18 @@ private:
         bool tang = false;
         for (int q = 0; q < nv; ++q) vEx[q] = kStepTol > 0.0 ? 3 * (v[q] - vprev[q]) + vpp[q] : 2 * v[q] - vprev[q];
         if (kStepTol > 0.0 && luValid && pinOk && 0.5 * errEx > kStepTol && errTan <= errEx) {
-            for (int q = 0; q < nv; ++q) vTan[q] = pinPrev[q] - pin[q];              // Jlu = -(I + Km J)
-            luSolve(vTan.data());
-            tang = true; for (int q = 0; q < nv; ++q) tang &= std::isfinite(vTan[q] += v[q]);
+            if (wiOk) {
+                for (int q = 0; q < nv; ++q) dRef[q] = pinPrev[q] - pin[q];
+                wiMul(dRef.data(), vTan.data());
+            } else {
+                for (int q = 0; q < nv; ++q) vTan[q] = pinPrev[q] - pin[q];              // Jlu = -(I + Km J)
+                luSolve(vTan.data());
+            }
+            tang = true;
+            for (int q = 0; q < nv; ++q) {
+                const double vtq = (vTan[q] += v[q]);
+                tang &= std::isfinite(vtq) && std::fabs(vtq) < 1e5;
+            }
         }
         for (int q = 0; q < nv; ++q) { vn[q] = tang ? vTan[q] : vEx[q]; vpp[q] = vprev[q]; vprev[q] = v[q]; pinPrev[q] = pin[q]; }
         pinOk = true;
