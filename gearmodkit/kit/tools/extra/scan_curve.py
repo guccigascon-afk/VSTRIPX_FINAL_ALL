@@ -30,6 +30,7 @@ def number(text):
     """-> the value of an axis word (10.00m, -500m[V], 1,5, 2µ), or None"""
     t = text.strip().replace('−', '-').replace('–', '-').replace('µ', 'u').replace('μ', 'u')
     if re.match(r'^[-+]?[Oo][.,]\d', t): t = re.sub(r'[Oo]', '0', t, count=1)
+    t = re.sub(r'^([-+]?0)(?=\d+$)', r'\1.', t)             # 0002 = 0.002, the point is lost
     m = re.fullmatch(r'([-+]?\d*[.,]?\d+)\.?([pnumkKMG]?)(?:\s*\[?(?:V|A|Hz|W|Ω|ohm)\]?)?', t)
     return float(m.group(1).replace(',', '.')) * SUFFIX[m.group(2)] if m else None
 
@@ -40,9 +41,14 @@ class Axis:
         v = self.a + self.b * np.asarray(p, float); return 10.0 ** v if self.log else v
 
 
-def axis(words):
+def round_number(v):
+    """1.6 or 1.06 times a power of ten is no label of a log scale"""
+    m = v / 10.0 ** math.floor(math.log10(v) + 1e-9); return abs(m * 2 - round(m * 2)) < 1e-6
+
+
+def axis(words, way=0):
     """[(position, text)] -> Axis. At least 3 numbers must lie on one scale; a point that OCR lost (500m for 5.00m) is put back when that makes a third one fit.
-    Several texts at one position are several readings of one label."""
+    Several texts at one position are several readings of one label. way = +1 / -1: the numbers grow / fall with the position, unless they are negative."""
     pts = [(float(p), v, bool(re.search(r'[.,]', t))) for p, t in words for v in [number(t)] if v is not None]
     if len({p for p, _, _ in pts}) < 3: raise Refuse(f'{len(pts)} axis number(s) read, 3 are needed: {[t for _, t in words][:12]}')
     span = max(p for p, _, _ in pts) - min(p for p, _, _ in pts); best = []
@@ -56,7 +62,7 @@ def axis(words):
                     for k in (0, 1, 2, 3) if not dot and u else (0,):
                         x = u / 10 ** k
                         if (not log or x > 0) and abs((f(x) - a) / b - r) <= FIT * span: good.append((r, f(x))); mended += k > 0; break
-                if len({r for r, _ in good}) >= 3 and len(good) - mended >= 2: best.append((len({r for r, _ in good}) - 1.5 * mended, not log, good, log))
+                if len({r for r, _ in good}) >= 3 and len(good) - mended >= 2 and (not log or all(round_number(10.0 ** v) for _, v in good)): best.append((len({r for r, _ in good}) - 1.5 * mended, not log, good, log))
     if not best: raise Refuse(f'the axis numbers do not lie on one linear or log scale: {[(round(p), v) for p, v, _ in pts]}')
     best.sort(key=lambda t: (-t[0], not t[1])); n, _, good, log = best[0]
     b, a = np.polyfit([p for p, _ in good], [v for _, v in good], 1)
@@ -64,8 +70,10 @@ def axis(words):
         if m == n and (lg != log or np.abs(np.polyval(np.polyfit([p for p, _ in other], [v for _, v in other], 1), [p for p, _ in good]) - [v for _, v in good]).max() > 0.02 * abs(b) * span):
             raise Refuse(f'two scales fit the axis numbers equally well: {[(round(p), v) for p, v, _ in pts]}')
     here, all_ = len({p for p, _ in good}), len({p for p, _, _ in pts})
-    if here < 0.6 * all_: raise Refuse(f'only {here} of {all_} axis numbers lie on one scale: {[(round(p), v) for p, v, _ in pts]}')
-    return Axis(a, b, log, here)
+    if way and b * way < 0 and (log or min(v for _, v in good) >= 0): raise Refuse(f'the axis runs backwards, were minus signs lost? {[(round(p), v) for p, v, _ in pts]} (if it is right, give the numbers with --words)')
+    if not log and max(v for _, v in good) - min(v for _, v in good) < .02 * max(abs(v) for _, v in good): raise Refuse(f'the axis numbers differ in their last digits only, was a zero misread? {[(round(p), v) for p, v, _ in pts]}')
+    if here < 0.8 * all_: raise Refuse(f'only {here} of {all_} axis numbers lie on one scale: {[(round(p), v) for p, v, _ in pts]}')
+    out = Axis(a, b, log, here); out.at = sorted({p for p, _ in good}); return out
 
 
 def series(text, n):
@@ -300,14 +308,15 @@ def read(img, words, look=None):
     wx = [(snap(q[0], tx, reach), q[2]) for q in words if number(q[2]) is not None and lab(q[1], y1, y1 + .15 * h + 15) and x0 - 40 < q[0] < x1 + 40]
     wy = [(snap(q[1], ty, reach * .7), q[2]) for q in words if number(q[2]) is not None and lab(q[0], x0 - .2 * w - 15, x0) and y0 - 25 < q[1] < y1 + 25]
     for n, v in (('x', wx), ('y', wy)):
-        try: setattr(g, n, axis(v))
+        way = (1 if n == 'x' else -1) if look else 0      # numbers given by hand may run either way
+        try: setattr(g, n, axis(v, way))
         except Refuse as first:
             e = first
             if not look: raise Refuse(f'{n} axis: {e}')
             more = []
             for gap in (.35, .22, .12):                  # how far apart the characters of one number stand; a unit may stand close to the number
                 more += [(snap(p, tx if n == 'x' else ty, reach), t) for p, t in labels(img, ink, g.box, n, look, gap)]
-                try: setattr(g, n, axis(more)); break
+                try: setattr(g, n, axis(more, way)); break
                 except Refuse as e2: e = e2
             else: raise Refuse(f'{n} axis: {e}')
     g.pixels = trace(ink, img, g.box, [(q[0], q[1], q[3], q[4]) for q in words if len(q) >= 5])
@@ -393,10 +402,14 @@ def main(a):
             print(f'  line {k}' + (f' = {val[j]:g}' if val else '') + f': x {xs.min():.4g} .. {xs.max():.4g}, y {ys.min():.4g} .. {ys.max():.4g}')
             d.line([tuple(p) for p in q], fill=('red', 'blue', 'green', 'magenta')[j % 4], width=1); d.text(tuple(q[len(q) // 3]), str(k), fill='red')
             for x, y in sorted(zip(xs, ys)): out.append(','.join(f'{x:.6g}' if c == 'x' else f'{y:.6g}' if c == 'y' else f'{val[j]:g}' if c == 'line' else f'{float(c):g}' for _, c in cols))
+        x0_, _, _, y1_ = g.box
+        def say(f, q): v = float(f(q)); return f'{0.0 if not f.log and abs(v) < 1e-6 * abs(f.b) * 100 else v:.4g}'
+        for q in g.x.at: d.text((q - 10, y1_ - 14), say(g.x, q), fill='red')      # the numbers as they were understood, beside the printed ones
+        for q in g.y.at: d.text((x0_ + 4, q - 5), say(g.y, q), fill='red')
         ov = os.path.splitext(opt['--out'])[0] + '.overlay.png'; im.save(ov)
         with open(opt['--out'], 'w', encoding='utf-8', newline='\n') as fh: fh.write(f'# src={opt["--src"]} page={page} method=plot tool=scan_curve\n# {os.path.basename(pos[0])}: x {ax(g.x)}; y {ax(g.y)}\n' + ','.join(c[0] for c in cols) + '\n' + '\n'.join(out) + '\n')
         if not g.y.log: px1 = abs(g.y(1.0) - g.y(0.0)) * uy; print(f'one pixel = {px1:.3g} of y: readings below {20 * px1:.2g} (20 pixels) are uncertain by 5 % or more; fit a tube or diode with --ia-min {20 * px1:.2g}')
-        print(f'wrote {opt["--out"]}: {len(out)} points of {len(keep)} line(s); compare {ov} with the picture'); return 0
+        print(f'wrote {opt["--out"]}: {len(out)} points of {len(keep)} line(s); compare {ov} with the picture: the lines, and the red numbers against the printed ones'); return 0
     except (Refuse, ValueError) as e: print(f'FAIL {e}', file=sys.stderr); return 1
 
 

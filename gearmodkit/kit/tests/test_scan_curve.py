@@ -65,6 +65,17 @@ class Scan(unittest.TestCase):
         a = sc.axis([(15, '10.00m'), (177, '500m'), (342, '0.00')]); self.assertAlmostEqual(a(178.5), .005, places=4)
         a = sc.axis([(0, '0'), (100, '1'), (200, '7'), (300, '3'), (400, '4')]); self.assertAlmostEqual(a(200), 2)
 
+    def test_misread_numbers_do_not_make_an_axis(self):
+        for words, way in (([(0, '10'), (100, '160'), (200, '1600'), (300, '100600'), (400, '160080')], 1),          # 10 ... 100000, zeros read as sixes: three agree
+                           ([(0, '2'), (100, '1.5'), (200, '1'), (300, '0.5'), (400, '0')], 1),                       # -2 ... 0, every minus lost
+                           ([(0, '0'), (100, '1'), (200, '8'), (300, '3'), (400, '4.5')], 1),
+                           ([(0, '1000'), (100, '100'), (200, '10')], 1),
+                           ([(0, '8.000'), (100, '8.001'), (200, '8.002'), (300, '8.003')], 1),                       # a dotted zero read as 8
+                           ([(0, '16'), (100, '160'), (200, '1600')], 1)):
+            with self.subTest(words): self.assertRaises(sc.Refuse, sc.axis, words, way)
+        self.assertAlmostEqual(float(sc.axis([(0, '0'), (100, '-5'), (200, '-10')], 1)(200)), -10, places=6)        # P-channel sheets run this way
+        self.assertAlmostEqual(float(sc.axis([(0, '0000'), (100, '0002'), (200, '0004'), (300, '0.006')], 1)(300)), .006, places=6)      # a lost point after a leading zero
+
     def test_two_readings_of_one_label(self):
         a = sc.axis([(27, '25.'), (27, '00m'), (27, '25.00m'), (278, '44250m'), (278, '12.50m'), (530, '0.00')]); self.assertEqual(a.used, 3); self.assertAlmostEqual(float(a(27)), .025, places=4)
 

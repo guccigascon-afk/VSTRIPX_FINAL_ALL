@@ -62,6 +62,10 @@ class Opto(unittest.TestCase):
     def test_verify(self):
         I = np.geomspace(2e-4, .02, 9); ri = self.table('ri.csv', 'i_a,r_ohm', list(zip(I, 1 / (1e-7 + (I / .01) / 500)))); self.card(run('opto', ri, '--name', 'CELL', '--src', 'S1')); lib = os.path.join(self.d, 'm.lib')
         ok = run('verify', lib, 'CELL', ri, '--kind', 'opto', '--out', '-'); self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        few = self.table('few.csv', 'i_a,r_ohm', list(zip(I, 1 / (1e-7 + (I / .01) / 500)))[:4]); r = run('verify', lib, 'CELL', few, '--kind', 'opto', '--out', '-'); self.assertEqual(r.returncode, 1, r.stdout); self.assertIn('only 4', r.stdout)
+        from gmk.core import curve_evidence_err                 # R(I) at rest says nothing about the times: it cannot make the card VERIFIED
+        os.makedirs(os.path.join(self.d, 'evidence')); r = subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'gmk.py'), 'curve-check', 'm.lib', 'CELL', 'ri.csv', '--kind', 'opto'], cwd=self.d, capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('at rest', curve_evidence_err(self.d, lib, 'CELL') or '')
         with open(lib, 'a') as f: f.write('.MODEL BAD OPTO (R_ON=900 I_REF=0.01)\n')
         self.assertEqual(run('verify', lib, 'BAD', ri, '--kind', 'opto', '--out', '-').returncode, 1)
 

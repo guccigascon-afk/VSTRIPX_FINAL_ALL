@@ -52,6 +52,11 @@ class Sections(unittest.TestCase):
         a = subprocess.run([*gmk, 'dk', 'op', *o, '--in', 'IN', '--out', 'OUT'], capture_output=True, text=True).stdout; b = subprocess.run([*gmk, 'spice', 'op', *o], capture_output=True, text=True).stdout
         va, vb = float(re.search(r'^P,(\S+)', a, re.M).group(1)), float(re.search(r'v\(p\) = (\S+)', b).group(1)); self.assertAlmostEqual(va, vb, delta=.01); self.assertTrue(30 < va < 140, va)
 
+    def test_parameter_at_its_limit_is_said(self):
+        p = os.path.join(self.d, 'noise.csv'); r = np.random.default_rng(3)
+        with open(p, 'w') as f: f.write('# src=S1 page=1 method=table\nvg_v,va_v,ia_a\n' + ''.join(f'{-1 - k % 5},{20 + 5 * k},{10 ** r.uniform(-4, -2):g}\n' for k in range(30)))
+        self.assertRegex(run('triode', p, '--name', 'VM', '--src', 'S1', '--sections', '2').stdout, r'WARN .*at bound')
+
     def test_bad_option(self):
         r = run('triode', self.csv, '--name', 'VM', '--src', 'S1', '--sections', '5'); self.assertEqual(r.returncode, 2, r.stdout); self.assertIn('--sections', r.stderr)
 
