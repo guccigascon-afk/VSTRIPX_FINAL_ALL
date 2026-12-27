@@ -38,8 +38,8 @@ jobs:
       - name: Install toolchain & ngspice
         run: |
           sudo apt-get update
-          sudo apt-get install -y ngspice g++ poppler-utils netgen-lvs
-          python3 -m pip install --upgrade pip numpy scipy hypothesis
+          sudo apt-get install -y ngspice g++ poppler-utils netgen-lvs tesseract-ocr
+          python3 -m pip install --upgrade pip numpy scipy hypothesis pillow
       - name: Cache Highway headers (Linux)
         uses: actions/cache@v4
         with:

@@ -395,6 +395,7 @@ def main(a):
             for x, y in sorted(zip(xs, ys)): out.append(','.join(f'{x:.6g}' if c == 'x' else f'{y:.6g}' if c == 'y' else f'{val[j]:g}' if c == 'line' else f'{float(c):g}' for _, c in cols))
         ov = os.path.splitext(opt['--out'])[0] + '.overlay.png'; im.save(ov)
         with open(opt['--out'], 'w', encoding='utf-8', newline='\n') as fh: fh.write(f'# src={opt["--src"]} page={page} method=plot tool=scan_curve\n# {os.path.basename(pos[0])}: x {ax(g.x)}; y {ax(g.y)}\n' + ','.join(c[0] for c in cols) + '\n' + '\n'.join(out) + '\n')
+        if not g.y.log: px1 = abs(g.y(1.0) - g.y(0.0)) * uy; print(f'one pixel = {px1:.3g} of y: readings below {20 * px1:.2g} (20 pixels) are uncertain by 5 % or more; fit a tube or diode with --ia-min {20 * px1:.2g}')
         print(f'wrote {opt["--out"]}: {len(out)} points of {len(keep)} line(s); compare {ov} with the picture'); return 0
     except (Refuse, ValueError) as e: print(f'FAIL {e}', file=sys.stderr); return 1
 
