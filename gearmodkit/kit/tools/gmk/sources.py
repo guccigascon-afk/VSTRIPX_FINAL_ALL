@@ -5,7 +5,7 @@ from gmk.core import KIT, drawing_err, find_ledger, gate_cfg, load_manifest, pag
 def _sources_audit(root, dec=None):
     """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
     classes = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
-    lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0; blocked = {}; found_count = 0
+    lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0; blocked = {}; found_count = 0; rows = []
     if not os.path.isfile(lp): bad.append('sources/search_log.tsv missing')
     else:
         try: log_txt = open(lp, encoding='utf8').read()
@@ -13,6 +13,8 @@ def _sources_audit(root, dec=None):
         for ln, l in enumerate(log_txt.splitlines(), 1):
             if not l.strip() or l.lstrip().startswith('#'): continue
             c = (l.split('\t') + [''] * 9)[:9]; sid, cls, q, act, dt, ev, h, res, note = [x.strip() for x in c]; n += 1; t = f'row {ln} ({sid})'
+            row_rec = dict(ln=ln, sid=sid, cls=cls, q=q, act=act, dt=dt, ev=ev, h=h, res=res, note=note, body='')
+            rows.append(row_rec)
             if cls not in classes: bad.append(f'{t}: unknown class {cls!r}')
             elif act == 'OPENED':
                 seen.add(cls)   # a SNIPPET_ONLY row does not cover a class (L50)
@@ -31,7 +33,8 @@ def _sources_audit(root, dec=None):
                 fp = os.path.join(root, ev.replace('\\', '/'))
                 if not ev or not os.path.isfile(fp) or os.path.getsize(fp) == 0: bad.append(f'{t}: OPENED but evidence_file missing/empty: {ev}'); continue
                 if len(h) < 12 or not sha(fp).startswith(h.lower()): bad.append(f'{t}: evidence sha mismatch')
-                full = open(fp, encoding='utf8', errors='replace').read(); body = full.lower()
+                with open(fp, encoding='utf8', errors='replace') as _fh_ev: full = _fh_ev.read()
+                body = full.lower(); row_rec['body'] = full
                 bad += _src_strength(root, sid, cls, q, res, note, fp, ln, dec)
                 toks = [w for w in re.findall(r'[a-z0-9]{4,}', q.lower()) if w not in ('http', 'https', 'www')]
                 if toks and not any(w in body for w in toks): bad.append(f'{t}: evidence contains none of the query tokens {toks[:4]}')
@@ -48,7 +51,64 @@ def _sources_audit(root, dec=None):
         bad.append('all external source classes are BLOCKED (0 external pages opened across search_log.tsv): release cannot PASS without opening at least one external source')
     lg = _ledger_read(root)
     if lg is not None: bad += lg[1]
+    bad += _batroc_gates(rows, root=root, strict=False)
     return n, bad
+
+
+_DEALER_HOSTS = ('sweetwater.com', 'thomann.de', 'thomannmusic.com', 'reverb.com', 'vintageking.com', 'amazon.com', 'ebay.com', 'guitarcenter.com', 'musiciansfriend.com', 'bhphotovideo.com')
+_PRIMARY_CLASSES = frozenset(('datasheet', 'bench', 'patent'))
+
+
+def _batroc_host(q):
+    m = re.match(r'^https?://([^/]+)', (q or '').strip(), re.I)
+    return m.group(1).lower().removeprefix('www.') if m else ''
+
+
+def _batroc_gates(rows, root=None, strict=False):
+    """BATROC-GMK 4-gate audit over collected search_log rows.
+    When strict=False (default in _sources_audit), returns [] so existing projects stay compatible;
+    when strict=True, returns all gate failure messages."""
+    findings = []
+    if not rows:
+        return findings if strict else []
+
+    opened = [r for r in rows if r.get('act') == 'OPENED']
+    found = [r for r in opened if r.get('res') == 'FOUND']
+    blocked = [r for r in rows if r.get('act') == 'BLOCKED']
+
+    # 1. GATE_NO_FLAT_SURRENDER: all OPENED rows NOT_FOUND across fewer than 3 distinct source classes
+    opened_classes = {r.get('cls') for r in opened if r.get('cls')}
+    if opened and not found and len(opened_classes) < 3:
+        findings.append(f'GATE_NO_FLAT_SURRENDER: 0 FOUND across only {len(opened_classes)} opened class(es) {sorted(opened_classes)} (need >=3 classes before concluding NOT_FOUND)')
+
+    # 2. GATE_DEALER_BLURB_SKEPTICISM: FOUND relies on dealer/retailer host without primary class corroboration
+    has_primary = any(r.get('cls') in _PRIMARY_CLASSES for r in found)
+    for r in found:
+        host = _batroc_host(r.get('q', ''))
+        if any(host == d or host.endswith('.' + d) for d in _DEALER_HOSTS) and not has_primary:
+            findings.append(f'GATE_DEALER_BLURB_SKEPTICISM: row {r.get("ln")} ({r.get("sid")}) FOUND on retailer host {host!r} without primary datasheet/bench/patent corroboration')
+
+    # 3. GATE_LINEAGE_INDEPENDENCE: 2+ FOUND rows collapse to a single host
+    found_hosts = [_batroc_host(r.get('q', '')) for r in found if _batroc_host(r.get('q', ''))]
+    if len(found_hosts) >= 2 and len(set(found_hosts)) == 1:
+        findings.append(f'GATE_LINEAGE_INDEPENDENCE: {len(found_hosts)} FOUND rows all originate from single host {found_hosts[0]!r} (need independent lineage)')
+
+    # 4. GATE_CONNECTOR_FALLBACK: BLOCKED row(s) with no fallback capture (browser / archive / other OPENED in same class)
+    for r in blocked:
+        cls = r.get('cls')
+        q = r.get('q', '')
+        has_fallback = any(
+            o.get('cls') == cls and (
+                'tool=browser' in (o.get('note') or '')
+                or 'web.archive.org' in (o.get('q') or '').lower()
+                or o.get('q') != q
+            )
+            for o in opened
+        )
+        if not has_fallback:
+            findings.append(f'GATE_CONNECTOR_FALLBACK: row {r.get("ln")} ({r.get("sid")}) [{cls}] BLOCKED with no browser/archive/alternate fallback')
+
+    return findings if strict else []
 
 def src_cover(root, dec=None):
     """-> (rows, what is wrong with the evidence, '' or the classes --release still needs). S0, S1 and a plain `check` stop on wrong evidence only, whether the log is empty or started."""
