@@ -1,15 +1,15 @@
 # cmd: python3 -I ../../../kit/tools/gmk.py os-pick --cpu-only --dsp dsp
-# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=fa48a073 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=776304c2 spice/models.lib=65f8ec32
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=fa48a073 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=776304c2 spice/models.lib=65f8ec32
 # gmk 0.16.31 os-pick --dsp dsp | g++ -std=c++17 -O2 | stereo, CPU time, best of 60 x 0.2 s (1 kHz + clip + 15 kHz), default knobs
-stereo product, 1 kHz at 0.05 FS: 27.44% @ 48k
-stereo product, 1 kHz at 0.50 FS: 30.21% @ 48k
-stereo product, 1 kHz at 2.00 FS (clip): 28.93% @ 48k
-stereo product, 15 kHz at 0.50 FS: 69.96% @ 48k
-stereo product, 1 kHz at 0.05 FS: 27.79% @ 96k
-stereo product, 1 kHz at 0.50 FS: 30.26% @ 96k
-stereo product, 1 kHz at 2.00 FS (clip): 29.09% @ 96k
-stereo product, 15 kHz at 0.50 FS: 68.84% @ 96k
-stereo product, 1 kHz at 0.05 FS: 45.67% @ 192k
-stereo product, 1 kHz at 0.50 FS: 51.94% @ 192k
-stereo product, 1 kHz at 2.00 FS (clip): 53.55% @ 192k
-stereo product, 15 kHz at 0.50 FS: 146.55% @ 192k
+stereo product, 1 kHz at 0.05 FS: 29.80% @ 48k
+stereo product, 1 kHz at 0.50 FS: 32.86% @ 48k
+stereo product, 1 kHz at 2.00 FS (clip): 31.26% @ 48k
+stereo product, 15 kHz at 0.50 FS: 74.01% @ 48k
+stereo product, 1 kHz at 0.05 FS: 30.19% @ 96k
+stereo product, 1 kHz at 0.50 FS: 32.91% @ 96k
+stereo product, 1 kHz at 2.00 FS (clip): 31.67% @ 96k
+stereo product, 15 kHz at 0.50 FS: 74.54% @ 96k
+stereo product, 1 kHz at 0.05 FS: 48.97% @ 192k
+stereo product, 1 kHz at 0.50 FS: 56.50% @ 192k
+stereo product, 1 kHz at 2.00 FS (clip): 57.12% @ 192k
+stereo product, 15 kHz at 0.50 FS: 156.39% @ 192k

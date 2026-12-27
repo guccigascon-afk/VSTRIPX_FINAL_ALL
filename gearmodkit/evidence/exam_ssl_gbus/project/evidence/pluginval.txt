@@ -1,5 +1,7 @@
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=fa48a073 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=776304c2 spice/models.lib=65f8ec32
+# vst3 VDL COMP Demo.vst3 sha256 e8672ce6c5e09553
 Started validating: /working_dir/c_599e09d0ece591a2/repo/gearmodkit/evidence/exam_ssl_gbus/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL COMP Demo.vst3
-Random seed: 0x34de030
+Random seed: 0x417dce2
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
@@ -116,7 +118,7 @@ Starting tests in: pluginval / auval...
 Completed tests in pluginval / auval
 -----------------------------------------------------------------
 Starting tests in: pluginval / vst3 validator...
-INFO: Skipping vst3 validator as validator path hasn't been set
+vst3 validator exited with code: 0
 Completed tests in pluginval / vst3 validator
 -----------------------------------------------------------------
 Starting tests in: pluginval / Basic bus...
