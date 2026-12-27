@@ -15,7 +15,7 @@ from gmk.gate.approvals import (
     _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp, _generated_dk_headers, accept_lines, strip_fences,
 )
 from gmk.gate.validators import (
-    CPU_FAIL, cpu_heavy, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, hph_files, vst3_sha, audit4b_coverage, release_verdict_bad,
+    CPU_FAIL, cpu_report, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, hph_files, vst3_sha, audit4b_coverage, release_verdict_bad,
 )
 from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate, _constant_product, superseded_lines
 from gmk.gate.wrapper_gate import wrapper_lines
@@ -333,7 +333,8 @@ def _cmd_check(a):
                         for em in _validate_audit4b(body_, bn_, accepted=is_acc_, root=root):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'cpu':
-                        if cpu_heavy(body_): line('cpu', 'WARN ' + cpu_heavy(body_), True)
+                        _cr = cpu_report(body_)
+                        if _cr: line('cpu', _cr, True)
                         for em in _validate_cpu(body_, bn_, max_pct=cpu_max_pct):
                             line('release', f'FAIL {em}', False)
                     elif stem == 'pluginval':
