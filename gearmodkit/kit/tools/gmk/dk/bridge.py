@@ -68,7 +68,7 @@ struct Block {{
         old = open(dst, encoding='utf8').read()
         if 'GMK dk bridge' not in old:
             bak_dir = os.path.join(src_dir, '.gmk_bak'); os.makedirs(bak_dir, exist_ok=True)
-            shutil.copy2(dst, os.path.join(bak_dir, f'{fn}.bak-{sha(dst, 8)}'))       # base / hand-written file is kept in .gmk_bak/
+            shutil.copy2(dst, os.path.join(bak_dir, f'CompModel.h.bak-{sha(dst, 8)}'))       # base / hand-written file is kept in .gmk_bak/
         open(dst, 'w', encoding='utf8').write(text)
     print(f'dk bridge: controls {[c[0] for c in ctl]} -> Params.h, Block.h')
 
@@ -127,9 +127,8 @@ def dk_bridge(net, opt):
     dk_type = 'gmkdk::InnerSteps' if use_inner else 'gmkdk::Model'
     m_acc = '.model' if use_inner else ''
     sc_define = '\n#define GMK_DK_BRIDGE_SC 1' if stereo_link else ''
-    sc_param = 'sc' if stereo_link else '/*sc*/'
-    sc_struct = (
-        """    struct SidechainDetector {
+    sc_param = 'sc' if use_sc_det else '/*sc*/'
+    sc_struct = """    struct SidechainDetector {
         double env = 0.0, atk = 0.0, rel = 0.0;
         void prepare(double fs) noexcept {
             const double sr = std::max(fs, 1.0);
@@ -146,57 +145,34 @@ def dk_bridge(net, opt):
     };
     SidechainDetector sc_;
 """ if use_sc_det else ''
-    ) + (
-        """    struct ScUpsampler {
-        vdl::Up2<2 * vdl::kBM + 2, vdl::kBM> scUp1{vdl::kBE}, scUp2{vdl::kBE};
-        void reset() noexcept { scUp1.reset(); scUp2.reset(); }
-    };
-    std::array<ScUpsampler, 2> scSt_;
-    bool scWas_ = false;
-""" if stereo_link else ''
-    )
-    sc_prepare = (
-        ('        sc_.prepare(rate * sub);\n' if use_sc_det else '')
-        + ('        for (auto& s : scSt_) s.reset();\n        scWas_ = false;\n' if stereo_link else '')
-    )
-    sc_reset = (
-        ('        sc_.reset();\n' if use_sc_det else '')
-        + ('        for (auto& s : scSt_) s.reset();\n        scWas_ = false;\n' if stereo_link else '')
-    )
-    sc_upsample_frame = (
-        """        const bool hasSc = (sc != nullptr && sc != input);
-        if (hasSc && !scWas_) for (auto& s : scSt_) s.reset();
-        scWas_ = hasSc;
-        float su[2][4] = {};
-        if (hasSc) {
-            for (int c = 0; c < n; ++c) {
-                const float xs = sc[c];
-                auto& s = scSt_[size_t(c)];
-                su[c][0] = xs;
-                if (sub == 2) s.scUp1.process(xs, su[c][0], su[c][1]);
-                if (sub == 4) { float a, b; s.scUp1.process(xs, a, b); s.scUp2.process(a, su[c][0], su[c][1]); s.scUp2.process(b, su[c][2], su[c][3]); }
-            }
-        }
-""" if stereo_link else ''
-    )
-    _ec_line = '                    const double ec = sc_.process(xSc * kVfsIn);\n' if use_sc_det else ''
-    _ec_arg = 'ec' if use_sc_det else 'xSc * kVfsIn'
-    sc_set_stereo = (
-        '                    const double xSc = hasSc ? 0.5 * (double(su[0][k]) + double(su[1][k])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
-        + _ec_line
-        + f'                    m0{m_acc}.setEc({_ec_arg}); m1{m_acc}.setEc({_ec_arg});\n'
-    ) if stereo_link else ''
-    sc_set_stereo_fade = (
-        '                    const double xSc = hasSc ? 0.5 * (double(su[0][k]) + double(su[1][k])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
-        + _ec_line
-        + f'                    m0{m_acc}.setEc({_ec_arg}); m1{m_acc}.setEc({_ec_arg}); p0{m_acc}.setEc({_ec_arg}); p1{m_acc}.setEc({_ec_arg});\n'
-    ) if stereo_link else ''
-    sc_set_mono = (
-        '                    const double xSc = hasSc ? double(su[0][k]) : double(u[c][k]);\n'
-        + _ec_line
-        + f'                    dk_[size_t(c)][size_t(cfg_)]{m_acc}.setEc({_ec_arg});\n'
-        + f'                    if (fading) dk_[size_t(c)][size_t(prevCfg_)]{m_acc}.setEc({_ec_arg});\n'
-    ) if stereo_link else ''
+    sc_prepare = '        sc_.prepare(rate * sub);\n' if use_sc_det else ''
+    sc_reset = '        sc_.reset();\n' if use_sc_det else ''
+    if use_sc_det:
+        sc_set_stereo = (
+            '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
+            '                    const double ec = sc_.process(xSc * kVfsIn);\n'
+            f'                    m0{m_acc}.setEc(ec); m1{m_acc}.setEc(ec);\n'
+        )
+        sc_set_stereo_fade = (
+            '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
+            '                    const double ec = sc_.process(xSc * kVfsIn);\n'
+            f'                    m0{m_acc}.setEc(ec); m1{m_acc}.setEc(ec); p0{m_acc}.setEc(ec); p1{m_acc}.setEc(ec);\n'
+        )
+        sc_set_mono = (
+            '                    const double xSc = (sc && sc != input) ? double(sc[0]) : double(u[c][k]);\n'
+            '                    const double ec = sc_.process(xSc * kVfsIn);\n'
+            f'                    dk_[size_t(c)][size_t(cfg_)]{m_acc}.setEc(ec);\n'
+            f'                    if (fading) dk_[size_t(c)][size_t(prevCfg_)]{m_acc}.setEc(ec);\n'
+        )
+    elif stereo_link:
+        sc_set_stereo = f'                    m0{m_acc}.setEc(0.0); m1{m_acc}.setEc(0.0);\n'
+        sc_set_stereo_fade = f'                    m0{m_acc}.setEc(0.0); m1{m_acc}.setEc(0.0); p0{m_acc}.setEc(0.0); p1{m_acc}.setEc(0.0);\n'
+        sc_set_mono = (
+            f'                    dk_[size_t(c)][size_t(cfg_)]{m_acc}.setEc(0.0);\n'
+            f'                    if (fading) dk_[size_t(c)][size_t(prevCfg_)]{m_acc}.setEc(0.0);\n'
+        )
+    else:
+        sc_set_stereo = sc_set_stereo_fade = sc_set_mono = ''
     inner_set = '                ch[size_t(k)].steps = kInnerSteps;\n' if use_inner else ''
     comp_h = os.path.join(src_dir, 'CompModel.h')
     open(comp_h, 'w', encoding='utf8').write(f"""#pragma once
@@ -257,7 +233,7 @@ struct CompModel {{
 {sc_struct}    std::array<double, size_t(kMaxPots)> pots_{{}}, potTarget_{{}};
     int cfg_ = 0, prevCfg_ = 0, wantCfg_ = 0, tick_ = 0, grTick_ = 0;
     double fade_ = 1.0, fadeStep_ = 0.0, potCoeff_ = 0.0;
-    bool potsMoving_ = false, primed_ = false, gainAtReady_ = false, restGainDirty_ = false;
+    bool potsMoving_ = false, primed_ = false, gainAtReady_ = false;
     struct Stage {{
         vdl::Up2<2 * vdl::kBM + 2, vdl::kBM> up1{{vdl::kBE}}, up2{{vdl::kBE}};
         vdl::Down2<2 * vdl::kBM + 2, vdl::kBM> down1{{vdl::kBE}}, down2{{vdl::kBE}};
@@ -277,31 +253,8 @@ struct CompModel {{
     void setOversampling(int os) {{
         const int cl = (os >= 8 && kOsMax >= 8) ? 8 : ((os >= 4 && kOsMax >= 4) ? 4 : 2);
         if (cl == osMode_) return;
-        const int savedCfg = cfg_;
-        const auto savedPots = pots_;
-        const auto savedTarget = potTarget_;
         osMode_ = cl;
-        if (lastOsRate_ > 0.0) {{
-            prepare(lastOsRate_);
-            cfg_ = prevCfg_ = wantCfg_ = std::clamp(savedCfg, 0, {ns_}::nConfigs - 1);
-            pots_ = savedPots;
-            potTarget_ = savedTarget;
-            if ({ns_}::nPotGroups) {{
-                for (auto& ch : dk_) {{
-                    for (int k = 0; k < {ns_}::nConfigs; ++k) {{
-                        ch[size_t(k)].setPotsRt(pots_.data());
-                        if (ch[size_t(k)]{m_acc}.dcStale) ch[size_t(k)]{m_acc}.recomputeDC();
-                        ch[size_t(k)].resetStatesToDC();
-                    }}
-                }}
-            }}
-            if (gainAtReady_) {{
-                for (int k = 0; k < {ns_}::nConfigs; ++k) refreshRestGain_(k, false);
-            }}
-            restGainDirty_ = false;
-            restGainOk = restGainCacheOk_[size_t(cfg_)];
-            restGainDb = restGainCache_[size_t(cfg_)];
-        }}
+        if (lastOsRate_ > 0.0) prepare(lastOsRate_);
     }}
     void prepare(double osRate) {{
         lastOsRate_ = osRate;
@@ -311,7 +264,7 @@ struct CompModel {{
         envCoeff = 1.0 - std::exp(-1.0 / (0.010 * std::max(rate, 1.0)));
         fadeStep_ = 1.0 / (0.012 * std::max(rate, 1.0));
         potCoeff_ = 1.0 - std::exp(-1.0 / (0.015 * std::max(rate, 1.0)));
-        cfg_ = prevCfg_ = wantCfg_ = 0; fade_ = 1.0; tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; gainAtReady_ = false; restGainDirty_ = false;
+        cfg_ = prevCfg_ = wantCfg_ = 0; fade_ = 1.0; tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; gainAtReady_ = false;
         const auto& c0 = *{ns_}::configs[0];
         for (int g = 0; g < {ns_}::nPotGroups; ++g) pots_[size_t(g)] = size_t(g) < c0.pot0.size() ? c0.pot0[size_t(g)] : 0.5;
         potTarget_ = pots_;
@@ -336,7 +289,7 @@ struct CompModel {{
     void reset() noexcept {{
         inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0;
         fade_ = 1.0; prevCfg_ = cfg_; wantCfg_ = cfg_;
-        tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; restGainDirty_ = false; phase = 0;
+        tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; phase = 0;
         pots_ = potTarget_;
         applyPots();
 {sc_reset}        for (size_t c = 0; c < dk_.size(); ++c) {{
@@ -346,7 +299,11 @@ struct CompModel {{
                 const bool stale = m{m_acc}.dcStale;
                 if (stale) m{m_acc}.recomputeDC();
                 m.resetStatesToDC();
-                if (c == 0 && stale && gainAtReady_) refreshRestGain_(k, false);
+                if (c == 0 && stale && gainAtReady_) {{
+                    const double g = m{m_acc}.gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
+                    restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
+                    restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
+                }}
             }}
         }}
         for (auto& s : st_) s.reset();
@@ -358,8 +315,8 @@ struct CompModel {{
         if (group < 0 || group >= {ns_}::nPotGroups) return;
         pots_[size_t(group)] = potTarget_[size_t(group)] = std::isfinite(val01) ? std::clamp(val01, 0.0, 1.0) : 0.5;
         applyPots();
-        refreshRestGain_(cfg_, true);
-        restGainDirty_ = !gainAtReady_;
+        restGainOk = restGainCacheOk_[size_t(cfg_)];
+        restGainDb = restGainCache_[size_t(cfg_)];
     }}
     void setTargets(const ModelTargets& in) noexcept {{
         t.thresholdDb = safe(in.thresholdDb, -60, 0, -18);
@@ -376,8 +333,6 @@ struct CompModel {{
             }}
             fade_ = primed_ ? 0.0 : 1.0;
             restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
-            if (!primed_) {{ refreshRestGain_(cfg_, true); restGainDirty_ = !gainAtReady_; }}
-            else if (restGainDirty_ && gainAtReady_) {{ refreshRestGain_(cfg_, false); restGainDirty_ = false; }}
         }}
         if (in.usePots) {{
             for (int g = 0; g < {ns_}::nPotGroups; ++g) {{
@@ -391,10 +346,7 @@ struct CompModel {{
                     if (m{m_acc}.dcStale) m{m_acc}.recomputeDC();
                     m.resetStatesToDC();
                 }}
-                refreshRestGain_(cfg_, false);
-                restGainDirty_ = !gainAtReady_;
-            }} else if (primed_ && potsMoving_) {{
-                restGainDirty_ = true;
+                restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
             }}
         }}
     }}
@@ -417,7 +369,7 @@ struct CompModel {{
             if (sub == 2) s.up1.process(x, u[c][0], u[c][1]);
             if (sub == 4) {{ float a, b; s.up1.process(x, a, b); s.up2.process(a, u[c][0], u[c][1]); s.up2.process(b, u[c][2], u[c][3]); }}
         }}
-{sc_upsample_frame}        if (n == 2) {{
+        if (n == 2) {{
             auto& m0 = dk_[0][size_t(cfg_)];
             auto& m1 = dk_[1][size_t(cfg_)];
             if (!fading) {{
@@ -482,7 +434,6 @@ struct CompModel {{
                 }}
                 fade_ = 0.0;
                 restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
-                if (restGainDirty_ && gainAtReady_) {{ refreshRestGain_(cfg_, false); restGainDirty_ = false; }}
             }}
         }}
         for (int c = n; c < channels; ++c) output[c] = input[c];
@@ -490,25 +441,11 @@ struct CompModel {{
         outEnv += envCoeff * (outSq / std::max(n, 1) - outEnv);
         if (++grTick_ >= 32) {{
             grTick_ = 0;
-            if (restGainDirty_ && gainAtReady_) {{ refreshRestGain_(cfg_, false); restGainDirty_ = false; }}
             lastGrDb = (restGainOk && inEnv > 1e-24 && outEnv > 1e-24)
                        ? std::max(0.0, restGainDb - 10.0 * std::log10(outEnv / inEnv)) : 0.0;
         }}
     }}
 private:
-    void refreshRestGain_(int k, bool doRecomputeDc) noexcept {{
-        auto& m = dk_[0][size_t(k)];
-        if (doRecomputeDc && m{m_acc}.dcStale) m{m_acc}.recomputeDC();
-        if (gainAtReady_) {{
-            const double g = m{m_acc}.gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
-            restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
-            restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
-        }}
-        if (k == cfg_) {{
-            restGainOk = restGainCacheOk_[size_t(k)];
-            restGainDb = restGainCache_[size_t(k)];
-        }}
-    }}
     void applyPots() noexcept {{
         if ({ns_}::nPotGroups) for (auto& ch : dk_) ch[size_t(cfg_)].setPotsRt(pots_.data());
     }}
@@ -522,16 +459,10 @@ private:
             else moving = true;
         }}
         potsMoving_ = moving;
-        restGainDirty_ = true;
         applyPots();
-        if (!potsMoving_ && restGainDirty_ && gainAtReady_) {{
-            refreshRestGain_(cfg_, false);
-            restGainDirty_ = false;
-        }}
     }}
 }};
 }} // namespace vdl_comp
 """)
     print(f'dk bridge: CompModel.h + {ns_}_dk.h + gmk_dk_runtime.h -> {src_dir}')
     if not opt.get('--os'): print('dk bridge: no --os given = 8x, 2-4 times the CPU many circuits need: run `gmk.py os-pick` with the same options and bridge again with the --os it prints')
-
