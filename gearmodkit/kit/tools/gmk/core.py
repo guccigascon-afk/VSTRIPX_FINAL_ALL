@@ -686,10 +686,11 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
         cmd = [cc, *fl, *['-D' + x for x in defs], *[f'-I{p}' for p in include], src, '-o', out]
     label = f'{os.path.basename(cc)} {" ".join(fl)}'
     from gmk import cache as _gmk_cache
-    ckey = _gmk_cache.cpp_build_key(label, fl, defs, src, include) if _gmk_cache.enabled() else None
+    cc_id = f'{_gmk_cache.tool_id(cc, env=env)}|{" ".join(fl)}' if _gmk_cache.enabled() else ''
+    ckey = _gmk_cache.cpp_build_key(cc_id, fl, defs, src, include) if _gmk_cache.enabled() else None
     out_exe = out + ('.exe' if os.name == 'nt' and not out.lower().endswith('.exe') else '')
     if ckey:
-        hit = _gmk_cache.get_dir('cpp', ckey)
+        hit = _gmk_cache.get_dir('cpp', ckey, required=('bin', 'log.txt'))
         if hit:
             bin_p = os.path.join(hit, 'bin')
             log_p = os.path.join(hit, 'log.txt')
