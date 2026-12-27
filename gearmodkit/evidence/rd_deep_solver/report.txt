@@ -1,0 +1,89 @@
+R&D: SOLVER KHỐI, SOUL-GAP, FUZZ, V-STRIP X                       nhánh rd/deep-solver-soul-fuzz (gốc feat 95345e4), CHƯA merge
+Mọi số dưới đây có file raw trong thư mục này. Chỗ nào chưa có nguồn hoặc chưa đo được ghi là ĐOÁN hoặc CHƯA ĐO.
+
+KẾT LUẬN
+2A  Bộ giải tự tách mạch lớn thành khối. SSL G-Bus (11 cổng) nhanh hơn @CPU@, cùng nghiệm (null từ -157 dB), 0 mẫu hỏng. 1176LN không tách được có lợi: vẫn chạy đường cũ, không chậm đi.
+2B  SSL (PR #67): nấc 2:1/4:1/10:1 thật ra nén 1,1:1 đến 1,3:1, và nhả nhanh gấp 4,5 lần số linh kiện. Cả hai do netlist thiếu tầng đệm. MU524: điểm triệt H3 là hai nguồn méo triệt nhau.
+    1176: 4 dòng PROXY lõi từ CHƯA xóa được; nguồn hiện có chỉ cho biên dưới.
+2C  Bộ fuzz tìm ra 1 lỗi thật ở `dk bridge`: đổi chế độ sau khi vặn núm phát ra xung tới 6,3 lần toàn thang khi đầu vào im lặng. Có reproducer và bản vá riêng.
+2D  V-STRIP X đã có một miền oversampling chung. Giữ FIR hiện tại; đổi sang HIIR sẽ phá dry/wet.
+
+================================================================ 2A. TÁCH KHỐI JACOBIAN
+Cách làm (kit/templates/dk_rt/03b_port_blocks.h): coi mỗi cổng phi tuyến là một nút, có cạnh q <- l khi |Km(q,l)| đáng kể so với |Km(l,l)|. Thành phần liên thông mạnh = khối. Giải lần lượt theo chiều tín hiệu, mỗi khối
+một Newton cỡ nhỏ. Khác `nldecompose` đã bị loại trong HANDOFF: bản đó dùng đồ thị vô hướng, nên mọi mạch chỉ ra 1 khối. Dò đường detector bằng số, không cần khai báo.
+SSL: {D1,D2} -> {Q1} -> {Q2,Q3} -> {D3} -> {VCA}. Khối nào không hội tụ thì cả mẫu đó giao lại cho bộ giải đặc. Vặn núm làm mở đường hồi tiếp thì tự về bộ giải đặc. Tắt hẳn: -DGMK_DK_PORT_BLOCKS=0.
+Tách trong C++ lúc prepare(), không trong dk/setup.py như đề bài gợi ý: ma trận Km đổi theo núm nên lúc sinh code chưa biết khối.
+
+CPU, SSL G-Bus, ns mỗi mẫu, một kênh:
+@TABLE@
+Sai số: null -157,2 đến -166,0 dB (1k/5k/15k, 192 kHz, 3 nấc), DC lệch tối đa 4,3e-11 V, ngspice lệch gain 0,0003 dB, hài lệch tối đa 0,27 dB, 0 mẫu hỏng     raw: ssl/verify_cpp_blocks_r2.txt
+Test: kit/tests/test_port_blocks.py (mạch một chiều, mạch hồi tiếp yếu 5 G, mạch vòng; núm đang vặn, reset, mono và stereo, 1 và 15 kHz ở 192 kHz).
+1176LN (12 cổng): tách 8+4 cho 846 so với 593 ns ở 1 kHz; tách 3 khối còn chậm hơn. Vòng nén hồi tiếp nối các khối với nhau, nên luật "khối lớn nhất không quá nửa số cổng" giữ nó ở bộ giải đặc.
+Lỗi gặp dọc đường, đã sửa trong cùng thay đổi: ngưỡng dừng Newton của VCA bỏ qua phần bão hòa tanh, vài mẫu đầu sau reset sai tới 0,25 %.
+Biến áp Chan có hysteresis: chưa có test riêng cho trường hợp lõi nằm trong một khối tách. Phải có trước khi merge.
+
+================================================================ 2B. SOUL-GAP
+--- SSL G-Bus: tỉ số nén (đọc netlist PR #67, không sửa nhánh đó)
+Độ dốc đo được, dB giảm mỗi dB vào, 1 kHz, 0 đến +18 dBu:
+                          2:1            4:1            10:1
+  cần có                  0,50           0,75           0,90
+  netlist hiện tại        0,09-0,11      0,13-0,17      0,07-0,23      raw: ssl/program_r2.txt
+  chân ngưỡng cứng        0,27-0,28      0,54-0,55      không đọc được ở ngưỡng đã thử      raw: ssl/static_stiff_threshold.txt
+Nguyên nhân 1: biến trở Threshold (RV1 50k + 250k, trở nguồn khoảng 33k) nối tiếp R_RAT_M 10k, nên độ khuếch đại còn 2,3 đến 3 thay vì 3/6/10, và đổi theo núm Threshold. Cần đệm op-amp hoặc trở nguồn thấp.
+Nguyên nhân 2: ngay cả khi đã cứng, 0,27/0,54 là đúng tỉ lệ 3:6 nhưng không ra 0,50/0,75. Mạch này dò trước VCA; ĐOÁN: máy thật có VCA trong đường dò nên luật nén khác. Phải đối chiếu lại sơ đồ.
+Lưu ý: các đích C1-C6 của PR #67 khớp với chính mô phỏng này, nên không phát hiện được lỗi. ĐOÁN: lấy từ mô phỏng, không từ tài liệu in.
+--- SSL: thời gian nhả
+R_MK_SUM + R_EC_GND (100k // 100k) + 1k mắc song song tụ nhả. Hằng số nhả 0,47u x (180k // 51k) = 18,7 ms thay vì 84,6 ms.
+Auto kép 91k//0,47u + 750k//6,8u: lẽ ra 42,8 ms và 5,1 s; trong mạch này đuôi chậm còn 6,8u x (750k // 142k) = 0,81 s, đo được 0,84 s. Cần tầng đệm sau tụ nhả.
+Phụ thuộc chương trình có xuất hiện đúng chiều (thời gian hồi 90 % sau một burst +10 dBu, nấc 4:1):
+  dài burst              10 ms     100 ms    1 s       5 s
+  nhả cố định            70 ms     70 ms     70 ms     70 ms
+  Auto kép               60 ms     70 ms     900 ms    1070 ms      raw: ssl/program_auto.txt; ngspice và DK khớp 0,0001 dB: ssl/verify_cpp_blocks_auto.txt
+Trống 2 nhịp/s + bass 80 Hz giữ (nấc 10:1): 0,1 s sau nhịp cuối, bass còn thấp hơn 0,106 dB ở Auto kép và 0,001 dB ở nhả cố định. Nhỏ vì tỉ số nén đang sai.
+--- SSL: số liệu máy thật
+Có bộ đo SSL Logic FX G384 (1991), 90 cài đặt gồm Auto: DAFx26 bài 30, dữ liệu doi.org/10.60593/ur.d.31892026. Mạng của máy này trả 403 cho figshare, nên CHƯA ĐỐI CHỨNG với máy thật. Cần mở `ndownloader.figshare.com`.
+--- MU524: H3
+Dữ liệu có sẵn trong gói donor (bản ghi `newgreenmu`, nguồn ghi "unknown"). Không khớp tham số nào: lấy |H3| ở 5 kHz làm phần đèn (pha 0), lấy H3 phức ở mức thấp nhất làm phần tần số thấp, cộng lại rồi so:
+  100 Hz                 đo được                       dự đoán                 lệch trung vị
+  LIMIT tắt (R0)         triệt ở -12,6 dBFS            -12,1 dBFS              0,9 dB
+  LIMIT bật (R1)         triệt ở -15,6 dBFS            -16,6 dBFS              0,4 dB            raw: mu524/h3_two_terms.txt
+Vậy đèn 2-Koren không thiếu số hạng nào ở vùng này. Thiếu là một nguồn méo tần số thấp, ngược pha, gần như không đổi theo mức (-0,18 và -0,10 dB/dB). Bị loại: đa thức trơn (phải là 2 dB/dB), lõi kiểu Rayleigh
+(1 dB/dB), gợn detector (vẫn còn khi nén 0 dB). Chưa loại được: chuỗi thu. Ở 30 Hz và 1 kHz dự đoán kém hơn (lệch trung vị 0,4 đến 5,2 dB). Cần một bản ghi loopback để biết đó là máy hay là chuỗi thu.
+--- 1176LN: lõi T1, T2      raw: core1176/core_bounds.txt
+  T1_LM >= 3,16 đến 3,24 H (từ +-1 dB ở 30 Hz); bản đang dùng 3,1 H nằm dưới biên. Không có biên trên.
+  T1_K 0,99993794 tính với Lp 9 H nhưng dùng với LM 3,1 H: rò còn 0,385 mH thay vì 1,117 mH của đồ thị Sowter. Đúng phải là 0,99981982. Ảnh hưởng 20 kHz: 0,05 dB.
+  T2_LM 0,5 đến 2,3 H, DCR 35 đến 54 ohm: khoảng lệch giữa các bản chép, không phải dung sai của UA.
+  Cỡ lõi (từ thông bão hòa): không nguồn nào in méo theo mức và tần số, nên KHÔNG NHẬN DẠNG ĐƯỢC. Đổi nhãn PROXY lúc này là gian lận nhãn. Cần một phép đo THD ở 20-50 Hz trên biến áp thật.
+
+================================================================ 2C. FUZZ
+kit/tests/test_fuzz_bridge.py, 4 mạch (đèn, op-amp + diode + BJT, biến áp Chan có hysteresis, opto), mỗi phiên 24 đoạn ngẫu nhiên có seed: 6 tần số lấy mẫu đổi nóng, block 1/3/7/13/513, núm nhảy 0/1 mỗi mẫu, xung +30 dBu,
+DC, subnormal, NaN, Inf, 15 kHz. Kiểm: cắt block khác nhau ra cùng từng bit; prepare và reset không để lại dấu vết; đầu ra hữu hạn; 0 mẫu hỏng; im lặng thì về đúng điểm nghỉ. 184 phiên: 0 lỗi.
+LỖI TÌM THẤY: đổi chế độ (config) sau khi đã vặn một núm có ảnh hưởng thiên áp. Model của chế độ mới khởi động từ điểm nghỉ của núm CŨ, tụ liên lạc xả ra ngõ ra.
+  Đầu vào im lặng, đỉnh đầu ra (1,0 = toàn thang)       trước vá       sau vá
+  đổi chế độ                                            6,308          1,1e-10
+  đổi khi đang chuyển mờ                                0,682          < 1e-6
+  đổi sau reset                                         4,369          1,4e-10
+  Reproducer: test_mode_after_knob. Vá: dk/bridge.py, hàm enterConfig (commit riêng). PR #68 cũng sửa file này nhưng không chữa lỗi này.
+  Giá phải trả: giải lại điểm DC ngay trong luồng âm thanh, 2,6 đến 2,9 ms mỗi kênh với 1176 (đo khi máy bận), không cấp phát. Buffer nhỏ có thể hụt một nhịp lúc đổi chế độ. Bản tốt hơn: giải ở luồng khác khi núm đứng yên.
+
+================================================================ 2D. V-STRIP X
+Hiện trạng (gmk-gears main, vstripx_src/source/Strip.h, chỉ đọc): đã có một miền chung, 77 mẫu trễ: lên 2x -> MP573 -> lên 4x -> opto, vari-mu, TS500 -> xuống 2x -> driver -> xuống 1x. Không có lên/xuống lặp giữa các tầng.
+Nguy cơ là khi ghép thêm sản phẩm `dk bridge`: mỗi cái mang bộ lọc và 79 mẫu trễ riêng, 4 cái là 316 mẫu.
+Đo bộ lọc của base ở 48 kHz (raw: vstripx/resample_chain.txt):
+                      trễ         năng lượng trước đỉnh      gợn khi trộn 50 % dry
+  FIR, 1 cặp          69          -25,5 dB                   0,000 dB
+  FIR, 4 cặp          276         -18,6 dB                   0,000 dB
+  HIIR, 1 cặp         6           không phải pre-ringing     4,4 dB
+  HIIR, 4 cặp         22          không phải pre-ringing     triệt hẳn ở một số tần số
+Pre-ringing đến từ FIR pha tuyến tính, không từ HIIR. HIIR không có vấn đề đó nhưng xoay pha nên dry/wet song song bị lọc lược. Chọn: MỘT cặp FIR cho cả strip, dry chỉ là dây trễ nguyên mẫu.
+
+Luật thiết kế đề xuất:
+ 1. Một miền, một cặp FIR ngoài. Tốc độ miền 4x ở 44,1/48k, 2x ở 88,2/96k, 1x ở 176,4/192k (đều khoảng 176-192 kHz). Tầng DK nhận và trả mẫu ở tốc độ miền, không tự lên/xuống.
+ 2. Tầng cần cao hơn (1176LN cần 8x) có cặp B ngắn 14 tap nằm trong tầng. Độ trễ của nó là hằng số biên dịch, và vẫn giữ khi bypass hoặc khi host chạy nhanh.
+ 3. Sổ trễ: mỗi tầng khai kLatencyDomain; tổng được static_assert chia hết cho hệ số oversampling, phần dư đệm ở cuối. PDC = tổng, không đổi theo chế độ chất lượng. Dry của mix toàn strip lấy ở 1x; dry của mix từng tầng lấy ở miền.
+ 4. Đường nối tính bằng volt, double, không kẹp giữa các tầng. 0 dBFS = +22 dBu = 13,79 V đỉnh như Strip.h. Mỗi tầng khai mức vào tối đa đã kiểm và trở kháng vào/ra; tải giữa hai tầng phải nằm trong netlist của tầng trước.
+ 5. Đổi chế độ dùng enterConfig (mục 2C). Reset và prepare của strip gọi đủ mọi tầng, kể cả tầng đang ngủ.
+ 6. Compressor có hai phần chạy ở hai tốc độ thì chỉ hạ tốc độ phần dò sau khi os-pick chứng minh; mặc định cùng miền.
+Cổng nghiệm thu khi mở băng: null strip 1 tầng so với sản phẩm bridge lẻ của tầng đó; dry/wet 50 % gợn <= 0,01 dB; PDC bằng nhau ở mọi chế độ; os-pick của cả chuỗi ở +22 dBu; fuzz 2C trên cả strip.
+CPU: một cặp FIR A tốn 69 ns mỗi mẫu mỗi kênh, một cặp B 30 ns mỗi lượt (đo khi máy bận), nhỏ so với 600 đến 3500 ns của một tầng DK. Vậy lý do gộp miền là độ trễ và pre-ringing, không phải CPU.
+CHƯA ĐO: prototype strip chung; `gmk-gears` đang đóng băng nên phần này chỉ là thiết kế.

@@ -1,0 +1,8 @@
+== newgreenmu_R0.wav_ch1_REPORT.txt
+    30 Hz: B = -44.0 dBc @ -152 deg read at -34.6 dBFS (GR 0.0 dB) | null: measured -44.0 dBc at -34.6 dBFS, predicted -50.3 at -11.6 | |error| median 2.7 dB, max 11.4 | below -20 dBFS H3 moves +0.12 dB/dB of input, +0.21 dB/dB of output
+   100 Hz: B = -47.4 dBc @ -157 deg read at -34.6 dBFS (GR 0.0 dB) | null: measured -87.6 dBc at -12.6 dBFS, predicted -55.8 at -12.1 | |error| median 0.9 dB, max 12.3 | below -20 dBFS H3 moves -0.18 dB/dB of input, -0.30 dB/dB of output
+  1000 Hz: B = -64.2 dBc @ 131 deg read at -30.6 dBFS (GR 1.3 dB) | null: measured -76.7 dBc at -14.1 dBFS, predicted -66.5 at -16.1 | |error| median 2.8 dB, max 8.8 | below -20 dBFS H3 moves +1.10 dB/dB of input, +1.92 dB/dB of output
+== newgreenmu_R1.wav_ch1_REPORT.txt
+    30 Hz: B = -45.3 dBc @ -154 deg read at -34.6 dBFS (GR 0.0 dB) | null: measured -45.3 dBc at -34.6 dBFS, predicted -52.4 at -16.1 | |error| median 5.2 dB, max 16.5 | below -20 dBFS H3 moves +0.53 dB/dB of input, +1.24 dB/dB of output
+   100 Hz: B = -46.9 dBc @ 178 deg read at -34.6 dBFS (GR 0.0 dB) | null: measured -68.8 dBc at -15.6 dBFS, predicted -73.3 at -16.6 | |error| median 0.4 dB, max 16.4 | below -20 dBFS H3 moves -0.10 dB/dB of input, -0.22 dB/dB of output
+  1000 Hz: B = -63.3 dBc @ 37 deg read at -20.6 dBFS (GR 8.4 dB) | null: measured -78.7 dBc at -34.6 dBFS, predicted -63.2 at -33.6 | |error| median 0.4 dB, max 7.5 | below -20 dBFS H3 moves +0.59 dB/dB of input, +1.54 dB/dB of output

@@ -1,0 +1,13 @@
+# cmd: python3 -I ../../../../../../home/claude/wt/rd/gearmodkit/kit/tools/gmk.py dk verify-cpp netlist/SSL_GBUS_R2.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B --config 'R2=RV1=0.75,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO;R4=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI;R10=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO' --oracle-spice --outdir /tmp/soul/vr2 --name nd
+# netlist netlist/SSL_GBUS_R2.net sha256 26d96694
+# mode: monolithic
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/Params.h=fa48a073 dsp/source/ssl_gbus_dk.h=776304c2 spice/models.lib=65f8ec32
+# verify-cpp header: ../../../../../soul/vr2/nd_dk.h sha256 b7ba66e8 | rs 0 | load - | gnd GND,0V
+check_sync  : PASS (PASS no hand-written constant (made by dk emit: netlist, models and map sha256 checked), 0 shadow, 0 mismatch, 44 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+R2          : null -161.77 dB (PASS <= -120 dB) | dc 3.3e-11 V (PASS <= 1e-4) | null@f [1k -161.77, 5k -165.35, 15k -163.37] dB | CPU  3286.6 ns/spl (63.10% @ 192k,   1.6x RT) | nl=11 state=20 newton=2.94/16 | alias@15k -107.5 dBc (re max(15k, 1k out))
+R4          : null -157.19 dB (PASS <= -120 dB) | dc 4.3e-11 V (PASS <= 1e-4) | null@f [1k -157.19, 5k -162.53, 15k -160.18] dB | CPU  3202.0 ns/spl (61.48% @ 192k,   1.6x RT) | nl=11 state=20 newton=2.94/16 | alias@15k -107.0 dBc (re max(15k, 1k out))
+R10         : null -157.86 dB (PASS <= -120 dB) | dc 4.6e-12 V (PASS <= 1e-4) | null@f [1k -157.86, 5k -166.02, 15k -164.13] dB | CPU  3501.4 ns/spl (67.23% @ 192k,   1.5x RT) | nl=11 state=20 newton=2.96/16 | alias@15k -104.4 dBc (re max(15k, 1k out))
+oracle ngspice: gain -2.778 vs -2.778 dB (diff 0.0003 dB) | max harm diff (> -90 dBc) 0.27 dB, max residual -102.3 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)
+# took 175 s
+rc=0

@@ -1,0 +1,13 @@
+# cmd: python3 -I ../../../../../../home/claude/wt/rd/gearmodkit/kit/tools/gmk.py dk verify-cpp /home/claude/wt/rd/gearmodkit/evidence/rd_deep_solver/ssl/SSL_AUTO.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B --config 'R2=RV1=0.75,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO;R4=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI;R10=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO' --oracle-spice --outdir /tmp/soul/vauto --name nd
+# netlist /home/claude/wt/rd/gearmodkit/evidence/rd_deep_solver/ssl/SSL_AUTO.net sha256 43fd0592
+# mode: monolithic
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/Params.h=fa48a073 dsp/source/ssl_gbus_dk.h=776304c2 spice/models.lib=65f8ec32
+# verify-cpp header: ../../../../../soul/vauto/nd_dk.h sha256 061a6c78 | rs 0 | load - | gnd GND,0V
+check_sync  : PASS (PASS no hand-written constant (made by dk emit: netlist, models and map sha256 checked), 0 shadow, 0 mismatch, 44 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+R2          : null -162.04 dB (PASS <= -120 dB) | dc 3.9e-11 V (PASS <= 1e-4) | null@f [1k -162.04, 5k -165.61, 15k -163.63] dB | CPU  5430.2 ns/spl (104.26% @ 192k,   1.0x RT) | nl=11 state=21 newton=2.94/16 | alias@15k -105.1 dBc (re max(15k, 1k out))
+R4          : null -157.47 dB (PASS <= -120 dB) | dc 5.3e-11 V (PASS <= 1e-4) | null@f [1k -157.47, 5k -162.78, 15k -160.42] dB | CPU  5373.9 ns/spl (103.18% @ 192k,   1.0x RT) | nl=11 state=21 newton=2.94/16 | alias@15k -104.9 dBc (re max(15k, 1k out))
+R10         : null -158.25 dB (PASS <= -120 dB) | dc 1.2e-11 V (PASS <= 1e-4) | null@f [1k -158.25, 5k -166.42, 15k -164.52] dB | CPU  5376.9 ns/spl (103.24% @ 192k,   1.0x RT) | nl=11 state=21 newton=2.96/16 | alias@15k -105.2 dBc (re max(15k, 1k out))
+oracle ngspice: gain -2.782 vs -2.782 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.28 dB, max residual -102.0 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)
+# took 185 s
+rc=0
