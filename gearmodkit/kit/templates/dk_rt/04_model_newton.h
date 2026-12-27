@@ -120,7 +120,7 @@
             for (int j = 0; j < ns; ++j) SU[a * ns + j] = anc.SU0[a * ns + j] - upd(lz, 2 + j);
             for (int j = 0; j < nv; ++j) SN[a * nv + j] = anc.SN0[a * nv + j] - upd(lz, 2 + ns + j);
         }
-        syncKmT(); tubeMats();
+        syncKmT(); tubeMats(); blkSync();
         return true;
     }
 
@@ -232,7 +232,7 @@
             std::fill(Sec.begin(), Sec.end(), 0.0);
             Dec = 0.0;
         }
-        syncKmT(); tubeMats();
+        syncKmT(); tubeMats(); blkSync();
     }
 
     void eval(const double* vv, double* i, double* Jo) noexcept {

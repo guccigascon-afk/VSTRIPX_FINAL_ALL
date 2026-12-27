@@ -27,6 +27,12 @@ public:
         for (auto& st : subStages) st.setEc(ec);
     }
     double dcOutOffset() const noexcept { return dcOutOff; }
+    int portBlocks() const noexcept {                                       // blocks the port equations are solved in (03b_port_blocks.h); 0 = one dense system
+#if GMK_PORT_BLOCKS_ON
+        if (blkOn && blkGood) return int(blkSub.size());
+#endif
+        return 0;
+    }
     void setRtMode(bool on) noexcept {
         rtMode = on;
         for (auto& st : subStages) st.setRtMode(on);
@@ -125,7 +131,9 @@ public:
                 case 5: curv[k] = 2.0 * p[0] / p[1]; curv[k + 1] = 2.0 / p[3]; break;
                 case 10: curv[k] = 2.0 / p[1]; break;
                 case 6: curv[k] = 1.0 / (p[1] * VT); break;
-                case 7: curv[k] = curv[k + 1] = std::log(10.0) / (20.0 * p[0]); break;
+                case 7: {                                                     // the two ports only read (input current x r_in, EC): what a step leaves over is output CURRENT. In volts on a 10k I/V
+                    const double al = std::log(10.0) / (20.0 * p[0]), im = p[2] > 0.0 ? p[2] : 1e-3, rv = 4e4;     // resistor, gain up to 4: 4e4 im ((dv0 / (r_in im))^2 + (al dv1)^2); tanh(iraw / im) included
+                    curv[k] = std::max(al, rv / (p[1] * p[1] * im)); curv[k + 1] = std::max(al, rv * im * al * al); break; }
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
                 case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
@@ -174,6 +182,7 @@ public:
         dcok = dc();
         dcStale = false;
         precomputeSmwAnchors();
+        blkSetup();
         tblSetup();
     }
 
@@ -191,6 +200,9 @@ public:
         if (hasChain) { for (auto& st : subStages) st.resetStatesToDC(); return; }
         s = sdc;
         v = vdc; ++tkGen;
+#if GMK_PORT_BLOCKS_ON
+        blkLive = false;
+#endif
         vprev = vdc; vpp = vdc; pinOk = false; errEx = errTan = 0.0;
         for (size_t i = 0; i < dev.size(); ++i)
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
@@ -638,6 +650,16 @@ private:
 #endif
     }
     inline void solveNonlinearStep() noexcept {
+#if GMK_PORT_BLOCKS_ON
+        if (blkOn && blkGood) {
+            if (blkSolve()) return;
+            ++blkFallbacks; blkLive = false; luValid = false; pinOk = false;     // dense solver for this sample, from the last solution
+        }
+#endif
+        solvePorts();
+        advanceDevices();
+    }
+    void solvePorts() noexcept {
         // 0.16.25: first guess of the sample. Extrapolation of the last 3 solutions is free and exact enough on slow signals. When it is not (fast or clipped
         // signal: the estimate after one Newton step is above the tolerance), solve the last LU for the known change of the port sources instead: it costs one
         // substitution and saves 1-3 device evaluations (MP573 at 96 kHz: -42 % instructions at clip, -15 % at 15 kHz). Only the start moves, not the solution.
@@ -671,6 +693,8 @@ private:
         errEx += 0.25 * (eE + 1e-30 - errEx);                                  // + 1e-30: the average of an exact guess stays above the denormal range
         if (tang) errTan += 0.25 * (eT + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;      // an unused guess is tried again after a while
         if (!curOk) eval(v.data(), cur.data(), nullptr);
+    }
+    void advanceDevices() noexcept {                                       // device memory, once per sample
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)

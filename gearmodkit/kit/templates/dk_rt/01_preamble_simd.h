@@ -24,6 +24,14 @@
 #ifndef GMK_DEV_MASK
 #define GMK_DEV_MASK 0xFFFu
 #endif
+#ifndef GMK_DK_PORT_BLOCKS
+#define GMK_DK_PORT_BLOCKS 1
+#endif
+#if GMK_DK_PORT_BLOCKS && !defined(GMK_DK_NV_ONLY)
+#define GMK_PORT_BLOCKS_ON 1
+#else
+#define GMK_PORT_BLOCKS_ON 0
+#endif
 #ifndef GMK_DK_ENABLE_GAIN_AT
 #define GMK_DK_ENABLE_GAIN_AT 0
 #endif
