@@ -55,7 +55,7 @@
 
     void precomputeSmwAnchors() {
         nAnchors = 0;
-        if (npe == 0 || npe > kMaxSmwPots || c->npotgroups <= 0) return;
+        if (hasEc || npe == 0 || npe > kMaxSmwPots || c->npotgroups <= 0) return;
         if (c->npotgroups == 1) {
             const double saved = pot[0];
             static constexpr double kPts[kMaxAnchors] = {0.05, 0.25, 0.50, 0.75, 0.95};
@@ -79,6 +79,7 @@
     }
 
     bool smwUpdateFrom(const SmwAnchor& anc) noexcept {
+        if (hasEc) return false;
         const int m = npe;
         double D[kMaxSmwPots];
         for (int k = 0; k < m; ++k) { const Pot& p = c->pots[k]; D[k] = potG(p, pot[p.group]) - anc.gRef[k]; }
@@ -162,7 +163,9 @@
             for (int i = 0; i < M; ++i) {
                 int src = piv[i]; double b;
                 if (col == 0) b = bu[src]; else if (col == 1) b = bdc[src];
-                else if (col < 2 + ns) b = Um[src * ns + (col - 2)]; else b = NiM[src * nv + (col - 2 - ns)];
+                else if (col < 2 + ns) b = Um[src * ns + (col - 2)];
+                else if (col < 2 + ns + nv) b = NiM[src * nv + (col - 2 - ns)];
+                else b = bec[src];
                 X[i * nr + col] = b * eqr[src];
             }
             for (int i = 0; i < M; ++i) { double acc = X[i * nr + col]; for (int j = 0; j < i; ++j) acc -= A[i * M + j] * X[j * nr + col]; X[i * nr + col] = acc; }
@@ -194,6 +197,26 @@
             for (int j = 0; j < ns; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + j); SU[a * ns + j] = acc - (a == j ? 1.0 : 0.0); }
             for (int j = 0; j < nv; ++j) { double acc = 0; for (int i = 0; i < M; ++i) acc += 2 * K * Qm[a * M + i] * Xc(i, 2 + ns + j); SN[a * nv + j] = acc; }
         }
+        if (hasEc) {
+            const int ecCol = 2 + ns + nv;
+            for (int q = 0; q < nv; ++q) {
+                double ae = 0;
+                for (int i = 0; i < M; ++i) { double w = NvM[q * M + i]; if (w != 0) ae += w * Xc(i, ecCol); }
+                Pec[q] = ae;
+            }
+            double de = 0;
+            for (int i = 0; i < M; ++i) de += dd[i] * Xc(i, ecCol);
+            Dec = de;
+            for (int a = 0; a < ns; ++a) {
+                double se = 0;
+                for (int i = 0; i < M; ++i) { double w = 2 * K * Qm[a * M + i]; if (w != 0) se += w * Xc(i, ecCol); }
+                Sec[a] = se;
+            }
+        } else {
+            std::fill(Pec.begin(), Pec.end(), 0.0);
+            std::fill(Sec.begin(), Sec.end(), 0.0);
+            Dec = 0.0;
+        }
         syncKmT(); tubeMats();
     }
 
@@ -216,7 +239,7 @@
         if constexpr ((GMK_DEV_MASK & ((1u << 4) | (1u << 9))) == 0) return false;   // no tube in this build: per-device path
         constexpr int MX = 8; const int nd = int(dev.size());
         if (nd > MX) return false;
-        for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0)))) return false; }
+        for (int j = 0; j < nd; ++j) { const Dev& d = dev[j]; if (!((d.kind == 9 && !(d.p[8] > 0.0)) || (d.kind == 4 && !(d.p[7] > 0.0) && !(d.p[10] > 0.0 && d.p[11] > 0.0)))) return false; }
         if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
         double A[MX], EA[MX], L1[MX], SG[MX], E1[MX], PW[MX], SV[MX], AT[MX], PU[MX], TH[MX], EG[MX];
@@ -570,6 +593,60 @@
                 }
                 continue;
             }
+            if constexpr ((GMK_DEV_MASK & (1u << 11)) != 0) if (d.kind == 11) {
+                // Shichman-Hodges Level 1 MOSFET (ngspice-39 convention: v0 = v_DS, v1 = v_GS, pol via Nv/Ni).
+                // p[0]=KP, p[1]=VTO, p[2]=LAMBDA, p[3]=IS_BD (0 disables), p[4]=N_BD (default 1.0).
+                // When vds < 0, swap effective D/S (va=-vds, vgd=vgs-vds); body diode (anode=S/B, cathode=D) conducts for -vds > 0.
+                const double vds = vv[k], vgs = vv[k + 1], kp = p[0], vto = p[1], lam = p[2], is_bd = p[3];
+                double id_ch = 0.0, gds_ch = 0.0, gm_ch = 0.0;
+                if (vds >= 0.0) {
+                    const double vgst = vgs - vto;
+                    if (vgst > 0.0) {
+                        const double lmod = 1.0 + lam * vds;
+                        if (vgst <= vds) {
+                            id_ch = 0.5 * kp * vgst * vgst * lmod;
+                            gm_ch = kp * vgst * lmod;
+                            gds_ch = 0.5 * kp * vgst * vgst * lam;
+                        } else {
+                            id_ch = kp * (vgst - 0.5 * vds) * vds * lmod;
+                            gm_ch = kp * vds * lmod;
+                            gds_ch = kp * ((vgst - vds) * lmod + (vgst - 0.5 * vds) * vds * lam);
+                        }
+                    }
+                } else {
+                    const double va = -vds, vgdt = (vgs - vds) - vto;
+                    if (vgdt > 0.0) {
+                        const double lmod = 1.0 + lam * va;
+                        double id_rev, gm_rev, gds_rev;
+                        if (vgdt <= va) {
+                            id_rev = 0.5 * kp * vgdt * vgdt * lmod;
+                            gm_rev = kp * vgdt * lmod;
+                            gds_rev = 0.5 * kp * vgdt * vgdt * lam;
+                        } else {
+                            id_rev = kp * (vgdt - 0.5 * va) * va * lmod;
+                            gm_rev = kp * va * lmod;
+                            gds_rev = kp * ((vgdt - va) * lmod + (vgdt - 0.5 * va) * va * lam);
+                        }
+                        id_ch = -id_rev;
+                        gm_ch = -gm_rev;
+                        gds_ch = gds_rev + gm_rev;
+                    }
+                }
+                double i_bd = 0.0, g_bd = 0.0;
+                if (is_bd > 0.0) {
+                    const double n_bd = p[4] > 0.0 ? p[4] : 1.0, vt_bd = n_bd * VT;
+                    const double ebd = expCutoff(-vds / vt_bd);
+                    i_bd = -is_bd * (ebd - 1.0);
+                    g_bd = is_bd * ebd / vt_bd;
+                }
+                i[k] = id_ch + i_bd + g * vds;
+                i[k + 1] = g * vgs;
+                if (Jo) {
+                    Jo[k * nv + k] = gds_ch + g_bd + g; Jo[k * nv + k + 1] = gm_ch;
+                    Jo[(k + 1) * nv + k] = 0.0;        Jo[(k + 1) * nv + k + 1] = g;
+                }
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 4)) != 0) if (d.kind == 4) {
                 const double vpk = vv[k], vgk = vv[k + 1], mu = p[0], ex = p[1], kg1 = p[2], kp = p[3], kvb = p[4], isg = p[5], ng = p[6];
                 if (vpk <= 0.0) {
@@ -611,7 +688,8 @@
             if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (d.kind == 6) {
                 double vt = p[1] * VT, e = expCutoff(vv[k] / vt);
                 i[k] = p[0] * (e - 1.0) + g * vv[k];
-                double xc = std::pow(std::max(p[10], 0.0) / p[3], p[6]), gldr = 1.0 / p[4] + xc / (p[5] + p[9] * xc);
+                const double u_eff = (p[13] > 0.0 && p[11] > 0.0 && p[12] > 0.0) ? ((1.0 - p[13]) * p[10] + p[13] * p[14]) : p[10];
+                double xc = std::pow(std::max(u_eff, 0.0) / p[3], p[6]), gldr = 1.0 / p[4] + xc / (p[5] + p[9] * xc);
                 i[k + 1] = gldr * vv[k + 1];
                 if (Jo) { Jo[k * nv + k] = p[0] * e / vt + g; Jo[k * nv + k + 1] = 0.0; Jo[(k + 1) * nv + k] = 0.0; Jo[(k + 1) * nv + k + 1] = gldr; }
                 continue;
@@ -751,6 +829,15 @@
                 double vt = p[4] * VT, a = vnew[k], b = vnew[k + 1];
                 vnew[k] = pnjlim(a, vold[k], vt, vcrit[k]); vnew[k + 1] = pnjlim(b, vold[k + 1], vt, vcrit[k + 1]);
                 hit |= (vnew[k] != a) || (vnew[k + 1] != b); continue;
+            }
+            if constexpr ((GMK_DEV_MASK & (1u << 11)) != 0) if (d.kind == 11) {
+                if (p[3] > 0.0) {
+                    const double n_bd = p[4] > 0.0 ? p[4] : 1.0, vt = n_bd * VT;
+                    const double vbd_n = -vnew[k], vbd_o = -vold[k];
+                    const double vbd_l = pnjlim(vbd_n, vbd_o, vt, vcrit[k]);
+                    if (vbd_l != vbd_n) { vnew[k] = -vbd_l; hit = true; }
+                }
+                continue;
             }
             if constexpr ((GMK_DEV_MASK & (1u << 4)) != 0) if (d.kind == 4) {
                 if (p[5] > 0.0 && !(p[7] > 0.0)) {
@@ -1144,7 +1231,7 @@
             if (devdc.size() != dev.size()) return;
             for (size_t i = 0; i < dev.size(); ++i) {
                 if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (dev[i].kind == 2) std::swap(dev[i].p[4], devdc[i].p[4]);
-                if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) std::swap(dev[i].p[10], devdc[i].p[10]);
+                if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) { std::swap(dev[i].p[10], devdc[i].p[10]); std::swap(dev[i].p[14], devdc[i].p[14]); }
             }
         }
     }
@@ -1490,7 +1577,7 @@
 
     bool dc() {
         ++dcCalls;
-        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) d.p[10] = 0.0; }
+        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } }
         rebuild(0.0); luValid = false;
         std::fill(v.begin(), v.end(), 0.0);
         bool ok = nv == 0;
@@ -1508,7 +1595,15 @@
         bool settled = false;
         for (int it = 0; it < 100 && !settled; ++it) {
             double dm = 0;
-            for (auto& d : dev) if (d.kind == 6) { const double ic = std::max(cur[d.k], 0.0); dm = std::max(dm, std::fabs(ic - d.p[10])); d.p[10] = ic; }
+            for (auto& d : dev) if (d.kind == 6) {
+                const double ic = std::max(cur[d.k], 0.0);
+                dm = std::max(dm, std::fabs(ic - d.p[10]));
+                d.p[10] = ic;
+                if (d.p[13] > 0.0 && d.p[11] > 0.0 && d.p[12] > 0.0) {
+                    dm = std::max(dm, std::fabs(ic - d.p[14]));
+                    d.p[14] = ic;
+                }
+            }
             if (dm < 1e-12) { settled = true; break; }
             luValid = false; ok &= dcNewton(pin.data());
             eval(v.data(), cur.data(), nullptr);

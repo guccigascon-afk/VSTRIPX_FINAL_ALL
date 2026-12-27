@@ -1,0 +1,13 @@
+# analytic-spec-check LM13700 card sha256 d1911a4a git 93ad284d2862cf076c1bce1bda723cfe7474b626
+# source: ds_ti_lm13700 (Iabc=5u..2mA, gm=19.2*Iabc); NO digitized PDF curve CSV in kit/models/curves/ yet
+# note: NOT a method=table curve-check evidence file; verifies ngspice-42 B-source law parity
+# ngspice verification: LM13700 (ota, 6 points)
+Point                     Datasheet      ngspice        Delta     Rel%
+Vid=0.001,Vabc=0.79793  -9.6647e-08  -9.6647e-08  +1.0161e-13    0.00%
+Vid=0.001,Vabc=0.869643  -3.8659e-07  -3.8659e-07  -1.3166e-12    0.00%
+Vid=0.001,Vabc=0.952899  -1.9329e-06  -1.9329e-06  -8.3015e-12    0.00%
+Vid=0.001,Vabc=1.03615  -9.6647e-06  -9.6638e-06  +8.8431e-10    0.01%
+Vid=0.001,Vabc=1.07201  -1.9329e-05  -1.9329e-05  +4.1924e-10    0.00%
+Vid=0.001,Vabc=1.10787  -3.8659e-05  -3.8661e-05  -1.8604e-09    0.00%
+# max_rel_err = 0.01% | median_rel_err = 0.00%
+=> PASS (analytic-spec-check, ngspice-42)

@@ -123,17 +123,17 @@ try:
     opto_net = ".section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR0 R 1k 1=IN 2=0V\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\nR2 R 1k 1=LED 2=0V\nR3 R 1k 1=LED 2=IN\nRL R 100k 1=OUT 2=0V\n"
     opto_lib = lambda st, src: f'* gmk: {st} src={src} range="t"\n.MODEL VTL5C3 OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=100 I_REF=0.01 R_DARK=1e6 R_ON=200 GAMMA=1.0 TAU_A=0.005 TAU_R=0.050)\n'
     P = proj("ver", opto_net, opto_lib("VERIFIED", "ds_pe_vtl5c3")); r = run(P, "check", "--root", "."); o = r.stdout
-    need("V1 check: VERIFIED OPTO (no curve channel) -> WARN line naming it, check still rc 0", r.returncode == 0 and any("WARN" in l and "VTL5C3" in l for l in o.splitlines()),
-         "VERIFIED passed with nothing behind it: curve-check has no OPTO/VCA/OTA/OPAMP/MOSFET kind", o)
+    need("V1 check: VERIFIED OPTO without curve evidence -> verified FAIL naming VTL5C3", r.returncode != 0 and any(l.startswith("verified") and "FAIL" in l and "VTL5C3" in l for l in o.splitlines()),
+         "OPTO is now in CURVE_TYPES: VERIFIED OPTO must require evidence/curve_VTL5C3.txt", o)
     P = proj("unv", opto_net, opto_lib("UNVERIFIED", "ds_pe_vtl5c3")); r = run(P, "check", "--root", "."); o = r.stdout
-    need("V0 control: UNVERIFIED OPTO -> no WARN", r.returncode == 0 and "WARN" not in o, "negative control", o)
+    need("V0 control: UNVERIFIED OPTO -> no verified FAIL or WARN", not any(l.startswith("verified") and ("FAIL" in l or "WARN" in l) for l in o.splitlines()) and "WARN" not in o, "negative control", o)
 
-    # M: MOSFET is a spice-only class ---------------------------------------------------------------------------------------------------------------
+    # M: MOSFET is now modelled in dk (Wave 3) -------------------------------------------------------------------------------------------------------
     mos = w("mos.net", ".section MAIN 1\nRIN R 1k 1=IN 2=G\nRG R 1M 1=G 2=0V\nM1 NMOS MOK D=D G=G S=S\nRD R 4k7 1=VCC 2=D\nRS R 1k 1=S 2=0V\nRL R 10k 1=D 2=0V\n")
     (_, rc_d, o_d), (_, rc_s, o_s) = both(mos)
     need("M1 MOSFET in spice -> WARN spice-only (rc 0: ngspice does simulate it)", rc_s == 0 and "WARN" in o_s and "M1" in o_s and "spice-only" in o_s,
          "ran with only `models not VERIFIED`: nothing said dk/C++/curve-check do not exist for this class", o_s)
-    need("M2 MOSFET in dk -> FAIL not modelled (already refused; pinned so it stays refused)", rc_d != 0 and "not modelled in dk" in o_d and "M1" in o_d, "refusal must stay loud", o_d)
+    need("M2 MOSFET in dk -> PASS op converged (Wave 3 MOSFET kind==11)", rc_d == 0 and "op converged" in o_d, "Wave 3 dk MOSFET support", o_d)
 
     # O: op-amp with no model in the lib ------------------------------------------------------------------------------------------------------------
     for tool, rc, out in both(opa("NE5534A")):

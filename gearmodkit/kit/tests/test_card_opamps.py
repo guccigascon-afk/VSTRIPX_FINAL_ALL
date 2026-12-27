@@ -10,7 +10,7 @@ NO_SHEET = {'OPA2604', 'LM4562S'}
 db = lambda x: 10 ** (x / 20)
 SHEET = {   # A0, GBW Hz, SR V/s, output swing + and - at +-15 V
     'OPA134': (db(120), 8e6, 20e6, 13.5, 13.8), 'OPA604': (db(100), 20e6, 25e6, 12, 12), 'OPA2227': (db(160), 8e6, 2.3e6, 13, 13), 'OPA2228': (db(160), 33e6, 11e6, 13, 13), 'OPA1612': (db(114), 80e6, 27e6, 14.4, 14.4),
-    'TL071': (200e3, 3e6, 20e6, 13.5, 13.5), 'TL081': (200e3, 3e6, 20e6, 13.5, 13.5), 'TL082': (200e3, 3e6, 20e6, 13.5, 13.5), 'LME49720': (db(140), 55e6, 20e6, 14, 14), 'MC33078': (db(110), 16e6, 7e6, 13.8, 13.7),
+    'TL071': (200e3, 3e6, 20e6, 13.5, 13.5), 'TL074': (200e3, 3e6, 20e6, 13.5, 13.5), 'TL081': (200e3, 3e6, 20e6, 13.5, 13.5), 'TL082': (200e3, 3e6, 20e6, 13.5, 13.5), 'LME49720': (db(140), 55e6, 20e6, 14, 14), 'MC33078': (db(110), 16e6, 7e6, 13.8, 13.7),
     'NJM4580': (db(110), 15e6, 5e6, 13.5, 13.5), 'RC4558': (830e3, 4e6, 2.2e6, 13.8, 13.8), 'OP275': (250e3, 9e6, 22e6, 13.9, 13.9), 'AD712': (400e3, 4e6, 20e6, 13.9, 13.3), 'LM358': (100e3, 0.7e6, 0.3e6, 13, 13),
     'NE5532A': (100e3, 12e6, 5e6, 13, 13), 'NE5534A': (100e3, 10e6, 6e6, 13, 13), 'OP27': (1.5e6, 8e6, 2.8e6, 13.5, 13.5), 'OPA627': (db(116), 45e6, 150e6, 12.3, 12.3), 'AD797': (6e6, 110e6, 20e6, 13, 13),
     'LT1206': (db(71), 120e6, 900e6, 12.5, 12.5)}
@@ -24,10 +24,10 @@ def say(ok, t, o=''):
 
 def main():
     import dk_engine as dk
-    from gmk.core import OPAMP1, OPAMP2
+    from gmk.core import OPAMP1, OPAMP2, OPAMP4
     from gmk.spice import lib_tags, subckts
     cards = {k: v[1] for k, v in dk.parse_models(LIB).items() if v[0] == 'opamp'}; tags = lib_tags(LIB); subs = subckts(LIB)[1]
-    none = {n for n in OPAMP1 | OPAMP2 if n not in cards and n not in subs}
+    none = {n for n in OPAMP1 | OPAMP2 | OPAMP4 if n not in cards and n not in subs}
     say(none == NO_SHEET, f'every known op-amp has a card or a .SUBCKT, except the ones without a sheet: {sorted(none)}')
     src = {r[0]: r for r in csv.reader(open(os.path.join(KIT, 'tools', 'sources', 'manifest.tsv'), encoding='utf-8'), delimiter='\t') if r and r[0][:1] != '#'}
     lib_t = open(LIB, encoding='utf-8').read()
@@ -47,7 +47,12 @@ def main():
             r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, *a], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=100, cwd=td); return r.returncode, r.stdout + r.stderr
         open(j('m.tsv'), 'w').write('V+\t-\trails\tt\t15\nV-\t-\trails\tt\t-15\n')
         def net(n, rf, rg):
-            pins = '1=OUT 2=M 3=IN 4=V- 5=0V 6=NC6 7=NC7 8=V+' if n in OPAMP2 else '2=M 3=IN 4=V- 6=OUT 7=V+'
+            if n in OPAMP4:
+                pins = '1=OUT 2=M 3=IN 4=V+ 5=0V 6=NC6 7=NC7 8=NC8 9=NC9 10=0V 11=V- 12=0V 13=NC13 14=NC14'
+            elif n in OPAMP2:
+                pins = '1=OUT 2=M 3=IN 4=V- 5=0V 6=NC6 7=NC7 8=V+'
+            else:
+                pins = '2=M 3=IN 4=V- 6=OUT 7=V+'
             open(j(n + '.net'), 'w').write(f'.section MAIN 1\nU1 {n} {n} {pins}\nRF R {rf} 1=OUT 2=M\nRG R {rg} 1=M 2=0V\nRL R 2k 1=OUT 2=0V\n'); return n + '.net'
         io = ['--models', LIB, '--map', 'm.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V']
         rc, o = run('spice', 'ac', net('LT1206', 620, 620), *io, '--f', '1e4:1e9:60')

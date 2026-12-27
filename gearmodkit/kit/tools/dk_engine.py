@@ -302,23 +302,40 @@ def vt_at(temp_c=27.0):
     return 1.38064852e-23 / 1.6021766208e-19 * (273.15 + float(temp_c))
 
 VT = vt_at(27.0)                                          # ngspice-42 constants at TNOM 27 C
+VT_27 = VT
+
+def diode_is_at(is0, n, temp_c, eg=1.11, xti=3.0, tnom=27.0):
+    """SPICE diode saturation current I_S(T) and effective emission coeff N_eff (N_eff * VT_27 == N * VT(T))."""
+    t0 = 273.15 + float(tnom)
+    t = 273.15 + float(temp_c)
+    n_ = float(n)
+    if abs(t - t0) < 1e-12:
+        return float(is0), n_ * (vt_at(temp_c) / VT_27)
+    ratio = t / t0
+    vt0 = vt_at(tnom)
+    is_eff = float(is0) * (ratio ** (float(xti) / n_)) * math.exp((float(eg) / (n_ * vt0)) * (1.0 - t0 / t))
+    n_eff = n_ * (vt_at(temp_c) / VT_27)
+    return is_eff, n_eff
+
 BJT_KEYS = ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE', 'VBBE', 'NBBE', 'IBBE')     # VBBE/NBBE/IBBE: base-emitter breakdown, names and form of VBIC; VBBE 0 = none
-DIODE_KEYS = ('IS', 'N', 'RS', 'BV', 'IBV', 'NBV')   # NBV: breakdown emission (ngspice); absent = N
+DIODE_KEYS = ('IS', 'N', 'RS', 'BV', 'IBV', 'NBV', 'EG', 'XTI', 'TNOM')   # NBV: breakdown emission (ngspice); absent = N; EG/XTI/TNOM: I_S(T)
 JFET_KEYS = ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')
+MOSFET_KEYS = ('KP', 'VTO', 'LAMBDA', 'IS_BD', 'N_BD')
 TRIODE_KEYS = ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG: grid current Ig = GG (ln(1+exp(CG Vgk))/CG)^XI (Dempwolf & Zoelzer, DAFx-11 eq. 11 without Ig0)
 OPAMP_KEYS = ('A0', 'GBW', 'VHR', 'SR')
 AW_SPAN, AW_OVER = 3.0, 0.5            # op-amp pole-node clamp: start and maximum overrun, in VHALF units
-OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R', 'R_MIN')
+OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TAU_A', 'TAU_R', 'R_MIN', 'TAU_A2', 'TAU_R2', 'W2')
 VCA_KEYS = ('EC_MV', 'R_IN', 'I_MAX')
 OTA_KEYS = ('VT_OTA', 'IS_ABC', 'N_ABC')
 PENTODE_KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG as TRIODE; GG > 0 replaces ISG
 BE_REV_MAX = 5.0          # V: lowest usual datasheet V(BR)EBO; a card without VBBE is wrong beyond it
 BJT_DEF = dict(IS=1e-16, BF=100, BR=1, NF=1, NR=1, VAF=0, VAR=0, IKF=0, IKR=0, ISE=0, NE=1.5, ISC=0, NC=2, NKF=0.5, RB=0, RC=0, RE=0, VBBE=0, NBBE=1, IBBE=1e-6)
-DIODE_DEF = dict(IS=1e-14, N=1, RS=0, BV=0, IBV=1e-3)
+DIODE_DEF = dict(IS=1e-14, N=1, RS=0, BV=0, IBV=1e-3, EG=1.11, XTI=3.0, TNOM=27.0)
 JFET_DEF = dict(VTO=-2.0, BETA=1e-4, LAMBDA=0.0, IS=1e-14, N=1.0, RD=0.0, RS=0.0)
+MOSFET_DEF = dict(KP=2e-5, VTO=1.0, LAMBDA=0.0, IS_BD=0.0, N_BD=1.0)
 TRIODE_DEF = dict(MU=100.0, EX=1.4, KG1=1060.0, KP=600.0, KVB=300.0, ISG=0.0, NG=1.5, GG=0.0, XI=1.5, CG=10.0)
 OPAMP_DEF = dict(A0=1e5, GBW=1e7, VHR=1.5, SR=1e7)   # SR in V/s (default 10 V/us, generic; datasheet value in the .MODEL OPAMP card)
-OPTO_DEF = dict(IS_LED=1e-12, N_LED=2.0, R_LED=100.0, I_REF=0.01, R_DARK=1e6, R_ON=200.0, GAMMA=1.0, TAU_A=0.005, TAU_R=0.050, R_MIN=0.0, U_CELL=0.0)
+OPTO_DEF = dict(IS_LED=1e-12, N_LED=2.0, R_LED=100.0, I_REF=0.01, R_DARK=1e6, R_ON=200.0, GAMMA=1.0, TAU_A=0.005, TAU_R=0.050, R_MIN=0.0, U_CELL=0.0, TAU_A2=0.0, TAU_R2=0.0, W2=0.0, U_CELL2=0.0)
 VCA_DEF = dict(EC_MV=6.1e-3, R_IN=1.0, I_MAX=2e-3)
 OTA_DEF = dict(VT_OTA=VT, IS_ABC=1e-12, N_ABC=2.0)
 PENTODE_DEF = dict(MU=9.6, EX=1.5, KG1=1770.33, KG2=11073.8, KP=36.3127, KVB=30.0, ISG=0.0, NG=1.5, GG=0.0, XI=1.5, CG=10.0)
@@ -360,6 +377,7 @@ def parse_models(path):
 def matched_card(name, kind, p):
     if kind in ('npn', 'pnp'): keys = BJT_KEYS
     elif kind in ('njf', 'pjf'): keys = JFET_KEYS
+    elif kind in ('nmos', 'pmos'): keys = MOSFET_KEYS
     elif kind == 'triode': keys = TRIODE_KEYS
     elif kind == 'opamp': keys = OPAMP_KEYS
     elif kind == 'opto': keys = OPTO_KEYS
@@ -402,8 +420,15 @@ def pnjlim(vnew, vold, vt, vcrit):
 class Devices:
     """Junction voltages v (2 per BJT: vbe, vbc; 1 per diode) -> device currents i (2 per BJT: Ic, Ib; 1 per diode), Jacobian."""
 
-    def __init__(self, devs, gmin=1e-12, gshift=0.0, vt=None):
-        self.d = devs; self.gmin = gmin; self.gshift = gshift; self.vt = VT if vt is None else float(vt); self.no_reverse = frozenset()     # ports k of tubes, see tube_grid
+    def __init__(self, devs, gmin=1e-12, gshift=0.0, vt=None, temp_c=None):
+        self.d = devs; self.gmin = gmin; self.gshift = gshift
+        if temp_c is not None:
+            self.temp_c = float(temp_c)
+            self.vt = vt_at(self.temp_c) if vt is None else float(vt)
+        else:
+            self.vt = VT if vt is None else float(vt)
+            self.temp_c = self.vt / (1.38064852e-23 / 1.6021766208e-19) - 273.15
+        self.no_reverse = frozenset()     # ports k of tubes, see tube_grid
 
     def shift(self, nv):
         """0.16.26: S of the exact split i(v) = S v + i'(v): `gshift` siemens across every junction (diode; BE and BC, GS and GD) sits in the linear matrix, not here."""
@@ -411,6 +436,7 @@ class Devices:
         for dv in self.d:
             k = dv['k']
             if dv['kind'] == 'D': S[k, k] = g
+            elif dv['kind'] == 'M': S[k, k] = g; S[k + 1, k + 1] = g
             elif dv['kind'] in ('Q', 'J'): S[k, k + 1] = -g; S[k + 1, k] = S[k + 1, k + 1] = g
         return S
 
@@ -435,8 +461,9 @@ class Devices:
                 i[k], J[k, k] = ik, gk
                 continue
             if dv['kind'] == 'D':
+                is_eff, _ = diode_is_at(p['IS'], p['N'], self.temp_c, p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
                 vt = p['N'] * self.vt; e = math.exp(min(v[k] / vt, 200.0))
-                ik = p['IS'] * (math.expm1(v[k] / vt) if v[k] / vt < 200.0 else e - 1.0) + g * v[k]; gk = p['IS'] * e / vt + g
+                ik = is_eff * (math.expm1(v[k] / vt) if v[k] / vt < 200.0 else e - 1.0) + g * v[k]; gk = is_eff * e / vt + g
                 bv = p.get('BV', 0.0)
                 if bv > 0.0 and v[k] < 0.0:
                     ibv = p.get('IBV', 1e-3); vb = (p.get('NBV') or p['N']) * self.vt
@@ -482,6 +509,51 @@ class Devices:
                 J[k, k], J[k, k + 1] = dcd_gs, dcd_gd - ggd
                 J[k + 1, k], J[k + 1, k + 1] = ggs, ggd
                 continue
+            if dv['kind'] == 'M':
+                # Shichman-Hodges Level 1 MOSFET matching 04_model_newton.h:596-646 (v0 = v_DS, v1 = v_GS)
+                vds, vgs = v[k], v[k + 1]
+                kp_, vto, lam = p['KP'], p['VTO'], p['LAMBDA']
+                is_bd, n_bd = p.get('IS_BD', 0.0), (p.get('N_BD', 1.0) or 1.0)
+                id_ch, gds_ch, gm_ch = 0.0, 0.0, 0.0
+                if vds >= 0.0:
+                    vgst = vgs - vto
+                    if vgst > 0.0:
+                        lmod = 1.0 + lam * vds
+                        if vgst <= vds:
+                            id_ch = 0.5 * kp_ * vgst * vgst * lmod
+                            gm_ch = kp_ * vgst * lmod
+                            gds_ch = 0.5 * kp_ * vgst * vgst * lam
+                        else:
+                            id_ch = kp_ * (vgst - 0.5 * vds) * vds * lmod
+                            gm_ch = kp_ * vds * lmod
+                            gds_ch = kp_ * ((vgst - vds) * lmod + (vgst - 0.5 * vds) * vds * lam)
+                else:
+                    va = -vds
+                    vgdt = (vgs - vds) - vto
+                    if vgdt > 0.0:
+                        lmod = 1.0 + lam * va
+                        if vgdt <= va:
+                            id_rev = 0.5 * kp_ * vgdt * vgdt * lmod
+                            gm_rev = kp_ * vgdt * lmod
+                            gds_rev = 0.5 * kp_ * vgdt * vgdt * lam
+                        else:
+                            id_rev = kp_ * (vgdt - 0.5 * va) * va * lmod
+                            gm_rev = kp_ * va * lmod
+                            gds_rev = kp_ * ((vgdt - va) * lmod + (vgdt - 0.5 * va) * va * lam)
+                        id_ch = -id_rev
+                        gm_ch = -gm_rev
+                        gds_ch = gds_rev + gm_rev
+                i_bd, g_bd = 0.0, 0.0
+                if is_bd > 0.0:
+                    vt_b = n_bd * self.vt
+                    arg_b = -vds / vt_b
+                    eb = math.exp(min(arg_b, 200.0))
+                    i_bd = -is_bd * (math.expm1(arg_b) if arg_b < 200.0 else eb - 1.0)
+                    g_bd = is_bd * eb / vt_b
+                i[k], i[k + 1] = id_ch + i_bd + g * vds, g * vgs
+                J[k, k], J[k, k + 1] = gds_ch + g_bd + g, gm_ch
+                J[k + 1, k], J[k + 1, k + 1] = 0.0, g
+                continue
             if dv['kind'] == 'V':
                 vpk, vgk = v[k], v[k + 1]
                 mu_, ex_, kg1_, kp_, kvb_ = p['MU'], p['EX'], p['KG1'], p['KP'], p['KVB']
@@ -515,7 +587,13 @@ class Devices:
                 vt = p['N_LED'] * self.vt; e = math.exp(min(vctrl / vt, 200.0))
                 i[k] = p['IS_LED'] * (e - 1.0) + g * vctrl
                 J[k, k] = p['IS_LED'] * e / vt + g
-                xc = (max(p['U_CELL'], 0.0) / p['I_REF']) ** p['GAMMA']; gldr = 1.0 / p['R_DARK'] + xc / (p['R_ON'] + p.get('R_MIN', 0.0) * xc)
+                w2 = p.get('W2', 0.0)
+                if w2 > 0.0 and p.get('TAU_A2', 0.0) > 0.0 and p.get('TAU_R2', 0.0) > 0.0:
+                    u_eff = (1.0 - w2) * p['U_CELL'] + w2 * p.get('U_CELL2', 0.0)
+                else:
+                    u_eff = p['U_CELL']
+                xc = (max(u_eff, 0.0) / p['I_REF']) ** p['GAMMA']
+                gldr = 1.0 / p['R_DARK'] + xc / (p['R_ON'] + p.get('R_MIN', 0.0) * xc)
                 i[k + 1] = gldr * vab; J[k + 1, k + 1] = gldr
                 continue
             if dv['kind'] == 'VCA':
@@ -635,7 +713,8 @@ class Devices:
             k, p = dv['k'], dv['p']
             if dv['kind'] == 'CORE': continue
             if dv['kind'] == 'D':
-                vt = p['N'] * self.vt; is_ = max(p['IS'], 1e-30)
+                is_eff, _ = diode_is_at(p['IS'], p['N'], self.temp_c, p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
+                vt = p['N'] * self.vt; is_ = max(is_eff, 1e-30)
                 vn = pnjlim(vnew[k], vold[k], vt, vt * math.log(vt / (math.sqrt(2) * is_)))
                 bv = p.get('BV', 0.0)
                 if bv > 0.0 and vn < -bv:
@@ -645,6 +724,16 @@ class Devices:
             elif dv['kind'] == 'J':
                 vt = p['N'] * self.vt; vc = vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30)))
                 out[k] = pnjlim(vnew[k], vold[k], vt, vc); out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vc)
+            elif dv['kind'] == 'M':
+                is_bd = p.get('IS_BD', 0.0)
+                if is_bd > 0.0:
+                    vt_b = (p.get('N_BD', 1.0) or 1.0) * self.vt
+                    vc_b = vt_b * math.log(vt_b / (math.sqrt(2) * max(is_bd, 1e-30)))
+                    vbd_n = -vnew[k]
+                    vbd_o = -vold[k]
+                    vbd_l = pnjlim(vbd_n, vbd_o, vt_b, vc_b)
+                    if vbd_l != vbd_n:
+                        out[k] = -vbd_l
             elif dv['kind'] == 'V':
                 if p['ISG'] > 0.0 and not p.get('GG', 0.0) > 0.0:
                     vt = p['NG'] * self.vt; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
@@ -674,11 +763,11 @@ class Devices:
 
 
 KPORT_MAX, GSHIFT = 1e9, 1e-6        # ohm, S: see NLModel.__init__
-PORTS = dict(Q=('Vbe', 'Vbc'), D=('Vak',), J=('Vgs', 'Vgd'), V=('Vpk', 'Vgk'), PENTODE=('Vpk', 'Vg2k', 'Vgk'), CORE=('flux (V.s)',), OPAMP=('v(+)-v(-)',), OPAMP_O=('output stage input',),
+PORTS = dict(Q=('Vbe', 'Vbc'), D=('Vak',), J=('Vgs', 'Vgd'), M=('Vds', 'Vgs'), V=('Vpk', 'Vgk'), PENTODE=('Vpk', 'Vg2k', 'Vgk'), CORE=('flux (V.s)',), OPAMP=('v(+)-v(-)',), OPAMP_O=('output stage input',),
              VCA=('Vin', 'Vec'), OTA=('v(+)-v(-)', 'Vabc'), OPTO=('Vled', 'Vcell'))
 _JUNC = ('a junction switched hard within one sample: check the level, the series resistance in its .MODEL (RS, RB) and what limits its current')
 _TUBE = ('the grid driven hard positive or the plate pulled near 0 V: check the level, the grid stopper and GG XI CG of its .MODEL')
-STUCK = dict(Q=('transistor', _JUNC), D=('diode', _JUNC), J=('JFET', _JUNC), V=('triode', _TUBE), PENTODE=('pentode', _TUBE),
+STUCK = dict(Q=('transistor', _JUNC), D=('diode', _JUNC), J=('JFET', _JUNC), M=('MOSFET', _JUNC), V=('triode', _TUBE), PENTODE=('pentode', _TUBE),
              OPAMP=('op-amp', 'driven far past its rails while its loop gain within one sample is high ({g:.0f}x at {fs:g} kHz), so Newton jumps from rail to rail: raise the rate (--ppc, --os) or lower the level; '
                               'do not lower the A0 or GBW of its .MODEL card'),
              CORE=('transformer core', 'flux far above <REF>_SAT: check the level, the lowest frequency and the value of <REF>_SAT'),
@@ -689,7 +778,7 @@ class NLModel:
 
     def __init__(self, m, Nv, Ni, devs, fs, temp_c=27.0):
         self.temp_c = float(temp_c); self.vt = vt_at(temp_c)
-        self.m, self.Nv, self.Ni, self.dev = m, Nv, Ni, Devices(devs, gshift=m.get('gshift', 0.0), vt=self.vt)
+        self.m, self.Nv, self.Ni, self.dev = m, Nv, Ni, Devices(devs, gshift=m.get('gshift', 0.0), vt=self.vt, temp_c=self.temp_c)
         if 'gshift' not in m:
             # 0.16.26: a node that touches transistors/diodes only (direct coupling, LED bias, current-source load) is held by GMIN alone: port resistances of 1e11 ohm,
             # and Newton cannot get below its own rounding noise (C++: dcok=0). Move GSHIFT from the devices into the matrix: same equations, well conditioned.
@@ -747,7 +836,7 @@ class NLModel:
         v = np.zeros(self.Nv.shape[0]); ok = True
         for dv in self.dev.d:                             # a second dc()/run() must start from the same device state
             if dv['kind'] == 'CORE': dv['p']['L0'] = 0.0; dv['p']['L_HIST'] = 0.0
-            if dv['kind'] == 'OPTO': dv['p']['U_CELL'] = 0.0
+            if dv['kind'] == 'OPTO': dv['p']['U_CELL'] = 0.0; dv['p']['U_CELL2'] = 0.0
         for ns_ in (steps, 10 * steps):                   # 0.16.26: the ramp is only a path: a bias network that switches on at 20 % of the rails may stall there; full rails decide
             v = np.zeros(self.Nv.shape[0])
             for a in np.linspace(1 / ns_, 1, ns_):
@@ -764,6 +853,8 @@ class NLModel:
             dm = 0.0
             for dv in optos:
                 ic = max(float(i[dv['k']]), 0.0); dm = max(dm, abs(ic - dv['p']['U_CELL'])); dv['p']['U_CELL'] = ic
+                if dv['p'].get('W2', 0.0) > 0.0 and dv['p'].get('TAU_A2', 0.0) > 0.0 and dv['p'].get('TAU_R2', 0.0) > 0.0:
+                    dm = max(dm, abs(ic - dv['p'].get('U_CELL2', 0.0))); dv['p']['U_CELL2'] = ic
             if dm < 1e-12: settled = True; break
             v, it, conv = self.newton(self.P[1], v, maxit=200); ok &= conv
             i, _ = self.dev.eval(v)
@@ -879,6 +970,10 @@ class NLModel:
                     ic = max(float(i[dv['k']]), 0.0); uc = dv['p']['U_CELL']
                     tau = dv['p']['TAU_A'] if ic > uc else dv['p']['TAU_R']
                     dv['p']['U_CELL'] = uc + (1.0 - math.exp(-1.0 / (self.fs * max(tau, 1e-9)))) * (ic - uc)
+                    if dv['p'].get('W2', 0.0) > 0.0 and dv['p'].get('TAU_A2', 0.0) > 0.0 and dv['p'].get('TAU_R2', 0.0) > 0.0:
+                        uc2 = dv['p'].get('U_CELL2', 0.0)
+                        tau2 = dv['p']['TAU_A2'] if ic > uc2 else dv['p']['TAU_R2']
+                        dv['p']['U_CELL2'] = uc2 + (1.0 - math.exp(-1.0 / (self.fs * max(tau2, 1e-9)))) * (ic - uc2)
             y[n] = d @ x
             if probe is not None: y2[n] = probe @ x
             s = Q2 @ x - s
