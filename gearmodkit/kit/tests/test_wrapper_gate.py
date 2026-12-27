@@ -87,9 +87,11 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
     _guarded_calls = re.findall(r'\{\s*juce::ScopedNoDenormals\s+\w+\s*;\s*reference\.process\s*\([^;]+;\s*\}', _cb_src)
     chk('callback_rt.cpp wraps every reference.process(...) in juce::ScopedNoDenormals', len(_ref_calls) >= 2 and len(_ref_calls) == len(_guarded_calls), (len(_ref_calls), len(_guarded_calls)))
     _sha_path = os.path.join(_vdl, 'FILES_SHA256.json')
+    chk('VDL FILES_SHA256.json exists', os.path.isfile(_sha_path), _sha_path)
     if os.path.isfile(_sha_path):
         _recorded = json.loads(rd(_sha_path)).get('tests/callback_rt.cpp')
-        _actual = hashlib.sha256(open(_cb_path, 'rb').read()).hexdigest()
+        with open(_cb_path, 'rb') as _f:
+            _actual = hashlib.sha256(_f.read()).hexdigest()
         chk('VDL FILES_SHA256.json matches tests/callback_rt.cpp', _recorded == _actual, (_recorded, _actual))
 
     # E1 H5: Drive, Output and Mix were measured at their defaults only, where a wrong sign or scale in Block.h does not show. knob_check.h turns them; Engine alone, so no JUCE

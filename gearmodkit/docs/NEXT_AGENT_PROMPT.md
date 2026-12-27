@@ -1,5 +1,5 @@
 # SỔ VIỆC DUY NHẤT — Gear Mod Kit (`VSTRIPX_FINAL_ALL`, nhánh `feat/v1-kit-and-vstripx`)
-> **Cập nhật:** 2026-12-27 (Wave 3 `wip/m3a-kit`, nền `93ad284`). **Giữ file này < 100 dòng.** Đích, luật, trạng thái, hàng đợi chỉ nằm ở đây; KHÔNG tự lập plan mới, không tạo file `.md`/plan khác. Luật nền và hướng đã loại: `docs/HANDOFF.md`.
+> **Cập nhật:** 2026-12-27 (PR #68 `fix/kit-hardening-preflight`, sau #63 `483927f`, #64 `48b3d76`, #65 `f8dc27e`, #66 `95345e4`). **Giữ file này < 100 dòng.** Đích, luật, trạng thái, hàng đợi chỉ nằm ở đây; KHÔNG tự lập plan mới, không tạo file `.md`/plan khác. Luật nền và hướng đã loại: `docs/HANDOFF.md`.
 
 ## 1. Đích & Luật Cứng (Hướng 1 đã duyệt)
 - **Đích duy nhất:** Một bộ kit trên **Full GitHub repo (`VSTRIPX_FINAL_ALL`) làm nguồn chính** giúp **một agent lạ** tự dựng bất kỳ gear analog mới nào từ netlist + internet công khai (S0 → S5 VST3 + `pluginval 10`) với **số chỗ phải làm tay tối thiểu**, 0 gate PASS giả, chất lượng ngang hãng (**NMR ≤ 0 dB + sàn méo dải trầm `<100 Hz`**), CPU thấp & phẳng nhất.
@@ -13,15 +13,15 @@
 - **Git & Rò rỉ:** PR nhỏ vào `feat/v1-kit-and-vstripx` (kit) và `main` (gears). **CẤM đụng `main`, PR #2, `gmk-gears` (đang đóng băng). CẤM raw-merge `wip/n7-average`** (commit `789ba06` còn `mp573_dk.h` trong lịch sử; chỉ trích patch sạch).
 
 ## 2. Trạng thái & Lộ trình Khóa Cứng (M1 → M2 → M3a → M3b → M4)
-- **Đã merge vào `feat/v1-kit-and-vstripx` (`93ad284`):** `kit#42`..`#59` (`361d2d4`), PR `#60` (`bacf10c0`, M1), PR `#61` (`e3988bf` → `93ad284`, M2 kit & gỡ `gmk_hooks.py`). **gears `main`:** `#23`–`#25`; `gmk-gears#26` đang ghim `KIT_REF` ở `8ca88f9`.
+- **Đã merge vào `feat/v1-kit-and-vstripx` (`95345e4`):** `kit#42`..`#59` (`361d2d4`), PR `#60` (`bacf10c0`, M1), PR `#61` (`93ad284`, M2 kit), PR `#63` (`483927f`), PR `#64` (`48b3d76`), PR `#65` (`f8dc27e`, `--stereo-link-det`), PR `#66` (`95345e4`, `ScopedNoDenormals`). **PR hiện tại:** `#68` (`fix/kit-hardening-preflight`). **gears `main`:** `#23`–`#25`; `gmk-gears#26` ghim `KIT_REF` ở `8ca88f9`.
 - **Phân vai (1 sổ duy nhất, không giẫm chân):**
   - **Build lane (Antigravity — Sole Builder/Fixer):** Vá patch theo TDD, chạy test + `manifest --check` + `selftest --fast`, push `wip/*` tới CI 3/3 xanh rồi **HARD STOP** (không tự merge).
   - **Supervisor & Fresh-Context Blind Auditor (Gemini):** Kiểm mù độc lập đúng SHA trước khi merge PR; **bỏ Claude khỏi active loop**.
 - **LEASE:** Khóa 3 file nóng (`MANIFEST`, `gmk_dk_runtime.h`, `selftest.py`) — đúng 1 chủ sở hữu tại 1 thời điểm.
 - **Thứ tự khóa cứng:**
   - **M1 (XONG):** **PR #60** đã merge (`bacf10c0` vào `feat/v1-kit-and-vstripx`). **Đóng băng vá gate** (chỉ mở lại nếu đụng lỗi tái hiện được).
-  - **M2 (Kit XONG — PR #61 `e3988bf` → `93ad284`):** Đóng nốt CI Step 11, gỡ `gmk_hooks.py`, `M2-RUNCHECK-CPU`, `M2-SPICE-GUARD`, `tools.tsv`. Bài thi 1176LN (`wip/exam-1176`) chạy song song S2→S5 trên nền `93ad284` để kéo `HANDWORK.md` `32 → ≤ 10` dòng.
-  - **M3a (HIỆN TẠI — Wave 3 `wip/m3a-kit` từ `93ad284`):** Mở rộng họ Compressor (`CURVE_TYPES`, `MOSFET`, `OPAMP4`, `VTL5C2`, `I_S(T)`, `--inner-steps`, `--stereo-link`, `circuit-codex`, `fit_curve.py`; chi tiết §4) → Thi mù nghiệm thu cuối **SSL G-Bus** (3.3, không đưa tài liệu).
+  - **M2 (Kit XONG — PR #61 `93ad284`):** Đóng nốt CI Step 11, gỡ `gmk_hooks.py`, `M2-RUNCHECK-CPU`, `M2-SPICE-GUARD`, `tools.tsv`. Bài thi 1176LN (`wip/exam-1176`) chạy song song S2→S5.
+  - **M3a / M3b / Hardening (PR #63–#68):** Đã merge `#63` (`483927f`), `#64` (`48b3d76`), `#65` (`f8dc27e`), `#66` (`95345e4`); **PR `#68` (`fix/kit-hardening-preflight`)** siết `audit-4b` `BỎ QUA`, `os-pick` timeout+checkpoint, `doctor` pre-flight, `digitize` timeout, `cache` `base_dir`. Tiếp: thi mù **SSL G-Bus** (3.3).
   - **M3b (KẾ):** Nâng cấp Full-Power — danh sách chi tiết duy nhất tại **§4**.
   - **M4 (Mở băng `gmk-gears`):** Cập nhật `KIT_REF` ở `gmk-gears#26`, tái tạo `FILES_SHA256.json` VDL, nối lại **CPU M-B `rude_tube`**, `MP573`, `TS500`, `V-STRIP X`.
 
