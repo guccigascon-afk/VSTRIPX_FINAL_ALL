@@ -1172,7 +1172,7 @@ def selftest_v135():
         sat = os.path.join(os.path.dirname(KIT), 'VDL_SAT_DSP_Base_1_0_0')
         if os.path.isdir(sat):
             open(j('w.net'), 'w', encoding='utf-8').write('.section MAIN 1\nRIN R 1M 1=IN 2=0V\nR1 R 1 1=IN 2=OUT\nRL R 1M 1=OUT 2=0V\n')
-            sa = ['w.net', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--dsp', sat, '--level', '-20', '--sec', '0.25', '--vfs-in', '10', '--vfs-out', '10']
+            sa = ['w.net', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--dsp', sat, '--level', '-20', '--sec', '0.25', '--vfs-in', '10', '--vfs-out', '10', '--allow-quiet']
             rs1 = run(me, 'audit-4b', *sa); rs2 = run(me, 'audit-4b', *sa, '--params', '{"output": 1}')
             ok('K1 audit-4b --dsp SAT base: demo at -20 dBu (linear) PASS with latency 76 removed, Output +1 dB FAIL',
                rs1.returncode == 0 and 'latency 76' in rs1.stdout and rs2.returncode != 0 and 'Gain tuyệt đối B/A +0.99' in rs2.stdout, rs1.stdout[-500:] + rs1.stderr + rs2.stdout[-300:])
