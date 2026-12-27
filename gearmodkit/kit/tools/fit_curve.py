@@ -61,21 +61,47 @@ def _decimal_mark(toks, sep):
 def _num(t, mark): return float(t.replace('.', '').replace(',', '.') if mark == ',' else t.replace(',', ''))
 
 
-# uTracer GUI "Save Measurement Matrix" (.utd): space-padded columns Point Curve Ia Is Vg Va Vs Vf, currents in mA, decimal mark of the Windows locale
-_UTD_HEAD = re.compile(r'\s*Point\s+Curve\s+Ia \(mA\)\s+Is \(mA\)\s+Vg \(V\)\s+Va \(V\)\s+Vs \(V\)', re.I)
+def welford_stats(vals):
+    """Online Welford mean and population variance -> (n, mean, var)."""
+    n = 0
+    mean = 0.0
+    m2 = 0.0
+    for x in vals:
+        xf = float(x)
+        n += 1
+        delta = xf - mean
+        mean += delta / n
+        m2 += delta * (xf - mean)
+    return n, mean, (m2 / n if n > 0 else 0.0)
+
+
+# uTracer GUI "Save Measurement Matrix" (.utd): uTracer3/3+ (Point Curve Ia Is Vg Va Vs Vf) or uTracer6 (+ optional Ig column)
+_UTD_HEAD = re.compile(r'\s*Point\s+Curve\s+Ia \(mA\)\s+Is \(mA\)(?:\s+Ig \(mA\))?\s+Vg \(V\)\s+Va \(V\)\s+Vs \(V\)', re.I)
 
 
 def _read_utd(path, lines, kind):
-    n_col = len(re.sub(r'\(\w+\)', '', lines[0]).split()); lines = lines[1:]
+    cols = [c.lower() for c in re.sub(r'\(\w+\)', '', lines[0]).split()]
+    n_col = len(cols); lines = lines[1:]
     if kind not in ('triode', 'pentode', None): sys.exit(f'FAIL {path}: a uTracer .utd file holds tube curves, not --kind {kind}')
     rows = [l.split() for l in lines if l.strip()]
     bad = [r for r in rows if len(r) != n_col]                                          # one empty cell shifts every value after it
     if bad or not rows: sys.exit(f'FAIL {path}: {len(bad)} malformed row(s) of {len(rows)} in the uTracer table')
     mark = ',' if any(',' in t for r in rows for t in r) else '.'                       # Visual Basic writes the locale's decimal mark and no thousands mark
-    try: v = np.array([[_num(t, mark) for t in r[:7]] for r in rows])
+    col_idx = {name: idx for idx, name in enumerate(cols)}
+    for req in ('ia', 'vg', 'va', 'vs'):
+        if req not in col_idx:
+            sys.exit(f'FAIL {path}: missing column {req!r} in uTracer header')
+    i_ia, i_vg, i_va, i_vs = col_idx['ia'], col_idx['vg'], col_idx['va'], col_idx['vs']
+    i_ig = col_idx.get('ig')
+    try: v = np.array([[_num(t, mark) for t in r] for r in rows])
     except ValueError as e: sys.exit(f'FAIL {path}: {e}')
-    _read_csv.step = min(_tok_step(r[2], mark, 1e-3) for r in rows)
-    ia, vg, va, vs = v[:, 2] * 1e-3, v[:, 4], v[:, 5], v[:, 6]
+    _read_csv.step = min(_tok_step(r[i_ia], mark, 1e-3) for r in rows)
+    ia, vg, va, vs = v[:, i_ia] * 1e-3, v[:, i_vg], v[:, i_va], v[:, i_vs]
+    ig = v[:, i_ig] * 1e-3 if i_ig is not None else None
+    _read_utd.last_ig = ig
+    _read_utd.last_stats = {'ia': welford_stats(ia)}
+    if ig is not None:
+        _read_utd.last_stats['ig'] = welford_stats(ig)
     return np.c_[vg, vs, 0 * va, va, ia] if kind == 'pentode' else np.c_[vg, va, ia]
 
 
