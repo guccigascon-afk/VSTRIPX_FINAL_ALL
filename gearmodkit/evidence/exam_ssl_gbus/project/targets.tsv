@@ -1,0 +1,6 @@
+# targets.tsv — Gear Mod Kit Layer 5 External Reality Anchor (SSL 4000 G-Bus / Gyraf GSSL)
+# id	metric	role	cond	in_dbu	target	tol	src_id	grade	note
+M1	out_dbu	holdout	f=20;set=RV1=0.90,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	-20	0.5	gyraf_ssl_sch	service_manual	Unity gain below threshold at 20 Hz (+/-0.5 dB flat response)
+M2	out_dbu	holdout	f=20000;set=RV1=0.90,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	-20	0.5	gyraf_ssl_sch	service_manual	Unity gain below threshold at 20 kHz (+/-0.5 dB flat response)
+M3	out_dbu	holdout	f=1000;set=RV1=0.90,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	-20	0.5	gyraf_ssl_sch	service_manual	Unity gain below threshold at 1 kHz (15k/15k DBX202C path)
+M4	thd_max_pct	holdout	f=1000;set=RV1=0.90,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	0.5	-	gyraf_ssl_sch	service_manual	Below-threshold THD at -20 dBu 1 kHz <= 0.5%

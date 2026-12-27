@@ -1,0 +1,11 @@
+# gmk 0.16.31 anchor | netlist SSL_GBUS_R1.net sha256 6a351217 | targets targets.tsv sha256 e51b38e5
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=3b44ad27 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=1fa0d902 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=73835cdc spice/models.lib=65f8ec32
+# cmd: gmk.py anchor netlist/SSL_GBUS_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --targets targets.tsv --save evidence/anchor_main.txt
+=== FIT: 0 row(s) ===
+=== HOLDOUT (never used for fit): 4 row(s) ===
+PASS M1   out_dbu     @-20dBu  meas=-20.01 target=-20 (-0.014 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 20 Hz (+/-0.5 dB flat response)
+PASS M2   out_dbu     @-20dBu  meas=-20.27 target=-20 (-0.267 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 20 kHz (+/-0.5 dB flat response)
+PASS M3   out_dbu     @-20dBu  meas=-20.01 target=-20 (-0.011 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 1 kHz (15k/15k DBX202C path)
+PASS M4   thd_max_pct @-20dBu  meas=0.0001179 target=0.5 (-0.4999%, tol <= 0.5%) [service_manual:gyraf_ssl_sch] Below-threshold THD at -20 dBu 1 kHz <= 0.5%
+Assumptions: M1: harmonic window >0.3 dB unsettled; load: unloaded (no --load or cond load= specified)
+=> PASS (fit=0, holdout=4, fails=0)

@@ -1,0 +1,15 @@
+# cmd: python3 -I ../../../kit/tools/gmk.py os-pick --cpu-only --dsp dsp
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=3b44ad27 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=1fa0d902 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=73835cdc spice/models.lib=65f8ec32
+# gmk 0.16.31 os-pick --dsp dsp | g++ -std=c++17 -O2 | stereo, CPU time, best of 60 x 0.2 s (1 kHz + clip + 15 kHz), default knobs
+stereo product, 1 kHz at 0.05 FS: 29.06% @ 48k
+stereo product, 1 kHz at 0.50 FS: 31.74% @ 48k
+stereo product, 1 kHz at 2.00 FS (clip): 30.43% @ 48k
+stereo product, 15 kHz at 0.50 FS: 71.30% @ 48k
+stereo product, 1 kHz at 0.05 FS: 29.45% @ 96k
+stereo product, 1 kHz at 0.50 FS: 31.96% @ 96k
+stereo product, 1 kHz at 2.00 FS (clip): 30.96% @ 96k
+stereo product, 15 kHz at 0.50 FS: 71.08% @ 96k
+stereo product, 1 kHz at 0.05 FS: 48.37% @ 192k
+stereo product, 1 kHz at 0.50 FS: 54.65% @ 192k
+stereo product, 1 kHz at 2.00 FS (clip): 55.04% @ 192k
+stereo product, 15 kHz at 0.50 FS: 149.21% @ 192k

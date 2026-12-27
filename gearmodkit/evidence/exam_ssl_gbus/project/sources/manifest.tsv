@@ -1,0 +1,4 @@
+# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+# kind: file | drawing (shows the wiring, `sources add --drawing`; Gate `schematic:`) | url | excerpt
+gyraf_ssl_sch	drawing	sources/ssl.pdf	2026-12-27	a295aeb63c7a98c339ece731ee2d031f6b3c5b0ef5c4a8844788471fa51984d4	1	Gyraf Audio SSL Mixbus Compressor Clone schematic Rev #9 (06-2013) and PCB Rev #11 (01-2013), https://www.gyraf.dk/gy_pd/ssl/ssl.pdf
