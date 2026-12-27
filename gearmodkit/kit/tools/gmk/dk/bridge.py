@@ -327,10 +327,7 @@ struct CompModel {{
         wantCfg_ = std::clamp(in.config, 0, {ns_}::nConfigs - 1);
         if (wantCfg_ != cfg_ && fade_ >= 1.0) {{
             prevCfg_ = cfg_; cfg_ = wantCfg_;
-            for (auto& ch : dk_) {{
-                if ({ns_}::nPotGroups) ch[size_t(cfg_)].setPotsRt(pots_.data());
-                ch[size_t(cfg_)].resetStatesToDC();
-            }}
+            for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);
             fade_ = primed_ ? 0.0 : 1.0;
             restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
         }}
@@ -428,10 +425,7 @@ struct CompModel {{
             fade_ = std::min(1.0, fade_ + fadeStep_);
             if (fade_ >= 1.0 && wantCfg_ != cfg_) {{
                 prevCfg_ = cfg_; cfg_ = wantCfg_;
-                for (auto& ch : dk_) {{
-                    if ({ns_}::nPotGroups) ch[size_t(cfg_)].setPotsRt(pots_.data());
-                    ch[size_t(cfg_)].resetStatesToDC();
-                }}
+                for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);
                 fade_ = 0.0;
                 restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
             }}
@@ -446,6 +440,12 @@ struct CompModel {{
         }}
     }}
 private:
+    // The model that comes in slept while the knobs moved: it starts from the rest of the knobs as they stand (alloc-free), or its coupling capacitors discharge into the output.
+    template<class M> void enterConfig(M& m) noexcept {{
+        if ({ns_}::nPotGroups) m.setPotsRt(pots_.data());
+        if (m{m_acc}.dcStale) m{m_acc}.recomputeDC();
+        m.resetStatesToDC();
+    }}
     void applyPots() noexcept {{
         if ({ns_}::nPotGroups) for (auto& ch : dk_) ch[size_t(cfg_)].setPotsRt(pots_.data());
     }}
