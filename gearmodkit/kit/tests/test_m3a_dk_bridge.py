@@ -249,6 +249,23 @@ class TestStereoLinkAndConfigTail(unittest.TestCase):
             self.assertIn('m0.setEc(ec); m1.setEc(ec);', cm_on)
             self.assertIn(', {}, true, {{0,0,1.0}}};', hdr_on)
 
+    def test_bridge_stereo_link_det_none_and_invalid(self):
+        with tempfile.TemporaryDirectory(prefix='gmk_m3a_sl_none_') as td:
+            net, lib = _diode_fixture(td)
+            dsp_none = os.path.join(td, 'dsp_none')
+            src_none = _write_comp_base(dsp_none)
+            dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_none, '--os': '4', '--stereo-link': '1', '--stereo-link-det': 'none'}))
+            cm_none = open(os.path.join(src_none, 'CompModel.h'), encoding='utf-8').read()
+            self.assertIn('#define GMK_DK_BRIDGE_SC 1', cm_none)
+            self.assertNotIn('SidechainDetector', cm_none)
+            self.assertNotIn('sc_.', cm_none)
+            self.assertIn('setEc(xSc * kVfsIn)', cm_none)
+
+            dsp_bad = os.path.join(td, 'dsp_bad')
+            _write_comp_base(dsp_bad)
+            with self.assertRaises(SystemExit):
+                dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_bad, '--os': '4', '--stereo-link': '1', '--stereo-link-det': 'bogus'}))
+
     def test_with_tables_apply_preserves_stereo_link_tail(self):
         ls = ['inline const gmkdk::Config cfg_MAIN = {"MAIN", 2, 0, 1, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0, {}, {}, 0.0, 0.0, {}, true, {{0,0,1.0}}};']
         tail = [(0, False, True, 'MAIN', True)]

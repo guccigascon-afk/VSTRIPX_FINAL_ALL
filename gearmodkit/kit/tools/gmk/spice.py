@@ -581,18 +581,49 @@ def review_job(log_text):
 def run_ngspice(text, workdir=None, allow_ngbehavior=None):
     """workdir: ngspice runs with cwd = workdir and a relative deck name, so `wrdata h.txt` has no path (an absolute path with a space, e.g. C:\\Users\\Nguyen Van A\\AppData\\Local\\Temp, breaks wrdata)."""
     import tempfile
+    from gmk import cache as _gmk_cache
     check_deck_ngbehavior(text, allowed=allow_ngbehavior)
     ng = ngspice_bin()
     if not ng:
         print('NOT RUN: ngspice not installed (' + install_hint('ngspice') + ')', file=sys.stderr)
         sys.exit(EXIT_TOOL_ERROR)
+    can_cache = _gmk_cache.enabled() and (workdir is None or not os.listdir(workdir))
+    ckey = _gmk_cache.spice_cache_key(text, ngspice_id=_gmk_cache.tool_id(ng)) if can_cache else None
+    if ckey:
+        hit = _gmk_cache.get_dir('ngspice', ckey, required=('stdout.txt',))
+        if hit:
+            out_p = os.path.join(hit, 'stdout.txt')
+            if os.path.isfile(out_p):
+                with open(out_p, 'r', encoding='utf-8', errors='replace') as _fh:
+                    cached_out = _fh.read()
+                guard_ngbehavior(cached_out, allowed=allow_ngbehavior)
+                review_job(cached_out)
+                if workdir is not None:
+                    for fn in os.listdir(hit):
+                        if fn in ('_READY', 'stdout.txt'):
+                            continue
+                        src_f = os.path.join(hit, fn)
+                        if os.path.isfile(src_f):
+                            shutil.copy2(src_f, os.path.join(workdir, fn))
+                return cached_out
     d = workdir or tempfile.mkdtemp(prefix='gmk_')
     try:
-        p = os.path.join(d, 'x.cir'); open(p, 'w', encoding='utf-8').write(text)
+        p = os.path.join(d, 'x.cir')
+        with open(p, 'w', encoding='utf-8') as _fh:
+            _fh.write(text)
         r = run_cmd([ng, '-b', 'x.cir'], default_timeout=600.0, cwd=d, exit_on_error=True, mem=True)
         out = r.stdout + r.stderr
         guard_ngbehavior(out, allowed=allow_ngbehavior)
         review_job(out)
+        if ckey:
+            payload = {'stdout.txt': out.encode('utf-8', errors='replace')}
+            for fn in os.listdir(d):
+                if fn == 'x.cir':
+                    continue
+                fp = os.path.join(d, fn)
+                if os.path.isfile(fp):
+                    payload[fn] = fp
+            _gmk_cache.put_dir('ngspice', ckey, payload)
         return out
     finally:
         if not workdir: shutil.rmtree(d, ignore_errors=True)

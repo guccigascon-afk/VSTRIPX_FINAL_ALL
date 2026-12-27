@@ -53,11 +53,23 @@ def compiler():
 
 
 def _cc(cxx, src, exe, inc, extra=()):
+    from gmk import cache as _gmk_cache
+    fl = ['-O2', '-std=c++17', *extra]
+    ckey = _gmk_cache.cpp_build_key(_gmk_cache.tool_id(cxx), fl, (), src, (inc,)) if _gmk_cache.enabled() else None
+    if ckey:
+        hit = _gmk_cache.get_dir('cpp', ckey, required=('bin',))
+        if hit and os.path.isfile(os.path.join(hit, 'bin')):
+            shutil.copy2(os.path.join(hit, 'bin'), exe)
+            if os.name != 'nt':
+                os.chmod(exe, 0o755)
+            return
     try:
         r = subprocess.run([cxx, '-O2', '-std=c++17', '-I' + inc, *extra, src, '-o', exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
     except subprocess.TimeoutExpired:
         raise RuntimeError('compile timed out')
     if r.returncode: raise RuntimeError('compile failed: ' + r.stderr[-600:])
+    if ckey and os.path.isfile(exe):
+        _gmk_cache.put_dir('cpp', ckey, {'bin': exe})
 
 
 def train_signals(fs, vin):

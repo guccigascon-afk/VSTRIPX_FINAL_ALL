@@ -77,6 +77,21 @@ with tempfile.TemporaryDirectory(prefix='gmk_wrap_') as td:
     wr(os.path.join(Q, 'dsp', 'tests', 'callback_rt.cpp'), 'int main(){return 0;}\n')
     rc, o = run(WC, os.path.join(Q, 'dsp'), '--root', Q, '--juce', td); chk('a callback_rt.cpp that is not the kit\'s -> rc 1, says what to copy', rc == 1 and 'callback_rt.cpp' in o and 'cp ' in o, (rc, o))
 
+    # Kit Bug #2 (FTZ/DAZ parity): PluginProcessor::processBlock enables juce::ScopedNoDenormals, so every reference.process(...) in callback_rt.cpp must also run under ScopedNoDenormals to avoid 1-sample denormal mismatch (rc 6 / rc 4).
+    import hashlib, json
+    from gmk.core import resolve_vdl_base
+    _vdl = resolve_vdl_base()
+    _cb_path = os.path.join(_vdl, 'tests', 'callback_rt.cpp')
+    _cb_src = rd(_cb_path)
+    _ref_calls = re.findall(r'reference\.process\s*\([^;]+;', _cb_src)
+    _guarded_calls = re.findall(r'\{\s*juce::ScopedNoDenormals\s+\w+\s*;\s*reference\.process\s*\([^;]+;\s*\}', _cb_src)
+    chk('callback_rt.cpp wraps every reference.process(...) in juce::ScopedNoDenormals', len(_ref_calls) >= 2 and len(_ref_calls) == len(_guarded_calls), (len(_ref_calls), len(_guarded_calls)))
+    _sha_path = os.path.join(_vdl, 'FILES_SHA256.json')
+    if os.path.isfile(_sha_path):
+        _recorded = json.loads(rd(_sha_path)).get('tests/callback_rt.cpp')
+        _actual = hashlib.sha256(open(_cb_path, 'rb').read()).hexdigest()
+        chk('VDL FILES_SHA256.json matches tests/callback_rt.cpp', _recorded == _actual, (_recorded, _actual))
+
     # E1 H5: Drive, Output and Mix were measured at their defaults only, where a wrong sign or scale in Block.h does not show. knob_check.h turns them; Engine alone, so no JUCE
     sys.path.insert(0, os.path.join(KIT, 'tools')); from gmk.core import build_cpp
     OLD = 't.driveDb=p[0];t.outputDb=p[1];t.mix=p[2];t.bypass=bypass;'

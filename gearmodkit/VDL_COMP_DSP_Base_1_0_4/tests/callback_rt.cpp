@@ -27,7 +27,7 @@ static int plugin_is_engine(){
    for(int block=0;block<4;++block){
     for(int i=0;i<512;++i,++t)for(int c=0;c<nch;++c)b.setSample(c,i,c?.3f*std::sin(.07f*float(t)):.7f*std::sin(.03f*float(t)));
     for(int c=0;c<nch;++c)expected.copyFrom(c,0,b,c,0,512);
-    reference.process(expected.getArrayOfWritePointers(),nch,512,v,false);
+    { juce::ScopedNoDenormals guard; reference.process(expected.getArrayOfWritePointers(),nch,512,v,false); }
     armed=true;p.processBlock(b,midi);armed=false;
     for(int c=0;c<nch;++c)for(int i=0;i<512;++i)if(!(b.getSample(c,i)==expected.getSample(c,i))){
      double xy=0,yy=0;for(int j=0;j<512;++j){xy+=double(b.getSample(c,j))*expected.getSample(c,j);yy+=double(expected.getSample(c,j))*expected.getSample(c,j);}
@@ -57,7 +57,7 @@ int main(){
    juce::AudioBuffer<float> expected;expected.makeCopyOf(b);
    float controls[vdl_comp::kParamCount];for(int k=0;k<vdl_comp::kParamCount;++k)controls[k]=p.state.getRawParameterValue(vdl_comp::kId[k])->load();
    const bool bypass=p.state.getRawParameterValue("bypass")->load()>.5f;
-   reference.process(expected.getArrayOfWritePointers(),2,n,controls,bypass);
+   { juce::ScopedNoDenormals guard; reference.process(expected.getArrayOfWritePointers(),2,n,controls,bypass); }
    armed=true;p.processBlock(b,midi);armed=false;
    for(int c=0;c<2;++c)for(int i=0;i<n;++i)if(b.getSample(c,i)!=expected.getSample(c,i)){std::printf("FAIL the plugin is not Engine at %g Hz, block of %d, bypass %d\n",sr,n,int(bypass));return 4;}
    for(int c=0;c<2;++c)for(int i=0;i<n;++i)if(!std::isfinite(b.getSample(c,i))){std::printf("FAIL the output is not finite at %g Hz\n",sr);return 2;}
