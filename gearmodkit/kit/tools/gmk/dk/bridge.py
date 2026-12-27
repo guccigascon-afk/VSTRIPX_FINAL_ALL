@@ -86,7 +86,7 @@ def inner_steps_latency_2x(sub, inner_steps, once=False):
 
 
 def dk_bridge(net, opt):
-    """dk bridge <net> --models lib --map m --outdir <dsp_dir> --in A[,B] --out C[,D] [--config ...] [--name ns] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]]
+    """dk bridge <net> --models lib --map m --outdir <dsp_dir> --in A[,B] --out C[,D] [--config ...] [--name ns] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none]
     Emit <ns>_dk.h + gmk_dk_runtime.h into <dsp_dir>/source and generate a CompModel.h adapter for VDL_COMP_DSP_Base."""
     dsp_dir = opt.get('--outdir')
     if not dsp_dir: sys.exit('FAIL dk bridge needs --outdir <proj/dsp>')
@@ -109,6 +109,10 @@ def dk_bridge(net, opt):
     inner_steps_latency_2x(os_max // 2, inner_steps)
     sl_raw = opt.get('--stereo-link')
     stereo_link = bool(sl_raw) and str(sl_raw).strip().lower() not in ('0', 'off', 'false')
+    sl_det = str(opt.get('--stereo-link-det') or 'peak').strip().lower()
+    if sl_det not in ('peak', 'none'):
+        sys.exit(f'FAIL dk bridge --stereo-link-det must be peak or none, got {sl_det!r}')
+    use_sc_det = stereo_link and sl_det == 'peak'
     cfgs_str = _merge_cfgs_set(opt.get('--config'), opt.get('--set'))
     o_emit = dict(opt); o_emit['--vfs-in'] = opt.get('--vfs-in') or '1'; o_emit['--os'] = str(os_f); o_emit['--outdir'] = src_dir; o_emit['--name'] = ns_; o_emit['--config'] = cfgs_str
     if opt.get('--cut'):
@@ -140,24 +144,26 @@ def dk_bridge(net, opt):
         }
     };
     SidechainDetector sc_;
-""" if stereo_link else ''
-    sc_prepare = '        sc_.prepare(rate * sub);\n' if stereo_link else ''
-    sc_reset = '        sc_.reset();\n' if stereo_link else ''
+""" if use_sc_det else ''
+    sc_prepare = '        sc_.prepare(rate * sub);\n' if use_sc_det else ''
+    sc_reset = '        sc_.reset();\n' if use_sc_det else ''
+    _ec_line = '                    const double ec = sc_.process(xSc * kVfsIn);\n' if use_sc_det else ''
+    _ec_arg = 'ec' if use_sc_det else 'xSc * kVfsIn'
     sc_set_stereo = (
         '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
-        '                    const double ec = sc_.process(xSc * kVfsIn);\n'
-        f'                    m0{m_acc}.setEc(ec); m1{m_acc}.setEc(ec);\n'
+        + _ec_line
+        + f'                    m0{m_acc}.setEc({_ec_arg}); m1{m_acc}.setEc({_ec_arg});\n'
     ) if stereo_link else ''
     sc_set_stereo_fade = (
         '                    const double xSc = (sc && sc != input) ? 0.5 * (double(sc[0]) + double(sc[1])) : 0.5 * (double(u[0][k]) + double(u[1][k]));\n'
-        '                    const double ec = sc_.process(xSc * kVfsIn);\n'
-        f'                    m0{m_acc}.setEc(ec); m1{m_acc}.setEc(ec); p0{m_acc}.setEc(ec); p1{m_acc}.setEc(ec);\n'
+        + _ec_line
+        + f'                    m0{m_acc}.setEc({_ec_arg}); m1{m_acc}.setEc({_ec_arg}); p0{m_acc}.setEc({_ec_arg}); p1{m_acc}.setEc({_ec_arg});\n'
     ) if stereo_link else ''
     sc_set_mono = (
         '                    const double xSc = (sc && sc != input) ? double(sc[0]) : double(u[c][k]);\n'
-        '                    const double ec = sc_.process(xSc * kVfsIn);\n'
-        f'                    dk_[size_t(c)][size_t(cfg_)]{m_acc}.setEc(ec);\n'
-        + (f'                    if (fading) dk_[size_t(c)][size_t(prevCfg_)]{m_acc}.setEc(ec);\n' if stereo_link else '')
+        + _ec_line
+        + f'                    dk_[size_t(c)][size_t(cfg_)]{m_acc}.setEc({_ec_arg});\n'
+        + f'                    if (fading) dk_[size_t(c)][size_t(prevCfg_)]{m_acc}.setEc({_ec_arg});\n'
     ) if stereo_link else ''
     inner_set = '                ch[size_t(k)].steps = kInnerSteps;\n' if use_inner else ''
     comp_h = os.path.join(src_dir, 'CompModel.h')
