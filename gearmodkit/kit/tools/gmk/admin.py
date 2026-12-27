@@ -36,13 +36,14 @@ def find_msvc():
     return cl, cm
 
 def cmd_doctor(a):
-    """gmk.py doctor [--root DIR] [--tools a,b,..] [--missing x,y,..]
+    """gmk.py doctor [--root DIR] [--tools a,b,..] [--missing x,y,..] [--arsenal]
     K-A.2: writes DIR/evidence/probe_YYYY-MM-DD.txt = what this machine/session really has: for each tool the command, rc and first lines
     (or NOT FOUND), plus every file in the tree whose name or text mentions pluginval / .vst3. --tools = names of the session's own tools
     the agent can see; --missing = tools it needs but does not have, recorded as 'KHÔNG CÓ CÔNG CỤ <tên>' (never 'không thể').
     `check` accepts only claims that cite such a file. Records what was probed; does not judge it."""
     import datetime, platform, re, shutil, subprocess
-    a = list(a); root = '.'; tools = []; missing = []; explicit_root = '--root' in a
+    a = list(a); root = '.'; tools = []; missing = []; explicit_root = '--root' in a; arsenal = '--arsenal' in a
+    a = [x for x in a if x != '--arsenal']
     for flag, lst in (('--root', None), ('--tools', tools), ('--missing', missing)):
         if flag in a:
             i = a.index(flag); v = a[i + 1]; del a[i:i + 2]
@@ -100,6 +101,25 @@ def cmd_doctor(a):
     extra = linux_missing() if platform.system() == 'Linux' and not is_windows() else []
     if highway.problems(highway.cache_dir()): extra.append(('highway', '`gmk.py highway fetch` (một lần, cần mạng; chỉ gear có đèn cần: tầng đèn nhẹ CPU 4-6 lần)'))
     out += [f'{m}: MISSING -> {h}' for m, h in extra]; probe_summary += [f'{m}=MISSING' for m, _ in extra]
+    arsenal_lines = []
+    if arsenal:
+        vt_dir = next((d for d in (os.environ.get('VTSPICER_DIR'), os.path.expanduser('~/vtspicer')) if d and os.path.isfile(os.path.join(d, 'lib', 'tube.js'))), None)
+        am_dir = next((d for d in (os.environ.get('ALIASING_MEASUREMENT_DIR'), os.path.expanduser('~/aliasingMeasurement')) if d and os.path.isdir(d)), None)
+        nam_dir = next((d for d in (os.environ.get('NAM_DIR'), os.path.expanduser('~/NeuralAmpModelerCore')) if d and os.path.isdir(d)), None)
+        dd_ok = importlib.util.find_spec('dawdreamer') is not None
+        hph_exe = shutil.which('hph')
+        netgen_exe = shutil.which('netgen-lvs')
+        arsenal_lines = [
+            f'  vtspicer (Node.js, MIT): {"OK " + vt_dir if (vt_dir and node) else "MISSING (Node.js + git clone 4109code/vtspicer ~/vtspicer)"}',
+            f'  WebPlotDigitizer (Node.js, AGPLv3) (oop): {"OK " + wpd if (wpd and node) else "MISSING (env WPD_DIR or ~/WebPlotDigitizer)"}',
+            f'  aliasingMeasurement (git repo) (oop): {"OK " + am_dir if am_dir else "MISSING (git clone to ~/aliasingMeasurement or env ALIASING_MEASUREMENT_DIR)"}',
+            f'  dawdreamer (Python, GPLv3) (oop): {"OK" if dd_ok else "MISSING (pip install dawdreamer)"}',
+            f'  netgen-lvs (GPL) (oop): {"OK " + netgen_exe if netgen_exe else "MISSING"}',
+            f'  hph (GPLv3) (oop): {"OK " + hph_exe if hph_exe else "MISSING"}',
+            f'  NeuralAmpModelerCore (MIT, falsify-only): {"OK " + nam_dir if nam_dir else "MISSING (optional S5 falsify-only)"}',
+        ]
+        out.append('## arsenal probes (out-of-process)')
+        out.extend(arsenal_lines)
     out.append('## tree grep: pluginval / .vst3 (names, then text)')
     names, texts = [], []
     for dp, dn, fn in os.walk(root):
@@ -122,6 +142,9 @@ def cmd_doctor(a):
     if probe_summary:
         print('toolchain: ' + ', '.join(probe_summary))
     print(opt_line)
+    if arsenal_lines:
+        print('arsenal (out-of-process):')
+        for _al in arsenal_lines: print(_al)
     miss = [m for m in ('ngspice', 'cmake', 'pluginval', 'juce', 'digitizer') if f'{m}=MISSING' in probe_summary]
     if 'g++=MISSING' in probe_summary and (('msvc=MISSING' in probe_summary) if is_windows() else 'clang++: NOT FOUND (shutil.which -> None)' in out): miss.insert(1, 'g++')
     if 'python3: NOT FOUND (shutil.which -> None)' in out and 'python: NOT FOUND (shutil.which -> None)' in out: miss.insert(0, 'python')
