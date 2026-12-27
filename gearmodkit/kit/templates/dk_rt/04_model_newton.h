@@ -172,6 +172,21 @@
             for (int i = M - 1; i >= 0; --i) { double acc = X[i * nr + col]; for (int j = i + 1; j < M; ++j) acc -= A[i * M + j] * X[j * nr + col]; X[i * nr + col] = acc / A[i * M + i]; }
             for (int i = 0; i < M; ++i) X[i * nr + col] *= eqc[i];
         }
+        // One refinement step, residual in double-double: the states carry 2K x (rail volts, DC flux of a class-A output transformer), so the 1e-8 that plain LU leaves on a node matrix
+        // with K near 1 walked the output 3e-5 V off its DC point (1176LN). Same step in dk_engine.py set_fs(). Off the audio thread, like rebuild().
+        for (int col = 0; col < nr; ++col) {
+            for (int i = 0; i < M; ++i) {
+                double hi = col == 0 ? bu[i] : col == 1 ? bdc[i] : col < 2 + ns ? Um[i * ns + (col - 2)] : col < 2 + ns + nv ? NiM[i * nv + (col - 2 - ns)] : bec[i], lo = 0.0;
+                for (int j = 0; j < M; ++j) {
+                    const double a = -(G[i * M + j] + K * Cd[i * M + j]); if (a == 0.0) continue;
+                    const double x = X[j * nr + col], p = a * x, e = std::fma(a, x, -p), t = hi + p, z = t - hi;
+                    lo += ((hi - (t - z)) + (p - z)) + e; hi = t;
+                }
+                refr[i] = hi + lo;
+            }
+            solveRhs(refr.data(), refx.data());
+            for (int i = 0; i < M; ++i) if (std::isfinite(refx[i])) X[i * nr + col] += refx[i];
+        }
     }
 
     void rebuild(double Kval) noexcept {
