@@ -100,7 +100,23 @@ def _how_to_make(kind, rel, body, cfg, ledger):
     return f'gmk.py curve-check {(cfg.get("lib") or ["<models.lib>"])[0]} {m.group(1) if m else "<MODEL>"} {m.group(2) if m else "<data.csv>"} --kind {k.group(1) if k else "<kind>"} --out {rel}'
 
 
-def _run_gmk_cmd(cmdline, root, timeout, accepted=False, kind=None, env=None):
+def _with_decisions(argv, decisions):
+    """Strip any existing --decisions flags from argv, then append --decisions <decisions> when decisions is set (CLI only; never env vars)."""
+    out = []
+    it = iter(argv)
+    for tok in it:
+        if tok == '--decisions':
+            next(it, None)
+        elif tok.startswith('--decisions='):
+            continue
+        else:
+            out.append(tok)
+    if decisions:
+        out += ['--decisions', decisions]
+    return out
+
+
+def _run_gmk_cmd(cmdline, root, timeout, accepted=False, kind=None, env=None, decisions=None):
     """-> (output, err). A re-run that returns != 0 is an error; the one exception is an ACCEPTed evidence, whose re-run must end with its failing verdict (rc 1, no crash). Only `python3 -I <kit>/gmk.py {audit-4b|dk verify-cpp}` is executed; the gmk.py path becomes THIS kit's.
     kind 'anchor' / 'curve': only `gmk.py anchor` / `gmk.py curve-check`; the output is read, the stored file is never written over."""
     clean = re.sub(r'\s+\(.*\)\s*$', '', cmdline)
@@ -116,6 +132,7 @@ def _run_gmk_cmd(cmdline, root, timeout, accepted=False, kind=None, env=None):
         perrs = check_audit4b_product_paths(clean, root)
         if perrs: return None, '; '.join(perrs)
     argv[2] = GMK
+    argv = _with_decisions(argv, decisions if kind != 'curve' else None)
     with tempfile.TemporaryDirectory(prefix='gmk_freeze_') as td:
         out_f = os.path.join(td, 'curve.txt')
         if kind == 'curve': argv += ['--out', out_f]                 # its numbers go to a file
@@ -144,7 +161,7 @@ def _rows(body):
     return '\n'.join(out)
 
 
-def _rerun_cpu(cmdline, root, timeout, env=None):
+def _rerun_cpu(cmdline, root, timeout, env=None, decisions=None):
     """`g++ ... && ./<bin>` OR `python3 -I <kit>/gmk.py os-pick --cpu-only --dsp <dsp>` -> fresh stdout. Paths stay inside Project."""
     c = re.sub(r'\s+\(.*\)\s*$', '', cmdline.strip())
     try: av0 = shlex.split(c)
@@ -157,7 +174,7 @@ def _rerun_cpu(cmdline, root, timeout, env=None):
         cpu_ev = os.path.join(root, 'evidence', 'cpu_product.txt')
         saved = pathlib.Path(cpu_ev).read_bytes() if os.path.isfile(cpu_ev) else None
         try:
-            r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', '--cpu-only', '--dsp', av0[6]],
+            r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', '--cpu-only', '--dsp', av0[6], *(['--decisions', decisions] if decisions else [])],
                                cwd=root, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
             if r.returncode != 0: return None, 'os-pick --cpu-only failed: ' + (r.stderr or r.stdout)[-200:]
             return r.stdout, None
@@ -215,7 +232,7 @@ def _uncited_bridge(root, cited, stamp, ledger=''):
     return (out, op, []) if None not in secs and sum(secs) <= CHEAP_S else (out, op[:1], op[1:])
 
 
-def _rerun_ospick(fp, root, timeout, env=None):
+def _rerun_ospick(fp, root, timeout, env=None, decisions=None):
     """-> error text or None. Same command as stored, only the chosen OS, result to a temp file; the product CPU is not touched here."""
     body = read_text(fp); cmdl = _cmd_of(body)
     if not cmdl: return 'no `# cmd` line (cannot be re-run, so it proves nothing)'
@@ -230,14 +247,15 @@ def _rerun_ospick(fp, root, timeout, env=None):
         i = av.index('--dsp'); vi, vo = bridge_vfs(os.path.join(root, av[i + 1])); av[i:i + 2] = ['--vfs-in', repr(vi), '--vfs-out', repr(vo)]
     tf = tempfile.NamedTemporaryFile(suffix='.txt', delete=False); tf.close()
     try:
-        r = subprocess.run([sys.executable, '-I', GMK, 'os-pick', *av, '--os-list', osn, '--save', tf.name], cwd=root, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+        cmd_os = _with_decisions([sys.executable, '-I', GMK, 'os-pick', *av, '--os-list', osn, '--save', tf.name], decisions)
+        r = subprocess.run(cmd_os, cwd=root, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
     except subprocess.TimeoutExpired: return f'timeout {timeout:g}s'
     finally: os.unlink(tf.name)
     if r.returncode != 0 or not any(l_ == want or l_.startswith(want + ' in') for l_ in r.stdout.splitlines()): return f'fresh os-pick does not confirm --os {osn}: ' + ' '.join((r.stdout + r.stderr).split())[-160:]
     return None
 
 
-def _rerun_wrapper(fp, root, timeout, build=True, env=None):
+def _rerun_wrapper(fp, root, timeout, build=True, env=None, decisions=None):
     """plugin = Engine, measured again by this kit's wrapper_check.py -> (True, what was run) | (False, 'reason\\nmore lines') | (None, reason) = needs a build and build=False. Nothing in the Project is written."""
     from gmk.admin import find_juce
     from gmk.gate.wrapper_gate import SAME, _validate_wrapper, how_to
@@ -254,7 +272,7 @@ def _rerun_wrapper(fp, root, timeout, build=True, env=None):
         except ValueError: pass                                                              # Windows: two drives
     if dsp.split('/')[0] == '..' or not os.path.isfile(os.path.join(root, dsp, 'CMakeLists.txt')): return False, f'refused to re-run (only wrapper_check.py <dsp folder of the Project>): {cmdl[:100]}; {how}'
     def run(*a):
-        try: return subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py'), *a, '--root', '.'], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=3 * timeout, env={**(env if env is not None else os.environ), 'GMK_TIMEOUT': f'{timeout:g}'})
+        try: return subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py'), *a, '--root', '.', *(['--decisions', decisions] if decisions else [])], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=3 * timeout, env={**(env if env is not None else os.environ), 'GMK_TIMEOUT': f'{timeout:g}'})
         except subprocess.TimeoutExpired as e: return subprocess.CompletedProcess(e.cmd, 1, f'FAIL did not finish in {3 * timeout:g} s', '')
     vst = lambda b: re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', b, re.M)
     r = run(dsp, '--no-build'); said = 'callback_rt run again, not built again: {} still has the recorded sha256'.format(', '.join(n for n, _ in vst(old)))
@@ -308,13 +326,15 @@ def cmd_freeze(a):
             print('freeze      FAIL check --release does not pass: nothing was re-run (--all re-runs the evidence anyway)\n=> NOT FROZEN (1)'); sys.exit(1)
     cited = [m.group(1) for m in re.finditer(r'^bằng chứng\s+(\S+)', r.stdout, re.M)]
     dec, _ = find_ledger(root, given)
-    child_env = {**os.environ, 'GMK_DECISIONS': os.path.abspath(dec)} if (given and dec) else None
+    dec_arg = os.path.abspath(dec) if (given and dec) else given
+    child_env = None
     ledger = read_text(dec) if dec else ''
     cfg = gate_cfg(ledger) if ledger else {}
     part = _is_partitioned_dsp(root, cfg)
     seen = 0
     have = {os.path.normpath(c) for c in cited}; cited += [f for f in _verified_curves(root, cfg, ledger) if os.path.normpath(f) not in have]
-    extra, op_fs, op_no = _uncited_bridge(root, cited, parse_dsp_stamp(dsp_stamp_line(root, given)), ledger)
+    cur_stamp = parse_dsp_stamp(dsp_stamp_line(root, given))
+    extra, op_fs, op_no = _uncited_bridge(root, cited, cur_stamp, ledger)
     kinds = {rel: _kind(rel, root) for rel in cited + extra}
     todo = [rel for rel in cited + extra if kinds[rel]] + [os.path.relpath(f, root) for f in op_fs]
     wraps = [os.path.relpath(f, root).replace(os.sep, '/') for f in wrapper_files(root)]; todo += wraps
@@ -332,7 +352,7 @@ def cmd_freeze(a):
             bad.append(f'{bn}: no `# cmd` line, so it proves nothing; measure it: {_how_to_make(stem, rel, old, cfg, ledger)}'); lines.append(f'{bn:44s} FAIL no # cmd'); continue
         if not cmdl: bad.append(f'{bn}: no `# cmd` line (cannot be re-run, so it proves nothing)'); lines.append(f'{bn:44s} FAIL no # cmd'); continue
         if stem == 'cpu':
-            fresh, err = _rerun_cpu(cmdl, root, limit(fp), env=child_env)
+            fresh, err = _rerun_cpu(cmdl, root, limit(fp), env=child_env, decisions=dec_arg)
             if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
             es = _validate_cpu(fresh, bn)
             ov = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', old)]; nv = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', fresh)]
@@ -346,7 +366,7 @@ def cmd_freeze(a):
             lines.append(f'{bn:44s} ' + ('MATCH cpu ' + '/'.join(f'{x:g}%' for x in nv) if not es else 'FAIL ' + es[0][:90]))
             bad += es; continue
         accepted = _has_valid_accept(fp, ledger)
-        fresh, err = _run_gmk_cmd(cmdl, root, limit(fp), accepted, stem, env=child_env)
+        fresh, err = _run_gmk_cmd(cmdl, root, limit(fp), accepted, stem, env=child_env, decisions=dec_arg)
         if err and measured: err += ' (run its `# cmd` in the Project and fix what it says)'
         if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
         es = [] if measured else (_validate_verify_cpp(fresh, bn, is_partitioned=part, accepted=accepted, shipped_dk_headers=_generated_dk_headers(root, cfg), root=root) if stem == 'verify_cpp'
@@ -360,6 +380,8 @@ def cmd_freeze(a):
             if o_ and n_ and o_.group(1) != n_.group(1): es.append(f'{bn} netlist sha differs from the fresh run ({o_.group(1)} vs {n_.group(1)})')
         so, sn = parse_dsp_stamp(old), parse_dsp_stamp(fresh)
         if so is not None and sn is not None and so != sn: es.append(f'{bn} dsp stamp differs from the fresh run (evidence made on other source)')
+        elif so is not None and cur_stamp is not None and so != cur_stamp: es.append(f'{bn} dsp stamp differs from the DSP source on disk')
+        elif sn is not None and cur_stamp is not None and sn != cur_stamp: es.append(f'{bn} fresh run dsp stamp differs from the DSP source on disk')
         if measured:                                          # exact calculations: 1 %; a curve-check file holds its numbers in `#` lines
             plain = lambda b: '\n'.join(l.lstrip('# ') for l in b.splitlines() if not l.startswith('# cmd') and (stem == 'curve' or not l.startswith('#')))
             drift, n = compare(plain(old), plain(fresh), 0.01, 0.01)
@@ -368,12 +390,12 @@ def cmd_freeze(a):
         lines.append(f'{bn:44s} ' + (f'MATCH {n} rows (tol {"1 %" if measured else f"{TOL:g}"})' if not es else 'FAIL ' + es[0][:100]))
         bad += [f'{bn}: {e} (run its `# cmd` again, it saves the measured numbers)' if measured else e for e in es]
     for rel in wraps:
-        fp = os.path.join(root, rel); bn = os.path.basename(rel); ok, say = _rerun_wrapper(fp, root, to if fixed else max(3600.0, limit(fp)), build=not bad, env=child_env); say, *more = say.split('\n')
+        fp = os.path.join(root, rel); bn = os.path.basename(rel); ok, say = _rerun_wrapper(fp, root, to if fixed else max(3600.0, limit(fp)), build=not bad, env=child_env, decisions=dec_arg); say, *more = say.split('\n')
         lines += [f'{bn:44s} ' + {True: 'MATCH ', False: 'FAIL ', None: 'NOT RUN '}[ok] + say, *more]
         if ok is False: bad.append(f'{bn}: {say}')
     for op_f in op_fs:
         if bad: break
-        err = _rerun_ospick(op_f, root, max(3 * to, limit(op_f)), env=child_env); bn = os.path.basename(op_f)
+        err = _rerun_ospick(op_f, root, max(3 * to, limit(op_f)), env=child_env, decisions=dec_arg); bn = os.path.basename(op_f)
         lines.append(f'{bn:44s} ' + (f'FAIL {err[:100]}' if err else 'MATCH (fresh NMR under the limit at the same OS)'))
         if err: bad.append(f'{bn}: {err}')
     if seen == 0: bad.append('no verify_cpp / audit4b / cpu evidence cited, nothing to re-run')

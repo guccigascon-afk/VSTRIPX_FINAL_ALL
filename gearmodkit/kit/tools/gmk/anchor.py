@@ -515,7 +515,7 @@ def evaluate_anchor(net, targets_path, opt):
 def _resolve_root_defaults(opt):
     """fill --models/--map/--board from ## Gate"""
     root = opt['--root']
-    dec, _ = find_ledger(root, None)
+    dec, _ = find_ledger(root, opt.get('--decisions'))
     if not dec:
         return
     cfg = gate_cfg(open(dec, encoding='utf-8', errors='replace').read())
@@ -679,7 +679,7 @@ def _cmd_in_root(argv, root):
 def cmd_anchor(a):
     """gmk.py anchor <net> [<net2> ...] --targets targets.tsv [--root DIR] [--board B] [--models L] [--map M]
                  [--set S] [--close C] [--gnd 0V,GND] [--in A[,B]] [--out C[,D]] [--load L] [--rs 0] [--core on|off]
-                 [--save evidence/anchor_main.txt] [--json]
+                 [--save evidence/anchor_main.txt] [--decisions FILE] [--json]
     gmk.py anchor fit-physical <net> --targets targets.tsv --bounds K=lo:hi[,K2=lo2:hi2] [--maxiter 30] [the options above except --save]
     gmk.py anchor specs [--ocr] [--root DIR]   the numbers the maker prints (response, distortion, gain, levels) as rows of targets.tsv, before the netlist
     Layer 5 External Reality Anchor: check netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets
@@ -701,7 +701,7 @@ def cmd_anchor(a):
     opt = {
         '--targets': None, '--root': '.', '--board': None, '--models': None, '--map': '',
         '--set': '', '--close': '', '--gnd': '0V,GND', '--in': None, '--out': None,
-        '--load': '', '--rs': '0', '--core': 'on', '--save': None,
+        '--load': '', '--rs': '0', '--core': 'on', '--save': None, '--decisions': None,
     }
     for k in opt:
         if k in a:
@@ -733,7 +733,7 @@ def cmd_anchor(a):
 
     net_sha = sha(net, 8)
     tgt_sha = sha(tpath, 8) if os.path.isfile(tpath) else 'missing'
-    stamp = dsp_stamp_line(opt['--root'])
+    stamp = dsp_stamp_line(opt['--root'], opt['--decisions'])
     # relative to --root, not basename: one name in two folders is two targets
     tgt_rel = os.path.relpath(os.path.abspath(tpath), os.path.abspath(opt['--root'])).replace('\\', '/')
     hdr = [

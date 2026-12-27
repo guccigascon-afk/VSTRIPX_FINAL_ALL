@@ -95,6 +95,8 @@ def cmd_doctor(a):
     wpd = next((d for d in (os.environ.get('WPD_DIR'), os.path.expanduser('~/WebPlotDigitizer')) if d and os.path.isfile(os.path.join(d, 'scripts', 'digitize', 'cli.js'))), None)
     node = shutil.which('node'); out.append(f'digitizer (WebPlotDigitizer): {wpd or "NOT FOUND (env WPD_DIR, ~/WebPlotDigitizer)"} | node: {node or "NOT FOUND"}')
     probe_summary.append('digitizer=' + ('OK' if wpd and node else 'MISSING'))
+    opt_line = f'optional: dawdreamer={"OK" if importlib.util.find_spec("dawdreamer") else "MISSING (optional)"} universal-netlist={"OK" if (shutil.which("universal-netlist") or importlib.util.find_spec("universal_netlist")) else "MISSING (optional)"}'
+    out.append(opt_line)
     extra = linux_missing() if platform.system() == 'Linux' and not is_windows() else []
     if highway.problems(highway.cache_dir()): extra.append(('highway', '`gmk.py highway fetch` (một lần, cần mạng; chỉ gear có đèn cần: tầng đèn nhẹ CPU 4-6 lần)'))
     out += [f'{m}: MISSING -> {h}' for m, h in extra]; probe_summary += [f'{m}=MISSING' for m, _ in extra]
@@ -119,6 +121,7 @@ def cmd_doctor(a):
           + ('' if explicit_root else ' | no --root: nothing written to ./evidence; pass --root <Project> to record evidence there'))
     if probe_summary:
         print('toolchain: ' + ', '.join(probe_summary))
+    print(opt_line)
     miss = [m for m in ('ngspice', 'cmake', 'pluginval', 'juce', 'digitizer') if f'{m}=MISSING' in probe_summary]
     if 'g++=MISSING' in probe_summary and (('msvc=MISSING' in probe_summary) if is_windows() else 'clang++: NOT FOUND (shutil.which -> None)' in out): miss.insert(1, 'g++')
     if 'python3: NOT FOUND (shutil.which -> None)' in out and 'python: NOT FOUND (shutil.which -> None)' in out: miss.insert(0, 'python')

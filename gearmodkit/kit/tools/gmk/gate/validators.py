@@ -462,6 +462,8 @@ def _validate_pluginval(body, bn, root=None):
     errs = []
     if not (re.search(r'Strictness level:\s*10\b', body) and re.search(r'^SUCCESS\s*$', body, re.M)):
         errs.append(f'{bn} missing pluginval strictness 10 SUCCESS')
+    if re.search(r'Skipping vst3 validator', body, re.I):
+        errs.append(f'{bn} pluginval skipped vst3 validator: re-run with --vst3validator <path>')
     failed_lines = [l.strip() for l in body.splitlines()
                     if re.search(r'\bFAILED\b', l) and not re.search(r'\b0\s+FAILED\b', l)]
     if failed_lines:

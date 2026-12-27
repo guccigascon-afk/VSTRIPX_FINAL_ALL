@@ -43,11 +43,25 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
         two = list(P.values())[:2]
         if rcl(typ) and len(P) == 2: el.append((rcl(typ), ref, *two, v))
         elif typ in ('RHEOSTAT', 'TRIMMER') and len(P) == 2:
-            x = 1.0 if '@' in val else knob(ref, 0.5)
-            el.append(('R', ref, *two, max(v * x, RW)))
+            if '@' in val:
+                tot = check_sync.si(val.split('@')[0])
+                r_set = check_sync.si(val.split('@')[-1])
+                if tot is None or tot <= 0 or r_set is None:
+                    raise SystemExit(f'FAIL {ref}: unreadable value {val}')
+                if r_set < 0 or r_set > tot:
+                    raise SystemExit(f'FAIL {ref}: wiper value {r_set:g} outside [0, {tot:g}] in {val}')
+                el.append(('R', ref, *two, max(r_set, RW)))
+            else:
+                x = knob(ref, 0.5)
+                el.append(('R', ref, *two, max(v * x, RW)))
         elif typ in ('POT', 'TRIMMER') and {'HI', 'W', 'LO'} <= set(P):
             tot = check_sync.si(val.split('@')[0])
-            x = v / tot if '@' in val else knob(ref, 0.5)
+            if '@' in val:
+                if tot is None or tot <= 0 or v < 0 or v > tot:
+                    raise SystemExit(f'FAIL {ref}: wiper value {v:g} outside [0, {tot if tot is not None else "?"}] in {val}')
+                x = v / tot
+            else:
+                x = knob(ref, 0.5)
             el += [('R', ref + '.LO', P['LO'], P['W'], max(tot * x, RW)), ('R', ref + '.HI', P['W'], P['HI'], max(tot * (1 - x), RW))]
         elif typ == 'SWITCH':
             p = pos(ref, 'MID')
