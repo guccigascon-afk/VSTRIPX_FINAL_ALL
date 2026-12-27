@@ -70,16 +70,16 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 | Gap | Nghe ra? (lệnh) | Dây chuyền (bậc: nguồn → có gì) | Đang dùng | Trạng thái |
 |---|---|---|---|---|
 | Q1 2N5457, VGS(off) từng con | `spice ac --sens 20%`: 12,7 dB khi để nguyên R59; quy trình chỉnh R59 (giảm đúng 1 dB) khử phần này | 6: datasheet onsemi trang 4 Fig. 3 → đường mẫu -1,2 V | VTO -1,2516 (bậc 6), R59 = 506 ohm | mở: đường GR theo điều khiển phụ thuộc con FET, không có số đo của con thật |
-| T1 O-12: Lm, DCR, rò | --sens 20%: Lm dưới Bỏ qua, DCR 0,12 dB: GHI | 1: catalogue UTC 1962-3 trang 19 → 30 đến 20000 Hz ± 1 dB, 12 ohm; bảng UTC (bunkerofdoom) → 45 ohm | Lm 3,1 H, 12/45 ohm, K 0,9999 | đóng ở 1 kHz và đáp tuyến; bão hòa lõi: mở |
-| T2 UA-5002: Lm, DCR, rò, tỉ số cuộn emitter | --sens 20%: Lm 0,091 dB, DCR 0,098 dB: BỎ QUA | 3: bản sao Kraftwerk, UTM; 2: Delatsch đo máy gỡ ra → 20:1 | Lm 2,3 H, 35 ohm, 20:1 | đóng ở đáp tuyến; bão hòa lõi T2_SAT: mở, không nguồn nào in V·s hay THD ở 50 Hz |
-| 2N3707 (Q7 đến Q10) và Q5 | IS, BF, VAF ± 20 %: BỎ QUA | 6: TI 1973 không có đường cong; 2: điện áp in của một máy | thẻ thế BC546B, VBE hạ 66 mV theo Q7, Q9; Q5 hFE 100 | đóng: D2 2N3707 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
+| T1 O-12 (`T1_K`): Lm, DCR, rò | `spice ac --sens 20%`: `T1_K` và Lm dưới BỎ QUA (< 0,1 dB), DCR 0,12 dB: GHI | 1: catalogue UTC 1962-3 trang 19 → 30–20000 Hz ± 1 dB, 12 ohm; bảng UTC (bunkerofdoom) → 45 ohm; Sowter 1260 (`sowter_1260_specs`, `sowter_1260_plot`: Lp=9 H, DCR=91 ohm, L_leak=1,1170 mH, 26 điểm AP) | Lm 3,1 H, 12/45 ohm, `T1_K` UNVERIFIED 0,99993794 | đóng ở 1 kHz và đáp tuyến (`T1_K` UNVERIFIED: BỎ QUA); bão hòa lõi: mở |
+| T2 UA-5002 (`T2_K`): Lm, DCR, rò, tỉ số cuộn emitter | `spice ac --sens 20%`: `T2_K` (từ BOUND 0,9999 tới 0,9995), Lm 0,091 dB, DCR 0,098 dB đều BỎ QUA (< 0,1 dB) | 3: đã mở tìm đồ thị ở Kraftwerk 5002K (`kraft-werk.tech/catalog-page/5002k-600-600`, 600:600, Lp≈2,3 H @100 Hz, DCR 54/54 ohm, CRGO M6 EI-57, phẳng 20 Hz–20 kHz), Kraftwerk 5002-A (`S004`), UTM3502; 2: Delatsch (`S002`) → 20:1, không nguồn nào in đồ thị AP/rò | Lm 2,3 H, 35 ohm, 20:1, `T2_K` BOUND 0,9999 | đóng ở đáp tuyến (`T2_K` BOUND: `ac --sens` BỎ QUA); bão hòa lõi T2_SAT: mở, không nguồn nào in V·s hay THD ở 50 Hz |
+| `2N3707` (Q2, Q3, Q7–Q10) và `2N3707_LOW` (Q5) | `spice ac --sens 20%`: IS, BF, VAF ± 20 % của `2N3707` và `2N3707_LOW` đều BỎ QUA (< 0,1 dB); `op-compare` 22/22 PASS (`WHTBLK +2,1178 V`, `Q5B +3,3728 V`) | 6: thẻ `Q2N3707` chuẩn National Semiconductor / WCP52 (`Bf=535,1`, `Vce(sat)=0,0906 V`, `fT=141,72 MHz`; TI/Central Semi `hFE=100–400 @0,1 mA`); R-10743 ghi chú 1 (`Q5` hFE < 250) | `2N3707` (`Bf=535,1`) và `2N3707_LOW` (`Bf=200`) | đóng: D2 `2N3707` và `2N3707_LOW` UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, BỎ QUA; không còn PROXY) |
 | 2N3053 nóng (Q6 1,4 W) | BF, IS, VAF ± 20 %: BỎ QUA | 6: RCA File 432 Fig. 7, 9, đường 125 °C, số hóa bằng WebPlotDigitizer | thẻ 125 °C, lệch tối đa 14,7 % | đóng: D2 2N3053 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
 | 1N914 (CR1) | đổi sang MBR0520L: `ear` không có dòng nào trên Bỏ qua | 6: Vishay | thẻ của kit | đóng: D2 1N914 UNVERIFIED: dưới ngưỡng (`spice thd` + `ear`, results/swap_swap_cr1.csv) |
 | FDH333 (CR2, CR3) | đổi sang 1N4148: ngưỡng nén dời, GR sâu thêm 1,0 dB, `ear` SỬA | 6: MMBD1501 Fig. 3, 4 (Process 1M), không có đường cong của chính FDH333 | thẻ khớp lệch tối đa 22 % | mở: D2 FDH333 UNVERIFIED: NGHE RA (`spice gr`, `spice thd` + `ear`, results/swap_swap_fdh.csv) |
 | 2N5457 (Q1) | xem dòng Q1 đầu bảng | 6: onsemi Fig. 3 | thẻ mẫu -1,2 V, `curve-check` trung vị 3,10 % | mở: D2 2N5457 UNVERIFIED: NGHE RA (`spice ac --sens 20%`, VTO 12,7 dB trước khi chỉnh R59) |
 | 2N3391 | BF, IS, VAF ± 20 %: BỎ QUA | 6: PN100A Fig. 1, 4 | hFE 414 (khớp Q4C, trong 250 đến 500) | đóng: D2 2N3391 UNVERIFIED: dưới ngưỡng (`spice ac --sens 20%`, < 0,1 dB) |
 | Ngưỡng từng nấc của Rev D | chưa đo được: hãng chỉ in cho SN 7652+ (đầu vào op-amp) | 4: UREI SN 7652+ trang 2 | chưa dùng làm đích | mở |
-| CPU của bản 8x: 15 kHz ở 0,5 FS vượt 95 % một nhân | có: máy yếu sẽ rè | nấc ALL (UA 2009, trang PDF 22, "About All-Button Mode") cần 8x ở 0 dBFS; bốn cách nhẹ hơn đều trượt NMR ở nấc đó, `--cut` bị kit từ chối | 8x | mở: gate CPU FAIL. Đường kit in ra: chặn mức ở -0,7 dBFS (-19,69 dBu) thì 4x đạt; đó là hạ mức thử, để người quyết |
+| CPU của bản 8x: 15 kHz ở 0,5 FS vượt 95 % một nhân | có: máy yếu sẽ rè | M2 runtime (`gmk_dk_runtime.h` `367904a8`, `nl=12` SIMD 12-port) hạ CPU 8x xuống 78,30 % @ 48k / 81,05 % @ 192k ≤ 95 %; thử đổi Q5→Q7 bị `os-pick` bác ở nấc ALL (+9,3 dB NMR), nên giữ `--linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9` | 8x M2 (`nl=12`, Q5 hằng) | cần chạy lại chuỗi devbox (`dk bridge` + `os-pick` + `audit-4b` + `cpu-only` + `hph` + `pluginval --vst3validator`) với Q5 hằng |
 | Nhả hai chặng: giữ nén 1 s thì nhả 0,55 đến 3,3 s, giữ 0,1 s thì từ 87 ms; hãng in 50 ms đến 1,1 s | có | 1: sổ tay không in độ dài xung thử; C9 .22u nạp qua R6 + R7 4,4M | theo mạch | mở: ĐOÁN là điều kiện đo của hãng khác |
 | Bão hòa lõi T1 (bản sao Ko12: +8 dBm cho 2 % ở 30 Hz) | chưa đo; T1 làm việc dưới -19 dBu khi Input hết cỡ | 3: Kraftwerk Ko12, `sources/search_log.tsv` | không mô hình | mở |
 
@@ -89,7 +89,7 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 
 | Ref | Cũ → mới | Pin | Lý do / nguồn |
 |---|---|---|---|
-| Q5 | 2N3707 → 2N3707_LOW | — | R-10743 ghi chú 1: Q5 và Q6 ghép hFE thấp với cao; hFE 100 = giới hạn dưới của TI (ds_ti_2n3707) |
+| Q5 | 2N3707 → 2N3707_LOW | — | R-10743 ghi chú 1: Q5 và Q6 ghép hFE thấp với cao; Bf=200 (< 250 theo R-10743 ghi chú 1; TI/Central Semi hFE 100–400; 22/22 op-compare PASS, WHTBLK +2,1178 V) |
 | R59 | 2k → 2k@506 | — | Q bias: vặn tới khi đầu ra giảm 1 dB (UREI SN 7652+ trang 20, PDF 23; UA 2002 trang 5); mô hình giảm 0,9 dB |
 | R86 | 100 → 100@30 | — | BOM ghi DISTORTION TRIM; 500 Hz, -30 dBu, vặn tới méo nhỏ nhất (sources/ev/S014.txt, trang hiệu chỉnh Hairball): H2 thấp nhất ở 30 ohm |
 
@@ -123,7 +123,7 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 
 - Kết quả: đáp tuyến trùng R4 ở ba vị trí đối xứng (`evidence/r5_same_as_r4.txt`); núm đổi gain plugin 29,12 thành 44,27 dB (`work/logs`, probe_gain2)
 - Bằng chứng DSP: `evidence/audit_diff.txt`, `evidence/verify_cpp.txt`, `evidence/anchor_main.txt`, `evidence/os_pick_UA1176LN_R5_IN_OUT_ALL-OFF-R12-R20-R4-R8_9f7a81c2.txt`, `evidence/audit4b.txt`, `evidence/audit4b_pots.txt`, `evidence/cpu_product.txt`, `evidence/wrapper.txt`, `evidence/pluginval.txt`, `evidence/hph.txt`
-- CPU chưa đạt: 15 kHz ở 0,5 FS, stereo, 111 % một nhân lúc máy rảnh (Xeon 2,1 GHz), giới hạn của gate là 95 %. Không hạ mức thử, không bỏ nấc ALL
+- Trạng thái M2 (`93ad284`): runtime `gmk_dk_runtime.h` (`367904a8`) hạ CPU 8x `nl=12` xuống 78,30 % @ 48k / 81,05 % @ 192k (≤ 95 %) và `wrapper_check.py` xác nhận `JUCE callback alloc=0 free=0`. Lưu ý: bản thử `--linearize CR1,Q14,Q2,Q3,Q7,Q8,Q9` bị `os-pick` bác ở nấc ALL (+9,3 dB NMR), nên cần giữ `--linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9` khi chạy lại chuỗi phát hành trên devbox (có `hph` GLIBC ≥ 2.38 và `vst3validator`)
 - Phương án đã bỏ: giữ R4 (núm chết)
 
 ## CPU (mỗi phiên bản DSP, cùng máy)
@@ -132,7 +132,8 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 |---|---|---|---|---|
 | 8x đủ mạch (trước tối ưu) | R5 | 122 đến 329 % một kênh (bản R3) | `dk verify-cpp` CPU, 1 kHz, `work/logs/25132345_vcpp_try.log` | -142 dB trở xuống so với Python DK |
 | 4x, hằng CR1 Q14 Q2 Q3 Q5 Q8 Q9 | R5 | stereo 29 / 36 / 64 / 80 % @ 48k (0,05 FS / 0,5 FS / clip / 15 kHz) | `os-pick --cpu-only` | os-pick: nấc ALL NMR +4,0 dB, trượt; năm nấc kia đạt |
-| **8x, cùng bộ hằng (đang giao)** | R5 | stereo 58 / 61 / 83 / 125 % @ 48k | `os-pick --cpu-only`, `evidence/cpu_product.txt` | os-pick sáu nấc đạt, xấu nhất ALL -0,4 dB |
+| 8x, bộ hằng cũ (Q5 hằng, trước M2) | R5 | stereo 58 / 61 / 83 / 125 % @ 48k | `os-pick --cpu-only` (trước M2) | os-pick sáu nấc đạt, xấu nhất ALL -0,4 dB |
+| 8x, M2 runtime, hằng CR1 Q14 Q2 Q3 Q7 Q8 Q9 (đã loại) | R5 | stereo 41,5 / 42,0 / 51,5 / 78,3 % @ 48k (81,05 % @ 192k) | `os-pick --cpu-only --dsp dsp`, `evidence/cpu_product.txt` | verify-cpp -131,2 đến -159,2 dB; **os-pick nấc ALL NMR +9,3 dB, trượt (loại, quay về hằng Q5)** |
 | 8x, thêm hằng Q10 | R5 | 49 / 50 / 65 / 95 % @ 48k | như trên | nấc ALL NMR +2,4 dB, trượt |
 | 8x, thêm hằng Q7 Q10 | R5 | 35 / 36 / 46 / 73 % @ 48k | như trên | nấc ALL NMR +5,3 dB, trượt |
 
