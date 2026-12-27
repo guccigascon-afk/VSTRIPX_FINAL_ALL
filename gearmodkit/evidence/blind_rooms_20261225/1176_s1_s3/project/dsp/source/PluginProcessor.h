@@ -22,7 +22,7 @@ public:
  bool hasEditor() const override{return true;}
  juce::AudioProcessorEditor* createEditor() override{return new juce::GenericAudioProcessorEditor(*this);}
  int getNumPrograms() override{return 1;}int getCurrentProgram() override{return 0;}
- void setCurrentProgram(int) override{}const juce::String getProgramName(int) override{return {};}
+ void setCurrentProgram(int) override{}const juce::String getProgramName(int) override{return "Default";}
  void changeProgramName(int,const juce::String&) override{}
  void getStateInformation(juce::MemoryBlock&) override;void setStateInformation(const void*,int) override;
  juce::AudioProcessorParameter* getBypassParameter() const override{return state.getParameter("bypass");}
