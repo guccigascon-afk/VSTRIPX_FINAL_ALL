@@ -1,0 +1,37 @@
+product: dsp Engine @ 48000 Hz, latency 69 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_RV1': 1, 'pot_RV2': 1, 'config': 1}
+# cmd: python3 -I ../../../kit/tools/gmk.py audit-4b netlist/SSL_GBUS_R2.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --dsp dsp --set RV1=1,RV2=1,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI --params '{"config":1,"pot_RV1":1,"pot_RV2":1}' --levels -10 --f 1000 --sec 0.25
+# netlist netlist/SSL_GBUS_R2.net sha256 26d96694
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=fa48a073 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=776304c2 spice/models.lib=65f8ec32
+Oracle config: board None | --set RV1=1,RV2=1,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI | --load - | --rs 0 | --close - | core on | product controls {"config":1,"pot_RV1":1,"pot_RV2":1}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -10 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.31 ear | A /tmp/gmk_4b_m17i49o8/oracle_4a_0.wav | B /tmp/gmk_4b_m17i49o8/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)           -102.6 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -123.0 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.31 ear | A /tmp/gmk_4b_m17i49o8/oracle_4a_0_lp.wav | B /tmp/gmk_4b_m17i49o8/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)           -102.6 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -123.0 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.31 ear | A /tmp/gmk_4b_m17i49o8/oracle_4a_0.wav | B /tmp/gmk_4b_m17i49o8/product_4b_0.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2   -119.2 /  -119.2 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -88.4 /   -88.4 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -131.5 /  -131.5 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -134.9 /  -135.0 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -138.4 /  -138.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -140.8 /  -139.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -142.6 /  -142.8 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -144.3 /  -147.1 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -153.5 @952 Hz /  -153.2 @952 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -173.4 @23496 Hz /  -168.1 @20704 Hz dBc
+=> BỎ QUA
+THD -10 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+# took 96 s
+WARN configs: the product has R2, R4, R10; this run covers R4 only (not R2, R10): --config "A=..;B=.." covers all

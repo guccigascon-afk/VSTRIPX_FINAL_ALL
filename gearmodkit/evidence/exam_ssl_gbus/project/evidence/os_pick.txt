@@ -1,0 +1,47 @@
+# cmd: python3 -I ../../../kit/tools/gmk.py os-pick netlist/SSL_GBUS_R2.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --config 'R2=RV1=0.75,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO;R4=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI;R10=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO' --os-list 2,4
+# gmk 0.16.31 os-pick | netlist netlist/SSL_GBUS_R2.net sha256 26d96694
+--- config R2: --set RV1=0.75,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+os-pick: building and measuring the product at 2x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+os-pick netlist/SSL_GBUS_R2.net: NMR limit 0 dB, host 48000 Hz, V/FS 1/1, levels [-18.0, 0.0] dBFS ([-18.79, -0.79] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RV1=0.75,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO ; SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO,RV1=1,RV2=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR   -12.3 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.79 dBu, SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO,RV1=1,RV2=1) | +6 dBFS stable | CPU 155.86 % | PASS
+--- config R4: --set RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+os-pick: building and measuring the product at 2x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+os-pick netlist/SSL_GBUS_R2.net: NMR limit 0 dB, host 48000 Hz, V/FS 1/1, levels [-18.0, 0.0] dBFS ([-18.79, -0.79] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI ; SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI,RV1=1,RV2=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR   -12.3 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.79 dBu) | +6 dBFS stable | CPU 142.30 % | PASS
+--- config R10: --set RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+os-pick: building and measuring the product at 2x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+os-pick netlist/SSL_GBUS_R2.net: NMR limit 0 dB, host 48000 Hz, V/FS 1/1, levels [-18.0, 0.0] dBFS ([-18.79, -0.79] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO ; SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO,RV1=1,RV2=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR   -12.3 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.79 dBu) | +6 dBFS stable | CPU 140.37 % | PASS
+config R2  : --os 2
+config R4  : --os 2
+config R10 : --os 2
+--- config R2
+auto-linearize at 2x, levels [-18.79, -0.79, 5.23] dBu (the last one = +6 dBFS or the top of --levels), 16 nonlinear part(s):
+  kept nonlinear (heard)    : D1 +42.0 dB, D2 +40.1 dB, D3 +31.6 dB, Q1 +49.5 dB, Q2 +34.9 dB, Q3 +34.5 dB, U_VCA +39.7 dB
+  constant, nobody hears it : U1A, U2A, U2B, U3A, U3B, U3C, U3D, U4A, U4B
+--- config R4
+auto-linearize at 2x, levels [-18.79, -0.79, 5.23] dBu (the last one = +6 dBFS or the top of --levels), 16 nonlinear part(s):
+  kept nonlinear (heard)    : D1 +45.6 dB, D2 +44.6 dB, D3 +36.7 dB, Q1 +49.5 dB, Q2 +35.8 dB, Q3 +37.8 dB, U_VCA +37.2 dB
+  constant, nobody hears it : U1A, U2A, U2B, U3A, U3B, U3C, U3D, U4A, U4B
+--- config R10
+auto-linearize at 2x, levels [-18.79, -0.79, 5.23] dBu (the last one = +6 dBFS or the top of --levels), 16 nonlinear part(s):
+  kept nonlinear (heard)    : D1 +47.4 dB, D2 +46.8 dB, D3 +22.7 dB, Q1 +49.5 dB, Q2 +22.7 dB, Q3 +38.6 dB, U_VCA +22.8 dB
+  constant, nobody hears it : U1A, U2A, U2B, U3A, U3B, U3C, U3D, U4A, U4B
+os-pick: building and measuring the product at 2x with the lighter circuit (U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B) (needs ~2 bridge build(s) + C++ compile, up to a few min)
+--- config R2, constant in every config: U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B
+  2x lighter: worst NMR   -12.3 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.79 dBu, SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO,RV1=1,RV2=1) | +6 dBFS stable | CPU 33.21 % | PASS
+os-pick: building and measuring the product at 2x with the lighter circuit (U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B) (needs ~2 bridge build(s) + C++ compile, up to a few min)
+--- config R4, constant in every config: U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B
+  2x lighter: worst NMR   -12.3 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.79 dBu) | +6 dBFS stable | CPU 33.53 % | PASS
+os-pick: building and measuring the product at 2x with the lighter circuit (U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B) (needs ~2 bridge build(s) + C++ compile, up to a few min)
+--- config R10, constant in every config: U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B
+  2x lighter: worst NMR   -12.3 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.79 dBu) | +6 dBFS stable | CPU 33.59 % | PASS
+product: --set R2=RV1=0.75,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO ; R4=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI ; R10=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO | --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B (Oracle: full circuit)
+=> os-pick: use --os 2 --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B in dk bridge (the heaviest of 3 configs: R2 2x, R4 2x, R10 2x; lone test sines not asked, see --strict)
+(saved evidence/os_pick_SSL_GBUS_R2_IN_OUT_R10-R2-R4_66d9c99e.txt)

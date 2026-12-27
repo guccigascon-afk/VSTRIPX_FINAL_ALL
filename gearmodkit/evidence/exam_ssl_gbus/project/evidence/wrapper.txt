@@ -1,0 +1,8 @@
+# cmd: python3 -I ../../../kit/tools/extra/wrapper_check.py dsp --juce /tmp/ext/JUCE --save evidence/wrapper.txt
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=fa48a073 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=2292d7e5 spice/models.lib=65f8ec32
+# vst3 VDL COMP Demo.vst3 sha256 0401673c5d0f8e5e
+# callback_rt sha256 bcc248cc
+FAIL the plugin is not Engine: stereo channel 0, plugin = 1 x Engine, at drive=0 output=0 mix=1 pot_RV1=0.75 pot_RV2=0 config=0
+# callback_rt (rc 6)
+# took 590 s
+=> FAIL

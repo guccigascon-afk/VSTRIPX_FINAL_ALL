@@ -1,13 +1,13 @@
-# cmd: python3 -I ../../../kit/tools/gmk.py dk verify-cpp netlist/SSL_GBUS_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --os 2 --linearize 'U1*,U2*,U3*,U4*' --stereo-link SC_LINK --oracle-spice --config 'R2=RV1=0.65,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO;R4=RV1=0.65,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI;R10=RV1=0.65,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO' --outdir dsp/source --name ssl_gbus
-# netlist netlist/SSL_GBUS_R1.net sha256 6a351217
+# cmd: python3 -I ../../../kit/tools/gmk.py dk verify-cpp netlist/SSL_GBUS_R2.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --config 'R2=RV1=0.75,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO;R4=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI;R10=RV1=0.75,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO' --oracle-spice --outdir dsp/source --name ssl_gbus --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B
+# netlist netlist/SSL_GBUS_R2.net sha256 26d96694
 # mode: monolithic
-# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=3b44ad27 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=1fa0d902 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=73835cdc spice/models.lib=65f8ec32
-# verify-cpp header: dsp/source/ssl_gbus_dk.h sha256 73835cdc | rs 0 | load - | gnd GND,0V
-# header from the Gate: --outdir dsp/source --name ssl_gbus (the product as it ships)
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=fa48a073 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=bcc909d9 dsp/source/ssl_gbus_dk.h=776304c2 spice/models.lib=65f8ec32
+# verify-cpp header: dsp/source/ssl_gbus_dk.h sha256 776304c2 | rs 0 | load - | gnd GND,0V
+# header from the Gate: --outdir dsp/source --name ssl_gbus --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B (the product as it ships)
 check_sync  : PASS (PASS no hand-written constant (made by dk emit: netlist, models and map sha256 checked), 0 shadow, 0 mismatch, 44 lines skipped (gmk:off))
 compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
-R2          : null -174.05 dB (PASS <= -120 dB) | dc 3.7e-12 V (PASS <= 1e-4) | null@f [1k -174.05, 5k -175.15, 15k -175.26] dB | CPU  2641.1 ns/spl (25.35% @ 96k,   3.9x RT) | nl=11 state=20 newton=3.05/17 | alias@15k -100.6 dBc (re max(15k, 1k out))
-R4          : null -162.57 dB (PASS <= -120 dB) | dc 5.1e-12 V (PASS <= 1e-4) | null@f [1k -171.22, 5k -162.57, 15k -163.25] dB | CPU  1758.7 ns/spl (16.88% @ 96k,   5.9x RT) | nl=11 state=20 newton=3.05/17 | alias@15k -100.8 dBc (re max(15k, 1k out))
-R10         : null -151.44 dB (PASS <= -120 dB) | dc 2.9e-11 V (PASS <= 1e-4) | null@f [1k -154.03, 5k -151.44, 15k -152.43] dB | CPU  2608.8 ns/spl (25.04% @ 96k,   4.0x RT) | nl=11 state=20 newton=3.08/17 | alias@15k -100.7 dBc (re max(15k, 1k out))
-oracle ngspice: gain -3.896 vs -3.896 dB (diff 0.0005 dB) | max harm diff (> -90 dBc) 0.52 dB, max residual -104.4 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)
-# took 51 s
+R2          : null -168.22 dB (PASS <= -120 dB) | dc 4.8e-12 V (PASS <= 1e-4) | null@f [1k -179.80, 5k -170.03, 15k -168.22] dB | CPU  1472.9 ns/spl (28.28% @ 192k,   3.5x RT) | nl=11 state=20 newton=2.63/15 | alias@15k -107.5 dBc (re max(15k, 1k out))
+R4          : null -158.65 dB (PASS <= -120 dB) | dc 2.3e-11 V (PASS <= 1e-4) | null@f [1k -162.85, 5k -159.30, 15k -158.65] dB | CPU  1468.8 ns/spl (28.20% @ 192k,   3.5x RT) | nl=11 state=20 newton=2.63/15 | alias@15k -107.0 dBc (re max(15k, 1k out))
+R10         : null -162.59 dB (PASS <= -120 dB) | dc 1.8e-11 V (PASS <= 1e-4) | null@f [1k -167.70, 5k -162.66, 15k -162.59] dB | CPU  1501.6 ns/spl (28.83% @ 192k,   3.5x RT) | nl=11 state=20 newton=2.63/15 | alias@15k -104.4 dBc (re max(15k, 1k out))
+oracle ngspice: gain -2.778 vs -2.778 dB (diff 0.0003 dB) | max harm diff (> -90 dBc) 0.27 dB, max residual -102.3 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)
+# took 53 s
