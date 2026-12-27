@@ -89,7 +89,22 @@ def cmd_digitize(a):
         sys.exit(1)
 
     cmd = [node, cli, *clean]
-    r = subprocess.run(cmd, cwd=os.path.dirname(os.path.dirname(os.path.dirname(cli))), capture_output=False)
+    try:
+        timeout = int(os.environ.get('GMK_TIMEOUT', '300'))
+    except ValueError:
+        timeout = 300
+    if timeout <= 0:
+        timeout = 300
+    try:
+        r = subprocess.run(
+            cmd,
+            cwd=os.path.dirname(os.path.dirname(os.path.dirname(cli))),
+            capture_output=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        print(f'FAIL digitize: WebPlotDigitizer `{sub}` timed out after {timeout}s (set GMK_TIMEOUT to adjust).', file=sys.stderr)
+        sys.exit(3)
     if r.returncode != 0:
         sys.exit(r.returncode)
 

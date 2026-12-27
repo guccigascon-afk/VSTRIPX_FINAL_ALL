@@ -74,19 +74,24 @@ def tool_id(binary, env=None):
     return base_id
 
 
-def _replace_spice_path(m):
+def _replace_spice_path(m, base_dir=None):
     inc_p = m.group(2) or m.group(3) or m.group(4)
     q = '"' if m.group(2) is not None else ("'" if m.group(3) is not None else '')
     tail = m.group(5)
-    if inc_p and os.path.isfile(inc_p):
+    target = inc_p
+    if inc_p and not os.path.isabs(inc_p) and base_dir:
+        cand = os.path.join(base_dir, inc_p)
+        if os.path.isfile(cand):
+            target = cand
+    if target and os.path.isfile(target):
         try:
-            return f'{m.group(1)}{q}sha256:{_sha256_file(inc_p)}{q}{tail}'
+            return f'{m.group(1)}{q}sha256:{_sha256_file(target)}{q}{tail}'
         except OSError:
             return None
     return None
 
 
-def normalize_spice_deck(text):
+def normalize_spice_deck(text, base_dir=None):
     """Normalize absolute `.include`/`.inc`/`.lib` paths (spice.py:232-258) and netlist basename header (spice.py:259)."""
     out = []
     for line in text.splitlines():
@@ -96,13 +101,13 @@ def normalize_spice_deck(text):
             continue
         m_inc = _INCLUDE_SPICE_RE.match(line)
         if m_inc:
-            rep = _replace_spice_path(m_inc)
+            rep = _replace_spice_path(m_inc, base_dir=base_dir)
             if rep is not None:
                 out.append(rep)
                 continue
         m_lib = _LIB_SPICE_RE.match(line)
         if m_lib:
-            rep = _replace_spice_path(m_lib)
+            rep = _replace_spice_path(m_lib, base_dir=base_dir)
             if rep is not None:
                 out.append(rep)
                 continue
@@ -110,9 +115,9 @@ def normalize_spice_deck(text):
     return '\n'.join(out) + ('\n' if text.endswith('\n') else '')
 
 
-def spice_cache_key(text, ngspice_id=''):
+def spice_cache_key(text, ngspice_id='', base_dir=None):
     """Stable SHA-256 key for a normalized ngspice deck + binary identity."""
-    norm = normalize_spice_deck(text)
+    norm = normalize_spice_deck(text, base_dir=base_dir)
     payload = f'v2|ngspice={ngspice_id}\n{norm}'.encode('utf-8', errors='replace')
     return _sha256_bytes(payload)
 
