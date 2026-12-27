@@ -659,8 +659,26 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
     else:
         fl = ['-std=c++17', opt] + (['-Wall', '-Wextra', '-Werror'] if warn else [])
         cmd = [cc, *fl, *['-D' + x for x in defs], *[f'-I{p}' for p in include], src, '-o', out]
+    label = f'{os.path.basename(cc)} {" ".join(fl)}'
+    from gmk import cache as _gmk_cache
+    ckey = _gmk_cache.cpp_build_key(label, fl, defs, src, include) if _gmk_cache.enabled() else None
+    out_exe = out + ('.exe' if os.name == 'nt' and not out.lower().endswith('.exe') else '')
+    if ckey:
+        hit = _gmk_cache.get_dir('cpp', ckey)
+        if hit:
+            bin_p = os.path.join(hit, 'bin')
+            log_p = os.path.join(hit, 'log.txt')
+            if os.path.isfile(bin_p) and os.path.isfile(log_p):
+                shutil.copy2(bin_p, out_exe)
+                if os.name != 'nt':
+                    os.chmod(out_exe, 0o755)
+                with open(log_p, 'r', encoding='utf-8', errors='replace') as _fh:
+                    return 0, _fh.read(), label
     r = run_cmd(cmd, default_timeout=180.0, **({'env': env} if env else {}))
-    return r.returncode, (r.stdout or '') + (r.stderr or ''), f'{os.path.basename(cc)} {" ".join(fl)}'
+    log = (r.stdout or '') + (r.stderr or '')
+    if ckey and r.returncode == 0 and os.path.isfile(out_exe):
+        _gmk_cache.put_dir('cpp', ckey, {'bin': out_exe, 'log.txt': log.encode('utf-8', errors='replace')})
+    return r.returncode, log, label
 
 
 def is_partitioned_header(path):
