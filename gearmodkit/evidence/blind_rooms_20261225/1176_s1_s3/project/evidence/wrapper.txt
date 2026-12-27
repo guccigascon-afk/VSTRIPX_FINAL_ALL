@@ -1,10 +1,10 @@
 # cmd: python3 -I ../../../../kit/tools/extra/wrapper_check.py dsp --juce /tmp/ext/JUCE --root . --save /tmp/logs/wrapper.txt
-# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=65493a03 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=c3eea31f dsp/source/ua1176_dk.h=3b78b1f8 spice/models.lib=095797a5
-# vst3 UA1176LN.vst3 sha256 0734290a439acdb5
+# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=65493a03 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=c3eea31f dsp/source/ua1176_dk.h=68db08cd spice/models.lib=67d8796f
+# vst3 UA1176LN.vst3 sha256 be610c561c0db635
 # callback_rt sha256 ac12ed34
 PLUGIN = ENGINE to the last bit: 50 settings of 8 control(s), stereo and mono, latency 79
 KNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults
 JUCE callback alloc=0 free=0 (external SC bus not exercised here)
 # callback_rt (rc 0)
-# took 23 s
+# took 17 s
 => PASS

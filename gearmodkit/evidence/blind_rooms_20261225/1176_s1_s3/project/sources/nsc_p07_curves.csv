@@ -1,0 +1,30 @@
+# src=ds_nsc_p07 page=8-11 method=plot tool=pixel-column-reader (dark-run centre on the 2x page image, axis from the grid lines)
+# VCE 5 V, 25 C
+quantity,ic_ma,value
+hfe,0.017,239
+hfe,0.03,256
+hfe,0.055,276
+hfe,0.12,301
+hfe,0.17,312
+hfe,0.25,322
+hfe,0.35,333
+hfe,0.6,348
+hfe,1.2,364
+hfe,2.2,368
+hfe,3.5,361
+hfe,6,347
+hfe,12,304
+hfe,17,276
+hfe,25,247
+hfe,35,217
+hfe,45,199
+vbe_on_v,0.12,0.585
+vbe_on_v,0.25,0.597
+vbe_on_v,0.45,0.604
+vbe_on_v,1.2,0.621
+vbe_on_v,2.5,0.637
+vbe_on_v,4.5,0.656
+vbe_on_v,7,0.67
+vbe_on_v,12,0.696
+vbe_on_v,25,0.728
+vbe_on_v,38,0.751

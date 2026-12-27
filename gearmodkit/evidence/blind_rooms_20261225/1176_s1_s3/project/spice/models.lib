@@ -332,11 +332,12 @@ VLN   0 92 DC 40
 .MODEL 2N3053 NPN (IS=1e-09 BF=2000 VAF=100 IKF=0.024021884 NF=1.0984514 RB=0.05 RE=2.0054163 ISE=1e-08 NE=2.0785261)
 * gmk: UNVERIFIED src=ds_mmbd1501 range="25C,1uA-10mA typical of Process 1M: max 22%, median 13%"
 .MODEL FDH333 D (IS=8.7678782e-11 N=1.5465632 RS=5.8943272)
-* 2N3707: TI in ban khong co duong cong. The BC546B cua kit (hFE 302-219) dung lam the thay: nam trong hFE 100-400 @0.1 mA cua TI, may chon hFE >= 250
-* IS and ISE moved so that VBE falls 66 mV with hFE unchanged: mnats_revd_volts p.1 prints VBE 0.52 V (Q7, about 0.27 mA) and 0.54 V (Q9, about 0.25 mA) in a warm unit, the BC546B card gives 0.598 and 0.594 V.
-* Fitted on Q7 and Q9 only; Q5 (printed 0.53 V), Q8 (0.55 V), Q10 (0.54 V) were not used. The card stands for a warm transistor, not for 27 C.
-* gmk: PROXY src=ds_ti_2n3707 range="card of BC546B with VBE -66 mV (fit on two printed test points); TI limits: hFE 100-400 @0.1mA, VBE 0.5-1V @1mA"
-.model 2N3707 NPN(IS=3.008e-13 NF=1.008 ISE=1.861e-14 NE=1.541 BF=294.3 IKF=0.1357 VAF=63.2 NR=1.004 ISC=6.27E-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9 RB=1 IRB=1.00E-06 RBM=1 RE=0.4683 RC=0.85 XTB=0 EG=1.11 XTI=3 CJE=1.36E-11 VJE=0.65 MJE=0.3279 TF=4.39E-10 XTF=120 VTF=2.643 ITF=0.7495 PTF=0 CJC=3.73E-12 VJC=0.3997 MJC=0.2955 XCJC=0.6193 TR=1.00E-32 CJS=0 VJS=0.75 MJS=0.333 FC=0.9579 VBBE=6 NBBE=1 IBBE=1e-6
+* 2N3707: National 1982 databook p.1-11 lists it as Process 07; DC curves read by script from p.8-11 (sources/nsc_p07_curves.csv), hFE within 3.5 %, VBE at 25 C within 4 mV from 1.2 mA up.
+* Below 1 mA the printed VBE curve is flatter than any junction (about 20 mV high at 0.25 mA); those points were not fitted.
+* IS and ISE moved so that VBE falls 43 mV with hFE unchanged (the 25 C card times a warm unit): mnats_revd_volts p.1 prints VBE 0.52 V (Q7, about 0.27 mA) and 0.54 V (Q9, about 0.25 mA).
+* CJE CJC TF from the capacitance and fT curves of p.8-11, VAF from hoe 15 umho on p.8-12. The reverse and saturation terms are those of the BC546B card. A typical part, not a measured one.
+* gmk: UNVERIFIED src=ds_nsc_p07 range="Process 07 curves 0.017-45 mA at VCE 5 V, VBE -43 mV for a warm unit; TI and National limits: hFE 100-400 @0.1mA"
+.model 2N3707 NPN(IS=2.596e-13 NF=1 ISE=1.395e-13 NE=1.441 BF=435.1 IKF=0.03319 VAF=62 NR=1.004 ISC=6.27E-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9 RB=1 IRB=1.00E-06 RBM=1 RE=0.712 RC=0.85 XTB=0 EG=1.11 XTI=3 CJE=4.4E-12 VJE=0.75 MJE=0.35 TF=8.8E-10 XTF=0 VTF=2.643 ITF=0.7495 PTF=0 CJC=4.0E-12 VJC=0.75 MJC=0.33 XCJC=1 TR=1.00E-32 CJS=0 VJS=0.75 MJS=0.333 FC=0.5 VBBE=6 NBBE=1 IBBE=1e-6)
 * VBBE of 2N3391 = 5 V (Fairchild V(BR)EBO at 10 uA, a minimum) and of 2N3707 = 6 V (TI VEBO rating): lower bounds for the base-emitter breakdown, UNVERIFIED; only reached when the unit is badly overdriven.
 * Q5 only: R-10743 note 1 prints "Q5 & 6 matched to low & high hFE; Q7, 8, 9, 10 hFE 250 or above". Bf=200 (<250 per R-10743 note 1; passes 22/22 op-compare including WHTBLK and Q5B).
 * gmk: UNVERIFIED src=ds_ti_2n3707 range="Q2N3707 card with Bf=200 (low-hFE Q5 per R-10743 note 1 <250; TI/Central Semi hFE 100-400 @0.1mA)"

@@ -284,4 +284,4 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 
 - 27/12 (tóm tắt lệnh `/anthropic-skills:superpowers`): Track 1 chốt xanh Wave 2 1176LN trên `wip/exam-1176` tới `check --release` PASS, mở PR, đăng READY lên Issue #62; Track 2 R&D trên `rd/deep-solver-soul-fuzz` (solver khối, soul-gap, fuzz, V-STRIP X), push, chưa merge. -> PR #71, PR #69.
 
-- 27/12 (bấm thẻ): "Cho tải qua Firecrawl/TinyFish"; "Bỏ Q8, giữ thẻ 2N3707 mới", rồi sau khi có số CPU 152 %: "Đổi sang thẻ 2N3707 cũ, giữ Q8".
+- 27/12 (bấm thẻ): "Cho tải qua Firecrawl/TinyFish"; "Bỏ Q8, giữ thẻ 2N3707 mới", rồi sau khi có số CPU 152 %: "Đổi sang thẻ 2N3707 cũ, giữ Q8". Sau khi tìm được đường cong National: "Thẻ thật, ký miễn nấc ALL" (nấc ALL +2,0 dB, CPU 84 %).
