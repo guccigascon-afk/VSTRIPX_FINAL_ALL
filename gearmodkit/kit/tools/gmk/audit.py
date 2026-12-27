@@ -404,7 +404,7 @@ def _audit_4b_suite(argv):
     from concurrent.futures import ThreadPoolExecutor
     from gmk.core import setpos
     from gmk.spice import _ac_configs
-    a = [x for x in argv if x not in ('--neg', '--json')]; neg, want_json = '--neg' in argv, '--json' in argv
+    a = [x for x in argv if x not in ('--neg', '--json', '--allow-quiet')]; neg, want_json, allow_quiet = '--neg' in argv, '--json' in argv, '--allow-quiet' in argv
     opt = {'--config': None, '--set': '', '--f': '1000', '--params': '{}', '--levels': None, '--level': '0', '--dsp': None, '--board': None, '--decisions': None}; take_opts(a, opt)
     if opt['--config'] is None: opt['--config'] = ''
     elif not opt['--config'].strip(' ;'): fail('--config is empty; give the text that `dk bridge` got, e.g. --config "LOW=SW1=LO;HIGH=SW1=HI,P1=0.5"')
@@ -429,7 +429,7 @@ def _audit_4b_suite(argv):
     seen_cfg = set(prm) if opt['--config'] else {config_here(names, params)} if names else set(); out = [nm for nm in names if nm not in seen_cfg]
     def one(job, lv=levs):
         (nm, _, st), f, p = job
-        return run_cmd([sys.executable, '-X', 'utf8', '-I', GMK, 'audit-4b', *a, *keep, '--set', st, '--f', f, '--levels', lv, '--params', json.dumps(p, separators=(',', ':')), *(['--json'] if want_json else [])], default_timeout=3600.0)
+        return run_cmd([sys.executable, '-X', 'utf8', '-I', GMK, 'audit-4b', *a, *keep, '--set', st, '--f', f, '--levels', lv, '--params', json.dumps(p, separators=(',', ':')), *(['--json'] if want_json else []), *(['--allow-quiet'] if allow_quiet else [])], default_timeout=3600.0)
     print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [os.path.relpath(GMK).replace('\\', '/'), 'audit-4b', *argv]))
     print(f'# netlist {net} sha256 {sha(net, 8)}'); print(dsp_stamp_line('.', opt['--decisions']), flush=True)
     jobs = [(c, f, prm[c[0]]) for c in cfgs for f in freqs]; bad, js = [], []
@@ -456,7 +456,7 @@ def _audit_4b_suite(argv):
 
 def cmd_audit_4b(a):
     """gmk.py audit-4b <net> --models lib --map m --in A[,B] --out C[,D] (--product <4b.wav[,...]> | --dsp <dir> [--params JSON] [--fs 48000] [--sec 1] [--vfs-in 1 --vfs-out 1])
-                [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--sum] [--band 20000] [--json]
+                [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--sum] [--band 20000] [--json] [--allow-quiet]
                 [--config "A=SET;B=SET"] [--f 30,1000,5000] [--neg]
     --config: the text given to `dk bridge` (--set = the defaults): every config x every --f in one run and one evidence file; pot_* and config of --params come from the product.
     --neg: also one negative control (the product with Output +1 dB must be rejected); its line is in the same file. A config of the product that is not covered is named.
@@ -475,7 +475,8 @@ def cmd_audit_4b(a):
     from scipy.signal import resample_poly
     use_sum = '--sum' in a
     want_json = '--json' in a
-    a = [x for x in a if x not in ('--sum', '--json')]
+    allow_quiet = '--allow-quiet' in a
+    a = [x for x in a if x not in ('--sum', '--json', '--allow-quiet')]
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '',
            '--in': None, '--out': None, '--product': None, '--f': '1000', '--level': '0', '--levels': None, '--null': '-60',
            '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': None, '--vfs-out': None, '--band': '20000', '--decisions': None}

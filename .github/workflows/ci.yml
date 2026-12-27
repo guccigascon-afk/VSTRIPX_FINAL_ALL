@@ -215,7 +215,7 @@ jobs:
         shell: pwsh
         run: |
           $f = "gearmodkit/fixtures/bridge_suite"
-          python gearmodkit/kit/tools/gmk.py audit-4b "$f/ce_bjt.net" --models "$f/models.lib" --map "$f/sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --dsp "$env:RUNNER_TEMP/p/dsp" --levels "-6" --f 5000 --sec 0.2
+          python gearmodkit/kit/tools/gmk.py audit-4b "$f/ce_bjt.net" --models "$f/models.lib" --map "$f/sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --dsp "$env:RUNNER_TEMP/p/dsp" --levels "0" --f 5000 --sec 0.2
       - name: verify-cpp and os-pick (required by check --release)
         shell: pwsh
         run: |

@@ -591,7 +591,7 @@ def run_ngspice(text, workdir=None, allow_ngbehavior=None):
         print('NOT RUN: ngspice not installed (' + install_hint('ngspice') + ')', file=sys.stderr)
         sys.exit(EXIT_TOOL_ERROR)
     can_cache = _gmk_cache.enabled() and (workdir is None or not os.listdir(workdir))
-    ckey = _gmk_cache.spice_cache_key(text, ngspice_id=_gmk_cache.tool_id(ng)) if can_cache else None
+    ckey = _gmk_cache.spice_cache_key(text, ngspice_id=_gmk_cache.tool_id(ng), base_dir=workdir) if can_cache else None
     if ckey:
         hit = _gmk_cache.get_dir('ngspice', ckey, required=('stdout.txt',))
         if hit:
