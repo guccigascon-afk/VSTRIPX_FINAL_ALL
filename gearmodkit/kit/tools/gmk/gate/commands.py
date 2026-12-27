@@ -413,10 +413,9 @@ def _cmd_check(a):
             off_ = [os.path.relpath(p_, root).replace(os.sep, '/') for p_ in same_ if vst3_sha(p_) != v_.group(2)] if same_ else [os.path.basename(p_) for p_ in vst_]
             if off_: line('release', f'FAIL STALE {n_}: not made on {", ".join(off_[:4])} (run hph_check.py on the build that ships; old builds: delete them or move them to superseded/)', False)
         if cur_dsp is not None and not dsp_errs:      # #136: one DSP version in evidence/, cited or not (a negative control is of a changed DSP on purpose)
-            seen_real = {os.path.realpath(os.path.join(root, t_)) for t_ in seen}
             mixed_ = [os.path.relpath(p_, root).replace(os.sep, '/') for p_ in project_files(root, '*') if os.path.isfile(p_) and p_.lower().endswith(('.txt', '.log'))
                       and os.path.relpath(p_, root).replace(os.sep, '/').startswith('evidence/') and not os.path.basename(p_).lower().startswith('negctrl')
-                      and os.path.realpath(p_) not in seen_real and parse_dsp_stamp(read_text(p_)) not in (None, cur_dsp)]
+                      and parse_dsp_stamp(read_text(p_)) not in (None, cur_dsp)]
             if mixed_: line('release', f'FAIL evidence folder holds reports of another DSP version: {", ".join(mixed_[:6])}' + (f' and {len(mixed_) - 6} more' if len(mixed_) > 6 else '') + ' (run them again, or move them to evidence/superseded/)', False)
         ghi = [(os.path.basename(t_), l_.strip()) for t_ in sorted(seen) if re.match(r'(?:audit4b|ear)', os.path.basename(t_), re.I) and os.path.isfile(os.path.join(root, t_))
                for l_ in read_text(os.path.join(root, t_)).splitlines() if not l_.lstrip().startswith(('#', '=>')) and re.search(r'\bGHI \((?:ABX|xem os-pick)', l_)]

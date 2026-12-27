@@ -56,17 +56,27 @@ class Origin(unittest.TestCase):
         b = '\n'.join(l for l in self.cpu_report().splitlines() if not l.startswith('# seal ')) + '\n'
         self.assertIn('os-pick --cpu-only', ' '.join(_validate_cpu(b, 'c')))
 
+    def test_the_figures_alone_still_ask_for_the_seal(self):
+        b = '\n'.join(l for l in self.cpu_report().replace('18.00%', '8.00%').splitlines() if not l.startswith('# seal ')); no_gmk = '\n'.join(l for l in b.splitlines() if not l.startswith('# gmk '))
+        for t in (no_gmk, '\n'.join(l for l in b.splitlines() if not l.startswith('#')), no_gmk.replace('stereo product, ', '')):
+            with self.subTest(t): self.assertIn('os-pick --cpu-only', ' '.join(_validate_cpu(t if 'os-pick' in t else '# cmd: ./b\n' + t, 'c')))
+
     def test_bench_written_by_hand_needs_no_seal(self):
         self.assertEqual(_validate_cpu('# cmd: g++ -O2 b.cpp -o b && ./b\nCPU 120.0 ns/spl PASS\n', 'c'), [])
 
     # ---- #136: one DSP version in evidence/
-    def release(self, name=None, stamp=None):
+    def release(self, name=None, stamp=None, cite=False):
         P = os.path.join(self.td, 'P'); shutil.rmtree(P, True); shutil.copytree(REF, P); st = dsp_stamp_line(P); self.assertTrue(st.startswith('# dsp sha256 '), st)
         if name: self.put('P/' + name, (re.sub(r'=[0-9a-f]{8}', '=deadbeef', st, count=1) if stamp == 'old' else st) + '\nnull -90 dB\n')
+        if cite:
+            with open(os.path.join(P, 'DECISIONS.md'), 'a', encoding='utf-8') as f: f.write(f'\n- see `{name}`\n')
         r = gmk(P, 'check', '--root', '.', '--release'); return [l for l in r.stdout.splitlines() if 'evidence folder' in l]
 
     def test_uncited_report_of_another_dsp_version_is_refused(self):
         l = self.release('evidence/notes_old.txt', 'old'); self.assertEqual(len(l), 1); self.assertIn('FAIL', l[0]); self.assertIn('notes_old.txt', l[0])
+
+    def test_naming_the_old_report_in_the_ledger_does_not_excuse_it(self):
+        l = self.release('evidence/ear_old.txt', 'old', cite=True); self.assertEqual(len(l), 1); self.assertIn('ear_old.txt', l[0])
 
     def test_reports_that_do_not_count(self):
         for n, s in ((None, None), ('evidence/notes.txt', 'same'), ('evidence/superseded/notes_old.txt', 'old'), ('evidence/negctrl_gain.txt', 'old')):

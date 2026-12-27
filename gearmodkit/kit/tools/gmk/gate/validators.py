@@ -432,7 +432,7 @@ def _validate_cpu(body, bn, max_pct=CPU_FAIL):
     errs = []
     ok = seal_ok(body)
     if ok is False: errs.append(f'{bn} was edited after it was measured (its `# seal sha256` line does not fit the lines above it): run `gmk.py os-pick --cpu-only --dsp dsp` again')
-    elif ok is None and re.search(r'^# gmk \S+ os-pick --dsp ', body, re.M): errs.append(f'{bn} has no `# seal sha256` line (it ties the figures to the DSP stamp): run `gmk.py os-pick --cpu-only --dsp dsp` again')
+    elif ok is None and re.search(r'^# (?:gmk|cmd:).* os-pick .*(?:--dsp|--cpu-only)\b|^\s*stereo product\b', body, re.M): errs.append(f'{bn} has no `# seal sha256` line (it ties the figures to the DSP stamp): run `gmk.py os-pick --cpu-only --dsp dsp` again')
     max_ns = (1e9 / 48000.0) * (max_pct / 100.0)
     data_body = '\n'.join(l for l in body.splitlines() if l.strip() and not l.lstrip().startswith('#'))
     ns_vals = re.findall(r'([^\s(]+)\s*ns/(?:stereo_)?spl\b', data_body)
