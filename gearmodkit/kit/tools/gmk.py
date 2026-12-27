@@ -75,10 +75,10 @@ A0 1e6, GBW 10 MHz, or the A0, GBW of its .MODEL OPAMP card with --models (spice
 close a path explicitly with --close REF:pinA-pinB[=ohms]. --in on an op-amp output replaces that output.
 """
 
-import os, re, subprocess, sys
+import os, re, shlex, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                      # -I không tự thêm thư mục script
-from gmk.core import EXIT_TOOL_ERROR, EXTRA, REMOVED, set_cli_timeout, sha
+from gmk.core import GMK, EXIT_TOOL_ERROR, EXTRA, REMOVED, set_cli_timeout, rel_or_abs, sha
 from gmk.ac import cmd_ac
 from gmk.highway import cmd_highway
 from gmk.admin import cmd_doctor, cmd_dsp_stamp, cmd_tools, cmd_version
@@ -149,7 +149,9 @@ if __name__ == '__main__':
         sys.exit(2)
     if argv[0] == 'audit-diff':                                          # its report says which netlist it is of: `check --release` refuses one of another circuit
         for f in argv[1:]:
-            if f.endswith('.net') and os.path.isfile(f): print(f'# netlist {f} sha256 {sha(f, 8)}', flush=True); break
+            if f.endswith('.net') and os.path.isfile(f):
+                print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [rel_or_abs(GMK, '.').replace('\\', '/'), *argv]))      # #70
+                print(f'# netlist {f} sha256 {sha(f, 8)}', flush=True); break
     try:
         cmds[argv[0]](argv[1:])
     except subprocess.TimeoutExpired as e:
