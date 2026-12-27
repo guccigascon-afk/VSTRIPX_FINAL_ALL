@@ -373,5 +373,86 @@ class TestDkEngineLine144Guard(unittest.TestCase):
         self.assertEqual(lines[143].strip(), 'd = unit(ix(out[0])) - unit(ix(out[1]))')
 
 
+class TestKitHardeningPreflight(unittest.TestCase):
+    def test_bridge_controls_backup_uses_filename_not_hardcoded_compmodel(self):
+        with tempfile.TemporaryDirectory(prefix='gmk_bak_name_') as td:
+            net, lib = _diode_fixture(td)
+            dsp = os.path.join(td, 'dsp')
+            src = _write_comp_base(dsp)
+            dk_bridge(net, _base_opt(lib, **{'--outdir': dsp, '--os': '2'}))
+            bak_dir = os.path.join(src, '.gmk_bak')
+            self.assertTrue(os.path.isdir(bak_dir))
+            baks = sorted(os.listdir(bak_dir))
+            self.assertTrue(any(f.startswith('Params.h.bak-') for f in baks), baks)
+            self.assertTrue(any(f.startswith('Block.h.bak-') for f in baks), baks)
+            self.assertFalse(any(f.startswith('CompModel.h.bak-') for f in baks), baks)
+
+    def test_bridge_sc_upsampling_emitted_and_reset_on_reconnect(self):
+        with tempfile.TemporaryDirectory(prefix='gmk_sc_up_') as td:
+            net, lib = _diode_fixture(td)
+            dsp = os.path.join(td, 'dsp')
+            src = _write_comp_base(dsp)
+            dk_bridge(net, _base_opt(lib, **{'--outdir': dsp, '--os': '8', '--stereo-link': '1'}))
+            cm = open(os.path.join(src, 'CompModel.h'), encoding='utf-8').read()
+            self.assertIn('scUp1', cm)
+            self.assertIn('scUp2', cm)
+            self.assertIn('scWas_', cm)
+            self.assertIn('su[0][k]', cm)
+            self.assertIn('su[1][k]', cm)
+
+            # With --stereo-link off, no SC upsampler should be emitted
+            dsp_off = os.path.join(td, 'dsp_off')
+            src_off = _write_comp_base(dsp_off)
+            dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_off, '--os': '8'}))
+            cm_off = open(os.path.join(src_off, 'CompModel.h'), encoding='utf-8').read()
+            self.assertNotIn('scUp1', cm_off)
+            self.assertNotIn('scWas_', cm_off)
+
+    def test_bridge_rest_gain_refreshed_and_rt_safe(self):
+        with tempfile.TemporaryDirectory(prefix='gmk_rg_') as td:
+            net, lib = _diode_fixture(td)
+            dsp = os.path.join(td, 'dsp')
+            src = _write_comp_base(dsp)
+            dk_bridge(net, _base_opt(lib, **{'--outdir': dsp, '--os': '4'}))
+            cm = open(os.path.join(src, 'CompModel.h'), encoding='utf-8').read()
+            self.assertIn('refreshRestGain_(', cm)
+            self.assertIn('restGainDirty_', cm)
+            # Ensure smoothPots never calls recomputeDC()
+            m = re.search(r'void smoothPots\(\) noexcept \{(.+?)\n    \}', cm, re.S)
+            self.assertIsNotNone(m)
+            self.assertNotIn('recomputeDC', m.group(1))
+
+    def test_bridge_set_oversampling_preserves_cfg_and_pots(self):
+        with tempfile.TemporaryDirectory(prefix='gmk_os_keep_') as td:
+            net, lib = _diode_fixture(td)
+            dsp = os.path.join(td, 'dsp')
+            src = _write_comp_base(dsp)
+            dk_bridge(net, _base_opt(lib, **{'--outdir': dsp, '--os': '4', '--os-max': '8'}))
+            cm = open(os.path.join(src, 'CompModel.h'), encoding='utf-8').read()
+            m = re.search(r'void setOversampling\(int os\) \{(.+?)\n    \}', cm, re.S)
+            self.assertIsNotNone(m)
+            body = m.group(1)
+            self.assertIn('savedCfg', body)
+            self.assertIn('savedPots', body)
+            self.assertIn('savedTarget', body)
+            self.assertIn('setPotsRt', body)
+            self.assertIn('refreshRestGain_', body)
+
+    def test_vdl_set_state_information_null_and_size_guards(self):
+        comp_pp = os.path.join(KIT, '..', 'VDL_COMP_DSP_Base_1_0_4', 'source', 'PluginProcessor.cpp')
+        sat_pp = os.path.join(KIT, '..', 'VDL_SAT_DSP_Base_1_0_0', 'source', 'PluginProcessor.cpp')
+        comp_src = open(comp_pp, encoding='utf-8').read()
+        sat_src = open(sat_pp, encoding='utf-8').read()
+        self.assertIn('if(!d||n<=0)return;', comp_src.replace(' ', ''))
+        self.assertIn('if(!data||n<=0)return;', sat_src.replace(' ', ''))
+
+    def test_vdl_comp_callback_rt_exercises_external_sc_bus(self):
+        cb_path = os.path.join(KIT, '..', 'VDL_COMP_DSP_Base_1_0_4', 'tests', 'callback_rt.cpp')
+        cb_src = open(cb_path, encoding='utf-8').read()
+        self.assertIn('#if !defined(GMK_DK_BRIDGE) || defined(GMK_DK_BRIDGE_SC)', cb_src)
+        self.assertIn('AudioBuffer<float>', cb_src)
+        self.assertIn('4,512', cb_src.replace(' ', ''))
+
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0]])
