@@ -54,7 +54,7 @@ class TestN7OracleOS(unittest.TestCase):
             wavfile.write(wav, fs, (0.7745966692414834 * 2 ** 0.5 * np.sin(2 * np.pi * 1000 * np.arange(n) / fs)).astype(np.float32))
             with mock.patch.object(audit, 'dk_setup', return_value={'unsup': [], 'model': model}), \
                     mock.patch.object(audit, 'pots_not_set', return_value=[]), redirect_stdout(out):
-                audit.cmd_audit_4b([net, '--in', 'IN', '--out', 'OUT', '--product', wav])
+                audit.cmd_audit_4b([net, '--in', 'IN', '--out', 'OUT', '--product', wav, '--allow-quiet'])
         model.set_fs.assert_called_once_with(fs * 16.0)
         self.assertEqual(len(model.run.call_args.args[0]), n * 16)
         self.assertIn('Oracle 16x', out.getvalue())
