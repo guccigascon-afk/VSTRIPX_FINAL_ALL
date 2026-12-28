@@ -95,7 +95,7 @@ Dòng đầu CSV đưa vào kit: `# src=<id> page=<p> method=plot tool=WebPlotDi
 
 ## Fit card PENTODE bằng VTSpicer (OPTION — dùng khi cần, không bắt buộc)
 
-Phương trình `koren` của VTSpicer (OPTION — dùng khi cần, không bắt buộc) là đúng phương trình PENTODE của kit khi `VCT=0`, `KVC=0`; chỉ khác hệ số: **`KG1` của kit = `KG1` của VTSpicer (OPTION — dùng khi cần, không bắt buộc) / 2**. Tool không có lệnh dòng lệnh, gọi thẳng thư viện của nó (đơn vị ampe):
+Phương trình `koren` của VTSpicer là đúng phương trình PENTODE của kit khi `VCT=0`, `KVC=0`; chỉ khác hệ số: **`KG1` của kit = `KG1` của VTSpicer / 2**. Tool không có lệnh dòng lệnh, gọi thẳng thư viện của nó (đơn vị ampe):
 ```
 git clone https://github.com/4109code/vtspicer.git ~/vtspicer
 node fit.mjs ~/vtspicer data.csv
@@ -131,6 +131,6 @@ Các bộ thu/mô hình ngoài chỉ dùng để **bác bỏ** (so sánh đáp t
 ### External Arsenal (100% out-of-process, kiểm bằng `gmk.py doctor --arsenal`)
 
 - **WebPlotDigitizer** (AGPLv3, `(oop)`): `gmk.py digitize <vectors|prepare|crop|draft|run>` gọi `node scripts/digitize/cli.js` + kiểm `overlay.png`.
-- **VTSpicer (OPTION — dùng khi cần, không bắt buộc)** (MIT, Node.js): fit `koren` cho đèn 5 cực (`KG1` của kit = `KG1` VTSpicer (OPTION — dùng khi cần, không bắt buộc) / 2).
+- **VTSpicer (OPTION — dùng khi cần, không bắt buộc)** (MIT, Node.js): fit `koren` cho đèn 5 cực (`KG1` của kit = `KG1` VTSpicer / 2).
 - **dawdreamer** (GPLv3, `(oop)`): render VST3 tự động bằng Python cho kiểm thử ngoài tiến trình.
 - **netgen-lvs** (GPL, `(oop)`), **hph** (GPLv3, `(oop)`): LVS netlist và kiểm cấp phát bộ nhớ audio thread.
