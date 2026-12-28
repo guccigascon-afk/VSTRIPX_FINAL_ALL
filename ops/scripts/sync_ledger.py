@@ -16,15 +16,17 @@ SYNCED_AT_RE = re.compile(r"^- \*\*Synced At:\*\*\s+.*$")
 HEAD_LINE_RE = re.compile(
     r"^- \*\*HEAD \(`([^`]+)`\):\*\*\s+`([^`]+)`\s+\(`VERSION\s+([^`]+)`\)\s*$"
 )
+MERGE_PR_RE = re.compile(r"^Merge pull request #(\d+)\b")
 PR_REF_RE = re.compile(r"\(#(\d+)\)")
-UNESCAPED_PIPE_RE = re.compile(r"(?<!\\)\|")
+PIPE_RUN_RE = re.compile(r"(\\*)\|")
+EXISTING_PR_ROW_RE = re.compile(r"^\|\s*`?#(\d+)`?\s*\|")
 
 
 class LedgerError(RuntimeError):
     """Raised when the ledger file or inputs fail validation (fail-closed)."""
 
 
-def _run_git(args: list[str]) -> str:
+def _run_git(args: list[str], *, allow_empty: bool = False) -> str:
     proc = subprocess.run(
         ["git", *args],
         capture_output=True,
@@ -35,9 +37,48 @@ def _run_git(args: list[str]) -> str:
     if proc.returncode != 0:
         raise LedgerError(f"git {' '.join(args)} failed (rc={proc.returncode}): {proc.stderr.strip()}")
     value = proc.stdout.strip()
-    if not value:
+    if not value and not allow_empty:
         raise LedgerError(f"git {' '.join(args)} returned empty output")
     return value
+
+
+def _is_ancestor(old_sha: str, new_sha: str) -> bool:
+    proc = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", old_sha, new_sha],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    return proc.returncode == 0
+
+
+def _collect_commits(
+    old_head: str,
+    head: str,
+    subject_override: str | None,
+) -> list[tuple[str, str]]:
+    if subject_override is not None:
+        return [(head, subject_override)]
+    if old_head == head:
+        return []
+    if _is_ancestor(old_head, head):
+        raw = _run_git(
+            ["log", "--reverse", "--pretty=%H%x09%s", f"{old_head}..{head}"],
+            allow_empty=True,
+        )
+        commits: list[tuple[str, str]] = []
+        for line in raw.splitlines():
+            if not line:
+                continue
+            if "\t" in line:
+                sha, subj = line.split("\t", 1)
+            else:
+                sha, subj = line, ""
+            commits.append((sha.strip(), subj))
+        return commits
+    subject = _run_git(["log", "-1", "--pretty=%s", head], allow_empty=True)
+    return [(head, subject)]
 
 
 def _read_version() -> str:
@@ -63,10 +104,17 @@ def _escape_scope(raw: str, pr_num: str) -> str:
     collapsed = " ".join(raw.split()).strip()
     if not collapsed:
         return f"PR #{pr_num}"
-    return UNESCAPED_PIPE_RE.sub(r"\|", collapsed)
+    return PIPE_RUN_RE.sub(
+        lambda m: m.group(1) + (r"\|" if len(m.group(1)) % 2 == 0 else "|"),
+        collapsed,
+    )
 
 
 def _extract_pr(subject: str) -> tuple[str | None, str | None]:
+    merge_match = MERGE_PR_RE.match(subject)
+    if merge_match is not None:
+        pr_num = merge_match.group(1)
+        return pr_num, _escape_scope(subject, pr_num)
     matches = list(PR_REF_RE.finditer(subject))
     if not matches:
         return None, None
@@ -83,13 +131,39 @@ def _find_unique_line(lines: list[str], predicate, label: str) -> int:
     return hits[0]
 
 
+def _first_table_indices(lines: list[str], sec1_idx: int, sec2_idx: int) -> list[int]:
+    indices: list[int] = []
+    for idx in range(sec1_idx + 1, sec2_idx):
+        if lines[idx].startswith("|"):
+            indices.append(idx)
+        elif indices:
+            break
+    return indices
+
+
+def _extract_old_head(content: str) -> str:
+    lines = content.splitlines()
+    _find_unique_line(lines, lambda ln: SYNCED_AT_RE.match(ln) is not None, "Synced At:")
+    head_idx = _find_unique_line(
+        lines, lambda ln: HEAD_LINE_RE.match(ln) is not None, "HEAD (`...`):"
+    )
+    sec1_idx = _find_unique_line(lines, lambda ln: ln.startswith("## 1."), "## 1.")
+    sec2_idx = _find_unique_line(lines, lambda ln: ln.startswith("## 2."), "## 2.")
+    if sec1_idx >= sec2_idx:
+        raise LedgerError("## 1. must appear before ## 2.")
+    head_match = HEAD_LINE_RE.match(lines[head_idx])
+    assert head_match is not None
+    return head_match.group(2)
+
+
 def compute_synced_ledger(
     content: str,
     *,
     head: str,
     version: str,
-    subject: str,
+    subject: str = "",
     utc: str,
+    commits: list[tuple[str, str]] | None = None,
 ) -> tuple[str, bool]:
     head = head.strip()
     version = version.strip()
@@ -121,32 +195,39 @@ def compute_synced_ledger(
     assert head_match is not None
     branch, current_sha, current_ver = head_match.groups()
 
-    sec1_table_indices = [
-        idx for idx in range(sec1_idx + 1, sec2_idx) if lines[idx].startswith("|")
-    ]
+    sec1_table_indices = _first_table_indices(lines, sec1_idx, sec2_idx)
     if len(sec1_table_indices) < 2:
         raise LedgerError("Section 1 markdown table is missing or incomplete")
 
-    pr_num, escaped_scope = _extract_pr(subject)
-    pr_needed = False
-    if pr_num is not None:
-        pr_row_re = re.compile(rf"^\|\s*`#{re.escape(pr_num)}`\s*\|")
-        already_present = any(
-            pr_row_re.match(lines[idx]) is not None for idx in sec1_table_indices
-        )
-        pr_needed = not already_present
+    seen_prs: set[str] = set()
+    for idx in sec1_table_indices:
+        match = EXISTING_PR_ROW_RE.match(lines[idx])
+        if match is not None:
+            seen_prs.add(match.group(1))
 
-    if current_sha == head and current_ver == version and not pr_needed:
+    commit_entries = commits if commits is not None else [(head, subject)]
+    new_rows: list[str] = []
+    for commit_sha, commit_subject in commit_entries:
+        commit_sha = commit_sha.strip()
+        if len(commit_sha) < 8 or any(ch.isspace() for ch in commit_sha):
+            raise LedgerError(f"invalid commit SHA: {commit_sha!r}")
+        pr_num, escaped_scope = _extract_pr(commit_subject)
+        if pr_num is not None and escaped_scope is not None and pr_num not in seen_prs:
+            seen_prs.add(pr_num)
+            new_rows.append(
+                f"| `#{pr_num}` | `{commit_sha[:8]}` | {escaped_scope} | Auto-synced on merge |"
+            )
+
+    if current_sha == head and current_ver == version and not new_rows:
         return content, False
 
     updated = list(lines)
     updated[synced_idx] = f"- **Synced At:** `{utc}`"
     updated[head_idx] = f"- **HEAD (`{branch}`):** `{head}` (`VERSION {version}`)"
 
-    if pr_needed and pr_num is not None and escaped_scope is not None:
-        new_row = f"| `#{pr_num}` | `{head[:8]}` | {escaped_scope} | Auto-synced on merge |"
+    if new_rows:
         insert_at = sec1_table_indices[-1] + 1
-        updated.insert(insert_at, new_row)
+        updated[insert_at:insert_at] = new_rows
 
     new_content = "\n".join(updated) + "\n"
     return new_content, new_content != content
@@ -199,7 +280,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--head", default=None, help="Override git rev-parse HEAD")
     parser.add_argument("--version", default=None, help="Override gearmodkit/kit/VERSION")
-    parser.add_argument("--subject", default=None, help="Override git log -1 --pretty=%s")
+    parser.add_argument("--subject", default=None, help="Override commit subject (single commit)")
     parser.add_argument("--utc", default=None, help="Override UTC ISO timestamp")
     return parser.parse_args(argv)
 
@@ -212,24 +293,21 @@ def main(argv: list[str] | None = None) -> int:
         if not ledger_path.is_file():
             raise LedgerError(f"ledger file not found: {ledger_path}")
 
-        head = args.head if args.head is not None else _run_git(["rev-parse", "HEAD"])
-        version = args.version if args.version is not None else _read_version()
-        subject = (
-            args.subject
-            if args.subject is not None
-            else _run_git(["log", "-1", "--pretty=%s"])
-        )
-        utc = args.utc if args.utc is not None else _default_utc()
-
         with ledger_path.open("r", encoding="utf-8") as fh:
             original = fh.read()
+
+        old_head = _extract_old_head(original)
+        head = args.head if args.head is not None else _run_git(["rev-parse", "HEAD"])
+        version = args.version if args.version is not None else _read_version()
+        utc = args.utc if args.utc is not None else _default_utc()
+        commits = _collect_commits(old_head, head.strip(), args.subject)
 
         updated, changed = compute_synced_ledger(
             original,
             head=head,
             version=version,
-            subject=subject,
             utc=utc,
+            commits=commits,
         )
 
         if args.write:

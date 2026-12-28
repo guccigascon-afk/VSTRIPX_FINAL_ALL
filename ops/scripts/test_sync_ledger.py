@@ -29,12 +29,13 @@ SAMPLE_LEDGER = """# V Doan GMK — Verified Ledger
 """
 
 
-def run_sync(args: list[str]) -> subprocess.CompletedProcess[str]:
+def run_sync(args: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-W", "error::ResourceWarning", "-I", str(SCRIPT_PATH), *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
+        cwd=str(cwd) if cwd is not None else None,
         check=False,
     )
 
@@ -244,6 +245,198 @@ class TestSyncLedger(unittest.TestCase):
         self.assertFalse(content.endswith("\n\n"))
         entries = set(os.listdir(self.tmp_dir))
         self.assertEqual(entries, {"LEDGER.md"})
+
+    def _init_git_repo(self) -> tuple[Path, list[str]]:
+        repo = self.tmp_dir / "repo"
+        repo.mkdir()
+        (repo / "gearmodkit" / "kit").mkdir(parents=True)
+        with (repo / "gearmodkit" / "kit" / "VERSION").open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write("0.16.32\n")
+
+        def git(*cmd: str) -> str:
+            res = subprocess.run(
+                ["git", *cmd],
+                cwd=str(repo),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=True,
+            )
+            return res.stdout.strip()
+
+        git("init", "-q")
+        git("config", "user.name", "Tester")
+        git("config", "user.email", "tester@example.com")
+        shas: list[str] = []
+        for idx, msg in enumerate([
+            "chore: base commit",
+            "feat(kit): add solver (#107)",
+            "Merge pull request #108 from owner/feat-x",
+            "chore(kit): regenerate MANIFEST and the runtime bundle after merge",
+        ]):
+            with (repo / f"f{idx}.txt").open("w", encoding="utf-8", newline="\n") as fh:
+                fh.write(f"{idx}\n")
+            git("add", ".")
+            git("commit", "-q", "-m", msg)
+            shas.append(git("rev-parse", "HEAD"))
+        return repo, shas
+
+    def test_consecutive_merges_and_bot_commit_preserve_all_pr_rows(self) -> None:
+        repo, shas = self._init_git_repo()
+        base_sha, sha107, sha108, bot_sha = shas
+        ledger_path = repo / "ops" / "LEDGER.md"
+        ledger_path.parent.mkdir(parents=True)
+        initial = SAMPLE_LEDGER.replace("4269476407fd6d33bb5651f3febfea55ca4b6828", base_sha)
+        with ledger_path.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(initial)
+
+        proc = run_sync(["--ledger", str(ledger_path), "--write"], cwd=repo)
+        self.assertEqual(proc.returncode, 0, f"stderr={proc.stderr!r} stdout={proc.stdout!r}")
+        with ledger_path.open("r", encoding="utf-8") as fh:
+            text = fh.read()
+
+        self.assertIn(f"- **HEAD (`feat/v1-kit-and-vstripx`):** `{bot_sha}` (`VERSION 0.16.32`)", text)
+        row107 = f"| `#107` | `{sha107[:8]}` | feat(kit): add solver | Auto-synced on merge |"
+        row108 = f"| `#108` | `{sha108[:8]}` | Merge pull request #108 from owner/feat-x | Auto-synced on merge |"
+        self.assertIn(row107, text)
+        self.assertIn(row108, text)
+        self.assertLess(text.index(row107), text.index(row108))
+        self.assertNotIn("regenerate MANIFEST", text)
+
+        # Idempotent 2nd run
+        snap = ledger_path.read_bytes()
+        proc2 = run_sync(["--ledger", str(ledger_path), "--write"], cwd=repo)
+        self.assertEqual(proc2.returncode, 0, proc2.stderr)
+        self.assertEqual(ledger_path.read_bytes(), snap)
+
+    def test_non_ancestor_old_head_falls_back_to_head_commit(self) -> None:
+        repo = self.tmp_dir / "repo_div"
+        repo.mkdir()
+        (repo / "gearmodkit" / "kit").mkdir(parents=True)
+        with (repo / "gearmodkit" / "kit" / "VERSION").open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write("0.16.32\n")
+
+        def git(*cmd: str) -> str:
+            res = subprocess.run(
+                ["git", *cmd],
+                cwd=str(repo),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=True,
+            )
+            return res.stdout.strip()
+
+        git("init", "-q")
+        git("config", "user.name", "Tester")
+        git("config", "user.email", "tester@example.com")
+        with (repo / "a.txt").open("w", encoding="utf-8") as fh:
+            fh.write("a\n")
+        git("add", ".")
+        git("commit", "-q", "-m", "feat(dsp): fallback test (#120)")
+        head_sha = git("rev-parse", "HEAD")
+
+        ledger_path = repo / "LEDGER.md"
+        broken_old = SAMPLE_LEDGER.replace(
+            "4269476407fd6d33bb5651f3febfea55ca4b6828",
+            "000000000000000000000000000000000000dead",
+        )
+        with ledger_path.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(broken_old)
+
+        proc = run_sync(["--ledger", str(ledger_path), "--write"], cwd=repo)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with ledger_path.open("r", encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn(f"`{head_sha}`", text)
+        self.assertIn(f"| `#120` | `{head_sha[:8]}` | feat(dsp): fallback test | Auto-synced on merge |", text)
+
+    def test_backslash_pipe_escaping_even_and_odd(self) -> None:
+        cases = [
+            ("112", "feat: A | B (#112)", r"feat: A \| B"),
+            ("113", r"feat: A \| B (#113)", r"feat: A \| B"),
+            ("114", r"feat: A \\| B (#114)", r"feat: A \\\| B"),
+            ("115", r"feat: A \\\| B (#115)", r"feat: A \\\| B"),
+        ]
+        head = "1234567890abcdef1234567890abcdef12345678"
+        for pr, subject, expected_scope in cases:
+            with self.subTest(pr=pr, subject=subject):
+                f = self.tmp_dir / f"bs_{pr}.md"
+                with f.open("w", encoding="utf-8", newline="\n") as fh:
+                    fh.write(SAMPLE_LEDGER)
+                proc = run_sync([
+                    "--ledger", str(f),
+                    "--write",
+                    "--head", head,
+                    "--version", "0.16.32",
+                    "--subject", subject,
+                    "--utc", "2026-12-28T23:12Z",
+                ])
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                with f.open("r", encoding="utf-8") as fh:
+                    text = fh.read()
+                expected_row = f"| `#{pr}` | `{head[:8]}` | {expected_scope} | Auto-synced on merge |"
+                self.assertIn(expected_row, text)
+
+    def test_existing_pr_without_backticks_not_duplicated(self) -> None:
+        no_ticks = SAMPLE_LEDGER.replace("| `#106` |", "| #106 |")
+        f = self.tmp_dir / "noticks.md"
+        with f.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(no_ticks)
+        head = "2222333344445555666677778888999900001111"
+        proc = run_sync([
+            "--ledger", str(f),
+            "--write",
+            "--head", head,
+            "--version", "0.16.32",
+            "--subject", "fix(kit): follow-up (#106)",
+            "--utc", "2026-12-28T23:15Z",
+        ])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with f.open("r", encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertEqual(text.count("| #106 |"), 1)
+        self.assertEqual(text.count("| `#106` |"), 0)
+
+    def test_appends_to_first_contiguous_table_in_section_1(self) -> None:
+        two_tables = """# V Doan GMK — Verified Ledger
+
+- **Synced At:** `2026-12-28T20:39Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `4269476407fd6d33bb5651f3febfea55ca4b6828` (`VERSION 0.16.32`)
+
+## 1. Merged PR Chain
+| PR | Merge SHA | Scope | Key Verification |
+| :--- | :--- | :--- | :--- |
+| `#91` | `f1b80c22` | Block-diagonal DK solver core | 3/3 CI GREEN |
+
+Notes between tables.
+
+| Key | Value |
+| :--- | :--- |
+| Foo | Bar |
+
+## 2. Open PRs
+- None
+"""
+        f = self.tmp_dir / "two_tables.md"
+        with f.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(two_tables)
+        head = "3333444455556666777788889999000011112222"
+        proc = run_sync([
+            "--ledger", str(f),
+            "--write",
+            "--head", head,
+            "--version", "0.16.32",
+            "--subject", "feat(ops): first table only (#130)",
+            "--utc", "2026-12-28T23:16Z",
+        ])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with f.open("r", encoding="utf-8") as fh:
+            text = fh.read()
+        new_row = f"| `#130` | `{head[:8]}` | feat(ops): first table only | Auto-synced on merge |"
+        self.assertIn(new_row, text)
+        self.assertLess(text.index("| `#91` |"), text.index(new_row))
+        self.assertLess(text.index(new_row), text.index("Notes between tables."))
 
 
 if __name__ == "__main__":
