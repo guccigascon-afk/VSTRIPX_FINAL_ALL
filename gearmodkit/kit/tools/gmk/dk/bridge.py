@@ -4,6 +4,7 @@ from gmk.core import VERSION, sha
 
 from gmk.dk.common import _pot_skew, _merge_cfgs_set
 from gmk.dk.emit import dk_emit
+from gmk.dk.knobs import knob_lines
 from gmk.dk.os_config import parse_os_config, per_config
 
 def bridge_controls(src_dir, ns_, net=None, board=None, names=''):
@@ -72,6 +73,7 @@ struct Block {{
             shutil.copy2(dst, os.path.join(bak_dir, f'{fn}.bak-{sha(dst, 8)}'))       # base / hand-written file is kept in .gmk_bak/
         open(dst, 'w', encoding='utf8').write(text)
     print(f'dk bridge: controls {[c[0] for c in ctl]} -> Params.h, Block.h')
+    return groups, nm
 
 
 def inner_steps_latency_2x(sub, inner_steps, once=False):
@@ -87,7 +89,8 @@ def inner_steps_latency_2x(sub, inner_steps, once=False):
 
 
 def dk_bridge(net, opt):
-    """dk bridge <net> --models lib --map m --outdir <dsp_dir> --in A[,B] --out C[,D] [--config ...] [--name ns] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none]
+    """dk bridge <net> --models lib --map m --outdir <dsp_dir> --in A[,B] --out C[,D] [--config ...] [--name ns] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--knob-report off]
+    Prints one line per knob: gain at 0, 0.5 and 1 and what turning it up does.
     Emit <ns>_dk.h + gmk_dk_runtime.h into <dsp_dir>/source and generate a CompModel.h adapter for VDL_COMP_DSP_Base."""
     dsp_dir = opt.get('--outdir')
     if not dsp_dir: sys.exit('FAIL dk bridge needs --outdir <proj/dsp>')
@@ -126,7 +129,7 @@ def dk_bridge(net, opt):
         dk_partition(net, o_emit)
     else:
         dk_emit(net, o_emit)
-    bridge_controls(src_dir, ns_, net, opt.get('--board'), opt.get('--names') or '')
+    knobs, knob_names = bridge_controls(src_dir, ns_, net, opt.get('--board'), opt.get('--names') or '')
     vin_, vout_ = float(opt.get('--vfs-in') or 1), float(opt.get('--vfs-out') or 1)
     if not (vin_ > 0 and vout_ > 0): sys.exit('FAIL dk bridge --vfs-in/--vfs-out must be > 0 volts')
     use_inner = inner_steps > 0
@@ -550,5 +553,9 @@ private:
     if os_cfg: text = per_config(text, ns_, os_cfg, [c.split('=', 1)[0].strip() for c in opt['--config'].split(';') if c.strip()])
     with open(comp_h, 'w', encoding='utf8') as fh: fh.write(text)
     print(f'dk bridge: CompModel.h + {ns_}_dk.h + gmk_dk_runtime.h -> {src_dir}')
+    if knobs and opt.get('--knob-report') != 'off':                # os-pick builds many products and reads none of this
+        c0, _, set0 = cfgs_str.split(';')[0].partition('=')
+        print('what each knob does, 0 -> 0.5 -> 1' + (f' (in config {c0})' if ';' in cfgs_str else '') + '; if one works backwards, compare HI and LO with the drawing:')
+        print('\n'.join(knob_lines(net, opt, set0, knobs, knob_names)))
     if not opt.get('--os'): print('dk bridge: no --os given = 8x, 2-4 times the CPU many circuits need: run `gmk.py os-pick` with the same options and bridge again with the --os it prints')
 
