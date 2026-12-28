@@ -126,3 +126,4 @@ def _generated_dk_headers(root, cfg):
         if os.path.isfile(hp) and is_generated_dk_header(hp):
             out.append((norm, sha(hp, 64)))
     return out
+

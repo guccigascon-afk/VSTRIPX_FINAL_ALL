@@ -14,7 +14,7 @@ def find_juce(root='.'):
 INCLUDE_DIRS = ('/usr/include', '/usr/local/include')
 JUCE_HEADERS = (   # header the VST3 of a bridge product needs on Linux (JUCE docs/Linux Dependencies.md, without curl/webkit/jack/ladspa/GL: off or not linked in the template) -> Debian/Ubuntu package
     ('alsa/asoundlib.h', 'libasound2-dev'), ('freetype2/ft2build.h', 'libfreetype-dev'), ('fontconfig/fontconfig.h', 'libfontconfig1-dev'), ('X11/Xlib.h', 'libx11-dev'),
-    ('X11/extensions/Xcomposite.h', 'libxcomposite-dev'), ('X11/extensions/Xcursor/Xcursor.h', 'libxcursor-dev'), ('X11/extensions/XShm.h', 'libxext-dev'), ('X11/extensions/Xinerama.h', 'libxinerama-dev'),
+    ('X11/extensions/Xcomposite.h', 'libxcomposite-dev'), ('X11/Xcursor/Xcursor.h', 'libxcursor-dev'), ('X11/extensions/XShm.h', 'libxext-dev'), ('X11/extensions/Xinerama.h', 'libxinerama-dev'),
     ('X11/extensions/Xrandr.h', 'libxrandr-dev'), ('X11/extensions/Xrender.h', 'libxrender-dev'))
 
 def linux_missing():
