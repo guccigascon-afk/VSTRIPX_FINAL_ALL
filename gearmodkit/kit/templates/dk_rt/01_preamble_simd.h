@@ -79,6 +79,13 @@
 #include <arm_neon.h>
 #define GMK_ARM64_NEON 1
 #endif
+#if defined(_MSC_VER) && !defined(__clang__)
+#define GMK_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#define GMK_NOINLINE __attribute__((noinline))
+#else
+#define GMK_NOINLINE
+#endif
 
 namespace gmkdk {
 
@@ -563,19 +570,198 @@ GMK_AVX2_FN inline void refreshKmJiColAvx2(const double* __restrict KT, const do
     }
 }
 template <int N>
-GMK_AVX2_FN inline void luSolve1Col_avx2(const double* __restrict W, const int* __restrict jpiv,
+GMK_AVX2_FN GMK_NOINLINE inline void luSolve1Col_avx2(const double* __restrict W, const int* __restrict jpiv,
                                          const double* __restrict invd, double* __restrict b) noexcept {
     constexpr int S = (N <= 12) ? 12 : 16;
     for (int k = 0; k < N; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
-    for (int k = 0; k < N - 1; ++k) {
-        const double bk = b[k];
-        const double* __restrict c = W + k * S;
-        for (int i = k + 1; i < N; ++i) b[i] -= c[i] * bk;
-    }
-    for (int k = N - 1; k >= 0; --k) {
-        const double bk = (b[k] *= invd[k]);
-        const double* __restrict c = W + k * S;
-        for (int i = 0; i < k; ++i) b[i] -= c[i] * bk;
+    if constexpr (S == 12) {
+        alignas(32) double bt[12];
+        __m256d v0, v1, v2;
+        if constexpr (N == 12) {
+            v0 = _mm256_loadu_pd(b + 0);
+            v1 = _mm256_loadu_pd(b + 4);
+            v2 = _mm256_loadu_pd(b + 8);
+        } else {
+            std::memset(bt, 0, sizeof(bt));
+            std::memcpy(bt, b, sizeof(double) * N);
+            v0 = _mm256_load_pd(bt + 0);
+            v1 = _mm256_load_pd(bt + 4);
+            v2 = _mm256_load_pd(bt + 8);
+        }
+        #define GMK_S1_F12(k) \
+            if constexpr ((k) < N - 1) { \
+                constexpr int kb = (k) >> 2, kr = (k) & 3; \
+                constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+                const __m256d vbk = _mm256_permute4x64_pd((kb == 0 ? v0 : (kb == 1 ? v1 : v2)), pm); \
+                const double* __restrict c = W + (k) * 12; \
+                if constexpr (kb == 0) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v0 = _mm256_blend_pd(v0, _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)), fm); \
+                    } \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                } else if constexpr (kb == 1) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v1 = _mm256_blend_pd(v1, _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)), fm); \
+                    } \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                } else { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v2 = _mm256_blend_pd(v2, _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)), fm); \
+                    } \
+                } \
+            }
+        GMK_S1_F12(0) GMK_S1_F12(1) GMK_S1_F12(2) GMK_S1_F12(3) GMK_S1_F12(4) GMK_S1_F12(5)
+        GMK_S1_F12(6) GMK_S1_F12(7) GMK_S1_F12(8) GMK_S1_F12(9) GMK_S1_F12(10)
+        #undef GMK_S1_F12
+        #define GMK_S1_B12(k) \
+            if constexpr ((k) < N) { \
+                constexpr int kb = (k) >> 2, kr = (k) & 3; \
+                constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+                __m256d& vb = (kb == 0 ? v0 : (kb == 1 ? v1 : v2)); \
+                const __m256d vbk = _mm256_mul_pd(_mm256_permute4x64_pd(vb, pm), _mm256_set1_pd(invd[k])); \
+                vb = _mm256_blend_pd(vb, vbk, (1 << kr)); \
+                const double* __restrict c = W + (k) * 12; \
+                if constexpr (kb == 2) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v2 = _mm256_blend_pd(v2, _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)), bm); \
+                    } \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else if constexpr (kb == 1) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v1 = _mm256_blend_pd(v1, _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)), bm); \
+                    } \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v0 = _mm256_blend_pd(v0, _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)), bm); \
+                    } \
+                } \
+            }
+        GMK_S1_B12(11) GMK_S1_B12(10) GMK_S1_B12(9) GMK_S1_B12(8) GMK_S1_B12(7) GMK_S1_B12(6)
+        GMK_S1_B12(5) GMK_S1_B12(4) GMK_S1_B12(3) GMK_S1_B12(2) GMK_S1_B12(1) GMK_S1_B12(0)
+        #undef GMK_S1_B12
+        if constexpr (N == 12) {
+            _mm256_storeu_pd(b + 0, v0);
+            _mm256_storeu_pd(b + 4, v1);
+            _mm256_storeu_pd(b + 8, v2);
+        } else {
+            _mm256_store_pd(bt + 0, v0);
+            _mm256_store_pd(bt + 4, v1);
+            _mm256_store_pd(bt + 8, v2);
+            std::memcpy(b, bt, sizeof(double) * N);
+        }
+    } else {
+        alignas(32) double bt[16];
+        __m256d v0, v1, v2, v3;
+        if constexpr (N == 16) {
+            v0 = _mm256_loadu_pd(b + 0);
+            v1 = _mm256_loadu_pd(b + 4);
+            v2 = _mm256_loadu_pd(b + 8);
+            v3 = _mm256_loadu_pd(b + 12);
+        } else {
+            std::memset(bt, 0, sizeof(bt));
+            std::memcpy(bt, b, sizeof(double) * N);
+            v0 = _mm256_load_pd(bt + 0);
+            v1 = _mm256_load_pd(bt + 4);
+            v2 = _mm256_load_pd(bt + 8);
+            v3 = _mm256_load_pd(bt + 12);
+        }
+        #define GMK_S1_F16(k) \
+            if constexpr ((k) < N - 1) { \
+                constexpr int kb = (k) >> 2, kr = (k) & 3; \
+                constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+                const __m256d vbk = _mm256_permute4x64_pd((kb == 0 ? v0 : (kb == 1 ? v1 : (kb == 2 ? v2 : v3))), pm); \
+                const double* __restrict c = W + (k) * 16; \
+                if constexpr (kb == 0) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v0 = _mm256_blend_pd(v0, _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)), fm); \
+                    } \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                    v3 = _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)); \
+                } else if constexpr (kb == 1) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v1 = _mm256_blend_pd(v1, _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)), fm); \
+                    } \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                    v3 = _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)); \
+                } else if constexpr (kb == 2) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v2 = _mm256_blend_pd(v2, _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)), fm); \
+                    } \
+                    v3 = _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)); \
+                } else { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v3 = _mm256_blend_pd(v3, _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)), fm); \
+                    } \
+                } \
+            }
+        GMK_S1_F16(0) GMK_S1_F16(1) GMK_S1_F16(2) GMK_S1_F16(3) GMK_S1_F16(4) GMK_S1_F16(5) GMK_S1_F16(6) GMK_S1_F16(7)
+        GMK_S1_F16(8) GMK_S1_F16(9) GMK_S1_F16(10) GMK_S1_F16(11) GMK_S1_F16(12) GMK_S1_F16(13) GMK_S1_F16(14)
+        #undef GMK_S1_F16
+        #define GMK_S1_B16(k) \
+            if constexpr ((k) < N) { \
+                constexpr int kb = (k) >> 2, kr = (k) & 3; \
+                constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+                __m256d& vb = (kb == 0 ? v0 : (kb == 1 ? v1 : (kb == 2 ? v2 : v3))); \
+                const __m256d vbk = _mm256_mul_pd(_mm256_permute4x64_pd(vb, pm), _mm256_set1_pd(invd[k])); \
+                vb = _mm256_blend_pd(vb, vbk, (1 << kr)); \
+                const double* __restrict c = W + (k) * 16; \
+                if constexpr (kb == 3) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v3 = _mm256_blend_pd(v3, _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)), bm); \
+                    } \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else if constexpr (kb == 2) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v2 = _mm256_blend_pd(v2, _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)), bm); \
+                    } \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else if constexpr (kb == 1) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v1 = _mm256_blend_pd(v1, _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)), bm); \
+                    } \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v0 = _mm256_blend_pd(v0, _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)), bm); \
+                    } \
+                } \
+            }
+        GMK_S1_B16(15) GMK_S1_B16(14) GMK_S1_B16(13) GMK_S1_B16(12) GMK_S1_B16(11) GMK_S1_B16(10) GMK_S1_B16(9) GMK_S1_B16(8)
+        GMK_S1_B16(7) GMK_S1_B16(6) GMK_S1_B16(5) GMK_S1_B16(4) GMK_S1_B16(3) GMK_S1_B16(2) GMK_S1_B16(1) GMK_S1_B16(0)
+        #undef GMK_S1_B16
+        if constexpr (N == 16) {
+            _mm256_storeu_pd(b + 0, v0);
+            _mm256_storeu_pd(b + 4, v1);
+            _mm256_storeu_pd(b + 8, v2);
+            _mm256_storeu_pd(b + 12, v3);
+        } else {
+            _mm256_store_pd(bt + 0, v0);
+            _mm256_store_pd(bt + 4, v1);
+            _mm256_store_pd(bt + 8, v2);
+            _mm256_store_pd(bt + 12, v3);
+            std::memcpy(b, bt, sizeof(double) * N);
+        }
     }
 }
 template <int N>
