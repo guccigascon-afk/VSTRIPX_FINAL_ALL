@@ -170,6 +170,19 @@ def _ospick_misses(cfgs, ids, runs):
         if not any(all(same(setpos(x, k, set()), v) for k, v in sw) for x in sets): out.append(nm)
     return out
 
+def os_config_bad(comp_model, runs):
+    """A product with one oversampling per config (`dk bridge --os-config`): each config runs at least at what os-pick asked for it. comp_model = text of CompModel.h, runs = the os-pick runs that count. -> [problems]"""
+    m = re.search(r'kOsCfg\{\{([0-9, ]+)\}\};\s*// (.+)', comp_model)
+    if not m: return []
+    asked = {}
+    for t in runs:
+        for nm, v in {n: int(v) for n, v in re.findall(r'^config (.+?)\s*: --os (\d+)', t, re.M)}.items(): asked[nm] = max(v, asked.get(nm, 0))      # the last line of a run, the heaviest of all runs
+    out = []; top = max(map(int, m.group(1).split(',')))
+    for nm, v in zip((x.strip() for x in m.group(2).split(',')), map(int, m.group(1).split(','))):
+        if v < top and nm not in asked: out.append(f'config {nm} runs at --os {v} and no os-pick measured it by that name: run `gmk.py os-pick ... --config "{nm}=..;.."` with the --config of the product')
+        elif v < asked.get(nm, 0): out.append(f'config {nm} runs at --os {v}, os-pick asks {asked[nm]} for it (dk bridge --os-config)')
+    return out
+
 def _bridge_models(root):
     """Every CompModel.h that `dk bridge` wrote for this project"""
     return [f for f in project_files(root, 'CompModel.h', ('superseded', 'fixtures')) if 'GMK_DK_BRIDGE' in read_text(f)[:400]]
@@ -280,6 +293,7 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
     elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
     elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
+    for cf in cm: bad += os_config_bad(rd(cf), [t for _, t, _ in picks])
     from gmk.audit import product_controls
     fq = set(); ids, names = max((product_controls(os.path.dirname(os.path.dirname(c))) for c in cm), key=lambda x: len(x[1])); seen_cfg = set()      # the switch positions of the product
     cfgs = max((_emit_cfgs(rd(h).splitlines()) for c in cm for h in glob.glob(os.path.join(glob.escape(os.path.dirname(c)), '*_dk.h'))), key=len, default=[])

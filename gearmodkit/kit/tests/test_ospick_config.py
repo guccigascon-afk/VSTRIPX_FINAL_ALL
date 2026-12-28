@@ -79,7 +79,7 @@ class Config(Base):
         def one(argv, memo):
             nm = argv[argv.index('--set') + 1]; memo['auto'] = lambda osf: (parts[nm], [])
             for v in map(int, argv[argv.index('--os-list') + 1].split(',')):
-                if memo.get('light'): return v if nm in light else None
+                if memo.get('light'): return v if nm in light and (not isinstance(light, dict) or v >= light[nm]) else None
                 memo['ok'][v] = nmr[nm][v]
                 if nmr[nm][v]: return v
         buf = io.StringIO(); rc = 0
@@ -92,6 +92,14 @@ class Config(Base):
         rc, out = self.pick({'CLEAN': {2: True}, 'CLIP': {2: False, 4: False, 8: False}})
         self.assertEqual(rc, 1); self.assertRegex(out, r'(?m)^config CLEAN : --os 2\nconfig CLIP  : no tested OS')
         self.assertRegex(out, r'(?m)^=> os-pick: no tested OS reaches the limit in config CLIP;'); self.assertNotIn('=> os-pick: use --os', out)
+
+    def test_the_lower_os_of_each_config_is_offered(self):
+        nmr = {'A': {2: True, 8: True}, 'B': {2: False, 4: False, 8: True}, 'C': {2: False, 4: True, 8: True}}
+        self.assertRegex(self.pick(nmr, auto=False)[1], r'(?m)^os-pick per config: --os 8 --os-config A=2,C=4 in dk bridge')
+        self.assertNotIn('per config', self.pick({'A': {2: True}, 'B': {2: True}}, auto=False)[1])
+        # the lower OS was found with the full circuit: with the constant parts it is asked again, and C does not hold
+        parts = {n: ['Q1'] for n in nmr}; rc, out = self.pick(nmr, light={'A': 2, 'B': 8, 'C': 8}, parts=parts); self.assertEqual(rc, 0, out)
+        self.assertRegex(out, r'(?m)^config C : --os 8 \(with'); self.assertRegex(out, r'(?m)^os-pick per config: --os 8 --os-config A=2 in dk bridge')
 
     def test_the_os_holds_in_every_config(self):
         rc, out = self.pick({'A': {2: True, 4: False, 8: True}, 'B': {2: False, 4: True, 8: True}}, auto=False)      # A alone stops at 2x, but fails at the 4x of B
