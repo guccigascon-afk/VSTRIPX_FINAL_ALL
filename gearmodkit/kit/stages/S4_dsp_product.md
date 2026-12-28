@@ -6,7 +6,7 @@
 ## Bước
 - Tool: `gmk.py tools S4`.
 - Tùy chọn (out-of-process, S4): `DawDreamer`.
-0. `gmk.py os-pick $NL --levels <làm việc>,<ép mạnh nhất>` TRƯỚC (nhiều nấc: `--config`), `dk bridge` đúng `--os N [--linearize ..]` nó in (ghi vào `- emit:`), rồi `os-pick --cpu-only --dsp dsp`: CPU **stereo cả plugin** (WARN>`25%`, FAIL>`95%`). Bảng CPU→`DECISIONS.md`.
+0. `gmk.py os-pick $NL --levels <làm việc>,<ép mạnh nhất>` TRƯỚC (nhiều nấc: `--config`), `dk bridge` đúng `--os N [--linearize ..]` nó in (ghi vào `- emit:`), rồi `os-pick --cpu-only --dsp dsp`: CPU **stereo cả plugin** (`os-pick` tại `NMR <= 0 dB` là thước đo tối ưu duy nhất; `FAIL > 95%` @ `<= 96 kHz` chỉ là cầu chì chống dropout/xrun RT, không phải chuẩn chất lượng; báo cáo `%` thực đo và flatness `worst/1kHz`). Bảng CPU→`DECISIONS.md`.
 1. Tối ưu theo AGENTS › 4b, dừng khi lợi CPU `< 5%`. `os-pick` đã tự bỏ linh kiện không nghe ra.
 2. `gmk.py audit-4b $NL --dsp dsp --levels <d1,d2,d3> --f 1000,5000 --neg [--config ..]`: so Oracle 16x (null, gain >0.5 dB=SỬA, THD; `--neg` FAIL). 3 mức, 1 mức `THD .. PASS`; lặp lại, mọi pot khác chỗ. SAT: `--vfs-in/--vfs-out`; WAV: `--product`.
 3. Đo lại CPU cùng máy/`--fs`/`--os`→`DECISIONS.md`. OS, alias, PDC (AGENTS›4b); RT safety, bypass, ổn định mọi preset/pot.

@@ -23,7 +23,6 @@ from gmk import admin, audit, digitize, ospick
 
 
 class TestAudit4bAllBoQuaFailClosed(unittest.TestCase):
-    @unittest.skip("Deferred to PR #68b alongside .github/workflows/ci.yml:218 --levels 0")
     def test_single_quiet_level_all_bo_qua_fails_closed(self):
         td = tempfile.mkdtemp(prefix='gmk_t2_a4b_')
         self.addCleanup(shutil.rmtree, td, ignore_errors=True)
