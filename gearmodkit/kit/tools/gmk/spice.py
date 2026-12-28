@@ -373,11 +373,14 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis, overrides
                 cp, cn, pa, pb = n(P['CP']), n(P['CN']), n(P['A']), n(P['B'])
                 cp_i = f'{ref}_CP' if op['R_LED'] > 0 else cp
                 if op['R_LED'] > 0: L.append(f'R{ref}_LED {cp} {cp_i} {op["R_LED"]:g}')
+                two = op.get('W2', 0.0) > 0.0 and op.get('TAU_A2', 0.0) > 0.0 and op.get('TAU_R2', 0.0) > 0.0      # slow part of the cell, as in dk_engine.py
+                cell = f'({1.0 - op["W2"]:g}*V({ref}_CELL)+{op["W2"]:g}*V({ref}_CELL2))' if two else f'V({ref}_CELL)'
                 L += [f'V{ref}_S {cp_i} {ref}_DA 0', f'.MODEL {ref}_DMOD D (IS={op["IS_LED"]:g} N={op["N_LED"]:g})',
                       f'D{ref}_LED {ref}_DA {cn} {ref}_DMOD',
                       f'C{ref}_CELL {ref}_CELL 0 1',
                       f'B{ref}_TAU 0 {ref}_CELL I={{(I(V{ref}_S) - V({ref}_CELL)) / ((I(V{ref}_S) > V({ref}_CELL)) ? {op["TAU_A"]:g} : {op["TAU_R"]:g})}}',
-                      f'B{ref}_LDR {pa} {pb} I={{V({pa},{pb}) * (1/{op["R_DARK"]:g} + pwr(max(V({ref}_CELL), 0) / {op["I_REF"]:g}, {op["GAMMA"]:g}) / ({op["R_ON"]:g} + {op.get("R_MIN", 0.0):g} * pwr(max(V({ref}_CELL), 0) / {op["I_REF"]:g}, {op["GAMMA"]:g})))}}']
+                      *([f'C{ref}_CELL2 {ref}_CELL2 0 1', f'B{ref}_TAU2 0 {ref}_CELL2 I={{(I(V{ref}_S) - V({ref}_CELL2)) / ((I(V{ref}_S) > V({ref}_CELL2)) ? {op["TAU_A2"]:g} : {op["TAU_R2"]:g})}}'] if two else []),
+                      f'B{ref}_LDR {pa} {pb} I={{V({pa},{pb}) * (1/{op["R_DARK"]:g} + pwr(max({cell}, 0) / {op["I_REF"]:g}, {op["GAMMA"]:g}) / ({op["R_ON"]:g} + {op.get("R_MIN", 0.0):g} * pwr(max({cell}, 0) / {op["I_REF"]:g}, {op["GAMMA"]:g})))}}']
         elif typ == 'PENTODE' and {'P', 'G2', 'G', 'K'} <= set(P):
             if val.upper() not in cards: missing.append(f'{ref} .model {val}')
             else:

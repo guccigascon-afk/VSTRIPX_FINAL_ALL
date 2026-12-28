@@ -503,6 +503,7 @@ private:
         if ({ns_}::nPotGroups) m.setPotsRt(pots_.data());
         if (m{m_acc}.dcStale) m{m_acc}.recomputeDC();
         m.resetStatesToDC();
+        restGainDirty_ = true;                                     // the cached rest gain is of the knobs of its last visit; nothing else marks it once dcStale is cleared here
     }}
     void refreshRestGain_(int k, bool doRecomputeDc) noexcept {{
         auto& m = dk_[0][size_t(k)];
