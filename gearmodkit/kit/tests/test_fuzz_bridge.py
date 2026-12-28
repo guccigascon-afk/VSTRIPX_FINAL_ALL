@@ -61,7 +61,10 @@ static double quiet(Engine& e, double s, const float* p) { double top = 0; for (
 int main() { std::unique_ptr<Engine> e(new Engine); e->prepare(48000); float p[kParamCount]; for (int i = 0; i < kParamCount; ++i) p[i] = kDefault[i];
     quiet(*e, 0.1, p); p[3] = 0.9f; quiet(*e, 25, p); std::printf("settled %g\n", quiet(*e, 0.1, p)); p[4] = 1; std::printf("switched %g\n", quiet(*e, 0.3, p));
     p[3] = 0.4f; quiet(*e, 25, p); p[4] = 2; quiet(*e, 0.003, p); p[4] = 0; std::printf("switched_during_fade %g\n", quiet(*e, 0.3, p));
-    p[3] = 0.7f; e->reset(); quiet(*e, 0.1, p); p[4] = 1; std::printf("switched_after_reset %g\n", quiet(*e, 0.3, p)); return 0; }'''
+    p[3] = 0.7f; e->reset(); quiet(*e, 0.1, p); p[4] = 1; std::printf("switched_after_reset %g\n", quiet(*e, 0.3, p));
+    // the gain meter reads against the rest gain of the mode and the knob as they stand, before and after stop/play: same as an instance that never knew another knob
+    std::unique_ptr<Engine> f(new Engine); f->prepare(48000); quiet(*f, 0.3, p); auto& m = e->block.runtime.model; auto& n = f->block.runtime.model; auto off = [&] { return std::fabs(m.restGainDb - n.restGainDb); };
+    std::printf("meter_rest_db %g\n", off()); e->reset(); quiet(*e, 0.1, p); std::printf("meter_rest_after_reset_db %g\n", off()); return 0; }'''
 
 
 @unittest.skipUnless(shutil.which('g++'), 'NOT RUN: no g++')
