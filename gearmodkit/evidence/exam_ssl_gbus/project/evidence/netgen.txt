@@ -1,0 +1,5 @@
+# cmd: python3 -I gearmodkit/kit/tools/extra/s1_check.py lvs gearmodkit/evidence/exam_ssl_gbus/project/netlist/SSL_GBUS_R3.net gearmodkit/evidence/exam_ssl_gbus/project/sources/read2.net --save gearmodkit/evidence/exam_ssl_gbus/project/evidence/netgen.txt
+# netlist gearmodkit/evidence/exam_ssl_gbus/project/netlist/SSL_GBUS_R3.net sha256 9f6930cb
+# netlist gearmodkit/evidence/exam_ssl_gbus/project/sources/read2.net sha256 c39b7b68
+Result: Circuits match uniquely.
+=> PASS lvs

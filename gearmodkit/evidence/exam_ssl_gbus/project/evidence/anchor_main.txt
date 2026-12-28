@@ -1,0 +1,19 @@
+# gmk 0.16.31 anchor | netlist SSL_GBUS_R3.net sha256 9f6930cb | targets targets.tsv sha256 9442c797
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=fa48a073 dsp/source/PluginProcessor.cpp=afb592dd dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=c3eea31f dsp/source/ssl_gbus_dk.h=6c3ce62f spice/models.lib=65f8ec32
+# cmd: gmk.py anchor netlist/SSL_GBUS_R3.net --targets targets.tsv --models spice/models.lib --map sync_map.tsv --in IN --out OUT --save evidence/anchor_main.txt
+=== FIT: 0 row(s) ===
+=== HOLDOUT (never used for fit): 12 row(s) ===
+PASS M1   out_dbu     @-20dBu  meas=-19.95 target=-20 (+0.047 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 20 Hz (+/-0.5 dB flat response, RV1=0.75)
+PASS M2   out_dbu     @-20dBu  meas=-20.2 target=-20 (-0.201 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 20 kHz (+/-0.5 dB flat response, RV1=0.75)
+PASS M3   out_dbu     @-20dBu  meas=-19.94 target=-20 (+0.057 dB, tol ±0.5 dB) [service_manual:gyraf_ssl_sch] Unity gain below threshold at 1 kHz (15k/15k DBX202C path, RV1=0.75)
+PASS M4   thd_max_pct @-20dBu  meas=0.0001556 target=0.5 (-0.4998%, tol <= 0.5%) [service_manual:gyraf_ssl_sch] Below-threshold THD at -20 dBu 1 kHz <= 0.5% (RV1=0.75)
+PASS C1   gr_db       @0dBu    meas=-4.552 target=-4.5 (-0.052 dB, tol ±1 dB) [service_manual:gyraf_ssl_sch] Ratio 2:1 feedback-VCA GR at 0 dBu (RV1=0.58, SSL slope ~0.50 above ~-9 dBu)
+PASS C2   gr_db       @12dBu   meas=-10.22 target=-10.5 (+0.280 dB, tol ±1 dB) [service_manual:gyraf_ssl_sch] Ratio 2:1 feedback-VCA GR at +12 dBu (RV1=0.58, delta=+12dB -> ~-6dB extra GR)
+PASS C3   gr_db       @0dBu    meas=-9.062 target=-9 (-0.062 dB, tol ±1 dB) [service_manual:gyraf_ssl_sch] Ratio 4:1 feedback-VCA GR at 0 dBu (RV1=0.58, SSL slope ~0.75 above ~-12 dBu)
+PASS C4   gr_db       @12dBu   meas=-17.97 target=-18 (+0.034 dB, tol ±1 dB) [service_manual:gyraf_ssl_sch] Ratio 4:1 feedback-VCA GR at +12 dBu (RV1=0.58, delta=+12dB -> ~-9dB extra GR)
+PASS C5   gr_db       @0dBu    meas=-12.03 target=-12 (-0.033 dB, tol ±1 dB) [service_manual:gyraf_ssl_sch] Ratio 10:1 feedback-VCA GR at 0 dBu (RV1=0.58, SSL slope ~0.90)
+PASS C6   gr_db       @12dBu   meas=-22.77 target=-22.8 (+0.030 dB, tol ±1 dB) [service_manual:gyraf_ssl_sch] Ratio 10:1 feedback-VCA GR at +12 dBu (RV1=0.58, delta=+12dB -> ~-10.8dB extra GR)
+PASS T1   tau_atk_ms  @10dBu   meas=1.5 target=1 (50.0%, tol ±50%) [service_manual:gyraf_ssl_sch] Attack tau63 at panel 1ms pos (R_ATK=8.2k, C_REL=0.47u, feedback VCA speedup)
+PASS T2   tau_rel_ms  @10dBu   meas=85.5 target=84.6 (1.1%, tol ±20%) [service_manual:gyraf_ssl_sch] Release tau63 at panel 0.1s pos (R_REL=180k * C_REL=0.47u = 84.6 ms buffered by U5B)
+Assumptions: M1: harmonic window >0.3 dB unsettled; load: unloaded (no --load or cond load= specified)
+=> PASS (fit=0, holdout=12, fails=0)
