@@ -378,10 +378,7 @@ struct CompModel {{
         wantCfg_ = std::clamp(in.config, 0, {ns_}::nConfigs - 1);
         if (wantCfg_ != cfg_ && fade_ >= 1.0) {{
             prevCfg_ = cfg_; cfg_ = wantCfg_;
-            for (auto& ch : dk_) {{
-                if ({ns_}::nPotGroups) ch[size_t(cfg_)].setPotsRt(pots_.data());
-                ch[size_t(cfg_)].resetStatesToDC();
-            }}
+            for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);
             fade_ = primed_ ? 0.0 : 1.0;
             restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
             if (!primed_) {{ refreshRestGain_(cfg_, true); restGainDirty_ = !gainAtReady_; }}
@@ -484,10 +481,7 @@ struct CompModel {{
             fade_ = std::min(1.0, fade_ + fadeStep_);
             if (fade_ >= 1.0 && wantCfg_ != cfg_) {{
                 prevCfg_ = cfg_; cfg_ = wantCfg_;
-                for (auto& ch : dk_) {{
-                    if ({ns_}::nPotGroups) ch[size_t(cfg_)].setPotsRt(pots_.data());
-                    ch[size_t(cfg_)].resetStatesToDC();
-                }}
+                for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);
                 fade_ = 0.0;
                 restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
                 if (restGainDirty_ && gainAtReady_) {{ refreshRestGain_(cfg_, false); restGainDirty_ = false; }}
@@ -504,6 +498,12 @@ struct CompModel {{
         }}
     }}
 private:
+    // The model that comes in slept while the knobs moved: it starts from the rest of the knobs as they stand (alloc-free), or its coupling capacitors discharge into the output.
+    template<class M> void enterConfig(M& m) noexcept {{
+        if ({ns_}::nPotGroups) m.setPotsRt(pots_.data());
+        if (m{m_acc}.dcStale) m{m_acc}.recomputeDC();
+        m.resetStatesToDC();
+    }}
     void refreshRestGain_(int k, bool doRecomputeDc) noexcept {{
         auto& m = dk_[0][size_t(k)];
         if (doRecomputeDc && m{m_acc}.dcStale) m{m_acc}.recomputeDC();

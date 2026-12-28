@@ -134,7 +134,7 @@ public:
         }
         tkp.setup(dev, curv, nv);
         Jlu.assign(nv * nv, 0); invd.assign(nv, 0); jpiv.assign(nv, 0); luValid = false;
-        G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0);
+        G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0); refr.assign(M, 0.0); refx.assign(M, 0.0);
         Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); bec.assign(M, 0); dd.assign(M, 0);
         for (auto& t : cfg.U) Um[t.r * ns + t.c] += t.v;
         for (auto& t : cfg.Q) Qm[t.r * M + t.c] += t.v;
@@ -697,7 +697,7 @@ private:
     double dcOutOff = 0.0;
     double Dec = 0.0;
     std::vector<Model> subStages;
-    std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, bec, dd, pot, eqr, eqc;
+    std::vector<double> G, Cd, A, X, Um, Qm, NvM, NiM, bu, bdc, bec, dd, pot, eqr, eqc, refr, refx;
     std::vector<int> piv, blk, bsz;
     std::vector<double> Wi, WiK;                                  // W^-1 and W^-1 Km of the kept LU, built once it has been reused
     bool wiOk = false;

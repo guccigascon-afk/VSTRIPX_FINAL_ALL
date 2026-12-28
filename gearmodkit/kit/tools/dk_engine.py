@@ -773,6 +773,18 @@ STUCK = dict(Q=('transistor', _JUNC), D=('diode', _JUNC), J=('JFET', _JUNC), M=(
              CORE=('transformer core', 'flux far above <REF>_SAT: check the level, the lowest frequency and the value of <REF>_SAT'),
              VCA=('VCA', 'control voltage far outside the range of the card'), OTA=('OTA', 'control current far outside the range of the card'), OPTO=('opto cell', 'LED current far above I_REF of the card'))
 
+def resid_dd(A, X, B):
+    """B - A X with the sum carried in double-double (Dekker split, no FMA in numpy): plain rounding of a residual is as large as the residual itself."""
+    def split(a): c = 134217729.0 * a; h = c - (c - a); return h, a - h
+    hi, lo = B.copy(), np.zeros_like(B)
+    for j in range(A.shape[1]):
+        r = np.nonzero(A[:, j])[0]
+        if not len(r): continue
+        a, x = -A[r, j][:, None], X[j][None, :]; p = a * x; (ah, al), (xh, xl) = split(a), split(x)
+        e = ((ah * xh - p) + ah * xl + al * xh) + al * xl
+        h = hi[r]; t = h + p; z = t - h; lo[r] += ((h - (t - z)) + (p - z)) + e; hi[r] = t
+    return hi + lo
+
 class NLModel:
     """x = Ainv (b_u u + b_dc + U s_{n-1}) - Ainv Ni i(v),  v = Nv x,  s_n = 2K Q x_n - s_{n-1}."""
 
@@ -800,6 +812,7 @@ class NLModel:
             dc_ = np.max(np.abs(As), axis=0); dc_ = np.where(dc_ > 0, 1.0 / dc_, 1.0)
             B = np.column_stack([m['bu'], m['bdc'], m['U'], self.Ni])
             S = np.linalg.solve(As * dc_[None, :], B * dr[:, None]) * dc_[:, None]
+            S = S + np.linalg.solve(As * dc_[None, :], resid_dd(Aw, S, B) * dr[:, None]) * dc_[:, None]      # one refinement step, same as factorSolve() of the C++ runtime
         except np.linalg.LinAlgError:
             raise SystemExit('FAIL singular circuit: two sources drive one node or a part loop has no reference to ground')
         ns = m['U'].shape[1]
