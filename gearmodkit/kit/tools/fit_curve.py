@@ -485,128 +485,417 @@ def _koren_small_signal(p, va, ia):
 DELTA_CHI2_95_1DOF = 3.841   # chi2(1).ppf(0.95): 95% confidence interval threshold (1 degree of freedom)
 
 
-def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_chi2=DELTA_CHI2_95_1DOF, max_factor=10.0, n_steps=16):
-    """Profile chi-squared 95% (1-dof) confidence intervals to detect degenerate/unidentifiable parameters even when R^2 > 0.999.
+def _numeric_jac(w_res, x0, lo_b, hi_b):
+    """Finite-difference Jacobian of w_res at x0 staying strictly within [lo_b, hi_b]."""
+    x0 = np.asarray(x0, dtype=float)
+    r0 = np.asarray(w_res(x0), dtype=float).ravel()
+    m, n = r0.size, x0.size
+    J = np.empty((m, n), dtype=float)
+    eps_root = 1.4901161193847656e-8
+    for j in range(n):
+        if math.isfinite(lo_b[j]) and math.isfinite(hi_b[j]):
+            w = float(hi_b[j] - lo_b[j])
+            if w <= 0.0:
+                J[:, j] = 0.0
+                continue
+            h = min(max(abs(float(x0[j])), w) * eps_root, 0.25 * w)
+        else:
+            h = abs(float(x0[j])) * eps_root if abs(float(x0[j])) > 0.0 else eps_root
+        if h <= 0.0:
+            J[:, j] = 0.0
+            continue
+        can_plus = (x0[j] + h) <= hi_b[j]
+        can_minus = (x0[j] - h) >= lo_b[j]
+        if can_plus and can_minus:
+            xp = x0.copy(); xp[j] += h
+            xm = x0.copy(); xm[j] -= h
+            J[:, j] = (np.asarray(w_res(xp), dtype=float).ravel() - np.asarray(w_res(xm), dtype=float).ravel()) / (2.0 * h)
+        elif can_plus:
+            xp = x0.copy(); xp[j] += h
+            J[:, j] = (np.asarray(w_res(xp), dtype=float).ravel() - r0) / h
+        elif can_minus:
+            xm = x0.copy(); xm[j] -= h
+            J[:, j] = (r0 - np.asarray(w_res(xm), dtype=float).ravel()) / h
+        else:
+            J[:, j] = 0.0
+    return J
 
-    For each parameter i, fixes x[i] while re-optimizing all remaining free parameters (true profile likelihood) and searches
-    in both directions from x_opt[i] toward the bounds (or max_factor * |x_opt[i]| if unbounded). A parameter is flagged
-    `identifiable=False` if either side fails to reach chi2_0 + delta_chi2 before hitting a bound or search limit.
-    The grid only brackets the crossing; bisection (again with all other parameters re-optimized) finds it to 0.1 % of its distance from x_opt[i].
+
+def _covariance_se(J):
+    """Linear Gauss-Newton standard errors sqrt(diag((J^T J)^-1)) via column-equilibrated SVD; returns inf for nullspace/rank-deficient directions."""
+    J = np.asarray(J, dtype=float)
+    n = J.shape[1] if J.ndim == 2 else 0
+    if n == 0 or J.shape[0] == 0 or not np.all(np.isfinite(J)):
+        return np.full(n, float('inf'), dtype=float)
+    col_max = np.max(np.abs(J), axis=0)
+    nz = col_max > 0.0
+    se = np.full(n, float('inf'), dtype=float)
+    if not np.any(nz):
+        return se
+    J_scaled = J[:, nz] / col_max[nz]
+    s_norms = np.linalg.norm(J_scaled, axis=0)
+    col_norms_nz = col_max[nz] * s_norms
+    J_eq = J_scaled / s_norms
+    _, s, Vt = np.linalg.svd(J_eq, full_matrices=False)
+    if s.size == 0 or s[0] <= 0.0:
+        return se
+    s_tol = max(J_eq.shape) * np.finfo(float).eps * float(s[0])
+    active = s > s_tol
+    if not np.any(active):
+        return se
+    Va = Vt[active, :]
+    sa = s[active]
+    row_norm2 = np.sum(Va ** 2, axis=0)
+    nz_idx = np.flatnonzero(nz)
+    for k, i in enumerate(nz_idx):
+        if 1.0 - float(row_norm2[k]) <= 1e-8:
+            se[i] = math.sqrt(float(np.sum((Va[:, k] / sa) ** 2))) / float(col_norms_nz[k])
+    return se
+
+
+def format_profile_ci_table(ci, delta_chi2=DELTA_CHI2_95_1DOF):
+    """Format a side-by-side comparison table of linearized covariance CI (J^T J) vs Profile chi2 CI."""
+    lines = [
+        f'# Confidence intervals (delta_chi2={float(delta_chi2):.3f}, 1 dof): Linear Cov CI (J^T J) vs Profile chi2 CI',
+        f'{"Param":10s} {"Value":>12s} {"Cov CI (J^T J)":>27s} {"Profile chi2 CI":>27s} {"Asym":>7s} {"Status":22s} {"Evals":>5s}',
+    ]
+    def _fmt_side(v, status, is_hi):
+        if v is not None:
+            return f'{v:.5g}'
+        if status == 'at_bound':
+            return 'AT_BND'
+        if status == 'hit_bound':
+            return 'HIT_BND'
+        if status == 'domain_error':
+            return 'DOM_ERR'
+        return '+inf' if is_hi else '-inf'
+    for name, r in ci.items():
+        cov_lo, cov_hi = r.get('cov_lo', float('-inf')), r.get('cov_hi', float('inf'))
+        cov_s = f'[{cov_lo:.5g}, {cov_hi:.5g}]' if (math.isfinite(cov_lo) and math.isfinite(cov_hi)) else '[unidentifiable]'
+        lo_st, hi_st = r.get('lo_status', 'crossed' if r['lo'] is not None else 'hit_bound'), r.get('hi_status', 'crossed' if r['hi'] is not None else 'hit_bound')
+        prof_s = f'[{_fmt_side(r["lo"], lo_st, False)}, {_fmt_side(r["hi"], hi_st, True)}]'
+        asym = r.get('asymmetry')
+        asym_s = f'{asym:.2f}' if (asym is not None and math.isfinite(asym)) else '-'
+        status_s = f'{lo_st}/{hi_st}'
+        evals_s = str(r.get('n_evals', '-'))
+        lines.append(f'{name:10s} {r["value"]:12.5g} {cov_s:>27s} {prof_s:>27s} {asym_s:>7s} {status_s:22s} {evals_s:>5s}')
+    return '\n'.join(lines)
+
+
+def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_chi2=DELTA_CHI2_95_1DOF, max_factor=10.0, n_steps=16, tol=1e-3):
+    """Profile chi-squared 95% (1-dof) confidence intervals with explicit boundary, asymmetry, and covariance diagnostics.
+
+    For each parameter i, fixes x[i] while re-optimizing all remaining free parameters (true profile likelihood) using
+    covariance-scaled adaptive probing, Gauss-Newton tangent / secant warm-starting, and safeguarded sqrt-chi2 secant-bisection.
+    Explicitly classifies each side as `crossed`, `at_bound` (boundary-hitting MLE), `hit_bound` (box-truncated profile),
+    `unbounded` (flat/unidentifiable up to max_factor), or `domain_error` (non-finite residual wall reached before crossing),
+    and reports linearized covariance CI (`cov_se`, `cov_lo`, `cov_hi`) from the SVD of J at the minimum for direct comparison.
     The profile starts at the minimum of this chi2, searched from x_opt: `value` is that minimum. ValueError if a profile step still finds a lower chi2.
     delta_chi2 has its 95 % meaning only for residuals in units of their standard deviation: pass `sigma`, or a res_fn that is already divided by it."""
-    x0 = np.asarray(x_opt, dtype=float)
+    if isinstance(delta_chi2, bool):
+        raise ValueError('delta_chi2 must not be a bool')
+    dchi2 = float(delta_chi2)
+    if not math.isfinite(dchi2) or dchi2 <= 0.0:
+        raise ValueError('delta_chi2 must be strictly positive and finite')
+    if isinstance(max_factor, bool):
+        raise ValueError('max_factor must not be a bool')
+    max_factor = float(max_factor)
+    if not math.isfinite(max_factor) or max_factor <= 0.0:
+        raise ValueError('max_factor must be strictly positive and finite')
+    if isinstance(tol, bool):
+        raise ValueError('tol must not be a bool')
+    tol = float(tol)
+    if not math.isfinite(tol) or tol <= 0.0:
+        raise ValueError('tol must be strictly positive and finite')
+    if isinstance(n_steps, bool) or not isinstance(n_steps, int) or n_steps < 1:
+        raise ValueError('n_steps must be an int >= 1')
+    x0 = np.asarray(x_opt, dtype=float).ravel()
     n = len(x0)
     if names is None:
         names = tuple(f'p{i}' for i in range(n))
+    elif len(names) != n:
+        raise ValueError('names length must match x_opt')
     if bounds is not None:
-        lo_b = np.asarray(bounds[0], dtype=float)
-        hi_b = np.asarray(bounds[1], dtype=float)
+        lo_b = np.asarray(bounds[0], dtype=float).ravel()
+        hi_b = np.asarray(bounds[1], dtype=float).ravel()
+        if lo_b.size != n or hi_b.size != n:
+            raise ValueError('bounds length must match x_opt')
+        if np.any(np.isnan(lo_b)) or np.any(np.isnan(hi_b)):
+            raise ValueError('bounds must not contain NaN')
+        if np.any(lo_b > hi_b):
+            raise ValueError('lower bounds must be <= upper bounds')
     else:
         lo_b = np.full(n, -np.inf)
         hi_b = np.full(n, np.inf)
 
+    x0 = np.clip(x0, lo_b, hi_b).copy()
+    r0_raw = np.asarray(res_fn(x0), dtype=float).ravel()
     if sigma is not None:
         sig = np.asarray(sigma, dtype=float)
-        if np.any(sig <= 0) or not np.all(np.isfinite(sig)):
+        if sig.ndim > 1 or (sig.ndim == 1 and sig.size not in (1, r0_raw.size)):
+            raise ValueError('sigma must be a scalar or a 1D array of length 1 or matching residuals')
+        sig_v = sig.ravel()
+        if np.any(sig_v <= 0) or not np.all(np.isfinite(sig_v)):
             raise ValueError('sigma must be strictly positive and finite')
         def w_res(x):
-            return np.asarray(res_fn(x), dtype=float) / sig
+            return np.asarray(res_fn(x), dtype=float).ravel() / sig_v
+        r0 = r0_raw / sig_v
     else:
         def w_res(x):
-            return np.asarray(res_fn(x), dtype=float)
+            return np.asarray(res_fn(x), dtype=float).ravel()
+        r0 = r0_raw
+    if not np.all(np.isfinite(r0)):
+        raise ValueError('non-finite residuals at profile start')
+    chi2_0 = float(np.sum(r0 ** 2))
+    unpinned = lo_b < hi_b
 
-    chi2_0 = float(np.sum(w_res(x0) ** 2))
-    # x_opt may be the minimum of another objective (relative error, soft_l1): move to the minimum of this chi2 first
-    best = least_squares(w_res, np.clip(x0, lo_b, hi_b), bounds=(lo_b, hi_b), x_scale='jac', ftol=1e-12, xtol=1e-12, gtol=1e-12)
-    if 2.0 * best.cost < chi2_0:
-        x0, chi2_0 = best.x, 2.0 * float(best.cost)
-    target = chi2_0 + float(delta_chi2)
+    # x_opt may be the minimum of another objective (relative error, soft_l1): move to the minimum of this chi2 first.
+    # Skip TRF least_squares when chi2_0 is already exact zero to avoid scipy zero-norm RuntimeWarnings.
+    if chi2_0 > 1e-24 and np.any(unpinned):
+        if np.all(unpinned):
+            best = least_squares(w_res, x0, bounds=(lo_b, hi_b), x_scale='jac', ftol=1e-10, xtol=1e-10, gtol=1e-10)
+            if 2.0 * float(best.cost) < chi2_0:
+                x0, chi2_0 = best.x.copy(), 2.0 * float(best.cost)
+                J0 = best.jac
+            else:
+                J0 = _numeric_jac(w_res, x0, lo_b, hi_b)
+        else:
+            def _opt_res(xf):
+                xp = x0.copy(); xp[unpinned] = xf
+                return w_res(xp)
+            best = least_squares(_opt_res, x0[unpinned], bounds=(lo_b[unpinned], hi_b[unpinned]), x_scale='jac', ftol=1e-10, xtol=1e-10, gtol=1e-10)
+            if 2.0 * float(best.cost) < chi2_0:
+                x0[unpinned] = best.x
+                chi2_0 = 2.0 * float(best.cost)
+            J0 = _numeric_jac(w_res, x0, lo_b, hi_b)
+    else:
+        J0 = _numeric_jac(w_res, x0, lo_b, hi_b)
+
+    cov_se = _covariance_se(J0)
+    z_crit = math.sqrt(dchi2)
+    target = chi2_0 + dchi2
+    sub_max_nfev = max(80, 25 * max(1, n - 1))
 
     def _checked(c):
-        if c < chi2_0 - 0.01 * float(delta_chi2):
+        if math.isfinite(c) and c < chi2_0 - 0.01 * dchi2:
             raise ValueError(f'profile start is not the minimum: a profile step found chi2 {c:.6g} below chi2 {chi2_0:.6g} at the start; no interval is given, start from a better fit')
         return c
 
-    def _eval_profile(idx, val, warm_free):
-        if n == 1:
-            r = w_res(np.array([val], dtype=float))
-            return _checked(float(np.sum(r ** 2))), warm_free
-        mask = np.ones(n, dtype=bool)
+    def _eval_profile(idx, val, warm_free, pred_free=None):
+        mask = unpinned.copy()
         mask[idx] = False
+        if not np.any(mask):
+            xp = x0.copy(); xp[idx] = val
+            r = w_res(xp)
+            c = float(np.sum(r ** 2)) if np.all(np.isfinite(r)) else float('nan')
+            return _checked(c), warm_free
         sub_lo = lo_b[mask]
         sub_hi = hi_b[mask]
         init = np.clip(warm_free, sub_lo, sub_hi)
+        xp_i = x0.copy(); xp_i[idx] = val; xp_i[mask] = init
+        ri = w_res(xp_i)
+        ci_ = float(np.sum(ri ** 2)) if np.all(np.isfinite(ri)) else float('nan')
+        if pred_free is not None:
+            cand = np.clip(pred_free, sub_lo, sub_hi)
+            xp_c = x0.copy(); xp_c[idx] = val; xp_c[mask] = cand
+            rc = w_res(xp_c)
+            cc_ = float(np.sum(rc ** 2)) if np.all(np.isfinite(rc)) else float('nan')
+            if math.isfinite(cc_) and ((not math.isfinite(ci_)) or cc_ < ci_):
+                init, ci_ = cand, cc_
+        if not math.isfinite(ci_):
+            return float('nan'), warm_free
 
         def sub_res(xf):
-            xp = np.empty(n, dtype=float)
+            xp = x0.copy()
             xp[idx] = val
             xp[mask] = xf
             return w_res(xp)
 
-        sol = least_squares(
-            sub_res,
-            init,
-            bounds=(sub_lo, sub_hi),
-            x_scale='jac',
-            max_nfev=60,
-        )
-        return _checked(float(np.sum(sol.fun ** 2))), sol.x
+        try:
+            sol = least_squares(
+                sub_res,
+                init,
+                bounds=(sub_lo, sub_hi),
+                x_scale='jac',
+                max_nfev=sub_max_nfev,
+            )
+        except ValueError:
+            return float('nan'), warm_free
+        c = float(np.sum(sol.fun ** 2)) if np.all(np.isfinite(sol.fun)) else float('nan')
+        return _checked(c), sol.x
 
     def _search_side(idx, direction):
         xi = float(x0[idx])
         bnd = float(hi_b[idx] if direction > 0 else lo_b[idx])
-        span = max(abs(xi), 1.0)
+        se_i = float(cov_se[idx])
         if math.isfinite(bnd):
+            if math.isfinite(lo_b[idx]) and math.isfinite(hi_b[idx]):
+                width = float(hi_b[idx] - lo_b[idx])
+                bnd_tol = min(1e-9 * width, 0.25 * width) + 1e-12 * abs(bnd) if width > 0.0 else 0.0
+            else:
+                bnd_tol = 1e-9 * max(abs(bnd), abs(xi), 1e-30)
+            if (direction > 0 and bnd - xi <= bnd_tol) or (direction < 0 and xi - bnd <= bnd_tol):
+                return None, True, 'at_bound', 0
             limit = bnd
+            limit_status = 'hit_bound'
         else:
+            span = abs(xi) if abs(xi) > 0.0 else 1.0
+            if math.isfinite(se_i) and se_i > 0.0:
+                span = max(span, se_i) if abs(xi) > 0.0 else max(se_i, 1.0)
             limit = xi + direction * span * max_factor
-        if (direction > 0 and limit <= xi) or (direction < 0 and limit >= xi):
-            return None, True
+            limit_status = 'unbounded'
 
-        # Generate monotonically increasing/decreasing probe points (log-spaced near xi for nonlinear scales)
-        fracs = np.geomspace(1e-3, 1.0, max(2, int(n_steps)))
-        grid = xi + (limit - xi) * fracs
-        mask = np.ones(n, dtype=bool)
+        dist = abs(limit - xi)
+        if dist == 0.0:
+            return None, True, limit_status, 0
+
+        steps = max(2, int(n_steps))
+        if math.isfinite(se_i) and se_i > 0.0:
+            h0 = min(0.5 * z_crit * se_i, dist)
+            h0 = max(h0, 1e-12 * max(abs(xi), dist, 1e-30))
+            if h0 >= dist:
+                grid = np.array([limit], dtype=float)
+            else:
+                ratio = max(2.0, (dist / h0) ** (1.0 / max(1, steps - 1)))
+                pts = []
+                h = h0
+                while h < dist * (1.0 - 1e-9) and len(pts) < steps - 1:
+                    pts.append(xi + direction * h)
+                    h *= ratio
+                pts.append(limit)
+                grid = np.array(pts, dtype=float)
+        else:
+            fracs = np.geomspace(1e-3, 1.0, steps)
+            grid = xi + (limit - xi) * fracs
+
+        mask = unpinned.copy()
         mask[idx] = False
+        has_free = bool(np.any(mask))
         warm = x0[mask].copy()
-        prev_v, prev_warm = xi, warm
+        tangent = None
+        if has_free and np.all(np.isfinite(J0)):
+            try:
+                tangent = np.linalg.lstsq(J0[:, mask], -J0[:, idx], rcond=1e-10)[0]
+            except np.linalg.LinAlgError:
+                tangent = None
+
+        prev_v, prev_c, prev_warm = xi, chi2_0, warm
+        prev2_v, prev2_warm = None, None
+        n_evals = 0
+
         for v in grid:
             v = float(v)
-            c, warm = _eval_profile(idx, v, warm)
-            if not math.isfinite(c):
-                continue
-            if c >= target:
-                a, b, warm = prev_v, v, prev_warm                          # chi2(a) < target <= chi2(b)
-                while abs(b - a) > 1e-3 * abs(b - xi):
-                    m = 0.5 * (a + b)
-                    if m in (a, b):                                        # no float left between them
-                        break
-                    c, w = _eval_profile(idx, m, warm)
-                    if c >= target:
-                        b = m
+            pred = None
+            if has_free:
+                if prev2_v is not None and abs(prev_v - prev2_v) > 0.0:
+                    pred = prev_warm + ((v - prev_v) / (prev_v - prev2_v)) * (prev_warm - prev2_warm)
+                elif tangent is not None:
+                    pred = prev_warm + (v - prev_v) * tangent
+            c, w_new = _eval_profile(idx, v, prev_warm, pred_free=pred)
+            n_evals += 1
+            if (not math.isfinite(c)) or c >= target:
+                # Bracketed: chi2(a) < target <= chi2(b) (or b is a non-finite domain wall)
+                a, ca, wa = prev_v, prev_c, prev_warm
+                b, cb, wb = v, c, (w_new if math.isfinite(c) else None)
+                bracket_span = abs(b - a)
+                nonfinite_iters = 0
+                iter_idx = 0
+                while iter_idx < 40:
+                    if not math.isfinite(cb):
+                        if nonfinite_iters >= 8:
+                            break
+                        x_tol = tol * max(bracket_span, 1e-300) if a == xi else tol * max(abs(b - xi), 1e-300)
                     else:
-                        a, warm = m, w
-                return 0.5 * (a + b), False
-            prev_v, prev_warm = v, warm
-        return None, True
+                        x_tol = tol * max(abs(b - xi), 1e-300)
+                    need_x = abs(b - a) > x_tol
+                    need_c = (
+                        math.isfinite(cb)
+                        and min(abs(ca - target), abs(cb - target)) > tol * dchi2
+                        and abs(b - a) > 1e-14 * max(abs(a), abs(b), 1e-300)
+                    )
+                    if not (need_x or need_c):
+                        break
+                    use_secant = (iter_idx % 3 != 2) and math.isfinite(cb) and cb > ca
+                    if use_secant:
+                        ga = math.sqrt(max(ca - chi2_0, 0.0))
+                        gb = math.sqrt(max(cb - chi2_0, 0.0))
+                        if gb > ga + 1e-15:
+                            frac = (z_crit - ga) / (gb - ga)
+                            frac = min(max(frac, 0.1), 0.9)
+                            m = a + frac * (b - a)
+                        else:
+                            m = 0.5 * (a + b)
+                    else:
+                        m = 0.5 * (a + b)
+                    if m in (a, b):
+                        break
+                    pred_m = None
+                    if has_free and wb is not None and abs(b - a) > 0.0:
+                        pred_m = wa + ((m - a) / (b - a)) * (wb - wa)
+                    cm, wm = _eval_profile(idx, m, wa, pred_free=pred_m)
+                    n_evals += 1
+                    iter_idx += 1
+                    if not math.isfinite(cm):
+                        b, cb, wb = m, cm, None
+                        nonfinite_iters += 1
+                    elif cm >= target:
+                        b, cb, wb = m, cm, wm
+                    else:
+                        a, ca, wa = m, cm, wm
+                    if math.isfinite(cm) and abs(cm - target) <= tol * dchi2 and abs(b - a) <= 5.0 * tol * max(abs(b - xi), 1e-300):
+                        if math.isfinite(cb):
+                            ga = math.sqrt(max(ca - chi2_0, 0.0))
+                            gb = math.sqrt(max(cb - chi2_0, 0.0))
+                            if gb > ga + 1e-15 and ga <= z_crit <= gb:
+                                frac = (z_crit - ga) / (gb - ga)
+                                return a + frac * (b - a), False, 'crossed', n_evals
+                        return m, False, 'crossed', n_evals
+                if not math.isfinite(cb):
+                    return None, True, 'domain_error', n_evals
+                ga = math.sqrt(max(ca - chi2_0, 0.0))
+                gb = math.sqrt(max(cb - chi2_0, 0.0))
+                if gb > ga + 1e-15 and ga <= z_crit <= gb:
+                    frac = (z_crit - ga) / (gb - ga)
+                    return a + frac * (b - a), False, 'crossed', n_evals
+                return 0.5 * (a + b), False, 'crossed', n_evals
+            prev2_v, prev2_warm = prev_v, prev_warm
+            prev_v, prev_c, prev_warm = v, c, w_new
+        return None, True, limit_status, n_evals
 
     out = {}
     for i in range(n):
-        lo_ci, hit_lo = _search_side(i, -1)
-        hi_ci, hit_hi = _search_side(i, +1)
+        lo_ci, hit_lo, lo_st, evals_lo = _search_side(i, -1)
+        hi_ci, hit_hi, hi_st, evals_hi = _search_side(i, +1)
         ident = (not hit_lo) and (not hit_hi) and (lo_ci is not None) and (hi_ci is not None)
-        denom = max(abs(float(x0[i])), 1e-12)
+        val = float(x0[i])
+        denom = abs(val) if abs(val) > 0.0 else 1e-12
+        se_i = float(cov_se[i])
+        at_lo = (lo_st == 'at_bound')
+        at_hi = (hi_st == 'at_bound')
+        asym = None
+        if ident and (val - lo_ci) > 0.0:
+            asym = float((hi_ci - val) / (val - lo_ci))
         out[names[i]] = {
-            'value': float(x0[i]),
+            'value': val,
             'lo': lo_ci,
             'hi': hi_ci,
             'identifiable': ident,
             'hit_lo_bound': hit_lo,
             'hit_hi_bound': hit_hi,
+            'lo_status': lo_st,
+            'hi_status': hi_st,
+            'at_lo_bound': at_lo,
+            'at_hi_bound': at_hi,
+            'at_bound': at_lo or at_hi,
+            'one_sided': (lo_st == 'crossed') != (hi_st == 'crossed'),
+            'asymmetry': asym,
+            'cov_se': se_i,
+            'cov_lo': val - z_crit * se_i if math.isfinite(se_i) else float('-inf'),
+            'cov_hi': val + z_crit * se_i if math.isfinite(se_i) else float('inf'),
             'rel_width': float((hi_ci - lo_ci) / denom) if ident else float('inf'),
+            'n_evals': evals_lo + evals_hi,
         }
     return out
-
 
 def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None, check_profile=False, sigma=None):
     """Plate lines only: relative error of Ia. With `small` = rows (va, ia, gm, mu) of a Gm/mu graph: plate lines, gm and mu together, each divided by the
