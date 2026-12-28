@@ -74,6 +74,7 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
     worker threads), where the system enforces it. Windows: no ceiling, only the timeout."""
     eff = effective_timeout(timeout if timeout is not None else default_timeout)
     run_kw = dict(kw)
+    if _CLI_TIMEOUT is not None: run_kw['env'] = {**(kw.get('env') or os.environ), 'GMK_TIMEOUT': f'{_CLI_TIMEOUT:g}'}      # a gmk run started from here keeps the limit asked for
     if text:
         run_kw.setdefault('encoding', encoding)
         run_kw.setdefault('errors', errors)
@@ -91,7 +92,7 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
         return r
     except subprocess.TimeoutExpired as e:
         prog = cmd[0] if isinstance(cmd, (list, tuple)) and cmd else str(cmd)
-        msg = f'FAIL timeout after {eff:g}s ({os.path.basename(str(prog))})'
+        msg = f'FAIL timeout after {eff:g}s ({os.path.basename(str(prog))}); a heavy circuit needs more: gmk.py ... --timeout <seconds>'
         if exit_on_error:
             print(msg, file=sys.stderr)
             sys.exit(EXIT_TOOL_ERROR)
@@ -251,6 +252,13 @@ def setpos(sets, ref, used):
         if k == ref or (k == ref[:-1] and ref[-1].isalpha() and len(ref) > 2 and ref[-2].isdigit()) or (any(ch in k for ch in '*?[') and fnmatch.fnmatchcase(ref, k)):
             used.add(k); return sets[k]
     return None
+
+_TRIM_SAID = set()
+def trim_warn(rows, sets):
+    """stderr, once each: a trimmer that nobody set stands at 0.5, which is no factory setting (1176 R86: 0.60 % distortion at 0.5, 0.09 % where the procedure puts it)."""
+    for ref, (typ, val, _) in sorted(rows.items()):
+        if typ.upper() == 'TRIMMER' and '@' not in val and setpos(sets, ref, set()) is None and ref not in _TRIM_SAID:
+            _TRIM_SAID.add(ref); print(f'WARN trimmer {ref} {val} has no position: 0.5 is used. Set it as the maker does: `dk op --solve {ref}:NODE=V` for a printed voltage, or --set {ref}=x at the least THD, then lock it in the netlist ({val}@<ohm>)', file=sys.stderr)
 
 def xfmr_params(ref, val, fx, notes):
     """One transformer model for ac --map, spice and dk: L winding = REF_LM*(turns/a)^2, DCR per side, K every pair, REF_C across each S winding (0 = none)."""
@@ -533,6 +541,21 @@ def parse_dsp_stamp(body):
                     out[f] = h if out.get(f, h) == h else 'MIXED'
     return out if found else None
 
+SEAL_PREFIX = '# seal sha256 '
+
+def seal(text):
+    """text + a last line with the sha256 of all lines above it. It ties the `# dsp sha256` stamp to the figures (#131: a script changed the stamp and kept the old figures).
+    It catches an edit, not a forger who computes the line again: for that, `freeze` measures again."""
+    import hashlib
+    body = '\n'.join(text.splitlines())
+    return f'{body}\n{SEAL_PREFIX}{hashlib.sha256(body.encode()).hexdigest()[:16]}\n'
+
+def seal_ok(text):
+    """-> None (no seal line), True, or False (a line was changed, or added after the seal). Line ends do not count."""
+    ls = text.rstrip().splitlines()
+    if not any(l.startswith(SEAL_PREFIX) for l in ls): return None
+    return seal('\n'.join(ls[:-1])).splitlines()[-1] == ls[-1]
+
 # ---------------------------------------------------------------- VERIFIED <=> curve-check evidence (0.14.1 / việc 2)
 CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'OPTO', 'VCA', 'OTA', 'NMOS', 'PMOS'}   # .model types `curve-check` can verify against a datasheet table
 
@@ -564,6 +587,7 @@ def curve_evidence_err(root, libp, name):
     if not m or m.group(1).upper() != name.upper() or not re.search(r'^=> PASS(?: \(.*\))?\s*$', body, re.M): return f'{name}: curve evidence unreadable or not PASS'
     if m.group(2) != card_sha(libp, name): return f'{name}: STALE curve evidence (model card changed since curve-check)'
     if re.search(r'^# dropped .*--ia-min', body, re.M): return f'{name}: readings were left out with --ia-min (fine for a fit, not for VERIFIED: run curve-check on the whole table)'
+    if re.search(r'^# covers R\(I\) at rest only', body, re.M): return f'{name}: curve-check of an OPTO covers R(I) at rest only, not its times and LED: the card stays UNVERIFIED'
     cp = os.path.join(root, m.group(3))
     if not os.path.isfile(cp) or sha(cp, 8) != m.group(4): return f'{name}: STALE curve evidence (CSV {m.group(3)} missing or changed)'
     km_ = re.search(r'^# kind (\w+)', body, re.M); ty_ = lib_cards(libp).get(name.upper(), ('',))[0]
@@ -695,7 +719,8 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
             bin_p = os.path.join(hit, 'bin')
             log_p = os.path.join(hit, 'log.txt')
             if os.path.isfile(bin_p) and os.path.isfile(log_p):
-                shutil.copy2(bin_p, out_exe)
+                shutil.copyfile(bin_p, out_exe)
+                os.utime(out_exe, None)
                 if os.name != 'nt':
                     os.chmod(out_exe, 0o755)
                 with open(log_p, 'r', encoding='utf-8', errors='replace') as _fh:

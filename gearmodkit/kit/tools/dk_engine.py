@@ -354,11 +354,12 @@ def parse_models(path):
     """-> {NAME: (kind, {PARAM: value})} from .MODEL cards (+ continuation lines, * comments)."""
     import re as _re
     text, cards = [], {}
-    for l in open(path, encoding='utf8', errors='replace'):
-        l = l.split(';')[0].rstrip()
-        if not l.strip() or l.lstrip().startswith('*'): continue
-        if l.lstrip().startswith('+') and text: text[-1] += ' ' + l.lstrip()[1:]
-        else: text.append(l)
+    with open(path, encoding='utf8', errors='replace') as _f:
+        for l in _f:
+            l = l.split(';')[0].rstrip()
+            if not l.strip() or l.lstrip().startswith('*'): continue
+            if l.lstrip().startswith('+') and text: text[-1] += ' ' + l.lstrip()[1:]
+            else: text.append(l)
     for l in text:
         f = l.replace('(', ' ').replace(')', ' ').split()
         if len(f) >= 3 and f[0].lower() == '.model':

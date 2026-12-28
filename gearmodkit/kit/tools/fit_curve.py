@@ -3,13 +3,15 @@
 
 usage:
   python3 -I fit_curve.py diode  <data.csv> --name D_NAME --src SRC_ID [--t 27] [--verify-spice]
-  python3 -I fit_curve.py zener  <data.csv> --name Z_NAME --src SRC_ID [--t 27] [--verify-spice]
+  python3 -I fit_curve.py zener  <data.csv> --name Z_NAME --src SRC_ID [--sections 1|2] [--t 27] [--verify-spice]      --sections 2: soft + steep breakdown = NAME_A and NAME_B in parallel
   python3 -I fit_curve.py bjt    <data.csv> --name Q_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
   python3 -I fit_curve.py jfet   <data.csv> --name J_NAME --src SRC_ID [--pol N|P] [--t 27] [--verify-spice]
-  python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--gm <gm_mu.csv>] [--fit-va LO,HI] [--fit-ia LO,HI] [--verify-spice]
+  python3 -I fit_curve.py triode <data.csv> --name T_NAME --src SRC_ID [--gm <gm_mu.csv>] [--fit-va LO,HI] [--fit-ia LO,HI] [--sections 1|2|3] [--verify-spice]
+      --sections 2: remote-cutoff (vari-mu) tube = NAME_A and NAME_B in parallel, two plain TRIODE cards; verify them as NAME_A+NAME_B
       every fit: [--loss linear|soft_l1]   soft_l1 ignores a few badly digitized points; on clean data it raises the max error, so linear is the default
+  python3 -I fit_curve.py opto   <r_i.csv> --name O_NAME --src SRC_ID [--off <t.csv>] [--on <t.csv>] [--led <v_i.csv>] [--verify-spice]      LED + LDR; --off/--on: resistance after the LED goes off/on
   python3 -I fit_curve.py sanitize <tube.sub|.lib|.inc> --out <FILE|->     (public PSpice/LTspice tube .SUBCKT -> plain ngspice syntax)
-  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|vca|ota|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
+  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|vca|ota|opto|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
       every fit and verify: [--ia-min AMP]   points measured below AMP are dropped and counted (a tracer that prints 0.01 mA steps says nothing at 0.01 mA).
       Without it only points printed as 0 are dropped. verify still FAILs when the card is far from a dropped reading, and evidence made with
       readings left out by --ia-min does not give VERIFIED.
@@ -18,6 +20,7 @@ CSV columns (header/comments ignored; `,` `;` or tab between columns, `1,5` deci
   diode / zener: v_v, i_a               (zener includes negative V/I points for breakdown)
   bjt          : vbe_v, vce_v, ic_a, ib_a  (3 cols vbe,vce,ic also accepted if ib_a omitted)
   jfet         : vgs_v, vds_v, id_a
+  opto         : i_a, r_ohm             (LED current; a row with 0 A = dark)   --off / --on: i_a, t_s, r_ohm
   vca          : vin_v, ec_v, iout_a
   ota          : vid_v, vabc_v, iout_a
   triode       : vg_v, va_v, ia_a
@@ -45,6 +48,7 @@ _CSV_SCHEMAS = {
     'vca': 'vin_v, ec_v, iout_a',
     'ota': 'vid_v, vabc_v, iout_a',
     'triode': 'vg_v, va_v, ia_a',
+    'opto': 'i_a, r_ohm  (times: i_a, t_s, r_ohm)',
     'pentode': 'vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma (filters quantity==Ia, converts mA->A)',
 }
 
@@ -105,7 +109,7 @@ def _zener_df_dr_lines(ref, an, kn, card_p, vt):
     return out
 
 
-def _zener_verify_lines(model_name, model_card, td=None):
+def _zener_verify_lines(model_name, model_card, td=None, ref='1'):
     """Return (hdr_lines, split_used) for zener verify/fit: 2-branch DF+DR for BV < 3.3 V or low effective knee."""
     import dk_engine as _dk
     from gmk.spice import ZENER_KNEE_MIN, zener_knee
@@ -120,8 +124,8 @@ def _zener_verify_lines(model_name, model_card, td=None):
     bv_ = cd_.get('BV', 0.0)
     xb_ = zener_knee(cd_)
     if bv_ > 0.0 and cd_.get('NBV') and cd_.get('IBV') and cd_.get('IS') and (bv_ < 3.3 or (xb_ is not None and xb_ <= ZENER_KNEE_MIN)):
-        return _zener_df_dr_lines('1', 'a', '0', cd_, _dk.VT), True
-    return [model_card, f'D1 a 0 {model_name}'], False
+        return _zener_df_dr_lines(ref, 'a', '0', cd_, _dk.VT), True
+    return [next((l for l in model_card.splitlines() if re.match(r'(?i)\s*\.model\s+' + re.escape(model_name) + r'\s', l)), model_card), f'D{ref} a 0 {model_name}'], False
 
 
 def _decimal_mark(toks, sep):
@@ -657,6 +661,110 @@ def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None, check_p
     return out
 
 
+SECTION_LO, SECTION_HI = [2.0, 1.0, 10.0, 5.0, 1.0], [200.0, 3.0, 1e7, 5000.0, 60000.0]      # wider than one tube: a section is a part of a grid, not a tube
+
+
+def fit_triode_sections(vg, va, ia_meas, n=2):
+    """A remote-cutoff (vari-mu) grid is wound with uneven pitch: the tube is n Koren triodes in parallel, each a plain TRIODE card.
+    First the squared relative error, then its fourth power, which brings the largest error down."""
+    lo, hi = np.log(np.tile(SECTION_LO, n)), np.log(np.tile(SECTION_HI, n)); im = np.maximum(ia_meas, 1e-5)
+    def err(q): return sum(koren_ia(p, vg, va) for p in np.exp(q).reshape(n, 5)) / im - ia_meas / im
+    best = None
+    for mus in ((40.0, 10.0, 20.0), (25.0, 6.0, 12.0), (60.0, 20.0, 35.0), (90.0, 45.0, 20.0)):
+        for ex in (1.2, 1.6):
+            x0 = np.log([v for i, m in enumerate(mus[:n]) for v in (m, ex + 0.4 * i, 300.0 * 20.0 ** i, 130.0 / (1 + i), 300.0)])
+            q = least_squares(err, np.clip(x0, lo + 1e-6, hi - 1e-6), bounds=(lo, hi), max_nfev=200)
+            if best is None or q.cost < best.cost: best = q
+    s = max(float(np.sqrt(np.mean(best.fun ** 2))), 1e-9)
+    best = least_squares(lambda q: (err(q) / s) ** 2, best.x, bounds=(lo, hi), max_nfev=300)
+    p = np.exp(best.x).reshape(n, 5); p = p[np.argsort([-koren_ia(x, vg, va).sum() for x in p])]
+    return p, float(np.max(np.abs(err(best.x)))) * 100.0
+
+
+OPTO_IREF = 0.01
+
+
+def opto_r(i_led, r_dark, r_on, r_min, gamma):
+    """Cell resistance at a settled LED current (same law as dk_engine.py and gmk/spice.py)."""
+    x = (np.maximum(i_led, 0.0) / OPTO_IREF) ** gamma
+    return 1.0 / (1.0 / r_dark + x / (r_on + r_min * x))
+
+
+ZSEC_LO, ZSEC_HI = [1e-13, .5], [7.0, 200.0]      # IBV NBV
+
+
+def fit_zener_sections(d, temp_c=27.0):
+    """Soft (tunnel) and steep (avalanche) breakdown at once: two zener cards in parallel. A = forward diode + steep part, B = soft part alone (its forward current is nil).
+    -> ([(IS, N, RS, BV, IBV, NBV)] * 2, worst error %, notes)"""
+    import dk_engine as _dk
+    rev, fwd = d[d[:, 0] < 0], d[d[:, 0] > 0]; notes = []
+    if len(rev) < 6: sys.exit(f'FAIL zener --sections 2: {len(rev)} reverse points (v_v < 0), at least 6 are needed')
+    if len(fwd) >= 3 and fwd[:, 0].max() >= .3: body, mx, _ = fit_device('diode', fwd, 'N', temp_c); q = {k: float(v) for k, v in re.findall(r'(IS|N|RS)=(\S+?)[ )]', body)}
+    else: q, mx = dict(IS=1e-14, N=1.0, RS=0.0), 0.0; notes.append('* WARN no forward points: IS and N are generic values, the forward drop is not fitted')
+    v, i = -rev[:, 0], np.abs(rev[:, 1]); bv = float(v[np.argmin(np.abs(np.log(i / 5e-3)))]); vt = _dk.VT * (temp_c + 273.15) / 300.15; x = v - bv; xa = x - i * q['RS']
+    def cur(p): return np.exp(p[0] + xa / (np.exp(p[1]) * vt)) + np.exp(p[2] + x / (np.exp(p[3]) * vt))
+    l0 = math.log(5e-3); lo, hi = [math.log(x) for _ in range(2) for x in ZSEC_LO], [math.log(x) for _ in range(2) for x in ZSEC_HI]
+    best = min((least_squares(lambda p: cur(p) / i - 1.0, [l0, math.log(a), l0 - k, math.log(b)], bounds=(lo, hi)) for a in (2.0, 5.0) for b in (10.0, 25.0) for k in (1.0, 3.0)), key=lambda r_: r_.cost)
+    s = max(float(np.sqrt(np.mean(best.fun ** 2))), 1e-9); best = least_squares(lambda p: ((cur(p) / i - 1.0) / s) ** 2, best.x, bounds=(lo, hi), max_nfev=300); p = best.x      # brings the largest error down
+    return [(q['IS'], q['N'], q['RS'], bv, math.exp(p[0]), math.exp(p[1])), (1e-20, 1.0, 0.0, bv, math.exp(p[2]), math.exp(p[3]))], max(mx, float(np.max(np.abs(cur(p) / i - 1.0))) * 100.0), notes
+
+
+def fit_opto(ri, off=None, on=None):
+    """ri = rows (LED A, ohm), LED 0 A = dark; off / on = rows (LED A, s after the LED goes off / on, ohm). -> (card values, worst R(I) error %, notes).
+    The cell remembers: one time constant when it follows the curves within 10 %, else a fast and a slow part (TAU_*2, W2)."""
+    notes = []; dark = ri[ri[:, 0] == 0, 1]; lit = ri[ri[:, 0] > 0]; c = dict(I_REF=OPTO_IREF)
+    if not len(lit): sys.exit('FAIL opto: no row with LED current > 0')
+    n_i = len(np.unique(lit[:, 0])); full = n_i >= 4 and np.ptp(np.log(lit[:, 0])) > 1.5; top = float(lit[:, 1].max())
+    if len(dark): r_dark = float(np.exp(np.mean(np.log(dark))))
+    else: r_dark = max(1e6, 100.0 * top); notes.append(f'* WARN no dark row (i_a = 0): R_DARK={r_dark:g} is a placeholder, read it from the sheet')
+    if full:
+        def law(q): return opto_r(lit[:, 0], r_dark, *np.exp(q[:2]), q[2])
+        q = min((least_squares(lambda q: np.log(law(q) / lit[:, 1]), [math.log(a), math.log(b), g], bounds=([-3, -9, .3], [16, 14, 4])) for a in (300.0, 3e3, 3e4) for b in (1.0, 200.0) for g in (.9, 1.4)), key=lambda q: q.cost)
+        r_on, r_min, gamma = math.exp(q.x[0]), math.exp(q.x[1]), float(q.x[2])
+    else:                                                       # a table of one to three points: the slope cannot be read from it
+        gamma, r_min = 1.0, 0.0; i_ = lit[np.argmax(lit[:, 0])]; r_on = (i_[0] / OPTO_IREF) / (1.0 / i_[1] - 1.0 / r_dark)
+        notes.append(f'* WARN {n_i} LED current(s) only: GAMMA=1 and R_MIN=0 are assumed, R(I) is right at {i_[0] * 1e3:g} mA and a guess elsewhere')
+    err = float(np.max(np.abs(lit[:, 1] / opto_r(lit[:, 0], r_dark, r_on, r_min, gamma) - 1.0))) * 100.0
+    c.update(R_DARK=r_dark, R_ON=r_on, GAMMA=gamma, R_MIN=r_min)
+    sides = [(k, d) for k, d in (('R', off), ('A', on)) if d is not None]
+    if not sides: notes.append('* WARN no --off / --on table: TAU_A and TAU_R are generic values'); return c, err, notes
+    def cell(d, falling, a, b, w):
+        u = (1.0 - w) * np.exp(-d[:, 1] / a) + w * np.exp(-d[:, 1] / b)
+        return opto_r(d[:, 0] * (u if falling else 1.0 - u), r_dark, r_on, r_min, gamma)
+    def solve(two):
+        def par(q): v = np.exp(q[:2 * len(sides)] if two else np.repeat(q, 2)); return v, (float(q[-1]) if two else 0.0)
+        def res(q):
+            v, w = par(q); return np.concatenate([np.log(cell(d, k == 'R', v[2 * i], v[2 * i] + v[2 * i + 1] if two else v[2 * i], w) / d[:, 2]) / math.sqrt(len(d)) for i, (k, d) in enumerate(sides)])
+        t0 = [math.log(max(float(np.median(d[:, 1])) / 2, 1e-5)) for _, d in sides]; best = None
+        starts = [[x for t in t0 for x in (t + s, t + s + g)] + [w] for s in (-1.0, 0.0) for g in (1.0, 2.5) for w in (.05, .3)] if two else [[t + s for t in t0] for s in (-1.5, 0.0, 1.5)]
+        n = len(starts[0]) - two; lo, hi = [math.log(1e-6)] * n + [0.0] * two, [math.log(100.0)] * n + [.95] * two
+        for x0 in starts:
+            q = least_squares(res, x0, bounds=(lo, hi), max_nfev=200)
+            if best is None or q.cost < best.cost: best = q
+        v, w = par(best.x); return v, w, best.cost
+    v, w, cost = solve(False); rms = math.sqrt(2 * cost / len(sides)); names = []
+    if rms > .10 and min(len(d) for _, d in sides) >= 8:
+        v2, w2, cost2 = solve(True)
+        if cost2 < .5 * cost and w2 > 0: v, w, cost = v2, w2, cost2
+    for i, (k, _) in enumerate(sides): c['TAU_' + k] = float(v[2 * i])
+    if w > 0:
+        for i, (k, _) in enumerate(sides): c[f'TAU_{k}2'] = float(v[2 * i] + v[2 * i + 1])
+        c['W2'] = w
+    for k in ('A', 'R'):
+        if 'TAU_' + k not in c:
+            names.append('TAU_' + k)
+            if w > 0: o = 'R' if k == 'A' else 'A'; c['TAU_' + k], c[f'TAU_{k}2'] = c['TAU_' + o], c[f'TAU_{o}2']
+    if names: notes.append(f'* WARN no table for {names[0]}: ' + ('set to the other side' if w > 0 else 'generic value'))
+    rms = (math.exp(math.sqrt(2 * cost / len(sides))) - 1) * 100
+    notes.append(f'* {"WARN " if rms > 25 else ""}time curves: rms error {rms:.0f} % of R over {sum(len(d) for _, d in sides)} points, {"two" if w > 0 else "one"} time constant(s) each way')
+    return c, err, notes
+
+
+def say_bound(names, ps, lo, hi, keys):
+    hit = [f'{n} {k}={x:.4g}' for n, p in zip(names, ps) for k, x, a, b in zip(keys, p, lo, hi) if min(x / a - 1.0, 1.0 - x / b) < 1e-3]
+    if hit: print(f'* WARN parameter at bound: {", ".join(hit)} (the data do not determine it, or the law does not fit)')
+
+
 DEFAULT_MAX_ERR = 10.0     # = the VERIFIED bar of core.curve_evidence_err (max and median <= 10 %)
 
 def _build_verify_deck(td, kind, model_card, model_name, data, pol):
@@ -665,8 +773,7 @@ def _build_verify_deck(td, kind, model_card, model_name, data, pol):
     eval_meta = []
     if kind in ('diode', 'zener'):
         if kind == 'zener':
-            z_lines, _ = _zener_verify_lines(model_name, model_card, td)
-            hdr_lines = [*z_lines, 'V1 a 0 0']
+            hdr_lines = [l for i, n in enumerate(model_name.split('+'), 1) for l in _zener_verify_lines(n, model_card, td, str(i))[0]] + ['V1 a 0 0']      # A+B: in parallel
         else:
             hdr_lines = [model_card, 'V1 a 0 0', f'D1 a 0 {model_name}']
         for row in data:
@@ -711,6 +818,14 @@ def _build_verify_deck(td, kind, model_card, model_name, data, pol):
             ctrl_lines += [f'alter VIN = {vin:g}', f'alter VEC = {ec:g}', 'op', 'wrdata ver_out.txt i(VOUT)', 'destroy all']
             eval_meta.append((f'Vin={vin:g},Ec={ec:g}', im, None))
         return hdr_lines, ctrl_lines, eval_meta, 1
+    if kind == 'opto':                      # settled cell with 1 V across it: the current is 1/R
+        import dk_engine as _dk
+        _, op = _load_model_card(td, model_card, model_name, _dk.OPTO_DEF); x_ = f'pwr(max(V(i,0),0)/{op["I_REF"]:g},{op["GAMMA"]:g})'
+        hdr_lines = ['VI i 0 0', 'VC c 0 1', f'B1 c 0 I={{V(c,0)*(1/{op["R_DARK"]:g}+{x_}/({op["R_ON"]:g}+{op["R_MIN"]:g}*{x_}))}}']
+        for row in data:
+            ctrl_lines += [f'alter VI = {row[0]:g}', 'op', 'wrdata ver_out.txt i(VC)', 'destroy all']
+            eval_meta.append((f'LED={row[0] * 1e3:g}mA 1/R', 1.0 / row[1], None))
+        return hdr_lines, ctrl_lines, eval_meta, 1
     if kind == 'ota':
         import dk_engine as _dk
         _, op = _load_model_card(td, model_card, model_name, _dk.OTA_DEF)
@@ -726,9 +841,10 @@ def _build_verify_deck(td, kind, model_card, model_name, data, pol):
             eval_meta.append((f'Vid={vid:g},Vabc={vabc:g}', im, None))
         return hdr_lines, ctrl_lines, eval_meta, 1
     import dk_engine as _dk
-    _, tp = _load_model_card(td, model_card, model_name, _dk.TRIODE_DEF)
-    b_expr = f'(V(p,0) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V(p,0)/{tp["KP"]:g})*ln(1+exp(min({tp["KP"]:g}*(1/{tp["MU"]:g}+V(g,0)/sqrt({tp["KVB"]:g}+V(p,0)*V(p,0))),50))),0),{tp["EX"]:g}) : 0'
-    hdr_lines = ['VG g 0 0', 'VP p 0 0', f'B1 p 0 I={{{b_expr}}}']
+    def ia_expr(name):
+        _, tp = _load_model_card(td, model_card, name, _dk.TRIODE_DEF)
+        return f'(V(p,0) > 0) ? (2/{tp["KG1"]:g})*pwr(max((V(p,0)/{tp["KP"]:g})*ln(1+exp(min({tp["KP"]:g}*(1/{tp["MU"]:g}+V(g,0)/sqrt({tp["KVB"]:g}+V(p,0)*V(p,0))),50))),0),{tp["EX"]:g}) : 0'
+    hdr_lines = ['VG g 0 0', 'VP p 0 0', *(f'B{i} p 0 I={{{ia_expr(n)}}}' for i, n in enumerate(model_name.split('+'), 1))]      # A+B: sections in parallel
     for row in data:
         vg, va, iam = row[0], row[1], row[2]
         ctrl_lines += [f'alter VG = {vg:g}', f'alter VP = {va:g}', 'op', 'wrdata ver_out.txt i(VP)', 'destroy all']
@@ -891,7 +1007,7 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
         if wrong:
             print(f'FAIL curve-check: {len(wrong)} dropped point(s) far from the card, e.g. {wrong[0][0]}: measured {wrong[0][1]:.3g} A, card {wrong[0][2]:.3g} A, allowed difference {tol(wrong[0]):.3g} A')
             return False
-        need = min(5, n_all) if not low else 5 if any(r[1] for r in low) else 4             # `0,0` beside 4 real points is no reason to refuse a table
+        need = 5 if kind == 'opto' else min(5, n_all) if not low else 5 if any(r[1] for r in low) else 4             # `0,0` beside 4 real points is no reason to refuse a table
         if len(rows_out) < need:
             print(f'FAIL curve-check: only {len(rows_out)} of {n_all} points left')
             return False
@@ -934,13 +1050,13 @@ def _refuse_by_eye(csv_p):
 
 def main():
     a = sys.argv[1:]
-    if len(a) < 2 or a[0] not in ('diode', 'zener', 'bjt', 'jfet', 'triode', 'verify', 'sanitize'):
+    if len(a) < 2 or a[0] not in ('diode', 'zener', 'bjt', 'jfet', 'triode', 'opto', 'verify', 'sanitize'):
         sys.exit(__doc__)
     mode = a[0]
     verify_sp = '--verify-spice' in a
     want_json = '--json' in a
     a = [x for x in a if x not in ('--verify-spice', '--json')]
-    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None, '--out': None, '--gm': None, '--fit-va': None, '--fit-ia': None, '--loss': 'linear', '--ia-min': None}
+    opt = {'--name': 'PART', '--src': 'MISSING_SRC', '--t': '27', '--pol': 'N', '--kind': 'diode', '--max-err': None, '--out': None, '--gm': None, '--fit-va': None, '--fit-ia': None, '--loss': 'linear', '--ia-min': None, '--sections': '1', '--off': None, '--on': None, '--led': None}
     pos = []
     i = 1
     while i < len(a):
@@ -950,6 +1066,8 @@ def main():
             pos.append(a[i]); i += 1
     if opt['--loss'] not in ('linear', 'soft_l1'):
         print(f'FAIL --loss {opt["--loss"]!r}: expected linear or soft_l1', file=sys.stderr); sys.exit(2)
+    if opt['--sections'] not in ('1', '2', '3') or (opt['--sections'] != '1' and not (mode == 'triode' and not opt['--gm'] or mode == 'zener' and opt['--sections'] == '2')):
+        print(f'FAIL --sections {opt["--sections"]!r}: 1, 2 or 3 for triode plate lines (no --gm), 1 or 2 for zener', file=sys.stderr); sys.exit(2)
     ia_min = None
     if opt['--ia-min'] is not None:
         try: ia_min = float(opt['--ia-min'])
@@ -977,12 +1095,12 @@ def main():
         from gmk.core import card_sha, csv_method, json_schema_v1, sha as _sha
         _refuse_by_eye(csv_p)
         cards = _dk.parse_models(lib_p)
-        if mname.upper() not in cards:
-            sys.exit(f'FAIL {mname} not found in {lib_p}')
-        kind_m, p_m = cards[mname.upper()]
-        card_str, _ = _dk.matched_card(mname.upper(), kind_m, p_m)
-        k_arg = opt['--kind']
-        d = _read_csv(csv_p, 2 if k_arg in ('diode', 'zener') else (5 if k_arg == 'pentode' else 3), 4 if k_arg == 'bjt' else (5 if k_arg == 'pentode' else None), kind=k_arg)
+        k_arg = opt['--kind']; parts = mname.upper().split('+')
+        if len(parts) > 1 and k_arg not in ('triode', 'zener'): sys.exit(f'FAIL {mname}: only triode and zener sections can be added up, not --kind {k_arg}')
+        for n in parts:
+            if n not in cards: sys.exit(f'FAIL {n} not found in {lib_p}')
+        card_str = '\n'.join(_dk.matched_card(n, *cards[n])[0] for n in parts)
+        d = _read_csv(csv_p, 2 if k_arg in ('diode', 'zener', 'opto') else (5 if k_arg == 'pentode' else 3), 4 if k_arg == 'bjt' else (5 if k_arg == 'pentode' else None), kind=k_arg)
         try: me = None if (opt['--max-err'] is not None and opt['--max-err'].lower() == 'none') else (float(opt['--max-err']) if opt['--max-err'] is not None else DEFAULT_MAX_ERR)
         except ValueError: me = 'bad'
         if me == 'bad' or (me is not None and not math.isfinite(me)):
@@ -1015,9 +1133,10 @@ def main():
             hfe_line = ''
             if stats.get('hfe_max_rel_err') is not None and stats.get('hfe_median_rel_err') is not None:
                 hfe_line = f'# hFE: max_rel_err = {stats["hfe_max_rel_err"]:.2f}% | median_rel_err = {stats["hfe_median_rel_err"]:.2f}%\n'
-            open(ep, 'w', encoding='utf8').write(f'# curve-check {mname.upper()} card sha256 {card_sha(lib_p, mname)} csv {csv_p.replace(os.sep, "/")} sha256 {_sha(csv_p, 8)} method {csv_method(csv_p)}\n'
-                                                 f'# kind {k_arg} | max-err {thr_txt} | {len(d)} points | models {lib_p}\n'
-                                                 f'{stats["floor_note"] + chr(10) if stats.get("floor_note") else ""}{err_line}{hfe_line}{concl}\n')
+            with open(ep, 'w', encoding='utf8') as _f:
+                _f.write(f'# curve-check {mname.upper()} card sha256 {"+".join(card_sha(lib_p, n) for n in parts)} csv {csv_p.replace(os.sep, "/")} sha256 {_sha(csv_p, 8)} method {csv_method(csv_p)}\n'
+                         f'# kind {k_arg} | max-err {thr_txt} | {len(d)} points | models {lib_p}\n'
+                         f'{stats["floor_note"] + chr(10) if stats.get("floor_note") else ""}{err_line}{hfe_line}{"# covers R(I) at rest only: TAU_*, W2 and the LED are not checked" + chr(10) if k_arg == "opto" else ""}{concl}\n')
             print(f'# evidence written: {ep}')
         if want_json:
             import json
@@ -1034,12 +1153,35 @@ def main():
         if note: print(note.replace('# ', '* ', 1))
         if not keep.any(): sys.exit('FAIL no point left to fit')
         return d[keep]
-    if mode in FIT_SPEC:
+    if mode == 'opto':
+        def tab(p, n):
+            if p is None: return None
+            _refuse_by_eye(p); d_ = _read_csv(p, n, kind='opto')
+            if (d_[:, -1] <= 0).any() or (d_[:, :-1] < 0).any(): sys.exit(f'FAIL {p}: resistance must be > 0, LED current and time >= 0 (A, s, ohm)')
+            return d_
+        d = tab(csv_p, 2); c, mx, notes = fit_opto(d, tab(opt['--off'], 3), tab(opt['--on'], 3))
+        if opt['--led']:
+            _refuse_by_eye(opt['--led']); body, mled, _ = fit_device('diode', drop_low(_read_csv(opt['--led'], 2), 1), 'N', float(opt['--t'])); q = {k: float(v) for k, v in re.findall(r'(IS|N|RS)=(\S+?)[ )]', body)}
+            c.update(IS_LED=q['IS'], N_LED=q['N'], R_LED=q['RS']); notes.append(f'* LED curve: max error {mled:.1f} %')
+        else: notes.append('* WARN no --led table: the LED forward voltage is generic')
+        import dk_engine as _dk
+        card = f".MODEL {opt['--name']} OPTO (" + ' '.join(f'{k}={c[k]:.5g}' for k in _dk.OPTO_KEYS if k in c) + ')'
+        print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range=LED[{d[:, 0].min() * 1e3:g},{d[:, 0].max() * 1e3:g}]mA max_err={mx:.2f}%", card, *notes, sep='\n')
+    elif mode in FIT_SPEC:
         d = drop_low(_read_csv(csv_p, *{'bjt': (3, 4), 'jfet': (3,)}.get(mode, (2,))), 1 if mode in ('diode', 'zener') else 2)
-        body, mx, notes = fit_device(mode, d, opt['--pol'], float(opt['--t']), loss=opt['--loss'])
         rng = f'{d[:,0].min():g}..{d[:,0].max():g}V' if mode in ('diode', 'zener') else f'{"Vbe" if mode == "bjt" else "Vgs"}[{d[:,0].min():g},{d[:,0].max():g}]V'
-        card = f".MODEL {opt['--name']} {body}"
-        print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={rng} max_err={mx:.2f}%", card, *notes, sep='\n')
+        if opt['--sections'] == '2':
+            zs, mx, notes = fit_zener_sections(d, float(opt['--t'])); names = [f"{opt['--name']}_{c}" for c in 'AB']
+            cards_ = [f'.MODEL {n} D (IS={z[0]:.6g} N={z[1]:.6g} RS={z[2]:.5g} BV={z[3]:.6g} IBV={z[4]:.6g} NBV={z[5]:.6g})' for n, z in zip(names, zs)]
+            print(f"* {opt['--name']} = {names[0]} + {names[1]} in parallel, same direction; put CJO on {names[0]} only")
+            for c in cards_: print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={rng} max_err={mx:.2f}%", c, sep='\n')
+            say_bound(names, [z[4:] for z in zs], ZSEC_LO, ZSEC_HI, ('IBV', 'NBV'))
+            print(*notes, sep='\n', end='\n' if notes else ''); card = '\n'.join(cards_); opt['--name'] = '+'.join(names)
+        else:
+            body, mx, notes = fit_device(mode, d, opt['--pol'], float(opt['--t']), loss=opt['--loss'])
+            if mode == 'zener' and mx > DEFAULT_MAX_ERR: notes.append('* one card does not follow this curve within 10 %: soft and steep breakdown together (about 4 to 7 V) need --sections 2')
+            card = f".MODEL {opt['--name']} {body}"
+            print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={rng} max_err={mx:.2f}%", card, *notes, sep='\n')
     else:
         d = drop_low(_read_csv(csv_p, 3), 2)
         small = None
@@ -1051,12 +1193,24 @@ def main():
                 except ValueError: sys.exit(f'FAIL {key} {opt[key]!r}: expected LO,HI')
                 d = d[(d[:, col] >= lo) & (d[:, col] <= hi)]
         if len(d) < 5: sys.exit(f'FAIL only {len(d)} plate points left to fit 5 parameters')
-        res = fit_triode(d[:, 0], d[:, 1], d[:, 2], small, loss=opt['--loss'])
-        print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range=Va[{d[:,1].min():g},{d[:,1].max():g}]V max_err={res['max_rel_pct']:.2f}%")
-        card = f".MODEL {opt['--name']} TRIODE (MU={res['MU']:.4g} EX={res['EX']:.4g} KG1={res['KG1']:.4g} KP={res['KP']:.4g} KVB={res['KVB']:.4g})"
-        print(card)
-        if small is not None: print(f"* gm error {res['gm_err'].min():+.1f}..{res['gm_err'].max():+.1f} %, mu error {res['mu_err'].min():+.1f}..{res['mu_err'].max():+.1f} % over {len(small)} points")
-        if res['at_bound']: print(f"* WARN parameter at bound: {', '.join(res['at_bound'])} (the data do not determine it, or the law does not fit)")
+        n_sec = int(opt['--sections'])
+        def card_line(name, v): return f'.MODEL {name} TRIODE (MU={v[0]:.5g} EX={v[1]:.5g} KG1={v[2]:.5g} KP={v[3]:.5g} KVB={v[4]:.5g})'
+        def tag(err): return f"* gmk: UNVERIFIED src={opt['--src']} fit_range=Va[{d[:,1].min():g},{d[:,1].max():g}]V max_err={err:.2f}%"
+        if n_sec > 1:
+            if len(d) < 10 * n_sec: sys.exit(f'FAIL only {len(d)} plate points left to fit {5 * n_sec} parameters')
+            ps, mx = fit_triode_sections(d[:, 0], d[:, 1], d[:, 2], n_sec); names = [f"{opt['--name']}_{c}" for c in 'ABC'[:n_sec]]; cards_ = [card_line(n, v) for n, v in zip(names, ps)]
+            print(f"* {opt['--name']} = {' + '.join(names)} in parallel (same plate, grid, cathode); put grid current and capacitances on one of them")
+            for c in cards_: print(tag(mx), c, sep='\n')
+            say_bound(names, ps, SECTION_LO, SECTION_HI, ('MU', 'EX', 'KG1', 'KP', 'KVB'))
+            card = '\n'.join(cards_); opt['--name'] = '+'.join(names)
+        else:
+            res = fit_triode(d[:, 0], d[:, 1], d[:, 2], small, loss=opt['--loss'])
+            print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range=Va[{d[:,1].min():g},{d[:,1].max():g}]V max_err={res['max_rel_pct']:.2f}%")
+            card = f".MODEL {opt['--name']} TRIODE (MU={res['MU']:.4g} EX={res['EX']:.4g} KG1={res['KG1']:.4g} KP={res['KP']:.4g} KVB={res['KVB']:.4g})"
+            print(card)
+            if small is not None: print(f"* gm error {res['gm_err'].min():+.1f}..{res['gm_err'].max():+.1f} %, mu error {res['mu_err'].min():+.1f}..{res['mu_err'].max():+.1f} % over {len(small)} points")
+            if small is None and res['max_rel_pct'] > DEFAULT_MAX_ERR: print('* one section does not follow these lines within 10 %: a remote-cutoff (vari-mu) tube needs --sections 2')
+            if res['at_bound']: print(f"* WARN parameter at bound: {', '.join(res['at_bound'])} (the data do not determine it, or the law does not fit)")
     if verify_sp:
         verify_with_ngspice(mode, card, opt['--name'], d, opt['--pol'], float(opt['--t']))
 

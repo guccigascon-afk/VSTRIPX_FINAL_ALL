@@ -47,5 +47,5 @@ void CompProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&){
 }
 // RT_END
 void CompProcessor::getStateInformation(juce::MemoryBlock& dest){auto x=state.copyState().createXml();copyXmlToBinary(*x,dest);}
-void CompProcessor::setStateInformation(const void* d,int n){auto x=getXmlFromBinary(d,n);if(x&&x->hasTagName("STATE"))state.replaceState(juce::ValueTree::fromXml(*x));}
+void CompProcessor::setStateInformation(const void* d,int n){if(!d||n<=0)return;auto x=getXmlFromBinary(d,n);if(x&&x->hasTagName("STATE"))state.replaceState(juce::ValueTree::fromXml(*x));}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new CompProcessor();}

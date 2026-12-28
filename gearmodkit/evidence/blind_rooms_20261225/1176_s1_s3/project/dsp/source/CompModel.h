@@ -4,7 +4,7 @@
 // re-run `gmk.py dk bridge`. Circuit units: 1.0 float = 0.123 V at --in and 20 V at --out (--vfs-in / --vfs-out).
 // Controls: the circuit's pots are the gear controls (setPot, positions of the emitted config by default).
 // ModelTargets (threshold/ratio/attack/release/knee) are NOT used by a circuit model.
-// Oversampling: the runtime calls processFrame at 2x; this adapter solves the circuit at 8x a 44.1/48 kHz host (--os), and halves the
+// Oversampling: the runtime calls processFrame at 2x; this adapter solves each config at its own factor (kOsCfg, --os / --os-config) of a 44.1/48 kHz host, and halves the
 // factor per octave of host rate (88.2/96 kHz: half, 176.4/192 kHz: a quarter, never below 1x host): same solve rate, same alias, same CPU. Latency is constant.
 // 1x host (0.16.25): the second frame of each pair is the host sample itself (centre tap of the runtime's half-band), so only that one is solved.
 // Metering: grDb() = small-signal gain at 1 kHz (linearised at the operating point of the last prepare/reset) minus the
@@ -41,7 +41,11 @@ struct CompModel {
     static int subAt(double osRate) noexcept { return subAtFor(osRate, kOs); }
     // the solve rate asked by --os is below the 2x rate of the runtime (--os 2 at 96 kHz, --os 2/4 at 192 kHz): solve once per host sample
     static bool onceAt(double osRate) noexcept { return onceAtFor(osRate, kOs); }
+    static constexpr std::array<int, 6> kOsCfg{{2, 2, 2, 2, 8, 2}};      // R4, R8, R12, R20, ALL, OFF
+    std::array<int, 6> subCfg_{}; std::array<bool, 6> onceCfg_{}; std::array<double, 6> solveRate_{};
     int osMode_ = kOs, sub = kSub, phase = 0;
+    // kOs = every position on its own factor; a lower mode caps them all, a higher one (--os-max) lifts them all
+    int osOf(int k) const noexcept { return osMode_ == kOs ? kOsCfg[size_t(k)] : (osMode_ > kOs ? osMode_ : std::min(osMode_, kOsCfg[size_t(k)])); }
     bool once = false;
     // halfband pair delay 13 lower-rate samples + 2 pad samples per chain (+ InnerSteps latency when enabled): even integer at 2x; fixed at kSubMax for glitchless OS switching
     static constexpr int kLatencyOs = (kInnerSteps > 0 && kSubMax == 1) ? 16 : latencyOfInner(kSubMax, kInnerSteps);
@@ -56,7 +60,7 @@ struct CompModel {
     std::array<double, size_t(kMaxPots)> pots_{}, potTarget_{};
     int cfg_ = 0, prevCfg_ = 0, wantCfg_ = 0, tick_ = 0, grTick_ = 0;
     double fade_ = 1.0, fadeStep_ = 0.0, potCoeff_ = 0.0;
-    bool potsMoving_ = false, primed_ = false, gainAtReady_ = false;
+    bool potsMoving_ = false, primed_ = false, gainAtReady_ = false, restGainDirty_ = false;
     struct Stage {
         vdl::Up2<2 * vdl::kBM + 2, vdl::kBM> up1{vdl::kBE}, up2{vdl::kBE};
         vdl::Down2<2 * vdl::kBM + 2, vdl::kBM> down1{vdl::kBE}, down2{vdl::kBE};
@@ -70,24 +74,50 @@ struct CompModel {
         }
         float delay2(float v) noexcept { const float o = pad[pp]; pad[pp] = v; pp ^= 1; return o; }
     };
-    std::array<Stage, 2> st_;
+    std::array<std::array<Stage, 2>, 2> lanes_; int lane_ = 0, warm_ = 0;      // the position that plays, and the one that fades out; frames until the filters of the new one are full
     int oversampling() const noexcept { return osMode_; }
     // Constant-latency HQ mode switch (off-thread; warm cache hit <50 ms, zero DAW PDC change).
     void setOversampling(int os) {
         const int cl = (os >= 8 && kOsMax >= 8) ? 8 : ((os >= 4 && kOsMax >= 4) ? 4 : 2);
         if (cl == osMode_) return;
+        const int savedCfg = cfg_;
+        const auto savedPots = pots_;
+        const auto savedTarget = potTarget_;
         osMode_ = cl;
-        if (lastOsRate_ > 0.0) prepare(lastOsRate_);
+        if (lastOsRate_ > 0.0) {
+            prepare(lastOsRate_);
+            cfg_ = prevCfg_ = wantCfg_ = std::clamp(savedCfg, 0, ua1176::nConfigs - 1);
+            pots_ = savedPots;
+            potTarget_ = savedTarget;
+            if (ua1176::nPotGroups) {
+                for (auto& ch : dk_) {
+                    for (int k = 0; k < ua1176::nConfigs; ++k) {
+                        ch[size_t(k)].setPotsRt(pots_.data());
+                        if (ch[size_t(k)].dcStale) ch[size_t(k)].recomputeDC();
+                        ch[size_t(k)].resetStatesToDC();
+                    }
+                }
+            }
+            if (gainAtReady_) {
+                for (int k = 0; k < ua1176::nConfigs; ++k) refreshRestGain_(k, false);
+            }
+            restGainDirty_ = false;
+            restGainOk = restGainCacheOk_[size_t(cfg_)];
+            restGainDb = restGainCache_[size_t(cfg_)];
+        }
     }
     void prepare(double osRate) {
         lastOsRate_ = osRate;
-        sub = subAtFor(osRate, osMode_); once = sub == 1 && onceAtFor(osRate, osMode_); phase = 0;
-        rate = once ? 0.5 * osRate : osRate;                       // frames solved per second
+        sub = 1; once = false; phase = 0; rate = osRate;
+        for (int k = 0; k < 6; ++k) {
+            const size_t i = size_t(k); subCfg_[i] = subAtFor(osRate, osOf(k)); onceCfg_[i] = subCfg_[i] == 1 && onceAtFor(osRate, osOf(k)); sub = std::max(sub, subCfg_[i]);
+            solveRate_[i] = (onceCfg_[i] ? 0.5 * osRate : osRate) * subCfg_[i];
+        }
         inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0;
         envCoeff = 1.0 - std::exp(-1.0 / (0.010 * std::max(rate, 1.0)));
         fadeStep_ = 1.0 / (0.012 * std::max(rate, 1.0));
         potCoeff_ = 1.0 - std::exp(-1.0 / (0.015 * std::max(rate, 1.0)));
-        cfg_ = prevCfg_ = wantCfg_ = 0; fade_ = 1.0; tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; gainAtReady_ = false;
+        cfg_ = prevCfg_ = wantCfg_ = 0; fade_ = 1.0; tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; gainAtReady_ = false; restGainDirty_ = false;
         const auto& c0 = *ua1176::configs[0];
         for (int g = 0; g < ua1176::nPotGroups; ++g) pots_[size_t(g)] = size_t(g) < c0.pot0.size() ? c0.pot0[size_t(g)] : 0.5;
         potTarget_ = pots_;
@@ -95,24 +125,24 @@ struct CompModel {
             auto& ch = dk_[c];
             for (int k = 0; k < ua1176::nConfigs; ++k) {
                 ch[size_t(k)].tblShare = c ? &dk_[0][size_t(k)] : nullptr;      // 0.16.30: right channel reads the left channel's port table (built once)
-                ch[size_t(k)].prepare(*ua1176::configs[k], rate * sub, ua1176::nPotGroups ? pots_.data() : nullptr);
+                ch[size_t(k)].prepare(*ua1176::configs[k], solveRate_[size_t(k)], ua1176::nPotGroups ? pots_.data() : nullptr);
                 ch[size_t(k)].setRtMode(true);
                 if (c == 0) {
                     ch[size_t(k)].prepareGainAt();
-                    const double g = ch[size_t(k)].gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
+                    const double g = ch[size_t(k)].gainAt(std::min(kGrRefHz, 0.25 * solveRate_[size_t(k)])) * kVfsIn / kVfsOut;
                     restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
                     restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
                 }
             }
         }
         gainAtReady_ = true;
-        for (auto& s : st_) s.reset();
+        for (auto& l : lanes_) for (auto& s : l) s.reset();
         restGainOk = restGainCacheOk_[0]; restGainDb = restGainCache_[0];
     }
     void reset() noexcept {
         inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0;
         fade_ = 1.0; prevCfg_ = cfg_; wantCfg_ = cfg_;
-        tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; phase = 0;
+        tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; restGainDirty_ = false; phase = 0;
         pots_ = potTarget_;
         applyPots();
         for (size_t c = 0; c < dk_.size(); ++c) {
@@ -122,14 +152,10 @@ struct CompModel {
                 const bool stale = m.dcStale;
                 if (stale) m.recomputeDC();
                 m.resetStatesToDC();
-                if (c == 0 && stale && gainAtReady_) {
-                    const double g = m.gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
-                    restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
-                    restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
-                }
+                if (c == 0 && stale && gainAtReady_) refreshRestGain_(k, false);
             }
         }
-        for (auto& s : st_) s.reset();
+        for (auto& l : lanes_) for (auto& s : l) s.reset();
         restGainOk = restGainCacheOk_[size_t(cfg_)];
         restGainDb = restGainCache_[size_t(cfg_)];
     }
@@ -138,8 +164,8 @@ struct CompModel {
         if (group < 0 || group >= ua1176::nPotGroups) return;
         pots_[size_t(group)] = potTarget_[size_t(group)] = std::isfinite(val01) ? std::clamp(val01, 0.0, 1.0) : 0.5;
         applyPots();
-        restGainOk = restGainCacheOk_[size_t(cfg_)];
-        restGainDb = restGainCache_[size_t(cfg_)];
+        refreshRestGain_(cfg_, true);
+        restGainDirty_ = !gainAtReady_;
     }
     void setTargets(const ModelTargets& in) noexcept {
         t.thresholdDb = safe(in.thresholdDb, -60, 0, -18);
@@ -150,12 +176,12 @@ struct CompModel {
         wantCfg_ = std::clamp(in.config, 0, ua1176::nConfigs - 1);
         if (wantCfg_ != cfg_ && fade_ >= 1.0) {
             prevCfg_ = cfg_; cfg_ = wantCfg_;
-            for (auto& ch : dk_) {
-                if (ua1176::nPotGroups) ch[size_t(cfg_)].setPotsRt(pots_.data());
-                ch[size_t(cfg_)].resetStatesToDC();
-            }
+            for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);
+            nextLane();
             fade_ = primed_ ? 0.0 : 1.0;
             restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
+            if (!primed_) { refreshRestGain_(cfg_, true); restGainDirty_ = !gainAtReady_; }
+            else if (restGainDirty_ && gainAtReady_) { refreshRestGain_(cfg_, false); restGainDirty_ = false; }
         }
         if (in.usePots) {
             for (int g = 0; g < ua1176::nPotGroups; ++g) {
@@ -169,94 +195,62 @@ struct CompModel {
                     if (m.dcStale) m.recomputeDC();
                     m.resetStatesToDC();
                 }
-                restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
+                refreshRestGain_(cfg_, false);
+                restGainDirty_ = !gainAtReady_;
+            } else if (primed_ && potsMoving_) {
+                restGainDirty_ = true;
             }
         }
     }
     double grDb() const noexcept { return lastGrDb; }
+    // One switch position on its own oversampling: up, solve, down, delay to kLatencyOs. y = the channel at 2x; false: a frame that this position does not solve (1x host, see `once`).
+    bool lane(int l, int k, const float* input, int n, double* y) noexcept {
+        const size_t ki = size_t(k); const int s1 = subCfg_[ki]; const bool on = onceCfg_[ki];
+        if (on && phase) return false;
+        double v[2][4] = {}; float u[2][4] = {};
+        for (int c = 0; c < n; ++c) {
+            const float x = input[c]; auto& s = lanes_[size_t(l)][size_t(c)]; u[c][0] = x;
+            if (s1 == 2) s.up1.process(x, u[c][0], u[c][1]);
+            if (s1 == 4) { float a, b; s.up1.process(x, a, b); s.up2.process(a, u[c][0], u[c][1]); s.up2.process(b, u[c][2], u[c][3]); }
+        }
+        for (int j = 0; j < s1; ++j) {
+            if (n == 2) dk_[0][ki].processStereo(dk_[1][ki], double(u[0][j]) * kVfsIn, double(u[1][j]) * kVfsIn, v[0][j], v[1][j]);
+            else for (int c = 0; c < n; ++c) v[c][j] = dk_[size_t(c)][ki].process(double(u[c][j]) * kVfsIn);
+        }
+        for (int c = 0; c < n; ++c) {
+            auto& s = lanes_[size_t(l)][size_t(c)]; float d[4]; for (int j = 0; j < s1; ++j) d[j] = float(v[c][j] / kVfsOut);
+            float o = d[0];
+            if (s1 >= 2) for (int j = 0; j < s1; ++j) d[j] = s.delay2(d[j]);
+            if (s1 == 2) o = s.down1.process(d[0], d[1]);
+            if (s1 == 4) { const float a = s.down2.process(d[0], d[1]); const float b = s.down2.process(d[2], d[3]); o = s.down1.process(a, b); }
+            y[c] = s.delayN(o, (kLatencyOs - latencyOf(s1)) / (on ? 2 : 1));
+        }
+        return true;
+    }
     void processFrame(const float* input, const float* /*sc*/, float* output, int channels) noexcept {
         const int n = std::min(channels, 2);
-        double inSq = 0.0, outSq = 0.0;
-        if (once && (phase ^= 1)) {                                 // interpolated frame: not solved; the runtime's decimator takes the other one
-            for (int c = 0; c < channels; ++c) output[c] = c < n ? 0.0f : input[c];
-            return;
-        }
+        phase ^= 1;
         primed_ = true;
         if (potsMoving_) smoothPots();
         const bool fading = fade_ < 1.0;
-        float u[2][4] = {}, v[2][4] = {};
+        double inSq = 0.0, outSq = 0.0, y[2] = {}, o[2] = {};
+        const bool now = lane(lane_, cfg_, input, n, y), was = fading && lane(lane_ ^ 1, prevCfg_, input, n, o);
+        const double ang = fade_ * 1.5707963267948966, gNew = fading ? std::sin(ang) : 1.0, gOld = std::cos(ang);
         for (int c = 0; c < n; ++c) {
-            const float x = input[c];
-            auto& s = st_[size_t(c)];
-            u[c][0] = x;
-            if (sub == 2) s.up1.process(x, u[c][0], u[c][1]);
-            if (sub == 4) { float a, b; s.up1.process(x, a, b); s.up2.process(a, u[c][0], u[c][1]); s.up2.process(b, u[c][2], u[c][3]); }
-        }
-        if (n == 2) {
-            auto& m0 = dk_[0][size_t(cfg_)];
-            auto& m1 = dk_[1][size_t(cfg_)];
-            if (!fading) {
-                for (int k = 0; k < sub; ++k) {
-                    double y0 = 0.0, y1 = 0.0;
-                    m0.processStereo(m1, double(u[0][k]) * kVfsIn, double(u[1][k]) * kVfsIn, y0, y1);
-                    v[0][k] = float(y0 / kVfsOut);
-                    v[1][k] = float(y1 / kVfsOut);
-                }
-            } else {
-                auto& p0 = dk_[0][size_t(prevCfg_)];
-                auto& p1 = dk_[1][size_t(prevCfg_)];
-                const double ang = fade_ * 1.5707963267948966;
-                const double gNew = std::sin(ang), gOld = std::cos(ang);
-                for (int k = 0; k < sub; ++k) {
-                    double y0 = 0.0, y1 = 0.0, o0 = 0.0, o1 = 0.0;
-                    const double x0 = double(u[0][k]) * kVfsIn, x1 = double(u[1][k]) * kVfsIn;
-                    m0.processStereo(m1, x0, x1, y0, y1);
-                    p0.processStereo(p1, x0, x1, o0, o1);
-                    v[0][k] = float((gOld * o0 + gNew * y0) / kVfsOut);
-                    v[1][k] = float((gOld * o1 + gNew * y1) / kVfsOut);
-                }
-            }
-        } else {
-            for (int c = 0; c < n; ++c) {
-                for (int k = 0; k < sub; ++k) {
-                    const double uv = double(u[c][k]) * kVfsIn;
-                    double y = dk_[size_t(c)][size_t(cfg_)].process(uv);
-                    if (fading) {
-                        const double ang = fade_ * 1.5707963267948966;
-                        const double old = dk_[size_t(c)][size_t(prevCfg_)].process(uv);
-                        y = std::cos(ang) * old + std::sin(ang) * y;
-                    }
-                    v[c][k] = float(y / kVfsOut);
-                }
-            }
-        }
-        for (int c = 0; c < n; ++c) {
-            auto& s = st_[size_t(c)];
-            float y = v[c][0];
-            if (sub == 2) { const float a = s.delay2(v[c][0]), b = s.delay2(v[c][1]); y = s.down1.process(a, b); }
-            if (sub == 4) {
-                float d[4]; for (int k = 0; k < 4; ++k) d[k] = s.delay2(v[c][k]);
-                const float a = s.down2.process(d[0], d[1]);      // one filter, in stream order
-                const float b = s.down2.process(d[2], d[3]);
-                y = s.down1.process(a, b);
-            }
-            const int curLat = (kInnerSteps > 0 && once) ? 16 : latencyOfInner(sub, kInnerSteps);
-            y = s.delayN(y, (kLatencyOs - curLat) / (once ? 2 : 1));
-            const float yOut = once ? 2.0f * y : y;                 // centre tap of the decimator = 0.5
-            output[c] = yOut;
-            inSq += double(input[c]) * input[c];
-            outSq += double(yOut) * yOut;
+            // a position solved once per host sample fills one frame of two: the runtime's decimator takes that one, its centre tap is 0.5
+            const float a = now ? float(y[c]) : 0.0f, b = was ? float(o[c]) : 0.0f;
+            output[c] = (onceCfg_[size_t(cfg_)] ? 2.0f * a : a) * (fading ? float(gNew) : 1.0f) + (was ? (onceCfg_[size_t(prevCfg_)] ? 2.0f * b : b) * float(gOld) : 0.0f);
+            if (now) { inSq += double(input[c]) * input[c]; outSq += double(a) * a; }      // the meter compares solved frames with solved frames
         }
         if (fading) {
-            fade_ = std::min(1.0, fade_ + fadeStep_);
+            if (warm_ > 0) --warm_; else fade_ = std::min(1.0, fade_ + fadeStep_);      // empty filters give a step: the old position plays alone until they are full
             if (fade_ >= 1.0 && wantCfg_ != cfg_) {
                 prevCfg_ = cfg_; cfg_ = wantCfg_;
-                for (auto& ch : dk_) {
-                    if (ua1176::nPotGroups) ch[size_t(cfg_)].setPotsRt(pots_.data());
-                    ch[size_t(cfg_)].resetStatesToDC();
-                }
+                for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);
+                nextLane();
                 fade_ = 0.0;
                 restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
+                if (restGainDirty_ && gainAtReady_) { refreshRestGain_(cfg_, false); restGainDirty_ = false; }
             }
         }
         for (int c = n; c < channels; ++c) output[c] = input[c];
@@ -264,11 +258,33 @@ struct CompModel {
         outEnv += envCoeff * (outSq / std::max(n, 1) - outEnv);
         if (++grTick_ >= 32) {
             grTick_ = 0;
+            if (restGainDirty_ && gainAtReady_) { refreshRestGain_(cfg_, false); restGainDirty_ = false; }
             lastGrDb = (restGainOk && inEnv > 1e-24 && outEnv > 1e-24)
                        ? std::max(0.0, restGainDb - 10.0 * std::log10(outEnv / inEnv)) : 0.0;
         }
     }
 private:
+    // The model that comes in slept while the knobs moved: it starts from the rest of the knobs as they stand (alloc-free), or its coupling capacitors discharge into the output.
+    template<class M> void enterConfig(M& m) noexcept {
+        if (ua1176::nPotGroups) m.setPotsRt(pots_.data());
+        if (m.dcStale) m.recomputeDC();
+        m.resetStatesToDC();
+        restGainDirty_ = true;                                     // the cached rest gain is of the knobs of its last visit; nothing else marks it once dcStale is cleared here
+    }
+    void refreshRestGain_(int k, bool doRecomputeDc) noexcept {
+        auto& m = dk_[0][size_t(k)];
+        if (doRecomputeDc && m.dcStale) m.recomputeDC();
+        if (gainAtReady_) {
+            const double g = m.gainAt(std::min(kGrRefHz, 0.25 * solveRate_[size_t(k)])) * kVfsIn / kVfsOut;
+            restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
+            restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
+        }
+        if (k == cfg_) {
+            restGainOk = restGainCacheOk_[size_t(k)];
+            restGainDb = restGainCache_[size_t(k)];
+        }
+    }
+    void nextLane() noexcept { lane_ ^= 1; warm_ = 2 * kLatencyOs; for (auto& s : lanes_[size_t(lane_)]) s.reset(); }
     void applyPots() noexcept {
         if (ua1176::nPotGroups) for (auto& ch : dk_) ch[size_t(cfg_)].setPotsRt(pots_.data());
     }
@@ -282,7 +298,12 @@ private:
             else moving = true;
         }
         potsMoving_ = moving;
+        restGainDirty_ = true;
         applyPots();
+        if (!potsMoving_ && restGainDirty_ && gainAtReady_) {
+            refreshRestGain_(cfg_, false);
+            restGainDirty_ = false;
+        }
     }
 };
 } // namespace vdl_comp

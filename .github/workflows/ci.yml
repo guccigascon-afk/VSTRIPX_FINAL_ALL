@@ -38,8 +38,8 @@ jobs:
       - name: Install toolchain & ngspice
         run: |
           sudo apt-get update
-          sudo apt-get install -y ngspice g++ poppler-utils netgen-lvs
-          python3 -m pip install --upgrade pip numpy scipy hypothesis
+          sudo apt-get install -y ngspice g++ poppler-utils netgen-lvs tesseract-ocr
+          python3 -m pip install --upgrade pip numpy scipy hypothesis pillow
       - name: Cache Highway headers (Linux)
         uses: actions/cache@v4
         with:
@@ -215,7 +215,7 @@ jobs:
         shell: pwsh
         run: |
           $f = "gearmodkit/fixtures/bridge_suite"
-          python gearmodkit/kit/tools/gmk.py audit-4b "$f/ce_bjt.net" --models "$f/models.lib" --map "$f/sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --dsp "$env:RUNNER_TEMP/p/dsp" --levels "-6" --f 5000 --sec 0.2
+          python gearmodkit/kit/tools/gmk.py audit-4b "$f/ce_bjt.net" --models "$f/models.lib" --map "$f/sync_map.tsv" --in IN --out OUT --gnd "0V,GND" --dsp "$env:RUNNER_TEMP/p/dsp" --levels "0" --f 5000 --sec 0.2
       - name: verify-cpp and os-pick (required by check --release)
         shell: pwsh
         run: |

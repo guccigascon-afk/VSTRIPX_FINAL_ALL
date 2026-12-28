@@ -36,13 +36,45 @@ from gmk.gate import _validate_cpu, _validate_audit4b
 def has(errs, rx): return any(re.search(rx, e) for e in errs)
 # CPU `x % @ Nk` branch (vp > max_pct only counts at <= 96 kHz; a negative / non-finite figure is invalid at any rate)
 chk('K1: 99 % @ 48k exceeds the ceiling', has(_validate_cpu('CPU 99.0% @ 48k\n', 'c.txt'), r'99\.0% @ 48k invalid or exceeds'))
-chk('K2: 30 % @ 48k is fine (WARN only above 25 %)', _validate_cpu('CPU 30.0% @ 48k\n', 'c.txt') == [])
+chk('K2: 30 % @ 48k is fine (no 25 % WARN threshold)', _validate_cpu('CPU 30.0% @ 48k\n', 'c.txt') == [])
 chk('K3: 99 % @ 192k is not a FAIL (192 kHz hosts: WARN only)', _validate_cpu('CPU 99.0% @ 192k\n', 'c.txt') == [])
 chk('K4: -1 % @ 48k is invalid', has(_validate_cpu('CPU -1.0% @ 48k\n', 'c.txt'), r'invalid or exceeds'))
 chk('K5: nan % @ 48k is invalid', has(_validate_cpu('CPU nan% @ 48k\n', 'c.txt'), r'invalid or exceeds'))
 chk('K6: 99 % @ 96k still counts (the exemption starts above 96 kHz)', has(_validate_cpu('CPU 99.0% @ 96k\n', 'c.txt'), r'invalid or exceeds'))
 chk('K7: 0.0 % @ 48k is invalid (dead/fake bench)', has(_validate_cpu('CPU 0.0% @ 48k\n', 'c.txt'), r'invalid or exceeds'))
 chk('K8: 0.0 % CPU is invalid (dead/fake bench)', has(_validate_cpu('0.0% CPU\n', 'c.txt'), r'invalid or exceeds'))
+# ---- P21b Task 1: Gate CPU Addendum (CPU_WARN removed, CPU_FAIL=95% RT fuse, cpu_report flatness)
+from gmk.gate import validators as _gv
+chk('K9: CPU_WARN is not exported by gmk.gate or gmk.gate.validators', not hasattr(gm, 'CPU_WARN') and not hasattr(_gv, 'CPU_WARN'))
+chk('K10: CPU_FAIL stays 95.0 (RT dropout/xrun fuse)', gm.CPU_FAIL == 95.0 and _gv.CPU_FAIL == 95.0)
+_cpu_report = getattr(gm, 'cpu_report', None)
+_jf = (
+    '# comment: 1 kHz at 0.01 FS: 99.00% @ 48k\n'
+    'stereo product, 1 kHz at 0.05 FS: 15.49% @ 48k\n'
+    'stereo product, 1 kHz at 0.50 FS: 19.15% @ 48k\n'
+    'stereo product, 1 kHz at 2.00 FS (clip): 21.65% @ 48k\n'
+    'stereo product, 15 kHz at 0.50 FS: 27.20% @ 48k\n'
+)
+_r_jf = _cpu_report(_jf) if callable(_cpu_report) else ''
+chk('K11: cpu_report emits factual % + flatness worst/1kHz without WARN/above 25',
+    callable(_cpu_report) and '15.49%' in _r_jf and '27.20%' in _r_jf
+    and 'worst/1kHz=1.76x @ 48k' in _r_jf and 'WARN' not in _r_jf and 'above 25' not in _r_jf)
+_multi = (
+    'stereo product, 1 kHz at 0.05 FS: 15.49% @ 48k\n'
+    'stereo product, 15 kHz at 0.50 FS: 27.20% @ 48k\n'
+    'stereo product, 1 kHz at 0.05 FS: 15.50% @ 192k\n'
+    'stereo product, 15 kHz at 0.50 FS: 28.53% @ 192k\n'
+)
+_r_mu = _cpu_report(_multi) if callable(_cpu_report) else ''
+chk('K12: cpu_report handles multi-rate cpu_product.txt cleanly',
+    callable(_cpu_report) and '15.49%' in _r_mu and '28.53% @ 192k' in _r_mu
+    and '1.76x @ 48k' in _r_mu and '1.84x @ 192k' in _r_mu and 'WARN' not in _r_mu)
+_r_no1k = _cpu_report('CPU 30.0% @ 48k\nCPU 40.0% @ 48k\n') if callable(_cpu_report) else ''
+chk('K13: cpu_report falls back gracefully when no 1 kHz label exists',
+    callable(_cpu_report) and '30.00%' in _r_no1k and '40.00%' in _r_no1k
+    and 'worst/1kHz' not in _r_no1k and 'WARN' not in _r_no1k and 'above 25' not in _r_no1k)
+chk('K14: cpu_report returns empty string when no % @ fs measurements exist',
+    callable(_cpu_report) and _cpu_report('# empty\n') == '')
 import subprocess as _sp
 _cs = os.path.join(os.path.dirname(G), 'check_sync.py')
 _net = mk('smuggle.net', 'R1 R 10k 1=IN 2=OUT\n')

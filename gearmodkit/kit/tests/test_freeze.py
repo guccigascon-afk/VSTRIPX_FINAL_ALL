@@ -202,7 +202,7 @@ def main():
         ra = run_gmk(P, 'audit-4b', 'netlist/CE_R1.net',
                      '--models', 'spice/models.lib', '--map', 'sync_map.tsv',
                      '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND',
-                     '--dsp', 'dsp', '--levels', '-20,-10,-6', '--f', '1000', '--sec', '0.05')
+                     '--dsp', 'dsp', '--levels', '-20,-10,-6', '--f', '1000', '--sec', '0.05', '--allow-quiet')
         if ra.returncode != 0:
             fails.append(f'setup audit-4b failed rc={ra.returncode}:\n{ra.stdout}\n{ra.stderr}')
         a_p = os.path.join(P, 'tests', 'audit4b_CE.txt')
@@ -224,7 +224,7 @@ def main():
         # Bridge gate companions in evidence/
         # 0.16.24: these used to be typed by hand here and freeze still said FROZEN (it re-ran cited files only); now they are measured
         nl = ['netlist/CE_R1.net', '--models', 'spice/models.lib', '--map', 'sync_map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND']
-        r5 = run_gmk(P, 'audit-4b', *nl, '--dsp', 'dsp', '--levels', '-6', '--f', '5000', '--sec', '0.05')
+        r5 = run_gmk(P, 'audit-4b', *nl, '--dsp', 'dsp', '--levels', '-6', '--f', '5000', '--sec', '0.05', '--allow-quiet')
         open(os.path.join(P, 'evidence', 'audit4b_5k.txt'), 'w', encoding='utf-8').write(r5.stdout)
         # the os-pick text is typed here (a real run takes 20 s), its `# cmd` is real: F0 below runs it and must confirm 8x
         open(os.path.join(P, 'evidence', 'os_pick_ce.txt'), 'w', encoding='utf-8').write(

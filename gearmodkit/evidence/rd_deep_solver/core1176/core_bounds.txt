@@ -1,0 +1,12 @@
+T1 (O-12), 600 ohm source and load on the 600 ohm side
+  DCR 12 ohm: LM >= 3.16 H (-1 dB at 30 Hz), leakage <= 4.91 mH (-1 dB at 20 kHz)
+  DCR 45 ohm: LM >= 3.24 H (-1 dB at 30 Hz), leakage <= 5.04 mH (-1 dB at 20 kHz)
+  upper bound of LM: none printed
+  T1_K 0.99993794 on LM 3.1 H means leakage 0.385 mH, -0.007 dB at 20 kHz
+  T1_K 0.99993794 on LM 9.0 H means leakage 1.117 mH, -0.059 dB at 20 kHz
+  T1_K that keeps the 1.1170 mH of the plot on LM 3.1 H: 0.99981982
+T2 (UA-5002), 600 ohm plate winding load, copies disagree
+  LM 0.5 H: -13.77 dB at 20 Hz open loop (600 // 600 ohm); loop gain divides this in the unit
+  LM 2.3 H: -3.18 dB at 20 Hz open loop (600 // 600 ohm); loop gain divides this in the unit
+  so LM 0.5..2.3 H, DCR 35..54 ohm: a spread between copies, not a tolerance of the UA part
+Core size (saturation flux): no printed figure gives distortion against level and frequency for either part; the interval is [0, inf) = NOT IDENTIFIABLE from these sources.

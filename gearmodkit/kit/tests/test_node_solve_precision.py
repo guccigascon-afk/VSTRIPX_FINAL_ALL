@@ -79,11 +79,11 @@ class NodeSolvePrecision(unittest.TestCase):
     def test_python(self):
         m, T, *_ = self.model(); self.assertLessEqual(worst(np.column_stack([m.Xu, m.Xdc, m.XU, m.XN]), T), LIMIT)
 
-    def test_cpp(self):
+    def test_cpp(self):      # -ffp-contract=off: fused, K*C is rounded once and the reference would be of another matrix (measured: 6.6e-12, all of it from there)
         if not shutil.which('g++'): self.skipTest('NOT RUN: no g++ (the test reads private members)')
         m, T, *_ = self.model()
         r = ospick.emit_cmd(GMK, self.net, {'--set': '', '--gnd': 'GND,0V', '--map': self.map, '--models': self.lib, '--in': 'IN', '--out': 'OUT'}, self.td); self.assertEqual(r.returncode, 0, r.stderr[-600:])
-        exe = os.path.join(self.td, 't.exe'); r = subprocess.run(['g++', '-std=c++17', '-O2', '-I', self.td, self.put('t.cpp', DUMP), '-o', exe], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr[-900:])
+        exe = os.path.join(self.td, 't.exe'); r = subprocess.run(['g++', '-std=c++17', '-O2', '-ffp-contract=off', '-I', self.td, self.put('t.cpp', DUMP), '-o', exe], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr[-900:])
         r = subprocess.run([exe], capture_output=True, text=True, timeout=100); self.assertEqual(r.returncode, 0); v = r.stdout.split(); M, nr = int(v[0]), int(v[1])
         X = np.array(v[2:], float).reshape(M, nr)[:, :T.shape[1]]; self.assertEqual(X.shape, T.shape); self.assertLessEqual(worst(X, T), LIMIT)
 

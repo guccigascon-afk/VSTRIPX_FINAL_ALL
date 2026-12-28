@@ -2,7 +2,7 @@
 Measure (not a listening test): error = product - Oracle (everything the product adds: alias, filter, gain), noise-to-mask ratio per Bark band against
 a simplified Schroeder/Terhardt model (same as VDLTS500 tests/probe_nmr.py). NMR <= 0 dB = model says inaudible. Strict assumption: loudest tone = 85 dB SPL."""
 import hashlib, math, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
-from gmk.core import GMK, VERSION, build_cpp, read_text, rel_or_abs, resolve_vdl_base, sha, usage_exit
+from gmk.core import GMK, VERSION, build_cpp, read_text, rel_or_abs, resolve_vdl_base, seal, sha, usage_exit
 from gmk.inputs import fail
 
 def _bark(f): import numpy as np; return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500) ** 2)
@@ -141,11 +141,31 @@ int main(int c, char** v) { long bad = 0; for (int k = 2, si = 0; k + 1 < c; k +
     f = std::fopen(v[k + 1], "wb"); if (!f) return 2; std::fwrite(x.data(), 8, n, f); std::fclose(f); }
     std::printf("%ld\n", bad); return 0; }'''
 
-def emit_cmd(gmk, net, opt, d):
+def _resolve_step_timeout(raw=None):
+    """Resolve os-pick per-step timeout (seconds) from CLI flag or GMK_OSPICK_TIMEOUT env var (default 300)."""
+    val = os.environ.get('GMK_OSPICK_TIMEOUT', '300') if raw is None else raw
+    try:
+        t = int(val)
+    except (TypeError, ValueError):
+        sys.exit(f'FAIL os-pick --step-timeout: expected positive integer seconds, got {val!r}')
+    if t <= 0:
+        sys.exit(f'FAIL os-pick --step-timeout: expected positive integer seconds, got {t}')
+    return t
+
+def _run_step(cmd, timeout, **kw):
+    """Run a subprocess step with timeout, converting TimeoutExpired into a clean FAIL SystemExit (no raw traceback)."""
+    try:
+        return subprocess.run(cmd, timeout=timeout, **kw)
+    except subprocess.TimeoutExpired:
+        label = os.path.basename(str(cmd[0])) if cmd else 'command'
+        sys.exit(f'FAIL os-pick: step timed out after {timeout}s: {label}')
+
+def emit_cmd(gmk, net, opt, d, step_timeout=None):
+    t = _resolve_step_timeout(opt.get('--step-timeout') if step_timeout is None else step_timeout)
     c = [sys.executable, gmk, 'dk', 'emit', net, '--models', opt['--models'], '--in', opt['--in'], '--out', opt['--out'], '--gnd', opt['--gnd'], '--config', 'MAIN=' + opt['--set'], '--name', 'orc', '--outdir', d]
     for k in ('--map', '--load', '--board', '--rs', '--close', '--core', '--fit', '--linearize'):
         if opt.get(k) and opt[k] not in ('0', 'on'): c += [k, opt[k]]
-    return subprocess.run(c, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+    return _run_step(c, t, capture_output=True, text=True, encoding='utf-8', errors='replace')
 
 def _stuck_part(net, opt, fs8, line):
     """Text of dk_engine name_stuck() for the first sample the C++ core did not solve (its port sources and last solved ports are in `line`); '' when Python cannot rebuild that circuit."""
@@ -157,12 +177,13 @@ def _stuck_part(net, opt, fs8, line):
         return m.name_stuck(p, v) if len(p) == len(v) == m.Nv.shape[0] else ''
     except (Exception, SystemExit): return ''             # this only explains a FAIL that is already certain
 
-def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None):
+def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None, step_timeout=None):
     """Full circuit (never linearised) through the kit's C++ core at rate fs8 -> [output]. 0.16.25: was the Python solver, > 8 minutes on full-band signals. This tool
     compares oversampling factors of one solver; the solver itself is held against Python and ngspice by `dk verify-cpp` and `audit-4b`."""
     import numpy as np
+    t = _resolve_step_timeout(opt.get('--step-timeout') if step_timeout is None else step_timeout)
     with tempfile.TemporaryDirectory(prefix='gmk_orc_') as d:
-        r = emit_cmd(gmk, net, opt, d)
+        r = emit_cmd(gmk, net, opt, d, step_timeout=t)
         if r.returncode and not strict: return None
         if r.returncode: sys.exit(f'FAIL os-pick: Oracle circuit: {(r.stderr or r.stdout)[-400:]}')
         src, exe = os.path.join(d, 'orc.cpp'), os.path.join(d, 'orc' + ('.exe' if os.name == 'nt' else '')); nv_ = int((re.findall(r'nl ports (\d+)', read_text(os.path.join(d, 'orc_dk.h'))) or ['0'])[0])
@@ -171,7 +192,7 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None):
         if rc != 0: sys.exit(f'FAIL os-pick: Oracle build: {log[-400:]}')
         fl = []
         for i, x in enumerate(xs): fl += [os.path.join(d, f'x{i}'), os.path.join(d, f'y{i}')]; np.asarray(x, dtype=np.float64).tofile(fl[-2])
-        r = subprocess.run([exe, repr(fs8), *fl], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+        r = _run_step([exe, repr(fs8), *fl], t, capture_output=True, text=True, encoding='utf-8', errors='replace')
         if not strict and (r.returncode or r.stdout.strip() != '0'): return None
         if r.returncode or r.stdout.strip() != '0':
             _lines = []; levels = levels or opt.get('levels')
@@ -358,17 +379,62 @@ def _without(argv, *flags):
         skip = not skip and x in flags
     return out
 
+def _ckpt_load(path, key):
+    import json
+    if not path or not os.path.isfile(path):
+        return {}
+    try:
+        data = json.loads(pathlib.Path(path).read_text(encoding='utf-8'))
+        if data.get('key') == key and isinstance(data.get('completed'), dict):
+            return data['completed']
+    except (OSError, ValueError):
+        pass
+    return {}
+
+def _ckpt_save(path, key, completed):
+    import json
+    if not path:
+        return
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        pathlib.Path(path).write_text(json.dumps({'key': key, 'completed': completed}, indent=2, sort_keys=True), encoding='utf-8')
+    except OSError:
+        pass
+
 def _os_pick_configs(argv, opt, cfgs, auto):
     """os-pick --config: the product holds every switch position and has one OS and one list of constant parts, so both must hold in all of them.
     1. the lowest OS of each config; 2. the lowest OS that passes in every config; 3. at that OS the parts nobody hears in ANY config, measured again in every config."""
-    rest = [*_without(argv, '--config', '--set', '--os-list', '--wav', '--save'), '--no-auto']; memo = {nm: {'ok': {}} for nm, _, _ in cfgs}; lin = opt['--linearize']; tag = max(len(nm) for nm in memo)
+    rest = [*_without(argv, '--config', '--set', '--os-list', '--wav', '--save', '--checkpoint'), '--no-auto']; memo = {nm: {'ok': {}} for nm, _, _ in cfgs}; lin = opt['--linearize']; tag = max(len(nm) for nm in memo)
+    ckpt_path = opt.get('--checkpoint') or ''
+    _net_sha = sha(opt['net'], 16) if opt.get('net') and os.path.isfile(opt['net']) else str(opt.get('net', ''))
+    ckpt_key = hashlib.sha256('\n'.join([
+        str(opt.get('net', '')), _net_sha, str(opt.get('--os-list', '')),
+        str(opt.get('--linearize', '')), str(opt.get('--levels', '')), str(opt.get('--dbfs', '')),
+        str(opt.get('--input-gain', '')), str(opt.get('--models', '')),
+        *(f'{n}={st}' for n, _, st in cfgs)
+    ]).encode('utf-8')).hexdigest()[:16]
+    completed = _ckpt_load(ckpt_path, ckpt_key)
     def run(nm, os_list):
         return _os_pick([*rest, '--set', next(st for n_, _, st in cfgs if n_ == nm), '--os-list', os_list] + (['--wav', os.path.join(opt['--wav'], nm)] if opt['--wav'] else []), memo[nm])
     from gmk.audit import pots_not_set
     posn = {nm: _knob_positions(st, pots_not_set(opt['net'], opt['--board'], '')) for nm, _, st in cfgs}
     vfs_advice(opt['net'], opt, list(posn.values()), argv, list(posn))
     _print_cmd(argv, opt['net']); best = {}
-    for nm, _, st in cfgs: print(f'--- config {nm}: --set {st or "-"}', flush=True); best[nm] = run(nm, opt['--os-list'])
+    try:
+        for nm, _, st in cfgs:
+            if nm in completed and isinstance(completed[nm], dict) and 'best' in completed[nm]:
+                print(f'--- config {nm}: --set {st or "-"} (from checkpoint)', flush=True)
+                best[nm] = completed[nm]['best']
+                memo[nm]['ok'].update({int(k): bool(v) for k, v in (completed[nm].get('ok') or {}).items()})
+                continue
+            print(f'--- config {nm}: --set {st or "-"}', flush=True)
+            best[nm] = run(nm, opt['--os-list'])
+            completed[nm] = {'best': best[nm], 'ok': {str(k): bool(v) for k, v in memo[nm]['ok'].items()}}
+            _ckpt_save(ckpt_path, ckpt_key, completed)
+    except BaseException:
+        if completed:
+            _ckpt_save(ckpt_path, ckpt_key, completed)
+        raise
     for nm, _, st in cfgs: print(f'config {nm:{tag}s} : ' + (f'--os {best[nm]}' if best[nm] else 'no tested OS reaches the limit'))
     over = [nm for nm in best if not best[nm]]
     if over: print(f'=> os-pick: no tested OS reaches the limit in config {", ".join(over)}; raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)'); sys.exit(1)
@@ -386,10 +452,15 @@ def _os_pick_configs(argv, opt, cfgs, auto):
             memo[nm]['light'] = keep; print(f'--- config {nm}, constant in every config: {",".join(keep)}')
             if not run(nm, str(osf)): keep = []; break
         lin = ','.join(keep)
+        if keep and min(best.values()) < osf:             # the OS of each config was found with the full circuit: ask again with the lighter one
+            for nm in best:
+                if best[nm] < osf and not run(nm, str(best[nm])): best[nm] = osf; print(f'config {nm:{tag}s} : --os {osf} (with the constant parts)')
     if (none := nothing_left(opt['net'], opt, [ps for p_ in posn.values() for ps in p_], lin)): print(none); sys.exit(1)
-    if opt['--dsp']: _cpu_product(opt['--dsp'], decisions=opt.get('--decisions'))
+    if opt['--dsp']: _cpu_product(opt['--dsp'], decisions=opt.get('--decisions'), step_timeout=opt.get('--step-timeout'))
     print(f'product: --set {" ; ".join(f"{nm}={st}" for nm, _, st in cfgs)} | --linearize {lin or "-"} (Oracle: full circuit)')      # the gate reads the last `product:` line
     print(f'=> os-pick: use --os {osf}' + (f' --linearize {lin}' if lin else '') + f' in dk bridge (the heaviest of {len(cfgs)} configs: {", ".join(f"{nm} {v}x" for nm, v in best.items())}' + (', lone sines included' if '--strict' in argv else '; lone test sines not asked, see --strict') + ')')
+    low = [f'{nm}={v}' for nm, v in best.items() if v < osf]
+    if low: print(f'os-pick per config: --os {osf} --os-config {",".join(low)} in dk bridge: the same sound, the heavy oversampling only where it is heard')
 
 def _parse_cpu_pct(cpu):
     try:
@@ -435,7 +506,7 @@ def _print_cmd(argv, net):
     print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
 
 def _os_pick(a, memo=None):
-    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--config "A=SET;B=SET"] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--dbfs -18,0 | --levels dBu,..] [--input-gain 0] [--params JSON] [--linearize REF,..] [--os-list 2,4,8] [--inner-steps 0..8] [--nmr-limit 0] [--strict] [--no-auto] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
+    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--config "A=SET;B=SET"] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--dbfs -18,0 | --levels dBu,..] [--input-gain 0] [--params JSON] [--linearize REF,..] [--os-list 2,4,8] [--inner-steps 0..8] [--nmr-limit 0] [--step-timeout SEC] [--checkpoint FILE] [--strict] [--no-auto] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
     gmk.py os-pick --cpu-only --dsp dsp      only the CPU of the product (20 s)
     For each OS, lowest first: dk bridge into a copy of VDL_COMP_DSP_Base, render 6 signals (3 tones 1245/2637/6007 Hz, sawtooth lead, cymbal noise, full mix, solo high note) per level
     through the product Engine, compare with the 16x Oracle, report NMR (dB, <= limit = pass) and CPU (% of one core, stereo 48 kHz). Stops at the first OS that passes: the lightest one.
@@ -446,6 +517,8 @@ def _os_pick(a, memo=None):
     --table K,R,N|auto: the product reads a low-rank port table (dk emit --table, gate inside) instead of Newton; then no auto-linearize.
     --config "A=SET;B=SET" (the same text as in `dk bridge`; --set gives the defaults): every config is measured, one verdict each; the last line is the OS and
     the --linearize that hold in all of them, for the one product that has them all.
+    --step-timeout SEC: per-step subprocess timeout in seconds (default GMK_OSPICK_TIMEOUT or 300).
+    --checkpoint FILE: optional per-config JSON checkpoint path for multi-config resume on timeout.
     --linearize REF,..: your own choice instead of the search, the same parts as in your `dk bridge`; the product is linearised, the Oracle is not.
     Every POT is also measured at 1, at the lowest of --levels (--linearize: at all of them); the worst case decides.
     --dsp dsp: also measures the CPU of that product as it ships (stereo, 48/96/192 kHz) into evidence/cpu_product.txt with the dsp stamp the gate reads.
@@ -457,12 +530,14 @@ def _os_pick(a, memo=None):
     from gmk.audit import bridge_vfs, params_json, pots_not_set
     ORACLE_OS = 16                          # 0.16.25: an 8x reference has the alias of an 8x product, so 8x could never fail
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None, '--out': None, '--levels': None, '--dbfs': None, '--input-gain': '0',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--inner-steps': '0', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None, '--config': None, '--decisions': None}      # memo: the Oracle, verdicts and part search of one config of --config, kept between its runs
+           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--inner-steps': '0', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None, '--config': None, '--decisions': None, '--step-timeout': None, '--checkpoint': None}      # memo: the Oracle, verdicts and part search of one config of --config, kept between its runs
     argv0 = list(a)
     for k in opt:
         eq = [idx for idx, tok in enumerate(a) if tok.startswith(k + '=')]
         if eq: i = eq[0]; opt[k] = a[i].split('=', 1)[1]; del a[i]
         elif k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    step_timeout = _resolve_step_timeout(opt.get('--step-timeout'))
+    opt['--step-timeout'] = str(step_timeout)
     if opt['--levels'] is not None and opt['--dbfs'] is not None:
         sys.exit('FAIL os-pick: pass --dbfs or --levels, not both')
     try:
@@ -476,7 +551,7 @@ def _os_pick(a, memo=None):
     cpu_only = '--cpu-only' in argv0 and bool(opt['--dsp'])
     strict = '--strict' in a; auto = '--no-auto' not in a; a = [x for x in a if x not in ('--cpu-only', '--strict', '--no-auto')]
     if not cpu_only and (len(a) != 1 or not opt['--in'] or not opt['--out']): usage_exit(_os_pick.__doc__)
-    if cpu_only: return _cpu_product(opt['--dsp'], decisions=opt['--decisions'])
+    if cpu_only: return _cpu_product(opt['--dsp'], decisions=opt['--decisions'], step_timeout=step_timeout)
     if opt['--config'] is not None and not opt['--config'].strip(' ;'): fail('--config is empty; example: --config "LOW=SW1=LO;HIGH=SW1=HI,P1=0.5" (or leave it out: --set is then the one position measured)')
     net = a[0]; fs = 48000; sec = 1.5; lim = _nums(opt['--nmr-limit'], '--nmr-limit', False); params = json.loads(params_json(opt['--params']))
     if opt['--config']:
@@ -559,7 +634,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
         d = tempfile.mkdtemp(prefix='gmk_ospick_'); dsp = os.path.join(d, 'dsp'); worst = (-999.0, 0.0, ''); wv = None; failed = ''; prs, by_lev = {}, {}
         for pi, ps in reversed(list(enumerate(posn))):           # the --set position last: its build is the one the CPU line below measures
             shutil.rmtree(dsp, ignore_errors=True); shutil.copytree(base, dsp)
-            rb = subprocess.run([sys.executable, gmk, 'dk', 'bridge', *nl, *(['--set', ps] if ps else []), '--outdir', dsp, '--name', 'osp', '--os', str(osf)], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+            rb = _run_step([sys.executable, gmk, 'dk', 'bridge', *nl, *(['--set', ps] if ps else []), '--outdir', dsp, '--name', 'osp', '--os', str(osf)], step_timeout, capture_output=True, text=True, encoding='utf-8', errors='replace')
             if rb.returncode: failed = rb.stderr[-300:]; break
             for w_ in [l_ for l_ in rb.stdout.splitlines() if 'VBBE' in l_ and l_ not in warned]: warned.append(w_); print(w_)      # the hottest input of the plugin breaks down a B-E junction the card does not model
             spec = importlib.util.spec_from_file_location('vdl_diag', os.path.join(dsp, 'tools', 'diagnostics.py')); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
@@ -600,7 +675,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
         cpu = '-'
         exe = os.path.join(d, 'cpu' + ('.exe' if os.name == 'nt' else ''))
         if build_cpp(os.path.join(d, 'cpu.cpp'), exe, [os.path.join(dsp, 'source')], opt='-O2')[0] == 0:
-            rc_ = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+            rc_ = _run_step([exe], step_timeout, capture_output=True, text=True, encoding='utf-8', errors='replace')
             cpu = rc_.stdout.strip() if rc_.returncode == 0 else f'NOT MEASURED (bench rc={rc_.returncode})'
         ok = worst[0] <= lim
         diag = ''
@@ -647,7 +722,7 @@ int main(){ vdl_comp::Engine e; e.prepare(48000); float l[64],r[64]; float* ch[]
         print('=> os-pick: no tested OS reaches the limit' + (f' (closest: --os {near[1]}, {near[0]:+.1f} dB)' if near else '') + '; raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)')
         sys.exit(1)
     if (none := nothing_left(net, opt, posn, lin)): print(none); sys.exit(1)
-    if opt['--dsp']: _cpu_product(opt['--dsp'], decisions=opt['--decisions'])
+    if opt['--dsp']: _cpu_product(opt['--dsp'], decisions=opt['--decisions'], step_timeout=step_timeout)
     if lin != lin0: print(f'product: --set {" ; ".join(x_ or "-" for x_ in posn)} | --linearize {lin} (Oracle: full circuit)')      # the gate reads the last `product:` line
     print(f'=> os-pick: use --os {best}' + (f' --linearize {lin}' if lin else '') + ' in dk bridge (lowest OS under the masking threshold on these signals' + (', lone sines included' if strict else '; lone test sines not asked, see --strict') + ')')
 
@@ -656,6 +731,9 @@ CPU_PRODUCT = r'''#include "DspCore.h"
 #include <ctime>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
 // CPU time of this process, not wall time: other programs on the computer must not count (Windows has no such std clock: wall time there)
 #ifdef _WIN32
 static double now(){ return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -663,20 +741,22 @@ static double now(){ return std::chrono::duration<double>(std::chrono::steady_cl
 static double now(){ return double(std::clock())/CLOCKS_PER_SEC; }
 #endif
 // rounds outside, settings inside: a slow second of the computer then hits one round of every setting, not all rounds of one
-int main(){ const double F[]={48000.,96000.,192000.};
+// argument: number and name of the switch position to measure (none: the default one)
+int main(int na, char** av){ const double F[]={48000.,96000.,192000.}; const std::string at = na>2 ? std::string("config ")+av[2]+", " : std::string();
  struct Case { double fhz; float amp; const char* tag; };
  const Case C[]={{1000.,0.05f,"1 kHz at 0.05 FS"},{1000.,0.50f,"1 kHz at 0.50 FS"},{1000.,2.00f,"1 kHz at 2.00 FS (clip)"},{15000.,0.50f,"15 kHz at 0.50 FS"}};
  double best[12]; for(double& b:best)b=1e9;
  for(int q=0;q<12;++q) for(int s=0;s<12;++s){ const double fs=F[s/4]; const Case& c=C[s%4]; static vdl_comp::Engine e; e.prepare(fs); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
- for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
+ for(int k=0;k<vdl_comp::kParamCount;++k){ p[k]=vdl_comp::kDefault[k]; if(na>2 && !std::strcmp(vdl_comp::kId[k],"config")) p[k]=float(std::atoi(av[1])); }
  double ph=0; const double t0=now(); int N=int(fs*.2/64);
  for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=c.amp*float(std::sin(ph));ph+=6.283185307179586*c.fhz/fs;} e.process(ch,2,64,p,false);}
  best[s]=std::min(best[s],(now()-t0)/(N*64/fs)*100);}
- for(int s=0;s<12;++s) std::printf("stereo product, %s: %.2f%% @ %gk\n",C[s%4].tag,best[s],F[s/4]/1000); }'''
+ for(int s=0;s<12;++s) std::printf("stereo product, %s%s: %.2f%% @ %gk\n",at.c_str(),C[s%4].tag,best[s],F[s/4]/1000); }'''
 
-def _cpu_product(dsp, decisions=None):
+def _cpu_product(dsp, decisions=None, step_timeout=None):
     """CPU of the shipped product Engine, stereo, default knobs, best of 12 runs -> evidence/cpu_product.txt (no C++ to write by hand)."""
     from gmk.core import dsp_stamp_line
+    t = _resolve_step_timeout(step_timeout)
     cm = os.path.join(dsp, 'source', 'CompModel.h')
     if not os.path.isfile(cm) or 'GMK_DK_BRIDGE' not in read_text(cm)[:400]:      # 0.16.25: a failed bridge left the demo: "0.5 % CPU"
         sys.exit(f'FAIL os-pick: {cm} is not a `dk bridge` product (the compressor base still holds its demo circuit): run dk bridge first')
@@ -686,8 +766,12 @@ def _cpu_product(dsp, decisions=None):
         if rc != 0:
             print(f'FAIL os-pick: CPU build of {dsp} failed ({log.strip()[-200:]})', file=sys.stderr)
             raise SystemExit(2)
-        def bench():
-            r_ = subprocess.run([exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+        m_ = re.search(r'kOsCfg\{\{([0-9, ]+)\}\};(?:[ \t]*// (.+))?', read_text(cm)); at = [()]
+        if m_:                                             # --os-config: the default position may be a light one, the heaviest is measured as well
+            v_ = list(map(int, m_.group(1).split(','))); k_ = v_.index(max(v_)); nm_ = (m_.group(2) or '').split(','); at += [(str(k_), nm_[k_].strip() if len(nm_) == len(v_) else str(k_))] if k_ else []
+        def bench(): return ''.join(map(bench_at, at))
+        def bench_at(a_):
+            r_ = _run_step([exe, *a_], t, capture_output=True, text=True, encoding='utf-8', errors='replace')
             if r_.returncode != 0: sys.exit(f'FAIL os-pick: the CPU bench of {dsp} ended with rc={r_.returncode}: {(r_.stderr or r_.stdout).strip()[-200:]} (no evidence written)')
             return r_.stdout
         out = bench(); runs = 1
@@ -698,5 +782,5 @@ def _cpu_product(dsp, decisions=None):
     os.makedirs('evidence', exist_ok=True)
     rel_gmk = os.path.relpath(GMK, os.getcwd()).replace('\\', '/')
     dsp_rel = os.path.relpath(os.path.abspath(dsp), os.getcwd()).replace('\\', '/')
-    pathlib.Path('evidence', 'cpu_product.txt').write_text(f'# cmd: python3 -I {rel_gmk} os-pick --cpu-only --dsp {dsp_rel}\n{dsp_stamp_line(".", decisions)}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of {12 * runs} x 0.2 s (1 kHz + clip + 15 kHz), default knobs\n{out}', encoding='utf-8')
+    pathlib.Path('evidence', 'cpu_product.txt').write_text(seal(f'# cmd: python3 -I {rel_gmk} os-pick --cpu-only --dsp {dsp_rel}\n{dsp_stamp_line(".", decisions)}\n# gmk {VERSION} os-pick --dsp {dsp} | {label} | stereo, CPU time, best of {12 * runs} x 0.2 s (1 kHz + clip + 15 kHz), default knobs\n{out}'), encoding='utf-8')
     print('\n'.join('  ' + l for l in out.splitlines()) + '\n  (saved evidence/cpu_product.txt)')

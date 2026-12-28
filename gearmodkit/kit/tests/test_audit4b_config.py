@@ -27,7 +27,7 @@ class Suite(unittest.TestCase):
     def gmk(cls, *a): return subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, *a], cwd=cls.d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
 
     def audit(self, *a):
-        r = self.gmk('audit-4b', *self.NL, '--dsp', 'dsp', '--sec', '0.1', *a); self.assertNotIn('Traceback', r.stderr); return r.returncode, r.stdout, r.stderr
+        r = self.gmk('audit-4b', *self.NL, '--dsp', 'dsp', '--sec', '0.1', '--allow-quiet', *a); self.assertNotIn('Traceback', r.stderr); return r.returncode, r.stdout, r.stderr
 
     def gate(self, body):
         """What the release gate of today says about this evidence file: (level blocks, frequencies, problems)."""

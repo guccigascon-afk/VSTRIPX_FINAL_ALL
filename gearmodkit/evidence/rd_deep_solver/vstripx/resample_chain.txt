@@ -1,0 +1,7 @@
+host 48000 Hz, one 1x -> 2x -> 1x pass; pre = energy before the main peak, relative to all; dry/wet = ripple 20 Hz-20 kHz of 50 % dry (pure integer delay) + 50 % wet
+FIR A (linear phase, in use)       x1: latency  69 samples | +0.000 dB at 20 kHz | pre  -25.5 dB, above -60 dB for 0.58 ms before the peak | dry/wet ripple 0.000 dB (delay 69)
+FIR A (linear phase, in use)       x2: latency 138 samples | +0.000 dB at 20 kHz | pre  -21.4 dB, above -60 dB for 0.56 ms before the peak | dry/wet ripple 0.000 dB (delay 138)
+FIR A (linear phase, in use)       x4: latency 276 samples | +0.000 dB at 20 kHz | pre  -18.6 dB, above -60 dB for 0.79 ms before the peak | dry/wet ripple 0.000 dB (delay 276)
+HIIR 12 (allpass, in Transport.h)  x1: latency   6 samples | -0.000 dB at 20 kHz | pre   -9.0 dB, above -60 dB for 0.08 ms before the peak | dry/wet ripple 4.379 dB (delay 7)
+HIIR 12 (allpass, in Transport.h)  x2: latency  11 samples | -0.000 dB at 20 kHz | pre  -12.1 dB, above -60 dB for 0.08 ms before the peak | dry/wet ripple 69.752 dB (delay 13)
+HIIR 12 (allpass, in Transport.h)  x4: latency  22 samples | -0.000 dB at 20 kHz | pre  -10.2 dB, above -60 dB for 0.12 ms before the peak | dry/wet ripple 76.299 dB (delay 21)

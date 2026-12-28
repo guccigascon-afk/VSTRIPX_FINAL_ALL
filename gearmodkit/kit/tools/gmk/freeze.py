@@ -240,6 +240,7 @@ def _rerun_ospick(fp, root, timeout, env=None, decisions=None):
     except ValueError as e: return f'unparsable # cmd ({e})'
     if len(av) < 5 or av[:2] != ['python3', '-I'] or os.path.basename(av[2]) != 'gmk.py' or av[3] != 'os-pick' or '--cpu-only' in av: return f'refused to re-run (only gmk.py os-pick): {cmdl[:100]}'
     osn = re.findall(r'^=> os-pick: use --os (\d+)', body, re.M)[-1]; av = av[4:]; want = re.findall(r'^(=> os-pick: use --os \d+(?: --linearize \S+)?)', body, re.M)[-1]      # 0.16.27: the lighter circuit too
+    per = re.findall(r'^os-pick per config: .*$', body, re.M)[-1:]; os_all = ','.join(map(str, sorted({int(osn), *map(int, re.findall(r'^config .+?\s*: --os (\d+)', body, re.M))}))) if per else osn      # a product may ship these lower ones
     for k in ('--save', '--wav', '--os-list', '--nmr-limit'):
         if k in av: i = av.index(k); del av[i:i + 2]
     if '--dsp' in av:
@@ -247,11 +248,12 @@ def _rerun_ospick(fp, root, timeout, env=None, decisions=None):
         i = av.index('--dsp'); vi, vo = bridge_vfs(os.path.join(root, av[i + 1])); av[i:i + 2] = ['--vfs-in', repr(vi), '--vfs-out', repr(vo)]
     tf = tempfile.NamedTemporaryFile(suffix='.txt', delete=False); tf.close()
     try:
-        cmd_os = _with_decisions([sys.executable, '-I', GMK, 'os-pick', *av, '--os-list', osn, '--save', tf.name], decisions)
+        cmd_os = _with_decisions([sys.executable, '-I', GMK, 'os-pick', *av, '--os-list', os_all, '--save', tf.name], decisions)
         r = subprocess.run(cmd_os, cwd=root, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
     except subprocess.TimeoutExpired: return f'timeout {timeout:g}s'
     finally: os.unlink(tf.name)
     if r.returncode != 0 or not any(l_ == want or l_.startswith(want + ' in') for l_ in r.stdout.splitlines()): return f'fresh os-pick does not confirm --os {osn}: ' + ' '.join((r.stdout + r.stderr).split())[-160:]
+    if per and per[0] not in r.stdout.splitlines(): return f'fresh os-pick does not confirm `{per[0][:120]}`'
     return None
 
 
@@ -354,7 +356,7 @@ def cmd_freeze(a):
         if stem == 'cpu':
             fresh, err = _rerun_cpu(cmdl, root, limit(fp), env=child_env, decisions=dec_arg)
             if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
-            es = _validate_cpu(fresh, bn)
+            es = _validate_cpu(fresh, bn, on_disk=False)
             ov = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', old)]; nv = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', fresh)]
             if not nv or len(nv) != len(ov): es.append(f'{bn} fresh run has {len(nv)} CPU rows, stored {len(ov)}')
             else:

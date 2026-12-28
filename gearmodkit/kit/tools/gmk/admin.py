@@ -35,6 +35,26 @@ def find_msvc():
         cm = cm or next(iter(sorted(glob.glob(os.path.join(vs, '*', '*', 'Common7', 'IDE', 'CommonExtensions', 'Microsoft', 'CMake', 'CMake', 'bin', 'cmake.exe')), reverse=True)), None)
     return cl, cm
 
+def check_glibc_for_hph(ver=None):
+    """Check Linux GLIBC >= 2.39 required by prebuilt hph binary. Returns (ok, message)."""
+    import platform
+    if platform.system() != 'Linux':
+        return True, 'non-Linux'
+    if ver is None:
+        try:
+            raw = os.confstr('CS_GNU_LIBC_VERSION')
+            ver = raw.split()[-1] if raw else ''
+        except (AttributeError, ValueError, OSError):
+            ver = platform.libc_ver()[1] or ''
+    if not ver:
+        return True, 'GLIBC version unknown'
+    parts = [int(x) for x in re.findall(r'\d+', ver)[:2]]
+    if len(parts) < 2:
+        return True, f'GLIBC {ver}'
+    ok = tuple(parts) >= (2, 39)
+    return ok, (f'GLIBC {ver} OK' if ok else f'GLIBC {ver} < 2.39 required for hph')
+
+
 def cmd_doctor(a):
     """gmk.py doctor [--root DIR] [--tools a,b,..] [--missing x,y,..] [--arsenal]
     K-A.2: writes DIR/evidence/probe_YYYY-MM-DD.txt = what this machine/session really has: for each tool the command, rc and first lines
@@ -61,16 +81,16 @@ def cmd_doctor(a):
         exe = shutil.which(cmd[0])
         if not exe:
             out.append(f'{name}: NOT FOUND (shutil.which -> None)')
-            if name in ('ngspice', 'g++', 'cmake', 'pluginval'): probe_summary.append(f'{name}=MISSING')
+            if name in ('ngspice', 'g++', 'cmake', 'pluginval', 'netgen-lvs'): probe_summary.append(f'{name}=MISSING')
             continue
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=10); txt = ((r.stdout or '') + (r.stderr or '')).strip().splitlines()[:2]
             out.append(f'{name}: {exe} | rc={r.returncode} | ' + ' / '.join(txt))
-            if name in ('python', 'python3', 'ngspice', 'g++', 'cmake', 'pluginval'):
+            if name in ('python', 'python3', 'ngspice', 'g++', 'cmake', 'pluginval', 'netgen-lvs'):
                 probe_summary.append(f'{name}=' + ('OK' if r.returncode == 0 else f'ERR({r.returncode})'))
         except Exception as e:
             out.append(f'{name}: {exe} | ERROR {type(e).__name__}')
-            if name in ('python', 'python3', 'ngspice', 'g++', 'cmake', 'pluginval'):
+            if name in ('python', 'python3', 'ngspice', 'g++', 'cmake', 'pluginval', 'netgen-lvs'):
                 probe_summary.append(f'{name}=ERR')
     # 0.15.2: numpy/scipy in THIS interpreter (gmk runs with -I: user site-packages are not on sys.path)
     import importlib.util
@@ -96,7 +116,14 @@ def cmd_doctor(a):
     wpd = next((d for d in (os.environ.get('WPD_DIR'), os.path.expanduser('~/WebPlotDigitizer')) if d and os.path.isfile(os.path.join(d, 'scripts', 'digitize', 'cli.js'))), None)
     node = shutil.which('node'); out.append(f'digitizer (WebPlotDigitizer): {wpd or "NOT FOUND (env WPD_DIR, ~/WebPlotDigitizer)"} | node: {node or "NOT FOUND"}')
     probe_summary.append('digitizer=' + ('OK' if wpd and node else 'MISSING'))
-    opt_line = f'optional: dawdreamer={"OK" if importlib.util.find_spec("dawdreamer") else "MISSING (optional)"} universal-netlist={"OK" if (shutil.which("universal-netlist") or importlib.util.find_spec("universal_netlist")) else "MISSING (optional)"}'
+    vst3val_ok = bool(shutil.which('vst3validator'))
+    pdftotext_ok = bool(shutil.which('pdftotext'))
+    opt_line = (
+        f'optional: dawdreamer={"OK" if importlib.util.find_spec("dawdreamer") else "MISSING (optional)"} '
+        f'universal-netlist={"OK" if (shutil.which("universal-netlist") or importlib.util.find_spec("universal_netlist")) else "MISSING (optional)"} '
+        f'vst3validator={"OK" if vst3val_ok else "MISSING (optional)"} '
+        f'pdftotext={"OK" if pdftotext_ok else "MISSING (optional)"}'
+    )
     out.append(opt_line)
     extra = linux_missing() if platform.system() == 'Linux' and not is_windows() else []
     if highway.problems(highway.cache_dir()): extra.append(('highway', '`gmk.py highway fetch` (một lần, cần mạng; chỉ gear có đèn cần: tầng đèn nhẹ CPU 4-6 lần)'))
@@ -108,6 +135,8 @@ def cmd_doctor(a):
         nam_dir = next((d for d in (os.environ.get('NAM_DIR'), os.path.expanduser('~/NeuralAmpModelerCore')) if d and os.path.isdir(d)), None)
         dd_ok = importlib.util.find_spec('dawdreamer') is not None
         hph_exe = shutil.which('hph')
+        glibc_ok, glibc_msg = check_glibc_for_hph()
+        hph_status = (f'OK {hph_exe} ({glibc_msg})' if glibc_ok else f'WARN {hph_exe} ({glibc_msg})') if hph_exe else (f'MISSING ({glibc_msg})' if platform.system() == 'Linux' and not glibc_ok else 'MISSING')
         netgen_exe = shutil.which('netgen-lvs')
         arsenal_lines = [
             f'  vtspicer (Node.js, MIT): {"OK " + vt_dir if (vt_dir and node) else "MISSING (Node.js + git clone 4109code/vtspicer ~/vtspicer)"}',
@@ -115,7 +144,7 @@ def cmd_doctor(a):
             f'  aliasingMeasurement (git repo) (oop): {"OK " + am_dir if am_dir else "MISSING (git clone to ~/aliasingMeasurement or env ALIASING_MEASUREMENT_DIR)"}',
             f'  dawdreamer (Python, GPLv3) (oop): {"OK" if dd_ok else "MISSING (pip install dawdreamer)"}',
             f'  netgen-lvs (GPL) (oop): {"OK " + netgen_exe if netgen_exe else "MISSING"}',
-            f'  hph (GPLv3) (oop): {"OK " + hph_exe if hph_exe else "MISSING"}',
+            f'  hph (GPLv3) (oop): {hph_status}',
             f'  NeuralAmpModelerCore (MIT, falsify-only): {"OK " + nam_dir if nam_dir else "MISSING (optional S5 falsify-only)"}',
         ]
         out.append('## arsenal probes (out-of-process)')

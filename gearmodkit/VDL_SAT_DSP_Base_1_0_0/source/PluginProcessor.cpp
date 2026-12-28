@@ -30,5 +30,5 @@ void VdlProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffe
 }
 // RT_END
 void VdlProcessor::getStateInformation(juce::MemoryBlock& dest){auto xml=state.copyState().createXml();copyXmlToBinary(*xml,dest);}
-void VdlProcessor::setStateInformation(const void* data,int n){auto xml=getXmlFromBinary(data,n);if(xml&&xml->hasTagName(state.state.getType()))state.replaceState(juce::ValueTree::fromXml(*xml));}
+void VdlProcessor::setStateInformation(const void* data,int n){if(!data||n<=0)return;auto xml=getXmlFromBinary(data,n);if(xml&&xml->hasTagName(state.state.getType()))state.replaceState(juce::ValueTree::fromXml(*xml));}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new VdlProcessor();}

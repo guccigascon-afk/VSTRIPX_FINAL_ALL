@@ -1,6 +1,6 @@
 """gmk.selftest — selftest và các khối kiểm. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import cmath, hashlib, math, os, re, shutil, subprocess, sys
-from gmk.core import A0, GBW, GMIN, GMK, HERE, KIT, RW, VERSION, _tool, dsp_stamp_line, sha
+from gmk.core import A0, GBW, GMIN, GMK, HERE, KIT, RW, VERSION, _tool, dsp_stamp_line, seal, sha
 from gmk.spice import _harm_ok, fixtures, lib_tags
 from gmk.ac import elaborate, solve
 from gmk.dk import dk_setup
@@ -1029,9 +1029,9 @@ def selftest_v135():
         open(os.path.join(P, 'sources', 'search_log.tsv'), 'w', encoding='utf8').write('\n'.join(rows_) + '\n')
         os.makedirs(os.path.join(P, 'evidence'), exist_ok=True)       # 0.16.14: a dk bridge product needs os-pick + audit-4b at >= 2 frequencies
         open(os.path.join(P, 'evidence', 'os_pick_selftest.txt'), 'w', encoding='utf-8').write(f'# gmk os-pick | netlist netlist/CE_R1.net sha256 {ce_sha}\n=> os-pick: use --os 8 in dk bridge\n')
-        open(os.path.join(P, 'evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(dsp_st + '\nstereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k\n'); open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(dsp_st + '\n# vst3 Ce.vst3 sha256 0123456789abcdef\nStrictness level: 10\nSUCCESS\n')   # 0.16.19
-        from gmk.gate.wrapper_gate import harness_sha      # typed like pluginval.txt: no JUCE here (the real build: tests/test_wrapper_gate.py, ci.yml)
-        open(os.path.join(P, 'evidence', 'wrapper.txt'), 'w', encoding='utf-8').write(f'{dsp_st}\n# vst3 T.vst3 sha256 {"0" * 16}\n# callback_rt sha256 {harness_sha()}\nPLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0\nKNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults\n# callback_rt (rc 0)\n=> PASS\n')
+        open(os.path.join(P, 'evidence', 'cpu_product.txt'), 'w', encoding='utf-8').write(seal(dsp_st + '\nstereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\nstereo product, 1 kHz at 2.00 FS (clip): 21.00% @ 48k\nstereo product, 15 kHz at 0.50 FS: 19.00% @ 48k\n')); open(os.path.join(P, 'evidence', 'pluginval.txt'), 'w', encoding='utf-8').write(dsp_st + '\n# vst3 Ce.vst3 sha256 0123456789abcdef\nStrictness level: 10\nSUCCESS\n')   # 0.16.19
+        from gmk.gate.wrapper_gate import harness_sha, torture_sha      # typed like pluginval.txt: no JUCE here (the real build: tests/test_wrapper_gate.py, ci.yml)
+        open(os.path.join(P, 'evidence', 'wrapper.txt'), 'w', encoding='utf-8').write(f'{dsp_st}\n# vst3 T.vst3 sha256 {"0" * 16}\n# callback_rt sha256 {harness_sha()}\nPLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 0\nKNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults\n# daw_torture sha256 {torture_sha()}\nDAW TORTURE: 4 session(s) of 24 step(s), 1 mode(s): clean\n# callback_rt (rc 0)\n=> PASS\n')
         for f_ in ('1000', '5000'): open(os.path.join(P, 'evidence', f'audit4b_f{f_}.txt'), 'w', encoding='utf-8').write(f'# netlist netlist/CE_R1.net sha256 {ce_sha}\n{dsp_st}\n=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f_} Hz @ 0 dBu, Oracle 8x) ===\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n=> BỎ QUA\n')   # 0.16.15: netlist + dsp stamp + verdict are read
         sys.path.insert(0, os.path.join(KIT, 'tests')); from s1_ready import s1_ready; s1_ready(P, 'netlist/CE_R1.net')      # the five checks of S1/S3 (tests/test_s1_evidence.py)
         r = run(me, 'check', '--root', P, '--release', cwd=P)
@@ -1172,7 +1172,7 @@ def selftest_v135():
         sat = os.path.join(os.path.dirname(KIT), 'VDL_SAT_DSP_Base_1_0_0')
         if os.path.isdir(sat):
             open(j('w.net'), 'w', encoding='utf-8').write('.section MAIN 1\nRIN R 1M 1=IN 2=0V\nR1 R 1 1=IN 2=OUT\nRL R 1M 1=OUT 2=0V\n')
-            sa = ['w.net', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--dsp', sat, '--level', '-20', '--sec', '0.25', '--vfs-in', '10', '--vfs-out', '10']
+            sa = ['w.net', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--dsp', sat, '--level', '-20', '--sec', '0.25', '--vfs-in', '10', '--vfs-out', '10', '--allow-quiet']
             rs1 = run(me, 'audit-4b', *sa); rs2 = run(me, 'audit-4b', *sa, '--params', '{"output": 1}')
             ok('K1 audit-4b --dsp SAT base: demo at -20 dBu (linear) PASS with latency 76 removed, Output +1 dB FAIL',
                rs1.returncode == 0 and 'latency 76' in rs1.stdout and rs2.returncode != 0 and 'Gain tuyệt đối B/A +0.99' in rs2.stdout, rs1.stdout[-500:] + rs1.stderr + rs2.stdout[-300:])

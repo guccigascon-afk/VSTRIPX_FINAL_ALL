@@ -1,7 +1,7 @@
 """gmk.gate.validators — Evidence validators for verify-cpp, audit-4b, CPU, and pluginval."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import hashlib, math, os, posixpath, re, shlex, tempfile
-from gmk.core import is_linear, last_block, sha
+from gmk.core import is_linear, last_block, seal_ok, sha
 from gmk.core import read_text
 
 
@@ -420,16 +420,38 @@ def audit4b_coverage(bodies, rows, saturating=(), constant=False):
                     else ', and in --params the control that turns it (a pot that the user cannot turn is a TRIMMER in the netlist)') + '; ONE level is enough (`--levels -10`). Save it as evidence/audit4b_pots.txt and cite it')
     return errs
 
-# 0.16.26: V Doan 16/12: "no threshold, as light as possible". 25 % was a FAIL that a busy computer decided (one binary: 25.1 % and 28.4 % an hour apart) and that no
-# 7-transistor preamp in clip could meet. A FAIL now means: does not play in real time. Above CPU_WARN the check says so in plain sight. 192 kHz hosts: WARN only.
-CPU_WARN, CPU_FAIL = 25.0, 95.0
+# CPU_FAIL = 95.0% (<= 96 kHz) is strictly a real-time dropout/xrun safety fuse, NOT a CPU quality benchmark.
+# The sole Gate CPU optimality yardstick is the lightest os-pick config at the psychoacoustic boundary (NMR <= 0 dB).
+CPU_FAIL = 95.0
 
-def cpu_heavy(body):
-    v = [(float(p), float(f)) for p, f in re.findall(r'([0-9.]+)\s*%\s*@\s*([0-9.]+)\s*k', '\n'.join(l for l in body.splitlines() if not l.lstrip().startswith('#'))) if float(p) > CPU_WARN]
-    return f'{len(v)} point(s) above {CPU_WARN:g} % of one core, worst {max(v)[0]:g} % @ {max(v)[1]:g}k: lighter = lower --os if os-pick allows it, or --linearize a part that barely moves' if v else ''
+def cpu_report(body):
+    pts, by_fs = [], {}
+    for line in body.splitlines():
+        if line.lstrip().startswith('#'): continue
+        is_1k = bool(re.search(r'\b1(?:\.0+)?\s*kHz\b', line, re.I))
+        for raw_p, raw_fs in re.findall(r'([0-9.]+)\s*%\s*@\s*([0-9.]+)\s*k', line):
+            p, fs = float(raw_p), float(raw_fs)
+            pts.append((p, fs))
+            by_fs.setdefault(fs, []).append((p, is_1k))
+    if not pts: return ''
+    lo = min(pts, key=lambda x: x[0]); hi = max(pts, key=lambda x: x[0])
+    rng = f'{lo[0]:.2f}%' if lo[0] == hi[0] else f'{lo[0]:.2f}%..{hi[0]:.2f}%'
+    msg = f'{rng} (worst {hi[0]:.2f}% @ {hi[1]:g}k)'
+    flat = []
+    for fs in sorted(by_fs):
+        base = [p for p, is_1k in by_fs[fs] if is_1k and p > 0]
+        if base:
+            flat.append(f'{max(p for p, _ in by_fs[fs]) / min(base):.2f}x @ {fs:g}k')
+    if flat:
+        msg += f', flatness worst/1kHz={", ".join(flat)}'
+    return msg
 
-def _validate_cpu(body, bn, max_pct=CPU_FAIL):
+def _validate_cpu(body, bn, max_pct=CPU_FAIL, on_disk=True):
+    """on_disk=False: what the tool has just printed (`freeze` runs the command again); only a file carries the seal"""
     errs = []
+    ok = seal_ok(body)
+    if ok is False: errs.append(f'{bn} was edited after it was measured (its `# seal sha256` line does not fit the lines above it): run `gmk.py os-pick --cpu-only --dsp dsp` again')
+    elif ok is None and on_disk and re.search(r'^# (?:gmk|cmd:).* os-pick .*(?:--dsp|--cpu-only)\b|^\s*stereo product\b', body, re.M): errs.append(f'{bn} has no `# seal sha256` line (it ties the figures to the DSP stamp): run `gmk.py os-pick --cpu-only --dsp dsp` again')
     max_ns = (1e9 / 48000.0) * (max_pct / 100.0)
     data_body = '\n'.join(l for l in body.splitlines() if l.strip() and not l.lstrip().startswith('#'))
     ns_vals = re.findall(r'([^\s(]+)\s*ns/(?:stereo_)?spl\b', data_body)

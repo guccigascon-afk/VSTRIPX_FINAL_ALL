@@ -8,7 +8,7 @@ from gmk.core import (
 from gmk.ear import align, shift
 from gmk.spice import _harm_ok, _harm_res_dbc, fixtures, gr_measure, heat_warn, lib_tags
 from gmk.ac import elaborate, op_poles, reach, solve
-import audit_netlist
+import audit_netlist, check_sync
 from gmk.inputs import levels as _levels, num as _num, take_opts, table_vin as _table_vin, fail as _fail
 
 from gmk.dk.common import grid_bias_warn, per_auto, thd_pct, _merge_cfgs_set
@@ -17,6 +17,47 @@ from gmk.dk.emit import dk_emit
 from gmk.dk.bridge import dk_bridge
 from gmk.dk.partition import dk_partition
 from gmk.dk.regen import dk_regen, header_fields
+
+def op_solve(net, opt):
+    """dk op --solve P2:TP4=3.0 | P2:C,E=6 : the position of a trimmer or pot that puts a node (or the difference of two) at a voltage. Leaves it in opt['--set'], so that dk op goes on with it."""
+    bad = f'dk op --solve {opt["--solve"]}: '; m_ = re.fullmatch(r'([^:=,]+):([^:=,]+)(?:,([^:=,]+))?=([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)', opt['--solve'])
+    if not m_: _fail(bad + 'write P2:NODE=V or P2:NODE1,NODE2=V, for example P2:TP4=3.0')
+    knob, hi, lo, want = m_[1], m_[2], m_[3], float(m_[4]); rows = {r: row for (b, r), row in audit_netlist.read(net)[0].items() if not opt['--board'] or b in (opt['--board'], None)}
+    parts = [r for r, row in rows.items() if row[0].upper() in ('POT', 'TRIMMER', 'RHEOSTAT') and setpos({knob: '0'}, r, set()) is not None]
+    if not parts: _fail(bad + f'{knob} is no POT, TRIMMER or RHEOSTAT of this netlist')
+    locked = [f'{r} {rows[r][1]}' for r in parts if '@' in rows[r][1]]
+    if locked: _fail(bad + f'{", ".join(locked)} is locked in the netlist: take the @ part away first')
+    also = [kv for kv in opt['--set'].split(',') if '=' in kv and kv.split('=', 1)[0] != knob and any(setpos({kv.split('=', 1)[0]: ''}, r, set()) is not None for r in parts)]
+    if also: _fail(bad + f'--set {",".join(also)} holds {" and ".join(parts)} as well: name the part once, in --solve only')
+    base = ','.join(kv for kv in opt['--set'].split(',') if kv and kv.split('=', 1)[0] != knob); lost = []
+
+    def off(x):
+        S = dk_setup(net, {**opt, '--set': f'{base},{knob}={x:.6f}'.lstrip(',')}, prune_dead=False); nd = S['m']['nodes']; gnd = opt['--gnd'].split(',')
+        for n in (hi, lo):
+            if n and n not in nd and n not in gnd: _fail(bad + f'{n} is no node that dk solves')
+        v, ok = S['model'].dc(); volt = lambda n: 0.0 if not n or n in gnd else float(v[S['ix'](n)])
+        if not ok: lost.append(f'{x:.3g}'); return None
+        return volt(hi) - volt(lo) - want
+    grid = [(x, off(x)) for x in [k / 16 for k in range(17)]]; grid = [p for p in grid if p[1] is not None]
+    if not grid: _fail(bad + 'no position has an operating point')
+    near = min(grid, key=lambda p: abs(p[1])); cross = [(p, q) for p, q in zip(grid, grid[1:]) if (p[1] <= 0) != (q[1] <= 0)]; name = hi + (f' - {lo}' if lo else '')
+    if not cross and abs(near[1]) > 1e-4:
+        vs_ = [p[1] + want for p in grid]; print(f'FAIL {bad}{name} reaches {min(vs_):.4g} .. {max(vs_):.4g} V' + (f' (no operating point at {", ".join(lost)})' if lost else ''), file=sys.stderr); sys.exit(1)
+    found = []
+    for (a, fa), (b, fb) in cross:
+        for _ in range(40):
+            if min(abs(fa), abs(fb)) < 1e-5 or b - a < 2e-6: break
+            x = min(max(a + (b - a) * fa / (fa - fb), a + 0.05 * (b - a)), b - 0.05 * (b - a)); f = off(x)
+            if f is None: break
+            if (f <= 0) == (fa <= 0): a, fa = x, f
+            else: b, fb = x, f
+        found.append((a, fa) if abs(fa) <= abs(fb) else (b, fb))
+    x, err = found[0] if found else near
+    if abs(err) > 1e-3: print(f'FAIL {bad}{name} jumps over {want:g} V near {knob}={x:.4f}: closest {err + want:.4g} V', file=sys.stderr); sys.exit(1)
+    opt['--set'] = f'{base},{knob}={x:.6f}'.lstrip(','); lock = [f'{r} {rows[r][1]}@{check_sync.si(rows[r][1]) * round(x, 6):.6g}' for r in parts]
+    print(f'# solve: {name} = {want:g} V\n=> --set {knob}={x:.6f}   (no knob of the product: write {", ".join(lock)} in the netlist)')
+    if len(found) > 1: print('# WARN more than one position gives this voltage: ' + ', '.join(f'{p[0]:.4f}' for p in found) + '; the first is used')
+
 
 def cmd_dk(a):
     """gmk.py dk fr|ir <net> --in N[,M] --out N[,M] [--map sync_map.tsv] [--board B] [--set ..] [--close ..] [--gnd 0V,V+,V-]
@@ -142,11 +183,12 @@ def dk_nl(a):
       dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 4] [--config ...] [--null-freqs 1000,5000,15000]
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
                     in a Project whose Gate names a `dk bridge` header, leave out --outdir: it tests that header, as it ships (this is the release evidence)
-      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
+      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--os-config NAME=2,NAME=4] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
       dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
       dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2] [--opamp NAME[:1|2],...]      without --print: every net, `node,volts`
+             [--solve P2:TP4=3.0 | P2:C,E=6]      the position of trimmer P2 that puts node TP4 (or C minus E) at that voltage; prints the --set and the value to lock it with
       dk thd <net> --models lib [--map m] [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--f 1000] [--levels 0,10,20]
              [--at N1,N2] [--per 30] [--ana 10] [--ppc auto] [--core off] [--csv f.csv]
              --at: level measured at those nodes (e.g. a transformer primary); csv adds thd_pct
@@ -179,9 +221,9 @@ def dk_nl(a):
             out += ([tg[name]['line']] if tg.get(name, {}).get('line') else []) + [f'* {name} dropped (axis b): {" ".join(dropped) or "-"}', card]
         open(a[1], 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print('\n'.join(l for l in out if l.startswith('*'))); return
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
-           '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '',
+           '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '', '--solve': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '', '--opamp': '',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--inner-steps': '0', '--stereo-link': '', '--stereo-link-det': 'peak', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000', '--decisions': None}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--os-config': '', '--inner-steps': '0', '--stereo-link': '', '--stereo-link-det': 'peak', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000', '--decisions': None}
     if '--stereo-link' in a:
         _si = a.index('--stereo-link')
         if _si + 1 >= len(a) or a[_si + 1].startswith('-'):
@@ -218,7 +260,9 @@ def dk_nl(a):
         opt['--oracle-monolithic'] = _or_mono
         opt['--json'] = _want_json
         return dk_partition(net, opt)
+    if opt['--solve'] and mode != 'op': _fail(f'dk {mode}: --solve belongs to dk op')
     if mode == 'op':
+        if opt['--solve']: op_solve(net, opt)
         S = dk_setup(net, opt, prune_dead=False); x, ok = S['model'].dc()
         print('\n'.join(S['head'])); print(f'# op {"converged" if ok else "FAIL not converged"} | equilibrated cond(G) {dk.eq_cond(S["m"]["G"]):.2e}')
         if S['model'].stuck: print(f'FAIL dk op, stuck part: {S["model"].stuck}', file=sys.stderr)
