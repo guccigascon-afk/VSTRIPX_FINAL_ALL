@@ -766,9 +766,9 @@ def _cpu_product(dsp, decisions=None, step_timeout=None):
         if rc != 0:
             print(f'FAIL os-pick: CPU build of {dsp} failed ({log.strip()[-200:]})', file=sys.stderr)
             raise SystemExit(2)
-        m_ = re.search(r'kOsCfg\{\{([0-9, ]+)\}\};\s*// (.+)', read_text(cm)); at = [()]
+        m_ = re.search(r'kOsCfg\{\{([0-9, ]+)\}\};(?:[ \t]*// (.+))?', read_text(cm)); at = [()]
         if m_:                                             # --os-config: the default position may be a light one, the heaviest is measured as well
-            v_ = list(map(int, m_.group(1).split(','))); k_ = v_.index(max(v_)); at += [(str(k_), m_.group(2).split(',')[k_].strip())] if k_ else []
+            v_ = list(map(int, m_.group(1).split(','))); k_ = v_.index(max(v_)); nm_ = (m_.group(2) or '').split(','); at += [(str(k_), nm_[k_].strip() if len(nm_) == len(v_) else str(k_))] if k_ else []
         def bench(): return ''.join(map(bench_at, at))
         def bench_at(a_):
             r_ = _run_step([exe, *a_], t, capture_output=True, text=True, encoding='utf-8', errors='replace')

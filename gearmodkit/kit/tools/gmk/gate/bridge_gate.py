@@ -157,30 +157,41 @@ def _ospick_counting(root, net_sha, ledger):
             picks.append((f, t, [int(x) for x in re.findall(r'^=> os-pick: use --os (\d+)', t, re.M)]))
     return picks, bad, skipped
 
-def _ospick_misses(cfgs, ids, runs):
-    """Names of the product's configs (`NAME=SET` of its dk emit header) whose switches stand in no `product: --set` line of these os-pick runs. Pots are left out: os-pick moves them itself."""
-    from gmk.core import setpos
-    sets = [dict(kv.split('=', 1) for kv in re.sub(r'^[\w.+-]+=(?=[^=,]+=)', '', st.strip()).split(',') if '=' in kv)      # `NAME=SW1=HI,..` of --config, or `SW1=HI,..`
-            for t in runs for l in re.findall(r'^product: --set (.*?) \| --linearize ', t, re.M) for st in l.split(' ; ')]
-    pot = lambda k: 'pot_' + re.sub(r'\W', '_', k[:-1] if k[-1:].isalpha() and len(k) > 2 and k[-2].isdigit() else k) in ids      # P1A, P1B are one knob, as in dk emit
-    same = lambda a, b: a is not None and (a.upper() == b.upper() or _pfloat(a) is not None and _pfloat(a) == _pfloat(b))
-    out = []
-    for nm, st in (c.split('=', 1) for c in cfgs):
-        sw = [kv.split('=', 1) for kv in st.split(',') if '=' in kv and not pot(kv.split('=', 1)[0])]
-        if not any(all(same(setpos(x, k, set()), v) for k, v in sw) for x in sets): out.append(nm)
+def _sets_of(run):
+    """{config name, or '' for a run of one position: {ref: position}} of the last `product: --set` line of an os-pick run"""
+    out = {}
+    for l in re.findall(r'^product: --set (.*?) \| --linearize ', run, re.M)[-1:]:
+        for st in l.split(' ; '):
+            nm = re.match(r'([\w.+-]+)=(?=[^=,]+=)', st.strip())      # `NAME=SW1=HI,..` of --config, or `SW1=HI,..`
+            out[nm.group(1) if nm else ''] = dict(kv.split('=', 1) for kv in st.strip()[nm.end() if nm else 0:].split(',') if '=' in kv)
     return out
 
-def os_config_bad(comp_model, runs):
-    """A product with one oversampling per config (`dk bridge --os-config`): each config runs at least at what os-pick asked for it. comp_model = text of CompModel.h, runs = the os-pick runs that count. -> [problems]"""
-    m = re.search(r'kOsCfg\{\{([0-9, ]+)\}\};\s*// (.+)', comp_model)
-    if not m: return []
-    asked = {}
-    for t in runs:
-        for nm, v in {n: int(v) for n, v in re.findall(r'^config (.+?)\s*: --os (\d+)', t, re.M)}.items(): asked[nm] = max(v, asked.get(nm, 0))      # the last line of a run, the heaviest of all runs
-    out = []; top = max(map(int, m.group(1).split(',')))
-    for nm, v in zip((x.strip() for x in m.group(2).split(',')), map(int, m.group(1).split(','))):
-        if v < top and nm not in asked: out.append(f'config {nm} runs at --os {v} and no os-pick measured it by that name: run `gmk.py os-pick ... --config "{nm}=..;.."` with the --config of the product')
-        elif v < asked.get(nm, 0): out.append(f'config {nm} runs at --os {v}, os-pick asks {asked[nm]} for it (dk bridge --os-config)')
+def _same_switches(cfg_set, ids, x):
+    """the switches of a product config (`SW1=HI,P1=0.5`) stand as in the os-pick settings x. Pots are left out: os-pick moves them itself."""
+    from gmk.core import setpos
+    pot = lambda k: 'pot_' + re.sub(r'\W', '_', k[:-1] if k[-1:].isalpha() and len(k) > 2 and k[-2].isdigit() else k) in ids      # P1A, P1B are one knob, as in dk emit
+    same = lambda a, b: a is not None and (a.upper() == b.upper() or _pfloat(a) is not None and _pfloat(a) == _pfloat(b))
+    return all(same(setpos(x, k, set()), v) for k, v in (kv.split('=', 1) for kv in cfg_set.split(',') if '=' in kv) if not pot(k))
+
+def _ospick_misses(cfgs, ids, runs):
+    """Names of the product's configs (`NAME=SET` of its dk emit header) whose switches stand in no `product: --set` line of these os-pick runs."""
+    sets = [x for t in runs for x in _sets_of(t).values()]
+    return [nm for nm, st in (c.split('=', 1) for c in cfgs) if not any(_same_switches(st, ids, x) for x in sets)]
+
+def os_config_bad(comp_model, runs, cfgs, ids):
+    """A product with one oversampling per config (`dk bridge --os-config`): each config runs at least at what os-pick asked for its switches; the names decide nothing.
+    comp_model = text of CompModel.h, runs = the os-pick runs that count, cfgs = `NAME=SET` of the product's dk emit header, ids = its controls. -> [problems]"""
+    if 'kOsCfg' not in comp_model: return []
+    m = re.search(r'kOsCfg\{\{([0-9]+(?:, [0-9]+)*)\}\};', comp_model); has = list(map(int, m.group(1).split(','))) if m else []
+    if not has or len(has) != len(cfgs): return [f'CompModel.h: kOsCfg is not what dk bridge writes for {len(cfgs)} config(s): run `gmk.py dk bridge` again']
+    out = []
+    for (nm, st), v in zip((c.split('=', 1) for c in cfgs), has):
+        asked = []
+        for t in runs:
+            per = {n: int(o) for n, o in re.findall(r'^config (.+?)\s*: --os (\d+)', t, re.M)}; one = list(map(int, re.findall(r'^=> os-pick: use --os (\d+)', t, re.M)))[-1:]      # the last word of a run
+            asked += [o for n, x in _sets_of(t).items() if _same_switches(st, ids, x) for o in ([per[n]] if n in per else one)]
+        if v < max(has) and not asked: out.append(f'config {nm} ({st}) runs at --os {v} and no os-pick measured these switches: run `gmk.py os-pick ... --config` with the --config of the product')
+        elif asked and v < max(asked): out.append(f'config {nm} ({st}) runs at --os {v}, os-pick asks {max(asked)} for it (dk bridge --os-config)')
     return out
 
 def _bridge_models(root):
@@ -293,10 +304,10 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     if not use: bad.append('bridge product without evidence/os_pick*.txt of the locked netlist holding `=> os-pick: use --os N` (run `gmk.py os-pick`)')
     elif k_os < max(use): bad.append(f'product kOs {k_os} < os-pick result {max(use)}')
     elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
-    for cf in cm: bad += os_config_bad(rd(cf), [t for _, t, _ in picks])
     from gmk.audit import product_controls
     fq = set(); ids, names = max((product_controls(os.path.dirname(os.path.dirname(c))) for c in cm), key=lambda x: len(x[1])); seen_cfg = set()      # the switch positions of the product
     cfgs = max((_emit_cfgs(rd(h).splitlines()) for c in cm for h in glob.glob(os.path.join(glob.escape(os.path.dirname(c)), '*_dk.h'))), key=len, default=[])
+    for cf in cm: bad += os_config_bad(rd(cf), [t for _, t, _ in picks], [c for h in sorted(glob.glob(os.path.join(glob.escape(os.path.dirname(cf)), '*_dk.h')))[:1] for c in _emit_cfgs(rd(h).splitlines())], ids)
     miss = _ospick_misses(cfgs, ids, [t for _, t, _ in picks]) if picks and len(cfgs) > 1 else []
     if miss: bad.append(f'no os-pick that counts for config {", ".join(miss)} of the product (it has {len(cfgs)}): run it once for all: `gmk.py os-pick <the same arguments> --config "{";".join(cfgs)}"`')
     for f in project_files(root, 'audit4b*.txt'):

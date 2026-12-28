@@ -73,7 +73,7 @@ def per_config(h, ns_, os_cfg, names):
     // kOs = every position on its own factor; a lower mode caps them all, a higher one (--os-max) lifts them all
     int osOf(int k) const noexcept {{ return osMode_ == kOs ? kOsCfg[size_t(k)] : (osMode_ > kOs ? osMode_ : std::min(osMode_, kOsCfg[size_t(k)])); }}
 ''')
-    sub('    std::array<Stage, 2> st_;\n', '    std::array<std::array<Stage, 2>, 2> lanes_; int lane_ = 0;      // the position that plays, and the one that fades out\n')
+    sub('    std::array<Stage, 2> st_;\n', '    std::array<std::array<Stage, 2>, 2> lanes_; int lane_ = 0, warm_ = 0;      // the position that plays, and the one that fades out; frames until the filters of the new one are full\n')
     sub('sub = subAtFor(osRate, osMode_); once = sub == 1 && onceAtFor(osRate, osMode_); phase = 0;\n        rate = once ? 0.5 * osRate : osRate;                       // frames solved per second\n',
         f'''sub = 1; once = false; phase = 0; rate = osRate;
         for (int k = 0; k < {n}; ++k) {{
@@ -88,6 +88,7 @@ def per_config(h, ns_, os_cfg, names):
     sub('                for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);\n                fade_ = 0.0;\n', '                for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);\n                nextLane();\n                fade_ = 0.0;\n')
     a, b = h.index('    void processFrame('), h.index('        if (fading) {\n            fade_ = std::min(')
     h = h[:a] + LANE + h[b:]
-    sub('    void applyPots() noexcept {', '    void nextLane() noexcept { lane_ ^= 1; for (auto& s : lanes_[size_t(lane_)]) s.reset(); }\n    void applyPots() noexcept {')
+    sub('            fade_ = std::min(1.0, fade_ + fadeStep_);\n', '            if (warm_ > 0) --warm_; else fade_ = std::min(1.0, fade_ + fadeStep_);      // empty filters give a step: the old position plays alone until they are full\n')
+    sub('    void applyPots() noexcept {', '    void nextLane() noexcept { lane_ ^= 1; warm_ = 2 * kLatencyOs; for (auto& s : lanes_[size_t(lane_)]) s.reset(); }\n    void applyPots() noexcept {')
     h, k = re.subn(r'this adapter solves the circuit at \d+x a 44\.1/48 kHz host \(--os\)', 'this adapter solves each config at its own factor (kOsCfg, --os / --os-config) of a 44.1/48 kHz host', h); assert k == 1
     return h

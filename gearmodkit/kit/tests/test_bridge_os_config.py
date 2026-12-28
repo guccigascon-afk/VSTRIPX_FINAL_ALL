@@ -33,8 +33,11 @@ class OsConfig(unittest.TestCase):
             with open(os.path.join(td, fn), 'w', encoding='utf-8') as f: f.write(text)
         return td
 
-    def built(self, *extra):
-        td = self.project(); r = bridge(td, *extra); self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-900:]); exe = os.path.join(td, 't.exe')
+    def built(self, *extra, cpp=None):
+        td = self.project()
+        if cpp:
+            with open(os.path.join(td, 't.cpp'), 'w', encoding='utf-8') as f: f.write(cpp)
+        r = bridge(td, *extra); self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-900:]); exe = os.path.join(td, 't.exe')
         r = subprocess.run(['g++', '-std=c++17', '-O2', '-I', os.path.join(td, 'dsp', 'source'), os.path.join(td, 't.cpp'), '-o', exe], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr[-1500:]); return exe
 
     @unittest.skipUnless(shutil.which('g++'), 'NOT RUN: no g++')
@@ -51,6 +54,23 @@ class OsConfig(unittest.TestCase):
                 diff = lambda x, y: max(abs(p - q) for p, q in zip(array.array('f', x[-tail:]), array.array('f', y[-tail:])))
                 self.assertLess(diff(S, B2), 1e-5); self.assertLess(diff(T, A8), 1e-5); self.assertLess(max(map(abs, array.array('f', S))), 1.5)
         self.assertNotEqual(play(os8, 48000, 1, 1)[1], play(os2, 48000, 1, 1)[1], 'the test can tell 8x from 2x')
+
+    @unittest.skipUnless(shutil.which('g++'), 'NOT RUN: no g++')
+    def test_switching_makes_no_step(self):
+        # A and C are the same circuit at two oversamplings: 20 Hz at 0.6 FS, switched at the crest. The filters of the position that comes in were still empty when the fade began: a step 35 dB below the signal
+        bend = CPP.replace('0.6 * std::sin(6283.1853 * t) + 0.3 * std::sin(43000 * t)', '0.6 * std::cos(125.6637 * (t - (n / 2) / sr))'); self.assertNotEqual(bend, CPP); import array
+        def worst(*a):
+            exe = self.built(*a, cpp=bend); top = {}
+            for sr in (48000, 96000):
+                for first, then in ((0, 2), (2, 0), (0, 1), (1, 0)):
+                    o = f'{exe}.{sr}.{first}{then}'; self.assertEqual(subprocess.run([exe, str(sr), str(first), str(then), o], capture_output=True, timeout=300).returncode, 0)
+                    with open(o, 'rb') as f: y = array.array('f', f.read())
+                    y = [v for i in range(0, len(y), 96) for v in y[i:i + 48]]; m = len(y) // 2; y = y[m - 100:m + 6000]
+                    top[sr, first, then] = max(abs(y[i] - 2 * y[i - 1] + y[i - 2]) for i in range(2, len(y)))
+            return top
+        with ThreadPoolExecutor(2) as ex: mix, plain = ex.map(lambda a: worst(*a), (('--os', '8', '--os-config', 'B=2,C=4'), ('--os', '8')))
+        for k in mix:
+            with self.subTest(k): self.assertLess(mix[k], 1.5 * plain[k] + 2e-5)
 
     @unittest.skipUnless(shutil.which('g++'), 'NOT RUN: no g++')
     def test_cpu_report_measures_the_heaviest_position_too(self):
@@ -71,12 +91,18 @@ class OsConfig(unittest.TestCase):
 
     def test_gate_reads_the_oversampling_of_each_position(self):
         from gmk.gate.bridge_gate import os_config_bad
-        cm = 'static constexpr int kOs = 8, kOsMax = 8;\n    static constexpr std::array<int, 3> kOsCfg{{8, 2, 2}};      // A, B, C\n'
-        run = 'config A : --os 8\nconfig B : --os 2\nconfig C : --os 2\n=> os-pick: use --os 8 in dk bridge\n'
-        self.assertEqual(os_config_bad(cm, [run]), []); self.assertEqual(os_config_bad('kOs = 8', [run]), [])
+        cm = 'static constexpr int kOs = 8, kOsMax = 8;\n    static constexpr std::array<int, 3> kOsCfg{{8, 2, 2}};      // A, B, C\n'; cfgs = ['A=SW1=HI,P1=0.5', 'B=SW1=LO,P1=0.5', 'C=SW1=MID,P1=0.5']; ids = ['pot_P1']
+        run = 'config A : --os 8\nconfig B : --os 2\nconfig C : --os 2\nproduct: --set A=SW1=HI ; B=SW1=LO ; C=SW1=MID | --linearize - (Oracle: full circuit)\n=> os-pick: use --os 8 in dk bridge (the heaviest of 3 configs)\n'
+        bad = lambda runs, c=cfgs, t=cm: os_config_bad(t, runs, c, ids)
+        self.assertEqual(bad([run]), []); self.assertEqual(bad([run], t='kOs = 8'), [])
         for t, say in ((run.replace('C : --os 2', 'C : --os 4'), 'C'), ('=> os-pick: use --os 8 in dk bridge\n', 'B')):
-            with self.subTest(say): b = os_config_bad(cm, [t]); self.assertTrue(b); self.assertIn(say, ' '.join(b))
-        self.assertTrue(os_config_bad(cm, [run, run.replace('C : --os 2', 'C : --os 4')]), 'the heaviest answer counts')
+            with self.subTest(say): b = bad([t]); self.assertTrue(b); self.assertIn(say, ' '.join(b))
+        self.assertTrue(bad([run, run.replace('C : --os 2', 'C : --os 4')]), 'the heaviest answer counts')
+        self.assertIn('B', ' '.join(bad([run], ['A=SW1=LO,P1=0.5', 'B=SW1=HI,P1=0.5', 'C=SW1=MID,P1=0.5'])), 'the names are swapped: SW1=HI needs 8 and ships at 2')
+        self.assertEqual(bad([run], ['X=SW1=HI', 'Y=SW1=LO', 'Z=SW1=MID']), [], 'other names, the same switches')
+        one = 'product: --set SW1=MID | --linearize - (Oracle: full circuit)\n=> os-pick: use --os 4 in dk bridge\n'; self.assertIn('C', ' '.join(bad([run, one])), 'a run of one position counts too')
+        for t in (cm.replace('      // A, B, C', ''), cm.replace('// A, B, C', '// C, B, A')): self.assertEqual(bad([run], t=t), []); self.assertTrue(bad([run.replace('C : --os 2', 'C : --os 4')], t=t), 'the comment decides nothing')
+        for t in (cm.replace('8, 2, 2', '8, 2'), cm.replace('8, 2, 2', '8, 2, two'), cm.replace('kOsCfg{{8, 2, 2}}', 'kOsCfg = {8, 2, 2}')): self.assertTrue(bad([run], t=t), 'what the gate cannot read is no pass')
 
 
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1])
