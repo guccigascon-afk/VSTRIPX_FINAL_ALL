@@ -115,6 +115,33 @@ class Scan(unittest.TestCase):
         def look(part): asked.append(part.shape); return {0: '0', 1: '2.5', 2: '5', 3: '7.5', 4: '10'}[(len(asked) - 1) % 5]
         g = sc.read(img, [w if w[1] < 670 else (w[0], w[1], '7') for w in words], look); self.assertEqual(len(asked), 5); self.assertAlmostEqual(float(g.x(550)), 5, delta=.05)
 
+    def test_a_point_that_the_reader_lost_is_seen_in_the_ink(self):
+        # `.2 .4 .6 .8` read as 2 4 6 8 is a perfect linear axis, ten times too high: only the ink can tell
+        for text, read, want in (('.2', '2', .2), ('.75', '75', .75), ('0.4', '04', .4), ('1.5', '15', 1.5), ('-.5', '-5', -.5), ('20', '20', 20), ('4', '4', 4), ('1.5', '1.5', 1.5),
+                                 ('0.008', '0.08', None), ('100', '10', None), ('0.02', '0.02', .02)):
+            for size in (14, 18, 26):
+                with self.subTest(text, size=size):
+                    S = 4; im = Image.new('RGB', (100 * S, 40 * S), 'white'); ImageDraw.Draw(im).text((50 * S, 20 * S), text, fill='black', anchor='mm', font=ImageFont.load_default(size * S))
+                    if (text, size) == ('100', 14): continue             # its two zeros touch: one piece of ink
+                    got = sc.number(sc.with_point(sc.ink_of(np.asarray(im.resize((100, 40), Image.LANCZOS))), read)); self.assertEqual(got, want)
+
+    @unittest.skipUnless(shutil.which('tesseract'), 'NOT RUN: tesseract not installed')
+    def test_labels_without_the_zero_before_the_point(self):
+        S = 2; right = 0
+        for size in (14, 18, 24):
+            for lab in (['0', '.2', '.4', '.6', '.8'], ['0', '.1', '.2', '.3', '.4']):
+                im = Image.new('RGB', (1000 * S, 760 * S), 'white'); d = ImageDraw.Draw(im); font = ImageFont.load_default(size * S); top = float(lab[4]) * .875
+                for i, t in enumerate(lab):
+                    x, y = 150 + 200 * i, 660 - 150 * i; d.line([x * S, 60 * S, x * S, 660 * S], fill=(170,) * 3, width=S); d.line([150 * S, y * S, 950 * S, y * S], fill=(170,) * 3, width=S)
+                    d.text((x * S, 684 * S), t, fill='black', anchor='mm', font=font); d.text((105 * S, y * S), str(i * 10), fill='black', anchor='mm', font=font)
+                d.rectangle([150 * S, 60 * S, 950 * S, 660 * S], outline='black', width=2 * S); d.line([(150 * S, 650 * S), (850 * S, 110 * S)], fill='black', width=3 * S)
+                img = np.asarray(im.resize((1000, 760), Image.LANCZOS))
+                with self.subTest(size=size, labels=lab):
+                    try: g = sc.read(img, sc.ocr(img), sc.one_word)
+                    except sc.Refuse: continue
+                    self.assertAlmostEqual(max(x for l in g.lines for x, _ in l), top, delta=.03 * top); right += 1
+        self.assertGreaterEqual(right, 4, 'graphs read, of 6')
+
     def test_no_plot(self):
         with self.assertRaises(sc.Refuse): sc.read(np.full((300, 300, 3), 255, np.uint8), [])
 

@@ -41,6 +41,24 @@ class Axis:
         v = self.a + self.b * np.asarray(p, float); return 10.0 ** v if self.log else v
 
 
+def with_point(ink, text):
+    """the text of one number, with the decimal point that the reader dropped put back where the ink shows one; '' = the ink and the text do not agree (a digit is missing).
+    `.2 .4 .6 .8` read as 2 4 6 8 lies on a perfect axis, ten times too high: no later check can see it."""
+    if number(text) is None: return text
+    from scipy import ndimage
+    q = ndimage.find_objects(ndimage.label(ink > 90, np.ones((3, 3)))[0]); high = max((r.stop - r.start for r, _ in q), default=0)
+    tall = [(r, c) for r, c in q if r.stop - r.start >= .7 * high]
+    if high < 6: return text
+    if len(tall) > len(re.findall(r'\w', text)): return ''      # 0.008 read as 0.08; characters that touch are one piece of ink, so fewer pieces say nothing
+    if re.search(r'[.,]', text): return text
+    foot = float(np.median([r.stop for r, _ in tall])); x0, x1 = min(c.start for _, c in tall), max(c.stop for _, c in tall)
+    dots = [(c.start + c.stop) / 2 for r, c in q if r.stop - r.start <= .3 * high and c.stop - c.start <= .35 * high and abs(r.stop - foot) <= .15 * high + 1 and x0 - high <= c.start and c.stop <= x1]
+    if not dots: return text
+    sign, digits = re.match(r'([-+−–]?)(.*)', text).groups(); n = len(re.match(r'\d*', digits).group()); left = sum((c.start + c.stop) / 2 < dots[0] for _, c in tall)
+    if len(dots) > 1 or left and len(tall) != len(digits) or left > n: return ''
+    return f'{sign}{digits[:left]}.{digits[left:]}'
+
+
 def round_number(v):
     """1.6 or 1.06 times a power of ten is no label of a log scale"""
     m = v / 10.0 ** math.floor(math.log10(v) + 1e-9); return abs(m * 2 - round(m * 2)) < 1e-6
@@ -287,7 +305,7 @@ def labels(img, ink, box, side, look, gap=.35):
     high = float(np.median(tall)); g = max(1, round(gap * high)); word, _ = ndimage.label(ndimage.binary_dilation(part > 0, np.ones((1, 2 * g + 1))) , np.ones((3, 3)))
     for r, q in ndimage.find_objects(word):
         if not .6 * high <= r.stop - r.start <= 1.9 * high: continue
-        p, e = max(q.start - g, 0), q.stop + g; t = look(img[max(b + r.start - 5, 0):b + r.stop + 5, max(a + p, 0):a + e])
+        p, e = max(q.start - g, 0), q.stop + g; t = look(img[max(b + r.start - 5, 0):b + r.stop + 5, max(a + p, 0):a + e]); t = with_point(np.where(part[r, q] > 0, ink[b:d, a:c][r, q], 0), t)
         if number(t) is not None: out.append((a + (q.start + q.stop) / 2 if side == 'x' else b + (r.start + r.stop) / 2, t))
     return out
 
@@ -303,6 +321,12 @@ def read(img, words, look=None):
         img = np.asarray(Image.fromarray(img[..., :3]).rotate(deg, Image.BICUBIC, fillcolor=tuple(int(v) for v in np.median(img[..., :3].reshape(-1, 3), axis=0)))); ink = ink_of(img); c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg)); cx, cy = w / 2, h / 2
         words = [(cx + c * (q[0] - cx) + s * (q[1] - cy), cy - s * (q[0] - cx) + c * (q[1] - cy), *q[2:]) for q in words]
     g = Graph(); g.img, g.tilt = img, deg; g.box = x0, y0, x1, y1 = frame(ink, [q[:3] for q in words]); reach = .03 * (x1 - x0)
+    if look:      # a little more than the box of the word: the reader may have left the first or the last characters out of it
+        def seen(q):
+            if len(q) < 5: return q
+            (cx, cy, t, w_, h_), end = q[:5], x0 - 6 if q[0] + q[3] / 2 < x0 else w
+            return cx, cy, with_point(ink[max(int(cy - .8 * h_), 0):int(cy + .8 * h_) + 1, max(int(cx - w_ / 2 - 1.3 * h_), 0):max(min(int(cx + w_ / 2 + .9 * h_), end), int(cx + w_ / 2) + 1)], t), w_, h_
+        words = [seen(q) for q in words]
     tx, ty = ticks(ink, y1, x0, x1, 1), ticks(ink.T, x0, y0, y1, 1)
     lab = lambda q, near, far: near < q < far
     wx = [(snap(q[0], tx, reach), q[2]) for q in words if number(q[2]) is not None and lab(q[1], y1, y1 + .15 * h + 15) and x0 - 40 < q[0] < x1 + 40]
