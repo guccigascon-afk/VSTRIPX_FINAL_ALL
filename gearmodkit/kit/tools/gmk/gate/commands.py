@@ -46,13 +46,22 @@ def _plugin_pluginval_errs(root):
     (deleting evidence/pluginval*.txt used to PASS, X16). Every pluginval*.txt|log outside superseded/ must be strictness 10 SUCCESS with no FAILED line. -> [error]"""
     import glob
     cm = os.path.join(root, 'CMakeLists.txt')
-    try: is_plugin = bool(glob.glob(os.path.join(glob.escape(root), '*.jucer'))) or (os.path.isfile(cm) and 'juce_add_plugin' in open(cm, encoding='utf-8', errors='replace').read())
+    try:
+        if glob.glob(os.path.join(glob.escape(root), '*.jucer')):
+            is_plugin = True
+        elif os.path.isfile(cm):
+            with open(cm, encoding='utf-8', errors='replace') as _fh:
+                is_plugin = 'juce_add_plugin' in _fh.read()
+        else:
+            is_plugin = False
     except OSError: is_plugin = False
     if not is_plugin: return []
     logs = [f for f in project_files(root, 'pluginval*') if os.path.isfile(f) and f.lower().endswith(('.txt', '.log'))]
     if not logs: return ['plugin product (juce_add_plugin / .jucer in the Project root) without a pluginval log: run pluginval --strictness-level 10 and keep evidence/pluginval*.txt']
     errs = []
-    for f in logs: errs += _validate_pluginval(open(f, encoding='utf-8', errors='replace').read(), os.path.relpath(f, root).replace(os.sep, '/'), root)
+    for f in logs:
+        with open(f, encoding='utf-8', errors='replace') as _fh:
+            errs += _validate_pluginval(_fh.read(), os.path.relpath(f, root).replace(os.sep, '/'), root)
     return errs
 
 def _opt_val(a, flag):
@@ -91,18 +100,24 @@ def _cmd_check(a):
         nonlocal bad
         out.append(f'{k:11s} {v}'); bad += ok is False
     man = os.path.join(KIT, 'MANIFEST')
-    diff = [p for p, h in (l.split() for l in open(man, encoding='utf-8') if l.strip())
-            if not os.path.exists(os.path.join(KIT, p)) or sha(os.path.join(KIT, p)) != h] if os.path.exists(man) else ['MANIFEST']
     if os.path.exists(man):
-        listed = {l.split()[0] for l in open(man, encoding='utf-8') if l.strip()}
+        with open(man, encoding='utf-8') as _fh:
+            man_lines = [l for l in _fh if l.strip()]
+        diff = [p for p, h in (l.split() for l in man_lines)
+                if not os.path.exists(os.path.join(KIT, p)) or sha(os.path.join(KIT, p)) != h]
+        listed = {l.split()[0] for l in man_lines}
         diff += sorted(f'{u} (unlisted)' for u in manifest_scan() - listed)
+    else:
+        diff = ['MANIFEST']
     line('kit', f'{VERSION} ' + ('MANIFEST ok' if not diff else f'FAIL changed: {" ".join(diff)}'), not diff)
     if os.path.exists(os.path.join(root, 'AGENTS.md')):
         out.append(f'{"note":11s} AGENTS.md trong Project là bản sao cũ; luật nằm ở plugin, xoá được')
     dec, err = find_ledger(root, _opt_val(a, '--decisions') if '--decisions' in a else None)
     if err: line('DECISIONS', err, False); return finish(out, bad, todo, release=rel_gate)
     line('DECISIONS', os.path.basename(dec), True)
-    try: text = open(dec, encoding='utf8').read()
+    try:
+        with open(dec, encoding='utf8') as _fh:
+            text = _fh.read()
     except UnicodeDecodeError as e: line('DECISIONS', f'FAIL {os.path.basename(dec)} is not valid UTF-8 ({e.reason} at byte {e.start}): it is a text file', False); return finish(out, bad, todo, release=rel_gate)
     approvals = _load_approvals(root, approvals_path)
     if approvals_path and os.path.isfile(approvals_path) and _inside(root, approvals_path):
@@ -121,7 +136,9 @@ def _cmd_check(a):
     tags = {}
     for m in maps:
         if not os.path.exists(m): line('fixture', f'FAIL map {os.path.relpath(m, root)} missing', False); continue
-        for l in open(m, encoding='utf8'):
+        with open(m, encoding='utf8') as _fh:
+            map_lines = _fh.readlines()
+        for l in map_lines:
             c = l.rstrip('\n').split('\t')
             if len(c) >= 2 and c[1].strip() == '-' and not c[0].startswith('#'):
                 t = next((k for k in ('PLACEHOLDER', 'PROXY', 'BOUND', 'UNVERIFIED') if k in ' '.join(c[2:]).upper()), 'có nguồn')
@@ -175,7 +192,9 @@ def _cmd_check(a):
     netp = os.path.join(root, net)
     h = sha(netp, 8) if os.path.exists(netp) else None
     if h:
-        try: open(netp, encoding='utf8').read()
+        try:
+            with open(netp, encoding='utf8') as _fh:
+                _fh.read()
         except UnicodeDecodeError as e: line('netlist', f'FAIL {net} is not valid UTF-8 ({e.reason} at byte {e.start}): a netlist is a text file', False); return finish(out, bad, todo, release=rel_gate)
     if rel_gate and proxy_lib and os.path.exists(netp):    # L39: a PROXY stand-in blocks a release only where the shipped model uses it (Gate `board:`); other boards (e.g. a VU meter) are listed, not hidden
         rows_n, _e = audit_netlist.read(netp); gb = set(cfg.get('board') or [])
@@ -469,7 +488,8 @@ def cmd_lock(a):
     if not os.path.isfile(netp): sys.exit(f'FAIL netlist not found: {netp}')
     dec, err = find_ledger(root, opt['--decisions'])
     if err: sys.exit(err)
-    text = open(dec, encoding='utf8').read()
+    with open(dec, encoding='utf8') as _fh:
+        text = _fh.read()
     if section(text, 'Netlist (nguồn duy nhất)') is None: sys.exit(f'FAIL {dec} has no "## Netlist (nguồn duy nhất)" section')
     r = run_cmd([sys.executable, os.path.join(HERE, 'audit_netlist.py'), netp], default_timeout=60.0)
     if r.returncode: sys.exit('FAIL structural audit, not locked:\n' + '\n'.join(x for x in (r.stdout + r.stderr).splitlines() if x.startswith('FAIL')))
@@ -522,7 +542,8 @@ def cmd_lock(a):
     if gl and gl.group(2).strip('`') != net.replace(os.sep, '/'):    # 0.15.3: lock added the row but left the Gate on the old file
         gi = text.index(gsec, text.index('## Gate')); text = text[:gi] + gsec[:gl.start(2)] + net.replace(os.sep, '/') + gsec[gl.end(2):] + text[gi + len(gsec):]
         print(f'Gate netlist: {gl.group(2)} -> {net}')
-    open(dec, 'w', encoding='utf8').write(text)
+    with open(dec, 'w', encoding='utf8') as _fh:
+        _fh.write(text)
     print(f'locked {name} {net} {h} in {os.path.basename(dec)}' + (f' | {len(tab)} ref đổi so với {prev["name"]}: điền Lý do + Kết quả' if prev else ' (golden)'))
     print('\n'.join(tab))
 
@@ -590,8 +611,10 @@ def cmd_init(a):
         if not os.path.exists(dst_p):
             shutil.copy2(os.path.join(KIT, 'templates', src_name), dst_p)
             if src_name == 'DECISIONS.md' and title:
-                txt = open(dst_p, encoding='utf8').read().replace('<Gear đích>', title, 1)
-                open(dst_p, 'w', encoding='utf8').write(txt)
+                with open(dst_p, encoding='utf8') as _fh:
+                    txt = _fh.read().replace('<Gear đích>', title, 1)
+                with open(dst_p, 'w', encoding='utf8') as _fh:
+                    _fh.write(txt)
         elif src_name == 'DECISIONS.md' and opt['--gear']: print(f'WARN DECISIONS.md is already there: --gear not written, put the name in its title line `# <donor> → {title}`')
     lib_p = os.path.join(dest, 'spice', 'models.lib')                # Gate `lib:`; `src=` ids resolve in the kit ledger
     if not os.path.exists(lib_p): shutil.copy2(os.path.join(KIT, 'models', 'audio_std.lib'), lib_p)
@@ -611,14 +634,16 @@ def cmd_init(a):
         shutil.copy2(os.path.join(KIT, 'templates', 'gmk_dk_runtime.h'), os.path.join(dsp_dir, 'source', 'gmk_dk_runtime.h'))
         if opt['--name'] or opt['--code']:
             cm = os.path.join(dsp_dir, 'CMakeLists.txt')
-            txt = open(cm, encoding='utf8').read()
+            with open(cm, encoding='utf8') as _fh:
+                txt = _fh.read()
             if opt['--name']:
                 txt = re.sub(r'project\([^ ]+ VERSION', f'project({opt["--name"]} VERSION', txt)
                 txt = re.sub(r'set\(VDL_PRODUCT_NAME "[^"]+"', f'set(VDL_PRODUCT_NAME "{opt["--name"]}"', txt)
                 txt = re.sub(r'set\(VDL_BUNDLE_ID "[^"]+"', f'set(VDL_BUNDLE_ID "audio.vdoan.{opt["--name"].lower()}"', txt)
             if opt['--code']:
                 txt = re.sub(r'set\(VDL_PLUGIN_CODE "[^"]+"', f'set(VDL_PLUGIN_CODE "{opt["--code"]}"', txt)
-            open(cm, 'w', encoding='utf8').write(txt)
+            with open(cm, 'w', encoding='utf8') as _fh:
+                _fh.write(txt)
     print(f'initialized project -> {dest}' + (' (with VDL_COMP_DSP_Base -> dsp/)' if comp else ''))
 
 
@@ -721,7 +746,9 @@ def cmd_manifest(a):
         sys.exit(EXIT_FAIL)
     diff = []
     count = 0
-    for l in open(man_p, encoding='utf-8'):
+    with open(man_p, encoding='utf-8') as _fh:
+        man_lines = _fh.readlines()
+    for l in man_lines:
         if not l.strip():
             continue
         p, h = l.split()

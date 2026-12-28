@@ -25,6 +25,8 @@ TARGET_FILES = (
     TOOLS_DIR / "gmk" / "study.py",
     TOOLS_DIR / "gmk" / "tablegen.py",
     TOOLS_DIR / "gmk" / "ear.py",
+    TOOLS_DIR / "gmk" / "gate" / "commands.py",
+    TOOLS_DIR / "gmk" / "anchor.py",
 )
 
 
@@ -108,9 +110,18 @@ class TestNoUnclosedFiles(unittest.TestCase):
         hits = _find_bare_opens(TOOLS_DIR / "gmk" / "ear.py")
         self.assertEqual(hits, [], f"Bare open() calls in gmk/ear.py: {hits}")
 
+    def test_no_bare_open_calls_in_gate_commands(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "gate" / "commands.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/gate/commands.py: {hits}")
+
+    def test_no_bare_open_calls_in_anchor(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "anchor.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/anchor.py: {hits}")
+
     def test_runtime_read_helpers_emit_no_resource_warning(self) -> None:
         import dk_engine
-        from gmk import audit, core, ear, inputs, spice, study
+        from gmk import anchor, audit, core, ear, inputs, spice, study
+        from gmk.gate import commands as gate_commands
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -164,6 +175,22 @@ class TestNoUnclosedFiles(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            targets_tsv = root / "targets.tsv"
+            targets_tsv.write_text(
+                "# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n"
+                "T1\tfr_db\tholdout\tf=1000\t-\t0.0\t0.5\tS1\tap_bench\ttest\n",
+                encoding="utf-8",
+            )
+
+            (root / "CMakeLists.txt").write_text(
+                "juce_add_plugin(TestPlugin)\n",
+                encoding="utf-8",
+            )
+            (trace_dir / "pluginval.txt").write_text(
+                "strictness level: 10\nSUCCESS\n",
+                encoding="utf-8",
+            )
+
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always", ResourceWarning)
 
@@ -201,6 +228,13 @@ class TestNoUnclosedFiles(unittest.TestCase):
                 )
                 self.assertEqual(audit.bridge_vfs(str(root)), (2.0, 0.5))
                 self.assertEqual(audit.product_controls(str(root)), (["gain"], ["default"]))
+
+                t_rows, t_errs = anchor.parse_targets(str(targets_tsv), str(root))
+                self.assertEqual(t_errs, [])
+                self.assertEqual(len(t_rows), 1)
+
+                pv_errs = gate_commands._plugin_pluginval_errs(str(root))
+                self.assertIsInstance(pv_errs, list)
 
                 gc.collect()
 
