@@ -39,8 +39,8 @@ Q3,2N3904,Discrete 3-BJT Blackmer RMS feedback diode-connected transistor
 C_T,0.47u,Gyraf ssl.pdf p.1 tantalum timing capacitor (u47)
 R_BUF1,10k,2.048x buffer divider
 R_BUF2,10.48k,2.048x buffer feedback (6.1 mV/dB)
-R_THR_TOP,2.26MEG,Threshold divider from +12V: puts the top of RV1 at the +20 dBu detector voltage (R3 detector is logarithmic; Gyraf 47K to +12V is for the linear detector)
-R_THR_BOT,237k,Threshold divider to 0V: puts the bottom of RV1 at the -20 dBu detector voltage (R3)
+R_THR_TOP,2.1MEG,Threshold divider from +12V: puts the top of RV1 at the +20 dBu detector voltage (R3 detector is logarithmic; Gyraf 47K to +12V is for the linear detector)
+R_THR_BOT,221k,Threshold divider to 0V: puts the bottom of RV1 at the -20 dBu detector voltage (R3)
 RV1,50k,Gyraf ssl.pdf p.1/p.2 Threshold pot 50K LIN (-20 to +20 dB)
 R_RAT_M,10k,Ratio diff-amp inverting input
 R_RAT_FB,820k,Ratio 10:1 feedback (R3 feedback loop Av=82.0)
@@ -59,7 +59,7 @@ D3,1N4148,Gyraf ssl.pdf p.1 node C threshold clamp diode
 R_ATK,8.2k,Gyraf ssl.pdf p.1 SW3 Attack 1ms position
 C_REL,0.47u,Gyraf ssl.pdf p.1 SW4 Release tantalum capacitor (u47)
 R_REL,180k,Gyraf ssl.pdf p.1 SW4 Release 0.1s position
-R_CV_IN,100k,"Gyraf ssl.pdf p.1 envelope into the CV TO VCA'S summer (120K*, 100K for a -50 mV/dB VCA)"
+R_CV_IN,100k,"Gyraf ssl.pdf p.1 envelope into the CV TO VCA'S summer (drawn 120K*, note: Use 100K for DBX2150 VCA; 100K here, 1:1 with the envelope)"
 RV2,50k,Gyraf ssl.pdf p.1/p.2 Makeup pot 50K LIN (0 to +20 dB)
 R_MK_SUM,1.2MEG,"Makeup into the CV TO VCA'S summer: +12V x 100k/1.2M = 1.0 V = 20 dB, the panel legend (Gyraf 620K gives 38.7 dB at -50 mV/dB)"
 R_CV_FB,100k,Gyraf ssl.pdf p.1 CV TO VCA'S summer feedback 100K

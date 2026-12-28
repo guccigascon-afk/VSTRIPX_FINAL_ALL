@@ -1,4 +1,4 @@
-# SSL 4000 G-Series Bus Compressor R3 (Gyraf GSSL Rev #9/#11 + Sidechain VCA Feedback + Buffered Threshold & Release)
+# SSL 4000 G-Series Bus Compressor R4 (R3 with the CV summers and Threshold range of the drawing; Gyraf GSSL Rev #9/#11 + Sidechain VCA Feedback + Buffered Threshold & Release)
 # Sources: gyraf_ssl_sch (Gyraf Audio ssl.pdf Rev #9 06-2013 / Rev #11 01-2013), ds_that_dn127 (DBX202C -50mV/dB)
 # Topology: NO .subckt (flat nodal netlist for dk/setup.py).
 #   Audio path: NE5534 input -> DBX202C VCA (EC_MV=-50e-3) -> NE5532 I-to-V + output driver
@@ -8,7 +8,8 @@
 #               -> U5A TL072A Threshold buffer (V_THR -> V_THR_BUF)
 #               -> 1N4148 clamp + Attack (SW3) / Release (SW4) timing
 #               -> U5B TL072B CV_ENV release buffer (CV_ENV -> CV_ENV_BUF)
-#               -> U7 TL072 inverting summers, as drawn on ssl.pdf p.1: U7A = CV TO VCA'S (envelope + Makeup) -> EC, U7B = CV TO SC.CTRL (envelope alone) -> EC_SC
+#               -> U7 TL072 inverting summers of ssl.pdf p.1: U7A = CV TO VCA'S (envelope + Makeup) -> EC, U7B = CV TO SC.CTRL -> EC_SC
+#   Differs from the drawing: Threshold enters at U4B, not through 220K into U7B pin 2 (same shift in dB with the logarithmic R3 detector); the Makeup bypass contact "E" and the meter are left out.
 #   The envelope is negative-going as drawn (diode "C"), so Makeup reaches the main VCA only and the detector never sees it.
 .section MAIN 1
 
@@ -75,10 +76,10 @@ C_T	C	0.47u	1=CT 2=0V
 #    2:1 (k=1): Av=8.91  (R_fb=820k || 100k = 89.1k)
 R_BUF1	R	10k	1=U4A_M 2=0V
 R_BUF2	R	10.48k	1=V_SC_6P1 2=U4A_M
-# V_SC_6P1 is 1.016 V with no signal (R_MIN), about 1.12 V at -20 dBu, 1.24 V at 0 dBu and 1.36 V at +20 dBu: the end resistors make the pot span just that, -20 to +20 dB as on the panel
-R_THR_TOP	R	2.26MEG	1=V12P 2=N_THR_HI
+# V_SC_6P1 is 1.016 V with no signal (R_MIN), and compression starts at -20 dBu with V_THR = 1.12 V, at 0 dBu with 1.25 V, at +20 dBu with 1.37 V: the end resistors make the pot span just that, -20 to +20 dB as on the panel
+R_THR_TOP	R	2.1MEG	1=V12P 2=N_THR_HI
 RV1	POT	50k	HI=N_THR_HI W=V_THR LO=N_THR_LO
-R_THR_BOT	R	237k	1=N_THR_LO 2=0V
+R_THR_BOT	R	221k	1=N_THR_LO 2=0V
 R_RAT_M	R	10k	1=V_SC_6P1 2=U4B_M
 R_RAT_FB	R	820k	1=CV_RAW 2=U4B_M
 R_R4A	R	402k	1=CV_RAW 2=N_R4A
@@ -99,10 +100,8 @@ U5	TL072	TL072	1=V_THR_BUF 2=V_THR_BUF 3=V_THR 4=V12N 5=CV_ENV 6=CV_ENV_BUF 7=CV
 # --- Rectifier Clamp + Attack (SW3 1ms=8.2k) / Release (SW4 0.1s=180k, 0.47u) ---
 D3	D	1N4148	A=CV_NEG K=CV_RAW
 R_ATK	R	8.2k	1=CV_NEG 2=CV_ENV
-C_REL	C	0.47u	1=CV_ENV 2=N_AUTO
-R_REL	R	91k	1=CV_ENV 2=N_AUTO
-C_REL2	C	6.8u	1=N_AUTO 2=0V
-R_REL2	R	750k	1=N_AUTO 2=0V
+C_REL	C	0.47u	1=CV_ENV 2=0V
+R_REL	R	180k	1=CV_ENV 2=0V
 
 # --- Control-voltage summers (U7 TL072 dual, Gyraf ssl.pdf p.1): Makeup 0 V..+12 V through R_MK_SUM = 0..-1.0 V at EC = 0..+20 dB (-50 mV/dB) ---
 R_CV_IN	R	100k	1=CV_ENV_BUF 2=U7A_M

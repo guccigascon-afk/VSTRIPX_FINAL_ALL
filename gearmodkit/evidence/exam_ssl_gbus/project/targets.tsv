@@ -4,16 +4,18 @@ M1	out_dbu	holdout	f=20;set=RV1=0.75,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=
 M2	out_dbu	holdout	f=20000;set=RV1=0.75,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	-20	0.5	gyraf_ssl_sch	service_manual	Unity gain below threshold at 20 kHz (+/-0.5 dB flat response, RV1=0.75)
 M3	out_dbu	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	-20	0.5	gyraf_ssl_sch	service_manual	Unity gain below threshold at 1 kHz (15k/15k DBX202C path, RV1=0.75)
 M4	thd_max_pct	holdout	f=1000;set=RV1=0.75,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	0.5	-	gyraf_ssl_sch	service_manual	Below-threshold THD at -20 dBu 1 kHz <= 0.5% (RV1=0.75)
-C1	gr_db	holdout	f=1000;set=RV1=0.184,RV2=0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO	0	-4.5	1.0	gyraf_ssl_sch	service_manual	Ratio 2:1 feedback-VCA GR at 0 dBu (RV1=0.184, SSL slope ~0.50 above ~-9 dBu)
-C2	gr_db	holdout	f=1000;set=RV1=0.184,RV2=0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO	12	-10.5	1.0	gyraf_ssl_sch	service_manual	Ratio 2:1 feedback-VCA GR at +12 dBu (RV1=0.184, delta=+12dB -> ~-6dB extra GR)
-C3	gr_db	holdout	f=1000;set=RV1=0.184,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	0	-9.0	1.0	gyraf_ssl_sch	service_manual	Ratio 4:1 feedback-VCA GR at 0 dBu (RV1=0.184, SSL slope ~0.75 above ~-12 dBu)
-C4	gr_db	holdout	f=1000;set=RV1=0.184,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	12	-18.0	1.0	gyraf_ssl_sch	service_manual	Ratio 4:1 feedback-VCA GR at +12 dBu (RV1=0.184, delta=+12dB -> ~-9dB extra GR)
-C5	gr_db	holdout	f=1000;set=RV1=0.184,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO	0	-12.0	1.0	gyraf_ssl_sch	service_manual	Ratio 10:1 feedback-VCA GR at 0 dBu (RV1=0.184, SSL slope ~0.90)
-C6	gr_db	holdout	f=1000;set=RV1=0.184,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO	12	-22.8	1.0	gyraf_ssl_sch	service_manual	Ratio 10:1 feedback-VCA GR at +12 dBu (RV1=0.184, delta=+12dB -> ~-10.8dB extra GR)
-T1	tau_atk_ms	holdout	f=1000;set=RV1=0.184,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	10	1.0	50%	gyraf_ssl_sch	service_manual	Attack tau63 at panel 1ms pos (R_ATK=8.2k, C_REL=0.47u, feedback VCA speedup)
-T2	tau_rel_ms	holdout	f=1000;set=RV1=0.184,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	10	84.6	20%	gyraf_ssl_sch	service_manual	Release tau63 at panel 0.1s pos (R_REL=180k * C_REL=0.47u = 84.6 ms buffered by U5B)
+C1	gr_db	holdout	f=1000;set=RV1=0.164,RV2=0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO	0	-4.5	1.0	gyraf_ssl_sch	service_manual	Ratio 2:1 feedback-VCA GR at 0 dBu (RV1=0.164, SSL slope ~0.50 above ~-9 dBu)
+C2	gr_db	holdout	f=1000;set=RV1=0.164,RV2=0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO	12	-10.5	1.0	gyraf_ssl_sch	service_manual	Ratio 2:1 feedback-VCA GR at +12 dBu (RV1=0.164, delta=+12dB -> ~-6dB extra GR)
+C3	gr_db	holdout	f=1000;set=RV1=0.164,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	0	-9.0	1.0	gyraf_ssl_sch	service_manual	Ratio 4:1 feedback-VCA GR at 0 dBu (RV1=0.164, SSL slope ~0.75 above ~-12 dBu)
+C4	gr_db	holdout	f=1000;set=RV1=0.164,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	12	-18.0	1.0	gyraf_ssl_sch	service_manual	Ratio 4:1 feedback-VCA GR at +12 dBu (RV1=0.164, delta=+12dB -> ~-9dB extra GR)
+C5	gr_db	holdout	f=1000;set=RV1=0.164,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO	0	-12.0	1.0	gyraf_ssl_sch	service_manual	Ratio 10:1 feedback-VCA GR at 0 dBu (RV1=0.164, SSL slope ~0.90)
+C6	gr_db	holdout	f=1000;set=RV1=0.164,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO	12	-22.8	1.0	gyraf_ssl_sch	service_manual	Ratio 10:1 feedback-VCA GR at +12 dBu (RV1=0.164, delta=+12dB -> ~-10.8dB extra GR)
+T1	tau_atk_ms	holdout	f=1000;set=RV1=0.164,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	10	1.0	50%	gyraf_ssl_sch	service_manual	Attack tau63 at panel 1ms pos (R_ATK=8.2k, C_REL=0.47u, feedback VCA speedup)
+T2	tau_rel_ms	holdout	f=1000;set=RV1=0.164,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI	10	84.6	20%	gyraf_ssl_sch	service_manual	Release tau63 at panel 0.1s pos (R_REL=180k * C_REL=0.47u = 84.6 ms buffered by U5B)
 K1	out_dbu	holdout	f=1000;set=RV1=0.75,RV2=1,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	0	1.0	gyraf_ssl_sch	service_manual	Makeup fully up = +20 dB (panel legend p.2 "0 TO +20dB")
 K2	out_dbu	holdout	f=1000;set=RV1=0.75,RV2=0.5,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-20	-10	1.0	gyraf_ssl_sch	service_manual	Makeup half way = +10 dB (50K LIN)
 K3	out_dbu	holdout	f=1000;set=RV1=0,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	-30	-30	0.5	gyraf_ssl_sch	service_manual	Threshold fully down (-20 dB on the panel, p.2): a signal 10 dB below it passes at unity
 K4	gr_db	holdout	f=1000;set=RV1=0,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	0	-15	1.5	gyraf_ssl_sch	service_manual	Threshold fully down (-20 dB): 0 dBu is 20 dB over it, 4:1 gives 15 dB
 K5	out_dbu	holdout	f=1000;set=RV1=1,RV2=0,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	10	10	0.5	gyraf_ssl_sch	service_manual	Threshold fully up (+20 dB on the panel): +10 dBu passes at unity
+K6	out_dbu	holdout	f=1000;set=RV1=0,RV2=1,SW_R4A=HI,SW_R4B=HI,SW_R2A=LO,SW_R2B=LO	0	5	1.5	gyraf_ssl_sch	service_manual	Makeup reaches the main VCA only (p.1 CV TO VCA'S): 0 dBu, 20 dB over threshold at 4:1, -15 dB, then +20 dB
+K7	gr_db	holdout	f=1000;set=RV1=0.5,RV2=0,SW_R4A=LO,SW_R4B=LO,SW_R2A=LO,SW_R2B=LO	18	-16.2	1.5	gyraf_ssl_sch	service_manual	Threshold half way = 0 dB on the panel (p.2 -20 TO +20dB, 50K LIN): 18 dB over it at 10:1 gives 16.2 dB

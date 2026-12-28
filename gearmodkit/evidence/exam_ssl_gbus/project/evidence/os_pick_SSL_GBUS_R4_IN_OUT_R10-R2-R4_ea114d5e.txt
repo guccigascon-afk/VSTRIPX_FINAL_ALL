@@ -1,0 +1,20 @@
+# cmd: python3 -I ../../../kit/tools/gmk.py os-pick netlist/SSL_GBUS_R4.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --config 'R2=RV1=0.25,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO;R4=RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI;R10=RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO' --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U5A,U5B,U6A,U7A,U7B --os-list 2,4 --no-auto --step-timeout 1800
+# gmk 0.16.31 os-pick | netlist netlist/SSL_GBUS_R4.net sha256 5c077e03
+--- config R2: --set RV1=0.25,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO
+os-pick netlist/SSL_GBUS_R4.net: NMR limit 0 dB, host 48000 Hz, V/FS 1/1, levels [-18.0, 0.0] dBFS ([-18.79, -0.79] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RV1=0.25,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO ; SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO,RV1=1,RV2=1 | --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U5A,U5B,U6A,U7A,U7B (Oracle: full circuit)
+  2x: worst NMR   -12.3 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.79 dBu) | +6 dBFS stable | CPU 41.03 % | PASS
+--- config R4: --set RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI
+os-pick netlist/SSL_GBUS_R4.net: NMR limit 0 dB, host 48000 Hz, V/FS 1/1, levels [-18.0, 0.0] dBFS ([-18.79, -0.79] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI ; SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI,RV1=1,RV2=1 | --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U5A,U5B,U6A,U7A,U7B (Oracle: full circuit)
+  2x: worst NMR   -12.2 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.79 dBu) | +6 dBFS stable | CPU 43.16 % | PASS
+--- config R10: --set RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO
+os-pick netlist/SSL_GBUS_R4.net: NMR limit 0 dB, host 48000 Hz, V/FS 1/1, levels [-18.0, 0.0] dBFS ([-18.79, -0.79] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO ; SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO,RV1=1,RV2=1 | --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U5A,U5B,U6A,U7A,U7B (Oracle: full circuit)
+  2x: worst NMR   -11.2 dB @  12966 Hz (cymbal noise 5-16 kHz @ -0.79 dBu) | +6 dBFS stable | CPU 42.10 % | PASS
+config R2  : --os 2
+config R4  : --os 2
+config R10 : --os 2
+product: --set R2=RV1=0.25,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO ; R4=RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI ; R10=RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO | --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U5A,U5B,U6A,U7A,U7B (Oracle: full circuit)
+=> os-pick: use --os 2 --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U5A,U5B,U6A,U7A,U7B in dk bridge (the heaviest of 3 configs: R2 2x, R4 2x, R10 2x; lone test sines not asked, see --strict)
+# took 1220 s

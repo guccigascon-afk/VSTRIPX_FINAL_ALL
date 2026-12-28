@@ -2,14 +2,12 @@
 # Sources: gyraf_ssl_sch (Gyraf Audio ssl.pdf Rev #9 06-2013 / Rev #11 01-2013), ds_that_dn127 (DBX202C -50mV/dB)
 # Topology: NO .subckt (flat nodal netlist for dk/setup.py).
 #   Audio path: NE5534 input -> DBX202C VCA (EC_MV=-50e-3) -> NE5532 I-to-V + output driver
-#   Sidechain:  DBX202C feedback VCA (ECP=EC_SC) -> TL071 I-to-V (U6)
+#   Sidechain:  DBX202C feedback VCA (ECP=EC) -> TL071 I-to-V (U6)
 #               -> OPAMP4 TL074 (A/B=FWR, C/D=Log+2xLog) + 3-BJT 2N3904 Blackmer RMS (R_MIN=10MEG)
 #               -> TL072A 2.048x buffer (U4A) -> TL072B Ratio diff amp (U4B, 2:1/4:1/10:1 feedback loop)
 #               -> U5A TL072A Threshold buffer (V_THR -> V_THR_BUF)
 #               -> 1N4148 clamp + Attack (SW3) / Release (SW4) timing
-#               -> U5B TL072B CV_ENV release buffer (CV_ENV -> CV_ENV_BUF)
-#               -> U7 TL072 inverting summers, as drawn on ssl.pdf p.1: U7A = CV TO VCA'S (envelope + Makeup) -> EC, U7B = CV TO SC.CTRL (envelope alone) -> EC_SC
-#   The envelope is negative-going as drawn (diode "C"), so Makeup reaches the main VCA only and the detector never sees it.
+#               -> U5B TL072B CV_ENV release buffer (CV_ENV -> CV_ENV_BUF) -> Makeup + EC sum
 .section MAIN 1
 
 # --- Audio Input Stage (U1 NE5534 inverting unity receiver, Gyraf ssl.pdf p.1) ---
@@ -40,9 +38,9 @@ R_OUT	R	100	1=U2B_OUT 2=N_OUT_AC
 C_OUT	C	100u	1=N_OUT_AC 2=OUT
 R_OUT_GND	R	47k	1=OUT 2=0V
 
-# --- Sidechain Feedback VCA & I-to-V (DBX202C controlled by EC_SC + U6 TL071) ---
+# --- Sidechain Feedback VCA & I-to-V (DBX202C controlled by EC + U6 TL071) ---
 R_SC_VCA_IN	R	15k	1=N_VCA_PRE 2=SC_VCA_IN
-U_SC_VCA	VCA	DBX202C	IN=SC_VCA_IN OUT=SC_VCA_OUT ECP=EC_SC ECN=0V GND=0V
+U_SC_VCA	VCA	DBX202C	IN=SC_VCA_IN OUT=SC_VCA_OUT ECP=EC ECN=0V GND=0V
 R_SC_IV	R	15k	1=SC_VCA_V 2=SC_VCA_OUT
 C_SC_IV	C	100p	1=SC_VCA_V 2=SC_VCA_OUT
 R_SC_IV_GND	R	470	1=U6_P 2=0V
@@ -69,23 +67,21 @@ Q3	NPN	2N3904	C=CT B=CT E=0V
 C_T	C	0.47u	1=CT 2=0V
 
 # --- Sidechain Buffer (2.048x) + Buffered Threshold + Ratio Switch (2:1, 4:1, 10:1) (U4 TL072) ---
-# Feedback loop ratios: R = 1 + k, k = Av * (5.65mV/dB / 50mV/dB) = 0.113 * Av
+# Feedback loop ratios: R = 1 + k, k = Av * (5.65mV/dB * 0.9804 / 50mV/dB) = 0.1108 * Av
 #   10:1 (k=9): Av=82.0  (R_fb=820k)
 #    4:1 (k=3): Av=27.0  (R_fb=820k || 402k = 269.7k)
 #    2:1 (k=1): Av=8.91  (R_fb=820k || 100k = 89.1k)
 R_BUF1	R	10k	1=U4A_M 2=0V
 R_BUF2	R	10.48k	1=V_SC_6P1 2=U4A_M
-# V_SC_6P1 is 1.016 V with no signal (R_MIN), about 1.12 V at -20 dBu, 1.24 V at 0 dBu and 1.36 V at +20 dBu: the end resistors make the pot span just that, -20 to +20 dB as on the panel
-R_THR_TOP	R	2.26MEG	1=V12P 2=N_THR_HI
-RV1	POT	50k	HI=N_THR_HI W=V_THR LO=N_THR_LO
-R_THR_BOT	R	237k	1=N_THR_LO 2=0V
-R_RAT_M	R	10k	1=V_SC_6P1 2=U4B_M
+R_THR_TOP	R	250k	1=V12P 2=N_THR_HI
+RV1	POT	50k	HI=N_THR_HI W=V_THR LO=0V
+R_RAT_M	R	10k	1=V_THR_BUF 2=U4B_M
 R_RAT_FB	R	820k	1=CV_RAW 2=U4B_M
 R_R4A	R	402k	1=CV_RAW 2=N_R4A
 SW_R4A	SWITCH	SPDT	C=N_R4A HI=U4B_M LO=CV_RAW
 R_R2A	R	100k	1=CV_RAW 2=N_R2A
 SW_R2A	SWITCH	SPDT	C=N_R2A HI=U4B_M LO=CV_RAW
-R_RAT_P	R	10k	1=V_THR_BUF 2=U4B_P
+R_RAT_P	R	10k	1=V_SC_6P1 2=U4B_P
 R_RAT_G	R	820k	1=U4B_P 2=0V
 R_R4B	R	402k	1=N_R4B 2=0V
 SW_R4B	SWITCH	SPDT	C=N_R4B HI=U4B_P LO=0V
@@ -96,24 +92,15 @@ U4	TL072	TL072	1=V_SC_6P1 2=U4A_M 3=CT 4=V12N 5=U4B_P 6=U4B_M 7=CV_RAW 8=V12P
 # --- Sidechain Buffers: U5A (Threshold follower) & U5B (CV_ENV release follower) (TL072) ---
 U5	TL072	TL072	1=V_THR_BUF 2=V_THR_BUF 3=V_THR 4=V12N 5=CV_ENV 6=CV_ENV_BUF 7=CV_ENV_BUF 8=V12P
 
-# --- Rectifier Clamp + Attack (SW3 1ms=8.2k) / Release (SW4 0.1s=180k, 0.47u) ---
-D3	D	1N4148	A=CV_NEG K=CV_RAW
-R_ATK	R	8.2k	1=CV_NEG 2=CV_ENV
+# --- Rectifier Clamp + Attack (SW3 1ms=8.2k) / Release (SW4 0.1s=180k, 0.47u) + Makeup ---
+D3	D	1N4148	A=CV_RAW K=CV_POS
+R_ATK	R	8.2k	1=CV_POS 2=CV_ENV
 C_REL	C	0.47u	1=CV_ENV 2=0V
 R_REL	R	180k	1=CV_ENV 2=0V
-
-# --- Control-voltage summers (U7 TL072 dual, Gyraf ssl.pdf p.1): Makeup 0 V..+12 V through R_MK_SUM = 0..-1.0 V at EC = 0..+20 dB (-50 mV/dB) ---
-R_CV_IN	R	100k	1=CV_ENV_BUF 2=U7A_M
-RV2	POT	50k	HI=V12P W=V_MK LO=0V
-R_MK_SUM	R	1.2MEG	1=V_MK 2=U7A_M
-R_CV_FB	R	100k	1=U7A_O 2=U7A_M
-C_CV_FB	C	100p	1=U7A_O 2=U7A_M
-R_CV_OUT	R	100	1=U7A_O 2=EC
-R_SCV_IN	R	100k	1=CV_ENV_BUF 2=U7B_M
-R_SCV_FB	R	100k	1=U7B_O 2=U7B_M
-C_SCV_FB	C	100p	1=U7B_O 2=U7B_M
-R_SCV_OUT	R	100	1=U7B_O 2=EC_SC
-C_SCV_LP	C	100n	1=EC_SC 2=0V
-U7	TL072	TL072	1=U7B_O 2=U7B_M 3=0V 4=V12N 5=0V 6=U7A_M 7=U7A_O 8=V12P
+R_CV_SUM	R	1k	1=CV_ENV_BUF 2=EC
+R_MK_TOP	R	550k	1=V12N 2=N_MK_LO
+RV2	POT	50k	HI=N_MK_LO W=V_MK LO=0V
+R_MK_SUM	R	100k	1=V_MK 2=EC
+R_EC_GND	R	100k	1=EC 2=0V
 C_SC_LP	C	1n	1=FWR 2=U3B_M
 C_CV_LP	C	100n	1=EC 2=0V
