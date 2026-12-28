@@ -38,6 +38,13 @@ class Solve(unittest.TestCase):
     def test_other_settings_stay(self):
         rc, o = self.op('--set', 'P2=0.3', '--solve', 'P3:M=5'); self.assertEqual(rc, 0, o); _, p = self.op('--set', 'P2=0.3'); self.assertAlmostEqual(self.volts(o, 'C'), self.volts(p, 'C'), delta=1e-6)
 
+    def test_one_half_of_a_ganged_pot(self):
+        gang = NET.replace('P2 POT 10k HI=B W=W LO=0V\n', 'P2A POT 10k HI=B W=W LO=0V\nP2B POT 10k HI=VP W=X LO=0V\nR7 R 22k 1=X 2=B\n')
+        with open(os.path.join(self.d, 'a.net'), 'w', encoding='utf-8') as f: f.write(gang)
+        for a in (('--set', 'P2A=0.3', '--solve', 'P2:C=9'), ('--set', 'P2?=0.3', '--solve', 'P2B:C=9'), ('--set', 'P2=0.3', '--solve', 'P2B:C=9')):
+            with self.subTest(a): rc, o = self.op(*a); self.assertNotEqual(rc, 0, o); self.assertIn('FAIL dk op --solve', o); self.assertIn(a[1].split('=')[0], o); self.assertNotIn('=> --set', o)
+        rc, o = self.op('--set', 'P2=0.3', '--solve', 'P2:C=9'); self.assertEqual(rc, 0, o); rc, q = self.op('--set', re.search(r'=> --set (\S+)', o).group(1)); self.assertAlmostEqual(self.volts(q, 'C'), 9.0, delta=2e-3)
+
     def test_out_of_reach_says_what_is_reached(self):
         rc, o = self.op('--solve', 'P2:C=20'); self.assertEqual(rc, 1); self.assertRegex(o, r'FAIL dk op --solve P2:C=20: C reaches [-0-9.]+ .. [-0-9.]+ V')
 

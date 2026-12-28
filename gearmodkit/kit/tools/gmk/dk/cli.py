@@ -27,6 +27,8 @@ def op_solve(net, opt):
     if not parts: _fail(bad + f'{knob} is no POT, TRIMMER or RHEOSTAT of this netlist')
     locked = [f'{r} {rows[r][1]}' for r in parts if '@' in rows[r][1]]
     if locked: _fail(bad + f'{", ".join(locked)} is locked in the netlist: take the @ part away first')
+    also = [kv for kv in opt['--set'].split(',') if '=' in kv and kv.split('=', 1)[0] != knob and any(setpos({kv.split('=', 1)[0]: ''}, r, set()) is not None for r in parts)]
+    if also: _fail(bad + f'--set {",".join(also)} holds {" and ".join(parts)} as well: name the part once, in --solve only')
     base = ','.join(kv for kv in opt['--set'].split(',') if kv and kv.split('=', 1)[0] != knob); lost = []
 
     def off(x):
