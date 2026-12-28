@@ -471,6 +471,27 @@ static bool testM5BlkInitSplitBjtVbc() {
     return true;
 }
 
+static bool testResetStatesToDC() {
+    gmkdk::Config cfg{};
+    cfg.M = 1; cfg.ns = 0; cfg.nv = 1; cfg.npotgroups = 0;
+    gmkdk::Dev d{}; d.kind = 0; d.k = 0; d.p[0] = 1e-14; d.p[1] = 1.0;
+    cfg.dev.push_back(d);
+    cfg.G0.push_back({0, 0, 1.0});
+    cfg.Nv.push_back({0, 0, 1.0});
+    cfg.Ni.push_back({0, 0, 1.0});
+    gmkdk::Model m;
+    m.prepare(cfg, 48000.0, nullptr);
+    m.wiOk = true; m.jfOk = true; m.curOk = true;
+    m.resetStatesToDC();
+    if (m.wiOk || m.jfOk || m.curOk) {
+        std::fprintf(stderr, "FAIL resetStatesToDC: wiOk=%d jfOk=%d curOk=%d\n",
+                     int(m.wiOk), int(m.jfOk), int(m.curOk));
+        return false;
+    }
+    std::printf("OK resetStatesToDC clears wiOk/jfOk/curOk\n");
+    return true;
+}
+
 int main() {
     if (!testNeumann2Step()) return 1;
     if (!testM4Step2ContractionFail()) return 2;
@@ -478,6 +499,7 @@ int main() {
     if (!testM1BjtDenHalf()) return 4;
     if (!testM3BlkSetupUpstreamVRevCut()) return 5;
     if (!testM5BlkInitSplitBjtVbc()) return 6;
+    if (!testResetStatesToDC()) return 7;
     return 0;
 }
 """
@@ -518,6 +540,7 @@ class TestCarbon1176Solver(unittest.TestCase):
             self.assertIn("OK M1 BJT den<=0.5 uses curv", out)
             self.assertIn("OK M3 blkSetup upstream vRevCut cleared", out)
             self.assertIn("OK M5 blkInit split BJT Vbc slice", out)
+            self.assertIn("OK resetStatesToDC clears wiOk/jfOk/curOk", out)
 
 
 if __name__ == "__main__":

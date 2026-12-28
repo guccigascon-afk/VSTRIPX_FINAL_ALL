@@ -229,7 +229,8 @@ public:
         for (size_t i = 0; i < dev.size(); ++i)
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
-        luValid = false; keepWait = 0; keepBack = 1; keepHits = 0;
+        luValid = false; wiOk = false; jfOk = false; curOk = false;
+        keepWait = 0; keepBack = 1; keepHits = 0;
         if (tblOn) tblInit();
     }
 
