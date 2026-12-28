@@ -84,5 +84,30 @@ class TestVstripxStressSuite(unittest.TestCase):
         self.assertIn("MUTATION SCORE: 4/4 KILLED", r.stdout)
 
 
+    def test_unknown_model_fails_closed(self) -> None:
+        r = subprocess.run(
+            [sys.executable, "-I", str(RUN_STRESS), "--models", "does_not_exist"],
+            cwd=str(REPO),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertNotEqual(r.returncode, 0, f"Expected non-zero rc, got 0:\n{r.stdout}\n{r.stderr}")
+
+    def test_mixed_unknown_model_fails_closed(self) -> None:
+        r = subprocess.run(
+            [sys.executable, "-I", str(RUN_STRESS), "--models", "ce_bjt,does_not_exist", "--skip-sanitizers"],
+            cwd=str(REPO),
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertNotEqual(r.returncode, 0, f"Expected non-zero rc, got 0:\n{r.stdout}\n{r.stderr}")
+
+    def test_empty_targets_fails_closed(self) -> None:
+        report = run_stress.run_suite([], skip_sanitizers=True)
+        self.assertFalse(report["pass"], f"Expected pass=False for empty targets, got: {report}")
+
+
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])
