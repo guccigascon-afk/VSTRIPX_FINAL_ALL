@@ -1157,11 +1157,11 @@ def selftest_v135():
         os.environ['GMK_ZENER_SPLIT'] = '0'   # L31: the deck builder now splits this card; the raw card is the abort fixture
         rk = run(me, 'spice', 'thd', *za, '--levels', '-10', '--ppc', '2048', '--per', '12', '--ana', '4')
         ok('K6 spice thd FAILs on an aborted ngspice tran (0.13.5: gain -85 dB, H2..H7 0.00, rc 0)',
-           rk.returncode != 0 and 'FAIL ngspice tran' in rk.stdout + rk.stderr, rk.stdout + rk.stderr)
+           rk.returncode != 0 and _is_aborted_tran_fail(rk.stdout + rk.stderr), rk.stdout + rk.stderr)
         rg = run(me, 'spice', 'gr', *za, '--f', '1000', '--ppc', '2048', '--lo', '-10', '--hi', '10')
         os.environ.pop('GMK_ZENER_SPLIT', None)   # L11: the same abort through `spice gr`
         ok('L11 spice gr FAILs on an aborted ngspice tran (no GR numbers from a partial run)',
-           rg.returncode == 1 and 'FAIL ngspice tran' in rg.stdout + rg.stderr and 'Traceback' not in rg.stderr and 'gr_ss' not in rg.stdout, rg.stdout[-300:] + rg.stderr[-300:])
+           rg.returncode == 1 and _is_aborted_tran_fail(rg.stdout + rg.stderr) and 'Traceback' not in rg.stderr and 'gr_ss' not in rg.stdout, rg.stdout[-300:] + rg.stderr[-300:])
         # NBV: zener breakdown slope (Z2V4 NBV 8.6) in dk matches ngspice at 0 and +10 dBu
         g_ = lambda r: [float(l.split(',')[2]) for l in r.stdout.splitlines() if l[:1] in '-0123456789']
         rd = run(me, 'dk', 'thd', *za, '--levels', '0,10'); rsp = run(me, 'spice', 'thd', *za, '--levels', '0,10')
@@ -1422,6 +1422,10 @@ def _selftest_fixtures():
     else:
         print('regression on shipped fixtures (demo, TS500 R2, VDL542T 0.8.2): NOT RUN (fixtures/ not in this package)', flush=True); not_run += 1
     return bad, not_run
+
+def _is_aborted_tran_fail(output):
+    """Return True when an aborted ngspice tran is reported by tran or early by review_job."""
+    return 'FAIL ngspice tran' in output or 'FAIL ngspice review_job' in output
 
 def cmd_selftest(a=()):
     """gmk.py selftest [--fast] [--serial] [--list] [--only s1,s2,...] [l8|wp2]"""
