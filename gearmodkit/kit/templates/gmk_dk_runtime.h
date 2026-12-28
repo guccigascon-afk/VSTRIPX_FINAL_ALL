@@ -1507,6 +1507,9 @@ public:
             return;
         }
         tblShareBound = tblShare;
+#if GMK_PORT_BLOCKS_ON
+        blkOn = false;                                                        // the blocks of the last circuit: dc() below must not touch them
+#endif
         hasAvx2 = detectAvx2Fma();
         c = &cfg; fs = sampleRate; dcOutOff = cfg.dcOutSubtract;
         if (!cfg.stages.empty()) {
@@ -1672,6 +1675,9 @@ public:
     bool recomputeDC() {
         if (hasChain) { bool ok = true; for (auto& st : subStages) { ok &= st.recomputeDC(); dcCalls += 1; } dcok = ok; dcStale = false; return ok; }
         dcok = dc();
+#if GMK_PORT_BLOCKS_ON
+        blkLive = false;
+#endif
         if (c && c->dcOutSubtract != 0.0 && std::isfinite(ydc)) dcOutOff = ydc;
         if (tblOn) { tblRebindPot(); tblInit(); }
         dcStale = false;
@@ -3327,7 +3333,6 @@ private:
             for (int q = 0; q < S.nv; ++q) { const size_t i = size_t(q), p = size_t(blkPerm[size_t(o + q)]); S.v[i] = v[p]; S.vprev[i] = vprev[p]; S.vpp[i] = vpp[p]; }
             S.luValid = false; S.pinOk = false; S.errEx = S.errTan = 0.0; S.keepWait = 0; S.keepBack = 1; S.keepHits = 0;
         }
-        if (blkState) blkDevState(true);
         blkLive = true;
     }
     void blkDevState(bool down) noexcept {                                     // hysteresis and opto memory: this Model <-> its blocks
@@ -3337,6 +3342,7 @@ private:
 
     bool blkSolve() noexcept {
         if (!blkLive) blkSeed();
+        if (blkState) blkDevState(true);                                       // every sample: InnerSteps and dc() write this Model's copy
         const int n = nv, nb = int(blkSub.size()); double* __restrict rem = blkRem.data(); long itMax = 0;
         for (int q = 0; q < n; ++q) rem[q] = pin[size_t(blkPerm[size_t(q)])];
         for (int b = 0; b < nb; ++b) {

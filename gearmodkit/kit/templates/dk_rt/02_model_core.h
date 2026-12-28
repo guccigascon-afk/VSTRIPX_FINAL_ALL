@@ -65,6 +65,9 @@ public:
             return;
         }
         tblShareBound = tblShare;
+#if GMK_PORT_BLOCKS_ON
+        blkOn = false;                                                        // the blocks of the last circuit: dc() below must not touch them
+#endif
         hasAvx2 = detectAvx2Fma();
         c = &cfg; fs = sampleRate; dcOutOff = cfg.dcOutSubtract;
         if (!cfg.stages.empty()) {
@@ -230,6 +233,9 @@ public:
     bool recomputeDC() {
         if (hasChain) { bool ok = true; for (auto& st : subStages) { ok &= st.recomputeDC(); dcCalls += 1; } dcok = ok; dcStale = false; return ok; }
         dcok = dc();
+#if GMK_PORT_BLOCKS_ON
+        blkLive = false;
+#endif
         if (c && c->dcOutSubtract != 0.0 && std::isfinite(ydc)) dcOutOff = ydc;
         if (tblOn) { tblRebindPot(); tblInit(); }
         dcStale = false;

@@ -82,7 +82,6 @@
             for (int q = 0; q < S.nv; ++q) { const size_t i = size_t(q), p = size_t(blkPerm[size_t(o + q)]); S.v[i] = v[p]; S.vprev[i] = vprev[p]; S.vpp[i] = vpp[p]; }
             S.luValid = false; S.pinOk = false; S.errEx = S.errTan = 0.0; S.keepWait = 0; S.keepBack = 1; S.keepHits = 0;
         }
-        if (blkState) blkDevState(true);
         blkLive = true;
     }
     void blkDevState(bool down) noexcept {                                     // hysteresis and opto memory: this Model <-> its blocks
@@ -92,6 +91,7 @@
 
     bool blkSolve() noexcept {
         if (!blkLive) blkSeed();
+        if (blkState) blkDevState(true);                                       // every sample: InnerSteps and dc() write this Model's copy
         const int n = nv, nb = int(blkSub.size()); double* __restrict rem = blkRem.data(); long itMax = 0;
         for (int q = 0; q < n; ++q) rem[q] = pin[size_t(blkPerm[size_t(q)])];
         for (int b = 0; b < nb; ++b) {

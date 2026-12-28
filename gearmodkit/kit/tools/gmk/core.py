@@ -74,6 +74,7 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
     worker threads), where the system enforces it. Windows: no ceiling, only the timeout."""
     eff = effective_timeout(timeout if timeout is not None else default_timeout)
     run_kw = dict(kw)
+    if _CLI_TIMEOUT is not None: run_kw['env'] = {**(kw.get('env') or os.environ), 'GMK_TIMEOUT': f'{_CLI_TIMEOUT:g}'}      # a gmk run started from here keeps the limit asked for
     if text:
         run_kw.setdefault('encoding', encoding)
         run_kw.setdefault('errors', errors)
@@ -91,7 +92,7 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
         return r
     except subprocess.TimeoutExpired as e:
         prog = cmd[0] if isinstance(cmd, (list, tuple)) and cmd else str(cmd)
-        msg = f'FAIL timeout after {eff:g}s ({os.path.basename(str(prog))})'
+        msg = f'FAIL timeout after {eff:g}s ({os.path.basename(str(prog))}); a heavy circuit needs more: gmk.py ... --timeout <seconds>'
         if exit_on_error:
             print(msg, file=sys.stderr)
             sys.exit(EXIT_TOOL_ERROR)
@@ -251,6 +252,13 @@ def setpos(sets, ref, used):
         if k == ref or (k == ref[:-1] and ref[-1].isalpha() and len(ref) > 2 and ref[-2].isdigit()) or (any(ch in k for ch in '*?[') and fnmatch.fnmatchcase(ref, k)):
             used.add(k); return sets[k]
     return None
+
+_TRIM_SAID = set()
+def trim_warn(rows, sets):
+    """stderr, once each: a trimmer that nobody set stands at 0.5, which is no factory setting (1176 R86: 0.60 % distortion at 0.5, 0.09 % where the procedure puts it)."""
+    for ref, (typ, val, _) in sorted(rows.items()):
+        if typ.upper() == 'TRIMMER' and '@' not in val and setpos(sets, ref, set()) is None and ref not in _TRIM_SAID:
+            _TRIM_SAID.add(ref); print(f'WARN trimmer {ref} {val} has no position: 0.5 is used. Set it as the maker does: `dk op --solve {ref}:NODE=V` for a printed voltage, or --set {ref}=x at the least THD, then lock it in the netlist ({val}@<ohm>)', file=sys.stderr)
 
 def xfmr_params(ref, val, fx, notes):
     """One transformer model for ac --map, spice and dk: L winding = REF_LM*(turns/a)^2, DCR per side, K every pair, REF_C across each S winding (0 = none)."""
