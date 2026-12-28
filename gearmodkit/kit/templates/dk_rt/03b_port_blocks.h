@@ -42,7 +42,10 @@
         blkState = false;
         blkSub.resize(size_t(ng));
         for (int b = 0; b < ng; ++b) blkSub[size_t(b)].blkInit(*this, &blkPerm[size_t(blkAt[size_t(b)])], blkAt[size_t(b) + 1] - blkAt[size_t(b)]);
-        for (int b = 0; b + 1 < ng; ++b) for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
+        for (int b = 0; b + 1 < ng; ++b) {
+            for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
+            for (double& x : blkSub[size_t(b)].vRevCut) x = -1e300;   // keep full curvature on upstream blocks ahead of downstream gain/hysteresis
+        }
         for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6;
         blkK.assign(n * n, 0.0); blkRem.assign(n, 0.0);
         blkOn = true; blkLive = false; blkFallbacks = 0; blkSync();
@@ -54,7 +57,17 @@
         for (int i = 0; i < m; ++i) at[size_t(ports[i])] = i;
         dev.clear(); for (const auto& d : P.dev) if (at[size_t(d.k)] >= 0) { dev.push_back(d); dev.back().k = at[size_t(d.k)]; }
         blk.resize(n); bsz.resize(n); vcrit.resize(n); curv.resize(n);
-        for (size_t i = 0; i < n; ++i) { const size_t p = size_t(ports[i]); blk[i] = at[size_t(P.blk[p])]; bsz[i] = P.bsz[p]; vcrit[i] = P.vcrit[p]; curv[i] = P.curv[p]; }
+        curvRev.resize(n); vRevCut.resize(n); revPair.resize(n); revOva.resize(n); revOvb.resize(n);
+        for (size_t i = 0; i < n; ++i) {
+            const size_t p = size_t(ports[i]);
+            blk[i] = at[size_t(P.blk[p])]; bsz[i] = P.bsz[p]; vcrit[i] = P.vcrit[p]; curv[i] = P.curv[p];
+            curvRev[i] = P.curvRev[p]; vRevCut[i] = P.vRevCut[p];
+            if (P.revPair[p] >= 0) {
+                revPair[i] = at[size_t(P.revPair[p])];
+                if (revPair[i] < 0) vRevCut[i] = -1e300;
+            } else revPair[i] = -1;
+            revOva[i] = P.revOva[p]; revOvb[i] = P.revOvb[p];
+        }
         for (auto* x : {&v, &vn, &vprev, &vpp, &vJ, &vEx, &vTan, &vsave, &pin, &pinPrev, &cur, &dv, &dRef, &rRef, &invd}) x->assign(n, 0.0);
         for (auto* x : {&Km, &Ji, &Jf, &Jlu, &Wi, &WiK}) x->assign(n * n, 0.0);
         gtmp.assign(n + 8, 0.0); gtmp2.assign(n + 8, 0.0); jpiv.assign(n, 0);
