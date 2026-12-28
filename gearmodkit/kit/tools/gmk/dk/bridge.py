@@ -556,6 +556,6 @@ private:
     if knobs and opt.get('--knob-report') != 'off':                # os-pick builds many products and reads none of this
         c0, _, set0 = cfgs_str.split(';')[0].partition('=')
         print('what each knob does, 0 -> 0.5 -> 1' + (f' (in config {c0})' if ';' in cfgs_str else '') + '; if one works backwards, compare HI and LO with the drawing:')
-        print('\n'.join(knob_lines(net, opt, set0, knobs, knob_names)))
+        for ln in knob_lines(net, opt, set0, knobs, knob_names): print(ln, flush=True)
     if not opt.get('--os'): print('dk bridge: no --os given = 8x, 2-4 times the CPU many circuits need: run `gmk.py os-pick` with the same options and bridge again with the --os it prints')
 

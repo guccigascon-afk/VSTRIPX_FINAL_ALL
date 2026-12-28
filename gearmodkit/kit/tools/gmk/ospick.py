@@ -177,7 +177,7 @@ def _stuck_part(net, opt, fs8, line):
         return m.name_stuck(p, v) if len(p) == len(v) == m.Nv.shape[0] else ''
     except (Exception, SystemExit): return ''             # this only explains a FAIL that is already certain
 
-def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None, step_timeout=None, clock=None):
+def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None, step_timeout=None):
     """Full circuit (never linearised) through the kit's C++ core at rate fs8 -> [output]. 0.16.25: was the Python solver, > 8 minutes on full-band signals. This tool
     compares oversampling factors of one solver; the solver itself is held against Python and ngspice by `dk verify-cpp` and `audit-4b`."""
     import numpy as np
@@ -193,8 +193,8 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None, step_timeout=N
         if rc != 0: sys.exit(f'FAIL os-pick: Oracle build: {log[-400:]}')
         fl = []
         for i, x in enumerate(xs): fl += [os.path.join(d, f'x{i}'), os.path.join(d, f'y{i}')]; np.asarray(x, dtype=np.float64).tofile(fl[-2])
-        t1 = time.time(); r = _run_step([exe, repr(fs8), *fl], t, capture_output=True, text=True, encoding='utf-8', errors='replace')
-        if clock is not None: clock[:] = t1 - t0, time.time() - t1
+        if opt.get('estimate'): opt['estimate'](exe, d, time.time() - t0, t)
+        r = _run_step([exe, repr(fs8), *fl], t, capture_output=True, text=True, encoding='utf-8', errors='replace')
         if not strict and (r.returncode or r.stdout.strip() != '0'): return None
         if r.returncode or r.stdout.strip() != '0':
             _lines = []; levels = levels or opt.get('levels')
@@ -210,22 +210,22 @@ def oracle_runs(gmk, net, opt, fs8, xs, strict=True, levels=None, step_timeout=N
         return [np.fromfile(p_) for p_ in fl[1::2]]
 
 def _estimate(speed, build, positions, cases, auto_cases, oss, parts):
-    """-> (least, most) seconds of one os-pick run. speed: s of computer time per s of signal in the full circuit at 16x; build: s to emit and compile one circuit; cases: signals x levels;
+    """-> (least, most) seconds of one os-pick run. speed: s of computer time per s of signal in the full circuit at 16x; build: s to emit and compile one circuit (little when it is in the cache; the test library of a product never is: 10 s at least); cases: signals x levels;
     parts: nonlinear parts the search for constant ones tries (0 = no search). Least: the first OS passes and every part is heard. Most: the last OS passes and no part is."""
     sig = 1.5 * speed; one = lambda n, osf: build + n * sig * osf / 16
     def search(osf, every): return (one(auto_cases, osf) * ((positions + parts * (positions if every else 1)) / 2 + (positions * (2 + math.log2(parts)) if every else 0))) if parts else 0.0      # 2 at a time
-    product = lambda osf: positions * (2 * build + cases * sig * osf / 16) + build      # bridge, the test library, the signals; then the CPU bench
+    product = lambda osf: positions * (build + max(build, 10.0) + cases * sig * osf / 16) + build      # bridge, the test library, the signals; then the CPU bench
     orc = positions * one(cases, 16); oss = sorted(oss)
     return orc + product(oss[0]) + search(oss[0], False), orc + sum(map(product, oss)) + search(oss[-1], True) + (product(oss[-1]) if parts else 0.0)
 
-def _say_estimate(gmk, net, opt, ps, amp_top, **work):
-    """Run 0.25 s of music through the full circuit at 16x and print from its time how long the rest takes (stderr: stdout is the evidence file). The build is not lost: the Oracle uses it again."""
-    fs = 48000; clock = []
-    try: oracle_runs(gmk, net, {**opt, '--set': ps}, fs * 16.0, [amp_top * wave(MUSIC[3], fs * 16, fs // 4)], strict=False, clock=clock)
-    except SystemExit: return                              # the Oracle that follows says what is wrong
-    if not clock: return
-    lo, hi = (x / 60 for x in _estimate(speed=clock[1] * 4, build=clock[0], **work)); f = lambda x: f'{x:.0f}' if x >= 10 else f'{max(x, 0.1):.1f}'
-    print(f'os-pick: about {f(lo)}' + (f' to {f(hi)}' if f(hi) != f(lo) else '') + ' min on this computer (more if no OS passes)', file=sys.stderr, flush=True)
+def _say_estimate(amp_top, **work):
+    """-> the hook that oracle_runs calls between its build and its run: 0.25 s of music through the full circuit at 16x, and from its time how long the rest takes (stderr: stdout is the evidence file)."""
+    def hook(exe, d, build, timeout):
+        x = os.path.join(d, 'est'); (amp_top * wave(MUSIC[3], 48000 * 16, 12000)).tofile(x); t = time.time()
+        if _run_step([exe, repr(48000.0 * 16), x, x + '.y'], timeout, capture_output=True).returncode: return      # the run that follows says what is wrong
+        lo, hi = (v / 60 for v in _estimate(speed=(time.time() - t) * 4, build=build, **work)); f = lambda v: f'{v:.0f}' if v >= 10 else f'{max(v, 0.1):.1f}'
+        print(f'os-pick: about {f(lo)}' + (f' to {f(hi)}' if f(hi) != f(lo) else '') + ' min on this computer (more if no OS passes)', file=sys.stderr, flush=True)
+    return hook
 
 def auto_linearize(gmk, net, opt, posn, osf, levels, vin, sigs, lim, input_gain_db=0.0):
     """0.16.27 -> (parts, text lines). The parts (transistor, diode, tube, op-amp) whose curve nobody hears at any level the plugin can receive: they become constants and
@@ -610,11 +610,11 @@ def _os_pick(a, memo=None):
         from gmk.dk import dk_setup
         try: n_parts = len({d_['ref'] for d_ in dk_setup(net, {**opt, '--set': posn[0]})['devs'] if d_['kind'] != 'CORE'}) if auto and not lin and not opt['--table'] else 0
         except (Exception, SystemExit): n_parts = 0
-        _say_estimate(gmk, net, opt, posn[0], amp(max(levels)), positions=len(posn), cases=len(sigs) * len(levels), auto_cases=len(sigs) * (len(set(levels)) + 1), oss=[int(v) for v in opt['--os-list'].split(',')], parts=n_parts)
+        opt['estimate'] = _say_estimate(amp(max(levels)), positions=len(posn), cases=len(sigs) * len(levels), auto_cases=len(sigs) * (len(set(levels)) + 1), oss=[int(v) for v in opt['--os-list'].split(',')], parts=n_parts)
     if fresh: print(f'os-pick: Oracle (full circuit, {ORACLE_OS}x oversampled) over {len(sigs)} signals x {len(posn)} knob position(s): the slow first step, nothing prints until it ends', file=sys.stderr, flush=True)   # F1c: stderr, stdout is the evidence file
     for ps in posn if fresh else ():                                                # full circuit, no plugin around it
         _pairs = [(sn, lev) for sn in sigs for lev in levels]
-        ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn, lev in _pairs], levels=[f'{lev:g} dBu' for _, lev in _pairs])
+        ys = oracle_runs(gmk, net, {**opt, '--set': ps}, float(fs) * ORACLE_OS, [amp(lev) * wave(sn, fs * ORACLE_OS, n) for sn, lev in _pairs], levels=[f'{lev:g} dBu' for _, lev in _pairs]); opt.pop('estimate', None)
         for (sn, lev), y8 in zip(_pairs, ys): refs[(ps, sn, lev)] = (amp(lev) * wave(sn, fs, n), resample_poly(y8, 1, ORACLE_OS))
     _gains_db = [20.0 * math.log10(max(float(np.abs(yr).max()), 1e-12) / max(float(np.abs(xr).max()), 1e-12)) for xr, yr in refs.values()]
     if not hot and _gains_db and max(_gains_db) > 20.0:

@@ -13,7 +13,7 @@ class Knobs(unittest.TestCase):
         shutil.copytree(os.path.join(ROOT, 'VDL_COMP_DSP_Base_1_0_4'), os.path.join(td, 'dsp'))
         for fn, text in (('n.net', net), ('m.lib', LIB + lib), ('m.tsv', rail)):
             with open(os.path.join(td, fn), 'w', encoding='utf-8') as f: f.write(text)
-        r = subprocess.run([sys.executable, '-I', GMK, 'dk', 'bridge', 'n.net', '--models', 'm.lib', '--map', 'm.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND', '--outdir', 'dsp', '--name', 'k', *a],
+        r = subprocess.run([sys.executable, '-I', GMK, 'dk', 'bridge', 'n.net', *(() if '--models' in a else ('--models', 'm.lib')), '--map', 'm.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND', '--outdir', 'dsp', '--name', 'k', *a],
                            cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
         self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-900:]); return r.stdout
 
@@ -47,6 +47,33 @@ class Knobs(unittest.TestCase):
         cell = '* gmk: UNVERIFIED src=t range="t"\n.MODEL CELL OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=100 I_REF=0.0003 R_DARK=1e6 R_ON=2k GAMMA=1.0 TAU_A=0.0005 TAU_R=0.001)\n'
         o = self.bridge(net, '--set', 'P1=0.5,P2=0.5', '--vfs-in', '10', lib=cell)
         self.assertIn('(faster attack)', self.line(o, 'P1')); self.assertIn('comes back faster after a loud note', self.line(o, 'P2'))
+
+    def test_the_other_knobs_stay_where_set_puts_them(self):
+        """P10 is not a half of P1: dropping it from --set turned the answer round (-6.0 -> -4.2 dB, louder; ngspice: 0.0 -> -4.2 dB)."""
+        net = '.section MAIN 1\nR1 R 1k 1=IN 2=A\nR2 R 1.6k 1=A 2=0V\nP10 POT 1k HI=IN W=B LO=0V\nP1 POT 1M HI=A W=OUT LO=B\nR9 R 100MEG 1=OUT 2=0V\n'
+        l = self.line(self.bridge(net, '--set', 'P1=0.5,P10=1'), 'P1'); self.assertRegex(l, r'1 kHz -?0\.0 -> \S+ -> -4\.2,'); self.assertIn('=> up is quieter', l)
+
+    def test_a_transistor_stage_counts_with_its_gain(self):
+        q = '* gmk: UNVERIFIED src=t range="t"\n.MODEL QX NPN (IS=1e-14 BF=200 VAF=100)\n'
+        net = ('.section MAIN 1\nC1 C 10u 1=IN 2=B\nR1 R 47k 1=VP 2=B\nR2 R 10k 1=B 2=0V\nQ1 NPN QX C=C B=B E=E\nR3 R 4.7k 1=VP 2=C\nR4 R 1k 1=E 2=0V\nC2 C 10u 1=C 2=D\nP1 POT 100k HI=D W=OUT LO=0V\nR5 R 1M 1=OUT 2=0V\n')
+        l = self.line(self.bridge(net, '--set', 'P1=0.5', rail='VP\t-\trail\tUNVERIFIED\t15\n', lib=q), 'P1')      # 4.7k || 100k || 1M over 1k + re = x4.3
+        self.assertAlmostEqual(float(re.search(r'1 kHz \S+ -> \S+ -> (\S+?),', l).group(1)), 12.7, delta=0.4)
+
+    def test_small_and_loud_disagree(self):
+        """The threshold of a clipper ganged with a little load: 0.2 dB quieter at small level, 4 dB louder at full scale. The second is what the knob is for."""
+        net = '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 1M 1=OUT 2=0V\nD1 D DX A=OUT K=T\nR7 R 18k 1=OUT 2=T2\nP1A POT 1k HI=VP W=T LO=0V\nP1B POT 10k HI=T2 W=0V LO=0V\n'
+        l = self.line(self.bridge(net, '--set', 'P1=0.5', '--vfs-in', '3', rail='VP\t-\trail\tUNVERIFIED\t5\n'), 'P1')
+        self.assertIn('=> up is quieter at small level, but up is louder on loud input', l)
+
+    def test_a_position_that_oscillates_is_said(self):
+        """A Wien bridge: gain 7 at one end (it whistles by itself, any gain figure is meaningless), 1 at the other."""
+        net = ('.section MAIN 1\nRI R 100k 1=IN 2=P\nR1 R 16k 1=OUT 2=X\nC1 C 10n 1=X 2=P\nR2 R 16k 1=P 2=0V\nC2 C 10n 1=P 2=0V\nU1 TL072 TL072 1=OUT 2=M 3=P 4=V- 8=V+\nP1 POT 60k HI=OUT W=N LO=N\nR3 R 10k 1=M 2=0V\nR4 R 1 1=N 2=M\nR9 R 1M 1=OUT 2=0V\n')
+        l = self.line(self.bridge(net, '--set', 'P1=1', '--models', os.path.join(KIT, 'models', 'audio_std.lib'), rail='V+\t-\trail\tUNVERIFIED\t15\nV-\t-\trail\tUNVERIFIED\t-15\n'), 'P1')
+        self.assertIn('it oscillates by itself at 0, 0.5', l); self.assertNotIn('=> up', l)
+
+    def test_no_signal_at_the_output_is_said(self):
+        """A switch nobody set leaves the path open: that is not a knob that does nothing."""
+        o = self.bridge(UP.replace('1=OUT 2=0V', '1=OUT 2=0V\nSW1 SWITCH - C=IN HI=IN2 LO=-').replace('R1 R 1k 1=IN ', 'R1 R 1k 1=IN2 '), '--set', 'P1=0.5'); self.assertIn('nothing reaches the output', self.line(o, 'P1'))
 
     def test_every_knob_once_and_the_name_the_user_gave(self):
         net = UP.replace('LO=0V', 'LO=B') + 'P2A POT 10k HI=B W=0V LO=0V\nP2B POT 10k HI=OUT W=X LO=X\nR5 R 10k 1=X 2=0V\n'

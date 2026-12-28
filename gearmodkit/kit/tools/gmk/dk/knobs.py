@@ -1,5 +1,5 @@
 """gmk.dk.knobs — what every knob of a bridge product does from one end to the other, so that nobody has to turn it in a DAW to find it is drawn the wrong way round."""
-import fnmatch, math
+import fnmatch, math, re
 
 FREQS = ((100.0, '100 Hz', 'bass'), (1000.0, '1 kHz', 'mids'), (10000.0, '10 kHz', 'treble'))
 FLOOR_DB, SAME_DB, HEARD_DB = -120.0, 0.1, 0.5        # below SAME_DB: the knob does nothing there; HEARD_DB: a band worth naming
@@ -9,11 +9,13 @@ def _db(x): return max(FLOOR_DB, 20.0 * math.log10(max(abs(x), 1e-30)))
 
 
 def _small(S):
-    """Gain in dB at FREQS around the operating point: the transistors, diodes and tubes are replaced by their slopes there, exact, no waveform is run."""
+    """Gain in dB at FREQS around the operating point: the transistors, diodes and tubes are replaced by their slopes there, no waveform is run (a hysteresis core stands still). None = no operating point, 'osc' = not stable there."""
     import numpy as np
     M = S['model']; m = M.m; x, ok = M.dc()
     if not ok: return None
     A = m['G'] + (M.Ni @ M.dev.eval(M.v_dc)[1] @ M.Nv if M.Nv.shape[0] else 0.0)
+    mu = np.linalg.eigvals(np.linalg.solve(A, m['Cd'])); s = -1.0 / mu[abs(mu) > 1e-7]       # natural frequencies slower than 1.6 MHz; one that grows = the circuit whistles by itself
+    if len(s) and max(s.real) > 1.0 and max(s.real / abs(s)) > 1e-4: return 'osc'
     return [_db(m['d'] @ np.linalg.solve(A + 2j * math.pi * f * m['Cd'], m['bu'])) for f, _, _ in FREQS]
 
 
@@ -40,32 +42,43 @@ def _verdict(g):
     """g = [gains at 0, at 0.5, at 1] -> text, or '' when nothing moves at small level."""
     d = [b - a for a, b in zip(g[0], g[2])]; big = max(map(abs, d)); swing = max(max(c) - min(c) for c in zip(*g))
     if swing < SAME_DB: return ''
-    if min(abs(x) for x in d) >= max(0.5 * big, SAME_DB) and (min(d) > 0 or max(d) < 0): t = 'is louder' if d[0] > 0 else 'is quieter'
+    way = 'is louder' if d[0] > 0 else 'is quieter'; one = min(d) > 0 or max(d) < 0; low = min(abs(x) for x in d)
+    if one and low >= max(0.5 * big, SAME_DB): t = way
+    elif one and low >= max(HEARD_DB, 0.2 * big): t = f'{way}, most of all in the {FREQS[max(range(len(d)), key=lambda k: abs(d[k]))][2]}'
     else:
         t = 'gives ' + ', '.join(f'{"more" if x > 0 else "less"} {band}' for x, (_, _, band) in zip(d, FREQS) if abs(x) >= max(HEARD_DB, 0.2 * big)) if big >= HEARD_DB else 'changes little from end to end'
     turn = any(g[1][k] > max(g[0][k], g[2][k]) + HEARD_DB or g[1][k] < min(g[0][k], g[2][k]) - HEARD_DB for k in range(len(FREQS)))
     return f'up {t}' + (', but not one way: the middle lies outside both ends' if turn else '')
 
 
+def _is_part(key, g): return key == g or re.fullmatch(re.escape(g) + '[A-Za-z]', key) is not None and g[-1].isdigit()      # P1A, P1B are halves of P1 (as in core.setpos); P10 is another knob
+
+
 def knob_lines(net, opt, sets, groups, names):
-    """-> one line per knob of the product: gain at 0, 0.5 and 1 (the other knobs where --set puts them) and what turning it up does. Only advice: a position that does not solve is said, never a FAIL."""
+    """Yields one line per knob of the product: gain at 0, 0.5 and 1 (the other knobs where --set puts them) and what turning it up does. Only advice: a position that does not solve is said, never a FAIL."""
     from gmk.dk.setup import dk_setup
-    vin = float(opt.get('--vfs-in') or 1); out = []
+    vin = float(opt.get('--vfs-in') or 1); kvs = [kv for kv in sets.split(',') if kv]
     def at(g, x):
-        rest = [kv for kv in sets.split(',') if kv and not (fnmatch.fnmatchcase(g, k := kv.split('=')[0]) or k[:-1] == g)]
-        return dk_setup(net, {**opt, '--set': ','.join([*rest, f'{g}={x:g}']), '--f': '1000', '--ppc': '48'})
+        key = lambda kv: kv.split('=')[0].strip()
+        rest = [kv for kv in kvs if not _is_part(key(kv), g) and not (fnmatch.fnmatchcase(g, key(kv)) and not any(fnmatch.fnmatchcase(o, key(kv)) for o in groups if o != g))]
+        return dk_setup(net, {**opt, '--set': ','.join([f'{g}={x:g}', *rest]), '--f': '1000', '--ppc': '48'})      # first = the one that counts where a wildcard names it too
     for g in groups:
         head = f'knob {g}' + (f' ({names[g]})' if names.get(g, g) != g else '') + ': '
         try:
             v = [_small(at(g, x)) for x in (0.0, 0.5, 1.0)]
-            if None in v: out.append(head + f'no operating point at {", ".join(f"{x:g}" for x, r in zip((0, 0.5, 1), v) if r is None)}: check the bias there'); continue
+            bad = lambda what: ', '.join(f'{x:g}' for x, r in zip((0, 0.5, 1), v) if r == what)
+            if None in v: yield head + f'no operating point at {bad(None)}: check the bias there'; continue
+            if 'osc' in v: yield head + f'it oscillates by itself at {bad("osc")}: no gain to state, check the feedback there'; continue
+            if max(map(max, v)) <= FLOOR_DB: yield head + 'nothing reaches the output in these settings, at any position: put the switches in --set or --config'; continue
             txt = ', '.join(f'{nm} ' + ' -> '.join(f'{r[k]:.1f}' for r in v) for k, (_, nm, _) in enumerate(FREQS)) + ' dB'
-            say = _verdict(v)
-            if not say:
-                a, b = (_loud(at(g, x), vin) for x in (0.0, 1.0))
-                txt = 'nothing moves at small level'
-                if a is None or b is None: say = 'loud input was not solved: listen to it'
-                else: txt += ', loud 1 kHz: ' + ', '.join(f'{nm} {p:.1f} -> {q:.1f}' for nm, p, q in zip(('start', 'end', '20 ms after'), a, b)) + ' dB'; say = _loud_verdict(a, b)
-            out.append(head + f'{txt} => {say}')
-        except (Exception, SystemExit) as e: out.append(head + f'not measured ({str(e).splitlines()[0][:120] if str(e) else type(e).__name__})')
-    return out
+            say = _verdict(v); a = b = None
+            if not say or max(max(c) - min(c) for c in zip(*v)) < 3.0:      # what a small signal does not show; a knob that moves the level by more than 3 dB is a level knob
+                sa, sb = (at(g, x) for x in (0.0, 1.0))
+                if sa['devs']: a, b = _loud(sa, vin), _loud(sb, vin)
+                loud = a and b and ', loud 1 kHz: ' + ', '.join(f'{nm} {p:.1f} -> {q:.1f}' for nm, p, q in zip(('start', 'end', '20 ms after'), a, b)) + ' dB'
+                if not say:
+                    txt = 'nothing moves at small level' + (loud or '')
+                    say = _loud_verdict(a, b) if loud else 'loud input was not solved: listen to it' if sa['devs'] else 'no change: this knob is not in the signal path of these settings'
+                elif loud and max(abs(q - p - (v[2][1] - v[0][1])) for p, q in zip(a, b)) >= HEARD_DB: txt += loud; say += f' at small level, but {_loud_verdict(a, b)}'
+            yield head + f'{txt} => {say}'
+        except (Exception, SystemExit) as e: yield head + f'not measured ({str(e).splitlines()[0][:120] if str(e) else type(e).__name__})'
