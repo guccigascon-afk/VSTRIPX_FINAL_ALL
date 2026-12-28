@@ -452,10 +452,15 @@ def _os_pick_configs(argv, opt, cfgs, auto):
             memo[nm]['light'] = keep; print(f'--- config {nm}, constant in every config: {",".join(keep)}')
             if not run(nm, str(osf)): keep = []; break
         lin = ','.join(keep)
+        if keep and min(best.values()) < osf:             # the OS of each config was found with the full circuit: ask again with the lighter one
+            for nm in best:
+                if best[nm] < osf and not run(nm, str(best[nm])): best[nm] = osf; print(f'config {nm:{tag}s} : --os {osf} (with the constant parts)')
     if (none := nothing_left(opt['net'], opt, [ps for p_ in posn.values() for ps in p_], lin)): print(none); sys.exit(1)
     if opt['--dsp']: _cpu_product(opt['--dsp'], decisions=opt.get('--decisions'), step_timeout=opt.get('--step-timeout'))
     print(f'product: --set {" ; ".join(f"{nm}={st}" for nm, _, st in cfgs)} | --linearize {lin or "-"} (Oracle: full circuit)')      # the gate reads the last `product:` line
     print(f'=> os-pick: use --os {osf}' + (f' --linearize {lin}' if lin else '') + f' in dk bridge (the heaviest of {len(cfgs)} configs: {", ".join(f"{nm} {v}x" for nm, v in best.items())}' + (', lone sines included' if '--strict' in argv else '; lone test sines not asked, see --strict') + ')')
+    low = [f'{nm}={v}' for nm, v in best.items() if v < osf]
+    if low: print(f'os-pick per config: --os {osf} --os-config {",".join(low)} in dk bridge: the same sound, the heavy oversampling only where it is heard')
 
 def _parse_cpu_pct(cpu):
     try:
@@ -726,6 +731,9 @@ CPU_PRODUCT = r'''#include "DspCore.h"
 #include <ctime>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
 // CPU time of this process, not wall time: other programs on the computer must not count (Windows has no such std clock: wall time there)
 #ifdef _WIN32
 static double now(){ return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -733,16 +741,17 @@ static double now(){ return std::chrono::duration<double>(std::chrono::steady_cl
 static double now(){ return double(std::clock())/CLOCKS_PER_SEC; }
 #endif
 // rounds outside, settings inside: a slow second of the computer then hits one round of every setting, not all rounds of one
-int main(){ const double F[]={48000.,96000.,192000.};
+// argument: number and name of the switch position to measure (none: the default one)
+int main(int na, char** av){ const double F[]={48000.,96000.,192000.}; const std::string at = na>2 ? std::string("config ")+av[2]+", " : std::string();
  struct Case { double fhz; float amp; const char* tag; };
  const Case C[]={{1000.,0.05f,"1 kHz at 0.05 FS"},{1000.,0.50f,"1 kHz at 0.50 FS"},{1000.,2.00f,"1 kHz at 2.00 FS (clip)"},{15000.,0.50f,"15 kHz at 0.50 FS"}};
  double best[12]; for(double& b:best)b=1e9;
  for(int q=0;q<12;++q) for(int s=0;s<12;++s){ const double fs=F[s/4]; const Case& c=C[s%4]; static vdl_comp::Engine e; e.prepare(fs); float l[64],r[64]; float* ch[]{l,r}; float p[vdl_comp::kParamCount];
- for(int k=0;k<vdl_comp::kParamCount;++k)p[k]=vdl_comp::kDefault[k];
+ for(int k=0;k<vdl_comp::kParamCount;++k){ p[k]=vdl_comp::kDefault[k]; if(na>2 && !std::strcmp(vdl_comp::kId[k],"config")) p[k]=float(std::atoi(av[1])); }
  double ph=0; const double t0=now(); int N=int(fs*.2/64);
  for(int j=0;j<N;++j){for(int i=0;i<64;++i){l[i]=r[i]=c.amp*float(std::sin(ph));ph+=6.283185307179586*c.fhz/fs;} e.process(ch,2,64,p,false);}
  best[s]=std::min(best[s],(now()-t0)/(N*64/fs)*100);}
- for(int s=0;s<12;++s) std::printf("stereo product, %s: %.2f%% @ %gk\n",C[s%4].tag,best[s],F[s/4]/1000); }'''
+ for(int s=0;s<12;++s) std::printf("stereo product, %s%s: %.2f%% @ %gk\n",at.c_str(),C[s%4].tag,best[s],F[s/4]/1000); }'''
 
 def _cpu_product(dsp, decisions=None, step_timeout=None):
     """CPU of the shipped product Engine, stereo, default knobs, best of 12 runs -> evidence/cpu_product.txt (no C++ to write by hand)."""
@@ -757,8 +766,12 @@ def _cpu_product(dsp, decisions=None, step_timeout=None):
         if rc != 0:
             print(f'FAIL os-pick: CPU build of {dsp} failed ({log.strip()[-200:]})', file=sys.stderr)
             raise SystemExit(2)
-        def bench():
-            r_ = _run_step([exe], t, capture_output=True, text=True, encoding='utf-8', errors='replace')
+        m_ = re.search(r'kOsCfg\{\{([0-9, ]+)\}\};(?:[ \t]*// (.+))?', read_text(cm)); at = [()]
+        if m_:                                             # --os-config: the default position may be a light one, the heaviest is measured as well
+            v_ = list(map(int, m_.group(1).split(','))); k_ = v_.index(max(v_)); nm_ = (m_.group(2) or '').split(','); at += [(str(k_), nm_[k_].strip() if len(nm_) == len(v_) else str(k_))] if k_ else []
+        def bench(): return ''.join(map(bench_at, at))
+        def bench_at(a_):
+            r_ = _run_step([exe, *a_], t, capture_output=True, text=True, encoding='utf-8', errors='replace')
             if r_.returncode != 0: sys.exit(f'FAIL os-pick: the CPU bench of {dsp} ended with rc={r_.returncode}: {(r_.stderr or r_.stdout).strip()[-200:]} (no evidence written)')
             return r_.stdout
         out = bench(); runs = 1

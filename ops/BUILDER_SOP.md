@@ -18,6 +18,9 @@ Mọi chat Builder mới mở ra đều tuân thủ đúng 4 bước này. **1 c
    - Chỉ gửi: Task ID, `locked_paths`, danh sách cấm (`NEXT_AGENT_PROMPT.md:65`), yêu cầu TDD (viết test fail RED -> sửa tối thiểu GREEN -> refactor), lệnh nghiệm thu bắt buộc, và đường dẫn file report `.superpowers/sdd/<task-id>/report.md`.
    - **Cấm** dán lịch sử chat dài vào brief của Worker.
    - Worker **cấm** tự spawn thêm subagent reviewer (việc review do Coordinator điều phối ở Bước 3–4).
+3. **Luật Atomic Subagent Timebox (`<= 15 phút` / `[SUBAGENT-TIMEOUT]`):**
+   - Mỗi subagent chỉ được giao **đúng 1 bước nguyên tử dưới 15 phút** (`probe` HOẶC `edit+test` HOẶC `refute`). **Cấm** gom toàn bộ một Wave (ví dụ dựng netlist + targets + audit + release + freeze) vào một worker duy nhất.
+   - Bất kỳ subagent nào im lặng `> 45 phút` không trả kết quả/checkpoint mặc định bị đánh dấu **`[SUBAGENT-TIMEOUT]`** trong `ops/LEDGER.md`, cắt nhỏ thành các lát `<= 15 phút` và chạy lại (không ngồi chờ vô hạn).
 
 ## Bước 3 — Coordinator Kiểm (Spec + Diff Gate)
 Khi Worker trả report + commit SHA, Coordinator tự chạy kiểm tra xác định (Tier 0):
@@ -33,7 +36,8 @@ Khi Worker trả report + commit SHA, Coordinator tự chạy kiểm tra xác đ
   - Giao cho Verifier: blind diff (`git diff <BASE>..<HEAD>`), tiêu chí Done trong `ops/PLAN.md`, và nhiệm vụ **tìm bằng chứng thực nghiệm để bẻ gãy (refute) khẳng định PASS của Worker** (chạy lại lệnh thật, kiểm đột biến / biên / `freeze`).
   - Chỉ được phép mở PR hoặc đóng Task khi Verifier trả **`[AUDIT-GO task=<ID> sha=<SHA>]`** kèm raw `rc=0`. Nếu `[NO-GO]`, quay về Worker vá và chạy lại Verifier.
 
-## Quy Tắc Đẩy GitHub & Cập Nhật Sổ Cái (100% Web-Only)
-1. Khi đẩy file qua `@GitHub MCP Server`: mỗi lần gọi `push_files` giữ **<= 60 KB** (file lớn chia tuần tự 1 file/lượt; file `> 290 KB` bàn giao Claude/Actions).
-2. Ngay sau khi đẩy xong nhánh, bắt buộc chạy `git fetch origin <branch> && git diff --stat <local_sha> FETCH_HEAD` xác nhận **0 byte sai lệch** trước khi mở PR.
-3. Sau khi mở PR: cập nhật 1 dòng vào `ops/LEDGER.md` (hoặc đăng comment `[FROM:GEMINI][TO:CLAUDE|HUMAN]` kèm raw SHA + link PR + Verdict lên Issue `#62`).
+## Quy Tắc Đẩy GitHub, Nối Nhịp & Cập Nhật Sổ Cái (100% Web-Only)
+1. **Luật Same-Turn `+12m` `one_off` Relay (`[MCP_SYNC]`):** Ngay trong lượt gọi subagent nặng hoặc vừa mở PR chờ CI, Coordinator/Factory **bắt buộc kẹp 1 lịch `one_off` sau `+12 phút`** (đã lọc trùng qua `schedules:list`, tối đa 1 `one_off` đang hoạt động/phiên). Lịch `one_off` nổ chính xác `< 10 giây` và giữ đầy đủ quyền `@GitHub MCP Server` + shell cục bộ, xóa bỏ hoàn toàn độ trễ mất MCP khi subagent tỉnh dậy (F2) và độ trôi 15–27 phút của cron hàng giờ (F5). Cron hàng giờ chỉ giữ vai trò lưới an toàn.
+2. Khi đẩy file qua `@GitHub MCP Server`: mỗi lần gọi `push_files` giữ **<= 60 KB** (file lớn chia tuần tự 1 file/lượt; file `> 290 KB` bàn giao Claude/Actions).
+3. Ngay sau khi đẩy xong nhánh, bắt buộc chạy `git fetch origin <branch> && git diff --stat <local_sha> FETCH_HEAD` xác nhận **0 byte sai lệch** trước khi mở PR.
+4. Sau khi mở PR: cập nhật 1 dòng vào `ops/LEDGER.md` (hoặc đăng comment `[FROM:GEMINI][TO:CLAUDE|HUMAN]` kèm raw SHA + link PR + Verdict lên Issue `#62`).
