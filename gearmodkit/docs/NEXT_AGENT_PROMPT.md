@@ -31,7 +31,7 @@
 
 ### Chặng 2 — Thi thật (Phase 3)
 - [x] **3.1 Thi lại MP566 lượt A (24/12, `8ca88f9`): CHƯA ĐẠT.** Tới S5/`pluginval 10`, 30 dòng làm tay, `check --release` FAIL (4); 18 chỗ thiếu G1–G18 ở `exam_mp566_2/gaps.md`.
-- [ ] **3.2 Bài thi 1176LN (M2):** `wip/exam-1176` `7e100bb` đạt S0–S3, `audit-4b`/`wrapper_check`/`pluginval 10`/`hph` PASS, `HANDWORK.md` 32 dòng (đích `≤ 10`). 27/12: PR #71, thẻ `2N3707` National Process 07, giữ Q8 hằng; `check --release` rc=2, chỉ chờ Thang duyệt ACCEPT của nấc ALL (vượt 2,0 dB ở 0,7 dB mức vào trên cùng). Sau khi PR #68 merge: `getProgramName` của hai bản nền COMP và SAT trả tên rỗng, vst3validator báo ERROR; đổi thành `"Default"` như project 1176.
+- [ ] **3.2 Bài thi 1176LN (M2):** `wip/exam-1176` `7e100bb` đạt S0–S3, `audit-4b`/`wrapper_check`/`pluginval 10`/`hph` PASS, `HANDWORK.md` 32 dòng (đích `≤ 10`). 27/12: PR #71, thẻ `2N3707` National Process 07, giữ Q8 hằng; nấc ALL có ngoại lệ Thang ký (vượt 2,0 dB ở 0,7 dB mức vào trên cùng). 28/12, `b654889`: ALL 8x, năm nấc kia 2x, CPU 15 kHz ALL 87,6 %, R4 38 % @ 192k; `check --release --approvals` rc=0; thay bản `53413bd` bị `[NO-GO wave=W2]`, chờ kiểm toán lại. Sau khi PR #68 merge: `getProgramName` của hai bản nền COMP và SAT trả tên rỗng, vst3validator báo ERROR; đổi thành `"Default"` như project 1176.
 - [ ] **3.3 Thi mù SSL G-Bus (M3a):** Nghiệm thu MỘT lần cuối cùng, không đưa tài liệu, sau khi xong `CURVE_TYPES` OPTO/VCA/OTA/OPAMP.
 
 ### Chặng 3 — Nâng cấp kit (Phase 2)

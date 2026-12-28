@@ -437,4 +437,6 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 
 #183 (27/12) Thang đã bấm chọn trên thẻ hỏi mà agent vẫn ghi "bạn không cần chọn" và đi theo phương án khác, vì gửi tin trước khi đọc kết quả đóng thẻ. Đã sửa: dừng, dựng lại bản Thang chọn, hỏi lại kèm số CPU mới.
 
+#184 (28/12) Báo CPU 1176LN đạt trần 95 % khi `evidence/cpu_product.txt` chỉ đo nấc mặc định R4; đo đủ thì ALL 116 đến 121 %. Lượt kiểm toán độc lập cũng bắt được. Đã sửa: đính chính bài READY, kit đo thêm nấc nặng nhất (#84), bản mới ALL 87,6 %. Báo số thì ghi rõ nấc nào đã đo.
+
 Gốc chung của #173 đến #181: coordinator phản ứng theo tin nhắn mới nhất và tự nghĩ luật, thay vì dùng quy trình Thang đã dựng. Không thêm luật mới; quy trình duy nhất để ra GO là ba cổng của `gmk-adversarial-audit`.
