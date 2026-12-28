@@ -558,7 +558,7 @@ def seal_ok(text):
     return seal('\n'.join(ls[:-1])).splitlines()[-1] == ls[-1]
 
 # ---------------------------------------------------------------- VERIFIED <=> curve-check evidence (0.14.1 / việc 2)
-CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'OPTO', 'VCA', 'OTA', 'NMOS', 'PMOS'}   # .model types `curve-check` can verify against a datasheet table
+CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'OPTO', 'VCA', 'OTA', 'NMOS', 'PMOS', 'OPAMP'}   # .model types `curve-check` can verify against a datasheet table
 
 def lib_cards(path):
     """-> {NAME: (type, definition text)} for every .model in a SPICE library (continuation lines `+` joined, whitespace folded)."""
@@ -597,7 +597,7 @@ def curve_evidence_err(root, libp, name):
         'TRIODE': {'triode'}, 'PENTODE': {'pentode'}, 'D': {'diode', 'zener'},
         'NPN': {'bjt'}, 'PNP': {'bjt'}, 'NJF': {'jfet'}, 'PJF': {'jfet'},
         'OPTO': {'opto'}, 'VCA': {'vca'}, 'OTA': {'ota'},
-        'NMOS': {'mosfet', 'nmos'}, 'PMOS': {'mosfet', 'pmos'},
+        'NMOS': {'mosfet', 'nmos'}, 'PMOS': {'mosfet', 'pmos'}, 'OPAMP': {'opamp'},
     }.get(ty_)
     if km_ and want_ and km_.group(1) not in want_: return f'{name}: curve evidence kind={km_.group(1)} does not fit a {ty_} model (expected {"/".join(sorted(want_))})'
     if m.group(5) != 'table': return f'{name}: curve data method={m.group(5)} (only `# ... method=table` data may give VERIFIED)'
