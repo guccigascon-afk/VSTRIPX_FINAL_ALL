@@ -160,7 +160,11 @@ def cmd_audit_diff(a):
         r1 = run_cmd([sys.executable, GMK, 'ac', net, *common[:-1], ','.join([opt['--gnd'], *rails]), *io,                    # a rail is AC ground; the frequencies are the ones ngspice used
                       '--f', f'{float(fb[0])!r}:{float(fb[-1])!r}:{len(fb)}' if len(fb) else opt['--fr-f'], '--csv', c_ac], default_timeout=180.0)
         if opt['--close']: print(f'WARN --close {opt["--close"]} is not used here: the ngspice deck has no such link, so every layer compares the circuit without it')
-        nl_path = r1.returncode == 0 and os.path.exists(c_ac) and re.search(r'^# OPEN \(.*?\): .* \*(,|$)', open(c_ac, encoding='utf-8').read(), re.M) \
+        c_ac_txt = ''
+        if r1.returncode == 0 and os.path.exists(c_ac):
+            with open(c_ac, encoding='utf-8') as _f:
+                c_ac_txt = _f.read()
+        nl_path = r1.returncode == 0 and os.path.exists(c_ac) and re.search(r'^# OPEN \(.*?\): .* \*(,|$)', c_ac_txt, re.M) \
             or r1.returncode and ('OPEN parts on nodes reached from --in' in r1.stdout + r1.stderr or 'active/nonlinear OPEN part(s) on signal path' in r1.stdout + r1.stderr)      # the legend holds a `*` too
         if r2.returncode == 0 and os.path.exists(c_sp) and nl_path:      # H4: gmk ac leaves transistors, tubes and diodes OPEN: the DK model itself, linearised at its DC point, is what is compared
             try: da = min(small_signal_db(net, opt, fb), key=lambda d_: max(abs(x - y) for x, y in zip(d_, db)))
@@ -206,7 +210,9 @@ def cmd_audit_diff(a):
                       '--f', opt['--f'], '--ppc', opt['--ppc'], '--per', opt['--per'], '--ana', opt['--ana'], '--csv', c_st],
                      default_timeout=600.0)
         if r3.returncode == 0 and r4.returncode == 0 and os.path.exists(c_dk) and os.path.exists(c_st):
-            rd = lambda p_: [[float(x) for x in l.split(',')] for l in open(p_, encoding='utf-8') if l[:1].isdigit() or l[:1] == '-']
+            def rd(p_):
+                with open(p_, encoding='utf-8') as _f:
+                    return [[float(x) for x in l.split(',')] for l in _f if l[:1].isdigit() or l[:1] == '-']
             dr, sr = rd(c_dk), rd(c_st)
             # solver row: ngspice on the cards reduced to what dk implements (`dk match`: diode CJO/TT, op-amp .SUBCKT macromodels dropped -> same generic op-amp as dk);
             # that pair differs only by the solver. The raw row (full cards, op-amp subckt) shows the model difference dk does not implement.
@@ -275,7 +281,8 @@ def cmd_audit_diff(a):
             sys.exit(r_set.returncode)
         if bad and bad == len(gap):      # 0.16.20: same thresholds and exit code; the solver agrees, the card holds parameters dk does not implement
             used = {m_.upper() for (_b, _r), (_t, m_, _p) in rows_n.items() if m_}
-            drops = [l[2:].replace(' dropped (axis b)', '') for l in open(lib_m, encoding='utf-8', errors='replace') if ' dropped (axis b): ' in l and l.split()[1].upper() in used and not l.rstrip().endswith(': -')]
+            with open(lib_m, encoding='utf-8', errors='replace') as _f:
+                drops = [l[2:].replace(' dropped (axis b)', '') for l in _f if ' dropped (axis b): ' in l and l.split()[1].upper() in used and not l.rstrip().endswith(': -')]
             print('\n=> MODEL GAP audit-diff: solver PASS; the full cards differ at ' + ' | '.join(gap)
                   + '\n   card parameters dk does not implement: ' + ('; '.join(x.strip() for x in drops) or 'see `dk match`')
                   + '\n   Check that these values are real for the part (datasheet), then write `MODEL GAP` with these numbers in the Gap list of DECISIONS.md.')
@@ -326,7 +333,8 @@ def dk_circuit_mismatch(dsp_dir, opt):
     -> text of the first mismatch, or None (no header with the line = nothing to compare)."""
     import glob, re
     for h in sorted(glob.glob(os.path.join(glob.escape(dsp_dir), '**', '*_dk.h'), recursive=True)):
-        m = re.search(r'(?m)^// gmk dk circuit \| rs (\S+) \| load (\S+)', open(h, encoding='utf8', errors='replace').read())
+        with open(h, encoding='utf8', errors='replace') as _f:
+            m = re.search(r'(?m)^// gmk dk circuit \| rs (\S+) \| load (\S+)', _f.read())
         if not m: continue
         rs_h, ld_h = float(m.group(1)), ('' if m.group(2) == '-' else m.group(2))
         if abs(rs_h - float(opt['--rs'] or 0)) > 1e-9 or ld_h != (opt['--load'] or ''):
@@ -338,7 +346,11 @@ ORACLE_OS = 16                              # N7: audit-4b reference matches osp
 def bridge_vfs(dsp_dir):
     """(V/FS in, V/FS out) written by `dk bridge --vfs-in/--vfs-out` into source/CompModel.h; (1, 1) for any other product."""
     p = os.path.join(dsp_dir, 'source', 'CompModel.h')
-    m = re.search(r'kVfsIn = ([-+0-9.e]+), kVfsOut = ([-+0-9.e]+)', open(p, encoding='utf8', errors='replace').read()) if os.path.isfile(p) else None
+    if os.path.isfile(p):
+        with open(p, encoding='utf8', errors='replace') as _f:
+            m = re.search(r'kVfsIn = ([-+0-9.e]+), kVfsOut = ([-+0-9.e]+)', _f.read())
+    else:
+        m = None
     return (float(m.group(1)), float(m.group(2))) if m else (1.0, 1.0)
 
 def pots_not_set(net, board, sets, controls=()):
@@ -369,7 +381,12 @@ def params_json(text):
 
 def product_controls(dsp_dir):
     """(control ids, config names) of a `dk bridge` product, from source/Params.h; ([], []) for any other product."""
-    p = os.path.join(dsp_dir, 'source', 'Params.h'); t = open(p, encoding='utf8', errors='replace').read() if os.path.isfile(p) else ''
+    p = os.path.join(dsp_dir, 'source', 'Params.h')
+    if os.path.isfile(p):
+        with open(p, encoding='utf8', errors='replace') as _f:
+            t = _f.read()
+    else:
+        t = ''
     return tuple(re.findall(r'"([^"]*)"', m.group(1)) if m and 'GMK dk bridge' in t else [] for m in (re.search(k + r'\[\]=\{([^}]*)\}', t) for k in ('kId', 'kConfigNames')))
 
 
@@ -386,7 +403,8 @@ def other_switches(net, board, dsp_dir, name, sets):
     from gmk.core import setpos
     same = lambda x, y: x == y or bool(re.fullmatch(r'[\d.]+', x) and re.fullmatch(r'[\d.]+', y)) and float(x) == float(y)
     for h in sorted(glob.glob(os.path.join(glob.escape(dsp_dir), 'source', '*_dk.h'))):
-        m = re.search(rf'(?m)^// {re.escape(name)}: --set (.*?) \| ', open(h, encoding='utf8', errors='replace').read())
+        with open(h, encoding='utf8', errors='replace') as _f:
+            m = re.search(rf'(?m)^// {re.escape(name)}: --set (.*?) \| ', _f.read())
         if not m: continue
         built = parse_sets(m.group(1)); off = []
         for (b, ref), (typ, _, _) in sorted(audit_netlist.read(net)[0].items()):
@@ -520,7 +538,8 @@ def cmd_audit_4b(a):
             dd = os.path.abspath(opt['--dsp']); spec = importlib.util.spec_from_file_location('vdl_cc', os.path.join(dd, 'tools', 'compiler.py'))
             cc_ = importlib.util.module_from_spec(spec); spec.loader.exec_module(cc_)
             rnd = cc_.compile_cpp(os.path.join(dd, 'tests', 'render_wav.cpp'), os.path.join(td, 'render'), [os.path.join(dd, 'source')])
-            open(os.path.join(td, 'lat.cpp'), 'w', encoding='utf-8').write('#include "DspCore.h"\n#include <cstdio>\nint main(){std::printf("%d",vdl::kLatencySamples);}\n')
+            with open(os.path.join(td, 'lat.cpp'), 'w', encoding='utf-8') as _f:
+                _f.write('#include "DspCore.h"\n#include <cstdio>\nint main(){std::printf("%d",vdl::kLatencySamples);}\n')
             r_lat = run_cmd([str(cc_.compile_cpp(os.path.join(td, 'lat.cpp'), os.path.join(td, 'lat'), [os.path.join(dd, 'source')]))], default_timeout=60.0, exit_on_error=True)
             L = int(r_lat.stdout)
             fs_p = int(opt['--fs']); n_p = int(round(float(opt['--sec']) * fs_p)); prods = []

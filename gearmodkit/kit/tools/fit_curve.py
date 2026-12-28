@@ -1133,9 +1133,10 @@ def main():
             hfe_line = ''
             if stats.get('hfe_max_rel_err') is not None and stats.get('hfe_median_rel_err') is not None:
                 hfe_line = f'# hFE: max_rel_err = {stats["hfe_max_rel_err"]:.2f}% | median_rel_err = {stats["hfe_median_rel_err"]:.2f}%\n'
-            open(ep, 'w', encoding='utf8').write(f'# curve-check {mname.upper()} card sha256 {"+".join(card_sha(lib_p, n) for n in parts)} csv {csv_p.replace(os.sep, "/")} sha256 {_sha(csv_p, 8)} method {csv_method(csv_p)}\n'
-                                                 f'# kind {k_arg} | max-err {thr_txt} | {len(d)} points | models {lib_p}\n'
-                                                 f'{stats["floor_note"] + chr(10) if stats.get("floor_note") else ""}{err_line}{hfe_line}{"# covers R(I) at rest only: TAU_*, W2 and the LED are not checked" + chr(10) if k_arg == "opto" else ""}{concl}\n')
+            with open(ep, 'w', encoding='utf8') as _f:
+                _f.write(f'# curve-check {mname.upper()} card sha256 {"+".join(card_sha(lib_p, n) for n in parts)} csv {csv_p.replace(os.sep, "/")} sha256 {_sha(csv_p, 8)} method {csv_method(csv_p)}\n'
+                         f'# kind {k_arg} | max-err {thr_txt} | {len(d)} points | models {lib_p}\n'
+                         f'{stats["floor_note"] + chr(10) if stats.get("floor_note") else ""}{err_line}{hfe_line}{"# covers R(I) at rest only: TAU_*, W2 and the LED are not checked" + chr(10) if k_arg == "opto" else ""}{concl}\n')
             print(f'# evidence written: {ep}')
         if want_json:
             import json

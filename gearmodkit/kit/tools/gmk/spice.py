@@ -13,12 +13,13 @@ def fixtures(paths):
     fx, st = {}, {}
     for p in paths:
         if not p or not os.path.exists(p): continue
-        for l in open(p, encoding='utf8'):
-            c = l.rstrip('\n').split('\t')
-            if len(c) >= 5 and c[1].strip() == '-' and not c[0].startswith('#') and c[4].strip():
-                v = check_sync.si(c[4].strip())
-                if v is None: raise SystemExit(f'FAIL {p}: value "{c[4]}" of {c[0]} is not a number')
-                fx[c[0].strip()] = v; st[c[0].strip()] = c[3].strip()
+        with open(p, encoding='utf8') as _f:
+            for l in _f:
+                c = l.rstrip('\n').split('\t')
+                if len(c) >= 5 and c[1].strip() == '-' and not c[0].startswith('#') and c[4].strip():
+                    v = check_sync.si(c[4].strip())
+                    if v is None: raise SystemExit(f'FAIL {p}: value "{c[4]}" of {c[0]} is not a number')
+                    fx[c[0].strip()] = v; st[c[0].strip()] = c[3].strip()
     return fx, st
 
 HEAT_W = 0.1      # W: +20 C at 200 C/W junction to ambient, TO-92 (onsemi 2N3903/D, thermal characteristics); TO-220 without a heatsink 62.5 C/W, +6 C (onsemi TIP31A/D)
@@ -32,10 +33,11 @@ def subckts(models):
     """-> ({.model names}, {subckt name: [ports]}) from a SPICE library file."""
     mods, subs = set(), {}
     if models and os.path.exists(models):
-        for l in open(models, encoding='utf8', errors='replace'):
-            f = l.split()
-            if len(f) >= 2 and f[0].lower() == '.model': mods.add(f[1].upper())
-            if len(f) >= 2 and f[0].lower() == '.subckt': subs[f[1].upper()] = [x for x in f[2:] if '=' not in x]
+        with open(models, encoding='utf8', errors='replace') as _f:
+            for l in _f:
+                f = l.split()
+                if len(f) >= 2 and f[0].lower() == '.model': mods.add(f[1].upper())
+                if len(f) >= 2 and f[0].lower() == '.subckt': subs[f[1].upper()] = [x for x in f[2:] if '=' not in x]
     return mods, subs
 
 TAG = re.compile(r'\*\s*gmk:\s*(VERIFIED|UNVERIFIED|PROXY)\b(.*)', re.I)
@@ -45,20 +47,21 @@ def lib_tags(path):
     .model/.subckt (one tag per model). status None = untagged, src None = tag without src=. Provenance of every parameter set:
     a model whose numbers have no named source is never used (AGENTS: no invented parameters)."""
     out, pend = {}, None
-    for raw in open(path, encoding='utf8', errors='replace'):
-        l = raw.strip()
-        if not l: continue
-        if l.startswith('*'):
-            m = TAG.match(l)
-            if m:
-                s = re.search(r'src=(\S+)', m.group(2))
-                pend = dict(status=m.group(1).upper(), src=s.group(1) if s else None, line=l)
-            continue
-        if l.startswith('+'): continue
-        f = l.replace('(', ' ').split()
-        if len(f) >= 2 and f[0].lower() in ('.model', '.subckt'):
-            out[f[1].upper()] = pend or dict(status=None, src=None, line=None)
-        pend = None
+    with open(path, encoding='utf8', errors='replace') as _f:
+        for raw in _f:
+            l = raw.strip()
+            if not l: continue
+            if l.startswith('*'):
+                m = TAG.match(l)
+                if m:
+                    s = re.search(r'src=(\S+)', m.group(2))
+                    pend = dict(status=m.group(1).upper(), src=s.group(1) if s else None, line=l)
+                continue
+            if l.startswith('+'): continue
+            f = l.replace('(', ' ').split()
+            if len(f) >= 2 and f[0].lower() in ('.model', '.subckt'):
+                out[f[1].upper()] = pend or dict(status=None, src=None, line=None)
+            pend = None
     return out
 
 def lib_gate(path, used):
@@ -219,47 +222,48 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis, overrides
     if models:
         if any(k_ in ('triode', 'opamp', 'opto', 'vca', 'ota', 'pentode') for k_, _ in cards.values()):
             skip_cont = False
-            for raw_l in open(models, encoding='utf8', errors='replace'):
-                st_l = raw_l.strip()
-                if st_l.startswith('+') and skip_cont:
-                    inc_lines.append('* ' + raw_l.rstrip())
-                    continue
-                skip_cont = False
-                toks = st_l.replace('(', ' ').split()
-                if len(toks) >= 3 and toks[0].lower() == '.model' and toks[2].lower() in ('triode', 'opamp', 'opto', 'vca', 'ota', 'pentode'):
-                    inc_lines.append('* ' + raw_l.rstrip())
-                    skip_cont = True
-                elif re.match(r'^\.(?:include|inc)(?:\s|$)', st_l, re.I):
-                    rest = re.sub(r'^\.(?:include|inc)\s*', '', st_l, count=1, flags=re.I)
-                    if rest[:1] in ('"', "'"):
-                        m_q = re.match(r'^([\'"])(.*?)\1(?:\s*(?:;.*)?$)', rest)
-                        inc_path = m_q.group(2) if m_q else rest
-                    else:
-                        inc_path = rest.split(';', 1)[0].strip()
-                    if is_windows():
-                        inc_path = inc_path.replace('\\', '/')
-                    control_path(inc_path)
-                    inc_lines.append(raw_l.rstrip())
-                elif re.match(r'^\.lib(?:\s|$)', st_l, re.I):
-                    rest = re.sub(r'^\.lib\s*', '', st_l, count=1, flags=re.I)
-                    inc_path = None
-                    if rest[:1] in ('"', "'"):
-                        m_q = re.match(r'^([\'"])(.*?)\1(?:\s+(\S+.*))?$', rest)
-                        if not m_q:
-                            inc_path = rest
-                        elif m_q.group(3) and m_q.group(3).strip():
-                            inc_path = m_q.group(2)
-                    else:
-                        parts = rest.strip().split(None, 1)
-                        if len(parts) >= 2:
-                            inc_path = parts[0]
-                    if inc_path is not None:
+            with open(models, encoding='utf8', errors='replace') as _f:
+                for raw_l in _f:
+                    st_l = raw_l.strip()
+                    if st_l.startswith('+') and skip_cont:
+                        inc_lines.append('* ' + raw_l.rstrip())
+                        continue
+                    skip_cont = False
+                    toks = st_l.replace('(', ' ').split()
+                    if len(toks) >= 3 and toks[0].lower() == '.model' and toks[2].lower() in ('triode', 'opamp', 'opto', 'vca', 'ota', 'pentode'):
+                        inc_lines.append('* ' + raw_l.rstrip())
+                        skip_cont = True
+                    elif re.match(r'^\.(?:include|inc)(?:\s|$)', st_l, re.I):
+                        rest = re.sub(r'^\.(?:include|inc)\s*', '', st_l, count=1, flags=re.I)
+                        if rest[:1] in ('"', "'"):
+                            m_q = re.match(r'^([\'"])(.*?)\1(?:\s*(?:;.*)?$)', rest)
+                            inc_path = m_q.group(2) if m_q else rest
+                        else:
+                            inc_path = rest.split(';', 1)[0].strip()
                         if is_windows():
                             inc_path = inc_path.replace('\\', '/')
                         control_path(inc_path)
-                    inc_lines.append(raw_l.rstrip())
-                else:
-                    inc_lines.append(raw_l.rstrip())
+                        inc_lines.append(raw_l.rstrip())
+                    elif re.match(r'^\.lib(?:\s|$)', st_l, re.I):
+                        rest = re.sub(r'^\.lib\s*', '', st_l, count=1, flags=re.I)
+                        inc_path = None
+                        if rest[:1] in ('"', "'"):
+                            m_q = re.match(r'^([\'"])(.*?)\1(?:\s+(\S+.*))?$', rest)
+                            if not m_q:
+                                inc_path = rest
+                            elif m_q.group(3) and m_q.group(3).strip():
+                                inc_path = m_q.group(2)
+                        else:
+                            parts = rest.strip().split(None, 1)
+                            if len(parts) >= 2:
+                                inc_path = parts[0]
+                        if inc_path is not None:
+                            if is_windows():
+                                inc_path = inc_path.replace('\\', '/')
+                            control_path(inc_path)
+                        inc_lines.append(raw_l.rstrip())
+                    else:
+                        inc_lines.append(raw_l.rstrip())
         else:
             # On Windows, normalize directory separators to '/' before control_path() so real Windows paths pass while literal '\' stays rejected.
             inc_path = os.path.abspath(models)
@@ -920,7 +924,9 @@ def cmd_spice(a):
         fr, h, open_, info = run(sets, sweep)
         rows = curve(info, fr, h)
         txt = '\n'.join(rows) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
+        if opt['--csv']:
+            with open(opt['--csv'], 'w', encoding='utf-8') as _f:
+                _f.write(txt)
         k = int(np.argmin(np.abs(fr - 1000)))
         print('\n'.join(rows[:2]) + f'\n1 kHz {20 * math.log10(max(abs(h[k]), 1e-30)):+.3f} dB' + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         dbs_ = [20 * math.log10(max(abs(x), 1e-30)) for x in h]      # F1a: conclusion line before the CSV (same shape as `gmk ac`)
@@ -954,7 +960,9 @@ def cmd_spice(a):
                  't_ms,in_dbu,gain_db,gr_db']
         out_l += [f'{t:.3f},{idb:.2f},{gdb:.3f},{gr:.3f}' for t, idb, gdb, gr in zip(res['t_ms'], res['in_dbu'], res['gain_db'], res['gr_db'])]
         txt = '\n'.join(out_l) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
+        if opt['--csv']:
+            with open(opt['--csv'], 'w', encoding='utf-8') as _f:
+                _f.write(txt)
         print('\n'.join(out_l[:3]) + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         return
     f = float(opt['--f']); per, ana, ppc = int(opt['--per']), int(opt['--ana']), int(opt['--ppc'])
@@ -981,5 +989,7 @@ def cmd_spice(a):
                     + ','.join(f'{20 * math.log10(max(x, 1e-15) / h0):.2f}' for x in h[1:]))
     rows[1] += f' | OPEN: {", ".join(open_) or "-"}' + (f' | {"; ".join(notes)}' if notes else '')
     txt = '\n'.join(rows) + '\n'
-    if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
+    if opt['--csv']:
+        with open(opt['--csv'], 'w', encoding='utf-8') as _f:
+            _f.write(txt)
     print(txt, end='')
