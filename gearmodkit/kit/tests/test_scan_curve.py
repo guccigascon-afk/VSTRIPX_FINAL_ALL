@@ -125,6 +125,28 @@ class Scan(unittest.TestCase):
                     if (text, size) == ('100', 14): continue             # its two zeros touch: one piece of ink
                     got = sc.number(sc.with_point(sc.ink_of(np.asarray(im.resize((100, 40), Image.LANCZOS))), read)); self.assertEqual(got, want)
 
+    def test_no_point_seen_is_not_no_point(self):
+        def ink(text, pale=0, cut=None, size=26):
+            S = 4; im = Image.new('RGB', (100 * S, 40 * S), 'white'); d = ImageDraw.Draw(im); f = ImageFont.load_default(size * S); d.text((50 * S, 20 * S), text, fill='black', anchor='mm', font=f); a = np.asarray(im.resize((100, 40), Image.LANCZOS)).copy(); k = sc.ink_of(a).copy()
+            x = np.flatnonzero((k > 90).any(0)); y = np.flatnonzero((k > 90).any(1))
+            if pale: k[y[-1] - 2:y[-1] + 1, x[0] - 5:x[0] - 2] = pale      # a point that blur has washed out
+            return k if cut is None else k[:, cut:]
+        firm = lambda t: t != '' and not isinstance(t, sc.Unsure)
+        self.assertTrue(firm(sc.with_point(ink('2'), '2'))); self.assertTrue(firm(sc.with_point(ink('0.4'), '0.4')))
+        self.assertFalse(firm(sc.with_point(ink('2', pale=60), '2')), 'a pale spot where the point stands')
+        k = ink('1.2'); one = np.flatnonzero((k > 90).any(0)); gap = next(i for i in range(one[0], one[-1]) if not (k[:, i] > 90).any()); self.assertFalse(firm(sc.with_point(ink('1.2', cut=gap), '2')), 'the 1 of 1.2 was cut off')
+        self.assertEqual(sc.with_point(ink('5'), '-5'), '', 'a minus that is not printed'); self.assertEqual(sc.with_point(ink('-5'), '5'), '', 'a minus that was lost')
+        U = sc.Unsure
+        with self.assertRaisesRegex(sc.Refuse, 'have a point'): sc.axis([(0, '0'), (100, U('2')), (200, U('4')), (300, U('6')), (400, '8')], 1)
+        self.assertAlmostEqual(sc.axis([(0, '0'), (100, '.2'), (200, U('4')), (300, '.6'), (400, '.8')], 1)(400), .8)
+
+    @unittest.skipUnless(shutil.which('tesseract'), 'NOT RUN: tesseract not installed')
+    def test_small_print_on_one_axis_is_refused(self):
+        S = 3; im = Image.new('RGB', (1000 * S, 760 * S), 'white'); d = ImageDraw.Draw(im)
+        for i in range(5): d.text(((150 + 200 * i) * S, 680 * S), str(i * 10), fill='black', anchor='mm', font=ImageFont.load_default(10 * S)); d.text((105 * S, (660 - 150 * i) * S), str(i * 10), fill='black', anchor='mm', font=ImageFont.load_default(26 * S))
+        d.rectangle([150 * S, 60 * S, 950 * S, 660 * S], outline='black', width=2 * S); d.line([(150 * S, 650 * S), (850 * S, 110 * S)], fill='black', width=3 * S); img = np.asarray(im.resize((1000, 760), Image.LANCZOS))
+        with self.assertRaisesRegex(sc.Refuse, 'pixels high'): sc.read(img, sc.ocr(img), sc.one_word)
+
     @unittest.skipUnless(shutil.which('tesseract'), 'NOT RUN: tesseract not installed')
     def test_labels_without_the_zero_before_the_point(self):
         S = 2; right = 0

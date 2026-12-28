@@ -19,7 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.di
 import numpy as np
 SUFFIX = {'': 1.0, 'p': 1e-12, 'n': 1e-9, 'u': 1e-6, 'm': 1e-3, 'k': 1e3, 'K': 1e3, 'M': 1e6, 'G': 1e9}
 FIT = 0.006             # an axis number may lie this part of the axis off the scale of the others
-MIN_HIGH = 10           # pixels: under this height the reader mistakes digits and drops points, and the ink is too coarse to tell (117 degraded graphs: 7 wrong, all under it)
+os.environ.setdefault('OMP_THREAD_LIMIT', '1')      # tesseract on small words: its threads wait for each other, slower by several times on a busy computer
+MIN_HIGH = 12           # pixels of ink: under this height the reader mistakes digits and drops points, and the ink is too coarse to tell (12 drawn graphs that an earlier state read wrong: 9 have print under 12 on one axis)
 MIN_SPAN = 0.2          # a line shorter than this part of the plot is an arrow, a letter or a leader
 
 
@@ -42,22 +43,38 @@ class Axis:
         v = self.a + self.b * np.asarray(p, float); return 10.0 ** v if self.log else v
 
 
-def with_point(ink, text):
-    """the text of one number, with the decimal point that the reader dropped put back where the ink shows one; '' = the ink and the text do not agree (a digit is missing).
-    `.2 .4 .6 .8` read as 2 4 6 8 lies on a perfect axis, ten times too high: no later check can see it."""
+class Unsure(str):
+    """a number whose point the ink neither shows nor rules out: it may support an axis, it cannot fix its power of ten"""
+
+
+def with_point(ink, text, raw=None):
+    """the text of one number, with the decimal point that the reader dropped put back where the ink shows one; '' = the ink and the text do not agree (a digit or a minus is missing, or one too many).
+    `.2 .4 .6 .8` read as 2 4 6 8 lies on a perfect axis, ten times too high: no later check can see it. So "no point" needs clean paper at the foot of the digits, else the number is Unsure.
+    raw = the same part of the picture with what stands beside the number"""
     if number(text) is None: return text
     from scipy import ndimage
     q = ndimage.find_objects(ndimage.label(ink > 90, np.ones((3, 3)))[0]); high = max((r.stop - r.start for r, _ in q), default=0)
-    tall = [(r, c) for r, c in q if r.stop - r.start >= .7 * high]
-    if high < 6: return text
+    tall = sorted(((r, c) for r, c in q if r.stop - r.start >= .7 * high), key=lambda t: t[1].start); raw = np.asarray(ink if raw is None else raw, float)
+    if high < 6: return Unsure(text)
     if len(tall) > len(re.findall(r'\w', text)): return ''      # 0.008 read as 0.08; characters that touch are one piece of ink, so fewer pieces say nothing
-    if re.search(r'[.,]', text): return text
-    foot = float(np.median([r.stop for r, _ in tall])); x0, x1 = min(c.start for _, c in tall), max(c.stop for _, c in tall)
+    foot = float(np.median([r.stop for r, _ in tall])); x0, x1 = tall[0][1].start, max(c.stop for _, c in tall)
+    minus = any(r.stop - r.start <= .35 * high and c.stop - c.start >= .25 * high and x0 - high <= c.start and c.stop <= x0 + 1 and .25 * high <= foot - (r.start + r.stop) / 2 <= .75 * high for r, c in q)
+    if minus != (text.strip()[0] in '-−–'): return ''
     dots = [(c.start + c.stop) / 2 for r, c in q if r.stop - r.start <= .3 * high and c.stop - c.start <= .35 * high and abs(r.stop - foot) <= .15 * high + 1 and x0 - high <= c.start and c.stop <= x1]
-    if not dots: return text
-    sign, digits = re.match(r'([-+−–]?)(.*)', text).groups(); n = len(re.match(r'\d*', digits).group()); left = sum((c.start + c.stop) / 2 < dots[0] for _, c in tall)
-    if len(dots) > 1 or left and len(tall) != len(digits) or left > n: return ''
-    return f'{sign}{digits[:left]}.{digits[left:]}'
+    sign, digits = re.match(r'([-+−–]?)(.*)', text.strip()).groups(); left = sum((c.start + c.stop) / 2 < dots[0] for _, c in tall) if dots else 0; whole = len(tall) == len(re.findall(r'[0-9kKMG]', text))      # m, u, n and p are low letters
+    beside = np.r_[raw[max(int(foot - high), 0):int(foot), max(int(x0 - .9 * high), 0):max(x0 - 1, 0)].max(0, initial=0) > 90]
+    if not minus and not dots and beside.any(): return Unsure(text)      # something stands close by: a digit that was cut off?
+    if dots and not left:      # .2: nothing may stand before the point, or it is the tail of 1.2
+        a = int(min(c.start for r, c in q if (c.start + c.stop) / 2 == dots[0])) - 1; a -= round(.4 * high) if minus else 0
+        if a < .9 * high or raw[max(int(foot - high), 0):int(foot), max(int(a - .9 * high), 0):a].max(initial=0) > 90 and not minus: return Unsure(text)
+    if re.search(r'[.,]', digits): return text if len(dots) == 1 and whole and left == re.search(r'[.,]', digits).start() else Unsure(text)
+    if dots:
+        n = len(re.match(r'\d*', digits).group())
+        return '' if len(dots) > 1 or left and len(tall) != len(digits) or left > n or left == len(digits) else f'{sign}{digits[:left]}.{digits[left:]}'
+    peak = float(max(raw[r, c].max() for r, c in tall)); f0, f1 = max(int(foot - .22 * high), 0), int(foot) + 1; m0, m1 = max(int(foot - .75 * high), 0), max(int(foot - .4 * high), 1)
+    for a, b in [(max(int(x0 - .5 * high), 0), x0 - 1)] + [(c.stop, d.start) for (_, c), (_, d) in zip(tall, tall[1:])]:
+        if b > a and raw[f0:f1, a:b].max() - raw[m0:m1, a:b].max() > .12 * peak: return Unsure(text)      # a pale spot where a point would stand
+    return text if whole else Unsure(text)
 
 
 def round_number(v):
@@ -68,7 +85,7 @@ def round_number(v):
 def axis(words, way=0):
     """[(position, text)] -> Axis. At least 3 numbers must lie on one scale; a point that OCR lost (500m for 5.00m) is put back when that makes a third one fit.
     Several texts at one position are several readings of one label. way = +1 / -1: the numbers grow / fall with the position, unless they are negative."""
-    pts = [(float(p), v, bool(re.search(r'[.,]', t))) for p, t in words for v in [number(t)] if v is not None]
+    sure = {float(p) for p, t in words if not isinstance(t, Unsure) and number(t)}; pts = [(float(p), v, bool(re.search(r'[.,]', t))) for p, t in words for v in [number(t)] if v is not None]
     if len({p for p, _, _ in pts}) < 3: raise Refuse(f'{len(pts)} axis number(s) read, 3 are needed: {[t for _, t in words][:12]}')
     span = max(p for p, _, _ in pts) - min(p for p, _, _ in pts); best = []
     for log in (False, True):
@@ -91,6 +108,8 @@ def axis(words, way=0):
     here, all_ = len({p for p, _ in good}), len({p for p, _, _ in pts})
     if way and b * way < 0 and (log or min(v for _, v in good) >= 0): raise Refuse(f'the axis runs backwards, were minus signs lost? {[(round(p), v) for p, v, _ in pts]} (if it is right, give the numbers with --words)')
     if not log and max(v for _, v in good) - min(v for _, v in good) < .02 * max(abs(v) for _, v in good): raise Refuse(f'the axis numbers differ in their last digits only, was a zero misread? {[(round(p), v) for p, v, _ in pts]}')
+    known = [p for p, v in good if log or abs(v) > 1e-9 * abs(b) * span]; firm = len(sure & set(known))
+    if firm < 2 or firm < .6 * len(set(known)): raise Refuse(f'the print does not show whether the axis numbers have a point ({firm} of {len(set(known))} are clear): {[(round(p), v) for p, v, _ in pts]}: a sharper or larger scan, or give the numbers with --words')
     if here < 0.8 * all_: raise Refuse(f'only {here} of {all_} axis numbers lie on one scale: {[(round(p), v) for p, v, _ in pts]}')
     out = Axis(a, b, log, here); out.at = sorted({p for p, _ in good}); return out
 
@@ -291,7 +310,7 @@ class Graph: pass
 
 
 def labels(img, ink, box, side, look, gap=.35):
-    """the axis labels one by one: every group of ink in the strip outside the axis, read alone -> [(position, text)]"""
+    """the axis labels one by one: every group of ink in the strip outside the axis, read alone -> [(position, text)]; without `look`: how high the print is in the ink, [] = none"""
     x0, y0, x1, y1 = box; h, w = ink.shape; m = ink > 90
     if side == 'x': a, b, c, d = max(x0 - 60, 0), y1 + 6, min(x1 + 60, w), min(y1 + int(.12 * h) + 12, h)
     else: a, b, c, d = max(x0 - int(.12 * w) - 12, 0), max(y0 - 20, 0), x0 - 6, min(y1 + 20, h)
@@ -303,10 +322,13 @@ def labels(img, ink, box, side, look, gap=.35):
     img = img.copy(); img[b:d, a:c][np.isin(lab, tick[tick > 0])] = np.median(img[..., :3].reshape(-1, 3), axis=0)
     part = ndimage.label(part, np.ones((3, 3)))[0]; tall = [q.stop - q.start for q, _ in ndimage.find_objects(part) if q.stop - q.start >= 6]; out = []
     if not tall: return out
-    high = float(np.median(tall)); g = max(1, round(gap * high)); word, _ = ndimage.label(ndimage.binary_dilation(part > 0, np.ones((1, 2 * g + 1))) , np.ones((3, 3)))
-    for r, q in ndimage.find_objects(word):
+    high = float(np.median(tall))
+    if look is None: return high
+    g = max(1, round(gap * high)); word, _ = ndimage.label(ndimage.binary_dilation(part > 0, np.ones((1, 2 * g + 1))) , np.ones((3, 3)))
+    clean = np.where(np.isin(lab, tick[tick > 0]), 0, ink[b:d, a:c])
+    for n, (r, q) in enumerate(ndimage.find_objects(word), 1):
         if not .6 * high <= r.stop - r.start <= 1.9 * high: continue
-        p, e = max(q.start - g, 0), q.stop + g; t = look(img[max(b + r.start - 5, 0):b + r.stop + 5, max(a + p, 0):a + e]); t = with_point(np.where(part[r, q] > 0, ink[b:d, a:c][r, q], 0), t)
+        t = look(img[max(b + r.start - 5, 0):b + r.stop + 5, a + max(q.start - g, 0):a + q.stop + g]); e = round(1.2 * high); u = slice(max(r.start - 2, 0), r.stop + 2), slice(max(q.start - e, 0), q.stop + e); t = with_point(np.where((part > 0) & (word == n), clean, 0)[u], t, clean[u])
         if number(t) is not None: out.append((a + (q.start + q.stop) / 2 if side == 'x' else b + (r.start + r.stop) / 2, t))
     return out
 
@@ -326,14 +348,14 @@ def read(img, words, look=None):
         def seen(q):
             if len(q) < 5: return q
             (cx, cy, t, w_, h_), end = q[:5], x0 - 6 if q[0] + q[3] / 2 < x0 else w
-            return cx, cy, with_point(ink[max(int(cy - .8 * h_), 0):int(cy + .8 * h_) + 1, max(int(cx - w_ / 2 - 1.3 * h_), 0):max(min(int(cx + w_ / 2 + .9 * h_), end), int(cx + w_ / 2) + 1)], t), w_, h_
+            return cx, cy, with_point(ink[max(int(cy - .8 * h_), 0):int(cy + .8 * h_) + 1, max(int(cx - w_ / 2 - 2.4 * h_), 0):max(min(int(cx + w_ / 2 + .9 * h_), end), int(cx + w_ / 2) + 1)], t), w_, h_
         words = [seen(q) for q in words]
     tx, ty = ticks(ink, y1, x0, x1, 1), ticks(ink.T, x0, y0, y1, 1)
     lab = lambda q, near, far: near < q < far
     wx = [(snap(q[0], tx, reach), q[2]) for q in words if number(q[2]) is not None and lab(q[1], y1, y1 + .15 * h + 15) and x0 - 40 < q[0] < x1 + 40]
     wy = [(snap(q[1], ty, reach * .7), q[2]) for q in words if number(q[2]) is not None and lab(q[0], x0 - .2 * w - 15, x0) and y0 - 25 < q[1] < y1 + 25]
-    high = [q[4] for q in words if len(q) >= 5 and number(q[2]) is not None and (lab(q[1], y1, y1 + .15 * h + 15) or lab(q[0], x0 - .2 * w - 15, x0))]
-    if look and high and np.median(high) < MIN_HIGH: raise Refuse(f'the axis numbers are {np.median(high):.0f} pixels high, {MIN_HIGH} are needed to be sure of them: a larger scan, or give the numbers with --words')
+    high = min(labels(img, ink, g.box, n, None) or 0 for n in 'xy') if look else 0      # in the ink, axis by axis: the word boxes of the reader are taller with noise, and a word it cannot read has none
+    if look and high < MIN_HIGH: raise Refuse(f'the axis numbers are {high:.0f} pixels high, {MIN_HIGH} are needed to be sure of them: a larger scan, or give the numbers with --words')
     for n, v in (('x', wx), ('y', wy)):
         way = (1 if n == 'x' else -1) if look else 0      # numbers given by hand may run either way
         try: setattr(g, n, axis(v, way))
