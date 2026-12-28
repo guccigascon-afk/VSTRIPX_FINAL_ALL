@@ -87,7 +87,9 @@ def check_map(paths):
     (NAME, netlist ref or `-`, source, status) and a `-` row (a fixture constant) also column 5 = the value.
     `ac`/`spice`/`dk` used to skip a short row without a word and run on defaults (16.6 dB became 19.7 dB)."""
     for p in [x for x in str(paths or '').split(',') if x]:
-        try: text = open(p, encoding='utf-8').read()
+        try:
+            with open(p, encoding='utf-8') as _f:
+                text = _f.read()
         except FileNotFoundError: fail(f'--map {p}: file not found; give the sync_map.tsv of the project, e.g. --map sync_map.tsv')
         except (UnicodeDecodeError, OSError) as e: fail(f'--map {p}: not readable UTF-8 text ({type(e).__name__}); save the file as UTF-8 TSV')
         rows = [(n, l.split('\t')) for n, l in enumerate(text.splitlines(), 1) if l.strip() and not l.lstrip().startswith('#')]

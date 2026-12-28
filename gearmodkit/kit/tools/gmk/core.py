@@ -134,7 +134,8 @@ REMOVED = {   # deleted commands -> what to use
 def _tool(cmd):
     """script that runs `cmd`: tools/extra/<file> for moved commands, else gmk.py"""
     return os.path.join(HERE, 'extra', EXTRA[cmd]) if cmd in EXTRA else GMK
-VERSION = open(os.path.join(KIT, 'VERSION'), encoding='utf-8').read().strip()
+with open(os.path.join(KIT, 'VERSION'), encoding='utf-8') as _vf:
+    VERSION = _vf.read().strip()
 OPAMP4 = {'TL074'}
 OPAMP2 = {'OPA2134', 'OPA2604', 'OPA2227', 'OPA1612', 'NE5532', 'TL072', 'TL082', 'LM4562', 'LME49720', 'MC33078',
           'NJM4580', 'RC4558', 'OP275', 'AD712', 'LM358', 'OPA2228', 'NE5532A'}
@@ -562,13 +563,14 @@ CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'OPTO', 'VC
 def lib_cards(path):
     """-> {NAME: (type, definition text)} for every .model in a SPICE library (continuation lines `+` joined, whitespace folded)."""
     out, cur = {}, None
-    for raw in open(path, encoding='utf8', errors='replace'):
-        l = raw.strip()
-        if l.startswith('+') and cur: out[cur][1] += ' ' + l[1:].strip(); continue
-        cur = None
-        f = l.replace('(', ' ').replace(')', ' ').split()
-        if len(f) >= 3 and f[0].lower() == '.model':
-            cur = f[1].upper(); out[cur] = [f[2].upper(), ' '.join(f[1:])]
+    with open(path, encoding='utf8', errors='replace') as _f:
+        for raw in _f:
+            l = raw.strip()
+            if l.startswith('+') and cur: out[cur][1] += ' ' + l[1:].strip(); continue
+            cur = None
+            f = l.replace('(', ' ').replace(')', ' ').split()
+            if len(f) >= 3 and f[0].lower() == '.model':
+                cur = f[1].upper(); out[cur] = [f[2].upper(), ' '.join(f[1:])]
     return {k: (v[0], ' '.join(v[1].split()).lower()) for k, v in out.items()}
 
 def card_sha(path, name):
@@ -660,10 +662,11 @@ def block_value_conflicts(text, blk, netp, boards, dec_name='DECISIONS.md'):
 
 def csv_method(path):
     """`method=` of the CSV's `# src=<id> page=<p> method=table|plot` header; 'missing' when absent."""
-    for l in open(path, encoding='utf-8-sig', errors='replace'):
-        if not l.startswith('#'): break
-        m = re.search(r'\bmethod=(\w+)', l)
-        if m: return m.group(1).lower()
+    with open(path, encoding='utf-8-sig', errors='replace') as _f:
+        for l in _f:
+            if not l.startswith('#'): break
+            m = re.search(r'\bmethod=(\w+)', l)
+            if m: return m.group(1).lower()
     return 'missing'
 
 
