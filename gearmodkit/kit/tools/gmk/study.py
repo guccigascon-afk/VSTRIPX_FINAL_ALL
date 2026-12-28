@@ -26,7 +26,8 @@ def inspect_case_study(root):
         path = os.path.join(root, 'docs', 'CASE_STUDY.md')
     if not os.path.isfile(path):
         return {'exists': False, 'path': path, 'sections': {}}
-    text = open(path, encoding='utf-8', errors='replace').read()
+    with open(path, encoding='utf-8', errors='replace') as _f:
+        text = _f.read()
     secs = _parse_sections(text)
     info = {}
     for k in ALL_SECTIONS:
@@ -60,19 +61,20 @@ def read_telemetry(root, return_bad=False):
     if not os.path.isfile(tp):
         return ([], 0) if return_bad else []
     events, bad = [], 0
-    for raw in open(tp, encoding='utf-8', errors='replace'):
-        s = raw.strip()
-        if not s:
-            continue
-        try:
-            obj = json.loads(s)
-        except Exception:
-            bad += 1
-            continue
-        if not isinstance(obj, dict):
-            bad += 1
-            continue
-        events.append(obj)
+    with open(tp, encoding='utf-8', errors='replace') as _f:
+        for raw in _f:
+            s = raw.strip()
+            if not s:
+                continue
+            try:
+                obj = json.loads(s)
+            except Exception:
+                bad += 1
+                continue
+            if not isinstance(obj, dict):
+                bad += 1
+                continue
+            events.append(obj)
     return (events, bad) if return_bad else events
 
 
@@ -83,7 +85,8 @@ def build_digest(root, decisions=None):
     dec, _ = find_ledger(root, decisions)
     dec_meta = {'present': bool(dec), 'netlist': None, 'dsp': False}
     if dec:
-        txt = open(dec, encoding='utf-8', errors='replace').read()
+        with open(dec, encoding='utf-8', errors='replace') as _f:
+            txt = _f.read()
         rows = net_rows(txt)
         cfg = gate_cfg(txt)
         dec_meta['netlist'] = rows[-1] if rows else None

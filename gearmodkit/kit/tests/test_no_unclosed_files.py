@@ -17,6 +17,14 @@ TARGET_FILES = (
     TOOLS_DIR / "dk_engine.py",
     TOOLS_DIR / "gmk" / "audit.py",
     TOOLS_DIR / "fit_curve.py",
+    TOOLS_DIR / "gmk" / "core.py",
+    TOOLS_DIR / "gmk" / "gate" / "approvals.py",
+    TOOLS_DIR / "gmk" / "ac.py",
+    TOOLS_DIR / "gmk" / "admin.py",
+    TOOLS_DIR / "gmk" / "inputs.py",
+    TOOLS_DIR / "gmk" / "study.py",
+    TOOLS_DIR / "gmk" / "tablegen.py",
+    TOOLS_DIR / "gmk" / "ear.py",
 )
 
 
@@ -68,9 +76,41 @@ class TestNoUnclosedFiles(unittest.TestCase):
         hits = _find_bare_opens(TOOLS_DIR / "fit_curve.py")
         self.assertEqual(hits, [], f"Bare open() calls in fit_curve.py: {hits}")
 
+    def test_no_bare_open_calls_in_core(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "core.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/core.py: {hits}")
+
+    def test_no_bare_open_calls_in_gate_approvals(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "gate" / "approvals.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/gate/approvals.py: {hits}")
+
+    def test_no_bare_open_calls_in_ac(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "ac.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/ac.py: {hits}")
+
+    def test_no_bare_open_calls_in_admin(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "admin.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/admin.py: {hits}")
+
+    def test_no_bare_open_calls_in_inputs(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "inputs.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/inputs.py: {hits}")
+
+    def test_no_bare_open_calls_in_study(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "study.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/study.py: {hits}")
+
+    def test_no_bare_open_calls_in_tablegen(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "tablegen.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/tablegen.py: {hits}")
+
+    def test_no_bare_open_calls_in_ear(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "ear.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/ear.py: {hits}")
+
     def test_runtime_read_helpers_emit_no_resource_warning(self) -> None:
         import dk_engine
-        from gmk import audit, spice
+        from gmk import audit, core, ear, inputs, spice, study
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -86,6 +126,26 @@ class TestNoUnclosedFiles(unittest.TestCase):
                 ".ends\n",
                 encoding="utf-8",
             )
+
+            curve_csv = root / "curve.csv"
+            curve_csv.write_text(
+                "# src=ds1 page=3 method=table\n"
+                "va_v,ia_ma\n100,1.0\n",
+                encoding="utf-8",
+            )
+
+            fr_csv = root / "fr.csv"
+            fr_csv.write_text("f_hz,db,deg\n1000,0.0,0.0\n2000,-0.5,-1.0\n", encoding="utf-8")
+
+            sweep_csv = root / "sweep.csv"
+            sweep_csv.write_text("in_dbu,gain_db,thd_pct\n0.0,0.0,0.01\n", encoding="utf-8")
+
+            case_md = root / "CASE_STUDY.md"
+            case_md.write_text("# Case Study\n## Scope\nTest\n", encoding="utf-8")
+
+            trace_dir = root / "evidence"
+            trace_dir.mkdir()
+            (trace_dir / "telemetry.jsonl").write_text('{"event":"ok"}\n', encoding="utf-8")
 
             dsp_src = root / "source"
             dsp_src.mkdir()
@@ -120,6 +180,21 @@ class TestNoUnclosedFiles(unittest.TestCase):
 
                 cards = dk_engine.parse_models(str(lib))
                 self.assertIn("D1", cards)
+
+                self.assertIn("D1", core.lib_cards(str(lib)))
+                self.assertEqual(core.csv_method(str(curve_csv)), "table")
+
+                inputs.check_map(str(sync_map))
+
+                f, db, ph = ear.read_fr(str(fr_csv))
+                self.assertEqual(f, [1000.0, 2000.0])
+                sw = ear.read_sweep(str(sweep_csv))
+                self.assertIn(0.0, sw)
+
+                cs = study.inspect_case_study(str(root))
+                self.assertTrue(cs["exists"])
+                ev = study.read_telemetry(str(root))
+                self.assertEqual(len(ev), 1)
 
                 self.assertIsNone(
                     audit.dk_circuit_mismatch(str(root), {"--rs": "100", "--load": "10k"})

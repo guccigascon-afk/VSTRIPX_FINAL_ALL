@@ -65,14 +65,15 @@ def _load_approvals(root, path_arg=None):
     if not os.path.isfile(ap): return []
     if _inside(root, ap): return []     # a file inside the Project tree is agent-writable: ignored (check reports it)
     rows = []
-    for raw in open(ap, encoding='utf8', errors='replace'):
-        l = raw.strip()
-        if not l or l.startswith('#'): continue
-        c = [x.strip() for x in l.split('\t')]
-        if len(c) < 2: continue
-        if c[0].lower() in ('file', 'path', 'evidence') and c[1].lower().startswith('sha'): continue
-        if re.fullmatch(r'[0-9a-fA-F]{8,64}', c[1]):
-            rows.append((c[0].replace('\\', '/'), c[1].lower()))
+    with open(ap, encoding='utf8', errors='replace') as _f:
+        for raw in _f:
+            l = raw.strip()
+            if not l or l.startswith('#'): continue
+            c = [x.strip() for x in l.split('\t')]
+            if len(c) < 2: continue
+            if c[0].lower() in ('file', 'path', 'evidence') and c[1].lower().startswith('sha'): continue
+            if re.fullmatch(r'[0-9a-fA-F]{8,64}', c[1]):
+                rows.append((c[0].replace('\\', '/'), c[1].lower()))
     return rows
 
 def _norm_rel_path(p):

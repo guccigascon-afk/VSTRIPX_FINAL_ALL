@@ -154,7 +154,9 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
     done = {}
     with tempfile.TemporaryDirectory(prefix='gmk_tbl_') as td:
         d0 = build_header(None)
-        src = os.path.join(td, 'dump.cpp'); open(src, 'w', encoding='utf-8').write(DUMP.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
+        src = os.path.join(td, 'dump.cpp')
+        with open(src, 'w', encoding='utf-8') as _f:
+            _f.write(DUMP.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
         exe = os.path.join(td, 'dump'); _cc(cxx, src, exe, d0, ('-fno-access-control',))
         for fs in rates:
             ar = []
@@ -174,7 +176,9 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
             for fn in ar: os.remove(fn)
         if not done: return {}
         dh = build_header({fs: lit for fs, (b, lit) in done.items()})
-        src = os.path.join(td, 'run.cpp'); open(src, 'w', encoding='utf-8').write(RUN.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
+        src = os.path.join(td, 'run.cpp')
+        with open(src, 'w', encoding='utf-8') as _f:
+            _f.write(RUN.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
         exe = os.path.join(td, 'run'); _cc(cxx, src, exe, dh, ('-O3',))
         out = {}
         for fs, (b, lit) in done.items():
