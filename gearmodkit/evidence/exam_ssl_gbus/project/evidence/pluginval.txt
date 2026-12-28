@@ -1,18 +1,18 @@
-# cmd: /tmp/ext/pluginval_bin/pluginval --strictness-level 10 --skip-gui-tests --validate-in-process --vst3validator /tmp/ext/vst3validator_shim.sh 'dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL COMP Demo.vst3'
-# note: vst3validator_shim.sh maps pluginval v1.0.4 Linux inner .so path to outer .vst3 bundle dir and execs Steinberg /tmp/ext/vst3sdk/build/bin/Release/validator (47 tests passed, 0 tests failed, rc=0)
-# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d27f9b91 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=fa48a073 dsp/source/PluginProcessor.cpp=afb592dd dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=c3eea31f dsp/source/ssl_gbus_dk.h=6c3ce62f spice/models.lib=65f8ec32
-# vst3 VDL COMP Demo.vst3 sha256 505fac582a508ebb
-Started validating: /working_dir/c_c700b848188c9d21/wt-w4/gearmodkit/evidence/exam_ssl_gbus/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL COMP Demo.vst3
-Random seed: 0x12bb23e
+# cmd: /tmp/ext/pluginval/build/pluginval_artefacts/Release/pluginval --strictness-level 10 --skip-gui-tests --validate-in-process --vst3validator /tmp/ext/vst3validator_shim.sh 'dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL COMP Demo.vst3'
+# note: the shim maps the .so path pluginval 1.0.4 passes on Linux to the .vst3 folder and runs Steinberg's validator
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d6e4aabd dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=7ab78291 dsp/source/PluginProcessor.cpp=afb592dd dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=e95fa308 dsp/source/ssl_gbus_dk.h=11d34527 spice/models.lib=65f8ec32
+# vst3 VDL COMP Demo.vst3 sha256 e936c1bc7a22cbe3
+Started validating: /tmp/w/ssl/gearmodkit/evidence/exam_ssl_gbus/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL COMP Demo.vst3
+Random seed: 0x130f442
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
-Starting tests in: pluginval / Scan for plugins located in: /working_dir/c_c700b848188c9d21/wt-w4/gearmodkit/evidence/exam_ssl_gbus/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL COMP Demo.vst3...
+Starting tests in: pluginval / Scan for plugins located in: /tmp/w/ssl/gearmodkit/evidence/exam_ssl_gbus/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL COMP Demo.vst3...
 Num plugins found: 1
 
-Testing plugin: VST3-VDL COMP Demo-ebed83cb-1af34e0d
+Testing plugin: VST3-VDL COMP Demo-a6770c61-1af34e0d
 V Doan Audio: VDL COMP Demo v1.0.1
-Completed tests in pluginval / Scan for plugins located in: /working_dir/c_c700b848188c9d21/wt-w4/gearmodkit/evidence/exam_ssl_gbus/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL COMP Demo.vst3
+Completed tests in pluginval / Scan for plugins located in: /tmp/w/ssl/gearmodkit/evidence/exam_ssl_gbus/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/VDL COMP Demo.vst3
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...
 Completed tests in pluginval / Open plugin (cold)
