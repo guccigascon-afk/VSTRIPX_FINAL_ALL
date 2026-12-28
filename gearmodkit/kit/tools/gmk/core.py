@@ -579,6 +579,7 @@ def curve_evidence_err(root, libp, name):
     if not m or m.group(1).upper() != name.upper() or not re.search(r'^=> PASS(?: \(.*\))?\s*$', body, re.M): return f'{name}: curve evidence unreadable or not PASS'
     if m.group(2) != card_sha(libp, name): return f'{name}: STALE curve evidence (model card changed since curve-check)'
     if re.search(r'^# dropped .*--ia-min', body, re.M): return f'{name}: readings were left out with --ia-min (fine for a fit, not for VERIFIED: run curve-check on the whole table)'
+    if re.search(r'^# covers R\(I\) at rest only', body, re.M): return f'{name}: curve-check of an OPTO covers R(I) at rest only, not its times and LED: the card stays UNVERIFIED'
     cp = os.path.join(root, m.group(3))
     if not os.path.isfile(cp) or sha(cp, 8) != m.group(4): return f'{name}: STALE curve evidence (CSV {m.group(3)} missing or changed)'
     km_ = re.search(r'^# kind (\w+)', body, re.M); ty_ = lib_cards(libp).get(name.upper(), ('',))[0]
