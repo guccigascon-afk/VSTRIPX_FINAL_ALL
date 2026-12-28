@@ -1,0 +1,5 @@
+# NAME	expr	nguồn	trạng thái	value
+V15P	-	gyraf_ssl_sch p.1 (7815 +15V audio rail)	hãng	15
+V15N	-	gyraf_ssl_sch p.1 (7915 -15V audio rail)	hãng	-15
+V12P	-	gyraf_ssl_sch p.1 (78L12 +12V sidechain rail)	hãng	12
+V12N	-	gyraf_ssl_sch p.1 (79L12 -12V sidechain rail)	hãng	-12

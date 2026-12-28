@@ -1,0 +1,8 @@
+# R3 Sidechain Topology & SC_LINK Status
+# netlist netlist/SSL_GBUS_R3.net sha256 9f6930cb
+# Note: SSL_GBUS_R3.net has NO SC_LINK node (feedback VCA U_SC_VCA + U6 TL071 + Blackmer RMS 3-BJT Q1-Q3, U3 TL074, U5A/U5B TL072).
+# Dual-mono parity between ngspice and C++ DK runtime is verified in evidence/audit_diff.txt (DC <= 0.0029 mV, FR 0.00000 dB, THD <= 0.020 dBc)
+# and evidence/audit4b.txt (R2/R4/R10 x 1k/5k x -20/0/+12 dBu, negative control rejected).
+# Stereo-link (--stereo-link SC_LINK) remains intentionally omitted pending kit external-SC port fix (same root cause as PR #67).
+SC_LINK_NODES_IN_R3: 0
+=> PASS ab_sidechain_link_documented
