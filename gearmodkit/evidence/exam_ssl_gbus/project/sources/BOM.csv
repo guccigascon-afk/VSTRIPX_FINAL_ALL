@@ -39,7 +39,8 @@ Q3,2N3904,Discrete 3-BJT Blackmer RMS feedback diode-connected transistor
 C_T,0.47u,Gyraf ssl.pdf p.1 tantalum timing capacitor (u47)
 R_BUF1,10k,2.048x buffer divider
 R_BUF2,10.48k,2.048x buffer feedback (6.1 mV/dB)
-R_THR_TOP,250k,Threshold divider from +12V (2.0V top of 50k pot)
+R_THR_TOP,2.26MEG,Threshold divider from +12V: puts the top of RV1 at the +20 dBu detector voltage (R3 detector is logarithmic; Gyraf 47K to +12V is for the linear detector)
+R_THR_BOT,237k,Threshold divider to 0V: puts the bottom of RV1 at the -20 dBu detector voltage (R3)
 RV1,50k,Gyraf ssl.pdf p.1/p.2 Threshold pot 50K LIN (-20 to +20 dB)
 R_RAT_M,10k,Ratio diff-amp inverting input
 R_RAT_FB,820k,Ratio 10:1 feedback (R3 feedback loop Av=82.0)
@@ -58,11 +59,18 @@ D3,1N4148,Gyraf ssl.pdf p.1 node C threshold clamp diode
 R_ATK,8.2k,Gyraf ssl.pdf p.1 SW3 Attack 1ms position
 C_REL,0.47u,Gyraf ssl.pdf p.1 SW4 Release tantalum capacitor (u47)
 R_REL,180k,Gyraf ssl.pdf p.1 SW4 Release 0.1s position
-R_CV_SUM,1k,CV summing resistor to VCA EC
-R_MK_TOP,550k,Makeup divider from -12V (-1.0V top of 50k pot)
+R_CV_IN,100k,"Gyraf ssl.pdf p.1 envelope into the CV TO VCA'S summer (120K*, 100K for a -50 mV/dB VCA)"
 RV2,50k,Gyraf ssl.pdf p.1/p.2 Makeup pot 50K LIN (0 to +20 dB)
-R_MK_SUM,100k,Makeup summing resistor to VCA EC
-R_EC_GND,100k,EC reference load
+R_MK_SUM,1.2MEG,"Makeup into the CV TO VCA'S summer: +12V x 100k/1.2M = 1.0 V = 20 dB, the panel legend (Gyraf 620K gives 38.7 dB at -50 mV/dB)"
+R_CV_FB,100k,Gyraf ssl.pdf p.1 CV TO VCA'S summer feedback 100K
+C_CV_FB,100p,Gyraf ssl.pdf p.1 CV TO VCA'S summer feedback 100P
+R_CV_OUT,100,Gyraf ssl.pdf p.1 CV TO VCA'S output 100R
+R_SCV_IN,100k,Gyraf ssl.pdf p.1 envelope into the CV TO SC.CTRL summer 100K
+R_SCV_FB,100k,CV TO SC.CTRL summer feedback (Gyraf 56K; equal to R_SCV_IN so both VCAs track in R3)
+C_SCV_FB,100p,Gyraf ssl.pdf p.1 CV TO SC.CTRL summer feedback 100P
+R_SCV_OUT,100,Gyraf ssl.pdf p.1 CV TO SC.CTRL output 100R
+C_SCV_LP,100n,Gyraf ssl.pdf p.1 CV TO SC.CTRL 100n low-pass filter capacitor
+U7,TL072,Gyraf ssl.pdf p.1 dual CV summer (pins 5-7 CV TO VCA'S; pins 1-3 CV TO SC.CTRL)
 R101,820,Gyraf ssl.pdf p.1 SW3 Attack 0.1ms (820R)
 R102,2.7k,Gyraf ssl.pdf p.1 SW3 Attack 0.3ms (2K7)
 R103,27k,Gyraf ssl.pdf p.1 SW3 Attack 3ms (27K)
@@ -92,7 +100,7 @@ SW5,SPST,Gyraf ssl.pdf p.1 Mains power switch
 C_SC_LP,1n,Sidechain FWR HF smoothing cap (15.9kHz pole matching Gyraf 100K||100P)
 C_CV_LP,100n,Gyraf ssl.pdf p.1 CV TO VCA 100n low-pass filter capacitor
 R_SC_VCA_IN,15k,Sidechain feedback VCA unity input resistor (R3)
-U_SC_VCA,DBX202C,"Gyraf ssl.pdf p.1 sidechain feedback VCA (ECP=EC, R3)"
+U_SC_VCA,DBX202C,"Gyraf ssl.pdf p.1 sidechain feedback VCA (ECP=EC_SC, R3)"
 R_SC_IV,15k,Sidechain VCA I-to-V feedback (R3)
 C_SC_IV,100p,Sidechain VCA I-to-V compensation (R3)
 R_SC_IV_GND,470,U6 TL071 non-inv bias (R3)
