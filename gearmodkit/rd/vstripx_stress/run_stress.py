@@ -177,7 +177,16 @@ def run_bin(
 
 
 def run_suite(selected: list[str] | None, skip_sanitizers: bool) -> dict[str, Any]:
-    targets = [m for m in MODELS if not selected or m["name"] in selected]
+    known = {m["name"] for m in MODELS}
+    if selected is not None:
+        unknown = sorted(set(selected) - known)
+        if unknown:
+            return {"pass": False, "count": 0, "models": [], "error": f"unknown model(s): {', '.join(unknown)}"}
+        targets = [m for m in MODELS if m["name"] in selected]
+    else:
+        targets = list(MODELS)
+    if not targets:
+        return {"pass": False, "count": 0, "models": [], "error": "no models selected"}
     results: list[dict[str, Any]] = []
     overall_ok = True
 
@@ -258,7 +267,7 @@ def run_suite(selected: list[str] | None, skip_sanitizers: bool) -> dict[str, An
         entry["pass"] = all(bool(v.get("pass", False)) for v in entry["lanes"].values())
         results.append(entry)
 
-    return {"pass": overall_ok, "count": len(results), "models": results}
+    return {"pass": overall_ok and len(results) > 0, "count": len(results), "models": results}
 
 
 def print_table(report: dict[str, Any]) -> None:
@@ -296,8 +305,11 @@ def main() -> int:
     ap.add_argument("--json-out", default="", help="Write JSON report to path")
     args = ap.parse_args()
 
-    selected = [x.strip() for x in args.models.split(",") if x.strip()] or None
+    selected = [x.strip() for x in args.models.split(",") if x.strip()] if args.models else None
     report = run_suite(selected, args.skip_sanitizers)
+    if "error" in report:
+        print(f"ERROR: {report['error']}", file=sys.stderr)
+        return 2
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(report, indent=2), encoding="utf-8")
     if args.json:
