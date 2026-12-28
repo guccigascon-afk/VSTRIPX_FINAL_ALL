@@ -11,7 +11,7 @@ from gmk.gate.validators import _validate_audit4b, _validate_cpu, _validate_plug
 def _emit_cfgs(lines):
     """0.16.30: every `// NAME: --set ... | M ..` config line of a `dk emit` header. It read only the first 60 lines, i.e. the first 4-5 configs of a product
     with a switch matrix (AB528: 18 configs, 11 lines each), so the release re-emit built a 4-config header and always differed."""
-    return [f'{n}={s}' for n, s in re.findall(r'^//\s*(\w+):\s*--set\s+(.*?)\s*\|\s*M\s', '\n'.join(lines), re.M)]
+    return [f'{n}={s}' for n, s in re.findall(r'^//\s*([\w.+-]+):\s*--set\s+(.*?)\s*\|\s*M\s', '\n'.join(lines), re.M)]
 
 def _regen_generated(root, cfg, netp):
     """0.16.2: a DSP header written by `gmk dk emit` is re-emitted from the netlist and compared line by line (line 2 = relative
@@ -166,12 +166,22 @@ def _sets_of(run):
             out[nm.group(1) if nm else ''] = dict(kv.split('=', 1) for kv in st.strip()[nm.end() if nm else 0:].split(',') if '=' in kv)
     return out
 
+def _no_comments(cpp): return re.sub(r'//[^\n]*|/\*.*?\*/', '', cpp, flags=re.S)
+
+def _product_cfgs(comp_model):
+    """`NAME=SET` of the configs of the product with this CompModel.h, from the dk emit header that it includes (another *_dk.h may be left there from an earlier --name)"""
+    d = os.path.dirname(comp_model); hs = [os.path.join(d, h) for h in re.findall(r'#\s*include\s*"([^"]*_dk\.h)"', _no_comments(read_text(comp_model)))]
+    hs = [h for h in hs if os.path.isfile(h)] or sorted(os.path.join(d, h) for h in os.listdir(d) if h.endswith('_dk.h'))      # none named: every one that is there, the one with the most configs counts
+    return max((_emit_cfgs(read_text(h).splitlines()) for h in hs), key=len, default=[])
+
 def _same_switches(cfg_set, ids, x):
-    """the switches of a product config (`SW1=HI,P1=0.5`) stand as in the os-pick settings x. Pots are left out: os-pick moves them itself."""
+    """the switches of a product config (`SW1=HI,P1=0.5`) stand as in the os-pick settings x; what one side does not name stands at its default, MID or 0.5. Pots are left out: os-pick moves them itself."""
     from gmk.core import setpos
     pot = lambda k: 'pot_' + re.sub(r'\W', '_', k[:-1] if k[-1:].isalpha() and len(k) > 2 and k[-2].isdigit() else k) in ids      # P1A, P1B are one knob, as in dk emit
-    same = lambda a, b: a is not None and (a.upper() == b.upper() or _pfloat(a) is not None and _pfloat(a) == _pfloat(b))
-    return all(same(setpos(x, k, set()), v) for k, v in (kv.split('=', 1) for kv in cfg_set.split(',') if '=' in kv) if not pot(k))
+    same = lambda a, b: a.upper() == b.upper() or _pfloat(a) is not None and _pfloat(a) == _pfloat(b)
+    here = dict(kv.split('=', 1) for kv in cfg_set.split(',') if '=' in kv); rest = lambda v: 'MID' if _pfloat(v) is None else '0.5'
+    at = lambda sets, k, v: next((w for w in [setpos(sets, k, set())] if w is not None), rest(v))
+    return all(same(at(x, k, v), v) for k, v in here.items() if not pot(k)) and all(same(at(here, k, v), v) for k, v in x.items() if not pot(k) and not any(setpos({k: v}, h, set()) is not None for h in here))
 
 def _ospick_misses(cfgs, ids, runs):
     """Names of the product's configs (`NAME=SET` of its dk emit header) whose switches stand in no `product: --set` line of these os-pick runs."""
@@ -182,7 +192,7 @@ def os_config_bad(comp_model, runs, cfgs, ids):
     """A product with one oversampling per config (`dk bridge --os-config`): each config runs at least at what os-pick asked for its switches; the names decide nothing.
     comp_model = text of CompModel.h, runs = the os-pick runs that count, cfgs = `NAME=SET` of the product's dk emit header, ids = its controls. -> [problems]"""
     if 'kOsCfg' not in comp_model: return []
-    m = re.search(r'kOsCfg\{\{([0-9]+(?:, [0-9]+)*)\}\};', comp_model); has = list(map(int, m.group(1).split(','))) if m else []
+    m = re.findall(r'kOsCfg\{\{([0-9]+(?:, [0-9]+)*)\}\};', _no_comments(comp_model)); has = list(map(int, m[0].split(','))) if len(m) == 1 else []
     if not has or len(has) != len(cfgs): return [f'CompModel.h: kOsCfg is not what dk bridge writes for {len(cfgs)} config(s): run `gmk.py dk bridge` again']
     out = []
     for (nm, st), v in zip((c.split('=', 1) for c in cfgs), has):
@@ -306,8 +316,8 @@ def _bridge_gate(root, net_sha=None, cur_dsp=None, ledger=''):
     elif k_os > max(use): bad.append(f'product kOs {k_os} > os-pick result {max(use)}: heavier than anyone can hear (dk bridge --os {max(use)})')      # 0.16.27: the product must be the lightest one
     from gmk.audit import product_controls
     fq = set(); ids, names = max((product_controls(os.path.dirname(os.path.dirname(c))) for c in cm), key=lambda x: len(x[1])); seen_cfg = set()      # the switch positions of the product
-    cfgs = max((_emit_cfgs(rd(h).splitlines()) for c in cm for h in glob.glob(os.path.join(glob.escape(os.path.dirname(c)), '*_dk.h'))), key=len, default=[])
-    for cf in cm: bad += os_config_bad(rd(cf), [t for _, t, _ in picks], [c for h in sorted(glob.glob(os.path.join(glob.escape(os.path.dirname(cf)), '*_dk.h')))[:1] for c in _emit_cfgs(rd(h).splitlines())], ids)
+    cfgs = max(map(_product_cfgs, cm), key=len)
+    for cf in cm: bad += os_config_bad(rd(cf), [t for _, t, _ in picks], _product_cfgs(cf), ids)
     miss = _ospick_misses(cfgs, ids, [t for _, t, _ in picks]) if picks and len(cfgs) > 1 else []
     if miss: bad.append(f'no os-pick that counts for config {", ".join(miss)} of the product (it has {len(cfgs)}): run it once for all: `gmk.py os-pick <the same arguments> --config "{";".join(cfgs)}"`')
     for f in project_files(root, 'audit4b*.txt'):

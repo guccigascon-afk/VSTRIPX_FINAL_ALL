@@ -356,7 +356,7 @@ def cmd_freeze(a):
         if stem == 'cpu':
             fresh, err = _rerun_cpu(cmdl, root, limit(fp), env=child_env, decisions=dec_arg)
             if err: bad.append(f'{bn}: {err}'); lines.append(f'{bn:44s} FAIL {err[:70]}'); continue
-            es = _validate_cpu(fresh, bn)
+            es = _validate_cpu(fresh, bn, on_disk=False)
             ov = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', old)]; nv = [float(x) for x in re.findall(r'([0-9.]+)\s*%\s*(?:CPU|@\s*\d+k)', fresh)]
             if not nv or len(nv) != len(ov): es.append(f'{bn} fresh run has {len(nv)} CPU rows, stored {len(ov)}')
             else:

@@ -102,6 +102,15 @@ class OsConfig(unittest.TestCase):
         self.assertEqual(bad([run], ['X=SW1=HI', 'Y=SW1=LO', 'Z=SW1=MID']), [], 'other names, the same switches')
         one = 'product: --set SW1=MID | --linearize - (Oracle: full circuit)\n=> os-pick: use --os 4 in dk bridge\n'; self.assertIn('C', ' '.join(bad([run, one])), 'a run of one position counts too')
         for t in (cm.replace('      // A, B, C', ''), cm.replace('// A, B, C', '// C, B, A')): self.assertEqual(bad([run], t=t), []); self.assertTrue(bad([run.replace('C : --os 2', 'C : --os 4')], t=t), 'the comment decides nothing')
+        two = 'config A : --os 8\nconfig B : --os 2\nproduct: --set A=SW1=MID,SW2=HI ; B=SW1=LO,SW2=LO | --linearize - (Oracle: full circuit)\n=> os-pick: use --os 8 in dk bridge\n'; cm2 = cm.replace('8, 2, 2', '8, 2')
+        self.assertIn('B', ' '.join(bad([two], ['A=SW2=HI', 'B=SW2=LO'], cm2)), 'SW1 is not named: it stands at MID, os-pick measured it at LO'); self.assertEqual(bad([two], ['A=SW2=HI', 'B=SW1=LO,SW2=LO'], cm2), [], 'a switch left out stands at MID')
+        fz = {'fz_dk.h': '// A: --set SW1=LO | M 3 states 1\n// B: --set SW1=HI | M 3 states 1\n', 'gz_dk.h': '// HI-Z: --set SW1=HI | M 3 states 1\n// LO.1: --set SW1=LO | M 3 states 1\n'}
+        with tempfile.TemporaryDirectory() as td:
+            from gmk.gate.bridge_gate import _product_cfgs
+            for n, x in (*fz.items(), ('CompModel.h', '// #include "fz_dk.h"\n#include "gz_dk.h"\n')):
+                with open(os.path.join(td, n), 'w', encoding='utf-8') as f: f.write(x)
+            self.assertEqual(_product_cfgs(os.path.join(td, 'CompModel.h')), ['HI-Z=SW1=HI', 'LO.1=SW1=LO'], 'the header that CompModel.h includes, not one left from an earlier name')
+        self.assertTrue(bad([run.replace('C : --os 2', 'C : --os 4')], t='// was kOsCfg{{8, 8, 8}};\n' + cm)); self.assertTrue(bad([run.replace('C : --os 2', 'C : --os 4')], t='/* kOsCfg{{8, 8, 8}}; */\n' + cm))
         for t in (cm.replace('8, 2, 2', '8, 2'), cm.replace('8, 2, 2', '8, 2, two'), cm.replace('kOsCfg{{8, 2, 2}}', 'kOsCfg = {8, 2, 2}')): self.assertTrue(bad([run], t=t), 'what the gate cannot read is no pass')
 
 
