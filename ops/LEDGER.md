@@ -1,9 +1,8 @@
 # GMK Live Ledger & Postmortem Lessons
 
-**Cập nhật:** 2026-12-28 17:10 NZDT  
-**HEAD `feat/v1-kit-and-vstripx`:** `45d5e7a` (13 PR đã merge ngày 28/12)  
-**Skill đã vá hôm nay:** `user:gmk-autopilot` nâng lên **v2.2** (vá bug `hooks/hooks/` và `--target` -> `--root`; 14/14 self-test `rc=0`).  
-**Control Tower cron (`Điều phối GMK Control Tower`):** Đã nâng cấp lên vòng lặp 4-tier Fill-the-Void tổng quát (0 hardcode số PR; PR thuần `ops/*.md` có `check_runs = 0` không phải chờ CI ảo).
+**Cập nhật:** 2026-12-28 19:52 NZDT  
+**HEAD `feat/v1-kit-and-vstripx`:** `9c8745a3` (18 PR đã merge ngày 28/12)  
+**Kiến trúc vận hành đã xác minh:** Tách vai cứng **Board2b (Thanh tra + Merge Gatekeeper `:00`/`:30`)** vs **Factory (Xưởng thi công T6/T7 `:15` + Same-Turn `+12m` `one_off` Relay)** vs **Claude (Core Runtime / Workflows)**. 0 đụng hàng, 4 PR liên tiếp (`#86`, `#83`, `#92`, `#84`) merge sạch trong ~2 giờ.
 
 ## 1. PR đã xả xong hôm nay (28/12)
 | PR | Nhánh | Merged SHA / Trạng thái | Ghi chú |
@@ -18,30 +17,34 @@
 | #76 | `fix/gate-evidence-origin` | Merged `7f94f6ec` | `#131/#136/#70` |
 | #79 | `feat/scan-curve-fit` | Merged `d0fade79` | `scan_curve.py` + `fit_curve.py` |
 | #85 | `fix/arsenal-sync-and-bans-v2` | Merged `4414274` | Bundle B: `tools.tsv`/`TOOLS.md` + danh sách cấm |
-| #88 | `docs/ops-system-of-record` | Merged `d201dbf` | 6 file `ops/` System of Record + Forensic Audit |
-| #89 | Tests repair | Merged `80cc5e2` | Repair two files that CI skips |
-| #87 | Scan reader fix | Merged `45d5e7a` | No decimal point seen is not no decimal point (rest of #79) |
+| #88 | `docs/ops-system-of-record` | Merged `d201dbf9` | 6 file `ops/` System of Record + Forensic Audit |
+| #89 | `fix/heavy-tests` | Merged `80cc5e2c` | Repair two files that CI skips |
+| #87 | `fix/scan-point-proof` | Merged `45d5e7a9` | No decimal point seen is not no decimal point |
+| #90 | `ops/LEDGER.md` & `ops/PLAN.md` sync | Merged `1afe099c` | Đồng bộ sổ vận hành |
+| #86 | `feat/gate-cpu-and-all-bo-qua-v2` | Merged `3b04ac52` | Fix `S4_dsp_product.md` `<= 2048 B` (`1959 B`), 3/3 CI GREEN |
+| #83 | `feat/op-solve` | Merged `b96ffe4a` | 3/3 CI GREEN + `clean` |
+| #92 | `fix/t7a-vdl-files-sha256` (Factory Vòng 1 — T7a-1) | Merged `80c80c16` | 3/3 CI GREEN + Fresh Verifier `[AUDIT-GO]` |
+| #84 | `feat/os-per-config` (Claude) | Merged `9c8745a3` | Per-config OS (`1176LN` R4/R20/OFF `2x` `12.9–32.9%`), 3/3 CI GREEN |
 
 ## 2. Bảng trạng thái sống các PR đang mở & Task T1–T8
 | Task | PR / Nhánh | Head SHA | CI thực tế | Mergeable | Owner | Verdict / Bước kế |
 |---|---|---|---|---|---|---|
-| **T1a** | **PR #85** (`fix/arsenal-sync-and-bans-v2`) | `4414274` | **3/3 CI GREEN** | **MERGED** | — | Đã merge vào `feat/v1-kit-and-vstripx` |
-| **T1b** | **PR #86** (`feat/gate-cpu-and-all-bo-qua-v2`) | `7a51773f` | Windows PASS, Linux `hph` PASS, **`selftest` FAIL Step 11** (`job/161451478863`) | `unstable` | Control Tower / Builder | **Root cause đã xác minh (`rc=1`):** `WP3 S4_dsp_product.md (<=2KB, 5 sections): FAIL sz=2187` (vượt `139 B` so với trần `<= 2048 B`). Cắt gọn `gearmodkit/kit/stages/S4_dsp_product.md` <= `2048 B` + `gmk.py manifest --update` |
-| **T2a** | **PR #83** (`feat/op-solve`) | `68a77d42` | **3/3 CI GREEN** | `dirty` (lệch `MANIFEST`) | Claude / Rebase | Rebase sau T1b -> merge |
-| **T2b** | **PR #84** (`feat/os-per-config`, 1176LN CPU `51% -> 20%`) | `47387f1c` | **3/3 CI GREEN** | `dirty` (lệch `MANIFEST`) | Claude / Rebase | Rebase sau T1b -> merge |
-| **T3** | **PR #78** (`feat/p21b-cpu-flat`) + **PR #69** (`rd/deep-solver-soul-fuzz`) | `2bc9c6ef` / `58bd3d66` | `#78`: 2/3 GREEN, `selftest` FAIL (kẹt `gmk_dk_runtime.h` 294 KB); `#69`: 3/3 GREEN | PARKED / Cấm raw-merge | Claude | Gộp C++ P1–P3 + `#69` 2A/2B/2D + post-merge `MANIFEST` Action |
-| **T4** | **PR #71** (`wip/exam-1176`, Wave 2) | `53413bd5` | **3/3 CI GREEN** | `dirty` | **Builder W2** | Đang chạy Fresh Refuting Verifier + sửa CPU 6 nấc + `freeze` -> `[AUDIT-GO wave=W2]` |
-| **T5** | **PR #67** (`wip/exam-ssl-gbus`, Wave 4) | `4a198da8` | `[AUDIT-REJECT]` | Thay mới | **Builder W4** | Đang dựng `SSL_GBUS_R3.net` (`feat/wave4-ssl-gbus-r3`) từ `#8131596723` -> `[AUDIT-GO wave=W4]` |
-| **T6** | Arsenal S0/S2/S5 catch-up | Chưa mở | — | — | **Builder Arsenal** | Chờ mở Builder Chat sau T1b |
-| **T7** | Kit Core (`χ²`, `Hypothesis`, `CURVE_TYPES`, `FILES_SHA256.json`, Forensic Audit debt) | Chưa mở | — | — | **Builder Core** | Chờ mở Builder Chat sau T2 |
-| **Bảo vệ** | **PR #2** (`feat/v1-kit-and-vstripx` -> `main`) | `45d5e7a` | Cấm chạm | Protected | — | Tuyệt đối không merge/đóng |
+| **T3 (Runtime)** | **PR #91** (`feat/block-solver`) | `f360db39` | **3/3 CI GREEN** (`hph`, Win, `selftest`) | `dirty` (lệch `MANIFEST` sau `#84`) | Claude | Rebase `MANIFEST` lên `9c8745a3` -> Board2b squash-merge ngay (SSL 15 kHz CPU `80.7% -> 40.0%`). |
+| **T3 (Infra — `[PRIORITY-1]`)** | Post-merge `MANIFEST` GitHub Action | Chưa mở | — | — | Claude | Yêu cầu triển khai ngay sau PR `#91` để dứt điểm nút cổ chai tuần tự `kit/MANIFEST`. |
+| **T7a-2** | `fix/t7a-resource-warning-unclosed-files` | `b8606a3c` (local `[AUDIT-GO]`) | Chờ push + CI | Đang thu hoạch | Factory | Factory đang chạy nhịp `:15` để rebase `MANIFEST`, đẩy PR và nối sang Nhánh B. |
+| **T4 (Wave 2)** | **PR #71** (`wip/exam-1176`) | `53413bd5` | `[NO-GO wave=W2]` | `dirty` | Chờ sau `#91` | Probe độc lập chứng minh block-solver không giảm CPU 1176LN; dùng `#84` (`2x` cho R4/R20/OFF) + `os-pick --linearize` (`Q8`) hoặc thuật toán Newton mới cho `ALL (8x)`. |
+| **T5 (Wave 4)** | `feat/wave4-ssl-gbus-r3` (thay PR #67) | `[SUBAGENT-TIMEOUT]` | — | Dọn zombie | Factory / Builder mới | Worker monolithic W4 im lặng `> 3h` đã chốt `[SUBAGENT-TIMEOUT]`. Tách sẵn thành **3 lát nguyên tử `<= 15 phút`** chạy sau khi PR `#91` merge: (1) `targets.tsv` + attack `0.1 ms` probe; (2) `SC_LINK` + `audit-diff`/`audit-4b`; (3) `check --release` + `freeze`. |
+| **T6 / T7b** | Arsenal Catch-up & Kit Core (`Profile χ² CI`, `Hypothesis`, `CURVE_TYPES`) | Backlog | — | — | Factory | Kéo tuần tự theo `ops/PLAN.md` sau `T7a-2`. |
+| **Parked** | **PR #78** (`2bc9c6ef`), **PR #69** (`58bd3d66`), **PR #67** (`4a198da8`) | — | Parked / Reject | — | — | Giữ nguyên tham khảo, không raw-merge. |
+| **Bảo vệ** | **PR #2** (`feat/v1-kit-and-vstripx` -> `main`) | `9c8745a3` | Cấm chạm | Protected | — | Tuyệt đối không merge/đóng. |
 
-## 3. Bài học vận hành & Bẫy nền tảng đã xác minh hôm nay (Cấm lặp lại)
-1. **F1 — `send_message` tước quyền subagent:** Không bao giờ dùng `send_message` gọi chat khác để chạy subagent; mỗi chat tự chạy hoặc tự đặt lịch trong chính phiên của nó.
-2. **F2 — Subagent wakeup mất `@GitHub MCP Server`:** Sau khi subagent xong, nếu cần đẩy GitHub mà mất MCP, nối 1 `one_off` `+2 phút` (hoặc nhờ user tag `@GitHub MCP Server`).
-3. **F3 — Đụng hàng `MANIFEST` gây bão `dirty`:** Tối đa **1 PR chạm `kit/MANIFEST` mở cùng lúc**; tách các file vận hành vào `ops/` (không nằm trong `MANIFEST`) để 0 bao giờ conflict. PR thuần `ops/*.md` có `check_runs = 0` (`ci.yml` không chạy trên `ops/`), không chờ CI ảo.
-4. **F4 — Trần kích thước & quyền MCP:** File `> 290 KB` (`gmk_dk_runtime.h` = 294.7 KB) không đẩy qua MCP `push_files` (chia nhỏ <= 60 KB/lần đẩy cho file thường; file >290 KB bàn giao Claude hoặc Actions auto-bundle); `.github/workflows/*` luôn bị `403 workflow` trên MCP.
-5. **F5 — Lịch cron hàng giờ hay trượt nhịp, `one_off` nổ chuẩn:** Cron `:00/:15/:45` đã trượt nhịp đồng loạt lúc 11:45–12:15 và 15:00 NZDT. Không mở nhiều cron song song; chỉ giữ 1 Control Tower (`Quản Lý 2`), còn việc nặng chạy trực tiếp qua Builder Chat + subagent song song.
-6. **F6 — Chống mất trí nhớ sau compaction:** Không bao giờ lưu plan/trạng thái chỉ trong lịch sử chat. Mọi Task, SHA, Verdict phải cập nhật vào `ops/LEDGER.md` + Issue `#62` (`<!-- GMK_STATE_V1 -->`).
-7. **F7 — Luật bằng chứng thô:** Mọi kết luận PASS/merged/diff phải trích raw SHA, URL, hoặc `rc=0` của chính lượt chạy đó; luôn chạy `git diff --stat <local_sha> FETCH_HEAD` xác nhận `0 B` sau khi push MCP (đã bắt sống 1 ký tự lệch `MANIFEST` trên PR `#86` nhờ luật này).
-8. **F8 — Bẫy `push_files` lên nhánh PR đã merge & xóa:** Nếu nhánh PR đã bị xóa sau khi merge (ví dụ `docs/ops-system-of-record` sau `#88`), `push_files` sẽ tự tạo lại nhánh mới từ nhánh mặc định `main` (`d6085a1`, lệch gốc với `feat/v1-kit-and-vstripx`, ví dụ commit rác `09a7e969`). Luôn gọi `create_branch(from_branch="feat/v1-kit-and-vstripx")` trước khi push file mới.
+## 3. Bài học vận hành & Bẫy nền tảng đã xác minh (Cấm lặp lại)
+1. **F1 — `send_message` tước quyền subagent:** Không bao giờ dùng `send_message` gọi chat khác để chạy subagent; mọi phản hồi kỹ thuật đi qua Issue `#62`.
+2. **F2 — Subagent wakeup mất `@GitHub MCP Server`/shell:** Khắc phục tận gốc bằng **Luật Same-Turn `+12m` `one_off` Relay** (kẹp `one_off` `+12 phút` ngay trong lượt gọi subagent/mở PR để thu hoạch bằng full MCP+shell).
+3. **F3 — Đụng hàng `MANIFEST` gây bão `dirty`:** Tối đa **1 PR Gemini chạm `kit/MANIFEST` mở cùng lúc**; tách file vận hành vào `ops/` (0 CI, merge ngay); dứt điểm tận gốc bằng **post-merge `MANIFEST` GitHub Action** (Claude `[PRIORITY-1]`).
+4. **F4 — Trần kích thước & quyền MCP:** File `<= 60 KB`/lần `push_files`; file `> 290 KB` (`gmk_dk_runtime.h`) và `.github/workflows/*` (`403 workflow`) bàn giao Claude.
+5. **F5 — Cron hàng giờ trôi 15–27 phút, `one_off` nổ chuẩn `< 10 giây`:** Cron `:00`/`:15`/`:30` chỉ là lưới an toàn; mọi mốc nối nhịp gấp dùng `one_off` (đã lọc trùng). Không gọi `update_time_based` lên lịch đang chạy ổn (gây reset timer).
+6. **F6 — Chống mất trí nhớ sau compaction:** Mọi Task, SHA, Verdict ghi vào `ops/LEDGER.md` + Issue `#62` (`<!-- GMK_STATE_V1 -->`).
+7. **F7 — Luật bằng chứng thô:** Mọi kết luận PASS/merged/diff phải kèm raw SHA, URL, `rc=0`, và `git diff --stat <local_sha> FETCH_HEAD` = `0 B`.
+8. **F8 — Bẫy `push_files` lên nhánh PR đã xóa:** Luôn gọi `create_branch(from_branch="feat/v1-kit-and-vstripx")` trước khi push file mới.
+9. **F9 — Luật Atomic Subagent Timebox (`<= 15 phút` / `[SUBAGENT-TIMEOUT]`):** Cấm thả worker monolithic chạy nhiều giờ (như `Builder W4` treo `> 3h`). Mỗi subagent chỉ chạy 1 bước nguyên tử `<= 15 phút`; im lặng `> 45 phút` mặc định đánh `[SUBAGENT-TIMEOUT]` và cắt lát chạy lại.
