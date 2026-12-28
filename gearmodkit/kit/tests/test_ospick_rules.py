@@ -144,7 +144,7 @@ def main():
     say(_r_eq.returncode != 0 and 'not both' in (_r_eq.stdout + _r_eq.stderr), f'T1.5 --dbfs=-18 --levels=0 parsed via = form: rc={_r_eq.returncode}')
     # T1.5(i) behavioral RED->GREEN: oracle_runs must include (sig_idx, level, sample_idx, failed_count) when Oracle fails
     try:
-        def _mock_emit(_gmk, _net, _opt, d):
+        def _mock_emit(_gmk, _net, _opt, d, **_k):
             open(os.path.join(d, 'orc_dk.h'), 'w', encoding='utf-8').write('// nl ports 2\n')
             return subprocess.CompletedProcess([], 0, '', '')
         def _mock_run(_cmd, **_kw):
