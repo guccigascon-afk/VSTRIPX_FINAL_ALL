@@ -63,7 +63,7 @@ class Knobs(unittest.TestCase):
         """The threshold of a clipper ganged with a little load: 0.2 dB quieter at small level, 4 dB louder at full scale. The second is what the knob is for."""
         net = '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 1M 1=OUT 2=0V\nD1 D DX A=OUT K=T\nR7 R 18k 1=OUT 2=T2\nP1A POT 1k HI=VP W=T LO=0V\nP1B POT 10k HI=T2 W=0V LO=0V\n'
         l = self.line(self.bridge(net, '--set', 'P1=0.5', '--vfs-in', '3', rail='VP\t-\trail\tUNVERIFIED\t5\n'), 'P1')
-        self.assertIn('=> up is quieter at small level, but louder on loud input', l)
+        self.assertIn('=> up changes little from end to end at small level, but louder on loud input', l)
 
     def test_a_position_that_oscillates_is_said(self):
         """A Wien bridge: gain 7 at one end (it whistles by itself, any gain figure is meaningless), 1 at the other."""
@@ -94,6 +94,10 @@ class Knobs(unittest.TestCase):
     def test_every_knob_once_and_the_name_the_user_gave(self):
         net = UP.replace('LO=0V', 'LO=B') + 'P2A POT 10k HI=B W=0V LO=0V\nP2B POT 10k HI=OUT W=X LO=X\nR5 R 10k 1=X 2=0V\n'
         o = self.bridge(net, '--set', 'P1=0.5,P2=0.5', '--names', 'P1=Volume'); self.assertIn('(Volume)', self.line(o, 'P1')); self.line(o, 'P2')
+
+    def test_a_knob_that_hardly_moves_is_not_called_louder(self):
+        """SSL R3 Makeup: 0.1 dB where the BOM says 0 to +20 dB. "Louder" would have hidden it."""
+        l = self.line(self.bridge('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 10k 1=OUT 2=X\nP1 POT 4k HI=X W=0V LO=0V\n', '--set', 'P1=0.5'), 'P1'); self.assertIn('=> up changes little', l)
 
     def test_no_knob_no_line_and_off(self):
         self.assertNotRegex(self.bridge(UP.replace('P1 POT 10k HI=A W=OUT LO=0V', 'R9 R 1k 1=A 2=OUT')), r'(?m)^knob')

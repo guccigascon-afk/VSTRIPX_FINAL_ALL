@@ -44,10 +44,11 @@ def _verdict(g):
     d = [b - a for a, b in zip(g[0], g[2])]; big = max(map(abs, d)); swing = max(max(c) - min(c) for c in zip(*g))
     if swing < SAME_DB: return ''
     way = 'is louder' if d[0] > 0 else 'is quieter'; one = min(d) > 0 or max(d) < 0; low = min(abs(x) for x in d)
-    if one and low >= max(0.5 * big, SAME_DB): t = way
+    if big < HEARD_DB: t = 'changes little from end to end'
+    elif one and low >= 0.5 * big: t = way
     elif one and low >= max(HEARD_DB, 0.2 * big): t = f'{way}, most of all in the {FREQS[max(range(len(d)), key=lambda k: abs(d[k]))][2]}'
     else:
-        t = 'gives ' + ', '.join(f'{"more" if x > 0 else "less"} {band}' for x, (_, _, band) in zip(d, FREQS) if abs(x) >= max(HEARD_DB, 0.2 * big)) if big >= HEARD_DB else 'changes little from end to end'
+        t = 'gives ' + ', '.join(f'{"more" if x > 0 else "less"} {band}' for x, (_, _, band) in zip(d, FREQS) if abs(x) >= max(HEARD_DB, 0.2 * big))
     turn = any(g[1][k] > max(g[0][k], g[2][k]) + HEARD_DB or g[1][k] < min(g[0][k], g[2][k]) - HEARD_DB for k in range(len(FREQS)))
     return f'up {t}' + (', but not one way: the middle lies outside both ends' if turn else '')
 
