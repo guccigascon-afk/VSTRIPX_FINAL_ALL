@@ -9,6 +9,10 @@ SAME = re.compile(r'^PLUGIN = ENGINE to the last bit: ([1-9]\d*) settings of [1-
 
 KNOBS = re.compile(r'^KNOBS do what their names say: (?:\w+, )*bypass, [1-9]\d* settings away from the defaults$', re.M)      # E1 H5: Drive, Output and Mix were measured at their defaults only
 
+TORTURE = re.compile(r'^DAW TORTURE: (?:[4-9]|[1-9]\d+) session\(s\) of 24 step\(s\), [1-9]\d* mode\(s\): clean$', re.M)      # what wrapper_check.py runs, not less
+
+def torture_sha(): return hashlib.sha256(read_text(os.path.join(KIT, 'tools', 'extra', 'daw_torture.cpp')).encode('utf-8')).hexdigest()[:8]
+
 def how_to(root, juce=None, dsp='dsp'):
     """The command that writes evidence/wrapper.txt, as it runs from the folder of the project"""
     return f'{tool_cmd(root, "extra/wrapper_check.py")} {shlex.quote(dsp)} --juce {shlex.quote(juce) if juce else "<JUCE>"} --save evidence/wrapper.txt'
@@ -20,6 +24,8 @@ def _validate_wrapper(body, bn):
     errs = [f'{bn} {l}' for l in re.findall(r'^(?:FAIL |=> FAIL).*', body, re.M)]
     if not SAME.search(body): errs.append(f'{bn} has no `PLUGIN = ENGINE` line')
     if not KNOBS.search(body): errs.append(f'{bn} has no `KNOBS do what their names say` line (Drive, Output, Mix and Bypass away from their defaults)')
+    if not TORTURE.search(body): errs.append(f'{bn} has no `DAW TORTURE: ... clean` line (stop/play, rate and mode changes, NaN; tools/extra/daw_torture.py)')
+    elif not re.search(rf'^# daw_torture sha256 {torture_sha()}$', body, re.M): errs.append(f'{bn} was not made with the daw_torture.cpp of this kit')
     if not re.search(r'^# callback_rt \(rc 0\)$', body, re.M): errs.append(f'{bn} callback_rt did not end with rc 0')
     if not re.search(rf'^# callback_rt sha256 {harness_sha()}$', body, re.M): errs.append(f'{bn} was not made with the callback_rt.cpp of this kit')
     if not re.search(r'^=> PASS\s*\Z', body, re.M): errs.append(f'{bn} does not end with => PASS')
