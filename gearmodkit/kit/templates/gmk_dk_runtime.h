@@ -295,6 +295,14 @@ HWY_AFTER_NAMESPACE();
 #ifndef GMK_DEV_MASK
 #define GMK_DEV_MASK 0xFFFu
 #endif
+#ifndef GMK_DK_PORT_BLOCKS
+#define GMK_DK_PORT_BLOCKS 1
+#endif
+#if GMK_DK_PORT_BLOCKS && !defined(GMK_DK_NV_ONLY)
+#define GMK_PORT_BLOCKS_ON 1
+#else
+#define GMK_PORT_BLOCKS_ON 0
+#endif
 #ifndef GMK_DK_ENABLE_GAIN_AT
 #define GMK_DK_ENABLE_GAIN_AT 0
 #endif
@@ -1461,6 +1469,12 @@ public:
         for (auto& st : subStages) st.setEc(ec);
     }
     double dcOutOffset() const noexcept { return dcOutOff; }
+    int portBlocks() const noexcept {                                       // blocks the port equations are solved in (03b_port_blocks.h); 0 = one dense system
+#if GMK_PORT_BLOCKS_ON
+        if (blkOn && blkGood) return int(blkSub.size());
+#endif
+        return 0;
+    }
     void setRtMode(bool on) noexcept {
         rtMode = on;
         for (auto& st : subStages) st.setRtMode(on);
@@ -1559,7 +1573,9 @@ public:
                 case 5: curv[k] = 2.0 * p[0] / p[1]; curv[k + 1] = 2.0 / p[3]; break;
                 case 10: curv[k] = 2.0 / p[1]; break;
                 case 6: curv[k] = 1.0 / (p[1] * VT); break;
-                case 7: curv[k] = curv[k + 1] = std::log(10.0) / (20.0 * p[0]); break;
+                case 7: {                                                     // the two ports only read (input current x r_in, EC): what a step leaves over is output CURRENT. In volts on a 10k I/V
+                    const double al = std::log(10.0) / (20.0 * p[0]), im = p[2] > 0.0 ? p[2] : 1e-3, rv = 4e4;     // resistor, gain up to 4: 4e4 im ((dv0 / (r_in im))^2 + (al dv1)^2); tanh(iraw / im) included
+                    curv[k] = std::max(al, rv / (p[1] * p[1] * im)); curv[k + 1] = std::max(al, rv * im * al * al); break; }
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
                 case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
@@ -1608,6 +1624,7 @@ public:
         dcok = dc();
         dcStale = false;
         precomputeSmwAnchors();
+        blkSetup();
         tblSetup();
     }
 
@@ -1625,6 +1642,9 @@ public:
         if (hasChain) { for (auto& st : subStages) st.resetStatesToDC(); return; }
         s = sdc;
         v = vdc; ++tkGen;
+#if GMK_PORT_BLOCKS_ON
+        blkLive = false;
+#endif
         vprev = vdc; vpp = vdc; pinOk = false; errEx = errTan = 0.0;
         for (size_t i = 0; i < dev.size(); ++i)
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
@@ -2067,20 +2087,65 @@ private:
 #else
         switch (nv) {
             case 1: luSolveN<1>(b); break; case 2: luSolveN<2>(b); break; case 3: luSolveN<3>(b); break; case 4: luSolveN<4>(b); break;
-            case 5: luSolveN<5>(b); break; case 6: luSolveN<6>(b); break; case 7: luSolveN<7>(b); break; case 8: luSolveN<8>(b); break; case 9: luSolveN<9>(b); break; case 10: luSolveN<10>(b); break; case 12: luSolveN<12>(b); break; default: luSolveN<0>(b);
+            case 5: luSolveN<5>(b); break; case 6: luSolveN<6>(b); break; case 7: luSolveN<7>(b); break; case 8: luSolveN<8>(b); break;
+            case 9: luSolveN<9>(b); break; case 10: luSolveN<10>(b); break; case 11: luSolveN<11>(b); break; case 12: luSolveN<12>(b); break;
+            case 13: luSolveN<13>(b); break; case 14: luSolveN<14>(b); break; case 15: luSolveN<15>(b); break; case 16: luSolveN<16>(b); break;
+            default: luSolveN<0>(b);
         }
 #endif
     }
+    void wiMul(const double* __restrict x, double* __restrict y) const noexcept {
+#if defined(GMK_KMT_AVX2)
+        if (hasAvx2 && nv >= 1 && nv <= 16) {
+            switch (nv) {
+                case 1: gemvT_N_avx2<1>(WiT, x, y); return; case 2: gemvT_N_avx2<2>(WiT, x, y); return;
+                case 3: gemvT_N_avx2<3>(WiT, x, y); return; case 4: gemvT_N_avx2<4>(WiT, x, y); return;
+                case 5: gemvT_N_avx2<5>(WiT, x, y); return; case 6: gemvT_N_avx2<6>(WiT, x, y); return;
+                case 7: gemvT_N_avx2<7>(WiT, x, y); return; case 8: gemvT_N_avx2<8>(WiT, x, y); return;
+                case 9: gemvT_N_avx2<9>(WiT, x, y); return; case 10: gemvT_N_avx2<10>(WiT, x, y); return;
+                case 11: gemvT_N_avx2<11>(WiT, x, y); return; case 12: gemvT_N_avx2<12>(WiT, x, y); return;
+                case 13: gemvT_N_avx2<13>(WiT, x, y); return; case 14: gemvT_N_avx2<14>(WiT, x, y); return;
+                case 15: gemvT_N_avx2<15>(WiT, x, y); return; case 16: gemvT_N_avx2<16>(WiT, x, y); return;
+                default: break;
+            }
+        }
+#endif
+        const double* __restrict W = Wi.data();
+        for (int i = 0; i < nv; ++i) {
+            double a = 0.0;
+            for (int j = 0; j < nv; ++j) a += W[size_t(i) * size_t(nv) + size_t(j)] * x[j];
+            y[i] = a;
+        }
+    }
     inline void solveNonlinearStep() noexcept {
+#if GMK_PORT_BLOCKS_ON
+        if (blkOn && blkGood) {
+            if (blkSolve()) return;
+            ++blkFallbacks; blkLive = false; luValid = false; pinOk = false;     // dense solver for this sample, from the last solution
+        }
+#endif
+        solvePorts();
+        advanceDevices();
+    }
+    void solvePorts() noexcept {
         // 0.16.25: first guess of the sample. Extrapolation of the last 3 solutions is free and exact enough on slow signals. When it is not (fast or clipped
         // signal: the estimate after one Newton step is above the tolerance), solve the last LU for the known change of the port sources instead: it costs one
         // substitution and saves 1-3 device evaluations (MP573 at 96 kHz: -42 % instructions at clip, -15 % at 15 kHz). Only the start moves, not the solution.
         bool tang = false;
         for (int q = 0; q < nv; ++q) vEx[q] = kStepTol > 0.0 ? 3 * (v[q] - vprev[q]) + vpp[q] : 2 * v[q] - vprev[q];
         if (kStepTol > 0.0 && luValid && pinOk && 0.5 * errEx > kStepTol && errTan <= errEx) {
-            for (int q = 0; q < nv; ++q) vTan[q] = pinPrev[q] - pin[q];              // Jlu = -(I + Km J)
-            luSolve(vTan.data());
-            tang = true; for (int q = 0; q < nv; ++q) tang &= std::isfinite(vTan[q] += v[q]);
+            if (wiOk) {
+                for (int q = 0; q < nv; ++q) dRef[q] = pinPrev[q] - pin[q];
+                wiMul(dRef.data(), vTan.data());
+            } else {
+                for (int q = 0; q < nv; ++q) vTan[q] = pinPrev[q] - pin[q];              // Jlu = -(I + Km J)
+                luSolve(vTan.data());
+            }
+            tang = true;
+            for (int q = 0; q < nv; ++q) {
+                const double vtq = (vTan[q] += v[q]);
+                tang &= std::isfinite(vtq) && std::fabs(vtq) < 1e5;
+            }
         }
         for (int q = 0; q < nv; ++q) { vn[q] = tang ? vTan[q] : vEx[q]; vpp[q] = vprev[q]; vprev[q] = v[q]; pinPrev[q] = pin[q]; }
         pinOk = true;
@@ -2105,6 +2170,8 @@ private:
         errEx += 0.25 * (eE + 1e-30 - errEx);                                  // + 1e-30: the average of an exact guess stays above the denormal range
         if (tang) errTan += 0.25 * (eT + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;      // an unused guess is tried again after a while
         if (!curOk) eval(v.data(), cur.data(), nullptr);
+    }
+    void advanceDevices() noexcept {                                       // device memory, once per sample
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)
@@ -3176,6 +3243,121 @@ private:
     double Du = 0, Ddc = 0;
 
     // SMW low-rank pot update state (preallocated in prepare())
+#if GMK_PORT_BLOCKS_ON
+    // Port blocks: v + Km i(v) = p is one system of nv equations, but Km seldom couples every device to every other. Behind an op-amp output a voltage goes on and nothing comes back (SSL G-Bus:
+    // rectifier -> log -> timing -> threshold -> VCA). Take the graph "port l moves port q", |Km(q,l)| / |Km(l,l)| = volts at q per volt at l however hard the device conducts; its strongly connected
+    // groups, in topological order, are solved one after the other, each by this same Newton at its own size with its own iteration count. (The undirected graph is one piece: the rejected
+    // `nldecompose`.) Only for groups that send back nothing: a return path of 1e-6 (1176LN output pair) was tried with predicted currents and repeated sweeps, right to -120 dB but slower than the
+    // dense solver. And only when no group is over half the ports: below that the dense AVX2 kernels win. A block that fails leaves the sample to the dense solver.
+    // Structure is found in prepare(); the audio thread allocates nothing.
+    static constexpr double kBlkLink = 1e-12;
+    static constexpr int kBlkMinPorts = 6;
+    std::vector<Model> blkSub;
+    std::vector<int> blkPerm, blkAt;                              // ports in solving order; first place of each block, then nv
+    std::vector<double> blkK, blkRem;                             // Km in that order (column-major); port sources less the blocks already solved
+    bool blkOn = false, blkGood = false, blkLive = false, blkState = false;
+    long blkFallbacks = 0;
+
+    double blkRatio(const std::vector<double>& Kx, int q, int l) const noexcept {
+        double d = std::fabs(Kx[size_t(l * nv + l)]), top = 0.0; const double a = std::fabs(Kx[size_t(q * nv + l)]);
+        for (int i = 0; i < nv; ++i) top = std::max(top, std::fabs(Kx[size_t(i * nv + l)]));
+        if (d < 1e-9 * top) d = top;                                           // a port no current of its own can move (op-amp and VCA outputs): its largest effect anywhere
+        return a > 0.0 ? a / d : 0.0;
+    }
+
+    void blkSetup() {
+        blkOn = false; blkSub.clear();
+        if (nv < kBlkMinPorts || linReady || tkp.on) return;
+        const size_t n = size_t(nv); std::vector<char> to(n * n, 0);
+        auto mark = [&](const std::vector<double>& Kx) { for (int q = 0; q < nv; ++q) for (int l = 0; l < nv; ++l) if (!(blkRatio(Kx, q, l) <= kBlkLink)) to[size_t(q) * n + size_t(l)] = 1; };
+        mark(Km); for (int a = 0; a < nAnchors; ++a) mark(anchors[a].Km0);      // pots elsewhere: links open there too
+        for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) to[size_t(q) * n + size_t(l)] = 1;   // ports of one device stay together
+        for (size_t k = 0; k < n; ++k) for (size_t i = 0; i < n; ++i) if (to[i * n + k]) for (size_t j = 0; j < n; ++j) to[i * n + j] |= to[k * n + j];
+        std::vector<int> grp(n, -1); int ng = 0;
+        for (size_t i = 0; i < n; ++i) if (grp[i] < 0) { for (size_t j = i; j < n; ++j) if (j == i || (to[i * n + j] && to[j * n + i])) grp[j] = ng; ++ng; }
+        for (size_t i = 0; i < n; ++i) if (2 * std::count(grp.begin(), grp.end(), grp[i]) > nv + 1) return;
+        std::vector<char> done(size_t(ng), 0); blkPerm.clear(); blkAt.assign(1, 0);
+        for (int step = 0; step < ng; ++step) for (int g = 0; g < ng; ++g) if (!done[size_t(g)]) {                       // next group that only finished groups drive
+            bool ready = true;
+            for (size_t i = 0; i < n; ++i) if (grp[i] == g) for (size_t j = 0; j < n; ++j) if (to[i * n + j] && grp[j] != g && !done[size_t(grp[j])]) ready = false;
+            if (!ready) continue;
+            for (int i = 0; i < nv; ++i) if (grp[size_t(i)] == g) blkPerm.push_back(i);
+            blkAt.push_back(int(blkPerm.size())); done[size_t(g)] = 1; break;
+        }
+        blkState = false;
+        blkSub.resize(size_t(ng));
+        for (int b = 0; b < ng; ++b) blkSub[size_t(b)].blkInit(*this, &blkPerm[size_t(blkAt[size_t(b)])], blkAt[size_t(b) + 1] - blkAt[size_t(b)]);
+        for (int b = 0; b + 1 < ng; ++b) for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
+        for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6;
+        blkK.assign(n * n, 0.0); blkRem.assign(n, 0.0);
+        blkOn = true; blkFallbacks = 0; blkSync();
+    }
+
+    void blkInit(const Model& P, const int* ports, int m) {                    // this Model = the ports `ports` of P, only the parts Newton uses
+        c = P.c; nv = m; ns = 0; M = 0; fs = P.fs; hasAvx2 = P.hasAvx2; rtMode = P.rtMode;
+        const size_t n = size_t(m); std::vector<int> at(size_t(P.nv), -1);
+        for (int i = 0; i < m; ++i) at[size_t(ports[i])] = i;
+        dev.clear(); for (const auto& d : P.dev) if (at[size_t(d.k)] >= 0) { dev.push_back(d); dev.back().k = at[size_t(d.k)]; }
+        blk.resize(n); bsz.resize(n); vcrit.resize(n); curv.resize(n);
+        for (size_t i = 0; i < n; ++i) { const size_t p = size_t(ports[i]); blk[i] = at[size_t(P.blk[p])]; bsz[i] = P.bsz[p]; vcrit[i] = P.vcrit[p]; curv[i] = P.curv[p]; }
+        for (auto* x : {&v, &vn, &vprev, &vpp, &vJ, &vEx, &vTan, &vsave, &pin, &pinPrev, &cur, &dv, &dRef, &rRef, &invd}) x->assign(n, 0.0);
+        for (auto* x : {&Km, &Ji, &Jf, &Jlu, &Wi, &WiK}) x->assign(n * n, 0.0);
+        gtmp.assign(n + 8, 0.0); gtmp2.assign(n + 8, 0.0); jpiv.assign(n, 0);
+    }
+
+    void blkSync() noexcept {                                                  // Km moved (pot, rate)
+        if (!blkOn) return;
+        const int n = nv, nb = int(blkSub.size()); bool good = true;
+        for (int b = 0; b < nb; ++b) for (int l = blkAt[size_t(b)]; l < blkAt[size_t(b) + 1]; ++l) for (int q = 0; q < n; ++q) {
+            const int pq = blkPerm[size_t(q)], pl = blkPerm[size_t(l)]; blkK[size_t(l * n + q)] = Km[size_t(pq * n + pl)];
+            if (q < blkAt[size_t(b)]) good &= blkRatio(Km, pq, pl) <= kBlkLink;                         // a pot opened a way back: dense until it closes
+        }
+        for (int b = 0; b < nb; ++b) {
+            Model& S = blkSub[size_t(b)]; const int o = blkAt[size_t(b)], m = S.nv;
+            for (int q = 0; q < m; ++q) for (int l = 0; l < m; ++l) S.Km[size_t(q * m + l)] = blkK[size_t((o + l) * n + o + q)];
+            S.syncKmT(); S.luValid = false;
+        }
+        if (good != blkGood) blkLive = false;
+        blkGood = good;
+    }
+
+    void blkSeed() noexcept {                                                  // voltages were moved elsewhere (reset, dense step)
+        for (size_t b = 0; b < blkSub.size(); ++b) {
+            Model& S = blkSub[b]; const int o = blkAt[b];
+            for (int q = 0; q < S.nv; ++q) { const size_t i = size_t(q), p = size_t(blkPerm[size_t(o + q)]); S.v[i] = v[p]; S.vprev[i] = vprev[p]; S.vpp[i] = vpp[p]; }
+            S.luValid = false; S.pinOk = false; S.errEx = S.errTan = 0.0; S.keepWait = 0; S.keepBack = 1; S.keepHits = 0;
+        }
+        if (blkState) blkDevState(true);
+        blkLive = true;
+    }
+    void blkDevState(bool down) noexcept {                                     // hysteresis and opto memory: this Model <-> its blocks
+        for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6)
+            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) for (int j : {2, 4, 10, 14}) (down ? s_.p[j] : d.p[j]) = down ? d.p[j] : s_.p[j];
+    }
+
+    bool blkSolve() noexcept {
+        if (!blkLive) blkSeed();
+        const int n = nv, nb = int(blkSub.size()); double* __restrict rem = blkRem.data(); long itMax = 0;
+        for (int q = 0; q < n; ++q) rem[q] = pin[size_t(blkPerm[size_t(q)])];
+        for (int b = 0; b < nb; ++b) {
+            Model& S = blkSub[size_t(b)]; const int o = blkAt[size_t(b)], m = S.nv; const long f0 = S.fails, i0 = S.iters;
+            for (int q = 0; q < m; ++q) S.pin[size_t(q)] = rem[o + q];
+            S.solvePorts();
+            if (S.fails != f0) return false;
+            itMax = std::max(itMax, S.iters - i0);
+            for (int l = 0; l < m; ++l) { const double x = S.cur[size_t(l)]; const double* __restrict k = &blkK[size_t((o + l) * n)]; for (int q = o + m; q < n; ++q) rem[q] -= k[q] * x; }
+        }
+        for (int b = 0; b < nb; ++b) { const Model& S = blkSub[size_t(b)]; const int o = blkAt[size_t(b)];
+            for (int q = 0; q < S.nv; ++q) { const size_t p = size_t(blkPerm[size_t(o + q)]); vpp[p] = vprev[p]; vprev[p] = v[p]; v[p] = S.v[size_t(q)]; cur[p] = S.cur[size_t(q)]; } }
+        for (auto& S : blkSub) S.advanceDevices();
+        if (blkState) blkDevState(false);
+        ++samples; iters += itMax; maxit = std::max(maxit, itMax);
+        return true;
+    }
+#else
+    void blkSetup() noexcept {}
+    void blkSync() noexcept {}
+#endif
     static constexpr int kMaxAnchors = 5;
     int npe = 0, nAnchors = 0;
     SmwAnchor anchors[kMaxAnchors];
@@ -3298,7 +3480,7 @@ private:
             for (int j = 0; j < ns; ++j) SU[a * ns + j] = anc.SU0[a * ns + j] - upd(lz, 2 + j);
             for (int j = 0; j < nv; ++j) SN[a * nv + j] = anc.SN0[a * nv + j] - upd(lz, 2 + ns + j);
         }
-        syncKmT(); tubeMats();
+        syncKmT(); tubeMats(); blkSync();
         return true;
     }
 
@@ -3410,7 +3592,7 @@ private:
             std::fill(Sec.begin(), Sec.end(), 0.0);
             Dec = 0.0;
         }
-        syncKmT(); tubeMats();
+        syncKmT(); tubeMats(); blkSync();
     }
 
     void eval(const double* vv, double* i, double* Jo) noexcept {
@@ -3518,61 +3700,75 @@ private:
         }
         return true;
     }
-    bool evalSemiIL(const double* vv, double* i, double* Jo) noexcept {
+    bool evalSemiIL(const double* vv, double* i, double* Jo, uint64_t& doneMask, bool& joZeroed) noexcept {
+        doneMask = 0;
+        joZeroed = false;
 #if defined(GMK_KMT_AVX2) && !defined(GMK_DK_LIBM_REF)
         if (!hasAvx2) return false;
         if constexpr ((GMK_DEV_MASK & ((1u << 0) | (1u << 1) | (1u << 3))) == 0) return false;
         const int nd = int(dev.size());
-        if (nd == 0 || nd > 16) return false;
-        for (int j = 0; j < nd; ++j) {
-            const int kd = dev[j].kind;
-            if (kd != 0 && kd != 1 && kd != 3) return false;
-            if (kd == 0 && dev[j].p[3] > 0.0) return false;
-        }
+        if (nd == 0) return false;
         double* __restrict ea = eaScratch;
         double* __restrict er = erScratch;
-        int off[16];
+        int off[64];
+        uint64_t eligMask = 0;
         int na = 0;
-        for (int j = 0; j < nd; ++j) {
-            if (na + 5 > 80) return false;
-            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
-            off[j] = na;
-            if (d.kind == 0) {
-                const double vt = p[1] * VT;
-                ea[na++] = vv[k] / vt;
-            } else if (d.kind == 3) {
-                const double vt = p[4] * VT;
-                ea[na++] = vv[k] / vt;
-                ea[na++] = vv[k + 1] / vt;
-            } else { // kind == 1 BJT
+        const int ndCap = (nd < 64) ? nd : 64;
+        for (int j = 0; j < ndCap; ++j) {
+            const Dev& d = dev[size_t(j)];
+            const int kd = d.kind;
+            if (kd == 0) {
+                if (d.p[3] > 0.0) continue;
+                if (na + 1 > 80) continue;
+                off[j] = na;
+                const double vt = d.p[1] * VT;
+                ea[na++] = vv[d.k] / vt;
+                eligMask |= (uint64_t(1) << j);
+            } else if (kd == 3) {
+                if (na + 2 > 80) continue;
+                off[j] = na;
+                const double vt = d.p[4] * VT;
+                ea[na++] = vv[d.k] / vt;
+                ea[na++] = vv[d.k + 1] / vt;
+                eligMask |= (uint64_t(1) << j);
+            } else if (kd == 1) { // kind == 1 BJT
                 const double* dc_ = d.c;
-                const double vbe = vv[k], vbc = vv[k + 1];
+                const double* p = d.p;
+                const double vbe = vv[d.k], vbc = vv[d.k + 1];
+                const int need = 2 + (p[9] != 0.0 ? 1 : 0) + (p[11] != 0.0 ? 1 : 0) + (vbe < dc_[11] ? 1 : 0);
+                if (na + need > 80) continue;
+                off[j] = na;
                 ea[na++] = vbe * dc_[0];
                 ea[na++] = vbc * dc_[1];
                 if (p[9] != 0.0) ea[na++] = vbe * dc_[2];
                 if (p[11] != 0.0) ea[na++] = vbc * dc_[3];
                 if (vbe < dc_[11]) ea[na++] = -(vbe + p[17]) * dc_[10];
+                eligMask |= (uint64_t(1) << j);
             }
         }
+        if (na == 0) return false;
         evalExpBatchAvx2(ea, er, na);
-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        if (Jo) {
+            for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+            joZeroed = true;
+        }
         const double g = GMIN_DEV;
-        // Pre-pass: batch 4-wide AVX2 div/sqrt/div for up to 4 high-injection NKF==0.5 BJTs.
-        int bjtIdx[4]; int nbjt = 0;
+        // Pre-pass: batch 4-wide AVX2 div/sqrt/div in chunks of 4 for high-injection NKF==0.5 BJTs.
+        int bjtIdx[32]; int nbjt = 0;
         alignas(32) double bjtCbe[4], bjtGbe[4], bjtCbc[4], bjtGbc[4], bjtCben[4], bjtGben[4], bjtCbcn[4], bjtGbcn[4];
         alignas(32) double bjtDen[4], bjtArg[4], bjtInvDen[4], bjtSq[4], bjtInvOp[4];
-        bool allBjtFast = true;
-        for (int j = 0; j < nd; ++j) {
-            const Dev& d = dev[j];
-            if (d.kind == 1) {
-                if (nbjt < 4 && d.p[13] == 0.5 && (d.c[8] != 0.0 || d.c[9] != 0.0)) bjtIdx[nbjt++] = j;
-                else allBjtFast = false;
+        for (int j = 0; j < ndCap; ++j) {
+            if (((eligMask >> j) & 1u) == 0) continue;
+            const Dev& d = dev[size_t(j)];
+            if (d.kind == 1 && nbjt < 32 && d.p[13] == 0.5 && (d.c[8] != 0.0 || d.c[9] != 0.0)) {
+                bjtIdx[nbjt++] = j;
             }
         }
-        if (allBjtFast && nbjt == 4) {
+        uint64_t bjtDoneMask = 0;
+        for (int b0 = 0; b0 + 4 <= nbjt; b0 += 4) {
             for (int b = 0; b < 4; ++b) {
-                const Dev& d = dev[bjtIdx[b]]; const int k = d.k; const double* p = d.p; const double* dc_ = d.c;
-                int idx = off[bjtIdx[b]];
+                const Dev& d = dev[size_t(bjtIdx[b0 + b])]; const int k = d.k; const double* p = d.p; const double* dc_ = d.c;
+                int idx = off[bjtIdx[b0 + b]];
                 const double IS = p[0], ISE = p[9], ISC = p[11];
                 const double vbe = vv[k], vbc = vv[k + 1];
                 const double ef = er[idx++], er_ = er[idx++];
@@ -3591,7 +3787,8 @@ private:
             }
             bjt4HighInjAvx2(bjtDen, bjtArg, bjtInvDen, bjtSq, bjtInvOp);
             for (int b = 0; b < 4; ++b) {
-                const Dev& d = dev[bjtIdx[b]]; const int k = d.k; const double* dc_ = d.c;
+                const int dj = bjtIdx[b0 + b];
+                const Dev& d = dev[size_t(dj)]; const int k = d.k; const double* dc_ = d.c;
                 const double invDen = bjtInvDen[b], sq = bjtSq[b], invOp = bjtInvOp[b];
                 const double cbe = bjtCbe[b], gbe = bjtGbe[b], cbc = bjtCbc[b], gbc = bjtGbc[b];
                 const double iqb = 2.0 * bjtDen[b] * invOp;
@@ -3607,11 +3804,13 @@ private:
                     Jo[(k + 1) * nv + k] = gbe * dc_[4] + bjtGben[b];
                     Jo[(k + 1) * nv + k + 1] = gbc * dc_[5] + bjtGbcn[b];
                 }
+                bjtDoneMask |= (uint64_t(1) << dj);
             }
         }
-        const bool skipBjt = (allBjtFast && nbjt == 4);
-        for (int j = 0; j < nd; ++j) {
-            const Dev& d = dev[j]; const int k = d.k; const double* p = d.p;
+        for (int j = 0; j < ndCap; ++j) {
+            if (((eligMask >> j) & 1u) == 0) continue;
+            if (((bjtDoneMask >> j) & 1u) != 0) continue;
+            const Dev& d = dev[size_t(j)]; const int k = d.k; const double* p = d.p;
             int idx = off[j];
             if (d.kind == 0) {
                 const double vt = p[1] * VT, e = er[idx++];
@@ -3658,7 +3857,7 @@ private:
                     Jo[k * nv + k] = dcd_gs; Jo[k * nv + k + 1] = dcd_gd - ggd;
                     Jo[(k + 1) * nv + k] = ggs; Jo[(k + 1) * nv + k + 1] = ggd;
                 }
-            } else if (!skipBjt) {
+            } else { // scalar BJT (tail < 4 or non-NKF==0.5)
                 const double IS = p[0], ISE = p[9], ISC = p[11], NKF = p[13];
                 const double* dc_ = d.c;
                 const double vbe = vv[k], vbc = vv[k + 1];
@@ -3707,7 +3906,12 @@ private:
                 }
             }
         }
-        return true;
+        doneMask = eligMask;
+        if (nd <= 64) {
+            const uint64_t allMask = (nd == 64) ? ~uint64_t(0) : ((uint64_t(1) << nd) - 1u);
+            return eligMask == allMask;
+        }
+        return false;
 #else
         (void)vv; (void)i; (void)Jo; return false;
 #endif
@@ -3716,10 +3920,14 @@ private:
 #ifndef GMK_TUBE_IL_OFF
         if (evalTubesIL(vv, i, Jo)) return;
 #endif
-        if (evalSemiIL(vv, i, Jo)) return;
-        if (Jo) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
+        uint64_t doneMask = 0;
+        bool joZeroed = false;
+        if (evalSemiIL(vv, i, Jo, doneMask, joZeroed)) return;
+        if (Jo && !joZeroed) for (int q = 0; q < nv; ++q) for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) Jo[l * nv + q] = 0.0;
         const double g = GMIN_DEV;
-        for (auto& d : dev) {
+        for (int dj = 0; dj < int(dev.size()); ++dj) {
+            if (dj < 64 && ((doneMask >> dj) & 1u) != 0) continue;
+            auto& d = dev[size_t(dj)];
             int k = d.k; const double* p = d.p;
             if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (d.kind == 2) {
                 double ls = p[0], L = p[1], l0 = p[2], a = (vv[k] + l0) / ls;
@@ -4379,7 +4587,7 @@ private:
             if (hasAvx2) { refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); luValid = true; return; }
         }
 #endif
-        if constexpr (N >= 3) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
+        if constexpr (N >= 3 && N <= 12) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
         const int* __restrict bz = bsz.data();
         for (int q = 0; q < n; ++q) {
             const double* __restrict kq = Kp + q * n; double* __restrict jq = Jm + q * n;
@@ -4527,7 +4735,7 @@ private:
             if (hasAvx2) { luSolve1Col_avx2<N>(JluCol, jpiv.data(), invd.data(), b); return; }
         }
 #endif
-        if constexpr (N >= 3) { luSolveSmall<N>(Jm, b, std::make_integer_sequence<int, N>{}); return; }
+        if constexpr (N >= 3 && N <= 12) { luSolveSmall<N>(Jm, b, std::make_integer_sequence<int, N>{}); return; }
         for (int k = 0; k < n; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
         for (int i = 0; i < n; ++i) { double acc = b[i]; for (int j = 0; j < i; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc; }
         for (int i = n - 1; i >= 0; --i) { double acc = b[i]; for (int j = i + 1; j < n; ++j) acc -= Jm[i * n + j] * b[j]; b[i] = acc * invd[i]; }
@@ -4572,7 +4780,10 @@ private:
             case 5: return newtonN<5>(p, maxiter, tol, damped, stepTol); case 6: return newtonN<6>(p, maxiter, tol, damped, stepTol);
             case 7: return newtonN<7>(p, maxiter, tol, damped, stepTol); case 8: return newtonN<8>(p, maxiter, tol, damped, stepTol);
             case 9: return newtonN<9>(p, maxiter, tol, damped, stepTol); case 10: return newtonN<10>(p, maxiter, tol, damped, stepTol);
-            case 12: return newtonN<12>(p, maxiter, tol, damped, stepTol); default: return newtonN<0>(p, maxiter, tol, damped, stepTol);
+            case 11: return newtonN<11>(p, maxiter, tol, damped, stepTol); case 12: return newtonN<12>(p, maxiter, tol, damped, stepTol);
+            case 13: return newtonN<13>(p, maxiter, tol, damped, stepTol); case 14: return newtonN<14>(p, maxiter, tol, damped, stepTol);
+            case 15: return newtonN<15>(p, maxiter, tol, damped, stepTol); case 16: return newtonN<16>(p, maxiter, tol, damped, stepTol);
+            default: return newtonN<0>(p, maxiter, tol, damped, stepTol);
         }
 #endif
     }
