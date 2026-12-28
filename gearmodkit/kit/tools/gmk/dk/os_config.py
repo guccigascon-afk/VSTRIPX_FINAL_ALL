@@ -7,6 +7,7 @@ import re, sys
 def parse_os_config(text, cfgs, os_f):
     """'B=2,C=4' + ['A=SET', 'B=SET', 'C=SET'] + 8 -> [8, 2, 4]"""
     names = [c.split('=', 1)[0].strip() for c in cfgs.split(';') if c.strip()]; out = {}
+    if odd := [n for n in names if not re.fullmatch(r'[\w.+-]+', n)]: sys.exit(f'FAIL dk bridge --os-config: config name {odd[0]!r}: letters, digits and . _ + - only, or os-pick and the release gate cannot read it')
     for t in text.split(','):
         k, _, v = (x.strip() for x in t.partition('='))
         if k not in names or not cfgs.count('='): sys.exit(f'FAIL dk bridge --os-config: {k!r} is no config of the product ({", ".join(names) or "it has none"})')

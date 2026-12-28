@@ -104,6 +104,14 @@ class OsConfig(unittest.TestCase):
         for t in (cm.replace('      // A, B, C', ''), cm.replace('// A, B, C', '// C, B, A')): self.assertEqual(bad([run], t=t), []); self.assertTrue(bad([run.replace('C : --os 2', 'C : --os 4')], t=t), 'the comment decides nothing')
         two = 'config A : --os 8\nconfig B : --os 2\nproduct: --set A=SW1=MID,SW2=HI ; B=SW1=LO,SW2=LO | --linearize - (Oracle: full circuit)\n=> os-pick: use --os 8 in dk bridge\n'; cm2 = cm.replace('8, 2, 2', '8, 2')
         self.assertIn('B', ' '.join(bad([two], ['A=SW2=HI', 'B=SW2=LO'], cm2)), 'SW1 is not named: it stands at MID, os-pick measured it at LO'); self.assertEqual(bad([two], ['A=SW2=HI', 'B=SW1=LO,SW2=LO'], cm2), [], 'a switch left out stands at MID')
+        from gmk.gate.bridge_gate import _switch_refs
+        with tempfile.TemporaryDirectory() as td:
+            from gmk.core import sha
+            with open(os.path.join(td, 'g.net'), 'w', encoding='utf-8') as f: f.write('.section MAIN 1\nR1 R 1k 1=IN 2=A\nSW9A SWITCH - C=A HI=T LO=-\nSW9B SWITCH - C=A HI=T LO=-\nP1 POT 10k HI=A W=T LO=0V\nT1 TRIMMER 10k 1=T 2=0V\n')
+            refs = _switch_refs(td, sha(os.path.join(td, 'g.net'), 8), ids); self.assertEqual(refs, {'SW9A': 'MID', 'SW9B': 'MID', 'T1': '0.5'}); self.assertIsNone(_switch_refs(td, '00000000', ids))
+        gang = lambda b: 'config A : --os 8\nconfig B : --os 2\nproduct: --set A=SW9=HI ; B=' + b + ' | --linearize - (Oracle: full circuit)\n=> os-pick: use --os 8 in dk bridge\n'
+        for pick, prod, ok in (('SW9=LO', 'SW9A=LO', False), ('SW9=LO', 'SW9=LO', True), ('SW9=LO', 'SW9A=LO,SW9B=LO', True), ('SW9A=LO,SW9B=LO', 'SW9=LO', True), ('SW9?=LO', 'SW9A=LO', False), ('SW9A=LO', 'SW9=LO', False), ('SW9=LO,T1=0.3', 'SW9=LO', False), ('SW9A=LO', 'SW9A=LO,SW9B=MID,T1=0.5', True)):
+            with self.subTest((pick, prod)): self.assertEqual(os_config_bad(cm2, [gang(pick)], ['A=SW9=HI', 'B=' + prod], ids, refs) == [], ok)
         fz = {'fz_dk.h': '// A: --set SW1=LO | M 3 states 1\n// B: --set SW1=HI | M 3 states 1\n', 'gz_dk.h': '// HI-Z: --set SW1=HI | M 3 states 1\n// LO.1: --set SW1=LO | M 3 states 1\n'}
         with tempfile.TemporaryDirectory() as td:
             from gmk.gate.bridge_gate import _product_cfgs
