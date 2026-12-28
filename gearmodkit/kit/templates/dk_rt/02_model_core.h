@@ -27,6 +27,12 @@ public:
         for (auto& st : subStages) st.setEc(ec);
     }
     double dcOutOffset() const noexcept { return dcOutOff; }
+    int portBlocks() const noexcept {                                       // blocks the port equations are solved in (03b_port_blocks.h); 0 = one dense system
+#if GMK_PORT_BLOCKS_ON
+        if (blkOn && blkGood) return int(blkSub.size());
+#endif
+        return 0;
+    }
     void setRtMode(bool on) noexcept {
         rtMode = on;
         for (auto& st : subStages) st.setRtMode(on);
@@ -59,6 +65,9 @@ public:
             return;
         }
         tblShareBound = tblShare;
+#if GMK_PORT_BLOCKS_ON
+        blkOn = false;                                                        // the blocks of the last circuit: dc() below must not touch them
+#endif
         hasAvx2 = detectAvx2Fma();
         c = &cfg; fs = sampleRate; dcOutOff = cfg.dcOutSubtract;
         if (!cfg.stages.empty()) {
@@ -125,7 +134,9 @@ public:
                 case 5: curv[k] = 2.0 * p[0] / p[1]; curv[k + 1] = 2.0 / p[3]; break;
                 case 10: curv[k] = 2.0 / p[1]; break;
                 case 6: curv[k] = 1.0 / (p[1] * VT); break;
-                case 7: curv[k] = curv[k + 1] = std::log(10.0) / (20.0 * p[0]); break;
+                case 7: {                                                     // the two ports only read (input current x r_in, EC): what a step leaves over is output CURRENT. In volts on a 10k I/V
+                    const double al = std::log(10.0) / (20.0 * p[0]), im = p[2] > 0.0 ? p[2] : 1e-3, rv = 4e4;     // resistor, gain up to 4: 4e4 im ((dv0 / (r_in im))^2 + (al dv1)^2); tanh(iraw / im) included
+                    curv[k] = std::max(al, rv / (p[1] * p[1] * im)); curv[k + 1] = std::max(al, rv * im * al * al); break; }
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
                 case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
@@ -174,6 +185,7 @@ public:
         dcok = dc();
         dcStale = false;
         precomputeSmwAnchors();
+        blkSetup();
         tblSetup();
     }
 
@@ -191,6 +203,9 @@ public:
         if (hasChain) { for (auto& st : subStages) st.resetStatesToDC(); return; }
         s = sdc;
         v = vdc; ++tkGen;
+#if GMK_PORT_BLOCKS_ON
+        blkLive = false;
+#endif
         vprev = vdc; vpp = vdc; pinOk = false; errEx = errTan = 0.0;
         for (size_t i = 0; i < dev.size(); ++i)
             for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
@@ -218,6 +233,9 @@ public:
     bool recomputeDC() {
         if (hasChain) { bool ok = true; for (auto& st : subStages) { ok &= st.recomputeDC(); dcCalls += 1; } dcok = ok; dcStale = false; return ok; }
         dcok = dc();
+#if GMK_PORT_BLOCKS_ON
+        blkLive = false;
+#endif
         if (c && c->dcOutSubtract != 0.0 && std::isfinite(ydc)) dcOutOff = ydc;
         if (tblOn) { tblRebindPot(); tblInit(); }
         dcStale = false;
@@ -633,20 +651,65 @@ private:
 #else
         switch (nv) {
             case 1: luSolveN<1>(b); break; case 2: luSolveN<2>(b); break; case 3: luSolveN<3>(b); break; case 4: luSolveN<4>(b); break;
-            case 5: luSolveN<5>(b); break; case 6: luSolveN<6>(b); break; case 7: luSolveN<7>(b); break; case 8: luSolveN<8>(b); break; case 9: luSolveN<9>(b); break; case 10: luSolveN<10>(b); break; case 12: luSolveN<12>(b); break; default: luSolveN<0>(b);
+            case 5: luSolveN<5>(b); break; case 6: luSolveN<6>(b); break; case 7: luSolveN<7>(b); break; case 8: luSolveN<8>(b); break;
+            case 9: luSolveN<9>(b); break; case 10: luSolveN<10>(b); break; case 11: luSolveN<11>(b); break; case 12: luSolveN<12>(b); break;
+            case 13: luSolveN<13>(b); break; case 14: luSolveN<14>(b); break; case 15: luSolveN<15>(b); break; case 16: luSolveN<16>(b); break;
+            default: luSolveN<0>(b);
         }
 #endif
     }
+    void wiMul(const double* __restrict x, double* __restrict y) const noexcept {
+#if defined(GMK_KMT_AVX2)
+        if (hasAvx2 && nv >= 1 && nv <= 16) {
+            switch (nv) {
+                case 1: gemvT_N_avx2<1>(WiT, x, y); return; case 2: gemvT_N_avx2<2>(WiT, x, y); return;
+                case 3: gemvT_N_avx2<3>(WiT, x, y); return; case 4: gemvT_N_avx2<4>(WiT, x, y); return;
+                case 5: gemvT_N_avx2<5>(WiT, x, y); return; case 6: gemvT_N_avx2<6>(WiT, x, y); return;
+                case 7: gemvT_N_avx2<7>(WiT, x, y); return; case 8: gemvT_N_avx2<8>(WiT, x, y); return;
+                case 9: gemvT_N_avx2<9>(WiT, x, y); return; case 10: gemvT_N_avx2<10>(WiT, x, y); return;
+                case 11: gemvT_N_avx2<11>(WiT, x, y); return; case 12: gemvT_N_avx2<12>(WiT, x, y); return;
+                case 13: gemvT_N_avx2<13>(WiT, x, y); return; case 14: gemvT_N_avx2<14>(WiT, x, y); return;
+                case 15: gemvT_N_avx2<15>(WiT, x, y); return; case 16: gemvT_N_avx2<16>(WiT, x, y); return;
+                default: break;
+            }
+        }
+#endif
+        const double* __restrict W = Wi.data();
+        for (int i = 0; i < nv; ++i) {
+            double a = 0.0;
+            for (int j = 0; j < nv; ++j) a += W[size_t(i) * size_t(nv) + size_t(j)] * x[j];
+            y[i] = a;
+        }
+    }
     inline void solveNonlinearStep() noexcept {
+#if GMK_PORT_BLOCKS_ON
+        if (blkOn && blkGood) {
+            if (blkSolve()) return;
+            ++blkFallbacks; blkLive = false; luValid = false; pinOk = false;     // dense solver for this sample, from the last solution
+        }
+#endif
+        solvePorts();
+        advanceDevices();
+    }
+    void solvePorts() noexcept {
         // 0.16.25: first guess of the sample. Extrapolation of the last 3 solutions is free and exact enough on slow signals. When it is not (fast or clipped
         // signal: the estimate after one Newton step is above the tolerance), solve the last LU for the known change of the port sources instead: it costs one
         // substitution and saves 1-3 device evaluations (MP573 at 96 kHz: -42 % instructions at clip, -15 % at 15 kHz). Only the start moves, not the solution.
         bool tang = false;
         for (int q = 0; q < nv; ++q) vEx[q] = kStepTol > 0.0 ? 3 * (v[q] - vprev[q]) + vpp[q] : 2 * v[q] - vprev[q];
         if (kStepTol > 0.0 && luValid && pinOk && 0.5 * errEx > kStepTol && errTan <= errEx) {
-            for (int q = 0; q < nv; ++q) vTan[q] = pinPrev[q] - pin[q];              // Jlu = -(I + Km J)
-            luSolve(vTan.data());
-            tang = true; for (int q = 0; q < nv; ++q) tang &= std::isfinite(vTan[q] += v[q]);
+            if (wiOk) {
+                for (int q = 0; q < nv; ++q) dRef[q] = pinPrev[q] - pin[q];
+                wiMul(dRef.data(), vTan.data());
+            } else {
+                for (int q = 0; q < nv; ++q) vTan[q] = pinPrev[q] - pin[q];              // Jlu = -(I + Km J)
+                luSolve(vTan.data());
+            }
+            tang = true;
+            for (int q = 0; q < nv; ++q) {
+                const double vtq = (vTan[q] += v[q]);
+                tang &= std::isfinite(vtq) && std::fabs(vtq) < 1e5;
+            }
         }
         for (int q = 0; q < nv; ++q) { vn[q] = tang ? vTan[q] : vEx[q]; vpp[q] = vprev[q]; vprev[q] = v[q]; pinPrev[q] = pin[q]; }
         pinOk = true;
@@ -671,6 +734,8 @@ private:
         errEx += 0.25 * (eE + 1e-30 - errEx);                                  // + 1e-30: the average of an exact guess stays above the denormal range
         if (tang) errTan += 0.25 * (eT + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;      // an unused guess is tried again after a while
         if (!curOk) eval(v.data(), cur.data(), nullptr);
+    }
+    void advanceDevices() noexcept {                                       // device memory, once per sample
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)
