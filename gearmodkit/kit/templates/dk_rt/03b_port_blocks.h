@@ -45,7 +45,7 @@
         for (int b = 0; b + 1 < ng; ++b) for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
         for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6;
         blkK.assign(n * n, 0.0); blkRem.assign(n, 0.0);
-        blkOn = true; blkFallbacks = 0; blkSync();
+        blkOn = true; blkLive = false; blkFallbacks = 0; blkSync();
     }
 
     void blkInit(const Model& P, const int* ports, int m) {                    // this Model = the ports `ports` of P, only the parts Newton uses

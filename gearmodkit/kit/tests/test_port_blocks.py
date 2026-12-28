@@ -68,12 +68,12 @@ int main(int c, char** a) { static gmkdk::InnerSteps m, r; const double fs = 192
     const int nb = 0;
 #endif
     std::fprintf(stderr, "%d %ld %d", nb, m.model.fails + r.model.fails, int(m.model.dcok)); std::fwrite(o.data(), 8, o.size(), stdout); return 0; }'''
-# one-way chains of diode clippers: the same Model prepared for a small circuit, then a larger one, then the small one again
+# one-way chains of diode clippers: the same Model prepared for a small circuit, a larger one, the small one again; each time bit for bit a new Model at its DC point
 AGAIN = '''#include "gmk_dk_runtime.h"
 #include <cstdio>
 using namespace gmkdk;
 static Config chain(int n) { Config c{}; c.name = "c"; c.M = c.nv = c.ns = n; for (int i = 0; i < n; ++i) { c.G0.push_back({i, i, 1e-3}); if (i) c.G0.push_back({i, i - 1, -3e-3}); c.Nv.push_back({i, i, 1}); c.Ni.push_back({i, i, 1}); c.U.push_back({i, i, 1});
-    c.Q.push_back({i, i, 1e-9}); Dev d{}; d.kind = 0; d.k = i; d.p[0] = 2.5e-9; d.p[1] = 1.75; c.dev.push_back(d); } c.bu = {{0, 0, 1e-3}}; c.d = {{n - 1, 0, 1.0}}; return c; }
+    c.Q.push_back({i, i, 1e-9}); Dev d{}; d.kind = 0; d.k = i; d.p[0] = 2.5e-9; d.p[1] = 1.75; c.dev.push_back(d); } c.bu = {{0, 0, 1e-3}}; c.bdc = {{0, 0, 3e-4}}; c.d = {{n - 1, 0, 1.0}}; return c; }
 static double run(Model& m) { double y = 0; for (int i = 0; i < 500; ++i) y += std::fabs(m.process(3 * std::sin(i * .3))); return y; }
 int main() { const Config s = chain(6), b = chain(9); Model m; int bad = 0; for (const Config* c : {&s, &b, &s}) { m.prepare(*c, 96000, nullptr); Model f; f.prepare(*c, 96000, nullptr); const int nb = m.portBlocks(); bad += nb != c->nv; const double x = run(m), y = run(f); bad += x != y; } return bad; }'''
 
