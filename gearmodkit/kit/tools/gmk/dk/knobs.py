@@ -15,8 +15,10 @@ def _small(S):
     M = S['model']; m = M.m; x, ok = M.dc()
     if not ok: return None
     A = m['G'] + (M.Ni @ M.dev.eval(M.v_dc)[1] @ M.Nv if M.Nv.shape[0] else 0.0)
-    mu = np.linalg.eigvals(np.linalg.solve(A, m['Cd'])); s = -1.0 / mu[abs(mu) > 1e-7]       # natural frequencies slower than 1.6 MHz; one that grows = the circuit whistles or runs to a rail by itself
-    if len(s) and max(s.real) > 0.01 and max(s.real / abs(s)) > 1e-4: return 'osc'
+    def grows(leak):                                       # a natural frequency slower than 1.6 MHz that grows = the circuit whistles or runs to a rail by itself
+        held = A.copy(); k = range(len(m['nodes'])); held[k, k] += leak
+        mu = np.linalg.eigvals(np.linalg.solve(held, m['Cd'])); s = -1.0 / mu[abs(mu) > 1e-7]; return len(s) > 0 and max(s.real) > 0.01 and max(s.real / abs(s)) > 1e-4
+    if grows(1e-8) and grows(3e-9): return 'osc'           # 100 and 330 Mohm from every node to ground, for this question only: a node between capacitors has a time constant of 1e9 s, and rounding on that scale looks like a growing root (not twice the same)
     return [_db(m['d'] @ np.linalg.solve(A + 2j * math.pi * f * m['Cd'], m['bu'])) for f, _, _ in FREQS]
 
 

@@ -71,6 +71,12 @@ class Knobs(unittest.TestCase):
         l = self.line(self.bridge(net, '--set', 'P1=1', '--models', os.path.join(KIT, 'models', 'audio_std.lib'), rail='V+\t-\trail\tUNVERIFIED\t15\nV-\t-\trail\tUNVERIFIED\t-15\n'), 'P1')
         self.assertIn('not stable at 0, 0.5', l); self.assertNotIn('=> up', l)
 
+    def test_capacitors_in_series_are_not_an_oscillator(self):
+        """A node between capacitors that no resistor holds: its time constant is 1e9 s, and the rounding on that scale looked like a growing root. """
+        for net in ('.section MAIN 1\nP1 POT 10k HI=IN W=INP LO=0V\nC1 C 10u 1=INP 2=N0\nC2 C 10u 1=N0 2=N1\nC3 C 1n 1=N1 2=N2\nR4 R 100k 1=N2 2=N3\nC5 C 1000u 1=N3 2=OUT\nC6 C 10u 1=N1 2=0V\nC7 C 1u 1=N2 2=0V\nRB R 10k 1=OUT 2=0V\n',
+                    '.section MAIN 1\nP1 POT 10k HI=IN W=INP LO=0V\nR1 R 10 1=INP 2=N0\nC2 C 22p 1=N0 2=N1\nC3 C 100u 1=N1 2=N2\nC4 C 100n 1=N2 2=N3\nR5 R 1MEG 1=N3 2=N4\nC6 C 1000u 1=N4 2=OUT\nL7 L 10m 1=OUT 2=0V\nRB R 10k 1=OUT 2=0V\n'):
+            with self.subTest(net): self.assertNotIn('not stable', self.line(self.bridge(net, '--set', 'P1=0.5'), 'P1'))
+
     def test_no_release_where_nothing_stores_the_past(self):
         """A level pot before a clipper, no capacitor: the quiet note after the loud one is louder because the pot is up, not because anything recovers."""
         net = '.section MAIN 1\nR0 R 1k 1=IN 2=T\nP1 POT 2k HI=T W=W LO=X\nR2 R 6k 1=X 2=0V\nR1 R 1k 1=W 2=OUT\nD1 D DX A=OUT K=0V\nD2 D DX A=0V K=OUT\nR3 R 1M 1=OUT 2=0V\n'
