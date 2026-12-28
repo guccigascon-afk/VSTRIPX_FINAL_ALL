@@ -6,6 +6,7 @@ from unittest import mock
 GMK = os.path.abspath(sys.argv[1]); sys.path.insert(0, os.path.dirname(GMK))
 from gmk import freeze
 from gmk.core import dsp_stamp_line, read_text
+from gmk.gate.wrapper_gate import torture_sha
 
 def put(f, text, mode='w', enc='utf-8'):
     with open(f, mode, encoding=enc) as fh: fh.write(text)
@@ -112,7 +113,7 @@ class OsPick(unittest.TestCase):
 class Wrapper(unittest.TestCase):
     """the evidence that the plugin does what Engine does is made again too: with the build on disk when it is still the one the report names, else from a fresh build in a copy"""
     CMD = 'python3 -I ../kit/tools/extra/wrapper_check.py dsp --juce {juce} --save evidence/wrapper.txt'
-    SAME = 'PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69\nKNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults'
+    SAME = 'PLUGIN = ENGINE to the last bit: 30 settings of 3 control(s), stereo and mono, latency 69\nKNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults\n# daw_torture sha256 ' + torture_sha() + '\nDAW TORTURE: 4 session(s) of 24 step(s), 1 mode(s): clean'
     def freeze(self, *flags, cmd=CMD, juce=True, env=None, quick=0, fresh=SAME, stamp=None, check=0):
         """quick = the rc of the run without a build (3 = the build on disk cannot be used), fresh = what callback_rt finds -> (exit code, text, [arguments of each wrapper_check])"""
         from gmk.gate.wrapper_gate import harness_sha

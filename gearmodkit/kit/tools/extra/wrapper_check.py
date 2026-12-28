@@ -2,13 +2,15 @@
 """wrapper_check.py — build the VST3 and compare the plugin with Engine, which is what verify-cpp / audit-4b / os-pick measure (dk bridge products).
 Usage: python3 -I kit/tools/extra/wrapper_check.py <dsp folder> [--juce JUCE] [--root PROJECT] [--save evidence/wrapper.txt]
 Runs the callback_rt of the kit (stereo and mono; default, both ends and 8 mixed settings of every control): the output must be the same to the last bit;
-then Drive, Output, Mix and Bypass of Engine away from their defaults: each must do what its name says (a wrong sign in Block.h).
+then Drive, Output, Mix and Bypass of Engine away from their defaults: each must do what its name says (a wrong sign in Block.h);
+then the hostile host of daw_torture.py (stop/play, sample rates, modes, automation, NaN).
 --juce: default = the one of the last build, else JUCE_DIR / ~/JUCE.
 --no-build (for `gmk.py freeze`, no --save): runs the callback_rt that lies beside the built .vst3 again; NOT RUN when a source file is newer than that build. rc 0 PASS, 1 FAIL, 2 usage, 3 NOT RUN (no JUCE or cmake)."""
 import glob, os, re, shlex, shutil, subprocess, sys, time
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 def main(a):
+    from daw_torture import torture
     from gmk.admin import find_juce
     from gmk.core import dsp_stamp_line, read_text
     from gmk.gate.validators import vst3_sha
@@ -48,7 +50,8 @@ def main(a):
         if not exe or len(vst) != 1: print(f'FAIL the build left {len(exe)} callback_rt and {len(vst)} .vst3 in {build}, expected 1 and 1 (old builds: delete them)\n=> FAIL'); return 1
         r = run(exe[0], cwd=build)
     except subprocess.TimeoutExpired as e: print(f'FAIL {os.path.basename(str(e.cmd[0]))} did not finish in {limit:g} s\n=> FAIL'); return 1
-    body = f'{cmd}\n{dsp_stamp_line(root, opt["--decisions"])}\n# vst3 {os.path.basename(vst[0])} sha256 {vst3_sha(vst[0])}\n# callback_rt sha256 {harness_sha()}\n{(r.stdout + r.stderr).strip()}\n# callback_rt (rc {r.returncode})\n# took {time.time() - t0:.0f} s\n'
+    clean, said = torture(dsp)
+    body = f'{cmd}\n{dsp_stamp_line(root, opt["--decisions"])}\n# vst3 {os.path.basename(vst[0])} sha256 {vst3_sha(vst[0])}\n# callback_rt sha256 {harness_sha()}\n{(r.stdout + r.stderr).strip()}\n# callback_rt (rc {r.returncode})\n{said}\n# took {time.time() - t0:.0f} s\n'
     errs = _validate_wrapper(body + '=> PASS\n', 'callback_rt'); body += '=> FAIL\n' if errs else '=> PASS\n'
     print(body, end='')
     if opt['--save']:
