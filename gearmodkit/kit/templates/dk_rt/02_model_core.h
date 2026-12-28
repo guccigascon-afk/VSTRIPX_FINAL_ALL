@@ -122,6 +122,10 @@ public:
             if (d.kind == 11 && d.p[3] > 0.0) { double nbd = d.p[4] > 0.0 ? d.p[4] : 1.0; double vt = nbd * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[3])); }
         }
         curv.assign(nv, 1e-3);
+        vRevCut.assign(nv, -1e300);
+        revPair.assign(nv, -1);
+        revOva.assign(nv, 0.0);
+        revOvb.assign(nv, 0.0);
         for (auto& d : dev) {                                                 // how fast the device current bends with each port voltage (1/V)
             const double* p = d.p; const int k = d.k;
             switch (d.kind) {
@@ -141,6 +145,21 @@ public:
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
                 case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
                 default: break;
+            }
+        }
+        curvRev = curv;
+        for (auto& d : dev) {
+            const double* p = d.p; const int k = d.k;
+            if (d.kind == 0 && p[3] <= 0.0) {
+                vRevCut[k] = -36.0 * p[1] * VT;
+                curvRev[k] = 0.0;
+            } else if (d.kind == 1) {
+                const double nMax = (p[11] != 0.0) ? std::max(p[4], p[12]) : p[4];
+                vRevCut[k + 1] = -36.0 * nMax * VT;
+                curvRev[k + 1] = std::max(2.0 * d.c[6], 2.0);
+                revPair[k + 1] = k;
+                revOva[k + 1] = d.c[6];
+                revOvb[k + 1] = d.c[7];
             }
         }
         tkp.setup(dev, curv, nv);
@@ -769,7 +788,8 @@ private:
     int keepWait = 0, keepBack = 1, keepHits = 0;                 // after a refused reuse, refactor for 1, 2, 4 .. 16 samples; build Wi/WiK after 2 consecutive reuses
     std::vector<double> Jf, dRef, rRef;                           // device slopes inside the kept LU, refinement work
     bool jfOk = false;                                            // Jlu/Jf belong to the current Km (0.16.21: an LU may outlive its sample)
-    std::vector<double> vpp, vJ, curv;                              // predictor history, linearisation point, 1/V curvature scale of each port
+    std::vector<double> vpp, vJ, curv, curvRev, vRevCut, revOva, revOvb; // predictor history, linearisation point, 1/V curvature scale & reverse-bias metadata
+    std::vector<int> revPair;
     bool curOk = false;
     std::vector<double> vprev, vsave, vcrit, Jlu, sdc;
     std::vector<double> invd;                                              // 1 / diag(U) of Jlu (luSolve multiplies instead of dividing)
