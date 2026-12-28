@@ -3,7 +3,7 @@ import contextlib, glob, io, math, os, re, shlex, shutil, signal, subprocess, sy
 from gmk.core import GMK, build_cpp, is_generated_dk_header, is_partitioned_header, rel_or_abs, sha
 from gmk.ear import cmd_ear
 
-IN_HEADER = ('--models', '--map', '--config', '--set', '--rs', '--load', '--gnd', '--outdir', '--csv')     # other lines of the header hold these
+IN_HEADER = ('--models', '--map', '--config', '--set', '--rs', '--load', '--gnd', '--outdir', '--csv', '--knob-report')     # other lines of the header hold these, or it changes nothing in the file
 FLAGS = ('--no-sym-fold', '--json', '--oracle-spice', '--oracle-monolithic')
 
 
