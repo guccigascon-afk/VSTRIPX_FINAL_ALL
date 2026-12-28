@@ -14,7 +14,7 @@ def find_juce(root='.'):
 INCLUDE_DIRS = ('/usr/include', '/usr/local/include')
 JUCE_HEADERS = (   # header the VST3 of a bridge product needs on Linux (JUCE docs/Linux Dependencies.md, without curl/webkit/jack/ladspa/GL: off or not linked in the template) -> Debian/Ubuntu package
     ('alsa/asoundlib.h', 'libasound2-dev'), ('freetype2/ft2build.h', 'libfreetype-dev'), ('fontconfig/fontconfig.h', 'libfontconfig1-dev'), ('X11/Xlib.h', 'libx11-dev'),
-    ('X11/extensions/Xcomposite.h', 'libxcomposite-dev'), ('X11/Xcursor/Xcursor.h', 'libxcursor-dev'), ('X11/extensions/XShm.h', 'libxext-dev'), ('X11/extensions/Xinerama.h', 'libxinerama-dev'),
+    ('X11/extensions/Xcomposite.h', 'libxcomposite-dev'), ('X11/extensions/Xcursor/Xcursor.h', 'libxcursor-dev'), ('X11/extensions/XShm.h', 'libxext-dev'), ('X11/extensions/Xinerama.h', 'libxinerama-dev'),
     ('X11/extensions/Xrandr.h', 'libxrandr-dev'), ('X11/extensions/Xrender.h', 'libxrender-dev'))
 
 def linux_missing():
@@ -158,14 +158,17 @@ def cmd_doctor(a):
             if re.search(r'pluginval|\.vst3', f, re.I): names.append(rel)
             try:
                 if os.path.getsize(fp) < 2_000_000 and f.lower().endswith(('.txt', '.log', '.md', '.tsv', '.json', '.cmake', '.py', '.cpp', '.h')):
-                    n = sum(1 for l in open(fp, encoding='utf-8', errors='replace') if re.search(r'pluginval', l, re.I))
+                    with open(fp, encoding='utf-8', errors='replace') as _f:
+                        n = sum(1 for l in _f if re.search(r'pluginval', l, re.I))
                     if n: texts.append(f'{rel} ({n} lines)')
             except OSError: pass
     out += ['name: ' + x for x in names] or ['name: (no file name matches)']
     out += ['text: ' + x for x in texts] or ['text: (no file mentions pluginval)']
     import tempfile
     d = os.path.join(root, 'evidence') if explicit_root else os.path.join(tempfile.gettempdir(), 'gmk_doctor'); os.makedirs(d, exist_ok=True)    # no --root: not a Project, so no evidence/ in the cwd
-    pth = os.path.join(d, f'probe_{day}.txt'); open(pth, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+    pth = os.path.join(d, f'probe_{day}.txt')
+    with open(pth, 'w', encoding='utf-8') as _f:
+        _f.write('\n'.join(out) + '\n')
     print(f'doctor: wrote {os.path.relpath(pth, root) if explicit_root else pth} ({len(out)} lines; tool versions + a search of this folder for pluginval logs: {len(names)} file name(s) and {len(texts)} file text(s) mention pluginval)'
           + ('' if explicit_root else ' | no --root: nothing written to ./evidence; pass --root <Project> to record evidence there'))
     if probe_summary:
@@ -210,7 +213,8 @@ def cmd_tools(a):
     import unicodedata
     plain = lambda s: ''.join(c for c in unicodedata.normalize('NFD', s.lower().replace('\u0111', 'd')) if not unicodedata.combining(c))
     states = ('USE', 'OPTION', 'UNTRIED', 'NO'); tsv = os.path.join(KIT, 'tools.tsv')
-    rows = [l.split('\t') for l in open(tsv, encoding='utf8').read().splitlines() if l and l[0] != '#'][1:]
+    with open(tsv, encoding='utf8') as _f:
+        rows = [l.split('\t') for l in _f.read().splitlines() if l and l[0] != '#'][1:]
     if not a:
         print(f'{len(rows)} tool: ' + ', '.join(f'{s} {sum(r[8] == s for r in rows)}' for s in states) + '\nTra: gmk.py tools <từ khóa> | S0..S5 | USE|OPTION|UNTRIED|NO (ghép được, vd `tools S4 cpu`)'); return
     for w in a:

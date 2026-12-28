@@ -28,6 +28,7 @@ int main(int c,char**v){ gmkdk::Model m; m.prepare(*@NS@::configs[@IDX@],atof(v[
 RUN = r'''#include <cstdio>
 #include <cstdlib>
 #include <vector>
+#include <cmath>
 #include "@NS@_dk.h"
 int main(int c,char**v){ gmkdk::Model m; m.prepare(*@NS@::configs[@IDX@],atof(v[1]),nullptr); if(!m.tableOn()) return 3;
  for(int a=2;a+1<c;a+=2){ FILE*f=fopen(v[a],"rb"); std::vector<double> x; double u; while(fread(&u,8,1,f)==1) x.push_back(u); fclose(f); std::vector<double> y0(x.size()),y1(x.size());
@@ -154,7 +155,9 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
     done = {}
     with tempfile.TemporaryDirectory(prefix='gmk_tbl_') as td:
         d0 = build_header(None)
-        src = os.path.join(td, 'dump.cpp'); open(src, 'w', encoding='utf-8').write(DUMP.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
+        src = os.path.join(td, 'dump.cpp')
+        with open(src, 'w', encoding='utf-8') as _f:
+            _f.write(DUMP.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
         exe = os.path.join(td, 'dump'); _cc(cxx, src, exe, d0, ('-fno-access-control',))
         for fs in rates:
             ar = []
@@ -174,7 +177,9 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
             for fn in ar: os.remove(fn)
         if not done: return {}
         dh = build_header({fs: lit for fs, (b, lit) in done.items()})
-        src = os.path.join(td, 'run.cpp'); open(src, 'w', encoding='utf-8').write(RUN.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
+        src = os.path.join(td, 'run.cpp')
+        with open(src, 'w', encoding='utf-8') as _f:
+            _f.write(RUN.replace('@NS@', ns_).replace('@IDX@', str(cfg_idx)))
         exe = os.path.join(td, 'run'); _cc(cxx, src, exe, dh, ('-O3',))
         out = {}
         for fs, (b, lit) in done.items():
