@@ -66,7 +66,9 @@ def read_fr(p):
     if p.lower().endswith(('.frd', '.zma')):
         return read_frd(p)
     f, d, ph = [], [], []
-    try: text = open(p, encoding='utf-8').read()
+    try:
+        with open(p, encoding='utf-8') as _f:
+            text = _f.read()
     except FileNotFoundError: fail(f'{p}: file not found; give the csv written by `gmk.py ac --csv` (columns f_hz,db,deg)')
     except (UnicodeDecodeError, OSError) as e: fail(f'{p}: not readable UTF-8 text ({type(e).__name__}); give the csv written by `gmk.py ac --csv`')
     for n, line in enumerate(text.splitlines(), 1):
@@ -223,12 +225,13 @@ def lin_split(xa, xb, r, g0=1.0):
 def read_sweep(p):
     """THD-vs-level csv: header with in_dbu + h2..h7 (dBc) and/or thd_pct / thd_max_pct (target typed from a manual)."""
     rows, head = {}, None
-    for l in open(p, encoding='utf8'):
-        if l.startswith('#') or not l.strip(): continue
-        c = [x.strip() for x in l.strip().split(',')]
-        if head is None: head = c; continue
-        d = {k: float(v) for k, v in zip(head, c) if v not in ('', '-')}
-        rows[round(d['in_dbu'], 2)] = d
+    with open(p, encoding='utf8') as _f:
+        for l in _f:
+            if l.startswith('#') or not l.strip(): continue
+            c = [x.strip() for x in l.strip().split(',')]
+            if head is None: head = c; continue
+            d = {k: float(v) for k, v in zip(head, c) if v not in ('', '-')}
+            rows[round(d['in_dbu'], 2)] = d
     return rows
 
 def compare_sweep(A, B, out):
@@ -270,7 +273,11 @@ def cmd_ear(a):
     if ov['--ch'] is not None: CH = num(ov['--ch'], '--ch', '0', lo=0, integer=True)
     if len(a) != 2: usage_exit('usage: gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--thd] [--ch N] [--json]')
     print(f'# gmk {VERSION} ear | A {a[0]} | B {a[1]}')
-    if a[0].lower().endswith('.csv') and 'in_dbu' in open(a[0], encoding='utf8').read():
+    _is_sweep = False
+    if a[0].lower().endswith('.csv'):
+        with open(a[0], encoding='utf8') as _f:
+            _is_sweep = 'in_dbu' in _f.read()
+    if _is_sweep:
         compare_sweep(read_sweep(a[0]), read_sweep(a[1]), o)
     elif a[0].lower().endswith(('.csv', '.frd', '.zma')):
         compare_fr(*read_fr(a[0]), *read_fr(a[1]), o)

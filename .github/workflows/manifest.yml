@@ -1,0 +1,49 @@
+name: MANIFEST after merge
+# Two pull requests that are both green can leave a wrong MANIFEST once both are merged. This writes the generated files again on the dev branch, and nothing else.
+# A push made with GITHUB_TOKEN starts no workflow, so this cannot loop.
+
+on:
+  push:
+    branches: ["feat/v1-kit-and-vstripx"]
+    paths: ["gearmodkit/kit/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: manifest-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  manifest:
+    if: github.ref == 'refs/heads/feat/v1-kit-and-vstripx'
+    name: Write MANIFEST and the runtime bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Regenerate, commit if changed, push
+        env:
+          BRANCH: feat/v1-kit-and-vstripx
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for try in 1 2 3; do                                  # another merge may land while this runs: start again from the new head, never force
+            git fetch -q origin "$BRANCH"
+            git checkout -q -B "$BRANCH" FETCH_HEAD
+            python3 -I gearmodkit/kit/tools/bundle_runtime.py --sync
+            python3 -I gearmodkit/kit/tools/gmk.py manifest --update
+            python3 -I gearmodkit/kit/tools/bundle_runtime.py --check
+            python3 -I gearmodkit/kit/tools/gmk.py manifest --check --verify-copies
+            other="$(git status --porcelain | cut -c4- | grep -vxE 'gearmodkit/kit/MANIFEST|gearmodkit/kit/templates/gmk_dk_runtime\.h' || true)"
+            if [ -n "$other" ]; then echo "FAIL: more than the generated files changed: $other" >&2; exit 1; fi
+            if [ -z "$(git status --porcelain)" ]; then echo "already up to date"; exit 0; fi
+            git add gearmodkit/kit/MANIFEST gearmodkit/kit/templates/gmk_dk_runtime.h
+            git commit -q -m "chore(kit): regenerate MANIFEST and the runtime bundle after merge"
+            if git push origin "HEAD:refs/heads/$BRANCH"; then exit 0; fi
+          done
+          echo "FAIL: the branch moved three times while this ran; run it again" >&2; exit 1
