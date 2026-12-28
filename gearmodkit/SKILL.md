@@ -4,7 +4,7 @@ description: "Dựng và kiểm chứng mô hình DSP analog-modeling (C++/JUCE/
 compatibility: Any agent that can run shell commands (Claude Code, Codex, Gemini CLI, Cursor...). Needs Python 3 with numpy and scipy, ngspice, a C++17 compiler; Node.js for the graph digitizer; CMake and JUCE 8 to build VST3.
 ---
 
-# Gear Mod Kit 0.16.31
+# Gear Mod Kit 0.16.32
 
 ## Vào việc
 1. Đọc `kit/AGENTS.md` (luật, 4 lớp Oracle). Không đọc cả chat.
