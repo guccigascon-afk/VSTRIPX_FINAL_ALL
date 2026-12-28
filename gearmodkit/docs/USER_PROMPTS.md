@@ -281,3 +281,18 @@ gemini báo "Cả 3 kỹ sư trong VM (0 thao tác ghi lên GitHub) đã hoàn t
 - 25/12 19:46 NZ (NGUYÊN VĂN): "Kiểm việc gemini làm trước, setup environment, làm việc theo nhóm, subagents" -> cả 5 PR 55–59 bị 4 auditor trả NO-GO, vá xong, full CI 3/3 trên `2e10101`.
 
 - 25/12 22:07 NZ (NGUYÊN VĂN): "Được, tôi giao cho bạn take over, không bỏ cuộc, kiểm plan và goal, mọi thứ có đang align không, xem user prompts [...] Luôn luôn kiểm tra hối thúc nhân viên, soi mói, giám sát, bắt đưa raw output log lệnh chạy thật, nguồn sơ cấp cho mọi claim. Cả bạn cũng thế. Làm việc có hệ thống, nhìn trước nhìn sau, không để cả team ngồi nhìn nhau đợi 1 thằng CI xanh xong vá xong lặp đi lặp lại no result, wasting time and tokens. Be ambitious, dont ignore the skills loaded, or available connectors" -> gộp #59 (`361d2d4`, chứa đủ 55–58); lấy ba phòng thi mù làm đường găng: ba người vá chỗ vướng lặp lại, một agent lạ làm tiếp 1176LN từ S1, chạy cùng lúc.
+
+---
+
+## Tóm tắt quyết định đã chốt 26–29/12 (TỔNG HỢP TỪ SỔ GỐC — không phải trích nguyên văn)
+
+> Mục này chỉ tổng hợp các quyết định đã được ghi nhận trong tài liệu gốc của repo và GitHub Issue `#62` (không bịa lời nguyên văn).
+
+- **Hướng 1 — Full repo + gói slim `MAX_ZIP <= 5 MB`:** Công xưởng white-box analog modeling + Arsenal đặt trên full GitHub repo (`VSTRIPX_FINAL_ALL`), đóng gói slim `MAX_ZIP = 5_000_000` (5 MB), cấm tuyệt đối binary (`.wav`, `.vst3`, `.so`, `.dll`, `.exe`, `.dylib`, `.a`), chỉ dùng stdlib `unittest` (`0` `pytest`). Nguồn: `gearmodkit/docs/NEXT_AGENT_PROMPT.md:4-6`, `ops/PLAN.md:8,32`.
+- **Cầu chì CPU & bỏ ABX 1 tai:** Giữ duy nhất cầu chì `CPU_FAIL = 95%` (bỏ trần `CPU_WARN = 25%`), báo `worst / 1 kHz`; bỏ ABX 1 tai và `0` AI-police hooks. Nguồn: `gearmodkit/docs/NEXT_AGENT_PROMPT.md:5-6,29`, `ops/PLAN.md:8`.
+- **Đóng băng `gmk-gears @ 75a4f62` tới `T8`:** Không sửa lẻ trên `gmk-gears` (`rude_tube`, `MP573`, `TS500`, `V-STRIP X`) cho tới khi mở khóa `T8` (đủ `[AUDIT-GO]` các wave cổng). Nguồn: `gearmodkit/docs/NEXT_AGENT_PROMPT.md:7,25`, `ops/PLAN.md:4,31`.
+- **Gate 1 (`#100`, `09537057`) — `.github/workflows/manifest.yml`:** Tự động hóa cập nhật `MANIFEST` sau khi merge, bỏ nút cổ chai nối tiếp Branch A/B trên `MANIFEST`. Nguồn: `ops/LEDGER.md:5,16`, `ops/PLAN.md:12,20`.
+- **Gate 2 (`#103`, `82431a1d`) — `SSL_GBUS_R4`:** Vá `Makeup`/`Threshold`/`U4B` + full freeze (`3/3` CI GREEN `52339534516`, `freeze 7/7`, `anchor 19/19`, CPU `34%/75%`). Nguồn: `ops/LEDGER.md:20`, `gearmodkit/docs/NEXT_AGENT_PROMPT.md:22`.
+- **Chế độ `v2 Exhaust-Mode` Swarm:** Chuyển sang 2 Hubs + Parallel Subagent Swarm (`2–3` lát cắt rời `locked_paths` mỗi vòng, `Fresh-Context Refuting Verifier` trả `[AUDIT-GO]` cho Tier 2/3). Nguồn: `ops/PLAN.md:1,20-22`, `ops/LEDGER.md:5,35-37`.
+- **Chế độ `100% NO-CLAUDE`:** Claude đã OFF; thu hồi (`[RETRACTED]`) các chỉ thị `[TO:CLAUDE]` (`#8164992001`, `#8165087488`) và chuyển toàn bộ điều phối sang `100% NO-CLAUDE` (file `> 290 KB` như `gmk_dk_runtime.h` do `.github/workflows/manifest.yml` tự build sau khi merge `dk_rt/*.h`). Nguồn: GitHub Issue `#62` [`#8165353725`](https://github.com/guccigascon-afk/VSTRIPX_FINAL_ALL/issues/62#issuecomment-8165353725).
+- **Danh sách công cụ cấm vĩnh viễn:** `Spotify pedalboard`, `Eigen`, `lmfit`, `optuna`, `auraloss`, `visqol`, `Browserbase MCP` (archived `2026-07-20`), `aliasingMeasurement`, `apify--rag-web-browser`, `pcbparts-mcp` (cho bóng cổ), `SymPy`, `jafit`, `lcapy`, `PHSI`. Nguồn: `gearmodkit/docs/NEXT_AGENT_PROMPT.md:26-28`, `ops/PLAN.md:32`.
