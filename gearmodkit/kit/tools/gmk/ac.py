@@ -2,7 +2,7 @@
 import cmath, math, os, re, sys
 from gmk.core import (
     usage_exit, A0, GBW, GMIN, REG_VREF, RW, VERSION,
-    NO_PART, opamp_layout, rcl, register_opamps_from_lib, register_opamps_from_spec, setpos, sha, xfmr_params,
+    NO_PART, opamp_layout, rcl, register_opamps_from_lib, register_opamps_from_spec, setpos, sha, trim_warn, xfmr_params,
 )
 from gmk.ear import EAR, fr_dev, verdict, worst
 from gmk.spice import fixtures
@@ -25,7 +25,7 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
     rows, err = audit_netlist.read(net)
     if err: raise SystemExit('FAIL netlist structure: ' + err[0] if len(err) == 1 else 'FAIL netlist structure:\n' + '\n'.join(err))
     rows = {r: v for (b, r), v in rows.items() if not board or b in (board, None)}
-    used, el, open_, notes = set(), [], [], []
+    used, el, open_, notes = set(), [], [], []; trim_warn(rows, sets)
     def pos(ref, default):
         v = setpos(sets, ref, used)
         if v is None: notes.append(f'{ref} default {default}'); return default

@@ -2,7 +2,7 @@
 import cmath, math, os, re, shutil, subprocess, sys
 from gmk.core import (
     usage_exit, A0, EXIT_TOOL_ERROR, GBW, REG_VREF, VERSION,
-    is_windows, ngspice_bin, install_hint, opamp_layout, register_opamps_from_lib, register_opamps_from_spec, run_cmd, setpos, sha, xfmr_params,
+    is_windows, ngspice_bin, install_hint, opamp_layout, register_opamps_from_lib, register_opamps_from_spec, run_cmd, setpos, sha, trim_warn, xfmr_params,
 )
 from gmk.inputs import MAX_FREQ_POINTS, fail, freq_range, num, parse_sets, take_opts
 import audit_netlist, check_sync
@@ -209,7 +209,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis, overrides
     mods, subs = subckts(models)
     if models and os.path.exists(models): register_opamps_from_lib(models)
     cards = _dk.parse_models(models) if models and os.path.exists(models) else {}
-    used, notes, open_, missing, no_pole = set(), [], [], [], []
+    used, notes, open_, missing, no_pole = set(), [], [], [], []; trim_warn(rows, sets)
     def pos(ref, default):
         v = setpos(sets, ref, used)
         return default if v is None else v

@@ -11,6 +11,7 @@ Bản đồ linh hồn, dây chuyền tìm mạch/số liệu, câu hỏi "có n
 J1  EDGE     IO      1=IN 2=OUT 3=0V 4=V+ 5=V-     # khai node vào/ra/nguồn; thiếu thì lock báo `floating net IN / V+ / V-`
 R1  R        10k     1=IN 2=N1                     # R, C, L: pin 1, 2
 P1  POT      10kA    HI=N1 W=OUT LO=0V             # RHEOSTAT/TRIMMER 2 pin: 1, 2 · đuôi A = log, B = tuyến tính
+TR1 TRIMMER  2k@506  HI=N2 W=B LO=0V               # @<ohm W-LO> = trimmer đã chỉnh, khóa tại đó; chưa khóa và không có --set thì đứng ở 0.5 kèm WARN
 SW1 SWITCH   SPDT    C=OUT HI=N9 LO=-              # `-` = không nối; DPDT khai SW1a, SW1b
 SW4a60 SWITCH 4x6    C=IN HI=N2                 # công tắc xoay: cực a, nấc 60, mỗi tiếp điểm một dòng; BOM vẫn là một SW4
 D1  DIODE    1N4148  A=N1 K=0V                     # TRỊ = tên .model trong spice/models.lib
@@ -76,6 +77,7 @@ gmk.py dk fr|ir <net> --in A --out B [--map sync_map.tsv] [--models lib] [--set 
 gmk.py dk match models.lib matched.lib       # card chỉ giữ tham số DC dk dùng (in phần bỏ = trục b)
 gmk.py dk op|thd <net> --models matched.lib --map sync_map.tsv [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--at N1,N2] [--f 1000] [--levels ..] [--ppc auto] [--core on|off] [--linearize REF*]
                                             # csv giống spice thd; in Newton (vòng, không hội tụ), nút thả nổi DC, cond sau cân bằng
+gmk.py dk op <net> --models .. --map .. --solve P2:TP4=3.0   # tự tìm vị trí trimmer P2 để TP4 đúng điện áp in trên sơ đồ (C,E=6 là hiệu hai nút); in luôn --set và giá trị khóa
 gmk.py dk fit <net> --models matched.lib --map sync_map.tsv --in A,B --out C,D --param T1_SAT --target target.csv [--csv out.csv]
                                             # fit một tham số *_SAT theo dòng đầu target.csv, các dòng sau để kiểm
 gmk.py dk fit <net> --map sync_map.tsv --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k" [--spec ...] --src <id>
