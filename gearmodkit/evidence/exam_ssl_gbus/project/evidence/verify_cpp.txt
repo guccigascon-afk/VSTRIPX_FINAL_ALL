@@ -1,12 +1,12 @@
-# cmd: python3 -I ../../../kit/tools/gmk.py dk verify-cpp netlist/SSL_GBUS_R4.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --config 'R2=RV1=0.25,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO;R4=RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI;R10=RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO' --oracle-spice --outdir dsp/source --name ssl_gbus --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U5A,U5B,U6A,U7A,U7B
+# cmd: python3 -I ../../../kit/tools/gmk.py dk verify-cpp netlist/SSL_GBUS_R4.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --config 'R2=RV1=0.25,RV2=0.0,SW_R2A=HI,SW_R2B=HI,SW_R4A=LO,SW_R4B=LO;R4=RV1=0.25,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI;R10=RV1=0.0,RV2=0.0,SW_R2A=LO,SW_R2B=LO,SW_R4A=LO,SW_R4B=LO' --oracle-spice --outdir dsp/source --name ssl_gbus --linearize U1A,U2A,U2B,U3A,U3B,U3C,U3D,U4A,U4B,U5A,U5B,U6A,U7A,U7B
 # netlist netlist/SSL_GBUS_R4.net sha256 5c077e03
 # mode: monolithic
-# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d6e4aabd dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=7ab78291 dsp/source/PluginProcessor.cpp=afb592dd dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=e95fa308 dsp/source/ssl_gbus_dk.h=15b250e8 spice/models.lib=65f8ec32
-# verify-cpp header: dsp/source/ssl_gbus_dk.h sha256 15b250e8 | rs 0 | load - | gnd GND,0V
+# dsp sha256 dsp/source/Block.h=d30f6fae dsp/source/CompModel.h=d6e4aabd dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=7ab78291 dsp/source/PluginProcessor.cpp=afb592dd dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=e95fa308 dsp/source/ssl_gbus_dk.h=11d34527 spice/models.lib=65f8ec32
+# verify-cpp header: dsp/source/ssl_gbus_dk.h sha256 11d34527 | rs 0 | load - | gnd GND,0V
 check_sync  : PASS (PASS no hand-written constant (made by dk emit: netlist, models and map sha256 checked), 0 shadow, 0 mismatch, 44 lines skipped (gmk:off))
 compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
-R2          : null -149.21 dB (PASS <= -120 dB) | dc 6.8e-11 V (PASS <= 1e-4) | null@f [1k -153.35, 5k -157.60, 15k -149.21] dB | CPU  1835.9 ns/spl (35.25% @ 192k,   2.8x RT) | nl=15 state=29 newton=2.40/15 | alias@15k  -99.0 dBc (re max(15k, 1k out))
-R4          : null -145.29 dB (PASS <= -120 dB) | dc 1.3e-10 V (PASS <= 1e-4) | null@f [1k -157.74, 5k -154.26, 15k -145.29] dB | CPU  2002.0 ns/spl (38.44% @ 192k,   2.6x RT) | nl=15 state=29 newton=2.75/16 | alias@15k -105.9 dBc (re max(15k, 1k out))
-R10         : null -144.02 dB (PASS <= -120 dB) | dc 3.5e-10 V (PASS <= 1e-4) | null@f [1k -156.14, 5k -152.14, 15k -144.02] dB | CPU  2004.0 ns/spl (38.48% @ 192k,   2.6x RT) | nl=15 state=29 newton=2.81/15 | alias@15k -105.9 dBc (re max(15k, 1k out))
+R2          : null -149.22 dB (PASS <= -120 dB) | dc 6.9e-11 V (PASS <= 1e-4) | null@f [1k -153.36, 5k -157.60, 15k -149.22] dB | CPU  1611.4 ns/spl (30.94% @ 192k,   3.2x RT) | nl=13 state=29 newton=2.41/16 | alias@15k  -99.0 dBc (re max(15k, 1k out))
+R4          : null -145.29 dB (PASS <= -120 dB) | dc 1.3e-10 V (PASS <= 1e-4) | null@f [1k -157.68, 5k -154.23, 15k -145.29] dB | CPU  1761.5 ns/spl (33.82% @ 192k,   3.0x RT) | nl=13 state=29 newton=2.76/17 | alias@15k -105.9 dBc (re max(15k, 1k out))
+R10         : null -146.55 dB (PASS <= -120 dB) | dc 4.7e-11 V (PASS <= 1e-4) | null@f [1k -153.70, 5k -148.43, 15k -146.55] dB | CPU  1490.7 ns/spl (28.62% @ 192k,   3.5x RT) | nl=13 state=29 newton=2.62/19 | alias@15k -105.9 dBc (re max(15k, 1k out))
 oracle ngspice: gain -2.357 vs -2.358 dB (diff 0.0006 dB) | max harm diff (> -90 dBc) 0.38 dB, max residual -96.7 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)
-# took 57 s
+# took 54 s
