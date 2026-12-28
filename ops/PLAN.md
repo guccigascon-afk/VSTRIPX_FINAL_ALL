@@ -1,7 +1,7 @@
 # GMK Master Plan & Zero-Drop Backlog
 
-**Cập nhật:** 2026-12-28 15:46 NZDT (đã hợp nhất 100% `ops/FORENSIC_AUDIT_2026_12_28.md`)  
-**Repo chính:** `guccigascon-afk/VSTRIPX_FINAL_ALL` · **Nhánh dev:** `feat/v1-kit-and-vstripx` (HEAD: `d0fade79494fa3ec9fe6ff56df41fea6dadbd2d7`)  
+**Cập nhật:** 2026-12-28 17:10 NZDT (đã hợp nhất 100% `ops/FORENSIC_AUDIT_2026_12_28.md`)  
+**Repo chính:** `guccigascon-afk/VSTRIPX_FINAL_ALL` · **Nhánh dev:** `feat/v1-kit-and-vstripx` (HEAD: `45d5e7a`)  
 **Repo sản phẩm:** `gmk-gears` (`75a4f62`, **ĐÓNG BĂNG** tới khi W2 + W3 + W4 đều đạt `[AUDIT-GO]`)  
 **Bus điều phối:** GitHub Issue #62 · **Chế độ:** 100% Web-Only (không có máy local / không dùng `git` CLI local)
 
@@ -26,7 +26,7 @@ Xây **1 công xưởng white-box analog modeling + kho vũ khí (Arsenal) tái 
 
 | Task ID | Chặng | Tên việc & Phạm vi cụ thể | Owner đề xuất | `locked_paths` (chỉ được chạm) | Tiêu chí Done (`rc=0`) |
 |---|---|---|---|---|---|
-| **T1** | Chặng 1 | Squash-merge **PR #85** (Bundle B: đồng bộ `tools.tsv`/`TOOLS.md` + danh sách cấm, fix 9 lý do Batch 1 + gỡ `aliasingMeasurement`/hạ `VTSpicer`) và **PR #86** (Bundle A: Gate CPU flatness 95% + fail-closed `all_bo_qua`) ngay khi 3/3 CI GREEN. | Control Tower (`Quản Lý 2`) | Không sửa code (chỉ merge trên GitHub) | `#85` & `#86` merged vào `feat/v1-kit-and-vstripx`, 3/3 CI GREEN |
+| **T1** | Chặng 1 | **PR #85** (Bundle B) **ĐÃ MERGE (`4414274`)**. Còn **PR #86** (Bundle A: Gate CPU flatness 95% + fail-closed `all_bo_qua`): vá lỗi `WP3 S4_dsp_product.md (<=2KB, 5 sections): FAIL sz=2187` (cắt gọn `>= 139 B` xuống `<= 2048 B` + `manifest --update`), đợi 3/3 CI GREEN rồi squash-merge. | Control Tower (`Quản Lý 2`) / Board2b | Nhánh PR `#86` (`S4_dsp_product.md` + `kit/MANIFEST`) | `#86` merged vào `feat/v1-kit-and-vstripx`, 3/3 CI GREEN |
 | **T2** | Chặng 1 | Rebase **PR #83** (`feat/op-solve`, trimmer auto-solve) và **PR #84** (`feat/os-per-config`, kéo 1176LN CPU `51% -> 20%`) lên HEAD mới sau T1, cập nhật `MANIFEST`, merge tuần tự. | Claude hoặc Builder Rebase | Nhánh PR `#83`, `#84` + `kit/MANIFEST` | 3/3 CI GREEN, `clean`, merged |
 | **T3** | Chặng 1 | Gộp phần C++ runtime **PR #78** (P1/P2/P3) + **PR #69 phần 2A** (`03b_port_blocks.h` `1.35x–2.03x` SSL G-Bus + fix VCA `case 7:` `0.25%` reset) vào `gmk_dk_runtime.h` (294 KB); cherry-pick **PR #69 phần 2B** (`h3_two_terms.py`/`core_bounds.py`, `T1_K = 0.99981982`, MU524 H3, DAFx26 G384) và **2D** (`vstripx/resample_chain.py` shared linear-phase FIR, bỏ HIIR 12); thêm post-merge Action tự chạy `gmk.py manifest --update` + `bundle_runtime.py --sync`. | Claude (đã bàn giao ở Issue `#62` `#8135384228`) | `templates/dk_rt/*`, `templates/gmk_dk_runtime.h`, `.github/workflows/*`, `vstripx/*` | 3/3 CI GREEN, đóng PR `#78` & `#69` sau khi gộp sạch |
 | **T4** | Chặng 2 | **Wave 2 Audit & Fix (`PR #71` — 1176LN @ `53413bd5`):** Chạy Fresh-Context Refuting Verifier độc lập (`--approvals`, `ALL` top `0.7 dB` NMR `+2.0 dB @ 9391 Hz`), xử lý đính chính CPU 6 nấc (`#8133038093`), sửa typo `R20 -17.9 -> -17.8 dB`, xử lý nợ `2N5457` Fig. 2 stroke width (`407–625%`) & `T2` ratio `1:2.45` vs `1:1.732`, chạy `gmk.py freeze`, rebase lên HEAD mới (kèm `os-per-config` `#84`). | **Builder Chat W2** | Thư mục bài thi 1176LN trên nhánh `wip/exam-1176` | `gmk.py check --release` + `freeze` `rc=0`, Fresh Verifier ra **`[AUDIT-GO wave=W2]`** |
