@@ -140,7 +140,7 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 | 8x, thẻ `2N3707` mới, bỏ Q8 khỏi hằng (đã loại 27/12) | R5 | 15 kHz 151,84 % @ 48k | `os-pick --cpu-only --dsp dsp` | nấc ALL NMR -10,0 dB, đạt; CPU trượt |
 | 8x, thẻ `2N3707` cũ, hằng CR1 Q14 Q2 Q3 Q5 Q8 Q9 (đã thay 27/12) | R5 | 44 / 45 / 55 / 82 % @ 48k (15 kHz 84,22 % @ 192k) | `os-pick --cpu-only --dsp dsp`, `evidence/cpu_product.txt` | nấc ALL NMR -0,4 dB, đạt |
 | 8x, thẻ `2N3707` National Process 07, hằng CR1 Q14 Q2 Q3 Q5 Q8 Q9 (đã thay 28/12) | R5 | 44 / 45 / 54 / 82 % @ 48k (15 kHz 83,74 % @ 192k) | `os-pick --cpu-only --dsp dsp`, `evidence/cpu_product.txt` | năm nấc -17,8 đến -32,4 dB, đạt; nấc ALL NMR +2,0 dB, ngoại lệ đã ký |
-| ALL 8x, năm nấc kia 2x, cùng bộ hằng, runtime `e95fa308` (28/12, bản hiện hành) | R5 | @CPU@ | `os-pick --cpu-only --dsp dsp`, `evidence/cpu_product.txt` | os-pick 2x: R4 -3,5, R8 -3,8, R12 -6,9, R20 -2,6, OFF -2,3 dB, đạt; ALL 8x như dòng trên |
+| ALL 8x, năm nấc kia 2x, cùng bộ hằng, runtime `e95fa308` (28/12, bản hiện hành) | R5 | 15 kHz: R4 20,13 % @ 48k, 38,33 % @ 192k; ALL 86,19 % @ 48k, 87,60 % @ 192k. Ngoài điểm đo của cổng, sin từ 10 kHz ở gần hoặc trên 0 dBFS đưa ALL lên 95 đến 124 % @ 48k | `os-pick --cpu-only --dsp dsp`, `evidence/cpu_product.txt` | os-pick 2x: R4 -3,5, R8 -3,8, R12 -6,9, R20 -2,6, OFF -2,3 dB, đạt; ALL 8x như dòng trên |
 | như trên nhưng Q8 sống (thử 28/12, loại) | R5 | nấc ALL 15 kHz 104,38 % @ 48k, 105,86 % @ 192k | như trên | null ALL ở -19 dBu -60,9 dB, đạt; CPU trượt |
 | 8x, thêm hằng Q10 | R5 | 49 / 50 / 65 / 95 % @ 48k | như trên | nấc ALL NMR +2,4 dB, trượt |
 | 8x, thêm hằng Q7 Q10 | R5 | 35 / 36 / 46 / 73 % @ 48k | như trên | nấc ALL NMR +5,3 dB, trượt |
