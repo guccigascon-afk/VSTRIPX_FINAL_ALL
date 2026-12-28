@@ -434,3 +434,13 @@ Chặn nhầm lần 2 (L9, 22:27): reply 22:26 bị R1+R4+R5 cùng lúc. Nguyên
 #181 (25/12) Soạn cột "Chặn" cho #173 đến #180 bằng luật tự nghĩ ra, trong khi Thang đã có sẵn `gmk-adversarial-audit` (zero-trust, ba cổng, auditor không mang ngữ cảnh của người sửa, đối kháng) và coordinator vừa mở skill đó ra đọc. Kèm: giao "máy kiểm" cầm sẵn danh sách lỗi của bên sửa, nên không phải kiểm mù. Thang 00:26: "thôi ông lại bịa cách chặn ở đâu ra ? không đọc skill audit à?". Đã sửa: cột trên trỏ về đúng mục của skill; bản gộp phải qua đủ ba cổng do một agent mới, không ngữ cảnh, chạy.
 
 Gốc chung của #173 đến #181: coordinator phản ứng theo tin nhắn mới nhất và tự nghĩ luật, thay vì dùng quy trình Thang đã dựng. Không thêm luật mới; quy trình duy nhất để ra GO là ba cổng của `gmk-adversarial-audit`.
+
+#182 (28/12) Bẫy F1: dùng `send_message` để đánh thức Factory làm mất quyền `invoke_subagent` trong lượt thức dậy. Chặn: KHÔNG bao giờ dùng `send_message` đánh thức Factory; điều phối 100% qua GitHub Issue `#62` + lịch `one_off` relay (`ops/PLAN.md:33`, `ops/BUILDER_SOP.md:40`).
+
+#183 (28/12) Bẫy F2: khi subagent hoàn tất và đánh thức Coordinator/Factory, lượt thức dậy mất `@GitHub MCP Server`. Chặn: kẹp 1 lịch `one_off +12m` relay (`[MCP_SYNC]`) ngay trong lượt gọi subagent nặng để giữ đầy đủ `@GitHub MCP Server`, hoặc thao tác bằng FULL local git + `gh` CLI (`ops/BUILDER_SOP.md:40`, `ops/FORENSIC_AUDIT_2026_12_28.md`).
+
+#184 (28/12) `S3` claim nhầm `EC4`: nhầm giữa `vdlmu524_2koren` (đã merge PR `#106` @ `42694764` tại `gearmodkit/rd/vdlmu524_2koren/`, `ops/LEDGER.md:21`) và `rd/carbon-vstrix-os` (`EC4`, `21eb4a2ee6e53135ce417a1000cb8d3e5f4e1cc9`, Issue `#62` `#8165273096`). Chặn: đối chiếu `git ls-remote` + SHA-256 nhánh gốc và `locked_paths` trước khi claim hoặc harvest.
+
+#185 (28/12) Gửi chỉ thị `[TO:CLAUDE]` khi Claude đã OFF (`#8164992001`, `#8165087488`, cả hai đã đánh dấu `[RETRACTED]` tại Issue `#62` `#8165353725`). Chặn: kiểm trạng thái hub thực tế trước khi điều phối; giữ chế độ 100% NO-CLAUDE khi Claude OFF (file `> 290 KB` như `gmk_dk_runtime.h` giao `.github/workflows/manifest.yml`).
+
+#186 (28/12) Claim sai rằng `EC4` chưa push lên GitHub dù nhánh `rd/carbon-vstrix-os @ 21eb4a2ee6e53135ce417a1000cb8d3e5f4e1cc9` đã có mặt trên GitHub từ `21:44Z` (Issue `#62` `#8165273096`, `#8165353725`). Chặn: Raw Log Law — bắt buộc chạy `git ls-remote` hoặc `gh api` kiểm tra remote thật trước khi báo kẹt local.
