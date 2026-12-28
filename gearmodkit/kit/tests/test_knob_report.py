@@ -63,13 +63,29 @@ class Knobs(unittest.TestCase):
         """The threshold of a clipper ganged with a little load: 0.2 dB quieter at small level, 4 dB louder at full scale. The second is what the knob is for."""
         net = '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 1M 1=OUT 2=0V\nD1 D DX A=OUT K=T\nR7 R 18k 1=OUT 2=T2\nP1A POT 1k HI=VP W=T LO=0V\nP1B POT 10k HI=T2 W=0V LO=0V\n'
         l = self.line(self.bridge(net, '--set', 'P1=0.5', '--vfs-in', '3', rail='VP\t-\trail\tUNVERIFIED\t5\n'), 'P1')
-        self.assertIn('=> up is quieter at small level, but up is louder on loud input', l)
+        self.assertIn('=> up is quieter at small level, but louder on loud input', l)
 
     def test_a_position_that_oscillates_is_said(self):
         """A Wien bridge: gain 7 at one end (it whistles by itself, any gain figure is meaningless), 1 at the other."""
         net = ('.section MAIN 1\nRI R 100k 1=IN 2=P\nR1 R 16k 1=OUT 2=X\nC1 C 10n 1=X 2=P\nR2 R 16k 1=P 2=0V\nC2 C 10n 1=P 2=0V\nU1 TL072 TL072 1=OUT 2=M 3=P 4=V- 8=V+\nP1 POT 60k HI=OUT W=N LO=N\nR3 R 10k 1=M 2=0V\nR4 R 1 1=N 2=M\nR9 R 1M 1=OUT 2=0V\n')
         l = self.line(self.bridge(net, '--set', 'P1=1', '--models', os.path.join(KIT, 'models', 'audio_std.lib'), rail='V+\t-\trail\tUNVERIFIED\t15\nV-\t-\trail\tUNVERIFIED\t-15\n'), 'P1')
-        self.assertIn('it oscillates by itself at 0, 0.5', l); self.assertNotIn('=> up', l)
+        self.assertIn('not stable at 0, 0.5', l); self.assertNotIn('=> up', l)
+
+    def test_no_release_where_nothing_stores_the_past(self):
+        """A level pot before a clipper, no capacitor: the quiet note after the loud one is louder because the pot is up, not because anything recovers."""
+        net = '.section MAIN 1\nR0 R 1k 1=IN 2=T\nP1 POT 2k HI=T W=W LO=X\nR2 R 6k 1=X 2=0V\nR1 R 1k 1=W 2=OUT\nD1 D DX A=OUT K=0V\nD2 D DX A=0V K=OUT\nR3 R 1M 1=OUT 2=0V\n'
+        l = self.line(self.bridge(net, '--set', 'P1=0.5', '--vfs-in', '3'), 'P1'); self.assertIn('=> up is louder', l)
+        for w in ('after a loud note', 'attack', 'but up is louder'): self.assertNotIn(w, l)
+
+    def test_a_stage_silent_at_rest_is_not_dead(self):
+        """Two diodes back to back in series: they pass only loud input. No switch is missing."""
+        net = '.section MAIN 1\nD1 D DS A=IN K=A\nD2 D DS A=A K=IN\nP1 POT 10k HI=A W=OUT LO=0V\nR3 R 1M 1=OUT 2=0V\n'
+        l = self.line(self.bridge(net, '--set', 'P1=0.5', '--vfs-in', '3', lib='* gmk: UNVERIFIED src=t range="t"\n.MODEL DS D (IS=1e-18 N=1)\n'), 'P1')
+        self.assertNotIn('nothing reaches', l); self.assertIn('up is louder on loud input', l)
+
+    def test_a_wildcard_that_also_holds_a_trimmer(self):
+        net = '.section MAIN 1\nP1 POT 10k HI=IN W=A LO=0V\nR1 R 100k 1=A 2=B\nPT1 TRIMMER 10k HI=B W=OUT LO=0V\nR3 R 10MEG 1=OUT 2=0V\n'
+        get = lambda st: self.line(self.bridge(net, '--set', st), 'P1'); self.assertEqual(get('P1=0.5,P*=1'), get('P1=0.5,PT1=1'))
 
     def test_no_signal_at_the_output_is_said(self):
         """A switch nobody set leaves the path open: that is not a knob that does nothing."""
