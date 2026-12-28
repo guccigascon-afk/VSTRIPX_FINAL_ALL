@@ -1,0 +1,47 @@
+name: LEDGER after merge
+# Automatically sync ops/LEDGER.md header (Synced At, HEAD, VERSION) and append merged PR row after merges to the dev branch.
+# A push made with GITHUB_TOKEN starts no workflow, and paths-ignore excludes ops/LEDGER.md, so this cannot loop.
+
+on:
+  push:
+    branches: ["feat/v1-kit-and-vstripx"]
+    paths-ignore: ["ops/LEDGER.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: ledger-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  ledger-sync:
+    if: github.ref == 'refs/heads/feat/v1-kit-and-vstripx'
+    name: Sync ops/LEDGER.md
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sync ledger, commit if changed, push
+        env:
+          BRANCH: feat/v1-kit-and-vstripx
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for try in 1 2 3; do                                  # another merge may land while this runs: start again from the new head, never force
+            git fetch -q origin "$BRANCH"
+            git checkout -q -B "$BRANCH" FETCH_HEAD
+            python3 -I ops/scripts/sync_ledger.py --write
+            python3 -I ops/scripts/sync_ledger.py --check
+            other="$(git status --porcelain | cut -c4- | grep -vxE 'ops/LEDGER\.md' || true)"
+            if [ -n "$other" ]; then echo "FAIL: more than ops/LEDGER.md changed: $other" >&2; exit 1; fi
+            if [ -z "$(git status --porcelain)" ]; then echo "already up to date"; exit 0; fi
+            git add ops/LEDGER.md
+            git commit -q -m "chore(ops): sync LEDGER.md after merge"
+            if git push origin "HEAD:refs/heads/$BRANCH"; then exit 0; fi
+          done
+          echo "FAIL: the branch moved three times while this ran; run it again" >&2; exit 1
