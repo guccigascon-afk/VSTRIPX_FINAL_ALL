@@ -15,7 +15,7 @@ Mọi chat Builder mới mở ra đều tuân thủ đúng 4 bước này. **1 c
 ## Bước 2 — Giao Việc Cho Worker Subagent (Implementer)
 1. **Chat chính (Coordinator) KHÔNG tự sửa code dài** để giữ ngữ cảnh sạch cho kiểm soát và review.
 2. Spawn 1 (hoặc nhiều nếu các miền hoàn toàn không đụng file nhau) `invoke_subagent` với brief ngắn gọn, tự đứng được 1 mình:
-   - Chỉ gửi: Task ID, `locked_paths`, danh sách cấm (`NEXT_AGENT_PROMPT.md:65`), yêu cầu TDD (viết test fail RED -> sửa tối thiểu GREEN -> refactor), lệnh nghiệm thu bắt buộc, và đường dẫn file report `.superpowers/sdd/<task-id>/report.md`.
+   - Chỉ gửi: Task ID, `locked_paths`, danh sách cấm (`NEXT_AGENT_PROMPT.md:27-29`), yêu cầu TDD (viết test fail RED -> sửa tối thiểu GREEN -> refactor), lệnh nghiệm thu bắt buộc, và đường dẫn file report `.superpowers/sdd/<task-id>/report.md`.
    - **Cấm** dán lịch sử chat dài vào brief của Worker.
    - Worker **cấm** tự spawn thêm subagent reviewer (việc review do Coordinator điều phối ở Bước 3–4).
 3. **Luật Atomic Subagent Timebox (`<= 15 phút` / `[SUBAGENT-TIMEOUT]`):**

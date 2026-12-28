@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-28T20:39Z` (`2026-12-29T09:39 NZDT`)
-- **HEAD (`feat/v1-kit-and-vstripx`):** `4269476407fd6d33bb5651f3febfea55ca4b6828` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-28T21:30Z` (`2026-12-29T10:30 NZDT`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `4416e2ef586e8a5e6c25d594844f661415a8d176` (`VERSION 0.16.32`)
 - **Mode:** `v2 Exhaust-Mode` (2 Hubs + Parallel Subagent Swarm; serial `MANIFEST` throttle retired after `#100`)
 
 ## 1. Merged PR Chain (`#91`–`#106`)
@@ -22,17 +22,19 @@
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
-  - `PR #71` (`wip/exam-1176` @ `124a57dd`) — **Gate 3 Blocker** (awaiting Claude integration of `rd/carbon-1176-fastexp` @ `ce5811dd` + non-linear `Q8`).
+  - `PR #71` (`wip/exam-1176` @ `124a57dd`) — **Gate 3 Blocker** (awaiting Claude integration of `rd/carbon-1176-hf-all` @ `01a09d3c` [includes `EC1` `ce5811dd` + `EC5` AVX2 `luSolve1Col`] + non-linear `Q8`).
   - `PR #2` (`feat/v1-kit-and-vstripx` -> `main`) — Protected release PR (DO NOT touch).
 - **Closed Obsolete (2026-12-28):**
   - `PR #67` (superseded by `#95` & `#103`), `PR #69` (R&D extracted in `#91`/`#96`, branch preserved), `PR #78` (parked).
 
 ## 3. Ready R&D Branches & F4 Handoffs for Claude
-- `rd/carbon-1176-fastexp` @ `ce5811ddcac1ac867471abbcf8d47a15a6c8b7d9` (`EC1`, `[AUDIT-GO]`, `-23.5%..-25.5%` CPU on `ua1176 R4/R8/R12`, ready for Claude -> `PR #71`).
+- `rd/carbon-1176-hf-all` @ `01a09d3c2cec4d4c00d9c53c18f246c1685692db` (`EC5` stacked on `EC1` `ce5811dd`, `[AUDIT-GO]` `#8164812600`, `-14.91%..-24.59%` 1176LN 15 kHz/ALL-mode, `7/7` mutants KILLED, `-300.00 dB` bit-exact; run `bundle_runtime.py` locally -> `sha256 8256507272af`).
+- `rd/carbon-1176-fastexp` @ `ce5811ddcac1ac867471abbcf8d47a15a6c8b7d9` (`EC1`, `[AUDIT-GO]`, `-23.5%..-25.5%` CPU on `ua1176 R4/R8/R12`, ancestor of `rd/carbon-1176-hf-all`).
+- `rd/carbon-vstripx-stress` @ `164a9fe1a9ca6d424e6371a99784a72d686a2106` (`EC7`, `[AUDIT-GO]`, Factory `S6` verified `test_slim_portable.py` PASS on local `35340080`, queued to push `feat/harvest-vstripx-stress` at `:15`).
 - **Swarm Wave 1 `S1` (`T7a-selftest-k6-l11`, `#8159319326`):** `[AUDIT-GO]` unified diff (`11` lines) for `selftest.py` (`141 KB > 60 KB` F4) + `test_selftest_k6_l11.py`.
 - **Swarm Wave 1 `S2` (`T6-tools-tsv-batch1-4`, `#8161701210`):** `[AUDIT-GO]` unified diff (`+32/-32`) for `tools.tsv` (`71 KB > 60 KB` F4, `sha256 a825cc9f...`, `14/14` banned tools `state=NO`).
 
 ## 4. Active Hubs
 - **Board2b** (`:00`/`:30`): Auditor, Merge Gatekeeper, `ops/*` Bookkeeper.
-- **Factory** (`:15` + `+12m one_off`): Parallel Subagent Swarm (Wave 1 DONE; Wave 2 `S4` `refs/soundskulptor` + `S5` `UNTRIED` Batch 5 queued), `stall = 0`.
+- **Factory** (`:15` + `+12m one_off`): Parallel Subagent Swarm (Wave 1–2 DONE; Wave 3 `S6` EC7 harvest verified & ready to push PR, `S7`/`S8` queued), `stall = 0`.
 - **Claude Code**: Gate 3 (`PR #71`) + F4 apply (`S1`/`S2`) -> `T8` unfreeze `gmk-gears`.

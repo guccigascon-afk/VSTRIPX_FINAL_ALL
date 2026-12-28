@@ -44,7 +44,7 @@ Bạn là **Builder Chat Kit/Arsenal** phụ trách **Task T6** (hoặc **T7**, 
    - Xác nhận không có PR Gemini nào khác đang mở chạm `gearmodkit/kit/MANIFEST` (trừ khi post-merge Action đã bật).
    - Tạo `git worktree` riêng từ HEAD mới nhất của `feat/v1-kit-and-vstripx`.
 2. Thi công chuẩn 4 bước `@superpowers`:
-   - Tuân thủ danh sách cấm vĩnh viễn (`NEXT_AGENT_PROMPT.md:65`: cấm `pedalboard`, `Eigen`, `lmfit`, `optuna`, `auraloss`, `visqol`, `Browserbase MCP`, `aliasingMeasurement`).
+   - Tuân thủ danh sách cấm vĩnh viễn (`NEXT_AGENT_PROMPT.md:27-29`: cấm `pedalboard`, `Eigen`, `lmfit`, `optuna`, `auraloss`, `visqol`, `Browserbase MCP`, `aliasingMeasurement`).
    - Spawn **Worker Subagent** làm theo TDD (RED -> GREEN -> REFACTOR), chỉ dùng stdlib `unittest` (`0` `pytest`), cập nhật `gmk.py manifest --update` nếu đụng `kit/`.
    - Coordinator chạy full `unittest` + `test_selftest_contract.py` + `gmk.py manifest --check` (`rc=0`).
    - Spawn **Fresh-Context Refuting Verifier** độc lập để kiểm đột biến/biên và chốt `[AUDIT-GO]`.

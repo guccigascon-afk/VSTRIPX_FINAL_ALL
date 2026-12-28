@@ -3,7 +3,7 @@
 **Mục đích:** Sổ tay dự phòng chuẩn hóa cho mọi phiên điều hành (`VDoan GMK Board2b`, Control Tower, Builders) và người dùng — không để bất kỳ sự cố nền tảng hay CI nào làm treo tiến độ.
 
 ## 1. Kiến trúc 3 tầng sổ (Không bỏ sổ cũ)
-1. **`gearmodkit/docs/*` + `gearmodkit/kit/*` (Giữ nguyên 100%):** Luật kỹ thuật, danh sách cấm (`NEXT_AGENT_PROMPT.md:65`), kho công cụ (`tools.tsv`, `TOOLS.md`, `MANIFEST`) dùng chung cho cả Claude và Gemini.
+1. **`gearmodkit/docs/*` + `gearmodkit/kit/*` (Giữ nguyên 100%):** Luật kỹ thuật, danh sách cấm (`NEXT_AGENT_PROMPT.md:27-29`), kho công cụ (`tools.tsv`, `TOOLS.md`, `MANIFEST`) dùng chung cho cả Claude và Gemini.
 2. **`ops/*` (System of Record điều hành nhiều chat):** `PLAN.md`, `LEDGER.md`, `BUILDER_SOP.md`, `BUILDER_PROMPTS.md`, `FORENSIC_AUDIT_2026_12_28.md`, `FALLBACK_RUNBOOK.md` — tách ngoài `kit/MANIFEST` để không bao giờ gây conflict PR code.
 3. **GitHub Issue #62 (`<!-- GMK_STATE_V1 -->`):** Bộ đàm đồng bộ trạng thái sống giữa các chat và Claude.
 
