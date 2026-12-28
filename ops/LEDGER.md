@@ -1,38 +1,29 @@
-# V Doan GMK — Verified Ledger
+# GMK Live Ledger (`feat/v1-kit-and-vstripx`, 100% NO-CLAUDE)
 
-- **Synced At:** `2026-12-28T20:39Z` (`2026-12-29T09:39 NZDT`)
-- **HEAD (`feat/v1-kit-and-vstripx`):** `4269476407fd6d33bb5651f3febfea55ca4b6828` (`VERSION 0.16.32`)
-- **Mode:** `v2 Exhaust-Mode` (2 Hubs + Parallel Subagent Swarm; serial `MANIFEST` throttle retired after `#100`)
+- **Updated:** `2026-12-29` (`FULL OPERATION: ON`, post-126p PDF forensic audit)
+- **Integration HEAD:** `4416e2ef586e8a5e6c25d594844f661415a8d176` (`VERSION 0.16.32`)
+- **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
+- **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
 
-## 1. Merged PR Chain (`#91`–`#106`)
-| PR | Merge SHA | Scope | Key Verification |
+## Verified `[AUDIT-GO]` R&D Branches on GitHub
+| Branch | HEAD SHA | Status | Harvest Target |
 | :--- | :--- | :--- | :--- |
-| `#91` | `f1b80c22` | Block-diagonal DK solver core (Claude) | 3/3 CI GREEN |
-| `#95` | `fb52a5cc` | SSL 4000 G-Bus R3 initial exam | 3/3 CI GREEN |
-| `#96` | `2b4e4922` | `T3` soul-gap / fuzz extraction (Claude) | 3/3 CI GREEN |
-| `#97` | `cd85a4c9` | Kit hardening batch | 3/3 CI GREEN |
-| `#98` | `3a86eee7` | Kit hardening batch | 3/3 CI GREEN |
-| `#99` | `e2066b7f` | Prior `ops/*.md` sync | Pure `ops/*.md` |
-| `#100` | `09537057` | **Gate 1 (`T3`)** `.github/workflows/manifest.yml` | 3/3 CI GREEN |
-| `#101` | `57325985` | `T7a-4` 19 bare `open()` UTF-8 fixes | 3/3 CI GREEN, `test_no_unclosed_files` 15/15 |
-| `#102` | `7d4eed81` | `T7b-EC3` Profile $\chi^2$ CI harvest (`rd/carbon-t7b-ci` @ `37a6f12d`) | 3/3 CI GREEN (`52323251902`), `41/41 OK` |
-| `#104` | `9e2ccaad` | `T7c` `NEXT_AGENT_PROMPT.md` (29L) + `VERSION 0.16.32` + 5 headers | 3/3 CI GREEN (`52333159980`) |
-| `#103` | `82431a1d` | **Gate 2 (`T5`)** `SSL_GBUS_R4` Makeup/Threshold/U4B fix + full freeze | 3/3 CI GREEN (`52339534516`), `freeze 7/7`, `anchor 19/19`, CPU `34%/75%` |
-| `#106` | `42694764` | **Swarm Wave 1 `S3`** VDLMU524 C1-smooth 2-Koren vari-mu + analytic Jacobian (`gearmodkit/rd/vdlmu524_2koren/`) | 3/3 CI GREEN (`52368290999`), `14/14 OK`, ASan/UBSan `rc=0`, `0` diff `MANIFEST` |
+| `rd/carbon-vdlmu524` (`EC2`) | `834d438d` | **MERGED** via PR `#106` (`42694764`) | Closed |
+| `rd/carbon-t7b-ci` (`EC3`) | `37a6f12d` | **MERGED** via PR `#102` (`7d4eed81`) | Closed |
+| `rd/carbon-vstripx-stress` (`EC7`) | `164a9fe1` | `[AUDIT-GO]` (`#8164284158`) | Open **PR `#108`** (`S6a`, `879fc2e0`) |
+| `rd/carbon-vstrix-os` (`EC4`) | `21eb4a2e` | `[AUDIT-GO]` (`#8165273096`, 4 files, `71,358 B`) | Factory **`S6b`** (local `a8221761` ready to push) |
+| `rd/carbon-1176-hf-all` (`EC1+EC5`) | `01a09d3c` | `[AUDIT-GO]` (`#8164812600`, `-300.00 dB`) | Antigravity **`S10`** (`rd/carbon-1176-w2-ready`) |
 
-## 2. Open & Recently Closed PRs
-- **Open Active:**
-  - `PR #71` (`wip/exam-1176` @ `124a57dd`) — **Gate 3 Blocker** (awaiting Claude integration of `rd/carbon-1176-fastexp` @ `ce5811dd` + non-linear `Q8`).
-  - `PR #2` (`feat/v1-kit-and-vstripx` -> `main`) — Protected release PR (DO NOT touch).
-- **Closed Obsolete (2026-12-28):**
-  - `PR #67` (superseded by `#95` & `#103`), `PR #69` (R&D extracted in `#91`/`#96`, branch preserved), `PR #78` (parked).
+## Open Pull Requests
+| PR | Branch / HEAD | Scope | Status |
+| :--- | :--- | :--- | :--- |
+| **PR `#107`** | `docs/b2b-sync-4416e2ef` | `ops/*` + `ZERO_DROP_MASTER_LEDGER.md` + `docs/*` + `TOOLS.md` | Updated with 126p audit fixes; awaiting independent subagent audit + CI |
+| **PR `#108`** | `feat/harvest-vstripx-stress` @ `879fc2e0` | `S6a` (`EC7` stress harness, 5 files) | CI running + independent audit queued |
+| **PR `#109`** | `feat/s7-tools-tsv-and-docs` @ `848d8a1d` | `S7` (`tools.tsv` + `USER_PROMPTS.md` + `AGENT_ERRORS.md` `#182-#186`) | CI running + independent audit queued (verify `D-04` 21 Batch 1–4) |
+| **PR `#110`** | `feat/s8-soundskulptor-cleanup` @ `72d302c9` | `S8a` (17 bare `open()` + `TrueGrit` + 32 TODO) | CI running + independent audit queued |
+| **PR `#71`** | `wip/exam-1176` @ `124a57dd` | `[NO-GO wave=W2]` — **OBSOLETE** | Close once `S10` PR opens |
+| **PR `#2`** | `feat/v1-kit-and-vstripx` -> `main` | **PROTECTED** integration PR | Hold for final human approval after `S1`–`S14` |
 
-## 3. Ready R&D Branches & F4 Handoffs for Claude
-- `rd/carbon-1176-fastexp` @ `ce5811ddcac1ac867471abbcf8d47a15a6c8b7d9` (`EC1`, `[AUDIT-GO]`, `-23.5%..-25.5%` CPU on `ua1176 R4/R8/R12`, ready for Claude -> `PR #71`).
-- **Swarm Wave 1 `S1` (`T7a-selftest-k6-l11`, `#8159319326`):** `[AUDIT-GO]` unified diff (`11` lines) for `selftest.py` (`141 KB > 60 KB` F4) + `test_selftest_k6_l11.py`.
-- **Swarm Wave 1 `S2` (`T6-tools-tsv-batch1-4`, `#8161701210`):** `[AUDIT-GO]` unified diff (`+32/-32`) for `tools.tsv` (`71 KB > 60 KB` F4, `sha256 a825cc9f...`, `14/14` banned tools `state=NO`).
-
-## 4. Active Hubs
-- **Board2b** (`:00`/`:30`): Auditor, Merge Gatekeeper, `ops/*` Bookkeeper.
-- **Factory** (`:15` + `+12m one_off`): Parallel Subagent Swarm (Wave 1 DONE; Wave 2 `S4` `refs/soundskulptor` + `S5` `UNTRIED` Batch 5 queued), `stall = 0`.
-- **Claude Code**: Gate 3 (`PR #71`) + F4 apply (`S1`/`S2`) -> `T8` unfreeze `gmk-gears`.
+## Exact File Sizes & Automation Anchors (`4416e2ef`)
+- `.github/workflows/manifest.yml`: `2,303 B` (`1309f742`) — auto-rebuilds `gmk_dk_runtime.h` (`305,938 B`) + `MANIFEST`.
+- `gearmodkit/kit/tools.tsv`: `68,255 B` (`313` lines) · `USER_PROMPTS.md`: `51,821 B` · `AGENT_ERRORS.md`: `105,802 B` · `selftest.py`: `141,444 B`.

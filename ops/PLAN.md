@@ -1,33 +1,31 @@
-# V Doan GMK — Master Plan (v2 Exhaust-Mode)
+# GMK Execution Plan — 100% NO-CLAUDE FULL OPERATION (`feat/v1-kit-and-vstripx`)
 
-- **Repo:** `guccigascon-afk/VSTRIPX_FINAL_ALL` | **Dev branch:** `feat/v1-kit-and-vstripx` @ `82431a1d` (`VERSION 0.16.32`)
-- **Product repo (frozen):** `gmk-gears` @ `75a4f62` (unfreezes only at `T8`)
-- **Live Sync Bus (Single Source of Live State):** GitHub [Issue #62](https://github.com/guccigascon-afk/VSTRIPX_FINAL_ALL/issues/62) (`<!-- GMK_STATE_V1 -->`)
+- **Base HEAD:** `4416e2ef586e8a5e6c25d594844f661415a8d176` (`VERSION 0.16.32`)
+- **System of Record:** `ops/ZERO_DROP_MASTER_LEDGER.md` (45-row 126p forensic audit), `ops/PLAN.md`, `ops/LEDGER.md`, Issue `#62` (`<!-- GMK_STATE_V1 -->`).
+- **Mode:** **100% NO-CLAUDE AUTONOMOUS** (Claude OFF — zero `[TO:CLAUDE]` tags).
+- **Large-File Policy (Zero-Excuse):**
+  - `gmk_dk_runtime.h` (`305,938 B`): **NEVER push manually** — `.github/workflows/manifest.yml` (`1309f742`) auto-rebuilds `gmk_dk_runtime.h` + `MANIFEST` on push to `feat/v1-kit-and-vstripx` touching `gearmodkit/kit/**`.
+  - `<= 60 KB`: `push_files` or `create_or_update_file`.
+  - `60–100 KB` (`tools.tsv` `68,255 B`, `USER_PROMPTS.md` `51,821 B`): single-file `create_or_update_file` + mandatory post-push SHA-256 & line-count verify.
+  - `> 100 KB` (`AGENT_ERRORS.md` `105,802 B`, `selftest.py` `141,444 B`): rotate/split (`< 80 KB`), Antigravity local `git push`, or GitHub Web UI / Stagehand `setInputFiles` (25 MiB limit).
 
-## 1. North Star & 3 Gates to Unfreeze `gmk-gears` (`T8`)
-Goal: Reusable white-box analog modeling factory (`gearmodkit`) + automated headless verification (`NMR <= 0 dB` via `os-pick`, `CPU_FAIL = 95%` RT fuse only, 0 1-ear ABX, 0 banned tools) -> DAW-ready, laptop-friendly, hardware-faithful plugins (`gmk-gears`, `V-STRIP X`).
+## Completed Gates
+- **Gate 1 & Gate 2:** DONE (`PR #83`–`#106` merged, incl. `EC2` PR `#106` `42694764`, `EC3` PR `#102` `7d4eed81`, `manifest.yml` PR `#100` `09537057`).
+- **Correction (2026-12-29 Forensic Audit):** `S1` (`selftest.py` `K6`/`L11` F4, diff `200ac139`) was **NOT** merged — removed erroneous `DONE` label and re-assigned to **Antigravity (`S1`)**.
 
-| Gate / Track | Owner | Status | Verified Proof |
-| :--- | :--- | :--- | :--- |
-| **Gate 1 (`T3` — `MANIFEST` Action)** | Claude | **DONE** | PR `#100` (`09537057`) — `.github/workflows/manifest.yml` removes serial `MANIFEST` merge bottleneck. |
-| **Gate 2 (`T5` — SSL 4000 G-Bus R4)** | Claude | **DONE** | PR `#103` (`82431a1d`, CI `52339534516` 3/3 GREEN) — Makeup `0/+10/+20 dB`, Threshold `-20..+20 dBu`, `U4B` off-rail compression, `freeze 7/7`, `anchor 19/19`, `verify-cpp -145..-149 dB`, `os-pick 2x`, `pluginval L10`, 48k stereo CPU `34%/75%`. |
-| **Gate 3 (`T4` — 1176LN W2, `PR #71`)** | Claude (+ EC1) | **ONLY BLOCKER TO `T8`** | `EC1` pushed `rd/carbon-1176-fastexp` @ `296ff341` (`-23.5%..-25.5%` CPU, `[AUDIT-GO]`). Next: Claude integrates into `PR #71`, restores non-linear `Q8`, runs full freeze + 3/3 CI. |
-| **`T6` (Arsenal Catch-up)** | Factory Swarm | **IN PROGRESS** | 6 commercial `LICENSE` + 4 batches = 21 `UNTRIED` tools verified on Issue `#62`. Ready to fold into `tools.tsv`. |
-| **`T7` (Kit Debt, CI, Docs)** | Factory Swarm | **~85% DONE** | `#101` (`57325985`), `#102` (`7d4eed81`), `#104` (`9e2ccaad`), and all prior `P2` items verified on HEAD. Remaining: `selftest` `K6`/`L11` + R&D harvest (`EC2`/`EC4`). |
-| **`T8` (Unfreeze `gmk-gears`)** | Board2b + Claude | **QUEUED** | Unlocks immediately after Gate 3 (`PR #71`) merges `[AUDIT-GO]`. |
+## Active Open PRs (In-Flight CI / Audit)
+- **PR `#107`** (`docs/b2b-sync-4416e2ef` — Board2b): Ops/Docs sync + `ops/ZERO_DROP_MASTER_LEDGER.md`.
+- **PR `#108`** (`feat/harvest-vstripx-stress` @ `879fc2e0` — Factory `S6a`): EC7 stress harness harvest.
+- **PR `#109`** (`feat/s7-tools-tsv-and-docs` @ `848d8a1d` — Antigravity `S7`): `tools.tsv` (`PHSI L147=NO`, `:65 -> :26-28`, Batch 1–5) + `USER_PROMPTS.md` + `AGENT_ERRORS.md` (`#182-#186`). *(Verify all 21 Batch 1–4 verdicts `D-04`.)*
+- **PR `#110`** (`feat/s8-soundskulptor-cleanup` @ `72d302c9` — Antigravity `S8a`): 17 bare `open()` UTF-8 + `TrueGrit` + 32 TODO.
 
-## 2. Architecture v2 — 2 Hubs + Parallel Subagent Swarm
-- **Tầng 0 (GitHub Actions):** `.github/workflows/manifest.yml` handles `MANIFEST` automatically -> **serial 1-slot `MANIFEST` Branch A/B throttling is RETIRED**.
-- **Hub 1 — `Board2b` (`:00` / `:30`, Executive Auditor & Bookkeeper):** Zero-trust diff/CI audit -> immediate squash-merge -> same-turn `ops/LEDGER.md` + `ops/PLAN.md` + Issue `#62` sync (never leave `ops/*.md` stale). Pumps parallel disjoint waves onto Issue `#62`.
-- **Hub 2 — `Factory` (`:15` + `+12m one_off`, Parallel Swarm Engine):** Pulls **2–3 disjoint slices (`locked_paths` non-overlapping)** per tick from Issue `#62` -> dispatches **2–3 Fresh-Context Implementer subagents in parallel** (clean worktrees, TDD, Tier 0 `rc=0`) -> independent **Fresh-Context Refuting Verifier `[AUDIT-GO]`** -> opens **2–3 parallel PRs** per cycle. Keeps `stall >= 2` circuit breaker.
-- **Spearhead — `Claude Code`:** Dedicated exclusively to heavy C++/DSP core & Gate 3 (`PR #71` 1176LN -> `T8` -> `gmk-gears` / `V-STRIP X`).
-
-## 3. Active Parallel Queue — Swarm Wave 1 (Disjoint `locked_paths`)
-1. **`S1` (`T7a-selftest-k6-l11`):** Update `gearmodkit/kit/tools/gmk/selftest.py` (`K6`/`L11` accept both `FAIL ngspice tran` and `FAIL ngspice review_job`) + regression test in `gearmodkit/kit/tests/`.
-2. **`S2` (`T6-tools-tsv-batch1-4`):** Fold verified 6 `LICENSE` audits + 21 `UNTRIED` tools (Batches 1–4 from Issue `#62`) into `gearmodkit/kit/tools.tsv` (`0` banned tools).
-3. **`S3` (`Harvest-EC2-EC4`):** Audit `rd/carbon-vdlmu524` (`834d438d`) and EC2/EC4 R&D outputs; harvest verified, non-conflicting improvements into clean PR(s) or log `[NO-GO]` with raw evidence on Issue `#62`.
-
-## 4. Hard Guardrails (Immutable Without Explicit User Approval)
-- NEVER touch `main`, PR `#2`, `wip/n7-average`, frozen `gmk-gears` (`75a4f62`), `.github/workflows/*`, `gmk_dk_runtime.h`, `dk_rt/*.h` (unless explicit C++ slice), or Claude's open PRs.
-- Stdlib `unittest` ONLY (`0` `pytest`), `0` banned binaries, `MAX_ZIP <= 5_000_000`, `0` permanently banned tools (`pedalboard`, `Eigen`, `lmfit`, `optuna`, `auraloss`, `visqol`, `Browserbase MCP`, `aliasingMeasurement`, `apify--rag-web-browser`, `pcbparts-mcp` for vintage tubes, `SymPy`, `jafit`, `lcapy`, `PHSI`).
-- NEVER use `send_message` to wake Factory (Trap F1 strips `invoke_subagent`); coordinate strictly via Issue `#62`.
+## Master Closure Queue (`S1`–`S14`, Zero-Drop, Disjoint `locked_paths`)
+1. **`S6b` (Factory):** Push local `a8221761` (`EC4` `rd/carbon-vstrix-os` @ `21eb4a2e`, `gearmodkit/rd/vstrix_shared_os/*`) -> open PR. *(Do NOT open duplicate `S8a` PR — PR `#110` exists.)*
+2. **`S1` (Antigravity):** Apply verified `selftest.py` `K6`/`L11` diff `200ac139` (`+80/-3`) -> open PR.
+3. **`S8b` (Factory, after PR `#110`):** Clear remaining **57 `TODO`** (`MP566 14`, `EQP501 10`, `AB528 9`, +24) + **28 `SKIM`** (`CP4500`) in `QUEUE_staff_numeric_posts.tsv` -> `0 TODO / 0 SKIM`.
+4. **`S9a` + `S9b` (Factory):** `tools.tsv` Batch 6 + 6 S5/headless tools (`DawDreamer`, `universal-netlist`, `bpts`, `rtcheck`, `reaper-harness`, `sccache-action`) + `EC6` (`LA-2A + EQP-1A` S0–S2) + `EF86` sign-off.
+5. **`S10` (Antigravity):** `rd/carbon-1176-w2-ready` — integrate `01a09d3c` (`EC1+EC5`) + fix `Model::resetStatesToDC()` (`dk_rt/02_model_core.h:201-216`) + re-enable nonlinear `Q8` (`T-Q8-nonlinear`) + `gmk.py check --release` 0 blockers -> replace & close obsolete PR `#71`.
+6. **`S11a`/`S11b`/`S11c` (Antigravity):** Fix 3 EC7 runtime defects — `discrete_preamp` `40.41 µs/smp`, `ssl_gbus` `RV2 +18.2 dB`, `jfet_cs` `+5.8 dB` 1s DC recovery.
+7. **`S12a` (Factory) & `S12b`/`S12c` (Antigravity):** `6AS6 pin 7` verification (`F-01`), `Hypothesis` non-pytest in `closedloop.py` (`F-04`), `CURVE_TYPES` (`OPAMP`/`MOSFET` + `test_coverage_matrix.py`, `F-05`).
+8. **`S13a`/`S13b`/`S13c` (Antigravity, `rd/*`):** `Schur` 32–64 smp (`F-03`), `Chan` hysteresis `dk` (`F-06`), `MOSFET` `dk` nodal (`F-07`).
+9. **`S14` (Antigravity + Board2b):** `.github/workflows/ledger-sync.yml` (`A-04`), delete stray `docs/ops-system-of-record` (`A-02`), close PR `#71` after `S10` (`G-01`). Final human merge of protected PR `#2` (`G-02`) after `S1`–`S14` pass.

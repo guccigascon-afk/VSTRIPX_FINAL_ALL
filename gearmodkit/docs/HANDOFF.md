@@ -1,4 +1,4 @@
-# HANDOFF — Gear Mod Kit 0.16.31 (bảo trì và phát hành kit)
+# HANDOFF — Gear Mod Kit 0.16.32 (bảo trì và phát hành kit)
 
 > Đích, hiện trạng, hàng đợi: chỉ ở `docs/NEXT_AGENT_PROMPT.md`. Luật làm gear: `kit/AGENTS.md`. Trạng thái từng gear: `HANDOFF.md` của repo `guccigascon-afk/gmk-gears` (repo kit chứa **0 gear thật**, test dùng `fixtures/`).
 > File này chỉ giữ thứ còn hiệu lực khi sửa kit. Bàn giao 21–23/12 cũ: `git show 71e5203:gearmodkit/docs/HANDOFF.md`; kế hoạch và số đo 21/12: `git show 2507e25:gearmodkit/STATE.md`.
@@ -30,7 +30,7 @@
 - Việc dài chạy `setsid nohup`, xem dòng `rc=` cuối log.
 
 ## 2. Phát hành một bản kit
-1. `gmk_dk_runtime.h` parity trong repo kit (`bundle_runtime.py --check` + `manifest --check --verify-copies`). 4 bản gear cũ (`vstripx_src/source/mp573`, `mp573_gate/dsp/MP573DK/Source`, `mp573_gate/dsp/source`, `rude_tube_proj_src/dsp/source`) đã chuyển sang repo `guccigascon-afk/gmk-gears` (đang đóng băng tới M4; chỉ đồng bộ khi mở băng `gmk-gears`).
+1. `gmk_dk_runtime.h` parity trong repo kit (`bundle_runtime.py --check` + `manifest --check --verify-copies`). 4 bản gear cũ (`vstripx_src/source/mp573`, `mp573_gate/dsp/MP573DK/Source`, `mp573_gate/dsp/source`, `rude_tube_proj_src/dsp/source`) đã chuyển sang repo `guccigascon-afk/gmk-gears` (đang đóng băng tới T8; chỉ đồng bộ khi mở băng `gmk-gears`).
 2. Runtime đổi thì chạy lại bộ test runtime/parity của kit (đo lại 5 bằng chứng MP573 nằm bên `gmk-gears` khi mở băng), rồi mới selftest.
 3. Cập nhật CHANGELOG, `docs/NEXT_AGENT_PROMPT.md`, phiên bản (mục 3), `gmk.py manifest --update`.
 4. `gmk.py selftest` bản full một lần (gồm `test_slim_portable.py`: dựng gói slim, giải nén, chạy `check`). Push, đợi CI Linux + Windows của đúng commit đó.
