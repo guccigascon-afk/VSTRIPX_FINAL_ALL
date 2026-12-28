@@ -109,6 +109,8 @@ def axis(words, way=0):
     if way and b * way < 0 and (log or min(v for _, v in good) >= 0): raise Refuse(f'the axis runs backwards, were minus signs lost? {[(round(p), v) for p, v, _ in pts]} (if it is right, give the numbers with --words)')
     if not log and max(v for _, v in good) - min(v for _, v in good) < .02 * max(abs(v) for _, v in good): raise Refuse(f'the axis numbers differ in their last digits only, was a zero misread? {[(round(p), v) for p, v, _ in pts]}')
     known = [p for p, v in good if log or abs(v) > 1e-9 * abs(b) * span]; held = {(p, round(v, 9)) for p, v in good}; firm = len({p for p, v in sure if (p, round(math.log10(v) if log and v > 0 else v, 9)) in held} & set(known))      # the reading itself is clear, not another one at the same place
+    at = lambda v: (((math.log10(v) if v > 0 else math.inf) if log else v) - a) / b; against = sorted({(round(p), v) for p, v in sure if abs(at(v) - p) > 2 * FIT * span})
+    if way and against: raise Refuse(f'clear number(s) that do not fit the scale of the others: {against} in {[(round(p), v) for p, v, _ in pts]}: a sharper or larger scan, or give the numbers with --words')      # single characters of 1.0 1.5 2.0 make a scale of their own
     if way and (firm < 2 or firm < .6 * len(set(known))): raise Refuse(f'the print does not show whether the axis numbers have a point ({firm} of {len(set(known))} are clear): {[(round(p), v) for p, v, _ in pts]}: a sharper or larger scan, or give the numbers with --words')
     if here < 0.8 * all_: raise Refuse(f'only {here} of {all_} axis numbers lie on one scale: {[(round(p), v) for p, v, _ in pts]}')
     out = Axis(a, b, log, here); out.at = sorted({p for p, _ in good}); return out
