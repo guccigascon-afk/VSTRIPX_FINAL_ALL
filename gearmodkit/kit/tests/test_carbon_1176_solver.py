@@ -291,22 +291,24 @@ static bool testM4Step2ContractionFail() {
         m.invd[i] = -1.0;
         m.jpiv[i] = i;
     }
-    // Use nilpotent-like 2x2 coupling on ports 0,1 so step 1 contracts (m2=0.2 <= 0.25*1)
-    // while step 2 expands (mn=0.2 > 0.25*0.2=0.05):
-    // Set M = Ji - Jf with M(0,0)=0, M(1,0)=-0.2, M(0,1)=-1.0, M(1,1)=0.
+    // Use nilpotent-like 2x2 coupling on ports 0,1 so step 1 contracts (m2=0.1 <= 0.25*1)
+    // while step 2 fails contraction (mn=0.05 > 0.25*0.1=0.025), and if line 1526 is deleted,
+    // step 3 (m4=0.005) passes line 1529 (0.005^2 = 2.5e-5 <= 1e-4*8*0.05 = 4e-5) -> wrongly returns true!
+    // Set M = Ji - Jf with M(0,0)=0, M(1,0)=-0.1, M(0,1)=-0.5, M(1,1)=0.
     // r0 = [1, 0] -> r1 = [-1, 0] (m1=1.0)
-    // M*r1 = [0, 0.2] -> r2 = [0, -0.2] (m2=0.2 <= 0.25*1.0 PASS)
-    // With stepTol=10.0, baseline check m2^2 = 0.04 <= 1e-3*10*1 = 0.01 FAILS -> enters extra loop!
-    // M*r2 = [0.2, 0] -> r3 = [-0.2, 0] (mn=0.2 > 0.25*0.2=0.05 FAIL!)
+    // M*r1 = [0, 0.1] -> r2 = [0, -0.1] (m2=0.1 <= 0.25*1.0 PASS)
+    // With stepTol=8.0, baseline check m2^2 = 0.01 <= 1e-3*8*1 = 0.008 FAILS -> enters extra loop!
+    // ex=0: M*r2 = [0.05, 0] -> r3 = [-0.05, 0] (mn=0.05 > 0.25*0.1=0.025 FAIL at line 1526!)
+    // (mutant without line 1526) ex=1: r4 = [0, -0.005], 0.005^2=2.5e-5 <= 8e-4*0.05=4e-5 -> PASS (KILLED!)
     m.blk[0] = 0; m.bsz[0] = 2;
     m.blk[1] = 0; m.bsz[1] = 2;
-    m.Ji[1 * 10 + 0] = -0.2;
-    m.Ji[0 * 10 + 1] = -1.0;
+    m.Ji[1 * 10 + 0] = -0.1;
+    m.Ji[0 * 10 + 1] = -0.5;
     m.syncKmT();
     m.luValid = true; m.jfOk = true; m.wiOk = false; m.keepBack = 1;
     std::fill(m.dv.begin(), m.dv.end(), 0.0);
     m.dv[0] = 1.0; m.dv[1] = 0.0;
-    const bool ok = m.solveKeptN<10>(10.0);
+    const bool ok = m.solveKeptN<10>(8.0);
     if (ok || m.dv[0] != 1.0 || m.dv[1] != 0.0) {
         std::fprintf(stderr, "FAIL M4: ok=%d dv0=%.6g dv1=%.6g (expected reject and dv untouched)\n",
                      int(ok), m.dv[0], m.dv[1]);
