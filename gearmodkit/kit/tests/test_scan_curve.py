@@ -142,6 +142,12 @@ class Scan(unittest.TestCase):
                     self.assertAlmostEqual(max(x for l in g.lines for x, _ in l), top, delta=.03 * top); right += 1
         self.assertGreaterEqual(right, 4, 'graphs read, of 6')
 
+    @unittest.skipUnless(shutil.which('tesseract'), 'NOT RUN: tesseract not installed')
+    def test_print_too_small_to_be_sure_is_refused(self):
+        img, words = plot([lambda x: x], (0, 8), (0, 8)); small = np.asarray(Image.fromarray(img).resize((420, 319), Image.LANCZOS))
+        with self.assertRaisesRegex(sc.Refuse, 'pixels high'): sc.read(small, sc.ocr(small), sc.one_word)
+        k = .42; g = sc.read(small, [(x * k, y * k, t) for x, y, t in words]); self.assertAlmostEqual(float(g.x(550 * k)), 4, delta=.05)      # numbers given by hand: the size does not matter
+
     def test_no_plot(self):
         with self.assertRaises(sc.Refuse): sc.read(np.full((300, 300, 3), 255, np.uint8), [])
 

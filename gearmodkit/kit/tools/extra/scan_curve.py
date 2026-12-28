@@ -12,13 +12,14 @@ It finds the plot, reads the axis numbers (tesseract), tells a linear axis from 
       --words    FILE.tsv `x<TAB>y<TAB>number` (pixels in the box): axis numbers when tesseract is not installed or misread them
       --n 60     points per line
 
-It refuses (rc 1) instead of guessing: fewer than 3 axis numbers that agree, no plot, a number of lines that --series does not fit. Where two lines run into one, both are cut.
+It refuses (rc 1) instead of guessing: fewer than 3 axis numbers that agree, print under 10 pixels high, no plot, a number of lines that --series does not fit. Where two lines run into one, both are cut.
 A PDF that draws its lines (vector): pdf_curve.py is exact, use that one."""
 import math, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import numpy as np
 SUFFIX = {'': 1.0, 'p': 1e-12, 'n': 1e-9, 'u': 1e-6, 'm': 1e-3, 'k': 1e3, 'K': 1e3, 'M': 1e6, 'G': 1e9}
 FIT = 0.006             # an axis number may lie this part of the axis off the scale of the others
+MIN_HIGH = 10           # pixels: under this height the reader mistakes digits and drops points, and the ink is too coarse to tell (117 degraded graphs: 7 wrong, all under it)
 MIN_SPAN = 0.2          # a line shorter than this part of the plot is an arrow, a letter or a leader
 
 
@@ -331,6 +332,8 @@ def read(img, words, look=None):
     lab = lambda q, near, far: near < q < far
     wx = [(snap(q[0], tx, reach), q[2]) for q in words if number(q[2]) is not None and lab(q[1], y1, y1 + .15 * h + 15) and x0 - 40 < q[0] < x1 + 40]
     wy = [(snap(q[1], ty, reach * .7), q[2]) for q in words if number(q[2]) is not None and lab(q[0], x0 - .2 * w - 15, x0) and y0 - 25 < q[1] < y1 + 25]
+    high = [q[4] for q in words if len(q) >= 5 and number(q[2]) is not None and (lab(q[1], y1, y1 + .15 * h + 15) or lab(q[0], x0 - .2 * w - 15, x0))]
+    if look and high and np.median(high) < MIN_HIGH: raise Refuse(f'the axis numbers are {np.median(high):.0f} pixels high, {MIN_HIGH} are needed to be sure of them: a larger scan, or give the numbers with --words')
     for n, v in (('x', wx), ('y', wy)):
         way = (1 if n == 'x' else -1) if look else 0      # numbers given by hand may run either way
         try: setattr(g, n, axis(v, way))
