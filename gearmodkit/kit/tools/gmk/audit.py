@@ -633,9 +633,14 @@ def cmd_audit_4b(a):
         shutil.rmtree(td, ignore_errors=True)
     print(f'# took {time.time() - t0:.0f} s')      # freeze lists it
     if len(cfg_) > 1: print(f'WARN configs: the product has {", ".join(cfg_)}; this run covers {here} only (not {", ".join(c for c in cfg_ if c != here)}): --config "A=..;B=.." covers all')
+    all_bo_qua = (not allow_quiet) and bool(lv_res) and all(r['thd'] == 'BỎ QUA' for r in lv_res)
     if want_json:
-        import json; print(json.dumps(json_schema_v1('audit-4b', not bad_4b, levels=lv_res)))
+        import json
+        extra = {'inconclusive': True} if all_bo_qua else {}
+        print(json.dumps(json_schema_v1('audit-4b', (not bad_4b) and (not all_bo_qua), levels=lv_res, **extra)))
     if bad_4b and opt['--dsp'] and f_sig >= 3000:      # 0.16.25
         print('Hint: if gain and every H row above are BỎ QUA, what fails is alias of a lone sine. Up to the working level it must pass (raise --os); above it (overload) os-pick decides, on music: run this frequency up to the working level and give os-pick the overload level')
     if bad_4b:                              # gate: 4b must not need a fix vs the 4a Oracle (rc != 0 for scripts/CI)
         sys.exit('FAIL audit-4b: 4b product differs from 4a Oracle above the ear thresholds (verdict SỬA)')
+    if all_bo_qua:                          # fail-closed: 0 levels exercised audible harmonics
+        sys.exit('FAIL audit-4b: all levels returned THD BỎ QUA (0 harmonics above hearing threshold — inconclusive, NOT a PASS; supply at least one drive level that excites harmonics above hearing threshold)')
