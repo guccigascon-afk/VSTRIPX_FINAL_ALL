@@ -61,6 +61,11 @@ class Origin(unittest.TestCase):
         for t in (no_gmk, '\n'.join(l for l in b.splitlines() if not l.startswith('#')), no_gmk.replace('stereo product, ', '')):
             with self.subTest(t): self.assertIn('os-pick --cpu-only', ' '.join(_validate_cpu(t if 'os-pick' in t else '# cmd: ./b\n' + t, 'c')))
 
+    def test_a_rerun_in_memory_needs_no_seal_but_the_file_does(self):
+        # `freeze` runs the command of the report again and reads what the tool prints: the seal is put on the file, never on the screen
+        fresh = 'stereo product, 1 kHz at 0.50 FS: 18.00% @ 48k\n'; self.assertEqual(_validate_cpu(fresh, 'c', on_disk=False), []); self.assertIn('no `# seal', ' '.join(_validate_cpu(fresh, 'c')))
+        self.assertTrue(_validate_cpu(fresh.replace('18.00%', '180.00%'), 'c', on_disk=False))
+
     def test_bench_written_by_hand_needs_no_seal(self):
         self.assertEqual(_validate_cpu('# cmd: g++ -O2 b.cpp -o b && ./b\nCPU 120.0 ns/spl PASS\n', 'c'), [])
 
@@ -77,6 +82,10 @@ class Origin(unittest.TestCase):
 
     def test_naming_the_old_report_in_the_ledger_does_not_excuse_it(self):
         l = self.release('evidence/ear_old.txt', 'old', cite=True); self.assertEqual(len(l), 1); self.assertIn('ear_old.txt', l[0])
+
+    def test_a_cited_old_report_counts_wherever_it_lies(self):
+        for n in ('reports/ear_old.txt', 'tests/ear_old.txt', 'evidence/ear_old.md', 'evidence/ear_old.csv'):
+            with self.subTest(n): l = self.release(n, 'old', cite=True); self.assertEqual(len(l), 1); self.assertIn(os.path.basename(n), l[0])
 
     def test_reports_that_do_not_count(self):
         for n, s in ((None, None), ('evidence/notes.txt', 'same'), ('evidence/superseded/notes_old.txt', 'old'), ('evidence/negctrl_gain.txt', 'old')):
