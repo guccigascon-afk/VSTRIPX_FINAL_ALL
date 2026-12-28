@@ -138,6 +138,7 @@ class Scan(unittest.TestCase):
         self.assertEqual(sc.with_point(ink('5'), '-5'), '', 'a minus that is not printed'); self.assertEqual(sc.with_point(ink('-5'), '5'), '', 'a minus that was lost')
         U = sc.Unsure
         with self.assertRaisesRegex(sc.Refuse, 'have a point'): sc.axis([(0, '0'), (100, U('2')), (200, U('4')), (300, U('6')), (400, '8')], 1)
+        with self.assertRaisesRegex(sc.Refuse, 'have a point'): sc.axis([(0, U('5')), (100, U('10')), (200, U('15')), (300, U('20')), (400, U('25')), (100, '.13'), (200, '.19'), (300, '.20')], 1)      # clear readings that the axis does not use
         self.assertAlmostEqual(sc.axis([(0, '0'), (100, '.2'), (200, U('4')), (300, '.6'), (400, '.8')], 1)(400), .8)
 
     @unittest.skipUnless(shutil.which('tesseract'), 'NOT RUN: tesseract not installed')

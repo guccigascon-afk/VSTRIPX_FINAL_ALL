@@ -85,7 +85,7 @@ def round_number(v):
 def axis(words, way=0):
     """[(position, text)] -> Axis. At least 3 numbers must lie on one scale; a point that OCR lost (500m for 5.00m) is put back when that makes a third one fit.
     Several texts at one position are several readings of one label. way = +1 / -1: the numbers grow / fall with the position, unless they are negative."""
-    sure = {float(p) for p, t in words if not isinstance(t, Unsure) and number(t)}; pts = [(float(p), v, bool(re.search(r'[.,]', t))) for p, t in words for v in [number(t)] if v is not None]
+    sure = {(float(p), number(t)) for p, t in words if not isinstance(t, Unsure) and number(t)}; pts = [(float(p), v, bool(re.search(r'[.,]', t))) for p, t in words for v in [number(t)] if v is not None]
     if len({p for p, _, _ in pts}) < 3: raise Refuse(f'{len(pts)} axis number(s) read, 3 are needed: {[t for _, t in words][:12]}')
     span = max(p for p, _, _ in pts) - min(p for p, _, _ in pts); best = []
     for log in (False, True):
@@ -108,8 +108,8 @@ def axis(words, way=0):
     here, all_ = len({p for p, _ in good}), len({p for p, _, _ in pts})
     if way and b * way < 0 and (log or min(v for _, v in good) >= 0): raise Refuse(f'the axis runs backwards, were minus signs lost? {[(round(p), v) for p, v, _ in pts]} (if it is right, give the numbers with --words)')
     if not log and max(v for _, v in good) - min(v for _, v in good) < .02 * max(abs(v) for _, v in good): raise Refuse(f'the axis numbers differ in their last digits only, was a zero misread? {[(round(p), v) for p, v, _ in pts]}')
-    known = [p for p, v in good if log or abs(v) > 1e-9 * abs(b) * span]; firm = len(sure & set(known))
-    if firm < 2 or firm < .6 * len(set(known)): raise Refuse(f'the print does not show whether the axis numbers have a point ({firm} of {len(set(known))} are clear): {[(round(p), v) for p, v, _ in pts]}: a sharper or larger scan, or give the numbers with --words')
+    known = [p for p, v in good if log or abs(v) > 1e-9 * abs(b) * span]; held = {(p, round(v, 9)) for p, v in good}; firm = len({p for p, v in sure if (p, round(math.log10(v) if log and v > 0 else v, 9)) in held} & set(known))      # the reading itself is clear, not another one at the same place
+    if way and (firm < 2 or firm < .6 * len(set(known))): raise Refuse(f'the print does not show whether the axis numbers have a point ({firm} of {len(set(known))} are clear): {[(round(p), v) for p, v, _ in pts]}: a sharper or larger scan, or give the numbers with --words')
     if here < 0.8 * all_: raise Refuse(f'only {here} of {all_} axis numbers lie on one scale: {[(round(p), v) for p, v, _ in pts]}')
     out = Axis(a, b, log, here); out.at = sorted({p for p, _ in good}); return out
 
@@ -355,7 +355,7 @@ def read(img, words, look=None):
     wx = [(snap(q[0], tx, reach), q[2]) for q in words if number(q[2]) is not None and lab(q[1], y1, y1 + .15 * h + 15) and x0 - 40 < q[0] < x1 + 40]
     wy = [(snap(q[1], ty, reach * .7), q[2]) for q in words if number(q[2]) is not None and lab(q[0], x0 - .2 * w - 15, x0) and y0 - 25 < q[1] < y1 + 25]
     high = min(labels(img, ink, g.box, n, None) or 0 for n in 'xy') if look else 0      # in the ink, axis by axis: the word boxes of the reader are taller with noise, and a word it cannot read has none
-    if look and high < MIN_HIGH: raise Refuse(f'the axis numbers are {high:.0f} pixels high, {MIN_HIGH} are needed to be sure of them: a larger scan, or give the numbers with --words')
+    if look and high < MIN_HIGH: raise Refuse(f'the axis numbers are {high:.4g} pixels high, {MIN_HIGH} are needed to be sure of them: a larger scan, or give the numbers with --words')
     for n, v in (('x', wx), ('y', wy)):
         way = (1 if n == 'x' else -1) if look else 0      # numbers given by hand may run either way
         try: setattr(g, n, axis(v, way))
