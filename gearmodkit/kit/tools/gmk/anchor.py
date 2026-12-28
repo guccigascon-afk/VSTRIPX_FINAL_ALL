@@ -49,7 +49,9 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
         return [], [f'targets file missing: {path}']
     rows, errs = [], []
     seen_ids = set()
-    for ln, raw in enumerate(open(path, encoding='utf-8', errors='replace'), 1):
+    with open(path, encoding='utf-8', errors='replace') as _fh:
+        raw_lines = _fh.readlines()
+    for ln, raw in enumerate(raw_lines, 1):
         l = raw.rstrip('\r\n')
         if not l.strip() or l.lstrip().startswith('#'):
             continue
@@ -518,7 +520,8 @@ def _resolve_root_defaults(opt):
     dec, _ = find_ledger(root, opt.get('--decisions'))
     if not dec:
         return
-    cfg = gate_cfg(open(dec, encoding='utf-8', errors='replace').read())
+    with open(dec, encoding='utf-8', errors='replace') as _fh:
+        cfg = gate_cfg(_fh.read())
     if not opt['--board'] and cfg.get('board'):
         opt['--board'] = cfg['board'][0]
     if not opt['--models'] and cfg.get('lib'):
@@ -656,7 +659,8 @@ def _anchor_rank(nets, tpath, opt, json_out, argv_cmd):
         body = '\n'.join(lines) + '\n'
     if opt['--save']:
         os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
-        open(opt['--save'], 'w', encoding='utf-8').write(body)
+        with open(opt['--save'], 'w', encoding='utf-8') as _fh:
+            _fh.write(body)
     print(body, end='')
     sys.exit(0 if ok else 1)
 
@@ -747,7 +751,8 @@ def cmd_anchor(a):
         txt_j = json.dumps(out_obj, ensure_ascii=False)
         if opt['--save']:
             os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
-            open(opt['--save'], 'w', encoding='utf-8').write(txt_j + '\n')
+            with open(opt['--save'], 'w', encoding='utf-8') as _fh:
+                _fh.write(txt_j + '\n')
         print(txt_j)
         sys.exit(0 if res['ok'] else 1)
 
@@ -779,6 +784,7 @@ def cmd_anchor(a):
     body = '\n'.join(lines) + '\n'
     if opt['--save']:
         os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
-        open(opt['--save'], 'w', encoding='utf-8').write(body)
+        with open(opt['--save'], 'w', encoding='utf-8') as _fh:
+            _fh.write(body)
     print(body, end='')
     sys.exit(0 if res['ok'] else 1)
