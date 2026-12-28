@@ -533,6 +533,21 @@ def parse_dsp_stamp(body):
                     out[f] = h if out.get(f, h) == h else 'MIXED'
     return out if found else None
 
+SEAL_PREFIX = '# seal sha256 '
+
+def seal(text):
+    """text + a last line with the sha256 of all lines above it. It ties the `# dsp sha256` stamp to the figures (#131: a script changed the stamp and kept the old figures).
+    It catches an edit, not a forger who computes the line again: for that, `freeze` measures again."""
+    import hashlib
+    body = '\n'.join(text.splitlines())
+    return f'{body}\n{SEAL_PREFIX}{hashlib.sha256(body.encode()).hexdigest()[:16]}\n'
+
+def seal_ok(text):
+    """-> None (no seal line), True, or False (a line was changed, or added after the seal). Line ends do not count."""
+    ls = text.rstrip().splitlines()
+    if not any(l.startswith(SEAL_PREFIX) for l in ls): return None
+    return seal('\n'.join(ls[:-1])).splitlines()[-1] == ls[-1]
+
 # ---------------------------------------------------------------- VERIFIED <=> curve-check evidence (0.14.1 / việc 2)
 CURVE_TYPES = {'D', 'NPN', 'PNP', 'NJF', 'PJF', 'TRIODE', 'PENTODE', 'OPTO', 'VCA', 'OTA', 'NMOS', 'PMOS'}   # .model types `curve-check` can verify against a datasheet table
 

@@ -1,7 +1,7 @@
 """gmk.gate.validators — Evidence validators for verify-cpp, audit-4b, CPU, and pluginval."""
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import hashlib, math, os, posixpath, re, shlex, tempfile
-from gmk.core import is_linear, last_block, sha
+from gmk.core import is_linear, last_block, seal_ok, sha
 from gmk.core import read_text
 
 
@@ -428,8 +428,12 @@ def cpu_heavy(body):
     v = [(float(p), float(f)) for p, f in re.findall(r'([0-9.]+)\s*%\s*@\s*([0-9.]+)\s*k', '\n'.join(l for l in body.splitlines() if not l.lstrip().startswith('#'))) if float(p) > CPU_WARN]
     return f'{len(v)} point(s) above {CPU_WARN:g} % of one core, worst {max(v)[0]:g} % @ {max(v)[1]:g}k: lighter = lower --os if os-pick allows it, or --linearize a part that barely moves' if v else ''
 
-def _validate_cpu(body, bn, max_pct=CPU_FAIL):
+def _validate_cpu(body, bn, max_pct=CPU_FAIL, on_disk=True):
+    """on_disk=False: what the tool has just printed (`freeze` runs the command again); only a file carries the seal"""
     errs = []
+    ok = seal_ok(body)
+    if ok is False: errs.append(f'{bn} was edited after it was measured (its `# seal sha256` line does not fit the lines above it): run `gmk.py os-pick --cpu-only --dsp dsp` again')
+    elif ok is None and on_disk and re.search(r'^# (?:gmk|cmd:).* os-pick .*(?:--dsp|--cpu-only)\b|^\s*stereo product\b', body, re.M): errs.append(f'{bn} has no `# seal sha256` line (it ties the figures to the DSP stamp): run `gmk.py os-pick --cpu-only --dsp dsp` again')
     max_ns = (1e9 / 48000.0) * (max_pct / 100.0)
     data_body = '\n'.join(l for l in body.splitlines() if l.strip() and not l.lstrip().startswith('#'))
     ns_vals = re.findall(r'([^\s(]+)\s*ns/(?:stereo_)?spl\b', data_body)
