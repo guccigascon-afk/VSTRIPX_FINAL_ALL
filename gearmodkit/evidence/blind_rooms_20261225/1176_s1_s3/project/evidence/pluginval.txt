@@ -1,8 +1,8 @@
-# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=65493a03 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=c3eea31f dsp/source/ua1176_dk.h=68db08cd spice/models.lib=67d8796f
-# vst3 UA1176LN.vst3 sha256 be610c561c0db635
+# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=273ab3aa dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=e95fa308 dsp/source/ua1176_dk.h=9d9616ca spice/models.lib=67d8796f
+# vst3 UA1176LN.vst3 sha256 6b6f1c8ecde262e4
 # vst3validator: Steinberg validator built from vst3sdk, called through a script that turns the .so path pluginval passes on Linux into the .vst3 bundle
 Started validating: /home/claude/wt/w1176/gearmodkit/evidence/blind_rooms_20261225/1176_s1_s3/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/UA1176LN.vst3
-Random seed: 0x129ce3c
+Random seed: 0x6df3b5d
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
