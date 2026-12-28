@@ -10,23 +10,24 @@ KIT = os.path.dirname(os.path.dirname(GMK))
 TESTS = os.path.join(KIT, 'tests')
 NET = re.search(r'NET = """(.*?)"""', open(os.path.join(TESTS, 'test_dk_partition_table_pots.py'), encoding='utf-8').read(), re.S).group(1)
 # `--cut-load off` (0.16.32): this golden locks the --table-vin syntax on the open-circuit cut, not the cut loading (test_partition_loaded_cut).
-# sha256 of the emitted header without `//` comment lines, numbers rounded to 6 significant digits with a 1e-10 zero-floor for SVD/FMA cancellation noise (norm()),
+# sha256 of the emitted header without `//` comment lines, numbers rounded to 6 significant digits with a 3e-10 zero-floor for SVD/FMA cancellation noise (norm()),
 # pinned across 0f4f52f and 253b00c (both produce this exact sha; raw unfloored hashes differed only in 7 <=5e-11 residuals while real >=7e-10 off-diagonals stay intact), --table-vin 0.6.
 GOLDEN_OLD = '67910d8a2551f1c01475aa27e13fa1bd7aa6474b85db73f3c2f40ef180c4a49a'
+# 28/12/2026: the refinement step of 5b7fbd9 moved two residuals from 5e-11 to 1.1e-10, over the old floor of 1e-10; with 3e-10 the headers of d6d80e2 (before) and 5b7fbd9 (after) give this one sha.
 fails = []
 
 NORM = {}
 def norm(txt):
-    # header without `//` comment lines, numbers rounded to 6 significant digits with |v| < 1e-10 floored to 0 (including -0.0):
+    # header without `//` comment lines, numbers rounded to 6 significant digits with |v| < 3e-10 floored to 0 (including -0.0):
     # SVD/lstsq matrices R (~1e-20) and RT (~1e-11..1e-12) vary across CPU/BLAS/FMA paths, while real coefficients (>=7e-10) do not
     t = '\n'.join(l for l in txt.split('\n') if not l.startswith('//'))
     def _fmt(m):
         v = float(m.group(0))
-        return '0' if abs(v) < 1e-10 else '%.6g' % v
+        return '0' if abs(v) < 3e-10 else '%.6g' % v
     return re.sub(r'[-+]?(?:\d+\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)', _fmt, t)
 
 # Self-check / negative control for norm()
-assert norm('1e-20 -1e-20 -4.4e-11 9.9e-11 -0.0 1e-10 7.72e-10 1e-6 0.5075 -0.1738') == '0 0 0 0 0 1e-10 7.72e-10 1e-06 0.5075 -0.1738'
+assert norm('1e-20 -1e-20 -4.4e-11 9.9e-11 -0.0 1.07e-10 7.72e-10 1e-6 0.5075 -0.1738') == '0 0 0 0 0 0 7.72e-10 1e-06 0.5075 -0.1738'
 assert hashlib.sha256(norm('x = 1e-5;').encode()).hexdigest() != hashlib.sha256(norm('x = 2e-5;').encode()).hexdigest()
 assert hashlib.sha256(norm('x = 1e-5;').encode()).hexdigest() != hashlib.sha256(norm('x = 0.0;').encode()).hexdigest()
 

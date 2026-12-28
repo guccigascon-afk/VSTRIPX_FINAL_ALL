@@ -5,14 +5,14 @@ Trước khi tự viết script hoặc đọc bằng mắt: chạy `gmk.py tools
 | Việc | Tool | Đã đo |
 |---|---|---|
 | Đồ thị trong PDF hoặc ảnh → CSV | **WebPlotDigitizer** (`WPD`, AGPL, chạy tách riêng, không chép vào kit hay plugin) | JJ E88CC trang 2, 23/12/2026, so với nét vector của chính PDF (2 đường, phần Ia > 1 mA): lệch trung vị 0,13 %, tối đa 1,34 %. Số đọc mắt cũ của cùng đồ thị (18 điểm): 9,1 % / 18,8 % |
-| Đồ thị quét, ảnh JPG/PNG → CSV, tự đọc số trên trục và tách đường | **`tools/extra/scan_curve.py`** (cần `tesseract`, `pdfimages`, scipy, Pillow) | PCC189 trang 1: 16 đường Ia-Va, 3 mốc khớp mỗi trục, 5 giây, không gõ pixel. Không chắc trục thì FAIL chứ không đoán; ảnh `.overlay.png` in lại số trục màu đỏ: đối chiếu với số in (chữ số cao dưới 10 điểm ảnh: từ chối, cần bản quét lớn hơn hoặc `--words`; 418 đồ thị vẽ thử, phần lớn chữ nhỏ và nhiễu: 160 đúng, 258 từ chối, 0 sai). Giấy kẻ ô dày đen trắng (RCA 2N3053): từ chối, dùng WPD |
+| Đồ thị quét, ảnh JPG/PNG → CSV, tự đọc số trên trục và tách đường | **`tools/extra/scan_curve.py`** (cần `tesseract`, `pdfimages`, scipy, Pillow) | PCC189 trang 1: 16 đường Ia-Va, 3 mốc khớp mỗi trục, 5 giây, không gõ pixel. Không chắc trục thì FAIL chứ không đoán; ảnh `.overlay.png` in lại số trục màu đỏ: đối chiếu với số in (chữ số cao dưới 12 điểm ảnh, hoặc không thấy rõ có dấu chấm hay không: từ chối, cần bản quét lớn hơn hoặc `--words`; đồ thị vẽ thử có mờ, nhiễu, JPEG: chữ 6–14 điểm 40 đúng, 110 từ chối, 0 sai; chữ 12–18 điểm 59 đúng, 51 từ chối, 0 sai). Giấy kẻ ô dày đen trắng (RCA 2N3053): từ chối, dùng WPD |
 | Đường cong → thẻ model cho gối khó | `fit_curve.py triode --sections 2` (đèn vari-mu) và `zener --sections 2` (đánh thủng mềm + gắt): hai thẻ thường mắc song song, kiểm bằng `curve-check lib A+B`, `fit_curve.py opto` (LED + LDR, bảng tắt/bật `--off --on`) | ECC189 (PCC189): một triode sai tối đa 137 %, hai triode 7,9 % từ 1,25 mA (610 điểm). Z5V1: 78 % còn 14 %. VTL5C3: đuôi nhả của đồ thị là dạng hyperbol, hai hằng số thời gian còn lệch khoảng 2 lần, tool in WARN |
 | Chữ, bảng số trong PDF | `pdftotext -layout`, `pdfplumber` | dùng trong `gmk.py sources` |
 | PDF có nét vector hay chỉ là ảnh quét | `pdf_curve.py list <pdf> --page N`; `pdfimages -list <pdf>`; WPD `vectors <pdf> --page N` (cần trình duyệt) | JJ E88CC: có nét vector; EF86 Philips, 6AS6 Tung-Sol: ảnh quét |
 | Đường cong vẽ bằng nét vector trong PDF → CSV | **`tools/extra/pdf_curve.py`** (cần `pip install pdfplumber`, không cần trình duyệt), xem mục dưới | Motorola DO-35 (6-101) hình 11: lệch tối đa 0,024 %; nét tô kín OEP A262A3E: hai đường khớp trong 0,010 dB |
 | Bản vẽ schematic bằng nét vector → netlist lần 2 | **`s1_check.py read2`**, xem mục netgen | Net đúng so với netlist đọc tay, chưa điền dòng nào: MP573 62/75, TS500 85/90, 1176 Rev D 64/70. TS500 điền 20 linh kiện: khớp hết, trừ chữ taper P1, P2 |
 | CSV → `.MODEL` | `fit_curve.py`, kiểm bằng `gmk.py curve-check`; diode, zener (có `NBV`), BJT, JFET fit thẳng trên ngspice (cần cài ngspice). `--ia-min AMP` bỏ điểm nhỏ hơn bậc đọc của máy đo và in số điểm đã bỏ (bằng chứng có bỏ điểm kiểu này không cho VERIFIED); `--loss soft_l1` chỉ dùng khi có vài điểm số hóa hỏng | `test_fit_closed_loop.py`: card biết trước → ngspice → nhiễu 1,5 % → fit. Zener cần ít nhất 3 điểm ngược và vài điểm thuận |
-| Đường cong đèn → card PENTODE/TRIODE | **VTSpicer** (`4109code/vtspicer`, MIT), model `koren`, chạy bằng Node, xem mục dưới; triode còn có `fit_curve.py triode`, đọc thẳng `.utd` | EF86 Philips, 210 điểm Ia: trung vị 3,29 %, tối đa 24,3 % (`curve-check`). Khớp đường cong chưa đủ: card đó cho gain tầng RC thấp 1,7 đến 7,0 dB so với bảng datasheet, nên phải so thêm bảng tầng khuếch đại bằng `gmk.py spice ac` |
+| Đường cong đèn → card PENTODE/TRIODE | **VTSpicer (OPTION — dùng khi cần, không bắt buộc)** (`4109code/vtspicer`, MIT), model `koren`, chạy bằng Node, xem mục dưới; triode còn có `fit_curve.py triode`, đọc thẳng `.utd` | EF86 Philips, 210 điểm Ia: trung vị 3,29 %, tối đa 24,3 % (`curve-check`). Khớp đường cong chưa đủ: card đó cho gain tầng RC thấp 1,7 đến 7,0 dB so với bảng datasheet, nên phải so thêm bảng tầng khuếch đại bằng `gmk.py spice ac` |
 | Số đo đèn `.utd` (uTracer) | `tube-models`, để đối chiếu `safe-tube-model-fit`: link ở `kit/tools.tsv` | tube-models: ECC81, ECC82, ECC83, PF86 nối triode; không giấy phép, đừng chép vào kit. Card `derk` (EF86: trung vị 1,16 %, tối đa 35,2 %) không chạy được trong `dk` |
 | Hai lần đọc schematic có ra cùng một mạch không | **netgen** (`netgen-lvs`, GPL, chạy tách riêng), xem mục dưới | TS500 golden so với bản chép nhóm dây độc lập: 198 linh kiện, 153 net, `match uniquely`. Đổi R6 5k6 thành 56k, nối sai R7, đảo D3, bỏ C5: báo lệch 4/4 |
 
@@ -93,9 +93,9 @@ So với 375 điểm số hóa bằng script riêng: phủ 357 điểm, Ia > 1 m
 Dòng đầu CSV đưa vào kit: `# src=<id> page=<p> method=plot tool=WebPlotDigitizer`. PDF vector: `method=vector tool=...`. Bảng số in sẵn: `method=table`.
 `fit_curve.py` và `gmk.py curve-check` từ chối `method=plot` không ghi `tool=`, hoặc ghi `tool=eye`.
 
-## Fit card PENTODE bằng VTSpicer
+## Fit card PENTODE bằng VTSpicer (OPTION — dùng khi cần, không bắt buộc)
 
-Phương trình `koren` của VTSpicer là đúng phương trình PENTODE của kit khi `VCT=0`, `KVC=0`; chỉ khác hệ số: **`KG1` của kit = `KG1` của VTSpicer / 2**. Tool không có lệnh dòng lệnh, gọi thẳng thư viện của nó (đơn vị ampe):
+Phương trình `koren` của VTSpicer (OPTION — dùng khi cần, không bắt buộc) là đúng phương trình PENTODE của kit khi `VCT=0`, `KVC=0`; chỉ khác hệ số: **`KG1` của kit = `KG1` của VTSpicer (OPTION — dùng khi cần, không bắt buộc) / 2**. Tool không có lệnh dòng lệnh, gọi thẳng thư viện của nó (đơn vị ampe):
 ```
 git clone https://github.com/4109code/vtspicer.git ~/vtspicer
 node fit.mjs ~/vtspicer data.csv
@@ -131,7 +131,6 @@ Các bộ thu/mô hình ngoài chỉ dùng để **bác bỏ** (so sánh đáp t
 ### External Arsenal (100% out-of-process, kiểm bằng `gmk.py doctor --arsenal`)
 
 - **WebPlotDigitizer** (AGPLv3, `(oop)`): `gmk.py digitize <vectors|prepare|crop|draft|run>` gọi `node scripts/digitize/cli.js` + kiểm `overlay.png`.
-- **VTSpicer** (MIT, Node.js): fit `koren` cho đèn 5 cực (`KG1` của kit = `KG1` VTSpicer / 2).
-- **aliasingMeasurement** (`git clone`, `(oop)`): đo aliasing ngoài quy trình.
+- **VTSpicer (OPTION — dùng khi cần, không bắt buộc)** (MIT, Node.js): fit `koren` cho đèn 5 cực (`KG1` của kit = `KG1` VTSpicer (OPTION — dùng khi cần, không bắt buộc) / 2).
 - **dawdreamer** (GPLv3, `(oop)`): render VST3 tự động bằng Python cho kiểm thử ngoài tiến trình.
 - **netgen-lvs** (GPL, `(oop)`), **hph** (GPLv3, `(oop)`): LVS netlist và kiểm cấp phát bộ nhớ audio thread.

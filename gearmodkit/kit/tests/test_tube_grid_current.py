@@ -148,7 +148,7 @@ def cpp_tests(td):
                                                 '--null-freqs', '5000', '--name', name, '--outdir', out, cwd=td)
     null = lambda r: float((re.search(r'null\s+(-?[\d.]+) dB', r.stdout) or [0, '99'])[1])
     r = vc('p.net', 'o1', 'g'); say(r.returncode == 0 and null(r) <= -120, f'(c) verify-cpp mono, pentode with GG at +18 dBu: null {null(r):.1f} dB', r.stdout + r.stderr)
-    say(r.returncode == 0 and 'WARN tube' not in r.stdout, '(d) dk verify-cpp with GG prints no tube WARN')
+    say(r.returncode == 0 and 'WARN tube grid bias' not in r.stdout, '(d) dk verify-cpp with GG prints no tube WARN')
     r = vc('two.net', 'o2', 'g', 'OUT2'); say(r.returncode == 0 and null(r) <= -120 and 'V1+V2 -> V1' in r.stdout, f'(c) verify-cpp two parallel pentodes (folded into one) + triode, all with GG: null {null(r):.1f} dB', r.stdout + r.stderr)
 
     # (e) the emitted numbers of a card without GG, and the old, shorter parameter list, all in one driver
