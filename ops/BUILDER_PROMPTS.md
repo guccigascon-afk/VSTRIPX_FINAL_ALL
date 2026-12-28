@@ -3,6 +3,7 @@
 > Cách dùng: Mở 1 chat Gemini mới, gắn **`@superpowers` `@adversarial-auditor` `@GitHub MCP Server`**, rồi dán đúng 1 khung dưới đây. Mỗi chat chỉ làm đúng 1 Task ID, không ôm lan man.
 
 ## 1. Builder Chat W2 — Chốt Wave 2 (`S10` 1176LN -> `[AUDIT-GO wave=W2]`)
+> **Trạng thái hiện tại:** `S10` đang được chạy trực tiếp trên Antigravity; giữ nguyên mẫu bên dưới làm tham chiếu, không mở thêm chat Gemini trùng lặp.
 ```text
 @superpowers @adversarial-auditor @GitHub MCP Server
 Bạn là **Builder Chat W2** phụ trách duy nhất **Task T4 (`S10`)** trong `guccigascon-afk/VSTRIPX_FINAL_ALL` (nhánh dev: `feat/v1-kit-and-vstripx`, bus điều phối: Issue #62).
