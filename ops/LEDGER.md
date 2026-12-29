@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T13:41Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `1738d930366a2725e9439389725881335c466faa` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T14:44Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `18a372ec993e3775aa7199588fcb249818c47c1e` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -58,6 +58,8 @@
 | `#142` | `79cf6bf8` | feat(dk-rt): port AVX2 col20 LU/solve/gemvT for 17<=NV<=20 from S11a PR #126 | Auto-synced on merge |
 | `#143` | `144711a5` | rd(w8-t4): discrete_preamp AVX2 batched BJT squeeze + interleaved A/B bench | Auto-synced on merge |
 | `#145` | `1738d930` | rd(w9-t3): add extreme-double overflow and CapCompanion guards to s13c | Auto-synced on merge |
+| `#146` | `d9a1484d` | feat(rd/w10): add LA-2A full-chain ngspice reference bench and tests (W10-T3) | Auto-synced on merge |
+| `#147` | `18a372ec` | fix(rd/s13b): harden Chan hysteresis extreme-double and config overflow guards (W10-T1) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
