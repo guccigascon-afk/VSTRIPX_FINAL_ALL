@@ -89,9 +89,10 @@ def inner_steps_latency_2x(sub, inner_steps, once=False):
 
 
 def dk_bridge(net, opt):
-    """dk bridge <net> --models lib --map m --outdir <dsp_dir> --in A[,B] --out C[,D] [--config ...] [--name ns] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--knob-report off]
+    """dk bridge <net> --models lib --map m --outdir <dsp_dir> --in A[,B] --out C[,D] [--config ...] [--name ns] [--inner-steps 0..8] [--temp C] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--knob-report off]
     Prints one line per knob: gain at 0, 0.5 and 1 and what turning it up does.
     Emit <ns>_dk.h + gmk_dk_runtime.h into <dsp_dir>/source and generate a CompModel.h adapter for VDL_COMP_DSP_Base."""
+    import math
     dsp_dir = opt.get('--outdir')
     if not dsp_dir: sys.exit('FAIL dk bridge needs --outdir <proj/dsp>')
     src_dir = os.path.join(dsp_dir, 'source')
@@ -102,6 +103,12 @@ def dk_bridge(net, opt):
     if os_f not in (2, 4, 8): sys.exit('FAIL dk bridge --os must be 2, 4 or 8')
     os_max = int(opt.get('--os-max') or os_f)
     if os_max not in (2, 4, 8) or os_max < os_f: sys.exit('FAIL dk bridge --os-max must be 2, 4 or 8 and >= --os')
+    try:
+        _temp_c = float(opt.get('--temp') if opt.get('--temp') not in (None, '') else 27.0)
+    except ValueError:
+        sys.exit(f'FAIL dk bridge --temp must be a number in C (> -273.15), got {opt.get("--temp")!r}')
+    if not math.isfinite(_temp_c) or _temp_c <= -273.15:
+        sys.exit(f'FAIL dk bridge --temp must be finite and > -273.15 C, got {opt.get("--temp")!r}')
     try:
         inner_steps = int(opt.get('--inner-steps') or 0)
     except ValueError:
@@ -568,4 +575,3 @@ private:
         print('what each knob does, 0 -> 0.5 -> 1' + (f' (in config {c0})' if ';' in cfgs_str else '') + '; if one works backwards, compare HI and LO with the drawing:')
         for ln in knob_lines(net, opt, set0, knobs, knob_names): print(ln, flush=True)
     if not opt.get('--os'): print('dk bridge: no --os given = 8x, 2-4 times the CPU many circuits need: run `gmk.py os-pick` with the same options and bridge again with the --os it prints')
-
