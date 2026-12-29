@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T13:06Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `144711a566c06d0d08e1d18084c58b2d680f6523` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T13:41Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `1738d930366a2725e9439389725881335c466faa` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -57,6 +57,7 @@
 | `#141` | `229daac7` | rd(w8-t2): close 1176LN W2 device gaps (2N3707, T1_O12_BOUND, T2_5002_BOUND) | Auto-synced on merge |
 | `#142` | `79cf6bf8` | feat(dk-rt): port AVX2 col20 LU/solve/gemvT for 17<=NV<=20 from S11a PR #126 | Auto-synced on merge |
 | `#143` | `144711a5` | rd(w8-t4): discrete_preamp AVX2 batched BJT squeeze + interleaved A/B bench | Auto-synced on merge |
+| `#145` | `1738d930` | rd(w9-t3): add extreme-double overflow and CapCompanion guards to s13c | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
