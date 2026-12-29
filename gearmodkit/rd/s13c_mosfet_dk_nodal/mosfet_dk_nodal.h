@@ -96,30 +96,56 @@ struct MosfetParams {
         return p;
     }
 
+    bool isValid() const noexcept {
+        return std::isfinite(kp) && kp > 0.0 &&
+               std::isfinite(w) && w > 0.0 &&
+               std::isfinite(l) && l > 0.0 &&
+               std::isfinite(phi) && phi > 0.0 &&
+               std::isfinite(n_bd) && n_bd > 0.0 &&
+               std::isfinite(lambda) && lambda >= 0.0 &&
+               std::isfinite(is_bd) && is_bd >= 0.0 &&
+               std::isfinite(rd) && rd >= 0.0 &&
+               std::isfinite(rs) && rs >= 0.0 &&
+               std::isfinite(gamma) && gamma >= 0.0 &&
+               std::isfinite(n_sub) && n_sub >= 0.0 &&
+               std::isfinite(cgso) && cgso >= 0.0 &&
+               std::isfinite(cgdo) && cgdo >= 0.0 &&
+               std::isfinite(cbd) && cbd >= 0.0 &&
+               std::isfinite(cbs) && cbs >= 0.0 &&
+               std::isfinite(gmin) && gmin >= 0.0 &&
+               std::isfinite(vto) &&
+               std::isfinite(pol);
+    }
+
     double effectivePol() const noexcept {
 #ifdef MUTATE_FLIP_PMOS_POL
         return 1.0;
 #else
+        if (!std::isfinite(pol)) return 1.0;
         return (pol < 0.0) ? -1.0 : 1.0;
 #endif
     }
 
     double effectiveBeta() const noexcept {
-        const double l_safe = (l > 0.0) ? l : 1.0;
-        const double w_safe = (w > 0.0) ? w : 1.0;
-        return kp * (w_safe / l_safe);
+        if (!std::isfinite(kp) || !(kp > 0.0) ||
+            !std::isfinite(w) || !(w > 0.0) ||
+            !std::isfinite(l) || !(l > 0.0)) {
+            return 0.0;
+        }
+        return kp * (w / l);
     }
 
     double effectiveVto() const noexcept {
+        if (!std::isfinite(vto)) return 0.0;
         return vto_already_unsigned ? vto : (effectivePol() * vto);
     }
 
     double bodyDiodeVt() const noexcept {
-        return ((n_bd > 0.0) ? n_bd : 1.0) * kVt27;
+        return ((std::isfinite(n_bd) && n_bd > 0.0) ? n_bd : 1.0) * kVt27;
     }
 
     double bodyDiodeVcrit() const noexcept {
-        if (!(is_bd > 0.0)) return 0.0;
+        if (!std::isfinite(is_bd) || !(is_bd > 0.0)) return 0.0;
         const double vt = bodyDiodeVt();
         return vt * std::log(vt / (kSqrt2 * is_bd));
     }
@@ -145,6 +171,10 @@ struct Mosfet4TermEval {
 
 // SPICE3/ngspice pnjlim matching dk_rt/01_preamble_simd.h:220.
 inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept {
+    if (!std::isfinite(vnew) || !std::isfinite(vold) ||
+        !std::isfinite(vt) || !(vt > 0.0) || !std::isfinite(vcrit)) {
+        return 0.0;
+    }
     if (vnew > vcrit && std::fabs(vnew - vold) > 2.0 * vt) {
         if (vold > 0.0) {
             const double arg = 1.0 + (vnew - vold) / vt;
@@ -156,8 +186,15 @@ inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept
 }
 
 inline double expCutoff(double x) noexcept {
-    if (!(x > -45.0)) return (x <= -45.0) ? 0.0 : x;
+    if (!std::isfinite(x)) return 0.0;
+    if (x <= -45.0) return 0.0;
     return std::exp((x < 200.0) ? x : 200.0);
+}
+
+inline double expm1Cutoff(double x) noexcept {
+    if (!std::isfinite(x)) return 0.0;
+    if (x <= -45.0) return -1.0;
+    return std::expm1((x < 200.0) ? x : 200.0);
 }
 
 inline double limitBodyDiodeVoltage(const MosfetParams& p, double vbd_new, double vbd_old) noexcept {
@@ -166,13 +203,18 @@ inline double limitBodyDiodeVoltage(const MosfetParams& p, double vbd_new, doubl
     (void)vbd_old;
     return vbd_new;
 #else
-    if (!(p.is_bd > 0.0)) return vbd_new;
+    if (!p.isValid() || !(p.is_bd > 0.0)) return vbd_new;
     return pnjlim(vbd_new, vbd_old, p.bodyDiodeVt(), p.bodyDiodeVcrit());
 #endif
 }
 
 // Softplus C1 smooth overdrive: s(x) = ut * ln(1 + exp(x / ut)), exact derivative ds/dx = sigmoid(x / ut).
 inline void smoothOverdrive(double x, double ut, double& s, double& ds) noexcept {
+    if (!std::isfinite(x) || !std::isfinite(ut) || !(ut > 0.0)) {
+        s = 0.0;
+        ds = 0.0;
+        return;
+    }
     const double a = x / ut;
     if (a > 36.0) {
         if (a > 80.0) {
@@ -203,7 +245,9 @@ inline void smoothOverdrive(double x, double ut, double& s, double& ds) noexcept
 // C1 tangent extension for vsb < 0 so reverse-biased/forward-biased bulk never yields NaN.
 inline void evalVthBody(const MosfetParams& p, double vto_eff, double vsb_local,
                         double& vth, double& dvth_dvsb) noexcept {
-    if (p.gamma > 0.0 && p.phi > 0.0) {
+    if (std::isfinite(p.gamma) && p.gamma > 0.0 &&
+        std::isfinite(p.phi) && p.phi > 0.0 &&
+        std::isfinite(vsb_local)) {
         const double two_phi = 2.0 * p.phi;
         const double s0 = std::sqrt(two_phi);
         if (vsb_local >= 0.0) {
@@ -225,6 +269,11 @@ inline void evalVthBody(const MosfetParams& p, double vto_eff, double vsb_local,
 inline MosfetEval evalIntrinsic(const MosfetParams& p,
                                 double vds, double vgs, double vsb, double vbd) noexcept {
     MosfetEval out;
+    if (!p.isValid() ||
+        !std::isfinite(vds) || !std::isfinite(vgs) ||
+        !std::isfinite(vsb) || !std::isfinite(vbd)) {
+        return out;
+    }
     const double beta = p.effectiveBeta();
     const double vto_eff = p.effectiveVto();
     const double lam = p.lambda;
@@ -305,12 +354,14 @@ inline MosfetEval evalIntrinsic(const MosfetParams& p,
     if (p.is_bd > 0.0) {
         const double vt_bd = p.bodyDiodeVt();
         const double arg = vbd / vt_bd;
-        const double ebd = expCutoff(arg);
-        const double em1 = (arg <= -45.0) ? -1.0 : std::expm1((arg < 200.0) ? arg : 200.0);
-        i_bd = -p.is_bd * em1;
-        g_bd = p.is_bd * ebd / vt_bd;
-        if (vbd > 0.0 && std::fabs(i_bd) > 1e-12 && std::fabs(i_bd) >= std::fabs(id_ch)) {
-            region = MosRegion::BodyDiodeForward;
+        if (std::isfinite(arg)) {
+            const double ebd = expCutoff(arg);
+            const double em1 = expm1Cutoff(arg);
+            i_bd = -p.is_bd * em1;
+            g_bd = p.is_bd * ebd / vt_bd;
+            if (vbd > 0.0 && std::fabs(i_bd) > 1e-12 && std::fabs(i_bd) >= std::fabs(id_ch)) {
+                region = MosRegion::BodyDiodeForward;
+            }
         }
     }
 #else
@@ -343,6 +394,10 @@ inline MosfetEval eval3Term(const MosfetParams& p, double vds, double vgs) noexc
 inline void evalKind11(const MosfetParams& p, double vds, double vgs,
                        double& i0, double& i1,
                        double& J00, double& J01, double& J10, double& J11) noexcept {
+    if (!p.isValid() || !std::isfinite(vds) || !std::isfinite(vgs)) {
+        i0 = 0.0; i1 = 0.0; J00 = 0.0; J01 = 0.0; J10 = 0.0; J11 = 0.0;
+        return;
+    }
     const MosfetEval e = eval3Term(p, vds, vgs);
     const double g = p.gmin;
     i0 = e.id_total + g * vds;
@@ -356,6 +411,12 @@ inline void evalKind11(const MosfetParams& p, double vds, double vgs,
 // Full 4-terminal evaluation in raw circuit node voltages (vD, vG, vS, vB).
 inline Mosfet4TermEval eval4Term(const MosfetParams& p,
                                  double vD, double vG, double vS, double vB) noexcept {
+    Mosfet4TermEval r;
+    if (!p.isValid() ||
+        !std::isfinite(vD) || !std::isfinite(vG) ||
+        !std::isfinite(vS) || !std::isfinite(vB)) {
+        return r;
+    }
     const double pol = p.effectivePol();
     const double vds = pol * (vD - vS);
     const double vgs = pol * (vG - vS);
@@ -365,7 +426,6 @@ inline Mosfet4TermEval eval4Term(const MosfetParams& p,
     const MosfetEval e = evalIntrinsic(p, vds, vgs, vsb, vbd);
     const double g = p.gmin;
 
-    Mosfet4TermEval r;
     r.core = e;
     r.i[0] = pol * (e.id_ch + e.i_bd + g * vds);
     r.i[1] = pol * (g * vgs);
@@ -403,7 +463,7 @@ inline Mosfet4TermEval eval4Term(const MosfetParams& p,
 
 // Stamp a linear resistor between node a and node b (-1 = ground) into row-major M x M conductance matrix G.
 inline void stampResistor(double* G, int M, int a, int b, double R) noexcept {
-    if (!(R > 0.0)) return;
+    if (!std::isfinite(R) || !(R > 0.0)) return;
     const double g = 1.0 / R;
     if (a >= 0) G[a * M + a] += g;
     if (b >= 0) G[b * M + b] += g;
@@ -418,8 +478,8 @@ inline void stampParasiticResistors(double* G, int M,
                                     const MosfetParams& p,
                                     int nD_ext, int nD_int,
                                     int nS_ext, int nS_int) noexcept {
-    if (p.rd > 0.0 && nD_ext != nD_int) stampResistor(G, M, nD_ext, nD_int, p.rd);
-    if (p.rs > 0.0 && nS_ext != nS_int) stampResistor(G, M, nS_ext, nS_int, p.rs);
+    if (std::isfinite(p.rd) && p.rd > 0.0 && nD_ext != nD_int) stampResistor(G, M, nD_ext, nD_int, p.rd);
+    if (std::isfinite(p.rs) && p.rs > 0.0 && nS_ext != nS_int) stampResistor(G, M, nS_ext, nS_int, p.rs);
 }
 
 // RT-safe linear capacitor DK companion state (zero heap allocation).
@@ -433,11 +493,12 @@ struct CapCompanion {
 
     void prepare(double capacitance, double fs, int node_a, int node_b,
                  CapMethod m = CapMethod::Trapezoidal) noexcept {
-        c = (capacitance > 0.0) ? capacitance : 0.0;
+        c = (std::isfinite(capacitance) && capacitance > 0.0) ? capacitance : 0.0;
         a = node_a;
         b = node_b;
         method = m;
-        const double K = (m == CapMethod::Trapezoidal) ? (2.0 * fs) : fs;
+        const double fs_safe = (std::isfinite(fs) && fs > 0.0) ? fs : 0.0;
+        const double K = (m == CapMethod::Trapezoidal) ? (2.0 * fs_safe) : fs_safe;
         geq = K * c;
         hist = 0.0;
     }
