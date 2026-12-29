@@ -31,7 +31,9 @@ EXPECTED_LICENSES = {
 
 BANNED_TOOLS = (
     "pedalboard", "eigen", "lmfit", "optuna", "auraloss",
-    "visqol", "sympy", "jafit", "lcapy", "phsi",
+    "visqol", "browserbase mcp", "aliasingmeasurement",
+    "apify--rag-web-browser", "pcbparts-mcp",
+    "sympy", "jafit", "lcapy", "phsi",
 )
 
 
@@ -65,11 +67,37 @@ class TestLicensesAndToolsAudit(unittest.TestCase):
         for r in rows:
             self.assertEqual(len(r), 11, f"bad column count on {r.get('name')}")
             nl = r["name"].lower()
-            if any(b in nl for b in BANNED_TOOLS):
-                self.assertEqual(r["state"], "NO", f"banned tool must be NO: {r['name']}")
+            note = " ".join(v for k, v in r.items() if k not in ("name", "state")).lower()
+            matched = [b for b in BANNED_TOOLS if b in nl]
+            if matched:
+                if all(b in gmk_admin.SCOPED_BANNED_TOOLS for b in matched):
+                    self.assertIn(r["state"], ("NO", "OPTION"), f"scoped banned tool cannot be {r['state']}: {r['name']}")
+                    if r["state"] == "OPTION":
+                        for b in matched:
+                            self.assertIn(gmk_admin.SCOPED_BANNED_TOOLS[b], note, f"missing tube-ban caveat: {r['name']}")
+                else:
+                    self.assertEqual(r["state"], "NO", f"banned tool must be NO: {r['name']}")
         names_lower = [r["name"].lower() for r in rows]
         self.assertTrue(any("neural-amp-modeler" in n for n in names_lower))
         self.assertTrue(any("neuralampmodelercore" in n for n in names_lower))
+
+    def test_mutation_scoped_pcbparts_mcp_use_or_missing_caveat_caught(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad_use = os.path.join(td, "tools_use.tsv")
+            with open(bad_use, "w", encoding="utf-8") as f:
+                f.write("name\twhat\tstage\turl\tlicense\tinstall_type\tlinux\twin\tstate\tnote\tsrc\n")
+                f.write("pcbparts-mcp\tpinout\tS1\thttps://pcbparts.dev\tMIT\tMCP\tx\tx\tUSE\tCẤM dùng cho bóng cổ\tx\n")
+            r1 = gmk_admin.audit_arsenal_tables(bad_use, LICENSES_TSV)
+            self.assertFalse(r1["ok"])
+            self.assertTrue(any("pcbparts-mcp" in h for h in r1["banned_hits"]))
+
+            bad_note = os.path.join(td, "tools_nocaveat.tsv")
+            with open(bad_note, "w", encoding="utf-8") as f:
+                f.write("name\twhat\tstage\turl\tlicense\tinstall_type\tlinux\twin\tstate\tnote\tsrc\n")
+                f.write("pcbparts-mcp\tpinout\tS1\thttps://pcbparts.dev\tMIT\tMCP\tx\tx\tOPTION\tno ban note here\tx\n")
+            r2 = gmk_admin.audit_arsenal_tables(bad_note, LICENSES_TSV)
+            self.assertFalse(r2["ok"])
+            self.assertTrue(any("pcbparts-mcp" in h for h in r2["banned_hits"]))
 
     def test_audit_arsenal_tables_passes_on_repo_files(self):
         res = gmk_admin.audit_arsenal_tables(TOOLS_TSV, LICENSES_TSV)
@@ -108,6 +136,32 @@ class TestArsenalMutationsAndMocks(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertTrue(any("badgpl" in h for h in res["missing_oop_tags"]))
 
+    def test_banned_arsenal_tools_has_all_14_entries(self):
+        expected_14 = (
+            "pedalboard", "Eigen", "lmfit", "optuna", "auraloss",
+            "visqol", "Browserbase MCP", "aliasingMeasurement",
+            "apify--rag-web-browser", "pcbparts-mcp",
+            "SymPy", "jafit", "lcapy", "PHSI",
+        )
+        self.assertEqual(len(gmk_admin.BANNED_ARSENAL_TOOLS), 14)
+        self.assertEqual(set(gmk_admin.BANNED_ARSENAL_TOOLS), set(expected_14))
+
+    def test_mutation_banned_aliasing_and_browserbase_ok_caught(self):
+        for tool_name, url in (
+            ("aliasingMeasurement", "https://github.com/example/aliasingMeasurement"),
+            ("Browserbase MCP", "https://github.com/browserbase/mcp-server-browserbase"),
+        ):
+            with self.subTest(tool=tool_name):
+                mut_tools = os.path.join(self.td, f"tools_{tool_name.replace(' ', '_')}.tsv")
+                with open(TOOLS_TSV, encoding="utf-8") as f:
+                    data = f.read()
+                injected = f"{tool_name}\tProhibited\tS4\t{url}\tMIT\tcli\tmanual\tmanual\tOK\tinjected\ttest\n"
+                with open(mut_tools, "w", encoding="utf-8") as f:
+                    f.write(data + injected)
+                res = gmk_admin.audit_arsenal_tables(mut_tools, LICENSES_TSV)
+                self.assertFalse(res["ok"], f"expected failure for {tool_name}")
+                self.assertTrue(any(tool_name.lower() in h.lower() for h in res["banned_hits"]))
+
     def test_dawdreamer_uses_find_spec_without_import(self):
         with mock.patch("importlib.util.find_spec", return_value=None) as m_spec:
             self.assertFalse(gmk_admin.detect_dawdreamer())
@@ -139,6 +193,7 @@ class TestDoctorArsenalCLI(unittest.TestCase):
         out = r.stdout
         self.assertIn("arsenal audit: OK", out)
         self.assertIn("hph (MIT) (oop)", out)
+        self.assertNotIn("aliasingMeasurement", out)
         for line in out.splitlines():
             if any(tag in line for tag in ("GPL", "AGPL")) and ":" in line:
                 self.assertIn("(oop)", line, f"missing (oop) on GPL/AGPL line: {line}")

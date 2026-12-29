@@ -57,8 +57,16 @@ def check_glibc_for_hph(ver=None):
 
 BANNED_ARSENAL_TOOLS = (
     'pedalboard', 'Eigen', 'lmfit', 'optuna', 'auraloss',
-    'visqol', 'SymPy', 'jafit', 'lcapy', 'PHSI',
+    'visqol', 'Browserbase MCP', 'aliasingMeasurement',
+    'apify--rag-web-browser', 'pcbparts-mcp',
+    'SymPy', 'jafit', 'lcapy', 'PHSI',
 )
+
+# Scoped bans (e.g. pcbparts-mcp banned for vintage tubes): allowed at OPTION
+# ONLY when the note explicitly carries the mandatory ban caveat; USE or missing caveat fails.
+SCOPED_BANNED_TOOLS = {
+    'pcbparts-mcp': 'cấm dùng cho bóng cổ',
+}
 
 
 def detect_dawdreamer():
@@ -103,9 +111,19 @@ def audit_arsenal_tables(tools_tsv=None, licenses_tsv=None):
                 tools_count += 1
                 name = row.get('name', '')
                 state = row.get('state', '')
+                note = ' '.join(v for k, v in row.items() if k not in ('name', 'state')).lower()
                 nl = name.lower()
-                if state != 'NO' and any(b in nl for b in banned_lower):
-                    banned_hits.append(f'{name} (state={state})')
+                matched_banned = [b for b in banned_lower if b in nl]
+                if state != 'NO' and matched_banned:
+                    scoped_ok = (
+                        state == 'OPTION'
+                        and all(
+                            b in SCOPED_BANNED_TOOLS and SCOPED_BANNED_TOOLS[b] in note
+                            for b in matched_banned
+                        )
+                    )
+                    if not scoped_ok:
+                        banned_hits.append(f'{name} (state={state})')
 
     if os.path.isfile(licenses_tsv):
         with open(licenses_tsv, encoding='utf-8') as f:
@@ -207,7 +225,6 @@ def cmd_doctor(a):
     arsenal_lines = []
     if arsenal:
         vt_ok, vt_dir = detect_vtspicer(node)
-        am_dir = next((d for d in (os.environ.get('ALIASING_MEASUREMENT_DIR'), os.path.expanduser('~/aliasingMeasurement')) if d and os.path.isdir(d)), None)
         nam_dir = next((d for d in (os.environ.get('NAM_DIR'), os.path.expanduser('~/NeuralAmpModelerCore')) if d and os.path.isdir(d)), None)
         dd_ok = detect_dawdreamer()
         hph_exe = shutil.which('hph')
@@ -223,7 +240,6 @@ def cmd_doctor(a):
         arsenal_lines = [
             f'  vtspicer (Node.js, MIT): {"OK " + vt_dir if vt_ok else "MISSING (Node.js + git clone 4109code/vtspicer ~/vtspicer)"}',
             f'  WebPlotDigitizer (Node.js, AGPLv3) (oop): {"OK " + wpd if (wpd and node) else "MISSING (env WPD_DIR or ~/WebPlotDigitizer)"}',
-            f'  aliasingMeasurement (git repo) (oop): {"OK " + am_dir if am_dir else "MISSING (git clone to ~/aliasingMeasurement or env ALIASING_MEASUREMENT_DIR)"}',
             f'  dawdreamer (Python, GPLv3) (oop): {"OK" if dd_ok else "MISSING (pip install dawdreamer)"}',
             f'  netgen-lvs (GPL) (oop): {"OK " + netgen_exe if netgen_exe else "MISSING"}',
             f'  hph (MIT) (oop): {hph_status}',
