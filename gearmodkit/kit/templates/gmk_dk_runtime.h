@@ -5477,12 +5477,15 @@ private:
         return false;
     }
 
+    // newtonN damps from iteration 12 on only in tube-only circuits. With any other device in the Model (or port block) the line search costs far more
+    // iterations than it saves and can fail: discrete_preamp at 48 kHz, 15 kHz 2.0 went from 0 to 1451 failed solves in 48000 samples.
+    bool tubesOnly() const noexcept { for (const auto& d : dev) if (d.kind != 4 && d.kind != 9) return false; return true; }
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
         int chordOnClamp = 0;
         for (int it = 1; it <= maxiter; ++it) {
-            const bool useDamp = damped || it >= 12;
+            const bool useDamp = damped || (it >= 12 && tubesOnly());
             const bool needJ = it == 1 || !luValid || useDamp || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
 #if defined(GMK_KMT_AVX2)

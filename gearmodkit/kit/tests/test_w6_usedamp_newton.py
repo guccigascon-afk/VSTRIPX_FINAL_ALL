@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""W6-T1 unit tests for early Newton damping (useDamp = damped || it >= 12)
-in gearmodkit/kit/templates/dk_rt/04_model_newton.h.
+"""W6-T1 unit tests for early Newton damping in gearmodkit/kit/templates/dk_rt/04_model_newton.h:
+useDamp = damped || (it >= 12 && tubesOnly()). Tube-only circuits converge much faster with it; a circuit
+with any other device must stay byte-identical to the runtime without it (TestW6TubeGate).
 
 Uses Python stdlib unittest only (no pytest).
 """
@@ -8,8 +9,10 @@ Uses Python stdlib unittest only (no pytest).
 from concurrent.futures import ThreadPoolExecutor
 import math
 import os
+import re
 import shutil
 import statistics
+import struct
 import subprocess
 import sys
 import tempfile
@@ -28,14 +31,13 @@ N_SAMP = 4096
 STIMULI = ((0, "1kHz_nom"), (1, "15kHz_loud"), (2, "step_clip"))
 
 STATIC_TOKENS = (
-    "const bool useDamp = damped || it >= 12;",
+    "const bool useDamp = damped || (it >= 12 && tubesOnly());",
     "const bool needJ = it == 1 || !luValid || useDamp || (it == 2 && prev > 1e-2);",
     "if (!useDamp && clamped) {",
     "if (useDamp) {",
     "if (!useDamp && luValid && !windupChanged(it) && clampDelta <= 0.1",
 )
 
-_USEDAMP_DECL = "            const bool useDamp = damped || it >= 12;\n"
 _USEDAMP_NEEDJ = (
     "            const bool needJ = it == 1 || !luValid || useDamp || (it == 2 && prev > 1e-2);\n"
 )
@@ -240,8 +242,11 @@ def _check_static_invariants(newton_txt):
 
 def _revert_usedamp(txt):
     """Revert full W6-T1 useDamp hunk back to damped. Return (text, reverted)."""
+    decl = re.findall(r"^ +const bool useDamp = [^;\n]+;\n", txt, re.M)
+    if len(decl) != 1:
+        return txt, False
     replacements = (
-        (_USEDAMP_DECL, ""),
+        (decl[0], ""),
         (_USEDAMP_NEEDJ, _DAMPED_NEEDJ),
         (_USEDAMP_DELTA_IF, _DAMPED_DELTA_IF),
         (_USEDAMP_IF, _DAMPED_IF),
@@ -262,7 +267,7 @@ def _make_m2_partial_usedamp(txt):
         (_USEDAMP_DELTA_IF, _DAMPED_DELTA_IF),
         (_USEDAMP_P3, _DAMPED_P3),
     )
-    if _USEDAMP_DECL not in txt or _USEDAMP_IF not in txt:
+    if "const bool useDamp = " not in txt or _USEDAMP_IF not in txt:
         return txt, False
     if not all(txt.count(old) == 1 for old, _ in replacements):
         return txt, False
@@ -274,10 +279,10 @@ def _make_m2_partial_usedamp(txt):
 
 def _make_m3_corrupt_threshold(txt):
     """M3: corrupt early-damping threshold it >= 12 -> it >= 100."""
-    target = "const bool useDamp = damped || it >= 12;"
+    target = "(it >= 12 && tubesOnly())"
     if txt.count(target) != 1:
         return txt, False
-    return txt.replace(target, "const bool useDamp = damped || it >= 100;", 1), True
+    return txt.replace(target, "(it >= 100 && tubesOnly())", 1), True
 
 
 def _compile_harness(src_path, inc_dir, out_bin, extra_flags):
@@ -563,6 +568,187 @@ class TestW6UseDampNewton(unittest.TestCase):
             s3, _, _ = _run_harness(mut_bins["m3"], 1, dump=False)
             self.assertGreaterEqual(int(s3["hits_ge_100"]), 200, f"M3 survived: {s3}")
             print(f"[GATE3 M3 KILLED] hits_ge_100={int(s3['hits_ge_100'])} mean_it={s3['mean_it']:.4f} max_it={int(s3['max_it'])}")
+
+
+# ---- the gate: damping early is for tube-only circuits ----
+GMK_PY = os.path.join(KIT, "tools", "gmk.py")
+BRIDGE = os.path.join(os.path.dirname(KIT), "fixtures", "bridge_suite")
+
+FIXTURE_CARDS = """* gmk: UNVERIFIED src=test_fixture
+.MODEL TT TRIODE (MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 RGI=2000)
+* gmk: UNVERIFIED src=test_fixture
+.MODEL PEN PENTODE (MU=41.06 EX=1.07 KG1=647.3 KG2=2469 KP=216.3 KVB=12.15)
+"""
+# A triode stage beside discrete_preamp, both fed from IN: the BJT half still needs the undamped steps.
+MIXED_TUBE = """RGS9 R 68k 1=IN 2=G9
+V9 TRIODE TT P=P9 G=G9 K=K9
+RP9 R 100k 1=B2 2=P9
+RK9 R 1k5 1=K9 2=0V
+C9 C 100n 1=P9 2=X9
+RX9 R 1M 1=X9 2=OUT
+"""
+PENTODE_NET = """# pentode stage
+.section MAIN 1
+RIN R 1M 1=IN 2=0V
+RGS R 68k 1=IN 2=G
+V1 PENTODE PEN P=OUT G2=S G=G K=K
+RP R 100k 1=B2 2=OUT
+RS R 470k 1=B2 2=S
+CS C 100n 1=S 2=0V
+RK R 1k5 1=K 2=0V
+CK C 47n 1=K 2=0V
+RL R 1M 1=OUT 2=0V
+"""
+GATE_CPP = r"""
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include MODEL_HEADER
+
+int main(int argc, char** argv) {
+    if (argc < 6) return 2;
+    const double fs = std::atof(argv[1]), freq = std::atof(argv[2]), amp = std::atof(argv[3]);
+    const int n = std::atoi(argv[4]);
+    constexpr double kTwoPi = 6.28318530717958647692;
+    gmkdk::Model m;
+    m.prepare(*MODEL_NS::configs[0], fs, nullptr);
+    std::FILE* f = std::fopen(argv[5], "wb");
+    if (!f) return 3;
+    long hits = 0, mx = 0;
+    for (int i = 0; i < n; ++i) {
+        const long before = m.iters;
+        const double y = m.process(amp * std::sin(kTwoPi * freq * i / fs));
+        const long it = m.iters - before;
+        hits += it >= 100;
+        mx = it > mx ? it : mx;
+        std::fwrite(&y, sizeof y, 1, f);
+    }
+    std::fclose(f);
+    std::printf("dcok=%d iters=%ld hits=%ld max_it=%ld fails=%ld\n", m.dcok ? 1 : 0, m.iters, hits, mx, m.fails);
+    return 0;
+}
+"""
+# circuit -> (fs, freq, amp, samples)
+GATE_CASES = {
+    "preamp": ((48000, 15000, 2.0, 48000), (96000, 15000, 2.0, 4096), (48000, 1000, 2.0, 4096)),
+    "mixed": ((48000, 15000, 6.0, 4096), (96000, 15000, 3.0, 4096), (48000, 1000, 6.0, 4096)),
+    "pentode": ((48000, 15000, 6.0, 4096), (96000, 15000, 6.0, 4096)),
+}
+_GATE_CALL = "(it >= 12 && tubesOnly())"
+_GATE_BODY = "for (const auto& d : dev) if (d.kind != 4 && d.kind != 9) return false; return true;"
+
+
+class TestW6TubeGate(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not CC:
+            raise unittest.SkipTest("No C++ compiler found")
+        cls._tmpdir = tempfile.TemporaryDirectory(prefix="gmk_w6_gate_")
+        cls.tmp = cls._tmpdir.name
+        cls.src = os.path.join(cls.tmp, "gate.cpp")
+        _write_text(cls.src, GATE_CPP)
+        preamp = _read_text(os.path.join(BRIDGE, "discrete_preamp.net"))
+        nets = {"preamp": preamp, "mixed": preamp.rstrip("\n") + "\n" + MIXED_TUBE, "pentode": PENTODE_NET}
+        lib = os.path.join(cls.tmp, "cards.lib")
+        _write_text(lib, FIXTURE_CARDS + _read_text(os.path.join(KIT, "models", "audio_std.lib")))
+        rails = os.path.join(cls.tmp, "map.tsv")
+        _write_text(rails, _read_text(os.path.join(BRIDGE, "discrete_preamp_map.tsv")).rstrip("\n") + "\nB2\t-\ttest rail\tUNVERIFIED\t250\n")
+        cls.headers = {}
+        for name, text in nets.items():
+            net = os.path.join(cls.tmp, name + ".net")
+            out = os.path.join(cls.tmp, name)
+            _write_text(net, text)
+            cmd = [sys.executable, "-I", GMK_PY, "dk", "emit", net, "--models", lib, "--map", rails, "--gnd", "0V,GND",
+                   "--in", "IN", "--out", "OUT", "--name", name, "--config", "MAIN=", "--outdir", out]
+            res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            if res.returncode != 0:
+                raise RuntimeError(f"dk emit {name} rc={res.returncode}\n{res.stdout}\n{res.stderr}")
+            stale = os.path.join(out, "gmk_dk_runtime.h")                      # emit drops its own copy next to the header: the -I one must win
+            if os.path.exists(stale):
+                os.remove(stale)
+            cls.headers[name] = os.path.join(out, name + "_dk.h")
+        cls.bundle_txt = _read_text(BUNDLE_H)
+        base_txt, ok = _revert_usedamp(cls.bundle_txt)
+        if not ok:
+            raise RuntimeError("cannot build BASE: the useDamp hunk is not in gmk_dk_runtime.h")
+        cls.out = cls._run_all({"base": base_txt, "cur": cls.bundle_txt}, GATE_CASES)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmpdir.cleanup()
+
+    @classmethod
+    def _run_all(cls, runtimes, cases):
+        """{(runtime, circuit, case index): (stats, output bytes)}, builds and runs in parallel."""
+        def one(rt, circuit):
+            tag = f"{rt}_{circuit}"
+            exe = os.path.join(cls.tmp, tag)
+            inc = os.path.join(cls.tmp, "rt_" + rt)
+            _compile_harness(cls.src, inc, exe, ["-O2", f'-DMODEL_HEADER="{cls.headers[circuit]}"', f"-DMODEL_NS={circuit}"])
+            got = {}
+            for i, case in enumerate(cases[circuit]):
+                raw = f"{exe}_{i}.f64"
+                res = subprocess.run([exe, *map(str, case), raw], capture_output=True, text=True, check=False)
+                if res.returncode != 0:
+                    raise RuntimeError(f"{tag} case {case} rc={res.returncode} {res.stderr}")
+                with open(raw, "rb") as f:
+                    data = f.read()
+                got[(rt, circuit, i)] = ({k: int(v) for k, v in (x.split("=") for x in res.stdout.split())}, data)
+            return got
+
+        for rt, txt in runtimes.items():
+            inc = os.path.join(cls.tmp, "rt_" + rt)
+            os.makedirs(inc, exist_ok=True)
+            _write_text(os.path.join(inc, "gmk_dk_runtime.h"), txt)
+        merged = {}
+        with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as ex:
+            for fut in [ex.submit(one, rt, circuit) for rt in runtimes for circuit in cases]:
+                merged.update(fut.result())
+        return merged
+
+    def _assert_same_as_base(self, circuit):
+        for i, case in enumerate(GATE_CASES[circuit]):
+            (sb, yb), (sc, yc) = self.out[("base", circuit, i)], self.out[("cur", circuit, i)]
+            print(f"[GATE {circuit} {case}] BASE={sb} CUR={sc} identical={yb == yc}")
+            self.assertEqual(sb["dcok"], 1)
+            self.assertEqual(sc, sb, f"{circuit} {case}: solver work changed")
+            self.assertTrue(yb == yc, f"{circuit} {case}: output is not byte-identical to BASE")
+
+    def test_bjt_preamp_is_byte_identical_to_base(self):
+        self._assert_same_as_base("preamp")
+
+    def test_mixed_tube_and_bjt_is_byte_identical_to_base(self):
+        self._assert_same_as_base("mixed")
+
+    def test_pentode_stage_is_damped_early(self):
+        for i, case in enumerate(GATE_CASES["pentode"]):
+            (sb, yb), (sc, yc) = self.out[("base", "pentode", i)], self.out[("cur", "pentode", i)]
+            rms, pk = _null_db(*([x[0] for x in struct.iter_unpack("<d", y)] for y in (yb, yc)))
+            print(f"[GATE pentode {case}] BASE={sb} CUR={sc} null={rms:.1f}/{pk:.1f}dB")
+            self.assertEqual((sc["dcok"], sc["fails"]), (1, 0))
+            self.assertLess(sc["max_it"], sb["max_it"])
+            self.assertLess(sc["iters"], sb["iters"])
+            self.assertLessEqual(max(rms, pk), -120.0)
+
+    def test_gate_mutants_are_killed(self):
+        txt = self.bundle_txt
+        self.assertEqual((txt.count(_GATE_CALL), txt.count(_GATE_BODY)), (1, 1), "gate not found in gmk_dk_runtime.h")
+        mutants = {
+            "nogate": txt.replace(_GATE_CALL, "it >= 12"),
+            "anytube": txt.replace(_GATE_BODY, "for (const auto& d : dev) if (d.kind == 4 || d.kind == 9) return true; return false;"),
+            "notpentode": txt.replace(_GATE_BODY, "for (const auto& d : dev) if (d.kind != 4) return false; return true;"),
+        }
+        cases = {"preamp": GATE_CASES["preamp"][1:2], "mixed": GATE_CASES["mixed"][:1], "pentode": GATE_CASES["pentode"][:1]}
+        got = self._run_all(mutants, cases)
+        for mutant, circuit, i in (("nogate", "preamp", 1), ("anytube", "mixed", 0)):
+            stats, y = got[(mutant, circuit, 0)]
+            base_stats, base_y = self.out[("base", circuit, i)]
+            print(f"[GATE MUTANT {mutant}] {circuit} BASE={base_stats} MUTANT={stats}")
+            self.assertGreater(stats["iters"], 2 * base_stats["iters"], f"{mutant} survived")
+            self.assertFalse(y == base_y, f"{mutant} survived")
+        self.assertEqual(got[("anytube", "preamp", 0)][1], self.out[("base", "preamp", 1)][1], "only the mixed circuit can kill anytube")
+        self.assertEqual(got[("notpentode", "pentode", 0)][1], self.out[("base", "pentode", 0)][1])
+        self.assertFalse(got[("notpentode", "pentode", 0)][1] == self.out[("cur", "pentode", 0)][1], "notpentode survived")
 
 
 if __name__ == "__main__":
