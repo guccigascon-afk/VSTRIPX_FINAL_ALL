@@ -1,0 +1,4 @@
+# 1176LN, runtime feat 95345e4 (_fea) against a424d38ef152 (_blk; the circuit stays dense), g++ -O2, best of 5; null against the solver iterated to rounding
+ua 384000 1000 0.05 0 [_fea] 571.8 ns it 1.000 max 2 fails 0 null rms -117.6 peak -103.7 | [_blk] 606.7 ns it 1.000 max 2 fails 0 null rms -168.8 peak -151.8
+ua 384000 15000 0.2 0 [_fea] 1452.3 ns it 2.156 max 7 fails 0 null rms -126.0 peak -115.5 | [_blk] 1419.2 ns it 2.156 max 7 fails 0 null rms -155.3 peak -157.7
+ua 384000 15000 0.2 4 [_fea] 1734.7 ns it 2.956 max 15 fails 0 null rms -126.6 peak -113.7 | [_blk] 1810.1 ns it 2.956 max 15 fails 0 null rms -160.2 peak -147.3
