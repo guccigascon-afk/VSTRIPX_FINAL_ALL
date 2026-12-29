@@ -156,3 +156,37 @@ No kit files were modified in S13b. When promoting S13b into the main DK runtime
    - Bypass lookup-table collapse when a Chan core is present (same rule as `kind == 2 && d.p[3] > 0.0`).
    - Register the Chan state block in `04b_inner_steps.h` save/restore hooks for substep/inner-step solvers.
 5. **Re-run `bundle_runtime.py` + `gmk.py manifest` + full DK parity/RT-safety suite** in the integration PR.
+
+---
+
+## 5. W10-T1 Extreme-Double & Degenerate-Parameter Hardening
+
+- **Base SHA:** `bc246a1f755ed37a12619fd21933a7d1373f602f`
+- **Branch:** `rd/w10-s13b-chan-hysteresis-guards`
+- **Scope:** Strictly `gearmodkit/rd/s13b_chan_hysteresis/*` (`0` diff outside locked path).
+
+Hardened both `chan_core.h` (C++17) and `chan_core.py` (Python reference mirror) against `NaN`, `±Inf`, extreme doubles (`±1e308`, `±DBL_MAX/2`), subnormals, and degenerate/overflowing core parameters (`Hc == 0` preserved as valid anhysteretic limit):
+
+1. **Derived parameter overflow/underflow validation (`ChanCore::isValid()` / `ChanParams.__post_init__()` / `ChanCore.__init__()`):**
+   - Rejects non-finite or out-of-range inputs (`Bs<=0`, `Br<=0` when `Hc>0`, `Br<0` when `Hc==0`, `Br>=Bs`, `Hc<0`, `A<=0`, `Lm<=0`, `Lg<0`, `N<=0`, `k_minor<=0`, `a_override<0`).
+   - Validates derived scalars (`a_eff`, `N*A`, `N*N*A`, `1/(N*A)`, `1/(N*N*A)`, `Lm/N`, `Lg/mu0`, `Lg/(mu0*N)`, and `2*k_minor*Hc` when `Hc>0`) are finite and strictly positive where required. Failed `configure()` leaves prior params and state untouched.
+2. **Overflow-safe & non-finite guards across all numeric methods:**
+   - Added `kMaxFiniteB = 0.25 * kMu0 * DBL_MAX` (`MAX_FINITE_B` in Python) so `B / mu0` cannot overflow `anhystSolveX` / `solveCore` at `±1e308` or `±DBL_MAX/2` while preserving full accuracy at `|B| = 1e200` (`dH/dB` matches `1/mu0` within `1e-6`).
+   - `normalizedM` / `bUpperMajor` / `bLowerMajor` / `hAscMajorFromBCore` / `hDescMajorFromBCore`: guard non-finite inputs to `0.0` and avoid `|x| + a_eff` or `Bs * x` overflow for `|x| >= 1e150`.
+   - `mDiff`: guard non-finite inputs to `0.0`; use factored overflow-free form `((x1 - x2) * inv_hi) * (a_eff * inv_lo)` when `max(|x1|, |x2|, a_eff) >= 1e150` while keeping the original formula bit-exact below `1e150`.
+   - `phiAndDeriv`: guard non-finite `u`, overflowing `1 + k_minor * u`, and non-finite `dphi`.
+   - `solveCore`: guard virgin `B == 0` slope, bracket bounds (`lo`, `hi`, `x`), `den` overflow, safe midpoint `lo + 0.5 * (hi - lo)`, residual/derivative finiteness, and final `(H, dH/dB)` finiteness (`dH/dB > 0`).
+   - `eval` / `commit`: guard `B = lambda * inv_NA` against overflow / `>= kMaxFiniteB`, verify finite outputs (`di_dlam > 0`), and keep `commit()` a strict no-op on invalid/extreme inputs.
+   - Python `_solve_xfmr_trap`: validate `freq`, `r_src`, `r_load`, `dt`, `t_stop`, `v_sw` strictly positive & finite (and `v_pk` finite), switch `_i_mag_smooth` from `math.sqrt(c0*c0 + ...)` to `math.hypot`, and guard Newton step finiteness.
+
+### W10-T1 TDD RED -> GREEN & Gate Outputs
+- **TDD RED:** Added `test_gate2_cpp_extreme_double_and_degenerate_guards` (compiled with `-Wall -Wextra -Werror -fsanitize=address,undefined`) and `test_gate2_python_extreme_double_and_degenerate_guards` -> `Ran 7 tests in 20.989s`, `FAILED (failures=2)` (C++ harness caught overflow/underflow `configure()` acceptance + state mutation, non-finite `bUpperMajor`/`bLowerMajor`/`evalH`/`eval`/`mDiff`, and `commit()` state mutation at `±1e308`/`±DBL_MAX/2`; Python caught `ChanParams({'N': 1e+200, 'A': 1e+200})`).
+- **TDD GREEN (full S13b suite):** `python3 -I gearmodkit/rd/s13b_chan_hysteresis/test_*.py gearmodkit/kit/tools/gmk.py` -> `Ran 7 tests in 24.709s`, `OK`, `rc=0`.
+  - Verify JSON: `rt_allocs=0`, `jacobian_max_rel_err=3.340221e-08`, `virgin_jacobian_max_rel_err=3.340221e-08`, `extreme_ok=1`, `config_valid_ok=1`, `reversal_continuity_err=1.332268e-15`, `dc_ratchet_120_cycles=0.000000e+00`, `anhyst_loop_area=6.922631e-17`.
+  - Python vs C++17 null: `max_abs_i=0.000e+00 A`, `max_abs_di=0.000e+00 A/Wb`, `null_db=-inf dB` (bit-exact).
+  - Mutation proof: `3/3` killed (`MUTATE_CHAN_JACOBIAN`, `MUTATE_DROP_REVERSAL`, `MUTATE_FLIP_HC_SIGN`).
+  - ASan/UBSan (`-Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`): clean, `rc=0`.
+- **Kit contract:** `python3 -I gearmodkit/kit/tests/test_selftest_contract.py gearmodkit/kit/tools/gmk.py` -> `Ran 2 tests in 2.895s`, `OK`, `rc=0`.
+- **Kit portable:** `python3 -I gearmodkit/kit/tests/test_slim_portable.py gearmodkit/kit/tools/gmk.py` -> `PASS`, `rc=0`.
+- **No unclosed files:** `python3 -I gearmodkit/kit/tests/test_no_unclosed_files.py` -> `Ran 15 tests in 1.647s`, `OK`, `rc=0`.
+

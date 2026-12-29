@@ -13,6 +13,7 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from typing import Any
@@ -21,6 +22,7 @@ MU0 = 1.2566370614359172953850573533118e-6  # 4e-7 * pi
 M_MAX = 1.0 - 1.0e-12
 M_EPS = 1.0e-12
 DEFAULT_A_ANHYST = 10.0
+MAX_FINITE_B = 0.25 * MU0 * sys.float_info.max
 MAX_ITER = 32
 
 
@@ -57,6 +59,26 @@ class ChanParams:
         else:
             if not (self.Br >= 0.0 and self.Br < self.Bs):
                 raise ValueError(f"Require 0 <= Br < Bs when Hc == 0: {self}")
+        a_cand = self.a_eff
+        na = self.N * self.A
+        n2a = self.N * na
+        if not (math.isfinite(a_cand) and a_cand > 0.0 and math.isfinite(na) and na > 0.0 and math.isfinite(n2a) and n2a > 0.0):
+            raise ValueError(f"Derived overflow/underflow in ChanParams: {self}")
+        inv_na = 1.0 / na
+        inv_n2a = 1.0 / n2a
+        lm_div_n = self.Lm / self.N
+        lg_div_mu0 = self.Lg / MU0
+        lg_div_mu0n = lg_div_mu0 / self.N
+        if not (
+            math.isfinite(inv_na) and inv_na > 0.0
+            and math.isfinite(inv_n2a) and inv_n2a > 0.0
+            and math.isfinite(lm_div_n)
+            and math.isfinite(lg_div_mu0)
+            and math.isfinite(lg_div_mu0n)
+        ):
+            raise ValueError(f"Derived scaling overflow/underflow in ChanParams: {self}")
+        if self.Hc > 0.0 and not math.isfinite(2.0 * self.k_minor * self.Hc):
+            raise ValueError(f"k_minor*Hc overflow in ChanParams: {self}")
 
     @property
     def a_eff(self) -> float:
@@ -88,6 +110,7 @@ class ChanCore:
 
     def __init__(self, params: ChanParams | None = None) -> None:
         self.p = params if params is not None else sowter_line_params()
+        self.p.__post_init__()
         self.a_eff = self.p.a_eff
         na = self.p.N * self.p.A
         self.inv_NA = 1.0 / na
@@ -108,36 +131,86 @@ class ChanCore:
         self.lambda_prev = 0.0
         self.dir = 0
 
+    def _normalized_m(self, x: float) -> float:
+        if not math.isfinite(x):
+            return 0.0
+        ax = abs(x)
+        a = self.a_eff
+        if ax >= 1.0e150 or a >= 1.0e150:
+            if ax >= a:
+                return math.copysign(1.0 / (1.0 + a / ax), x)
+            return (x / a) / (1.0 + ax / a)
+        return x / (ax + a)
+
     def b_upper_major(self, H: float) -> float:
+        if not math.isfinite(H):
+            return 0.0
         xp = H + self.p.Hc
-        return self.p.Bs * xp / (abs(xp) + self.a_eff) + MU0 * H
+        m = self._normalized_m(xp) if math.isfinite(xp) else math.copysign(1.0, H)
+        out = self.p.Bs * m + MU0 * H
+        return out if math.isfinite(out) else 0.0
 
     def b_lower_major(self, H: float) -> float:
+        if not math.isfinite(H):
+            return 0.0
         xm = H - self.p.Hc
-        return self.p.Bs * xm / (abs(xm) + self.a_eff) + MU0 * H
+        m = self._normalized_m(xm) if math.isfinite(xm) else math.copysign(1.0, H)
+        out = self.p.Bs * m + MU0 * H
+        return out if math.isfinite(out) else 0.0
 
     def h_asc_major_from_b_core(self, B_core: float) -> float:
+        if not math.isfinite(B_core):
+            return 0.0
         m = max(-M_MAX, min(M_MAX, B_core / self.p.Bs))
-        return self.a_eff * m / (1.0 - abs(m)) + self.p.Hc
+        out = self.a_eff * m / (1.0 - abs(m)) + self.p.Hc
+        return out if math.isfinite(out) else 0.0
 
     def h_desc_major_from_b_core(self, B_core: float) -> float:
+        if not math.isfinite(B_core):
+            return 0.0
         m = max(-M_MAX, min(M_MAX, B_core / self.p.Bs))
-        return self.a_eff * m / (1.0 - abs(m)) - self.p.Hc
+        out = self.a_eff * m / (1.0 - abs(m)) - self.p.Hc
+        return out if math.isfinite(out) else 0.0
 
     def _m_diff(self, x1: float, x2: float) -> float:
+        if not (math.isfinite(x1) and math.isfinite(x2)):
+            return 0.0
         a = self.a_eff
         if x1 >= 0.0 and x2 >= 0.0:
-            return a * (x1 - x2) / ((x1 + a) * (x2 + a))
+            if x1 < 1.0e150 and x2 < 1.0e150 and a < 1.0e150:
+                return a * (x1 - x2) / ((x1 + a) * (x2 + a))
+            hi = max(x1, x2)
+            lo = min(x1, x2)
+            diff = x1 - x2
+            inv_hi = (1.0 / hi) / (1.0 + a / hi) if hi >= a else 1.0 / (hi + a)
+            inv_lo = (1.0 / lo) / (1.0 + a / lo) if lo >= a else 1.0 / (lo + a)
+            out = (diff * inv_hi) * (a * inv_lo)
+            return out if math.isfinite(out) else 0.0
         if x1 <= 0.0 and x2 <= 0.0:
-            return a * (x1 - x2) / ((a - x1) * (a - x2))
-        return x1 / (abs(x1) + a) - x2 / (abs(x2) + a)
+            if x1 > -1.0e150 and x2 > -1.0e150 and a < 1.0e150:
+                return a * (x1 - x2) / ((a - x1) * (a - x2))
+            a1 = -x1
+            a2 = -x2
+            hi = max(a1, a2)
+            lo = min(a1, a2)
+            diff = x1 - x2
+            inv_hi = (1.0 / hi) / (1.0 + a / hi) if hi >= a else 1.0 / (hi + a)
+            inv_lo = (1.0 / lo) / (1.0 + a / lo) if lo >= a else 1.0 / (lo + a)
+            out = (diff * inv_hi) * (a * inv_lo)
+            return out if math.isfinite(out) else 0.0
+        return self._normalized_m(x1) - self._normalized_m(x2)
 
     def _phi_and_deriv(self, u: float) -> tuple[float, float]:
+        if not math.isfinite(u):
+            return 0.0, 0.0
         uu = u if u > 0.0 else 0.0
         t = 1.0 + self.p.k_minor * uu
+        if not (math.isfinite(t) and t > 0.0):
+            return 0.0, 0.0
         inv = 1.0 / t
         phi = inv * inv
-        dphi = -2.0 * self.p.k_minor * phi * inv
+        dp = -2.0 * self.p.k_minor * phi * inv
+        dphi = dp if math.isfinite(dp) else 0.0
         return phi, dphi
 
     def _eval_h_off_x(self, x: float, dir_eff: int, x_rev_eff: float, h_rev_eff: float) -> tuple[float, float]:
@@ -166,23 +239,30 @@ class ChanCore:
 
     def _anhyst_solve_x(self, B: float) -> float:
         absB = abs(B)
-        if absB == 0.0 or not math.isfinite(absB):
+        if absB == 0.0 or not math.isfinite(absB) or absB >= MAX_FINITE_B:
             return 0.0
         a = self.a_eff
         c0 = self.p.Bs + MU0 * a - absB
         cross = 2.0 * math.sqrt(MU0 * a) * math.sqrt(absB)
         disc = math.hypot(c0, cross)
         u = (2.0 * a * absB) / (c0 + disc) if c0 >= 0.0 else (-c0 + disc) / (2.0 * MU0)
+        if not math.isfinite(u):
+            return 0.0
         return u if B >= 0.0 else -u
 
     def _solve_core(
         self, B: float, dir_eff: int, x_rev_eff: float, h_rev_eff: float
     ) -> tuple[float, float, float, float, float]:
+        if not math.isfinite(B) or abs(B) >= MAX_FINITE_B:
+            return 0.0, 0.0, 0.0, 1.0 / MU0, 0.0
         if B == 0.0 and self.dir == 0 and dir_eff == 0:
             h_off0, dh_dm0 = self._eval_h_off_x(0.0, 0, 0.0, 0.0)
             dH_dx0 = (1.0 + dh_dm0 / self.a_eff) if self.a_eff > 0.0 else 1.0
             dB_dx0 = (self.p.Bs / self.a_eff + MU0 * dH_dx0) if self.a_eff > 0.0 else MU0
-            return 0.0, 0.0, h_off0, dH_dx0 / dB_dx0, h_off0
+            slope0 = (dH_dx0 / dB_dx0) if (math.isfinite(dH_dx0) and math.isfinite(dB_dx0) and dB_dx0 > 0.0) else (1.0 / MU0)
+            if not (math.isfinite(slope0) and slope0 > 0.0):
+                slope0 = 1.0 / MU0
+            return 0.0, 0.0, h_off0, slope0, h_off0
 
         a = self.a_eff
         x = self._anhyst_solve_x(B)
@@ -192,61 +272,95 @@ class ChanCore:
         x_hi_guess = self._anhyst_solve_x(B + hc_b) + self.p.Hc
         lo = min(x_lo_guess, x_hi_guess) - 1.0
         hi = max(x_lo_guess, x_hi_guess) + 1.0
+        if not (math.isfinite(x) and math.isfinite(lo) and math.isfinite(hi)):
+            return 0.0, 0.0, 0.0, 1.0 / MU0, 0.0
         x = max(lo, min(hi, x))
 
         tol = 1.0e-14 * (self.p.Bs + absB)
         for _ in range(MAX_ITER):
             den = abs(x) + a
-            inv_den = 1.0 / den
-            m = x * inv_den
-            dm_dx = a * inv_den * inv_den
+            if not (math.isfinite(den) and den > 0.0):
+                m = self._normalized_m(x)
+                dm_dx = 0.0
+            else:
+                inv_den = 1.0 / den
+                m = x * inv_den
+                dm_dx = a * inv_den * inv_den
             h_off, dh_dm = self._eval_h_off_x(x, dir_eff, x_rev_eff, h_rev_eff)
             g = self.p.Bs * m + MU0 * (x + h_off) - B
+            if not math.isfinite(g):
+                break
             if g < 0.0:
                 lo = x
             else:
                 hi = x
-            if abs(g) <= tol or (hi - lo) <= 1.0e-14 * (1.0 + abs(x)):
+            span_lh = hi - lo
+            if abs(g) <= tol or (math.isfinite(span_lh) and span_lh <= 1.0e-14 * (1.0 + abs(x))):
                 break
             dH_dx = 1.0 + dh_dm * dm_dx
             dg = self.p.Bs * dm_dx + MU0 * dH_dx
-            x_next = x - g / dg
-            if not (lo < x_next < hi):
-                x_next = 0.5 * (lo + hi)
+            x_next = (x - g / dg) if (math.isfinite(dg) and dg > 0.0) else (lo + 0.5 * span_lh)
+            if not (math.isfinite(x_next) and lo < x_next < hi):
+                x_next = (lo + 0.5 * span_lh) if math.isfinite(span_lh) else (0.5 * lo + 0.5 * hi)
+            if not math.isfinite(x_next):
+                break
             x = x_next
 
         den = abs(x) + a
-        inv_den = 1.0 / den
-        m = x * inv_den
-        dm_dx = a * inv_den * inv_den
+        if not (math.isfinite(den) and den > 0.0):
+            m = self._normalized_m(x)
+            dm_dx = 0.0
+        else:
+            inv_den = 1.0 / den
+            m = x * inv_den
+            dm_dx = a * inv_den * inv_den
         h_off, dh_dm = self._eval_h_off_x(x, dir_eff, x_rev_eff, h_rev_eff)
         dH_dx = 1.0 + dh_dm * dm_dx
         dB_dx = self.p.Bs * dm_dx + MU0 * dH_dx
-        return x, m, x + h_off, dH_dx / dB_dx, h_off
+        H_cand = x + h_off
+        slope_cand = (dH_dx / dB_dx) if (math.isfinite(dH_dx) and math.isfinite(dB_dx) and dB_dx > 0.0) else (1.0 / MU0)
+        if not (math.isfinite(H_cand) and math.isfinite(slope_cand) and slope_cand > 0.0):
+            return 0.0, 0.0, 0.0, 1.0 / MU0, 0.0
+        return x, m, H_cand, slope_cand, h_off
 
     def eval_H(self, B: float) -> tuple[float, float]:
-        if not math.isfinite(B):
+        if not math.isfinite(B) or abs(B) >= MAX_FINITE_B:
             return 0.0, 1.0 / MU0
         dir_eff, x_rev_eff, h_rev_eff = self._select_branch(B)
         _, _, H, dH_dB, _ = self._solve_core(B, dir_eff, x_rev_eff, h_rev_eff)
         return H, dH_dB
 
     def eval(self, lam: float) -> tuple[float, float]:
+        safe_di = self.inv_N2A * (self.p.Lm / MU0 + self.Lg_div_mu0)
+        safe_di_out = safe_di if (math.isfinite(safe_di) and safe_di > 0.0) else 0.0
         if not math.isfinite(lam):
-            return 0.0, self.inv_N2A * (self.p.Lm / MU0 + self.Lg_div_mu0)
+            return 0.0, safe_di_out
         B = lam * self.inv_NA
+        if not math.isfinite(B) or abs(B) >= MAX_FINITE_B:
+            return 0.0, safe_di_out
         H, dH_dB = self.eval_H(B)
         i_val = self.Lm_div_N * H + self.Lg_div_mu0N * B
         di_dlam = self.inv_N2A * (self.p.Lm * dH_dB + self.Lg_div_mu0)
+        if not (math.isfinite(i_val) and math.isfinite(di_dlam) and di_dlam > 0.0):
+            return 0.0, safe_di_out
         return i_val, di_dlam
 
     def commit(self, lam: float) -> None:
         if not math.isfinite(lam):
             return
         B = lam * self.inv_NA
+        if not math.isfinite(B) or abs(B) >= MAX_FINITE_B:
+            return
         dir_eff, x_rev_eff, h_rev_eff = self._select_branch(B)
-        x_new, m_new, _, _, h_off_new = self._solve_core(B, dir_eff, x_rev_eff, h_rev_eff)
+        x_new, m_new, H_new, dH_dB_new, h_off_new = self._solve_core(B, dir_eff, x_rev_eff, h_rev_eff)
+        if not (
+            math.isfinite(x_new) and math.isfinite(m_new) and math.isfinite(h_off_new)
+            and math.isfinite(H_new) and math.isfinite(dH_dB_new)
+        ):
+            return
         dm = self._m_diff(x_new, self.x_prev)
+        if not math.isfinite(dm):
+            return
         if dm > M_EPS:
             if self.dir != 1:
                 self.x_rev = 0.0 if self.dir == 0 else self.x_prev
@@ -414,7 +528,13 @@ def _solve_xfmr_trap(
       Trapezoidal step:
         lambda_n - lambda_{n-1} = 0.5 * dt * (v_pri_n + v_pri_{n-1})
     """
+    if not all(math.isfinite(float(x)) for x in (freq, v_pk, r_src, r_load, dt, t_stop, v_sw)):
+        raise ValueError("Non-finite argument to _solve_xfmr_trap")
+    if freq <= 0.0 or r_src <= 0.0 or r_load <= 0.0 or dt <= 0.0 or t_stop <= 0.0 or v_sw <= 0.0:
+        raise ValueError("Non-positive argument to _solve_xfmr_trap")
     g_eq = 1.0 / r_src + 1.0 / r_load
+    if not (math.isfinite(g_eq) and g_eq > 0.0):
+        raise ValueError("Invalid g_eq in _solve_xfmr_trap")
     core = ChanCore(params)
     if hysteretic_mode == "anhyst":
         p_anh = ChanParams(
@@ -432,19 +552,29 @@ def _solve_xfmr_trap(
 
     def _i_mag_smooth(lam_v: float, v_pri: float) -> tuple[float, float, float]:
         """Exact closed-form anhysteretic + smooth Hc*tanh(v_pri/v_sw) matching ngspice B_mag."""
+        if not (math.isfinite(lam_v) and math.isfinite(v_pri)):
+            return 0.0, 0.0, 0.0
         B = lam_v * inv_na
+        if not math.isfinite(B) or abs(B) >= MAX_FINITE_B:
+            return 0.0, 0.0, 0.0
         absB = abs(B)
         if absB == 0.0:
             x = 0.0
             dx_dB = a_eff / (params.Bs + MU0 * a_eff)
         else:
             c0 = params.Bs + MU0 * a_eff - absB
-            disc = math.sqrt(c0 * c0 + 4.0 * MU0 * a_eff * absB)
+            cross = 2.0 * math.sqrt(MU0 * a_eff) * math.sqrt(absB)
+            disc = math.hypot(c0, cross)
             u = (2.0 * a_eff * absB) / (c0 + disc) if c0 >= 0.0 else (-c0 + disc) / (2.0 * MU0)
+            if not math.isfinite(u):
+                return 0.0, 0.0, 0.0
             x = u if B >= 0.0 else -u
             den = abs(x) + a_eff
-            dm_dx = a_eff / (den * den)
-            dx_dB = 1.0 / (params.Bs * dm_dx + MU0)
+            if math.isfinite(den) and den > 0.0:
+                dm_dx = a_eff / (den * den)
+                dx_dB = 1.0 / (params.Bs * dm_dx + MU0)
+            else:
+                dx_dB = 1.0 / MU0
         if hysteretic_mode == "smooth" and params.Hc > 0.0:
             th = math.tanh(v_pri / v_sw)
             h_off = params.Hc * th
@@ -455,6 +585,8 @@ def _solve_xfmr_trap(
         i_val = lm_div_n * (x + h_off) + lg_div_mu0n * B
         di_dlam = (lm_div_n * dx_dB + lg_div_mu0n) * inv_na
         di_dv = lm_div_n * dh_dv
+        if not (math.isfinite(i_val) and math.isfinite(di_dlam) and math.isfinite(di_dv)):
+            return 0.0, 0.0, 0.0
         return i_val, di_dlam, di_dv
 
     n_steps = int(round(t_stop / dt))
@@ -481,7 +613,11 @@ def _solve_xfmr_trap(
                 i_m, di_dl = core.eval(lam)
                 res = g_eq * v_pri + i_m - v_src / r_src
                 jac = g_eq * (2.0 / dt) + di_dl
+            if not (math.isfinite(res) and math.isfinite(jac) and jac > 0.0):
+                break
             step = res / jac
+            if not math.isfinite(step):
+                break
             lam -= step
             if abs(step) <= 1.0e-15 * (1.0 + abs(lam)):
                 break
