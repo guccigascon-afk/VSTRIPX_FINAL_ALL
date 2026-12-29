@@ -64,9 +64,13 @@ public:
     bool schurReady = false;
     SchurBlockStats stats{};
 
-    void setTheta(double theta) noexcept { theta_ = theta; }
+    void setTheta(double theta) noexcept {
+        if (std::isfinite(theta) && theta >= 0.0) theta_ = theta;
+    }
     double theta() const noexcept { return theta_; }
-    void setResidualTol(double tol) noexcept { residTol_ = tol; }
+    void setResidualTol(double tol) noexcept {
+        if (std::isfinite(tol) && tol > 0.0) residTol_ = tol;
+    }
     double residualTol() const noexcept { return residTol_; }
     void setCheckInactiveNonlinear(bool on) noexcept { checkInactiveNl_ = on; }
     bool checkInactiveNonlinear() const noexcept { return checkInactiveNl_; }
@@ -85,9 +89,52 @@ public:
         resetInvalidState();
         stats = SchurBlockStats{};
 
+        constexpr double kMaxCoeffMag = 1e150;
+        auto finiteCoeff = [&](double x) noexcept {
+            return std::isfinite(x) && std::fabs(x) < kMaxCoeffMag;
+        };
+
         if (!c.stages.empty() || c.hasEc || c.nv < 0 || c.nv > kMaxActivePorts ||
-            c.M <= 0 || c.ns < 0 || !std::isfinite(sampleRate) || sampleRate <= 0.0) {
+            c.M <= 0 || c.ns < 0 || c.npotgroups < 0 ||
+            !std::isfinite(sampleRate) || sampleRate < 1e-12 || sampleRate > 1e12 ||
+            !std::isfinite(2.0 * sampleRate) ||
+            !finiteCoeff(c.gshift) || !finiteCoeff(c.dcOutSubtract)) {
             return false;
+        }
+        for (const auto& t : c.G0) {
+            if (t.r < 0 || t.r >= c.M || t.c < 0 || t.c >= c.M || !finiteCoeff(t.v)) return false;
+        }
+        for (const auto& t : c.U) {
+            if (t.r < 0 || t.r >= c.M || t.c < 0 || t.c >= c.ns || !finiteCoeff(t.v)) return false;
+        }
+        for (const auto& t : c.Q) {
+            if (t.r < 0 || t.r >= c.ns || t.c < 0 || t.c >= c.M || !finiteCoeff(t.v)) return false;
+        }
+        for (const auto& t : c.Nv) {
+            if (t.r < 0 || t.r >= c.nv || t.c < 0 || t.c >= c.M || !finiteCoeff(t.v)) return false;
+        }
+        for (const auto& t : c.Ni) {
+            if (t.r < 0 || t.r >= c.M || t.c < 0 || t.c >= c.nv || !finiteCoeff(t.v)) return false;
+        }
+        for (const auto& t : c.bu) {
+            if (t.r < 0 || t.r >= c.M || !finiteCoeff(t.v)) return false;
+        }
+        for (const auto& t : c.bdc) {
+            if (t.r < 0 || t.r >= c.M || !finiteCoeff(t.v)) return false;
+        }
+        for (const auto& t : c.d) {
+            if (t.r < 0 || t.r >= c.M || !finiteCoeff(t.v)) return false;
+        }
+        for (const auto& p : c.pots) {
+            if (p.group < 0 || p.group >= c.npotgroups ||
+                p.a < -1 || p.a >= c.M || p.b < -1 || p.b >= c.M ||
+                !std::isfinite(p.tot) || p.tot <= 0.0 || p.tot >= kMaxCoeffMag) {
+                return false;
+            }
+        }
+        for (int g = 0; g < c.npotgroups; ++g) {
+            const double pv = potx ? potx[g] : (size_t(g) < c.pot0.size() ? c.pot0[size_t(g)] : 0.5);
+            if (!std::isfinite(pv)) return false;
         }
         for (const auto& d : c.dev) {
             if (d.kind != 0 && d.kind != 1 && d.kind != 2 && d.kind != 3) {
@@ -96,6 +143,50 @@ public:
             const int portSpan = (d.kind == 1 || d.kind == 3) ? 2 : 1;
             if (d.k < 0 || d.k + portSpan > c.nv) {
                 return false;
+            }
+            const double* p = d.p;
+            const double vt = gmkdk::VT;
+            if (d.kind == 0) {
+                if (!std::isfinite(p[0]) || p[0] < 1e-300 ||
+                    !std::isfinite(p[1]) || p[1] <= 0.0 || !std::isfinite(1.0 / (p[1] * vt)) ||
+                    !std::isfinite(p[3]) || !std::isfinite(p[4]) || !std::isfinite(p[5])) {
+                    return false;
+                }
+                if (p[3] > 0.0) {
+                    const double vb = (p[5] > 0.0 ? p[5] : p[1]) * vt;
+                    if (!std::isfinite(vb) || vb <= 0.0 || !std::isfinite(1.0 / vb)) return false;
+                }
+            } else if (d.kind == 1) {
+                if (!std::isfinite(p[0]) || p[0] < 1e-300 ||
+                    !std::isfinite(p[1]) || p[1] <= 0.0 || !std::isfinite(1.0 / p[1]) ||
+                    !std::isfinite(p[2]) || p[2] <= 0.0 || !std::isfinite(1.0 / p[2]) ||
+                    !std::isfinite(p[3]) || p[3] <= 0.0 || !std::isfinite(1.0 / (p[3] * vt)) ||
+                    !std::isfinite(p[4]) || p[4] <= 0.0 || !std::isfinite(1.0 / (p[4] * vt))) {
+                    return false;
+                }
+                for (int j = 5; j <= 13; ++j) {
+                    if (!std::isfinite(p[j])) return false;
+                }
+                if (p[9] != 0.0 && (!std::isfinite(p[10]) || p[10] <= 0.0 || !std::isfinite(1.0 / (p[10] * vt)))) return false;
+                if (p[11] != 0.0 && (!std::isfinite(p[12]) || p[12] <= 0.0 || !std::isfinite(1.0 / (p[12] * vt)))) return false;
+                if (p[17] > 0.0) {
+                    if (!std::isfinite(p[17]) || !std::isfinite(p[18]) || p[18] <= 0.0 ||
+                        !std::isfinite(1.0 / (p[18] * vt)) || !std::isfinite(p[19]) || p[19] < 1e-300) {
+                        return false;
+                    }
+                }
+            } else if (d.kind == 2) {
+                if (!std::isfinite(p[0]) || p[0] <= 0.0 || !std::isfinite(1.0 / p[0]) ||
+                    !std::isfinite(p[1]) || p[1] <= 0.0 || !std::isfinite(1.0 / p[1]) ||
+                    !std::isfinite(p[2]) || !std::isfinite(p[3]) || !std::isfinite(p[4])) {
+                    return false;
+                }
+            } else if (d.kind == 3) {
+                if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2]) ||
+                    !std::isfinite(p[3]) || p[3] < 1e-300 ||
+                    !std::isfinite(p[4]) || p[4] <= 0.0 || !std::isfinite(1.0 / (p[4] * vt))) {
+                    return false;
+                }
             }
         }
 
@@ -126,6 +217,9 @@ public:
                 d.c[10] = p[17] > 0.0 ? 1.0 / vb : 0.0;
                 d.c[11] = p[17] > 0.0 ? 45.0 * vb - p[17] : -1e300;
                 d.c[12] = p[17] > 0.0 ? vb * std::log(vb / (std::sqrt(2.0) * p[19])) : 0.0;
+                for (int j = 0; j < 13; ++j) {
+                    if (!std::isfinite(d.c[j])) { resetInvalidState(); return false; }
+                }
             }
         }
 
@@ -174,6 +268,13 @@ public:
                 vcrit_[size_t(k)] = vc;
                 vcrit_[size_t(k + 1)] = vc;
                 curv_[size_t(k)] = curv_[size_t(k + 1)] = 1.0 / vtj;
+            }
+        }
+        for (int q = 0; q < nv; ++q) {
+            if (!std::isfinite(vcrit_[size_t(q)]) || !std::isfinite(curv_[size_t(q)]) ||
+                !std::isfinite(invScale_[size_t(q)])) {
+                resetInvalidState();
+                return false;
             }
         }
 
@@ -313,7 +414,11 @@ public:
         xPrev_.assign(kMaxCore, 0.0);
 
         dcok = solveDC();
-        return dcok;
+        if (!dcok) {
+            resetInvalidState();
+            return false;
+        }
+        return true;
     }
 
     void resetStatesToDC() noexcept {
@@ -630,13 +735,18 @@ public:
             double a = Pu_[size_t(q)] * u + Pdc_[size_t(q)];
             const double* pRow = PU_.data() + size_t(q) * size_t(ns);
             for (int j = 0; j < ns; ++j) a += pRow[j] * s_[size_t(j)];
+            if (!std::isfinite(a)) {
+                ++stats.nonFinite;
+                ++stats.fails;
+                ++stats.samples;
+                return 0.0;
+            }
             pin_[size_t(q)] = a;
         }
         if (nv > 0) solveFullPorts();
         double y = Du_ * u + Ddc_;
         for (int j = 0; j < ns; ++j) y += DU_[size_t(j)] * s_[size_t(j)];
         for (int q = 0; q < nv; ++q) y -= DN_[size_t(q)] * cur_[size_t(q)];
-
         bool ok = std::isfinite(y) && std::fabs(y) < 1e6;
         for (int i = 0; i < ns; ++i) {
             double sn = Su_[size_t(i)] * u + Sdc_[size_t(i)];
@@ -768,25 +878,37 @@ private:
         for (int i = 0; i < M; ++i) out[i] *= eqc_[size_t(i)];
     }
 
-    void factorSolve() noexcept {
+    bool factorSolve() noexcept {
         for (int i = 0; i < M; ++i) {
             double rmax = 0.0;
-            for (int j = 0; j < M; ++j) rmax = std::max(rmax, std::fabs(A_[size_t(i) * size_t(M) + size_t(j)]));
+            for (int j = 0; j < M; ++j) {
+                const double av = std::fabs(A_[size_t(i) * size_t(M) + size_t(j)]);
+                if (!std::isfinite(av)) return false;
+                rmax = std::max(rmax, av);
+            }
             eqr_[size_t(i)] = rmax > 0.0 ? 1.0 / rmax : 1.0;
+            if (!std::isfinite(eqr_[size_t(i)])) return false;
             for (int j = 0; j < M; ++j) A_[size_t(i) * size_t(M) + size_t(j)] *= eqr_[size_t(i)];
         }
         for (int j = 0; j < M; ++j) {
             double cmax = 0.0;
-            for (int i = 0; i < M; ++i) cmax = std::max(cmax, std::fabs(A_[size_t(i) * size_t(M) + size_t(j)]));
+            for (int i = 0; i < M; ++i) {
+                const double av = std::fabs(A_[size_t(i) * size_t(M) + size_t(j)]);
+                if (!std::isfinite(av)) return false;
+                cmax = std::max(cmax, av);
+            }
             eqc_[size_t(j)] = cmax > 0.0 ? 1.0 / cmax : 1.0;
+            if (!std::isfinite(eqc_[size_t(j)])) return false;
             for (int i = 0; i < M; ++i) A_[size_t(i) * size_t(M) + size_t(j)] *= eqc_[size_t(j)];
         }
         for (int i = 0; i < M; ++i) piv_[size_t(i)] = i;
         for (int k = 0; k < M; ++k) {
             int p = k;
             double best = std::fabs(A_[size_t(k) * size_t(M) + size_t(k)]);
+            if (!std::isfinite(best)) return false;
             for (int i = k + 1; i < M; ++i) {
                 const double av = std::fabs(A_[size_t(i) * size_t(M) + size_t(k)]);
+                if (!std::isfinite(av)) return false;
                 if (av > best) { best = av; p = i; }
             }
             if (p != k) {
@@ -794,11 +916,16 @@ private:
                 std::swap(piv_[size_t(k)], piv_[size_t(p)]);
             }
             double d = A_[size_t(k) * size_t(M) + size_t(k)];
-            if (d == 0.0) A_[size_t(k) * size_t(M) + size_t(k)] = d = 1e-30;
+            if (!std::isfinite(d)) return false;
+            if (std::fabs(d) < 1e-30) A_[size_t(k) * size_t(M) + size_t(k)] = d = 1e-30;
             for (int i = k + 1; i < M; ++i) {
                 const double f = (A_[size_t(i) * size_t(M) + size_t(k)] /= d);
+                if (!std::isfinite(f)) return false;
                 if (f != 0.0) {
-                    for (int j = k + 1; j < M; ++j) A_[size_t(i) * size_t(M) + size_t(j)] -= f * A_[size_t(k) * size_t(M) + size_t(j)];
+                    for (int j = k + 1; j < M; ++j) {
+                        A_[size_t(i) * size_t(M) + size_t(j)] -= f * A_[size_t(k) * size_t(M) + size_t(j)];
+                        if (!std::isfinite(A_[size_t(i) * size_t(M) + size_t(j)])) return false;
+                    }
                 }
             }
         }
@@ -820,9 +947,14 @@ private:
             for (int i = M - 1; i >= 0; --i) {
                 double acc = X_[size_t(i) * size_t(nr) + size_t(col)];
                 for (int j = i + 1; j < M; ++j) acc -= A_[size_t(i) * size_t(M) + size_t(j)] * X_[size_t(j) * size_t(nr) + size_t(col)];
-                X_[size_t(i) * size_t(nr) + size_t(col)] = acc / A_[size_t(i) * size_t(M) + size_t(i)];
+                const double v = acc / A_[size_t(i) * size_t(M) + size_t(i)];
+                if (!std::isfinite(v)) return false;
+                X_[size_t(i) * size_t(nr) + size_t(col)] = v;
             }
-            for (int i = 0; i < M; ++i) X_[size_t(i) * size_t(nr) + size_t(col)] *= eqc_[size_t(i)];
+            for (int i = 0; i < M; ++i) {
+                X_[size_t(i) * size_t(nr) + size_t(col)] *= eqc_[size_t(i)];
+                if (!std::isfinite(X_[size_t(i) * size_t(nr) + size_t(col)])) return false;
+            }
         }
         // Double-double iterative refinement (matches 04_model_newton.h factorSolve)
         for (int col = 0; col < nr; ++col) {
@@ -847,16 +979,24 @@ private:
             }
             solveRhs(refr_.data(), refx_.data());
             for (int i = 0; i < M; ++i) {
-                if (std::isfinite(refx_[size_t(i)])) X_[size_t(i) * size_t(nr) + size_t(col)] += refx_[size_t(i)];
+                if (std::isfinite(refx_[size_t(i)])) {
+                    const double upd = X_[size_t(i) * size_t(nr) + size_t(col)] + refx_[size_t(i)];
+                    if (std::isfinite(upd)) X_[size_t(i) * size_t(nr) + size_t(col)] = upd;
+                }
             }
         }
+        return true;
     }
 
-    void rebuild(double Kval) noexcept {
+    bool rebuild(double Kval) noexcept {
+        if (!std::isfinite(Kval) || Kval < 0.0) return false;
         K = Kval;
         assembleG();
-        for (size_t i = 0; i < size_t(M) * size_t(M); ++i) A_[i] = G_[i] + K * Cd_[i];
-        factorSolve();
+        for (size_t i = 0; i < size_t(M) * size_t(M); ++i) {
+            A_[i] = G_[i] + K * Cd_[i];
+            if (!std::isfinite(A_[i])) return false;
+        }
+        if (!factorSolve()) return false;
         auto Xc = [&](int i, int col) noexcept { return X_[size_t(i) * size_t(nr) + size_t(col)]; };
         for (int q = 0; q < nv; ++q) {
             double a0 = 0.0, a1 = 0.0;
@@ -866,16 +1006,19 @@ private:
                 a0 += w * Xc(i, 0);
                 a1 += w * Xc(i, 1);
             }
+            if (!std::isfinite(a0) || !std::isfinite(a1)) return false;
             Pu_[size_t(q)] = a0;
             Pdc_[size_t(q)] = a1;
             for (int j = 0; j < ns; ++j) {
                 double acc = 0.0;
                 for (int i = 0; i < M; ++i) acc += NvM_[size_t(q) * size_t(M) + size_t(i)] * Xc(i, 2 + j);
+                if (!std::isfinite(acc)) return false;
                 PU_[size_t(q) * size_t(ns) + size_t(j)] = acc;
             }
             for (int j = 0; j < nv; ++j) {
                 double acc = 0.0;
                 for (int i = 0; i < M; ++i) acc += NvM_[size_t(q) * size_t(M) + size_t(i)] * Xc(i, 2 + ns + j);
+                if (!std::isfinite(acc)) return false;
                 Km_[size_t(q) * size_t(nv) + size_t(j)] = acc;
             }
         }
@@ -885,14 +1028,17 @@ private:
             Du_ += dd_[size_t(i)] * Xc(i, 0);
             Ddc_ += dd_[size_t(i)] * Xc(i, 1);
         }
+        if (!std::isfinite(Du_) || !std::isfinite(Ddc_)) return false;
         for (int j = 0; j < ns; ++j) {
             double acc = 0.0;
             for (int i = 0; i < M; ++i) acc += dd_[size_t(i)] * Xc(i, 2 + j);
+            if (!std::isfinite(acc)) return false;
             DU_[size_t(j)] = acc;
         }
         for (int j = 0; j < nv; ++j) {
             double acc = 0.0;
             for (int i = 0; i < M; ++i) acc += dd_[size_t(i)] * Xc(i, 2 + ns + j);
+            if (!std::isfinite(acc)) return false;
             DN_[size_t(j)] = acc;
         }
         for (int a = 0; a < ns; ++a) {
@@ -903,19 +1049,23 @@ private:
                 su += w * Xc(i, 0);
                 sdc += w * Xc(i, 1);
             }
+            if (!std::isfinite(su) || !std::isfinite(sdc)) return false;
             Su_[size_t(a)] = su;
             Sdc_[size_t(a)] = sdc;
             for (int j = 0; j < ns; ++j) {
                 double acc = 0.0;
                 for (int i = 0; i < M; ++i) acc += 2.0 * K * Qm_[size_t(a) * size_t(M) + size_t(i)] * Xc(i, 2 + j);
+                if (!std::isfinite(acc)) return false;
                 SU_[size_t(a) * size_t(ns) + size_t(j)] = acc - (a == j ? 1.0 : 0.0);
             }
             for (int j = 0; j < nv; ++j) {
                 double acc = 0.0;
                 for (int i = 0; i < M; ++i) acc += 2.0 * K * Qm_[size_t(a) * size_t(M) + size_t(i)] * Xc(i, 2 + ns + j);
+                if (!std::isfinite(acc)) return false;
                 SN_[size_t(a) * size_t(nv) + size_t(j)] = acc;
             }
         }
+        return true;
     }
 
     inline void evalOneDevice(const gmkdk::Dev& d, const double* vv, double* io, double* Jo) noexcept {
@@ -1153,7 +1303,8 @@ private:
         return hit;
     }
 
-    void refreshJFull() noexcept {
+    bool refreshJFull() noexcept {
+        luValid_ = false;
         const size_t n = size_t(nv);
         for (int q = 0; q < nv; ++q) {
             const double* kq = Km_.data() + size_t(q) * n;
@@ -1177,28 +1328,36 @@ private:
             double* rk = Jlu_.data() + size_t(k) * n;
             int pv = k;
             double best = std::fabs(rk[k]);
+            if (!std::isfinite(best)) return false;
             for (int i = k + 1; i < nv; ++i) {
                 const double av = std::fabs(Jlu_[size_t(i) * n + size_t(k)]);
+                if (!std::isfinite(av)) return false;
                 if (av > best) { best = av; pv = i; }
             }
+            if (best < 1e-30 || !std::isfinite(best)) return false;
             jpiv_[size_t(k)] = pv;
             if (pv != k) {
                 double* rp = Jlu_.data() + size_t(pv) * n;
                 for (int j = 0; j < nv; ++j) std::swap(rk[j], rp[j]);
             }
-            double d = rk[k];
-            if (d == 0.0) rk[k] = d = 1e-30;
+            const double d = rk[k];
             const double inv = 1.0 / d;
+            if (!std::isfinite(inv)) return false;
             invd_[size_t(k)] = inv;
             for (int i = k + 1; i < nv; ++i) {
                 double* ri = Jlu_.data() + size_t(i) * n;
                 const double f = (ri[k] *= inv);
+                if (!std::isfinite(f)) return false;
                 if (f != 0.0) {
-                    for (int j = k + 1; j < nv; ++j) ri[j] -= f * rk[j];
+                    for (int j = k + 1; j < nv; ++j) {
+                        ri[j] -= f * rk[j];
+                        if (!std::isfinite(ri[j])) return false;
+                    }
                 }
             }
         }
         luValid_ = true;
+        return true;
     }
 
     void luSolveFull(double* b) const noexcept {
@@ -1286,7 +1445,7 @@ private:
             if (needJ) {
                 for (int q = 0; q < nv; ++q) vJ_[size_t(q)] = v_[size_t(q)];
                 if (it != 1 || damped || stepTol <= 0.0 || !luValid_ || !jfOk_ || !tryKeptFull(stepTol)) {
-                    refreshJFull();
+                    if (!refreshJFull()) { ++stats.samples; stats.newtonIters += it; ++stats.fails; return false; }
                     std::memcpy(Jf_.data(), Ji_.data(), sizeof(double) * n * n);
                     jfOk_ = true;
                     luSolveFull(dv_.data());
@@ -1389,10 +1548,12 @@ private:
 
     void solveFullPorts() noexcept {
         for (int q = 0; q < nv; ++q) {
-            vEx_[size_t(q)] = kDefaultStepTol > 0.0
+            double vex = kDefaultStepTol > 0.0
                 ? 3.0 * (v_[size_t(q)] - vprev_[size_t(q)]) + vpp_[size_t(q)]
                 : 2.0 * v_[size_t(q)] - vprev_[size_t(q)];
-            vn_[size_t(q)] = vEx_[size_t(q)];
+            if (!std::isfinite(vex)) vex = v_[size_t(q)];
+            vEx_[size_t(q)] = vex;
+            vn_[size_t(q)] = vex;
             vpp_[size_t(q)] = vprev_[size_t(q)];
             vprev_[size_t(q)] = v_[size_t(q)];
         }
@@ -1431,7 +1592,7 @@ private:
 
     bool solveDC() {
         for (auto& d : dev_) if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; }
-        rebuild(0.0);
+        if (!rebuild(0.0)) return false;
         luValid_ = false;
         std::fill(v_.begin(), v_.end(), 0.0);
         bool ok = (nv == 0);
@@ -1444,28 +1605,37 @@ private:
                 ok = dcNewton(pin_.data());
             }
         }
+        if (!ok) return false;
         evalAll(v_.data(), cur_.data(), nullptr);
         for (int i = 0; i < M; ++i) {
             double acc = X_[size_t(i) * size_t(nr) + 1];
             for (int q = 0; q < nv; ++q) acc -= X_[size_t(i) * size_t(nr) + size_t(2 + ns + q)] * cur_[size_t(q)];
+            if (!std::isfinite(acc)) return false;
             xdc_[size_t(i)] = acc;
         }
         for (auto& d : dev_) {
             if (d.kind == 2) {
                 double im = 0.0;
                 for (size_t j = 0; j < d.wpos.size(); ++j) im += d.wratio[j] * xdc_[size_t(d.wpos[j])];
+                if (!std::isfinite(im)) return false;
                 d.p[2] = d.p[1] * im;
+                if (!std::isfinite(d.p[2])) return false;
             }
         }
         vdc_ = v_;
         vprev_ = v_;
         vpp_ = v_;
-        rebuild(2.0 * fs);
+        if (!rebuild(2.0 * fs)) return false;
         luValid_ = false;
         for (int a = 0; a < ns; ++a) {
             double acc = 0.0;
             for (int i = 0; i < M; ++i) acc += Qm_[size_t(a) * size_t(M) + size_t(i)] * xdc_[size_t(i)];
-            s_[size_t(a)] = K * acc;
+            const double sa = K * acc;
+            if (!std::isfinite(sa)) return false;
+            s_[size_t(a)] = sa;
+        }
+        for (int q = 0; q < nv; ++q) {
+            if (!std::isfinite(vdc_[size_t(q)])) return false;
         }
         sdc_ = s_;
         devdc_ = dev_;
@@ -1485,22 +1655,27 @@ private:
             ydc_ = Ddc_;
             for (int j = 0; j < ns; ++j) ydc_ += DU_[size_t(j)] * sdc_[size_t(j)];
         }
+        if (!std::isfinite(ydc_)) return;
         if (nv == 0) {
             schurReady = true;
             return;
         }
         JiDc_ = Ji_;
-        refreshJFull(); // Jlu_ = -(I + Km * Ji0)
+        if (!refreshJFull()) return; // Jlu_ = -(I + Km * Ji0)
 
         // Bv = (I + Km * Ji0)^-1 * Pu
         for (int q = 0; q < nv; ++q) Bv_[size_t(q)] = -Pu_[size_t(q)];
         luSolveFull(Bv_.data());
+        for (int q = 0; q < nv; ++q) if (!std::isfinite(Bv_[size_t(q)])) return;
 
         // Av = (I + Km * Ji0)^-1 * PU
         for (int j = 0; j < ns; ++j) {
             for (int q = 0; q < nv; ++q) rfp_[size_t(q)] = -PU_[size_t(q) * size_t(ns) + size_t(j)];
             luSolveFull(rfp_.data());
-            for (int q = 0; q < nv; ++q) Av_[size_t(q) * size_t(ns) + size_t(j)] = rfp_[size_t(q)];
+            for (int q = 0; q < nv; ++q) {
+                if (!std::isfinite(rfp_[size_t(q)])) return;
+                Av_[size_t(q) * size_t(ns) + size_t(j)] = rfp_[size_t(q)];
+            }
         }
 
         // Linear state-space Dlin, Blin, Clin, Alin
@@ -1508,14 +1683,17 @@ private:
             double a = 0.0;
             const int b0 = blk_[size_t(q)], b1 = b0 + bsz_[size_t(q)];
             for (int l = b0; l < b1; ++l) a += Ji_[size_t(q) * size_t(nv) + size_t(l)] * Bv_[size_t(l)];
+            if (!std::isfinite(a)) return;
             dv_[size_t(q)] = a;
         }
         Dlin_ = Du_;
         for (int q = 0; q < nv; ++q) Dlin_ -= DN_[size_t(q)] * dv_[size_t(q)];
+        if (!std::isfinite(Dlin_)) return;
         for (int i = 0; i < ns; ++i) {
             double a = Su_[size_t(i)];
             const double* snRow = SN_.data() + size_t(i) * size_t(nv);
             for (int q = 0; q < nv; ++q) a -= snRow[q] * dv_[size_t(q)];
+            if (!std::isfinite(a)) return;
             Blin_[size_t(i)] = a;
         }
         for (int j = 0; j < ns; ++j) {
@@ -1523,15 +1701,18 @@ private:
                 double a = 0.0;
                 const int b0 = blk_[size_t(q)], b1 = b0 + bsz_[size_t(q)];
                 for (int l = b0; l < b1; ++l) a += Ji_[size_t(q) * size_t(nv) + size_t(l)] * Av_[size_t(l) * size_t(ns) + size_t(j)];
+                if (!std::isfinite(a)) return;
                 rfp_[size_t(q)] = a;
             }
             double cj = DU_[size_t(j)];
             for (int q = 0; q < nv; ++q) cj -= DN_[size_t(q)] * rfp_[size_t(q)];
+            if (!std::isfinite(cj)) return;
             Clin_[size_t(j)] = cj;
             for (int i = 0; i < ns; ++i) {
                 double a = SU_[size_t(i) * size_t(ns) + size_t(j)];
                 const double* snRow = SN_.data() + size_t(i) * size_t(nv);
                 for (int q = 0; q < nv; ++q) a -= snRow[q] * rfp_[size_t(q)];
+                if (!std::isfinite(a)) return;
                 Alin_[size_t(i) * size_t(ns) + size_t(j)] = a;
             }
         }
@@ -1543,23 +1724,28 @@ private:
             luSolveFull(rfp_.data());
             double cn = 0.0;
             for (int q = 0; q < nv; ++q) {
+                if (!std::isfinite(rfp_[size_t(q)])) return;
                 Mschur_[size_t(q) * size_t(nv) + size_t(col)] = rfp_[size_t(q)];
                 cn = std::max(cn, std::fabs(rfp_[size_t(q)]));
             }
+            if (!std::isfinite(cn)) return;
             colNormM_[size_t(col)] = cn;
             for (int q = 0; q < nv; ++q) {
                 double a = (q == col) ? 1.0 : 0.0;
                 const int b0 = blk_[size_t(q)], b1 = b0 + bsz_[size_t(q)];
                 for (int l = b0; l < b1; ++l) a -= Ji_[size_t(q) * size_t(nv) + size_t(l)] * rfp_[size_t(l)];
+                if (!std::isfinite(a)) return;
                 dv_[size_t(q)] = a;
             }
             double yc = 0.0;
             for (int q = 0; q < nv; ++q) yc -= DN_[size_t(q)] * dv_[size_t(q)];
+            if (!std::isfinite(yc)) return;
             Yschur_[size_t(col)] = yc;
             for (int i = 0; i < ns; ++i) {
                 double sc = 0.0;
                 const double* snRow = SN_.data() + size_t(i) * size_t(nv);
                 for (int q = 0; q < nv; ++q) sc -= snRow[q] * dv_[size_t(q)];
+                if (!std::isfinite(sc)) return;
                 Sschur_[size_t(i) * size_t(nv) + size_t(col)] = sc;
             }
         }
@@ -1620,6 +1806,7 @@ private:
     }
 
     bool solveReducedLU(int na, double* rhs) const noexcept {
+        if (!jredLuValid_ || na <= 0 || na > nv) return false;
         const size_t nas = size_t(na);
         for (int k = 0; k < na; ++k) {
             const int pv = jredPiv_[size_t(k)];
