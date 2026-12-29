@@ -1590,6 +1590,7 @@
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
+        int chordOnClamp = 0;
         for (int it = 1; it <= maxiter; ++it) {
             const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
@@ -1631,6 +1632,10 @@
             } else luSolveN<N>(dv.data());
             for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];
             bool clamped = limit(vn.data(), v.data());
+            double clampDelta = 0.0;
+            if (!damped && clamped) {
+                for (int q = 0; q < n; ++q) clampDelta = std::max(clampDelta, std::fabs((v[q] + dv[q]) - vn[q]));
+            }
             if (damped) {
                 double rn = resid(p, vn.data()), lam = 1.0;
                 while (lam > 1e-4 && !(rn < rmax)) {
@@ -1675,7 +1680,17 @@
                 }
             }
             if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
-            if (clamped || dmax > 0.25 * prev || windupChanged(it)) luValid = false;
+            if (clamped) {
+                if (!damped && luValid && !windupChanged(it) && clampDelta <= 0.1 && (dmax <= 0.25 * prev || it == 1) && chordOnClamp < 2) {
+                    ++chordOnClamp;
+                } else {
+                    luValid = false;
+                    chordOnClamp = 0;
+                }
+            } else if (dmax > 0.25 * prev || windupChanged(it)) {
+                luValid = false;
+                chordOnClamp = 0;
+            }
             prev = dmax;
         }
         ++samples; iters += maxiter; maxit = std::max<long>(maxit, maxiter); ++fails; return false;
