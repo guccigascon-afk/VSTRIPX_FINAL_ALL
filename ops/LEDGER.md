@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2026-12-29T06:05Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `3b29bf3108cf5becf24104d1f815d6c04065c741` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `319464fcbc6d5211b889b4b2222cb6940548ed13` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -39,6 +39,8 @@
 | `#124` | `542f7e16` | feat(s11b): rebase ssl_gbus pot smoother + slew clamp on e61a55ff (supersedes #119) | Auto-synced on merge |
 | `#125` | `fa04b2b3` | rd(s12a): audit 6AS6/5725 pin 7 datasheet vs 4-pin PENTODE model (F-01) | Auto-synced on merge |
 | `#115` | `3b29bf31` | feat(core): add OPAMP to CURVE_TYPES and enforce curve evidence in coverage matrix (S12c, F-05) | Auto-synced on merge |
+| `#128` | `58886846` | rd(s13c): enhanced Level-1 MOSFET DK nodal model with 4-circuit ngspice parity & 3 gates (F-07) | Auto-synced on merge |
+| `#129` | `319464fc` | rd(s13a): Schur complement block solver (32/64 smp, nv<=64) with 3 gates (F-03) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
