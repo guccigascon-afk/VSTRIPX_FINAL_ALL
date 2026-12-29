@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T06:43Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `12948cb5541824856c79e8935d438b5669505c3e` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T07:46Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `533a3b73673d446d37d261ce70f69d608096d5dc` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -43,6 +43,10 @@
 | `#129` | `319464fc` | rd(s13a): Schur complement block solver (32/64 smp, nv<=64) with 3 gates (F-03) | Auto-synced on merge |
 | `#126` | `c4c5c4e9` | rd(s11a): root-cause & AVX2 col20 A/B mitigation for discrete_preamp 40.41 us/smp spike (E-10) | Auto-synced on merge |
 | `#130` | `12948cb5` | test(p21b): harvest test_p21b_p1_p2_simd.py with factorSolve std::fma allowlist (W5-PR-A1) | Auto-synced on merge |
+| `#127` | `e6fef9d0` | feat(rd): S13b Chan (1991) ferromagnetic hysteresis DK solver | Auto-synced on merge |
+| `#131` | `39fe5041` | docs(evidence): archive 14 verbatim rd/deep-solver-soul-fuzz files | Auto-synced on merge |
+| `#132` | `573674a9` | docs: sync START_HERE.md directory map with ops/, rd/, skills/ | Auto-synced on merge |
+| `#133` | `533a3b73` | feat(dk_rt): port P3 chordOnClamp & regression test W5-S11d | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
