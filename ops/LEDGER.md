@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T22:20Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `4b92b14bcaf266fa78e97bcdbe3ac016953d4c49` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T22:26Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `42286ea7c58196c07dba368b54f30bf21044b812` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -72,6 +72,7 @@
 | `#156` | `6f298254` | rd(w9-t2): Pultec EQP-1A/1A3 primary S1 LCR extraction & live ngspice bench | Auto-synced on merge |
 | `#160` | `4d81dacc` | kit(W14-T3): add deterministic regression suite for models, digitize & ear | Auto-synced on merge |
 | `#158` | `4b92b14b` | kit(W14-T2): wire --temp validation across dk/{cli,bridge,emit}.py & OPAMP4 doc | Auto-synced on merge |
+| `#162` | `42286ea7` | fix(dk-rt): damp Newton early only in tube-only circuits (AG-P1, replaces #157) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
