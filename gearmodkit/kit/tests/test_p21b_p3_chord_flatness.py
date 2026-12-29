@@ -28,13 +28,13 @@ _ALLOWLISTED_FMA_LINE = "const double x = X[j * nr + col], p = a * x, e = std::f
 _P3_DECL = "        int chordOnClamp = 0;\n"
 _P3_DELTA = (
     "            double clampDelta = 0.0;\n"
-    "            if (!damped && clamped) {\n"
+    "            if (!useDamp && clamped) {\n"
     "                for (int q = 0; q < n; ++q) clampDelta = std::max(clampDelta, std::fabs((v[q] + dv[q]) - vn[q]));\n"
     "            }\n"
 )
 _P3_BRANCH = (
     "            if (clamped) {\n"
-    "                if (!damped && luValid && !windupChanged(it) && clampDelta <= 0.1 && (dmax <= 0.25 * prev || it == 1) && chordOnClamp < 2) {\n"
+    "                if (!useDamp && luValid && !windupChanged(it) && clampDelta <= 0.1 && (dmax <= 0.25 * prev || it == 1) && chordOnClamp < 2) {\n"
     "                    ++chordOnClamp;\n"
     "                } else {\n"
     "                    luValid = false;\n"
