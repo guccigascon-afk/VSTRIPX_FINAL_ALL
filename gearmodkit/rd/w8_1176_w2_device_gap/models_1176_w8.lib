@@ -1,0 +1,74 @@
+* W8-T2: UREI 1176LN Rev D W2 Device Gap SPICE Library (2N3707, T1_O12_BOUND, T2_5002_BOUND)
+* Base SHA: 7d5eff601c5f8013d6235c1f8ba6bd0a4320717a
+* Strictly primary-sourced bounds & datasheet limits; no PROXY/PLACEHOLDER tags.
+* Status vocabulary: MEASURED_DATASHEET | BOUND | UNVERIFIED
+*
+* --- 1. 2N3707 (NPN, low-level low-noise audio) ---
+* Primary limits: Central Semiconductor 2N3707-3711 & TI 2N3707 (1973):
+*   hFE = 100..400 @ VCE=5V, IC=0.1mA; VBE(on) = 0.5..1.0V @ VCE=5V, IC=1mA;
+*   VCE(sat) <= 1.0V @ IC=10mA, IB=0.5mA; VEBO >= 6V; VCEO >= 30V; NF <= 5dB @ 100uA.
+*   https://www.mouser.com/datasheet/2/68/2n3707-3711-15606.pdf
+*   https://www.rf-microwave.com/resources/products_attachments/5a438725020d4.pdf
+* DC/AC curves: National Semiconductor Transistor Databook 1982, Process 07 (p.8-10, 8-11),
+*   hFE typ 360 @ 1mA, VCE=5V; Cob typ 1.7pF @ 5V; CJE/CJC/TF from p.8-11; VAF=62 from hoe=15uS.
+*   https://archive.org/details/bitsavers_nationaldaTransistorsDatabook_33681658/page/8-11
+* Caveat: Reverse/saturation terms (NR, ISC, NC, BR, IKR, VAR) are UNVERIFIED typical BC546B-class
+*   defaults; no vendor Gummel-Poon measured sample is published for 2N3707.
+* gmk: UNVERIFIED src=ds_nsc_p07+ds_ti_2n3707+ds_central_2n3707
+.MODEL Q2N3707 NPN(
++ IS=2.596e-13 NF=1.0 ISE=1.395e-13 NE=1.441 BF=435.1 IKF=0.03319 VAF=62
++ NR=1.004 ISC=6.27e-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9
++ RB=1.0 IRB=1.0e-6 RBM=1.0 RE=0.712 RC=0.85 XTB=0 EG=1.11 XTI=3
++ CJE=4.4e-12 VJE=0.75 MJE=0.35 TF=8.8e-10 XTF=0 VTF=2.643 ITF=0.7495 PTF=0
++ CJC=4.0e-12 VJC=0.75 MJC=0.33 XCJC=1 TR=1.0e-32 CJS=0 VJS=0.75 MJS=0.333 FC=0.5
++ VBBE=6 NBBE=1 IBBE=1e-6)
+*
+* Q5-specific low-hFE bin per UREI R-10743 note 1:
+*   "Q5 & 6 matched to low & high hFE; Q7, 8, 9, 10 hFE 250 or above."
+* BF=200 sits inside Central/TI 100..400 @ 0.1mA and strictly below the 250 ceiling.
+* gmk: BOUND src=ds_ti_2n3707+ds_central_2n3707+urei_r10743
+.MODEL Q2N3707_LOW NPN(
++ IS=2.596e-13 NF=1.0 ISE=1.395e-13 NE=1.441 BF=200.0 IKF=0.03319 VAF=62
++ NR=1.004 ISC=6.27e-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9
++ RB=1.0 IRB=1.0e-6 RBM=1.0 RE=0.712 RC=0.85 XTB=0 EG=1.11 XTI=3
++ CJE=4.4e-12 VJE=0.75 MJE=0.35 TF=8.8e-10 XTF=0 VTF=2.643 ITF=0.7495 PTF=0
++ CJC=4.0e-12 VJC=0.75 MJC=0.33 XCJC=1 TR=1.0e-32 CJS=0 VJS=0.75 MJS=0.333 FC=0.5
++ VBBE=6 NBBE=1 IBBE=1e-6)
+*
+* --- 2. T1_O12_BOUND (UTC O-12 / Sowter Type 1260 replacement input transformer) ---
+* Used in reverse in 1176LN Rev D: 500/600 ohm primary -> 200/250 ohm secondary (1.5811:1).
+* Sowter 1260 primary specs: Ratio 1.58:1, Lp ~ 9 H, Total DCR (ref pri) ~ 91 ohm,
+*   FR +/-1.5 dB 5 Hz..70 kHz (6k4:10k).
+*   https://www.sowter.co.uk/specs/1260.php
+* Sowter 1260 AP plot fit (origin/wip/exam-1176 sync_map.tsv): L_leak = 1.1170 mH -> K = 0.99993794.
+* UTC O-12 catalogue 1962-63: +/-1 dB 30..20000 Hz (lower bound Lp >= 3.1 H @ 600:600),
+*   200/250 DCR = 12 ohm, 500/600 DCR ~ 45 ohm (utc_DATA).
+*   https://flurrydynelabs.com/Transformer%20Catalogs/UTC_Transformers_Catalog_1962-1963.pdf
+*   https://bunkerofdoom.com/xfm/UTCCHART/utc_DATA.pdf
+* Caveat: Direct K measurement of an original UTC O-12 is UNVERIFIED; core saturation
+*   (Kraftwerk Ko12 ref: +8 dBm, 2% @ 30 Hz) is outside this linear AC subcircuit.
+* Ports: P1 P2 (500/600 ohm primary), S1 S2 (200/250 ohm secondary)
+.SUBCKT T1_O12_BOUND P1 P2 S1 S2 PARAMS: LP=9.0 N=1.5811388 RPRI=45.0 RSEC=12.0 KCOUP=0.99993794
+RP P1 PN {RPRI}
+LPW PN P2 {LP}
+LSW SN S2 {LP/(N*N)}
+RS S1 SN {RSEC}
+KT1 LPW LSW {KCOUP}
+.ENDS T1_O12_BOUND
+*
+* --- 3. T2_5002_BOUND (UA-5002 / Kraftwerk 5002K output transformer) ---
+* Kraftwerk 5002K specs (600:600 ohm balanced, CRGO M6 EI-57 gapped):
+*   Turns ratio 1:1 (600:600), Lp ~ 2.3 H @ 100 Hz, Primary DCR = 54 ohm, Secondary DCR = 54 ohm,
+*   Feedback winding ~20:1 (~45 turns, DCR 1.52 ohm), FR flat 20 Hz..20 kHz (600:600).
+*   https://www.kraft-werk.tech/catalog-page/5002k-600-600
+* UTM3502 note (origin/wip/exam-1176 sync_map.tsv): DCR 35/35 ohm, FB 1:1 DCR 260 ohm.
+* Caveat: No published manufacturer leakage inductance or AP plot for UA-5002/5002K;
+*   K=0.9999 is a linear FR BOUND only. Core saturation (T2_SAT) remains OPEN/UNVERIFIED.
+* Ports: P1 P2 (600 ohm primary), S1 S2 (600 ohm secondary)
+.SUBCKT T2_5002_BOUND P1 P2 S1 S2 PARAMS: LP=2.3 N=1.0 RPRI=54.0 RSEC=54.0 KCOUP=0.9999
+RP P1 PN {RPRI}
+LPW PN P2 {LP}
+LSW SN S2 {LP/(N*N)}
+RS S1 SN {RSEC}
+KT2 LPW LSW {KCOUP}
+.ENDS T2_5002_BOUND
