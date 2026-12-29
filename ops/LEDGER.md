@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T20:51Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `319ecedcd34e70606aa53e32ddb1557ce5676590` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T22:19Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `ecaccf979081240f2fbd7b11272a23f81bb8ecce` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -68,6 +68,7 @@
 | `#153` | `d10cfeb9` | feat(rd): W12-T3 Rude Tube stale-state repro & reset() idempotence guard bench | Auto-synced on merge |
 | `#152` | `353cca9f` | rd(w12-t2): Chan hysteresis DC-bias substep & rollback proof | Auto-synced on merge |
 | `#155` | `319ecedc` | rd(w13-t2): MOSFET DK extreme-double guards & rt_allocs=0 ASan/UBSan bench | Auto-synced on merge |
+| `#154` | `ecaccf97` | rd(w13-t1): MP573DK T2_SAT & VBBE supply-sag ngspice-39 vs Python parity bench | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
