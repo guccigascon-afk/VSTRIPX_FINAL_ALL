@@ -10,6 +10,7 @@ Validates:
 import ast
 import csv
 import pathlib
+import sys
 import unittest
 
 DIR = pathlib.Path(__file__).resolve().parent
@@ -157,4 +158,4 @@ class TestEc6Dossier(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(argv=[sys.argv[0]])
