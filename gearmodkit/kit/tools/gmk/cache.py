@@ -5,6 +5,7 @@ Addresses 4 verified traps:
 - Trap C: Concurrency/Windows-safe create-once directories catching FileExistsError/OSError (never os.replace over non-empty dir), with JSON manifest integrity verification.
 - Trap D: Content-hash C++ source + resolved local `#include "..."` headers by relative logical path (never temp file paths) + binary identity (`tool_id`) for build_cpp & tablegen._cc.
 """
+import contextlib
 import hashlib
 import json
 import os
@@ -18,6 +19,7 @@ _INCLUDE_SPICE_RE = re.compile(r"""^(\s*\.(?:include|inc)\s+)(?:"([^"]+)"|'([^']
 _LIB_SPICE_RE = re.compile(r"""^(\s*\.lib\s+)(?:"([^"]+)"|'([^']+)'|(\S+))(\s+\S+.*)$""", re.I)
 _NETLIST_HDR_RE = re.compile(r'^(\*\s*gmk\s+\S+\s+spice\s*\|\s*netlist\s+)\S+(\s+sha256\s+[0-9a-f]+\s*\|.*)$', re.I)
 _CPP_INC_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
+_CPP_ANGLE_INC_RE = re.compile(r'^\s*#\s*include\s+<([^>]+)>', re.M)
 _ENV_KEYS = ('INCLUDE', 'LIB', 'VCToolsVersion', 'CPATH', 'CPLUS_INCLUDE_PATH')
 _TOOL_ID_CACHE = {}
 
@@ -122,8 +124,28 @@ def spice_cache_key(text, ngspice_id='', base_dir=None):
     return _sha256_bytes(payload)
 
 
+def _resolve_cpp_includes(txt, src_dir, include_dirs, visited):
+    """Resolve quoted `"..."` (src_dir + include_dirs) and angle `<...>` (include_dirs only) includes."""
+    abs_inc_dirs = [os.path.abspath(str(d)) for d in include_dirs if d]
+    quoted_dirs = [src_dir, *abs_inc_dirs]
+    items = []
+    for inc in _CPP_INC_RE.findall(txt):
+        for d in quoted_dirs:
+            cand = os.path.join(d, inc)
+            if os.path.isfile(cand):
+                items.extend(_collect_local_headers(cand, include_dirs, visited, logical_name=inc))
+                break
+    for inc in _CPP_ANGLE_INC_RE.findall(txt):
+        for d in abs_inc_dirs:
+            cand = os.path.join(d, inc)
+            if os.path.isfile(cand):
+                items.extend(_collect_local_headers(cand, include_dirs, visited, logical_name=f'<{inc}>'))
+                break
+    return items
+
+
 def _collect_local_headers(src_path, include_dirs, visited=None, logical_name=None):
-    """Recursively hash contents of local `#include "..."` files keyed by relative logical path."""
+    """Recursively hash contents of local `"..."` and in-include_dirs `<...>` headers keyed by relative logical path."""
     if visited is None:
         visited = set()
     real = os.path.abspath(src_path)
@@ -138,13 +160,7 @@ def _collect_local_headers(src_path, include_dirs, visited=None, logical_name=No
     rel_key = (logical_name or os.path.basename(real)).replace('\\', '/')
     items = [(rel_key, _sha256_bytes(raw))]
     txt = raw.decode('utf-8', errors='replace')
-    search_dirs = [os.path.dirname(real), *[os.path.abspath(str(d)) for d in include_dirs if d]]
-    for inc in _CPP_INC_RE.findall(txt):
-        for d in search_dirs:
-            cand = os.path.join(d, inc)
-            if os.path.isfile(cand):
-                items.extend(_collect_local_headers(cand, include_dirs, visited, logical_name=inc))
-                break
+    items.extend(_resolve_cpp_includes(txt, os.path.dirname(real), include_dirs, visited))
     return items
 
 
@@ -163,14 +179,7 @@ def cpp_build_key(compiler_id, flags, defs, src_path, include_dirs=()):
         h.update(b'SRC:' + _sha256_bytes(src_bytes).encode('ascii') + b'\n')
         visited = {os.path.abspath(src_path)}
         txt = src_bytes.decode('utf-8', errors='replace')
-        search_dirs = [os.path.dirname(os.path.abspath(src_path)), *[os.path.abspath(str(d)) for d in include_dirs if d]]
-        hdrs = []
-        for inc in _CPP_INC_RE.findall(txt):
-            for d in search_dirs:
-                cand = os.path.join(d, inc)
-                if os.path.isfile(cand):
-                    hdrs.extend(_collect_local_headers(cand, include_dirs, visited, logical_name=inc))
-                    break
+        hdrs = _resolve_cpp_includes(txt, os.path.dirname(os.path.abspath(src_path)), include_dirs, visited)
         for name, digest in sorted(hdrs):
             h.update(f'HDR:{name}={digest}\n'.encode('utf-8'))
     else:
@@ -218,9 +227,59 @@ def get_dir(namespace, key, required=()):
     return None
 
 
+@contextlib.contextmanager
+def _key_lock(ns_dir, key):
+    """Cross-platform per-key advisory lock (stdlib fcntl.flock on POSIX, msvcrt.locking on Windows)."""
+    lock_name = f'.lock_{_sha256_bytes(str(key).encode("utf-8"))[:16]}'
+    lock_path = os.path.join(ns_dir, lock_name)
+    with open(lock_path, 'a+b') as lfh:
+        if os.name == 'nt':
+            import msvcrt
+            lfh.seek(0)
+            lfh.write(b'\0')
+            lfh.flush()
+            lfh.seek(0)
+            msvcrt.locking(lfh.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                lfh.seek(0)
+                msvcrt.locking(lfh.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lfh.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lfh.fileno(), fcntl.LOCK_UN)
+
+
+def _quarantine_corrupt_dir(ns_dir, final_dir):
+    """Move a corrupt/incomplete final_dir aside and remove it (never os.replace over non-empty dir)."""
+    corrupt_tmp = os.path.join(ns_dir, f'.corrupt_{os.getpid()}_{threading.get_ident()}_{uuid.uuid4().hex[:8]}')
+    try:
+        os.rename(final_dir, corrupt_tmp)
+    except (FileNotFoundError, OSError):
+        return
+    if _ready_ok(corrupt_tmp):
+        try:
+            os.rename(corrupt_tmp, final_dir)
+            return
+        except (FileExistsError, OSError):
+            pass
+    if os.path.isdir(corrupt_tmp) and not os.path.islink(corrupt_tmp):
+        shutil.rmtree(corrupt_tmp, ignore_errors=True)
+    else:
+        try:
+            os.remove(corrupt_tmp)
+        except OSError:
+            pass
+
+
 def put_dir(namespace, key, files):
     """Create-once content-addressed cache directory (Trap C: never os.replace over non-empty dir).
 
+    Self-heals stale/corrupt `final_dir` entries by quarantining them before atomic rename.
     `files` is a mapping of relative filename -> bytes (or existing source file path when value is str).
     Returns the final directory path (or None when disabled or incomplete).
     """
@@ -254,15 +313,22 @@ def put_dir(namespace, key, files):
                 return None
         with open(os.path.join(tmp_dir, _READY_FILE), 'w', encoding='utf-8') as fh:
             json.dump({'v': 1, 'files': manifest}, fh, sort_keys=True)
-        try:
-            os.rename(tmp_dir, final_dir)
-        except (FileExistsError, OSError):
-            # Another worker populated final_dir concurrently (Linux FileExistsError / Windows PermissionError)
-            shutil.rmtree(tmp_dir, ignore_errors=True)
+        with _key_lock(ns_dir, key):
             if _ready_ok(final_dir):
+                shutil.rmtree(tmp_dir, ignore_errors=True)
                 return final_dir
-            return None
-        return final_dir
+            for _attempt in range(3):
+                if os.path.lexists(final_dir) and not _ready_ok(final_dir):
+                    _quarantine_corrupt_dir(ns_dir, final_dir)
+                try:
+                    os.rename(tmp_dir, final_dir)
+                    return final_dir
+                except (FileExistsError, OSError):
+                    if _ready_ok(final_dir):
+                        shutil.rmtree(tmp_dir, ignore_errors=True)
+                        return final_dir
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            return final_dir if _ready_ok(final_dir) else None
     except OSError:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         return final_dir if _ready_ok(final_dir) else None
