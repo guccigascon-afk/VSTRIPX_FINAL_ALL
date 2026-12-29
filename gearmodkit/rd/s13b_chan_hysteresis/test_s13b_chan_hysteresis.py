@@ -168,6 +168,44 @@ class TestS13bChanHysteresis(unittest.TestCase):
         self.assertGreater(areas[2], areas[3])
         self.assertLess(abs(areas[3]), 1e-15, f"Hc=0 must have zero area, got {areas[3]}")
 
+        # H1: Virgin B == 0 central FD Jacobian (Hc>0 and Hc==0, Lg=5e-6 and Lg=0)
+        for hc_val in (params.Hc, 0.0):
+            for lg_val in (params.Lg, 0.0):
+                pv = cc.ChanParams(
+                    Bs=params.Bs, Br=params.Br, Hc=hc_val,
+                    A=params.A, Lm=params.Lm, Lg=lg_val, N=params.N,
+                    k_minor=params.k_minor, a_override=(a_fixed if hc_val == 0.0 else 0.0),
+                )
+                cv = cc.ChanCore(pv)
+                _, dh0 = cv.eval_H(0.0)
+                eps_b = 1.0e-9 * pv.Bs
+                hp, _ = cv.eval_H(+eps_b)
+                hm, _ = cv.eval_H(-eps_b)
+                fd_h = (hp - hm) / (2.0 * eps_b)
+                self.assertLess(abs(dh0 - fd_h) / max(abs(fd_h), 1e-18), 1e-6, f"Virgin eval_H(0) FD fail hc={hc_val} lg={lg_val}")
+                _, di0 = cv.eval(0.0)
+                eps_l = 1.0e-9 * pv.N * pv.A * pv.Bs
+                ip, _ = cv.eval(+eps_l)
+                im, _ = cv.eval(-eps_l)
+                fd_i = (ip - im) / (2.0 * eps_l)
+                self.assertLess(abs(di0 - fd_i) / max(abs(fd_i), 1e-18), 1e-6, f"Virgin eval(0) FD fail hc={hc_val} lg={lg_val}")
+
+        # M1: Extreme |B|=1e200 and non-finite guards
+        ce = cc.ChanCore(params)
+        for b_big in (1.0e200, -1.0e200):
+            hv, dhv = ce.eval_H(b_big)
+            self.assertTrue(math.isfinite(hv) and math.isfinite(dhv) and dhv > 0.0)
+            self.assertLess(abs(dhv - 1.0 / cc.MU0) / (1.0 / cc.MU0), 1e-6)
+        ce.commit(0.25 * params.Bs * params.N * params.A)
+        saved_b = ce.B_prev
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            hv, dhv = ce.eval_H(bad)
+            self.assertTrue(math.isfinite(hv) and math.isfinite(dhv) and dhv > 0.0)
+            iv, div = ce.eval(bad)
+            self.assertTrue(math.isfinite(iv) and math.isfinite(div) and div > 0.0)
+            ce.commit(bad)
+            self.assertEqual(ce.B_prev, saved_b)
+
     # ------------------------------------------------------------------
     # Gate 2b: C++ internal checks, 0 RT allocs, Py-vs-C++ null (< -200 dB)
     # ------------------------------------------------------------------
@@ -185,6 +223,9 @@ class TestS13bChanHysteresis(unittest.TestCase):
             print("\n[S13b VERIFY JSON]", r_ver.stdout.strip())
             self.assertEqual(ver["rt_allocs"], 0)
             self.assertLess(ver["jacobian_max_rel_err"], 1e-6)
+            self.assertLess(ver["virgin_jacobian_max_rel_err"], 1e-6)
+            self.assertEqual(ver["extreme_ok"], 1)
+            self.assertEqual(ver["config_valid_ok"], 1)
             self.assertGreater(ver["major_loop_area"], 0.0)
             self.assertGreater(ver["minor_loop_area"], 0.0)
             self.assertLessEqual(ver["minor_max_major_violation"], 1e-12)

@@ -32,9 +32,11 @@ Reformulating directly in scaled field $x = H - h_{\text{off}} \in (-\infty, +\i
 - Hysteresis offset $h_{\text{off}}(x) \in [-H_c, +H_c]$ uses strictly convex rational decay $\phi(u) = (1 + k_{\text{minor}} u)^{-2}$ (`k_minor = 20.0`, zero `exp()` calls):
   - Ascending (`dir = +1`): $h_{\text{off}} = +H_c - (H_c - h_{\text{rev}})\,\phi(m - m_{\text{rev}})$
   - Descending (`dir = -1`): $h_{\text{off}} = -H_c + (h_{\text{rev}} + H_c)\,\phi(m_{\text{rev}} - m)$
-  - Virgin (`dir = 0`, `x_rev = 0`, `h_rev = 0`): smooth symmetric ramp through origin with $h_{\text{off}}(0) = 0$.
-- Total flux equation solved by safeguarded Newton in `x` with exact analytic anhysteretic quadratic seed:
+  - Virgin (`dir = 0`, `x_rev = 0`, `h_rev = 0`): smooth odd-symmetric ramp through origin with $h_{\text{off}}(0) = 0$ and exact $C^1$ slope $dh_{\text{off}}/dm(0) = 2 k_{\text{minor}} H_c$ (note: `h_off''` flips sign across 0, giving $O(\varepsilon)$ central-FD convergence: `1e-7 -> 2.948e-06`, `1e-8 -> 2.943e-07`, `1e-9 -> 3.340e-08`).
+- **Scope note:** This model uses **single-reversal-point memory** (`(x_rev, m_rev, h_rev)`). It does **not** implement a Preisach wipeout / return-point memory (RPM) stack.
+- Total flux equation solved by safeguarded Newton in `x` with overflow-safe (`std::hypot` / `math.hypot`) exact anhysteretic quadratic seed (safe at `|B| = 1e200` without `c0*c0` overflow):
   $$g(x) = B_s\,m(x) + \mu_0\,(x + h_{\text{off}}(x)) - B = 0, \qquad g'(x) = B_s \frac{dm}{dx} + \mu_0 \left(1 + \frac{dh_{\text{off}}}{dm}\frac{dm}{dx}\right) > \mu_0 > 0$$
+- Non-finite input guard (`NaN`, `±Inf`): `evalH` returns `(H=0.0, dH/dB=1/mu0)`, `eval` returns `(i=0.0, vacuum+gap slope)`, and `commit` is a no-op preserving prior committed state.
 - Exact implicit derivative & air-gap MMF relation ($\lambda = N A B$):
   $$\frac{dH}{dB} = \frac{1 + \frac{dh_{\text{off}}}{dm}\frac{dm}{dx}}{B_s\frac{dm}{dx} + \mu_0\left(1 + \frac{dh_{\text{off}}}{dm}\frac{dm}{dx}\right)}, \qquad i(\lambda) = \frac{L_m}{N} H(B) + \frac{L_g}{\mu_0 N} B, \qquad \frac{di}{d\lambda} = \frac{1}{N^2 A}\left(L_m \frac{dH}{dB} + \frac{L_g}{\mu_0}\right)$$
 
@@ -46,6 +48,12 @@ Reformulating directly in scaled field $x = H - h_{\text{off}} \in (-\infty, +\i
 4. **Strict passivity:** $\phi''(u) = 6 k^2 (1 + ku)^{-4} > 0 \implies \oint H\,dB > 0$ on every closed symmetric loop of amplitude $> 0$.
 5. **Zero DC ratcheting:** symmetric cycles contract by $\phi(\Delta m)^2 < 1$ per cycle toward unique fixed point $h_\pm = \pm H_c \frac{1 - p}{1 + p}$.
 6. **Exact Newton-safe commit separation:** `eval(lambda, i, di_dlam)` is strictly `const` (zero state mutation during trial iterations); `commit(lambda)` updates reversal memory once per converged sample.
+
+### 1.4 Verifier Remediation (`[NO-GO]` on `69dd2e4bf2b786967b6d17927d6c0c662ec99919`)
+
+- **H1 (virgin `B == 0` Jacobian bug + test blind spot):** Fixed `evalHOffX` / `_eval_h_off_x` and `solveCore` / `_solve_core` to include `dh_dm(0) = 2 * k_minor * Hc` when `Hc > 0` at virgin `B == 0`. Added explicit virgin `B == 0` FD checks (`Hc>0/Hc==0` × `Lg=5e-6/Lg=0`, both `evalH(0)` and `eval(0)`) and started the sweep at `k = 0`. TDD RED reproduced `virgin_jacobian_max_rel_err = 9.836022e-01`; GREEN achieves `3.340221e-08` (at `eps = 1e-9`).
+- **M1 (`anhystSolveX` overflow & non-finite guard):** Replaced `sqrt(c0*c0 + ...)` with `hypot(c0, 2*sqrt(mu0*a)*sqrt(|B|))` and added non-finite guards on `evalH`, `eval`, and `commit`. Tested with `±1e200`, `NaN`, `±Inf` (`extreme_ok = 1`).
+- **M2 (C++ `isValid` / `configure` tests & doc accuracy):** Added C++ `ChanCore::isValid()` / `configure(invalid)` preservation checks (`config_valid_ok = 1`), separated anhysteretic vs virgin initial inductance below, and documented single-reversal-point memory scope above.
 
 ---
 
@@ -61,7 +69,7 @@ Reformulating directly in scaled field $x = H - h_{\text{off}} \in (-\infty, +\i
 | `A` | `1.2e-4` | m² | 1.2 cm² effective core area |
 | `Lm` | `0.085` | m | 8.5 cm effective magnetic path length |
 | `Lg` | `5.0e-6` | m | 5 µm effective stacking air gap |
-| `N` | `900` | turns | Gives unsaturated `L_eff ≈ 22.70 H` |
+| `N` | `900` | turns | Anhysteretic (`Hc=0`) `L_init = 22.704475 H`; virgin (`Hc=4`, `k_minor=20`) tangent `L_init = 4.337464 H` |
 | `k_minor` | `20.0` | — | Rational minor-loop decay stiffness |
 
 Operating point at **+22 dBu (10 Vrms = 14.14 Vpk)** across `600 Ω -> XFMR -> 10 kΩ`:
@@ -73,8 +81,8 @@ Operating point at **+22 dBu (10 Vrms = 14.14 Vpk)** across `600 Ω -> XFMR -> 1
 
 ## 3. Raw Verification Results (Gates 1–3)
 
-Command: `python3 -I gearmodkit/rd/s13b_chan_hysteresis/test_s13b_chan_hysteresis.py -v`  
-Result: `Ran 5 tests in 19.220s — OK (EXIT_RC=0)`
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -I gearmodkit/rd/s13b_chan_hysteresis/test_s13b_chan_hysteresis.py -v`  
+Result: `Ran 5 tests in 18.692s — OK (EXIT_RC=0)`
 
 ### 3.1 Gate 1 — Strict Compile & Sanitizers
 - `g++ -std=c++17 -O2 -Wall -Wextra -Werror`: `rc=0`, 0 warnings.
@@ -83,7 +91,7 @@ Result: `Ran 5 tests in 19.220s — OK (EXIT_RC=0)`
 ### 3.2 Gate 2 — Physics, Numerics, RT-Safety & Python-vs-C++ Null
 Raw C++ verify JSON:
 ```json
-{"ok":true,"rt_allocs":0,"jacobian_max_rel_err":2.431382e-09,"major_loop_area":1.128104e+01,"minor_loop_area":3.642005e+00,"minor_max_major_violation":0.000000e+00,"reversal_continuity_err":1.332268e-15,"dc_ratchet_120_cycles":0.000000e+00,"anhyst_loop_area":6.922631e-17,"eval_pure_ok":1,"reset_ok":1}
+{"ok":true,"rt_allocs":0,"jacobian_max_rel_err":3.340221e-08,"virgin_jacobian_max_rel_err":3.340221e-08,"extreme_ok":1,"config_valid_ok":1,"major_loop_area":1.128104e+01,"minor_loop_area":3.642005e+00,"minor_max_major_violation":0.000000e+00,"reversal_continuity_err":1.332268e-15,"dc_ratchet_120_cycles":0.000000e+00,"anhyst_loop_area":6.922631e-17,"eval_pure_ok":1,"reset_ok":1}
 ```
 
 Major & minor loop measurements (`chan_core.py`):
@@ -116,18 +124,18 @@ Using ideal 1:1 transformer coupling (`Esec` + `Vsec_s` + `Rload` + `Fpri`), flu
 Comparing `ChanCore` (`chan_core.h`) against baseline `kind == 2` (`sinh` + 1-pole `HYST` verbatim from `01_preamble_simd.h:131-217`, `04_model_newton.h:572-582`, `02_model_core.h:760`):
 
 ```json
-{"trials":7,"samples_per_trial":200000,"baseline_median_ns":96.057,"baseline_iqr_ns":4.255,"chan_median_ns":406.910,"chan_iqr_ns":11.207,"ratio_chan_over_baseline":4.236,"sink":6.204423e-01}
+{"trials":7,"samples_per_trial":200000,"baseline_median_ns":77.433,"baseline_iqr_ns":17.722,"chan_median_ns":442.403,"chan_iqr_ns":30.179,"ratio_chan_over_baseline":5.713,"sink":6.204438e-01}
 ```
 
-- Baseline `kind == 2`: **96.06 ns/sample** (IQR `4.26 ns`).
-- `ChanCore`: **406.91 ns/sample** (IQR `11.21 ns`, **4.24×** baseline — ~1.95% of one core at 48 kHz; plenty of headroom for RT audio).
+- Baseline `kind == 2`: **77.43 ns/sample** (IQR `17.72 ns`).
+- `ChanCore`: **442.40 ns/sample** (IQR `30.18 ns`, **5.71×** baseline — ~2.12% of one core at 48 kHz; plenty of headroom for RT audio).
 
 ### 3.5 Gate 3 — Mutation Proof (3/3 KILLED)
 
 | Mutant | Compiler Flag | Result | Primary Failure Trigger |
 |---|---|---|---|
-| `MUTATE_CHAN_JACOBIAN` | `-DMUTATE_CHAN_JACOBIAN=1` | **KILLED** (`rc=1`) | `jacobian_max_rel_err = 1.499912e-01` (exact 15% Jacobian error) |
-| `MUTATE_DROP_REVERSAL` | `-DMUTATE_DROP_REVERSAL=1` | **KILLED** (`rc=1`) | `reversal_continuity_err = 7.999964e+00 A/m` (`≈ 2*Hc` jump) |
+| `MUTATE_CHAN_JACOBIAN` | `-DMUTATE_CHAN_JACOBIAN=1` | **KILLED** (`rc=1`) | `jacobian_max_rel_err = 1.500000e-01`, `virgin_jacobian_max_rel_err = 1.500000e-01`, `extreme_ok = 0` |
+| `MUTATE_DROP_REVERSAL` | `-DMUTATE_DROP_REVERSAL=1` | **KILLED** (`rc=1`) | `virgin_jacobian_max_rel_err = 1.000000e+00`, `reversal_continuity_err = 7.999964e+00 A/m` (`≈ 2*Hc` jump) |
 | `MUTATE_FLIP_HC_SIGN` | `-DMUTATE_FLIP_HC_SIGN=1` | **KILLED** (`rc=1`) | `major_loop_area = -1.186595e+01`, `minor_loop_area = -4.199339e+00` (active CW loop) |
 
 ---

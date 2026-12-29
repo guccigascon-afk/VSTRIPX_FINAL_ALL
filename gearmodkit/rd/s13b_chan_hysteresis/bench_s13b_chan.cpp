@@ -182,8 +182,8 @@ namespace {
 double checkJacobianFD(const gmk_rd::ChanCore& core, double lam) noexcept {
     double i0 = 0.0, di = 0.0;
     core.eval(lam, i0, di);
-    const double scale = std::max(std::fabs(lam), 0.1 * core.p.N * core.p.A * core.p.Bs);
-    const double h = 1.0e-7 * scale;
+    const double full_lam = core.p.N * core.p.A * core.p.Bs;
+    const double h = (lam == 0.0) ? (1.0e-9 * full_lam) : (1.0e-7 * std::max(std::fabs(lam), 0.1 * full_lam));
     double ip = 0.0, im = 0.0, dip = 0.0, dim = 0.0;
     core.eval(lam + h, ip, dip);
     core.eval(lam - h, im, dim);
@@ -224,20 +224,46 @@ int runVerify() {
     }
     const double NA = p.N * p.A;
 
-    // 1. Analytic Jacobian vs central FD across ascending, descending, saturation, anhyst, air-gapped, minor loops.
+    // 1. Analytic Jacobian vs central FD across virgin B==0, ascending, descending, saturation, anhyst, air-gapped, minor loops.
     double max_jac_err = 0.0;
+    double virgin_jac_err = 0.0;
     {
-        // Deep sweep: ascending + descending + saturation (|B| up to 1.6 * Bs)
+        auto checkVirginZero = [&](double hc_val, double lg_val) {
+            ChanParams pv = p;
+            pv.Hc = hc_val;
+            pv.Lg = lg_val;
+            pv.a_override = (hc_val == 0.0) ? core.a_eff : 0.0;
+            ChanCore cv{};
+            if (!cv.configure(pv)) return;
+            // Winding eval(0) FD check
+            const double err_eval = checkJacobianFD(cv, 0.0);
+            // Intrinsic evalH(0) FD check (1e-9 step: C^1 odd function with C^2 sign flip at virgin origin)
+            double h0 = 0.0, dh0 = 0.0, hp = 0.0, hm = 0.0, dhp = 0.0, dhm = 0.0;
+            cv.evalH(0.0, h0, dh0);
+            const double eps_b = 1.0e-9 * pv.Bs;
+            cv.evalH(+eps_b, hp, dhp);
+            cv.evalH(-eps_b, hm, dhm);
+            const double fd_h = (hp - hm) / (2.0 * eps_b);
+            const double err_h = std::fabs(dh0 - fd_h) / std::max(std::fabs(fd_h), 1.0e-18);
+            virgin_jac_err = std::max(virgin_jac_err, std::max(err_eval, err_h));
+            max_jac_err = std::max(max_jac_err, std::max(err_eval, err_h));
+        };
+        checkVirginZero(p.Hc, p.Lg);
+        checkVirginZero(p.Hc, 0.0);
+        checkVirginZero(0.0, p.Lg);
+        checkVirginZero(0.0, 0.0);
+
+        // Deep sweep starting at k = 0 (includes virgin B == 0!)
         ChanCore c{};
         c.configure(p);
         const int n_steps = 400;
         const double b_sat = 1.6 * p.Bs;
-        for (int k = 1; k < n_steps; ++k) {
+        for (int k = 0; k < n_steps; ++k) {
             const double b = b_sat * std::sin(2.0 * kPi * k / n_steps);
             const double lam = b * NA;
-            // Avoid sampling exactly on reversal point (where left/right branch slopes differ)
+            // Avoid sampling exactly on non-virgin reversal point (where left/right branch slopes differ)
             const double dB = std::fabs(b - c.st.B_prev);
-            if (dB > 1.0e-3 * p.Bs) {
+            if (k == 0 || dB > 1.0e-3 * p.Bs) {
                 max_jac_err = std::max(max_jac_err, checkJacobianFD(c, lam));
             }
             c.commit(lam);
@@ -260,6 +286,78 @@ int runVerify() {
         ca.configure(pa);
         for (double bf : {-1.8, -0.9, -0.3, 0.0, 0.3, 0.9, 1.8}) {
             max_jac_err = std::max(max_jac_err, checkJacobianFD(ca, bf * p.Bs * NA));
+        }
+    }
+
+    // 1b. M1: Extreme |B| = 1e200 overflow guard & non-finite (NaN / +/-Inf) input safety.
+    int extreme_ok = 1;
+    {
+        ChanCore ce{};
+        ce.configure(p);
+        for (double b_big : {1.0e200, -1.0e200}) {
+            double h_v = 0.0, dh_v = 0.0;
+            ce.evalH(b_big, h_v, dh_v);
+            if (!std::isfinite(h_v) || !std::isfinite(dh_v) || !(dh_v > 0.0)) extreme_ok = 0;
+            // Slope in extreme saturation must approach 1 / mu0
+            if (std::fabs(dh_v - 1.0 / ChanCore::kMu0) / (1.0 / ChanCore::kMu0) > 1.0e-6) extreme_ok = 0;
+            double i_v = 0.0, di_v = 0.0;
+            ce.eval(b_big * NA, i_v, di_v);
+            if (!std::isfinite(i_v) || !std::isfinite(di_v) || !(di_v > 0.0)) extreme_ok = 0;
+        }
+        // Commit a known state, then probe NaN / +Inf / -Inf
+        const double lam_ref = 0.25 * p.Bs * NA;
+        ce.commit(lam_ref);
+        const auto st_before = ce.st;
+        const double non_fin[] = {
+            std::numeric_limits<double>::quiet_NaN(),
+            std::numeric_limits<double>::infinity(),
+            -std::numeric_limits<double>::infinity(),
+        };
+        for (double bad : non_fin) {
+            double h_v = 123.0, dh_v = -1.0, i_v = 123.0, di_v = -1.0;
+            ce.evalH(bad, h_v, dh_v);
+            if (!std::isfinite(h_v) || !std::isfinite(dh_v) || !(dh_v > 0.0)) extreme_ok = 0;
+            ce.eval(bad, i_v, di_v);
+            if (!std::isfinite(i_v) || !std::isfinite(di_v) || !(di_v > 0.0)) extreme_ok = 0;
+            ce.commit(bad);
+            if (ce.st.B_prev != st_before.B_prev || ce.st.dir != st_before.dir ||
+                ce.st.h_prev != st_before.h_prev || ce.st.x_prev != st_before.x_prev) {
+                extreme_ok = 0;
+            }
+        }
+    }
+
+    // 1c. M2: C++ ChanCore::isValid() and configure(invalid) preservation tests.
+    int config_valid_ok = 1;
+    {
+        auto reject = [](const ChanParams& q) { return !ChanCore::isValid(q); };
+        ChanParams q = p; q.Bs = 0.40; q.Br = 0.45; if (!reject(q)) config_valid_ok = 0; // Bs < Br
+        q = p; q.Bs = 0.45; q.Br = 0.45; if (!reject(q)) config_valid_ok = 0;            // Bs == Br
+        q = p; q.Bs = std::numeric_limits<double>::quiet_NaN(); if (!reject(q)) config_valid_ok = 0;
+        q = p; q.Hc = -0.1; if (!reject(q)) config_valid_ok = 0;
+        q = p; q.k_minor = 0.0; if (!reject(q)) config_valid_ok = 0;
+        q = p; q.k_minor = -5.0; if (!reject(q)) config_valid_ok = 0;
+
+        // Accepted edge configs: (Hc=0, Br=0) and (Lg=0)
+        ChanParams q_anh = p; q_anh.Hc = 0.0; q_anh.Br = 0.0;
+        if (!ChanCore::isValid(q_anh)) config_valid_ok = 0;
+        ChanParams q_ng = p; q_ng.Lg = 0.0;
+        if (!ChanCore::isValid(q_ng)) config_valid_ok = 0;
+
+        // Failed configure() must preserve prior valid params and state
+        ChanCore cc{};
+        cc.configure(p);
+        cc.commit(0.3 * p.Bs * NA);
+        const auto saved_st = cc.st;
+        const auto saved_p = cc.p;
+        const double saved_a = cc.a_eff;
+        ChanParams bad_p = p;
+        bad_p.Bs = 0.1;
+        if (cc.configure(bad_p)) config_valid_ok = 0;
+        if (cc.p.Bs != saved_p.Bs || cc.a_eff != saved_a ||
+            cc.st.B_prev != saved_st.B_prev || cc.st.dir != saved_st.dir ||
+            cc.st.h_prev != saved_st.h_prev || cc.st.x_prev != saved_st.x_prev) {
+            config_valid_ok = 0;
         }
     }
 
@@ -427,6 +525,9 @@ int runVerify() {
     const bool pass =
         (rt_allocs == 0) &&
         (max_jac_err < 1.0e-6) &&
+        (virgin_jac_err < 1.0e-6) &&
+        (extreme_ok == 1) &&
+        (config_valid_ok == 1) &&
         (major_area > 0.0) &&
         (minor_area > 0.0) &&
         (minor_max_viol <= 1.0e-12) &&
@@ -438,13 +539,15 @@ int runVerify() {
 
     std::printf(
         "{\"ok\":%s,\"rt_allocs\":%llu,\"jacobian_max_rel_err\":%.6e,"
+        "\"virgin_jacobian_max_rel_err\":%.6e,\"extreme_ok\":%d,\"config_valid_ok\":%d,"
         "\"major_loop_area\":%.6e,\"minor_loop_area\":%.6e,"
         "\"minor_max_major_violation\":%.6e,\"reversal_continuity_err\":%.6e,"
         "\"dc_ratchet_120_cycles\":%.6e,\"anhyst_loop_area\":%.6e,"
         "\"eval_pure_ok\":%d,\"reset_ok\":%d}\n",
         pass ? "true" : "false",
         static_cast<unsigned long long>(rt_allocs),
-        max_jac_err, major_area, minor_area,
+        max_jac_err, virgin_jac_err, extreme_ok, config_valid_ok,
+        major_area, minor_area,
         minor_max_viol, reversal_cont_err,
         dc_ratchet, anhyst_area,
         eval_pure_ok, reset_ok);

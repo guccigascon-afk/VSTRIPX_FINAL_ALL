@@ -151,7 +151,7 @@ class ChanCore:
             phi, dphi = self._phi_and_deriv(self._m_diff(x_rev_eff, x))
             span = h_rev_eff + self.p.Hc
             return -self.p.Hc + span * phi, -span * dphi
-        return 0.0, 0.0
+        return 0.0, (2.0 * self.p.k_minor * self.p.Hc) if (self.p.Hc > 0.0 and self.p.k_minor > 0.0) else 0.0
 
     def _select_branch(self, B: float) -> tuple[int, float, float]:
         if B > self.B_prev:
@@ -166,11 +166,12 @@ class ChanCore:
 
     def _anhyst_solve_x(self, B: float) -> float:
         absB = abs(B)
-        if absB == 0.0:
+        if absB == 0.0 or not math.isfinite(absB):
             return 0.0
         a = self.a_eff
         c0 = self.p.Bs + MU0 * a - absB
-        disc = math.sqrt(c0 * c0 + 4.0 * MU0 * a * absB)
+        cross = 2.0 * math.sqrt(MU0 * a) * math.sqrt(absB)
+        disc = math.hypot(c0, cross)
         u = (2.0 * a * absB) / (c0 + disc) if c0 >= 0.0 else (-c0 + disc) / (2.0 * MU0)
         return u if B >= 0.0 else -u
 
@@ -178,7 +179,10 @@ class ChanCore:
         self, B: float, dir_eff: int, x_rev_eff: float, h_rev_eff: float
     ) -> tuple[float, float, float, float, float]:
         if B == 0.0 and self.dir == 0 and dir_eff == 0:
-            return 0.0, 0.0, 0.0, self.a_eff / (self.p.Bs + MU0 * self.a_eff), 0.0
+            h_off0, dh_dm0 = self._eval_h_off_x(0.0, 0, 0.0, 0.0)
+            dH_dx0 = (1.0 + dh_dm0 / self.a_eff) if self.a_eff > 0.0 else 1.0
+            dB_dx0 = (self.p.Bs / self.a_eff + MU0 * dH_dx0) if self.a_eff > 0.0 else MU0
+            return 0.0, 0.0, h_off0, dH_dx0 / dB_dx0, h_off0
 
         a = self.a_eff
         x = self._anhyst_solve_x(B)
@@ -221,11 +225,15 @@ class ChanCore:
         return x, m, x + h_off, dH_dx / dB_dx, h_off
 
     def eval_H(self, B: float) -> tuple[float, float]:
+        if not math.isfinite(B):
+            return 0.0, 1.0 / MU0
         dir_eff, x_rev_eff, h_rev_eff = self._select_branch(B)
         _, _, H, dH_dB, _ = self._solve_core(B, dir_eff, x_rev_eff, h_rev_eff)
         return H, dH_dB
 
     def eval(self, lam: float) -> tuple[float, float]:
+        if not math.isfinite(lam):
+            return 0.0, self.inv_N2A * (self.p.Lm / MU0 + self.Lg_div_mu0)
         B = lam * self.inv_NA
         H, dH_dB = self.eval_H(B)
         i_val = self.Lm_div_N * H + self.Lg_div_mu0N * B
@@ -233,6 +241,8 @@ class ChanCore:
         return i_val, di_dlam
 
     def commit(self, lam: float) -> None:
+        if not math.isfinite(lam):
+            return
         B = lam * self.inv_NA
         dir_eff, x_rev_eff, h_rev_eff = self._select_branch(B)
         x_new, m_new, _, _, h_off_new = self._solve_core(B, dir_eff, x_rev_eff, h_rev_eff)

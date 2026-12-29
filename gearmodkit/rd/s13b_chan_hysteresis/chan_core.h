@@ -18,13 +18,14 @@
 //   g(x)   = Bs * m(x) + mu0 * H(x) - B = 0
 //   g'(x)  = Bs * dm/dx + mu0 * (1 + dh_off/dm * dm/dx) > mu0 > 0 globally
 //
-// Reversal-point memory tracks h_off(m) in [-Hc, +Hc] using strictly convex rational
-// decay phi(u) = 1 / (1 + k_minor * u)^2 with cancellation-free m1 - m2:
+// Single-reversal-point memory tracks h_off(m) in [-Hc, +Hc] using strictly convex
+// rational decay phi(u) = 1 / (1 + k_minor * u)^2 with cancellation-free m1 - m2
+// (note: single-reversal-point model; does NOT implement a Preisach wipeout/RPM stack):
 //   - Ascending  (dir = +1, m >= m_rev): h_off = +Hc - (+Hc - h_rev) * phi(m - m_rev)
 //   - Descending (dir = -1, m <= m_rev): h_off = -Hc + (h_rev + Hc) * phi(m_rev - m)
 //   - Virgin     (dir =  0, x_rev = 0, h_rev = 0):
-//       x >= 0: h_off = +Hc * (1 - phi(m))
-//       x <  0: h_off = -Hc * (1 - phi(-m))
+//       x >= 0: h_off = +Hc * (1 - phi(m)),   dh_off/dm(0) = 2 * k_minor * Hc (C^1)
+//       x <  0: h_off = -Hc * (1 - phi(-m)),  dh_off/dm(0) = 2 * k_minor * Hc (C^1)
 //
 // Analytic guarantees:
 //   1. Strictly inside major loop: -Hc <= h_off <= +Hc for all B and all reversal histories.
@@ -33,7 +34,9 @@
 //   4. Strictly passive closed loops (phi''(u) > 0 => oint H dB > 0 for all amplitudes > 0).
 //   5. Unique attracting symmetric fixed point => zero DC ratcheting.
 //   6. Smooth anhysteretic limit as Hc -> 0 (h_off == 0 identically).
-//   7. No kMMax clamp and zero catastrophic cancellation for any finite B.
+//   7. No kMMax clamp, overflow-safe hypot seed, and zero cancellation for finite B (e.g. |B|=1e200).
+//      Non-finite inputs (NaN/+-Inf): evalH returns (0, 1/mu0), eval returns (0, vacuum+gap slope),
+//      and commit() is a no-op preserving prior state.
 //   8. Air-gap MMF relation: N * i = H(B) * Lm + (B / mu0) * Lg, lambda = N * A * B.
 //   9. Pure eval() for Newton trial iterations; commit() mutates reversal state once
 //      per converged sample. Zero heap allocations on the audio path.
@@ -220,7 +223,7 @@ struct ChanCore {
             dh_dm = -span * dphi;
         } else {
             h_off = 0.0;
-            dh_dm = 0.0;
+            dh_dm = (p.Hc > 0.0 && p.k_minor > 0.0) ? (2.0 * p.k_minor * p.Hc) : 0.0;
         }
 #if defined(MUTATE_FLIP_HC_SIGN)
         h_off = -h_off;
@@ -257,11 +260,13 @@ struct ChanCore {
     }
 
     // Initial guess: exact closed-form anhysteretic root x0 for Bs*x/(|x|+a) + mu0*x = B.
+    // Uses std::hypot to avoid c0*c0 overflow for huge |B| (e.g. |B| >= 1e155).
     inline double anhystSolveX(double B) const noexcept {
         const double absB = std::fabs(B);
-        if (absB == 0.0) return 0.0;
+        if (absB == 0.0 || !std::isfinite(absB)) return 0.0;
         const double c0 = p.Bs + kMu0 * a_eff - absB;
-        const double disc = std::sqrt(c0 * c0 + 4.0 * kMu0 * a_eff * absB);
+        const double cross = 2.0 * std::sqrt(kMu0 * a_eff) * std::sqrt(absB);
+        const double disc = std::hypot(c0, cross);
         const double u = (c0 >= 0.0)
             ? (2.0 * a_eff * absB) / (c0 + disc)
             : (-c0 + disc) / (2.0 * kMu0);
@@ -275,11 +280,16 @@ struct ChanCore {
                           double& x_out, double& m_out, double& H_out,
                           double& dH_dB_out, double& h_off_out) const noexcept {
         if (B == 0.0 && st.dir == 0 && dir_eff == 0) {
+            double h_off0 = 0.0;
+            double dh_dm0 = 0.0;
+            evalHOffX(0.0, 0, 0.0, 0.0, h_off0, dh_dm0);
+            const double dH_dx0 = (a_eff > 0.0) ? (1.0 + dh_dm0 / a_eff) : 1.0;
+            const double dB_dx0 = (a_eff > 0.0) ? (p.Bs / a_eff + kMu0 * dH_dx0) : kMu0;
             x_out = 0.0;
             m_out = 0.0;
-            h_off_out = 0.0;
-            H_out = 0.0;
-            dH_dB_out = a_eff / (p.Bs + kMu0 * a_eff);
+            h_off_out = h_off0;
+            H_out = h_off0;
+            dH_dB_out = dH_dx0 / dB_dx0;
             return;
         }
 
@@ -341,7 +351,13 @@ struct ChanCore {
     }
 
     // Pure intrinsic core evaluation: B [T] -> H [A/m], dH/dB [A/(m*T)].
+    // Non-finite input guard: returns (H=0.0, dH/dB=1/mu0) without propagating NaN/Inf.
     void evalH(double B, double& H_out, double& dH_dB_out) const noexcept {
+        if (!std::isfinite(B)) {
+            H_out = 0.0;
+            dH_dB_out = 1.0 / kMu0;
+            return;
+        }
         int dir_eff = 0;
         double x_rev_eff = 0.0;
         double h_rev_eff = 0.0;
@@ -358,7 +374,13 @@ struct ChanCore {
 
     // Pure winding evaluation for Newton iterations:
     //   lambda [Wb-turns] -> i [A], di/dlambda [A/(Wb-turns)].
+    // Non-finite input guard: returns (i=0.0, vacuum+gap slope) without propagating NaN/Inf.
     void eval(double lambda, double& i_out, double& di_dlam_out) const noexcept {
+        if (!std::isfinite(lambda)) {
+            i_out = 0.0;
+            di_dlam_out = inv_N2A * (p.Lm / kMu0 + Lg_div_mu0);
+            return;
+        }
         const double B = lambda * inv_NA;
         double H = 0.0;
         double dH_dB = 0.0;
@@ -368,7 +390,9 @@ struct ChanCore {
     }
 
     // Commit converged sample flux linkage ONCE per sample step.
+    // Non-finite input guard: no-op preserving prior committed state.
     void commit(double lambda) noexcept {
+        if (!std::isfinite(lambda)) return;
         const double B = lambda * inv_NA;
         int dir_eff = 0;
         double x_rev_eff = 0.0;
