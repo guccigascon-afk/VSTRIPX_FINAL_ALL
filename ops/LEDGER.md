@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2026-12-29T23:29Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `33b0c5d90899dc62f60789b71012b3e9edf833dd` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `c55d098d040d3e3efd048bdfdbcc5f04624b5b5e` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -76,6 +76,7 @@
 | `#163` | `03c27659` | fix(cache): harden gmk/cache.py with angle-bracket hashing, self-healing, and Landmine Gate 3 tests (AG-P2) | Auto-synced on merge |
 | `#164` | `8f6248b7` | fix(rd/ec6): pass argv=[sys.argv[0]] to unittest.main in test_ec6_dossier.py (W15-T1) | Auto-synced on merge |
 | `#165` | `7f03c420` | feat(kit/models): promote verified W8/W9/W11 rd/ SPICE models into audio_promoted_rd.lib (W15-T2) | Auto-synced on merge |
+| `#159` | `c55d098d` | kit(W14-T1): primary LICENSE audit ledger (LICENSES.tsv), tools.tsv sync & gmk doctor --arsenal | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
