@@ -172,3 +172,4 @@ def with_tables_apply(ls, tail, idx, tabs):
     else:
         ls[li] = ls[li][:-2] + ('' if gs else ', {}, 0.0, 0.0') + ', {' + ','.join(tabs.values()) + '}};'
     return ls
+
