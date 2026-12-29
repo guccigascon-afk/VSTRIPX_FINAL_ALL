@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T03:02Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `fa04b2b3e2594e139c9af3b28db8db66ba222b2d` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T06:05Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `3b29bf3108cf5becf24104d1f815d6c04065c741` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -38,6 +38,7 @@
 | `#123` | `9140edbc` | fix(ops): restore ledger-sync schema, add schema regression test, deduplicate PLAN & FALLBACK_RUNBOOK | Auto-synced on merge |
 | `#124` | `542f7e16` | feat(s11b): rebase ssl_gbus pot smoother + slew clamp on e61a55ff (supersedes #119) | Auto-synced on merge |
 | `#125` | `fa04b2b3` | rd(s12a): audit 6AS6/5725 pin 7 datasheet vs 4-pin PENTODE model (F-01) | Auto-synced on merge |
+| `#115` | `3b29bf31` | feat(core): add OPAMP to CURVE_TYPES and enforce curve evidence in coverage matrix (S12c, F-05) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
