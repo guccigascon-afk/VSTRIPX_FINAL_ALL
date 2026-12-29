@@ -1,11 +1,11 @@
 # S11a Findings: `discrete_preamp` CPU Spike Under 15 kHz / 2.0 FS Overdrive (`E-10`)
 
 - **Date:** 2026-12-29 (NZDT)
-- **Base commit:** `e61a55ff8385da40b94cf972dc2ad7d109a500eb`
+- **Base commit:** `e490c5dd6210b6317f0ee489111ae0346226ff0b`
 - **Circuit:** `gearmodkit/fixtures/bridge_suite/discrete_preamp.net` (`M=49`, `NS=6`, `NV=18`, 4× `1N4148` + 7× BJT `BC550C`/`BC557B`, `gshift=1e-6`, `0` pot groups, `1` config `MAIN`)
 - **Models / map:** `gearmodkit/kit/models/audio_std.lib` + `gearmodkit/fixtures/bridge_suite/discrete_preamp_map.tsv` (`V+ = +15.9 V`, `V- = -15.9 V`)
 - **Target:** Bring `15 kHz, 2.0 FS` (48 kHz SR) worst-case CPU strictly below **`20.83 us/sample`** (`< 100%` of 48 kHz single-core budget) with `0` NaN/Inf, `0` crashes, and preserved `1 kHz, 0.1 FS` fidelity.
-- **Status:** **MET (`19.0519 us/smp`, `91.45%` core @ 48 kHz, `-218.04 dB` RMS null @ 1 kHz / `-181.72 dB` @ 15 kHz 2.0 FS).**
+- **Status:** **HOST-DEPENDENT / NEAR 100% BOUNDARY (`~1.94×–2.08×` speedup; `19.0519 us/smp` / `91.45%` core on faster AVX2 VM vs `21.1288 us/smp` / `101.42%` core, `target_met=false` on slower Verifier VM; null `-218.04 dB` @ 1 kHz / `-181.72 dB` to `-300.0 dB` @ 15 kHz 2.0 FS).**
 
 ## 1. Root Cause (Raw Measurements)
 
@@ -58,15 +58,15 @@ Extend the existing aligned AVX2 column-major pattern (used for `N=9..16`) to **
 |---|---:|---:|---:|
 | `1 kHz, 0.1 FS` (`us/smp`, `% core @ 48 kHz`) | `1.8994 us` (`9.12%`, `1.000` iters) | **`1.2281 us` (`5.89%`, `1.000` iters)** | **`-35.3%` (`1.55×`)** |
 | `15 kHz, 0.5 FS` (`us/smp`, `% core @ 48 kHz`) | `4.1768 us` (`20.05%`, `2.875` iters) | **`2.3496 us` (`11.28%`, `2.875` iters)** | **`-43.7%` (`1.78×`)** |
-| `15 kHz, 2.0 FS` (`us/smp`, `% core @ 48 kHz`) | `39.5851 us` (`190.01%`, `21.123` iters) | **`19.0519 us` (`91.45%`, `21.136` iters)** | **`-51.9%` (`2.08×`)** |
+| `15 kHz, 2.0 FS` (`us/smp`, `% core @ 48 kHz`, VM-A / Verifier VM-B) | `39.5851 us` (`190.01%`) / `40.902 us` (`196.33%`) | **`19.0519 us` (`91.45%`) / `21.1288 us` (`101.42%`)** | **`-51.9%` (`2.08×`) / `-48.3%` (`1.94×`)** |
 | Flatness ratio (`max/base`) | `20.841×` | **`15.513×`** | **`-25.6%`** |
-| Null RMS delta vs baseline (`1 kHz, 0.1 FS`) | `ref` | **`-218.04 dB`** (`max_abs=3.275e-11`) | Bit-level match |
-| Null RMS delta vs baseline (`15 kHz, 2.0 FS`) | `ref` | **`-181.72 dB`** (`max_abs=5.153e-07`) | Rounding only |
+| Null RMS delta vs baseline (`1 kHz, 0.1 FS`) | `ref` | **`-218.04 dB`** (`max_abs=3.275e-11`, `-300.0 dB` on VM-B) | Bit-level match |
+| Null RMS delta vs baseline (`15 kHz, 2.0 FS`) | `ref` | **`-181.72 dB`** (`max_abs=5.153e-07`, `-300.0 dB` on VM-B) | Rounding only |
 | Stress suite `S1..S5` (`allocs/frees/nf/fails`) | `PASS` (`0/0/0/0`) | **`PASS` (`0/0/0/0`)** | Unchanged |
 | `S2` steady / max peak (`spike_db`) | `11.0022 / 11.0557` (`+0.04 dB`) | **`11.0022 / 11.0557` (`+0.04 dB`)** | Identical |
 | `S4` recovery null (`rms`) | `-41.83 dB` (`1.94405`) | **`-41.83 dB` (`1.94405`)** | Identical |
 
-Full `S6` budget check: **`19.0519 us/smp < 20.83 us/smp` (`91.45% < 100%` of 48 kHz single-core budget)**.
+Full `S6` budget check: **`~19.05–21.13 us/smp` (`91.45%–101.42%` of 48 kHz single-core budget `20.83 us/smp`)** — delivers a consistent **`~1.94×–2.08×`** speedup across AVX2 hosts, clearing `< 20.83 us/smp` on faster hosts (`19.0519 us/smp`) while sitting near the `100%` core boundary on slower VMs (`21.1288 us/smp`, `target_met=false`).
 
 ## 4. Minimal Patch Diff Plan (`gmk_dk_runtime.h` — NOT applied in S11a)
 
@@ -83,8 +83,8 @@ Full AVX2 helper bodies (`luFactor_col20_avx2<20>`, `luSolveCol20_N_avx2<17..20>
 +    alignas(32) double KmT20[20 * 20]{};
 +    alignas(32) double JluCol20[20 * 20]{};
 +    bool hasKmT20 = false;
-@@ -syncKmT
-     void syncKmT() noexcept {
+@@ -2465,1 +2465,11 @@
+     inline void syncKmT() noexcept {
 +#ifdef GMK_X64_AVX2
 +        hasKmT20 = false;
 +        if (hasAvx2 && nv >= 17 && nv <= 20) {
@@ -120,7 +120,7 @@ Full AVX2 helper bodies (`luFactor_col20_avx2<20>`, `luSolveCol20_N_avx2<17..20>
 +#ifdef GMK_X64_AVX2
 +            else if (hasKmT20) gemvT_col20_avx2(KmT20, cur.data(), nv, gtmp.data());
 +#endif
-             else gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+             } else gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
 ```
 
 ## 5. Follow-up / Non-CPU Notes
