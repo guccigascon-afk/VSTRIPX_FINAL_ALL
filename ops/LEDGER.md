@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T16:18Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `be9474f032e14f9a65af28e0dcb44951678e4cb0` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T19:44Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `5b4d0fb6242c57691fb971406450eb08420374c8` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -64,6 +64,7 @@
 | `#148` | `dc8763df` | rd(w11-t1): LA-2A closed-loop sidechain opto-feedback ngspice benchmark | Auto-synced on merge |
 | `#149` | `390e3489` | rd(w11-t3): VDLMU524 vari-mu dual-triode ngspice parity benchmark | Auto-synced on merge |
 | `#150` | `be9474f0` | rd(w11-t2): S13a Block Schur-Complement extreme-double & config guards | Auto-synced on merge |
+| `#151` | `5b4d0fb6` | feat(rd): W12-T1 SSL G-Bus stereo-linked feedforward VCA ngspice bench | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
