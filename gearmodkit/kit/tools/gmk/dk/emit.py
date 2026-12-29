@@ -12,7 +12,13 @@ from gmk.dk.symfold import fold_parallel_symmetry
 def dk_emit(net, opt):
     """dk emit <net> --models lib --map m --config NAME=SET[;NAME=SET..] --name ns --outdir DIR [--load ..] [--rs ..] --in A,B --out C,D [--no-sym-fold]
     -> DIR/<ns>_dk.h (one gmkdk::Config per switch configuration; pots stay live) + DIR/gmk_dk_runtime.h."""
-    import numpy as np
+    import math, numpy as np
+    try:
+        temp_c = float(opt.get('--temp') if opt.get('--temp') not in (None, '') else 27.0)
+    except ValueError:
+        sys.exit(f'FAIL dk emit --temp must be a number in C (> -273.15), got {opt.get("--temp")!r}')
+    if not math.isfinite(temp_c) or temp_c <= -273.15:
+        sys.exit(f'FAIL dk emit --temp must be finite and > -273.15 C, got {opt.get("--temp")!r}')
     cfgs = [c.split('=', 1) for c in opt['--config'].split(';') if c]
     outdir, ns_ = opt['--outdir'], opt['--name']
     if not outdir: sys.exit('FAIL dk emit needs --outdir DIR')
@@ -66,7 +72,7 @@ def dk_emit(net, opt):
             if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p)
             elif dv['kind'] == 'D':
                 import dk_engine as dk
-                is_eff, n_eff = dk.diode_is_at(p['IS'], p['N'], float(opt.get('--temp') or 27.0), p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
+                is_eff, n_eff = dk.diode_is_at(p['IS'], p['N'], temp_c, p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
                 kind, pv = 0, [is_eff, n_eff, p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
             elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
             elif dv['kind'] == 'M': kind, pv = 11, [p[k_] for k_ in ('KP', 'VTO', 'LAMBDA')] + [p.get('IS_BD', 0.0), p.get('N_BD', 1.0)]
