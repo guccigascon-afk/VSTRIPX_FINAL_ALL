@@ -148,7 +148,7 @@ def _collect_local_headers(src_path, include_dirs, visited=None, logical_name=No
     """Recursively hash contents of local `"..."` and in-include_dirs `<...>` headers keyed by relative logical path."""
     if visited is None:
         visited = set()
-    real = os.path.abspath(src_path)
+    real = os.path.realpath(src_path)
     if real in visited or not os.path.isfile(real):
         return []
     visited.add(real)
@@ -177,7 +177,7 @@ def cpp_build_key(compiler_id, flags, defs, src_path, include_dirs=()):
             src_bytes = None
     if src_bytes is not None:
         h.update(b'SRC:' + _sha256_bytes(src_bytes).encode('ascii') + b'\n')
-        visited = {os.path.abspath(src_path)}
+        visited = {os.path.realpath(src_path)}
         txt = src_bytes.decode('utf-8', errors='replace')
         hdrs = _resolve_cpp_includes(txt, os.path.dirname(os.path.abspath(src_path)), include_dirs, visited)
         for name, digest in sorted(hdrs):
@@ -235,16 +235,20 @@ def _key_lock(ns_dir, key):
     with open(lock_path, 'a+b') as lfh:
         if os.name == 'nt':
             import msvcrt
-            lfh.seek(0)
-            lfh.write(b'\0')
-            lfh.flush()
+            lfh.seek(0, os.SEEK_END)
+            if lfh.tell() == 0:
+                lfh.write(b'\0')
+                lfh.flush()
             lfh.seek(0)
             msvcrt.locking(lfh.fileno(), msvcrt.LK_LOCK, 1)
             try:
                 yield
             finally:
-                lfh.seek(0)
-                msvcrt.locking(lfh.fileno(), msvcrt.LK_UNLCK, 1)
+                try:
+                    lfh.seek(0)
+                    msvcrt.locking(lfh.fileno(), msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
         else:
             import fcntl
             fcntl.flock(lfh.fileno(), fcntl.LOCK_EX)
@@ -285,14 +289,16 @@ def put_dir(namespace, key, files):
     """
     if not enabled():
         return None
-    ns_dir = os.path.join(cache_root(), namespace)
-    os.makedirs(ns_dir, exist_ok=True)
-    final_dir = os.path.join(ns_dir, key)
-    if _ready_ok(final_dir):
-        return final_dir
-
-    tmp_dir = os.path.join(ns_dir, f'.tmp_{os.getpid()}_{threading.get_ident()}_{uuid.uuid4().hex[:8]}')
+    final_dir = None
+    tmp_dir = None
     try:
+        ns_dir = os.path.join(cache_root(), namespace)
+        os.makedirs(ns_dir, exist_ok=True)
+        final_dir = os.path.join(ns_dir, key)
+        if _ready_ok(final_dir):
+            return final_dir
+
+        tmp_dir = os.path.join(ns_dir, f'.tmp_{os.getpid()}_{threading.get_ident()}_{uuid.uuid4().hex[:8]}')
         os.makedirs(tmp_dir, exist_ok=False)
         manifest = {}
         for rel, val in files.items():
@@ -330,5 +336,6 @@ def put_dir(namespace, key, files):
             shutil.rmtree(tmp_dir, ignore_errors=True)
             return final_dir if _ready_ok(final_dir) else None
     except OSError:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-        return final_dir if _ready_ok(final_dir) else None
+        if tmp_dir is not None:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        return final_dir if (final_dir is not None and _ready_ok(final_dir)) else None

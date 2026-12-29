@@ -506,6 +506,68 @@ class TestGmkCache(unittest.TestCase):
             self.assertNotEqual(k_live_1, k_live_2)
             self.assertEqual(k_mut_1, k_mut_2)  # KILLED
 
+    def test_unwritable_or_file_cache_dir_degrades_gracefully(self):
+        # (a) GMK_CACHE_DIR points to an existing regular file
+        cache_file = os.path.join(self.td, 'not_a_dir')
+        with open(cache_file, 'wb') as fh:
+            fh.write(b'x')
+        os.environ['GMK_CACHE_DIR'] = cache_file
+        self.assertIsNone(gmk_cache.get_dir('unit', 'k_file'))
+        self.assertIsNone(gmk_cache.put_dir('unit', 'k_file', {'out.txt': b'hello'}))
+
+        # (b) GMK_CACHE_DIR under a 0o555 read-only directory (skip as root)
+        if hasattr(os, 'geteuid') and os.geteuid() == 0:
+            return
+        ro_parent = os.path.join(self.td, 'ro_parent')
+        os.makedirs(ro_parent)
+        os.chmod(ro_parent, 0o555)
+        try:
+            os.environ['GMK_CACHE_DIR'] = os.path.join(ro_parent, 'sub_cache')
+            self.assertIsNone(gmk_cache.get_dir('unit', 'k_ro'))
+            self.assertIsNone(gmk_cache.put_dir('unit', 'k_ro', {'out.txt': b'hello'}))
+        finally:
+            os.chmod(ro_parent, 0o755)
+
+    def test_windows_key_lock_does_not_grow_lock_file(self):
+        import types
+        calls = []
+
+        def fake_locking(fd, mode, nbytes):
+            calls.append((mode, nbytes))
+
+        fake_msvcrt = types.SimpleNamespace(LK_LOCK=1, LK_UNLCK=2, locking=fake_locking)
+        ns_dir = os.path.join(self.td, 'win_ns')
+        os.makedirs(ns_dir)
+        with mock.patch.dict(sys.modules, {'msvcrt': fake_msvcrt}), \
+             mock.patch.object(gmk_cache.os, 'name', 'nt'):
+            for _ in range(5):
+                with gmk_cache._key_lock(ns_dir, 'win_key'):
+                    pass
+        lock_files = [fn for fn in os.listdir(ns_dir) if fn.startswith('.lock_')]
+        self.assertEqual(len(lock_files), 1)
+        lock_size = os.path.getsize(os.path.join(ns_dir, lock_files[0]))
+        self.assertEqual(lock_size, 1, f'expected 1-byte lock file, got {lock_size} bytes')
+        self.assertEqual(len(calls), 10)  # 5 lock + 5 unlock
+
+    def test_symlink_cycle_terminates_via_realpath_without_duplicates(self):
+        cyc = os.path.join(self.td, 'cyc')
+        os.makedirs(cyc)
+        loop = os.path.join(cyc, 'loop')
+        try:
+            os.symlink('.', loop)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlink unsupported: {exc}')
+        a_h = os.path.join(cyc, 'a.h')
+        with open(a_h, 'w', encoding='utf-8') as fh:
+            fh.write('#include "loop/a.h"\nint a = 1;\n')
+        src = os.path.join(cyc, 's.cpp')
+        with open(src, 'w', encoding='utf-8') as fh:
+            fh.write('#include "a.h"\nint main(){return a;}\n')
+        items = gmk_cache._collect_local_headers(a_h, (cyc,))
+        self.assertEqual(len(items), 1, f'expected 1 header entry, got {len(items)}')
+        key = gmk_cache.cpp_build_key('g++', ['-O0'], (), src, (cyc,))
+        self.assertEqual(len(key), 64)
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0]], verbosity=2)
