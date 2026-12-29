@@ -1605,12 +1605,16 @@
         return false;
     }
 
+    // newtonN damps from iteration 12 on only in tube-only circuits. With any other device in the Model (or port block) the line search costs far more
+    // iterations than it saves and can fail: discrete_preamp at 48 kHz, 15 kHz 2.0 went from 0 to 1451 failed solves in 48000 samples.
+    bool tubesOnly() const noexcept { for (const auto& d : dev) if (d.kind != 4 && d.kind != 9) return false; return true; }
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
         int chordOnClamp = 0;
         for (int it = 1; it <= maxiter; ++it) {
-            const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
+            const bool useDamp = damped || (it >= 12 && tubesOnly());
+            const bool needJ = it == 1 || !luValid || useDamp || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
 #if defined(GMK_KMT_AVX2)
             if constexpr (N >= 1 && N <= 16) {
@@ -1657,10 +1661,10 @@
             for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];
             bool clamped = limit(vn.data(), v.data());
             double clampDelta = 0.0;
-            if (!damped && clamped) {
+            if (!useDamp && clamped) {
                 for (int q = 0; q < n; ++q) clampDelta = std::max(clampDelta, std::fabs((v[q] + dv[q]) - vn[q]));
             }
-            if (damped) {
+            if (useDamp) {
                 double rn = resid(p, vn.data()), lam = 1.0;
                 while (lam > 1e-4 && !(rn < rmax)) {
                     lam *= 0.5;
@@ -1705,7 +1709,7 @@
             }
             if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
             if (clamped) {
-                if (!damped && luValid && !windupChanged(it) && clampDelta <= 0.1 && (dmax <= 0.25 * prev || it == 1) && chordOnClamp < 2) {
+                if (!useDamp && luValid && !windupChanged(it) && clampDelta <= 0.1 && (dmax <= 0.25 * prev || it == 1) && chordOnClamp < 2) {
                     ++chordOnClamp;
                 } else {
                     luValid = false;
