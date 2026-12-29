@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T11:56Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `dd10ec46b60836648daf1e9aa36474c619b001e8` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T11:57Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `229daac7492bd66c63272e66124ad356d55b6e8c` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -54,6 +54,7 @@
 | `#138` | `1ee59b33` | rd(w7-t2): harden S13a Schur complement factorReducedLU & prepare guards | Auto-synced on merge |
 | `#139` | `45402730` | rd(w8-t1): close SSL G-Bus timing gaps R104, R105, R112 via live ngspice | Auto-synced on merge |
 | `#140` | `f97951e2` | rd(w8-t3): add LA-2A T4B and EQP-1A live ngspice verification bench | Auto-synced on merge |
+| `#141` | `229daac7` | rd(w8-t2): close 1176LN W2 device gaps (2N3707, T1_O12_BOUND, T2_5002_BOUND) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
