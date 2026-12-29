@@ -568,3 +568,4 @@ private:
         print('what each knob does, 0 -> 0.5 -> 1' + (f' (in config {c0})' if ';' in cfgs_str else '') + '; if one works backwards, compare HI and LO with the drawing:')
         for ln in knob_lines(net, opt, set0, knobs, knob_names): print(ln, flush=True)
     if not opt.get('--os'): print('dk bridge: no --os given = 8x, 2-4 times the CPU many circuits need: run `gmk.py os-pick` with the same options and bridge again with the --os it prints')
+
