@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T12:05Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `79cf6bf8e8a414e30375387be87a5193b63d786b` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T13:06Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `144711a566c06d0d08e1d18084c58b2d680f6523` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -56,6 +56,7 @@
 | `#140` | `f97951e2` | rd(w8-t3): add LA-2A T4B and EQP-1A live ngspice verification bench | Auto-synced on merge |
 | `#141` | `229daac7` | rd(w8-t2): close 1176LN W2 device gaps (2N3707, T1_O12_BOUND, T2_5002_BOUND) | Auto-synced on merge |
 | `#142` | `79cf6bf8` | feat(dk-rt): port AVX2 col20 LU/solve/gemvT for 17<=NV<=20 from S11a PR #126 | Auto-synced on merge |
+| `#143` | `144711a5` | rd(w8-t4): discrete_preamp AVX2 batched BJT squeeze + interleaved A/B bench | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
