@@ -11,7 +11,7 @@ usage:
       every fit: [--loss linear|soft_l1]   soft_l1 ignores a few badly digitized points; on clean data it raises the max error, so linear is the default
   python3 -I fit_curve.py opto   <r_i.csv> --name O_NAME --src SRC_ID [--off <t.csv>] [--on <t.csv>] [--led <v_i.csv>] [--verify-spice]      LED + LDR; --off/--on: resistance after the LED goes off/on
   python3 -I fit_curve.py sanitize <tube.sub|.lib|.inc> --out <FILE|->     (public PSpice/LTspice tube .SUBCKT -> plain ngspice syntax)
-  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|vca|ota|opto|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
+  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|vca|ota|opto|triode|pentode|opamp [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
       every fit and verify: [--ia-min AMP]   points measured below AMP are dropped and counted (a tracer that prints 0.01 mA steps says nothing at 0.01 mA).
       Without it only points printed as 0 are dropped. verify still FAILs when the card is far from a dropped reading, and evidence made with
       readings left out by --ia-min does not give VERIFIED.
@@ -23,6 +23,7 @@ CSV columns (header/comments ignored; `,` `;` or tab between columns, `1,5` deci
   opto         : i_a, r_ohm             (LED current; a row with 0 A = dark)   --off / --on: i_a, t_s, r_ohm
   vca          : vin_v, ec_v, iout_a
   ota          : vid_v, vabc_v, iout_a
+  opamp        : vid_v, vsup_v, vout_v
   triode       : vg_v, va_v, ia_a
   triode --gm  : va_v, ia_a, gm_s, mu   (Gm and mu graph vs plate current; fitted together with the plate lines)
   pentode      : vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma
@@ -47,6 +48,7 @@ _CSV_SCHEMAS = {
     'jfet': 'vgs_v, vds_v, id_a',
     'vca': 'vin_v, ec_v, iout_a',
     'ota': 'vid_v, vabc_v, iout_a',
+    'opamp': 'vid_v, vsup_v, vout_v',
     'triode': 'vg_v, va_v, ia_a',
     'opto': 'i_a, r_ohm  (times: i_a, t_s, r_ohm)',
     'pentode': 'vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma (filters quantity==Ia, converts mA->A)',
@@ -1129,6 +1131,28 @@ def _build_verify_deck(td, kind, model_card, model_name, data, pol):
             ctrl_lines += [f'alter VIP = {vid:g}', f'alter VABC = {vabc:g}', 'op', 'wrdata ver_out.txt i(VOUT)', 'destroy all']
             eval_meta.append((f'Vid={vid:g},Vabc={vabc:g}', im, None))
         return hdr_lines, ctrl_lines, eval_meta, 1
+    if kind == 'opamp':
+        import dk_engine as _dk
+        _, op = _load_model_card(td, model_card, model_name, _dk.OPAMP_DEF)
+        a0, gbw, vhr, sr = op['A0'], op['GBW'], op['VHR'], op['SR']
+        vsl = sr * a0 / (2.0 * math.pi * gbw)
+        for row in data:
+            vsup = row[1]
+            if not (math.isfinite(vsup) and vsup > vhr):
+                sys.exit(f'FAIL curve-check: opamp Vsup={vsup:g} V must be finite and exceed VHR={vhr:g} V')
+        hdr_lines = [
+            'VIP ip 0 0',
+            'VSUP vsup 0 15',
+            f'B1 0 op_i I={{({vsl:g} * tanh({a0:g} * V(ip,0) / {vsl:g}) - ({vsl:g} / ({_dk.AW_OVER:g} * (V(vsup,0) - {vhr:g}))) * (uramp(V(op_i) - {_dk.AW_SPAN:g} * (V(vsup,0) - {vhr:g})) - uramp(-{_dk.AW_SPAN:g} * (V(vsup,0) - {vhr:g}) - V(op_i)))) / {a0:g}}}',
+            f'R1_i op_i 0 {a0:g}',
+            f'B1_out out 0 V={{(V(vsup,0) - {vhr:g}) * tanh(V(op_i) / (V(vsup,0) - {vhr:g}))}}',
+            'R1_out out 0 1e6',
+        ]
+        for row in data:
+            vid, vsup, vout_m = row[0], row[1], row[2]
+            ctrl_lines += [f'alter VIP = {vid:g}', f'alter VSUP = {vsup:g}', 'op', 'wrdata ver_out.txt v(out)', 'destroy all']
+            eval_meta.append((f'Vid={vid:g},Vsup={vsup:g}', vout_m, None))
+        return hdr_lines, ctrl_lines, eval_meta, 1
     import dk_engine as _dk
     def ia_expr(name):
         _, tp = _load_model_card(td, model_card, name, _dk.TRIODE_DEF)
@@ -1261,7 +1285,8 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             if mat.shape != (len(eval_meta), exp_cols):              # a point that does not converge writes no row: the rows left cannot be tied to their points
                 print(f'# ngspice wrote {mat.shape[0]} of {len(eval_meta)} points: {(r.stderr or r.stdout).strip()[-200:]}')
                 mat = np.full((len(eval_meta), exp_cols), np.nan)
-            for (pt_lbl, meas, ibm), i_row in zip(eval_meta, -mat):       # i(V) flows into the + terminal: device current = -i(V)
+            eval_mat = mat if kind == 'opamp' else -mat
+            for (pt_lbl, meas, ibm), i_row in zip(eval_meta, eval_mat):       # i(V) flows into the + terminal: device current = -i(V); opamp reads v(out) directly
                 has_hfe = (kind == 'bjt' and ibm is not None and abs(ibm) > 0)
                 val, ib_val = float(i_row[0]), float(i_row[-1])
                 hfe_info = None
@@ -1294,7 +1319,8 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
         tol = lambda r: max(2 * step if math.isfinite(step) else 0.0, 0.01 * small, ia_min if ia_min is not None and r[1] else 0.0)      # what a left-out reading can be off by
         wrong = [r for r in low if abs(r[2] - r[1]) > tol(r)]
         if wrong:
-            print(f'FAIL curve-check: {len(wrong)} dropped point(s) far from the card, e.g. {wrong[0][0]}: measured {wrong[0][1]:.3g} A, card {wrong[0][2]:.3g} A, allowed difference {tol(wrong[0]):.3g} A')
+            unit = 'V' if kind == 'opamp' else 'A'
+            print(f'FAIL curve-check: {len(wrong)} dropped point(s) far from the card, e.g. {wrong[0][0]}: measured {wrong[0][1]:.3g} {unit}, card {wrong[0][2]:.3g} {unit}, allowed difference {tol(wrong[0]):.3g} {unit}')
             return False
         need = 5 if kind == 'opto' else min(5, n_all) if not low else 5 if any(r[1] for r in low) else 4             # `0,0` beside 4 real points is no reason to refuse a table
         if len(rows_out) < need:
@@ -1385,6 +1411,9 @@ def main():
         _refuse_by_eye(csv_p)
         cards = _dk.parse_models(lib_p)
         k_arg = opt['--kind']; parts = mname.upper().split('+')
+        _verify_kinds = ('diode', 'zener', 'bjt', 'jfet', 'vca', 'ota', 'opto', 'triode', 'pentode', 'opamp')
+        if k_arg not in _verify_kinds:
+            sys.exit(f'FAIL unsupported --kind {k_arg!r} (expected {"|".join(_verify_kinds)})')
         if len(parts) > 1 and k_arg not in ('triode', 'zener'): sys.exit(f'FAIL {mname}: only triode and zener sections can be added up, not --kind {k_arg}')
         for n in parts:
             if n not in cards: sys.exit(f'FAIL {n} not found in {lib_p}')
