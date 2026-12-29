@@ -105,3 +105,34 @@ Remediated Verifier findings before `dk_rt/` port strictly inside `gearmodkit/rd
 3. **Low / Hygiene:** Removed hardcoded machine-local path literals from `FINDINGS.md` lines 3 and 9 (now repo-relative; zero home, temp, file-URI, or workspace-root path literals).
 4. **TDD negative regression tests:** Added `test_04_w7_t2_hardening_negative_probes` (ASan/UBSan/LSan `-Wall -Wextra -Werror` probe covering singular/NaN/subnormal partial `factorReducedLU` failures and re-prepare with `nv=65`, `nv=-1`, `M=0`, `ns=-1`, invalid `kind`, `fs=0`, and OOB `d.k`) and `test_05_findings_no_local_paths` in `test_s13a_schur_complement.py`.
 
+## 6. W11-T2 Extreme-Double & Config Overflow Hardening (`rd/w11-s13a-schur-extreme-guards`, Base SHA `bc246a1f755ed37a12619fd21933a7d1373f602f`)
+
+Completes the S13a/b/c extreme-double & config overflow hardening trifecta strictly inside `gearmodkit/rd/s13a_schur_complement/*` with zero behavioral change on normal physical operating ranges.
+
+### TDD RED Evidence (Before Hardening)
+Running `test_06_w11_t2_extreme_double_and_config_guards` under `-O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer` failed (`rc=1`, `Ran 1 test in 52.983s`) with:
+- `setTheta(NaN/+Inf/-Inf/-1)` accepted
+- `setResidualTol(NaN/+Inf/-1/0)` accepted
+- `fs_1e308`, `fs_dmax2`, `fs_subnormal`: `prepare()` returned `true`
+- `gshift_nan`, `gshift_inf`: stale state left after failed `prepare()`
+- `dcOutSubtract_nan`: `prepare()` returned `true`
+- `G0_nan`: stale state left after failed `prepare()`
+- `G0_1e308`: `prepare()` returned `true`
+- `ERROR: AddressSanitizer: heap-buffer-overflow` in `SchurBlockSolver<32>::assembleG()` (`schur_block_solver.h:744`) from out-of-bounds `G0` triplet index (`r=2` when `M=2`).
+
+### Hardening Changes (`schur_block_solver.h`)
+1. **Validated setters:** `setTheta()` accepts only finite `theta >= 0.0`; `setResidualTol()` accepts only finite `tol > 0.0`.
+2. **Full `prepare()` validation & fail-closed reset:** Rejects `sampleRate` outside `[1e-12, 1e12]` or overflowing `2.0 * sampleRate`, non-finite or `|v| >= 1e150` config scalars (`gshift`, `dcOutSubtract`) and matrix triplets (`G0`, `U`, `Q`, `Nv`, `Ni`, `bu`, `bdc`, `d`), out-of-bounds triplet/pot indices, non-positive/non-finite `pot.tot` or `potx`, and degenerate device parameters (`kind` 0/1/2/3 including `IS < 1e-300`, non-positive `N`/`BF`/`BR`/`NF`/`NR`/`ls`/`L`, and non-finite derived constants `d.c`, `vcrit_`, `curv_`, `invScale_`). Also calls `resetInvalidState()` when `solveDC()` returns `false`.
+3. **Fail-closed factorization & Schur setup:** `factorSolve()`, `rebuild()`, and `refreshJFull()` return `bool`, clear valid flags (`luValid_ = false`) on entry, reject non-finite or subnormal (`< 1e-30`) pivots/multipliers/outputs. `solveDC()` and `buildSchurDC()` verify finiteness of all derived matrices before setting `schurReady = true`.
+4. **Audio-path extreme-double guards:** `processFullNewton()` fails closed immediately when `pin_` overflows to non-finite (preventing Newton thrashing and `vprev_`/`vpp_` mutation). `solveFullPorts()` guards cubic extrapolation with `std::isfinite` fallback to `v_`. `solveReducedLU()` checks `jredLuValid_` and `na` bounds.
+
+### TDD GREEN & Full Gate Verification (`rc=0`)
+- `python3 -I gearmodkit/rd/s13a_schur_complement/test_s13a_schur_complement.py dummy_gmk_path`: **`rc=0`** (`Ran 7 tests in 295.696s`, `OK`)
+  - `worst_null_db = -136.16 dB` (bit-exact vs baseline)
+  - `inactive_guard_null_db = -136.97 dB`, `schur_strong_null_db = -134.77 dB`, `linear_fast_path_null_db = -204.32 dB`
+  - `rt_allocs = 0`, `nan_inf_count = 0`
+  - Gate 1 ASan/UBSan/LSan (`test_02`, `test_04`, `test_06`): `rc=0`, 0 errors, 0 leaks, 0 UB
+  - Gate 3 mutation proof: **`3/3` killed** (`survivors=[]`)
+- `python3 -I gearmodkit/kit/tests/test_selftest_contract.py`: **`rc=0`** (`Ran 2 tests`, `OK`)
+- `python3 -I gearmodkit/kit/tests/test_slim_portable.py`: **`rc=0`** (`PASS`)
+- `python3 -W error::ResourceWarning -m unittest gearmodkit/kit/tests/test_no_unclosed_files.py`: **`rc=0`** (`Ran 15 tests`, `OK`)
