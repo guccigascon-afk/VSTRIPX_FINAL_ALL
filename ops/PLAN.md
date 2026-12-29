@@ -1,12 +1,12 @@
 # GMK Execution Plan — 100% NO-CLAUDE FULL OPERATION (`feat/v1-kit-and-vstripx`)
 
-- **Base HEAD:** `e61a55ff8385da40b94cf972dc2ad7d109a500eb` (`VERSION 0.16.32`)
+- **Base HEAD:** `3fb7097a26928b2e1bd3455813d37d9eebbc411b` (after PR `#155` `319ecedc`, `VERSION 0.16.32`; prior baseline `e61a55ff8385da40b94cf972dc2ad7d109a500eb`)
 - **System of Record:** `ops/ZERO_DROP_MASTER_LEDGER.md` (45-row 126p forensic audit), `ops/PLAN.md`, `ops/LEDGER.md`, Issue `#62` (`<!-- GMK_STATE_V1 -->`).
-- **Mode:** **100% NO-CLAUDE AUTONOMOUS** (Claude OFF — zero `[TO:CLAUDE]` tags).
+- **Mode:** **EXTREME OPERATIONAL PHASE — 100% KIT-ONLY, 100% NO-CLAUDE AUTONOMOUS** (Claude OFF — zero Claude dispatch tags; DO NOT build unrequested plain VST3 plugins; `gmk-gears` FROZEN; zero new LA-2A/Pultec R&D tasks).
 - **Large-File Policy (Zero-Excuse):**
   - `gmk_dk_runtime.h` (`305,938 B`): **NEVER push manually** — `.github/workflows/manifest.yml` (`1309f742`) auto-rebuilds `gmk_dk_runtime.h` + `MANIFEST` on push to `feat/v1-kit-and-vstripx` touching `gearmodkit/kit/**`.
   - `<= 60 KB`: `push_files` or `create_or_update_file`.
-  - `60–100 KB` (`tools.tsv` `68,255 B`, `USER_PROMPTS.md` `51,821 B`): single-file `create_or_update_file` + mandatory post-push SHA-256 & line-count verify.
+  - `60–100 KB` (`tools.tsv` `72,271 B`, `CHANGELOG.md` `95,090 B`, `USER_PROMPTS.md` `51,821 B`): single-file `create_or_update_file` + mandatory post-push SHA-256 & line-count verify.
   - `> 100 KB` (`AGENT_ERRORS.md` `105,802 B`, `selftest.py` `141,444 B`): rotate/split (`< 80 KB`), Antigravity local `git push`, or GitHub Web UI / Stagehand `setInputFiles` (25 MiB limit).
 
 ## Completed Gates
@@ -25,9 +25,19 @@
   - **PR `#118`** (`ed0f568d` — `S10` runtime): `EC1+EC5` AVX2 `luSolve1Col` + `EC7` `resetStatesToDC()` fix.
   - **PR `#120`** (`e61a55ff` — `S11c`, `E-12`): `jfet_cs` lower `C2` `10u->1u` for `<= -40 dB` S4 DC recovery.
 
+- **Merged `#115` & `#121`–`#155` (DONE — 35 PRs post-`#120`, 47 unique merged PRs in `#107`–`#155`; `#119` superseded by `#124`; Wave 12 3/3 COMPLETE):**
+  - **Wave 5 / S8b–S14 Closure:** PR `#121` (`aef0703d` `S8b` SoundSkulptor 57 TODO + 28 SKIM -> 0/0), PR `#122` (`3859bbd5` `S9` `ec6_batch6` + S5 tools + `EF86`), PR `#123` (`9140edbc` `S14` `ledger-sync` schema test), PR `#124` (`542f7e16` `S11b` SSL G-Bus pot smoother/slew, supersedes `#119`), PR `#125` (`fa04b2b3` `S12a` `6AS6`/`5725` pin 7 audit), PR `#115` (`3b29bf31` `S12c` `OPAMP` `CURVE_TYPES`), PR `#126` (`c4c5c4e9` `S11a` `discrete_preamp` root-cause), PR `#127` (`e6fef9d0` `S13b` Chan hysteresis), PR `#128` (`58886846` `S13c` MOSFET DK nodal), PR `#129` (`319464fc` `S13a` Schur block solver), PR `#130` (`12948cb5` `W5-PR-A1` `test_p21b_p1_p2_simd.py`), PR `#131` (`39fe5041` 14 soul-fuzz evidence files), PR `#132` (`573674a9` `START_HERE.md`), PR `#133` (`533a3b73` `dk_rt` P3 `chordOnClamp`).
+  - **Waves 6–12 R&D + Runtime Ports (`#134`–`#153`):** PR `#134` (`ea3aa48d` `W6-T2` 1176LN 11/11 sources), PR `#135` (`adf9f4ca` `W6-T1` tube 96kHz 15kHz profile), PR `#136` (`24d0b802` `W7-T3` SSL G-Bus S0-S2), PR `#137` (`0b89b9bb` `W7-T1` S13c NaN guards), PR `#138` (`1ee59b33` `W7-T2` S13a guards), PR `#139` (`45402730` `W8-T1` SSL timing), PR `#140` (`f97951e2` `W8-T3` LA-2A/EQP-1A bench), PR `#141` (`229daac7` `W8-T2` 1176LN W2 gaps), PR `#142` (`79cf6bf8` `dk_rt` AVX2 `col20`), PR `#143` (`144711a5` `W8-T4` `discrete_preamp` squeeze), PR `#144` (`4bd61a44` `W9-T1` `12BH7A`/`6AQ5A`), PR `#145` (`1738d930` `W9-T3` S13c overflow guards), PR `#146` (`d9a1484d` `W10-T3` LA-2A chain), PR `#147` (`18a372ec` `W10-T1` S13b Chan guards), PR `#148` (`dc8763df` `W11-T1` LA-2A closed-loop), PR `#149` (`390e3489` `W11-T3` VDLMU524 vari-mu), PR `#150` (`be9474f0` `W11-T2` S13a extreme guards), PR `#151` (`5b4d0fb6` `W12-T1` SSL G-Bus stereo VCA), PR `#153` (`d10cfeb9` `W12-T3` Rude Tube stale-state `reset()`), PR `#152` (`353cca9f` `W12-T2` Chan DC-bias sub-step), PR `#155` (`319ecedc` `W13-T2` MOSFET DK extreme-double guards).
+
 ## Active Open PRs (In-Flight CI / Audit)
-- **PR `#115`** — Open (in flight).
-- **PR `#119`** — Open (in flight).
+- **PR `#115`** — **MERGED** (`3b29bf31`, historical note preserved).
+- **PR `#119`** — **SUPERSEDED** by merged PR `#124` (`542f7e16`, historical note preserved).
+- **PR `#152`** — **MERGED** (`353cca9f`, historical note preserved).
+- **PR `#155`** — **MERGED** (`319ecedc`, historical note preserved).
+- **PR `#154`** (`rd/w13-mp573-t2-sat-vbbe-sweep` @ `34a2a118`, Factory `W13-T1`) — **OPEN** (`3/3 CI GREEN` + `[AUDIT-GO]`, ready for Board 3a merge).
+- **PR `#156`** (`rd/w9-eqp1a-pultec-s1-lcr` @ `49e43097`, Factory `W9-T2` final archive) — **OPEN** (`[AUDIT-GO]`, CI re-triggered, `2/3 GREEN`).
+- **PR `#157`** (`feat/w6-t1-usedamp-newton` @ `9ebe1a4a`, Antigravity `AG-P1`) — **BLOCKED (`NO-GO`)**: `selftest` CI red; ungated `useDamp` breaks BJT `discrete_preamp` (`NV=18`, `1,451` failed solves) & `test_avx2_col20.py` — needs `tubeOnly` gate fix.
+- **PR `#158`** (`kit/w14-python-dk-core-gaps` @ `d9dd1304`, Factory `W14-T2`), **PR `#159`** (`kit/w14-arsenal-licenses-and-doctor` @ `85e7887e`, Factory `W14-T1`), **PR `#160`** (`kit/w14-models-and-digitize-ear` @ `7a821a55`, Factory `W14-T3`) — **OPEN** (Wave 14 KIT-ONLY, in CI / Aide pre-audit).
 - **PR `#71`** (`wip/exam-1176` @ `124a57dd`) — **OBSOLETE** (close once `S10` nonlinear `Q8` PR opens).
 - **PR `#2`** (`feat/v1-kit-and-vstripx` -> `main`) — **PROTECTED** integration PR (hold for final human approval after `S1`–`S14`).
 
@@ -41,6 +51,13 @@
 7. **`S12a` (Factory) & `S12b`/`S12c` (Antigravity):** `S12b` (`Hypothesis` non-pytest, `F-04`) **DONE** via PR `#114` (`e00ea0e0`). Remaining: `6AS6 pin 7` verification (`F-01`, `S12a`) and `CURVE_TYPES` (`OPAMP`/`MOSFET` + `test_coverage_matrix.py`, `F-05`, `S12c`).
 8. **`S13a`/`S13b`/`S13c` (Antigravity, `rd/*`):** `Schur` 32–64 smp (`F-03`), `Chan` hysteresis `dk` (`F-06`), `MOSFET` `dk` nodal (`F-07`).
 9. **`S14` (Antigravity + Board2b):** `.github/workflows/ledger-sync.yml` (`A-04`) **DONE** via PR `#113` (`278e4171`); schema synced in this update. Remaining: delete stray `docs/ops-system-of-record` (`A-02`), close PR `#71` after `S10` (`G-01`). Final human merge of protected PR `#2` (`G-02`) after `S1`–`S14` pass.
+
+## Extreme Operational Phase — 100% KIT-ONLY Active Queue (Pre-2027 Sprint, Synced `3fb7097a`)
+- **Zero-Drop Sweep Verified (`2026-12-30`):** `kit/tools/gmk/cache.py:1-268` (`AG-P2` core), all 8/8 Wave 3 Python DK items, all 6/6 Wave 3/5 Models & Tools, and `doctor --arsenal` (`admin.py:131-151`) are **ALREADY PRESENT** on `3fb7097a`.
+- **Board 3a 5 Pre-Flight Landmine Gates (mandatory on all Kit/Runtime PRs):** (1) `MAX_ZIP <= 5_000_000 B` budget reported in every `[AUDIT-GO]`/`[AIDE-PREAUDIT]` (alert `>= 4.5 MB`); (2) Windows MSVC vs GCC 12 portability in `dk_rt/*`; (3) `AG-P2` hardening tests (8-worker `ProcessPoolExecutor` race + 1-byte `gmk_dk_runtime.h` invalidation + `GMK_NO_CACHE=1` parity); (4) Python/C++ enum lock (`GMK_DEV_MASK 0x7FFu->0xFFFu`, `dk/setup.py` `RPAR` strictly in `AG-P5`); (5) unified `reset()` contract (`AG-P3` + `Model::resetStatesToDC()` + Chan hooks in `AG-P5`).
+- **Track A — Antigravity Devbox (`dk_rt/*`, `gmk_dk_runtime.h`, `MANIFEST`):** `AG-P1` (PR `#157` BLOCKED — fix `tubeOnly` gate first) → `AG-P2` (Landmine #3 hardening tests only; `cache.py` already in kit) → chain `AG-P3` (`reset()` guard `#153`) → `AG-P4` (`W8-T4` `#143`) → `AG-P5` (`S13b` Chan + `#147`/`#152`) → `AG-P6` (`S13c` MOSFET `#128`/`#137`/`#145`) → `AG-P7` (`S13a` Schur `#129`/`#138`/`#150`).
+- **Track B — Factory Swarm (`:15`, 100% KIT-ONLY, `0` `dk_rt/*`, `0` LA-2A/Pultec, `0` plain VST3):** `#155` merged; `#154`/`#156` & Wave 14 KIT-ONLY `#158`–`#160` open; **`[DROP:W13-T3]`**; next promote real unassigned `rd/` models/tools into `kit/` (`12BH7A`/`6AQ5A`, `2N3707`, `6BC8`/`ECC189`, `vstrix_shared_os`, `vstripx_stress`, `vdlmu524_2koren`) + close remaining `T6` `tools.tsv` (`NeuralAmpModelerCore` L207, `Apify MCP` L22, remove banned `aliasingMeasurement` probe from `admin.py:134,144`).
+- **Track C — Board 3a (`:00`/`:30` Gatekeeper) & Aide (`:45` Zero-Drop Sweep / Pre-Audit / Ops Sync):** Maintain zero-drop parity, pre-audit open PRs, sync `ops/*` + `docs/*`, and close remaining hygiene (`test_sync_ledger.py` drift, `test_ec6_dossier.py:160` bare `unittest.main()`).
 
 ## 1. Mục tiêu gốc (North Star)
 Xây **1 công xưởng white-box analog modeling + kho vũ khí (Arsenal) tái sử dụng cho mọi gear về sau**, không dựng tay từng plugin riêng lẻ:

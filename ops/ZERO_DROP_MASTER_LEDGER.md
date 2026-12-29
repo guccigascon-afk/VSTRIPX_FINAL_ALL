@@ -71,3 +71,16 @@
 | F-07 | 22, 25, 62 | `MOSFET` `dk` nodal model | **DROPPED -> ASSIGNED** | `S13c` (Antigravity) |
 | G-01 | 62, 120 | Close obsolete PR `#71` (`wip/exam-1176`) -> point to `rd/carbon-1176-hf-all` | OBSOLETE | `S14` (after `S10` PR opens) |
 | G-02 | 62, 120 | PR `#2` (`feat/v1-kit-and-vstripx` -> `main`, PROTECTED) | DISPATCHED | Final human approval after `S1`–`S14` |
+---
+
+## 3. Sync Addendum — Extreme Operational Phase (`2026-12-30`, HEAD `3fb7097a`, 100% KIT-ONLY)
+
+*(Zero historical rows deleted above; this addendum records live verified closures from PRs `#107`–`#155` and active pre-2027 Kit gaps.)*
+
+- **Closed since baseline (`PRs #107`–`#155`, 47 unique merged PRs incl. `#155` `319ecedc`; `#119` superseded by `#124`; Wave 12 3/3 COMPLETE):**
+  - `A-02` (`docs/ops-system-of-record` deleted on `origin`), `A-04` (`#113` `278e4171` + `#123` `9140edbc`), `A-05` (`#107` `0c1b223f`), `A-06`/`A-07`/`D-01`–`D-04`/`D-06` (`#109` `6153f43b`), `B-01` (`#116` `839500af`), `C-01`/`C-04` (`#110` `c2a92b60`), `C-02`/`C-03` (`#121` `aef0703d`, `0` plain TODO / `0` SKIM; 1 `IMAGE_TODO` at L54), `D-05`/`D-07`/`E-06`/`F-02` (`#122` `3859bbd5`), `E-04` (`#111` `73d63b62`), `E-07` (`#108` `b61775c9` + `#112` `123d18fd`), `E-09` (`#118` `ed0f568d`), `E-10` (`#126`/`#142`/`#143`), `E-11` (`#124` `542f7e16`), `E-12` (`#120` `e61a55ff`), `F-01` (`#125` `fa04b2b3`), `F-03` (`#129`/`#138`/`#150` in `rd/`), `F-04` (`#114` `e00ea0e0`), `F-05` (`#115` `3b29bf31`), `F-06` (`#127`/`#147`/`#152` in `rd/`), `F-07` (`#128`/`#137`/`#145`/`#155` in `rd/`).
+- **Still Open from 45-Row Ledger:** `E-13` (`S10` nonlinear `Q8` + `check --release`), `G-01` (close obsolete `PR #71` after `S10`), `G-02` (final human approval of protected `PR #2`).
+- **Live Kit Promotion & Hygiene Gaps (`3fb7097a` Zero-Drop Deep Sweep):**
+  - **Already DONE in `kit/` (do NOT redo):** `cache.py` core (`AG-P2` only needs Landmine #3 stress/invalidation hardening tests), all 8/8 Wave 3 Python DK items, all 6/6 Wave 3/5 Models & Tools, `doctor --arsenal` (`admin.py`).
+  - **Pending Antigravity `dk_rt/*` Promotions:** `AG-P1` (PR `#157` BLOCKED: needs `tubeOnly` gate fix for BJT `discrete_preamp` / `test_avx2_col20.py`), `AG-P2` (Landmine #3 hardening tests), `AG-P3` (`#153` `reset()` guard), `AG-P4` (`#143` preamp squeeze), `AG-P5` (`S13b` Chan + `#147`/`#152`), `AG-P6` (`S13c` MOSFET), `AG-P7` (`S13a` Schur).
+  - **Pending Unassigned `rd/` -> `kit/` & Hygiene Items (for Factory `W14` / Aide):** Promote proven `rd/` models (`12BH7A`/`6AQ5A`, `2N3707`, `6BC8`/`ECC189`) into `audio_std.lib`; promote `vstrix_shared_os` / `vstripx_stress` / `vdlmu524_2koren`; audit `NeuralAmpModelerCore` (`tools.tsv:207`) & `Apify MCP` (`tools.tsv:22`); remove banned `aliasingMeasurement` probe from `admin.py:134,144`; fix `test_ec6_dossier.py:160` bare `unittest.main()`; fix `ops/LEDGER.md` sync drift (`test_sync_ledger.py:447`).
