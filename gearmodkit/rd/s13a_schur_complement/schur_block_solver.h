@@ -82,6 +82,23 @@ public:
     // complement matrices, and preallocates all fixed working buffers so the
     // audio path performs 0 heap allocations.
     bool prepare(const gmkdk::Config& c, double sampleRate, const double* potx = nullptr) {
+        resetInvalidState();
+        stats = SchurBlockStats{};
+
+        if (!c.stages.empty() || c.hasEc || c.nv < 0 || c.nv > kMaxActivePorts ||
+            c.M <= 0 || c.ns < 0 || !std::isfinite(sampleRate) || sampleRate <= 0.0) {
+            return false;
+        }
+        for (const auto& d : c.dev) {
+            if (d.kind != 0 && d.kind != 1 && d.kind != 2 && d.kind != 3) {
+                return false;
+            }
+            const int portSpan = (d.kind == 1 || d.kind == 3) ? 2 : 1;
+            if (d.k < 0 || d.k + portSpan > c.nv) {
+                return false;
+            }
+        }
+
         cfg = &c;
         fs = sampleRate;
         M = c.M;
@@ -89,21 +106,9 @@ public:
         nv = c.nv;
         nr = 2 + ns + nv;
         supported_ = true;
-        dcok = false;
-        schurReady = false;
-        stats = SchurBlockStats{};
-
-        if (!c.stages.empty() || c.hasEc || nv < 0 || nv > kMaxActivePorts || M <= 0) {
-            supported_ = false;
-            return false;
-        }
 
         dev_ = c.dev;
         for (auto& d : dev_) {
-            if (d.kind != 0 && d.kind != 1 && d.kind != 2 && d.kind != 3) {
-                supported_ = false;
-                return false;
-            }
             if (d.kind == 1) {
                 const double* p = d.p;
                 const double vt = gmkdk::VT;
@@ -324,12 +329,15 @@ public:
         }
         for (int ci = 0; ci < kMaxCore; ++ci) xPrev_[size_t(ci)] = 0.0;
         luValid_ = false;
+        jfOk_ = false;
+        jredLuValid_ = false;
         curOk_ = false;
     }
 
     // Process an arbitrary-length buffer split into chunks of at most BlockSize (32 or 64).
     // Strictly RT-safe: 0 heap allocations.
     void processBuffer(const double* in, double* out, int nSamples) noexcept {
+        if (!in || !out || nSamples <= 0) return;
         int off = 0;
         while (off < nSamples) {
             const int len = std::min(BlockSize, nSamples - off);
@@ -340,7 +348,16 @@ public:
 
     // Process one block of length 1 <= len <= BlockSize (0 heap allocations).
     void processBlock(const double* in, double* out, int len) noexcept {
-        if (!schurReady || len <= 0 || len > BlockSize) {
+        if (!in || !out || len <= 0) return;
+        if (!dcok || !supported_ || !cfg || M <= 0) {
+            for (int n = 0; n < len; ++n) {
+                out[n] = 0.0;
+                ++stats.fails;
+                ++stats.samples;
+            }
+            return;
+        }
+        if (!schurReady || len > BlockSize) {
             for (int n = 0; n < len; ++n) out[n] = processFullNewton(in[n]);
             return;
         }
@@ -597,6 +614,11 @@ public:
 
     // Full-port Newton fallback (exact DK nonlinear solver using solver's own state)
     double processFullNewton(double u) noexcept {
+        if (!dcok || !supported_ || !cfg || M <= 0) {
+            ++stats.fails;
+            ++stats.samples;
+            return 0.0;
+        }
         if (!std::isfinite(u)) {
             ++stats.nonFinite;
             ++stats.fails;
@@ -634,6 +656,41 @@ public:
     }
 
 private:
+    void resetInvalidState() noexcept {
+        cfg = nullptr;
+        M = 0;
+        ns = 0;
+        nv = 0;
+        nr = 0;
+        fs = 0.0;
+        K = 0.0;
+        dcok = false;
+        schurReady = false;
+        supported_ = false;
+        luValid_ = false;
+        jfOk_ = false;
+        jredLuValid_ = false;
+        curOk_ = false;
+        keepWait_ = 0;
+        keepBack_ = 1;
+        ncore_ = 0;
+        Du_ = 0.0;
+        Ddc_ = 0.0;
+        ydc_ = 0.0;
+        Dlin_ = 0.0;
+        dev_.clear();
+        devdc_.clear();
+        s_.clear();
+        s2_.clear();
+        sdc_.clear();
+        v_.clear();
+        vdc_.clear();
+        vn_.clear();
+        vprev_.clear();
+        vpp_.clear();
+        vsave_.clear();
+    }
+
     double theta_ = gmkdk::kActiveTheta; // 0.35 * Vt (~9 mV), matches Model::kActiveTheta
     double residTol_ = kDefaultResidualTol;
     bool checkInactiveNl_ = true;
@@ -1525,12 +1582,16 @@ private:
 
     // Factor na x na reduced Jacobian into JredLu_/jredPiv_/jredInvd_ (zero heap allocs)
     bool factorReducedLU(int na) noexcept {
-        const size_t nas = size_t(na);
+        jredLuValid_ = false;
+        const size_t nas = (na > 0) ? size_t(na) : 0;
+        if (na <= 0 || na > nv || nas * nas > JredLu_.size()) return false;
         for (int k = 0; k < na; ++k) {
             int pv = k;
             double best = std::fabs(JredLu_[size_t(k) * nas + size_t(k)]);
+            if (!std::isfinite(best)) return false;
             for (int i = k + 1; i < na; ++i) {
                 const double av = std::fabs(JredLu_[size_t(i) * nas + size_t(k)]);
+                if (!std::isfinite(av)) return false;
                 if (av > best) { best = av; pv = i; }
             }
             if (best < 1e-30 || !std::isfinite(best)) return false;
@@ -1539,13 +1600,18 @@ private:
                 for (int j = 0; j < na; ++j) std::swap(JredLu_[size_t(k) * nas + size_t(j)], JredLu_[size_t(pv) * nas + size_t(j)]);
             }
             const double inv = 1.0 / JredLu_[size_t(k) * nas + size_t(k)];
+            if (!std::isfinite(inv)) return false;
             jredInvd_[size_t(k)] = inv;
             for (int i = k + 1; i < na; ++i) {
                 double* ri = JredLu_.data() + size_t(i) * nas;
                 const double* rk = JredLu_.data() + size_t(k) * nas;
                 const double f = (ri[k] *= inv);
+                if (!std::isfinite(f)) return false;
                 if (f != 0.0) {
-                    for (int j = k + 1; j < na; ++j) ri[j] -= f * rk[j];
+                    for (int j = k + 1; j < na; ++j) {
+                        ri[j] -= f * rk[j];
+                        if (!std::isfinite(ri[j])) return false;
+                    }
                 }
             }
         }
