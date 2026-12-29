@@ -1,13 +1,13 @@
-# GMK Execution Plan — 100% NO-CLAUDE FULL OPERATION (`feat/v1-kit-and-vstripx`)
+# GMK Execution Plan — 4-Lane Flow-Like-Water OS (`feat/v1-kit-and-vstripx`)
 
-- **Base HEAD:** `e61a55ff8385da40b94cf972dc2ad7d109a500eb` (`VERSION 0.16.32`)
-- **System of Record:** `ops/ZERO_DROP_MASTER_LEDGER.md` (45-row 126p forensic audit), `ops/PLAN.md`, `ops/LEDGER.md`, Issue `#62` (`<!-- GMK_STATE_V1 -->`).
-- **Mode:** **100% NO-CLAUDE AUTONOMOUS** (Claude OFF — zero `[TO:CLAUDE]` tags).
+- **Base HEAD:** `070ad65a920c7bd7cc1d523464f2922f161420c3` (`VERSION 0.16.32`, 45 PRs merged; parent PR merge `c55d098d` `#159`)
+- **System of Record:** `ops/CONTROL_TOWER.md` (single source of truth for thin-heartbeat crons), `ops/ZERO_DROP_MASTER_LEDGER.md` (45-row 126p forensic audit), `ops/PLAN.md`, `ops/LEDGER.md`, Issue `#62` (`<!-- GMK_STATE_V1 -->`).
+- **Mode:** **4-Lane Flow-Like-Water OS (`100% KIT-ONLY`, `QUALITY > TIME PRESSURE`)** — Two-Way Issue `#62` Bus (zero human screenshot relay), Single Verification Budget, `AGENT_ERRORS.md` explicitly excluded from Board/Aide ops scope.
 - **Large-File Policy (Zero-Excuse):**
   - `gmk_dk_runtime.h` (`305,938 B`): **NEVER push manually** — `.github/workflows/manifest.yml` (`1309f742`) auto-rebuilds `gmk_dk_runtime.h` + `MANIFEST` on push to `feat/v1-kit-and-vstripx` touching `gearmodkit/kit/**`.
   - `<= 60 KB`: `push_files` or `create_or_update_file`.
   - `60–100 KB` (`tools.tsv` `68,255 B`, `USER_PROMPTS.md` `51,821 B`): single-file `create_or_update_file` + mandatory post-push SHA-256 & line-count verify.
-  - `> 100 KB` (`AGENT_ERRORS.md` `105,802 B`, `selftest.py` `141,444 B`): rotate/split (`< 80 KB`), Antigravity local `git push`, or GitHub Web UI / Stagehand `setInputFiles` (25 MiB limit).
+  - `> 100 KB` (`selftest.py` `141,444 B`): rotate/split (`< 80 KB`), local `git push`, or GitHub Web UI / Stagehand `setInputFiles` (25 MiB limit). (`AGENT_ERRORS.md` excluded from Board/Aide ops scope.)
 
 ## Completed Gates
 - **Gate 1 & Gate 2:** DONE (`PR #83`–`#106` merged, incl. `EC2` PR `#106` `42694764`, `EC3` PR `#102` `7d4eed81`, `manifest.yml` PR `#100` `09537057`).
@@ -24,23 +24,34 @@
   - **PR `#117`** (`565f9241`): Restore verbatim North Star, bans, T6/T8 & F1–F7 from `d201dbf9` (0 deletions).
   - **PR `#118`** (`ed0f568d` — `S10` runtime): `EC1+EC5` AVX2 `luSolve1Col` + `EC7` `resetStatesToDC()` fix.
   - **PR `#120`** (`e61a55ff` — `S11c`, `E-12`): `jfet_cs` lower `C2` `10u->1u` for `<= -40 dB` S4 DC recovery.
+- **Merged `#121`–`#165` (DONE — 45 PRs merged total through `070ad65a`):**
+  - **Waves `S8b`–`S13` & W10–W14 (`#121`–`#158`, `#160`):** `QUEUE_staff_numeric_posts.tsv` (`0 TODO / 0 SKIM`), `tools.tsv` Batch 6 + S5 tools, `EC6` (`LA-2A + EQP-1A` S0–S2), `6AS6 pin 7` (`S12a`), `CURVE_TYPES` (`S12c`), `Schur`/`Chan`/`MOSFET` (`S13a–c`), `EC7` stress/hygiene hardening, and `W14` contract gates (`#154` `ecaccf97`, `#156` `6f298254`, `#160` `4d81dacc`, `#158` `4b92b14b`).
+  - **PR `#162`** (`42286ea7` — `AG-P1`): `tubesOnly()` runtime fix (supersedes closed `#157`).
+  - **PR `#163`** (`03c27659` — `AG-P2`): `cache.py` hardening.
+  - **PR `#164`** (`8f6248b7` — `W15-T1`): `test_ec6_dossier.py`.
+  - **PR `#165`** (`7f03c420` — `W15-T2`): `audio_promoted_rd.lib` promotion.
+  - **PR `#159`** (`c55d098d` — `W14-T1-fix`): 14/14 banned-tools enforcement.
 
-## Active Open PRs (In-Flight CI / Audit)
-- **PR `#115`** — Open (in flight).
-- **PR `#119`** — Open (in flight).
-- **PR `#71`** (`wip/exam-1176` @ `124a57dd`) — **OBSOLETE** (close once `S10` nonlinear `Q8` PR opens).
-- **PR `#2`** (`feat/v1-kit-and-vstripx` -> `main`) — **PROTECTED** integration PR (hold for final human approval after `S1`–`S14`).
+## Active Open PRs & 4-Lane Priority Queue (see `ops/CONTROL_TOWER.md`)
+- **PR `#166`** (`fix/ag-p3-device-memory-commit` @ `78532f3a` — `AG-P3`): `3/3 CI GREEN`, under Board 3a Tier-3 Fresh-Context Refuting Verifier (`#8203597383`).
+- **PR `#71`** (`wip/exam-1176` @ `124a57dd`) — **PARKED / OBSOLETE** (close once `S10` nonlinear `Q8` lands; NEVER touch directly).
+- **PR `#2`** (`feat/v1-kit-and-vstripx` -> `main`) — **PROTECTED** integration PR (hold for final human approval).
+- **Active Priority Queue (`ops/CONTROL_TOWER.md`):**
+  1. **Lane A (Claude — C++ core / `dk_rt/*`):** `AG-P3` (PR `#166` in audit) -> `AG-P5` (`0x1FFFu`) -> `AG-P4` -> `AG-P6/P7` -> close `#71`.
+  2. **Lane B (Factory — Python `kit/`):** Wave 16 (`W15-T3` `sources.py`, `W16-T1` `kit/tests/` `open()` cleanup, `W16-T2` `kit/`+`rd/` AST contract gate).
+  3. **Lane C (Trợ Lý — `ops/*` & hygiene):** `ops/CONTROL_TOWER.md` + `sync_ledger.py --check` (`rc=0`) + batched `ops/PLAN.md`/`NEXT_AGENT_PROMPT.md` sync (every 4–6 merges).
+  4. **Lane D (Board 3a — Merge Gate & Verifier):** Single Verification Budget per PR, merge approvals, priority sequencing.
 
 ## Master Closure Queue (`S1`–`S14`, Zero-Drop, Disjoint `locked_paths`)
 1. **`S6b` (Factory):** **DONE** via PR `#111` (`73d63b62`, `EC4` `vstrix_shared_os`).
 2. **`S1` (Antigravity):** **DONE** via PR `#116` (`839500af`, `selftest.py` `K6`/`L11`).
-3. **`S8b` (Factory, after PR `#110`):** Clear remaining **57 `TODO`** (`MP566 14`, `EQP501 10`, `AB528 9`, +24) + **28 `SKIM`** (`CP4500`) in `QUEUE_staff_numeric_posts.tsv` -> `0 TODO / 0 SKIM`.
-4. **`S9a` + `S9b` (Factory):** `tools.tsv` Batch 6 + 6 S5/headless tools (`DawDreamer`, `universal-netlist`, `bpts`, `rtcheck`, `reaper-harness`, `sccache-action`) + `EC6` (`LA-2A + EQP-1A` S0–S2) + `EF86` sign-off.
-5. **`S10` (Antigravity):** Runtime (`EC1+EC5` + `Model::resetStatesToDC()`) **DONE** via PR `#118` (`ed0f568d`). Remaining: re-enable nonlinear `Q8` (`T-Q8-nonlinear`) + `gmk.py check --release` 0 blockers -> replace & close obsolete PR `#71`.
-6. **`S11a`/`S11b`/`S11c` (Antigravity):** `S11c` (`jfet_cs` DC recovery) **DONE** via PR `#120` (`e61a55ff`). Remaining: `discrete_preamp` `40.41 µs/smp` (`S11a`) and `ssl_gbus` `RV2 +18.2 dB` (`S11b`).
-7. **`S12a` (Factory) & `S12b`/`S12c` (Antigravity):** `S12b` (`Hypothesis` non-pytest, `F-04`) **DONE** via PR `#114` (`e00ea0e0`). Remaining: `6AS6 pin 7` verification (`F-01`, `S12a`) and `CURVE_TYPES` (`OPAMP`/`MOSFET` + `test_coverage_matrix.py`, `F-05`, `S12c`).
-8. **`S13a`/`S13b`/`S13c` (Antigravity, `rd/*`):** `Schur` 32–64 smp (`F-03`), `Chan` hysteresis `dk` (`F-06`), `MOSFET` `dk` nodal (`F-07`).
-9. **`S14` (Antigravity + Board2b):** `.github/workflows/ledger-sync.yml` (`A-04`) **DONE** via PR `#113` (`278e4171`); schema synced in this update. Remaining: delete stray `docs/ops-system-of-record` (`A-02`), close PR `#71` after `S10` (`G-01`). Final human merge of protected PR `#2` (`G-02`) after `S1`–`S14` pass.
+3. **`S8b` (Factory):** **DONE** (`0 TODO / 0 SKIM` in `QUEUE_staff_numeric_posts.tsv`).
+4. **`S9a` + `S9b` (Factory):** **DONE** (`tools.tsv` Batch 6 + S5 tools + `EC6` S0–S2 + `test_ec6_dossier.py` `#164`).
+5. **`S10` (C++ Core):** Runtime (`EC1+EC5` + `Model::resetStatesToDC()`) **DONE** via PR `#118` (`ed0f568d`). Remaining: `AG-P3..AG-P7` + nonlinear `Q8` (`T-Q8-nonlinear`) -> replace & close obsolete PR `#71`.
+6. **`S11a`/`S11b`/`S11c`:** `S11c` (`jfet_cs` DC recovery) **DONE** via PR `#120` (`e61a55ff`). Remaining: `discrete_preamp` `40.41 µs/smp` (`S11a`) and `ssl_gbus` `RV2 +18.2 dB` (`S11b`).
+7. **`S12a`/`S12b`/`S12c`:** **DONE** (`Hypothesis` non-pytest `#114`, `6AS6 pin 7`, `CURVE_TYPES`).
+8. **`S13a`/`S13b`/`S13c`:** **DONE** (`Schur` 32–64 smp, `Chan` hysteresis `dk`, `MOSFET` `dk` nodal).
+9. **`S14` (Ops + Board 3a):** `.github/workflows/ledger-sync.yml` (`A-04`) **DONE** via PR `#113` (`278e4171`); `sync_ledger.py` bot-commit self-drift fixed in this PR. Remaining: close PR `#71` after `S10` (`G-01`), final human merge of protected PR `#2` (`G-02`).
 
 ## 1. Mục tiêu gốc (North Star)
 Xây **1 công xưởng white-box analog modeling + kho vũ khí (Arsenal) tái sử dụng cho mọi gear về sau**, không dựng tay từng plugin riêng lẻ:
