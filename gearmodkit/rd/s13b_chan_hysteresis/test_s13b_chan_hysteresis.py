@@ -317,6 +317,287 @@ class TestS13bChanHysteresis(unittest.TestCase):
         print("\n[S13b MUTATION PROOF JSON]", json.dumps(results, sort_keys=True))
         self.assertEqual(len(results), 3)
 
+    # ------------------------------------------------------------------
+    # W10-T1: Extreme-double & degenerate-parameter guards (C++ ASan/UBSan)
+    # ------------------------------------------------------------------
+    def test_gate2_cpp_extreme_double_and_degenerate_guards(self) -> None:
+        self._require_files()
+        harness = r"""
+#include "chan_core.h"
+#include <cmath>
+#include <cstdio>
+#include <limits>
+
+int main() {
+    using gmk_rd::ChanCore;
+    using gmk_rd::ChanParams;
+    const double qnan = std::numeric_limits<double>::quiet_NaN();
+    const double pinf = std::numeric_limits<double>::infinity();
+    const double ninf = -pinf;
+    const double dmax = std::numeric_limits<double>::max();
+    const double dmin = std::numeric_limits<double>::denorm_min();
+    const ChanParams base = ChanCore::sowterLineParams();
+
+    int failures = 0;
+    auto check = [&](bool cond, const char* msg) {
+        if (!cond) {
+            std::fprintf(stderr, "FAIL: %s\n", msg);
+            ++failures;
+        }
+    };
+
+    // 1. Degenerate & overflow-inducing ChanParams must be rejected by configure()
+    auto must_reject = [&](ChanParams q, const char* name) {
+        ChanCore c{};
+        c.configure(base);
+        c.commit(0.25 * base.Bs * base.N * base.A);
+        const auto saved_st = c.st;
+        const auto saved_p = c.p;
+        const double saved_a = c.a_eff;
+        if (c.configure(q)) {
+            std::fprintf(stderr, "FAIL: configure accepted invalid %s\n", name);
+            ++failures;
+        }
+        if (c.p.Bs != saved_p.Bs || c.a_eff != saved_a ||
+            c.st.B_prev != saved_st.B_prev || c.st.dir != saved_st.dir ||
+            c.st.h_prev != saved_st.h_prev || c.st.x_prev != saved_st.x_prev) {
+            std::fprintf(stderr, "FAIL: failed configure mutated state for %s\n", name);
+            ++failures;
+        }
+    };
+
+    { ChanParams q = base; q.Bs = 0.0; must_reject(q, "Bs=0"); }
+    { ChanParams q = base; q.Bs = -0.5; must_reject(q, "Bs<0"); }
+    { ChanParams q = base; q.Br = 0.0; q.Hc = 4.0; must_reject(q, "Br=0,Hc>0"); }
+    { ChanParams q = base; q.Br = -0.1; q.Hc = 0.0; must_reject(q, "Br<0,Hc=0"); }
+    { ChanParams q = base; q.Br = base.Bs; must_reject(q, "Br==Bs"); }
+    { ChanParams q = base; q.Br = base.Bs * 1.1; must_reject(q, "Br>Bs"); }
+    { ChanParams q = base; q.Hc = -1e-6; must_reject(q, "Hc<0"); }
+    { ChanParams q = base; q.A = 0.0; must_reject(q, "A=0"); }
+    { ChanParams q = base; q.A = -1e-4; must_reject(q, "A<0"); }
+    { ChanParams q = base; q.Lm = 0.0; must_reject(q, "Lm=0"); }
+    { ChanParams q = base; q.Lm = -0.1; must_reject(q, "Lm<0"); }
+    { ChanParams q = base; q.Lg = -1e-9; must_reject(q, "Lg<0"); }
+    { ChanParams q = base; q.N = 0.0; must_reject(q, "N=0"); }
+    { ChanParams q = base; q.N = -10.0; must_reject(q, "N<0"); }
+    { ChanParams q = base; q.k_minor = 0.0; must_reject(q, "k_minor=0"); }
+    { ChanParams q = base; q.k_minor = -1.0; must_reject(q, "k_minor<0"); }
+    { ChanParams q = base; q.a_override = -1.0; must_reject(q, "a_override<0"); }
+    // Derived overflow / underflow
+    { ChanParams q = base; q.N = 1e200; q.A = 1e200; must_reject(q, "N*A overflow"); }
+    { ChanParams q = base; q.N = 1e-200; q.A = 1e-200; must_reject(q, "N*A underflow"); }
+    { ChanParams q = base; q.N = 1e150; q.A = 1e100; must_reject(q, "N*N*A overflow"); }
+    { ChanParams q = base; q.Hc = 1e307; q.Bs = 0.75; q.Br = 0.01; must_reject(q, "a_eff overflow"); }
+    { ChanParams q = base; q.Bs = 1e308; q.Br = 1e-10; must_reject(q, "Bs/Br overflow"); }
+    { ChanParams q = base; q.Lg = 1e305; must_reject(q, "Lg/mu0 overflow"); }
+    { ChanParams q = base; q.Lm = 1e308; q.N = 1e-10; must_reject(q, "Lm/N overflow"); }
+    { ChanParams q = base; q.k_minor = 1e308; must_reject(q, "2*k_minor*Hc overflow"); }
+    // Non-finite fields
+    { ChanParams q = base; q.Bs = qnan; must_reject(q, "Bs=NaN"); }
+    { ChanParams q = base; q.Br = pinf; must_reject(q, "Br=+Inf"); }
+    { ChanParams q = base; q.Hc = ninf; must_reject(q, "Hc=-Inf"); }
+    { ChanParams q = base; q.A = qnan; must_reject(q, "A=NaN"); }
+    { ChanParams q = base; q.Lm = pinf; must_reject(q, "Lm=+Inf"); }
+    { ChanParams q = base; q.Lg = qnan; must_reject(q, "Lg=NaN"); }
+    { ChanParams q = base; q.N = pinf; must_reject(q, "N=+Inf"); }
+    { ChanParams q = base; q.k_minor = qnan; must_reject(q, "k_minor=NaN"); }
+    { ChanParams q = base; q.a_override = pinf; must_reject(q, "a_override=+Inf"); }
+
+    // 2. Extreme / non-finite / subnormal inputs to helpers, evalH, eval, commit
+    ChanCore core{};
+    check(core.configure(base), "base configure");
+    core.commit(0.25 * base.Bs * base.N * base.A);
+    const auto st_ref = core.st;
+
+    const double extremes[] = {
+        qnan, pinf, ninf,
+        1e308, -1e308,
+        0.5 * dmax, -0.5 * dmax,
+        1e200, -1e200,
+        dmin, -dmin,
+        1e-308, -1e-308,
+    };
+
+    for (double x : extremes) {
+        check(std::isfinite(core.bUpperMajor(x)), "bUpperMajor finite");
+        check(std::isfinite(core.bLowerMajor(x)), "bLowerMajor finite");
+        check(std::isfinite(core.hAscMajorFromBCore(x)), "hAscMajorFromBCore finite");
+        check(std::isfinite(core.hDescMajorFromBCore(x)), "hDescMajorFromBCore finite");
+
+        double H = -1.0, dH = -1.0;
+        core.evalH(x, H, dH);
+        check(std::isfinite(H) && std::isfinite(dH) && dH > 0.0, "evalH finite & positive slope");
+
+        double i_v = -1.0, di_v = -1.0;
+        core.eval(x, i_v, di_v);
+        check(std::isfinite(i_v) && std::isfinite(di_v) && di_v > 0.0, "eval finite & positive slope");
+    }
+
+    // commit() on non-finite and overflow-B inputs must preserve state
+    const double no_commit[] = { qnan, pinf, ninf, 1e308, -1e308, 0.5 * dmax, -0.5 * dmax };
+    for (double bad : no_commit) {
+        core.commit(bad);
+        check(core.st.B_prev == st_ref.B_prev && core.st.dir == st_ref.dir &&
+              core.st.h_prev == st_ref.h_prev && core.st.x_prev == st_ref.x_prev,
+              "commit preserves state on extreme/non-finite");
+    }
+
+    // mDiff overflow check at 1e308
+    check(std::isfinite(core.mDiff(1e308, 1e200)), "mDiff(1e308,1e200) finite");
+    check(std::isfinite(core.mDiff(-1e308, -1e200)), "mDiff(-1e308,-1e200) finite");
+    check(std::isfinite(core.mDiff(qnan, 0.0)), "mDiff(NaN,0) finite");
+    check(std::isfinite(core.mDiff(pinf, 0.0)), "mDiff(+Inf,0) finite");
+
+    // phiAndDeriv overflow / non-finite check
+    double phi = -1.0, dphi = 1.0;
+    core.phiAndDeriv(qnan, phi, dphi);
+    check(std::isfinite(phi) && std::isfinite(dphi), "phiAndDeriv(NaN) finite");
+    core.phiAndDeriv(pinf, phi, dphi);
+    check(std::isfinite(phi) && std::isfinite(dphi), "phiAndDeriv(+Inf) finite");
+    core.phiAndDeriv(1e308, phi, dphi);
+    check(std::isfinite(phi) && std::isfinite(dphi), "phiAndDeriv(1e308) finite");
+
+    // 3. Large valid bUpperMajor/bLowerMajor with Bs > 1.0 and H = 1e308
+    ChanParams big_bs = base;
+    big_bs.Bs = 2.0;
+    big_bs.Br = 1.0;
+    ChanCore cb{};
+    check(cb.configure(big_bs), "big_bs configure");
+    check(std::isfinite(cb.bUpperMajor(1e308)), "big_bs bUpperMajor(1e308) finite");
+    check(std::isfinite(cb.bLowerMajor(-1e308)), "big_bs bLowerMajor(-1e308) finite");
+
+    // 4. Verify |B|=1e200 still approaches 1/mu0 slope accurately
+    double h200 = 0.0, dh200 = 0.0;
+    core.evalH(1e200, h200, dh200);
+    check(std::fabs(dh200 - 1.0 / ChanCore::kMu0) / (1.0 / ChanCore::kMu0) < 1e-6, "evalH(1e200) slope == 1/mu0");
+
+    // 5. Verify normal virgin B==0 still produces exact finite H=0 and dH>0
+    ChanCore cv{};
+    cv.configure(base);
+    double h0 = 1.0, dh0 = 0.0;
+    cv.evalH(0.0, h0, dh0);
+    check(h0 == 0.0 && std::isfinite(dh0) && dh0 > 0.0, "virgin evalH(0)");
+
+    return failures == 0 ? 0 : 1;
+}
+"""
+        with tempfile.TemporaryDirectory(prefix="s13b_w10_") as td:
+            src = os.path.join(td, "harness.cpp")
+            exe = os.path.join(td, "harness")
+            with open(src, "w", encoding="utf-8") as fh:
+                fh.write(harness)
+            cmd = [
+                CXX, "-std=c++17", "-O1", "-g",
+                "-Wall", "-Wextra", "-Werror",
+                "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+                "-I", HERE, src, "-o", exe,
+            ]
+            c_proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            self.assertEqual(c_proc.returncode, 0, f"W10-T1 C++ compile failed:\n{c_proc.stderr}")
+            env = dict(os.environ)
+            env["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
+            env["ASAN_OPTIONS"] = "halt_on_error=1:detect_leaks=1"
+            r_proc = _run_exe(exe, env=env)
+            self.assertEqual(r_proc.returncode, 0, f"W10-T1 C++ harness failed:\n{r_proc.stderr}")
+
+    # ------------------------------------------------------------------
+    # W10-T1: Extreme-double & degenerate-parameter guards (Python)
+    # ------------------------------------------------------------------
+    def test_gate2_python_extreme_double_and_degenerate_guards(self) -> None:
+        self._require_files()
+        import chan_core as cc
+
+        base = cc.sowter_line_params()
+        bad_param_cases = [
+            dict(Bs=0.0),
+            dict(Bs=-0.5),
+            dict(Br=0.0, Hc=4.0),
+            dict(Br=-0.1, Hc=0.0),
+            dict(Br=base.Bs),
+            dict(Br=base.Bs * 1.1),
+            dict(Hc=-1e-6),
+            dict(A=0.0),
+            dict(Lm=-0.1),
+            dict(Lg=-1e-9),
+            dict(N=0.0),
+            dict(k_minor=0.0),
+            dict(a_override=-1.0),
+            # Derived overflow / underflow
+            dict(N=1e200, A=1e200),
+            dict(N=1e-200, A=1e-200),
+            dict(N=1e150, A=1e100),
+            dict(Hc=1e307, Bs=0.75, Br=0.01),
+            dict(Bs=1e308, Br=1e-10),
+            dict(Lg=1e305),
+            dict(Lm=1e308, N=1e-10),
+            dict(k_minor=1e308),
+            # Non-finite
+            dict(Bs=float("nan")),
+            dict(Br=float("inf")),
+            dict(Hc=float("-inf")),
+            dict(k_minor=float("nan")),
+        ]
+        for kw in bad_param_cases:
+            with self.assertRaises(ValueError, msg=f"Should reject ChanParams({kw})"):
+                cc.ChanParams(**kw)
+
+        core = cc.ChanCore(base)
+        core.commit(0.25 * base.Bs * base.N * base.A)
+        saved_b = core.B_prev
+        saved_dir = core.dir
+        saved_h = core.h_prev
+        saved_x = core.x_prev
+
+        dmax = sys.float_info.max
+        dmin = sys.float_info.min * sys.float_info.epsilon
+        extremes = (
+            float("nan"), float("inf"), float("-inf"),
+            1e308, -1e308, 0.5 * dmax, -0.5 * dmax,
+            1e200, -1e200, dmin, -dmin, 1e-308, -1e-308,
+        )
+        for x in extremes:
+            self.assertTrue(math.isfinite(core.b_upper_major(x)), f"b_upper_major({x})")
+            self.assertTrue(math.isfinite(core.b_lower_major(x)), f"b_lower_major({x})")
+            self.assertTrue(math.isfinite(core.h_asc_major_from_b_core(x)), f"h_asc({x})")
+            self.assertTrue(math.isfinite(core.h_desc_major_from_b_core(x)), f"h_desc({x})")
+            hv, dhv = core.eval_H(x)
+            self.assertTrue(math.isfinite(hv) and math.isfinite(dhv) and dhv > 0.0, f"eval_H({x})={(hv, dhv)}")
+            iv, div = core.eval(x)
+            self.assertTrue(math.isfinite(iv) and math.isfinite(div) and div > 0.0, f"eval({x})={(iv, div)}")
+
+        for bad in (float("nan"), float("inf"), float("-inf"), 1e308, -1e308, 0.5 * dmax, -0.5 * dmax):
+            core.commit(bad)
+            self.assertEqual(core.B_prev, saved_b, f"commit({bad}) mutated B_prev")
+            self.assertEqual(core.dir, saved_dir, f"commit({bad}) mutated dir")
+            self.assertEqual(core.h_prev, saved_h, f"commit({bad}) mutated h_prev")
+            self.assertEqual(core.x_prev, saved_x, f"commit({bad}) mutated x_prev")
+
+        self.assertTrue(math.isfinite(core._m_diff(1e308, 1e200)))
+        self.assertTrue(math.isfinite(core._m_diff(-1e308, -1e200)))
+        self.assertTrue(math.isfinite(core._m_diff(float("nan"), 0.0)))
+        for u in (float("nan"), float("inf"), 1e308):
+            phi, dphi = core._phi_and_deriv(u)
+            self.assertTrue(math.isfinite(phi) and math.isfinite(dphi), f"_phi_and_deriv({u})")
+
+        big_bs = cc.ChanCore(cc.ChanParams(Bs=2.0, Br=1.0))
+        self.assertTrue(math.isfinite(big_bs.b_upper_major(1e308)))
+        self.assertTrue(math.isfinite(big_bs.b_lower_major(-1e308)))
+
+        # _solve_xfmr_trap degenerate parameter guards
+        bad_trap_cases = [
+            dict(freq=0.0, v_pk=1.0, r_src=600.0, r_load=10000.0, dt=1e-4, t_stop=1e-3),
+            dict(freq=100.0, v_pk=1.0, r_src=0.0, r_load=10000.0, dt=1e-4, t_stop=1e-3),
+            dict(freq=100.0, v_pk=1.0, r_src=600.0, r_load=-1.0, dt=1e-4, t_stop=1e-3),
+            dict(freq=100.0, v_pk=1.0, r_src=600.0, r_load=10000.0, dt=0.0, t_stop=1e-3),
+            dict(freq=100.0, v_pk=1.0, r_src=600.0, r_load=10000.0, dt=-1e-4, t_stop=1e-3),
+            dict(freq=100.0, v_pk=1.0, r_src=600.0, r_load=10000.0, dt=1e-4, t_stop=0.0),
+            dict(freq=100.0, v_pk=float("nan"), r_src=600.0, r_load=10000.0, dt=1e-4, t_stop=1e-3),
+            dict(freq=100.0, v_pk=1.0, r_src=600.0, r_load=10000.0, dt=1e-4, t_stop=1e-3, v_sw=0.0),
+        ]
+        for kw in bad_trap_cases:
+            with self.assertRaises(ValueError, msg=f"_solve_xfmr_trap should reject {kw}"):
+                cc._solve_xfmr_trap(base, **kw)
+
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])
