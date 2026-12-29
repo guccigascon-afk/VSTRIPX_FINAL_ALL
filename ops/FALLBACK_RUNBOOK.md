@@ -29,3 +29,12 @@ Mọi báo cáo hoàn thành BẮT BUỘC đủ 3 yếu tố (thiếu 1 -> bác 
 1. **Raw SHA + Link PR / Comment Issue #62.**
 2. **Lệnh chạy thật + `rc=0` + chỉ số đo gốc** (`manifest check: PASS`, `unittest`, `freeze`, CPU thực).
 3. **SHA-256 / `git diff --stat` = `0 B` sau khi push MCP** và **`[AUDIT-GO ...]` từ Fresh-Context Refuting Verifier** (cho Tier 2/3).
+
+## 3. Bài học vận hành & Bẫy nền tảng đã xác minh hôm nay (Cấm lặp lại)
+1. **F1 — `send_message` tước quyền subagent:** Không bao giờ dùng `send_message` gọi chat khác để chạy subagent; mỗi chat tự chạy hoặc tự đặt lịch trong chính phiên của nó.
+2. **F2 — Subagent wakeup mất `@GitHub MCP Server`:** Sau khi subagent xong, nếu cần đẩy GitHub mà mất MCP, nối 1 `one_off` `+2 phút` (hoặc nhờ user tag `@GitHub MCP Server`).
+3. **F3 — Đụng hàng `MANIFEST` gây bão `dirty`:** Tối đa **1 PR chạm `kit/MANIFEST` mở cùng lúc**; tách các file vận hành vào `ops/` (không nằm trong `MANIFEST`) để 0 bao giờ conflict.
+4. **F4 — Trần kích thước & quyền MCP:** File `> 290 KB` (`gmk_dk_runtime.h` = 294.7 KB) không đẩy qua MCP `push_files` (chia nhỏ <= 60 KB/lần đẩy cho file thường; file >290 KB bàn giao Claude hoặc Actions auto-bundle); `.github/workflows/*` luôn bị `403 workflow` trên MCP.
+5. **F5 — Lịch cron hàng giờ hay trượt nhịp, `one_off` nổ chuẩn:** Cron `:00/:15/:45` đã trượt nhịp đồng loạt lúc 11:45–12:15 và 15:00 NZDT. Không mở nhiều cron song song; chỉ giữ 1 Control Tower (`Quản Lý 2`), còn việc nặng chạy trực tiếp qua Builder Chat + subagent song song.
+6. **F6 — Chống mất trí nhớ sau compaction:** Không bao giờ lưu plan/trạng thái chỉ trong lịch sử chat. Mọi Task, SHA, Verdict phải cập nhật vào `ops/LEDGER.md` + Issue `#62` (`<!-- GMK_STATE_V1 -->`).
+7. **F7 — Luật bằng chứng thô:** Mọi kết luận PASS/merged/diff phải trích raw SHA, URL, hoặc `rc=0` của chính lượt chạy đó; luôn chạy `git diff --stat <local_sha> FETCH_HEAD` xác nhận `0 B` sau khi push MCP (đã bắt sống 1 ký tự lệch `MANIFEST` trên PR `#86` nhờ luật này).
