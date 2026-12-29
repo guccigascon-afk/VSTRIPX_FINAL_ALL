@@ -32,7 +32,15 @@ std::atomic<uint64_t> g_rt_allocs{0};
 constexpr double kPi = 3.1415926535897932384626433832795;
 } // namespace
 
-void* operator new(std::size_t sz) {
+#if defined(__GNUC__) && !defined(__clang__)
+#define S13B_NOINLINE_NOIPA __attribute__((noinline, noipa))
+#elif defined(__clang__)
+#define S13B_NOINLINE_NOIPA __attribute__((noinline))
+#else
+#define S13B_NOINLINE_NOIPA
+#endif
+
+S13B_NOINLINE_NOIPA void* operator new(std::size_t sz) {
     if (g_count_allocs.load(std::memory_order_relaxed)) {
         g_rt_allocs.fetch_add(1, std::memory_order_relaxed);
     }
@@ -42,7 +50,7 @@ void* operator new(std::size_t sz) {
     return p;
 }
 
-void* operator new[](std::size_t sz) {
+S13B_NOINLINE_NOIPA void* operator new[](std::size_t sz) {
     if (g_count_allocs.load(std::memory_order_relaxed)) {
         g_rt_allocs.fetch_add(1, std::memory_order_relaxed);
     }
@@ -52,10 +60,10 @@ void* operator new[](std::size_t sz) {
     return p;
 }
 
-void operator delete(void* p) noexcept { std::free(p); }
-void operator delete[](void* p) noexcept { std::free(p); }
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
-void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+S13B_NOINLINE_NOIPA void operator delete(void* p) noexcept { std::free(p); }
+S13B_NOINLINE_NOIPA void operator delete[](void* p) noexcept { std::free(p); }
+S13B_NOINLINE_NOIPA void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+S13B_NOINLINE_NOIPA void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
 
 // ---------------------------------------------------------------------------
 // Baseline kind == 2 (sinh + 1-pole HYST) matching:
