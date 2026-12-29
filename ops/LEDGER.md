@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2026-12-29T22:20Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `6f298254ad65ff606e54c12648dc8eb97d250133` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `4d81dacc94acae3b7ced9c658b8cffb56e394fe1` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -70,6 +70,7 @@
 | `#155` | `319ecedc` | rd(w13-t2): MOSFET DK extreme-double guards & rt_allocs=0 ASan/UBSan bench | Auto-synced on merge |
 | `#154` | `ecaccf97` | rd(w13-t1): MP573DK T2_SAT & VBBE supply-sag ngspice-39 vs Python parity bench | Auto-synced on merge |
 | `#156` | `6f298254` | rd(w9-t2): Pultec EQP-1A/1A3 primary S1 LCR extraction & live ngspice bench | Auto-synced on merge |
+| `#160` | `4d81dacc` | kit(W14-T3): add deterministic regression suite for models, digitize & ear | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
