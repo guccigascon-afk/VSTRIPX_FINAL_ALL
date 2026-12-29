@@ -97,24 +97,30 @@ struct MosfetParams {
     }
 
     bool isValid() const noexcept {
-        return std::isfinite(kp) && kp > 0.0 &&
-               std::isfinite(w) && w > 0.0 &&
-               std::isfinite(l) && l > 0.0 &&
-               std::isfinite(phi) && phi > 0.0 &&
-               std::isfinite(n_bd) && n_bd > 0.0 &&
-               std::isfinite(lambda) && lambda >= 0.0 &&
-               std::isfinite(is_bd) && is_bd >= 0.0 &&
-               std::isfinite(rd) && rd >= 0.0 &&
-               std::isfinite(rs) && rs >= 0.0 &&
-               std::isfinite(gamma) && gamma >= 0.0 &&
-               std::isfinite(n_sub) && n_sub >= 0.0 &&
-               std::isfinite(cgso) && cgso >= 0.0 &&
-               std::isfinite(cgdo) && cgdo >= 0.0 &&
-               std::isfinite(cbd) && cbd >= 0.0 &&
-               std::isfinite(cbs) && cbs >= 0.0 &&
-               std::isfinite(gmin) && gmin >= 0.0 &&
-               std::isfinite(vto) &&
-               std::isfinite(pol);
+        if (!(std::isfinite(kp) && kp > 0.0 &&
+              std::isfinite(w) && w > 0.0 &&
+              std::isfinite(l) && l > 0.0 &&
+              std::isfinite(phi) && phi > 0.0 &&
+              std::isfinite(n_bd) && n_bd > 0.0 &&
+              std::isfinite(lambda) && lambda >= 0.0 &&
+              std::isfinite(is_bd) && is_bd >= 0.0 &&
+              std::isfinite(rd) && rd >= 0.0 &&
+              std::isfinite(rs) && rs >= 0.0 &&
+              std::isfinite(gamma) && gamma >= 0.0 &&
+              std::isfinite(n_sub) && n_sub >= 0.0 &&
+              std::isfinite(cgso) && cgso >= 0.0 &&
+              std::isfinite(cgdo) && cgdo >= 0.0 &&
+              std::isfinite(cbd) && cbd >= 0.0 &&
+              std::isfinite(cbs) && cbs >= 0.0 &&
+              std::isfinite(gmin) && gmin >= 0.0 &&
+              std::isfinite(vto) &&
+              std::isfinite(pol))) {
+            return false;
+        }
+        const double wl = w / l;
+        if (!std::isfinite(wl) || !(wl > 0.0)) return false;
+        const double beta = kp * wl;
+        return std::isfinite(beta) && beta > 0.0;
     }
 
     double effectivePol() const noexcept {
@@ -132,7 +138,10 @@ struct MosfetParams {
             !std::isfinite(l) || !(l > 0.0)) {
             return 0.0;
         }
-        return kp * (w / l);
+        const double wl = w / l;
+        if (!std::isfinite(wl) || !(wl > 0.0)) return 0.0;
+        const double beta = kp * wl;
+        return (std::isfinite(beta) && beta > 0.0) ? beta : 0.0;
     }
 
     double effectiveVto() const noexcept {
@@ -147,7 +156,12 @@ struct MosfetParams {
     double bodyDiodeVcrit() const noexcept {
         if (!std::isfinite(is_bd) || !(is_bd > 0.0)) return 0.0;
         const double vt = bodyDiodeVt();
-        return vt * std::log(vt / (kSqrt2 * is_bd));
+        const double denom = kSqrt2 * is_bd;
+        if (!std::isfinite(denom) || !(denom > 0.0)) return 0.0;
+        const double ratio = vt / denom;
+        if (!std::isfinite(ratio) || !(ratio > 0.0)) return 0.0;
+        const double vc = vt * std::log(ratio);
+        return std::isfinite(vc) ? vc : 0.0;
     }
 };
 
@@ -175,12 +189,24 @@ inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept
         !std::isfinite(vt) || !(vt > 0.0) || !std::isfinite(vcrit)) {
         return 0.0;
     }
-    if (vnew > vcrit && std::fabs(vnew - vold) > 2.0 * vt) {
+    const double dv = vnew - vold;
+    if (!std::isfinite(dv)) {
+        return (vnew > vcrit) ? vcrit : vold;
+    }
+    const double two_vt = 2.0 * vt;
+    if (vnew > vcrit && std::isfinite(two_vt) && std::fabs(dv) > two_vt) {
         if (vold > 0.0) {
-            const double arg = 1.0 + (vnew - vold) / vt;
-            return (arg > 0.0) ? (vold + vt * std::log(arg)) : vcrit;
+            const double ratio = dv / vt;
+            if (!std::isfinite(ratio)) return vcrit;
+            const double arg = 1.0 + ratio;
+            if (!std::isfinite(arg) || !(arg > 0.0)) return vcrit;
+            const double res = vold + vt * std::log(arg);
+            return std::isfinite(res) ? res : vcrit;
         }
-        return std::min(vcrit, vt * std::log(vnew / vt));
+        const double ratio = vnew / vt;
+        if (!std::isfinite(ratio) || !(ratio > 0.0)) return vcrit;
+        const double res = std::min(vcrit, vt * std::log(ratio));
+        return std::isfinite(res) ? res : vcrit;
     }
     return vnew;
 }
@@ -216,6 +242,11 @@ inline void smoothOverdrive(double x, double ut, double& s, double& ds) noexcept
         return;
     }
     const double a = x / ut;
+    if (!std::isfinite(a)) {
+        s = 0.0;
+        ds = 0.0;
+        return;
+    }
     if (a > 36.0) {
         if (a > 80.0) {
             s = x;
@@ -239,6 +270,10 @@ inline void smoothOverdrive(double x, double ut, double& s, double& ds) noexcept
         s = ut * std::log1p(e);
         ds = e / (1.0 + e);
     }
+    if (!std::isfinite(s) || !std::isfinite(ds)) {
+        s = 0.0;
+        ds = 0.0;
+    }
 }
 
 // Body-effect threshold: Vth = Vto_eff + gamma*(sqrt(2*phi + vsb) - sqrt(2*phi)) for vsb >= 0,
@@ -247,16 +282,31 @@ inline void evalVthBody(const MosfetParams& p, double vto_eff, double vsb_local,
                         double& vth, double& dvth_dvsb) noexcept {
     if (std::isfinite(p.gamma) && p.gamma > 0.0 &&
         std::isfinite(p.phi) && p.phi > 0.0 &&
-        std::isfinite(vsb_local)) {
+        std::isfinite(vsb_local) && std::isfinite(vto_eff)) {
         const double two_phi = 2.0 * p.phi;
+        if (!std::isfinite(two_phi) || !(two_phi > 0.0)) {
+            vth = vto_eff;
+            dvth_dvsb = 0.0;
+            return;
+        }
         const double s0 = std::sqrt(two_phi);
         if (vsb_local >= 0.0) {
-            const double s_arg = std::sqrt(two_phi + vsb_local);
+            const double sum = two_phi + vsb_local;
+            if (!std::isfinite(sum) || !(sum > 0.0)) {
+                vth = vto_eff;
+                dvth_dvsb = 0.0;
+                return;
+            }
+            const double s_arg = std::sqrt(sum);
             vth = vto_eff + p.gamma * (s_arg - s0);
             dvth_dvsb = 0.5 * p.gamma / s_arg;
         } else {
             dvth_dvsb = 0.5 * p.gamma / s0;
             vth = vto_eff + dvth_dvsb * vsb_local;
+        }
+        if (!std::isfinite(vth) || !std::isfinite(dvth_dvsb)) {
+            vth = vto_eff;
+            dvth_dvsb = 0.0;
         }
     } else {
         vth = vto_eff;
@@ -275,6 +325,9 @@ inline MosfetEval evalIntrinsic(const MosfetParams& p,
         return out;
     }
     const double beta = p.effectiveBeta();
+    if (!std::isfinite(beta) || !(beta > 0.0)) {
+        return out;
+    }
     const double vto_eff = p.effectiveVto();
     const double lam = p.lambda;
     const bool smooth = (p.n_sub > 0.0);
@@ -291,61 +344,79 @@ inline MosfetEval evalIntrinsic(const MosfetParams& p,
         double dvth_dvsb = 0.0;
         evalVthBody(p, vto_eff, vsb, vth_eff, dvth_dvsb);
         const double vgst_raw = vgs - vth_eff;
-        double vgst = vgst_raw;
-        double dvgst = 1.0;
-        if (smooth) {
-            smoothOverdrive(vgst_raw, ut_sub, vgst, dvgst);
-        }
-        if (vgst > 0.0) {
-            const double lmod = 1.0 + lam * vds;
-            double gm_ov = 0.0;
-            if (vgst <= vds) {
-                id_ch = 0.5 * beta * vgst * vgst * lmod;
-                gm_ov = beta * vgst * lmod;
-                gds_ch = 0.5 * beta * vgst * vgst * lam;
-                region = MosRegion::Saturation;
-            } else {
-                id_ch = beta * (vgst - 0.5 * vds) * vds * lmod;
-                gm_ov = beta * vds * lmod;
-                gds_ch = beta * ((vgst - vds) * lmod + (vgst - 0.5 * vds) * vds * lam);
-                region = MosRegion::Triode;
+        if (std::isfinite(vgst_raw)) {
+            double vgst = vgst_raw;
+            double dvgst = 1.0;
+            if (smooth) {
+                smoothOverdrive(vgst_raw, ut_sub, vgst, dvgst);
             }
-            gm_ch = gm_ov * dvgst;
-            gmb_ch = gm_ch * dvth_dvsb;
+            if (std::isfinite(vgst) && vgst > 0.0) {
+                const double lmod = 1.0 + lam * vds;
+                double gm_ov = 0.0;
+                if (vgst <= vds) {
+                    id_ch = 0.5 * beta * vgst * vgst * lmod;
+                    gm_ov = beta * vgst * lmod;
+                    gds_ch = 0.5 * beta * vgst * vgst * lam;
+                    region = MosRegion::Saturation;
+                } else {
+                    id_ch = beta * (vgst - 0.5 * vds) * vds * lmod;
+                    gm_ov = beta * vds * lmod;
+                    gds_ch = beta * ((vgst - vds) * lmod + (vgst - 0.5 * vds) * vds * lam);
+                    region = MosRegion::Triode;
+                }
+                gm_ch = gm_ov * dvgst;
+                gmb_ch = gm_ch * dvth_dvsb;
+            }
         }
     } else {
         const double va = -vds;
         const double vdb = vsb + vds;
         double dvth_dvdb = 0.0;
-        evalVthBody(p, vto_eff, vdb, vth_eff, dvth_dvdb);
-        const double vgdt_raw = (vgs - vds) - vth_eff;
-        double vgdt = vgdt_raw;
-        double dvgdt = 1.0;
-        if (smooth) {
-            smoothOverdrive(vgdt_raw, ut_sub, vgdt, dvgdt);
+        if (std::isfinite(vdb)) {
+            evalVthBody(p, vto_eff, vdb, vth_eff, dvth_dvdb);
         }
-        if (vgdt > 0.0) {
-            const double lmod = 1.0 + lam * va;
-            double id_rev = 0.0;
-            double gm_ov = 0.0;
-            double gds_rev = 0.0;
-            if (vgdt <= va) {
-                id_rev = 0.5 * beta * vgdt * vgdt * lmod;
-                gm_ov = beta * vgdt * lmod;
-                gds_rev = 0.5 * beta * vgdt * vgdt * lam;
-                region = MosRegion::ReverseSaturation;
-            } else {
-                id_rev = beta * (vgdt - 0.5 * va) * va * lmod;
-                gm_ov = beta * va * lmod;
-                gds_rev = beta * ((vgdt - va) * lmod + (vgdt - 0.5 * va) * va * lam);
-                region = MosRegion::ReverseTriode;
+        const double vg_minus_vd = vgs - vds;
+        const double vgdt_raw = std::isfinite(vg_minus_vd) ? (vg_minus_vd - vth_eff) : 0.0;
+        if (std::isfinite(vg_minus_vd) && std::isfinite(vgdt_raw)) {
+            double vgdt = vgdt_raw;
+            double dvgdt = 1.0;
+            if (smooth) {
+                smoothOverdrive(vgdt_raw, ut_sub, vgdt, dvgdt);
             }
-            const double gm_rev = gm_ov * dvgdt;
-            id_ch = -id_rev;
-            gm_ch = -gm_rev;
-            gds_ch = gds_rev + gm_rev * (1.0 + dvth_dvdb);
-            gmb_ch = -gm_rev * dvth_dvdb;
+            if (std::isfinite(vgdt) && vgdt > 0.0) {
+                const double lmod = 1.0 + lam * va;
+                double id_rev = 0.0;
+                double gm_ov = 0.0;
+                double gds_rev = 0.0;
+                if (vgdt <= va) {
+                    id_rev = 0.5 * beta * vgdt * vgdt * lmod;
+                    gm_ov = beta * vgdt * lmod;
+                    gds_rev = 0.5 * beta * vgdt * vgdt * lam;
+                    region = MosRegion::ReverseSaturation;
+                } else {
+                    id_rev = beta * (vgdt - 0.5 * va) * va * lmod;
+                    gm_ov = beta * va * lmod;
+                    gds_rev = beta * ((vgdt - va) * lmod + (vgdt - 0.5 * va) * va * lam);
+                    region = MosRegion::ReverseTriode;
+                }
+                const double gm_rev = gm_ov * dvgdt;
+                id_ch = -id_rev;
+                gm_ch = -gm_rev;
+                gds_ch = gds_rev + gm_rev * (1.0 + dvth_dvdb);
+                gmb_ch = -gm_rev * dvth_dvdb;
+            }
         }
+    }
+
+    if (!std::isfinite(id_ch) || !std::isfinite(gm_ch) ||
+        !std::isfinite(gds_ch) || !std::isfinite(gmb_ch) ||
+        !std::isfinite(vth_eff)) {
+        id_ch = 0.0;
+        gm_ch = 0.0;
+        gds_ch = 0.0;
+        gmb_ch = 0.0;
+        vth_eff = vto_eff;
+        region = MosRegion::Cutoff;
     }
 
     double i_bd = 0.0;
@@ -359,7 +430,10 @@ inline MosfetEval evalIntrinsic(const MosfetParams& p,
             const double em1 = expm1Cutoff(arg);
             i_bd = -p.is_bd * em1;
             g_bd = p.is_bd * ebd / vt_bd;
-            if (vbd > 0.0 && std::fabs(i_bd) > 1e-12 && std::fabs(i_bd) >= std::fabs(id_ch)) {
+            if (!std::isfinite(i_bd) || !std::isfinite(g_bd)) {
+                i_bd = 0.0;
+                g_bd = 0.0;
+            } else if (vbd > 0.0 && std::fabs(i_bd) > 1e-12 && std::fabs(i_bd) >= std::fabs(id_ch)) {
                 region = MosRegion::BodyDiodeForward;
             }
         }
@@ -374,9 +448,14 @@ inline MosfetEval evalIntrinsic(const MosfetParams& p,
     gds_ch = 0.25 * gds_ch + 1e-4;
 #endif
 
+    const double id_total = id_ch + i_bd;
+    if (!std::isfinite(id_total)) {
+        return out;
+    }
+
     out.id_ch = id_ch;
     out.i_bd = i_bd;
-    out.id_total = id_ch + i_bd;
+    out.id_total = id_total;
     out.gm = gm_ch;
     out.gds = gds_ch;
     out.gmb = gmb_ch;
@@ -406,6 +485,10 @@ inline void evalKind11(const MosfetParams& p, double vds, double vgs,
     J01 = e.gm;
     J10 = 0.0;
     J11 = g;
+    if (!std::isfinite(i0) || !std::isfinite(i1) ||
+        !std::isfinite(J00) || !std::isfinite(J01) || !std::isfinite(J11)) {
+        i0 = 0.0; i1 = 0.0; J00 = 0.0; J01 = 0.0; J10 = 0.0; J11 = 0.0;
+    }
 }
 
 // Full 4-terminal evaluation in raw circuit node voltages (vD, vG, vS, vB).
@@ -422,6 +505,10 @@ inline Mosfet4TermEval eval4Term(const MosfetParams& p,
     const double vgs = pol * (vG - vS);
     const double vsb = pol * (vS - vB);
     const double vbd = pol * (vB - vD);
+    if (!std::isfinite(vds) || !std::isfinite(vgs) ||
+        !std::isfinite(vsb) || !std::isfinite(vbd)) {
+        return r;
+    }
 
     const MosfetEval e = evalIntrinsic(p, vds, vgs, vsb, vbd);
     const double g = p.gmin;
@@ -457,6 +544,17 @@ inline Mosfet4TermEval eval4Term(const MosfetParams& p,
     r.J[3][1] = 0.0;
     r.J[3][2] = 0.0;
     r.J[3][3] = gbd;
+
+    for (int row = 0; row < 4; ++row) {
+        if (!std::isfinite(r.i[row])) {
+            return Mosfet4TermEval{};
+        }
+        for (int col = 0; col < 4; ++col) {
+            if (!std::isfinite(r.J[row][col])) {
+                return Mosfet4TermEval{};
+            }
+        }
+    }
 
     return r;
 }
@@ -499,7 +597,13 @@ struct CapCompanion {
         method = m;
         const double fs_safe = (std::isfinite(fs) && fs > 0.0) ? fs : 0.0;
         const double K = (m == CapMethod::Trapezoidal) ? (2.0 * fs_safe) : fs_safe;
-        geq = K * c;
+        const double geq_raw = K * c;
+        if (std::isfinite(K) && std::isfinite(geq_raw)) {
+            geq = geq_raw;
+        } else {
+            c = 0.0;
+            geq = 0.0;
+        }
         hist = 0.0;
     }
 
