@@ -1,0 +1,21 @@
+device	param	nominal	min_bound	max_bound	unit	status	source_id	source_url	notes
+Q2N3707	hFE_0p1mA	280	100	400	A/A	MEASURED_DATASHEET	ds_central_2n3707	https://www.mouser.com/datasheet/2/68/2n3707-3711-15606.pdf	VCE=5V, IC=100uA; TI 1973 ds_ti_2n3707 agrees (100-400)
+Q2N3707	hFE_1mA_typ	360	100	400	A/A	MEASURED_DATASHEET	ds_nsc_p07_table	https://archive.org/details/bitsavers_nationaldaTransistorsDatabook_33681658/page/8-10	National 1982 Process 07 typ 360 @ 1mA, VCE=5V
+Q2N3707	VBE_on_1mA	0.62	0.5	1.0	V	MEASURED_DATASHEET	ds_central_2n3707	https://www.mouser.com/datasheet/2/68/2n3707-3711-15606.pdf	VCE=5V, IC=1.0mA; TI 1973 ds_ti_2n3707 agrees (0.5-1.0V)
+Q2N3707	VCE_sat_10mA	0.15	0.0	1.0	V	MEASURED_DATASHEET	ds_central_2n3707	https://www.mouser.com/datasheet/2/68/2n3707-3711-15606.pdf	IC=10mA, IB=0.5mA max 1.0V
+Q2N3707	VEBO	6.0	6.0	6.0	V	MEASURED_DATASHEET	ds_ti_2n3707	https://www.rf-microwave.com/resources/products_attachments/5a438725020d4.pdf	Lower bound for reverse BE breakdown (VBBE=6V)
+Q2N3707	VAF	62	50	80	V	BOUND	ds_nsc_p07	https://archive.org/details/bitsavers_nationaldaTransistorsDatabook_33681658/page/8-11	Derived from hoe=15uS on NSC p.8-12
+Q2N3707	reverse_sat_params	0	0	0	unitless	UNVERIFIED	ds_nsc_p07	https://archive.org/details/bitsavers_nationaldaTransistorsDatabook_33681658/page/8-11	NR/ISC/NC/BR/IKR/VAR carried from BC546B-class typical; no measured unit
+Q2N3707_LOW	BF_Q5	200	100	249.9	A/A	BOUND	urei_r10743	https://www.rf-microwave.com/resources/products_attachments/5a438725020d4.pdf	Q5 only per R-10743 note 1 (hFE < 250); inside TI/Central 100-400
+T1_O12_BOUND	turns_ratio_n	1.5811388	1.58	1.5812	V/V	MEASURED_DATASHEET	sowter_1260_specs	https://www.sowter.co.uk/specs/1260.php	Reverse O-12: sqrt(500/200)=1.5811; Sowter 1260 prints 1.58:1
+T1_O12_BOUND	Lp_H	9.0	3.1	12.0	H	MEASURED_DATASHEET	sowter_1260_specs	https://www.sowter.co.uk/specs/1260.php	Sowter 1260 ~9 H; UTC O-12 lower bound 3.1 H for -1 dB @ 30 Hz
+T1_O12_BOUND	DCR_pri_ohm	45.0	35.0	91.0	ohm	UNVERIFIED	utc_DATA	https://bunkerofdoom.com/xfm/UTCCHART/utc_DATA.pdf	UTC 500/600 DCR 45 ohm; Sowter 1260 total ref-pri 91 ohm
+T1_O12_BOUND	DCR_sec_ohm	12.0	8.0	15.0	ohm	MEASURED_DATASHEET	utc_catalog_1962	https://flurrydynelabs.com/Transformer%20Catalogs/UTC_Transformers_Catalog_1962-1963.pdf	UTC O-12 200/250 winding DCR 12 ohm (1962-63 catalog)
+T1_O12_BOUND	K_coupling	0.99993794	0.9995	0.99999	unitless	UNVERIFIED	sowter_1260_specs	https://www.sowter.co.uk/specs/1260.php	Derived from Sowter 1260 AP plot fit L_leak=1.1170 mH; direct O-12 K not published
+T1_O12_BOUND	core_saturation	0	0	0	dBm	UNVERIFIED	sowter_1260_specs	https://www.sowter.co.uk/specs/1260.php	Sowter 1260 0.5% THD @ 50 Hz = +6.2 dBu; O-12 saturation model open
+T2_5002_BOUND	turns_ratio_n	1.0	1.0	1.0	V/V	MEASURED_DATASHEET	kraftwerk_5002k	https://www.kraft-werk.tech/catalog-page/5002k-600-600	600:600 ohm balanced 1:1 (tertiary FB ~20:1, ~45 turns)
+T2_5002_BOUND	Lp_H	2.3	0.5	5.0	H	MEASURED_DATASHEET	kraftwerk_5002k	https://www.kraft-werk.tech/catalog-page/5002k-600-600	Kraftwerk 5002K ~2.3 H @ 100 Hz (UTM3502 prints 0.5 H)
+T2_5002_BOUND	DCR_pri_ohm	54.0	35.0	60.0	ohm	MEASURED_DATASHEET	kraftwerk_5002k	https://www.kraft-werk.tech/catalog-page/5002k-600-600	Kraftwerk 5002K bifilar 54 ohm (UTM3502 prints 35 ohm)
+T2_5002_BOUND	DCR_sec_ohm	54.0	35.0	60.0	ohm	MEASURED_DATASHEET	kraftwerk_5002k	https://www.kraft-werk.tech/catalog-page/5002k-600-600	Kraftwerk 5002K bifilar 54 ohm (UTM3502 prints 35 ohm)
+T2_5002_BOUND	K_coupling	0.9999	0.9990	0.99999	unitless	BOUND	kraftwerk_5002k	https://www.kraft-werk.tech/catalog-page/5002k-600-600	No published leakage/AP plot; linear FR bound flat 20 Hz-20 kHz
+T2_5002_BOUND	core_saturation	0	0	0	V*s	UNVERIFIED	kraftwerk_5002k	https://www.kraft-werk.tech/catalog-page/5002k-600-600	CRGO M6 EI-57 gapped; no published V*s or 50 Hz THD curve
