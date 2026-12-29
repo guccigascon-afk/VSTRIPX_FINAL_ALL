@@ -39,8 +39,8 @@
 - **Active Priority Queue (`ops/CONTROL_TOWER.md`):**
   1. **Lane A (Claude — C++ core / `dk_rt/*`):** `AG-P3` (PR `#166` in audit) -> `AG-P5` (`0x1FFFu`) -> `AG-P4` -> `AG-P6/P7` -> close `#71`.
   2. **Lane B (Factory — Python `kit/`):** Wave 16 (`W15-T3` `sources.py`, `W16-T1` `kit/tests/` `open()` cleanup, `W16-T2` `kit/`+`rd/` AST contract gate).
-  3. **Lane C (Trợ Lý — `ops/*` & hygiene):** `ops/CONTROL_TOWER.md` + `sync_ledger.py --check` (`rc=0`) + batched `ops/PLAN.md`/`NEXT_AGENT_PROMPT.md` sync (every 4–6 merges).
-  4. **Lane D (Board 3a — Merge Gate & Verifier):** Single Verification Budget per PR, merge approvals, priority sequencing.
+  3. **Lane C (Board 3a + Trợ Lý — Merge Gate, `ops/*` & hygiene):** Single Verification Budget per PR (Board 3a), `ops/CONTROL_TOWER.md` + `sync_ledger.py --check` (`rc=0`) + batched `ops/PLAN.md`/`NEXT_AGENT_PROMPT.md` sync every 4–6 merges (Trợ Lý).
+  4. **Lane D (Antigravity Devbox — Heavy Bench & Non-`dk_rt`):** Heavy `ngspice`/stress benchmarks (`[AG-BENCH]`) + non-`dk_rt` `rd/` -> `kit/` promotions (`AG-D1`).
 
 ## Master Closure Queue (`S1`–`S14`, Zero-Drop, Disjoint `locked_paths`)
 1. **`S6b` (Factory):** **DONE** via PR `#111` (`73d63b62`, `EC4` `vstrix_shared_os`).
