@@ -747,6 +747,7 @@ public:
         double y = Du_ * u + Ddc_;
         for (int j = 0; j < ns; ++j) y += DU_[size_t(j)] * s_[size_t(j)];
         for (int q = 0; q < nv; ++q) y -= DN_[size_t(q)] * cur_[size_t(q)];
+
         bool ok = std::isfinite(y) && std::fabs(y) < 1e6;
         for (int i = 0; i < ns; ++i) {
             double sn = Su_[size_t(i)] * u + Sdc_[size_t(i)];
