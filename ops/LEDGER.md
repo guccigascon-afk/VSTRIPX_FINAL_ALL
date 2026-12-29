@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T22:26Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `42286ea7c58196c07dba368b54f30bf21044b812` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T22:27Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `03c276594cc5f71695ef95fa7f8e2eaafc04afcb` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -73,6 +73,7 @@
 | `#160` | `4d81dacc` | kit(W14-T3): add deterministic regression suite for models, digitize & ear | Auto-synced on merge |
 | `#158` | `4b92b14b` | kit(W14-T2): wire --temp validation across dk/{cli,bridge,emit}.py & OPAMP4 doc | Auto-synced on merge |
 | `#162` | `42286ea7` | fix(dk-rt): damp Newton early only in tube-only circuits (AG-P1, replaces #157) | Auto-synced on merge |
+| `#163` | `03c27659` | fix(cache): harden gmk/cache.py with angle-bracket hashing, self-healing, and Landmine Gate 3 tests (AG-P2) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
