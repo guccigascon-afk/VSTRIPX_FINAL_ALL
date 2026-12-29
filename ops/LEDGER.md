@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T10:10Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `ebd43fdcd007b3735d12760469382f383d30ddb6` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T11:56Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `f97951e2c2eea32f69b9119a9dca3a8ca58512c9` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -51,6 +51,9 @@
 | `#136` | `24d0b802` | feat(rd): W7-T3 SSL G-Bus S0-S2 prep & Blackmer RMS ngspice harness | Auto-synced on merge |
 | `#135` | `adf9f4ca` | rd(w6-t1): tube 96kHz 15kHz_loud root-cause profile & post-#133 A/B benchmark | Auto-synced on merge |
 | `#137` | `0b89b9bb` | rd(w7-t1): harden S13c MOSFET DK nodal NaN & parameter guards | Auto-synced on merge |
+| `#138` | `1ee59b33` | rd(w7-t2): harden S13a Schur complement factorReducedLU & prepare guards | Auto-synced on merge |
+| `#139` | `45402730` | rd(w8-t1): close SSL G-Bus timing gaps R104, R105, R112 via live ngspice | Auto-synced on merge |
+| `#140` | `f97951e2` | rd(w8-t3): add LA-2A T4B and EQP-1A live ngspice verification bench | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
