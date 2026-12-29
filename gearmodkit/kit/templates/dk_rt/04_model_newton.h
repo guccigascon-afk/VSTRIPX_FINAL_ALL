@@ -1605,12 +1605,19 @@
         return false;
     }
 
+    bool hasTubeDev() const noexcept {
+        if constexpr ((GMK_DEV_MASK & ((1u << 4) | (1u << 9))) != 0)
+            for (const auto& d : dev) if (d.kind == 4 || d.kind == 9) return true;
+        return false;
+    }
+
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
         int chordOnClamp = 0;
+        const bool earlyDamp = !damped && hasTubeDev();
         for (int it = 1; it <= maxiter; ++it) {
-            const bool useDamp = damped || it >= 12;
+            const bool useDamp = damped || (earlyDamp && it >= 12);
             const bool needJ = it == 1 || !luValid || useDamp || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
 #if defined(GMK_KMT_AVX2)
