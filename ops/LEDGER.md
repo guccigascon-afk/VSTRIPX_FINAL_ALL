@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T08:56Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `ea3aa48d6651d14ae484da260c04ef0cc39c80d2` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T09:49Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `24d0b802e4b273556a457ab5845c302b7545e599` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -48,6 +48,7 @@
 | `#132` | `573674a9` | docs: sync START_HERE.md directory map with ops/, rd/, skills/ | Auto-synced on merge |
 | `#133` | `533a3b73` | feat(dk_rt): port P3 chordOnClamp & regression test W5-S11d | Auto-synced on merge |
 | `#134` | `ea3aa48d` | rd(w6-t2): package 11/11 verified 1176LN sources manifest & W2 gap dossier | Auto-synced on merge |
+| `#136` | `24d0b802` | feat(rd): W7-T3 SSL G-Bus S0-S2 prep & Blackmer RMS ngspice harness | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
