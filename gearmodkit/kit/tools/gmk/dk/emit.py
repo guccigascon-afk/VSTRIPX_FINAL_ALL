@@ -92,7 +92,7 @@ def dk_emit(net, opt):
         sets_c = dict(kv.split('=', 1) for kv in o2['--set'].split(',') if '=' in kv)
         pot0 = []
         for g_ in groups:
-            v_ = next((setpos(sets_c, r_, set()) for r_ in livepots if (r_[:-1] if r_[-1].isalpha() and len(r_) > 2 and r[-2].isdigit() else r_) == g_), None)
+            v_ = next((setpos(sets_c, r_, set()) for r_ in livepots if (r_[:-1] if r_[-1].isalpha() and len(r_) > 2 and r_[-2].isdigit() else r_) == g_), None)
             pot0.append(min(max(float(v_ if v_ is not None else 0.5), 0.0), 1.0))
         vec = lambda v: fmt([(i, 0, float(v[i])) for i in np.nonzero(v)[0]])
         has_ec = S.get('bEc') is not None
@@ -172,4 +172,3 @@ def with_tables_apply(ls, tail, idx, tabs):
     else:
         ls[li] = ls[li][:-2] + ('' if gs else ', {}, 0.0, 0.0') + ', {' + ','.join(tabs.values()) + '}};'
     return ls
-
