@@ -63,28 +63,66 @@ class MosfetParams:
             vto_already_unsigned=False,
         )
 
+    def is_valid(self):
+        return (
+            math.isfinite(self.kp) and self.kp > 0.0
+            and math.isfinite(self.w) and self.w > 0.0
+            and math.isfinite(self.l) and self.l > 0.0
+            and math.isfinite(self.phi) and self.phi > 0.0
+            and math.isfinite(self.n_bd) and self.n_bd > 0.0
+            and math.isfinite(self.lambda_) and self.lambda_ >= 0.0
+            and math.isfinite(self.is_bd) and self.is_bd >= 0.0
+            and math.isfinite(self.rd) and self.rd >= 0.0
+            and math.isfinite(self.rs) and self.rs >= 0.0
+            and math.isfinite(self.gamma) and self.gamma >= 0.0
+            and math.isfinite(self.n_sub) and self.n_sub >= 0.0
+            and math.isfinite(self.cgso) and self.cgso >= 0.0
+            and math.isfinite(self.cgdo) and self.cgdo >= 0.0
+            and math.isfinite(self.cbd) and self.cbd >= 0.0
+            and math.isfinite(self.cbs) and self.cbs >= 0.0
+            and math.isfinite(self.gmin) and self.gmin >= 0.0
+            and math.isfinite(self.vto)
+            and math.isfinite(self.pol)
+        )
+
     def effective_pol(self):
+        if not math.isfinite(self.pol):
+            return 1.0
         return -1.0 if self.pol < 0.0 else 1.0
 
     def effective_beta(self):
-        l_safe = self.l if self.l > 0.0 else 1.0
-        w_safe = self.w if self.w > 0.0 else 1.0
-        return self.kp * (w_safe / l_safe)
+        if (
+            not math.isfinite(self.kp) or not (self.kp > 0.0)
+            or not math.isfinite(self.w) or not (self.w > 0.0)
+            or not math.isfinite(self.l) or not (self.l > 0.0)
+        ):
+            return 0.0
+        return self.kp * (self.w / self.l)
 
     def effective_vto(self):
+        if not math.isfinite(self.vto):
+            return 0.0
         return self.vto if self.vto_already_unsigned else (self.effective_pol() * self.vto)
 
     def body_diode_vt(self):
-        return (self.n_bd if self.n_bd > 0.0 else 1.0) * VT_27
+        return (self.n_bd if (math.isfinite(self.n_bd) and self.n_bd > 0.0) else 1.0) * VT_27
 
     def body_diode_vcrit(self):
-        if not (self.is_bd > 0.0):
+        if not math.isfinite(self.is_bd) or not (self.is_bd > 0.0):
             return 0.0
         vt = self.body_diode_vt()
         return vt * math.log(vt / (SQRT2 * self.is_bd))
 
 
 def pnjlim(vnew, vold, vt, vcrit):
+    if (
+        not math.isfinite(vnew)
+        or not math.isfinite(vold)
+        or not math.isfinite(vt)
+        or not (vt > 0.0)
+        or not math.isfinite(vcrit)
+    ):
+        return 0.0
     if vnew > vcrit and abs(vnew - vold) > 2.0 * vt:
         if vold > 0.0:
             arg = 1.0 + (vnew - vold) / vt
@@ -94,12 +132,24 @@ def pnjlim(vnew, vold, vt, vcrit):
 
 
 def exp_cutoff(x):
-    if not (x > -45.0):
-        return 0.0 if x <= -45.0 else x
+    if not math.isfinite(x):
+        return 0.0
+    if x <= -45.0:
+        return 0.0
     return math.exp(x if x < 200.0 else 200.0)
 
 
+def expm1_cutoff(x):
+    if not math.isfinite(x):
+        return 0.0
+    if x <= -45.0:
+        return -1.0
+    return math.expm1(x if x < 200.0 else 200.0)
+
+
 def smooth_overdrive(x, ut):
+    if not math.isfinite(x) or not math.isfinite(ut) or not (ut > 0.0):
+        return 0.0, 0.0
     a = x / ut
     if a > 36.0:
         if a > 80.0:
@@ -116,7 +166,11 @@ def smooth_overdrive(x, ut):
 
 
 def eval_vth_body(p, vto_eff, vsb_local):
-    if p.gamma > 0.0 and p.phi > 0.0:
+    if (
+        math.isfinite(p.gamma) and p.gamma > 0.0
+        and math.isfinite(p.phi) and p.phi > 0.0
+        and math.isfinite(vsb_local)
+    ):
         two_phi = 2.0 * p.phi
         s0 = math.sqrt(two_phi)
         if vsb_local >= 0.0:
@@ -128,6 +182,17 @@ def eval_vth_body(p, vto_eff, vsb_local):
 
 
 def eval_intrinsic(p, vds, vgs, vsb, vbd):
+    if (
+        not p.is_valid()
+        or not math.isfinite(vds)
+        or not math.isfinite(vgs)
+        or not math.isfinite(vsb)
+        or not math.isfinite(vbd)
+    ):
+        return dict(
+            id_ch=0.0, i_bd=0.0, id_total=0.0,
+            gm=0.0, gds=0.0, gmb=0.0, g_bd=0.0, vth_eff=0.0,
+        )
     beta = p.effective_beta()
     vto_eff = p.effective_vto()
     lam = p.lambda_
@@ -189,10 +254,11 @@ def eval_intrinsic(p, vds, vgs, vsb, vbd):
     if p.is_bd > 0.0:
         vt_bd = p.body_diode_vt()
         arg = vbd / vt_bd
-        ebd = exp_cutoff(arg)
-        em1 = -1.0 if arg <= -45.0 else math.expm1(arg if arg < 200.0 else 200.0)
-        i_bd = -p.is_bd * em1
-        g_bd = p.is_bd * ebd / vt_bd
+        if math.isfinite(arg):
+            ebd = exp_cutoff(arg)
+            em1 = expm1_cutoff(arg)
+            i_bd = -p.is_bd * em1
+            g_bd = p.is_bd * ebd / vt_bd
 
     return dict(
         id_ch=id_ch, i_bd=i_bd, id_total=id_ch + i_bd,
@@ -201,6 +267,18 @@ def eval_intrinsic(p, vds, vgs, vsb, vbd):
 
 
 def eval_4term(p, vD, vG, vS, vB):
+    if (
+        not p.is_valid()
+        or not math.isfinite(vD)
+        or not math.isfinite(vG)
+        or not math.isfinite(vS)
+        or not math.isfinite(vB)
+    ):
+        return (
+            np.zeros(4, dtype=np.float64),
+            np.zeros((4, 4), dtype=np.float64),
+            dict(id_ch=0.0, i_bd=0.0, id_total=0.0, gm=0.0, gds=0.0, gmb=0.0, g_bd=0.0, vth_eff=0.0),
+        )
     pol = p.effective_pol()
     vds = pol * (vD - vS)
     vgs = pol * (vG - vS)
@@ -225,7 +303,7 @@ def eval_4term(p, vD, vG, vS, vB):
 
 
 def stamp_resistor(G, a, b, R):
-    if not (R > 0.0):
+    if not (math.isfinite(R) and R > 0.0):
         return
     g = 1.0 / R
     if a >= 0:
