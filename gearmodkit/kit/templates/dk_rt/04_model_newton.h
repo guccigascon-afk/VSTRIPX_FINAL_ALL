@@ -1223,6 +1223,13 @@
             invd[0] = 1.0 / j00; invd[1] = 1.0 / j11; luValid = true; return;
         }
 #if defined(GMK_KMT_AVX2)
+        if constexpr (N == 0) {
+            if (hasKmT20) {
+                luFactor_col20_avx2<20>(KmT20, Ji.data(), blk.data(), bsz.data(), nv, JluCol20, jpiv.data(), invd.data());
+                luValid = true;
+                return;
+            }
+        }
         if constexpr (N >= 9 && N <= 16) {
             if (hasAvx2) { refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); luValid = true; return; }
         }
@@ -1371,6 +1378,17 @@
             return;
         }
 #if defined(GMK_KMT_AVX2)
+        if constexpr (N == 0) {
+            if (hasKmT20) {
+                switch (nv) {
+                    case 17: luSolveCol20_N_avx2<17>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    case 18: luSolveCol20_N_avx2<18>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    case 19: luSolveCol20_N_avx2<19>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    case 20: luSolveCol20_N_avx2<20>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    default: break;
+                }
+            }
+        }
         if constexpr (N >= 9 && N <= 16) {
             if (hasAvx2) { luSolve1Col_avx2<N>(JluCol, jpiv.data(), invd.data(), b); return; }
         }
@@ -1606,7 +1624,13 @@
             if constexpr (N > 0) {
                 const double* __restrict Km_ = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
                 for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += Km_[i * N + j] * x[j]; y[i] = a; }
-            } else gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+            } else {
+#if defined(GMK_KMT_AVX2)
+                if (hasKmT20) gemvT_col20_avx2(KmT20, cur.data(), nv, gtmp.data());
+                else
+#endif
+                gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+            }
 #if defined(GMK_KMT_AVX2)
             }
 #endif

@@ -806,6 +806,9 @@ private:
     alignas(32) double WiT[16 * 16]{};
     alignas(32) double WiKT[16 * 16]{};
     alignas(32) double JluCol[16 * 16]{};
+    alignas(32) double KmT20[20 * 20]{};
+    alignas(32) double JluCol20[20 * 20]{};
+    bool hasKmT20 = false;
     alignas(32) double eaScratch[80]{};
     alignas(32) double erScratch[80]{};
     alignas(32) double PUT[32 * 16]{};
@@ -816,6 +819,14 @@ private:
     alignas(32) double SuP[32]{};
     alignas(32) double SdcP[32]{};
     inline void syncKmT() noexcept {
+        hasKmT20 = false;
+        if (hasAvx2 && nv >= 17 && nv <= 20 && (int)Km.size() >= nv * nv) {
+            std::memset(KmT20, 0, sizeof(KmT20));
+            for (int l = 0; l < nv; ++l)
+                for (int i = 0; i < nv; ++i)
+                    KmT20[l * 20 + i] = Km[size_t(i) * size_t(nv) + size_t(l)];
+            hasKmT20 = true;
+        }
         if (nv > 0 && nv <= 16 && (int)Km.size() >= nv * nv) {
             const int stride = (nv <= 8) ? 8 : 16;
             std::memset(KmT, 0, sizeof(double) * (size_t)nv * (size_t)stride);
