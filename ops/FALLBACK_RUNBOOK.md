@@ -3,7 +3,7 @@
 **Mục đích:** Sổ tay dự phòng chuẩn hóa cho mọi phiên điều hành (`VDoan GMK Board2b`, Control Tower, Factory Swarm) và người dùng — không để bất kỳ sự cố nền tảng hay CI nào làm treo tiến độ. **(Chế độ 100% NO-CLAUDE.)**
 
 ## 1. Kiến trúc 3 tầng sổ (Không bỏ sổ cũ)
-1. **`gearmodkit/docs/*` + `gearmodkit/kit/*` (Giữ nguyên 100%):** Luật kỹ thuật, danh sách cấm (`NEXT_AGENT_PROMPT.md:26-28`), kho công cụ (`tools.tsv`, `TOOLS.md`, `MANIFEST`) dùng chung cho mọi agent trong công xưởng.
+1. **`gearmodkit/docs/*` + `gearmodkit/kit/*` (Giữ nguyên 100%):** Luật kỹ thuật, danh sách cấm (`NEXT_AGENT_PROMPT.md:15-18`), kho công cụ (`tools.tsv`, `TOOLS.md`, `MANIFEST`) dùng chung cho mọi agent trong công xưởng.
 2. **`ops/*` (System of Record điều hành nhiều chat):** `PLAN.md`, `LEDGER.md`, `BUILDER_SOP.md`, `BUILDER_PROMPTS.md`, `FORENSIC_AUDIT_2026_12_28.md`, `FALLBACK_RUNBOOK.md` — tách ngoài `kit/MANIFEST` để không bao giờ gây conflict PR code.
 3. **GitHub Issue #62 (`<!-- GMK_STATE_V1 -->`):** Bộ đàm đồng bộ trạng thái sống giữa Board2b, Factory Swarm và các phiên R&D.
 
@@ -11,7 +11,7 @@
 1. **Tầng 1 — Thông luồng ngay:** Vá TDD mọi PR đỏ CI (đọc nguyên văn log job lỗi); squash-merge ngay mọi PR đạt 3/3 CI GREEN + `clean` + `[AUDIT-GO]` (Tier 2/3).
 2. **Tầng 2 — Bẻ lỗi xanh ảo:** Bất kỳ PR Tier 2/3 nào xanh CI nhưng chưa có Fresh-Context Refuting Verifier cho đúng HEAD SHA -> ép chạy phản biện độc lập trước khi merge.
 3. **Tầng 3 — Rút việc từ `ops/PLAN.md` (`T1`–`T8`):** Rút song song 2–3 lát cắt độc lập có `locked_paths` rời nhau chưa có owner (Harvest -> Nợ/Drift -> Core -> Arsenal), chạy đủ 4 bước `ops/BUILDER_SOP.md`.
-4. **Tầng 4 — Continuous Hardening (khi bị chặn ngoài):** Chạy việc tạo bằng chứng thật không conflict (`mutmut` trên `kit/tools/*.py`, test sống 3–5 công cụ `UNTRIED` trong `tools.tsv` kèm `rc=0`, rà `ResourceWarning`/dead code) rồi ghi log thô lên Issue #62.
+4. **Tầng 4 — Continuous Hardening (khi bị chặn ngoài):** Chạy việc tạo bằng chứng thật không conflict (stdlib `unittest` trên `kit/tools/*.py`, test sống 3–5 công cụ `UNTRIED` trong `tools.tsv` kèm `rc=0`, rà `ResourceWarning`/dead code) rồi ghi log thô lên Issue #62.
 
 ## 3. Ma trận 6 sự cố thực tế & Fallback
 
@@ -30,11 +30,11 @@ Mọi báo cáo hoàn thành BẮT BUỘC đủ 3 yếu tố (thiếu 1 -> bác 
 2. **Lệnh chạy thật + `rc=0` + chỉ số đo gốc** (`manifest check: PASS`, `unittest`, `freeze`, CPU thực).
 3. **SHA-256 / `git diff --stat` = `0 B` sau khi push MCP** và **`[AUDIT-GO ...]` từ Fresh-Context Refuting Verifier** (cho Tier 2/3).
 
-## 3. Bài học vận hành & Bẫy nền tảng đã xác minh hôm nay (Cấm lặp lại)
+## 5. Bài học vận hành & Bẫy nền tảng đã xác minh (Cấm lặp lại)
 1. **F1 — `send_message` tước quyền subagent:** Không bao giờ dùng `send_message` gọi chat khác để chạy subagent; mỗi chat tự chạy hoặc tự đặt lịch trong chính phiên của nó.
 2. **F2 — Subagent wakeup mất `@GitHub MCP Server`:** Sau khi subagent xong, nếu cần đẩy GitHub mà mất MCP, nối 1 `one_off` `+2 phút` (hoặc nhờ user tag `@GitHub MCP Server`).
-3. **F3 — Đụng hàng `MANIFEST` gây bão `dirty`:** Tối đa **1 PR chạm `kit/MANIFEST` mở cùng lúc**; tách các file vận hành vào `ops/` (không nằm trong `MANIFEST`) để 0 bao giờ conflict.
-4. **F4 — Trần kích thước & quyền MCP:** File `> 290 KB` (`gmk_dk_runtime.h` = 294.7 KB) không đẩy qua MCP `push_files` (chia nhỏ <= 60 KB/lần đẩy cho file thường; file >290 KB bàn giao Claude hoặc Actions auto-bundle); `.github/workflows/*` luôn bị `403 workflow` trên MCP.
+3. **F3 — Đụng hàng `MANIFEST` gây bão `dirty`:** Đã có `.github/workflows/manifest.yml` tự tái sinh `MANIFEST` + `gmk_dk_runtime.h` sau merge (PR `#100`); giữ các file vận hành trong `ops/` (ngoài `kit/MANIFEST`) để 0 bao giờ conflict.
+4. **F4 — Trần kích thước & quyền MCP:** File `> 290 KB` (`gmk_dk_runtime.h` = 305.9 KB) không đẩy qua MCP `push_files` (chỉ sửa `dk_rt/*.h` để `.github/workflows/manifest.yml` auto-bundle; file `> 100 KB` tách `< 80 KB`, Antigravity local `git push`, hoặc GitHub Web UI / Stagehand); `.github/workflows/*` luôn bị `403 workflow` trên MCP.
 5. **F5 — Lịch cron hàng giờ hay trượt nhịp, `one_off` nổ chuẩn:** Cron `:00/:15/:45` đã trượt nhịp đồng loạt lúc 11:45–12:15 và 15:00 NZDT. Không mở nhiều cron song song; chỉ giữ 1 Control Tower (`Quản Lý 2`), còn việc nặng chạy trực tiếp qua Builder Chat + subagent song song.
 6. **F6 — Chống mất trí nhớ sau compaction:** Không bao giờ lưu plan/trạng thái chỉ trong lịch sử chat. Mọi Task, SHA, Verdict phải cập nhật vào `ops/LEDGER.md` + Issue `#62` (`<!-- GMK_STATE_V1 -->`).
 7. **F7 — Luật bằng chứng thô:** Mọi kết luận PASS/merged/diff phải trích raw SHA, URL, hoặc `rc=0` của chính lượt chạy đó; luôn chạy `git diff --stat <local_sha> FETCH_HEAD` xác nhận `0 B` sau khi push MCP (đã bắt sống 1 ký tự lệch `MANIFEST` trên PR `#86` nhờ luật này).

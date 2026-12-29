@@ -438,6 +438,18 @@ Notes between tables.
         self.assertLess(text.index("| `#91` |"), text.index(new_row))
         self.assertLess(text.index(new_row), text.index("Notes between tables."))
 
+    def test_repo_ledger_matches_sync_schema(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        repo_ledger = repo_root / "ops" / "LEDGER.md"
+        if not repo_ledger.is_file():
+            self.skipTest("ops/LEDGER.md not present")
+        proc = run_sync(["--ledger", str(repo_ledger), "--check"], cwd=repo_root)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"ops/LEDGER.md out of sync or schema mismatch: stdout={proc.stdout!r} stderr={proc.stderr!r}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

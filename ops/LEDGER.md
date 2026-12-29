@@ -1,29 +1,56 @@
-# GMK Live Ledger (`feat/v1-kit-and-vstripx`, 100% NO-CLAUDE)
+# V Doan GMK — Verified Ledger
 
-- **Updated:** `2026-12-29` (`FULL OPERATION: ON`, post-126p PDF forensic audit)
-- **Integration HEAD:** `4416e2ef586e8a5e6c25d594844f661415a8d176` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T00:54Z` (`2026-12-29T13:54 NZDT`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `e61a55ff8385da40b94cf972dc2ad7d109a500eb` (`VERSION 0.16.32`)
+- **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
 
-## Verified `[AUDIT-GO]` R&D Branches on GitHub
+## 1. Merged PR Chain (`#91`–`#120`)
+| PR | Merge SHA | Scope | Key Verification |
+| :--- | :--- | :--- | :--- |
+| `#91` | `f1b80c22` | Block-diagonal DK solver core (Claude) | 3/3 CI GREEN |
+| `#95` | `fb52a5cc` | SSL 4000 G-Bus R3 initial exam | 3/3 CI GREEN |
+| `#96` | `2b4e4922` | `T3` soul-gap / fuzz extraction (Claude) | 3/3 CI GREEN |
+| `#97` | `cd85a4c9` | Kit hardening batch | 3/3 CI GREEN |
+| `#98` | `3a86eee7` | Kit hardening batch | 3/3 CI GREEN |
+| `#99` | `e2066b7f` | Prior `ops/*.md` sync | Pure `ops/*.md` |
+| `#100` | `09537057` | **Gate 1 (`T3`)** `.github/workflows/manifest.yml` | 3/3 CI GREEN |
+| `#101` | `57325985` | `T7a-4` 19 bare `open()` UTF-8 fixes | 3/3 CI GREEN, `test_no_unclosed_files` 15/15 |
+| `#102` | `7d4eed81` | `T7b-EC3` Profile $\chi^2$ CI harvest (`rd/carbon-t7b-ci` @ `37a6f12d`) | 3/3 CI GREEN (`52323251902`), `41/41 OK` |
+| `#104` | `9e2ccaad` | `T7c` `NEXT_AGENT_PROMPT.md` + `VERSION 0.16.32` + 5 headers | 3/3 CI GREEN (`52333159980`) |
+| `#103` | `82431a1d` | **Gate 2 (`T5`)** `SSL_GBUS_R4` Makeup/Threshold/U4B fix + full freeze | 3/3 CI GREEN (`52339534516`), `freeze 7/7`, `anchor 19/19`, CPU `34%/75%` |
+| `#106` | `42694764` | **Swarm Wave 1 `S3`** VDLMU524 C1-smooth 2-Koren vari-mu + analytic Jacobian (`gearmodkit/rd/vdlmu524_2koren/`) | 3/3 CI GREEN (`52368290999`), `14/14 OK`, ASan/UBSan `rc=0`, `0` diff `MANIFEST` |
+| `#108` | `b61775c9` | feat(rd): harvest EC7 V-STRIP X & DK Runtime stress harness (S6a) | Merged |
+| `#109` | `6153f43b` | docs(kit): fix tools.tsv schema/PHSI/Batch 1-5 + sync USER_PROMPTS & AGENT_ERRORS | Merged |
+| `#110` | `c2a92b60` | fix(refs): close 17 bare open() UTF-8 in soundskulptor scripts, normalize TrueGrit, process 32 TODOs | Merged |
+| `#111` | `73d63b62` | feat(rd): harvest vstrix_shared_os from rd/carbon-vstrix-os (EC4) | Merged |
+| `#107` | `0c1b223f` | docs(ops,kit): sync to v0.16.32 + permanent Zero-Drop Master Ledger (100% NO-CLAUDE) | Merged |
+| `#112` | `123d18fd` | fix(rd): fail-closed on unknown or empty --models in run_stress.py (H1) | Merged |
+| `#113` | `278e4171` | ci(ops): add ledger-sync workflow and idempotent sync_ledger.py (S14, A-04) | Merged |
+| `#114` | `e00ea0e0` | test(fit_curve): wire non-pytest Hypothesis property tests into closed-loop suite (S12b) | Merged |
+| `#116` | `839500af` | fix(selftest): accept FAIL ngspice review_job in K6/L11 aborted tran checks (S1, B-01) | Merged |
+| `#117` | `565f9241` | docs(ops): restore verbatim North Star, bans, T6/T8 & F1-F7 from d201dbf9 (0 deletions) | Merged |
+| `#118` | `ed0f568d` | feat(dk-runtime): EC1+EC5 AVX2 luSolve1Col + EC7 resetStatesToDC() fix (S10 runtime) | Merged |
+| `#120` | `e61a55ff` | fix(jfet_cs): lower C2 10u->1u for <=-40 dB S4 DC recovery (E-12) | Merged |
+
+## 2. Open & Recently Closed PRs
+- **Open Active:**
+  - `PR #115` — Open (in flight).
+  - `PR #119` — Open (in flight).
+  - `PR #71` (`wip/exam-1176` @ `124a57dd`) — `[NO-GO wave=W2]` — **OBSOLETE** (close once `S10` nonlinear `Q8` PR opens).
+  - `PR #2` (`feat/v1-kit-and-vstripx` -> `main`) — **PROTECTED** integration PR (hold for final human approval after `S1`–`S14`).
+- **Closed Obsolete:**
+  - `PR #67` (superseded by `#95` & `#103`), `PR #69` (R&D extracted in `#91`/`#96`, branch preserved), `PR #78` (parked).
+
+## 3. Verified `[AUDIT-GO]` R&D Branches & Automation Anchors
 | Branch | HEAD SHA | Status | Harvest Target |
 | :--- | :--- | :--- | :--- |
 | `rd/carbon-vdlmu524` (`EC2`) | `834d438d` | **MERGED** via PR `#106` (`42694764`) | Closed |
 | `rd/carbon-t7b-ci` (`EC3`) | `37a6f12d` | **MERGED** via PR `#102` (`7d4eed81`) | Closed |
-| `rd/carbon-vstripx-stress` (`EC7`) | `164a9fe1` | `[AUDIT-GO]` (`#8164284158`) | Open **PR `#108`** (`S6a`, `879fc2e0`) |
-| `rd/carbon-vstrix-os` (`EC4`) | `21eb4a2e` | `[AUDIT-GO]` (`#8165273096`, 4 files, `71,358 B`) | Factory **`S6b`** (local `a8221761` ready to push) |
-| `rd/carbon-1176-hf-all` (`EC1+EC5`) | `01a09d3c` | `[AUDIT-GO]` (`#8164812600`, `-300.00 dB`) | Antigravity **`S10`** (`rd/carbon-1176-w2-ready`) |
+| `rd/carbon-vstripx-stress` (`EC7`) | `164a9fe1` | **MERGED** via PR `#108` (`b61775c9`) | Closed (`S6a`) |
+| `rd/carbon-vstrix-os` (`EC4`) | `21eb4a2e` | **MERGED** via PR `#111` (`73d63b62`) | Closed (`S6b`) |
+| `rd/carbon-1176-hf-all` (`EC1+EC5`) | `01a09d3c` | **MERGED** (runtime) via PR `#118` (`ed0f568d`) | `S10` nonlinear `Q8` remaining |
 
-## Open Pull Requests
-| PR | Branch / HEAD | Scope | Status |
-| :--- | :--- | :--- | :--- |
-| **PR `#107`** | `docs/b2b-sync-4416e2ef` | `ops/*` + `ZERO_DROP_MASTER_LEDGER.md` + `docs/*` + `TOOLS.md` | Updated with 126p audit fixes; awaiting independent subagent audit + CI |
-| **PR `#108`** | `feat/harvest-vstripx-stress` @ `879fc2e0` | `S6a` (`EC7` stress harness, 5 files) | CI running + independent audit queued |
-| **PR `#109`** | `feat/s7-tools-tsv-and-docs` @ `848d8a1d` | `S7` (`tools.tsv` + `USER_PROMPTS.md` + `AGENT_ERRORS.md` `#182-#186`) | CI running + independent audit queued (verify `D-04` 21 Batch 1–4) |
-| **PR `#110`** | `feat/s8-soundskulptor-cleanup` @ `72d302c9` | `S8a` (17 bare `open()` + `TrueGrit` + 32 TODO) | CI running + independent audit queued |
-| **PR `#71`** | `wip/exam-1176` @ `124a57dd` | `[NO-GO wave=W2]` — **OBSOLETE** | Close once `S10` PR opens |
-| **PR `#2`** | `feat/v1-kit-and-vstripx` -> `main` | **PROTECTED** integration PR | Hold for final human approval after `S1`–`S14` |
-
-## Exact File Sizes & Automation Anchors (`4416e2ef`)
-- `.github/workflows/manifest.yml`: `2,303 B` (`1309f742`) — auto-rebuilds `gmk_dk_runtime.h` (`305,938 B`) + `MANIFEST`.
-- `gearmodkit/kit/tools.tsv`: `68,255 B` (`313` lines) · `USER_PROMPTS.md`: `51,821 B` · `AGENT_ERRORS.md`: `105,802 B` · `selftest.py`: `141,444 B`.
+- `.github/workflows/manifest.yml`: auto-rebuilds `gmk_dk_runtime.h` + `MANIFEST` on push touching `gearmodkit/kit/**`.
+- `.github/workflows/ledger-sync.yml`: runs `python3 -I ops/scripts/sync_ledger.py --write` and `--check` on push to `feat/v1-kit-and-vstripx`.
