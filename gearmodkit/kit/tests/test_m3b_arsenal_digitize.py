@@ -33,7 +33,7 @@ class TestDoctorArsenal(unittest.TestCase):
         self.assertIn('arsenal', out.lower())
         self.assertIn('vtspicer', out.lower())
         self.assertIn('(oop)', out)
-        self.assertIn('aliasingMeasurement', out)
+        self.assertNotIn('aliasingMeasurement', out)
         self.assertIn('dawdreamer', out.lower())
 
 
