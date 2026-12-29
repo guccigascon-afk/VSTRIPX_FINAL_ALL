@@ -273,7 +273,8 @@ struct CompModel {{
     std::array<std::array<{dk_type}, {ns_}::nConfigs>, 2> dk_;
 {sc_struct}    std::array<double, size_t(kMaxPots)> pots_{{}}, potTarget_{{}};
     int cfg_ = 0, prevCfg_ = 0, wantCfg_ = 0, tick_ = 0, grTick_ = 0;
-    double fade_ = 1.0, fadeStep_ = 0.0, potCoeff_ = 0.0;
+    static constexpr double kPotTauSec = 0.015, kPotMaxSlewPerSec = 4.0;
+    double fade_ = 1.0, fadeStep_ = 0.0, potCoeff_ = 0.0, potMaxStep_ = 0.0;
     bool potsMoving_ = false, primed_ = false, gainAtReady_ = false, restGainDirty_ = false;
     struct Stage {{
         vdl::Up2<2 * vdl::kBM + 2, vdl::kBM> up1{{vdl::kBE}}, up2{{vdl::kBE}};
@@ -327,7 +328,8 @@ struct CompModel {{
         inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0;
         envCoeff = 1.0 - std::exp(-1.0 / (0.010 * std::max(rate, 1.0)));
         fadeStep_ = 1.0 / (0.012 * std::max(rate, 1.0));
-        potCoeff_ = 1.0 - std::exp(-1.0 / (0.015 * std::max(rate, 1.0)));
+        potCoeff_ = 1.0 - std::exp(-1.0 / (kPotTauSec * std::max(rate, 1.0)));
+        potMaxStep_ = kPotMaxSlewPerSec / std::max(rate, 1.0);
         cfg_ = prevCfg_ = wantCfg_ = 0; fade_ = 1.0; tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; gainAtReady_ = false; restGainDirty_ = false;
         const auto& c0 = *{ns_}::configs[0];
         for (int g = 0; g < {ns_}::nPotGroups; ++g) pots_[size_t(g)] = size_t(g) < c0.pot0.size() ? c0.pot0[size_t(g)] : 0.5;
@@ -535,9 +537,17 @@ private:
         bool moving = false;
         for (int g = 0; g < {ns_}::nPotGroups; ++g) {{
             const size_t i = size_t(g);
-            pots_[i] += potCoeff_ * (potTarget_[i] - pots_[i]);
-            if (std::abs(potTarget_[i] - pots_[i]) < 1e-6) pots_[i] = potTarget_[i];
-            else moving = true;
+            const double prev = pots_[i];
+            const double err = potTarget_[i] - prev;
+            double delta = potCoeff_ * err;
+            if (delta > potMaxStep_) delta = potMaxStep_;
+            else if (delta < -potMaxStep_) delta = -potMaxStep_;
+            double nxt = std::clamp(prev + delta, 0.0, 1.0);
+            if (std::abs(potTarget_[i] - nxt) < 1e-6 && std::abs(potTarget_[i] - prev) <= potMaxStep_) {{
+                nxt = potTarget_[i];
+            }}
+            pots_[i] = nxt;
+            if (pots_[i] != potTarget_[i]) moving = true;
         }}
         potsMoving_ = moving;
         restGainDirty_ = true;
@@ -558,4 +568,3 @@ private:
         print('what each knob does, 0 -> 0.5 -> 1' + (f' (in config {c0})' if ';' in cfgs_str else '') + '; if one works backwards, compare HI and LO with the drawing:')
         for ln in knob_lines(net, opt, set0, knobs, knob_names): print(ln, flush=True)
     if not opt.get('--os'): print('dk bridge: no --os given = 8x, 2-4 times the CPU many circuits need: run `gmk.py os-pick` with the same options and bridge again with the --os it prints')
-
