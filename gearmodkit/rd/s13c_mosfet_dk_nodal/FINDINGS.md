@@ -1,7 +1,7 @@
 # S13c — Enhanced Level-1 MOSFET in DK Nodal: Findings & Merge Checklist
 
-- **Base SHA:** `e490c5dd6210b6317f0ee489111ae0346226ff0b`
-- **Branch:** `feat/s13c-mosfet-dk-nodal`
+- **Base SHA:** `cf0de71eb14891fe7c944a03866d36ad790b7fd7`
+- **Branch:** `rd/w7-s13c-mosfet-hardening`
 - **Toolchain:** `g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0`, `ngspice-42`, Python 3.12 (`numpy 2.6.0`), stdlib `unittest`
 - **Files (strictly scoped to `gearmodkit/rd/s13c_mosfet_dk_nodal/`):**
   - `mosfet_dk_nodal.h` — header-only C++17 RT-safe enhanced Level-1 MOSFET DK nodal kernel
@@ -129,3 +129,31 @@ Result: `........` / `Ran 8 tests in 378.808s` / `OK` / `RC=0`.
 5. **`gearmodkit/kit/tools/gmk/spice.py:317`**:
    - Remove the stale `WARN {ref} {val}: MOSFET is spice-only (no dk/C++ model, no curve-check kind): the DSP path refuses it` note once steps 1–4 are merged and add a `curve-check` test covering NMOS/PMOS/push-pull/body-diode parity.
 6. **Follow-up check**: Run `gmk.py manifest --check --verify-copies` and full kit regression suite after promoting.
+
+---
+
+## 4. W7-T1 Hardening
+
+Remediated all 3 Medium + Low Verifier findings strictly inside `gearmodkit/rd/s13c_mosfet_dk_nodal/` (base SHA `cf0de71eb14891fe7c944a03866d36ad790b7fd7`) via TDD (`RED -> GREEN`):
+
+1. **Medium 1 — NaN ternary in body-diode `expm1` (and `expCutoff` / `pnjlim`):**
+   - Added `expm1Cutoff(double)` (C++) and `expm1_cutoff(x)` (Python) with explicit `!std::isfinite` / `not math.isfinite` fail-closed guards returning `0.0` before any comparison or ternary clamp (previously `arg < 200.0 ? arg : 200.0` evaluated false for `NaN` and returned `expm1(200.0)`).
+   - Hardened `expCutoff` / `exp_cutoff` and `pnjlim` with explicit finite checks returning `0.0` on non-finite inputs, and guarded the body-diode block inside `evalIntrinsic` / `eval_intrinsic` with `isfinite(arg)`.
+2. **Medium 2 — Parameter validation guards (`W`, `L`, `KP`, `LAMBDA`, `PHI`, `N_SUB`, `N_BD`, plus `IS_BD`, `RD`, `RS`, `GAMMA`, `CGSO`, `CGDO`, `CBD`, `CBS`, `GMIN`, `VTO`, `POL`):**
+   - Added `MosfetParams::isValid()` (C++) and `MosfetParams.is_valid()` (Python).
+   - Strictly positive & finite: `kp`, `w`, `l`, `phi`, `n_bd`.
+   - Non-negative & finite: `lambda`, `is_bd`, `rd`, `rs`, `gamma`, `n_sub` (`n_sub == 0.0` preserved as valid exact Shichman-Hodges default; `< 0` or non-finite rejected), `cgso`, `cgdo`, `cbd`, `cbs`, `gmin`.
+   - Finite: `vto`, `pol`.
+   - Hardened `effectivePol`/`effective_pol`, `effectiveBeta`/`effective_beta`, `effectiveVto`/`effective_vto`, `bodyDiodeVt`/`body_diode_vt`, `bodyDiodeVcrit`/`body_diode_vcrit`, `smoothOverdrive`/`smooth_overdrive`, `evalVthBody`/`eval_vth_body`, `stampResistor`/`stamp_resistor`, `stampParasiticResistors`, and `CapCompanion::prepare`.
+3. **Medium 3 — NaN/Inf guards in `evalIntrinsic` and callers:**
+   - Guarded `evalIntrinsic` / `eval_intrinsic`, `eval4Term` / `eval_4term`, and `evalKind11` against invalid parameters and non-finite terminal voltages `(vds, vgs, vsb, vbd)` / `(vD, vG, vS, vB)`, failing closed to all-zero outputs and Jacobian (zero silent `NaN`/`Inf` propagation including `gmin * vds` / `gmin * vgs`).
+4. **Low hygiene & negative regression tests:**
+   - Updated Base SHA and Branch in `FINDINGS.md`; zero ephemeral temp-path literals, zero `pytest`, zero warnings under `-Wall -Wextra -Werror`.
+   - Added `test_09_gate2_python_nan_and_param_guards` and `test_10_gate2_cpp_nan_and_param_guards` in `test_s13c_mosfet_dk_nodal.py` (keeps `unittest.main(argv=[sys.argv[0]])`).
+
+### W7-T1 TDD RED -> GREEN & Gate Outputs
+- **TDD RED:** `python3 -I gearmodkit/rd/s13c_mosfet_dk_nodal/test_s13c_mosfet_dk_nodal.py` -> `Ran 10 tests in 374.058s`, `FAILED (failures=2)` (`test_09`: `exp_cutoff(nan) = nan`; `test_10`: missing `expm1Cutoff` / `isValid`).
+- **TDD GREEN / Gate 1 + 2 + 3:** `python3 -I gearmodkit/rd/s13c_mosfet_dk_nodal/test_s13c_mosfet_dk_nodal.py dummy_gmk_path` -> `Ran 10 tests in 251.435s`, `OK`, `rc=0`.
+- **Kit contract:** `python3 -I gearmodkit/kit/tests/test_selftest_contract.py` -> `Ran 2 tests in 1.073s`, `OK`, `rc=0`.
+- **Kit portable:** `python3 -I gearmodkit/kit/tests/test_slim_portable.py` -> `PASS (slim package installs as an open Agent Skill; graph data must name its digitizer)`, `rc=0`.
+
