@@ -55,6 +55,82 @@ def check_glibc_for_hph(ver=None):
     return ok, (f'GLIBC {ver} OK' if ok else f'GLIBC {ver} < 2.39 required for hph')
 
 
+BANNED_ARSENAL_TOOLS = (
+    'pedalboard', 'Eigen', 'lmfit', 'optuna', 'auraloss',
+    'visqol', 'SymPy', 'jafit', 'lcapy', 'PHSI',
+)
+
+
+def detect_dawdreamer():
+    """Detect optional dawdreamer package without importing it (no heavy side effects)."""
+    import importlib.util
+    return importlib.util.find_spec('dawdreamer') is not None
+
+
+_NODE_UNSET = object()
+
+
+def detect_vtspicer(node_exe=_NODE_UNSET):
+    """Detect vtspicer checkout + Node.js executable cleanly. Returns (ok, path_or_none)."""
+    import shutil
+    if node_exe is _NODE_UNSET:
+        node_exe = shutil.which('node')
+    vt_dir = next(
+        (d for d in (os.environ.get('VTSPICER_DIR'), os.path.expanduser('~/vtspicer'))
+         if d and os.path.isfile(os.path.join(d, 'lib', 'tube.js'))),
+        None,
+    )
+    return bool(vt_dir and node_exe), vt_dir
+
+
+def audit_arsenal_tables(tools_tsv=None, licenses_tsv=None):
+    """Cross-check tools.tsv and LICENSES.tsv for banned tools and missing GPL/AGPL (oop) tags."""
+    tools_tsv = tools_tsv or os.path.join(KIT, 'tools.tsv')
+    licenses_tsv = licenses_tsv or os.path.join(KIT, 'LICENSES.tsv')
+    banned_hits = []
+    missing_oop_tags = []
+    tools_count = 0
+    license_count = 0
+    banned_lower = tuple(b.lower() for b in BANNED_ARSENAL_TOOLS)
+
+    if os.path.isfile(tools_tsv):
+        with open(tools_tsv, encoding='utf-8') as f:
+            lines = [l for l in f.read().splitlines() if l and not l.startswith('#')]
+        if lines:
+            hdr = lines[0].split('\t')
+            for raw in lines[1:]:
+                row = dict(zip(hdr, raw.split('\t')))
+                tools_count += 1
+                name = row.get('name', '')
+                state = row.get('state', '')
+                nl = name.lower()
+                if state != 'NO' and any(b in nl for b in banned_lower):
+                    banned_hits.append(f'{name} (state={state})')
+
+    if os.path.isfile(licenses_tsv):
+        with open(licenses_tsv, encoding='utf-8') as f:
+            lines = [l for l in f.read().splitlines() if l and not l.startswith('#')]
+        if lines:
+            hdr = lines[0].split('\t')
+            for raw in lines[1:]:
+                row = dict(zip(hdr, raw.split('\t')))
+                license_count += 1
+                name = row.get('name', '')
+                spdx = row.get('spdx_license', '').upper()
+                iso = row.get('isolation', '').lower()
+                if ('GPL' in spdx or 'AGPL' in spdx) and 'oop' not in iso:
+                    missing_oop_tags.append(f'{name} ({spdx}, isolation={iso!r})')
+
+    ok = not banned_hits and not missing_oop_tags
+    return {
+        'ok': ok,
+        'tools_count': tools_count,
+        'license_count': license_count,
+        'banned_hits': banned_hits,
+        'missing_oop_tags': missing_oop_tags,
+    }
+
+
 def cmd_doctor(a):
     """gmk.py doctor [--root DIR] [--tools a,b,..] [--missing x,y,..] [--arsenal]
     K-A.2: writes DIR/evidence/probe_YYYY-MM-DD.txt = what this machine/session really has: for each tool the command, rc and first lines
@@ -119,7 +195,7 @@ def cmd_doctor(a):
     vst3val_ok = bool(shutil.which('vst3validator'))
     pdftotext_ok = bool(shutil.which('pdftotext'))
     opt_line = (
-        f'optional: dawdreamer={"OK" if importlib.util.find_spec("dawdreamer") else "MISSING (optional)"} '
+        f'optional: dawdreamer={"OK" if detect_dawdreamer() else "MISSING (optional)"} '
         f'universal-netlist={"OK" if (shutil.which("universal-netlist") or importlib.util.find_spec("universal_netlist")) else "MISSING (optional)"} '
         f'vst3validator={"OK" if vst3val_ok else "MISSING (optional)"} '
         f'pdftotext={"OK" if pdftotext_ok else "MISSING (optional)"}'
@@ -130,22 +206,29 @@ def cmd_doctor(a):
     out += [f'{m}: MISSING -> {h}' for m, h in extra]; probe_summary += [f'{m}=MISSING' for m, _ in extra]
     arsenal_lines = []
     if arsenal:
-        vt_dir = next((d for d in (os.environ.get('VTSPICER_DIR'), os.path.expanduser('~/vtspicer')) if d and os.path.isfile(os.path.join(d, 'lib', 'tube.js'))), None)
+        vt_ok, vt_dir = detect_vtspicer(node)
         am_dir = next((d for d in (os.environ.get('ALIASING_MEASUREMENT_DIR'), os.path.expanduser('~/aliasingMeasurement')) if d and os.path.isdir(d)), None)
         nam_dir = next((d for d in (os.environ.get('NAM_DIR'), os.path.expanduser('~/NeuralAmpModelerCore')) if d and os.path.isdir(d)), None)
-        dd_ok = importlib.util.find_spec('dawdreamer') is not None
+        dd_ok = detect_dawdreamer()
         hph_exe = shutil.which('hph')
         glibc_ok, glibc_msg = check_glibc_for_hph()
         hph_status = (f'OK {hph_exe} ({glibc_msg})' if glibc_ok else f'WARN {hph_exe} ({glibc_msg})') if hph_exe else (f'MISSING ({glibc_msg})' if platform.system() == 'Linux' and not glibc_ok else 'MISSING')
         netgen_exe = shutil.which('netgen-lvs')
+        audit = audit_arsenal_tables()
+        audit_line = (
+            f'  arsenal audit: OK (tools={audit["tools_count"]}, licenses={audit["license_count"]}, banned=0, missing_oop=0)'
+            if audit['ok'] else
+            f'  arsenal audit: FAIL (banned={audit["banned_hits"]}, missing_oop={audit["missing_oop_tags"]})'
+        )
         arsenal_lines = [
-            f'  vtspicer (Node.js, MIT): {"OK " + vt_dir if (vt_dir and node) else "MISSING (Node.js + git clone 4109code/vtspicer ~/vtspicer)"}',
+            f'  vtspicer (Node.js, MIT): {"OK " + vt_dir if vt_ok else "MISSING (Node.js + git clone 4109code/vtspicer ~/vtspicer)"}',
             f'  WebPlotDigitizer (Node.js, AGPLv3) (oop): {"OK " + wpd if (wpd and node) else "MISSING (env WPD_DIR or ~/WebPlotDigitizer)"}',
             f'  aliasingMeasurement (git repo) (oop): {"OK " + am_dir if am_dir else "MISSING (git clone to ~/aliasingMeasurement or env ALIASING_MEASUREMENT_DIR)"}',
             f'  dawdreamer (Python, GPLv3) (oop): {"OK" if dd_ok else "MISSING (pip install dawdreamer)"}',
             f'  netgen-lvs (GPL) (oop): {"OK " + netgen_exe if netgen_exe else "MISSING"}',
-            f'  hph (GPLv3) (oop): {hph_status}',
+            f'  hph (MIT) (oop): {hph_status}',
             f'  NeuralAmpModelerCore (MIT, falsify-only): {"OK " + nam_dir if nam_dir else "MISSING (optional S5 falsify-only)"}',
+            audit_line,
         ]
         out.append('## arsenal probes (out-of-process)')
         out.extend(arsenal_lines)
