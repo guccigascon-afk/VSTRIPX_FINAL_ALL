@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T06:06Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `cdcfc04d6f11cf9333a440db638b06f52175cd56` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T06:43Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `c4c5c4e9d5956056d78a4a98706b315d8ba4224e` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -41,6 +41,7 @@
 | `#115` | `3b29bf31` | feat(core): add OPAMP to CURVE_TYPES and enforce curve evidence in coverage matrix (S12c, F-05) | Auto-synced on merge |
 | `#128` | `58886846` | rd(s13c): enhanced Level-1 MOSFET DK nodal model with 4-circuit ngspice parity & 3 gates (F-07) | Auto-synced on merge |
 | `#129` | `319464fc` | rd(s13a): Schur complement block solver (32/64 smp, nv<=64) with 3 gates (F-03) | Auto-synced on merge |
+| `#126` | `c4c5c4e9` | rd(s11a): root-cause & AVX2 col20 A/B mitigation for discrete_preamp 40.41 us/smp spike (E-10) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
