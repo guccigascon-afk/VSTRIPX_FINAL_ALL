@@ -1488,7 +1488,49 @@
             luSolveN<N>(rRef.data());
         }
         for (int q = 0; q < n; ++q) m2 = std::max(m2, std::fabs(rRef[q]));
-        if (!(m2 <= 0.25 * m1) || !(m2 * m2 <= 1e-3 * stepTol * m1)) return false;
+        if (!(m2 <= 0.25 * m1)) return false;
+        double mp = m1, mc = m2;
+        if (!(mc * mc <= 1e-3 * stepTol * mp)) {
+            if constexpr (N >= 9 && N <= 16) {
+                const int maxExtra = wiOk ? 4 : (keepBack <= 1 ? 2 : 0);
+                if (maxExtra == 0) return false;
+                const double kTol = 1e-4 * stepTol;
+                for (int ex = 0; ex < maxExtra && !(mc * mc <= kTol * mp); ++ex) {
+                    for (int q = 0; q < n; ++q) dRef[q] += rRef[q];
+                    for (int q = 0; q < n; ++q) {
+                        double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += (Ji[q * n + l] - Jf[q * n + l]) * rRef[l];
+                        gtmp[q] = a;
+                    }
+                    if (wiOk) {
+#if defined(GMK_KMT_AVX2)
+                        if (hasAvx2) gemvT_N_avx2<N>(WiKT, gtmp.data(), rRef.data());
+                        else {
+                            const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
+                            for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+                        }
+#else
+                        const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
+                        for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+#endif
+                    } else {
+#if defined(GMK_KMT_AVX2)
+                        if (hasAvx2) gemvT_N_avx2<N>(KmT, gtmp.data(), rRef.data());
+                        else for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+#else
+                        for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+#endif
+                        luSolveN<N>(rRef.data());
+                    }
+                    double mn = 0.0;
+                    for (int q = 0; q < n; ++q) mn = std::max(mn, std::fabs(rRef[q]));
+                    if (!(mn <= 0.25 * mc)) return false;
+                    mp = mc; mc = mn;
+                }
+                if (!(mc * mc <= kTol * mp)) return false;
+            } else {
+                return false;
+            }
+        }
         for (int q = 0; q < n; ++q) dv[q] = dRef[q] + rRef[q];
         if (!wiOk && ++keepHits >= 2) {                                        // reused twice in a row: build Wi / WiK (next samples multiply instead of substituting)
 #if defined(GMK_KMT_AVX2)
@@ -1580,6 +1622,12 @@
                     std::memcpy(Jf.data(), Ji.data(), sizeof(double) * size_t(n) * size_t(n));
                     jfOk = true; wiOk = false; keepHits = 0; luSolveN<N>(dv.data());
                 }
+            } else if (wiOk) {
+                if (!solveKeptN<N>(stepTol)) {
+                    refreshJN<N>();
+                    std::memcpy(Jf.data(), Ji.data(), sizeof(double) * size_t(n) * size_t(n));
+                    jfOk = true; wiOk = false; keepHits = 0; luSolveN<N>(dv.data());
+                }
             } else luSolveN<N>(dv.data());
             for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];
             bool clamped = limit(vn.data(), v.data());
@@ -1599,7 +1647,28 @@
             std::swap(v, vn);                                                 // v = new point, vn = point of this evaluation
             if (stepTol > 0.0 && !clamped && luValid) {
                 double e = 0.0;                                                // i(v) - i_lin(v) ~ i'' (|point - vJ| + |dv|/2) |dv| ; i''/i' = curv
-                for (int q = 0; q < n; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
+                for (int q = 0; q < n; ++q) {
+                    const double ad = std::fabs(dv[q]);
+                    const double span = std::fabs(vn[q] - vJ[q]) + 0.5 * ad;
+                    double eq = curv[q] * ad * span;
+                    if (eq >= stepTol) {
+                        const double vmax = std::max(v[q], std::max(vn[q], vJ[q]));
+                        if (vmax < vRevCut[q]) {
+                            const int rp = revPair[q];
+                            if (rp < 0) {
+                                eq = curvRev[q] * ad * span;
+                            } else {
+                                const double ova = revOva[q], ovb = revOvb[q];
+                                const double d1 = 1.0 - ova * v[q]  - ovb * v[rp];
+                                const double d2 = 1.0 - ova * vn[q] - ovb * vn[rp];
+                                const double d3 = 1.0 - ova * vJ[q] - ovb * vJ[rp];
+                                if (d1 > 0.5 && d2 > 0.5 && d3 > 0.5) eq = curvRev[q] * ad * span;
+                            }
+                        }
+                        if (eq >= stepTol) { e = eq; break; }
+                    }
+                    e = std::max(e, eq);
+                }
                 if (e < stepTol) {
                     for (int q = 0; q < n; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * n + l] * dv[l]; cur[q] += a; }
                     curOk = true; ++samples; iters += it; maxit = std::max<long>(maxit, it); return true;
