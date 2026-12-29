@@ -289,7 +289,7 @@ uiCA	Dự đoán chu kỳ vòng lặp x86	S4	https://github.com/andreas-abel/uiC
 vernier	Đo CPU C++23 có profiler	S4	https://github.com/apexedgesystems/vernier	MIT	c++	unknown	unknown	UNTRIED	chưa thử	read only
 VSTCompare	So hai bản VST3	S4	https://github.com/nyahotama/VSTCompare	CC0-1.0	command	unknown	unknown	UNTRIED	chưa thử	read only
 AFL++	Fuzz đầu vào	S4	https://github.com/AFLplusplus/AFLplusplus	AGPL-3.0 (chỉ chạy, không chép)	command	apt install afl++	unknown	NO	không phải nhu cầu	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
-aidaw	DAW chạy qua MCP	S4	https://github.com/momuandteasteam/aidaw	AGPL-3.0 (chỉ chạy, không chép)	MCP	unknown	unknown	NO	không có việc trong kit	gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv
+aidaw	DAW chạy qua MCP	S4	https://github.com/momuandteasteam/aidaw	AGPL-3.0 (chỉ chạy, không chép)	MCP	unknown	unknown	NO	không có việc trong kit	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
 ARC-AudioBench	Đo plugin	S4	https://github.com/GareBear99/ARC-AudioBench	NOASSERTION (LICENSE cắt cụt 202 B)	python	unknown	unknown	NO	KHÔNG BUNDLE: file LICENSE bị cắt cụt ở byte 202 (sha256 63814642, NOASSERTION), thiếu điều khoản cấp quyền MIT	Issue #62 #8142074643 (2026-12-28 LICENSE audit rc=0)
 bloaty	Đo kích thước file	S4	https://github.com/google/bloaty	Apache-2.0	command	unknown	unknown	NO	không phải mục tiêu	gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv
 clap-validator	Kiểm plugin CLAP	S4	https://github.com/free-audio/clap-validator	MIT	command	unknown	unknown	NO	kit không ra CLAP	gears docs/evidence_2026-12-23/checkpoint/replace/report.md
