@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T19:44Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `d10cfeb99514081c9a8b951ad01791aaf1291c2a` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T20:51Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `319ecedcd34e70606aa53e32ddb1557ce5676590` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -66,6 +66,8 @@
 | `#150` | `be9474f0` | rd(w11-t2): S13a Block Schur-Complement extreme-double & config guards | Auto-synced on merge |
 | `#151` | `5b4d0fb6` | feat(rd): W12-T1 SSL G-Bus stereo-linked feedforward VCA ngspice bench | Auto-synced on merge |
 | `#153` | `d10cfeb9` | feat(rd): W12-T3 Rude Tube stale-state repro & reset() idempotence guard bench | Auto-synced on merge |
+| `#152` | `353cca9f` | rd(w12-t2): Chan hysteresis DC-bias substep & rollback proof | Auto-synced on merge |
+| `#155` | `319ecedc` | rd(w13-t2): MOSFET DK extreme-double guards & rt_allocs=0 ASan/UBSan bench | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
