@@ -197,5 +197,187 @@ class TestS13aSchurComplement(unittest.TestCase):
         self.assertEqual(killed, len(MUTANTS))
 
 
+    def test_04_w7_t2_hardening_negative_probes(self) -> None:
+        if not self.ready:
+            self.fail("TDD RED: solver header and/or benchmark source do not exist yet")
+        probe_cpp = self.tmpdir / "probe_w7_t2_hardening.cpp"
+        probe_cpp.write_text(
+            r"""
+#include <atomic>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <new>
+#include <vector>
+
+#ifndef S13A_DISABLE_ALLOC_HOOK
+static std::atomic<bool> gTrack{false};
+static std::atomic<long> gAllocs{0};
+void* operator new(std::size_t sz) {
+    if (gTrack.load(std::memory_order_relaxed)) gAllocs.fetch_add(1, std::memory_order_relaxed);
+    void* p = std::malloc(sz == 0 ? 1 : sz);
+    if (!p) throw std::bad_alloc();
+    return p;
+}
+void* operator new[](std::size_t sz) {
+    if (gTrack.load(std::memory_order_relaxed)) gAllocs.fetch_add(1, std::memory_order_relaxed);
+    void* p = std::malloc(sz == 0 ? 1 : sz);
+    if (!p) throw std::bad_alloc();
+    return p;
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+#else
+static std::atomic<bool> gTrack{false};
+static std::atomic<long> gAllocs{0};
+#endif
+
+#include "gmk_dk_runtime.h"
+#include "discrete_preamp_dk.h"
+#define private public
+#include "schur_block_solver.h"
+#undef private
+
+static gmkdk::Config makeValidSmallCfg() {
+    gmkdk::Config c{};
+    c.name = "VALID_2P";
+    c.M = 2; c.ns = 1; c.nv = 2; c.npotgroups = 0;
+    c.G0.push_back({0, 0, 1.0 / 100.0 + 1.0 / 1000.0});
+    c.G0.push_back({1, 1, 2.0 / 1000.0});
+    c.G0.push_back({0, 1, -1.0 / 1000.0});
+    c.G0.push_back({1, 0, -1.0 / 1000.0});
+    c.bu.push_back({0, 0, 1.0 / 100.0});
+    c.d.push_back({1, 0, 1.0});
+    c.U.push_back({0, 0, 1.0});
+    c.Q.push_back({0, 0, 1e-8});
+    c.Nv.push_back({0, 0, 1.0}); c.Ni.push_back({0, 0, 1.0});
+    c.Nv.push_back({1, 1, 1.0}); c.Ni.push_back({1, 1, 1.0});
+    gmkdk::Dev d0{}; d0.kind = 0; d0.k = 0; d0.p[0] = 2.52e-9; d0.p[1] = 1.752;
+    gmkdk::Dev d1{}; d1.kind = 0; d1.k = 1; d1.p[0] = 2.52e-9; d1.p[1] = 1.752;
+    c.dev.push_back(d0); c.dev.push_back(d1);
+    return c;
+}
+
+static bool fail(const char* msg) {
+    std::cerr << "PROBE_FAIL: " << msg << "\n";
+    return false;
+}
+
+int main() {
+    bool ok = true;
+    constexpr double kFs = 96000.0;
+    const gmkdk::Config cfgValid = makeValidSmallCfg();
+
+    // ------------------------------------------------------------------
+    // Probe 1 (Medium 1): Partial factorReducedLU failure clears jredLuValid_
+    // ------------------------------------------------------------------
+    {
+        gmkrd::SchurBlockSolver<32> s;
+        if (!s.prepare(cfgValid, kFs, nullptr)) ok = fail("prepare(cfgValid) failed");
+        // First row valid pivot (2.0), second row becomes 0 after elimination (partial fail at k=1).
+        s.JredLu_ = {2.0, 4.0, 1.0, 2.0};
+        s.jredLuValid_ = true;
+        if (s.factorReducedLU(2)) ok = fail("singular factorReducedLU should return false");
+        if (s.jredLuValid_) ok = fail("singular partial factorReducedLU left jredLuValid_ == true");
+
+        // Non-finite entry at k=1 after valid k=0 pivot.
+        s.JredLu_ = {2.0, 1.0, 0.0, std::numeric_limits<double>::quiet_NaN()};
+        s.jredLuValid_ = true;
+        if (s.factorReducedLU(2)) ok = fail("NaN factorReducedLU should return false");
+        if (s.jredLuValid_) ok = fail("NaN partial factorReducedLU left jredLuValid_ == true");
+
+        // Overflowing reciprocal (1.0 / subnormal) check.
+        s.JredLu_ = {2.0, 0.0, 0.0, 1e-320};
+        s.jredLuValid_ = true;
+        if (s.factorReducedLU(2)) ok = fail("subnormal factorReducedLU should return false");
+        if (s.jredLuValid_) ok = fail("subnormal partial factorReducedLU left jredLuValid_ == true");
+    }
+
+    // ------------------------------------------------------------------
+    // Probe 2 (Medium 2): Re-preparing valid solver with invalid config resets nv/ns/M and fails closed
+    // ------------------------------------------------------------------
+    auto checkInvalidPrepareResets = [&](const char* label, const gmkdk::Config& badCfg, double badFs) {
+        gmkrd::SchurBlockSolver<32> s;
+        if (!s.prepare(cfgValid, kFs, nullptr)) { ok = fail(label); return; }
+        if (s.prepare(badCfg, badFs, nullptr)) {
+            std::cerr << "PROBE_FAIL: " << label << " prepare() returned true\n";
+            ok = false;
+            return;
+        }
+        if (s.nv != 0 || s.ns != 0 || s.M != 0 || s.nr != 0 || s.dcok || s.schurReady || s.supportsConfig()) {
+            std::cerr << "PROBE_FAIL: " << label << " stale state: nv=" << s.nv
+                      << " ns=" << s.ns << " M=" << s.M << " nr=" << s.nr
+                      << " dcok=" << s.dcok << " schurReady=" << s.schurReady
+                      << " supported=" << s.supportsConfig() << "\n";
+            ok = false;
+            return;
+        }
+        double in[32]{};
+        double out[32]{};
+        for (int i = 0; i < 32; ++i) { in[i] = 0.25; out[i] = 123.0; }
+        gAllocs.store(0, std::memory_order_relaxed);
+        gTrack.store(true, std::memory_order_relaxed);
+        s.processBuffer(in, out, 32);
+        const double y0 = s.processFullNewton(0.5);
+        gTrack.store(false, std::memory_order_relaxed);
+        if (gAllocs.load(std::memory_order_relaxed) != 0) {
+            std::cerr << "PROBE_FAIL: " << label << " RT allocs=" << gAllocs.load() << "\n";
+            ok = false;
+        }
+        if (y0 != 0.0) {
+            std::cerr << "PROBE_FAIL: " << label << " processFullNewton returned " << y0 << "\n";
+            ok = false;
+        }
+        for (int i = 0; i < 32; ++i) {
+            if (out[i] != 0.0) {
+                std::cerr << "PROBE_FAIL: " << label << " out[" << i << "]=" << out[i] << "\n";
+                ok = false;
+                break;
+            }
+        }
+    };
+
+    { gmkdk::Config bad = cfgValid; bad.nv = 65; checkInvalidPrepareResets("nv_gt_64", bad, kFs); }
+    { gmkdk::Config bad = cfgValid; bad.nv = -1; checkInvalidPrepareResets("nv_neg", bad, kFs); }
+    { gmkdk::Config bad = cfgValid; bad.M = 0; checkInvalidPrepareResets("M_zero", bad, kFs); }
+    { gmkdk::Config bad = cfgValid; bad.ns = -1; checkInvalidPrepareResets("ns_neg", bad, kFs); }
+    { gmkdk::Config bad = cfgValid; bad.dev[0].kind = 99; checkInvalidPrepareResets("bad_dev_kind", bad, kFs); }
+    { gmkdk::Config bad = cfgValid; checkInvalidPrepareResets("bad_fs_zero", bad, 0.0); }
+    { gmkdk::Config bad = cfgValid; bad.dev[0].k = 2; checkInvalidPrepareResets("bad_dev_k_oob", bad, kFs); }
+
+    return ok ? 0 : 1;
+}
+""",
+            encoding="utf-8",
+        )
+        out_bin = self.tmpdir / "probe_w7_t2_asan"
+        cmd = [
+            "g++", "-std=c++17", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
+            "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+            f"-I{self.tmpdir}", f"-I{TEMPLATES_DIR}", f"-I{HERE}",
+            "-DS13A_DISABLE_ALLOC_HOOK",
+            str(probe_cpp), "-lm", "-o", str(out_bin),
+        ]
+        comp = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        self.assertEqual(comp.returncode, 0, f"Hardening probe compile failed:\n{comp.stderr}")
+        env = os.environ.copy()
+        env.update({"UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1", "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1"})
+        run = subprocess.run([str(out_bin)], capture_output=True, text=True, env=env, check=False, timeout=60)
+        self.assertEqual(run.returncode, 0, f"Hardening probe failed (rc={run.returncode}):\n{run.stdout}\n{run.stderr}")
+        self.assertNotIn("runtime error:", run.stderr)
+        self.assertNotIn("ERROR: AddressSanitizer", run.stderr)
+        self.assertNotIn("ERROR: LeakSanitizer", run.stderr)
+
+    def test_05_findings_no_local_paths(self) -> None:
+        findings = HERE / "FINDINGS.md"
+        self.assertTrue(findings.is_file(), f"Missing FINDINGS.md: {findings}")
+        text = findings.read_text(encoding="utf-8")
+        for forbidden in ("/home/", "/tmp/", "file://", "/working_dir/"):
+            self.assertNotIn(forbidden, text, f"Forbidden local path literal '{forbidden}' found in FINDINGS.md")
+
+
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])

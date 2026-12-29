@@ -1,12 +1,12 @@
 # S13a: RT-Safe Block Schur-Complement Solver (`nv <= 64`, `B in {32, 64}`)
 
-- **Worktree / Branch:** `/home/antigravity/wt_s13a` / `feat/s13a-schur-complement-block` (base `e490c5dd6210b6317f0ee489111ae0346226ff0b`)
+- **Branch:** `feat/s13a-schur-complement-block` (base `e490c5dd6210b6317f0ee489111ae0346226ff0b`), hardened in `rd/w7-s13a-schur-hardening` (base `cf0de71eb14891fe7c944a03866d36ad790b7fd7`)
 - **Locked paths touched:** `gearmodkit/rd/s13a_schur_complement/{schur_block_solver.h,bench_s13a_schur.cpp,test_s13a_schur_complement.py,FINDINGS.md}`
 - **Forbidden paths untouched:** `gearmodkit/kit/*`, `ops/*`, `.github/workflows/*` (0 binaries committed; all emits/compiles happen inside `tempfile.TemporaryDirectory()`).
 
 ## 1. Architecture & Equations
 
-Header-only C++17 solver [`schur_block_solver.h`](file:///home/antigravity/wt_s13a/gearmodkit/rd/s13a_schur_complement/schur_block_solver.h) (`gmkrd::SchurBlockSolver<BlockSize>`, `BlockSize in {32, 64}`, `kMaxActivePorts = 64`) aligns directly with `gmkdk::Model` (`gearmodkit/kit/templates/dk_rt/02_model_core.h` and `04_model_newton.h`) without editing `gearmodkit/kit/*` or relying on private-access hacks.
+Header-only C++17 solver [`schur_block_solver.h`](schur_block_solver.h) (`gmkrd::SchurBlockSolver<BlockSize>`, `BlockSize in {32, 64}`, `kMaxActivePorts = 64`) aligns directly with `gmkdk::Model` (`gearmodkit/kit/templates/dk_rt/02_model_core.h` and `04_model_newton.h`) without editing `gearmodkit/kit/*` or relying on private-access hacks.
 
 Around the DC operating point `(v_dc, i_dc, J_i0)` with `W_0 = I + K_m J_i0`:
 
@@ -96,3 +96,12 @@ Raw numbers reported honestly (no cherry-picking; single-core budget at 96 kHz i
      - Reuse existing `evalSemiIL` / AVX2 `eval` and skip evaluating inactive devices on Newton iterations; check inactive ports post-solve against `kActiveTheta` **and** `colNormM_` residual upper bound `< 1e-8` (falling back to exact `||M * dx_I||_inf` only if the bound exceeds `1e-8`).
      - Skip the redundant post-convergence `eval` when `dx` was already evaluated at `va` within `tol`.
 3. **Important gate before enabling by default on `nv <= 16`:** Only enable block active-set Schur when `evalSemiIL` + `tryKeptN` reuse is integrated AND interleaved A/B confirms a net win for the target circuit class (especially circuits with sparse activity `na <= nv / 4` or `nv > 16` where `kMaxActive` previously blocked active-set entirely).
+
+## 5. W7-T2 Hardening (`rd/w7-s13a-schur-hardening`, Base SHA `cf0de71eb14891fe7c944a03866d36ad790b7fd7`)
+
+Remediated Verifier findings before `dk_rt/` port strictly inside `gearmodkit/rd/s13a_schur_complement/*`:
+1. **Medium 1 (`factorReducedLU` partial failure):** Clears `jredLuValid_ = false` immediately on entry to `factorReducedLU()`, validates `na` bounds, and checks finiteness on pivots, reciprocals (`inv`), multipliers (`f`), and updated entries so partial LU failures never leave a stale valid flag. Also clears `jredLuValid_` and `jfOk_` in `resetStatesToDC()`.
+2. **Medium 2 (`prepare()` invalid config reset & fail-closed audio path):** Added `resetInvalidState()` called at the start of `prepare()` before validating `stages`, `hasEc`, `nv` (`0..64`), `M > 0`, `ns >= 0`, finite `sampleRate > 0`, device `kind` (`0..3`), and device port index bounds `k`. On invalid/re-prepare failure, `M = ns = nv = nr = 0`, `dcok = schurReady = supported_ = false`, and `processBuffer()` / `processBlock()` / `processFullNewton()` fail closed safely (`0.0`, `0` allocs, `0` OOB).
+3. **Low / Hygiene:** Removed hardcoded machine-local path literals from `FINDINGS.md` lines 3 and 9 (now repo-relative; zero home, temp, file-URI, or workspace-root path literals).
+4. **TDD negative regression tests:** Added `test_04_w7_t2_hardening_negative_probes` (ASan/UBSan/LSan `-Wall -Wextra -Werror` probe covering singular/NaN/subnormal partial `factorReducedLU` failures and re-prepare with `nv=65`, `nv=-1`, `M=0`, `ns=-1`, invalid `kind`, `fs=0`, and OOB `d.k`) and `test_05_findings_no_local_paths` in `test_s13a_schur_complement.py`.
+
