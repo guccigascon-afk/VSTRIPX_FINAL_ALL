@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T00:54Z` (`2026-12-29T13:54 NZDT`)
-- **HEAD (`feat/v1-kit-and-vstripx`):** `e61a55ff8385da40b94cf972dc2ad7d109a500eb` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-29T02:21Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `542f7e160d6814bede2d312a7ba0446ffa2a90b0` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -33,6 +33,10 @@
 | `#117` | `565f9241` | docs(ops): restore verbatim North Star, bans, T6/T8 & F1-F7 from d201dbf9 (0 deletions) | Merged |
 | `#118` | `ed0f568d` | feat(dk-runtime): EC1+EC5 AVX2 luSolve1Col + EC7 resetStatesToDC() fix (S10 runtime) | Merged |
 | `#120` | `e61a55ff` | fix(jfet_cs): lower C2 10u->1u for <=-40 dB S4 DC recovery (E-12) | Merged |
+| `#121` | `aef0703d` | refs(soundskulptor): clear remaining 57 TODO + 28 SKIMMED rows, add SS107-SS124 (S8b) | Auto-synced on merge |
+| `#122` | `3859bbd5` | docs(rd): add S9 ec6_batch6 dossier, S5 tools audit, EF86 sign-off & LA-2A/EQP-1A S0-S2 | Auto-synced on merge |
+| `#123` | `9140edbc` | fix(ops): restore ledger-sync schema, add schema regression test, deduplicate PLAN & FALLBACK_RUNBOOK | Auto-synced on merge |
+| `#124` | `542f7e16` | feat(s11b): rebase ssl_gbus pot smoother + slew clamp on e61a55ff (supersedes #119) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
