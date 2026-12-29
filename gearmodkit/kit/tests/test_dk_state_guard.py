@@ -9,6 +9,8 @@
    and stays in its own channel.
 4. -DGMK_DK_FASTPATH=1: the linear fast path must not commit NaN/Inf, and it counts its samples like every other path.
 5. nv > 0: mono and processStereo() refuse the same outputs (|y| >= 1e6), not only the non-finite ones.
+6. Device memory (OPTO p[10] and p[14], CORE HYST p[4]) belongs to the state: a refused sample moves none of it, on the mono, stereo and
+   port-block paths, and after resetToDC() the model repeats a newly prepared one bit for bit.
 """
 import os
 import shutil
@@ -22,12 +24,20 @@ GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(KIT, '
 
 MODELS = ("* gmk: UNVERIFIED src=guard_fixture\n"
           ".MODEL VTL5C3 OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=100 I_REF=0.01 R_DARK=1e6 R_ON=200 GAMMA=1.0 TAU_A=0.005 TAU_R=0.050)\n"
-          "* gmk: UNVERIFIED src=guard_fixture\n.MODEL 2N3904 NPN (IS=7.3305e-15 BF=209.6 VAF=100 NF=1.0109)\n")
+          "* gmk: UNVERIFIED src=guard_fixture\n.MODEL 2N3904 NPN (IS=7.3305e-15 BF=209.6 VAF=100 NF=1.0109)\n"
+          "* gmk: UNVERIFIED src=guard_fixture\n.MODEL DX D (IS=2.5n N=1.75)\n"
+          "* gmk: UNVERIFIED src=guard_fixture\n.MODEL VTL5C2 OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=100 I_REF=0.01 R_DARK=1e6 R_ON=200 GAMMA=1.0 TAU_A=0.005 TAU_R=0.050 "
+          "TAU_A2=0.05 TAU_R2=0.5 W2=0.4)\n")
 HEAD = "# name\texpr\tsource\tstatus\tvalue\n"
 CORE_MAP = HEAD + "T1_LM\t-\tfixture core\thãng\t0.5\nT1_SAT\t-\tfixture core\thãng\t0.005\n"
 OPTO = (".section MAIN 1\nR_S R 1k 1=IN 2=LED\nR_B R 10k 1=IN 2=OUT\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\n"
         "C1 C 10n 1=OUT 2=0V\nR_L R 100k 1=OUT 2=0V\n")
 CORE = (".section MAIN 1\nR_IN R 100 1=IN 2=PRI\nT1 XFMR 1:1 P_TOP=PRI P_BOTTOM=0V S_TOP=OUT S_BOTTOM=0V\nR_L R 1k 1=OUT 2=0V\n")
+# five one-way groups: diode clipper, op-amp, core with HYST, op-amp, diode clipper (the CORE net of test_port_blocks.py, pot fixed)
+BLOCKS = (".section MAIN 1\nR1 R 2.2k 1=IN 2=A\nC1 C 10n 1=A 2=0V\nD1 D DX A=A K=0V\nD2 D DX A=0V K=A\nU1 NE5534 NE5534 2=FB 3=A 4=VN 6=UO 7=VP\n"
+          "R2 R 10k 1=UO 2=FB\nR3 R 2.2k 1=FB 2=0V\nR4 R 100 1=UO 2=PRI\nT1 XFMR 1:1 P_TOP=PRI P_BOTTOM=0V S_TOP=SEC S_BOTTOM=0V\nR5 R 1k 1=SEC 2=0V\n"
+          "U2 NE5534 NE5534 2=FB2 3=SEC 4=VN 6=U2O 7=VP\nR6 R 10k 1=U2O 2=FB2\nR7 R 1k 1=FB2 2=0V\nR8 R 1k 1=U2O 2=OUT\nD3 D DX A=OUT K=0V\nD4 D DX A=0V K=OUT\n"
+          "R9 R 100k 1=OUT 2=0V\nR10 R 2.2k 1=OUT 2=N5\nD5 D DX A=N5 K=0V\n")
 BJT = (".section MAIN 1\nC1 C 10u 1=IN 2=B\nR1 R 47k 1=VCC 2=B\nR2 R 10k 1=B 2=0V\nQ1 NPN 2N3904 C=COL B=B E=E\n"
        "RC R 4k7 1=VCC 2=COL\nRE R 1k 1=E 2=0V\nC2 C 10u 1=COL 2=OUT\nRL R 100k 1=OUT 2=0V\n")
 BJT_MAP = HEAD + "VCC\t-\tfixture supply\thãng\t12\n"
@@ -37,6 +47,8 @@ RC = (".section MAIN 1\nR1 R 10k 1=IN 2=A\nC1 C 100n 1=A 2=0V\nR2 R 10k 1=A 2=OU
 CASES = {
     'opto': (OPTO, HEAD, ()),
     'hyst': (CORE, CORE_MAP + "T1_HYST\t-\tfixture core\thãng\t0.05\n", ()),
+    'opto2': (OPTO.replace('VTL5C3', 'VTL5C2'), HEAD, ()),
+    'blocks': (BLOCKS, CORE_MAP + "T1_HYST\t-\tfixture core\thãng\t0.05\nVP\t-\tfixture supply\thãng\t15\nVN\t-\tfixture supply\thãng\t-15\n", ()),
     'core': (CORE, CORE_MAP, ()),
     'linear': (RC, HEAD, ()),
     'fastpath': (BJT, BJT_MAP, ('-DGMK_DK_FASTPATH=1',)),
@@ -104,10 +116,47 @@ static void badSampleMono(Model& a, double amp, double u, const char* tag) {
     std::snprintf(m, sizeof m, "%s mono: samples counts every sample (%ld of %d)", tag, a.samples - s0, n); chk(a.samples - s0 == n, m);
 }
 
+static std::vector<double> memoryOf(const Model& a) {
+    std::vector<double> o;
+    for (const auto& d : a.dev) { if (d.kind == 2 && d.p[3] > 0.0) o.push_back(d.p[4]); if (d.kind == 6) { o.push_back(d.p[10]); if (d.p[13] > 0.0) o.push_back(d.p[14]); } }
+    return o;
+}
+static double moved(const std::vector<double>& a, const std::vector<double>& b) { double e = a.size() == b.size() ? 0.0 : 1e9; for (size_t i = 0; i < a.size() && i < b.size(); ++i) e = std::max(e, std::fabs(a[i] - b[i])); return e; }
+// Refused samples (NaN, or an output over the ceiling while the solve itself is good) against a twin that never got them.
+static void memoryGuard(const gmkdk::Config& c, double amp, size_t cells, int blocks, const char* tag) {
+    char m[200];
+    for (int stereo = 0; stereo < 2; ++stereo) for (int ceiling = 0; ceiling < 2; ++ceiling) {
+        Model a, b, ta, tb; for (Model* q : {&a, &b, &ta, &tb}) q->prepare(c, fs, nullptr);
+        const std::vector<double> m0 = memoryOf(a);
+        const char* how = ceiling ? "ceiling" : "NaN"; const char* path = stereo ? "stereo" : "mono"; double y = 0, z = 0, ty = 0, tz = 0;
+        auto run = [&](Model& l, Model& r, double u, double& yl, double& yr) { if (stereo) l.processStereo(r, u, 0.5 * u, yl, yr); else yl = l.process(u); };
+        int n = 0; for (; n < 500; ++n) { const double u = sine(n, amp, 1000.0); run(a, b, u, y, z); run(ta, tb, u, ty, tz); }
+        const std::vector<double> before = memoryOf(a), beforeR = memoryOf(b); const long f0 = a.fails; const double yd = a.Ddc;
+        std::snprintf(m, sizeof m, "%s %s: %zu memory cells, moving with the signal (%.3g), port blocks %d", tag, path, before.size(), moved(before, m0), a.portBlocks());
+        chk(before.size() == cells && moved(before, m0) > 1e-6 && a.portBlocks() == blocks && (!blocks || a.blkFallbacks == 0), m);
+        if (ceiling) a.Ddc += 2e6;
+        for (int i = 0; i < 50; ++i) { double w = 0; const double u = ceiling ? sine(n, amp, 1000.0) : std::nan(""); if (stereo) a.processStereo(b, u, 0.0, y, w); else y = a.process(u); }
+        a.Ddc = yd;
+        std::snprintf(m, sizeof m, "%s %s %s: 50 refused samples leave device memory alone (moved %.3g, fails +%ld)", tag, path, how, moved(before, memoryOf(a)), a.fails - f0);
+        chk(moved(before, memoryOf(a)) == 0.0 && a.fails - f0 >= 50 && y == 0.0, m);
+        if (stereo && !ceiling) { std::snprintf(m, sizeof m, "%s stereo NaN: the good channel's memory still runs (moved %.3g)", tag, moved(beforeR, memoryOf(b))); chk(moved(beforeR, memoryOf(b)) > 0.0 && b.fails == 0, m); }
+        if (stereo && ceiling) chk(moved(beforeR, memoryOf(b)) == 0.0 && b.fails >= 50, "the kernels read the left matrices for both channels: R refused too, its memory alone");
+        double e = 0, s = 0; for (; n < 5000; ++n) { const double u = sine(n, amp, 1000.0); run(a, b, u, y, z); run(ta, tb, u, ty, tz); e += (y - ty) * (y - ty); s += ty * ty; }
+        const double db = 10 * std::log10((e + 1e-30) / (s + 1e-30));
+        std::snprintf(m, sizeof m, "%s %s %s: goes on like the twin that never got them (null %.1f dB)", tag, path, how, db); chk(db < -120.0, m);
+        Model f, g_; f.prepare(c, fs, nullptr); g_.prepare(c, fs, nullptr); a.resetToDC(); b.resetToDC(); double d = moved(memoryOf(a), m0);
+        for (n = 0; n < 2000; ++n) { const double u = sine(n, amp, 1000.0); run(a, b, u, y, z); run(f, g_, u, ty, tz); d = std::max(d, std::fabs(y - ty)); if (stereo) d = std::max(d, std::fabs(z - tz)); }
+        std::snprintf(m, sizeof m, "%s %s %s: after resetToDC() = newly prepared (max diff %.3g)", tag, path, how, d); chk(d == 0.0, m);
+    }
+}
+
 int main(int, char** argv) {
     const std::string mode = argv[1]; const auto& c0 = *g::configs[0]; char m[200];
     const double nan = std::nan(""), inf = std::numeric_limits<double>::infinity();
+    if (mode == "opto2") { memoryGuard(c0, 3.0, 2, 0, "opto2"); return bad ? 1 : 0; }
+    if (mode == "blocks") { memoryGuard(c0, 3.0, 1, 5, "blocks"); return bad ? 1 : 0; }
     if (mode == "opto" || mode == "hyst") {
+        memoryGuard(c0, 3.0, 1, 0, mode.c_str());
         const gmkdk::Config ct = withTable(c0, 8.0); const int kind = mode == "opto" ? 6 : 2, f = mode == "opto" ? 10 : 4;
         Model t, n, tL, tR; t.prepare(ct, fs, nullptr); n.prepare(c0, fs, nullptr);
         std::snprintf(m, sizeof m, "%s: table refused, stage on Newton (tableOn %d)", mode.c_str(), int(t.tableOn())); chk(!t.tableOn(), m);

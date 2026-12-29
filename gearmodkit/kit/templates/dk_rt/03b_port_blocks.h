@@ -97,14 +97,14 @@
         }
         blkLive = true;
     }
-    void blkDevState(bool down) noexcept {                                     // hysteresis and opto memory: this Model <-> its blocks
+    void blkDevState() noexcept {                                              // hysteresis and opto memory: this Model owns and advances it, its blocks read a copy
         for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6)
-            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) for (int j : {2, 4, 10, 14}) (down ? s_.p[j] : d.p[j]) = down ? d.p[j] : s_.p[j];
+            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) for (int j : {2, 4, 10, 14}) s_.p[j] = d.p[j];
     }
 
     bool blkSolve() noexcept {
         if (!blkLive) blkSeed();
-        if (blkState) blkDevState(true);                                       // every sample: InnerSteps and dc() write this Model's copy
+        if (blkState) blkDevState();                                           // every sample: InnerSteps and dc() write this Model's copy
         const int n = nv, nb = int(blkSub.size()); double* __restrict rem = blkRem.data(); long itMax = 0;
         for (int q = 0; q < n; ++q) rem[q] = pin[size_t(blkPerm[size_t(q)])];
         for (int b = 0; b < nb; ++b) {
@@ -117,8 +117,6 @@
         }
         for (int b = 0; b < nb; ++b) { const Model& S = blkSub[size_t(b)]; const int o = blkAt[size_t(b)];
             for (int q = 0; q < S.nv; ++q) { const size_t p = size_t(blkPerm[size_t(o + q)]); vpp[p] = vprev[p]; vprev[p] = v[p]; v[p] = S.v[size_t(q)]; cur[p] = S.cur[size_t(q)]; } }
-        for (auto& S : blkSub) S.advanceDevices();
-        if (blkState) blkDevState(false);
         ++samples; iters += itMax; maxit = std::max(maxit, itMax);
         return true;
     }
