@@ -372,6 +372,205 @@ int main() {
             rproc = subprocess.run([out_bin], capture_output=True, text=True)
             self.assertEqual(rproc.returncode, 0, f"Guard harness run failed (rc={rproc.returncode}):\n{rproc.stdout}\n{rproc.stderr}")
 
+    def test_11_gate2_cpp_extreme_double_and_beta_guards(self):
+        """W9-T3 Hardening: C++ extreme-double (+/-1e308, DBL_MAX/2) guards in eval4Term, pnjlim, kp/w/l under ASan+UBSan."""
+        self.assertTrue(os.path.isfile(HEADER_H), f"Missing {HEADER_H}")
+        harness = r"""
+#include "mosfet_dk_nodal.h"
+#include <cfloat>
+#include <cmath>
+#include <cstdio>
+#include <limits>
+
+static bool isFinite4Term(const gmk_s13c::Mosfet4TermEval& e4) {
+    for (int r = 0; r < 4; ++r) {
+        if (!std::isfinite(e4.i[r])) return false;
+        for (int c = 0; c < 4; ++c) {
+            if (!std::isfinite(e4.J[r][c])) return false;
+        }
+    }
+    return std::isfinite(e4.core.id_ch) && std::isfinite(e4.core.i_bd) &&
+           std::isfinite(e4.core.id_total) && std::isfinite(e4.core.gm) &&
+           std::isfinite(e4.core.gds) && std::isfinite(e4.core.gmb) &&
+           std::isfinite(e4.core.g_bd) && std::isfinite(e4.core.vth_eff);
+}
+
+static bool isZero4Term(const gmk_s13c::Mosfet4TermEval& e4) {
+    for (int r = 0; r < 4; ++r) {
+        if (e4.i[r] != 0.0) return false;
+        for (int c = 0; c < 4; ++c) {
+            if (e4.J[r][c] != 0.0) return false;
+        }
+    }
+    return true;
+}
+
+int main() {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    const double half_max = 0.5 * DBL_MAX;
+
+    gmk_s13c::MosfetParams p;
+    p.kp = 1.2e-3; p.w = 100e-6; p.l = 10e-6; p.vto = 2.0;
+    p.lambda = 0.015; p.is_bd = 1e-12; p.n_bd = 1.05;
+    p.gamma = 0.4; p.phi = 0.3; p.n_sub = 1.5;
+
+    // 1. Extreme terminal voltages in eval4Term (subtraction overflow & squaring overflow)
+    const double extremes[6] = {1e308, -1e308, half_max, -half_max, 0.0, 5.0};
+    for (double vD : extremes) {
+        for (double vG : extremes) {
+            for (double vS : extremes) {
+                for (double vB : extremes) {
+                    const auto e4 = gmk_s13c::eval4Term(p, vD, vG, vS, vB);
+                    if (!isFinite4Term(e4)) return 10;
+                }
+            }
+        }
+    }
+
+    // Specific subtraction overflow case: vD - vS = +inf
+    {
+        const auto e4 = gmk_s13c::eval4Term(p, 1e308, 0.0, -1e308, 0.0);
+        if (!isFinite4Term(e4) || !isZero4Term(e4)) return 11;
+    }
+
+    // 2. Extreme inputs in pnjlim
+    const double vt_list[4] = {0.02585, 1e-308, 1e308, 1.0};
+    const double v_list[6] = {1e308, -1e308, half_max, -half_max, 0.0, 1.0};
+    for (double vt : vt_list) {
+        for (double vnew : v_list) {
+            for (double vold : v_list) {
+                const double r = gmk_s13c::pnjlim(vnew, vold, vt, 0.7);
+                if (!std::isfinite(r)) return 20;
+            }
+        }
+    }
+    // Specific overflow check: vnew=1e308, vold=1.0, vt=0.02585
+    {
+        const double r = gmk_s13c::pnjlim(1e308, 1.0, 0.02585, 0.7);
+        if (!std::isfinite(r)) return 21;
+    }
+
+    // 3. Extreme kp/w/l overflow/underflow/invalid combinations
+    struct BadGeo { double kp, w, l; };
+    const BadGeo bad_geos[] = {
+        {1.2e-3, 1e308, 1e-308},  // w/l overflow
+        {1e308, 10.0, 1.0},       // kp*(w/l) overflow
+        {1e-308, 1e-308, 1e308},  // w/l underflow to 0
+        {0.0, 100e-6, 10e-6},
+        {-1.0, 100e-6, 10e-6},
+        {nan, 100e-6, 10e-6},
+        {inf, 100e-6, 10e-6},
+        {1.2e-3, 0.0, 10e-6},
+        {1.2e-3, -1.0, 10e-6},
+        {1.2e-3, nan, 10e-6},
+        {1.2e-3, inf, 10e-6},
+        {1.2e-3, 100e-6, 0.0},
+        {1.2e-3, 100e-6, -1.0},
+        {1.2e-3, 100e-6, nan},
+        {1.2e-3, 100e-6, inf},
+    };
+    for (const auto& bg : bad_geos) {
+        auto pb = p;
+        pb.kp = bg.kp; pb.w = bg.w; pb.l = bg.l;
+        if (pb.isValid()) return 30;
+        if (pb.effectiveBeta() != 0.0) return 31;
+        const auto e4 = gmk_s13c::eval4Term(pb, 5.0, 3.5, 0.0, 0.0);
+        if (!isFinite4Term(e4) || !isZero4Term(e4)) return 32;
+    }
+
+    // 4. Normal physical point still evaluates accurately (saturation > 0)
+    {
+        auto pn = p;
+        pn.n_sub = 0.0;
+        const auto e4 = gmk_s13c::eval4Term(pn, 5.0, 3.5, 0.0, 0.0);
+        if (!isFinite4Term(e4)) return 40;
+        if (!(e4.core.id_ch > 0.0) || !(e4.core.gm > 0.0)) return 41;
+    }
+
+    std::puts("OK");
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "test_extreme_guards.cpp")
+            out_bin = os.path.join(td, "test_extreme_guards")
+            with open(src, "w", encoding="utf-8") as f:
+                f.write(harness)
+            cmd = [
+                "g++", "-std=c++17", "-O1", "-g",
+                "-Wall", "-Wextra", "-Werror",
+                "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+                "-I", HERE, src, "-o", out_bin,
+            ]
+            cproc = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(cproc.returncode, 0, f"Extreme guard harness compile failed:\n{cproc.stderr}")
+            rproc = subprocess.run(
+                [out_bin],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1"},
+            )
+            self.assertEqual(
+                rproc.returncode, 0,
+                f"Extreme guard harness failed (rc={rproc.returncode}):\n{rproc.stdout}\n{rproc.stderr}",
+            )
+
+    def test_12_gate2_python_cap_companion_and_extreme_guards(self):
+        """W9-T3 Hardening: Python CapCompanion ValueError guards and extreme-double checks."""
+        self.assertIsNotNone(self.mod, "mosfet_dk_nodal.py missing")
+        m = self.mod
+        nan = float("nan")
+        inf = float("inf")
+        ninf = float("-inf")
+
+        # 1. CapCompanion invalid c
+        for bad_c in (nan, inf, ninf, -1.0, -1e-12):
+            with self.assertRaises(ValueError, msg=f"CapCompanion should reject c={bad_c}"):
+                m.CapCompanion(bad_c, 48000.0, 0, -1)
+
+        # 2. CapCompanion invalid fs
+        for bad_fs in (0.0, -1.0, -48000.0, nan, inf, ninf):
+            with self.assertRaises(ValueError, msg=f"CapCompanion should reject fs={bad_fs}"):
+                m.CapCompanion(1e-9, bad_fs, 0, -1)
+
+        # 3. CapCompanion invalid dt
+        for bad_dt in (0.0, -1.0, -1e-6, nan, inf, ninf):
+            with self.assertRaises(ValueError, msg=f"CapCompanion should reject dt={bad_dt}"):
+                m.CapCompanion(1e-9, 48000.0, 0, -1, dt=bad_dt)
+
+        # 4. CapCompanion C/dt (and K*C) overflow
+        with self.assertRaises(ValueError, msg="CapCompanion should reject C=1e308, dt=1e-12 overflow"):
+            m.CapCompanion(1e308, 48000.0, 0, -1, dt=1e-12)
+        with self.assertRaises(ValueError, msg="CapCompanion should reject C=1e308, fs=1e12 overflow"):
+            m.CapCompanion(1e308, 1e12, 0, -1)
+
+        # 5. Valid CapCompanion still works
+        cc = m.CapCompanion(1e-9, 48000.0, 0, -1)
+        self.assertTrue(math.isfinite(cc.geq) and cc.geq > 0.0)
+        cc_dt = m.CapCompanion(1e-9, 48000.0, 0, -1, dt=1e-6)
+        self.assertTrue(math.isfinite(cc_dt.geq) and cc_dt.geq > 0.0)
+
+        # 6. Python extreme-double eval_4term, pnjlim, effective_beta
+        p = m.MosfetParams(kp=1.2e-3, w=100e-6, l=10e-6, vto=2.0, lambda_=0.015, is_bd=1e-12, n_bd=1.05, gamma=0.4, phi=0.3, n_sub=1.5)
+        for vD in (1e308, -1e308, 0.0):
+            for vS in (1e308, -1e308, 0.0):
+                i4, J4, _ = m.eval_4term(p, vD, 3.5, vS, 0.0)
+                self.assertTrue(all(math.isfinite(x) for x in i4), f"eval_4term non-finite i for vD={vD}, vS={vS}: {i4}")
+                self.assertTrue(all(math.isfinite(x) for x in J4.ravel()), f"eval_4term non-finite J for vD={vD}, vS={vS}: {J4}")
+
+        self.assertTrue(math.isfinite(m.pnjlim(1e308, 1.0, 0.02585, 0.7)))
+        self.assertTrue(math.isfinite(m.pnjlim(1e308, -1e308, 0.02585, 0.7)))
+
+        for kp, w, l in (
+            (1.2e-3, 1e308, 1e-308),
+            (1e308, 10.0, 1.0),
+            (1e-308, 1e-308, 1e308),
+        ):
+            pb = m.MosfetParams(kp=kp, w=w, l=l)
+            self.assertFalse(pb.is_valid())
+            self.assertEqual(pb.effective_beta(), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])

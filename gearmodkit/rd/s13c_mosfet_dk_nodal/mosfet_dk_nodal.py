@@ -64,7 +64,7 @@ class MosfetParams:
         )
 
     def is_valid(self):
-        return (
+        if not (
             math.isfinite(self.kp) and self.kp > 0.0
             and math.isfinite(self.w) and self.w > 0.0
             and math.isfinite(self.l) and self.l > 0.0
@@ -83,7 +83,13 @@ class MosfetParams:
             and math.isfinite(self.gmin) and self.gmin >= 0.0
             and math.isfinite(self.vto)
             and math.isfinite(self.pol)
-        )
+        ):
+            return False
+        wl = self.w / self.l
+        if not math.isfinite(wl) or not (wl > 0.0):
+            return False
+        beta = self.kp * wl
+        return math.isfinite(beta) and beta > 0.0
 
     def effective_pol(self):
         if not math.isfinite(self.pol):
@@ -97,7 +103,11 @@ class MosfetParams:
             or not math.isfinite(self.l) or not (self.l > 0.0)
         ):
             return 0.0
-        return self.kp * (self.w / self.l)
+        wl = self.w / self.l
+        if not math.isfinite(wl) or not (wl > 0.0):
+            return 0.0
+        beta = self.kp * wl
+        return beta if (math.isfinite(beta) and beta > 0.0) else 0.0
 
     def effective_vto(self):
         if not math.isfinite(self.vto):
@@ -111,7 +121,14 @@ class MosfetParams:
         if not math.isfinite(self.is_bd) or not (self.is_bd > 0.0):
             return 0.0
         vt = self.body_diode_vt()
-        return vt * math.log(vt / (SQRT2 * self.is_bd))
+        denom = SQRT2 * self.is_bd
+        if not math.isfinite(denom) or not (denom > 0.0):
+            return 0.0
+        ratio = vt / denom
+        if not math.isfinite(ratio) or not (ratio > 0.0):
+            return 0.0
+        vc = vt * math.log(ratio)
+        return vc if math.isfinite(vc) else 0.0
 
 
 def pnjlim(vnew, vold, vt, vcrit):
@@ -123,11 +140,25 @@ def pnjlim(vnew, vold, vt, vcrit):
         or not math.isfinite(vcrit)
     ):
         return 0.0
-    if vnew > vcrit and abs(vnew - vold) > 2.0 * vt:
+    dv = vnew - vold
+    if not math.isfinite(dv):
+        return vcrit if vnew > vcrit else vold
+    two_vt = 2.0 * vt
+    if vnew > vcrit and math.isfinite(two_vt) and abs(dv) > two_vt:
         if vold > 0.0:
-            arg = 1.0 + (vnew - vold) / vt
-            return (vold + vt * math.log(arg)) if arg > 0.0 else vcrit
-        return min(vcrit, vt * math.log(vnew / vt))
+            ratio = dv / vt
+            if not math.isfinite(ratio):
+                return vcrit
+            arg = 1.0 + ratio
+            if not math.isfinite(arg) or not (arg > 0.0):
+                return vcrit
+            res = vold + vt * math.log(arg)
+            return res if math.isfinite(res) else vcrit
+        ratio = vnew / vt
+        if not math.isfinite(ratio) or not (ratio > 0.0):
+            return vcrit
+        res = min(vcrit, vt * math.log(ratio))
+        return res if math.isfinite(res) else vcrit
     return vnew
 
 
@@ -151,33 +182,51 @@ def smooth_overdrive(x, ut):
     if not math.isfinite(x) or not math.isfinite(ut) or not (ut > 0.0):
         return 0.0, 0.0
     a = x / ut
+    if not math.isfinite(a):
+        return 0.0, 0.0
     if a > 36.0:
         if a > 80.0:
-            return x, 1.0
-        e = math.exp(-a)
-        return x + ut * math.log1p(e), 1.0 / (1.0 + e)
-    if a < -40.0:
+            s, ds = x, 1.0
+        else:
+            e = math.exp(-a)
+            s, ds = x + ut * math.log1p(e), 1.0 / (1.0 + e)
+    elif a < -40.0:
         if a < -80.0:
-            return 0.0, 0.0
+            s, ds = 0.0, 0.0
+        else:
+            e = math.exp(a)
+            s, ds = ut * e, e
+    else:
         e = math.exp(a)
-        return ut * e, e
-    e = math.exp(a)
-    return ut * math.log1p(e), e / (1.0 + e)
+        s, ds = ut * math.log1p(e), e / (1.0 + e)
+    if not math.isfinite(s) or not math.isfinite(ds):
+        return 0.0, 0.0
+    return s, ds
 
 
 def eval_vth_body(p, vto_eff, vsb_local):
     if (
         math.isfinite(p.gamma) and p.gamma > 0.0
         and math.isfinite(p.phi) and p.phi > 0.0
-        and math.isfinite(vsb_local)
+        and math.isfinite(vsb_local) and math.isfinite(vto_eff)
     ):
         two_phi = 2.0 * p.phi
+        if not math.isfinite(two_phi) or not (two_phi > 0.0):
+            return vto_eff, 0.0
         s0 = math.sqrt(two_phi)
         if vsb_local >= 0.0:
-            s_arg = math.sqrt(two_phi + vsb_local)
-            return vto_eff + p.gamma * (s_arg - s0), 0.5 * p.gamma / s_arg
-        dv = 0.5 * p.gamma / s0
-        return vto_eff + dv * vsb_local, dv
+            total = two_phi + vsb_local
+            if not math.isfinite(total) or not (total > 0.0):
+                return vto_eff, 0.0
+            s_arg = math.sqrt(total)
+            vth = vto_eff + p.gamma * (s_arg - s0)
+            dv = 0.5 * p.gamma / s_arg
+        else:
+            dv = 0.5 * p.gamma / s0
+            vth = vto_eff + dv * vsb_local
+        if not math.isfinite(vth) or not math.isfinite(dv):
+            return vto_eff, 0.0
+        return vth, dv
     return vto_eff, 0.0
 
 
@@ -194,6 +243,11 @@ def eval_intrinsic(p, vds, vgs, vsb, vbd):
             gm=0.0, gds=0.0, gmb=0.0, g_bd=0.0, vth_eff=0.0,
         )
     beta = p.effective_beta()
+    if not math.isfinite(beta) or not (beta > 0.0):
+        return dict(
+            id_ch=0.0, i_bd=0.0, id_total=0.0,
+            gm=0.0, gds=0.0, gmb=0.0, g_bd=0.0, vth_eff=0.0,
+        )
     vto_eff = p.effective_vto()
     lam = p.lambda_
     smooth = p.n_sub > 0.0
@@ -208,46 +262,63 @@ def eval_intrinsic(p, vds, vgs, vsb, vbd):
     if vds >= 0.0:
         vth_eff, dvth_dvsb = eval_vth_body(p, vto_eff, vsb)
         vgst_raw = vgs - vth_eff
-        if smooth:
-            vgst, dvgst = smooth_overdrive(vgst_raw, ut_sub)
-        else:
-            vgst, dvgst = vgst_raw, 1.0
-        if vgst > 0.0:
-            lmod = 1.0 + lam * vds
-            if vgst <= vds:
-                id_ch = 0.5 * beta * vgst * vgst * lmod
-                gm_ov = beta * vgst * lmod
-                gds_ch = 0.5 * beta * vgst * vgst * lam
+        if math.isfinite(vgst_raw):
+            if smooth:
+                vgst, dvgst = smooth_overdrive(vgst_raw, ut_sub)
             else:
-                id_ch = beta * (vgst - 0.5 * vds) * vds * lmod
-                gm_ov = beta * vds * lmod
-                gds_ch = beta * ((vgst - vds) * lmod + (vgst - 0.5 * vds) * vds * lam)
-            gm_ch = gm_ov * dvgst
-            gmb_ch = gm_ch * dvth_dvsb
+                vgst, dvgst = vgst_raw, 1.0
+            if math.isfinite(vgst) and vgst > 0.0:
+                lmod = 1.0 + lam * vds
+                if vgst <= vds:
+                    id_ch = 0.5 * beta * vgst * vgst * lmod
+                    gm_ov = beta * vgst * lmod
+                    gds_ch = 0.5 * beta * vgst * vgst * lam
+                else:
+                    id_ch = beta * (vgst - 0.5 * vds) * vds * lmod
+                    gm_ov = beta * vds * lmod
+                    gds_ch = beta * ((vgst - vds) * lmod + (vgst - 0.5 * vds) * vds * lam)
+                gm_ch = gm_ov * dvgst
+                gmb_ch = gm_ch * dvth_dvsb
     else:
         va = -vds
         vdb = vsb + vds
-        vth_eff, dvth_dvdb = eval_vth_body(p, vto_eff, vdb)
-        vgdt_raw = (vgs - vds) - vth_eff
-        if smooth:
-            vgdt, dvgdt = smooth_overdrive(vgdt_raw, ut_sub)
-        else:
-            vgdt, dvgdt = vgdt_raw, 1.0
-        if vgdt > 0.0:
-            lmod = 1.0 + lam * va
-            if vgdt <= va:
-                id_rev = 0.5 * beta * vgdt * vgdt * lmod
-                gm_ov = beta * vgdt * lmod
-                gds_rev = 0.5 * beta * vgdt * vgdt * lam
-            else:
-                id_rev = beta * (vgdt - 0.5 * va) * va * lmod
-                gm_ov = beta * va * lmod
-                gds_rev = beta * ((vgdt - va) * lmod + (vgdt - 0.5 * va) * va * lam)
-            gm_rev = gm_ov * dvgdt
-            id_ch = -id_rev
-            gm_ch = -gm_rev
-            gds_ch = gds_rev + gm_rev * (1.0 + dvth_dvdb)
-            gmb_ch = -gm_rev * dvth_dvdb
+        dvth_dvdb = 0.0
+        if math.isfinite(vdb):
+            vth_eff, dvth_dvdb = eval_vth_body(p, vto_eff, vdb)
+        vg_minus_vd = vgs - vds
+        if math.isfinite(vg_minus_vd):
+            vgdt_raw = vg_minus_vd - vth_eff
+            if math.isfinite(vgdt_raw):
+                if smooth:
+                    vgdt, dvgdt = smooth_overdrive(vgdt_raw, ut_sub)
+                else:
+                    vgdt, dvgdt = vgdt_raw, 1.0
+                if math.isfinite(vgdt) and vgdt > 0.0:
+                    lmod = 1.0 + lam * va
+                    if vgdt <= va:
+                        id_rev = 0.5 * beta * vgdt * vgdt * lmod
+                        gm_ov = beta * vgdt * lmod
+                        gds_rev = 0.5 * beta * vgdt * vgdt * lam
+                    else:
+                        id_rev = beta * (vgdt - 0.5 * va) * va * lmod
+                        gm_ov = beta * va * lmod
+                        gds_rev = beta * ((vgdt - va) * lmod + (vgdt - 0.5 * va) * va * lam)
+                    gm_rev = gm_ov * dvgdt
+                    id_ch = -id_rev
+                    gm_ch = -gm_rev
+                    gds_ch = gds_rev + gm_rev * (1.0 + dvth_dvdb)
+                    gmb_ch = -gm_rev * dvth_dvdb
+
+    if not (
+        math.isfinite(id_ch) and math.isfinite(gm_ch)
+        and math.isfinite(gds_ch) and math.isfinite(gmb_ch)
+        and math.isfinite(vth_eff)
+    ):
+        id_ch = 0.0
+        gm_ch = 0.0
+        gds_ch = 0.0
+        gmb_ch = 0.0
+        vth_eff = vto_eff
 
     i_bd = 0.0
     g_bd = 0.0
@@ -259,14 +330,29 @@ def eval_intrinsic(p, vds, vgs, vsb, vbd):
             em1 = expm1_cutoff(arg)
             i_bd = -p.is_bd * em1
             g_bd = p.is_bd * ebd / vt_bd
+            if not math.isfinite(i_bd) or not math.isfinite(g_bd):
+                i_bd = 0.0
+                g_bd = 0.0
+
+    id_total = id_ch + i_bd
+    if not math.isfinite(id_total):
+        return dict(
+            id_ch=0.0, i_bd=0.0, id_total=0.0,
+            gm=0.0, gds=0.0, gmb=0.0, g_bd=0.0, vth_eff=0.0,
+        )
 
     return dict(
-        id_ch=id_ch, i_bd=i_bd, id_total=id_ch + i_bd,
+        id_ch=id_ch, i_bd=i_bd, id_total=id_total,
         gm=gm_ch, gds=gds_ch, gmb=gmb_ch, g_bd=g_bd, vth_eff=vth_eff,
     )
 
 
 def eval_4term(p, vD, vG, vS, vB):
+    zero_ret = (
+        np.zeros(4, dtype=np.float64),
+        np.zeros((4, 4), dtype=np.float64),
+        dict(id_ch=0.0, i_bd=0.0, id_total=0.0, gm=0.0, gds=0.0, gmb=0.0, g_bd=0.0, vth_eff=0.0),
+    )
     if (
         not p.is_valid()
         or not math.isfinite(vD)
@@ -274,16 +360,17 @@ def eval_4term(p, vD, vG, vS, vB):
         or not math.isfinite(vS)
         or not math.isfinite(vB)
     ):
-        return (
-            np.zeros(4, dtype=np.float64),
-            np.zeros((4, 4), dtype=np.float64),
-            dict(id_ch=0.0, i_bd=0.0, id_total=0.0, gm=0.0, gds=0.0, gmb=0.0, g_bd=0.0, vth_eff=0.0),
-        )
+        return zero_ret
     pol = p.effective_pol()
     vds = pol * (vD - vS)
     vgs = pol * (vG - vS)
     vsb = pol * (vS - vB)
     vbd = pol * (vB - vD)
+    if not (
+        math.isfinite(vds) and math.isfinite(vgs)
+        and math.isfinite(vsb) and math.isfinite(vbd)
+    ):
+        return zero_ret
     e = eval_intrinsic(p, vds, vgs, vsb, vbd)
     g = p.gmin
     i = np.array([
@@ -299,6 +386,8 @@ def eval_4term(p, vD, vG, vS, vB):
         [-gds - g, -gm - g, gds + gm + gmb + 2.0 * g, -gmb],
         [-gbd, 0.0, 0.0, gbd],
     ], dtype=np.float64)
+    if not (np.all(np.isfinite(i)) and np.all(np.isfinite(J))):
+        return zero_ret
     return i, J, e
 
 
@@ -316,19 +405,42 @@ def stamp_resistor(G, a, b, R):
 
 
 class CapCompanion:
-    def __init__(self, c, fs, a, b, method="trap"):
-        self.c = c if c > 0.0 else 0.0
+    def __init__(self, c, fs, a, b, method="trap", dt=None):
+        if not math.isfinite(c) or c < 0.0:
+            raise ValueError(f"CapCompanion: capacitance c must be finite and >= 0, got {c!r}")
+        if dt is not None:
+            if not math.isfinite(dt) or dt <= 0.0:
+                raise ValueError(f"CapCompanion: dt must be finite and > 0, got {dt!r}")
+            fs_eff = 1.0 / dt
+        else:
+            fs_eff = fs
+        if not math.isfinite(fs_eff) or fs_eff <= 0.0:
+            raise ValueError(f"CapCompanion: fs must be finite and > 0, got {fs_eff!r}")
+        if method not in ("trap", "be"):
+            raise ValueError(f"CapCompanion: method must be 'trap' or 'be', got {method!r}")
+        self.c = float(c)
         self.a = a
         self.b = b
         self.method = method
-        k = (2.0 * fs) if method == "trap" else fs
-        self.geq = k * self.c
+        k = (2.0 * fs_eff) if method == "trap" else fs_eff
+        if not math.isfinite(k) or k <= 0.0:
+            raise ValueError(f"CapCompanion: scale factor k overflowed ({k!r})")
+        geq = k * self.c
+        if not math.isfinite(geq):
+            raise ValueError(f"CapCompanion: geq overflowed for c={self.c!r}, fs={fs_eff!r}")
+        self.geq = geq
         self.hist = 0.0
 
     def reset_dc(self, x):
         va = x[self.a] if self.a >= 0 else 0.0
         vb = x[self.b] if self.b >= 0 else 0.0
-        self.hist = self.geq * (va - vb)
+        v_now = va - vb
+        if not math.isfinite(v_now):
+            raise ValueError(f"CapCompanion.reset_dc: non-finite voltage {v_now!r}")
+        hist = self.geq * v_now
+        if not math.isfinite(hist):
+            raise ValueError(f"CapCompanion.reset_dc: non-finite hist {hist!r}")
+        self.hist = hist
 
     def stamp(self, J, rhs):
         if not (self.geq > 0.0):
@@ -347,10 +459,15 @@ class CapCompanion:
         va = x[self.a] if self.a >= 0 else 0.0
         vb = x[self.b] if self.b >= 0 else 0.0
         v_now = va - vb
+        if not math.isfinite(v_now):
+            raise ValueError(f"CapCompanion.commit: non-finite voltage {v_now!r}")
         if self.method == "trap":
-            self.hist = 2.0 * self.geq * v_now - self.hist
+            hist = 2.0 * self.geq * v_now - self.hist
         else:
-            self.hist = self.geq * v_now
+            hist = self.geq * v_now
+        if not math.isfinite(hist):
+            raise ValueError(f"CapCompanion.commit: non-finite hist {hist!r}")
+        self.hist = hist
 
 
 class NodalCircuit:

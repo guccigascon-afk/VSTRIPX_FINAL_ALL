@@ -157,3 +157,31 @@ Remediated all 3 Medium + Low Verifier findings strictly inside `gearmodkit/rd/s
 - **Kit contract:** `python3 -I gearmodkit/kit/tests/test_selftest_contract.py` -> `Ran 2 tests in 1.073s`, `OK`, `rc=0`.
 - **Kit portable:** `python3 -I gearmodkit/kit/tests/test_slim_portable.py` -> `PASS (slim package installs as an open Agent Skill; graph data must name its digitizer)`, `rc=0`.
 
+---
+
+## 5. W9-T3 Extreme-Double Edge-Case Hardening
+
+- **Base SHA:** `613a76aa9f7ec861f3ba0d277b7cf5d464b4fc3a`
+- **Branch:** `rd/w9-s13c-extreme-double-guards`
+- **Scope:** Strictly `gearmodkit/rd/s13c_mosfet_dk_nodal/*` (`0` diff outside locked path).
+
+Closed both Medium extreme-double edge cases flagged during PR `#137` (`W7-T1`) audit via TDD (`RED -> GREEN`):
+
+1. **C++ (and Python mirror) extreme-double overflow guards (`eval4Term` / `evalIntrinsic` / `evalKind11` / `pnjlim` / `kp/w/l`):**
+   - `MosfetParams::isValid()` / `effectiveBeta()` (and Python mirrors): guard `wl = w / l` and `beta = kp * wl` against overflow to `Inf`, underflow to `0.0`, and non-finite/non-positive values.
+   - `MosfetParams::bodyDiodeVcrit()` (and Python mirror): guard `denom = kSqrt2 * is_bd`, `ratio = vt / denom`, and `std::log(ratio)` against non-finite/non-positive values.
+   - `pnjlim()` (and Python mirror): guard `dv = vnew - vold`, `two_vt = 2.0 * vt`, `ratio`, `arg = 1.0 + ratio`, and final `res` against overflow (failing closed to finite `vcrit` or `vold`).
+   - `smoothOverdrive()` / `evalVthBody()` (and Python mirrors): guard `a = x / ut`, `two_phi`, `two_phi + vsb_local`, and outputs against overflow/non-finite values.
+   - `evalIntrinsic()` / `evalKind11()` / `eval4Term()` (and Python mirrors): guard `vds`, `vgs`, `vsb`, `vbd` **before** calling `evalIntrinsic` or forming `gmin * vds` / `gmin * vgs`, guard `vdb = vsb + vds`, `vg_minus_vd = vgs - vds`, `vgst_raw`/`vgdt_raw`, and verify all returned currents and Jacobian entries are finite (fail closed to all zeros on overflow).
+   - C++ `CapCompanion::prepare()`: guard `K * c` overflow (zeroes `c` and `geq` cleanly, `noexcept`).
+   - Normal physical operating ranges remain bit-exact (`0` regression across all existing ngspice parity, Python-vs-C++ null, and Jacobian tests).
+2. **Python `CapCompanion` input validation guards:**
+   - Added explicit `ValueError` validation in `CapCompanion.__init__(c, fs, a, b, method="trap", dt=None)` rejecting non-finite or negative `c`, non-finite or `<= 0` `fs` / `dt`, invalid `method`, and `k` / `geq` (`C / dt` or `k * c`) overflow.
+   - Added matching finite-state `ValueError` checks in `CapCompanion.reset_dc()` and `CapCompanion.commit()`.
+
+### W9-T3 TDD RED -> GREEN & Gate Outputs
+- **TDD RED:** Targeted `unittest` run of `test_11_gate2_cpp_extreme_double_and_beta_guards` + `test_12_gate2_python_cap_companion_and_extreme_guards` -> `Ran 2 tests in 0.665s`, `FAILED (failures=2)` (`test_11`: `rc=10` non-finite output in `eval4Term`; `test_12`: `ValueError not raised : CapCompanion should reject c=nan`).
+- **TDD GREEN (targeted):** `Ran 2 tests in 0.623s`, `OK`, `rc=0` (ASan + UBSan `-Wall -Wextra -Werror` clean).
+- **Full S13c Suite:** `python3 -I gearmodkit/rd/s13c_mosfet_dk_nodal/test_s13c_mosfet_dk_nodal.py dummy_gmk_path` -> `Ran 12 tests in 253.983s`, `OK`, `rc=0`.
+- **Kit Contract:** `python3 -I gearmodkit/kit/tests/test_selftest_contract.py` -> `Ran 2 tests in 1.055s`, `OK`, `rc=0`.
+- **Kit Portable:** `python3 -I gearmodkit/kit/tests/test_slim_portable.py` -> `PASS (slim package installs as an open Agent Skill; graph data must name its digitizer)`, `rc=0`.
