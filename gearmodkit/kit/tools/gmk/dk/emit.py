@@ -113,7 +113,8 @@ def dk_emit(net, opt):
               f'constexpr int nConfigs = {len(names)};', f'inline const char* configNames[] = {{{", ".join(chr(34) + n + chr(34) for n, _ in names)}}};', '}', '// gmk:on', '']
     if opt.get('--table'):
         lines = _emit_tables(lines, tail, opt, outdir, ns_, net, cfgs)
-    open(os.path.join(outdir, f'{ns_}_dk.h'), 'w', encoding='utf-8').write('\n'.join(lines))
+    with open(os.path.join(outdir, f'{ns_}_dk.h'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
     rt_src, rt_dst = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h'), os.path.join(outdir, 'gmk_dk_runtime.h')
     if os.path.isfile(rt_dst) and sha(rt_dst) != sha(rt_src):        # 0.15.3: a hand-edited runtime (e.g. a ported fast path) was overwritten silently
         bak_dir = os.path.join(outdir, '.gmk_bak'); os.makedirs(bak_dir, exist_ok=True)
@@ -144,7 +145,8 @@ def _emit_tables(lines, tail, opt, outdir, ns_, net, cfgs):
         if not ok: print(f'WARN --table: config {nm} has live pots, no table (the table is for fixed circuits)'); continue
         def build(tabs, idx=idx):
             d = tempfile.mkdtemp(prefix='gmk_tblh_'); tmps.append(d)
-            open(os.path.join(d, f'{ns_}_dk.h'), 'w', encoding='utf-8').write('\n'.join(with_tables_apply(lines, tail, idx, tabs) if tabs else lines))
+            with open(os.path.join(d, f'{ns_}_dk.h'), 'w', encoding='utf-8') as f:
+                f.write('\n'.join(with_tables_apply(lines, tail, idx, tabs) if tabs else lines))
             shutil.copy(kit_rt, d); return d
         try: t = tablegen.make(build, ns_, idx, rates, k, r, N, vin, log=print)
         except Exception as e: print(f'WARN --table config {nm}: {e}: Newton'); t = {}

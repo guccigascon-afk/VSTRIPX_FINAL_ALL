@@ -71,7 +71,9 @@ def _ignore_file(path, instances):
     """-> ({REF or BOARD.REF}, [FAIL lines]): parts outside the modelled part of the machine, one reason per line; none of them may be in the netlist."""
     if not os.path.isfile(path): sys.exit(f'FAIL ignore file not found: {path}')
     refs, errs, bn = set(), [], os.path.basename(path)
-    for ln, l in enumerate(open(path, encoding='utf-8-sig').read().splitlines(), 1):
+    with open(path, encoding='utf-8-sig') as f:
+        lines = f.read().splitlines()
+    for ln, l in enumerate(lines, 1):
         if not l.strip() or l.lstrip().startswith('#'): continue
         tok, _, why = l.strip().replace('\t', ' ').partition(' '); why = why.strip()
         b, _, spec = tok.rpartition('.'); got = _expand_refs(spec)
@@ -382,7 +384,8 @@ def _bom_lines(path):
         if r.returncode: sys.exit(f'FAIL bom-parse: pdftotext {path}: {r.stderr.decode(errors="replace").strip()[-200:]}')
         text = r.stdout.decode('utf-8', 'replace')
         if not text.strip(): sys.exit(f'FAIL bom-parse: no text in {path} (a scan?): type the list into a .csv (`bom-diff -h` has the columns)')
-    else: text = open(path, encoding='utf-8-sig', errors='replace', newline='').read()
+    else:
+        with open(path, encoding='utf-8-sig', errors='replace', newline='') as f: text = f.read()
     if path.lower().endswith(('.csv', '.tsv')):
         first = '\n'.join(text.splitlines()[:20]); rd = csv.reader(io.StringIO(text), delimiter=max('\t;,', key=first.count))
         return [(rd.line_num, ' | '.join(c for c in row if c.strip()), [' '.join(c.split()) for c in row], True) for row in rd if any(c.strip() for c in row)]
@@ -538,7 +541,8 @@ def cmd_op_compare(a):
     if not os.path.isfile(net): sys.exit(f'FAIL netlist not found: {net}')
     if not os.path.isfile(tp_path): sys.exit(f'FAIL test point file not found: {tp_path}')
 
-    raw_lines = [l for l in open(tp_path, encoding='utf-8-sig').read().splitlines() if l.strip() and not l.lstrip().startswith('#')]
+    with open(tp_path, encoding='utf-8-sig') as f:
+        raw_lines = [l for l in f.read().splitlines() if l.strip() and not l.lstrip().startswith('#')]
     if not raw_lines: sys.exit(f'FAIL empty test point file: {tp_path}')
     delim = '\t' if '\t' in raw_lines[0] else ','
     rows = list(csv.DictReader(raw_lines, delimiter=delim))
@@ -742,7 +746,12 @@ def match(items, words, lim):
 def read_eye(path):
     """-> [(word, fields, [(pin, page, place)])]: a pin is given by its place, by nothing else."""
     rows = []
-    for l in open(path, encoding='utf-8-sig').read().splitlines() if path else []:
+    if path:
+        with open(path, encoding='utf-8-sig') as f:
+            lines = f.read().splitlines()
+    else:
+        lines = []
+    for l in lines:
         f = l.split('#')[0].split()
         if not f: continue
         w = f[0] if f[0] in ('net', 'cut', 'skip', 'dot') else 'part'; k = {'net': 2, 'part': 3}.get(w, 1); at = [re.fullmatch(r'(?:([^=?]+)=)?(\d+):([\d.]+),([\d.]+)', t) for t in (f[1:2] if w == 'skip' else f[k:])]
@@ -764,7 +773,11 @@ def cmd_read2(a):
     if len(a) != 1 or not opt['--bom'] or not opt['-o']: sys.exit(cmd_read2.__doc__)
     try: import pdfplumber
     except ModuleNotFoundError as e: print(f'NOT RUN: "{sys.executable}" -m pip install {e.name}', file=sys.stderr); sys.exit(3)
-    try: doc = pdfplumber.open(a[0]).pages; bom = list(csv.DictReader(open(opt['--bom'], encoding='utf-8-sig', newline=''))); eye = read_eye(opt['--eye'])
+    try:
+        doc = pdfplumber.open(a[0]).pages
+        with open(opt['--bom'], encoding='utf-8-sig', newline='') as f:
+            bom = list(csv.DictReader(f))
+        eye = read_eye(opt['--eye'])
     except Exception as e: sys.exit(f'FAIL read2: {type(e).__name__}: {e}')
     m = re.fullmatch(r'(\d+)(?:-(\d+))?', opt['--pages'] or f'1-{len(doc)}')
     if not m or not 1 <= int(m[1]) <= int(m[2] or m[1]) <= len(doc): sys.exit(f'FAIL read2: --pages {opt["--pages"]}: the PDF has {len(doc)} page(s)')
@@ -868,7 +881,8 @@ def cmd_read2(a):
         fh.write(f'# second reading by s1_check.py read2, {os.path.basename(a[0])} sha256 {check_sync.sha_file(a[0], 8)}' + f': INCOMPLETE, {len(bad)} EYE point(s)' * bool(bad) + '\n.section MAIN 1\n' + ''.join(f'{r} {t} {v} ' + ' '.join(f'{n}={nets[find(k)]}' for n, k in dict(p).items()) + '\n' for r, (t, v, p) in parts.items()))
     print('\n'.join(['NOTE ' + x for x in note] + ['EYE ' + x for x in bad]))
     rows = opt['-o'] + '.eye' + '2' * (opt['--eye'] == opt['-o'] + '.eye')
-    if bad: open(rows, 'w', encoding='utf-8').write('\n'.join(draft) + '\n')
+    if bad:
+        with open(rows, 'w', encoding='utf-8') as f: f.write('\n'.join(draft) + '\n')
     print(f'{"FAIL" if bad else "PASS"} read2 | {len(parts)} parts ({sum(w == "part" for w, _, _ in eye)} by eye), {len(nets)} nets -> {opt["-o"]}' + f' | {len(bad)} EYE point(s), draft rows in {rows}' * bool(bad)); sys.exit(1 if bad else 0)
 
 _SETUP = 'foreach s {1 2} { foreach c [cells list -all -circuit$s] { if {[string match -nocase np_* $c]} { permute "-circuit$s $c" p0 p1 } } }\n'      # R, C, L have no direction
@@ -911,7 +925,10 @@ def cmd_lvs(a):
         out = os.path.join(td, 'out.txt')
         tp = lambda n: os.path.join(td, n).replace('\\', '/')
         r = subprocess.run([exe, '-batch', 'lvs', f'{{{tp("a.spice")}}} top', f'{{{tp("b.spice")}}} top', tp("setup.tcl"), tp("out.txt"), '-blackbox'], cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
-        rep = open(out, encoding='utf-8', errors='replace').read() if os.path.isfile(out) else ''
+        if os.path.isfile(out):
+            with open(out, encoding='utf-8', errors='replace') as f: rep = f.read()
+        else:
+            rep = ''
     res = re.findall(r'^Result: .*$', r.stdout, re.M); ok = res[-1:] == ['Result: Circuits match uniquely.']
     rl = [l.rstrip() for l in rep.splitlines() if l.strip(' -')]; at = next((i for i, l in enumerate(rl) if 'ismatch' in l or '(no matching' in l), None)
     diff = [] if ok else rl[at:at + 40] if at is not None else (r.stdout + r.stderr).splitlines()[-15:]
