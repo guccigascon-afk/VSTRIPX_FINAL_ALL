@@ -232,6 +232,7 @@ public:
             std::copy(std::begin(devdc[i].p), std::end(devdc[i].p), std::begin(dev[i].p));
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
         luValid = false; wiOk = false; jfOk = false; curOk = false;
+        ordOk = false;                                                         // the same output after every reset, to the bit
         keepWait = 0; keepBack = 1; keepHits = 0;
         if (tblOn) tblInit();
     }
@@ -801,6 +802,7 @@ private:
     std::vector<double> invd;                                              // 1 / diag(U) of Jlu (luSolve multiplies instead of dividing)
     std::vector<int> jpiv;
     bool luValid = false;
+    bool ordOk = false;                                                    // KmP follows the current Km and jpiv
     std::vector<Dev> dev, devdc;
     std::vector<double> Pu, Pdc, Pec, PU, Km, Su, Sdc, Sec, SU, SN, DU, DN, s, s2, v, vdc, vn, cur, Ji, dv, xdc, pin;
     std::vector<double> JiDc, Mschur, Yschur, Sschur;
@@ -811,6 +813,8 @@ private:
     alignas(32) double WiT[16 * 16]{};
     alignas(32) double WiKT[16 * 16]{};
     alignas(32) double JluCol[16 * 16]{};
+    alignas(32) double KmP[16 * 16]{};                            // KmT with its rows in the pivot order of jpiv (refreshOrdered_avx2)
+    int ordPos[16]{};                                             // place of port j in that order
     alignas(32) double KmT20[20 * 20]{};
     alignas(32) double JluCol20[20 * 20]{};
     bool hasKmT20 = false;
@@ -823,8 +827,15 @@ private:
     alignas(32) double PdcP[16]{};
     alignas(32) double SuP[32]{};
     alignas(32) double SdcP[32]{};
+    inline void setOrder() noexcept {                             // after a full factorization: keep its pivot order
+        int at[16]; for (int i = 0; i < nv; ++i) at[i] = i;
+        for (int k = 0; k < nv; ++k) std::swap(at[k], at[jpiv[size_t(k)]]);
+        for (int i = 0; i < nv; ++i) ordPos[at[i]] = i;
+        for (int l = 0; l < nv; ++l) for (int i = 0; i < nv; ++i) KmP[l * 16 + i] = KmT[l * 16 + at[i]];
+        ordOk = true;
+    }
     inline void syncKmT() noexcept {
-        hasKmT20 = false;
+        hasKmT20 = false; ordOk = false;
         if (hasAvx2 && nv >= 17 && nv <= 20 && (int)Km.size() >= nv * nv) {
             std::memset(KmT20, 0, sizeof(KmT20));
             for (int l = 0; l < nv; ++l)

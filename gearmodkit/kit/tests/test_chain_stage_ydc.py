@@ -48,7 +48,8 @@ def test_chain_stage_ydc():
     assert cxx, 'no C++ compiler'
     with tempfile.TemporaryDirectory(prefix='gmk_ydc_') as td:
         for n, t in (('c.net', NET), ('models.lib', MODELS), ('map.tsv', MAP), ('h.cpp', HARNESS)):
-            open(os.path.join(td, n), 'w', encoding='utf-8').write(t)
+            with open(os.path.join(td, n), 'w', encoding='utf-8') as _f:
+                _f.write(t)
         p = subprocess.run([sys.executable, '-I', GMK, 'dk', 'partition', 'c.net', '--cut', 'N1', '--cut-check', 'warn', '--os', '2', '--outdir', 'o',
                             '--models', 'models.lib', '--map', 'map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V', '--config', 'MAIN=', '--name', 'syn'],
                            cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace')

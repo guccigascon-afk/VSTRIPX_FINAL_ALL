@@ -32,7 +32,10 @@ class Stuck(unittest.TestCase):
         self.args = [self.net, '--models', self.lib, '--map', self.map, '--gnd', '0V', '--in', 'IN', '--out', 'OUT']
 
     def put(self, name, text):
-        p = os.path.join(self.td, name); open(p, 'w', encoding='utf-8').write(text); return p
+        p = os.path.join(self.td, name)
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return p
 
     def py(self, *a):
         r = subprocess.run([sys.executable, '-X', 'utf8', '-I', *a], capture_output=True, text=True, encoding='utf-8', cwd=self.td, timeout=100); return r.returncode, r.stdout, r.stderr
@@ -74,10 +77,14 @@ class Stuck(unittest.TestCase):
         """build_cpp of os-pick with a C++ core that gets 2 iterations and no rescue."""
         from gmk.core import build_cpp
         def build(src, exe, inc, **kw):
-            h = os.path.join(inc[0], 'gmk_dk_runtime.h'); s = open(h, encoding='utf-8').read()
+            h = os.path.join(inc[0], 'gmk_dk_runtime.h')
+            with open(h, encoding='utf-8') as f:
+                s = f.read()
             for x, y in (('newton(pin.data(), 100,', 'newton(pin.data(), 2,'), ('newton(pin.data(), 200,', 'newton(pin.data(), 2,'), ('for (int n : {4, 32})', 'for (int n : {1})'), ('newton(vpp.data(), 60,', 'newton(vpp.data(), 2,')):
                 self.assertEqual(s.count(x), 1, x); s = s.replace(x, y)
-            open(h, 'w', encoding='utf-8').write(s); return build_cpp(src, exe, inc, **kw)
+            with open(h, 'w', encoding='utf-8') as f:
+                f.write(s)
+            return build_cpp(src, exe, inc, **kw)
         return mock.patch.object(ospick, 'build_cpp', build)
 
     def test_ospick_oracle_names_the_part(self):

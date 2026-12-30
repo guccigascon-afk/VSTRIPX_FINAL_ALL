@@ -26,7 +26,8 @@ D1  D 1N4148 A=OUT K=0
 
 def net(td, name, reactive, rl):
     p = os.path.join(td, name + ".net")
-    open(p, "w").write(NET % dict(a="NA" if reactive else "N1", cs="CS  C 10n  1=NA 2=N1\n" if reactive else "", rl=rl))
+    with open(p, "w") as f:
+        f.write(NET % dict(a="NA" if reactive else "N1", cs="CS  C 10n  1=NA 2=N1\n" if reactive else "", rl=rl))
     return p
 
 

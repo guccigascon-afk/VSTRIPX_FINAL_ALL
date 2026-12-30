@@ -27,7 +27,9 @@ def run(evidence, accept='', rc=0, stderr='', name=NAME, fresh=None, verdict='=>
     """-> (exit code, printed text) of cmd_freeze on a one-evidence Project whose re-run prints `fresh` (default: the stored text)"""
     with tempfile.TemporaryDirectory(prefix='gmk_frz_') as td:
         os.makedirs(os.path.join(td, 'tests')); os.makedirs(os.path.join(td, 'dsp'))
-        w = lambda rel, t: open(os.path.join(td, rel), 'w', encoding='utf-8').write(t)
+        def w(rel, t):
+            with open(os.path.join(td, rel), 'w', encoding='utf-8') as f:
+                f.write(t)
         w('dsp/x.h', '// dsp\n')
         w('DECISIONS.md', '# T\n\n## Gate\n- dsp: dsp/x.h\n- dsp_src: dsp/x.h\n\n## Block\n### Block 1 — PASS\n')
         stamp = dsp_stamp_line(td)

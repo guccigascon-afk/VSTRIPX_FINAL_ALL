@@ -10,12 +10,20 @@ def put(p, s, mode='w'):
     p = os.path.join(TD, p); os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, mode, **({} if 'b' in mode else {'encoding': 'utf-8', 'newline': '\n'})) as f: f.write(s)
     return p
-sha = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest() if os.path.isfile(p) else '-'
+def sha(p):
+    if not os.path.isfile(p):
+        return '-'
+    with open(p, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
 
 
 def sources_add():
     """S0: a drawing downloaded somewhere else is copied into sources/ by the kit"""
-    P = os.path.join(TD, 'p'); gmk('sources', 'init', '--root', P); a = put('dl/sch.pdf', b'%PDF-1.4 drawing', 'wb'); man = lambda: open(os.path.join(P, 'sources', 'manifest.tsv'), encoding='utf-8').read(); C = os.path.join(P, 'sources', 'sch.pdf')
+    P = os.path.join(TD, 'p'); gmk('sources', 'init', '--root', P); a = put('dl/sch.pdf', b'%PDF-1.4 drawing', 'wb')
+    def man():
+        with open(os.path.join(P, 'sources', 'manifest.tsv'), encoding='utf-8') as f:
+            return f.read()
+    C = os.path.join(P, 'sources', 'sch.pdf')
     rc, o = gmk('sources', 'add', 'sch', a, '--page', '1', '--drawing', '--root', P)
     chk('--drawing of a file outside the project: rc 0, copied, the manifest names the copy', rc == 0 and os.path.isfile(C) and sha(C) == sha(a) and re.search(r'(?m)^sch\tdrawing\tsources/sch\.pdf\t', man()), (rc, o))
     rc, o = gmk('sources', 'add', 'sch', a, '--page', '1', '--drawing', '--root', P); chk('the same command again: rc 0, still one row', rc == 0 and len(re.findall(r'(?m)^sch\t', man())) == 1, (rc, o))
@@ -46,7 +54,10 @@ def open_node():
     rc, o = go('--set', 'SW1=LO'); chk('contact closed: the node is compared', rc == 0 and re.search(r'(?m)^DI +-?\d', o), (rc, o))
     rc, o = gmk('spice', 'op', n, '--map', m, '--set', 'SW1=HI', '--print', 'B,TYPO'); chk('NEG a name that is not in the netlist still FAILs', rc == 1 and 'TYPO' in o, (rc, o))
     rc, o = gmk('spice', 'op', n, '--map', m, '--set', 'SW1=HI', '--print', 'DI'); chk('NEG no node left to read: FAIL', rc == 1, (rc, o))
-    src = os.path.join(TD, 'k'); shutil.copytree(KIT, os.path.join(src, 'kit'), ignore=shutil.ignore_patterns('__pycache__')); s = os.path.join(src, 'kit', 'tools', 'gmk', 'spice.py'); t = open(s, encoding='utf-8').read(); put('k/kit/tools/gmk/spice.py', t.replace("print(l.strip())", "print(l.strip() if not l.strip().lower().startswith('v(b)') else '')", 1))
+    src = os.path.join(TD, 'k'); shutil.copytree(KIT, os.path.join(src, 'kit'), ignore=shutil.ignore_patterns('__pycache__')); s = os.path.join(src, 'kit', 'tools', 'gmk', 'spice.py')
+    with open(s, encoding='utf-8') as f:
+        t = f.read()
+    put('k/kit/tools/gmk/spice.py', t.replace("print(l.strip())", "print(l.strip() if not l.strip().lower().startswith('v(b)') else '')", 1))
     r = subprocess.run([sys.executable, '-X', 'utf8', '-I', os.path.join(src, 'kit', 'tools', 'gmk.py'), 'audit-diff', n, '--map', m, '--in', 'IN', '--out', 'OUT', '--levels', '0', '--set', 'SW1=HI'], capture_output=True, text=True, encoding='utf-8', cwd=TD)
     chk('NEG a node of the deck whose voltage is lost: FAIL', t.count('print(l.strip())') >= 1 and r.returncode == 1 and re.search(r'(?m)^B .*FAIL', r.stdout), (r.returncode, r.stdout + r.stderr))
 

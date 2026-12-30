@@ -15,7 +15,11 @@ def run(*a, cwd=td):
     r = subprocess.run([sys.executable, '-I', *a], cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace'); o = r.stdout + r.stderr
     if 'Traceback' in o: fails.append('traceback'); print(o[-600:])
     return r.returncode, o
-def w(name, text): p = os.path.join(td, name); open(p, 'w', encoding='utf-8', newline='\n').write(text); return p
+def w(name, text):
+    p = os.path.join(td, name)
+    with open(p, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+    return p
 try:
     print('=== H4 check_sync ===')
     net = w('n.net', '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 22k 1=OUT 2=0V\nC1 C 100n 1=OUT 2=0V\n'); CS = os.path.join(T, 'check_sync.py')

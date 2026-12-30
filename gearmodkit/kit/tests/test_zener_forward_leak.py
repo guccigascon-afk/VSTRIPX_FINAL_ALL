@@ -16,8 +16,10 @@ i_f, i_r = cur(0.2), cur(-1.0)
 chk('dk.py: zener current at +0.2 V = %.3g A (< 1e-9; old 6e-7)' % i_f, abs(i_f) < 1e-9)
 chk('dk.py: zener current at -1.0 V = %.3g A stays in [-1.2e-4, -7e-5]' % i_r, -1.2e-4 < i_r < -7e-5)
 t = tempfile.mkdtemp()  # sanity: the deck builder still accepts a forward-biased zener
-open(t + '/z.net', 'w').write('# zener forward leak\n.section MAIN 1\nV1 V 1 1=IN 2=0V\nR1 R 1k 1=IN 2=ZK\nD1 ZENER Z2V4 A=ZK K=0V\n')
-open(t + '/z.lib', 'w').write('* gmk: UNVERIFIED src=test range="Z2V4 card as in TS500 spice/models.lib"\n.MODEL Z2V4 D (IS=1e-14 N=1 RS=10 BV=2.2 IBV=20m NBV=8.6)\n')
+with open(t + '/z.net', 'w') as f:
+    f.write('# zener forward leak\n.section MAIN 1\nV1 V 1 1=IN 2=0V\nR1 R 1k 1=IN 2=ZK\nD1 ZENER Z2V4 A=ZK K=0V\n')
+with open(t + '/z.lib', 'w') as f:
+    f.write('* gmk: UNVERIFIED src=test range="Z2V4 card as in TS500 spice/models.lib"\n.MODEL Z2V4 D (IS=1e-14 N=1 RS=10 BV=2.2 IBV=20m NBV=8.6)\n')
 r = subprocess.run([sys.executable, '-I', G, 'spice', 'deck', 'z.net', '--map', '/dev/null', '--gnd', '0V,GND', '--in', 'IN', '--out', 'ZK', '--models', 'z.lib'], capture_output=True, text=True, cwd=t, timeout=180)
 chk('spice deck builds for a forward-biased zener (rc 0)', r.returncode == 0)
 print('FAIL: ' + '; '.join(fails) if fails else 'PASS'); sys.exit(1 if fails else 0)

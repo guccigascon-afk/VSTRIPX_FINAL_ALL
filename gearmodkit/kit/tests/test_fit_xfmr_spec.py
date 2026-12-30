@@ -29,7 +29,10 @@ class XfmrSpec(unittest.TestCase):
         self.net = self.put('n.net', NET); self.map = self.put('m.tsv', MAP)
 
     def put(self, name, text):
-        p = os.path.join(self.td, name); open(p, 'w', encoding='utf-8').write(text); return p
+        p = os.path.join(self.td, name)
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return p
 
     def run_(self, *a):
         r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, *a], capture_output=True, text=True, encoding='utf-8', cwd=self.td, timeout=100); return r.returncode, r.stdout + r.stderr

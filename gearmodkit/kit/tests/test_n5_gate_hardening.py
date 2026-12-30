@@ -42,10 +42,13 @@ def reset():
     shutil.rmtree(P); shutil.copytree(BAK, P)
 
 
-def rd(p): return open(os.path.join(P, p), encoding="utf-8").read()
+def rd(p):
+    with open(os.path.join(P, p), encoding="utf-8") as f:
+        return f.read()
 def wr(p, t):
     os.makedirs(os.path.dirname(os.path.join(P, p)) or P, exist_ok=True)
-    open(os.path.join(P, p), "w", encoding="utf-8").write(t)
+    with open(os.path.join(P, p), "w", encoding="utf-8") as f:
+        f.write(t)
 
 
 LEVEL = ("=== 4B vs 4A ORACLE ({lv} dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n"
@@ -72,7 +75,8 @@ try:
                    f"# quote: attack test page text with one quotable verbatim sentence\n# ---\n" + bd_).encode("utf-8")
             tl_ = "kit-fetch"
             from gmk.sources import _ledger_add; _ledger_add(P, f"S_{c_}", "atk", hashlib.sha256(bd_.encode("utf-8")).hexdigest())      # as `sources fetch` does
-        open(os.path.join(P, "sources", "ev", f"{c_}.txt"), "wb").write(ev_)
+        with open(os.path.join(P, "sources", "ev", f"{c_}.txt"), "wb") as f:
+            f.write(ev_)
         rows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
     wr("sources/search_log.tsv", "\n".join(rows) + "\n")
     wr("DECISIONS.md",
