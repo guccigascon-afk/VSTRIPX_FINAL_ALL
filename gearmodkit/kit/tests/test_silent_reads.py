@@ -26,7 +26,7 @@ class Nodes(unittest.TestCase):
             self.assertRegex(o, rf'FAIL dk op: .*\b{name}\b')
 
     def test_known_nodes_ground_and_case_keep_their_line(self):
-        rc, o, v = self.run_op(NET, '--print', 'OUT, vcc,0V', '--map', 'm.tsv')
+        rc, o, v = self.run_op(NET, '--print', 'OUT, Vcc,0V', '--map', 'm.tsv')
         self.assertEqual((rc, sorted(v)), (0, ['0v', 'out', 'vcc']), o); self.assertEqual(float(v['0v']), 0.0); self.assertAlmostEqual(float(v['vcc']), 15.0, 6, o)
 
     def test_node_on_an_open_part_gets_a_note_and_no_number(self):
