@@ -706,7 +706,12 @@ class TestValidatorsSilentPass(unittest.TestCase):
             self.assertIn('1 FAILED line', check(head + run + '10 FAILED\nSUCCESS\n'))
             other = _write(os.path.join(td, 'build', 'Untested.vst3'), b'\x7fELF' + b'\x01' * 16)
             self.assertIn('Untested.vst3', check(head + run + 'SUCCESS\n'))
-            _write(os.path.join(td, 'evidence', 'pluginval_other.txt'), f'# vst3 Untested.vst3 sha256 {val_mod.vst3_sha(other)}\n')
+            stamp, ran = f'# vst3 Untested.vst3 sha256 {val_mod.vst3_sha(other)}\n', f'Strictness level: 10\nStarted validating: {other}\n'
+            log = os.path.join(td, 'evidence', 'pluginval_other.txt')
+            for name, txt in (('stamp only', stamp), ('failed', stamp + ran + '*** FAILED: 1 test\n'), ('older build', '# vst3 Untested.vst3 sha256 0123456789abcdef\n' + ran + 'SUCCESS\n')):
+                _write(log, txt)
+                self.assertIn('Untested.vst3', check(head + run + 'SUCCESS\n'), f'{name}: a log that is no pass counted as a test')
+            _write(log, stamp + ran + 'SUCCESS\n')
             self.assertEqual(check(head + run + 'SUCCESS\n'), '', 'control: one log per plugin, each is judged on its own')
             both = head + f'# vst3 Untested.vst3 sha256 {val_mod.vst3_sha(other)}\n' + run + 'SUCCESS\n'
             self.assertEqual(check(both + f'Started validating: {other}\nSUCCESS\n'), '', 'control: two runs in one log')

@@ -515,9 +515,10 @@ def _validate_pluginval(body, bn, root=None):
     same = [(p, h) for p in disk for n, h in named if os.path.basename(p) == n]
     empty = [rel(p) for p, _ in same if not vst3_binary(p)]; old = [rel(p) for p, h in same if vst3_sha(p) != h] if same else [rel(p) for p in disk]
     left = [p for p in disk if os.path.basename(p) not in {n for n, _ in named}] if same else []
-    if left:                                                  # one log per plugin: each of them is judged on its own
-        logs = {n for f in project_files(root, 'pluginval*') if os.path.isfile(f) and f.lower().endswith(('.txt', '.log')) for n in re.findall(r'^# vst3 (.+) sha256 [0-9a-f]{16}$', read_text(f), re.M)}
-        left = [rel(p) for p in left if os.path.basename(p) not in logs]
+    if left:                                                  # one log per plugin: tested = named, with the sha of the build on disk, by a log that passes
+        good = [t for f in project_files(root, 'pluginval*') if os.path.isfile(f) and f.lower().endswith(('.txt', '.log')) for t in [read_text(f)] if not _validate_pluginval(t, bn)]
+        tested = {x for t in good for x in re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', t, re.M)}
+        left = [rel(p) for p in left if (os.path.basename(p), vst3_sha(p)) not in tested]
     if left: errs.append(f'{bn} {", ".join(left[:4])}: in the Project, never tested: {again} (old builds: delete them or move them to superseded/)')
     if empty: errs.append(f'{bn} {", ".join(empty)}: no plugin binary inside, build it again')
     if old: errs.append(f'STALE {bn}: not made on {", ".join(old[:4])}: {again} (old builds: delete them or move them to superseded/)')
