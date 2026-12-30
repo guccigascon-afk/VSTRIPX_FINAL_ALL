@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T07:16Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `eb4fe103e56c9340266e6bf8f1051bc3f9808482` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T07:18Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `9b3a2f381568d76d10abf6e9e9baf6b5973cc32f` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -110,6 +110,7 @@
 | `#196` | `3bc71968` | fix(kit/tests): W20-T1d eliminate 28 bare open() across 7 test files | Auto-synced on merge |
 | `#201` | `8ff3db9c` | fix(tests): W21-T1d open() hygiene (partition, rt, n3, fence, probe, misc 11 files) | Auto-synced on merge |
 | `#197` | `eb4fe103` | feat(kit/models): promote VDLMU524 vari-mu 2-Koren push-pull macro-model (AG-D5) | Auto-synced on merge |
+| `#199` | `9b3a2f38` | fix(tests): close bare open() handles in newton/exam/friction/n5/angle/12ax7 tests (W21-T1b) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
