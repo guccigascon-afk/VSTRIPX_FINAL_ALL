@@ -109,7 +109,7 @@ public:
             if (d.kind != 10) blk[d.k] = d.k;                  // kind 10 (op-amp output) sits in its stage 1's block
             if (d.kind == 5) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
             if (d.kind == 1 || d.kind == 3 || d.kind == 4 || d.kind == 6 || d.kind == 7 || d.kind == 8 || d.kind == 11) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
-            if (d.kind == 9) { blk[d.k + 1] = d.k; blk[d.k + 2] = d.k; bsz[d.k] = bsz[d.k + 1] = bsz[d.k + 2] = 3; }
+            if (d.kind == 9 || (d.kind == 11 && d.p[5] > 0.0)) { blk[d.k + 1] = d.k; blk[d.k + 2] = d.k; bsz[d.k] = bsz[d.k + 1] = bsz[d.k + 2] = 3; }
         }
         vcrit.assign(nv, 0);
         for (auto& d : dev) {
@@ -145,7 +145,7 @@ public:
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
                 case 12: curv[k] = std::max(3.0 * p[7], 40.0) / (p[0] * p[3] * p[6]); break;                          // flux port: the offset just after a turn, the knee at 95 % of BS
-                case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
+                case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; if (p[5] > 0.0) curv[k + 2] = 1.0; break;
                 default: break;
             }
         }

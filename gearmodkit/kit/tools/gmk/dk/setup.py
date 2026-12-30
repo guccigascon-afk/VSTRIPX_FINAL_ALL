@@ -26,6 +26,27 @@ def chan_constants(ref, fx, LM):
     return dk.chan_card(p)
 
 
+def mosfet(ref, val, kind, card, P, el):
+    """devices of a SPICE level 1 card. Everything linear goes into `el` (RD, RS, overlap capacitances); W/L goes into KP and the sign of a PMOS into VTO, so the solvers see one
+    law. Bulk = pin B, else the source terminal, as `spice` writes it. Bulk on the source: the body diode stays inside the channel device; elsewhere it is two diodes."""
+    import dk_engine as dk
+    p = {**dk.MOSFET_DEF, **{q: card[q] for q in dk.MOSFET_KEYS if q in card}}; pol = 1 if kind == 'nmos' else -1; leff = p['L'] - 2 * p['LD']; bad = []
+    if p['LEVEL'] != 1: bad.append(f'LEVEL={p["LEVEL"]:g} (the kit has level 1 only)')
+    if 'TOX' in card and ('KP' not in card or 'NSUB' in card and not {'VTO', 'GAMMA', 'PHI'} <= set(card)): bad.append('TOX without KP, or TOX and NSUB without VTO GAMMA PHI: ngspice derives them, write them out')
+    bad += [f'{q}={p[q]:g} (must be > 0)' for q in ('KP', 'W', 'L', 'PHI', 'N_BD') if not 0 < p[q] < math.inf] + [f'{q}={p[q]:g} (must be >= 0)' for q in ('LAMBDA', 'IS', 'LD', 'RD', 'RS', 'GAMMA', 'CGSO', 'CGDO', 'CGBO') if not 0 <= p[q] < math.inf]
+    if not leff > 0: bad.append(f'L={p["L"]:g} is not longer than 2 LD')
+    if bad or not math.isfinite(p['VTO']): sys.exit(f'FAIL {ref}: .model {val}: ' + ('; '.join(bad) or 'VTO is not a number'))
+    n = {t: P[t] for t in 'DGS'}; b = P.get('B') or P['S']; is_ = p.get('IS_BD', p['IS'])
+    for t in 'DS':
+        if p['R' + t] > 0: el.append(('R', f'{ref}.R{t}', P[t], f'{ref}:{t}', p['R' + t])); n[t] = f'{ref}:{t}'
+    for q, t, c in (('CGSO', n['S'], p['CGSO'] * p['W']), ('CGDO', n['D'], p['CGDO'] * p['W']), ('CGBO', b, p['CGBO'] * leff)):
+        if c > 0: el.append(('C', f'{ref}.{q}', n['G'], t, c))
+    own = b == n['S']; pp = dict(KP=p['KP'] * (p['W'] / leff), VTO=pol * p['VTO'], LAMBDA=p['LAMBDA'], IS_BD=is_ if own else 0.0, N_BD=p['N_BD'], GAMMA=0.0 if own else p['GAMMA'], PHI=p['PHI'])
+    out = [dict(kind='M', ref=ref, p=pp, pol=pol, n={**n, 'B': b} if pp['GAMMA'] > 0 else n)]
+    if not own and is_ > 0: out += [dict(kind='D', ref=ref, p={**dk.DIODE_DEF, 'IS': is_, 'N': p['N_BD']}, pol=1, n={'A': b, 'K': n[t]} if pol > 0 else {'A': n[t], 'K': b}) for t in 'SD']
+    return out
+
+
 def dk_setup(net, opt, prune_dead=True):
     """elaborated netlist -> (dk.NLModel, head lines, ix, model dict, devices). Shared by op / thd / fit / emit."""
     import numpy as np, dk_engine as dk
@@ -64,9 +85,8 @@ def dk_setup(net, opt, prune_dead=True):
             devs.append(dict(kind='J', ref=ref, k=k, p=pp, pol=1 if kind == 'njf' else -1, n=n)); k += 2; dnodes += list(n.values())
         elif typ in ('NMOS', 'PMOS', 'MOSFET') and {'D', 'G', 'S'} <= set(P):
             if val.upper() not in cards: sys.exit(f'FAIL {ref}: .model {val} not in {opt["--models"]}')
-            kind, p = cards[val.upper()]; pp = dict(dk.MOSFET_DEF); pp.update({q: p[q] for q in dk.MOSFET_KEYS if q in p})
-            ignored[val] = sorted(set(p) - set(dk.MOSFET_KEYS)); n = dict(P)
-            devs.append(dict(kind='M', ref=ref, k=k, p=pp, pol=1 if kind == 'nmos' else -1, n=n)); k += 2; dnodes += list(n.values())
+            kind, p = cards[val.upper()]; ignored[val] = sorted(set(p) - set(dk.MOSFET_KEYS))
+            for dv in mosfet(ref, val, kind, p, P, el): dv['k'] = k; devs.append(dv); k += dk.n_ports(dv); dnodes += list(dv['n'].values())
         elif typ == 'VCA' and {'IN', 'OUT'} <= set(P) and ('ECP' in P or 'EC' in P):
             if val.upper() not in cards: sys.exit(f'FAIL {ref}: .model {val} not in {opt["--models"]}')
             _, p = cards[val.upper()]; pp = dict(dk.VCA_DEF); pp.update({q: p[q] for q in dk.VCA_KEYS if q in p})
@@ -164,7 +184,7 @@ def dk_setup(net, opt, prune_dead=True):
             k = 0
             for dv in devs:
                 dv['k'] = k
-                k += 3 if dv['kind'] == 'PENTODE' else 2 if dv['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1
+                k += dk.n_ports(dv)
             dnodes = [n_ for dv in devs for n_ in dv['n'].values()]
             live_a = {e[1] for e in el if e[0] == 'A'}
             nl_opamps = {h for h in nl_opamps if h in live_a}
@@ -183,6 +203,7 @@ def dk_setup(net, opt, prune_dead=True):
             Nv[j] = pol * (u(ix(n['G'])) - u(ix(n['S']))); Nv[j + 1] = pol * (u(ix(n['G'])) - u(ix(n['D'])))
             Ni[:, j] = pol * (u(ix(n['D'])) - u(ix(n['S']))); Ni[:, j + 1] = pol * (u(ix(n['G'])) - u(ix(n['S'])))
         elif dv['kind'] == 'M':
+            if dk.n_ports(dv) == 3: Nv[j + 2] = pol * (u(ix(n['B'])) - u(ix(n['S']))); Ni[:, j + 2] = Nv[j + 2]
             Nv[j] = pol * (u(ix(n['D'])) - u(ix(n['S']))); Nv[j + 1] = pol * (u(ix(n['G'])) - u(ix(n['S'])))
             Ni[:, j] = pol * (u(ix(n['D'])) - u(ix(n['S']))); Ni[:, j + 1] = pol * (u(ix(n['G'])) - u(ix(n['S'])))
         elif dv['kind'] == 'PENTODE':
@@ -239,13 +260,13 @@ def dk_setup(net, opt, prune_dead=True):
     if lin:                                                   # 4b: small-signal model at the exact DC op point (op unchanged)
         bias = grid_bias_errors(model, ix)                    # a linearised tube keeps its bias but leaves the device list: judge it here
         model.dc(); v0 = model.v_dc; i0, J0 = model.dev.eval(v0)
-        idx = [q for d_ in lin for q in range(d_['k'], d_['k'] + (3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1))]
+        idx = [q for d_ in lin for q in range(d_['k'], d_['k'] + dk.n_ports(d_))]
         Nl, Il, Jl = Nv[idx], Ni[:, idx], J0[np.ix_(idx, idx)]
         m['G'] = m['G'] + Il @ Jl @ Nl
         m['bdc'] = m['bdc'] - Il @ (i0[idx] - Jl @ v0[idx])
-        keep = [d_ for d_ in devs if d_ not in lin]; kk = [q for d_ in keep for q in range(d_['k'], d_['k'] + (3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1))]
+        keep = [d_ for d_ in devs if d_ not in lin]; kk = [q for d_ in keep for q in range(d_['k'], d_['k'] + dk.n_ports(d_))]
         Nv, Ni = Nv[kk], Ni[:, kk]; nk = 0
-        for d_ in keep: d_['k'] = nk; nk += 3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1
+        for d_ in keep: d_['k'] = nk; nk += dk.n_ports(d_)
         devs = keep; nv = nk
         model = dk.NLModel(m, Nv, Ni, devs, f * ppc)
     head = [f'# gmk {VERSION} dk | netlist {net} sha256 {sha(net, 8)} | set {opt["--set"] or "-"} | models {opt["--models"] or "-"} '

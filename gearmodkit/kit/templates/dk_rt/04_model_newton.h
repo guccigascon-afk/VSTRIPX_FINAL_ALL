@@ -641,8 +641,16 @@
             if constexpr ((GMK_DEV_MASK & (1u << 11)) != 0) if (d.kind == 11) {
                 // Shichman-Hodges Level 1 MOSFET (ngspice-39 convention: v0 = v_DS, v1 = v_GS, pol via Nv/Ni).
                 // p[0]=KP, p[1]=VTO, p[2]=LAMBDA, p[3]=IS_BD (0 disables), p[4]=N_BD (default 1.0).
+                // p[5]=GAMMA > 0: third port v2 = v_BS, body effect with p[6]=PHI as ngspice mos1; its bulk diodes are kind 0 devices.
                 // When vds < 0, swap effective D/S (va=-vds, vgd=vgs-vds); body diode (anode=S/B, cathode=D) conducts for -vds > 0.
-                const double vds = vv[k], vgs = vv[k + 1], kp = p[0], vto = p[1], lam = p[2], is_bd = p[3];
+                const double vds = vv[k], vgs = vv[k + 1], kp = p[0], lam = p[2], is_bd = p[3];
+                double vto = p[1], arg = 0.0;
+                if (p[5] > 0.0) {
+                    const double vb = vv[k + 2] - (vds < 0.0 ? vds : 0.0), s0 = std::sqrt(p[6]);
+                    const double s = vb <= 0.0 ? std::sqrt(p[6] - vb) : std::max(0.0, s0 - vb / (2.0 * s0));
+                    vto += p[5] * (s - s0);
+                    if (s > 0.0) arg = p[5] / (2.0 * (vb <= 0.0 ? s : s0));
+                }
                 double id_ch = 0.0, gds_ch = 0.0, gm_ch = 0.0;
                 if (vds >= 0.0) {
                     const double vgst = vgs - vto;
@@ -689,6 +697,15 @@
                 if (Jo) {
                     Jo[k * nv + k] = gds_ch + g_bd + g; Jo[k * nv + k + 1] = gm_ch;
                     Jo[(k + 1) * nv + k] = 0.0;        Jo[(k + 1) * nv + k + 1] = g;
+                }
+                if (p[5] > 0.0) {
+                    i[k + 2] = g * vv[k + 2];
+                    if (Jo) {
+                        const double gmb = gm_ch * arg;
+                        if (vds < 0.0) Jo[k * nv + k] -= gmb;
+                        Jo[k * nv + k + 2] = gmb; Jo[(k + 1) * nv + k + 2] = 0.0;
+                        Jo[(k + 2) * nv + k] = 0.0; Jo[(k + 2) * nv + k + 1] = 0.0; Jo[(k + 2) * nv + k + 2] = g;
+                    }
                 }
                 continue;
             }
