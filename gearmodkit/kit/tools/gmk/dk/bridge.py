@@ -5,7 +5,7 @@ from gmk.core import VERSION, sha
 from gmk.dk.common import _pot_skew, _merge_cfgs_set
 from gmk.dk.emit import dk_emit
 from gmk.dk.knobs import knob_lines
-from gmk.dk.os_config import parse_os_config, per_config
+from gmk.dk.os_config import add_third, parse_os_config, per_config
 
 def bridge_controls(src_dir, ns_, net=None, board=None, names=''):
     """Params.h + Block.h of a bridge product: Drive/Output/Mix + one control per circuit pot + switch configuration.
@@ -102,9 +102,9 @@ def dk_bridge(net, opt):
     if missing: sys.exit(f'FAIL dk bridge: {", ".join(missing)} not found in {src_dir}; --outdir must be the dsp/ folder of a project made by `gmk.py init <dir> --comp-base`')
     ns_ = opt.get('--name') or 'gear'
     os_f = int(opt.get('--os') or 8)          # total oversampling of the circuit solve (runtime gives 2x, the adapter the rest)
-    if os_f not in (2, 4, 8): sys.exit('FAIL dk bridge --os must be 2, 4 or 8')
+    if os_f not in (2, 4, 6, 8): sys.exit('FAIL dk bridge --os must be 2, 4, 6 or 8')
     os_max = int(opt.get('--os-max') or os_f)
-    if os_max not in (2, 4, 8) or os_max < os_f: sys.exit('FAIL dk bridge --os-max must be 2, 4 or 8 and >= --os')
+    if os_max not in (2, 4, 6, 8) or os_max < os_f: sys.exit('FAIL dk bridge --os-max must be 2, 4, 6 or 8 and >= --os')
     try:
         _temp_c = float(opt.get('--temp') if opt.get('--temp') not in (None, '') else 27.0)
     except ValueError:
@@ -128,6 +128,9 @@ def dk_bridge(net, opt):
     use_sc_det = stereo_link and sl_det == 'peak'
     cfgs_str = _merge_cfgs_set(opt.get('--config'), opt.get('--set'))
     os_cfg = None
+    if 6 in (os_f, os_max) or re.search(r'=\s*6\b', opt.get('--os-config') or ''):
+        for k, on in (('--inner-steps', inner_steps > 0), ('--stereo-link', stereo_link)):
+            if on: sys.exit(f'FAIL dk bridge: 6x cannot be combined with {k}; use 4x or 8x')
     if opt.get('--os-config'):
         for k, on in (('--inner-steps', inner_steps > 0), ('--table', opt.get('--table')), ('--cut', opt.get('--cut')), ('--stereo-link', stereo_link)):
             if on: sys.exit(f'FAIL dk bridge: --os-config cannot be combined with {k}')
@@ -570,6 +573,7 @@ private:
 }} // namespace vdl_comp
 """
     if os_cfg: text = per_config(text, ns_, os_cfg, [c.split('=', 1)[0].strip() for c in opt['--config'].split(';') if c.strip()])
+    if 6 in (os_f, os_max, *(os_cfg or [])): text = add_third(text)
     with open(comp_h, 'w', encoding='utf8') as fh: fh.write(text)
     print(f'dk bridge: CompModel.h + {ns_}_dk.h + gmk_dk_runtime.h -> {src_dir}')
     if knobs and opt.get('--knob-report') != 'off':                # os-pick builds many products and reads none of this

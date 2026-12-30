@@ -103,7 +103,7 @@ def _filter_linearize(lin_str, refs):
 
 def dk_partition(net, opt):
     """dk partition <net> --cut NODE[,NODE2,...] --models lib --map m --in A[,B] --out C[,D] [--board B]
-       --config NAME=SET[;...] --name ns [--outdir DIR] [--table auto|K,R,N] [--table-fs 96000,...] [--table-vin V|V,S2=A,S4=B|S2=A] [--vfs-in V] [--os 2|4|8]
+       --config NAME=SET[;...] --name ns [--outdir DIR] [--table auto|K,R,N] [--table-fs 96000,...] [--table-vin V|V,S2=A,S4=B|S2=A] [--vfs-in V] [--os 2|4|6|8]
        [--linearize-stage1 Q1,Q2,Q3] [--cut-check fail|warn|off] [--cut-load on|off] [--no-sym-fold] [--oracle-monolithic] [--fs 96000] [--level 20] [--null -60] [--test-pots 0.0,0.5,1.0] [--json]
        --cut-load on (default, 0.16.32): each upstream stage is loaded at its cut by the downstream input impedance (a copy of the downstream passive
        input network when it holds a knob, else Re Zin(1 kHz) behind a 0.01 Hz DC block) and outputs v_cut + Rs*i_load, the Thevenin voltage the next

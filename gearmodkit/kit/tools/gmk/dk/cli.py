@@ -184,7 +184,7 @@ def dk_nl(a):
       dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 4] [--config ...] [--null-freqs 1000,5000,15000]
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
                     in a Project whose Gate names a `dk bridge` header, leave out --outdir: it tests that header, as it ships (this is the release evidence)
-      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--os-config NAME=2,NAME=4] [--inner-steps 0..8] [--temp C] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
+      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|6|8] [--os-max 2|4|6|8] [--os-config NAME=2,NAME=4] [--inner-steps 0..8] [--temp C] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
       dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)

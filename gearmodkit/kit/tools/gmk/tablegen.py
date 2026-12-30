@@ -41,6 +41,7 @@ def solve_rates(os_f):
     out = set()
     for host in (44100, 48000, 88200, 96000, 176400, 192000):
         osr = 2.0 * host
+        if os_f == 6: out.add(3.0 * host * (2 if host < 50000 else 1) if host < 100000 else osr); continue      # 3x step of the adapter (dk/os_config.py add_third)
         sub, r = os_f // 2, 1.1 * 96000.0
         while sub > 1 and osr > r: sub //= 2; r *= 2.0
         once = sub == 1 and osr > 1.1 * 48000.0 * os_f
