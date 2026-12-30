@@ -21,25 +21,28 @@ def run(args, cwd=None):
 def test_verify_cpp_partitioned_stagechain():
     with tempfile.TemporaryDirectory(prefix='gmk_vcpp_part_') as td:
         net = os.path.join(td, 'two_stage.net')
-        open(net, 'w', encoding='utf-8').write(
-            "# Two-stage nonlinear diode clipper split at MID\n"
-            "R1  R  1k   A=IN B=N1\n"
-            "D1  D  1N4148 A=N1 K=0V\n"
-            "D2  D  1N4148 A=0V K=N1\n"
-            "R2  R  1k   A=N1 B=MID\n"
-            "R3  R  10k  A=MID B=0V\n"
-            "R4  R  1k   A=MID B=OUT\n"
-            "D3  D  1N4148 A=OUT K=0V\n"
-            "D4  D  1N4148 A=0V K=OUT\n"
-            "RL  R  10k  A=OUT B=0V\n"
-        )
+        with open(net, 'w', encoding='utf-8') as f:
+            f.write(
+                "# Two-stage nonlinear diode clipper split at MID\n"
+                "R1  R  1k   A=IN B=N1\n"
+                "D1  D  1N4148 A=N1 K=0V\n"
+                "D2  D  1N4148 A=0V K=N1\n"
+                "R2  R  1k   A=N1 B=MID\n"
+                "R3  R  10k  A=MID B=0V\n"
+                "R4  R  1k   A=MID B=OUT\n"
+                "D3  D  1N4148 A=OUT K=0V\n"
+                "D4  D  1N4148 A=0V K=OUT\n"
+                "RL  R  10k  A=OUT B=0V\n"
+            )
         models = os.path.join(td, 'models.lib')
-        open(models, 'w', encoding='utf-8').write(
-            "* gmk: VERIFIED src=KIT1\n"
-            ".model 1N4148 D(IS=2.52e-9 N=1.752 RS=0.568)\n"
-        )
+        with open(models, 'w', encoding='utf-8') as f:
+            f.write(
+                "* gmk: VERIFIED src=KIT1\n"
+                ".model 1N4148 D(IS=2.52e-9 N=1.752 RS=0.568)\n"
+            )
         mp = os.path.join(td, 'map.tsv')
-        open(mp, 'w', encoding='utf-8').write("# name\texpr\tsource\tstatus\tvalue\n")
+        with open(mp, 'w', encoding='utf-8') as f:
+            f.write("# name\texpr\tsource\tstatus\tvalue\n")
         outdir = os.path.join(td, 'dsp_out')
 
         # 1. Partition at MID -> generates partdut_dk.h with empty monolithic arrays and .stages
@@ -51,7 +54,8 @@ def test_verify_cpp_partitioned_stagechain():
         assert r_p.returncode == 0, f'dk partition failed:\n{r_p.stdout}\n{r_p.stderr}'
         hdr = os.path.join(outdir, 'partdut_dk.h')
         assert os.path.isfile(hdr), 'partdut_dk.h missing'
-        assert 'dk partition' in open(hdr, encoding='utf-8').readline()
+        with open(hdr, encoding='utf-8') as f:
+            assert 'dk partition' in f.readline()
         before_files = sorted(os.listdir(outdir))
 
         # 2. Verify-cpp --outdir must use gmkdk::StageChain, report real Newton iters (> 0), and not pollute outdir
@@ -76,19 +80,22 @@ def test_verify_cpp_partitioned_stagechain():
 def test_anchor_hil_rejects_inverted_polarity():
     with tempfile.TemporaryDirectory(prefix='gmk_hil_pol_') as td:
         net = os.path.join(td, 'rc.net')
-        open(net, 'w', encoding='utf-8').write(
-            "# RC filter\n"
-            "R1  R  1k   A=IN B=OUT\n"
-            "C1  C  100n A=OUT B=0V\n"
-            "R2  R  10k  A=OUT B=0V\n"
-        )
+        with open(net, 'w', encoding='utf-8') as f:
+            f.write(
+                "# RC filter\n"
+                "R1  R  1k   A=IN B=OUT\n"
+                "C1  C  100n A=OUT B=0V\n"
+                "R2  R  10k  A=OUT B=0V\n"
+            )
         os.makedirs(os.path.join(td, 'sources'), exist_ok=True)
-        open(os.path.join(td, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
-            "# id\tkind\ttarget\tdate\tsha256\tpage\tnote\n"
-            "CAP1\turl\thttps://example.invalid/inv.wav\t2026-12-10\t-\t-\tpolarity test\n"
-        )
+        with open(os.path.join(td, 'sources', 'manifest.tsv'), 'w', encoding='utf-8') as f:
+            f.write(
+                "# id\tkind\ttarget\tdate\tsha256\tpage\tnote\n"
+                "CAP1\turl\thttps://example.invalid/inv.wav\t2026-12-10\t-\t-\tpolarity test\n"
+            )
         mp = os.path.join(td, 'map.tsv')
-        open(mp, 'w', encoding='utf-8').write("# name\texpr\tsource\tstatus\tvalue\n")
+        with open(mp, 'w', encoding='utf-8') as f:
+            f.write("# name\texpr\tsource\tstatus\tvalue\n")
 
         fs = 48000
         t = np.arange(int(0.05 * fs)) / fs
@@ -110,10 +117,11 @@ def test_anchor_hil_rejects_inverted_polarity():
         wavfile.write(out_wav, fs, y_inv)
 
         tgt = os.path.join(td, 'targets.tsv')
-        open(tgt, 'w', encoding='utf-8').write(
-            "# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n"
-            f"C1\twav_null_db\tholdout\tin_wav={in_wav};out_wav={out_wav}\t-\t-40\t0\tCAP1\tcapture\tinv pol\n"
-        )
+        with open(tgt, 'w', encoding='utf-8') as f:
+            f.write(
+                "# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n"
+                f"C1\twav_null_db\tholdout\tin_wav={in_wav};out_wav={out_wav}\t-\t-40\t0\tCAP1\tcapture\tinv pol\n"
+            )
         r = run(['anchor', net, '--targets', tgt, '--root', td, '--map', mp, '--in', 'IN', '--out', 'OUT', '--gnd', '0V'])
         assert r.returncode != 0, f'Expected inverted polarity rejection, got rc=0:\n{r.stdout}'
         assert 'inverted polarity' in (r.stdout + r.stderr).lower(), r.stdout + r.stderr
