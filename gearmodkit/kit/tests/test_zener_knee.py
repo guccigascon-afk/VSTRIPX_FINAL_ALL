@@ -8,12 +8,17 @@ G = os.path.abspath(sys.argv[1]); fails = []
 def chk(n, ok):
     if not ok: fails.append(n)
 t = tempfile.mkdtemp()
-open(t + '/zc.net', 'w').write('# TS500 saturation clamp: D1 + D2 (Z2V4) back to back with D3 to ground\n.section MAIN 1\nR9 R 10k 1=IN 2=CLAMP\nR10 R 10k 1=CLAMP 2=OUT\nR11 R 100k 1=OUT 2=0V\n'
-    'D1 ZENER Z2V4 A=CLAMP K=ZK\nD2 ZENER Z2V4 A=D3K K=ZK\nD3 DIODE 1N914 A=0V K=D3K\nSW1b SWITCH DPDT C=0V HI=D3K LO=-\n')
+with open(t + '/zc.net', 'w') as f:
+    f.write('# TS500 saturation clamp: D1 + D2 (Z2V4) back to back with D3 to ground\n.section MAIN 1\nR9 R 10k 1=IN 2=CLAMP\nR10 R 10k 1=CLAMP 2=OUT\nR11 R 100k 1=OUT 2=0V\n'
+        'D1 ZENER Z2V4 A=CLAMP K=ZK\nD2 ZENER Z2V4 A=D3K K=ZK\nD3 DIODE 1N914 A=0V K=D3K\nSW1b SWITCH DPDT C=0V HI=D3K LO=-\n')
 def lib(nbv): return ('* gmk: UNVERIFIED src=test range="Z2V4 card as in TS500 spice/models.lib"\n.MODEL Z2V4 D (IS=1e-14 N=1 RS=10 BV=2.2 IBV=20m NBV=%s)\n'
     '* gmk: UNVERIFIED src=test range="1N914"\n.MODEL 1N914 D (IS=2.1922e-08 N=2.4012 RS=1.155 CJO=4p M=.4 TT=20n)\n' % nbv)
-open(t + '/z86.lib', 'w').write(lib('8.6')); open(t + '/z29.lib', 'w').write(lib('2.0'))
-open(t + '/map.tsv', 'w').write('V+\t-\trails\tsố đo hãng\t15\n')
+with open(t + '/z86.lib', 'w') as f:
+    f.write(lib('8.6'))
+with open(t + '/z29.lib', 'w') as f:
+    f.write(lib('2.0'))
+with open(t + '/map.tsv', 'w') as f:
+    f.write('V+\t-\trails\tsố đo hãng\t15\n')
 def run(*a):
     r = subprocess.run([sys.executable, '-I', G, *a], capture_output=True, text=True, cwd=t, timeout=180); return r.returncode, r.stdout + r.stderr
 base = ['zc.net', '--map', 'map.tsv', '--gnd', '0V,GND', '--set', 'SW1b=HI', '--in', 'IN', '--out', 'OUT']
