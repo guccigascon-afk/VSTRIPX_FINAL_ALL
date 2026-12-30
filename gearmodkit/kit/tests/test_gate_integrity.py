@@ -192,7 +192,7 @@ try:
     # ---- G5: plugin product needs a valid pluginval log (X16)
     wr("CMakeLists.txt", "juce_add_plugin(T FORMATS VST3)\n")
     r = run(*REL); must_fail("G5a plugin product (juce_add_plugin) without any pluginval log", r, r"pluginval")
-    NAMED = "# vst3 T.vst3 sha256 " + "0" * 16 + "\n"      # built and tested elsewhere: no T.vst3 on disk to compare with
+    NAMED = "# vst3 T.vst3 sha256 " + "0" * 16 + "\nStarted validating: /somewhere/T.vst3\n"      # built and tested elsewhere: no T.vst3 on disk to compare with
     wr("evidence/pluginval_t.txt", f"{stamp}\n{NAMED}Strictness level: 10\nSUCCESS\n")
     r = run(*REL); must("G5b plugin product with a valid log: PASS", r.returncode == 0, r)
     wr("evidence/pluginval_t.txt", "Strictness level: 10\nFAILED: crash\n")

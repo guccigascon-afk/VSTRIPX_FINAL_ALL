@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from gmk.core import seal
 from gmk.gate import _bridge_gate
 SHA = 'abcd1234'
-PV = '# vst3 X.vst3 sha256 0123456789abcdef\n'
+PV = '# vst3 X.vst3 sha256 0123456789abcdef\nStarted validating: /x/X.vst3\n'
 N = '# netlist netlist/x.net sha256 {s}\n'
 A4 = N + '=== 4B vs 4A ORACLE (48000 samples @ 48000 Hz, {f} Hz @ 0 dBu, Oracle 8x) ===\nNull (B-A re A rms)  {null} dB  PASS\nGain tuyệt đối B/A  +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  BỎ QUA\nH3   -90.0 /   -90.0 dBc  BỎ QUA\n{v}\n'
 

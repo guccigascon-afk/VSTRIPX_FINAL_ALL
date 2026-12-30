@@ -89,7 +89,7 @@ def elaborate(net, board, sets, closes, gnd, fx=None):
             for p, n in pins.items():
                 k, _, end = p.rpartition('_')
                 if end in ('TOP', 'BOTTOM'): w.setdefault(k, {})[end] = n
-            if not m or any(len(e) != 2 for e in w.values()): raise SystemExit(f'FAIL {ref}: cannot read transformer {val} {pins}')
+            if not m or not w or any(len(e) != 2 for e in w.values()): raise SystemExit(f'FAIL {ref}: cannot read transformer {val} {pins}')
             wl = [(e['TOP'], e['BOTTOM'], float(m.group(1) if k.startswith('P') else m.group(2))) for k, e in sorted(w.items())]
             if fx is None: el.append(('X', ref, wl))
             else:
