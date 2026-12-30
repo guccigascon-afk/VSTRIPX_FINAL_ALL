@@ -12,7 +12,10 @@ from gmk import sources, stage, tablegen
 ACC = 'ACCEPT_SRC S1: ly do du dai hon muoi lam ky tu'
 t = tempfile.mkdtemp(prefix='gmk_m3_')
 def led(txt):
-    p = os.path.join(t, 'D.md'); open(p, 'w', encoding='utf-8').write(txt); return p
+    p = os.path.join(t, 'D.md')
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(txt)
+    return p
 CASES = {'khong fence': f'# D\n{ACC}\n', 'fence dong': f'```\n{ACC}\n```\n', 'fence khong dong': f'# D\n```\n{ACC}\n', 'fence lac roi ACCEPT dong': f'```\nx\n```\n{ACC}\n',
          'ACCEPT truoc fence lac': f'{ACC}\n```\nnote\n'}
 for n, txt in CASES.items():
@@ -35,7 +38,9 @@ chk('bridge_suite thieu compiler: rc!=0', r.returncode != 0, r.stdout + r.stderr
 chk('bridge_suite thieu compiler: 1 dong FAIL + install_hint', len(ls) == 1 and ls[0].startswith('FAIL') and install_hint('g++') in ls[0], ls)
 if shutil.which('g++') or shutil.which('clang++'):
     import bridge_suite
-    src = os.path.join(t, 'a.cpp'); open(src, 'w').write('int main(){return 0;}\n')
+    src = os.path.join(t, 'a.cpp')
+    with open(src, 'w') as f:
+        f.write('int main(){return 0;}\n')
     rc, log = bridge_suite.cpp_build(src, os.path.join(t, 'a.out'), t)
     chk('bridge_suite.cpp_build voi g++ thuc: rc 0', rc == 0 and os.path.isfile(os.path.join(t, 'a.out')), log)
 shutil.rmtree(t, ignore_errors=True)

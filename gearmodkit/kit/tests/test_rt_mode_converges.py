@@ -69,7 +69,8 @@ def main():
         for name, net in (('pentodes', PP), ('triodes', TT)):
             d = os.path.join(td, name); os.makedirs(d)
             for n, t in (('t.net', net), ('t.lib', LIB), ('m.tsv', MAP), ('run.cpp', SRC)):
-                open(os.path.join(d, n), 'w', encoding='utf-8').write(t)
+                with open(os.path.join(d, n), 'w', encoding='utf-8') as f:
+                    f.write(t)
             args = ['t.net', '--models', 't.lib', '--map', 'm.tsv', '--in', 'IN', '--out', 'OUT', '--config', 'MAIN=', '--name', 'tt']
             r = subprocess.run([sys.executable, '-I', GMK, 'dk', 'emit', *args, '--outdir', 'o'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d)
             assert r.returncode == 0, f'dk emit rc={r.returncode}\n{r.stdout}\n{r.stderr}'
@@ -88,7 +89,9 @@ def main():
                         out, nf, tk = run(exe, mode, a, f); nd = null_db(out, ref)
                         if (tk > 0) != (exe == 'product'): bad.append(f'{name} {exe} {mode}: tube kernel iterations {tk}')
                         if nf or nd > -120.0: bad.append(f'{name} {a:g} V {f:g} Hz {exe} {mode}: {nf} failed solves, null {nd:.1f} dB')
-    src = open(os.path.join(KIT, 'tools', 'gmk', 'dk', 'cli.py'), encoding='utf-8').read(); drv = src[src.index("'verify_dk.cpp'"):]; drv = drv[:drv.index('\n""")')]
+    with open(os.path.join(KIT, 'tools', 'gmk', 'dk', 'cli.py'), encoding='utf-8') as f:
+        src = f.read()
+    drv = src[src.index("'verify_dk.cpp'"):]; drv = drv[:drv.index('\n""")')]
     if not 0 <= drv.find('m.setRtMode(true)') < drv.find('m.process('): bad.append('dk verify-cpp does not run the product mode (setRtMode(true) before the first sample)')
     if bad: print(f'FAIL test_rt_mode_converges: {len(bad)} point(s)\n  ' + '\n  '.join(bad)); sys.exit(1)
     if not kernel: print('NOT RUN tube kernel (no Highway headers: gmk.py highway fetch); scalar path only')
