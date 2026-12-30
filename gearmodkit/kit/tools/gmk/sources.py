@@ -990,7 +990,7 @@ def cmd_sources(a):
         --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
         `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`, under any id, until the file itself changes.
         --not-excerpt "<reason>": --excerpt was a mistake, the file is the opened document itself: the entry becomes file (or drawing) and the reason stays in its note.
-        --new-version "<reason>": the id already records another file: without this it is refused; the old sha256 and the reason stay in its note.
+        --new-version "<reason>": the id already records another file: without this it is refused; the old sha256 and the reason stay in the note.
       sources check [--root DIR]   sha256 of every file; counts the excerpts; names each missing file with its URL
       sources refetch [<id> [FILE]] [--root DIR]   put missing files back from the URL in their row (or from FILE): only the recorded sha256 is accepted, another version is reported and kept aside
       sources audit [--batroc-strict] [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets; --batroc-strict or GMK_BATROC_STRICT=1 fails on the 4 BATROC gates instead of warning): columns
