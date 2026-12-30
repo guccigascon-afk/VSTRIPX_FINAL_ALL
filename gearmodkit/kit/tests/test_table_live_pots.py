@@ -18,14 +18,17 @@ NET_TWO = NET_ONE.replace("R3  R  2k2  A=W B=N3", "P2  POT 10k HI=W W=N3 LO=0V")
 
 
 def _part(td, net):
-    open(os.path.join(td, 'c.net'), 'w', encoding='utf-8').write(net)
+    with open(os.path.join(td, 'c.net'), 'w', encoding='utf-8') as f:
+        f.write(net)
     for n, t in (('models.lib', MODELS), ('map.tsv', MAP)):
-        open(os.path.join(td, n), 'w', encoding='utf-8').write(t)
+        with open(os.path.join(td, n), 'w', encoding='utf-8') as f:
+            f.write(t)
     p = subprocess.run([sys.executable, '-I', GMK, 'dk', 'partition', 'c.net', '--cut', 'MID', '--os', '2', '--outdir', 'o', '--table', '1,1,64',
                         '--table-fs', '96000', '--models', 'models.lib', '--map', 'map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V',
                         '--config', 'MAIN=', '--name', 'syn'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=td)
     assert p.returncode == 0, f'partition rc={p.returncode}\n{p.stdout}\n{p.stderr}'
-    hdr = open(os.path.join(td, 'o', 'syn_dk.h'), encoding='utf-8').read()
+    with open(os.path.join(td, 'o', 'syn_dk.h'), encoding='utf-8') as f:
+        hdr = f.read()
     return p.stdout, hdr.count('{96000.0,')
 
 
@@ -62,15 +65,18 @@ runpy.run_path(gmk_py, run_name='__main__')
 def test_live_check_failure_drops_table():
     """Audit D3: when the live-pot check itself cannot run, the table must not ship unverified (it may be one the runtime never uses)."""
     with tempfile.TemporaryDirectory(prefix='gmk_tlp3_') as td:
-        open(os.path.join(td, 'c.net'), 'w', encoding='utf-8').write(NET_ONE)
+        with open(os.path.join(td, 'c.net'), 'w', encoding='utf-8') as f:
+            f.write(NET_ONE)
         for n, t in (('models.lib', MODELS), ('map.tsv', MAP)):
-            open(os.path.join(td, n), 'w', encoding='utf-8').write(t)
+            with open(os.path.join(td, n), 'w', encoding='utf-8') as f:
+                f.write(t)
         p = subprocess.run([sys.executable, '-I', '-c', MOCK, os.path.dirname(GMK), GMK, 'dk', 'partition', 'c.net', '--cut', 'MID', '--os', '2',
                             '--outdir', 'o', '--table', '1,1,64', '--table-fs', '96000', '--models', 'models.lib', '--map', 'map.tsv', '--in', 'IN',
                             '--out', 'OUT', '--gnd', '0V', '--config', 'MAIN=', '--name', 'syn'], capture_output=True, text=True, encoding='utf-8',
                            errors='replace', cwd=td)
         assert p.returncode == 0, f'partition rc={p.returncode}\n{p.stdout}\n{p.stderr}'
-        n = open(os.path.join(td, 'o', 'syn_dk.h'), encoding='utf-8').read().count('{96000.0,')
+        with open(os.path.join(td, 'o', 'syn_dk.h'), encoding='utf-8') as f:
+            n = f.read().count('{96000.0,')
         assert 'live-pot check failed' in p.stdout and 'table dropped' in p.stdout and n == 0, f'unverified table shipped (n={n})\n{p.stdout}'
     print('PASS test_live_check_failure_drops_table')
 
