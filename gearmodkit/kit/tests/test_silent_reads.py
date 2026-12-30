@@ -33,6 +33,11 @@ class Nodes(unittest.TestCase):
         rc, o, v = self.run_op(OPEN, '--print', 'OUT,TAP')
         self.assertEqual((rc, sorted(v)), (0, ['out']), o); self.assertRegex(o, r'(?m)^# no voltage.*: TAP$')
 
+    def test_op_amp_on_the_first_node_name_is_solved(self):
+        for n in ('AO', 'ZO'):                           # without --in the first name was taken as the source, and the op-amp that drives it was dropped
+            rc, o, v = self.run_op(f'.section MAIN 1\nU1 OPA2134 OPA2134 1={n} 2=M 3=PP 4=V- 5=0V 6=O2 7=O2 8=V+\nR1 R 1k 1=M 2=0V\nR2 R 1k 1={n} 2=M\nR3 R 1k 1=VCC 2=PP\nR4 R 1k 1=PP 2=0V\n', '--print', f'{n},M', '--map', 'm.tsv')
+            self.assertEqual(rc, 0, o); self.assertAlmostEqual(float(v[n.lower()]), 15.0, 2, o); self.assertAlmostEqual(float(v['m']), 7.5, 2, o)
+
     def test_reading_a_node_does_not_add_it(self):
         m = dk_engine.build([('R', 'R1', 'A', 'B', 1e3), ('R', 'R2', 'B', 'G', 1e3)], ('A', None), ('B', None), ('G',), 1e5, 1e6, 1e-12, 1e-3)
         n = dict(m['nodes'])
@@ -65,7 +70,7 @@ class Pluginval(unittest.TestCase):
         self.assertIn('A.vst3', self.check(self.STAMP + self.go('B') + self.go('A', '') + 'Started validating: /x/C.component\nStrictness level: 10\nSUCCESS\n'), 'the next run is not a .vst3')
 
     def test_a_log_without_a_run_is_refused(self):
-        self.assertIn('no `Started validating:` line', self.check(self.STAMP + 'Strictness level: 10\nSUCCESS\n'))
+        e = self.check(self.STAMP + 'Strictness level: 10\nSUCCESS\n'); self.assertIn('no `Started validating:` line', e); self.assertIn('--output-dir', e)
 
     def test_every_run_is_at_strictness_10(self):
         for body in (self.go('A', s=5) + self.go('B'), self.go('A') + self.go('B', s=5)):

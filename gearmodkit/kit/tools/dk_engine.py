@@ -17,7 +17,6 @@ def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_op
     """-> dict with G, Cd, U, Q, b, d, n (unknowns), states (names). Stamps written independently of gmk.solve.
     op_pole: {op-amp element name: (A0, GBW)} from its .MODEL OPAMP card; an op-amp not in it takes A0, GBW."""
     nodes, sealed = {}, []
-
     def ix(n):
         if n is None or n in gnd: return -1
         if sealed and n not in nodes: raise SystemExit(f'FAIL node {n} is not on the modelled circuit')      # an index past the nodes reads a branch current; -1 would read as ground
