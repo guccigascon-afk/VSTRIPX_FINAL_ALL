@@ -63,7 +63,7 @@ def dk_setup(net, opt, prune_dead=True):
     devs, dnodes, ignored, k, unsup = [], [], {}, 0, []
     for o in open_:
         ref = o.split()[0]; typ, val, pins = rows[ref]; P = {q: n for q, n in pins.items() if n != '-'}
-        card_gate(ref, typ, val, cards)
+        card_gate(ref, typ, val, cards, pins, gnd)
         if typ in ('NPN', 'PNP', 'BJT') and {'C', 'B', 'E'} <= set(P):
             if val.upper() not in cards: sys.exit(f'FAIL {ref}: .model {val} not in {opt["--models"]}')
             kind, p = cards[val.upper()]; pp = dict(dk.BJT_DEF); pp.update({q: p[q] for q in dk.BJT_KEYS if q in p})
