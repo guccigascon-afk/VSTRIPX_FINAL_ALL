@@ -93,7 +93,7 @@ Thứ tự block: 1. hiệu chỉnh R59, R86 và hFE của Q5 (R2) — máy th�
 |---|---|---|---|
 | Q5 | 2N3707 → 2N3707_LOW | — | R-10743 ghi chú 1: Q5 và Q6 ghép hFE thấp với cao; Bf=200 (< 250 theo R-10743 ghi chú 1; TI/Central Semi hFE 100–400; 22/22 op-compare PASS, WHTBLK +2,1178 V) |
 | R59 | 2k → 2k@506 | — | Q bias: vặn tới khi đầu ra giảm 1 dB (UREI SN 7652+ trang 20, PDF 23; UA 2002 trang 5); mô hình giảm 0,9 dB |
-| R86 | 100 → 100@30 | — | BOM ghi DISTORTION TRIM; 500 Hz, -30 dBu, vặn tới méo nhỏ nhất (sources/ev/S022.txt, trang hiệu chỉnh Hairball): H2 thấp nhất ở 30 ohm |
+| R86 | 100 → 100@30 | — | BOM ghi DISTORTION TRIM; 500 Hz, -30 dBu, vặn tới méo nhỏ nhất (sources/ev/S037.txt, trang hiệu chỉnh Hairball): H2 thấp nhất ở 30 ohm |
 
 - Kết quả: `evidence/anchor_main.txt` PASS 4/4: THD 0,077 % ở +22 dBm (đích không quá 0,5 %), gain 44,3 dB (đích 45 ± 1), 20 Hz và 20 kHz trong ± 1 dB. Trước/sau: `evidence/ear_R2_cal.txt` (nghe ra: gain giảm 0,93 dB, H3 ở +22 dBm); điểm DC 22/22 (`op_args`)
 - Phương án đã bỏ: để R86 giữa hành trình (THD 0,598 %, anchor FAIL); thẻ 2N3053 ở 25 °C (điểm DC Q5B, Q6B, WHTBLK lệch)
