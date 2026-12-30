@@ -22,7 +22,10 @@ def need(name, cond, reason, out=""):
     if not cond: fails.append(f"{name} (reason={reason})\n{str(out)[-600:]}")
 
 def w(name, text):
-    p = os.path.join(td, name); open(p, "w", encoding="utf-8").write(text); return p
+    p = os.path.join(td, name)
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(text)
+    return p
 
 LIB = w("m.lib", """* gmk: UNVERIFIED src=ds_x range="t"
 .MODEL QOK NPN (IS=1e-14 BF=200)
@@ -91,11 +94,13 @@ try:
     # E: dk emit without --config -------------------------------------------------------------------------------------------------------------------
     base = [bjt("QOK"), "--models", LIB, "--map", MAP, "--gnd", "0V", "--in", "IN", "--out", "C"]
     r = run(td, "dk", "emit", *base, "--outdir", os.path.join(td, "e0"))
-    need("E1 dk emit without --config -> FAIL (was rc 0, empty model M=0 NV=0)", r.returncode != 0 and "FAIL" in r.stdout + r.stderr and "--config" in r.stdout + r.stderr,
+    need("E1 dk emit without --config -> FAIL (was rc 0, empty model M=0, NV=0)", r.returncode != 0 and "FAIL" in r.stdout + r.stderr and "--config" in r.stdout + r.stderr,
          "an empty C++ model with rc 0 reads as a finished DSP", r.stdout + r.stderr)
     r = run(td, "dk", "emit", *base, "--config", "MAIN=", "--outdir", os.path.join(td, "e1"))
+    with open(os.path.join(td, "e1", "gear_dk.h"), encoding="utf-8") as f:
+        e1_hdr = f.read()
     need("E0 control: dk emit --config MAIN= passes and the model is not empty", r.returncode == 0
-         and "constexpr int nConfigs = 1" in open(os.path.join(td, "e1", "gear_dk.h"), encoding="utf-8").read(), "negative control", r.stdout + r.stderr)
+         and "constexpr int nConfigs = 1" in e1_hdr, "negative control", r.stdout + r.stderr)
 
     # A: audit-4b must refuse an Oracle that lacks an unmodelled part (a MUTE relay to ground here) -------------------------------------------------
     wv = os.path.join(td, "prod.wav")
@@ -114,11 +119,20 @@ try:
     # V: check, VERIFIED without a curve channel ----------------------------------------------------------------------------------------------------
     def proj(tag, net, lib):
         P = os.path.join(td, "P_" + tag); os.makedirs(P); run(P, "init", P, "--name", "T", "--code", "T01")
-        open(os.path.join(P, "netlist", "T.net"), "w").write(net); open(os.path.join(P, "spice", "models.lib"), "w").write(lib)
+        with open(os.path.join(P, "netlist", "T.net"), "w") as f:
+            f.write(net)
+        with open(os.path.join(P, "spice", "models.lib"), "w") as f:
+            f.write(lib)
         # the drawing the wiring was read from: without one `check` warns (schematic_gate), and V0 below allows no WARN at all
-        open(os.path.join(P, "sources", "drawing.txt"), "w").write("schematic of T\n"); run(P, "sources", "add", "sch_t", "sources/drawing.txt", "--page", "1", "--drawing")
-        dp = os.path.join(P, "DECISIONS.md"); d = open(dp, encoding="utf-8").read(); d = re.sub(r"(?m)^- schematic:.*$", "- schematic: sch_t", d)
-        open(dp, "w", encoding="utf-8").write(d if "- schematic: sch_t" in d else d.replace("## Gate\n", "## Gate\n- schematic: sch_t\n", 1))
+        with open(os.path.join(P, "sources", "drawing.txt"), "w") as f:
+            f.write("schematic of T\n")
+        run(P, "sources", "add", "sch_t", "sources/drawing.txt", "--page", "1", "--drawing")
+        dp = os.path.join(P, "DECISIONS.md")
+        with open(dp, encoding="utf-8") as f:
+            d = f.read()
+        d = re.sub(r"(?m)^- schematic:.*$", "- schematic: sch_t", d)
+        with open(dp, "w", encoding="utf-8") as f:
+            f.write(d if "- schematic: sch_t" in d else d.replace("## Gate\n", "## Gate\n- schematic: sch_t\n", 1))
         run(P, "lock", "netlist/T.net", "--root", "."); return P
     opto_net = ".section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR0 R 1k 1=IN 2=0V\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\nR2 R 1k 1=LED 2=0V\nR3 R 1k 1=LED 2=IN\nRL R 100k 1=OUT 2=0V\n"
     opto_lib = lambda st, src: f'* gmk: {st} src={src} range="t"\n.MODEL VTL5C3 OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=100 I_REF=0.01 R_DARK=1e6 R_ON=200 GAMMA=1.0 TAU_A=0.005 TAU_R=0.050)\n'

@@ -11,10 +11,21 @@ def chk(name, ok, info=''):
     if not ok: fails.append(name); print(str(info)[-1800:])
 def gmk(*a, cwd=td):
     r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'dk', *a], cwd=cwd, capture_output=True, text=True, encoding='utf-8', timeout=300); return r.returncode, r.stdout + r.stderr
-def snap(d): return {f: open(os.path.join(d, f), 'rb').read() for f in sorted(os.listdir(d)) if os.path.isfile(os.path.join(d, f))}
+def snap(d):
+    out = {}
+    for f in sorted(os.listdir(d)):
+        p = os.path.join(d, f)
+        if os.path.isfile(p):
+            with open(p, 'rb') as fh:
+                out[f] = fh.read()
+    return out
 def body(s): return re.sub(rb'// gmk dk args.*', b'', s['gx_dk.h'])
 def edit(p, a, b):
-    s = open(p, encoding='utf8').read(); assert re.search(a, s, re.M), (p, a); open(p, 'w', encoding='utf8').write(re.sub(a, b, s, count=1, flags=re.M))
+    with open(p, encoding='utf8') as fh:
+        s = fh.read()
+    assert re.search(a, s, re.M), (p, a)
+    with open(p, 'w', encoding='utf8') as fh:
+        fh.write(re.sub(a, b, s, count=1, flags=re.M))
 if not (shutil.which('g++') or shutil.which('clang++') or os.name == 'nt'): print('NOT RUN: no C++ compiler'); sys.exit(0)
 NET = """# two common-emitter stages
 .section MAIN 1
@@ -37,7 +48,9 @@ try:
     for kind in ('emit', 'partition', 'bridge'):
         P = os.path.join(td, kind); out = os.path.join(P, 'dsp'); mp = os.path.join(P, 'sync_map.tsv')
         for d in ('netlist', 'spice'): os.makedirs(os.path.join(P, d))
-        open(os.path.join(P, 'netlist', 'x.net'), 'w').write(NET); shutil.copy(os.path.join(FX, 'models.lib'), os.path.join(P, 'spice')); shutil.copy(os.path.join(FX, 'sync_map.tsv'), P)
+        with open(os.path.join(P, 'netlist', 'x.net'), 'w') as fh:
+            fh.write(NET)
+        shutil.copy(os.path.join(FX, 'models.lib'), os.path.join(P, 'spice')); shutil.copy(os.path.join(FX, 'sync_map.tsv'), P)
         if kind == 'bridge': shutil.copytree(os.path.join(KIT, 'VDL_COMP_DSP_Base_1_0_4'), out)
         src = os.path.join(out, 'source') if kind == 'bridge' else out; hdr = os.path.join(src, 'gx_dk.h'); io = ['--in', 'IN', '--out', 'OUT']
         opts = ['--gnd', '0V,GND', '--rs', '150', '--name', 'gx', '--os', '4', '--config', 'MAIN='] + ['--cut', 'COL', '--cut-check', 'warn'] * (kind == 'partition') + ['--vfs-in', '0.2', '--vfs-out', '3'] * (kind == 'bridge')
@@ -52,7 +65,9 @@ try:
         edit(hdr, r'^// gmk dk args.*\n', '')                                                        # a header made before this command existed
         rc, o = gmk('regen', hdr); chk(f'{kind}: old header: one FAIL that names --in and --out', rc != 0 and '--in' in o and '--out' in o and 'Traceback' not in o, o)
         c = snap(src); rc, o = gmk('regen', hdr, *io, *(['--cut-check', 'warn'] if kind == 'partition' else []))
-        chk(f'{kind}: old header with --in/--out given: same numbers, and the header now stores its command', rc == 0 and '=> IDENTICAL' in o and '// gmk dk args' in open(hdr, encoding='utf8').read(), o)
+        with open(hdr, encoding='utf8') as fh:
+            hdr_text = fh.read()
+        chk(f'{kind}: old header with --in/--out given: same numbers, and the header now stores its command', rc == 0 and '=> IDENTICAL' in o and '// gmk dk args' in hdr_text, o)
         edit(hdr, r'\{0,0,', '{0,0,1'); c = snap(src)
         rc, o = gmk('regen', hdr); chk(f'{kind}: hand edit in the header: FAIL, nothing overwritten; --force rebuilds it', rc != 0 and 'hand edit' in o and snap(src) == c and gmk('regen', hdr, '--force')[0] == 0 and body(snap(src)) == body(b), o)
         if kind == 'bridge':
