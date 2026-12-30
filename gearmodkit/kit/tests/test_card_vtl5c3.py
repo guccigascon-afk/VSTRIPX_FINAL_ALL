@@ -10,7 +10,9 @@ GMK = os.path.join(KIT, 'tools', 'gmk.py'); LIB = os.path.join(KIT, 'models', 'a
 SHA = '4ec8f3432c2d'
 
 
-def rows(name): return [list(map(float, l)) for l in csv.reader(x for x in open(os.path.join(CUR, name), encoding='utf8') if x[:1].isdigit())]
+def rows(name):
+    with open(os.path.join(CUR, name), encoding='utf8') as f:
+        return [list(map(float, l)) for l in csv.reader(x for x in f if x[:1].isdigit())]
 
 
 def main():
@@ -40,11 +42,15 @@ def main():
     if not shutil.which('ngspice'): print('NOT RUN: ngspice not installed'); sys.exit(1 if bad else 0)
     with tempfile.TemporaryDirectory() as td:
         j = lambda f: os.path.join(td, f)
-        open(j('o.net'), 'w').write('.section T 1\nR1 R 100 1=VP 2=LED\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\nR2 R 10k 1=VB 2=OUT\n'); open(j('o.tsv'), 'w').write('VP\t-\tt\tt\t5\nVB\t-\tt\tt\t1\n')
+        with open(j('o.net'), 'w') as f:
+            f.write('.section T 1\nR1 R 100 1=VP 2=LED\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\nR2 R 10k 1=VB 2=OUT\n')
+        with open(j('o.tsv'), 'w') as f:
+            f.write('VP\t-\tt\tt\t5\nVB\t-\tt\tt\t1\n')
         d = subprocess.run([sys.executable, '-I', GMK, 'spice', 'deck', j('o.net'), '--models', LIB, '--map', j('o.tsv')], capture_output=True, text=True, encoding='utf-8').stdout
         core = '\n'.join(l for l in d.splitlines() if re.match(r'(RR2|RU1|VU1|DU1|CU1|BU1|V_VB|\.MODEL U1)', l))
         def ng(src, ctl):
-            open(j('t.cir'), 'w').write(f'* opto\n{core}\n{src}\n.control\n{ctl}\nwrdata w.data v(OUT) v(LED)\n.endc\n.end\n')
+            with open(j('t.cir'), 'w') as f:
+                f.write(f'* opto\n{core}\n{src}\n.control\n{ctl}\nwrdata w.data v(OUT) v(LED)\n.endc\n.end\n')
             if os.path.exists(j('w.data')): os.remove(j('w.data'))
             r = subprocess.run(['ngspice', '-b', j('t.cir')], capture_output=True, text=True, timeout=120, cwd=td)
             if not os.path.exists(j('w.data')): raise SystemExit('FAIL ngspice: ' + (r.stdout + r.stderr)[-600:])

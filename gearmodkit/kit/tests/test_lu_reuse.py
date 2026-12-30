@@ -47,7 +47,8 @@ def main():
             fails.append(f'A/B emit failed: {r_e.stdout}\n{r_e.stderr}')
         else:
             rt_path = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
-            rt_orig = open(rt_path, encoding='utf-8').read()
+            with open(rt_path, encoding='utf-8') as f:
+                rt_orig = f.read()
             if 'tryKeptN' not in rt_orig:
                 fails.append('A/B: tryKeptN not found in gmk_dk_runtime.h')
             else:
@@ -70,11 +71,14 @@ def main():
                 d_off = os.path.join(td, 'off'); os.makedirs(d_off)
                 for d_ in (d_on, d_off):
                     shutil.copyfile(os.path.join(out_dir, 'ce_lu_dk.h'), os.path.join(d_, 'ce_lu_dk.h'))
-                    open(os.path.join(d_, 'run.cpp'), 'w', encoding='utf-8').write(harness)
-                open(os.path.join(d_on, 'gmk_dk_runtime.h'), 'w', encoding='utf-8').write(rt_orig)
+                    with open(os.path.join(d_, 'run.cpp'), 'w', encoding='utf-8') as f:
+                        f.write(harness)
+                with open(os.path.join(d_on, 'gmk_dk_runtime.h'), 'w', encoding='utf-8') as f:
+                    f.write(rt_orig)
                 rt_off = rt_orig.replace('if (keepWait > 0) { --keepWait; return false; }', 'return false;', 1)
                 assert rt_off != rt_orig, 'failed to disable tryKeptN'
-                open(os.path.join(d_off, 'gmk_dk_runtime.h'), 'w', encoding='utf-8').write(rt_off)
+                with open(os.path.join(d_off, 'gmk_dk_runtime.h'), 'w', encoding='utf-8') as f:
+                    f.write(rt_off)
 
                 vals = []
                 for tag, d_ in (('on', d_on), ('off', d_off)):

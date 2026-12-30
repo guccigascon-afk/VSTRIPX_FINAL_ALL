@@ -12,8 +12,10 @@ def chk(n, ok, info=''):
     if not ok: fails.append(n + (' :: ' + str(info)[-300:] if info else ''))
 def run(*a, cwd=t, timeout=300):
     r = subprocess.run([sys.executable, '-X', 'utf8', '-I', G, *a], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=cwd, timeout=timeout); return r.returncode, r.stdout, r.stderr
-open(t + '/rc.net', 'w').write('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nC1 C 100n 1=OUT 2=0V\nRL R 100k 1=OUT 2=0V\n')
-open(t + '/map.tsv', 'w').write('VCC\t-\trail\tUNVERIFIED\t15\n')
+with open(t + '/rc.net', 'w') as f:
+    f.write('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nC1 C 100n 1=OUT 2=0V\nRL R 100k 1=OUT 2=0V\n')
+with open(t + '/map.tsv', 'w') as f:
+    f.write('VCC\t-\trail\tUNVERIFIED\t15\n')
 try:
     # (a)
     for tool in (('ac',), ('spice', 'ac')):
@@ -28,10 +30,12 @@ try:
     from gmk.stage import _next_dsp
     SHA = 'a' * 64
     with tempfile.TemporaryDirectory() as td:
-        open(td + '/DECISIONS.md', 'w').write('# X\n')
+        with open(td + '/DECISIONS.md', 'w') as f:
+            f.write('# X\n')
         s0 = _next_dsp(td, [{'file': 'netlist/x.net', 'sha': SHA}])
         chk('b1 no evidence names IN/OUT -> placeholders stay', '<IN>' in s0 and '<OUT>' in s0, s0)
-        open(td + '/audit_diff.txt', 'w').write('# cmd: python3 -I ../k/gmk.py audit-diff netlist/x.net --models spice/models.lib --gnd GND,0V --in IN_P,IN_N --out OUT_P,OUT_N --set SW1=LO\n# netlist netlist/x.net sha256 ' + SHA + '\nmodel  FAIL\n')
+        with open(td + '/audit_diff.txt', 'w') as f:
+            f.write('# cmd: python3 -I ../k/gmk.py audit-diff netlist/x.net --models spice/models.lib --gnd GND,0V --in IN_P,IN_N --out OUT_P,OUT_N --set SW1=LO\n# netlist netlist/x.net sha256 ' + SHA + '\nmodel  FAIL\n')
         s1 = _next_dsp(td, [{'file': 'netlist/x.net', 'sha': SHA}])
         chk('b2 `# cmd: ... --in A --out B` in project evidence -> filled in', '--in IN_P,IN_N --out OUT_P,OUT_N' in s1 and '<IN>' not in s1 and '<OUT>' not in s1, s1)
     # (d)
