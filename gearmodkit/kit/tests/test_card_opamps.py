@@ -29,8 +29,10 @@ def main():
     cards = {k: v[1] for k, v in dk.parse_models(LIB).items() if v[0] == 'opamp'}; tags = lib_tags(LIB); subs = subckts(LIB)[1]
     none = {n for n in OPAMP1 | OPAMP2 | OPAMP4 if n not in cards and n not in subs}
     say(none == NO_SHEET, f'every known op-amp has a card or a .SUBCKT, except the ones without a sheet: {sorted(none)}')
-    src = {r[0]: r for r in csv.reader(open(os.path.join(KIT, 'tools', 'sources', 'manifest.tsv'), encoding='utf-8'), delimiter='\t') if r and r[0][:1] != '#'}
-    lib_t = open(LIB, encoding='utf-8').read()
+    with open(os.path.join(KIT, 'tools', 'sources', 'manifest.tsv'), encoding='utf-8') as f:
+        src = {r[0]: r for r in csv.reader(f, delimiter='\t') if r and r[0][:1] != '#'}
+    with open(LIB, encoding='utf-8') as f:
+        lib_t = f.read()
     for n, (a0, gbw, sr, hi, lo) in SHEET.items():
         p = cards.get(n, {}); want = dict(A0=a0, GBW=gbw, SR=sr, VHR=15 - (hi + lo) / 2); t = tags.get(n, {})
         off = [f'{k} {p.get(k)} not {w:g}' for k, w in want.items() if not p.get(k) or abs(p[k] / w - 1) > 0.02]
@@ -45,7 +47,8 @@ def main():
         j = lambda f: os.path.join(td, f)
         def run(*a):
             r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, *a], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=100, cwd=td); return r.returncode, r.stdout + r.stderr
-        open(j('m.tsv'), 'w').write('V+\t-\trails\tt\t15\nV-\t-\trails\tt\t-15\n')
+        with open(j('m.tsv'), 'w') as f:
+            f.write('V+\t-\trails\tt\t15\nV-\t-\trails\tt\t-15\n')
         def net(n, rf, rg):
             if n in OPAMP4:
                 pins = '1=OUT 2=M 3=IN 4=V+ 5=0V 6=NC6 7=NC7 8=NC8 9=NC9 10=0V 11=V- 12=0V 13=NC13 14=NC14'
@@ -53,7 +56,9 @@ def main():
                 pins = '1=OUT 2=M 3=IN 4=V- 5=0V 6=NC6 7=NC7 8=V+'
             else:
                 pins = '2=M 3=IN 4=V- 6=OUT 7=V+'
-            open(j(n + '.net'), 'w').write(f'.section MAIN 1\nU1 {n} {n} {pins}\nRF R {rf} 1=OUT 2=M\nRG R {rg} 1=M 2=0V\nRL R 2k 1=OUT 2=0V\n'); return n + '.net'
+            with open(j(n + '.net'), 'w') as f:
+                f.write(f'.section MAIN 1\nU1 {n} {n} {pins}\nRF R {rf} 1=OUT 2=M\nRG R {rg} 1=M 2=0V\nRL R 2k 1=OUT 2=0V\n')
+            return n + '.net'
         io = ['--models', LIB, '--map', 'm.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V']
         rc, o = run('spice', 'ac', net('LT1206', 620, 620), *io, '--f', '1e4:1e9:60')
         r = [(float(x[0]), float(x[1])) for x in (l.split(',') for l in o.splitlines()) if len(x) == 3 and x[0][:1].isdigit()]
@@ -65,7 +70,8 @@ def main():
                 rc, o = run(cmd, 'thd', f, *io, '--f', '1000', '--levels', '10')
                 x = [l.split(',') for l in o.splitlines() if l.startswith('10,')]; q.append([float(v) for v in x[0]] if rc == 0 and x else None)
             say(all(q) and abs(q[0][2] - q[1][2]) < 0.01 and all(abs(a - b) < 1.0 or max(a, b) < -110 for a, b in zip(q[0][3:6], q[1][3:6])), f'{n}: dk = ngspice at +10 dBu, gain {q[0] and q[0][2]} / {q[1] and q[1][2]} dB, H2..H4 {q[0] and q[0][3:6]} / {q[1] and q[1][3:6]}', o)
-        open(j('no.lib'), 'w', encoding='utf-8').write(re.sub(r'(?m)^\.MODEL (OPA134|LT1206) OPAMP.*\n', '', lib_t))
+        with open(j('no.lib'), 'w', encoding='utf-8') as f:
+            f.write(re.sub(r'(?m)^\.MODEL (OPA134|LT1206) OPAMP.*\n', '', lib_t))
         rc, o = run('dk', 'op', net('OPA134', '1k', '1k'), *io[2:], '--models', 'no.lib'); say('generic' in o, 'control: without its card OPA134 is reported as generic', o)
     sys.exit(1 if bad else 0)
 

@@ -24,7 +24,9 @@ def run(cmd, cwd):
 
 
 def frontmatter(p):
-    m = re.match(r'---\n(.*?)\n---\n', open(p, encoding='utf-8').read(), re.S)
+    with open(p, encoding='utf-8') as f:
+        text = f.read()
+    m = re.match(r'---\n(.*?)\n---\n', text, re.S)
     return {k: unquote(v.strip()) for k, v in (l.split(':', 1) for l in m.group(1).splitlines() if re.match(r'[a-z-]+:', l))} if m else {}
 
 
@@ -36,7 +38,9 @@ def unquote(v):
 
 def yaml_unsafe(p):
     """Unquoted one-line frontmatter values that a strict YAML loader rejects or cuts (skills CLI then skips the skill)."""
-    m = re.match(r'---\n(.*?)\n---\n', open(p, encoding='utf-8').read(), re.S)
+    with open(p, encoding='utf-8') as f:
+        text = f.read()
+    m = re.match(r'---\n(.*?)\n---\n', text, re.S)
     pairs = [l.split(':', 1) for l in (m.group(1).splitlines() if m else []) if re.match(r'[A-Za-z_-]+:', l)]
     return [k for k, v in pairs if v.strip()[:1] not in ('"', "'", '|', '>') and (': ' in v.strip() or ' #' in v.strip())]
 
@@ -46,7 +50,9 @@ def digitizer_rule(td):
     rows = 'v_v,i_a\n' + ''.join(f'{0.5 + k * 0.02:.2f},{1e-6 * 2.718281828 ** (k * 0.4):.6g}\n' for k in range(16))
     for tag, head, want in (('no tool', '# src=ds_x page=1 method=plot\n', 1), ('by eye', '# src=ds_x page=1 method=plot tool=eye\n', 1),
                             ('named digitizer', '# src=ds_x page=1 method=plot tool=WebPlotDigitizer\n', 0), ('table', '# src=ds_x page=1 method=table\n', 0)):
-        p = os.path.join(td, tag.replace(' ', '_') + '.csv'); open(p, 'w', encoding='utf-8').write(head + rows)
+        p = os.path.join(td, tag.replace(' ', '_') + '.csv')
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(head + rows)
         r = run([sys.executable, '-I', fit, 'diode', p, '--name', 'DX', '--src', 'ds_x'], td); t = r.stdout + r.stderr
         ok(f'fit: {tag} -> rc {want}', r.returncode == want and (want == 0 or ('tool=' in t and 'TOOLS.md' in t)), f'rc={r.returncode} {t}')
 
@@ -80,7 +86,11 @@ def package(td):
     ok('unzipped copy: selftest says the tests are in the full kit', r.returncode != 0 and 'kit/tests' in r.stdout + r.stderr and 'Traceback' not in r.stdout + r.stderr, r.stdout + r.stderr)
     r = run([sys.executable, '-I', gmk, 'doctor'], td)
     ok('doctor reports the digitizer', re.search(r'digitizer=(OK|MISSING)', r.stdout), r.stdout)
-    md = {n: open(os.path.join(td, n), encoding='utf-8').read() for n in names if n.endswith('.md')}
+    md = {}
+    for n in names:
+        if n.endswith('.md'):
+            with open(os.path.join(td, n), encoding='utf-8') as f:
+                md[n] = f.read()
     ok('no vendor-only tool in the instructions', not [n for n, t in md.items() if re.search(r'pdf-reading|mcp__|WebFetch', t)], [n for n, t in md.items() if re.search(r'pdf-reading|mcp__|WebFetch', t)])
     for n in ('SKILL.md', 'kit/AGENTS.md', 'kit/stages/S1_golden_netlist.md'):
         ok(f'{n} points to kit/TOOLS.md', 'TOOLS.md' in md.get('gear-mod-kit/' + n, ''))
@@ -93,18 +103,24 @@ def package(td):
        and all(os.path.isfile(os.path.join(proj, 'dsp', rel)) for rel in ('source/Params.h', 'source/Transport.h', 'source/gmk_dk_runtime.h', 'tests/callback_rt.cpp')),
        r.stdout + r.stderr)
     if r.returncode == 0:
-        open(os.path.join(proj, 'c.net'), 'w', encoding='utf-8').write(
-            '.section MAIN 1\nR0 R 10k 1=IN 2=A\nP1 POT 10k HI=A W=OUT LO=0V\n'
-            'R1 R 100k 1=OUT 2=0V\nC1 C 1n 1=OUT 2=0V\n'
-            'D1 DIODE 1N4148 A=OUT K=0V\nD2 DIODE 1N4148 A=0V K=OUT\n'
-        )
-        open(os.path.join(proj, 'map.tsv'), 'w', encoding='utf-8').write('# name\texpr\tsource\tstatus\tvalue\n')
+        with open(os.path.join(proj, 'c.net'), 'w', encoding='utf-8') as f:
+            f.write(
+                '.section MAIN 1\nR0 R 10k 1=IN 2=A\nP1 POT 10k HI=A W=OUT LO=0V\n'
+                'R1 R 100k 1=OUT 2=0V\nC1 C 1n 1=OUT 2=0V\n'
+                'D1 DIODE 1N4148 A=OUT K=0V\nD2 DIODE 1N4148 A=0V K=OUT\n'
+            )
+        with open(os.path.join(proj, 'map.tsv'), 'w', encoding='utf-8') as f:
+            f.write('# name\texpr\tsource\tstatus\tvalue\n')
         r_br = run([sys.executable, '-I', gmk, 'dk', 'bridge', 'c.net',
                     '--models', os.path.join(sk, 'kit', 'models', 'audio_std.lib'),
                     '--map', 'map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V',
                     '--config', 'MAIN=P1=0.5', '--name', 'syn', '--os', '2', '--outdir', 'dsp'], proj)
         cm = os.path.join(proj, 'dsp', 'source', 'CompModel.h')
-        ok('unzipped copy: dk bridge succeeds', r_br.returncode == 0 and os.path.isfile(cm) and 'GMK_DK_BRIDGE' in open(cm, encoding='utf-8').read(), r_br.stdout + r_br.stderr)
+        cm_txt = ''
+        if os.path.isfile(cm):
+            with open(cm, encoding='utf-8') as f:
+                cm_txt = f.read()
+        ok('unzipped copy: dk bridge succeeds', r_br.returncode == 0 and os.path.isfile(cm) and 'GMK_DK_BRIDGE' in cm_txt, r_br.stdout + r_br.stderr)
     ok('README tells how to install in other agents', all(w in md.get('gear-mod-kit/README.md', '') for w in ('.agents/skills', 'Codex', 'Gemini')))
 
 
