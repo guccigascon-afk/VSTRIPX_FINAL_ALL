@@ -43,7 +43,7 @@ def main():
 
         # (a) & (b): Op-amp buffered circuit with downstream BJT Q1 in feedback loop
         net_op = os.path.join(P, 'netlist', 'OPBUF.net')
-        open(net_op, 'w', encoding='utf-8').write(
+        with open(net_op, 'w', encoding='utf-8') as f: f.write(
             '.section MAIN 1\n'
             'R1 R 10k 1=IN 2=MID\n'
             'RM R 10k 1=MID 2=0V\n'
@@ -53,7 +53,7 @@ def main():
             'RE R 1k 1=E1 2=0V\n'
         )
         tgt_mid = os.path.join(P, 'targets_mid.tsv')
-        open(tgt_mid, 'w', encoding='utf-8').write(
+        with open(tgt_mid, 'w', encoding='utf-8') as f: f.write(
             '# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n'
             'T1\tfr_db\tholdout\tf=1000\t-\t-6.021\t0.1\tds_philips_bc550\tap_bench\tupstream passive divider before U1A\n'
         )
@@ -66,7 +66,7 @@ def main():
 
         # (b) Negative control 1: same circuit targeting downstream E1 through Q1
         tgt_e1 = os.path.join(P, 'targets_e1.tsv')
-        open(tgt_e1, 'w', encoding='utf-8').write(
+        with open(tgt_e1, 'w', encoding='utf-8') as f: f.write(
             '# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n'
             'T1\tfr_db\tholdout\tf=1000\t-\t0.0\t0.5\tds_philips_bc550\tap_bench\tdownstream through Q1\n'
         )
@@ -79,7 +79,7 @@ def main():
 
         # (c) Negative control 2: passive shunt BJT loading the signal path
         net_shunt = os.path.join(P, 'netlist', 'SHUNT.net')
-        open(net_shunt, 'w', encoding='utf-8').write(
+        with open(net_shunt, 'w', encoding='utf-8') as f: f.write(
             '.section MAIN 1\n'
             'R1 R 10k 1=IN 2=MID\n'
             'R2 R 10k 1=MID 2=OUT\n'
@@ -88,7 +88,7 @@ def main():
             'Q1 NPN 2N3904 C=V+ B=QB E=0V\n'
         )
         tgt_shunt = os.path.join(P, 'targets_shunt.tsv')
-        open(tgt_shunt, 'w', encoding='utf-8').write(
+        with open(tgt_shunt, 'w', encoding='utf-8') as f: f.write(
             '# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n'
             'T1\tfr_db\tholdout\tf=1000\t-\t-1.584\t0.5\tds_philips_bc550\tap_bench\tshunt BJT loading path\n'
         )
@@ -104,7 +104,7 @@ def main():
             dst_net = os.path.join(P, 'netlist', net_name)
             shutil.copyfile(os.path.join(BS, net_name), dst_net)
             tgt_d = os.path.join(P, f'targets_{net_name}.tsv')
-            open(tgt_d, 'w', encoding='utf-8').write(
+            with open(tgt_d, 'w', encoding='utf-8') as f: f.write(
                 '# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n'
                 'T1\tfr_db\tholdout\tf=1000\t-\t10.0\t1.0\tds_philips_bc550\tforum\tbroken active path\n'
             )
@@ -117,7 +117,7 @@ def main():
 
         # (e) Negative control 4 (A4b/H1): differential --out OUT1,OUT2 where OUT1 is passive and OUT2 is behind U1A -> Q1
         net_diff = os.path.join(P, 'netlist', 'DIFF_A4B.net')
-        open(net_diff, 'w', encoding='utf-8').write(
+        with open(net_diff, 'w', encoding='utf-8') as f: f.write(
             '.section MAIN 1\n'
             'R1 R 10k 1=IN 2=OUT1\n'
             'RL1 R 10k 1=OUT1 2=0V\n'
@@ -127,7 +127,7 @@ def main():
             'RL2 R 10k 1=OUT2 2=0V\n'
         )
         tgt_diff = os.path.join(P, 'targets_diff_a4b.tsv')
-        open(tgt_diff, 'w', encoding='utf-8').write(
+        with open(tgt_diff, 'w', encoding='utf-8') as f: f.write(
             '# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n'
             'T1\tfr_db\tholdout\tf=1000\t-\t-6.021\t0.5\tds_philips_bc550\tap_bench\tdifferential OUT1 passive, OUT2 behind U1A->Q1\n'
         )
@@ -140,11 +140,11 @@ def main():
 
         # (f)-(h) Task 1.4: gmk ac refuses active/nonlinear OPEN parts on signal path (rc 2) unless --allow-open
         net_nl = os.path.join(P, 'netlist', 'AC_NL.net')
-        open(net_nl, 'w', encoding='utf-8').write(
+        with open(net_nl, 'w', encoding='utf-8') as f: f.write(
             '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\nD1 DIODE 1N4148 A=OUT K=0V\n'
         )
         net_rail = os.path.join(P, 'netlist', 'AC_RAIL.net')
-        open(net_rail, 'w', encoding='utf-8').write(
+        with open(net_rail, 'w', encoding='utf-8') as f: f.write(
             '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\nD1 DIODE 1N4148 A=VRAIL K=0V\nR9 R 1k 1=VRAIL 2=0V\n'
         )
         r_f = run_gmk(P, 'ac', 'netlist/AC_NL.net', '--in', 'IN', '--out', 'OUT', '--f', '100:10000:5')
@@ -168,7 +168,7 @@ def main():
         ]
         for label, line in h1_cases:
             nf = os.path.join(P, 'netlist', f'AC_H1_{label}.net')
-            open(nf, 'w', encoding='utf-8').write(
+            with open(nf, 'w', encoding='utf-8') as f: f.write(
                 '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\n' + line + '\n'
             )
             r_x = run_gmk(P, 'ac', f'netlist/AC_H1_{label}.net', '--in', 'IN', '--out', 'OUT', '--f', '100:10000:5')
@@ -180,7 +180,7 @@ def main():
             ('DIODE', 'D1 DIODE 1N4148 A=OUT K=0V', 'D1'),
         ]:
             nf = os.path.join(P, 'netlist', f'AC_SENS_{label}.net')
-            open(nf, 'w', encoding='utf-8').write(
+            with open(nf, 'w', encoding='utf-8') as f: f.write(
                 '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 100k 1=OUT 2=0V\n' + line + '\n'
             )
             r_s = run_gmk(P, 'ac', f'netlist/AC_SENS_{label}.net', '--in', 'IN', '--out', 'OUT', '--f', '100:10000:5', '--sens', '5%', '--allow-open')
