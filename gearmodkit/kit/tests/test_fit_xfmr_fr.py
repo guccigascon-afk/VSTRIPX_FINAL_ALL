@@ -32,7 +32,10 @@ class Base(unittest.TestCase):
         self.net = self.put('n.net', NET); self.map = self.put('m.tsv', DCR)
 
     def put(self, name, text):
-        p = os.path.join(self.td, name); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encoding='utf-8').write(text); return p
+        p = os.path.join(self.td, name); os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return p
 
     def curve(self, pts, name='c.csv'): return self.put(name, 'f_hz,db\n' + ''.join(f'{f:g},{d:.4f}\n' for f, d in pts))
 
@@ -69,7 +72,9 @@ class Known(Base):
         for tool in (['ac'], ['spice', 'ac']):
             for f, w in zip(fs, want):
                 rc, o = self.run_(*tool, h, '--map', mp, '--gnd', '0V', '--in', 'GEN', '--out', 'S', '--f', f'{f}:{f * 1.001}:2', '--csv', os.path.join(self.td, 'o.csv')); self.assertEqual(rc, 0, f'{tool}\n{o[-900:]}')
-                got = float([l for l in open(os.path.join(self.td, 'o.csv')).read().splitlines() if re.match(r'^\d', l)][0].split(',')[1]); self.assertAlmostEqual(got, w, delta=0.02, msg=f'{tool} {f}')
+                with open(os.path.join(self.td, 'o.csv')) as f:
+                    got = float([l for l in f.read().splitlines() if re.match(r'^\d', l)][0].split(',')[1])
+                self.assertAlmostEqual(got, w, delta=0.02, msg=f'{tool} {f}')
         rc, o = self.run_('dk', 'thd', h, '--map', mp, '--gnd', '0V', '--in', 'GEN', '--out', 'S', '--f', '20000', '--levels', '0'); self.assertEqual(rc, 0, o[-900:])
         head = [l for l in o.splitlines() if 'out_dbu' in l][0].split(','); row = [l for l in o.splitlines() if re.match(r'^-?\d', l)][0].split(',')
         self.assertAlmostEqual(float(row[head.index('out_dbu')]) - float(row[0]), want[3], delta=0.1, msg=o[-600:])
@@ -80,7 +85,9 @@ class Maker(Base):
         mp = self.put('h.tsv', DCR + ''.join(f'{n}\t-\tt\t{s}\t{v!r}\n' for n, (s, v) in rows.items())); csv = os.path.join(self.td, 'o.csv'); r = []
         for f in fs:
             rc, o = self.run_('ac', self.put('h.net', HAND), '--map', mp, '--gnd', '0V', '--in', 'GEN', '--out', out, '--f', f'{f}:{f * 1.001}:2', '--csv', csv); self.assertEqual(rc, 0, o[-600:])
-            c = [l for l in open(csv).read().splitlines() if re.match(r'^\d', l)][0].split(','); r.append(10 ** (float(c[1]) / 20) * complex(math.cos(math.radians(float(c[2]))), math.sin(math.radians(float(c[2])))))
+            with open(csv) as f:
+                c = [l for l in f.read().splitlines() if re.match(r'^\d', l)][0].split(',')
+            r.append(10 ** (float(c[1]) / 20) * complex(math.cos(math.radians(float(c[2]))), math.sin(math.radians(float(c[2])))))
         return r
 
     def test_oep_graph(self):
@@ -103,9 +110,13 @@ class Maker(Base):
         mp = self.put('t.tsv', 'T2_DCR_P\t-\tTY-250P\thãng\t172\nT2_DCR_S\t-\tTY-250P\thãng\t172\n')
         rc, o = self.run_('dk', 'fit', self.net, '--map', mp, '--xfmr', 'T2', '--src', 'triad', '--fr', self.curve(TRIAD[600], 'a.csv'), '--spec', 'rs=0 rl=600', '--fr', self.curve(TRIAD[None], 'b.csv'), '--spec', 'rs=0')
         self.assertEqual(rc, 0, o[-1500:]); rows = re.findall(r'(?m)^T2_(?:LM|K|C)\t.*\tUNVERIFIED\t\S+$', o); self.assertEqual(len(rows), 3, o)
-        mp = self.put('t2.tsv', open(mp, encoding='utf-8').read() + '\n'.join(rows) + '\n'); h = self.put('t.net', '.section MAIN 1\nT2 XFMR 1:1 P1_TOP=IN P1_BOTTOM=0V S1_TOP=S S1_BOTTOM=0V\nRL R 1k 1=S 2=0V\n'); csv = os.path.join(self.td, 'p.csv')
+        with open(mp, encoding='utf-8') as f:
+            mp_text = f.read()
+        mp = self.put('t2.tsv', mp_text + '\n'.join(rows) + '\n'); h = self.put('t.net', '.section MAIN 1\nT2 XFMR 1:1 P1_TOP=IN P1_BOTTOM=0V S1_TOP=S S1_BOTTOM=0V\nRL R 1k 1=S 2=0V\n'); csv = os.path.join(self.td, 'p.csv')
         rc, o = self.run_('ac', h, '--map', mp, '--gnd', '0V', '--in', 'IN', '--out', 'S', '--f', '20:30000:400', '--csv', csv); self.assertEqual(rc, 0, o[-600:])
-        d = [tuple(map(float, l.split(',')[:2])) for l in open(csv).read().splitlines() if re.match(r'^\d', l)]; at = lambda f: min(d, key=lambda p: abs(math.log(p[0] / f)))[1]
+        with open(csv) as f:
+            d = [tuple(map(float, l.split(',')[:2])) for l in f.read().splitlines() if re.match(r'^\d', l)]
+        at = lambda f: min(d, key=lambda p: abs(math.log(p[0] / f)))[1]
         for f, w in TRIAD[1000]: self.assertAlmostEqual(at(f) - at(1000), w, delta=0.15, msg=f'{f} Hz')
 
     def test_the_row_says_how_far_the_curve_fixes_the_value(self):

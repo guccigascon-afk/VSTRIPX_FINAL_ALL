@@ -120,9 +120,8 @@ class TestCmdLockGuards(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.mkdtemp(prefix='gmk_prb_lk_')
         os.makedirs(os.path.join(self.td, 'netlist'), exist_ok=True)
-        open(os.path.join(self.td, 'DECISIONS.md'), 'w', encoding='utf-8').write(
-            '## Gate\n- board: MAIN\n\n## Netlist (nguồn duy nhất)\n\n## Block\n'
-        )
+        with open(os.path.join(self.td, 'DECISIONS.md'), 'w', encoding='utf-8') as f:
+            f.write('## Gate\n- board: MAIN\n\n## Netlist (nguồn duy nhất)\n\n## Block\n')
 
     def tearDown(self):
         shutil.rmtree(self.td, ignore_errors=True)
@@ -167,10 +166,12 @@ class TestCmdLockGuards(unittest.TestCase):
     def test_note_text_reaches_the_change_table(self):
         net = '.section MAIN 1\nJ1 EDGE T 1=IN 2=OUT 3=0V\nR1 R %s 1=IN 2=OUT\nR2 R 10k 1=OUT 2=0V\n'
         for name, val, extra in (('R1', '10k', ()), ('R2', '12k', ('--note', 'read twice 7f3a'))):
-            open(os.path.join(self.td, 'netlist', name + '.net'), 'w', encoding='utf-8').write(net % val)
+            with open(os.path.join(self.td, 'netlist', name + '.net'), 'w', encoding='utf-8') as f:
+                f.write(net % val)
             r = self._run(f'netlist/{name}.net', '--name', name, *extra)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        rows = [l for l in open(os.path.join(self.td, 'DECISIONS.md'), encoding='utf-8') if 'R1' in l and '12k' in l]
+        with open(os.path.join(self.td, 'DECISIONS.md'), encoding='utf-8') as f:
+            rows = [l for l in f if 'R1' in l and '12k' in l]
         self.assertTrue(rows and 'read twice 7f3a' in rows[0], rows)
 
 
@@ -184,7 +185,8 @@ class TestSourcesFetchUAAndGuards(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {'GMK_FETCH_UA': ua}), mock.patch.object(gmk_sources, '_http_get', side_effect=fake_get):
             gmk_sources._src_fetch_cmd(td, ['web', 'https://example.com/p', '--quote', 'measured on the bench with a sine of 1 kHz.'])
             ev = os.path.join(td, 'sources', 'ev'); fn = [f for f in os.listdir(ev) if f.endswith('.txt')][0]
-            return seen, open(os.path.join(ev, fn), encoding='utf-8').read()
+            with open(os.path.join(ev, fn), encoding='utf-8') as f:
+                return seen, f.read()
 
     def test_a_changed_user_agent_is_sent_and_written_in_the_evidence(self):
         seen, ev = self._fetch('Custom Browser/9.9')
@@ -296,7 +298,8 @@ class TestSelftestHeavyTests(unittest.TestCase):
     def test_a_test_over_its_time_fails_by_name_and_leaves_the_others(self):
         with tempfile.TemporaryDirectory() as td:
             for f, body in (('test_slow.py', 'import time; print("step 7", flush=True); time.sleep(30)'), ('test_ok.py', 'pass')):
-                open(os.path.join(td, f), 'w', encoding='utf-8').write(body)
+                with open(os.path.join(td, f), 'w', encoding='utf-8') as fh:
+                    fh.write(body)
             with mock.patch.object(gmk_selftest, 'TEST_LIMIT_S', 2, create=True):
                 got = [gmk_selftest._run_one_standalone_test((f, os.path.join(td, f), GMK, td)) for f in ('test_slow.py', 'test_ok.py')]
         self.assertEqual([(f, ok) for f, ok, _ in got], [('test_slow.py', False), ('test_ok.py', True)])
