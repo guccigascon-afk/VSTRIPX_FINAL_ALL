@@ -94,7 +94,8 @@ class TestGmkRun(unittest.TestCase):
 
     def test_freeze_stage_gets_the_ledger(self):
         with tempfile.TemporaryDirectory() as td:
-            open(os.path.join(td, 'DECISIONS.md'), 'w').close()
+            with open(os.path.join(td, 'DECISIONS.md'), 'w'):
+                pass
             r = self._cli(['--root', td, '--from', 'S5', '--decisions', 'nope.md'])
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn('FAIL not found: nope.md', r.stdout)
