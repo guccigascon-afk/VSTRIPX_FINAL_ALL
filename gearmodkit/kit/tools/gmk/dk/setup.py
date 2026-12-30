@@ -35,6 +35,7 @@ def mosfet(ref, val, kind, card, P, el):
     if 'TOX' in card and ('KP' not in card or 'NSUB' in card and not {'VTO', 'GAMMA', 'PHI'} <= set(card)): bad.append('TOX without KP, or TOX and NSUB without VTO GAMMA PHI: ngspice derives them, write them out')
     bad += [f'{q}={p[q]:g} (must be > 0)' for q in ('KP', 'W', 'L', 'PHI', 'N_BD') if not 0 < p[q] < math.inf] + [f'{q}={p[q]:g} (must be >= 0)' for q in ('LAMBDA', 'IS', 'LD', 'RD', 'RS', 'GAMMA', 'CGSO', 'CGDO', 'CGBO') if not 0 <= p[q] < math.inf]
     if not leff > 0: bad.append(f'L={p["L"]:g} is not longer than 2 LD')
+    if not bad and not 0 < p['KP'] * (p['W'] / leff) <= 1e6: bad.append(f'KP W/L = {p["KP"] * (p["W"] / leff):g} A/V2 (must be above 0 and at most 1e6: from 1e8 the C++ solver gives volts beyond the rails, 0 or inf is no transistor)')
     if bad or not math.isfinite(p['VTO']): sys.exit(f'FAIL {ref}: .model {val}: ' + ('; '.join(bad) or 'VTO is not a number'))
     n = {t: P[t] for t in 'DGS'}; b = P.get('B') or P['S']; is_ = p.get('IS_BD', p['IS'])
     for t in 'DS':

@@ -174,7 +174,8 @@ class TestCurveTypesAndAnchor(unittest.TestCase):
                 self.assertIn(f'kind={bad_kind}', err)
 
     def test_anchor_py_flags_mosfet_uppercase(self):
-        anchor_src = open(os.path.join(TOOLS, 'gmk', 'anchor.py'), encoding='utf-8').read()
+        with open(os.path.join(TOOLS, 'gmk', 'anchor.py'), encoding='utf-8') as fh:
+            anchor_src = fh.read()
         m = re.search(r"if t_ in \(([^)]+)\)", anchor_src)
         self.assertIsNotNone(m)
         self.assertIn("'NMOS'", m.group(1))
@@ -354,7 +355,8 @@ class TestFitCurveHandlersAndHardening(unittest.TestCase):
     def test_invariants_loss_linear_no_neg_wrdata_no_fit_pentode(self):
         self.assertEqual(inspect.signature(fit_curve.fit_device).parameters['loss'].default, 'linear')
         self.assertEqual(inspect.signature(fit_curve.fit_triode).parameters['loss'].default, 'linear')
-        src = open(os.path.join(TOOLS, 'fit_curve.py'), encoding='utf-8').read()
+        with open(os.path.join(TOOLS, 'fit_curve.py'), encoding='utf-8') as fh:
+            src = fh.read()
         self.assertIn("'--loss': 'linear'", src)
         self.assertNotIn('wrdata ver_out.txt -i(VC) -i(VB)', src)
         self.assertIn('wrdata ver_out.txt i(VC) i(VB)', src)
