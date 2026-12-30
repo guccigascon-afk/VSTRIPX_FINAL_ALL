@@ -24,7 +24,9 @@ def missing(flags, text): return sorted(flags - set(re.findall(FLAG, text)))
 
 with tempfile.TemporaryDirectory() as t:
     for cmd, (f, funcs, known) in PARSERS.items():
-        src = open(os.path.join(os.path.dirname(GMK), 'gmk', f), encoding='utf-8').read(); acc = accepted(src, funcs)
+        with open(os.path.join(os.path.dirname(GMK), 'gmk', f), encoding='utf-8') as _f:
+            src = _f.read()
+        acc = accepted(src, funcs)
         say(known <= acc, f'{cmd}: the ast scan sees the flags known today', sorted(known - acc))
         for h in ('-h', '--help'):
             r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, cmd, h], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, cwd=t)

@@ -26,7 +26,8 @@ def run(args, cwd):
 
 def _setup(td):
     for n, t in (('c.net', NET), ('models.lib', MODELS), ('map.tsv', MAP)):
-        open(os.path.join(td, n), 'w', encoding='utf-8').write(t)
+        with open(os.path.join(td, n), 'w', encoding='utf-8') as _f:
+            _f.write(t)
     return ['--models', 'models.lib', '--map', 'map.tsv', '--in', 'IN', '--out', 'OUT', '--gnd', '0V', '--config', 'MAIN=', '--name', 'syn']
 
 
