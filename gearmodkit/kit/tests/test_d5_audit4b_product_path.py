@@ -75,52 +75,58 @@ def make_temp_kit(td):
 
 
 def write_audit4b(path, nsha, stamp, cmd_line):
-    open(path, 'w', encoding='utf-8').write(
-        f'# cmd: {cmd_line}\n'
-        f'# netlist netlist/T.net sha256 {nsha}\n'
-        f'{stamp}\n'
-        '=== 4B vs 4A ORACLE (-10 dBu)\n'
-        'Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n'
-        'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
-        'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
-        'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
-        '=> PASS\n'
-        '=== 4B vs 4A ORACLE (0 dBu)\n'
-        'Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n'
-        'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
-        'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
-        'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
-        '=> PASS\n'
-        '=== 4B vs 4A ORACLE (+10 dBu)\n'
-        'Null (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n'
-        'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
-        'H2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
-        'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
-        '=> PASS\n'
-    )
+    with open(path, 'w', encoding='utf-8') as _f:
+        _f.write(
+            f'# cmd: {cmd_line}\n'
+            f'# netlist netlist/T.net sha256 {nsha}\n'
+            f'{stamp}\n'
+            '=== 4B vs 4A ORACLE (-10 dBu)\n'
+            'Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n'
+            'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
+            'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
+            'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
+            '=> PASS\n'
+            '=== 4B vs 4A ORACLE (0 dBu)\n'
+            'Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n'
+            'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
+            'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
+            'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
+            '=> PASS\n'
+            '=== 4B vs 4A ORACLE (+10 dBu)\n'
+            'Null (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n'
+            'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
+            'H2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
+            'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
+            '=> PASS\n'
+        )
 
 
 def make_project(p_dir, tgmk):
     for sub in ('netlist', 'spice', 'source', 'evidence', 'sources/ev'):
         os.makedirs(os.path.join(p_dir, sub), exist_ok=True)
 
-    open(os.path.join(p_dir, 'netlist', 'T.net'), 'w', encoding='utf-8').write(NET)
-    open(os.path.join(p_dir, 'spice', 'models.lib'), 'w', encoding='utf-8').write(MODELS)
-    open(os.path.join(p_dir, 'sync_map.tsv'), 'w', encoding='utf-8').write(
-        '# name\texpr\tsource\tstatus\tvalue\n'
-    )
-    open(os.path.join(p_dir, 'source', 'dut.h'), 'w', encoding='utf-8').write(
-        '// minimal hand-written DSP header for D5 test (board MAIN)\n'
-        'constexpr double R0 = 10000.0;\n'
-    )
+    with open(os.path.join(p_dir, 'netlist', 'T.net'), 'w', encoding='utf-8') as _f:
+        _f.write(NET)
+    with open(os.path.join(p_dir, 'spice', 'models.lib'), 'w', encoding='utf-8') as _f:
+        _f.write(MODELS)
+    with open(os.path.join(p_dir, 'sync_map.tsv'), 'w', encoding='utf-8') as _f:
+        _f.write('# name\texpr\tsource\tstatus\tvalue\n')
+    with open(os.path.join(p_dir, 'source', 'dut.h'), 'w', encoding='utf-8') as _f:
+        _f.write(
+            '// minimal hand-written DSP header for D5 test (board MAIN)\n'
+            'constexpr double R0 = 10000.0;\n'
+        )
     for fn in ('prod1.wav', 'prod2.wav', 'prod3.wav', 'my prod.wav'):
-        open(os.path.join(p_dir, 'evidence', fn), 'wb').write(b'RIFF\x24\x00\x00\x00WAVE')
+        with open(os.path.join(p_dir, 'evidence', fn), 'wb') as _f:
+            _f.write(b'RIFF\x24\x00\x00\x00WAVE')
 
-    open(os.path.join(p_dir, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')   # Gate `schematic:` (required by --release)
-    open(os.path.join(p_dir, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
-        f'sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(p_dir, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
-        's_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n'
-    )
+    with open(os.path.join(p_dir, 'sources', 'sch.txt'), 'w', encoding='utf-8') as _f:
+        _f.write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')   # Gate `schematic:` (required by --release)
+    with open(os.path.join(p_dir, 'sources', 'manifest.tsv'), 'w', encoding='utf-8') as _f:
+        _f.write(
+            f'sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(p_dir, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
+            's_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n'
+        )
     srows = []
     for c_ in ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web'):
         if c_ in ('repo', 'project'):
@@ -137,49 +143,50 @@ def make_project(p_dir, tgmk):
             tl_ = 'kit-fetch'
             from gmk.sources import _ledger_add; _ledger_add(p_dir, f'S_{c_}', 'd5', hashlib.sha256(bd_.encode('utf-8')).hexdigest())      # as `sources fetch` does
         fp_ = os.path.join(p_dir, 'sources', 'ev', f'{c_}.txt')
-        open(fp_, 'wb').write(ev_)
+        with open(fp_, 'wb') as _f:
+            _f.write(ev_)
         srows.append('\t'.join([
             f'S_{c_}', c_, 'd5', 'OPENED', '2026-12-07',
             f'sources/ev/{c_}.txt', hashlib.sha256(ev_).hexdigest(), 'FOUND', f'tool={tl_}',
         ]))
-    open(os.path.join(p_dir, 'sources', 'search_log.tsv'), 'w', encoding='utf-8').write(
-        '\n'.join(srows) + '\n'
-    )
+    with open(os.path.join(p_dir, 'sources', 'search_log.tsv'), 'w', encoding='utf-8') as _f:
+        _f.write('\n'.join(srows) + '\n')
 
     dec_p = os.path.join(p_dir, 'DECISIONS.md')
-    open(dec_p, 'w', encoding='utf-8').write(
-        '# D5 Test — DECISIONS\n\n'
-        '## Gate\n'
-        '- board: MAIN\n'
-        '- map: sync_map.tsv\n'
-        '- lib: spice/models.lib\n'
-        '- sources: sources/manifest.tsv\n'
-        '- schematic: sch\n'
-        '- dsp: source/dut.h@MAIN\n'
-        '- dsp_src: source/*\n\n'
-        '## Đích và cách đo\n'
-        '- Tham chiếu: test fixture\n'
-        '- Sound brief: test fixture\n\n'
-        '## Netlist (nguồn duy nhất)\n'
-        '| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n'
-        '## Block\n'
-    )
+    with open(dec_p, 'w', encoding='utf-8') as _f:
+        _f.write(
+            '# D5 Test — DECISIONS\n\n'
+            '## Gate\n'
+            '- board: MAIN\n'
+            '- map: sync_map.tsv\n'
+            '- lib: spice/models.lib\n'
+            '- sources: sources/manifest.tsv\n'
+            '- schematic: sch\n'
+            '- dsp: source/dut.h@MAIN\n'
+            '- dsp_src: source/*\n\n'
+            '## Đích và cách đo\n'
+            '- Tham chiếu: test fixture\n'
+            '- Sound brief: test fixture\n\n'
+            '## Netlist (nguồn duy nhất)\n'
+            '| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n'
+            '## Block\n'
+        )
     rlk = run_gmk(tgmk, p_dir, 'lock', 'netlist/T.net', '--name', 'R1', '--root', '.')
     assert rlk.returncode == 0, f'lock failed:\n{rlk.stdout}\n{rlk.stderr}'
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(p_dir, 'netlist/T.net')
     nsha = gm.sha(os.path.join(p_dir, 'netlist', 'T.net'), 8)
     stamp = gm.dsp_stamp_line(p_dir)
 
-    open(os.path.join(p_dir, 'verify_cpp_t.txt'), 'w', encoding='utf-8').write(
-        f'# netlist netlist/T.net sha256 {nsha}\n'
-        f'{stamp}\n'
-        'compile : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)\n'
-        'MAIN : null -180.00 dB (PASS <= -120 dB) | dc 0.0e+00 V (PASS <= 1e-4)\n'
-        'oracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n'
-    )
-    open(os.path.join(p_dir, 'cpu_t.txt'), 'w', encoding='utf-8').write(
-        stamp + '\nCPU 120.0 ns/spl PASS\n'
-    )
+    with open(os.path.join(p_dir, 'verify_cpp_t.txt'), 'w', encoding='utf-8') as _f:
+        _f.write(
+            f'# netlist netlist/T.net sha256 {nsha}\n'
+            f'{stamp}\n'
+            'compile : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)\n'
+            'MAIN : null -180.00 dB (PASS <= -120 dB) | dc 0.0e+00 V (PASS <= 1e-4)\n'
+            'oracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n'
+        )
+    with open(os.path.join(p_dir, 'cpu_t.txt'), 'w', encoding='utf-8') as _f:
+        _f.write(stamp + '\nCPU 120.0 ns/spl PASS\n')
     with open(dec_p, 'a', encoding='utf-8') as f:
         f.write(
             '\n### Block 1 — PASS\n'
@@ -208,7 +215,8 @@ def main():
 
         # Create real outside WAV files for symlink and freeze tests
         outside_wav = os.path.join(td, 'outside.wav')
-        open(outside_wav, 'wb').write(b'RIFF\x24\x00\x00\x00WAVE')
+        with open(outside_wav, 'wb') as _f:
+            _f.write(b'RIFF\x24\x00\x00\x00WAVE')
         tmp_wav_fd, tmp_wav = tempfile.mkstemp(prefix='gmk_d5_tmp_', suffix='.wav', dir='/tmp')
         try:
             os.write(tmp_wav_fd, b'RIFF\x24\x00\x00\x00WAVE')

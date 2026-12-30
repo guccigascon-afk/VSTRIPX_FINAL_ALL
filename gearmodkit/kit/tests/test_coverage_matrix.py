@@ -6,7 +6,7 @@ Cells turned from silent into FAIL/WARN here (each case carries reason=):
   E  `dk emit` without --config wrote an empty model (M=0, NV=0, rc 0)
   A  `audit-4b` guard for unmodelled parts in the Oracle was dead code (it read an attribute that does not exist)
   V  `check`: VERIFIED on a class with no curve-check channel (subckt) or missing curve evidence (OPTO/VCA/OTA/OPAMP/MOSFET)
-  M  MOSFET: spice emitted it, dk refused it, nothing said the class has no dk/C++ model and no curve-check kind
+  M  MOSFET: spice said the class has no dk/C++ model and no curve-check kind after it had both
   O  op-amp with no .model OPAMP and no .subckt in the lib ran on generic A0/GBW without a word
 Usage: python3 -I kit/tests/test_coverage_matrix.py <path/to/gmk.py>"""
 import os, re, shutil, subprocess, sys, tempfile, wave
@@ -138,8 +138,7 @@ try:
     # M: MOSFET is now modelled in dk (Wave 3) -------------------------------------------------------------------------------------------------------
     mos = w("mos.net", ".section MAIN 1\nRIN R 1k 1=IN 2=G\nRG R 1M 1=G 2=0V\nM1 NMOS MOK D=D G=G S=S\nRD R 4k7 1=VCC 2=D\nRS R 1k 1=S 2=0V\nRL R 10k 1=D 2=0V\n")
     (_, rc_d, o_d), (_, rc_s, o_s) = both(mos)
-    need("M1 MOSFET in spice -> WARN spice-only (rc 0: ngspice does simulate it)", rc_s == 0 and "WARN" in o_s and "M1" in o_s and "spice-only" in o_s,
-         "ran with only `models not VERIFIED`: nothing said dk/C++/curve-check do not exist for this class", o_s)
+    need("M1 MOSFET in spice -> no spice-only WARN (dk, C++ and curve-check have the class)", rc_s == 0 and "spice-only" not in o_s, "the note was older than kind 11", o_s)
     need("M2 MOSFET in dk -> PASS op converged (Wave 3 MOSFET kind==11)", rc_d == 0 and "op converged" in o_d, "Wave 3 dk MOSFET support", o_d)
 
     # O: op-amp with no model in the lib ------------------------------------------------------------------------------------------------------------

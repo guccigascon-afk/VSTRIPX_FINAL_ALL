@@ -314,8 +314,9 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis, overrides
                       f'D{ref}_BE {n(P["B"])} {n(P["E"])} {ref}_BE' if kd_ == 'npn' else f'D{ref}_BE {n(P["E"])} {n(P["B"])} {ref}_BE']
         elif typ in ('NJF', 'PJF', 'JFET', 'NMOS', 'PMOS') and {'D', 'G', 'S'} <= set(P):
             if val.upper() not in mods: missing.append(f'{ref} .model {val}')
-            if typ in ('NMOS', 'PMOS'): notes.append(f'WARN {ref} {val}: MOSFET is spice-only (no dk/C++ model, no curve-check kind): the DSP path refuses it')
-            L.append(f'{"J" if "J" in typ else "M"}{ref} {n(P["D"])} {n(P["G"])} {n(P["S"])}' + ('' if 'J' in typ else f' {n(P["S"])}') + f' {val}')
+            c_ = cards.get(val.upper(), ('', {}))[1] if 'J' not in typ else {}
+            if c_.get('IS_BD', c_.get('IS', 1e-14)) != c_.get('IS', 1e-14) or c_.get('N_BD', 1.0) != 1.0: notes.append(f'WARN {ref} {val}: IS_BD, N_BD are names of the kit; ngspice runs the body diode with IS={c_.get("IS", 1e-14):g}, N=1. Write IS instead')
+            L.append(f'{"J" if "J" in typ else "M"}{ref} {n(P["D"])} {n(P["G"])} {n(P["S"])}' + ('' if 'J' in typ else f' {n(P.get("B") or P["S"])}') + f' {val}' + ''.join(f' {q}={c_[q]:g}' for q in ('W', 'L') if q in c_))
         elif typ in ('D', 'DIODE', 'ZENER', 'LED') and {'A', 'K'} <= set(P):
             if val.upper() not in mods: missing.append(f'{ref} .model {val}')
             cd_ = cards.get(val.upper(), (None, {}))[1]

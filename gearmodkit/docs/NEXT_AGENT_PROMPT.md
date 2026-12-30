@@ -1,18 +1,17 @@
-# NEXT_AGENT_PROMPT — Gear Mod Kit (`v0.16.32`, 100% NO-CLAUDE, FULL OPERATION)
-LEASE: `gearmodkit/kit/MANIFEST`, `gearmodkit/kit/dk_rt/gmk_dk_runtime.h` (auto-rebuilt by `.github/workflows/manifest.yml` — NEVER push manually), `gearmodkit/kit/tools/gmk/selftest.py`.
+# NEXT_AGENT_PROMPT — Gear Mod Kit (`v0.16.32`, 4-Lane Flow-Like-Water OS)
+LEASE: `gearmodkit/kit/MANIFEST`, `gearmodkit/kit/templates/gmk_dk_runtime.h` (auto-rebuilt by `.github/workflows/manifest.yml` — NEVER push manually via MCP), `gearmodkit/kit/tools/gmk/selftest.py`.
 
-## State of Record
-- **Repo/Branch:** `guccigascon-afk/VSTRIPX_FINAL_ALL` · `feat/v1-kit-and-vstripx` · Bus: **Issue `#62`** (`<!-- GMK_STATE_V1 -->`) · Zero-Drop Ledger: **`ops/ZERO_DROP_MASTER_LEDGER.md`** (45 rows, `S1`–`S14`).
-- **Mode:** **100% NO-CLAUDE AUTONOMOUS** (Claude OFF — zero `[TO:CLAUDE]` tags). **3 Hubs:** Board2b (`:00`/`:30` audit/merge), Factory Swarm (`:15`), Antigravity (local `git` for `>100 KB`, `.github/workflows/*`, C++/DSP).
-- **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`).
-- **Done:** Gate 1 & 2 (`PR #83`–`#106` incl. `EC2` `#106`, `EC3` `#102`, `manifest.yml` `#100`) + **`PR #108`** (`S6a` EC7 harvest) **MERGED**.
+## State of Record (`2026-12-30 14:55 NZDT`)
+- **Charter (Read First):** **`ops/CONTROL_TOWER.md`** (`< 60` lines — single source of truth; NEVER trust stale Issue `#62` header checklists).
+- **Repo/Branch:** `guccigascon-afk/VSTRIPX_FINAL_ALL` · `feat/v1-kit-and-vstripx` @ `31fce1648b02a1f65ba5148b2f3b7abad1944f46` (`54 PRs merged`, `VERSION 0.16.32`) · Bus: **Issue `#62`**.
+- **Already Completed (DO NOT RE-DO):** **SSL 4000 G-Bus Blind Exam PASSED & FROZEN** (`PR #95` R3 + `PR #103` R4 `freeze 7/7`, `anchor 19/19`, `pluginval 10` + `#170` `kit/models/ssl_gbus_closed_loop.lib`); `M3a` core (`#166`, `#173` Chan `kind==12` `0x1FFFu`, `#174` `gmk_shared_os.h`); `M3b` (`#159`, `#163`); `W15/W16` (`#168`, `#169` AST ratchet, `#171`, `#172`). `s13a_schur_complement` **FALSIFIED** (4–25x slower).
 
-## Active Queue (`S1`–`S14`, Disjoint `locked_paths`)
-- **PR `#109` (`S7`, Antigravity)** & **PR `#110` (`S8a`, Antigravity):** Content `[AUDIT-GO]` (`D-04` 21/21 verified in `#109`), awaiting final `selftest` CI GREEN -> Board2b squash-merge.
-- **Factory (`:15`):** `S6b` (push local `a8221761` `EC4` `21eb4a2e`, do NOT open duplicate `S8a`), `S8b` (`57 TODO` + `28 SKIM` -> `0/0` after `#110`), `S9a`/`S9b` (`Batch 6` + `EC6` + `EF86` + 6 S5 tools), `S12a` (`6AS6 pin 7`).
-- **Antigravity (`T4` / `S1` / `S10`–`S14`):** `S1` (`gearmodkit/kit/tools/gmk/selftest.py` diff `200ac139`), `S10` (`rd/carbon-1176-w2-ready`: `01a09d3c` + `resetStatesToDC()` + nonlinear `Q8` -> replace/close `PR #71`), `S11a/b/c` (3 EC7 runtime defects), `S12b/c` (`Hypothesis` non-pytest + `CURVE_TYPES` `OPAMP`/`MOSFET`), `S13a/b/c` (`Schur`/`Chan`/`MOSFET` `dk`), `S14` (`.github/workflows/ledger-sync.yml`).
+## True Remaining Critical Path (Before `T8` Unfreeze `gmk-gears`)
+1. **Merge Open PRs (0% overlap):** `PR #175` (`AG-P6` MOSFET `f5818c5f`, 0 code blockers, awaiting `selftest`) + `PR #176`–`#179` (`W17-T1a..d`, all 4 `[AUDIT-GO]`, 234 bare `open()` -> 0, ratchet `133->119`, awaiting CI).
+2. **Lane A (Claude):** Rebase & open `AG-P4` (`feat/ag-p4-thermal @ 1d34fd02`, 3 real `--temp` bugs; 6-file rebase after `#175`) -> unblock **`1176LN` (`PR #71` @ `124a57dd`)**: sync `2N3707_LOW` (`#165`) + `tp_map.tsv:6,10`, re-emit `ua1176_dk.h` with `#142` AVX2 `col20`, measure `Q8` live CPU `<= 95%`, clear `hph.txt` -> Owner `--approvals` -> unlock `T8`.
+3. **Lane D (Antigravity):** Promote the last **2** `rd/` items to `kit/` (`w12_rude_tube_stale_state` `reset()` guard + `w8_discrete_preamp_squeeze` AVX2 packing only) + `1176LN` `PROXY` evidence cleanup.
+4. **Lane B (Factory `:15`) & Lane C (Board 3a `:00`/`:30`):** Burn down remaining `_LEGACY_BARE_OPEN_CAPS` (`s1_ready.py:10`); rotate Bus `#62` (`>220` comments) and prune 4 dead branches (`docs/aide-sync-ops-3fb7097a`, `feat/w6-t1-usedamp-newton`, `wip/blind-rooms`, `wip/part-cpu`).
 
-## Hard Guardrails (Lines 26–28)
-- NEVER touch `main`, `PR #2`, `wip/n7-average`, `PR #69`, `PR #71` directly, frozen `gmk-gears`, `.github/workflows/*` via MCP (`403`), or manually push `gmk_dk_runtime.h`.
-- `0 pytest`, `0` banned binaries (`.wav/.vst3/.so/.dll/.exe`), `0` banned tools (`pedalboard`, `Eigen`, `lmfit`, `optuna`, `auraloss`, `visqol`, `Browserbase MCP`, `aliasingMeasurement`, `apify--rag-web-browser`, `pcbparts-mcp` vintage tubes, `SymPy`, `jafit`, `lcapy`, `PHSI`).
-- Raw-log iron law: every claim requires exact commit SHA, `rc=0`, and post-push SHA-256 / `0 B` diff verification.
+## Hard Guardrails
+- NEVER touch `main`, `PR #2`, `wip/n7-average`, `PR #69`, `gmk-gears`, `.github/workflows/*` via MCP (`403`), or `AGENT_ERRORS.md` (excluded from Board/Aide ops scope).
+- `MAX_ZIP <= 5_000_000 B`, stdlib `unittest` only (`0 pytest`, end with `unittest.main(argv=[sys.argv[0]])`), `0` banned binaries/14 tools, Windows MSVC portability, `[FREEZE:LA2A-PULTEC]`, zero self-merge, Anti-False-Done end-to-end verification.

@@ -8,8 +8,10 @@ G = os.path.abspath(sys.argv[1]); fails = []
 def chk(n, ok):
     if not ok: fails.append(n)
 t = tempfile.mkdtemp()
-open(t + '/f.net', 'w').write('# follower\n.section MAIN 1\nU1 OPA2134 OPA2134 1=OUT 2=OUT 3=IN 4=V- 5=0V 6=0V 7=NC 8=V+\nR1 R 100k 1=OUT 2=0V\n')
-open(t + '/map.tsv', 'w').write('V+\t-\trails\tsố đo hãng\t15\nV-\t-\trails\tsố đo hãng\t-15\n')
+with open(t + '/f.net', 'w') as f:
+    f.write('# follower\n.section MAIN 1\nU1 OPA2134 OPA2134 1=OUT 2=OUT 3=IN 4=V- 5=0V 6=0V 7=NC 8=V+\nR1 R 100k 1=OUT 2=0V\n')
+with open(t + '/map.tsv', 'w') as f:
+    f.write('V+\t-\trails\tsố đo hãng\t15\nV-\t-\trails\tsố đo hãng\t-15\n')
 def run(*a):
     r = subprocess.run([sys.executable, '-I', G, *a], capture_output=True, text=True, cwd=t, timeout=180); return r.returncode, r.stdout + r.stderr
 def rows(o): return {float(l.split(',')[0]): [float(x) for x in l.split(',')[1:]] for l in o.splitlines() if re.match(r'^-?\d', l)}   # [out_dbu, gain, h2..h7]
@@ -23,8 +25,10 @@ if set(a) == set(b) == {10.0, 22.0, 26.0}:
     chk('26 dBu hard clip: out dk %.2f vs spice %.2f within 0.5 dB' % (a[26][0], b[26][0]), abs(a[26][0] - b[26][0]) < 0.5)
     chk('26 dBu hard clip: h3 dk %.2f vs spice %.2f within 1.5 dB' % (a[26][3], b[26][3]), abs(a[26][3] - b[26][3]) < 1.5)
 # 1.6a: extensible op-amp registry via .lib (no edits to core.py OPAMP1/OPAMP2)
-open(t + '/lt1206.lib', 'w').write('* gmk: UNVERIFIED src=test range="test"\n.MODEL LT1206 OPAMP (A0=1e5 GBW=60e6 VHR=2.0 SR=900e6)\n')
-open(t + '/lt1206.net', 'w').write('# LT1206 follower\n.section MAIN 1\nU1 LT1206 LT1206 2=OUT 3=IN 4=V- 6=OUT 7=V+\nR1 R 100k 1=OUT 2=0V\n')
+with open(t + '/lt1206.lib', 'w') as f:
+    f.write('* gmk: UNVERIFIED src=test range="test"\n.MODEL LT1206 OPAMP (A0=1e5 GBW=60e6 VHR=2.0 SR=900e6)\n')
+with open(t + '/lt1206.net', 'w') as f:
+    f.write('# LT1206 follower\n.section MAIN 1\nU1 LT1206 LT1206 2=OUT 3=IN 4=V- 6=OUT 7=V+\nR1 R 100k 1=OUT 2=0V\n')
 rc_ac, o_ac = run('ac', 'lt1206.net', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,V+,V-', '--models', 'lt1206.lib')
 chk('1.6a ac --models recognises LT1206 (rc=%d)' % rc_ac, rc_ac == 0 and '1 kHz' in o_ac and 'OPAMP1/OPAMP2' not in o_ac)
 rc_ac_cli, o_ac_cli = run('ac', 'lt1206.net', '--in', 'IN', '--out', 'OUT', '--gnd', '0V,V+,V-', '--opamp', 'LT1206:1')
@@ -44,17 +48,18 @@ chk('C3 spice deck --opamp LT1206:1 recognises LT1206 (rc=%d)' % rc_sp_cli, rc_s
 sys.path.insert(0, os.path.dirname(G))
 import gmk.core as gcore
 ml_lib = t + '/ml_opamp.lib'
-open(ml_lib, 'w').write(
-    '* gmk: UNVERIFIED src=test\n'
-    '.MODEL MLDUAL OPAMP (A0=1e5 GBW=10e6\n'
-    '+ DUAL=1)\n'
-    '.MODEL MLHALF OPAMP (A0=1e5\n'
-    '+ HALVES=2)\n'
-    '.MODEL MLQUAD OPAMP (A0=1e5\n'
-    '+ QUAD=1)\n'
-    '.MODEL MLQ4 OPAMP (A0=1e5\n'
-    '+ HALVES=4)\n'
-)
+with open(ml_lib, 'w') as f:
+    f.write(
+        '* gmk: UNVERIFIED src=test\n'
+        '.MODEL MLDUAL OPAMP (A0=1e5 GBW=10e6\n'
+        '+ DUAL=1)\n'
+        '.MODEL MLHALF OPAMP (A0=1e5\n'
+        '+ HALVES=2)\n'
+        '.MODEL MLQUAD OPAMP (A0=1e5\n'
+        '+ QUAD=1)\n'
+        '.MODEL MLQ4 OPAMP (A0=1e5\n'
+        '+ HALVES=4)\n'
+    )
 gcore.register_opamps_from_lib(ml_lib)
 chk('C2 multi-line + DUAL=1 registers MLDUAL in OPAMP2', 'MLDUAL' in gcore.OPAMP2 and 'MLDUAL' not in gcore.OPAMP1)
 chk('C2 multi-line + HALVES=2 registers MLHALF in OPAMP2', 'MLHALF' in gcore.OPAMP2 and 'MLHALF' not in gcore.OPAMP1)
@@ -75,7 +80,8 @@ try:
     chk('H2 register_opamp overrides built-in NE5534 to dual', 'NE5534' in gcore.OPAMP2 and 'NE5534' not in gcore.OPAMP1)
     gcore.register_opamp('NE5534', dual=False)
     ov_lib = t + '/ov_ne5534.lib'
-    open(ov_lib, 'w').write('.MODEL NE5534 OPAMP (A0=1e5\n+ DUAL=1)\n')
+    with open(ov_lib, 'w') as f:
+        f.write('.MODEL NE5534 OPAMP (A0=1e5\n+ DUAL=1)\n')
     gcore.register_opamps_from_lib(ov_lib)
     chk('H2 lib DUAL=1 overrides built-in NE5534 to dual', 'NE5534' in gcore.OPAMP2 and 'NE5534' not in gcore.OPAMP1)
 finally:

@@ -17,6 +17,16 @@ def chk(name, cond, extra=''):
         fails.append(f'{name} ({extra})' if extra else name)
 
 
+def _r(p, encoding='utf-8'):
+    with open(p, encoding=encoding) as _f:
+        return _f.read()
+
+
+def _w(p, data, encoding='utf-8'):
+    with open(p, 'w', encoding=encoding) as _f:
+        _f.write(data)
+
+
 def run_gmk(*args, cwd=None):
     r = subprocess.run(
         [sys.executable, '-X', 'utf8', '-I', GMK, *args],
@@ -42,7 +52,7 @@ try:
 
     # 2. Fill S0 fields (Đích và cách đo + Bản đồ linh hồn) -> S0 PASS, S1 FAIL
     dec_p = os.path.join(proj, 'DECISIONS.md')
-    dec = open(dec_p, encoding='utf-8').read()
+    dec = _r(dec_p)
     dec = (
         dec.replace('<capture / spec / plot: file hoặc manual, trang>', 'Manual p.4: 1 kHz THD 0.1%')
         .replace('<5 dòng, máy phải làm gì với âm nhạc>', 'Warm clean buffer with subtle 2nd harmonic saturation.')
@@ -54,7 +64,7 @@ try:
         .replace('<Lm, lõi, THD@LF>', '1N4148 Vf')
         .replace('<manual/review, trang>', 'Bench p.4')
     )
-    open(dec_p, 'w', encoding='utf-8').write(dec)
+    _w(dec_p, dec)
 
     rc, o, e = run_gmk('stage', 'check', 'S0', '--root', proj, '--json')
     chk('stage check S0 passes once Sound brief + Soul map filled', rc == 0, o + e)
@@ -63,16 +73,16 @@ try:
 
     # 4. Lock golden netlist R1 + fill Gap map & Gap -> S1 PASS
     net1 = os.path.join(proj, 'netlist', 'DEMO_R1.net')
-    open(net1, 'w', encoding='utf-8').write(
+    _w(net1,
         '.section MAIN 1\nJ1 JACK - TIP=IN SLEEVE=0V\nR1 R 1k 1=IN 2=OUT\nR2 R 10k 1=OUT 2=0V\nJ2 JACK - TIP=OUT SLEEVE=0V\n'
     )
     rc, o, e = run_gmk('lock', 'netlist/DEMO_R1.net', '--root', proj)
     chk('lock R1 golden netlist', rc == 0, o + e)
-    open(os.path.join(proj, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')
+    _w(os.path.join(proj, 'sources', 'sch.txt'), 'test drawing, sheet 1: the circuit of this test, drawn by hand\n')
     rc, o, e = run_gmk('sources', 'add', 'sch', 'sources/sch.txt', '--page', 'p.1', '--drawing', '--root', proj)      # Gate `schematic:` (required by S1)
     chk('sources add the drawing', rc == 0, o + e)
 
-    dec = open(dec_p, encoding='utf-8').read()
+    dec = _r(dec_p)
     dec = re.sub(r'^- schematic: <.*>$', '- schematic: sch', dec, flags=re.M)
     dec = (
         dec.replace('<khối>', 'Buffer')
@@ -91,7 +101,7 @@ try:
         .replace('<ngày>', '2026-12-09')
         .replace('<hành vi nghe hoặc sai lệch truy về mạch>', 'none')
     )
-    open(dec_p, 'w', encoding='utf-8').write(dec)
+    _w(dec_p, dec)
 
     rc, o, _ = run_gmk('stage', 'check', 'S1', '--root', proj)
     chk('stage check S1 names bom-diff, netgen and op-compare while they are missing', rc == 1 and all(f'{k} missing' in o for k in ('bom-diff', 'netgen', 'op-compare')), o)
@@ -103,7 +113,7 @@ try:
 
     # 5. Lock R2 mod block, fill block cells + cite ear_pad.txt -> S2 PASS
     net2 = os.path.join(proj, 'netlist', 'DEMO_R2.net')
-    open(net2, 'w', encoding='utf-8').write(
+    _w(net2,
         '.section MAIN 1\nJ1 JACK - TIP=IN SLEEVE=0V\nR1 R 1k 1=IN 2=OUT\nR2 R 4k7 1=OUT 2=0V\nJ2 JACK - TIP=OUT SLEEVE=0V\n'
     )
     rc, o, e = run_gmk('lock', 'netlist/DEMO_R2.net', '--root', proj)
@@ -111,10 +121,10 @@ try:
 
     nl2 = json.loads(run_gmk('stage', '--root', proj, '--json')[1]).get('netlist')
     sha2 = nl2['sha'] if nl2 else '00000000'
-    open(os.path.join(proj, 'results', 'ear_pad.txt'), 'w', encoding='utf-8').write(
+    _w(os.path.join(proj, 'results', 'ear_pad.txt'),
         '# netlist DEMO_R2.net sha256 ' + sha2 + '\n=> GHI: pad -6 dB\n'
     )
-    dec = open(dec_p, encoding='utf-8').read()
+    dec = _r(dec_p)
     dec = (
         dec.replace('<block>', 'Output pad')
         .replace('<PASS / FAIL / GAP / THEORY>', 'PASS')
@@ -122,7 +132,7 @@ try:
         .replace('<verdict ear so với Đích + file kết quả>', 'PASS results/ear_pad.txt')
         .replace('<…>', 'none')
     )
-    open(dec_p, 'w', encoding='utf-8').write(dec)
+    _w(dec_p, dec)
 
     rc, o, e = run_gmk('stage', 'check', 'S2', '--root', proj, '--json')
     chk('stage check S2 passes after block mod + ear file', rc == 0, o + e)
@@ -132,11 +142,11 @@ try:
     # 7f. stage: '< -60 dB ... > +20 dBu' not false-positive hole, and ## Gap holes caught even after ## Gap map
     p_gap = os.path.join(tmp, 'GapProj')
     run_gmk('init', p_gap, '--name', 'GapGear', '--code', 'Gp01', '--no-study')
-    open(os.path.join(p_gap, 'netlist', 'GP_R1.net'), 'w', encoding='utf-8').write(
+    _w(os.path.join(p_gap, 'netlist', 'GP_R1.net'),
         '.section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 10k 1=OUT 2=0V\n'
     )
     run_gmk('lock', 'netlist/GP_R1.net', '--root', p_gap)
-    d_gap = open(os.path.join(p_gap, 'DECISIONS.md'), encoding='utf-8').read()
+    d_gap = _r(os.path.join(p_gap, 'DECISIONS.md'))
     d_gap = d_gap.replace('<5 dòng, máy phải làm gì với âm nhạc>', 'noise floor < -60 dB, headroom > +20 dBu, THD<0.1% @1k, Zin>10k, ref <https://example.com/manual.pdf>')
     d_gap = (
         d_gap.replace('<capture / spec / plot: file hoặc manual, trang>', 'Manual p.1')
@@ -150,7 +160,7 @@ try:
         .replace('<block>', 'Core').replace('<lý do>', 'first')
     )
     # Leave ## Gap table still holding <...> placeholders!
-    open(os.path.join(p_gap, 'DECISIONS.md'), 'w', encoding='utf-8').write(d_gap)
+    _w(os.path.join(p_gap, 'DECISIONS.md'), d_gap)
     rc_s0, o_s0, _ = run_gmk('stage', 'check', 'S0', '--root', p_gap)
     chk('stage S0 allows < -60 dB and > +20 dBu in prose', rc_s0 == 0, o_s0)
     # 0.15.2: autolink + glued comparisons are not holes; template placeholders (incl. digit-first `<5 dòng, …>`) still are
@@ -168,30 +178,30 @@ try:
     chk('_holes ignores <node> inside inline backtick code', _holes('dùng `SWITCH MID=<node>` và `gmk.py lock netlist/<MÁY>_R1.net`') == [])
     chk('_holes ignores <...> inside fenced code block', _holes('```\n<node> <id>\n```\nok') == [])
     # 8b. gate check ignores `SWITCH MID=<node>` in last block
-    dec2 = open(dec_p, encoding='utf-8').read()
+    dec2 = _r(dec_p)
     dec2 = dec2.replace('Target pad -6 dB, Bench p.4', 'Target pad -6 dB using `SWITCH MID=<node>`, Bench p.4')
-    open(dec_p, 'w', encoding='utf-8').write(dec2)
+    _w(dec_p, dec2)
     rc_chk, o_chk, _ = run_gmk('check', '--root', proj)
     chk('gmk check ignores <node> inside backtick code in last block', 'ô chưa điền' not in o_chk, o_chk)
     # 8c. stage check S2 PASSes on ear(pre, post) => SỬA (mod audible), but FAILs on ear(post, target) => SỬA and headerless ear => SỬA
-    open(os.path.join(proj, 'results', 'ear_pad.txt'), 'w', encoding='utf-8').write(
+    _w(os.path.join(proj, 'results', 'ear_pad.txt'),
         '# gmk 0.16.31 ear | A results/pre_ac.csv | B results/post_ac.csv\nGain/FR rộng băng 6.0 @ 1000 Hz SỬA\n=> SỬA\n'
     )
     rc_s2_mod, o_s2_mod, _ = run_gmk('stage', 'check', 'S2', '--root', proj)
     chk('stage check S2 allows ear(pre, post) => SỬA', rc_s2_mod == 0, o_s2_mod)
-    open(os.path.join(proj, 'results', 'ear_pad.txt'), 'w', encoding='utf-8').write(
+    _w(os.path.join(proj, 'results', 'ear_pad.txt'),
         '# gmk 0.16.31 ear | A results/post_ac.csv | B sources/target_ac.csv\nGain/FR rộng băng 6.0 @ 1000 Hz SỬA\n=> SỬA\n'
     )
     rc_s2_tgt, o_s2_tgt, _ = run_gmk('stage', 'check', 'S2', '--root', proj)
     chk('stage check S2 still FAILs on ear(post, target) => SỬA', rc_s2_tgt == 1 and 'chưa xử lý' in o_s2_tgt, o_s2_tgt)
-    open(os.path.join(proj, 'results', 'ear_pad.txt'), 'w', encoding='utf-8').write(
+    _w(os.path.join(proj, 'results', 'ear_pad.txt'),
         '# netlist DEMO_R2.net sha256 ' + sha2 + '\n=> SỬA\n'
     )
     rc_s2_raw, o_s2_raw, _ = run_gmk('stage', 'check', 'S2', '--root', proj)
     chk('stage check S2 still FAILs on headerless ear => SỬA', rc_s2_raw == 1 and 'chưa xử lý' in o_s2_raw, o_s2_raw)
     # 8d. audit-diff surfaces ngspice/dk stderr on failure instead of swallowing it
     bad_net = os.path.join(tmp, 'bad.net')
-    open(bad_net, 'w', encoding='utf-8').write('.section MAIN 1\nV1 TRIODE MISSING_MODEL P=OUT G=IN K=0V\n')
+    _w(bad_net, '.section MAIN 1\nV1 TRIODE MISSING_MODEL P=OUT G=IN K=0V\n')
     rc_ad, o_ad, e_ad = run_gmk('audit-diff', bad_net, '--in', 'IN', '--out', 'OUT')
     chk('audit-diff surfaces stderr when dk/spice fails', rc_ad != 0 and ('[dk op]' in o_ad or '[spice op]' in o_ad or '[dk thd]' in o_ad or '[spice thd]' in o_ad), o_ad + e_ad)
 

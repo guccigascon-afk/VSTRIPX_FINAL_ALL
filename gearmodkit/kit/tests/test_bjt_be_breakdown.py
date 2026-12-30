@@ -38,7 +38,8 @@ def run(*a):
 
 
 def ng(text, name):
-    open(P(name), 'w').write(text)
+    with open(P(name), 'w') as f:
+        f.write(text)
     r = subprocess.run([ngspice_bin(), '-b', name], capture_output=True, text=True, errors='replace', cwd=td, timeout=300)
     f = P(name[:-4] + '.txt')
     if not os.path.exists(f): sys.exit('FAIL ngspice: ' + (r.stdout + r.stderr)[-600:])
@@ -51,11 +52,16 @@ for pol, typ, rail in (('N', 'NPN', 'VCC'), ('P', 'PNP', 'VCC')):
                 f'C2 C 47u 1=E 2=0V\nR5 R 1k 1=C 2=OUT\nR6 R 100k 1=OUT 2=0V\nQ1 {typ} QT B=B C=C E=E\n')
 MAPV = {'N': 24, 'P': -24}
 for pol in 'NP':
-    open(P(pol + '.net'), 'w').write(NET[pol]); open(P(pol + '.tsv'), 'w').write(f'VCC\t-\tfixture rail\thãng\t{MAPV[pol]}\n')
+    with open(P(pol + '.net'), 'w') as f:
+        f.write(NET[pol])
+    with open(P(pol + '.tsv'), 'w') as f:
+        f.write(f'VCC\t-\tfixture rail\thãng\t{MAPV[pol]}\n')
     kind = {'N': 'npn', 'P': 'pnp'}[pol]
     for tag, extra in (('bd', RES + BD), ('off', RES), ('zero', RES + ' VBBE=0')):
-        open(P(f'{pol}{tag}.lib'), 'w').write(f'* gmk: UNVERIFIED src=KIT1\n.MODEL QT {kind} ({BASE}{extra})\n')
-    open(P(pol + 'dc.lib'), 'w').write(f'* gmk: UNVERIFIED src=KIT1\n.MODEL QT {kind} ({BASE}{BD})\n')
+        with open(P(f'{pol}{tag}.lib'), 'w') as f:
+            f.write(f'* gmk: UNVERIFIED src=KIT1\n.MODEL QT {kind} ({BASE}{extra})\n')
+    with open(P(pol + 'dc.lib'), 'w') as f:
+        f.write(f'* gmk: UNVERIFIED src=KIT1\n.MODEL QT {kind} ({BASE}{BD})\n')
 
 # ---- C++ side: device sweep (vbe vbc -> Ic Ib) and burst render
 SRC = r'''#include <cstdio>
@@ -88,11 +94,13 @@ def build(pol, tag):
     d = P(f'{pol}{tag}'); os.makedirs(d, exist_ok=True)
     rc, o = run('dk', 'emit', f'{pol}.net', '--models', f'{pol}{tag}.lib', '--map', f'{pol}.tsv', '--gnd', '0V,GND', '--in', 'IN', '--out', 'OUT', '--outdir', d, '--name', 'bj', '--config', 'MAIN=')
     if rc: sys.exit('FAIL dk emit: ' + o[-800:])
-    open(os.path.join(d, 'm.cpp'), 'w').write(SRC.replace('HDR', 'bj_dk.h').replace('NS_', 'bj'))
+    with open(os.path.join(d, 'm.cpp'), 'w') as f:
+        f.write(SRC.replace('HDR', 'bj_dk.h').replace('NS_', 'bj'))
     exe = os.path.join(d, 'm' + ('.exe' if os.name == 'nt' else ''))
     rc, o, _ = build_cpp(os.path.join(d, 'm.cpp'), exe, include=[d], warn=True)
     if rc: sys.exit('FAIL compile: ' + str(o)[-800:])
-    return exe, open(os.path.join(d, 'bj_dk.h'), encoding='utf-8').read()
+    with open(os.path.join(d, 'bj_dk.h'), encoding='utf-8') as f:
+        return exe, f.read()
 
 
 # ---- 1. DC

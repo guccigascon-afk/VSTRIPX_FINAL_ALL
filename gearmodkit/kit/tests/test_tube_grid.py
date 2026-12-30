@@ -14,15 +14,22 @@ def main():
         nonlocal bad
         print(f"{'PASS' if ok else 'FAIL'} {t}"); bad += not ok
     p = dict(dk.TRIODE_DEF); p.update(dk.parse_models(LIB)['12AU7'][1])
-    rows = [[float(x) for x in l.split(',')] for l in open(os.path.join(KIT, 'models', 'curves', '12AU7_ig_vg.csv')) if l[0].isdigit()]
+    with open(os.path.join(KIT, 'models', 'curves', '12AU7_ig_vg.csv')) as f:
+        rows = [[float(x) for x in l.split(',')] for l in f if l[0].isdigit()]
     e = [abs(dk.grid_current(vg, p['GG'], p['XI'], p['CG'])[0] / ig - 1) * 100 for vg, _va, ig in rows if vg <= 10]
     say(len(e) == 10 and max(e) < 10, f'12AU7 grid current vs measured ECC82 at +5/+10 V: max {max(e):.1f} %')
     fd = max(abs((dk.grid_current(v + 1e-6, 6.177e-4, 1.314, 9.901)[0] - dk.grid_current(v - 1e-6, 6.177e-4, 1.314, 9.901)[0]) / 2e-6 / dk.grid_current(v, 6.177e-4, 1.314, 9.901)[1] - 1) for v in (-1.3, -0.5, 0.0, 0.3, 2.0, 5.0, 12.0))
     say(fd < 1e-5, f'dIg/dVg = finite difference from -1.3 to +12 V: max relative error {fd:.1e}')
     with tempfile.TemporaryDirectory() as td:
         j = lambda f: os.path.join(td, f)
-        open(j('t.net'), 'w').write(NET); open(j('m.tsv'), 'w').write('BPLUS\t-\tt\tt\t250\n')
-        open(j('bare.lib'), 'w', encoding='utf8').write(re.sub(r' GG=\S+ XI=\S+ CG=[0-9.]+', '', open(LIB, encoding='utf8').read()))
+        with open(j('t.net'), 'w') as f:
+            f.write(NET)
+        with open(j('m.tsv'), 'w') as f:
+            f.write('BPLUS\t-\tt\tt\t250\n')
+        with open(LIB, encoding='utf8') as f:
+            lib_txt = f.read()
+        with open(j('bare.lib'), 'w', encoding='utf8') as f:
+            f.write(re.sub(r' GG=\S+ XI=\S+ CG=[0-9.]+', '', lib_txt))
         def thd(eng, lib, net_path=None):
             np_ = net_path or j('t.net')
             r = subprocess.run([sys.executable, '-I', GMK, eng, 'thd', np_, '--models', lib, '--map', j('m.tsv'), '--in', 'IN', '--out', 'OUT', '--levels', '0,10,24', '--per', '240', '--ppc', '512'], capture_output=True, text=True, encoding='utf-8')
@@ -42,7 +49,8 @@ def main():
             say(0.1e-3 < ig_pos < 20e-3, f'1.6b 12AT7 Ig(+2 V) = {ig_pos*1e3:.3f} mA (reasonable ECC81 range)')
         else:
             say(False, '1.6b 12AT7 Ig(+2 V) skipped: GG=0')
-        open(j('at7.net'), 'w').write(NET.replace('12AX7', '12AT7'))
+        with open(j('at7.net'), 'w') as f:
+            f.write(NET.replace('12AX7', '12AT7'))
         o_at7, a_at7 = thd('dk', LIB, net_path=j('at7.net'))
         _, b_at7 = thd('spice', LIB, net_path=j('at7.net'))
         say(len(a_at7) == len(b_at7) == 3 and diff(a_at7, b_at7)[0] < 0.02 and diff(a_at7, b_at7)[1] < 0.2 and 'WARN tube grid' not in o_at7,
@@ -53,8 +61,10 @@ def main():
         r_at7 = subprocess.run([sys.executable, '-I', GMK, 'dk', 'op', j('at7.net'), '--models', LIB, '--map', j('m.tsv'), '--in', 'IN', '--out', 'OUT'], capture_output=True, text=True, encoding='utf-8')
         say(r_at7.returncode == 0 and 'WARN tube grid' not in r_at7.stdout, '1.6b 12AT7 dk op has no missing-grid-current WARN')
         # DC clamp test: drive grid through 68k from +67 V source, check Vgk is clamped cleanly (<< 67 V)
-        open(j('at7_clamp.net'), 'w').write('.section MAIN 1\nRGS R 68k 1=VDRV 2=G\nV1 TRIODE 12AT7 P=P G=G K=0V\nRP R 47k 1=BPLUS 2=P\n')
-        open(j('m_clamp.tsv'), 'w').write('BPLUS\t-\tt\tt\t250\nVDRV\t-\tt\tt\t67\n')
+        with open(j('at7_clamp.net'), 'w') as f:
+            f.write('.section MAIN 1\nRGS R 68k 1=VDRV 2=G\nV1 TRIODE 12AT7 P=P G=G K=0V\nRP R 47k 1=BPLUS 2=P\n')
+        with open(j('m_clamp.tsv'), 'w') as f:
+            f.write('BPLUS\t-\tt\tt\t250\nVDRV\t-\tt\tt\t67\n')
         rc_c = subprocess.run([sys.executable, '-I', GMK, 'dk', 'op', j('at7_clamp.net'), '--models', LIB, '--map', j('m_clamp.tsv'), '--print', 'G'], capture_output=True, text=True, encoding='utf-8')
         mg = re.search(r'v\(g\)\s*=\s*(-?[\d.eE+-]+)', rc_c.stdout)
         vgk = float(mg.group(1)) if mg else 999.0

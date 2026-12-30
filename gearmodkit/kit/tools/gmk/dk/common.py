@@ -19,6 +19,11 @@ def per_auto(f, per):
 def thd_pct(h): return 100 * math.sqrt(sum(10 ** (x / 10) for x in h))
 
 
+def mosfet_params(p):
+    """numbers of a kind 11 device; GAMMA > 0 gives it the third port (bulk to source)"""
+    return [p[k] for k in ('KP', 'VTO', 'LAMBDA')] + [p.get('IS_BD', 0.0), p.get('N_BD', 1.0)] + ([p['GAMMA'], p['PHI']] if p.get('GAMMA', 0.0) > 0.0 else [])
+
+
 def pentode_params(p):
     """numbers of a kind 9 device. GG XI CG only when GG is on: without it the list (and the emitted header) is the one of cards that never had it."""
     return [p[k] for k in ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG') + (('GG', 'XI', 'CG') if p['GG'] > 0 else ())]
@@ -154,7 +159,7 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0, t
         if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p, temp_c)
         elif dv['kind'] == 'D': kind, pv = 0, diode_params(p, temp_c)
         elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
-        elif dv['kind'] == 'M': kind, pv = 11, [p[k_] for k_ in ('KP', 'VTO', 'LAMBDA')] + [p.get('IS_BD', 0.0), p.get('N_BD', 1.0)]
+        elif dv['kind'] == 'M': kind, pv = 11, mosfet_params(p)
         elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')]
         elif dv['kind'] == 'OPAMP': kind, pv = 5, [p['A0'], p['VSL'], p['VMID'], p['VHALF']]
         elif dv['kind'] == 'OPAMP_O': kind, pv = 10, [p['VMID'], p['VHALF']]

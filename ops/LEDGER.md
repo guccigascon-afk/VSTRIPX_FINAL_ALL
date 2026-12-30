@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T01:07Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `08f13faaf987969bc1fd6eb802d8a71ffcd4c9cb` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T04:58Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `7cc5a2a6f1b63d6b5de23e9f67853001a59b8237` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -84,6 +84,24 @@
 | `#172` | `84c73f7b` | fix(kit/tests): close 118 bare open() handles in gate & audit tests (W16-T1b) | Auto-synced on merge |
 | `#170` | `20405832` | feat(kit/models): promote SSL G-Bus closed-loop behavioral macro-model (AG-D1) | Auto-synced on merge |
 | `#173` | `08f13faa` | dk: Chan hysteresis core as device kind 12 (AG-P5) | Auto-synced on merge |
+| `#174` | `73929413` | feat(kit/templates): promote standalone RT-safe gmk_shared_os.h (AG-D2) | Auto-synced on merge |
+| `#167` | `b612ffbb` | ops(aide): add CONTROL_TOWER.md, fix sync_ledger.py bot-commit drift, sync PLAN & NEXT_AGENT_PROMPT | Auto-synced on merge |
+| `#176` | `a3b81ab9` | fix(kit/tests): close bare open() in audit4b_config & audit_fixes and tighten ratchet caps (W17-T1a) | Auto-synced on merge |
+| `#177` | `ba46399e` | fix(kit/tests): close bare open() in test_anchor.py and test_freeze.py (W17-T1b) | Auto-synced on merge |
+| `#178` | `2ecfa40d` | fix(kit/tests): close bare open() in test_v0153, test_stage_hooks, test_read2, test_s1_check (W17-T1c) | Auto-synced on merge |
+| `#179` | `526d04db` | fix(kit/tests): close bare open() in test_d1_verify_cpp_shipped and test_dk_parallel_symmetry (W17-T1d) | Auto-synced on merge |
+| `#180` | `f55deb7c` | ops(board3a): sync CONTROL_TOWER.md and NEXT_AGENT_PROMPT.md to verified HEAD 31fce164 truth | Auto-synced on merge |
+| `#185` | `e7526283` | feat(kit/models): promote MP573 T2_SAT + VBBE supply-sag macro-model (AG-D3) | Auto-synced on merge |
+| `#175` | `d42bbaba` | dk: SPICE level 1 MOSFET cards as ngspice reads them (AG-P6) | Auto-synced on merge |
+| `#181` | `e89687b6` | fix(tests): wrap 51 bare open() calls with context managers in trust/m3a/pentode tests (W18-T1a) | Auto-synced on merge |
+| `#182` | `03e41db9` | fix(tests): wrap 38 bare open() calls with context managers in hph/d5/audit4b tests (W18-T1b) | Auto-synced on merge |
+| `#184` | `42017670` | fix(tests): wrap 19 bare open() calls with context managers in bridge/ospick tests (W18-T1d) | Auto-synced on merge |
+| `#183` | `b8f44006` | fix(tests): wrap 34 bare open() calls with context managers in anchor/gate/tube tests (W18-T1c) | Auto-synced on merge |
+| `#189` | `c0510b9e` | fix(tests): W19-T1d close bare open() in slim, refusals, vcpp_hdr, bridge, opamps, dk_table | Auto-synced on merge |
+| `#186` | `5da18ce2` | fix(tests): W19-T1a close bare open() in sources, hil, tube_grid, s1_ready | Auto-synced on merge |
+| `#187` | `9c822785` | fix(tests): W19-T1b close bare open() in bom, vcpp_part, bjt_be, hung_branch | Auto-synced on merge |
+| `#188` | `ac9d509b` | fix(tests): W19-T1c close bare open() in schematic_gate, rt_safety, opamp_slew, table_live_pots | Auto-synced on merge |
+| `#190` | `7cc5a2a6` | docs: record S13a reduced Schur solve as rejected by measurement | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**

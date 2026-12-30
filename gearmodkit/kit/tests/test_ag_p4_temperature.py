@@ -22,7 +22,7 @@ from test_m3a_dk_bridge import _base_opt, _extract_dev_pv  # noqa: E402
 
 G = '* gmk: UNVERIFIED src=t\n'
 CARDS = {'DX': 'D (IS=2.52n N=1.752 EG=0.9 XTI=2)', 'DZ': 'D (IS=1e-14 N=1 BV=5.1 IBV=5m NBV=3)', 'QN': 'NPN (IS=7e-15 BF=210 VAF=100 NF=1.01 ISE=1e-14 NE=1.5 ISC=1e-13 NC=1.8 BR=4 IKF=0.1 XTB=1.5 EG=1.15 XTI=3.5)',
-         'QP': 'PNP (IS=2e-14 BF=180 VAF=80)', 'JX': 'NJF (VTO=-1.5 BETA=1m IS=1e-14)', 'TX': 'TRIODE (MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 ISG=1e-9 NG=1.5)'}
+         'QP': 'PNP (IS=2e-14 BF=180 VAF=80)', 'JX': 'NJF (VTO=-1.5 BETA=1m IS=1e-14)', 'MX': 'NMOS (KP=2m VTO=1 GAMMA=0.5 PHI=0.6)', 'TX': 'TRIODE (MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 ISG=1e-9 NG=1.5)'}
 LIB = ''.join(f'{G}.MODEL {n} {c}\n' for n, c in CARDS.items())
 VCC = 'VCC\t-\trail\tt\t12\n'
 CLIP = 'R1 R 2.2k 1=IN 2=OUT\nD1 D DX A=OUT K=0V\nD2 D DX A=0V K=OUT\n'
@@ -106,6 +106,10 @@ class Temperature(unittest.TestCase):
         self.assertEqual(self.gmk(wd, 'op').returncode, 0)
         for cmd, more in (('op', ()), ('emit', ('--config', 'MAIN=', '--outdir', 'o'))):
             r = self.gmk(wd, cmd, '--temp', '60', *more); self.assertNotEqual(r.returncode, 0); self.assertIn('FAIL', r.stdout + r.stderr); self.assertIn('J1', r.stdout + r.stderr); self.assertNotIn('Traceback', r.stderr)
+        for bulk in ('', ' B=0V'):          # with its own bulk pin the body diodes are kind D, which has a law: the channel must still stop it
+            wd = self.files('R1 R 1meg 1=IN 2=0V\nM1 NMOS MX D=OUT G=IN S=S' + bulk + '\nRS R 100 1=S 2=0V\nRD R 4.7k 1=VCC 2=OUT\n'); self.assertEqual(self.gmk(wd, 'op').returncode, 0, bulk)
+            for cmd, more in (('op', ()), ('emit', ('--config', 'MAIN=', '--outdir', 'o'))):
+                r = self.gmk(wd, cmd, '--temp', '60', *more); self.assertNotEqual(r.returncode, 0, bulk); self.assertIn('FAIL --temp 60', r.stdout + r.stderr); self.assertIn('M1 (MOSFET)', r.stdout + r.stderr)
         for bad in ('nan', '-300', 'x'):
             with self.assertRaises(SystemExit) as e, contextlib.redirect_stdout(io.StringIO()): self.setup(CLIP, bad)
             self.assertIn('--temp', str(e.exception))

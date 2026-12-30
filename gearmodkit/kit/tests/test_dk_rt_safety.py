@@ -27,23 +27,26 @@ try:
     map_p = os.path.join(td, "m.tsv")
     out_d = os.path.join(td, "emit")
 
-    open(net_p, "w", encoding="utf-8").write(
-        ".section MAIN 1\n"
-        "C1 C 10u 1=IN 2=B1\n"
-        "R1 R 47k 1=VCC 2=B1\n"
-        "R2 R 10k 1=B1 2=0V\n"
-        "Q1 NPN QTEST C=C1 B=B1 E=E1\n"
-        "RC R 4k7 1=VCC 2=C1\n"
-        "RE R 1k 1=E1 2=0V\n"
-        "C2 C 10u 1=C1 2=P_HI\n"
-        "P1 POT 10k HI=P_HI W=OUT LO=0V\n"
-        "RL R 100k 1=OUT 2=0V\n"
-    )
-    open(lib_p, "w", encoding="utf-8").write(
-        "* gmk: UNVERIFIED src=test\n"
-        ".MODEL QTEST NPN (IS=1e-14 BF=200 NF=1.0 VAF=100)\n"
-    )
-    open(map_p, "w", encoding="utf-8").write("VCC\t-\tfixture\tPROXY\t24\n")
+    with open(net_p, "w", encoding="utf-8") as f:
+        f.write(
+            ".section MAIN 1\n"
+            "C1 C 10u 1=IN 2=B1\n"
+            "R1 R 47k 1=VCC 2=B1\n"
+            "R2 R 10k 1=B1 2=0V\n"
+            "Q1 NPN QTEST C=C1 B=B1 E=E1\n"
+            "RC R 4k7 1=VCC 2=C1\n"
+            "RE R 1k 1=E1 2=0V\n"
+            "C2 C 10u 1=C1 2=P_HI\n"
+            "P1 POT 10k HI=P_HI W=OUT LO=0V\n"
+            "RL R 100k 1=OUT 2=0V\n"
+        )
+    with open(lib_p, "w", encoding="utf-8") as f:
+        f.write(
+            "* gmk: UNVERIFIED src=test\n"
+            ".MODEL QTEST NPN (IS=1e-14 BF=200 NF=1.0 VAF=100)\n"
+        )
+    with open(map_p, "w", encoding="utf-8") as f:
+        f.write("VCC\t-\tfixture\tPROXY\t24\n")
 
     r_emit = subprocess.run(
         [sys.executable, "-I", GMK, "dk", "emit", net_p, "--models", lib_p, "--map", map_p,
@@ -56,16 +59,17 @@ try:
     else:
         # 1. Include <immintrin.h> BEFORE gmk_dk_runtime.h
         tu1 = os.path.join(out_d, "tu_before.cpp")
-        open(tu1, "w", encoding="utf-8").write(
-            "#if defined(__x86_64__) || defined(_M_X64)\n"
-            "#include <immintrin.h>\n"
-            "#endif\n"
-            "#define GMK_DK_FASTPATH 1\n"
-            '#include "rt_dk.h"\n'
-            "static_assert(rt::M > 0 && rt::NS > 0 && rt::NV > 0, \"compile-time dims\");\n"
-            "static_assert((rt::kDevMask & (1u << 1)) != 0u, \"BJT bit in kDevMask\");\n"
-            "int main() { gmkdk::Model m; m.prepare(*rt::configs[0], 48000.0, nullptr); return m.dcok ? 0 : 1; }\n"
-        )
+        with open(tu1, "w", encoding="utf-8") as f:
+            f.write(
+                "#if defined(__x86_64__) || defined(_M_X64)\n"
+                "#include <immintrin.h>\n"
+                "#endif\n"
+                "#define GMK_DK_FASTPATH 1\n"
+                '#include "rt_dk.h"\n'
+                "static_assert(rt::M > 0 && rt::NS > 0 && rt::NV > 0, \"compile-time dims\");\n"
+                "static_assert((rt::kDevMask & (1u << 1)) != 0u, \"BJT bit in kDevMask\");\n"
+                "int main() { gmkdk::Model m; m.prepare(*rt::configs[0], 48000.0, nullptr); return m.dcok ? 0 : 1; }\n"
+            )
         b1 = os.path.join(out_d, "tu_before")
         rc1 = subprocess.run(
             [cc, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", tu1, "-o", b1],
@@ -76,8 +80,9 @@ try:
 
         # 2. Include <immintrin.h> AFTER gmk_dk_runtime.h + zero-allocation RT audit
         tu2 = os.path.join(out_d, "tu_after_rt.cpp")
-        open(tu2, "w", encoding="utf-8").write(
-            "#define GMK_DK_FASTPATH 1\n"
+        with open(tu2, "w", encoding="utf-8") as f:
+            f.write(
+                "#define GMK_DK_FASTPATH 1\n"
             "#define GMK_DEV_MASK 0x2u\n"
             '#include "rt_dk.h"\n'
             "#if defined(__x86_64__) || defined(_M_X64)\n"
@@ -154,8 +159,9 @@ try:
             else:
                 src_d = os.path.join(proj_d, "source")
                 tu3 = os.path.join(src_d, "tu3_comp_model.cpp")
-                open(tu3, "w", encoding="utf-8").write(
-                    '#include "CompModel.h"\n'
+                with open(tu3, "w", encoding="utf-8") as f:
+                    f.write(
+                        '#include "CompModel.h"\n'
                     "#include <atomic>\n"
                     "#include <cmath>\n"
                     "#include <cstdio>\n"

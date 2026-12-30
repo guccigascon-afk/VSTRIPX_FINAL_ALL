@@ -64,8 +64,14 @@ with tempfile.TemporaryDirectory(prefix='gmk_bomp_') as td:
     def parse(text, ext='.txt', *a):
         src, out = os.path.join(td, 'list' + ext), os.path.join(td, 'BOM.csv')
         if os.path.exists(out): os.remove(out)
-        open(src, 'w', encoding='utf-8', newline='').write(text); rc, o = run('bom-parse', src, '-o', out, *a)
-        rows = list(csv.DictReader(open(out, encoding='utf-8-sig', newline=''))) if os.path.isfile(out) else []
+        with open(src, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+        rc, o = run('bom-parse', src, '-o', out, *a)
+        if os.path.isfile(out):
+            with open(out, encoding='utf-8-sig', newline='') as f:
+                rows = list(csv.DictReader(f))
+        else:
+            rows = []
         got = {r: (x.get('value_effective') or x['value_as_printed']) for x in rows if x['status'] == 'fitted' for r in x['refs'].split()}
         return rc, o, got, rows
     def same(name, text, want, ext='.txt', rc_=0):
@@ -190,15 +196,26 @@ with tempfile.TemporaryDirectory(prefix='gmk_bomp_') as td:
     rc, o, got, rows = parse('Reference     Value     Qty   Description\nTP1, TP2                7     Test pin\nR1, R2        10k       3     Resistor\n'); q = {x['refs']: x['qty'] for x in rows}
     chk('test pins: qty = the refs, the printed 7 is said', rc == 0 and q == {'TP1 TP2': '2', 'R1 R2': '3'} and 'printed qty 7' in o and 'printed qty 3' in o, f'{q} {o}')
 
-    src = os.path.join(td, 'same.csv'); open(src, 'w').write('Ref,Value\nR1,10k\n'); rc, o = run('bom-parse', src, '-o', src); chk('the output may not overwrite the parts list', rc == 1 and 'FAIL' in o and open(src).read() == 'Ref,Value\nR1,10k\n', o)
+    src = os.path.join(td, 'same.csv')
+    with open(src, 'w') as f:
+        f.write('Ref,Value\nR1,10k\n')
+    rc, o = run('bom-parse', src, '-o', src)
+    with open(src) as f:
+        same_content = f.read()
+    chk('the output may not overwrite the parts list', rc == 1 and 'FAIL' in o and same_content == 'Ref,Value\nR1,10k\n', o)
     rc, o, got, _ = parse('nothing here\n'); chk('no part at all: rc 1', rc == 1 and 'FAIL' in o, o)
     rc, o = run('bom-parse', os.path.join(td, 'none.txt'), '-o', os.path.join(td, 'x.csv')); chk('missing input file: rc 1, no traceback', rc == 1 and 'FAIL' in o and 'Traceback' not in o, o)
 
     parse(REF_FIRST, '.txt', '--board', 'MAIN'); net = os.path.join(td, 'n.net'); bom = os.path.join(td, 'BOM.csv')
-    open(net, 'w', encoding='utf-8').write('.section MAIN 1\nR1 R 10k 1=A 2=B\nR2 R 10k 1=A 2=B\nR5 R 10k 1=A 2=B\nR6 R 6k8 1=A 2=B\nR7 R 6k8 1=A 2=B\nC1 C 10n 1=A 2=B\nC2 C 2n2 1=A 2=B\nC3 C_BP 47u 1=A 2=B\n')
-    ign = os.path.join(td, 'scope.tsv'); open(ign, 'w', encoding='utf-8').write('R10-R50 supply\nC40-C46 supply\nD1-D4 supply\nU1-U3 supply\nT1 not modelled\n')
+    with open(net, 'w', encoding='utf-8') as f:
+        f.write('.section MAIN 1\nR1 R 10k 1=A 2=B\nR2 R 10k 1=A 2=B\nR5 R 10k 1=A 2=B\nR6 R 6k8 1=A 2=B\nR7 R 6k8 1=A 2=B\nC1 C 10n 1=A 2=B\nC2 C 2n2 1=A 2=B\nC3 C_BP 47u 1=A 2=B\n')
+    ign = os.path.join(td, 'scope.tsv')
+    with open(ign, 'w', encoding='utf-8') as f:
+        f.write('R10-R50 supply\nC40-C46 supply\nD1-D4 supply\nU1-U3 supply\nT1 not modelled\n')
     rc, o = run('bom-diff', net, bom, '--board', 'MAIN', '--ignore-file', ign); chk('bom-diff reads the CSV and PASSes', rc == 0 and 'PASS' in o and 'ignored=27' in o, o)
-    open(net, 'a', encoding='utf-8').write('R51 R 1k 1=A 2=B\n'); rc, o = run('bom-diff', net, bom, '--board', 'MAIN', '--ignore-file', ign); chk('bom-diff still FAILs on a netlist part the list does not hold', rc == 1 and 'R51' in o, o)
+    with open(net, 'a', encoding='utf-8') as f:
+        f.write('R51 R 1k 1=A 2=B\n')
+    rc, o = run('bom-diff', net, bom, '--board', 'MAIN', '--ignore-file', ign); chk('bom-diff still FAILs on a netlist part the list does not hold', rc == 1 and 'R51' in o, o)
 
     if shutil.which('pdftotext'):
         def pdf(lines):                                             # smallest one-page PDF: Courier, one text line per row
