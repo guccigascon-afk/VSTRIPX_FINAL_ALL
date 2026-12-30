@@ -66,20 +66,21 @@ def si(v):
 def netlist(path, board=None):
     """-> values by ref, refs on several boards, unreadable `REF TYPE VALUE`, `TYPE VALUE` as written."""
     vals, raw, seen, dup, bad, cur = {}, {}, {}, set(), [], None
-    for line in open(path, encoding='utf8'):
-        line = line.split('#')[0].strip()
-        if line.startswith('.section'):
-            f = line.split(); cur = f[1] if len(f) > 1 else None; continue
-        if not line or line.startswith('.'): continue
-        if board and cur and cur != board: continue
-        f = line.split()
-        if len(f) < 3 or '=' in f[2]: continue
-        x = si(f[2])
-        if x is None:
-            if VALUED.match(f[1]): bad.append(' '.join(f[:3]))
-            continue
-        if f[0] in seen and seen[f[0]] != cur: dup.add(f[0])
-        seen[f[0]] = cur; vals[f[0]] = x; raw[f[0]] = f'{f[1]} {f[2]}'
+    with open(path, encoding='utf8') as _f:
+        for line in _f:
+            line = line.split('#')[0].strip()
+            if line.startswith('.section'):
+                f = line.split(); cur = f[1] if len(f) > 1 else None; continue
+            if not line or line.startswith('.'): continue
+            if board and cur and cur != board: continue
+            f = line.split()
+            if len(f) < 3 or '=' in f[2]: continue
+            x = si(f[2])
+            if x is None:
+                if VALUED.match(f[1]): bad.append(' '.join(f[:3]))
+                continue
+            if f[0] in seen and seen[f[0]] != cur: dup.add(f[0])
+            seen[f[0]] = cur; vals[f[0]] = x; raw[f[0]] = f'{f[1]} {f[2]}'
     return vals, dup, bad, raw
 
 TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"', re.S)
@@ -90,7 +91,7 @@ LAMBDA = re.compile(r'\[[^\[\]]*\]\s*$')
 def source(path):
     """-> (code, regions): header text without comments/strings, gmk:off regions and function bodies;
     regions = [(first_line, last_line, reason)] or ('ERR', line, message)."""
-    raw = open(path, encoding='utf8').read()
+    with open(path, encoding='utf8') as _f: raw = _f.read()
     masked = re.sub(r'/\*.*?\*/|"(?:\\.|[^"\\\n])*"', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), raw, flags=re.S)
     lines, mlines, regions, start, errs = raw.split('\n'), masked.split('\n'), [], None, []
     for i, l in enumerate(mlines, 1):
@@ -141,7 +142,7 @@ def _parse_consts(src):
 def header(path):
     """-> ({name: float, or None when the initialiser is not a plain number}, names declared in any form)."""
     src, regions, _ = source(path)
-    raw_lines = open(path, encoding='utf8').read().splitlines()
+    with open(path, encoding='utf8') as _f: raw_lines = _f.read().splitlines()
     off_src = '\n'.join(ln for a, b, _ in regions for ln in raw_lines[a:b - 1])
     off_src = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n'), re.sub(r'//[^\n]*', '', off_src), flags=re.S)
     off_consts = _parse_consts(off_src)
@@ -161,15 +162,16 @@ PART = re.compile(r'([RCL](_\w+)?|POT|RHEOSTAT|TRIMMER|\w+_RN)$')   # component 
 def part_values(path, board=None):
     """-> {value: [refs]} for R/C/L/pot/trimmer rows (transformer ratios excluded: 1.0/2.0 collide with math)."""
     out, cur = {}, None
-    for line in open(path, encoding='utf8'):
-        line = line.split('#')[0].strip()
-        if line.startswith('.section'):
-            f = line.split(); cur = f[1] if len(f) > 1 else None; continue
-        if not line or line.startswith('.'): continue
-        if board and cur and cur != board: continue
-        f = line.split()
-        if len(f) >= 3 and PART.match(f[1]) and '=' not in f[2]:
-            for v in {si(f[2]), si(f[2].split('@')[0])} - {None}: out.setdefault(v, []).append(f[0])
+    with open(path, encoding='utf8') as _f:
+        for line in _f:
+            line = line.split('#')[0].strip()
+            if line.startswith('.section'):
+                f = line.split(); cur = f[1] if len(f) > 1 else None; continue
+            if not line or line.startswith('.'): continue
+            if board and cur and cur != board: continue
+            f = line.split()
+            if len(f) >= 3 and PART.match(f[1]) and '=' not in f[2]:
+                for v in {si(f[2]), si(f[2].split('@')[0])} - {None}: out.setdefault(v, []).append(f[0])
     return out
 
 def shadows(path, refs, parts):
@@ -254,7 +256,8 @@ def net_uses(hdr, code):
         if p in seen: continue
         seen.add(p)
         if p != me: found.update(read(p))
-        for i in re.findall(r'(?m)^\s*#\s*include\s*"([^"]+)"', open(p, encoding='utf8', errors='replace').read()):
+        with open(p, encoding='utf8', errors='replace') as _f: _inc_txt = _f.read()
+        for i in re.findall(r'(?m)^\s*#\s*include\s*"([^"]+)"', _inc_txt):
             q = next((q for q in (os.path.normpath(os.path.join(x, i)) for x in [os.path.dirname(p)] + up) if os.path.isfile(q)), None)
             if q: todo.append(q)
     if names - set(found):
@@ -273,7 +276,7 @@ def main():
     net, hdr = args[0], args[1]
     sha = sha_file(net)
     bad = 0
-    text = open(hdr, encoding='utf8').read()
+    with open(hdr, encoding='utf8') as _f: text = _f.read()
     dk_g = re.search('(?m)^' + DK_STAMP, text)
     if dk_g:
         _, hsha = dk_g.groups()
@@ -305,7 +308,7 @@ def main():
     _, regions, errs = source(hdr); skipped = sum(b - a - 1 for a, b, _ in regions)
     mp = {}
     if len(args) > 2:
-        sm_txt = open(args[2], encoding='utf8').read()
+        with open(args[2], encoding='utf8') as _f: sm_txt = _f.read()
         if '\x00' in sm_txt: sys.exit(f'FAIL sync_map {args[2]}: contains NUL byte')
         for line in sm_txt.splitlines():
             if line.strip() and not line.startswith('#'):
