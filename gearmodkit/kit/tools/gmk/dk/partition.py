@@ -469,7 +469,7 @@ def dk_partition(net, opt):
                 sets_c = dict(kv.split('=', 1) for kv in full_set.split(',') if '=' in kv)
                 pot0 = []
                 for g_ in groups:
-                    v_ = next((setpos(sets_c, r_, set()) for r_ in livepots if (r_[:-1] if r_[-1].isalpha() and len(r_) > 2 and r[-2].isdigit() else r_) == g_), None)
+                    v_ = next((setpos(sets_c, r_, set()) for r_ in livepots if (r_[:-1] if r_[-1].isalpha() and len(r_) > 2 and r_[-2].isdigit() else r_) == g_), None)
                     pot0.append(min(max(float(v_ if v_ is not None else 0.5), 0.0), 1.0))
 
                 # Propagate nominal --vfs-in through stages to size each stage's tablegen vin accurately
