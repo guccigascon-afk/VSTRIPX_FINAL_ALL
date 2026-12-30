@@ -6,7 +6,7 @@ Circuits made here: a feedback amplifier with 3 to 5 transistors (NPN, PNP, one 
 - the same within 3e-7 V for 5 stiff JFETs whose channels change region during a step (6e-7 V with a fixed channel curvature)
 - null <= -120 dB from 1 mV to 20 V, 100 Hz to 15 kHz and noise; the fast solver takes the samples and rarely gives one back; same against a -DGMK_KMT_OFF build
 - moving pots, stereo, a copied Model, another circuit in the same Model, NaN and 1e30 V, the same bits after a reset, no allocation
-- device constants of the fast solver poisoned with NaN: that sample goes to solvePorts(), nothing is heard
+- device constants of the fast solver poisoned with NaN, for all devices or one, and a NaN in one row of its inverse: that sample goes to solvePorts(), nothing is heard
 - a diode with breakdown and a transistor with NKF 0.4 stay with solvePorts(), bit for bit
 - faster than solvePorts() over all circuits together
 """
@@ -153,7 +153,7 @@ int main(int, char** argv) {
     double tNew = 0, tOld = 0; std::FILE* o = std::fopen(argv[1], "wb"); if (!o) return 2;
     for (const auto& k : kCases) {
         Model F, O; F.prepare(*k.c, kFs, nullptr); O.prepare(*k.c, kFs, nullptr); O.vec.on = false; const bool on = F.vec.on;
-        double null = -999, pot = -999, st = -999, poison = -999, late = -999, clean = -999, miss = 0; bool reset = true, copy = true, reuse = true; long solved = 0, back = 0, asked = 0, samples = 0;
+        double null = -999, pot = -999, st = -999, poison = -999, lane = -999, lost = 0, late = -999, clean = -999, miss = 0; bool reset = true, copy = true, reuse = true; long solved = 0, back = 0, asked = 0, samples = 0;
         for (const auto& s : kSigs) {
             const auto x = wave(s, kN); F.resetToDC(); O.resetToDC(); const auto y = play(F, x), z = play(O, x); null = std::max(null, db(y, z)); samples += kN;
             std::fwrite(y.data(), sizeof(double), y.size(), o); F.resetToDC(); reset &= play(F, x) == y; if (on) { F.resetToDC(); miss = std::max(miss, law(F, x)); }
@@ -175,8 +175,14 @@ int main(int, char** argv) {
 #if defined(GMK_VEC_NEWTON)
         if (on) {   // broken device constants now and then: solvePorts() has to take that sample
             Model A, B; A.prepare(*k.c, kFs, nullptr); B.prepare(*k.c, kFs, nullptr); B.vec.on = false; std::vector<double> y(a.size()); const long f0 = A.vec.fallbacks;
-            for (size_t i = 0; i < a.size(); ++i) { const bool p = i % 97 == 50; const double gs = A.vec.D.gs; if (p) { A.vec.D.gs = std::nan(""); ++asked; } y[i] = A.process(a[i]); if (p) A.vec.D.gs = gs; }
-            poison = db(y, play(B, a)); asked -= A.vec.fallbacks - f0;                                 // each one must have come back: 0 or below
+            for (size_t i = 0; i < a.size(); ++i) { const bool p = i % 97 == 50; auto& D = A.vec.D; double* one = i % 2 ? &D.gs : D.nb ? &D.IS[i / 97 % size_t(D.nb)] : &D.jis[i / 97 % size_t(D.nj)]; const double was = *one;      // all lanes, or those of one device
+                if (p) { *one = std::nan(""); ++asked; } y[i] = A.process(a[i]); if (p) *one = was; }
+            const auto z = play(B, a); poison = db(y, z); lost = double(A.vec.lost) / double(std::max(1L, A.vec.fallbacks - f0)); asked -= A.vec.fallbacks - f0;                                 // each one must have come back: 0 or below
+            A.resetToDC(); for (size_t i = 0; i < a.size(); ++i) {                                     // NaN in one row of the kept inverse: one port of the step is NaN, the others are fine
+                if (i % 7 == 5 && A.vec.luOk) A.vec.AI[(i % size_t(A.nv)) * 16 + i / 7 % size_t(A.nv)] = std::nan("");
+                y[i] = A.process(a[i]);
+            }
+            lane = db(y, z);
         }
 #endif
         {   // NaN, Inf, absurd and 2.4e6 V samples, then clean input: the tail nulls against the old solver after the same, and settles to a run without them
@@ -185,8 +191,8 @@ int main(int, char** argv) {
             late = db(y, z); clean = db(y, q);
         }
         if (on) { const auto x = wave({15000, 1}, kN); double n = 1e9, q = 1e9; for (int t = 0; t < 7; ++t) { F.resetToDC(); O.resetToDC(); const double t0 = cpu(); play(F, x); const double t1 = cpu(); play(O, x); const double t2 = cpu(); n = std::min(n, t1 - t0); q = std::min(q, t2 - t1); } tNew += n; tOld += q; }
-        std::printf("%s nv=%d on=%d null=%.1f miss=%.2g edge=%.2g pots=%.1f stereo=%.1f poison=%.1f late=%.1f clean=%.1f reset=%d copy=%d reuse=%d samples=%ld solved=%ld back=%ld missed=%ld fails=%ld old=%ld\n",
-                    k.name, F.nv, int(on), null, miss, edge, pot, st, poison, late, clean, int(reset), int(copy), int(reuse), samples * 3, solved, back, asked, fails, usedO);
+        std::printf("%s nv=%d on=%d null=%.1f miss=%.2g edge=%.2g pots=%.1f stereo=%.1f poison=%.1f lane=%.1f lost=%.2f late=%.1f clean=%.1f reset=%d copy=%d reuse=%d samples=%ld solved=%ld back=%ld missed=%ld fails=%ld old=%ld\n",
+                    k.name, F.nv, int(on), null, miss, edge, pot, st, poison, lane, lost, late, clean, int(reset), int(copy), int(reuse), samples * 3, solved, back, asked, fails, usedO);
     }
     std::fclose(o); std::printf("allocs %ld speed %.4f\n", allocs, tOld / tNew);
 }
@@ -285,7 +291,9 @@ class VecNewton(unittest.TestCase):
         for k, r in self.circuits():
             with self.subTest(k):
                 self.assertLessEqual(int(r['missed']), 0, 'a NaN was not noticed')
-                self.assertLess(float(r['poison']), -120.0)
+                self.assertLess(float(r['poison']), LIMIT[k])
+                self.assertLess(float(r['lane']), LIMIT[k], 'a NaN in one port went through')
+                self.assertLess(float(r['lost']), 1.5, 'iterations spent on a sample that is NaN from the first')
 
     def test_no_allocation_and_speed(self):
         w = self.out.splitlines()[-1].split()

@@ -78,7 +78,7 @@
             vecStore(S.v, v); vecEval(S.D, S.v, S.i, S.Jb);
             for (int k = 0; k < 4; ++k) _mm256_store_pd(tmp + 4 * k, _mm256_sub_pd(_mm256_load_pd(S.pin + 4 * k), v[k]));
             if (it == 1 && !renew && S.wait > 0) { --S.wait; renew = true; }
-            __m256d x1[4], x2[4]; double m1, m2, rho, err;
+            __m256d x1[4], x2[4]; double m1 = 0, m2 = 0, rho = 0, err = 0; int nan;
             for (;;) {
                 if (renew) {
                     if (!(S.ordered && ordOk)) vecOrder();
@@ -91,13 +91,14 @@
                 vecQuad(S.D, S.v, S.x1, S.q);
                 for (int k = 0; k < 4; ++k) x2[k] = z;
                 vecSubMul<N>(KmP, S.q, x2); vecApply<N>(S.AI, x2);
-                __m256d n1 = z, n2 = z, e = z, c1 = z, ca[4], cb[4]; const __m256d revOk = _mm256_castsi256_pd(_mm256_set1_epi64x(S.D.denOk ? -1 : 0));
+                __m256d n1 = z, n2 = z, e = z, c1 = z, un = z, ca[4], cb[4]; const __m256d revOk = _mm256_castsi256_pd(_mm256_set1_epi64x(S.D.denOk ? -1 : 0));
                 for (int k = 0; k < B; ++k) {                                  // c: curvature of each port, that of an off junction where v, v + x1 and v + x1 + x2 are all below its cut
                     const __m256d w1 = _mm256_add_pd(v[k], x1[k]), top = _mm256_max_pd(v[k], _mm256_max_pd(w1, _mm256_add_pd(w1, x2[k]))), a = vecAbs(x1[k]), b = vecAbs(x2[k]);
                     const __m256d c_ = _mm256_blendv_pd(_mm256_load_pd(S.cvF + 4 * k), _mm256_load_pd(S.cvR + 4 * k), _mm256_and_pd(revOk, _mm256_cmp_pd(top, _mm256_load_pd(S.cut + 4 * k), _CMP_LT_OQ)));
-                    ca[k] = _mm256_mul_pd(c_, a); cb[k] = _mm256_mul_pd(c_, b); n1 = _mm256_max_pd(a, n1); n2 = _mm256_max_pd(b, n2); c1 = _mm256_max_pd(ca[k], c1);
+                    un = _mm256_or_pd(un, _mm256_cmp_pd(a, b, _CMP_UNORD_Q)); ca[k] = _mm256_mul_pd(c_, a); cb[k] = _mm256_mul_pd(c_, b); n1 = _mm256_max_pd(a, n1); n2 = _mm256_max_pd(b, n2); c1 = _mm256_max_pd(ca[k], c1);
                     e = _mm256_max_pd(e, _mm256_mul_pd(ca[k], _mm256_fmadd_pd(_mm256_set1_pd(1.0 / 6), _mm256_mul_pd(ca[k], a), b)));
                 }
+                nan = _mm256_movemask_pd(un); if (nan) break;                // max_pd drops a NaN of one lane, so nothing below may be the test for it
                 m1 = vecHmax(n1); m2 = vecHmax(n2); rho = vecHmax(c1); err = std::max(vecHmax(e), 1.4 * rho * m2);
                 if (renew) break;
                 __m256d g = z; const __m256d lo = _mm256_set1_pd(0.02 * rho + 1e-300);       // the step after x2 is x2 times the ratio of the last two, port by port (a small port may drive the one that moves most)
@@ -108,7 +109,7 @@
                 if (it == 1) { S.wait = S.back; S.back = std::min(2 * S.back, 16); }
             }
             const bool fresh = renew; renew = false; if (!fresh && it == 1) S.back = 1;
-            if (!(m1 < 1e5) || !(m2 < 1e300)) return false;
+            if (nan || !(m1 < 1e5) || !(m2 < 1e300)) { S.lost += it; return false; }
             const bool two = m2 <= 0.5 * m1 && rho <= 3.0;                     // else the series of the exponential says nothing: plain Newton step
             __m256d w[4], dx[4]; for (int k = 0; k < 4; ++k) { dx[k] = two ? _mm256_add_pd(x1[k], x2[k]) : x1[k]; w[k] = _mm256_add_pd(v[k], dx[k]); }
             vecStore(tmp, w); bool ok = two && err < tol && vecSameRegion(S.D, tmp);
@@ -129,7 +130,7 @@
             if (m1 > 1e-2 || m1 > 0.25 * prev) renew = true;
             prev = m1; for (int k = 0; k < 4; ++k) v[k] = w[k];
         }
-        return false;
+        S.lost += 40; return false;
     }
     bool vecNewtonAny(const double* dp, long& its) noexcept {                  // an odd count takes the next even size (port nv: zero, identity column): half the code to compile
 #ifdef GMK_DK_NV_ONLY

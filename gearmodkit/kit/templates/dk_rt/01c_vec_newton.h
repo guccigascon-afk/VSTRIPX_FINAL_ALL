@@ -240,7 +240,7 @@ struct VecState {
     alignas(32) double v[16] = {}, vo[16] = {}, pin[16] = {}, i[18] = {}, q[18] = {}, x1[16] = {}, vx[16] = {}, vt[16] = {};
     alignas(32) double cvF[16] = {}, cvR[16] = {}, cut[16] = {}, vcr[16] = {}, vt2[16] = {}, brk[16] = {};
     int at[16] = {}, ra[16] = {}, rb[16] = {};                    // port in each row; first and second port of the device of each port
-    int wait = 0, back = 1; long solved = 0, fallbacks = 0;
+    int wait = 0, back = 1; long solved = 0, fallbacks = 0, lost = 0;                 // lost: iterations of refused samples
 };
 GMK_AVX2_INL bool vecMayLimit(const VecState& S, const __m256d* n, const __m256d* o) noexcept {         // could Model::limit() move a port?
     __m256d m = _mm256_setzero_pd();
