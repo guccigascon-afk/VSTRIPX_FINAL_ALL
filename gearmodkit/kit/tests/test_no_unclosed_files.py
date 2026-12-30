@@ -63,12 +63,10 @@ def _find_bare_opens(path: Path) -> list[tuple[int, str]]:
     return sorted(bare)
 
 
-# Shrink-only ratchet baseline tightened on 8235207ff6c7b8991d1b2b9306fea290e36a83fa.
+# Shrink-only ratchet baseline tightened on 38c3238807b42785cd2548d176b905b38b3a0158.
 # Files NOT listed here must have strictly 0 bare open()/io.open() calls.
 # Files listed here may only stay at or decrease below their recorded cap.
 _LEGACY_BARE_OPEN_CAPS: dict[str, int] = {
-    "gearmodkit/kit/tests/test_m3a_models_fit.py": 2,
-    "gearmodkit/kit/tests/test_ospick_config.py": 2,
     "gearmodkit/kit/tools/audit_netlist.py": 1,
     "gearmodkit/kit/tools/check_sync.py": 7,
     "gearmodkit/kit/tools/extra/audit_mutate.py": 23,
