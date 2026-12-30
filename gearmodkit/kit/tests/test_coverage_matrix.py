@@ -94,7 +94,7 @@ try:
     # E: dk emit without --config -------------------------------------------------------------------------------------------------------------------
     base = [bjt("QOK"), "--models", LIB, "--map", MAP, "--gnd", "0V", "--in", "IN", "--out", "C"]
     r = run(td, "dk", "emit", *base, "--outdir", os.path.join(td, "e0"))
-    need("E1 dk emit without --config -> FAIL (was rc 0, empty model M=0, NV=0)", r.returncode != 0 and "FAIL" in r.stdout + r.stderr and "--config" in r.stdout + r.stderr,
+    need("E1 dk emit without --config -> FAIL (was rc 0, empty model M=0 NV=0)", r.returncode != 0 and "FAIL" in r.stdout + r.stderr and "--config" in r.stdout + r.stderr,
          "an empty C++ model with rc 0 reads as a finished DSP", r.stdout + r.stderr)
     r = run(td, "dk", "emit", *base, "--config", "MAIN=", "--outdir", os.path.join(td, "e1"))
     with open(os.path.join(td, "e1", "gear_dk.h"), encoding="utf-8") as f:
