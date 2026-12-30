@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T08:27Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `45c30dc72a190b0478691c0249724e600a243de3` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T08:38Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `18b0e6af52536d8701bb09bc61d3e9d41c3a7623` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -113,6 +113,8 @@
 | `#199` | `9b3a2f38` | fix(tests): close bare open() handles in newton/exam/friction/n5/angle/12ax7 tests (W21-T1b) | Auto-synced on merge |
 | `#200` | `a1e680f6` | fix(tests): close bare open() handles in prune/vcpp/dc/bjt/slew/zener/m2/reg tests (W21-T1c) | Auto-synced on merge |
 | `#202` | `45c30dc7` | fix(kit): refuse a PENTODE whose suppressor grid g3 is not at the cathode | Auto-synced on merge |
+| `#203` | `7c60ba39` | dk: LU of 9 to 16 ports keeps the pivot order of the last full one | Auto-synced on merge |
+| `#198` | `18b0e6af` | fix(tests): close bare open() handles in fitv2/opamp/z5v1 tests (W21-T1a) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
