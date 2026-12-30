@@ -40,7 +40,9 @@ def errors(p):
     return out
 
 
-def rows(name): return [tuple(map(float, l)) for l in csv.reader(x for x in open(os.path.join(CUR, name), encoding='utf-8') if x[:1].isdigit() or x[:1] == '-')]
+def rows(name):
+    with open(os.path.join(CUR, name), encoding='utf-8') as _f:
+        return [tuple(map(float, l)) for l in csv.reader(x for x in _f if x[:1].isdigit() or x[:1] == '-')]
 
 
 def main():

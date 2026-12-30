@@ -43,7 +43,9 @@ for top in (os.path.join(KIT, 'tools'), os.path.join(ROOT, 'VDL_COMP_DSP_Base_1_
         for f in fn:
             if not f.endswith('.py'): continue
             p = os.path.join(dp, f)
-            try: t = ast.parse(open(p, encoding='utf-8').read())
+            try:
+                with open(p, encoding='utf-8') as _f:
+                    t = ast.parse(_f.read())
             except Exception as e: hits.append(f'{p}: khong parse {e}'); continue
             for n in ast.walk(t):
                 if not isinstance(n, ast.Call): continue

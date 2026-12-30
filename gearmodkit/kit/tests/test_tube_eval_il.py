@@ -28,7 +28,8 @@ int main(int c, char** v) {
 def main():
     with tempfile.TemporaryDirectory(prefix='gmk_tubeil_') as td:
         for n, t in (('t.net', NET), ('t.lib', LIB), ('m.tsv', MAP), ('run.cpp', SRC)):
-            open(os.path.join(td, n), 'w', encoding='utf-8').write(t)
+            with open(os.path.join(td, n), 'w', encoding='utf-8') as _f:
+                _f.write(t)
         r = subprocess.run([sys.executable, '-I', GMK, 'dk', 'emit', 't.net', '--models', 't.lib', '--map', 'm.tsv', '--in', 'IN', '--out', 'OUT',
                             '--config', 'MAIN=', '--name', 'tt', '--outdir', 'o'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=td)
         assert r.returncode == 0, f'dk emit rc={r.returncode}\n{r.stdout}\n{r.stderr}'
