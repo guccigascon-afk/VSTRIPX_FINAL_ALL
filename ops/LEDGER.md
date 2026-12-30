@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2026-12-30T03:21Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `d42bbabaf44af9fc5f846aa7851230c629d8b17a` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `03e41db9e24c8c6039e00dfff94ea09972bc437d` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -93,6 +93,8 @@
 | `#180` | `f55deb7c` | ops(board3a): sync CONTROL_TOWER.md and NEXT_AGENT_PROMPT.md to verified HEAD 31fce164 truth | Auto-synced on merge |
 | `#185` | `e7526283` | feat(kit/models): promote MP573 T2_SAT + VBBE supply-sag macro-model (AG-D3) | Auto-synced on merge |
 | `#175` | `d42bbaba` | dk: SPICE level 1 MOSFET cards as ngspice reads them (AG-P6) | Auto-synced on merge |
+| `#181` | `e89687b6` | fix(tests): wrap 51 bare open() calls with context managers in trust/m3a/pentode tests (W18-T1a) | Auto-synced on merge |
+| `#182` | `03e41db9` | fix(tests): wrap 38 bare open() calls with context managers in hph/d5/audit4b tests (W18-T1b) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
