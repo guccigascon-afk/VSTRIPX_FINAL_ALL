@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T16:25Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `7c4232cb26da639e81c26166d9690be933e3a08f` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T17:35Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `f9d7f775e82d649bad23f56de96fa4ede1b40ecb` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -129,6 +129,7 @@
 | `#217` | `49aa2f06` | fix(kit/tools): W24-T1a close final 50 bare open() across 8 tools and tighten ratchet 8->0 | Auto-synced on merge |
 | `#218` | `919d0260` | fix(gate): A4 — gates no longer pass on NaN, cut or misparsed evidence | Auto-synced on merge |
 | `#220` | `7c4232cb` | feat(dk): A5 — sensitivity.py, which nonlinear parts the output needs | Auto-synced on merge |
+| `#219` | `f9d7f775` | dk: Newton loop of 9 to 16 ports in AVX2, about 0.57x the time (1176LN) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
