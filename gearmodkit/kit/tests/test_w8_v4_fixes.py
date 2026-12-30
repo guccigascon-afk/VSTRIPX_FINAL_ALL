@@ -94,9 +94,10 @@ def test_f3_check_sync_corrupted_map():
             if r.returncode == 0:
                 errs.append(f'{name}: expected rc!=0, got rc=0 out={r.stdout.strip()!r}')
         # High 4: fixture rail names (+24V, +15V, -15V, 48V, VCC.A) must be accepted like `dk op`
-        good_rails = open(good_map, 'r', encoding='utf-8').read() + ''.join(
-            f'{rn}\t-\trail\thãng\t15\n' for rn in ('+24V', '+15V', '-15V', '48V', 'VCC.A')
-        )
+        with open(good_map, 'r', encoding='utf-8') as f:
+            good_rails = f.read() + ''.join(
+                f'{rn}\t-\trail\thãng\t15\n' for rn in ('+24V', '+15V', '-15V', '48V', 'VCC.A')
+            )
         rmp = os.path.join(td, 'rails.tsv')
         _write(rmp, good_rails)
         r_rail = subprocess.run(
@@ -156,7 +157,8 @@ def test_b3a_all_classes_blocked():
         txt = f'# sid: {sid}\n# status=BLOCKED attempts=direct:403 wayback:403 body_sha={bsha}\n# ---\n{body}'
         fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt')
         _write(fp, txt)
-        fsha = hashlib.sha256(open(fp, 'rb').read()).hexdigest()
+        with open(fp, 'rb') as f:
+            fsha = hashlib.sha256(f.read()).hexdigest()
         return f'{sid}\t{cls}\t{url}\tBLOCKED\t2026-12-26\tsources/ev/{sid}.txt\t{fsha}\t-\ttool=kit-fetch'
 
     with tempfile.TemporaryDirectory() as root:
@@ -176,7 +178,8 @@ def test_b3a_all_classes_blocked():
         body_r = '$ grep -rniE \'Testgear\' docs\ndocs/a.md:1:Testgear\n[1 match(es) in 1 file(s)]\n'
         fp_r = os.path.join(root, 'sources', 'ev', 'S001.txt')
         _write(fp_r, body_r)
-        fsha_r = hashlib.sha256(open(fp_r, 'rb').read()).hexdigest()
+        with open(fp_r, 'rb') as f:
+            fsha_r = hashlib.sha256(f.read()).hexdigest()
         rows.append(f'S001\trepo\tgrep:Testgear\tOPENED\t2026-12-26\tsources/ev/S001.txt\t{fsha_r}\tFOUND\ttool=kit-grep')
         idx = 2
         for cls in classes[1:]:
@@ -191,7 +194,8 @@ def test_b3a_all_classes_blocked():
         body_w = '# source: https://example.invalid/web/ok\n# capture: tool=kit-fetch status=200 body_sha=' + hashlib.sha256(b'testgear specs').hexdigest() + '\n# ---\ntestgear specs\n'
         fp_w = os.path.join(root, 'sources', 'ev', f'S{idx:03d}.txt')
         _write(fp_w, body_w)
-        fsha_w = hashlib.sha256(open(fp_w, 'rb').read()).hexdigest()
+        with open(fp_w, 'rb') as f:
+            fsha_w = hashlib.sha256(f.read()).hexdigest()
         rows = [r for r in rows if '\tweb\t' not in r]
         rows.append(f'S{idx:03d}\tweb\thttps://example.invalid/web/ok\tOPENED\t2026-12-26\tsources/ev/S{idx:03d}.txt\t{fsha_w}\tFOUND\ttool=kit-fetch')
         _write(os.path.join(root, 'sources', 'search_log.tsv'), '\n'.join(rows) + '\n')

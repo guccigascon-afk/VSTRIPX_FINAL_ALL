@@ -29,8 +29,10 @@ class TestAudit4bAllBoQuaFailClosed(unittest.TestCase):
         net = os.path.join(td, 't.net')
         lib = os.path.join(td, 'm.lib')
         prod = os.path.join(td, 'prod.wav')
-        open(net, 'w', encoding='utf-8').write('R1 R 1k 1=IN 2=OUT\n')
-        open(lib, 'w', encoding='utf-8').write('* empty\n')
+        with open(net, 'w', encoding='utf-8') as f:
+            f.write('R1 R 1k 1=IN 2=OUT\n')
+        with open(lib, 'w', encoding='utf-8') as f:
+            f.write('* empty\n')
         from scipy.io import wavfile
         fs = 48000
         n = fs // 8
@@ -109,7 +111,8 @@ class TestOspickTimeoutAndCheckpoint(unittest.TestCase):
         self.addCleanup(shutil.rmtree, td, ignore_errors=True)
         net = os.path.join(td, 'c.net')
         ckpt = os.path.join(td, 'ckpt.json')
-        open(net, 'w', encoding='utf-8').write('R1 R 1k 1=IN 2=OUT\n')
+        with open(net, 'w', encoding='utf-8') as f:
+            f.write('R1 R 1k 1=IN 2=OUT\n')
         calls = []
 
         state = {'hi_failed': False}
@@ -141,7 +144,8 @@ class TestOspickTimeoutAndCheckpoint(unittest.TestCase):
                 ospick._os_pick_configs(['c.net', '--vfs-in', '1'], opt, cfgs, auto=False)
         self.assertIn('timed out', str(ctx.exception.code))
         self.assertTrue(os.path.isfile(ckpt), 'checkpoint file should exist after first config completed')
-        data = json.loads(open(ckpt, encoding='utf-8').read())
+        with open(ckpt, encoding='utf-8') as f:
+            data = json.loads(f.read())
         self.assertIn('LOW', data.get('completed', {}))
 
         # Resume: LOW must not be re-run
@@ -204,7 +208,8 @@ class TestDigitizeTimeout(unittest.TestCase):
         self.addCleanup(shutil.rmtree, td, ignore_errors=True)
         cli = os.path.join(td, 'scripts', 'digitize', 'cli.js')
         os.makedirs(os.path.dirname(cli), exist_ok=True)
-        open(cli, 'w', encoding='utf-8').write('// stub\n')
+        with open(cli, 'w', encoding='utf-8') as f:
+            f.write('// stub\n')
         seen = {}
 
         def fake_run(cmd, **kw):
