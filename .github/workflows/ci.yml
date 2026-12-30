@@ -125,7 +125,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/heavy"; export K="$PWD/gearmodkit/kit"
           printf '%s\n' test_bridge_os6 test_dk_sensitivity test_dk_partition_table_pots test_dk_stress test_release_attacks test_dk_rt_safety |
-            xargs -P 4 -I{} bash -c 's=$SECONDS; python3 -I "$K/tests/{}.py" "$K/tools/gmk.py" > "$RUNNER_TEMP/heavy/{}.log" 2>&1; rc=$?; echo "{} rc $rc, $((SECONDS - s)) s"; if [ $rc -ne 0 ]; then tail -n 80 "$RUNNER_TEMP/heavy/{}.log"; exit 1; fi'
+            xargs -P 4 -I{} bash -c 's=$SECONDS; timeout 1500 python3 -I "$K/tests/{}.py" "$K/tools/gmk.py" > "$RUNNER_TEMP/heavy/{}.log" 2>&1; rc=$?; echo "{} rc $rc, $((SECONDS - s)) s"; if [ $rc -ne 0 ]; then tail -n 80 "$RUNNER_TEMP/heavy/{}.log"; exit 1; fi'
 
   hph-linux:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !(github.head_ref == 'main' || startsWith(github.head_ref, 'feat/'))
