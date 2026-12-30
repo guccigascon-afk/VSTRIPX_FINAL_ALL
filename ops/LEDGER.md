@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2026-12-30T12:12Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `c681c2425676032ded2e1016d809d747b8397309` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `63b4b87c1f81818169453a1465841275bd72a4e1` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -124,6 +124,7 @@
 | `#209` | `7d8f525f` | kit: selftest and dk tools close every file, nine silent passes now fail (A3) | Auto-synced on merge |
 | `#212` | `10729e24` | chore(ops): sync CONTROL_TOWER.md and NEXT_AGENT_PROMPT.md to dd238b06 (W24-OPS-SYNC) | Auto-synced on merge |
 | `#215` | `c681c242` | fix(tests): W24-T1b tighten _LEGACY_BARE_OPEN_CAPS (10 -> 8, lock 0 bare open in kit/tests) | Auto-synced on merge |
+| `#211` | `63b4b87c` | dk bridge: --os 6, a 3x step after the runtime's 2x | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
