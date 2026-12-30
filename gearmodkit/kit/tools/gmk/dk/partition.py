@@ -66,7 +66,8 @@ def _replica_lines(dn_path, cnode, common, devs, mid):
     """passive elements of the downstream subnet reachable from cnode without crossing a nonlinear device terminal or a rail;
     returned only when they hold a live POT/RHEOSTAT (downstream input impedance moves with a knob). cnode -> LDCUT* in the copies."""
     dev_nodes = {n for dv in devs for n in dv['n'].values()}
-    lines = [l for l in open(dn_path, encoding='utf-8').read().splitlines() if l.strip() and not l.strip().startswith(('#', '.'))]
+    with open(dn_path, encoding='utf-8') as f:
+        lines = [l for l in f.read().splitlines() if l.strip() and not l.strip().startswith(('#', '.'))]
     pas = []
     for l in lines:
         t = l.split()
@@ -137,13 +138,16 @@ def dk_partition(net, opt):
 
     def write_subnet(orig_path, keep_refs, out_path):
         out_l = []; refs_p = set()
-        for l in open(orig_path, encoding='utf-8').read().splitlines():
+        with open(orig_path, encoding='utf-8') as f:
+            orig_lines = f.read().splitlines()
+        for l in orig_lines:
             s = l.strip()
             if not s or s.startswith('#') or s.startswith('.'):
                 out_l.append(l)
             elif s.split()[0] in keep_refs:
                 out_l.append(l); refs_p.add(s.split()[0])
-        open(out_path, 'w', encoding='utf-8').write('\n'.join(out_l) + '\n')
+        with open(out_path, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(out_l) + '\n')
         return refs_p
 
     def filter_set(set_str, refs_p):
@@ -172,11 +176,14 @@ def dk_partition(net, opt):
             return {}
         d = tempfile.mkdtemp(prefix='gmk_plive_', dir=td_root)
         assert e_lit_live.endswith('}')
-        open(os.path.join(d, 'lv_dk.h'), 'w', encoding='utf-8').write('\n'.join([
-            '#pragma once', '#include "gmk_dk_runtime.h"', 'namespace lv {',
-            f'inline const gmkdk::Config cfg_0 = {e_lit_live};', '}']))
+        with open(os.path.join(d, 'lv_dk.h'), 'w', encoding='utf-8') as f:
+            f.write('\n'.join([
+                '#pragma once', '#include "gmk_dk_runtime.h"', 'namespace lv {',
+                f'inline const gmkdk::Config cfg_0 = {e_lit_live};', '}']))
         shutil.copy(os.path.join(KIT, 'templates', 'gmk_dk_runtime.h'), d)
-        src = os.path.join(d, 'live.cpp'); open(src, 'w', encoding='utf-8').write(_LIVE_SRC)
+        src = os.path.join(d, 'live.cpp')
+        with open(src, 'w', encoding='utf-8') as f:
+            f.write(_LIVE_SRC)
         exe = os.path.join(d, 'live')
         try:
             tablegen._cc(cxx, src, exe, d)
@@ -219,7 +226,8 @@ def dk_partition(net, opt):
                 'constexpr int nConfigs = 1;',
                 '}'
             ])
-            open(os.path.join(d, 'st_dk.h'), 'w', encoding='utf-8').write(hdr)
+            with open(os.path.join(d, 'st_dk.h'), 'w', encoding='utf-8') as f:
+                f.write(hdr)
             shutil.copy(kit_rt, d)
             return d
         got = {}
@@ -323,7 +331,8 @@ def dk_partition(net, opt):
                     z_rep = None
                     if rep:                                                # knob in the downstream input network: copy that passive network (knob tracks at run time)
                         n_rep = n_up + '.rep.net'
-                        open(n_rep, 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
+                        with open(n_rep, 'w', encoding='utf-8') as f:
+                            f.write('\n'.join(rep) + '\n')
                         r_rep = {l.split()[0] for l in rep}
                         try:
                             S_rep = dk_setup(n_rep, dict(o_cur, **{'--in': mid, '--out': mid, '--rs': '1000', '--load': '', '--set': filter_set(full_set, r_rep)}))
@@ -460,7 +469,7 @@ def dk_partition(net, opt):
                 sets_c = dict(kv.split('=', 1) for kv in full_set.split(',') if '=' in kv)
                 pot0 = []
                 for g_ in groups:
-                    v_ = next((setpos(sets_c, r_, set()) for r_ in livepots if (r_[:-1] if r_[-1].isalpha() and len(r_) > 2 and r_[-2].isdigit() else r_) == g_), None)
+                    v_ = next((setpos(sets_c, r_, set()) for r_ in livepots if (r_[:-1] if r_[-1].isalpha() and len(r_) > 2 and r[-2].isdigit() else r_) == g_), None)
                     pot0.append(min(max(float(v_ if v_ is not None else 0.5), 0.0), 1.0))
 
                 # Propagate nominal --vfs-in through stages to size each stage's tablegen vin accurately
@@ -557,7 +566,8 @@ def dk_partition(net, opt):
                 f'inline const char* configNames[] = {{{", ".join(chr(34) + n + chr(34) for n, _ in names)}}};',
                 '}', '// gmk:on', '',
             ]
-            open(os.path.join(outdir, f'{ns_}_dk.h'), 'w', encoding='utf-8').write('\n'.join(lines))
+            with open(os.path.join(outdir, f'{ns_}_dk.h'), 'w', encoding='utf-8') as f:
+                f.write('\n'.join(lines))
             rt_src = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
             rt_dst = os.path.join(outdir, 'gmk_dk_runtime.h')
             if os.path.isfile(rt_dst) and sha(rt_dst) != sha(rt_src):
