@@ -42,11 +42,11 @@ def openloop_balanced(net, board, sets, fx, gnd, node, v_dk, v_sp, tol=1e-4):
     return None
 
 
-def small_signal_db(net, opt, freqs):
+def small_signal_db(net, opt, freqs, as_given=False):
     """[|H| in dB, ...] of the circuit the DK model holds, every part linearised at its DC operating point: d (G + Ni J Nv + s Cd)^-1 b. The same thing as ngspice .ac on the `dk match` cards.
-    One list; two with an opto cell, which follows the LED current with TAU_A or TAU_R: at rest neither is the right one, and ngspice takes one of them."""
+    One list; two with an opto cell, which follows the LED current with TAU_A or TAU_R: at rest neither is the right one, and ngspice takes one of them. as_given: with the --rs, --close and --core of opt; the ngspice deck of audit-diff has none of them."""
     import numpy as np
-    S = dk_setup(net, {**opt, '--ppc': '256', '--rs': '0', '--core': 'on', '--close': ''}); M = S['model']; M.dc()
+    S = dk_setup(net, {**opt, '--ppc': '256', **({} if as_given else {'--rs': '0', '--core': 'on', '--close': ''})}); M = S['model']; M.dc()
     if S['unsup'] or not M.dc_ok: raise SystemExit('dk: ' + (f'not modelled: {", ".join(S["unsup"])}' if S['unsup'] else 'no DC operating point'))
     m = M.m; i0, J = M.dev.eval(M.v_dc); lag = []
     for dv in M.dev.d:

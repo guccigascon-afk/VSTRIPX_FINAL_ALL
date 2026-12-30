@@ -221,6 +221,75 @@ class TestAuditSilentPass(unittest.TestCase):
                 rc, out = self._run_diff(net, self._base_fake(op_dk=op, op_sp=op))
                 self.assertNotEqual(rc, 0, f'{label}:\n{out}')
 
+    def test_aud6b_layer1a_says_which_node_and_why(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = _write(os.path.join(td, 't.net'), '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\n')
+            one = 'v(in) = 0.0\n'; nan = one + 'v(out) = nan\n'
+            rc, out = self._run_diff(net, self._base_fake(op_dk=one, op_sp=one))
+            self.assertEqual(rc, 1); self.assertRegex(out, r'(?m)^OUT +FAIL no value on either side$')
+            rc, out = self._run_diff(net, self._base_fake(op_dk=nan, op_sp=nan))
+            self.assertEqual(rc, 1); self.assertRegex(out, r'(?m)^OUT +nan +nan +\+nan +FAIL$')
+
+    def test_aud11_full_cards_and_match_step(self):
+        """With --models: `dk match`, the full-card FR and the full-card THD each decide; a NaN there is a FAIL and never a MODEL GAP."""
+        with tempfile.TemporaryDirectory() as td:
+            net = _write(os.path.join(td, 't.net'), '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\n'); lib = _write(os.path.join(td, 'm.lib'), '* m\n'); base = self._base_fake()
+            def fake(csvs=(), match_rc=0):
+                def run(cmd, **kw):
+                    if cmd[2:4] == ['dk', 'match']: _write(cmd[5], '* m\n'); return _Res(match_rc, '', 'boom')
+                    r = base(cmd, **kw)
+                    p = cmd[cmd.index('--csv') + 1] if '--csv' in cmd else ''
+                    for end, txt in dict(csvs).items():
+                        if p.endswith(end): _write(p, txt)
+                    return r
+                return run
+            arg = ['--models', lib, '--per', '240']
+            rc, out = self._run_diff(net, fake(), arg)
+            self.assertEqual(rc, 0, out)
+            for f, word in ((fake(match_rc=1), 'FAIL dk match'), (fake({'.full': 'f_hz,db,deg\n20,0.0,0.0\n20000,0.0,0.0\n'}), 'inf dB at -?0 Hz  model  FAIL'),
+                            (fake({'.full': 'f_hz,db,deg\n100,0.0,0.0\n1000,0.0,0.0\n5000,50.0,0.0\n'}), 'inf dB at -?0 Hz  model  FAIL'), (fake({'sp_thd.csv': '0.0,0.0,0.0,nan,-100.0\n'}), 'inf.*FAIL')):
+                rc, out = self._run_diff(net, f, arg)
+                self.assertEqual(rc, 1, out); self.assertRegex(out, word); self.assertNotIn('MODEL GAP', out)
+
+    def test_aud11b_nan_side_is_not_the_nearest_of_an_opto_pair(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = _write(os.path.join(td, 't.net'), '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\n')
+            rc, out = self._run_diff(net, self._base_fake(ac_dk_hdr='# OPEN (x): Q1 *\n'), patch_ss=lambda *a, **k: [[float('nan')] * 2, [0.0, 0.0]])
+            self.assertEqual(rc, 0, out)
+
+    def test_aud2b_step_check_needs_a_gain(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = _write(os.path.join(td, 't.net'), '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\n'); row = '0.0,0.0,{},{},-100.0\n'.format
+            for g, want in (('0.0', 0), ('nan', 1)):
+                steps = {('dk', 1024): row('0.0', -71.0), ('dk', 2048): row(g, -70.05), ('spice', 1024): row('0.0', -70.0), ('spice', 2048): row('0.0', -70.0)}
+                rc, out = self._run_diff(net, self._base_fake(thd_dk=row('0.0', -75.0), thd_sp=row('0.0', -70.0), step_map=steps), ['--per', '240'])
+                self.assertEqual(rc, want, out)
+
+    ENGINE = ('import types\nimport numpy as np\nclass Probe:\n    settings = []\n    def __init__(self, base, params): self.lib = types.SimpleNamespace(probeLatency=lambda h: 0)\n'
+              '    def create(self, fs): return 1\n    def process(self, h, x): return MODE(x)\n    def free(self, h): pass\n    def close(self): pass\n')
+
+    def test_aud13_audit4b_wants_whole_finite_signals(self):
+        from scipy.io import wavfile
+        with tempfile.TemporaryDirectory() as td:
+            net = _write(os.path.join(td, 't.net'), '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\n'); wav = os.path.join(td, 'p.wav')
+            def go(*args, y=None, oracle=lambda x: x):
+                if y is not None: wavfile.write(wav, 48000, y.astype(np.float32))
+                with mock.patch.object(audit_mod, 'dk_setup', return_value={'unsup': [], 'model': _FakeModel(oracle)}), mock.patch.object(audit_mod, 'dsp_stamp_line', return_value='# dsp'), \
+                     contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as ctx:
+                    audit_mod.cmd_audit_4b([net, '--in', 'IN', '--out', 'OUT', '--sec', '0.1', '--level', '-20', *args])
+                return str(ctx.exception.code)
+            tone = np.sqrt(2) * 0.7745966692414834 * 0.1 * np.sin(2 * np.pi * 1000 * np.arange(4800) / 48000); bad = tone.copy(); bad[7] = np.nan
+            self.assertIn('all levels returned THD', go('--product', wav, y=tone), 'control: a pure tone has nothing wrong and nothing to show')
+            self.assertIn('the product output at', go('--product', wav, y=bad))
+            self.assertIn('the product output at', go('--product', wav, y=tone[:0]))
+            self.assertIn('the Oracle output at', go('--product', wav, y=tone, oracle=lambda x: x * np.nan))
+            for v in ('nan', '-5'):
+                self.assertEqual(go('--product', wav, '--rs', v, y=tone), '2', '--rs ' + v)
+            dsp = os.path.join(td, 'dsp')
+            for mode, word in (('x[:-9]', 'the Engine gave 4791 of 4800'), ('x * np.nan', 'the product output at')):
+                _write(os.path.join(dsp, 'tools', 'diagnostics.py'), self.ENGINE.replace('MODE(x)', mode))
+                self.assertIn(word, go('--dsp', dsp))
+
     def test_aud7_openloop_balanced_rejects_nan(self):
         with tempfile.TemporaryDirectory() as td:
             net = _write(os.path.join(td, 'ol.net'), '.section MAIN 1\nU1 OPAMP NE5532 1=OUT 2=INN 3=INP\n')
@@ -434,6 +503,29 @@ class TestOspickSilentPass(unittest.TestCase):
         for row in pf:
             self.assertFalse(math.isnan(row['nmr_db']))
 
+    def test_osp8_a_product_that_breaks_is_not_measured_as_clean(self):
+        """The main loop with the product Engine and the Oracle replaced: product = input, except for what `mode` breaks."""
+        probe = TestAuditSilentPass.ENGINE.replace('MODE(x)', 'mode(x.copy())') + 'def mode(x):\n    %s\n    return x\n'
+        def go(mode, *flags):
+            with tempfile.TemporaryDirectory() as td:
+                net = _write(os.path.join(td, 'n.net'), '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\n'); _write(os.path.join(td, 'base', 'tools', 'diagnostics.py'), probe % mode); out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(ospick_mod, '_run_step', return_value=_Res(0)), mock.patch.object(ospick_mod, 'build_cpp', return_value=(1, '', '')), mock.patch.object(ospick_mod, 'vfs_advice', return_value=True), \
+                     mock.patch.object(ospick_mod, 'oracle_runs', side_effect=lambda g, n, o, fs, xs, **k: [x[::16] for x in xs]), mock.patch('scipy.signal.resample_poly', side_effect=lambda y, u, d: y), \
+                     mock.patch.object(ospick_mod, 'nothing_left', return_value=''), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    try: ospick_mod._os_pick([net, '--in', 'IN', '--out', 'OUT', '--base', os.path.join(td, 'base'), '--os-list', '2', '--no-auto', '--dbfs', '-18,0', *flags]); rc = 0
+                    except SystemExit as e: rc = e.code
+                return rc, out.getvalue() + (err.getvalue() if rc == 2 else '')
+        rc, out = go('pass')
+        self.assertEqual(rc, 0, out); self.assertIn('=> os-pick: use --os 2', out)
+        for mode, word in (('x[60000] = np.nan', 'cut or holds NaN/inf'), ('x = x[:-9]', 'cut or holds NaN/inf'), ('x[-1] = np.inf', 'cut or holds NaN/inf'), ('x = x * np.nan if len(x) == 4800 else x', 'unstable at +6 dBFS')):
+            rc, out = go(mode)
+            self.assertEqual(rc, 1, out); self.assertIn(word, out); self.assertNotIn('PASS', out)
+        rc, out = go('x = np.clip(x, -.05, .05) if abs(x).max() > .05 else x * np.nan if len(x) != 4800 else x')      # over at both levels, no output at the lower ones the bisection asks for
+        self.assertEqual(rc, 1, out); self.assertRegex(out, r'2x: over at every level down to|2x: up to -18')
+        for f in ('--vfs-in', '--vfs-out'):
+            for v in ('nan', '0', '-1'):
+                self.assertIn(f, go('pass', f, v)[1])
+
 
 FIX = os.path.join(os.path.dirname(KIT), 'fixtures', 'handwritten_ref')
 
@@ -490,6 +582,10 @@ class TestAnchorSilentPass(unittest.TestCase):
             res = self._eval(td, self.DIV, row)
             self.assertFalse(res['ok'], f'a DC capture passed: {res}')
             self.assertIn('silence or DC', ' '.join(res['errors']))
+            x = 0.1 * np.sin(2 * np.pi * 1000 * t)
+            self._wavs(td, x, 0.5 * x)
+            res = self._eval(td, '.section MAIN 1\nR1 R 1k 1=IN 2=0V\nR2 R 1k 1=OUT 2=0V\n', row)
+            self.assertIn('no output at OUT', ' '.join(res['errors']))
 
     def test_anc2_wav_metrics_reject_percent_tol(self):
         with tempfile.TemporaryDirectory() as td:
@@ -515,9 +611,17 @@ class TestAnchorSilentPass(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             row = lambda cond, tgt: ('fr_db', 'holdout', cond, '-', tgt, 0.1)
             self.assertTrue(self._eval(td, self.DIV, row('f=1000', -6.02))['ok'], 'control')
-            res = self._eval(td, self.DIV + 'D1 DIODE 1N4148 A=OUT K=0V\n', row('f=1000', -6.02))
-            self.assertFalse(res['ok'], f'fr_db left a diode open: {res}')
-            self.assertIn('D1', ' '.join(res['errors']))
+            lib = _write(os.path.join(td, 'm.lib'), '* gmk: UNVERIFIED src=test\n.MODEL 1N4148 D (IS=2.52e-9 N=1.752 RS=0.568)\n'); m = _write(os.path.join(td, 'm.tsv'), 'V+\t-\trail\tUNVERIFIED\t10\n'); cards = {'--models': lib, '--map': m}
+            shunt = self.DIV + 'D1 DIODE 1N4148 A=OUT K=0V\nD2 DIODE 1N4148 A=0V K=OUT\n'
+            self.assertTrue(self._eval(td, shunt, row('f=1000', -6.02), row('f=2000;ref_f=1000', 0.0), **cards)['ok'], 'control: a clipper at rest is as good as open')
+            on = 'R1 R 1k 1=IN 2=OUT\nC1 C 1000u 1=OUT 2=X\nD1 DIODE 1N4148 A=X K=0V\nR2 R 1k 1=V+ 2=X\n'      # 9.4 mA: about 5 ohm
+            res = self._eval(td, '.section MAIN 1\n' + on, row('f=1000', 0.0), **cards)
+            self.assertFalse(res['ok'], f'a conducting diode was left open: {res}')
+            self.assertLess(res['results'][0]['measured'], -43.0)
+            res = self._eval(td, '.section MAIN 1\n' + on, row('f=1000;rs=1000', -51.8), **cards)
+            self.assertLess(res['results'][0]['measured'], -49.0, 'rs did not reach the DK model')
+            res = self._eval(td, self.DIV, row('f=1000', -6.02), **{'--set': 'BADTOKEN'})
+            self.assertFalse(res['ok'], f'a --set token without = was dropped: {res}')
             # 1k into 1k || 1k = -9.54 dB; with 1k source impedance 2k into 500 = -13.98 dB
             for cond, extra, tgt in (('load=OUT,0V=1k', {}, -9.542), ('load=OUT,0V=1k;rs=1000', {}, -13.979), ('f=1000', {'--load': 'OUT,0V=1k', '--rs': '1000'}, -13.979)):
                 res = self._eval(td, self.DIV, row(cond, tgt), **extra)
@@ -626,6 +730,7 @@ class TestValidatorsSilentPass(unittest.TestCase):
             self.assertIn('judged the null only up to', check(re.sub(r'(?m)^(# cmd:.*)$', r'\1 ' + band, body)), band)
         self.assertEqual(check(re.sub(r'(?m)^(# cmd:.*)$', r'\1 --band 20000', body)), '', 'control')
         self.assertNotIn('different level(s)', ' '.join(val_mod.audit4b_coverage([body], {}, constant=True)), 'control')
+        self.assertNotIn('different level(s)', ' '.join(val_mod.audit4b_coverage([body.replace('=== 4B', ' === 4B')], {}, constant=True)), 'the validator reads an indented header, so must the coverage')
         for lost in ('no level', 'nan dBu'):
             errs = val_mod.audit4b_coverage([body.replace('@ 6 dBu', '@ ' + lost)], {}, constant=True)
             self.assertIn('only 2 different level(s)', ' '.join(errs), lost)

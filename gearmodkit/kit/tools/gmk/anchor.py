@@ -370,7 +370,7 @@ def evaluate_anchor(net, targets_path, opt):
             ref_node = c.get('ref_node')
 
             def _ac_gain_db(in_s, out_s, freq_list):
-                k_ac = (b, s, cl, in_s, out_s, ld, str(rs))
+                k_ac = (b, s, cl, in_s, out_s, ld, str(rs), core)
                 if k_ac not in ac_cache:
                     sets_d = parse_sets(s)
                     register_opamps_from_lib(base_models)
@@ -385,12 +385,18 @@ def evaluate_anchor(net, targets_path, opt):
                     reached = any(n in fset for n in non_gnd)
                     all_reached = bool(non_gnd) and all(n in fset for n in non_gnd)
                     scope = on_path if all_reached else fset
-                    act_ = sorted(r_ for r_ in {o_.split()[0] for o_ in open_} if _is_active_nl(rows_n[r_][0]) and set(rows_n[r_][2].values()) & scope)      # the same parts `gmk.py ac` refuses, diodes among them
+                    act_ = {r_: rows_n[r_][0] for r_ in {o_.split()[0] for o_ in open_} if _is_active_nl(rows_n[r_][0]) and set(rows_n[r_][2].values()) & scope}      # the same parts `gmk.py ac` refuses
+                    if act_ and set(act_.values()) <= {'DIODE', 'ZENER', 'LED'} and reached:      # a clipper: open is right at rest only when no DC current flows, so the DK model linearised at its DC point is asked
+                        from gmk.audit import small_signal_db
+                        ac_cache[k_ac] = lambda fl: small_signal_db(net, {'--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map, '--models': base_models, '--load': ld, '--in': in_s, '--out': out_s,
+                                                                    '--f': '1000', '--rs': str(rs), '--core': core, '--linearize': '', '--fit': opt.get('--fit', '')}, fl, as_given=True)[0]
+                        return ac_cache[k_ac](freq_list)
                     if act_:
-                        sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(act_)} OPEN. Use metric `out_dbu` with ref_f=<Hz> (in_dbu -60) or in=<node>;out=<node> at a level below clip.')
+                        sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(sorted(act_))} OPEN. Use metric `out_dbu` with ref_f=<Hz> (in_dbu -60) or in=<node>;out=<node> at a level below clip.')
                     if not reached:
                         return None
                     ac_cache[k_ac] = (el, src_p, dst_p)
+                if callable(ac_cache[k_ac]): return ac_cache[k_ac](freq_list)
                 el, src_p, dst_p = ac_cache[k_ac]
                 H, _ = solve(el, src_p, dst_p, freq_list, gnd_set, op_poles(net, b, base_models)[0])
                 return [20.0 * math.log10(max(abs(h), 1e-30)) for h in H]
@@ -480,10 +486,10 @@ def evaluate_anchor(net, targets_path, opt):
                 if np.std(a_ref) <= 1e-6 * np.abs(a_ref).max():
                     errs.append(f'{r["id"]}: {m}: {out_w} holds silence or DC only, nothing to compare')
                     continue
-                lag, gain = _ear_align(a_ref, b_dut)
-                if not math.isfinite(gain):
-                    errs.append(f'{r["id"]}: {m}: no gain between capture and model ({gain})')
+                if not b_dut.any():                            # was a crash in ear.align
+                    errs.append(f'{r["id"]}: {m}: the model gives no output at {no}')
                     continue
+                lag, gain = _ear_align(a_ref, b_dut)
                 if gain <= 0.0:
                     errs.append(f'{r["id"]}: inverted polarity detected in {m} (gain={gain:.4g})')
                     continue
@@ -654,7 +660,6 @@ def _cmd_anchor_fit_physical(a):
                 err = r['measured'] - r['target']
             scale = max(abs(r['target']), 1.0)
             loss += (err / scale) ** 2
-        if not math.isfinite(loss): return 1e9                 # Nelder-Mead cannot order a NaN
         n_[0] += 1; print(f'# step {n_[0]}: {o2["--fit"]} loss {loss:.4g} ({time.time() - t0_:.0f} s)', file=sys.stderr, flush=True)
         return float(loss)
 
