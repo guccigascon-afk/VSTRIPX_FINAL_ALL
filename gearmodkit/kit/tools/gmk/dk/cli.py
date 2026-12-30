@@ -66,6 +66,7 @@ def cmd_dk(a):
         frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay)."""
     import numpy as np, dk_engine as dk
     if a and a[0] in ('op', 'thd', 'match', 'fit', 'emit', 'gr', 'verify-cpp', 'bridge', 'partition', 'regen'): return dk_nl(a)
+    if a and a[0] == 'sensitivity': from gmk.dk.sensitivity import main; return main(a[1:])
     if len(a) < 2 or a[0] not in ('fr', 'ir'): usage_exit(cmd_dk.__doc__)
     mode, a = a[0], list(a[1:])
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-', '--map': None,

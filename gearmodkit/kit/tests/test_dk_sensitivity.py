@@ -262,6 +262,15 @@ class Cli(unittest.TestCase):
             rc, out, err = self.run_cli(*a, '--json')
             o = json.loads(out); self.assertEqual((rc, o['linearize'], o['nv'], o['command']), (0, ['D3'], 3, 'dk-sensitivity')); self.assertEqual(o['status'], 'MEASURED')
 
+    def test_gmk_dk_sensitivity_is_the_same_tool(self):
+        with tempfile.TemporaryDirectory() as td:
+            lib = _write(os.path.join(td, 'm.lib'), LIB); net = _write(os.path.join(td, 'clip.net'), CLIP); a = [net, '--models', lib, '--in', 'IN', '--out', 'OUT', '--levels', '0', '--per', '30', '--json']
+            gmk = [sys.executable, '-I', os.path.join(KIT, 'tools', 'gmk.py'), 'dk', 'sensitivity']
+            r = subprocess.run([*gmk, *a], capture_output=True, text=True, encoding='utf-8', timeout=300)
+            self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(json.loads(r.stdout), json.loads(self.run_cli(*a)[1]))
+            r = subprocess.run([*gmk, *a, '--limit', 'nan'], capture_output=True, text=True, encoding='utf-8', timeout=300)
+            self.assertEqual((r.returncode, r.stdout), (2, '')); self.assertIn('--limit', r.stderr)
+
     def test_bad_input_is_refused(self):
         with tempfile.TemporaryDirectory() as td:
             lib = _write(os.path.join(td, 'm.lib'), LIB); net = _write(os.path.join(td, 'clip.net'), CLIP); a = [net, '--models', lib, '--in', 'IN', '--out', 'OUT']

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 -I tools/gmk/dk/sensitivity.py <net> --models lib --in A[,B] --out C[,D] [--map m] [--board B] [--set ..] [--close ..] [--gnd GND,0V] [--load ..] [--rs R] [--temp C] [--core on|off]
+"""gmk.py dk sensitivity <net> --models lib --in A[,B] --out C[,D] [--map m] [--board B] [--set ..] [--close ..] [--gnd GND,0V] [--load ..] [--rs R] [--temp C] [--core on|off]
        [--levels -20,0,10] [--f 1000] [--per auto] [--ana 10] [--ppc auto] [--limit -60] [--json]
 Which nonlinear parts does the output need? Each transistor, diode, tube, op-amp .. is replaced by its small-signal model at the DC operating point (`--linearize`), one at a time; the difference
 to the full circuit, rms over rms of the signal, is its figure in dB (worst of the levels). Then the parts under --limit are put together, least needed first, and every set is measured as a set.
