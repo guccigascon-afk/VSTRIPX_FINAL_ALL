@@ -20,6 +20,7 @@ MERGE_PR_RE = re.compile(r"^Merge pull request #(\d+)\b")
 PR_REF_RE = re.compile(r"\(#(\d+)\)")
 PIPE_RUN_RE = re.compile(r"(\\*)\|")
 EXISTING_PR_ROW_RE = re.compile(r"^\|\s*`?#(\d+)`?\s*\|")
+LEDGER_SYNC_SUBJECT = "chore(ops): sync LEDGER.md after merge"
 
 
 class LedgerError(RuntimeError):
@@ -40,6 +41,40 @@ def _run_git(args: list[str], *, allow_empty: bool = False) -> str:
     if not value and not allow_empty:
         raise LedgerError(f"git {' '.join(args)} returned empty output")
     return value
+
+
+def _commit_changed_files(sha: str) -> list[str]:
+    raw = _run_git(["diff-tree", "--no-commit-id", "--name-only", "-r", sha], allow_empty=True)
+    return [line.strip() for line in raw.splitlines() if line.strip()]
+
+
+def _resolve_effective_head(ledger_path: Path) -> str:
+    """Resolve HEAD, skipping leading pure bot ledger-sync commits.
+
+    ledger-sync.yml commits ops/LEDGER.md with HEAD set to the pre-bot commit,
+    so the bot commit itself can never contain its own SHA. Skipping leading
+    commits whose subject is LEDGER_SYNC_SUBJECT and whose diff touches only
+    the ledger file makes `--check` and `--write` idempotent on live HEAD.
+    """
+    head = _run_git(["rev-parse", "HEAD"])
+    try:
+        top = Path(_run_git(["rev-parse", "--show-toplevel"])).resolve()
+        rel_ledger = ledger_path.resolve().relative_to(top).as_posix()
+    except (LedgerError, ValueError):
+        rel_ledger = ledger_path.as_posix()
+
+    raw = _run_git(["log", "--pretty=%H%x09%s", "-n", "25", head], allow_empty=True)
+    for line in raw.splitlines():
+        if not line:
+            continue
+        sha, subj = line.split("\t", 1) if "\t" in line else (line, "")
+        sha = sha.strip()
+        if subj.strip() == LEDGER_SYNC_SUBJECT:
+            changed = _commit_changed_files(sha)
+            if changed == [rel_ledger]:
+                continue
+        return sha
+    return head
 
 
 def _is_ancestor(old_sha: str, new_sha: str) -> bool:
@@ -297,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
             original = fh.read()
 
         old_head = _extract_old_head(original)
-        head = args.head if args.head is not None else _run_git(["rev-parse", "HEAD"])
+        head = args.head if args.head is not None else _resolve_effective_head(ledger_path)
         version = args.version if args.version is not None else _read_version()
         utc = args.utc if args.utc is not None else _default_utc()
         commits = _collect_commits(old_head, head.strip(), args.subject)
