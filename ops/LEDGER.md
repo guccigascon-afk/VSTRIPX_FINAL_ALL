@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T10:18Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `a05fd6debad590e328cfd10e4939c25612d6f4ed` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T11:14Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `7d8f525fafe2eb729671d79e41d973270c706d36` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -121,6 +121,7 @@
 | `#207` | `df56008e` | fix(tests): W23-T1a open() hygiene (ospick_config, m3a_models_fit) | Auto-synced on merge |
 | `#208` | `82c02cbf` | fix(tests): W23-T1b tighten _LEGACY_BARE_OPEN_CAPS (119 -> 15 entries) | Auto-synced on merge |
 | `#210` | `a05fd6de` | dk: one absurd input sample no longer breaks a circuit for good (A2) | Auto-synced on merge |
+| `#209` | `7d8f525f` | kit: selftest and dk tools close every file, nine silent passes now fail (A3) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
