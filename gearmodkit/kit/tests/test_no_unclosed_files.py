@@ -75,13 +75,8 @@ _LEGACY_BARE_OPEN_CAPS: dict[str, int] = {
     "gearmodkit/kit/tools/extra/bridge_suite.py": 1,
     "gearmodkit/kit/tools/extra/hph_check.py": 1,
     "gearmodkit/kit/tools/extra/s1_check.py": 7,
-    "gearmodkit/kit/tools/gmk/dk/bridge.py": 4,
-    "gearmodkit/kit/tools/gmk/dk/cli.py": 9,
     "gearmodkit/kit/tools/gmk/dk/emit.py": 2,
     "gearmodkit/kit/tools/gmk/dk/partition.py": 8,
-    "gearmodkit/kit/tools/gmk/dk/regen.py": 5,
-    "gearmodkit/kit/tools/gmk/dk/xfmr_spec.py": 3,
-    "gearmodkit/kit/tools/gmk/selftest.py": 225,
 }
 
 
