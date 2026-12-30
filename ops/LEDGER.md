@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T04:49Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `c0510b9ec1c49be95d547c10f3b6e58ec788b548` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T04:57Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `5da18ce26edd3787c909425290ff7d1dd16dacb4` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -98,6 +98,7 @@
 | `#184` | `42017670` | fix(tests): wrap 19 bare open() calls with context managers in bridge/ospick tests (W18-T1d) | Auto-synced on merge |
 | `#183` | `b8f44006` | fix(tests): wrap 34 bare open() calls with context managers in anchor/gate/tube tests (W18-T1c) | Auto-synced on merge |
 | `#189` | `c0510b9e` | fix(tests): W19-T1d close bare open() in slim, refusals, vcpp_hdr, bridge, opamps, dk_table | Auto-synced on merge |
+| `#186` | `5da18ce2` | fix(tests): W19-T1a close bare open() in sources, hil, tube_grid, s1_ready | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
