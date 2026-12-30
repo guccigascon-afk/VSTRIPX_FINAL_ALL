@@ -1,0 +1,10 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py spice thd netlist/UA1176LN_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --f 1000 --levels -43\,-38\,-33\,-28\,-23 --set R1A=0\,R1B=1\,R23=1\,SW9=LO --csv results/thd_R1_uncalibrated.csv
+# gmk 0.16.31 spice thd | netlist netlist/UA1176LN_R1.net sha256 6f7082dd | set R1A=0,R1B=1,R23=1,SW9=LO | models spice/models.lib f700e67c | map sync_map.tsv | load OUT=600 | rs 0
+# f 1000 Hz | in IN out OUT | 30 periods, last 10 analysed | OPEN: - | models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-43,2.204,45.204,-86.64,-95.88,-98.21,-100.15,-101.73,-103.07
+-38,7.204,45.204,-82.60,-96.29,-98.25,-100.18,-101.77,-103.10
+-33,12.203,45.203,-77.94,-97.65,-98.33,-100.25,-101.83,-103.17
+-28,17.203,45.203,-73.01,-104.00,-98.55,-100.37,-101.94,-103.28
+-23,22.203,45.203,-67.85,-96.43,-99.25,-100.74,-101.98,-103.45
+rc=0

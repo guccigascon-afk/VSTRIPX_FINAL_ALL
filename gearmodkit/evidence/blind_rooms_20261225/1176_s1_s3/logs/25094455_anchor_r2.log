@@ -1,0 +1,13 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py anchor netlist/UA1176LN_R2.net --targets targets.tsv --root . --in IN --out OUT --map sync_map.tsv --models spice/models.lib --save evidence/anchor_main.txt
+# gmk 0.16.31 anchor | netlist UA1176LN_R2.net sha256 c4d3933d | targets targets.tsv sha256 f22f6469
+# dsp stamp: none (no dsp_src: in Gate)
+# cmd: gmk.py anchor netlist/UA1176LN_R2.net --targets targets.tsv --root . --in IN --out OUT --map sync_map.tsv --models spice/models.lib --save evidence/anchor_main.txt
+=== FIT: 0 row(s) ===
+=== HOLDOUT (never used for fit): 4 row(s) ===
+PASS M1   out_dbu     @-45dBu  meas=-0.24 target=0 (-0.240 dB, tol ±1 dB) [service_manual:ua_manual_2002] Frequency Response: 20 Hz to 20 kHz ± 1 dB (as level, gain 45 dB)
+PASS M2   out_dbu     @-45dBu  meas=-0.3755 target=0 (-0.376 dB, tol ±1 dB) [service_manual:ua_manual_2002] Frequency Response: 20 Hz to 20 kHz ± 1 dB (as level, gain 45 dB)
+PASS M3   out_dbu     @-45dBu  meas=-0.7251 target=0 (-0.725 dB, tol ±1 dB) [service_manual:ua_manual_2002] Gain: 45 dB, ± 1 dB
+PASS M4   thd_max_pct @-23dBu  meas=0.07709 target=0.5 (-0.4229%, tol <= 0.5%) [service_manual:ua_manual_2002] UA 2002 p.1: output of +22 dBm with no greater than 0.5 % THD; in = 22-45 dB gain (frequency not printed, 1 kHz assumed)
+Assumptions: M1: harmonic window >0.3 dB unsettled; M3: harmonic window >0.3 dB unsettled
+=> PASS (fit=0, holdout=4, fails=0)
+rc=0

@@ -1,0 +1,10 @@
+# HEAD 1d72718792e9a14c55241af5e9d7bab255612921 dirty:  M gearmodkit/kit/tests/test_anchor_specs.py  M gearmodkit/kit/tools/gmk/specs.py 
+$ python3 -I /tmp/f1/quick.py
+DIFF Frequency response: -0.5 dB @ 20 Hz and 20 kHz ref 1 kHz want {('20', '-60', '-0.5', '-'), ('20000', '-60', '-0.5', '-')} 0 got {('1000', '-60', '0', '-'), ('20000', '-60', '-0.5', '-'), ('20', '-60', '-0.5', '-')} []
+DIFF Maximum output level: 16 dB headroom over +4 dBu want set() 1 got {('1000', '4 out', '1', '-')} []
+DIFF Maximum output level: -2 dB rel. +24 dBu want set() 1 got {('1000', '24 out', '1', '-')} []
+DIFF Gain: 20 dB ± 0.1 dB between channels want set() 1 got {('1000', '-20', '0', '0.1')} []
+DIFF Gain: adjustable over 30 dB want set() 1 got {('1000', '-30', '0', 'res=1')} []
+DIFF Output: 50 ohm, max output 10 dB above +4 dBu want set() 1 got set() []
+62 sentences 6 differ
+rc=0

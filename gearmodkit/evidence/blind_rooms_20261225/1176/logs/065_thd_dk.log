@@ -1,0 +1,14 @@
+$ python3 -I /home/user/pl_1176/kit/gear-mod-kit/kit/tools/gmk.py dk thd netlist/UA1176LN_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set R1A=0,R1B=1,R23=1,SW9=LO,R59=0.6 --f 1000 --levels -40,-30,-23,-20
+# gmk 0.16.31 dk | netlist netlist/UA1176LN_R1.net sha256 6f7082dd | set R1A=0,R1B=1,R23=1,SW9=LO,R59=0.6 | models spice/models.lib 472656f4 | map sync_map.tsv | load OUT=600 | rs 0
+# floating at DC (common mode held by GMIN only): -
+# devices 14 (nl dims 25) | states 29 | core (target-fit, UNVERIFIED): off | ignored params (axis b): 1N914: CJO M TT; FDH333: -; 2N5457: -; 2N3707: CJC CJE CJS EG FC IRB ITF MJC MJE MJS PTF RBM TF TR VJC VJE VJS VTF XCJC XTB XTF XTI; 2N3391: CJC CJE MJC MJE VJC VJE; 2N3053: -
+# models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED
+# f 1000 Hz | in IN out OUT | level at input | 30 periods, last 10 analysed | fs 256000 (256/period)
+# WARN not settled at -40, -30, -23, -20 dBu (last two windows differ > 0.3 dB): raise --per
+# newton: 30720 samples, mean 3.29 it, max 5, not converged 0 | op ok | equilibrated cond(Aw) 4.56e+07
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-40,5.375,45.375,-83.74,-97.40,-99.45,-101.39,-102.97,-104.30
+-30,15.375,45.375,-74.22,-103.47,-99.66,-101.58,-103.16,-104.50
+-23,22.374,45.374,-67.11,-92.63,-99.86,-101.98,-103.49,-104.81
+-20,25.370,45.370,-63.08,-90.84,-82.41,-84.27,-85.98,-87.47
+rc=0

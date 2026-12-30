@@ -1,0 +1,3 @@
+../gmk sources add ss_ts500_asm04 sources/docs/ts500-assembly-guide-04.pdf --page 1 --note TS500 assembly guide --root /home/user/pl_ts500/work/TS500
+added ss_ts500_asm04 (file, sha=61a342b7) -> /home/user/pl_ts500/work/TS500/sources/manifest.tsv
+rc=0

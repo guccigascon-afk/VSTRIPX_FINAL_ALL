@@ -1,0 +1,22 @@
+# sources/search_log.tsv — one row per source class searched (gmk sources plan|log|grep|fetch|attach|audit fill it; do not hand-write sha)
+# id	class	target	act	date	evidence	sha256	result	note
+S003	datasheet	https://www.barryrudolph.com/recall/manuals/utc_transformer_info.pdf	BLOCKED	2026-12-25	sources/ev/S003.txt	ce1af2c9cb7fafe0adfe3fb3f1faaf9ad87d03520ab46a4649253cfb7ea2bb50	-	tool=kit-fetch  plan=PF763 kw=O-12
+S007	designer-forum	https://gearspace.com/threads/hairball-mnats-mouser-1176-rev-a-build-diary.808490/	BLOCKED	2026-12-25	sources/ev/S007.txt	90f7e7738e02023dc8310aa39e8d5e41a7f06956139128f14baba2ef10f7173a	-	tool=kit-fetch
+S009	datasheet	http://technicalaudio.com/pdf/UTC_United_Transformer_Corp+TRW+OPT/UTC_transformer_data_table.pdf	BLOCKED	2026-12-25	sources/ev/S009.txt	e55b3bc6a75f9904e9e131a416ea09d0337896a6e7300383cdf5098ecd2c916a	-	tool=kit-fetch  plan=P0026 kw=O-12
+S010	datasheet	https://www.ka-electronics.com/images/pdf/UTC_Transformer_Catalog_1974.pdf	BLOCKED	2026-12-25	sources/ev/S010.txt	9d006e4549b08ce04b5144dd2d0d4707d2d7a358a9ead09e254a2df133f855d1	-	tool=kit-fetch  plan=PF763 kw=O-12
+S035	patent	https://patents.google.com/patent/US5327101A/en	OPENED	2026-12-30	sources/ev/S035.txt	0d4d1eb52a9b69b0cd971b79c31a680e1c11f81048ffafd0e9f13b27131afd90	NOT_FOUND	tool=kit-fetch img_content=1
+S036	patent	https://patents.google.com/patent/US3588726A/en	BLOCKED	2026-12-30	sources/ev/S036.txt	0493c14c70faf2f3cf44aa6f7a9d96167cfe0bc16beb8b3f02c7959ff6ecc617	-	tool=kit-fetch
+S037	build-thread	https://hairballaudio.com/blog/resources/build-guides/calibration	OPENED	2026-12-30	sources/ev/S037.txt	52217550f481b4df0f668fed4e7a1845e680c92fb8829145de43ea1281316b52	FOUND	tool=kit-fetch img_content=11
+S038	bench	https://www.masonaudio.org/diy/comp1176	OPENED	2026-12-30	sources/ev/S038.txt	7c8129e6382d08dc15cefe8b533c94eda71280833ffae894558693dc00dc554d	FOUND	tool=kit-fetch img_content=20
+S039	datasheet	http://sowter.co.uk/specs/1260.php	OPENED	2026-12-30	sources/ev/S039.txt	8b521e9d248fd5d9b1f54b2dc7830b22419143d2a721189e2993613eb4188c4a	FOUND	tool=kit-fetch img_content=4
+S040	web	https://mixonline.com/recording/1176-revision-history-372048	OPENED	2026-12-30	sources/ev/S040.txt	896c60ee7e5e879c42650eaaa0d80481243d2c53bcecece312e1b90ec661ac97	FOUND	tool=kit-fetch img_content=8
+S041	datasheet	https://delatsch.com/wp-content/uploads/2021/12/UA-5002-OT-Unwinding.pdf	OPENED	2026-12-30	sources/ev/S041.txt	df1494bd22e98614b095782410c49ec63251f95a89c811225767a7d4d676156d	FOUND	tool=kit-fetch img_content=0 plan=P030D kw=UA-5002
+S042	datasheet	https://flurrydynelabs.com/Transformer%20Catalogs/UTC_Transformers_Catalog_1962-1963.pdf	OPENED	2026-12-30	sources/ev/S042.txt	59286129e55b78d91dbdfb308bec6d1a0d905054492b8062777c91cdd051d04c	FOUND	tool=kit-fetch img_content=0 plan=P0026 kw=O-12
+S043	datasheet	https://bunkerofdoom.com/xfm/UTCCHART/utc_DATA.pdf	OPENED	2026-12-30	sources/ev/S043.txt	09f96cb48f2aabd42665008cc433eca334efeb3cfeb4d25de512c479d3ea0ae4	FOUND	tool=kit-fetch img_content=0 plan=P0026 kw=O-12
+S044	datasheet	https://kraft-werk.tech/catalog-page/ko12#browser	OPENED	2026-12-30	sources/ev/S044.txt	5620546cfad7cc9216bf0ce3ba1a5035c6d6dbe9cbfc9e235547d4726611d09d	FOUND	tool=browser  plan=PF763 kw=O-12
+S045	datasheet	https://kraft-werk.tech/catalog-page/5002-a-api-500-series#browser	OPENED	2026-12-30	sources/ev/S045.txt	059be5214bbb1652fb0965e02679aed3ab290bf93cc33e5561ebeded13142908	FOUND	tool=browser  plan=P437A kw=UA-5002
+S046	designer-forum	https://groupdiy.com/threads/visual-check-before-i-turn-it-on-mnats-1176-rev-d.34385/#browser	OPENED	2026-12-30	sources/ev/S046.txt	41f39994bf0d9f109f876e3a9103fa4a359079c72fd49ae1e6ca849c98044f7d	FOUND	tool=browser
+S047	patent	https://patents.google.com/patent/US3588726A/en#browser	OPENED	2026-12-30	sources/ev/S047.txt	288607b6b0e61acd92b3270c75892bda98ec2b5bd4bcd13af794c73f4b6ada54	NOT_FOUND	tool=browser
+S048	repo	grep:O-12|UA-5002|FDH333|UTM3502|UTC	OPENED	2026-12-30	sources/ev/S048.txt	59f211931ecadee3a6c91b27507aa5abb794ae7c5129987aafc8901001e64e7b	FOUND	tool=kit-grep
+S049	bench	https://www.masonaudio.org/diy/comp1176#browser	OPENED	2026-12-30	sources/ev/S049.txt	d9a8ad70f90ee2de3bfb278107726d1f8d2847fb880206bf2754f1385c807d55	FOUND	tool=browser
+S050	build-thread	https://hairballaudio.com/blog/resources/build-guides/calibration#browser	OPENED	2026-12-30	sources/ev/S050.txt	3192727a70ba72f77a1c254788b7a6a3af8153a8e22ec163e64d4e4ce5ad8acf	FOUND	tool=browser

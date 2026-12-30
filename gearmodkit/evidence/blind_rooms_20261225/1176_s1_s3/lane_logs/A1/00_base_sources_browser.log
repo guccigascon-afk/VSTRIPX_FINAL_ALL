@@ -1,0 +1,4 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_browser.py gearmodkit/kit/tools/gmk.py
+HEAD 361d2d4 dirty: 
+PASS test_sources_browser (8 checks)
+rc=0

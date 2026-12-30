@@ -1,0 +1,12 @@
+# cmd: python3 -I ../../x10/gearmodkit/kit/tools/gmk.py os-pick netlist/MP566_R2.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --set RLY1=HI,SW2=LO,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 --vfs-in 0.1 --vfs-out 25 --dbfs -18,0 --save /mnt/project-files/audit_2512/adaa/real/ospick/LOW.txt
+# gmk 0.16.31 os-pick | netlist netlist/MP566_R2.net sha256 e6b312fb
+os-pick netlist/MP566_R2.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.1/25, levels [-18.0, 0.0] dBFS ([-38.79, -20.79] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RLY1=HI,SW2=LO,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 ; RLY1=HI,SW2=LO,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=1,P2=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR    -4.9 dB @  15270 Hz (cymbal noise 5-16 kHz @ -20.79 dBu) | lin -0.14 dB/-2.2 deg, alias -8.0 dB | +6 dBFS stable | CPU 19.21 % | PASS
+auto-linearize at 2x, levels [-38.79, -20.79, np.float64(-14.77)] dBu (the last one = +6 dBFS or the top of --levels), 6 nonlinear part(s):
+  kept nonlinear (heard)    : -
+  constant, nobody hears it : D3, D4, V1A, V1B, U1A, U2A
+  2x lighter: worst NMR    -4.9 dB @  15270 Hz (cymbal noise 5-16 kHz @ -20.79 dBu) | lin -0.14 dB/-2.2 deg, alias -8.0 dB | +6 dBFS stable | CPU 4.34 % | PASS
+product: --set RLY1=HI,SW2=LO,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 ; RLY1=HI,SW2=LO,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=1,P2=1 | --linearize D3,D4,V1A,V1B,U1A,U2A (Oracle: full circuit)
+=> os-pick: use --os 2 --linearize D3,D4,V1A,V1B,U1A,U2A in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)
+# took 563 s

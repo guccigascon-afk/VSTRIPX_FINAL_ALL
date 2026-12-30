@@ -1,0 +1,3 @@
+../gmk sources add ss_forum263 sources/ev/S008.txt --page 1 --note forum topic 263: OFF gain 0.861/0.959 V for 1 V; signal path when OFF --root .
+added ss_forum263 (file, sha=9edba606) -> ./sources/manifest.tsv
+rc=0

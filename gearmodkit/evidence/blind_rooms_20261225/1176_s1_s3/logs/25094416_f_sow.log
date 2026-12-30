@@ -1,0 +1,4 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources fetch datasheet http://sowter.co.uk/specs/1260.php --quote Urei/Universal\ 1176F\ Input\ Transformer\ 1.58:1\ \(500/200\)\ replacement\ for\ the\ original\ UTC\ O-12 --root .
+logged S021 [datasheet] http://sowter.co.uk/specs/1260.php OPENED FOUND tool=kit-fetch evidence=sources/ev/S021.txt sha=07cad37bd06b
+saved 4/4 content image(s) next to the evidence: LOOK at them (Read) before concluding
+rc=0

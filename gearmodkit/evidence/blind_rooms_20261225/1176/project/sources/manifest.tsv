@@ -1,0 +1,16 @@
+# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)
+# id	kind	target	date	sha256	page	note
+# kind: file | drawing (shows the wiring, `sources add --drawing`; Gate `schematic:`) | url | excerpt
+ua_manual_2002	drawing	sources/ua1176ln_2002.pdf	2026-12-24	c952cb2f6b90de41574aed329329aa2ff32db03126bd1eb312cb0b7bd0a49677	6,11,12,14	Universal Audio 1176LN manual 2002 (barryrudolph.com copy): specs p.1 (PDF 6), Fig.2 PDF 11, Fig.3 PDF 12, Fig.5 PDF 14
+mnats_revd_volts	drawing	sources/mnats_revD_volts.pdf	2026-12-24	b2db44260ed87132f15a103bdb8176388e8a0d44af901bc0438863cedb37e5c0	1	mnats redraw of 1176LN Rev D with typical voltages of a calibrated unit (web.archive.org copy 2012-11-14)
+mnats_revd_bom	file	sources/mnats_revD_v22.pdf	2026-12-24	d381558c8905bc2408a247254a88012728316e570df33f6120556c40c7b56c11	3	BOM Rev D v2.2 boards (web.archive.org copy 2016-09-28)
+urei_r10743	drawing	sources/urei_R10743A.png	2026-12-24	3e0f6ddc31e51c8494cfeae82148246510240654b609187c4f945bf8ea122c74	1	Universal Audio R-10743 rev A, Model 1176, serial 217 and up (pre-LN); screenshot of the scan at waltzingbear, 1259x961, small print
+urei_manual_sn7652	file	sources/urei1176ln_sn7652.pdf	2026-12-24	c1ff4c806d8e707b2e7b1abd6bd8d0569fafed08ff2976f96a635a848e5cb522	1-29	UREI 1176LN SN 7652+ manual, scan without text layer and without the schematic page; calibration 5.3
+ua_manual_2009	file	sources/ua1176ln_2009.pdf	2026-12-24	dfe79b3754931e011be2dca6c6d49bc2ff7b353fd303fa3423e32de695f98dcc	1-39	Universal Audio 1176LN manual 2009
+ds_onsemi_2n5457	file	sources/ds_2n5457.pdf	2026-12-24	d547280c34509502772575b907afb58426da1e4795766b036d3a3e46eefcaf66	4	onsemi 2N5457/D Rev 6, Fig.3 transfer curve of the VGS(off) = -1.2 V part
+ds_onsemi_pn100a	file	sources/ds_pn100a.pdf	2026-12-24	833ca3ce9a9e4807e6eb8bb7f90a275d11f7df9f74141f235f3babe08e1b5df6	4	onsemi/Fairchild PN100A, Fig.1 hFE, Fig.4 VBE(on); the 2N3391A sheet points here (Process 10)
+ds_fairchild_2n3391a	file	sources/ds_2n3391.pdf	2026-12-24	b075e1a2135ac0483919030cfca71ebd1bb0020ef8d06192d66f3e54ae79d9d1	2	Fairchild 2N3390-3393: hFE 250-500 at 2 mA for 2N3391/A; sourced from Process 10, see PN100A
+ds_ti_2n3707	file	sources/ds_2n3707.pdf	2026-12-24	fc55d0ff3f7c6553aec1dbb4b8de340cc412319cd438e5ffbe8775b95f8d52b1	2	TI 2N3707 (1973): hFE 100-400 at 0.1 mA, VBE 0.5-1 V at 1 mA; no curves
+ds_rca_2n3053	file	sources/ds_2n3053_rca.pdf	2026-12-24	218cbb082709fbca508a22c797c97c807661adca734373e45864ec0801151f32	4-5	RCA File 432 (1975): Fig.7 hFE, Fig.9 IC-VBE, scan
+ds_fairchild_fdh333	file	sources/ds_fdh333.pdf	2026-12-24	26e1e30f27ba65265f7091d430cf28b6f485ac1903429ea9ba5bcfa38bf72aaf	3	FDH333: VF 0.80-0.89 V at 50 mA, IR 3 nA at 125 V, 6 pF; its 1997 sheet points to MMBD1501 (Process 1M)
+ds_mmbd1501	file	sources/ds_mmbd1501.pdf	2026-12-24	11b0ded9d05620280ce4bb7234df9e1067b83575c6ba9a311013ada5d8a903e3	2	Fairchild MMBD1501/A (Process 1M): Fig.3, Fig.4 VF vs IF 1 uA to 10 mA

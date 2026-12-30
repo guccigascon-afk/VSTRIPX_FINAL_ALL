@@ -1,0 +1,4 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources fetch web https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html --root MP573
+logged S001 [web] https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=97baee40b4e2
+BLOCKED https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html: this machine cannot reach www.soundskulptor.com (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach web https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html --text FILE [--shot PNG] --quote "verbatim line" --root MP573`
+rc=2

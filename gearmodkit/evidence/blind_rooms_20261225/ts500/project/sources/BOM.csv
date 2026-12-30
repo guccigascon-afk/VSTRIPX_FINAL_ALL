@@ -1,0 +1,62 @@
+board,status,refs,value_as_printed,value_effective,qty,description,source
+,fitted,R50 R51,1R,,2,"Resistor 1%, 1/4W",partslist04_main.txt line 5
+,fitted,R41,33R,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 6
+,fitted,R42,39R,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 7
+,fitted,R14 R15 R16 R17 R18,620R,,5,"Resistor 1%, 1/4W",partslist04_main.txt line 8
+,fitted,R7 R37,1K,,2,"Resistor 1%, 1/4W",partslist04_main.txt line 9
+,fitted,R43,1K,,1,"Resistor 1%, 1W",partslist04_main.txt line 10
+,fitted,R28 R31,1K2,,2,"Resistor 1%, 1/4W",partslist04_main.txt line 11
+,fitted,R3 R4 R55 R57,2K2,,4,"Resistor 1%, 1/4W",partslist04_main.txt line 12
+,fitted,R12 R19 R33 R34,3K3,,4,"Resistor 1%, 1/4W",partslist04_main.txt line 13
+,fitted,R2,3K9,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 14
+,fitted,R44,4K7,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 15
+,fitted,R6 R8 R35 R36 R39 R40,5K6,,6,"Resistor 1%, 1/4W",partslist04_main.txt line 16
+,fitted,R1,6K2,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 17
+,fitted,R24,8K2,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 18
+,fitted,R9 R10 R13 R23 R25 R26 R29 R32 R60,10K,,9,"Resistor 1%, 1/4W",partslist04_main.txt line 19
+,fitted,R22 R59,15K,,2,"Resistor 1%, 1/4W",partslist04_main.txt line 20
+,fitted,R21,22K,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 21
+,fitted,R38 R52 R53 R56 R58,47K,,5,"Resistor 1%, 1/4W",partslist04_main.txt line 22
+,fitted,R45 R47,82K,,2,"Resistor 1%, 1/4W",partslist04_main.txt line 23
+,fitted,R5 R11 R46 R48,100K,,4,"Resistor 1%, 1/4W",partslist04_main.txt line 24
+,fitted,R20,180K,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 25
+,fitted,R54,220k,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 26
+,fitted,R49,330K,,1,"Resistor 1%, 1/4W",partslist04_main.txt line 27
+,fitted,R27 R30,470K,,2,"Resistor 1%, 1/4W",partslist04_main.txt line 28
+,fitted,RN1 RN2,9 x 10M,,2,Resistor network 10 pins,partslist04_main.txt line 29
+,fitted,C54 C64 C65,47pF,47p,3,Capacitor Ceramic (R 5mm),partslist04_main.txt line 30
+,fitted,C5 C40,220pF,220p,2,Capacitor Ceramic,partslist04_main.txt line 31
+,fitted,C1 C2,470pF,470p,2,Capacitor Ceramic,partslist04_main.txt line 32
+,fitted,C9 C10 C11 C12 C13 C14 C15 C16 C17 C18 C42 C43 C44 C45 C46 C47 C48 C49 C50 C51 C52 C53 C56 C57 C58 C59 C62 C63,100nF,100n,28,Capacitor Ceramic,partslist04_main.txt line 35
+,fitted,C55,1uF,1u,1,Capacitor Ceramic,partslist04_main.txt line 38
+,fitted,C35,1nF,1n,1,Capacitor Film,partslist04_main.txt line 39
+,fitted,C22 C36 C37,2.2nF,2.2n,3,Capacitor Film,partslist04_main.txt line 40
+,fitted,C21 C38,4.7nF,4.7n,2,Capacitor Film,partslist04_main.txt line 41
+,fitted,C27,6.8nF,6.8n,1,Capacitor Film,partslist04_main.txt line 42
+,fitted,C4 C20 C28 C39,10nF,10n,4,Capacitor Film,partslist04_main.txt line 43
+,fitted,C26 C33,15nF,15n,2,Capacitor Film,partslist04_main.txt line 45
+,fitted,C19 C34,22nF,22n,2,Capacitor Film,partslist04_main.txt line 46
+,fitted,C24 C32,33nF,33n,2,Capacitor Film,partslist04_main.txt line 47
+,fitted,C25,47nF,47n,1,Capacitor Film,partslist04_main.txt line 48
+,fitted,C23 C30,68nF,68n,2,Capacitor Film,partslist04_main.txt line 49
+,fitted,C31,100nF,100n,1,Capacitor Film,partslist04_main.txt line 50
+,fitted,C29,150nF,150n,1,Capacitor Film,partslist04_main.txt line 51
+,fitted,C6,470nF,470n,1,Capacitor Film,partslist04_main.txt line 52
+,fitted,C3 C7 C41,BP10uF,10u,3,"Capacitor Electro, Bipolar",partslist04_main.txt line 53
+,fitted,C8,BP100uF,100u,1,"Capacitor Electro, Bipolar",partslist04_main.txt line 54
+,fitted,C60 C61,330uF-25V,330u,2,"Capacitor Electro Low ESR, 105°",partslist04_main.txt line 55
+,fitted,HD1,Simulation coil,,1,,partslist04_main.txt line 56
+,fitted,T1,Ratio 1:1,,1,Line input transformer,partslist04_main.txt line 57
+,fitted,T2,Ratio 1:2,,1,Line output transformer,partslist04_main.txt line 58
+,fitted,D3 D4 D5 D8 D9,1N914,,5,Signal diode,partslist04_main.txt line 59
+,fitted,D6 D7,1N4004,,2,Rectifier diode,partslist04_main.txt line 60
+,fitted,D1 D2,Z2V4,,2,Diode zener 2.4V,partslist04_main.txt line 61
+,fitted,Q1,2N6488,,1,NPN Power transistor,partslist04_main.txt line 62
+,fitted,U1 U2 U3 U4 U5 U9 U10 U11 U12 U14,OPA2134,,10,Dual Op-Amp,partslist04_main.txt line 63
+,fitted,U6 U7 U8,DG412,,3,Quad analog switch,partslist04_main.txt line 64
+,fitted,U13,LM1086,,1,Positive voltage regulator,partslist04_main.txt line 65
+,fitted,SW1 SW2 SW3 SW4,DPDT,,4,Min toggle switch on/off/on,partslist04_main.txt line 66
+,fitted,CN1,4 pins,,1,SIL 2.54 socket 1x4 pins,partslist04_main.txt line 67
+,fitted,TP1 TP2 TP3 TP4 TP5 TP6 TP7 TP8 TP9 TP10,Test pin,,10,,partslist04_main.txt line 70
+,fitted,P1,10KA,,1,Potentiometer,partslist04_main.txt line 71
+,fitted,P2,10KB,,1,Potentiometer,partslist04_main.txt line 72

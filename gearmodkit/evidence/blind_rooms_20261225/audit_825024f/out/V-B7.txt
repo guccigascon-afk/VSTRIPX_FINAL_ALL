@@ -1,0 +1,4 @@
+rerun rc 0
+as is gate rc 1 ['superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL TGL 1176.vst3 is older than spice/models.lib (file times): build it again): superseded/ is for older builds; fix the plugin and build again', '=> FAIL (1)']
+with ACCEPT gate rc 2 ['ACCEPT      ACCEPT evidence/superseded/hph_first.txt sha256=9baac74d: file times only, same binary, rerun is clean', 'bằng chứng  evidence/superseded/hph_first.txt  => FAIL (1)']
+file deleted, no ACCEPT gate rc 0 []

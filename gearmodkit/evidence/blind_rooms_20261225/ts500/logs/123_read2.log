@@ -1,0 +1,21 @@
+python3 -I ../handscripts/read2.py ../dl/ts500-schematic-04.pdf sources/BOM.csv sources/read2.net
+unnamed zigzag 1 (331.3104, 230.27999999999997)
+unnamed zigzag 1 (331.3104, 237.48000000000002)
+unnamed zigzag 1 (331.3104, 244.67999999999995)
+unnamed zigzag 1 (331.3104, 251.88)
+unnamed zigzag 1 (331.3104, 259.08)
+unnamed zigzag 1 (568.5504, 216.0)
+unnamed zigzag 1 (568.5504, 223.07999999999998)
+unnamed zigzag 1 (568.5504, 230.27999999999997)
+unnamed zigzag 1 (568.5504, 237.48000000000002)
+unnamed zigzag 1 (568.5504, 244.67999999999995)
+unnamed zigzag 1 (568.5504, 251.88)
+unnamed zigzag 1 (568.5504, 259.08)
+NOTE IN_N is the same net as IN_P
+NOTE C is the same net as TP5
+NOTE OUT_N is the same net as OUT_P
+NOTE 0V is the same net as TP7
+RN1: 5 resistors, common {'TP7'}
+RN2: 7 resistors, common {'TP7'}
+158 parts; {'MAIN': 105, 'LOGIC': 16}
+rc=0

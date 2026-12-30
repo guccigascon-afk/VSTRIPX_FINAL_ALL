@@ -1,0 +1,14 @@
+$ /home/claude/lanes/log_A2/probe.sh WA-2A m=35957-WA2AUserManual.pdf
+# 2026-12-25T09:56:06Z HEAD 3fe08e3 dirty: 
+--- anchor specs 
+# 6 number(s) printed by the maker without a row
+M1	out_dbu	holdout	f=15;ref_f=1000	-60	0	1	m	service_manual	frequency response: +/- 1 DB, 15 HZ TO 20KHZ
+M2	out_dbu	holdout	f=20000;ref_f=1000	-60	0	1	m	service_manual	frequency response: +/- 1 DB, 15 HZ TO 20KHZ
+M3	out_dbu	holdout	f=1000	-40	0	1	m	service_manual	maximum gain: +40 dB ±1dB
+M4	thd_max_pct	holdout	f=1000	16	1	-	m	service_manual	input level: +16 dB maximum (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit) (ĐOÁN: dB without its reference, read as dBu)
+M5	thd_max_pct	holdout	f=1000;at=out	16	1	-	m	service_manual	output level: +16 dB maximum (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit) (ĐOÁN: dB without its reference, read as dBu)
+M6	thd_max_pct	holdout	f=1000	-	0.1	-	m	service_manual	distortion: Less than 0.1% THD at ±10 dBm
+rc=0
+--- stage check S0 with these rows
+S0          FAIL: missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+rc=0

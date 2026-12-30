@@ -1,0 +1,3 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources attach web https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html --text dl/product.md --quote Maximum output level before clip --root MP573
+logged S002 [web] https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=3f672983f5d9
+rc=0

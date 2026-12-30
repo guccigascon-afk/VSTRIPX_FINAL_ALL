@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py stage check S1 --root .
+== gmk 0.16.31 stage check S1
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S1          FAIL: S0 chưa đạt | chưa lock golden netlist (`gmk.py lock netlist/<MÁY>_R1.net`) | T1 O-12: nobody looked for its datasheet curves yet: search the row(s) PF763 P0026 of `gmk.py sources plan`, then `gmk.py sources fetch datasheet <url> --plan PF763` for each page opened (nothing there: it logs NOT_FOUND) | `## Gap map` còn ô chưa điền: <block>, <có / thiếu / khác trị số>, <không / gap>, <khối> | `## Gap` còn ô chưa điền: <1: datasheet → không có; 3: … → …>, <linh kiện/thông số>, <số, bậc>, <đóng / mở / NOT AVAILABLE>
+current     S0
+=> FAIL
+rc=1

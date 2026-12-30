@@ -1,0 +1,52 @@
+## control plain: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/plain')]
+    logged S001 [web] B/plain OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=0113d2348707
+## direct redirect, no archive: rc=2 log=[]
+    MOVED B/zxa1: sent on to B/other / NOT logged. If that is the page you want: `gmk.py sources fetch web B/other --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## ARCHIVED REDIRECT (wayback replays the 302): rc=2 log=[]
+    MOVED B/zxa2: sent on to B/other / NOT logged. If that is the page you want: `gmk.py sources fetch web B/other --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## wayback holds the asked page: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxa3')]
+    logged S001 [web] B/zxa3 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=d05872a71f61
+## page dead (404), archived redirect: rc=2 log=[]
+    MOVED B/zxa4: sent on to B/other / NOT logged. If that is the page you want: `gmk.py sources fetch web B/other --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## redirect to text/plain page: rc=2 log=[]
+    MOVED B/zxb: sent on to B/other.txt / NOT logged. If that is the page you want: `gmk.py sources fetch web B/other.txt --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## redirect to html without Content-Type: rc=2 log=[]
+    MOVED B/zxc: sent on to B/noct / NOT logged. If that is the page you want: `gmk.py sources fetch web B/noct --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## PDF moved, same name: rc=2 log=[]
+    MOVED B/zxd.pdf: sent on to B/new/zxd.pdf / NOT logged. If that is the page you want: `gmk.py sources fetch web B/new/zxd.pdf --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## PDF redirect to ANOTHER pdf: rc=2 log=[]
+    MOVED B/zxe.pdf: sent on to B/catalog.pdf / NOT logged. If that is the page you want: `gmk.py sources fetch web B/catalog.pdf --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## trailing slash: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/big2')]
+    logged S001 [web] B/big2 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=1c48ffeac675
+## path case: rc=2 log=[]
+    MOVED B/Topic: sent on to B/topic / NOT logged. If that is the page you want: `gmk.py sources fetch web B/topic --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## language prefix added: rc=2 log=[]
+    MOVED B/zxf: sent on to B/en/zxf / NOT logged. If that is the page you want: `gmk.py sources fetch web B/en/zxf --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## language prefix removed: rc=2 log=[]
+    MOVED B/en/zxg: sent on to B/zxg / NOT logged. If that is the page you want: `gmk.py sources fetch web B/zxg --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## session id PHPSESSID: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxh')]
+    logged S001 [web] B/zxh OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=68091022e6a0
+## session id sid=abc123: rc=2 log=[]
+    MOVED B/zxisi: sent on to B/zxisi?sid=abc123 / NOT logged. If that is the page you want: `gmk.py sources fetch web 'B/zxisi?sid=abc123' --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## session id s=0f3a: rc=2 log=[]
+    MOVED B/zxis=: sent on to B/zxis=?s=0f3a / NOT logged. If that is the page you want: `gmk.py sources fetch web 'B/zxis=?s=0f3a' --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## session id utm_source=x: rc=2 log=[]
+    MOVED B/zxiut: sent on to B/zxiut?utm_source=x / NOT logged. If that is the page you want: `gmk.py sources fetch web 'B/zxiut?utm_source=x' --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## meta refresh short: rc=2 log=[]
+    MOVED B/zxk: sent on to B/other / NOT logged. If that is the page you want: `gmk.py sources fetch web B/other --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## meta refresh long body: rc=2 log=[]
+    MOVED B/zxl: sent on to B/other / NOT logged. If that is the page you want: `gmk.py sources fetch web B/other --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## malformed Location: rc=2 log=[('BLOCKED', '-', 'B/zxm')]
+    logged S001 [web] B/zxm BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=365ca94e5b4b / BLOCKED B/zxm: direct:0:0B wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxm --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## ftp Location: rc=2 log=[('BLOCKED', '-', 'B/zxn')]
+    logged S001 [web] B/zxn BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=b6ba85c43593 / BLOCKED B/zxn: direct:0:0B wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxn --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## odd percent Location: rc=2 log=[]
+    MOVED B/zxo: sent on to B/a%ZZ%FF%20b / NOT logged. If that is the page you want: `gmk.py sources fetch web B/a%ZZ%FF%20b --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## query added: rc=2 log=[]
+    MOVED B/zxp: sent on to B/zxp?x=1 / NOT logged. If that is the page you want: `gmk.py sources fetch web 'B/zxp?x=1' --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## uppercase scheme: rc=2 log=[('BLOCKED', '-', 'BHTTP://127.0.0.1:18431/plain')]
+    logged S001 [web] BHTTP://127.0.0.1:18431/plain BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=fbae41c86f31 / BLOCKED BHTTP://127.0.0.1:18431/plain: direct:0:0B wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web BHTTP://127.0.0.1:18431/plain --text FILE [--shot PNG] --quote "verbat
+## redirect loop: rc=2 log=[('BLOCKED', '-', 'B/loop')]
+    logged S001 [web] B/loop BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=9bf1e7ca8805 / BLOCKED B/loop: direct:302:0B:sent on to  wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/loop --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## ask new URL named in message: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/other')]
+    logged S001 [web] B/other OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=49e71e3a5f8a

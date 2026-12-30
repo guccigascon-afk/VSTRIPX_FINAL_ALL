@@ -1,0 +1,1 @@
+for k in wt base; do echo "== $k"; GMK_WAYBACK=http://127.0.0.1:9/ NO_PROXY=127.0.0.1 python3 -I /home/claude/scratchV/$k/gearmodkit/kit/tools/gmk.py sources fetch web file:///home/claude/scratchV/f/x.html --root /home/claude/scratchV/f 2>&1 | tail -2 | cut -c1-200; echo rc ${PIPESTATUS[0]}; done

@@ -1,0 +1,6 @@
+# 2026-12-25T09:25:21Z cwd=/home/claude/lanes/log_A3/scratch HEAD=361d2d4 dirty=1
+$ python3 -I /home/claude/lanes/A3/gearmodkit/kit/tools/extra/s1_check.py bom-diff i4.net i4.csv --ignore-file scope4.tsv
+FAIL scope4.tsv line 1: R1 has no reason (`R1 power supply`)
+FAIL R1: in BOM (10k) but missing in netlist
+FAIL R2: in BOM (10k) but missing in netlist
+rc=1

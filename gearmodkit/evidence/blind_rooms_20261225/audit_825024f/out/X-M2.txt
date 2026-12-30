@@ -1,0 +1,24 @@
+== rail names with a sign or digit in sync_map
+check_sync  source/ModelData.h@MAIN: FAIL sync_map sync_map.tsv: invalid identifier '+15V'
+=> FAIL (1)
+check_sync  source/ModelData.h@MAIN: FAIL sync_map sync_map.tsv: invalid identifier '48V'
+=> FAIL (1)
+check_sync  source/ModelData.h@MAIN: FAIL sync_map sync_map.tsv: invalid identifier '-15V'
+=> FAIL (1)
+check_sync  source/ModelData.h@MAIN: FAIL sync_map sync_map.tsv: invalid identifier 'VCC.A'
+=> FAIL (1)
+== bad GMK_TIMEOUT
+- abc
+    raise ValueError(f'FAIL invalid GMK_TIMEOUT value: {env!r} (must be a finite number > 0 and <= {MAX_TIMEOUT:g})')
+ValueError: FAIL invalid GMK_TIMEOUT value: 'abc' (must be a finite number > 0 and <= 86400)
+- 0
+    raise ValueError(f'FAIL invalid GMK_TIMEOUT value: {env!r} (must be a finite number > 0 and <= {MAX_TIMEOUT:g})')
+ValueError: FAIL invalid GMK_TIMEOUT value: '0' (must be a finite number > 0 and <= 86400)
+- 90000
+    raise ValueError(f'FAIL invalid GMK_TIMEOUT value: {env!r} (must be a finite number > 0 and <= {MAX_TIMEOUT:g})')
+ValueError: FAIL invalid GMK_TIMEOUT value: '90000' (must be a finite number > 0 and <= 86400)
+== NOT RUN claims
+- claim, no probe: capability  1 claim line(s): FAIL DECISIONS.md:35: claim without probe citation: - pluginval NOT RUN|=> FAIL (1)|
+- claim in a fence: capability  0 claim line(s): PASS|=> PASS|
+- claim with ./evidence probe: capability  1 claim line(s): FAIL DECISIONS.md:35: invalid probe path: ./evidence/probe_2026-12-26.txt|=> FAIL (1)|
+- claim with evidence probe: capability  1 claim line(s): PASS|=> PASS|

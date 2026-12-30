@@ -1,0 +1,11 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py gear
+HEAD 1487fd0 dirty:  M gearmodkit/kit/tests/test_sources_connector.py 
+gear: 1176: `init --name UA1176LN` made every search ask for "UA1176LN", a string no page holds
+  FAIL  init --gear: the ledger title and the plan name the gear
+        got: EARCH P5331 [designer-forum] site:gearspace.com "g1"   @ gearspace.com\nSEARCH PE39F [build-thread] "g1" build OR clone OR DIY OR schematic   @ groupdiy.com / diyaudio.com / gearspace.com\nSEARCH P1992 [bench] "g1" review measured THD "maximum input" OR "test point" OR bench   @ soundonsound.com / audiosciencereview.com / web\nSEARCH PEFC5 [patent] "g1" patent   @ patents.google.com\nSEARCH PB4C6 [datasheet] g1 datasheet   @ manufacturer site / alldatasheet.com\nSEARCH P1A17 [web] "g1" schematic manual service manual   @ web\nThen per row: `gmk.py sources fetch <class> <url> --quote "<exact sentence>" --plan <id> --root <P>`; if the site blocks it, open it in a browser and run `sources attach <class> <url> --text F --shot PNG --quote "..."` (`sources log` is for class project only; the release audit refuses it elsewhere); the gate refuses evidence that holds none of the row keywords.\n')
+  PASS  without --gear the plugin name is searched, as before
+  FAIL  NEG the ledger exists: --gear changes nothing and says so
+        got: (2, 'gmk.py init <proj_dir> [--name MyGear] [--code Mg01] [--comp-base] [--no-study]\nBootstrap a new project with DECISIONS.md, CASE_STUDY.md, sync_map.tsv, sources/manifest.tsv, spice/models.lib (= kit audio_std.lib),\nnetlist/, results/.\nWith --comp-base: also scaffolds dsp/ from VDL_COMP_DSP_Base_1_0_4 and copies gmk_dk_runtime.h.\n')
+  PASS  NEG --gear without a name: refused, no traceback, no folder
+=> FAIL (2 failed)
+rc=1

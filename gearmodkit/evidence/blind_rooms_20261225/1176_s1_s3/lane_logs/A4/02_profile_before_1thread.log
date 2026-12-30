@@ -1,0 +1,4 @@
+$ env OPENBLAS_NUM_THREADS=1 python3 -I /home/claude/lanes/log_A4/prof.py gearmodkit/kit
+# HEAD 3e7edd4 dirty=0 2026-12-25T10:06:54Z
+dc s 2.46 ms/sample 1.6704 y sha 782add9827568c57
+rc=0 seconds=7.018729935

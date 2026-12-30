@@ -1,0 +1,27 @@
+../gmk sources plan --root .
+sources plan: gear=TS500 gaps=0 rows=26 TODO=23 -> sources/search_plan.tsv
+OPEN P1A8F [designer-forum] https://www.soundskulptor.com/forum/index.php?topic=83.0  gap=-  from=DECISIONS.md
+OPEN P75BB [designer-forum] https://www.soundskulptor.com/forum/index.php?topic=196.0  gap=-  from=DECISIONS.md
+OPEN PF21F [designer-forum] https://www.soundskulptor.com/forum/index.php?topic=350.0  gap=-  from=DECISIONS.md
+OPEN P3494 [designer-forum] https://www.soundskulptor.com/forum/index.php?topic=106.0  gap=-  from=sources/fetch_ledger.tsv
+GREP PDC9A [repo] gmk.py sources grep --root <P> --plan PDC9A   (pattern: 1N914|DG412)
+SEARCH P4691 [project] TS500 1N914 DG412   @ Claude Project knowledge (project_search)
+SEARCH P9ACB [designer-forum] site:www.soundskulptor.com "TS500"   @ www.soundskulptor.com
+SEARCH P9510 [designer-forum] site:groupdiy.com "TS500"   @ groupdiy.com
+SEARCH PE062 [designer-forum] site:diyaudio.com "TS500"   @ diyaudio.com
+SEARCH PEF48 [designer-forum] site:gearspace.com "TS500"   @ gearspace.com
+SEARCH P323F [build-thread] "TS500" build OR clone OR DIY OR schematic   @ groupdiy.com / diyaudio.com / gearspace.com
+SEARCH P5F87 [bench] "TS500" review measured THD "maximum input" OR "test point" OR bench   @ soundonsound.com / audiosciencereview.com / web
+SEARCH PD529 [bench] DG412 distortion % vs level dBu tested harmonics 2nd 3rd groupdiy   @ web
+SEARCH PC167 [datasheet] Z2V4 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH P8A10 [datasheet] 2N6488 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH P8D45 [datasheet] OPA2134 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH PF935 [web] Sound Skulptor STS schematic service manual   @ web
+SEARCH P9634 [bench] Sound Skulptor STS measured THD frequency response   @ web
+SEARCH P787D [designer-forum] Sound Skulptor STS clone transformer substitute groupdiy   @ groupdiy.com
+SEARCH PC1D6 [patent] "TS500" patent 1N914 DG412   @ patents.google.com
+SEARCH P45E7 [datasheet] 1N914 datasheet curves   @ manufacturer site / alldatasheet.com / octopart.com
+SEARCH PCA56 [datasheet] DG412 datasheet   @ manufacturer site
+SEARCH PC260 [web] "TS500" schematic manual service manual   @ web
+Then per row: `gmk.py sources fetch <class> <url> --quote "<exact sentence>" --plan <id> --root <P>`; if the site blocks it, open it in a browser and run `sources attach <class> <url> --text F --shot PNG --quote "..."` (`sources log` is for class project only; the release audit refuses it elsewhere); the gate refuses evidence that holds none of the row keywords.
+rc=0

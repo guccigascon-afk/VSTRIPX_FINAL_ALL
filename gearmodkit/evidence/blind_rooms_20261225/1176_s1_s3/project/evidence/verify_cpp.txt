@@ -1,0 +1,15 @@
+# cmd: python3 -I ../../../../kit/tools/gmk.py dk verify-cpp netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --config 'R4=SW9=HI,SW4A=HI,SW4B=HI;R8=SW9=HI,SW8A=HI,SW8B=HI;R12=SW9=HI,SW12A=HI,SW12B=HI;R20=SW9=HI,SW20A=HI,SW20B=HI;ALL=SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI;OFF=SW9=LO' --set R1=0.5,R23=0.3,R55=0.5,R56=0.5 --linearize CR1,Q14,Q2,Q3,Q5,Q9 --oracle-spice --level -30 --outdir dsp/source --name ua1176
+# netlist netlist/UA1176LN_R5.net sha256 cc9d6aad
+# mode: monolithic
+# dsp sha256 dsp/source/Block.h=492bf877 dsp/source/CompModel.h=fa38a35b dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=62c26001 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=51addd94 dsp/source/ua1176_dk.h=1bf0db5c spice/models.lib=67d8796f
+# verify-cpp header: dsp/source/ua1176_dk.h sha256 1bf0db5c | rs 0 | load OUT=600 | gnd GND,0V
+check_sync  : PASS (PASS no hand-written constant (made by dk emit: netlist, models and map sha256 checked), 0 shadow, 0 mismatch, 77 lines skipped (gmk:off))
+compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)
+R4          : null -161.48 dB (PASS <= -120 dB) | dc 5.2e-10 V (PASS <= 1e-4) | null@f [1k -174.67, 5k -174.60, 15k -161.48] dB | CPU   715.0 ns/spl (13.73% @ 192k,   7.3x RT) | nl=14 state=29 newton=1.00/2 | alias@15k  -95.7 dBc (re max(15k, 1k out))
+R8          : null -164.70 dB (PASS <= -120 dB) | dc 1.2e-09 V (PASS <= 1e-4) | null@f [1k -168.47, 5k -171.10, 15k -164.70] dB | CPU   532.4 ns/spl (10.22% @ 192k,   9.8x RT) | nl=14 state=29 newton=1.00/2 | alias@15k  -95.7 dBc (re max(15k, 1k out))
+R12         : null -157.61 dB (PASS <= -120 dB) | dc 1.5e-08 V (PASS <= 1e-4) | null@f [1k -157.61, 5k -158.23, 15k -158.19] dB | CPU   547.0 ns/spl (10.50% @ 192k,   9.5x RT) | nl=14 state=29 newton=1.00/2 | alias@15k  -95.4 dBc (re max(15k, 1k out))
+R20         : null -159.15 dB (PASS <= -120 dB) | dc 1.3e-08 V (PASS <= 1e-4) | null@f [1k -159.15, 5k -159.21, 15k -159.76] dB | CPU   542.3 ns/spl (10.41% @ 192k,   9.6x RT) | nl=14 state=29 newton=1.00/2 | alias@15k  -91.7 dBc (re max(15k, 1k out))
+ALL         : null -166.15 dB (PASS <= -120 dB) | dc 3.8e-09 V (PASS <= 1e-4) | null@f [1k -167.35, 5k -169.68, 15k -166.15] dB | CPU   581.0 ns/spl (11.16% @ 192k,   9.0x RT) | nl=14 state=29 newton=1.01/2 | alias@15k  -97.7 dBc (re max(15k, 1k out))
+OFF         : null -155.00 dB (PASS <= -120 dB) | dc 9.2e-09 V (PASS <= 1e-4) | null@f [1k -170.22, 5k -168.25, 15k -155.00] dB | CPU   576.5 ns/spl (11.07% @ 192k,   9.0x RT) | nl=14 state=29 newton=1.00/2 | alias@15k  -95.7 dBc (re max(15k, 1k out))
+oracle ngspice: gain +29.127 vs +29.125 dB (diff 0.0018 dB) | max harm diff (> -90 dBc) 0.42 dB, max residual -107.4 dBc (PASS: gain <= 0.1 dB; each harmonic <= 1.0 dB or residual <= -70 dBc)
+# took 107 s

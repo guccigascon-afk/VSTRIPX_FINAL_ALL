@@ -1,0 +1,10 @@
+$ python3 -I gearmodkit/kit/tests/test_friction_gates.py gearmodkit/kit/tools/gmk.py scope
+HEAD ef2d472 dirty: ?? gearmodkit/kit/tests/test_friction_gates.py 
+scope: bom-diff refused a part of the netlist that the parts list does not hold and did not say what to do
+  FAIL  not in the parts list: still FAIL, and the row to add is written out
+        got: (1, 'FAIL MAIN.R9: in netlist (R 85) but missing in BOM\n')
+  FAIL  put into scope.tsv: still FAIL, the message names the way out
+        got: (1, 'FAIL scope.tsv line 1: R9 is in the netlist, so it is modelled: check it, do not ignore it\n')
+  PASS  the row as told: PASS
+=> FAIL (2 failed)
+rc=1

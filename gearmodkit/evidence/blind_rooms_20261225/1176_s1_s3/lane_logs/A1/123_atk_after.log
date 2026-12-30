@@ -1,0 +1,16 @@
+$ python3 -I /home/claude/logs/atk_A1.py
+HEAD 41e5831 dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+ok  good firecrawl rc 0 | logged S001 [web] https://x.org/a#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S001.txt sha=5d910a5d9b83
+ok  other page rc 1 | FAIL https://x.org/a was not opened: it holds https://y.org/b, not https://x.org/a. Not logged.
+ok  404 rc 1 | FAIL https://x.org/a was not opened: HTTP 404. Not logged.
+ok  login redirect rc 1 | FAIL https://x.org/a was not opened: sent on to a login page https://x.org/login?next=a. Not logged.
+ok  search excerpt rc 1 | FAIL https://x.org/a was not opened: an excerpt or a search result, not the page. Not logged.
+ok  cut json rc 1 | FAIL https://x.org/a was not opened: JSON that does not parse (cut or edited?). Not logged.
+ok  false quote rc 0 | logged S001 [web] https://x.org/a#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S001.txt sha=a4c1f50ec6df
+ok  empty pdf rc 1 | FAIL https://x.org/a was not opened: pdftotext-rc=1. Not logged.
+ok  no url plain text rc 1 | FAIL no URL for this file: put the URL before it. Not logged.
+ok  string status 403 rc 1 | FAIL https://x.org/a was not opened: HTTP 403. Not logged.
+ok  success false rc 1 | FAIL https://x.org/a was not opened: success False. Not logged.
+ok  captcha rc 1 | FAIL text looks like a login/captcha wall (no gap keyword on it). Not logged.
+BAD 0
+rc=0

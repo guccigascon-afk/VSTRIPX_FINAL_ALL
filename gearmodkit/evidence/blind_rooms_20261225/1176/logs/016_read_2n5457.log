@@ -1,0 +1,5 @@
+$ python3 -I ../kit/gear-mod-kit/kit/tools/extra/pdf_curve.py read dl/ds_2n5457.pdf --page 4 --line 1 --x 333.8=-1.2,539.1=0,470.7=-0.4 --y 470.7=0,326.6=1.2e-3,398.7=0.6e-3 --cols vgs_v=x,vds_v=15,id_a=y --src ds_onsemi_2n5457 --out dl/2n5457.csv
+check anchor x 470.7=-0.4: off by 0.02 % of the anchor span
+check anchor y 398.7=0.0006: off by 0.03 % of the anchor span
+40 points, x -0.003355 to -1.196, y 0.001052 to -2.831e-06 -> dl/2n5457.csv
+rc=0

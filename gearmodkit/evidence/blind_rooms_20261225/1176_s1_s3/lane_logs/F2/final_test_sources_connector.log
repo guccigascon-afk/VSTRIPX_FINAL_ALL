@@ -1,0 +1,177 @@
+$ nice -n 5 timeout 500 python3 -X utf8 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py 
+# HEAD b0ebc1d0d99ec63331b05304d480e9207742d7ae dirty: 
+path: MP573: 6 failed calls, the path was joined to --root and nothing said so
+  PASS  add: a path from the current folder
+  PASS  add: a path from --root, as before
+  PASS  NEG no such file: FAIL names both places it looked in
+gear: 1176: `init --name UA1176LN` made every search ask for "UA1176LN", a string no page holds
+  PASS  init --gear: the ledger title and the plan name the gear
+  PASS  without --gear the plugin name is searched, as before
+  PASS  NEG the ledger exists: --gear changes nothing and says so
+  PASS  NEG --gear without a name: refused, no traceback, no folder
+keyword: MP573: the maker prints `VTB 9045`, the keyword is VTB9045: logged NOT_FOUND although the page holds the part
+  PASS  VTB 9045: seen, so a quote is asked
+  PASS  VTB 9045: FOUND with its quote, the audit agrees
+  PASS  VTB-9045: seen, so a quote is asked
+  PASS  VTB-9045: FOUND with its quote, the audit agrees
+  PASS  VTB9045: seen, so a quote is asked
+  PASS  VTB9045: FOUND with its quote, the audit agrees
+  PASS  NEG "VTB 90451" is not VTB9045: NOT_FOUND
+  PASS  NEG "XVTB 9045" is not VTB9045: NOT_FOUND
+  PASS  NEG "VTB then 9045" is not VTB9045: NOT_FOUND
+  PASS  NEG "from 110 to 2200 V" is not TO2200: NOT_FOUND
+  PASS  NEG "units 5000" is not TS5000: NOT_FOUND
+  PASS  --plan: the page with the space holds the keyword, for `log` and for `audit`
+  PASS  NEG --plan: another part is still refused
+leads: MP573: 14 OPEN rows were ads, logins, share and search links of a saved forum page (the URLs below are those rows)
+  PASS  no ad, login, share, search or front page is a lead
+  PASS  NEG the real pages stay leads
+  PASS  a page already attached is not asked for again
+connector: all three rooms: a home-made script (json2txt.py, tf_text.py) turned each connector result into text, then one attach per page. Shapes below: real results saved on 25/12/2026
+  PASS  Firecrawl page: URL from the result, text without the JSON around it
+  PASS  the audit agrees; the header names the file the text came from
+  PASS  TinyFish, several pages in one call, a quote for each
+  PASS  NEG the page it could not open is named, not logged, rc 1
+  PASS  the audit agrees on all of them
+  PASS  Bright Data
+  PASS  Parallel, full content
+  PASS  markdown escapes and session ids are gone
+  PASS  a folder of results, each with its own URL
+  PASS  the old form `<url> --text FILE` reads the same result
+  PASS  NEG excerpts are not the page
+  PASS  NEG search results are not the page
+  PASS  NEG a 404 with a text
+  PASS  NEG the connector failed
+  PASS  NEG a login wall
+  PASS  NEG a long login wall
+  PASS  NEG sent on to a login page
+  PASS  NEG another page than the URL named
+  PASS  NEG JSON without a page
+  PASS  NEG a JSON cut in half
+  PASS  NEG no quote: refused
+  PASS  NEG a page the connector cut proves no NOT_FOUND
+pdf: all three rooms: every PDF of the maker was renamed, copied, added and turned to text by hand (`sources add` x7 in MP573, x11 in TS500)
+  PASS  one call: text, hash, log row
+  PASS  the PDF itself is kept under the name of its URL and in the manifest, page of the quote and URL noted
+  PASS  again: still one entry, `--drawing` stays
+  PASS  the text Firecrawl saves beside a PDF names URL and file
+  PASS  NEG a folder of PDFs: no URL is made up from their names
+  PASS  several PDFs, each behind its URL
+  PASS  a drawing or a scan without text: kept, NOT logged as opened, rc 2, next command printed
+  PASS  NEG an empty page
+  PASS  NEG a file of 0 bytes
+  PASS  NEG a PDF cut in half
+  PASS  NEG a login page saved as .pdf
+  PASS  NEG text there, quote invented
+  PASS  NEG another file under a kept name: refused, the first stays
+  PASS  NEG a PDF without its URL
+  PASS  NEG a file recorded as an excerpt is not logged as opened
+  PASS  NEG the same with 12 hex of the sha in the manifest
+blocked: all three rooms: the network of the machine refused every maker; the kit said "read it with your web connector" and not how, above all for a PDF
+  PASS  a PDF: the connector call that gives the original file, then the attach line, URL quoted for the shell
+  PASS  a page: the call for its text; the quote you gave is kept
+  PASS  NEG a refused fetch is still a BLOCKED row without a result
+failed: a result that says it failed, at any depth and in any type, is no opened page even with a text beside it; its good neighbours still are
+  PASS  NEG statusCode "403"
+  PASS  NEG statusCode "403", URL named
+  PASS  NEG statusCode "403 Forbidden"
+  PASS  NEG statusCode "403 Forbidden", URL named
+  PASS  NEG statusCode 0
+  PASS  NEG statusCode 0, URL named
+  PASS  NEG success false beside the text
+  PASS  NEG success false beside the text, URL named
+  PASS  NEG success "false"
+  PASS  NEG success "false", URL named
+  PASS  NEG success false above the text
+  PASS  NEG success false above the text, URL named
+  PASS  NEG success false two levels up
+  PASS  NEG success false two levels up, URL named
+  PASS  NEG status "error"
+  PASS  NEG status "error", URL named
+  PASS  NEG status "failed" above
+  PASS  NEG status "failed" above, URL named
+  PASS  NEG status "blocked"
+  PASS  NEG status "blocked", URL named
+  PASS  NEG error beside the text
+  PASS  NEG error beside the text, URL named
+  PASS  NEG error above the text
+  PASS  NEG error above the text, URL named
+  PASS  NEG metadata.error
+  PASS  NEG metadata.error, URL named
+  PASS  NEG crawl.httpStatusCode "500"
+  PASS  NEG crawl.httpStatusCode "500", URL named
+  PASS  NEG response.status 403
+  PASS  NEG response.status 403, URL named
+  PASS  NEG isError of an MCP result
+  PASS  NEG isError of an MCP result, URL named
+  PASS  NEG an MCP text under a failed status
+  PASS  NEG an MCP text under a failed status, URL named
+  PASS  NEG errors with no URL next to it: which page failed is unknown
+  PASS  NEG errors with no URL next to it: which page failed is unknown, URL named
+  PASS  NEG its own URL among the errors
+  PASS  NEG its own URL among the errors, URL named
+  PASS  NEG errors on the page itself
+  PASS  NEG errors on the page itself, URL named
+  PASS  a list where one page failed: the good one is logged, the other named, rc 1
+  PASS  an error with its own URL next to a good page: the good one is logged, the other named, rc 1
+  PASS  statusCode "200": opened
+  PASS  status "completed", error null, errors []: opened
+  PASS  Apify web-fetch as saved: JSON inside JSON, a line behind it
+  PASS  NEG Apify, the page itself answered 404
+  PASS  NEG Apify, sent on to a login page
+moved: audit R, H5: a page that ended on another address (a parked domain, the front page) was logged OPENED for the address that was asked
+  PASS  NEG sent on to https://parked.example/: not logged, the final URL is named
+  PASS  NEG sent on to https://parked.example/, asked URL named: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/, asked URL named: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/threads/other.2: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/threads/other.2, asked URL named: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/threads/ZX98.1: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/threads/ZX98.1, asked URL named: not logged, the final URL is named
+  PASS  NEG sent on to https://forum.maker.example/threads/zx98.1: not logged, the final URL is named
+  PASS  NEG sent on to https://forum.maker.example/threads/zx98.1, asked URL named: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/threads/zx98.1?page=2: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/threads/zx98.1?page=2, asked URL named: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/en/threads/zx98.1: not logged, the final URL is named
+  PASS  NEG sent on to https://maker.example/en/threads/zx98.1, asked URL named: not logged, the final URL is named
+  PASS  NEG the same from tiny
+  PASS  NEG the same from apify
+  PASS  NEG a dead topic sent to the index
+  PASS  NEG from one language to another
+  PASS  the final URL named: logged under it
+  PASS  the same page: https, www, slash, case of the host
+  PASS  the same page: front page with and without its slash
+  PASS  the same page: order of the query
+  PASS  the same page: a session id
+  PASS  the same page: %20
+  PASS  the same page: the language that the page declares
+  PASS  the same page: the same, taken away
+  PASS  NEG metadata.status 404
+  PASS  metadata.status of an article is no HTTP status
+  PASS  NEG a file of a folder that does not say its URL: none is made up from its name
+  PASS  NEG one --shot, two pages
+handover: 1176, second person: 13 PDFs of the maker were gone, the manifest had no URL, each was searched again by hand; `sources add` put another file under an old id without a word
+  PASS  add --url: kept in the row, still 7 columns
+  PASS  added again without --url: URL and note stay
+  PASS  NEG --url that is no URL: refused
+  PASS  check names every missing file, its URL (an old free-text note counts) and the command
+  PASS  refetch: the same bytes are put back, the manifest untouched
+  PASS  NEG the URL gives another version: FAIL with both sha, nothing put in place
+  PASS  what came is kept aside, with the command that adds it under a new id
+  PASS  NEG 404: FAIL, the connector call and the command to go on
+  PASS  NEG no URL and no file given: FAIL
+  PASS  a file found elsewhere: the sha decides
+  PASS  without an id: every missing file, rc 1 while one is left
+  PASS  NEG a good file after a failed one does not turn rc to 0
+  PASS  NEG another file already stands there: not overwritten
+  PASS  NEG a manifest that points outside the project writes nothing there
+  PASS  NEG an id with ../ : what came stays inside the project
+  PASS  a text with CRLF: the same file is taken back, byte for byte
+version: 1176: `sources add` with an id in use replaced the row and its sha256 in silence: what cited the id now rests on another file
+  PASS  NEG same id, the file changed: refused, old sha named, row untouched
+  PASS  NEG same id, another file: refused, old sha named, row untouched
+  PASS  NEG same id, a bare URL: refused, old sha named, row untouched
+  PASS  NEG --new-version without a reason
+  PASS  --new-version "<reason>": replaced, the old sha and the reason stay in the row
+=> PASS (0 failed)
+rc=0

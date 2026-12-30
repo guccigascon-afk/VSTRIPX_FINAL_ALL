@@ -1,0 +1,19 @@
+$ /home/claude/lanes/log_A1/mcopy2.sh
+HEAD 301b9e2 dirty: 
+manifest updated: 101 entries -> /tmp/tmp.xPL6dHOE3p/gearmodkit/kit/MANIFEST
+rc=0
+  ok   kit/stages/S1_golden_netlist.md points to kit/TOOLS.md
+  ok   README tells how to install in other agents
+PASS (slim package installs as an open Agent Skill; graph data must name its digitizer)
+slim_portable rc=0
+  PASS  reason '' -> FAIL
+
+=> PASS
+blind_audit_holes rc=0
+PASS (gate integrity G1-G5, G7)
+gate_integrity rc=0
+PASS (N5: freeze is named as the release arbiter; hand-typed evidence is listed)
+n5_gate_hardening rc=0
+PASS (55/55 adversarial & governance checks caught)
+release_attacks rc=0
+rc=0

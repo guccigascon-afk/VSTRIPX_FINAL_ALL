@@ -1,0 +1,19 @@
+$ node scripts/digitize/cli.js run /home/claude/room1176/work/dig/f9b.json --out /home/claude/room1176/work/dig/out9b --quiet --export csv --overwrite
+project "rca9": 1 axes, 7 datasets
+  axes P (xy, image 0): 2 checks, worst error 0.086% of axis
+  S0 [axes P]: 11 points; check OK, 99% of the ink explained
+  S1 [axes P]: 7 points; check FAILED (see warnings)
+  S2 [axes P]: 5 points; check FAILED (see warnings)
+  S3 [axes P]: 6 points; check OK, 93% of the ink explained
+  S4 [axes P]: 5 points; check FAILED (see warnings)
+  S5 [axes P]: 6 points; check FAILED (see warnings)
+  S6 [axes P]: 5 points; check FAILED (see warnings)
+warnings:
+  - dataset "S1": check: 81% of the ink explained
+  - dataset "S2": check: 86% of the ink explained
+  - dataset "S4": check: 87% of the ink explained
+  - dataset "S5": check: 84% of the ink explained
+  - dataset "S6": check: 75% of the ink explained
+verdict: look at 5 warning(s)
+wrote 3 file(s) to ../../dig/out9b
+rc=0

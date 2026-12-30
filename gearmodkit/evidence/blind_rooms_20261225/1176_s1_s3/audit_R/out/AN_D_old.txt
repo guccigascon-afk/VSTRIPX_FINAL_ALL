@@ -1,0 +1,10 @@
+# gmk 0.16.31 anchor | netlist D.net sha256 08ff7c33 | targets tD.tsv sha256 1981a62d
+# dsp stamp: none (FAIL no DECISIONS*.md in .)
+# cmd: gmk.py anchor netlist/D.net --targets tD.tsv --root . --models audio_std.lib --map sync_map.tsv --in IN --out OUT
+FAIL T1: src_id='ds' not in sources/manifest.tsv (Project or kit)
+FAIL T2: src_id='ds' not in sources/manifest.tsv (Project or kit)
+FAIL T3: src_id='ds' not in sources/manifest.tsv (Project or kit)
+FAIL O1: src_id='ds' not in sources/manifest.tsv (Project or kit)
+FAIL O2: src_id='ds' not in sources/manifest.tsv (Project or kit)
+=> FAIL
+rc=1

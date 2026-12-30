@@ -1,0 +1,57 @@
+$ python3 -I gearmodkit/kit/tests/test_s1_evidence.py gearmodkit/kit/tools/gmk.py
+# 2026-12-25T10:00:35Z HEAD bcd11a9 dirty: 
+  PASS  the reference project has all five: PASS, each one has its line
+  PASS  ... and stage check S1 passes
+  PASS  no bom-diff: --release FAILs and names it
+  PASS  no bom-diff: the others are judged as before, and it is said once
+  PASS  no bom-diff: a plain check says NOT RUN
+  PASS  no bom-diff: stage check S1 FAILs and names it
+  PASS  no netgen: --release FAILs and names it
+  PASS  no netgen: the others are judged as before, and it is said once
+  PASS  no netgen: a plain check says NOT RUN
+  PASS  no netgen: stage check S1 FAILs and names it
+  PASS  no op-compare: --release FAILs and names it
+  PASS  no op-compare: the others are judged as before, and it is said once
+  PASS  no op-compare: a plain check says NOT RUN
+  PASS  no op-compare: stage check S1 FAILs and names it
+  PASS  no audit-diff: --release FAILs and names it
+  PASS  no audit-diff: the others are judged as before, and it is said once
+  PASS  no audit-diff: a plain check says NOT RUN
+  PASS  no audit-diff: stage check S1 does not ask for it (S3)
+  PASS  R5 10k on the drawing, 1k in the netlist: blocked by bom-diff, the part is named
+  PASS  a mod (r2 locked after r1): bom-diff and netgen judge the netlist of the drawing, and say which
+  PASS  ... the audit-diff of r1 does not cover r2
+  PASS  the audit-diff command of the FAIL line runs as printed
+  PASS  ... and the gate takes what it wrote
+  PASS  the netgen command of the FAIL line runs as printed
+  PASS  ... and the gate takes what it wrote
+  PASS  `op_args: NONE the maker prints no voltages` -> NOT RUN, said
+  PASS  `op_args: NONE` -> FAIL
+  PASS  `netgen: NONE netgen-lvs does not run on this computer` -> NOT RUN, said
+  PASS  `netgen: NONE` -> FAIL
+  PASS  `bom_args: NONE no parts list` -> FAIL
+  PASS  a netgen report of another netlist -> FAIL, said
+  PASS  a report that does not match -> FAIL, said
+  PASS  a netlist compared with itself -> FAIL, said
+  PASS  the second reading changed after the report -> FAIL
+  PASS  audit-diff of another netlist -> FAIL
+  PASS  op-compare is run by the gate: a wrong voltage -> FAIL OUT
+  PASS  bom-diff without --board: R2 dnp in the list, present in the netlist -> said
+  PASS  audit-mutate without --board on a netlist that names its board: 20/20
+  PASS  two boards, Gate board: (none): audit-mutate PASS, both named
+  PASS  two boards, Gate board: MAIN METER: audit-mutate PASS, both named
+  PASS  J1 EDGE, the edge of the model that the kit itself asks for, is on no parts list: no FAIL
+  PASS  control: a value in other words is a FAIL
+  PASS  --allow with spaces, in quotes, on the Gate line
+  PASS  ... an apostrophe in a reason breaks nothing
+  PASS  a bad audit-diff in a project at amp [v2] is named
+  PASS  a bad audit-diff in a project at superseded/amp is named
+  PASS  lvs: other net names, turned resistor, 4k7 = 4.7K -> rc 0, report saved
+  PASS  lvs: ce.net -> rc 1
+  PASS  lvs: val.net -> rc 1
+  PASS  lvs: wire.net -> rc 1
+  PASS  lvs: a file that is no netlist -> rc 1, not a match
+  PASS  lvs: a file against itself -> refused
+  PASS  lvs without netgen-lvs: rc 3, says what to install
+=> PASS
+rc=0

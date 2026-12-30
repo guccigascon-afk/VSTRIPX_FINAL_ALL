@@ -1,0 +1,24 @@
+# DC voltages printed on mnats_revd_volts p.1 (fully calibrated unit, no input, GR mode, on for 1/2 h). tol = kit default of anchor tp_v: max(0.1 V, 5 %)
+node	expected_v	tol_v
+Q2B	1.05	0.1
+Q2C	1.75	0.1
+Q2E	0.54	0.1
+Q3E	1.15	0.1
+Q3C	12.58	0.629
+Q14E	12	0.6
+Q4B	1.02	0.1
+Q4C	4.2	0.21
+Q4E	0.46	0.1
+Q5B	3.25	0.1625
+VLIN	26.18	1.309
+Q6B	2.72	0.136
+BRN	28.93	1.4465
+WHTBLK	2.2	0.11
+Q7B	4.54	0.227
+Q7C	15.25	0.7625
+Q7E	4.02	0.201
+Q8E	14.7	0.735
+Q9B	3.5	0.175
+Q9C	17.07	0.8535
+Q9E	2.96	0.148
+Q10E	16.53	0.8265

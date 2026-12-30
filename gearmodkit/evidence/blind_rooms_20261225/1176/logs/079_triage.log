@@ -1,0 +1,233 @@
+$ bash /home/user/pl_1176/work/handscripts/triage.sh
+== t1lm_x2 ac
+# gmk 0.16.31 ear | A evidence/triage/t1lm_x2_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      0.103 @   20000 Hz  GHI (xem os-pick)
+Đỉnh hẹp                       0.039 @   20000 Hz  BỎ QUA
+Dip hẹp                        0.006 @   14151 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             5.932 @   20000 Hz  GHI (sửa nếu nhánh này cộng Blend)
+=> GHI
+== t1lm_x2 thd50
+ -23.0 dBu H3    -62.9 /   -63.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -65.9 /   -66.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -69.3 /   -69.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.2 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -98.5 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t1lm_x2 thd1000
+ -23.0 dBu H3    -62.0 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.2 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.5 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -82.1 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -96.8 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t1dcrp_p20 ac
+# gmk 0.16.31 ear | A evidence/triage/t1dcrp_p20_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      0.078 @      20 Hz  BỎ QUA
+Đỉnh hẹp                       0.003 @      20 Hz  BỎ QUA
+Dip hẹp                        0.000 @      28 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.800 @      20 Hz  BỎ QUA
+=> BỎ QUA
+== t1dcrp_p20 thd50
+ -23.0 dBu H3    -63.4 /   -63.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.2 /   -66.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -69.6 /   -69.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -80.9 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -95.1 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t1dcrp_p20 thd1000
+ -23.0 dBu H3    -62.5 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.4 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.8 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.6 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -96.5 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t1k_999 ac
+# gmk 0.16.31 ear | A evidence/triage/t1k_999_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      2.538 @   20000 Hz  SỬA
+Đỉnh hẹp                       0.695 @   20000 Hz  GHI (xem os-pick)
+Dip hẹp                        0.079 @   13828 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)            40.659 @   20000 Hz  GHI (sửa nếu nhánh này cộng Blend)
+=> SỬA
+== t1k_999 thd50
+ -23.0 dBu H3    -63.0 /   -63.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.0 /   -66.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -69.3 /   -69.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.2 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -96.7 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t1k_999 thd1000
+ -23.0 dBu H3    -62.1 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.3 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.6 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.5 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -96.4 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t2lm_05 ac
+# gmk 0.16.31 ear | A evidence/triage/t2lm_05_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      0.898 @      20 Hz  SỬA
+Đỉnh hẹp                       0.038 @      29 Hz  BỎ QUA
+Dip hẹp                        0.278 @      20 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)            26.250 @      20 Hz  GHI (sửa nếu nhánh này cộng Blend)
+=> SỬA
+== t2lm_05 thd50
+ -23.0 dBu H3    -21.7 /   -63.0 dBc  (bỏ qua < -67.0)  SỬA
+ -23.0 dBu H4    -29.0 /   -66.0 dBc  (bỏ qua < -72.0)  SỬA
+ -23.0 dBu H5    -40.4 /   -69.3 dBc  (bỏ qua < -75.9)  SỬA
+ -23.0 dBu H6    -46.6 /   -81.3 dBc  (bỏ qua < -79.1)  SỬA
+ -23.0 dBu H7    -40.9 /   -96.8 dBc  (bỏ qua < -81.8)  SỬA
+=> SỬA
+== t2lm_05 thd1000
+ -23.0 dBu H3    -62.3 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.2 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.1 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.7 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7   -124.2 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t2dcrp_54 ac
+# gmk 0.16.31 ear | A evidence/triage/t2dcrp_54_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      0.263 @   20000 Hz  GHI (xem os-pick)
+Đỉnh hẹp                       0.006 @   20000 Hz  BỎ QUA
+Dip hẹp                        0.001 @      20 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.285 @   20000 Hz  BỎ QUA
+=> GHI
+== t2dcrp_54 thd50
+ -23.0 dBu H3    -63.0 /   -63.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.0 /   -66.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -69.3 /   -69.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.3 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -96.9 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> GHI
+== t2dcrp_54 thd1000
+ -23.0 dBu H3    -62.0 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.2 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.5 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -82.2 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -98.0 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> GHI
+== t2dcrs_p50 ac
+# gmk 0.16.31 ear | A evidence/triage/t2dcrs_p50_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      0.006 @     859 Hz  BỎ QUA
+Đỉnh hẹp                       0.000 @      28 Hz  BỎ QUA
+Dip hẹp                        0.002 @      20 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.134 @      20 Hz  BỎ QUA
+=> BỎ QUA
+== t2dcrs_p50 thd50
+ -23.0 dBu H3    -63.0 /   -63.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.0 /   -66.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -69.4 /   -69.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.3 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -96.3 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t2dcrs_p50 thd1000
+ -23.0 dBu H3    -62.0 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.2 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.5 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -82.2 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -98.0 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t2k_999 ac
+# gmk 0.16.31 ear | A evidence/triage/t2k_999_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      0.182 @   20000 Hz  GHI (xem os-pick)
+Đỉnh hẹp                       0.029 @   14151 Hz  BỎ QUA
+Dip hẹp                        0.139 @   20000 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)            24.307 @   20000 Hz  GHI (sửa nếu nhánh này cộng Blend)
+=> GHI
+== t2k_999 thd50
+ -23.0 dBu H3    -63.0 /   -63.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.0 /   -66.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -69.3 /   -69.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.3 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -96.8 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== t2k_999 thd1000
+ -23.0 dBu H3    -62.0 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.2 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.5 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -82.0 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -97.7 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== q3707 ac
+# gmk 0.16.31 ear | A evidence/triage/q3707_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      0.001 @   20000 Hz  BỎ QUA
+Đỉnh hẹp                       0.000 @   20000 Hz  BỎ QUA
+Dip hẹp                        0.000 @      20 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.030 @   20000 Hz  BỎ QUA
+=> BỎ QUA
+== q3707 thd50
+ -23.0 dBu H3    -63.0 /   -63.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.0 /   -66.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -69.3 /   -69.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.3 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -96.7 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== q3707 thd1000
+ -23.0 dBu H3    -62.0 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.2 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.5 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -82.2 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -97.9 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== q3391bf ac
+# gmk 0.16.31 ear | A evidence/triage/q3391bf_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      0.007 @    2816 Hz  BỎ QUA
+Đỉnh hẹp                       0.000 @      28 Hz  BỎ QUA
+Dip hẹp                        0.003 @      20 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.100 @      20 Hz  BỎ QUA
+=> BỎ QUA
+== q3391bf thd50
+ -23.0 dBu H3    -63.0 /   -63.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.1 /   -66.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -69.3 /   -69.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.4 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -95.8 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== q3391bf thd1000
+ -23.0 dBu H3    -62.0 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.3 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.5 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -82.3 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -97.3 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== vto15 ac
+# gmk 0.16.31 ear | A evidence/triage/vto15_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)     12.655 @     430 Hz  SỬA
+Đỉnh hẹp                       0.001 @   14151 Hz  BỎ QUA
+Dip hẹp                        0.008 @   20000 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             3.584 @   20000 Hz  BỎ QUA
+=> SỬA
+== vto15 thd50
+ -23.0 dBu H3    -93.3 /   -63.0 dBc  (bỏ qua < -67.0)  SỬA
+ -23.0 dBu H4    -93.5 /   -66.0 dBc  (bỏ qua < -72.0)  SỬA
+ -23.0 dBu H5    -95.9 /   -69.3 dBc  (bỏ qua < -75.9)  SỬA
+ -23.0 dBu H6    -97.0 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -98.5 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> SỬA
+== vto15 thd1000
+ -23.0 dBu H3   -103.0 /   -62.0 dBc  (bỏ qua < -67.0)  SỬA
+ -23.0 dBu H4    -99.1 /   -66.2 dBc  (bỏ qua < -72.0)  SỬA
+ -23.0 dBu H5   -102.0 /   -68.5 dBc  (bỏ qua < -75.9)  SỬA
+ -23.0 dBu H6   -102.6 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7   -104.4 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> SỬA
+== q3053c ac
+# gmk 0.16.31 ear | A evidence/triage/q3053c_ac.csv | B evidence/triage/base_ac.csv
+Gain/FR rộng băng (1 oct)      0.000 @   20000 Hz  BỎ QUA
+Đỉnh hẹp                       0.000 @   20000 Hz  BỎ QUA
+Dip hẹp                        0.000 @   13205 Hz  BỎ QUA
+Pha (20 Hz-20 kHz)             0.006 @   19544 Hz  BỎ QUA
+=> BỎ QUA
+== q3053c thd50
+ -23.0 dBu H3    -63.0 /   -63.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.0 /   -66.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -69.3 /   -69.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -81.3 /   -81.3 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -96.8 /   -96.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+== q3053c thd1000
+ -23.0 dBu H3    -62.0 /   -62.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -23.0 dBu H4    -66.2 /   -66.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -23.0 dBu H5    -68.5 /   -68.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -23.0 dBu H6    -82.2 /   -82.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -23.0 dBu H7    -97.9 /   -97.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+rc=0

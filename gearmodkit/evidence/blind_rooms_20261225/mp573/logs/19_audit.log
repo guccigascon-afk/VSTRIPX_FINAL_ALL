@@ -1,0 +1,4 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources audit --root MP573
+FAIL class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+sources audit FAIL: 14 row(s), 1 problem(s)  NEXT: gmk.py sources plan --root MP573
+rc=1

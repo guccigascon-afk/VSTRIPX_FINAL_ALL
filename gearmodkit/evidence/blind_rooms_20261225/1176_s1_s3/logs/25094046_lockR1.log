@@ -1,0 +1,4 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py lock netlist/UA1176LN_R1.net --root .
+locked R1 netlist/UA1176LN_R1.net 6f7082dd in DECISIONS.md (golden)
+
+rc=0

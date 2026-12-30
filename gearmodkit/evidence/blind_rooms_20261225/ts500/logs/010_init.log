@@ -1,0 +1,3 @@
+./gmk init TS500 --name TS500 --code Ts50 --comp-base
+initialized project -> /home/user/pl_ts500/work/TS500 (with VDL_COMP_DSP_Base -> dsp/)
+rc=0

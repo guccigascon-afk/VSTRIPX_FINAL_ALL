@@ -1,0 +1,20 @@
+$ cd UA1176LN && python3 -I /home/user/pl_1176/kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/UA1176LN_R1.net /tmp/bad.net --board MAIN
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/UA1176LN_R1.net /tmp/bad.net --board MAIN
+# netlist netlist/UA1176LN_R1.net sha256 6f7082dd
+# netlist /tmp/bad.net sha256 d5bd0089
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: top                             |Circuit 2: top
+Net: TH12                                  |Net: N548
+  NP_R_560_1_2/(p0|p1) = 1                 |  NP_R_1500_1_2/(p0|p1) = 1
+  NP_R_1500_1_2/(p0|p1) = 1                |  PP_SWITCH_SPDT_C_HI_LO/p1 = 1
+  PP_SWITCH_SPDT_C_HI_LO/p1 = 1            |
+                                           |
+Net: TH20                                  |Net: N817
+  NP_R_1500_1_2/(p0|p1) = 2                |  NP_R_560_1_2/(p0|p1) = 1
+  PP_SWITCH_SPDT_C_HI_LO/p1 = 1            |  NP_R_1500_1_2/(p0|p1) = 2
+                                           |  PP_SWITCH_SPDT_C_HI_LO/p1 = 1
+Netlists do not match.
+Netlists do not match.
+Result: Netlists do not match.
+=> FAIL lvs
+rc=1

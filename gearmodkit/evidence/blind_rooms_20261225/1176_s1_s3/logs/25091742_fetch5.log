@@ -1,0 +1,14 @@
+$ handscripts/fetch_match.sh https://www.rf-microwave.com/resources/products_attachments/5a438725020d4.pdf https://sowter.co.uk/schematics/1176manual.pdf https://mouser.com/datasheet/2/308/MMBD1501A-1118450.pdf https://mouser.com/datasheet/2/308/MMBD1501A-D-1811598.pdf https://www.onsemi.com/pub/Collateral/MMBD1501A-D.PDF https://www.onsemi.com/pub/Collateral/MMBD1501-D.PDF https://media.digikey.com/pdf/Data%20Sheets/Fairchild%20PDFs/MMBD1501\(A\)%20-%201505\(A\).pdf https://media.digikey.com/pdf/Data%20Sheets/Fairchild%20PDFs/MMBD150x\(A\).pdf https://gyraf.dk/wp-content/uploads/2018/05/Gyraf-Do-It-Yourself-1176LN-revF.pdf http://www.gyraf.dk/gy_pd/1176/1176-manual.pdf
+200 74471 fc55d0ff3f7c sources/ds_2n3707.pdf https://www.rf-microwave.com/resources/products_attachments/5a438725020d4.pdf
+200 13032934 cf2afa44592d no-match https://sowter.co.uk/schematics/1176manual.pdf
+curl: (92) HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR (err 2)
+000   no-match https://mouser.com/datasheet/2/308/MMBD1501A-1118450.pdf
+curl: (92) HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR (err 2)
+000   no-match https://mouser.com/datasheet/2/308/MMBD1501A-D-1811598.pdf
+200 308643 bab790050e4b no-match https://www.onsemi.com/pub/Collateral/MMBD1501A-D.PDF
+200 257240 78d0fa6c91dd no-match https://www.onsemi.com/pub/Collateral/MMBD1501-D.PDF
+404 3340 60fb755a9dc4 no-match https://media.digikey.com/pdf/Data%20Sheets/Fairchild%20PDFs/MMBD1501(A)%20-%201505(A).pdf
+200 89774 a66f0aec3c77 no-match https://media.digikey.com/pdf/Data%20Sheets/Fairchild%20PDFs/MMBD150x(A).pdf
+200 165485 38f3e2601493 no-match https://gyraf.dk/wp-content/uploads/2018/05/Gyraf-Do-It-Yourself-1176LN-revF.pdf
+404 34807 1b82df2a8906 no-match http://www.gyraf.dk/gy_pd/1176/1176-manual.pdf
+rc=1

@@ -1,0 +1,3 @@
+../gmk sources attach web https://www.soundonsound.com/reviews/sound-skulptor-sts --text ../dl/sos_sts.txt --quote and employs inductors in lieu of tape heads --root .
+logged S012 [web] https://www.soundonsound.com/reviews/sound-skulptor-sts#browser OPENED FOUND tool=browser evidence=sources/ev/S012.txt sha=e7af1a2e4f14
+rc=0

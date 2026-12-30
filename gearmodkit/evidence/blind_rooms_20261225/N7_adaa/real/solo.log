@@ -1,0 +1,32 @@
+$ python3 -B solo.py HIGH 0.1 2,4,8,16
+### HIGH 0.1 V, solo high note 3.1 kHz, reference 64x
+cut chain vs full kit, both 64x: 3.8; TP3 the same: 0
+ 2x: full kit   39.7 | TP3   38.4 (level -0.53 dB -4.2 deg, alias 38.4 at 1920 Hz) | cut chain plain   40.3 | ADAA   42.8
+ 4x: full kit   22.9 | TP3   15.4 (level -0.05 dB -0.2 deg, alias 10.2 at 704 Hz) | cut chain plain   23.7 | ADAA   19.6
+ 8x: full kit   25.2 | TP3   -0.3 (level -0.01 dB -0.1 deg, alias -0.3 at 1728 Hz) | cut chain plain   11.5 | ADAA    4.7
+16x: full kit    4.7 | TP3  -28.6 (level -0.00 dB -0.0 deg, alias -29.8 at 320 Hz) | cut chain plain   -6.9 | ADAA  -23.1
+rc=0
+$ python3 -B solo.py HIGH 0.03 2,4,8,16
+### HIGH 0.03 V, solo high note 3.1 kHz, reference 64x
+cut chain vs full kit, both 64x: -22.2; TP3 the same: 0
+ 2x: full kit   21.5 | TP3   15.6 (level -0.09 dB -1.0 deg, alias 15.6 at 1920 Hz) | cut chain plain   21.6 | ADAA   23.0
+ 4x: full kit    7.9 | TP3   -6.1 (level -0.03 dB -0.2 deg, alias -9.4 at 704 Hz) | cut chain plain   11.0 | ADAA   -0.2
+ 8x: full kit   14.1 | TP3  -31.1 (level -0.01 dB -0.1 deg, alias -32.0 at 1408 Hz) | cut chain plain    6.7 | ADAA  -17.9
+16x: full kit  -20.9 | TP3 -999.0 (level -0.00 dB -0.0 deg, alias -999.0 at 0 Hz) | cut chain plain  -18.5 | ADAA  -41.6
+rc=0
+$ python3 -B solo.py HIGH 0.0162 2,4,8,16
+### HIGH 0.0162 V, solo high note 3.1 kHz, reference 64x
+cut chain vs full kit, both 64x: -0.6; TP3 the same: 0
+ 2x: full kit   18.5 | TP3   -4.3 (level -0.03 dB -0.5 deg, alias -4.6 at 1216 Hz) | cut chain plain   16.4 | ADAA    5.3
+ 4x: full kit    5.8 | TP3  -31.4 (level -0.01 dB -0.1 deg, alias -37.6 at 704 Hz) | cut chain plain    2.9 | ADAA  -21.2
+ 8x: full kit   -0.8 | TP3 -999.0 (level -0.00 dB -0.0 deg, alias -999.0 at 0 Hz) | cut chain plain    1.0 | ADAA  -38.6
+16x: full kit  -23.8 | TP3 -999.0 (level -0.00 dB -0.0 deg, alias -999.0 at 0 Hz) | cut chain plain  -22.0 | ADAA  -39.8
+rc=0
+$ python3 -B solo.py HIGH 0.0081 2,4,8,16
+### HIGH 0.0081 V, solo high note 3.1 kHz, reference 64x
+cut chain vs full kit, both 64x: -35.0; TP3 the same: 0
+ 2x: full kit -999.0 | TP3  -91.7 (level -0.02 dB -0.4 deg, alias -999.0 at 0 Hz) | cut chain plain  -91.7 | ADAA    9.3
+ 4x: full kit -999.0 | TP3 -999.0 (level -0.00 dB -0.1 deg, alias -999.0 at 0 Hz) | cut chain plain -999.0 | ADAA   -2.7
+ 8x: full kit -999.0 | TP3 -999.0 (level -0.00 dB -0.0 deg, alias -999.0 at 0 Hz) | cut chain plain -999.0 | ADAA -999.0
+16x: full kit -999.0 | TP3 -999.0 (level -0.00 dB -0.0 deg, alias -999.0 at 0 Hz) | cut chain plain -999.0 | ADAA -999.0
+rc=0

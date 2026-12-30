@@ -1,0 +1,4 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py anchor specs --root .
+# not read: ds_fairchild_2n3391a (does not name 1176LN), ds_fairchild_fdh333 (does not name 1176LN), ds_mmbd1501 (does not name 1176LN), ds_onsemi_2n5457 (does not name 1176LN), ds_onsemi_pn100a (does not name 1176LN), ds_rca_2n3053 (does not name 1176LN), ds_ti_2n3707 (no text, a scan or a picture: read it by eye), mnats_revd_volts (does not name 1176LN), urei_manual_sn7652 (no text, a scan or a picture: read it by eye), urei_r10743 (no text, a scan or a picture: read it by eye)
+# 0 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+rc=0

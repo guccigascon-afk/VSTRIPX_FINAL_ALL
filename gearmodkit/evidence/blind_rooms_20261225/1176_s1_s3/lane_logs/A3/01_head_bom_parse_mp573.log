@@ -1,0 +1,41 @@
+# 2026-12-25T09:25:21Z cwd=/home/claude/lanes/log_A3/scratch HEAD=361d2d4 dirty=1
+$ python3 -I /home/claude/lanes/A3/gearmodkit/kit/tools/extra/s1_check.py bom-parse /home/claude/lanes/docs_A3/mp573-partslist-04.pdf -o /home/claude/lanes/log_A3/scratch/bom_head.csv
+line 32: no value for PTC1, description used: Thermistor PTC
+line 72: no value for CN1, description used: SIL 2.54 connector 3 pins male
+line 73: no value for CN2, description used: DIL 2.54 socket 2x8 pins female
+line 74: no value for CN2b, description used: DIL 2.54 connector 2x8 pins male 90°
+line 75: no value for CN3a, description used: SIL 2.54 Socket 6 pins
+line 76: no value for CN3b, description used: SIL 2.54 Header 6 pins, length 18mm
+line 79: no value for JMP3, description used: SIL 2.54 header 2 pins
+line 82: no value for TP1 TP2 TP3 TP4, description used: Test pin
+line 82: printed qty 7, but 4 ref(s): TP1 TP2 TP3 TP4
+line 85: no value for RLY1 RLY2 RLY3, description used: Submin relay DPDT 24V
+line 86: printed qty 13, but 1 ref(s): Q6
+line 1: not read: MP573 Parts list (1)
+line 2: not read: All the components in this list are included in the kit
+line 43: not read: Page 1/3 Copyright ©2015-today SoundSkulptor
+line 80: not read: 2 SIL 2.54 header 13 pins 90°
+line 81: not read: Jumper 2 Jumper
+line 87: not read: Page 2/3 Copyright ©2015-today SoundSkulptor
+line 88: not read: PCB 1 PCB
+line 89: not read: Trim knob 1 Knob
+line 90: not read: Gain knob 1 Knob
+line 91: not read: 1 MP573 front pannel
+line 92: not read: 1 Side plate
+line 93: not read: Front pannel assembly M3x6 2 Black screw countersunk
+line 94: not read: Cover assembly M3x6 4 Screw countersunk
+line 95: not read: PCB assembly M3x25 4 Spacer male/fem
+line 96: not read: Transfo. Assembly M3x35 4 Screw countersunk
+line 97: not read: Transfo. Assembly M3x4 4 Spacers 4mm
+line 98: not read: PCB assembly M3 4 Lock washer
+line 99: not read: Transfo. Assembly M3 4 Self locking nut
+line 101: not read: Red ID : Mounted on the back of the main PCB
+line 102: not read: Blue ID : Mounted on the DI PCB
+line 103: not read: Italic ID : Mounted vertically
+line 105: not read: (1) Data can be changed without notice
+line 106: not read: PCB Rev 2.3
+line 107: not read: Last modified : 23/11/2026
+line 112: not read: Page 3/3 Copyright ©2015-today SoundSkulptor
+FAIL Q6: two values: 2N6488 (line 61) and heatsink (line 86)
+FAIL bom-parse: 1 line(s) to settle by hand | 154 refs in 75 rows -> /home/claude/lanes/log_A3/scratch/bom_head.csv | 0 row(s) not fitted | 25 line(s) not read (listed above: check that none is a part)
+rc=1

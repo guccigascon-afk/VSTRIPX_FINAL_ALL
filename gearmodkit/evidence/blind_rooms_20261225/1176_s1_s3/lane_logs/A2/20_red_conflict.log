@@ -1,0 +1,146 @@
+$ python3 -I gearmodkit/kit/tests/test_anchor_specs.py gearmodkit/kit/tools/gmk.py
+# 2026-12-25T09:27:52Z HEAD b5b1fc1 dirty:  M gearmodkit/kit/tests/test_anchor_specs.py 
+  PASS  no targets: S0 names each printed number
+  PASS  NEG prose, input impedance, EIN and the datasheet of a part are not asked for
+  PASS  anchor specs prints ready rows
+  PASS  every row names the source and quotes the line
+  PASS  the printed rows put into targets.tsv: nothing left to ask
+  PASS  NEG one end of the response removed: named again
+  PASS  a written reason settles it
+  PASS  NEG a skip without a reason does not
+  PASS  "20Hz to 20kHz (+0/-0.5dB)": the wider side is the tolerance
+  PASS  numbers on a saved page that is no source yet: S0 gives the command that makes it one
+  PASS  a table with | is read: response, first gain, end of a gain range, THD
+  PASS  the same numbers in a second source are asked for once
+  PASS  range then tolerance; gain with its own tolerance
+  PASS  range then tolerance; gain with its own tolerance: its own rows settle it
+  PASS  20,000 is twenty thousand
+  PASS  20,000 is twenty thousand: its own rows settle it
+  PASS  0,005 % and 0,5 dB are decimals
+  PASS  0,005 % and 0,5 dB are decimals: its own rows settle it
+  PASS  cps and kc
+  PASS  cps and kc: its own rows settle it
+  PASS  .3 without a zero and without dB
+  PASS  .3 without a zero and without dB: its own rows settle it
+  PASS  (+0dB / -1dB)
+  PASS  (+0dB / -1dB): its own rows settle it
+  PASS  a level at a frequency is that level, not 0 dB
+  PASS  a level at a frequency is that level, not 0 dB: its own rows settle it
+  PASS  -3 dB ends
+  PASS  -3 dB ends: its own rows settle it
+  PASS  two ranges, each its own tolerance
+  PASS  two ranges, each its own tolerance: its own rows settle it
+  PASS  response under a heading, wrapped
+  PASS  response under a heading, wrapped: its own rows settle it
+  PASS  .05 % is not 5 %; the level is at the output
+  PASS  .05 % is not 5 %; the level is at the output: its own rows settle it
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency: its own rows settle it
+  PASS  THD at a printed input level
+  PASS  THD at a printed input level: its own rows settle it
+  PASS  headings above the values (web page)
+  PASS  headings above the values (web page): its own rows settle it
+  PASS  bold headings (web page)
+  PASS  bold headings (web page): its own rows settle it
+  PASS  the channels of one line and of the next line
+  PASS  the channels of one line and of the next line: its own rows settle it
+  PASS  a second setting on the next line
+  PASS  a second setting on the next line: its own rows settle it
+  PASS  the maximum gain among the lines under one label
+  PASS  the maximum gain among the lines under one label: its own rows settle it
+  PASS  two levels behind commas; clipping level
+  PASS  two levels behind commas; clipping level: its own rows settle it
+  PASS  gain ranges: the top, not the step, not the minus of a dash
+  PASS  gain ranges: the top, not the step, not the minus of a dash: its own rows settle it
+  PASS  gain and maximum output inside the lines Input and Output
+  PASS  gain and maximum output inside the lines Input and Output: its own rows settle it
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference: its own rows settle it
+  PASS  a gain at a printed frequency
+  PASS  a gain at a printed frequency: its own rows settle it
+  PASS  the dB in the label; two frequencies for one level
+  PASS  the dB in the label; two frequencies for one level: its own rows settle it
+  PASS  gain tolerance in brackets; a lamp is no maximum
+  PASS  gain tolerance in brackets; a lamp is no maximum: its own rows settle it
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels: its own rows settle it
+  PASS  one space between label and value, a second column on the page
+  PASS  one space between label and value, a second column on the page: its own rows settle it
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance: its own rows settle it
+  PASS  dot leaders
+  PASS  dot leaders: its own rows settle it
+  PASS  NEG noise, gain reduction, IMD, filters, meters
+  PASS  NEG noise, gain reduction, IMD, filters, meters: its own rows settle it
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose: its own rows settle it
+  PASS  the note quotes the line as printed, with its own conditions only
+  PASS  one row for the maximum, none for the lamp
+  PASS  maximum output without a THD: 1 % carries ĐOÁN in the note column
+  PASS  S0 says it too
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level: +18.3 dBu (at 0.5% THD+N)
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level at 0.5 % THD: +18.3 dBu
+  PASS  the maker's own THD is the target, no ĐOÁN: Output of +18.3 dBm with no greater than 0.5% T.H.D.
+  PASS  a level in dB without its reference: read as dBu, ĐOÁN
+  PASS  a file that does not name the gear is said to be unread
+  FAIL  the level of the wrapped cell belongs to the same percentage of that cell
+        got: # not read: ds (does not name XQ700), web573 (does not name XQ700)
+# 3 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=50	-	0.5	-	again	service_manual	Distortion: > 0.5% T.H.D. from 50 Hz to 15 kHz
+M2	thd_max_pct	holdout	f=15000	-	0.5	-	again	service_manual	Distortion: > 0.5% T.H.D. from 50 Hz to 15 kHz
+M3	thd_max_pct	holdout	f=1000;at=out	22	0.5	-	again	service_manual	Distortion: with limiting, at 1.1 seconds release setting. Output of +22 dBm with no greater than 0.5%
+
+  FAIL  `>` against `less than`: the readable one is drafted, the conflict names both sources
+        got: # not read: ds (does not name XQ700), web573 (does not name XQ700)
+# 3 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=50	-	0.5	-	again	service_manual	Distortion: > 0.5% T.H.D. from 50 Hz to 15 kHz
+M2	thd_max_pct	holdout	f=15000	-	0.5	-	again	service_manual	Distortion: > 0.5% T.H.D. from 50 Hz to 15 kHz
+M3	thd_max_pct	holdout	f=1000;at=out	22	0.5	-	again	service_manual	Distortion: with limiting, at 1.1 seconds release setting. Output of +22 dBm with no greater than 0.5%
+
+  FAIL  `>` against `less than`: the readable one is drafted, the conflict names both sources
+        got: # not read: ds (does not name XQ700), web573 (does not name XQ700)
+# 3 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=50	-	0.5	-	again	service_manual	Distortion: Less than 0.5% T.H.D. from 50 Hz to 15 kHz
+M2	thd_max_pct	holdout	f=15000	-	0.5	-	again	service_manual	Distortion: Less than 0.5% T.H.D. from 50 Hz to 15 kHz
+M3	thd_max_pct	holdout	f=1000;at=out	22	0.5	-	again	service_manual	Distortion: with limiting, at 1.1 seconds release setting. Output of +22 dBm with no greater than 0.5%
+
+  PASS  NEG the row does not come from the misprint
+  FAIL  one document alone with `>`: drafted as a ceiling, marked ĐOÁN
+        got: # not read: ds (does not name XQ700), web573 (does not name XQ700)
+# 3 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=50	-	0.5	-	again	service_manual	Distortion: Less than 0.5% T.H.D. from 50 Hz to 15 kHz
+M2	thd_max_pct	holdout	f=15000	-	0.5	-	again	service_manual	Distortion: Less than 0.5% T.H.D. from 50 Hz to 15 kHz
+M3	thd_max_pct	holdout	f=1000;at=out	22	0.5	-	again	service_manual	Distortion: with limiting, at 1.1 seconds release setting. Output of +22 dBm with no greater than 0.5%
+
+  PASS  NEG another percentage does not lend its level
+  FAIL  two values: both shown with their sources, neither is a row yet
+        got: # not read: ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-40	0	res=1	again	service_manual	Gain: 40 dB
+M2	out_dbu	holdout	f=1000	-45	0	res=1	man	service_manual	Gain: 45 dB
+
+  FAIL  S0 names the conflict
+        got: == gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          FAIL: 2 number(s) the maker prints have no row in targets.tsv: Gain: 40 dB; Gain: 45 dB -> `gmk.py anchor specs --root /tmp/gmk_specs_z_3d8kvq/p >> targets.tsv`, or a line `# skip <src_id> <kind> <value>: <reason>` there | missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+current     S0
+=> FAIL
+
+  FAIL  NEG the lines as printed settle nothing
+        got: == gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          FAIL: missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+current     S0
+=> FAIL
+
+  PASS  one of them chosen settles both
+  FAIL  two tolerances for one response are a conflict too
+        got: # not read: ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=20;ref_f=1000	-60	0	0.5	again	service_manual	Frequency response: 20 Hz - 20 kHz +/-0.5 dB
+M2	out_dbu	holdout	f=20000;ref_f=1000	-60	0	0.5	again	service_manual	Frequency response: 20 Hz - 20 kHz +/-0.5 dB
+
+  PASS  NEG the same numbers, or a number only one of them prints: no conflict
+  PASS  the drafted rows run as they are on a circuit with a transistor
+=> FAIL (8 failed)
+rc=1

@@ -1,0 +1,46 @@
+===== bench_freq {'man': 'Input signal 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC\nNow set the generator to 10 kHz\nTP2 = 3.0 VAC'} rc 0
+# 2 number(s) printed by the maker without a row
+M1	out_dbu	holdout	f=1000;out=TP1	-5.740	5.14	-	man	service_manual	TP1 = 1.4 VAC for 0.4 VAC in: Input signal 1 kHz, 0.4 VAC
+M2	out_dbu	holdout	f=1000;out=TP2	-5.740	11.76	-	man	service_manual	TP2 = 3 VAC for 0.4 VAC in: Input signal 1 kHz, 0.4 VAC
+===== bench_pp {'man': 'Input signal = 1 kHz, 1 VAC p-p\nTP1 = 1.4 VAC'} rc 0
+# 1 number(s) printed by the maker without a row
+M1	out_dbu	holdout	f=1000;out=TP1	2.218	5.14	-	man	service_manual	TP1 = 1.4 VAC for 1 VAC in: Input signal = 1 kHz, 1 VAC p-p
+===== bench_nosig {'man': 'Input signal 1 kHz, 0.4 VAC\nTP1 = 1.4 VAC\nWith no signal\nTP2 = 0.01 VAC'} rc 0
+# 2 number(s) printed by the maker without a row
+M1	out_dbu	holdout	f=1000;out=TP1	-5.740	5.14	-	man	service_manual	TP1 = 1.4 VAC for 0.4 VAC in: Input signal 1 kHz, 0.4 VAC
+M2	out_dbu	holdout	f=1000;out=TP2	-5.740	-37.78	-	man	service_manual	TP2 = 0.01 VAC for 0.4 VAC in: Input signal 1 kHz, 0.4 VAC
+===== below {'man': 'THD: 0.1% at 10 dB below maximum output of +24 dBu'} rc 0
+# 1 number(s) printed by the maker without a row
+M1	thd_max_pct	holdout	f=1000;at=out	24	0.1	-	man	service_manual	THD: 0.1% at 10 dB below maximum output of +24 dBu
+===== conf2 {'a': 'Gain: MIC: 68 dB\nLINE: 48 dB', 'b': 'Gain: MIC: 60 dB\nLINE: 40 dB'} rc 0
+# 4 number(s) printed by the maker without a row
+M1	out_dbu	holdout	f=1000	-68	0	res=1	a	service_manual	Gain: MIC: 68 dB
+M2	out_dbu	holdout	f=1000	-48	0	res=1	a	service_manual	Gain: LINE: 48 dB
+M3	out_dbu	holdout	f=1000	-60	0	res=1	b	service_manual	Gain: MIC: 60 dB
+M4	out_dbu	holdout	f=1000	-40	0	res=1	b	service_manual	Gain: LINE: 40 dB
+===== conf3 {'a': 'Gain: 45 dB', 'b': 'Gain: 40 dB', 'c': 'Gain: 45 dB'} rc 0
+# 2 number(s) printed by the maker without a row
+# CONFLICT: "b" prints `Gain: 40 dB`, "a" prints `Gain: 45 dB`: choose one
+# CHOOSE M1	out_dbu	holdout	f=1000	-45	0	res=1	a	service_manual	Gain: 45 dB
+# CONFLICT: "b" prints `Gain: 40 dB`, "a" prints `Gain: 45 dB`: choose one
+# CHOOSE M2	out_dbu	holdout	f=1000	-40	0	res=1	b	service_manual	Gain: 40 dB
+===== conf3b {'a': 'Gain: 45 dB', 'b': 'Gain: 40 dB', 'c': 'Gain: 50 dB'} rc 0
+# 3 number(s) printed by the maker without a row
+# CONFLICT: "a" prints `Gain: 45 dB`, "c" prints `Gain: 50 dB`: choose one
+# CHOOSE M1	out_dbu	holdout	f=1000	-45	0	res=1	a	service_manual	Gain: 45 dB
+# CONFLICT: "b" prints `Gain: 40 dB`, "c" prints `Gain: 50 dB`: choose one
+# CHOOSE M2	out_dbu	holdout	f=1000	-40	0	res=1	b	service_manual	Gain: 40 dB
+# CONFLICT: "b" prints `Gain: 40 dB`, "c" prints `Gain: 50 dB`: choose one
+# CHOOSE M3	out_dbu	holdout	f=1000	-50	0	res=1	c	service_manual	Gain: 50 dB
+===== confmax {'a': 'Maximum output level: +24 dBu', 'b': 'Maximum output level: +18 dBu'} rc 0
+# 2 number(s) printed by the maker without a row
+# CONFLICT: "a" prints `Maximum output level: +24 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)`, "b" prints `Maximum output level: +18 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)`: choose one
+# CHOOSE M1	thd_max_pct	holdout	f=1000;at=out	24	1	-	a	service_manual	Maximum output level: +24 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+# CONFLICT: "a" prints `Maximum output level: +24 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)`, "b" prints `Maximum output level: +18 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)`: choose one
+# CHOOSE M2	thd_max_pct	holdout	f=1000;at=out	18	1	-	b	service_manual	Maximum output level: +18 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+===== confthd {'a': 'THD: 0.01% at 1 kHz, +4 dBu out', 'b': 'THD: 0.5% at 1 kHz, +4 dBu out'} rc 0
+# 2 number(s) printed by the maker without a row
+# CONFLICT: "a" prints `THD: 0.01% at 1 kHz, +4 dBu out`, "b" prints `THD: 0.5% at 1 kHz, +4 dBu out`: choose one
+# CHOOSE M1	thd_max_pct	holdout	f=1000;at=out	4	0.01	-	a	service_manual	THD: 0.01% at 1 kHz, +4 dBu out
+# CONFLICT: "a" prints `THD: 0.01% at 1 kHz, +4 dBu out`, "b" prints `THD: 0.5% at 1 kHz, +4 dBu out`: choose one
+# CHOOSE M2	thd_max_pct	holdout	f=1000;at=out	4	0.5	-	b	service_manual	THD: 0.5% at 1 kHz, +4 dBu out

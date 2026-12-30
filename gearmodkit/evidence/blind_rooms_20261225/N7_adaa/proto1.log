@@ -1,0 +1,82 @@
+# cmd python3 run.py /tmp/w/stage  (nmr, wave, linear_and_alias = kit 10f8ed6 gmk/ospick.py)
+### pole=0 | stage input peak 14 V, clean gain 2.2, swing 12.5 V: 7.8 dB into the clip
+signal | OS | NMR plain | NMR ADAA out only | NMR ADAA state+out | alias-only: plain, ADAA | lin dB ADAA | ns/sample plain, ADAA
+3 tones 1.2/2.6/6 kHz      | 2x |   -3.7 |    4.9 |    4.9 |   -3.7   -6.7 | -0.49 | 523 586
+3 tones 1.2/2.6/6 kHz      | 4x |  -12.1 |  -18.8 |  -18.8 |  -12.1  -18.7 | -0.12 | 490 592
+3 tones 1.2/2.6/6 kHz      | 8x |  -24.5 |  -30.8 |  -30.8 |  -24.5  -30.8 | -0.03 | 418 511
+sawtooth lead 523 Hz       | 2x |   -5.3 |   11.5 |   11.5 |   -5.3    2.2 | -1.32 | 472 551
+sawtooth lead 523 Hz       | 4x |  -19.5 |   -0.5 |   -0.5 |  -19.5   -9.7 | -0.32 | 487 525
+sawtooth lead 523 Hz       | 8x |  -28.8 |  -21.7 |  -21.7 |  -28.8  -21.7 | -0.08 | 476 479
+cymbal noise 5-16 kHz      | 2x |    7.4 |   12.3 |   12.3 |    7.4    8.1 | -1.92 | 554 597
+cymbal noise 5-16 kHz      | 4x |   -4.9 |    0.5 |    0.5 |   -4.9   -3.4 | -0.45 | 631 557
+cymbal noise 5-16 kHz      | 8x |  -16.8 |  -15.3 |  -15.3 |  -16.8  -15.3 | -0.11 | 531 569
+full mix (pink noise)      | 2x |  -12.0 |   12.0 |   12.0 |  -12.0   -0.7 | -1.41 | 534 680
+full mix (pink noise)      | 4x |  -23.9 |   -0.1 |   -0.1 |  -23.9  -12.4 | -0.34 | 553 548
+full mix (pink noise)      | 8x |  -36.4 |  -24.3 |  -24.3 |  -36.4  -24.3 | -0.08 | 515 511
+solo high note 3.1 kHz     | 2x |   22.3 |    3.5 |    3.5 |   22.3   -1.6 | -0.67 | 398 455
+solo high note 3.1 kHz     | 4x |   14.3 |  -34.8 |  -34.8 |   -8.4  -39.5 | -0.16 | 358 442
+solo high note 3.1 kHz     | 8x |  -16.0 |  -34.8 |  -34.8 |  -16.1  -40.3 | -0.04 | 372 398
+bass note 41 Hz + snare    | 2x |   -5.7 |    0.7 |    0.7 |   -5.7   -9.5 | -0.14 | 488 540
+bass note 41 Hz + snare    | 4x |  -18.0 |  -22.4 |  -22.4 |  -18.0  -22.4 | -0.04 | 483 543
+bass note 41 Hz + snare    | 8x |  -41.4 |  -48.5 |  -48.3 |  -41.4  -48.3 | -0.01 | 554 501
+### pole=0 | stage input peak 100 V, clean gain 2.2, swing 12.5 V: 24.9 dB into the clip
+signal | OS | NMR plain | NMR ADAA out only | NMR ADAA state+out | alias-only: plain, ADAA | lin dB ADAA | ns/sample plain, ADAA
+3 tones 1.2/2.6/6 kHz      | 2x |   11.1 |    4.8 |    4.8 |   11.1    2.1 | -0.81 | 427 508
+3 tones 1.2/2.6/6 kHz      | 4x |   -0.4 |  -11.9 |  -11.9 |   -0.4  -11.1 | -0.20 | 386 485
+3 tones 1.2/2.6/6 kHz      | 8x |  -14.9 |  -23.2 |  -23.2 |  -14.9  -23.2 | -0.05 | 375 470
+sawtooth lead 523 Hz       | 2x |   12.2 |    4.1 |    4.1 |   12.2    3.6 | -0.97 | 450 511
+sawtooth lead 523 Hz       | 4x |  -10.4 |  -11.2 |  -11.1 |  -10.4   -8.3 | -0.23 | 449 506
+sawtooth lead 523 Hz       | 8x |  -17.9 |  -20.3 |  -20.3 |  -17.9  -20.3 | -0.06 | 350 492
+cymbal noise 5-16 kHz      | 2x |   16.9 |    7.8 |    7.8 |   16.9    5.8 | -0.87 | 438 572
+cymbal noise 5-16 kHz      | 4x |    3.2 |   -6.7 |   -6.7 |    3.2   -6.7 | -0.20 | 475 497
+cymbal noise 5-16 kHz      | 8x |   -9.0 |  -18.8 |  -18.8 |   -9.0  -18.8 | -0.05 | 360 494
+full mix (pink noise)      | 2x |    6.9 |   11.1 |   11.1 |    6.9    7.4 | -1.18 | 460 509
+full mix (pink noise)      | 4x |   -5.9 |   -1.0 |   -1.0 |   -5.9   -4.2 | -0.28 | 428 530
+full mix (pink noise)      | 8x |  -17.0 |  -16.2 |  -16.2 |  -17.0  -16.2 | -0.07 | 376 524
+solo high note 3.1 kHz     | 2x |   45.4 |    9.0 |    9.0 |   45.4    9.0 | -0.77 | 398 600
+solo high note 3.1 kHz     | 4x |   24.6 |  -19.0 |  -19.0 |   20.4  -20.6 | -0.19 | 384 490
+solo high note 3.1 kHz     | 8x |   20.4 |  -19.0 |  -19.0 |   20.4  -29.4 | -0.05 | 369 421
+bass note 41 Hz + snare    | 2x |    0.9 |    6.4 |    6.4 |    0.9   -4.6 | -0.58 | 384 511
+bass note 41 Hz + snare    | 4x |  -12.0 |  -16.6 |  -16.7 |  -12.0  -16.7 | -0.14 | 351 403
+bass note 41 Hz + snare    | 8x |  -22.7 |  -28.8 |  -28.9 |  -22.7  -28.9 | -0.04 | 324 404
+### pole=1 | stage input peak 14 V, clean gain 2.2, swing 12.5 V: 7.8 dB into the clip
+signal | OS | NMR plain | NMR ADAA out only | NMR ADAA state+out | alias-only: plain, ADAA | lin dB ADAA | ns/sample plain, ADAA
+3 tones 1.2/2.6/6 kHz      | 2x |   20.6 |   20.6 |   20.0 |   19.0   18.0 | +0.59 | 484 582
+3 tones 1.2/2.6/6 kHz      | 4x |   12.8 |   13.6 |   12.7 |   11.3   13.3 | +0.25 | 528 465
+3 tones 1.2/2.6/6 kHz      | 8x |    6.8 |    7.1 |    3.7 |    6.8    3.7 | +0.11 | 488 546
+sawtooth lead 523 Hz       | 2x |   19.2 |   19.7 |   19.2 |   18.8   18.5 | -0.38 | 443 386
+sawtooth lead 523 Hz       | 4x |    9.4 |    9.2 |    8.2 |   10.4    8.2 | +0.75 | 383 417
+sawtooth lead 523 Hz       | 8x |   -1.4 |    2.5 |   -3.0 |   -1.4   -3.0 | +0.52 | 443 464
+cymbal noise 5-16 kHz      | 2x |   24.2 |   28.4 |   20.6 |   22.8   16.4 | -0.92 | 609 663
+cymbal noise 5-16 kHz      | 4x |   16.0 |   21.4 |   15.0 |   14.5   12.2 | +0.29 | 599 593
+cymbal noise 5-16 kHz      | 8x |    6.2 |   14.1 |    7.3 |    6.2    4.7 | +0.13 | 525 522
+full mix (pink noise)      | 2x |    2.9 |   12.5 |   12.3 |    2.9    4.0 | -1.28 | 532 551
+full mix (pink noise)      | 4x |  -10.9 |    1.2 |    0.2 |  -10.9   -8.1 | -0.31 | 510 508
+full mix (pink noise)      | 8x |  -27.8 |  -11.0 |  -19.6 |  -27.8  -19.6 | -0.08 | 477 543
+solo high note 3.1 kHz     | 2x |   47.9 |   46.1 |   23.3 |   47.9   23.1 | -0.88 | 462 383
+solo high note 3.1 kHz     | 4x |   35.7 |   36.6 |   16.4 |   35.7   -1.9 | +0.02 | 408 409
+solo high note 3.1 kHz     | 8x |   36.9 |   32.3 |   16.0 |   36.9    3.2 | +0.20 | 434 497
+bass note 41 Hz + snare    | 2x |    9.3 |   15.4 |    7.4 |    7.8    7.4 | -0.08 | 480 487
+bass note 41 Hz + snare    | 4x |  -10.1 |    2.5 |   -6.4 |  -10.1   -7.1 | -0.02 | 496 458
+bass note 41 Hz + snare    | 8x |  -28.2 |   -4.9 |  -19.9 |  -28.2  -19.9 | -0.01 | 403 482
+### pole=1 | stage input peak 100 V, clean gain 2.2, swing 12.5 V: 24.9 dB into the clip
+signal | OS | NMR plain | NMR ADAA out only | NMR ADAA state+out | alias-only: plain, ADAA | lin dB ADAA | ns/sample plain, ADAA
+3 tones 1.2/2.6/6 kHz      | 2x |   20.6 |   17.6 |   17.3 |   22.3   16.5 | -1.18 | 362 432
+3 tones 1.2/2.6/6 kHz      | 4x |   14.7 |    9.4 |    8.5 |   14.7    8.1 | -0.24 | 382 403
+3 tones 1.2/2.6/6 kHz      | 8x |    9.2 |    3.9 |    1.1 |    9.2    1.1 | -0.06 | 394 417
+sawtooth lead 523 Hz       | 2x |   20.7 |   10.7 |    5.8 |   20.7    0.6 | -0.82 | 365 415
+sawtooth lead 523 Hz       | 4x |   12.6 |    5.5 |   -9.3 |   12.6   -9.3 | -0.20 | 348 376
+sawtooth lead 523 Hz       | 8x |   10.1 |    0.4 |  -11.0 |   10.1  -11.0 | -0.05 | 392 390
+cymbal noise 5-16 kHz      | 2x |   25.2 |   21.8 |   18.3 |   20.9   18.3 | -1.16 | 439 499
+cymbal noise 5-16 kHz      | 4x |   15.1 |   17.8 |    5.6 |   15.1    7.7 | -0.21 | 393 385
+cymbal noise 5-16 kHz      | 8x |    9.5 |    9.5 |    2.7 |    9.5    2.7 | -0.07 | 382 430
+full mix (pink noise)      | 2x |   19.5 |   19.9 |   17.3 |   20.6   14.3 | -0.89 | 348 441
+full mix (pink noise)      | 4x |   13.2 |    8.6 |    5.2 |   13.2    5.6 | -0.14 | 304 362
+full mix (pink noise)      | 8x |    8.2 |    4.7 |    0.7 |    8.2    0.7 | -0.04 | 296 468
+solo high note 3.1 kHz     | 2x |   51.2 |   34.0 |   21.2 |   51.2   15.8 | -0.77 | 407 427
+solo high note 3.1 kHz     | 4x |   43.7 |   30.4 |   19.7 |   40.7   -0.6 | -0.19 | 420 411
+solo high note 3.1 kHz     | 8x |   40.5 |   22.1 |   19.7 |   40.1   -6.8 | -0.05 | 356 387
+bass note 41 Hz + snare    | 2x |   18.7 |   10.4 |    5.5 |   18.7    0.5 | -0.02 | 317 405
+bass note 41 Hz + snare    | 4x |   11.4 |   -1.2 |   -5.1 |   11.4   -5.1 | -0.01 | 282 326
+bass note 41 Hz + snare    | 8x |    6.1 |   -6.2 |   -9.4 |    6.1   -9.4 | -0.00 | 259 311
+rc=0

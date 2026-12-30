@@ -1,0 +1,16 @@
+$ python3 -I /home/claude/lanes/log_A1/rth.py
+HEAD ef2d472 dirty: 
+https://www.onsemi.com/download/data-sheet/pdf/2n3903-d.pdf 200
+   | Thermal Resistance, Junction-to-Ambient | Rθ JA | 200 | °C/W |
+https://www.onsemi.com/download/data-sheet/pdf/tip31a-d.pdf 200
+   | Rθ JA | Thermal Resistance, Junction-to-Ambient | 62.5 | °C/W |
+   | VR, Reverse Voltage (Volts) | Ceb (Capacitance, pF) | Ccb (Capacitance, pF) |
+   | TIP31AG | TO-220 (Pb-Free) | 50 Units / Rail |
+   | TIP31BG | TO-220 (Pb-Free) | 50 Units / Rail |
+   | TIP31CG | TO-220 (Pb-Free) | 50 Units / Rail |
+   | TIP32G | TO-220 (Pb-Free) | 50 Units / Rail |
+   | TIP32AG | TO-220 (Pb-Free) | 50 Units / Rail |
+   | TIP32BG | TO-220 (Pb-Free) | 50 Units / Rail |
+   | TIP32CG | TO-220 (Pb-Free) | 50 Units / Rail |
+   | TIP31G | TO-220 (Pb-Free) | 50 Units / Rail |
+rc=0

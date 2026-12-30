@@ -1,0 +1,4 @@
+rerun rc 0
+as is gate rc 1 ['superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL TGL 1176.vst3 is older than spice/models.lib (file times): build it again): superseded/ is for older builds; fix the plugin and build again']
+with ACCEPT gate rc 1 []
+file deleted gate rc 1 []

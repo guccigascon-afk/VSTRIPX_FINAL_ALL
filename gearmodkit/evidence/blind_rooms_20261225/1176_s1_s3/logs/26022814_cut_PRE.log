@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py dk bridge netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --config R4=SW9=HI\,SW4A=HI\,SW4B=HI\;R8=SW9=HI\,SW8A=HI\,SW8B=HI\;R12=SW9=HI\,SW12A=HI\,SW12B=HI\;R20=SW9=HI\,SW20A=HI\,SW20B=HI\;ALL=SW9=HI\,SW4A=HI\,SW4B=HI\,SW8A=HI\,SW8B=HI\,SW12A=HI\,SW12B=HI\,SW20A=HI\,SW20B=HI\;OFF=SW9=LO --set R1=0.5\,R23=0.3\,R55=0.5\,R56=0.5 --outdir dsp --name ua1176 --os 8 --linearize CR1\,Q14\,Q2\,Q3\,Q5\,Q8\,Q9 --vfs-in 0.123 --vfs-out 20 --cut PRE --names R1=Input\ Atten\,R23=Volume\,R55=Attack\,R56=Release
+  cut PRE: loaded by Re Zin(1k) 207221 ohm + (42779.2 ohm || 4.174e-07 F) (Re Zin DC 250000 ohm); knob-dependent input network NOT copied (copy |Zin| 247973 ohm off by > 1 %): loading is exact only at the emitted knob position
+partition R4 @ PRE: S1(M=64,ns=18,nv=8) -> S2(M=29,ns=11,nv=4)
+  cut PRE: loading error -0.0 dB FAIL (limit -60 dB; Thevenin source Re Z_out(1k) vs reactive/loaded node)
+  cut end-to-end linear coupling error 0.0 dB FAIL (limit -60 dB)
+FAIL dk partition: cut PRE is not transparent (linear coupling error 0.0 dB > -60 dB at R4); cut a node with light reverse load / resistive source impedance, merge the stages, or pass --cut-check warn|off to emit anyway
+rc=1

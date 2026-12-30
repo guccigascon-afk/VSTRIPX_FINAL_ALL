@@ -1,0 +1,52 @@
+## control plain: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/plain')]
+    logged S001 [web] B/plain OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=a7304e666d4f
+## direct redirect, no archive: rc=2 log=[('BLOCKED', '-', 'B/zxa1')]
+    logged S001 [web] B/zxa1 BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=07257dffcdd8 / BLOCKED B/zxa1: direct:302:0B:sent on to B/other wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxa1 --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmp74be6mg
+## ARCHIVED REDIRECT (wayback replays the 302): rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxa2')]
+    logged S001 [web] B/zxa2 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=ce75258b988f
+## wayback holds the asked page: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxa3')]
+    logged S001 [web] B/zxa3 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=43bad1cbf8eb
+## page dead (404), archived redirect: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxa4')]
+    logged S001 [web] B/zxa4 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=9e33112c2b9c
+## redirect to text/plain page: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxb')]
+    logged S001 [web] B/zxb OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=b00d303f4807
+## redirect to html without Content-Type: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxc')]
+    logged S001 [web] B/zxc OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=d867ea5b9fc2
+## PDF moved, same name: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxd.pdf')]
+    logged S001 [web] B/zxd.pdf OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=fb2110962ff3
+## PDF redirect to ANOTHER pdf: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxe.pdf')]
+    logged S001 [web] B/zxe.pdf OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=0ae653e80edc
+## trailing slash: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/big2')]
+    logged S001 [web] B/big2 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=5bf2f6b67024
+## path case: rc=2 log=[('BLOCKED', '-', 'B/Topic')]
+    logged S001 [web] B/Topic BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=c650a7a23c58 / BLOCKED B/Topic: direct:302:0B:sent on to B/topic wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/Topic --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmpsnee
+## language prefix added: rc=2 log=[('BLOCKED', '-', 'B/zxf')]
+    logged S001 [web] B/zxf BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=67ad4e09c791 / BLOCKED B/zxf: direct:302:0B:sent on to B/en/zxf wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxf --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmp01egbtlr/
+## language prefix removed: rc=2 log=[('BLOCKED', '-', 'B/en/zxg')]
+    logged S001 [web] B/en/zxg BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=2fb0a3851456 / BLOCKED B/en/zxg: direct:302:0B:sent on to B/zxg wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/en/zxg --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmpcdv
+## session id PHPSESSID: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxh')]
+    logged S001 [web] B/zxh OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=4855d86f0909
+## session id sid=abc123: rc=2 log=[('BLOCKED', '-', 'B/zxisi')]
+    logged S001 [web] B/zxisi BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=4e5f03f76ede / BLOCKED B/zxisi: direct:302:0B:sent on to B/zxisi?sid=abc123 wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxisi --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scrat
+## session id s=0f3a: rc=2 log=[('BLOCKED', '-', 'B/zxis=')]
+    logged S001 [web] B/zxis= BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=c3fe34ac38c4 / BLOCKED B/zxis=: direct:302:0B:sent on to B/zxis=?s=0f3a wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxis= --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/
+## session id utm_source=x: rc=2 log=[('BLOCKED', '-', 'B/zxiut')]
+    logged S001 [web] B/zxiut BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=859ce6f2fdd7 / BLOCKED B/zxiut: direct:302:0B:sent on to B/zxiut?utm_source=x wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxiut --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scr
+## meta refresh short: rc=2 log=[('BLOCKED', '-', 'B/zxk')]
+    logged S001 [web] B/zxk BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=494eb64ecba6 / NO_TEXT B/zxk: direct:200:5B:NO_TEXT wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxk --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmpu62e5p8y/p`
+## meta refresh long body: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/zxl')]
+    logged S001 [web] B/zxl OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=39c6f530d3e4
+## malformed Location: rc=2 log=[('BLOCKED', '-', 'B/zxm')]
+    logged S001 [web] B/zxm BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=c7a38c899941 / BLOCKED B/zxm: direct:0:0B wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxm --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmp5ot34mr9/p`
+## ftp Location: rc=2 log=[('BLOCKED', '-', 'B/zxn')]
+    logged S001 [web] B/zxn BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=2e2e4b30d5a5 / BLOCKED B/zxn: direct:0:0B wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxn --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmph5jqydmb/p`
+## odd percent Location: rc=2 log=[('BLOCKED', '-', 'B/zxo')]
+    logged S001 [web] B/zxo BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=6e971a554bef / BLOCKED B/zxo: direct:302:0B:sent on to B/a%ZZ%FF%20b wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxo --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmpb28_
+## query added: rc=2 log=[('BLOCKED', '-', 'B/zxp')]
+    logged S001 [web] B/zxp BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=07aed0cee9eb / BLOCKED B/zxp: direct:302:0B:sent on to B/zxp?x=1 wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/zxp --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmpwd1_0v6r
+## uppercase scheme: rc=2 log=[('BLOCKED', '-', 'BHTTP://127.0.0.1:40335/plain')]
+    logged S001 [web] BHTTP://127.0.0.1:40335/plain BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=b2e47bde3c62 / BLOCKED BHTTP://127.0.0.1:40335/plain: direct:0:0B wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web BHTTP://127.0.0.1:40335/plain --text FILE [--shot PNG] --quote "verbat
+## redirect loop: rc=2 log=[('BLOCKED', '-', 'B/loop')]
+    logged S001 [web] B/loop BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=a31bc1cd65d7 / BLOCKED B/loop: direct:302:0B: wayback:404:0B / NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/loop --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmpynvx39hn/p`
+## ask new URL named in message: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/other')]
+    logged S001 [web] B/other OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=21c22fa76008

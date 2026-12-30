@@ -1,0 +1,11 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py op-compare netlist/TS500_R1.net tp.tsv --models spice/models.lib --map sync_map.tsv --board MAIN --mode spice
+PASS TP1 | expected +0.0000 V | actual +0.0000 V | diff 0.0000 V (tol 0.0050 V)
+PASS A | expected +0.0000 V | actual +0.0000 V | diff 0.0000 V (tol 0.0050 V)
+PASS TP2 | expected +0.0000 V | actual +0.0000 V | diff 0.0000 V (tol 0.0050 V)
+PASS TP3 | expected +0.0000 V | actual +0.0000 V | diff 0.0000 V (tol 0.0050 V)
+PASS TP4 | expected +0.0000 V | actual +0.0000 V | diff 0.0000 V (tol 0.0050 V)
+PASS TP5 | expected +0.0000 V | actual +0.0000 V | diff 0.0000 V (tol 0.0050 V)
+PASS U11A_O | expected +0.0000 V | actual -0.0000 V | diff 0.0000 V (tol 0.0050 V)
+PASS TP7 | expected +0.0000 V | actual +0.0000 V | diff 0.0000 V (tol 0.0050 V)
+PASS | op-compare: 8/8 test points within tolerance
+rc=0

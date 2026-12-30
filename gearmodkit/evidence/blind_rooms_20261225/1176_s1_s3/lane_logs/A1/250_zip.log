@@ -1,0 +1,4 @@
+$ python3 -I gearmodkit/make_slim.py --out /tmp/s1.zip
+HEAD 8438587 dirty: 
+wrote /tmp/s1.zip (215 files, 680,660 bytes)
+rc=0

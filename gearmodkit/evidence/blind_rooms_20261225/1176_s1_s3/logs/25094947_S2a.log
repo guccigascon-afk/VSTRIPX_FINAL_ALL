@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py stage check S2 --root .
+== gmk 0.16.31 stage check S2
+DECISIONS   DECISIONS.md | netlist R2 c4d3933d
+S2          PASS
+current     S3+
+=> PASS
+rc=0

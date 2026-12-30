@@ -1,0 +1,11 @@
+$ node scripts/digitize/cli.js run /home/claude/room1176/work/dig/f7.json --out /home/claude/room1176/work/dig/out7 --quiet --export csv --overwrite
+project "rca7": 1 axes, 1 datasets
+  axes P (xy, image 0): 2 checks, worst error 0.191% of axis
+  T125 [axes P]: 48 points; check FAILED (see warnings)
+warnings:
+  - dataset "T125": curves run together at x 892..959 px (estimated there): check in the overlay that the curve leaves on the right branch, else use "trace" with via points
+  - dataset "T125": 22 point(s) lie well outside the calibrated area
+  - dataset "T125": check: 68% of the ink explained; 3 unexplained ink region(s) [1086,215,1167,400] [942,166,1063,191] [1071,199,1085,257]
+verdict: look at 3 warning(s)
+wrote 3 file(s) to ../../dig/out7
+rc=0

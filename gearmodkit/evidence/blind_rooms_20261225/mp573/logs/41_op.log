@@ -1,0 +1,66 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py spice op MP573/netlist/MP573_R1.net --models MP573/spice/models.lib --map MP573/sync_map.tsv --set SW4?40=HI,SW3=HI,P1=0.5 --in INP,INN --out OUTP,OUTN
+# gmk 0.16.31 spice op | netlist MP573/netlist/MP573_R1.net sha256 91e008d1 | set SW4?40=HI,SW3=HI,P1=0.5 | models MP573/spice/models.lib 685f741e | map MP573/sync_map.tsv | load - | rs 0
+# OPEN (not modelled): -
+# models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N6488 UNVERIFIED, 2SK170 UNVERIFIED, BC550C UNVERIFIED
+v(a) = 0.0000000000e+00
+v(a1in) = 0.0000000000e+00
+v(a1out) = 0.0000000000e+00
+v(a2in) = 0.0000000000e+00
+v(a2out) = 2.3150629153e+01
+v(b1) = 2.5767171982e+00
+v(b4) = 9.7688938702e-01
+v(b6) = 2.1999080131e+00
+v(blu) = 0.0000000000e+00
+v(c1n) = 4.0837124172e+00
+v(c2n) = 1.3253679076e+01
+v(c4n) = 2.8017460133e+00
+v(cmc) = 0.0000000000e+00
+v(di_in) = 0.0000000000e+00
+v(dibias) = 1.0745175898e+01
+v(dic) = 1.0745128800e+01
+v(dig) = 1.0745128851e+01
+v(dip) = 0.0000000000e+00
+v(dis) = 1.0830646607e+01
+v(dit) = 1.4126930353e+00
+v(e1) = 1.9726445491e+00
+v(e2) = 3.4293407945e+00
+v(e2l) = 2.6109928083e+00
+v(e3) = 1.2568917627e+01
+v(fb1) = 0.0000000000e+00
+v(fb2) = 0.0000000000e+00
+v(fb2_50) = 0.0000000000e+00
+v(fb2_60) = 0.0000000000e+00
+v(fbk) = 3.6676587651e-01
+v(fbl) = 0.0000000000e+00
+v(g10) = 0.0000000000e+00
+v(g10t) = 0.0000000000e+00
+v(g20) = 0.0000000000e+00
+v(g20t) = 0.0000000000e+00
+v(g30) = 0.0000000000e+00
+v(g30t) = 0.0000000000e+00
+v(g40) = 0.0000000000e+00
+v(g40t) = 0.0000000000e+00
+v(g50) = 0.0000000000e+00
+v(inn) = 0.0000000000e+00
+v(inp) = 0.0000000000e+00
+v(n30) = 1.5567356690e+01
+v(n40) = 9.7688938487e-01
+v(n44) = 3.6676587508e-01
+v(outn) = 0.0000000000e+00
+v(outp) = 0.0000000000e+00
+v(p1bt) = 0.0000000000e+00
+v(p1l) = 0.0000000000e+00
+v(p2l) = 3.7750578928e-01
+v(p2w) = 1.0066821057e+00
+v(pa1) = 0.0000000000e+00
+v(pada) = 0.0000000000e+00
+v(padb) = 0.0000000000e+00
+v(pb1) = 0.0000000000e+00
+v(ph) = 0.0000000000e+00
+v(plink) = 0.0000000000e+00
+v(sec) = 0.0000000000e+00
+v(sw1c) = 0.0000000000e+00
+v(t1_2) = 0.0000000000e+00
+(14 more; --print X to select)
+# no voltage (part not modelled, so the node is not in the deck): G60
+rc=0

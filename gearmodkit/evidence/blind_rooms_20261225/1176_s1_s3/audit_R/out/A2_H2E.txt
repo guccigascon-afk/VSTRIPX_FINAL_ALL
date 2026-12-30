@@ -1,0 +1,7 @@
+new2 good only                    rc=0 => PASS
+new2 good + heap-uncounted aside  rc=0 => PASS
+new2 good + cut aside             rc=0 => PASS
+new2 good + wrapper of older kit  rc=0 => PASS
+new2 good + bad aside hph.txt     rc=1 superseded  FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix it and build again || => FAIL (1)
+new2 good + bad aside MP566_val   rc=1 superseded  FAIL evidence/superseded/MP566_val.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix it and build again || => FAIL (1)
+new2 bad in evidence MP566_val    rc=1 release     FAIL evidence/MP566_val.txt block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it) || => FAIL (1)

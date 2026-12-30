@@ -1,0 +1,14 @@
+$ python3 -I -B /tmp/w/x10/gearmodkit/kit/tools/gmk.py os-pick netlist/MP566_R2.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --set RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 --vfs-in 0.1 --vfs-out 25 --dbfs -18,0 --save /mnt/project-files/audit_2512/adaa/real/ospick/MID.txt
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+WARN os-pick: high-gain stage detected (peak gain +49.1 dB > +20 dB with --vfs-in 0.1); verify preamp input calibration (--vfs-in / --levels).
+os-pick: building and measuring the product at 2x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+# cmd: python3 -I ../../x10/gearmodkit/kit/tools/gmk.py os-pick netlist/MP566_R2.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --set RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 --vfs-in 0.1 --vfs-out 25 --dbfs -18,0 --save /mnt/project-files/audit_2512/adaa/real/ospick/MID.txt
+# gmk 0.16.31 os-pick | netlist netlist/MP566_R2.net sha256 e6b312fb
+os-pick netlist/MP566_R2.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.1/25, levels [-18.0, 0.0] dBFS ([-38.79, -20.79] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5 ; RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=1,P2=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR    24.0 dB @   1920 Hz (solo high note 3.1 kHz @ -20.79 dBu, RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=1,P2=1) | lin -0.21 dB/+0.8 deg, alias +20.5 dB | +6 dBFS stable | CPU 59.93 % | over
+os-pick: building and measuring the product at 4x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+  4x: worst NMR     6.2 dB @    704 Hz (solo high note 3.1 kHz @ -20.79 dBu, RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=1,P2=1) | lin -0.03 dB/+0.2 deg, alias +6.2 dB | +6 dBFS stable | CPU 105.27 % | over
+os-pick: building and measuring the product at 8x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+Terminated
+rc=143

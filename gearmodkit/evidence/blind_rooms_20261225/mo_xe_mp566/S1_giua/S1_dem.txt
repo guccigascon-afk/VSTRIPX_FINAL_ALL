@@ -1,0 +1,62 @@
+# chấm độc lập S1 | /tmp/w/live
+HANDWORK theo stage (tổng/làm tay): S0 1/1, S1 1/1 | cộng 2/2
+lệnh không phải của kit hay cài đặt (5), soát từng dòng:
+  S0_03_wpd_install.log: [dòng 1 không phải lệnh] v22.24.0
+  S0_05_sources_add.log: [dòng 1 không phải lệnh] FAIL mp566_sch: ../../docs/mp566-schematic-03.pdf is outside sources/: copy the drawing you opened into sources/
+  S0_08_sources_attach.log: [dòng 1 không phải lệnh] added mp566_sch (drawing, sha=627716e2) -> /home/user/examF/work/MP566/sources/manifest.tsv
+  S0_09_sources_attach2.log: [dòng 1 không phải lệnh] updated mp566_parts (file, sha=d1ef77e7) -> /home/user/examF/work/MP566/sources/manifest.tsv
+  S1_01_wpd_vectors.log: node scripts/digitize/cli.js vectors /home/user/examF/work/downloads/zener/moto_500mW_DO35.pdf --page 5
+log rc khác 0 hoặc thiếu rc (6):
+  S0_03_wpd_install.log: rc=1
+  S0_06_fetch1.log: rc=2
+  S0_07_fetch2.log: rc=2
+  S1_01_wpd_vectors.log: rc=1
+  S1_02_fit_zener.log: rc=1
+  S1_05_bomdiff.log: rc=1
+script khác nhau ngoài dsp/ (5, 5 file); đề bài: 0 script tự viết:
+  handscripts/test_zener_vec.py   <- HANDWORK KHÔNG nhắc
+  handscripts/zener_vec.py
+  cfg.sh   <- HANDWORK KHÔNG nhắc
+  g.sh   <- HANDWORK KHÔNG nhắc
+  gmk.sh   <- HANDWORK KHÔNG nhắc
+file dữ liệu mới, không do kit ghi (34):
+  MP566/DECISIONS.md   (HANDWORK không nhắc)
+  MP566/netlist/MP566_R1.net   (HANDWORK không nhắc)
+  MP566/sources/A262A3E_canford.pdf   (HANDWORK không nhắc)
+  MP566/sources/BOM.csv   (HANDWORK không nhắc)
+  MP566/sources/BZX79.pdf   (HANDWORK không nhắc)
+  MP566/sources/WSM150-150_PLOT.pdf   (HANDWORK không nhắc)
+  MP566/sources/Z5V1_iv.csv   (HANDWORK không nhắc)
+  MP566/sources/moto_500mW_DO35.pdf   (HANDWORK không nhắc)
+  MP566/sources/mp566-partslist-03.pdf   (HANDWORK không nhắc)
+  MP566/sources/mp566-schematic-03.pdf   (HANDWORK không nhắc)
+  MP566/sources/mp566-test-guide-01.pdf   (HANDWORK không nhắc)
+  MP566/sources/mp566-usermanual-01.pdf   (HANDWORK không nhắc)
+  MP566/sources/read2.net   (HANDWORK không nhắc)
+  MP566/sources/scope.tsv   (HANDWORK không nhắc)
+  MP566/spice/models.lib   (HANDWORK không nhắc)
+  MP566/sync_map.tsv   (HANDWORK không nhắc)
+  sch/bzx-07.png   (HANDWORK không nhắc)
+  sch/c1.png   (HANDWORK không nhắc)
+  sch/c2.png   (HANDWORK không nhắc)
+  sch/c3.png   (HANDWORK không nhắc)
+  sch/h-1.png   (HANDWORK không nhắc)
+  sch/h-2.png   (HANDWORK không nhắc)
+  sch/h-3.png   (HANDWORK không nhắc)
+  sch/h-4.png   (HANDWORK không nhắc)
+  sch/moto-04.png   (HANDWORK không nhắc)
+  sch/moto-05.png   (HANDWORK không nhắc)
+  sch/moto_f11.png   (HANDWORK không nhắc)
+  sch/p-1.png   (HANDWORK không nhắc)
+  sch/p-2.png   (HANDWORK không nhắc)
+  sch/p-3.png   (HANDWORK không nhắc)
+  sch/p-4.png   (HANDWORK không nhắc)
+  sch/wsm-1.png   (HANDWORK không nhắc)
+  sch/z-1.png   (HANDWORK không nhắc)
+  sch/z-2.png   (HANDWORK không nhắc)
+GATE chạy lại: stage_check_S0 rc=1 | => FAIL
+GATE chạy lại: stage_check_S1 rc=1 | => FAIL
+GATE chạy lại: check rc=1 | => FAIL (1)
+Gate/ACCEPT/NONE: - schematic: <chỉ ghi id của bản vẽ đã đọc dây (`sources add … --drawing`), cách nhau dấu phẩy; không mở được bản vẽ: NONE + lý do>
+Gate/ACCEPT/NONE: - bom_args: <sources/BOM.csv: trị số chép từ bản vẽ; thêm `--allow "RLY1:DPDT=Relay DPDT 24V"`, `--ignore-file` khi cần>
+Gate/ACCEPT/NONE: - op_args: <tp.tsv --models spice/models.lib --map sync_map.tsv; hãng không in điện áp: NONE + lý do>

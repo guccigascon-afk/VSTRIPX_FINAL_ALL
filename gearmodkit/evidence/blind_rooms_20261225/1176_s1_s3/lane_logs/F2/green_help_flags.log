@@ -1,0 +1,11 @@
+$ nice -n 5 timeout 500 python3 -X utf8 -I gearmodkit/kit/tests/test_help_flags.py gearmodkit/kit/tools/gmk.py 
+# HEAD 629e0cdf17d015527af003e011d1db3336325838 dirty: gearmodkit/kit/tools/gmk/sources.py 
+PASS sources: the ast scan sees the flags known today
+PASS sources -h: all 14 accepted flags are in the help
+PASS sources --help: all 14 accepted flags are in the help
+PASS control: sources with a flag the help does not name is caught
+PASS anchor: the ast scan sees the flags known today
+PASS anchor -h: all 17 accepted flags are in the help
+PASS anchor --help: all 17 accepted flags are in the help
+PASS control: anchor with a flag the help does not name is caught
+rc=0

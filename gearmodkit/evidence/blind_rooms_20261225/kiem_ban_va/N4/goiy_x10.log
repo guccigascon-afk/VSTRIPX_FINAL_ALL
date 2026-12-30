@@ -1,0 +1,8 @@
+## kit 10f8ed6
+$ gmk.py os-pick netlist/MP566_R2.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --config LOW=RLY1=HI,SW2=LO,CN2=HI,SW1=HI,RLY2=HI,SW3=HI;MID=RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI;HIGH=RLY1=LO,SW2=HI,CN2=HI,SW1=HI,RLY2=HI,SW3=HI --set P1=0.5,P2=0.5 --dbfs -18,0
+WARN os-pick: high-gain stage detected (+68.7 dB at 1 kHz, --set RLY1=LO,SW2=HI,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=1,P2=1); without --vfs-in/--vfs-out 0 dBFS = 1 V in and 1 V out. Recommended: --vfs-in 0.0081 --vfs-out 22 (the output starts to clip at 22 V peak; divided by the gain that is 0.0081 V in: 0 dBFS in = that level, and the plugin has no gain of its own). Give both flags to os-pick and to dk bridge.
+# cmd: python3 -I ../../w/x10/gearmodkit/kit/tools/gmk.py os-pick netlist/MP566_R2.net --models spice/models.lib --map sync_map.tsv --in INP,INN --out OUTP,OUTN --config 'LOW=RLY1=HI,SW2=LO,CN2=HI,SW1=HI,RLY2=HI,SW3=HI;MID=RLY1=LO,SW2=MID,CN2=HI,SW1=HI,RLY2=HI,SW3=HI;HIGH=RLY1=LO,SW2=HI,CN2=HI,SW1=HI,RLY2=HI,SW3=HI' --set P1=0.5,P2=0.5 --dbfs -18,0
+# gmk 0.16.31 os-pick | netlist netlist/MP566_R2.net sha256 e6b312fb
+--- config LOW: --set RLY1=HI,SW2=LO,CN2=HI,SW1=HI,RLY2=HI,SW3=HI,P1=0.5,P2=0.5
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+rc=124

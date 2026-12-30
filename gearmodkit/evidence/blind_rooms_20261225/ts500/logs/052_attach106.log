@@ -1,0 +1,3 @@
+../gmk sources attach build-thread https://www.soundskulptor.com/forum/index.php?topic=106.0 --text ../dl/topic106.txt --quote Clip LED comes on at about 6.85V on my multimeter. --root .
+logged S004 [build-thread] https://www.soundskulptor.com/forum/index.php?topic=106.0#browser OPENED FOUND tool=browser evidence=sources/ev/S004.txt sha=2d471bf87254
+rc=0

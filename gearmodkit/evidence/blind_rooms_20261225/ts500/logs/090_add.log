@@ -1,0 +1,3 @@
+../gmk sources add ss_forum176 sources/ev/S007.txt --page 1 --note forum topic 176: AC levels TP1..TP7 of two builds at 1 kHz --root .
+added ss_forum176 (file, sha=953bfaf4) -> ./sources/manifest.tsv
+rc=0

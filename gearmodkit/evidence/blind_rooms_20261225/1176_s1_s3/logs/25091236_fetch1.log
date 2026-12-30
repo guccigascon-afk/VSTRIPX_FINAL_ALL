@@ -1,0 +1,18 @@
+$ handscripts/fetch_match.sh https://barryrudolph.com/recall/manuals/uaaudio1176ln.pdf https://barryrudolph.com/mix/pdfs/ua1176ln.pdf http://bee.mif.pg.gda.pl/ciasteczkowypotwor/%23pro_audio/Studio/1176/DIY1176LNREVD_V2.pdf https://w140.com/tekwiki/images/d/d0/RCA_2N3053_data_1975.pdf https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf https://bh.hallikainen.org/uploads/PeterSmerdon/UREI%201176%20LN%20Manual.pdf https://medias.audiofanzine.com/files/urei-1176lnmanual-473217.pdf https://thehistoryofrecording.com/Manuals/UREI/Urei%201176LN%2001.pdf https://archive.org/download/Urei_1176LN_owners_manual/Urei_1176LN_owners_manual.pdf https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf https://www.onsemi.com/download/data-sheet/pdf/2n5457-d.pdf https://www.onsemi.com/pdf/datasheet/pn100a-d.pdf https://www.onsemi.com/pdf/datasheet/pn100-d.pdf https://www.onsemi.com/pdf/datasheet/fdh333-d.pdf https://www.onsemi.com/pdf/datasheet/mmbd1501a-d.pdf https://www.onsemi.com/pdf/datasheet/mmbd1500-d.pdf
+200 120982 c952cb2f6b90 sources/ua1176ln_2002.pdf https://barryrudolph.com/recall/manuals/uaaudio1176ln.pdf
+200 60621 da314766a696 no-match https://barryrudolph.com/mix/pdfs/ua1176ln.pdf
+200 333846 d81b4b7f169f no-match http://bee.mif.pg.gda.pl/ciasteczkowypotwor/%23pro_audio/Studio/1176/DIY1176LNREVD_V2.pdf
+200 381785 218cbb082709 sources/ds_2n3053_rca.pdf https://w140.com/tekwiki/images/d/d0/RCA_2N3053_data_1975.pdf
+200 2457675 dfe79b375493 sources/ua1176ln_2009.pdf https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf
+200 13189446 8bd2900a2456 no-match https://bh.hallikainen.org/uploads/PeterSmerdon/UREI%201176%20LN%20Manual.pdf
+200 13161976 d8833acd31d0 no-match https://medias.audiofanzine.com/files/urei-1176lnmanual-473217.pdf
+404 196 80c3fe2ae106 no-match https://thehistoryofrecording.com/Manuals/UREI/Urei%201176LN%2001.pdf
+200 13032934 cf2afa44592d no-match https://archive.org/download/Urei_1176LN_owners_manual/Urei_1176LN_owners_manual.pdf
+200 262967 d547280c3450 sources/ds_2n5457.pdf https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf
+200 262967 d547280c3450 sources/ds_2n5457.pdf https://www.onsemi.com/download/data-sheet/pdf/2n5457-d.pdf
+200 269872 833ca3ce9a9e sources/ds_pn100a.pdf https://www.onsemi.com/pdf/datasheet/pn100a-d.pdf
+200 308644 04dfedf104db no-match https://www.onsemi.com/pdf/datasheet/pn100-d.pdf
+200 308643 9d356cdf0c87 no-match https://www.onsemi.com/pdf/datasheet/fdh333-d.pdf
+200 308643 22fc9b51d765 no-match https://www.onsemi.com/pdf/datasheet/mmbd1501a-d.pdf
+200 308643 f0be1ec77d56 no-match https://www.onsemi.com/pdf/datasheet/mmbd1500-d.pdf
+rc=1

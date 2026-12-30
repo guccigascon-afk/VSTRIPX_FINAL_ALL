@@ -1,0 +1,18 @@
+BASE base: test_d4_rt_pot_ydc rc=0 56s  | test_hph_validator rc=0 84s  | test_sources_fetch rc=0 3s  | test_sources_browser rc=0 1s  | test_pr_b_fixes rc=0 4s  | test_tool_rc_timeout rc=0 0s  | test_dk_rt_safety rc=0 31s  | test_dk_partition_table_pots rc=0 73s 
+KILLED A1 runtime 8: test_d4_rt_pot_ydc rc=1 49s 10 elements: before 0.0108991824, setPotsRt 0.0108991824, fresh 0.00114715412\nFAIL dead knobs ; AssertionError: 10 elements: 10 elements: before 0.0108991824, setPotsRt 0.0108991824, fresh 0.00114715412\nFA
+KILLED A2 runtime 31: test_d4_rt_pot_ydc rc=1 55s 32 elements: before 2.75217219e-07, setPotsRt 2.75217219e-07, fresh 1.38315079e-09\nFAIL dead knobs ; AssertionError: 32 elements: 32 elements: before 2.75217219e-07, setPotsRt 2.75217219e-07, fresh 1.38315079e-0
+SURVIVED A3 limit 33: 
+KILLED A3b limit 34: test_d4_rt_pot_ydc rc=1 55s 
+KILLED A4 no check in emit: test_d4_rt_pot_ydc rc=1 55s 
+SURVIVED A5 no check in partition literal: 
+SURVIVED A6 singular limit 1e-2: 
+KILLED B1 !!! not kept: test_hph_validator rc=1 86s FAIL  no hph file: still PASS and says NOT RUN ::  netgen   PASS tests/netgen_ref.txt: netlist/REF.net = sourc ; => FAIL (1) ; FAIL  good report: PASS :: 1N4148) ; => FAIL (1) ; FAIL  notes about hph are not a report: rc 0 ::  netgen   PASS tests/netgen_ref.tx
+KILLED B2 FAILED not kept: test_hph_validator rc=1 92s FAIL  no hph file: still PASS and says NOT RUN ::  netgen   PASS tests/netgen_ref.txt: netlist/REF.net = sourc ; => FAIL (1) ; FAIL  good report: PASS :: 1N4148) ; => FAIL (1) ; FAIL  notes about hph are not a report: rc 0 ::  netgen   PASS tests/netgen_ref.tx
+KILLED B3 gone off: test_hph_validator rc=1 106s FAIL  no hph file: still PASS and says NOT RUN ::  netgen   PASS tests/netgen_ref.txt: netlist/REF.net = sourc ; => FAIL (1) ; FAIL  good report: PASS :: 1N4148) ; => FAIL (1) ; FAIL  notes about hph are not a report: rc 0 ::  netgen   PASS tests/netgen_ref.tx
+KILLED B4 older not excused: test_hph_validator rc=1 107s FAIL  no hph file: still PASS and says NOT RUN ::  netgen   PASS tests/netgen_ref.txt: netlist/REF.net = sourc ; => FAIL (1) ; FAIL  good report: PASS :: 1N4148) ; => FAIL (1) ; FAIL  notes about hph are not a report: rc 0 ::  netgen   PASS tests/netgen_ref.tx
+KILLED B5 RT excuse always: test_hph_validator rc=1 110s FAIL  no hph file: still PASS and says NOT RUN ::  netgen   PASS tests/netgen_ref.txt: netlist/REF.net = sourc ; => FAIL (1) ; FAIL  good report: PASS :: 1N4148) ; => FAIL (1) ; FAIL  notes about hph are not a report: rc 0 ::  netgen   PASS tests/netgen_ref.tx
+KILLED B6 other tools FAIL lines ignored: test_hph_validator rc=1 106s FAIL  no hph file: still PASS and says NOT RUN ::  netgen   PASS tests/netgen_ref.txt: netlist/REF.net = sourc ; => FAIL (1) ; FAIL  good report: PASS :: 1N4148) ; => FAIL (1) ; FAIL  notes about hph are not a report: rc 0 ::  netgen   PASS tests/netgen_ref.tx
+KILLED B7 gone excuses any crash: test_hph_validator rc=1 82s FAIL  no hph file: still PASS and says NOT RUN ::  netgen   PASS tests/netgen_ref.txt: netlist/REF.net = sourc ; => FAIL (1) ; FAIL  good report: PASS :: 1N4148) ; => FAIL (1) ; FAIL  notes about hph are not a report: rc 0 ::  netgen   PASS tests/netgen_ref.tx
+KILLED B8 validator returns at a cut report: test_hph_validator rc=1 81s FAIL  no hph file: still PASS and says NOT RUN ::  netgen   PASS tests/netgen_ref.txt: netlist/REF.net = sourc ; => FAIL (1) ; FAIL  good report: PASS :: 1N4148) ; => FAIL (1) ; FAIL  notes about hph are not a report: rc 0 ::  netgen   PASS tests/netgen_ref.tx
+
+[ledger] TIMEOUT after 1500s

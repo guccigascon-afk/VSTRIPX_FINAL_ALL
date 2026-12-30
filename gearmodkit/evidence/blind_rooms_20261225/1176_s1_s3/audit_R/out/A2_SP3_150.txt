@@ -1,0 +1,110 @@
+Frequency response: 20 Hz - 20 kHz, 1 dB 
+     -> ('fr', 'out_dbu', 20.0, '-60', 0.0, '-', '')
+     -> ('fr', 'out_dbu', 20000.0, '-60', 0.0, '-', '')
+Frequency response: 20 Hz - 20 kHz ±0.5 dB, ref 1 kHz 
+     -> ('fr', 'out_dbu', 20.0, '-60', 0.0, '0.5', '')
+     -> ('fr', 'out_dbu', 20000.0, '-60', 0.0, '0.5', '')
+Frequency response: 15.000 Hz ±1 dB 
+     -> ('fr', 'out_dbu', 15.0, '-60', 0.0, '1', '')
+Frequency response: 20 to 20.000 Hz ±1 dB 
+     -> ('fr', 'out_dbu', 20.0, '-60', 0.0, '1', '')
+     -> ('fr', 'out_dbu', 20.0, '-60', 0.0, '1', '')
+Frequency response: 10.000 Hz - 20.000 kHz ±1 dB 
+     -> ('fr', 'out_dbu', 10.0, '-60', 0.0, '1', '')
+     -> ('fr', 'out_dbu', 20000.0, '-60', 0.0, '1', '')
+Frequency response: 20 Hz - 20 kHz up 1 dB at 20 kHz 
+     -> ('fr', 'out_dbu', 20.0, '-60', 0.0, '-', '')
+     -> ('fr', 'out_dbu', 20000.0, '-60', 0.0, '-', '')
+Frequency response: 1 dB up at 10 kHz 
+     -> ('fr', 'out_dbu', 10000.0, '-60', 0.0, '-', '')
+Frequency response: -1 dB down at 20 kHz 
+     -> ('fr', 'out_dbu', 20000.0, '-60', -1.0, '-', '')
+Frequency response: down 3 dB at 10 Hz and 50 kHz 
+     -> ('fr', 'out_dbu', 10.0, '-60', 0.0, '-', '')
+     -> ('fr', 'out_dbu', 50000.0, '-60', 0.0, '-', '')
+Frequency response: 3 dB down points 10 Hz and 50 kHz 
+     -> ('fr', 'out_dbu', 10.0, '-60', 0.0, '-', '')
+     -> ('fr', 'out_dbu', 50000.0, '-60', 0.0, '-', '')
+Frequency response: 20 Hz - 20 kHz, not more than 2 dB down 
+     -> ('fr', 'out_dbu', 20.0, '-60', 0.0, '-', '')
+     -> ('fr', 'out_dbu', 20000.0, '-60', 0.0, '-', '')
+Frequency response: -3 dB 10 Hz - 50 kHz, -1 dB 20 Hz - 20 kHz 
+     -> ('fr', 'out_dbu', 10.0, '-60', -3.0, '-', '')
+     -> ('fr', 'out_dbu', 50000.0, '-60', -3.0, '-', '')
+     -> ('fr', 'out_dbu', 20.0, '-60', -1.0, '-', '')
+     -> ('fr', 'out_dbu', 20000.0, '-60', -1.0, '-', '')
+Frequency response: 20 Hz - 20 kHz (-1 dB), 5 Hz - 100 kHz (-3 dB) 
+     -> ('fr', 'out_dbu', 20.0, '-60', -1.0, '-', '')
+     -> ('fr', 'out_dbu', 20000.0, '-60', -1.0, '-', '')
+     -> ('fr', 'out_dbu', 5.0, '-60', -3.0, '-', '')
+     -> ('fr', 'out_dbu', 100000.0, '-60', -3.0, '-', '')
+Frequency response: 20 Hz - 20 kHz +0.1/-0.3 dB 
+     -> ('fr', 'out_dbu', 20.0, '-60', 0.0, '0.3', '')
+     -> ('fr', 'out_dbu', 20000.0, '-60', 0.0, '0.3', '')
+Frequency response: 20 Hz - 20 kHz ±1 dB, THD 0.1 % at 2 dB below clip 
+     -> ('fr', 'out_dbu', 20.0, '-60', 0.0, '1', '')
+     -> ('fr', 'out_dbu', 20000.0, '-60', 0.0, '1', '')
+Bandwidth: 3 dB, 5 Hz - 100 kHz 
+     -> ('fr', 'out_dbu', 5.0, '-60', 0.0, '-', '')
+     -> ('fr', 'out_dbu', 100000.0, '-60', 0.0, '-', '')
+Gain: 40 dB (±0.5 dB) 
+     -> ('gain', 'out_dbu', 1000.0, '-40', 0, '0.5', '')
+Gain: 20 dB to 60 dB in 5 dB steps 
+     -> ('gain', 'out_dbu', 1000.0, '-60', 0, 'res=1', '')
+Gain: 60 dB max, 20 dB min 
+     -> ('gain', 'out_dbu', 1000.0, '-60', 0, 'res=1', '')
+Gain: 60 dB / 40 dB 
+     -> ('gain', 'out_dbu', 1000.0, '-60', 0, 'res=1', '')
+Gain: +10 dB with 20 dB pad 
+     -> ('gain', 'out_dbu', 1000.0, '-10', 0, 'res=1', '')
+Gain: 0 dB to 60 dB, pad -20 dB 
+     -> ('gain', 'out_dbu', 1000.0, '-60', 0, 'res=1', '')
+Maximum gain: 60 dB at 1 kHz 
+     -> ('gain', 'out_dbu', 1000.0, '-60', 0, 'res=1', '')
+Maximum gain: 65 dB, stepped 
+     -> ('gain', 'out_dbu', 1000.0, '-65', 0, 'res=1', '')
+Maximum gain: more than 60 dB 
+     -> ('gain', 'out_dbu', 1000.0, '-60', 0, 'res=1', '')
+Product gain: 60 dB 
+     -> ('gain', 'out_dbu', 1000.0, '-60', 0, 'res=1', '')
+Maximum output level: +26 dBu (balanced, 600 ohms) 
+     -> ('out', 'thd_max_pct', 1000.0, '26@', 1, '-', 'GUESS')
+Maximum output level: +24 dBm into 600 ohm 
+     -> ('out', 'thd_max_pct', 1000.0, '24@', 1, '-', 'GUESS')
+Maximum output level: +24 dBm into 150 ohm 
+     -> ('out', 'thd_max_pct', 1000.0, '24@', 1, '-', 'GUESS')
+Maximum output level: +24 dBm (600Ω) 
+     -> ('out', 'thd_max_pct', 1000.0, '24@', 1, '-', 'GUESS')
+Maximum output level: +21 dBu / +19 dBV 
+     -> ('out', 'thd_max_pct', 1000.0, '21@', 1, '-', 'GUESS')
+Maximum output level: better than +24 dBu 
+     -> ('out', 'thd_max_pct', 1000.0, '24@', 1, '-', 'GUESS')
+Maximum input level: +21 dBu, 1% THD+Noise 
+     -> ('in', 'thd_max_pct', 1000.0, '21', 1.0, '-', '')
+Maximum output level: +22 dBu, THD+N 0.1% 
+     -> ('out', 'thd_max_pct', 1000.0, '22@', 0.1, '-', '')
+Maximum output level: +27 dBu at 1 dB compression 
+     -> ('out', 'thd_max_pct', 1000.0, '27@', 1, '-', 'GUESS')
+Maximum output level: +24 dBu -0/+1 dB 
+     -> ('out', 'thd_max_pct', 1000.0, '24@', 1, '-', 'GUESS')
+THD: 0.05 % typical, 0.1 % maximum 
+     -> ('thd', 'thd_max_pct', 1000.0, '-', 0.05, '-', '')
+     -> ('thd', 'thd_max_pct', 1000.0, '-', 0.1, '-', '')
+THD: less than 0.05% 20 Hz to 20 kHz at +20 dBu output 
+     -> ('thd', 'thd_max_pct', 20.0, '20@', 0.05, '-', '')
+     -> ('thd', 'thd_max_pct', 20000.0, '20@', 0.05, '-', '')
+THD: no more than 0.5% 
+     -> ('thd', 'thd_max_pct', 1000.0, '-', 0.5, '-', '')
+THD: 0.5 % (3rd harmonic dominant) 
+     -> ('thd', 'thd_max_pct', 1000.0, '-', 0.5, '-', '')
+THD: < 0.1% at +4 dBu, 30 Hz-15 kHz 
+     -> ('thd', 'thd_max_pct', 30.0, '-', 0.1, '-', '')
+     -> ('thd', 'thd_max_pct', 15000.0, '-', 0.1, '-', '')
+THD: 0.1% at 1 kHz with 10 dB of headroom 
+     -> ('thd', 'thd_max_pct', 1000.0, '-', 0.1, '-', '')
+THD: 0.1 - 0.5 % 
+     -> ('thd', 'thd_max_pct', 1000.0, '-', -0.5, '-', '')
+THD+N: 0.003% at 1 kHz, 22 Hz - 22 kHz bandwidth, +20 dBu out 
+     -> ('thd', 'thd_max_pct', 1000.0, '20@', 0.003, '-', '')
+Harmonic distortion: 0.2% at 40 Hz, +10 dBm output 
+     -> ('thd', 'thd_max_pct', 40.0, '10@', 0.2, '-', '')

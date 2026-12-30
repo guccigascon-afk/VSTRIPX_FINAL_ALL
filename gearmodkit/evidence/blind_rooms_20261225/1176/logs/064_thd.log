@@ -1,0 +1,9 @@
+$ python3 -I /home/user/pl_1176/kit/gear-mod-kit/kit/tools/gmk.py spice thd netlist/UA1176LN_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set R1A=0,R1B=1,R23=1,SW9=LO,R59=0.6 --f 1000 --levels -40,-30,-23,-20 --csv results/thd_full.csv
+# gmk 0.16.31 spice thd | netlist netlist/UA1176LN_R1.net sha256 6f7082dd | set R1A=0,R1B=1,R23=1,SW9=LO,R59=0.6 | models spice/models.lib 472656f4 | map sync_map.tsv | load OUT=600 | rs 0
+# f 1000 Hz | in IN out OUT | 30 periods, last 10 analysed | OPEN: - | models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-40,5.374,45.374,-83.91,-97.41,-99.45,-101.38,-102.96,-104.30
+-30,15.374,45.374,-74.36,-103.78,-99.69,-101.57,-103.16,-104.49
+-23,22.373,45.373,-67.25,-92.23,-100.57,-101.87,-103.37,-104.81
+-20,25.368,45.368,-63.24,-91.91,-82.77,-84.23,-85.85,-87.53
+rc=0

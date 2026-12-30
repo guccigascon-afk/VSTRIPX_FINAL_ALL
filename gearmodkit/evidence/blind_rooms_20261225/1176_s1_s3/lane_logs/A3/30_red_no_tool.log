@@ -1,0 +1,11 @@
+# 2026-12-25T09:29:10Z cwd=/home/claude/lanes/A3 HEAD=9d53052 dirty=1
+$ python3 -I gearmodkit/kit/tests/test_sch_read.py gearmodkit/kit/tools/gmk.py
+  FAIL without pdfplumber: rc 3 and the pip command :: (2, "/usr/local/bin/python3: can't open file '/home/claude/lanes/A3/gearmodkit/kit/tools/extra/sch_read.py': [Errno 2] No such file or directory\n")
+  FAIL two pages: every part and net, rc 0 :: (2, [], "/usr/local/bin/python3: can't open file '/home/claude/lanes/A3/gearmodkit/kit/tools/extra/sch_read.py': [Errno 2] No such file or directory\n")
+  FAIL lvs against the first netlist: match :: (1, 'FAIL netlist not found: a.net\n')
+Traceback (most recent call last):
+  File "/home/claude/lanes/A3/gearmodkit/kit/tests/test_sch_read.py", line 65, in <module>
+    net = open(os.path.join(t, 'a.net')).read(); chk('values from the BOM, kit format, name of the PDF and its sha256', all(w in net for w in ('R2 R 4k7 1=', 'Q1 NPN BC550 ', 'D1 DIODE 1N4148 A=OUT K=0V', 'a.pdf sha256 ')), net)
+          ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/gmk_sch_1mmgln1i/a.net'
+rc=1

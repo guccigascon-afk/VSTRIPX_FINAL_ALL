@@ -1,0 +1,7 @@
+new good only                    rc=0 => PASS
+new good + heap-uncounted aside  rc=1 superseded  FAIL evidence/superseded/hph_mac.txt was made on the plugin that ships (heap calls inside process() were not counted (Linux and gcc needed)): superseded/ is for older builds; fix it and build again || => FAIL (1)
+new good + cut aside             rc=1 superseded  FAIL evidence/superseded/hph_cut.txt was made on the plugin that ships (holds 1 whole hph report(s), expected 1): superseded/ is for older builds; fix it and build again || => FAIL (1)
+new good + wrapper of older kit  rc=1 superseded  FAIL evidence/superseded/wrapper_old.txt was made on the plugin that ships (was not made with the callback_rt.cpp of this kit): superseded/ is for older builds; fix it and build again || => FAIL (1)
+new good + bad aside hph.txt     rc=1 superseded  FAIL evidence/superseded/hph.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix it and build again || => FAIL (1)
+new good + bad aside MP566_val   rc=0 => PASS
+new bad in evidence MP566_val    rc=1 release     FAIL evidence/MP566_val.txt block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it) || => FAIL (1)

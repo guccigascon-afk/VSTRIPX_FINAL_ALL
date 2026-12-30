@@ -1,0 +1,2 @@
+target -10 dBu: Vin pk 0.3507 fund -10.000 dBu rms -10.000 dBu THD 0.4732%
+target 10 dBu: Vin pk 299.9908 fund 3.394 dBu rms 3.841 dBu THD 30.2804%

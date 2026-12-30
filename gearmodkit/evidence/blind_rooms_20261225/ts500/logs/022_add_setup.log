@@ -1,0 +1,3 @@
+../gmk sources add ss_ts500_setup sources/docs/ts500-setup-guide-01.pdf --page 1 --note TS500 setup guide rev 1.1 --root /home/user/pl_ts500/work/TS500
+added ss_ts500_setup (file, sha=f6e9e738) -> /home/user/pl_ts500/work/TS500/sources/manifest.tsv
+rc=0

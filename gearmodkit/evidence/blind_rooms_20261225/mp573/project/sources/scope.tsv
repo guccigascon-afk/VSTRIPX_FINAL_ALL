@@ -1,0 +1,17 @@
+C10-C13 supply filter ahead of the V24 rail, the rail is a fixture (sync_map VP = 24.0 V, setup guide step 3)
+D3,D4 supply polarity diodes, same reason
+PTC1 supply fuse, same reason
+R27 supply current limiter around U1, same reason
+U1,U2 supply regulators, same reason
+C30-C33 signal/clip LED meter, only a load: 47k+47k on the output of A1, 47k+15k on the collector of Q6
+R48-R58 signal/clip LED meter, same reason
+D6-D10 signal/clip LED meter, same reason
+U3 signal/clip LED meter, same reason
+D1,D2,D5 relay flyback diodes
+R7,R28 relay coil series resistors
+SW2 impedance switch: drives the coils of RLY2 and RLY3 only, its function is RLY2/RLY3 in the netlist
+Q7 switches the coil of RLY1 when a jack is inserted, its function is RLY1 in the netlist
+R59,R60 gate network of Q7
+CN1,CN2,CN2b,CN3a,CN3b,CN4 connectors, joined in the netlist
+JMP1,JMP2,JMP3 jumpers: for future use / test only
+TP1-TP4 test pins

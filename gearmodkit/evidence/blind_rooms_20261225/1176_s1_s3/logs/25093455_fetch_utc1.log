@@ -1,0 +1,5 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources fetch datasheet https://www.barryrudolph.com/recall/manuals/utc_transformer_info.pdf --plan PF763 --root .
+logged S003 [datasheet] https://www.barryrudolph.com/recall/manuals/utc_transformer_info.pdf BLOCKED - tool=kit-fetch evidence=sources/ev/S003.txt sha=ce1af2c9cb7f
+NO_TEXT https://www.barryrudolph.com/recall/manuals/utc_transformer_info.pdf: direct:200:8B:NO_TEXT wayback:0:0B
+NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach datasheet https://www.barryrudolph.com/recall/manuals/utc_transformer_info.pdf --text FILE [--shot PNG] --quote "verbatim line" --root .`
+rc=2

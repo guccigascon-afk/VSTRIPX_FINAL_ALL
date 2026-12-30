@@ -1,0 +1,4 @@
+N 481399 diff 613 non-meg diff 0 []
+Counter({('NoneType', 'float'): 613})
+[]
+[('10Megohm', (None, 10000000.0)), ('0.5Meglin', (None, 500000.0)), ('.2MegB', (None, 200000.0)), ('10mEgLOG', (None, 10000000.0)), ('.5MegB', (None, 500000.0)), ('22meg', (None, 22000000.0)), ('210mEgohm', (None, 210000000.0)), ('4.7mEgohm', (None, 4700000.0)), ('20.5Meg ', (None, 20500000.0)), ('10mEglin', (None, 10000000.0)), ('10mEg1', (None, 10100000.0)), ('1010meg', (None, 1010000000.0))]

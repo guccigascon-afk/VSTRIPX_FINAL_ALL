@@ -1,0 +1,6 @@
+# 2026-12-25T09:26:07Z cwd=/home/claude/lanes/A3 HEAD=361d2d4 dirty=1
+$ python3 -I gearmodkit/kit/tests/test_s1_check.py gearmodkit/kit/tools/gmk.py
+FAIL:
+--ignore-file: `R1 R2 reason`: FAIL that shows the row to write: rc=1 out='FAIL R2: in BOM (10k) but missing in netlist\n'
+--ignore-file: a range and a ref behind blanks: rc=0 out='PASS | 3 BOM refs | 1 netlist instances | 0 mismatches | ignored=2\n'
+rc=1

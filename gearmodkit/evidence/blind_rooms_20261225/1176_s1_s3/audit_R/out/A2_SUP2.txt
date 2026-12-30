@@ -1,0 +1,18 @@
+--- honest
+hph timed out, rerun ok            BLOCK FAIL evidence/superseded/hph1.txt was made on the plugin that ships (FAIL hph did not finish in 30 s): superseded/ is for older builds; fix it and build again
+heap not counted, real tool text   BLOCK FAIL evidence/superseded/hph2.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again
+cut, real tool text                BLOCK FAIL evidence/superseded/hph3.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again
+older than source                  BLOCK FAIL evidence/superseded/hph4.txt was made on the plugin that ships (FAIL MP566.vst3 is older than the DSP source: build it again): superseded/ is for older builds; fix i
+wrapper harness mismatch => FAIL   BLOCK FAIL evidence/superseded/w.txt was made on the plugin that ships (=> FAIL): superseded/ is for older builds; fix it and build again
+release check log saved            BLOCK FAIL evidence/superseded/check.log was made on the plugin that ships (FAIL evidence/cpu.txt missing CPU measurement): superseded/ is for older builds; fix it and build ag
+hph rc 3 NOT RUN                   silent
+--- real failures
+[FAIL] Ports only                  BLOCK FAIL evidence/superseded/a.txt was made on the plugin that ships (hph [FAIL]: Ports): superseded/ is for older builds; fix it and build again
+heap 2                             BLOCK FAIL evidence/superseded/b.txt was made on the plugin that ships (2 heap call(s) on the audio thread inside process()): superseded/ is for older builds; fix it and build 
+NaN                                BLOCK FAIL evidence/superseded/c.txt was made on the plugin that ships (NaNs: 3, Infs: 0, Subnormals: 0): superseded/ is for older builds; fix it and build again
+crash rc -11, cut                  BLOCK FAIL evidence/superseded/d.txt was made on the plugin that ships (hph ended with rc -11): superseded/ is for older builds; fix it and build again
+block + cut                        silent
+pv + hph in one file               silent
+wrapper FAIL                       BLOCK FAIL evidence/superseded/g.txt was made on the plugin that ships (FAIL the plugin is not the engine: gain +0.5 dB): superseded/ is for older builds; fix it and build agai
+"2 tests FAILED, 0 FAILED retry"   silent
+10 FAILED                          BLOCK FAIL evidence/superseded/i.txt was made on the plugin that ships (10 FAILED): superseded/ is for older builds; fix it and build again

@@ -1,0 +1,7 @@
+../gmk sources audit --root .
+FAIL class repo: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class datasheet: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class web: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+sources audit FAIL: 4 row(s), 4 problem(s)  NEXT: gmk.py sources plan --root .
+rc=1

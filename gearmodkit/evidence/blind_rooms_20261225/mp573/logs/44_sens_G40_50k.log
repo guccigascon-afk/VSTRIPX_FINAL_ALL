@@ -1,0 +1,32 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py spice ac MP573/netlist/MP573_R1.net --models MP573/spice/models.lib --map MP573/sync_map.tsv --in INP,INN --out OUTP,OUTN --rs 150 --set SW4?40=HI,SW3=HI,P1=0.5 --sens 20%
+# gmk 0.16.31 spice ac | netlist MP573/netlist/MP573_R1.net sha256 77c4a07e | set SW4?40=HI,SW3=HI,P1=0.5 | models MP573/spice/models.lib 685f741e | map MP573/sync_map.tsv | load - | rs 150
+# in INP,INN out OUTP,OUTN | .ac at the .op point | OPEN: - | models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N6488 UNVERIFIED, 2SK170 UNVERIFIED, BC550C UNVERIFIED
+1 kHz +37.786 dB
+=> spice ac OK: INP,INN -> OUTP,OUTN at 1 kHz +37.786 dB, +34.587..+38.813 dB over 10-40000 Hz
+# sens +-20% at this --set: 101 refs, 85 below "ignore" (no tuning, no measurement needed)
+ref             value   broad    peak     dip  verdict
+R44              3900   1.742   0.011   0.014  SỬA
+R36              2200   1.599   0.003   0.003  SỬA
+R37               390   1.372   0.002   0.003  SỬA
+R15              4700   0.840   0.050   0.065  SỬA
+R43              1200   0.709   0.004   0.003  SỬA
+R14              1500   0.445   0.026   0.028  GHI (xem os-pick)
+R22               270   0.339   0.001   0.001  GHI (xem os-pick)
+R38              1800   0.318   0.000   0.001  GHI (xem os-pick)
+R21              1500   0.269   0.001   0.001  GHI (xem os-pick)
+R26               820   0.268   0.020   0.031  GHI (xem os-pick)
+R17           2.7e+04   0.247   0.014   0.020  GHI (xem os-pick)
+T1_K           0.9998   0.219   0.066   0.083  GHI (xem os-pick)
+T1_LM             9.5   0.219   0.066   0.083  GHI (xem os-pick)
+R41           4.7e+04   0.146   0.008   0.006  GHI (xem os-pick)
+T2_DCR_S           20   0.107   0.001   0.001  GHI (xem os-pick)
+R32              5100   0.107   0.003   0.004  GHI (xem os-pick)
+T2_DCR_P            6   0.093   0.005   0.005  BỎ QUA
+R23             1e+04   0.088   0.000   0.000  BỎ QUA
+C9              1e-08   0.081   0.012   0.005  BỎ QUA
+R33               470   0.078   0.003   0.003  BỎ QUA
+R40              2200   0.076   0.002   0.002  BỎ QUA
+... 80 more below ignore: T1_DCR_S R25 T2_LM R29 C5 T1_DCR_P T2_K C28 C29 CT1S C16 C7 VP R46 R31 R47 R2 R1 C26 C24 R42 C22 R24 C25 C15 R35 BC550C.BF C8 BC550C.VAF C17 C27 2N6488.BF R30 R39 R34 R45 C14 C20 R18 C19 C21 C6 BC550C.IS 2N6488.VAF C3 C2 2N6488.IS C23 C18 R3 C4 C1 R5 R4 R9 R8 R69 R68 R67 R66 R65 R64 R63 R62 R61 R6 R20 R19 R16 R13 R12 R11 R10 C37 C36 C35 C34 2SK170.VTO 2SK170.LAMBDA 2SK170.BETA
+# T1_K T2_K: the leakage 1 - K is moved, not K
+# parts not in the table: D11 D12 P1a P1b P2 (open, a pot, or a part --sens has no parameter for: change its card or its map row by hand)
+rc=0

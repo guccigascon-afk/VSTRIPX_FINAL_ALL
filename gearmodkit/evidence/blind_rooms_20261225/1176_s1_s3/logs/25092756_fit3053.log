@@ -1,0 +1,4 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/fit_curve.py bjt 2N3053_125C.csv --name 2N3053 --src ds_rca_2n3053 --pol N
+* gmk: UNVERIFIED src=ds_rca_2n3053 fit_range=Vbe[0.4864,0.8192]V max_err=14.66%
+.MODEL 2N3053 NPN (IS=1e-09 BF=2000 VAF=100 IKF=0.024021884 NF=1.0984514 RB=0.05 RE=2.0054163 ISE=1e-08 NE=2.0785261)
+rc=0

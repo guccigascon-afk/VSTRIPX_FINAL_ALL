@@ -1,0 +1,22 @@
+## ASKED URL IS AN ARCHIVE PAGE (exact time stamp): rc=2 log=[]
+    MOVED B/web/20150102030405/http://dead.example/amp.html: sent on to http://dead.example/amp.html / NOT logged. If that is the page you want: `gmk.py sources fetch web http://dead.example/amp.html --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## meta refresh, content before http-equiv: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m1')]
+    logged S001 [web] B/m1 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=2c0dbdf3a0ca
+## noscript meta refresh, page has its text: rc=2 log=[]
+    MOVED B/m2: sent on to B/nojs / NOT logged. If that is the page you want: `gmk.py sources fetch web B/nojs --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## meta refresh of itself without url: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m3')]
+    logged S001 [web] B/m3 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=bc54dff84a29
+## meta refresh of itself with url: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m4')]
+    logged S001 [web] B/m4 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=d06a2d22ab59
+## meta refresh of itself, &amp;: rc=2 log=[]
+    MOVED B/m5?a=1&b=2: sent on to B/m5?a=1&amp;b=2 / NOT logged. If that is the page you want: `gmk.py sources fetch web 'B/m5?a=1&amp;b=2' --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## meta refresh in a comment: rc=2 log=[]
+    MOVED B/m6: sent on to B/other / NOT logged. If that is the page you want: `gmk.py sources fetch web B/other --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+## HTTP Refresh header: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m7')]
+    logged S001 [web] B/m7 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=83358da1ff41
+## JS location, long body: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/m8')]
+    logged S001 [web] B/m8 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=bf0574b9bb5a
+## meta refresh to a malformed URL: rc=1 log=[]
+      File "/usr/local/lib/python3.13/urllib/parse.py", line 516, in urlsplit /     raise ValueError("Invalid IPv6 URL") / ValueError: Invalid IPv6 URL
+## moved, archive holds the asked page: rc=0 log=[('OPENED', 'NOT_FOUND', 'B/n1')]
+    logged S001 [web] B/n1 OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=cb11dfe7fb80

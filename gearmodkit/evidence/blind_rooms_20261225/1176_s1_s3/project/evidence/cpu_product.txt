@@ -1,0 +1,28 @@
+# cmd: python3 -I ../../../../kit/tools/gmk.py os-pick --cpu-only --dsp dsp
+# dsp sha256 dsp/source/Block.h=492bf877 dsp/source/CompModel.h=fa38a35b dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=62c26001 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=51addd94 dsp/source/ua1176_dk.h=1bf0db5c spice/models.lib=67d8796f
+# gmk 0.16.32 os-pick --dsp dsp | g++ -std=c++17 -O2 | stereo, CPU time, best of 60 x 0.2 s (1 kHz + clip + 15 kHz), default knobs
+stereo product, 1 kHz at 0.05 FS: 10.93% @ 48k
+stereo product, 1 kHz at 0.50 FS: 11.39% @ 48k
+stereo product, 1 kHz at 2.00 FS (clip): 13.79% @ 48k
+stereo product, 15 kHz at 0.50 FS: 16.46% @ 48k
+stereo product, 1 kHz at 0.05 FS: 11.50% @ 96k
+stereo product, 1 kHz at 0.50 FS: 12.03% @ 96k
+stereo product, 1 kHz at 2.00 FS (clip): 14.56% @ 96k
+stereo product, 15 kHz at 0.50 FS: 17.08% @ 96k
+stereo product, 1 kHz at 0.05 FS: 23.21% @ 192k
+stereo product, 1 kHz at 0.50 FS: 23.41% @ 192k
+stereo product, 1 kHz at 2.00 FS (clip): 24.70% @ 192k
+stereo product, 15 kHz at 0.50 FS: 29.24% @ 192k
+stereo product, config ALL, 1 kHz at 0.05 FS: 32.55% @ 48k
+stereo product, config ALL, 1 kHz at 0.50 FS: 35.71% @ 48k
+stereo product, config ALL, 1 kHz at 2.00 FS (clip): 38.97% @ 48k
+stereo product, config ALL, 15 kHz at 0.50 FS: 62.71% @ 48k
+stereo product, config ALL, 1 kHz at 0.05 FS: 33.10% @ 96k
+stereo product, config ALL, 1 kHz at 0.50 FS: 36.23% @ 96k
+stereo product, config ALL, 1 kHz at 2.00 FS (clip): 39.64% @ 96k
+stereo product, config ALL, 15 kHz at 0.50 FS: 63.45% @ 96k
+stereo product, config ALL, 1 kHz at 0.05 FS: 44.02% @ 192k
+stereo product, config ALL, 1 kHz at 0.50 FS: 45.94% @ 192k
+stereo product, config ALL, 1 kHz at 2.00 FS (clip): 49.93% @ 192k
+stereo product, config ALL, 15 kHz at 0.50 FS: 80.41% @ 192k
+# seal sha256 a0344cad5a004a6c

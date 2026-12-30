@@ -1,0 +1,12 @@
+$ python3 -B -I ../../kit/gear-mod-kit/kit/tools/extra/wrapper_check.py dsp --juce /home/claude/room1176/work/ext/JUCE --root . --save evidence/wrapper.txt
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/extra/wrapper_check.py dsp --juce /home/claude/room1176/work/ext/JUCE --root . --save evidence/wrapper.txt
+# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=642e0bf7 dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=89a36137 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=7e703619 dsp/source/ua1176_dk.h=774837ac spice/models.lib=f38ea727
+# vst3 UA1176LN.vst3 sha256 aafd678e21e5e214
+# callback_rt sha256 bcc248cc
+PLUGIN = ENGINE to the last bit: 50 settings of 8 control(s), stereo and mono, latency 79
+KNOBS do what their names say: drive, output, mix, bypass, 13 settings away from the defaults
+JUCE callback alloc=0 free=0 (external SC bus not exercised here)
+# callback_rt (rc 0)
+# took 18 s
+=> PASS
+rc=0

@@ -1,0 +1,10 @@
+$ timeout 200 python3 -I gearmodkit/kit/tests/test_direct_coupled.py gearmodkit/kit/tools/gmk.py
+HEAD 301b9e2 dirty: 
+PASS Python operating point of a direct-coupled preamp
+PASS C++ = Python (null -152.37 dB) = ngspice 
+PASS audit-diff: every node within 1 mV, a capacitor-only node is named, not compared
+PASS negative control: without the split the same circuit fails
+PASS search_log: none / one / same page twice / hand-logged refusal = FAIL, two different pages refused to `sources fetch` = covered (True, True, True, True, True)
+PASS search_log: class project is optional
+=> PASS
+rc=0

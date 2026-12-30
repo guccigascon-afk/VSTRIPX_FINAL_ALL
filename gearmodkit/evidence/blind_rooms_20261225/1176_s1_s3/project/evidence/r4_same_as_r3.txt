@@ -1,0 +1,4 @@
+R3 0.2 # gr_ss -6.186 dB | tau63_atk 0.30 ms | tau63_rel nan ms
+R4 0.8 # gr_ss -6.186 dB | tau63_atk 0.30 ms | tau63_rel nan ms
+R3 0.9 # gr_ss -6.157 dB | tau63_atk 0.50 ms | tau63_rel nan ms
+R4 0.1 # gr_ss -6.157 dB | tau63_atk 0.50 ms | tau63_rel nan ms

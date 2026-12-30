@@ -1,0 +1,46 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/MP573_R1.net sources/read2.net --save evidence/netgen.txt
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/MP573_R1.net sources/read2.net --save evidence/netgen.txt
+# netlist netlist/MP573_R1.net sha256 77c4a07e
+# netlist sources/read2.net sha256 c7b879b7
+Number of nets: 75 **Mismatch**            |Number of nets: 76 **Mismatch**
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: top                             |Circuit 2: top
+Net: G60                                   |(no matching net)
+  PP_SWITCH_4x6_C_HI/p1 = 2                |
+(no matching net)                          |Net: UU
+                                           |  NP_C_1e_05_1_2/(p0|p1) = 1
+                                           |
+(no matching net)                          |Net: w26
+                                           |  NP_R_27000_1_2/(p0|p1) = 1
+Net: B1                                    |Net: w33
+  NP_C_1e_05_1_2/(p0|p1) = 1               |  NP_C_1e_10_1_2/(p0|p1) = 1
+  NP_R_68000_1_2/(p0|p1) = 1               |  NP_C_1e_05_1_2/(p0|p1) = 1
+  NP_C_1e_10_1_2/(p0|p1) = 1               |  NP_R_68000_1_2/(p0|p1) = 1
+  NP_C_1_5e_09_1_2/(p0|p1) = 1             |  NP_C_1_5e_09_1_2/(p0|p1) = 1
+  PP_NPN_BC550C_B_C_E/p0 = 1               |  PP_NPN_BC550C_B_C_E/p0 = 1
+Net: A1IN                                  |Net: w14
+  PP_SWITCH_4x6_C_HI/p0 = 4                |  PP_SWITCH_4x6_C_HI/p1 = 2
+  NP_R_27000_1_2/(p0|p1) = 1               |  PP_SWITCH_4x6_C_HI/p0 = 4
+  NP_C_1e_05_1_2/(p0|p1) = 1               |
+Net: FB1                                   |Net: FB1
+  NP_R_27000_1_2/(p0|p1) = 1               |  NP_R_27000_1_2/(p0|p1) = 1
+  NP_C_2_2e_05_1_2/(p0|p1) = 1             |  NP_C_2_2e_05_1_2/(p0|p1) = 1
+  NP_R_10000_1_2/(p0|p1) = 1               |  NP_R_10000_1_2/(p0|p1) = 1
+DEVICE mismatches: Class fragments follow (with node fanout counts):
+Circuit 1: top                             |Circuit 2: top
+Instance: NP_C_1e_05_1_2MAIN_C14           |Instance: NP_C_1e_05_1_2MAIN_C14
+  (p0,p1) = (6,5)                          |  (p0,p1) = (5,1)
+Instance: NP_R_27000_1_2MAIN_R17           |Instance: NP_R_27000_1_2MAIN_R17
+  (p0,p1) = (6,3)                          |  (p0,p1) = (3,1)
+Instance: PP_SWITCH_4x6_C_HIMAIN_SW4a60    |Instance: PP_SWITCH_4x6_C_HIMAIN_SW4b60
+  p0 = 9                                   |  p0 = 6
+  p1 = 2                                   |  p1 = 6
+                                           |
+Instance: PP_SWITCH_4x6_C_HIMAIN_SW4b60    |Instance: PP_SWITCH_4x6_C_HIMAIN_SW4a60
+  p0 = 6                                   |  p0 = 9
+  p1 = 2                                   |  p1 = 6
+Netlists do not match.
+Netlists do not match.
+Result: Netlists do not match.
+=> FAIL lvs
+rc=1

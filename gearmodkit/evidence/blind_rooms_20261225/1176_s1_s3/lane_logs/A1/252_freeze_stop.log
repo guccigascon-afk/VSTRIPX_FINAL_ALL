@@ -1,0 +1,8 @@
+$ timeout 130 python3 -I gearmodkit/kit/tests/test_freeze_stop.py gearmodkit/kit/tools/gmk.py
+HEAD 301b9e2 dirty: 
+........................
+----------------------------------------------------------------------
+Ran 24 tests in 18.558s
+
+OK
+rc=0

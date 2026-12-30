@@ -1,0 +1,25 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py ear results/swap_UA1176LN_R5.csv results/swap_swap_cr1.csv
+# gmk 0.16.31 ear | A results/swap_UA1176LN_R5.csv | B results/swap_swap_cr1.csv
+ -24.0 dBu gain +33.050 / +33.047 dB  BỎ QUA
+ -24.0 dBu H2    -81.6 /   -79.3 dBc  (bỏ qua < -60.0)  BỎ QUA
+ -24.0 dBu H3    -80.8 /   -80.7 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -24.0 dBu H4   -103.7 /  -103.8 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -24.0 dBu H5    -83.8 /   -83.8 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -24.0 dBu H6   -108.0 /  -108.0 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -24.0 dBu H7    -87.4 /   -87.4 dBc  (bỏ qua < -81.8)  BỎ QUA
+ -15.0 dBu gain +29.828 / +29.825 dB  BỎ QUA
+ -15.0 dBu H2    -58.9 /   -59.0 dBc  (bỏ qua < -60.0)  BỎ QUA
+ -15.0 dBu H3    -65.7 /   -65.7 dBc  (bỏ qua < -67.0)  BỎ QUA
+ -15.0 dBu H4    -68.6 /   -68.6 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -15.0 dBu H5    -71.0 /   -71.0 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -15.0 dBu H6    -73.0 /   -73.0 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -15.0 dBu H7    -74.7 /   -74.7 dBc  (bỏ qua < -81.8)  BỎ QUA
+  -8.0 dBu gain +23.254 / +23.252 dB  BỎ QUA
+  -8.0 dBu H2    -51.7 /   -51.8 dBc  (bỏ qua < -60.0)  BỎ QUA
+  -8.0 dBu H3    -58.8 /   -58.8 dBc  (bỏ qua < -67.0)  BỎ QUA
+  -8.0 dBu H4    -61.9 /   -61.9 dBc  (bỏ qua < -72.0)  BỎ QUA
+  -8.0 dBu H5    -64.3 /   -64.3 dBc  (bỏ qua < -75.9)  BỎ QUA
+  -8.0 dBu H6    -66.4 /   -66.4 dBc  (bỏ qua < -79.1)  BỎ QUA
+  -8.0 dBu H7    -68.1 /   -68.1 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> BỎ QUA
+rc=0
