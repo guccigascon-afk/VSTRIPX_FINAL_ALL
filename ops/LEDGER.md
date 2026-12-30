@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T03:21Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `03e41db9e24c8c6039e00dfff94ea09972bc437d` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T03:22Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `42017670d572202b5b081be77db32aacb219bce5` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -95,6 +95,7 @@
 | `#175` | `d42bbaba` | dk: SPICE level 1 MOSFET cards as ngspice reads them (AG-P6) | Auto-synced on merge |
 | `#181` | `e89687b6` | fix(tests): wrap 51 bare open() calls with context managers in trust/m3a/pentode tests (W18-T1a) | Auto-synced on merge |
 | `#182` | `03e41db9` | fix(tests): wrap 38 bare open() calls with context managers in hph/d5/audit4b tests (W18-T1b) | Auto-synced on merge |
+| `#184` | `42017670` | fix(tests): wrap 19 bare open() calls with context managers in bridge/ospick tests (W18-T1d) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
