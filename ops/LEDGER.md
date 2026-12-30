@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T01:07Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `08f13faaf987969bc1fd6eb802d8a71ffcd4c9cb` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T01:22Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `b612ffbba3a30eeac22626d5c3496697999b0b62` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -84,6 +84,8 @@
 | `#172` | `84c73f7b` | fix(kit/tests): close 118 bare open() handles in gate & audit tests (W16-T1b) | Auto-synced on merge |
 | `#170` | `20405832` | feat(kit/models): promote SSL G-Bus closed-loop behavioral macro-model (AG-D1) | Auto-synced on merge |
 | `#173` | `08f13faa` | dk: Chan hysteresis core as device kind 12 (AG-P5) | Auto-synced on merge |
+| `#174` | `73929413` | feat(kit/templates): promote standalone RT-safe gmk_shared_os.h (AG-D2) | Auto-synced on merge |
+| `#167` | `b612ffbb` | ops(aide): add CONTROL_TOWER.md, fix sync_ledger.py bot-commit drift, sync PLAN & NEXT_AGENT_PROMPT | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**

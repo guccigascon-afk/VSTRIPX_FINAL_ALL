@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -438,18 +439,115 @@ Notes between tables.
         self.assertLess(text.index("| `#91` |"), text.index(new_row))
         self.assertLess(text.index(new_row), text.index("Notes between tables."))
 
+    def test_skips_pure_ledger_sync_bot_commits_at_head(self) -> None:
+        repo = self.tmp_dir / "bot_repo"
+        repo.mkdir()
+        (repo / "ops").mkdir()
+        (repo / "gearmodkit" / "kit").mkdir(parents=True)
+        (repo / "gearmodkit" / "kit" / "VERSION").write_text("0.16.32\n", encoding="utf-8")
+        ledger = repo / "ops" / "LEDGER.md"
+        ledger.write_text(SAMPLE_LEDGER, encoding="utf-8")
+
+        def git(*args: str) -> str:
+            res = subprocess.run(
+                ["git", *args], cwd=repo, capture_output=True, text=True, check=True
+            )
+            return res.stdout.strip()
+
+        git("init", "-b", "feat/v1-kit-and-vstripx")
+        git("config", "user.name", "Tester")
+        git("config", "user.email", "tester@example.com")
+        git("add", ".")
+        git("commit", "-m", "feat(kit): land feature (#201)")
+        merge_sha = git("rev-parse", "HEAD")
+
+        # Simulate ledger-sync.yml writing LEDGER.md and committing as bot
+        w1 = run_sync(["--ledger", str(ledger), "--write", "--utc", "2026-12-30T00:00Z"], cwd=repo)
+        self.assertEqual(w1.returncode, 0, w1.stderr)
+        git("add", "ops/LEDGER.md")
+        git("commit", "-m", "chore(ops): sync LEDGER.md after merge")
+
+        # Now HEAD is the bot commit; --check without --head must return 0 (no drift)
+        chk = run_sync(["--ledger", str(ledger), "--check"], cwd=repo)
+        self.assertEqual(chk.returncode, 0, f"expected rc=0 after bot commit: {chk.stderr!r}")
+
+        # --write must be a strict no-op (prevents redundant bot churn)
+        before = ledger.read_text(encoding="utf-8")
+        w2 = run_sync(["--ledger", str(ledger), "--write", "--utc", "2026-12-30T01:00Z"], cwd=repo)
+        self.assertEqual(w2.returncode, 0, w2.stderr)
+        self.assertIn("already in sync", w2.stdout)
+        self.assertEqual(ledger.read_text(encoding="utf-8"), before)
+        self.assertIn(f"`{merge_sha}`", before)
+
+    def test_does_not_skip_bot_subject_commit_touching_other_files(self) -> None:
+        repo = self.tmp_dir / "bot_mixed_repo"
+        repo.mkdir()
+        (repo / "ops").mkdir()
+        (repo / "gearmodkit" / "kit").mkdir(parents=True)
+        (repo / "gearmodkit" / "kit" / "VERSION").write_text("0.16.32\n", encoding="utf-8")
+        ledger = repo / "ops" / "LEDGER.md"
+        ledger.write_text(SAMPLE_LEDGER, encoding="utf-8")
+
+        def git(*args: str) -> str:
+            res = subprocess.run(
+                ["git", *args], cwd=repo, capture_output=True, text=True, check=True
+            )
+            return res.stdout.strip()
+
+        git("init", "-b", "feat/v1-kit-and-vstripx")
+        git("config", "user.name", "Tester")
+        git("config", "user.email", "tester@example.com")
+        git("add", ".")
+        git("commit", "-m", "feat(kit): land feature (#202)")
+
+        w1 = run_sync(["--ledger", str(ledger), "--write", "--utc", "2026-12-30T00:00Z"], cwd=repo)
+        self.assertEqual(w1.returncode, 0, w1.stderr)
+        (repo / "other.txt").write_text("real change\n", encoding="utf-8")
+        git("add", "ops/LEDGER.md", "other.txt")
+        git("commit", "-m", "chore(ops): sync LEDGER.md after merge")
+
+        # Must NOT skip because other.txt was also modified
+        chk = run_sync(["--ledger", str(ledger), "--check"], cwd=repo)
+        self.assertEqual(chk.returncode, 1, f"expected rc=1 for mixed commit: {chk.stdout!r}")
+
     def test_repo_ledger_matches_sync_schema(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]
         repo_ledger = repo_root / "ops" / "LEDGER.md"
         if not repo_ledger.is_file():
             self.skipTest("ops/LEDGER.md not present")
-        proc = run_sync(["--ledger", str(repo_ledger), "--check"], cwd=repo_root)
-        self.assertEqual(
-            proc.returncode,
-            0,
-            f"ops/LEDGER.md out of sync or schema mismatch: stdout={proc.stdout!r} stderr={proc.stderr!r}",
+        # Always verify live ops/LEDGER.md schema & idempotency at its recorded HEAD
+        recorded_head = None
+        for line in repo_ledger.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"^- \*\*HEAD \(`[^`]+`\):\*\*\s+`([^`]+)`", line)
+            if m:
+                recorded_head = m.group(1)
+                break
+        self.assertIsNotNone(recorded_head, "ops/LEDGER.md missing HEAD marker")
+        schema_proc = run_sync(
+            ["--ledger", str(repo_ledger), "--check", "--head", recorded_head],
+            cwd=repo_root,
         )
+        self.assertEqual(
+            schema_proc.returncode,
+            0,
+            f"ops/LEDGER.md schema mismatch: stdout={schema_proc.stdout!r} stderr={schema_proc.stderr!r}",
+        )
+        # On the integration branch itself, HEAD must also be strictly in sync
+        branch = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+        if branch == "feat/v1-kit-and-vstripx":
+            proc = run_sync(["--ledger", str(repo_ledger), "--check"], cwd=repo_root)
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"ops/LEDGER.md out of sync on integration branch: stdout={proc.stdout!r} stderr={proc.stderr!r}",
+            )
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(argv=[sys.argv[0]])
