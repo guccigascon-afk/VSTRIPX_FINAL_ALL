@@ -94,7 +94,7 @@ def measure(net, opt):
         if fits(good[:mid]): lo = mid
         else: hi = mid - 1
     for r in good[lo + 1:]: fits(keep + [r])
-    return dict(net=net, net_sha=sha(net, 8), models=opt['--models'], levels=lev, f=f, limit_db=lim, nv=nv, bucket=bucket(nv)[1], core=sorted(core), core_ports=sum(core.values()), parts=out,
+    return dict(net=net, net_sha=sha(net, 8), models=opt['--models'], levels=lev, f=f, limit_db=lim, already=already, nv=nv, bucket=bucket(nv)[1], core=sorted(core), core_ports=sum(core.values()), parts=out,
                 linearize=keep, joint_db=joint, nv_after=left, bucket_after=bucket(left)[1])
 
 
@@ -104,10 +104,11 @@ def report(r):
     L = [f'# dk sensitivity {r["net"]} sha256 {r["net_sha"]} | {r["f"]:g} Hz | difference to the full circuit in dB, limit {r["limit_db"]:g}',
          f'full circuit: {r["nv"]} ports ({r["bucket"]})' + (f', of them {r["core_ports"]} in transformer cores ({", ".join(r["core"])}), which stay' if r['core'] else ''),
          f'{"part":{w}s} ports ' + ' '.join(f'{x:+8g}' for x in r['levels']) + '  dBu']
+    if r['already']: L.insert(2, f'already linear, in the reference too: {",".join(r["already"])}')
     L += [f'{p["ref"]:{w}s} {p["ports"]:5d} ' + (' '.join(f'{x:8.1f}' for x in p['db']) if p['db'] else 'NOT SOLVED without its curve: keep it') for p in r['parts']]
     if not r['linearize']: return L + ['=> every part is needed at this limit']
     a, b = bucket(r['nv'])[0], bucket(r['nv_after'])[0]
-    return L + [f'=> try --linearize {",".join(r["linearize"])}: together {r["joint_db"]:.1f} dB, {r["nv"]} -> {r["nv_after"]} ports, ' + (f'{r["bucket"]} -> {r["bucket_after"]}' if a != b else f'same class ({r["bucket"]})'),
+    return L + [f'=> try --linearize {",".join(r["already"] + r["linearize"])}: together {r["joint_db"]:.1f} dB, {r["nv"]} -> {r["nv_after"]} ports, ' + (f'{r["bucket"]} -> {r["bucket_after"]}' if a != b else f'same class ({r["bucket"]})'),
                 '   one sine only: give it to `gmk.py os-pick --linearize ..`, which decides with music. `dk emit` may fold equal parts and end with fewer ports.']
 
 

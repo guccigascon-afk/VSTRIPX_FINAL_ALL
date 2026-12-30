@@ -70,8 +70,8 @@ class Residual(unittest.TestCase):
 
     def test_what_cannot_be_measured_is_an_error(self):
         y = np.sin(np.arange(4096) * 2 * np.pi / 64)
-        nan = y.copy(); nan[-3] = np.nan
-        for a, b in ((nan, y), (y, nan), (y, y[:-1]), (y[:100], y[:100]), (0 * y, y), (0 * y + 1.0, y), (y, np.full(4096, np.inf))):
+        nan = y.copy(); nan[-3] = np.nan; early = y.copy(); early[5] = np.nan      # early: outside the two windows
+        for a, b in ((y, early), (early, y), (1 + 1e-12 * y, 1 + 2e-12 * y), (nan, y), (y, nan), (y, y[:-1]), (y[:100], y[:100]), (0 * y, y), (0 * y + 1.0, y), (y, np.full(4096, np.inf))):
             with self.assertRaises(ValueError), np.errstate(all='ignore'):
                 sen.residual_db(a, b, 1024)
 
@@ -146,6 +146,22 @@ class Measure(unittest.TestCase):
         with mock.patch.object(sen, 'dk_setup', return_value=S), self.assertRaises(ValueError) as ctx:
             sen.render(self.net, self.opt(), [], [0.1])
         self.assertIn('3 sample', str(ctx.exception))
+
+    def test_no_dc_point_or_an_unmodelled_part_is_not_a_result(self):
+        for change, word in ((lambda S: setattr(S['model'], 'dc_ok', False), 'DC'), (lambda S: S['unsup'].append('X1'), 'X1')):
+            S = dk_setup(self.net, self.opt())
+            real = S['model'].run
+            def run(u, S=S, change=change, real=real):
+                y = real(u); change(S); return y
+            if word == 'X1': change(S)
+            with mock.patch.object(S['model'], 'run', side_effect=run), mock.patch.object(sen, 'dk_setup', return_value=S), self.assertRaises(ValueError) as ctx:
+                sen.render(self.net, self.opt(), [], [0.1])
+            self.assertIn(word, str(ctx.exception))
+
+    def test_parts_already_linearised_stay_so(self):
+        r = sen.measure(self.net, self.opt(**{'--linearize': 'D3', '--levels': '-40', '--limit': '-20'}))
+        self.assertEqual((r['already'], r['nv'], [p['ref'] for p in r['parts']]), (['D3'], 2, r['linearize'])); self.assertEqual(r['nv_after'], 0)
+        self.assertIn('--linearize D3,' + ','.join(r['linearize']) + ':', '\n'.join(sen.report(r)), 'the advice must hold what was given, or it is not the circuit that was measured')
 
     def test_core_is_never_offered(self):
         with open(os.path.join(SUITE, 'sync_map.tsv'), encoding='utf-8') as fh:
