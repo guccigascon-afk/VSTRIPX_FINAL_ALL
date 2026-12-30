@@ -81,12 +81,6 @@ jobs:
         run: |
           python3 -I gearmodkit/kit/tools/bundle_runtime.py --check
           python3 -I gearmodkit/kit/tools/gmk.py manifest --check --verify-copies
-      - name: Run heavy RT-safety & partition tests (skipped by selftest --fast)
-        if: github.event_name != 'workflow_dispatch' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: |
-          python3 -I gearmodkit/kit/tests/test_dk_rt_safety.py gearmodkit/kit/tools/gmk.py
-          python3 -I gearmodkit/kit/tests/test_dk_partition_table_pots.py
-          python3 -I gearmodkit/kit/tests/test_release_attacks.py gearmodkit/kit/tools/gmk.py
       - name: Run fast gmk.py selftest (feat push, PR)
         if: github.event_name != 'workflow_dispatch' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: python3 -u -I gearmodkit/kit/tools/gmk.py selftest --fast
@@ -95,6 +89,43 @@ jobs:
         run: python3 -u -I gearmodkit/kit/tools/gmk.py selftest
       - name: Run handwritten_ref release gate
         run: python3 -I gearmodkit/kit/tools/gmk.py check --root gearmodkit/fixtures/handwritten_ref --release
+
+  # Beside kit-selftest, not a step of it: one after the other these six add about 9 minutes, and inside selftest they hold its 4 workers.
+  # push to main / manual: the full selftest runs them. The list is checked by kit/tests/test_selftest_contract.py.
+  heavy-tests:
+    if: github.event_name != 'workflow_dispatch' && !(github.event_name == 'push' && github.ref == 'refs/heads/main') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !(github.head_ref == 'main' || startsWith(github.head_ref, 'feat/')))
+    name: Heavy dk & release tests (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache pip packages (Linux)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-linux-${{ runner.os }}-py312-numpy-scipy
+          restore-keys: |
+            pip-linux-${{ runner.os }}-py312-
+      - name: Install toolchain & ngspice
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice g++ poppler-utils netgen-lvs tesseract-ocr
+          python3 -m pip install --upgrade pip numpy scipy hypothesis pillow
+      - name: Cache Highway headers (Linux)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/gmk/highway-1.4.0
+          key: highway-${{ runner.os }}-1.4.0-2607d3b5b011
+      - name: Fetch the pinned Highway headers (tube kernel)
+        run: python3 -I gearmodkit/kit/tools/gmk.py highway fetch
+      - name: Run the heavy tests that selftest --fast skips, 4 at a time
+        timeout-minutes: 30
+        run: |
+          mkdir "$RUNNER_TEMP/heavy"; export K="$PWD/gearmodkit/kit"
+          printf '%s\n' test_bridge_os6 test_dk_sensitivity test_dk_partition_table_pots test_dk_stress test_release_attacks test_dk_rt_safety |
+            xargs -P 4 -I{} bash -c 's=$SECONDS; timeout 1500 python3 -I "$K/tests/{}.py" "$K/tools/gmk.py" > "$RUNNER_TEMP/heavy/{}.log" 2>&1; rc=$?; echo "{} rc $rc, $((SECONDS - s)) s"; if [ $rc -ne 0 ]; then tail -n 80 "$RUNNER_TEMP/heavy/{}.log"; exit 1; fi'
 
   hph-linux:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !(github.head_ref == 'main' || startsWith(github.head_ref, 'feat/'))

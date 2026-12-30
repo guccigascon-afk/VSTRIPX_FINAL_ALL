@@ -6,6 +6,7 @@ Prevents CI-only `selftest --fast` failures by rejecting:
 """
 import ast
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -104,6 +105,26 @@ class TestSelftestContract(unittest.TestCase):
             pytest_hits, bare_hits = _scan_test_files(td)
             self.assertEqual(pytest_hits, [])
             self.assertEqual(bare_hits, ['test_bad_main.py:4'])
+
+
+class TestHeavyJobOfCi(unittest.TestCase):
+    """A pull request runs `selftest --fast`: a heavy test it must still pass is named in the job heavy-tests of ci.yml."""
+    ON_PR = {'test_dk_rt_safety.py', 'test_dk_partition_table_pots.py', 'test_release_attacks.py', 'test_dk_stress.py', 'test_bridge_os6.py', 'test_dk_sensitivity.py'}
+
+    def test_heavy_tests_that_a_pull_request_runs(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(TESTS_DIR), 'tools'))
+        from gmk.selftest import HEAVY_TESTS
+        self.assertEqual(sorted(self.ON_PR - HEAVY_TESTS), [], 'run twice: in the job heavy-tests and in selftest --fast')
+        self.assertEqual(len(HEAVY_TESTS - self.ON_PR), 25, 'a heavy test outside ON_PR runs on no pull request: add it to ON_PR and to ci.yml, or change this number on purpose')
+        ci = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(TESTS_DIR))), '.github', 'workflows', 'ci.yml')
+        if not os.path.isfile(ci): self.skipTest('no ci.yml beside this kit (slim package)')
+        with open(ci, encoding='utf-8') as fh: jobs = re.split(r'(?m)^  (?=[\w-]+:$)', fh.read().split('\njobs:\n', 1)[1])
+        job = [j for j in jobs if j.startswith('heavy-tests:\n')]
+        self.assertEqual(len(job), 1, 'ci.yml has no job heavy-tests')
+        self.assertEqual(set(re.findall(r'\btest_\w+(?:\.py)?\b', re.sub(r'(?m)#.*$', '', job[0]))), {t[:-3] for t in self.ON_PR})
+        self.assertIn("    if: github.event_name != 'workflow_dispatch' && !(github.event_name == 'push' && github.ref == 'refs/heads/main') && (", job[0], 'the job must run on pull requests')
+        self.assertNotIn('continue-on-error', job[0]); self.assertRegex(job[0], r'\|\n +xargs -P 4 -I\{\} bash -c .*exit 1; fi\'\s*$', 'a failing test must fail the step')
+        self.assertEqual([t for t in self.ON_PR if not os.path.isfile(os.path.join(TESTS_DIR, t))], [])
 
 
 if __name__ == '__main__':
