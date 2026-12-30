@@ -30,7 +30,12 @@ def test_every_element_lands_in_a_stage():
     from gmk.dk import dk_setup
     with tempfile.TemporaryDirectory(prefix='gmk_hung_') as td:
         net, models, mp = (os.path.join(td, n) for n in ('c.net', 'models.lib', 'map.tsv'))
-        open(net, 'w', encoding='utf-8').write(NET); open(models, 'w', encoding='utf-8').write(MODELS); open(mp, 'w', encoding='utf-8').write(MAP)
+        with open(net, 'w', encoding='utf-8') as f:
+            f.write(NET)
+        with open(models, 'w', encoding='utf-8') as f:
+            f.write(MODELS)
+        with open(mp, 'w', encoding='utf-8') as f:
+            f.write(MAP)
         S = dk_setup(net, {'--board': None, '--set': '', '--close': '', '--gnd': '0V', '--map': mp, '--models': models, '--load': '', '--in': 'IN', '--out': 'OUT',
                            '--f': '1000', '--ppc': 'auto', '--rs': '0', '--core': 'on', '--linearize': '', '--fit': ''})
         rails = {v[1] for v in S['vs']} - {'IN'} - {'OUT'}
@@ -45,7 +50,12 @@ def test_every_element_lands_in_a_stage():
 def test_zobel_on_cut_node_is_transparent_at_1k_5k_15k():
     with tempfile.TemporaryDirectory(prefix='gmk_hung2_') as td:
         net, models, mp, out = (os.path.join(td, n) for n in ('c.net', 'models.lib', 'map.tsv', 'out'))
-        open(net, 'w', encoding='utf-8').write(NET); open(models, 'w', encoding='utf-8').write(MODELS); open(mp, 'w', encoding='utf-8').write(MAP)
+        with open(net, 'w', encoding='utf-8') as f:
+            f.write(NET)
+        with open(models, 'w', encoding='utf-8') as f:
+            f.write(MODELS)
+        with open(mp, 'w', encoding='utf-8') as f:
+            f.write(MAP)
         common = ['--models', models, '--map', mp, '--in', 'IN', '--out', 'OUT', '--gnd', '0V', '--config', 'MAIN=', '--name', 'syn']
         r = run(['dk', 'partition', net, '--cut', 'MID', '--os', '2', '--outdir', out] + common)          # default --cut-check fail
         assert r.returncode == 0, f'cut with a Zobel on the cut node rejected as not transparent:\n{r.stdout}\n{r.stderr}'
