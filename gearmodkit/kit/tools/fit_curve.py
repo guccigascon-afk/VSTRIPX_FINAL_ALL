@@ -11,7 +11,7 @@ usage:
       every fit: [--loss linear|soft_l1]   soft_l1 ignores a few badly digitized points; on clean data it raises the max error, so linear is the default
   python3 -I fit_curve.py opto   <r_i.csv> --name O_NAME --src SRC_ID [--off <t.csv>] [--on <t.csv>] [--led <v_i.csv>] [--verify-spice]      LED + LDR; --off/--on: resistance after the LED goes off/on
   python3 -I fit_curve.py sanitize <tube.sub|.lib|.inc> --out <FILE|->     (public PSpice/LTspice tube .SUBCKT -> plain ngspice syntax)
-  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|vca|ota|opto|triode|pentode [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
+  python3 -I fit_curve.py verify <models.lib> <MODEL_NAME> <data.csv> --kind diode|zener|bjt|jfet|vca|ota|opto|triode|pentode|opamp [--max-err 50] --out <FILE|-> [--pol N|P] [--t 27]
       every fit and verify: [--ia-min AMP]   points measured below AMP are dropped and counted (a tracer that prints 0.01 mA steps says nothing at 0.01 mA).
       Without it only points printed as 0 are dropped. verify still FAILs when the card is far from a dropped reading, and evidence made with
       readings left out by --ia-min does not give VERIFIED.
@@ -23,6 +23,7 @@ CSV columns (header/comments ignored; `,` `;` or tab between columns, `1,5` deci
   opto         : i_a, r_ohm             (LED current; a row with 0 A = dark)   --off / --on: i_a, t_s, r_ohm
   vca          : vin_v, ec_v, iout_a
   ota          : vid_v, vabc_v, iout_a
+  opamp        : vid_v, vsup_v, vout_v
   triode       : vg_v, va_v, ia_a
   triode --gm  : va_v, ia_a, gm_s, mu   (Gm and mu graph vs plate current; fitted together with the plate lines)
   pentode      : vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma
@@ -47,6 +48,7 @@ _CSV_SCHEMAS = {
     'jfet': 'vgs_v, vds_v, id_a',
     'vca': 'vin_v, ec_v, iout_a',
     'ota': 'vid_v, vabc_v, iout_a',
+    'opamp': 'vid_v, vsup_v, vout_v',
     'triode': 'vg_v, va_v, ia_a',
     'opto': 'i_a, r_ohm  (times: i_a, t_s, r_ohm)',
     'pentode': 'vg1_v, vg2_v, vg3_v, va_v, ia_a  OR  named header with quantity, vg2_v, vg1_v, [vg3_v,] va_v, current_ma (filters quantity==Ia, converts mA->A)',
@@ -62,10 +64,14 @@ def _gmk_timeout():
 
 
 def _ngspice_failed(r):
-    if r.returncode > 1 or (r.returncode != 0 and 'error' in (r.stderr or '').lower()):
+    if r.returncode not in (0, 1) or (r.returncode != 0 and re.search('error|abort|fatal', r.stderr or '', re.I)):      # negative: killed by a signal
         print(f'FAIL curve-check: ngspice exited with rc={r.returncode}: {(r.stderr or r.stdout).strip()[:200]}', file=sys.stderr)
         return True
     return False
+
+
+def _check_temp(temp_c):
+    if not (math.isfinite(temp_c) and temp_c > -273.15): sys.exit(f'FAIL temperature {temp_c:g} C: must be a number above -273.15')
 
 
 def _csv_schema_err(path, kind, min_cols, msg):
@@ -308,7 +314,7 @@ def _read_csv(path, min_cols, max_cols=None, kind=None):
     mark = _decimal_mark([t for l in raw_lines for t in split(l)], sep) if sep != ',' else '.'
     for l in raw_lines:
         parts = split(l)
-        if header is None and parts and parts[0] and parts[0][0].isalpha():
+        if header is None and parts and parts[0] and parts[0][0].isalpha() and parts[0].lower() not in ('nan', 'inf', 'infinity', 'na', 'n/a', 'null', 'none'):      # a lost reading in the first row is not a header
             header = [p.lower() for p in parts]
             if ('point' in header or 'curve' in header) and 'quantity' not in header:
                 if not (kind == 'triode' and 'vg1_v' in header and 'va_v' in header and 'ia_ma' in header):
@@ -406,6 +412,9 @@ def fit_device(kind, d, pol='N', temp_c=27.0, loss='linear', f_scale=0.05):
     ng = _find_ngspice()
     if not ng:
         print(f'FAIL fit {kind}: ngspice not installed (it is the device model of the fit)', file=sys.stderr); sys.exit(3)
+    _check_temp(temp_c)
+    n_pt = len(np.unique(d[:, :1 if kind in ('diode', 'zener') else 2], axis=0))
+    if n_pt < 3: sys.exit(f'FAIL {kind}: {n_pt} different point(s), at least 3 are needed (one or two are met by any card)')
     typ, dev, spec = FIT_SPEC[kind]; typ = typ[pol.upper() == 'P']; two = kind in ('diode', 'zener'); fixed, notes = {}, []
     vb, vc, cur = (0 * d[:, 0], d[:, 0], d[:, 1:2]) if two else (d[:, 0], d[:, 1], d[:, 2:])
     cur = np.maximum(np.abs(cur), 1e-18)
@@ -441,7 +450,7 @@ def fit_device(kind, d, pol='N', temp_c=27.0, loss='linear', f_scale=0.05):
             s += ['quit 0', '.endc', '.end', '']
             r, mat = _run_wrdata_batch(ng, td, s, 'fit_out.txt', timeout=to)
             expected_cols = 1 if two else 2
-            if mat.shape != (len(vc), expected_cols):
+            if mat.shape != (len(vc), expected_cols) or not np.isfinite(mat).all():
                 if fatal:
                     sys.exit(f'FAIL fit {kind}: ngspice gave no value at some points: {(r.stderr or r.stdout).strip()[-200:]}')
                 return None
@@ -485,128 +494,417 @@ def _koren_small_signal(p, va, ia):
 DELTA_CHI2_95_1DOF = 3.841   # chi2(1).ppf(0.95): 95% confidence interval threshold (1 degree of freedom)
 
 
-def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_chi2=DELTA_CHI2_95_1DOF, max_factor=10.0, n_steps=16):
-    """Profile chi-squared 95% (1-dof) confidence intervals to detect degenerate/unidentifiable parameters even when R^2 > 0.999.
+def _numeric_jac(w_res, x0, lo_b, hi_b):
+    """Finite-difference Jacobian of w_res at x0 staying strictly within [lo_b, hi_b]."""
+    x0 = np.asarray(x0, dtype=float)
+    r0 = np.asarray(w_res(x0), dtype=float).ravel()
+    m, n = r0.size, x0.size
+    J = np.empty((m, n), dtype=float)
+    eps_root = 1.4901161193847656e-8
+    for j in range(n):
+        if math.isfinite(lo_b[j]) and math.isfinite(hi_b[j]):
+            w = float(hi_b[j] - lo_b[j])
+            if w <= 0.0:
+                J[:, j] = 0.0
+                continue
+            h = min(max(abs(float(x0[j])), w) * eps_root, 0.25 * w)
+        else:
+            h = abs(float(x0[j])) * eps_root if abs(float(x0[j])) > 0.0 else eps_root
+        if h <= 0.0:
+            J[:, j] = 0.0
+            continue
+        can_plus = (x0[j] + h) <= hi_b[j]
+        can_minus = (x0[j] - h) >= lo_b[j]
+        if can_plus and can_minus:
+            xp = x0.copy(); xp[j] += h
+            xm = x0.copy(); xm[j] -= h
+            J[:, j] = (np.asarray(w_res(xp), dtype=float).ravel() - np.asarray(w_res(xm), dtype=float).ravel()) / (2.0 * h)
+        elif can_plus:
+            xp = x0.copy(); xp[j] += h
+            J[:, j] = (np.asarray(w_res(xp), dtype=float).ravel() - r0) / h
+        elif can_minus:
+            xm = x0.copy(); xm[j] -= h
+            J[:, j] = (r0 - np.asarray(w_res(xm), dtype=float).ravel()) / h
+        else:
+            J[:, j] = 0.0
+    return J
 
-    For each parameter i, fixes x[i] while re-optimizing all remaining free parameters (true profile likelihood) and searches
-    in both directions from x_opt[i] toward the bounds (or max_factor * |x_opt[i]| if unbounded). A parameter is flagged
-    `identifiable=False` if either side fails to reach chi2_0 + delta_chi2 before hitting a bound or search limit.
-    The grid only brackets the crossing; bisection (again with all other parameters re-optimized) finds it to 0.1 % of its distance from x_opt[i].
+
+def _covariance_se(J):
+    """Linear Gauss-Newton standard errors sqrt(diag((J^T J)^-1)) via column-equilibrated SVD; returns inf for nullspace/rank-deficient directions."""
+    J = np.asarray(J, dtype=float)
+    n = J.shape[1] if J.ndim == 2 else 0
+    if n == 0 or J.shape[0] == 0 or not np.all(np.isfinite(J)):
+        return np.full(n, float('inf'), dtype=float)
+    col_max = np.max(np.abs(J), axis=0)
+    nz = col_max > 0.0
+    se = np.full(n, float('inf'), dtype=float)
+    if not np.any(nz):
+        return se
+    J_scaled = J[:, nz] / col_max[nz]
+    s_norms = np.linalg.norm(J_scaled, axis=0)
+    col_norms_nz = col_max[nz] * s_norms
+    J_eq = J_scaled / s_norms
+    _, s, Vt = np.linalg.svd(J_eq, full_matrices=False)
+    if s.size == 0 or s[0] <= 0.0:
+        return se
+    s_tol = max(J_eq.shape) * np.finfo(float).eps * float(s[0])
+    active = s > s_tol
+    if not np.any(active):
+        return se
+    Va = Vt[active, :]
+    sa = s[active]
+    row_norm2 = np.sum(Va ** 2, axis=0)
+    nz_idx = np.flatnonzero(nz)
+    for k, i in enumerate(nz_idx):
+        if 1.0 - float(row_norm2[k]) <= 1e-8:
+            se[i] = math.sqrt(float(np.sum((Va[:, k] / sa) ** 2))) / float(col_norms_nz[k])
+    return se
+
+
+def format_profile_ci_table(ci, delta_chi2=DELTA_CHI2_95_1DOF):
+    """Format a side-by-side comparison table of linearized covariance CI (J^T J) vs Profile chi2 CI."""
+    lines = [
+        f'# Confidence intervals (delta_chi2={float(delta_chi2):.3f}, 1 dof): Linear Cov CI (J^T J) vs Profile chi2 CI',
+        f'{"Param":10s} {"Value":>12s} {"Cov CI (J^T J)":>27s} {"Profile chi2 CI":>27s} {"Asym":>7s} {"Status":22s} {"Evals":>5s}',
+    ]
+    def _fmt_side(v, status, is_hi):
+        if v is not None:
+            return f'{v:.5g}'
+        if status == 'at_bound':
+            return 'AT_BND'
+        if status == 'hit_bound':
+            return 'HIT_BND'
+        if status == 'domain_error':
+            return 'DOM_ERR'
+        return '+inf' if is_hi else '-inf'
+    for name, r in ci.items():
+        cov_lo, cov_hi = r.get('cov_lo', float('-inf')), r.get('cov_hi', float('inf'))
+        cov_s = f'[{cov_lo:.5g}, {cov_hi:.5g}]' if (math.isfinite(cov_lo) and math.isfinite(cov_hi)) else '[unidentifiable]'
+        lo_st, hi_st = r.get('lo_status', 'crossed' if r['lo'] is not None else 'hit_bound'), r.get('hi_status', 'crossed' if r['hi'] is not None else 'hit_bound')
+        prof_s = f'[{_fmt_side(r["lo"], lo_st, False)}, {_fmt_side(r["hi"], hi_st, True)}]'
+        asym = r.get('asymmetry')
+        asym_s = f'{asym:.2f}' if (asym is not None and math.isfinite(asym)) else '-'
+        status_s = f'{lo_st}/{hi_st}'
+        evals_s = str(r.get('n_evals', '-'))
+        lines.append(f'{name:10s} {r["value"]:12.5g} {cov_s:>27s} {prof_s:>27s} {asym_s:>7s} {status_s:22s} {evals_s:>5s}')
+    return '\n'.join(lines)
+
+
+def profile_chi2_ci(res_fn, x_opt, bounds=None, names=None, sigma=None, delta_chi2=DELTA_CHI2_95_1DOF, max_factor=10.0, n_steps=16, tol=1e-3):
+    """Profile chi-squared 95% (1-dof) confidence intervals with explicit boundary, asymmetry, and covariance diagnostics.
+
+    For each parameter i, fixes x[i] while re-optimizing all remaining free parameters (true profile likelihood) using
+    covariance-scaled adaptive probing, Gauss-Newton tangent / secant warm-starting, and safeguarded sqrt-chi2 secant-bisection.
+    Explicitly classifies each side as `crossed`, `at_bound` (boundary-hitting MLE), `hit_bound` (box-truncated profile),
+    `unbounded` (flat/unidentifiable up to max_factor), or `domain_error` (non-finite residual wall reached before crossing),
+    and reports linearized covariance CI (`cov_se`, `cov_lo`, `cov_hi`) from the SVD of J at the minimum for direct comparison.
     The profile starts at the minimum of this chi2, searched from x_opt: `value` is that minimum. ValueError if a profile step still finds a lower chi2.
     delta_chi2 has its 95 % meaning only for residuals in units of their standard deviation: pass `sigma`, or a res_fn that is already divided by it."""
-    x0 = np.asarray(x_opt, dtype=float)
+    if isinstance(delta_chi2, bool):
+        raise ValueError('delta_chi2 must not be a bool')
+    dchi2 = float(delta_chi2)
+    if not math.isfinite(dchi2) or dchi2 <= 0.0:
+        raise ValueError('delta_chi2 must be strictly positive and finite')
+    if isinstance(max_factor, bool):
+        raise ValueError('max_factor must not be a bool')
+    max_factor = float(max_factor)
+    if not math.isfinite(max_factor) or max_factor <= 0.0:
+        raise ValueError('max_factor must be strictly positive and finite')
+    if isinstance(tol, bool):
+        raise ValueError('tol must not be a bool')
+    tol = float(tol)
+    if not math.isfinite(tol) or tol <= 0.0:
+        raise ValueError('tol must be strictly positive and finite')
+    if isinstance(n_steps, bool) or not isinstance(n_steps, int) or n_steps < 1:
+        raise ValueError('n_steps must be an int >= 1')
+    x0 = np.asarray(x_opt, dtype=float).ravel()
     n = len(x0)
     if names is None:
         names = tuple(f'p{i}' for i in range(n))
+    elif len(names) != n:
+        raise ValueError('names length must match x_opt')
     if bounds is not None:
-        lo_b = np.asarray(bounds[0], dtype=float)
-        hi_b = np.asarray(bounds[1], dtype=float)
+        lo_b = np.asarray(bounds[0], dtype=float).ravel()
+        hi_b = np.asarray(bounds[1], dtype=float).ravel()
+        if lo_b.size != n or hi_b.size != n:
+            raise ValueError('bounds length must match x_opt')
+        if np.any(np.isnan(lo_b)) or np.any(np.isnan(hi_b)):
+            raise ValueError('bounds must not contain NaN')
+        if np.any(lo_b > hi_b):
+            raise ValueError('lower bounds must be <= upper bounds')
     else:
         lo_b = np.full(n, -np.inf)
         hi_b = np.full(n, np.inf)
 
+    x0 = np.clip(x0, lo_b, hi_b).copy()
+    r0_raw = np.asarray(res_fn(x0), dtype=float).ravel()
     if sigma is not None:
         sig = np.asarray(sigma, dtype=float)
-        if np.any(sig <= 0) or not np.all(np.isfinite(sig)):
+        if sig.ndim > 1 or (sig.ndim == 1 and sig.size not in (1, r0_raw.size)):
+            raise ValueError('sigma must be a scalar or a 1D array of length 1 or matching residuals')
+        sig_v = sig.ravel()
+        if np.any(sig_v <= 0) or not np.all(np.isfinite(sig_v)):
             raise ValueError('sigma must be strictly positive and finite')
         def w_res(x):
-            return np.asarray(res_fn(x), dtype=float) / sig
+            return np.asarray(res_fn(x), dtype=float).ravel() / sig_v
+        r0 = r0_raw / sig_v
     else:
         def w_res(x):
-            return np.asarray(res_fn(x), dtype=float)
+            return np.asarray(res_fn(x), dtype=float).ravel()
+        r0 = r0_raw
+    if not np.all(np.isfinite(r0)):
+        raise ValueError('non-finite residuals at profile start')
+    chi2_0 = float(np.sum(r0 ** 2))
+    unpinned = lo_b < hi_b
 
-    chi2_0 = float(np.sum(w_res(x0) ** 2))
-    # x_opt may be the minimum of another objective (relative error, soft_l1): move to the minimum of this chi2 first
-    best = least_squares(w_res, np.clip(x0, lo_b, hi_b), bounds=(lo_b, hi_b), x_scale='jac', ftol=1e-12, xtol=1e-12, gtol=1e-12)
-    if 2.0 * best.cost < chi2_0:
-        x0, chi2_0 = best.x, 2.0 * float(best.cost)
-    target = chi2_0 + float(delta_chi2)
+    # x_opt may be the minimum of another objective (relative error, soft_l1): move to the minimum of this chi2 first.
+    # Skip TRF least_squares when chi2_0 is already exact zero to avoid scipy zero-norm RuntimeWarnings.
+    if chi2_0 > 1e-24 and np.any(unpinned):
+        if np.all(unpinned):
+            best = least_squares(w_res, x0, bounds=(lo_b, hi_b), x_scale='jac', ftol=1e-10, xtol=1e-10, gtol=1e-10)
+            if 2.0 * float(best.cost) < chi2_0:
+                x0, chi2_0 = best.x.copy(), 2.0 * float(best.cost)
+                J0 = best.jac
+            else:
+                J0 = _numeric_jac(w_res, x0, lo_b, hi_b)
+        else:
+            def _opt_res(xf):
+                xp = x0.copy(); xp[unpinned] = xf
+                return w_res(xp)
+            best = least_squares(_opt_res, x0[unpinned], bounds=(lo_b[unpinned], hi_b[unpinned]), x_scale='jac', ftol=1e-10, xtol=1e-10, gtol=1e-10)
+            if 2.0 * float(best.cost) < chi2_0:
+                x0[unpinned] = best.x
+                chi2_0 = 2.0 * float(best.cost)
+            J0 = _numeric_jac(w_res, x0, lo_b, hi_b)
+    else:
+        J0 = _numeric_jac(w_res, x0, lo_b, hi_b)
+
+    cov_se = _covariance_se(J0)
+    z_crit = math.sqrt(dchi2)
+    target = chi2_0 + dchi2
+    sub_max_nfev = max(80, 25 * max(1, n - 1))
 
     def _checked(c):
-        if c < chi2_0 - 0.01 * float(delta_chi2):
+        if math.isfinite(c) and c < chi2_0 - 0.01 * dchi2:
             raise ValueError(f'profile start is not the minimum: a profile step found chi2 {c:.6g} below chi2 {chi2_0:.6g} at the start; no interval is given, start from a better fit')
         return c
 
-    def _eval_profile(idx, val, warm_free):
-        if n == 1:
-            r = w_res(np.array([val], dtype=float))
-            return _checked(float(np.sum(r ** 2))), warm_free
-        mask = np.ones(n, dtype=bool)
+    def _eval_profile(idx, val, warm_free, pred_free=None):
+        mask = unpinned.copy()
         mask[idx] = False
+        if not np.any(mask):
+            xp = x0.copy(); xp[idx] = val
+            r = w_res(xp)
+            c = float(np.sum(r ** 2)) if np.all(np.isfinite(r)) else float('nan')
+            return _checked(c), warm_free
         sub_lo = lo_b[mask]
         sub_hi = hi_b[mask]
         init = np.clip(warm_free, sub_lo, sub_hi)
+        xp_i = x0.copy(); xp_i[idx] = val; xp_i[mask] = init
+        ri = w_res(xp_i)
+        ci_ = float(np.sum(ri ** 2)) if np.all(np.isfinite(ri)) else float('nan')
+        if pred_free is not None:
+            cand = np.clip(pred_free, sub_lo, sub_hi)
+            xp_c = x0.copy(); xp_c[idx] = val; xp_c[mask] = cand
+            rc = w_res(xp_c)
+            cc_ = float(np.sum(rc ** 2)) if np.all(np.isfinite(rc)) else float('nan')
+            if math.isfinite(cc_) and ((not math.isfinite(ci_)) or cc_ < ci_):
+                init, ci_ = cand, cc_
+        if not math.isfinite(ci_):
+            return float('nan'), warm_free
 
         def sub_res(xf):
-            xp = np.empty(n, dtype=float)
+            xp = x0.copy()
             xp[idx] = val
             xp[mask] = xf
             return w_res(xp)
 
-        sol = least_squares(
-            sub_res,
-            init,
-            bounds=(sub_lo, sub_hi),
-            x_scale='jac',
-            max_nfev=60,
-        )
-        return _checked(float(np.sum(sol.fun ** 2))), sol.x
+        try:
+            sol = least_squares(
+                sub_res,
+                init,
+                bounds=(sub_lo, sub_hi),
+                x_scale='jac',
+                max_nfev=sub_max_nfev,
+            )
+        except ValueError:
+            return float('nan'), warm_free
+        c = float(np.sum(sol.fun ** 2)) if np.all(np.isfinite(sol.fun)) else float('nan')
+        return _checked(c), sol.x
 
     def _search_side(idx, direction):
         xi = float(x0[idx])
         bnd = float(hi_b[idx] if direction > 0 else lo_b[idx])
-        span = max(abs(xi), 1.0)
+        se_i = float(cov_se[idx])
         if math.isfinite(bnd):
+            if math.isfinite(lo_b[idx]) and math.isfinite(hi_b[idx]):
+                width = float(hi_b[idx] - lo_b[idx])
+                bnd_tol = min(1e-9 * width, 0.25 * width) + 1e-12 * abs(bnd) if width > 0.0 else 0.0
+            else:
+                bnd_tol = 1e-9 * max(abs(bnd), abs(xi), 1e-30)
+            if (direction > 0 and bnd - xi <= bnd_tol) or (direction < 0 and xi - bnd <= bnd_tol):
+                return None, True, 'at_bound', 0
             limit = bnd
+            limit_status = 'hit_bound'
         else:
+            span = abs(xi) if abs(xi) > 0.0 else 1.0
+            if math.isfinite(se_i) and se_i > 0.0:
+                span = max(span, se_i) if abs(xi) > 0.0 else max(se_i, 1.0)
             limit = xi + direction * span * max_factor
-        if (direction > 0 and limit <= xi) or (direction < 0 and limit >= xi):
-            return None, True
+            limit_status = 'unbounded'
 
-        # Generate monotonically increasing/decreasing probe points (log-spaced near xi for nonlinear scales)
-        fracs = np.geomspace(1e-3, 1.0, max(2, int(n_steps)))
-        grid = xi + (limit - xi) * fracs
-        mask = np.ones(n, dtype=bool)
+        dist = abs(limit - xi)
+        if dist == 0.0:
+            return None, True, limit_status, 0
+
+        steps = max(2, int(n_steps))
+        if math.isfinite(se_i) and se_i > 0.0:
+            h0 = min(0.5 * z_crit * se_i, dist)
+            h0 = max(h0, 1e-12 * max(abs(xi), dist, 1e-30))
+            if h0 >= dist:
+                grid = np.array([limit], dtype=float)
+            else:
+                ratio = max(2.0, (dist / h0) ** (1.0 / max(1, steps - 1)))
+                pts = []
+                h = h0
+                while h < dist * (1.0 - 1e-9) and len(pts) < steps - 1:
+                    pts.append(xi + direction * h)
+                    h *= ratio
+                pts.append(limit)
+                grid = np.array(pts, dtype=float)
+        else:
+            fracs = np.geomspace(1e-3, 1.0, steps)
+            grid = xi + (limit - xi) * fracs
+
+        mask = unpinned.copy()
         mask[idx] = False
+        has_free = bool(np.any(mask))
         warm = x0[mask].copy()
-        prev_v, prev_warm = xi, warm
+        tangent = None
+        if has_free and np.all(np.isfinite(J0)):
+            try:
+                tangent = np.linalg.lstsq(J0[:, mask], -J0[:, idx], rcond=1e-10)[0]
+            except np.linalg.LinAlgError:
+                tangent = None
+
+        prev_v, prev_c, prev_warm = xi, chi2_0, warm
+        prev2_v, prev2_warm = None, None
+        n_evals = 0
+
         for v in grid:
             v = float(v)
-            c, warm = _eval_profile(idx, v, warm)
-            if not math.isfinite(c):
-                continue
-            if c >= target:
-                a, b, warm = prev_v, v, prev_warm                          # chi2(a) < target <= chi2(b)
-                while abs(b - a) > 1e-3 * abs(b - xi):
-                    m = 0.5 * (a + b)
-                    if m in (a, b):                                        # no float left between them
-                        break
-                    c, w = _eval_profile(idx, m, warm)
-                    if c >= target:
-                        b = m
+            pred = None
+            if has_free:
+                if prev2_v is not None and abs(prev_v - prev2_v) > 0.0:
+                    pred = prev_warm + ((v - prev_v) / (prev_v - prev2_v)) * (prev_warm - prev2_warm)
+                elif tangent is not None:
+                    pred = prev_warm + (v - prev_v) * tangent
+            c, w_new = _eval_profile(idx, v, prev_warm, pred_free=pred)
+            n_evals += 1
+            if (not math.isfinite(c)) or c >= target:
+                # Bracketed: chi2(a) < target <= chi2(b) (or b is a non-finite domain wall)
+                a, ca, wa = prev_v, prev_c, prev_warm
+                b, cb, wb = v, c, (w_new if math.isfinite(c) else None)
+                bracket_span = abs(b - a)
+                nonfinite_iters = 0
+                iter_idx = 0
+                while iter_idx < 40:
+                    if not math.isfinite(cb):
+                        if nonfinite_iters >= 8:
+                            break
+                        x_tol = tol * max(bracket_span, 1e-300) if a == xi else tol * max(abs(b - xi), 1e-300)
                     else:
-                        a, warm = m, w
-                return 0.5 * (a + b), False
-            prev_v, prev_warm = v, warm
-        return None, True
+                        x_tol = tol * max(abs(b - xi), 1e-300)
+                    need_x = abs(b - a) > x_tol
+                    need_c = (
+                        math.isfinite(cb)
+                        and min(abs(ca - target), abs(cb - target)) > tol * dchi2
+                        and abs(b - a) > 1e-14 * max(abs(a), abs(b), 1e-300)
+                    )
+                    if not (need_x or need_c):
+                        break
+                    use_secant = (iter_idx % 3 != 2) and math.isfinite(cb) and cb > ca
+                    if use_secant:
+                        ga = math.sqrt(max(ca - chi2_0, 0.0))
+                        gb = math.sqrt(max(cb - chi2_0, 0.0))
+                        if gb > ga + 1e-15:
+                            frac = (z_crit - ga) / (gb - ga)
+                            frac = min(max(frac, 0.1), 0.9)
+                            m = a + frac * (b - a)
+                        else:
+                            m = 0.5 * (a + b)
+                    else:
+                        m = 0.5 * (a + b)
+                    if m in (a, b):
+                        break
+                    pred_m = None
+                    if has_free and wb is not None and abs(b - a) > 0.0:
+                        pred_m = wa + ((m - a) / (b - a)) * (wb - wa)
+                    cm, wm = _eval_profile(idx, m, wa, pred_free=pred_m)
+                    n_evals += 1
+                    iter_idx += 1
+                    if not math.isfinite(cm):
+                        b, cb, wb = m, cm, None
+                        nonfinite_iters += 1
+                    elif cm >= target:
+                        b, cb, wb = m, cm, wm
+                    else:
+                        a, ca, wa = m, cm, wm
+                    if math.isfinite(cm) and abs(cm - target) <= tol * dchi2 and abs(b - a) <= 5.0 * tol * max(abs(b - xi), 1e-300):
+                        if math.isfinite(cb):
+                            ga = math.sqrt(max(ca - chi2_0, 0.0))
+                            gb = math.sqrt(max(cb - chi2_0, 0.0))
+                            if gb > ga + 1e-15 and ga <= z_crit <= gb:
+                                frac = (z_crit - ga) / (gb - ga)
+                                return a + frac * (b - a), False, 'crossed', n_evals
+                        return m, False, 'crossed', n_evals
+                if not math.isfinite(cb):
+                    return None, True, 'domain_error', n_evals
+                ga = math.sqrt(max(ca - chi2_0, 0.0))
+                gb = math.sqrt(max(cb - chi2_0, 0.0))
+                if gb > ga + 1e-15 and ga <= z_crit <= gb:
+                    frac = (z_crit - ga) / (gb - ga)
+                    return a + frac * (b - a), False, 'crossed', n_evals
+                return 0.5 * (a + b), False, 'crossed', n_evals
+            prev2_v, prev2_warm = prev_v, prev_warm
+            prev_v, prev_c, prev_warm = v, c, w_new
+        return None, True, limit_status, n_evals
 
     out = {}
     for i in range(n):
-        lo_ci, hit_lo = _search_side(i, -1)
-        hi_ci, hit_hi = _search_side(i, +1)
+        lo_ci, hit_lo, lo_st, evals_lo = _search_side(i, -1)
+        hi_ci, hit_hi, hi_st, evals_hi = _search_side(i, +1)
         ident = (not hit_lo) and (not hit_hi) and (lo_ci is not None) and (hi_ci is not None)
-        denom = max(abs(float(x0[i])), 1e-12)
+        val = float(x0[i])
+        denom = abs(val) if abs(val) > 0.0 else 1e-12
+        se_i = float(cov_se[i])
+        at_lo = (lo_st == 'at_bound')
+        at_hi = (hi_st == 'at_bound')
+        asym = None
+        if ident and (val - lo_ci) > 0.0:
+            asym = float((hi_ci - val) / (val - lo_ci))
         out[names[i]] = {
-            'value': float(x0[i]),
+            'value': val,
             'lo': lo_ci,
             'hi': hi_ci,
             'identifiable': ident,
             'hit_lo_bound': hit_lo,
             'hit_hi_bound': hit_hi,
+            'lo_status': lo_st,
+            'hi_status': hi_st,
+            'at_lo_bound': at_lo,
+            'at_hi_bound': at_hi,
+            'at_bound': at_lo or at_hi,
+            'one_sided': (lo_st == 'crossed') != (hi_st == 'crossed'),
+            'asymmetry': asym,
+            'cov_se': se_i,
+            'cov_lo': val - z_crit * se_i if math.isfinite(se_i) else float('-inf'),
+            'cov_hi': val + z_crit * se_i if math.isfinite(se_i) else float('inf'),
             'rel_width': float((hi_ci - lo_ci) / denom) if ident else float('inf'),
+            'n_evals': evals_lo + evals_hi,
         }
     return out
-
 
 def fit_triode(vg, va, ia_meas, small=None, loss='linear', f_scale=None, check_profile=False, sigma=None):
     """Plate lines only: relative error of Ia. With `small` = rows (va, ia, gm, mu) of a Gm/mu graph: plate lines, gm and mu together, each divided by the
@@ -697,6 +995,7 @@ def fit_zener_sections(d, temp_c=27.0):
     """Soft (tunnel) and steep (avalanche) breakdown at once: two zener cards in parallel. A = forward diode + steep part, B = soft part alone (its forward current is nil).
     -> ([(IS, N, RS, BV, IBV, NBV)] * 2, worst error %, notes)"""
     import dk_engine as _dk
+    _check_temp(temp_c)
     rev, fwd = d[d[:, 0] < 0], d[d[:, 0] > 0]; notes = []
     if len(rev) < 6: sys.exit(f'FAIL zener --sections 2: {len(rev)} reverse points (v_v < 0), at least 6 are needed')
     if len(fwd) >= 3 and fwd[:, 0].max() >= .3: body, mx, _ = fit_device('diode', fwd, 'N', temp_c); q = {k: float(v) for k, v in re.findall(r'(IS|N|RS)=(\S+?)[ )]', body)}
@@ -706,7 +1005,9 @@ def fit_zener_sections(d, temp_c=27.0):
     l0 = math.log(5e-3); lo, hi = [math.log(x) for _ in range(2) for x in ZSEC_LO], [math.log(x) for _ in range(2) for x in ZSEC_HI]
     best = min((least_squares(lambda p: cur(p) / i - 1.0, [l0, math.log(a), l0 - k, math.log(b)], bounds=(lo, hi)) for a in (2.0, 5.0) for b in (10.0, 25.0) for k in (1.0, 3.0)), key=lambda r_: r_.cost)
     s = max(float(np.sqrt(np.mean(best.fun ** 2))), 1e-9); best = least_squares(lambda p: ((cur(p) / i - 1.0) / s) ** 2, best.x, bounds=(lo, hi), max_nfev=300); p = best.x      # brings the largest error down
-    return [(q['IS'], q['N'], q['RS'], bv, math.exp(p[0]), math.exp(p[1])), (1e-20, 1.0, 0.0, bv, math.exp(p[2]), math.exp(p[3]))], max(mx, float(np.max(np.abs(cur(p) / i - 1.0))) * 100.0), notes
+    mr = float(np.max(np.abs(cur(p) / i - 1.0))) * 100.0
+    if not (math.isfinite(mx) and math.isfinite(mr)): sys.exit('FAIL zener --sections 2: the error of the fit is not a number')      # max(0.0, nan) is 0.0
+    return [(q['IS'], q['N'], q['RS'], bv, math.exp(p[0]), math.exp(p[1])), (1e-20, 1.0, 0.0, bv, math.exp(p[2]), math.exp(p[3]))], max(mx, mr), notes
 
 
 def fit_opto(ri, off=None, on=None):
@@ -717,12 +1018,14 @@ def fit_opto(ri, off=None, on=None):
     n_i = len(np.unique(lit[:, 0])); full = n_i >= 4 and np.ptp(np.log(lit[:, 0])) > 1.5; top = float(lit[:, 1].max())
     if len(dark): r_dark = float(np.exp(np.mean(np.log(dark))))
     else: r_dark = max(1e6, 100.0 * top); notes.append(f'* WARN no dark row (i_a = 0): R_DARK={r_dark:g} is a placeholder, read it from the sheet')
+    i_ = lit[np.argmax(lit[:, 0])]
+    if not i_[1] < r_dark * (1 - 1e-9): sys.exit(f'FAIL opto: {i_[1]:g} ohm at {i_[0] * 1e3:g} mA is not below the dark resistance {r_dark:g} ohm: light lowers the resistance of the cell, check the columns')
     if full:
         def law(q): return opto_r(lit[:, 0], r_dark, *np.exp(q[:2]), q[2])
         q = min((least_squares(lambda q: np.log(law(q) / lit[:, 1]), [math.log(a), math.log(b), g], bounds=([-3, -9, .3], [16, 14, 4])) for a in (300.0, 3e3, 3e4) for b in (1.0, 200.0) for g in (.9, 1.4)), key=lambda q: q.cost)
         r_on, r_min, gamma = math.exp(q.x[0]), math.exp(q.x[1]), float(q.x[2])
     else:                                                       # a table of one to three points: the slope cannot be read from it
-        gamma, r_min = 1.0, 0.0; i_ = lit[np.argmax(lit[:, 0])]; r_on = (i_[0] / OPTO_IREF) / (1.0 / i_[1] - 1.0 / r_dark)
+        gamma, r_min = 1.0, 0.0; r_on = (i_[0] / OPTO_IREF) / (1.0 / i_[1] - 1.0 / r_dark)
         notes.append(f'* WARN {n_i} LED current(s) only: GAMMA=1 and R_MIN=0 are assumed, R(I) is right at {i_[0] * 1e3:g} mA and a guess elsewhere')
     err = float(np.max(np.abs(lit[:, 1] / opto_r(lit[:, 0], r_dark, r_on, r_min, gamma) - 1.0))) * 100.0
     c.update(R_DARK=r_dark, R_ON=r_on, GAMMA=gamma, R_MIN=r_min)
@@ -840,6 +1143,28 @@ def _build_verify_deck(td, kind, model_card, model_name, data, pol):
             ctrl_lines += [f'alter VIP = {vid:g}', f'alter VABC = {vabc:g}', 'op', 'wrdata ver_out.txt i(VOUT)', 'destroy all']
             eval_meta.append((f'Vid={vid:g},Vabc={vabc:g}', im, None))
         return hdr_lines, ctrl_lines, eval_meta, 1
+    if kind == 'opamp':
+        import dk_engine as _dk
+        _, op = _load_model_card(td, model_card, model_name, _dk.OPAMP_DEF)
+        a0, gbw, vhr, sr = op['A0'], op['GBW'], op['VHR'], op['SR']
+        vsl = sr * a0 / (2.0 * math.pi * gbw)
+        for row in data:
+            vsup = row[1]
+            if not (math.isfinite(vsup) and vsup > vhr):
+                sys.exit(f'FAIL curve-check: opamp Vsup={vsup:g} V must be finite and exceed VHR={vhr:g} V')
+        hdr_lines = [
+            'VIP ip 0 0',
+            'VSUP vsup 0 15',
+            f'B1 0 op_i I={{({vsl:g} * tanh({a0:g} * V(ip,0) / {vsl:g}) - ({vsl:g} / ({_dk.AW_OVER:g} * (V(vsup,0) - {vhr:g}))) * (uramp(V(op_i) - {_dk.AW_SPAN:g} * (V(vsup,0) - {vhr:g})) - uramp(-{_dk.AW_SPAN:g} * (V(vsup,0) - {vhr:g}) - V(op_i)))) / {a0:g}}}',
+            f'R1_i op_i 0 {a0:g}',
+            f'B1_out out 0 V={{(V(vsup,0) - {vhr:g}) * tanh(V(op_i) / (V(vsup,0) - {vhr:g}))}}',
+            'R1_out out 0 1e6',
+        ]
+        for row in data:
+            vid, vsup, vout_m = row[0], row[1], row[2]
+            ctrl_lines += [f'alter VIP = {vid:g}', f'alter VSUP = {vsup:g}', 'op', 'wrdata ver_out.txt v(out)', 'destroy all']
+            eval_meta.append((f'Vid={vid:g},Vsup={vsup:g}', vout_m, None))
+        return hdr_lines, ctrl_lines, eval_meta, 1
     import dk_engine as _dk
     def ia_expr(name):
         _, tp = _load_model_card(td, model_card, name, _dk.TRIODE_DEF)
@@ -938,12 +1263,12 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
                 return False
             vals = []
             for l in r.stdout.splitlines():
-                ll = l.lower()
-                if '=' in l and ('i(vp)' in ll or 'vp' in ll):
-                    try:
-                        vals.append(float(l.split('=')[-1].strip()))
-                    except ValueError:
-                        continue
+                m_ = re.match(r'\s*-i\(vp\)\s*=\s*(\S+)', l, re.I)      # the line `print -i(vp)` writes, not every line with vp in it
+                if m_:
+                    try: vals.append(float(m_.group(1)))
+                    except ValueError: vals.append(float('nan'))
+            if len(vals) != len(eval_rows):                          # as below: the values left cannot be tied to their points
+                print(f'# ngspice printed {len(vals)} of {len(eval_rows)} points: {(r.stderr or r.stdout).strip()[-200:]}'); vals = []
             for idx, (vg1, vg2, vg3, va, iam) in enumerate(eval_rows):
                 pt_lbl = f'Vg1={vg1:g},Vg2={vg2:g},Va={va:g}' if n_pins == 4 else f'Vg1={vg1:g},Vg2={vg2:g},Vg3={vg3:g},Va={va:g}'
                 val = vals[idx] if idx < len(vals) else float('nan')
@@ -972,7 +1297,8 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
             if mat.shape != (len(eval_meta), exp_cols):              # a point that does not converge writes no row: the rows left cannot be tied to their points
                 print(f'# ngspice wrote {mat.shape[0]} of {len(eval_meta)} points: {(r.stderr or r.stdout).strip()[-200:]}')
                 mat = np.full((len(eval_meta), exp_cols), np.nan)
-            for (pt_lbl, meas, ibm), i_row in zip(eval_meta, -mat):       # i(V) flows into the + terminal: device current = -i(V)
+            eval_mat = mat if kind == 'opamp' else -mat
+            for (pt_lbl, meas, ibm), i_row in zip(eval_meta, eval_mat):       # i(V) flows into the + terminal: device current = -i(V); opamp reads v(out) directly
                 has_hfe = (kind == 'bjt' and ibm is not None and abs(ibm) > 0)
                 val, ib_val = float(i_row[0]), float(i_row[-1])
                 hfe_info = None
@@ -1005,7 +1331,8 @@ def verify_with_ngspice(kind, model_card, model_name, data, pol='N', temp_c=27.0
         tol = lambda r: max(2 * step if math.isfinite(step) else 0.0, 0.01 * small, ia_min if ia_min is not None and r[1] else 0.0)      # what a left-out reading can be off by
         wrong = [r for r in low if abs(r[2] - r[1]) > tol(r)]
         if wrong:
-            print(f'FAIL curve-check: {len(wrong)} dropped point(s) far from the card, e.g. {wrong[0][0]}: measured {wrong[0][1]:.3g} A, card {wrong[0][2]:.3g} A, allowed difference {tol(wrong[0]):.3g} A')
+            unit = 'V' if kind == 'opamp' else 'A'
+            print(f'FAIL curve-check: {len(wrong)} dropped point(s) far from the card, e.g. {wrong[0][0]}: measured {wrong[0][1]:.3g} {unit}, card {wrong[0][2]:.3g} {unit}, allowed difference {tol(wrong[0]):.3g} {unit}')
             return False
         need = 5 if kind == 'opto' else min(5, n_all) if not low else 5 if any(r[1] for r in low) else 4             # `0,0` beside 4 real points is no reason to refuse a table
         if len(rows_out) < need:
@@ -1068,6 +1395,10 @@ def main():
         print(f'FAIL --loss {opt["--loss"]!r}: expected linear or soft_l1', file=sys.stderr); sys.exit(2)
     if opt['--sections'] not in ('1', '2', '3') or (opt['--sections'] != '1' and not (mode == 'triode' and not opt['--gm'] or mode == 'zener' and opt['--sections'] == '2')):
         print(f'FAIL --sections {opt["--sections"]!r}: 1, 2 or 3 for triode plate lines (no --gm), 1 or 2 for zener', file=sys.stderr); sys.exit(2)
+    if opt['--pol'].upper() not in ('N', 'P'): print(f'FAIL --pol {opt["--pol"]!r}: expected N or P', file=sys.stderr); sys.exit(2)
+    try: temp = float(opt['--t'])
+    except ValueError: temp = float('nan')
+    if not (math.isfinite(temp) and temp > -273.15): print(f'FAIL --t {opt["--t"]!r}: expected a temperature in C above -273.15, e.g. 27', file=sys.stderr); sys.exit(2)
     ia_min = None
     if opt['--ia-min'] is not None:
         try: ia_min = float(opt['--ia-min'])
@@ -1096,17 +1427,21 @@ def main():
         _refuse_by_eye(csv_p)
         cards = _dk.parse_models(lib_p)
         k_arg = opt['--kind']; parts = mname.upper().split('+')
+        _verify_kinds = ('diode', 'zener', 'bjt', 'jfet', 'vca', 'ota', 'opto', 'triode', 'pentode', 'opamp')
+        if k_arg not in _verify_kinds:
+            sys.exit(f'FAIL unsupported --kind {k_arg!r} (expected {"|".join(_verify_kinds)})')
         if len(parts) > 1 and k_arg not in ('triode', 'zener'): sys.exit(f'FAIL {mname}: only triode and zener sections can be added up, not --kind {k_arg}')
         for n in parts:
             if n not in cards: sys.exit(f'FAIL {n} not found in {lib_p}')
         card_str = '\n'.join(_dk.matched_card(n, *cards[n])[0] for n in parts)
         d = _read_csv(csv_p, 2 if k_arg in ('diode', 'zener', 'opto') else (5 if k_arg == 'pentode' else 3), 4 if k_arg == 'bjt' else (5 if k_arg == 'pentode' else None), kind=k_arg)
+        if k_arg == 'opto' and ((d[:, -1] <= 0).any() or (d[:, 0] < 0).any()): sys.exit(f'FAIL {csv_p}: resistance must be > 0, LED current >= 0 (A, ohm)')
         try: me = None if (opt['--max-err'] is not None and opt['--max-err'].lower() == 'none') else (float(opt['--max-err']) if opt['--max-err'] is not None else DEFAULT_MAX_ERR)
         except ValueError: me = 'bad'
         if me == 'bad' or (me is not None and not math.isfinite(me)):
             print(f'FAIL --max-err {opt["--max-err"]!r} is not a number (percent); example: --max-err 10  (or --max-err none)', file=sys.stderr); sys.exit(2)
         verify_with_ngspice.last_stats = {}
-        res = verify_with_ngspice(k_arg, card_str, mname.upper(), d, opt['--pol'], float(opt['--t']), me, DEFAULT_MAX_ERR if opt['--max-err'] is None else None, ia_min, _read_csv.step)
+        res = verify_with_ngspice(k_arg, card_str, mname.upper(), d, opt['--pol'], temp, me, DEFAULT_MAX_ERR if opt['--max-err'] is None else None, ia_min, _read_csv.step)
         stats = getattr(verify_with_ngspice, 'last_stats', {}) or {}
         if res is None:
             if want_json:
@@ -1140,7 +1475,8 @@ def main():
             print(f'# evidence written: {ep}')
         if want_json:
             import json
-            print(json.dumps(json_schema_v1('curve-check', True, model=mname.upper(), evidence=(None if ep == '-' else ep), **stats)))
+            none = dict(status='NO_THRESHOLD', exit_code=0, error='--max-err none: the errors were printed, nothing was checked') if me is None else {}
+            print(json.dumps(json_schema_v1('curve-check', me is not None, **none, model=mname.upper(), evidence=(None if ep == '-' else ep), **stats)))
         return
 
     if not pos:
@@ -1161,7 +1497,7 @@ def main():
             return d_
         d = tab(csv_p, 2); c, mx, notes = fit_opto(d, tab(opt['--off'], 3), tab(opt['--on'], 3))
         if opt['--led']:
-            _refuse_by_eye(opt['--led']); body, mled, _ = fit_device('diode', drop_low(_read_csv(opt['--led'], 2), 1), 'N', float(opt['--t'])); q = {k: float(v) for k, v in re.findall(r'(IS|N|RS)=(\S+?)[ )]', body)}
+            _refuse_by_eye(opt['--led']); body, mled, _ = fit_device('diode', drop_low(_read_csv(opt['--led'], 2), 1), 'N', temp); q = {k: float(v) for k, v in re.findall(r'(IS|N|RS)=(\S+?)[ )]', body)}
             c.update(IS_LED=q['IS'], N_LED=q['N'], R_LED=q['RS']); notes.append(f'* LED curve: max error {mled:.1f} %')
         else: notes.append('* WARN no --led table: the LED forward voltage is generic')
         import dk_engine as _dk
@@ -1171,14 +1507,14 @@ def main():
         d = drop_low(_read_csv(csv_p, *{'bjt': (3, 4), 'jfet': (3,)}.get(mode, (2,))), 1 if mode in ('diode', 'zener') else 2)
         rng = f'{d[:,0].min():g}..{d[:,0].max():g}V' if mode in ('diode', 'zener') else f'{"Vbe" if mode == "bjt" else "Vgs"}[{d[:,0].min():g},{d[:,0].max():g}]V'
         if opt['--sections'] == '2':
-            zs, mx, notes = fit_zener_sections(d, float(opt['--t'])); names = [f"{opt['--name']}_{c}" for c in 'AB']
+            zs, mx, notes = fit_zener_sections(d, temp); names = [f"{opt['--name']}_{c}" for c in 'AB']
             cards_ = [f'.MODEL {n} D (IS={z[0]:.6g} N={z[1]:.6g} RS={z[2]:.5g} BV={z[3]:.6g} IBV={z[4]:.6g} NBV={z[5]:.6g})' for n, z in zip(names, zs)]
             print(f"* {opt['--name']} = {names[0]} + {names[1]} in parallel, same direction; put CJO on {names[0]} only")
             for c in cards_: print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={rng} max_err={mx:.2f}%", c, sep='\n')
             say_bound(names, [z[4:] for z in zs], ZSEC_LO, ZSEC_HI, ('IBV', 'NBV'))
             print(*notes, sep='\n', end='\n' if notes else ''); card = '\n'.join(cards_); opt['--name'] = '+'.join(names)
         else:
-            body, mx, notes = fit_device(mode, d, opt['--pol'], float(opt['--t']), loss=opt['--loss'])
+            body, mx, notes = fit_device(mode, d, opt['--pol'], temp, loss=opt['--loss'])
             if mode == 'zener' and mx > DEFAULT_MAX_ERR: notes.append('* one card does not follow this curve within 10 %: soft and steep breakdown together (about 4 to 7 V) need --sections 2')
             card = f".MODEL {opt['--name']} {body}"
             print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={rng} max_err={mx:.2f}%", card, *notes, sep='\n')
@@ -1212,7 +1548,9 @@ def main():
             if small is None and res['max_rel_pct'] > DEFAULT_MAX_ERR: print('* one section does not follow these lines within 10 %: a remote-cutoff (vari-mu) tube needs --sections 2')
             if res['at_bound']: print(f"* WARN parameter at bound: {', '.join(res['at_bound'])} (the data do not determine it, or the law does not fit)")
     if verify_sp:
-        verify_with_ngspice(mode, card, opt['--name'], d, opt['--pol'], float(opt['--t']))
+        res = verify_with_ngspice(mode, card, opt['--name'], d, opt['--pol'], temp)
+        if res is None: sys.exit(3)                   # NOT RUN is not a pass
+        if res is not True: sys.exit(1)
 
 
 if __name__ == '__main__':

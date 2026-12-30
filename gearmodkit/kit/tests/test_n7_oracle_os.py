@@ -50,7 +50,8 @@ class TestN7OracleOS(unittest.TestCase):
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as td:
             net, wav = os.path.join(td, 'x.net'), os.path.join(td, 'p.wav')
-            open(net, 'w').close()
+            with open(net, 'w'):
+                pass
             wavfile.write(wav, fs, (0.7745966692414834 * 2 ** 0.5 * np.sin(2 * np.pi * 1000 * np.arange(n) / fs)).astype(np.float32))
             with mock.patch.object(audit, 'dk_setup', return_value={'unsup': [], 'model': model}), \
                     mock.patch.object(audit, 'pots_not_set', return_value=[]), redirect_stdout(out):

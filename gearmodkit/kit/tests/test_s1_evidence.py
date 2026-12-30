@@ -10,8 +10,12 @@ def chk(name, ok, o=''):
     if not ok: bad.append(name)
 def run(tool, *a, cwd=None, env=None):
     r = subprocess.run([sys.executable, '-X', 'utf8', '-I', tool, *a], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, cwd=cwd, env=env); return r.returncode, r.stdout + r.stderr
-def rd(*f): return open(os.path.join(*f), encoding='utf-8').read()
-def wr(t, *f): open(os.path.join(*f), 'w', encoding='utf-8').write(t)
+def rd(*f):
+    with open(os.path.join(*f), encoding='utf-8') as fh:
+        return fh.read()
+def wr(t, *f):
+    with open(os.path.join(*f), 'w', encoding='utf-8') as fh:
+        fh.write(t)
 def sub(p, a, b, *f):
     t = rd(p, *f); assert re.search(a, t, re.M), a; wr(re.sub(a, lambda m: b, t, flags=re.M), p, *f)
 rows = lambda o: {m.group(1): m.group(2) for m in re.finditer(r'^S1 (\S+)\s+(.*)$', o, re.M)}

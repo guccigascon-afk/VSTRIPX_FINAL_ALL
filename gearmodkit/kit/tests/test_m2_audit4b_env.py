@@ -28,7 +28,8 @@ class TestAuditDiffSettledTimeout(unittest.TestCase):
     def test_settled_rerun_uses_run_cmd_and_timeout_message(self):
         with tempfile.TemporaryDirectory(prefix='gmk_m2_ad_') as td:
             net = os.path.join(td, 't.net')
-            open(net, 'w', encoding='utf-8').write('R1 R 1k 1=IN 2=OUT\n')
+            with open(net, 'w', encoding='utf-8') as _f:
+                _f.write('R1 R 1k 1=IN 2=OUT\n')
             calls = []
 
             def fake_run_cmd(cmd, **kw):
@@ -77,12 +78,13 @@ class TestAudit4bGangedPots(unittest.TestCase):
     def test_pots_not_set_accepts_ganged_ref(self):
         with tempfile.TemporaryDirectory(prefix='gmk_m2_pot_') as td:
             net = os.path.join(td, 'g.net')
-            open(net, 'w', encoding='utf-8').write(
-                '.section MAIN 1\n'
-                'R1A POT 10k HI=IN W=W1 LO=0V\n'
-                'R1B POT 10k HI=IN2 W=W2 LO=0V\n'
-                'R2 POT 10k HI=W1 W=OUT LO=0V\n'
-            )
+            with open(net, 'w', encoding='utf-8') as _f:
+                _f.write(
+                    '.section MAIN 1\n'
+                    'R1A POT 10k HI=IN W=W1 LO=0V\n'
+                    'R1B POT 10k HI=IN2 W=W2 LO=0V\n'
+                    'R2 POT 10k HI=W1 W=OUT LO=0V\n'
+                )
             self.assertEqual(audit.pots_not_set(net, 'MAIN', 'R1=0.5,R2=0.2'), [])
             self.assertEqual(audit.pots_not_set(net, 'MAIN', 'R2=0.2'), ['R1A', 'R1B'])
             self.assertEqual(audit.pots_not_set(net, 'MAIN', 'R1A=0.5,R2=0.2'), ['R1B'])
@@ -94,15 +96,17 @@ class TestAudit4bGangedPots(unittest.TestCase):
             os.makedirs(os.path.join(dsp, 'source'), exist_ok=True)
             os.makedirs(os.path.join(dsp, 'tests'), exist_ok=True)
             os.makedirs(os.path.join(dsp, 'tools'), exist_ok=True)
-            open(net, 'w', encoding='utf-8').write(
-                'R1A POT 10k HI=IN W=W1 LO=0V\n'
-                'R1B POT 10k HI=IN W=OUT LO=0V\n'
-            )
-            open(os.path.join(dsp, 'tests', 'render_wav.cpp'), 'w', encoding='utf-8').write('// stub\n')
-            open(os.path.join(dsp, 'tests', 'pots_probe.cpp'), 'w', encoding='utf-8').write('// stub\n')
-            open(os.path.join(dsp, 'tools', 'compiler.py'), 'w', encoding='utf-8').write(
-                'def compile_cpp(src, out, inc): return out\n'
-            )
+            with open(net, 'w', encoding='utf-8') as _f:
+                _f.write(
+                    'R1A POT 10k HI=IN W=W1 LO=0V\n'
+                    'R1B POT 10k HI=IN W=OUT LO=0V\n'
+                )
+            with open(os.path.join(dsp, 'tests', 'render_wav.cpp'), 'w', encoding='utf-8') as _f:
+                _f.write('// stub\n')
+            with open(os.path.join(dsp, 'tests', 'pots_probe.cpp'), 'w', encoding='utf-8') as _f:
+                _f.write('// stub\n')
+            with open(os.path.join(dsp, 'tools', 'compiler.py'), 'w', encoding='utf-8') as _f:
+                _f.write('def compile_cpp(src, out, inc): return out\n')
 
             def run_case(set_str, probe_out='R1A=0.500000,R1B=0.500000\n'):
                 def fake_run_cmd(cmd, **kw):
@@ -149,13 +153,12 @@ class TestDspStampIgnoresEnvVar(unittest.TestCase):
     def test_dsp_stamp_line_ignores_gmk_decisions_env(self):
         with tempfile.TemporaryDirectory(prefix='gmk_m2_env_') as td:
             os.makedirs(os.path.join(td, 'dsp'), exist_ok=True)
-            open(os.path.join(td, 'dsp', 'a.h'), 'w', encoding='utf-8').write('// a\n')
-            open(os.path.join(td, 'DECISIONS.md'), 'w', encoding='utf-8').write(
-                '# D1\n\n## Gate\n- dsp: dsp/a.h\n- dsp_src: dsp/a.h\n'
-            )
-            open(os.path.join(td, 'DECISIONS_alt.md'), 'w', encoding='utf-8').write(
-                '# D2\n\n## Gate\n- dsp: dsp/a.h\n- dsp_src: dsp/a.h\n'
-            )
+            with open(os.path.join(td, 'dsp', 'a.h'), 'w', encoding='utf-8') as _f:
+                _f.write('// a\n')
+            with open(os.path.join(td, 'DECISIONS.md'), 'w', encoding='utf-8') as _f:
+                _f.write('# D1\n\n## Gate\n- dsp: dsp/a.h\n- dsp_src: dsp/a.h\n')
+            with open(os.path.join(td, 'DECISIONS_alt.md'), 'w', encoding='utf-8') as _f:
+                _f.write('# D2\n\n## Gate\n- dsp: dsp/a.h\n- dsp_src: dsp/a.h\n')
             with mock.patch.dict(os.environ, {'GMK_DECISIONS': 'DECISIONS.md'}):
                 line = core.dsp_stamp_line(td)
             self.assertTrue(line.startswith('# dsp stamp: none ('), f'expected none when two ledgers exist even with GMK_DECISIONS env, got {line!r}')

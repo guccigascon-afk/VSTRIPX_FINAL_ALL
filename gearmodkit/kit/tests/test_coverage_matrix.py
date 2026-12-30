@@ -5,8 +5,8 @@ Cells turned from silent into FAIL/WARN here (each case carries reason=):
   T  TRIODE/PENTODE card missing a core key (it silently inherited the 12AX7 / 6V6GT default): dk + spice
   E  `dk emit` without --config wrote an empty model (M=0, NV=0, rc 0)
   A  `audit-4b` guard for unmodelled parts in the Oracle was dead code (it read an attribute that does not exist)
-  V  `check`: VERIFIED on a class with no curve-check channel (OPTO/VCA/OTA/OPAMP/MOSFET/subckt) passed silently
-  M  MOSFET: spice emitted it, dk refused it, nothing said the class has no dk/C++ model and no curve-check kind
+  V  `check`: VERIFIED on a class with no curve-check channel (subckt) or missing curve evidence (OPTO/VCA/OTA/OPAMP/MOSFET)
+  M  MOSFET: spice said the class has no dk/C++ model and no curve-check kind after it had both
   O  op-amp with no .model OPAMP and no .subckt in the lib ran on generic A0/GBW without a word
 Usage: python3 -I kit/tests/test_coverage_matrix.py <path/to/gmk.py>"""
 import os, re, shutil, subprocess, sys, tempfile, wave
@@ -22,7 +22,10 @@ def need(name, cond, reason, out=""):
     if not cond: fails.append(f"{name} (reason={reason})\n{str(out)[-600:]}")
 
 def w(name, text):
-    p = os.path.join(td, name); open(p, "w", encoding="utf-8").write(text); return p
+    p = os.path.join(td, name)
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(text)
+    return p
 
 LIB = w("m.lib", """* gmk: UNVERIFIED src=ds_x range="t"
 .MODEL QOK NPN (IS=1e-14 BF=200)
@@ -94,8 +97,10 @@ try:
     need("E1 dk emit without --config -> FAIL (was rc 0, empty model M=0 NV=0)", r.returncode != 0 and "FAIL" in r.stdout + r.stderr and "--config" in r.stdout + r.stderr,
          "an empty C++ model with rc 0 reads as a finished DSP", r.stdout + r.stderr)
     r = run(td, "dk", "emit", *base, "--config", "MAIN=", "--outdir", os.path.join(td, "e1"))
+    with open(os.path.join(td, "e1", "gear_dk.h"), encoding="utf-8") as f:
+        e1_hdr = f.read()
     need("E0 control: dk emit --config MAIN= passes and the model is not empty", r.returncode == 0
-         and "constexpr int nConfigs = 1" in open(os.path.join(td, "e1", "gear_dk.h"), encoding="utf-8").read(), "negative control", r.stdout + r.stderr)
+         and "constexpr int nConfigs = 1" in e1_hdr, "negative control", r.stdout + r.stderr)
 
     # A: audit-4b must refuse an Oracle that lacks an unmodelled part (a MUTE relay to ground here) -------------------------------------------------
     wv = os.path.join(td, "prod.wav")
@@ -114,11 +119,20 @@ try:
     # V: check, VERIFIED without a curve channel ----------------------------------------------------------------------------------------------------
     def proj(tag, net, lib):
         P = os.path.join(td, "P_" + tag); os.makedirs(P); run(P, "init", P, "--name", "T", "--code", "T01")
-        open(os.path.join(P, "netlist", "T.net"), "w").write(net); open(os.path.join(P, "spice", "models.lib"), "w").write(lib)
+        with open(os.path.join(P, "netlist", "T.net"), "w") as f:
+            f.write(net)
+        with open(os.path.join(P, "spice", "models.lib"), "w") as f:
+            f.write(lib)
         # the drawing the wiring was read from: without one `check` warns (schematic_gate), and V0 below allows no WARN at all
-        open(os.path.join(P, "sources", "drawing.txt"), "w").write("schematic of T\n"); run(P, "sources", "add", "sch_t", "sources/drawing.txt", "--page", "1", "--drawing")
-        dp = os.path.join(P, "DECISIONS.md"); d = open(dp, encoding="utf-8").read(); d = re.sub(r"(?m)^- schematic:.*$", "- schematic: sch_t", d)
-        open(dp, "w", encoding="utf-8").write(d if "- schematic: sch_t" in d else d.replace("## Gate\n", "## Gate\n- schematic: sch_t\n", 1))
+        with open(os.path.join(P, "sources", "drawing.txt"), "w") as f:
+            f.write("schematic of T\n")
+        run(P, "sources", "add", "sch_t", "sources/drawing.txt", "--page", "1", "--drawing")
+        dp = os.path.join(P, "DECISIONS.md")
+        with open(dp, encoding="utf-8") as f:
+            d = f.read()
+        d = re.sub(r"(?m)^- schematic:.*$", "- schematic: sch_t", d)
+        with open(dp, "w", encoding="utf-8") as f:
+            f.write(d if "- schematic: sch_t" in d else d.replace("## Gate\n", "## Gate\n- schematic: sch_t\n", 1))
         run(P, "lock", "netlist/T.net", "--root", "."); return P
     opto_net = ".section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR0 R 1k 1=IN 2=0V\nU1 OPTO VTL5C3 CP=LED CN=0V A=OUT B=0V\nR2 R 1k 1=LED 2=0V\nR3 R 1k 1=LED 2=IN\nRL R 100k 1=OUT 2=0V\n"
     opto_lib = lambda st, src: f'* gmk: {st} src={src} range="t"\n.MODEL VTL5C3 OPTO (IS_LED=1e-12 N_LED=2.0 R_LED=100 I_REF=0.01 R_DARK=1e6 R_ON=200 GAMMA=1.0 TAU_A=0.005 TAU_R=0.050)\n'
@@ -127,12 +141,18 @@ try:
          "OPTO is now in CURVE_TYPES: VERIFIED OPTO must require evidence/curve_VTL5C3.txt", o)
     P = proj("unv", opto_net, opto_lib("UNVERIFIED", "ds_pe_vtl5c3")); r = run(P, "check", "--root", "."); o = r.stdout
     need("V0 control: UNVERIFIED OPTO -> no verified FAIL or WARN", not any(l.startswith("verified") and ("FAIL" in l or "WARN" in l) for l in o.splitlines()) and "WARN" not in o, "negative control", o)
+    opamp_net = ".section MAIN 1\nR0 R 1k 1=IN 2=0V\nRVP R 10k 1=V+ 2=0V\nRVM R 10k 1=V- 2=0V\nRIN R 10k 1=IN 2=FB\nRF R 100k 1=FB 2=VO\nU1 NE5534 NE5534 6=VO 3=0V 2=FB 7=V+ 4=V-\nRL R 10k 1=VO 2=0V\n"
+    opamp_lib = lambda st, src: f'* gmk: {st} src={src} range="t"\n.MODEL NE5534 OPAMP (A0=1e5 GBW=10e6 VHR=2.0)\n'
+    P = proj("opamp_ver", opamp_net, opamp_lib("VERIFIED", "ti_ne5534_slos070d")); r = run(P, "check", "--root", "."); o = r.stdout
+    need("V2 check: VERIFIED OPAMP without curve evidence -> verified FAIL naming NE5534", r.returncode != 0 and any(l.startswith("verified") and "FAIL" in l and "NE5534" in l for l in o.splitlines()),
+         "OPAMP is now in CURVE_TYPES: VERIFIED OPAMP must require evidence/curve_NE5534.txt", o)
+    P = proj("opamp_unv", opamp_net, opamp_lib("UNVERIFIED", "ti_ne5534_slos070d")); r = run(P, "check", "--root", "."); o = r.stdout
+    need("V3 control: UNVERIFIED OPAMP -> no verified FAIL or WARN", not any(l.startswith("verified") and ("FAIL" in l or "WARN" in l) for l in o.splitlines()) and "WARN" not in o, "negative control", o)
 
     # M: MOSFET is now modelled in dk (Wave 3) -------------------------------------------------------------------------------------------------------
     mos = w("mos.net", ".section MAIN 1\nRIN R 1k 1=IN 2=G\nRG R 1M 1=G 2=0V\nM1 NMOS MOK D=D G=G S=S\nRD R 4k7 1=VCC 2=D\nRS R 1k 1=S 2=0V\nRL R 10k 1=D 2=0V\n")
     (_, rc_d, o_d), (_, rc_s, o_s) = both(mos)
-    need("M1 MOSFET in spice -> WARN spice-only (rc 0: ngspice does simulate it)", rc_s == 0 and "WARN" in o_s and "M1" in o_s and "spice-only" in o_s,
-         "ran with only `models not VERIFIED`: nothing said dk/C++/curve-check do not exist for this class", o_s)
+    need("M1 MOSFET in spice -> no spice-only WARN (dk, C++ and curve-check have the class)", rc_s == 0 and "spice-only" not in o_s, "the note was older than kind 11", o_s)
     need("M2 MOSFET in dk -> PASS op converged (Wave 3 MOSFET kind==11)", rc_d == 0 and "op converged" in o_d, "Wave 3 dk MOSFET support", o_d)
 
     # O: op-amp with no model in the lib ------------------------------------------------------------------------------------------------------------

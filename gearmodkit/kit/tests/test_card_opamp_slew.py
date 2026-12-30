@@ -22,10 +22,14 @@ def main():
         with tempfile.TemporaryDirectory() as td:
             j = lambda f: os.path.join(td, f)
             pins = '1=OUT 2=OUT 3=IN 4=V- 5=0V 6=0V 7=NC 8=V+' if n != 'NE5534' else '2=OUT 3=IN 4=V- 6=OUT 7=V+'
-            open(j('f.net'), 'w').write(f'.section MAIN 1\nU1 {n} {n} {pins}\nR1 R 100k 1=OUT 2=0V\n'); open(j('m.tsv'), 'w').write('V+\t-\trails\tt\t15\nV-\t-\trails\tt\t-15\n')
+            with open(j('f.net'), 'w') as f:
+                f.write(f'.section MAIN 1\nU1 {n} {n} {pins}\nR1 R 100k 1=OUT 2=0V\n')
+            with open(j('m.tsv'), 'w') as f:
+                f.write('V+\t-\trails\tt\t15\nV-\t-\trails\tt\t-15\n')
             q = subprocess.run([sys.executable, '-I', GMK, 'spice', 'deck', j('f.net'), '--models', LIB, '--map', j('m.tsv')], capture_output=True, text=True, encoding='utf-8')
             deck = re.sub(r'(?im)^\.end\s*$', '', q.stdout)
-            open(j('t.cir'), 'w').write(f'* slew\n{deck}\nVSTEP IN 0 PULSE(-5 5 1u 10n 10n 1 2)\n.control\ntran 5n 8u 0 5n\nwrdata w.data v(OUT)\n.endc\n.end\n')
+            with open(j('t.cir'), 'w') as f:
+                f.write(f'* slew\n{deck}\nVSTEP IN 0 PULSE(-5 5 1u 10n 10n 1 2)\n.control\ntran 5n 8u 0 5n\nwrdata w.data v(OUT)\n.endc\n.end\n')
             r = subprocess.run(['ngspice', '-b', 't.cir'], capture_output=True, text=True, timeout=120, cwd=td)
             if not os.path.exists(j('w.data')): say(False, f'{n} ngspice: ' + (q.stderr + r.stdout + r.stderr)[-500:]); continue
             w = np.loadtxt(j('w.data')); m = (w[:, 1] > -2) & (w[:, 1] < 2); s = float(np.polyfit(w[m, 0], w[m, 1], 1)[0])

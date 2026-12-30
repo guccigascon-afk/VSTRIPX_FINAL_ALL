@@ -8,7 +8,9 @@ import tempfile
 import unittest
 import warnings
 
-TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
+KIT_DIR = Path(__file__).resolve().parents[1]
+RD_DIR = KIT_DIR.parent / "rd"
+TOOLS_DIR = KIT_DIR / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
@@ -25,6 +27,8 @@ TARGET_FILES = (
     TOOLS_DIR / "gmk" / "study.py",
     TOOLS_DIR / "gmk" / "tablegen.py",
     TOOLS_DIR / "gmk" / "ear.py",
+    TOOLS_DIR / "gmk" / "gate" / "commands.py",
+    TOOLS_DIR / "gmk" / "anchor.py",
 )
 
 
@@ -57,6 +61,36 @@ def _find_bare_opens(path: Path) -> list[tuple[int, str]]:
         if id(node) not in managed_calls:
             bare.append((node.lineno, name))
     return sorted(bare)
+
+
+# Shrink-only ratchet baseline tightened to 0 on e772a0816a0886cc73899b60e0f239519ba3c768 (W24-T1a).
+# All Python files under gearmodkit/kit/ must have strictly 0 bare open()/io.open() calls.
+_LEGACY_BARE_OPEN_CAPS: dict[str, int] = {}
+
+
+def _check_bare_open_ratchet(
+    root_dir: Path, caps: dict[str, int], key_prefix: str
+) -> list[str]:
+    """Scan all .py files under root_dir and return ratchet violations."""
+    violations: list[str] = []
+    for path in sorted(root_dir.rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        hits = _find_bare_opens(path)
+        if not hits:
+            continue
+        key = f"{key_prefix}{path.relative_to(root_dir).as_posix()}"
+        cap = caps.get(key, 0)
+        if len(hits) > cap:
+            if key in caps:
+                violations.append(
+                    f"{key}: {len(hits)} bare open() call(s) exceeds legacy cap {cap}: {hits}"
+                )
+            else:
+                violations.append(
+                    f"{key}: {len(hits)} bare open() call(s) (not in legacy caps, cap 0): {hits}"
+                )
+    return violations
 
 
 class TestNoUnclosedFiles(unittest.TestCase):
@@ -108,9 +142,18 @@ class TestNoUnclosedFiles(unittest.TestCase):
         hits = _find_bare_opens(TOOLS_DIR / "gmk" / "ear.py")
         self.assertEqual(hits, [], f"Bare open() calls in gmk/ear.py: {hits}")
 
+    def test_no_bare_open_calls_in_gate_commands(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "gate" / "commands.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/gate/commands.py: {hits}")
+
+    def test_no_bare_open_calls_in_anchor(self) -> None:
+        hits = _find_bare_opens(TOOLS_DIR / "gmk" / "anchor.py")
+        self.assertEqual(hits, [], f"Bare open() calls in gmk/anchor.py: {hits}")
+
     def test_runtime_read_helpers_emit_no_resource_warning(self) -> None:
         import dk_engine
-        from gmk import audit, core, ear, inputs, spice, study
+        from gmk import anchor, audit, core, ear, inputs, spice, study
+        from gmk.gate import commands as gate_commands
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -164,6 +207,22 @@ class TestNoUnclosedFiles(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            targets_tsv = root / "targets.tsv"
+            targets_tsv.write_text(
+                "# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n"
+                "T1\tfr_db\tholdout\tf=1000\t-\t0.0\t0.5\tS1\tap_bench\ttest\n",
+                encoding="utf-8",
+            )
+
+            (root / "CMakeLists.txt").write_text(
+                "juce_add_plugin(TestPlugin)\n",
+                encoding="utf-8",
+            )
+            (trace_dir / "pluginval.txt").write_text(
+                "strictness level: 10\nSUCCESS\n",
+                encoding="utf-8",
+            )
+
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always", ResourceWarning)
 
@@ -202,6 +261,13 @@ class TestNoUnclosedFiles(unittest.TestCase):
                 self.assertEqual(audit.bridge_vfs(str(root)), (2.0, 0.5))
                 self.assertEqual(audit.product_controls(str(root)), (["gain"], ["default"]))
 
+                t_rows, t_errs = anchor.parse_targets(str(targets_tsv), str(root))
+                self.assertEqual(t_errs, [])
+                self.assertEqual(len(t_rows), 1)
+
+                pv_errs = gate_commands._plugin_pluginval_errs(str(root))
+                self.assertIsInstance(pv_errs, list)
+
                 gc.collect()
 
             rw = [w for w in caught if issubclass(w.category, ResourceWarning)]
@@ -210,6 +276,73 @@ class TestNoUnclosedFiles(unittest.TestCase):
                 [],
                 f"Unexpected ResourceWarning(s): {[str(w.message) for w in rw]}",
             )
+
+
+    def test_bare_open_ratchet_in_kit(self) -> None:
+        violations = _check_bare_open_ratchet(
+            KIT_DIR, _LEGACY_BARE_OPEN_CAPS, "gearmodkit/kit/"
+        )
+        self.assertEqual(
+            violations,
+            [],
+            "Bare open()/io.open() ratchet violation(s) in gearmodkit/kit/:\n"
+            + "\n".join(violations),
+        )
+
+    def test_no_bare_open_in_rd(self) -> None:
+        if not RD_DIR.is_dir():
+            self.skipTest("gearmodkit/rd directory not present (slim package)")
+        violations = _check_bare_open_ratchet(RD_DIR, {}, "gearmodkit/rd/")
+        self.assertEqual(
+            violations,
+            [],
+            "Bare open()/io.open() violation(s) in gearmodkit/rd/:\n"
+            + "\n".join(violations),
+        )
+
+    def test_ratchet_catches_new_bare_open_in_clean_file(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "new_mod.py").write_text(
+                "def f(p):\n    return open(p).read()\n",
+                encoding="utf-8",
+            )
+            violations = _check_bare_open_ratchet(root, {}, "gearmodkit/kit/")
+            self.assertEqual(len(violations), 1)
+            self.assertIn("new_mod.py", violations[0])
+            self.assertIn("cap 0", violations[0])
+
+    def test_ratchet_catches_exceeding_legacy_cap(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "legacy.py").write_text(
+                "a = open('1')\nb = open('2')\n",
+                encoding="utf-8",
+            )
+            # count <= cap passes
+            self.assertEqual(
+                _check_bare_open_ratchet(
+                    root, {"gearmodkit/kit/legacy.py": 2}, "gearmodkit/kit/"
+                ),
+                [],
+            )
+            # count > cap fails
+            violations = _check_bare_open_ratchet(
+                root, {"gearmodkit/kit/legacy.py": 1}, "gearmodkit/kit/"
+            )
+            self.assertEqual(len(violations), 1)
+            self.assertIn("exceeds legacy cap 1", violations[0])
+
+    def test_ratchet_catches_bare_io_open(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "io_mod.py").write_text(
+                "import io\ndef f(p):\n    return io.open(p).read()\n",
+                encoding="utf-8",
+            )
+            violations = _check_bare_open_ratchet(root, {}, "gearmodkit/rd/")
+            self.assertEqual(len(violations), 1)
+            self.assertIn("io.open", violations[0])
 
 
 if __name__ == "__main__":

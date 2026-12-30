@@ -1,3 +1,5 @@
+> [HISTORICAL 07/12 — SUPERSEDED; các bản vá zener/DK đã tích hợp lên cây kit hiện hành]
+
 # L43 — kết quả dở dang (07/12 ~10:55). CHƯA áp patch nào lên cây kit; patch chưa qua selftest.
 ## Kết luận đo được
 1. H2 Oracle (-56,9 dBc @-10 dBu) sinh tại node SAT_CLAMP (probe_h2.py: DRIVE/PREEMP sạch < -150 dBc). KHÔNG phải hành vi máy.

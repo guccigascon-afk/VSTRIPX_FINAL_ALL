@@ -206,15 +206,19 @@ def main():
                 fails += 1
 
         mp = os.path.join(td, "sync_map.tsv")
-        open(mp, "w", encoding="utf-8").write(SYNC_MAP)
+        with open(mp, "w", encoding="utf-8") as f:
+            f.write(SYNC_MAP)
         lib_m = os.path.join(td, "matched.lib")
-        open(lib_m, "w", encoding="utf-8").write(LIB_MATCHED)
+        with open(lib_m, "w", encoding="utf-8") as f:
+            f.write(LIB_MATCHED)
         lib_mu = os.path.join(td, "mismatch_mu.lib")
-        open(lib_mu, "w", encoding="utf-8").write(LIB_MISMATCH_MU)
+        with open(lib_mu, "w", encoding="utf-8") as f:
+            f.write(LIB_MISMATCH_MU)
 
         # (a) Symmetric dual parallel triodes + live output pot
         net_sym = os.path.join(td, "sym.net")
-        open(net_sym, "w", encoding="utf-8").write(make_net())
+        with open(net_sym, "w", encoding="utf-8") as f:
+            f.write(make_net())
 
         dir_fold = os.path.join(td, "fold")
         dir_unfold = os.path.join(td, "unfold")
@@ -224,7 +228,11 @@ def main():
             "--name", "folded", "--outdir", dir_fold,
         ])
         check("(a) emit folded rc==0", r_f.returncode == 0, r_f.stderr.strip()[-200:])
-        hdr_f = open(os.path.join(dir_fold, "folded_dk.h"), encoding="utf-8").read() if r_f.returncode == 0 else ""
+        if r_f.returncode == 0:
+            with open(os.path.join(dir_fold, "folded_dk.h"), encoding="utf-8") as f:
+                hdr_f = f.read()
+        else:
+            hdr_f = ""
         nv_f = parse_nv(hdr_f) if hdr_f else -1
         check("(a) default folds nv 4 -> 2", nv_f == 2, f"(got nv={nv_f})")
         has_sym_note = "sym-fold:" in hdr_f or "sym-fold:" in (r_f.stdout + r_f.stderr)
@@ -241,7 +249,11 @@ def main():
             "--name", "unfolded", "--outdir", dir_unfold, "--no-sym-fold",
         ])
         check("(f) emit --no-sym-fold rc==0", r_u.returncode == 0, r_u.stderr.strip()[-200:])
-        hdr_u = open(os.path.join(dir_unfold, "unfolded_dk.h"), encoding="utf-8").read() if r_u.returncode == 0 else ""
+        if r_u.returncode == 0:
+            with open(os.path.join(dir_unfold, "unfolded_dk.h"), encoding="utf-8") as f:
+                hdr_u = f.read()
+        else:
+            hdr_u = ""
         nv_u = parse_nv(hdr_u) if hdr_u else -1
         check("(f) --no-sym-fold keeps nv == 4", nv_u == 4, f"(got nv={nv_u})")
 
@@ -249,7 +261,8 @@ def main():
         if r_f.returncode == 0 and r_u.returncode == 0:
             h_src = os.path.join(td, "harness.cpp")
             h_bin = os.path.join(td, "harness")
-            open(h_src, "w", encoding="utf-8").write(CPP_HARNESS)
+            with open(h_src, "w", encoding="utf-8") as f:
+                f.write(CPP_HARNESS)
             comp = subprocess.run(
                 [CC, "-O2", "-std=c++17", "-I", dir_fold, "-I", dir_unfold, h_src, "-o", h_bin],
                 capture_output=True, text=True, timeout=120,
@@ -282,70 +295,91 @@ def main():
 
         # (c) Negative control 1: mismatched MU (+1%)
         net_mu = os.path.join(td, "mismatch_mu.net")
-        open(net_mu, "w", encoding="utf-8").write(make_net(val_v1="T_A", val_v2="T_B"))
+        with open(net_mu, "w", encoding="utf-8") as f:
+            f.write(make_net(val_v1="T_A", val_v2="T_B"))
         dir_mu = os.path.join(td, "dir_mu")
         r_mu = run_gmk([
             "dk", "emit", net_mu, "--models", lib_mu, "--map", mp,
             "--in", "IN", "--out", "OUT", "--config", "MAIN=",
             "--name", "neg_mu", "--outdir", dir_mu,
         ])
-        nv_mu = parse_nv(open(os.path.join(dir_mu, "neg_mu_dk.h"), encoding="utf-8").read()) if r_mu.returncode == 0 else -1
+        if r_mu.returncode == 0:
+            with open(os.path.join(dir_mu, "neg_mu_dk.h"), encoding="utf-8") as f:
+                nv_mu = parse_nv(f.read())
+        else:
+            nv_mu = -1
         check("(c) neg control: +1% MU mismatch keeps nv == 4", r_mu.returncode == 0 and nv_mu == 4, f"(got nv={nv_mu})")
 
         # (d) Negative control 2: asymmetric grid stoppers (1k vs 2k)
         net_rg = os.path.join(td, "asym_rg.net")
-        open(net_rg, "w", encoding="utf-8").write(make_net(rg1="1k", rg2="2k"))
+        with open(net_rg, "w", encoding="utf-8") as f:
+            f.write(make_net(rg1="1k", rg2="2k"))
         dir_rg = os.path.join(td, "dir_rg")
         r_rg = run_gmk([
             "dk", "emit", net_rg, "--models", lib_m, "--map", mp,
             "--in", "IN", "--out", "OUT", "--config", "MAIN=",
             "--name", "neg_rg", "--outdir", dir_rg,
         ])
-        nv_rg = parse_nv(open(os.path.join(dir_rg, "neg_rg_dk.h"), encoding="utf-8").read()) if r_rg.returncode == 0 else -1
+        if r_rg.returncode == 0:
+            with open(os.path.join(dir_rg, "neg_rg_dk.h"), encoding="utf-8") as f:
+                nv_rg = parse_nv(f.read())
+        else:
+            nv_rg = -1
         check("(d) neg control: 1k vs 2k grid stoppers keep nv == 4", r_rg.returncode == 0 and nv_rg == 4, f"(got nv={nv_rg})")
 
         # (e) Negative control 3: live pot touching only one tube
         net_pot = os.path.join(td, "asym_pot.net")
-        open(net_pot, "w", encoding="utf-8").write(make_net(pot_mode="asym_grid"))
+        with open(net_pot, "w", encoding="utf-8") as f:
+            f.write(make_net(pot_mode="asym_grid"))
         dir_pot = os.path.join(td, "dir_pot")
         r_pot = run_gmk([
             "dk", "emit", net_pot, "--models", lib_m, "--map", mp,
             "--in", "IN", "--out", "OUT", "--config", "MAIN=",
             "--name", "neg_pot", "--outdir", dir_pot,
         ])
-        nv_pot = parse_nv(open(os.path.join(dir_pot, "neg_pot_dk.h"), encoding="utf-8").read()) if r_pot.returncode == 0 else -1
+        if r_pot.returncode == 0:
+            with open(os.path.join(dir_pot, "neg_pot_dk.h"), encoding="utf-8") as f:
+                nv_pot = parse_nv(f.read())
+        else:
+            nv_pot = -1
         check("(e) neg control: live pot on V1 grid only keeps nv == 4", r_pot.returncode == 0 and nv_pot == 4, f"(got nv={nv_pot})")
 
         # (g) Negative control 5: asymmetric capacitor (identical at DC, differs at AC!)
         net_cap = os.path.join(td, "asym_cap.net")
-        open(net_cap, "w", encoding="utf-8").write(make_net(extra="CG1 C 100p 1=G1 2=0V"))
+        with open(net_cap, "w", encoding="utf-8") as f:
+            f.write(make_net(extra="CG1 C 100p 1=G1 2=0V"))
         dir_cap = os.path.join(td, "dir_cap")
         r_cap = run_gmk([
             "dk", "emit", net_cap, "--models", lib_m, "--map", mp,
             "--in", "IN", "--out", "OUT", "--config", "MAIN=",
             "--name", "neg_cap", "--outdir", dir_cap,
         ])
-        nv_cap = parse_nv(open(os.path.join(dir_cap, "neg_cap_dk.h"), encoding="utf-8").read()) if r_cap.returncode == 0 else -1
+        if r_cap.returncode == 0:
+            with open(os.path.join(dir_cap, "neg_cap_dk.h"), encoding="utf-8") as f:
+                nv_cap = parse_nv(f.read())
+        else:
+            nv_cap = -1
         check("(g) neg control: asymmetric cap (same DC, diff AC) keeps nv == 4", r_cap.returncode == 0 and nv_cap == 4, f"(got nv={nv_cap})")
 
         # (h) dk partition symmetry fold + --no-sym-fold
         net_part = os.path.join(td, "part.net")
-        open(net_part, "w", encoding="utf-8").write(
-            ".section MAIN 1\n"
-            "RPRE R 10k 1=IN 2=MID\n"
-            "CPRE C 100n 1=MID 2=G\n"
-            "RG R 470k 1=G 2=0V\n"
-            "RG1 R 1k 1=G 2=G1\n"
-            "RG2 R 1k 1=G 2=G2\n"
-            "V1 TRIODE T_A P=PL G=G1 K=KA\n"
-            "V2 TRIODE T_A P=PL G=G2 K=KA\n"
-            "RP R 47k 1=VP 2=PL\n"
-            "RK R 1k 1=KA 2=0V\n"
-            "CK C 22u 1=KA 2=0V\n"
-            "COUT C 100n 1=PL 2=PO\n"
-            "PVOL POT 100k HI=PO W=OUT LO=0V\n"
-            "RLOAD R 1M 1=OUT 2=0V\n"
-        )
+        with open(net_part, "w", encoding="utf-8") as f:
+            f.write(
+                ".section MAIN 1\n"
+                "RPRE R 10k 1=IN 2=MID\n"
+                "CPRE C 100n 1=MID 2=G\n"
+                "RG R 470k 1=G 2=0V\n"
+                "RG1 R 1k 1=G 2=G1\n"
+                "RG2 R 1k 1=G 2=G2\n"
+                "V1 TRIODE T_A P=PL G=G1 K=KA\n"
+                "V2 TRIODE T_A P=PL G=G2 K=KA\n"
+                "RP R 47k 1=VP 2=PL\n"
+                "RK R 1k 1=KA 2=0V\n"
+                "CK C 22u 1=KA 2=0V\n"
+                "COUT C 100n 1=PL 2=PO\n"
+                "PVOL POT 100k HI=PO W=OUT LO=0V\n"
+                "RLOAD R 1M 1=OUT 2=0V\n"
+            )
         dir_pf = os.path.join(td, "part_fold")
         dir_pu = os.path.join(td, "part_unfold")
         r_pf = run_gmk([
@@ -353,14 +387,22 @@ def main():
             "--in", "IN", "--out", "OUT", "--cut", "MID", "--cut-check", "off",
             "--config", "MAIN=", "--name", "pfold", "--outdir", dir_pf,
         ])
-        nv_pf = parse_nv(open(os.path.join(dir_pf, "pfold_dk.h"), encoding="utf-8").read()) if r_pf.returncode == 0 else -1
+        if r_pf.returncode == 0:
+            with open(os.path.join(dir_pf, "pfold_dk.h"), encoding="utf-8") as f:
+                nv_pf = parse_nv(f.read())
+        else:
+            nv_pf = -1
         check("(h) partition default folds nv 4 -> 2", r_pf.returncode == 0 and nv_pf == 2, f"(rc={r_pf.returncode} nv={nv_pf})")
         r_pu = run_gmk([
             "dk", "partition", net_part, "--models", lib_m, "--map", mp,
             "--in", "IN", "--out", "OUT", "--cut", "MID", "--cut-check", "off",
             "--config", "MAIN=", "--name", "punfold", "--outdir", dir_pu, "--no-sym-fold",
         ])
-        nv_pu = parse_nv(open(os.path.join(dir_pu, "punfold_dk.h"), encoding="utf-8").read()) if r_pu.returncode == 0 else -1
+        if r_pu.returncode == 0:
+            with open(os.path.join(dir_pu, "punfold_dk.h"), encoding="utf-8") as f:
+                nv_pu = parse_nv(f.read())
+        else:
+            nv_pu = -1
         check("(h) partition --no-sym-fold keeps nv == 4", r_pu.returncode == 0 and nv_pu == 4, f"(rc={r_pu.returncode} nv={nv_pu})")
 
     finally:

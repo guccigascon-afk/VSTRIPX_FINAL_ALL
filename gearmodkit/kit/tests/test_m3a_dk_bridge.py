@@ -101,7 +101,8 @@ class TestIsothermalDiode(unittest.TestCase):
             out_dir = os.path.join(td, 'out')
             opt = _base_opt(lib, **{'--outdir': out_dir, '--temp': '85'})
             dk_emit(net, opt)
-            hdr = open(os.path.join(out_dir, 'tmod_dk.h'), encoding='utf-8').read()
+            with open(os.path.join(out_dir, 'tmod_dk.h'), encoding='utf-8') as f:
+                hdr = f.read()
             pv_emit = _extract_dev_pv(hdr, 0)
 
             S = dk_setup(net, opt)
@@ -187,7 +188,8 @@ class TestInnerStepsAndOspick(unittest.TestCase):
             dsp = os.path.join(td, 'dsp')
             src = _write_comp_base(dsp)
             dk_bridge(net, _base_opt(lib, **{'--outdir': dsp, '--os': '2', '--os-max': '2', '--inner-steps': '3'}))
-            cm = open(os.path.join(src, 'CompModel.h'), encoding='utf-8').read()
+            with open(os.path.join(src, 'CompModel.h'), encoding='utf-8') as f:
+                cm = f.read()
             self.assertIn('gmkdk::InnerSteps', cm)
             self.assertIn('kInnerSteps = 3', cm)
             self.assertIn('ch[size_t(k)].steps = kInnerSteps;', cm)
@@ -235,15 +237,18 @@ class TestStereoLinkAndConfigTail(unittest.TestCase):
             dsp_off = os.path.join(td, 'dsp_off')
             src_off = _write_comp_base(dsp_off)
             dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_off, '--os': '4'}))
-            cm_off = open(os.path.join(src_off, 'CompModel.h'), encoding='utf-8').read()
+            with open(os.path.join(src_off, 'CompModel.h'), encoding='utf-8') as f:
+                cm_off = f.read()
             self.assertNotIn('GMK_DK_BRIDGE_SC', cm_off)
             self.assertNotIn('setEc(', cm_off)
 
             dsp_on = os.path.join(td, 'dsp_on')
             src_on = _write_comp_base(dsp_on)
             dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_on, '--os': '4', '--stereo-link': '1'}))
-            cm_on = open(os.path.join(src_on, 'CompModel.h'), encoding='utf-8').read()
-            hdr_on = open(os.path.join(src_on, 'tmod_dk.h'), encoding='utf-8').read()
+            with open(os.path.join(src_on, 'CompModel.h'), encoding='utf-8') as f:
+                cm_on = f.read()
+            with open(os.path.join(src_on, 'tmod_dk.h'), encoding='utf-8') as f:
+                hdr_on = f.read()
             self.assertIn('#define GMK_DK_BRIDGE_SC 1', cm_on)
             self.assertIn('SidechainDetector sc_;', cm_on)
             self.assertIn('m0.setEc(ec); m1.setEc(ec);', cm_on)
@@ -279,7 +284,8 @@ class TestStereoLinkAndConfigTail(unittest.TestCase):
             dsp_none = os.path.join(td, 'dsp_none')
             src_none = _write_comp_base(dsp_none)
             dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_none, '--os': '4', '--stereo-link': '1', '--stereo-link-det': 'none'}))
-            cm_none = open(os.path.join(src_none, 'CompModel.h'), encoding='utf-8').read()
+            with open(os.path.join(src_none, 'CompModel.h'), encoding='utf-8') as f:
+                cm_none = f.read()
             self.assertIn('#define GMK_DK_BRIDGE_SC 1', cm_none)
             self.assertNotIn('SidechainDetector', cm_none)
             self.assertNotIn('sc_.', cm_none)
@@ -395,7 +401,8 @@ class TestOptoDualTauAndMosfet(unittest.TestCase):
             out_dir = os.path.join(td, 'out')
             opt = _base_opt(lib, **{'--outdir': out_dir})
             dk_emit(net, opt)
-            hdr = open(os.path.join(out_dir, 'tmod_dk.h'), encoding='utf-8').read()
+            with open(os.path.join(out_dir, 'tmod_dk.h'), encoding='utf-8') as f:
+                hdr = f.read()
             pv_emit = _extract_dev_pv(hdr, 6)
 
             S = dk_setup(net, opt)
@@ -433,7 +440,8 @@ class TestOptoDualTauAndMosfet(unittest.TestCase):
             out_dir = os.path.join(td, 'out')
             opt = _base_opt(lib, **{'--outdir': out_dir})
             dk_emit(net, opt)
-            hdr = open(os.path.join(out_dir, 'tmod_dk.h'), encoding='utf-8').read()
+            with open(os.path.join(out_dir, 'tmod_dk.h'), encoding='utf-8') as f:
+                hdr = f.read()
             pv_emit = _extract_dev_pv(hdr, 11)
             S = dk_setup(net, opt)
             expr, _, _, _, _ = _config_cpp_literal('MAIN', S, {}, [], [], [])
@@ -474,7 +482,8 @@ class TestOptoDualTauAndMosfet(unittest.TestCase):
 class TestDkEngineLine144Guard(unittest.TestCase):
     def test_line_144_unchanged(self):
         path = os.path.join(TOOLS, 'dk_engine.py')
-        lines = open(path, encoding='utf-8').read().splitlines()
+        with open(path, encoding='utf-8') as f:
+            lines = f.read().splitlines()
         self.assertEqual(lines[143].strip(), 'd = unit(ix(out[0])) - unit(ix(out[1]))')
 
 
@@ -498,7 +507,8 @@ class TestKitHardeningPreflight(unittest.TestCase):
             dsp = os.path.join(td, 'dsp')
             src = _write_comp_base(dsp)
             dk_bridge(net, _base_opt(lib, **{'--outdir': dsp, '--os': '8', '--stereo-link': '1'}))
-            cm = open(os.path.join(src, 'CompModel.h'), encoding='utf-8').read()
+            with open(os.path.join(src, 'CompModel.h'), encoding='utf-8') as f:
+                cm = f.read()
             self.assertIn('scUp1', cm)
             self.assertIn('scUp2', cm)
             self.assertIn('scWas_', cm)
@@ -509,7 +519,8 @@ class TestKitHardeningPreflight(unittest.TestCase):
             dsp_off = os.path.join(td, 'dsp_off')
             src_off = _write_comp_base(dsp_off)
             dk_bridge(net, _base_opt(lib, **{'--outdir': dsp_off, '--os': '8'}))
-            cm_off = open(os.path.join(src_off, 'CompModel.h'), encoding='utf-8').read()
+            with open(os.path.join(src_off, 'CompModel.h'), encoding='utf-8') as f:
+                cm_off = f.read()
             self.assertNotIn('scUp1', cm_off)
             self.assertNotIn('scWas_', cm_off)
 
@@ -519,7 +530,8 @@ class TestKitHardeningPreflight(unittest.TestCase):
             dsp = os.path.join(td, 'dsp')
             src = _write_comp_base(dsp)
             dk_bridge(net, _base_opt(lib, **{'--outdir': dsp, '--os': '4'}))
-            cm = open(os.path.join(src, 'CompModel.h'), encoding='utf-8').read()
+            with open(os.path.join(src, 'CompModel.h'), encoding='utf-8') as f:
+                cm = f.read()
             self.assertIn('refreshRestGain_(', cm)
             self.assertIn('restGainDirty_', cm)
             # Ensure smoothPots never calls recomputeDC()
@@ -533,7 +545,8 @@ class TestKitHardeningPreflight(unittest.TestCase):
             dsp = os.path.join(td, 'dsp')
             src = _write_comp_base(dsp)
             dk_bridge(net, _base_opt(lib, **{'--outdir': dsp, '--os': '4', '--os-max': '8'}))
-            cm = open(os.path.join(src, 'CompModel.h'), encoding='utf-8').read()
+            with open(os.path.join(src, 'CompModel.h'), encoding='utf-8') as f:
+                cm = f.read()
             m = re.search(r'void setOversampling\(int os\) \{(.+?)\n    \}', cm, re.S)
             self.assertIsNotNone(m)
             body = m.group(1)
@@ -546,14 +559,17 @@ class TestKitHardeningPreflight(unittest.TestCase):
     def test_vdl_set_state_information_null_and_size_guards(self):
         comp_pp = os.path.join(KIT, '..', 'VDL_COMP_DSP_Base_1_0_4', 'source', 'PluginProcessor.cpp')
         sat_pp = os.path.join(KIT, '..', 'VDL_SAT_DSP_Base_1_0_0', 'source', 'PluginProcessor.cpp')
-        comp_src = open(comp_pp, encoding='utf-8').read()
-        sat_src = open(sat_pp, encoding='utf-8').read()
+        with open(comp_pp, encoding='utf-8') as f:
+            comp_src = f.read()
+        with open(sat_pp, encoding='utf-8') as f:
+            sat_src = f.read()
         self.assertIn('if(!d||n<=0)return;', comp_src.replace(' ', ''))
         self.assertIn('if(!data||n<=0)return;', sat_src.replace(' ', ''))
 
     def test_vdl_comp_callback_rt_exercises_external_sc_bus(self):
         cb_path = os.path.join(KIT, '..', 'VDL_COMP_DSP_Base_1_0_4', 'tests', 'callback_rt.cpp')
-        cb_src = open(cb_path, encoding='utf-8').read()
+        with open(cb_path, encoding='utf-8') as f:
+            cb_src = f.read()
         self.assertIn('#if !defined(GMK_DK_BRIDGE) || defined(GMK_DK_BRIDGE_SC)', cb_src)
         self.assertIn('AudioBuffer<float>', cb_src)
         self.assertIn('4,512', cb_src.replace(' ', ''))

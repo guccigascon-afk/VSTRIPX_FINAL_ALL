@@ -33,7 +33,7 @@ class TestDoctorArsenal(unittest.TestCase):
         self.assertIn('arsenal', out.lower())
         self.assertIn('vtspicer', out.lower())
         self.assertIn('(oop)', out)
-        self.assertIn('aliasingMeasurement', out)
+        self.assertNotIn('aliasingMeasurement', out)
         self.assertIn('dawdreamer', out.lower())
 
 
@@ -57,18 +57,16 @@ class TestEarFrdZmaWavToFr(unittest.TestCase):
 
     def test_read_frd_and_zma(self):
         frd_p = os.path.join(self.td, 'resp.frd')
-        open(frd_p, 'w', encoding='utf-8').write(
-            '* FRD response\n20.0 -0.5 12.0\n1000.0 0.0 0.0\n20000.0 -1.2 -35.0\n'
-        )
+        with open(frd_p, 'w', encoding='utf-8') as fh:
+            fh.write('* FRD response\n20.0 -0.5 12.0\n1000.0 0.0 0.0\n20000.0 -1.2 -35.0\n')
         f, db, ph = gmk_ear.read_frd(frd_p)
         self.assertEqual(f, [20.0, 1000.0, 20000.0])
         self.assertEqual(db, [-0.5, 0.0, -1.2])
         self.assertEqual(ph, [12.0, 0.0, -35.0])
 
         zma_p = os.path.join(self.td, 'imp.zma')
-        open(zma_p, 'w', encoding='utf-8').write(
-            '# ZMA impedance\n20 600.0 5.0\n1000 610.0 1.0\n20000 720.0 -10.0\n'
-        )
+        with open(zma_p, 'w', encoding='utf-8') as fh:
+            fh.write('# ZMA impedance\n20 600.0 5.0\n1000 610.0 1.0\n20000 720.0 -10.0\n')
         fz, zm, pz = gmk_ear.read_frd(zma_p)
         self.assertEqual(fz, [20.0, 1000.0, 20000.0])
         self.assertAlmostEqual(zm[0], 600.0)

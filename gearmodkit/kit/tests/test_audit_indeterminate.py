@@ -11,8 +11,10 @@ sys.path.insert(0, os.path.dirname(G))
 sys.path.insert(0, os.path.dirname(os.path.abspath(G))); from gmk import audit as gm
 t = tempfile.mkdtemp()
 head = '.section MAIN 1\nU1 OPA2134 OPA2134 1=OUT 2=INV 3=0V 4=V- 5=0V 6=0V 7=NC 8=V+\nR1 R 10k 1=IN 2=INV\nD1 DIODE 1N914 A=OUT K=INV\n'
-open(t + '/open.net', 'w').write('# open loop\n' + head)
-open(t + '/closed.net', 'w').write('# closed loop\n' + head + 'R2 R 10k 1=OUT 2=INV\n')
+with open(t + '/open.net', 'w') as fh:
+    fh.write('# open loop\n' + head)
+with open(t + '/closed.net', 'w') as fh:
+    fh.write('# closed loop\n' + head + 'R2 R 10k 1=OUT 2=INV\n')
 gnd = {'0V', 'GND'}
 def run(net, vinv):
     return gm.openloop_balanced(os.path.join(t, net), 'MAIN', {}, None, gnd, 'OUT', {'out': 0.0, 'inv': vinv}, {'out': -12.4, 'inv': vinv})

@@ -12,7 +12,7 @@ def parse_os_config(text, cfgs, os_f):
         k, _, v = (x.strip() for x in t.partition('='))
         if k not in names or not cfgs.count('='): sys.exit(f'FAIL dk bridge --os-config: {k!r} is no config of the product ({", ".join(names) or "it has none"})')
         if k in out: sys.exit(f'FAIL dk bridge --os-config: {k} is given twice')
-        if v not in ('2', '4', '8'): sys.exit(f'FAIL dk bridge --os-config {k}={v}: must be 2, 4 or 8')
+        if v not in ('2', '4', '6', '8'): sys.exit(f'FAIL dk bridge --os-config {k}={v}: must be 2, 4, 6 or 8')
         if int(v) > os_f: sys.exit(f'FAIL dk bridge --os-config {k}={v} is above --os {os_f}: --os is the heaviest of all configs')
         out[k] = int(v)
     got = [out.get(n, os_f) for n in names]
@@ -92,4 +92,52 @@ def per_config(h, ns_, os_cfg, names):
     sub('            fade_ = std::min(1.0, fade_ + fadeStep_);\n', '            if (warm_ > 0) --warm_; else fade_ = std::min(1.0, fade_ + fadeStep_);      // empty filters give a step: the old position plays alone until they are full\n')
     sub('    void applyPots() noexcept {', '    void nextLane() noexcept { lane_ ^= 1; warm_ = 2 * kLatencyOs; for (auto& s : lanes_[size_t(lane_)]) s.reset(); }\n    void applyPots() noexcept {')
     h, k = re.subn(r'this adapter solves the circuit at \d+x a 44\.1/48 kHz host \(--os\)', 'this adapter solves each config at its own factor (kOsCfg, --os / --os-config) of a 44.1/48 kHz host', h); assert k == 1
+    return h
+
+
+THIRD = '''// 3x step of --os 6: linear phase, 31 taps, flat within 0.001 dB to 20 kHz and -109 dB from 76 kHz at a 96 kHz lower rate. Up and down together delay 10 lower-rate samples.
+struct ThirdBand {
+    static constexpr int kN = 31, kIn = 11;
+    static constexpr float kHalf[16] = {8.78812548e-05f, 0.000350787235f, 0.000430742297f, -0.000605085483f, -0.00283334383f, -0.00339501174f, 0.00201362454f, 0.0120485265f, 0.0145474182f, -0.00434004902f, -0.0381052899f, -0.049129603f, 0.00669124336f, 0.132251446f, 0.267168517f, 0.325636392f};
+    static constexpr float tap(int k) noexcept { return k < 0 || k >= kN ? 0.0f : kHalf[k < 16 ? k : kN - 1 - k]; }
+    float xu[2 * kIn] = {}, xd[2 * kN] = {}; int pu = 0, pd = 0;      // each sample is kept twice: the newest n are always in one piece
+    void reset() noexcept { std::fill(std::begin(xu), std::end(xu), 0.0f); std::fill(std::begin(xd), std::end(xd), 0.0f); pu = pd = 0; }
+    void up(float x, float* o) noexcept {
+        pu = pu ? pu - 1 : kIn - 1; xu[pu] = xu[pu + kIn] = x;
+        for (int j = 0; j < 3; ++j) { float a = 0.0f; for (int i = 0; i < kIn; ++i) a += tap(3 * i + j) * xu[pu + i]; o[j] = 3.0f * a; }
+    }
+    float down(const float* v) noexcept {
+        push(v[0]); float a = 0.0f; for (int i = 0; i < kN; ++i) a += tap(i) * xd[pd + i];
+        push(v[1]); push(v[2]); return a;
+    }
+    void push(float x) noexcept { pd = pd ? pd - 1 : kN - 1; xd[pd] = xd[pd + kN] = x; }
+};
+'''
+
+
+def add_third(h):
+    """the text of CompModel.h -> the same with 6x (runtime 2x, then ThirdBand). Called only when a factor of the product is 6: the others keep their text.
+    A 96 kHz host solves at 3x its own rate (`once` with sub 3), a 192 kHz host at 2x: 264.6 kHz or more everywhere. Same latency as 8x: 20 samples at 2x."""
+    def sub(a, b, times=1):
+        nonlocal h
+        assert h.count(a) == times, (h.count(a), a); h = h.replace(a, b)
+    per = 'subCfg_{}' in h
+    sub('struct CompModel {\n', THIRD + 'struct CompModel {\n')
+    sub('return s == 1 ? 0 : (s == 2 ? 14 : 20); }', 'return s == 1 ? 0 : (s == 2 ? 14 : (s == 3 ? 10 : 20)); }')
+    sub('int targetOs) noexcept { int s = ', 'int targetOs) noexcept { if (targetOs == 6) return osRate > 2.2 * 96000.0 ? 1 : 3; int s = ')
+    sub('int targetOs) noexcept { return osRate > 1.1', 'int targetOs) noexcept { if (targetOs == 6) return osRate > 1.1 * 96000.0 && osRate <= 2.2 * 96000.0; return osRate > 1.1')
+    sub('kSubMax == 1) ? 16 : latencyOfInner(', 'kSubMax == 1) ? 16 : kSubMax == 3 ? 20 : latencyOfInner(')
+    sub('(os >= 8 && kOsMax >= 8) ? 8 : (', '(os >= 8 && kOsMax >= 8) ? 8 : (os >= 6 && kOsMax >= 6) ? 6 : (')
+    sub('down1{vdl::kBE}, down2{vdl::kBE};\n', 'down1{vdl::kBE}, down2{vdl::kBE};\n        ThirdBand third;\n')
+    sub('down1.reset(); down2.reset();\n', 'down1.reset(); down2.reset(); third.reset();\n')
+    if per:
+        sub('subCfg_[i] == 1 && onceAtFor(', '(subCfg_[i] == 1 || subCfg_[i] == 3) && onceAtFor(')
+        sub('            if (s1 == 4) { float a, b; s.up1', '            if (s1 == 3) s.third.up(x, u[c]);\n            if (s1 == 4) { float a, b; s.up1')
+        sub('            if (s1 >= 2) for (', '            if (s1 == 3) o = s.third.down(d);\n            if (s1 == 2 || s1 == 4) for (')
+        sub('(kLatencyOs - latencyOf(s1))', '(kLatencyOs - latencyOf(s1) * (on ? 2 : 1))')
+    else:
+        sub('once = sub == 1 && onceAtFor(', 'once = (sub == 1 || sub == 3) && onceAtFor(')
+        sub('            if (sub == 4) { float a, b; s.up1', '            if (sub == 3) s.third.up(x, u[c]);\n            if (sub == 4) { float a, b; s.up1')
+        sub('            if (sub == 4) {\n', '            if (sub == 3) y = s.third.down(v[c]);\n            if (sub == 4) {\n')
+        sub('? 16 : latencyOfInner(sub, kInnerSteps);', '? 16 : latencyOfInner(sub, kInnerSteps) * (once ? 2 : 1);')
     return h

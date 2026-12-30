@@ -88,10 +88,13 @@ def gate(p): r = subprocess.run([sys.executable, '-I', GMK, 'check', '--root', p
 def release(name, body, stamp=True, fn='evidence/hph.txt', plugin=None, at='build/MP566.vst3', old=None):
     p = os.path.join(tmp, name); shutil.copytree(FX, p)
     for d, t in ((at, plugin), ('old/MP566.vst3', old)):
-        if t is not None: os.makedirs(os.path.join(p, d)); open(os.path.join(p, d, 'x.so'), 'w').write(t)
+        if t is not None:
+            os.makedirs(os.path.join(p, d))
+            with open(os.path.join(p, d, 'x.so'), 'w') as _f: _f.write(t)
     if body is not None:
         st = subprocess.run([sys.executable, '-I', GMK, 'dsp-stamp', '--root', p], capture_output=True, text=True, encoding='utf-8').stdout if stamp else ''
-        f = os.path.join(p, *fn.split('/')); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'w', encoding='utf-8').write((st.replace('=', '=0', 1) if stamp == 'old' else st) + body)
+        f = os.path.join(p, *fn.split('/')); os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f, 'w', encoding='utf-8') as _f: _f.write((st.replace('=', '=0', 1) if stamp == 'old' else st) + body)
     return gate(p)
 try:
     from gmk.gate.validators import vst3_sha
@@ -107,7 +110,9 @@ try:
     rc, o = release('sup', bad, fn='evidence/superseded/hph.txt'); chk('superseded/ is not read', rc == 0, o)
     # a failing report of the very plugin that ships is not replaced by anything, wherever it lies
     VS = lambda p: f'# vst3 MP566.vst3 sha256 {vst3_sha(p)}\n'; pvf = lambda v: v + 'Strictness level: 10\nStarted validating: MP566.vst3\n!!! Test 1 failed\nFAILED\n'
-    q = os.path.join(tmp, 'q', 'MP566.vst3'); os.makedirs(q); open(os.path.join(q, 'x.so'), 'w').write('ships'); own, oth = VS(q), '# vst3 MP566.vst3 sha256 0123456789abcdef\n'
+    q = os.path.join(tmp, 'q', 'MP566.vst3'); os.makedirs(q)
+    with open(os.path.join(q, 'x.so'), 'w') as _f: _f.write('ships')
+    own, oth = VS(q), '# vst3 MP566.vst3 sha256 0123456789abcdef\n'
     for fn, mk in (('hph.txt', lambda v: v + bad), ('pluginval.txt', pvf), ('wrapper.txt', lambda v: '# callback_rt (rc 1)\n' + v + 'FAIL the plugin is not the engine\n=> FAIL\n')):
         rc, o = release('sh_' + fn, mk(own), fn='evidence/superseded/' + fn, plugin='ships'); chk(f'superseded/{fn} FAILs on the plugin that ships: rc 1, named', rc == 1 and f'superseded/{fn}' in o and 'that ships' in o, o)
         rc, o = release('so_' + fn, mk(oth), fn='evidence/superseded/' + fn, plugin='ships'); chk(f'superseded/{fn} of an older build: not read', 'superseded/' + fn not in o, o)
@@ -154,7 +159,8 @@ try:
     rc, o = release('nost', ev(), False); chk('report without a source stamp: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
     rc, o = release('crash', ev(rc=-6, end='FAIL hph ended with rc -6: \n=> FAIL (1)\n')); chk('hph crashed: rc 1', rc == 1 and 'evidence/hph.txt' in o, o)
     rc, o = release('other', ev(), plugin='another build'); chk('the plugin on disk is not the one tested: rc 1', rc == 1 and 'MP566.vst3' in o, o)
-    d = os.path.join(tmp, 'MP566.vst3'); os.makedirs(d); open(os.path.join(d, 'x.so'), 'w').write('this build')
+    d = os.path.join(tmp, 'MP566.vst3'); os.makedirs(d)
+    with open(os.path.join(d, 'x.so'), 'w') as _f: _f.write('this build')
     rc, o = release('same', ev().replace('0' * 16, vst3_sha(d)), plugin='this build'); chk('the plugin on disk is the one tested: rc 0', rc == 0, o)
     good = ev().replace('0' * 16, vst3_sha(d))
     rc, o = release('ren', good, plugin='changed', at='build/MP566v2.vst3'); chk('only a plugin of another name on disk: rc 1', rc == 1 and 'MP566v2.vst3' in o, o)
@@ -189,12 +195,18 @@ int main(void){m=getenv("MODE"); if(!m)m="clean"; FILE*f=fopen(getenv("BODY"),"r
  a=mallinfo2(); if(own)work(0); if(is("thread")){go=1;while(!done);} if(is("einval")){void*q;if(posix_memalign(&q,3,8)!=EINVAL)return 1;} b=mallinfo2(); work(0);
  fprintf(stderr,"bye"); if(is("hang"))sleep(60); if(is("crash"))abort(); return (int)((a.arena+b.arena)*0);}"""
 try:
-    os.makedirs(os.path.join(tmp, 'X.vst3')); open(os.path.join(tmp, 'X.vst3', 'x.so'), 'w').write('x'); body = os.path.join(tmp, 'body.txt'); open(body, 'w', encoding='utf-8').write(REAL)
+    os.makedirs(os.path.join(tmp, 'X.vst3'))
+    with open(os.path.join(tmp, 'X.vst3', 'x.so'), 'w') as _f: _f.write('x')
+    body = os.path.join(tmp, 'body.txt')
+    with open(body, 'w', encoding='utf-8') as _f: _f.write(REAL)
     rc, o = cli('X.vst3', HPH=os.path.join(tmp, 'no_such_hph'), PATH=''); chk('hph not installed: rc 3 NOT RUN', rc == 3 and 'NOT RUN' in o, o)
     if sys.platform.startswith('linux') and shutil.which('gcc'):
-        open(os.path.join(tmp, 'p.c'), 'w').write(FAKE); subprocess.run(['gcc', '-O0', '-w', '-pthread', '-o', 'hph', 'p.c'], cwd=tmp, check=True); H = {'HPH': './hph', 'BODY': body}
+        with open(os.path.join(tmp, 'p.c'), 'w') as _f: _f.write(FAKE)
+        subprocess.run(['gcc', '-O0', '-w', '-pthread', '-o', 'hph', 'p.c'], cwd=tmp, check=True); H = {'HPH': './hph', 'BODY': body}
         saved = os.path.join(tmp, 'e', 'hph.txt')
-        rc, o = cli('X.vst3', '--save', 'e/hph.txt', **H); chk('clean plugin: rc 0, evidence saved and accepted', rc == 0 and '=> PASS' in o and V(open(saved, encoding='utf-8').read(), 'h') == [], o)
+        rc, o = cli('X.vst3', '--save', 'e/hph.txt', **H)
+        with open(saved, encoding='utf-8') as _f: _saved_t = _f.read()
+        chk('clean plugin: rc 0, evidence saved and accepted', rc == 0 and '=> PASS' in o and V(_saved_t, 'h') == [], o)
         chk('clean plugin: no heap call on the process() thread', 'same thread 0, other threads 0' in o, o)
         chk('the report says what hph leaves out', 'left channel only' in o, o)
         rc, o = cli('X.vst3', '--root', 'nowhere', **H); chk('no such project: rc 2', rc == 2, o)
@@ -207,17 +219,27 @@ try:
         rc, o = cli('X.vst3', MODE='thread', **H); chk('work of another thread is told apart: rc 0', rc == 0 and 'same thread 0' in o and 'other threads 0' not in o, o)
         rc, o = cli('X.vst3', MODE='einval', **H); chk('posix_memalign still refuses a bad alignment', '(rc 0)' in o, o)
         rc, o = cli('X.vst3', MODE='nocount', **H); chk('nothing counted: rc 1', rc == 1 and 'heap' in o, o)
-        rc, o = cli('X.vst3', '--save', 'e/hph.txt', MODE='crash', **H); chk('hph crashed after a complete report: rc 1, evidence says so', rc == 1 and 'rc -6' in o and V(open(saved, encoding='utf-8').read(), 'h') != [], o)
+        rc, o = cli('X.vst3', '--save', 'e/hph.txt', MODE='crash', **H)
+        with open(saved, encoding='utf-8') as _f: _saved_t = _f.read()
+        chk('hph crashed after a complete report: rc 1, evidence says so', rc == 1 and 'rc -6' in o and V(_saved_t, 'h') != [], o)
         cli('X.vst3', '--save', 'e/hph.txt', **H); rc, o = cli('X.vst3', '--save', 'e/hph.txt', MODE='hang', GMK_TIMEOUT='1', **H)
-        chk('hph hangs: rc 1, the older PASS file is replaced', rc == 1 and 'did not finish' in o and V(open(saved, encoding='utf-8').read(), 'h') != [], o)
-        open(body, 'w', encoding='utf-8').write(ed((BLK, 'across block sizes: 1.04e0'))); rc, o = cli('X.vst3', **H); chk('delta 1.04, hph rc 0: rc 1', rc == 1 and '=> FAIL' in o, o)
-        open(body, 'w', encoding='utf-8').write(REAL); os.chmod(os.path.join(tmp, 'hph'), 0o644); rc, o = cli('X.vst3', **H); chk('hph not executable: rc 3', rc == 3 and 'Traceback' not in o, o); os.chmod(os.path.join(tmp, 'hph'), 0o755)
+        with open(saved, encoding='utf-8') as _f: _saved_t = _f.read()
+        chk('hph hangs: rc 1, the older PASS file is replaced', rc == 1 and 'did not finish' in o and V(_saved_t, 'h') != [], o)
+        with open(body, 'w', encoding='utf-8') as _f: _f.write(ed((BLK, 'across block sizes: 1.04e0')))
+        rc, o = cli('X.vst3', **H); chk('delta 1.04, hph rc 0: rc 1', rc == 1 and '=> FAIL' in o, o)
+        with open(body, 'w', encoding='utf-8') as _f: _f.write(REAL)
+        os.chmod(os.path.join(tmp, 'hph'), 0o644); rc, o = cli('X.vst3', **H); chk('hph not executable: rc 3', rc == 3 and 'Traceback' not in o, o); os.chmod(os.path.join(tmp, 'hph'), 0o755)
         p = os.path.join(tmp, 'proj'); shutil.copytree(FX, p); os.utime(os.path.join(tmp, 'X.vst3', 'x.so'), (1e9, 1e9))
         rc, o = cli('X.vst3', '--root', p, **H); chk('VST3 older than the DSP source: rc 1', rc == 1 and 'older' in o, o)
     if os.name != 'nt':
-        f = os.path.join(tmp, 'h3'); open(f, 'w').write('not a program'); os.chmod(f, 0o755); rc, o = cli('X.vst3', '--save', 'e/h3.txt', HPH=f)
-        chk('HPH is not a program: rc 1, evidence says so', rc == 1 and 'Traceback' not in o and '=> FAIL' in open(os.path.join(tmp, 'e', 'h3.txt'), encoding='utf-8').read(), o)
-        f = os.path.join(tmp, 'h2'); open(f, 'w').write('#!/bin/sh\necho "GLIBC_2.39 not found" >&2; exit 1\n'); os.chmod(f, 0o755)
+        f = os.path.join(tmp, 'h3')
+        with open(f, 'w') as _f: _f.write('not a program')
+        os.chmod(f, 0o755); rc, o = cli('X.vst3', '--save', 'e/h3.txt', HPH=f)
+        with open(os.path.join(tmp, 'e', 'h3.txt'), encoding='utf-8') as _f: _h3_t = _f.read()
+        chk('HPH is not a program: rc 1, evidence says so', rc == 1 and 'Traceback' not in o and '=> FAIL' in _h3_t, o)
+        f = os.path.join(tmp, 'h2')
+        with open(f, 'w') as _f: _f.write('#!/bin/sh\necho "GLIBC_2.39 not found" >&2; exit 1\n')
+        os.chmod(f, 0o755)
         rc, o = cli('X.vst3', HPH=f); chk('hph cannot start: rc 1 and its own words are shown', rc == 1 and 'GLIBC_2.39' in o, o)
 finally: shutil.rmtree(tmp, ignore_errors=True)
 print('\n=> ' + (f'FAIL ({len(fails)}): ' + ', '.join(fails) if fails else 'PASS')); sys.exit(1 if fails else 0)

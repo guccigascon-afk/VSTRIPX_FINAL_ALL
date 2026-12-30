@@ -30,7 +30,11 @@ class StepLimit(unittest.TestCase):
         self.td = tempfile.mkdtemp(prefix='gmk_lim_'); self.addCleanup(shutil.rmtree, self.td, True); w = self.put
         self.map = w('m.tsv', 'V+\t-\trails\tt\t16\nV-\t-\trails\tt\t-16\n'); self.lib = w('l.lib', '* gmk: UNVERIFIED src=t range="t"\n.MODEL FASTAMP OPAMP (A0=3548 GBW=120e6 VHR=2.5 SR=900e6)\n* gmk: UNVERIFIED src=t range="t"\n.MODEL DX D (IS=1e-14 N=1)\n')
 
-    def put(self, name, text): p = os.path.join(self.td, name); open(p, 'w', encoding='utf-8').write(text); return p
+    def put(self, name, text):
+        p = os.path.join(self.td, name)
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return p
 
     def test_python(self):
         net = self.put('n.net', '.section MAIN 1\n' + STAGE.format(1, 'IN', 'A') + STAGE.format(2, 'A', 'B') + STAGE.format(3, 'B', 'OUT') + 'RL R 10k 1=OUT 2=0V\n')

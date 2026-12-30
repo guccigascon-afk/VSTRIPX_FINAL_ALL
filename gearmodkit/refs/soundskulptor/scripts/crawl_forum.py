@@ -23,7 +23,11 @@ with ThreadPoolExecutor(4) as ex:
     for r in ex.map(board,boards): topics.update(r)
 print(len(topics),'topics')
 def top(t):
-    h=get(f'{B}?topic={t}.0;all'); open(f'{OUT}/t{t}.html','w').write(h); return t,len(h)
+    h=get(f'{B}?topic={t}.0;all')
+    with open(f'{OUT}/t{t}.html','w',encoding='utf-8') as f:
+        f.write(h)
+    return t,len(h)
 with ThreadPoolExecutor(4) as ex: sz=list(ex.map(top,sorted(topics,key=int)))
-json.dump(topics,open(OUT+'/topics.json','w'))
+with open(OUT+'/topics.json','w',encoding='utf-8') as f:
+    json.dump(topics,f)
 print('done',sum(1 for _,l in sz if l<2000),'tiny')

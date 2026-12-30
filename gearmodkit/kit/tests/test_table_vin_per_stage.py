@@ -8,7 +8,8 @@ import hashlib, os, re, subprocess, sys, tempfile
 GMK = os.path.abspath(sys.argv[1])
 KIT = os.path.dirname(os.path.dirname(GMK))
 TESTS = os.path.join(KIT, 'tests')
-NET = re.search(r'NET = """(.*?)"""', open(os.path.join(TESTS, 'test_dk_partition_table_pots.py'), encoding='utf-8').read(), re.S).group(1)
+with open(os.path.join(TESTS, 'test_dk_partition_table_pots.py'), encoding='utf-8') as f:
+    NET = re.search(r'NET = """(.*?)"""', f.read(), re.S).group(1)
 # `--cut-load off` (0.16.32): this golden locks the --table-vin syntax on the open-circuit cut, not the cut loading (test_partition_loaded_cut).
 # sha256 of the emitted header without `//` comment lines, numbers rounded to 6 significant digits with a 3e-10 zero-floor for SVD/FMA cancellation noise (norm()),
 # pinned across 0f4f52f and 253b00c (both produce this exact sha; raw unfloored hashes differed only in 7 <=5e-11 residuals while real >=7e-10 off-diagonals stay intact), --table-vin 0.6.
@@ -33,15 +34,18 @@ assert hashlib.sha256(norm('x = 1e-5;').encode()).hexdigest() != hashlib.sha256(
 
 def part(td, tag, vin, table='2,3,64'):
     net = os.path.join(td, 't.net'); out = os.path.join(td, 'o_' + tag)
-    open(net, 'w', encoding='utf-8').write(NET)
+    with open(net, 'w', encoding='utf-8') as f:
+        f.write(NET)
     cmd = [sys.executable, '-I', GMK, 'dk', 'partition', net, '--cut', 'N1,N3', '--cut-check', 'warn', '--cut-load', 'off', '--in', 'IN', '--out', 'OUT', '--gnd', '0', '--set', 'P_DRV=0.5,P_OUT=0.5',
            '--models', os.path.join(KIT, 'models', 'audio_std.lib'), '--name', 'pt3', '--outdir', out, '--table', table, '--table-fs', '96000', '--table-vin', vin]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
     sha = None
     h = os.path.join(out, 'pt3_dk.h')
     if os.path.isfile(h):
-        sha = hashlib.sha256(norm(open(h, encoding='utf-8').read()).encode()).hexdigest()
-        NORM[tag] = norm(open(h, encoding='utf-8').read())
+        with open(h, encoding='utf-8') as f:
+            h_txt = f.read()
+        sha = hashlib.sha256(norm(h_txt).encode()).hexdigest()
+        NORM[tag] = norm(h_txt)
     vins = dict(re.findall(r'--table CFG_(S\d) \(vin=([0-9.eE+-]+) V\)', r.stdout))
     return r, sha, vins
 

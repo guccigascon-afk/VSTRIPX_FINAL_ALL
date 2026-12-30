@@ -51,21 +51,22 @@ LIT = re.compile(r'(?:([A-Z][\w-]*)\.)?([A-Z][A-Z0-9_]*)$')   # ref without trai
 def report_refs(path):
     """-> set of (board or None, ref) from the Ref column of the '## Thay đổi' table; raises on a bad cell."""
     out, inside = set(), False
-    for line in open(path, encoding='utf8'):
-        if line.startswith('## '): inside = line.strip() == '## Thay đổi'; continue
-        if not inside or not line.startswith('|'): continue
-        cell = line.split('|')[1].strip()
-        if cell in ('Ref', '') or set(cell) <= set('-: ') or cell.startswith('<'): continue
-        for tok in re.split(r'[,/\s]+', cell.replace('`', '')):
-            if not tok: continue
-            a, b = (tok, '') if (REF.match(tok) or LIT.match(tok)) else (re.split('–|-', tok, maxsplit=1) + [''])[:2]
-            m1, m2 = REF.match(a), REF.match(b) if b else None
-            if not m1 and not b and LIT.match(a):
-                ml = LIT.match(a); out.add((ml.group(1), ml.group(2))); continue
-            if not m1 or (b and (not m2 or m2.group(2) != m1.group(2) or (m2.group(1) and m2.group(1) != m1.group(1)) or m1.group(4) or m2.group(4))):
-                raise ValueError(f'{path}: cannot read ref "{tok}" in "{cell}"')
-            for n in range(int(m1.group(3)), int(m2.group(3) if m2 else m1.group(3)) + 1):
-                out.add((m1.group(1), f'{m1.group(2)}{n}{m1.group(4)}'))
+    with open(path, encoding='utf8') as _f:
+        for line in _f:
+            if line.startswith('## '): inside = line.strip() == '## Thay đổi'; continue
+            if not inside or not line.startswith('|'): continue
+            cell = line.split('|')[1].strip()
+            if cell in ('Ref', '') or set(cell) <= set('-: ') or cell.startswith('<'): continue
+            for tok in re.split(r'[,/\s]+', cell.replace('`', '')):
+                if not tok: continue
+                a, b = (tok, '') if (REF.match(tok) or LIT.match(tok)) else (re.split('–|-', tok, maxsplit=1) + [''])[:2]
+                m1, m2 = REF.match(a), REF.match(b) if b else None
+                if not m1 and not b and LIT.match(a):
+                    ml = LIT.match(a); out.add((ml.group(1), ml.group(2))); continue
+                if not m1 or (b and (not m2 or m2.group(2) != m1.group(2) or (m2.group(1) and m2.group(1) != m1.group(1)) or m1.group(4) or m2.group(4))):
+                    raise ValueError(f'{path}: cannot read ref "{tok}" in "{cell}"')
+                for n in range(int(m1.group(3)), int(m2.group(3) if m2 else m1.group(3)) + 1):
+                    out.add((m1.group(1), f'{m1.group(2)}{n}{m1.group(4)}'))
     return out
 
 def covered(key, listed):

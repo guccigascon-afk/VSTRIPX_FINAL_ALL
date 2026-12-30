@@ -1,59 +1,155 @@
-# GMK Live Ledger & Postmortem Lessons
+# V Doan GMK — Verified Ledger
 
-**Cập nhật:** 2026-12-28 23:51 NZDT  
-**HEAD `feat/v1-kit-and-vstripx`:** `3a86eee79b24eeb85dffb76bdc58e4d45db45068` (27 PR đã merge ngày 28/12)  
-**Kiến trúc vận hành đã xác minh:** Tách vai cứng **Board2b (Thanh tra + Merge Gatekeeper `:00`/`:30`)** vs **Factory (Xưởng thi công T6/T7 `:15` + Same-Turn `+12m` `one_off` Relay)** vs **Claude (Core Runtime / Workflows / W2)**. 0 đụng hàng, `manifest_slot: FREE`.
+- **Synced At:** `2026-12-30T17:36Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `5827be641049d841336d3ae34742b30336a1f841` (`VERSION 0.16.32`)
+- **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
+- **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
+- **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
 
-## 1. PR đã xả xong hôm nay (28/12)
-| PR | Nhánh | Merged SHA / Trạng thái | Ghi chú |
-|---|---|---|---|
-| #73 | `fix/ci-audit4b-level` | Merged `26931edd` | `ci.yml` `--levels "0"` |
-| #72 | `fix/kit-hardening-no-workflow-v2` | Merged `d6d80e27` | Đã đóng PR #68 cũ |
-| #74 | `fix/dk-node-solve` | Merged `5b7fbd9e` | Solver `-139 dB` |
-| #75 | `fix/bridge-mode-after-knob` | Merged `4ec83044` | Fix spike `6.3x` |
-| #77 | `feat/daw-torture-gate` | Merged `16e82894` | DAW torture gate |
-| #81 | `fix/vdl-default-program-name-rebased` | Merged `d91f53f1` | Đã đóng PR #80 cũ (`"Default"`) |
-| #82 | fix GR meter stale `11.7 dB` | Merged `8bf28d4d` | `restGainDirty_ = true` |
-| #76 | `fix/gate-evidence-origin` | Merged `7f94f6ec` | `#131/#136/#70` |
-| #79 | `feat/scan-curve-fit` | Merged `d0fade79` | `scan_curve.py` + `fit_curve.py` |
-| #85 | `fix/arsenal-sync-and-bans-v2` | Merged `4414274` | Bundle B: `tools.tsv`/`TOOLS.md` + danh sách cấm |
-| #88 | `docs/ops-system-of-record` | Merged `d201dbf9` | 6 file `ops/` System of Record + Forensic Audit |
-| #89 | `fix/heavy-tests` | Merged `80cc5e2c` | Repair two files that CI skips |
-| #87 | `fix/scan-point-proof` | Merged `45d5e7a9` | No decimal point seen is not no decimal point |
-| #90 | `ops/LEDGER.md` & `ops/PLAN.md` sync | Merged `1afe099c` | Đồng bộ sổ vận hành |
-| #86 | `feat/gate-cpu-and-all-bo-qua-v2` | Merged `3b04ac52` | Fix `S4_dsp_product.md` `<= 2048 B` (`1959 B`), 3/3 CI GREEN |
-| #83 | `feat/op-solve` | Merged `b96ffe4a` | 3/3 CI GREEN + `clean` |
-| #92 | `fix/t7a-vdl-files-sha256` (Factory — T7a-1) | Merged `80c80c16` | 3/3 CI GREEN + Fresh Verifier `[AUDIT-GO]` |
-| #84 | `feat/os-per-config` (Claude) | Merged `9c8745a3` | Per-config OS (`1176LN` R4/R20/OFF `2x` `12.9–32.9%`), 3/3 CI GREEN |
-| #94 | `docs/ops-root-cause-fixes` (Board2b) | Merged `e036c63b` | `BUILDER_SOP.md` (`+12m` `one_off` Relay + 15m Atomic Timebox) & `LEDGER.md` (`0` diff `MANIFEST`) |
-| #93 | `fix/t7a-resource-warning-unclosed-files` (Factory — T7a-2) | Merged `0d03716b` | Đóng 17 `open()` trần trong `spice.py`/`dk_engine.py`/`audit.py`/`fit_curve.py`, 3/3 CI GREEN |
-| #91 | `feat/block-solver` (Claude — T3 Runtime) | Merged `f1b80c22` | Block solver + AVX2 11/13–16 ports (SSL G-Bus 15 kHz CPU `80.7% -> 40.3%`, `-143 dB` null; 1176LN 4:1 2x `29.0% -> 29.6%`, `-173 dB` null), 3/3 CI GREEN |
-| #95 | `feat/wave4-ssl-gbus-r3` (Builder W4 — T5) | Merged `fb52a5cc` | Wave 4 SSL 4000 G-Bus R3 rebuild (`28` file UTF-8, `[AUDIT-GO wave=W4]`, thay PR `#67`), 3/3 CI GREEN — còn follow-up `Makeup`/re-seal |
-| #96 | `feat/rd-evidence` (Claude — T3 2B & 2D) | Merged `2b4e4922` | 6 file `gearmodkit/evidence/rd_deep_solver/` (`core_bounds`, `h3_two_terms`, `resample_chain`; `0` diff `MANIFEST`), 3/3 CI GREEN |
-| #97 | `fix/t7a-core-runtime-unclosed-files` (Factory — T7a-3) | Merged `cd85a4c9` | Đóng 17 `open()` trần trong 8 module core `gmk/` (`test_no_unclosed_files.py` 13/13 OK), F7 `0 B`, Fresh Verifier `[AUDIT-GO]`, 3/3 CI GREEN |
-| #98 | `feat/kit-ux-knobs` (Claude — `#176`) | Merged `3a86eee7` | `dk bridge` knob report + `os-pick` runtime estimator (`test_knob_report.py` 17 tests, `test_ospick_estimate.py` 3 tests), 3/3 CI GREEN; bắt sống lỗi `Makeup` `0.1 dB` / `Threshold @ 0 = -86.9 dB` trên SSL R3 |
+## 1. Merged PR Chain (`#91`–`#120`)
+| PR | Merge SHA | Scope | Key Verification |
+| :--- | :--- | :--- | :--- |
+| `#91` | `f1b80c22` | Block-diagonal DK solver core (Claude) | 3/3 CI GREEN |
+| `#95` | `fb52a5cc` | SSL 4000 G-Bus R3 initial exam | 3/3 CI GREEN |
+| `#96` | `2b4e4922` | `T3` soul-gap / fuzz extraction (Claude) | 3/3 CI GREEN |
+| `#97` | `cd85a4c9` | Kit hardening batch | 3/3 CI GREEN |
+| `#98` | `3a86eee7` | Kit hardening batch | 3/3 CI GREEN |
+| `#99` | `e2066b7f` | Prior `ops/*.md` sync | Pure `ops/*.md` |
+| `#100` | `09537057` | **Gate 1 (`T3`)** `.github/workflows/manifest.yml` | 3/3 CI GREEN |
+| `#101` | `57325985` | `T7a-4` 19 bare `open()` UTF-8 fixes | 3/3 CI GREEN, `test_no_unclosed_files` 15/15 |
+| `#102` | `7d4eed81` | `T7b-EC3` Profile $\chi^2$ CI harvest (`rd/carbon-t7b-ci` @ `37a6f12d`) | 3/3 CI GREEN (`52323251902`), `41/41 OK` |
+| `#104` | `9e2ccaad` | `T7c` `NEXT_AGENT_PROMPT.md` + `VERSION 0.16.32` + 5 headers | 3/3 CI GREEN (`52333159980`) |
+| `#103` | `82431a1d` | **Gate 2 (`T5`)** `SSL_GBUS_R4` Makeup/Threshold/U4B fix + full freeze | 3/3 CI GREEN (`52339534516`), `freeze 7/7`, `anchor 19/19`, CPU `34%/75%` |
+| `#106` | `42694764` | **Swarm Wave 1 `S3`** VDLMU524 C1-smooth 2-Koren vari-mu + analytic Jacobian (`gearmodkit/rd/vdlmu524_2koren/`) | 3/3 CI GREEN (`52368290999`), `14/14 OK`, ASan/UBSan `rc=0`, `0` diff `MANIFEST` |
+| `#108` | `b61775c9` | feat(rd): harvest EC7 V-STRIP X & DK Runtime stress harness (S6a) | Merged |
+| `#109` | `6153f43b` | docs(kit): fix tools.tsv schema/PHSI/Batch 1-5 + sync USER_PROMPTS & AGENT_ERRORS | Merged |
+| `#110` | `c2a92b60` | fix(refs): close 17 bare open() UTF-8 in soundskulptor scripts, normalize TrueGrit, process 32 TODOs | Merged |
+| `#111` | `73d63b62` | feat(rd): harvest vstrix_shared_os from rd/carbon-vstrix-os (EC4) | Merged |
+| `#107` | `0c1b223f` | docs(ops,kit): sync to v0.16.32 + permanent Zero-Drop Master Ledger (100% NO-CLAUDE) | Merged |
+| `#112` | `123d18fd` | fix(rd): fail-closed on unknown or empty --models in run_stress.py (H1) | Merged |
+| `#113` | `278e4171` | ci(ops): add ledger-sync workflow and idempotent sync_ledger.py (S14, A-04) | Merged |
+| `#114` | `e00ea0e0` | test(fit_curve): wire non-pytest Hypothesis property tests into closed-loop suite (S12b) | Merged |
+| `#116` | `839500af` | fix(selftest): accept FAIL ngspice review_job in K6/L11 aborted tran checks (S1, B-01) | Merged |
+| `#117` | `565f9241` | docs(ops): restore verbatim North Star, bans, T6/T8 & F1-F7 from d201dbf9 (0 deletions) | Merged |
+| `#118` | `ed0f568d` | feat(dk-runtime): EC1+EC5 AVX2 luSolve1Col + EC7 resetStatesToDC() fix (S10 runtime) | Merged |
+| `#120` | `e61a55ff` | fix(jfet_cs): lower C2 10u->1u for <=-40 dB S4 DC recovery (E-12) | Merged |
+| `#121` | `aef0703d` | refs(soundskulptor): clear remaining 57 TODO + 28 SKIMMED rows, add SS107-SS124 (S8b) | Auto-synced on merge |
+| `#122` | `3859bbd5` | docs(rd): add S9 ec6_batch6 dossier, S5 tools audit, EF86 sign-off & LA-2A/EQP-1A S0-S2 | Auto-synced on merge |
+| `#123` | `9140edbc` | fix(ops): restore ledger-sync schema, add schema regression test, deduplicate PLAN & FALLBACK_RUNBOOK | Auto-synced on merge |
+| `#124` | `542f7e16` | feat(s11b): rebase ssl_gbus pot smoother + slew clamp on e61a55ff (supersedes #119) | Auto-synced on merge |
+| `#125` | `fa04b2b3` | rd(s12a): audit 6AS6/5725 pin 7 datasheet vs 4-pin PENTODE model (F-01) | Auto-synced on merge |
+| `#115` | `3b29bf31` | feat(core): add OPAMP to CURVE_TYPES and enforce curve evidence in coverage matrix (S12c, F-05) | Auto-synced on merge |
+| `#128` | `58886846` | rd(s13c): enhanced Level-1 MOSFET DK nodal model with 4-circuit ngspice parity & 3 gates (F-07) | Auto-synced on merge |
+| `#129` | `319464fc` | rd(s13a): Schur complement block solver (32/64 smp, nv<=64) with 3 gates (F-03) | Auto-synced on merge |
+| `#126` | `c4c5c4e9` | rd(s11a): root-cause & AVX2 col20 A/B mitigation for discrete_preamp 40.41 us/smp spike (E-10) | Auto-synced on merge |
+| `#130` | `12948cb5` | test(p21b): harvest test_p21b_p1_p2_simd.py with factorSolve std::fma allowlist (W5-PR-A1) | Auto-synced on merge |
+| `#127` | `e6fef9d0` | feat(rd): S13b Chan (1991) ferromagnetic hysteresis DK solver | Auto-synced on merge |
+| `#131` | `39fe5041` | docs(evidence): archive 14 verbatim rd/deep-solver-soul-fuzz files | Auto-synced on merge |
+| `#132` | `573674a9` | docs: sync START_HERE.md directory map with ops/, rd/, skills/ | Auto-synced on merge |
+| `#133` | `533a3b73` | feat(dk_rt): port P3 chordOnClamp & regression test W5-S11d | Auto-synced on merge |
+| `#134` | `ea3aa48d` | rd(w6-t2): package 11/11 verified 1176LN sources manifest & W2 gap dossier | Auto-synced on merge |
+| `#136` | `24d0b802` | feat(rd): W7-T3 SSL G-Bus S0-S2 prep & Blackmer RMS ngspice harness | Auto-synced on merge |
+| `#135` | `adf9f4ca` | rd(w6-t1): tube 96kHz 15kHz_loud root-cause profile & post-#133 A/B benchmark | Auto-synced on merge |
+| `#137` | `0b89b9bb` | rd(w7-t1): harden S13c MOSFET DK nodal NaN & parameter guards | Auto-synced on merge |
+| `#138` | `1ee59b33` | rd(w7-t2): harden S13a Schur complement factorReducedLU & prepare guards | Auto-synced on merge |
+| `#139` | `45402730` | rd(w8-t1): close SSL G-Bus timing gaps R104, R105, R112 via live ngspice | Auto-synced on merge |
+| `#140` | `f97951e2` | rd(w8-t3): add LA-2A T4B and EQP-1A live ngspice verification bench | Auto-synced on merge |
+| `#141` | `229daac7` | rd(w8-t2): close 1176LN W2 device gaps (2N3707, T1_O12_BOUND, T2_5002_BOUND) | Auto-synced on merge |
+| `#142` | `79cf6bf8` | feat(dk-rt): port AVX2 col20 LU/solve/gemvT for 17<=NV<=20 from S11a PR #126 | Auto-synced on merge |
+| `#143` | `144711a5` | rd(w8-t4): discrete_preamp AVX2 batched BJT squeeze + interleaved A/B bench | Auto-synced on merge |
+| `#145` | `1738d930` | rd(w9-t3): add extreme-double overflow and CapCompanion guards to s13c | Auto-synced on merge |
+| `#146` | `d9a1484d` | feat(rd/w10): add LA-2A full-chain ngspice reference bench and tests (W10-T3) | Auto-synced on merge |
+| `#147` | `18a372ec` | fix(rd/s13b): harden Chan hysteresis extreme-double and config overflow guards (W10-T1) | Auto-synced on merge |
+| `#144` | `4bd61a44` | rd(w9-t1): add 12BH7A & 6AQ5A ngspice-verified tube models and parity suite | Auto-synced on merge |
+| `#148` | `dc8763df` | rd(w11-t1): LA-2A closed-loop sidechain opto-feedback ngspice benchmark | Auto-synced on merge |
+| `#149` | `390e3489` | rd(w11-t3): VDLMU524 vari-mu dual-triode ngspice parity benchmark | Auto-synced on merge |
+| `#150` | `be9474f0` | rd(w11-t2): S13a Block Schur-Complement extreme-double & config guards | Auto-synced on merge |
+| `#151` | `5b4d0fb6` | feat(rd): W12-T1 SSL G-Bus stereo-linked feedforward VCA ngspice bench | Auto-synced on merge |
+| `#153` | `d10cfeb9` | feat(rd): W12-T3 Rude Tube stale-state repro & reset() idempotence guard bench | Auto-synced on merge |
+| `#152` | `353cca9f` | rd(w12-t2): Chan hysteresis DC-bias substep & rollback proof | Auto-synced on merge |
+| `#155` | `319ecedc` | rd(w13-t2): MOSFET DK extreme-double guards & rt_allocs=0 ASan/UBSan bench | Auto-synced on merge |
+| `#154` | `ecaccf97` | rd(w13-t1): MP573DK T2_SAT & VBBE supply-sag ngspice-39 vs Python parity bench | Auto-synced on merge |
+| `#156` | `6f298254` | rd(w9-t2): Pultec EQP-1A/1A3 primary S1 LCR extraction & live ngspice bench | Auto-synced on merge |
+| `#160` | `4d81dacc` | kit(W14-T3): add deterministic regression suite for models, digitize & ear | Auto-synced on merge |
+| `#158` | `4b92b14b` | kit(W14-T2): wire --temp validation across dk/{cli,bridge,emit}.py & OPAMP4 doc | Auto-synced on merge |
+| `#162` | `42286ea7` | fix(dk-rt): damp Newton early only in tube-only circuits (AG-P1, replaces #157) | Auto-synced on merge |
+| `#163` | `03c27659` | fix(cache): harden gmk/cache.py with angle-bracket hashing, self-healing, and Landmine Gate 3 tests (AG-P2) | Auto-synced on merge |
+| `#164` | `8f6248b7` | fix(rd/ec6): pass argv=[sys.argv[0]] to unittest.main in test_ec6_dossier.py (W15-T1) | Auto-synced on merge |
+| `#165` | `7f03c420` | feat(kit/models): promote verified W8/W9/W11 rd/ SPICE models into audio_promoted_rd.lib (W15-T2) | Auto-synced on merge |
+| `#159` | `c55d098d` | kit(W14-T1): primary LICENSE audit ledger (LICENSES.tsv), tools.tsv sync & gmk doctor --arsenal | Auto-synced on merge |
+| `#166` | `45c2416d` | fix(dk-rt): a refused sample no longer moves device memory (AG-P3) | Auto-synced on merge |
+| `#168` | `9c39489c` | fix(kit/sources): close 35 bare open() handles + ResourceWarning hygiene test (W15-T3) | Auto-synced on merge |
+| `#169` | `4d28cbc4` | test(kit): extend AST contract & bare-open ratchet gates to kit/ + rd/ (W16-T2) | Auto-synced on merge |
+| `#171` | `1f236410` | fix(kit/tests): close 50 bare open() handles in sources & arsenal tests (W16-T1a) | Auto-synced on merge |
+| `#172` | `84c73f7b` | fix(kit/tests): close 118 bare open() handles in gate & audit tests (W16-T1b) | Auto-synced on merge |
+| `#170` | `20405832` | feat(kit/models): promote SSL G-Bus closed-loop behavioral macro-model (AG-D1) | Auto-synced on merge |
+| `#173` | `08f13faa` | dk: Chan hysteresis core as device kind 12 (AG-P5) | Auto-synced on merge |
+| `#174` | `73929413` | feat(kit/templates): promote standalone RT-safe gmk_shared_os.h (AG-D2) | Auto-synced on merge |
+| `#167` | `b612ffbb` | ops(aide): add CONTROL_TOWER.md, fix sync_ledger.py bot-commit drift, sync PLAN & NEXT_AGENT_PROMPT | Auto-synced on merge |
+| `#176` | `a3b81ab9` | fix(kit/tests): close bare open() in audit4b_config & audit_fixes and tighten ratchet caps (W17-T1a) | Auto-synced on merge |
+| `#177` | `ba46399e` | fix(kit/tests): close bare open() in test_anchor.py and test_freeze.py (W17-T1b) | Auto-synced on merge |
+| `#178` | `2ecfa40d` | fix(kit/tests): close bare open() in test_v0153, test_stage_hooks, test_read2, test_s1_check (W17-T1c) | Auto-synced on merge |
+| `#179` | `526d04db` | fix(kit/tests): close bare open() in test_d1_verify_cpp_shipped and test_dk_parallel_symmetry (W17-T1d) | Auto-synced on merge |
+| `#180` | `f55deb7c` | ops(board3a): sync CONTROL_TOWER.md and NEXT_AGENT_PROMPT.md to verified HEAD 31fce164 truth | Auto-synced on merge |
+| `#185` | `e7526283` | feat(kit/models): promote MP573 T2_SAT + VBBE supply-sag macro-model (AG-D3) | Auto-synced on merge |
+| `#175` | `d42bbaba` | dk: SPICE level 1 MOSFET cards as ngspice reads them (AG-P6) | Auto-synced on merge |
+| `#181` | `e89687b6` | fix(tests): wrap 51 bare open() calls with context managers in trust/m3a/pentode tests (W18-T1a) | Auto-synced on merge |
+| `#182` | `03e41db9` | fix(tests): wrap 38 bare open() calls with context managers in hph/d5/audit4b tests (W18-T1b) | Auto-synced on merge |
+| `#184` | `42017670` | fix(tests): wrap 19 bare open() calls with context managers in bridge/ospick tests (W18-T1d) | Auto-synced on merge |
+| `#183` | `b8f44006` | fix(tests): wrap 34 bare open() calls with context managers in anchor/gate/tube tests (W18-T1c) | Auto-synced on merge |
+| `#189` | `c0510b9e` | fix(tests): W19-T1d close bare open() in slim, refusals, vcpp_hdr, bridge, opamps, dk_table | Auto-synced on merge |
+| `#186` | `5da18ce2` | fix(tests): W19-T1a close bare open() in sources, hil, tube_grid, s1_ready | Auto-synced on merge |
+| `#187` | `9c822785` | fix(tests): W19-T1b close bare open() in bom, vcpp_part, bjt_be, hung_branch | Auto-synced on merge |
+| `#188` | `ac9d509b` | fix(tests): W19-T1c close bare open() in schematic_gate, rt_safety, opamp_slew, table_live_pots | Auto-synced on merge |
+| `#190` | `7cc5a2a6` | docs: record S13a reduced Schur solve as rejected by measurement | Auto-synced on merge |
+| `#191` | `b024b63d` | feat(kit/templates): promote Landmine #5 reset() stale-state guard gmk_reset_guard.h (AG-D4) | Auto-synced on merge |
+| `#193` | `eb2d21e9` | fix(kit/tests): W20-T1a eliminate 10 bare open() in test_anchor_specs & test_curve_check_root | Auto-synced on merge |
+| `#195` | `9396bd0a` | fix(kit/tests): W20-T1c eliminate 21 bare open() across 5 test files | Auto-synced on merge |
+| `#192` | `38232c7f` | dk: one temperature for the whole circuit (AG-P4) | Auto-synced on merge |
+| `#194` | `2c6f86c0` | fix(kit/tests): W20-T1b eliminate 27 bare open() across 5 test files | Auto-synced on merge |
+| `#196` | `3bc71968` | fix(kit/tests): W20-T1d eliminate 28 bare open() across 7 test files | Auto-synced on merge |
+| `#201` | `8ff3db9c` | fix(tests): W21-T1d open() hygiene (partition, rt, n3, fence, probe, misc 11 files) | Auto-synced on merge |
+| `#197` | `eb4fe103` | feat(kit/models): promote VDLMU524 vari-mu 2-Koren push-pull macro-model (AG-D5) | Auto-synced on merge |
+| `#199` | `9b3a2f38` | fix(tests): close bare open() handles in newton/exam/friction/n5/angle/12ax7 tests (W21-T1b) | Auto-synced on merge |
+| `#200` | `a1e680f6` | fix(tests): close bare open() handles in prune/vcpp/dc/bjt/slew/zener/m2/reg tests (W21-T1c) | Auto-synced on merge |
+| `#202` | `45c30dc7` | fix(kit): refuse a PENTODE whose suppressor grid g3 is not at the cathode | Auto-synced on merge |
+| `#203` | `7c60ba39` | dk: LU of 9 to 16 ports keeps the pivot order of the last full one | Auto-synced on merge |
+| `#198` | `18b0e6af` | fix(tests): close bare open() handles in fitv2/opamp/z5v1 tests (W21-T1a) | Auto-synced on merge |
+| `#204` | `aead65de` | fix(tests): W22-T1b open() hygiene (s1_evidence, ospick_rules, release_verdict, d2_manifest_copies) | Auto-synced on merge |
+| `#205` | `b8e21173` | fix(tests): W22-T1d open() hygiene (win, 12at7, partition, chain, vdl, tube, probe, n7, help) | Auto-synced on merge |
+| `#206` | `56c14fe8` | fix(tests): W22-T1c open() hygiene (xfmr, blind, s0s1, gmk_run, freeze, step_limit, cut_loading) | Auto-synced on merge |
+| `#207` | `df56008e` | fix(tests): W23-T1a open() hygiene (ospick_config, m3a_models_fit) | Auto-synced on merge |
+| `#208` | `82c02cbf` | fix(tests): W23-T1b tighten _LEGACY_BARE_OPEN_CAPS (119 -> 15 entries) | Auto-synced on merge |
+| `#210` | `a05fd6de` | dk: one absurd input sample no longer breaks a circuit for good (A2) | Auto-synced on merge |
+| `#209` | `7d8f525f` | kit: selftest and dk tools close every file, nine silent passes now fail (A3) | Auto-synced on merge |
+| `#212` | `10729e24` | chore(ops): sync CONTROL_TOWER.md and NEXT_AGENT_PROMPT.md to dd238b06 (W24-OPS-SYNC) | Auto-synced on merge |
+| `#215` | `c681c242` | fix(tests): W24-T1b tighten _LEGACY_BARE_OPEN_CAPS (10 -> 8, lock 0 bare open in kit/tests) | Auto-synced on merge |
+| `#211` | `63b4b87c` | dk bridge: --os 6, a 3x step after the runtime's 2x | Auto-synced on merge |
+| `#214` | `6fb625c1` | feat(kit/tools): promote portable DK runtime S1-S6 stress harness dk_stress (AG-D6) | Auto-synced on merge |
+| `#217` | `49aa2f06` | fix(kit/tools): W24-T1a close final 50 bare open() across 8 tools and tighten ratchet 8->0 | Auto-synced on merge |
+| `#218` | `919d0260` | fix(gate): A4 — gates no longer pass on NaN, cut or misparsed evidence | Auto-synced on merge |
+| `#220` | `7c4232cb` | feat(dk): A5 — sensitivity.py, which nonlinear parts the output needs | Auto-synced on merge |
+| `#219` | `f9d7f775` | dk: Newton loop of 9 to 16 ports in AVX2, about 0.57x the time (1176LN) | Auto-synced on merge |
+| `#221` | `df3dc477` | docs(rd): add FINDINGS.md for vdlmu524_2koren T8/M4 pre-staging | Auto-synced on merge |
+| `#222` | `5827be64` | docs(ops): W25-OPS-SYNC sync CONTROL_TOWER, NEXT_AGENT_PROMPT, ZERO_DROP_MASTER_LEDGER to 793292dd (97 PRs) | Auto-synced on merge |
 
-## 2. Bảng trạng thái sống các PR đang mở & Task T1–T8
-| Task | PR / Nhánh | Head SHA | CI thực tế | Mergeable | Owner | Verdict / Bước kế |
-|---|---|---|---|---|---|---|
-| **T1** | **PR #85** & **PR #86** | `4414274` / `3b04ac52` | **3/3 CI GREEN** | **DONE** | — | Hoàn tất 100% (Bundle A + B merged) |
-| **T2** | **PR #83** & **PR #84** | `b96ffe4a` / `9c8745a3` | **3/3 CI GREEN** | **DONE** | — | Hoàn tất 100% (`op --solve` + `os-per-config` merged) |
-| **T3** | **PR #91** (`f1b80c22`) & **PR #96** (`2b4e4922`) **MERGED**; còn post-merge `MANIFEST` Action | `3a86eee7` | **3/3 CI GREEN** | ~85% DONE | Claude | Còn `[PRIORITY-1]` post-merge `MANIFEST` GitHub Action (`.github/workflows/*`) + đóng PR `#78` & `#69` (và `#67`) |
-| **T4 (Wave 2)** | **PR #71** (`wip/exam-1176`) | `e5ac98de` | **3/3 CI GREEN** (`run 52271953327`) | ACTIVE WIP (Cấm merge) | Claude W2 | Đã merge `#84` + `#91` (ALL @ 8x, 5 mode khác @ 2x), nhưng DSP evidence đang stale (`check --release FAIL (11)`). Chờ commit dựng lại evidence + `gmk.py freeze` + `[AUDIT-GO wave=W2]` |
-| **T5 (Wave 4)** | **PR #95** (`feat/wave4-ssl-gbus-r3`) **MERGED** (`fb52a5cc`) | `fb52a5cc` | **3/3 CI GREEN** | MERGED + 2 Follow-up | Factory / Claude | **Chặn `T8` tới khi xong 2 điểm:** (1) Sửa netlist SSL R3: `Makeup` chỉ đổi `0.1 dB` toàn hành trình (BOM `0..+20 dB`) và `Threshold @ 0 = -86.9 dB` (phát hiện bởi `#98`); (2) Re-seal evidence + `gmk.py freeze` trên runtime `#91` (`f1b80c22`) |
-| **T6** | Arsenal S0–S5 Catch-up & `refs/soundskulptor` | Backlog | — | — | Factory | Quét các nhóm tool `UNTRIED`, xử lý `refs/soundskulptor` (`89 TODO + 28 SKIMMED`), kiểm `LICENSE` gốc 6 repo |
-| **T7** | `T7a-1` (`#92`), `T7a-2` (`#93`), `T7a-3` (`#97`) **DONE**; còn `T7a`/`T7b`/`T7c` | `3a86eee7` | — | IN PROGRESS | Factory / Carbon | Còn: `T7a` bugs (`sources fetch patent`, numeric `MODEL GAP`, `AGENT_ERRORS` gates, `EF86_curves.csv`, `6AS6` chân 7, Schur 32–64); `T7b` core (`Profile χ² CI`, `Hypothesis`, `CURVE_TYPES`, Vari-Mu remote-cutoff, Chan, MOSFET `dk` + 4 bài R&D Carbon cloud); `T7c` đồng bộ docs/skill (`USER_PROMPTS.md`, `NEXT_AGENT_PROMPT.md`, `VERSION`, `user:gear-mod-kit`) |
-| **T8** | Mở băng `gmk-gears` (`75a4f62`) & CPU M-B | Locked | — | LOCKED | Toàn đội | Chỉ mở sau khi `T4` (`#71`) + `T5` follow-up (`Makeup`/re-seal) đều đạt `[AUDIT-GO]` |
-| **Parked** | **PR #78** (`2bc9c6ef`), **PR #69** (`58bd3d66`), **PR #67** (`4a198da8`) | — | Parked / Reject | — | — | `#67` đã bị thay bởi `#95`; giữ `#78`/`#69` tham khảo tới khi Claude đóng sau T3, tuyệt đối không raw-merge |
-| **Bảo vệ** | **PR #2** (`feat/v1-kit-and-vstripx` -> `main`) | `3a86eee7` | Cấm chạm | Protected | — | Tuyệt đối không merge/đóng |
+## 2. Open & Recently Closed PRs
+- **Open Active:**
+  - `PR #115` — Open (in flight).
+  - `PR #119` — Open (in flight).
+  - `PR #71` (`wip/exam-1176` @ `124a57dd`) — `[NO-GO wave=W2]` — **OBSOLETE** (close once `S10` nonlinear `Q8` PR opens).
+  - `PR #2` (`feat/v1-kit-and-vstripx` -> `main`) — **PROTECTED** integration PR (hold for final human approval after `S1`–`S14`).
+- **Closed Obsolete:**
+  - `PR #67` (superseded by `#95` & `#103`), `PR #69` (R&D extracted in `#91`/`#96`, branch preserved), `PR #78` (parked).
 
-## 3. Bài học vận hành & Bẫy nền tảng đã xác minh (Cấm lặp lại)
-1. **F1 — `send_message` tước quyền subagent:** Không bao giờ dùng `send_message` gọi chat khác để chạy subagent; mọi phản hồi kỹ thuật đi qua Issue `#62`.
-2. **F2 — Subagent wakeup mất `@GitHub MCP Server`/shell:** Khắc phục tận gốc bằng **Luật Same-Turn `+12m` `one_off` Relay** (kẹp `one_off` `+12 phút` ngay trong lượt gọi subagent/mở PR để thu hoạch bằng full MCP+shell).
-3. **F3 — Đụng hàng `MANIFEST` gây bão `dirty`:** Tối đa **1 PR Gemini chạm `kit/MANIFEST` mở cùng lúc**; tách file vận hành vào `ops/` (0 CI, merge ngay); dứt điểm tận gốc bằng **post-merge `MANIFEST` GitHub Action** (Claude `[PRIORITY-1]`).
-4. **F4 — Trần kích thước & quyền MCP:** File `<= 60 KB`/lần `push_files`; file `> 290 KB` (`gmk_dk_runtime.h`) và `.github/workflows/*` (`403 workflow`) bàn giao Claude.
-5. **F5 — Cron hàng giờ trôi 15–27 phút, `one_off` nổ chuẩn `< 10 giây`:** Cron `:00`/`:15`/`:30` chỉ là lưới an toàn; mọi mốc nối nhịp gấp dùng `one_off` (đã lọc trùng). Không gọi `update_time_based` lên lịch đang chạy ổn (gây reset timer).
-6. **F6 — Chống mất trí nhớ sau compaction:** Mọi Task, SHA, Verdict ghi vào `ops/LEDGER.md` + Issue `#62` (`<!-- GMK_STATE_V1 -->`).
-7. **F7 — Luật bằng chứng thô:** Mọi kết luận PASS/merged/diff phải kèm raw SHA, URL, `rc=0`, và `git diff --stat <local_sha> FETCH_HEAD` = `0 B`.
-8. **F8 — Bẫy `push_files` lên nhánh PR đã xóa:** Luôn gọi `create_branch(from_branch="feat/v1-kit-and-vstripx")` trước khi push file mới.
-9. **F9 — Luật Atomic Subagent Timebox (`<= 15 phút` / `[SUBAGENT-TIMEOUT]`):** Cấm thả worker monolithic chạy nhiều giờ (như `Builder W4` treo `> 3h`). Mỗi subagent chỉ chạy 1 bước nguyên tử `<= 15 phút`; im lặng `> 45 phút` mặc định đánh `[SUBAGENT-TIMEOUT]` và cắt lát chạy lại.
+## 3. Verified `[AUDIT-GO]` R&D Branches & Automation Anchors
+| Branch | HEAD SHA | Status | Harvest Target |
+| :--- | :--- | :--- | :--- |
+| `rd/carbon-vdlmu524` (`EC2`) | `834d438d` | **MERGED** via PR `#106` (`42694764`) | Closed |
+| `rd/carbon-t7b-ci` (`EC3`) | `37a6f12d` | **MERGED** via PR `#102` (`7d4eed81`) | Closed |
+| `rd/carbon-vstripx-stress` (`EC7`) | `164a9fe1` | **MERGED** via PR `#108` (`b61775c9`) | Closed (`S6a`) |
+| `rd/carbon-vstrix-os` (`EC4`) | `21eb4a2e` | **MERGED** via PR `#111` (`73d63b62`) | Closed (`S6b`) |
+| `rd/carbon-1176-hf-all` (`EC1+EC5`) | `01a09d3c` | **MERGED** (runtime) via PR `#118` (`ed0f568d`) | `S10` nonlinear `Q8` remaining |
+
+- `.github/workflows/manifest.yml`: auto-rebuilds `gmk_dk_runtime.h` + `MANIFEST` on push touching `gearmodkit/kit/**`.
+- `.github/workflows/ledger-sync.yml`: runs `python3 -I ops/scripts/sync_ledger.py --write` and `--check` on push to `feat/v1-kit-and-vstripx`.

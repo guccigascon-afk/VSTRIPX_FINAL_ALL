@@ -2,19 +2,23 @@
 Evaluates netlist (ac / dk op / dk thd / dk gr) against sourced public bench targets (`targets.tsv`)
 with mandatory `holdout` rows and netlist/targets/DSP sha stamping."""
 import shlex, json, math, os, re, sys
+import audit_netlist
 from decimal import Decimal, InvalidOperation
 from gmk.core import (
     json_schema_v1, usage_exit,
     HERE, VERSION, dsp_stamp_line, find_ledger, gate_cfg, load_manifest, register_opamps_from_lib, run_cmd, sha,
 )
-from gmk.ac import elaborate, op_poles, signal_path, solve
+from gmk.ac import _is_active_nl, elaborate, op_poles, signal_path, solve
 from gmk.dk import dk_setup, dk_sweep, per_auto, thd_pct
+from gmk.inputs import parse_sets
 from gmk.spice import fixtures, gr_measure
+import check_sync
 
 METRICS = {'thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms', 'fr_db', 'tp_v', 'wav_null_db', 'wav_fr_db'}
 CEILINGS = {'thd_max_pct', 'wav_null_db', 'wav_fr_db'}   # target = a limit ("< 0.04 %"), not a rounded reading
 ROLES = {'fit', 'holdout'}
 GRADES = {'capture', 'ap_bench', 'service_manual', 'forum', 'spec_ceiling'}
+COND_KEYS = {'board', 'set', 'close', 'in', 'out', 'load', 'rs', 'core', 'f', 'at', 'ref_f', 'ref_node', 'node', 'in_wav', 'out_wav', 'vfs', 'lo', 'pre', 'atk', 'rel'}      # everything evaluate_anchor reads; another key would be ignored without a word
 
 
 def _parse_cond(cond_str):
@@ -49,7 +53,9 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
         return [], [f'targets file missing: {path}']
     rows, errs = [], []
     seen_ids = set()
-    for ln, raw in enumerate(open(path, encoding='utf-8', errors='replace'), 1):
+    with open(path, encoding='utf-8', errors='replace') as _fh:
+        raw_lines = _fh.readlines()
+    for ln, raw in enumerate(raw_lines, 1):
         l = raw.rstrip('\r\n')
         if not l.strip() or l.lstrip().startswith('#'):
             continue
@@ -58,6 +64,7 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
             errs.append(f'line {ln}: expected 10 tab-separated columns (id, metric, role, cond, in_dbu, target, tol, src_id, grade, note)')
             continue
         tid, metric, role, cond_s, in_s, tgt_s, tol_s, src_id, grade, note = c[:10]
+        if any(c[10:]): errs.append(f'line {ln}: {len(c)} columns, 10 expected (a tab inside a field moves every column after it)')
         if not tid or tid in seen_ids:
             errs.append(f'line {ln}: missing or duplicate id {tid!r}')
         seen_ids.add(tid)
@@ -76,7 +83,12 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
             tgt = 0.0
         if metric == 'gr_db' and tgt > 0.0:
             errs.append(f'{tid}: gr_db target must be <= 0 (gain reduction is negative dB, e.g. -4.2, got {tgt_s!r})')
+        if metric in ('thd_pct', 'thd_max_pct', 'tau_atk_ms', 'tau_rel_ms') and tgt < 0.0:
+            errs.append(f'{tid}: {metric} target {tgt_s!r} is negative')
+        if not tol_s: errs.append(f'{tid}: empty tol (write - for the kit default)')
         t_chk = (tol_s or '-').strip()
+        if t_chk.endswith('%') and metric in ('wav_null_db', 'wav_fr_db'):
+            errs.append(f'{tid}: tol {tol_s!r}: {metric} is a limit in dB, a percentage has no meaning (it was added as dB)')
         if t_chk.startswith('res='):
             e_res = _res_err(metric, tgt_s, t_chk[4:])
             if e_res: errs.append(f'{tid}: {e_res}')
@@ -101,13 +113,22 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
         if metric in ('thd_pct', 'thd_max_pct', 'gr_db', 'out_dbu', 'tau_atk_ms', 'tau_rel_ms') and in_dbu is None:
             errs.append(f'{tid}: metric {metric} requires numeric in_dbu')
         cond_d = _parse_cond(cond_s)
+        keys = [t.partition('=')[0].strip().lower() for t in cond_s.split(';') if t.strip() not in ('', '-')]
+        bad_k = sorted(set(keys) - COND_KEYS)
+        if bad_k: errs.append(f'{tid}: unknown cond key {", ".join(bad_k)} (known: {", ".join(sorted(COND_KEYS))})')
+        if len(set(keys)) != len(keys): errs.append(f'{tid}: cond names {", ".join(sorted({k for k in keys if keys.count(k) > 1}))} twice')
+        if cond_d.get('at', 'in').lower() not in ('in', 'out'): errs.append(f'{tid}: cond at={cond_d["at"]!r} must be in or out')
+        if cond_d.get('core', 'on') not in ('on', 'off'): errs.append(f'{tid}: cond core={cond_d["core"]!r} must be on or off')
+        if 'set' in cond_d:
+            try: parse_sets(cond_d['set'])
+            except SystemExit as e: errs.append(f'{tid}: cond set={cond_d["set"]!r}: {e.code}')
         if metric == 'out_dbu' and cond_d.get('at', '').lower() == 'out':
             errs.append(f'{tid}: at=out sets the level that out_dbu measures, the row would always pass: give in_dbu at the input')
-        for ck in ('f', 'ref_f', 'lo', 'pre', 'atk', 'rel'):
+        for ck in ('f', 'ref_f', 'lo', 'pre', 'atk', 'rel', 'vfs', 'rs'):
             if ck in cond_d:
                 try:
                     cv = float(cond_d[ck])
-                    if not math.isfinite(cv) or (ck in ('f', 'ref_f', 'pre', 'atk', 'rel') and cv <= 0.0):
+                    if not math.isfinite(cv) or (ck in ('f', 'ref_f', 'pre', 'atk', 'rel', 'vfs') and cv <= 0.0) or (ck == 'rs' and cv < 0.0):
                         errs.append(f'{tid}: cond {ck}={cond_d[ck]!r} out of valid range')
                 except ValueError:
                     errs.append(f'{tid}: non-numeric cond {ck}={cond_d[ck]!r}')
@@ -131,9 +152,14 @@ def parse_targets(path, root='.', manifest=None, kit_ledger=None):
     return rows, errs
 
 
+NOT_MEASURED = 'not judged'
+
+
 def _tol_check(metric, meas, target, tol_raw):
     """-> (passed, delta, tol, note)"""
     t_str = (tol_raw or '-').strip()
+    if not math.isfinite(meas) or meas < 0.0 and metric in ('thd_pct', 'thd_max_pct'): return False, f'{meas:g}', NOT_MEASURED, 'no such value can be measured'
+    if t_str.endswith('%') and metric in ('wav_null_db', 'wav_fr_db'): return False, f'{meas:g}', NOT_MEASURED, f'tol {t_str}: a limit in dB takes no percentage'
     if t_str.startswith('res='):      # max(kit default, half a step)
         ok, d_s, t_s, note = _tol_check(metric, meas, target, '-')
         half = float(t_str[4:]) / 2.0; off = abs(meas - target); ok = ok or off <= half
@@ -184,6 +210,22 @@ def _tol_check(metric, meas, target, tol_raw):
     tol = (abs(target) * t_num / 100.0) if is_pct else (max(0.1, 0.05 * abs(target)) if t_num is None else t_num)
     diff = meas - target
     return abs(diff) <= tol, f'{diff:+.4f} V', f'±{tol:.3g} V', ''
+
+
+def _load_and_source(rows, load, rs, src, gnd, gnd_txt):
+    """Elements that --load / cond `load` and --rs / cond `rs` add to a linear circuit: the same ones as dk.setup. (fr_db used to read both and use neither.)"""
+    known = gnd | {n for _t, _v, p in rows.values() for n in p.values()}; out = []
+    for ld in [x for x in (load or '').split(';') if x]:
+        nn, _, r = ld.partition('='); a_, _, b_ = nn.partition(','); ohm = check_sync.si(r) if r else None
+        if not a_ or not ohm or ohm <= 0: sys.exit(f'FAIL load {ld!r} must be NODE[,NODE]=OHMS; example: OUT,0V=10k')
+        off = [n for n in (a_, b_) if n and n not in known]
+        if off: sys.exit(f'FAIL load {ld!r}: no node {", ".join(off)} in the netlist, so nothing would be loaded')
+        out.append(('R', 'RLOAD', a_, b_ or gnd_txt.split(',')[0], ohm))
+    try: r_s = float(rs or 0)
+    except ValueError: r_s = math.nan
+    if not (math.isfinite(r_s) and r_s >= 0): sys.exit(f'FAIL rs {rs!r} must be a number of ohms >= 0')
+    legs = [n for n in src if n]
+    return out + [('R', f'RSRC{q}', f'SRC{q}', n, r_s / len(legs)) for q, n in enumerate(legs) if r_s]
 
 
 def _load_targets(targets_path, root):
@@ -328,24 +370,35 @@ def evaluate_anchor(net, targets_path, opt):
             ref_node = c.get('ref_node')
 
             def _ac_gain_db(in_s, out_s, freq_list):
-                k_ac = (b, s, cl, in_s, out_s)
+                k_ac = (b, s, cl, in_s, out_s, ld, str(rs), core)
                 if k_ac not in ac_cache:
-                    sets_d = dict(kv.split('=', 1) for kv in s.split(',') if '=' in kv)
+                    sets_d = parse_sets(s)
                     register_opamps_from_lib(base_models)
-                    el, _, _ = elaborate(net, b, sets_d, [x for x in cl.split(',') if x], gnd_set, fx or None)
+                    el, open_, _ = elaborate(net, b, sets_d, [x for x in cl.split(',') if x], gnd_set, fx or None)
                     pair = lambda x: (x.split(',') + [None])[:2]
                     src_p, dst_p = pair(in_s), pair(out_s)
+                    rows_n = {r_: v_ for (_b, r_), v_ in audit_netlist.read(net)[0].items() if not b or _b in (b, None)}
+                    el = el + _load_and_source(rows_n, ld, rs, src_p, gnd_set, base_gnd)
+                    if float(rs or 0): src_p = [n and f'SRC{q}' for q, n in enumerate(src_p)]
                     fset, on_path = signal_path(el, src_p, dst_p, gnd_set)
                     non_gnd = [n for n in dst_p if n and n not in gnd_set]
                     reached = any(n in fset for n in non_gnd)
                     all_reached = bool(non_gnd) and all(n in fset for n in non_gnd)
-                    scope = on_path if all_reached else fset
-                    act_ = sorted(r_ for (_b, r_), (t_, _m, p_) in __import__('audit_netlist').read(net)[0].items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'NMOS', 'PMOS', 'TRIODE', 'PENTODE') and (not b or _b in (b, None)) and set(p_.values()) & scope)
+                    scope = on_path if all_reached else fset; off_ = {o_.split()[0] for o_ in open_}
+                    act_ = {r_: t_ for r_, (t_, _m, p_) in rows_n.items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'NMOS', 'PMOS', 'TRIODE', 'PENTODE') or _is_active_nl(t_) and r_ in off_}      # off_: an op-amp that ac does solve is not open
+                    act_ = {r_: t_ for r_, t_ in act_.items() if set(rows_n[r_][2].values()) & scope}
+                    if act_ and set(act_.values()) <= {'D', 'DIODE', 'ZENER', 'LED'} and reached:      # a clipper: open is right at rest only when no DC current flows, so the DK model linearised at its DC point is asked
+                        from gmk.audit import small_signal_db
+                        live = lambda pair_: ','.join(n_ for n_ in pair_.split(',') if n_ and n_ not in gnd_set)      # a ground leg is no node of dk
+                        ac_cache[k_ac] = lambda fl: small_signal_db(net, {'--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map, '--models': base_models, '--load': ld, '--in': live(in_s), '--out': live(out_s),
+                                                                    '--f': '1000', '--rs': str(rs), '--core': core, '--linearize': '', '--fit': opt.get('--fit', '')}, fl, as_given=True)[0]
+                        return ac_cache[k_ac](freq_list)
                     if act_:
-                        sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(act_)} OPEN. Use metric `out_dbu` with ref_f=<Hz> (in_dbu -60) or in=<node>;out=<node> at a level below clip.')
+                        sys.exit(f'FAIL {r["id"]}: fr_db runs the linear solver, which leaves {", ".join(sorted(act_))} OPEN. Use metric `out_dbu` with ref_f=<Hz> (in_dbu -60) or in=<node>;out=<node> at a level below clip.')
                     if not reached:
                         return None
                     ac_cache[k_ac] = (el, src_p, dst_p)
+                if callable(ac_cache[k_ac]): return ac_cache[k_ac](freq_list)
                 el, src_p, dst_p = ac_cache[k_ac]
                 H, _ = solve(el, src_p, dst_p, freq_list, gnd_set, op_poles(net, b, base_models)[0])
                 return [20.0 * math.log10(max(abs(h), 1e-30)) for h in H]
@@ -368,7 +421,7 @@ def evaluate_anchor(net, targets_path, opt):
             if not node:
                 errs.append(f'{r["id"]}: tp_v requires cond `node=<NODE>`')
                 continue
-            op_key = (b, s, cl, ld, rs, core, ni if str(rs) not in ('', '0', '0.0') else '', no if str(rs) not in ('', '0', '0.0') else '')
+            op_key = (b, s, cl, ld, rs, core, ni, no)      # the --in node is held at 0 V by the source, with rs=0 as well
             if op_key not in op_cache:
                 dk_opt = {
                     '--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map,
@@ -429,6 +482,15 @@ def evaluate_anchor(net, targets_path, opt):
                 n_min = min(len(y_dut), len(y_ref))
                 a_ref = np.asarray(y_ref[:n_min], dtype=np.float64)
                 b_dut = np.asarray(y_dut[:n_min], dtype=np.float64)
+                if not n_min or not np.isfinite(a_ref).all() or not np.isfinite(b_dut).all():
+                    errs.append(f'{r["id"]}: {m}: the capture or the model output is empty or holds NaN/inf')
+                    continue
+                if np.std(a_ref) <= 1e-6 * np.abs(a_ref).max():
+                    errs.append(f'{r["id"]}: {m}: {out_w} holds silence or DC only, nothing to compare')
+                    continue
+                if not b_dut.any():                            # was a crash in ear.align
+                    errs.append(f'{r["id"]}: {m}: the model gives no output at {no}')
+                    continue
                 lag, gain = _ear_align(a_ref, b_dut)
                 if gain <= 0.0:
                     errs.append(f'{r["id"]}: inverted polarity detected in {m} (gain={gain:.4g})')
@@ -444,9 +506,12 @@ def evaluate_anchor(net, targets_path, opt):
                 fb = np.fft.rfftfreq(len(a_al), 1.0 / fs_in)
                 pk = max(float(np.max(Fa)), 1e-30)
                 msk = (fb >= 20.0) & (fb <= 20000.0) & (Fa >= pk * 1e-3)
-                fr_dev = float(np.max(np.abs(20.0 * np.log10(np.maximum(Fb[msk], 1e-30) / np.maximum(Fa[msk], 1e-30))))) if np.any(msk) else 0.0
+                fr_dev = float(np.max(np.abs(20.0 * np.log10(np.maximum(Fb[msk], 1e-30) / np.maximum(Fa[msk], 1e-30))))) if np.any(msk) else None
                 wav_cache[wk] = (null_db, fr_dev)
             null_db, fr_dev = wav_cache[wk]
+            if m == 'wav_fr_db' and fr_dev is None:
+                errs.append(f'{r["id"]}: wav_fr_db: {out_w} has nothing between 20 Hz and 20 kHz within 60 dB of its loudest line, so no response can be compared')
+                continue
             meas = null_db if m == 'wav_null_db' else fr_dev
         else:
             if not ni or not no:
@@ -518,7 +583,8 @@ def _resolve_root_defaults(opt):
     dec, _ = find_ledger(root, opt.get('--decisions'))
     if not dec:
         return
-    cfg = gate_cfg(open(dec, encoding='utf-8', errors='replace').read())
+    with open(dec, encoding='utf-8', errors='replace') as _fh:
+        cfg = gate_cfg(_fh.read())
     if not opt['--board'] and cfg.get('board'):
         opt['--board'] = cfg['board'][0]
     if not opt['--models'] and cfg.get('lib'):
@@ -589,6 +655,7 @@ def _cmd_anchor_fit_physical(a):
             return 1e9
         loss = 0.0
         for r in fit_rows:
+            if not math.isfinite(r['measured']): return 1e9    # max(0.0, nan) is 0.0: a perfect fit
             if r['metric'] in ('wav_null_db', 'wav_fr_db', 'thd_max_pct'):
                 err = max(0.0, r['measured'] - r['target'])
             else:
@@ -620,6 +687,7 @@ def _cmd_anchor_fit_physical(a):
 def _err_ratio(x):
     """Error of one result in units of its tolerance (1 = on the edge)."""
     num = lambda t: abs(float(re.search(r'[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?', t).group(0)))
+    if x['tol'] == NOT_MEASURED: return 1e3
     if x['tol'].startswith('<='): return 0.0 if x['pass'] else 1.0 + num(x['delta']) / max(num(x['tol']), 1e-9)
     return 0.0 if x['tol'].startswith('floor') else num(x['delta']) / max(num(x['tol']), 1e-9)
 
@@ -656,7 +724,8 @@ def _anchor_rank(nets, tpath, opt, json_out, argv_cmd):
         body = '\n'.join(lines) + '\n'
     if opt['--save']:
         os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
-        open(opt['--save'], 'w', encoding='utf-8').write(body)
+        with open(opt['--save'], 'w', encoding='utf-8') as _fh:
+            _fh.write(body)
     print(body, end='')
     sys.exit(0 if ok else 1)
 
@@ -747,7 +816,8 @@ def cmd_anchor(a):
         txt_j = json.dumps(out_obj, ensure_ascii=False)
         if opt['--save']:
             os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
-            open(opt['--save'], 'w', encoding='utf-8').write(txt_j + '\n')
+            with open(opt['--save'], 'w', encoding='utf-8') as _fh:
+                _fh.write(txt_j + '\n')
         print(txt_j)
         sys.exit(0 if res['ok'] else 1)
 
@@ -779,6 +849,7 @@ def cmd_anchor(a):
     body = '\n'.join(lines) + '\n'
     if opt['--save']:
         os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
-        open(opt['--save'], 'w', encoding='utf-8').write(body)
+        with open(opt['--save'], 'w', encoding='utf-8') as _fh:
+            _fh.write(body)
     print(body, end='')
     sys.exit(0 if res['ok'] else 1)

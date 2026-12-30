@@ -12,12 +12,15 @@ from gmk.core import sha
 def chk(n, ok):
     if not ok: fails.append(n)
 t = tempfile.mkdtemp(); P = os.path.join(t, 'proj'); os.makedirs(P + '/sources')
-open(P + '/DECISIONS.md', 'w').write('# Testgear 0.1\n')
+with open(P + '/DECISIONS.md', 'w') as fh: fh.write('# Testgear 0.1\n')
 def run(*a):
     r = subprocess.run([sys.executable, '-X', 'utf8', '-I', G, *a, '--root', P], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=t, timeout=120); return r.returncode, r.stdout + r.stderr
 def rowfail(o): return [l for l in o.splitlines() if l.startswith('FAIL row')]
-def rd(p): return open(p, encoding='utf8').read() if os.path.isfile(p) else ''
-def wr(p, s): open(p, 'w', encoding='utf8', newline='\n').write(s)
+def rd(p):
+    if not os.path.isfile(p): return ''
+    with open(p, encoding='utf8') as fh: return fh.read()
+def wr(p, s):
+    with open(p, 'w', encoding='utf8', newline='\n') as fh: fh.write(s)
 Q = 'The MX400 output stage idles at twenty milliamps according to the builder'
 LOREM = (Q + ', bias set with the trimmer. ') * 3 + ' '.join('filler%d' % i for i in range(900))
 def attach(url):

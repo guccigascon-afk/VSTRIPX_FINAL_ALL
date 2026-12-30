@@ -103,12 +103,13 @@ public:
             d.c[10] = p[17] > 0.0 ? 1.0 / vb : 0.0; d.c[11] = p[17] > 0.0 ? 45.0 * vb - p[17] : -1e300;
             d.c[12] = p[17] > 0.0 ? vb * std::log(vb / (std::sqrt(2.0) * p[19])) : 0.0;
         }
+        for (auto& d : dev) if (d.kind == 12) chanDerive(d);
         blk.assign(nv, 0); bsz.assign(nv, 1);                                 // Ji is block diagonal: 2x2 per BJT, 1x1 otherwise
         for (auto& d : dev) {
             if (d.kind != 10) blk[d.k] = d.k;                  // kind 10 (op-amp output) sits in its stage 1's block
             if (d.kind == 5) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
             if (d.kind == 1 || d.kind == 3 || d.kind == 4 || d.kind == 6 || d.kind == 7 || d.kind == 8 || d.kind == 11) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
-            if (d.kind == 9) { blk[d.k + 1] = d.k; blk[d.k + 2] = d.k; bsz[d.k] = bsz[d.k + 1] = bsz[d.k + 2] = 3; }
+            if (d.kind == 9 || (d.kind == 11 && d.p[5] > 0.0)) { blk[d.k + 1] = d.k; blk[d.k + 2] = d.k; bsz[d.k] = bsz[d.k + 1] = bsz[d.k + 2] = 3; }
         }
         vcrit.assign(nv, 0);
         for (auto& d : dev) {
@@ -122,6 +123,10 @@ public:
             if (d.kind == 11 && d.p[3] > 0.0) { double nbd = d.p[4] > 0.0 ? d.p[4] : 1.0; double vt = nbd * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[3])); }
         }
         curv.assign(nv, 1e-3);
+        vRevCut.assign(nv, -1e300);
+        revPair.assign(nv, -1);
+        revOva.assign(nv, 0.0);
+        revOvb.assign(nv, 0.0);
         for (auto& d : dev) {                                                 // how fast the device current bends with each port voltage (1/V)
             const double* p = d.p; const int k = d.k;
             switch (d.kind) {
@@ -139,11 +144,27 @@ public:
                     curv[k] = std::max(al, rv / (p[1] * p[1] * im)); curv[k + 1] = std::max(al, rv * im * al * al); break; }
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
-                case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
+                case 12: curv[k] = std::max(3.0 * p[7], 40.0) / (p[0] * p[3] * p[6]); break;                          // flux port: the offset just after a turn, the knee at 95 % of BS
+                case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; if (p[5] > 0.0) curv[k + 2] = 1.0; break;
                 default: break;
             }
         }
-        tkp.setup(dev, curv, nv);
+        curvRev = curv;
+        for (auto& d : dev) {
+            const double* p = d.p; const int k = d.k;
+            if (d.kind == 0 && p[3] <= 0.0) {
+                vRevCut[k] = -36.0 * p[1] * VT;
+                curvRev[k] = 0.0;
+            } else if (d.kind == 1) {
+                const double nMax = (p[11] != 0.0) ? std::max(p[4], p[12]) : p[4];
+                vRevCut[k + 1] = -36.0 * nMax * VT;
+                curvRev[k + 1] = std::max(2.0 * d.c[6], 2.0);
+                revPair[k + 1] = k;
+                revOva[k + 1] = d.c[6];
+                revOvb[k + 1] = d.c[7];
+            }
+        }
+        tkp.setup(dev, curv, nv); vecSetup();
         Jlu.assign(nv * nv, 0); invd.assign(nv, 0); jpiv.assign(nv, 0); luValid = false;
         G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0); refr.assign(M, 0.0); refx.assign(M, 0.0);
         Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); bec.assign(M, 0); dd.assign(M, 0);
@@ -208,9 +229,12 @@ public:
 #endif
         vprev = vdc; vpp = vdc; pinOk = false; errEx = errTan = 0.0;
         for (size_t i = 0; i < dev.size(); ++i)
-            for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
+            std::copy(std::begin(devdc[i].p), std::end(devdc[i].p), std::begin(dev[i].p));
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
-        luValid = false; keepWait = 0; keepBack = 1; keepHits = 0;
+        luValid = false; wiOk = false; jfOk = false; curOk = false;
+        ordOk = false;                                                         // the same output after every reset, to the bit
+        vecDrop();
+        keepWait = 0; keepBack = 1; keepHits = 0;
         if (tblOn) tblInit();
     }
 
@@ -368,6 +392,9 @@ public:
         return std::abs(h);
     }
 
+    // Largest input (V) the Newton solver takes, the limit of the tube kernel too. One rounding step of 1e9 is 1e-7, above the 1e-8 the residual must reach: from about 1e19 the
+    // residual of a diode clipper rounded to 0 far from any solution, that point was committed, and the circuit rang or was refused for ever after one such sample.
+    static constexpr double kMaxIn = 1e9;
     double processSample(double u) noexcept { return process(u); }
 
     double process(double u) noexcept {
@@ -403,6 +430,7 @@ public:
             fails = f; iters = it; if (stepIt > maxit) maxit = stepIt; ++samples;
             return x;
         }
+        if (!(std::fabs(u) < kMaxIn)) { ++samples; ++fails; return 0.0; }         // NaN, Inf or absurd: refused before the solver, state and solution stay
         if (linReady) {
             for (int i = 0; i < ns; ++i) ds[i] = s[i] - sdc[i];
             gemv(Av.data(), nv, ns, ds.data(), gtmp.data(), hasAvx2);
@@ -456,6 +484,9 @@ public:
 
     double processFullNewton(double u) noexcept {
         { double yl, yr; if (!hasEc && tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
+#ifdef GMK_VEC_NEWTON
+        if (vec.on && !hasEc && ns < 32) return vecProcess(u);
+#endif
         gemv(PU.data(), nv, ns, s.data(), gtmp.data(), hasAvx2);
         for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + (hasEc ? Pec[q] * ecVal : 0.0) + gtmp[q];
         solveNonlinearStep();
@@ -469,11 +500,21 @@ public:
             sOk &= std::isfinite(sn) && std::fabs(sn) < 1e7;
         }
         if (sOk) {
-            std::swap(s, s2);
+            std::swap(s, s2); advanceDevices(); refusedRun = 0;
             return y;
         }
-        ++fails;
+        refuse();
         return 0.0;
+    }
+
+    // A refused sample keeps the last state. When that state itself drives the output over the ceiling (a 2.4e6 V sample left a capacitor charged: accepted, and the next output was
+    // over 1e6 V), every later sample is refused too, and the model was silent until somebody reset it. So many good inputs refused in a row: start again from DC.
+    static constexpr int kMaxRefused = 64;
+    int refusedRun = 0;
+    void refuse() noexcept {
+        ++fails;
+        if (++refusedRun < kMaxRefused) return;
+        const double ec = ecVal; resetStatesToDC(); ecVal = ec; refusedRun = 0;
     }
 
     long tubeKernelIters() const noexcept { long n = tkp.iters; for (const auto& st : subStages) n += st.tubeKernelIters(); return n; }      // 0 = the kernel never ran (CPU, circuit, no Highway headers)
@@ -498,7 +539,7 @@ public:
         }
         tkp.lastV(v.data(), two ? R.v.data() : v.data());
         const long it = tkp.iters - it0;
-        auto commit = [it](Model& m, bool ok, double& y) noexcept { ++m.samples; m.iters += it; m.maxit = std::max(m.maxit, it); if (ok) std::swap(m.s, m.s2); else { ++m.fails; y = 0.0; } };
+        auto commit = [it](Model& m, bool ok, double& y) noexcept { ++m.samples; m.iters += it; m.maxit = std::max(m.maxit, it); if (ok) { std::swap(m.s, m.s2); m.refusedRun = 0; } else { m.refuse(); y = 0.0; } };
         yL = x.yL; yR = x.yR; commit(*this, x.okL, yL); if (two) commit(R, x.okR, yR);
         return true;
 #else
@@ -513,8 +554,8 @@ public:
             const double yMax = ch.nv > 0 ? 1e6 : HUGE_VAL, sMax = ch.nv > 0 ? 1e7 : HUGE_VAL;     // same limits as mono: processFullNewton (nv > 0), isfinite only (nv == 0)
             bool ok = std::fabs(y) < yMax;                                                         // false for NaN and Inf too
             for (int i = 0; ok && i < ch.ns; ++i) ok = std::fabs(ch.s2[i]) < sMax;
-            if (ok) std::swap(ch.s, ch.s2);
-            else { ++ch.fails; y = 0.0; }
+            if (ok) { std::swap(ch.s, ch.s2); ch.advanceDevices(); ch.refusedRun = 0; }
+            else { ch.refuse(); y = 0.0; }
         };
         if (tblOn && R.tblOn && c == R.c && tblK == R.tblK && tblR == R.tblR && tblN == R.tblN && ns == R.ns && tblN1 <= kMaxTblN1 && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && tblPotGrp == R.tblPotGrp) {
             tblProcessStereo(R, uL, uR, yL, yR); return;
@@ -548,6 +589,7 @@ public:
             yL = xL; yR = xR;
             return;
         }
+        if (!(std::fabs(uL) < kMaxIn && std::fabs(uR) < kMaxIn)) { yL = process(uL); yR = R.process(uR); return; }      // each channel decides for itself
         if (!hasEc && !R.hasEc && tkp.on && !linReady && !R.linReady && tubeStep(R, uL, uR, yL, yR)) return;
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
         if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || hasEc || R.hasEc || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
@@ -688,8 +730,10 @@ private:
             ++blkFallbacks; blkLive = false; luValid = false; pinOk = false;     // dense solver for this sample, from the last solution
         }
 #endif
+#ifdef GMK_VEC_NEWTON
+        if (vec.on && vecStep()) return;
+#endif
         solvePorts();
-        advanceDevices();
     }
     void solvePorts() noexcept {
         // 0.16.25: first guess of the sample. Extrapolation of the last 3 solutions is free and exact enough on slow signals. When it is not (fast or clipped
@@ -735,9 +779,13 @@ private:
         if (tang) errTan += 0.25 * (eT + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;      // an unused guess is tried again after a while
         if (!curOk) eval(v.data(), cur.data(), nullptr);
     }
-    void advanceDevices() noexcept {                                       // device memory, once per sample
+    // Device memory (core with HYST, Chan core, opto cell) is state like s: call this only where s and s2 swap, so a refused sample moves neither. A new device with memory
+    // keeps it in Dev::p and steps it here; resetStatesToDC() restores all of Dev::p.
+    void advanceDevices() noexcept {
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
+        if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0)
+            for (auto& d : dev) if (d.kind == 12) chanCommit(d, d.p[9] + v[d.k]);
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)
             for (auto& d : dev) if (d.kind == 6) {
                 double ic = std::max(cur[d.k], 0.0), uc = d.p[10], tau = (ic > uc) ? d.p[7] : d.p[8];
@@ -769,12 +817,14 @@ private:
     int keepWait = 0, keepBack = 1, keepHits = 0;                 // after a refused reuse, refactor for 1, 2, 4 .. 16 samples; build Wi/WiK after 2 consecutive reuses
     std::vector<double> Jf, dRef, rRef;                           // device slopes inside the kept LU, refinement work
     bool jfOk = false;                                            // Jlu/Jf belong to the current Km (0.16.21: an LU may outlive its sample)
-    std::vector<double> vpp, vJ, curv;                              // predictor history, linearisation point, 1/V curvature scale of each port
+    std::vector<double> vpp, vJ, curv, curvRev, vRevCut, revOva, revOvb; // predictor history, linearisation point, 1/V curvature scale & reverse-bias metadata
+    std::vector<int> revPair;
     bool curOk = false;
     std::vector<double> vprev, vsave, vcrit, Jlu, sdc;
     std::vector<double> invd;                                              // 1 / diag(U) of Jlu (luSolve multiplies instead of dividing)
     std::vector<int> jpiv;
     bool luValid = false;
+    bool ordOk = false;                                                    // KmP follows the current Km and jpiv
     std::vector<Dev> dev, devdc;
     std::vector<double> Pu, Pdc, Pec, PU, Km, Su, Sdc, Sec, SU, SN, DU, DN, s, s2, v, vdc, vn, cur, Ji, dv, xdc, pin;
     std::vector<double> JiDc, Mschur, Yschur, Sschur;
@@ -785,6 +835,11 @@ private:
     alignas(32) double WiT[16 * 16]{};
     alignas(32) double WiKT[16 * 16]{};
     alignas(32) double JluCol[16 * 16]{};
+    alignas(32) double KmP[16 * 16]{};                            // KmT with its rows in the pivot order of jpiv (refreshOrdered_avx2)
+    int ordPos[16]{};                                             // place of port j in that order
+    alignas(32) double KmT20[20 * 20]{};
+    alignas(32) double JluCol20[20 * 20]{};
+    bool hasKmT20 = false;
     alignas(32) double eaScratch[80]{};
     alignas(32) double erScratch[80]{};
     alignas(32) double PUT[32 * 16]{};
@@ -794,7 +849,25 @@ private:
     alignas(32) double PdcP[16]{};
     alignas(32) double SuP[32]{};
     alignas(32) double SdcP[32]{};
+    inline void setOrder() noexcept {                             // after a full factorization: keep its pivot order
+        int at[16]; for (int i = 0; i < nv; ++i) at[i] = i;
+        for (int k = 0; k < nv; ++k) std::swap(at[k], at[jpiv[size_t(k)]]);
+        for (int i = 0; i < nv; ++i) ordPos[at[i]] = i;
+        for (int l = 0; l < nv; ++l) for (int i = 0; i < nv; ++i) KmP[l * 16 + i] = KmT[l * 16 + at[i]];
+        ordOk = true;
+#ifdef GMK_VEC_NEWTON
+        vec.ordered = false;
+#endif
+    }
     inline void syncKmT() noexcept {
+        hasKmT20 = false; ordOk = false; vecDrop();
+        if (hasAvx2 && nv >= 17 && nv <= 20 && (int)Km.size() >= nv * nv) {
+            std::memset(KmT20, 0, sizeof(KmT20));
+            for (int l = 0; l < nv; ++l)
+                for (int i = 0; i < nv; ++i)
+                    KmT20[l * 20 + i] = Km[size_t(i) * size_t(nv) + size_t(l)];
+            hasKmT20 = true;
+        }
         if (nv > 0 && nv <= 16 && (int)Km.size() >= nv * nv) {
             const int stride = (nv <= 8) ? 8 : 16;
             std::memset(KmT, 0, sizeof(double) * (size_t)nv * (size_t)stride);
@@ -812,18 +885,22 @@ private:
                     for (int q = nv; q < ((nv + 3) & ~3); ++q) colP[q] = 0.0;
                 }
             }
+            const bool yRow = ns < 32 && (int)DU.size() >= ns && (int)DN.size() >= nv;                      // row ns: the output (vecPre, vecPost)
             if ((int)Su.size() >= ns && (int)Sdc.size() >= ns && (int)SU.size() >= ns * ns && (int)SN.size() >= ns * nv) {
                 std::memset(SuP, 0, sizeof(SuP)); std::memset(SdcP, 0, sizeof(SdcP));
                 for (int i = 0; i < ns; ++i) { SuP[i] = Su[i]; SdcP[i] = Sdc[i]; }
+                if (yRow) { SuP[ns] = Du; SdcP[ns] = Ddc; }
                 for (int j = 0; j < ns; ++j) {
                     double* colS = SUT + (size_t)j * 32;
                     for (int i = 0; i < ns; ++i) colS[i] = SU[(size_t)i * ns + j];
-                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colS[i] = 0.0;
+                    for (int i = ns; i < 32; ++i) colS[i] = 0.0;
+                    if (yRow) colS[ns] = DU[(size_t)j];
                 }
                 for (int q = 0; q < nv; ++q) {
                     double* colN = SNT + (size_t)q * 32;
                     for (int i = 0; i < ns; ++i) colN[i] = SN[(size_t)i * nv + q];
-                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colN[i] = 0.0;
+                    for (int i = ns; i < 32; ++i) colN[i] = 0.0;
+                    if (yRow) colN[ns] = DN[(size_t)q];
                 }
             }
         }
@@ -841,7 +918,7 @@ private:
         }
     }
 #else
-    inline void syncKmT() noexcept {}
+    inline void syncKmT() noexcept { vecDrop(); }
     inline void syncWiT() noexcept {}
 #endif
     TubePair tkp; unsigned tkGen = 1, tkMat = 1;                   // stereo tube kernel; generations of the voltages and of the matrices

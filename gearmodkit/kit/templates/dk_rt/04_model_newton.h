@@ -580,6 +580,10 @@
                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
                 continue;
             }
+            if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (d.kind == 12) {
+                const ChanPoint o = chanAt(d, p[9] + vv[k]); i[k] = o.i - p[10] - vv[k] / p[8]; if (Jo) Jo[k * nv + k] = o.g - 1.0 / p[8];
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 0)) != 0) if (d.kind == 0) {
                 double vt = p[1] * VT, e = expCutoff(vv[k] / vt);
                 double ik = p[0] * (e - 1.0) + g * vv[k], gk = p[0] * e / vt + g;
@@ -637,8 +641,16 @@
             if constexpr ((GMK_DEV_MASK & (1u << 11)) != 0) if (d.kind == 11) {
                 // Shichman-Hodges Level 1 MOSFET (ngspice-39 convention: v0 = v_DS, v1 = v_GS, pol via Nv/Ni).
                 // p[0]=KP, p[1]=VTO, p[2]=LAMBDA, p[3]=IS_BD (0 disables), p[4]=N_BD (default 1.0).
+                // p[5]=GAMMA > 0: third port v2 = v_BS, body effect with p[6]=PHI as ngspice mos1; its bulk diodes are kind 0 devices.
                 // When vds < 0, swap effective D/S (va=-vds, vgd=vgs-vds); body diode (anode=S/B, cathode=D) conducts for -vds > 0.
-                const double vds = vv[k], vgs = vv[k + 1], kp = p[0], vto = p[1], lam = p[2], is_bd = p[3];
+                const double vds = vv[k], vgs = vv[k + 1], kp = p[0], lam = p[2], is_bd = p[3];
+                double vto = p[1], arg = 0.0;
+                if (p[5] > 0.0) {
+                    const double vb = vv[k + 2] - (vds < 0.0 ? vds : 0.0), s0 = std::sqrt(p[6]);
+                    const double s = vb <= 0.0 ? std::sqrt(p[6] - vb) : std::max(0.0, s0 - vb / (2.0 * s0));
+                    vto += p[5] * (s - s0);
+                    if (s > 0.0) arg = p[5] / (2.0 * (vb <= 0.0 ? s : s0));
+                }
                 double id_ch = 0.0, gds_ch = 0.0, gm_ch = 0.0;
                 if (vds >= 0.0) {
                     const double vgst = vgs - vto;
@@ -685,6 +697,15 @@
                 if (Jo) {
                     Jo[k * nv + k] = gds_ch + g_bd + g; Jo[k * nv + k + 1] = gm_ch;
                     Jo[(k + 1) * nv + k] = 0.0;        Jo[(k + 1) * nv + k + 1] = g;
+                }
+                if (p[5] > 0.0) {
+                    i[k + 2] = g * vv[k + 2];
+                    if (Jo) {
+                        const double gmb = gm_ch * arg;
+                        if (vds < 0.0) Jo[k * nv + k] -= gmb;
+                        Jo[k * nv + k + 2] = gmb; Jo[(k + 1) * nv + k + 2] = 0.0;
+                        Jo[(k + 2) * nv + k] = 0.0; Jo[(k + 2) * nv + k + 1] = 0.0; Jo[(k + 2) * nv + k + 2] = g;
+                    }
                 }
                 continue;
             }
@@ -856,6 +877,7 @@
         for (auto& d : dev) {
             const double* p = d.p; int k = d.k;
             if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (d.kind == 2) continue;
+            if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (d.kind == 12) continue;
             if constexpr ((GMK_DEV_MASK & (1u << 0)) != 0) if (d.kind == 0) {
                 double vt = p[1] * VT, a = vnew[k];
                 double vn_ = pnjlim(a, vold[k], vt, vcrit[k]);
@@ -1223,8 +1245,20 @@
             invd[0] = 1.0 / j00; invd[1] = 1.0 / j11; luValid = true; return;
         }
 #if defined(GMK_KMT_AVX2)
+        if constexpr (N == 0) {
+            if (hasKmT20) {
+                luFactor_col20_avx2<20>(KmT20, Ji.data(), blk.data(), bsz.data(), nv, JluCol20, jpiv.data(), invd.data());
+                luValid = true;
+                return;
+            }
+        }
         if constexpr (N >= 9 && N <= 16) {
-            if (hasAvx2) { refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); luValid = true; return; }
+            if (hasAvx2) {
+                if (!ordOk || !refreshOrdered_avx2<N>(KmP, Jp, blk.data(), bsz.data(), ordPos, JluCol, invd.data())) {
+                    refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); setOrder();
+                }
+                luValid = true; return;
+            }
         }
 #endif
         if constexpr (N >= 3 && N <= 12) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
@@ -1268,10 +1302,11 @@
     }
 
     void swapDynWithDc() noexcept {
-        if constexpr ((GMK_DEV_MASK & ((1u << 2) | (1u << 6))) != 0) {
+        if constexpr ((GMK_DEV_MASK & ((1u << 2) | (1u << 6) | (1u << 12))) != 0) {
             if (devdc.size() != dev.size()) return;
             for (size_t i = 0; i < dev.size(); ++i) {
                 if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (dev[i].kind == 2) std::swap(dev[i].p[4], devdc[i].p[4]);
+                if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (dev[i].kind == 12) std::swap_ranges(dev[i].p + kChanMem, dev[i].p + kChanMem + kChanMemN, devdc[i].p + kChanMem);
                 if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) { std::swap(dev[i].p[10], devdc[i].p[10]); std::swap(dev[i].p[14], devdc[i].p[14]); }
             }
         }
@@ -1371,6 +1406,17 @@
             return;
         }
 #if defined(GMK_KMT_AVX2)
+        if constexpr (N == 0) {
+            if (hasKmT20) {
+                switch (nv) {
+                    case 17: luSolveCol20_N_avx2<17>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    case 18: luSolveCol20_N_avx2<18>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    case 19: luSolveCol20_N_avx2<19>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    case 20: luSolveCol20_N_avx2<20>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    default: break;
+                }
+            }
+        }
         if constexpr (N >= 9 && N <= 16) {
             if (hasAvx2) { luSolve1Col_avx2<N>(JluCol, jpiv.data(), invd.data(), b); return; }
         }
@@ -1488,7 +1534,49 @@
             luSolveN<N>(rRef.data());
         }
         for (int q = 0; q < n; ++q) m2 = std::max(m2, std::fabs(rRef[q]));
-        if (!(m2 <= 0.25 * m1) || !(m2 * m2 <= 1e-3 * stepTol * m1)) return false;
+        if (!(m2 <= 0.25 * m1)) return false;
+        double mp = m1, mc = m2;
+        if (!(mc * mc <= 1e-3 * stepTol * mp)) {
+            if constexpr (N >= 9 && N <= 16) {
+                const int maxExtra = wiOk ? 4 : (keepBack <= 1 ? 2 : 0);
+                if (maxExtra == 0) return false;
+                const double kTol = 1e-4 * stepTol;
+                for (int ex = 0; ex < maxExtra && !(mc * mc <= kTol * mp); ++ex) {
+                    for (int q = 0; q < n; ++q) dRef[q] += rRef[q];
+                    for (int q = 0; q < n; ++q) {
+                        double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += (Ji[q * n + l] - Jf[q * n + l]) * rRef[l];
+                        gtmp[q] = a;
+                    }
+                    if (wiOk) {
+#if defined(GMK_KMT_AVX2)
+                        if (hasAvx2) gemvT_N_avx2<N>(WiKT, gtmp.data(), rRef.data());
+                        else {
+                            const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
+                            for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+                        }
+#else
+                        const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
+                        for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+#endif
+                    } else {
+#if defined(GMK_KMT_AVX2)
+                        if (hasAvx2) gemvT_N_avx2<N>(KmT, gtmp.data(), rRef.data());
+                        else for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+#else
+                        for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+#endif
+                        luSolveN<N>(rRef.data());
+                    }
+                    double mn = 0.0;
+                    for (int q = 0; q < n; ++q) mn = std::max(mn, std::fabs(rRef[q]));
+                    if (!(mn <= 0.25 * mc)) return false;
+                    mp = mc; mc = mn;
+                }
+                if (!(mc * mc <= kTol * mp)) return false;
+            } else {
+                return false;
+            }
+        }
         for (int q = 0; q < n; ++q) dv[q] = dRef[q] + rRef[q];
         if (!wiOk && ++keepHits >= 2) {                                        // reused twice in a row: build Wi / WiK (next samples multiply instead of substituting)
 #if defined(GMK_KMT_AVX2)
@@ -1545,11 +1633,16 @@
         return false;
     }
 
+    // newtonN damps from iteration 12 on only in tube-only circuits. With any other device in the Model (or port block) the line search costs far more
+    // iterations than it saves and can fail: discrete_preamp at 48 kHz, 15 kHz 2.0 went from 0 to 1451 failed solves in 48000 samples.
+    bool tubesOnly() const noexcept { for (const auto& d : dev) if (d.kind != 4 && d.kind != 9) return false; return true; }
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
+        int chordOnClamp = 0;
         for (int it = 1; it <= maxiter; ++it) {
-            const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
+            const bool useDamp = damped || (it >= 12 && tubesOnly());
+            const bool needJ = it == 1 || !luValid || useDamp || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
 #if defined(GMK_KMT_AVX2)
             if constexpr (N >= 1 && N <= 16) {
@@ -1563,7 +1656,13 @@
             if constexpr (N > 0) {
                 const double* __restrict Km_ = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
                 for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += Km_[i * N + j] * x[j]; y[i] = a; }
-            } else gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+            } else {
+#if defined(GMK_KMT_AVX2)
+                if (hasKmT20) gemvT_col20_avx2(KmT20, cur.data(), nv, gtmp.data());
+                else
+#endif
+                gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+            }
 #if defined(GMK_KMT_AVX2)
             }
 #endif
@@ -1580,10 +1679,20 @@
                     std::memcpy(Jf.data(), Ji.data(), sizeof(double) * size_t(n) * size_t(n));
                     jfOk = true; wiOk = false; keepHits = 0; luSolveN<N>(dv.data());
                 }
+            } else if (wiOk) {
+                if (!solveKeptN<N>(stepTol)) {
+                    refreshJN<N>();
+                    std::memcpy(Jf.data(), Ji.data(), sizeof(double) * size_t(n) * size_t(n));
+                    jfOk = true; wiOk = false; keepHits = 0; luSolveN<N>(dv.data());
+                }
             } else luSolveN<N>(dv.data());
             for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];
             bool clamped = limit(vn.data(), v.data());
-            if (damped) {
+            double clampDelta = 0.0;
+            if (!useDamp && clamped) {
+                for (int q = 0; q < n; ++q) clampDelta = std::max(clampDelta, std::fabs((v[q] + dv[q]) - vn[q]));
+            }
+            if (useDamp) {
                 double rn = resid(p, vn.data()), lam = 1.0;
                 while (lam > 1e-4 && !(rn < rmax)) {
                     lam *= 0.5;
@@ -1599,14 +1708,45 @@
             std::swap(v, vn);                                                 // v = new point, vn = point of this evaluation
             if (stepTol > 0.0 && !clamped && luValid) {
                 double e = 0.0;                                                // i(v) - i_lin(v) ~ i'' (|point - vJ| + |dv|/2) |dv| ; i''/i' = curv
-                for (int q = 0; q < n; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
+                for (int q = 0; q < n; ++q) {
+                    const double ad = std::fabs(dv[q]);
+                    const double span = std::fabs(vn[q] - vJ[q]) + 0.5 * ad;
+                    double eq = curv[q] * ad * span;
+                    if (eq >= stepTol) {
+                        const double vmax = std::max(v[q], std::max(vn[q], vJ[q]));
+                        if (vmax < vRevCut[q]) {
+                            const int rp = revPair[q];
+                            if (rp < 0) {
+                                eq = curvRev[q] * ad * span;
+                            } else {
+                                const double ova = revOva[q], ovb = revOvb[q];
+                                const double d1 = 1.0 - ova * v[q]  - ovb * v[rp];
+                                const double d2 = 1.0 - ova * vn[q] - ovb * vn[rp];
+                                const double d3 = 1.0 - ova * vJ[q] - ovb * vJ[rp];
+                                if (d1 > 0.5 && d2 > 0.5 && d3 > 0.5) eq = curvRev[q] * ad * span;
+                            }
+                        }
+                        if (eq >= stepTol) { e = eq; break; }
+                    }
+                    e = std::max(e, eq);
+                }
                 if (e < stepTol) {
                     for (int q = 0; q < n; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * n + l] * dv[l]; cur[q] += a; }
                     curOk = true; ++samples; iters += it; maxit = std::max<long>(maxit, it); return true;
                 }
             }
             if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
-            if (clamped || dmax > 0.25 * prev || windupChanged(it)) luValid = false;
+            if (clamped) {
+                if (!useDamp && luValid && !windupChanged(it) && clampDelta <= 0.1 && (dmax <= 0.25 * prev || it == 1) && chordOnClamp < 2) {
+                    ++chordOnClamp;
+                } else {
+                    luValid = false;
+                    chordOnClamp = 0;
+                }
+            } else if (dmax > 0.25 * prev || windupChanged(it)) {
+                luValid = false;
+                chordOnClamp = 0;
+            }
             prev = dmax;
         }
         ++samples; iters += maxiter; maxit = std::max<long>(maxit, maxiter); ++fails; return false;
@@ -1621,7 +1761,7 @@
 
     bool dc() {
         ++dcCalls;
-        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } }
+        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } if (d.kind == 12) chanBias(d, 0.0); }
         rebuild(0.0); luValid = false;
         std::fill(v.begin(), v.end(), 0.0);
         bool ok = nv == 0;
@@ -1654,9 +1794,9 @@
         }
         ok &= settled;
         for (int i = 0; i < M; ++i) { double acc = X[i * nr + 1]; for (int q = 0; q < nv; ++q) acc -= X[i * nr + 2 + ns + q] * cur[q]; xdc[i] = acc; }
-        for (auto& d : dev) if (d.kind == 2) {
+        for (auto& d : dev) if (d.kind == 2 || d.kind == 12) {
             double im = 0; for (size_t j = 0; j < d.wpos.size(); ++j) im += d.wratio[j] * xdc[d.wpos[j]];
-            d.p[2] = d.p[1] * im;
+            if (d.kind == 12) chanBias(d, im); else d.p[2] = d.p[1] * im;
         }
         vdc = v; vprev = v; vpp = v; pinOk = false;
         rebuild(2 * fs); luValid = false; fails = 0; samples = 0; iters = 0; maxit = 0;

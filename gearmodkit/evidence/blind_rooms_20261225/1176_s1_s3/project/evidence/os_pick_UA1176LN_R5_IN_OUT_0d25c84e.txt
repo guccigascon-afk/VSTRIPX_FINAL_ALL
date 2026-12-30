@@ -1,8 +1,8 @@
-# cmd: python3 -I ../../home/claude/wt/w1176/gearmodkit/kit/tools/gmk.py os-pick netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --config ALL=SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI --set R1=0,R23=1,R55=1,R56=1 --vfs-in 0.123 --vfs-out 20 --levels -30,-19.7 --os-list 8 --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9
-# gmk 0.16.31 os-pick | netlist netlist/UA1176LN_R5.net sha256 cc9d6aad
-os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.7] dBFS ([-30.0, -19.7] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
-product: --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
-  8x: worst NMR   -15.1 dB @    512 Hz (3 tones 1.2/2.6/6 kHz @ -19.7 dBu) | +6 dBFS stable | CPU 47.42 % | PASS
-# pareto: 8x(CR1,Q14,Q2,Q3,Q5,Q8,Q9) nmr=-15.1dB cpu=47.42% PASS
-=> os-pick: use --os 8 --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)
-# took 232 s
+# cmd: python3 -I ../../../../kit/tools/gmk.py os-pick netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --config ALL=SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI --set R1=0,R23=1,R55=1,R56=1 --vfs-in 0.123 --vfs-out 20 --levels -30,-19 --os-list 6 --linearize CR1,Q14,Q2,Q3,Q5,Q9
+# gmk 0.16.32 os-pick | netlist netlist/UA1176LN_R5.net sha256 cc9d6aad
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q9 (Oracle: full circuit)
+  6x: worst NMR    -4.9 dB @   3425 Hz (cymbal noise 5-16 kHz @ -19 dBu) | +6 dBFS stable | CPU 37.38 % | PASS
+# pareto: 6x(CR1,Q14,Q2,Q3,Q5,Q9) nmr=-4.9dB cpu=37.38% PASS
+=> os-pick: use --os 6 --linearize CR1,Q14,Q2,Q3,Q5,Q9 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)
+# took 395 s

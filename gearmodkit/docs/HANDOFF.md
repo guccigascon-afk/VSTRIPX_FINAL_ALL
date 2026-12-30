@@ -1,4 +1,4 @@
-# HANDOFF — Gear Mod Kit 0.16.31 (bảo trì và phát hành kit)
+# HANDOFF — Gear Mod Kit 0.16.32 (bảo trì và phát hành kit)
 
 > Đích, hiện trạng, hàng đợi: chỉ ở `docs/NEXT_AGENT_PROMPT.md`. Luật làm gear: `kit/AGENTS.md`. Trạng thái từng gear: `HANDOFF.md` của repo `guccigascon-afk/gmk-gears` (repo kit chứa **0 gear thật**, test dùng `fixtures/`).
 > File này chỉ giữ thứ còn hiệu lực khi sửa kit. Bàn giao 21–23/12 cũ: `git show 71e5203:gearmodkit/docs/HANDOFF.md`; kế hoạch và số đo 21/12: `git show 2507e25:gearmodkit/STATE.md`.
@@ -17,6 +17,7 @@
 | CPU phẳng ≤ 1,10x bằng Newton thích nghi | sàn ~3,0–4,3x (`rude_tube` 4,4x; MP573 11,9x). In CPU thật, không ghi nhãn "phẳng" |
 | Newton số vòng cố định K | `rude_tube` cần K=12 mới ≤ −60 dB, CPU 2,2 lần đỉnh cũ; MP573 +24 dBu sai 0 dB ở mọi K ≤ 8 |
 | `L1_CACHE`, Broyden, chord/`SKIPJ1`, `nldecompose` | chậm hơn 19–70 %; null đỉnh −68,9 dB; chậm hơn; chỉ có 1 thành phần liên thông |
+| S13a: bước tuyến tính / Schur rút gọn quanh điểm DC (30/12, `d676b4af`, 96 kHz) | chốt cặn 1e-8 V: chậm 2,0–3,3 lần trên BJT, JFET, triode, biến áp ở 0,1–0,5 V; preamp nv 18 chậm 2,5 lần ở 10 mV. Chốt 1e-6 V: null chỉ −66…−75 dB. Chỉ lợi khi ≤ 2/36 cổng nóng (nhanh 5 lần, mạch tự dựng) |
 | Bảng cổng cho tầng đèn nhiều pot | 256²×3×5³ ô ≈ 200 MB mỗi tầng; bản k=2 N=256 tràn 48–95 % mẫu ở 4,5 V |
 | Cắt tầng qua lưới đèn mà bỏ tải | dòng lưới mất tải: null OD −33…−40 dB. Phải dùng `--cut-load on` (mặc định) |
 | SymPy `cse`, Eigen cho ma trận nhỏ, `lmfit`, `jafit` | không nhanh hơn; chậm 13 lần; cùng nghiệm; không hội tụ |
@@ -30,7 +31,7 @@
 - Việc dài chạy `setsid nohup`, xem dòng `rc=` cuối log.
 
 ## 2. Phát hành một bản kit
-1. `gmk_dk_runtime.h` parity trong repo kit (`bundle_runtime.py --check` + `manifest --check --verify-copies`). 4 bản gear cũ (`vstripx_src/source/mp573`, `mp573_gate/dsp/MP573DK/Source`, `mp573_gate/dsp/source`, `rude_tube_proj_src/dsp/source`) đã chuyển sang repo `guccigascon-afk/gmk-gears` (đang đóng băng tới M4; chỉ đồng bộ khi mở băng `gmk-gears`).
+1. `gmk_dk_runtime.h` parity trong repo kit (`bundle_runtime.py --check` + `manifest --check --verify-copies`). 4 bản gear cũ (`vstripx_src/source/mp573`, `mp573_gate/dsp/MP573DK/Source`, `mp573_gate/dsp/source`, `rude_tube_proj_src/dsp/source`) đã chuyển sang repo `guccigascon-afk/gmk-gears` (đang đóng băng tới T8; chỉ đồng bộ khi mở băng `gmk-gears`).
 2. Runtime đổi thì chạy lại bộ test runtime/parity của kit (đo lại 5 bằng chứng MP573 nằm bên `gmk-gears` khi mở băng), rồi mới selftest.
 3. Cập nhật CHANGELOG, `docs/NEXT_AGENT_PROMPT.md`, phiên bản (mục 3), `gmk.py manifest --update`.
 4. `gmk.py selftest` bản full một lần (gồm `test_slim_portable.py`: dựng gói slim, giải nén, chạy `check`). Push, đợi CI Linux + Windows của đúng commit đó.

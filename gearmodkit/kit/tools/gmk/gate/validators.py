@@ -2,7 +2,7 @@
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import hashlib, math, os, posixpath, re, shlex, tempfile
 from gmk.core import is_linear, last_block, seal_ok, sha
-from gmk.core import read_text
+from gmk.core import project_files, read_text
 
 
 from gmk.gate.approvals import _pfloat, _has_valid_accept, strip_fences
@@ -134,6 +134,10 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped
             if hv is None or rv is None or not (hv <= 1.0 or rv <= -70.0):
                 errs.append(f'{bn} oracle ngspice harmonic/residual exceeds threshold ({s[:80]!r})')
             continue
+        mh = re.search(r'max\s+harm\s+diff[^)]*\)\s*([^\s]+)\s*dB', s, re.I)
+        if mh:      # the same figures on a line that lost its `oracle ngspice:` head
+            mr = re.search(r'max\s+residual\s+([^\s]+)\s*dBc', s, re.I); hv, rv = _pfloat(mh.group(1)), _pfloat(mr.group(1)) if mr else None
+            if hv is None or rv is None or not (hv <= 1.0 or rv <= -70.0): errs.append(f'{bn} harmonic/residual exceeds threshold ({s[:80]!r})')
         mn = re.search(r'\bnull\s+([^\s]+)\s*dB', s, re.I)
         if mn:
             null_hits += 1
@@ -237,6 +241,7 @@ def _validate_verify_cpp(body, bn, is_partitioned=False, accepted=False, shipped
             else:
                 errs.append(f'{bn} legacy report missing `# verify-cpp header:` and `# cmd:` lines; re-run `dk verify-cpp {want_}`')
         else:
+            if not hlines: errs.append(f'{bn} missing `# verify-cpp header:` line (it says which shipped DK header was tested; a line inside a ``` fence does not count); re-run `dk verify-cpp {want_}`')
             for cl in cmd_lines:
                 errs.extend(_check_verify_cpp_outdir(cl.strip(), bn, root=root, want=want_))
         if len(errs) > n_before: errs[n_before] += f'. In the Project run: {rerun_} (its output replaces {bn})'
@@ -301,7 +306,7 @@ def _validate_audit4b(body, bn, accepted=False, root=None):
         for cmd_line in re.findall(r'^#\s*cmd[^:\n]*:\s*(.+)$', body, re.M):
             for perr in check_audit4b_product_paths(cmd_line.strip(), root):
                 errs.append(f'{bn} {perr}')
-    low = [v for v in re.findall(r'^#\s*cmd.*?\s--band[ =](\S+)', body, re.M) + re.findall(r'^--- null band-limited to (\S+) Hz', body, re.M) if _pfloat(v) is None or 0.0 < float(v) < 20000.0]
+    low = [v for v in [b_ for l_ in re.findall(r'^#\s*cmd.*', body, re.M) for b_ in re.findall(r'\s--band[ =](\S+)', l_)] + re.findall(r'^\s*--- null band-limited to (\S+) Hz', body, re.M) if _pfloat(v) is None or float(v) < 0.0 or 0.0 < float(v) < 20000.0]
     if low: errs.append(f'{bn} judged the null only up to {low[0]} Hz, which hides what is above (alias): run the same audit-4b without --band (default 20000 Hz)')
     metric_hits = 0
     for l in body.splitlines():
@@ -369,7 +374,8 @@ def _validate_audit4b(body, bn, accepted=False, root=None):
     if metric_hits == 0:
         errs.append(f'{bn} missing numeric audit4b measurements (Null, Gain, H<k>, or Spur)')
     # 0.16.22: each level block must carry its own Null, abs Gain and >= 2 harmonic rows (deleting the H rows used to pass: only `Null` was required)
-    blocks_ = re.split(r'^===\s*4B\s+vs\s+4A\s+ORACLE\b.*$', body, flags=re.M)[1:]
+    blocks_ = re.split(r'^[ \t]*===\s*4B\s+vs\s+4A\s+ORACLE\b.*$', body, flags=re.M)[1:]
+    if metric_hits and not blocks_: errs.append(f'{bn} holds measurements but no `=== 4B vs 4A ORACLE (.. dBu ..) ===` block, so they belong to no level')
     for bi_, blk_ in enumerate(blocks_, 1):
         body_l_ = [l_.strip() for l_ in blk_.splitlines() if l_.strip() and not l_.lstrip().startswith('#')]
         n_null_ = sum(bool(re.search(r'Null\s*\(B-A re A rms\)\s+\S+\s*dB', l_)) for l_ in body_l_)
@@ -396,6 +402,11 @@ def pots_to_move(bodies, rows):
             if _pfloat(v) is not None: pots.setdefault(p, set()).add(float(v))
     return {p: (sorted(v), 1 if max(v) <= 0.9 else 0.5) for p, v in sorted(pots.items()) if max(v) - min(v) < 0.0999}
 
+def has_core_curve(ref, map_text):
+    """True when the map gives transformer `ref` a saturating core: <REF>_SAT (sinh) or <REF>_BS (Chan)."""
+    return bool(re.search(rf'^{re.escape(ref)}_(?:SAT|BS)\t', map_text, re.M))
+
+
 def audit4b_coverage(bodies, rows, saturating=(), constant=False):
     """What the cited audit-4b files leave out, taken together: -> [error]. rows = {ref: (type, value)} of the Gate board, saturating = refs of transformers with a core curve in the map,
     constant = nothing nonlinear is left in the product and os-pick confirms that nobody hears it (bridge_gate._constant_product): it has no harmonic to show at any level.
@@ -403,9 +414,10 @@ def audit4b_coverage(bodies, rows, saturating=(), constant=False):
     (3) every pot of the product at two positions: a product can be right at its default position only."""
     errs = []; levs, loud = set(), False
     for body in bodies:
-        blocks = re.split(r'^(?====\s*4B\s+vs\s+4A\s+ORACLE\b)', body, flags=re.M)[1:]
+        blocks = re.split(r'^(?=[ \t]*===\s*4B\s+vs\s+4A\s+ORACLE\b)', body, flags=re.M)[1:]
         for b in blocks:
-            m = re.search(r'([-+]?[0-9.]+)\s*dBu', b.splitlines()[0]); levs.add(round(_pfloat(m.group(1)) or 0.0, 1) if m else None)
+            m = re.search(r'([-+]?[0-9.]+)\s*dBu', b.splitlines()[0]); v_ = _pfloat(m.group(1)) if m else None
+            if v_ is not None: levs.add(round(v_, 1))      # a block that does not state its level is no operating level
             loud = loud or 'KHÔNG phải PASS' not in b and any(max(_pfloat(x) or -999.0, _pfloat(y) or -999.0) >= -60.0 - 20.0 * math.log10(int(k) ** 2 / 4.0)
                                                               for k, x, y in re.findall(r'^\s*H(\d+)\s+([^\s/]+)\s*/\s*(\S+)\s*dBc', b, re.M) if int(k) > 1)
     if len(levs) < 3: errs.append(f'audit4b: only {len(levs)} different level(s) across audit4b evidence (minimum 3 operating levels required, e.g. clean / nominal / hot)')
@@ -457,7 +469,7 @@ def _validate_cpu(body, bn, max_pct=CPU_FAIL, on_disk=True):
     ns_vals = re.findall(r'([^\s(]+)\s*ns/(?:stereo_)?spl\b', data_body)
     pct_vals = re.findall(r'([^\s(]+)%\s*@\s*([0-9.]+)\s*k', data_body)
     ss_vals = re.findall(r'([^\s(]+)\s*s/s\b', data_body)
-    cpu_vals = re.findall(r'([0-9.]+)\s*%\s*CPU\b', data_body)      # `5.01% CPU` (cpu_bench output): was never read
+    cpu_vals = re.findall(r'([-+]?(?:nan|inf(?:inity)?|[0-9.]+(?:e[-+]?[0-9]+)?))\s*%\s*CPU\b', data_body, re.I)      # `5.01% CPU` (cpu_bench output): was never read
     if not (ns_vals or pct_vals or ss_vals or cpu_vals):
         errs.append(f'{bn} missing CPU measurement (ns/spl, % @ fs, or s/s)')
         return errs
@@ -487,7 +499,7 @@ def _validate_pluginval(body, bn, root=None):
     if re.search(r'Skipping vst3 validator', body, re.I):
         errs.append(f'{bn} pluginval skipped vst3 validator: re-run with --vst3validator <path>')
     failed_lines = [l.strip() for l in body.splitlines()
-                    if re.search(r'\bFAILED\b', l) and not re.search(r'\b0\s+FAILED\b', l)]
+                    if re.search(r'\bFAILED\b', re.sub(r'\b0\s+FAILED\b', '', l))]      # `FAILED: crash (0 FAILED so far)` is a failure
     if failed_lines:
         errs.append(f'{bn} pluginval contains {len(failed_lines)} FAILED line(s) (e.g. {failed_lines[0][:60]!r})')
     again = f'`gmk.py dsp-stamp --vst3 <.vst3> > {bn or "evidence/pluginval.txt"}`, then `pluginval --strictness-level 10 --validate <.vst3>` >> it'
@@ -496,9 +508,18 @@ def _validate_pluginval(body, bn, root=None):
     ran = [re.split(r'[/\\]', x.strip().rstrip('/\\'))[-1] for x in re.findall(r'^Started validating: (.+\.vst3)[/\\]?\s*$', body, re.M | re.I)]
     other = sorted(set(ran) - {n for n, _ in named})
     if other: errs.append(f'{bn} pluginval ran on {", ".join(other)}, the `# vst3` line names {", ".join(n for n, _ in named)}: {again}')
+    if ran and not re.search(r'^SUCCESS\s*$', re.split(r'^Started validating: .+\.vst3[/\\]?\s*$', body, flags=re.M | re.I)[-1], re.M): errs.append(f'{bn} no SUCCESS after the last `Started validating: {ran[-1]}`: the log is cut: {again}')
+    idle = sorted({n for n, _ in named} - set(ran)) if ran else []
+    if idle: errs.append(f'{bn} the `# vst3` line names {", ".join(idle)}, pluginval ran on {", ".join(sorted(set(ran)))} only: {again}')
     disk = hph_files(root)[1] if root is not None else []; rel = lambda p: os.path.relpath(p, root).replace(os.sep, '/')
     same = [(p, h) for p in disk for n, h in named if os.path.basename(p) == n]
     empty = [rel(p) for p, _ in same if not vst3_binary(p)]; old = [rel(p) for p, h in same if vst3_sha(p) != h] if same else [rel(p) for p in disk]
+    left = [p for p in disk if os.path.basename(p) not in {n for n, _ in named}] if same else []
+    if left:                                                  # one log per plugin: tested = named, with the sha of the build on disk, by a log that passes
+        good = [t for f in project_files(root, 'pluginval*') if os.path.isfile(f) and f.lower().endswith(('.txt', '.log')) for t in [read_text(f)] if not _validate_pluginval(t, bn)]
+        tested = {x for t in good for x in re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', t, re.M)}
+        left = [rel(p) for p in left if (os.path.basename(p), vst3_sha(p)) not in tested]
+    if left: errs.append(f'{bn} {", ".join(left[:4])}: in the Project, never tested: {again} (old builds: delete them or move them to superseded/)')
     if empty: errs.append(f'{bn} {", ".join(empty)}: no plugin binary inside, build it again')
     if old: errs.append(f'STALE {bn}: not made on {", ".join(old[:4])}: {again} (old builds: delete them or move them to superseded/)')
     return errs
@@ -534,8 +555,7 @@ def hph_files(root):
             p = os.path.join(dp, f)
             if not f.lower().endswith(('.txt', '.log', '.json', '.md')) or not os.path.isfile(p): continue
             if re.match(r'hph.*(txt|log|json)$', f, re.I): reps.append(p); continue
-            with open(p, encoding='utf-8', errors='replace') as fh:
-                if re.search(r'^# hph validate ', fh.read(65536), re.M): reps.append(p)
+            if re.search(r'^# hph validate ', read_text(p), re.M): reps.append(p)      # the whole file, UTF-16 of a Windows `>` too
     return reps, vst
 
 def _validate_hph(body, bn):
@@ -555,11 +575,11 @@ def _validate_hph(body, bn):
         errs.append(f'{bn} the {len(rows)} check(s) and `{m.group(0)}` do not match the 9 checks of hph 0.2.0')
     det = ' | '.join(t for _, _, t in rows)
     for label, rx, cap in (('block-size', r'Max delta across block sizes: ([^\s|]+)', HPH_BLOCK_MAX), ('post-reset', r'post-reset max sample delta: ([^\s|]+)', HPH_RESET_MAX)):
-        m = re.search(rx, det); v = _pfloat(m.group(1)) if m else None
-        if v is None or not 0.0 <= v <= cap: errs.append(f'{bn} {label} difference {m.group(1) if m else "missing"} (limit {cap:g}; the [PASS] of hph does not judge it)')
-    m = re.search(r'NaNs: (\d+), Infs: (\d+), Subnormals: (\d+)', det)
+        got = re.findall(rx, det) or ['missing']; over = [x for x in got if (v := _pfloat(x)) is None or not 0.0 <= v <= cap]      # every one that is printed
+        if over: errs.append(f'{bn} {label} difference {over[0]} (limit {cap:g}; the [PASS] of hph does not judge it)')
+    ms = list(re.finditer(r'NaNs: (\d+), Infs: (\d+), Subnormals: (\d+)', det)); m = next((x for x in ms if any(map(int, x.groups()))), ms[0] if ms else None)
     if not m or any(int(x) for x in m.groups()): errs.append(f'{bn} {m.group(0) if m else "NaN/Inf line missing"}')
-    m = re.search(r'RT allocs: \d+, RT frees: \d+, bytes: \d+, thread violations: (\d+)', det)
+    ms = list(re.finditer(r'RT allocs: \d+, RT frees: \d+, bytes: \d+, thread violations: (\d+)', det)); m = next((x for x in ms if int(x.group(1))), ms[0] if ms else None)
     if not m or int(m.group(1)): errs.append(f'{bn} {m.group(1) + " thread violation(s)" if m else "real-time line missing"}')
     heap = [int(x) for x in re.findall(r'^# heap calls inside process\(\): same thread (\d+)', body, re.M)]
     if not heap: errs.append(f'{bn} heap calls inside process() were not counted (Linux and gcc needed)')
@@ -575,7 +595,7 @@ def hph_measured(body):
             r'^(?!#)[^\n]*(?:across block sizes|sample delta):\s*[-+]?(?:\d+\.\d*[eE][-+]?|\d+[eE][-+]?|\d+\.)\s*\n*((?:^(?:FAIL |=> ).*\n?)*)\Z',
             r'\1', body, count=1, flags=re.M,
         )      # only drop the last line when cut mid-number (e.g. 0.00e, 9.0e-, 1.); keep complete numbers (1.04, 2, 1.5, 1.04e0, NaN, inf, NaNs: 3)
-    heap = re.search(r'^# heap calls inside', body, re.M); num = r'[-+]?(?:nan|inf|\d+\.?\d*(?:e[-+]?\d+)?)'
+    heap = re.search(r'^# heap calls inside', body, re.M); num = r'[-+]?(?:nan|inf(?:inity)?|\d+\.?\d*(?:e[-+]?\d+)?)'
     rx = rf'ended with rc (?:-(?:4|6|7|8|10|11)|\d{{9,}})$|difference {num} \(limit|NaNs: |thread violation|heap call\(s\)|hph \[FAIL\]: ' + ('' if heap else '(?!Real-Time Safety$)')
     return [e.strip() for e in _validate_hph(re.sub(r'^(?:FAIL |=> ).*\n?', '', body, flags=re.M), '') if re.search(rx, e, re.I)]
 
@@ -586,14 +606,17 @@ def release_verdict_bad(path, decisions_text, cited=False):
     hits = []
     for l in body.splitlines():
         s = l.strip()
-        if s.startswith('# diag'): continue        # 0.16.14: the full-band null of audit-4b is printed as a diagnostic copy (not gated); only the gated verdict counts
+        if s.startswith('# diag'):
+            d = s[6:].strip(); mm = re.search(r'Mutation score:\s*(\d+)\s*/\s*(\d+)', d)      # audit-4b writes `verdict` for `=>` and `over` for FAIL in its copy, so these forms are somebody hiding a verdict
+            if re.match(r'=>\s*(S[ỬUƯ]A|FAIL|NOT)\b', d, re.I) or re.match(r'rc=-?[1-9]', d) or mm and (mm.group(1) != mm.group(2) or int(mm.group(2)) < 20): hits.append(s)
+            continue        # 0.16.14: the full-band null of audit-4b is printed as a diagnostic copy (not gated); only the gated verdict counts
         if re.match(r'=>\s*(S[ỬUƯ]A|FAIL|NOT)\b', s, re.I) or not cited and (re.match(r'FAIL\b', s)
                 or re.search(r'\(FAIL[:)\s]', s) or re.search(r':\s*FAIL\b', s)
                 or re.match(r'rc=-?[1-9]', s) or 'verdict SỬA' in s
-                or re.match(r'FAILED\b', s) or re.search(r'(?<!\d )\bFAILED:', s) or re.search(r'\bFailed to run\b', s, re.I)
+                or re.match(r'FAILED\b', s) or re.search(r'(?<!\b0 )\bFAILED:', s) or re.search(r'\bFailed to run\b', s, re.I)
                 or re.search(r'\bsegmentation fault\b|\bcore dumped\b|AddressSanitizer|runtime error:', s, re.I)
                 or re.search(r'oracle\s+\w+\s*:\s*(?:FAIL|NOT RUN)\b', s, re.I)
-                or re.search(r'\bNOT RUN\b', s)):
+                or re.search(r'\bNOT RUN\b', s) or re.search(r'\bnot run:', s, re.I)):
             hits.append(s)
         else:
             mm = re.search(r'Mutation score:\s*(\d+)\s*/\s*(\d+)', s)

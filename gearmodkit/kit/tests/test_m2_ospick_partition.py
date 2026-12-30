@@ -63,7 +63,8 @@ class TestBuildCppMsvcOpt(unittest.TestCase):
 
 class TestOspickO2AndPareto(unittest.TestCase):
     def test_ospick_trial_build_uses_o2(self):
-        src = open(ospick.__file__, encoding='utf-8').read()
+        with open(ospick.__file__, encoding='utf-8') as fh:
+            src = fh.read()
         self.assertIn("opt='-O2'", src, 'ospick.py trial build must use opt=-O2 to match _cpu_product')
         self.assertNotIn("opt='-O3'", src, 'ospick.py must not compile trial CPU bench with -O3')
 
@@ -88,19 +89,22 @@ class TestOspickO2AndPareto(unittest.TestCase):
             base = os.path.join(td, 'base')
             os.makedirs(os.path.join(base, 'source'), exist_ok=True)
             os.makedirs(os.path.join(base, 'tools'), exist_ok=True)
-            open(net, 'w', encoding='utf-8').write('R1 R 1k 1=IN 2=OUT\n')
-            open(lib, 'w', encoding='utf-8').write('* empty\n')
-            open(os.path.join(base, 'tools', 'diagnostics.py'), 'w', encoding='utf-8').write(
-                'import numpy as np\n'
-                'class _Lib:\n'
-                '    def probeLatency(self, h): return 0\n'
-                'class Probe:\n'
-                '    def __init__(self, d, p): self.lib = _Lib()\n'
-                '    def create(self, fs): return 1\n'
-                '    def process(self, h, x): return x\n'
-                '    def free(self, h): pass\n'
-                '    def close(self): pass\n'
-            )
+            with open(net, 'w', encoding='utf-8') as fh:
+                fh.write('R1 R 1k 1=IN 2=OUT\n')
+            with open(lib, 'w', encoding='utf-8') as fh:
+                fh.write('* empty\n')
+            with open(os.path.join(base, 'tools', 'diagnostics.py'), 'w', encoding='utf-8') as fh:
+                fh.write(
+                    'import numpy as np\n'
+                    'class _Lib:\n'
+                    '    def probeLatency(self, h): return 0\n'
+                    'class Probe:\n'
+                    '    def __init__(self, d, p): self.lib = _Lib()\n'
+                    '    def create(self, fs): return 1\n'
+                    '    def process(self, h, x): return x\n'
+                    '    def free(self, h): pass\n'
+                    '    def close(self): pass\n'
+                )
 
             import numpy as np
             opts_seen = []
@@ -175,18 +179,21 @@ class TestOspickO2AndPareto(unittest.TestCase):
             base = os.path.join(td, 'base')
             os.makedirs(os.path.join(base, 'source'), exist_ok=True)
             os.makedirs(os.path.join(base, 'tools'), exist_ok=True)
-            open(net, 'w', encoding='utf-8').write('R1 R 1k 1=IN 2=OUT\n')
-            open(lib, 'w', encoding='utf-8').write('* empty\n')
-            open(os.path.join(base, 'tools', 'diagnostics.py'), 'w', encoding='utf-8').write(
-                'class _Lib:\n'
-                '    def probeLatency(self, h): return 0\n'
-                'class Probe:\n'
-                '    def __init__(self, d, p): self.lib = _Lib()\n'
-                '    def create(self, fs): return 1\n'
-                '    def process(self, h, x): return x\n'
-                '    def free(self, h): pass\n'
-                '    def close(self): pass\n'
-            )
+            with open(net, 'w', encoding='utf-8') as fh:
+                fh.write('R1 R 1k 1=IN 2=OUT\n')
+            with open(lib, 'w', encoding='utf-8') as fh:
+                fh.write('* empty\n')
+            with open(os.path.join(base, 'tools', 'diagnostics.py'), 'w', encoding='utf-8') as fh:
+                fh.write(
+                    'class _Lib:\n'
+                    '    def probeLatency(self, h): return 0\n'
+                    'class Probe:\n'
+                    '    def __init__(self, d, p): self.lib = _Lib()\n'
+                    '    def create(self, fs): return 1\n'
+                    '    def process(self, h, x): return x\n'
+                    '    def free(self, h): pass\n'
+                    '    def close(self): pass\n'
+                )
             import numpy as np
             memo = {'ok': {}}
             with (
@@ -221,18 +228,20 @@ class TestPartitionLinearize(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='gmk_m2_part_') as td:
             net = os.path.join(td, 'two_stage.net')
             lib = os.path.join(td, 'm.lib')
-            open(net, 'w', encoding='utf-8').write(
-                'R1 R 10k 1=IN 2=N1\n'
-                'D1 D 1N4148 A=N1 K=0V\n'
-                'D2 D 1N4148 A=0V K=N1\n'
-                'R2 R 10k 1=N1 2=OUT\n'
-                'D3 D 1N4148 A=OUT K=0V\n'
-                'D4 D 1N4148 A=0V K=OUT\n'
-            )
-            open(lib, 'w', encoding='utf-8').write(
-                '* gmk: UNVERIFIED src=test\n'
-                '.model 1N4148 D(Is=2.52n Rs=0.568 N=1.752)\n'
-            )
+            with open(net, 'w', encoding='utf-8') as fh:
+                fh.write(
+                    'R1 R 10k 1=IN 2=N1\n'
+                    'D1 D 1N4148 A=N1 K=0V\n'
+                    'D2 D 1N4148 A=0V K=N1\n'
+                    'R2 R 10k 1=N1 2=OUT\n'
+                    'D3 D 1N4148 A=OUT K=0V\n'
+                    'D4 D 1N4148 A=0V K=OUT\n'
+                )
+            with open(lib, 'w', encoding='utf-8') as fh:
+                fh.write(
+                    '* gmk: UNVERIFIED src=test\n'
+                    '.model 1N4148 D(Is=2.52n Rs=0.568 N=1.752)\n'
+                )
             captured = []
             real_setup = dk_part.dk_setup
 

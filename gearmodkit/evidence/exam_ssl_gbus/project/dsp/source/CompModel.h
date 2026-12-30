@@ -56,7 +56,7 @@ struct CompModel {
     std::array<double, size_t(kMaxPots)> pots_{}, potTarget_{};
     int cfg_ = 0, prevCfg_ = 0, wantCfg_ = 0, tick_ = 0, grTick_ = 0;
     double fade_ = 1.0, fadeStep_ = 0.0, potCoeff_ = 0.0;
-    bool potsMoving_ = false, primed_ = false, gainAtReady_ = false;
+    bool potsMoving_ = false, primed_ = false, gainAtReady_ = false, restGainDirty_ = false;
     struct Stage {
         vdl::Up2<2 * vdl::kBM + 2, vdl::kBM> up1{vdl::kBE}, up2{vdl::kBE};
         vdl::Down2<2 * vdl::kBM + 2, vdl::kBM> down1{vdl::kBE}, down2{vdl::kBE};
@@ -76,8 +76,31 @@ struct CompModel {
     void setOversampling(int os) {
         const int cl = (os >= 8 && kOsMax >= 8) ? 8 : ((os >= 4 && kOsMax >= 4) ? 4 : 2);
         if (cl == osMode_) return;
+        const int savedCfg = cfg_;
+        const auto savedPots = pots_;
+        const auto savedTarget = potTarget_;
         osMode_ = cl;
-        if (lastOsRate_ > 0.0) prepare(lastOsRate_);
+        if (lastOsRate_ > 0.0) {
+            prepare(lastOsRate_);
+            cfg_ = prevCfg_ = wantCfg_ = std::clamp(savedCfg, 0, ssl_gbus::nConfigs - 1);
+            pots_ = savedPots;
+            potTarget_ = savedTarget;
+            if (ssl_gbus::nPotGroups) {
+                for (auto& ch : dk_) {
+                    for (int k = 0; k < ssl_gbus::nConfigs; ++k) {
+                        ch[size_t(k)].setPotsRt(pots_.data());
+                        if (ch[size_t(k)].dcStale) ch[size_t(k)].recomputeDC();
+                        ch[size_t(k)].resetStatesToDC();
+                    }
+                }
+            }
+            if (gainAtReady_) {
+                for (int k = 0; k < ssl_gbus::nConfigs; ++k) refreshRestGain_(k, false);
+            }
+            restGainDirty_ = false;
+            restGainOk = restGainCacheOk_[size_t(cfg_)];
+            restGainDb = restGainCache_[size_t(cfg_)];
+        }
     }
     void prepare(double osRate) {
         lastOsRate_ = osRate;
@@ -87,7 +110,7 @@ struct CompModel {
         envCoeff = 1.0 - std::exp(-1.0 / (0.010 * std::max(rate, 1.0)));
         fadeStep_ = 1.0 / (0.012 * std::max(rate, 1.0));
         potCoeff_ = 1.0 - std::exp(-1.0 / (0.015 * std::max(rate, 1.0)));
-        cfg_ = prevCfg_ = wantCfg_ = 0; fade_ = 1.0; tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; gainAtReady_ = false;
+        cfg_ = prevCfg_ = wantCfg_ = 0; fade_ = 1.0; tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; gainAtReady_ = false; restGainDirty_ = false;
         const auto& c0 = *ssl_gbus::configs[0];
         for (int g = 0; g < ssl_gbus::nPotGroups; ++g) pots_[size_t(g)] = size_t(g) < c0.pot0.size() ? c0.pot0[size_t(g)] : 0.5;
         potTarget_ = pots_;
@@ -112,7 +135,7 @@ struct CompModel {
     void reset() noexcept {
         inEnv = 0.0; outEnv = 0.0; lastGrDb = 0.0;
         fade_ = 1.0; prevCfg_ = cfg_; wantCfg_ = cfg_;
-        tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; phase = 0;
+        tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; restGainDirty_ = false; phase = 0;
         pots_ = potTarget_;
         applyPots();
         for (size_t c = 0; c < dk_.size(); ++c) {
@@ -122,11 +145,7 @@ struct CompModel {
                 const bool stale = m.dcStale;
                 if (stale) m.recomputeDC();
                 m.resetStatesToDC();
-                if (c == 0 && stale && gainAtReady_) {
-                    const double g = m.gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
-                    restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
-                    restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
-                }
+                if (c == 0 && stale && gainAtReady_) refreshRestGain_(k, false);
             }
         }
         for (auto& s : st_) s.reset();
@@ -138,8 +157,8 @@ struct CompModel {
         if (group < 0 || group >= ssl_gbus::nPotGroups) return;
         pots_[size_t(group)] = potTarget_[size_t(group)] = std::isfinite(val01) ? std::clamp(val01, 0.0, 1.0) : 0.5;
         applyPots();
-        restGainOk = restGainCacheOk_[size_t(cfg_)];
-        restGainDb = restGainCache_[size_t(cfg_)];
+        refreshRestGain_(cfg_, true);
+        restGainDirty_ = !gainAtReady_;
     }
     void setTargets(const ModelTargets& in) noexcept {
         t.thresholdDb = safe(in.thresholdDb, -60, 0, -18);
@@ -150,12 +169,11 @@ struct CompModel {
         wantCfg_ = std::clamp(in.config, 0, ssl_gbus::nConfigs - 1);
         if (wantCfg_ != cfg_ && fade_ >= 1.0) {
             prevCfg_ = cfg_; cfg_ = wantCfg_;
-            for (auto& ch : dk_) {
-                if (ssl_gbus::nPotGroups) ch[size_t(cfg_)].setPotsRt(pots_.data());
-                ch[size_t(cfg_)].resetStatesToDC();
-            }
+            for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);
             fade_ = primed_ ? 0.0 : 1.0;
             restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
+            if (!primed_) { refreshRestGain_(cfg_, true); restGainDirty_ = !gainAtReady_; }
+            else if (restGainDirty_ && gainAtReady_) { refreshRestGain_(cfg_, false); restGainDirty_ = false; }
         }
         if (in.usePots) {
             for (int g = 0; g < ssl_gbus::nPotGroups; ++g) {
@@ -169,7 +187,10 @@ struct CompModel {
                     if (m.dcStale) m.recomputeDC();
                     m.resetStatesToDC();
                 }
-                restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
+                refreshRestGain_(cfg_, false);
+                restGainDirty_ = !gainAtReady_;
+            } else if (primed_ && potsMoving_) {
+                restGainDirty_ = true;
             }
         }
     }
@@ -251,12 +272,10 @@ struct CompModel {
             fade_ = std::min(1.0, fade_ + fadeStep_);
             if (fade_ >= 1.0 && wantCfg_ != cfg_) {
                 prevCfg_ = cfg_; cfg_ = wantCfg_;
-                for (auto& ch : dk_) {
-                    if (ssl_gbus::nPotGroups) ch[size_t(cfg_)].setPotsRt(pots_.data());
-                    ch[size_t(cfg_)].resetStatesToDC();
-                }
+                for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);
                 fade_ = 0.0;
                 restGainOk = restGainCacheOk_[size_t(cfg_)]; restGainDb = restGainCache_[size_t(cfg_)];
+                if (restGainDirty_ && gainAtReady_) { refreshRestGain_(cfg_, false); restGainDirty_ = false; }
             }
         }
         for (int c = n; c < channels; ++c) output[c] = input[c];
@@ -264,11 +283,32 @@ struct CompModel {
         outEnv += envCoeff * (outSq / std::max(n, 1) - outEnv);
         if (++grTick_ >= 32) {
             grTick_ = 0;
+            if (restGainDirty_ && gainAtReady_) { refreshRestGain_(cfg_, false); restGainDirty_ = false; }
             lastGrDb = (restGainOk && inEnv > 1e-24 && outEnv > 1e-24)
                        ? std::max(0.0, restGainDb - 10.0 * std::log10(outEnv / inEnv)) : 0.0;
         }
     }
 private:
+    // The model that comes in slept while the knobs moved: it starts from the rest of the knobs as they stand (alloc-free), or its coupling capacitors discharge into the output.
+    template<class M> void enterConfig(M& m) noexcept {
+        if (ssl_gbus::nPotGroups) m.setPotsRt(pots_.data());
+        if (m.dcStale) m.recomputeDC();
+        m.resetStatesToDC();
+        restGainDirty_ = true;                                     // the cached rest gain is of the knobs of its last visit; nothing else marks it once dcStale is cleared here
+    }
+    void refreshRestGain_(int k, bool doRecomputeDc) noexcept {
+        auto& m = dk_[0][size_t(k)];
+        if (doRecomputeDc && m.dcStale) m.recomputeDC();
+        if (gainAtReady_) {
+            const double g = m.gainAt(std::min(kGrRefHz, 0.25 * rate * sub)) * kVfsIn / kVfsOut;
+            restGainCacheOk_[size_t(k)] = std::isfinite(g) && g > 1e-9;
+            restGainCache_[size_t(k)] = restGainCacheOk_[size_t(k)] ? 20.0 * std::log10(g) : 0.0;
+        }
+        if (k == cfg_) {
+            restGainOk = restGainCacheOk_[size_t(k)];
+            restGainDb = restGainCache_[size_t(k)];
+        }
+    }
     void applyPots() noexcept {
         if (ssl_gbus::nPotGroups) for (auto& ch : dk_) ch[size_t(cfg_)].setPotsRt(pots_.data());
     }
@@ -282,7 +322,12 @@ private:
             else moving = true;
         }
         potsMoving_ = moving;
+        restGainDirty_ = true;
         applyPots();
+        if (!potsMoving_ && restGainDirty_ && gainAtReady_) {
+            refreshRestGain_(cfg_, false);
+            restGainDirty_ = false;
+        }
     }
 };
 } // namespace vdl_comp

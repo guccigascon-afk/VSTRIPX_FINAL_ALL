@@ -1,17 +1,17 @@
-# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=273ab3aa dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=f905f9ab dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=e95fa308 dsp/source/ua1176_dk.h=9d9616ca spice/models.lib=67d8796f
-# vst3 UA1176LN.vst3 sha256 6b6f1c8ecde262e4
+# dsp sha256 dsp/source/Block.h=492bf877 dsp/source/CompModel.h=fa38a35b dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=62c26001 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=51addd94 dsp/source/ua1176_dk.h=1bf0db5c spice/models.lib=67d8796f
+# vst3 UA1176LN.vst3 sha256 b3585bab875f9616
 # vst3validator: Steinberg validator built from vst3sdk, called through a script that turns the .so path pluginval passes on Linux into the .vst3 bundle
-Started validating: /home/claude/wt/w1176/gearmodkit/evidence/blind_rooms_20261225/1176_s1_s3/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/UA1176LN.vst3
-Random seed: 0x6df3b5d
+Started validating: /tmp/claude-0/s/845520147598/scratchpad/x1176/w2/gearmodkit/evidence/blind_rooms_20261225/1176_s1_s3/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/UA1176LN.vst3
+Random seed: 0xac2fd9
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
-Starting tests in: pluginval / Scan for plugins located in: /home/claude/wt/w1176/gearmodkit/evidence/blind_rooms_20261225/1176_s1_s3/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/UA1176LN.vst3...
+Starting tests in: pluginval / Scan for plugins located in: /tmp/claude-0/s/845520147598/scratchpad/x1176/w2/gearmodkit/evidence/blind_rooms_20261225/1176_s1_s3/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/UA1176LN.vst3...
 Num plugins found: 1
 
-Testing plugin: VST3-UA1176LN-3430a968-19c11512
+Testing plugin: VST3-UA1176LN-c2689acb-19c11512
 V Doan Audio: UA1176LN v1.0.1
-Completed tests in pluginval / Scan for plugins located in: /home/claude/wt/w1176/gearmodkit/evidence/blind_rooms_20261225/1176_s1_s3/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/UA1176LN.vst3
+Completed tests in pluginval / Scan for plugins located in: /tmp/claude-0/s/845520147598/scratchpad/x1176/w2/gearmodkit/evidence/blind_rooms_20261225/1176_s1_s3/project/dsp/build/plugin/VDLComp_artefacts/Release/VST3/UA1176LN.vst3
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...
 Completed tests in pluginval / Open plugin (cold)

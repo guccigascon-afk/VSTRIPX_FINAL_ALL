@@ -35,7 +35,8 @@ try:
 
     # 2. CASE_STUDY.md does NOT block S0/S1 gates when DECISIONS.md is filled
     dec_p = os.path.join(proj, 'DECISIONS.md')
-    dec = open(dec_p, encoding='utf-8').read()
+    with open(dec_p, encoding='utf-8') as f:
+        dec = f.read()
     dec = (
         dec.replace('<capture / spec / plot: file hoặc manual, trang>', 'Manual p.2')
         .replace('<5 dòng, máy phải làm gì với âm nhạc>', 'Clean JFET boost.')
@@ -47,7 +48,8 @@ try:
         .replace('<Lm, lõi, THD@LF>', 'Idss, Vp')
         .replace('<manual/review, trang>', 'Manual p.2')
     )
-    open(dec_p, 'w', encoding='utf-8').write(dec)
+    with open(dec_p, 'w', encoding='utf-8') as f:
+        f.write(dec)
     rc, o, e = run_gmk('stage', 'check', 'S0', '--root', proj)
     chk('stage check S0 passes even while CASE_STUDY.md still has placeholders', rc == 0, o + e)
 
@@ -56,7 +58,8 @@ try:
     chk('study check S0 incomplete initially', rc == 1 and not json.loads(o)['pass'], o)
 
     cs_p = os.path.join(proj, 'CASE_STUDY.md')
-    cs = open(cs_p, encoding='utf-8').read()
+    with open(cs_p, encoding='utf-8') as f:
+        cs = f.read()
     cs = (
         cs.replace('<vì sao chọn donor này; phương án khác đã loại>', 'Donor matches single-ended JFET topology.')
         .replace('<mấy nguồn mở được, tường chặn 403/login nào, browser/attach có mượt không>', '2 datasheets opened cleanly.')
@@ -64,7 +67,8 @@ try:
         .replace('<điểm 1–5; giả định nào chưa chứng minh>', '4/5; Idss spread assumed typical.')
         .replace('<`gmk.py stage check S0` + file/sha chính>', 'gmk.py stage check S0 PASS')
     )
-    open(cs_p, 'w', encoding='utf-8').write(cs)
+    with open(cs_p, 'w', encoding='utf-8') as f:
+        f.write(cs)
     rc, o, _ = run_gmk('study', 'check', '--stage', 'S0', '--root', proj, '--json')
     chk('study check S0 passes once filled', rc == 0 and json.loads(o)['pass'], o)
 

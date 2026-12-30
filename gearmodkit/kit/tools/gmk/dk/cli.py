@@ -66,6 +66,7 @@ def cmd_dk(a):
         frequency (independent stamping). ir: impulse through the time-domain recursion, FFT -> csv (tail must decay)."""
     import numpy as np, dk_engine as dk
     if a and a[0] in ('op', 'thd', 'match', 'fit', 'emit', 'gr', 'verify-cpp', 'bridge', 'partition', 'regen'): return dk_nl(a)
+    if a and a[0] == 'sensitivity': from gmk.dk.sensitivity import main; return main(a[1:])
     if len(a) < 2 or a[0] not in ('fr', 'ir'): usage_exit(cmd_dk.__doc__)
     mode, a = a[0], list(a[1:])
     opt = {'--in': None, '--out': None, '--board': None, '--set': '', '--close': '', '--gnd': '0V,V+,V-', '--map': None,
@@ -171,7 +172,8 @@ def cmd_dk(a):
             from scipy.io import wavfile
             wavfile.write(opt['--wav'], int(fs), (y * 0.01).astype(np.float32))
     txt = '\n'.join(head + ['f_hz,db,deg' if mode == 'fr' else 'f_hz,db'] + rows) + '\n'
-    if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
+    if opt['--csv']:
+        with open(opt['--csv'], 'w', encoding='utf-8') as fh: fh.write(txt)
     print('\n'.join(head) + (f'\n-> {opt["--csv"]}' if opt['--csv'] else ''))
     if not opt['--csv']: print(txt[txt.index('f_hz'):], end='')
     if dev >= 1e-6 or dph >= 1e-4 or ss['rho'] > 1 + 1e-9: sys.exit(1)
@@ -179,15 +181,15 @@ def cmd_dk(a):
 
 def dk_nl(a):
     """gmk.py dk op|thd|fit|match|emit|verify-cpp|bridge|partition|regen|gr ...  (non-linear DK; README)
-      dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--config ...] [--table ...] [--no-sym-fold]
+      dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--temp C] [--config ...] [--table ...] [--no-sym-fold]
       dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 4] [--config ...] [--null-freqs 1000,5000,15000]
                     (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
                     in a Project whose Gate names a `dk bridge` header, leave out --outdir: it tests that header, as it ships (this is the release evidence)
-      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--os-config NAME=2,NAME=4] [--inner-steps 0..8] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
+      dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|6|8] [--os-max 2|4|6|8] [--os-config NAME=2,NAME=4] [--inner-steps 0..8] [--temp C] [--stereo-link [NODE[,REF]]] [--stereo-link-det peak|none] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
       dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
       dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
       dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
-      dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2] [--opamp NAME[:1|2],...]      without --print: every net, `node,volts`
+      dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2] [--opamp NAME[:1|2|4],...]      without --print: every net, `node,volts`
              [--solve P2:TP4=3.0 | P2:C,E=6]      the position of trimmer P2 that puts node TP4 (or C minus E) at that voltage; prints the --set and the value to lock it with
       dk thd <net> --models lib [--map m] [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--f 1000] [--levels 0,10,20]
              [--at N1,N2] [--per 30] [--ana 10] [--ppc auto] [--core off] [--csv f.csv]
@@ -219,11 +221,12 @@ def dk_nl(a):
             if kind not in ('npn', 'pnp', 'd', 'njf', 'pjf', 'nmos', 'pmos', 'triode', 'opamp', 'opto', 'vca', 'ota', 'pentode'): out.append(f'* {name} {kind}: not implemented in dk'); continue
             card, dropped = dk.matched_card(name, kind, p)
             out += ([tg[name]['line']] if tg.get(name, {}).get('line') else []) + [f'* {name} dropped (axis b): {" ".join(dropped) or "-"}', card]
-        open(a[1], 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print('\n'.join(l for l in out if l.startswith('*'))); return
+        with open(a[1], 'w', encoding='utf-8') as fh: fh.write('\n'.join(out) + '\n')
+        print('\n'.join(l for l in out if l.startswith('*'))); return
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None,
            '--out': None, '--f': '1000', '--levels': '0', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--csv': None, '--print': '', '--solve': '',
            '--rs': '0', '--core': 'on', '--at': '', '--linearize': '', '--param': None, '--target': None, '--fit': '', '--config': '', '--outdir': None, '--name': 'gear', '--table': '', '--table-fs': '', '--table-vin': '', '--opamp': '',
-           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--os-config': '', '--inner-steps': '0', '--stereo-link': '', '--stereo-link-det': 'peak', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--knob-report': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000', '--decisions': None}
+           '--lo': '-30', '--hi': '0', '--pre': '0.05', '--atk': '0.2', '--rel': '0.5', '--fs': '48000', '--os': None, '--os-max': None, '--os-config': '', '--inner-steps': '0', '--temp': '27', '--stereo-link': '', '--stereo-link-det': 'peak', '--level': '0', '--dur': '0.05', '--bench-sec': '0.5', '--oracle-wav': None, '--cut': '', '--cut-check': 'fail', '--cut-load': 'on', '--linearize-stage1': '', '--null': '-60', '--test-pots': '', '--names': '', '--knob-report': '', '--vfs-in': None, '--vfs-out': '1', '--test-freqs': '50,1000,15000', '--null-freqs': '1000,5000,15000', '--decisions': None}
     if '--stereo-link' in a:
         _si = a.index('--stereo-link')
         if _si + 1 >= len(a) or a[_si + 1].startswith('-'):
@@ -237,6 +240,12 @@ def dk_nl(a):
     take_opts(a, opt)
     opt['--no-sym-fold'] = _no_sym_fold; opt['_raw_a'] = _raw_a
     if opt['--opamp']: register_opamps_from_spec(opt['--opamp'])
+    try:
+        _temp_c = float(opt['--temp'] if opt.get('--temp') not in (None, '') else 27.0)
+    except ValueError:
+        sys.exit(f'FAIL dk {mode} --temp must be a number in C (> -273.15), got {opt.get("--temp")!r}')
+    if not __import__('math').isfinite(_temp_c) or _temp_c <= -273.15:
+        sys.exit(f'FAIL dk {mode} --temp must be finite and > -273.15 C, got {opt.get("--temp")!r}')
     if len(a) != 1: usage_exit(dk_nl.__doc__)
     net = a[0]
     if xf:
@@ -299,7 +308,8 @@ def dk_nl(a):
         w_ = grid_bias_warn(S, {})
         if w_: out.insert(len(S['head']) + 1, '# ' + w_)
         txt = '\n'.join(out) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
+        if opt['--csv']:
+            with open(opt['--csv'], 'w', encoding='utf-8') as fh: fh.write(txt)
         print(txt, end='')
         if model.stuck: print(f'FAIL dk thd: {st["fail"]} of {st["samples"]} samples not solved. Stuck part: {model.stuck}', file=sys.stderr)
         if st['fail'] or not model.dc_ok or S['unsup']: sys.exit(1)
@@ -307,8 +317,9 @@ def dk_nl(a):
     if mode == 'fit':
         if not opt['--param'] or not opt['--target']: usage_exit(dk_nl.__doc__)
         if not opt['--param'].endswith('_SAT'): sys.exit('FAIL dk fit --param must end with _SAT (e.g. T1_SAT)')
-        tg = [[float(x_) for x_ in l.split(',')] for l in open(opt['--target'], encoding='utf-8') if l[:1].isdigit() or l[:1] == '-']
-        ceiling = 'thd_max_pct' in open(opt['--target'], encoding='utf-8').read()
+        with open(opt['--target'], encoding='utf-8') as fh: tg_txt = fh.read()
+        tg = [[float(x_) for x_ in l.split(',')] for l in tg_txt.split('\n') if re.match(r'\s*(-|[+.]*\d)', l)]      # `+4,0.5` is a row too: a dropped first row made the next one the fit row
+        ceiling = 'thd_max_pct' in tg_txt
         lev0, want = tg[0]
         off = dk_setup(net, dict(opt, **{'--core': 'off'}))
         cal = dk_sweep(off, [lv for lv, _ in tg], per, ana, at)          # input amplitude per level, calibrated once (core off)
@@ -319,7 +330,7 @@ def dk_nl(a):
             r = dk_sweep(dk_setup(net, o2), [lev], per, ana, at, [amps[lev]])[0]
             if not r[4]: sys.exit(f'FAIL not settled at {lev:g} dBu ({opt["--param"]}={val:g}): raise --per')
             return thd_pct(r[3]), r
-        lo, hi = 1e-4, 1e2                                  # bisection in log(LS): THD falls as LS grows (monotone)
+        lo, hi = ends = 1e-4, 1e2                           # bisection in log(LS): THD falls as LS grows (monotone)
         if base >= want: sys.exit(f'FAIL circuit alone gives {base:.4f} % >= target {want} % at {lev0:g}: no room for the core')
         for _ in range(40):
             mid = math.sqrt(lo * hi)
@@ -328,6 +339,8 @@ def dk_nl(a):
             if t_ > want: lo = mid
             else: hi = mid
             if hi / lo < 1.002: break
+        if lo == ends[0] or hi == ends[1]:                 # one side was never seen: the bisection ran into the end of the search range, the target is not there
+            sys.exit(f'FAIL dk fit: no {opt["--param"]} from {ends[0]:g} to {ends[1]:g} V.s gives {want} % at {lev0:g} dBu (at {mid:.4g}: {t_:.4g} %). Check --rs, the _DCR_P and _LM rows of the map, and the target')
         val = hi if ceiling else math.sqrt(lo * hi)        # a ceiling must hold: take the side at or below it
         res = [(lv, thd_at(val, lv)[0]) for lv, _ in tg]
         out = [f'# gmk {VERSION} dk fit {opt["--param"]} = {val:.6g} | netlist {net} sha256 {sha(net, 8)} | target {opt["--target"]} '
@@ -336,7 +349,8 @@ def dk_nl(a):
                f' | circuit without core at {lev0:g}: {base:.5f} % | {per} periods, settled', 'in_dbu,thd_pct']
         out += [f'{lv:g},{t_:.5f}' for lv, t_ in res]
         txt = '\n'.join(out) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
+        if opt['--csv']:
+            with open(opt['--csv'], 'w', encoding='utf-8') as fh: fh.write(txt)
         print(txt, end='')
         return
     if mode == 'gr':
@@ -359,7 +373,8 @@ def dk_nl(a):
                              't_ms,in_dbu,gain_db,gr_db']
         out_l += [f'{t:.3f},{idb:.2f},{gdb:.3f},{gr:.3f}' for t, idb, gdb, gr in zip(res['t_ms'], res['in_dbu'], res['gain_db'], res['gr_db'])]
         txt = '\n'.join(out_l) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(txt)
+        if opt['--csv']:
+            with open(opt['--csv'], 'w', encoding='utf-8') as fh: fh.write(txt)
         print('\n'.join(out_l[:len(S['head']) + 2]) + (f' -> {opt["--csv"]}' if opt['--csv'] else ''))
         if S['model'].stuck: print(f'FAIL dk gr: {S["model"].stats["fail"]} of {S["model"].stats["samples"]} samples not solved. Stuck part: {S["model"].stuck}', file=sys.stderr)
         if S['model'].stats['fail'] or not S['model'].dc_ok or S['unsup']: sys.exit(1)
@@ -513,7 +528,7 @@ def dk_verify_cpp(net, opt):
         if f_drop: print(f'# null tones {", ".join(_fk(x) for x in f_drop)} dropped: >= 0.45 x fs ({fs_base:g} Hz); judged at {", ".join(_fk(x) for x in freqs)}')
         N_alias = max(4096, 1 << int(math.ceil(math.log2(max(4096, int(0.05 * fs_eff))))))
         drv = os.path.join(work_dir, 'verify_dk.cpp'); binp = os.path.join(work_dir, 'verify_dk' + ('.exe' if os.name == 'nt' else ''))
-        open(drv, 'w', encoding='utf-8').write(f"""#include "{ns_}_dk.h"
+        with open(drv, 'w', encoding='utf-8') as fh: fh.write(f"""#include "{ns_}_dk.h"
 #include <cstdio>
 #include <cmath>
 #include <chrono>
@@ -635,8 +650,9 @@ int main() {{
                 dc_by_f[f_k] = abs(float(np.mean(cy_k) - np.mean(py_k)))
                 e_k = max(float(np.sqrt(np.mean(((cy_k - np.mean(cy_k)) - (py_k - np.mean(py_k))) ** 2))), 1e-30)
                 null_by_f[f_k] = 20.0 * math.log10(e_k / max(float(np.std(py_k)), 1e-30))
-            null_db = max(v_ for v_ in null_by_f.values() if v_ is not None)     # ONE verdict per config: the worst tone (the gate validators read this first `null X dB`)
-            dc_err = max(dc_by_f.values())
+            nan_top = lambda v_: math.inf if math.isnan(v_) else v_              # max() alone skips a NaN that is not first: NaN at 5 kHz passed
+            null_db = max((v_ for v_ in null_by_f.values() if v_ is not None), key=nan_top)     # ONE verdict per config: the worst tone (the gate validators read this first `null X dB`)
+            dc_err = max(dc_by_f.values(), key=nan_top)
             nb_txt = ', '.join(f'{_fk(f_k)} {null_by_f[f_k]:.2f}' if null_by_f[f_k] is not None else f'{_fk(f_k)} n/a' for f_k in freqs)
             _, ns_ps, nv_c, st_c, mit_c, mx_c = bench[idx]
             cpu_pct = ns_ps * fs_eff / 1e9 * 100.0
@@ -677,7 +693,7 @@ int main() {{
                                 '--per', '15', '--ana', '4', '--csv', ng_csv],
                                default_timeout=600.0)
                 if r_ng.returncode == 0 and os.path.exists(ng_csv):
-                    sr = [l.split(',') for l in open(ng_csv, encoding='utf-8') if l[:1].isdigit() or l[:1] == '-']
+                    with open(ng_csv, encoding='utf-8') as fh: sr = [l.split(',') for l in fh if l[:1].isdigit() or l[:1] == '-']
                     cy0 = np.fromfile(os.path.join(work_dir, 'y_0.f64'), '<f8')
                     ppc_c = int(round(fs_eff / f_sig))
                     N_c = 4 * ppc_c                                    # same window as spice thd: periods 11..15 after the op

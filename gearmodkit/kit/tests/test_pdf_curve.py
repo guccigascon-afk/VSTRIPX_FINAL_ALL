@@ -29,7 +29,8 @@ def pdf(path, pages):
     b, at = b'%PDF-1.4\n', []
     for i, o in enumerate(obj): at.append(len(b)); b += f'{i + 1} 0 obj\n{o}\nendobj\n'.encode('latin-1')
     x = len(b); b += f'xref\n0 {len(obj) + 1}\n0000000000 65535 f \n'.encode() + b''.join(b'%010d 00000 n \n' % a for a in at) + f'trailer\n<< /Size {len(obj) + 1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n'.encode()
-    open(path, 'wb').write(b)
+    with open(path, 'wb') as f:
+        f.write(b)
 
 # graph A: x 50..250 pt = 0..10 V, y 60..360 pt = 1e-5..1e-2 A (log). graph B: x 350..550 = 0.4..1.4 V, same y.
 Y = lambda i: 60 + 100 * math.log10(i / 1e-5); XA = lambda v: 50 + 20 * v; XB = lambda v: 350 + 200 * (v - .4)
@@ -63,12 +64,18 @@ rc, o2 = run('list', 'g.pdf', '--page', '1', '--box', '320,0,600,400'); chk('1 l
 rc, o2 = run('list', 'g.pdf', '--page', '1', '--line', str(hi)); chk('1 list --line prints the points of one line', rc == 0 and sum(l.strip()[:2] in [f'{k} ' for k in range(1, 7)] for l in o2.splitlines()) == 6, o2)
 
 A = ['--x', '50=0,250=10,130=4', '--y', '340=1e-5,40=1e-2,140=1e-3', '--ylog']; B = ['--x', '350=0.4,550=1.4,450=0.9', '--y', '340=1e-5,40=1e-2,240=1e-4', '--ylog']
-def rows(p): return [[float(x) for x in l.split(',')] for l in open(os.path.join(t, p), encoding='utf-8') if l[0] not in '#vV']
+def rows(p):
+    with open(os.path.join(t, p), encoding='utf-8') as f:
+        return [[float(x) for x in l.split(',')] for l in f if l[0] not in '#vV']
 rc, o = run('read', 'g.pdf', '--page', '1', '--line', str(curve), *A, '--src', 'demo', '--out', 'a.csv')
 r = rows('a.csv') if rc == 0 else []; e = max((abs(i / bent(v) - 1) for v, i in r), default=9)
 chk(f'2 curve within 0.3 % of its formula (worst {e:.2%})', len(r) >= 20 and e < .003, o)
 chk('2 the points cover the line from end to end', bool(r) and min(v for v, _ in r) < .9 and max(v for v, _ in r) > 9.4, r)
-head = open(t + '/a.csv', encoding='utf-8').read().splitlines()[:4] if rc == 0 else ['']
+if rc == 0:
+    with open(t + '/a.csv', encoding='utf-8') as f:
+        head = f.read().splitlines()[:4]
+else:
+    head = ['']
 chk('2 header names source, page, method, tool', head[0].startswith('# src=demo page=1 method=vector tool=pdf_curve') and 'v_v,i_a' in head, head)
 chk('3 the third anchor of each axis prints its error', rc == 0 and o.count('check anchor') == 2 and '0.00 %' in o, o)
 rc, o = run('read', 'g.pdf', '--page', '1', '--line', str(curve), *A[:-1], '--src', 'demo', '--out', 'bad.csv')
@@ -90,7 +97,9 @@ except (SystemExit, OSError) as x: d = []; o2 += str(x)
 chk('2 negative axis + --append: one zener CSV that fit_curve.py reads', rc == rc2 == 0 and len(d) == 25 and sum(v < 0 and i < 0 for v, i in d) == 15 and fit_curve._read_csv(t + '/z.csv', 2, kind='zener').shape == (25, 2), o + o2)
 chk('3 no third anchor -> says so', 'no check anchor' in o, o)
 rc, o = run('read', 'g.pdf', '--page', '1', '--line', str(curve), *A, '--cols', 'vg_v=-2,va_v=x,ia_a=y', '--src', 'demo', '--out', 'k.csv')
-chk('2 --cols: a constant column for a tube or transistor line', rc == 0 and 'vg_v,va_v,ia_a' in open(t + '/k.csv').read() and all(q[0] == -2 for q in rows('k.csv')), o)
+with open(t + '/k.csv') as f:
+    k_txt = f.read()
+chk('2 --cols: a constant column for a tube or transistor line', rc == 0 and 'vg_v,va_v,ia_a' in k_txt and all(q[0] == -2 for q in rows('k.csv')), o)
 for n, a, w in (('scanned page', ['list', 'g.pdf', '--page', '2'], 'scan'), ('line that does not exist', ['read', 'g.pdf', '--page', '1', '--line', '999', *A, '--src', 'demo', '--out', '-'], '999'), ('page that does not exist', ['list', 'g.pdf', '--page', '9'], '2 page'),
                 ('not a PDF', ['list', 'a.csv', '--page', '1'], 'a.csv'), ('no such file', ['list', 'none.pdf', '--page', '1'], 'none.pdf'), ('bad anchor', ['read', 'g.pdf', '--page', '1', '--line', str(curve), '--x', '50', '--y', '1=1,2=2', '--src', 'demo', '--out', '-'], '--x'),
                 ('log axis through zero', ['read', 'g.pdf', '--page', '1', '--line', str(curve), '--x', '50=0,250=10', '--xlog', '--y', '1=1,2=2', '--src', 'demo', '--out', '-'], '--x')):

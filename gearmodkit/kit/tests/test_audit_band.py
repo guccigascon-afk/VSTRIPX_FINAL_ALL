@@ -7,7 +7,8 @@ import numpy as np
 from scipy.io import wavfile
 GMK = os.path.abspath(sys.argv[1]); td = tempfile.mkdtemp(prefix='gmk_band_'); fails = []
 try:
-    open(os.path.join(td, 't.net'), 'w').write('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 1k 1=OUT 2=0V\n')
+    with open(os.path.join(td, 't.net'), 'w') as fh:
+        fh.write('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 1k 1=OUT 2=0V\n')
     fs = 48000; t = np.arange(fs) / fs; a = np.sqrt(2) * 0.7745966692414834 * 0.5
     def wav(name, f_spur):
         wavfile.write(os.path.join(td, name), fs, (a * np.sin(2 * np.pi * 1000 * t) + a * 10 ** (-45 / 20) * np.sin(2 * np.pi * f_spur * t)).astype(np.float32))

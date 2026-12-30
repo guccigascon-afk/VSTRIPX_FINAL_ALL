@@ -4,7 +4,7 @@ from gmk.core import KIT, VERSION, rel_or_abs, setpos, sha
 from gmk import highway
 import audit_netlist, check_sync
 
-from gmk.dk.common import bjt_params, full_scale_warn, grid_bias_warn, pentode_params, pots_live
+from gmk.dk.common import bjt_params, core_params, diode_params, full_scale_warn, grid_bias_warn, mosfet_params, pentode_params, pots_live, temperature
 from gmk.dk.regen import args_line
 from gmk.dk.setup import dk_setup
 from gmk.dk.symfold import fold_parallel_symmetry
@@ -12,7 +12,8 @@ from gmk.dk.symfold import fold_parallel_symmetry
 def dk_emit(net, opt):
     """dk emit <net> --models lib --map m --config NAME=SET[;NAME=SET..] --name ns --outdir DIR [--load ..] [--rs ..] --in A,B --out C,D [--no-sym-fold]
     -> DIR/<ns>_dk.h (one gmkdk::Config per switch configuration; pots stay live) + DIR/gmk_dk_runtime.h."""
-    import numpy as np
+    import math, numpy as np
+    temp_c = temperature(opt)
     cfgs = [c.split('=', 1) for c in opt['--config'].split(';') if c]
     outdir, ns_ = opt['--outdir'], opt['--name']
     if not outdir: sys.exit('FAIL dk emit needs --outdir DIR')
@@ -63,13 +64,10 @@ def dk_emit(net, opt):
         model = S['model']; devs = []
         for dv in S['devs']:
             p = dv['p']
-            if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p)
-            elif dv['kind'] == 'D':
-                import dk_engine as dk
-                is_eff, n_eff = dk.diode_is_at(p['IS'], p['N'], float(opt.get('--temp') or 27.0), p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
-                kind, pv = 0, [is_eff, n_eff, p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
+            if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p, temp_c)
+            elif dv['kind'] == 'D': kind, pv = 0, diode_params(p, temp_c)
             elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
-            elif dv['kind'] == 'M': kind, pv = 11, [p[k_] for k_ in ('KP', 'VTO', 'LAMBDA')] + [p.get('IS_BD', 0.0), p.get('N_BD', 1.0)]
+            elif dv['kind'] == 'M': kind, pv = 11, mosfet_params(p)
             elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')]
             elif dv['kind'] == 'OPAMP': kind, pv = 5, [p['A0'], p['VSL'], p['VMID'], p['VHALF']]
             elif dv['kind'] == 'OPAMP_O': kind, pv = 10, [p['VMID'], p['VHALF']]
@@ -77,7 +75,7 @@ def dk_emit(net, opt):
             elif dv['kind'] == 'VCA': kind, pv = 7, [p[k_] for k_ in ('EC_MV', 'R_IN', 'I_MAX')]
             elif dv['kind'] == 'OTA': kind, pv = 8, [p[k_] for k_ in ('VT_OTA', 'IS_ABC', 'N_ABC')]
             elif dv['kind'] == 'PENTODE': kind, pv = 9, pentode_params(p)
-            else: kind, pv = 2, [p['LS'], p['LM'], 0.0, p.get('HYST', 0.0), 0.0]
+            else: kind, pv = core_params(p)
             dev_mask |= (1 << kind)
             pv += [0.0] * (17 - len(pv))
             devs.append(f'{{{kind},{dv["k"]},{{{",".join(repr(float(x)) for x in pv)}}},{{{",".join(str(x) for x in dv.get("wpos", []))}}},'
@@ -115,7 +113,8 @@ def dk_emit(net, opt):
               f'constexpr int nConfigs = {len(names)};', f'inline const char* configNames[] = {{{", ".join(chr(34) + n + chr(34) for n, _ in names)}}};', '}', '// gmk:on', '']
     if opt.get('--table'):
         lines = _emit_tables(lines, tail, opt, outdir, ns_, net, cfgs)
-    open(os.path.join(outdir, f'{ns_}_dk.h'), 'w', encoding='utf-8').write('\n'.join(lines))
+    with open(os.path.join(outdir, f'{ns_}_dk.h'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
     rt_src, rt_dst = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h'), os.path.join(outdir, 'gmk_dk_runtime.h')
     if os.path.isfile(rt_dst) and sha(rt_dst) != sha(rt_src):        # 0.15.3: a hand-edited runtime (e.g. a ported fast path) was overwritten silently
         bak_dir = os.path.join(outdir, '.gmk_bak'); os.makedirs(bak_dir, exist_ok=True)
@@ -146,7 +145,8 @@ def _emit_tables(lines, tail, opt, outdir, ns_, net, cfgs):
         if not ok: print(f'WARN --table: config {nm} has live pots, no table (the table is for fixed circuits)'); continue
         def build(tabs, idx=idx):
             d = tempfile.mkdtemp(prefix='gmk_tblh_'); tmps.append(d)
-            open(os.path.join(d, f'{ns_}_dk.h'), 'w', encoding='utf-8').write('\n'.join(with_tables_apply(lines, tail, idx, tabs) if tabs else lines))
+            with open(os.path.join(d, f'{ns_}_dk.h'), 'w', encoding='utf-8') as f:
+                f.write('\n'.join(with_tables_apply(lines, tail, idx, tabs) if tabs else lines))
             shutil.copy(kit_rt, d); return d
         try: t = tablegen.make(build, ns_, idx, rates, k, r, N, vin, log=print)
         except Exception as e: print(f'WARN --table config {nm}: {e}: Newton'); t = {}

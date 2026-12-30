@@ -86,7 +86,7 @@ class OsConfig(unittest.TestCase):
 
     def test_what_makes_no_sense_is_refused(self):
         td = self.project()
-        for extra, say in ((('--os-config', 'X=2'), 'X'), (('--os-config', 'B=16'), '2, 4 or 8'), (('--os', '4', '--os-config', 'B=8'), '--os'), (('--os-config', 'B=2', '--inner-steps', '2'), '--inner-steps'), (('--os-config', 'B=2', '--table', 'auto'), '--table'), (('--os-config', 'B=2,B=4'), 'B')):
+        for extra, say in ((('--os-config', 'X=2'), 'X'), (('--os-config', 'B=16'), '2, 4, 6 or 8'), (('--os', '4', '--os-config', 'B=8'), '--os'), (('--os-config', 'B=2', '--inner-steps', '2'), '--inner-steps'), (('--os-config', 'B=2', '--table', 'auto'), '--table'), (('--os-config', 'B=2,B=4'), 'B')):
             with self.subTest(extra): r = bridge(td, *extra); self.assertNotEqual(r.returncode, 0); self.assertIn('FAIL dk bridge', r.stdout + r.stderr); self.assertIn(say, r.stdout + r.stderr)
 
     def test_gate_reads_the_oversampling_of_each_position(self):

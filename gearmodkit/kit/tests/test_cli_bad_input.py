@@ -18,7 +18,12 @@ DKTHD = ['dk', 'thd', 'pot.net', '--map', 'sync_map.tsv', '--in', 'IN', '--out',
 VCPP = ['dk', 'verify-cpp', 'pot.net', '--map', 'sync_map.tsv', '--in', 'IN', '--out', 'OUT', '--set', 'P1=0.5']
 
 
-def wr(p, b): open(p, 'wb').write(b)
+def wr(p, b):
+    with open(p, 'wb') as f:
+        f.write(b)
+def rd(p):
+    with open(p, 'rb') as f:
+        return f.read()
 def mkwav(p, n, ch=1, val=1000, sr=48000):
     w = wave.open(p, 'wb'); w.setnchannels(ch); w.setsampwidth(2); w.setframerate(sr)
     w.writeframes(struct.pack('<h', val) * n * ch); w.close()
@@ -27,7 +32,7 @@ def sine(p, n=4800):
     w = wave.open(p, 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
     w.writeframes(b''.join(struct.pack('<h', int(8000 * math.sin(2 * math.pi * 1000 * i / 48000))) for i in range(n))); w.close()
 
-xnet = open(os.path.join(BS, 'xfmr_amp.net'), 'rb').read()
+xnet = rd(os.path.join(BS, 'xfmr_amp.net'))
 CASES = []
 def case(name, args, want, setup=None): CASES.append((name, args, want, setup))
 
@@ -46,7 +51,7 @@ case('ac --f 1:1e9:100000000 (hang)', AC[:-2] + ['--f', '1:1e9:100000000'], '--f
 for v in ('NOPE=10k', 'OUT,NOPE=10k'): case(f'ac --load {v}: no such node', AC + ['--load', v], 'NOPE', None)
 case('ac sync_map 2 columns', XAC, 'sync_map', lambda d: wr(d + '/sync_map.tsv', b'V+\t-\nV-\t-\n'))
 case('ac sync_map empty', XAC, 'sync_map', lambda d: wr(d + '/sync_map.tsv', b''))
-case('ac sync_map value text', XAC, 'sync_map', lambda d: wr(d + '/sync_map.tsv', open(d + '/sync_map.tsv', 'rb').read().replace(b'T1_LM\t-\tselftest value\tPLACEHOLDER\t2', b'T1_LM\t-\tselftest value\tPLACEHOLDER\tabc', 1)))
+case('ac sync_map value text', XAC, 'sync_map', lambda d: wr(d + '/sync_map.tsv', rd(d + '/sync_map.tsv').replace(b'T1_LM\t-\tselftest value\tPLACEHOLDER\t2', b'T1_LM\t-\tselftest value\tPLACEHOLDER\tabc', 1)))
 case('ac sync_map missing file', XAC, 'sync_map', lambda d: os.remove(d + '/sync_map.tsv'))
 
 # ---- ear
@@ -54,7 +59,7 @@ def two(fa, fb): return lambda d: (fa(d + '/a'), fb(d + '/b'))
 case('ear csv empty', ['ear', 'a.csv', 'b.csv'], 'a.csv', lambda d: (wr(d + '/a.csv', b''), wr(d + '/b.csv', b'')))
 case('ear csv text', ['ear', 'a.csv', 'b.csv'], 'a.csv', lambda d: (wr(d + '/a.csv', b'f,db\nx,y\n'), wr(d + '/b.csv', b'f,db\n1,2\n')))
 case('ear csv junk value', ['ear', 'a.csv', 'b.csv'], 'a.csv', lambda d: (wr(d + '/a.csv', b'100,1\n200,x\n'), wr(d + '/b.csv', b'100,1\n200,2\n')))
-case('ear wav truncated', ['ear', 'a.wav', 'b.wav'], 'a.wav', lambda d: (mkwav(d + '/b.wav', 4800), mkwav(d + '/a.wav', 4800), wr(d + '/a.wav', open(d + '/a.wav', 'rb').read()[:30])))
+case('ear wav truncated', ['ear', 'a.wav', 'b.wav'], 'a.wav', lambda d: (mkwav(d + '/b.wav', 4800), mkwav(d + '/a.wav', 4800), wr(d + '/a.wav', rd(d + '/a.wav')[:30])))
 case('ear wav not a wav', ['ear', 'a.wav', 'b.wav'], 'a.wav', lambda d: (mkwav(d + '/b.wav', 4800), wr(d + '/a.wav', b'hello\n')))
 case('ear wav 0 samples', ['ear', 'a.wav', 'b.wav'], 'a.wav', lambda d: (mkwav(d + '/a.wav', 0), mkwav(d + '/b.wav', 0)))
 case('ear wav 1 sample', ['ear', 'a.wav', 'b.wav'], 'a.wav', lambda d: (mkwav(d + '/a.wav', 1), mkwav(d + '/b.wav', 1)))

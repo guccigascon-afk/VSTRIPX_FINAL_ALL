@@ -293,7 +293,7 @@ HWY_AFTER_NAMESPACE();
 #define GMK_DK_STEP_TOL 1e-7
 #endif
 #ifndef GMK_DEV_MASK
-#define GMK_DEV_MASK 0xFFFu
+#define GMK_DEV_MASK 0x1FFFu
 #endif
 #ifndef GMK_DK_PORT_BLOCKS
 #define GMK_DK_PORT_BLOCKS 1
@@ -350,15 +350,22 @@ HWY_AFTER_NAMESPACE();
 #include <arm_neon.h>
 #define GMK_ARM64_NEON 1
 #endif
+#if defined(_MSC_VER) && !defined(__clang__)
+#define GMK_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#define GMK_NOINLINE __attribute__((noinline))
+#else
+#define GMK_NOINLINE
+#endif
 
 namespace gmkdk {
 
 struct Trip { int r, c; double v; };
 struct Pot { int a, b; double tot; int hi; int group; };            // R = tot*x (hi=0) or tot*(1-x) (hi=1), min 1 mOhm
 struct Dev {
-    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode, 11 MOSFET
+    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode, 11 MOSFET, 12 Chan core
     int k;         // first port index
-    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | MOSFET: KP VTO LAMBDA IS_BD N_BD | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opto: IS_LED N_LED R_LED I_REF R_DARK R_ON GAMMA TAU_A TAU_R R_MIN U_CELL TAU_A2 TAU_R2 W2 U_CELL2 | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
+    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | Chan core: BS BR HC AREA LPATH LGAP TURNS KMIN LM, then its memory, p[9..16]: L0 I0 x_turn h_turn x h B dir | JFET: VTO BETA LAMBDA IS N RD RS | MOSFET: KP VTO LAMBDA IS_BD N_BD | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opto: IS_LED N_LED R_LED I_REF R_DARK R_ON GAMMA TAU_A TAU_R R_MIN U_CELL TAU_A2 TAU_R2 W2 U_CELL2 | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[13] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR, 1/(NBBE*VT), vbe where the breakdown starts, its pnjlim vcrit), filled in Model::prepare; not emitted
 };
@@ -404,18 +411,32 @@ inline double fastLog(double x) noexcept { return std::log(x); }
 inline double fastTanh(double x) noexcept { return std::tanh(x); }
 #else
 inline double fastExp(double x) noexcept {
-    if (!(x > -708.0)) return (x <= -708.0) ? 0.0 : x;
+    if (!(x >= -708.0)) return (x < -708.0) ? 0.0 : x;
     if (x > 709.78271289338397) return std::numeric_limits<double>::infinity();
-    const double kd = std::rint(x * 1.4426950408889634074);
-    const int64_t k = static_cast<int64_t>(kd);
-    double r = x - kd * 6.93147180369123816490e-01;
-    r -= kd * 1.90821492927058770002e-10;
-    // Degree-9 minimax polynomial for exp(r) on [-ln(2)/2, ln(2)/2] (max rel error ~5.2e-14).
-    const double p = ((((((((2.66108953174428071e-06 * r + 2.48647126248846846e-05) * r
-        + 1.98439530085098932e-04) * r + 1.38888498653123534e-03) * r
-        + 8.33333087291547245e-03) * r + 4.16666666713734202e-02) * r
-        + 1.66666666749997805e-01) * r + 5.00000000003602119e-01) * r
-        + 9.99999999999229505e-01) * r + 9.99999999999975353e-01;
+    constexpr double kInvLn2 = 1.44269504088896340736;
+    constexpr double kLn2Hi  = 6.93147180369123816490e-01;
+    constexpr double kLn2Lo  = 1.90821492927058770002e-10;
+    constexpr double kShift  = 6755399441055744.0; // 1.5 * 2^52
+    const double t  = x * kInvLn2 + kShift;
+    const double kd = t - kShift;
+    uint64_t ti;
+    std::memcpy(&ti, &t, sizeof(ti));
+    double r = x - kd * kLn2Hi;
+    r -= kd * kLn2Lo;
+    const double r2  = r * r;
+    const double r4  = r2 * r2;
+    const double r8  = r4 * r4;
+    const double p01 = 1.0 + r;
+    const double p23 = 5.00000000000001887e-01 + 1.66666666666666796e-01 * r;
+    const double p45 = 4.16666666664880989e-02 + 8.33333333331960115e-03 * r;
+    const double p67 = 1.38888889523147751e-03 + 1.98412698900471131e-04 * r;
+    const double p89 = 2.48014854823284939e-05 + 2.75572409185789696e-06 * r;
+    const double pAB = 2.76326396390410286e-07 + 2.51100376059637769e-08 * r;
+    const double p03 = p01 + p23 * r2;
+    const double p47 = p45 + p67 * r2;
+    const double p8B = p89 + pAB * r2;
+    const double p   = (p03 + p47 * r4) + p8B * r8;
+    const int64_t k = static_cast<int64_t>(ti - 0x4338000000000000ULL);
     if (k > 1023) {
         const uint64_t b1 = static_cast<uint64_t>(1023 + 1023) << 52;
         const uint64_t b2 = static_cast<uint64_t>((k - 1023) + 1023) << 52;
@@ -424,7 +445,7 @@ inline double fastExp(double x) noexcept {
         std::memcpy(&s2, &b2, sizeof(s2));
         return (p * s2) * s1;
     }
-    const uint64_t bits = static_cast<uint64_t>(k + 1023) << 52;
+    const uint64_t bits = (ti + 1023ULL) << 52;
     double scale;
     std::memcpy(&scale, &bits, sizeof(scale));
     return p * scale;
@@ -466,6 +487,61 @@ inline double fastTanh(double x) noexcept {
     return std::copysign(t, x);
 }
 #endif
+
+// Chan core (kind 12). Major loop of Chan et al., IEEE Trans. CAD 10(4), 1991: B = BS x / (|x| + a) + mu0 H, x = H -+ HC, a = HC (BS / BR - 1). Minor loops are this kit's own rule, not the
+// paper's: x = H - h, and after a turn h goes from its value there to +-HC as 1 / (1 + KMIN |m - m_turn|)^2 (m = x / (|x| + a)). Only the last turn is remembered.
+// Winding: B = lam / (TURNS AREA), i = (H LPATH + B LGAP / mu0) / TURNS. The Model's linear LM stays in the matrices, so the device current is i(L0 + v) - I0 - v / LM.
+// chanAt() changes nothing (Newton calls it as often as it likes); chanCommit() moves the memory, once per accepted sample.
+constexpr double MU0 = 1.2566370614359172953850573533118e-6;
+constexpr int kChanMem = 9, kChanMemN = 8;                          // first number of the memory in Dev::p, and how many
+struct ChanPoint { double i, g, x, h, B, xt, ht, dir; };            // current, di/dlam, field less offset, offset, flux density; the turn this point's branch starts from
+inline void chanDerive(Dev& d) noexcept {
+    const double* p = d.p;
+    d.c[0] = p[2] * (p[0] / p[1] - 1.0); d.c[1] = 1.0 / (p[6] * p[3]); d.c[2] = p[4] / p[6]; d.c[3] = p[5] / (MU0 * p[6]);
+}
+inline double chanAnhyst(double B, double bs, double a) noexcept {  // x of BS x / (|x| + a) + mu0 x = B, without cancellation
+    const double b = std::fabs(B), q = bs + MU0 * a - b, r = std::sqrt(q * q + 4.0 * MU0 * a * b);
+    return std::copysign(q >= 0.0 ? 2.0 * a * b / (q + r) : (r - q) / (2.0 * MU0), B);
+}
+inline ChanPoint chanAt(const Dev& d, double lam) noexcept {
+    const double* p = d.p; const double bs = p[0], hc = p[2], k = p[7], a = d.c[0], B = lam * d.c[1];
+    ChanPoint o{0, 0, 0, 0, B, p[11], p[12], B >= p[15] ? 1.0 : -1.0};
+    if (!(std::fabs(B) < 1e60)) { o.g = d.c[1] * (d.c[2] / MU0 + d.c[3]); o.i = o.g * lam; return o; }       // a wild Newton point: air. NaN stays NaN, the solver refuses it
+    if (p[16] != 0.0 && (B == p[15] || o.dir == p[16])) o.dir = p[16]; else if (p[16] != 0.0) { o.xt = p[13]; o.ht = p[14]; }
+    const double mt = o.xt / (std::fabs(o.xt) + a), span = o.dir * hc - o.ht;
+    double lo = chanAnhyst(B - MU0 * hc, bs, a), hi = chanAnhyst(B + MU0 * hc, bs, a), x = std::max(lo, std::min(hi, chanAnhyst(B - MU0 * p[14], bs, a))), dm = 0.0, dh = 0.0;
+    const double pad = 1e-12 * (std::fabs(lo) + std::fabs(hi) + a); lo -= pad; hi += pad;
+    auto at = [&](double x_) noexcept {                             // h and the two slopes at x_, -> B(x_) - B
+        const double r = 1.0 / (std::fabs(x_) + a), m = x_ * r, same = x_ * o.xt; dm = a * r * r;
+        const double u = o.dir * (same >= 0.0 ? a * (x_ - o.xt) * r / (std::fabs(o.xt) + a) : m - mt), t = 1.0 / (1.0 + k * std::max(u, 0.0)), f = t * t;
+        o.h = o.dir * hc - span * f; dh = 2.0 * k * f * t * span * o.dir * dm;
+        return bs * m + MU0 * (x_ + o.h) - B;
+    };
+    for (int it = 0; it < 40; ++it) {
+        const double e = at(x); (e < 0.0 ? lo : hi) = x;
+        double xn = x - e / (bs * dm + MU0 * (1.0 + dh)); const double tol = 1e-9 * (std::fabs(x) + 1e-9 * a);
+        if (std::fabs(xn - x) <= tol) { x = xn; break; }            // quadratic: this step leaves about its square. Before the bracket test: a converged point is on the edge of the bracket
+        x = xn > lo && xn < hi ? xn : 0.5 * (lo + hi);
+    }
+    at(x); o.x = x;
+    const double H = x + o.h, dHdB = (1.0 + dh) / (bs * dm + MU0 * (1.0 + dh));
+    o.i = d.c[2] * H + d.c[3] * B; o.g = d.c[1] * (d.c[2] * dHdB + d.c[3]); return o;
+}
+inline void chanCommit(Dev& d, double lam) noexcept {
+    double* p = d.p; const ChanPoint o = chanAt(d, lam);
+    if (!(std::fabs(o.B) < 1e60) || !(std::fabs(o.x / (std::fabs(o.x) + d.c[0]) - p[13] / (std::fabs(p[13]) + d.c[0])) > 1e-12)) return;     // less than rounding: not a turn
+    p[11] = o.xt; p[12] = o.ht; p[13] = o.x; p[14] = o.h; p[15] = o.B; p[16] = o.dir;
+}
+inline void chanBias(Dev& d, double idc) noexcept {                 // memory at the operating point: magnetised once, from nothing, by idc. Off the audio thread
+    double* p = d.p; std::fill(p + kChanMem, p + kChanMem + kChanMemN, 0.0);
+    if (idc == 0.0 || !std::isfinite(idc)) return;
+    const double s = idc < 0.0 ? -1.0 : 1.0; double lo = 0.0, hi = std::fabs(idc) / d.c[2], B = 0.0;
+    for (int n = 0; n < 200; ++n) {
+        const double x = 0.5 * (lo + hi), m = x / (x + d.c[0]), t = 1.0 + p[7] * m, H = x + p[2] * (1.0 - 1.0 / (t * t)); B = p[0] * m + MU0 * H;
+        (d.c[2] * H + d.c[3] * B < std::fabs(idc) ? lo : hi) = x;
+    }
+    p[9] = s * B / d.c[1]; chanCommit(d, p[9]); p[10] = chanAt(d, p[9]).i;
+}
 
 inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept {
     if (vnew > vcrit && std::fabs(vnew - vold) > 2 * vt) {
@@ -580,22 +656,27 @@ GMK_AVX2_FN inline __m256d fastExpCutoff4Avx2(__m256d x) noexcept {
     const __m256d onMask = _mm256_cmp_pd(x, lo, _CMP_GT_OQ);
     const __m256d nanMask = _mm256_cmp_pd(x, x, _CMP_UNORD_Q);
     const __m256d xc = _mm256_max_pd(lo, _mm256_min_pd(hi, x));
-    const __m256d log2e = _mm256_set1_pd(1.4426950408889634074);
-    const __m256d kd = _mm256_round_pd(_mm256_mul_pd(xc, log2e), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+    const __m256d log2e = _mm256_set1_pd(1.44269504088896340736);
+    const __m256d shift = _mm256_set1_pd(6755399441055744.0);
+    const __m256d t = _mm256_fmadd_pd(xc, log2e, shift);
+    const __m256d kd = _mm256_sub_pd(t, shift);
     __m256d r = _mm256_fnmadd_pd(kd, _mm256_set1_pd(6.93147180369123816490e-01), xc);
     r = _mm256_fnmadd_pd(kd, _mm256_set1_pd(1.90821492927058770002e-10), r);
-    // Degree-9 minimax polynomial for exp(r) on [-ln(2)/2, ln(2)/2] (max rel error ~5.2e-14).
-    __m256d p = _mm256_fmadd_pd(_mm256_set1_pd(2.66108953174428071e-06), r, _mm256_set1_pd(2.48647126248846846e-05));
-    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(1.98439530085098932e-04));
-    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(1.38888498653123534e-03));
-    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(8.33333087291547245e-03));
-    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(4.16666666713734202e-02));
-    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(1.66666666749997805e-01));
-    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(5.00000000003602119e-01));
-    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(9.99999999999229505e-01));
-    p = _mm256_fmadd_pd(p, r, _mm256_set1_pd(9.99999999999975353e-01));
-    const __m128i ki = _mm256_cvtpd_epi32(kd);
-    const __m256i ke = _mm256_add_epi64(_mm256_cvtepi32_epi64(ki), _mm256_set1_epi64x(1023));
+    const __m256d r2 = _mm256_mul_pd(r, r);
+    const __m256d r4 = _mm256_mul_pd(r2, r2);
+    const __m256d r8 = _mm256_mul_pd(r4, r4);
+    const __m256d p01 = _mm256_add_pd(_mm256_set1_pd(1.0), r);
+    const __m256d p23 = _mm256_fmadd_pd(_mm256_set1_pd(1.66666666666666796e-01), r, _mm256_set1_pd(5.00000000000001887e-01));
+    const __m256d p45 = _mm256_fmadd_pd(_mm256_set1_pd(8.33333333331960115e-03), r, _mm256_set1_pd(4.16666666664880989e-02));
+    const __m256d p67 = _mm256_fmadd_pd(_mm256_set1_pd(1.98412698900471131e-04), r, _mm256_set1_pd(1.38888889523147751e-03));
+    const __m256d p89 = _mm256_fmadd_pd(_mm256_set1_pd(2.75572409185789696e-06), r, _mm256_set1_pd(2.48014854823284939e-05));
+    const __m256d pAB = _mm256_fmadd_pd(_mm256_set1_pd(2.51100376059637769e-08), r, _mm256_set1_pd(2.76326396390410286e-07));
+    const __m256d p03 = _mm256_fmadd_pd(p23, r2, p01);
+    const __m256d p47 = _mm256_fmadd_pd(p67, r2, p45);
+    const __m256d p8B = _mm256_fmadd_pd(pAB, r2, p89);
+    const __m256d p   = _mm256_fmadd_pd(p8B, r8, _mm256_fmadd_pd(p47, r4, p03));
+    const __m256i ti  = _mm256_castpd_si256(t);
+    const __m256i ke  = _mm256_add_epi64(ti, _mm256_set1_epi64x(1023));
     const __m256d scale = _mm256_castsi256_pd(_mm256_slli_epi64(ke, 52));
     const __m256d res = _mm256_and_pd(onMask, _mm256_mul_pd(p, scale));
     return _mm256_blendv_pd(res, x, nanMask);
@@ -814,20 +895,249 @@ GMK_AVX2_FN inline void refreshKmJiColAvx2(const double* __restrict KT, const do
         }
     }
 }
+// Same factorization with the rows of Km already in the pivot order of the last full one: no search, no swap, four columns at a time. Rows stay in that order while no multiplier exceeds
+// kPivMaxL (threshold pivoting, as KLU does); returns false when one does or on NaN, and the caller runs refreshKmJiColAvx2.
+inline constexpr double kPivMaxL = 10.0;
 template <int N>
-GMK_AVX2_FN inline void luSolve1Col_avx2(const double* __restrict W, const int* __restrict jpiv,
+GMK_AVX2_FN inline bool refreshOrdered_avx2(const double* __restrict KP, const double* __restrict Jp, const int* __restrict bk, const int* __restrict bz, const int* __restrict pos,
+                                            double* __restrict W, double* __restrict invd) noexcept {
+    static_assert(N >= 9 && N <= 16, "9 <= N <= 16");
+    constexpr int S = (N <= 12) ? 12 : 16; constexpr bool F = S == 16;
+    const __m256d z = _mm256_setzero_pd(), sgn = _mm256_set1_pd(-0.0);
+    for (int j = 0; j < N; ++j) {
+        const int l0 = bk[j], nb = bz[j]; const double* __restrict kr = KP + l0 * 16; __m256d a = _mm256_set1_pd(-Jp[l0 * N + j]);
+        __m256d s0 = _mm256_mul_pd(_mm256_load_pd(kr), a), s1 = _mm256_mul_pd(_mm256_load_pd(kr + 4), a), s2 = _mm256_mul_pd(_mm256_load_pd(kr + 8), a), s3 = F ? _mm256_mul_pd(_mm256_load_pd(kr + 12), a) : z;
+        for (int l = 1; l < nb; ++l) {
+            kr += 16; a = _mm256_set1_pd(-Jp[(l0 + l) * N + j]);
+            s0 = _mm256_fmadd_pd(_mm256_load_pd(kr), a, s0); s1 = _mm256_fmadd_pd(_mm256_load_pd(kr + 4), a, s1); s2 = _mm256_fmadd_pd(_mm256_load_pd(kr + 8), a, s2); if (F) s3 = _mm256_fmadd_pd(_mm256_load_pd(kr + 12), a, s3);
+        }
+        double* __restrict w = W + j * S; _mm256_store_pd(w, s0); _mm256_store_pd(w + 4, s1); _mm256_store_pd(w + 8, s2); if (F) _mm256_store_pd(w + 12, s3);
+        w[pos[j]] -= 1.0;
+    }
+    const __m256d top = _mm256_set1_pd(kPivMaxL); __m256d ok = _mm256_castsi256_pd(_mm256_set1_epi64x(-1)); bool good = true;     // compares, not a running maximum: max() drops a NaN
+    for (int p = 0; p < N; p += 4) {
+        const int pe = p + 4 < N ? p + 4 : N;
+        for (int k = p; k < pe; ++k) {
+            double* __restrict ck = W + k * S; double d = ck[k]; if (d == 0.0) { d = 1e-30; ck[k] = d; }
+            const double inv = 1.0 / d; invd[k] = inv; const __m256d vi = _mm256_set1_pd(inv);
+            for (int i = k + 1; i < pe; ++i) { ck[i] *= inv; good &= std::fabs(ck[i]) <= kPivMaxL; }
+            for (int i = p + 4; i < S; i += 4) { const __m256d l = _mm256_mul_pd(_mm256_load_pd(ck + i), vi); _mm256_store_pd(ck + i, l); ok = _mm256_and_pd(ok, _mm256_cmp_pd(_mm256_andnot_pd(sgn, l), top, _CMP_LE_OQ)); }
+            for (int j = k + 1; j < pe; ++j) {
+                double* __restrict cj = W + j * S; const __m128d u = _mm_load_sd(cj + k); const __m256d vu = _mm256_broadcastsd_pd(u);
+                for (int i = k + 1; i < pe; ++i) _mm_store_sd(cj + i, _mm_fnmadd_sd(_mm_load_sd(ck + i), u, _mm_load_sd(cj + i)));
+                for (int i = p + 4; i < S; i += 4) _mm256_store_pd(cj + i, _mm256_fnmadd_pd(_mm256_load_pd(ck + i), vu, _mm256_load_pd(cj + i)));
+            }
+        }
+        if (pe >= N) break;
+        const double* __restrict L0 = W + p * S; const double* __restrict L1 = L0 + S; const double* __restrict L2 = L1 + S; const double* __restrict L3 = L2 + S;
+        const __m128d l10 = _mm_load_sd(L0 + p + 1), l20 = _mm_load_sd(L0 + p + 2), l30 = _mm_load_sd(L0 + p + 3), l21 = _mm_load_sd(L1 + p + 2), l31 = _mm_load_sd(L1 + p + 3), l32 = _mm_load_sd(L2 + p + 3);
+        for (int j = pe; j < N; ++j) {
+            double* __restrict cj = W + j * S;
+            const __m128d u0 = _mm_load_sd(cj + p), u1 = _mm_fnmadd_sd(l10, u0, _mm_load_sd(cj + p + 1)), u2 = _mm_fnmadd_sd(l21, u1, _mm_fnmadd_sd(l20, u0, _mm_load_sd(cj + p + 2)));
+            const __m128d u3 = _mm_fnmadd_sd(l32, u2, _mm_fnmadd_sd(l31, u1, _mm_fnmadd_sd(l30, u0, _mm_load_sd(cj + p + 3))));
+            _mm_store_sd(cj + p + 1, u1); _mm_store_sd(cj + p + 2, u2); _mm_store_sd(cj + p + 3, u3);
+            const __m256d v0 = _mm256_broadcastsd_pd(u0), v1 = _mm256_broadcastsd_pd(u1), v2 = _mm256_broadcastsd_pd(u2), v3 = _mm256_broadcastsd_pd(u3);
+            for (int i = p + 4; i < S; i += 4) {
+                __m256d x = _mm256_fnmadd_pd(_mm256_load_pd(L0 + i), v0, _mm256_load_pd(cj + i)); x = _mm256_fnmadd_pd(_mm256_load_pd(L1 + i), v1, x);
+                x = _mm256_fnmadd_pd(_mm256_load_pd(L2 + i), v2, x); _mm256_store_pd(cj + i, _mm256_fnmadd_pd(_mm256_load_pd(L3 + i), v3, x));
+            }
+        }
+    }
+    return good && _mm256_movemask_pd(ok) == 15;
+}
+template <int N>
+GMK_AVX2_FN GMK_NOINLINE inline void luSolve1Col_avx2(const double* __restrict W, const int* __restrict jpiv,
                                          const double* __restrict invd, double* __restrict b) noexcept {
     constexpr int S = (N <= 12) ? 12 : 16;
     for (int k = 0; k < N; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
-    for (int k = 0; k < N - 1; ++k) {
-        const double bk = b[k];
-        const double* __restrict c = W + k * S;
-        for (int i = k + 1; i < N; ++i) b[i] -= c[i] * bk;
-    }
-    for (int k = N - 1; k >= 0; --k) {
-        const double bk = (b[k] *= invd[k]);
-        const double* __restrict c = W + k * S;
-        for (int i = 0; i < k; ++i) b[i] -= c[i] * bk;
+    if constexpr (S == 12) {
+        alignas(32) double bt[12];
+        __m256d v0, v1, v2;
+        if constexpr (N == 12) {
+            v0 = _mm256_loadu_pd(b + 0);
+            v1 = _mm256_loadu_pd(b + 4);
+            v2 = _mm256_loadu_pd(b + 8);
+        } else {
+            std::memset(bt, 0, sizeof(bt));
+            std::memcpy(bt, b, sizeof(double) * N);
+            v0 = _mm256_load_pd(bt + 0);
+            v1 = _mm256_load_pd(bt + 4);
+            v2 = _mm256_load_pd(bt + 8);
+        }
+        #define GMK_S1_F12(k) \
+            if constexpr ((k) < N - 1) { \
+                constexpr int kb = (k) >> 2, kr = (k) & 3; \
+                constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+                const __m256d vbk = _mm256_permute4x64_pd((kb == 0 ? v0 : (kb == 1 ? v1 : v2)), pm); \
+                const double* __restrict c = W + (k) * 12; \
+                if constexpr (kb == 0) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v0 = _mm256_blend_pd(v0, _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)), fm); \
+                    } \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                } else if constexpr (kb == 1) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v1 = _mm256_blend_pd(v1, _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)), fm); \
+                    } \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                } else { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v2 = _mm256_blend_pd(v2, _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)), fm); \
+                    } \
+                } \
+            }
+        GMK_S1_F12(0) GMK_S1_F12(1) GMK_S1_F12(2) GMK_S1_F12(3) GMK_S1_F12(4) GMK_S1_F12(5)
+        GMK_S1_F12(6) GMK_S1_F12(7) GMK_S1_F12(8) GMK_S1_F12(9) GMK_S1_F12(10)
+        #undef GMK_S1_F12
+        #define GMK_S1_B12(k) \
+            if constexpr ((k) < N) { \
+                constexpr int kb = (k) >> 2, kr = (k) & 3; \
+                constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+                __m256d& vb = (kb == 0 ? v0 : (kb == 1 ? v1 : v2)); \
+                const __m256d vbk = _mm256_mul_pd(_mm256_permute4x64_pd(vb, pm), _mm256_set1_pd(invd[k])); \
+                vb = _mm256_blend_pd(vb, vbk, (1 << kr)); \
+                const double* __restrict c = W + (k) * 12; \
+                if constexpr (kb == 2) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v2 = _mm256_blend_pd(v2, _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)), bm); \
+                    } \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else if constexpr (kb == 1) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v1 = _mm256_blend_pd(v1, _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)), bm); \
+                    } \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v0 = _mm256_blend_pd(v0, _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)), bm); \
+                    } \
+                } \
+            }
+        GMK_S1_B12(11) GMK_S1_B12(10) GMK_S1_B12(9) GMK_S1_B12(8) GMK_S1_B12(7) GMK_S1_B12(6)
+        GMK_S1_B12(5) GMK_S1_B12(4) GMK_S1_B12(3) GMK_S1_B12(2) GMK_S1_B12(1) GMK_S1_B12(0)
+        #undef GMK_S1_B12
+        if constexpr (N == 12) {
+            _mm256_storeu_pd(b + 0, v0);
+            _mm256_storeu_pd(b + 4, v1);
+            _mm256_storeu_pd(b + 8, v2);
+        } else {
+            _mm256_store_pd(bt + 0, v0);
+            _mm256_store_pd(bt + 4, v1);
+            _mm256_store_pd(bt + 8, v2);
+            std::memcpy(b, bt, sizeof(double) * N);
+        }
+    } else {
+        alignas(32) double bt[16];
+        __m256d v0, v1, v2, v3;
+        if constexpr (N == 16) {
+            v0 = _mm256_loadu_pd(b + 0);
+            v1 = _mm256_loadu_pd(b + 4);
+            v2 = _mm256_loadu_pd(b + 8);
+            v3 = _mm256_loadu_pd(b + 12);
+        } else {
+            std::memset(bt, 0, sizeof(bt));
+            std::memcpy(bt, b, sizeof(double) * N);
+            v0 = _mm256_load_pd(bt + 0);
+            v1 = _mm256_load_pd(bt + 4);
+            v2 = _mm256_load_pd(bt + 8);
+            v3 = _mm256_load_pd(bt + 12);
+        }
+        #define GMK_S1_F16(k) \
+            if constexpr ((k) < N - 1) { \
+                constexpr int kb = (k) >> 2, kr = (k) & 3; \
+                constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+                const __m256d vbk = _mm256_permute4x64_pd((kb == 0 ? v0 : (kb == 1 ? v1 : (kb == 2 ? v2 : v3))), pm); \
+                const double* __restrict c = W + (k) * 16; \
+                if constexpr (kb == 0) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v0 = _mm256_blend_pd(v0, _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)), fm); \
+                    } \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                    v3 = _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)); \
+                } else if constexpr (kb == 1) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v1 = _mm256_blend_pd(v1, _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)), fm); \
+                    } \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                    v3 = _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)); \
+                } else if constexpr (kb == 2) { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v2 = _mm256_blend_pd(v2, _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)), fm); \
+                    } \
+                    v3 = _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)); \
+                } else { \
+                    if constexpr (kr < 3) { \
+                        constexpr int fm = (0xF << (kr + 1)) & 0xF; \
+                        v3 = _mm256_blend_pd(v3, _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)), fm); \
+                    } \
+                } \
+            }
+        GMK_S1_F16(0) GMK_S1_F16(1) GMK_S1_F16(2) GMK_S1_F16(3) GMK_S1_F16(4) GMK_S1_F16(5) GMK_S1_F16(6) GMK_S1_F16(7)
+        GMK_S1_F16(8) GMK_S1_F16(9) GMK_S1_F16(10) GMK_S1_F16(11) GMK_S1_F16(12) GMK_S1_F16(13) GMK_S1_F16(14)
+        #undef GMK_S1_F16
+        #define GMK_S1_B16(k) \
+            if constexpr ((k) < N) { \
+                constexpr int kb = (k) >> 2, kr = (k) & 3; \
+                constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+                __m256d& vb = (kb == 0 ? v0 : (kb == 1 ? v1 : (kb == 2 ? v2 : v3))); \
+                const __m256d vbk = _mm256_mul_pd(_mm256_permute4x64_pd(vb, pm), _mm256_set1_pd(invd[k])); \
+                vb = _mm256_blend_pd(vb, vbk, (1 << kr)); \
+                const double* __restrict c = W + (k) * 16; \
+                if constexpr (kb == 3) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v3 = _mm256_blend_pd(v3, _mm256_sub_pd(v3, _mm256_mul_pd(_mm256_loadu_pd(c + 12), vbk)), bm); \
+                    } \
+                    v2 = _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)); \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else if constexpr (kb == 2) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v2 = _mm256_blend_pd(v2, _mm256_sub_pd(v2, _mm256_mul_pd(_mm256_loadu_pd(c + 8), vbk)), bm); \
+                    } \
+                    v1 = _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)); \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else if constexpr (kb == 1) { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v1 = _mm256_blend_pd(v1, _mm256_sub_pd(v1, _mm256_mul_pd(_mm256_loadu_pd(c + 4), vbk)), bm); \
+                    } \
+                    v0 = _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)); \
+                } else { \
+                    if constexpr (kr > 0) { \
+                        constexpr int bm = (1 << kr) - 1; \
+                        v0 = _mm256_blend_pd(v0, _mm256_sub_pd(v0, _mm256_mul_pd(_mm256_loadu_pd(c + 0), vbk)), bm); \
+                    } \
+                } \
+            }
+        GMK_S1_B16(15) GMK_S1_B16(14) GMK_S1_B16(13) GMK_S1_B16(12) GMK_S1_B16(11) GMK_S1_B16(10) GMK_S1_B16(9) GMK_S1_B16(8)
+        GMK_S1_B16(7) GMK_S1_B16(6) GMK_S1_B16(5) GMK_S1_B16(4) GMK_S1_B16(3) GMK_S1_B16(2) GMK_S1_B16(1) GMK_S1_B16(0)
+        #undef GMK_S1_B16
+        if constexpr (N == 16) {
+            _mm256_storeu_pd(b + 0, v0);
+            _mm256_storeu_pd(b + 4, v1);
+            _mm256_storeu_pd(b + 8, v2);
+            _mm256_storeu_pd(b + 12, v3);
+        } else {
+            _mm256_store_pd(bt + 0, v0);
+            _mm256_store_pd(bt + 4, v1);
+            _mm256_store_pd(bt + 8, v2);
+            _mm256_store_pd(bt + 12, v3);
+            std::memcpy(b, bt, sizeof(double) * N);
+        }
     }
 }
 template <int N>
@@ -970,6 +1280,262 @@ GMK_AVX2_FN inline void luElimAvx2(double* Jm, int n, int* jpiv) noexcept {
         }
     }
 }
+#if defined(GMK_KMT_AVX2)
+template <int S>
+GMK_AVX2_FN inline void luFactor_col20_avx2(
+    const double* __restrict KmT_s, const double* __restrict Jp,
+    const int* __restrict bk, const int* __restrict bz, int n,
+    double* __restrict col, int* __restrict jpiv, double* __restrict invd) noexcept {
+    static_assert(S == 20, "S must be 20");
+    alignas(32) static const int64_t kLMasks[4][4] = {
+        {0LL, -1LL, -1LL, -1LL},
+        {0LL,  0LL, -1LL, -1LL},
+        {0LL,  0LL,  0LL, -1LL},
+        {0LL,  0LL,  0LL,  0LL},
+    };
+    for (int j = 0; j < n; ++j) {
+        const int l0 = bk[j], nb = bz[j];
+        const double* __restrict kr0 = KmT_s + l0 * 20;
+        const __m256d a0 = _mm256_set1_pd(-Jp[l0 * n + j]);
+        __m256d s0 = _mm256_mul_pd(_mm256_load_pd(kr0 + 0), a0);
+        __m256d s1 = _mm256_mul_pd(_mm256_load_pd(kr0 + 4), a0);
+        __m256d s2 = _mm256_mul_pd(_mm256_load_pd(kr0 + 8), a0);
+        __m256d s3 = _mm256_mul_pd(_mm256_load_pd(kr0 + 12), a0);
+        __m256d s4 = _mm256_mul_pd(_mm256_load_pd(kr0 + 16), a0);
+        for (int l = 1; l < nb; ++l) {
+            const double* __restrict kr = KmT_s + (l0 + l) * 20;
+            const __m256d al = _mm256_set1_pd(-Jp[(l0 + l) * n + j]);
+            s0 = _mm256_fmadd_pd(_mm256_load_pd(kr + 0), al, s0);
+            s1 = _mm256_fmadd_pd(_mm256_load_pd(kr + 4), al, s1);
+            s2 = _mm256_fmadd_pd(_mm256_load_pd(kr + 8), al, s2);
+            s3 = _mm256_fmadd_pd(_mm256_load_pd(kr + 12), al, s3);
+            s4 = _mm256_fmadd_pd(_mm256_load_pd(kr + 16), al, s4);
+        }
+        double* __restrict cj = col + j * 20;
+        _mm256_store_pd(cj + 0, s0);
+        _mm256_store_pd(cj + 4, s1);
+        _mm256_store_pd(cj + 8, s2);
+        _mm256_store_pd(cj + 12, s3);
+        _mm256_store_pd(cj + 16, s4);
+        cj[j] -= 1.0;
+    }
+    for (int k = 0; k < n; ++k) {
+        double* __restrict ck = col + k * 20;
+        int pv = k;
+        double best = std::fabs(ck[k]);
+        for (int i = k + 1; i < n; ++i) {
+            const double a = std::fabs(ck[i]);
+            if (a > best) { best = a; pv = i; }
+        }
+        jpiv[k] = pv;
+        if (pv != k) {
+            for (int j = 0; j < n; ++j) {
+                double* __restrict cj = col + j * 20;
+                const double t = cj[k]; cj[k] = cj[pv]; cj[pv] = t;
+            }
+        }
+        double pivv = ck[k];
+        if (pivv == 0.0) { pivv = 1e-30; ck[k] = pivv; }
+        const double inv = 1.0 / pivv;
+        invd[k] = inv;
+        const __m256d vinv = _mm256_set1_pd(inv);
+        const int kb = k >> 2;
+        const __m256d m = _mm256_castsi256_pd(_mm256_load_si256(reinterpret_cast<const __m256i*>(kLMasks[k & 3])));
+        if (kb == 0) {
+            const __m256d orig0 = _mm256_load_pd(ck + 0);
+            const __m256d l0 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig0, m), vinv), m);
+            const __m256d l1 = _mm256_mul_pd(_mm256_load_pd(ck + 4), vinv);
+            const __m256d l2 = _mm256_mul_pd(_mm256_load_pd(ck + 8), vinv);
+            const __m256d l3 = _mm256_mul_pd(_mm256_load_pd(ck + 12), vinv);
+            const __m256d l4 = _mm256_mul_pd(_mm256_load_pd(ck + 16), vinv);
+            _mm256_store_pd(ck + 0, _mm256_blendv_pd(orig0, l0, m));
+            _mm256_store_pd(ck + 4, l1); _mm256_store_pd(ck + 8, l2);
+            _mm256_store_pd(ck + 12, l3); _mm256_store_pd(ck + 16, l4);
+            for (int j = k + 1; j < n; ++j) {
+                double* __restrict cj = col + j * 20;
+                const __m256d u = _mm256_set1_pd(cj[k]);
+                _mm256_store_pd(cj + 0,  _mm256_fnmadd_pd(l0, u, _mm256_load_pd(cj + 0)));
+                _mm256_store_pd(cj + 4,  _mm256_fnmadd_pd(l1, u, _mm256_load_pd(cj + 4)));
+                _mm256_store_pd(cj + 8,  _mm256_fnmadd_pd(l2, u, _mm256_load_pd(cj + 8)));
+                _mm256_store_pd(cj + 12, _mm256_fnmadd_pd(l3, u, _mm256_load_pd(cj + 12)));
+                _mm256_store_pd(cj + 16, _mm256_fnmadd_pd(l4, u, _mm256_load_pd(cj + 16)));
+            }
+        } else if (kb == 1) {
+            const __m256d orig1 = _mm256_load_pd(ck + 4);
+            const __m256d l1 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig1, m), vinv), m);
+            const __m256d l2 = _mm256_mul_pd(_mm256_load_pd(ck + 8), vinv);
+            const __m256d l3 = _mm256_mul_pd(_mm256_load_pd(ck + 12), vinv);
+            const __m256d l4 = _mm256_mul_pd(_mm256_load_pd(ck + 16), vinv);
+            _mm256_store_pd(ck + 4, _mm256_blendv_pd(orig1, l1, m));
+            _mm256_store_pd(ck + 8, l2); _mm256_store_pd(ck + 12, l3); _mm256_store_pd(ck + 16, l4);
+            for (int j = k + 1; j < n; ++j) {
+                double* __restrict cj = col + j * 20;
+                const __m256d u = _mm256_set1_pd(cj[k]);
+                _mm256_store_pd(cj + 4,  _mm256_fnmadd_pd(l1, u, _mm256_load_pd(cj + 4)));
+                _mm256_store_pd(cj + 8,  _mm256_fnmadd_pd(l2, u, _mm256_load_pd(cj + 8)));
+                _mm256_store_pd(cj + 12, _mm256_fnmadd_pd(l3, u, _mm256_load_pd(cj + 12)));
+                _mm256_store_pd(cj + 16, _mm256_fnmadd_pd(l4, u, _mm256_load_pd(cj + 16)));
+            }
+        } else if (kb == 2) {
+            const __m256d orig2 = _mm256_load_pd(ck + 8);
+            const __m256d l2 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig2, m), vinv), m);
+            const __m256d l3 = _mm256_mul_pd(_mm256_load_pd(ck + 12), vinv);
+            const __m256d l4 = _mm256_mul_pd(_mm256_load_pd(ck + 16), vinv);
+            _mm256_store_pd(ck + 8, _mm256_blendv_pd(orig2, l2, m));
+            _mm256_store_pd(ck + 12, l3); _mm256_store_pd(ck + 16, l4);
+            for (int j = k + 1; j < n; ++j) {
+                double* __restrict cj = col + j * 20;
+                const __m256d u = _mm256_set1_pd(cj[k]);
+                _mm256_store_pd(cj + 8,  _mm256_fnmadd_pd(l2, u, _mm256_load_pd(cj + 8)));
+                _mm256_store_pd(cj + 12, _mm256_fnmadd_pd(l3, u, _mm256_load_pd(cj + 12)));
+                _mm256_store_pd(cj + 16, _mm256_fnmadd_pd(l4, u, _mm256_load_pd(cj + 16)));
+            }
+        } else if (kb == 3) {
+            const __m256d orig3 = _mm256_load_pd(ck + 12);
+            const __m256d l3 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig3, m), vinv), m);
+            const __m256d l4 = _mm256_mul_pd(_mm256_load_pd(ck + 16), vinv);
+            _mm256_store_pd(ck + 12, _mm256_blendv_pd(orig3, l3, m));
+            _mm256_store_pd(ck + 16, l4);
+            for (int j = k + 1; j < n; ++j) {
+                double* __restrict cj = col + j * 20;
+                const __m256d u = _mm256_set1_pd(cj[k]);
+                _mm256_store_pd(cj + 12, _mm256_fnmadd_pd(l3, u, _mm256_load_pd(cj + 12)));
+                _mm256_store_pd(cj + 16, _mm256_fnmadd_pd(l4, u, _mm256_load_pd(cj + 16)));
+            }
+        } else {
+            const __m256d orig4 = _mm256_load_pd(ck + 16);
+            const __m256d l4 = _mm256_and_pd(_mm256_mul_pd(_mm256_and_pd(orig4, m), vinv), m);
+            _mm256_store_pd(ck + 16, _mm256_blendv_pd(orig4, l4, m));
+            for (int j = k + 1; j < n; ++j) {
+                double* __restrict cj = col + j * 20;
+                const __m256d u = _mm256_set1_pd(cj[k]);
+                _mm256_store_pd(cj + 16, _mm256_fnmadd_pd(l4, u, _mm256_load_pd(cj + 16)));
+            }
+        }
+    }
+}
+
+template <int N>
+GMK_AVX2_FN inline void luSolveCol20_N_avx2(
+    const double* __restrict W, const int* __restrict jpiv,
+    const double* __restrict invd, double* __restrict b) noexcept {
+    static_assert(N >= 17 && N <= 20, "N must be 17..20");
+    for (int k = 0; k < N; ++k) if (jpiv[k] != k) std::swap(b[k], b[jpiv[k]]);
+    alignas(32) double bt[20];
+    __m256d v0, v1, v2, v3, v4;
+    if constexpr (N == 20) {
+        v0 = _mm256_loadu_pd(b + 0); v1 = _mm256_loadu_pd(b + 4);
+        v2 = _mm256_loadu_pd(b + 8); v3 = _mm256_loadu_pd(b + 12); v4 = _mm256_loadu_pd(b + 16);
+    } else {
+        std::memset(bt, 0, sizeof(bt));
+        std::memcpy(bt, b, sizeof(double) * N);
+        v0 = _mm256_load_pd(bt + 0); v1 = _mm256_load_pd(bt + 4);
+        v2 = _mm256_load_pd(bt + 8); v3 = _mm256_load_pd(bt + 12); v4 = _mm256_load_pd(bt + 16);
+    }
+    #define GMK_S1_F20(k) \
+        if constexpr ((k) < N - 1) { \
+            constexpr int kb = (k) >> 2, kr = (k) & 3; \
+            constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+            const __m256d vbk = _mm256_permute4x64_pd((kb==0?v0:(kb==1?v1:(kb==2?v2:(kb==3?v3:v4)))), pm); \
+            const double* __restrict c = W + (k) * 20; \
+            if constexpr (kb == 0) { \
+                if constexpr (kr < 3) v0 = _mm256_blend_pd(v0, _mm256_fnmadd_pd(_mm256_load_pd(c + 0), vbk, v0), (0xF << (kr + 1)) & 0xF); \
+                v1 = _mm256_fnmadd_pd(_mm256_load_pd(c + 4), vbk, v1); \
+                v2 = _mm256_fnmadd_pd(_mm256_load_pd(c + 8), vbk, v2); \
+                v3 = _mm256_fnmadd_pd(_mm256_load_pd(c + 12), vbk, v3); \
+                v4 = _mm256_fnmadd_pd(_mm256_load_pd(c + 16), vbk, v4); \
+            } else if constexpr (kb == 1) { \
+                if constexpr (kr < 3) v1 = _mm256_blend_pd(v1, _mm256_fnmadd_pd(_mm256_load_pd(c + 4), vbk, v1), (0xF << (kr + 1)) & 0xF); \
+                v2 = _mm256_fnmadd_pd(_mm256_load_pd(c + 8), vbk, v2); \
+                v3 = _mm256_fnmadd_pd(_mm256_load_pd(c + 12), vbk, v3); \
+                v4 = _mm256_fnmadd_pd(_mm256_load_pd(c + 16), vbk, v4); \
+            } else if constexpr (kb == 2) { \
+                if constexpr (kr < 3) v2 = _mm256_blend_pd(v2, _mm256_fnmadd_pd(_mm256_load_pd(c + 8), vbk, v2), (0xF << (kr + 1)) & 0xF); \
+                v3 = _mm256_fnmadd_pd(_mm256_load_pd(c + 12), vbk, v3); \
+                v4 = _mm256_fnmadd_pd(_mm256_load_pd(c + 16), vbk, v4); \
+            } else if constexpr (kb == 3) { \
+                if constexpr (kr < 3) v3 = _mm256_blend_pd(v3, _mm256_fnmadd_pd(_mm256_load_pd(c + 12), vbk, v3), (0xF << (kr + 1)) & 0xF); \
+                v4 = _mm256_fnmadd_pd(_mm256_load_pd(c + 16), vbk, v4); \
+            } else { \
+                if constexpr (kr < 3) v4 = _mm256_blend_pd(v4, _mm256_fnmadd_pd(_mm256_load_pd(c + 16), vbk, v4), (0xF << (kr + 1)) & 0xF); \
+            } \
+        }
+    GMK_S1_F20(0)  GMK_S1_F20(1)  GMK_S1_F20(2)  GMK_S1_F20(3)  GMK_S1_F20(4)
+    GMK_S1_F20(5)  GMK_S1_F20(6)  GMK_S1_F20(7)  GMK_S1_F20(8)  GMK_S1_F20(9)
+    GMK_S1_F20(10) GMK_S1_F20(11) GMK_S1_F20(12) GMK_S1_F20(13) GMK_S1_F20(14)
+    GMK_S1_F20(15) GMK_S1_F20(16) GMK_S1_F20(17) GMK_S1_F20(18)
+    #undef GMK_S1_F20
+    #define GMK_S1_B20(k) \
+        if constexpr ((k) < N) { \
+            constexpr int kb = (k) >> 2, kr = (k) & 3; \
+            constexpr int pm = (kr << 6) | (kr << 4) | (kr << 2) | kr; \
+            __m256d& vb = (kb==0?v0:(kb==1?v1:(kb==2?v2:(kb==3?v3:v4)))); \
+            const __m256d vbk = _mm256_mul_pd(_mm256_permute4x64_pd(vb, pm), _mm256_set1_pd(invd[k])); \
+            vb = _mm256_blend_pd(vb, vbk, (1 << kr)); \
+            const double* __restrict c = W + (k) * 20; \
+            if constexpr (kb == 4) { \
+                if constexpr (kr > 0) v4 = _mm256_blend_pd(v4, _mm256_fnmadd_pd(_mm256_load_pd(c + 16), vbk, v4), (1 << kr) - 1); \
+                v3 = _mm256_fnmadd_pd(_mm256_load_pd(c + 12), vbk, v3); \
+                v2 = _mm256_fnmadd_pd(_mm256_load_pd(c + 8), vbk, v2); \
+                v1 = _mm256_fnmadd_pd(_mm256_load_pd(c + 4), vbk, v1); \
+                v0 = _mm256_fnmadd_pd(_mm256_load_pd(c + 0), vbk, v0); \
+            } else if constexpr (kb == 3) { \
+                if constexpr (kr > 0) v3 = _mm256_blend_pd(v3, _mm256_fnmadd_pd(_mm256_load_pd(c + 12), vbk, v3), (1 << kr) - 1); \
+                v2 = _mm256_fnmadd_pd(_mm256_load_pd(c + 8), vbk, v2); \
+                v1 = _mm256_fnmadd_pd(_mm256_load_pd(c + 4), vbk, v1); \
+                v0 = _mm256_fnmadd_pd(_mm256_load_pd(c + 0), vbk, v0); \
+            } else if constexpr (kb == 2) { \
+                if constexpr (kr > 0) v2 = _mm256_blend_pd(v2, _mm256_fnmadd_pd(_mm256_load_pd(c + 8), vbk, v2), (1 << kr) - 1); \
+                v1 = _mm256_fnmadd_pd(_mm256_load_pd(c + 4), vbk, v1); \
+                v0 = _mm256_fnmadd_pd(_mm256_load_pd(c + 0), vbk, v0); \
+            } else if constexpr (kb == 1) { \
+                if constexpr (kr > 0) v1 = _mm256_blend_pd(v1, _mm256_fnmadd_pd(_mm256_load_pd(c + 4), vbk, v1), (1 << kr) - 1); \
+                v0 = _mm256_fnmadd_pd(_mm256_load_pd(c + 0), vbk, v0); \
+            } else { \
+                if constexpr (kr > 0) v0 = _mm256_blend_pd(v0, _mm256_fnmadd_pd(_mm256_load_pd(c + 0), vbk, v0), (1 << kr) - 1); \
+            } \
+        }
+    GMK_S1_B20(19) GMK_S1_B20(18) GMK_S1_B20(17) GMK_S1_B20(16) GMK_S1_B20(15)
+    GMK_S1_B20(14) GMK_S1_B20(13) GMK_S1_B20(12) GMK_S1_B20(11) GMK_S1_B20(10)
+    GMK_S1_B20(9)  GMK_S1_B20(8)  GMK_S1_B20(7)  GMK_S1_B20(6)  GMK_S1_B20(5)
+    GMK_S1_B20(4)  GMK_S1_B20(3)  GMK_S1_B20(2)  GMK_S1_B20(1)  GMK_S1_B20(0)
+    #undef GMK_S1_B20
+    if constexpr (N == 20) {
+        _mm256_storeu_pd(b + 0, v0); _mm256_storeu_pd(b + 4, v1);
+        _mm256_storeu_pd(b + 8, v2); _mm256_storeu_pd(b + 12, v3); _mm256_storeu_pd(b + 16, v4);
+    } else {
+        _mm256_store_pd(bt + 0, v0); _mm256_store_pd(bt + 4, v1);
+        _mm256_store_pd(bt + 8, v2); _mm256_store_pd(bt + 12, v3); _mm256_store_pd(bt + 16, v4);
+        std::memcpy(b, bt, sizeof(double) * N);
+    }
+}
+
+GMK_AVX2_FN inline void gemvT_col20_avx2(
+    const double* __restrict KmT_s, const double* __restrict x, int n, double* __restrict y) noexcept {
+    __m256d s0 = _mm256_mul_pd(_mm256_load_pd(KmT_s + 0),  _mm256_set1_pd(x[0]));
+    __m256d s1 = _mm256_mul_pd(_mm256_load_pd(KmT_s + 4),  _mm256_set1_pd(x[0]));
+    __m256d s2 = _mm256_mul_pd(_mm256_load_pd(KmT_s + 8),  _mm256_set1_pd(x[0]));
+    __m256d s3 = _mm256_mul_pd(_mm256_load_pd(KmT_s + 12), _mm256_set1_pd(x[0]));
+    __m256d s4 = _mm256_mul_pd(_mm256_load_pd(KmT_s + 16), _mm256_set1_pd(x[0]));
+    for (int j = 1; j < n; ++j) {
+        const __m256d xj = _mm256_set1_pd(x[j]);
+        const double* __restrict r = KmT_s + j * 20;
+        s0 = _mm256_fmadd_pd(_mm256_load_pd(r + 0),  xj, s0);
+        s1 = _mm256_fmadd_pd(_mm256_load_pd(r + 4),  xj, s1);
+        s2 = _mm256_fmadd_pd(_mm256_load_pd(r + 8),  xj, s2);
+        s3 = _mm256_fmadd_pd(_mm256_load_pd(r + 12), xj, s3);
+        s4 = _mm256_fmadd_pd(_mm256_load_pd(r + 16), xj, s4);
+    }
+    alignas(32) double t[20];
+    _mm256_store_pd(t + 0,  s0);
+    _mm256_store_pd(t + 4,  s1);
+    _mm256_store_pd(t + 8,  s2);
+    _mm256_store_pd(t + 12, s3);
+    _mm256_store_pd(t + 16, s4);
+    std::memcpy(y, t, sizeof(double) * size_t(n));
+}
+#endif
+
 GMK_AVX2_FN inline void stereoPinAvx2(
     const double* __restrict pPU, const double* __restrict pPu, const double* __restrict pPdc,
     const double* __restrict sL, const double* __restrict sR, double uL, double uR,
@@ -1440,6 +2006,303 @@ inline bool tubeRun(TubePair& K, TubeIO& x, bool avx2) noexcept {
 }
 #endif
 
+// Newton step of 9..16 ports for stages made only of diodes without breakdown (kind 0), JFETs (3) and BJTs with NKF 0.5 (1), AVX2 + FMA. Any other circuit, CPU or build keeps solvePorts().
+// Members: 03c_vec_newton.h. A lambda in a target function has no target of its own (Clang refuses the intrinsics in it), so every helper here is a function.
+#if defined(GMK_KMT_AVX2) && !defined(GMK_DK_LIBM_REF)
+#define GMK_VEC_NEWTON 1
+#if defined(_MSC_VER) && !defined(__clang__)
+#define GMK_AVX2_INL __forceinline
+#elif defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+#define GMK_AVX2_INL GMK_AVX2_FN inline                              // one function of 1000 checked loads takes GCC minutes
+#else
+#define GMK_AVX2_INL GMK_AVX2_FN __attribute__((always_inline)) inline
+#endif
+#define GMK_P4(v, a, b, c, d) _mm256_permute4x64_pd(v, (a) | (b) << 2 | (c) << 4 | (d) << 6)
+GMK_AVX2_INL __m256d vecAbs(__m256d a) noexcept { return _mm256_andnot_pd(_mm256_set1_pd(-0.0), a); }
+GMK_AVX2_INL __m256d vecNeg(__m256d a) noexcept { return _mm256_xor_pd(_mm256_set1_pd(-0.0), a); }
+GMK_AVX2_INL double vecHmax(__m256d a) noexcept { const __m128d m = _mm_max_pd(_mm256_castpd256_pd128(a), _mm256_extractf128_pd(a, 1)); return _mm_cvtsd_f64(_mm_max_sd(m, _mm_unpackhi_pd(m, m))); }
+GMK_AVX2_INL __m256d vecPick(const double* x, int a, int b, int c, int d) noexcept { return _mm256_insertf128_pd(_mm256_castpd128_pd256(_mm_loadh_pd(_mm_load_sd(x + a), x + b)), _mm_loadh_pd(_mm_load_sd(x + c), x + d), 1); }
+GMK_AVX2_INL void vecAdd2(double* q, __m128d a) noexcept { _mm_storeu_pd(q, _mm_add_pd(_mm_loadu_pd(q), a)); }
+
+// ---- explicit inverse of P (I + Km J), P = pivot order of the last full factorization: in-place block Gauss-Jordan, four columns a step. A product with it is one matrix-vector product, a
+// substitution is a chain of 2 N dependent steps: 14 ports, 3 to 4 solves a sample, -7 % time although it takes more instructions than the LU.
+inline constexpr double kVecMaxL = 100.0;                         // block multiplier above this, or a NaN: take a new pivot order
+template <int N, int J, int B> GMK_AVX2_INL void vecBuild(const double* k1, const double* k2, __m256d a, __m256d b, __m256d* c) noexcept {
+    if constexpr (B * 4 < N) { c[B] = _mm256_fmadd_pd(_mm256_load_pd(k2 + B * 4), b, _mm256_fmadd_pd(_mm256_load_pd(k1 + B * 4), a, c[B])); vecBuild<N, J, B + 1>(k1, k2, a, b, c); }
+}
+GMK_AVX2_INL __m256d vecM2(__m256d a, __m256d b) noexcept { return _mm256_fmadd_pd(a, GMK_P4(b, 0, 3, 0, 3), _mm256_mul_pd(_mm256_permute_pd(a, 5), GMK_P4(b, 2, 1, 2, 1))); }
+GMK_AVX2_INL __m256d vecM2aL(__m256d a, __m256d b) noexcept { return _mm256_fmsub_pd(GMK_P4(a, 3, 3, 0, 0), b, _mm256_mul_pd(GMK_P4(a, 1, 1, 2, 2), GMK_P4(b, 2, 3, 0, 1))); }
+GMK_AVX2_INL __m256d vecM2aR(__m256d a, __m256d b) noexcept { return _mm256_fmsub_pd(a, GMK_P4(b, 3, 0, 3, 0), _mm256_mul_pd(_mm256_permute_pd(a, 5), GMK_P4(b, 2, 1, 2, 1))); }
+GMK_AVX2_INL void vecInv4(__m256d* c) noexcept {                       // inverse of a 4x4 block by 2x2 blocks, one division
+    const __m256d A = _mm256_permute2f128_pd(c[0], c[1], 0x20), B = _mm256_permute2f128_pd(c[0], c[1], 0x31), C = _mm256_permute2f128_pd(c[2], c[3], 0x20), D = _mm256_permute2f128_pd(c[2], c[3], 0x31);
+    const __m256d det = _mm256_fmsub_pd(_mm256_unpacklo_pd(c[0], c[2]), _mm256_unpackhi_pd(c[1], c[3]), _mm256_mul_pd(_mm256_unpackhi_pd(c[0], c[2]), _mm256_unpacklo_pd(c[1], c[3])));   // |A| |C| |B| |D|
+    const __m256d dA = GMK_P4(det, 0, 0, 0, 0), dC = GMK_P4(det, 1, 1, 1, 1), dB = GMK_P4(det, 2, 2, 2, 2), dD = GMK_P4(det, 3, 3, 3, 3);
+    const __m256d DC = vecM2aL(D, C), AB = vecM2aL(A, B);
+    __m256d X = _mm256_fmsub_pd(dD, A, vecM2(B, DC)), W = _mm256_fmsub_pd(dA, D, vecM2(C, AB)), Y = _mm256_fmsub_pd(dB, C, vecM2aR(D, AB)), Z = _mm256_fmsub_pd(dC, B, vecM2aR(A, DC));
+    const __m256d t = _mm256_mul_pd(AB, GMK_P4(DC, 0, 2, 1, 3)); const __m128d t2 = _mm_add_pd(_mm256_castpd256_pd128(t), _mm256_extractf128_pd(t, 1));
+    const __m128d u = _mm_mul_pd(_mm256_castpd256_pd128(det), _mm_permute_pd(_mm256_extractf128_pd(det, 1), 1));   // |A||D| , |C||B|
+    const __m128d dm = _mm_sub_pd(u, t2), d1 = _mm_add_sd(dm, _mm_unpackhi_pd(dm, dm));
+    const __m256d r = _mm256_div_pd(_mm256_setr_pd(1.0, -1.0, -1.0, 1.0), _mm256_broadcastsd_pd(d1));
+    X = _mm256_mul_pd(X, r); Y = _mm256_mul_pd(Y, r); Z = _mm256_mul_pd(Z, r); W = _mm256_mul_pd(W, r);
+    c[0] = GMK_P4(_mm256_unpackhi_pd(X, Y), 2, 0, 3, 1); c[1] = GMK_P4(_mm256_unpacklo_pd(X, Y), 2, 0, 3, 1);
+    c[2] = GMK_P4(_mm256_unpackhi_pd(Z, W), 2, 0, 3, 1); c[3] = GMK_P4(_mm256_unpacklo_pd(Z, W), 2, 0, 3, 1);
+}
+template <int N, int J> GMK_AVX2_INL void vecBuildA(double* A, const double* KP, const double* Jb, const int* ra, const int* rb, const double* E) noexcept {
+    if constexpr (J < N) {
+        const double* e = E + J * 16; __m256d c[4] = {_mm256_load_pd(e), _mm256_load_pd(e + 4), _mm256_load_pd(e + 8), _mm256_load_pd(e + 12)};
+        vecBuild<N, J, 0>(KP + ra[J] * 16, KP + rb[J] * 16, _mm256_broadcast_sd(Jb + 2 * J), _mm256_broadcast_sd(Jb + 2 * J + 1), c);
+        for (int k = 0; k < 4; ++k) _mm256_store_pd(A + J * 16 + 4 * k, c[k]);
+        vecBuildA<N, J + 1>(A, KP, Jb, ra, rb, E);
+    }
+}
+template <int R> GMK_AVX2_INL __m256d vecPanelCol(const double* p, __m256d w) noexcept {
+    return _mm256_fnmadd_pd(_mm256_load_pd(p + 48 + R * 4), GMK_P4(w, 3, 3, 3, 3), _mm256_fnmadd_pd(_mm256_load_pd(p + 32 + R * 4), GMK_P4(w, 2, 2, 2, 2),
+           _mm256_fnmadd_pd(_mm256_load_pd(p + 16 + R * 4), GMK_P4(w, 1, 1, 1, 1), vecNeg(_mm256_mul_pd(_mm256_load_pd(p + R * 4), GMK_P4(w, 0, 0, 0, 0))))));
+}
+GMK_AVX2_INL __m256d vecOver(__m256d a, __m256d top) noexcept { return _mm256_cmp_pd(vecAbs(a), top, _CMP_NLE_UQ); }     // true for a NaN too
+template <int N, int P, int R> GMK_AVX2_INL void vecPanelRow(double* p, const __m256d* v, __m256d& bad) noexcept {     // rows R of the panel: -A_RP App^-1
+    if constexpr (R * 4 < N) {
+        if constexpr (R != P) {
+            const __m256d m0 = vecPanelCol<R>(p, v[0]), m1 = vecPanelCol<R>(p, v[1]), m2 = vecPanelCol<R>(p, v[2]), m3 = vecPanelCol<R>(p, v[3]);
+            _mm256_store_pd(p + R * 4, m0); _mm256_store_pd(p + 16 + R * 4, m1); _mm256_store_pd(p + 32 + R * 4, m2); _mm256_store_pd(p + 48 + R * 4, m3);
+            if constexpr (R > P) { const __m256d t = _mm256_set1_pd(kVecMaxL); bad = _mm256_or_pd(bad, _mm256_or_pd(_mm256_or_pd(vecOver(m0, t), vecOver(m1, t)), _mm256_or_pd(vecOver(m2, t), vecOver(m3, t)))); }
+        }
+        vecPanelRow<N, P, R + 1>(p, v, bad);
+    }
+}
+template <int N, int P, int J, int R> GMK_AVX2_INL void vecUpdR(double* c, const double* p, __m256d t0, __m256d t1, __m256d t2, __m256d t3) noexcept {
+    if constexpr (R * 4 < N) {
+        __m256d a = R == P ? _mm256_mul_pd(_mm256_load_pd(p + R * 4), t0) : _mm256_fmadd_pd(_mm256_load_pd(p + R * 4), t0, _mm256_load_pd(c + R * 4));
+        a = _mm256_fmadd_pd(_mm256_load_pd(p + 16 + R * 4), t1, a); a = _mm256_fmadd_pd(_mm256_load_pd(p + 32 + R * 4), t2, a); _mm256_store_pd(c + R * 4, _mm256_fmadd_pd(_mm256_load_pd(p + 48 + R * 4), t3, a));
+        vecUpdR<N, P, J, R + 1>(c, p, t0, t1, t2, t3);
+    }
+}
+template <int N, int P, int J> GMK_AVX2_INL void vecUpd(double* A) noexcept {                                            // other columns, the next panel first
+    if constexpr (J < N) {
+        if constexpr (J / 4 != P) { double* c = A + J * 16; vecUpdR<N, P, J, 0>(c, A + P * 64, _mm256_broadcast_sd(c + P * 4), _mm256_broadcast_sd(c + P * 4 + 1), _mm256_broadcast_sd(c + P * 4 + 2), _mm256_broadcast_sd(c + P * 4 + 3)); }
+        vecUpd<N, P, J + 1>(A);
+    }
+}
+template <int N, int P> GMK_AVX2_INL void vecGJ(double* A, __m256d& bad) noexcept {
+    if constexpr (P * 4 < N) {
+        double* p = A + P * 64; __m256d v[4] = {_mm256_load_pd(p + P * 4), _mm256_load_pd(p + 16 + P * 4), _mm256_load_pd(p + 32 + P * 4), _mm256_load_pd(p + 48 + P * 4)};
+        vecInv4(v); for (int k = 0; k < 4; ++k) _mm256_store_pd(p + 16 * k + P * 4, v[k]);
+        vecPanelRow<N, P, 0>(p, v, bad); vecUpd<N, P, 0>(A); vecGJ<N, P + 1>(A, bad);
+    }
+}
+template <int N> GMK_AVX2_FN GMK_NOINLINE inline bool vecInvert(double* A, const double* KP, const double* Jb, const int* ra, const int* rb, const double* E) noexcept {
+    vecBuildA<N, 0>(A, KP, Jb, ra, rb, E);
+    for (int j = N; j < ((N + 3) & ~3); ++j) for (int k = 0; k < 4; ++k) _mm256_store_pd(A + j * 16 + 4 * k, _mm256_load_pd(E + j * 16 + 4 * k));      // pad: identity
+    __m256d bad = _mm256_setzero_pd(); vecGJ<N, 0>(A, bad); return _mm256_movemask_pd(bad) == 0;
+}
+// y = b - KP x, even and odd columns apart: two chains
+template <int N, int J, int B> GMK_AVX2_INL void vecMulB(const double* KP, __m256d x, __m256d* a) noexcept { if constexpr (B * 4 < N) { a[B] = _mm256_fnmadd_pd(_mm256_load_pd(KP + J * 16 + B * 4), x, a[B]); vecMulB<N, J, B + 1>(KP, x, a); } }
+template <int N, int J> GMK_AVX2_INL void vecMulJ(const double* KP, const double* x, __m256d* a, __m256d* b) noexcept {
+    if constexpr (J < N) { vecMulB<N, J, 0>(KP, _mm256_broadcast_sd(x + J), (J & 1) ? b : a); vecMulJ<N, J + 1>(KP, x, a, b); }
+}
+template <int N> GMK_AVX2_INL void vecSubMul(const double* KP, const double* x, __m256d* r) noexcept {
+    __m256d b[4]; b[0] = b[1] = b[2] = b[3] = _mm256_setzero_pd(); vecMulJ<N, 0>(KP, x, r, b);
+    for (int k = 0; k < 4; ++k) r[k] = _mm256_add_pd(r[k], b[k]);
+}
+
+template <int N> GMK_AVX2_INL void vecApply(const double* A, __m256d* b) noexcept {                                      // b <- A b
+    alignas(32) double x[16]; for (int k = 0; k < 4; ++k) { _mm256_store_pd(x + 4 * k, b[k]); b[k] = _mm256_setzero_pd(); }
+    vecSubMul<N>(A, x, b); for (int k = 0; k < 4; ++k) b[k] = vecNeg(b[k]);
+}
+
+struct VecDev {                                                   // device constants, one lane per BJT / junction; state of the last evaluation for the quadratic term
+    static constexpr int kB = 8, kJ = 16, kF = 8;
+    int nb = 0, nj = 0, nf = 0, kb[kB] = {}, jk[kJ] = {};
+    alignas(32) double IS[kB] = {}, ISE[kB] = {}, ISC[kB] = {}, C[10][kB] = {}, bA[kB] = {}, bB[kB] = {}, bI[kB] = {}, bV[kB] = {};
+    alignas(32) double jis[kJ] = {}, jivt[kJ] = {};
+    int fk[kF] = {}; double vto[kF] = {}, beta[kF] = {}, lam[kF] = {};
+    alignas(32) double Ef[kB] = {}, Er[kB] = {}, En[kB] = {}, Ec[kB] = {}, Eb[kB] = {}, cc[kB] = {}, iqb[kB] = {}, iop[kB] = {}, isq[kB] = {}, jE[kJ] = {};
+    int freg[kF] = {};
+    double gs = 0.0; bool denOk = true;                          // denOk: no BJT near the end of its Early law, where a reverse junction bends too
+};
+GMK_AVX2_INL __m256d vecGather4(const double* v, const int* k, int o) noexcept { return vecPick(v, k[0] + o, k[1] + o, k[2] + o, k[3] + o); }
+GMK_AVX2_INL __m256d vecC(const double* C, int n) noexcept { return _mm256_load_pd(C + n * VecDev::kB); }
+// i(v) and J(v), J as [J(k,k) J(k+1,k) J(k,k+1) J(k+1,k+1)] at Jb[2k] for a two-port device, [g 0] for a diode
+GMK_AVX2_FN GMK_NOINLINE inline void vecEval(VecDev& D, const double* v, double* cur, double* Jb) noexcept {
+    const __m256d one = _mm256_set1_pd(1.0), two = _mm256_set1_pd(2.0), four = _mm256_set1_pd(4.0), G = _mm256_set1_pd(GMIN_DEV), GS = _mm256_set1_pd(D.gs), z = _mm256_setzero_pd(), half = _mm256_set1_pd(0.5);
+    D.denOk = true;
+    for (int o = 0; o < D.nb; o += 4) {
+        const __m256d be = vecGather4(v, D.kb + o, 0), bc = vecGather4(v, D.kb + o, 1);
+        const double* C = D.C[0] + o;                                                                        // C[n] of these lanes: C + n * kB
+        const __m256d IS = _mm256_load_pd(D.IS + o), ISE = _mm256_load_pd(D.ISE + o), ISC = _mm256_load_pd(D.ISC + o);
+        const __m256d Ef = _mm256_mul_pd(IS, fastExpCutoff4Avx2(_mm256_mul_pd(be, vecC(C, 0)))), Er = _mm256_mul_pd(IS, fastExpCutoff4Avx2(_mm256_mul_pd(bc, vecC(C, 1))));
+        const __m256d En = _mm256_mul_pd(ISE, fastExpCutoff4Avx2(_mm256_mul_pd(be, vecC(C, 2)))), Ec = _mm256_mul_pd(ISC, fastExpCutoff4Avx2(_mm256_mul_pd(bc, vecC(C, 3))));
+        const __m256d gbe0 = _mm256_mul_pd(G, be), gbc0 = _mm256_mul_pd(G, bc);
+        const __m256d cbe = _mm256_add_pd(_mm256_sub_pd(Ef, IS), gbe0), cbc = _mm256_add_pd(_mm256_sub_pd(Er, IS), gbc0);
+        const __m256d gbe = _mm256_fmadd_pd(Ef, vecC(C, 0), G), gbc = _mm256_fmadd_pd(Er, vecC(C, 1), G);
+        __m256d cben = _mm256_sub_pd(En, ISE), gben = _mm256_mul_pd(En, vecC(C, 2)); const __m256d cbcn = _mm256_sub_pd(Ec, ISC), gbcn = _mm256_mul_pd(Ec, vecC(C, 3));
+        __m256d Eb = z; const __m256d mb = _mm256_cmp_pd(be, _mm256_load_pd(D.bV + o), _CMP_LT_OQ);
+        if (_mm256_movemask_pd(mb)) {                                                                        // base-emitter breakdown
+            const __m256d ib = _mm256_load_pd(D.bB + o);
+            Eb = _mm256_and_pd(mb, _mm256_mul_pd(_mm256_load_pd(D.bI + o), fastExpCutoff4Avx2(_mm256_mul_pd(_mm256_sub_pd(z, _mm256_add_pd(be, _mm256_load_pd(D.bA + o))), ib))));
+            cben = _mm256_sub_pd(cben, Eb); gben = _mm256_fmadd_pd(Eb, ib, gben);
+        }
+        _mm256_store_pd(D.Eb + o, Eb);
+        __m256d den = _mm256_fnmadd_pd(vecC(C, 7), be, _mm256_fnmadd_pd(vecC(C, 6), bc, one));
+        const __m256d small = _mm256_cmp_pd(_mm256_andnot_pd(_mm256_set1_pd(-0.0), den), _mm256_set1_pd(1e-12), _CMP_LT_OQ);
+        den = _mm256_blendv_pd(den, _mm256_or_pd(_mm256_set1_pd(1e-12), _mm256_and_pd(den, _mm256_set1_pd(-0.0))), small);
+        const __m256d a0 = _mm256_fmadd_pd(four, _mm256_fmadd_pd(vecC(C, 8), cbe, _mm256_mul_pd(vecC(C, 9), cbc)), one), arg = _mm256_max_pd(a0, _mm256_set1_pd(1e-30));
+        const __m256d sq = _mm256_sqrt_pd(arg), op = _mm256_add_pd(one, sq);
+        const __m256d ds = _mm256_mul_pd(den, sq), rr = _mm256_div_pd(one, _mm256_mul_pd(ds, op));             // one division: 1/den, 1/sq, 1/(1+sq) from their product
+        const __m256d iop = _mm256_mul_pd(rr, ds), iden = _mm256_mul_pd(rr, _mm256_mul_pd(sq, op)), isq = _mm256_mul_pd(rr, _mm256_mul_pd(den, op));
+        const __m256d iqb = _mm256_mul_pd(_mm256_mul_pd(two, den), iop), cc = _mm256_sub_pd(cbe, cbc), it = _mm256_mul_pd(cc, iqb);
+        const __m256d dsq = _mm256_and_pd(_mm256_cmp_pd(a0, _mm256_set1_pd(1e-30), _CMP_GT_OQ), _mm256_mul_pd(two, _mm256_mul_pd(isq, iop)));
+        const __m256d ic = _mm256_sub_pd(_mm256_fnmadd_pd(cbc, vecC(C, 5), it), cbcn);
+        const __m256d ib = _mm256_add_pd(_mm256_fmadd_pd(cbe, vecC(C, 4), cben), _mm256_fmadd_pd(cbc, vecC(C, 5), cbcn));
+        const __m256d qbe = _mm256_fmadd_pd(iden, vecC(C, 7), _mm256_mul_pd(dsq, _mm256_mul_pd(vecC(C, 8), gbe))), qbc = _mm256_fmadd_pd(iden, vecC(C, 6), _mm256_mul_pd(dsq, _mm256_mul_pd(vecC(C, 9), gbc)));
+        const __m256d J00 = _mm256_fnmadd_pd(it, qbe, _mm256_mul_pd(gbe, iqb));
+        const __m256d gcr = _mm256_fmadd_pd(gbc, vecC(C, 5), gbcn);
+        const __m256d J01 = _mm256_add_pd(_mm256_sub_pd(z, _mm256_add_pd(_mm256_fmadd_pd(it, qbc, _mm256_mul_pd(gbc, iqb)), gcr)), GS);
+        const __m256d J10 = _mm256_sub_pd(_mm256_fmadd_pd(gbe, vecC(C, 4), gben), GS), J11 = _mm256_sub_pd(gcr, GS);
+        const __m256d i0 = _mm256_fmadd_pd(GS, bc, ic), i1 = _mm256_fnmadd_pd(GS, _mm256_add_pd(be, bc), ib);
+        _mm256_store_pd(D.Ef + o, Ef); _mm256_store_pd(D.Er + o, Er); _mm256_store_pd(D.En + o, En); _mm256_store_pd(D.Ec + o, Ec); _mm256_store_pd(D.cc + o, cc);
+        _mm256_store_pd(D.iqb + o, iqb); _mm256_store_pd(D.iop + o, iop); _mm256_store_pd(D.isq + o, isq);
+        D.denOk &= _mm256_movemask_pd(_mm256_cmp_pd(den, half, _CMP_LE_OQ)) == 0;
+        const __m256d ilo = _mm256_unpacklo_pd(i0, i1), ihi = _mm256_unpackhi_pd(i0, i1);
+        const __m256d a_ = _mm256_unpacklo_pd(J00, J10), b_ = _mm256_unpackhi_pd(J00, J10), c_ = _mm256_unpacklo_pd(J01, J11), d_ = _mm256_unpackhi_pd(J01, J11);
+        const int m = D.nb - o; const int* k = D.kb + o;
+        _mm_storeu_pd(cur + k[0], _mm256_castpd256_pd128(ilo)); _mm256_storeu_pd(Jb + 2 * k[0], _mm256_permute2f128_pd(a_, c_, 0x20));
+        if (m > 1) { _mm_storeu_pd(cur + k[1], _mm256_castpd256_pd128(ihi)); _mm256_storeu_pd(Jb + 2 * k[1], _mm256_permute2f128_pd(b_, d_, 0x20)); }
+        if (m > 2) { _mm_storeu_pd(cur + k[2], _mm256_extractf128_pd(ilo, 1)); _mm256_storeu_pd(Jb + 2 * k[2], _mm256_permute2f128_pd(a_, c_, 0x31)); }
+        if (m > 3) { _mm_storeu_pd(cur + k[3], _mm256_extractf128_pd(ihi, 1)); _mm256_storeu_pd(Jb + 2 * k[3], _mm256_permute2f128_pd(b_, d_, 0x31)); }
+    }
+    alignas(32) double ji[VecDev::kJ], jg[VecDev::kJ];
+    for (int o = 0; o < D.nj; o += 4) {
+        const __m256d x = vecGather4(v, D.jk + o, 0), iv = _mm256_load_pd(D.jivt + o), is = _mm256_load_pd(D.jis + o), E = _mm256_mul_pd(is, fastExpCutoff4Avx2(_mm256_mul_pd(x, iv)));
+        _mm256_store_pd(D.jE + o, E); _mm256_store_pd(ji + o, _mm256_fmadd_pd(_mm256_sub_pd(G, GS), x, _mm256_sub_pd(E, is))); _mm256_store_pd(jg + o, _mm256_fmadd_pd(E, iv, _mm256_sub_pd(G, GS)));
+    }
+    const int nd = D.nj - 2 * D.nf;                                                                          // diode lanes first, then gate-source, gate-drain pairs
+    for (int l = 0; l < nd; ++l) { const int k = D.jk[l]; cur[k] = ji[l]; Jb[2 * k] = jg[l]; Jb[2 * k + 1] = 0.0; }
+    for (int f = 0; f < D.nf; ++f) {
+        const int k = D.fk[f], l = nd + 2 * f; const double vgs = v[k], vgd = v[k + 1], vds = vgs - vgd, B = D.beta[f];
+        const bool rev = vds < 0.0; const double vs = (rev ? vgd : vgs) - D.vto[f], w = rev ? -vds : vds;       // symmetric: the lower channel end is the source
+        double cd = 0, da = 0, db = 0; int reg = 0;                                                              // cd(a, b), a = source-side overdrive, b = |vds|
+        if (vs > 0.0) {
+            const double lm = 1.0 + D.lam[f] * w;
+            if (vs <= w) { cd = B * vs * vs * lm; da = 2 * B * vs * lm; db = B * vs * vs * D.lam[f]; reg = 1; }
+            else { const double t = 2 * vs - w; cd = B * w * t * lm; da = 2 * B * w * lm; db = 2 * B * (vs - w) * lm + B * w * t * D.lam[f]; reg = 2; }
+        }
+        D.freg[f] = reg + (rev && reg ? 4 : 0);
+        const double dgs = rev ? db : da + db, dgd = rev ? -(da + db) : -db; if (rev) cd = -cd;                  // rev: a = vgd - vto, b = vgd - vgs, current -cd
+        const double g1 = jg[l], g2 = jg[l + 1];                                                                 // both already hold g - gs
+        // same shift as eval(): i0 += gs v1, i1 -= gs (v0 + v1)
+        cur[k] = cd - ji[l + 1]; cur[k + 1] = ji[l] + ji[l + 1];
+        Jb[2 * k] = dgs; Jb[2 * k + 1] = g1; Jb[2 * k + 2] = dgd - g2; Jb[2 * k + 3] = g2;
+    }
+}
+// quadratic term of i(v + x) - i(v) - J x at the point of the last vecEval, added to q
+GMK_AVX2_INL void vecQuad(const VecDev& D, const double* v, const double* x, double* q) noexcept {
+    const __m256d half = _mm256_set1_pd(0.5), G = _mm256_set1_pd(GMIN_DEV), two = _mm256_set1_pd(2.0);
+    for (int o = 0; o < D.nb; o += 4) {
+        const __m256d d0 = vecGather4(x, D.kb + o, 0), d1 = vecGather4(x, D.kb + o, 1);
+        const double* C = D.C[0] + o;                                                                        // C[n] of these lanes: C + n * kB
+        const __m256d af = _mm256_mul_pd(d0, vecC(C, 0)), ar = _mm256_mul_pd(d1, vecC(C, 1)), an = _mm256_mul_pd(d0, vecC(C, 2)), ac = _mm256_mul_pd(d1, vecC(C, 3)), ab = _mm256_mul_pd(d0, _mm256_load_pd(D.bB + o));
+        const __m256d f1 = _mm256_mul_pd(_mm256_load_pd(D.Ef + o), af), r1 = _mm256_mul_pd(_mm256_load_pd(D.Er + o), ar);
+        const __m256d e1 = _mm256_fmadd_pd(G, d0, f1), b1 = _mm256_fmadd_pd(G, d1, r1), e2 = _mm256_mul_pd(half, _mm256_mul_pd(f1, af)), b2 = _mm256_mul_pd(half, _mm256_mul_pd(r1, ar));
+        const __m256d n2 = _mm256_mul_pd(half, _mm256_fnmadd_pd(_mm256_load_pd(D.Eb + o), _mm256_mul_pd(ab, ab), _mm256_mul_pd(_mm256_load_pd(D.En + o), _mm256_mul_pd(an, an))));
+        const __m256d m2 = _mm256_mul_pd(half, _mm256_mul_pd(_mm256_load_pd(D.Ec + o), _mm256_mul_pd(ac, ac)));
+        const __m256d isq = _mm256_load_pd(D.isq + o), iop = _mm256_load_pd(D.iop + o), w0 = _mm256_load_pd(D.iqb + o), cc = _mm256_load_pd(D.cc + o);
+        const __m256d s1 = _mm256_mul_pd(_mm256_mul_pd(two, isq), _mm256_fmadd_pd(vecC(C, 8), e1, _mm256_mul_pd(vecC(C, 9), b1)));                                                     // sqrt(1 + 4 q2): arg1 / (2 sq)
+        const __m256d s2 = _mm256_mul_pd(isq, _mm256_fnmadd_pd(_mm256_mul_pd(half, s1), s1, _mm256_mul_pd(two, _mm256_fmadd_pd(vecC(C, 8), e2, _mm256_mul_pd(vecC(C, 9), b2)))));   // (arg2 - s1^2) / (2 sq)
+        const __m256d nd = _mm256_mul_pd(two, _mm256_fmadd_pd(vecC(C, 6), d1, _mm256_mul_pd(vecC(C, 7), d0)));                                                                         // -(2 den)'
+        const __m256d w1 = _mm256_sub_pd(_mm256_setzero_pd(), _mm256_mul_pd(iop, _mm256_fmadd_pd(w0, s1, nd))), w2 = _mm256_sub_pd(_mm256_setzero_pd(), _mm256_mul_pd(iop, _mm256_fmadd_pd(w1, s1, _mm256_mul_pd(w0, s2))));
+        const __m256d t2 = _mm256_fmadd_pd(cc, w2, _mm256_fmadd_pd(_mm256_sub_pd(e1, b1), w1, _mm256_mul_pd(_mm256_sub_pd(e2, b2), w0)));
+        const __m256d q0 = _mm256_sub_pd(_mm256_fnmadd_pd(b2, vecC(C, 5), t2), m2), q1 = _mm256_add_pd(_mm256_fmadd_pd(e2, vecC(C, 4), n2), _mm256_fmadd_pd(b2, vecC(C, 5), m2));
+        const __m256d lo = _mm256_unpacklo_pd(q0, q1), hi = _mm256_unpackhi_pd(q0, q1);
+        const int m = D.nb - o; const int* k = D.kb + o;
+        vecAdd2(q + k[0], _mm256_castpd256_pd128(lo)); if (m > 1) vecAdd2(q + k[1], _mm256_castpd256_pd128(hi)); if (m > 2) vecAdd2(q + k[2], _mm256_extractf128_pd(lo, 1)); if (m > 3) vecAdd2(q + k[3], _mm256_extractf128_pd(hi, 1));
+    }
+    alignas(32) double j2[VecDev::kJ];
+    for (int o = 0; o < D.nj; o += 4) { const __m256d a = _mm256_mul_pd(vecGather4(x, D.jk + o, 0), _mm256_load_pd(D.jivt + o)); _mm256_store_pd(j2 + o, _mm256_mul_pd(_mm256_mul_pd(half, _mm256_load_pd(D.jE + o)), _mm256_mul_pd(a, a))); }
+    const int nd = D.nj - 2 * D.nf;
+    for (int l = 0; l < nd; ++l) q[D.jk[l]] += j2[l];
+    for (int f = 0; f < D.nf; ++f) {
+        const int k = D.fk[f], l = nd + 2 * f, r = D.freg[f]; const bool rev = (r & 4) != 0; double c2 = 0.0;
+        if (r & 3) {
+            const double dv = x[k] - x[k + 1], da = rev ? x[k + 1] : x[k], db = rev ? -dv : dv, vds = v[k] - v[k + 1], w = rev ? -vds : vds, a = (rev ? v[k + 1] : v[k]) - D.vto[f], L = D.lam[f];
+            if ((r & 3) == 1) c2 = D.beta[f] * (da * da * (1 + L * w) + 2 * a * da * L * db);
+            else c2 = D.beta[f] * (db * (2 * da - db) * (1 + L * w) + (db * (2 * a - w) + w * (2 * da - db)) * L * db);
+            if (rev) c2 = -c2;
+        }
+        q[k] += c2 - j2[l + 1]; q[k + 1] += j2[l] + j2[l + 1];
+    }
+}
+inline bool vecSameRegion(const VecDev& D, const double* w) noexcept {
+    for (int f = 0; f < D.nf; ++f) {
+        const int k = D.fk[f]; const double vds = w[k] - w[k + 1]; const bool rev = vds < 0.0; const double a = (rev ? w[k + 1] : w[k]) - D.vto[f];
+        const int r = a > 0.0 ? ((a <= std::fabs(vds) ? 1 : 2) + (rev ? 4 : 0)) : 0;
+        if (r != D.freg[f]) return false;
+    }
+    return true;
+}
+// State of one Model's fast solver. The voltages, the last port sources and the error of both first guesses stay in the Model, so nothing here goes stale when another path moves them; what does
+// belong to Km (row order, inverse) is dropped by vecDrop(). Plain data: a copied Model carries it on.
+struct VecState {
+    VecDev D; bool on = false, ordered = false, luOk = false;     // circuit fits; at and E are the row order of Model::KmP; AI and Jf belong to the current Km
+    alignas(32) double E[16 * 16] = {}, AI[16 * 16] = {}, Jb[34] = {}, Jf[34] = {};     // unit columns in pivot order, inverse, slopes now, slopes inside the inverse
+    alignas(32) double v[16] = {}, vo[16] = {}, pin[16] = {}, i[18] = {}, q[18] = {}, x1[16] = {}, vx[16] = {}, vt[16] = {};
+    alignas(32) double cvF[16] = {}, cvR[16] = {}, cut[16] = {}, vcr[16] = {}, vt2[16] = {}, brk[16] = {};
+    int at[16] = {}, ra[16] = {}, rb[16] = {};                    // port in each row; first and second port of the device of each port
+    int wait = 0, back = 1; long solved = 0, fallbacks = 0, lost = 0;                 // lost: iterations of refused samples
+};
+GMK_AVX2_INL bool vecMayLimit(const VecState& S, const __m256d* n, const __m256d* o) noexcept {         // could Model::limit() move a port?
+    __m256d m = _mm256_setzero_pd();
+    for (int k = 0; k < 4; ++k) m = _mm256_or_pd(m, _mm256_or_pd(_mm256_cmp_pd(n[k], _mm256_load_pd(S.brk + 4 * k), _CMP_LT_OQ),
+        _mm256_and_pd(_mm256_cmp_pd(n[k], _mm256_load_pd(S.vcr + 4 * k), _CMP_GT_OQ), _mm256_cmp_pd(vecAbs(_mm256_sub_pd(n[k], o[k])), _mm256_load_pd(S.vt2 + 4 * k), _CMP_GT_OQ))));
+    return _mm256_movemask_pd(m) != 0;
+}
+GMK_AVX2_INL void vecLoad(const double* p, __m256d* r) noexcept { for (int k = 0; k < 4; ++k) r[k] = _mm256_load_pd(p + 4 * k); }
+GMK_AVX2_INL void vecStore(double* p, const __m256d* r) noexcept { for (int k = 0; k < 4; ++k) _mm256_store_pd(p + 4 * k, r[k]); }
+GMK_AVX2_INL void vecRows(const double* x, const int* at, __m256d* r) noexcept { for (int k = 0; k < 4; ++k) r[k] = vecPick(x, at[4 * k], at[4 * k + 1], at[4 * k + 2], at[4 * k + 3]); }
+
+// Port sources and the part of [s' ; y] that does not wait for the device currents: columns, y is row ns
+GMK_AVX2_FN GMK_NOINLINE inline void vecPre(const double* PT, const double* Pu, const double* Pd, const double* ST, const double* Su, const double* Sd, const double* s, double u, int ns, double* pin, double* a) noexcept {
+    const __m256d uu = _mm256_set1_pd(u), z = _mm256_setzero_pd();
+    {
+        __m256d a0 = _mm256_fmadd_pd(_mm256_load_pd(Pu), uu, _mm256_load_pd(Pd)), a1 = _mm256_fmadd_pd(_mm256_load_pd(Pu + 4), uu, _mm256_load_pd(Pd + 4)), a2 = _mm256_fmadd_pd(_mm256_load_pd(Pu + 8), uu, _mm256_load_pd(Pd + 8)), a3 = _mm256_fmadd_pd(_mm256_load_pd(Pu + 12), uu, _mm256_load_pd(Pd + 12)), b0 = z, b1 = z, b2 = z, b3 = z;
+        int j = 0; const double* c = PT;
+        for (; j + 2 <= ns; j += 2, c += 32) {
+            const __m256d x = _mm256_broadcast_sd(s + j), y = _mm256_broadcast_sd(s + j + 1);
+            a0 = _mm256_fmadd_pd(_mm256_load_pd(c), x, a0); a1 = _mm256_fmadd_pd(_mm256_load_pd(c + 4), x, a1); a2 = _mm256_fmadd_pd(_mm256_load_pd(c + 8), x, a2); a3 = _mm256_fmadd_pd(_mm256_load_pd(c + 12), x, a3);
+            b0 = _mm256_fmadd_pd(_mm256_load_pd(c + 16), y, b0); b1 = _mm256_fmadd_pd(_mm256_load_pd(c + 20), y, b1); b2 = _mm256_fmadd_pd(_mm256_load_pd(c + 24), y, b2); b3 = _mm256_fmadd_pd(_mm256_load_pd(c + 28), y, b3);
+        }
+        if (j < ns) { const __m256d x = _mm256_broadcast_sd(s + j); a0 = _mm256_fmadd_pd(_mm256_load_pd(c), x, a0); a1 = _mm256_fmadd_pd(_mm256_load_pd(c + 4), x, a1); a2 = _mm256_fmadd_pd(_mm256_load_pd(c + 8), x, a2); a3 = _mm256_fmadd_pd(_mm256_load_pd(c + 12), x, a3); }
+        _mm256_store_pd(pin, _mm256_add_pd(a0, b0)); _mm256_store_pd(pin + 4, _mm256_add_pd(a1, b1)); _mm256_store_pd(pin + 8, _mm256_add_pd(a2, b2)); _mm256_store_pd(pin + 12, _mm256_add_pd(a3, b3));
+    }
+    for (int o = 0; o < ns + 1; o += 16) {
+        __m256d a0 = _mm256_fmadd_pd(_mm256_load_pd(Su + o), uu, _mm256_load_pd(Sd + o)), a1 = _mm256_fmadd_pd(_mm256_load_pd(Su + o + 4), uu, _mm256_load_pd(Sd + o + 4)), a2 = _mm256_fmadd_pd(_mm256_load_pd(Su + o + 8), uu, _mm256_load_pd(Sd + o + 8)), a3 = _mm256_fmadd_pd(_mm256_load_pd(Su + o + 12), uu, _mm256_load_pd(Sd + o + 12)), b0 = z, b1 = z, b2 = z, b3 = z;
+        int j = 0; const double* c = ST + o;
+        for (; j + 2 <= ns; j += 2, c += 64) {
+            const __m256d x = _mm256_broadcast_sd(s + j), y = _mm256_broadcast_sd(s + j + 1);
+            a0 = _mm256_fmadd_pd(_mm256_load_pd(c), x, a0); a1 = _mm256_fmadd_pd(_mm256_load_pd(c + 4), x, a1); a2 = _mm256_fmadd_pd(_mm256_load_pd(c + 8), x, a2); a3 = _mm256_fmadd_pd(_mm256_load_pd(c + 12), x, a3);
+            b0 = _mm256_fmadd_pd(_mm256_load_pd(c + 32), y, b0); b1 = _mm256_fmadd_pd(_mm256_load_pd(c + 36), y, b1); b2 = _mm256_fmadd_pd(_mm256_load_pd(c + 40), y, b2); b3 = _mm256_fmadd_pd(_mm256_load_pd(c + 44), y, b3);
+        }
+        if (j < ns) { const __m256d x = _mm256_broadcast_sd(s + j); a0 = _mm256_fmadd_pd(_mm256_load_pd(c), x, a0); a1 = _mm256_fmadd_pd(_mm256_load_pd(c + 4), x, a1); a2 = _mm256_fmadd_pd(_mm256_load_pd(c + 8), x, a2); a3 = _mm256_fmadd_pd(_mm256_load_pd(c + 12), x, a3); }
+        _mm256_store_pd(a + o, _mm256_add_pd(a0, b0)); _mm256_store_pd(a + o + 4, _mm256_add_pd(a1, b1)); _mm256_store_pd(a + o + 8, _mm256_add_pd(a2, b2)); _mm256_store_pd(a + o + 12, _mm256_add_pd(a3, b3));
+    }
+}
+// a -= SN cur; false when a state left its limits (or is NaN)
+GMK_AVX2_FN GMK_NOINLINE inline bool vecPost(const double* NT, const double* cur, int nv, int ns, double* a) noexcept {
+    const __m256d sg = _mm256_set1_pd(-0.0), top = _mm256_set1_pd(1e7); __m256d bad = _mm256_setzero_pd();
+    for (int o = 0; o < ns + 1; o += 16) {
+        __m256d a0 = _mm256_load_pd(a + o), a1 = _mm256_load_pd(a + o + 4), a2 = _mm256_load_pd(a + o + 8), a3 = _mm256_load_pd(a + o + 12);
+        const double* c = NT + o;
+        for (int q = 0; q < nv; ++q, c += 32) {
+            const __m256d x = _mm256_broadcast_sd(cur + q);
+            a0 = _mm256_fnmadd_pd(_mm256_load_pd(c), x, a0); a1 = _mm256_fnmadd_pd(_mm256_load_pd(c + 4), x, a1); a2 = _mm256_fnmadd_pd(_mm256_load_pd(c + 8), x, a2); a3 = _mm256_fnmadd_pd(_mm256_load_pd(c + 12), x, a3);
+        }
+        _mm256_store_pd(a + o, a0); _mm256_store_pd(a + o + 4, a1); _mm256_store_pd(a + o + 8, a2); _mm256_store_pd(a + o + 12, a3);
+        bad = _mm256_or_pd(bad, _mm256_or_pd(_mm256_or_pd(_mm256_cmp_pd(_mm256_andnot_pd(sg, a0), top, _CMP_NLT_UQ), _mm256_cmp_pd(_mm256_andnot_pd(sg, a1), top, _CMP_NLT_UQ)),
+                                             _mm256_or_pd(_mm256_cmp_pd(_mm256_andnot_pd(sg, a2), top, _CMP_NLT_UQ), _mm256_cmp_pd(_mm256_andnot_pd(sg, a3), top, _CMP_NLT_UQ))));
+    }
+    return _mm256_movemask_pd(bad) == 0;
+}
+#endif
 class InnerSteps;                                                                // 04b_inner_steps.h
 class Model {
     friend class InnerSteps;
@@ -1545,12 +2408,13 @@ public:
             d.c[10] = p[17] > 0.0 ? 1.0 / vb : 0.0; d.c[11] = p[17] > 0.0 ? 45.0 * vb - p[17] : -1e300;
             d.c[12] = p[17] > 0.0 ? vb * std::log(vb / (std::sqrt(2.0) * p[19])) : 0.0;
         }
+        for (auto& d : dev) if (d.kind == 12) chanDerive(d);
         blk.assign(nv, 0); bsz.assign(nv, 1);                                 // Ji is block diagonal: 2x2 per BJT, 1x1 otherwise
         for (auto& d : dev) {
             if (d.kind != 10) blk[d.k] = d.k;                  // kind 10 (op-amp output) sits in its stage 1's block
             if (d.kind == 5) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
             if (d.kind == 1 || d.kind == 3 || d.kind == 4 || d.kind == 6 || d.kind == 7 || d.kind == 8 || d.kind == 11) { blk[d.k + 1] = d.k; bsz[d.k] = bsz[d.k + 1] = 2; }
-            if (d.kind == 9) { blk[d.k + 1] = d.k; blk[d.k + 2] = d.k; bsz[d.k] = bsz[d.k + 1] = bsz[d.k + 2] = 3; }
+            if (d.kind == 9 || (d.kind == 11 && d.p[5] > 0.0)) { blk[d.k + 1] = d.k; blk[d.k + 2] = d.k; bsz[d.k] = bsz[d.k + 1] = bsz[d.k + 2] = 3; }
         }
         vcrit.assign(nv, 0);
         for (auto& d : dev) {
@@ -1564,6 +2428,10 @@ public:
             if (d.kind == 11 && d.p[3] > 0.0) { double nbd = d.p[4] > 0.0 ? d.p[4] : 1.0; double vt = nbd * VT; vcrit[d.k] = vt * std::log(vt / (std::sqrt(2.0) * d.p[3])); }
         }
         curv.assign(nv, 1e-3);
+        vRevCut.assign(nv, -1e300);
+        revPair.assign(nv, -1);
+        revOva.assign(nv, 0.0);
+        revOvb.assign(nv, 0.0);
         for (auto& d : dev) {                                                 // how fast the device current bends with each port voltage (1/V)
             const double* p = d.p; const int k = d.k;
             switch (d.kind) {
@@ -1581,11 +2449,27 @@ public:
                     curv[k] = std::max(al, rv / (p[1] * p[1] * im)); curv[k + 1] = std::max(al, rv * im * al * al); break; }
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
-                case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
+                case 12: curv[k] = std::max(3.0 * p[7], 40.0) / (p[0] * p[3] * p[6]); break;                          // flux port: the offset just after a turn, the knee at 95 % of BS
+                case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; if (p[5] > 0.0) curv[k + 2] = 1.0; break;
                 default: break;
             }
         }
-        tkp.setup(dev, curv, nv);
+        curvRev = curv;
+        for (auto& d : dev) {
+            const double* p = d.p; const int k = d.k;
+            if (d.kind == 0 && p[3] <= 0.0) {
+                vRevCut[k] = -36.0 * p[1] * VT;
+                curvRev[k] = 0.0;
+            } else if (d.kind == 1) {
+                const double nMax = (p[11] != 0.0) ? std::max(p[4], p[12]) : p[4];
+                vRevCut[k + 1] = -36.0 * nMax * VT;
+                curvRev[k + 1] = std::max(2.0 * d.c[6], 2.0);
+                revPair[k + 1] = k;
+                revOva[k + 1] = d.c[6];
+                revOvb[k + 1] = d.c[7];
+            }
+        }
+        tkp.setup(dev, curv, nv); vecSetup();
         Jlu.assign(nv * nv, 0); invd.assign(nv, 0); jpiv.assign(nv, 0); luValid = false;
         G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0); refr.assign(M, 0.0); refx.assign(M, 0.0);
         Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); bec.assign(M, 0); dd.assign(M, 0);
@@ -1650,9 +2534,12 @@ public:
 #endif
         vprev = vdc; vpp = vdc; pinOk = false; errEx = errTan = 0.0;
         for (size_t i = 0; i < dev.size(); ++i)
-            for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
+            std::copy(std::begin(devdc[i].p), std::end(devdc[i].p), std::begin(dev[i].p));
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
-        luValid = false; keepWait = 0; keepBack = 1; keepHits = 0;
+        luValid = false; wiOk = false; jfOk = false; curOk = false;
+        ordOk = false;                                                         // the same output after every reset, to the bit
+        vecDrop();
+        keepWait = 0; keepBack = 1; keepHits = 0;
         if (tblOn) tblInit();
     }
 
@@ -1810,6 +2697,9 @@ public:
         return std::abs(h);
     }
 
+    // Largest input (V) the Newton solver takes, the limit of the tube kernel too. One rounding step of 1e9 is 1e-7, above the 1e-8 the residual must reach: from about 1e19 the
+    // residual of a diode clipper rounded to 0 far from any solution, that point was committed, and the circuit rang or was refused for ever after one such sample.
+    static constexpr double kMaxIn = 1e9;
     double processSample(double u) noexcept { return process(u); }
 
     double process(double u) noexcept {
@@ -1845,6 +2735,7 @@ public:
             fails = f; iters = it; if (stepIt > maxit) maxit = stepIt; ++samples;
             return x;
         }
+        if (!(std::fabs(u) < kMaxIn)) { ++samples; ++fails; return 0.0; }         // NaN, Inf or absurd: refused before the solver, state and solution stay
         if (linReady) {
             for (int i = 0; i < ns; ++i) ds[i] = s[i] - sdc[i];
             gemv(Av.data(), nv, ns, ds.data(), gtmp.data(), hasAvx2);
@@ -1898,6 +2789,9 @@ public:
 
     double processFullNewton(double u) noexcept {
         { double yl, yr; if (!hasEc && tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
+#ifdef GMK_VEC_NEWTON
+        if (vec.on && !hasEc && ns < 32) return vecProcess(u);
+#endif
         gemv(PU.data(), nv, ns, s.data(), gtmp.data(), hasAvx2);
         for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + (hasEc ? Pec[q] * ecVal : 0.0) + gtmp[q];
         solveNonlinearStep();
@@ -1911,11 +2805,21 @@ public:
             sOk &= std::isfinite(sn) && std::fabs(sn) < 1e7;
         }
         if (sOk) {
-            std::swap(s, s2);
+            std::swap(s, s2); advanceDevices(); refusedRun = 0;
             return y;
         }
-        ++fails;
+        refuse();
         return 0.0;
+    }
+
+    // A refused sample keeps the last state. When that state itself drives the output over the ceiling (a 2.4e6 V sample left a capacitor charged: accepted, and the next output was
+    // over 1e6 V), every later sample is refused too, and the model was silent until somebody reset it. So many good inputs refused in a row: start again from DC.
+    static constexpr int kMaxRefused = 64;
+    int refusedRun = 0;
+    void refuse() noexcept {
+        ++fails;
+        if (++refusedRun < kMaxRefused) return;
+        const double ec = ecVal; resetStatesToDC(); ecVal = ec; refusedRun = 0;
     }
 
     long tubeKernelIters() const noexcept { long n = tkp.iters; for (const auto& st : subStages) n += st.tubeKernelIters(); return n; }      // 0 = the kernel never ran (CPU, circuit, no Highway headers)
@@ -1940,7 +2844,7 @@ public:
         }
         tkp.lastV(v.data(), two ? R.v.data() : v.data());
         const long it = tkp.iters - it0;
-        auto commit = [it](Model& m, bool ok, double& y) noexcept { ++m.samples; m.iters += it; m.maxit = std::max(m.maxit, it); if (ok) std::swap(m.s, m.s2); else { ++m.fails; y = 0.0; } };
+        auto commit = [it](Model& m, bool ok, double& y) noexcept { ++m.samples; m.iters += it; m.maxit = std::max(m.maxit, it); if (ok) { std::swap(m.s, m.s2); m.refusedRun = 0; } else { m.refuse(); y = 0.0; } };
         yL = x.yL; yR = x.yR; commit(*this, x.okL, yL); if (two) commit(R, x.okR, yR);
         return true;
 #else
@@ -1955,8 +2859,8 @@ public:
             const double yMax = ch.nv > 0 ? 1e6 : HUGE_VAL, sMax = ch.nv > 0 ? 1e7 : HUGE_VAL;     // same limits as mono: processFullNewton (nv > 0), isfinite only (nv == 0)
             bool ok = std::fabs(y) < yMax;                                                         // false for NaN and Inf too
             for (int i = 0; ok && i < ch.ns; ++i) ok = std::fabs(ch.s2[i]) < sMax;
-            if (ok) std::swap(ch.s, ch.s2);
-            else { ++ch.fails; y = 0.0; }
+            if (ok) { std::swap(ch.s, ch.s2); ch.advanceDevices(); ch.refusedRun = 0; }
+            else { ch.refuse(); y = 0.0; }
         };
         if (tblOn && R.tblOn && c == R.c && tblK == R.tblK && tblR == R.tblR && tblN == R.tblN && ns == R.ns && tblN1 <= kMaxTblN1 && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && tblPotGrp == R.tblPotGrp) {
             tblProcessStereo(R, uL, uR, yL, yR); return;
@@ -1990,6 +2894,7 @@ public:
             yL = xL; yR = xR;
             return;
         }
+        if (!(std::fabs(uL) < kMaxIn && std::fabs(uR) < kMaxIn)) { yL = process(uL); yR = R.process(uR); return; }      // each channel decides for itself
         if (!hasEc && !R.hasEc && tkp.on && !linReady && !R.linReady && tubeStep(R, uL, uR, yL, yR)) return;
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
         if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || hasEc || R.hasEc || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
@@ -2130,8 +3035,10 @@ private:
             ++blkFallbacks; blkLive = false; luValid = false; pinOk = false;     // dense solver for this sample, from the last solution
         }
 #endif
+#ifdef GMK_VEC_NEWTON
+        if (vec.on && vecStep()) return;
+#endif
         solvePorts();
-        advanceDevices();
     }
     void solvePorts() noexcept {
         // 0.16.25: first guess of the sample. Extrapolation of the last 3 solutions is free and exact enough on slow signals. When it is not (fast or clipped
@@ -2177,9 +3084,13 @@ private:
         if (tang) errTan += 0.25 * (eT + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;      // an unused guess is tried again after a while
         if (!curOk) eval(v.data(), cur.data(), nullptr);
     }
-    void advanceDevices() noexcept {                                       // device memory, once per sample
+    // Device memory (core with HYST, Chan core, opto cell) is state like s: call this only where s and s2 swap, so a refused sample moves neither. A new device with memory
+    // keeps it in Dev::p and steps it here; resetStatesToDC() restores all of Dev::p.
+    void advanceDevices() noexcept {
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
+        if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0)
+            for (auto& d : dev) if (d.kind == 12) chanCommit(d, d.p[9] + v[d.k]);
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)
             for (auto& d : dev) if (d.kind == 6) {
                 double ic = std::max(cur[d.k], 0.0), uc = d.p[10], tau = (ic > uc) ? d.p[7] : d.p[8];
@@ -2211,12 +3122,14 @@ private:
     int keepWait = 0, keepBack = 1, keepHits = 0;                 // after a refused reuse, refactor for 1, 2, 4 .. 16 samples; build Wi/WiK after 2 consecutive reuses
     std::vector<double> Jf, dRef, rRef;                           // device slopes inside the kept LU, refinement work
     bool jfOk = false;                                            // Jlu/Jf belong to the current Km (0.16.21: an LU may outlive its sample)
-    std::vector<double> vpp, vJ, curv;                              // predictor history, linearisation point, 1/V curvature scale of each port
+    std::vector<double> vpp, vJ, curv, curvRev, vRevCut, revOva, revOvb; // predictor history, linearisation point, 1/V curvature scale & reverse-bias metadata
+    std::vector<int> revPair;
     bool curOk = false;
     std::vector<double> vprev, vsave, vcrit, Jlu, sdc;
     std::vector<double> invd;                                              // 1 / diag(U) of Jlu (luSolve multiplies instead of dividing)
     std::vector<int> jpiv;
     bool luValid = false;
+    bool ordOk = false;                                                    // KmP follows the current Km and jpiv
     std::vector<Dev> dev, devdc;
     std::vector<double> Pu, Pdc, Pec, PU, Km, Su, Sdc, Sec, SU, SN, DU, DN, s, s2, v, vdc, vn, cur, Ji, dv, xdc, pin;
     std::vector<double> JiDc, Mschur, Yschur, Sschur;
@@ -2227,6 +3140,11 @@ private:
     alignas(32) double WiT[16 * 16]{};
     alignas(32) double WiKT[16 * 16]{};
     alignas(32) double JluCol[16 * 16]{};
+    alignas(32) double KmP[16 * 16]{};                            // KmT with its rows in the pivot order of jpiv (refreshOrdered_avx2)
+    int ordPos[16]{};                                             // place of port j in that order
+    alignas(32) double KmT20[20 * 20]{};
+    alignas(32) double JluCol20[20 * 20]{};
+    bool hasKmT20 = false;
     alignas(32) double eaScratch[80]{};
     alignas(32) double erScratch[80]{};
     alignas(32) double PUT[32 * 16]{};
@@ -2236,7 +3154,25 @@ private:
     alignas(32) double PdcP[16]{};
     alignas(32) double SuP[32]{};
     alignas(32) double SdcP[32]{};
+    inline void setOrder() noexcept {                             // after a full factorization: keep its pivot order
+        int at[16]; for (int i = 0; i < nv; ++i) at[i] = i;
+        for (int k = 0; k < nv; ++k) std::swap(at[k], at[jpiv[size_t(k)]]);
+        for (int i = 0; i < nv; ++i) ordPos[at[i]] = i;
+        for (int l = 0; l < nv; ++l) for (int i = 0; i < nv; ++i) KmP[l * 16 + i] = KmT[l * 16 + at[i]];
+        ordOk = true;
+#ifdef GMK_VEC_NEWTON
+        vec.ordered = false;
+#endif
+    }
     inline void syncKmT() noexcept {
+        hasKmT20 = false; ordOk = false; vecDrop();
+        if (hasAvx2 && nv >= 17 && nv <= 20 && (int)Km.size() >= nv * nv) {
+            std::memset(KmT20, 0, sizeof(KmT20));
+            for (int l = 0; l < nv; ++l)
+                for (int i = 0; i < nv; ++i)
+                    KmT20[l * 20 + i] = Km[size_t(i) * size_t(nv) + size_t(l)];
+            hasKmT20 = true;
+        }
         if (nv > 0 && nv <= 16 && (int)Km.size() >= nv * nv) {
             const int stride = (nv <= 8) ? 8 : 16;
             std::memset(KmT, 0, sizeof(double) * (size_t)nv * (size_t)stride);
@@ -2254,18 +3190,22 @@ private:
                     for (int q = nv; q < ((nv + 3) & ~3); ++q) colP[q] = 0.0;
                 }
             }
+            const bool yRow = ns < 32 && (int)DU.size() >= ns && (int)DN.size() >= nv;                      // row ns: the output (vecPre, vecPost)
             if ((int)Su.size() >= ns && (int)Sdc.size() >= ns && (int)SU.size() >= ns * ns && (int)SN.size() >= ns * nv) {
                 std::memset(SuP, 0, sizeof(SuP)); std::memset(SdcP, 0, sizeof(SdcP));
                 for (int i = 0; i < ns; ++i) { SuP[i] = Su[i]; SdcP[i] = Sdc[i]; }
+                if (yRow) { SuP[ns] = Du; SdcP[ns] = Ddc; }
                 for (int j = 0; j < ns; ++j) {
                     double* colS = SUT + (size_t)j * 32;
                     for (int i = 0; i < ns; ++i) colS[i] = SU[(size_t)i * ns + j];
-                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colS[i] = 0.0;
+                    for (int i = ns; i < 32; ++i) colS[i] = 0.0;
+                    if (yRow) colS[ns] = DU[(size_t)j];
                 }
                 for (int q = 0; q < nv; ++q) {
                     double* colN = SNT + (size_t)q * 32;
                     for (int i = 0; i < ns; ++i) colN[i] = SN[(size_t)i * nv + q];
-                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colN[i] = 0.0;
+                    for (int i = ns; i < 32; ++i) colN[i] = 0.0;
+                    if (yRow) colN[ns] = DN[(size_t)q];
                 }
             }
         }
@@ -2283,7 +3223,7 @@ private:
         }
     }
 #else
-    inline void syncKmT() noexcept {}
+    inline void syncKmT() noexcept { vecDrop(); }
     inline void syncWiT() noexcept {}
 #endif
     TubePair tkp; unsigned tkGen = 1, tkMat = 1;                   // stereo tube kernel; generations of the voltages and of the matrices
@@ -2839,8 +3779,8 @@ private:
         tblOn = false; tblGateFailed = false; tblOwn.clear(); tblPotSlices.clear(); tblMemEntry.reset(); tblSrc = nullptr; tblS.clear();
         tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0; tblT0 = nullptr; tblT1 = nullptr; tblA_slice = 0.0; tblB_slice = 1.0;
         if (!c || hasChain || c->tables.empty() || nv <= 0 || !dcok) return;
-        // A table maps port sources -> currents and has no memory: OPTO (envelope p[10]) and CORE with HYST (p[4]) advance only in solveNonlinearStep(), so they stay on Newton.
-        for (const auto& d : dev) if (d.kind == 6 || (d.kind == 2 && d.p[3] > 0.0)) return;
+        // A table maps port sources -> currents and has no memory: OPTO (envelope p[10]), CORE with HYST (p[4]) and the Chan core step in advanceDevices(), so they stay on Newton.
+        for (const auto& d : dev) if (d.kind == 6 || d.kind == 12 || (d.kind == 2 && d.p[3] > 0.0)) return;
         {
             const Model* sr = tblShare;
             while (sr && sr->tblSrc) sr = sr->tblSrc;
@@ -3293,8 +4233,11 @@ private:
         blkState = false;
         blkSub.resize(size_t(ng));
         for (int b = 0; b < ng; ++b) blkSub[size_t(b)].blkInit(*this, &blkPerm[size_t(blkAt[size_t(b)])], blkAt[size_t(b) + 1] - blkAt[size_t(b)]);
-        for (int b = 0; b + 1 < ng; ++b) for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
-        for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6;
+        for (int b = 0; b + 1 < ng; ++b) {
+            for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
+            for (double& x : blkSub[size_t(b)].vRevCut) x = -1e300;   // keep full curvature on upstream blocks ahead of downstream gain/hysteresis
+        }
+        for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6 || d.kind == 12;
         blkK.assign(n * n, 0.0); blkRem.assign(n, 0.0);
         blkOn = true; blkLive = false; blkFallbacks = 0; blkSync();
     }
@@ -3305,7 +4248,17 @@ private:
         for (int i = 0; i < m; ++i) at[size_t(ports[i])] = i;
         dev.clear(); for (const auto& d : P.dev) if (at[size_t(d.k)] >= 0) { dev.push_back(d); dev.back().k = at[size_t(d.k)]; }
         blk.resize(n); bsz.resize(n); vcrit.resize(n); curv.resize(n);
-        for (size_t i = 0; i < n; ++i) { const size_t p = size_t(ports[i]); blk[i] = at[size_t(P.blk[p])]; bsz[i] = P.bsz[p]; vcrit[i] = P.vcrit[p]; curv[i] = P.curv[p]; }
+        curvRev.resize(n); vRevCut.resize(n); revPair.resize(n); revOva.resize(n); revOvb.resize(n);
+        for (size_t i = 0; i < n; ++i) {
+            const size_t p = size_t(ports[i]);
+            blk[i] = at[size_t(P.blk[p])]; bsz[i] = P.bsz[p]; vcrit[i] = P.vcrit[p]; curv[i] = P.curv[p];
+            curvRev[i] = P.curvRev[p]; vRevCut[i] = P.vRevCut[p];
+            if (P.revPair[p] >= 0) {
+                revPair[i] = at[size_t(P.revPair[p])];
+                if (revPair[i] < 0) vRevCut[i] = -1e300;
+            } else revPair[i] = -1;
+            revOva[i] = P.revOva[p]; revOvb[i] = P.revOvb[p];
+        }
         for (auto* x : {&v, &vn, &vprev, &vpp, &vJ, &vEx, &vTan, &vsave, &pin, &pinPrev, &cur, &dv, &dRef, &rRef, &invd}) x->assign(n, 0.0);
         for (auto* x : {&Km, &Ji, &Jf, &Jlu, &Wi, &WiK}) x->assign(n * n, 0.0);
         gtmp.assign(n + 8, 0.0); gtmp2.assign(n + 8, 0.0); jpiv.assign(n, 0);
@@ -3331,18 +4284,21 @@ private:
         for (size_t b = 0; b < blkSub.size(); ++b) {
             Model& S = blkSub[b]; const int o = blkAt[b];
             for (int q = 0; q < S.nv; ++q) { const size_t i = size_t(q), p = size_t(blkPerm[size_t(o + q)]); S.v[i] = v[p]; S.vprev[i] = vprev[p]; S.vpp[i] = vpp[p]; }
-            S.luValid = false; S.pinOk = false; S.errEx = S.errTan = 0.0; S.keepWait = 0; S.keepBack = 1; S.keepHits = 0;
+            S.luValid = false; S.ordOk = false; S.pinOk = false; S.errEx = S.errTan = 0.0; S.keepWait = 0; S.keepBack = 1; S.keepHits = 0;
         }
         blkLive = true;
     }
-    void blkDevState(bool down) noexcept {                                     // hysteresis and opto memory: this Model <-> its blocks
-        for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6)
-            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) for (int j : {2, 4, 10, 14}) (down ? s_.p[j] : d.p[j]) = down ? d.p[j] : s_.p[j];
+    void blkDevState() noexcept {                                              // hysteresis and opto memory: this Model owns and advances it, its blocks read a copy
+        for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6 || s_.kind == 12)
+            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) {
+                if (d.kind == 12) std::copy_n(d.p + kChanMem, kChanMemN, s_.p + kChanMem);
+                else for (int j : {2, 4, 10, 14}) s_.p[j] = d.p[j];
+            }
     }
 
     bool blkSolve() noexcept {
         if (!blkLive) blkSeed();
-        if (blkState) blkDevState(true);                                       // every sample: InnerSteps and dc() write this Model's copy
+        if (blkState) blkDevState();                                           // every sample: InnerSteps and dc() write this Model's copy
         const int n = nv, nb = int(blkSub.size()); double* __restrict rem = blkRem.data(); long itMax = 0;
         for (int q = 0; q < n; ++q) rem[q] = pin[size_t(blkPerm[size_t(q)])];
         for (int b = 0; b < nb; ++b) {
@@ -3355,8 +4311,6 @@ private:
         }
         for (int b = 0; b < nb; ++b) { const Model& S = blkSub[size_t(b)]; const int o = blkAt[size_t(b)];
             for (int q = 0; q < S.nv; ++q) { const size_t p = size_t(blkPerm[size_t(o + q)]); vpp[p] = vprev[p]; vprev[p] = v[p]; v[p] = S.v[size_t(q)]; cur[p] = S.cur[size_t(q)]; } }
-        for (auto& S : blkSub) S.advanceDevices();
-        if (blkState) blkDevState(false);
         ++samples; iters += itMax; maxit = std::max(maxit, itMax);
         return true;
     }
@@ -3364,6 +4318,170 @@ private:
     void blkSetup() noexcept {}
     void blkSync() noexcept {}
 #endif
+#ifdef GMK_VEC_NEWTON
+    // Fast solver of 9..16 ports (kernels: 01c_vec_newton.h). Newton on p - v - Km i(v) = 0 with a second-order step: x1 = W^-1 r, then x2 = -W^-1 Km ((J - Jf) x1 + i'' x1^2 / 2), W = P (I + Km Jf).
+    // The inverse of the last sample is kept while it is good enough: (J - Jf) x1 is exactly what it gets wrong. The accepted current is i + Jf (x1 + x2) + q, which satisfies p = v + Km i to
+    // rounding, so an accepted sample obeys the network equations and only the device law carries the error below.
+    //
+    // Stop (vecNewton): an estimate of the volts still missing, below kStepTol. c = i''/i' (curv, 1/V: 1/(N VT) for a junction). What the step leaves out is, in volts at the port where it arises,
+    // c^2 |x1|^3 / 6 + c |x1| |x2| (third order of the device law); what reaches a port behind an amplifying device was already amplified once in x2, hence 1.4 max(c |x1|) max|x2|; and for a kept
+    // inverse the next term of its series, |x2| times the ratio of the last two terms at the worst port. The larger of the three, no JFET in another region, no port limited: accept. Checked with one
+    // more full Newton step (test_dk_vec_newton.py): 4e-7 V left at worst, 1e-10 V typical, solvePorts() 4e-7 and 2e-9. Never a fixed count, never a shortened step.
+    // x2 is taken only inside the radius of the series (c |x1| <= 3): without that hot amplifiers ran into cycles, 0.6 % of the samples; with it 0.005 %.
+    // Falls back to solvePorts(), from the same last solution: NaN, a step of 1e5 V, 40 iterations.
+    VecState vec;
+    void vecDrop() noexcept { vec.ordered = vec.luOk = false; vec.wait = 0; vec.back = 1; }        // Km moved, or a reset: the same output after it, to the bit
+    void vecSetup() noexcept {
+        vec = VecState{};
+        if (!hasAvx2 || nv < 9 || nv > 16 || !(kStepTol > 0.0 && kStepTol <= 1e-7)) return;         // the estimate of the stop is checked at 1e-7 V; a build with a looser one keeps solvePorts()
+        VecState& S = vec; VecDev& D = S.D; D.gs = c->gshift;
+        for (double& x : D.bV) x = -1e300;
+        for (int q = 0; q < 16; ++q) {
+            S.cut[q] = S.brk[q] = -1e300; S.vcr[q] = S.vt2[q] = 1e300; S.ra[q] = S.rb[q] = q < nv ? q : 0;
+            if (q < nv) { S.cvF[q] = curv[size_t(q)]; S.cvR[q] = curvRev[size_t(q)]; S.cut[q] = vRevCut[size_t(q)]; S.vcr[q] = vcrit[size_t(q)]; }
+        }
+        for (const auto& d : dev) {                                            // diodes first: their junction lanes come before those of the JFETs
+            const double* p = d.p; const int k = d.k;
+            if (d.kind == 0) {
+                if (p[3] > 0.0 || D.nj == VecDev::kJ) return;
+                D.jk[D.nj] = k; D.jis[D.nj] = p[0]; D.jivt[D.nj++] = 1.0 / (p[1] * VT); S.vt2[k] = 2 * p[1] * VT;
+            } else if (d.kind == 1) {
+                if (p[13] != 0.5 || D.nb == VecDev::kB) return;
+                const int l = D.nb++; D.kb[l] = k; D.IS[l] = p[0]; D.ISE[l] = p[9]; D.ISC[l] = p[11]; for (int n = 0; n < 10; ++n) D.C[n][l] = d.c[n];
+                if (p[17] > 0.0) { D.bA[l] = p[17]; D.bB[l] = d.c[10]; D.bI[l] = p[19]; D.bV[l] = d.c[11]; S.brk[k] = std::max(d.c[12] - p[17], d.c[11]); }
+                S.vt2[k] = 2 * p[3] * VT; S.vt2[k + 1] = 2 * p[4] * VT;
+            } else if (d.kind != 3) return;
+            if (d.kind != 0) { S.ra[k] = S.ra[k + 1] = k; S.rb[k] = S.rb[k + 1] = k + 1; }
+        }
+        for (const auto& d : dev) if (d.kind == 3) {
+            const double* p = d.p; if (D.nf == VecDev::kF || D.nj + 2 > VecDev::kJ) return;
+            const int f = D.nf++; D.fk[f] = d.k; D.vto[f] = p[0]; D.beta[f] = p[1]; D.lam[f] = p[2];
+            for (int k = d.k; k < d.k + 2; ++k) {                              // gate junctions off below -0.3 V: what is left there is the channel, third order only through LAMBDA
+                D.jk[D.nj] = k; D.jis[D.nj] = p[3]; D.jivt[D.nj++] = 1.0 / (p[4] * VT); S.vt2[k] = 2 * p[4] * VT; S.cut[k] = -0.3; S.cvR[k] = 4.0;
+            }
+        }
+        S.on = true;
+    }
+    void vecOrder() noexcept {                                                 // row order of a full partial pivoting of I + Km J: first sample, and when a block multiplier passes kVecMaxL
+        VecState& S = vec; const int n = nv; double A[256]; const double* K_ = Km.data();
+        for (int r = 0; r < n; ++r) { S.at[r] = r; for (int l = 0; l < n; ++l) A[r * n + l] = (r == l) + K_[r * n + S.ra[l]] * S.Jb[2 * l] + K_[r * n + S.rb[l]] * S.Jb[2 * l + 1]; }
+        for (int k = 0; k < n; ++k) {
+            int p = k; for (int r = k + 1; r < n; ++r) if (std::fabs(A[r * n + k]) > std::fabs(A[p * n + k])) p = r;
+            jpiv[size_t(k)] = p; if (p != k) { std::swap(S.at[k], S.at[p]); for (int l = 0; l < n; ++l) std::swap(A[k * n + l], A[p * n + l]); }
+            const double d = 1.0 / (A[k * n + k] == 0.0 ? 1e-30 : A[k * n + k]);
+            for (int r = k + 1; r < n; ++r) { const double f = A[r * n + k] * d; for (int l = k + 1; l < n; ++l) A[r * n + l] -= f * A[k * n + l]; }
+        }
+        std::memset(KmP, 0, sizeof KmP); std::memset(S.E, 0, sizeof S.E);
+        for (int r = 0; r < 16; ++r) { if (r >= n) S.at[r] = r; S.E[S.at[r] * 16 + r] = 1.0; }         // rows past n read zero ports, their columns are the identity
+        for (int r = 0; r < n; ++r) for (int l = 0; l < n; ++l) KmP[l * 16 + r] = K_[S.at[r] * n + l];
+        for (int r = 0; r < n; ++r) ordPos[S.at[r]] = r;                      // one order for both solvers: refreshOrdered_avx2 may use it, but an LU made with another one is void
+        for (int f = 0; f < S.D.nf; ++f) {                                     // channel curvature in volts: i'' = 2 beta through the port impedances of this Km, 4 at least
+            const int k = S.D.fk[f]; const double z = std::max(std::max(std::fabs(K_[k * n + k]), std::fabs(K_[k * n + k + 1])), std::max(std::fabs(K_[(k + 1) * n + k]), std::fabs(K_[(k + 1) * n + k + 1])));
+            S.cvR[k] = S.cvR[k + 1] = std::max(4.0, 2.0 * S.D.beta[f] * z);
+        }
+        S.ordered = ordOk = true; luValid = jfOk = wiOk = false;
+    }
+    // One sample: S.pin, S.vo (last solution), S.vx (first guess: extrapolation) -> S.v, S.i. dp: change of the port sources, or null.
+    template <int N> GMK_AVX2_FN GMK_NOINLINE bool vecNewton(const double* dp, long& its) noexcept {
+        VecState& S = vec; constexpr int B = (N + 3) / 4; const __m256d z = _mm256_setzero_pd(); constexpr double tol = kStepTol;
+        __m256d v[4], r[4]; alignas(32) double tmp[16], old[16];
+        vecLoad(S.vx, v);
+        if (dp) {                                                              // the kept inverse, solved for that change, is the better guess on fast signals
+            vecRows(dp, S.at, r); vecApply<N>(S.AI, r);
+            for (int k = 0; k < 4; ++k) v[k] = _mm256_add_pd(r[k], _mm256_load_pd(S.vo + 4 * k));
+            vecStore(S.vt, v);
+        }
+        vecLoad(S.vo, r);
+        if (vecMayLimit(S, v, r)) { vecStore(S.v, v); limit(S.v, S.vo); vecLoad(S.v, v); }
+        bool renew = !S.luOk; double prev = 1e300;
+        for (int it = 1; it <= 40; ++it) {
+            vecStore(S.v, v); vecEval(S.D, S.v, S.i, S.Jb);
+            for (int k = 0; k < 4; ++k) _mm256_store_pd(tmp + 4 * k, _mm256_sub_pd(_mm256_load_pd(S.pin + 4 * k), v[k]));
+            if (it == 1 && !renew && S.wait > 0) { --S.wait; renew = true; }
+            __m256d x1[4], x2[4]; double m1 = 0, m2 = 0, rho = 0, err = 0; int nan;
+            for (;;) {
+                if (renew) {
+                    if (!(S.ordered && ordOk)) vecOrder();
+                    if (!vecInvert<N>(S.AI, KmP, S.Jb, S.ra, S.rb, S.E)) { vecOrder(); vecInvert<N>(S.AI, KmP, S.Jb, S.ra, S.rb, S.E); }
+                    std::memcpy(S.Jf, S.Jb, sizeof S.Jf); S.luOk = true;
+                }
+                vecRows(tmp, S.at, x1); vecSubMul<N>(KmP, S.i, x1); vecApply<N>(S.AI, x1); vecStore(S.x1, x1);
+                std::memset(S.q, 0, sizeof S.q);                                // q = (J - Jf) x1 + i'' x1^2 / 2
+                if (!renew) for (int j = 0; j < N; ++j) { S.q[S.ra[j]] += (S.Jb[2 * j] - S.Jf[2 * j]) * S.x1[j]; S.q[S.rb[j]] += (S.Jb[2 * j + 1] - S.Jf[2 * j + 1]) * S.x1[j]; }
+                vecQuad(S.D, S.v, S.x1, S.q);
+                for (int k = 0; k < 4; ++k) x2[k] = z;
+                vecSubMul<N>(KmP, S.q, x2); vecApply<N>(S.AI, x2);
+                __m256d n1 = z, n2 = z, e = z, c1 = z, un = z, ca[4], cb[4]; const __m256d revOk = _mm256_castsi256_pd(_mm256_set1_epi64x(S.D.denOk ? -1 : 0));
+                for (int k = 0; k < B; ++k) {                                  // c: curvature of each port, that of an off junction where v, v + x1 and v + x1 + x2 are all below its cut
+                    const __m256d w1 = _mm256_add_pd(v[k], x1[k]), top = _mm256_max_pd(v[k], _mm256_max_pd(w1, _mm256_add_pd(w1, x2[k]))), a = vecAbs(x1[k]), b = vecAbs(x2[k]);
+                    const __m256d c_ = _mm256_blendv_pd(_mm256_load_pd(S.cvF + 4 * k), _mm256_load_pd(S.cvR + 4 * k), _mm256_and_pd(revOk, _mm256_cmp_pd(top, _mm256_load_pd(S.cut + 4 * k), _CMP_LT_OQ)));
+                    un = _mm256_or_pd(un, _mm256_cmp_pd(a, b, _CMP_UNORD_Q)); ca[k] = _mm256_mul_pd(c_, a); cb[k] = _mm256_mul_pd(c_, b); n1 = _mm256_max_pd(a, n1); n2 = _mm256_max_pd(b, n2); c1 = _mm256_max_pd(ca[k], c1);
+                    e = _mm256_max_pd(e, _mm256_mul_pd(ca[k], _mm256_fmadd_pd(_mm256_set1_pd(1.0 / 6), _mm256_mul_pd(ca[k], a), b)));
+                }
+                nan = _mm256_movemask_pd(un); if (nan) break;                // max_pd drops a NaN of one lane, so nothing below may be the test for it
+                m1 = vecHmax(n1); m2 = vecHmax(n2); rho = vecHmax(c1); err = std::max(vecHmax(e), 1.4 * rho * m2);
+                if (renew) break;
+                __m256d g = z; const __m256d lo = _mm256_set1_pd(0.02 * rho + 1e-300);       // the step after x2 is x2 times the ratio of the last two, port by port (a small port may drive the one that moves most)
+                for (int k = 0; k < B; ++k) g = _mm256_max_pd(g, _mm256_div_pd(cb[k], _mm256_add_pd(ca[k], lo)));
+                const double chord = m2 * std::max(m2 / (m1 + 1e-300), vecHmax(g)); err = std::max(err, chord);
+                if (m2 <= 0.25 * m1 && (it > 1 || chord <= tol)) break;
+                renew = true;                                                  // inverse too old here; refused on a first step: for the next 1, 2, 4.. 16 samples do not even try
+                if (it == 1) { S.wait = S.back; S.back = std::min(2 * S.back, 16); }
+            }
+            const bool fresh = renew; renew = false; if (!fresh && it == 1) S.back = 1;
+            if (nan || !(m1 < 1e5) || !(m2 < 1e300)) { S.lost += it; return false; }
+            const bool two = m2 <= 0.5 * m1 && rho <= 3.0;                     // else the series of the exponential says nothing: plain Newton step
+            __m256d w[4], dx[4]; for (int k = 0; k < 4; ++k) { dx[k] = two ? _mm256_add_pd(x1[k], x2[k]) : x1[k]; w[k] = _mm256_add_pd(v[k], dx[k]); }
+            vecStore(tmp, w); bool ok = two && err < tol && vecSameRegion(S.D, tmp);
+            if (vecMayLimit(S, w, v)) { vecStore(old, v); if (limit(tmp, old)) { ok = false; renew = true; } vecLoad(tmp, w); }
+            if (ok) {
+                vecStore(S.v, w); vecStore(tmp, dx);
+                for (int j = 0; j < N; ++j) { S.i[S.ra[j]] += S.Jf[2 * j] * tmp[j]; S.i[S.rb[j]] += S.Jf[2 * j + 1] * tmp[j]; }
+                for (int k = 0; k < B; ++k) _mm256_store_pd(S.i + 4 * k, _mm256_add_pd(_mm256_load_pd(S.i + 4 * k), _mm256_load_pd(S.q + 4 * k)));
+                __m256d eE = z, eT = z;                                         // the two guesses compared as in solvePorts(): curvature x distance^2
+                for (int k = 0; k < B; ++k) {
+                    const __m256d c_ = _mm256_load_pd(S.cvF + 4 * k), a = _mm256_sub_pd(w[k], _mm256_load_pd(S.vx + 4 * k)), b = _mm256_sub_pd(w[k], _mm256_load_pd(S.vt + 4 * k));
+                    eE = _mm256_max_pd(eE, _mm256_mul_pd(c_, _mm256_mul_pd(a, a))); eT = _mm256_max_pd(eT, _mm256_mul_pd(c_, _mm256_mul_pd(b, b)));
+                }
+                errEx += 0.25 * (vecHmax(eE) + 1e-30 - errEx);
+                if (dp) errTan += 0.25 * (vecHmax(eT) + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;
+                its = it; return true;
+            }
+            if (m1 > 1e-2 || m1 > 0.25 * prev) renew = true;
+            prev = m1; for (int k = 0; k < 4; ++k) v[k] = w[k];
+        }
+        S.lost += 40; return false;
+    }
+    bool vecNewtonAny(const double* dp, long& its) noexcept {                  // an odd count takes the next even size (port nv: zero, identity column): half the code to compile
+#ifdef GMK_DK_NV_ONLY
+        if constexpr (GMK_DK_NV_ONLY >= 9 && GMK_DK_NV_ONLY <= 16) return vecNewton<(GMK_DK_NV_ONLY + 1) & ~1>(dp, its); else { (void)dp; (void)its; return false; }
+#else
+        return nv <= 10 ? vecNewton<10>(dp, its) : nv <= 12 ? vecNewton<12>(dp, its) : nv <= 14 ? vecNewton<14>(dp, its) : vecNewton<16>(dp, its);
+#endif
+    }
+    bool vecStep() noexcept {                                                  // solvePorts() for the circuits of vecSetup(). False: nothing written but the state dropped
+        VecState& S = vec; const int n = nv; const bool tang = S.luOk && pinOk && 0.5 * errEx > kStepTol && errTan <= errEx; alignas(32) double dp[16] = {};
+        for (int q = 0; q < n; ++q) { const size_t i = size_t(q); S.pin[q] = pin[i]; S.vo[q] = v[i]; S.vx[q] = 3 * (v[i] - vprev[i]) + vpp[i]; dp[q] = pin[i] - pinPrev[i]; }
+        long its = 0;
+        if (!vecNewtonAny(tang ? dp : nullptr, its)) { vecDrop(); ++S.fallbacks; luValid = pinOk = false; return false; }
+        for (int q = 0; q < n; ++q) { const size_t i = size_t(q); vpp[i] = vprev[i]; vprev[i] = v[i]; v[i] = S.v[q]; cur[i] = S.i[q]; pinPrev[i] = pin[i]; }
+        pinOk = curOk = true; ++S.solved; ++samples; iters += its; maxit = std::max(maxit, its);
+        return true;
+    }
+    // processFullNewton() with one product for [s' ; y]
+    double vecProcess(double u) noexcept {
+        alignas(32) double p[16], a[32];
+        vecPre(PUT, PuP, PdcP, SUT, SuP, SdcP, s.data(), u, ns, p, a);
+        for (int q = 0; q < nv; ++q) pin[size_t(q)] = p[q];
+        solveNonlinearStep();
+        if (vecPost(SNT, cur.data(), nv, ns, a) && std::fabs(a[ns]) < 1e6) { std::copy_n(a, ns, s.data()); advanceDevices(); refusedRun = 0; return a[ns]; }
+        refuse(); return 0.0;
+    }
+#else
+    void vecSetup() noexcept {}
+    void vecDrop() noexcept {}
+#endif
+
     static constexpr int kMaxAnchors = 5;
     int npe = 0, nAnchors = 0;
     SmwAnchor anchors[kMaxAnchors];
@@ -3946,6 +5064,10 @@ private:
                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
                 continue;
             }
+            if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (d.kind == 12) {
+                const ChanPoint o = chanAt(d, p[9] + vv[k]); i[k] = o.i - p[10] - vv[k] / p[8]; if (Jo) Jo[k * nv + k] = o.g - 1.0 / p[8];
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 0)) != 0) if (d.kind == 0) {
                 double vt = p[1] * VT, e = expCutoff(vv[k] / vt);
                 double ik = p[0] * (e - 1.0) + g * vv[k], gk = p[0] * e / vt + g;
@@ -4003,8 +5125,16 @@ private:
             if constexpr ((GMK_DEV_MASK & (1u << 11)) != 0) if (d.kind == 11) {
                 // Shichman-Hodges Level 1 MOSFET (ngspice-39 convention: v0 = v_DS, v1 = v_GS, pol via Nv/Ni).
                 // p[0]=KP, p[1]=VTO, p[2]=LAMBDA, p[3]=IS_BD (0 disables), p[4]=N_BD (default 1.0).
+                // p[5]=GAMMA > 0: third port v2 = v_BS, body effect with p[6]=PHI as ngspice mos1; its bulk diodes are kind 0 devices.
                 // When vds < 0, swap effective D/S (va=-vds, vgd=vgs-vds); body diode (anode=S/B, cathode=D) conducts for -vds > 0.
-                const double vds = vv[k], vgs = vv[k + 1], kp = p[0], vto = p[1], lam = p[2], is_bd = p[3];
+                const double vds = vv[k], vgs = vv[k + 1], kp = p[0], lam = p[2], is_bd = p[3];
+                double vto = p[1], arg = 0.0;
+                if (p[5] > 0.0) {
+                    const double vb = vv[k + 2] - (vds < 0.0 ? vds : 0.0), s0 = std::sqrt(p[6]);
+                    const double s = vb <= 0.0 ? std::sqrt(p[6] - vb) : std::max(0.0, s0 - vb / (2.0 * s0));
+                    vto += p[5] * (s - s0);
+                    if (s > 0.0) arg = p[5] / (2.0 * (vb <= 0.0 ? s : s0));
+                }
                 double id_ch = 0.0, gds_ch = 0.0, gm_ch = 0.0;
                 if (vds >= 0.0) {
                     const double vgst = vgs - vto;
@@ -4051,6 +5181,15 @@ private:
                 if (Jo) {
                     Jo[k * nv + k] = gds_ch + g_bd + g; Jo[k * nv + k + 1] = gm_ch;
                     Jo[(k + 1) * nv + k] = 0.0;        Jo[(k + 1) * nv + k + 1] = g;
+                }
+                if (p[5] > 0.0) {
+                    i[k + 2] = g * vv[k + 2];
+                    if (Jo) {
+                        const double gmb = gm_ch * arg;
+                        if (vds < 0.0) Jo[k * nv + k] -= gmb;
+                        Jo[k * nv + k + 2] = gmb; Jo[(k + 1) * nv + k + 2] = 0.0;
+                        Jo[(k + 2) * nv + k] = 0.0; Jo[(k + 2) * nv + k + 1] = 0.0; Jo[(k + 2) * nv + k + 2] = g;
+                    }
                 }
                 continue;
             }
@@ -4222,6 +5361,7 @@ private:
         for (auto& d : dev) {
             const double* p = d.p; int k = d.k;
             if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (d.kind == 2) continue;
+            if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (d.kind == 12) continue;
             if constexpr ((GMK_DEV_MASK & (1u << 0)) != 0) if (d.kind == 0) {
                 double vt = p[1] * VT, a = vnew[k];
                 double vn_ = pnjlim(a, vold[k], vt, vcrit[k]);
@@ -4589,8 +5729,20 @@ private:
             invd[0] = 1.0 / j00; invd[1] = 1.0 / j11; luValid = true; return;
         }
 #if defined(GMK_KMT_AVX2)
+        if constexpr (N == 0) {
+            if (hasKmT20) {
+                luFactor_col20_avx2<20>(KmT20, Ji.data(), blk.data(), bsz.data(), nv, JluCol20, jpiv.data(), invd.data());
+                luValid = true;
+                return;
+            }
+        }
         if constexpr (N >= 9 && N <= 16) {
-            if (hasAvx2) { refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); luValid = true; return; }
+            if (hasAvx2) {
+                if (!ordOk || !refreshOrdered_avx2<N>(KmP, Jp, blk.data(), bsz.data(), ordPos, JluCol, invd.data())) {
+                    refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); setOrder();
+                }
+                luValid = true; return;
+            }
         }
 #endif
         if constexpr (N >= 3 && N <= 12) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }
@@ -4634,10 +5786,11 @@ private:
     }
 
     void swapDynWithDc() noexcept {
-        if constexpr ((GMK_DEV_MASK & ((1u << 2) | (1u << 6))) != 0) {
+        if constexpr ((GMK_DEV_MASK & ((1u << 2) | (1u << 6) | (1u << 12))) != 0) {
             if (devdc.size() != dev.size()) return;
             for (size_t i = 0; i < dev.size(); ++i) {
                 if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (dev[i].kind == 2) std::swap(dev[i].p[4], devdc[i].p[4]);
+                if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (dev[i].kind == 12) std::swap_ranges(dev[i].p + kChanMem, dev[i].p + kChanMem + kChanMemN, devdc[i].p + kChanMem);
                 if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) { std::swap(dev[i].p[10], devdc[i].p[10]); std::swap(dev[i].p[14], devdc[i].p[14]); }
             }
         }
@@ -4737,6 +5890,17 @@ private:
             return;
         }
 #if defined(GMK_KMT_AVX2)
+        if constexpr (N == 0) {
+            if (hasKmT20) {
+                switch (nv) {
+                    case 17: luSolveCol20_N_avx2<17>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    case 18: luSolveCol20_N_avx2<18>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    case 19: luSolveCol20_N_avx2<19>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    case 20: luSolveCol20_N_avx2<20>(JluCol20, jpiv.data(), invd.data(), b); return;
+                    default: break;
+                }
+            }
+        }
         if constexpr (N >= 9 && N <= 16) {
             if (hasAvx2) { luSolve1Col_avx2<N>(JluCol, jpiv.data(), invd.data(), b); return; }
         }
@@ -4854,7 +6018,49 @@ private:
             luSolveN<N>(rRef.data());
         }
         for (int q = 0; q < n; ++q) m2 = std::max(m2, std::fabs(rRef[q]));
-        if (!(m2 <= 0.25 * m1) || !(m2 * m2 <= 1e-3 * stepTol * m1)) return false;
+        if (!(m2 <= 0.25 * m1)) return false;
+        double mp = m1, mc = m2;
+        if (!(mc * mc <= 1e-3 * stepTol * mp)) {
+            if constexpr (N >= 9 && N <= 16) {
+                const int maxExtra = wiOk ? 4 : (keepBack <= 1 ? 2 : 0);
+                if (maxExtra == 0) return false;
+                const double kTol = 1e-4 * stepTol;
+                for (int ex = 0; ex < maxExtra && !(mc * mc <= kTol * mp); ++ex) {
+                    for (int q = 0; q < n; ++q) dRef[q] += rRef[q];
+                    for (int q = 0; q < n; ++q) {
+                        double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += (Ji[q * n + l] - Jf[q * n + l]) * rRef[l];
+                        gtmp[q] = a;
+                    }
+                    if (wiOk) {
+#if defined(GMK_KMT_AVX2)
+                        if (hasAvx2) gemvT_N_avx2<N>(WiKT, gtmp.data(), rRef.data());
+                        else {
+                            const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
+                            for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+                        }
+#else
+                        const double* __restrict W = WiK.data(); const double* __restrict x = gtmp.data(); double* __restrict y = rRef.data();
+                        for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += W[i * N + j] * x[j]; y[i] = a; }
+#endif
+                    } else {
+#if defined(GMK_KMT_AVX2)
+                        if (hasAvx2) gemvT_N_avx2<N>(KmT, gtmp.data(), rRef.data());
+                        else for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+#else
+                        for (int i = 0; i < N; ++i) { double a = 0.0; const double* k = &Km[i * N]; for (int j = 0; j < N; ++j) a += k[j] * gtmp[j]; rRef[i] = a; }
+#endif
+                        luSolveN<N>(rRef.data());
+                    }
+                    double mn = 0.0;
+                    for (int q = 0; q < n; ++q) mn = std::max(mn, std::fabs(rRef[q]));
+                    if (!(mn <= 0.25 * mc)) return false;
+                    mp = mc; mc = mn;
+                }
+                if (!(mc * mc <= kTol * mp)) return false;
+            } else {
+                return false;
+            }
+        }
         for (int q = 0; q < n; ++q) dv[q] = dRef[q] + rRef[q];
         if (!wiOk && ++keepHits >= 2) {                                        // reused twice in a row: build Wi / WiK (next samples multiply instead of substituting)
 #if defined(GMK_KMT_AVX2)
@@ -4911,11 +6117,16 @@ private:
         return false;
     }
 
+    // newtonN damps from iteration 12 on only in tube-only circuits. With any other device in the Model (or port block) the line search costs far more
+    // iterations than it saves and can fail: discrete_preamp at 48 kHz, 15 kHz 2.0 went from 0 to 1451 failed solves in 48000 samples.
+    bool tubesOnly() const noexcept { for (const auto& d : dev) if (d.kind != 4 && d.kind != 9) return false; return true; }
     template <int N> bool newtonN(const double* p, int maxiter, double tol, bool damped, double stepTol) noexcept {
         const int n = N ? N : nv;
         double prev = 1e300;
+        int chordOnClamp = 0;
         for (int it = 1; it <= maxiter; ++it) {
-            const bool needJ = it == 1 || !luValid || damped || (it == 2 && prev > 1e-2);
+            const bool useDamp = damped || (it >= 12 && tubesOnly());
+            const bool needJ = it == 1 || !luValid || useDamp || (it == 2 && prev > 1e-2);
             eval(v.data(), cur.data(), needJ ? Ji.data() : nullptr);
 #if defined(GMK_KMT_AVX2)
             if constexpr (N >= 1 && N <= 16) {
@@ -4929,7 +6140,13 @@ private:
             if constexpr (N > 0) {
                 const double* __restrict Km_ = Km.data(); const double* __restrict x = cur.data(); double* __restrict y = gtmp.data();
                 for (int i = 0; i < N; ++i) { double a = 0.0; for (int j = 0; j < N; ++j) a += Km_[i * N + j] * x[j]; y[i] = a; }
-            } else gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+            } else {
+#if defined(GMK_KMT_AVX2)
+                if (hasKmT20) gemvT_col20_avx2(KmT20, cur.data(), nv, gtmp.data());
+                else
+#endif
+                gemv(Km.data(), nv, nv, cur.data(), gtmp.data(), hasAvx2);
+            }
 #if defined(GMK_KMT_AVX2)
             }
 #endif
@@ -4946,10 +6163,20 @@ private:
                     std::memcpy(Jf.data(), Ji.data(), sizeof(double) * size_t(n) * size_t(n));
                     jfOk = true; wiOk = false; keepHits = 0; luSolveN<N>(dv.data());
                 }
+            } else if (wiOk) {
+                if (!solveKeptN<N>(stepTol)) {
+                    refreshJN<N>();
+                    std::memcpy(Jf.data(), Ji.data(), sizeof(double) * size_t(n) * size_t(n));
+                    jfOk = true; wiOk = false; keepHits = 0; luSolveN<N>(dv.data());
+                }
             } else luSolveN<N>(dv.data());
             for (int q = 0; q < n; ++q) vn[q] = v[q] + dv[q];
             bool clamped = limit(vn.data(), v.data());
-            if (damped) {
+            double clampDelta = 0.0;
+            if (!useDamp && clamped) {
+                for (int q = 0; q < n; ++q) clampDelta = std::max(clampDelta, std::fabs((v[q] + dv[q]) - vn[q]));
+            }
+            if (useDamp) {
                 double rn = resid(p, vn.data()), lam = 1.0;
                 while (lam > 1e-4 && !(rn < rmax)) {
                     lam *= 0.5;
@@ -4965,14 +6192,45 @@ private:
             std::swap(v, vn);                                                 // v = new point, vn = point of this evaluation
             if (stepTol > 0.0 && !clamped && luValid) {
                 double e = 0.0;                                                // i(v) - i_lin(v) ~ i'' (|point - vJ| + |dv|/2) |dv| ; i''/i' = curv
-                for (int q = 0; q < n; ++q) e = std::max(e, curv[q] * std::fabs(dv[q]) * (std::fabs(vn[q] - vJ[q]) + 0.5 * std::fabs(dv[q])));
+                for (int q = 0; q < n; ++q) {
+                    const double ad = std::fabs(dv[q]);
+                    const double span = std::fabs(vn[q] - vJ[q]) + 0.5 * ad;
+                    double eq = curv[q] * ad * span;
+                    if (eq >= stepTol) {
+                        const double vmax = std::max(v[q], std::max(vn[q], vJ[q]));
+                        if (vmax < vRevCut[q]) {
+                            const int rp = revPair[q];
+                            if (rp < 0) {
+                                eq = curvRev[q] * ad * span;
+                            } else {
+                                const double ova = revOva[q], ovb = revOvb[q];
+                                const double d1 = 1.0 - ova * v[q]  - ovb * v[rp];
+                                const double d2 = 1.0 - ova * vn[q] - ovb * vn[rp];
+                                const double d3 = 1.0 - ova * vJ[q] - ovb * vJ[rp];
+                                if (d1 > 0.5 && d2 > 0.5 && d3 > 0.5) eq = curvRev[q] * ad * span;
+                            }
+                        }
+                        if (eq >= stepTol) { e = eq; break; }
+                    }
+                    e = std::max(e, eq);
+                }
                 if (e < stepTol) {
                     for (int q = 0; q < n; ++q) { double a = 0.0; for (int l = blk[q]; l < blk[q] + bsz[q]; ++l) a += Ji[q * n + l] * dv[l]; cur[q] += a; }
                     curOk = true; ++samples; iters += it; maxit = std::max<long>(maxit, it); return true;
                 }
             }
             if (dmax < tol && rmax < 1e-8) { ++samples; iters += it; maxit = std::max<long>(maxit, it); return true; }
-            if (clamped || dmax > 0.25 * prev || windupChanged(it)) luValid = false;
+            if (clamped) {
+                if (!useDamp && luValid && !windupChanged(it) && clampDelta <= 0.1 && (dmax <= 0.25 * prev || it == 1) && chordOnClamp < 2) {
+                    ++chordOnClamp;
+                } else {
+                    luValid = false;
+                    chordOnClamp = 0;
+                }
+            } else if (dmax > 0.25 * prev || windupChanged(it)) {
+                luValid = false;
+                chordOnClamp = 0;
+            }
             prev = dmax;
         }
         ++samples; iters += maxiter; maxit = std::max<long>(maxit, maxiter); ++fails; return false;
@@ -4987,7 +6245,7 @@ private:
 
     bool dc() {
         ++dcCalls;
-        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } }
+        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } if (d.kind == 12) chanBias(d, 0.0); }
         rebuild(0.0); luValid = false;
         std::fill(v.begin(), v.end(), 0.0);
         bool ok = nv == 0;
@@ -5020,9 +6278,9 @@ private:
         }
         ok &= settled;
         for (int i = 0; i < M; ++i) { double acc = X[i * nr + 1]; for (int q = 0; q < nv; ++q) acc -= X[i * nr + 2 + ns + q] * cur[q]; xdc[i] = acc; }
-        for (auto& d : dev) if (d.kind == 2) {
+        for (auto& d : dev) if (d.kind == 2 || d.kind == 12) {
             double im = 0; for (size_t j = 0; j < d.wpos.size(); ++j) im += d.wratio[j] * xdc[d.wpos[j]];
-            d.p[2] = d.p[1] * im;
+            if (d.kind == 12) chanBias(d, im); else d.p[2] = d.p[1] * im;
         }
         vdc = v; vprev = v; vpp = v; pinOk = false;
         rebuild(2 * fs); luValid = false; fails = 0; samples = 0; iters = 0; maxit = 0;
@@ -5119,7 +6377,7 @@ public:
 private:
     static constexpr int kTaps = 12, kHalf = kTaps / 2;
     static constexpr double kRoot2 = 1.41421356237309504880, kGamma = 2.0 - kRoot2, kR = (kRoot2 / 4) / (kGamma / 2);      // kR: weight of q' of the first two stages over that of the third
-    struct Leaf { Model* m; std::vector<double> s0, d0, mem, mem0, mem2, mem20; const double* at; };      // one circuit of a chain; s0, d0 = K q + q' and q' at the start of the step
+    struct Leaf { Model* m; std::vector<double> s0, d0, mem, mem0, mem2, mem20, chan0; const double* at; };      // one circuit of a chain; s0, d0 = K q + q' and q' at the start of the step
     int n = 0, pos = 0; bool lost = false;
     std::vector<Leaf> leaf;
     double at[2 * kMaxSteps + 1]{}, w0[2 * kMaxSteps + 1]{}, w1[2 * kMaxSteps + 1]{}, tap[2 * kMaxSteps + 1][kTaps]{};
@@ -5127,7 +6385,7 @@ private:
 
     static double bessel0(double z) noexcept { double t = 1.0, s = 1.0; for (int k = 1; k < 40; ++k) { t *= (z / (2 * k)) * (z / (2 * k)); s += t; } return s; }
     double meanGain(double w) const noexcept { double g = 0.0; for (int i = 0; i <= 2 * n; ++i) g += w0[i] * std::cos(w * at[i]) + w1[i] * std::cos(w * (1 - at[i])); return g; }
-    void addLeaf(Model& m) { const size_t k = size_t(m.ns), d = m.dev.size(); leaf.push_back({&m, std::vector<double>(k), std::vector<double>(k), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), nullptr}); }
+    void addLeaf(Model& m) { const size_t k = size_t(m.ns), d = m.dev.size(); leaf.push_back({&m, std::vector<double>(k), std::vector<double>(k), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d * size_t(kChanMemN)), nullptr}); }
     static double* memory(Dev& d) noexcept { return d.kind == 6 ? &d.p[10] : d.kind == 2 && d.p[3] > 0.0 ? &d.p[4] : nullptr; }      // devices with a clock of their own: opto cell, core with HYST
     static double* memory2(Dev& d) noexcept { return d.kind == 6 && d.p[13] > 0.0 ? &d.p[14] : nullptr; }                             // secondary opto cell (VTL5C2 dual-tau)
     void push(double u) noexcept { x[pos] = x[pos + kTaps] = u; pos = pos + 1 == kTaps ? 0 : pos + 1; }
@@ -5145,6 +6403,7 @@ private:
                 for (size_t a = 0; a < m.dev.size(); ++a) {
                     if (const double* q = memory(m.dev[a])) l.mem0[a] = *q;
                     if (const double* q = memory2(m.dev[a])) l.mem20[a] = *q;
+                    if (m.dev[a].kind == 12) std::copy_n(m.dev[a].p + kChanMem, kChanMemN, &l.chan0[a * size_t(kChanMemN)]);      // no clock of its own: it follows the flux, so only a lost step touches it
                 }
             } else {                                                  // stage 2: BDF2 to the end of the step
                 if (!lost) for (size_t a = 0; a < k; ++a) m.s[a] = l.s0[a] - l.d0[a] + kR * (l.d0[a] + 0.5 * (m.s[a] - m.s2[a]));
@@ -5166,6 +6425,7 @@ private:
             for (size_t a = 0; a < m.dev.size(); ++a) {
                 if (double* q = memory(m.dev[a])) *q = lost ? l.mem0[a] : l.mem[a] + (1 - kGamma) / kGamma * (*q - l.mem[a]);       // the Model's clock ran gamma x step; this stage is (1 - gamma) x step long
                 if (double* q = memory2(m.dev[a])) *q = lost ? l.mem20[a] : l.mem2[a] + (1 - kGamma) / kGamma * (*q - l.mem2[a]);
+                if (lost && m.dev[a].kind == 12) std::copy_n(&l.chan0[a * size_t(kChanMemN)], kChanMemN, m.dev[a].p + kChanMem);
             }
         }
     }

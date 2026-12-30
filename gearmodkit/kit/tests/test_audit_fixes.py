@@ -20,7 +20,8 @@ fails, ran, skipped = [], 0, []
 
 
 def sha64(p):
-    return hashlib.sha256(open(p, "rb").read()).hexdigest()
+    with open(p, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
 
 
 def setup(td, src, name):
@@ -60,10 +61,12 @@ def must_fail(name, base, p, *extra, reason=None):
 
 def edit(p, rel, fn):
     fp = os.path.join(p, rel)
-    t = open(fp, encoding="utf8").read()
+    with open(fp, encoding="utf8") as f:
+        t = f.read()
     t2 = fn(t)
     assert t2 != t, f"edit of {rel} changed nothing"
-    open(fp, "w", encoding="utf8").write(t2)
+    with open(fp, "w", encoding="utf8") as f:
+        f.write(t2)
 
 
 td = tempfile.mkdtemp(prefix="gmk_fix_")
@@ -91,9 +94,11 @@ try:
 
     # F2 agent-written implicit APPROVALS.tsv, with the ACCEPT sha re-hashed after the evidence was broken
     P = fresh(b)
-    open(os.path.join(P, EVIDENCE), "a", encoding="utf8").write("=> FAIL broken\n")
+    with open(os.path.join(P, EVIDENCE), "a", encoding="utf8") as f:
+        f.write("=> FAIL broken\n")
     new = sha64(os.path.join(P, EVIDENCE))
-    open(os.path.join(P, "APPROVALS.tsv"), "w").write(f"{EVIDENCE}\t{new}\n")
+    with open(os.path.join(P, "APPROVALS.tsv"), "w") as f:
+        f.write(f"{EVIDENCE}\t{new}\n")
     edit(P, "DECISIONS.md", lambda t: t.replace(f"sha256={ev_sha8}", f"sha256={new[:8]}"))
     must_fail("F2 implicit APPROVALS.tsv in Project", b, P, reason=r"ACCEPT_PENDING")
     # F2b same file passed explicitly but it lives inside the Project
@@ -101,7 +106,8 @@ try:
     # F2c positive: a matching file OUTSIDE the Project is honoured (rc 0) for the unmodified evidence
     P = fresh(b)
     outside = os.path.join(b, "APPROVALS.tsv")
-    open(outside, "w").write(f"{EVIDENCE}\t{sha64(os.path.join(P, EVIDENCE))}\n")
+    with open(outside, "w") as f:
+        f.write(f"{EVIDENCE}\t{sha64(os.path.join(P, EVIDENCE))}\n")
     ran += 1
     rc, out = check(b, P, "--approvals", outside)
     if rc != 0 or "APPROVED via APPROVALS.tsv" not in out:
@@ -120,13 +126,15 @@ try:
     # F5 verdict lines the old regex missed
     for i, bad in enumerate(("rc=-11", "FAILED: segfault in renderer", "Mutation score: 3 / 5", "Segmentation fault (core dumped)")):
         P = fresh(b)
-        open(os.path.join(P, "tests", "cpu_ref.txt"), "a", encoding="utf8").write(bad + "\n")
+        with open(os.path.join(P, "tests", "cpu_ref.txt"), "a", encoding="utf8") as f:
+            f.write(bad + "\n")
         must_fail(f"F5.{i} verdict line {bad!r}", b, P, "--allow-accept")
 
     # F14 (audit H5, X12c): a file cited in the last block whose verdict line fails is no PASS, whatever its name; a negative control must fail, ACCEPT works as elsewhere
     def cite(p, rel, body, accept=False):
         fp = os.path.join(p, rel); os.makedirs(os.path.dirname(fp), exist_ok=True)
-        open(fp, "w", encoding="utf8", newline="\n").write(body)
+        with open(fp, "w", encoding="utf8", newline="\n") as f:
+            f.write(body)
         with open(os.path.join(p, "DECISIONS.md"), "a", encoding="utf8") as f:
             f.write(f"- `{rel}`\n" + (f"- ACCEPT {rel} sha256={sha64(fp)[:8]}: read and judged by the engineer\n" if accept else ""))
 
@@ -188,23 +196,27 @@ try:
 
     # F7 kit file not in MANIFEST (e.g. a shadowing glob.py)
     P = fresh(b)
-    open(os.path.join(b, "kit", "tools", "glob.py"), "w").write("# shadow\n")
+    with open(os.path.join(b, "kit", "tools", "glob.py"), "w") as f:
+        f.write("# shadow\n")
     must_fail("F7 unlisted kit/tools/glob.py", b, P, "--allow-accept")   # rc only: the shadow glob.py crashes dsp_stamp with a traceback before the `kit ... unlisted` line prints (finding, see report)
     os.remove(os.path.join(b, "kit", "tools", "glob.py"))
 
     # F8 DSP file in a sub-folder of dsp_src changes (stamp must cover it)
     P = fresh(b)
     os.makedirs(os.path.join(P, "source", "sub"))
-    open(os.path.join(P, "source", "sub", "Core.h"), "w").write("// new\n")
+    with open(os.path.join(P, "source", "sub", "Core.h"), "w") as f:
+        f.write("// new\n")
     must_fail("F8 new file in source/sub/", b, P, "--allow-accept")
 
     # F9 netlist line without a value: first pin was swallowed as the value
     P = fresh(b)
     NL = os.path.join(P, "netlist", "REF.net")
-    t = open(NL, encoding="utf8").read()
+    with open(NL, encoding="utf8") as f:
+        t = f.read()
     t2 = re.sub(r"^(R5\s+R\s+)\S+(\s+1=)", r"\1\2".replace(r"\2", " 1="), t, count=1, flags=re.M)
     if t2 != t:
-        open(NL, "w", encoding="utf8").write(t2)
+        with open(NL, "w", encoding="utf8") as f:
+            f.write(t2)
         ran += 1
         r = subprocess.run([sys.executable, "-I", os.path.join(KIT, "tools", "audit_netlist.py"), NL], capture_output=True, text=True, timeout=120)
         if r.returncode == 0:
@@ -221,21 +233,27 @@ try:
         if rc != 0:
             fails.append(f"mp573 baseline expected rc=0, got {rc}\n{out[-300:]}")
         hp = os.path.join(P, "dsp", "source", "mp573_dk.h")
-        old8 = hashlib.sha256(open(hp, "rb").read()).hexdigest()[:8]
-        t = open(hp, encoding="utf8").read()
+        with open(hp, "rb") as f:
+            old8 = hashlib.sha256(f.read()).hexdigest()[:8]
+        with open(hp, encoding="utf8") as f:
+            t = f.read()
         m = re.search(r"\{(\d+),(\d+),(\d+\.\d+)\}", t.split("namespace mp573", 1)[1])
         t2 = t.replace(m.group(0), "{%s,%s,%s}" % (m.group(1), m.group(2), "7777.0"), 1)
-        open(hp, "w", encoding="utf8").write(t2)
-        new8 = hashlib.sha256(open(hp, "rb").read()).hexdigest()[:8]
+        with open(hp, "w", encoding="utf8") as f:
+            f.write(t2)
+        with open(hp, "rb") as f:
+            new8 = hashlib.sha256(f.read()).hexdigest()[:8]
         for dp, _, fns in os.walk(os.path.join(P, "reports")):
             for fn in fns:
                 fp = os.path.join(dp, fn)
                 try:
-                    s = open(fp, encoding="utf8").read()
+                    with open(fp, encoding="utf8") as f:
+                        s = f.read()
                 except (UnicodeDecodeError, OSError):
                     continue
                 if f"mp573_dk.h={old8}" in s:
-                    open(fp, "w", encoding="utf8").write(s.replace(f"mp573_dk.h={old8}", f"mp573_dk.h={new8}"))
+                    with open(fp, "w", encoding="utf8") as f:
+                        f.write(s.replace(f"mp573_dk.h={old8}", f"mp573_dk.h={new8}"))
         must_fail("F10 edited dk-emit block + hand-fixed stamps", b2, P, "--allow-accept")
     else:
         skipped.append("F10 (mp573_gate absent: slim package)")
@@ -248,8 +266,10 @@ try:
     b4 = setup(td4, TS, "u"); P4 = fresh(b4)
     # handwritten_ref declares `targets:` (Layer 5); this case needs a Gate WITHOUT it, so drop the line in the throw-away copy.
     _dp = os.path.join(P4, "DECISIONS.md")
-    _tx = open(_dp, encoding="utf-8").read().splitlines(True)
-    open(_dp, "w", encoding="utf-8").write("".join(l for l in _tx if not l.lstrip("- ").startswith("targets:")))
+    with open(_dp, encoding="utf-8") as f:
+        _tx = f.read().splitlines(True)
+    with open(_dp, "w", encoding="utf-8") as f:
+        f.write("".join(l for l in _tx if not l.lstrip("- ").startswith("targets:")))
     ru = subprocess.run([sys.executable, "-I", os.path.join(b4, "kit", "tools", "gmk.py"), "check", "--root", P4, "--release", "--allow-accept"], capture_output=True, text=True)
     ran += 1
     if ru.returncode != 0 or "UNANCHORED" not in ru.stdout:
@@ -286,10 +306,14 @@ for _name, _o, _n, _want in (("same numbers + extra line", _old, _new, 0), ("for
 td3 = tempfile.mkdtemp()
 try:
     ev = os.path.join(td3, "evil.txt"); mark = os.path.join(td3, "pwned")
-    open(ev, "w", encoding="utf8").write(f"# cmd (x): python3 -I ../kit/tools/gmk.py ear a b; touch {mark}\nNull -1 dB\n")
-    open(os.path.join(td3, "evil2.txt"), "w", encoding="utf8").write(f"# cmd (x): sh -c 'touch {mark}'\n")
+    with open(ev, "w", encoding="utf8") as f:
+        f.write(f"# cmd (x): python3 -I ../kit/tools/gmk.py ear a b; touch {mark}\nNull -1 dB\n")
+    with open(os.path.join(td3, "evil2.txt"), "w", encoding="utf8") as f:
+        f.write(f"# cmd (x): sh -c 'touch {mark}'\n")
     for e in ("evil.txt", "evil2.txt"):
-        out, err = _run_gmk_cmd(_cmd_of(open(os.path.join(td3, e), encoding="utf8").read()), td3, 60.0)
+        with open(os.path.join(td3, e), encoding="utf8") as f:
+            _evil_txt = f.read()
+        out, err = _run_gmk_cmd(_cmd_of(_evil_txt), td3, 60.0)
         ran += 1
         if out is not None or "refused" not in err or os.path.exists(mark):
             fails.append("F12 freeze ran or accepted an evil # cmd: " + e)
@@ -302,8 +326,10 @@ try:
     s1_py = os.path.join(KIT, "tools", "extra", "s1_check.py")
     net_b = os.path.join(td_bom, "b.net")
     csv_b = os.path.join(td_bom, "b.csv")
-    open(net_b, "w", encoding="utf8").write(".section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 4k7 1=OUT 2=0V\n")
-    open(csv_b, "w", encoding="utf8").write("board,refs,value,qty,status\nMAIN,R1,10k,1,fitted\nMAIN,R2,4k7,1,fitted\n")
+    with open(net_b, "w", encoding="utf8") as f:
+        f.write(".section MAIN 1\nR1 R 10k 1=IN 2=OUT\nR2 R 4k7 1=OUT 2=0V\n")
+    with open(csv_b, "w", encoding="utf8") as f:
+        f.write("board,refs,value,qty,status\nMAIN,R1,10k,1,fitted\nMAIN,R2,4k7,1,fitted\n")
     r0 = subprocess.run([sys.executable, "-I", s1_py, "bom-diff", net_b, csv_b], capture_output=True, text=True, encoding="utf8")
     ran += 1
     if r0.returncode != 0 or "| ignored=0" not in r0.stdout:

@@ -57,8 +57,12 @@ class Suite(unittest.TestCase):
         rc, out, err = self.audit('--config', 'CLIP=P1=0.7,SW1=HI', '--level', '-40'); self.assertEqual(rc, 0, 'control: same switches, another order and another pot position\n' + out + err)
 
     def test_a_wrong_config_is_named(self):
-        h = os.path.join(self.d, 'dsp', 'source', 'x_dk.h'); s = open(h, encoding='utf-8').read(); self.assertEqual(s.count('// CLEAN: --set SW1=LO'), 1)      # the header names other switches than it was built with: only the measurement can see it
-        self.addCleanup(lambda: open(h, 'w', encoding='utf-8').write(s))
+        h = os.path.join(self.d, 'dsp', 'source', 'x_dk.h')
+        with open(h, encoding='utf-8') as f: s = f.read()
+        self.assertEqual(s.count('// CLEAN: --set SW1=LO'), 1)      # the header names other switches than it was built with: only the measurement can see it
+        def _restore_h():
+            with open(h, 'w', encoding='utf-8') as f: f.write(s)
+        self.addCleanup(_restore_h)
         with open(h, 'w', encoding='utf-8') as f: f.write(s.replace('// CLEAN: --set SW1=LO', '// CLEAN: --set SW1=HI'))
         rc, out, err = self.audit('--config', 'CLEAN=SW1=HI,P1=1;CLIP=SW1=HI,P1=0.5', '--level', '0', '--f', '1000')      # the product has SW1=LO in CLEAN
         self.assertEqual(rc, 1, out + err); self.assertRegex(err, r'(?m)^FAIL audit-4b: .*CLEAN 1000 Hz'); self.assertNotRegex(err, r'CLIP 1000 Hz')
@@ -92,7 +96,8 @@ class Suite(unittest.TestCase):
             with mock.patch.object(au, 'run_cmd', side_effect=real), contextlib.redirect_stdout(o), contextlib.redirect_stderr(e), self.assertRaises(SystemExit) as c:
                 au.cmd_audit_4b([os.path.join(self.d, 'x.net'), *self.NL[1:], '--dsp', os.path.join(self.d, 'dsp'), '--config', CFG, '--set', 'P1=1', '--neg'])
             self.assertNotIn(c.exception.code, (0, None)); self.assertIn('negative control', str(c.exception.code)); self.assertNotIn('=> PASS audit-4b', o.getvalue())
-            p = os.path.join(self.d, 'neg.txt'); open(p, 'w', encoding='utf-8').write(re.sub(r'(?m)^# dsp .*\n', '', o.getvalue()))      # C3: the evidence file itself must say so: `# diag` lines are not read by the release gate
+            p = os.path.join(self.d, 'neg.txt')
+            with open(p, 'w', encoding='utf-8') as f: f.write(re.sub(r'(?m)^# dsp .*\n', '', o.getvalue()))      # C3: the evidence file itself must say so: `# diag` lines are not read by the release gate
             self.assertRegex(' '.join(release_verdict_bad(p, '')), r'=> SỬA negative control', o.getvalue())
 
     def test_a_control_beside_a_failing_baseline_proves_nothing(self):

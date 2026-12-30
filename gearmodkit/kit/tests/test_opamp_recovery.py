@@ -9,8 +9,10 @@ def chk(n, ok):
     print(('PASS ' if ok else 'FAIL ') + n)
     if not ok: fails.append(n)
 t = tempfile.mkdtemp()
-open(t + '/g.net', 'w').write('# x11 stage\n.section MAIN 1\nU1 OPA2134 OPA2134 1=OUT 2=FB 3=IN 4=V- 5=0V 6=0V 7=NC 8=V+\nR1 R 100k 1=OUT 2=FB\nR2 R 10k 1=FB 2=0V\nR3 R 100k 1=OUT 2=0V\n')
-open(t + '/map.tsv', 'w').write('V+\t-\trails\tsố đo hãng\t15\nV-\t-\trails\tsố đo hãng\t-15\n')
+with open(t + '/g.net', 'w') as f:
+    f.write('# x11 stage\n.section MAIN 1\nU1 OPA2134 OPA2134 1=OUT 2=FB 3=IN 4=V- 5=0V 6=0V 7=NC 8=V+\nR1 R 100k 1=OUT 2=FB\nR2 R 10k 1=FB 2=0V\nR3 R 100k 1=OUT 2=0V\n')
+with open(t + '/map.tsv', 'w') as f:
+    f.write('V+\t-\trails\tsố đo hãng\t15\nV-\t-\trails\tsố đo hãng\t-15\n')
 def run(*a):
     r = subprocess.run([sys.executable, '-I', G, *a], capture_output=True, text=True, cwd=t, timeout=300); return r.returncode, r.stdout + r.stderr
 def rows(o): return {float(l.split(',')[0]): [float(x) for x in l.split(',')[1:]] for l in o.splitlines() if re.match(r'^-?\d', l)}   # [out_dbu, gain, h2..h7]

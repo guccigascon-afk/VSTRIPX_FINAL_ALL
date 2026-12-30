@@ -42,8 +42,11 @@
         blkState = false;
         blkSub.resize(size_t(ng));
         for (int b = 0; b < ng; ++b) blkSub[size_t(b)].blkInit(*this, &blkPerm[size_t(blkAt[size_t(b)])], blkAt[size_t(b) + 1] - blkAt[size_t(b)]);
-        for (int b = 0; b + 1 < ng; ++b) for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
-        for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6;
+        for (int b = 0; b + 1 < ng; ++b) {
+            for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
+            for (double& x : blkSub[size_t(b)].vRevCut) x = -1e300;   // keep full curvature on upstream blocks ahead of downstream gain/hysteresis
+        }
+        for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6 || d.kind == 12;
         blkK.assign(n * n, 0.0); blkRem.assign(n, 0.0);
         blkOn = true; blkLive = false; blkFallbacks = 0; blkSync();
     }
@@ -54,7 +57,17 @@
         for (int i = 0; i < m; ++i) at[size_t(ports[i])] = i;
         dev.clear(); for (const auto& d : P.dev) if (at[size_t(d.k)] >= 0) { dev.push_back(d); dev.back().k = at[size_t(d.k)]; }
         blk.resize(n); bsz.resize(n); vcrit.resize(n); curv.resize(n);
-        for (size_t i = 0; i < n; ++i) { const size_t p = size_t(ports[i]); blk[i] = at[size_t(P.blk[p])]; bsz[i] = P.bsz[p]; vcrit[i] = P.vcrit[p]; curv[i] = P.curv[p]; }
+        curvRev.resize(n); vRevCut.resize(n); revPair.resize(n); revOva.resize(n); revOvb.resize(n);
+        for (size_t i = 0; i < n; ++i) {
+            const size_t p = size_t(ports[i]);
+            blk[i] = at[size_t(P.blk[p])]; bsz[i] = P.bsz[p]; vcrit[i] = P.vcrit[p]; curv[i] = P.curv[p];
+            curvRev[i] = P.curvRev[p]; vRevCut[i] = P.vRevCut[p];
+            if (P.revPair[p] >= 0) {
+                revPair[i] = at[size_t(P.revPair[p])];
+                if (revPair[i] < 0) vRevCut[i] = -1e300;
+            } else revPair[i] = -1;
+            revOva[i] = P.revOva[p]; revOvb[i] = P.revOvb[p];
+        }
         for (auto* x : {&v, &vn, &vprev, &vpp, &vJ, &vEx, &vTan, &vsave, &pin, &pinPrev, &cur, &dv, &dRef, &rRef, &invd}) x->assign(n, 0.0);
         for (auto* x : {&Km, &Ji, &Jf, &Jlu, &Wi, &WiK}) x->assign(n * n, 0.0);
         gtmp.assign(n + 8, 0.0); gtmp2.assign(n + 8, 0.0); jpiv.assign(n, 0);
@@ -80,18 +93,21 @@
         for (size_t b = 0; b < blkSub.size(); ++b) {
             Model& S = blkSub[b]; const int o = blkAt[b];
             for (int q = 0; q < S.nv; ++q) { const size_t i = size_t(q), p = size_t(blkPerm[size_t(o + q)]); S.v[i] = v[p]; S.vprev[i] = vprev[p]; S.vpp[i] = vpp[p]; }
-            S.luValid = false; S.pinOk = false; S.errEx = S.errTan = 0.0; S.keepWait = 0; S.keepBack = 1; S.keepHits = 0;
+            S.luValid = false; S.ordOk = false; S.pinOk = false; S.errEx = S.errTan = 0.0; S.keepWait = 0; S.keepBack = 1; S.keepHits = 0;
         }
         blkLive = true;
     }
-    void blkDevState(bool down) noexcept {                                     // hysteresis and opto memory: this Model <-> its blocks
-        for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6)
-            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) for (int j : {2, 4, 10, 14}) (down ? s_.p[j] : d.p[j]) = down ? d.p[j] : s_.p[j];
+    void blkDevState() noexcept {                                              // hysteresis and opto memory: this Model owns and advances it, its blocks read a copy
+        for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6 || s_.kind == 12)
+            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) {
+                if (d.kind == 12) std::copy_n(d.p + kChanMem, kChanMemN, s_.p + kChanMem);
+                else for (int j : {2, 4, 10, 14}) s_.p[j] = d.p[j];
+            }
     }
 
     bool blkSolve() noexcept {
         if (!blkLive) blkSeed();
-        if (blkState) blkDevState(true);                                       // every sample: InnerSteps and dc() write this Model's copy
+        if (blkState) blkDevState();                                           // every sample: InnerSteps and dc() write this Model's copy
         const int n = nv, nb = int(blkSub.size()); double* __restrict rem = blkRem.data(); long itMax = 0;
         for (int q = 0; q < n; ++q) rem[q] = pin[size_t(blkPerm[size_t(q)])];
         for (int b = 0; b < nb; ++b) {
@@ -104,8 +120,6 @@
         }
         for (int b = 0; b < nb; ++b) { const Model& S = blkSub[size_t(b)]; const int o = blkAt[size_t(b)];
             for (int q = 0; q < S.nv; ++q) { const size_t p = size_t(blkPerm[size_t(o + q)]); vpp[p] = vprev[p]; vprev[p] = v[p]; v[p] = S.v[size_t(q)]; cur[p] = S.cur[size_t(q)]; } }
-        for (auto& S : blkSub) S.advanceDevices();
-        if (blkState) blkDevState(false);
         ++samples; iters += itMax; maxit = std::max(maxit, itMax);
         return true;
     }

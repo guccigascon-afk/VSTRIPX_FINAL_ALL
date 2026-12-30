@@ -317,10 +317,19 @@ def diode_is_at(is0, n, temp_c, eg=1.11, xti=3.0, tnom=27.0):
     n_eff = n_ * (vt_at(temp_c) / VT_27)
     return is_eff, n_eff
 
-BJT_KEYS = ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE', 'VBBE', 'NBBE', 'IBBE')     # VBBE/NBBE/IBBE: base-emitter breakdown, names and form of VBIC; VBBE 0 = none
+def bjt_at(p, temp_c):
+    """Gummel-Poon card (TNOM 27 C) at temp_c: SPICE law for IS, ISE, ISC (EG, XTI) and BF, BR (XTB). The emission coefficients stay; the caller uses kT/q of temp_c."""
+    r = (273.15 + float(temp_c)) / 300.15
+    if abs(r - 1.0) < 1e-12: return p
+    a = (r - 1.0) * p.get('EG', 1.11) / vt_at(temp_c) + p.get('XTI', 3.0) * math.log(r); b = r ** p.get('XTB', 0.0)
+    return {**p, 'IS': p['IS'] * math.exp(a), 'BF': p['BF'] * b, 'BR': p['BR'] * b, 'ISE': p['ISE'] * math.exp(a / p['NE']) / b, 'ISC': p['ISC'] * math.exp(a / p['NC']) / b}
+
+NO_TEMP_LAW = {'J': 'JFET', 'M': 'MOSFET', 'OPTO': 'opto cell', 'OTA': 'OTA'}      # kinds whose card holds at 27 C only. Not here: tubes (the cathode sets their temperature), op-amps, VCAs, cores (no kT/q in their laws)
+
+BJT_KEYS = ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE', 'VBBE', 'NBBE', 'IBBE', 'EG', 'XTI', 'XTB')     # VBBE/NBBE/IBBE: base-emitter breakdown, names and form of VBIC; VBBE 0 = none; EG/XTI/XTB: bjt_at
 DIODE_KEYS = ('IS', 'N', 'RS', 'BV', 'IBV', 'NBV', 'EG', 'XTI', 'TNOM')   # NBV: breakdown emission (ngspice); absent = N; EG/XTI/TNOM: I_S(T)
 JFET_KEYS = ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')
-MOSFET_KEYS = ('KP', 'VTO', 'LAMBDA', 'IS_BD', 'N_BD')
+MOSFET_KEYS = ('KP', 'VTO', 'LAMBDA', 'IS_BD', 'N_BD', 'IS', 'W', 'L', 'LD', 'RD', 'RS', 'GAMMA', 'PHI', 'CGSO', 'CGDO', 'CGBO', 'LEVEL')      # as SPICE level 1; IS_BD, N_BD: body diode of the kit, default IS and 1
 TRIODE_KEYS = ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG: grid current Ig = GG (ln(1+exp(CG Vgk))/CG)^XI (Dempwolf & Zoelzer, DAFx-11 eq. 11 without Ig0)
 OPAMP_KEYS = ('A0', 'GBW', 'VHR', 'SR')
 AW_SPAN, AW_OVER = 3.0, 0.5            # op-amp pole-node clamp: start and maximum overrun, in VHALF units
@@ -328,11 +337,14 @@ OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TA
 VCA_KEYS = ('EC_MV', 'R_IN', 'I_MAX')
 OTA_KEYS = ('VT_OTA', 'IS_ABC', 'N_ABC')
 PENTODE_KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG as TRIODE; GG > 0 replaces ISG
+def n_ports(dv):
+    """ports of a device: a MOSFET has a third one, bulk to source, only with a body effect."""
+    return 3 if dv['kind'] == 'PENTODE' or (dv['kind'] == 'M' and dv['p'].get('GAMMA', 0.0) > 0.0) else 2 if dv['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1
 BE_REV_MAX = 5.0          # V: lowest usual datasheet V(BR)EBO; a card without VBBE is wrong beyond it
 BJT_DEF = dict(IS=1e-16, BF=100, BR=1, NF=1, NR=1, VAF=0, VAR=0, IKF=0, IKR=0, ISE=0, NE=1.5, ISC=0, NC=2, NKF=0.5, RB=0, RC=0, RE=0, VBBE=0, NBBE=1, IBBE=1e-6)
 DIODE_DEF = dict(IS=1e-14, N=1, RS=0, BV=0, IBV=1e-3, EG=1.11, XTI=3.0, TNOM=27.0)
 JFET_DEF = dict(VTO=-2.0, BETA=1e-4, LAMBDA=0.0, IS=1e-14, N=1.0, RD=0.0, RS=0.0)
-MOSFET_DEF = dict(KP=2e-5, VTO=1.0, LAMBDA=0.0, IS_BD=0.0, N_BD=1.0)
+MOSFET_DEF = dict(KP=2e-5, VTO=0.0, LAMBDA=0.0, IS=1e-14, N_BD=1.0, W=1e-4, L=1e-4, LD=0.0, RD=0.0, RS=0.0, GAMMA=0.0, PHI=0.6, CGSO=0.0, CGDO=0.0, CGBO=0.0, LEVEL=1)      # the defaults of ngspice
 TRIODE_DEF = dict(MU=100.0, EX=1.4, KG1=1060.0, KP=600.0, KVB=300.0, ISG=0.0, NG=1.5, GG=0.0, XI=1.5, CG=10.0)
 OPAMP_DEF = dict(A0=1e5, GBW=1e7, VHR=1.5, SR=1e7)   # SR in V/s (default 10 V/us, generic; datasheet value in the .MODEL OPAMP card)
 OPTO_DEF = dict(IS_LED=1e-12, N_LED=2.0, R_LED=100.0, I_REF=0.01, R_DARK=1e6, R_ON=200.0, GAMMA=1.0, TAU_A=0.005, TAU_R=0.050, R_MIN=0.0, U_CELL=0.0, TAU_A2=0.0, TAU_R2=0.0, W2=0.0, U_CELL2=0.0)
@@ -400,6 +412,65 @@ def grid_current(vg, gg, xi, cg):
     return ig, xi * ig / s * sig
 
 
+CHAN_KEYS = ('BS', 'BR', 'HC', 'AREA', 'LPATH', 'LGAP', 'TURNS', 'KMIN')
+CHAN_MEM = ('L0', 'I0', 'XT', 'HT', 'XP', 'HP', 'BP', 'DIR')      # DC flux and current | last turn: field, offset | last sample: field, offset, B, direction
+MU0 = 4e-7 * math.pi
+
+
+def chan_card(p):
+    """core constants (tesla, A/m, m2, m, m, turns, -, H) -> device numbers with a blank memory. Same model as kind 12 in gmk_dk_runtime.h, equations there. LS = saturation flux linkage."""
+    return {**{k: float(p[k]) for k in (*CHAN_KEYS, 'LM')}, 'LS': p['BS'] * p['AREA'] * p['TURNS'], **dict.fromkeys(CHAN_MEM, 0.0)}
+
+
+def _chan_anhyst(B, bs, a):
+    b = abs(B); q = bs + MU0 * a - b; r = math.sqrt(q * q + 4 * MU0 * a * b)
+    return math.copysign(2 * a * b / (q + r) if q >= 0 else (r - q) / (2 * MU0), B)
+
+
+def chan_eval(p, lam):
+    """-> (i, di/dlam, (x, h, B, x_turn, h_turn, dir)) at flux linkage lam; changes nothing."""
+    bs, hc, k, n = p['BS'], p['HC'], p['KMIN'], p['TURNS']; a = hc * (bs / p['BR'] - 1); na = n * p['AREA']; B = lam / na; lg = p['LGAP'] / MU0
+    dr, xt, ht = (1.0 if B >= p['BP'] else -1.0), p['XT'], p['HT']
+    if not abs(B) < 1e60: g = (p['LPATH'] / MU0 + lg) / (n * na); return g * lam, g, None
+    if p['DIR'] and (B == p['BP'] or dr == p['DIR']): dr = p['DIR']
+    elif p['DIR']: xt, ht = p['XP'], p['HP']
+    mt = xt / (abs(xt) + a); span = dr * hc - ht
+
+    def at(x):
+        r = 1 / (abs(x) + a); m = x * r; dm = a * r * r
+        u = dr * (a * (x - xt) * r / (abs(xt) + a) if x * xt >= 0 else m - mt); t = 1 / (1 + k * max(u, 0.0))
+        h = dr * hc - span * t * t; return bs * m + MU0 * (x + h) - B, h, dm, 2 * k * t ** 3 * span * dr * dm
+    lo, hi = _chan_anhyst(B - MU0 * hc, bs, a), _chan_anhyst(B + MU0 * hc, bs, a); x = max(lo, min(hi, _chan_anhyst(B - MU0 * p['HP'], bs, a)))
+    pad = 1e-12 * (abs(lo) + abs(hi) + a); lo -= pad; hi += pad
+    for _ in range(40):
+        e, _h, dm, dh = at(x)
+        if e < 0: lo = x
+        else: hi = x
+        xn = x - e / (bs * dm + MU0 * (1 + dh)); done = abs(xn - x) <= 1e-9 * (abs(x) + 1e-9 * a)
+        x = xn if done or lo < xn < hi else 0.5 * (lo + hi)
+        if done: break
+    _, h, dm, dh = at(x)
+    return ((x + h) * p['LPATH'] + lg * B) / n, (p['LPATH'] * (1 + dh) / (bs * dm + MU0 * (1 + dh)) + lg) / (n * na), (x, h, B, xt, ht, dr)
+
+
+def chan_commit(p, lam):
+    """the core's memory after a solved sample."""
+    s = chan_eval(p, lam)[2]; a = p['HC'] * (p['BS'] / p['BR'] - 1)
+    if s and abs(s[0] / (abs(s[0]) + a) - p['XP'] / (abs(p['XP']) + a)) > 1e-12: p['XP'], p['HP'], p['BP'], p['XT'], p['HT'], p['DIR'] = s
+
+
+def chan_bias(p, idc):
+    """memory at the operating point: magnetised once, from nothing, by the DC magnetising current."""
+    p.update(dict.fromkeys(CHAN_MEM, 0.0))
+    if idc == 0.0 or not math.isfinite(idc): return
+    a = p['HC'] * (p['BS'] / p['BR'] - 1); lo, hi = 0.0, abs(idc) * p['TURNS'] / p['LPATH']
+    for _ in range(200):
+        x = 0.5 * (lo + hi); m = x / (x + a); H = x + p['HC'] * (1 - 1 / (1 + p['KMIN'] * m) ** 2); B = p['BS'] * m + MU0 * H
+        if (H * p['LPATH'] + p['LGAP'] / MU0 * B) / p['TURNS'] < abs(idc): lo = x
+        else: hi = x
+    p['L0'] = math.copysign(B * p['TURNS'] * p['AREA'], idc); chan_commit(p, p['L0']); p['I0'] = chan_eval(p, p['L0'])[0]
+
+
 def tube_grid(p, vg, no_reverse=False, vt_therm=None):
     """-> (Ig, dIg/dVg) of a triode/pentode card: GG/XI/CG when GG > 0, else the ISG/NG junction, else none (GMIN is added by the caller).
     no_reverse: leave out the reverse saturation current of the ISG junction (Vgk < 0); only NLModel.grid_bias asks for it."""
@@ -429,6 +500,7 @@ class Devices:
         else:
             self.vt = VT if vt is None else float(vt)
             self.temp_c = self.vt / (1.38064852e-23 / 1.6021766208e-19) - 273.15
+        self.hot = {id(dv): q for dv in devs if dv['kind'] == 'Q' for q in [bjt_at(dv['p'], self.temp_c)] if q is not dv['p']}      # transistors away from 27 C
         self.no_reverse = frozenset()     # ports k of tubes, see tube_grid
 
     def shift(self, nv):
@@ -437,7 +509,8 @@ class Devices:
         for dv in self.d:
             k = dv['k']
             if dv['kind'] == 'D': S[k, k] = g
-            elif dv['kind'] == 'M': S[k, k] = g; S[k + 1, k + 1] = g
+            elif dv['kind'] == 'M':
+                for q in range(k, k + n_ports(dv)): S[q, q] = g
             elif dv['kind'] in ('Q', 'J'): S[k, k + 1] = -g; S[k + 1, k] = S[k + 1, k + 1] = g
         return S
 
@@ -451,6 +524,9 @@ class Devices:
         nv = len(v); i = np.zeros(nv); J = np.zeros((nv, nv)); g = self.gmin
         for dv in self.d:
             k, p = dv['k'], dv['p']
+            if dv['kind'] == 'CORE' and 'BS' in p:        # Chan core, beyond linear Lm
+                ik, gk, _ = chan_eval(p, p['L0'] + v[k]); i[k] = ik - p['I0'] - v[k] / p['LM']; J[k, k] = gk - 1 / p['LM']
+                continue
             if dv['kind'] == 'CORE':                      # excess magnetising current beyond linear Lm + optional HYST
                 ls, L, l0 = p['LS'], p['LM'], p['L0']; a = (v[k] + l0) / ls
                 a0 = max(-50.0, min(50.0, l0 / ls)); c0 = math.cosh(a0); s0 = math.sinh(a0); ac = max(-50.0, min(50.0, a)); sh = math.sinh(ac) + (a - ac) * math.cosh(ac); ch = math.cosh(ac)
@@ -515,7 +591,10 @@ class Devices:
                 vds, vgs = v[k], v[k + 1]
                 kp_, vto, lam = p['KP'], p['VTO'], p['LAMBDA']
                 is_bd, n_bd = p.get('IS_BD', 0.0), (p.get('N_BD', 1.0) or 1.0)
-                id_ch, gds_ch, gm_ch = 0.0, 0.0, 0.0
+                id_ch, gds_ch, gm_ch, arg, gam = 0.0, 0.0, 0.0, 0.0, p.get('GAMMA', 0.0)
+                if gam > 0.0:                # body effect (v2 = v_BS), as ngspice mos1: the junction seen from the end that acts as source
+                    vb, s0 = v[k + 2] - min(vds, 0.0), math.sqrt(p['PHI']); s = math.sqrt(p['PHI'] - vb) if vb <= 0.0 else max(0.0, s0 - vb / (2.0 * s0))
+                    vto += gam * (s - s0); arg = (gam / (2.0 * s) if vb <= 0.0 else gam / (2.0 * s0)) if s > 0.0 else 0.0
                 if vds >= 0.0:
                     vgst = vgs - vto
                     if vgst > 0.0:
@@ -554,6 +633,9 @@ class Devices:
                 i[k], i[k + 1] = id_ch + i_bd + g * vds, g * vgs
                 J[k, k], J[k, k + 1] = gds_ch + g_bd + g, gm_ch
                 J[k + 1, k], J[k + 1, k + 1] = 0.0, g
+                if gam > 0.0:
+                    i[k + 2] = g * v[k + 2]; J[k, k + 2] = gm_ch * arg; J[k + 2, k + 2] = g
+                    if vds < 0.0: J[k, k] -= gm_ch * arg
                 continue
             if dv['kind'] == 'V':
                 vpk, vgk = v[k], v[k + 1]
@@ -580,7 +662,7 @@ class Devices:
                         i[k] = coef + g * vpk
                         J[k, k] = dcoef * de1_pk + g
                         J[k, k + 1] = dcoef * de1_gk
-                ig, dig = tube_grid(p, vgk, k in self.no_reverse, self.vt)
+                ig, dig = tube_grid(p, vgk, k in self.no_reverse)
                 i[k + 1] = ig + g * vgk; J[k + 1, k + 1] = dig + g
                 continue
             if dv['kind'] == 'OPTO':
@@ -650,7 +732,7 @@ class Devices:
                     i[k + 1] = (u2 ** ex_) / kg2_ + g * vg2k
                     du2 = ex_ * (u2 ** (ex_ - 1.0)) / kg2_
                     J[k + 1, k + 1] = du2 / mu_ + g; J[k + 1, k + 2] = du2
-                ig, dig = tube_grid(p, vg1k, k in self.no_reverse, self.vt)
+                ig, dig = tube_grid(p, vg1k, k in self.no_reverse)
                 i[k + 2] = ig + g * vg1k; J[k + 2, k + 2] = dig + g
                 continue
             if dv['kind'] == 'OPAMP':                     # stage 1: current-limited gm stage into the pole (slew rate = VSL / tau)
@@ -672,7 +754,7 @@ class Devices:
                 i[k] = -(vmid + vhalf * th)
                 J[k, k] = -(1.0 - th * th)
                 continue
-            vbe, vbc = v[k], v[k + 1]
+            vbe, vbc = v[k], v[k + 1]; p = self.hot.get(id(dv), p)
             ef = math.exp(min(vbe / (p['NF'] * self.vt), 200)); er = math.exp(min(vbc / (p['NR'] * self.vt), 200))
             cbe = p['IS'] * (ef - 1) + g * vbe; gbe = p['IS'] * ef / (p['NF'] * self.vt) + g
             cbc = p['IS'] * (er - 1) + g * vbc; gbc = p['IS'] * er / (p['NR'] * self.vt) + g
@@ -737,7 +819,7 @@ class Devices:
                         out[k] = -vbd_l
             elif dv['kind'] == 'V':
                 if p['ISG'] > 0.0 and not p.get('GG', 0.0) > 0.0:
-                    vt = p['NG'] * self.vt; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
+                    vt = p['NG'] * VT; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
             elif dv['kind'] == 'OPTO':
                 vt = p['N_LED'] * self.vt; out[k] = pnjlim(vnew[k], vold[k], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS_LED'], 1e-30))))
             elif dv['kind'] == 'VCA': continue
@@ -745,7 +827,7 @@ class Devices:
                 vt = p['N_ABC'] * self.vt; out[k + 1] = pnjlim(vnew[k + 1], vold[k + 1], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS_ABC'], 1e-30))))
             elif dv['kind'] == 'PENTODE':
                 if p['ISG'] > 0.0 and not p.get('GG', 0.0) > 0.0:
-                    vt = p['NG'] * self.vt; out[k + 2] = pnjlim(vnew[k + 2], vold[k + 2], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
+                    vt = p['NG'] * VT; out[k + 2] = pnjlim(vnew[k + 2], vold[k + 2], vt, vt * math.log(vt / (math.sqrt(2) * p['ISG'])))
             elif dv['kind'] == 'OPAMP':
                 vc = p['VMID'] / p['A0']; vw = 2.0 * p['VHALF'] / p['A0']      # Newton guard: jump across the rail-clamp transition of stage 2 (VMID/VHALF are stage 2's)
                 if (vold[k] - vc) * (vnew[k] - vc) < 0.0 and abs(vnew[k] - vold[k]) > 5.0 * vw:
@@ -755,6 +837,7 @@ class Devices:
                 if a * b < 0.0 and abs(b - a) > vh: out[k] = p['VMID']
                 elif abs(b) > max(vh, 2.0 * abs(a)): out[k] = p['VMID'] + math.copysign(max(vh, 2.0 * abs(a)), b)
             else:
+                p = self.hot.get(id(dv), p)
                 for j, n in ((k, p['NF']), (k + 1, p['NR'])):
                     vt = n * self.vt; out[j] = pnjlim(vnew[j], vold[j], vt, vt * math.log(vt / (math.sqrt(2) * max(p['IS'], 1e-30))))
                 bv = p.get('VBBE', 0.0)
@@ -764,14 +847,14 @@ class Devices:
 
 
 KPORT_MAX, GSHIFT = 1e9, 1e-6        # ohm, S: see NLModel.__init__
-PORTS = dict(Q=('Vbe', 'Vbc'), D=('Vak',), J=('Vgs', 'Vgd'), M=('Vds', 'Vgs'), V=('Vpk', 'Vgk'), PENTODE=('Vpk', 'Vg2k', 'Vgk'), CORE=('flux (V.s)',), OPAMP=('v(+)-v(-)',), OPAMP_O=('output stage input',),
+PORTS = dict(Q=('Vbe', 'Vbc'), D=('Vak',), J=('Vgs', 'Vgd'), M=('Vds', 'Vgs', 'Vbs'), V=('Vpk', 'Vgk'), PENTODE=('Vpk', 'Vg2k', 'Vgk'), CORE=('flux (V.s)',), OPAMP=('v(+)-v(-)',), OPAMP_O=('output stage input',),
              VCA=('Vin', 'Vec'), OTA=('v(+)-v(-)', 'Vabc'), OPTO=('Vled', 'Vcell'))
 _JUNC = ('a junction switched hard within one sample: check the level, the series resistance in its .MODEL (RS, RB) and what limits its current')
 _TUBE = ('the grid driven hard positive or the plate pulled near 0 V: check the level, the grid stopper and GG XI CG of its .MODEL')
 STUCK = dict(Q=('transistor', _JUNC), D=('diode', _JUNC), J=('JFET', _JUNC), M=('MOSFET', _JUNC), V=('triode', _TUBE), PENTODE=('pentode', _TUBE),
              OPAMP=('op-amp', 'driven far past its rails while its loop gain within one sample is high ({g:.0f}x at {fs:g} kHz), so Newton jumps from rail to rail: raise the rate (--ppc, --os) or lower the level; '
                               'do not lower the A0 or GBW of its .MODEL card'),
-             CORE=('transformer core', 'flux far above <REF>_SAT: check the level, the lowest frequency and the value of <REF>_SAT'),
+             CORE=('transformer core', 'flux far above <REF>_SAT: check the level, the lowest frequency and the value of <REF>_SAT (or <REF>_BS, _AREA, _TURNS)'),
              VCA=('VCA', 'control voltage far outside the range of the card'), OTA=('OTA', 'control current far outside the range of the card'), OPTO=('opto cell', 'LED current far above I_REF of the card'))
 
 def resid_dd(A, X, B):
@@ -849,7 +932,8 @@ class NLModel:
         fs = self.fs; self.set_fs(0)
         v = np.zeros(self.Nv.shape[0]); ok = True
         for dv in self.dev.d:                             # a second dc()/run() must start from the same device state
-            if dv['kind'] == 'CORE': dv['p']['L0'] = 0.0; dv['p']['L_HIST'] = 0.0
+            if dv['kind'] == 'CORE' and 'BS' in dv['p']: chan_bias(dv['p'], 0.0)
+            elif dv['kind'] == 'CORE': dv['p']['L0'] = 0.0; dv['p']['L_HIST'] = 0.0
             if dv['kind'] == 'OPTO': dv['p']['U_CELL'] = 0.0; dv['p']['U_CELL2'] = 0.0
         for ns_ in (steps, 10 * steps):                   # 0.16.26: the ramp is only a path: a bias network that switches on at 20 % of the rails may stall there; full rails decide
             v = np.zeros(self.Nv.shape[0])
@@ -876,7 +960,10 @@ class NLModel:
         if not ok and not self.stuck: self.stuck = f'{self.name_stuck(self.P[1], np.zeros(len(v)))} [DC operating point]'
         x = self.Xdc - self.XN @ i
         for dv in self.dev.d:                             # DC magnetisation of the core (e.g. class-A current in a gapped output)
-            if dv['kind'] == 'CORE': dv['p']['L0'] = dv['p']['LM'] * sum(r * x[q] for q, r in zip(dv['wpos'], dv['wratio']))
+            if dv['kind'] != 'CORE': continue
+            im = sum(r * x[q] for q, r in zip(dv['wpos'], dv['wratio']))
+            if 'BS' in dv['p']: chan_bias(dv['p'], float(im))
+            else: dv['p']['L0'] = dv['p']['LM'] * im
         self.set_fs(fs)
         self.x_dc, self.v_dc, self.dc_ok = x, v, ok
         return x, ok
@@ -894,11 +981,11 @@ class NLModel:
             mv = np.maximum(mv, np.abs(vn - v)) if it > 25 else np.abs(vn - v); v = vn
         top = {}                                          # ref -> its largest step
         for dv in self.dev.d:
-            for q in range(dv['k'], dv['k'] + len(PORTS[dv['kind']])): top[dv['ref']] = max(top.get(dv['ref'], 0.0), float(mv[q]))
+            for q in range(dv['k'], dv['k'] + n_ports(dv)): top[dv['ref']] = max(top.get(dv['ref'], 0.0), float(mv[q]))
         order = sorted(top, key=lambda r: -top[r])
         if not order: return 'no nonlinear part'
         ds = [dv for dv in self.dev.d if dv['ref'] == order[0]]; near = [r for r in order[1:4] if top[r] > 0.1 * top[order[0]]]
-        volts = ', '.join(f'{nm} {v0[dv["k"] + j] * dv["pol"]:.4g}' for dv in ds for j, nm in enumerate(PORTS[dv['kind']]))
+        volts = ', '.join(f'{nm} {v0[dv["k"] + j] * dv["pol"]:.4g}' for dv in ds for j, nm in enumerate(PORTS[dv['kind']][:n_ports(dv)]))
         kind, why = STUCK[ds[0]['kind']]
         if not self.fs: why = 'no operating point found: check the rails, the bias and the DC feedback path of this part'
         if kind == 'op-amp':
@@ -977,7 +1064,8 @@ class NLModel:
                 if v[q_] < self.be_rev.get(r_, (0.0,))[0]: self.be_rev[r_] = (float(v[q_]), c_)
             x = Xu * un + Xdc + XU @ s - XN @ i
             for dv in self.dev.d:
-                if dv['kind'] == 'CORE' and dv['p'].get('HYST', 0.0) > 0.0:
+                if dv['kind'] == 'CORE' and 'BS' in dv['p']: chan_commit(dv['p'], dv['p']['L0'] + float(v[dv['k']]))
+                elif dv['kind'] == 'CORE' and dv['p'].get('HYST', 0.0) > 0.0:
                     lh = dv['p'].get('L_HIST', 0.0)
                     dv['p']['L_HIST'] = lh + (1.0 - math.exp(-1.0 / (self.fs * 0.002))) * (float(v[dv['k']]) - lh)
                 if dv['kind'] == 'OPTO':
