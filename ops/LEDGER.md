@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T04:58Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `7cc5a2a6f1b63d6b5de23e9f67853001a59b8237` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T05:35Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `9396bd0a28e6fd22e4c5a88d78d3f3602099c601` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -102,6 +102,9 @@
 | `#187` | `9c822785` | fix(tests): W19-T1b close bare open() in bom, vcpp_part, bjt_be, hung_branch | Auto-synced on merge |
 | `#188` | `ac9d509b` | fix(tests): W19-T1c close bare open() in schematic_gate, rt_safety, opamp_slew, table_live_pots | Auto-synced on merge |
 | `#190` | `7cc5a2a6` | docs: record S13a reduced Schur solve as rejected by measurement | Auto-synced on merge |
+| `#191` | `b024b63d` | feat(kit/templates): promote Landmine #5 reset() stale-state guard gmk_reset_guard.h (AG-D4) | Auto-synced on merge |
+| `#193` | `eb2d21e9` | fix(kit/tests): W20-T1a eliminate 10 bare open() in test_anchor_specs & test_curve_check_root | Auto-synced on merge |
+| `#195` | `9396bd0a` | fix(kit/tests): W20-T1c eliminate 21 bare open() across 5 test files | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
