@@ -20,15 +20,17 @@ def run(args, cwd=None):
 def test_partition_rejects_feedback_loop():
     with tempfile.TemporaryDirectory(prefix='gmk_p2_fb_') as td:
         net = os.path.join(td, 'fb.net')
-        open(net, 'w', encoding='utf-8').write(
-            "# Feedback loop across cut MID\n"
-            "R1  R  1k   A=IN B=MID\n"
-            "R2  R  1k   A=MID B=OUT\n"
-            "RFB R  10k  A=OUT B=IN\n"
-            "RL  R  10k  A=OUT B=0V\n"
-        )
+        with open(net, 'w', encoding='utf-8') as f:
+            f.write(
+                "# Feedback loop across cut MID\n"
+                "R1  R  1k   A=IN B=MID\n"
+                "R2  R  1k   A=MID B=OUT\n"
+                "RFB R  10k  A=OUT B=IN\n"
+                "RL  R  10k  A=OUT B=0V\n"
+            )
         m = os.path.join(td, 'map.tsv')
-        open(m, 'w', encoding='utf-8').write("ref\tvalue\tsrc_id\n")
+        with open(m, 'w', encoding='utf-8') as f:
+            f.write("ref\tvalue\tsrc_id\n")
         r = run(['dk', 'partition', net, '--cut', 'MID', '--map', m, '--in', 'IN', '--out', 'OUT',
                  '--gnd', '0V', '--json'])
         assert r.returncode != 0, f'Expected feedback loop rejection, got rc=0: {r.stdout}'
@@ -41,19 +43,22 @@ def test_anchor_hil_capture_and_fit_physical():
     with tempfile.TemporaryDirectory(prefix='gmk_p2_hil_') as td:
         net = os.path.join(td, 'rc.net')
         # Simple RC low-pass with parameterized R1 = {R_VAL}
-        open(net, 'w', encoding='utf-8').write(
-            "# RC filter for HIL capture + fit-physical test\n"
-            "R1  R  1200  A=IN B=OUT\n"
-            "C1  C  100n     A=OUT B=0V\n"
-            "R2  R  10k      A=OUT B=0V\n"
-        )
+        with open(net, 'w', encoding='utf-8') as f:
+            f.write(
+                "# RC filter for HIL capture + fit-physical test\n"
+                "R1  R  1200  A=IN B=OUT\n"
+                "C1  C  100n     A=OUT B=0V\n"
+                "R2  R  10k      A=OUT B=0V\n"
+            )
         os.makedirs(os.path.join(td, 'sources'), exist_ok=True)
-        open(os.path.join(td, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
-            "# id\tkind\ttarget\tdate\tsha256\tpage\tnote\n"
-            "CAP1\turl\thttps://example.invalid/cap_out.wav\t2026-12-10\t-\t-\tsynthetic HIL capture\n"
-        )
+        with open(os.path.join(td, 'sources', 'manifest.tsv'), 'w', encoding='utf-8') as f:
+            f.write(
+                "# id\tkind\ttarget\tdate\tsha256\tpage\tnote\n"
+                "CAP1\turl\thttps://example.invalid/cap_out.wav\t2026-12-10\t-\t-\tsynthetic HIL capture\n"
+            )
         mp = os.path.join(td, 'map.tsv')
-        open(mp, 'w', encoding='utf-8').write("# name\texpr\tsource\tstatus\tvalue\nR_VAL\t-\tCAP1\tVERIFIED\t1000\n")
+        with open(mp, 'w', encoding='utf-8') as f:
+            f.write("# name\texpr\tsource\tstatus\tvalue\nR_VAL\t-\tCAP1\tVERIFIED\t1000\n")
 
         # Synthesize ground-truth capture with R_VAL = 1200 Ohm
         fs = 48000
@@ -79,13 +84,15 @@ def test_anchor_hil_capture_and_fit_physical():
 
         # 1. Test anchor wav_null_db + wav_fr_db with exact R1=1200 (via map)
         mp_exact = os.path.join(td, 'map_exact.tsv')
-        open(mp_exact, 'w', encoding='utf-8').write("# name\texpr\tsource\tstatus\tvalue\nR_VAL\t-\tCAP1\tVERIFIED\t1200\n")
+        with open(mp_exact, 'w', encoding='utf-8') as f:
+            f.write("# name\texpr\tsource\tstatus\tvalue\nR_VAL\t-\tCAP1\tVERIFIED\t1200\n")
         tgt = os.path.join(td, 'targets.tsv')
-        open(tgt, 'w', encoding='utf-8').write(
-            "# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n"
-            f"C1\twav_null_db\tfit\tin_wav={in_wav};out_wav={out_wav}\t-\t-40\t0\tCAP1\tcapture\tHIL null\n"
-            f"C2\twav_fr_db\tholdout\tin_wav={in_wav};out_wav={out_wav}\t-\t0.2\t0\tCAP1\tcapture\tHIL FR\n"
-        )
+        with open(tgt, 'w', encoding='utf-8') as f:
+            f.write(
+                "# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n"
+                f"C1\twav_null_db\tfit\tin_wav={in_wav};out_wav={out_wav}\t-\t-40\t0\tCAP1\tcapture\tHIL null\n"
+                f"C2\twav_fr_db\tholdout\tin_wav={in_wav};out_wav={out_wav}\t-\t0.2\t0\tCAP1\tcapture\tHIL FR\n"
+            )
         r1 = run(['anchor', net, '--targets', tgt, '--root', td, '--map', mp_exact,
                   '--in', 'IN', '--out', 'OUT', '--gnd', '0V', '--json'])
         assert r1.returncode == 0, f'anchor HIL failed: {r1.stdout}\n{r1.stderr}'
@@ -99,12 +106,13 @@ def test_anchor_hil_capture_and_fit_physical():
             zp = 1.0 / (1.0 / 10000.0 + 1j * 2.0 * math.pi * f * 100e-9)
             return 20.0 * math.log10(abs(zp / (r_val + zp)))
         tgt_fit = os.path.join(td, 'targets_fit.tsv')
-        open(tgt_fit, 'w', encoding='utf-8').write(
-            "# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n"
-            f"F1\tfr_db\tfit\tf=1000\t-\t{h_db(1000.0):.4f}\t0.15\tCAP1\tcapture\t1k fit\n"
-            f"F2\tfr_db\tfit\tf=5000\t-\t{h_db(5000.0):.4f}\t0.15\tCAP1\tcapture\t5k fit\n"
-            f"H1\tfr_db\tholdout\tf=2500\t-\t{h_db(2500.0):.4f}\t0.15\tCAP1\tcapture\t2.5k holdout\n"
-        )
+        with open(tgt_fit, 'w', encoding='utf-8') as f:
+            f.write(
+                "# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n"
+                f"F1\tfr_db\tfit\tf=1000\t-\t{h_db(1000.0):.4f}\t0.15\tCAP1\tcapture\t1k fit\n"
+                f"F2\tfr_db\tfit\tf=5000\t-\t{h_db(5000.0):.4f}\t0.15\tCAP1\tcapture\t5k fit\n"
+                f"H1\tfr_db\tholdout\tf=2500\t-\t{h_db(2500.0):.4f}\t0.15\tCAP1\tcapture\t2.5k holdout\n"
+            )
         r2 = run(['anchor', 'fit-physical', net, '--targets', tgt_fit, '--root', td, '--map', mp,
                   '--in', 'IN', '--out', 'OUT', '--gnd', '0V', '--bounds', 'R1=800:1600', '--json'])
         assert r2.returncode == 0, f'anchor fit-physical failed: {r2.stdout}\n{r2.stderr}'
