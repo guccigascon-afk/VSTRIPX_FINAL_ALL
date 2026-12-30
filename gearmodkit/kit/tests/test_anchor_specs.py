@@ -5,7 +5,8 @@ G = os.path.abspath(sys.argv[1]); bad = 0; T = tempfile.mkdtemp(prefix='gmk_spec
 def chk(w, ok, got=''):
     global bad; bad += not ok; print(f'  {"PASS" if ok else "FAIL"}  {w}' + ('' if ok else f'\n        got: {str(got)[-1500:]}'))
 def run(*a): r = subprocess.run([sys.executable, '-X', 'utf8', '-I', G, *a, *(['--new-version', 'this test rewrites its manuals'] if a[:2] == ('sources', 'add') else []), '--root', P], capture_output=True, text=True, encoding='utf-8', cwd=T); return r.returncode, r.stdout + r.stderr
-W = lambda p, s: open(os.path.join(P, p), 'w', encoding='utf-8').write(s)
+def W(p, s):
+    with open(os.path.join(P, p), 'w', encoding='utf-8') as f: return f.write(s)
 W('DECISIONS.md', '# XQ700 | Sổ\n\n## Gate\n\n- sources: sources/manifest.tsv\n- targets: targets.tsv\n')
 MAN = '''XQ700 user manual
 The IN pot sets the gain and at 20 dB the distortion is audible.
@@ -39,7 +40,8 @@ W('sources/man2.txt', 'XQ700 mk2, no numbers here\n'); run('sources', 'add', 'ma
 chk('numbers on a saved page that is no source yet: S0 gives the command that makes it one', 'sources add' in o and 'sources/ev/S001.txt' in o, o)
 run('sources', 'add', 'web573', 'sources/ev/S001.txt', '--page', '1'); rc, d = run('anchor', 'specs'); R = {(r[1], r[3].split(';')[0], r[4], r[5], r[6]) for r in (l.split('\t') for l in d.splitlines()) if len(r) == 10}
 chk('a table with | is read: response, first gain, end of a gain range, THD', {('out_dbu', 'f=10', '-60', '0', '1'), ('out_dbu', 'f=50000', '-60', '0', '1'), ('out_dbu', 'f=1000', '-70', '0', 'res=1'), ('out_dbu', 'f=1000', '-48', '0', 'res=1'), ('thd_max_pct', 'f=1000', '-', '0.008', '-')} <= R and '126' not in d, d)
-W('sources/again.txt', open(P + '/sources/ev/S001.txt', encoding='utf-8').read().replace('| THD', '| Noise')); run('sources', 'add', 'again', 'sources/again.txt', '--page', '1'); chk('the same numbers in a second source are asked for once', run('anchor', 'specs')[1].count('f=50000') == 1, run('anchor', 'specs')[1])
+with open(P + '/sources/ev/S001.txt', encoding='utf-8') as f: s001 = f.read()
+W('sources/again.txt', s001.replace('| THD', '| Noise')); run('sources', 'add', 'again', 'sources/again.txt', '--page', '1'); chk('the same numbers in a second source are asked for once', run('anchor', 'specs')[1].count('f=50000') == 1, run('anchor', 'specs')[1])
 # lines of other makers (UA/UREI 1176LN, Rupert Neve Designs 511 and 5211, AMS Neve 1073, API 512c / T12 / TCS, Teletronix LA-2A, read 25/12) and lines that must give nothing. Every case is compared as an exact set of (metric, f, in_dbu, target, tol): a wrong number fails as well as a missing one.
 NO = 'thd_max_pct'; CASES = [
  ('range then tolerance; gain with its own tolerance', 'Frequency Response           20 Hz to 20 kHz ± 1 dB\nGain                         45 dB, ± 1 dB', {('out_dbu', '20', '-60', '0', '1'), ('out_dbu', '20000', '-60', '0', '1'), ('out_dbu', '1000', '-45', '0', '1')}),
@@ -67,7 +69,7 @@ NO = 'thd_max_pct'; CASES = [
  ('a gain at a printed frequency', 'Open loop gain    @20Hz    118dB', {('out_dbu', '20', '-118', '0', 'res=1')}),
  ('the dB in the label; two frequencies for one level', 'Bandwidth (-3 dB): 5 Hz to 100 kHz\nFrequency response: ±0.5 dB, 20 Hz to 20 kHz; -1 dB at 8 Hz and 60 kHz', {('out_dbu', '5', '-60', '-3', '-'), ('out_dbu', '100000', '-60', '-3', '-'), ('out_dbu', '20', '-60', '0', '0.5'), ('out_dbu', '20000', '-60', '0', '0.5'), ('out_dbu', '8', '-60', '-1', '-'), ('out_dbu', '60000', '-60', '-1', '-')}),
  ('gain tolerance in brackets; a lamp is no maximum', 'Maximum Gain: 45 dB (±1 dB)\nMaximum output level: +26 dBu into 10k ohm. Clip LED at +23 dBu', {('out_dbu', '1000', '-45', '0', '1'), (NO, '1000', '26 out', '1', '-')}),
- ('"label= value" with the bullets of a DTP font; the maker prints the THD of his levels', ' \u0178 Maximum input level: +18dBu or 4.8V RMS @ 0.01% THD\n \u0178 Maximum Output with 100 kOhm load= +30dBu @.009%THD+N, BW 22Hz-22Khz, 1Khz sine\n \u0178 Frequency Response= -0.15dB @ 10Hz, -0.1dB @ 20KHz\n \u0178 Total Harmonic Distortion (2kHz sine @ +4dBu, BW 22Hz-22kHz) = 0.004 % THD+N\n \u0178 Maximum Gain= 13 dB', {(NO, '1000', '18', '0.01', '-'), (NO, '1000', '30 out', '0.009', '-'), ('out_dbu', '10', '-60', '-0.15', '-'), ('out_dbu', '20000', '-60', '-0.1', '-'), (NO, '2000', '-', '0.004', '-'), ('out_dbu', '1000', '-13', '0', 'res=1')}),
+ ('"label= value" with the bullets of a DTP font; the maker prints the THD of his levels', ' \u0178 Maximum input level: +18dBu or 4.8V RMS @ 0.01% THD\n \u0178 Maximum Output with 100 kOhm load= +30dBu @.009%THD+N, BW 22Hz-22Khz, 1Khz sine\n \u0178 Frequency Response= -0.15dB @ 10Hz, -0.1dB @ 20KHz\n \u0178 Total Harmonic Distortion (2kHz sine @ +4dBu, BW 22Hz-22Khz) = 0.004 % THD+N\n \u0178 Maximum Gain= 13 dB', {(NO, '1000', '18', '0.01', '-'), (NO, '1000', '30 out', '0.009', '-'), ('out_dbu', '10', '-60', '-0.15', '-'), ('out_dbu', '20000', '-60', '-0.1', '-'), (NO, '2000', '-', '0.004', '-'), ('out_dbu', '1000', '-13', '0', 'res=1')}),
  ('one space between label and value, a second column on the page', 'Maximum Input Level +21dBu\nMaximum Output Level +22dBu into 10k Ohms Load                     Conforming to IEC 127-2\nFrequency response 20 Hz - 20 kHz ±1 dB', {(NO, '1000', '21', '1', '-'), (NO, '1000', '22 out', '1', '-'), ('out_dbu', '20', '-60', '0', '1'), ('out_dbu', '20000', '-60', '0', '1')}),
  ('a bullet is a line of its own; of two prints of one frequency the one with a tolerance', '* Frequency response 1 dB, 30 to 15,000 cps\n* Output level of 10 dBm and 40 dB gain\n* Low noise – less than 70 dB below ±10 dBm output\n\n#### Frequency Response\n\n+0/-1 dB 30 Hz to 15kHz', {('out_dbu', '30', '-60', '0', '1'), ('out_dbu', '15000', '-60', '0', '1')}),
  ('dot leaders', 'Maximum gain ............ 66 dB', {('out_dbu', '1000', '-66', '0', 'res=1')}),
@@ -117,7 +119,9 @@ o = s0(); chk('S0 names the scan too', '3 page(s)' in o and '--ocr' in o, o)
 W('sources/scan2.pdf', pdf(3)); run('sources', 'add', 'scan2', 'sources/scan2.pdf', '--page', '1'); W('targets.tsv', '# skip scan scan 3: read by eye, the numbers are in the rows\n'); o = s0(); chk('NEG the reason for one scan does not settle another of as many pages', 'scan2' in o and '--ocr' in o, o); W('sources/n.txt', 'nothing\n'); run('sources', 'add', 'scan2', 'sources/n.txt', '--page', '1')
 W('targets.tsv', '# skip scan scan 3: the pages are the drawing and the parts list, read by eye\n'); chk('a written reason settles it', '--ocr' not in s0() and run('anchor', 'specs')[0] == 0, s0())
 B = os.path.join(T, 'bin'); os.makedirs(B); W('targets.tsv', '')
-for n, sh in (('pdftoppm', 'for x; do o=$x; done; echo a > $o-1.png; echo b > $o-2.png'), ('tesseract', 'case $1 in *-1.png) echo "XQ700 LIMITER";; *) printf "Frequency Response: 20 Hz to 20 kHz +/- 1 dB\\nGain: 45 dB\\n";; esac')): open(os.path.join(B, n), 'w').write(f'#!/bin/sh\n{sh}\n'); os.chmod(os.path.join(B, n), 0o755)
+for n, sh in (('pdftoppm', 'for x; do o=$x; done; echo a > $o-1.png; echo b > $o-2.png'), ('tesseract', 'case $1 in *-1.png) echo "XQ700 LIMITER";; *) printf "Frequency Response: 20 Hz to 20 kHz +/- 1 dB\\nGain: 45 dB\\n";; esac')):
+    with open(os.path.join(B, n), 'w') as f: f.write(f'#!/bin/sh\n{sh}\n')
+    os.chmod(os.path.join(B, n), 0o755)
 old = os.environ['PATH']; os.environ['PATH'] = B + os.pathsep + old; rc, d = run('anchor', 'specs', '--ocr'); os.environ['PATH'] = old
 chk('--ocr reads the scan; its rows wait behind `# OCR ` for a look at the page', rc == 0 and d.count('# OCR M') == 3 and not re.search(r'(?m)^M\d', d) and '\tscan\t' in d and os.path.isfile(P + '/sources/scan.pdf.txt'), d)
 o = s0(); chk('S0 asks for the numbers until the rows are taken', '45 dB' in o and '--ocr' not in o, o)
@@ -222,13 +226,15 @@ d = two('Gain: MIC: 68 dB\nLINE: 48 dB', 'Gain: 60 dB'); chk('two gains against 
 d = two('Gain: MIC: 68 dB\nLINE: 48 dB', 'Gain: MIC: 68 dB'); chk('NEG a number that one of them leaves out is no conflict', 'CONFLICT' not in d and len(rows_of(d)) == 2, d); two('nothing', 'nothing')
 # the switch and pot positions are asked for when there is a netlist that names them: S1, not S0
 S1 = lambda: run('stage', 'check', 'S1')[1]; d = mk('Gain: 45 dB'); chk('S0 does not ask for `;set=`', ';set=' not in d and ';set=' not in s0(), d); W('targets.tsv', d)
-os.makedirs(P + '/netlist', exist_ok=True); SN = '.section MAIN 1\nP1 POT 10kA 1=IN 2=OUT 3=0V\nSW1 SWITCH - C=OUT HI=A LO=0V\nR1 R 1k 1=A 2=0V\n'; W('netlist/S.net', SN); led = open(P + '/DECISIONS.md', encoding='utf-8').read(); run('lock', 'netlist/S.net')
+os.makedirs(P + '/netlist', exist_ok=True); SN = '.section MAIN 1\nP1 POT 10kA 1=IN 2=OUT 3=0V\nSW1 SWITCH - C=OUT HI=A LO=0V\nR1 R 1k 1=A 2=0V\n'; W('netlist/S.net', SN)
+with open(P + '/DECISIONS.md', encoding='utf-8') as f: led = f.read()
+run('lock', 'netlist/S.net')
 o = S1(); chk('S1 asks, by row and by part', re.search(r'M1\b.*;set=.*P1.*SW1', o), o); d = run('anchor', 'specs')[1]; chk('so does anchor specs once there is a netlist', ';set=' in table('Gain: 40 dB') and 'P1' in d + table('Gain: 40 dB'), d)
 W('targets.tsv', '\t'.join(['M1', 'out_dbu', 'holdout', 'f=1000;set=P1=1,SW1=HI', '-45', '0', '1', 'man', 'service_manual', 'x']) + '\n'); chk('NEG a row with its positions is not asked again', ';set=' not in S1(), S1())
 W('targets.tsv', '\t'.join(['M1', 'tp_v', 'holdout', 'node=A', '-', '0', '1', 'man', 'service_manual', 'x']) + '\n'); chk('NEG a DC point is not asked', ';set=' not in S1(), S1())
 W('DECISIONS.md', led); W('targets.tsv', '\t'.join(['M1', 'out_dbu', 'holdout', 'f=1000', '-45', '0', '1', 'man', 'service_manual', 'x']) + '\n'); W('netlist/S.net', SN.split('P1')[0] + 'R1 R 1k 1=IN 2=OUT\n'); run('lock', 'netlist/S.net'); chk('NEG a netlist without switches or pots is not asked', ';set=' not in S1(), S1()); W('DECISIONS.md', led); os.remove(P + '/netlist/S.net')
 # the name of the machine: with a hyphen or a space (LA-2A for LA2A), never inside another word or number
-NM = open(P + '/DECISIONS.md', encoding='utf-8').read()
+with open(P + '/DECISIONS.md', encoding='utf-8') as f: NM = f.read()
 def named(gear, txt): W('DECISIONS.md', NM.replace('XQ700', gear)); W('sources/man2.txt', txt + '\nGain: 40 dB\n'); run('sources', 'add', 'man', 'sources/man2.txt', '--page', '1'); W('targets.tsv', ''); return '\t-40\t' in run('anchor', 'specs')[1]
 for gear, txt, want in (('LA2A', 'Model LA-2A', 1), ('LA2A', 'The LA 2A leveler', 1), ('LA-2A', 'LA2A manual', 1), ('LA2A', 'LA\u20112A', 1), ('1176LN', 'Model 1176-LN.', 1), ('TS500', 'TS500_manual', 1), ('LA2A', 'XLA2A board', 0), ('LA2A', 'LA-2A5 board', 0), ('LA2A', 'LA-2 A4 paper', 0), ('511', 'part 65511-2', 0), ('511', 'R5 11 ohm', 0), ('511', '2.511 V', 0), ('511', '511.5 mm', 0), ('A2', 'a 2 dB step', 0), ('A2', 'Model A-2', 1), ('511', 'Model 511, mk2', 1)):
     chk(f'{"" if want else "NEG "}{gear} in `{txt}`', named(gear, txt) == bool(want), gear)
