@@ -29,8 +29,26 @@ def pentode_params(p):
     return [p[k] for k in ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG') + (('GG', 'XI', 'CG') if p['GG'] > 0 else ())]
 
 
-def bjt_params(p):
-    """numbers of a kind 1 device. VBBE NBBE IBBE only when the card has a breakdown: without it the list (and the emitted header) is the one of cards that never had it."""
+def temperature(opt):
+    """--temp in C (default 27); FAIL when it is not a temperature."""
+    t = opt.get('--temp')
+    try: c = 27.0 if t in (None, '') else float(t)
+    except ValueError: c = math.nan
+    if not (math.isfinite(c) and c > -273.15): sys.exit(f'FAIL --temp must be a finite number in C (> -273.15), got {t!r}')
+    return c
+
+
+def diode_params(p, temp_c=27.0):
+    """numbers of a kind 0 device at temp_c, in the kT/q of 27 C the runtime uses."""
+    import dk_engine as dk
+    is_, n = dk.diode_is_at(p['IS'], p['N'], temp_c, p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
+    return [is_, n, p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), (p.get('NBV') or 0.0) * (dk.vt_at(temp_c) / dk.VT_27)]
+
+
+def bjt_params(p, temp_c=27.0):
+    """numbers of a kind 1 device at temp_c, in the kT/q of 27 C the runtime uses. VBBE NBBE IBBE only when the card has a breakdown: without it the list (and the emitted header) is the one of cards that never had it."""
+    import dk_engine as dk
+    p = dk.bjt_at(p, temp_c); r = dk.vt_at(temp_c) / dk.VT_27; p = {**p, **{k: p[k] * r for k in ('NF', 'NR', 'NE', 'NC', 'NBBE')}}
     return [p[k] for k in ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE') + (('VBBE', 'NBBE', 'IBBE') if p['VBBE'] > 0 else ())]
 
 
@@ -114,7 +132,7 @@ def pots_live(name, pots):
     """above kMaxSmwPots (templates/dk_rt/02_model_core.h) setPotsRt keeps the old value: the knobs of the plugin would stand still"""
     if len(pots) > 32: sys.exit(f'FAIL {len(pots)} pot elements in config {name}: the runtime keeps 32 live, the knobs would stand still. Lock those that are no knob of the product (`100k@0.3`)')
 
-def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0, temp_c=27.0):
+def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0, temp_c=None):
     import numpy as np, dk_engine as dk
     m = S['m']; model = S['model']
     tri = lambda Mx: [(i, j, float(Mx[i, j])) for i, j in zip(*np.nonzero(Mx))]
@@ -135,13 +153,11 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0, t
         tot = check_sync.si(rows[base][1].split('@')[0])
         pots.append((ia, ib, tot, 1 if e[1].endswith('.HI') else 0, groups.index(grp)))
     pots_live(name, pots)
-    devs = []; dev_mask = 0
+    temp_c = S['model'].temp_c if temp_c is None else temp_c; devs = []; dev_mask = 0
     for dv in S['devs']:
         p = dv['p']
-        if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p)
-        elif dv['kind'] == 'D':
-            is_eff, n_eff = dk.diode_is_at(p['IS'], p['N'], temp_c, p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
-            kind, pv = 0, [is_eff, n_eff, p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
+        if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p, temp_c)
+        elif dv['kind'] == 'D': kind, pv = 0, diode_params(p, temp_c)
         elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
         elif dv['kind'] == 'M': kind, pv = 11, mosfet_params(p)
         elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')]

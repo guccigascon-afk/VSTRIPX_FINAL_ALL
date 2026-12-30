@@ -163,8 +163,8 @@ def _run_step(cmd, timeout, **kw):
 def emit_cmd(gmk, net, opt, d, step_timeout=None):
     t = _resolve_step_timeout(opt.get('--step-timeout') if step_timeout is None else step_timeout)
     c = [sys.executable, gmk, 'dk', 'emit', net, '--models', opt['--models'], '--in', opt['--in'], '--out', opt['--out'], '--gnd', opt['--gnd'], '--config', 'MAIN=' + opt['--set'], '--name', 'orc', '--outdir', d]
-    for k in ('--map', '--load', '--board', '--rs', '--close', '--core', '--fit', '--linearize'):
-        if opt.get(k) and opt[k] not in ('0', 'on'): c += [k, opt[k]]
+    for k in ('--map', '--load', '--board', '--rs', '--close', '--core', '--fit', '--linearize', '--temp'):
+        if opt.get(k) and opt[k] not in (('27',) if k == '--temp' else ('0', 'on')): c += [k, opt[k]]
     return _run_step(c, t, capture_output=True, text=True, encoding='utf-8', errors='replace')
 
 def _stuck_part(net, opt, fs8, line):
@@ -281,7 +281,7 @@ def _save_path(a):
     cfgs = {n.strip(): txt({**kv(val('--set')), **kv(st)}) for n, _, st in (c.partition('=') for c in val('--config').split(';') if c.strip())}
     if len(cfgs) < 2: cfgs = {'': next(iter(cfgs.values()), txt(kv(val('--set'))))}      # one --config is measured as a --set
     net = next((x for x in a if x.endswith('.net')), 'x'); safe = lambda s: re.sub(r'[^\w.-]+', '-', s.replace('+', 'p'))
-    key = [rel_or_abs(net, '.').replace('\\', '/'), *map(val, ('--board', '--in', '--out', '--load', '--close')), num(val('--rs') or '0'), *(f'{n}={st}' for n, st in sorted(cfgs.items()))]
+    key = [rel_or_abs(net, '.').replace('\\', '/'), *map(val, ('--board', '--in', '--out', '--load', '--close')), num(val('--rs') or '0'), *([f'temp {val("--temp")}'] if val('--temp') not in (None, '', '27') else []), *(f'{n}={st}' for n, st in sorted(cfgs.items()))]
     tag = [safe(x) for x in (os.path.splitext(os.path.basename(net))[0], val('--board'), val('--in'), val('--out'), '-'.join(sorted(cfgs)) or cfgs.get('', ''))]
     return os.path.join('evidence', '_'.join(['os_pick', *(x for x in tag if x and len(x) <= 60), hashlib.sha256('\n'.join(key).encode()).hexdigest()[:8]]) + '.txt')
 
@@ -430,7 +430,7 @@ def _os_pick_configs(argv, opt, cfgs, auto):
     ckpt_key = hashlib.sha256('\n'.join([
         str(opt.get('net', '')), _net_sha, str(opt.get('--os-list', '')),
         str(opt.get('--linearize', '')), str(opt.get('--levels', '')), str(opt.get('--dbfs', '')),
-        str(opt.get('--input-gain', '')), str(opt.get('--models', '')),
+        str(opt.get('--input-gain', '')), str(opt.get('--models', '')), *([f'temp {opt["--temp"]}'] if opt.get('--temp', '27') != '27' else []),
         *(f'{n}={st}' for n, _, st in cfgs)
     ]).encode('utf-8')).hexdigest()[:16]
     completed = _ckpt_load(ckpt_path, ckpt_key)
@@ -528,7 +528,7 @@ def _print_cmd(argv, net):
     print(f'# gmk {VERSION} os-pick | netlist {net} sha256 {sha(net, 8)}')      # the release gate ties this result to the locked netlist
 
 def _os_pick(a, memo=None):
-    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--config "A=SET;B=SET"] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--dbfs -18,0 | --levels dBu,..] [--input-gain 0] [--params JSON] [--linearize REF,..] [--os-list 2,4,8] [--inner-steps 0..8] [--nmr-limit 0] [--step-timeout SEC] [--checkpoint FILE] [--strict] [--no-auto] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
+    """gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S] [--config "A=SET;B=SET"] [--gnd 0V,GND] [--board B] [--load L] [--rs R] [--temp C] [--dbfs -18,0 | --levels dBu,..] [--input-gain 0] [--params JSON] [--linearize REF,..] [--os-list 2,4,8] [--inner-steps 0..8] [--nmr-limit 0] [--step-timeout SEC] [--checkpoint FILE] [--strict] [--no-auto] [--wav DIR] [--save FILE] [--vfs-in 1 --vfs-out 1] [--dsp dsp]
     gmk.py os-pick --cpu-only --dsp dsp      only the CPU of the product (20 s)
     For each OS, lowest first: dk bridge into a copy of VDL_COMP_DSP_Base, render 6 signals (3 tones 1245/2637/6007 Hz, sawtooth lead, cymbal noise, full mix, solo high note) per level
     through the product Engine, compare with the 16x Oracle, report NMR (dB, <= limit = pass) and CPU (% of one core, stereo 48 kHz). Stops at the first OS that passes: the lightest one.
@@ -552,7 +552,7 @@ def _os_pick(a, memo=None):
     from gmk.audit import bridge_vfs, params_json, pots_not_set
     ORACLE_OS = 16                          # 0.16.25: an 8x reference has the alias of an 8x product, so 8x could never fail
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None, '--out': None, '--levels': None, '--dbfs': None, '--input-gain': '0',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--inner-steps': '0', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None, '--config': None, '--decisions': None, '--step-timeout': None, '--checkpoint': None}      # memo: the Oracle, verdicts and part search of one config of --config, kept between its runs
+           '--rs': '0', '--temp': '27', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--table': '', '--inner-steps': '0', '--params': '{}', '--os-list': '2,4,8', '--nmr-limit': '0', '--base': None, '--f': '1000', '--wav': None, '--save': None, '--vfs-in': '1', '--vfs-out': '1', '--dsp': None, '--config': None, '--decisions': None, '--step-timeout': None, '--checkpoint': None}      # memo: the Oracle, verdicts and part search of one config of --config, kept between its runs
     argv0 = list(a)
     for k in opt:
         eq = [idx for idx, tok in enumerate(a) if tok.startswith(k + '=')]
@@ -603,8 +603,8 @@ def _os_pick(a, memo=None):
     pots = pots_not_set(net, opt['--board'], '')
     posn = _knob_positions(opt['--set'], pots)
     hot = memo is not None or vfs_advice(net, opt, [posn], argv0)
-    for k in ('--map', '--load', '--board', '--rs', '--close'):
-        if opt[k] and opt[k] != '0': nl += [k, opt[k]]
+    for k in ('--map', '--load', '--board', '--rs', '--close', '--temp'):
+        if opt[k] and opt[k] != ('27' if k == '--temp' else '0'): nl += [k, opt[k]]
     refs = {} if memo is None else memo.setdefault('refs', {}); fresh = not refs
     if fresh:
         from gmk.dk import dk_setup
