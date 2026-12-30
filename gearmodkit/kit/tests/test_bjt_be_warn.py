@@ -16,9 +16,13 @@ def chk(n, ok, extra=''):
 NET = ('.section MAIN 1\nC1 C 1u 1=IN 2=A\nR0 R 2k2 1=A 2=B\nR1 R 200k 1=VCC 2=B\nR2 R 33k 1=B 2=0V\nR3 R 6k8 1=VCC 2=C\nR4 R 1k 1=E 2=0V\n'
        'C2 C 47u 1=E 2=0V\nR5 R 1k 1=C 2=OUT\nR6 R 100k 1=OUT 2=0V\nQ1 %s QT B=B C=C E=E\n')
 for pol, typ, v in (('N', 'NPN', 24), ('P', 'PNP', -24)):
-    open(P(pol + '.net'), 'w').write(NET % typ); open(P(pol + '.tsv'), 'w').write(f'VCC\t-\tfixture rail\thãng\t{v}\n')
+    with open(P(pol + '.net'), 'w') as f:
+        f.write(NET % typ)
+    with open(P(pol + '.tsv'), 'w') as f:
+        f.write(f'VCC\t-\tfixture rail\thãng\t{v}\n')
     for tag, x in (('off', ''), ('bd', ' VBBE=6 NBBE=1.5 IBBE=1e-5')):
-        open(P(pol + tag + '.lib'), 'w').write(f'* gmk: UNVERIFIED src=KIT1\n.MODEL QT {typ} (IS=1.6e-14 BF=509 VAF=66 IKF=0.086 RB=360 RE=0.64{x})\n')
+        with open(P(pol + tag + '.lib'), 'w') as f:
+            f.write(f'* gmk: UNVERIFIED src=KIT1\n.MODEL QT {typ} (IS=1.6e-14 BF=509 VAF=66 IKF=0.086 RB=360 RE=0.64{x})\n')
 
 
 def warn(mode, pol, tag, *x, net=None):

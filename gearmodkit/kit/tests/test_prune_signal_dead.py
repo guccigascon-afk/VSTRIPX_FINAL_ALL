@@ -37,10 +37,13 @@ def main():
     try:
         netp = os.path.join(td, "test.net")
         libp = os.path.join(td, "models.lib")
-        open(netp, "w", encoding="utf-8").write(NET)
+        with open(netp, "w", encoding="utf-8") as f:
+            f.write(NET)
         mapp = os.path.join(td, "map.tsv")
-        open(mapp, "w", encoding="utf-8").write("# name\texpr\tsource\tstatus\tvalue\nVP\t-\tunit-test\tfixed\t24\n")
-        open(libp, "w", encoding="utf-8").write(LIB)
+        with open(mapp, "w", encoding="utf-8") as f:
+            f.write("# name\texpr\tsource\tstatus\tvalue\nVP\t-\tunit-test\tfixed\t24\n")
+        with open(libp, "w", encoding="utf-8") as f:
+            f.write(LIB)
         opt = {
             '--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': mapp,
             '--models': libp, '--load': '', '--in': 'IN', '--out': 'OUT', '--f': '1000',
