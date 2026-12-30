@@ -227,7 +227,7 @@ public:
 #endif
         vprev = vdc; vpp = vdc; pinOk = false; errEx = errTan = 0.0;
         for (size_t i = 0; i < dev.size(); ++i)
-            for (int j = 0; j < 17; ++j) dev[i].p[j] = devdc[i].p[j];
+            std::copy(std::begin(devdc[i].p), std::end(devdc[i].p), std::begin(dev[i].p));
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
         luValid = false; wiOk = false; jfOk = false; curOk = false;
         keepWait = 0; keepBack = 1; keepHits = 0;
@@ -489,7 +489,7 @@ public:
             sOk &= std::isfinite(sn) && std::fabs(sn) < 1e7;
         }
         if (sOk) {
-            std::swap(s, s2);
+            std::swap(s, s2); advanceDevices();
             return y;
         }
         ++fails;
@@ -533,7 +533,7 @@ public:
             const double yMax = ch.nv > 0 ? 1e6 : HUGE_VAL, sMax = ch.nv > 0 ? 1e7 : HUGE_VAL;     // same limits as mono: processFullNewton (nv > 0), isfinite only (nv == 0)
             bool ok = std::fabs(y) < yMax;                                                         // false for NaN and Inf too
             for (int i = 0; ok && i < ch.ns; ++i) ok = std::fabs(ch.s2[i]) < sMax;
-            if (ok) std::swap(ch.s, ch.s2);
+            if (ok) { std::swap(ch.s, ch.s2); ch.advanceDevices(); }
             else { ++ch.fails; y = 0.0; }
         };
         if (tblOn && R.tblOn && c == R.c && tblK == R.tblK && tblR == R.tblR && tblN == R.tblN && ns == R.ns && tblN1 <= kMaxTblN1 && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && tblPotGrp == R.tblPotGrp) {
@@ -709,7 +709,6 @@ private:
         }
 #endif
         solvePorts();
-        advanceDevices();
     }
     void solvePorts() noexcept {
         // 0.16.25: first guess of the sample. Extrapolation of the last 3 solutions is free and exact enough on slow signals. When it is not (fast or clipped
@@ -755,7 +754,9 @@ private:
         if (tang) errTan += 0.25 * (eT + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;      // an unused guess is tried again after a while
         if (!curOk) eval(v.data(), cur.data(), nullptr);
     }
-    void advanceDevices() noexcept {                                       // device memory, once per sample
+    // Device memory (core with HYST, opto cell) is state like s: call this only where s and s2 swap, so a refused sample moves neither. A new device with memory
+    // keeps it in Dev::p and steps it here; resetStatesToDC() restores all of Dev::p.
+    void advanceDevices() noexcept {
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)

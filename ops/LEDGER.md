@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-29T23:29Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `c55d098d040d3e3efd048bdfdbcc5f04624b5b5e` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T00:41Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `7c304c4ac526efa62741d7a3be4130281fbf491a` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -77,6 +77,9 @@
 | `#164` | `8f6248b7` | fix(rd/ec6): pass argv=[sys.argv[0]] to unittest.main in test_ec6_dossier.py (W15-T1) | Auto-synced on merge |
 | `#165` | `7f03c420` | feat(kit/models): promote verified W8/W9/W11 rd/ SPICE models into audio_promoted_rd.lib (W15-T2) | Auto-synced on merge |
 | `#159` | `c55d098d` | kit(W14-T1): primary LICENSE audit ledger (LICENSES.tsv), tools.tsv sync & gmk doctor --arsenal | Auto-synced on merge |
+| `#166` | `45c2416d` | fix(dk-rt): a refused sample no longer moves device memory (AG-P3) | Auto-synced on merge |
+| `#168` | `9c39489c` | fix(kit/sources): close 35 bare open() handles + ResourceWarning hygiene test (W15-T3) | Auto-synced on merge |
+| `#169` | `4d28cbc4` | test(kit): extend AST contract & bare-open ratchet gates to kit/ + rd/ (W16-T2) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
