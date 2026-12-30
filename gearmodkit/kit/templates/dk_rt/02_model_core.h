@@ -164,7 +164,7 @@ public:
                 revOvb[k + 1] = d.c[7];
             }
         }
-        tkp.setup(dev, curv, nv);
+        tkp.setup(dev, curv, nv); vecSetup();
         Jlu.assign(nv * nv, 0); invd.assign(nv, 0); jpiv.assign(nv, 0); luValid = false;
         G.assign(M * M, 0); Cd.assign(M * M, 0); A.assign(M * M, 0); X.assign(M * nr, 0); piv.assign(M, 0); eqr.assign(M, 1.0); eqc.assign(M, 1.0); refr.assign(M, 0.0); refx.assign(M, 0.0);
         Um.assign(M * ns, 0); Qm.assign(ns * M, 0); NvM.assign(nv * M, 0); NiM.assign(M * nv, 0); bu.assign(M, 0); bdc.assign(M, 0); bec.assign(M, 0); dd.assign(M, 0);
@@ -233,6 +233,7 @@ public:
         for (int k = 0; k < kMaxCore; ++k) xPrev[k] = 0.0;
         luValid = false; wiOk = false; jfOk = false; curOk = false;
         ordOk = false;                                                         // the same output after every reset, to the bit
+        vecDrop();
         keepWait = 0; keepBack = 1; keepHits = 0;
         if (tblOn) tblInit();
     }
@@ -483,6 +484,9 @@ public:
 
     double processFullNewton(double u) noexcept {
         { double yl, yr; if (!hasEc && tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
+#ifdef GMK_VEC_NEWTON
+        if (vec.on && !hasEc && ns < 32) return vecProcess(u);
+#endif
         gemv(PU.data(), nv, ns, s.data(), gtmp.data(), hasAvx2);
         for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + (hasEc ? Pec[q] * ecVal : 0.0) + gtmp[q];
         solveNonlinearStep();
@@ -726,6 +730,9 @@ private:
             ++blkFallbacks; blkLive = false; luValid = false; pinOk = false;     // dense solver for this sample, from the last solution
         }
 #endif
+#ifdef GMK_VEC_NEWTON
+        if (vec.on && vecStep()) return;
+#endif
         solvePorts();
     }
     void solvePorts() noexcept {
@@ -848,9 +855,12 @@ private:
         for (int i = 0; i < nv; ++i) ordPos[at[i]] = i;
         for (int l = 0; l < nv; ++l) for (int i = 0; i < nv; ++i) KmP[l * 16 + i] = KmT[l * 16 + at[i]];
         ordOk = true;
+#ifdef GMK_VEC_NEWTON
+        vec.ordered = false;
+#endif
     }
     inline void syncKmT() noexcept {
-        hasKmT20 = false; ordOk = false;
+        hasKmT20 = false; ordOk = false; vecDrop();
         if (hasAvx2 && nv >= 17 && nv <= 20 && (int)Km.size() >= nv * nv) {
             std::memset(KmT20, 0, sizeof(KmT20));
             for (int l = 0; l < nv; ++l)
@@ -875,18 +885,22 @@ private:
                     for (int q = nv; q < ((nv + 3) & ~3); ++q) colP[q] = 0.0;
                 }
             }
+            const bool yRow = ns < 32 && (int)DU.size() >= ns && (int)DN.size() >= nv;                      // row ns: the output (vecPre, vecPost)
             if ((int)Su.size() >= ns && (int)Sdc.size() >= ns && (int)SU.size() >= ns * ns && (int)SN.size() >= ns * nv) {
                 std::memset(SuP, 0, sizeof(SuP)); std::memset(SdcP, 0, sizeof(SdcP));
                 for (int i = 0; i < ns; ++i) { SuP[i] = Su[i]; SdcP[i] = Sdc[i]; }
+                if (yRow) { SuP[ns] = Du; SdcP[ns] = Ddc; }
                 for (int j = 0; j < ns; ++j) {
                     double* colS = SUT + (size_t)j * 32;
                     for (int i = 0; i < ns; ++i) colS[i] = SU[(size_t)i * ns + j];
-                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colS[i] = 0.0;
+                    for (int i = ns; i < 32; ++i) colS[i] = 0.0;
+                    if (yRow) colS[ns] = DU[(size_t)j];
                 }
                 for (int q = 0; q < nv; ++q) {
                     double* colN = SNT + (size_t)q * 32;
                     for (int i = 0; i < ns; ++i) colN[i] = SN[(size_t)i * nv + q];
-                    for (int i = ns; i < ((ns + 3) & ~3); ++i) colN[i] = 0.0;
+                    for (int i = ns; i < 32; ++i) colN[i] = 0.0;
+                    if (yRow) colN[ns] = DN[(size_t)q];
                 }
             }
         }
@@ -904,7 +918,7 @@ private:
         }
     }
 #else
-    inline void syncKmT() noexcept {}
+    inline void syncKmT() noexcept { vecDrop(); }
     inline void syncWiT() noexcept {}
 #endif
     TubePair tkp; unsigned tkGen = 1, tkMat = 1;                   // stereo tube kernel; generations of the voltages and of the matrices
