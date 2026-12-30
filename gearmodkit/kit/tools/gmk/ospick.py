@@ -532,6 +532,7 @@ def _os_pick(a, memo=None):
     gmk.py os-pick --cpu-only --dsp dsp      only the CPU of the product (20 s)
     For each OS, lowest first: dk bridge into a copy of VDL_COMP_DSP_Base, render 6 signals (3 tones 1245/2637/6007 Hz, sawtooth lead, cymbal noise, full mix, solo high note) per level
     through the product Engine, compare with the 16x Oracle, report NMR (dB, <= limit = pass) and CPU (% of one core, stereo 48 kHz). Stops at the first OS that passes: the lightest one.
+    --os-list 4,6,8: also tries 6x (a 3x step after the runtime's 2x: a quarter fewer solves than 8x, same latency). Worth it when 4x fails by a few dB and 8x passes with room.
     --levels: give the level the gear works at AND the hottest level a user will push it to; the pick is only valid up to there.
     --strict: also one lone sine (5 kHz, 9+11 kHz) at the same levels. Nothing masks the alias of a lone sine, so this asks more OS than music needs: for test-tone or mastering gear.
     Then (0.16.27) it finds by itself which transistors/diodes/tubes nobody hears as nonlinear, up to +6 dBFS into the plugin, and prints them as --linearize: pass that to
