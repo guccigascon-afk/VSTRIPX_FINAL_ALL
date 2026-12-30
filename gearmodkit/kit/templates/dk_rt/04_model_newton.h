@@ -580,6 +580,10 @@
                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
                 continue;
             }
+            if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (d.kind == 12) {
+                const ChanPoint o = chanAt(d, p[9] + vv[k]); i[k] = o.i - p[10] - vv[k] / p[8]; if (Jo) Jo[k * nv + k] = o.g - 1.0 / p[8];
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 0)) != 0) if (d.kind == 0) {
                 double vt = p[1] * VT, e = expCutoff(vv[k] / vt);
                 double ik = p[0] * (e - 1.0) + g * vv[k], gk = p[0] * e / vt + g;
@@ -856,6 +860,7 @@
         for (auto& d : dev) {
             const double* p = d.p; int k = d.k;
             if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (d.kind == 2) continue;
+            if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (d.kind == 12) continue;
             if constexpr ((GMK_DEV_MASK & (1u << 0)) != 0) if (d.kind == 0) {
                 double vt = p[1] * VT, a = vnew[k];
                 double vn_ = pnjlim(a, vold[k], vt, vcrit[k]);
@@ -1275,10 +1280,11 @@
     }
 
     void swapDynWithDc() noexcept {
-        if constexpr ((GMK_DEV_MASK & ((1u << 2) | (1u << 6))) != 0) {
+        if constexpr ((GMK_DEV_MASK & ((1u << 2) | (1u << 6) | (1u << 12))) != 0) {
             if (devdc.size() != dev.size()) return;
             for (size_t i = 0; i < dev.size(); ++i) {
                 if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (dev[i].kind == 2) std::swap(dev[i].p[4], devdc[i].p[4]);
+                if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (dev[i].kind == 12) std::swap_ranges(dev[i].p + kChanMem, dev[i].p + kChanMem + kChanMemN, devdc[i].p + kChanMem);
                 if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) { std::swap(dev[i].p[10], devdc[i].p[10]); std::swap(dev[i].p[14], devdc[i].p[14]); }
             }
         }
@@ -1733,7 +1739,7 @@
 
     bool dc() {
         ++dcCalls;
-        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } }
+        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } if (d.kind == 12) chanBias(d, 0.0); }
         rebuild(0.0); luValid = false;
         std::fill(v.begin(), v.end(), 0.0);
         bool ok = nv == 0;
@@ -1766,9 +1772,9 @@
         }
         ok &= settled;
         for (int i = 0; i < M; ++i) { double acc = X[i * nr + 1]; for (int q = 0; q < nv; ++q) acc -= X[i * nr + 2 + ns + q] * cur[q]; xdc[i] = acc; }
-        for (auto& d : dev) if (d.kind == 2) {
+        for (auto& d : dev) if (d.kind == 2 || d.kind == 12) {
             double im = 0; for (size_t j = 0; j < d.wpos.size(); ++j) im += d.wratio[j] * xdc[d.wpos[j]];
-            d.p[2] = d.p[1] * im;
+            if (d.kind == 12) chanBias(d, im); else d.p[2] = d.p[1] * im;
         }
         vdc = v; vprev = v; vpp = v; pinOk = false;
         rebuild(2 * fs); luValid = false; fails = 0; samples = 0; iters = 0; maxit = 0;

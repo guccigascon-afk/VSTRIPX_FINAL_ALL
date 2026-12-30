@@ -2,7 +2,7 @@
 """Pure unittest TDD suite for Wave 3 C++ runtime (dk_rt/*.h, gmk_dk_runtime.h, PluginProcessor.cpp).
 
 Covers:
-  - GMK_DEV_MASK == 0xFFFu and global VT untouched
+  - GMK_DEV_MASK == 0x1FFFu and global VT untouched
   - MOSFET kind == 11 (NMOS / PMOS): cutoff, triode, saturation, vds < 0 symmetry + body diode,
     analytical Jacobian vs central finite difference, safe pnjlim limit(), end-to-end MNA & stereo
   - Vari-Mu guard in evalTubesIL (d.p[10] > 0 && d.p[11] > 0)
@@ -119,7 +119,7 @@ static gmkdk::Config makeMosfetCfg(const char* name, double kp, double vto, doub
 }
 
 static void testMaskAndVT() {
-    check(GMK_DEV_MASK == 0xFFFu, "GMK_DEV_MASK must be 0xFFFu");
+    check(GMK_DEV_MASK == 0x1FFFu, "GMK_DEV_MASK must be 0x1FFFu");
     constexpr double expectedVT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
     check(gmkdk::VT == expectedVT, "global VT must remain unchanged");
 }
@@ -569,7 +569,7 @@ class TestM3aCppRt(unittest.TestCase):
             lines,
             'global VT must not be modified',
         )
-        self.assertEqual(lines[24], '#define GMK_DEV_MASK 0xFFFu')
+        self.assertEqual(lines[24], '#define GMK_DEV_MASK 0x1FFFu')
 
     def test_plugin_processor_sc_guards(self):
         with open(PLUGIN_PROC, 'r', encoding='utf-8') as f:

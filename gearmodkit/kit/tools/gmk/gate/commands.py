@@ -15,12 +15,12 @@ from gmk.gate.approvals import (
     _pfloat, _has_valid_accept, _inside, _load_approvals, _is_externally_approved, _is_partitioned_dsp, _generated_dk_headers, accept_lines, strip_fences,
 )
 from gmk.gate.validators import (
-    CPU_FAIL, cpu_report, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, hph_files, vst3_sha, audit4b_coverage, release_verdict_bad,
+    CPU_FAIL, cpu_report, _validate_verify_cpp, _validate_audit4b, _validate_cpu, _validate_pluginval, _validate_hph, hph_files, vst3_sha, audit4b_coverage, has_core_curve, release_verdict_bad,
 )
 from gmk.gate.bridge_gate import _regen_generated, _release_stages, _bridge_gate, _constant_product, superseded_lines
 from gmk.gate.wrapper_gate import wrapper_lines
 
-XFMR_FIT = re.compile(r'\w+_(LM|SAT|K|C)')                 # transformer constants that a curve or a measurement decides
+XFMR_FIT = re.compile(r'\w+_(LM|SAT|BS|BR|HC|K|C)')                 # transformer constants that a curve or a measurement decides
 BOUND_TXT = re.compile(r"\b(?:at (?:least|most)|min(?:\.|imum)?(?!\w)|max(?:\.|imum)?(?!\w)|or more|no less than|(?:no more than|less than|under|below)\s*[\d.,]+\s*%\s*(?:THD|distortion|méo)|(?:THD|distortion)\s*(?:no more than|less than|under|below)\s*[\d.,]+\s*%|toi (?:thieu|da))|tối (?:thiểu|đa)|ít nhất|(?:(?<![-=<>])[<>]=?|[≤≥])\s*[\d.,]+(?!\s*%(?!\s*(?:THD|distortion|méo))|[\d.,])|(?:\+/-|±)\s*[\d.]+\s*dB", re.I)      # a percentage counts only as distortion: "halves within ≤3 %" is a measurement
 
 
@@ -372,7 +372,7 @@ def _cmd_check(a):
         if any(re.fullmatch(r'audit4b[\w.-]*\.(?:txt|log|csv|json|md)', os.path.basename(t), re.I)
                and os.path.isfile(os.path.join(root, t)) and os.path.getsize(os.path.join(root, t)) > 0 for t in seen):
             rows_a, _e = audit_netlist.read(netp); gb_a = set(cfg.get('board') or []); rows_a = {ref: (typ, val) for (b_, ref), (typ, val, _p) in rows_a.items() if not gb_a or b_ in gb_a}
-            core_ = [ref for ref in rows_a if any(re.search(rf'^{re.escape(ref)}_SAT\t', read_text(m), re.M) for m in maps if os.path.isfile(m))]
+            core_ = [ref for ref in rows_a if any(has_core_curve(ref, read_text(m)) for m in maps if os.path.isfile(m))]
             for em in audit4b_coverage(a4b_bodies, rows_a, core_, _constant_product(root, cfg, latest_sha, text)): line('release', f'FAIL {em}', False)
         for t_ in sorted(seen):      # 0.16.2: cited negative-control / audit-diff evidence is read, not just checked for existence
             fp_ = os.path.join(root, t_); bn_ = os.path.basename(t_)

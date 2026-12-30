@@ -84,7 +84,7 @@ public:
 private:
     static constexpr int kTaps = 12, kHalf = kTaps / 2;
     static constexpr double kRoot2 = 1.41421356237309504880, kGamma = 2.0 - kRoot2, kR = (kRoot2 / 4) / (kGamma / 2);      // kR: weight of q' of the first two stages over that of the third
-    struct Leaf { Model* m; std::vector<double> s0, d0, mem, mem0, mem2, mem20; const double* at; };      // one circuit of a chain; s0, d0 = K q + q' and q' at the start of the step
+    struct Leaf { Model* m; std::vector<double> s0, d0, mem, mem0, mem2, mem20, chan0; const double* at; };      // one circuit of a chain; s0, d0 = K q + q' and q' at the start of the step
     int n = 0, pos = 0; bool lost = false;
     std::vector<Leaf> leaf;
     double at[2 * kMaxSteps + 1]{}, w0[2 * kMaxSteps + 1]{}, w1[2 * kMaxSteps + 1]{}, tap[2 * kMaxSteps + 1][kTaps]{};
@@ -92,7 +92,7 @@ private:
 
     static double bessel0(double z) noexcept { double t = 1.0, s = 1.0; for (int k = 1; k < 40; ++k) { t *= (z / (2 * k)) * (z / (2 * k)); s += t; } return s; }
     double meanGain(double w) const noexcept { double g = 0.0; for (int i = 0; i <= 2 * n; ++i) g += w0[i] * std::cos(w * at[i]) + w1[i] * std::cos(w * (1 - at[i])); return g; }
-    void addLeaf(Model& m) { const size_t k = size_t(m.ns), d = m.dev.size(); leaf.push_back({&m, std::vector<double>(k), std::vector<double>(k), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), nullptr}); }
+    void addLeaf(Model& m) { const size_t k = size_t(m.ns), d = m.dev.size(); leaf.push_back({&m, std::vector<double>(k), std::vector<double>(k), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d * size_t(kChanMemN)), nullptr}); }
     static double* memory(Dev& d) noexcept { return d.kind == 6 ? &d.p[10] : d.kind == 2 && d.p[3] > 0.0 ? &d.p[4] : nullptr; }      // devices with a clock of their own: opto cell, core with HYST
     static double* memory2(Dev& d) noexcept { return d.kind == 6 && d.p[13] > 0.0 ? &d.p[14] : nullptr; }                             // secondary opto cell (VTL5C2 dual-tau)
     void push(double u) noexcept { x[pos] = x[pos + kTaps] = u; pos = pos + 1 == kTaps ? 0 : pos + 1; }
@@ -110,6 +110,7 @@ private:
                 for (size_t a = 0; a < m.dev.size(); ++a) {
                     if (const double* q = memory(m.dev[a])) l.mem0[a] = *q;
                     if (const double* q = memory2(m.dev[a])) l.mem20[a] = *q;
+                    if (m.dev[a].kind == 12) std::copy_n(m.dev[a].p + kChanMem, kChanMemN, &l.chan0[a * size_t(kChanMemN)]);      // no clock of its own: it follows the flux, so only a lost step touches it
                 }
             } else {                                                  // stage 2: BDF2 to the end of the step
                 if (!lost) for (size_t a = 0; a < k; ++a) m.s[a] = l.s0[a] - l.d0[a] + kR * (l.d0[a] + 0.5 * (m.s[a] - m.s2[a]));
@@ -131,6 +132,7 @@ private:
             for (size_t a = 0; a < m.dev.size(); ++a) {
                 if (double* q = memory(m.dev[a])) *q = lost ? l.mem0[a] : l.mem[a] + (1 - kGamma) / kGamma * (*q - l.mem[a]);       // the Model's clock ran gamma x step; this stage is (1 - gamma) x step long
                 if (double* q = memory2(m.dev[a])) *q = lost ? l.mem20[a] : l.mem2[a] + (1 - kGamma) / kGamma * (*q - l.mem2[a]);
+                if (lost && m.dev[a].kind == 12) std::copy_n(&l.chan0[a * size_t(kChanMemN)], kChanMemN, m.dev[a].p + kChanMem);
             }
         }
     }

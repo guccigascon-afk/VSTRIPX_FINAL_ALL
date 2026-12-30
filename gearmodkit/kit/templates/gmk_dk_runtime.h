@@ -293,7 +293,7 @@ HWY_AFTER_NAMESPACE();
 #define GMK_DK_STEP_TOL 1e-7
 #endif
 #ifndef GMK_DEV_MASK
-#define GMK_DEV_MASK 0xFFFu
+#define GMK_DEV_MASK 0x1FFFu
 #endif
 #ifndef GMK_DK_PORT_BLOCKS
 #define GMK_DK_PORT_BLOCKS 1
@@ -363,9 +363,9 @@ namespace gmkdk {
 struct Trip { int r, c; double v; };
 struct Pot { int a, b; double tot; int hi; int group; };            // R = tot*x (hi=0) or tot*(1-x) (hi=1), min 1 mOhm
 struct Dev {
-    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode, 11 MOSFET
+    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode, 11 MOSFET, 12 Chan core
     int k;         // first port index
-    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | MOSFET: KP VTO LAMBDA IS_BD N_BD | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opto: IS_LED N_LED R_LED I_REF R_DARK R_ON GAMMA TAU_A TAU_R R_MIN U_CELL TAU_A2 TAU_R2 W2 U_CELL2 | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
+    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | Chan core: BS BR HC AREA LPATH LGAP TURNS KMIN LM, then its memory, p[9..16]: L0 I0 x_turn h_turn x h B dir | JFET: VTO BETA LAMBDA IS N RD RS | MOSFET: KP VTO LAMBDA IS_BD N_BD | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opto: IS_LED N_LED R_LED I_REF R_DARK R_ON GAMMA TAU_A TAU_R R_MIN U_CELL TAU_A2 TAU_R2 W2 U_CELL2 | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[13] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR, 1/(NBBE*VT), vbe where the breakdown starts, its pnjlim vcrit), filled in Model::prepare; not emitted
 };
@@ -487,6 +487,61 @@ inline double fastTanh(double x) noexcept {
     return std::copysign(t, x);
 }
 #endif
+
+// Chan core (kind 12). Major loop of Chan et al., IEEE Trans. CAD 10(4), 1991: B = BS x / (|x| + a) + mu0 H, x = H -+ HC, a = HC (BS / BR - 1). Minor loops are this kit's own rule, not the
+// paper's: x = H - h, and after a turn h goes from its value there to +-HC as 1 / (1 + KMIN |m - m_turn|)^2 (m = x / (|x| + a)). Only the last turn is remembered.
+// Winding: B = lam / (TURNS AREA), i = (H LPATH + B LGAP / mu0) / TURNS. The Model's linear LM stays in the matrices, so the device current is i(L0 + v) - I0 - v / LM.
+// chanAt() changes nothing (Newton calls it as often as it likes); chanCommit() moves the memory, once per accepted sample.
+constexpr double MU0 = 1.2566370614359172953850573533118e-6;
+constexpr int kChanMem = 9, kChanMemN = 8;                          // first number of the memory in Dev::p, and how many
+struct ChanPoint { double i, g, x, h, B, xt, ht, dir; };            // current, di/dlam, field less offset, offset, flux density; the turn this point's branch starts from
+inline void chanDerive(Dev& d) noexcept {
+    const double* p = d.p;
+    d.c[0] = p[2] * (p[0] / p[1] - 1.0); d.c[1] = 1.0 / (p[6] * p[3]); d.c[2] = p[4] / p[6]; d.c[3] = p[5] / (MU0 * p[6]);
+}
+inline double chanAnhyst(double B, double bs, double a) noexcept {  // x of BS x / (|x| + a) + mu0 x = B, without cancellation
+    const double b = std::fabs(B), q = bs + MU0 * a - b, r = std::sqrt(q * q + 4.0 * MU0 * a * b);
+    return std::copysign(q >= 0.0 ? 2.0 * a * b / (q + r) : (r - q) / (2.0 * MU0), B);
+}
+inline ChanPoint chanAt(const Dev& d, double lam) noexcept {
+    const double* p = d.p; const double bs = p[0], hc = p[2], k = p[7], a = d.c[0], B = lam * d.c[1];
+    ChanPoint o{0, 0, 0, 0, B, p[11], p[12], B >= p[15] ? 1.0 : -1.0};
+    if (!(std::fabs(B) < 1e60)) { o.g = d.c[1] * (d.c[2] / MU0 + d.c[3]); o.i = o.g * lam; return o; }       // a wild Newton point: air. NaN stays NaN, the solver refuses it
+    if (p[16] != 0.0 && (B == p[15] || o.dir == p[16])) o.dir = p[16]; else if (p[16] != 0.0) { o.xt = p[13]; o.ht = p[14]; }
+    const double mt = o.xt / (std::fabs(o.xt) + a), span = o.dir * hc - o.ht;
+    double lo = chanAnhyst(B - MU0 * hc, bs, a), hi = chanAnhyst(B + MU0 * hc, bs, a), x = std::max(lo, std::min(hi, chanAnhyst(B - MU0 * p[14], bs, a))), dm = 0.0, dh = 0.0;
+    const double pad = 1e-12 * (std::fabs(lo) + std::fabs(hi) + a); lo -= pad; hi += pad;
+    auto at = [&](double x_) noexcept {                             // h and the two slopes at x_, -> B(x_) - B
+        const double r = 1.0 / (std::fabs(x_) + a), m = x_ * r, same = x_ * o.xt; dm = a * r * r;
+        const double u = o.dir * (same >= 0.0 ? a * (x_ - o.xt) * r / (std::fabs(o.xt) + a) : m - mt), t = 1.0 / (1.0 + k * std::max(u, 0.0)), f = t * t;
+        o.h = o.dir * hc - span * f; dh = 2.0 * k * f * t * span * o.dir * dm;
+        return bs * m + MU0 * (x_ + o.h) - B;
+    };
+    for (int it = 0; it < 40; ++it) {
+        const double e = at(x); (e < 0.0 ? lo : hi) = x;
+        double xn = x - e / (bs * dm + MU0 * (1.0 + dh)); const double tol = 1e-9 * (std::fabs(x) + 1e-9 * a);
+        if (std::fabs(xn - x) <= tol) { x = xn; break; }            // quadratic: this step leaves about its square. Before the bracket test: a converged point is on the edge of the bracket
+        x = xn > lo && xn < hi ? xn : 0.5 * (lo + hi);
+    }
+    at(x); o.x = x;
+    const double H = x + o.h, dHdB = (1.0 + dh) / (bs * dm + MU0 * (1.0 + dh));
+    o.i = d.c[2] * H + d.c[3] * B; o.g = d.c[1] * (d.c[2] * dHdB + d.c[3]); return o;
+}
+inline void chanCommit(Dev& d, double lam) noexcept {
+    double* p = d.p; const ChanPoint o = chanAt(d, lam);
+    if (!(std::fabs(o.B) < 1e60) || !(std::fabs(o.x / (std::fabs(o.x) + d.c[0]) - p[13] / (std::fabs(p[13]) + d.c[0])) > 1e-12)) return;     // less than rounding: not a turn
+    p[11] = o.xt; p[12] = o.ht; p[13] = o.x; p[14] = o.h; p[15] = o.B; p[16] = o.dir;
+}
+inline void chanBias(Dev& d, double idc) noexcept {                 // memory at the operating point: magnetised once, from nothing, by idc. Off the audio thread
+    double* p = d.p; std::fill(p + kChanMem, p + kChanMem + kChanMemN, 0.0);
+    if (idc == 0.0 || !std::isfinite(idc)) return;
+    const double s = idc < 0.0 ? -1.0 : 1.0; double lo = 0.0, hi = std::fabs(idc) / d.c[2], B = 0.0;
+    for (int n = 0; n < 200; ++n) {
+        const double x = 0.5 * (lo + hi), m = x / (x + d.c[0]), t = 1.0 + p[7] * m, H = x + p[2] * (1.0 - 1.0 / (t * t)); B = p[0] * m + MU0 * H;
+        (d.c[2] * H + d.c[3] * B < std::fabs(idc) ? lo : hi) = x;
+    }
+    p[9] = s * B / d.c[1]; chanCommit(d, p[9]); p[10] = chanAt(d, p[9]).i;
+}
 
 inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept {
     if (vnew > vcrit && std::fabs(vnew - vold) > 2 * vt) {
@@ -2006,6 +2061,7 @@ public:
             d.c[10] = p[17] > 0.0 ? 1.0 / vb : 0.0; d.c[11] = p[17] > 0.0 ? 45.0 * vb - p[17] : -1e300;
             d.c[12] = p[17] > 0.0 ? vb * std::log(vb / (std::sqrt(2.0) * p[19])) : 0.0;
         }
+        for (auto& d : dev) if (d.kind == 12) chanDerive(d);
         blk.assign(nv, 0); bsz.assign(nv, 1);                                 // Ji is block diagonal: 2x2 per BJT, 1x1 otherwise
         for (auto& d : dev) {
             if (d.kind != 10) blk[d.k] = d.k;                  // kind 10 (op-amp output) sits in its stage 1's block
@@ -2046,6 +2102,7 @@ public:
                     curv[k] = std::max(al, rv / (p[1] * p[1] * im)); curv[k + 1] = std::max(al, rv * im * al * al); break; }
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
+                case 12: curv[k] = std::max(3.0 * p[7], 40.0) / (p[0] * p[3] * p[6]); break;                          // flux port: the offset just after a turn, the knee at 95 % of BS
                 case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
                 default: break;
             }
@@ -2657,11 +2714,13 @@ private:
         if (tang) errTan += 0.25 * (eT + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;      // an unused guess is tried again after a while
         if (!curOk) eval(v.data(), cur.data(), nullptr);
     }
-    // Device memory (core with HYST, opto cell) is state like s: call this only where s and s2 swap, so a refused sample moves neither. A new device with memory
+    // Device memory (core with HYST, Chan core, opto cell) is state like s: call this only where s and s2 swap, so a refused sample moves neither. A new device with memory
     // keeps it in Dev::p and steps it here; resetStatesToDC() restores all of Dev::p.
     void advanceDevices() noexcept {
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
+        if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0)
+            for (auto& d : dev) if (d.kind == 12) chanCommit(d, d.p[9] + v[d.k]);
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)
             for (auto& d : dev) if (d.kind == 6) {
                 double ic = std::max(cur[d.k], 0.0), uc = d.p[10], tau = (ic > uc) ? d.p[7] : d.p[8];
@@ -3333,8 +3392,8 @@ private:
         tblOn = false; tblGateFailed = false; tblOwn.clear(); tblPotSlices.clear(); tblMemEntry.reset(); tblSrc = nullptr; tblS.clear();
         tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0; tblT0 = nullptr; tblT1 = nullptr; tblA_slice = 0.0; tblB_slice = 1.0;
         if (!c || hasChain || c->tables.empty() || nv <= 0 || !dcok) return;
-        // A table maps port sources -> currents and has no memory: OPTO (envelope p[10]) and CORE with HYST (p[4]) advance only in solveNonlinearStep(), so they stay on Newton.
-        for (const auto& d : dev) if (d.kind == 6 || (d.kind == 2 && d.p[3] > 0.0)) return;
+        // A table maps port sources -> currents and has no memory: OPTO (envelope p[10]), CORE with HYST (p[4]) and the Chan core step in advanceDevices(), so they stay on Newton.
+        for (const auto& d : dev) if (d.kind == 6 || d.kind == 12 || (d.kind == 2 && d.p[3] > 0.0)) return;
         {
             const Model* sr = tblShare;
             while (sr && sr->tblSrc) sr = sr->tblSrc;
@@ -3791,7 +3850,7 @@ private:
             for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
             for (double& x : blkSub[size_t(b)].vRevCut) x = -1e300;   // keep full curvature on upstream blocks ahead of downstream gain/hysteresis
         }
-        for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6;
+        for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6 || d.kind == 12;
         blkK.assign(n * n, 0.0); blkRem.assign(n, 0.0);
         blkOn = true; blkLive = false; blkFallbacks = 0; blkSync();
     }
@@ -3843,8 +3902,11 @@ private:
         blkLive = true;
     }
     void blkDevState() noexcept {                                              // hysteresis and opto memory: this Model owns and advances it, its blocks read a copy
-        for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6)
-            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) for (int j : {2, 4, 10, 14}) s_.p[j] = d.p[j];
+        for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6 || s_.kind == 12)
+            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) {
+                if (d.kind == 12) std::copy_n(d.p + kChanMem, kChanMemN, s_.p + kChanMem);
+                else for (int j : {2, 4, 10, 14}) s_.p[j] = d.p[j];
+            }
     }
 
     bool blkSolve() noexcept {
@@ -4451,6 +4513,10 @@ private:
                 i[k] = ik; if (Jo) Jo[k * nv + k] = gk;
                 continue;
             }
+            if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (d.kind == 12) {
+                const ChanPoint o = chanAt(d, p[9] + vv[k]); i[k] = o.i - p[10] - vv[k] / p[8]; if (Jo) Jo[k * nv + k] = o.g - 1.0 / p[8];
+                continue;
+            }
             if constexpr ((GMK_DEV_MASK & (1u << 0)) != 0) if (d.kind == 0) {
                 double vt = p[1] * VT, e = expCutoff(vv[k] / vt);
                 double ik = p[0] * (e - 1.0) + g * vv[k], gk = p[0] * e / vt + g;
@@ -4727,6 +4793,7 @@ private:
         for (auto& d : dev) {
             const double* p = d.p; int k = d.k;
             if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (d.kind == 2) continue;
+            if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (d.kind == 12) continue;
             if constexpr ((GMK_DEV_MASK & (1u << 0)) != 0) if (d.kind == 0) {
                 double vt = p[1] * VT, a = vnew[k];
                 double vn_ = pnjlim(a, vold[k], vt, vcrit[k]);
@@ -5146,10 +5213,11 @@ private:
     }
 
     void swapDynWithDc() noexcept {
-        if constexpr ((GMK_DEV_MASK & ((1u << 2) | (1u << 6))) != 0) {
+        if constexpr ((GMK_DEV_MASK & ((1u << 2) | (1u << 6) | (1u << 12))) != 0) {
             if (devdc.size() != dev.size()) return;
             for (size_t i = 0; i < dev.size(); ++i) {
                 if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0) if (dev[i].kind == 2) std::swap(dev[i].p[4], devdc[i].p[4]);
+                if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0) if (dev[i].kind == 12) std::swap_ranges(dev[i].p + kChanMem, dev[i].p + kChanMem + kChanMemN, devdc[i].p + kChanMem);
                 if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0) if (dev[i].kind == 6) { std::swap(dev[i].p[10], devdc[i].p[10]); std::swap(dev[i].p[14], devdc[i].p[14]); }
             }
         }
@@ -5604,7 +5672,7 @@ private:
 
     bool dc() {
         ++dcCalls;
-        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } }
+        for (auto& d : dev) { if (d.kind == 2) { d.p[2] = 0.0; d.p[4] = 0.0; } if (d.kind == 6) { d.p[10] = 0.0; d.p[14] = 0.0; } if (d.kind == 12) chanBias(d, 0.0); }
         rebuild(0.0); luValid = false;
         std::fill(v.begin(), v.end(), 0.0);
         bool ok = nv == 0;
@@ -5637,9 +5705,9 @@ private:
         }
         ok &= settled;
         for (int i = 0; i < M; ++i) { double acc = X[i * nr + 1]; for (int q = 0; q < nv; ++q) acc -= X[i * nr + 2 + ns + q] * cur[q]; xdc[i] = acc; }
-        for (auto& d : dev) if (d.kind == 2) {
+        for (auto& d : dev) if (d.kind == 2 || d.kind == 12) {
             double im = 0; for (size_t j = 0; j < d.wpos.size(); ++j) im += d.wratio[j] * xdc[d.wpos[j]];
-            d.p[2] = d.p[1] * im;
+            if (d.kind == 12) chanBias(d, im); else d.p[2] = d.p[1] * im;
         }
         vdc = v; vprev = v; vpp = v; pinOk = false;
         rebuild(2 * fs); luValid = false; fails = 0; samples = 0; iters = 0; maxit = 0;
@@ -5736,7 +5804,7 @@ public:
 private:
     static constexpr int kTaps = 12, kHalf = kTaps / 2;
     static constexpr double kRoot2 = 1.41421356237309504880, kGamma = 2.0 - kRoot2, kR = (kRoot2 / 4) / (kGamma / 2);      // kR: weight of q' of the first two stages over that of the third
-    struct Leaf { Model* m; std::vector<double> s0, d0, mem, mem0, mem2, mem20; const double* at; };      // one circuit of a chain; s0, d0 = K q + q' and q' at the start of the step
+    struct Leaf { Model* m; std::vector<double> s0, d0, mem, mem0, mem2, mem20, chan0; const double* at; };      // one circuit of a chain; s0, d0 = K q + q' and q' at the start of the step
     int n = 0, pos = 0; bool lost = false;
     std::vector<Leaf> leaf;
     double at[2 * kMaxSteps + 1]{}, w0[2 * kMaxSteps + 1]{}, w1[2 * kMaxSteps + 1]{}, tap[2 * kMaxSteps + 1][kTaps]{};
@@ -5744,7 +5812,7 @@ private:
 
     static double bessel0(double z) noexcept { double t = 1.0, s = 1.0; for (int k = 1; k < 40; ++k) { t *= (z / (2 * k)) * (z / (2 * k)); s += t; } return s; }
     double meanGain(double w) const noexcept { double g = 0.0; for (int i = 0; i <= 2 * n; ++i) g += w0[i] * std::cos(w * at[i]) + w1[i] * std::cos(w * (1 - at[i])); return g; }
-    void addLeaf(Model& m) { const size_t k = size_t(m.ns), d = m.dev.size(); leaf.push_back({&m, std::vector<double>(k), std::vector<double>(k), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), nullptr}); }
+    void addLeaf(Model& m) { const size_t k = size_t(m.ns), d = m.dev.size(); leaf.push_back({&m, std::vector<double>(k), std::vector<double>(k), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d), std::vector<double>(d * size_t(kChanMemN)), nullptr}); }
     static double* memory(Dev& d) noexcept { return d.kind == 6 ? &d.p[10] : d.kind == 2 && d.p[3] > 0.0 ? &d.p[4] : nullptr; }      // devices with a clock of their own: opto cell, core with HYST
     static double* memory2(Dev& d) noexcept { return d.kind == 6 && d.p[13] > 0.0 ? &d.p[14] : nullptr; }                             // secondary opto cell (VTL5C2 dual-tau)
     void push(double u) noexcept { x[pos] = x[pos + kTaps] = u; pos = pos + 1 == kTaps ? 0 : pos + 1; }
@@ -5762,6 +5830,7 @@ private:
                 for (size_t a = 0; a < m.dev.size(); ++a) {
                     if (const double* q = memory(m.dev[a])) l.mem0[a] = *q;
                     if (const double* q = memory2(m.dev[a])) l.mem20[a] = *q;
+                    if (m.dev[a].kind == 12) std::copy_n(m.dev[a].p + kChanMem, kChanMemN, &l.chan0[a * size_t(kChanMemN)]);      // no clock of its own: it follows the flux, so only a lost step touches it
                 }
             } else {                                                  // stage 2: BDF2 to the end of the step
                 if (!lost) for (size_t a = 0; a < k; ++a) m.s[a] = l.s0[a] - l.d0[a] + kR * (l.d0[a] + 0.5 * (m.s[a] - m.s2[a]));
@@ -5783,6 +5852,7 @@ private:
             for (size_t a = 0; a < m.dev.size(); ++a) {
                 if (double* q = memory(m.dev[a])) *q = lost ? l.mem0[a] : l.mem[a] + (1 - kGamma) / kGamma * (*q - l.mem[a]);       // the Model's clock ran gamma x step; this stage is (1 - gamma) x step long
                 if (double* q = memory2(m.dev[a])) *q = lost ? l.mem20[a] : l.mem2[a] + (1 - kGamma) / kGamma * (*q - l.mem2[a]);
+                if (lost && m.dev[a].kind == 12) std::copy_n(&l.chan0[a * size_t(kChanMemN)], kChanMemN, m.dev[a].p + kChanMem);
             }
         }
     }

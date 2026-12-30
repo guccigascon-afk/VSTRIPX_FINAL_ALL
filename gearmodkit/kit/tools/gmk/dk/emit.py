@@ -4,7 +4,7 @@ from gmk.core import KIT, VERSION, rel_or_abs, setpos, sha
 from gmk import highway
 import audit_netlist, check_sync
 
-from gmk.dk.common import bjt_params, full_scale_warn, grid_bias_warn, pentode_params, pots_live
+from gmk.dk.common import bjt_params, core_params, full_scale_warn, grid_bias_warn, pentode_params, pots_live
 from gmk.dk.regen import args_line
 from gmk.dk.setup import dk_setup
 from gmk.dk.symfold import fold_parallel_symmetry
@@ -83,7 +83,7 @@ def dk_emit(net, opt):
             elif dv['kind'] == 'VCA': kind, pv = 7, [p[k_] for k_ in ('EC_MV', 'R_IN', 'I_MAX')]
             elif dv['kind'] == 'OTA': kind, pv = 8, [p[k_] for k_ in ('VT_OTA', 'IS_ABC', 'N_ABC')]
             elif dv['kind'] == 'PENTODE': kind, pv = 9, pentode_params(p)
-            else: kind, pv = 2, [p['LS'], p['LM'], 0.0, p.get('HYST', 0.0), 0.0]
+            else: kind, pv = core_params(p)
             dev_mask |= (1 << kind)
             pv += [0.0] * (17 - len(pv))
             devs.append(f'{{{kind},{dv["k"]},{{{",".join(repr(float(x)) for x in pv)}}},{{{",".join(str(x) for x in dv.get("wpos", []))}}},'
