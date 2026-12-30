@@ -2,13 +2,23 @@
 import hashlib, os, re, shlex, shutil, subprocess, sys
 from gmk.core import KIT, drawing_err, find_ledger, gate_cfg, load_manifest, page_ok, sha
 
+def _read_text(path, errors='strict'):
+    with open(path, encoding='utf8', errors=errors) as fh:
+        return fh.read()
+
+
+def _write_text(path, data, newline=None):
+    with open(path, 'w', encoding='utf8', newline=newline) as fh:
+        return fh.write(data)
+
+
 def _sources_audit(root, dec=None, batroc_strict=None):
     """-> (n_rows, [problems]) for sources/search_log.tsv (K-A.1); used by `sources audit` and `check`."""
     classes = ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web')
     lp = os.path.join(root, 'sources', 'search_log.tsv'); bad = []; seen = set(); n = 0; blocked = {}; found_count = 0; rows = []
     if not os.path.isfile(lp): bad.append('sources/search_log.tsv missing')
     else:
-        try: log_txt = open(lp, encoding='utf8').read()
+        try: log_txt = _read_text(lp)
         except (UnicodeDecodeError, OSError) as e: return 0, [f'sources/search_log.tsv not readable UTF-8 text ({type(e).__name__}); re-save it as UTF-8 TSV']
         for ln, l in enumerate(log_txt.splitlines(), 1):
             if not l.strip() or l.lstrip().startswith('#'): continue
@@ -22,7 +32,7 @@ def _sources_audit(root, dec=None, batroc_strict=None):
             elif act == 'BLOCKED':                # 0.16.26: a site that refuses everyone must not stop a release: two different pages refused to `sources fetch` itself cover the class
                 fp = os.path.join(root, ev.replace('\\', '/'))
                 if 'tool=kit-fetch' in note and os.path.isfile(fp) and len(h) >= 12 and sha(fp).startswith(h.lower()):
-                    ev_txt = open(fp, encoding='utf8', errors='replace').read()
+                    ev_txt = _read_text(fp, errors='replace')
                     ev_hd = '\n'.join(_src_split(ev_txt)[0])
                     if 'status=BLOCKED' in ev_hd and 'status=NO_TEXT' not in ev_hd and 'all attempts failed:' in ev_txt:
                         blocked.setdefault(cls, set()).add(q)
@@ -125,7 +135,7 @@ def _src_accept(root, sid, dec=None):
     dp = dec or find_ledger(root, None)[0]           # 0.15.3: the Gate's ledger (DECISIONS_X.md, docs/), not only root/DECISIONS.md
     if not dp or not os.path.isfile(dp): return False
     from gmk.gate.approvals import strip_fences       # lazy: gate imports sources (0.16.32: one fence rule for check and sources; an unclosed fence hides the rest = fail closed)
-    for l in strip_fences(open(dp, encoding='utf8', errors='replace').read()).splitlines():   # 0.16.2: a fenced ACCEPT_SRC is not a decision (check ignores fences too)
+    for l in strip_fences(_read_text(dp, errors='replace')).splitlines():   # 0.16.2: a fenced ACCEPT_SRC is not a decision (check ignores fences too)
         m = re.match(r'^\s*[-*]?\s*ACCEPT_SRC\s+((?:S\d+\s*,\s*)*S\d+)\s*[:—-]\s*\S.{14,}$', l)
         if m and sid in re.findall(r'S\d+', m.group(1)): return True
     return False
@@ -152,7 +162,7 @@ def _src_strength(root, sid, cls, q, res, note, fp, ln, dec=None):
         if not _src_accept(root, sid, dec): bad.append(f'{t}: tool={tool or "?"} is condensed/snippet/pasted text, not a capture -> redo with `sources fetch` or `sources attach` (or a DECISIONS line `ACCEPT_SRC {sid}: <reason >=15 chars>`)')
         return bad
     if tool not in ('kit-fetch', 'browser'): return bad
-    raw = open(fp, encoding='utf8', errors='replace').read(); hd, body = _src_split(raw)
+    raw = _read_text(fp, errors='replace'); hd, body = _src_split(raw)
     if body is None: return bad + [f'{t}: tool={tool} but evidence has no kit header / "# ---" separator']
     hh = {k: v for k, v in re.findall(r'^# (\w+): ?(.*)$', '\n'.join(hd), re.M)}
     mb = re.search(r'body_sha=([0-9a-f]{64})', raw)
@@ -175,11 +185,11 @@ def _src_strength(root, sid, cls, q, res, note, fp, ln, dec=None):
         nsaved = len(re.findall(r'^# img: ', raw, re.M))
         if mi and int(mi.group(1)) > 0 and nsaved < min(int(mi.group(1)), 12) and not _src_accept(root, sid, dec):
             lp = os.path.join(root, 'sources', 'search_log.tsv'); paired = False
-            for l in open(lp, encoding='utf8').read().splitlines():
+            for l in _read_text(lp).splitlines():
                 c = (l.split('\t') + [''] * 9)[:9]
                 if c[2].strip() == q + '#browser' and 'tool=browser' in c[8] and c[3].strip() == 'OPENED':
                     e = os.path.join(root, c[5].strip().replace('\\', '/'))
-                    if os.path.isfile(e) and '# shot:' in open(e, encoding='utf8', errors='replace').read(): paired = True
+                    if os.path.isfile(e) and '# shot:' in _read_text(e, errors='replace'): paired = True
             if not paired: bad.append(f'{t}: page has {mi.group(1)} content image(s) (data may live in images) and only {nsaved} saved by the kit: `sources fetch` must download them, or `sources attach {cls} {q} --shot`')
     return bad
 
@@ -197,7 +207,7 @@ def _gap_items(root):
     dp = find_ledger(root, None)[0]; gear = ''; items = []
     if dp and os.path.isfile(dp):
         sec = ''
-        for l in open(dp, encoding='utf8', errors='replace').read().splitlines():
+        for l in _read_text(dp, errors='replace').splitlines():
             if l.startswith('# ') and not gear:
                 raw_t = l[2:].strip()
                 if '→' in raw_t:
@@ -213,7 +223,7 @@ def _gap_items(root):
                 items.append(dict(name=cells[0], text=' '.join(cells)))
     mp = os.path.join(root, 'sync_map.tsv')
     if os.path.isfile(mp):
-        for l in open(mp, encoding='utf8', errors='replace').read().splitlines():
+        for l in _read_text(mp, errors='replace').splitlines():
             c = l.split('\t')
             if len(c) >= 4 and not l.lstrip().startswith('#') and c[3].strip() in ('UNVERIFIED', 'PROXY', 'PLACEHOLDER'):
                 items.append(dict(name=c[0].strip(), text=c[0].replace('_', ' ') + ' ' + c[2]))
@@ -233,7 +243,7 @@ def _src_leads(root):
         for f in fns:
             if f.lower().endswith(('.md', '.txt', '.tsv')) and f not in ('search_plan.tsv', 'search_log.tsv', 'fetch_ledger.tsv', 'manifest.tsv') and os.path.getsize(os.path.join(dp, f)) < 2_000_000: files.append(os.path.join(dp, f))
     base_re = re.compile(r'(https?://[^\s)\]>"\'`]*?/index\.php)(?=[?\s)\]>"\'`.,;]|$)')
-    texts = {f: open(f, encoding='utf8', errors='replace').read() for f in sorted(files)}
+    texts = {f: _read_text(f, errors='replace') for f in sorted(files)}
     bases = [m for t in texts.values() for m in base_re.findall(t)]
     gbase = max(set(bases), key=bases.count) if bases else ''
     leads = []; seen = set()
@@ -263,13 +273,13 @@ _SEMI_RE = re.compile(r'(?:BC|BD|BF|MJ|MJE|TIP|LM|TL|NE|OP|AD|THAT|1N|2N|2S[A-Z]
 _DEV_HOST = re.compile(r'(?:^|\.)(?:github|githubusercontent|juce|steinberg|cmake|python|gnu)\.(?:com|org|io)$')
 
 def _ledger_text(root):
-    dp = find_ledger(root, None)[0]; return open(dp, encoding='utf8', errors='replace').read() if dp and os.path.isfile(dp) else ''
+    dp = find_ledger(root, None)[0]; return _read_text(dp, errors='replace') if dp and os.path.isfile(dp) else ''
 
 def _src_parts(root, items, gear):
     """17/12/2026 -> (parts, noise). parts = [(name as a person would search it, token, 'bench'|'semi')] of the parts that make the sound: soul map, Gap rows, sync_map sources, netlist.
     noise = tokens that are no part: ledger ids (S009), designators and test points (TP2, HD1), other gear (`MU524 parts list`). Real distortion data turned up under the PART, never under the gear."""
     import glob
-    rd = lambda f: open(f, encoding='utf8', errors='replace').read()
+    rd = lambda f: _read_text(f, errors='replace')
     led = _ledger_text(root); soul = []; sec = ''; nets = []; refs = set(); vals = []
     for l in led.splitlines():
         if l.startswith('## '): sec = l[3:]
@@ -399,7 +409,7 @@ def _src_plan(root):
 def _src_done(root):
     lp = os.path.join(root, 'sources', 'search_log.tsv'); done = set()
     if os.path.isfile(lp):
-        for l in open(lp, encoding='utf8', errors='replace').read().splitlines():
+        for l in _read_text(lp, errors='replace').splitlines():
             c = (l.split('\t') + [''] * 9)[:9]
             if c[3].strip() == 'OPENED': done.add(c[2].strip().removesuffix('#browser'))
             m = re.search(r'plan=(P[0-9A-F]+)', c[8])
@@ -429,7 +439,7 @@ def _src_plan_cmd(root):
 def _src_next_id(lp):
     n = 0
     if os.path.isfile(lp):
-        for l in open(lp, encoding='utf8').read().splitlines():
+        for l in _read_text(lp).splitlines():
             m = re.match(r'S(\d+)\t', l)
             if m: n = max(n, int(m.group(1)))
     return f'S{n + 1:03d}'
@@ -437,11 +447,11 @@ def _src_next_id(lp):
 def _src_append(root, cls, target, evfile_rel, res, note, act='OPENED'):
     import datetime
     lp = os.path.join(root, 'sources', 'search_log.tsv'); os.makedirs(os.path.dirname(lp), exist_ok=True)
-    lines = open(lp, encoding='utf8').read().splitlines() if os.path.isfile(lp) else []
+    lines = _read_text(lp).splitlines() if os.path.isfile(lp) else []
     lines = [l for l in lines if not (l.strip() and not l.startswith('#') and (l.split('\t') + [''] * 3)[1:3] == [cls, target])]
     sid = _src_next_id(lp)
     lines.append('\t'.join([sid, cls, target, act, datetime.date.today().isoformat(), evfile_rel, sha(os.path.join(root, evfile_rel)), res, note or '-']))
-    open(lp, 'w', encoding='utf8').write('\n'.join(lines) + '\n'); return sid
+    _write_text(lp, '\n'.join(lines) + '\n'); return sid
 
 def _pop_opt_val(args, flag):
     i = args.index(flag)
@@ -464,7 +474,7 @@ def _src_log_cmd(root, rest):
     cls, target = rest
     if cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} must be one of {_SRC_CLASSES}')
     if not os.path.isfile(opt['--evidence']) or os.path.getsize(opt['--evidence']) == 0: sys.exit(f'FAIL evidence file missing/empty: {opt["--evidence"]}')
-    body = open(opt['--evidence'], encoding='utf8', errors='replace').read()
+    body = _read_text(opt['--evidence'], errors='replace')
     low = body.lower(); kws = []
     if opt['--plan']:
         _, _, rows = _src_plan(root); row = next((r for r in rows if r['id'] == opt['--plan']), None)
@@ -480,7 +490,7 @@ def _src_log_cmd(root, rest):
     dst = os.path.join(evd, f'{sid}.txt')
     import datetime
     hdr = f'# source: {target}\n# class: {cls}  fetched: {datetime.date.today().isoformat()}  plan: {opt["--plan"] or "-"}\n'
-    open(dst, 'w', encoding='utf8', newline='\n').write(body if body.startswith('# source:') or cls == 'repo' else hdr + body)
+    _write_text(dst, body if body.startswith('# source:') or cls == 'repo' else hdr + body, newline='\n')
     tool_ = 'kit-grep' if cls == 'repo' else 'project_search' if cls == 'project' else 'manual'   # manual = agent-pasted text: weak, audit refuses it (L50)
     note = f'tool={tool_} ' + (opt['--note'] + ' ' if opt['--note'] else '') + (f'plan={opt["--plan"]} kw={",".join(kws[:24])}' if opt['--plan'] else '')   # kw: the gate list accepted NOW (docs may change later)
     sid2 = _src_append(root, cls, target, f'sources/ev/{sid}.txt', opt['--result'], note.strip())
@@ -505,11 +515,11 @@ def _src_grep_cmd(root, rest):
             if os.path.basename(fp).lower() in ('manifest.tsv', 'fetch_ledger.tsv', 'search_log.tsv'): continue
             if not fp.lower().endswith(('.md', '.txt', '.tsv', '.csv', '.json', '.cpp', '.h', '.py')): continue
             scanned += 1
-            for n, l in enumerate(open(fp, encoding='utf8', errors='replace').read().splitlines(), 1):
+            for n, l in enumerate(_read_text(fp, errors='replace').splitlines(), 1):
                 if rx.search(l): hits.append(f'{os.path.relpath(fp, root).replace(chr(92), "/")}:{n}:{l.strip()[:200]}')
     evd = os.path.join(root, 'sources', 'ev'); os.makedirs(evd, exist_ok=True)
     tmp = os.path.join(evd, '_grep.tmp')
-    open(tmp, 'w', encoding='utf8', newline='\n').write(f"$ grep -rniE '{pat}' docs sources DECISIONS.md sync_map.tsv tests\n" + '\n'.join(hits) + f'\n[{len(hits)} match(es) in {scanned} file(s)]\n')
+    _write_text(tmp, f"$ grep -rniE '{pat}' docs sources DECISIONS.md sync_map.tsv tests\n" + '\n'.join(hits) + f'\n[{len(hits)} match(es) in {scanned} file(s)]\n', newline='\n')
     res = 'FOUND' if hits else 'NOT_FOUND'
     rc = _src_log_cmd(root, ['repo', f'grep:{pat}', '--evidence', tmp, '--result', res] + (['--plan', plan] if plan else []))
     os.remove(tmp); return rc
@@ -530,7 +540,8 @@ def _src_save_imgs(root, sid, base, imgs, cap=12):
         st, ct, b = _http_get(urllib.parse.urljoin(base, u), ua)
         d = _png_dims(b) if st == 200 else None
         if st != 200 or not d or len(b) < 2000: continue
-        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{len(out) + 1}{ext}'; open(os.path.join(evd, fn), 'wb').write(b)
+        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; fn = f'{sid}_img{len(out) + 1}{ext}'
+        with open(os.path.join(evd, fn), 'wb') as fh: fh.write(b)
         out.append(f'# img: sources/ev/{fn} sha={hashlib.sha256(b).hexdigest()} dims={d[0]}x{d[1]}')
     return out
 
@@ -627,7 +638,7 @@ def _ledger_read(root):
     lp = os.path.join(root, *_LEDGER)
     if not os.path.isfile(lp): return None
     ents = []; bad = []; prev = '0' * 64
-    for i, l in enumerate(open(lp, encoding='utf8', errors='replace').read().splitlines(), 1):
+    for i, l in enumerate(_read_text(lp, errors='replace').splitlines(), 1):
         if l.startswith('# pre-ledger:'): ents.append(('#pre', l.split(':', 1)[1].strip(), '', '')); continue
         if not l.strip() or l.startswith('#'): continue
         c = l.split('\t')
@@ -639,10 +650,10 @@ def _ledger_add(root, sid, target, bsha):
     lp = os.path.join(root, *_LEDGER); prev = '0' * 64
     if not os.path.isfile(lp):   # first capture in a project that already has rows: those rows predate the ledger and are exempt (named once, here)
         slp = os.path.join(root, 'sources', 'search_log.tsv'); old = []
-        if os.path.isfile(slp): old = [l.split('\t')[0] for l in open(slp, encoding='utf8', errors='replace').read().splitlines() if re.match(r'S\d+\t', l) and l.split('\t')[0] != sid]
+        if os.path.isfile(slp): old = [l.split('\t')[0] for l in _read_text(slp, errors='replace').splitlines() if re.match(r'S\d+\t', l) and l.split('\t')[0] != sid]
         with open(lp, 'w', encoding='utf8', newline='\n') as f: f.write('# pre-ledger: ' + ','.join(old) + '\n')
     else:
-        for l in open(lp, encoding='utf8', errors='replace').read().splitlines():
+        for l in _read_text(lp, errors='replace').splitlines():
             c = l.split('\t')
             if len(c) == 4: prev = c[3]
     with open(lp, 'a', encoding='utf8', newline='\n') as f: f.write('\t'.join([sid, target, bsha, _ledger_chain(prev, sid, target, bsha)]) + '\n')
@@ -653,7 +664,7 @@ def _src_store(root, cls, target, hdr, body, res, tool, plan, kws, act='OPENED',
     lp = os.path.join(root, 'sources', 'search_log.tsv'); sid = _src_next_id(lp); dst = os.path.join(evd, f'{sid}.txt')
     bsha = hashlib.sha256(body.encode('utf8')).hexdigest()
     head = f'# source: {target}\n# class: {cls}  fetched: {datetime.date.today().isoformat()}  plan: {plan or "-"}\n# capture: tool={tool} {hdr} body_sha={bsha}\n'
-    open(dst, 'w', encoding='utf8', newline='\n').write(head + '# ---\n' + body)
+    _write_text(dst, head + '# ---\n' + body, newline='\n')
     _ledger_add(root, sid, target, bsha)
     note = f'tool={tool} {extra} ' + (f'plan={plan} kw={",".join(kws[:24])}' if plan else '')
     sid2 = _src_append(root, cls, target, f'sources/ev/{sid}.txt', res, note.strip(), act)
@@ -748,20 +759,20 @@ def _src_fetch_cmd(root, rest):
     body = text
     sid = _src_store(root, cls, url, hdr, body, res, 'kit-fetch', opt['--plan'], kws, extra=f'img_content={len(imgs)}')
     if res == 'FOUND':   # quote line goes in the header so audit can re-verify it
-        fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = open(fp, encoding='utf8').read()
-        raw = raw.replace('# ---\n', f'# quote: {qt}\n# ---\n', 1); open(fp, 'w', encoding='utf8', newline='\n').write(raw)
-        lp = os.path.join(root, 'sources', 'search_log.tsv'); L = open(lp, encoding='utf8').read().splitlines()
+        fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = _read_text(fp)
+        raw = raw.replace('# ---\n', f'# quote: {qt}\n# ---\n', 1); _write_text(fp, raw, newline='\n')
+        lp = os.path.join(root, 'sources', 'search_log.tsv'); L = _read_text(lp).splitlines()
         for i, l in enumerate(L):
             if l.startswith(sid + '\t'): c = l.split('\t'); c[6] = sha(fp); L[i] = '\t'.join(c)
-        open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n')
+        _write_text(lp, '\n'.join(L) + '\n')
     if imgs:
         fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); sv = _src_save_imgs(root, sid, url, imgs)
         if sv:
-            raw = open(fp, encoding='utf8').read().replace('# ---\n', '\n'.join(sv) + '\n# ---\n', 1); open(fp, 'w', encoding='utf8', newline='\n').write(raw)
-            lp = os.path.join(root, 'sources', 'search_log.tsv'); L = open(lp, encoding='utf8').read().splitlines()
+            raw = _read_text(fp).replace('# ---\n', '\n'.join(sv) + '\n# ---\n', 1); _write_text(fp, raw, newline='\n')
+            lp = os.path.join(root, 'sources', 'search_log.tsv'); L = _read_text(lp).splitlines()
             for i, l in enumerate(L):
                 if l.startswith(sid + '\t'): c = l.split('\t'); c[6] = sha(fp); L[i] = '\t'.join(c)
-            open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n')
+            _write_text(lp, '\n'.join(L) + '\n')
             print(f'saved {len(sv)}/{len(imgs)} content image(s) next to the evidence: LOOK at them (Read) before concluding')
     if imgs and cls in _IMG_CLASSES: print(f'NOTE {len(imgs)} content image(s) on the page: data may live in them -> `sources attach {cls} {url} --text FILE --shot PNG` (audit FAILs without it)')
     return 0
@@ -796,12 +807,15 @@ def _src_refetch(root, rest):
             if sha(to).startswith(e['sha'].lower()): left -= 1; print(f'{sid}: {e["target"]} is there, sha256 as recorded')
             else: print(f'FAIL {sid}: {e["target"]} is there and is another file than recorded: move it away first')
             continue
-        if rest[1:]: b = open(_src_path(root, rest[1], 'file', True), 'rb').read()
+        if rest[1:]:
+            with open(_src_path(root, rest[1], 'file', True), 'rb') as fh: b = fh.read()
         elif not url: print(f'FAIL {sid}: no URL in its row: search the web by its name and note ({e["note"]}), then `gmk.py sources refetch {sid} <file>{tail}'); continue
         else:
             st, _, b = _http_get(url, _fetch_ua())
             if st != 200: print(f'FAIL {sid}: {url} gave {st or b.decode(errors="replace")[:80]}. Use {_conn_call(url)}, then `gmk.py sources refetch {sid} <saved file>{tail}'); continue
-        safe = re.sub(r'[^\w-]+', '_', sid); rel = f'sources/ev/_pending/{safe}_{hashlib.sha256(b).hexdigest()[:8]}{os.path.splitext(to)[1]}'; new = os.path.join(root, rel); os.makedirs(os.path.dirname(new), exist_ok=True); open(new, 'wb').write(b); h = sha(new)
+        safe = re.sub(r'[^\w-]+', '_', sid); rel = f'sources/ev/_pending/{safe}_{hashlib.sha256(b).hexdigest()[:8]}{os.path.splitext(to)[1]}'; new = os.path.join(root, rel); os.makedirs(os.path.dirname(new), exist_ok=True)
+        with open(new, 'wb') as fh: fh.write(b)
+        h = sha(new)
         if not h.startswith(e['sha'].lower()):
             print(f'FAIL {sid}: another version: recorded sha256 {e["sha"][:12]}, this one is {h[:12]} (kept as {rel}, {sid} unchanged). Read it; to use it: `gmk.py sources add {safe}_2 {rel} --page <N>' + (f' --url {shlex.quote(url)}' if url else '') + tail); continue
         os.makedirs(os.path.dirname(to), exist_ok=True); os.replace(new, to); left -= 1; print(f'restored {sid}: {e["target"]}, sha256 as recorded')
@@ -836,7 +850,7 @@ def _pdf_keep(root, fp, url, page, place):
 def _src_pending(root, url, text):
     """text of a page that is not logged yet, for the agent to read and quote"""
     rel = 'sources/ev/_pending/' + hashlib.sha256(url.encode('utf8')).hexdigest()[:12] + '.txt'; pf = os.path.join(root, rel); os.makedirs(os.path.dirname(pf), exist_ok=True)
-    open(pf, 'w', encoding='utf8', newline='\n').write(f'# pending: {url}\n' + text); return rel
+    _write_text(pf, f'# pending: {url}\n' + text, newline='\n'); return rel
 
 _OK_RX = re.compile(r'200\b.*|ok|true|success|succeeded|complete|completed|done|finished|handled|cached', re.I)
 
@@ -905,9 +919,10 @@ def _src_attach_cmd(root, rest):
     if cls in ('repo', 'project') or cls not in _SRC_CLASSES: sys.exit(f'FAIL class {cls!r} not attachable')
     key = lambda u, g: _page_key(u, g.get('lang', ''))
     for u, f in files:
-        raw = open(f, encoding='utf8', errors='replace').read(); name = os.path.basename(f); m = re.match(r'\[Resource from .+? at (https?://\S+)\] Binary content \([^)]*\) saved to (\S+)', raw)
+        raw = _read_text(f, errors='replace'); name = os.path.basename(f); m = re.match(r'\[Resource from .+? at (https?://\S+)\] Binary content \([^)]*\) saved to (\S+)', raw)
         if m: f = _src_path(root, os.path.join(os.path.dirname(f), os.path.basename(m.group(2))), 'file', True)      # Firecrawl says beside the PDF where it came from
-        if open(f, 'rb').read(5) == b'%PDF-': tx, why = _pdf_text(f); got = [dict(urls=[m.group(1)] if m else [], text=tx, why=why or ('' if tx.strip() or not _pdf_blank(f) else 'a blank PDF'), cut=False, pdf=f)]
+        with open(f, 'rb') as fh: _head5 = fh.read(5)
+        if _head5 == b'%PDF-': tx, why = _pdf_text(f); got = [dict(urls=[m.group(1)] if m else [], text=tx, why=why or ('' if tx.strip() or not _pdf_blank(f) else 'a blank PDF'), cut=False, pdf=f)]
         else: got = _conn_pages(raw)
         if got is None: got = [dict(urls=[], text=_html_text(raw)[0] if re.match(r'\s*<(?:!doctype|html)', raw, re.I) else raw, why='', cut=False)]; name = ''
         for g in got: us = g['urls']; g['end'] = next((v for v in us[::-1] if key(v, g) != key(us[0], g)), next(iter(us), None))      # where it was sent on to
@@ -935,7 +950,10 @@ def _src_attach(root, cls, url, text, quotes, shots, plan, src, cut):
     if len(text) < 800: sys.exit(f'FAIL page text only {len(text)} chars (<800): the browser did not give the page (login wall / lazy load). Not logged.')
     shot_info = []
     for sp in shots:
-        b = open(sp, 'rb').read() if os.path.isfile(sp) else b''; d = _png_dims(b)
+        if os.path.isfile(sp):
+            with open(sp, 'rb') as fh: b = fh.read()
+        else: b = b''
+        d = _png_dims(b)
         if len(b) < 10000 or not d or d[0] < 300 or d[1] < 300: sys.exit(f'FAIL screenshot {sp}: need a real PNG/JPEG >=10 KB and >=300x300 (got {len(b)} B, dims {d})')
         shot_info.append((sp, b, d))
     kws = _src_kw(root, cls, url, plan); hit = _kw_hits(kws, text); flat = re.sub(r'\s+', ' ', text).lower()
@@ -951,16 +969,17 @@ def _src_attach(root, cls, url, text, quotes, shots, plan, src, cut):
     lp = os.path.join(root, 'sources', 'search_log.tsv'); sid_next = _src_next_id(lp); evd = os.path.join(root, 'sources', 'ev'); os.makedirs(evd, exist_ok=True)
     shot_lines = ''
     for k, (sp, b, d) in enumerate(shot_info, 1):
-        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; dst = os.path.join(evd, f'{sid_next}_shot{k}{ext}'); open(dst, 'wb').write(b)
+        ext = '.png' if b[:4] == b'\x89PNG' else '.jpg'; dst = os.path.join(evd, f'{sid_next}_shot{k}{ext}')
+        with open(dst, 'wb') as fh: fh.write(b)
         shot_lines += f'# shot: sources/ev/{sid_next}_shot{k}{ext} sha={hashlib.sha256(b).hexdigest()} dims={d[0]}x{d[1]}\n'
     hdr = f'text_bytes={len(text)} shots={len(shot_info)}' + (f' from={src}' if src else '') + (' cut=1' if cut else '')
     sid = _src_store(root, cls, url + '#browser', hdr, text, res, 'browser', plan, kws)
-    fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = open(fp, encoding='utf8').read()
-    raw = raw.replace('# ---\n', (f'# quote: {qt}\n' if qt and (res == 'FOUND' or len(text) < 4000) else '') + shot_lines + '# ---\n', 1); open(fp, 'w', encoding='utf8', newline='\n').write(raw)
-    L = open(lp, encoding='utf8').read().splitlines()
+    fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = _read_text(fp)
+    raw = raw.replace('# ---\n', (f'# quote: {qt}\n' if qt and (res == 'FOUND' or len(text) < 4000) else '') + shot_lines + '# ---\n', 1); _write_text(fp, raw, newline='\n')
+    L = _read_text(lp).splitlines()
     for i, l in enumerate(L):
         if l.startswith(sid + '\t'): c = l.split('\t'); c[6] = sha(fp); L[i] = '\t'.join(c)
-    open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n'); return qt
+    _write_text(lp, '\n'.join(L) + '\n'); return qt
 
 def cmd_sources(a):
     """gmk.py sources init|add|check [--root DIR]
@@ -971,7 +990,7 @@ def cmd_sources(a):
         --excerpt: the file holds a search-engine excerpt or a second-hand retelling, not the document itself -> kind=excerpt:
         `check` refuses it as src of a VERIFIED model, as src_id of a target and as the Gate `schematic:`, under any id, until the file itself changes.
         --not-excerpt "<reason>": --excerpt was a mistake, the file is the opened document itself: the entry becomes file (or drawing) and the reason stays in its note.
-        --new-version "<reason>": the id already records another file: without this it is refused; the old sha256 and the reason stay in the note.
+        --new-version "<reason>": the id already records another file: without this it is refused; the old sha256 and the reason stay in its note.
       sources check [--root DIR]   sha256 of every file; counts the excerpts; names each missing file with its URL
       sources refetch [<id> [FILE]] [--root DIR]   put missing files back from the URL in their row (or from FILE): only the recorded sha256 is accepted, another version is reported and kept aside
       sources audit [--batroc-strict] [--root DIR]   K-A.1: audit sources/search_log.tsv (anti 'no source' from snippets; --batroc-strict or GMK_BATROC_STRICT=1 fails on the 4 BATROC gates instead of warning): columns
@@ -1078,7 +1097,8 @@ def cmd_sources(a):
         if err:
             if mine_: os.remove(mine_)
             sys.exit(f'FAIL {sid}: {err}')
-    lines = open(mp, encoding='utf8').readlines(); mine, others = [], []
+    with open(mp, encoding='utf8') as fh: lines = fh.readlines()
+    mine, others = [], []
     for ln in lines:
         c = [x.strip() for x in ln.split('\t')]
         if len(c) >= 7 and not c[0].startswith('#'): (mine if c[0] == sid else others).append(c)
