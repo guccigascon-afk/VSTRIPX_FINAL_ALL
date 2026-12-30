@@ -235,7 +235,8 @@ class HighestLevel(Base):
         rc, out, err = self.run_('clip.net', '--set', 'P1=1,SW1=HI', '--no-auto', '--os-list', '2', '--dbfs', '-18,6')
         self.assertEqual(rc, 1, out + err); self.assertRegex(out, r'(?m)^=> os-pick: no tested OS reaches the limit \(closest: --os 2')
         m = re.search(r'(?m)^  2x: up to ([-+.\d]+) dBFS \(([-+.\d]+) dBu\), over at ([-+.\d]+) dBFS$', out); self.assertIsNotNone(m, out)
-        ev = os.path.join(self.d, 'evidence'); files = os.listdir(ev); self.assertEqual(len(files), 1, 'the failing run left its evidence'); body = open(os.path.join(ev, files[0]), encoding='utf-8').read()
+        ev = os.path.join(self.d, 'evidence'); files = os.listdir(ev); self.assertEqual(len(files), 1, 'the failing run left its evidence')
+        with open(os.path.join(ev, files[0]), encoding='utf-8') as f: body = f.read()
         from gmk.gate import _bridge_gate
         self.put('dsp/source/CompModel.h', '#define GMK_DK_BRIDGE 1\nstatic constexpr int kOs = 2;\n'); sha = re.search(r'sha256 ([0-9a-f]{8})', body).group(1); said = lambda: [x for x in _bridge_gate(self.d, sha, None)[1] if x.startswith(files[0])]
         self.assertEqual(len(said()), 1); self.assertIn('no tested OS reaches the limit', said()[0]); self.assertRegex(body, r'(?m)^# took \d+ s$')
@@ -287,7 +288,12 @@ class Saved(Base):
         try:
             with mock.patch.object(osp, '_os_pick', one), mock.patch.object(sys, '__stdout__', io.StringIO()), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as c: osp.cmd_os_pick(['netlist/clip.net', '--in', 'IN', *a])
         finally: os.chdir(cwd)
-        ev = os.path.join(self.d, 'evidence'); return c.exception.code, {f: open(os.path.join(ev, f), encoding='utf-8').read() for f in sorted(os.listdir(ev))} if os.path.isdir(ev) else {}
+        ev = os.path.join(self.d, 'evidence')
+        if not os.path.isdir(ev): return c.exception.code, {}
+        res = {}
+        for f in sorted(os.listdir(ev)):
+            with open(os.path.join(ev, f), encoding='utf-8') as fh: res[f] = fh.read()
+        return c.exception.code, res
     BAD, GOOD = '=> os-pick: no tested OS reaches the limit (closest: --os 8, +4.2 dB); raise', '=> os-pick: use --os 8 in dk bridge'
 
     def test_one_file_per_netlist_and_setting(self):
