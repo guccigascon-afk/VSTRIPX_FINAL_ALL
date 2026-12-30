@@ -43,10 +43,11 @@ def reset(b=None):
     shutil.rmtree(P); shutil.copytree(b or BAK, P)
 
 
-def rd(p): return open(os.path.join(P, p), encoding="utf-8").read()
+def rd(p):
+    with open(os.path.join(P, p), encoding="utf-8") as f: return f.read()
 def wr(p, t):
     os.makedirs(os.path.dirname(os.path.join(P, p)) or P, exist_ok=True)
-    open(os.path.join(P, p), "w", encoding="utf-8").write(t)
+    with open(os.path.join(P, p), "w", encoding="utf-8") as f: f.write(t)
 
 
 LEVEL = ("=== 4B vs 4A ORACLE ({lv} dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\n"
@@ -73,7 +74,7 @@ try:
                    f"# quote: attack test page text with one quotable verbatim sentence\n# ---\n" + bd_).encode("utf-8")
             tl_ = "kit-fetch"
             from gmk.sources import _ledger_add; _ledger_add(P, f"S_{c_}", "atk", hashlib.sha256(bd_.encode("utf-8")).hexdigest())      # as `sources fetch` does
-        open(os.path.join(P, "sources", "ev", f"{c_}.txt"), "wb").write(ev_)
+        with open(os.path.join(P, "sources", "ev", f"{c_}.txt"), "wb") as f: f.write(ev_)
         rows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
     wr("sources/search_log.tsv", "\n".join(rows) + "\n")
     wr("DECISIONS.md",
@@ -115,20 +116,20 @@ try:
         else:
             d = d + acc + "\n"
         wr("DECISIONS.md", d)
-    open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8").write("=> FAIL broken\n")
+    with open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8") as f: f.write("=> FAIL broken\n")
     self_accept("audit4b_t.txt", True)
     r = run(*REL, "--allow-accept")
     must_fail("G1a X13 fence trick: failing evidence + fenced self-signed ACCEPT", r, r"failing verdict")
     r = run(*REL)
     must_fail("G1b X13 fence trick without --allow-accept", r, r"failing verdict")
     reset()
-    open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8").write("=> FAIL broken\n")
+    with open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8") as f: f.write("=> FAIL broken\n")
     d = rd("DECISIONS.md"); i = d.rfind("\n### Block 1")
     wr("DECISIONS.md", d[:i] + "\n```" + d[i:] + f"- ACCEPT audit4b_t.txt sha256={sha8('audit4b_t.txt')}: self-signed by agent, never closed fence\n")
     r = run(*REL, "--allow-accept"); must_fail("G1c unterminated ``` swallows the ACCEPT (fail closed)", r, r"failing verdict")
     reset()
     # valid fences still work: an example ACCEPT inside a closed fence is ignored, a real one outside counts
-    open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8").write("=> SỬA\n")
+    with open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8") as f: f.write("=> SỬA\n")
     d = rd("DECISIONS.md")
     wr("DECISIONS.md", d + "```\n- ACCEPT audit4b_t.txt sha256=00000000: example only inside a code fence\n```\n"
        + f"- ACCEPT audit4b_t.txt sha256={sha8('audit4b_t.txt')}: H4 0.1 dB above floor, inaudible per user\n")
@@ -138,7 +139,9 @@ try:
     # one implementation: release_verdict_bad and _has_valid_accept agree on every shape of the decisions text
     from gmk.gate import release_verdict_bad
     from gmk.gate.approvals import _has_valid_accept
-    bad_p = os.path.join(td, "audit4b_x.txt"); open(bad_p, "w", encoding="utf-8").write("=> SỬA\n"); bs = gm.sha(bad_p, 8)
+    bad_p = os.path.join(td, "audit4b_x.txt")
+    with open(bad_p, "w", encoding="utf-8") as f: f.write("=> SỬA\n")
+    bs = gm.sha(bad_p, 8)
     acc = f"- ACCEPT audit4b_x.txt sha256={bs}: reason that is long enough to count"
     shapes = {"plain": f"## Block\n### B1\n{acc}\n", "closed fence": f"## Block\n### B1\n```\n{acc}\n```\n", "stray before heading": f"## Block\n```\n### B1\n{acc}\n```\n",
               "unterminated": f"## Block\n### B1\n```\n{acc}\n", "fence before heading, open": f"## Block\n```\n### B1\n{acc}\n", "no accept": "## Block\n### B1\nnothing\n"}
@@ -150,7 +153,7 @@ try:
         must(f"G1g '{k}' is NOT a valid ACCEPT", release_verdict_bad(bad_p, shapes[k]) != [])
 
     # ---- G2: --allow-accept with an unapproved ACCEPT says so on the verdict line (rc stays 0: CI waits for the human)
-    open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8").write("=> SỬA\n")
+    with open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8") as f: f.write("=> SỬA\n")
     wr("DECISIONS.md", rd("DECISIONS.md") + f"- ACCEPT audit4b_t.txt sha256={sha8('audit4b_t.txt')}: H4 0.1 dB above floor, inaudible per user\n")
     BAK2 = BAK + "2"; shutil.copytree(P, BAK2)
     r = run(*REL, "--allow-accept")
@@ -160,7 +163,7 @@ try:
     r = run(*REL, "--allow-accept", "--json")
     must("G2c --json: status names the unapproved ACCEPT (not a bare PASS)", r.returncode == 0 and '"status": "PASS_WITH_UNAPPROVED_ACCEPT"' in r.stdout.replace('":"', '": "'), r)
     ap = os.path.join(td, "APPROVALS.tsv")
-    open(ap, "w", encoding="utf-8").write(f"file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t{gm.sha(os.path.join(P, 'audit4b_t.txt'), 64)}\thuman\t2026-12-21\tok\n")
+    with open(ap, "w", encoding="utf-8") as f: f.write(f"file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t{gm.sha(os.path.join(P, 'audit4b_t.txt'), 64)}\thuman\t2026-12-21\tok\n")
     r = run(*REL, "--approvals", ap)
     must("G2d externally approved ACCEPT: rc 0, verdict `=> PASS (1 ACCEPT đã duyệt)`", r.returncode == 0 and last(r) == "=> PASS (1 ACCEPT đã duyệt)", r)
     r = run(*REL, "--allow-accept", "--approvals", ap); must("G2e approved + --allow-accept: still reports approved, not KÈM", r.returncode == 0 and "KÈM" not in last(r), r)
@@ -223,12 +226,14 @@ try:
     r_ = run("dsp-stamp", "--vst3", "none.vst3"); must("G5p dsp-stamp --vst3 on a missing file", r_.returncode == 2 and "none.vst3" in r_.stderr and "Traceback" not in r_.stderr, r_)
     reset()
 
+    def wb(p, b, m="wb"):
+        with open(os.path.join(P, p), m) as f: f.write(b)
     # ---- G7: dirty input => one FAIL line, rc != 0, no traceback
     for name, args, setup in (
         ("G7a `--approvals` without argument", (*REL, "--approvals"), None),
         ("G7b `--root` without argument", ("check", "--release", "--root"), None),
-        ("G7c binary DECISIONS.md", REL, lambda: open(os.path.join(P, "DECISIONS.md"), "wb").write(b"\xff\xfe\x00\x80binary\xff")),
-        ("G7d netlist with byte 0xff", REL, lambda: open(os.path.join(P, "netlist", "T.net"), "ab").write(b"\xff\n")),
+        ("G7c binary DECISIONS.md", REL, lambda: wb("DECISIONS.md", b"\xff\xfe\x00\x80binary\xff")),
+        ("G7d netlist with byte 0xff", REL, lambda: wb("netlist/T.net", b"\xff\n", "ab")),
     ):
         if setup: setup()
         r = run(*args)

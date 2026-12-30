@@ -153,13 +153,17 @@ def cpp_tests(td):
 
     # (e) the emitted numbers of a card without GG, and the old, shorter parameter list, all in one driver
     for card, mlib, want in (('PEN', 'bare.lib', '41.06,1.07,647.3,2469.0,216.3,12.15,0.0,1.5'), ('PENI', 'm.lib', '41.06,1.07,647.3,2469.0,216.3,12.15,2e-09,1.8')):
-        open(os.path.join(td, 'e.net'), 'w').write(stage(card)); ns = card.lower()
+        with open(os.path.join(td, 'e.net'), 'w') as f: f.write(stage(card))
+        ns = card.lower()
         r = gmk('dk', 'emit', 'e.net', '--models', mlib, '--map', 'map.tsv', '--in', 'IN', '--out', 'OUT', '--config', 'MAIN=', '--name', ns, '--outdir', 'o1', cwd=td)
-        h = open(os.path.join(td, 'o1', f'{ns}_dk.h'), encoding='utf-8').read() if r.returncode == 0 else ''
+        h = ''
+        if r.returncode == 0:
+            with open(os.path.join(td, 'o1', f'{ns}_dk.h'), encoding='utf-8') as f: h = f.read()
         new = f'{{9,0,{{{want}' + ',0.0' * 9 + '},{},{}}'
         say(new in h, f'(e) card {card} without GG emits the device numbers of before', (re.findall(r'\{9,0,\{[^}]*\}', h) or [r.stdout + r.stderr])[0])
-        open(os.path.join(td, 'o1', f'{ns}_old_dk.h'), 'w', encoding='utf-8').write(h.replace(new, f'{{9,0,{{{want}}},{{}},{{}}}}').replace(f'namespace {ns} {{', f'namespace {ns}_old {{'))
-    open(os.path.join(td, 'd.cpp'), 'w').write(DRIVER); exe = os.path.join(td, 'd')
+        with open(os.path.join(td, 'o1', f'{ns}_old_dk.h'), 'w', encoding='utf-8') as f: f.write(h.replace(new, f'{{9,0,{{{want}}},{{}},{{}}}}').replace(f'namespace {ns} {{', f'namespace {ns}_old {{'))
+    with open(os.path.join(td, 'd.cpp'), 'w') as f: f.write(DRIVER)
+    exe = os.path.join(td, 'd')
     c = subprocess.run(['g++', '-O2', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-I', os.path.join(td, 'o1'), os.path.join(td, 'd.cpp'), '-o', exe], capture_output=True, text=True)
     say(c.returncode == 0, '(c)(e) driver compiles with -Wall -Wextra -Werror, old-length header included', c.stderr)
     if c.returncode: return
@@ -236,7 +240,7 @@ def exact_test(td):
 
 
 def deck_test(td):
-    open(os.path.join(td, 'e.net'), 'w').write(stage('PENI'))
+    with open(os.path.join(td, 'e.net'), 'w') as f: f.write(stage('PENI'))
     r = gmk('spice', 'deck', 'e.net', '--models', 'm.lib', '--map', 'map.tsv', cwd=td)
     got = [l.strip() for l in r.stdout.splitlines() if re.match(r'\s*(BV1_|DV1_|\.MODEL V1_)', l)]
     want = ['BV1_P P K I={ (V(P,K) > 0 && V(B2,K) > 1e-6) ? (1/647.3)*pwr(max((V(B2,K)/216.3)*ln(1+exp(min(216.3*(1/41.06+V(G,K)/V(B2,K)),50))),0),1.07)*atan(V(P,K)/12.15) : 0 }',
@@ -251,7 +255,8 @@ def warn_tests(td):
     for typ, net in (('PENTODE', LEAK_P), ('TRIODE', LEAK_T)):
         k = typ[0]; res = {}
         for card in ('U1', 'N100', 'N5', 'GG', 'BOTH', 'NONE'):
-            open(os.path.join(td, f'{k}_{card}.net'), 'w').write(net.format(f'{k}{card}')); res[card] = gmk('dk', 'op', f'{k}_{card}.net', *c, '--print', 'G,K', cwd=td)
+            with open(os.path.join(td, f'{k}_{card}.net'), 'w') as f: f.write(net.format(f'{k}{card}'))
+            res[card] = gmk('dk', 'op', f'{k}_{card}.net', *c, '--print', 'G,K', cwd=td)
         w = warns(res['U1']); v = vg(res['U1']); m = re.search(r'V1 .*?([+-][\d.]+) V', w[0]) if w else None
         say(len(w) == 1 and 0.9 < v < 1.05 and m and abs(float(m[1]) - v) < 0.01 and f'{k}U1' in w[0] and 'ISG=1e-06' in w[0] and 'GG/XI/CG' in w[0] and 'smaller ISG' in w[0] and res['U1'].returncode == 0,
             f'(d) {typ} ISG=1e-6 on 1M: v(g) {v:+.3f} V, one WARN with tube, error and card parameter, rc 0', w or res['U1'].stdout + res['U1'].stderr)
@@ -259,15 +264,16 @@ def warn_tests(td):
         say(not warns(res['N5']) and 0.004 < vg(res['N5']) < 0.006, f'(d) {typ} ISG=5e-9: {vg(res["N5"]) * 1e3:.1f} mV, under the 10 mV limit, no WARN')
         for card in ('GG', 'BOTH', 'NONE'):
             say(not warns(res[card]) and abs(vg(res[card])) < 0.010 and res[card].returncode == 0, f'(d) {typ} card {card}: v(g) {vg(res[card]) * 1e3:+.4f} mV, no WARN', res[card].stdout + res[card].stderr)
-    open(os.path.join(td, 'sh.net'), 'w').write(SHARED)
+    with open(os.path.join(td, 'sh.net'), 'w') as f: f.write(SHARED)
     w = warns(gmk('dk', 'op', 'sh.net', *c, cwd=td)); m = re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0]) if w else []
     say(len(w) == 1 and [x[0] for x in m] == ['V1', 'V2'] and all(1.8 < float(x[1]) < 2.05 for x in m),
         '(d) two grids on one 1M leak: each named with the 2 V they make together; the tube wired to their plate is not blamed', w)
     # card T here has a lower KP than TCORE, so the feedback stage idles in its linear range
-    open(os.path.join(td, 'x.lib'), 'w').write(lib(T='TRIODE MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 ISG=1e-6 NG=1.5'))
+    with open(os.path.join(td, 'x.lib'), 'w') as f: f.write(lib(T='TRIODE MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 ISG=1e-6 NG=1.5'))
     for t, net, want in (('plate-to-grid feedback: V1 is named, the follower that only hangs on its plate is not', FEEDBACK, {'V1': 0.329}),
                          ('leaks of 21k and 10M with 20k in common: the small one is named with the shift of both currents', UNEQUAL, {'V1': 0.041, 'V2': 10.020})):
-        open(os.path.join(td, 'x.net'), 'w').write(net); w = warns(gmk('dk', 'op', 'x.net', '--map', 'map.tsv', '--models', 'x.lib', cwd=td))
+        with open(os.path.join(td, 'x.net'), 'w') as f: f.write(net)
+        w = warns(gmk('dk', 'op', 'x.net', '--map', 'map.tsv', '--models', 'x.lib', cwd=td))
         m = {k: float(x) for k, x in re.findall(r'(V\d) .*?([+-][\d.]+) V', w[0])} if w else {}
         say(m.keys() == want.keys() and all(abs(m[k] - want[k]) < 0.0015 for k in want), f'(d) {t}: {want}', m)
     io = ('--in', 'IN', '--out', 'OUT')
@@ -284,7 +290,7 @@ def warn_tests(td):
             two.append((len(warns(r)), r.returncode, os.stat(hdr).st_mtime_ns if os.path.isfile(hdr) else None))
         say(two[0][2] is not None and two[0] == two[1] and two[1][:2] == (1, 0), '(d) dk verify-cpp run again on the header it left in --outdir (not emitted a second time): still one WARN line, rc 0', f'{two}\n{r.stdout + r.stderr}')
     two = LEAK_P.format('PU1').replace('RL R 1M', 'RL R 100k') + 'RC1 R 10k 1=OUT 2=X\nRX R 100k 1=X 2=0V\nCX C 1n 1=X 2=0V\n'
-    open(os.path.join(td, 'part.net'), 'w').write(two)
+    with open(os.path.join(td, 'part.net'), 'w') as f: f.write(two)
     r = gmk('dk', 'partition', 'part.net', *c, '--in', 'IN', '--out', 'X', '--cut', 'OUT', '--config', 'A=;B=', '--cut-check', 'warn', '--outdir', 'part', cwd=td)
     say(len(warns(r)) == 1 and r.returncode == 0, '(d) dk partition: one WARN line, rc 0', r.stdout + r.stderr)
     for tag, ex in (('bridge', ()), ('bridge --cut', ('--cut', 'OUT', '--cut-check', 'warn'))):
@@ -301,7 +307,8 @@ def main():
                  'starve.tsv': MAP + 'VG\t-\tt\tt\t5\nVS\t-\tt\tt\t20\n',
                  'w.lib': lib(T=f'TRIODE {TCORE} ISG=1e-6 NG=1.5', **{f'{k}{n}': f'{t} {c}{x}' for k, t, c in (('P', 'PENTODE', CORE), ('T', 'TRIODE', TCORE))
                               for n, x in (('U1', ' ISG=1e-6 NG=1.5'), ('N100', ' ISG=1e-7 NG=1.5'), ('N5', ' ISG=5e-9 NG=1.5'), ('GG', ' ' + GRID), ('BOTH', ' ISG=1e-6 NG=1.5 ' + GRID), ('NONE', ''))})}
-        for f, t in files.items(): open(os.path.join(td, f), 'w', encoding='utf-8').write(t)
+        for f, t in files.items():
+            with open(os.path.join(td, f), 'w', encoding='utf-8') as fh: fh.write(t)
         for fn in (engine_tests, exact_test, deck_test, spice_tests, cpp_tests, warn_tests):
             try: fn(td)
             except Exception as e: say(False, f'{fn.__name__} stopped: {type(e).__name__}: {e}')
