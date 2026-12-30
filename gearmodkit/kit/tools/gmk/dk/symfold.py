@@ -389,7 +389,7 @@ def fold_parallel_symmetry(S, rows, livepots, groups):
         nk += _dev_bsz(nd['kind'])
         devs_red.append(nd)
 
-    model_red = dk.NLModel(m, Nv_red, Ni_red, devs_red, S['f'] * S['ppc'])
+    model_red = dk.NLModel(m, Nv_red, Ni_red, devs_red, S['f'] * S['ppc'], S['model'].temp_c)
     S_out = dict(S)
     S_out['devs'] = devs_red
     S_out['model'] = model_red

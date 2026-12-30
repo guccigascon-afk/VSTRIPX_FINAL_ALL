@@ -9,7 +9,7 @@ from gmk.spice import fixtures, lib_gate, card_gate, subckts
 from gmk.ac import elaborate
 import audit_netlist, check_sync
 
-from gmk.dk.common import DK_TAU, S_ok, grid_bias_errors
+from gmk.dk.common import DK_TAU, S_ok, grid_bias_errors, temperature
 
 def chan_constants(ref, fx, LM):
     """REF_BS .. REF_KMIN of sync_map -> the numbers of a Chan core, None without any of them; FAIL on a half or impossible set."""
@@ -29,6 +29,7 @@ def chan_constants(ref, fx, LM):
 def dk_setup(net, opt, prune_dead=True):
     """elaborated netlist -> (dk.NLModel, head lines, ix, model dict, devices). Shared by op / thd / fit / emit."""
     import numpy as np, dk_engine as dk
+    temp_c = temperature(opt)
     sets = dict(kv.split('=', 1) for kv in opt['--set'].split(',') if kv); gnd = set(opt['--gnd'].split(','))
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0]
     for kv in [x for x in opt.get('--fit', '').split(',') if x]:       # fit values tried by `dk fit` (override the map)
@@ -170,6 +171,8 @@ def dk_setup(net, opt, prune_dead=True):
             nl_opamps = {h for h in nl_opamps if h in live_a}
             used_nodes = set(roots) | set(dnodes) | {n_ for e in el for n_ in dk.element_nodes(e)}
             vs = [v_ for v_ in vs if v_[3] != 0.0 or v_[1] in used_nodes or (v_[2] is not None and v_[2] in used_nodes)]
+    if abs(temp_c - 27.0) > 1e-9 and (cold := [f'{d_["ref"]} ({dk.NO_TEMP_LAW[d_["kind"]]})' for d_ in devs if d_['kind'] in dk.NO_TEMP_LAW]):
+        sys.exit(f'FAIL --temp {temp_c:g}: the kit has no temperature law for {", ".join(cold)}, whose card holds at 27 C; leave --temp out')
     m = dk.build(el, (pin[0] or anyn, None), (po[0] or anyn, po[1]), gnd, A0, GBW, GMIN, RW, vsrc=vs, extra_nodes=dnodes, nl_opamps=nl_opamps, op_pole=op_pole)
     nv = k; Nv = np.zeros((nv, m['M'])); Ni = np.zeros((m['M'], nv)); u = m['unit']; ix = m['ix']
     for dv in devs:
@@ -233,7 +236,7 @@ def dk_setup(net, opt, prune_dead=True):
         if iecp >= 0: bEc[iecp] = 1.0
         if iecn >= 0: bEc[iecn] = -1.0
     f = float(opt['--f']); ppc = int(opt['--ppc']) if opt['--ppc'] != 'auto' else max(256, math.ceil(192000 / f))
-    model = dk.NLModel(m, Nv, Ni, devs, f * ppc)
+    model = dk.NLModel(m, Nv, Ni, devs, f * ppc, temp_c)
     bias = None
     lin = [d_ for d_ in devs if d_['kind'] != 'CORE' and any(fnmatch.fnmatchcase(d_['ref'], g) for g in opt.get('--linearize', '').split(',') if g)]
     if lin:                                                   # 4b: small-signal model at the exact DC op point (op unchanged)
@@ -247,7 +250,7 @@ def dk_setup(net, opt, prune_dead=True):
         Nv, Ni = Nv[kk], Ni[:, kk]; nk = 0
         for d_ in keep: d_['k'] = nk; nk += 3 if d_['kind'] == 'PENTODE' else 2 if d_['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1
         devs = keep; nv = nk
-        model = dk.NLModel(m, Nv, Ni, devs, f * ppc)
+        model = dk.NLModel(m, Nv, Ni, devs, f * ppc, temp_c)
     head = [f'# gmk {VERSION} dk | netlist {net} sha256 {sha(net, 8)} | set {opt["--set"] or "-"} | models {opt["--models"] or "-"} '
             f'{sha(opt["--models"], 8) if opt["--models"] else ""} | map {opt["--map"] or "-"} | load {opt["--load"] or "-"} | rs {rs:g}',
             '# floating at DC (common mode held by GMIN only): ' + (' | '.join(' '.join(g) for g in dk.dc_floating(
