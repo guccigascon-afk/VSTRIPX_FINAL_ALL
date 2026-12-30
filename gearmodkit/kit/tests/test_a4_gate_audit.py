@@ -624,6 +624,8 @@ class TestAnchorSilentPass(unittest.TestCase):
             self.assertLess(res['results'][0]['measured'], -43.0)
             res = self._eval(td, '.section MAIN 1\n' + on, row('f=1000;rs=1000', -51.8), **cards)
             self.assertLess(res['results'][0]['measured'], -49.0, 'rs did not reach the DK model')
+            res = self._eval(td, self.DIV + 'M1 NMOS BS170 D=OUT G=IN S=0V\nD1 D 1N4148 A=OUT K=0V\n', row('f=1000', -6.02), **cards)
+            self.assertRegex(' '.join(res['errors']), r'leaves D1, M1 OPEN')
             res = self._eval(td, self.DIV, row('f=1000', -6.02), **{'--set': 'BADTOKEN'})
             self.assertFalse(res['ok'], f'a --set token without = was dropped: {res}')
             # 1k into 1k || 1k = -9.54 dB; with 1k source impedance 2k into 500 = -13.98 dB

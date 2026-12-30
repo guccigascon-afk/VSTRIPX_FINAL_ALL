@@ -384,8 +384,9 @@ def evaluate_anchor(net, targets_path, opt):
                     non_gnd = [n for n in dst_p if n and n not in gnd_set]
                     reached = any(n in fset for n in non_gnd)
                     all_reached = bool(non_gnd) and all(n in fset for n in non_gnd)
-                    scope = on_path if all_reached else fset
-                    act_ = {r_: rows_n[r_][0] for r_ in {o_.split()[0] for o_ in open_} if _is_active_nl(rows_n[r_][0]) and set(rows_n[r_][2].values()) & scope}      # the same parts `gmk.py ac` refuses
+                    scope = on_path if all_reached else fset; off_ = {o_.split()[0] for o_ in open_}
+                    act_ = {r_: t_ for r_, (t_, _m, p_) in rows_n.items() if t_ in ('NPN', 'PNP', 'NJF', 'PJF', 'NMOS', 'PMOS', 'TRIODE', 'PENTODE') or _is_active_nl(t_) and r_ in off_}      # off_: an op-amp that ac does solve is not open
+                    act_ = {r_: t_ for r_, t_ in act_.items() if set(rows_n[r_][2].values()) & scope}
                     if act_ and set(act_.values()) <= {'D', 'DIODE', 'ZENER', 'LED'} and reached:      # a clipper: open is right at rest only when no DC current flows, so the DK model linearised at its DC point is asked
                         from gmk.audit import small_signal_db
                         live = lambda pair_: ','.join(n_ for n_ in pair_.split(',') if n_ and n_ not in gnd_set)      # a ground leg is no node of dk
