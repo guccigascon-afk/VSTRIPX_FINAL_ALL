@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2026-12-30T01:06Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `84c73f7b9fa2364047a0bf3d273b259f801de6cf` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `20405832c8953b7f85c2b0bce2a95cc15735041d` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -82,6 +82,7 @@
 | `#169` | `4d28cbc4` | test(kit): extend AST contract & bare-open ratchet gates to kit/ + rd/ (W16-T2) | Auto-synced on merge |
 | `#171` | `1f236410` | fix(kit/tests): close 50 bare open() handles in sources & arsenal tests (W16-T1a) | Auto-synced on merge |
 | `#172` | `84c73f7b` | fix(kit/tests): close 118 bare open() handles in gate & audit tests (W16-T1b) | Auto-synced on merge |
+| `#170` | `20405832` | feat(kit/models): promote SSL G-Bus closed-loop behavioral macro-model (AG-D1) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
