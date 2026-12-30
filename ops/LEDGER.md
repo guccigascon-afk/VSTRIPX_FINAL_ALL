@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T04:57Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `9c82278558a66e2fd3276344db234cde76e04397` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T04:58Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `7cc5a2a6f1b63d6b5de23e9f67853001a59b8237` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -100,6 +100,8 @@
 | `#189` | `c0510b9e` | fix(tests): W19-T1d close bare open() in slim, refusals, vcpp_hdr, bridge, opamps, dk_table | Auto-synced on merge |
 | `#186` | `5da18ce2` | fix(tests): W19-T1a close bare open() in sources, hil, tube_grid, s1_ready | Auto-synced on merge |
 | `#187` | `9c822785` | fix(tests): W19-T1b close bare open() in bom, vcpp_part, bjt_be, hung_branch | Auto-synced on merge |
+| `#188` | `ac9d509b` | fix(tests): W19-T1c close bare open() in schematic_gate, rt_safety, opamp_slew, table_live_pots | Auto-synced on merge |
+| `#190` | `7cc5a2a6` | docs: record S13a reduced Schur solve as rejected by measurement | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
