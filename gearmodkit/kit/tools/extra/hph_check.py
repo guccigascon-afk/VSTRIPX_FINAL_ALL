@@ -56,7 +56,10 @@ def main(a):
             if rc not in (0, 1) or not out.strip(): errs.append(f'hph ended with rc {rc}: {" ".join(r.stderr.split())[-300:]}')
         except subprocess.TimeoutExpired: rc, out = -9, ''; errs.append(f'hph did not finish in {limit:g} s')
         except OSError as e: rc, out = 126, ''; errs.append(f'hph did not start: {e}')
-        heap = open(env['GMK_HPH_HEAP'], encoding='utf-8').read() if os.path.isfile(env['GMK_HPH_HEAP']) else ''
+        if os.path.isfile(env['GMK_HPH_HEAP']):
+            with open(env['GMK_HPH_HEAP'], encoding='utf-8') as _f: heap = _f.read()
+        else:
+            heap = ''
     old = older_than_source(plugin, opt['--root'])
     if old: errs.append(f'{name} is older than {old} (file times): build it again')
     body = f'{dsp_stamp_line(opt["--root"])}\n# vst3 {name} sha256 {vst3_sha(plugin)}\n# hph validate {name} (rc {rc})\n# hph compares the left channel only (block size, reset)\n{heap}{out}'
