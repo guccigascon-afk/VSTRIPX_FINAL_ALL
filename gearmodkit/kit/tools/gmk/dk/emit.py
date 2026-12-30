@@ -4,7 +4,7 @@ from gmk.core import KIT, VERSION, rel_or_abs, setpos, sha
 from gmk import highway
 import audit_netlist, check_sync
 
-from gmk.dk.common import bjt_params, core_params, full_scale_warn, grid_bias_warn, pentode_params, pots_live
+from gmk.dk.common import bjt_params, core_params, full_scale_warn, grid_bias_warn, mosfet_params, pentode_params, pots_live
 from gmk.dk.regen import args_line
 from gmk.dk.setup import dk_setup
 from gmk.dk.symfold import fold_parallel_symmetry
@@ -75,7 +75,7 @@ def dk_emit(net, opt):
                 is_eff, n_eff = dk.diode_is_at(p['IS'], p['N'], temp_c, p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
                 kind, pv = 0, [is_eff, n_eff, p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
             elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
-            elif dv['kind'] == 'M': kind, pv = 11, [p[k_] for k_ in ('KP', 'VTO', 'LAMBDA')] + [p.get('IS_BD', 0.0), p.get('N_BD', 1.0)]
+            elif dv['kind'] == 'M': kind, pv = 11, mosfet_params(p)
             elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')]
             elif dv['kind'] == 'OPAMP': kind, pv = 5, [p['A0'], p['VSL'], p['VMID'], p['VHALF']]
             elif dv['kind'] == 'OPAMP_O': kind, pv = 10, [p['VMID'], p['VHALF']]

@@ -320,7 +320,7 @@ def diode_is_at(is0, n, temp_c, eg=1.11, xti=3.0, tnom=27.0):
 BJT_KEYS = ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE', 'VBBE', 'NBBE', 'IBBE')     # VBBE/NBBE/IBBE: base-emitter breakdown, names and form of VBIC; VBBE 0 = none
 DIODE_KEYS = ('IS', 'N', 'RS', 'BV', 'IBV', 'NBV', 'EG', 'XTI', 'TNOM')   # NBV: breakdown emission (ngspice); absent = N; EG/XTI/TNOM: I_S(T)
 JFET_KEYS = ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')
-MOSFET_KEYS = ('KP', 'VTO', 'LAMBDA', 'IS_BD', 'N_BD')
+MOSFET_KEYS = ('KP', 'VTO', 'LAMBDA', 'IS_BD', 'N_BD', 'IS', 'W', 'L', 'LD', 'RD', 'RS', 'GAMMA', 'PHI', 'CGSO', 'CGDO', 'CGBO', 'LEVEL')      # as SPICE level 1; IS_BD, N_BD: body diode of the kit, default IS and 1
 TRIODE_KEYS = ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG: grid current Ig = GG (ln(1+exp(CG Vgk))/CG)^XI (Dempwolf & Zoelzer, DAFx-11 eq. 11 without Ig0)
 OPAMP_KEYS = ('A0', 'GBW', 'VHR', 'SR')
 AW_SPAN, AW_OVER = 3.0, 0.5            # op-amp pole-node clamp: start and maximum overrun, in VHALF units
@@ -328,11 +328,14 @@ OPTO_KEYS = ('IS_LED', 'N_LED', 'R_LED', 'I_REF', 'R_DARK', 'R_ON', 'GAMMA', 'TA
 VCA_KEYS = ('EC_MV', 'R_IN', 'I_MAX')
 OTA_KEYS = ('VT_OTA', 'IS_ABC', 'N_ABC')
 PENTODE_KEYS = ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')     # GG/XI/CG as TRIODE; GG > 0 replaces ISG
+def n_ports(dv):
+    """ports of a device: a MOSFET has a third one, bulk to source, only with a body effect."""
+    return 3 if dv['kind'] == 'PENTODE' or (dv['kind'] == 'M' and dv['p'].get('GAMMA', 0.0) > 0.0) else 2 if dv['kind'] in ('Q', 'J', 'M', 'V', 'OPTO', 'VCA', 'OTA') else 1
 BE_REV_MAX = 5.0          # V: lowest usual datasheet V(BR)EBO; a card without VBBE is wrong beyond it
 BJT_DEF = dict(IS=1e-16, BF=100, BR=1, NF=1, NR=1, VAF=0, VAR=0, IKF=0, IKR=0, ISE=0, NE=1.5, ISC=0, NC=2, NKF=0.5, RB=0, RC=0, RE=0, VBBE=0, NBBE=1, IBBE=1e-6)
 DIODE_DEF = dict(IS=1e-14, N=1, RS=0, BV=0, IBV=1e-3, EG=1.11, XTI=3.0, TNOM=27.0)
 JFET_DEF = dict(VTO=-2.0, BETA=1e-4, LAMBDA=0.0, IS=1e-14, N=1.0, RD=0.0, RS=0.0)
-MOSFET_DEF = dict(KP=2e-5, VTO=1.0, LAMBDA=0.0, IS_BD=0.0, N_BD=1.0)
+MOSFET_DEF = dict(KP=2e-5, VTO=0.0, LAMBDA=0.0, IS=1e-14, N_BD=1.0, W=1e-4, L=1e-4, LD=0.0, RD=0.0, RS=0.0, GAMMA=0.0, PHI=0.6, CGSO=0.0, CGDO=0.0, CGBO=0.0, LEVEL=1)      # the defaults of ngspice
 TRIODE_DEF = dict(MU=100.0, EX=1.4, KG1=1060.0, KP=600.0, KVB=300.0, ISG=0.0, NG=1.5, GG=0.0, XI=1.5, CG=10.0)
 OPAMP_DEF = dict(A0=1e5, GBW=1e7, VHR=1.5, SR=1e7)   # SR in V/s (default 10 V/us, generic; datasheet value in the .MODEL OPAMP card)
 OPTO_DEF = dict(IS_LED=1e-12, N_LED=2.0, R_LED=100.0, I_REF=0.01, R_DARK=1e6, R_ON=200.0, GAMMA=1.0, TAU_A=0.005, TAU_R=0.050, R_MIN=0.0, U_CELL=0.0, TAU_A2=0.0, TAU_R2=0.0, W2=0.0, U_CELL2=0.0)
@@ -496,7 +499,8 @@ class Devices:
         for dv in self.d:
             k = dv['k']
             if dv['kind'] == 'D': S[k, k] = g
-            elif dv['kind'] == 'M': S[k, k] = g; S[k + 1, k + 1] = g
+            elif dv['kind'] == 'M':
+                for q in range(k, k + n_ports(dv)): S[q, q] = g
             elif dv['kind'] in ('Q', 'J'): S[k, k + 1] = -g; S[k + 1, k] = S[k + 1, k + 1] = g
         return S
 
@@ -577,7 +581,10 @@ class Devices:
                 vds, vgs = v[k], v[k + 1]
                 kp_, vto, lam = p['KP'], p['VTO'], p['LAMBDA']
                 is_bd, n_bd = p.get('IS_BD', 0.0), (p.get('N_BD', 1.0) or 1.0)
-                id_ch, gds_ch, gm_ch = 0.0, 0.0, 0.0
+                id_ch, gds_ch, gm_ch, arg, gam = 0.0, 0.0, 0.0, 0.0, p.get('GAMMA', 0.0)
+                if gam > 0.0:                # body effect (v2 = v_BS), as ngspice mos1: the junction seen from the end that acts as source
+                    vb, s0 = v[k + 2] - min(vds, 0.0), math.sqrt(p['PHI']); s = math.sqrt(p['PHI'] - vb) if vb <= 0.0 else max(0.0, s0 - vb / (2.0 * s0))
+                    vto += gam * (s - s0); arg = (gam / (2.0 * s) if vb <= 0.0 else gam / (2.0 * s0)) if s > 0.0 else 0.0
                 if vds >= 0.0:
                     vgst = vgs - vto
                     if vgst > 0.0:
@@ -616,6 +623,9 @@ class Devices:
                 i[k], i[k + 1] = id_ch + i_bd + g * vds, g * vgs
                 J[k, k], J[k, k + 1] = gds_ch + g_bd + g, gm_ch
                 J[k + 1, k], J[k + 1, k + 1] = 0.0, g
+                if gam > 0.0:
+                    i[k + 2] = g * v[k + 2]; J[k, k + 2] = gm_ch * arg; J[k + 2, k + 2] = g
+                    if vds < 0.0: J[k, k] -= gm_ch * arg
                 continue
             if dv['kind'] == 'V':
                 vpk, vgk = v[k], v[k + 1]
@@ -826,7 +836,7 @@ class Devices:
 
 
 KPORT_MAX, GSHIFT = 1e9, 1e-6        # ohm, S: see NLModel.__init__
-PORTS = dict(Q=('Vbe', 'Vbc'), D=('Vak',), J=('Vgs', 'Vgd'), M=('Vds', 'Vgs'), V=('Vpk', 'Vgk'), PENTODE=('Vpk', 'Vg2k', 'Vgk'), CORE=('flux (V.s)',), OPAMP=('v(+)-v(-)',), OPAMP_O=('output stage input',),
+PORTS = dict(Q=('Vbe', 'Vbc'), D=('Vak',), J=('Vgs', 'Vgd'), M=('Vds', 'Vgs', 'Vbs'), V=('Vpk', 'Vgk'), PENTODE=('Vpk', 'Vg2k', 'Vgk'), CORE=('flux (V.s)',), OPAMP=('v(+)-v(-)',), OPAMP_O=('output stage input',),
              VCA=('Vin', 'Vec'), OTA=('v(+)-v(-)', 'Vabc'), OPTO=('Vled', 'Vcell'))
 _JUNC = ('a junction switched hard within one sample: check the level, the series resistance in its .MODEL (RS, RB) and what limits its current')
 _TUBE = ('the grid driven hard positive or the plate pulled near 0 V: check the level, the grid stopper and GG XI CG of its .MODEL')
@@ -960,11 +970,11 @@ class NLModel:
             mv = np.maximum(mv, np.abs(vn - v)) if it > 25 else np.abs(vn - v); v = vn
         top = {}                                          # ref -> its largest step
         for dv in self.dev.d:
-            for q in range(dv['k'], dv['k'] + len(PORTS[dv['kind']])): top[dv['ref']] = max(top.get(dv['ref'], 0.0), float(mv[q]))
+            for q in range(dv['k'], dv['k'] + n_ports(dv)): top[dv['ref']] = max(top.get(dv['ref'], 0.0), float(mv[q]))
         order = sorted(top, key=lambda r: -top[r])
         if not order: return 'no nonlinear part'
         ds = [dv for dv in self.dev.d if dv['ref'] == order[0]]; near = [r for r in order[1:4] if top[r] > 0.1 * top[order[0]]]
-        volts = ', '.join(f'{nm} {v0[dv["k"] + j] * dv["pol"]:.4g}' for dv in ds for j, nm in enumerate(PORTS[dv['kind']]))
+        volts = ', '.join(f'{nm} {v0[dv["k"] + j] * dv["pol"]:.4g}' for dv in ds for j, nm in enumerate(PORTS[dv['kind']][:n_ports(dv)]))
         kind, why = STUCK[ds[0]['kind']]
         if not self.fs: why = 'no operating point found: check the rails, the bias and the DC feedback path of this part'
         if kind == 'op-amp':
