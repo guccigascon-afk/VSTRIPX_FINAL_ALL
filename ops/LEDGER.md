@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2026-12-30T08:38Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `18b0e6af52536d8701bb09bc61d3e9d41c3a7623` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `aead65decf9f428a402fde4f1c438ecfa481f454` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -115,6 +115,7 @@
 | `#202` | `45c30dc7` | fix(kit): refuse a PENTODE whose suppressor grid g3 is not at the cathode | Auto-synced on merge |
 | `#203` | `7c60ba39` | dk: LU of 9 to 16 ports keeps the pivot order of the last full one | Auto-synced on merge |
 | `#198` | `18b0e6af` | fix(tests): close bare open() handles in fitv2/opamp/z5v1 tests (W21-T1a) | Auto-synced on merge |
+| `#204` | `aead65de` | fix(tests): W22-T1b open() hygiene (s1_evidence, ospick_rules, release_verdict, d2_manifest_copies) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
