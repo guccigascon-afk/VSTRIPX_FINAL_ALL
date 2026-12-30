@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T05:35Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `9396bd0a28e6fd22e4c5a88d78d3f3602099c601` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T06:07Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `2c6f86c058c3f38e82497ace8e0f50e02f83faca` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -105,6 +105,8 @@
 | `#191` | `b024b63d` | feat(kit/templates): promote Landmine #5 reset() stale-state guard gmk_reset_guard.h (AG-D4) | Auto-synced on merge |
 | `#193` | `eb2d21e9` | fix(kit/tests): W20-T1a eliminate 10 bare open() in test_anchor_specs & test_curve_check_root | Auto-synced on merge |
 | `#195` | `9396bd0a` | fix(kit/tests): W20-T1c eliminate 21 bare open() across 5 test files | Auto-synced on merge |
+| `#192` | `38232c7f` | dk: one temperature for the whole circuit (AG-P4) | Auto-synced on merge |
+| `#194` | `2c6f86c0` | fix(kit/tests): W20-T1b eliminate 27 bare open() across 5 test files | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
