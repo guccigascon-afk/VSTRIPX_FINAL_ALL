@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T02:23Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `f55deb7c680bc262e9032ff798128576732ef5c7` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T03:21Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `d42bbabaf44af9fc5f846aa7851230c629d8b17a` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -91,6 +91,8 @@
 | `#178` | `2ecfa40d` | fix(kit/tests): close bare open() in test_v0153, test_stage_hooks, test_read2, test_s1_check (W17-T1c) | Auto-synced on merge |
 | `#179` | `526d04db` | fix(kit/tests): close bare open() in test_d1_verify_cpp_shipped and test_dk_parallel_symmetry (W17-T1d) | Auto-synced on merge |
 | `#180` | `f55deb7c` | ops(board3a): sync CONTROL_TOWER.md and NEXT_AGENT_PROMPT.md to verified HEAD 31fce164 truth | Auto-synced on merge |
+| `#185` | `e7526283` | feat(kit/models): promote MP573 T2_SAT + VBBE supply-sag macro-model (AG-D3) | Auto-synced on merge |
+| `#175` | `d42bbaba` | dk: SPICE level 1 MOSFET cards as ngspice reads them (AG-P6) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
