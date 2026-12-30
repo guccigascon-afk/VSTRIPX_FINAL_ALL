@@ -143,7 +143,8 @@ def fit_xfmr(net, opt, ref, specs, src):
         note = f'{src}: {q["thd"]:g} % THD {"limit (the real part may saturate later)" if q["limit"] else "point"} at {q["lev"]:.4g} dBu {q["f"]:g} Hz, rs {q["rs"]:g} {ld_}; dk fit --xfmr {ref} --spec {shlex.quote(q["name"])}'
         out += ['row for sync_map.tsv:', f'{core}\t-\t{note}\t{"BOUND" if q["limit"] else "UNVERIFIED"}\t{x:.6g}', f'=> dk fit: {core} = {x:.6g} V.s gives {y:.4f} % for {want:g} %' + (f'. The line is a limit: it does not determine {core}, this is only the smallest value it allows (the real core may distort less); a measured THD does' if q['limit'] else '')]
         text = '\n'.join(out) + '\n'
-        if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(text)
+        if opt['--csv']:
+            with open(opt['--csv'], 'w', encoding='utf-8') as fh: fh.write(text)
         print(text, end='')
     finally: shutil.rmtree(td, ignore_errors=True)
 
@@ -168,7 +169,8 @@ def read_fr(path):
     """`f_hz,db` lines -> sorted [(f, dB)]."""
     if not os.path.isfile(path): fail(f'--fr {path}: no such file')
     pts = []
-    for i, l in enumerate(open(path, encoding='utf-8-sig'), 1):
+    with open(path, encoding='utf-8-sig') as fh: lines = fh.readlines()
+    for i, l in enumerate(lines, 1):
         c = re.split(r'[,;\t ]+', l.strip())
         if not c[0] or c[0].startswith('#') or (not pts and re.match(r'[A-Za-z]', c[0])): continue
         try: f, d = float(c[0]), float(c[1])
@@ -273,5 +275,6 @@ def fit_xfmr_fr(net, opt, ref, csvs, specs, src):
     if off and not (swap and off == [2]): out.append(f'# BOUND: the curve stays within {FLAT} dB for every value on that side; `check` wants the bound named in DECISIONS.md at --release')
     out.append(f'=> dk fit: {ref} follows the graph{"s" if len(cs) > 1 else ""} within {worst:.2f} dB, {at.min():.4g}-{at.max():.4g} Hz (largest error at {at[i]:.4g} Hz)')
     text = '\n'.join(out) + '\n'
-    if opt['--csv']: open(opt['--csv'], 'w', encoding='utf-8').write(text)
+    if opt['--csv']:
+        with open(opt['--csv'], 'w', encoding='utf-8') as fh: fh.write(text)
     print(text, end='')
