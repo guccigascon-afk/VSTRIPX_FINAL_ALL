@@ -115,14 +115,14 @@ class Measure(unittest.TestCase):
     def test_a_pair_is_judged_together(self):
         """Each part alone is under the limit, both together are not: the sum of single results is no answer."""
         err = {'': 0.0, 'D1': 8e-4, 'D2': 8e-4, 'D3': 1.0}
-        def fake(net, opt, lin, amps):
+        def fake(net, opt, lin, amps, watch=None):
             y = sine(opt); return [y * (1 + sum(err[q] for q in lin))] * len(amps), 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
         with mock.patch.object(sen, 'render', side_effect=fake):
             r = sen.measure(self.net, self.opt())
         self.assertEqual(len(r['linearize']), 1); self.assertEqual(r['nv_after'], 2); self.assertLessEqual(r['joint_db'], -60)
 
     def test_a_smaller_set_after_a_failing_one_is_still_tried(self):
-        def fake(net, opt, lin, amps):      # D1 and D2 hate each other, D3 goes with either
+        def fake(net, opt, lin, amps, watch=None):      # D1 and D2 hate each other, D3 goes with either
             e = 0.5 if {'D1', 'D2'} <= set(lin) else {'D1': 1e-5, 'D2': 2e-5, 'D3': 3e-5}.get(''.join(lin), 1e-4 if lin else 0.0)
             y = sine(opt); return [y * (1 + e)] * len(amps), 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
         with mock.patch.object(sen, 'render', side_effect=fake):
@@ -130,9 +130,9 @@ class Measure(unittest.TestCase):
 
     def test_a_part_that_does_not_solve_is_kept(self):
         real = sen.render
-        def fake(net, opt, lin, amps):
+        def fake(net, opt, lin, amps, watch=None):
             if 'D3' in lin: raise ValueError('lost')
-            return real(net, opt, lin, amps)
+            return real(net, opt, lin, amps, watch)
         with mock.patch.object(sen, 'render', side_effect=fake):
             r = sen.measure(self.net, self.opt(**{'--per': '30'}))
         self.assertEqual(r['linearize'], [])
@@ -187,14 +187,14 @@ class Measure(unittest.TestCase):
         self.assertIn('not settled', str(ctx.exception.code))
 
     def test_a_circuit_still_moving_gives_no_answer(self):
-        def fake(net, opt, lin, amps):
+        def fake(net, opt, lin, amps, watch=None):
             y = sine(opt); return [y * np.linspace(1, 2, len(y))] * len(amps), 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
         with mock.patch.object(sen, 'render', side_effect=fake), self.assertRaises(SystemExit) as ctx:
             sen.measure(self.net, self.opt())
         self.assertIn('--per', str(ctx.exception.code))
 
     def test_a_set_that_drifts_away_later_is_not_advised(self):
-        def fake(net, opt, lin, amps):
+        def fake(net, opt, lin, amps, watch=None):
             y = sine(opt); late = int(opt['--per']) > 30
             return [y * (2 if lin and late else 1)] * len(amps), 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
         with mock.patch.object(sen, 'render', side_effect=fake):
@@ -202,11 +202,39 @@ class Measure(unittest.TestCase):
         self.assertEqual(r['linearize'], []); self.assertGreater(r['parts'][0]['worst_db'], -20)
 
     def test_joint_figure_is_the_worst_level(self):
-        def fake(net, opt, lin, amps):
-            y = sine(opt); return [y * (1 + (len(lin) * 1e-4 * (i + 1)))  for i in range(len(amps))], 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
+        for step, want in ((1e-4, 3), (3e-4, 1)):             # 3e-4: two parts fit at the lowest level only
+            def fake(net, opt, lin, amps, watch=None):
+                y = sine(opt); return [y * (1 + (len(lin) * step * (i + 1))) for i in range(len(amps))], 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
+            with mock.patch.object(sen, 'render', side_effect=fake):
+                r = sen.measure(self.net, self.opt(**{'--per': '30'}))
+            self.assertEqual(len(r['linearize']), want); self.assertAlmostEqual(r['joint_db'], 20 * math.log10(3 * want * step), places=3); self.assertEqual(r['nv_after'], 3 - want)
+
+    def test_joint_figure_counts_the_long_run(self):
+        def fake(net, opt, lin, amps, watch=None):
+            y = sine(opt); return [y * (1 + len(lin) * (2e-4 if int(opt['--per']) > 30 else 1e-4))] * len(amps), 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
         with mock.patch.object(sen, 'render', side_effect=fake):
             r = sen.measure(self.net, self.opt())
-        self.assertAlmostEqual(r['joint_db'], 20 * math.log10(9e-4), places=3); self.assertEqual(r['nv_after'], 0)
+        self.assertEqual(len(r['linearize']), 3); self.assertAlmostEqual(r['joint_db'], 20 * math.log10(6e-4), places=3)
+
+    def test_figures_of_a_circuit_that_changes_come_from_the_long_run(self):
+        def fake(net, opt, lin, amps, watch=None):                        # after 100 periods the level doubles; every part is needed before and after
+            y = sine(opt); k = 100 * int(opt['--ppc']); y[k:] *= 2; e = 0.5 if len(y) < k else 0.1
+            return [y * (1 + e * len(lin))] * len(amps), 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
+        with mock.patch.object(sen, 'render', side_effect=fake):
+            r = sen.measure(self.net, self.opt())
+        self.assertEqual((r['linearize'], r['seconds']), ([], 1.5)); self.assertAlmostEqual(r['parts'][0]['worst_db'], -20.0, places=3)
+
+    def test_a_part_still_waking_up_behind_a_steady_output(self):
+        """C1 charges for ten seconds, Q1 is off until then: the output shows nothing, the base does."""
+        net = _write(os.path.join(self.td, 'late.net'), SLOW.replace('{c}', '10u').replace('R2 R 47k', 'R2 R 1M').replace('R4 R 10k', 'R4 R 1M').replace('R5 R 100k', 'R5 R 100M'))
+        smap = _write(os.path.join(self.td, 'map.tsv'), 'VCC\t-\tx\tUNVERIFIED\t9\n')
+        with self.assertRaises(SystemExit) as ctx:
+            sen.measure(net, self.opt(**{'--map': smap, '--levels': '10'}))
+        self.assertIn('Q1', str(ctx.exception.code)); self.assertIn('--per', str(ctx.exception.code))
+
+    def test_the_time_seen_is_told(self):
+        r = sen.measure(self.net, self.opt(**{'--per': '30', '--levels': '0'})); self.assertEqual(r['checked_seconds'], 0.03)
+        self.assertRegex('\n'.join(sen.report(r)), r'later than 0\.03 s .*not seen')
 
     def test_ground_leg_is_the_same_input(self):
         a, b = (sen.measure(self.net, self.opt(**{'--levels': '0', '--in': i, '--per': '30'})) for i in ('IN', 'IN,0V'))
@@ -237,7 +265,7 @@ class Cli(unittest.TestCase):
     def test_bad_input_is_refused(self):
         with tempfile.TemporaryDirectory() as td:
             lib = _write(os.path.join(td, 'm.lib'), LIB); net = _write(os.path.join(td, 'clip.net'), CLIP); a = [net, '--models', lib, '--in', 'IN', '--out', 'OUT']
-            for bad in (['--limit', 'nan'], ['--limit', '3'], ['--levels', ''], ['--levels', 'nan'], ['--f', '0'], ['--f', 'inf'], ['--ana', '0'], ['--per', '5'], ['--bogus', '1'], ['--rs', '-5'], ['--rs', 'abc'], ['--core', 'maybe'], ['--in', '0V'], ['--levels']):
+            for bad in (['--limit', 'nan'], ['--limit', '3'], ['--levels', ''], ['--levels', 'nan'], ['--f', '0'], ['--f', 'inf'], ['--ana', '0'], ['--per', '5'], ['--bogus', '1'], ['--rs', '-5'], ['--rs', 'abc'], ['--core', 'maybe'], ['--in', '0V'], ['--set', 'P1'], ['--levels']):
                 rc, out, err = self.run_cli(*a, *bad)
                 self.assertNotEqual(rc, 0, bad); self.assertNotIn('Traceback', err, bad); self.assertNotIn('=>', out, bad); self.assertEqual(rc, 2, f'{bad}: {err}')
             for miss in ([], a[:-2], a[1:], [os.path.join(td, 'none.net'), *a[1:]]):
