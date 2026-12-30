@@ -93,7 +93,7 @@
         for (size_t b = 0; b < blkSub.size(); ++b) {
             Model& S = blkSub[b]; const int o = blkAt[b];
             for (int q = 0; q < S.nv; ++q) { const size_t i = size_t(q), p = size_t(blkPerm[size_t(o + q)]); S.v[i] = v[p]; S.vprev[i] = vprev[p]; S.vpp[i] = vpp[p]; }
-            S.luValid = false; S.pinOk = false; S.errEx = S.errTan = 0.0; S.keepWait = 0; S.keepBack = 1; S.keepHits = 0;
+            S.luValid = false; S.ordOk = false; S.pinOk = false; S.errEx = S.errTan = 0.0; S.keepWait = 0; S.keepBack = 1; S.keepHits = 0;
         }
         blkLive = true;
     }

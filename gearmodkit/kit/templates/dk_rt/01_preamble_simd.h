@@ -624,6 +624,56 @@ GMK_AVX2_FN inline void refreshKmJiColAvx2(const double* __restrict KT, const do
         }
     }
 }
+// Same factorization with the rows of Km already in the pivot order of the last full one: no search, no swap, four columns at a time. Rows stay in that order while no multiplier exceeds
+// kPivMaxL (threshold pivoting, as KLU does); returns false when one does or on NaN, and the caller runs refreshKmJiColAvx2.
+inline constexpr double kPivMaxL = 10.0;
+template <int N>
+GMK_AVX2_FN inline bool refreshOrdered_avx2(const double* __restrict KP, const double* __restrict Jp, const int* __restrict bk, const int* __restrict bz, const int* __restrict pos,
+                                            double* __restrict W, double* __restrict invd) noexcept {
+    static_assert(N >= 9 && N <= 16, "9 <= N <= 16");
+    constexpr int S = (N <= 12) ? 12 : 16; constexpr bool F = S == 16;
+    const __m256d z = _mm256_setzero_pd(), sgn = _mm256_set1_pd(-0.0);
+    for (int j = 0; j < N; ++j) {
+        const int l0 = bk[j], nb = bz[j]; const double* __restrict kr = KP + l0 * 16; __m256d a = _mm256_set1_pd(-Jp[l0 * N + j]);
+        __m256d s0 = _mm256_mul_pd(_mm256_load_pd(kr), a), s1 = _mm256_mul_pd(_mm256_load_pd(kr + 4), a), s2 = _mm256_mul_pd(_mm256_load_pd(kr + 8), a), s3 = F ? _mm256_mul_pd(_mm256_load_pd(kr + 12), a) : z;
+        for (int l = 1; l < nb; ++l) {
+            kr += 16; a = _mm256_set1_pd(-Jp[(l0 + l) * N + j]);
+            s0 = _mm256_fmadd_pd(_mm256_load_pd(kr), a, s0); s1 = _mm256_fmadd_pd(_mm256_load_pd(kr + 4), a, s1); s2 = _mm256_fmadd_pd(_mm256_load_pd(kr + 8), a, s2); if (F) s3 = _mm256_fmadd_pd(_mm256_load_pd(kr + 12), a, s3);
+        }
+        double* __restrict w = W + j * S; _mm256_store_pd(w, s0); _mm256_store_pd(w + 4, s1); _mm256_store_pd(w + 8, s2); if (F) _mm256_store_pd(w + 12, s3);
+        w[pos[j]] -= 1.0;
+    }
+    const __m256d top = _mm256_set1_pd(kPivMaxL); __m256d ok = _mm256_castsi256_pd(_mm256_set1_epi64x(-1)); bool good = true;     // compares, not a running maximum: max() drops a NaN
+    for (int p = 0; p < N; p += 4) {
+        const int pe = p + 4 < N ? p + 4 : N;
+        for (int k = p; k < pe; ++k) {
+            double* __restrict ck = W + k * S; double d = ck[k]; if (d == 0.0) { d = 1e-30; ck[k] = d; }
+            const double inv = 1.0 / d; invd[k] = inv; const __m256d vi = _mm256_set1_pd(inv);
+            for (int i = k + 1; i < pe; ++i) { ck[i] *= inv; good &= std::fabs(ck[i]) <= kPivMaxL; }
+            for (int i = p + 4; i < S; i += 4) { const __m256d l = _mm256_mul_pd(_mm256_load_pd(ck + i), vi); _mm256_store_pd(ck + i, l); ok = _mm256_and_pd(ok, _mm256_cmp_pd(_mm256_andnot_pd(sgn, l), top, _CMP_LE_OQ)); }
+            for (int j = k + 1; j < pe; ++j) {
+                double* __restrict cj = W + j * S; const __m128d u = _mm_load_sd(cj + k); const __m256d vu = _mm256_broadcastsd_pd(u);
+                for (int i = k + 1; i < pe; ++i) _mm_store_sd(cj + i, _mm_fnmadd_sd(_mm_load_sd(ck + i), u, _mm_load_sd(cj + i)));
+                for (int i = p + 4; i < S; i += 4) _mm256_store_pd(cj + i, _mm256_fnmadd_pd(_mm256_load_pd(ck + i), vu, _mm256_load_pd(cj + i)));
+            }
+        }
+        if (pe >= N) break;
+        const double* __restrict L0 = W + p * S; const double* __restrict L1 = L0 + S; const double* __restrict L2 = L1 + S; const double* __restrict L3 = L2 + S;
+        const __m128d l10 = _mm_load_sd(L0 + p + 1), l20 = _mm_load_sd(L0 + p + 2), l30 = _mm_load_sd(L0 + p + 3), l21 = _mm_load_sd(L1 + p + 2), l31 = _mm_load_sd(L1 + p + 3), l32 = _mm_load_sd(L2 + p + 3);
+        for (int j = pe; j < N; ++j) {
+            double* __restrict cj = W + j * S;
+            const __m128d u0 = _mm_load_sd(cj + p), u1 = _mm_fnmadd_sd(l10, u0, _mm_load_sd(cj + p + 1)), u2 = _mm_fnmadd_sd(l21, u1, _mm_fnmadd_sd(l20, u0, _mm_load_sd(cj + p + 2)));
+            const __m128d u3 = _mm_fnmadd_sd(l32, u2, _mm_fnmadd_sd(l31, u1, _mm_fnmadd_sd(l30, u0, _mm_load_sd(cj + p + 3))));
+            _mm_store_sd(cj + p + 1, u1); _mm_store_sd(cj + p + 2, u2); _mm_store_sd(cj + p + 3, u3);
+            const __m256d v0 = _mm256_broadcastsd_pd(u0), v1 = _mm256_broadcastsd_pd(u1), v2 = _mm256_broadcastsd_pd(u2), v3 = _mm256_broadcastsd_pd(u3);
+            for (int i = p + 4; i < S; i += 4) {
+                __m256d x = _mm256_fnmadd_pd(_mm256_load_pd(L0 + i), v0, _mm256_load_pd(cj + i)); x = _mm256_fnmadd_pd(_mm256_load_pd(L1 + i), v1, x);
+                x = _mm256_fnmadd_pd(_mm256_load_pd(L2 + i), v2, x); _mm256_store_pd(cj + i, _mm256_fnmadd_pd(_mm256_load_pd(L3 + i), v3, x));
+            }
+        }
+    }
+    return good && _mm256_movemask_pd(ok) == 15;
+}
 template <int N>
 GMK_AVX2_FN GMK_NOINLINE inline void luSolve1Col_avx2(const double* __restrict W, const int* __restrict jpiv,
                                          const double* __restrict invd, double* __restrict b) noexcept {
