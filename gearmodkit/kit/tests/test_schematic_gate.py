@@ -28,8 +28,12 @@ def bad_lines(out):
     return [l for l in out.splitlines() if 'FAIL' in l and not l.startswith(('=>', 'kit '))]
 
 
-def rd(p, *f): return open(os.path.join(p, *f), encoding='utf-8').read()
-def wr(p, t, *f): open(os.path.join(p, *f), 'w', encoding='utf-8').write(t)
+def rd(p, *f):
+    with open(os.path.join(p, *f), encoding='utf-8') as fh:
+        return fh.read()
+def wr(p, t, *f):
+    with open(os.path.join(p, *f), 'w', encoding='utf-8') as fh:
+        fh.write(t)
 
 
 def proj(schematic=None):
@@ -42,7 +46,11 @@ def proj(schematic=None):
 
 
 def add_src(p, sid, kind, target='sources/ev/ref_d1.txt', page='p.1'):
-    h = '-' if kind == 'url' else hashlib.sha256(open(os.path.join(p, target), 'rb').read()).hexdigest()
+    if kind == 'url':
+        h = '-'
+    else:
+        with open(os.path.join(p, target), 'rb') as fh:
+            h = hashlib.sha256(fh.read()).hexdigest()
     with open(os.path.join(p, 'sources', 'manifest.tsv'), 'a', encoding='utf-8') as f: f.write(f'{sid}\t{kind}\t{target}\t2026-12-24\t{h}\t{page}\ttest\n')
 
 
@@ -188,9 +196,11 @@ try:
 
     # --- C4: what cannot be the drawing
     net = rd(REF, 'netlist', 'REF.net')
+    with open(os.path.join(os.path.dirname(os.path.dirname(GMK)), 'templates', 'CASE_STUDY.md'), encoding='utf-8') as fh:
+        kit_case_study = fh.read()
     for name, f, body, why in (('the netlist itself', 'netlist/REF.net', None, 'outside sources/'), ('a copy of the netlist', 'sources/ev/s.txt', net, 'netlist'), ('the netlist with a title and other spacing', 'sources/ev/s.txt', 'drawing\n' + net.replace(' ', '  '), 'netlist'),
                                ('an empty file', 'sources/ev/s.txt', '', 'empty'), ('a blank file', 'sources/ev/s.txt', ' \n\n', 'empty'), ('the ledger', 'DECISIONS.md', None, 'outside sources/'), ('a copy of the model library', 'sources/ev/s.txt', rd(REF, 'spice', 'models.lib'), 'models.lib'),
-                               ('the search log', 'sources/search_log.tsv', None, 'ledger of the kit'), ('a kit file', 'sources/ev/s.txt', open(os.path.join(os.path.dirname(os.path.dirname(GMK)), 'templates', 'CASE_STUDY.md'), encoding='utf-8').read(), 'file of the kit')):
+                               ('the search log', 'sources/search_log.tsv', None, 'ledger of the kit'), ('a kit file', 'sources/ev/s.txt', kit_case_study, 'file of the kit')):
         p = proj('sch_2')
         if body is not None: wr(p, body, *f.split('/'))
         m0 = rd(p, 'sources', 'manifest.tsv'); rc, o = run('sources', 'add', 'sch_2', f, '--page', 'p.1', '--drawing', '--root', p); chk(f'C4 {name}: sources add --drawing refuses', rc == 1 and re.search(why, o) and rd(p, 'sources', 'manifest.tsv') == m0, o)
@@ -220,8 +230,12 @@ try:
     p = proj('ref_bench'); follow('bench numbers', p, 'ref_bench'); chk('C5 the command keeps the note', re.search(r'^ref_bench\tdrawing\t.*\tsynthetic flat divider targets$', rd(p, 'sources', 'manifest.tsv'), re.M), rd(p, 'sources', 'manifest.tsv'))
     p = proj('sch_2'); wr(p, 'sheet with an awkward name\n', 'sources', 'ev', "it's sheet 2.txt"); add_src(p, 'sch_2', 'file', "sources/ev/it's sheet 2.txt", 'p.2 left half'); follow('spaces and a quote in name and page', p, 'sch_2')
     p = proj('shot_1'); W, H = 400, 400; noise = b''.join(hashlib.sha512(b'%d' % i).digest() for i in range(W * H * 3 // 64)); ck = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
-    png = b'\x89PNG\r\n\x1a\n' + ck(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 2, 0, 0, 0)) + ck(b'IDAT', zlib.compress(b''.join(b'\0' + noise[y * W * 3:(y + 1) * W * 3] for y in range(H)))) + ck(b'IEND', b''); open(os.path.join(td, 'shot.png'), 'wb').write(png)
-    q = 'the schematic of the MX400 preamplifier is drawn below'; open(os.path.join(td, 'page.txt'), 'w', encoding='utf-8').write((q + '. ') * 90)
+    png = b'\x89PNG\r\n\x1a\n' + ck(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 2, 0, 0, 0)) + ck(b'IDAT', zlib.compress(b''.join(b'\0' + noise[y * W * 3:(y + 1) * W * 3] for y in range(H)))) + ck(b'IEND', b'')
+    with open(os.path.join(td, 'shot.png'), 'wb') as fh:
+        fh.write(png)
+    q = 'the schematic of the MX400 preamplifier is drawn below'
+    with open(os.path.join(td, 'page.txt'), 'w', encoding='utf-8') as fh:
+        fh.write((q + '. ') * 90)
     rc, o = run('sources', 'attach', 'web', 'https://example.com/MX400', '--text', 'page.txt', '--shot', 'shot.png', '--quote', q, '--root', p); shot = [f for f in os.listdir(os.path.join(p, 'sources', 'ev')) if '_shot1' in f]; chk('C5 attach kept the picture', rc == 0 and len(shot) == 1, o)
     rc, o = run('sources', 'add', 'shot_1', f'sources/ev/{(shot or ["-"])[0]}', '--page', 'sheet 1', '--drawing', '--root', p); chk('C5 an attached picture: one command marks it', rc == 0, o); rc, o = run('check', '--root', p, '--release'); chk('C5 an attached picture is the drawing', re.search(r'^schematic +shot_1 sources/ev/S\d+_shot1\.png sheet 1$', o, re.M), o)
     for args, why in ((('sources/ev/ref_d1.txt', '--drawing'), '--page'), (('sources/ev/ref_d1.txt', '--page', '?', '--drawing'), '--page'), (('https://example.com/s.pdf', '--page', 'p.1', '--drawing'), 'URL'), (('sources/ev/ref_d1.txt', '--page', 'p.1', '--drawing', '--excerpt'), 'excerpt')):
