@@ -46,7 +46,7 @@
             for (double& x : blkSub[size_t(b)].curv) x *= 10.0;       // what a step leaves over in a block, the amplifiers behind it multiply
             for (double& x : blkSub[size_t(b)].vRevCut) x = -1e300;   // keep full curvature on upstream blocks ahead of downstream gain/hysteresis
         }
-        for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6;
+        for (auto& d : dev) blkState |= d.kind == 2 || d.kind == 6 || d.kind == 12;
         blkK.assign(n * n, 0.0); blkRem.assign(n, 0.0);
         blkOn = true; blkLive = false; blkFallbacks = 0; blkSync();
     }
@@ -98,8 +98,11 @@
         blkLive = true;
     }
     void blkDevState() noexcept {                                              // hysteresis and opto memory: this Model owns and advances it, its blocks read a copy
-        for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6)
-            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) for (int j : {2, 4, 10, 14}) s_.p[j] = d.p[j];
+        for (size_t b = 0; b < blkSub.size(); ++b) for (auto& s_ : blkSub[b].dev) if (s_.kind == 2 || s_.kind == 6 || s_.kind == 12)
+            for (auto& d : dev) if (d.k == blkPerm[size_t(blkAt[b] + s_.k)]) {
+                if (d.kind == 12) std::copy_n(d.p + kChanMem, kChanMemN, s_.p + kChanMem);
+                else for (int j : {2, 4, 10, 14}) s_.p[j] = d.p[j];
+            }
     }
 
     bool blkSolve() noexcept {

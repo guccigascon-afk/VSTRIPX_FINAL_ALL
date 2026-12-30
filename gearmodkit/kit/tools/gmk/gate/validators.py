@@ -396,6 +396,11 @@ def pots_to_move(bodies, rows):
             if _pfloat(v) is not None: pots.setdefault(p, set()).add(float(v))
     return {p: (sorted(v), 1 if max(v) <= 0.9 else 0.5) for p, v in sorted(pots.items()) if max(v) - min(v) < 0.0999}
 
+def has_core_curve(ref, map_text):
+    """True when the map gives transformer `ref` a saturating core: <REF>_SAT (sinh) or <REF>_BS (Chan)."""
+    return bool(re.search(rf'^{re.escape(ref)}_(?:SAT|BS)\t', map_text, re.M))
+
+
 def audit4b_coverage(bodies, rows, saturating=(), constant=False):
     """What the cited audit-4b files leave out, taken together: -> [error]. rows = {ref: (type, value)} of the Gate board, saturating = refs of transformers with a core curve in the map,
     constant = nothing nonlinear is left in the product and os-pick confirms that nobody hears it (bridge_gate._constant_product): it has no harmonic to show at any level.

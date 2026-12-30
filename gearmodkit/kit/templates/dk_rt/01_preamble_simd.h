@@ -22,7 +22,7 @@
 #define GMK_DK_STEP_TOL 1e-7
 #endif
 #ifndef GMK_DEV_MASK
-#define GMK_DEV_MASK 0xFFFu
+#define GMK_DEV_MASK 0x1FFFu
 #endif
 #ifndef GMK_DK_PORT_BLOCKS
 #define GMK_DK_PORT_BLOCKS 1
@@ -92,9 +92,9 @@ namespace gmkdk {
 struct Trip { int r, c; double v; };
 struct Pot { int a, b; double tot; int hi; int group; };            // R = tot*x (hi=0) or tot*(1-x) (hi=1), min 1 mOhm
 struct Dev {
-    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode, 11 MOSFET
+    int kind;      // 0 diode, 1 BJT, 2 core, 3 JFET, 4 Triode, 5 Op-amp stage 1, 10 Op-amp stage 2, 6 Opto, 7 VCA, 8 OTA, 9 Pentode, 11 MOSFET, 12 Chan core
     int k;         // first port index
-    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | JFET: VTO BETA LAMBDA IS N RD RS | MOSFET: KP VTO LAMBDA IS_BD N_BD | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opto: IS_LED N_LED R_LED I_REF R_DARK R_ON GAMMA TAU_A TAU_R R_MIN U_CELL TAU_A2 TAU_R2 W2 U_CELL2 | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
+    double p[20];  // diode: IS N RS | BJT: 17 params, then VBBE NBBE IBBE (base-emitter breakdown, VBBE 0 = none) | core: LS LM L0 | Chan core: BS BR HC AREA LPATH LGAP TURNS KMIN LM, then its memory, p[9..16]: L0 I0 x_turn h_turn x h B dir | JFET: VTO BETA LAMBDA IS N RD RS | MOSFET: KP VTO LAMBDA IS_BD N_BD | Triode: MU EX KG1 KP KVB ISG NG GG XI CG | Pentode: MU EX KG1 KG2 KP KVB ISG NG GG XI CG | Opto: IS_LED N_LED R_LED I_REF R_DARK R_ON GAMMA TAU_A TAU_R R_MIN U_CELL TAU_A2 TAU_R2 W2 U_CELL2 | Opamp stage 1: A0 VSL VMID VHALF | stage 2: VMID VHALF
     std::vector<int> wpos; std::vector<double> wratio;              // core: winding currents -> DC magnetising current
     double c[13] = {};                                              // derived per-device constants (BJT: 1/(N*VT) x4, 1/BF, 1/BR, 1/VAF, 1/VAR, 1/IKF, 1/IKR, 1/(NBBE*VT), vbe where the breakdown starts, its pnjlim vcrit), filled in Model::prepare; not emitted
 };
@@ -216,6 +216,61 @@ inline double fastTanh(double x) noexcept {
     return std::copysign(t, x);
 }
 #endif
+
+// Chan core (kind 12). Major loop of Chan et al., IEEE Trans. CAD 10(4), 1991: B = BS x / (|x| + a) + mu0 H, x = H -+ HC, a = HC (BS / BR - 1). Minor loops are this kit's own rule, not the
+// paper's: x = H - h, and after a turn h goes from its value there to +-HC as 1 / (1 + KMIN |m - m_turn|)^2 (m = x / (|x| + a)). Only the last turn is remembered.
+// Winding: B = lam / (TURNS AREA), i = (H LPATH + B LGAP / mu0) / TURNS. The Model's linear LM stays in the matrices, so the device current is i(L0 + v) - I0 - v / LM.
+// chanAt() changes nothing (Newton calls it as often as it likes); chanCommit() moves the memory, once per accepted sample.
+constexpr double MU0 = 1.2566370614359172953850573533118e-6;
+constexpr int kChanMem = 9, kChanMemN = 8;                          // first number of the memory in Dev::p, and how many
+struct ChanPoint { double i, g, x, h, B, xt, ht, dir; };            // current, di/dlam, field less offset, offset, flux density; the turn this point's branch starts from
+inline void chanDerive(Dev& d) noexcept {
+    const double* p = d.p;
+    d.c[0] = p[2] * (p[0] / p[1] - 1.0); d.c[1] = 1.0 / (p[6] * p[3]); d.c[2] = p[4] / p[6]; d.c[3] = p[5] / (MU0 * p[6]);
+}
+inline double chanAnhyst(double B, double bs, double a) noexcept {  // x of BS x / (|x| + a) + mu0 x = B, without cancellation
+    const double b = std::fabs(B), q = bs + MU0 * a - b, r = std::sqrt(q * q + 4.0 * MU0 * a * b);
+    return std::copysign(q >= 0.0 ? 2.0 * a * b / (q + r) : (r - q) / (2.0 * MU0), B);
+}
+inline ChanPoint chanAt(const Dev& d, double lam) noexcept {
+    const double* p = d.p; const double bs = p[0], hc = p[2], k = p[7], a = d.c[0], B = lam * d.c[1];
+    ChanPoint o{0, 0, 0, 0, B, p[11], p[12], B >= p[15] ? 1.0 : -1.0};
+    if (!(std::fabs(B) < 1e60)) { o.g = d.c[1] * (d.c[2] / MU0 + d.c[3]); o.i = o.g * lam; return o; }       // a wild Newton point: air. NaN stays NaN, the solver refuses it
+    if (p[16] != 0.0 && (B == p[15] || o.dir == p[16])) o.dir = p[16]; else if (p[16] != 0.0) { o.xt = p[13]; o.ht = p[14]; }
+    const double mt = o.xt / (std::fabs(o.xt) + a), span = o.dir * hc - o.ht;
+    double lo = chanAnhyst(B - MU0 * hc, bs, a), hi = chanAnhyst(B + MU0 * hc, bs, a), x = std::max(lo, std::min(hi, chanAnhyst(B - MU0 * p[14], bs, a))), dm = 0.0, dh = 0.0;
+    const double pad = 1e-12 * (std::fabs(lo) + std::fabs(hi) + a); lo -= pad; hi += pad;
+    auto at = [&](double x_) noexcept {                             // h and the two slopes at x_, -> B(x_) - B
+        const double r = 1.0 / (std::fabs(x_) + a), m = x_ * r, same = x_ * o.xt; dm = a * r * r;
+        const double u = o.dir * (same >= 0.0 ? a * (x_ - o.xt) * r / (std::fabs(o.xt) + a) : m - mt), t = 1.0 / (1.0 + k * std::max(u, 0.0)), f = t * t;
+        o.h = o.dir * hc - span * f; dh = 2.0 * k * f * t * span * o.dir * dm;
+        return bs * m + MU0 * (x_ + o.h) - B;
+    };
+    for (int it = 0; it < 40; ++it) {
+        const double e = at(x); (e < 0.0 ? lo : hi) = x;
+        double xn = x - e / (bs * dm + MU0 * (1.0 + dh)); const double tol = 1e-9 * (std::fabs(x) + 1e-9 * a);
+        if (std::fabs(xn - x) <= tol) { x = xn; break; }            // quadratic: this step leaves about its square. Before the bracket test: a converged point is on the edge of the bracket
+        x = xn > lo && xn < hi ? xn : 0.5 * (lo + hi);
+    }
+    at(x); o.x = x;
+    const double H = x + o.h, dHdB = (1.0 + dh) / (bs * dm + MU0 * (1.0 + dh));
+    o.i = d.c[2] * H + d.c[3] * B; o.g = d.c[1] * (d.c[2] * dHdB + d.c[3]); return o;
+}
+inline void chanCommit(Dev& d, double lam) noexcept {
+    double* p = d.p; const ChanPoint o = chanAt(d, lam);
+    if (!(std::fabs(o.B) < 1e60) || !(std::fabs(o.x / (std::fabs(o.x) + d.c[0]) - p[13] / (std::fabs(p[13]) + d.c[0])) > 1e-12)) return;     // less than rounding: not a turn
+    p[11] = o.xt; p[12] = o.ht; p[13] = o.x; p[14] = o.h; p[15] = o.B; p[16] = o.dir;
+}
+inline void chanBias(Dev& d, double idc) noexcept {                 // memory at the operating point: magnetised once, from nothing, by idc. Off the audio thread
+    double* p = d.p; std::fill(p + kChanMem, p + kChanMem + kChanMemN, 0.0);
+    if (idc == 0.0 || !std::isfinite(idc)) return;
+    const double s = idc < 0.0 ? -1.0 : 1.0; double lo = 0.0, hi = std::fabs(idc) / d.c[2], B = 0.0;
+    for (int n = 0; n < 200; ++n) {
+        const double x = 0.5 * (lo + hi), m = x / (x + d.c[0]), t = 1.0 + p[7] * m, H = x + p[2] * (1.0 - 1.0 / (t * t)); B = p[0] * m + MU0 * H;
+        (d.c[2] * H + d.c[3] * B < std::fabs(idc) ? lo : hi) = x;
+    }
+    p[9] = s * B / d.c[1]; chanCommit(d, p[9]); p[10] = chanAt(d, p[9]).i;
+}
 
 inline double pnjlim(double vnew, double vold, double vt, double vcrit) noexcept {
     if (vnew > vcrit && std::fabs(vnew - vold) > 2 * vt) {

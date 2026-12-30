@@ -103,6 +103,7 @@ public:
             d.c[10] = p[17] > 0.0 ? 1.0 / vb : 0.0; d.c[11] = p[17] > 0.0 ? 45.0 * vb - p[17] : -1e300;
             d.c[12] = p[17] > 0.0 ? vb * std::log(vb / (std::sqrt(2.0) * p[19])) : 0.0;
         }
+        for (auto& d : dev) if (d.kind == 12) chanDerive(d);
         blk.assign(nv, 0); bsz.assign(nv, 1);                                 // Ji is block diagonal: 2x2 per BJT, 1x1 otherwise
         for (auto& d : dev) {
             if (d.kind != 10) blk[d.k] = d.k;                  // kind 10 (op-amp output) sits in its stage 1's block
@@ -143,6 +144,7 @@ public:
                     curv[k] = std::max(al, rv / (p[1] * p[1] * im)); curv[k + 1] = std::max(al, rv * im * al * al); break; }
                 case 8: curv[k] = 1.0 / p[0]; curv[k + 1] = 1.0 / (p[2] * VT); break;
                 case 9: curv[k] = curv[k + 1] = curv[k + 2] = 1.0 + p[4]; if (p[8] > 0.0) curv[k + 2] = std::max(curv[k + 2], p[10]); else if (p[6] > 0.0) curv[k + 2] = std::max(curv[k + 2], 1.0 / (p[7] * VT)); break;
+                case 12: curv[k] = std::max(3.0 * p[7], 40.0) / (p[0] * p[3] * p[6]); break;                          // flux port: the offset just after a turn, the knee at 95 % of BS
                 case 11: curv[k] = p[3] > 0.0 ? 1.0 / ((p[4] > 0.0 ? p[4] : 1.0) * VT) : 1.0; curv[k + 1] = 1.0; break;
                 default: break;
             }
@@ -754,11 +756,13 @@ private:
         if (tang) errTan += 0.25 * (eT + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;      // an unused guess is tried again after a while
         if (!curOk) eval(v.data(), cur.data(), nullptr);
     }
-    // Device memory (core with HYST, opto cell) is state like s: call this only where s and s2 swap, so a refused sample moves neither. A new device with memory
+    // Device memory (core with HYST, Chan core, opto cell) is state like s: call this only where s and s2 swap, so a refused sample moves neither. A new device with memory
     // keeps it in Dev::p and steps it here; resetStatesToDC() restores all of Dev::p.
     void advanceDevices() noexcept {
         if constexpr ((GMK_DEV_MASK & (1u << 2)) != 0)
             for (auto& d : dev) if (d.kind == 2 && d.p[3] > 0.0) { d.p[4] += (1.0 - std::exp(-1.0 / (fs * 0.002))) * (v[d.k] - d.p[4]); }
+        if constexpr ((GMK_DEV_MASK & (1u << 12)) != 0)
+            for (auto& d : dev) if (d.kind == 12) chanCommit(d, d.p[9] + v[d.k]);
         if constexpr ((GMK_DEV_MASK & (1u << 6)) != 0)
             for (auto& d : dev) if (d.kind == 6) {
                 double ic = std::max(cur[d.k], 0.0), uc = d.p[10], tau = (ic > uc) ? d.p[7] : d.p[8];

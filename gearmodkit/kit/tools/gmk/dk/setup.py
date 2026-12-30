@@ -11,6 +11,21 @@ import audit_netlist, check_sync
 
 from gmk.dk.common import DK_TAU, S_ok, grid_bias_errors
 
+def chan_constants(ref, fx, LM):
+    """REF_BS .. REF_KMIN of sync_map -> the numbers of a Chan core, None without any of them; FAIL on a half or impossible set."""
+    import dk_engine as dk
+    have = {k: fx[f'{ref}_{k}'] for k in dk.CHAN_KEYS if f'{ref}_{k}' in fx}
+    if not have: return None
+    both = [f'{ref}_{k}' for k in ('SAT', 'HYST') if f'{ref}_{k}' in fx]
+    if both: sys.exit(f'FAIL {ref}: {", ".join(both)} (sinh core) and {ref}_{next(iter(have))} (Chan core) in the map; one core per transformer, remove one set')
+    lack = [f'{ref}_{k}' for k in dk.CHAN_KEYS if k not in have and k not in ('LGAP', 'KMIN')]
+    if lack: sys.exit(f'FAIL {ref}: a Chan core also needs {", ".join(lack)} (BS BR tesla, HC A/m, AREA m2, LPATH LGAP metres, TURNS of the first winding)')
+    p = {'LGAP': 0.0, 'KMIN': 20.0, **have, 'LM': LM}
+    for k, ok, rule in (*((k, p[k] > 0, '> 0') for k in ('BS', 'HC', 'AREA', 'LPATH', 'TURNS', 'KMIN')), ('LGAP', p['LGAP'] >= 0, '>= 0'), ('BR', 0 < p['BR'] < p['BS'], f'between 0 and {ref}_BS')):
+        if not (ok and math.isfinite(p[k])): sys.exit(f'FAIL {ref}_{k}={p[k]:g} must be {rule}')
+    return dk.chan_card(p)
+
+
 def dk_setup(net, opt, prune_dead=True):
     """elaborated netlist -> (dk.NLModel, head lines, ix, model dict, devices). Shared by op / thd / fit / emit."""
     import numpy as np, dk_engine as dk
@@ -86,15 +101,16 @@ def dk_setup(net, opt, prune_dead=True):
     wm = lib_gate(opt['--models'], {rows[d_['ref']][1].upper() for d_ in devs}) if devs and opt['--models'] else None
     cores = []
     if opt.get('--core', 'on') != 'off':                     # target-fit layer: REF_SAT in sync_map adds the core of REF
-        for e in [e for e in el if e[0] == 'XL' and f'{e[1]}_SAT' in fx]:
-            a_, b_, L1, R1 = e[2][0]
+        for e in [e for e in el if e[0] == 'XL']:
+            a_, b_, L1, R1 = e[2][0]; chan_ = chan_constants(e[1], fx, L1)
+            if not chan_ and f'{e[1]}_SAT' not in fx: continue
             el.append(('F', e[1], a_, b_, f'M:{e[1]}.0', R1, DK_TAU))
             rpar_ = fx.get(f'{e[1]}_RPAR')
             if rpar_ is not None and rpar_ > 0:
                 el.append(('R', f'{e[1]}.RPAR', a_, b_, rpar_))
-            devs.append(dict(kind='CORE', ref=e[1], k=k, p=dict(LS=fx[f'{e[1]}_SAT'], LM=L1, L0=0.0, HYST=fx.get(f'{e[1]}_HYST', 0.0), L_HIST=0.0), pol=1, n={'A': a_, 'K': b_},
+            devs.append(dict(kind='CORE', ref=e[1], k=k, p=chan_ or dict(LS=fx[f'{e[1]}_SAT'], LM=L1, L0=0.0, HYST=fx.get(f'{e[1]}_HYST', 0.0), L_HIST=0.0), pol=1, n={'A': a_, 'K': b_},
                              wnames=[f'M:{e[1]}.{j}' for j in range(len(e[2]))], wratio=[math.sqrt(w[2] / L1) for w in e[2]]))
-            cores.append(f'{e[1]}_SAT={fx[e[1] + "_SAT"]:g}'); k += 1
+            cores.append(f'{e[1]}_BS={chan_["BS"]:g}' if chan_ else f'{e[1]}_SAT={fx[e[1] + "_SAT"]:g}'); k += 1
     netnodes = {v for _, (_, _, p) in rows.items() for v in p.values()}
     for ld in [x for x in opt['--load'].split(';') if x]:                  # same checks as `ac --load`
         nn_, _, r = ld.partition('='); a_, _, b_ = nn_.partition(','); ohm = check_sync.si(r) if r else None

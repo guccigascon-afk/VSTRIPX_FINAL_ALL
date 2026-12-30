@@ -29,6 +29,12 @@ def bjt_params(p):
     return [p[k] for k in ('IS', 'BF', 'BR', 'NF', 'NR', 'VAF', 'VAR', 'IKF', 'IKR', 'ISE', 'NE', 'ISC', 'NC', 'NKF', 'RB', 'RC', 'RE') + (('VBBE', 'NBBE', 'IBBE') if p['VBBE'] > 0 else ())]
 
 
+def core_params(p):
+    """-> (kind, numbers) of a CORE device: 12 with the constants of a Chan core (T1_BS ..), else 2 (T1_SAT). The runtime fills in the memory."""
+    if 'BS' in p: return 12, [p[k] for k in ('BS', 'BR', 'HC', 'AREA', 'LPATH', 'LGAP', 'TURNS', 'KMIN', 'LM')]
+    return 2, [p['LS'], p['LM'], 0.0, p.get('HYST', 0.0), 0.0]
+
+
 GRID_BIAS_LIM = 0.010      # V: a false grid bias below this is not reported
 
 
@@ -140,7 +146,7 @@ def _config_cpp_literal(name, S, rows, livepots, groups, pot0, dc_out_sub=0.0, t
         elif dv['kind'] == 'VCA': kind, pv = 7, [p[k_] for k_ in ('EC_MV', 'R_IN', 'I_MAX')]
         elif dv['kind'] == 'OTA': kind, pv = 8, [p[k_] for k_ in ('VT_OTA', 'IS_ABC', 'N_ABC')]
         elif dv['kind'] == 'PENTODE': kind, pv = 9, pentode_params(p)
-        else: kind, pv = 2, [p['LS'], p['LM'], 0.0, p.get('HYST', 0.0), 0.0]
+        else: kind, pv = core_params(p)
         dev_mask |= (1 << kind)
         pv += [0.0] * (17 - len(pv))
         devs.append(f'{{{kind},{dv["k"]},{{{",".join(repr(float(x)) for x in pv)}}},{{{",".join(str(x) for x in dv.get("wpos", []))}}},'

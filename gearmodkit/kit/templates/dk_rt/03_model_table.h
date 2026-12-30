@@ -545,8 +545,8 @@
         tblOn = false; tblGateFailed = false; tblOwn.clear(); tblPotSlices.clear(); tblMemEntry.reset(); tblSrc = nullptr; tblS.clear();
         tblBasis = nullptr; tblPotGrp = -1; tblLastPot = -1.0; tblT0 = nullptr; tblT1 = nullptr; tblA_slice = 0.0; tblB_slice = 1.0;
         if (!c || hasChain || c->tables.empty() || nv <= 0 || !dcok) return;
-        // A table maps port sources -> currents and has no memory: OPTO (envelope p[10]) and CORE with HYST (p[4]) advance only in solveNonlinearStep(), so they stay on Newton.
-        for (const auto& d : dev) if (d.kind == 6 || (d.kind == 2 && d.p[3] > 0.0)) return;
+        // A table maps port sources -> currents and has no memory: OPTO (envelope p[10]), CORE with HYST (p[4]) and the Chan core step in advanceDevices(), so they stay on Newton.
+        for (const auto& d : dev) if (d.kind == 6 || d.kind == 12 || (d.kind == 2 && d.p[3] > 0.0)) return;
         {
             const Model* sr = tblShare;
             while (sr && sr->tblSrc) sr = sr->tblSrc;
