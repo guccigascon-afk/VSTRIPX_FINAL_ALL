@@ -5,8 +5,8 @@ Which nonlinear parts does the output need? Each transistor, diode, tube, op-amp
 to the full circuit, rms over rms of the signal, is its figure in dB (worst of the levels). Then the parts under --limit are put together, least needed first, and every set is measured as a set.
 It also says in which NV bucket of the C++ runtime the circuit lands before and after: 8 ports cost much less than 9.
 A quick look (one sine, no oversampling, no plugin): it chooses what to try. `os-pick` decides what ships, with music and the masking threshold. Transformer cores always stay.
-Exit 0 = measured, 1 = the full circuit cannot be measured, 2 = bad input."""
-import json, math, os, sys
+A circuit that needs more than 1.5 s to react: give --per. Exit 0 = measured; 1 = no result (the full circuit cannot be set up, solved or does not settle); 2 = bad option."""
+import fnmatch, json, math, os, sys
 
 if __name__ == '__main__': sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))      # -I drops the script dir
 
@@ -60,55 +60,89 @@ def render(net, opt, lin, amps):
 
 
 def measure(net, opt):
-    """-> dict: ports and bucket of the full circuit, every part with its figure (least needed first, one that does not solve last), the largest set found under --limit and what is left with it."""
+    """-> dict: ports and bucket of the full circuit, every part with its figure (least needed first, one that does not solve last), the largest set found under --limit and what is left with it.
+    --per auto: short runs, held against one of 1.5 s; when the circuit does something else by then (a detector, an auto-bias) everything is measured on runs of 1.5 s."""
     lev = parse_levels(opt['--levels'], '--levels', '-20,0,10'); lim = num(opt['--limit'], '--limit', '-60', hi=0); f = num(opt['--f'], '--f', '1000', positive=True)
-    ana = num(opt['--ana'], '--ana', '10', lo=1, integer=True); ppc = max(256, math.ceil(192000 / f)) if opt['--ppc'] == 'auto' else num(opt['--ppc'], '--ppc', '256', lo=16, integer=True)
-    per = per_auto(f, opt['--per']) if opt['--per'] == 'auto' else num(opt['--per'], '--per', '30', lo=1, integer=True)
+    ana = num(opt['--ana'], '--ana', '10', lo=1, integer=True); ppc = max(256, math.ceil(48000 / f)) if opt['--ppc'] == 'auto' else num(opt['--ppc'], '--ppc', '256', lo=16, integer=True)
+    auto = opt['--per'] == 'auto'; per = max(per_auto(f, 'auto'), 2 * ana) if auto else num(opt['--per'], '--per', '30', lo=1, integer=True)
     if per < 2 * ana: fail(f'--per {per} is too short: two windows of --ana {ana} periods are compared')
-    opt = {**opt, '--ppc': str(ppc), '--per': str(per)}; amps = [math.sqrt(2) * 0.7745966692414834 * 10 ** (x / 20) for x in lev]; n = ana * ppc
-    already = [x for x in opt['--linearize'].split(',') if x]
-    try:
-        full, nv, ports = render(net, opt, already, amps)
-        for y in full: residual_db(y, y, n)
-    except ValueError as e: sys.exit(f'FAIL dk sensitivity: the full circuit: {e}')
-    core = {k[5:]: v for k, v in ports.items() if k.startswith('CORE ')}; refs = {k: v for k, v in ports.items() if not k.startswith('CORE ')}
-    if not refs: sys.exit('FAIL dk sensitivity: no nonlinear part in the circuit: nothing to measure')
+    num(opt['--rs'], '--rs', '150', lo=0)
+    if opt['--core'] not in ('on', 'off'): fail(f'--core {opt["--core"]!r} is neither on nor off')
+    gnd = {x.strip() for x in opt['--gnd'].split(',')}; opt = dict(opt)
+    for k in ('--in', '--out'):                               # a ground leg is no node of dk
+        opt[k] = ','.join(x.strip() for x in opt[k].split(',') if x.strip() and x.strip() not in gnd)
+        if not opt[k]: fail(f'{k} names only ground')
+    amps = [math.sqrt(2) * 0.7745966692414834 * 10 ** (x / 20) for x in lev]; given = [x.strip() for x in opt['--linearize'].split(',') if x.strip()]
 
-    def figures(parts):                                       # dB per level and the ports left; None: no result, which is never "not needed"
-        try: ys, left, _ = render(net, opt, already + parts, amps); return [residual_db(a, b, n) for a, b in zip(full, ys)], left
+    names = {d['ref'] for d in dk_setup(net, {**opt, '--linearize': '', '--ppc': str(ppc)})['devs'] if d['kind'] != 'CORE'}      # a typo is told before the long runs
+    for g in given:
+        if not any(fnmatch.fnmatchcase(r, g) for r in names): fail(f'--linearize {g}: no such nonlinear part (there are: {", ".join(sorted(names)) or "none"})')
+    if not names: sys.exit('FAIL dk sensitivity: no nonlinear part in the circuit: nothing to measure')
+
+    def full_run(per, ppc):
+        try:
+            ys, nv, ports = render(net, {**opt, '--per': str(per), '--ppc': str(ppc)}, [], amps)
+            for y in ys: residual_db(y, y, ana * ppc)
+            return ys, nv, ports
+        except ValueError as e: sys.exit(f'FAIL dk sensitivity: the full circuit: {e}')
+
+    def moved(y, at, ppc):                                    # dB between the signal of the last --ana periods and of those that end at period `at`
+        n = ana * ppc; a, b = y[-n:], y[(at - ana) * ppc:at * ppc]; return residual_db([*(a - a.mean())] * 2, [*(b - b.mean())] * 2, n)
+
+    long = (max(per, math.ceil(1.5 * f)), 32 if opt['--ppc'] == 'auto' and per * ppc < 48000 else ppc) if auto else (per, ppc); full_l, nv, ports = full_run(*long)
+    drift = max(moved(y, long[0] - long[0] // 2 if long[0] >= 4 * ana else long[0] - ana, long[1]) for y in full_l)
+    if drift > lim: sys.exit(f'FAIL dk sensitivity: the full circuit is not settled after {long[0] / f:g} s (it still moves by {drift:.0f} dB): give --per, e.g. --per {4 * long[0]}')
+    refs = [k for k in ports if not k.startswith('CORE ')]; core = {k[5:]: v for k, v in ports.items() if k.startswith('CORE ')}
+    already = [r for r in refs if any(fnmatch.fnmatchcase(r, g) for g in given)]; todo = [r for r in refs if r not in already]
+    if not todo: sys.exit('FAIL dk sensitivity: no nonlinear part beside those in --linearize: nothing to measure')
+
+    def figures(parts, at, full):                             # dB per level against the full circuit and the ports left; None: no result, which is never "not needed"
+        try: ys, left, _ = render(net, {**opt, '--per': str(at[0]), '--ppc': str(at[1])}, already + parts, amps); return [residual_db(a, b, ana * at[1]) for a, b in zip(full, ys)], left
         except ValueError: return None, None
-    out = []
-    for r, k in refs.items():
-        db, _ = figures([r]); out.append(dict(ref=r, ports=k, db=db, worst_db=max(db) if db else None))
-    out.sort(key=lambda p: (p['worst_db'] is None, p['worst_db'] or 0.0)); good = [p['ref'] for p in out if p['worst_db'] is not None and p['worst_db'] <= lim]
-    keep, joint, left = [], None, nv
 
-    def fits(parts):
-        nonlocal keep, joint, left
-        db, m = figures(parts)
-        if not db or max(db) > lim: return False
-        keep, joint, left = parts, max(db), m; return True
-    lo, hi = 0, len(good)                                     # longest run of the least needed that fits (all of them is tried first), then the rest one by one
-    while lo < hi:
-        mid = hi if hi == len(good) else (lo + hi + 1) // 2
-        if fits(good[:mid]): lo = mid
-        else: hi = mid - 1
-    for r in good[lo + 1:]: fits(keep + [r])
-    return dict(net=net, net_sha=sha(net, 8), models=opt['--models'], levels=lev, f=f, limit_db=lim, already=already, nv=nv, bucket=bucket(nv)[1], core=sorted(core), core_ports=sum(core.values()), parts=out,
-                linearize=keep, joint_db=joint, nv_after=left, bucket_after=bucket(left)[1])
+    def search(at, full):
+        base = figures([], at, full)[0] if already else None; out = []
+        for r in todo:
+            db, _ = figures([r], at, full); out.append(dict(ref=r, ports=ports[r], db=db, worst_db=max(db) if db else None))
+        out.sort(key=lambda p: (p['worst_db'] is None, p['worst_db'] or 0.0)); good = [p['ref'] for p in out if p['worst_db'] is not None and p['worst_db'] <= lim]; best = ([], None, nv)
+
+        def fits(parts):
+            nonlocal best
+            db, m = figures(parts, at, full)
+            if not db or max(db) > lim: return False
+            best = (already + parts, max(db), m); return True
+        lo, hi = 0, len(good)                                 # longest run of the least needed that fits (all of them is tried first), then the rest one by one
+        while lo < hi:
+            mid = hi if hi == len(good) else (lo + hi + 1) // 2
+            if fits(good[:mid]): lo = mid
+            else: hi = mid - 1
+        for r in good[lo + 1:]: fits(best[0][len(already):] + [r])
+        return base, out, *best
+
+    short = (per, ppc); used = long
+    if short[0] < long[0] and max(moved(y, per, long[1]) for y in full_l) <= lim:
+        res = search(short, full_run(*short)[0]); used = short
+        if res[2]:
+            db, _ = figures(res[2][len(already):], long, full_l)      # the set found must still fit after 1.5 s
+            if not db or max(db) > lim: used = long
+            else: res = (*res[:3], max(res[3], *db), res[4])
+    if used == long: res = search(long, full_l)
+    base, out, keep, joint, left = res
+    return dict(net=net, net_sha=sha(net, 8), models=opt['--models'], levels=lev, f=f, limit_db=lim, seconds=used[0] / f, already=already, already_db=max(base) if base else None, nv=nv, bucket=bucket(nv)[1],
+                core=sorted(core), core_ports=sum(core.values()), parts=out, linearize=keep, joint_db=joint, nv_after=left, bucket_after=bucket(left)[1])
 
 
 def report(r):
     """-> text lines of a measure() result."""
     w = max(6, *(len(p['ref']) for p in r['parts']))
-    L = [f'# dk sensitivity {r["net"]} sha256 {r["net_sha"]} | {r["f"]:g} Hz | difference to the full circuit in dB, limit {r["limit_db"]:g}',
+    L = [f'# dk sensitivity {r["net"]} sha256 {r["net_sha"]} | {r["f"]:g} Hz | runs of {r["seconds"]:g} s | difference to the full circuit in dB, limit {r["limit_db"]:g}',
          f'full circuit: {r["nv"]} ports ({r["bucket"]})' + (f', of them {r["core_ports"]} in transformer cores ({", ".join(r["core"])}), which stay' if r['core'] else ''),
          f'{"part":{w}s} ports ' + ' '.join(f'{x:+8g}' for x in r['levels']) + '  dBu']
-    if r['already']: L.insert(2, f'already linear, in the reference too: {",".join(r["already"])}')
+    if r['already']: L.insert(2, f'{",".join(r["already"])} alone (from --linearize, in every line below): ' + ('NOT SOLVED' if r['already_db'] is None else f'{r["already_db"]:.1f} dB'))
     L += [f'{p["ref"]:{w}s} {p["ports"]:5d} ' + (' '.join(f'{x:8.1f}' for x in p['db']) if p['db'] else 'NOT SOLVED without its curve: keep it') for p in r['parts']]
-    if not r['linearize']: return L + ['=> every part is needed at this limit']
+    if not r['linearize']: return L + ['=> ' + ('nothing more fits under this limit' if r['already'] else 'every part is needed at this limit')]
     a, b = bucket(r['nv'])[0], bucket(r['nv_after'])[0]
-    return L + [f'=> try --linearize {",".join(r["already"] + r["linearize"])}: together {r["joint_db"]:.1f} dB, {r["nv"]} -> {r["nv_after"]} ports, ' + (f'{r["bucket"]} -> {r["bucket_after"]}' if a != b else f'same class ({r["bucket"]})'),
+    return L + [f'=> try --linearize {",".join(r["linearize"])}: together {r["joint_db"]:.1f} dB, {r["nv"]} -> {r["nv_after"]} ports, ' + (f'{r["bucket"]} -> {r["bucket_after"]}' if a != b else f'same stride class ({r["bucket"]})'),
                 '   one sine only: give it to `gmk.py os-pick --linearize ..`, which decides with music. `dk emit` may fold equal parts and end with fewer ports.']
 
 
