@@ -8,7 +8,8 @@ NET = 'R1 R 1k 1=IN 2=A\nP1 POT 10kB HI=A W=OUT LO=0V\n'
 def main():
     bad = 0
     with tempfile.TemporaryDirectory() as td:
-        open(os.path.join(td, 't.net'), 'w').write(NET)
+        with open(os.path.join(td, 't.net'), 'w') as fh:
+            fh.write(NET)
         for label, extra, want in (('unset POT refused', [], True), ('set POT accepted', ['--set', 'P1=1'], False)):
             r = subprocess.run([sys.executable, '-I', GMK, 'audit-4b', 't.net', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--product', 'none.wav', *extra], cwd=td, capture_output=True, text=True, timeout=180)
             got = 'POT P1 not in --set' in r.stdout + r.stderr
