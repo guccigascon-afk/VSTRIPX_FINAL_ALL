@@ -2,7 +2,7 @@
 """gmk.gate — check, lock, init, release_verdict_bad. Tách từ gmk.py (0.13.8, Bước 2 / 1B); logic giữ nguyên."""
 import hashlib, math, os, posixpath, re, shlex, tempfile
 from gmk.core import is_linear, last_block, seal_ok, sha
-from gmk.core import read_text
+from gmk.core import project_files, read_text
 
 
 from gmk.gate.approvals import _pfloat, _has_valid_accept, strip_fences
@@ -469,7 +469,7 @@ def _validate_cpu(body, bn, max_pct=CPU_FAIL, on_disk=True):
     ns_vals = re.findall(r'([^\s(]+)\s*ns/(?:stereo_)?spl\b', data_body)
     pct_vals = re.findall(r'([^\s(]+)%\s*@\s*([0-9.]+)\s*k', data_body)
     ss_vals = re.findall(r'([^\s(]+)\s*s/s\b', data_body)
-    cpu_vals = re.findall(r'([-+]?(?:nan|inf(?:inity)?|[0-9.]+))\s*%\s*CPU\b', data_body, re.I)      # `5.01% CPU` (cpu_bench output): was never read
+    cpu_vals = re.findall(r'([-+]?(?:nan|inf(?:inity)?|[0-9.]+(?:e[-+]?[0-9]+)?))\s*%\s*CPU\b', data_body, re.I)      # `5.01% CPU` (cpu_bench output): was never read
     if not (ns_vals or pct_vals or ss_vals or cpu_vals):
         errs.append(f'{bn} missing CPU measurement (ns/spl, % @ fs, or s/s)')
         return errs
@@ -508,12 +508,16 @@ def _validate_pluginval(body, bn, root=None):
     ran = [re.split(r'[/\\]', x.strip().rstrip('/\\'))[-1] for x in re.findall(r'^Started validating: (.+\.vst3)[/\\]?\s*$', body, re.M | re.I)]
     other = sorted(set(ran) - {n for n, _ in named})
     if other: errs.append(f'{bn} pluginval ran on {", ".join(other)}, the `# vst3` line names {", ".join(n for n, _ in named)}: {again}')
+    if ran and not re.search(r'^SUCCESS\s*$', re.split(r'^Started validating: .+\.vst3[/\\]?\s*$', body, flags=re.M | re.I)[-1], re.M): errs.append(f'{bn} no SUCCESS after the last `Started validating: {ran[-1]}`: the log is cut: {again}')
     idle = sorted({n for n, _ in named} - set(ran)) if ran else []
     if idle: errs.append(f'{bn} the `# vst3` line names {", ".join(idle)}, pluginval ran on {", ".join(sorted(set(ran)))} only: {again}')
     disk = hph_files(root)[1] if root is not None else []; rel = lambda p: os.path.relpath(p, root).replace(os.sep, '/')
     same = [(p, h) for p in disk for n, h in named if os.path.basename(p) == n]
     empty = [rel(p) for p, _ in same if not vst3_binary(p)]; old = [rel(p) for p, h in same if vst3_sha(p) != h] if same else [rel(p) for p in disk]
-    left = [rel(p) for p in disk if os.path.basename(p) not in {n for n, _ in named}] if same else []
+    left = [p for p in disk if os.path.basename(p) not in {n for n, _ in named}] if same else []
+    if left:                                                  # one log per plugin: each of them is judged on its own
+        logs = {n for f in project_files(root, 'pluginval*') if os.path.isfile(f) and f.lower().endswith(('.txt', '.log')) for n in re.findall(r'^# vst3 (.+) sha256 [0-9a-f]{16}$', read_text(f), re.M)}
+        left = [rel(p) for p in left if os.path.basename(p) not in logs]
     if left: errs.append(f'{bn} {", ".join(left[:4])}: in the Project, never tested: {again} (old builds: delete them or move them to superseded/)')
     if empty: errs.append(f'{bn} {", ".join(empty)}: no plugin binary inside, build it again')
     if old: errs.append(f'STALE {bn}: not made on {", ".join(old[:4])}: {again} (old builds: delete them or move them to superseded/)')

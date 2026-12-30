@@ -386,9 +386,10 @@ def evaluate_anchor(net, targets_path, opt):
                     all_reached = bool(non_gnd) and all(n in fset for n in non_gnd)
                     scope = on_path if all_reached else fset
                     act_ = {r_: rows_n[r_][0] for r_ in {o_.split()[0] for o_ in open_} if _is_active_nl(rows_n[r_][0]) and set(rows_n[r_][2].values()) & scope}      # the same parts `gmk.py ac` refuses
-                    if act_ and set(act_.values()) <= {'DIODE', 'ZENER', 'LED'} and reached:      # a clipper: open is right at rest only when no DC current flows, so the DK model linearised at its DC point is asked
+                    if act_ and set(act_.values()) <= {'D', 'DIODE', 'ZENER', 'LED'} and reached:      # a clipper: open is right at rest only when no DC current flows, so the DK model linearised at its DC point is asked
                         from gmk.audit import small_signal_db
-                        ac_cache[k_ac] = lambda fl: small_signal_db(net, {'--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map, '--models': base_models, '--load': ld, '--in': in_s, '--out': out_s,
+                        live = lambda pair_: ','.join(n_ for n_ in pair_.split(',') if n_ and n_ not in gnd_set)      # a ground leg is no node of dk
+                        ac_cache[k_ac] = lambda fl: small_signal_db(net, {'--board': b, '--set': s, '--close': cl, '--gnd': base_gnd, '--map': base_map, '--models': base_models, '--load': ld, '--in': live(in_s), '--out': live(out_s),
                                                                     '--f': '1000', '--rs': str(rs), '--core': core, '--linearize': '', '--fit': opt.get('--fit', '')}, fl, as_given=True)[0]
                         return ac_cache[k_ac](freq_list)
                     if act_:

@@ -607,13 +607,17 @@ class TestAnchorSilentPass(unittest.TestCase):
             res = self._eval(td, net, first, ('tp_v', 'holdout', 'node=B;in=B;out=A', '-', 0.0, 0.1), **opt)
             self.assertEqual([round(r['measured'], 3) for r in res['results']], [5.0, 0.0], 'in=B reused the operating point of in=A')
 
-    def test_anc4_fr_db_diode_is_refused_and_load_rs_count(self):
+    def test_anc4_fr_db_diode_is_measured_and_load_rs_count(self):
         with tempfile.TemporaryDirectory() as td:
             row = lambda cond, tgt: ('fr_db', 'holdout', cond, '-', tgt, 0.1)
             self.assertTrue(self._eval(td, self.DIV, row('f=1000', -6.02))['ok'], 'control')
             lib = _write(os.path.join(td, 'm.lib'), '* gmk: UNVERIFIED src=test\n.MODEL 1N4148 D (IS=2.52e-9 N=1.752 RS=0.568)\n'); m = _write(os.path.join(td, 'm.tsv'), 'V+\t-\trail\tUNVERIFIED\t10\n'); cards = {'--models': lib, '--map': m}
             shunt = self.DIV + 'D1 DIODE 1N4148 A=OUT K=0V\nD2 DIODE 1N4148 A=0V K=OUT\n'
             self.assertTrue(self._eval(td, shunt, row('f=1000', -6.02), row('f=2000;ref_f=1000', 0.0), **cards)['ok'], 'control: a clipper at rest is as good as open')
+            for typ in ('D', 'DIODE'):      # `D` is the type of fixtures/handwritten_ref; a ground leg in --in is the same input
+                for inp in ('IN', 'IN,0V'):
+                    res = self._eval(td, shunt.replace(' DIODE ', f' {typ} '), row('f=1000', -6.02), **cards, **{'--in': inp})
+                    self.assertTrue(res['ok'], f'{typ} --in {inp}: {res}')
             on = 'R1 R 1k 1=IN 2=OUT\nC1 C 1000u 1=OUT 2=X\nD1 DIODE 1N4148 A=X K=0V\nR2 R 1k 1=V+ 2=X\n'      # 9.4 mA: about 5 ohm
             res = self._eval(td, '.section MAIN 1\n' + on, row('f=1000', 0.0), **cards)
             self.assertFalse(res['ok'], f'a conducting diode was left open: {res}')
@@ -700,8 +704,13 @@ class TestValidatorsSilentPass(unittest.TestCase):
             self.assertIn('Fake.vst3', check(head + '# vst3 Fake.vst3 sha256 0000000000000000\n' + run + 'SUCCESS\n'))
             self.assertIn('1 FAILED line', check(head + run + 'FAILED: crash (0 FAILED tests reported earlier)\nSUCCESS\n'))
             self.assertIn('1 FAILED line', check(head + run + '10 FAILED\nSUCCESS\n'))
-            _write(os.path.join(td, 'build', 'Untested.vst3'), b'\x7fELF' + b'\x01' * 16)
+            other = _write(os.path.join(td, 'build', 'Untested.vst3'), b'\x7fELF' + b'\x01' * 16)
             self.assertIn('Untested.vst3', check(head + run + 'SUCCESS\n'))
+            _write(os.path.join(td, 'evidence', 'pluginval_other.txt'), f'# vst3 Untested.vst3 sha256 {val_mod.vst3_sha(other)}\n')
+            self.assertEqual(check(head + run + 'SUCCESS\n'), '', 'control: one log per plugin, each is judged on its own')
+            both = head + f'# vst3 Untested.vst3 sha256 {val_mod.vst3_sha(other)}\n' + run + 'SUCCESS\n'
+            self.assertEqual(check(both + f'Started validating: {other}\nSUCCESS\n'), '', 'control: two runs in one log')
+            self.assertIn('no SUCCESS after', check(both + f'Started validating: {other}\nStarting test\n'))
 
     def test_val4_val5_val15_release_verdict_bad(self):
         with tempfile.TemporaryDirectory() as td:
@@ -737,7 +746,8 @@ class TestValidatorsSilentPass(unittest.TestCase):
 
     def test_val9_cpu_nan(self):
         self.assertEqual(val_mod._validate_cpu('host @ 48 kHz\n5.0% CPU\n', 'c.txt'), [], 'control')
-        for bad in ('nan', 'inf', '-1.0'):
+        self.assertEqual(val_mod._validate_cpu('host @ 48 kHz\n5e-1% CPU\n', 'c.txt'), [], 'control')
+        for bad in ('nan', 'inf', '-1.0', '1e3'):
             self.assertIn(f'CPU {bad}% CPU invalid', ' '.join(val_mod._validate_cpu(f'host @ 48 kHz\n5.0% CPU\n{bad}% CPU\n', 'c.txt')))
 
     def test_val10_harmonics_on_a_line_without_its_head(self):
