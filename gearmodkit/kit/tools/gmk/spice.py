@@ -78,7 +78,18 @@ _CARD_KIND = {'NPN': {'npn'}, 'PNP': {'pnp'}, 'BJT': {'npn', 'pnp'}, 'NJF': {'nj
               'PENTODE': {'pentode'}, 'VCA': {'vca'}, 'OTA': {'ota'}, 'OPTO': {'opto'}}
 _TUBE_CORE = {'triode': ('MU', 'EX', 'KG1', 'KP', 'KVB'), 'pentode': ('MU', 'EX', 'KG1', 'KG2', 'KP', 'KVB')}
 
-def card_gate(ref, typ, val, cards):
+_SEPARATE_G3 = re.compile(r'(?<![A-Z0-9])(6AS6W?|5725|6187)(?![A-Z0-9])')       # base 7CM: pin 7 = g3 alone (RCA 5725 4-57 p.1; Tung-Sol 5725/6AS6W/6187 p.1)
+
+def g3_gate(ref, val, pins, gnd):
+    """FAIL when a PENTODE part has its suppressor grid anywhere but on the cathode: the model has the terminals P G2 G K only, so the voltage of g3 would be ignored in silence."""
+    g3, k = next((v for q, v in pins.items() if q.upper() == 'G3'), None), pins.get('K')
+    way = 'Tie G3 to the cathode node if the circuit does, else use type X with a .SUBCKT that has a G3 port (spice only, dk has no such model)'
+    if g3 is None:
+        if _SEPARATE_G3.search(val.upper()): raise SystemExit(f'FAIL {ref}: {val} has a separate suppressor grid on base pin 7 and the part has no G3 pin; PENTODE would take it as tied to the cathode. Write G3=<node>. {way}')
+    elif g3 != k and not {g3, k} <= set(gnd):
+        raise SystemExit(f'FAIL {ref}: suppressor grid G3 {"not connected" if g3 == "-" else "on node " + g3}, cathode node {k}: PENTODE has no g3 terminal and would ignore it (6AS6/5725: g3 is pin 7). {way}')
+
+def card_gate(ref, typ, val, cards, pins, gnd):
     """N4: FAIL one line when a part's type does not fit the kind of its .model (NPN part on a PNP/TRIODE card ran on the wrong polarity/defaults),
     a ZENER part sits on a card without BV (ran as a plain diode), or a tube card lacks a core key (the built-in 12AX7 / 6V6GT number was used)."""
     c = cards.get(val.upper())
@@ -89,6 +100,7 @@ def card_gate(ref, typ, val, cards):
     if typ == 'ZENER' and not p.get('BV'): raise SystemExit(f'FAIL {ref}: ZENER part on .model {val} without BV (no breakdown: it would run as a plain diode)')
     miss = [k for k in _TUBE_CORE.get(kind, ()) if k not in p]
     if miss: raise SystemExit(f'FAIL {ref}: .model {val} {kind.upper()} lacks {" ".join(miss)} (the built-in number of another tube would be used)')
+    if typ == 'PENTODE': g3_gate(ref, val, pins, gnd)
 
 def _single_sub_on_dip8(typ, val, subs):
     """True when an 8-pin op-amp package (dual or single) maps to a single 5-pin macromodel (1=+in 2=-in 3=V+ 4=V- 5=out)."""
@@ -282,7 +294,7 @@ def spice_deck(net, board, sets, models, fx, gnd, load, src, analysis, overrides
                 raise SystemExit(f'FAIL --override {orig_k}={new_val}: component {ref} of type {typ} does not accept a numeric value override')
             val = new_val
             ovr_used.add(ref.upper())
-        card_gate(ref, typ, val, cards)
+        card_gate(ref, typ, val, cards, pins, gnd)
         if typ == 'BUSSED_RN' and 'COM' in P:
             if si(val) is None: raise SystemExit(f'FAIL {ref}: unreadable value {val}')
             for pk, pn in sorted(P.items()):
