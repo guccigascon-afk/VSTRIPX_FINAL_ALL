@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""tools/gmk/dk/sensitivity.py: which nonlinear part the output needs, and the NV bucket of the runtime without the others (stdlib unittest)."""
+import contextlib
+import io
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import numpy as np
+
+KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(KIT, 'tools'))
+from gmk.dk import dk_setup
+from gmk.dk import sensitivity as sen
+
+SCRIPT = os.path.join(KIT, 'tools', 'gmk', 'dk', 'sensitivity.py')
+SUITE = os.path.join(os.path.dirname(KIT), 'fixtures', 'bridge_suite')
+LIB = '* gmk: UNVERIFIED src=test\n.MODEL DX D (IS=2.52e-9 N=1.752 RS=0.568)\n'
+# D1, D2 clip the signal; D3 sees a thousandth of it and leads to the output through 1M
+CLIP = ('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nD1 D DX A=OUT K=0V\nD2 D DX A=0V K=OUT\nRL R 100k 1=OUT 2=0V\n'
+        'R3 R 1k 1=IN 2=T\nR4 R 1 1=T 2=0V\nD3 D DX A=T K=X\nR5 R 1M 1=X 2=0V\n')
+LINEAR = '.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nR2 R 1k 1=OUT 2=0V\n'
+
+
+def _write(path, txt):
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write(txt)
+    return path
+
+
+class Bucket(unittest.TestCase):
+    def test_edges(self):
+        want = {0: 'linear', 1: 'stride 8', 8: 'stride 8', 9: 'stride 16', 16: 'stride 16', 17: '17..20', 20: '17..20', 21: 'over 20', 32: 'over 20', 33: 'over 32'}
+        for nv, word in want.items():
+            self.assertIn(word, sen.bucket(nv)[1], nv)
+        self.assertEqual([sen.bucket(n)[0] for n in (0, 1, 8, 9, 16, 17, 20, 21, 32, 33)], [0, 1, 1, 2, 2, 3, 3, 4, 4, 5])
+        for bad in (-1, 2.5, None):
+            with self.assertRaises(ValueError):
+                sen.bucket(bad)
+
+    def test_edges_are_those_of_the_runtime(self):
+        rt = os.path.join(KIT, 'templates', 'dk_rt')
+        src = {}
+        for f in ('01_preamble_simd.h', '02_model_core.h'):
+            with open(os.path.join(rt, f), encoding='utf-8') as fh:
+                src[f] = fh.read()
+        self.assertIn('(nv <= 8) ? 8 : 16', src['02_model_core.h'])
+        self.assertIn('static_assert(N >= 17 && N <= 20', src['01_preamble_simd.h'])
+        self.assertIn('static_assert(N >= 9 && N <= 16', src['01_preamble_simd.h'])
+        self.assertRegex(src['02_model_core.h'], r'kMaxActive = 32;')
+        self.assertEqual(sen.EDGES, (0, 8, 16, 20, 32))
+
+
+class Residual(unittest.TestCase):
+    def test_known_error(self):
+        y = np.sin(np.arange(4096) * 2 * np.pi / 64)
+        self.assertAlmostEqual(sen.residual_db(y, y * 1.01, 1024), -40.0, places=6)
+        self.assertEqual(sen.residual_db(y, y, 1024), sen.FLOOR_DB)
+
+    def test_the_worse_of_the_last_two_windows_counts(self):
+        y = np.sin(np.arange(4096) * 2 * np.pi / 64)
+        z = y.copy(); z[2048:3072] *= 1.1
+        self.assertAlmostEqual(sen.residual_db(y, z, 1024), -20.0, places=6)
+
+    def test_what_cannot_be_measured_is_an_error(self):
+        y = np.sin(np.arange(4096) * 2 * np.pi / 64)
+        nan = y.copy(); nan[-3] = np.nan
+        for a, b in ((nan, y), (y, nan), (y, y[:-1]), (y[:100], y[:100]), (0 * y, y), (0 * y + 1.0, y), (y, np.full(4096, np.inf))):
+            with self.assertRaises(ValueError), np.errstate(all='ignore'):
+                sen.residual_db(a, b, 1024)
+
+
+class Measure(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory(); self.addCleanup(self._td.cleanup); self.td = self._td.name
+        self.lib = _write(os.path.join(self.td, 'm.lib'), LIB); self.net = _write(os.path.join(self.td, 'clip.net'), CLIP)
+
+    def opt(self, **kw):
+        return {**sen.DEFAULTS, '--models': self.lib, '--in': 'IN', '--out': 'OUT', **kw}
+
+    def test_clipping_diodes_matter_and_the_quiet_one_does_not(self):
+        r = sen.measure(self.net, self.opt(**{'--levels': '-20,10'}))
+        self.assertEqual((r['nv'], r['bucket']), (3, sen.bucket(3)[1]))
+        by = {p['ref']: p for p in r['parts']}
+        self.assertEqual([p['ref'] for p in r['parts']][0], 'D3', 'least needed first')
+        self.assertLess(by['D3']['worst_db'], -100)
+        for d in ('D1', 'D2'):
+            self.assertGreater(by[d]['worst_db'], -20)
+            self.assertLess(by[d]['db'][0], by[d]['db'][1], 'a clipper matters more when it is driven harder')
+        self.assertEqual((r['linearize'], r['nv_after']), (['D3'], 2))
+        self.assertLessEqual(r['joint_db'], r['limit_db'])
+
+    def test_numbers_are_those_of_dk_setup(self):
+        r = sen.measure(self.net, self.opt(**{'--levels': '0'}))
+        got = {p['ref']: p['db'][0] for p in r['parts']}['D1']
+        o = self.opt(); ppc = 256; n = 30 * ppc; u = math.sqrt(2) * 0.7745966692414834 * np.sin(2 * np.pi * np.arange(n) / ppc); ys = []
+        for lin in ('', 'D1'):
+            S = dk_setup(self.net, {**o, '--linearize': lin}); ys.append(S['model'].run(u))
+        w = 10 * ppc; d = max(np.sqrt(np.mean((ys[1] - ys[0])[s] ** 2) / np.var(ys[0][s])) for s in (slice(n - w, n), slice(n - 2 * w, n - w)))
+        self.assertAlmostEqual(got, 20 * math.log10(d), places=6)
+
+    def test_a_pair_is_judged_together(self):
+        """Each part alone is under the limit, both together are not: the sum of single results is no answer."""
+        y = np.sin(np.arange(30 * 256) * 2 * np.pi / 256)
+        err = {'': 0.0, 'D1': 8e-4, 'D2': 8e-4, 'D3': 1.0}
+        def fake(net, opt, lin, amps):
+            return [y * (1 + sum(err[q] for q in lin))] * len(amps), 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
+        with mock.patch.object(sen, 'render', side_effect=fake):
+            r = sen.measure(self.net, self.opt())
+        self.assertEqual(len(r['linearize']), 1); self.assertEqual(r['nv_after'], 2); self.assertLessEqual(r['joint_db'], -60)
+
+    def test_a_smaller_set_after_a_failing_one_is_still_tried(self):
+        y = np.sin(np.arange(30 * 256) * 2 * np.pi / 256)
+        def fake(net, opt, lin, amps):      # D1 and D2 hate each other, D3 goes with either
+            e = 0.5 if {'D1', 'D2'} <= set(lin) else {'D1': 1e-5, 'D2': 2e-5, 'D3': 3e-5}.get(''.join(lin), 1e-4 if lin else 0.0)
+            return [y * (1 + e)] * len(amps), 3 - len(lin), {'D1': 1, 'D2': 1, 'D3': 1}
+        with mock.patch.object(sen, 'render', side_effect=fake):
+            self.assertEqual(sen.measure(self.net, self.opt())['linearize'], ['D1', 'D3'])
+
+    def test_a_part_that_does_not_solve_is_kept(self):
+        real = sen.render
+        def fake(net, opt, lin, amps):
+            if 'D3' in lin: raise ValueError('lost')
+            return real(net, opt, lin, amps)
+        with mock.patch.object(sen, 'render', side_effect=fake):
+            r = sen.measure(self.net, self.opt())
+        self.assertEqual(r['linearize'], [])
+        self.assertEqual({p['ref']: p['worst_db'] for p in r['parts']}['D3'], None); self.assertEqual(r['parts'][-1]['ref'], 'D3')
+        self.assertIn('NOT SOLVED', '\n'.join(sen.report(r)))
+        json.dumps(r, allow_nan=False)
+
+    def test_full_circuit_that_cannot_be_measured_fails(self):
+        for kw, txt in (({}, LINEAR), ({}, CLIP.replace('1=IN 2=OUT', '1=IN 2=Y') + 'R9 R 1k 1=Y 2=0V\n')):
+            with self.assertRaises(SystemExit) as ctx, contextlib.redirect_stderr(io.StringIO()):
+                sen.measure(_write(os.path.join(self.td, 'x.net'), txt), self.opt(**kw))
+            self.assertIn('FAIL', str(ctx.exception.code))
+
+    def test_solver_failures_are_not_a_result(self):
+        S = dk_setup(self.net, self.opt()); S['model'].stats['fail'] = 3
+        with mock.patch.object(sen, 'dk_setup', return_value=S), self.assertRaises(ValueError) as ctx:
+            sen.render(self.net, self.opt(), [], [0.1])
+        self.assertIn('3 sample', str(ctx.exception))
+
+    def test_core_is_never_offered(self):
+        with open(os.path.join(SUITE, 'sync_map.tsv'), encoding='utf-8') as fh:
+            smap = _write(os.path.join(self.td, 'map.tsv'), fh.read().rstrip('\n') + '\nT1_SAT\t-\ttest\tPLACEHOLDER\t0.05\n')
+        r = sen.measure(os.path.join(SUITE, 'xfmr_amp.net'), {**sen.DEFAULTS, '--models': os.path.join(SUITE, 'models.lib'), '--map': smap, '--in': 'IN', '--out': 'SEC', '--levels': '-10'})
+        self.assertEqual((r['core'], r['core_ports']), (['T1'], 1)); self.assertFalse(set(r['core']) & {p['ref'] for p in r['parts']})
+        self.assertEqual(r['nv'], sum(p['ports'] for p in r['parts']) + r['core_ports'])
+
+
+class Cli(unittest.TestCase):
+    def run_cli(self, *a):
+        r = subprocess.run([sys.executable, '-I', SCRIPT, *a], capture_output=True, text=True, encoding='utf-8', timeout=300)
+        return r.returncode, r.stdout, r.stderr
+
+    def test_isolated_run_text_and_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            lib = _write(os.path.join(td, 'm.lib'), LIB); net = _write(os.path.join(td, 'clip.net'), CLIP); a = (net, '--models', lib, '--in', 'IN', '--out', 'OUT', '--levels', '0')
+            rc, out, err = self.run_cli(*a)
+            self.assertEqual(rc, 0, err); self.assertRegex(out, r'(?m)^D3 '); self.assertIn('--linearize D3', out); self.assertIn('os-pick', out)
+            self.assertNotRegex(out, r'(?m)^=> PASS')
+            rc, out, err = self.run_cli(*a, '--json')
+            o = json.loads(out); self.assertEqual((rc, o['linearize'], o['nv'], o['command']), (0, ['D3'], 3, 'dk-sensitivity')); self.assertEqual(o['status'], 'MEASURED')
+
+    def test_bad_input_is_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            lib = _write(os.path.join(td, 'm.lib'), LIB); net = _write(os.path.join(td, 'clip.net'), CLIP); a = [net, '--models', lib, '--in', 'IN', '--out', 'OUT']
+            for bad in (['--limit', 'nan'], ['--limit', '3'], ['--levels', ''], ['--levels', 'nan'], ['--f', '0'], ['--f', 'inf'], ['--ana', '0'], ['--per', '5'], ['--bogus', '1'], ['--levels']):
+                rc, out, err = self.run_cli(*a, *bad)
+                self.assertNotEqual(rc, 0, bad); self.assertNotIn('Traceback', err, bad); self.assertNotIn('=>', out, bad)
+            for miss in ([], a[:-2], a[1:], [os.path.join(td, 'none.net'), *a[1:]]):
+                rc, out, err = self.run_cli(*miss)
+                self.assertNotEqual(rc, 0, miss); self.assertNotIn('Traceback', err, miss)
+
+
+if __name__ == '__main__':
+    unittest.main(argv=[sys.argv[0]])

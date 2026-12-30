@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""python3 -I tools/gmk/dk/sensitivity.py <net> --models lib --in A[,B] --out C[,D] [--map m] [--board B] [--set ..] [--close ..] [--gnd GND,0V] [--load ..] [--rs R] [--temp C] [--core on|off]
+       [--levels -20,0,10] [--f 1000] [--per auto] [--ana 10] [--ppc auto] [--limit -60] [--json]
+Which nonlinear parts does the output need? Each transistor, diode, tube, op-amp .. is replaced by its small-signal model at the DC operating point (`--linearize`), one at a time; the difference
+to the full circuit, rms over rms of the signal, is its figure in dB (worst of the levels). Then the parts under --limit are put together, least needed first, and every set is measured as a set.
+It also says in which NV bucket of the C++ runtime the circuit lands before and after: 8 ports cost much less than 9.
+A quick look (one sine, no oversampling, no plugin): it chooses what to try. `os-pick` decides what ships, with music and the masking threshold. Transformer cores always stay.
+Exit 0 = measured, 1 = the full circuit cannot be measured, 2 = bad input."""
+import json, math, os, sys
+
+if __name__ == '__main__': sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))      # -I drops the script dir
+
+from gmk.core import json_schema_v1, sha, usage_exit
+from gmk.dk.common import per_auto
+from gmk.dk.setup import dk_setup
+from gmk.inputs import fail, levels as parse_levels, num, take_opts
+
+EDGES = (0, 8, 16, 20, 32)      # last port count of each class in templates/dk_rt (tests/test_dk_sensitivity.py compares them)
+BUCKETS = ('linear, no Newton', '1..8 ports, stride 8', '9..16 ports, stride 16', '17..20 ports, own kernel', 'over 20 ports, generic code', 'over 32 ports, generic code without the active set')
+FLOOR_DB = -300.0
+DEFAULTS = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '', '--in': None, '--out': None, '--rs': '0', '--temp': '27', '--core': 'on', '--fit': '',
+            '--opamp': '', '--linearize': '', '--levels': '-20,0,10', '--f': '1000', '--per': 'auto', '--ana': '10', '--ppc': 'auto', '--limit': '-60'}
+
+
+def bucket(nv):
+    """-> (class number, text) of a model with nv nonlinear ports."""
+    if not isinstance(nv, int) or nv < 0: raise ValueError(f'port count {nv!r}')
+    k = sum(nv > e for e in EDGES); return k, BUCKETS[k]
+
+
+def residual_db(full, other, n):
+    """20 log10 of rms(other - full) / rms(full without its DC), the worse of the last two windows of n samples. ValueError when there is nothing to compare."""
+    import numpy as np
+    full, other = np.asarray(full, dtype=float), np.asarray(other, dtype=float)
+    if len(full) != len(other) or len(full) < 2 * n or n < 1: raise ValueError('signals of unequal length or shorter than two windows')
+    a, b = full[-2 * n:].reshape(2, n), other[-2 * n:].reshape(2, n)
+    if not (np.isfinite(full).all() and np.isfinite(other).all()): raise ValueError('NaN or inf in the output')
+    ref = a.std(axis=1)
+    if not (ref > 1e-9 * max(1.0, float(np.abs(a).max()))).all(): raise ValueError('no signal at --out')
+    e = float((np.sqrt(np.mean((b - a) ** 2, axis=1)) / ref).max())
+    if not math.isfinite(e): raise ValueError('the difference is not a number')
+    return max(20 * math.log10(e), FLOOR_DB) if e > 0 else FLOOR_DB
+
+
+def render(net, opt, lin, amps):
+    """The circuit with the parts `lin` linearised -> ([output per amplitude], ports left, {ref: ports}). ValueError when the solver gives no result."""
+    import numpy as np, dk_engine as dk
+    ys = []
+    for A in amps:                                            # a model per run: a core with hysteresis keeps its flux
+        S = dk_setup(net, {**opt, '--linearize': ','.join(lin)}); M = S['model']
+        if S['unsup']: raise ValueError('not modelled in dk: ' + ', '.join(S['unsup']))
+        n = int(per_auto(S['f'], opt['--per'] if opt['--per'] == 'auto' else int(opt['--per']))) * S['ppc']
+        y = np.asarray(M.run(A * np.sin(2 * math.pi * np.arange(n) / S['ppc'])), dtype=float)
+        if not M.dc_ok: raise ValueError('no DC operating point')
+        if M.stats['fail']: raise ValueError(f'{M.stats["fail"]} sample(s) not solved')
+        ys.append(y)
+    ports = {}
+    for d in S['devs']: k = ('CORE ' if d['kind'] == 'CORE' else '') + d['ref']; ports[k] = ports.get(k, 0) + dk.n_ports(d)
+    return ys, sum(ports.values()), ports
+
+
+def measure(net, opt):
+    """-> dict: ports and bucket of the full circuit, every part with its figure (least needed first, one that does not solve last), the largest set found under --limit and what is left with it."""
+    lev = parse_levels(opt['--levels'], '--levels', '-20,0,10'); lim = num(opt['--limit'], '--limit', '-60', hi=0); f = num(opt['--f'], '--f', '1000', positive=True)
+    ana = num(opt['--ana'], '--ana', '10', lo=1, integer=True); ppc = max(256, math.ceil(192000 / f)) if opt['--ppc'] == 'auto' else num(opt['--ppc'], '--ppc', '256', lo=16, integer=True)
+    per = per_auto(f, opt['--per']) if opt['--per'] == 'auto' else num(opt['--per'], '--per', '30', lo=1, integer=True)
+    if per < 2 * ana: fail(f'--per {per} is too short: two windows of --ana {ana} periods are compared')
+    opt = {**opt, '--ppc': str(ppc), '--per': str(per)}; amps = [math.sqrt(2) * 0.7745966692414834 * 10 ** (x / 20) for x in lev]; n = ana * ppc
+    already = [x for x in opt['--linearize'].split(',') if x]
+    try:
+        full, nv, ports = render(net, opt, already, amps)
+        for y in full: residual_db(y, y, n)
+    except ValueError as e: sys.exit(f'FAIL dk sensitivity: the full circuit: {e}')
+    core = {k[5:]: v for k, v in ports.items() if k.startswith('CORE ')}; refs = {k: v for k, v in ports.items() if not k.startswith('CORE ')}
+    if not refs: sys.exit('FAIL dk sensitivity: no nonlinear part in the circuit: nothing to measure')
+
+    def figures(parts):                                       # dB per level and the ports left; None: no result, which is never "not needed"
+        try: ys, left, _ = render(net, opt, already + parts, amps); return [residual_db(a, b, n) for a, b in zip(full, ys)], left
+        except ValueError: return None, None
+    out = []
+    for r, k in refs.items():
+        db, _ = figures([r]); out.append(dict(ref=r, ports=k, db=db, worst_db=max(db) if db else None))
+    out.sort(key=lambda p: (p['worst_db'] is None, p['worst_db'] or 0.0)); good = [p['ref'] for p in out if p['worst_db'] is not None and p['worst_db'] <= lim]
+    keep, joint, left = [], None, nv
+
+    def fits(parts):
+        nonlocal keep, joint, left
+        db, m = figures(parts)
+        if not db or max(db) > lim: return False
+        keep, joint, left = parts, max(db), m; return True
+    lo, hi = 0, len(good)                                     # longest run of the least needed that fits (all of them is tried first), then the rest one by one
+    while lo < hi:
+        mid = hi if hi == len(good) else (lo + hi + 1) // 2
+        if fits(good[:mid]): lo = mid
+        else: hi = mid - 1
+    for r in good[lo + 1:]: fits(keep + [r])
+    return dict(net=net, net_sha=sha(net, 8), models=opt['--models'], levels=lev, f=f, limit_db=lim, nv=nv, bucket=bucket(nv)[1], core=sorted(core), core_ports=sum(core.values()), parts=out,
+                linearize=keep, joint_db=joint, nv_after=left, bucket_after=bucket(left)[1])
+
+
+def report(r):
+    """-> text lines of a measure() result."""
+    w = max(6, *(len(p['ref']) for p in r['parts']))
+    L = [f'# dk sensitivity {r["net"]} sha256 {r["net_sha"]} | {r["f"]:g} Hz | difference to the full circuit in dB, limit {r["limit_db"]:g}',
+         f'full circuit: {r["nv"]} ports ({r["bucket"]})' + (f', of them {r["core_ports"]} in transformer cores ({", ".join(r["core"])}), which stay' if r['core'] else ''),
+         f'{"part":{w}s} ports ' + ' '.join(f'{x:+8g}' for x in r['levels']) + '  dBu']
+    L += [f'{p["ref"]:{w}s} {p["ports"]:5d} ' + (' '.join(f'{x:8.1f}' for x in p['db']) if p['db'] else 'NOT SOLVED without its curve: keep it') for p in r['parts']]
+    if not r['linearize']: return L + ['=> every part is needed at this limit']
+    a, b = bucket(r['nv'])[0], bucket(r['nv_after'])[0]
+    return L + [f'=> try --linearize {",".join(r["linearize"])}: together {r["joint_db"]:.1f} dB, {r["nv"]} -> {r["nv_after"]} ports, ' + (f'{r["bucket"]} -> {r["bucket_after"]}' if a != b else f'same class ({r["bucket"]})'),
+                '   one sine only: give it to `gmk.py os-pick --linearize ..`, which decides with music. `dk emit` may fold equal parts and end with fewer ports.']
+
+
+def main(a):
+    a = list(a); js = '--json' in a; a = [x for x in a if x != '--json']; opt = dict(DEFAULTS)
+    if '--help' in a or '-h' in a: print(__doc__); return
+    take_opts(a, opt)
+    if len(a) != 1 or a[0].startswith('--') or not opt['--in'] or not opt['--out'] or not opt['--models']: usage_exit(__doc__)
+    for p in (a[0], opt['--models']):
+        if not os.path.isfile(p): fail(f'no such file: {p}')
+    r = measure(a[0], opt)
+    print(json.dumps(json_schema_v1('dk-sensitivity', True, status='MEASURED', **r), allow_nan=False) if js else '\n'.join(report(r)))
+
+
+if __name__ == '__main__': main(sys.argv[1:])
