@@ -21,17 +21,25 @@ class H(BaseHTTPRequestHandler):
         else: c, t, b = 403, 'text/html', b'no'
         self.send_response(c); self.send_header('Content-Type', t); self.end_headers(); self.wfile.write(b)
 srv = HTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start(); B = f'http://127.0.0.1:{srv.server_address[1]}'
-t = tempfile.mkdtemp(); P = t + '/proj'; os.makedirs(P + '/sources'); open(P + '/DECISIONS.md', 'w').write('# Testgear 0.1\n')
-os.makedirs(t + '/fake/playwright'); open(t + '/fake/playwright/__init__.py', 'w').close(); seen = t + '/opened.txt'; open(t + '/full.html', 'w').write(FULL)
-open(t + '/fake/playwright/sync_api.py', 'w').write(f'''
+t = tempfile.mkdtemp(); P = t + '/proj'; os.makedirs(P + '/sources')
+with open(P + '/DECISIONS.md', 'w') as fh: fh.write('# Testgear 0.1\n')
+os.makedirs(t + '/fake/playwright')
+with open(t + '/fake/playwright/__init__.py', 'w'): pass
+seen = t + '/opened.txt'
+with open(t + '/full.html', 'w') as fh: fh.write(FULL)
+with open(t + '/fake/playwright/sync_api.py', 'w') as fh:
+    fh.write(f'''
 class R: status = 200
 class Page:
     def goto(self, url, **k):
-        open({seen!r}, 'a').write(url + '\\n'); self.url = url
+        with open({seen!r}, 'a') as _f: _f.write(url + '\\n')
+        self.url = url
         if '/crash' in url: raise RuntimeError('browser crashed')
         return R()
     def wait_for_timeout(self, ms): pass
-    def content(self): return '<html><body>Please log in to view this thread. Captcha required.</body></html>' if '/jswall' in self.url else open({t + '/full.html'!r}).read()
+    def content(self):
+        if '/jswall' in self.url: return '<html><body>Please log in to view this thread. Captcha required.</body></html>'
+        with open({t + '/full.html'!r}) as _f: return _f.read()
 class Br:
     def new_page(self, **k): return Page()
     def close(self): pass
@@ -42,13 +50,16 @@ class sync_playwright:
     def __enter__(self): return PW()
     def __exit__(self, *a): return False
 ''')
-open(t + '/run.py', 'w').write('import sys, runpy\nmode, g = sys.argv[1:3]\nif mode == "with": sys.path.insert(0, %r)\nelse: sys.modules["playwright"] = None\nsys.argv = [g] + sys.argv[3:]\nrunpy.run_path(g, run_name="__main__")\n' % (t + '/fake'))
+with open(t + '/run.py', 'w') as fh:
+    fh.write('import sys, runpy\nmode, g = sys.argv[1:3]\nif mode == "with": sys.path.insert(0, %r)\nelse: sys.modules["playwright"] = None\nsys.argv = [g] + sys.argv[3:]\nrunpy.run_path(g, run_name="__main__")\n' % (t + '/fake'))
 env = {k: v for k, v in os.environ.items() if k.lower() not in ('http_proxy', 'https_proxy')}; env.update(GMK_WAYBACK=B + '/web/2/', NO_PROXY='127.0.0.1', no_proxy='127.0.0.1')
 def run(mode, page, *a):
-    open(seen, 'w').close()
+    with open(seen, 'w'): pass
     r = subprocess.run([sys.executable, '-X', 'utf8', '-I', t + '/run.py', mode, G, 'sources', 'fetch', 'web', f'{B}{page}?kw=MX400', *a, '--root', P], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=t, env=env, timeout=120)
-    return r.returncode, r.stdout + r.stderr, open(seen).read().split()
-def ev(): return open(P + '/sources/ev/' + sorted(os.listdir(P + '/sources/ev'))[-1]).read()
+    with open(seen) as fh: opened = fh.read().split()
+    return r.returncode, r.stdout + r.stderr, opened
+def ev():
+    with open(P + '/sources/ev/' + sorted(os.listdir(P + '/sources/ev'))[-1]) as fh: return fh.read()
 try:
     rc, o, s = run('with', '/js', '--quote', Q); chk('1 JavaScript page read through the browser', rc == 0 and 'FOUND' in o and len(s) == 1 and 'via=browser ' in ev() and Q in ev(), o)
     rc, o, s = run('without', '/js', '--quote', Q); chk('2 without Playwright: BLOCKED with the old attempts only', rc == 2 and 'direct:200:' in o and 'browser-ua:' not in o and 'wayback:403:' in o and 'browser:' not in o, o)

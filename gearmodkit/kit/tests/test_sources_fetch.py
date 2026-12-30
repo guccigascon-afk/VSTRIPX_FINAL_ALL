@@ -48,13 +48,17 @@ srv = HTTPServer(('127.0.0.1', 0), H); port = srv.server_address[1]; threading.T
 B = f'http://127.0.0.1:{port}'
 env = dict(os.environ, GMK_WAYBACK=B + '/web/2/', NO_PROXY='127.0.0.1', no_proxy='127.0.0.1'); env.pop('HTTP_PROXY', None); env.pop('HTTPS_PROXY', None); env.pop('http_proxy', None); env.pop('https_proxy', None)
 t = tempfile.mkdtemp(); P = os.path.join(t, 'proj'); os.makedirs(P + '/sources')
-open(P + '/DECISIONS.md', 'w').write('# Testgear 0.1\n')
+def _rd(p, mode='r', encoding=None):
+    with open(p, mode, encoding=encoding) as fh: return fh.read()
+def _wr(p, data, mode='w', encoding=None):
+    with open(p, mode, encoding=encoding) as fh: fh.write(data)
+_wr(P + '/DECISIONS.md', '# Testgear 0.1\n')
 def run(*a):
     r = subprocess.run([sys.executable, '-X', 'utf8', '-I', G, *a, '--root', P], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=t, env=env, timeout=180); return r.returncode, r.stdout + r.stderr
 def last():
     r = rows(); return r[-1] if r else [""] * 9
 def rows(): 
-    f = P + '/sources/search_log.tsv'; return [l.split('\t') for l in open(f).read().splitlines() if l.strip() and not l.startswith('#')] if os.path.isfile(f) else []
+    f = P + '/sources/search_log.tsv'; return [l.split('\t') for l in _rd(f).splitlines() if l.strip() and not l.startswith('#')] if os.path.isfile(f) else []
 try:
     rc, o = run('sources', 'fetch', 'designer-forum', B + '/ok?kw=MX400')
     chk('1 keyword page without --quote refused, nothing logged', rc != 0 and 'quote' in o and len(rows()) == 0)
@@ -72,34 +76,34 @@ try:
     sys.path.insert(0, os.path.dirname(os.path.abspath(G))); import gmk.sources as gs; from unittest import mock
     with tempfile.TemporaryDirectory() as d2, mock.patch.dict(os.environ, env), mock.patch.object(gs, '_src_plan', return_value=('G', [], [dict(id='P1', kws=['zz9001'])])):
         for k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'): os.environ.pop(k, None)
-        os.makedirs(d2 + '/sources'); gs._src_fetch_cmd(d2, ['web', B + '/ok2', '--plan', 'P1', '--quote', Q]); row = open(d2 + '/sources/search_log.tsv').read()
+        os.makedirs(d2 + '/sources'); gs._src_fetch_cmd(d2, ['web', B + '/ok2', '--plan', 'P1', '--quote', Q]); row = _rd(d2 + '/sources/search_log.tsv')
         chk('3b a true quote from a page without the keyword of the gap is no FOUND', 'NOT_FOUND' in row)
-        gs._src_fetch_cmd(d2, ['web', B + '/ok', '--quote', Q]); chk('3c ... without a gap the quote is the evidence', '\tFOUND\t' in open(d2 + '/sources/search_log.tsv').read())
+        gs._src_fetch_cmd(d2, ['web', B + '/ok', '--quote', Q]); chk('3c ... without a gap the quote is the evidence', '\tFOUND\t' in _rd(d2 + '/sources/search_log.tsv'))
     rc, o = run('sources', 'fetch', 'web', B + '/ua?kw=MX400', '--quote', Q)
-    chk('4 403 for default UA is NOT auto-spoofed with Chrome UA (rc 2, BLOCKED, no browser-ua)', rc == 2 and last()[3] == 'BLOCKED' and last()[7] == '-' and 'browser-ua' not in o and 'browser-ua' not in open(P + '/sources/ev/S002.txt').read())
+    chk('4 403 for default UA is NOT auto-spoofed with Chrome UA (rc 2, BLOCKED, no browser-ua)', rc == 2 and last()[3] == 'BLOCKED' and last()[7] == '-' and 'browser-ua' not in o and 'browser-ua' not in _rd(P + '/sources/ev/S002.txt'))
     rc, o = run('sources', 'fetch', 'patent', B + '/dead?kw=MX400')
     r = rows(); chk('5 always-403 -> rc 2, BLOCKED row, no result', rc == 2 and r[-1][3] == 'BLOCKED' and r[-1][7] == '-' and 'attach' in o)
     rc, o = run('sources', 'fetch', 'bench', B + '/wall?kw=MX400')
     chk('6 login wall -> blocked (rc 2)', rc == 2 and last()[3] == 'BLOCKED')
     rc, o = run('sources', 'fetch', 'datasheet', B + '/tiny?kw=MX400')
-    _tiny_ev = open(P + '/sources/ev/' + last()[0] + '.txt', encoding='utf-8').read()
+    _tiny_ev = _rd(P + '/sources/ev/' + last()[0] + '.txt', encoding='utf-8')
     chk('7 tiny page without keyword never becomes NOT_FOUND (status=NO_TEXT, not BLOCKED)', rc == 2 and last()[3] == 'BLOCKED' and last()[7] == '-' and 'status=NO_TEXT' in _tiny_ev and '\nNO_TEXT ' in o)
     rc, o = run('sources', 'fetch', 'datasheet', B + '/big?kw=MX400')
     chk('8 big page without keyword -> NOT_FOUND', rc == 0 and last()[7] == 'NOT_FOUND')
     rc, o = run('sources', 'audit'); sid1 = rows()[0][0] if rows() else 'S001'
     chk('9a audit FAILs the image page without paired browser shot', 'content image' in o and sid1 in o)
-    txt = t + '/page.txt'; open(txt, 'w').write(LOREM + FILL)
-    fake = t + '/fake.png'; open(fake, 'wb').write(b'\x89PNG\r\n\x1a\n' + b'0' * 900)
+    txt = t + '/page.txt'; _wr(txt, LOREM + FILL)
+    fake = t + '/fake.png'; _wr(fake, b'\x89PNG\r\n\x1a\n' + b'0' * 900, mode='wb')
     rc, o = run('sources', 'attach', 'designer-forum', B + '/ok?kw=MX400', '--text', txt, '--shot', fake, '--quote', Q)
     chk('9b 1 KB fake screenshot refused', rc != 0 and 'screenshot' in o)
-    real = t + '/real.png'; open(real, 'wb').write(png(320, 320))
+    real = t + '/real.png'; _wr(real, png(320, 320), mode='wb')
     rc, o = run('sources', 'attach', 'designer-forum', B + '/ok?kw=MX400', '--text', txt, '--shot', real, '--quote', Q)
     chk('9c real PNG + quote attach accepted', rc == 0)
     rc, o = run('sources', 'audit'); chk('9d audit no longer flags the image page', 'content image' not in o)
     rc, o = run('sources', 'fetch', 'bench', B + '/ok2?kw=MX400', '--quote', Q)
-    chk('9e kit downloads the content image itself (saved 1/1, # img: line, file on disk)', rc == 0 and 'saved 1/1' in o and '# img: ' in open(P + '/sources/ev/' + last()[0] + '.txt').read())
+    chk('9e kit downloads the content image itself (saved 1/1, # img: line, file on disk)', rc == 0 and 'saved 1/1' in o and '# img: ' in _rd(P + '/sources/ev/' + last()[0] + '.txt'))
     rc, o = run('sources', 'audit'); chk('9f audit accepts the page whose images the kit saved (no attach needed)', last()[0] + '): page has' not in o)
-    short = t + '/short.txt'; open(short, 'w').write('Thread title Quad Tape thing. ' + 'Hank says the hum is 50Hz on channel two and four of his quad build. ' * 14)
+    short = t + '/short.txt'; _wr(short, 'Thread title Quad Tape thing. ' + 'Hank says the hum is 50Hz on channel two and four of his quad build. ' * 14)
     rc, o = run('sources', 'attach', 'build-thread', B + '/q1?kw=MX400', '--text', short)
     chk('9h short browser page, no keyword, no quote -> NOT_FOUND refused', rc != 0 and 'NOT_FOUND needs --quote' in o)
     rc, o = run('sources', 'attach', 'build-thread', B + '/q1?kw=MX400', '--text', short, '--quote', 'Hank says the hum is 50Hz on channel two and four')
@@ -109,12 +113,12 @@ try:
     rc, o = run('sources', 'log', 'build-thread', B + '/ok?kw=MX400', '--evidence', txt, '--result', 'FOUND')
     rc, o = run('sources', 'audit'); chk('10a pasted text (tool=manual) refused by audit', 'tool=manual' in o)
     sidm = [x for x in rows() if 'tool=manual' in x[8]][0][0]
-    open(P + '/DECISIONS.md', 'a').write(f'\n- ACCEPT_SRC {sidm}: thread read in full by Thang on 07/12, text pasted by hand\n')
+    _wr(P + '/DECISIONS.md', f'\n- ACCEPT_SRC {sidm}: thread read in full by Thang on 07/12, text pasted by hand\n', mode='a')
     rc, o = run('sources', 'audit'); chk('10b ACCEPT_SRC with reason releases it', f'({sidm}): tool=manual' not in o)
-    ev = P + '/sources/ev/S001.txt'; s = open(ev).read(); open(ev, 'w').write(s.replace('twenty milliamps', 'forty milliamps', 1) if 'twenty milliamps' in s else s + 'x')
+    ev = P + '/sources/ev/S001.txt'; s = _rd(ev); _wr(ev, s.replace('twenty milliamps', 'forty milliamps', 1) if 'twenty milliamps' in s else s + 'x')
     rc, o = run('sources', 'audit'); chk('11 evidence body edited after capture -> audit FAIL', ('sha mismatch' in o or 'body_sha' in o) and 'S001' in o)
-    lp = P + '/sources/search_log.tsv'; L = open(lp).read().splitlines()
-    open(lp, 'a').write('S099\tweb\thttps://x.example/q?MX400\tOPENED\t2026-12-07\tsources/ev/S003.txt\t' + 'ab' * 32 + '\tFOUND\ttool=WebFetch(condensed)\n')
+    lp = P + '/sources/search_log.tsv'; L = _rd(lp).splitlines()
+    _wr(lp, 'S099\tweb\thttps://x.example/q?MX400\tOPENED\t2026-12-07\tsources/ev/S003.txt\t' + 'ab' * 32 + '\tFOUND\ttool=WebFetch(condensed)\n', mode='a')
     rc, o = run('sources', 'audit'); chk('12 legacy tool=WebFetch row -> audit FAIL (tool=webfetch)', 'S099' in o and 'tool=webfetch' in o.lower())
     # Task 1.3: _pending save on quote miss, grep excludes manifest/fetch_ledger/search_log, _html_text keeps [LINK: ...], no _UA_BROWSER/Chrome spoof
     rc, o = run('sources', 'fetch', 'web', B + '/ok?kw=MX400')
@@ -125,7 +129,7 @@ try:
     import gmk.sources as _gs
     _tx, _ = _gs._html_text('<a href="https://example.com/model.lib">Download SPICE</a> <a href="https://example.com/spec.pdf">Datasheet</a>')
     chk('13c _html_text preserves .lib/.pdf/.cir/.zip href as [LINK: ...]', '[LINK: https://example.com/model.lib]' in _tx and '[LINK: https://example.com/spec.pdf]' in _tx)
-    _src_txt = open(os.path.join(os.path.dirname(G), 'gmk', 'sources.py'), encoding='utf-8').read()
+    _src_txt = _rd(os.path.join(os.path.dirname(G), 'gmk', 'sources.py'), encoding='utf-8')
     chk('13d no Chrome/Mozilla _UA_BROWSER auto-spoof in sources.py', '_UA_BROWSER' not in _src_txt and 'Chrome/124' not in _src_txt)
     chk('13e short HTTP 200 tagged :NO_TEXT and status=NO_TEXT', ':NO_TEXT' in _tiny_ev and 'status=NO_TEXT' in _tiny_ev)
     # 15: the network of this machine refuses the host (the proxy answers CONNECT with 403): stop there, one line, no archive copy; 16: another proxy error keeps the old chain
@@ -153,10 +157,10 @@ try:
         _bsha = hashlib.sha256(_body.encode('utf-8')).hexdigest()
         _txt = f'# sid: {_sid}\n# status=NO_TEXT attempts=direct:200:50B:NO_TEXT body_sha={_bsha}\n# ---\n{_body}'
         _fp = os.path.join(P2, 'sources', 'ev', f'{_sid}.txt')
-        open(_fp, 'w', encoding='utf-8').write(_txt)
-        _fsha = hashlib.sha256(open(_fp, 'rb').read()).hexdigest()
+        _wr(_fp, _txt, encoding='utf-8')
+        _fsha = hashlib.sha256(_rd(_fp, mode='rb')).hexdigest()
         _ev_lines.append(f'{_sid}\tweb\t{_u}\tBLOCKED\t2026-12-24\tsources/ev/{_sid}.txt\t{_fsha}\t-\ttool=kit-fetch')
-    open(P2 + '/sources/search_log.tsv', 'w', encoding='utf-8').write('\n'.join(_ev_lines) + '\n')
+    _wr(P2 + '/sources/search_log.tsv', '\n'.join(_ev_lines) + '\n', encoding='utf-8')
     _n_c1, _bad_c1 = _gs._sources_audit(P2)
     chk('14 C1: 2 NO_TEXT captures must NOT cover web class', any('class web:' in b for b in _bad_c1))
     # Medium 1: direct archive URL -> OPENED (not MOVED); archive redirecting to another URL -> MOVED; meta-refresh &amp; + malformed + comment

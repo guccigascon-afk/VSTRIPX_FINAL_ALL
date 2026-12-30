@@ -20,7 +20,8 @@ from gmk import sources as gmk_sources
 class TestBatrocAgentsDoc(unittest.TestCase):
     def test_agents_has_batroc_5hop_between_line_14_and_16_no_vendor_tools(self):
         agents_path = os.path.join(KIT_DIR, 'AGENTS.md')
-        text = open(agents_path, encoding='utf-8').read()
+        with open(agents_path, encoding='utf-8') as fh:
+            text = fh.read()
         self.assertIn('BATROC-GMK', text)
         self.assertIn('TOOLS.md', text)
         self.assertIn('gmk.py tools', text)
@@ -36,7 +37,8 @@ class TestBatrocAgentsDoc(unittest.TestCase):
 
     def test_tools_md_has_s5_soul_gap_falsify_only(self):
         tools_path = os.path.join(KIT_DIR, 'TOOLS.md')
-        text = open(tools_path, encoding='utf-8').read()
+        with open(tools_path, encoding='utf-8') as fh:
+            text = fh.read()
         for token in ('SignalTrain', 'Aalto Tape', 'TONE3000', 'NeuralAmpModelerCore'):
             self.assertIn(token, text)
         self.assertIsNone(
@@ -83,12 +85,14 @@ class TestBatrocGates(unittest.TestCase):
             os.makedirs(os.path.join(td, 'sources', 'ev'), exist_ok=True)
             ev = os.path.join(td, 'sources', 'ev', 'S001.txt')
             content = '$ grep -rniE "test" docs\ndocs/a.md:1:test\n'
-            open(ev, 'w', encoding='utf-8').write(content)
+            with open(ev, 'w', encoding='utf-8') as fh:
+                fh.write(content)
             h = hashlib.sha256(content.encode('utf-8')).hexdigest()
             log = os.path.join(td, 'sources', 'search_log.tsv')
-            open(log, 'w', encoding='utf-8').write(
-                f'S001\trepo\tgrep:test\tOPENED\t2026-12-27\tsources/ev/S001.txt\t{h}\tFOUND\ttool=kit-grep\n'
-            )
+            with open(log, 'w', encoding='utf-8') as fh:
+                fh.write(
+                    f'S001\trepo\tgrep:test\tOPENED\t2026-12-27\tsources/ev/S001.txt\t{h}\tFOUND\ttool=kit-grep\n'
+                )
             n, bad = gmk_sources._sources_audit(td)
             self.assertEqual(n, 1)
             self.assertIsInstance(bad, list)
