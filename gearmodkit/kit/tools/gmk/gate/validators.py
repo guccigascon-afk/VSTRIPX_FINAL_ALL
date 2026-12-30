@@ -494,7 +494,7 @@ def _validate_cpu(body, bn, max_pct=CPU_FAIL, on_disk=True):
 def _validate_pluginval(body, bn, root=None):
     """root: the Project; the plugin on disk must be the one the log names (`# vst3 <name> sha256 <16 hex>`, the line of hph_check.py, here from `gmk.py dsp-stamp --vst3`)."""
     errs = []
-    if not (re.search(r'Strictness level:\s*10\b', body) and re.search(r'^SUCCESS\s*$', body, re.M)):
+    if set(re.findall(r'Strictness level:\s*(\d+)', body)) != {'10'} or not re.search(r'^SUCCESS\s*$', body, re.M):
         errs.append(f'{bn} missing pluginval strictness 10 SUCCESS')
     if re.search(r'Skipping vst3 validator', body, re.I):
         errs.append(f'{bn} pluginval skipped vst3 validator: re-run with --vst3validator <path>')
@@ -505,10 +505,13 @@ def _validate_pluginval(body, bn, root=None):
     again = f'`gmk.py dsp-stamp --vst3 <.vst3> > {bn or "evidence/pluginval.txt"}`, then `pluginval --strictness-level 10 --validate <.vst3>` >> it'
     named = re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', body, re.M)
     if not named: return errs + [f'{bn} does not say which plugin was tested: {again}']
-    ran = [re.split(r'[/\\]', x.strip().rstrip('/\\'))[-1] for x in re.findall(r'^Started validating: (.+\.vst3)[/\\]?\s*$', body, re.M | re.I)]
+    parts = re.split(r'^Started validating: *(.+)$', body, flags=re.M | re.I); runs = [(re.split(r'[/\\]', x.strip().rstrip('/\\'))[-1], t) for x, t in zip(parts[1::2], parts[2::2])]      # what each run printed, up to the next one
+    ran = [n for n, _ in runs if n.lower().endswith('.vst3')]
     other = sorted(set(ran) - {n for n, _ in named})
     if other: errs.append(f'{bn} pluginval ran on {", ".join(other)}, the `# vst3` line names {", ".join(n for n, _ in named)}: {again}')
-    if ran and not re.search(r'^SUCCESS\s*$', re.split(r'^Started validating: .+\.vst3[/\\]?\s*$', body, flags=re.M | re.I)[-1], re.M): errs.append(f'{bn} no SUCCESS after the last `Started validating: {ran[-1]}`: the log is cut: {again}')
+    if not ran: errs.append(f'{bn} no `Started validating:` line: keep what pluginval prints on the screen (its own --output-dir file does not have that line), from the first line: {again}')
+    cut = [n for n, t in runs if not re.search(r'^SUCCESS\s*$', t, re.M)]      # pluginval prints SUCCESS or FAILURE at the end of each run (its Source/Validator.cpp)
+    if cut: errs.append(f'{bn} no SUCCESS after `Started validating: {"`, `".join(dict.fromkeys(cut))}`: that run is cut or failed: {again}')
     idle = sorted({n for n, _ in named} - set(ran)) if ran else []
     if idle: errs.append(f'{bn} the `# vst3` line names {", ".join(idle)}, pluginval ran on {", ".join(sorted(set(ran)))} only: {again}')
     disk = hph_files(root)[1] if root is not None else []; rel = lambda p: os.path.relpath(p, root).replace(os.sep, '/')

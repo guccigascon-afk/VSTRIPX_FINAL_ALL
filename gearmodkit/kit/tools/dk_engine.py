@@ -16,10 +16,10 @@ import numpy as np
 def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_opamps=(), op_pole=None):
     """-> dict with G, Cd, U, Q, b, d, n (unknowns), states (names). Stamps written independently of gmk.solve.
     op_pole: {op-amp element name: (A0, GBW)} from its .MODEL OPAMP card; an op-amp not in it takes A0, GBW."""
-    nodes = {}
-
+    nodes, sealed = {}, []
     def ix(n):
         if n is None or n in gnd: return -1
+        if sealed and n not in nodes: raise SystemExit(f'FAIL node {n} is not on the modelled circuit')      # an index past the nodes reads a branch current; -1 would read as ground
         return nodes.setdefault(n, len(nodes))
 
     drop = {e[1] for e in el if e[0] == 'A' and e[2] == src[0]}
@@ -46,7 +46,7 @@ def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_op
     for n in extra_nodes: ix(n)
     for n in (*src, *out):
         if n and n not in gnd and n not in nodes: raise SystemExit(f'FAIL node {n} is not on the modelled circuit')
-    N = len(nodes); extra = [f'V:{v[0]}' for v in vs]
+    sealed.append(1); N = len(nodes); extra = [f'V:{v[0]}' for v in vs]
     for e in el:
         if e[0] == 'A':
             extra.append('A:' + e[1])

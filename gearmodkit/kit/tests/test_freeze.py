@@ -256,7 +256,7 @@ def main():
         rw = subprocess.run([sys.executable, '-I', os.path.join(KIT, 'tools', 'extra', 'wrapper_check.py'), 'dsp', '--no-build'], cwd=P, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
         if rw.returncode: fails.append(f'setup wrapper_check rc={rw.returncode}:\n{rw.stdout}\n{rw.stderr}')
         _write_text(os.path.join(P, 'evidence', 'wrapper.txt'), rw.stdout.replace(' --no-build', ' --juce /none/JUCE --save evidence/wrapper.txt'))
-        _write_text(os.path.join(P, 'evidence', 'pluginval.txt'), f'{stamp}\n# vst3 Frz.vst3 sha256 {vst3_sha(vst)}\nStrictness level: 10\nSUCCESS\n')
+        _write_text(os.path.join(P, 'evidence', 'pluginval.txt'), f'{stamp}\n# vst3 Frz.vst3 sha256 {vst3_sha(vst)}\nStarted validating: {vst}\nStrictness level: 10\nSUCCESS\n')
 
         # Pre-check
         rchk = run_gmk(P, 'check', '--root', '.', '--release')

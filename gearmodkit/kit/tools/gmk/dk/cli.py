@@ -283,10 +283,16 @@ def dk_nl(a):
             if w_: print(w_)
         for dv in S['devs']:
             if dv['kind'] == 'CORE': print(f'# core {dv["ref"]}: DC flux offset {dv["p"]["L0"]:.4g} V.s (LS {dv["p"]["LS"]:g})')
-        for nm in [x_ for x_ in opt['--print'].split(',') if x_]:
-            print(f'v({nm.lower()}) = {x[S["ix"](nm)] if S["ix"](nm) >= 0 else 0.0:.6e}')
-        if not opt['--print']:
-            nd = S['m']['nodes']; nets = sorted({v_ for (b_, _), (_, _, p_) in audit_netlist.read(net)[0].items() if not opt['--board'] or b_ in (opt['--board'], None) for v_ in p_.values()} - set(opt['--gnd'].split(',')) - {'-'})
+        nd = S['m']['nodes']; gnd = opt['--gnd'].split(','); nets = sorted({v_ for (b_, _), (_, _, p_) in audit_netlist.read(net)[0].items() if not opt['--board'] or b_ in (opt['--board'], None) for v_ in p_.values()} - set(gnd) - {'-'})
+        if opt['--print']:                               # names as in ngspice: upper and lower case are one node
+            known = {n_.lower(): n_ for n_ in (*nets, *nd, *gnd)}; ask = [x_.strip() for x_ in opt['--print'].split(',') if x_.strip()]; at_ = {q: q if q in nd or q in gnd or q in nets else known.get(q.lower()) for q in ask}
+            lost = [q for q in ask if at_[q] is None]
+            if lost: _fail(f'dk op: no node named {", ".join(lost)} in this netlist' + (f' (board {opt["--board"]})' if opt['--board'] else ''))
+            off = [q for q in ask if at_[q] not in nd and at_[q] not in gnd]
+            for q in ask:
+                if q not in off: print(f'v({q.lower()}) = {0.0 if at_[q] in gnd else x[nd[at_[q]]]:.6e}')
+            if off: print(f'# no voltage, only on parts dk leaves open: {" ".join(off)}')
+        else:
             print('\n'.join(['node,volts'] + [f'{n_},{x[nd[n_]]:.6e}' for n_ in nets if n_ in nd])); off = [n_ for n_ in nets if n_ not in nd]
             if off: print(f'# no voltage, only on parts dk leaves open: {" ".join(off)}')
         sys.exit(0 if ok and not S['unsup'] else 1)

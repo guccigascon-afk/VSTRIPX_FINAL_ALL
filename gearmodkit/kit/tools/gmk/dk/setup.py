@@ -148,7 +148,8 @@ def dk_setup(net, opt, prune_dead=True):
         pin = [f'SRC{q}' for q in range(len(legs))] + [None]
     vs = ([('in+', pin[0], None, 0.5, 0.0), ('in-', pin[1], None, -0.5, 0.0)] if pin[1] else [('in', pin[0], None, 1.0, 0.0)]) if pin[0] else []
     vs += [(f'rail {r}', r, None, 0.0, v) for r, v in fx.items() if r in netnodes and r not in gnd]
-    anyn = next((n_ for n_ in sorted(netnodes - gnd) if n_ != '-' and not n_.startswith('?') and S_ok(n_, el)), None)
+    amps_ = {e[2] for e in el if e[0] == 'A'}      # build() drops an op-amp whose output is the source
+    anyn = next((n_ for n_ in sorted(netnodes - gnd, key=lambda q: (q in amps_, q)) if n_ != '-' and not n_.startswith('?') and S_ok(n_, el)), None)
     if not anyn and (not pin[0] or not po[0]): sys.exit('FAIL dk: no valid node found in netlist')
     nl_opamps = set(); op_pole = {}; gen_op = []; sub_op = []; no_pole = []; lib_subs = subckts(opt['--models'])[1] if opt['--models'] else {}
     op4 = getattr(_core, 'OPAMP4', ())
