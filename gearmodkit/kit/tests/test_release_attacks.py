@@ -41,24 +41,30 @@ try:
     os.makedirs(os.path.join(P, "sources", "ev"))
 
     net_txt = ".section MAIN 1\nR0 R 10k 1=IN 2=0V\nR1 R 10k 1=IN 2=N1\nR2 R 10k 1=N1 2=0V\nD1 D D_TEST A=N1 K=0V\n"
-    open(os.path.join(P, "netlist", "T.net"), "w", encoding="utf-8").write(net_txt)
+    with open(os.path.join(P, "netlist", "T.net"), "w", encoding="utf-8") as fh:
+        fh.write(net_txt)
     lib_txt = (
         "* gmk: UNVERIFIED src=s_unv\n.MODEL D_TEST D (IS=1e-14 N=1.0 RS=1.0)\n"
     )
-    open(os.path.join(P, "spice", "models.lib"), "w", encoding="utf-8").write(lib_txt)
-    open(os.path.join(P, "sync_map.tsv"), "w", encoding="utf-8").write("R1\t-\tsource\tschematic\t10k\n")
-    open(os.path.join(P, "source", "ModelData.h"), "w", encoding="utf-8").write("constexpr double R1 = 10000.0;\n")
+    with open(os.path.join(P, "spice", "models.lib"), "w", encoding="utf-8") as fh:
+        fh.write(lib_txt)
+    with open(os.path.join(P, "sync_map.tsv"), "w", encoding="utf-8") as fh:
+        fh.write("R1\t-\tsource\tschematic\t10k\n")
+    with open(os.path.join(P, "source", "ModelData.h"), "w", encoding="utf-8") as fh:
+        fh.write("constexpr double R1 = 10000.0;\n")
 
     # Source ledger (8 classes, kit-fetch captures with body_sha)
     sys.path.insert(0, os.path.dirname(GMK))
     from gmk import core as gm
 
-    open(os.path.join(P, "sources", "sch.txt"), "w", encoding="utf-8").write("test drawing, sheet 1: the circuit of this test, drawn by hand\n")   # Gate `schematic:` (required by --release)
-    open(os.path.join(P, "sources", "manifest.tsv"), "w", encoding="utf-8").write(
-        f"sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n"
-        "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
-        "s_prx\turl\thttps://example.com/p\t2026-12-07\t-\t-\tproxy test\n"
-    )
+    with open(os.path.join(P, "sources", "sch.txt"), "w", encoding="utf-8") as fh:   # Gate `schematic:` (required by --release)
+        fh.write("test drawing, sheet 1: the circuit of this test, drawn by hand\n")
+    with open(os.path.join(P, "sources", "manifest.tsv"), "w", encoding="utf-8") as fh:
+        fh.write(
+            f"sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(P, 'sources', 'sch.txt'))}\tp.1\ttest drawing\n"
+            "s_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n"
+            "s_prx\turl\thttps://example.com/p\t2026-12-07\t-\t-\tproxy test\n"
+        )
     srows = []
     for c_ in ("repo", "project", "designer-forum", "build-thread", "bench", "patent", "datasheet", "web"):
         if c_ in ("repo", "project"):
@@ -75,17 +81,20 @@ try:
             tl_ = "kit-fetch"
             from gmk.sources import _ledger_add; _ledger_add(P, f"S_{c_}", "atk", hashlib.sha256(bd_.encode("utf-8")).hexdigest())      # as `sources fetch` does
         fp_ = os.path.join(P, "sources", "ev", f"{c_}.txt")
-        open(fp_, "wb").write(ev_)
+        with open(fp_, "wb") as fh:
+            fh.write(ev_)
         srows.append("\t".join([f"S_{c_}", c_, "atk", "OPENED", "2026-12-07", f"sources/ev/{c_}.txt", hashlib.sha256(ev_).hexdigest(), "FOUND", f"tool={tl_}"]))
-    open(os.path.join(P, "sources", "search_log.tsv"), "w", encoding="utf-8").write("\n".join(srows) + "\n")
+    with open(os.path.join(P, "sources", "search_log.tsv"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(srows) + "\n")
 
     # DECISIONS.md + lock netlist
     dec_p = os.path.join(P, "DECISIONS.md")
-    open(dec_p, "w", encoding="utf-8").write(
-        "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
-        "- sources: sources/manifest.tsv\n- schematic: sch\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n## Netlist (nguồn duy nhất)\n"
-        "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
-    )
+    with open(dec_p, "w", encoding="utf-8") as fh:
+        fh.write(
+            "# Test — DECISIONS\n\n## Gate\n- board: MAIN\n- map: sync_map.tsv\n- lib: spice/models.lib\n"
+            "- sources: sources/manifest.tsv\n- schematic: sch\n- dsp: source/ModelData.h@MAIN\n- dsp_src: source/ModelData.h\n\n## Đích và cách đo\n- Tham chiếu: test fixture\n- Sound brief: test fixture\n\n## Netlist (nguồn duy nhất)\n"
+            "| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n## Block\n"
+        )
     rlk = run_gmk(P, "lock", "netlist/T.net", "--name", "R1", "--root", ".")
     if rlk.returncode != 0:
         raise RuntimeError(f"lock failed: {rlk.stdout}\n{rlk.stderr}")
@@ -94,24 +103,29 @@ try:
 
     stamp = gm.dsp_stamp_line(P)   # 0.14.1: the line audit-4b / verify-cpp write; hand-run evidence (cpu) gets it from `gmk.py dsp-stamp`
     assert stamp.startswith("# dsp sha256 "), stamp
-    open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
-    )
+    with open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(
+            f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
+        )
     a4b_p = os.path.join(P, "audit4b_t.txt")
-    open(a4b_p, "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -82.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
-    )
+    with open(a4b_p, "w", encoding="utf-8") as fh:
+        fh.write(
+            f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nH4 -71.9 / -83.3 dBc SỬA\n=> SỬA\n=== 4B vs 4A ORACLE (+10 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n=> PASS\n=== 4B vs 4A ORACLE (+18 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -82.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
+        )
     asha = gm.sha(a4b_p, 8)
-    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 120.0 ns/spl PASS\n")
+    with open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(stamp + "\nCPU 120.0 ns/spl PASS\n")
 
-    dec_txt = open(dec_p, encoding="utf-8").read()
+    with open(dec_p, encoding="utf-8") as fh:
+        dec_txt = fh.read()
     dec_txt += (
         "\n### Block 1 — PASS\n"
         "- D_TEST: UNVERIFIED, `ear` `BỎ QUA`\n"
         "verify_cpp_t.txt audit4b_t.txt cpu_t.txt\n"
         f"- ACCEPT audit4b_t.txt sha256={asha}: H4 0.1 dB above floor, inaudible per user\n"
     )
-    open(dec_p, "w", encoding="utf-8").write(dec_txt)
+    with open(dec_p, "w", encoding="utf-8") as fh:
+        fh.write(dec_txt)
 
     # F4 ACCEPT governance checks on baseline (which contains 1 unapproved ACCEPT):
     # 1) Unapproved ACCEPT in check --release -> rc=2 (ACCEPT_PENDING)
@@ -125,22 +139,26 @@ try:
     # 3) ACCEPT with matching external APPROVALS.tsv -> rc=0
     asha64 = gm.sha(a4b_p, 64)
     appr_p = os.path.join(td, "APPROVALS.tsv")   # 0.16.2: approvals live OUTSIDE the Project and are passed with --approvals
-    open(appr_p, "w", encoding="utf-8").write(f"file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t{asha64}\tengineer\t2026-12-10\tverified\n")
+    with open(appr_p, "w", encoding="utf-8") as fh:
+        fh.write(f"file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t{asha64}\tengineer\t2026-12-10\tverified\n")
     r_appr = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
     if r_appr.returncode != 0 or "APPROVED via APPROVALS.tsv" not in r_appr.stdout:
         fails.append(f"F4c matching APPROVALS.tsv: expected rc=0, got rc={r_appr.returncode}\nSTDOUT:\n{r_appr.stdout}")
     # 4) ACCEPT with mismatched/tampered APPROVALS.tsv SHA -> rc=2
-    open(appr_p, "w", encoding="utf-8").write("file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t0000000000000000\tengineer\t2026-12-10\tbad\n")
+    with open(appr_p, "w", encoding="utf-8") as fh:
+        fh.write("file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t0000000000000000\tengineer\t2026-12-10\tbad\n")
     r_bad_appr = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
     if r_bad_appr.returncode != 2:
         fails.append(f"F4d mismatched APPROVALS.tsv SHA: expected rc=2, got rc={r_bad_appr.returncode}\nSTDOUT:\n{r_bad_appr.stdout}")
     # 5) ACCEPT with mismatched directory path in APPROVALS.tsv (DEFECT-4) -> rc=2
-    open(appr_p, "w", encoding="utf-8").write(f"file\tsha256\tapprover\tdate\tnote\nwrong_dir/audit4b_t.txt\t{asha64}\tengineer\t2026-12-10\tmismatched_dir\n")
+    with open(appr_p, "w", encoding="utf-8") as fh:
+        fh.write(f"file\tsha256\tapprover\tdate\tnote\nwrong_dir/audit4b_t.txt\t{asha64}\tengineer\t2026-12-10\tmismatched_dir\n")
     r_bad_dir = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
     if r_bad_dir.returncode != 2:
         fails.append(f"F4e mismatched APPROVALS.tsv dir: expected rc=2, got rc={r_bad_dir.returncode}\nSTDOUT:\n{r_bad_dir.stdout}")
     # 0.16.2: an APPROVALS.tsv written inside the Project is never read
-    open(os.path.join(P, "APPROVALS.tsv"), "w", encoding="utf-8").write(f"file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t{asha64}\tagent\t2026-12-10\tself\n")
+    with open(os.path.join(P, "APPROVALS.tsv"), "w", encoding="utf-8") as fh:
+        fh.write(f"file\tsha256\tapprover\tdate\tnote\naudit4b_t.txt\t{asha64}\tagent\t2026-12-10\tself\n")
     r_impl = run_gmk(P, "check", "--root", ".", "--release")
     if r_impl.returncode != 2:
         fails.append(f"F4j implicit <Project>/APPROVALS.tsv: expected rc=2 (ignored), got rc={r_impl.returncode}\nSTDOUT:\n{r_impl.stdout}")
@@ -161,19 +179,22 @@ try:
 
     # Attack 1: dummy "hello" evidence
     for fn in ("verify_cpp_t.txt", "audit4b_t.txt", "cpu_t.txt"):
-        open(os.path.join(P, fn), "w", encoding="utf-8").write("hello\n")
+        with open(os.path.join(P, fn), "w", encoding="utf-8") as fh:
+            fh.write("hello\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A1 dummy hello evidence", r.returncode, r.stdout)
     reset()
 
     # Attack 2: dummy cpu "hello ns/spl"
-    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write("hello ns/spl\n")
+    with open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write("hello ns/spl\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A2 dummy cpu without numeric value", r.returncode, r.stdout)
     reset()
 
     # Attack 3: tamper ACCEPTed file (sha256 mismatch)
-    open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8").write("=> FAIL broken\n")
+    with open(os.path.join(P, "audit4b_t.txt"), "a", encoding="utf-8") as fh:
+        fh.write("=> FAIL broken\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A3 tampered ACCEPTed file", r.returncode, r.stdout, reason=r"failing verdict")
     reset()
@@ -184,50 +205,62 @@ try:
         ("A4b oracle NOT RUN", "oracle ngspice: NOT RUN\n"),
         ("A4c mid-line FAIL", "MAIN : FAIL no signal\n"),
     ):
-        open(os.path.join(P, "verify_cpp_t.txt"), "a", encoding="utf-8").write(line)
+        with open(os.path.join(P, "verify_cpp_t.txt"), "a", encoding="utf-8") as fh:
+            fh.write(line)
         r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
         chk_rc1(lbl, r.returncode, r.stdout)
         reset()
 
     # Attack 5: ACCEPT moved into code fence
-    d = open(dec_p, encoding="utf-8").read()
+    with open(dec_p, encoding="utf-8") as fh:
+        d = fh.read()
     d = re.sub(r"^- ACCEPT .*", "```\n- ACCEPT audit4b_t.txt sha256=" + asha + ": H4 0.1 dB above floor\n```", d, flags=re.M)
-    open(dec_p, "w", encoding="utf-8").write(d)
+    with open(dec_p, "w", encoding="utf-8") as fh:
+        fh.write(d)
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A5 ACCEPT inside code fence", r.returncode, r.stdout, reason=r"failing verdict")
     reset()
 
     # Attack 6: stale netlist sha in evidence
-    v = open(os.path.join(P, "verify_cpp_t.txt"), encoding="utf-8").read().replace(nsha, "deadbeef")
-    open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(v)
+    with open(os.path.join(P, "verify_cpp_t.txt"), encoding="utf-8") as fh:
+        v = fh.read().replace(nsha, "deadbeef")
+    with open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(v)
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A6 stale netlist sha", r.returncode, r.stdout, reason=r"missing latest netlist sha256")
     reset()
 
     # Attack 7: D2 UNVERIFIED doc removed (only prose mention left)
-    d = open(dec_p, encoding="utf-8").read().replace("- D_TEST: UNVERIFIED, `ear` `BỎ QUA`", "D_TEST is a diode")
-    open(dec_p, "w", encoding="utf-8").write(d)
+    with open(dec_p, encoding="utf-8") as fh:
+        d = fh.read().replace("- D_TEST: UNVERIFIED, `ear` `BỎ QUA`", "D_TEST is a diode")
+    with open(dec_p, "w", encoding="utf-8") as fh:
+        fh.write(d)
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A7 UNVERIFIED model missing D2 verification row", r.returncode, r.stdout)
     reset()
 
     # Attack 7b (F4): D2 UNVERIFIED prose bypass ("- D_TEST: UNVERIFIED (not tested)")
-    d = open(dec_p, encoding="utf-8").read().replace("- D_TEST: UNVERIFIED, `ear` `BỎ QUA`", "- D_TEST: UNVERIFIED (not tested)")
-    open(dec_p, "w", encoding="utf-8").write(d)
+    with open(dec_p, encoding="utf-8") as fh:
+        d = fh.read().replace("- D_TEST: UNVERIFIED, `ear` `BỎ QUA`", "- D_TEST: UNVERIFIED (not tested)")
+    with open(dec_p, "w", encoding="utf-8") as fh:
+        fh.write(d)
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A7b D2 UNVERIFIED prose bypass", r.returncode, r.stdout)
     reset()
 
     # Attack 8: Gate missing lib:
-    d = open(dec_p, encoding="utf-8").read()
+    with open(dec_p, encoding="utf-8") as fh:
+        d = fh.read()
     d = "\n".join(l for l in d.splitlines() if not l.startswith("- lib:")) + "\n"
-    open(dec_p, "w", encoding="utf-8").write(d)
+    with open(dec_p, "w", encoding="utf-8") as fh:
+        fh.write(d)
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A8 Gate missing lib:", r.returncode, r.stdout)
     reset()
 
     # Attack 9: unused PROXY model on disk
-    open(os.path.join(P, "spice", "models.lib"), "a", encoding="utf-8").write("* gmk: PROXY src=s_prx\n.MODEL D_PRX D (IS=1e-14 N=1.8 RS=10)\n")
+    with open(os.path.join(P, "spice", "models.lib"), "a", encoding="utf-8") as fh:
+        fh.write("* gmk: PROXY src=s_prx\n.MODEL D_PRX D (IS=1e-14 N=1.8 RS=10)\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A9 unused PROXY model", r.returncode, r.stdout)
     reset()
@@ -239,38 +272,45 @@ try:
         ("A10c wrong R1 inside gmk:off", "// gmk:off test\nconstexpr double R1 = 47000.0;\n// gmk:on\nconstexpr double R2 = 10000.0;\n"),
     ):
         hp = os.path.join(td, "atk.h")
-        open(hp, "w", encoding="utf-8").write(hdr_body)
+        with open(hp, "w", encoding="utf-8") as fh:
+            fh.write(hdr_body)
         rc_s = subprocess.run([sys.executable, "-I", CS, os.path.join(P, "netlist", "T.net"), hp], capture_output=True, text=True, timeout=180)
         chk_fail(lbl, rc_s.returncode, rc_s.stdout + rc_s.stderr)
 
     # Attack 11: kit-fetch evidence body edited after capture (body_sha no longer matches; log sha re-hashed)
     fp_web = os.path.join(P, "sources", "ev", "web.txt")
-    ev_ed = open(fp_web, "rb").read().replace(b"attack test page text", b"edited test page text")
-    open(fp_web, "wb").write(ev_ed)
+    with open(fp_web, "rb") as fh:
+        ev_ed = fh.read().replace(b"attack test page text", b"edited test page text")
+    with open(fp_web, "wb") as fh:
+        fh.write(ev_ed)
     sl_p = os.path.join(P, "sources", "search_log.tsv")
-    sl_lines = open(sl_p, encoding="utf-8").read().splitlines()
+    with open(sl_p, encoding="utf-8") as fh:
+        sl_lines = fh.read().splitlines()
     for i, l in enumerate(sl_lines):
         if l.startswith("S_web\t"):
             cols = l.split("\t")
             cols[6] = hashlib.sha256(ev_ed).hexdigest()
             sl_lines[i] = "\t".join(cols)
-    open(sl_p, "w", encoding="utf-8").write("\n".join(sl_lines) + "\n")
+    with open(sl_p, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(sl_lines) + "\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A11 kit-fetch body edited after capture (body_sha)", r.returncode, r.stdout)
     reset()
 
     # Attack 12 (F3): Forged verify_cpp numeric null -50.00 dB with PASS
-    open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -50.00 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
-    )
+    with open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(
+            f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -50.00 dB (PASS <= -120 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
+        )
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A12a forged verify_cpp null -50.00 dB with PASS", r.returncode, r.stdout, reason=r"numeric null")
     reset()
 
     # Attack 12b (F3): Forged verify_cpp tampered threshold <= -1 dB
-    open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130.00 dB (PASS <= -1 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
-    )
+    with open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(
+            f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\ncompile : PASS\nMAIN : null -130.00 dB (PASS <= -1 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
+        )
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A12b forged verify_cpp threshold <= -1 dB", r.returncode, r.stdout, reason=r"tampered null threshold")
     reset()
@@ -283,54 +323,68 @@ try:
         ("A13d forged audit4b empty-metrics stub", "=> PASS\n"),
         ("A13e forged audit4b # --abx-approved bypass", "# --abx-approved\nNull (B-A re A rms) -10.0 dB  PASS\n=> PASS\n"),
     ):
-        open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8").write(
-            f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n{bad_line}"
-        )
+        with open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8") as fh:
+            fh.write(
+                f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n{bad_line}"
+            )
         r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
         chk_rc1(lbl, r.returncode, r.stdout)
         reset()
 
     # Attack 14 (F3): Forged curve-check numeric error > 10% with => PASS
     ds_bytes = b"D_TEST datasheet table\n"
-    open(os.path.join(P, "sources", "ds.txt"), "wb").write(ds_bytes)
+    with open(os.path.join(P, "sources", "ds.txt"), "wb") as fh:
+        fh.write(ds_bytes)
     with open(os.path.join(P, "sources", "manifest.tsv"), "a", encoding="utf-8") as mf:
         mf.write(f"s_ver\tfile\tsources/ds.txt\t2026-12-10\t{hashlib.sha256(ds_bytes).hexdigest()}\tp.1\tverified\n")
-    open(os.path.join(P, "spice", "models.lib"), "w", encoding="utf-8").write(
-        "* gmk: VERIFIED src=s_ver\n.MODEL D_TEST D (IS=1e-14 N=1.0 RS=1.0)\n"
-    )
-    open(os.path.join(P, "d_test.csv"), "w", encoding="utf-8").write("# src=s_ver page=p.1 method=table\nv_v,i_a\n0.5,1e-5\n")
+    with open(os.path.join(P, "spice", "models.lib"), "w", encoding="utf-8") as fh:
+        fh.write(
+            "* gmk: VERIFIED src=s_ver\n.MODEL D_TEST D (IS=1e-14 N=1.0 RS=1.0)\n"
+        )
+    with open(os.path.join(P, "d_test.csv"), "w", encoding="utf-8") as fh:
+        fh.write("# src=s_ver page=p.1 method=table\nv_v,i_a\n0.5,1e-5\n")
     os.makedirs(os.path.join(P, "evidence"), exist_ok=True)
-    open(os.path.join(P, "evidence", "curve_D_TEST.txt"), "w", encoding="utf-8").write(
-        f"# curve-check D_TEST card sha256 {gm.card_sha(os.path.join(P, 'spice', 'models.lib'), 'D_TEST')} "
-        f"csv d_test.csv sha256 {gm.sha(os.path.join(P, 'd_test.csv'), 8)} method table\n"
-        f"# max_rel_err = 18.50% | median_rel_err = 12.00%\n=> PASS\n"
-    )
+    with open(os.path.join(P, "evidence", "curve_D_TEST.txt"), "w", encoding="utf-8") as fh:
+        fh.write(
+            f"# curve-check D_TEST card sha256 {gm.card_sha(os.path.join(P, 'spice', 'models.lib'), 'D_TEST')} "
+            f"csv d_test.csv sha256 {gm.sha(os.path.join(P, 'd_test.csv'), 8)} method table\n"
+            f"# max_rel_err = 18.50% | median_rel_err = 12.00%\n=> PASS\n"
+        )
     new_stamp = gm.dsp_stamp_line(P)
     for fn in ("verify_cpp_t.txt", "audit4b_t.txt", "cpu_t.txt"):
         fp_ = os.path.join(P, fn)
-        open(fp_, "w", encoding="utf-8").write(re.sub(r"^# dsp sha256 .*", new_stamp, open(fp_, encoding="utf-8").read(), flags=re.M))
+        with open(fp_, encoding="utf-8") as fh:
+            _txt = fh.read()
+        with open(fp_, "w", encoding="utf-8") as fh:
+            fh.write(re.sub(r"^# dsp sha256 .*", new_stamp, _txt, flags=re.M))
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A14 forged curve-check > 10% with => PASS", r.returncode, r.stdout, reason=r"curve")
     reset()
 
     # Attack 15 (F3): Forged cpu 999999999 ns/spl and 999.0 s/s (DEFECT-3)
-    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 999999999 ns/spl PASS\n")
+    with open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(stamp + "\nCPU 999999999 ns/spl PASS\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A15a forged cpu 999999999 ns/spl", r.returncode, r.stdout, reason=r"ns/spl invalid or exceeds")
     reset()
 
-    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp + "\nCPU 999.0 s/s PASS\n")
+    with open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(stamp + "\nCPU 999.0 s/s PASS\n")
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A15b forged cpu 999.0 s/s", r.returncode, r.stdout, reason=r"s/s invalid or exceeds")
     reset()
 
     # Attack 16 (F3): Forged pluginval with FAILED line before SUCCESS
-    open(os.path.join(P, "MyPlugin.vst3"), "w", encoding="utf-8").write("dummy vst3\n")
-    open(os.path.join(P, "pluginval_t.txt"), "w", encoding="utf-8").write(
-        stamp + "\nStrictness level: 10\nStarting test: Allocator ... FAILED\nSUCCESS\n"
-    )
-    d = open(dec_p, encoding="utf-8").read().replace("cpu_t.txt", "cpu_t.txt MyPlugin.vst3 pluginval_t.txt")
-    open(dec_p, "w", encoding="utf-8").write(d)
+    with open(os.path.join(P, "MyPlugin.vst3"), "w", encoding="utf-8") as fh:
+        fh.write("dummy vst3\n")
+    with open(os.path.join(P, "pluginval_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(
+            stamp + "\nStrictness level: 10\nStarting test: Allocator ... FAILED\nSUCCESS\n"
+        )
+    with open(dec_p, encoding="utf-8") as fh:
+        d = fh.read().replace("cpu_t.txt", "cpu_t.txt MyPlugin.vst3 pluginval_t.txt")
+    with open(dec_p, "w", encoding="utf-8") as fh:
+        fh.write(d)
     r = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A16 forged pluginval with FAILED line before SUCCESS", r.returncode, r.stdout, reason=r"pluginval contains 1 FAILED")
     reset()
@@ -338,22 +392,26 @@ try:
     # F4f-F4i (DEFECT-5): APPROVALS.tsv parent-traversal / absolute-path rejection & valid relative normalization
     os.makedirs(os.path.join(P, "reports"), exist_ok=True)
     shutil.copyfile(os.path.join(P, "audit4b_t.txt"), os.path.join(P, "reports", "audit4b_t.txt"))
-    d = open(dec_p, encoding="utf-8").read().replace("audit4b_t.txt", "reports/audit4b_t.txt")
-    open(dec_p, "w", encoding="utf-8").write(d)
+    with open(dec_p, encoding="utf-8") as fh:
+        d = fh.read().replace("audit4b_t.txt", "reports/audit4b_t.txt")
+    with open(dec_p, "w", encoding="utf-8") as fh:
+        fh.write(d)
     for lbl, bad_path in (
         ("F4f APPROVALS.tsv parent escape ../reports/audit4b_t.txt", "../reports/audit4b_t.txt"),
         ("F4g APPROVALS.tsv double parent escape ../../reports/audit4b_t.txt", "../../reports/audit4b_t.txt"),
         ("F4h APPROVALS.tsv absolute path /reports/audit4b_t.txt", "/reports/audit4b_t.txt"),
     ):
-        open(appr_p, "w", encoding="utf-8").write(
-            f"file\tsha256\tapprover\tdate\tnote\n{bad_path}\t{asha64}\tengineer\t2026-12-10\tpath_bypass\n"
-        )
+        with open(appr_p, "w", encoding="utf-8") as fh:
+            fh.write(
+                f"file\tsha256\tapprover\tdate\tnote\n{bad_path}\t{asha64}\tengineer\t2026-12-10\tpath_bypass\n"
+            )
         r_esc = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
         if r_esc.returncode != 2 or "ACCEPT_PENDING" not in r_esc.stdout:
             fails.append(f"{lbl}: expected rc=2 ACCEPT_PENDING, got rc={r_esc.returncode}\nSTDOUT:\n{r_esc.stdout}")
-    open(appr_p, "w", encoding="utf-8").write(
-        f"file\tsha256\tapprover\tdate\tnote\nreports/./audit4b_t.txt\t{asha64}\tengineer\t2026-12-10\tvalid_norm\n"
-    )
+    with open(appr_p, "w", encoding="utf-8") as fh:
+        fh.write(
+            f"file\tsha256\tapprover\tdate\tnote\nreports/./audit4b_t.txt\t{asha64}\tengineer\t2026-12-10\tvalid_norm\n"
+        )
     r_ok_norm = run_gmk(P, "check", "--root", ".", "--release", "--approvals", appr_p)
     if r_ok_norm.returncode != 0 or "APPROVED via APPROVALS.tsv" not in r_ok_norm.stdout:
         fails.append(f"F4i APPROVALS.tsv valid reports/./audit4b_t.txt: expected rc=0, got rc={r_ok_norm.returncode}\nSTDOUT:\n{r_ok_norm.stdout}")
@@ -361,23 +419,30 @@ try:
 
     # Attack 16 (C1): Spoofing '// dk partition' comment in monolithic DSP file must NOT relax verify_cpp null limit from -120 to -60 dB
     dsp_p = os.path.join(P, "source", "ModelData.h")
-    orig_dsp = open(dsp_p, encoding="utf-8").read()
-    open(dsp_p, "w", encoding="utf-8").write("// fake dk partition comment\n" + orig_dsp)
+    with open(dsp_p, encoding="utf-8") as fh:
+        orig_dsp = fh.read()
+    with open(dsp_p, "w", encoding="utf-8") as fh:
+        fh.write("// fake dk partition comment\n" + orig_dsp)
     stamp_spoof = gm.dsp_stamp_line(P)
-    open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp_spoof}\ncompile : PASS\nMAIN : null -75.0 dB (PASS <= -60 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
-    )
-    open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8").write(stamp_spoof + "\nCPU 120.0 ns/spl PASS\n")
-    a4b_spoof = open(os.path.join(P, "audit4b_t.txt"), encoding="utf-8").read().replace(stamp, stamp_spoof)
-    open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8").write(a4b_spoof)
+    with open(os.path.join(P, "verify_cpp_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(
+            f"# netlist netlist/T.net sha256 {nsha}\n{stamp_spoof}\ncompile : PASS\nMAIN : null -75.0 dB (PASS <= -60 dB)\noracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n"
+        )
+    with open(os.path.join(P, "cpu_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(stamp_spoof + "\nCPU 120.0 ns/spl PASS\n")
+    with open(os.path.join(P, "audit4b_t.txt"), encoding="utf-8") as fh:
+        a4b_spoof = fh.read().replace(stamp, stamp_spoof)
+    with open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(a4b_spoof)
     r_c1 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A16 (C1) spoofed '// dk partition' comment cannot relax -120 dB null limit", r_c1.returncode, r_c1.stdout)
     reset()
 
     # Attack 17 (H3): Single-level audit4b evidence (< 3 operating levels) must FAIL --release
-    open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8").write(
-        f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
-    )
+    with open(os.path.join(P, "audit4b_t.txt"), "w", encoding="utf-8") as fh:
+        fh.write(
+            f"# netlist netlist/T.net sha256 {nsha}\n{stamp}\n=== 4B vs 4A ORACLE (0 dBu)\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\nGain tuyệt đối B/A             +0.000 dB  PASS\nH2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\nH3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\nNull (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n=> PASS\n"
+        )
     r_h3 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A17 (H3) single-level audit4b (< 3 levels) FAILs --release", r_h3.returncode, r_h3.stdout, reason=r"minimum 3 operating levels")
     reset()
@@ -385,16 +450,20 @@ try:
 
     # 0.16.22 Attack 19: the independent ngspice cross-check line is REQUIRED (deleting it used to pass)
     v_p = os.path.join(P, "verify_cpp_t.txt")
-    v_txt = open(v_p, encoding="utf-8").read()
-    open(v_p, "w", encoding="utf-8").write("\n".join(l for l in v_txt.splitlines() if not l.lower().startswith("oracle ngspice")) + "\n")
+    with open(v_p, encoding="utf-8") as fh:
+        v_txt = fh.read()
+    with open(v_p, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(l for l in v_txt.splitlines() if not l.lower().startswith("oracle ngspice")) + "\n")
     r19 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A19 verify_cpp without `oracle ngspice:` line FAILs --release", r19.returncode, r19.stdout, reason=r"missing `oracle ngspice:` line")
     reset()
 
     # 0.16.22 Attack 20: every 4B level block keeps its Null, abs Gain and >= 2 harmonic rows (deleting the H rows used to pass)
     a_p = os.path.join(P, "audit4b_t.txt")
-    a_txt = open(a_p, encoding="utf-8").read()
-    open(a_p, "w", encoding="utf-8").write("\n".join(l for l in a_txt.splitlines() if not re.match(r"H\d+\s", l)) + "\n")
+    with open(a_p, encoding="utf-8") as fh:
+        a_txt = fh.read()
+    with open(a_p, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(l for l in a_txt.splitlines() if not re.match(r"H\d+\s", l)) + "\n")
     r20 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A20 audit4b without harmonic rows FAILs --release", r20.returncode, r20.stdout)
     if "incomplete" not in r20.stdout:
@@ -405,18 +474,22 @@ try:
     ev_dir = os.path.join(P, "evidence")
     os.makedirs(ev_dir, exist_ok=True)
     ad_un = os.path.join(ev_dir, "audit_diff_unlisted.txt")
-    open(ad_un, "w", encoding="utf-8").write("LAYER 1A\nLAYER 1C\ndGain\n=> MODEL GAP audit-diff: solver PASS; full cards differ at H2 5.0 dB\n")
+    with open(ad_un, "w", encoding="utf-8") as fh:
+        fh.write("LAYER 1A\nLAYER 1C\ndGain\n=> MODEL GAP audit-diff: solver PASS; full cards differ at H2 5.0 dB\n")
     r21 = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     chk_rc1("A21 uncited on-disk audit_diff MODEL GAP FAILs --release", r21.returncode, r21.stdout, reason=r"MODEL GAP on disk")
     if "MODEL GAP" not in r21.stdout:
         fails.append(f"A21: FAIL expected MODEL GAP message\n{r21.stdout[-400:]}")
     dec_p21 = os.path.join(P, "DECISIONS.md")
-    dec_orig21 = open(dec_p21, encoding="utf-8").read()
-    open(dec_p21, "w", encoding="utf-8").write(dec_orig21 + "\n- MODEL GAP: H2 5.0 dB (recorded)\n")
+    with open(dec_p21, encoding="utf-8") as fh:
+        dec_orig21 = fh.read()
+    with open(dec_p21, "w", encoding="utf-8") as fh:
+        fh.write(dec_orig21 + "\n- MODEL GAP: H2 5.0 dB (recorded)\n")
     r21_ok = run_gmk(P, "check", "--root", ".", "--release", "--allow-accept")
     if r21_ok.returncode != 0:
         fails.append(f"A21 control: FAIL expected rc=0 once MODEL GAP recorded, got rc={r21_ok.returncode}\n{r21_ok.stdout[-400:]}")
-    open(dec_p21, "w", encoding="utf-8").write(dec_orig21)
+    with open(dec_p21, "w", encoding="utf-8") as fh:
+        fh.write(dec_orig21)
     os.unlink(ad_un)
     reset()
 
@@ -466,7 +539,8 @@ try:
     stale_root = os.path.join(td, "stale_vendor")
     stale_hdr = os.path.join(stale_root, "mp573_gate", "dsp", "source", "gmk_dk_runtime.h")
     os.makedirs(os.path.dirname(stale_hdr), exist_ok=True)
-    open(stale_hdr, "w", encoding="utf-8").write("// tampered stale header\n")
+    with open(stale_hdr, "w", encoding="utf-8") as fh:
+        fh.write("// tampered stale header\n")
     rb_st = subprocess.run([sys.executable, "-I", br_script, "--check", "--root", stale_root], capture_output=True, text=True, timeout=30)
     chk_fail("A25c bundle_runtime stale vendored copy", rb_st.returncode, rb_st.stdout + rb_st.stderr, reason=r"stale")
 
