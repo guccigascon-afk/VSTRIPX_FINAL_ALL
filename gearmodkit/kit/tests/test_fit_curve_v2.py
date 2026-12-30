@@ -288,7 +288,8 @@ class TestSoftL1OutlierRobustness(unittest.TestCase):
             for v in vs:
                 deck += [f'alter VC={v:.9g}', 'op', 'wrdata y.txt i(vc)', 'destroy all']
             deck += ['quit 0', '.endc', '.end', '']
-            open(os.path.join(td, 't.cir'), 'w').write('\n'.join(deck))
+            with open(os.path.join(td, 't.cir'), 'w') as f:
+                f.write('\n'.join(deck))
             subprocess.run([ng, '-b', 't.cir'], capture_output=True, text=True, cwd=td, check=True)
             ia_true = np.abs(np.loadtxt(os.path.join(td, 'y.txt'))[:, 1])
 
@@ -306,7 +307,8 @@ class TestSoftL1OutlierRobustness(unittest.TestCase):
                 for v in vs:
                     deck += [f'alter VC={v:.9g}', 'op', 'wrdata y.txt i(vc)', 'destroy all']
                 deck += ['quit 0', '.endc', '.end', '']
-                open(os.path.join(td, 't.cir'), 'w').write('\n'.join(deck))
+                with open(os.path.join(td, 't.cir'), 'w') as f:
+                    f.write('\n'.join(deck))
                 subprocess.run([ng, '-b', 't.cir'], capture_output=True, text=True, cwd=td, check=True)
                 ia_sim = np.abs(np.loadtxt(os.path.join(td, 'y.txt'))[:, 1])
                 return float(np.max(np.abs(ia_sim / ia_true - 1.0)) * 100.0)
@@ -329,7 +331,8 @@ class TestVerifyBatchedWrdata(unittest.TestCase):
             for v in vs:
                 deck += [f'alter VC={v:.9g}', 'op', 'wrdata y.txt i(vc)', 'destroy all']
             deck += ['quit 0', '.endc', '.end', '']
-            open(os.path.join(td, 't.cir'), 'w').write('\n'.join(deck))
+            with open(os.path.join(td, 't.cir'), 'w') as f:
+                f.write('\n'.join(deck))
             subprocess.run([ngspice_bin(), '-b', 't.cir'], capture_output=True, text=True, cwd=td, check=True)
             ia = np.abs(np.loadtxt(os.path.join(td, 'y.txt'))[:, 1])
         ok = fit_curve.verify_with_ngspice(

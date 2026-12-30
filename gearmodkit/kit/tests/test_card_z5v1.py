@@ -23,7 +23,8 @@ card = lambda name: name + ' D (' + ' '.join(f'{k}={v:.10g}' for k, v in cards[n
 Z = '.model ' + card('Z5V1'); chk('1 card has CJO, VJ, M', all(cards['Z5V1'][1].get(k, 0) > 0 for k in ('CJO', 'VJ', 'M')), cards['Z5V1'])
 if not ng: print('NOT RUN: ngspice not installed'); done()
 def spice(model, body, ctrl, opt='temp=27 tnom=27 reltol=1e-6 abstol=1e-15'):
-    open(t + '/a.cir', 'w').write(f'* t\n{model}\n{body}\n.options {opt}\n.control\n{ctrl}\nquit 0\n.endc\n.end\n')
+    with open(t + '/a.cir', 'w') as f:
+        f.write(f'* t\n{model}\n{body}\n.options {opt}\n.control\n{ctrl}\nquit 0\n.endc\n.end\n')
     r = subprocess.run([ng, '-b', 'a.cir'], cwd=t, capture_output=True, text=True, errors='replace', timeout=120); return r.stdout + r.stderr
 num = lambda o: [float(x) for x in re.findall(r'^[\w.()#@-]+ = ([-+\d.eE]+)\s*$', o, re.M)]
 def dc(model, name):
@@ -39,7 +40,10 @@ chk('3 curve-check errors in the tag = measured now', bool(e and w) and all(abs(
 chk('3 over 10 % -> UNVERIFIED and says `> max 10%`', bool(e) and (float(e[1]) <= 10 or ('UNVERIFIED' in tag['line'] and '> max 10%' in tag['line'])), tag)
 c = [abs(x) / (2 * math.pi * 1e6) * 1e12 for x in num(spice(Z, 'V1 a 0 0 ac 1\nD1 a 0 Z5V1', ''.join(f'alter V1 dc={-v}\nac lin 1 1e6 1e6\nprint imag(i(V1))\n' for v in (0, 1, 2.55))))]
 chk(f'4 C at 0, 1, 2.55 V reverse = {[round(x, 1) for x in c]} pF, Figure 6a 168.1, 109.9, 73.3 (3 %), below 300 pF', len(c) == 3 and all(abs(a / b - 1) < .03 for a, b in zip(c, (168.1, 109.9, 73.3))) and c[0] < 300, c)
-open(t + '/z.net', 'w').write('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nD3 ZENER Z5V1 A=OUT K=ZK\nD4 ZENER Z5V1 A=0V K=ZK\nR2 R 100k 1=OUT 2=0V\n'); open(t + '/m.tsv', 'w').write('V+\t-\trail\ttest\t15\n')
+with open(t + '/z.net', 'w') as f:
+    f.write('.section MAIN 1\nR1 R 1k 1=IN 2=OUT\nD3 ZENER Z5V1 A=OUT K=ZK\nD4 ZENER Z5V1 A=0V K=ZK\nR2 R 100k 1=OUT 2=0V\n')
+with open(t + '/m.tsv', 'w') as f:
+    f.write('V+\t-\trail\ttest\t15\n')
 def thd(tool):
     r = subprocess.run([sys.executable, '-X', 'utf8', '-I', G, tool, 'thd', 'z.net', '--models', LIB, '--map', 'm.tsv', '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--levels', '12,18'], cwd=t, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
     return {float(q[0]): (float(q[2]), float(q[4])) for q in (l.split(',') for l in r.stdout.splitlines()) if re.fullmatch(r'-?[\d.]+', q[0])}, r.stdout + r.stderr
