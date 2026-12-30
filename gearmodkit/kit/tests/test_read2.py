@@ -5,6 +5,10 @@ Controls that must not pass: a scan; crossings (no dot = not joined, also when d
 a shape the tool does not know; a symbol without a ref; a ref that is not drawn; an eye row that gives a net name in place of a place. With netgen-lvs here, `s1_check.py lvs` says the same."""
 import math, os, re, shutil, subprocess, sys, tempfile
 T = os.path.dirname(os.path.abspath(sys.argv[1])); TOOL = os.path.join(T, 'extra', 's1_check.py'); fails = []; t = tempfile.mkdtemp(prefix='gmk_sch_')
+def _r(p, encoding=None):
+    with open(p, encoding=encoding) as _f: return _f.read()
+def _w(p, data, mode='w', encoding=None):
+    with open(p, mode, encoding=encoding) as _f: _f.write(data)
 def chk(n, ok, why=''):
     print(('  ok   ' if ok else '  FAIL ') + n + ('' if ok else f' :: {str(why)[-900:]}'))
     if not ok: fails.append(n)
@@ -18,7 +22,7 @@ def pdf(name, pages):
     obj[1] = f'<< /Type /Pages /Count {len(kids)} /Kids [{" ".join(f"{k} 0 R" for k in kids)}] >>'; b, at = b'%PDF-1.4\n', []
     for i, o in enumerate(obj): at.append(len(b)); b += f'{i + 1} 0 obj\n{o}\nendobj\n'.encode('latin-1')
     x = len(b); b += f'xref\n0 {len(obj) + 1}\n0000000000 65535 f \n'.encode() + b''.join(b'%010d 00000 n \n' % a for a in at) + f'trailer\n<< /Size {len(obj) + 1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n'.encode()
-    open(os.path.join(t, name), 'wb').write(b)
+    _w(os.path.join(t, name), b, 'wb')
 
 # drawing: points from the top left corner, 7 pt letters
 P = lambda x, y: f'{x:.2f} {400 - y:.2f}'
@@ -47,23 +51,23 @@ WANT = [{'R1.1'}, {'R1.2', 'C1.1', 'U1.3'}, {'C1.2', 'Q1.E', 'D1.K', 'R3.2'}, {'
 FIRST = '.section MAIN 1\nR1 R 10k 1=IN 2=A\nC1 C_BP 10n 1=A 2=0V\nU1 TL072 TL072 3=A 2=B 1=B\nR2 R 4k7 1=B 2=C\nQ1 NPN BC550 B=C C=OUT E=0V\nD1 D 1N4148 A=OUT K=0V\nR3 R 1k 1=OUT 2=0V\n'
 BOM = 'refs,value_effective,status\nR1,10k,\nR2,4k7,\nR3,1k,\nC1,10n,\nU1,TL072,\nQ1,BC550,\nD1,1N4148,\n'
 def read(name, pages, *a, bom=''):
-    pdf(name + '.pdf', pages); open(os.path.join(t, name + '.csv'), 'w').write(BOM + bom)
+    pdf(name + '.pdf', pages); _w(os.path.join(t, name + '.csv'), BOM + bom)
     for x in ('.net', '.net.eye'):
         if os.path.exists(os.path.join(t, name + x)): os.remove(os.path.join(t, name + x))
     rc, o = run(TOOL, 'read2', name + '.pdf', '--bom', name + '.csv', '-o', name + '.net', *a); nets = {}
-    get = lambda x: open(os.path.join(t, name + x), encoding='utf-8').read() if os.path.exists(os.path.join(t, name + x)) else ''
+    get = lambda x: _r(os.path.join(t, name + x), encoding='utf-8') if os.path.exists(os.path.join(t, name + x)) else ''
     for l in get('.net').splitlines():
         if l[:1] not in '#.': [nets.setdefault(p.split('=')[1], set()).add(f'{l.split()[0]}.{p.split("=")[0]}') for p in l.split()[3:]]
     return rc, o, sorted(map(sorted, nets.values())), get('.net.eye')
 def lvs(name): return run(os.path.join(T, 'extra', 's1_check.py'), 'lvs', 'first.net', name + '.net') if shutil.which('netgen-lvs') else None
-open(os.path.join(t, 'first.net'), 'w').write(FIRST); want = sorted(map(sorted, WANT))
+_w(os.path.join(t, 'first.net'), FIRST); want = sorted(map(sorted, WANT))
 
-pdf('a.pdf', [page1()]); open(os.path.join(t, 'a.csv'), 'w').write(BOM); rc, o = run(TOOL, 'read2', 'a.pdf', '--bom', 'a.csv', '-o', 'a.net', no_pdf=1); chk('without pdfplumber: rc 3 and the pip command', rc == 3 and '-m pip install pdfplumber' in o and 'Traceback' not in o, (rc, o))
+pdf('a.pdf', [page1()]); _w(os.path.join(t, 'a.csv'), BOM); rc, o = run(TOOL, 'read2', 'a.pdf', '--bom', 'a.csv', '-o', 'a.net', no_pdf=1); chk('without pdfplumber: rc 3 and the pip command', rc == 3 and '-m pip install pdfplumber' in o and 'Traceback' not in o, (rc, o))
 try: import pdfplumber
 except ModuleNotFoundError: print('NOT RUN: pdfplumber not installed (the reading itself)'); sys.exit(1 if fails else 0)
 rc, o, nets, _ = read('a', [page1(), page2]); chk('two pages: every part and net, rc 0', rc == 0 and nets == want and 'PASS' in o, (rc, nets, o)); r = lvs('a'); chk('lvs against the first netlist: match', r is None or r[0] == 0, r)
 if r is None: print('NOT RUN: lvs (no netgen-lvs)')
-net = open(os.path.join(t, 'a.net')).read() if nets else ''; chk('values from the BOM, kit format, name of the PDF and its sha256', all(w in net for w in ('R2 R 4k7 1=', 'Q1 NPN BC550 ', 'D1 DIODE 1N4148 A=OUT K=0V', 'a.pdf sha256 ')), net)
+net = _r(os.path.join(t, 'a.net')) if nets else ''; chk('values from the BOM, kit format, name of the PDF and its sha256', all(w in net for w in ('R2 R 4k7 1=', 'Q1 NPN BC550 ', 'D1 DIODE 1N4148 A=OUT K=0V', 'a.pdf sha256 ')), net)
 
 over = wire((330, 130), (370, 130))
 rc, o, nets, _ = read('b', [page1(cross=over), page2]); chk('a crossing without a dot: not joined, counted', nets == want and '1 crossing(s) without a dot' in o, (rc, nets, o))
@@ -81,9 +85,9 @@ for n, d in (('square', sq), ('large', lambda x, y: ring(x, y, 3.2, 'h f')), ('p
 rc, o, nets, _ = read('c', [page1(cross=line(314.4, 440) + sq(375, 75) + dot(400, 75) + tail), page2], bom=bom45); chk('  a square beside the crossing changes nothing', rc == 0 and nets == one, (rc, nets, o))
 pg = [page1(cross=line(314.4, 440) + sq(400, 75) + tail), page2]; eye = read('c', pg, bom=bom45)[3]
 for n, row, ok, w in (('left as drafted', eye, 1, None), ('dot = joined', 'dot 1:400.0,75.0\n', 0, one), ('skip = not joined', 'skip 1:400.0,75.0 a pad, not joined\n', 0, apart), ('another place', 'dot 1:350.0,75.0\n', 1, None)):
-    open(os.path.join(t, 'c.txt'), 'w').write(row); rc, o, nets, _ = read('c', pg, '--eye', 'c.txt', bom=bom45); chk(f'  its eye row, {n}: rc {ok}', rc == ok and '1:400.0,75.0' in eye and (not w or nets == w), (rc, o, eye))
-open(os.path.join(t, 'c.txt'), 'w').write('skip 1:350.0,75.0 not joined\ndot 1:400.0,75.0\n'); rc, o, nets, _ = read('c', [page1(cross=line(314.4, 440) + tail, dots=0), page2], '--eye', 'c.txt', bom=bom45); chk('a page without any dot: a row for each crossing settles it', rc == 0 and nets == one, (rc, nets, o))
-open(os.path.join(t, 'c.txt'), 'w').write('dot 1:400.0,75.0\n'); rc, o, _, _ = read('c', [page1(cross=line(314.4, 440) + tail, dots=0), page2], '--eye', 'c.txt', bom=bom45); chk('  one row settles one crossing, the other stays open', rc == 1 and re.search(r'(?m)^EYE .*no dot on the page.* 1:350\.0,75\.0$', o), (rc, o))
+    _w(os.path.join(t, 'c.txt'), row); rc, o, nets, _ = read('c', pg, '--eye', 'c.txt', bom=bom45); chk(f'  its eye row, {n}: rc {ok}', rc == ok and '1:400.0,75.0' in eye and (not w or nets == w), (rc, o, eye))
+_w(os.path.join(t, 'c.txt'), 'skip 1:350.0,75.0 not joined\ndot 1:400.0,75.0\n'); rc, o, nets, _ = read('c', [page1(cross=line(314.4, 440) + tail, dots=0), page2], '--eye', 'c.txt', bom=bom45); chk('a page without any dot: a row for each crossing settles it', rc == 0 and nets == one, (rc, nets, o))
+_w(os.path.join(t, 'c.txt'), 'dot 1:400.0,75.0\n'); rc, o, _, _ = read('c', [page1(cross=line(314.4, 440) + tail, dots=0), page2], '--eye', 'c.txt', bom=bom45); chk('  one row settles one crossing, the other stays open', rc == 1 and re.search(r'(?m)^EYE .*no dot on the page.* 1:350\.0,75\.0$', o), (rc, o))
 # what the audit could break without a test turning red
 rc, o, _, _ = read('n', [page1(extra=zig(500, 300) + text(502, 292, 'R1') + wire((490, 300), (500, 300)) + gnd(490, 300) + wire((514.4, 300), (530, 300)) + gnd(530, 300)), page2]); chk('a ref that stands at two symbols: rc 1, one pin number on two nets', rc == 1 and 'EYE R1: one pin number on two nets' in o, (rc, o))
 rc, o, _, _ = read('n', [page1(extra=wire((95, 100), (95, 110), (120, 110), (120, 100))), page2]); chk('a wire round R1: rc 1, both pins on one net', rc == 1 and 'EYE R1: both pins on one net' in o, (rc, o))
@@ -92,19 +96,19 @@ rc, o, nets, _ = read('n', [page1(extra='[2 2] 0 d\n' + wire((150, 130), (200, 1
 
 rc, o, nets, _ = read('d', [page1(plus='2', minus='3'), page2]); r = lvs('d'); chk('two pin numbers exchanged: the reading shows it', nets != want and any({'U1.2', 'C1.1'} <= set(s) for s in nets), nets); chk('  and lvs FAILs', r is None or r[0] == 1, r)
 rc, o, _, eye = read('e', [page1(plus=''), page2]); chk('a pin without a number: rc 1, U1a named, draft row with places', rc == 1 and 'EYE U1a: a pin without a number' in o and re.search(r'^U1a TL072 TL072 .*\?=1:220\.0,98\.0', eye, re.M), (o, eye))
-open(os.path.join(t, 'e.txt'), 'w').write(eye.replace('?=', '3=')); rc, o, nets, _ = read('e', [page1(plus=''), page2], '--eye', 'e.txt'); chk('  the completed row settles it', rc == 0 and nets == want and '1 by eye' in o, (rc, nets, o))
+_w(os.path.join(t, 'e.txt'), eye.replace('?=', '3=')); rc, o, nets, _ = read('e', [page1(plus=''), page2], '--eye', 'e.txt'); chk('  the completed row settles it', rc == 0 and nets == want and '1 by eye' in o, (rc, nets, o))
 rc, o, _, _ = read('f', ['q 600 0 0 400 0 0 cm /I Do Q\n' + text(20, 20, 'R1')]); chk('a scan: rc 1, says so', rc == 1 and 'EYE page 1: no vector lines, a scan' in o, o)
 rc, o, _, eye = read('g', [page1(short=wire((150, 140), (150, 160))), page2]); chk('a line through both plates of C1: rc 1, a cut row', rc == 1 and 'EYE C1: a line runs through both plates' in o and re.search(r'^cut 1:150\.0,150\.0', eye, re.M), (o, eye))
-open(os.path.join(t, 'g.txt'), 'w').write(eye); rc, o, nets, _ = read('g', [page1(short=wire((150, 140), (150, 160))), page2], '--eye', 'g.txt'); chk('  the cut row settles it', rc == 0 and nets == want, (rc, nets, o))
+_w(os.path.join(t, 'g.txt'), eye); rc, o, nets, _ = read('g', [page1(short=wire((150, 140), (150, 160))), page2], '--eye', 'g.txt'); chk('  the cut row settles it', rc == 0 and nets == want, (rc, nets, o))
 rc, o, _, _ = read('h', [page1(r1=''), page2]); chk('a symbol without a ref, a ref that is not drawn: rc 1, both named', rc == 1 and 'R symbol at 1:107.2,100.0 has no ref' in o and 'not on these pages: R1' in o, o)
 
 arc = lambda x, y: f'{P(x, y)} m {P(x + 5, y)} {P(x + 5, y + 8)} {P(x, y + 8)} c S\n'
 coil = wire((480, 200), (500, 200)) + arc(500, 200) + arc(500, 208) + wire((480, 216), (500, 216)) + gnd(480, 216) + path([(480, 197), (474, 200), (480, 203)], 'h S') + text(452, 202, 'OUT') + text(510, 210, 'L1')
 rc, o, _, eye = read('i', [page1(extra=coil), page2], bom='L1,1m,\n'); row = next((l for l in eye.splitlines() if l.startswith('L1 ')), ''); chk('a shape it does not know: rc 1, the ref and its wire ends', rc == 1 and 'EYE L1:' in o and '1:500.0,200.0' in row and '1:500.0,216.0' in row, (o, eye))
-open(os.path.join(t, 'i.txt'), 'w').write('L1 L 1m 1=1:500.0,200.0 2=1:500.0,216.0\n'); rc, o, nets, _ = read('i', [page1(extra=coil), page2], '--eye', 'i.txt', bom='L1,1m,\n'); chk('  the completed row settles it', rc == 0 and any({'L1.1', 'Q1.C', 'R3.1'} <= set(s) for s in nets), (rc, nets, o))
+_w(os.path.join(t, 'i.txt'), 'L1 L 1m 1=1:500.0,200.0 2=1:500.0,216.0\n'); rc, o, nets, _ = read('i', [page1(extra=coil), page2], '--eye', 'i.txt', bom='L1,1m,\n'); chk('  the completed row settles it', rc == 0 and any({'L1.1', 'Q1.C', 'R3.1'} <= set(s) for s in nets), (rc, nets, o))
 for n, bad in (('a net name in place of a place', 'L1 L 1m 1=OUT 2=0V\n'), ('a row left as drafted', row + '\n'), ('a place without its pin', 'L1 L 1m 1:500.0,200.0 2=1:500.0,216.0\n'), ('a place without a wire', 'L1 L 1m 1=1:550,300 2=1:500,216\n'), ('skip without a reason', 'skip L1\n')):
-    open(os.path.join(t, 'i.txt'), 'w').write(bad); rc, o, _, _ = read('i', [page1(extra=coil), page2], '--eye', 'i.txt', bom='L1,1m,\n'); chk(f'eye row refused: {n}', rc == 1 and 'FAIL read2' in o and 'Traceback' not in o, (rc, o))
-open(os.path.join(t, 'scope.tsv'), 'w').write('L1 supply choke\n'); rc, o, nets, _ = read('i', [page1(extra=coil), page2], '--ignore-file', 'scope.tsv', bom='L1,1m,\n'); chk('a ref of the scope file is not asked for', rc == 0 and nets == want, (rc, nets, o))
+    _w(os.path.join(t, 'i.txt'), bad); rc, o, _, _ = read('i', [page1(extra=coil), page2], '--eye', 'i.txt', bom='L1,1m,\n'); chk(f'eye row refused: {n}', rc == 1 and 'FAIL read2' in o and 'Traceback' not in o, (rc, o))
+_w(os.path.join(t, 'scope.tsv'), 'L1 supply choke\n'); rc, o, nets, _ = read('i', [page1(extra=coil), page2], '--ignore-file', 'scope.tsv', bom='L1,1m,\n'); chk('a ref of the scope file is not asked for', rc == 0 and nets == want, (rc, nets, o))
 # page 3: PNP, zener, a box with named pins, a test point, two refs that both stand nearest to the same capacitor, ground signs of two shapes; page 4: a block whose pins carry the names of page 3
 pnp = path([(100, 92), (101.2, 92), (101.2, 108), (100, 108)], 'h f') + wire((90, 100), (99.9, 100)) + wire((101.2, 97), (110, 93)) + wire((101.2, 103), (110, 107)) + path([(101.4, 97), (105.4, 97.2), (103.8, 93.8)], 'h f') + text(114, 102, 'Q2') + wire((110, 93), (110, 80), (150, 80)) + wire((110, 107), (110, 130)) + gnd(110, 130)
 zen = wire((150, 80), (150, 90)) + path([(147, 90), (153, 90), (150, 96)], 'h f') + wire((146, 98), (147, 96), (153, 96), (154, 94)) + text(158, 95, 'D2') + wire((150, 96), (150, 110)) + ''.join(wire((150 - w, 110 + d), (150 + w, 110 + d)) for w, d in ((6, 0), (4, 2), (2, 4)))
@@ -113,11 +117,11 @@ caps = wire((250, 85), (250, 98)) + cap(250, 100) + wire((250, 102), (250, 120))
 tp = path([(320, 82), (326, 82), (326, 88), (320, 88)], 'h S') + text(318, 79, 'TP1') + wire((300, 85), (320, 85)) + dot(300, 85) + wire((90, 100), (60, 100)) + path([(60, 97), (54, 100), (60, 103)], 'h S') + text(36, 102, 'DRV') + wire((300, 85), (300, 140)) + path([(297, 140), (303, 140), (300, 145)], 'h S') + text(305, 145, 'VREG')
 block = '0.4 w\n' + path([(100, 80), (160, 80), (160, 120), (100, 120)], 'h S') + text(103, 102, 'DRV') + text(135, 102, 'VREG') + wire((80, 100), (100, 100)) + zig(65.6, 100) + text(68, 92, 'R4') + wire((65.6, 100), (65.6, 120)) + gnd(65.6, 120) + wire((160, 100), (180, 100)) + zig(180, 100) + text(182, 92, 'R5') + wire((194.4, 100), (210, 100), (210, 120)) + gnd(210, 120)
 MORE = 'refs,value\nQ2,BC560\nD2,5V1\nU2,LM317\nTP1,-\nC2 C3,1u\nR4 R5,1k\n'; BOM0, BOM = BOM, MORE
-rc, o, nets, _ = read('m', ['0.4 w\n' + pnp + zen + reg + caps + tp, block]); net = open(os.path.join(t, 'm.net')).read()
+rc, o, nets, _ = read('m', ['0.4 w\n' + pnp + zen + reg + caps + tp, block]); net = _r(os.path.join(t, 'm.net'))
 chk('PNP, zener, box with names, test point, shifted refs, block of another page', rc == 0 and nets == sorted(map(sorted, [{'Q2.B', 'R4.2'}, {'Q2.E', 'D2.A', 'U2.IN'}, {'U2.OUT', 'C2.1', 'C3.1', 'TP1.1', 'R5.1'}, {'Q2.C', 'U2.ADJ', 'C2.2', 'C3.2', 'R4.1', 'R5.2'}, {'D2.K'}])) and all(w in net for w in ('Q2 PNP', 'D2 ZENER', 'TP1 TESTPOINT', 'U2 REG_ADJ LM317 ')), (rc, nets, o))
 chk('ground signs of two shapes are kept apart, and said', 'ground signs kept apart: 0V GND_BARS' in o and 'D2 ZENER 5V1 A=N' in net and 'K=GND_BARS' in net, (o, net)); BOM = BOM0
-open(os.path.join(t, 'no.csv'), 'w').write('R1 R 10k 1=A 2=B\n'); rc, o = run(TOOL, 'read2', 'a.pdf', '--bom', 'no.csv', '-o', 'x.net'); chk('a --bom without refs (a netlist, say) is refused', rc == 1 and 'FAIL read2' in o and 'no refs' in o, (rc, o))
-shutil.copy(os.path.join(t, 'e.csv'), os.path.join(t, 'k.csv')); two = [page1(plus='', short=wire((150, 140), (150, 160))), page2]; _, _, _, eye = read('k', two); mine = eye.replace('?=', '3='); mine = '\n'.join(l for l in mine.splitlines() if l[:3] != 'cut') + '\n'; open(os.path.join(t, 'k.net.eye'), 'w').write(mine)
-rc, o = run(TOOL, 'read2', 'k.pdf', '--bom', 'k.csv', '-o', 'k.net', '--eye', 'k.net.eye'); chk('rows completed in <out>.eye itself are not overwritten while a point is open', rc == 1 and 'EYE C1' in o and open(os.path.join(t, 'k.net.eye')).read() == mine, (rc, o))
+_w(os.path.join(t, 'no.csv'), 'R1 R 10k 1=A 2=B\n'); rc, o = run(TOOL, 'read2', 'a.pdf', '--bom', 'no.csv', '-o', 'x.net'); chk('a --bom without refs (a netlist, say) is refused', rc == 1 and 'FAIL read2' in o and 'no refs' in o, (rc, o))
+shutil.copy(os.path.join(t, 'e.csv'), os.path.join(t, 'k.csv')); two = [page1(plus='', short=wire((150, 140), (150, 160))), page2]; _, _, _, eye = read('k', two); mine = eye.replace('?=', '3='); mine = '\n'.join(l for l in mine.splitlines() if l[:3] != 'cut') + '\n'; _w(os.path.join(t, 'k.net.eye'), mine)
+rc, o = run(TOOL, 'read2', 'k.pdf', '--bom', 'k.csv', '-o', 'k.net', '--eye', 'k.net.eye'); chk('rows completed in <out>.eye itself are not overwritten while a point is open', rc == 1 and 'EYE C1' in o and _r(os.path.join(t, 'k.net.eye')) == mine, (rc, o))
 for a in (('a.pdf',), ('none.pdf', '--bom', 'a.csv', '-o', 'x.net'), ('a.csv', '--bom', 'a.csv', '-o', 'x.net'), ('a.pdf', '--bom', 'a.csv', '-o', 'x.net', '--pages', '9')): rc, o = run(TOOL, 'read2', *a); chk(f'bad call {a[:1]}: no traceback, rc not 0', rc and 'Traceback' not in o, (rc, o))
 print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_read2'); sys.exit(1 if fails else 0)

@@ -66,7 +66,8 @@ def run_gmk(gmk_path, cwd, *args):
 
 
 def raw_sha256(path):
-    return hashlib.sha256(open(path, 'rb').read()).hexdigest()
+    with open(path, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
 
 
 def make_temp_kit(td):
@@ -86,17 +87,20 @@ def make_project(p_dir, tgmk, name='dut'):
     os.makedirs(os.path.join(p_dir, 'source'), exist_ok=True)
     os.makedirs(os.path.join(p_dir, 'sources', 'ev'), exist_ok=True)
 
-    open(os.path.join(p_dir, 'netlist', 'T.net'), 'w', encoding='utf-8').write(NET)
-    open(os.path.join(p_dir, 'spice', 'models.lib'), 'w', encoding='utf-8').write(MODELS)
-    open(os.path.join(p_dir, 'sync_map.tsv'), 'w', encoding='utf-8').write(
-        '# name\texpr\tsource\tstatus\tvalue\n'
-    )
+    with open(os.path.join(p_dir, 'netlist', 'T.net'), 'w', encoding='utf-8') as f:
+        f.write(NET)
+    with open(os.path.join(p_dir, 'spice', 'models.lib'), 'w', encoding='utf-8') as f:
+        f.write(MODELS)
+    with open(os.path.join(p_dir, 'sync_map.tsv'), 'w', encoding='utf-8') as f:
+        f.write('# name\texpr\tsource\tstatus\tvalue\n')
 
-    open(os.path.join(p_dir, 'sources', 'sch.txt'), 'w', encoding='utf-8').write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')   # Gate `schematic:` (required by --release)
-    open(os.path.join(p_dir, 'sources', 'manifest.tsv'), 'w', encoding='utf-8').write(
-        f'sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(p_dir, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
-        's_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n'
-    )
+    with open(os.path.join(p_dir, 'sources', 'sch.txt'), 'w', encoding='utf-8') as f:
+        f.write('test drawing, sheet 1: the circuit of this test, drawn by hand\n')   # Gate `schematic:` (required by --release)
+    with open(os.path.join(p_dir, 'sources', 'manifest.tsv'), 'w', encoding='utf-8') as f:
+        f.write(
+            f'sch\tdrawing\tsources/sch.txt\t2026-12-24\t{gm.sha(os.path.join(p_dir, "sources", "sch.txt"))}\tp.1\ttest drawing\n'
+            's_unv\turl\thttps://example.com/d\t2026-12-07\t-\tp.1\tunverified test\n'
+        )
     srows = []
     for c_ in ('repo', 'project', 'designer-forum', 'build-thread', 'bench', 'patent', 'datasheet', 'web'):
         if c_ in ('repo', 'project'):
@@ -113,34 +117,35 @@ def make_project(p_dir, tgmk, name='dut'):
             tl_ = 'kit-fetch'
             from gmk.sources import _ledger_add; _ledger_add(p_dir, f'S_{c_}', 'd1', hashlib.sha256(bd_.encode('utf-8')).hexdigest())      # as `sources fetch` does
         fp_ = os.path.join(p_dir, 'sources', 'ev', f'{c_}.txt')
-        open(fp_, 'wb').write(ev_)
+        with open(fp_, 'wb') as f:
+            f.write(ev_)
         srows.append('\t'.join([
             f'S_{c_}', c_, 'd1', 'OPENED', '2026-12-07',
             f'sources/ev/{c_}.txt', hashlib.sha256(ev_).hexdigest(), 'FOUND', f'tool={tl_}',
         ]))
-    open(os.path.join(p_dir, 'sources', 'search_log.tsv'), 'w', encoding='utf-8').write(
-        '\n'.join(srows) + '\n'
-    )
+    with open(os.path.join(p_dir, 'sources', 'search_log.tsv'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(srows) + '\n')
 
     dec_p = os.path.join(p_dir, 'DECISIONS.md')
-    open(dec_p, 'w', encoding='utf-8').write(
-        '# D1 Test — DECISIONS\n\n'
-        '## Gate\n'
-        '- board: MAIN\n'
-        '- map: sync_map.tsv\n'
-        '- lib: spice/models.lib\n'
-        '- sources: sources/manifest.tsv\n'
-        '- schematic: sch\n'
-        f'- dsp: source/{name}_dk.h@MAIN\n'
-        '- dsp_src: source/*\n'
-        f'- emit: source/{name}_dk.h --in IN --out OUT --board MAIN\n\n'
-        '## Đích và cách đo\n'
-        '- Tham chiếu: test fixture\n'
-        '- Sound brief: test fixture\n\n'
-        '## Netlist (nguồn duy nhất)\n'
-        '| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n'
-        '## Block\n'
-    )
+    with open(dec_p, 'w', encoding='utf-8') as f:
+        f.write(
+            '# D1 Test — DECISIONS\n\n'
+            '## Gate\n'
+            '- board: MAIN\n'
+            '- map: sync_map.tsv\n'
+            '- lib: spice/models.lib\n'
+            '- sources: sources/manifest.tsv\n'
+            '- schematic: sch\n'
+            f'- dsp: source/{name}_dk.h@MAIN\n'
+            '- dsp_src: source/*\n'
+            f'- emit: source/{name}_dk.h --in IN --out OUT --board MAIN\n\n'
+            '## Đích và cách đo\n'
+            '- Tham chiếu: test fixture\n'
+            '- Sound brief: test fixture\n\n'
+            '## Netlist (nguồn duy nhất)\n'
+            '| Tên | File | sha256 (8) | Ngày | Từ |\n|---|---|---|---|---|\n\n'
+            '## Block\n'
+        )
     rlk = run_gmk(tgmk, p_dir, 'lock', 'netlist/T.net', '--name', 'R1', '--root', '.')
     assert rlk.returncode == 0, f'lock failed:\n{rlk.stdout}\n{rlk.stderr}'
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from s1_ready import s1_ready; s1_ready(p_dir, 'netlist/T.net')
@@ -158,30 +163,30 @@ def make_project(p_dir, tgmk, name='dut'):
     stamp = gm.dsp_stamp_line(p_dir)
     assert stamp.startswith('# dsp sha256 '), stamp
 
-    open(os.path.join(p_dir, 'audit4b_t.txt'), 'w', encoding='utf-8').write(
-        f'# netlist netlist/T.net sha256 {nsha}\n{stamp}\n'
-        '=== 4B vs 4A ORACLE (-10 dBu)\n'
-        'Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n'
-        'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
-        'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
-        'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
-        '=> PASS\n'
-        '=== 4B vs 4A ORACLE (0 dBu)\n'
-        'Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n'
-        'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
-        'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
-        'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
-        '=> PASS\n'
-        '=== 4B vs 4A ORACLE (+10 dBu)\n'
-        'Null (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n'
-        'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
-        'H2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
-        'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
-        '=> PASS\n'
-    )
-    open(os.path.join(p_dir, 'cpu_t.txt'), 'w', encoding='utf-8').write(
-        stamp + '\nCPU 120.0 ns/spl PASS\n'
-    )
+    with open(os.path.join(p_dir, 'audit4b_t.txt'), 'w', encoding='utf-8') as f:
+        f.write(
+            f'# netlist netlist/T.net sha256 {nsha}\n{stamp}\n'
+            '=== 4B vs 4A ORACLE (-10 dBu)\n'
+            'Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n'
+            'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
+            'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
+            'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
+            '=> PASS\n'
+            '=== 4B vs 4A ORACLE (0 dBu)\n'
+            'Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)\n'
+            'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
+            'H2   -90.0 /   -90.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
+            'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
+            '=> PASS\n'
+            '=== 4B vs 4A ORACLE (+10 dBu)\n'
+            'Null (B-A re A rms)            -85.0 dB  PASS (ngưỡng -60)\n'
+            'Gain tuyệt đối B/A             +0.000 dB  PASS\n'
+            'H2   -50.0 /   -50.0 dBc  (bỏ qua < -60.0)  BỎ QUA\n'
+            'H3   -90.0 /   -90.0 dBc  (bỏ qua < -67.0)  BỎ QUA\n'
+            '=> PASS\n'
+        )
+    with open(os.path.join(p_dir, 'cpu_t.txt'), 'w', encoding='utf-8') as f:
+        f.write(stamp + '\nCPU 120.0 ns/spl PASS\n')
     with open(dec_p, 'a', encoding='utf-8') as f:
         f.write(
             '\n### Block 1 — PASS\n'
@@ -219,7 +224,8 @@ def main():
             '--oracle-spice',
         )
         assert r_tmp.returncode == 0, f'(a) setup verify-cpp without --outdir failed:\n{r_tmp.stdout}\n{r_tmp.stderr}'
-        open(vc_path, 'w', encoding='utf-8').write(r_tmp.stdout)
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(r_tmp.stdout)
         r_ca = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(a) verify-cpp without --outdir fails check --release',
@@ -228,16 +234,17 @@ def main():
         )
 
         # (a2) legacy report (no # verify-cpp header: line, line 1 references /tmp/gmk_vcpp_, no --outdir)
-        open(vc_path, 'w', encoding='utf-8').write(
-            'gear_dk.h: 1 configs, pot groups [] -> /tmp/gmk_vcpp_deadbeef\n'
-            '# cmd: python3 -I ../kit/tools/gmk.py dk verify-cpp netlist/T.net --in IN --out OUT\n'
-            f'# netlist netlist/T.net sha256 {nsha}\n'
-            '# mode: monolithic\n'
-            f'{stamp}\n'
-            'compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)\n'
-            'MAIN        : null -180.00 dB (PASS <= -120 dB) | dc 0.0e+00 V (PASS <= 1e-4)\n'
-            'oracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n'
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                'gear_dk.h: 1 configs, pot groups [] -> /tmp/gmk_vcpp_deadbeef\n'
+                '# cmd: python3 -I ../kit/tools/gmk.py dk verify-cpp netlist/T.net --in IN --out OUT\n'
+                f'# netlist netlist/T.net sha256 {nsha}\n'
+                '# mode: monolithic\n'
+                f'{stamp}\n'
+                'compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)\n'
+                'MAIN        : null -180.00 dB (PASS <= -120 dB) | dc 0.0e+00 V (PASS <= 1e-4)\n'
+                'oracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n'
+            )
         r_ca2 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(a2) legacy verify_cpp with /tmp/gmk_vcpp_ and no --outdir fails check --release',
@@ -261,9 +268,11 @@ def main():
         )
 
         # (c) no-overwrite check on an existing shipped header (different kit version + comment)
-        orig_bytes = open(hdr, 'r', encoding='utf-8').read()
+        with open(hdr, 'r', encoding='utf-8') as f:
+            orig_bytes = f.read()
         patched_hdr = re.sub(r'gmk \S+ dk emit', 'gmk 0.16.20 dk emit', orig_bytes, count=1) + '\n// preserve-me\n'
-        open(hdr, 'w', encoding='utf-8').write(patched_hdr)
+        with open(hdr, 'w', encoding='utf-8') as f:
+            f.write(patched_hdr)
         sha_before = raw_sha256(hdr)
         r_no_ow = run_gmk(
             tgmk, p_dir, 'dk', 'verify-cpp', 'netlist/T.net',
@@ -280,7 +289,8 @@ def main():
             f'rc={r_no_ow.returncode} before={sha_before[:12]} after={sha_after[:12]}\n{r_no_ow.stdout}\n{r_no_ow.stderr}',
         )
         # Restore original header bytes for (d) and (e)
-        open(hdr, 'w', encoding='utf-8').write(orig_bytes)
+        with open(hdr, 'w', encoding='utf-8') as f:
+            f.write(orig_bytes)
 
         # (e) positive control: matching --rs/--load/--gnd -> rc=0, # verify-cpp header: matches sha8, check --release PASS
         r_ok = run_gmk(
@@ -294,7 +304,8 @@ def main():
         )
         hdr_line_m = re.search(r'^#\s*verify-cpp\s+header:\s*(.+)$', r_ok.stdout, re.M)
         has_matching_sha = bool(hdr_line_m and hdr_sha8 in hdr_line_m.group(1) and '(temp)' not in hdr_line_m.group(1))
-        open(vc_path, 'w', encoding='utf-8').write(r_ok.stdout)
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(r_ok.stdout)
         r_ce = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(e) matching verify-cpp --outdir emits header sha8 and check --release PASSes',
@@ -314,7 +325,8 @@ def main():
                 flags=re.M | re.I,
             )
             assert forged != r_ok.stdout, 'failed to forge header sha256'
-            open(vc_path, 'w', encoding='utf-8').write(forged)
+            with open(vc_path, 'w', encoding='utf-8') as f:
+                f.write(forged)
             r_cd = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
             chk(
                 '(d) forged # verify-cpp header sha256 fails check --release',
@@ -337,12 +349,13 @@ def main():
         base_vc_cmd = 'python3 -I ../kit/tools/gmk.py dk verify-cpp netlist/T.net --in IN --out OUT'
 
         # H1-1: forged valid # verify-cpp header: over /tmp/gmk_vcpp_ on line 1 + no --outdir
-        open(vc_path, 'w', encoding='utf-8').write(
-            'dut_dk.h: 1 configs, pot groups [] -> /tmp/gmk_vcpp_deadbeef\n'
-            f'# cmd: {base_vc_cmd}\n'
-            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                'dut_dk.h: 1 configs, pot groups [] -> /tmp/gmk_vcpp_deadbeef\n'
+                f'# cmd: {base_vc_cmd}\n'
+                f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+                + base_vc_tail
+            )
         r_h1_1 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(H1-1) forged header line over /tmp/gmk_vcpp_ + no --outdir fails check --release',
@@ -351,12 +364,13 @@ def main():
         )
 
         # H1-2: duplicate # verify-cpp header: valid first, (temp) deadbeef second
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
-            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
-            '# verify-cpp header: /tmp/gmk_vcpp_evil/dut_dk.h (temp) sha256 deadbeef | rs 150 | load OUT=24k | gnd 0V\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+                f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+                '# verify-cpp header: /tmp/gmk_vcpp_evil/dut_dk.h (temp) sha256 deadbeef | rs 150 | load OUT=24k | gnd 0V\n'
+                + base_vc_tail
+            )
         r_h1_2 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(H1-2) duplicate header line (valid + temp/deadbeef) fails check --release',
@@ -365,13 +379,14 @@ def main():
         )
 
         # H1-3: # verify-cpp header: inside markdown fence with no --outdir
-        open(vc_path, 'w', encoding='utf-8').write(
-            '```\n'
-            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
-            '```\n'
-            f'# cmd: {base_vc_cmd}\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                '```\n'
+                f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+                '```\n'
+                f'# cmd: {base_vc_cmd}\n'
+                + base_vc_tail
+            )
         r_h1_3 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(H1-3) fenced # verify-cpp header: with no --outdir fails check --release',
@@ -380,11 +395,12 @@ def main():
         )
 
         # H1-4: uppercase (TEMP) marker with matching sha8
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
-            f'# verify-cpp header: source/dut_dk.h (TEMP) sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+                f'# verify-cpp header: source/dut_dk.h (TEMP) sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+                + base_vc_tail
+            )
         r_h1_4 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(H1-4) uppercase (TEMP) header marker fails check --release',
@@ -393,10 +409,11 @@ def main():
         )
 
         # H2-1: legacy report + --outdir /tmp/evil
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# cmd: {base_vc_cmd} --outdir /tmp/evil --name dut\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# cmd: {base_vc_cmd} --outdir /tmp/evil --name dut\n'
+                + base_vc_tail
+            )
         r_h2_1 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(H2-1) legacy report with --outdir /tmp/evil fails check --release',
@@ -405,10 +422,11 @@ def main():
         )
 
         # H2-2: legacy report + --note "forgot --outdir x"
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# cmd: {base_vc_cmd} --note "forgot --outdir x"\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# cmd: {base_vc_cmd} --note "forgot --outdir x"\n'
+                + base_vc_tail
+            )
         r_h2_2 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(H2-2) legacy report with quoted --outdir inside --note fails check --release',
@@ -417,11 +435,12 @@ def main():
         )
 
         # H2-3: legacy report + duplicate # cmd: (first valid, second without --outdir)
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
-            f'# cmd: {base_vc_cmd} --name dut\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+                f'# cmd: {base_vc_cmd} --name dut\n'
+                + base_vc_tail
+            )
         r_h2_3 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(H2-3) legacy report with duplicate # cmd: (second lacks --outdir) fails check --release',
@@ -430,16 +449,17 @@ def main():
         )
 
         # H2-4: legacy report with /tmp/gmk_vcpp_ on line 4+ (past line 3) + --outdir source
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# netlist netlist/T.net sha256 {nsha}\n'
-            '# mode: monolithic\n'
-            f'{stamp}\n'
-            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
-            'dut_dk.h: 1 configs, pot groups [] -> /tmp/gmk_vcpp_later\n'
-            'compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)\n'
-            'MAIN        : null -180.00 dB (PASS <= -120 dB) | dc 0.0e+00 V (PASS <= 1e-4)\n'
-            'oracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n'
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# netlist netlist/T.net sha256 {nsha}\n'
+                '# mode: monolithic\n'
+                f'{stamp}\n'
+                f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+                'dut_dk.h: 1 configs, pot groups [] -> /tmp/gmk_vcpp_later\n'
+                'compile     : PASS (g++ -std=c++17 -O2 -Wall -Wextra -Werror)\n'
+                'MAIN        : null -180.00 dB (PASS <= -120 dB) | dc 0.0e+00 V (PASS <= 1e-4)\n'
+                'oracle ngspice: gain +0.000 vs +0.000 dB (diff 0.0000 dB) | max harm diff (> -90 dBc) 0.00 dB, max residual -120.0 dBc (PASS: gain <= 0.1 dB)\n'
+            )
         r_h2_4 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(H2-4) legacy report with /tmp/gmk_vcpp_ on line 5 fails check --release',
@@ -448,10 +468,11 @@ def main():
         )
 
         # H2-5: legacy report with --outdir ../outside (escapes root)
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# cmd: {base_vc_cmd} --outdir ../outside --name dut\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# cmd: {base_vc_cmd} --outdir ../outside --name dut\n'
+                + base_vc_tail
+            )
         r_h2_5 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(H2-5) legacy report with --outdir ../outside fails check --release',
@@ -460,11 +481,12 @@ def main():
         )
 
         # M1-1: wrong filename source/wrong_dk.h with matching sha8 (single shipped header)
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
-            f'# verify-cpp header: source/wrong_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+                f'# verify-cpp header: source/wrong_dk.h sha256 {hdr_sha8} | rs 150 | load OUT=24k | gnd 0V\n'
+                + base_vc_tail
+            )
         r_m1_1 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(M1-1) wrong filename source/wrong_dk.h with matching sha8 fails check --release',
@@ -496,11 +518,12 @@ def main():
         )
 
         # M2-1: bogus trailing hex <sha8>deadbeef
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
-            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8}deadbeef | rs 150 | load OUT=24k | gnd 0V\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+                f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha8}deadbeef | rs 150 | load OUT=24k | gnd 0V\n'
+                + base_vc_tail
+            )
         r_m2_1 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(M2-1) sha256 <sha8>deadbeef fails check --release',
@@ -509,11 +532,12 @@ def main():
         )
 
         # M2-2: positive control with full 64-char sha256 passes
-        open(vc_path, 'w', encoding='utf-8').write(
-            f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
-            f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha64} | rs 150 | load OUT=24k | gnd 0V\n'
-            + base_vc_tail
-        )
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(
+                f'# cmd: {base_vc_cmd} --outdir source --name dut\n'
+                f'# verify-cpp header: source/dut_dk.h sha256 {hdr_sha64} | rs 150 | load OUT=24k | gnd 0V\n'
+                + base_vc_tail
+            )
         r_m2_2 = run_gmk(tgmk, p_dir, 'check', '--root', '.', '--release')
         chk(
             '(M2-2) positive control full 64-char sha256 passes check --release',
@@ -528,7 +552,8 @@ def main():
         from unittest import mock
 
         freeze_path = os.path.join(os.path.dirname(GMK), 'gmk', 'freeze.py')
-        freeze_tree = ast.parse(open(freeze_path, encoding='utf-8').read(), filename=freeze_path)
+        with open(freeze_path, encoding='utf-8') as f:
+            freeze_tree = ast.parse(f.read(), filename=freeze_path)
         vc_calls = [
             node for node in ast.walk(freeze_tree)
             if isinstance(node, ast.Call)
@@ -547,7 +572,8 @@ def main():
 
         # (6a-2) behavioral: fresh verify-cpp output with (temp) header must be rejected by freeze.py
         from gmk import freeze as gmk_freeze
-        open(vc_path, 'w', encoding='utf-8').write(r_ok.stdout)
+        with open(vc_path, 'w', encoding='utf-8') as f:
+            f.write(r_ok.stdout)
         temp_fresh = re.sub(
             r'^#\s*verify-cpp\s+header:.*$',
             '# verify-cpp header: dut_dk.h (temp) sha256 deadbeef | rs 150 | load OUT=24k | gnd 0V',
