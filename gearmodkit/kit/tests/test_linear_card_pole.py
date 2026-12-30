@@ -27,7 +27,10 @@ class LinearCardPole(unittest.TestCase):
         self.map = self.put('m.tsv', RAILS)
 
     def put(self, name, text):
-        p = os.path.join(self.td, name); open(p, 'w', encoding='utf-8').write(text); return p
+        p = os.path.join(self.td, name)
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return p
 
     def run_(self, *a, gmk=GMK):
         r = subprocess.run([sys.executable, '-X', 'utf8', '-I', gmk, *a], capture_output=True, text=True, encoding='utf-8', cwd=self.td, timeout=100)
@@ -35,7 +38,8 @@ class LinearCardPole(unittest.TestCase):
 
     def csv(self, *a):
         f = os.path.join(self.td, 'x.csv'); rc, o = self.run_(*a, '--csv', f); self.assertEqual(rc, 0, f'{a}\n{o[-1500:]}')
-        return np.array([[float(x) for x in l.split(',')] for l in open(f, encoding='utf-8') if re.match(r'^-?\d', l)])
+        with open(f, encoding='utf-8') as fh:
+            return np.array([[float(x) for x in l.split(',')] for l in fh if re.match(r'^-?\d', l)])
 
     def layer1b(self, o): return o.split('=== LAYER 1B')[1].split('=== LAYER 1C')[0]
 
@@ -95,8 +99,12 @@ class LinearCardPole(unittest.TestCase):
     def test_layer_1b_fails_on_a_different_fr(self):
         """negative control: a kit copy whose linear solver has 10 % more C must FAIL in LAYER 1B, and only there."""
         k = os.path.join(self.td, 'kit'); shutil.copytree(os.path.join(KIT, 'tools'), os.path.join(k, 'tools'), ignore=shutil.ignore_patterns('__pycache__')); shutil.copy(os.path.join(KIT, 'VERSION'), k)
-        p = os.path.join(k, 'tools', 'gmk', 'ac.py'); s = open(p, encoding='utf-8').read(); self.assertEqual(s.count('s * e[4])'), 2)
-        open(p, 'w', encoding='utf-8').write(s.replace("stamp(e[2], e[3], s * e[4])", "stamp(e[2], e[3], 1.1 * s * e[4])"))
+        p = os.path.join(k, 'tools', 'gmk', 'ac.py')
+        with open(p, encoding='utf-8') as fh:
+            s = fh.read()
+        self.assertEqual(s.count('s * e[4])'), 2)
+        with open(p, 'w', encoding='utf-8') as fh:
+            fh.write(s.replace("stamp(e[2], e[3], s * e[4])", "stamp(e[2], e[3], 1.1 * s * e[4])"))
         rc, o = self.run_('audit-diff', self.put('d.net', RC), '--gnd', '0V', '--in', 'IN', '--out', 'OUT', '--levels', '0', gmk=os.path.join(k, 'tools', 'gmk.py'))
         self.assertEqual(rc, 1, o[-1500:]); self.assertIn('FAIL', self.layer1b(o)); self.assertIn('=> FAIL audit-diff (1 row(s) above tolerance)', o)
 

@@ -18,7 +18,8 @@ TOL = (6.4, 4.0, 12.0, 9.0); TOL_DB = 1.7
 
 
 def rows(name):
-    return [dict(zip(('a', 'b', 'c', 'd', 'e', 'f'), map(float, l))) for l in csv.reader(x for x in open(os.path.join(CUR, name), encoding='utf8') if x[:1].isdigit() or x[:1] == '-')]
+    with open(os.path.join(CUR, name), encoding='utf8') as f:
+        return [dict(zip(('a', 'b', 'c', 'd', 'e', 'f'), map(float, l))) for l in csv.reader(x for x in f if x[:1].isdigit() or x[:1] == '-')]
 
 
 def line_at(name, vg, va):
@@ -53,9 +54,11 @@ def main():
         def gain(i_r):
             i, r = i_r; j = lambda n: os.path.join(td, f'{i}{n}')
             rk = f'RK R {r["e"]:g} 1=K 2=0V\nCK C 10m 1=K 2=0V\n' if r['e'] else ''
-            open(j('.net'), 'w').write(f'.section MAIN 1\nCI C 10u 1=IN 2=G\nRG R {r["d"]:g} 1=G 2=0V\nV1 TRIODE 12AX7 P=P G=G K={"K" if r["e"] else "0V"}\nRP R {r["b"]:g} 1=BPLUS 2=P\n{rk}'
-                                       f'CO C 10u 1=P 2=OUT\nRS R {r["c"]:g} 1=OUT 2=0V\n')
-            open(j('.tsv'), 'w').write(f'BPLUS\t-\tt\tt\t{r["a"]:g}\n')
+            with open(j('.net'), 'w') as f:
+                f.write(f'.section MAIN 1\nCI C 10u 1=IN 2=G\nRG R {r["d"]:g} 1=G 2=0V\nV1 TRIODE 12AX7 P=P G=G K={"K" if r["e"] else "0V"}\nRP R {r["b"]:g} 1=BPLUS 2=P\n{rk}'
+                        f'CO C 10u 1=P 2=OUT\nRS R {r["c"]:g} 1=OUT 2=0V\n')
+            with open(j('.tsv'), 'w') as f:
+                f.write(f'BPLUS\t-\tt\tt\t{r["a"]:g}\n')
             b = [sys.executable, '-I', GMK, 'spice']; o = [j('.net'), '--models', LIB, '--map', j('.tsv')]
             q = subprocess.run([*b, 'ac', *o, '--in', 'IN', '--out', 'OUT'], capture_output=True, text=True, encoding='utf-8')
             m = min((tuple(map(float, l.split(',')[:2])) for l in q.stdout.splitlines() if l[:1].isdigit() and l.count(',') == 2), key=lambda x: abs(math.log(x[0] / 1000)), default=None)

@@ -17,7 +17,8 @@ with tempfile.TemporaryDirectory() as td:
     csv = lambda o: [l.split(',') for l in o.splitlines() if re.fullmatch(r'[^#,=]+,-?[\d.]+(e[+-]\d+)?', l)]
     for f, want in (('ce_bjt.net', None), ('triode_12ax7.net', None)):
         net = os.path.join(BS, f); arg = ['--models', os.path.join(BS, 'models.lib'), '--map', os.path.join(BS, 'sync_map.tsv'), '--gnd', '0V,GND']
-        nets = {m for l in open(net, encoding='utf-8') if l[:1] not in '#.\n' for m in re.findall(r'\b\w+=(\S+)', l)} - {'0V', 'GND', '-'}
+        with open(net, encoding='utf-8') as fh:
+            nets = {m for l in fh if l[:1] not in '#.\n' for m in re.findall(r'\b\w+=(\S+)', l)} - {'0V', 'GND', '-'}
         rc, o = op(net, *arg); rows = csv(o); names = [r[0] for r in rows]
         say(rc == 0 and names == sorted(names) and set(names) == nets, f'{f}: one line per net, sorted: {" ".join(names)}', f'rc {rc} nets {sorted(nets)} {o}')
         ask = sorted(nets)[:2]; rc, p = op(net, *arg, '--print', ','.join(ask))
@@ -25,6 +26,7 @@ with tempfile.TemporaryDirectory() as td:
         say(rc == 0 and sorted(pv) == sorted(a.lower() for a in ask) and not csv(p), f'{f}: --print {",".join(ask)} prints those two as before, no list', p)
         d = {n: float(v) for n, v in rows}
         say(all(a in d and abs(d[a] - float(pv.get(a.lower(), 'nan'))) <= 1e-6 * max(1, abs(d[a])) for a in ask), f'{f}: same volts both ways', (d, pv))
-    open(os.path.join(td, 'bad.net'), 'w').write('.section MAIN 1\nQ1 NPN NOSUCH C=C B=B E=0V\nR1 R 1k 1=VCC 2=C\nR2 R 100k 1=VCC 2=B\n')
+    with open(os.path.join(td, 'bad.net'), 'w') as fh:
+        fh.write('.section MAIN 1\nQ1 NPN NOSUCH C=C B=B E=0V\nR1 R 1k 1=VCC 2=C\nR2 R 100k 1=VCC 2=B\n')
     rc, o = op('bad.net', '--models', os.path.join(BS, 'models.lib')); say(rc != 0 and not csv(o), 'control: a part without a model gives no voltages and rc != 0', f'rc {rc} {o}')
 sys.exit(1 if bad else 0)

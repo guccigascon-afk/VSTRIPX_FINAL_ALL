@@ -37,10 +37,12 @@ def main():
     try:
         cp = os.path.join(td, 'handwritten_ref'); shutil.copytree(TS, cp)
         ev_p = os.path.join(cp, 'tests', 'audit4b_ref.txt')
-        ev_txt = open(ev_p, encoding='utf-8').read()
+        with open(ev_p, encoding='utf-8') as f:
+            ev_txt = f.read()
         ev_stripped = re.sub(r'^pots: .*\n', '', ev_txt, flags=re.M)
         assert ev_stripped != ev_txt, 'failed to strip pots: line from tests/audit4b_ref.txt'
-        open(ev_p, 'w', encoding='utf-8').write(ev_stripped)
+        with open(ev_p, 'w', encoding='utf-8') as f:
+            f.write(ev_stripped)
         r = subprocess.run([sys.executable, '-I', GMK, 'check', '--root', cp, '--release', '--allow-accept'], capture_output=True, text=True, timeout=600)
         chk(r.returncode != 0 and 'pots' in r.stdout, 'check --release: audit-4b evidence without a pots: line => FAIL', r.stdout)
     finally:

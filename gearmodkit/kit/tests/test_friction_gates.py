@@ -7,12 +7,17 @@ def chk(what, ok, got=''):
     global bad; bad += not ok; print(f'  {"PASS" if ok else "FAIL"}  {what}' + ('' if ok else f'\n        got: {str(got)[-900:]}'))
 def run(*a): r = subprocess.run([sys.executable, '-X', 'utf8', '-I', *a], capture_output=True, text=True, encoding='utf-8', cwd=TD, timeout=300); return r.returncode, r.stdout + r.stderr
 def put(p, s):
-    p = os.path.join(TD, p); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encoding='utf-8', newline='\n').write(s); return p
+    p = os.path.join(TD, p); os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(s)
+    return p
 
 
 def coverage():
     """S0 passed with an empty search log and failed as soon as one page was logged"""
-    full = open(os.path.join(FX, 'sources', 'search_log.tsv'), encoding='utf-8').read(); head = ''.join(l for l in full.splitlines(True) if l.startswith('#')); one = head + next(l for l in full.splitlines(True) if l[0] == 'S'); say = {}
+    with open(os.path.join(FX, 'sources', 'search_log.tsv'), encoding='utf-8') as f:
+        full = f.read()
+    head = ''.join(l for l in full.splitlines(True) if l.startswith('#')); one = head + next(l for l in full.splitlines(True) if l[0] == 'S'); say = {}
     def proj(n, log):
         P = os.path.join(TD, n); shutil.copytree(FX, P); p = os.path.join(P, 'sources', 'search_log.tsv')
         os.remove(p) if log is None else put(f'{n}/sources/search_log.tsv', log); return P
@@ -26,7 +31,10 @@ def coverage():
     ev = one.splitlines()[-1].split('\t')[5]; P = proj('wrong', one); put(f'wrong/{ev}', 'edited afterwards\n')
     for s in ('S0', 'S1'): rc, o = run(GMK, 'stage', 'check', s, '--root', P); chk(f'NEG evidence with a wrong sha: {s} FAILs at once', rc == 1 and (s == 'S1' or 'evidence sha mismatch' in o), (rc, o))
     rc, o = run(GMK, 'check', '--root', P); chk('NEG ... and `check`', re.search('(?m)^search_log .*FAIL .*sha mismatch', o), re.findall('(?m)^search_log.*', o))
-    P = proj('bin', head); open(os.path.join(P, 'sources', 'search_log.tsv'), 'wb').write(b'\xff\xfe\x00'); rc, o = run(GMK, 'stage', 'check', 'S0', '--root', P); chk('NEG a log nobody can read: S0 FAILs', rc == 1 and 'not readable' in o, (rc, o))
+    P = proj('bin', head)
+    with open(os.path.join(P, 'sources', 'search_log.tsv'), 'wb') as f:
+        f.write(b'\xff\xfe\x00')
+    rc, o = run(GMK, 'stage', 'check', 'S0', '--root', P); chk('NEG a log nobody can read: S0 FAILs', rc == 1 and 'not readable' in o, (rc, o))
 
 
 def tolerance():

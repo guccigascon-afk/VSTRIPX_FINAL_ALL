@@ -6,6 +6,7 @@ from gmk.spice import fixtures
 from gmk.inputs import fail, levels as parse_levels, num, parse_sets, take_opts
 from gmk.ac import elaborate
 from gmk.dk import dk_setup
+from gmk.dk.common import temperature
 import audit_netlist
 
 def bo_qua_note(lev, loud=None):
@@ -329,16 +330,18 @@ def cmd_curve_check(a):
 
 
 def dk_circuit_mismatch(dsp_dir, opt):
-    """0.15.3: `// gmk dk circuit | rs R | load L | gnd G` lines of every *_dk.h under dsp_dir vs the Oracle's --rs/--load.
+    """0.15.3: `// gmk dk circuit | rs R | load L | gnd G` lines of every *_dk.h under dsp_dir vs the Oracle's --rs/--load, and the --temp of its `gmk dk args` line.
     -> text of the first mismatch, or None (no header with the line = nothing to compare)."""
     import glob, re
     for h in sorted(glob.glob(os.path.join(glob.escape(dsp_dir), '**', '*_dk.h'), recursive=True)):
         with open(h, encoding='utf8', errors='replace') as _f:
-            m = re.search(r'(?m)^// gmk dk circuit \| rs (\S+) \| load (\S+)', _f.read())
+            t_ = _f.read(); m = re.search(r'(?m)^// gmk dk circuit \| rs (\S+) \| load (\S+)', t_)
         if not m: continue
         rs_h, ld_h = float(m.group(1)), ('' if m.group(2) == '-' else m.group(2))
         if abs(rs_h - float(opt['--rs'] or 0)) > 1e-9 or ld_h != (opt['--load'] or ''):
             return f'{os.path.relpath(h, dsp_dir)} emitted with --rs {rs_h:g} --load {ld_h or "-"}, Oracle --rs {float(opt["--rs"] or 0):g} --load {opt["--load"] or "-"}'
+        a_ = re.search(r'(?m)^// gmk dk args .*?--temp (\S+)', t_); c_h, c_o = (temperature({'--temp': x}) for x in (a_ and a_[1], opt.get('--temp')))
+        if abs(c_h - c_o) > 1e-9: return f'{os.path.relpath(h, dsp_dir)} emitted with --temp {c_h:g}, Oracle --temp {c_o:g}'
     return None
 
 ORACLE_OS = 16                              # N7: audit-4b reference matches ospick.py (16x fs; 8x has the alias of an 8x product)
@@ -474,7 +477,7 @@ def _audit_4b_suite(argv):
 
 def cmd_audit_4b(a):
     """gmk.py audit-4b <net> --models lib --map m --in A[,B] --out C[,D] (--product <4b.wav[,...]> | --dsp <dir> [--params JSON] [--fs 48000] [--sec 1] [--vfs-in 1 --vfs-out 1])
-                [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--sum] [--band 20000] [--json] [--allow-quiet]
+                [--board B] [--set S] [--gnd 0V,GND] [--load A[,B]=24k] [--rs 150] [--temp C] [--f 1000] [--level 0 | --levels -20,0,15] [--null -60] [--sum] [--band 20000] [--json] [--allow-quiet]
                 [--config "A=SET;B=SET"] [--f 30,1000,5000] [--neg]
     --config: the text given to `dk bridge` (--set = the defaults): every config x every --f in one run and one evidence file; pot_* and config of --params come from the product.
     --neg: also one negative control (the product with Output +1 dB must be rejected); its line is in the same file. A config of the product that is not covered is named.
@@ -497,7 +500,7 @@ def cmd_audit_4b(a):
     a = [x for x in a if x not in ('--sum', '--json', '--allow-quiet')]
     opt = {'--board': None, '--set': '', '--close': '', '--gnd': 'GND,0V', '--map': '', '--models': None, '--load': '',
            '--in': None, '--out': None, '--product': None, '--f': '1000', '--level': '0', '--levels': None, '--null': '-60',
-           '--rs': '0', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': None, '--vfs-out': None, '--band': '20000', '--decisions': None}
+           '--rs': '0', '--temp': '27', '--core': 'on', '--fit': '', '--linearize': '', '--ppc': 'auto', '--dsp': None, '--params': '{}', '--fs': '48000', '--sec': '1', '--vfs-in': None, '--vfs-out': None, '--band': '20000', '--decisions': None}
     take_opts(a, opt)
     if len(a) != 1 or not opt['--in'] or not opt['--out'] or bool(opt['--product']) == bool(opt['--dsp']): usage_exit(cmd_audit_4b.__doc__)
     if opt['--levels'] is not None: parse_levels(opt['--levels'])       # '' / abc / nan / 100 levels: FAIL now (an empty list used to fall back to --level silently, nan ran for minutes)
@@ -522,7 +525,7 @@ def cmd_audit_4b(a):
     off_ = other_switches(net, opt['--board'], opt['--dsp'], here, parse_sets(opt['--set'])) if here else None
     if off_: sys.exit(f'FAIL audit-4b: {off_}')
     circ = dk_circuit_mismatch(opt['--dsp'], opt) if opt['--dsp'] else None
-    if circ: sys.exit(f'FAIL audit-4b: Oracle circuit != product header ({circ}); pass the same --rs/--load as dk emit')
+    if circ: sys.exit(f'FAIL audit-4b: Oracle circuit != product header ({circ}); pass the same --rs/--load/--temp as dk emit')
     levs = [l.strip() for l in (opt['--levels'] or opt['--level']).split(',') if l.strip()]
     f_sig = float(opt['--f'])
     sine = lambda lev_s, n, fs_: math.sqrt(2.0) * 0.7745966692414834 * 10.0 ** (float(lev_s) / 20.0) * np.sin(2.0 * math.pi * f_sig * np.arange(n) / fs_)

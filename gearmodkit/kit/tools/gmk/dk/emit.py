@@ -4,7 +4,7 @@ from gmk.core import KIT, VERSION, rel_or_abs, setpos, sha
 from gmk import highway
 import audit_netlist, check_sync
 
-from gmk.dk.common import bjt_params, core_params, full_scale_warn, grid_bias_warn, mosfet_params, pentode_params, pots_live
+from gmk.dk.common import bjt_params, core_params, diode_params, full_scale_warn, grid_bias_warn, mosfet_params, pentode_params, pots_live, temperature
 from gmk.dk.regen import args_line
 from gmk.dk.setup import dk_setup
 from gmk.dk.symfold import fold_parallel_symmetry
@@ -13,12 +13,7 @@ def dk_emit(net, opt):
     """dk emit <net> --models lib --map m --config NAME=SET[;NAME=SET..] --name ns --outdir DIR [--load ..] [--rs ..] --in A,B --out C,D [--no-sym-fold]
     -> DIR/<ns>_dk.h (one gmkdk::Config per switch configuration; pots stay live) + DIR/gmk_dk_runtime.h."""
     import math, numpy as np
-    try:
-        temp_c = float(opt.get('--temp') if opt.get('--temp') not in (None, '') else 27.0)
-    except ValueError:
-        sys.exit(f'FAIL dk emit --temp must be a number in C (> -273.15), got {opt.get("--temp")!r}')
-    if not math.isfinite(temp_c) or temp_c <= -273.15:
-        sys.exit(f'FAIL dk emit --temp must be finite and > -273.15 C, got {opt.get("--temp")!r}')
+    temp_c = temperature(opt)
     cfgs = [c.split('=', 1) for c in opt['--config'].split(';') if c]
     outdir, ns_ = opt['--outdir'], opt['--name']
     if not outdir: sys.exit('FAIL dk emit needs --outdir DIR')
@@ -69,11 +64,8 @@ def dk_emit(net, opt):
         model = S['model']; devs = []
         for dv in S['devs']:
             p = dv['p']
-            if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p)
-            elif dv['kind'] == 'D':
-                import dk_engine as dk
-                is_eff, n_eff = dk.diode_is_at(p['IS'], p['N'], temp_c, p.get('EG', 1.11), p.get('XTI', 3.0), p.get('TNOM', 27.0))
-                kind, pv = 0, [is_eff, n_eff, p['RS'], p.get('BV', 0.0), p.get('IBV', 1e-3), p.get('NBV') or 0.0]
+            if dv['kind'] == 'Q': kind, pv = 1, bjt_params(p, temp_c)
+            elif dv['kind'] == 'D': kind, pv = 0, diode_params(p, temp_c)
             elif dv['kind'] == 'J': kind, pv = 3, [p[k_] for k_ in ('VTO', 'BETA', 'LAMBDA', 'IS', 'N', 'RD', 'RS')]
             elif dv['kind'] == 'M': kind, pv = 11, mosfet_params(p)
             elif dv['kind'] == 'V': kind, pv = 4, [p[k_] for k_ in ('MU', 'EX', 'KG1', 'KP', 'KVB', 'ISG', 'NG', 'GG', 'XI', 'CG')]
