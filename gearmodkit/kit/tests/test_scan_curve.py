@@ -52,6 +52,26 @@ def worst(line, fns, span, log=False):
     return min(out), int(np.argmin(out))
 
 
+def paper(fns, xr, yr, thick=6, ylog=False, shear=(0.0, 0.0), title=False, dashed=False):
+    """a page of an old data book: black squared paper (40 by 30 lines, 5 of them bold), black curves, one bit per pixel -> (picture, axis words). shear = lean of the rows and of the columns, pixels per pixel"""
+    S = 2; W, H = 1300, 1000; x0, y0, x1, y1 = 150, 80, 1150, 880; im = Image.new('L', (W * S, H * S), 255); d = ImageDraw.Draw(im); f = (lambda v: math.log10(v)) if ylog else (lambda v: v)
+    tx = lambda v: x0 + (x1 - x0) * (v - xr[0]) / (xr[1] - xr[0]); ty = lambda v: y1 - (y1 - y0) * (f(v) - f(yr[0])) / (f(yr[1]) - f(yr[0]))
+    L = lambda q, w: d.line([v * S for p in q for v in p], fill=0, width=w, joint='curve')
+    for i in range(41): X = x0 + (x1 - x0) * i / 40; L([(X, y0), (X, y1)], 5 if i % 5 == 0 else 3)
+    rows = [(ty(m * 10.0 ** k), m == 1) for k in range(round(math.log10(yr[0])), round(math.log10(yr[1]))) for m in range(1, 10)] + [(y0, True)] if ylog else [(y0 + (y1 - y0) * i / 30, i % 5 == 0) for i in range(31)]
+    for Y, bold in rows: L([(x0, Y), (x1, Y)], 5 if bold else 3)
+    if title: L([(1190, 60), (1190, 560), (1260, 560)], 6)            # the frame of a title, beside the plot
+    xs = np.linspace(*xr, 1500)
+    for g in fns:
+        q = [(tx(x), ty(g(x))) for x in xs if yr[0] < g(x) < yr[1]]
+        for k in range(0, len(q), 40): L(q[k:k + (22 if dashed else 41)], thick * S)
+    a, b = shear; im = im.transform(im.size, Image.AFFINE, (1, -b, b * H, -a, 1, a * W), Image.BICUBIC, fillcolor=255); bits = np.where(np.asarray(im.resize((W, H), Image.LANCZOS)) > 128, 255, 0).astype(np.uint8)
+    n = 1 - a * b; move = lambda x, y: (W / 2 + (x - W / 2 + b * (y - H / 2)) / n, H / 2 + (y - H / 2 + a * (x - W / 2)) / n)
+    words = [(*move(tx(xr[0] + (xr[1] - xr[0]) * k / 4), y1 + 26), f'{xr[0] + (xr[1] - xr[0]) * k / 4:g}') for k in range(5)]
+    words += [(*move(x0 - 40, ty(v)), f'{v:g}') for v in ([10.0 ** k for k in range(round(math.log10(yr[0])), round(math.log10(yr[1])) + 1)] if ylog else [yr[0] + (yr[1] - yr[0]) * k / 5 for k in range(6)])]
+    return np.repeat(bits[..., None], 3, 2), words
+
+
 class Scan(unittest.TestCase):
     def test_number(self):
         for t, v in (('10.00m', .01), ('-7.50', -7.5), ('500m', .5), ('1,5', 1.5), ('10k', 1e4), ('2µ', 2e-6), ('-500m[V]', -.5), ('0', 0), ('1M', 1e6), ('O.1', .1), ('−3', -3), ('mA', None), ('1N4148', None), ('', None), ('10-3', None)):
@@ -100,6 +120,37 @@ class Scan(unittest.TestCase):
     def test_half_log_diode(self): self.read([lambda x: 1e-5 * math.exp(x * 11.5)], (0, 1), (1e-5, 1), ylog=True)
 
     def test_tilted_scan(self): self.read([lambda x: .3 * x, lambda x: 8 - .5 * x], (0, 10), (0, 10), tilt=0.7, noise=8, limit=0.8)
+
+    PLATE = [lambda x, g=g: 30 * (max(x - 30 * g, 0) / 200) ** 1.5 for g in range(5)]
+
+    def on_paper(self, fns, xr, yr, limit=.5, **k):
+        img, words = paper(fns, xr, yr, **k); g = sc.read(img, words); log = k.get('ylog', False); span = xr[1] - xr[0], math.log10(yr[1] / yr[0]) if log else yr[1] - yr[0]; seen = {}
+        for l in g.lines: e, i = worst(l, fns, span, log); self.assertLess(e, limit, f'line {i}'); seen[i] = max(seen.get(i, 0), len(l))
+        self.assertEqual(len(seen), len(fns)); self.assertGreater(min(seen.values()), 30); return g
+
+    def test_squared_paper(self): self.on_paper(self.PLATE, (0, 200), (0, 30))
+
+    def test_squared_paper_steep_and_crossing(self): self.on_paper([lambda x: 9.5 * x, lambda x: 8 - .6 * x, lambda x: 1 + .5 * x], (0, 10), (0, 10))
+
+    def test_flat_lines_that_the_paper_cuts_into_pieces(self):
+        fns = [lambda x: .6 + .06 * x, lambda x: 3 + .05 * x, lambda x: 6 + .3 * x]; img, words = paper(fns, (0, 10), (0, 10), thick=4); g = sc.read(img, words); self.assertTrue(g.paper); got = [worst(l, fns, (10, 10), False) for l in g.lines]
+        self.assertEqual({i for _, i in got}, {0, 1, 2}); self.assertLess(max(got)[0], .8)
+
+    def test_squared_paper_with_a_log_axis(self): self.assertTrue(self.on_paper([lambda x: 10 ** (-1.8 + .36 * x)], (0, 10), (.01, 100), ylog=True).y.log)
+
+    def test_sheared_scan(self):
+        for shear in ((.0055, 0.0), (0.0, -.0055), (.004, .003)):
+            with self.subTest(shear): g = self.on_paper(self.PLATE[:3], (0, 200), (0, 30), shear=shear); self.assertAlmostEqual(sum(g.lean), sum(shear), delta=.0011)            # turning the page moves lean from rows to columns: their sum stays
+
+    def test_a_straight_page_is_not_sheared(self):
+        img, words = plot([lambda x: .3 * x, lambda x: 8 - .5 * x], (0, 10), (0, 10), noise=8); g = sc.read(img, words); self.assertEqual(g.lean, (0.0, 0.0)); self.assertFalse(g.paper)
+
+    def test_the_frame_of_a_title_is_not_the_edge_of_the_paper(self):
+        g = self.on_paper(self.PLATE[:2], (0, 200), (0, 30), title=True); self.assertLess(g.box[2], 1160)
+
+    def test_curves_no_thicker_than_the_paper_are_refused(self):
+        img, words = paper(self.PLATE, (0, 200), (0, 30), thick=1)
+        with self.assertRaisesRegex(sc.Refuse, 'squared paper'): sc.read(img, words)
 
     def test_coloured_lines_that_cross(self): self.read([lambda x: x, lambda x: 10 - x, lambda x: 5 + 3 * math.sin(x)], (0, 10), (0, 10), colors=['red', 'blue', (200, 200, 0)])
 
