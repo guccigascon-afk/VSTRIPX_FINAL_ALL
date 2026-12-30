@@ -25,10 +25,12 @@ def main():
             src = os.path.join(td, 'source'); shutil.copytree(os.path.join(BASE, 'source'), src)
             ng = 2 if 'two' in tag else 1
             groups = ', '.join(f'"P{i + 1}"' for i in range(ng))
-            open(os.path.join(src, 'zz_dk.h'), 'w').write(f'inline const char* potGroups[] = {{{groups}}};\ninline const char* configNames[] = {{"A"}};\n'
-                                                        f'inline const gmkdk::Config cfg_A = {{"A", 1, 1, 1,\n  {{}}, {ng},\n  {tail}\n')
+            with open(os.path.join(src, 'zz_dk.h'), 'w') as f:
+                f.write(f'inline const char* potGroups[] = {{{groups}}};\ninline const char* configNames[] = {{"A"}};\n'
+                        f'inline const gmkdk::Config cfg_A = {{"A", 1, 1, 1,\n  {{}}, {ng},\n  {tail}\n')
             bridge_controls(src, 'zz')
-            p = open(os.path.join(src, 'Params.h')).read()
+            with open(os.path.join(src, 'Params.h')) as f:
+                p = f.read()
             d = re.search(r'kDefault\[\]=\{([^}]*)\}', p).group(1).split(',')
             say(d[3] == want, f'{tag}: pot default {d[3]} (want {want})')
     m = _merge_cfgs_set('A=SW1=HI;B=SW1=LO,P1=0.2', 'P1=1,P2=0.5')

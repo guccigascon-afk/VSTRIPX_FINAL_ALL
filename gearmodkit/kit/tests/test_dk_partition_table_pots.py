@@ -166,7 +166,8 @@ int main() {
 def main():
     with tempfile.TemporaryDirectory(prefix='gmk_test_pt3_') as td:
         net = os.path.join(td, 't.net')
-        open(net, 'w', encoding='utf-8').write(NET)
+        with open(net, 'w', encoding='utf-8') as f:
+            f.write(NET)
         out = os.path.join(td, 'out')
         cmd = [
             sys.executable, '-I', GMK, 'dk', 'partition', net,
@@ -181,7 +182,8 @@ def main():
             sys.exit(f'FAIL dk partition rc={r.returncode}')
         drv = os.path.join(out, 'drv.cpp')
         exe = os.path.join(out, 'drv')
-        open(drv, 'w', encoding='utf-8').write(DRIVER)
+        with open(drv, 'w', encoding='utf-8') as f:
+            f.write(DRIVER)
         rc = subprocess.run(['g++', '-O2', '-std=c++17', '-Wall', '-Wextra', '-Werror', drv, '-o', exe], capture_output=True, text=True)
         if rc.returncode != 0:
             print(rc.stderr)

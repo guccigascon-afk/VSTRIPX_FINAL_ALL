@@ -43,7 +43,8 @@ def commands(cwd):
             for part in parts + [cur]:
                 m = re.match(r'([a-z][a-z0-9-]*)\b', part.strip())
                 if m: cmds.add(m.group(1))
-    src = open(GMK, encoding='utf-8').read()
+    with open(GMK, encoding='utf-8') as f:
+        src = f.read()
     cmds |= set(re.findall(r"'([a-z][a-z0-9-]*)': cmd_", src))        # dispatcher table: nothing may be forgotten by the usage text
     return sorted(cmds)
 
@@ -85,7 +86,8 @@ def main():
         # more than 60 nodes: 60 lines + the "(n more; --print X to select)" line
         n = 70
         txt = '# chain\n.section MAIN 1\n' + ''.join(f'R{i} R 1k 1=N{i} 2=N{i + 1}\n' for i in range(n)) + f'RT R 1k 1=N{n} 2=0V\n'
-        open(os.path.join(base, 'chain.net'), 'w').write(txt)
+        with open(os.path.join(base, 'chain.net'), 'w') as f:
+            f.write(txt)
         rc, o = run(['spice', 'op', 'chain.net', '--in', 'N0', '--gnd', '0V,GND'], base)
         nv = len(re.findall(r'(?im)^\s*v\(', o))
         chk('spice op 71 nodes: 60 node lines', rc == 0 and nv == 60, f'rc {rc} nodes {nv} {o[-200:]}')
