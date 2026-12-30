@@ -152,7 +152,8 @@ class TestSourcesShortQuote(unittest.TestCase):
             self.assertNotIn('NOT_FOUND', out, f'should not emit NOT_FOUND:\n{out}')
             log_path = os.path.join(proj, 'sources', 'search_log.tsv')
             if os.path.isfile(log_path):
-                rows = [l for l in open(log_path, encoding='utf-8').read().splitlines() if l.strip() and not l.startswith('#')]
+                with open(log_path, encoding='utf-8') as f:
+                    rows = [l for l in f.read().splitlines() if l.strip() and not l.startswith('#')]
                 self.assertEqual(rows, [], f'expected no logged rows, got: {rows}')
         finally:
             srv.shutdown()
