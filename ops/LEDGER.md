@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T22:10Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `ad637749d8a45be6d02da72d849a14781f568ed2` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T22:13Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `06258727856b575f93a3c3ff7647c99e8657372f` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -133,6 +133,7 @@
 | `#221` | `df3dc477` | docs(rd): add FINDINGS.md for vdlmu524_2koren T8/M4 pre-staging | Auto-synced on merge |
 | `#222` | `5827be64` | docs(ops): W25-OPS-SYNC sync CONTROL_TOWER, NEXT_AGENT_PROMPT, ZERO_DROP_MASTER_LEDGER to 793292dd (97 PRs) | Auto-synced on merge |
 | `#223` | `ad637749` | fix(dk/gate): seal dk_engine nodes, guard ac windings, tighten _validate_pluginval | Auto-synced on merge |
+| `#71` | `06258727` | feat(exam-1176): 1176LN release exam passed (Q8 live, ALL 6x, max CPU 80.4%, 0 exceptions) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
