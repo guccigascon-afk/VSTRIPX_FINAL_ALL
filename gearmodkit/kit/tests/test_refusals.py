@@ -38,10 +38,11 @@ def main():
         shutil.copyfile(os.path.join(BS, 'ce_bjt.net'), os.path.join(P, 'netlist', 'CE.net'))
         shutil.copyfile(os.path.join(BS, 'models.lib'), os.path.join(P, 'spice', 'models.lib'))
         shutil.copyfile(os.path.join(BS, 'sync_map.tsv'), os.path.join(P, 'sync_map.tsv'))
-        open(os.path.join(P, 'targets.tsv'), 'w', encoding='utf-8').write(
-            '# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n'
-            'T1\tfr_db\tholdout\tf=1000\t-20\t10.0\t1.0\tds_philips_bc550\tforum\ttest\n'
-        )
+        with open(os.path.join(P, 'targets.tsv'), 'w', encoding='utf-8') as f:
+            f.write(
+                '# id\tmetric\trole\tcond\tin_dbu\ttarget\ttol\tsrc_id\tgrade\tnote\n'
+                'T1\tfr_db\tholdout\tf=1000\t-20\t10.0\t1.0\tds_philips_bc550\tforum\ttest\n'
+            )
         r_fr = run_gmk(P, 'anchor', 'netlist/CE.net', '--targets', 'targets.tsv',
                        '--models', 'spice/models.lib', '--map', 'sync_map.tsv',
                        '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND')
@@ -76,7 +77,8 @@ def main():
                 if not os.path.isfile(cpu_f):
                     fails.append('os-pick --cpu-only did not write evidence/cpu_product.txt')
                 else:
-                    body = open(cpu_f, encoding='utf-8').read()
+                    with open(cpu_f, encoding='utf-8') as f:
+                        body = f.read()
                     if '2.00 FS (clip)' not in body or '15 kHz' not in body:
                         fails.append(f'cpu_product.txt missing clip or 15 kHz row:\n{body}')
                     if '# cmd:' not in body or 'os-pick --cpu-only --dsp' not in body:
@@ -109,18 +111,26 @@ def main():
         tdir = os.path.join(os.path.dirname(GMK), 'gmk')
         for fn in sorted(os.listdir(tdir)):
             if not fn.endswith('.py') or fn == 'selftest.py': continue
-            for m_ in _re.finditer(r'subprocess\.run\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)', open(os.path.join(tdir, fn), encoding='utf-8').read()):
+            with open(os.path.join(tdir, fn), encoding='utf-8') as f:
+                src_t = f.read()
+            for m_ in _re.finditer(r'subprocess\.run\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)', src_t):
                 if 'text=True' in m_.group(0) and 'encoding=' not in m_.group(0) and 'gmk' in m_.group(0).lower():
                     fails.append(f'{fn}: gmk pipe without encoding=: {m_.group(0)[:90]}')
         for b_ in ('VDL_COMP_DSP_Base_1_0_4', 'VDL_SAT_DSP_Base_1_0_0'):
-            if _re.search(r"'--parallel'\s*\]", open(os.path.join(ROOT_GMK, b_, 'run.py'), encoding='utf-8').read()): fails.append(f'{b_}/run.py: --parallel without a job count')
+            with open(os.path.join(ROOT_GMK, b_, 'run.py'), encoding='utf-8') as f:
+                run_py = f.read()
+            if _re.search(r"'--parallel'\s*\]", run_py): fails.append(f'{b_}/run.py: --parallel without a job count')
         # 4. 0.16.23 regressions: utf-8 spice.py write (Windows cp1252) & make_slim excludes SECONDARY_PROJECTS.md
-        sp_py = open(os.path.join(os.path.dirname(os.path.abspath(GMK)), 'gmk', 'spice.py'), encoding='utf-8').read()
+        with open(os.path.join(os.path.dirname(os.path.abspath(GMK)), 'gmk', 'spice.py'), encoding='utf-8') as f:
+            sp_py = f.read()
         if "open(p, 'w', encoding='utf-8')" not in sp_py:
             fails.append('spice.py missing utf-8 encoding on x.cir write')
         ms_py = os.path.join(os.path.dirname(os.path.abspath(GMK)), '..', '..', 'make_slim.py')
-        if os.path.isfile(ms_py) and 'docs/SECONDARY_PROJECTS.md' not in open(ms_py, encoding='utf-8').read():
-            fails.append('make_slim.py must exclude docs/SECONDARY_PROJECTS.md')
+        if os.path.isfile(ms_py):
+            with open(ms_py, encoding='utf-8') as f:
+                ms_txt = f.read()
+            if 'docs/SECONDARY_PROJECTS.md' not in ms_txt:
+                fails.append('make_slim.py must exclude docs/SECONDARY_PROJECTS.md')
     finally:
         shutil.rmtree(td, ignore_errors=True)
 

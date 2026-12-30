@@ -29,7 +29,9 @@ def main():
         dsp = os.path.join(td, 'dsp'); shutil.copytree(BASE, dsp)
         nl = [os.path.join(FX, 'ce_bjt.net'), '--models', os.path.join(FX, 'models.lib'), '--map', os.path.join(FX, 'sync_map.tsv'), '--in', 'IN', '--out', 'OUT', '--gnd', '0V,GND']
         r = run('dk', 'bridge', *nl, '--outdir', dsp, '--name', 'ce'); say(r.returncode == 0, 'bridge ' + r.stderr[-200:])
-        open(os.path.join(td, 'a.cpp'), 'w').write(CPP); exe = os.path.join(td, 'a')
+        with open(os.path.join(td, 'a.cpp'), 'w') as f:
+            f.write(CPP)
+        exe = os.path.join(td, 'a')
         g = subprocess.run(['g++', '-std=c++17', '-O2', '-I', os.path.join(dsp, 'source'), os.path.join(td, 'a.cpp'), '-o', exe], capture_output=True, text=True)
         o = subprocess.run([exe], capture_output=True, text=True).stdout.split() if g.returncode == 0 else []
         rows = [[float(x) for x in s.split(':')] for s in o]
@@ -44,7 +46,8 @@ def main():
         say(bool(rows) and len({r_[2] for r_ in rows}) == 1 and all(abs(r_[3] - r_[2]) <= 1 for r_ in rows), f'--os 2 latency = impulse peak at every rate: {[(r_[2], r_[3]) for r_ in rows]}')
         r = run('audit-4b', *nl, '--dsp', d2, '--levels', '-20', '--f', '1000', '--fs', '96000', '--sec', '0.1', '--allow-quiet')
         say(r.returncode == 0 and bool(re.search(r'^Null .*PASS', r.stdout, re.M)), '--os 2, one solve per host sample at 96 kHz, nulls the Oracle: ' + (re.findall(r'^Null .*', r.stdout, re.M) or [r.stderr[-200:]])[0][:60])
-        open(os.path.join(td, 'i.cpp'), 'w').write('#include "ce_dk.h"\n#include <cstdio>\nint main(){ gmkdk::Model m; m.prepare(*ce::configs[0],96000.0,nullptr); for(int i=0;i<9600;++i) m.process(0.1*std::sin(6.283185307179586*15000*i/96000.0)); std::printf("%g %ld",double(m.iters)/9600,m.fails); }')
+        with open(os.path.join(td, 'i.cpp'), 'w') as f:
+            f.write('#include "ce_dk.h"\n#include <cstdio>\nint main(){ gmkdk::Model m; m.prepare(*ce::configs[0],96000.0,nullptr); for(int i=0;i<9600;++i) m.process(0.1*std::sin(6.283185307179586*15000*i/96000.0)); std::printf("%g %ld",double(m.iters)/9600,m.fails); }')
         g = subprocess.run(['g++', '-std=c++17', '-O2', '-I', os.path.join(d2, 'source'), os.path.join(td, 'i.cpp'), '-o', exe], capture_output=True, text=True)
         it = subprocess.run([exe], capture_output=True, text=True).stdout.split() if g.returncode == 0 else ['99', '1']
         say(float(it[0]) < 1.8 and it[1] == '0', f'Newton iterations per sample, 15 kHz sine into a BJT stage at 96 kHz: {it[0]} (before 0.16.25: 2.34), fails {it[1]}')
@@ -56,11 +59,15 @@ def main():
         off = lambda c: abs(c) * np.sin(2 * math.pi * 15013 * t + np.angle(c)) - np.sin(2 * math.pi * 15013 * t); s15 = np.sin(2 * math.pi * 15013 * t)
         v = [nmr(s15, off(small), n)[0], nmr(s15, off(small), n, music=True)[0], nmr(s15, off(big), n, music=True)[0], nmr(s15, off(small) + tone, n, music=True)[0]]
         say(v[0] > 0 and v[1] < -20 and v[2] > 0 and v[3] > 10, f'os-pick NMR: -0.04 dB/-2.4 deg at 15 kHz {v[0]:.1f} -> {v[1]:.1f} dB (not heard, taken out); -0.5 dB stays {v[2]:.1f}; alias under the same offset stays {v[3]:.1f}')
-        open(os.path.join(td, 't.net'), 'w').write(TUBE); open(os.path.join(td, 'm.tsv'), 'w').write('BPLUS\t-\tt\tt\t250\n')
+        with open(os.path.join(td, 't.net'), 'w') as f:
+            f.write(TUBE)
+        with open(os.path.join(td, 'm.tsv'), 'w') as f:
+            f.write('BPLUS\t-\tt\tt\t250\n')
         card = '* gmk: UNVERIFIED src=test\n.MODEL 12AX7 TRIODE (MU=100 EX=1.5 KG1=1315.924 KP=679.774 KVB=25690.8{})\n'
         out = {}
         for tag, ex in (('no ISG', ''), ('ISG', ' ISG=2e-9 NG=1.8')):
-            open(os.path.join(td, 'm.lib'), 'w').write(card.format(ex))
+            with open(os.path.join(td, 'm.lib'), 'w') as f:
+                f.write(card.format(ex))
             for lev in ('-20', '10'):
                 out[tag, lev] = run('dk', 'thd', os.path.join(td, 't.net'), '--models', os.path.join(td, 'm.lib'), '--map', os.path.join(td, 'm.tsv'), '--in', 'IN', '--out', 'OUT', '--levels', lev).stdout
         w = {k: 'WARN tube grid driven positive' in v for k, v in out.items()}
