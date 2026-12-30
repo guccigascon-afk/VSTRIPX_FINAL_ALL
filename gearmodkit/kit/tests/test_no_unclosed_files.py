@@ -8,7 +8,9 @@ import tempfile
 import unittest
 import warnings
 
-TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
+KIT_DIR = Path(__file__).resolve().parents[1]
+RD_DIR = KIT_DIR.parent / "rd"
+TOOLS_DIR = KIT_DIR / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
@@ -59,6 +61,171 @@ def _find_bare_opens(path: Path) -> list[tuple[int, str]]:
         if id(node) not in managed_calls:
             bare.append((node.lineno, name))
     return sorted(bare)
+
+
+# Shrink-only ratchet baseline captured on 9caa6d9029dad1987f7bf50da6958bbd31738948.
+# Files NOT listed here must have strictly 0 bare open()/io.open() calls.
+# Files listed here may only stay at or decrease below their recorded cap.
+_LEGACY_BARE_OPEN_CAPS: dict[str, int] = {
+    "gearmodkit/kit/tests/s1_ready.py": 1,
+    "gearmodkit/kit/tests/spec/test_trust_attacks.py": 25,
+    "gearmodkit/kit/tests/test_anchor.py": 46,
+    "gearmodkit/kit/tests/test_anchor_signal_path.py": 12,
+    "gearmodkit/kit/tests/test_anchor_specs.py": 5,
+    "gearmodkit/kit/tests/test_angle_bracket_evidence.py": 3,
+    "gearmodkit/kit/tests/test_audit4b_config.py": 3,
+    "gearmodkit/kit/tests/test_audit4b_pot_probe.py": 2,
+    "gearmodkit/kit/tests/test_audit_band.py": 1,
+    "gearmodkit/kit/tests/test_audit_fixes.py": 25,
+    "gearmodkit/kit/tests/test_audit_indeterminate.py": 2,
+    "gearmodkit/kit/tests/test_audit_pot.py": 1,
+    "gearmodkit/kit/tests/test_bjt_be_breakdown.py": 7,
+    "gearmodkit/kit/tests/test_bjt_be_warn.py": 3,
+    "gearmodkit/kit/tests/test_blind_audit_holes.py": 1,
+    "gearmodkit/kit/tests/test_bom_parse.py": 7,
+    "gearmodkit/kit/tests/test_bridge_gate.py": 10,
+    "gearmodkit/kit/tests/test_bridge_pot_default.py": 2,
+    "gearmodkit/kit/tests/test_bridge_rates.py": 5,
+    "gearmodkit/kit/tests/test_card_12at7.py": 1,
+    "gearmodkit/kit/tests/test_card_12ax7.py": 3,
+    "gearmodkit/kit/tests/test_card_opamp_slew.py": 3,
+    "gearmodkit/kit/tests/test_card_opamps.py": 5,
+    "gearmodkit/kit/tests/test_card_vtl5c3.py": 4,
+    "gearmodkit/kit/tests/test_card_z5v1.py": 3,
+    "gearmodkit/kit/tests/test_chain_stage_ydc.py": 1,
+    "gearmodkit/kit/tests/test_cli_bad_input.py": 4,
+    "gearmodkit/kit/tests/test_coverage_matrix.py": 7,
+    "gearmodkit/kit/tests/test_curve_check_root.py": 5,
+    "gearmodkit/kit/tests/test_cut_loading_check.py": 1,
+    "gearmodkit/kit/tests/test_d1_verify_cpp_shipped.py": 32,
+    "gearmodkit/kit/tests/test_d2_manifest_copies.py": 1,
+    "gearmodkit/kit/tests/test_d5_audit4b_product_path.py": 14,
+    "gearmodkit/kit/tests/test_direct_coupled.py": 3,
+    "gearmodkit/kit/tests/test_dk_newton_zener.py": 3,
+    "gearmodkit/kit/tests/test_dk_op_nodes.py": 2,
+    "gearmodkit/kit/tests/test_dk_parallel_symmetry.py": 18,
+    "gearmodkit/kit/tests/test_dk_partition_table_pots.py": 2,
+    "gearmodkit/kit/tests/test_dk_regen.py": 5,
+    "gearmodkit/kit/tests/test_dk_rt_safety.py": 6,
+    "gearmodkit/kit/tests/test_dk_table.py": 5,
+    "gearmodkit/kit/tests/test_doctor_env.py": 5,
+    "gearmodkit/kit/tests/test_dsp_stamp.py": 41,
+    "gearmodkit/kit/tests/test_exam_rows.py": 3,
+    "gearmodkit/kit/tests/test_f1_friction.py": 4,
+    "gearmodkit/kit/tests/test_fence_parity.py": 2,
+    "gearmodkit/kit/tests/test_fit_curve_v2.py": 3,
+    "gearmodkit/kit/tests/test_fit_xfmr_fr.py": 5,
+    "gearmodkit/kit/tests/test_fit_xfmr_spec.py": 1,
+    "gearmodkit/kit/tests/test_freeze.py": 33,
+    "gearmodkit/kit/tests/test_freeze_accept_rc.py": 1,
+    "gearmodkit/kit/tests/test_friction_gates.py": 3,
+    "gearmodkit/kit/tests/test_gate_integrity.py": 11,
+    "gearmodkit/kit/tests/test_gmk_run.py": 1,
+    "gearmodkit/kit/tests/test_help_flags.py": 1,
+    "gearmodkit/kit/tests/test_hph_validator.py": 15,
+    "gearmodkit/kit/tests/test_inner_steps.py": 4,
+    "gearmodkit/kit/tests/test_kit_hardening_task2.py": 5,
+    "gearmodkit/kit/tests/test_linear_card_pole.py": 4,
+    "gearmodkit/kit/tests/test_lu_reuse.py": 4,
+    "gearmodkit/kit/tests/test_m2_audit4b_env.py": 9,
+    "gearmodkit/kit/tests/test_m2_block_table.py": 3,
+    "gearmodkit/kit/tests/test_m2_curve_pentode.py": 10,
+    "gearmodkit/kit/tests/test_m2_ospick_partition.py": 9,
+    "gearmodkit/kit/tests/test_m3a_dk_bridge.py": 16,
+    "gearmodkit/kit/tests/test_m3a_models_fit.py": 2,
+    "gearmodkit/kit/tests/test_m3b_arsenal_digitize.py": 2,
+    "gearmodkit/kit/tests/test_m3b_batroc_gmk.py": 4,
+    "gearmodkit/kit/tests/test_n3_cli_help.py": 2,
+    "gearmodkit/kit/tests/test_n5_gate_hardening.py": 3,
+    "gearmodkit/kit/tests/test_n7_oracle_os.py": 1,
+    "gearmodkit/kit/tests/test_newton_stuck_part.py": 3,
+    "gearmodkit/kit/tests/test_opamp_card_pole.py": 3,
+    "gearmodkit/kit/tests/test_opamp_recovery.py": 2,
+    "gearmodkit/kit/tests/test_opamp_slew.py": 6,
+    "gearmodkit/kit/tests/test_opamp_step_limit.py": 1,
+    "gearmodkit/kit/tests/test_ospick_config.py": 2,
+    "gearmodkit/kit/tests/test_ospick_rules.py": 2,
+    "gearmodkit/kit/tests/test_partition_hung_branch.py": 6,
+    "gearmodkit/kit/tests/test_partition_loaded_cut.py": 1,
+    "gearmodkit/kit/tests/test_pdf_curve.py": 4,
+    "gearmodkit/kit/tests/test_phase2_hil_partition.py": 8,
+    "gearmodkit/kit/tests/test_pr_b_fixes.py": 5,
+    "gearmodkit/kit/tests/test_probe_isolation.py": 1,
+    "gearmodkit/kit/tests/test_prune_signal_dead.py": 3,
+    "gearmodkit/kit/tests/test_read2.py": 18,
+    "gearmodkit/kit/tests/test_refusals.py": 6,
+    "gearmodkit/kit/tests/test_reg_adj.py": 3,
+    "gearmodkit/kit/tests/test_release_attacks.py": 73,
+    "gearmodkit/kit/tests/test_release_verdict.py": 1,
+    "gearmodkit/kit/tests/test_rt_mode_converges.py": 2,
+    "gearmodkit/kit/tests/test_s0_s1_hardening.py": 1,
+    "gearmodkit/kit/tests/test_s1_check.py": 17,
+    "gearmodkit/kit/tests/test_s1_evidence.py": 2,
+    "gearmodkit/kit/tests/test_schematic_gate.py": 6,
+    "gearmodkit/kit/tests/test_slim_portable.py": 7,
+    "gearmodkit/kit/tests/test_sources_browser.py": 8,
+    "gearmodkit/kit/tests/test_sources_connector.py": 9,
+    "gearmodkit/kit/tests/test_sources_fetch.py": 20,
+    "gearmodkit/kit/tests/test_sources_ledger.py": 3,
+    "gearmodkit/kit/tests/test_sources_plan.py": 13,
+    "gearmodkit/kit/tests/test_stage_hooks.py": 19,
+    "gearmodkit/kit/tests/test_study_telemetry.py": 4,
+    "gearmodkit/kit/tests/test_table_live_pots.py": 6,
+    "gearmodkit/kit/tests/test_table_vin_per_stage.py": 4,
+    "gearmodkit/kit/tests/test_tools_lookup.py": 2,
+    "gearmodkit/kit/tests/test_tube_eval_il.py": 1,
+    "gearmodkit/kit/tests/test_tube_grid.py": 8,
+    "gearmodkit/kit/tests/test_tube_grid_current.py": 11,
+    "gearmodkit/kit/tests/test_v0153.py": 23,
+    "gearmodkit/kit/tests/test_vdl_base_resolve.py": 1,
+    "gearmodkit/kit/tests/test_verify_cpp_gate_header.py": 6,
+    "gearmodkit/kit/tests/test_verify_cpp_multifreq.py": 3,
+    "gearmodkit/kit/tests/test_verify_cpp_partitioned.py": 8,
+    "gearmodkit/kit/tests/test_w8_v4_fixes.py": 4,
+    "gearmodkit/kit/tests/test_win_encoding.py": 1,
+    "gearmodkit/kit/tests/test_win_utf16_evidence.py": 2,
+    "gearmodkit/kit/tests/test_zener_forward_leak.py": 2,
+    "gearmodkit/kit/tests/test_zener_knee.py": 4,
+    "gearmodkit/kit/tools/audit_netlist.py": 1,
+    "gearmodkit/kit/tools/check_sync.py": 7,
+    "gearmodkit/kit/tools/extra/audit_mutate.py": 23,
+    "gearmodkit/kit/tools/extra/bridge_suite.py": 1,
+    "gearmodkit/kit/tools/extra/hph_check.py": 1,
+    "gearmodkit/kit/tools/extra/s1_check.py": 7,
+    "gearmodkit/kit/tools/gmk/dk/bridge.py": 4,
+    "gearmodkit/kit/tools/gmk/dk/cli.py": 9,
+    "gearmodkit/kit/tools/gmk/dk/emit.py": 2,
+    "gearmodkit/kit/tools/gmk/dk/partition.py": 8,
+    "gearmodkit/kit/tools/gmk/dk/regen.py": 5,
+    "gearmodkit/kit/tools/gmk/dk/xfmr_spec.py": 3,
+    "gearmodkit/kit/tools/gmk/selftest.py": 225,
+    "gearmodkit/kit/tools/gmk/sources.py": 44,
+}
+
+
+def _check_bare_open_ratchet(
+    root_dir: Path, caps: dict[str, int], key_prefix: str
+) -> list[str]:
+    """Scan all .py files under root_dir and return ratchet violations."""
+    violations: list[str] = []
+    for path in sorted(root_dir.rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        hits = _find_bare_opens(path)
+        if not hits:
+            continue
+        key = f"{key_prefix}{path.relative_to(root_dir).as_posix()}"
+        cap = caps.get(key, 0)
+        if len(hits) > cap:
+            if key in caps:
+                violations.append(
+                    f"{key}: {len(hits)} bare open() call(s) exceeds legacy cap {cap}: {hits}"
+                )
+            else:
+                violations.append(
+                    f"{key}: {len(hits)} bare open() call(s) (not in legacy caps, cap 0): {hits}"
+                )
+    return violations
 
 
 class TestNoUnclosedFiles(unittest.TestCase):
@@ -244,6 +411,73 @@ class TestNoUnclosedFiles(unittest.TestCase):
                 [],
                 f"Unexpected ResourceWarning(s): {[str(w.message) for w in rw]}",
             )
+
+
+    def test_bare_open_ratchet_in_kit(self) -> None:
+        violations = _check_bare_open_ratchet(
+            KIT_DIR, _LEGACY_BARE_OPEN_CAPS, "gearmodkit/kit/"
+        )
+        self.assertEqual(
+            violations,
+            [],
+            "Bare open()/io.open() ratchet violation(s) in gearmodkit/kit/:\n"
+            + "\n".join(violations),
+        )
+
+    def test_no_bare_open_in_rd(self) -> None:
+        if not RD_DIR.is_dir():
+            self.skipTest("gearmodkit/rd directory not present (slim package)")
+        violations = _check_bare_open_ratchet(RD_DIR, {}, "gearmodkit/rd/")
+        self.assertEqual(
+            violations,
+            [],
+            "Bare open()/io.open() violation(s) in gearmodkit/rd/:\n"
+            + "\n".join(violations),
+        )
+
+    def test_ratchet_catches_new_bare_open_in_clean_file(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "new_mod.py").write_text(
+                "def f(p):\n    return open(p).read()\n",
+                encoding="utf-8",
+            )
+            violations = _check_bare_open_ratchet(root, {}, "gearmodkit/kit/")
+            self.assertEqual(len(violations), 1)
+            self.assertIn("new_mod.py", violations[0])
+            self.assertIn("cap 0", violations[0])
+
+    def test_ratchet_catches_exceeding_legacy_cap(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "legacy.py").write_text(
+                "a = open('1')\nb = open('2')\n",
+                encoding="utf-8",
+            )
+            # count <= cap passes
+            self.assertEqual(
+                _check_bare_open_ratchet(
+                    root, {"gearmodkit/kit/legacy.py": 2}, "gearmodkit/kit/"
+                ),
+                [],
+            )
+            # count > cap fails
+            violations = _check_bare_open_ratchet(
+                root, {"gearmodkit/kit/legacy.py": 1}, "gearmodkit/kit/"
+            )
+            self.assertEqual(len(violations), 1)
+            self.assertIn("exceeds legacy cap 1", violations[0])
+
+    def test_ratchet_catches_bare_io_open(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "io_mod.py").write_text(
+                "import io\ndef f(p):\n    return io.open(p).read()\n",
+                encoding="utf-8",
+            )
+            violations = _check_bare_open_ratchet(root, {}, "gearmodkit/rd/")
+            self.assertEqual(len(violations), 1)
+            self.assertIn("io.open", violations[0])
 
 
 if __name__ == "__main__":
