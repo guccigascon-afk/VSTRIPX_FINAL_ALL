@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T00:41Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `7c304c4ac526efa62741d7a3be4130281fbf491a` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T00:43Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `1f236410b329386814eefa3106ad74ee3ecaf25d` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -80,6 +80,7 @@
 | `#166` | `45c2416d` | fix(dk-rt): a refused sample no longer moves device memory (AG-P3) | Auto-synced on merge |
 | `#168` | `9c39489c` | fix(kit/sources): close 35 bare open() handles + ResourceWarning hygiene test (W15-T3) | Auto-synced on merge |
 | `#169` | `4d28cbc4` | test(kit): extend AST contract & bare-open ratchet gates to kit/ + rd/ (W16-T2) | Auto-synced on merge |
+| `#171` | `1f236410` | fix(kit/tests): close 50 bare open() handles in sources & arsenal tests (W16-T1a) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
