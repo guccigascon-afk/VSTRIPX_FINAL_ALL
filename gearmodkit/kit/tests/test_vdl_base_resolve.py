@@ -20,7 +20,9 @@ def make_base(td, name, *drop):
         if d not in drop:
             os.makedirs(os.path.join(base, d))
     for f in ('callback_rt.cpp', 'rt_guard.h', 'knob_check.h'):
-        if 'tests' not in drop and f not in drop: open(os.path.join(base, 'tests', f), 'w').close()
+        if 'tests' not in drop and f not in drop:
+            with open(os.path.join(base, 'tests', f), 'w'):
+                pass
     os.makedirs(base, exist_ok=True)
     return base
 

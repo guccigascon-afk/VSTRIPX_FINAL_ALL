@@ -10,10 +10,15 @@ def need(name, cond, out=""):
 
 def proj(n, table):
     P = os.path.join(td, n); os.makedirs(P); run(P, "init", P, "--name", "T", "--code", "T01")
-    open(os.path.join(P, "netlist", "T.net"), "w").write(".section MAIN 1\nRIN R 1M 1=IN 2=0V\nC_LPF C 680p 1=IN 2=N1\nR_L1 R 182 1=N1 2=0V\nP1 POT 10k 1=IN 2=N1 W=N1\n")
+    with open(os.path.join(P, "netlist", "T.net"), "w") as f:
+        f.write(".section MAIN 1\nRIN R 1M 1=IN 2=0V\nC_LPF C 680p 1=IN 2=N1\nR_L1 R 182 1=N1 2=0V\nP1 POT 10k 1=IN 2=N1 W=N1\n")
     run(P, "lock", "netlist/T.net", "--root", ".")
-    d = os.path.join(P, "DECISIONS.md"); t = open(d, encoding="utf8").read()
-    i = t.index("\n## CPU"); open(d, "w", encoding="utf8").write(t[:i].rstrip("\n") + "\n\n### R1 · test block\n\n" + table + "\n" + t[i:])
+    d = os.path.join(P, "DECISIONS.md")
+    with open(d, encoding="utf8") as f:
+        t = f.read()
+    i = t.index("\n## CPU")
+    with open(d, "w", encoding="utf8") as f:
+        f.write(t[:i].rstrip("\n") + "\n\n### R1 · test block\n\n" + table + "\n" + t[i:])
     return P
 
 def bt(P):

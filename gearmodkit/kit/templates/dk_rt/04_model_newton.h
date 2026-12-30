@@ -1253,7 +1253,12 @@
             }
         }
         if constexpr (N >= 9 && N <= 16) {
-            if (hasAvx2) { refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); luValid = true; return; }
+            if (hasAvx2) {
+                if (!ordOk || !refreshOrdered_avx2<N>(KmP, Jp, blk.data(), bsz.data(), ordPos, JluCol, invd.data())) {
+                    refreshKmJiColAvx2<N>(KmT, Jp, blk.data(), bsz.data(), JluCol, jpiv.data(), invd.data()); setOrder();
+                }
+                luValid = true; return;
+            }
         }
 #endif
         if constexpr (N >= 3 && N <= 12) { refreshSmall<N>(Kp, Jp, Jm, std::make_integer_sequence<int, N>{}, std::make_integer_sequence<int, N * N>{}); luValid = true; return; }

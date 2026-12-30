@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T06:08Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `3bc71968b1fc5e0eac306481681b26a375ed6d88` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T08:39Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `56c14fe82f409438b91011ced4b8ef3f7229de90` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -108,6 +108,16 @@
 | `#192` | `38232c7f` | dk: one temperature for the whole circuit (AG-P4) | Auto-synced on merge |
 | `#194` | `2c6f86c0` | fix(kit/tests): W20-T1b eliminate 27 bare open() across 5 test files | Auto-synced on merge |
 | `#196` | `3bc71968` | fix(kit/tests): W20-T1d eliminate 28 bare open() across 7 test files | Auto-synced on merge |
+| `#201` | `8ff3db9c` | fix(tests): W21-T1d open() hygiene (partition, rt, n3, fence, probe, misc 11 files) | Auto-synced on merge |
+| `#197` | `eb4fe103` | feat(kit/models): promote VDLMU524 vari-mu 2-Koren push-pull macro-model (AG-D5) | Auto-synced on merge |
+| `#199` | `9b3a2f38` | fix(tests): close bare open() handles in newton/exam/friction/n5/angle/12ax7 tests (W21-T1b) | Auto-synced on merge |
+| `#200` | `a1e680f6` | fix(tests): close bare open() handles in prune/vcpp/dc/bjt/slew/zener/m2/reg tests (W21-T1c) | Auto-synced on merge |
+| `#202` | `45c30dc7` | fix(kit): refuse a PENTODE whose suppressor grid g3 is not at the cathode | Auto-synced on merge |
+| `#203` | `7c60ba39` | dk: LU of 9 to 16 ports keeps the pivot order of the last full one | Auto-synced on merge |
+| `#198` | `18b0e6af` | fix(tests): close bare open() handles in fitv2/opamp/z5v1 tests (W21-T1a) | Auto-synced on merge |
+| `#204` | `aead65de` | fix(tests): W22-T1b open() hygiene (s1_evidence, ospick_rules, release_verdict, d2_manifest_copies) | Auto-synced on merge |
+| `#205` | `b8e21173` | fix(tests): W22-T1d open() hygiene (win, 12at7, partition, chain, vdl, tube, probe, n7, help) | Auto-synced on merge |
+| `#206` | `56c14fe8` | fix(tests): W22-T1c open() hygiene (xfmr, blind, s0s1, gmk_run, freeze, step_limit, cut_loading) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**

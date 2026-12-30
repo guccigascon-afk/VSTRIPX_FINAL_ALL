@@ -11,14 +11,20 @@ def chk(n, ok):
     if not ok: fails.append(n)
 t = tempfile.mkdtemp()
 def mk(name, text, enc):
-    p = os.path.join(t, name); open(p, 'wb').write(text.replace('\n', '\r\n').encode(enc)); return p
+    p = os.path.join(t, name)
+    with open(p, 'wb') as f:
+        f.write(text.replace('\n', '\r\n').encode(enc))
+    return p
 ENCS = (('utf-16 (LE+BOM, PowerShell 5.1 >)', 'utf-16'), ('utf-16-be + BOM', None), ('utf-8-sig', 'utf-8-sig'))
 def enc_bytes(text, kind):
     if kind == 'utf-16-be + BOM': return b'\xfe\xff' + text.encode('utf-16-be')
     return text.encode(dict(ENCS)[kind])
 for kind, _ in ENCS:
     def mkp(name, text):
-        p = os.path.join(t, name); open(p, 'wb').write(enc_bytes(text.replace('\n', '\r\n'), kind)); return p
+        p = os.path.join(t, name)
+        with open(p, 'wb') as f:
+            f.write(enc_bytes(text.replace('\n', '\r\n'), kind))
+        return p
     chk(f'{kind}: `=> FAIL` bi bat', len(gm.release_verdict_bad(mkp('verify_cpp_f.txt', 'MAIN : null -50 dB\n=> FAIL (1)\n'), '')) == 1)
     chk(f'{kind}: `rc=1` bi bat', len(gm.release_verdict_bad(mkp('verify_cpp_r.txt', 'compile : PASS\nrc=1\n'), '')) == 1)
     chk(f'{kind}: file sach van PASS', gm.release_verdict_bad(mkp('audit4b_ok.txt', '=> B\u1ece QUA\n=> PASS\n'), '') == [])

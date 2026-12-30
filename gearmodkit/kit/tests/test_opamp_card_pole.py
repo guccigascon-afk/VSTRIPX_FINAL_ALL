@@ -33,7 +33,9 @@ NG = bool(ngspice_bin())
 def netlist(card): return (SINGLE if card in OPAMP1 else NET).format(card)
 
 
-def csv(path): return np.array([[float(x) for x in l.split(',')] for l in open(path, encoding='utf-8') if re.match(r'^-?\d', l)])
+def csv(path):
+    with open(path, encoding='utf-8') as f:
+        return np.array([[float(x) for x in l.split(',')] for l in f if re.match(r'^-?\d', l)])
 
 
 class OpampCardPole(unittest.TestCase):
@@ -42,7 +44,10 @@ class OpampCardPole(unittest.TestCase):
         self.map = self.put('m.tsv', RAILS)
 
     def put(self, name, text):
-        p = os.path.join(self.td, name); open(p, 'w', encoding='utf-8').write(text); return p
+        p = os.path.join(self.td, name)
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return p
 
     def gmk(self, *a):
         r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, *a], capture_output=True, text=True, encoding='utf-8', cwd=self.td, timeout=100)
@@ -127,7 +132,8 @@ class OpampCardPole(unittest.TestCase):
     def test_cpp_has_card_pole(self):
         net = self.put('c.net', NET.format('NE5532')); out = os.path.join(self.td, 'dsp')
         o = self.gmk('dk', 'verify-cpp', net, '--models', LIB, '--map', self.map, '--gnd', '0V,GND', '--in', 'IN', '--out', 'ONI', '--level', '-42', '--config', 'MAIN=', '--outdir', out)
-        h = open(os.path.join(out, 'gear_dk.h'), encoding='utf-8').read()
+        with open(os.path.join(out, 'gear_dk.h'), encoding='utf-8') as f:
+            h = f.read()
         self.assertIn(repr(1e5 / (2 * math.pi * 12e6)), h); self.assertNotIn(repr(A0 / (2 * math.pi * GBW)), h)
         if o is None: print('NOT RUN: no C++ compiler, the null of the C++ core with Python (the emitted header is checked)'); self.skipTest('NOT RUN: no C++ compiler')
         nulls = [float(x) for x in re.findall(r'\bnull (-\d+\.\d+) dB', o)]

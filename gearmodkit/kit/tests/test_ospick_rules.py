@@ -145,7 +145,8 @@ def main():
     # T1.5(i) behavioral RED->GREEN: oracle_runs must include (sig_idx, level, sample_idx, failed_count) when Oracle fails
     try:
         def _mock_emit(_gmk, _net, _opt, d, **_k):
-            open(os.path.join(d, 'orc_dk.h'), 'w', encoding='utf-8').write('// nl ports 2\n')
+            with open(os.path.join(d, 'orc_dk.h'), 'w', encoding='utf-8') as _fh:
+                _fh.write('// nl ports 2\n')
             return subprocess.CompletedProcess([], 0, '', '')
         def _mock_run(_cmd, **_kw):
             return subprocess.CompletedProcess(_cmd, 0, '3\n', 'sig_idx=1 sample_idx=42 failed_count=3\n')
@@ -178,7 +179,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='gmk_h2_cpu_') as td_cpu:
         src_dir = os.path.join(td_cpu, 'source')
         os.makedirs(src_dir)
-        open(os.path.join(src_dir, 'CompModel.h'), 'w', encoding='utf-8').write('// GMK_DK_BRIDGE\n')
+        with open(os.path.join(src_dir, 'CompModel.h'), 'w', encoding='utf-8') as _fh:
+            _fh.write('// GMK_DK_BRIDGE\n')
         raised_se = False
         se_code = None
         with mock.patch.object(_osp, 'build_cpp', return_value=(1, 'compiler error: fatal', 'g++')):

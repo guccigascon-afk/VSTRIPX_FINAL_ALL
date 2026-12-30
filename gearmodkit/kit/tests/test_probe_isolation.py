@@ -24,7 +24,8 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='gmk_probe_iso_') as td:
         net = os.path.join(td, 'div.net')
-        open(net, 'w', encoding='utf-8').write(NET)
+        with open(net, 'w', encoding='utf-8') as _f:
+            _f.write(NET)
         outs = {}
         defs = {}
         u_syms = []

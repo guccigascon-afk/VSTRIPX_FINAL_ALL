@@ -59,7 +59,8 @@ def main():
     try:
         tkit, tgmk = make_temp_kit(td)
         canon_path = os.path.join(tkit, 'templates', 'gmk_dk_runtime.h')
-        canon_text = open(canon_path, encoding='utf-8').read()
+        with open(canon_path, encoding='utf-8') as _f:
+            canon_text = _f.read()
         stale_text = '// stale copy\n' + canon_text
 
         scan = os.path.join(td, 'scan')

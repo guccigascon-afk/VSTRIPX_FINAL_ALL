@@ -28,7 +28,12 @@ def run(args, cwd=None):
 def build(td, tag, net_text):
     d = os.path.join(td, tag); os.makedirs(d)
     net, models, mp, out = (os.path.join(d, n) for n in ('c.net', 'models.lib', 'map.tsv', 'out'))
-    open(net, 'w', encoding='utf-8').write(net_text); open(models, 'w', encoding='utf-8').write(MODELS); open(mp, 'w', encoding='utf-8').write(MAP)
+    with open(net, 'w', encoding='utf-8') as f:
+        f.write(net_text)
+    with open(models, 'w', encoding='utf-8') as f:
+        f.write(MODELS)
+    with open(mp, 'w', encoding='utf-8') as f:
+        f.write(MAP)
     common = ['--models', models, '--map', mp, '--in', 'IN', '--out', 'OUT', '--gnd', '0V', '--config', 'MAIN=', '--name', 'syn']
     r = run(['dk', 'partition', net, '--cut', 'MID', '--cut-check', 'off', '--os', '2', '--outdir', out] + common)
     assert r.returncode == 0, f'partition {tag} failed:\n{r.stdout}\n{r.stderr}'
