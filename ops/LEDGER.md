@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2026-12-30T17:36Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `df3dc47754c07a9861528d88ef3cb3f783247040` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `5827be641049d841336d3ae34742b30336a1f841` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -131,6 +131,7 @@
 | `#220` | `7c4232cb` | feat(dk): A5 — sensitivity.py, which nonlinear parts the output needs | Auto-synced on merge |
 | `#219` | `f9d7f775` | dk: Newton loop of 9 to 16 ports in AVX2, about 0.57x the time (1176LN) | Auto-synced on merge |
 | `#221` | `df3dc477` | docs(rd): add FINDINGS.md for vdlmu524_2koren T8/M4 pre-staging | Auto-synced on merge |
+| `#222` | `5827be64` | docs(ops): W25-OPS-SYNC sync CONTROL_TOWER, NEXT_AGENT_PROMPT, ZERO_DROP_MASTER_LEDGER to 793292dd (97 PRs) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
