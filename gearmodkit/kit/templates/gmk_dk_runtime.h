@@ -4375,6 +4375,10 @@ private:
         for (int r = 0; r < 16; ++r) { if (r >= n) S.at[r] = r; S.E[S.at[r] * 16 + r] = 1.0; }         // rows past n read zero ports, their columns are the identity
         for (int r = 0; r < n; ++r) for (int l = 0; l < n; ++l) KmP[l * 16 + r] = K_[S.at[r] * n + l];
         for (int r = 0; r < n; ++r) ordPos[S.at[r]] = r;                      // one order for both solvers: refreshOrdered_avx2 may use it, but an LU made with another one is void
+        for (int f = 0; f < S.D.nf; ++f) {                                     // channel curvature in volts: i'' = 2 beta through the port impedances of this Km, 4 at least
+            const int k = S.D.fk[f]; const double z = std::max(std::max(std::fabs(K_[k * n + k]), std::fabs(K_[k * n + k + 1])), std::max(std::fabs(K_[(k + 1) * n + k]), std::fabs(K_[(k + 1) * n + k + 1])));
+            S.cvR[k] = S.cvR[k + 1] = std::max(4.0, 2.0 * S.D.beta[f] * z);
+        }
         S.ordered = ordOk = true; luValid = jfOk = wiOk = false;
     }
     // One sample: S.pin, S.vo (last solution), S.vx (first guess: extrapolation) -> S.v, S.i. dp: change of the port sources, or null.

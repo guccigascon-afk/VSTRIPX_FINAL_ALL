@@ -3,6 +3,7 @@
 
 Circuits made here: a feedback amplifier with 3 to 5 transistors (NPN, PNP, one with base-emitter breakdown), 1 or 2 JFETs, 1 or 2 diodes, a pot; one of 16 diodes, one of 8 transistors, one of 5 JFETs.
 - one more Newton step from an accepted sample, with the scalar device code, moves no port by 6e-7 V
+- the same within 3e-7 V for 5 stiff JFETs whose channels change region during a step (6e-7 V with a fixed channel curvature)
 - null <= -120 dB from 1 mV to 20 V, 100 Hz to 15 kHz and noise; the fast solver takes the samples and rarely gives one back; same against a -DGMK_KMT_OFF build
 - moving pots, stereo, a copied Model, another circuit in the same Model, NaN and 1e30 V, the same bits after a reset, no allocation
 - device constants of the fast solver poisoned with NaN: that sample goes to solvePorts(), nothing is heard
@@ -28,7 +29,7 @@ G = '* gmk: UNVERIFIED src=t\n'
 BJT = 'BF=200 BR=4 NF=1.01 NR=1.02 VAF=70 VAR=20 IKF=0.08 IKR=0.1 ISE=2e-15 NE=1.5 ISC=1e-14 NC=1.6'
 LIB = ''.join(f'{G}.MODEL {c}\n' for c in (
     'DX D (IS=2.5n N=1.75)', 'DB D (IS=2.5n N=1.75 BV=6 IBV=1m NBV=2)', f'QN NPN (IS=1e-14 {BJT})', f'QP PNP (IS=2e-14 {BJT})', f'QB NPN (IS=1e-14 {BJT} VBBE=6 NBBE=1.5 IBBE=1e-5)',
-    f'QK NPN (IS=1e-14 {BJT} NKF=0.4)', 'JX NJF (VTO=-1.5 BETA=1m LAMBDA=0.02 IS=1e-14)'))
+    f'QK NPN (IS=1e-14 {BJT} NKF=0.4)', 'JX NJF (VTO=-1.5 BETA=1m LAMBDA=0.02 IS=1e-14)', 'JB NJF (VTO=-1.5 BETA=20m LAMBDA=0.02 IS=1e-14)'))
 
 
 def amp(nq, nj, nd, q2='QN', d1='DX'):
@@ -71,8 +72,10 @@ def shunts(n):                                                                 #
 
 
 NETS = {'g9': amp(3, 1, 1), 'g10': amp(3, 1, 2), 'g11': amp(4, 1, 1), 'g12': amp(4, 1, 2), 'g13': amp(4, 2, 1), 'g14': amp(5, 1, 2), 'g15': amp(5, 2, 1), 'g16': amp(5, 2, 2),
-        'd16': diodes(16), 'q16': followers(8), 'j10': shunts(5), 'xd': amp(3, 1, 1, d1='DB'), 'xq': amp(3, 1, 1, q2='QK')}
-PORTS = {'g9': 9, 'g10': 10, 'g11': 11, 'g12': 12, 'g13': 13, 'g14': 14, 'g15': 15, 'g16': 16, 'd16': 16, 'q16': 16, 'j10': 10, 'xd': 9, 'xq': 9}
+        'd16': diodes(16), 'q16': followers(8), 'j10': shunts(5), 'xd': amp(3, 1, 1, d1='DB'), 'xq': amp(3, 1, 1, q2='QK'), 'b10': shunts(5).replace('NJF JX', 'NJF JB')}
+PORTS = {'g9': 9, 'g10': 10, 'g11': 11, 'g12': 12, 'g13': 13, 'g14': 14, 'g15': 15, 'g16': 16, 'd16': 16, 'q16': 16, 'j10': 10, 'xd': 9, 'xq': 9, 'b10': 10}
+
+LIMIT = dict.fromkeys(NETS, -120.0); LIMIT['b10'] = -110.0                     # its channels short 99 % of the signal to ground: the same volts of error, a small output
 
 HARNESS = r'''
 #include <algorithm>
@@ -155,6 +158,8 @@ int main(int, char** argv) {
             const auto x = wave(s, kN); F.resetToDC(); O.resetToDC(); const auto y = play(F, x), z = play(O, x); null = std::max(null, db(y, z)); samples += kN;
             std::fwrite(y.data(), sizeof(double), y.size(), o); F.resetToDC(); reset &= play(F, x) == y; if (on) { F.resetToDC(); miss = std::max(miss, law(F, x)); }
         }
+        double edge = 0;
+        if (on) { Model E; E.prepare(*k.c, kFs, nullptr); double p[8]; for (double& q : p) q = 0.9; E.setPotsRt(p); for (const auto& s : {Sig{1000, 0.05}, Sig{5000, 1}, Sig{15000, 2}, Sig{15000, 8}, Sig{0, 1}, Sig{0, 5}}) { E.resetToDC(); edge = std::max(edge, law(E, wave(s, kN))); } }
         solved = F.vec.solved; back = F.vec.fallbacks; const long fails = F.fails + O.fails, usedO = O.vec.solved;
         const auto a = wave({5000, 3}, kN), b = wave({0, 1}, kN, 7);
         F.setRtMode(true); O.setRtMode(true); F.resetToDC(); O.resetToDC(); pot = db(play(F, a, true), play(O, a, true)); pot = std::max(pot, db(play(F, b, true), play(O, b, true)));
@@ -180,8 +185,8 @@ int main(int, char** argv) {
             late = db(y, z); clean = db(y, q);
         }
         if (on) { const auto x = wave({15000, 1}, kN); double n = 1e9, q = 1e9; for (int t = 0; t < 7; ++t) { F.resetToDC(); O.resetToDC(); const double t0 = cpu(); play(F, x); const double t1 = cpu(); play(O, x); const double t2 = cpu(); n = std::min(n, t1 - t0); q = std::min(q, t2 - t1); } tNew += n; tOld += q; }
-        std::printf("%s nv=%d on=%d null=%.1f miss=%.2g pots=%.1f stereo=%.1f poison=%.1f late=%.1f clean=%.1f reset=%d copy=%d reuse=%d samples=%ld solved=%ld back=%ld missed=%ld fails=%ld old=%ld\n",
-                    k.name, F.nv, int(on), null, miss, pot, st, poison, late, clean, int(reset), int(copy), int(reuse), samples * 3, solved, back, asked, fails, usedO);
+        std::printf("%s nv=%d on=%d null=%.1f miss=%.2g edge=%.2g pots=%.1f stereo=%.1f poison=%.1f late=%.1f clean=%.1f reset=%d copy=%d reuse=%d samples=%ld solved=%ld back=%ld missed=%ld fails=%ld old=%ld\n",
+                    k.name, F.nv, int(on), null, miss, edge, pot, st, poison, late, clean, int(reset), int(copy), int(reuse), samples * 3, solved, back, asked, fails, usedO);
     }
     std::fclose(o); std::printf("allocs %ld speed %.4f\n", allocs, tOld / tNew);
 }
@@ -247,13 +252,14 @@ class VecNewton(unittest.TestCase):
         for k, r in self.circuits(False):
             with self.subTest(k):
                 for q in ('null', 'pots', 'stereo'):
-                    self.assertLess(float(r[q]), -120.0, q)
+                    self.assertLess(float(r[q]), LIMIT[k], q)
                 self.assertEqual(int(r['fails']), 0)
 
     def test_the_stop_test_keeps_its_promise(self):
         for k, r in self.circuits():
             with self.subTest(k):
                 self.assertLess(float(r['miss']), 6e-7, 'volts still off the solution; kStepTol is 1e-7')
+                self.assertLess(float(r['edge']), 3e-7, 'pots at 0.9: a JFET left its region in the last step, or its curvature is set too low')
 
     def test_it_is_used(self):
         for k, r in self.circuits():
@@ -272,7 +278,7 @@ class VecNewton(unittest.TestCase):
         for k, r in self.circuits(False):
             with self.subTest(k):
                 self.assertEqual((r['reset'], r['copy'], r['reuse']), ('1', '1', '1'), 'bits after a reset / of a copy / after another circuit in the same Model')
-                self.assertLess(float(r['late']), -120.0)
+                self.assertLess(float(r['late']), LIMIT[k])
                 self.assertLess(float(r['clean']), -60.0, 'not recovered from NaN and absurd samples')
 
     def test_fallback(self):
