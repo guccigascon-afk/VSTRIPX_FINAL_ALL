@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T01:07Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `08f13faaf987969bc1fd6eb802d8a71ffcd4c9cb` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T01:22Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `73929413c1ab2f5a2e7e0a4b8fe3aea0ff84a16b` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -84,6 +84,7 @@
 | `#172` | `84c73f7b` | fix(kit/tests): close 118 bare open() handles in gate & audit tests (W16-T1b) | Auto-synced on merge |
 | `#170` | `20405832` | feat(kit/models): promote SSL G-Bus closed-loop behavioral macro-model (AG-D1) | Auto-synced on merge |
 | `#173` | `08f13faa` | dk: Chan hysteresis core as device kind 12 (AG-P5) | Auto-synced on merge |
+| `#174` | `73929413` | feat(kit/templates): promote standalone RT-safe gmk_shared_os.h (AG-D2) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
