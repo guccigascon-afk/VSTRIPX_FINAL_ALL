@@ -390,6 +390,9 @@ public:
         return std::abs(h);
     }
 
+    // Largest input (V) the Newton solver takes, the limit of the tube kernel too. One rounding step of 1e9 is 1e-7, above the 1e-8 the residual must reach: from about 1e19 the
+    // residual of a diode clipper rounded to 0 far from any solution, that point was committed, and the circuit rang or was refused for ever after one such sample.
+    static constexpr double kMaxIn = 1e9;
     double processSample(double u) noexcept { return process(u); }
 
     double process(double u) noexcept {
@@ -425,6 +428,7 @@ public:
             fails = f; iters = it; if (stepIt > maxit) maxit = stepIt; ++samples;
             return x;
         }
+        if (!(std::fabs(u) < kMaxIn)) { ++samples; ++fails; return 0.0; }         // NaN, Inf or absurd: refused before the solver, state and solution stay
         if (linReady) {
             for (int i = 0; i < ns; ++i) ds[i] = s[i] - sdc[i];
             gemv(Av.data(), nv, ns, ds.data(), gtmp.data(), hasAvx2);
@@ -491,11 +495,21 @@ public:
             sOk &= std::isfinite(sn) && std::fabs(sn) < 1e7;
         }
         if (sOk) {
-            std::swap(s, s2); advanceDevices();
+            std::swap(s, s2); advanceDevices(); refusedRun = 0;
             return y;
         }
-        ++fails;
+        refuse();
         return 0.0;
+    }
+
+    // A refused sample keeps the last state. When that state itself drives the output over the ceiling (a 2.4e6 V sample left a capacitor charged: accepted, and the next output was
+    // over 1e6 V), every later sample is refused too, and the model was silent until somebody reset it. So many good inputs refused in a row: start again from DC.
+    static constexpr int kMaxRefused = 64;
+    int refusedRun = 0;
+    void refuse() noexcept {
+        ++fails;
+        if (++refusedRun < kMaxRefused) return;
+        const double ec = ecVal; resetStatesToDC(); ecVal = ec; refusedRun = 0;
     }
 
     long tubeKernelIters() const noexcept { long n = tkp.iters; for (const auto& st : subStages) n += st.tubeKernelIters(); return n; }      // 0 = the kernel never ran (CPU, circuit, no Highway headers)
@@ -520,7 +534,7 @@ public:
         }
         tkp.lastV(v.data(), two ? R.v.data() : v.data());
         const long it = tkp.iters - it0;
-        auto commit = [it](Model& m, bool ok, double& y) noexcept { ++m.samples; m.iters += it; m.maxit = std::max(m.maxit, it); if (ok) std::swap(m.s, m.s2); else { ++m.fails; y = 0.0; } };
+        auto commit = [it](Model& m, bool ok, double& y) noexcept { ++m.samples; m.iters += it; m.maxit = std::max(m.maxit, it); if (ok) { std::swap(m.s, m.s2); m.refusedRun = 0; } else { m.refuse(); y = 0.0; } };
         yL = x.yL; yR = x.yR; commit(*this, x.okL, yL); if (two) commit(R, x.okR, yR);
         return true;
 #else
@@ -535,8 +549,8 @@ public:
             const double yMax = ch.nv > 0 ? 1e6 : HUGE_VAL, sMax = ch.nv > 0 ? 1e7 : HUGE_VAL;     // same limits as mono: processFullNewton (nv > 0), isfinite only (nv == 0)
             bool ok = std::fabs(y) < yMax;                                                         // false for NaN and Inf too
             for (int i = 0; ok && i < ch.ns; ++i) ok = std::fabs(ch.s2[i]) < sMax;
-            if (ok) { std::swap(ch.s, ch.s2); ch.advanceDevices(); }
-            else { ++ch.fails; y = 0.0; }
+            if (ok) { std::swap(ch.s, ch.s2); ch.advanceDevices(); ch.refusedRun = 0; }
+            else { ch.refuse(); y = 0.0; }
         };
         if (tblOn && R.tblOn && c == R.c && tblK == R.tblK && tblR == R.tblR && tblN == R.tblN && ns == R.ns && tblN1 <= kMaxTblN1 && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && tblPotGrp == R.tblPotGrp) {
             tblProcessStereo(R, uL, uR, yL, yR); return;
@@ -570,6 +584,7 @@ public:
             yL = xL; yR = xR;
             return;
         }
+        if (!(std::fabs(uL) < kMaxIn && std::fabs(uR) < kMaxIn)) { yL = process(uL); yR = R.process(uR); return; }      // each channel decides for itself
         if (!hasEc && !R.hasEc && tkp.on && !linReady && !R.linReady && tubeStep(R, uL, uR, yL, yR)) return;
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
         if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || hasEc || R.hasEc || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
