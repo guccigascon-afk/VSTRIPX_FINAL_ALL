@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T11:39Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `10729e245ce956493b9a2b1ad1fea4df26fa3665` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-30T14:27Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `49aa2f0687809688beeccaa727fffcc6279d522f` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -123,6 +123,10 @@
 | `#210` | `a05fd6de` | dk: one absurd input sample no longer breaks a circuit for good (A2) | Auto-synced on merge |
 | `#209` | `7d8f525f` | kit: selftest and dk tools close every file, nine silent passes now fail (A3) | Auto-synced on merge |
 | `#212` | `10729e24` | chore(ops): sync CONTROL_TOWER.md and NEXT_AGENT_PROMPT.md to dd238b06 (W24-OPS-SYNC) | Auto-synced on merge |
+| `#215` | `c681c242` | fix(tests): W24-T1b tighten _LEGACY_BARE_OPEN_CAPS (10 -> 8, lock 0 bare open in kit/tests) | Auto-synced on merge |
+| `#211` | `63b4b87c` | dk bridge: --os 6, a 3x step after the runtime's 2x | Auto-synced on merge |
+| `#214` | `6fb625c1` | feat(kit/tools): promote portable DK runtime S1-S6 stress harness dk_stress (AG-D6) | Auto-synced on merge |
+| `#217` | `49aa2f06` | fix(kit/tools): W24-T1a close final 50 bare open() across 8 tools and tighten ratchet 8->0 | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**

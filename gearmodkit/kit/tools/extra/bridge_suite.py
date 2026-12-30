@@ -52,7 +52,7 @@ def main(a):
         else: bad += 1
         cpu = '-'
         if chk == 'PASS':
-            open(os.path.join(d, 'cpu.cpp'), 'w', encoding='utf-8').write(CPU)
+            with open(os.path.join(d, 'cpu.cpp'), 'w', encoding='utf-8') as _f: _f.write(CPU)
             if cpp_build(os.path.join(d, 'cpu.cpp'), os.path.join(d, 'cpu'), os.path.join(dsp, 'source'))[0] == 0:
                 cpu = run([os.path.join(d, 'cpu')]).stdout.strip()
         rows.append((name, rb.returncode == 0, chk, worst, ' '.join(verdicts), cpu))
