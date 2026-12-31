@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(os.path.dirname(HERE), 'tools')
@@ -21,7 +22,8 @@ S1_CHECK = os.path.join(TOOLS, 'extra', 's1_check.py')
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
-from gmk.gate.validators import _validate_pluginval
+from gmk.gate import validators as _validators
+from gmk.gate.validators import _validate_pluginval, vst3_sha
 
 
 def _run_lvs(*args, env=None):
@@ -144,6 +146,95 @@ class TestPluginvalVst3ValidatorGate(unittest.TestCase):
         joined = ' | '.join(errs)
         self.assertIn('--vst3validator', joined)
 
+    def _make_plugin_and_log(self, root, name, log_rel, strictness=10, success=True):
+        vst3 = os.path.join(root, name)
+        with open(vst3, 'wb') as f:
+            f.write(b'\x7fELF' + name.encode('utf-8'))
+        sha = vst3_sha(vst3)
+        lines = [
+            f'# vst3 {name} sha256 {sha}',
+            f'Started validating: {vst3}',
+            f'Strictness level: {strictness}',
+            'Running vst3 validator...',
+        ]
+        if success:
+            lines.append('SUCCESS')
+        body = '\n'.join(lines) + '\n'
+        log_path = os.path.join(root, log_rel)
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        with open(log_path, 'w', encoding='utf-8') as f:
+            f.write(body)
+        return vst3, log_path, body
+
+    def test_pluginval_strictness_9_fails_and_10_passes(self):
+        body_9 = (
+            '# vst3 MyPlugin.vst3 sha256 0123456789abcdef\n'
+            'Started validating: /tmp/MyPlugin.vst3\n'
+            'Strictness level: 9\n'
+            'Running vst3 validator...\n'
+            'SUCCESS\n'
+        )
+        errs_9 = _validate_pluginval(body_9, 'evidence/pluginval.txt')
+        self.assertTrue(errs_9, 'Expected strictness 9 to fail')
+        self.assertIn('strictness 10 SUCCESS', ' | '.join(errs_9))
+
+        body_10 = body_9.replace('Strictness level: 9', 'Strictness level: 10')
+        errs_10 = _validate_pluginval(body_10, 'evidence/pluginval.txt')
+        self.assertEqual(errs_10, [], f'Expected strictness 10 to pass, got: {errs_10}')
+
+    def test_pluginval_missing_success_fails(self):
+        body_no_success = (
+            '# vst3 MyPlugin.vst3 sha256 0123456789abcdef\n'
+            'Started validating: /tmp/MyPlugin.vst3\n'
+            'Strictness level: 10\n'
+            'Running vst3 validator...\n'
+        )
+        errs = _validate_pluginval(body_no_success, 'evidence/pluginval.txt')
+        self.assertTrue(errs, 'Expected missing SUCCESS to fail')
+        joined = ' | '.join(errs)
+        self.assertIn('strictness 10 SUCCESS', joined)
+        self.assertIn('no SUCCESS after', joined)
+
+    def test_pluginval_recursive_passes_each_file_basename(self):
+        with tempfile.TemporaryDirectory(prefix='gmk_k4_pv_') as td:
+            _, log_a, body_a = self._make_plugin_and_log(
+                td, 'Alpha.vst3', os.path.join('evidence', 'pluginval_alpha.txt')
+            )
+            _, log_b, _ = self._make_plugin_and_log(
+                td, 'Beta.vst3', os.path.join('evidence', 'sub', 'pluginval_beta.log')
+            )
+            seen_bns = []
+            orig = _validators._validate_pluginval
+
+            def spy(body, bn, root=None):
+                if root is None:
+                    seen_bns.append(bn)
+                return orig(body, bn, root=root)
+
+            with mock.patch.object(_validators, '_validate_pluginval', side_effect=spy):
+                errs = _validators._validate_pluginval(body_a, 'caller/pluginval_alpha.txt', root=td)
+
+            self.assertEqual(errs, [], f'Unexpected errors for valid multi-plugin logs: {errs}')
+            expected = {os.path.basename(log_a), os.path.basename(log_b)}
+            self.assertEqual(
+                set(seen_bns), expected,
+                f'Recursive _validate_pluginval must receive os.path.basename(f)={sorted(expected)}, got {seen_bns!r}',
+            )
+            self.assertNotIn('caller/pluginval_alpha.txt', seen_bns)
+
+    def test_pluginval_multifile_invalid_sibling_reports_untested(self):
+        with tempfile.TemporaryDirectory(prefix='gmk_k4_pv_bad_') as td:
+            _, _, body_a = self._make_plugin_and_log(
+                td, 'Alpha.vst3', os.path.join('evidence', 'pluginval_alpha.txt'), strictness=10, success=True
+            )
+            self._make_plugin_and_log(
+                td, 'Beta.vst3', os.path.join('evidence', 'pluginval_beta.txt'), strictness=9, success=True
+            )
+            errs = _validate_pluginval(body_a, 'evidence/pluginval_alpha.txt', root=td)
+            self.assertTrue(errs, 'Expected invalid sibling log to leave Beta.vst3 untested')
+            self.assertIn('Beta.vst3', ' | '.join(errs))
+            self.assertIn('never tested', ' | '.join(errs))
+
 
 if __name__ == '__main__':
-    unittest.main(argv=sys.argv[:1], verbosity=2)
+    unittest.main(argv=[sys.argv[0]], verbosity=2)
