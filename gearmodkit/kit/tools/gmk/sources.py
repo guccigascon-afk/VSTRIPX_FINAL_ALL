@@ -828,7 +828,14 @@ def _pdf_text(fp):
     return (rp.stdout, '') if rp.returncode == 0 else ('', f'pdftotext-rc={rp.returncode}')
 
 def _pdf_blank(fp):
-    r = subprocess.run(['pdftoppm', '-r', '20', '-gray', '-l', '9', fp], capture_output=True, timeout=60); return not re.sub(rb'P5\s\d+ \d+\s255\s', b'', r.stdout).strip(b'\xff')
+    """-> True if blank PDF, False if non-blank, None if pdftoppm failed."""
+    try:
+        r = subprocess.run(['pdftoppm', '-r', '20', '-gray', '-l', '9', fp], capture_output=True, timeout=60)
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    if r.returncode != 0:
+        return None
+    return not re.sub(rb'P5\s\d+ \d+\s255\s', b'', r.stdout).strip(b'\xff')
 
 def _pdf_place(root, fp, url):
     """-> (manifest id, path from root, already in the manifest?) for a PDF from this URL. Writes nothing; FAIL when the name is taken or the file is an excerpt."""
@@ -922,7 +929,12 @@ def _src_attach_cmd(root, rest):
         raw = _read_text(f, errors='replace'); name = os.path.basename(f); m = re.match(r'\[Resource from .+? at (https?://\S+)\] Binary content \([^)]*\) saved to (\S+)', raw)
         if m: f = _src_path(root, os.path.join(os.path.dirname(f), os.path.basename(m.group(2))), 'file', True)      # Firecrawl says beside the PDF where it came from
         with open(f, 'rb') as fh: _head5 = fh.read(5)
-        if _head5 == b'%PDF-': tx, why = _pdf_text(f); got = [dict(urls=[m.group(1)] if m else [], text=tx, why=why or ('' if tx.strip() or not _pdf_blank(f) else 'a blank PDF'), cut=False, pdf=f)]
+        if _head5 == b'%PDF-':
+            tx, why = _pdf_text(f)
+            if not why and not tx.strip():
+                _b = _pdf_blank(f)
+                why = 'a blank PDF' if _b is True else ('pdftoppm failed' if _b is None else '')
+            got = [dict(urls=[m.group(1)] if m else [], text=tx, why=why, cut=False, pdf=f)]
         else: got = _conn_pages(raw)
         if got is None: got = [dict(urls=[], text=_html_text(raw)[0] if re.match(r'\s*<(?:!doctype|html)', raw, re.I) else raw, why='', cut=False)]; name = ''
         for g in got: us = g['urls']; g['end'] = next((v for v in us[::-1] if key(v, g) != key(us[0], g)), next(iter(us), None))      # where it was sent on to
