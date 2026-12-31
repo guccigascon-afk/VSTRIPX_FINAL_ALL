@@ -111,6 +111,27 @@ class TestGmkRun(unittest.TestCase):
                 self.assertEqual(_default_executor('S3', ['x'], os.getcwd()), (0, 'ok', ''))
                 self.assertEqual(m.return_value.communicate.call_args.kwargs, {'timeout': want})
 
+    def test_stage_timeout_rejects_invalid_and_handles_blank(self):
+        from gmk.runner import _default_executor
+        for env, want in (
+            ({'GMK_RUN_STAGE_TIMEOUT': ''}, 1800),
+            ({'GMK_RUN_STAGE_TIMEOUT': '   '}, 1800),
+            ({'GMK_RUN_STAGE_TIMEOUT': ' 7 '}, 7),
+        ):
+            with self.subTest(env=env), mock.patch.dict(os.environ, env), mock.patch('gmk.runner.subprocess.Popen') as m:
+                m.return_value.communicate.return_value = ('ok', '')
+                m.return_value.returncode = 0
+                self.assertEqual(_default_executor('S3', ['x'], os.getcwd()), (0, 'ok', ''))
+                self.assertEqual(m.return_value.communicate.call_args.kwargs, {'timeout': want})
+        for bad in ('abc', '0', '-5', 'nan', 'inf', '-inf', '1.5', '86401'):
+            with self.subTest(bad=bad), mock.patch.dict(os.environ, {'GMK_RUN_STAGE_TIMEOUT': bad}), \
+                    mock.patch('gmk.runner.subprocess.Popen') as m:
+                m.return_value.communicate.return_value = ('ok', '')
+                m.return_value.returncode = 0
+                with self.assertRaises(ValueError):
+                    _default_executor('S3', ['x'], os.getcwd())
+                m.assert_not_called()
+
     def _tree(self, td):
         """a stage whose own child would write `alive` after 4 s"""
         mark = os.path.join(td, 'alive')
