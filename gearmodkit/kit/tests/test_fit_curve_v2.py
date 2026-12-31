@@ -569,5 +569,38 @@ class TestCurrentFloor(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+class TestGmkTimeoutParsing(unittest.TestCase):
+    def _with_env(self, val):
+        from unittest import mock
+        env = dict(os.environ)
+        if val is None:
+            env.pop('GMK_TIMEOUT', None)
+        else:
+            env['GMK_TIMEOUT'] = val
+        return mock.patch.dict(os.environ, env, clear=True)
+
+    def test_unset_and_blank_return_default_60(self):
+        for val in (None, '', '   '):
+            with self.subTest(GMK_TIMEOUT=val):
+                with self._with_env(val):
+                    self.assertEqual(fit_curve._gmk_timeout(), 60.0)
+
+    def test_valid_values_return_float(self):
+        for raw, expected in (('12.5', 12.5), ('60', 60.0), ('86400', 86400.0)):
+            with self.subTest(GMK_TIMEOUT=raw):
+                with self._with_env(raw):
+                    self.assertEqual(fit_curve._gmk_timeout(), expected)
+
+    def test_invalid_values_fail_closed(self):
+        for bad in ('abc', '0', '-5', 'nan', 'inf', '-inf', '1e400', '86401'):
+            with self.subTest(GMK_TIMEOUT=bad):
+                with self._with_env(bad):
+                    with self.assertRaises(ValueError) as ctx:
+                        fit_curve._gmk_timeout()
+                    msg = str(ctx.exception)
+                    self.assertIn('FAIL', msg)
+                    self.assertIn('GMK_TIMEOUT', msg)
+
+
 if __name__ == '__main__':
     unittest.main(argv=sys.argv[:1], verbosity=2)      # selftest passes the path of gmk.py: it is not a test name
