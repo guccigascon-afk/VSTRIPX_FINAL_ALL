@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""VDLMU524 6BC8/ECC189 Vari-Mu Push-Pull ngspice & 2-Koren Cross-Verification Bench.
+"""VDLMU524 ECC189 Vari-Mu Push-Pull ngspice & 2-Koren Cross-Verification Bench.
 
-Cross-verifies vdlmu524_varimu.lib in live ngspice (-b) against merged
+Cross-verifies vdlmu524_varimu.lib (synced to gearmodkit/kit/models/vdlmu524_varimu.lib,
+real ECC189 fit on Philips PCC189 graphs) in live ngspice (-b) against
 gearmodkit/rd/vdlmu524_2koren/varimu_2koren.py:
   (a) DC plate-current parity across Vg = -0.5 V .. -15.0 V at Vp = 30.0 V (rel err <= 1e-6)
   (b) Differential AC gain reduction GR(Vg) at 1 kHz (B+ = 46.5 V), monotonic 0 dB to <= -15 dB,
@@ -29,10 +30,10 @@ import varimu_2koren as vm  # noqa: E402
 
 LIB_PATH = os.path.join(HERE, "vdlmu524_varimu.lib")
 
-# Exact merged VDLMU524_DEFAULT params (ECC189 / 6BC8-class)
+# Promoted real ECC189 params (gearmodkit/kit/models/vdlmu524_varimu.lib; Philips PCC189 fit)
 VDLMU524_DEFAULT = vm.Varimu2KorenParams(
-    mu1=46.0, ex1=1.10, kg1_1=140.0, kp1=130.0, kvb1=300.0,
-    mu2=11.0, ex2=2.20, kg1_2=54000.0, kp2=25.0, kvb2=5.0,
+    mu1=79.756, ex1=1.0, kg1_1=71.07, kp1=124.79, kvb1=241.775,
+    mu2=12.0107, ex2=1.40896, kg1_2=7737.81, kp2=48.546, kvb2=991.943,
     gg=6.177e-4, xi=1.314, cg=9.901,
     gmin=1e-12, delta_p=1e-2,
 )
