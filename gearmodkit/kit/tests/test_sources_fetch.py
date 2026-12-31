@@ -7,7 +7,7 @@ Checks: (1) no --quote on a keyword page -> refused, nothing logged; (2) fabrica
 (11) editing the evidence body -> audit FAIL; (12) legacy tool=WebFetch row -> audit FAIL. FAILs on the pre-L50 gmk.py (no fetch/attach, WebFetch rows pass), PASSes on the current one."""
 import os, re, subprocess, sys, tempfile, threading, zlib, struct, random
 from http.server import BaseHTTPRequestHandler, HTTPServer
-G = os.path.abspath(sys.argv[1]); fails = []
+G = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'tools', 'gmk.py')); fails = []
 def chk(n, ok):
     if not ok: fails.append(n)
 LOREM = ('The MX400 output stage idles at twenty milliamps according to the builder, bias set with the trimmer. ' * 3)
@@ -179,4 +179,108 @@ try:
     chk('18e M1: meta refresh to malformed URL does not crash', rc != 0 and 'Traceback' not in o)
 except Exception as e:
     fails.append('crash: %r' % (e,))
-print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 42); sys.exit(1 if fails else 0)
+print('FAIL: ' + ', '.join(fails) if fails else 'PASS test_sources_fetch (%d checks)' % 42)
+if fails:
+    sys.exit(1)
+
+import unittest
+from unittest import mock
+
+class TestPdfBlank(unittest.TestCase):
+    def setUp(self):
+        tools_dir = os.path.dirname(os.path.abspath(G))
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        import gmk.sources as gs
+        self.gs = gs
+
+    def _run_attach(self, pdf_path, fake_run, fake_text=('', '')):
+        with tempfile.TemporaryDirectory() as td:
+            proj = os.path.join(td, 'proj')
+            os.makedirs(os.path.join(proj, 'sources'), exist_ok=True)
+            with mock.patch.object(self.gs, '_pdf_text', return_value=fake_text), \
+                 mock.patch.object(self.gs.subprocess, 'run', fake_run):
+                return self.gs._src_attach_cmd(proj, ['datasheet', 'https://example.com/doc.pdf', pdf_path])
+
+    def test_rc_nonzero_empty_stdout_returns_none(self):
+        r = subprocess.CompletedProcess(['pdftoppm'], 1, stdout=b'', stderr=b'error')
+        with mock.patch.object(self.gs.subprocess, 'run', return_value=r):
+            self.assertIsNone(self.gs._pdf_blank('dummy.pdf'))
+
+    def test_rc_nonzero_nonempty_stdout_returns_none(self):
+        r = subprocess.CompletedProcess(['pdftoppm'], 2, stdout=b'P5\n1 1\n255\n\x00', stderr=b'partial')
+        with mock.patch.object(self.gs.subprocess, 'run', return_value=r):
+            self.assertIsNone(self.gs._pdf_blank('dummy.pdf'))
+
+    def test_timeout_expired_returns_none(self):
+        with mock.patch.object(self.gs.subprocess, 'run', side_effect=subprocess.TimeoutExpired(['pdftoppm'], 60)):
+            self.assertIsNone(self.gs._pdf_blank('dummy.pdf'))
+
+    def test_oserror_permission_returns_none(self):
+        with mock.patch.object(self.gs.subprocess, 'run', side_effect=PermissionError('denied')):
+            self.assertIsNone(self.gs._pdf_blank('dummy.pdf'))
+
+    def test_oserror_not_found_returns_none(self):
+        with mock.patch.object(self.gs.subprocess, 'run', side_effect=FileNotFoundError('pdftoppm')):
+            self.assertIsNone(self.gs._pdf_blank('dummy.pdf'))
+
+    def test_normal_blank_pdf_returns_true(self):
+        r = subprocess.CompletedProcess(['pdftoppm'], 0, stdout=b'P5\n2 2\n255\n\xff\xff\xff\xff', stderr=b'')
+        with mock.patch.object(self.gs.subprocess, 'run', return_value=r):
+            self.assertIs(self.gs._pdf_blank('dummy.pdf'), True)
+
+    def test_normal_nonblank_pdf_returns_false(self):
+        r = subprocess.CompletedProcess(['pdftoppm'], 0, stdout=b'P5\n2 2\n255\n\xff\x00\xff\xff', stderr=b'')
+        with mock.patch.object(self.gs.subprocess, 'run', return_value=r):
+            self.assertIs(self.gs._pdf_blank('dummy.pdf'), False)
+
+    def test_attach_fails_closed_on_nonzero_rc(self):
+        with tempfile.TemporaryDirectory() as td:
+            pdf = os.path.join(td, 'scan.pdf')
+            with open(pdf, 'wb') as fh:
+                fh.write(b'%PDF-1.4\n%%EOF\n')
+            r = subprocess.CompletedProcess(['pdftoppm'], 1, stdout=b'', stderr=b'bad')
+            with mock.patch('sys.stderr') as fake_err:
+                rc = self._run_attach(pdf, lambda *a, **k: r)
+            self.assertEqual(rc, 1)
+            msg = ''.join(c.args[0] for c in fake_err.write.call_args_list)
+            self.assertIn('pdftoppm', msg)
+            self.assertNotIn('blank PDF', msg)
+
+    def test_attach_fails_closed_on_timeout(self):
+        with tempfile.TemporaryDirectory() as td:
+            pdf = os.path.join(td, 'scan.pdf')
+            with open(pdf, 'wb') as fh:
+                fh.write(b'%PDF-1.4\n%%EOF\n')
+            def _boom(*a, **k):
+                raise subprocess.TimeoutExpired(['pdftoppm'], 60)
+            with mock.patch('sys.stderr') as fake_err:
+                rc = self._run_attach(pdf, _boom)
+            self.assertEqual(rc, 1)
+            msg = ''.join(c.args[0] for c in fake_err.write.call_args_list)
+            self.assertIn('pdftoppm', msg)
+
+    def test_attach_rejects_blank_pdf(self):
+        with tempfile.TemporaryDirectory() as td:
+            pdf = os.path.join(td, 'blank.pdf')
+            with open(pdf, 'wb') as fh:
+                fh.write(b'%PDF-1.4\n%%EOF\n')
+            r = subprocess.CompletedProcess(['pdftoppm'], 0, stdout=b'P5\n2 2\n255\n\xff\xff\xff\xff', stderr=b'')
+            with mock.patch('sys.stderr') as fake_err:
+                rc = self._run_attach(pdf, lambda *a, **k: r)
+            self.assertEqual(rc, 1)
+            msg = ''.join(c.args[0] for c in fake_err.write.call_args_list)
+            self.assertIn('a blank PDF', msg)
+
+    def test_attach_keeps_nonblank_drawing_pdf(self):
+        with tempfile.TemporaryDirectory() as td:
+            pdf = os.path.join(td, 'drawing.pdf')
+            with open(pdf, 'wb') as fh:
+                fh.write(b'%PDF-1.4\n%%EOF\n')
+            r = subprocess.CompletedProcess(['pdftoppm'], 0, stdout=b'P5\n2 2\n255\n\xff\x00\xff\xff', stderr=b'')
+            rc = self._run_attach(pdf, lambda *a, **k: r)
+            self.assertEqual(rc, 2)
+
+if __name__ == '__main__':
+    unittest.main(argv=[sys.argv[0]])
+
