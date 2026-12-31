@@ -52,7 +52,7 @@ class _SandboxCase(unittest.TestCase):
         os.makedirs(self.root)
         self.vendored = (
             os.path.join("pkg_a", "src", "gmk_dk_runtime.h"),
-            os.path.join("pkg_b", "src", "gmk_dk_runtime.h"),
+            os.path.join("pkg_b", "gmk_dk_runtime.h"),
         )
         for p in (
             mock.patch.object(br, "PARTS_DIR", self.parts_dir),
