@@ -170,7 +170,9 @@ def dk_setup(net, opt, prune_dead=True):
                 vhi, vlo = fx[pins[vpp_pin]] - vhr_, fx[pins[vnn_pin]] + vhr_
                 for i, (o, a, b) in enumerate(halves):
                     h = f'{ref}{labels[i]}'
-                    if all(q in pins for q in (o, a, b)) and pins[o] != (pin[0] or anyn) and any(e[0] == 'A' and e[1] == h for e in el):
+                    if all(q in pins for q in (o, a, b)) and any(e[0] == 'A' and e[1] == h for e in el):
+                        if pins[o] == (pin[0] or anyn):
+                            sys.exit(f'FAIL dk: driven node {pins[o]!r} collides with op-amp output {h}')
                         nl_opamps.add(h)
                         tau_ = op_p['A0'] / (2 * math.pi * op_p['GBW'])
                         devs.append(dict(kind='OPAMP', ref=h, k=k, p=dict(A0=op_p['A0'], VSL=op_p['SR'] * tau_, VMID=0.5 * (vhi + vlo), VHALF=0.5 * (vhi - vlo)),
