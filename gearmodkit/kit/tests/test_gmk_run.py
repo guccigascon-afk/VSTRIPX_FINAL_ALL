@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """TDD test for gmk.py run (S3->S5 fail-fast pipeline runner)."""
+import gc
 import io
 import json
 import os
@@ -8,7 +9,8 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stdout
+import warnings
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(
@@ -162,12 +164,46 @@ class TestGmkRun(unittest.TestCase):
             time.sleep(1.5)
             raise KeyboardInterrupt
 
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always', ResourceWarning)
             mark, cmd = self._tree(td)
             with mock.patch.object(subprocess.Popen, 'communicate', interrupted), self.assertRaises(KeyboardInterrupt):
                 runner._default_executor('S4', cmd, td)
+            gc.collect()
             time.sleep(4)
             self.assertFalse(os.path.exists(mark))
+            rw = [w for w in caught if issubclass(w.category, ResourceWarning)]
+            self.assertEqual(rw, [], f'Unexpected ResourceWarning(s): {rw!r}')
+
+    def test_non_ascii_digits_rejected_fail_closed(self):
+        from gmk import core, runner
+
+        bad_digits = ('١٠', '１０', '१०', '1٠', '1０', '1०')
+        for bad in bad_digits:
+            with self.subTest(target='effective_timeout', bad=bad):
+                with mock.patch.dict(os.environ, {'GMK_TIMEOUT': bad}), \
+                        mock.patch.object(core, '_CLI_TIMEOUT', None):
+                    with self.assertRaises(ValueError) as ctx:
+                        core.effective_timeout()
+                    self.assertIn('FAIL', str(ctx.exception))
+                    self.assertIn('GMK_TIMEOUT', str(ctx.exception))
+
+            with self.subTest(target='mem_ceiling_mb', bad=bad):
+                err_buf = io.StringIO()
+                with mock.patch.dict(os.environ, {'GMK_MEM_MB': bad}), redirect_stderr(err_buf):
+                    with self.assertRaises(SystemExit) as ctx:
+                        core.mem_ceiling_mb()
+                    self.assertNotEqual(ctx.exception.code, 0)
+                    self.assertIn('FAIL', err_buf.getvalue())
+
+            with self.subTest(target='stage_timeout', bad=bad):
+                with mock.patch.dict(os.environ, {'GMK_RUN_STAGE_TIMEOUT': bad}), \
+                        mock.patch('gmk.runner.subprocess.Popen') as m:
+                    with self.assertRaises(ValueError):
+                        runner._stage_timeout()
+                    with self.assertRaises(ValueError):
+                        runner._default_executor('S3', ['x'], os.getcwd())
+                    m.assert_not_called()
 
     def test_invalid_stage_range_exits_nonzero(self):
         r1 = self._cli(['--from', 'S9'])
