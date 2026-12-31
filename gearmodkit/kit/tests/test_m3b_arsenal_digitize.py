@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """TDD unit tests for Wave 5 Workstream B: doctor --arsenal, gmk.py digitize, ear .frd/.zma/wav_to_fr, fit_curve .utd Ig+Welford."""
+import contextlib
+import io
 import math
 import os
 import shutil
@@ -7,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -17,6 +20,8 @@ GMK_PY = os.path.join(TOOLS_DIR, 'gmk.py')
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
+from gmk import core as gmk_core
+from gmk import digitize as gmk_digitize
 from gmk import ear as gmk_ear
 import fit_curve
 
@@ -115,6 +120,71 @@ class TestUtdIgAndWelford(unittest.TestCase):
         self.assertAlmostEqual(stats['ia'][1], 3e-3, places=9)
         self.assertEqual(stats['ig'][0], 2)
         self.assertAlmostEqual(stats['ig'][1], 0.10e-3, places=9)
+
+
+class TestDigitizeTimeout(unittest.TestCase):
+    def setUp(self):
+        self._orig_cli = gmk_core._CLI_TIMEOUT
+        gmk_core._CLI_TIMEOUT = None
+
+    def tearDown(self):
+        gmk_core._CLI_TIMEOUT = self._orig_cli
+
+    def _invoke(self, env_patch, *, timeout_exc=False):
+        stdout_buf = io.StringIO()
+        stderr_buf = io.StringIO()
+        run_mock = mock.Mock()
+        if timeout_exc:
+            run_mock.side_effect = subprocess.TimeoutExpired(cmd=['node'], timeout=1)
+        else:
+            run_mock.return_value = subprocess.CompletedProcess(args=['node'], returncode=0)
+        env = dict(os.environ)
+        env.pop('GMK_TIMEOUT', None)
+        if env_patch is not None:
+            env.update(env_patch)
+        cli = os.path.join('/fake', 'wpd', 'scripts', 'digitize', 'cli.js')
+        with mock.patch.dict(os.environ, env, clear=True), \
+             mock.patch('gmk.digitize.shutil.which', return_value='/usr/bin/node'), \
+             mock.patch('gmk.digitize.find_wpd_cli', return_value=cli), \
+             mock.patch('gmk.digitize.subprocess.run', run_mock), \
+             contextlib.redirect_stdout(stdout_buf), \
+             contextlib.redirect_stderr(stderr_buf):
+            try:
+                rc = gmk_digitize.cmd_digitize(['vectors', 'in.pdf'])
+            except SystemExit as exc:
+                rc = exc.code
+        return rc, stdout_buf.getvalue(), stderr_buf.getvalue(), run_mock
+
+    def test_default_and_blank_timeout_use_300(self):
+        for label, env_patch in (
+            ('unset', None),
+            ('empty', {'GMK_TIMEOUT': ''}),
+            ('whitespace', {'GMK_TIMEOUT': '   '}),
+        ):
+            with self.subTest(case=label):
+                rc, _out, err, run_mock = self._invoke(env_patch)
+                self.assertEqual(rc, 0, err)
+                self.assertEqual(run_mock.call_args.kwargs['timeout'], 300.0)
+
+    def test_valid_int_and_float_timeout_and_message(self):
+        for raw, expected, expected_str in (
+            ('45', 45.0, '45s'),
+            ('10.5', 10.5, '10.5s'),
+        ):
+            with self.subTest(GMK_TIMEOUT=raw):
+                rc, _out, err, run_mock = self._invoke({'GMK_TIMEOUT': raw}, timeout_exc=True)
+                self.assertEqual(rc, 3, err)
+                self.assertEqual(run_mock.call_args.kwargs['timeout'], expected)
+                self.assertIn(f'timed out after {expected_str}', err)
+
+    def test_invalid_timeout_exits_2_with_fail_message(self):
+        for bad in ('abc', '0', '-5', 'nan', 'inf', '-inf', '86401', '1e100'):
+            with self.subTest(GMK_TIMEOUT=bad):
+                rc, _out, err, run_mock = self._invoke({'GMK_TIMEOUT': bad})
+                self.assertEqual(rc, 2, f'GMK_TIMEOUT={bad!r}: rc={rc} err={err!r}')
+                self.assertIn('FAIL', err)
+                self.assertIn('GMK_TIMEOUT', err)
+                run_mock.assert_not_called()
 
 
 if __name__ == '__main__':
