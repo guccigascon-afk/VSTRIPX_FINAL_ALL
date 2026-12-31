@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2026-12-31T02:35Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `b58e6903480294107a4dff9fdfd3ab915a896d9b` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `bea4381828817116642c255bf080c9d4829f5b21` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -140,6 +140,7 @@
 | `#228` | `80f8152f` | docs(ops): W26-OPS-SYNC to Board 4a, Bus #226, protected wip refs | Auto-synced on merge |
 | `#227` | `8aacb296` | scan_curve: read sheared scans on black squared paper | Auto-synced on merge |
 | `#230` | `b58e6903` | test(kit): add K6/K7/K8 unit tests (gen_consts, audit_mutate, symfold) | Auto-synced on merge |
+| `#231` | `bea43818` | test(kit): add K10/K11 unit tests (knobs, core value conflicts) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
