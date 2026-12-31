@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-31T15:02Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `02421a5ac79b7dddedeb42f23016a55459506c71` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-31T15:11Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `9ca3e04d4a915333c9e48dda3c3693345235daee` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -163,6 +163,7 @@
 | `#251` | `9ae04913` | fix(dk/regen): K32 wrap subprocess TimeoutExpired and OSError fail-closed | Auto-synced on merge |
 | `#252` | `66a9d03c` | test(kit): add stdlib unit tests for gate/validators, ac, and dk/cli (K41-K43) | Auto-synced on merge |
 | `#253` | `02421a5a` | fix(kit): A6.1+A6.2+A6.3 close CRITICAL silent-pass gates in fit_curve, s1_gate, and ear | Auto-synced on merge |
+| `#254` | `9ca3e04d` | fix(sources): K34 harden _pdf_blank against non-zero rc, TimeoutExpired, and OSError | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
