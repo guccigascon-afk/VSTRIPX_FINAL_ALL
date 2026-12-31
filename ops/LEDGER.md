@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-31T13:55Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `e39c0ebb3192286a4b629933c8f2f3bce46aa936` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-31T14:58Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `9ae04913e853452ddb4f3151681c7821b43ab106` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -160,6 +160,7 @@
 | `#248` | `953ed2a3` | test(kit): add K35/K36/K37 unit tests (check_sync, admin, dk_setup) | Auto-synced on merge |
 | `#249` | `97fa20da` | test(kit): add K38/K39/K40 unit tests (specs, ear, stage) | Auto-synced on merge |
 | `#250` | `e39c0ebb` | fix(core,runner): K22-FOLLOWUP enforce re.ASCII and close Popen pipes | Auto-synced on merge |
+| `#251` | `9ae04913` | fix(dk/regen): K32 wrap subprocess TimeoutExpired and OSError fail-closed | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
