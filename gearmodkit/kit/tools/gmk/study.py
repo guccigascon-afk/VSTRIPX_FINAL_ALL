@@ -68,7 +68,7 @@ def read_telemetry(root, return_bad=False):
                 continue
             try:
                 obj = json.loads(s)
-            except Exception:
+            except (json.JSONDecodeError, ValueError):
                 bad += 1
                 continue
             if not isinstance(obj, dict):
