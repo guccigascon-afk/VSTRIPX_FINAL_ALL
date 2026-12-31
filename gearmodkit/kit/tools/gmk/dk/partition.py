@@ -42,12 +42,26 @@ def cut_loading_error(S_mono, stage_S, cut_nodes, out_node, freqs):
         Hm = lambda n: _ac_node(S_mono, f, n)
         cum = 1.0 + 0j
         for i, c in enumerate(cut_nodes):
-            cum *= _ac_out(stage_S[i], f)                            # output of stage i (open voltage, or Thevenin voltage of a loaded cut)
-            v_kit = cum * _ac_node(stage_S[i + 1], f, c)              # same node as seen by stage i+1: divider Rs/Z_load
+            st_out = _ac_out(stage_S[i], f)                          # output of stage i (open voltage, or Thevenin voltage of a loaded cut)
+            st_in = _ac_node(stage_S[i + 1], f, c)                   # same node as seen by stage i+1: divider Rs/Z_load
+            cum *= st_out
+            v_kit = cum * st_in
             h = Hm(c)
-            per[c] = max(per[c], 20.0 * math.log10(max(abs(v_kit - h), 1e-30) / max(abs(h), 1e-30)))
-        h_o = Hm(out_node); k_o = cum * _ac_node(stage_S[-1], f, out_node)
-        e2e = max(e2e, 20.0 * math.log10(max(abs(k_o - h_o), 1e-30) / max(abs(h_o), 1e-30)))
+            if not (np.isfinite(st_out) and np.isfinite(st_in) and np.isfinite(cum) and np.isfinite(v_kit) and np.isfinite(h)):
+                raise ValueError('non-finite cut-loading response')
+            db_c = 20.0 * math.log10(max(abs(v_kit - h), 1e-30) / max(abs(h), 1e-30))
+            if not math.isfinite(db_c):
+                raise ValueError('non-finite cut-loading response')
+            per[c] = max(per[c], db_c)
+        h_o = Hm(out_node)
+        st_last = _ac_node(stage_S[-1], f, out_node)
+        k_o = cum * st_last
+        if not (np.isfinite(h_o) and np.isfinite(st_last) and np.isfinite(k_o)):
+            raise ValueError('non-finite cut-loading response')
+        db_o = 20.0 * math.log10(max(abs(k_o - h_o), 1e-30) / max(abs(h_o), 1e-30))
+        if not math.isfinite(db_o):
+            raise ValueError('non-finite cut-loading response')
+        e2e = max(e2e, db_o)
     return per, e2e
 
 _LOADCUT = {}   # subnet path -> (cut node, dummy-load mid node, alpha = rs/Rin): output = v_cut + alpha*(v_cut - v_mid) = Thevenin-equivalent open voltage
@@ -416,6 +430,7 @@ def dk_partition(net, opt):
             if cc_mode not in ('off', 'warn', 'fail'): sys.exit('FAIL dk partition --cut-check must be off|warn|fail')
             if cc_mode != 'off':
                 worst = {c_: -300.0 for c_ in cut_nodes}; worst_e2e = -300.0; where = {}
+                checked = 0; nonfinite = False
                 cc_pots = [None] + ([0.25, 0.75] if groups else [])   # config as given + two interior knob points (0/1 make the output ~0: relative error meaningless)
                 for pv in cc_pots:
                     s_p = full_set if pv is None else st + (',' if st else '') + ','.join(f'{g}={pv:g}' for g in groups if g not in set_keys)
@@ -425,17 +440,41 @@ def dk_partition(net, opt):
                         per_c, e2e_c = cut_loading_error(Sm_c, stS, cut_nodes, dst_nodes[0], test_freqs)         # same band as the --oracle-monolithic null (--test-freqs, default 50,1000,15000)
                     except (ValueError, np.linalg.LinAlgError, KeyError) as e:
                         print(f'  cut-check {name} pot={pv}: skipped ({e})'); continue
+                    if (not math.isfinite(e2e_c)) or any(not math.isfinite(v_) for v_ in per_c.values()):
+                        nonfinite = True
+                        print(f'  cut-check {name} pot={pv}: non-finite/NaN response (per={per_c}, e2e={e2e_c})')
+                        continue
+                    checked += 1
                     for c_, v_ in per_c.items():
                         if v_ > worst[c_]: worst[c_] = v_; where[c_] = pv
                     worst_e2e = max(worst_e2e, e2e_c)
-                for c_ in cut_nodes:
-                    lvl = 'FAIL' if worst[c_] > null_lim else ('WARN' if worst[c_] > null_lim - 6.0 else 'ok')
-                    print(f'  cut {c_}: loading error {worst[c_]:.1f} dB {lvl} (limit {null_lim:g} dB; Thevenin source Re Z_out(1k) vs reactive/loaded node)')
-                lvl = 'FAIL' if worst_e2e > null_lim else ('WARN' if worst_e2e > null_lim - 6.0 else 'ok')
-                print(f'  cut end-to-end linear coupling error {worst_e2e:.1f} dB {lvl} (limit {null_lim:g} dB)')
-                if worst_e2e > null_lim and cc_mode == 'fail':
-                    sys.exit(f'FAIL dk partition: cut {cut_label} is not transparent (linear coupling error {worst_e2e:.1f} dB > {null_lim:g} dB at {name}); '
-                             'cut a node with light reverse load / resistive source impedance, merge the stages, or pass --cut-check warn|off to emit anyway')
+                bad_per = any(not math.isfinite(v_) for v_ in worst.values())
+                bad_e2e = not math.isfinite(worst_e2e)
+                if checked == 0:
+                    cause = 'non-finite/NaN response' if nonfinite else '0 pots checked (all pots skipped)'
+                    if cc_mode == 'fail':
+                        sys.exit(f'FAIL dk partition: cut-check {cut_label} inconclusive ({cause}) at {name}')
+                    for c_ in cut_nodes:
+                        print(f'  cut {c_}: loading error inconclusive WARN ({cause}; limit {null_lim:g} dB)')
+                    print(f'  cut end-to-end linear coupling error inconclusive WARN ({cause}; limit {null_lim:g} dB)')
+                elif nonfinite or bad_per or bad_e2e:
+                    cause = 'non-finite/NaN response'
+                    for c_ in cut_nodes:
+                        lvl = 'FAIL' if (nonfinite or not math.isfinite(worst[c_]) or worst[c_] > null_lim) else ('WARN' if worst[c_] > null_lim - 6.0 else 'ok')
+                        print(f'  cut {c_}: loading error {worst[c_]:.1f} dB {lvl} (limit {null_lim:g} dB; Thevenin source Re Z_out(1k) vs reactive/loaded node)')
+                    lvl = 'FAIL' if cc_mode == 'fail' else 'WARN'
+                    print(f'  cut end-to-end linear coupling error {worst_e2e:.1f} dB {lvl} ({cause}; limit {null_lim:g} dB)')
+                    if cc_mode == 'fail':
+                        sys.exit(f'FAIL dk partition: cut {cut_label} failed ({cause}) at {name}')
+                else:
+                    for c_ in cut_nodes:
+                        lvl = 'FAIL' if worst[c_] > null_lim else ('WARN' if worst[c_] > null_lim - 6.0 else 'ok')
+                        print(f'  cut {c_}: loading error {worst[c_]:.1f} dB {lvl} (limit {null_lim:g} dB; Thevenin source Re Z_out(1k) vs reactive/loaded node)')
+                    lvl = 'FAIL' if worst_e2e > null_lim else ('WARN' if worst_e2e > null_lim - 6.0 else 'ok')
+                    print(f'  cut end-to-end linear coupling error {worst_e2e:.1f} dB {lvl} (limit {null_lim:g} dB)')
+                    if worst_e2e > null_lim and cc_mode == 'fail':
+                        sys.exit(f'FAIL dk partition: cut {cut_label} is not transparent (linear coupling error {worst_e2e:.1f} dB > {null_lim:g} dB at {name}); '
+                                 'cut a node with light reverse load / resistive source impedance, merge the stages, or pass --cut-check warn|off to emit anyway')
 
             if do_oracle:
                 pot_vals = [float(x) for x in opt['--test-pots'].split(',') if x.strip()] if opt.get('--test-pots') else ([0.0, 0.5, 1.0] if groups else [0.5])
