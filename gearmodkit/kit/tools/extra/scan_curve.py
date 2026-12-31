@@ -13,6 +13,7 @@ It finds the plot, reads the axis numbers (tesseract), tells a linear axis from 
       --n 60     points per line
 
 It refuses (rc 1) instead of guessing: fewer than 3 axis numbers that agree, print under 10 pixels high, no plot, a number of lines that --series does not fit. Where two lines run into one, both are cut.
+A leaning or sheared scan is made straight first. On squared paper (15 printed lines or more each way) the paper is taken out by a morphological opening: a curve must be drawn thicker than the paper; where it is not, it is left out, so count the lines in the overlay.
 A PDF that draws its lines (vector): pdf_curve.py is exact, use that one."""
 import math, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
@@ -141,6 +142,21 @@ def tilt_of(ink):
     c = max(np.arange(-2, 2.01, .25), key=score); return float(max(np.arange(c - .25, c + .26, .05), key=score))
 
 
+def lean_of(ink):
+    """slope (pixels per pixel) that is left in the rows after tilt_of: a scan is often sheared, so rows and columns lean by different amounts. 0 = straight, or the ink does not show it"""
+    h, w = ink.shape; k = max(w // 24, 1); part = np.add.reduceat((ink > 90).astype(float), np.arange(0, w - k + 1, k), axis=1); x = (np.arange(part.shape[1]) + .5) * k - w / 2; y = np.arange(h)
+    sharp = lambda q: float((np.diff(sum(np.interp(y + q * x_, y, part[:, i]) for i, x_ in enumerate(x))) ** 2).sum())
+    q = max(np.arange(-.012, .0121, .001), key=sharp); q = float(max(np.arange(q - .001, q + .00101, .00025), key=sharp)); return q if abs(q) * w > 2 and sharp(q) > 1.1 * sharp(0.0) else 0.0
+
+
+def unlean(img, words, row, col):
+    """the picture and its words with the rows and the columns made straight"""
+    from PIL import Image
+    h, w = img.shape[:2]; paper = tuple(int(v) for v in np.median(img[..., :3].reshape(-1, 3), axis=0)); cx, cy = w / 2, h / 2      # source = (x + col (y - cy), y + row (x - cx))
+    out = np.asarray(Image.fromarray(img[..., :3]).transform((w, h), Image.AFFINE, (1, col, -col * cy, row, 1, -row * cx), Image.BICUBIC, fillcolor=paper)); d = 1 - row * col
+    return out, [(cx + (q[0] - cx - col * (q[1] - cy)) / d, cy + (q[1] - cy - row * (q[0] - cx)) / d, *q[2:]) for q in words]
+
+
 def runs(on, gap=0):
     """[(start, end)] of the true stretches of a 1-D mask, end not included"""
     i = np.flatnonzero(on)
@@ -161,9 +177,24 @@ def long_lines(mask, part):
     return [(float(np.mean([g[0] for g in q])), min(g[1] for g in q), max(g[2] for g in q), len(q)) for q in groups]
 
 
+def squared(m):
+    """(rows, columns) of the printed lines of squared paper, a mean position each; None = fewer than 15 lines one way"""
+    out = []
+    for a in (m, m.T):
+        q = [(s + e - 1) / 2 for s, e in runs(a.sum(1) > .3 * a.shape[1]) if e - s < 12]
+        if len(q) < 15: return None
+        lines = [a[max(int(v) - 1, 0):int(v) + 3].any(0) for v in q]; lo, hi = np.median([max(runs(l, .03 * len(l)), key=lambda r: r[1] - r[0]) for l in lines], axis=0).astype(int); n = max((hi - lo) // 10, 1); own = [l[lo:hi].mean() > .5 and l[lo:lo + n].any() and l[hi - n:hi].any() for l in lines]
+        while len(q) > 2 and not own[0]: del q[0], own[0]            # a line beside the paper (the frame of a title) covers a part of the width only
+        while len(q) > 2 and not own[-1]: del q[-1], own[-1]
+        out.append(q)
+    return out if min(map(len, out)) >= 15 else None
+
+
 def frame(ink, words):
-    """-> (left, top, right, bottom): the axis lines that have numbers right outside them"""
-    m = ink > 90; H = long_lines(m, .3); V = long_lines(m.T, .3); num = [(x, y) for x, y, t in words if number(t) is not None]
+    """-> (left, top, right, bottom): the axis lines that have numbers right outside them; on squared paper the outer lines of the paper"""
+    m = ink > 90; paper = squared(m)
+    if paper: (t, *_, b), (l, *_, r) = paper; return int(round(l)), int(round(t)), int(round(r)), int(round(b))
+    H = long_lines(m, .3); V = long_lines(m.T, .3); num = [(x, y) for x, y, t in words if number(t) is not None]
     below = lambda h: len({round(x / 8) for x, y in num if h[0] < y < h[0] + .15 * m.shape[0] + 15 and h[1] - 40 < x < h[2] + 40})
     beside = lambda v: len({round(y / 8) for x, y in num if v[0] - .2 * m.shape[1] - 15 < x < v[0] and v[1] - 25 < y < v[2] + 25})
     H = [h for h in H if below(h) >= 2]; V = [v for v in V if beside(v) >= 2]
@@ -194,6 +225,28 @@ def without_grid(ink, box, on):
             grow = lambda q: np.convolve(q, np.ones(5), 'same') > 0
             o[s:e] &= grow(up) & grow(dn)
     return out
+
+
+def thicker_than_grid(ink, box, on):
+    """the ink inside a plot on squared paper, opened with the smallest disc that no printed line of the paper holds: a curve drawn thicker than the paper stays whole, also where the paper crosses it.
+    None = not such paper. Refused when the curves are no thicker than the paper: what is left cannot be told apart at a crossing"""
+    from scipy import ndimage
+    x0, y0, x1, y1 = box; sub = ink[y0:y1 + 1, x0:x1 + 1]; grid = squared(sub > on)
+    if not grid: return None
+    big = ndimage.zoom(sub.astype(np.float32), 2, order=1) > 128; h, w = big.shape; rows, cols = (np.array([int(round(2 * v)) for v in q[1:-1]]) for q in grid)
+    def opened(m, r): core = ndimage.distance_transform_edt(m) > r; return ndimage.distance_transform_edt(~core) <= r if core.any() else core
+    def left(o, y=0, x=0): return max(np.mean([o[p - y].mean() for p in rows if y <= p < y + o.shape[0]]), np.mean([o[:, p - x].mean() for p in cols if x <= p < x + o.shape[1]]))      # how much of the paper is still there
+    y, x = h // 3, w // 3; mid = big[y:2 * y, x:2 * x]                  # the middle of the plot tells the size of the disc, the whole plot confirms it
+    for r in np.arange(1.5, 9.1, .5):
+        if left(opened(mid, r), y, x) > .1: continue
+        o = opened(big, r)
+        if not o.any(): break
+        if left(o) > .1: continue
+        o = ndimage.binary_closing(o, np.ones((5, 5)), iterations=2)[::2, ::2][:sub.shape[0], :sub.shape[1]]; lab, _ = ndimage.label(o, np.ones((3, 3)))
+        part = [max((q[0].stop - q[0].start) / o.shape[0], (q[1].stop - q[1].start) / o.shape[1]) for q in ndimage.find_objects(lab)]
+        if max(part, default=0) < MIN_SPAN: break
+        return np.isin(lab, [i + 1 for i, v in enumerate(part) if v > .02])
+    raise Refuse('squared paper, and the curves are drawn no thicker than its lines: use WebPlotDigitizer (kit/TOOLS.md)')
 
 
 # ---- lines
@@ -240,7 +293,7 @@ def centre(W, path):
 def trace(ink, rgb, box, words):
     """-> [array of points (x, y) in the picture], left to right by where they leave the plot"""
     from scipy import ndimage
-    x0, y0, x1, y1 = box; sub = ink[y0:y1 + 1, x0:x1 + 1]; m = without_grid(ink, box, 60); h, w = m.shape
+    x0, y0, x1, y1 = box; sub = ink[y0:y1 + 1, x0:x1 + 1]; m = thicker_than_grid(ink, box, 60); piece = MIN_SPAN if m is None else .04; m = without_grid(ink, box, 60) if m is None else m; h, w = m.shape      # squared paper cuts a flat line into pieces: join them first, then ask for the length
     k = 4; m[:k] = m[-k:] = False; m[:, :k] = m[:, -k:] = False
     for wx, wy, ww, wh in words:                        # words inside the plot are no lines
         a, b, c, d = int(wx - x0 - ww / 2 - 2), int(wy - y0 - wh / 2 - 2), int(wx - x0 + ww / 2 + 3), int(wy - y0 + wh / 2 + 3)
@@ -255,7 +308,7 @@ def trace(ink, rgb, box, words):
                 if b - a < 40: yield make((a + b - 1) / 2), d
         lab, n = ndimage.label(ndimage.binary_closing(left, np.ones((3, 3)), iterations=2), np.ones((3, 3)))
         for i, sl in enumerate(ndimage.find_objects(lab)):
-            if sl and max((sl[0].stop - sl[0].start) / h, (sl[1].stop - sl[1].start) / w) > MIN_SPAN:
+            if sl and max((sl[0].stop - sl[0].start) / h, (sl[1].stop - sl[1].start) / w) > piece:
                 ys, xs = np.nonzero((lab[sl] == i + 1) & left[sl]); ys, xs = ys + sl[0].start, xs + sl[1].start
                 if len(xs) < 12: continue
                 for j in (int(np.argmax(xs)), int(np.argmin(ys)), int(np.argmin(xs))):
@@ -269,14 +322,14 @@ def trace(ink, rgb, box, words):
                 if best and best[2] > .8 and best[0] > .4 * min(w, h): break
                 if best is None or L * fresh > best[0] * 1.02: best = (L * fresh, q, fresh)
             q = np.array(best[1]); left[max(int(p[1]) - 3, 0):int(p[1]) + 4, max(int(p[0]) - 3, 0):int(p[0]) + 4] = False
-            if len(q) < 8 or max(np.ptp(q[:, 0]) / w, np.ptp(q[:, 1]) / h) < MIN_SPAN or best[2] < .35: continue
+            if len(q) < 8 or max(np.ptp(q[:, 0]) / w, np.ptp(q[:, 1]) / h) < piece or best[2] < .35: continue
             q = centre(W, q); ink_ = [m[max(int(y) - 1, 0):int(y) + 3, max(int(x) - 1, 0):int(x) + 3].any() for x, y in q]
             if np.mean(ink_) < .75: continue            # a dotted grid line
             f = np.linspace(0, 1, 4); dense = np.concatenate([a + (b - a) * f[:, None] for a, b in zip(q, q[1:])])
             for x, y in dense: a, b = int(round(x)), int(round(y)); left[max(b - 4, 0):b + 5, max(a - 4, 0):a + 5] = False
             found.append(q); break
         else: break
-    return [q + [x0, y0] for q in cut_merged(joined(found, .06 * max(w, h)))]
+    return [q + [x0, y0] for q in cut_merged([q for q in joined(found, .06 * max(w, h)) if max(np.ptp(q[:, 0]) / w, np.ptp(q[:, 1]) / h) >= MIN_SPAN])]
 
 
 def joined(lines, reach):
@@ -345,7 +398,9 @@ def read(img, words, look=None):
     if abs(deg) >= .05:
         img = np.asarray(Image.fromarray(img[..., :3]).rotate(deg, Image.BICUBIC, fillcolor=tuple(int(v) for v in np.median(img[..., :3].reshape(-1, 3), axis=0)))); ink = ink_of(img); c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg)); cx, cy = w / 2, h / 2
         words = [(cx + c * (q[0] - cx) + s * (q[1] - cy), cy - s * (q[0] - cx) + c * (q[1] - cy), *q[2:]) for q in words]
-    g = Graph(); g.img, g.tilt = img, deg; g.box = x0, y0, x1, y1 = frame(ink, [q[:3] for q in words]); reach = .03 * (x1 - x0)
+    g = Graph(); g.lean = lean_of(ink), lean_of(ink.T)
+    if any(g.lean): img, words = unlean(img, words, *g.lean); ink = ink_of(img)
+    g.img, g.tilt = img, deg; g.box = x0, y0, x1, y1 = frame(ink, [q[:3] for q in words]); reach = .03 * (x1 - x0); g.paper = squared(ink > 90) is not None
     if look:      # a little more than the box of the word: the reader may have left the first or the last characters out of it
         def seen(q):
             if len(q) < 5: return q
@@ -372,7 +427,7 @@ def read(img, words, look=None):
             else: raise Refuse(f'{n} axis: {e}')
     g.pixels = trace(ink, img, g.box, [(q[0], q[1], q[3], q[4]) for q in words if len(q) >= 5])
     g.pixels = [q if q[0][1] <= q[-1][1] else q[::-1] for q in g.pixels]
-    if not g.pixels: raise Refuse('the plot is there, but no line in it')
+    if not g.pixels: raise Refuse('the plot is there, but no line in it' + (' that is thicker than the squared paper: use WebPlotDigitizer (kit/TOOLS.md)' if squared(ink > 90) else ''))
     g.pixels.sort(key=lambda q: (float(np.interp(y0 + .5 * (y1 - y0), q[:, 1], q[:, 0])) if q[:, 1].min() <= y0 + .5 * (y1 - y0) <= q[:, 1].max() else x1 + float(q[np.argmax(q[:, 0]), 1])))
     g.lines = [[(float(a), float(b)) for a, b in zip(g.x(q[:, 0]), g.y(q[:, 1]))] for q in g.pixels]
     return g
@@ -444,7 +499,8 @@ def main(a):
         else: words = ocr(img)
         g = read(img, words, None if opt['--words'] else one_word); keep = [int(v) for v in opt['--lines'].split(',')] if opt['--lines'] else list(range(1, len(g.lines) + 1))
         if any(not 1 <= k <= len(g.lines) for k in keep): raise Refuse(f'--lines: the picture has {len(g.lines)} line(s)')
-        ax = lambda v: f'{"log" if v.log else "linear"}, {v.used} numbers agree'; print(f'plot {g.box}, page turned by {g.tilt:.2f} deg; x {ax(g.x)}; y {ax(g.y)}; {len(g.lines)} line(s)')
+        ax = lambda v: f'{"log" if v.log else "linear"}, {v.used} numbers agree'; print(f'plot {g.box}, page turned by {g.tilt:.2f} deg, rows and columns leaning {g.lean[0]:.4f}, {g.lean[1]:.4f}; x {ax(g.x)}; y {ax(g.y)}; {len(g.lines)} line(s)')
+        if g.paper: print('WARN squared paper: a curve that is hardly thicker than the paper is left out, whole or in part; count the lines in the overlay')
         val = series(opt['--series'], len(keep)) if opt['--series'] else None
         if val is None and any(c[1] == 'line' for c in cols): raise Refuse(f'--cols has a column `line`: give the value of the {len(keep)} line(s) with --series')
         im = Image.fromarray(g.img[..., :3]).convert('L').convert('RGB'); d = ImageDraw.Draw(im); out = []
