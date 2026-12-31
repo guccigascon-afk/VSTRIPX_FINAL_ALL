@@ -104,7 +104,11 @@ def _make_fake_dk(cards=None):
             if 0 <= idx < M:
                 arr[idx] = 1.0
             return arr
-        return {"M": M, "nodes": nodes, "ix": lambda n: nodes.get(n, -1), "unit": unit, "U": _FakeArray((M, 0)), "pos": {}, "G": _FakeArray((M, M)), "bdc": _FakeArray(M)}
+        pos = {}
+        for h in (nl_opamps or ()):
+            pos['A:' + h] = 0
+            pos['AX:' + h] = 0
+        return {"M": M, "nodes": nodes, "ix": lambda n: nodes.get(n, -1), "unit": unit, "U": _FakeArray((M, 0)), "pos": pos, "G": _FakeArray((M, M)), "bdc": _FakeArray(M)}
 
     class _FakeNLModel:
         def __init__(self, m, Nv, Ni, devs, fs, temp_c):
@@ -369,6 +373,50 @@ class TestDkSetup(unittest.TestCase):
         self.assertEqual(S_diff["bEc"][S_diff["ix"]("OUT")], -1.0)
         S_on = self._run_setup(net, opt_overrides={"--stereo-link": "on"})
         self.assertEqual(S_on["bEc"][S_on["ix"]("IN")], 1.0)
+
+    def test_opamp_anyn_collision_fails_closed(self):
+        # All non-ground, non-rail S_ok nodes are op-amp outputs (N1, N2).
+        # With --in/--out omitted (dk op), anyn selects N1 (U1A output).
+        net = (
+            "U1 NE5532 NE5532 1=N1 2=N1 3=0V 4=V- 5=0V 6=N2 7=N2 8=V+\n"
+            "R1 R 10k 1=N1 2=0V\n"
+            "R2 R 10k 1=N2 2=0V\n"
+        )
+        mp_text = "V+\t-\ttest\tVERIFIED\t15\nV-\t-\ttest\tVERIFIED\t-15\n"
+        with tempfile.TemporaryDirectory() as td:
+            mp = _write_temp_file(td, "m.tsv", mp_text)
+            with self.assertRaises(SystemExit) as cm:
+                self._run_setup(net, opt_overrides={"--map": mp, "--in": "", "--out": ""})
+        msg = str(cm.exception)
+        self.assertIn("FAIL dk:", msg)
+        self.assertIn("U1A", msg)
+
+    def test_opamp_explicit_in_collision_fails_closed(self):
+        net = (
+            "U1 NE5534 NE5534 2=N1 3=IN 6=N1 7=V+ 4=V-\n"
+            "R1 R 10k 1=IN 2=0V\n"
+            "R2 R 10k 1=N1 2=0V\n"
+        )
+        mp_text = "V+\t-\ttest\tVERIFIED\t15\nV-\t-\ttest\tVERIFIED\t-15\n"
+        with tempfile.TemporaryDirectory() as td:
+            mp = _write_temp_file(td, "m.tsv", mp_text)
+            with self.assertRaises(SystemExit) as cm:
+                self._run_setup(net, opt_overrides={"--map": mp, "--in": "N1", "--out": "N1"})
+        msg = str(cm.exception)
+        self.assertIn("FAIL dk:", msg)
+        self.assertIn("U1A", msg)
+
+    def test_opamp_clean_in_node_succeeds(self):
+        net = (
+            "U1 NE5534 NE5534 2=OUT 3=IN 6=OUT 7=V+ 4=V-\n"
+            "R1 R 10k 1=IN 2=0V\n"
+            "R2 R 10k 1=OUT 2=0V\n"
+        )
+        mp_text = "V+\t-\ttest\tVERIFIED\t15\nV-\t-\ttest\tVERIFIED\t-15\n"
+        with tempfile.TemporaryDirectory() as td:
+            mp = _write_temp_file(td, "m.tsv", mp_text)
+            S = self._run_setup(net, opt_overrides={"--map": mp, "--in": "IN", "--out": "OUT"})
+        self.assertIn("U1A", [d["ref"] for d in S["devs"] if d["kind"] == "OPAMP"])
 
 
 if __name__ == "__main__":
