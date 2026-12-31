@@ -220,14 +220,19 @@ class TestAuditDiff(unittest.TestCase):
 
             _write(rep, "LAYER 1A\n=> MODEL GAP audit-diff\n")
             st, msg = s1_gate._audit_diff(td, gate)
-            self.assertEqual(st, "PASS")
+            self.assertEqual(st, "FAIL")
             self.assertIn("names no netlist", msg)
             self.assertIn("MODEL GAP", msg)
 
             _write(rep, "# netlist a.net sha256 12345678\nLAYER 1A\n=> FAIL audit-diff\n")
             st, msg = s1_gate._audit_diff(td, gate)
-            self.assertEqual(st, "PASS")
+            self.assertEqual(st, "FAIL")
             self.assertIn("=> FAIL", msg)
+
+            _write(rep, "# netlist a.net sha256 12345678\nLAYER 1A\n=> PASS audit-diff\n")
+            st, msg = s1_gate._audit_diff(td, gate)
+            self.assertEqual(st, "PASS")
+            self.assertIn("=> PASS", msg)
 
 
 class TestS1Evidence(unittest.TestCase):
