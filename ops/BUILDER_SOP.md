@@ -6,7 +6,7 @@ Mọi chat Builder mới mở ra đều tuân thủ đúng 4 bước này. **1 c
 1. Đọc đúng 3 nguồn sự thật ngoài lịch sử chat:
    - `ops/PLAN.md` (lấy đúng Task ID, `locked_paths`, danh sách cấm, tiêu chí Done).
    - `ops/LEDGER.md` (kiểm tra HEAD mới nhất và trạng thái PR đang mở).
-   - Bình luận mới nhất trên **GitHub Issue #62** (kiểm tra có `[STOP]` hay không và tránh đụng `locked_paths` đang có owner).
+   - Bình luận mới nhất trên **GitHub Issue #226** (prev: `#62` CLOSED; kiểm tra có `[STOP]` hay không và tránh đụng `locked_paths` đang có owner).
 2. Kiểm tra điều kiện vào việc:
    - `.github/workflows/manifest.yml` tự tái tạo `gmk_dk_runtime.h` + `MANIFEST` sau merge; Factory Swarm được mở song song 2–3 PR có `locked_paths` hoàn toàn rời nhau.
    - Tạo `git worktree` riêng từ HEAD mới nhất của `feat/v1-kit-and-vstripx` (tuyệt đối không sửa trực tiếp trên `main` hay nhánh dùng chung).
@@ -26,7 +26,7 @@ Mọi chat Builder mới mở ra đều tuân thủ đúng 4 bước này. **1 c
 Khi Worker trả report + commit SHA, Coordinator tự chạy kiểm tra xác định (Tier 0):
 1. `git diff --stat <BASE>..<HEAD>`: xác nhận 100% file sửa nằm trong `locked_paths`, **0** chạm `.github/workflows/*` qua MCP, **0** binary cấm, **0** `pytest`.
 2. Chạy tươi (fresh) toàn bộ test bắt buộc (`unittest`, `test_selftest_contract.py`, `gmk.py manifest --check`) và đọc thẳng `rc=0`.
-3. Nếu còn thiếu/lỗi: gửi lại chính Worker đó vá theo vòng fix-loop (tối đa 3 vòng; quá 3 vòng dừng ngay, ghi nguyên nhân thô vào `ops/LEDGER.md` và Issue `#62` để đổi hướng, không retry mù).
+3. Nếu còn thiếu/lỗi: gửi lại chính Worker đó vá theo vòng fix-loop (tối đa 3 vòng; quá 3 vòng dừng ngay, ghi nguyên nhân thô vào `ops/LEDGER.md` và Issue `#226` để đổi hướng, không retry mù).
 
 ## Bước 4 — Fresh-Context Refuting Verifier theo ROI & Chốt Sổ
 Áp dụng kiểm toán đối kháng đúng mức ROI (không đốt token vô ích nhưng tuyệt đối không lọt lỗi ở việc quan trọng):
@@ -40,4 +40,4 @@ Khi Worker trả report + commit SHA, Coordinator tự chạy kiểm tra xác đ
 1. **Luật Same-Turn `+12m` `one_off` Relay (`[MCP_SYNC]`):** Ngay trong lượt gọi subagent nặng hoặc vừa mở PR chờ CI, Coordinator/Factory **bắt buộc kẹp 1 lịch `one_off` sau `+12 phút`** (đã lọc trùng qua `schedules:list`, tối đa 1 `one_off` đang hoạt động/phiên). Lịch `one_off` nổ chính xác `< 10 giây` và giữ đầy đủ quyền `@GitHub MCP Server` + shell cục bộ, xóa bỏ hoàn toàn độ trễ mất MCP khi subagent tỉnh dậy (F2) và độ trôi 15–27 phút của cron hàng giờ (F5). Cron hàng giờ chỉ giữ vai trò lưới an toàn.
 2. **Giới hạn dung lượng đẩy GitHub (Zero-Excuse):** `push_files` giữ **<= 60 KB/lượt**; file đơn `60–100 KB` dùng `create_or_update_file` + **bắt buộc kiểm SHA-256 & số dòng sau khi push** (tránh lỗi cắt cụt âm thầm của MCP); file `> 100 KB` (`AGENT_ERRORS.md`, `selftest.py`) tách/rotate nhỏ hơn `80 KB` hoặc upload qua GitHub Web UI / Stagehand `setInputFiles` (25 MiB); riêng `gmk_dk_runtime.h` (`305.9 KB`) **không bao giờ đẩy tay** — chỉ sửa `dk_rt/*.h` (`< 98 KB`) để `.github/workflows/manifest.yml` tự build lại sau merge.
 3. Ngay sau khi đẩy xong nhánh, bắt buộc đối chiếu SHA-256 / `git diff --stat` xác nhận **0 byte sai lệch** trước khi mở PR.
-4. Sau khi mở PR: cập nhật 1 dòng vào `ops/LEDGER.md` (hoặc đăng comment `[FROM:FACTORY][TO:BOARD2B]` kèm raw SHA + link PR + Verdict lên Issue `#62`).
+4. Sau khi mở PR: cập nhật 1 dòng vào `ops/LEDGER.md` (hoặc đăng comment `[FROM:FACTORY][TO:BOARD2B]` kèm raw SHA + link PR + Verdict lên Issue `#226`).

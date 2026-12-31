@@ -20,6 +20,9 @@ MERGE_PR_RE = re.compile(r"^Merge pull request #(\d+)\b")
 PR_REF_RE = re.compile(r"\(#(\d+)\)")
 PIPE_RUN_RE = re.compile(r"(\\*)\|")
 EXISTING_PR_ROW_RE = re.compile(r"^\|\s*`?#(\d+)`?\s*\|")
+SUPERSEDES_PR_RE = re.compile(r"\b(?:supersedes|replaces)\s+`?#(\d+)`?", re.IGNORECASE)
+OPEN_ACTIVE_HEADER_RE = re.compile(r"^- \*\*Open Active:\*\*\s*$")
+OPEN_ACTIVE_PR_RE = re.compile(r"^\s+-\s+`?PR #(\d+)`?\b")
 LEDGER_SYNC_SUBJECT = "chore(ops): sync LEDGER.md after merge"
 
 
@@ -191,6 +194,45 @@ def _extract_old_head(content: str) -> str:
     return head_match.group(2)
 
 
+def _prune_open_active_prs(
+    lines: list[str],
+    sec2_idx: int,
+    pruned_prs: set[str],
+) -> list[str]:
+    """Remove bullets for merged/superseded PRs from Section 2 Open Active."""
+    if not pruned_prs:
+        return lines
+    out: list[str] = []
+    in_sec2 = False
+    in_open_active = False
+    for idx, line in enumerate(lines):
+        if idx == sec2_idx:
+            in_sec2 = True
+            out.append(line)
+            continue
+        if in_sec2 and line.startswith("## "):
+            in_sec2 = False
+            in_open_active = False
+        if in_sec2:
+            if OPEN_ACTIVE_HEADER_RE.match(line):
+                in_open_active = True
+                out.append(line)
+                continue
+            if in_open_active:
+                if line.startswith("- ") or (line.strip() and not line[0].isspace()):
+                    in_open_active = False
+                else:
+                    match = OPEN_ACTIVE_PR_RE.match(line)
+                    if (
+                        match is not None
+                        and match.group(1) in pruned_prs
+                        and "PROTECTED" not in line.upper()
+                    ):
+                        continue
+        out.append(line)
+    return out
+
+
 def compute_synced_ledger(
     content: str,
     *,
@@ -235,10 +277,13 @@ def compute_synced_ledger(
         raise LedgerError("Section 1 markdown table is missing or incomplete")
 
     seen_prs: set[str] = set()
+    superseded_prs: set[str] = set()
     for idx in sec1_table_indices:
         match = EXISTING_PR_ROW_RE.match(lines[idx])
         if match is not None:
             seen_prs.add(match.group(1))
+            for sup_match in SUPERSEDES_PR_RE.finditer(lines[idx]):
+                superseded_prs.add(sup_match.group(1))
 
     commit_entries = commits if commits is not None else [(head, subject)]
     new_rows: list[str] = []
@@ -249,9 +294,10 @@ def compute_synced_ledger(
         pr_num, escaped_scope = _extract_pr(commit_subject)
         if pr_num is not None and escaped_scope is not None and pr_num not in seen_prs:
             seen_prs.add(pr_num)
-            new_rows.append(
-                f"| `#{pr_num}` | `{commit_sha[:8]}` | {escaped_scope} | Auto-synced on merge |"
-            )
+            row = f"| `#{pr_num}` | `{commit_sha[:8]}` | {escaped_scope} | Auto-synced on merge |"
+            for sup_match in SUPERSEDES_PR_RE.finditer(row):
+                superseded_prs.add(sup_match.group(1))
+            new_rows.append(row)
 
     if current_sha == head and current_ver == version and not new_rows:
         return content, False
@@ -263,6 +309,10 @@ def compute_synced_ledger(
     if new_rows:
         insert_at = sec1_table_indices[-1] + 1
         updated[insert_at:insert_at] = new_rows
+
+    updated = _prune_open_active_prs(
+        updated, sec2_idx + len(new_rows), seen_prs | superseded_prs
+    )
 
     new_content = "\n".join(updated) + "\n"
     return new_content, new_content != content
