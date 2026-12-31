@@ -1,13 +1,30 @@
 """gmk.runner — S3->S5 fail-fast pipeline runner (`gmk.py run`)."""
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
 
-from gmk.core import EXIT_TOOL_ERROR, GMK, json_schema_v1, usage_exit
+from gmk.core import EXIT_TOOL_ERROR, GMK, MAX_TIMEOUT, json_schema_v1, usage_exit
 
 STAGES = ('S3', 'S4', 'S5')
+DEFAULT_STAGE_TIMEOUT = 1800
+
+
+def _stage_timeout(default=DEFAULT_STAGE_TIMEOUT):
+    """Parse GMK_RUN_STAGE_TIMEOUT: unset/blank -> default (1800s); else fail-closed whole number in 1..MAX_TIMEOUT."""
+    env = os.environ.get('GMK_RUN_STAGE_TIMEOUT', '').strip()
+    if not env:
+        return int(default)
+    if re.fullmatch(r'[1-9]\d*', env):
+        val = int(env)
+        if 0 < val <= MAX_TIMEOUT:
+            return val
+    raise ValueError(
+        f'invalid GMK_RUN_STAGE_TIMEOUT value: {env!r} '
+        f'(must be a whole number > 0 and <= {int(MAX_TIMEOUT)})'
+    )
 
 
 def _stage_commands(root, decisions=None):
@@ -34,7 +51,7 @@ def _kill_tree(p):
 
 
 def _default_executor(stage, cmd, cwd):
-    timeout = int(os.environ.get('GMK_RUN_STAGE_TIMEOUT', '1800'))
+    timeout = _stage_timeout()
     p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                          encoding='utf-8', errors='replace', start_new_session=True)   # its own group on POSIX; ignored on Windows
     try:
