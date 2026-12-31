@@ -84,6 +84,8 @@ def fit_xfmr(net, opt, ref, specs, src):
     row, side = xfmr_row(net, opt, ref)
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0]; lm = fx.get(f'{ref}_LM')
     if not lm or not math.isfinite(lm) or lm <= 0: fail(f'{ref}_LM is not in the map or is not a positive finite number: the core current is LM and {ref}_SAT together, so there is nothing to fit against. Add {ref}_LM (H of one P winding), {ref}_DCR_P, {ref}_DCR_S from the datasheet')
+    bad_fx = [k for k in (f'{ref}_{x}' for x in ('DCR_P', 'DCR_S', 'K', 'C', 'HYST')) if k in fx and not math.isfinite(fx[k])]
+    if bad_fx: fail(f'{" ".join(bad_fx)} is not a finite number in the map')
     td = tempfile.mkdtemp(prefix='gmk_xfspec_'); core = f'{ref}_SAT'
     mp = os.path.join(td, 'map.tsv')
     with open(mp, 'w', encoding='utf-8') as fh: fh.writelines(f'{k}\t-\tmap of the project\t-\t{fx[k]!r}\n' for k in fx if k in {f'{ref}_{x}' for x in ('LM', 'DCR_P', 'DCR_S', 'K', 'C', 'HYST')})
@@ -194,6 +196,8 @@ def fit_xfmr_fr(net, opt, ref, csvs, specs, src):
         if not pts[0][0] <= q['ref'] <= pts[-1][0]: fail(f'--fr {csv}: the reference {q["ref"]:g} Hz is outside the curve ({pts[0][0]:g}-{pts[-1][0]:g} Hz); give ref=<Hz>')
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0]; lack = [f'{ref}_{x}' for x in ('DCR_P', 'DCR_S') if f'{ref}_{x}' not in fx]
     if lack: fail(f'{" ".join(lack)} not in the map: the winding resistance is part of the source that LM and the leakage see. Add it from the datasheet or an ohmmeter')
+    bad_fx = [k for k in (f'{ref}_{x}' for x in ('DCR_P', 'DCR_S', 'K', 'C', 'HYST')) if k in fx and not math.isfinite(fx[k])]
+    if bad_fx: fail(f'{" ".join(bad_fx)} is not a finite number in the map')
     dcr = {f'{ref}_{x}': fx[f'{ref}_{x}'] for x in ('DCR_P', 'DCR_S')}; a, b = (float(v) for v in row[1].split(':')); names = ('LM', 'K', 'C')
     td = tempfile.mkdtemp(prefix='gmk_xffr_')
     try:

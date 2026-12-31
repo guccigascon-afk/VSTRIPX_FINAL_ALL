@@ -88,9 +88,23 @@ class TestParseSpecIsFinite(unittest.TestCase):
                 self._assert_fails(f'1% 0dBu 30Hz rs=600 rl={val}')
 
     def test_rejects_nonfinite_dbm_ohm(self):
-        for val in (BIG_INT, '1e400', '1e999', 'inf', '-inf', 'nan'):
+        for val in (BIG_INT, 'inf', '-inf', 'nan', '0', '-600'):
             with self.subTest(field='ohm', val=val[:16]):
+                rc, out = _capture_fail(xfmr_spec.parse_spec, f'1% 0dBm@{val} 30Hz rs=600 rl=10k')
+                self.assertIsNotNone(rc)
+                self.assertNotEqual(rc, 0, out)
+                self.assertIn('FAIL', out, out)
+                self.assertIn('dBm needs its ohms', out, out)
+        for val in ('1e400', '1e999'):
+            with self.subTest(field='ohm', val=val):
                 self._assert_fails(f'1% 0dBm@{val} 30Hz rs=600 rl=10k')
+
+    def test_rejects_dbm_without_ohms(self):
+        rc, out = _capture_fail(xfmr_spec.parse_spec, '1% 0dBm 30Hz rs=600 rl=10k')
+        self.assertIsNotNone(rc)
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn('FAIL', out, out)
+        self.assertIn('dBm needs its ohms', out, out)
 
     def test_rejects_nonfinite_thd_lev_f(self):
         cases = (
@@ -184,6 +198,62 @@ class TestFitXfmrIsFinite(unittest.TestCase):
                 rc, out = _capture_fail(xfmr_spec.fit_xfmr, self.net, opt, 'T1', ['1% 0dBu 30Hz rs=600 rl=10k'], 'src1')
                 self.assertNotEqual(rc, 0, out)
                 self.assertIn('FAIL', out, out)
+
+
+    def test_rejects_nonfinite_fx_params(self):
+        for key in ('T1_DCR_P', 'T1_DCR_S', 'T1_K', 'T1_C', 'T1_HYST'):
+            for bad in (float('nan'), float('inf'), float('-inf')):
+                with self.subTest(key=key, val=bad):
+                    fx = {'T1_LM': 1.5, 'T1_DCR_P': 25.0, 'T1_DCR_S': 25.0, key: bad}
+                    rc, out = self._run_fit_with_fx(fx)
+                    self.assertNotEqual(rc, 0, out)
+                    self.assertIn('FAIL', out, out)
+                    self.assertIn(key, out, out)
+
+
+class TestFitXfmrFrIsFinite(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.mkdtemp(prefix='gmk_k12fr_')
+        self.addCleanup(shutil.rmtree, self.td, True)
+        self.net = os.path.join(self.td, 't.net')
+        with open(self.net, 'w', encoding='utf-8') as fh:
+            fh.write(NET)
+        self.map_path = os.path.join(self.td, 'm.tsv')
+        with open(self.map_path, 'w', encoding='utf-8') as fh:
+            fh.write(
+                'T1_DCR_P\t-\tsrc\tUNVERIFIED\t25\n'
+                'T1_DCR_S\t-\tsrc\tUNVERIFIED\t25\n'
+            )
+        self.csv_path = os.path.join(self.td, 'fr.csv')
+        with open(self.csv_path, 'w', encoding='utf-8') as fh:
+            fh.write(
+                'f_hz,db\n'
+                '20,-1.0\n'
+                '100,-0.2\n'
+                '1000,0.0\n'
+                '10000,-0.2\n'
+                '20000,-0.5\n'
+            )
+
+    def _run_fit_fr_with_fx(self, fx):
+        opt = {
+            '--map': self.map_path,
+            '--board': None,
+            '--csv': None,
+        }
+        with mock.patch.object(xfmr_spec, 'fixtures', return_value=[fx]):
+            with mock.patch.object(xfmr_spec.tempfile, 'mkdtemp', side_effect=AssertionError('entered temp circuit with non-finite parameter')):
+                return _capture_fail(xfmr_spec.fit_xfmr_fr, self.net, opt, 'T1', [self.csv_path], ['rs=600 rl=6k'], 'src1')
+
+    def test_rejects_nonfinite_fx_params(self):
+        for key in ('T1_DCR_P', 'T1_DCR_S', 'T1_K', 'T1_C', 'T1_HYST'):
+            for bad in (float('nan'), float('inf'), float('-inf')):
+                with self.subTest(key=key, val=bad):
+                    fx = {'T1_DCR_P': 25.0, 'T1_DCR_S': 25.0, key: bad}
+                    rc, out = self._run_fit_fr_with_fx(fx)
+                    self.assertNotEqual(rc, 0, out)
+                    self.assertIn('FAIL', out, out)
+                    self.assertIn(key, out, out)
 
 
 if __name__ == '__main__':
