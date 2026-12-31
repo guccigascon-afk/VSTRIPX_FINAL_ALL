@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """scan_curve.py reads a graph that is a picture: finds the plot, tells a linear axis from a log one, separates the lines, and refuses when the axis is not certain.
 The pictures are drawn here from known functions (JPEG noise, tilted page, grid, crossing lines); the axis words come from the test, or from tesseract when it is installed. Usage: test_scan_curve.py [gmk.py]"""
-import math, os, shutil, subprocess, sys, tempfile, unittest
+import math, os, shutil, subprocess, sys, tempfile, unittest, warnings
+from unittest import mock
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [os.path.join(KIT, 'tools'), os.path.join(KIT, 'tools', 'extra')]
 import numpy as np
 try:
@@ -241,6 +242,122 @@ class Scan(unittest.TestCase):
         self.assertTrue(t.startswith('# src=s1 page=1 method=plot tool=scan_curve'), t[:90]); self.assertIn('\nvg_v,va_v,ia_a\n', t)
         rows = np.array([[float(v) for v in l.split(',')] for l in t.splitlines() if l[:1] in '-0123456789']); self.assertEqual(sorted(set(rows[:, 0])), [-2, -1, 0]); self.assertTrue(os.path.isfile(os.path.join(td, 'o.overlay.png')))
         self.assertLess(np.abs(rows[:, 2] - .02 * (np.maximum(rows[:, 1] + 40 * rows[:, 0], 0) / 200) ** 1.5).max(), 2e-4)
+
+
+class PictureHardening(unittest.TestCase):
+    def _fake_pdfimages(self, count=1):
+        def run(cmd, **kwargs):
+            prefix = cmd[-1]
+            for i in range(count):
+                Image.new('RGB', (4 + i, 5), (10 * i, 20, 30)).save(f'{prefix}-{i:03d}.png')
+            return subprocess.CompletedProcess(cmd, 0)
+        return run
+
+    def _track_image_open(self):
+        real_open = Image.open
+        events = []
+
+        class Tracked:
+            def __init__(self, im):
+                self._im = im
+                self.entered = False
+                self.exited = False
+                events.append(self)
+
+            def __enter__(self):
+                self.entered = True
+                return self._im.__enter__()
+
+            def __exit__(self, *args):
+                self.exited = True
+                return self._im.__exit__(*args)
+
+            def __getattr__(self, name):
+                return getattr(self._im, name)
+
+        def fake_open(*args, **kwargs):
+            return Tracked(real_open(*args, **kwargs))
+
+        return fake_open, events
+
+    def test_pdfimages_timeout_is_60(self):
+        seen = {}
+
+        def fake_run(cmd, **kwargs):
+            seen['cmd'] = cmd
+            seen['kwargs'] = kwargs
+            return self._fake_pdfimages(1)(cmd, **kwargs)
+
+        with mock.patch.object(sc.shutil, 'which', return_value='/usr/bin/pdfimages'), \
+             mock.patch.object(sc.subprocess, 'run', side_effect=fake_run):
+            arr = sc.picture('sample.pdf', 2, None)
+        self.assertEqual(seen['kwargs'].get('timeout'), 60)
+        self.assertTrue(seen['kwargs'].get('check'))
+        self.assertTrue(seen['kwargs'].get('capture_output'))
+        self.assertEqual(arr.shape, (5, 4, 3))
+        self.assertEqual(tuple(int(v) for v in arr[0, 0]), (0, 20, 30))
+
+    def test_pdfimages_timeout_expired_refuses(self):
+        err = subprocess.TimeoutExpired(['pdfimages'], 60)
+        with mock.patch.object(sc.shutil, 'which', return_value='/usr/bin/pdfimages'), \
+             mock.patch.object(sc.subprocess, 'run', side_effect=err):
+            with self.assertRaisesRegex(sc.Refuse, 'timed out'):
+                sc.picture('sample.pdf', 1, None)
+
+    def test_pdfimages_called_process_error_refuses(self):
+        err = subprocess.CalledProcessError(1, ['pdfimages'], stderr=b'bad pdf stream')
+        with mock.patch.object(sc.shutil, 'which', return_value='/usr/bin/pdfimages'), \
+             mock.patch.object(sc.subprocess, 'run', side_effect=err):
+            with self.assertRaisesRegex(sc.Refuse, 'bad pdf stream'):
+                sc.picture('sample.pdf', 1, None)
+
+    def test_pdfimages_os_error_refuses(self):
+        with mock.patch.object(sc.shutil, 'which', return_value='/usr/bin/pdfimages'), \
+             mock.patch.object(sc.subprocess, 'run', side_effect=FileNotFoundError('missing pdfimages')):
+            with self.assertRaisesRegex(sc.Refuse, 'missing pdfimages'):
+                sc.picture('sample.pdf', 1, None)
+
+    def test_picture_closes_image_open_for_raster(self):
+        td = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, td, True)
+        path = os.path.join(td, 'in.png')
+        Image.new('RGB', (6, 4), (11, 22, 33)).save(path)
+        fake_open, events = self._track_image_open()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always', ResourceWarning)
+            with mock.patch.object(Image, 'open', side_effect=fake_open):
+                arr = sc.picture(path, 1, None)
+        self.assertEqual(arr.shape, (4, 6, 3))
+        self.assertEqual(tuple(int(v) for v in arr[0, 0]), (11, 22, 33))
+        self.assertEqual(len(events), 1)
+        self.assertTrue(events[0].entered and events[0].exited)
+        self.assertEqual([w for w in caught if issubclass(w.category, ResourceWarning)], [])
+
+    def test_picture_closes_image_open_for_pdf(self):
+        fake_open, events = self._track_image_open()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always', ResourceWarning)
+            with mock.patch.object(sc.shutil, 'which', return_value='/usr/bin/pdfimages'), \
+                 mock.patch.object(sc.subprocess, 'run', side_effect=self._fake_pdfimages(2)), \
+                 mock.patch.object(Image, 'open', side_effect=fake_open):
+                with self.assertRaisesRegex(sc.Refuse, 'choose one with --image'):
+                    sc.picture('sample.pdf', 1, None)
+        self.assertEqual(len(events), 2)
+        self.assertTrue(all(ev.entered and ev.exited for ev in events))
+        self.assertEqual([w for w in caught if issubclass(w.category, ResourceWarning)], [])
+
+        fake_open2, events2 = self._track_image_open()
+        with warnings.catch_warnings(record=True) as caught2:
+            warnings.simplefilter('always', ResourceWarning)
+            with mock.patch.object(sc.shutil, 'which', return_value='/usr/bin/pdfimages'), \
+                 mock.patch.object(sc.subprocess, 'run', side_effect=self._fake_pdfimages(1)), \
+                 mock.patch.object(Image, 'open', side_effect=fake_open2):
+                arr = sc.picture('sample.pdf', 1, 1)
+        self.assertEqual(arr.shape, (5, 4, 3))
+        self.assertEqual(tuple(int(v) for v in arr[0, 0]), (0, 20, 30))
+        self.assertEqual(len(events2), 2)
+        self.assertTrue(all(ev.entered and ev.exited for ev in events2))
+        self.assertEqual([w for w in caught2 if issubclass(w.category, ResourceWarning)], [])
 
 
 if __name__ == '__main__': unittest.main(argv=sys.argv[:1])
