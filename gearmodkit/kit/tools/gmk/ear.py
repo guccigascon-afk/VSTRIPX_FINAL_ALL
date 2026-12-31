@@ -277,6 +277,7 @@ def cmd_ear(a):
     if a[0].lower().endswith('.csv'):
         with open(a[0], encoding='utf8') as _f:
             _is_sweep = 'in_dbu' in _f.read()
+    unmeasured_fr = False
     if _is_sweep:
         compare_sweep(read_sweep(a[0]), read_sweep(a[1]), o)
     elif a[0].lower().endswith(('.csv', '.frd', '.zma')):
@@ -341,7 +342,9 @@ def cmd_ear(a):
             coh = np.zeros(1) if no_fr else signal.coherence(xa, xb, ra, nperseg=8192)[1]
             ok = (coh > 0.99) & (Paa > Paa.max() * 1e-8) & (f >= 20)
             if no_fr: pass
-            elif ok.sum() < 20: o['rows'].append('FR: không đủ băng có coherence > 0.99 (cần tín hiệu băng rộng)')
+            elif ok.sum() < 20:
+                unmeasured_fr = (null is None)
+                o['rows'].append('FR: không đủ băng có coherence > 0.99 (cần tín hiệu băng rộng)' + ('  SỬA (FAIL: không đo được FR)' if unmeasured_fr else ''))
             else:
                 Hh = Pab[ok] / Paa[ok]
                 compare_fr(list(f[ok]), [0.0] * ok.sum(), [0.0] * ok.sum(), list(f[ok]),
@@ -354,4 +357,6 @@ def cmd_ear(a):
         v_en = {'BỎ QUA': 'IGNORE', 'GHI': 'LOG', 'SỬA': 'FIX'}.get(worst, worst)
         passed = (worst != 'SỬA')
         print(json.dumps(json_schema_v1('ear', passed, status=('PASS' if passed else 'FAIL'), verdict=v_en, worst=worst, a=a[0], b=a[1], rows=o['rows']), ensure_ascii=False))
+    if unmeasured_fr:
+        sys.exit(1)
     return worst

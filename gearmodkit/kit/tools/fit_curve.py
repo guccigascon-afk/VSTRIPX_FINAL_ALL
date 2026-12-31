@@ -1549,7 +1549,11 @@ def main():
             if small is None and res['max_rel_pct'] > DEFAULT_MAX_ERR: print('* one section does not follow these lines within 10 %: a remote-cutoff (vari-mu) tube needs --sections 2')
             if res['at_bound']: print(f"* WARN parameter at bound: {', '.join(res['at_bound'])} (the data do not determine it, or the law does not fit)")
     if verify_sp:
-        res = verify_with_ngspice(mode, card, opt['--name'], d, opt['--pol'], temp)
+        try: me = None if (opt['--max-err'] is not None and opt['--max-err'].lower() == 'none') else (float(opt['--max-err']) if opt['--max-err'] is not None else DEFAULT_MAX_ERR)
+        except ValueError: me = 'bad'
+        if me == 'bad' or (me is not None and not math.isfinite(me)):
+            print(f'FAIL --max-err {opt["--max-err"]!r} is not a number (percent); example: --max-err 10  (or --max-err none)', file=sys.stderr); sys.exit(2)
+        res = verify_with_ngspice(mode, card, opt['--name'], d, opt['--pol'], temp, me, DEFAULT_MAX_ERR if opt['--max-err'] is None else None, ia_min, _read_csv.step)
         if res is None: sys.exit(3)                   # NOT RUN is not a pass
         if res is not True: sys.exit(1)
 
