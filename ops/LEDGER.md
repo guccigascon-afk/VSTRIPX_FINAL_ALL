@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-31T02:40Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `d38bcefc42ce471d09344f471bda610dd80eeeb4` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-31T03:59Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `13da16e5eb1215b91b6f8445c7ff8b2f348a899d` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -142,12 +142,10 @@
 | `#230` | `b58e6903` | test(kit): add K6/K7/K8 unit tests (gen_consts, audit_mutate, symfold) | Auto-synced on merge |
 | `#231` | `bea43818` | test(kit): add K10/K11 unit tests (knobs, core value conflicts) | Auto-synced on merge |
 | `#232` | `d38bcefc` | fix(kit/study): narrow read_telemetry JSON except clause (K5) | Auto-synced on merge |
+| `#234` | `13da16e5` | chore(ops): sync Control Tower v3, Bus #226 refs, and prune stale Open Active PRs (OPS-SYNC-V3) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
-  - `PR #115` — Open (in flight).
-  - `PR #119` — Open (in flight).
-  - `PR #71` (`wip/exam-1176` @ `124a57dd`) — `[NO-GO wave=W2]` — **OBSOLETE** (close once `S10` nonlinear `Q8` PR opens).
   - `PR #2` (`feat/v1-kit-and-vstripx` -> `main`) — **PROTECTED** integration PR (hold for final human approval after `S1`–`S14`).
 - **Closed Obsolete:**
   - `PR #67` (superseded by `#95` & `#103`), `PR #69` (R&D extracted in `#91`/`#96`, branch preserved), `PR #78` (parked).
