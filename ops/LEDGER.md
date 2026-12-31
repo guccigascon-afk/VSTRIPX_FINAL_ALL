@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-31T08:04Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `7b5db3094e8cf3998b9a98f59ec9f5f33b1f86cc` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-31T08:24Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `92562bf6f06cef681186eb266fa78b5638ff405b` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -151,6 +151,7 @@
 | `#239` | `b0073b0d` | fix(dk): K12 add math.isfinite guards in xfmr_spec | Auto-synced on merge |
 | `#240` | `c6955892` | fix(rd): sync vdlmu524_2koren & w11_vdlmu524_varimu_ngspice to promoted ECC189 (K9) | Auto-synced on merge |
 | `#241` | `7b5db309` | fix(runner): K22 harden GMK_RUN_STAGE_TIMEOUT parsing | Auto-synced on merge |
+| `#242` | `92562bf6` | test(kit): add K24/K25/K26 unit tests (s1_gate, hph_check, digitize) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
