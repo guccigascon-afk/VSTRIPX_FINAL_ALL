@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-31T05:03Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `22d404617dedfd00ccb839e1c21bfe689312bb81` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-31T05:34Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `3f64769779e4cb0dadbd45b6dd28275e7f4cf6a7` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -145,6 +145,7 @@
 | `#234` | `13da16e5` | chore(ops): sync Control Tower v3, Bus #226 refs, and prune stale Open Active PRs (OPS-SYNC-V3) | Auto-synced on merge |
 | `#233` | `133c4624` | fix(dk): K3 fail-closed guards for empty XL winding and isolated-node pruning | Auto-synced on merge |
 | `#235` | `22d40461` | test(kit): add K13/K14/K15 unit tests (model_swap, os_config, audit_netlist) | Auto-synced on merge |
+| `#236` | `3f647697` | fix(gate): K4 pass os.path.basename(f) in recursive _validate_pluginval | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
