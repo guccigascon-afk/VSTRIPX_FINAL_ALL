@@ -247,7 +247,7 @@ class TestDkRegenIntegration(unittest.TestCase):
                 hdr = src / 'gx_dk.h'
                 io_args = ['--in', 'IN', '--out', 'OUT']
                 opts = (
-                    ['--gnd', '0V,GND', '--rs', '150', '--name', 'gx', '--os', '4', '--config', 'MAIN=']
+                    ['--gnd', '0V,GND', '--rs', '150', '--name', 'gx', '--os', '2', '--config', 'MAIN=']
                     + ['--cut', 'COL', '--cut-check', 'warn'] * (kind == 'partition')
                     + ['--vfs-in', '0.2', '--vfs-out', '3'] * (kind == 'bridge')
                 )
