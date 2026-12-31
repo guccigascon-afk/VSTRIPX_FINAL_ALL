@@ -1,11 +1,12 @@
-* VDLMU524 6BC8/ECC189 Vari-Mu Push-Pull 2-Koren SPICE Library
-* Mirrors gearmodkit/rd/vdlmu524_2koren/varimu_2koren.py exactly (C1-smooth, C2 at Vp=0).
-* Defaults match VDLMU524_DEFAULT (ECC189 / 6BC8-class remote-cutoff vari-mu).
-* Nominal starved-plate rail per Sound Skulptor SS072: B+ = 45..48 V (nominal 46.5 V).
+* VDLMU524: ECC189 vari-mu push-pull stage, 2-Koren SPICE library
+* Equations of gearmodkit/rd/vdlmu524_2koren/varimu_2koren.py (C1-smooth, C2 at Vp=0).
+* Numbers: those of ECC189 in audio_promoted_rd.lib (fit on the Philips PCC189 graphs, see there; a test keeps them equal).
+* The tube of the MU524 is an ECC189 (soundskulptor.com/forum topic 6139). Plate rail (SS072): B+ = 45..48 V, nominal 46.5 V.
 
+* gmk: UNVERIFIED src=ds_philips_pcc189
 .subckt VDLMU524_TRIODE P G K
-+ params: MU1=46.0 EX1=1.10 KG1_1=140.0 KP1=130.0 KVB1=300.0
-+         MU2=11.0 EX2=2.20 KG1_2=54000.0 KP2=25.0 KVB2=5.0
++ params: MU1=79.756 EX1=1.0 KG1_1=71.07 KP1=124.79 KVB1=241.775
++         MU2=12.0107 EX2=1.40896 KG1_2=7737.81 KP2=48.546 KVB2=991.943
 +         GG=6.177e-4 XI=1.314 CG=9.901
 +         GMIN=1e-12 DELTA_P=1e-2 SCALE=1.0
 
@@ -55,12 +56,13 @@ Big G K I = {
 .ends VDLMU524_TRIODE
 
 
-* Balanced push-pull 6BC8/ECC189 vari-mu stage with ideal input/output baluns
+* Balanced push-pull ECC189 vari-mu stage with ideal input/output baluns
+* gmk: UNVERIFIED src=rd/w11_vdlmu524_varimu_ngspice/FINDINGS.md
 .subckt VDLMU524_PP_STAGE INP INN VCTRL OUT BPLUS
 + params: RP=4700.0 RK=220.0 RIN_LOAD=10000.0
 +         SCALE1=1.0 SCALE2=1.0
-+         MU1=46.0 EX1=1.10 KG1_1=140.0 KP1=130.0 KVB1=300.0
-+         MU2=11.0 EX2=2.20 KG1_2=54000.0 KP2=25.0 KVB2=5.0
++         MU1=79.756 EX1=1.0 KG1_1=71.07 KP1=124.79 KVB1=241.775
++         MU2=12.0107 EX2=1.40896 KG1_2=7737.81 KP2=48.546 KVB2=991.943
 +         GG=6.177e-4 XI=1.314 CG=9.901 GMIN=1e-12 DELTA_P=1e-2
 
 * Ideal differential input balun centered on VCTRL (0.5x per half)

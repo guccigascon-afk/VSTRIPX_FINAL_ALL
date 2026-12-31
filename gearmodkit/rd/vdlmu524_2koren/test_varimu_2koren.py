@@ -23,10 +23,10 @@ if HERE not in sys.path:
 import varimu_2koren as vm  # noqa: E402
 
 
-# Realistic remote-cutoff vari-mu 2-Koren params (ECC189 / 6BC8-class from GMK test_fit_sections.py)
+# Promoted real ECC189 2-Koren params (gearmodkit/kit/models/vdlmu524_varimu.lib, Philips PCC189 fit)
 VDLMU524_DEFAULT = vm.Varimu2KorenParams(
-    mu1=46.0, ex1=1.10, kg1_1=140.0, kp1=130.0, kvb1=300.0,
-    mu2=11.0, ex2=2.20, kg1_2=54000.0, kp2=25.0, kvb2=5.0,
+    mu1=79.756, ex1=1.0, kg1_1=71.07, kp1=124.79, kvb1=241.775,
+    mu2=12.0107, ex2=1.40896, kg1_2=7737.81, kp2=48.546, kvb2=991.943,
     gg=6.177e-4, xi=1.314, cg=9.901,
     gmin=1e-12, delta_p=1e-2,
 )
@@ -320,8 +320,8 @@ class TestVarimu2KorenMath(unittest.TestCase):
 
     def test_regression_kvb_zero_subnormal_vp(self):
         params = vm.Varimu2KorenParams(
-            mu1=46.0, ex1=1.10, kg1_1=140.0, kp1=130.0, kvb1=0.0,
-            mu2=11.0, ex2=2.20, kg1_2=54000.0, kp2=25.0, kvb2=0.0,
+            mu1=79.756, ex1=1.0, kg1_1=71.07, kp1=124.79, kvb1=0.0,
+            mu2=12.0107, ex2=1.40896, kg1_2=7737.81, kp2=48.546, kvb2=0.0,
             gg=6.177e-4, xi=1.314, cg=9.901,
             gmin=1e-12, delta_p=1e-2,
         )
@@ -334,8 +334,8 @@ class TestVarimu2KorenMath(unittest.TestCase):
 
     def test_regression_cg_zero_positive_gg(self):
         params = vm.Varimu2KorenParams(
-            mu1=46.0, ex1=1.10, kg1_1=140.0, kp1=130.0, kvb1=300.0,
-            mu2=11.0, ex2=2.20, kg1_2=54000.0, kp2=25.0, kvb2=5.0,
+            mu1=79.756, ex1=1.0, kg1_1=71.07, kp1=124.79, kvb1=241.775,
+            mu2=12.0107, ex2=1.40896, kg1_2=7737.81, kp2=48.546, kvb2=991.943,
             gg=6.177e-4, xi=1.314, cg=0.0,
             gmin=1e-12, delta_p=1e-2,
         )
@@ -353,8 +353,8 @@ class TestVarimu2KorenMath(unittest.TestCase):
         ]
         for label, dp, pin, v0 in cases:
             params = vm.Varimu2KorenParams(
-                mu1=46.0, ex1=1.10, kg1_1=140.0, kp1=130.0, kvb1=300.0,
-                mu2=11.0, ex2=2.20, kg1_2=54000.0, kp2=25.0, kvb2=5.0,
+                mu1=79.756, ex1=1.0, kg1_1=71.07, kp1=124.79, kvb1=241.775,
+                mu2=12.0107, ex2=1.40896, kg1_2=7737.81, kp2=48.546, kvb2=991.943,
                 gg=6.177e-4, xi=1.314, cg=9.901,
                 gmin=1e-12, delta_p=dp,
             )
@@ -373,13 +373,13 @@ class TestVarimu2KorenMath(unittest.TestCase):
         anchors = (
             (
                 150.0, -2.0,
-                (0.033523537821281861, -1.9998478795523911e-12,
-                 0.00049675713302945292, 0.013759257765591924, 1.0019790739385453e-12),
+                (0.029178710964235088, -1.9998478795523911e-12,
+                 0.00040209846672857109, 0.014270896166670426, 1.0019790739385453e-12),
             ),
             (
                 45.0, 0.5,
-                (0.022629635391337999, 0.00024890685465544452,
-                 0.00043029089018346844, 0.015476789776568512, 0.00064860431509828004),
+                (0.031664349769615248, 0.00024890685465544452,
+                 0.00046733618776653469, 0.025706835687521339, 0.00064860431509828004),
             ),
         )
         names = ('ip', 'ig', 'dip_dvp', 'dip_dvg', 'dig_dvg')
