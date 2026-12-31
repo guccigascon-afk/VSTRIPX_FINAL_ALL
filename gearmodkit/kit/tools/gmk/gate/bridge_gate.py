@@ -50,7 +50,10 @@ def _regen_generated(root, cfg, netp):
         for k in ('rs', 'load', 'gnd'):
             if circ.get(k, '-') != '-': cmd += [f'--{k}', circ[k]]      # '-' = not given
         with tempfile.TemporaryDirectory(prefix='gmk_regen_') as td:
-            r = subprocess.run(cmd + ['--outdir', td], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, cwd=root)
+            try:
+                r = subprocess.run(cmd + ['--outdir', td], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, cwd=root)
+            except (subprocess.TimeoutExpired, OSError) as exc:
+                errs.append(f'{rel}: re-emit failed ({type(exc).__name__}: {exc})'); continue
             gp = os.path.join(td, stem)
             if r.returncode != 0 or not os.path.isfile(gp):
                 errs.append(f'{rel}: re-emit failed rc={r.returncode}: {(r.stderr or r.stdout).strip()[-160:]}'); continue
