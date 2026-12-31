@@ -362,7 +362,7 @@ def _validate_audit4b(body, bn, accepted=False, root=None):
                             errs.append(f'{bn} even-order H{k} sign flip above floor')
             continue
         # Spur không hài (alias)
-        ms = re.search(r'Spur không hài \(alias\)\s+([^\s]+)\s*@([^\s]+)\s*Hz\s*/\s*([^\s]+)\s*@([^\s]+)\s*dBc', s)
+        ms = re.search(r'Spur không hài \(alias\)\s+([^\s]+)\s*@([^\s]+)\s*Hz\s*/\s*([^\s]+)\s*@([^\s]+)\s*Hz\s*dBc', s)
         if ms:
             metric_hits += 1
             if not skip_err:
@@ -630,3 +630,4 @@ def release_verdict_bad(path, decisions_text, cited=False):
     fsha = sha(path, 8)
     if _has_valid_accept(path, decisions_text): return []     # 0.16.32: the one ACCEPT parser (approvals.py)
     return [f'{bn} holds {len(hits)} failing verdict line(s) (e.g. {hits[0][:60]!r}); fix it or write `ACCEPT {bn} sha256={fsha}: <reason>` in the last block of DECISIONS.md']
+
