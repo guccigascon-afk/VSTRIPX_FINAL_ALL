@@ -60,7 +60,8 @@ def _find_ngspice():
 
 
 def _gmk_timeout():
-    return float(os.environ.get('GMK_TIMEOUT', '60') or '60')
+    from gmk.core import effective_timeout
+    return effective_timeout(60.0)
 
 
 def _ngspice_failed(r):
@@ -1508,7 +1509,7 @@ def main():
         rng = f'{d[:,0].min():g}..{d[:,0].max():g}V' if mode in ('diode', 'zener') else f'{"Vbe" if mode == "bjt" else "Vgs"}[{d[:,0].min():g},{d[:,0].max():g}]V'
         if opt['--sections'] == '2':
             zs, mx, notes = fit_zener_sections(d, temp); names = [f"{opt['--name']}_{c}" for c in 'AB']
-            cards_ = [f'.MODEL {n} D (IS={z[0]:.6g} N={z[1]:.6g} RS={z[2]:.5g} BV={z[3]:.6g} IBV={z[4]:.6g} NBV={z[5]:.6g})' for n, z in zip(names, zs)]
+            cards_ = [f'.MODEL {n} D (IS={z[0]:.6g} N={z[1]:.6g} RS={z[2]:.6g} BV={z[3]:.6g} IBV={z[4]:.6g} NBV={z[5]:.6g})' for n, z in zip(names, zs)]
             print(f"* {opt['--name']} = {names[0]} + {names[1]} in parallel, same direction; put CJO on {names[0]} only")
             for c in cards_: print(f"* gmk: UNVERIFIED src={opt['--src']} fit_range={rng} max_err={mx:.2f}%", c, sep='\n')
             say_bound(names, [z[4:] for z in zs], ZSEC_LO, ZSEC_HI, ('IBV', 'NBV'))
