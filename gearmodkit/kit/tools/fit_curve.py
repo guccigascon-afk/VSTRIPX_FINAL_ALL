@@ -60,7 +60,8 @@ def _find_ngspice():
 
 
 def _gmk_timeout():
-    return float(os.environ.get('GMK_TIMEOUT', '60') or '60')
+    from gmk.core import effective_timeout
+    return effective_timeout(60.0)
 
 
 def _ngspice_failed(r):
