@@ -55,6 +55,8 @@ def compare(old, new, tol=0.2, rel=0.0):
         if hit is None:
             drift.append(f'DRIFT {lo.strip()[:110]}  ' + (f'(closest differs by {best[0]:.3g} > tol {tol:g})' if best else '(no line with this text in the re-run)'))
         else: used.add(hit)
+    if not olds:
+        return ['DRIFT empty or comment-only baseline (0 rows to compare)'], 0
     return drift, n
 
 
@@ -388,6 +390,8 @@ def cmd_freeze(a):
             plain = lambda b: '\n'.join(l.lstrip('# ') for l in b.splitlines() if not l.startswith('# cmd') and (stem == 'curve' or not l.startswith('#')))
             drift, n = compare(plain(old), plain(fresh), 0.01, 0.01)
         else: drift, n = compare(_rows(old), _rows(fresh), TOL)
+        if n == 0 and not drift:
+            es.append(f'{bn} compared 0 rows (empty or comment-only baseline)')
         es += drift[:3]
         lines.append(f'{bn:44s} ' + (f'MATCH {n} rows (tol {"1 %" if measured else f"{TOL:g}"})' if not es else 'FAIL ' + es[0][:100]))
         bad += [f'{bn}: {e} (run its `# cmd` again, it saves the measured numbers)' if measured else e for e in es]
