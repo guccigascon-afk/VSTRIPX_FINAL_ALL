@@ -623,3 +623,4 @@ def dk_partition(net, opt):
         print(json.dumps(json_schema_v1('dk partition', all_ok, cut=cut_label, stages=stage_summary, oracle=oracle_rows)))
     if not all_ok:
         sys.exit(1)
+
