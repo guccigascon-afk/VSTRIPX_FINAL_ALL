@@ -5,7 +5,7 @@
 * Promoted from:
 *   - gearmodkit/rd/w9_tube_models_12bh7a_6aq5a/models_w9_tubes.lib (12BH7A, 6AQ5A, 6AQ5A_TRIODE)
 *   - gearmodkit/rd/w8_1176_w2_device_gap/models_1176_w8.lib (2N3707, 2N3707_LOW)
-*   - gearmodkit/rd/w11_vdlmu524_varimu_ngspice/vdlmu524_varimu.lib (6BC8, ECC189 alias)
+*   - gearmodkit/rd/w11_vdlmu524_varimu_ngspice/vdlmu524_varimu.lib (equations of 6BC8 and ECC189; numbers: see section 3)
 *
 * Provenance note: Original rd/ gmk: UNVERIFIED / BOUND tags are preserved verbatim
 * (no digitized full-curve CSV curve-check yet; datasheet operating-point & ngspice verified).
@@ -100,17 +100,21 @@ RG1  G1 K 100MEG
 + VBBE=6 NBBE=1 IBBE=1e-6)
 
 * ============================================================================
-* 3. W11 Vari-Mu Dual Triode (6BC8 / ECC189 2-Koren, VDLMU524_TRIODE)
+* 3. Vari-Mu Dual Triodes (6BC8 and ECC189, 2-Koren)
 * ============================================================================
 
-* --- 6BC8 (Remote-cutoff vari-mu triode, single unit; C1-smooth, C2 at Vp=0) ---
-* Mirrors gearmodkit/rd/vdlmu524_2koren/varimu_2koren.py VDLMU524_DEFAULT.
-* Nominal starved-plate rail per Sound Skulptor SS072: B+ = 45..48 V (nominal 46.5 V).
-* Caveat: Unfitted SS072 TP6 mapping; full hardware curve refit remains follow-up work.
-* gmk: UNVERIFIED src=vdlmu524_2koren+ss072_ss100 range="Vp=30V,Vg=-0.5..-15V: max_ip_rel_err=3.2e-7 vs Python 2-Koren; B+=46.5V AC GR sweep monotonic"
+* --- 6BC8 (medium-mu twin triode, semi-remote cutoff, one unit): two Koren sections in parallel ---
+* Fitted together on three graphs of the Sylvania sheet of Sep 1955: Ia(Va) C55002, Ia(Vg) C55008, gm(Vg) C55007 (models/curves/6BC8_*.csv).
+* 150 V, 220 ohm at the cathode: 9.8 mA, 6.1 mS, mu 34 (sheet 10, 6.2, 35). MU2 sits at the limit of the fit.
+* Below 35 V the sheet has only the Vg = 0 line: that part is extrapolated. Grid current GG XI CG is that of a 12AX7 (DAFx-11), no source for this tube.
+* Until 31 Dec 2026 this card had the made-up numbers of tests/test_fit_sections.py: median error 305 % against the sheet.
+* The same as two plain cards in parallel (P, G, K shared), for the DK model:
+* .MODEL 6BC8_A TRIODE (MU=46.143 EX=1.36719 KG1=413.659 KP=150.499 KVB=531.586)
+* .MODEL 6BC8_B TRIODE (MU=90.0 EX=1.60455 KG1=3912.82 KP=37.3175 KVB=7548.65)
+* gmk: UNVERIFIED src=ds_sylvania_6bc8 range="Va=10..275V,Vg=0..-11V,Ia=0.2..30mA: median error 4 %, largest 34 % (0.36 mA)"
 .SUBCKT 6BC8 P G K
-+ PARAMS: MU1=46.0 EX1=1.10 KG1_1=140.0 KP1=130.0 KVB1=300.0
-+         MU2=11.0 EX2=2.20 KG1_2=54000.0 KP2=25.0 KVB2=5.0
++ PARAMS: MU1=46.143 EX1=1.36719 KG1_1=413.659 KP1=150.499 KVB1=531.586
++         MU2=90.0 EX2=1.60455 KG1_2=3912.82 KP2=37.3175 KVB2=7548.65
 +         GG=6.177e-4 XI=1.314 CG=9.901
 +         GMIN=1e-12 DELTA_P=1e-2 SCALE=1.0
 
@@ -155,11 +159,16 @@ Big G K I = {
 + }
 .ENDS 6BC8
 
-* --- ECC189 (European equivalent alias for 6BC8 vari-mu triode) ---
-* gmk: UNVERIFIED src=vdlmu524_2koren+ss072_ss100 range="alias of 6BC8"
+* --- ECC189 / 6ES8 (frame-grid vari-mu twin triode, one unit; the tube of the MU524): equations of 6BC8, its own numbers ---
+* Not a 6BC8: 12.5 mA/V at 90 V. Philips ECC189, Jan 1969: "For further data and curves of this type please refer to type PCC189".
+* Fitted together on Ia(Va) 7R06468 and on Ia(Vg), S(Vg) at 90 V 7R06466 of the PCC189 sheet, 1960 (models/curves/ECC189_*.csv).
+* 90 V, -1.4 V: 14.2 mA, 12.2 mA/V, 2.8 k (sheet 15, 12.5, 2.5). EX1 sits at the limit of the fit. Grid current: as at 6BC8, no source for this tube.
+* .MODEL ECC189_A TRIODE (MU=79.756 EX=1.0 KG1=71.07 KP=124.79 KVB=241.775)
+* .MODEL ECC189_B TRIODE (MU=12.0107 EX=1.40896 KG1=7737.81 KP=48.546 KVB=991.943)
+* gmk: UNVERIFIED src=ds_philips_pcc189 range="Va=2..130V,Vg=0..-12V,Ia=0.06..23mA: median error 4 % (7 % at Va=13..47V), largest 89 % (0.09 mA)"
 .SUBCKT ECC189 P G K
-+ PARAMS: MU1=46.0 EX1=1.10 KG1_1=140.0 KP1=130.0 KVB1=300.0
-+         MU2=11.0 EX2=2.20 KG1_2=54000.0 KP2=25.0 KVB2=5.0
++ PARAMS: MU1=79.756 EX1=1.0 KG1_1=71.07 KP1=124.79 KVB1=241.775
++         MU2=12.0107 EX2=1.40896 KG1_2=7737.81 KP2=48.546 KVB2=991.943
 +         GG=6.177e-4 XI=1.314 CG=9.901
 +         GMIN=1e-12 DELTA_P=1e-2 SCALE=1.0
 X1 P G K 6BC8

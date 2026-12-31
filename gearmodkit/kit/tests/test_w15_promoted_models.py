@@ -309,19 +309,25 @@ class TestPromotedModelsNgspice(unittest.TestCase):
         self.assertLessEqual(vcesat_hi, 1.0)
         self.assertLessEqual(vcesat_lo, 1.0)
 
-    def _assert_6bc8_varimu(self, lib_text: str, subckt: str = "6BC8", vp: float = 30.0) -> None:
-        m0 = _measure_triode(lib_text, subckt, vp, -0.5)
-        m1 = _measure_triode(lib_text, subckt, vp, -1.0)
-        m2 = _measure_triode(lib_text, subckt, vp, -2.0)
-        m3 = _measure_triode(lib_text, subckt, vp, -5.0)
-        self.assertAlmostEqual(m0["ip_ma"], 3.97965, delta=0.10)
-        self.assertAlmostEqual(m1["ip_ma"], 1.01813, delta=0.05)
-        self.assertAlmostEqual(m2["ip_ma"], 0.07733, delta=0.01)
-        # Vari-mu compression: gm strictly decreases as Vg goes more negative
-        self.assertGreater(m0["gm_umho"], m1["gm_umho"])
-        self.assertGreater(m1["gm_umho"], m2["gm_umho"])
-        self.assertGreater(m2["gm_umho"], m3["gm_umho"])
-        self.assertGreater(m0["gm_umho"] / max(m3["gm_umho"], 1e-6), 100.0)
+    # Points read from the printed graphs of the makers (mA): Sylvania 6BC8 Sep 1955 fig. C55002, Philips PCC189 1960 fig. 7R06468.
+    # Philips ECC189 sheet, Jan 1969: "For further data and curves of this type please refer to type PCC189".
+    SHEET_IA = {
+        "6BC8": ((0.0, 50.0, 6.25), (0.0, 100.0, 16.9), (-1.0, 100.0, 8.75), (-2.0, 150.0, 11.3), (-3.0, 150.0, 5.96),
+                 (-4.0, 200.0, 9.1), (-5.0, 200.0, 5.4), (-6.0, 200.0, 2.97), (-8.0, 250.0, 3.3), (-10.0, 250.0, 1.84)),
+        "ECC189": ((-0.5, 30.0, 4.45), (-1.0, 30.0, 1.47), (-1.0, 40.0, 3.05), (-1.5, 50.0, 2.6), (-2.0, 50.0, 1.5),
+                   (-2.0, 80.0, 6.0), (-3.0, 60.0, 1.1), (-3.0, 100.0, 5.4), (-4.0, 100.0, 2.85), (-6.0, 120.0, 2.45), (-10.0, 120.0, 0.63)),
+    }
+
+    def _assert_sheet_ia(self, lib_text: str, subckt: str, tol: float = 0.15, sheet: str = "") -> None:
+        for vg, va, ma in self.SHEET_IA[sheet or subckt]:
+            got = _measure_triode(lib_text, subckt, va, vg)["ip_ma"]
+            self.assertAlmostEqual(got / ma, 1.0, delta=tol, msg=f"{subckt} Va={va} Vg={vg}: {got:.3f} mA, sheet {ma} mA")
+
+    def _assert_varimu(self, lib_text: str, subckt: str, vp: float) -> None:
+        gm = [_measure_triode(lib_text, subckt, vp, vg)["gm_umho"] for vg in (-0.5, -1.0, -2.0, -5.0)]
+        for a, b in zip(gm, gm[1:]):
+            self.assertGreater(a, b)            # gm falls all the way as the grid goes more negative
+        self.assertGreater(gm[0] / max(gm[-1], 1e-6), 50.0)
 
     def test_12bh7a_dc_and_cutoff(self) -> None:
         self._assert_12bh7a(self.lib_text)
@@ -333,12 +339,35 @@ class TestPromotedModelsNgspice(unittest.TestCase):
     def test_2n3707_and_low_bin_spread(self) -> None:
         self._assert_2n3707_pair(self.lib_text)
 
-    def test_6bc8_varimu_and_ecc189_alias(self) -> None:
-        self._assert_6bc8_varimu(self.lib_text, "6BC8", 30.0)
-        m_6bc8 = _measure_triode(self.lib_text, "6BC8", 30.0, -0.5)
-        m_ecc189 = _measure_triode(self.lib_text, "ECC189", 30.0, -0.5)
-        self.assertAlmostEqual(m_6bc8["ip_ma"], m_ecc189["ip_ma"], delta=1e-6)
-        self.assertAlmostEqual(m_6bc8["gm_umho"], m_ecc189["gm_umho"], delta=1e-3)
+    def test_6bc8_follows_its_sheet(self) -> None:
+        self._assert_sheet_ia(self.lib_text, "6BC8")
+        self._assert_varimu(self.lib_text, "6BC8", 30.0)
+        m = _measure_triode(self.lib_text, "6BC8", 147.85, -2.15)      # 150 V, 220 ohm cathode resistor: 10 mA, 6.2 mS, mu 35
+        self.assertAlmostEqual(m["ip_ma"], 10.0, delta=1.0)
+        self.assertAlmostEqual(m["gm_umho"], 6200.0, delta=620.0)
+        self.assertAlmostEqual(m["mu"], 35.0, delta=3.5)
+
+    def test_ecc189_follows_its_sheet(self) -> None:
+        self._assert_sheet_ia(self.lib_text, "ECC189")
+        self._assert_varimu(self.lib_text, "ECC189", 30.0)
+        m = _measure_triode(self.lib_text, "ECC189", 90.0, -1.4)       # 15 mA, 12.5 mA/V, 2.5 k
+        self.assertAlmostEqual(m["ip_ma"], 15.0, delta=1.5)
+        self.assertAlmostEqual(m["gm_umho"], 12500.0, delta=1250.0)
+        self.assertAlmostEqual(m["rp_ohm"], 2500.0, delta=375.0)
+        self.assertAlmostEqual(_measure_triode(self.lib_text, "ECC189", 90.0, -5.0)["gm_umho"], 625.0, delta=95.0)
+        self.assertAlmostEqual(_measure_triode(self.lib_text, "ECC189", 90.0, -9.0)["gm_umho"], 125.0, delta=25.0)
+
+    def test_ecc189_card_is_the_mu524_card(self) -> None:
+        """one tube, two files: VDLMU524_TRIODE (vdlmu524_varimu.lib) keeps the numbers of ECC189"""
+        def numbers(text: str, name: str) -> dict[str, str]:
+            head = re.search(r"\.SUBCKT\s+" + name + r"\b.*?\n((?:\+.*\n)+)", text, re.I).group(0)
+            return dict(re.findall(r"\b([A-Z][A-Z0-9_]*)=([0-9.eE+-]+)", head.upper()))
+        other = (MODELS_DIR / "vdlmu524_varimu.lib").read_text(encoding="utf-8")
+        ecc = numbers(self.lib_text, "ECC189")
+        self.assertEqual(len(ecc), 16)
+        self.assertEqual(ecc, numbers(other, "VDLMU524_TRIODE"))
+        stage = numbers(other, "VDLMU524_PP_STAGE")
+        self.assertEqual({k: v for k, v in ecc.items() if k != "SCALE"}, {k: stage.get(k) for k in ecc if k != "SCALE"})
 
     # --- Mutation-kill tests (prove assertions are non-tautological) ---
     def test_mutation_kill_12bh7a_mu(self) -> None:
@@ -371,9 +400,10 @@ class TestPromotedModelsNgspice(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self._assert_2n3707_pair(mutated)
 
-    def test_mutation_kill_6bc8_wrong_vp(self) -> None:
-        with self.assertRaises(AssertionError):
-            self._assert_6bc8_varimu(self.lib_text, "6BC8", 5.0)
+    def test_mutation_kill_swapped_vari_mu_cards(self) -> None:
+        for name, other in (("6BC8", "ECC189"), ("ECC189", "6BC8")):    # each tube against the sheet of the other
+            with self.assertRaises(AssertionError):
+                self._assert_sheet_ia(self.lib_text, name, sheet=other)
 
 
 if __name__ == "__main__":
