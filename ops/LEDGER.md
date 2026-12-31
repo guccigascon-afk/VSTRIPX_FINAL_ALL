@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-30T23:26Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `f58d530cd6531de15643bf58b61ab53b44b54a04` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-31T00:20Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `6f128bfa14fd26cfb53ae831a98aef7084f8c104` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -135,6 +135,8 @@
 | `#223` | `ad637749` | fix(dk/gate): seal dk_engine nodes, guard ac windings, tighten _validate_pluginval | Auto-synced on merge |
 | `#71` | `06258727` | feat(exam-1176): 1176LN release exam passed (Q8 live, ALL 6x, max CPU 80.4%, 0 exceptions) | Auto-synced on merge |
 | `#224` | `f58d530c` | ci: heavy dk tests in their own job, out of selftest --fast | Auto-synced on merge |
+| `#229` | `bdae5fd5` | fix(vdl): run the checks of both DSP bases again | Auto-synced on merge |
+| `#225` | `6f128bfa` | fix(kit/models): real 6BC8 and ECC189 cards in place of the test fixture | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
