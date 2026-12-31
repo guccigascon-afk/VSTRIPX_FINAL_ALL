@@ -26,19 +26,19 @@ def parse_spec(txt):
     m = take(r'([-+]?\d*\.?\d+)\s*dB(u|m)\b(?:\s*[@/]\s*(\d*\.?\d+k?)(?:\s*ohms?)?)?', 'level in dBu or dBm'); d['lev'] = float(m[1])
     if m[2].lower() == 'm':
         ohm = check_sync.si(m[3]) if m[3] else None
-        if not ohm: fail(f'--spec {txt!r}: dBm needs its ohms, e.g. 0dBm@600')
+        if not ohm or not math.isfinite(ohm) or ohm <= 0: fail(f'--spec {txt!r}: dBm needs its ohms, e.g. 0dBm@600')
         d['lev'] += 10 * math.log10(ohm / 600)
     m = take(r'(?<![\w.])(\d*\.?\d+)\s*(k?)Hz\b', 'frequency in Hz'); d['f'] = float(m[1]) * (1000 if m[2] else 1)
     for k in ('rs', 'rl'):
         m = take(rf'\b{k}\s*=\s*(\S+)', 'source resistance rs=<ohm> (it sets how much of the core current is heard)', k == 'rs')
         if m:
             d[k] = check_sync.si(re.sub(r'(?i)ohms?$', '', m[1]))
-            if d[k] is None or d[k] < 0 or (k == 'rl' and not d[k]): fail(f'--spec {txt!r}: {k}={m[1]} is not a resistance; example: {EX}')
+            if d[k] is None or not math.isfinite(d[k]) or d[k] < 0 or (k == 'rl' and not d[k]): fail(f'--spec {txt!r}: {k}={m[1]} is not a resistance; example: {EX}')
     for k in ('pri', 'sec'):
         m = take(rf'\b{k}\s*=\s*(\w+)', '', False)
         if m: d[k] = m[1]
     if s.strip(): fail(f'--spec {txt!r}: cannot read {s.strip()!r}; example: {EX}')
-    if d['thd'] <= 0 or d['f'] <= 0: fail(f'--spec {txt!r}: THD and frequency must be > 0; example: {EX}')
+    if not all(math.isfinite(d[k]) for k in ('thd', 'lev', 'f')) or d['thd'] <= 0 or d['f'] <= 0: fail(f'--spec {txt!r}: THD and frequency must be > 0 and finite; example: {EX}')
     return d
 
 
@@ -83,7 +83,7 @@ def fit_xfmr(net, opt, ref, specs, src):
     specs = [parse_spec(s) for s in specs]; check_map(opt['--map'])
     row, side = xfmr_row(net, opt, ref)
     fx = fixtures([p for p in opt['--map'].split(',') if p])[0]; lm = fx.get(f'{ref}_LM')
-    if not lm: fail(f'{ref}_LM is not in the map: the core current is LM and {ref}_SAT together, so there is nothing to fit against. Add {ref}_LM (H of one P winding), {ref}_DCR_P, {ref}_DCR_S from the datasheet')
+    if not lm or not math.isfinite(lm) or lm <= 0: fail(f'{ref}_LM is not in the map or is not a positive finite number: the core current is LM and {ref}_SAT together, so there is nothing to fit against. Add {ref}_LM (H of one P winding), {ref}_DCR_P, {ref}_DCR_S from the datasheet')
     td = tempfile.mkdtemp(prefix='gmk_xfspec_'); core = f'{ref}_SAT'
     mp = os.path.join(td, 'map.tsv')
     with open(mp, 'w', encoding='utf-8') as fh: fh.writelines(f'{k}\t-\tmap of the project\t-\t{fx[k]!r}\n' for k in fx if k in {f'{ref}_{x}' for x in ('LM', 'DCR_P', 'DCR_S', 'K', 'C', 'HYST')})
@@ -160,7 +160,7 @@ def parse_fr(txt):
         k, _, v = t.partition('='); k = k.lower()
         if k not in d or not v: fail(f'--spec {txt!r}: cannot read {t!r}; example: {FR_EX}')
         d[k] = v if k in ('pri', 'sec') else check_sync.si(re.sub(r'(?i)(ohms?|hz|db)$', '', v))
-        if d[k] is None or (k not in ('pri', 'sec', 'rs') and d[k] <= 0) or (k == 'rs' and d[k] < 0): fail(f'--spec {txt!r}: {k}={v} is not a number above 0 (rs may be 0); example: {FR_EX}')
+        if d[k] is None or (k not in ('pri', 'sec') and (not math.isfinite(d[k]) or (d[k] < 0 if k == 'rs' else d[k] <= 0))): fail(f'--spec {txt!r}: {k}={v} is not a finite number above 0 (rs may be 0); example: {FR_EX}')
     if d['rs'] is None: fail(f'--spec {txt!r}: no source resistance rs=<ohm>: it sets both ends of the curve; example: {FR_EX}')
     return d
 
