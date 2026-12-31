@@ -46,14 +46,28 @@ def _netgen(root, text):
     return ('PASS', good) if good else ('', '')
 
 def _audit_diff(root, text):
-    """-> (state, message). Its verdict (FAIL, MODEL GAP, ACCEPT) is judged with the cited evidence; here: is there one of this circuit at all."""
+    """-> (state, message). Fails closed on => FAIL audit-diff (unless valid ACCEPT) and unwritten => MODEL GAP."""
+    from gmk.gate.approvals import _has_valid_accept
+    from gmk.gate.commands import gap_unwritten
     now = [r['sha'][:8] for r in net_rows(text)][-1:]; old = ''
     for f in project_files(root, 'audit_diff*'):
         if not os.path.isfile(f) or not f.lower().endswith(('.txt', '.log')): continue
-        n = os.path.relpath(f, root).replace(os.sep, '/'); b = read_text(f); v = re.findall(r'^=> (PASS|FAIL|MODEL GAP) audit-diff', b, re.M); on = re.findall(r'^# netlist \S+ sha256 ([0-9a-f]{8})', b, re.M)
-        if not v or 'LAYER 1A' not in b: old = old or f'{n} holds no whole audit-diff run'; continue
+        n = os.path.relpath(f, root).replace(os.sep, '/'); b = read_text(f)
+        b_norm = re.sub(r'[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000]+', ' ', b)
+        v = re.findall(r'^=> (PASS|FAIL|MODEL GAP) audit-diff', b_norm, re.M); on = re.findall(r'^# netlist \S+ sha256 ([0-9a-f]{8})', b, re.M)
+        if not v or 'LAYER 1A' not in b_norm: old = old or f'{n} holds no whole audit-diff run'; continue
         if on and now and now[0] not in on: old = f'STALE {n}: made on another netlist ({on[0]})'; continue
-        return 'PASS', f'{n} (=> {v[-1]}' + ('' if on else ', it names no netlist') + ')'
+        verdict = v[-1]
+        note = '' if on else ', it names no netlist'
+        if verdict == 'FAIL':
+            if _has_valid_accept(f, text):
+                return 'PASS', f'{n} (=> FAIL, ACCEPT{note})'
+            return 'FAIL', f'{n} (=> FAIL audit-diff{note})'
+        if verdict == 'MODEL GAP':
+            if not gap_unwritten(b_norm, text):
+                return 'PASS', f'{n} (=> MODEL GAP{note})'
+            return 'FAIL', f'{n} (=> MODEL GAP not written in DECISIONS.md{note})'
+        return 'PASS', f'{n} (=> {verdict}{note})'
     return ('FAIL', old) if old else ('', '')
 
 def s1_evidence(root, cfg, text, net, which=('bom-diff', 'netgen', 'op-compare', 'audit-mutate', 'audit-diff')):
