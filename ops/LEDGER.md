@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-31T03:59Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `13da16e5eb1215b91b6f8445c7ff8b2f348a899d` (`VERSION 0.16.32`)
+- **Synced At:** `2026-12-31T05:03Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `22d404617dedfd00ccb839e1c21bfe689312bb81` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -143,6 +143,8 @@
 | `#231` | `bea43818` | test(kit): add K10/K11 unit tests (knobs, core value conflicts) | Auto-synced on merge |
 | `#232` | `d38bcefc` | fix(kit/study): narrow read_telemetry JSON except clause (K5) | Auto-synced on merge |
 | `#234` | `13da16e5` | chore(ops): sync Control Tower v3, Bus #226 refs, and prune stale Open Active PRs (OPS-SYNC-V3) | Auto-synced on merge |
+| `#233` | `133c4624` | fix(dk): K3 fail-closed guards for empty XL winding and isolated-node pruning | Auto-synced on merge |
+| `#235` | `22d40461` | test(kit): add K13/K14/K15 unit tests (model_swap, os_config, audit_netlist) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
