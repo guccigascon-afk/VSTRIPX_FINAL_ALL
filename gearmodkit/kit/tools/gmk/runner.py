@@ -17,7 +17,7 @@ def _stage_timeout(default=DEFAULT_STAGE_TIMEOUT):
     env = os.environ.get('GMK_RUN_STAGE_TIMEOUT', '').strip()
     if not env:
         return int(default)
-    if re.fullmatch(r'[1-9]\d*', env):
+    if re.fullmatch(r'[1-9]\d*', env, re.ASCII):
         val = int(env)
         if 0 < val <= MAX_TIMEOUT:
             return val
@@ -66,6 +66,13 @@ def _default_executor(stage, cmd, cwd):
         return EXIT_TOOL_ERROR, out, f'{err}\nFAIL {stage} timeout after {timeout}s'.strip()
     except BaseException:   # Ctrl-C does not reach the new group by itself
         _kill_tree(p)
+        try:
+            p.wait(timeout=10)
+        except Exception:
+            pass
+        for stream in (p.stdin, p.stdout, p.stderr):
+            if stream is not None:
+                stream.close()
         raise
 
 

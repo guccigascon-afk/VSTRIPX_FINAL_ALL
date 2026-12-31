@@ -52,19 +52,20 @@ def effective_timeout(default=120.0):
         return _CLI_TIMEOUT
     env = os.environ.get('GMK_TIMEOUT', '').strip()
     if env:
-        try:
-            t = float(env)
-            if math.isfinite(t) and 0 < t <= MAX_TIMEOUT:
-                return t
-        except ValueError:
-            pass
+        if env.isascii():
+            try:
+                t = float(env)
+                if math.isfinite(t) and 0 < t <= MAX_TIMEOUT:
+                    return t
+            except ValueError:
+                pass
         raise ValueError(f'FAIL invalid GMK_TIMEOUT value: {env!r} (must be a finite number > 0 and <= {MAX_TIMEOUT:g})')
     return float(default)
 
 def mem_ceiling_mb(default=4096):
     """MB one ngspice process may allocate: GMK_MEM_MB, else 4096."""
     env = os.environ.get('GMK_MEM_MB', '').strip()
-    if env and not re.fullmatch(r'[1-9]\d*', env): usage_exit(f'FAIL GMK_MEM_MB {env!r} must be a whole number of MB >= 1; example: GMK_MEM_MB=8192')
+    if env and not re.fullmatch(r'[1-9]\d*', env, re.ASCII): usage_exit(f'FAIL GMK_MEM_MB {env!r} must be a whole number of MB >= 1; example: GMK_MEM_MB=8192')
     return int(env or default)
 
 def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, text=True,
