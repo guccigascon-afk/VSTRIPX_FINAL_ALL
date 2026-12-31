@@ -481,10 +481,12 @@ class TestOptoDualTauAndMosfet(unittest.TestCase):
 
 class TestDkEngineLine144Guard(unittest.TestCase):
     def test_line_144_unchanged(self):
+        """Guard verifying the differential output vector line in dk_engine.py appears exactly once."""
         path = os.path.join(TOOLS, 'dk_engine.py')
         with open(path, encoding='utf-8') as f:
             lines = f.read().splitlines()
-        self.assertEqual(lines[143].strip(), 'd = unit(ix(out[0])) - unit(ix(out[1]))')
+        target = 'd = unit(ix(out[0])) - unit(ix(out[1]))'
+        self.assertEqual([l.strip() for l in lines].count(target), 1)
 
 
 class TestKitHardeningPreflight(unittest.TestCase):

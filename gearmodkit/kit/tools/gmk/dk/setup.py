@@ -124,6 +124,8 @@ def dk_setup(net, opt, prune_dead=True):
     cores = []
     if opt.get('--core', 'on') != 'off':                     # target-fit layer: REF_SAT in sync_map adds the core of REF
         for e in [e for e in el if e[0] == 'XL']:
+            if not e[2]:
+                sys.exit(f'FAIL {e[1]}: transformer XL has no windings')
             a_, b_, L1, R1 = e[2][0]; chan_ = chan_constants(e[1], fx, L1)
             if not chan_ and f'{e[1]}_SAT' not in fx: continue
             el.append(('F', e[1], a_, b_, f'M:{e[1]}.0', R1, DK_TAU))

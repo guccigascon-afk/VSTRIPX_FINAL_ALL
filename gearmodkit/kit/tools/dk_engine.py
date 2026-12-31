@@ -46,6 +46,9 @@ def build(el, src, out, gnd, A0, GBW, GMIN, RW, vsrc=None, extra_nodes=(), nl_op
     for n in extra_nodes: ix(n)
     for n in (*src, *out):
         if n and n not in gnd and n not in nodes: raise SystemExit(f'FAIL node {n} is not on the modelled circuit')
+    if not nodes:
+        hint = f' (pruned islands: {", ".join(islands)})' if islands else ''
+        raise SystemExit(f'FAIL dk: no active non-ground nodes remain on the modelled circuit{hint}')
     sealed.append(1); N = len(nodes); extra = [f'V:{v[0]}' for v in vs]
     for e in el:
         if e[0] == 'A':
