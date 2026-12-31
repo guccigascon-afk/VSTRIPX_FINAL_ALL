@@ -22,13 +22,13 @@ def parse_spec(txt):
         if m: s = s[:m.start()] + ' ' + s[m.end():]
         elif need: fail(f'--spec {txt!r}: no {what}; example: {EX}')
         return m
-    m = take(r'(<=?)?\s*(\d*\.?\d+)\s*%', 'THD in %'); d['limit'], d['thd'] = bool(m[1]), float(m[2])
-    m = take(r'([-+]?\d*\.?\d+)\s*dB(u|m)\b(?:\s*[@/]\s*(\d*\.?\d+k?)(?:\s*ohms?)?)?', 'level in dBu or dBm'); d['lev'] = float(m[1])
+    m = take(r'(<=?)?\s*(\d*\.?\d+(?:[eE][-+]?\d+)?)\s*%', 'THD in %'); d['limit'], d['thd'] = bool(m[1]), float(m[2])
+    m = take(r'([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*dB(u|m)\b(?:\s*[@/]\s*(\d*\.?\d+(?:[eE][-+]?\d+)?k?)(?:\s*ohms?)?)?', 'level in dBu or dBm'); d['lev'] = float(m[1])
     if m[2].lower() == 'm':
         ohm = check_sync.si(m[3]) if m[3] else None
         if not ohm or not math.isfinite(ohm) or ohm <= 0: fail(f'--spec {txt!r}: dBm needs its ohms, e.g. 0dBm@600')
         d['lev'] += 10 * math.log10(ohm / 600)
-    m = take(r'(?<![\w.])(\d*\.?\d+)\s*(k?)Hz\b', 'frequency in Hz'); d['f'] = float(m[1]) * (1000 if m[2] else 1)
+    m = take(r'(?<![\w.])(\d*\.?\d+(?:[eE][-+]?\d+)?)\s*(k?)Hz\b', 'frequency in Hz'); d['f'] = float(m[1]) * (1000 if m[2] else 1)
     for k in ('rs', 'rl'):
         m = take(rf'\b{k}\s*=\s*(\S+)', 'source resistance rs=<ohm> (it sets how much of the core current is heard)', k == 'rs')
         if m:
