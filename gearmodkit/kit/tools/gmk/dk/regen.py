@@ -63,7 +63,11 @@ int main() {{
 ''')
     rc, log, _ = build_cpp(src, exe, [os.path.dirname(hdr)], opt='-O1')
     if rc != 0: sys.exit(('NOT RUN: ' if rc is None else f'FAIL dk regen: {hdr} does not compile\n') + log[-1500:])
-    r = subprocess.run([exe], cwd=out, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
+    try:
+        r = subprocess.run([exe], cwd=out, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        kind = 'timed out' if isinstance(e, subprocess.TimeoutExpired) else 'failed to run'
+        sys.exit(f'FAIL dk regen: {hdr}: render command {exe} {kind}: {e}')
     if r.returncode: sys.exit(f'FAIL dk regen: {hdr}: {r.stderr.strip() or r.returncode}')
     return r.stdout.split()
 
@@ -170,7 +174,11 @@ def dk_regen(a):
         cmd = [f['mode'], rel_or_abs(ins['netlist'], root), *[x for k in ('models', 'map') if k in ins for x in (f'--{k}', f[k] or rel_or_abs(ins[k], root))],
                '--config', ';'.join(f['cfgs']), *[x for k in ('rs', 'load', 'gnd') if f['circ'].get(k, '-') != '-' for x in (f'--{k}', f['circ'][k])], *args, *extra]
         print('# dk ' + shlex.join(cmd) + f' (in {root})'); print(f'# inputs changed since the header was made: {", ".join(changed) or "none"}')
-        r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'dk', *cmd, '--outdir', new], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=3600)
+        try:
+            r = subprocess.run([sys.executable, '-X', 'utf8', '-I', GMK, 'dk', *cmd, '--outdir', new], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=3600)
+        except (subprocess.TimeoutExpired, OSError) as e:
+            kind = 'timed out' if isinstance(e, subprocess.TimeoutExpired) else 'failed to run'
+            sys.exit(f'FAIL dk regen: dk {f["mode"]} command {kind}; nothing replaced: {e}')
         for l in (r.stdout + r.stderr).splitlines():
             if r.returncode or re.match(r'WARN|NOTE|FAIL', l): print('  ' + l)
         if r.returncode: sys.exit(f'FAIL dk regen: the command above ended with rc {r.returncode}; nothing replaced')
