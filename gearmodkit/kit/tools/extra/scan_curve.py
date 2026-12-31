@@ -468,15 +468,24 @@ def one_word(img):
 
 def picture(path, page, image):
     from PIL import Image
-    if not path.lower().endswith('.pdf'): return np.asarray(Image.open(path).convert('RGB'))
+    if not path.lower().endswith('.pdf'):
+        with Image.open(path) as im: return np.asarray(im.convert('RGB'))
     if not shutil.which('pdfimages'): print('NOT RUN: pdfimages (poppler-utils) is not installed', file=sys.stderr); sys.exit(3)
     with tempfile.TemporaryDirectory(prefix='gmk_scan_') as td:
-        subprocess.run(['pdfimages', '-png', '-f', str(page), '-l', str(page), path, os.path.join(td, 'i')], check=True, capture_output=True); f = sorted(os.listdir(td)); size = [Image.open(os.path.join(td, n)).size for n in f]
+        try: subprocess.run(['pdfimages', '-png', '-f', str(page), '-l', str(page), path, os.path.join(td, 'i')], check=True, capture_output=True, timeout=60)
+        except subprocess.TimeoutExpired as e: raise Refuse(f'pdfimages timed out after {e.timeout}s on {path} page {page}')
+        except subprocess.CalledProcessError as e:
+            detail = (e.stderr.decode('utf-8', 'replace') if isinstance(e.stderr, bytes) else (e.stderr or '')).strip()
+            raise Refuse(f'pdfimages failed (rc={e.returncode}) on {path} page {page}' + (f': {detail}' if detail else ''))
+        except OSError as e: raise Refuse(f'pdfimages could not run on {path} page {page}: {e}')
+        f = sorted(os.listdir(td)); size = []
+        for n in f:
+            with Image.open(os.path.join(td, n)) as im: size.append(im.size)
         if not f: raise Refuse(f'page {page} holds no picture; a drawn graph: pdf_curve.py list {path} --page {page}')
         if image is None and len(f) > 1: raise Refuse(f'page {page} holds {len(f)} pictures, choose one with --image: ' + ', '.join(f'{i + 1} ({a}x{b})' for i, (a, b) in enumerate(size)))
         i = 1 if image is None else image
         if not 1 <= i <= len(f): raise Refuse(f'--image {i}: page {page} holds {len(f)} picture(s)')
-        return np.asarray(Image.open(os.path.join(td, f[i - 1])).convert('RGB'))
+        with Image.open(os.path.join(td, f[i - 1])) as im: return np.asarray(im.convert('RGB'))
 
 
 def main(a):
