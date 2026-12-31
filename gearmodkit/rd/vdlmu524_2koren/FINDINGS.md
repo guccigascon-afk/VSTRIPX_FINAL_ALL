@@ -5,6 +5,13 @@
 - **Status**: **Experimental pre-staging package** completing `6/6` T8/M4 packages for `gmk-gears` unfreeze. **NOT yet integrated into `gearmodkit/kit/`.**
 - **Reference Cross-Check**: Companion ngspice-39 push-pull bench lives in `gearmodkit/rd/w11_vdlmu524_varimu_ngspice/FINDINGS.md` (which cites `varimu_2koren.py` as its Python reference model).
 
+> **Superseding Provenance Note (K9, 2026-12-31):** The legacy synthetic 2-Koren fixture defaults (`MU1=46.0, EX1=1.10, KG1_1=140.0, KP1=130.0, KVB1=300.0, MU2=11.0, EX2=2.20, KG1_2=54000.0, KP2=25.0, KVB2=5.0`) have been **superseded** by the promoted real **`ECC189`** card in `gearmodkit/kit/models/vdlmu524_varimu.lib` (fit on Philips PCC189 graphs, plate rail `B+ = 45..48 V`, nominal `46.5 V`):
+> - Section 1: `MU1=79.756, EX1=1.0, KG1_1=71.07, KP1=124.79, KVB1=241.775`
+> - Section 2: `MU2=12.0107, EX2=1.40896, KG1_2=7737.81, KP2=48.546, KVB2=991.943`
+> - Grid conduction (unchanged DAFx-11 params): `GG=6.177e-4, XI=1.314, CG=9.901` (`gmin=1e-12`, `delta_p=1e-2`).
+>
+> `varimu_2koren.h`, `test_varimu_2koren.py`, and `test_varimu_2koren_cpp.cpp` (including M3 golden anchors) now default to these promoted `ECC189` values (`varimu_2koren.py` requires `mu1..kvb2` explicitly and already carries only the unchanged `gg/xi/cg/gmin/delta_p` defaults). The parameter table and verification numbers in Sections 2.1 and 3 below are preserved as **historical baseline** from the original W25-T8-PREP synthetic fixture run.
+
 ## 1. Package Contents
 
 | File | Size (bytes) | Lines | Role |

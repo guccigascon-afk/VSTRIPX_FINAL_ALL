@@ -20,18 +20,18 @@
 namespace gmkdk_rd {
 
 struct Varimu2KorenParams {
-    // Section 1 (high-mu sharp-cutoff) -> Dev::p[0..4]
-    double mu1 = 46.0;
-    double ex1 = 1.10;
-    double kg1_1 = 140.0;
-    double kp1 = 130.0;
-    double kvb1 = 300.0;
-    // Section 2 (low-mu remote-cutoff tail) -> Dev::p[10..14]
-    double mu2 = 11.0;
-    double ex2 = 2.20;
-    double kg1_2 = 54000.0;
-    double kp2 = 25.0;
-    double kvb2 = 5.0;
+    // Section 1 (high-mu sharp-cutoff, ECC189 from vdlmu524_varimu.lib) -> Dev::p[0..4]
+    double mu1 = 79.756;
+    double ex1 = 1.0;
+    double kg1_1 = 71.07;
+    double kp1 = 124.79;
+    double kvb1 = 241.775;
+    // Section 2 (low-mu remote-cutoff tail, ECC189 from vdlmu524_varimu.lib) -> Dev::p[10..14]
+    double mu2 = 12.0107;
+    double ex2 = 1.40896;
+    double kg1_2 = 7737.81;
+    double kp2 = 48.546;
+    double kvb2 = 991.943;
     // Smooth positive grid conduction (Dempwolf & Zoelzer DAFx-11) -> Dev::p[7..9]
     double gg = 6.177e-4;
     double xi = 1.314;
