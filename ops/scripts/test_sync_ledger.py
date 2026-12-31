@@ -548,6 +548,56 @@ Notes between tables.
                 f"ops/LEDGER.md out of sync on integration branch: stdout={proc.stdout!r} stderr={proc.stderr!r}",
             )
 
+    def test_prunes_merged_and_superseded_open_active_prs(self) -> None:
+        ledger_text = (
+            "# Ledger\n"
+            "- **Synced At:** `2026-12-30T00:00Z`\n"
+            "- **HEAD (`feat/v1-kit-and-vstripx`):** `4269476407fd6d33bb5651f3febfea55ca4b6828` (`VERSION 0.16.32`)\n\n"
+            "## 1. Merged\n| PR | SHA | Scope | Ver |\n| :--- | :--- | :--- | :--- |\n"
+            "| `#115` | `3b29bf31` | opamp | ok |\n"
+            "| `#124` | `542f7e16` | ssl (supersedes #119) | ok |\n\n"
+            "## 2. Open\n- **Open Active:**\n"
+            "  - `PR #115` — stale\n  - `PR #119` — superseded\n"
+            "  - `PR #71` — obsolete\n  - `PR #300` — live\n"
+            "  - `PR #2` — **PROTECTED**\n"
+            "- **Closed Obsolete:**\n  - `PR #67` (superseded)\n"
+        )
+        f = self.tmp_dir / "prune.md"
+        f.write_text(ledger_text, encoding="utf-8")
+        new_head = "abcdef1234567890abcdef1234567890abcdef12"
+        cmd = ["--ledger", str(f), "--write", "--head", new_head, "--version", "0.16.32", "--subject", "feat: 1176 (#71)"]
+        proc = run_sync([*cmd, "--utc", "2026-12-31T01:00Z"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        sec1, sec2 = f.read_text(encoding="utf-8").split("## 2.", 1)
+        for p in ("#115", "#124", "#71"):
+            self.assertIn(f"| `{p}` |", sec1)
+            self.assertNotIn(f"`PR {p}`", sec2)
+        self.assertNotIn("`PR #119`", sec2)
+        for keep in ("`PR #300`", "`PR #2`", "- **Closed Obsolete:**", "`PR #67`"):
+            self.assertIn(keep, sec2)
+        snap = f.read_bytes()
+        proc2 = run_sync([*cmd, "--utc", "2026-12-31T02:00Z"])
+        self.assertEqual(proc2.returncode, 0, proc2.stderr)
+        self.assertEqual(f.read_bytes(), snap)
+
+    def test_protected_pr_never_pruned_from_open_active(self) -> None:
+        ledger_text = (
+            "# Ledger\n"
+            "- **Synced At:** `2026-12-30T00:00Z`\n"
+            "- **HEAD (`feat/v1-kit-and-vstripx`):** `4269476407fd6d33bb5651f3febfea55ca4b6828` (`VERSION 0.16.32`)\n\n"
+            "## 1. Merged\n| PR | SHA | Scope | Ver |\n| :--- | :--- | :--- | :--- |\n"
+            "| `#106` | `42694764` | vdl | ok |\n\n"
+            "## 2. Open\n- **Open Active:**\n"
+            "  - `PR #2` — **PROTECTED**\n  - `PR #106` — stale\n"
+        )
+        f = self.tmp_dir / "protect.md"
+        f.write_text(ledger_text, encoding="utf-8")
+        proc = run_sync(["--ledger", str(f), "--write", "--head", "1234567890abcdef1234567890abcdef12345678", "--version", "0.16.32", "--subject", "chore: guard (supersedes #2) (#200)", "--utc", "2026-12-31T01:05Z"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        _, sec2 = f.read_text(encoding="utf-8").split("## 2.", 1)
+        self.assertIn("`PR #2`", sec2)
+        self.assertNotIn("`PR #106`", sec2)
+
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])
