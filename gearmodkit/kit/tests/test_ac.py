@@ -330,6 +330,17 @@ class TestSolveSensAndCli(unittest.TestCase):
                 ac.cmd_ac([nl, "--in", "IN", "--out", "OUT", "--f", "100:1000:3", "--allow-open"])
             self.assertIn("=> ac WARN:", buf3.getvalue())
 
+    @unittest.skipUnless(_HAS_NUMPY, "numpy not installed")
+    def test_sens_row_non_finite_fails_closed(self) -> None:
+        freqs = [20.0, 1000.0, 20000.0]
+        base = [0.0, 0.0, 0.0]
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(bad=bad):
+                with self.assertRaises(SystemExit) as ctx:
+                    ac.sens_row("R1", 1e3, freqs, base, [[0.0, bad, 0.0]])
+                self.assertNotEqual(ctx.exception.code, 0)
+                self.assertNotIn("GHI (xem os-pick)", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])

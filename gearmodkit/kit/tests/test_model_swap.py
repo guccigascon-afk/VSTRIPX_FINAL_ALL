@@ -277,13 +277,41 @@ class TestCmdModelSwap(unittest.TestCase):
         wav_b = {0.0: _Arr([1.4, -1.4, 1.4, -1.4])}
         with tempfile.TemporaryDirectory() as td:
             net, lib = self._files(td)
-            with mock.patch.object(ms, '_run_dk_case', side_effect=[(sw_a, wav_a, True, {}, 8000), (sw_b, wav_b, False, {}, 8000)]), \
+            with mock.patch.object(ms, '_run_dk_case', side_effect=[(sw_a, wav_a, True, {}, 8000), (sw_b, wav_b, True, {}, 8000)]), \
                  mock.patch.object(ms, 'compare_sweep', side_effect=lambda _a, _b, eo: eo['rows'].append('H2: +34.0 dB | SỬA')):
                 code, out = self._run([net, '--models', lib, '--ref', 'Q1', '--alt', 'BC547', '--in', 'IN', '--out', 'OUT', '--levels', '0'])
         self.assertEqual(code, 0)
-        self.assertIn('WARN DC op did not converge', out)
         self.assertIn('ear SỬA', out)
         self.assertIn('=> NGHE RA (model-swap Q1 -> BC547)', out)
+
+    def test_dk_dc_op_non_convergence_fails_closed(self):
+        sw = {0.0: {'in_dbu': 0.0, 'out_dbu': 6.0, 'gain_db': 6.0, 'thd_pct': 0.01, 'h2': -80.0}}
+        wav = {0.0: _Arr([1.0, -1.0, 1.0, -1.0])}
+        with tempfile.TemporaryDirectory() as td:
+            net, lib = self._files(td)
+            with mock.patch.object(ms, '_run_dk_case', side_effect=[(sw, wav, False, {}, 8000), (sw, wav, True, {}, 8000)]):
+                code, out = self._run([net, '--models', lib, '--ref', 'Q1', '--alt', 'BC547', '--in', 'IN', '--out', 'OUT', '--levels', '0'])
+        self.assertNotEqual(code, 0)
+        self.assertNotIn('=> BỎ QUA', out)
+        self.assertIn('FAIL model-swap', str(code))
+
+    def test_dk_non_finite_gain_thd_wav_fails_closed(self):
+        wav_ok = {0.0: _Arr([1.0, -1.0, 1.0, -1.0])}
+        sw_ok = {0.0: {'in_dbu': 0.0, 'out_dbu': 6.0, 'gain_db': 6.0, 'thd_pct': 0.01, 'h2': -80.0}}
+        cases = [
+            ('nan_gain', {0.0: {'in_dbu': 0.0, 'out_dbu': 6.0, 'gain_db': float('nan'), 'thd_pct': 0.01, 'h2': -80.0}}, wav_ok),
+            ('inf_thd', {0.0: {'in_dbu': 0.0, 'out_dbu': 6.0, 'gain_db': 6.0, 'thd_pct': float('inf'), 'h2': -80.0}}, wav_ok),
+            ('nan_wav', sw_ok, {0.0: _Arr([1.0, float('nan'), 1.0, -1.0])}),
+        ]
+        for label, sw_b, wav_b in cases:
+            with self.subTest(case=label):
+                with tempfile.TemporaryDirectory() as td:
+                    net, lib = self._files(td)
+                    with mock.patch.object(ms, '_run_dk_case', side_effect=[(sw_ok, wav_ok, True, {}, 8000), (sw_b, wav_b, True, {}, 8000)]):
+                        code, out = self._run([net, '--models', lib, '--ref', 'Q1', '--alt', 'BC547', '--in', 'IN', '--out', 'OUT', '--levels', '0'])
+                self.assertNotEqual(code, 0)
+                self.assertNotIn('=> BỎ QUA', out)
+                self.assertIn('FAIL model-swap', str(code))
 
     def test_spice_engine_passes_ppc_and_expands_per(self):
         sw = {0.0: {'in_dbu': 0.0, 'out_dbu': 0.0, 'gain_db': 0.0, 'thd_pct': 0.01, 'h2': -100.0}}
