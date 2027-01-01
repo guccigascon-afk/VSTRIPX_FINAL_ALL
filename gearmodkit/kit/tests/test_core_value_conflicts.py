@@ -10,7 +10,7 @@ TOOLS_DIR = TESTS_DIR.parent / 'tools'
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from gmk.core import block_value_conflicts, si_value
+from gmk.core import block_value_conflicts, si_value, xfmr_params
 
 
 class TestSiValue(unittest.TestCase):
@@ -97,6 +97,23 @@ class TestSiValue(unittest.TestCase):
         # Documents current regex behavior: group(1)='4.7', group(2)='k', group(3)='2' -> '4.7.2'.
         with self.assertRaises(ValueError):
             si_value('4.7k2')
+
+    def test_unicode_digits_rejected(self):
+        for tok in ('١٠k', '²', '١٠٠', '4k٧'):
+            with self.subTest(tok=tok):
+                self.assertIsNone(si_value(tok))
+        self.assertAlmostEqual(si_value('10k'), 10e3, places=18)
+        self.assertAlmostEqual(si_value('4k7'), 4.7e3, places=18)
+
+
+class TestXfmrParams(unittest.TestCase):
+    """Tests for gmk.core.xfmr_params."""
+
+    def test_invalid_ratio_raises_value_error(self):
+        for bad in ('bad', '', '1:', ':2', '1:2:3', 'abc:def'):
+            with self.subTest(val=bad):
+                with self.assertRaises(ValueError):
+                    xfmr_params('T1', bad, {}, [])
 
 
 class TestBlockValueConflicts(unittest.TestCase):
