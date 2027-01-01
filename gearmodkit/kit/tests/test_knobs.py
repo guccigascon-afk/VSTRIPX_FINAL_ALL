@@ -291,6 +291,61 @@ class TestKnobLines(unittest.TestCase):
         lines, _, _, _ = self._run(ValueError(long_msg))
         self.assertEqual(lines, [f"knob P1: not measured ({'E' * 120})"])
 
+    def test_non_finite_small_signal_fails_closed(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(bad=bad):
+                v = [[0.0, bad, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+                lines, _, _, _ = self._run(v)
+                self.assertEqual(len(lines), 1)
+                self.assertTrue(lines[0].startswith("knob P1: not measured ("), lines[0])
+                self.assertIn("non-finite", lines[0])
+
+    def test_non_finite_loud_signal_fails_closed(self):
+        flat = [[0.0, 0.0, 0.0]] * 3
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(bad=bad):
+                lines, _, _, _ = self._run(
+                    flat,
+                    loud_vals=[[0.0, bad, 0.0], [0.0, 0.0, 0.0]],
+                    devs=("D1",),
+                )
+                self.assertEqual(len(lines), 1)
+                self.assertTrue(lines[0].startswith("knob P1: not measured ("), lines[0])
+                self.assertIn("non-finite", lines[0])
+
+
+class TestDbNonFinite(unittest.TestCase):
+    def test_db_rejects_non_finite_values(self):
+        for bad in (
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+            complex(float("nan"), 0.0),
+            complex(0.0, float("inf")),
+            complex(float("nan"), float("inf")),
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError) as ctx:
+                    knobs._db(bad)
+                self.assertIn("non-finite", str(ctx.exception))
+
+    def test_db_preserves_finite_floor_and_reference_behavior(self):
+        for val in (0.0, -0.0, 1e-6, -1e-6, 1e-30, -1e-30):
+            with self.subTest(val=val):
+                self.assertEqual(knobs._db(val), knobs.FLOOR_DB)
+        self.assertAlmostEqual(knobs._db(1.0), 0.0, places=9)
+        self.assertAlmostEqual(knobs._db(-10.0), 20.0, places=9)
+
+    def test_loud_rejects_non_finite_output(self):
+        def nan_gain(i, v):
+            return float("nan") if i == 50 else v
+
+        model = _FakeModel(gain_fn=nan_gain)
+        with mock.patch.dict(sys.modules, {"numpy": _make_fake_numpy()}):
+            with self.assertRaises(ValueError) as ctx:
+                knobs._loud({"model": model}, 1.0)
+        self.assertIn("non-finite", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])
