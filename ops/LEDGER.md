@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
 - **Synced At:** `2027-01-01T18:16Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `76d71044bed2702a5707dfdfa1948b281e85fb4d` (`VERSION 0.16.32`)
+- **HEAD (`feat/v1-kit-and-vstripx`):** `fe40bf8c4b0f16b865d7d856906982a87d7725a4` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -188,6 +188,7 @@
 | `#279` | `365a4d21` | fix(kit): harden cache, dk/emit, and study (A9-CORE-B5) | Auto-synced on merge |
 | `#280` | `bd68c6ea` | fix(kit): harden audit_netlist, bundle_runtime, gen_consts, and gmk [A9-CORE-B6] | Auto-synced on merge |
 | `#281` | `d7ed1ec1` | fix(kit): A9-CORE-B7 harden admin, hph_check, and check_deck (MANIFEST:72,77,88) | Auto-synced on merge |
+| `#282` | `fe40bf8c` | fix(gmk/core): harden run_cmd, dsp_stamp, build_cpp cache, and header helpers (A9-CORE-B8) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
