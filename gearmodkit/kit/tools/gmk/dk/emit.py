@@ -14,7 +14,14 @@ def dk_emit(net, opt):
     -> DIR/<ns>_dk.h (one gmkdk::Config per switch configuration; pots stay live) + DIR/gmk_dk_runtime.h."""
     import math, numpy as np
     temp_c = temperature(opt)
-    cfgs = [c.split('=', 1) for c in opt['--config'].split(';') if c]
+    cfgs = []
+    for raw_c in opt['--config'].split(';'):
+        if not raw_c:
+            continue
+        parts = raw_c.split('=', 1)
+        if len(parts) != 2 or not parts[0].strip():
+            sys.exit(f'FAIL dk emit: invalid --config entry {raw_c!r} (expected NAME=SET)')
+        cfgs.append(parts)
     outdir, ns_ = opt['--outdir'], opt['--name']
     if not outdir: sys.exit('FAIL dk emit needs --outdir DIR')
     if not cfgs: sys.exit('FAIL dk emit needs --config NAME=SET (e.g. --config MAIN=): without it the header has 0 configs, an empty model')
@@ -57,7 +64,7 @@ def dk_emit(net, opt):
             if ia >= 0: G[ia, ia] -= g
             if ib >= 0: G[ib, ib] -= g
             if ia >= 0 and ib >= 0: G[ia, ib] += g; G[ib, ia] += g
-            grp = base[:-1] if base[-1].isalpha() and len(base) > 2 and base[-2].isdigit() else base
+            grp = base[:-1] if base[-1].isalpha() and len(r := base) > 2 and base[-2].isdigit() else base
             tot = check_sync.si(rows[base][1].split('@')[0])
             pots.append((ia, ib, tot, 1 if e[1].endswith('.HI') else 0, groups.index(grp)))
         pots_live(name, pots)
@@ -129,39 +136,65 @@ def dk_emit(net, opt):
 
 def _emit_tables(lines, tail, opt, outdir, ns_, net, cfgs):
     """--table K,R,N|auto [--table-fs 96000,...]: port table per config without live pots and per solve rate that passes the tablegen gate (0.16.28)."""
-    import tempfile
+    import math, tempfile
     from gmk import tablegen
-    spec = opt['--table']; k, r, N = (2, 3, 512) if spec == 'auto' else (int(x) for x in spec.split(','))
-    rates = [float(x) for x in opt['--table-fs'].split(',') if x] or tablegen.solve_rates(int(opt.get('--os') or 8))
     from gmk.inputs import table_vin, fail
+    spec = opt['--table']
+    if spec == 'auto':
+        k, r, N = (2, 3, 512)
+    else:
+        try:
+            parts = [int(x) for x in spec.split(',')]
+        except (ValueError, AttributeError):
+            parts = []
+        if len(parts) != 3 or not (parts[0] > 0 and parts[1] > 0 and parts[2] > 0):
+            fail(f'invalid --table spec: {spec!r} (expected auto or K,R,N with positive integers)')
+        k, r, N = parts
+    raw_fs = [x for x in opt['--table-fs'].split(',') if x]
+    if raw_fs:
+        rates = []
+        for x in raw_fs:
+            try:
+                v = float(x)
+            except ValueError:
+                fail(f'invalid --table-fs value: {x!r} (expected positive finite number)')
+            if not (math.isfinite(v) and v > 0):
+                fail(f'invalid --table-fs value: {x!r} (expected positive finite number)')
+            rates.append(v)
+    else:
+        rates = tablegen.solve_rates(int(opt.get('--os') or 8))
     _cv, _per = table_vin(opt['--table-vin']) if opt.get('--table-vin') else (None, {})
     if _per: fail('--table-vin S<n>=<vin> needs dk partition / dk bridge --cut (no stages here)')
     vin = float(_cv or opt.get('--vfs-in') or 1)
     kit_rt = os.path.join(KIT, 'templates', 'gmk_dk_runtime.h')
     tmps = []
     got = {}
-    for idx, entry in enumerate(tail):
-        li, gs, ok, nm = entry[:4]
-        if not ok: print(f'WARN --table: config {nm} has live pots, no table (the table is for fixed circuits)'); continue
-        def build(tabs, idx=idx):
-            d = tempfile.mkdtemp(prefix='gmk_tblh_'); tmps.append(d)
-            with open(os.path.join(d, f'{ns_}_dk.h'), 'w', encoding='utf-8') as f:
-                f.write('\n'.join(with_tables_apply(lines, tail, idx, tabs) if tabs else lines))
-            shutil.copy(kit_rt, d); return d
-        try: t = tablegen.make(build, ns_, idx, rates, k, r, N, vin, log=print)
-        except Exception as e: print(f'WARN --table config {nm}: {e}: Newton'); t = {}
-        if t: got[idx] = t
-    for d in tmps: shutil.rmtree(d, ignore_errors=True)
+    try:
+        for idx, entry in enumerate(tail):
+            li, gs, ok, nm = entry[:4]
+            if not ok: print(f'WARN --table: config {nm} has live pots, no table (the table is for fixed circuits)'); continue
+            def build(tabs, idx=idx):
+                d = tempfile.mkdtemp(prefix='gmk_tblh_'); tmps.append(d)
+                with open(os.path.join(d, f'{ns_}_dk.h'), 'w', encoding='utf-8') as f:
+                    f.write('\n'.join(with_tables_apply(lines, tail, idx, tabs) if tabs else lines))
+                shutil.copy(kit_rt, d); return d
+            try: t = tablegen.make(build, ns_, idx, rates, k, r, N, vin, log=print)
+            except Exception as e: print(f'WARN --table config {nm}: {e}: Newton'); t = {}
+            if t: got[idx] = t
+    finally:
+        for d in tmps: shutil.rmtree(d, ignore_errors=True)
     out = list(lines)
     for idx, t in got.items(): out = with_tables_apply(out, tail, idx, t)
     return out
 
 def with_tables_apply(ls, tail, idx, tabs):
     entry = tail[idx]; li, gs, ok, nm = entry[:4]; has_ec = entry[4] if len(entry) > 4 else False; ls = list(ls)
-    assert ls[li].endswith('};')
+    if not ls[li].endswith('};'):
+        raise AssertionError(f'with_tables_apply: expected Config line ending with "}};" for {nm}')
     if has_ec:
         m_ec = re.search(r',\s*\{\},\s*true,\s*(\{.*\})\};$', ls[li])
-        assert m_ec, f'with_tables_apply: unexpected stereo-link Config tail for {nm}'
+        if not m_ec:
+            raise AssertionError(f'with_tables_apply: unexpected stereo-link Config tail for {nm}')
         ls[li] = ls[li][:m_ec.start()] + ', {' + ','.join(tabs.values()) + '}, true, ' + m_ec.group(1) + '};'
     else:
         ls[li] = ls[li][:-2] + ('' if gs else ', {}, 0.0, 0.0') + ', {' + ','.join(tabs.values()) + '}};'

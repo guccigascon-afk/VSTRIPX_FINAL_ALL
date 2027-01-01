@@ -26,8 +26,11 @@ def inspect_case_study(root):
         path = os.path.join(root, 'docs', 'CASE_STUDY.md')
     if not os.path.isfile(path):
         return {'exists': False, 'path': path, 'sections': {}}
-    with open(path, encoding='utf-8', errors='replace') as _f:
-        text = _f.read()
+    try:
+        with open(path, encoding='utf-8', errors='replace') as _f:
+            text = _f.read()
+    except OSError:
+        return {'exists': False, 'path': path, 'sections': {}}
     secs = _parse_sections(text)
     info = {}
     for k in ALL_SECTIONS:
@@ -61,20 +64,23 @@ def read_telemetry(root, return_bad=False):
     if not os.path.isfile(tp):
         return ([], 0) if return_bad else []
     events, bad = [], 0
-    with open(tp, encoding='utf-8', errors='replace') as _f:
-        for raw in _f:
-            s = raw.strip()
-            if not s:
-                continue
-            try:
-                obj = json.loads(s)
-            except (json.JSONDecodeError, ValueError):
-                bad += 1
-                continue
-            if not isinstance(obj, dict):
-                bad += 1
-                continue
-            events.append(obj)
+    try:
+        with open(tp, encoding='utf-8', errors='replace') as _f:
+            for raw in _f:
+                s = raw.strip()
+                if not s:
+                    continue
+                try:
+                    obj = json.loads(s)
+                except (json.JSONDecodeError, ValueError):
+                    bad += 1
+                    continue
+                if not isinstance(obj, dict):
+                    bad += 1
+                    continue
+                events.append(obj)
+    except OSError:
+        return ([], 0) if return_bad else []
     return (events, bad) if return_bad else events
 
 
@@ -85,15 +91,22 @@ def build_digest(root, decisions=None):
     dec, _ = find_ledger(root, decisions)
     dec_meta = {'present': bool(dec), 'netlist': None, 'dsp': False}
     if dec:
-        with open(dec, encoding='utf-8', errors='replace') as _f:
-            txt = _f.read()
-        rows = net_rows(txt)
-        cfg = gate_cfg(txt)
-        dec_meta['netlist'] = rows[-1] if rows else None
-        dec_meta['dsp'] = bool(cfg.get('dsp'))
+        try:
+            with open(dec, encoding='utf-8', errors='replace') as _f:
+                txt = _f.read()
+        except OSError:
+            dec_meta['present'] = False
+        else:
+            rows = net_rows(txt)
+            cfg = gate_cfg(txt)
+            dec_meta['netlist'] = rows[-1] if rows else None
+            dec_meta['dsp'] = bool(cfg.get('dsp'))
 
     ev_dir = os.path.join(root, 'evidence')
-    probes = sorted(f for f in os.listdir(ev_dir) if re.match(r'^probe_\d{4}-\d{2}-\d{2}\.txt$', f)) if os.path.isdir(ev_dir) else []
+    try:
+        probes = sorted(f for f in os.listdir(ev_dir) if re.match(r'^probe_\d{4}-\d{2}-\d{2}\.txt$', f)) if os.path.isdir(ev_dir) else []
+    except OSError:
+        probes = []
 
     by_stage = collections.OrderedDict()
     by_subcmd = collections.Counter()
@@ -105,7 +118,11 @@ def build_digest(root, decisions=None):
 
     for ev in events:
         st = ev.get('stage') or '?'
+        if not isinstance(st, str):
+            st = str(st)
         sub = ev.get('subcmd') or ev.get('tool') or '?'
+        if not isinstance(sub, str):
+            sub = str(sub)
         ok = bool(ev.get('ok', True))
         if st not in by_stage:
             by_stage[st] = {'total': 0, 'fail': 0}
@@ -170,8 +187,8 @@ def cmd_study(a):
     for k in opt:
         if k in a:
             i = a.index(k)
-            if i + 1 >= len(a):
-                sys.exit(cmd_study.__doc__)
+            if i + 1 >= len(a) or not a[i + 1].strip():
+                sys.exit(f'FAIL {k} requires a non-empty value')
             opt[k] = a[i + 1]
             del a[i:i + 2]
 

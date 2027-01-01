@@ -187,6 +187,35 @@ def cpp_build_key(compiler_id, flags, defs, src_path, include_dirs=()):
     return h.hexdigest()
 
 
+def _safe_segment(val):
+    """True iff val is a non-empty single path segment without separators or NUL."""
+    return (
+        isinstance(val, str)
+        and bool(val)
+        and val not in ('.', '..')
+        and '/' not in val
+        and '\\' not in val
+        and '\x00' not in val
+    )
+
+
+def _safe_rel_path(base_dir, rel):
+    """True iff rel is a safe relative path strictly inside base_dir and not _READY."""
+    if not isinstance(rel, str) or not rel or '\x00' in rel or os.path.isabs(rel):
+        return False
+    norm = os.path.normpath(rel)
+    if norm == _READY_FILE or rel == _READY_FILE or norm in ('.', '..'):
+        return False
+    try:
+        base_real = os.path.realpath(base_dir)
+        target_real = os.path.realpath(os.path.join(base_real, rel))
+        if target_real == base_real or os.path.commonpath([base_real, target_real]) != base_real:
+            return False
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def _ready_ok(final_dir, required=()):
     """Verify `_READY` JSON manifest and every recorded file's existence, size, and SHA-256."""
     ready_p = os.path.join(final_dir, _READY_FILE)
@@ -204,7 +233,7 @@ def _ready_ok(final_dir, required=()):
         if req not in files:
             return False
     for rel, rec in files.items():
-        if not isinstance(rec, dict):
+        if not isinstance(rec, dict) or not _safe_rel_path(final_dir, rel):
             return False
         fp = os.path.join(final_dir, rel)
         try:
@@ -219,7 +248,7 @@ def _ready_ok(final_dir, required=()):
 
 def get_dir(namespace, key, required=()):
     """Return final cache directory path if ready and integrity-verified, else None."""
-    if not enabled():
+    if not enabled() or not _safe_segment(namespace) or not _safe_segment(key):
         return None
     final_dir = os.path.join(cache_root(), namespace, key)
     if _ready_ok(final_dir, required=required):
@@ -287,7 +316,7 @@ def put_dir(namespace, key, files):
     `files` is a mapping of relative filename -> bytes (or existing source file path when value is str).
     Returns the final directory path (or None when disabled or incomplete).
     """
-    if not enabled():
+    if not enabled() or not _safe_segment(namespace) or not _safe_segment(key):
         return None
     final_dir = None
     tmp_dir = None
@@ -302,6 +331,9 @@ def put_dir(namespace, key, files):
         os.makedirs(tmp_dir, exist_ok=False)
         manifest = {}
         for rel, val in files.items():
+            if not _safe_rel_path(tmp_dir, rel):
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+                return None
             dst = os.path.join(tmp_dir, rel)
             parent = os.path.dirname(dst)
             if parent and parent != tmp_dir:
