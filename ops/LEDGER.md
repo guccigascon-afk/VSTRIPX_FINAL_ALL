@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-01T12:48Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `bb1f219f92f3fe22a783bb02157649714c74be57` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-01T14:49Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `7368c0abacdd3c182197b6647eaa780ed45b98ab` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -182,6 +182,7 @@
 | `#267` | `72e7831f` | fix(gmk/gate/approvals): harden ACCEPT path scoping, fenced Block handling & external approval lookup | Auto-synced on merge |
 | `#273` | `5331570a` | fix(kit): harden extra tools (bridge_suite, daw_torture, wrapper_check, audit_mutate) [A9-EXTRA-TOOLS] | Auto-synced on merge |
 | `#274` | `bb1f219f` | fix(kit): harden tablegen, digitize, and wrapper_gate (A9-CORE-B3) | Auto-synced on merge |
+| `#276` | `7368c0ab` | perf(tests): Wave 4 CI speedup (-O1 non-bench builds in carbon_1176_solver & dk_state_guard) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
