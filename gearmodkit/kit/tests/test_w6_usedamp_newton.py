@@ -517,17 +517,23 @@ class TestW6UseDampNewton(unittest.TestCase):
         self.assertTrue(m2_ok and m2_n_ok, "Failed to generate M2 mutant")
         self.assertTrue(m3_ok, "Failed to generate M3 mutant")
 
+        # Non-benchmarking mutation checks: -O1 preserves exact Newton iteration counts
+        # while avoiding redundant -O3 codegen; m1 reuses the identical BASE binary.
         flags = [
-            "-O3",
+            "-O1",
             "-DGMK_DEV_MASK=((1u<<0)|(1u<<1)|(1u<<4))",
             "-DGMK_DK_FASTPATH=0",
             "-DGMK_DK_STEP_TOL=1e-7",
         ]
-        mut_specs = (
-            ("m1", m1_bundle),
+        mut_specs = [
             ("m2", m2_bundle),
             ("m3", m3_bundle),
-        )
+        ]
+        mut_bins = {}
+        if self.base_reverted and "base" in self.bins:
+            mut_bins["m1"] = self.bins["base"]
+        else:
+            mut_specs.insert(0, ("m1", m1_bundle))
         with tempfile.TemporaryDirectory(prefix="gmk_w6_mut_") as mtmp:
             jobs = {}
             for name, txt in mut_specs:
@@ -536,8 +542,7 @@ class TestW6UseDampNewton(unittest.TestCase):
                 _write_text(os.path.join(d, "gmk_dk_runtime.h"), txt)
                 jobs[name] = (d, os.path.join(mtmp, f"h_{name}"))
 
-            mut_bins = {}
-            with ThreadPoolExecutor(max_workers=3) as ex:
+            with ThreadPoolExecutor(max_workers=len(jobs)) as ex:
                 futs = {
                     name: ex.submit(_compile_harness, self.src, d, out_bin, flags)
                     for name, (d, out_bin) in jobs.items()
@@ -678,13 +683,13 @@ class TestW6TubeGate(unittest.TestCase):
         cls._tmpdir.cleanup()
 
     @classmethod
-    def _run_all(cls, runtimes, cases):
+    def _run_all(cls, runtimes, cases, pairs=None):
         """{(runtime, circuit, case index): (stats, output bytes)}, builds and runs in parallel."""
         def one(rt, circuit):
             tag = f"{rt}_{circuit}"
             exe = os.path.join(cls.tmp, tag)
             inc = os.path.join(cls.tmp, "rt_" + rt)
-            _compile_harness(cls.src, inc, exe, ["-O2", f'-DMODEL_HEADER="{cls.headers[circuit]}"', f"-DMODEL_NS={circuit}"])
+            _compile_harness(cls.src, inc, exe, ["-O1", f'-DMODEL_HEADER="{cls.headers[circuit]}"', f"-DMODEL_NS={circuit}"])
             got = {}
             for i, case in enumerate(cases[circuit]):
                 raw = f"{exe}_{i}.f64"
@@ -701,8 +706,9 @@ class TestW6TubeGate(unittest.TestCase):
             os.makedirs(inc, exist_ok=True)
             _write_text(os.path.join(inc, "gmk_dk_runtime.h"), txt)
         merged = {}
+        work = list(pairs) if pairs is not None else [(rt, circuit) for rt in runtimes for circuit in cases]
         with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as ex:
-            for fut in [ex.submit(one, rt, circuit) for rt in runtimes for circuit in cases]:
+            for fut in [ex.submit(one, rt, circuit) for rt, circuit in work]:
                 merged.update(fut.result())
         return merged
 
@@ -739,7 +745,11 @@ class TestW6TubeGate(unittest.TestCase):
             "notpentode": txt.replace(_GATE_BODY, "for (const auto& d : dev) if (d.kind != 4) return false; return true;"),
         }
         cases = {"preamp": GATE_CASES["preamp"][1:2], "mixed": GATE_CASES["mixed"][:1], "pentode": GATE_CASES["pentode"][:1]}
-        got = self._run_all(mutants, cases)
+        got = self._run_all(
+            mutants,
+            cases,
+            pairs=(("nogate", "preamp"), ("anytube", "mixed"), ("anytube", "preamp"), ("notpentode", "pentode")),
+        )
         for mutant, circuit, i in (("nogate", "preamp", 1), ("anytube", "mixed", 0)):
             stats, y = got[(mutant, circuit, 0)]
             base_stats, base_y = self.out[("base", circuit, i)]
