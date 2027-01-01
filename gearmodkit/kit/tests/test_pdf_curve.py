@@ -8,9 +8,12 @@ page 2 = a scanned page (one image, nothing drawn).
 4. Scanned page, missing line, missing pdfplumber: one FAIL line, no traceback.
 5. Second PDF: the same graphs with nothing stroked (Excel or GDI print to PDF): grid = thin filled bars, curves = filled quads with join triangles, one curve = one closed outline.
    They read back within 0.3 %; a background box, an arrow head and letter outlines are not lines; a page with only those says so."""
-import math, os, subprocess, sys, tempfile
-G = os.path.abspath(sys.argv[1]); T = os.path.dirname(G); TOOL = os.path.join(T, 'extra', 'pdf_curve.py'); fails = []; t = tempfile.mkdtemp()
+import math, os, subprocess, sys, tempfile, unittest
+from unittest import mock
+G = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith('-') else os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'gmk.py'))
+T = os.path.dirname(G); TOOL = os.path.join(T, 'extra', 'pdf_curve.py'); fails = []; t = tempfile.mkdtemp()
 sys.path.insert(0, T)
+sys.path.insert(0, os.path.join(T, 'extra'))
 def chk(n, ok, why=''):
     print(('  ok   ' if ok else '  FAIL ') + n + ('' if ok else f' :: {str(why)[-600:]}'))
     if not ok: fails.append(n)
@@ -144,4 +147,113 @@ chk(f'5 pieces with square caps: one line within 0.3 % (worst {e:.2%}), end to e
 rc, o = run('list', 'f.pdf', '--page', '4'); r = [l.split()[1:7] for l in o.splitlines() if l[:1] == '#']
 chk('5 a curve that starts at the end of a grid line of its own colour and width stays one line of its own', r == [['80', '0.90', '90.0', '152.8', '248.0', '340.0']] and 'vertical x: 50.0 90.0' in o, o)
 rc, o = run('list', 'f.pdf', '--page', '2'); chk('5 control: only a background, arrow heads and letters -> FAIL says what was seen', fail1(rc, o, 'filled') and '#' not in o, (rc, o))
-print('FAIL: ' + '; '.join(fails) if fails else 'PASS test_pdf_curve'); sys.exit(1 if fails else 0)
+class TestPdfCurveLegacy(unittest.TestCase):
+    def test_legacy_checks_pass(self):
+        self.assertEqual(fails, [], f'legacy checks failed: {fails}')
+
+
+class TestPdfCurveA8FiniteGuards(unittest.TestCase):
+    """A8.8 [CRITICAL]: nan/inf in anchors, check errors, or outputs must fail closed."""
+
+    @classmethod
+    def setUpClass(cls):
+        import pdf_curve
+        cls.pdf_curve = pdf_curve
+
+    def _base_opt(self, out_path, **overrides):
+        opt = {
+            '--page': '1',
+            '--box': None,
+            '--line': '1',
+            '--x': '50=0,250=10,130=4',
+            '--y': '340=1,40=10,240=4.333333',
+            '--y-in': None,
+            '--n': '5',
+            '--cols': 'v_v=x,i_a=y',
+            '--src': 'demo',
+            '--out': out_path,
+            '--xlog': False,
+            '--ylog': False,
+            '--append': False,
+        }
+        opt.update(overrides)
+        return opt
+
+    def test_anchors_reject_non_finite_values(self):
+        bad_specs = [
+            ('nan=0,10=1', False),
+            ('0=nan,10=1', False),
+            ('0=0,inf=1', False),
+            ('0=0,10=-inf', False),
+            ('0=0,10=1,nan=0.5', False),
+            ('0=0,10=1,5=nan', False),
+            ('0=0,10=1,inf=0.5', False),
+            ('0=0,10=1,5=-inf', False),
+            ('0=1,10=10,nan=3', True),
+            ('0=1,10=10,5=inf', True),
+        ]
+        for spec, is_log in bad_specs:
+            with self.subTest(spec=spec, log=is_log):
+                with self.assertRaises(SystemExit) as ctx:
+                    self.pdf_curve.anchors(spec, is_log, '--x')
+                self.assertNotEqual(ctx.exception.code, 0)
+
+    def test_cli_read_rejects_nan_and_inf_check_anchor_without_writing_csv(self):
+        cases = [
+            ('nan_check_x', ['--x', '50=0,250=10,nan=4', '--y', '340=1e-5,40=1e-2,140=1e-3', '--ylog']),
+            ('inf_check_x', ['--x', '50=0,250=10,inf=4', '--y', '340=1e-5,40=1e-2,140=1e-3', '--ylog']),
+            ('nan_val_check_y', ['--x', '50=0,250=10,130=4', '--y', '340=1e-5,40=1e-2,140=nan', '--ylog']),
+            ('neg_inf_primary_x', ['--x', '-inf=0,250=10', '--y', '340=1e-5,40=1e-2', '--ylog']),
+            ('nan_cols_const', ['--x', '50=0,250=10,130=4', '--y', '340=1e-5,40=1e-2,140=1e-3', '--ylog', '--cols', 'vg_v=nan,va_v=x,ia_a=y']),
+            ('inf_y_in', ['--x', '50=0,250=10,130=4', '--y', '340=1e-5,40=1e-2,140=1e-3', '--ylog', '--y-in', '1e-4,inf']),
+        ]
+        for label, extra in cases:
+            with self.subTest(case=label):
+                out_csv = os.path.join(t, f'a8_{label}.csv')
+                if os.path.exists(out_csv):
+                    os.remove(out_csv)
+                rc, o = run('read', 'g.pdf', '--page', '1', '--line', str(curve), *extra, '--src', 'demo', '--out', out_csv)
+                self.assertNotEqual(rc, 0, f'{label} unexpectedly succeeded: {o}')
+                self.assertFalse(os.path.exists(out_csv), f'{label} wrote corrupted CSV: {out_csv}')
+                self.assertNotIn('Traceback', o)
+
+    def test_do_read_rejects_nan_or_inf_computed_check_error(self):
+        lines = [([(50.0, 340.0), (250.0, 40.0)], 2, 1.0)]
+        for bad_val in (float('nan'), float('inf'), float('-inf')):
+            with self.subTest(pos_return=bad_val):
+                out_csv = os.path.join(t, 'a8_mock_err.csv')
+                if os.path.exists(out_csv):
+                    os.remove(out_csv)
+                opt = self._base_opt(out_csv)
+                fx = lambda p: p
+                fy = lambda p: p
+                bad_pos = lambda v: bad_val
+                fake_anchors = (fx, bad_pos, [(50.0, 0.0), (250.0, 10.0), (130.0, 4.0)])
+                good_anchors = (fy, lambda v: 340.0 - 30.0 * v, [(340.0, 0.0), (40.0, 10.0)])
+                with mock.patch.object(self.pdf_curve, 'anchors', side_effect=[fake_anchors, good_anchors]):
+                    with self.assertRaises(SystemExit) as ctx:
+                        self.pdf_curve.do_read(lines, opt, 'g.pdf', 1)
+                self.assertNotEqual(ctx.exception.code, 0)
+                self.assertFalse(os.path.exists(out_csv), f'CSV written despite non-finite check error {bad_val}')
+
+    def test_do_read_rejects_non_finite_output_coordinate(self):
+        lines = [([(50.0, 340.0), (250.0, 40.0)], 2, 1.0)]
+        for bad_out in (float('nan'), float('inf'), float('-inf')):
+            with self.subTest(fx_return=bad_out):
+                out_csv = os.path.join(t, 'a8_mock_out.csv')
+                if os.path.exists(out_csv):
+                    os.remove(out_csv)
+                opt = self._base_opt(out_csv, **{'--x': '50=0,250=10', '--y': '340=0,40=10'})
+                bad_fx = lambda p: bad_out
+                good_fy = lambda p: p
+                ax = (bad_fx, lambda v: v, [(50.0, 0.0), (250.0, 10.0)])
+                ay = (good_fy, lambda v: v, [(340.0, 0.0), (40.0, 10.0)])
+                with mock.patch.object(self.pdf_curve, 'anchors', side_effect=[ax, ay]):
+                    with self.assertRaises(SystemExit) as ctx:
+                        self.pdf_curve.do_read(lines, opt, 'g.pdf', 1)
+                self.assertNotEqual(ctx.exception.code, 0)
+                self.assertFalse(os.path.exists(out_csv), f'CSV written despite non-finite output {bad_out}')
+
+
+if __name__ == '__main__':
+    unittest.main(argv=[sys.argv[0]])

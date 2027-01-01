@@ -326,5 +326,57 @@ class TestMain(unittest.TestCase):
             self.assertIn('FAIL STALE', out_s)
 
 
+class TestNonFinite(unittest.TestCase):
+    def test_a8_1a_gmk_off_nan_expr_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = _w(Path(td) / 'c.net', 'R1 R 1k a=b\nR2 R 2k b=0\n')
+            smap = _w(Path(td) / 's.tsv', 'R2\t1e309 - 1e309\tnan probe\n')
+            hdr = _w(Path(td) / 'd.h',
+                'constexpr double R1 = 1000.0;\n'
+                '// gmk:off gen\nconstexpr double R2 = 2000.0;\n// gmk:on\n')
+            rc, out = _run(net, hdr, smap)
+            self.assertEqual(rc, 1, out)
+            self.assertIn('R2', out)
+            self.assertIn('non-finite', out)
+
+    def test_a8_1b_net_namespace_nan_expr_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = _w(Path(td) / 'c.net', 'R1 R 1k a=b\n')
+            smap = _w(Path(td) / 's.tsv', 'R1\t1e309 - 1e309\tnan probe\n')
+            _w(Path(td) / 'vals.h', 'namespace net { constexpr double R1 = 1000.0; }\n')
+            hdr = _w(Path(td) / 'd.h', '#include "vals.h"\ninline double f() { return net::R1; }\n')
+            rc, out = _run(net, hdr, smap)
+            self.assertEqual(rc, 1, out)
+            self.assertIn('net::R1', out)
+            self.assertIn('non-finite', out)
+
+    def test_a8_1a_gmk_off_inf_and_header_overflow_fail(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = _w(Path(td) / 'c.net', 'R1 R 1k a=b\nR2 R 2k b=0\n')
+            smap = _w(Path(td) / 's.tsv', 'R2\t1e309\tinf probe\n')
+            hdr = _w(Path(td) / 'd.h',
+                'constexpr double R1 = 1000.0;\n'
+                '// gmk:off gen\nconstexpr double R2 = 1e309;\n// gmk:on\n')
+            rc, out = _run(net, hdr, smap)
+            self.assertEqual(rc, 1, out)
+            self.assertIn('non-finite', out)
+
+    def test_a8_1b_net_namespace_header_overflow_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = _w(Path(td) / 'c.net', 'R1 R 1e309 a=b\n')
+            _w(Path(td) / 'vals.h', 'namespace net { constexpr double R1 = 1e309; }\n')
+            hdr = _w(Path(td) / 'd.h', '#include "vals.h"\ninline double f() { return net::R1; }\n')
+            rc, out = _run(net, hdr)
+            self.assertEqual(rc, 1, out)
+            self.assertIn('net::R1', out)
+            self.assertIn('non-finite', out)
+
+    def test_eval_expr_rejects_non_finite(self):
+        for expr in ('1e309 - 1e309', '1e309', '-1e309'):
+            with self.subTest(expr=expr):
+                with self.assertRaises(ValueError):
+                    check_sync.eval_expr(expr, {})
+
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0]])

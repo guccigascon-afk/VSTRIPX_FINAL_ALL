@@ -176,9 +176,11 @@ def box(pts): xs, ys = zip(*pts); return min(xs), min(ys), max(xs), max(ys)
 
 def anchors(txt, log, flag):
     """'124.4=1,496.6=16,...' -> (position -> value, value -> position, [(position, value)])."""
-    try: a = [tuple(float(v) for v in q.split('=')) for q in txt.split(',')]; ok = all(len(q) == 2 for q in a) and len(a) >= 2 and a[0][0] != a[1][0] and a[0][1] != a[1][1]
+    try:
+        a = [tuple(float(v) for v in q.split('=')) for q in txt.split(',')]
+        ok = all(len(q) == 2 and all(math.isfinite(x) for x in q) for q in a) and len(a) >= 2 and a[0][0] != a[1][0] and a[0][1] != a[1][1]
     except ValueError: ok = False
-    if not ok: die(f'{flag} {txt!r}: expected two or more different POSITION=VALUE anchors, e.g. {flag} 124.4=1,496.6=16')
+    if not ok: die(f'{flag} {txt!r}: expected two or more different finite POSITION=VALUE anchors, e.g. {flag} 124.4=1,496.6=16')
     (p0, v0), (p1, v1) = a[:2]
     if log and any(v / v0 <= 0 if v0 else True for _, v in a): die(f'{flag} {txt!r}: a log axis cannot pass through zero')
     val = (lambda p: v0 * (v1 / v0) ** ((p - p0) / (p1 - p0))) if log else (lambda p: v0 + (v1 - v0) * (p - p0) / (p1 - p0))
@@ -249,14 +251,18 @@ def do_read(lines, opt, pdf, page_no):
     for n, pos, a in (('x', px, ax), ('y', py, ay)):
         if len(a) == 2: say.append(f'WARN no check anchor on the {n} axis: a third POSITION=VALUE shows a wrong anchor or a log axis read as linear')
         for p, v in a[2:]:
-            e = abs(pos(v) - p) / abs(a[1][0] - a[0][0]) * 100; say.append(f'check anchor {n} {p:g}={v:g}: off by {e:.2f} % of the anchor span')
-            if e > MAX_CHECK: bad = bad or f'check anchor {n} {p:g}={v:g} is off by {e:.2f} % of the anchor span (limit {MAX_CHECK} %): wrong anchor, or --{n}log missing or not wanted'
+            try: e = abs(pos(v) - p) / abs(a[1][0] - a[0][0]) * 100
+            except (ValueError, ZeroDivisionError, OverflowError): e = math.nan
+            say.append(f'check anchor {n} {p:g}={v:g}: off by {e:.2f} % of the anchor span')
+            if not math.isfinite(e) or e > MAX_CHECK: bad = bad or f'check anchor {n} {p:g}={v:g} is off by {e:.2f} % of the anchor span (limit {MAX_CHECK} %): wrong anchor, or --{n}log missing or not wanted'
     if bad: die(bad)
     try:
         n = int(opt['--n']); lo, hi = sorted(py(float(v)) for v in opt['--y-in'].split(',')) if opt['--y-in'] else (-1e9, 1e9)
-        cols = [c.split('=') for c in opt['--cols'].split(',')]; [None if v in ('x', 'y') else float(v) for _, v in cols]
+        if not (math.isfinite(lo) and math.isfinite(hi)): raise ValueError('--y-in must be finite')
+        cols = [c.split('=') for c in opt['--cols'].split(',')]; const_vals = [float(v) for _, v in cols if v not in ('x', 'y')]
+        if not all(math.isfinite(cv) for cv in const_vals): raise ValueError('--cols value must be finite')
         if n < 2: raise ValueError('--n below 2')
-    except (ValueError, ZeroDivisionError) as e: die(f'--n, --y-in or --cols: {e}')
+    except (ValueError, ZeroDivisionError, OverflowError) as e: die(f'--n, --y-in or --cols: {e}')
     ls = pick(lines, opt['--line'])
     if len(ls) == 2:
         for pts in ls:
@@ -271,7 +277,11 @@ def do_read(lines, opt, pdf, page_no):
         pts = [pts[round(k * (len(pts) - 1) / (n - 1))] for k in range(n)]
     txt = f'# src={opt["--src"]} page={page_no} method=vector tool=pdf_curve\n# {os.path.basename(pdf)}: line {opt["--line"]}, x {opt["--x"]}{" log" if opt["--xlog"] else ""}, y {opt["--y"]}{" log" if opt["--ylog"] else ""}\n'
     if not opt['--append']: txt += ','.join(c for c, _ in cols) + '\n'
-    for x, y in pts: txt += ','.join(f'{({"x": fx(x), "y": fy(y)}[v] if v in ("x", "y") else float(v)):.5g}' for _, v in cols) + '\n'
+    for x, y in pts:
+        try: vals = [{'x': fx(x), 'y': fy(y)}[v] if v in ('x', 'y') else float(v) for _, v in cols]
+        except (ValueError, ZeroDivisionError, OverflowError) as e: die(f'non-finite or invalid output coordinate: {e}')
+        if not all(math.isfinite(val) for val in vals): die('non-finite output coordinate (nan/inf)')
+        txt += ','.join(f'{val:.5g}' for val in vals) + '\n'
     if opt['--out'] == '-': print(txt, end='')
     else:
         with open(opt['--out'], 'a' if opt['--append'] else 'w', encoding='utf-8') as fh: fh.write(txt)

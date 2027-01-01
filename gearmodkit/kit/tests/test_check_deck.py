@@ -156,5 +156,41 @@ class TestDeckRealDecks(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+class TestCheckDeckEmptyOrGarbage(unittest.TestCase):
+    """A8.3: empty files, comment-only files, and non-SPICE garbage must fail-closed."""
+    def test_empty_file_fails(self):
+        r = run_cli('')
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('FAIL', r.stderr)
+
+    def test_whitespace_only_file_fails(self):
+        r = run_cli('   \n\t\n  \r\n')
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('FAIL', r.stderr)
+
+    def test_comment_only_file_fails(self):
+        r = run_cli('* just a comment\n; another comment\n')
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('FAIL', r.stderr)
+
+    def test_plain_prose_garbage_fails(self):
+        r = run_cli(
+            'This is a plain text README file.\n'
+            'It has no SPICE elements or directives.\n'
+            'Just random prose about audio plugins.\n'
+        )
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('FAIL', r.stderr)
+
+    def test_random_tokens_garbage_fails(self):
+        r = run_cli('hello world\nfoo bar baz\n12345 67890\n')
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('FAIL', r.stderr)
+
+    def test_minimal_valid_source_and_diode_deck_passes(self):
+        r = run_cli('* minimal\nV1 in 0 1\nD1 in out 1N4148\n.end\n')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 if __name__ == '__main__':
-    unittest.main(argv=sys.argv[:1], verbosity=2)      # selftest passes the path of gmk.py: it is not a test name
+    unittest.main(argv=[sys.argv[0]])
