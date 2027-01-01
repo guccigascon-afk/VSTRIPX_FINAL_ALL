@@ -373,19 +373,60 @@ class TestNumpyScipyPaths(_EarTestCase):
 
 
 class TestWaveA9Regressions(_EarTestCase):
-    def test_a9_1_cli_exits_1_on_fix_verdict(self):
+    def test_a9_1_cli_strict_exits_1_and_default_exits_0_on_fix_verdict(self):
         import subprocess
         gmk_py = TOOLS_DIR / "gmk.py"
         pa = self._write("a.csv", "in_dbu,gain_db,thd_max_pct\n0,0.0,1.0\n")
         pb_fix = self._write("b_fix.csv", "in_dbu,gain_db,thd_pct\n0,1.0,2.0\n")
-        r = subprocess.run(
+        r_def = subprocess.run(
             [sys.executable, "-I", str(gmk_py), "ear", pa, pb_fix, "--json"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
         )
-        self.assertEqual(r.returncode, 1, f"Expected rc=1 on SỬA, got {r.returncode}:\n{r.stdout}\n{r.stderr}")
-        payload = json.loads([ln for ln in r.stdout.splitlines() if ln.strip()][-1])
-        self.assertFalse(payload["pass"])
-        self.assertEqual(payload["status"], "FAIL")
+        self.assertEqual(r_def.returncode, 0, f"Expected default rc=0 on valid measured SỬA, got {r_def.returncode}:\n{r_def.stdout}\n{r_def.stderr}")
+        self.assertIn("=> SỬA", r_def.stdout)
+        payload_def = json.loads([ln for ln in r_def.stdout.splitlines() if ln.strip()][-1])
+        self.assertFalse(payload_def["pass"])
+        self.assertEqual(payload_def["status"], "FAIL")
+
+        r_strict = subprocess.run(
+            [sys.executable, "-I", str(gmk_py), "ear", pa, pb_fix, "--json", "--strict"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        self.assertEqual(r_strict.returncode, 1, f"Expected --strict rc=1 on SỬA, got {r_strict.returncode}:\n{r_strict.stdout}\n{r_strict.stderr}")
+        self.assertIn("=> SỬA", r_strict.stdout)
+        payload_strict = json.loads([ln for ln in r_strict.stdout.splitlines() if ln.strip()][-1])
+        self.assertFalse(payload_strict["pass"])
+        self.assertEqual(payload_strict["status"], "FAIL")
+
+    def test_a9_2_cli_nan_inf_fails_closed_without_strict(self):
+        import subprocess
+        gmk_py = TOOLS_DIR / "gmk.py"
+        pa = self._write("ok.csv", "in_dbu,gain_db,h2\n0,0.0,-50.0\n")
+        for bad_val in ("nan", "inf", "-inf"):
+            pb = self._write(f"bad_{bad_val}.csv", f"in_dbu,gain_db,h2\n0,{bad_val},-50.0\n")
+            r = subprocess.run(
+                [sys.executable, "-I", str(gmk_py), "ear", pa, pb],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+            )
+            with self.subTest(val=bad_val):
+                self.assertIn(r.returncode, (1, 2), f"Expected non-zero rc on {bad_val} without --strict, got {r.returncode}:\n{r.stdout}\n{r.stderr}")
+
+    def test_a9_unmeasured_fr_exits_1_without_strict(self):
+        import subprocess, struct, wave
+        gmk_py = TOOLS_DIR / "gmk.py"
+        sr = 48000
+        pa = os.path.join(self.tmp, "tone_a.wav")
+        pb = os.path.join(self.tmp, "tone_b.wav")
+        for p, freq in ((pa, 1000), (pb, 3000)):
+            samples = [int(0.5 * 32767 * math.sin(2 * math.pi * freq * (i / sr))) for i in range(sr)]
+            raw = struct.pack(f"<{len(samples)}h", *samples)
+            with wave.open(p, "wb") as wf:
+                wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr); wf.writeframes(raw)
+        r = subprocess.run(
+            [sys.executable, "-I", str(gmk_py), "ear", pa, pb, "--align"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        self.assertEqual(r.returncode, 1, f"Expected rc=1 on unmeasured FR without --strict, got {r.returncode}:\n{r.stdout}\n{r.stderr}")
 
     def test_a9_2_sweep_csv_nan_inf_fail_closed(self):
         for bad_val in ("nan", "inf", "-inf"):
