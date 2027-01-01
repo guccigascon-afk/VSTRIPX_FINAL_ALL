@@ -211,7 +211,7 @@ class TestMainWorkflow(unittest.TestCase):
         self.assertEqual(len(audit_calls), 2)
         for c, k in audit_calls:
             self.assertEqual(k.get("timeout"), 900)
-            self.assertEqual(c[c.index("--null") + 1], "-60")
+            self.assertEqual(c[c.index("--null") + 1], "-55")
 
         self.assertIn("worst null   -74.5 dB (limit -55)", out)
         self.assertIn("1000:ok 5000:ok", out)

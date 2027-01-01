@@ -15,16 +15,25 @@ def sha():
     with open(SRC, encoding='utf-8') as f: return hashlib.sha256(f.read().encode()).hexdigest()[:8]
 
 
-def readings(text): return {k: float(v) for k, v in (l.split() for l in text.splitlines() if len(l.split()) == 2)}
+def readings(text):
+    out = {}
+    for l in text.splitlines():
+        p = l.split()
+        if len(p) != 2: continue
+        try: out[p[0]] = float(p[1])
+        except ValueError: pass
+    return out
 
 
 def judge(text):
     """readings of one session -> [what is wrong]"""
     m = readings(text)
     if m.get('end') != 1: return ['the session did not finish']
+    modes = m.get('modes')
+    if modes is None or not math.isfinite(modes) or modes < 1: return ['missing or invalid modes count']
     out = [] if m.get('finite') == 1 else ['NaN or Inf at the input comes out again']
     for k, top, say in LIMITS:
-        v = m.get(k, 0.0 if k in ('click', 'knobs') and m.get('modes') == 1 else math.nan)
+        v = m.get(k, 0.0 if k in ('click', 'knobs') and modes == 1 else math.nan)
         if not v <= top: out.append(say.format(v=v))
     return out
 
@@ -41,6 +50,7 @@ def torture(dsp, sessions=4, timeout=600):
         def one(seed):
             try: r = subprocess.run([exe, str(seed)], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
             except subprocess.TimeoutExpired: return seed, [f'not finished in {timeout:g} s'], ''
+            except OSError as e: return seed, [f'could not run torture harness: {e}'], ''
             return seed, judge(r.stdout) if r.returncode == 0 else [f'the program stopped with rc {r.returncode}'], r.stdout
         with ThreadPoolExecutor(max(1, min(sessions, (os.cpu_count() or 2) // 2))) as ex: got = list(ex.map(one, range(sessions)))
     bad = [f'FAIL daw torture, seed {seed}: {e}' for seed, errs, _ in got for e in errs]
