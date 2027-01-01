@@ -334,6 +334,37 @@ class TestMainCLI(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn(f"FAIL golden {base} has 1 structural error(s)", out)
 
+    def test_main_empty_and_comment_only_netlist_fail(self):
+        cases = [
+            ("empty.net", "", "0 components/rows"),
+            ("comments.net", "# header comment\n   \n.end\n", "0 components/rows"),
+            ("no_nets.net", "SW1 SW - 1=- 2=?UNSHOWN\n", "0 nets"),
+        ]
+        for fname, content, expected in cases:
+            with self.subTest(case=fname):
+                net = self._write(fname, content)
+                rc, out = self._run([net])
+                self.assertEqual(rc, 1)
+                self.assertIn(expected, out)
+                self.assertTrue(out.strip().endswith("FAIL"))
+
+    def test_main_golden_empty_netlist_fail(self):
+        valid = self._write("valid.net", "R1 R 10k 1=A 2=B\nR2 R 10k 1=A 2=B\n")
+        empty = self._write("empty.net", "# only comment\n.end\n")
+        no_nets = self._write("no_nets.net", "SW1 SW - 1=- 2=?UNSHOWN\n")
+        cases = [
+            ("empty_target", empty, valid),
+            ("empty_golden", valid, empty),
+            ("both_empty", empty, empty),
+            ("golden_no_nets", valid, no_nets),
+        ]
+        for label, target, golden in cases:
+            with self.subTest(case=label):
+                rc, out = self._run([target, "--golden", golden])
+                self.assertEqual(rc, 1)
+                self.assertIn("FAIL", out)
+                self.assertTrue(out.strip().endswith("FAIL"))
+
     def test_main_bad_cli_args_exits_with_usage(self):
         rep = self._write("r.md", "## Thay đổi\n")
         net = self._write("n.net", "R1 R 10k 1=A 2=B\nR2 R 10k 1=A 2=B\n")
