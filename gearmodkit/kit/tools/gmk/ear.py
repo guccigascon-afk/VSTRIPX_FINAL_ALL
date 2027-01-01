@@ -12,6 +12,8 @@ EAR = [  # row, ignore below, fix above (AGENTS.md table; reference values, os-p
 ]
 SPUR_FLOOR = -80.0   # 0.15.3 THEORY: inharmonic, so no n^2/4 masking credit; B must not add a spur > 6 dB above A once either is above it
 def verdict(x, lo, hi):
+    if not math.isfinite(x) or not math.isfinite(lo) or (hi is not None and not math.isfinite(hi)):
+        return 'SỬA'
     if x < lo: return 'BỎ QUA'
     if hi is not None and x > hi: return 'SỬA'
     return 'GHI (xem os-pick)'
@@ -83,7 +85,15 @@ def read_fr(p):
 
 def fr_dev(fa, da, fb, db):
     import numpy as np
-    lo, hi = max(20, fa[0], fb[0]), min(20000, fa[-1], fb[-1])
+    fa, da = np.asarray(fa, dtype=float), np.asarray(da, dtype=float)
+    fb, db = np.asarray(fb, dtype=float), np.asarray(db, dtype=float)
+    if np.any(np.diff(fa) < 0):
+        ia = np.argsort(fa); fa, da = fa[ia], da[ia]
+    if np.any(np.diff(fb) < 0):
+        ib = np.argsort(fb); fb, db = fb[ib], db[ib]
+    lo, hi = max(20.0, float(fa[0]), float(fb[0])), min(20000.0, float(fa[-1]), float(fb[-1]))
+    if not (lo < hi):
+        fail(f'FR curves do not overlap in 20 Hz-20 kHz (overlap [{lo:g}, {hi:g}] Hz)')
     g = np.geomspace(lo, hi, 600); L = np.log2(g)
     A = np.interp(L, np.log2(fa), da); B = np.interp(L, np.log2(fb), db); d = B - A
     broad = np.array([d[np.abs(L - l) <= 0.5].mean() for l in L])   # 1-octave box
@@ -98,8 +108,14 @@ def compare_fr(fa, da, pa, fb, db, pb, out):
     rows = [(EAR[0], np.abs(broad).max(), g[np.abs(broad).argmax()]),
             (EAR[1], max(nar.max(), 0), g[nar.argmax()]),
             (EAR[2], max(-nar.min(), 0), g[nar.argmin()])]
-    if pa[0] is not None and pb[0] is not None:
-        ph = (np.interp(L, np.log2(fa), np.unwrap(np.radians(pa))) - np.interp(L, np.log2(fb), np.unwrap(np.radians(pb))))
+    if pa and pb and all(v is not None for v in pa) and all(v is not None for v in pb):
+        fa_arr, pa_arr = np.asarray(fa, dtype=float), np.asarray(pa, dtype=float)
+        fb_arr, pb_arr = np.asarray(fb, dtype=float), np.asarray(pb, dtype=float)
+        if np.any(np.diff(fa_arr) < 0):
+            ia = np.argsort(fa_arr); fa_arr, pa_arr = fa_arr[ia], pa_arr[ia]
+        if np.any(np.diff(fb_arr) < 0):
+            ib = np.argsort(fb_arr); fb_arr, pb_arr = fb_arr[ib], pb_arr[ib]
+        ph = (np.interp(L, np.log2(fa_arr), np.unwrap(np.radians(pa_arr))) - np.interp(L, np.log2(fb_arr), np.unwrap(np.radians(pb_arr))))
         ph = np.degrees((ph + np.pi) % (2 * np.pi) - np.pi)
         rows.append((EAR[3], np.abs(ph).max(), g[np.abs(ph).argmax()]))
     for (name, l, h), x, at in rows:
@@ -115,7 +131,11 @@ def wav(p):
     except FileNotFoundError: fail(f'{p}: file not found; give two WAV files, e.g. ear a.wav b.wav')
     except Exception as e: fail(f'{p}: not a readable WAV file ({str(e)[:60]}); re-export it as PCM/float WAV')
     if len(x) < 2: fail(f'{p}: only {len(x)} sample(s); a recording to compare has thousands of samples; re-export the file')
-    x = x.astype(float) / (np.iinfo(x.dtype).max + 1 if x.dtype.kind == 'i' else 1)
+    if x.dtype.kind == 'u':
+        half = (np.iinfo(x.dtype).max + 1) / 2.0
+        x = (x.astype(float) - half) / half
+    else:
+        x = x.astype(float) / (np.iinfo(x.dtype).max + 1 if x.dtype.kind == 'i' else 1)
     if x.ndim > 1: print(f'# {p}: kênh {CH} của {x.shape[1]} (--ch N để kiểm kênh khác)')
     if x.ndim > 1 and not 0 <= CH < x.shape[1]: fail(f'{p}: --ch {CH} but the file has {x.shape[1]} channel(s) (0..{x.shape[1] - 1})')
     x = x if x.ndim == 1 else x[:, CH]
@@ -141,6 +161,8 @@ def align(xa, xb):
 def shift(xa, xb, lag, gain):
     """Advance B by lag samples (FFT fractional delay), divide by gain, trim both to the overlap."""
     import numpy as np
+    if gain == 0 or not math.isfinite(gain):
+        fail(f'shift: invalid gain {gain!r}; cannot divide by zero or non-finite gain')
     n = len(xb); N = 1 << (n + int(abs(lag)) + 2).bit_length()
     f = np.fft.rfftfreq(N); t = np.arange(n)
     R = max(1, min(2048, n // 8))                          # raised-cosine ends: no sinc tails from the fractional delay
@@ -156,8 +178,14 @@ def harmonics(x, r, n=9):
     import numpy as np
     seg = x[len(x) // 4: len(x) // 4 + min(len(x) // 2, r)]
     w = np.hanning(len(seg)); X = np.abs(np.fft.rfft(seg * w))
-    k = int(np.argmax(X[5:])) + 5; a, b, c = X[k - 1], X[k], X[k + 1]
-    f0 = (k + 0.5 * (a - c) / (a - 2 * b + c)) * r / len(seg)
+    k = int(np.argmax(X[5:])) + 5
+    if 0 < k < len(X) - 1:
+        a, b, c = X[k - 1], X[k], X[k + 1]
+        den = a - 2 * b + c
+        frac = 0.5 * (a - c) / den if den else 0.0
+    else:
+        frac = 0.0
+    f0 = (k + frac) * r / len(seg)
     hs = [h for h in range(1, n + 1) if h == 1 or h * f0 < 0.5 * r]
     t = np.arange(len(seg)) / r
     M = np.column_stack([fn(2 * np.pi * h * f0 * t) for h in hs for fn in (np.cos, np.sin)] + [np.ones_like(t)])
@@ -231,10 +259,15 @@ def read_sweep(p):
             c = [x.strip() for x in l.strip().split(',')]
             if head is None: head = c; continue
             d = {k: float(v) for k, v in zip(head, c) if v not in ('', '-')}
+            if 'in_dbu' not in d or not all(math.isfinite(v) for v in d.values()):
+                fail(f'{p}: non-finite value (NaN/inf) or missing in_dbu in sweep row {l.strip()[:60]!r}')
             rows[round(d['in_dbu'], 2)] = d
     return rows
 
 def compare_sweep(A, B, out):
+    if not A or not B:
+        out['rows'].append('Sweep CSV trống (0 dòng dữ liệu)  SỬA')
+        return
     for lev in sorted(A):
         a = A[lev]; b = B.get(lev)
         if b is None: out['rows'].append(f'{lev:+.1f} dBu  không có trong B  GHI'); continue
@@ -244,6 +277,9 @@ def compare_sweep(A, B, out):
         for k in range(2, 8):
             x, y = a.get(f'h{k}'), b.get(f'h{k}')
             if x is None or y is None: continue
+            if not (math.isfinite(x) and math.isfinite(y)):
+                out['rows'].append(f'{lev:+6.1f} dBu H{k}  {x:7.1f} / {y:7.1f} dBc  (non-finite)  SỬA')
+                continue
             floor = -60 - 20 * math.log10(k * k / 4)
             v = 'BỎ QUA' if max(x, y) < floor or abs(x - y) < 1 else 'SỬA' if abs(x - y) > 6 else 'GHI (xem os-pick)'
             out['rows'].append(f'{lev:+6.1f} dBu H{k}  {x:7.1f} / {y:7.1f} dBc  (bỏ qua < {floor:5.1f})  {v}')
@@ -255,11 +291,20 @@ def compare_sweep(A, B, out):
         tb = 100 * math.sqrt(sum(10 ** (b[f'h{k}'] / 10) for k in range(2, 8) if f'h{k}' in b)) if any(f'h{k}' in b for k in range(2, 8)) else b.get('thd_pct')
         if tb is None: continue
         if 'thd_max_pct' in a:
-            out['rows'].append(f'{lev:+6.1f} dBu THD {tb:.4f}% vs spec ≤ {a["thd_max_pct"]:g}%  ' + ('BỎ QUA (trong spec; spec là trần, không phải trị số)' if tb <= a['thd_max_pct'] else 'SỬA (vượt spec)'))
+            if not (math.isfinite(tb) and math.isfinite(a['thd_max_pct'])):
+                out['rows'].append(f'{lev:+6.1f} dBu THD {tb} vs spec ≤ {a["thd_max_pct"]}  SỬA (non-finite)')
+            else:
+                out['rows'].append(f'{lev:+6.1f} dBu THD {tb:.4f}% vs spec ≤ {a["thd_max_pct"]:g}%  ' + ('BỎ QUA (trong spec; spec là trần, không phải trị số)' if tb <= a['thd_max_pct'] else 'SỬA (vượt spec)'))
         if 'thd_pct' in a:
-            dd = 20 * math.log10(max(tb, 1e-9) / a['thd_pct'])
-            out['rows'].append(f'{lev:+6.1f} dBu THD {a["thd_pct"]:g}% / {tb:.4f}% ({dd:+.1f} dB, quy tắc bậc hài)  '
-                               + ('SỬA' if abs(dd) > 6 else 'BỎ QUA' if abs(dd) < 1 else 'GHI (xem os-pick)'))
+            if not (math.isfinite(tb) and math.isfinite(a['thd_pct'])):
+                out['rows'].append(f'{lev:+6.1f} dBu THD {a["thd_pct"]} / {tb}  SỬA (non-finite)')
+            elif a['thd_pct'] <= 0:
+                out['rows'].append(f'{lev:+6.1f} dBu THD {a["thd_pct"]:g}% / {tb:.4f}%  '
+                                   + ('BỎ QUA' if tb <= 0 else 'SỬA (target THD <= 0)'))
+            else:
+                dd = 20 * math.log10(max(tb, 1e-9) / a['thd_pct'])
+                out['rows'].append(f'{lev:+6.1f} dBu THD {a["thd_pct"]:g}% / {tb:.4f}% ({dd:+.1f} dB, quy tắc bậc hài)  '
+                                   + ('SỬA' if abs(dd) > 6 else 'BỎ QUA' if abs(dd) < 1 else 'GHI (xem os-pick)'))
 
 def cmd_ear(a):
     o = {'rows': [], 'sum': '--sum' in a}
@@ -351,12 +396,13 @@ def cmd_ear(a):
                            list(20 * np.log10(np.abs(Hh))), list(np.degrees(np.angle(Hh))), o)
     print('\n'.join(o['rows']))
     worst = 'SỬA' if any('SỬA' in r or 'FAIL' in r for r in o['rows']) else ('GHI' if any('GHI' in r for r in o['rows']) else 'BỎ QUA')
+    passed = (worst != 'SỬA')
     print(f'=> {worst}')
     if want_json:
         import json
         v_en = {'BỎ QUA': 'IGNORE', 'GHI': 'LOG', 'SỬA': 'FIX'}.get(worst, worst)
-        passed = (worst != 'SỬA')
         print(json.dumps(json_schema_v1('ear', passed, status=('PASS' if passed else 'FAIL'), verdict=v_en, worst=worst, a=a[0], b=a[1], rows=o['rows']), ensure_ascii=False))
-    if unmeasured_fr:
+    _cli_ear = (os.path.basename(sys.argv[0]) == 'gmk.py' and len(sys.argv) > 1 and sys.argv[1] == 'ear')
+    if unmeasured_fr or (not passed and _cli_ear):
         sys.exit(1)
     return worst
