@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-01T12:12Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `5331570a86a2973de7ce06a80cee9accc876a0b0` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-01T12:48Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `bb1f219f92f3fe22a783bb02157649714c74be57` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -181,6 +181,7 @@
 | `#271` | `f4dc896d` | perf(tests): use -O1 on non-bench C++ builds in test_m2_n8_simd_minimax & test_avx2_col16 | Auto-synced on merge |
 | `#267` | `72e7831f` | fix(gmk/gate/approvals): harden ACCEPT path scoping, fenced Block handling & external approval lookup | Auto-synced on merge |
 | `#273` | `5331570a` | fix(kit): harden extra tools (bridge_suite, daw_torture, wrapper_check, audit_mutate) [A9-EXTRA-TOOLS] | Auto-synced on merge |
+| `#274` | `bb1f219f` | fix(kit): harden tablegen, digitize, and wrapper_gate (A9-CORE-B3) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
