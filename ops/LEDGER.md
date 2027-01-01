@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-01T10:38Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `5d4a526039845cbe6d2a99622fd77a7fa55805bf` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-01T10:47Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `f4dc896d4d5bcc618386b2f66e226d3252655f80` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -178,6 +178,7 @@
 | `#268` | `ce2c78f1` | fix(kit): A8-B2 harden dk/bridge NaN/Inf recovery, scan_curve OCR/series, and dk_stress fail-closed sanitizers | Auto-synced on merge |
 | `#269` | `549c2608` | perf(tests): cut 6 redundant C++ builds & -O1 non-bench in test_w6_usedamp_newton.py (-43%, 0% MANIFEST) | Auto-synced on merge |
 | `#270` | `dd66c88d` | kit(A9-TEMPLATES): harden VDL CMake JUCE 8.0.12, hph_heap atomics, hph_check fail-closed, dk_stress solo release | Auto-synced on merge |
+| `#271` | `f4dc896d` | perf(tests): use -O1 on non-bench C++ builds in test_m2_n8_simd_minimax & test_avx2_col16 | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
