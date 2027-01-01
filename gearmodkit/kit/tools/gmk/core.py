@@ -265,6 +265,8 @@ def trim_warn(rows, sets):
 def xfmr_params(ref, val, fx, notes):
     """One transformer model for ac --map, spice and dk: L winding = REF_LM*(turns/a)^2, DCR per side, K every pair, REF_C across each S winding (0 = none)."""
     m = re.fullmatch(r'(\d*\.?\d+):(\d*\.?\d+)', val)
+    if not m:
+        raise ValueError(f'{ref}: invalid transformer ratio {val!r} (expected a:b)')
     a, b = float(m.group(1)), float(m.group(2))
     lm = fx.get(f'{ref}_LM')
     if lm is None: lm = 10.0; notes.append(f'{ref}_LM missing: 10 H PLACEHOLDER')
@@ -620,7 +622,7 @@ _SI = {'p': 1e-12, 'n': 1e-9, 'u': 1e-6, 'm': 1e-3, 'k': 1e3, 'M': 1e6, 'G': 1e9
 
 def si_value(tok):
     """'680p' '2k8' '1M6' '4R7' '15' -> float; None when not a plain component value (10kA, SPDT, TL072 ...: never compared)."""
-    m = re.fullmatch(r'(\d+(?:\.\d+)?)([pnumkMGR])?(\d+)?', (tok or '').strip().strip('`'))
+    m = re.fullmatch(r'(\d+(?:\.\d+)?)([pnumkMGR])?(\d+)?', (tok or '').strip().strip('`'), re.ASCII)
     if not m or (m.group(3) and not m.group(2)): return None
     return float(m.group(1) + ('.' + m.group(3) if m.group(3) else '')) * _SI.get(m.group(2), 1.0)
 
