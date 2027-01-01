@@ -47,9 +47,9 @@ jobs:
                       continue
                   if not t.startswith('gearmodkit/kit/') or '..' in pathlib.PurePosixPath(t).parts:
                       sys.exit(f'Blocked path outside gearmodkit/kit/: {t}')
-              [invalid URL](['git', 'apply', '--check', p], check=True)
-              [invalid URL](['git', 'apply', p], check=True)
-              [invalid URL](['git', 'rm', p], check=True)
+              subprocess.check_call(['git', 'apply', '--check', p])
+              subprocess.check_call(['git', 'apply', p])
+              subprocess.check_call(['git', 'rm', p])
           PY
 
       - name: Rebuild runtime bundle and refresh MANIFEST
@@ -64,8 +64,8 @@ jobs:
             echo "No changes to commit."
             exit 0
           fi
-          git config [invalid URL] "github-actions[bot]"
-          git config [invalid URL] "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gearmodkit/kit/
           git commit -m "chore(kit): auto-sync runtime bundle, large-file patches, and MANIFEST"
           git push
