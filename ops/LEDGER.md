@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-01T18:25Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `a4a2bd9a7d8cc990bede85e568885daf019a629b` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-01T21:54Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `23e6f88a158e21f787574e6cef381df27ebade99` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -189,6 +189,8 @@
 | `#280` | `bd68c6ea` | fix(kit): harden audit_netlist, bundle_runtime, gen_consts, and gmk [A9-CORE-B6] | Auto-synced on merge |
 | `#281` | `d7ed1ec1` | fix(kit): A9-CORE-B7 harden admin, hph_check, and check_deck (MANIFEST:72,77,88) | Auto-synced on merge |
 | `#282` | `fe40bf8c` | fix(gmk/core): harden run_cmd, dsp_stamp, build_cpp cache, and header helpers (A9-CORE-B8) | Auto-synced on merge |
+| `#284` | `aeddcd42` | fix(gmk/audit): harden audit-diff/curve-check CLI and header helpers (A9-CORE-B9) | Auto-synced on merge |
+| `#283` | `23e6f88a` | fix(kit): replace WP1 open-gap selftest no-op with real gmk check assertion (WP1-SELFTEST-OPEN-GAP) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
