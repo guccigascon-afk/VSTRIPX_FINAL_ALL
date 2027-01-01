@@ -51,11 +51,23 @@ def _copy(src, dst):
         os.makedirs(os.path.dirname(p), exist_ok=True); shutil.copyfile(os.path.join(src, *rel.split('/')), p)
 
 
+def _outdir_problems(outdir):
+    """Files of the pinned set that are missing or altered in `outdir` (mapping LICENSE to hwy/LICENSE)."""
+    bad = []
+    for rel, want in FILES.items():
+        p = os.path.join(outdir, *(('hwy', 'LICENSE') if rel == 'LICENSE' else rel.split('/')))
+        try:
+            with open(p, 'rb') as f: got = hashlib.sha256(f.read()).hexdigest()
+        except OSError: bad.append(rel + ' missing'); continue
+        if got != want: bad.append(rel + ' differs from the pinned release')
+    return bad
+
+
 def place(outdir, dev_mask):
     """After dk emit / partition: put the headers next to gmk_dk_runtime.h when the circuit has tubes. -> True when they are there."""
     if not dev_mask & TUBES: return False
     if not problems(cache_dir()): _copy(cache_dir(), outdir)
-    if os.path.isfile(os.path.join(outdir, 'hwy', 'highway.h')): return True
+    if not _outdir_problems(outdir): return True
     print('WARN tube kernel off: Highway headers not in the cache, tube stages use the scalar solver (same solution, more CPU). Once, with a network: `gmk.py highway fetch`, then emit again')
     return False
 
@@ -82,7 +94,16 @@ def fetch():
             if hashlib.sha256(data).hexdigest() != want: sys.exit(f'FAIL highway fetch: {rel} does not match the pinned sha256')
             p = os.path.join(t, *rel.split('/')); os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, 'wb') as f: f.write(data)
-        shutil.rmtree(d, ignore_errors=True); shutil.move(t, d)
+        backup = os.path.join(td, 'old')
+        had_old = os.path.exists(d)
+        if had_old:
+            shutil.move(d, backup)
+        try:
+            shutil.move(t, d)
+        except OSError:
+            if had_old and os.path.exists(backup) and not os.path.exists(d):
+                shutil.move(backup, d)
+            raise
     return d
 
 
