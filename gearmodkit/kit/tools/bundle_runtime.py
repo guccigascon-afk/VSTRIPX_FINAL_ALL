@@ -10,6 +10,7 @@ import hashlib
 import os
 import shutil
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(HERE)
@@ -48,17 +49,29 @@ def main(argv=None):
             print(f'FAIL bundle_runtime: --root {root}: no such directory', file=sys.stderr)
             return 1
         del args[ri:ri + 2]
+    unknown = [a for a in args if a not in ('--check', '--sync')]
+    if unknown:
+        print('FAIL bundle_runtime: unknown argument(s): ' + ', '.join(unknown), file=sys.stderr)
+        return 2
     do_check = '--check' in args
     do_sync = '--sync' in args
-    data = build_bundle_bytes()
+    try:
+        data = build_bundle_bytes()
+    except OSError as e:
+        print(f'FAIL bundle_runtime: {e}', file=sys.stderr)
+        return 1
     h_new = hashlib.sha256(data).hexdigest()
 
     if do_check:
         if not os.path.isfile(OUT_PATH):
             print(f'FAIL bundle_runtime: missing {OUT_PATH}', file=sys.stderr)
             return 1
-        with open(OUT_PATH, 'rb') as f:
-            cur = f.read()
+        try:
+            with open(OUT_PATH, 'rb') as f:
+                cur = f.read()
+        except (OSError, RuntimeError) as e:
+            print(f'FAIL bundle_runtime: {e}', file=sys.stderr)
+            return 1
         if cur != data:
             print(f'FAIL bundle_runtime: {OUT_PATH} out of sync with dk_rt/*.h', file=sys.stderr)
             return 1
@@ -66,8 +79,12 @@ def main(argv=None):
         for rel in VENDORED_COPIES:
             dst = os.path.join(root, rel)
             if os.path.isfile(dst):
-                with open(dst, 'rb') as f:
-                    vcur = f.read()
+                try:
+                    with open(dst, 'rb') as f:
+                        vcur = f.read()
+                except (OSError, RuntimeError) as e:
+                    print(f'FAIL bundle_runtime: {e}', file=sys.stderr)
+                    return 1
                 if vcur.replace(b'\r\n', b'\n') != data.replace(b'\r\n', b'\n'):      # a CRLF checkout is the same header
                     stale.append(rel)
         if stale:
@@ -76,15 +93,32 @@ def main(argv=None):
         print(f'bundle_runtime check: PASS (sha256 {h_new[:12]})')
         return 0
 
-    with open(OUT_PATH, 'wb') as f:
-        f.write(data)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=os.path.dirname(OUT_PATH), delete=False) as tf:
+            tmp_path = tf.name
+            tf.write(data)
+        os.replace(tmp_path, OUT_PATH)
+        tmp_path = None
+    except (OSError, RuntimeError) as e:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        print(f'FAIL bundle_runtime: {e}', file=sys.stderr)
+        return 1
     print(f'bundled {OUT_PATH} ({len(data)} bytes, sha256 {h_new[:12]})')
 
     if do_sync:
         for rel in VENDORED_COPIES:
             dst = os.path.join(root, rel)
             if os.path.isdir(os.path.dirname(dst)):
-                shutil.copy2(OUT_PATH, dst)
+                try:
+                    shutil.copy2(OUT_PATH, dst)
+                except (OSError, RuntimeError) as e:
+                    print(f'FAIL bundle_runtime: {e}', file=sys.stderr)
+                    return 1
                 print(f'synced -> {rel}')
     return 0
 

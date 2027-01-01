@@ -120,23 +120,39 @@ if __name__ == '__main__':
         if hasattr(_s, 'reconfigure'):
             _s.reconfigure(encoding='utf-8', errors='replace')
     argv = list(sys.argv[1:])
-    if '--timeout' in argv:
-        ti = argv.index('--timeout')
-        if ti + 1 >= len(argv):
-            print('FAIL --timeout requires a value in seconds', file=sys.stderr)
-            sys.exit(EXIT_TOOL_ERROR)
-        set_cli_timeout(argv[ti + 1])
-        del argv[ti:ti + 2]
-    else:
-        for ti, arg in enumerate(argv):
-            if arg.startswith('--timeout='):
-                val = arg.split('=', 1)[1]
-                if not val:
-                    print('FAIL --timeout requires a value in seconds', file=sys.stderr)
-                    sys.exit(EXIT_TOOL_ERROR)
-                set_cli_timeout(val)
-                del argv[ti]
-                break
+    timeout_val = None
+    filtered = []
+    ti = 0
+    while ti < len(argv):
+        arg = argv[ti]
+        if arg == '--':
+            filtered.extend(argv[ti:])
+            break
+        if arg == '--timeout':
+            if timeout_val is not None:
+                print('FAIL duplicate --timeout flag', file=sys.stderr)
+                sys.exit(EXIT_TOOL_ERROR)
+            if ti + 1 >= len(argv):
+                print('FAIL --timeout requires a value in seconds', file=sys.stderr)
+                sys.exit(EXIT_TOOL_ERROR)
+            timeout_val = argv[ti + 1]
+            ti += 2
+        elif arg.startswith('--timeout='):
+            if timeout_val is not None:
+                print('FAIL duplicate --timeout flag', file=sys.stderr)
+                sys.exit(EXIT_TOOL_ERROR)
+            val = arg.split('=', 1)[1]
+            if not val:
+                print('FAIL --timeout requires a value in seconds', file=sys.stderr)
+                sys.exit(EXIT_TOOL_ERROR)
+            timeout_val = val
+            ti += 1
+        else:
+            filtered.append(arg)
+            ti += 1
+    if timeout_val is not None:
+        set_cli_timeout(timeout_val)
+    argv = filtered
     cmds = {'highway': cmd_highway, 'freeze': cmd_freeze, 'init': cmd_init, 'stage': cmd_stage, 'study': cmd_study, 'anchor': cmd_anchor, 'audit-4b': cmd_audit_4b, 'os-pick': cmd_os_pick, 'audit-diff': cmd_audit_diff, 'curve-check': cmd_curve_check, 'model-swap': cmd_model_swap, 'digitize': cmd_digitize, 'dk': cmd_dk, 'sources': cmd_sources, 'check': cmd_check, 'lock': cmd_lock, 'spice': cmd_spice, 'ac': cmd_ac, 'ear': cmd_ear, 'manifest': cmd_manifest, 'version': cmd_version, 'doctor': cmd_doctor, 'dsp-stamp': cmd_dsp_stamp, 'tools': cmd_tools, 'run': cmd_run, 'selftest': cmd_selftest}
     if argv and (argv[0] in ('--help', '-h') or (argv[0] in cmds and (len(argv) > 1 and argv[1] in ('--help', '-h') or argv[0] != 'dk' and ('--help' in argv or '-h' in argv)))):
         print(help_text(argv[0], cmds), end=''); sys.exit(0)             # help: usage on stdout, rc 0, the command is NOT run (doctor, selftest)
@@ -150,8 +166,14 @@ if __name__ == '__main__':
     if argv[0] == 'audit-diff':                                          # its report says which netlist it is of: `check --release` refuses one of another circuit
         for f in argv[1:]:
             if f.endswith('.net') and os.path.isfile(f):
-                print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [rel_or_abs(GMK, '.').replace('\\', '/'), *argv]))      # #70
-                print(f'# netlist {f} sha256 {sha(f, 8)}', flush=True); break
+                try:
+                    fsha = sha(f, 8)
+                except OSError:
+                    pass
+                else:
+                    print('# cmd: python3 -I ' + ' '.join(shlex.quote(x) for x in [rel_or_abs(GMK, '.').replace('\\', '/'), *argv]))      # #70
+                    print(f'# netlist {f} sha256 {fsha}', flush=True)
+                break
     try:
         cmds[argv[0]](argv[1:])
     except subprocess.TimeoutExpired as e:

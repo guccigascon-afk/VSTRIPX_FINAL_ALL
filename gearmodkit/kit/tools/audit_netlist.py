@@ -65,6 +65,8 @@ def report_refs(path):
                     ml = LIT.match(a); out.add((ml.group(1), ml.group(2))); continue
                 if not m1 or (b and (not m2 or m2.group(2) != m1.group(2) or (m2.group(1) and m2.group(1) != m1.group(1)) or m1.group(4) or m2.group(4))):
                     raise ValueError(f'{path}: cannot read ref "{tok}" in "{cell}"')
+                if m2 and int(m2.group(3)) < int(m1.group(3)):
+                    raise ValueError(f'{path}: reversed ref range "{tok}" in "{cell}"')
                 for n in range(int(m1.group(3)), int(m2.group(3) if m2 else m1.group(3)) + 1):
                     out.add((m1.group(1), f'{m1.group(2)}{n}{m1.group(4)}'))
     return out
@@ -81,12 +83,23 @@ def covered(key, listed):
 def main():
     args = sys.argv[1:]; golden = None; reports = []
     if '--golden' in args:
-        i = args.index('--golden'); golden = args[i + 1]; del args[i:i + 2]
+        i = args.index('--golden')
+        if i + 1 >= len(args) or not args[i + 1]:
+            print('FAIL missing value for --golden', file=sys.stderr); sys.exit(2)
+        golden = args[i + 1]; del args[i:i + 2]
     while '--report' in args:
-        i = args.index('--report'); reports.append(args[i + 1]); del args[i:i + 2]
+        i = args.index('--report')
+        if i + 1 >= len(args) or not args[i + 1]:
+            print('FAIL missing value for --report', file=sys.stderr); sys.exit(2)
+        reports.append(args[i + 1]); del args[i:i + 2]
     if len(args) != 1 or (reports and not golden): sys.exit(__doc__)
     net = args[0]
-    sha = check_sync.sha_file(net, 8)
+    try:
+        sha = check_sync.sha_file(net, 8)
+        net_ok = True
+    except OSError:
+        sha = 'unavailable'
+        net_ok = False
     print(f'netlist {net} sha256 {sha}')
     rows, err = read(net)
     nets = defaultdict(list)
@@ -96,7 +109,11 @@ def main():
     if not rows and not err: err.append(f'empty netlist {net}: 0 components/rows')
     elif rows and not nets: err.append(f'empty netlist {net}: 0 nets')
     err += [f'floating net {n}: only {e[0]}' for n, e in sorted(nets.items()) if len(e) < 2]
-    err += [f'unreadable value: {u}' for u in check_sync.netlist(net)[2]]
+    if net_ok and not any(e.startswith(f'netlist {net}:') for e in err):
+        try:
+            err += [f'unreadable value: {u}' for u in check_sync.netlist(net)[2]]
+        except (OSError, UnicodeDecodeError) as e:
+            err.append(f'netlist {net}: cannot read ({e})')
     for e in err: print('FAIL', e)
     print(f'{len(rows)} rows, {len(nets)} nets, {len(err)} structural error(s)')
     if golden:
@@ -108,7 +125,10 @@ def main():
             for ge in gerr:
                 if ge.startswith('empty golden netlist'): print('FAIL', ge)
             print(f'FAIL golden {golden} has {len(gerr)} structural error(s)'); err += gerr
-        gsha = check_sync.sha_file(golden, 8)
+        try:
+            gsha = check_sync.sha_file(golden, 8)
+        except OSError:
+            gsha = 'unavailable'
         name = lambda k: f'{k[0]}.{k[1]}' if k[0] else k[1]
         added = sorted(k for k in rows if k not in g); removed = sorted(k for k in g if k not in rows)
         changed = sorted(k for k in rows if k in g and rows[k] != g[k])
@@ -124,7 +144,7 @@ def main():
             listed = set()
             for rp in reports:
                 try: listed |= report_refs(rp)
-                except ValueError as e: print('FAIL', e); err.append(str(e))
+                except (ValueError, OSError, UnicodeDecodeError) as e: print('FAIL', e); err.append(str(e))
             diff = added + removed + changed
             for k in diff:
                 if not covered(k, listed): print(f'FAIL undocumented mod {name(k)}: not in any --report'); err.append(k)
