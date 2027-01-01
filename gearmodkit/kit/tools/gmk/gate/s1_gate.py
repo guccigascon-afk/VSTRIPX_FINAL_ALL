@@ -39,7 +39,7 @@ def _netgen(root, text):
         for p, s in nets:
             on = next((q for q in (os.path.join(root, p), *project_files(root, os.path.basename(p), ()), *(os.path.join(root, r['file'] or '') for r in net_rows(text))) if os.path.isfile(q) and sha(q, 8) == s), '')
             if on: fs.append(on)
-            elif (p, s) not in mine: return 'FAIL', f'STALE {n}: {p} is not the file that was compared ({s}); run its `# cmd` again'
+            else: return 'FAIL', f'STALE {n}: {p} is not the file that was compared ({s}); run its `# cmd` again'
         if res[-1:] != ['Result: Circuits match uniquely.'] or not re.search(r'^=> PASS lvs\s*\Z', b, re.M): return 'FAIL', f'{n}: the two readings do not match ({res[-1] if res else "no result"})'
         if why := one_reading(*fs): return 'FAIL', f'{n}: {why}'
         good = f'{n}: {nets[0][0]} = {nets[1][0]}'
@@ -95,7 +95,15 @@ def s1_evidence(root, cfg, text, net, which=('bom-diff', 'netgen', 'op-compare',
                 if f and f != net and os.path.isfile(os.path.join(root, f)) and sha(os.path.join(root, f), 8) == r['sha'][:8] and not _tool(root, 's1_check.py', name, f, *v)[0]: rc, via = 0, f' ({r["name"]} {f}, the drawing before the changes that `lock` lists)'; break
             out.append((name, 'FAIL' if rc else 'PASS', f'{name} {" ".join(v)}' + (f': {why}' if rc else via))); continue
         if name == 'audit-mutate':
-            brds = cfg.get('board') or sorted({b for b, _ in audit_netlist.read(os.path.join(root, net))[0] if b}); brds = brds if len(brds) > 1 else brds[:1] or [None]; said, st = [], 'NONE'
+            if cfg.get('board'):
+                brds = cfg['board']
+            else:
+                try:
+                    brds = sorted({b for b, _ in audit_netlist.read(os.path.join(root, net))[0] if b})
+                except OSError as e:
+                    out.append((name, 'FAIL', f'cannot read {net}: {e}'))
+                    continue
+            brds = brds if len(brds) > 1 else brds[:1] or [None]; said, st = [], 'NONE'
             for b in brds:      # it changes one part of one board at a time
                 rc, o, why = _tool(root, 'audit_mutate.py', name, net, *(['--board', b] if b else [])); tag = f'{b}: ' if len(brds) > 1 else ''
                 if rc and 'at least one R' in why: said.append(tag + 'no resistor to change'); continue

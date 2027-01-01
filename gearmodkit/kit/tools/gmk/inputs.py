@@ -65,7 +65,7 @@ def freq_range(txt, flag='--f', example='10:40000:240'):
     f0 = num(p[0], flag, example); f1 = num(p[1], flag, example)
     if f0 <= 0: fail(f'{flag} {txt!r}: f0 > 0 required (Hz; a log sweep cannot start at 0); example: {flag} {example}')
     if f1 <= 0: fail(f'{flag} {txt!r}: f1 > 0 required (Hz); example: {flag} {example}')
-    if not p[2].strip().isdigit(): fail(f'{flag} {txt!r}: N {p[2]!r} must be a whole number >= 1; example: {flag} {example}')
+    if not re.fullmatch(r'[0-9]+', p[2].strip()): fail(f'{flag} {txt!r}: N {p[2]!r} must be a whole number >= 1; example: {flag} {example}')
     n = int(p[2])
     if n < 1: fail(f'{flag} {txt!r}: N must be >= 1; example: {flag} {example}')
     if n > MAX_FREQ_POINTS: fail(f'{flag} {txt!r}: N {n} is more than {MAX_FREQ_POINTS} points; example: {flag} {example}')
@@ -95,5 +95,5 @@ def check_map(paths):
         rows = [(n, l.split('\t')) for n, l in enumerate(text.splitlines(), 1) if l.strip() and not l.lstrip().startswith('#')]
         if not rows: fail(f'--map {p}: no data rows (empty file or only comments); each row: NAME<TAB>-<TAB>source<TAB>status<TAB>value')
         for n, c in rows:
-            if len(c) < 4 or (c[1].strip() == '-' and len(c) < 5):
+            if len(c) < 4 or not c[0].strip() or (c[1].strip() == '-' and (len(c) < 5 or not c[4].strip())):
                 fail(f'--map {p} line {n}: {len(c)} tab-separated column(s) for {c[0].strip()!r}; need NAME<TAB>-<TAB>source<TAB>status<TAB>value (TABs, not spaces)')
