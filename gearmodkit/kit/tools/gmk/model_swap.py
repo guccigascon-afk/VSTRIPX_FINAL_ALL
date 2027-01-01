@@ -186,6 +186,9 @@ def cmd_model_swap(a):
             sw_base, w_base, ok_base, _, _ = _run_spice_case(net, opt, levs, f_hz, per, ana, ppc)
             sw_alt, w_alt, ok_alt, _, _ = _run_spice_case(swap_net, opt, levs, f_hz, per, ana, ppc)
 
+    if not (ok_base and ok_alt):
+        sys.exit(f'FAIL model-swap: DC op did not converge (base={ok_base}, alt={ok_alt})')
+
     ear_out = {'rows': [], 'sum': False}
     compare_sweep(sw_base, sw_alt, ear_out)
 
@@ -197,13 +200,24 @@ def cmd_model_swap(a):
     for lev in levs:
         k = round(lev, 2)
         a_row, b_row = sw_base[k], sw_alt[k]
+        if not (
+            math.isfinite(a_row['gain_db'])
+            and math.isfinite(b_row['gain_db'])
+            and math.isfinite(a_row['thd_pct'])
+            and math.isfinite(b_row['thd_pct'])
+        ):
+            sys.exit(f'FAIL model-swap: non-finite gain/THD at {lev:+.1f} dBu')
         dg = b_row['gain_db'] - a_row['gain_db']
         dt = b_row['thd_pct'] - a_row['thd_pct']
         ya, yb = w_base[k], w_alt[k]
         n = min(len(ya), len(yb))
+        if n <= 0 or not (all(math.isfinite(float(x)) for x in ya[:n]) and all(math.isfinite(float(x)) for x in yb[:n])):
+            sys.exit(f'FAIL model-swap: non-finite or empty waveform at {lev:+.1f} dBu')
         diff_rms = float(np.sqrt(np.mean((yb[:n] - ya[:n]) ** 2)))
         ref_rms = max(float(np.sqrt(np.mean(ya[:n] ** 2))), 1e-30)
         null_db = 20.0 * math.log10(max(diff_rms / ref_rms, 1e-15))
+        if not all(math.isfinite(v) for v in (dg, dt, diff_rms, ref_rms, null_db)):
+            sys.exit(f'FAIL model-swap: non-finite comparison metric at {lev:+.1f} dBu')
         worst_null = max(worst_null, null_db)
         max_dgain = max(max_dgain, abs(dg))
         max_dthd_pct = max(max_dthd_pct, abs(dt))
@@ -215,6 +229,9 @@ def cmd_model_swap(a):
             f' | null {null_db:+.2f} dB | {v_gain}'
         )
 
+    if not all(math.isfinite(v) for v in (worst_null, max_dgain, max_dthd_pct)):
+        sys.exit('FAIL model-swap: non-finite summary metric')
+
     for rline in ear_out['rows']:
         for tag in ('SỬA', 'GHI (xem os-pick)', 'BỎ QUA'):
             if tag in rline:
@@ -224,7 +241,7 @@ def cmd_model_swap(a):
     w_v = ear_worst(verdicts)
     is_audible = (w_v != 'BỎ QUA') or (worst_null >= -60.0)
     final_tag = 'NGHE RA' if is_audible else 'BỎ QUA'
-    op_note = '' if (ok_base and ok_alt) else ' | WARN DC op did not converge'
+    op_note = ''
 
     lines = [
         cmd_line,

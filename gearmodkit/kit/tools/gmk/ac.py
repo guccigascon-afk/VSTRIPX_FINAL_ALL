@@ -359,7 +359,11 @@ def sens_row(ref, value, freqs, base, moved):
     m = [0.0, 0.0, 0.0]
     for db in moved:
         _, _, broad, nar = fr_dev(freqs, base, freqs, db)
+        if not (np.all(np.isfinite(broad)) and np.all(np.isfinite(nar))):
+            sys.exit(f'FAIL --sens {ref}: non-finite FR deviation (broad/narrow contains NaN or Inf)')
         m = [max(m[0], float(np.abs(broad).max())), max(m[1], float(max(nar.max(), 0))), max(m[2], float(max(-nar.min(), 0)))]
+    if not all(math.isfinite(x) for x in m):
+        sys.exit(f'FAIL --sens {ref}: non-finite sensitivity metric {m!r}')
     v = worst([verdict(x, lo, hi) for x, (_, lo, hi) in zip(m, EAR[:3])])
     return max(m[0] / EAR[0][1], m[1] / EAR[1][1], m[2] / EAR[2][1]), ref, value, m, v
 
