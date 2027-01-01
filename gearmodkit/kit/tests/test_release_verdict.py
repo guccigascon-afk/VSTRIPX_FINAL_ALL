@@ -29,7 +29,7 @@ chk('E: a FAIL line is caught', len(gm.release_verdict_bad(mk('verify_cpp_f.txt'
 vc = mk('verify_cpp_g.txt', 'MAIN : null -198 dB (PASS <= -120 dB)\noracle ngspice: gain diff 0.0826 dB (FAIL: gain <= 0.05 dB; each harmonic <= 0.2 dB)\nrc=1\n')
 vsha = s8(vc)
 chk('F: verify-cpp with "(FAIL: ...)" and rc=1 is caught', len(gm.release_verdict_bad(vc, '')) == 1)
-chk('G: ... and ACCEPTed with sha256 + reason clears', gm.release_verdict_bad(vc, f'ACCEPT tests/verify_cpp_g.txt sha256={vsha}: gain 0.082 dB < 0.1 dB ear, harm 0.56 dB < 1 dB ear table') == [])
+chk('G: ... and ACCEPTed with sha256 + reason clears', gm.release_verdict_bad(vc, f'ACCEPT verify_cpp_g.txt sha256={vsha}: gain 0.082 dB < 0.1 dB ear, harm 0.56 dB < 1 dB ear table') == [])
 chk('H: compile : FAIL and oracle ngspice: NOT RUN caught (C3)', len(gm.release_verdict_bad(mk('verify_cpp_c3.txt', 'compile : FAIL (err)\noracle ngspice: NOT RUN\n'), '')) == 1)
 chk('I: mid-line FAIL no signal caught (C3)', len(gm.release_verdict_bad(mk('verify_cpp_ns.txt', 'MAIN : FAIL no signal\n'), '')) == 1)
 multi_blk = f'## Block\n### R1\n- ACCEPT audit4b_x.txt sha256={bsha}: H4 0 dBu Oracle -71.9 vs floor -72.0, 0.1 dB above floor\n### R2\n- Kết quả: ok\n'

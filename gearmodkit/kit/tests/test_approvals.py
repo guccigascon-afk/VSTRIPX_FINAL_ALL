@@ -148,9 +148,11 @@ class TestStripFencesAndAccept(unittest.TestCase):
             self.assertIn("ACCEPT", accept_scope(no_blk))
             self.assertTrue(_has_valid_accept(fp, no_blk))
 
-            # Full 64-hex, uppercase, path prefix, bullet, em-dash
+            # Full 64-hex, uppercase, matching path prefix, bullet, em-dash
+            sub_fp = _write(os.path.join(td, "sub", "ev.txt"), "data\n")
             fancy = f"- ACCEPT sub/ev.txt sha256={h.upper()} \u2014 reason long enough here"
-            self.assertTrue(_has_valid_accept(fp, fancy))
+            self.assertFalse(_has_valid_accept(fp, fancy))
+            self.assertTrue(_has_valid_accept(sub_fp, fancy))
 
             # Wrong hash / short reason / fenced / unclosed fence
             self.assertFalse(_has_valid_accept(fp, "ACCEPT ev.txt sha256=00000000: reason long enough here"))
@@ -302,10 +304,10 @@ class TestNormRelPathAndExternalApproval(unittest.TestCase):
             self.assertFalse(_is_externally_approved(td, "sub/ev.txt", [("sub/ev.txt", "0" * 16)]))
             self.assertFalse(_is_externally_approved(td, "sub/missing.txt", [("sub/missing.txt", sha64)]))
 
-            # Basename fallback when root/norm does not exist
+            # No basename fallback when root/norm does not exist
             root_bn = _write(os.path.join(td, "only_root.txt"), "rootdata\n")
             bn_sha = _sha256_lf(root_bn)
-            self.assertTrue(_is_externally_approved(td, "nested/only_root.txt", [("nested/only_root.txt", bn_sha[:8])]))
+            self.assertFalse(_is_externally_approved(td, "nested/only_root.txt", [("nested/only_root.txt", bn_sha[:8])]))
 
 
 class TestDkHeaderHelpers(unittest.TestCase):
@@ -421,6 +423,74 @@ class TestAcceptShaVerification(unittest.TestCase):
                     self.assertTrue(accept_lines_out, out)
                     self.assertNotIn("FAIL", accept_lines_out[0], out)
                     self.assertIn("[APPROVED via APPROVALS.tsv]", accept_lines_out[0], out)
+
+
+class TestA9G1ApprovalsHardening(unittest.TestCase):
+    def test_cross_directory_and_partial_segment_rejected(self):
+        with tempfile.TemporaryDirectory(prefix="gmk_a9g1_") as td:
+            fp = _write(os.path.join(td, "sub", "report.txt"), "report body\n")
+            h8 = _sha256_lf(fp)[:8]
+            self.assertFalse(_has_valid_accept(fp, f"ACCEPT other/report.txt sha256={h8}: reason long enough here"))
+            self.assertFalse(_has_valid_accept(fp, f"ACCEPT b/report.txt sha256={h8}: reason long enough here"))
+
+    def test_traversal_and_absolute_tokens_rejected(self):
+        with tempfile.TemporaryDirectory(prefix="gmk_a9g1_trv_") as td:
+            fp = _write(os.path.join(td, "sub", "report.txt"), "report body\n")
+            h8 = _sha256_lf(fp)[:8]
+            abs_fp = fp.replace("\\", "/")
+            for bad_tok in (
+                "../sub/report.txt",
+                "sub/../../report.txt",
+                abs_fp,
+                "C:\\sub\\report.txt",
+                "/abs/sub/report.txt",
+            ):
+                with self.subTest(bad_tok=bad_tok):
+                    self.assertFalse(_has_valid_accept(fp, f"ACCEPT {bad_tok} sha256={h8}: reason long enough here"))
+
+    def test_normalized_same_dir_and_bare_basename_preserved(self):
+        with tempfile.TemporaryDirectory(prefix="gmk_a9g1_ok_") as td:
+            fp = _write(os.path.join(td, "sub", "report.txt"), "report body\n")
+            h8 = _sha256_lf(fp)[:8]
+            for good_tok in ("sub/report.txt", "./sub/report.txt", "sub\\report.txt", "report.txt"):
+                with self.subTest(good_tok=good_tok):
+                    self.assertTrue(_has_valid_accept(fp, f"ACCEPT {good_tok} sha256={h8}: reason long enough here"))
+
+    def test_multiline_non_shadowing(self):
+        with tempfile.TemporaryDirectory(prefix="gmk_a9g1_ml_") as td:
+            fp = _write(os.path.join(td, "sub", "report.txt"), "report body\n")
+            h8 = _sha256_lf(fp)[:8]
+            txt = (
+                f"ACCEPT other/report.txt sha256={h8}: wrong dir line first\n"
+                f"ACCEPT sub/report.txt sha256=00000000: wrong hash line second\n"
+                f"ACCEPT sub/report.txt sha256={h8}: valid line third here\n"
+            )
+            self.assertTrue(_has_valid_accept(fp, txt))
+
+    def test_deleted_subdir_no_root_fallback(self):
+        with tempfile.TemporaryDirectory(prefix="gmk_a9g1_del_") as td:
+            root_fp = _write(os.path.join(td, "report.txt"), "unrelated root content\n")
+            root_sha = _sha256_lf(root_fp)
+            approvals = [("sub/report.txt", root_sha[:12])]
+            self.assertFalse(_is_externally_approved(td, "sub/report.txt", approvals))
+
+    def test_fenced_block_heading_preserves_accept_scope(self):
+        with tempfile.TemporaryDirectory(prefix="gmk_a9g1_fen_") as td:
+            fp = _write(os.path.join(td, "report.txt"), "report body\n")
+            h8 = _sha256_lf(fp)[:8]
+            for fence in ("```", "~~~"):
+                with self.subTest(fence=fence):
+                    txt = (
+                        f"{fence}md\n"
+                        "## Block\n"
+                        "### Old\n"
+                        f"{fence}\n"
+                        f"ACCEPT report.txt sha256={h8}: valid outside fence\n"
+                    )
+                    scope = accept_scope(txt)
+                    self.assertNotEqual(scope, "")
+                    self.assertIn("ACCEPT report.txt", scope)
+                    self.assertTrue(_has_valid_accept(fp, txt))
 
 
 if __name__ == "__main__":

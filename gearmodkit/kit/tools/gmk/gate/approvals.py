@@ -41,18 +41,29 @@ def accept_lines(text):
 
 def accept_scope(decisions_text):
     clean = strip_fences(decisions_text)
-    return last_block(clean) if '## Block' in (decisions_text or '') else clean
+    return last_block(clean) if '## Block' in clean else clean
 
 def _has_valid_accept(path, decisions_text):
     """`ACCEPT <file> sha256=<hash>: <reason >= 15 chars>` in the last block, outside code fences, whose hash is this file's."""
     bn = os.path.basename(path)
-    fsha = sha(path, 8)
-    m_acc = re.search(
-        r'^\s*[-*]?\s*ACCEPT\s+(?:[\w./\\-]+[/\\])?' + re.escape(bn)
-        + r'\s+sha256=([0-9a-f]{8,64})\s*[:\u2014-]\s*\S.{14,}$',
-        accept_scope(decisions_text), re.M | re.I,
-    )
-    return bool(m_acc and m_acc.group(1)[:8].lower() == fsha.lower())
+    p_norm = os.path.normpath(path.replace('\\', '/')).replace('\\', '/')
+    fsha = sha(path, 8).lower()
+    scope = accept_scope(decisions_text)
+    for m_acc in re.finditer(
+        r'^\s*[-*]?\s*ACCEPT\s+(\S+)\s+sha256=([0-9a-f]{8,64})\s*[:\u2014-]\s*\S.{14,}$',
+        scope, re.M | re.I,
+    ):
+        tok_norm = _norm_rel_path(m_acc.group(1))
+        if tok_norm is None:
+            continue
+        if '/' in tok_norm:
+            if not (p_norm == tok_norm or p_norm.endswith('/' + tok_norm)):
+                continue
+        elif tok_norm != bn:
+            continue
+        if m_acc.group(2)[:8].lower() == fsha:
+            return True
+    return False
 
 def _inside(root, path):
     r = os.path.realpath(root); p = os.path.realpath(path)
@@ -91,13 +102,9 @@ def _is_externally_approved(root, target_tok, approvals):
     if not approvals or not target_tok: return False
     norm = _norm_rel_path(target_tok)
     if norm is None: return False
-    bn = os.path.basename(norm)
     fp = os.path.join(root, norm)
     if not os.path.isfile(fp):
-        # try basename in root
-        fp2 = os.path.join(root, bn)
-        if os.path.isfile(fp2): fp = fp2
-        else: return False
+        return False
     actual64 = sha(fp, 64).lower()
     for a_path, a_sha in approvals:
         a_norm = _norm_rel_path(a_path)
