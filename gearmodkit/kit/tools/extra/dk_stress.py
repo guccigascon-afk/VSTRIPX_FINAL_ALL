@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -267,7 +268,7 @@ def _run_asan_ubsan_lane(
         return {
             "skipped": True,
             "compile_ok": False,
-            "pass": True,
+            "pass": False,
             "reason": "ASan/UBSan runtime not available",
         }
     out_bin, cerr = _compile_lane(
@@ -308,7 +309,7 @@ def _run_tsan_lane(
         return {
             "skipped": True,
             "compile_ok": False,
-            "pass": True,
+            "pass": False,
             "reason": "TSan runtime not available",
         }
     out_bin, cerr = _compile_lane(
@@ -452,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
         print("ERROR: no C++17 compiler found (g++, clang++, or cl)", file=sys.stderr)
         return 2
 
-    if not (args.sr > 0.0):
+    if not math.isfinite(args.sr) or not (args.sr > 0.0):
         print(f"ERROR: invalid sample rate: {args.sr}", file=sys.stderr)
         return 2
 
@@ -489,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.sr, args.skip_bench, args.bench_samples, args.opt,
             )
 
-        overall_pass = all(bool(v.get("pass", False)) for v in lanes.values())
+        overall_pass = all(bool(v.get("pass", False)) and not bool(v.get("skipped", False)) for v in lanes.values())
         report: dict[str, Any] = {
             "pass": overall_pass,
             "model": model_name,
