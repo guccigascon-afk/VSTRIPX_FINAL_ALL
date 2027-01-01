@@ -160,8 +160,11 @@ def dk_bridge(net, opt):
         }
         void reset() noexcept { env = 0.0; }
         double process(double x) noexcept {
-            const double a = std::fabs(x);
+            const double xs = std::isfinite(x) ? x : 0.0;
+            const double a = std::fabs(xs);
+            if (!std::isfinite(env)) env = 0.0;
             env += (a > env ? atk : rel) * (a - env);
+            if (!std::isfinite(env)) env = 0.0;
             return env;
         }
     };
@@ -497,8 +500,10 @@ struct CompModel {{
             y = s.delayN(y, (kLatencyOs - curLat) / (once ? 2 : 1));
             const float yOut = once ? 2.0f * y : y;                 // centre tap of the decimator = 0.5
             output[c] = yOut;
-            inSq += double(input[c]) * input[c];
-            outSq += double(yOut) * yOut;
+            const double xIn = std::isfinite(input[c]) ? double(input[c]) : 0.0;
+            const double xOut = std::isfinite(yOut) ? double(yOut) : 0.0;
+            inSq += xIn * xIn;
+            outSq += xOut * xOut;
         }}
         if (fading) {{
             fade_ = std::min(1.0, fade_ + fadeStep_);
@@ -511,8 +516,14 @@ struct CompModel {{
             }}
         }}
         for (int c = n; c < channels; ++c) output[c] = input[c];
-        inEnv += envCoeff * (inSq / std::max(n, 1) - inEnv);
-        outEnv += envCoeff * (outSq / std::max(n, 1) - outEnv);
+        const double inMeanSq = inSq / std::max(n, 1);
+        const double outMeanSq = outSq / std::max(n, 1);
+        if (!std::isfinite(inEnv)) inEnv = 0.0;
+        if (!std::isfinite(outEnv)) outEnv = 0.0;
+        if (std::isfinite(inMeanSq)) inEnv += envCoeff * (inMeanSq - inEnv);
+        if (std::isfinite(outMeanSq)) outEnv += envCoeff * (outMeanSq - outEnv);
+        if (!std::isfinite(inEnv)) inEnv = 0.0;
+        if (!std::isfinite(outEnv)) outEnv = 0.0;
         if (++grTick_ >= 32) {{
             grTick_ = 0;
             if (restGainDirty_ && gainAtReady_) {{ refreshRestGain_(cfg_, false); restGainDirty_ = false; }}
