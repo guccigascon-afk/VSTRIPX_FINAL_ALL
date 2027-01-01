@@ -235,7 +235,7 @@ def run_case(cxx, td, mode):
     if r.returncode:
         return False, 'FAIL emit\n' + r.stdout + r.stderr
     exe = os.path.join(wd, 'h.exe' if os.name == 'nt' else 'h')
-    r = subprocess.run([cxx, '-O2', '-std=c++17', '-Wall', '-Wextra', '-Werror', *flags, '-Io', 'h.cpp', '-o', exe], **kw)
+    r = subprocess.run([cxx, '-O1', '-std=c++17', '-Wall', '-Wextra', '-Werror', *flags, '-Io', 'h.cpp', '-o', exe], **kw)
     if r.returncode:
         return False, 'FAIL compile\n' + r.stderr[-2000:]
     r = subprocess.run([exe, mode], **kw)
