@@ -8,16 +8,19 @@ trimmer `10k@1k5` -> nominal 1k5, transformer `a:b` -> b/a. Line 1 = netlist fil
 DSP code uses these (net::C29 + net::C30) instead of typing component values; topology stays hand-written.
 Never edit the output: check_sync.py fails when it differs from a fresh run or from the netlist's sha256.
 """
-import hashlib, os, re, sys
+import hashlib, math, os, re, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_sync
 
 def render(net, board=None, name=None, ns='net', fname=None):
+    if not re.fullmatch(r'[A-Za-z_]\w*(::[A-Za-z_]\w*)*', ns):
+        raise ValueError(f'invalid C++ namespace: {ns!r}')
     vals, dup, unread, raw = check_sync.netlist(net, board)
     err = [f'unreadable value in netlist: {u}' for u in unread]
     err += [f'ref on several boards, use --board: {r}' for r in sorted(dup)]
     err += [f'ref is not a C++ identifier: {r}' for r in vals if not re.fullmatch(r'[A-Za-z_]\w*', r)]
+    err += [f'non-finite value for {r}: {v!r}' for r, v in vals.items() if not math.isfinite(v)]
     if not vals: err.append('no component value found' + (f' on board {board}' if board else ''))
     if err: raise ValueError('\n'.join(err))
     sha = check_sync.sha_file(net)
@@ -30,12 +33,30 @@ def render(net, board=None, name=None, ns='net', fname=None):
 def main():
     args = sys.argv[1:]; opt = {'--board': None, '--name': None, '--ns': 'net'}
     for k in opt:
+        if args.count(k) > 1:
+            print(f'FAIL duplicate flag {k}', file=sys.stderr); sys.exit(2)
         if k in args:
-            i = args.index(k); opt[k] = args[i + 1]; del args[i:i + 2]
+            i = args.index(k)
+            if i + 1 >= len(args) or not args[i + 1]:
+                print(f'FAIL missing value for {k}', file=sys.stderr); sys.exit(2)
+            opt[k] = args[i + 1]; del args[i:i + 2]
     if len(args) != 2 or any(v is not None and not re.fullmatch(r'\S+', v) for v in opt.values()): sys.exit(__doc__)
     try: text = render(args[0], opt['--board'], opt['--name'], opt['--ns'])
-    except ValueError as e: sys.exit(f'FAIL\n{e}')
-    with open(args[1], 'w', encoding='utf8', newline='\n') as f: f.write(text)
+    except (ValueError, OSError, UnicodeDecodeError) as e:
+        print(f'FAIL\n{e}', file=sys.stderr); sys.exit(1)
+    tmp_path = None
+    try:
+        out_dir = os.path.dirname(os.path.abspath(args[1]))
+        with tempfile.NamedTemporaryFile('w', dir=out_dir, encoding='utf8', newline='\n', delete=False) as tf:
+            tmp_path = tf.name
+            tf.write(text)
+        os.replace(tmp_path, args[1])
+        tmp_path = None
+    except OSError as e:
+        if tmp_path is not None:
+            try: os.unlink(tmp_path)
+            except OSError: pass
+        print(f'FAIL\n{e}', file=sys.stderr); sys.exit(1)
     print(f'{text.splitlines()[0][3:].split(" | ")[0]}\n{text.count("inline constexpr")} constants -> {args[1]}')
 
 if __name__ == '__main__': main()
