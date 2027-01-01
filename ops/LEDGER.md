@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-01T15:06Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `2ebf9b6e3a6dfc3790ca91796ec5a9196848bd10` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-01T16:53Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `365a4d21a5330ab7df9190bab5b99c97f4e5aadb` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -184,6 +184,8 @@
 | `#274` | `bb1f219f` | fix(kit): harden tablegen, digitize, and wrapper_gate (A9-CORE-B3) | Auto-synced on merge |
 | `#276` | `7368c0ab` | perf(tests): Wave 4 CI speedup (-O1 non-bench builds in carbon_1176_solver & dk_state_guard) | Auto-synced on merge |
 | `#277` | `2ebf9b6e` | fix(kit): harden s1_gate, runner, inputs, and highway [A9-CORE-B4] | Auto-synced on merge |
+| `#278` | `a6e69003` | perf(tests): Wave 5 CI speedup (-O1 non-bench builds in port_blocks, port_simd & m3a_dk_bridge) | Auto-synced on merge |
+| `#279` | `365a4d21` | fix(kit): harden cache, dk/emit, and study (A9-CORE-B5) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
