@@ -6,7 +6,10 @@ FREQS = ((100.0, '100 Hz', 'bass'), (1000.0, '1 kHz', 'mids'), (10000.0, '10 kHz
 FLOOR_DB, SAME_DB, HEARD_DB = -120.0, 0.1, 0.5        # below SAME_DB: the knob does nothing there; HEARD_DB: a band worth naming
 
 
-def _db(x): return max(FLOOR_DB, 20.0 * math.log10(max(abs(x), 1e-30)))
+def _db(x):
+    mag = abs(x)
+    if not math.isfinite(mag): raise ValueError(f'non-finite value in _db: {x!r}')
+    return max(FLOOR_DB, 20.0 * math.log10(max(mag, 1e-30)))
 
 
 def _small(S):
@@ -74,10 +77,12 @@ def knob_lines(net, opt, sets, groups, names):
             bad = lambda what: ', '.join(f'{x:g}' for x, r in zip((0, 0.5, 1), v) if r == what)
             if None in v: yield head + f'no operating point at {bad(None)}: check the bias there'; continue
             if 'osc' in v: yield head + f'not stable at {bad("osc")}, it oscillates or sticks by itself: no gain to state, check the feedback there'; continue
+            if any(not math.isfinite(d) for r in v for d in r): raise ValueError('non-finite small-signal gain')
             txt = ', '.join(f'{nm} ' + ' -> '.join(f'{r[k]:.1f}' for r in v) for k, (_, nm, _) in enumerate(FREQS)) + ' dB'
             say = _verdict(v); silent = max(map(max, v)) <= FLOOR_DB
             if not say or max(max(c) - min(c) for c in zip(*v)) < 3.0:      # what a small signal does not show; a knob that moves the level by more than 3 dB is a level knob
                 sa, sb = (at(g, x) for x in (0.0, 1.0)); a, b = (_loud(sa, vin), _loud(sb, vin)) if sa['devs'] else (None, None)
+                if any(x is not None and any(not math.isfinite(d) for d in x) for x in (a, b)): raise ValueError('non-finite loud-signal gain')
                 loud = a and b and ', loud 1 kHz: ' + ', '.join(f'{nm} {p:.1f} -> {q:.1f}' for nm, p, q in zip(('start', 'end', '20 ms after'), a, b)) + ' dB'
                 if silent and not (loud and max(a[1], b[1]) > FLOOR_DB): yield head + 'nothing reaches the output in these settings, at any position' + (' and loud input was not solved' if sa['devs'] and not loud else '') + ': put the switches in --set or --config'; continue
                 if not say:

@@ -45,8 +45,11 @@ class TestVerdictAndHelpers(_EarTestCase):
         self.assertEqual(ear.verdict(0.5, 0.1, 0.5), "GHI (xem os-pick)")
         self.assertEqual(ear.verdict(0.099, 0.1, 0.5), "BỎ QUA")
         self.assertEqual(ear.verdict(0.501, 0.1, 0.5), "SỬA")
-        for x in (0.0, 4.999, 5.0, 5.001, 180.0, 1e9, float("inf")):
+        for x in (0.0, 4.999, 5.0, 5.001, 180.0, 1e9):
             self.assertNotEqual(ear.verdict(x, 5.0, None), "SỬA", f"hi=None with x={x}")
+        for x in (float("nan"), float("inf"), float("-inf")):
+            self.assertEqual(ear.verdict(x, 0.1, 0.5), "SỬA", f"non-finite with x={x}")
+            self.assertEqual(ear.verdict(x, 5.0, None), "SỬA", f"hi=None non-finite with x={x}")
         self.assertEqual(ear.verdict(4.999, 5.0, None), "BỎ QUA")
         self.assertEqual(ear.verdict(5.0, 5.0, None), "GHI (xem os-pick)")
         self.assertEqual(ear.verdict(5.001, 5.0, None), "GHI (xem os-pick)")
@@ -367,6 +370,143 @@ class TestNumpyScipyPaths(_EarTestCase):
             w2 = ear.cmd_ear([pa, pb, "--align", "--no-fr", "--null", "-60"])
         self.assertEqual(w2, "BỎ QUA")
         self.assertIn("PASS", buf2.getvalue())
+
+
+class TestWaveA9Regressions(_EarTestCase):
+    def test_a9_1_cli_strict_exits_1_and_default_exits_0_on_fix_verdict(self):
+        import subprocess
+        gmk_py = TOOLS_DIR / "gmk.py"
+        pa = self._write("a.csv", "in_dbu,gain_db,thd_max_pct\n0,0.0,1.0\n")
+        pb_fix = self._write("b_fix.csv", "in_dbu,gain_db,thd_pct\n0,1.0,2.0\n")
+        r_def = subprocess.run(
+            [sys.executable, "-I", str(gmk_py), "ear", pa, pb_fix, "--json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        self.assertEqual(r_def.returncode, 0, f"Expected default rc=0 on valid measured SỬA, got {r_def.returncode}:\n{r_def.stdout}\n{r_def.stderr}")
+        self.assertIn("=> SỬA", r_def.stdout)
+        payload_def = json.loads([ln for ln in r_def.stdout.splitlines() if ln.strip()][-1])
+        self.assertFalse(payload_def["pass"])
+        self.assertEqual(payload_def["status"], "FAIL")
+
+        r_strict = subprocess.run(
+            [sys.executable, "-I", str(gmk_py), "ear", pa, pb_fix, "--json", "--strict"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        self.assertEqual(r_strict.returncode, 1, f"Expected --strict rc=1 on SỬA, got {r_strict.returncode}:\n{r_strict.stdout}\n{r_strict.stderr}")
+        self.assertIn("=> SỬA", r_strict.stdout)
+        payload_strict = json.loads([ln for ln in r_strict.stdout.splitlines() if ln.strip()][-1])
+        self.assertFalse(payload_strict["pass"])
+        self.assertEqual(payload_strict["status"], "FAIL")
+
+    def test_a9_2_cli_nan_inf_fails_closed_without_strict(self):
+        import subprocess
+        gmk_py = TOOLS_DIR / "gmk.py"
+        pa = self._write("ok.csv", "in_dbu,gain_db,h2\n0,0.0,-50.0\n")
+        for bad_val in ("nan", "inf", "-inf"):
+            pb = self._write(f"bad_{bad_val}.csv", f"in_dbu,gain_db,h2\n0,{bad_val},-50.0\n")
+            r = subprocess.run(
+                [sys.executable, "-I", str(gmk_py), "ear", pa, pb],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+            )
+            with self.subTest(val=bad_val):
+                self.assertIn(r.returncode, (1, 2), f"Expected non-zero rc on {bad_val} without --strict, got {r.returncode}:\n{r.stdout}\n{r.stderr}")
+
+    def test_a9_unmeasured_fr_exits_1_without_strict(self):
+        import subprocess, struct, wave
+        gmk_py = TOOLS_DIR / "gmk.py"
+        sr = 48000
+        pa = os.path.join(self.tmp, "tone_a.wav")
+        pb = os.path.join(self.tmp, "tone_b.wav")
+        for p, freq in ((pa, 1000), (pb, 3000)):
+            samples = [int(0.5 * 32767 * math.sin(2 * math.pi * freq * (i / sr))) for i in range(sr)]
+            raw = struct.pack(f"<{len(samples)}h", *samples)
+            with wave.open(p, "wb") as wf:
+                wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr); wf.writeframes(raw)
+        r = subprocess.run(
+            [sys.executable, "-I", str(gmk_py), "ear", pa, pb, "--align"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        self.assertEqual(r.returncode, 1, f"Expected rc=1 on unmeasured FR without --strict, got {r.returncode}:\n{r.stdout}\n{r.stderr}")
+
+    def test_a9_2_sweep_csv_nan_inf_fail_closed(self):
+        for bad_val in ("nan", "inf", "-inf"):
+            p = self._write(f"sw_{bad_val}.csv", f"in_dbu,gain_db,h2\n0,{bad_val},-50.0\n")
+            with self.subTest(val=bad_val), self.assertRaises(SystemExit):
+                ear.read_sweep(p)
+
+        # Direct compare_sweep with NaN/Inf in dict
+        out = {"rows": []}
+        ear.compare_sweep({0.0: {"gain_db": float("nan"), "h2": float("nan"), "thd_pct": float("nan"), "thd_max_pct": float("nan")}},
+                          {0.0: {"gain_db": 0.0, "h2": -50.0, "thd_pct": 0.5}}, out)
+        self.assertTrue(all("SỬA" in r for r in out["rows"]), f"Expected SỬA on non-finite rows: {out['rows']}")
+
+    def test_a9_4_empty_header_only_sweep_csv_fail_closed(self):
+        import subprocess
+        gmk_py = TOOLS_DIR / "gmk.py"
+        pa = self._write("empty_a.csv", "in_dbu,gain_db,h2\n")
+        pb = self._write("empty_b.csv", "in_dbu,gain_db,h2\n")
+        out = {"rows": []}
+        ear.compare_sweep(ear.read_sweep(pa), ear.read_sweep(pb), out)
+        self.assertTrue(any("SỬA" in r for r in out["rows"]), f"Expected SỬA on empty sweep: {out['rows']}")
+
+        r = subprocess.run(
+            [sys.executable, "-I", str(gmk_py), "ear", pa, pb, "--json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        self.assertEqual(r.returncode, 1, f"Expected rc=1 on empty sweep CSV, got {r.returncode}:\n{r.stdout}")
+        payload = json.loads([ln for ln in r.stdout.splitlines() if ln.strip()][-1])
+        self.assertFalse(payload["pass"])
+        self.assertEqual(payload["status"], "FAIL")
+
+    def test_a9_5_thd_pct_zero_no_zerodivision(self):
+        out = {"rows": []}
+        ear.compare_sweep({0.0: {"thd_pct": 0.0}}, {0.0: {"thd_pct": 0.5}}, out)
+        self.assertTrue(any("SỬA" in r for r in out["rows"]), f"Expected SỬA for thd_pct=0 vs 0.5: {out['rows']}")
+
+        out_ok = {"rows": []}
+        ear.compare_sweep({0.0: {"thd_pct": 0.0}}, {0.0: {"thd_pct": 0.0}}, out_ok)
+        self.assertTrue(any("BỎ QUA" in r for r in out_ok["rows"]))
+
+    @unittest.skipUnless(_HAS_NUMPY and _HAS_SCIPY, "numpy/scipy required")
+    def test_a9_5_shift_zero_gain_and_uint8_silence_and_nyquist_harmonics(self):
+        import numpy as np
+        from scipy.io import wavfile
+        x = np.ones(1024, dtype=float)
+        with self.assertRaises(SystemExit):
+            ear.shift(x, x, 0.0, 0.0)
+        with self.assertRaises(SystemExit):
+            ear.shift(x, x, 0.0, float("nan"))
+
+        # uint8(128) is silence (0.0), not 128.0
+        p_u8 = self.tmp / "u8_silence.wav"
+        wavfile.write(str(p_u8), 48000, np.full(1024, 128, dtype=np.uint8))
+        _, u8 = ear.wav(str(p_u8))
+        self.assertEqual(float(np.max(np.abs(u8))), 0.0)
+
+        # Nyquist alternating tone peak at last FFT bin must not IndexError
+        sr = 48000
+        sig_nyq = np.array([1.0, -1.0] * 512, dtype=float)
+        f0, hd, ph = ear.harmonics(sig_nyq, sr)
+        self.assertTrue(math.isfinite(f0))
+        self.assertAlmostEqual(f0, sr / 2.0, delta=10.0)
+
+    @unittest.skipUnless(_HAS_NUMPY and _HAS_SCIPY, "numpy/scipy required")
+    def test_medium_fr_dev_nonoverlap_descending_and_partial_none_phase(self):
+        # Non-overlapping FR grids must fail closed instead of descending geomspace
+        with self.assertRaises(SystemExit):
+            ear.fr_dev([100.0, 500.0], [0.0, 0.0], [1000.0, 5000.0], [0.0, 0.0])
+
+        # Descending input grid sorted cleanly without error
+        fa = [20000.0, 2000.0, 200.0, 20.0]
+        g, _, broad, nar = ear.fr_dev(fa, [0.0] * 4, fa, [0.0] * 4)
+        self.assertTrue(g[0] < g[-1])
+
+        # Partial None phase must not raise TypeError
+        out = {"rows": [], "sum": False}
+        ear.compare_fr([20.0, 200.0, 2000.0, 20000.0], [0.0] * 4, [0.0, 1.0, None, 2.0],
+                       [20.0, 200.0, 2000.0, 20000.0], [0.0] * 4, [0.0, 1.0, 1.5, 2.0], out)
+        self.assertTrue(len(out["rows"]) == 3)
+        self.assertTrue(all("BỎ QUA" in r for r in out["rows"]))
 
 
 if __name__ == "__main__":
