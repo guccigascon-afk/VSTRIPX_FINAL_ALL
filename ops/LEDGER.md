@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2026-12-31T21:42Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `2523e8a823445b7b6fb0acdf3decee0ae41080f0` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-01T01:29Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `c3628496c9443772c9f1db17bef52ffca40e1599` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -169,6 +169,7 @@
 | `#257` | `dea4f304` | fix(dk/partition): A7.2 fail-closed --cut-check on NaN and all-skipped pots | Auto-synced on merge |
 | `#258` | `d336d555` | test(kit): K50 test_dk_regen --os 2 speedup + K51/K52/K53 unit tests (gmk, runner, dk/common) | Auto-synced on merge |
 | `#259` | `2523e8a8` | test(kit): add K54/K55/K56 unit tests (sources, sensitivity, knobs) | Auto-synced on merge |
+| `#262` | `c3628496` | fix(kit): fail-closed A6.6 opamp collision, A7.5 stage ACCEPT & A7.2b mixed-pot cut-check | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
