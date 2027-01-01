@@ -93,13 +93,21 @@ def main():
     for (b, r), (_, _, pins) in rows.items():
         for p, node in pins.items():
             if node != '-' and not node.startswith('?'): nets[node].append(f'{b}.{r}.{p}' if b else f'{r}.{p}')
+    if not rows and not err: err.append(f'empty netlist {net}: 0 components/rows')
+    elif rows and not nets: err.append(f'empty netlist {net}: 0 nets')
     err += [f'floating net {n}: only {e[0]}' for n, e in sorted(nets.items()) if len(e) < 2]
     err += [f'unreadable value: {u}' for u in check_sync.netlist(net)[2]]
     for e in err: print('FAIL', e)
     print(f'{len(rows)} rows, {len(nets)} nets, {len(err)} structural error(s)')
     if golden:
         g, gerr = read(golden)
-        if gerr: print(f'FAIL golden {golden} has {len(gerr)} structural error(s)'); err += gerr
+        gnets = {node for (_, _, pins) in g.values() for node in pins.values() if node != '-' and not node.startswith('?')}
+        if not g and not gerr: gerr.append(f'empty golden netlist {golden}: 0 components/rows')
+        elif g and not gnets: gerr.append(f'empty golden netlist {golden}: 0 nets')
+        if gerr:
+            for ge in gerr:
+                if ge.startswith('empty golden netlist'): print('FAIL', ge)
+            print(f'FAIL golden {golden} has {len(gerr)} structural error(s)'); err += gerr
         gsha = check_sync.sha_file(golden, 8)
         name = lambda k: f'{k[0]}.{k[1]}' if k[0] else k[1]
         added = sorted(k for k in rows if k not in g); removed = sorted(k for k in g if k not in rows)

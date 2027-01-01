@@ -61,6 +61,35 @@ _OPAMP_ROLE_SYNONYMS = {
     'out': 'out', 'vo': 'out', 'vout': 'out', 'output': 'out',
 }
 
+_SPICE_DIRECTIVE_RE = re.compile(
+    r'^\.(?:subckt|ends|end|model|param|params|include|lib|control|endc|'
+    r'tran|ac|dc|op|options?|global|save|print|plot|four|meas(?:ure)?|'
+    r'step|temp|ic|nodeset|func|csparam|title|alter|tf|noise|sens|'
+    r'disto|pz|probe|data|enddata|if|elseif|else|endif|foreach|while|repeat)\b',
+    re.I,
+)
+_SPICE_ELEMENT_PREFIXES = frozenset('RCLVIQJMZDKSWTEFGHBNOUPAYX')
+_SPICE_REF_RE = re.compile(r'^[A-Za-z][A-Za-z0-9_]*$')
+
+
+def _is_spice_element_line(toks, subckts):
+    if len(toks) < 3 or not _SPICE_REF_RE.match(toks[0]):
+        return False
+    ref = toks[0]
+    head = ref[0].upper()
+    if head not in _SPICE_ELEMENT_PREFIXES:
+        return False
+    if any(ch.isdigit() for ch in ref[1:]):
+        return True
+    if head in ('R', 'C', 'L') and len(toks) >= 4:
+        val = toks[3]
+        if val[:1].isdigit() or val[:1] in ('.', '{') or '=' in val:
+            return True
+    if head == 'X':
+        if toks[-1].upper() in subckts or any('=' in t or t.lower().startswith('params:') for t in toks[2:]):
+            return True
+    return False
+
 
 def _strip_inline_comment(line):
     return re.split(r';|\s\$', line, maxsplit=1)[0].strip()
@@ -167,19 +196,24 @@ def check_deck_text(text, lib_text=''):
     subckts.update(_parse_subckts(text))
 
     in_control = False
+    has_non_comment = False
+    has_spice_stmt = False
     for lineno, raw in _joined_lines(text):
         s = raw.strip()
         if not s or s.startswith('*') or s.startswith(';'):
             continue
+        has_non_comment = True
         up = s.upper()
         if in_control:
             if up.startswith('.ENDC'):
                 in_control = False
             continue
         if up.startswith('.CONTROL'):
+            has_spice_stmt = True
             in_control = True
             continue
         if up.startswith('.SUBCKT '):
+            has_spice_stmt = True
             m = re.match(r'(?i)^\.subckt\s+(\S+)\s+(.*)$', s)
             if m:
                 name = m.group(1)
@@ -190,15 +224,20 @@ def check_deck_text(text, lib_text=''):
                 errors += _param_traps(f'.SUBCKT {name}', _strip_inline_comment(m.group(2)), lineno)
             continue
         if up.startswith('.PARAM'):
+            has_spice_stmt = True
             errors += _param_traps('.PARAM', _strip_inline_comment(s), lineno)
             continue
         if s.startswith('.'):
+            if _SPICE_DIRECTIVE_RE.match(s):
+                has_spice_stmt = True
             continue
 
         body = _strip_inline_comment(s)
         toks = body.split()
         if not toks:
             continue
+        if _is_spice_element_line(toks, subckts):
+            has_spice_stmt = True
         ref = toks[0]
         head = ref[0].upper()
 
@@ -271,6 +310,11 @@ def check_deck_text(text, lib_text=''):
                 err = _check_three_pin_order(f'{ref} ({model_name})', nodes, lineno)
                 if err:
                     errors.append(err)
+
+    if not has_non_comment:
+        errors.append('EMPTY_DECK: deck contains no SPICE statements (empty or comments only)')
+    elif not has_spice_stmt:
+        errors.append('NON_SPICE: no recognizable SPICE elements or directives found')
 
     return errors
 
