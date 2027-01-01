@@ -215,10 +215,55 @@ class TestStageEvaluation(unittest.TestCase):
                 rp = stage.evaluate_stages(td, schematic=False)
             self.assertTrue(rp["stages"]["S2"]["pass"])
             self.assertEqual(rp["current"], "S3+")
-            # Target token + `=> SỬA` allowed when block header has ACCEPT.
+            # Target token + `=> SỬA` allowed only when a valid ACCEPT line matches the file hash.
             ear.write_text(f"# gmk ear | A post.wav | B target.wav\n# netlist sha256 {nsha}\n=> SỬA\n", encoding="utf-8")
+            ear_sha = core.sha(str(ear), 8)
             (root / "DECISIONS.md").write_text(
-                _ledger(net_rows=f"| R1 | netlist/TEST_R1.net | {nsha} | golden |\n", blocks="## Block\n### B1 ACCEPT gap\nEvidence: evidence/ear_check.txt\n"),
+                _ledger(
+                    net_rows=f"| R1 | netlist/TEST_R1.net | {nsha} | golden |\n",
+                    blocks=f"## Block\n### B1 tuning\nEvidence: evidence/ear_check.txt\nACCEPT evidence/ear_check.txt sha256={ear_sha}: accepted known target difference\n",
+                ),
+                encoding="utf-8",
+            )
+            with mock.patch.object(stage.subprocess, "run", return_value=_proc(0)):
+                self.assertTrue(stage.evaluate_stages(td, schematic=False)["stages"]["S2"]["pass"])
+
+    def test_s2_ear_sua_rejects_prose_fence_and_heading_accept_bypasses(self):
+        """A7.5: prose, fenced ACCEPT, or GAP/FAIL/ACCEPT headings must not bypass => SỬA."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _write_mf(root)
+            nsha = _net(root)
+            ear = root / "evidence" / "ear_test.txt"
+            ear.parent.mkdir()
+            ear.write_text(f"# gmk ear | A post.wav | B target.wav\n# netlist sha256 {nsha}\n=> SỬA\n", encoding="utf-8")
+            ear_sha = core.sha(str(ear), 8)
+            valid_acc = f"ACCEPT evidence/ear_test.txt sha256={ear_sha}: accepted known hardware mismatch"
+
+            bypass_blocks = {
+                "prose_not_accept": "## Block\n### B1 tuning\nEvidence: evidence/ear_test.txt\ndo not ACCEPT this yet\n",
+                "fenced_accept": f"## Block\n### B1 tuning\nEvidence: evidence/ear_test.txt\n```\n{valid_acc}\n```\n",
+                "heading_gap": "## Block\n### B1 GAP check\nEvidence: evidence/ear_test.txt\n",
+                "heading_fail": "## Block\n### B1 FAIL check\nEvidence: evidence/ear_test.txt\n",
+                "heading_accept": "## Block\n### B1 ACCEPT gap\nEvidence: evidence/ear_test.txt\n",
+            }
+            for label, blk in bypass_blocks.items():
+                with self.subTest(case=label):
+                    (root / "DECISIONS.md").write_text(
+                        _ledger(net_rows=f"| R1 | netlist/TEST_R1.net | {nsha} | golden |\n", blocks=blk),
+                        encoding="utf-8",
+                    )
+                    with mock.patch.object(stage.subprocess, "run", return_value=_proc(0)):
+                        res = stage.evaluate_stages(td, schematic=False)
+                    self.assertFalse(res["stages"]["S2"]["pass"], f"{label} unexpectedly passed S2")
+                    self.assertTrue(any("=> SỬA" in i for i in res["stages"]["S2"]["issues"]))
+
+            # Valid ACCEPT outside code fences with matching sha256 and >=15 char reason MUST PASS.
+            (root / "DECISIONS.md").write_text(
+                _ledger(
+                    net_rows=f"| R1 | netlist/TEST_R1.net | {nsha} | golden |\n",
+                    blocks=f"## Block\n### B1 tuning\nEvidence: evidence/ear_test.txt\n{valid_acc}\n",
+                ),
                 encoding="utf-8",
             )
             with mock.patch.object(stage.subprocess, "run", return_value=_proc(0)):

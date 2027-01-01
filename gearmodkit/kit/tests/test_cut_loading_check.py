@@ -300,6 +300,82 @@ class TestCutLoadingFailClosedA72(unittest.TestCase):
                     self.assertIn("WARN", out, f"{label}: expected WARN in output:\n{out}")
                     self.assertNotRegex(out, r"\bok\b", f"{label}: must NOT print ok:\n{out}")
 
+    def test_cut_check_partial_pot_nonfinite_valueerror_fails_closed(self):
+        # M1: POT-bearing netlist gives cc_pots=[None, 0.25, 0.75]; call 2 raises ValueError('non-finite ...')
+        # while calls 1 & 3 return finite values. Must still fail closed under --cut-check fail and warn without ok.
+        pot_net = (
+            "# cut loading with POT so cc_pots=[None, 0.25, 0.75]\n"
+            "P1  POT 10k  HI=IN W=NA LO=0\n"
+            "RS  R 10k    1=NA 2=N1\n"
+            "RB  R 10k    1=N1 2=0\n"
+            "RC  R 1k     1=N1 2=N2\n"
+            "RL  R 10k    1=N2 2=OUT\n"
+            "RO  R 10k    1=OUT 2=0\n"
+            "D1  D 1N4148 A=OUT K=0\n"
+        )
+        with tempfile.TemporaryDirectory(prefix="gmk_a72b_m1_") as td:
+            net_path = pathlib.Path(td) / "pot_rh.net"
+            net_path.write_text(pot_net, encoding="utf-8")
+
+            # fail mode: must raise SystemExit, mention FAIL & non-finite, and NOT emit header
+            outdir_fail = os.path.join(td, "out_fail")
+            side_effect_fail = [
+                ({"N1": -140.0}, -140.0),
+                ValueError("non-finite cut-loading response"),
+                ({"N1": -140.0}, -140.0),
+            ]
+            out_fail, exc_fail = _invoke_partition(str(net_path), outdir_fail, "fail", side_effect_fail)
+            self.assertIsNotNone(exc_fail, f"expected SystemExit for partial-pot non-finite ValueError:\n{out_fail}")
+            msg_fail = f"{out_fail}\n{exc_fail}"
+            self.assertIn("FAIL", msg_fail)
+            self.assertIn("non-finite", msg_fail.lower())
+            self.assertFalse(
+                os.path.exists(os.path.join(outdir_fail, "a72test_dk.h")),
+                "header must NOT be written when one pot raises non-finite ValueError",
+            )
+
+            # warn mode: must NOT exit non-zero, mention WARN & non-finite, and NOT print 'ok' for cut lines
+            outdir_warn = os.path.join(td, "out_warn")
+            side_effect_warn = [
+                ({"N1": -140.0}, -140.0),
+                ValueError("non-finite cut-loading response"),
+                ({"N1": -140.0}, -140.0),
+            ]
+            out_warn, exc_warn = _invoke_partition(str(net_path), outdir_warn, "warn", side_effect_warn)
+            self.assertIsNone(exc_warn, f"warn mode must not SystemExit, got {exc_warn}\n{out_warn}")
+            self.assertIn("WARN", out_warn)
+            self.assertIn("non-finite", out_warn.lower())
+            cut_lines = [l for l in out_warn.splitlines() if l.strip().startswith("cut ")]
+            self.assertTrue(cut_lines, f"expected cut lines in output:\n{out_warn}")
+            for line in cut_lines:
+                self.assertNotRegex(line, r"\bok\b", f"cut line must NOT print ok:\n{line}")
+
+    def test_cut_check_partial_pot_other_valueerror_passes_control(self):
+        # M2: control where call 2 raises a non-'non-finite' ValueError('DC failed') while calls 1 & 3 are finite.
+        # Under --cut-check fail, this must skip pot=0.25 without setting nonfinite=True and pass cleanly.
+        pot_net = (
+            "# cut loading with POT so cc_pots=[None, 0.25, 0.75]\n"
+            "P1  POT 10k  HI=IN W=NA LO=0\n"
+            "RS  R 10k    1=NA 2=N1\n"
+            "RB  R 10k    1=N1 2=0\n"
+            "RC  R 1k     1=N1 2=N2\n"
+            "RL  R 10k    1=N2 2=OUT\n"
+            "RO  R 10k    1=OUT 2=0\n"
+            "D1  D 1N4148 A=OUT K=0\n"
+        )
+        with tempfile.TemporaryDirectory(prefix="gmk_a72b_m2_") as td:
+            net_path = pathlib.Path(td) / "pot_rh.net"
+            net_path.write_text(pot_net, encoding="utf-8")
+            outdir = os.path.join(td, "out_ctrl")
+            side_effect = [
+                ({"N1": -140.0}, -140.0),
+                ValueError("DC failed"),
+                ({"N1": -140.0}, -140.0),
+            ]
+            out, exc = _invoke_partition(str(net_path), outdir, "fail", side_effect)
+            self.assertIsNone(exc, f"non-non-finite ValueError should be skipped cleanly, got {exc}\n{out}")
+            self.assertNotIn("non-finite", out.lower())
+
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])

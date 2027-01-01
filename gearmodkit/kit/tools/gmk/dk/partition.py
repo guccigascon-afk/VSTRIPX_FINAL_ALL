@@ -439,6 +439,8 @@ def dk_partition(net, opt):
                         stS = [_st_setup(sd['net'], dict(sd['opt'], **{'--set': filter_set(s_p, sd['refs'])})) if pv is not None else sd['S'] for sd in stages_data]
                         per_c, e2e_c = cut_loading_error(Sm_c, stS, cut_nodes, dst_nodes[0], test_freqs)         # same band as the --oracle-monolithic null (--test-freqs, default 50,1000,15000)
                     except (ValueError, np.linalg.LinAlgError, KeyError) as e:
+                        if isinstance(e, ValueError) and 'non-finite' in str(e).lower():
+                            nonfinite = True
                         print(f'  cut-check {name} pot={pv}: skipped ({e})'); continue
                     if (not math.isfinite(e2e_c)) or any(not math.isfinite(v_) for v_ in per_c.values()):
                         nonfinite = True

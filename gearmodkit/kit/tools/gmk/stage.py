@@ -5,6 +5,7 @@ from gmk.core import (
     curve_evidence_err, find_ledger, gate_cfg, last_block,
     lib_cards, load_manifest, net_rows, OPENED, page_ok, project_files, read_text, schematic_gate, sha,
 )
+from gmk.gate.approvals import _has_valid_accept
 from gmk.sources import src_cover, src_part_todo
 from gmk.specs import set_todo, specs_todo
 from gmk.spice import lib_tags
@@ -256,9 +257,8 @@ def _eval_s2(root, text, cfg, rows, s1):
                     if m and m.group(1)[:8] not in known:
                         issues.append(f'{tok}: netlist sha {m.group(1)[:8]} không nằm trong bảng Netlist')
                     break
-            head = blk.strip().splitlines()[0]
             if os.path.basename(tok).startswith('ear') and any(l.strip().startswith('=> SỬA') for l in lines):
-                if not _is_ear_mod_diff(lines) and not any(k in head.upper() for k in ('GAP', 'FAIL', 'ACCEPT')) and 'ACCEPT ' not in blk:
+                if not _is_ear_mod_diff(lines) and not _has_valid_accept(fp, text):
                     issues.append(f'{tok}: có verdict `=> SỬA` chưa xử lý')
 
     return {'pass': not issues, 'issues': issues}
