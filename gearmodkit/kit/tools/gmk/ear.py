@@ -266,6 +266,7 @@ def read_sweep(p):
 
 def compare_sweep(A, B, out):
     if not A or not B:
+        out['data_error'] = True
         out['rows'].append('Sweep CSV trống (0 dòng dữ liệu)  SỬA')
         return
     for lev in sorted(A):
@@ -278,6 +279,7 @@ def compare_sweep(A, B, out):
             x, y = a.get(f'h{k}'), b.get(f'h{k}')
             if x is None or y is None: continue
             if not (math.isfinite(x) and math.isfinite(y)):
+                out['data_error'] = True
                 out['rows'].append(f'{lev:+6.1f} dBu H{k}  {x:7.1f} / {y:7.1f} dBc  (non-finite)  SỬA')
                 continue
             floor = -60 - 20 * math.log10(k * k / 4)
@@ -292,11 +294,13 @@ def compare_sweep(A, B, out):
         if tb is None: continue
         if 'thd_max_pct' in a:
             if not (math.isfinite(tb) and math.isfinite(a['thd_max_pct'])):
+                out['data_error'] = True
                 out['rows'].append(f'{lev:+6.1f} dBu THD {tb} vs spec ≤ {a["thd_max_pct"]}  SỬA (non-finite)')
             else:
                 out['rows'].append(f'{lev:+6.1f} dBu THD {tb:.4f}% vs spec ≤ {a["thd_max_pct"]:g}%  ' + ('BỎ QUA (trong spec; spec là trần, không phải trị số)' if tb <= a['thd_max_pct'] else 'SỬA (vượt spec)'))
         if 'thd_pct' in a:
             if not (math.isfinite(tb) and math.isfinite(a['thd_pct'])):
+                out['data_error'] = True
                 out['rows'].append(f'{lev:+6.1f} dBu THD {a["thd_pct"]} / {tb}  SỬA (non-finite)')
             elif a['thd_pct'] <= 0:
                 out['rows'].append(f'{lev:+6.1f} dBu THD {a["thd_pct"]:g}% / {tb:.4f}%  '
@@ -307,16 +311,16 @@ def compare_sweep(A, B, out):
                                    + ('SỬA' if abs(dd) > 6 else 'BỎ QUA' if abs(dd) < 1 else 'GHI (xem os-pick)'))
 
 def cmd_ear(a):
-    o = {'rows': [], 'sum': '--sum' in a}
-    thd = '--thd' in a; null = None; al = '--align' in a; absg = '--abs-gain' in a; lag_fix = None; no_fr = '--no-fr' in a; band = 20000.0; want_json = '--json' in a
-    a = [x for x in a if x not in ('--sum', '--thd', '--align', '--abs-gain', '--no-fr', '--json')]
+    o = {'rows': [], 'sum': '--sum' in a, 'data_error': False}
+    thd = '--thd' in a; null = None; al = '--align' in a; absg = '--abs-gain' in a; lag_fix = None; no_fr = '--no-fr' in a; band = 20000.0; want_json = '--json' in a; strict = '--strict' in a
+    a = [x for x in a if x not in ('--sum', '--thd', '--align', '--abs-gain', '--no-fr', '--json', '--strict')]
     ov = {'--null': None, '--lag': None, '--band': None, '--ch': None}; take_opts(a, ov)
     if ov['--null'] is not None: null = num(ov['--null'], '--null', '-60')
     if ov['--lag'] is not None: lag_fix = num(ov['--lag'], '--lag', '0', lo=-1e7, hi=1e7); al = True   # known latency: no search (a sine is ambiguous by T/2)
     if ov['--band'] is not None: band = num(ov['--band'], '--band', '20000', lo=0)
     global CH
     if ov['--ch'] is not None: CH = num(ov['--ch'], '--ch', '0', lo=0, integer=True)
-    if len(a) != 2: usage_exit('usage: gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--thd] [--ch N] [--json]')
+    if len(a) != 2: usage_exit('usage: gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--thd] [--ch N] [--json] [--strict]')
     print(f'# gmk {VERSION} ear | A {a[0]} | B {a[1]}')
     _is_sweep = False
     if a[0].lower().endswith('.csv'):
@@ -402,7 +406,6 @@ def cmd_ear(a):
         import json
         v_en = {'BỎ QUA': 'IGNORE', 'GHI': 'LOG', 'SỬA': 'FIX'}.get(worst, worst)
         print(json.dumps(json_schema_v1('ear', passed, status=('PASS' if passed else 'FAIL'), verdict=v_en, worst=worst, a=a[0], b=a[1], rows=o['rows']), ensure_ascii=False))
-    _cli_ear = (os.path.basename(sys.argv[0]) == 'gmk.py' and len(sys.argv) > 1 and sys.argv[1] == 'ear')
-    if unmeasured_fr or (not passed and _cli_ear):
+    if unmeasured_fr or o.get('data_error') or (strict and not passed):
         sys.exit(1)
     return worst
