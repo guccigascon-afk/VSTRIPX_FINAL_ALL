@@ -170,18 +170,23 @@ try:
         must_fail(f"F15 {name}", b, P, "--allow-accept", reason=reason)
     P = fresh(b); edit(P, A4[1], levels((0, "-20"))); must_pass("F15 control: the levels are counted over all files", P)
 
+    def rehash_accept(p, rel=EVIDENCE):
+        new8 = sha64(os.path.join(p, rel))[:8]
+        edit(p, "DECISIONS.md", lambda t: re.sub(rf"(ACCEPT\s+{re.escape(rel)}\s+sha256=)[0-9a-f]{{8,64}}", rf"\g<1>{new8}", t))
+
     # F16 (audit H2, Y12b): a null judged on less than the audible band hides alias
     for name, fn in (("--band 1500 in the command", lambda t: t.replace(" --levels ", " --band 1500 --levels ", 1)), ("--band=15000", lambda t: t.replace(" --levels ", " --band=15000 --levels ", 1)),
                      ("the null line itself", lambda t: t.replace("band-limited to 20000 Hz", "band-limited to 1500 Hz"))):
         P = fresh(b); edit(P, A4[0], fn); must_fail(f"F16 {name}", b, P, "--allow-accept", reason=r"audit4b_ref.txt.*without --band")
     for band in ("20000", "0", "22000"):
-        P = fresh(b); edit(P, A4[0], lambda t: t.replace(" --levels ", f" --band {band} --levels ", 1)); must_pass(f"F16 control: --band {band}", P)
+        P = fresh(b); edit(P, A4[0], lambda t: t.replace(" --levels ", f" --band {band} --levels ", 1)); rehash_accept(P); must_pass(f"F16 control: --band {band}", P)
 
     # F17 (audit H3, Y4): a product that is right at one position of a pot only
     P = fresh(b); edit(P, "DECISIONS.md", lambda t: t.replace("`tests/audit4b_ref_p05.txt`", "a second file")); must_fail("F17 P1 at one position", b, P, "--allow-accept", reason=r"P1 only at 0\.6.*audit-4b .*P1=")
     P = fresh(b); edit(P, A4[1], lambda t: t.replace("0.500000", "0.601000")); must_fail("F17 two positions 0.001 apart", b, P, "--allow-accept", reason=r"P1 only at 0\.6")
     P = fresh(b)
     for f in A4: edit(P, f, lambda t: re.sub(r"(?m)^pots: .*", "pots: NOT CHECKED (no tests/pots_probe.cpp)", t))
+    rehash_accept(P)
     os.remove(os.path.join(P, "tests", "pots_probe.cpp")); must_pass("F17 control: no pot probe, positions read from --set", P)
     edit(P, A4[1], lambda t: t.replace("P1=0.5", "P1=0.6")); must_fail("F17 no pot probe, one position", b, P, "--allow-accept", reason=r"P1 only at 0\.6")
 

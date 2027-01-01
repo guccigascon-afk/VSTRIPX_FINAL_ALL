@@ -510,6 +510,10 @@ def _validate_pluginval(body, bn, root=None):
     other = sorted(set(ran) - {n for n, _ in named})
     if other: errs.append(f'{bn} pluginval ran on {", ".join(other)}, the `# vst3` line names {", ".join(n for n, _ in named)}: {again}')
     if not ran: errs.append(f'{bn} no `Started validating:` line: keep what pluginval prints on the screen (its own --output-dir file does not have that line), from the first line: {again}')
+    preamble_strict = set(re.findall(r'Strictness level:\s*(\d+)', parts[0]))
+    if preamble_strict != {'10'} or any(re.search(r'Strictness level:\s*\d+', t) for _, t in runs):
+        bad_strict = [n for n, t in runs if set(re.findall(r'Strictness level:\s*(\d+)', t)) != {'10'}]
+        if bad_strict: errs.append(f'{bn} missing strictness 10 in `Started validating: {"`, `".join(dict.fromkeys(bad_strict))}`: {again}')
     cut = [n for n, t in runs if not re.search(r'^SUCCESS\s*$', t, re.M)]      # pluginval prints SUCCESS or FAILURE at the end of each run (its Source/Validator.cpp)
     if cut: errs.append(f'{bn} no SUCCESS after `Started validating: {"`, `".join(dict.fromkeys(cut))}`: that run is cut or failed: {again}')
     idle = sorted({n for n, _ in named} - set(ran)) if ran else []

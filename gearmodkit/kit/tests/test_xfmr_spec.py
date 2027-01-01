@@ -256,5 +256,19 @@ class TestFitXfmrFrIsFinite(unittest.TestCase):
                     self.assertIn(key, out, out)
 
 
+class TestParseSpecScientificNotation(unittest.TestCase):
+    def test_accepts_scientific_notation_thd_freq_and_level(self):
+        d = xfmr_spec.parse_spec('1e-1% 0dBu 1e2Hz rs=600 rl=10k')
+        self.assertAlmostEqual(d['thd'], 0.1, places=9)
+        self.assertAlmostEqual(d['f'], 100.0, places=9)
+        self.assertEqual(d['lev'], 0.0)
+
+        d2 = xfmr_spec.parse_spec('1E-1% 1e1dBu 1e+2Hz rs=600 rl=10k')
+        self.assertAlmostEqual(d2['thd'], 0.1, places=9)
+        self.assertAlmostEqual(d2['lev'], 10.0, places=9)
+        self.assertAlmostEqual(d2['f'], 100.0, places=9)
+
+
 if __name__ == '__main__':
-    unittest.main(argv=[sys.argv[0]], verbosity=2)
+    unittest.main(argv=[sys.argv[0]])
+

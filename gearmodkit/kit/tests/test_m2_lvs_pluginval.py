@@ -236,5 +236,62 @@ class TestPluginvalVst3ValidatorGate(unittest.TestCase):
             self.assertIn('never tested', ' | '.join(errs))
 
 
+    def test_pluginval_multirun_missing_strictness_in_second_run_fails(self):
+        body = (
+            '# vst3 MyPlugin.vst3 sha256 0123456789abcdef\n'
+            'Started validating: /tmp/MyPlugin.vst3\n'
+            'Strictness level: 10\n'
+            'SUCCESS\n'
+            'Started validating: /tmp/MyPlugin.vst3\n'
+            'Running vst3 validator...\n'
+            'SUCCESS\n'
+        )
+        errs = _validate_pluginval(body, 'evidence/pluginval.txt')
+        self.assertTrue(errs, 'Expected run 2 without Strictness level: 10 to fail')
+
+    def test_pluginval_multirun_missing_success_in_second_run_fails(self):
+        body = (
+            '# vst3 MyPlugin.vst3 sha256 0123456789abcdef\n'
+            'Started validating: /tmp/MyPlugin.vst3\n'
+            'Strictness level: 10\n'
+            'SUCCESS\n'
+            'Started validating: /tmp/MyPlugin.vst3\n'
+            'Strictness level: 10\n'
+            'Running vst3 validator...\n'
+        )
+        errs = _validate_pluginval(body, 'evidence/pluginval.txt')
+        self.assertTrue(errs, 'Expected run 2 without SUCCESS to fail')
+
+    def test_pluginval_preamble_10_run2_missing_strictness_fails(self):
+        body = (
+            '# vst3 Foo.vst3 sha256 0123456789abcdef\n'
+            '# vst3 Bar.vst3 sha256 0123456789abcdef\n'
+            'Strictness level: 10\n'
+            'Started validating: /tmp/Foo.vst3\n'
+            'Strictness level: 10\n'
+            'SUCCESS\n'
+            'Started validating: /tmp/Bar.vst3\n'
+            'Running vst3 validator...\n'
+            'SUCCESS\n'
+        )
+        errs = _validate_pluginval(body, 'evidence/pluginval.txt')
+        self.assertTrue(errs, 'Expected run 2 without Strictness level: 10 to fail even with preamble 10')
+        self.assertIn('Bar.vst3', ' | '.join(errs))
+
+    def test_pluginval_multirun_both_complete_passes(self):
+        body = (
+            '# vst3 MyPlugin.vst3 sha256 0123456789abcdef\n'
+            'Started validating: /tmp/MyPlugin.vst3\n'
+            'Strictness level: 10\n'
+            'SUCCESS\n'
+            'Started validating: /tmp/MyPlugin.vst3\n'
+            'Strictness level: 10\n'
+            'SUCCESS\n'
+        )
+        errs = _validate_pluginval(body, 'evidence/pluginval.txt')
+        self.assertEqual(errs, [], f'Expected 2 valid runs to pass, got: {errs}')
+
+
 if __name__ == '__main__':
-    unittest.main(argv=[sys.argv[0]], verbosity=2)
+    unittest.main(argv=[sys.argv[0]])
+

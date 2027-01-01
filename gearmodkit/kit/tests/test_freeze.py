@@ -1,6 +1,6 @@
 """0.16.22 R1: test `gmk freeze` (positive FROZEN + 4 negative controls: missing # cmd, forged null, forged CPU 10x, flag injection).
 cited_reruns(): anchor and curve-check evidence is measured again too (audit attacks Y7, Y8), on a copy of fixtures/handwritten_ref."""
-import contextlib, hashlib, io, math, os, re, shutil, subprocess, sys, tempfile
+import contextlib, hashlib, io, math, os, re, shutil, subprocess, sys, tempfile, unittest
 
 GMK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'gmk.py'))
@@ -325,5 +325,85 @@ def main():
     sys.exit(1 if fails else 0)
 
 
+class TestFreezeEmptyBaseline(unittest.TestCase):
+    def test_compare_rejects_comment_only_and_empty_baseline(self):
+        sys.path.insert(0, os.path.dirname(GMK))
+        from gmk import freeze
+        drift_c, n_c = freeze.compare('# only comment\n', 'fresh 1.0\n')
+        self.assertEqual(n_c, 0)
+        self.assertTrue(drift_c, f'Expected non-empty drift for comment-only baseline, got {drift_c!r}')
+        drift_e, n_e = freeze.compare('', 'fresh 1.0\n')
+        self.assertEqual(n_e, 0)
+        self.assertTrue(drift_e, f'Expected non-empty drift for empty baseline, got {drift_e!r}')
+
+    def test_compare_normal_non_empty_baseline_passes(self):
+        sys.path.insert(0, os.path.dirname(GMK))
+        from gmk import freeze
+        drift, n = freeze.compare('MAIN : null -125.0 dB\n', 'MAIN : null -125.0 dB\n')
+        self.assertEqual(drift, [])
+        self.assertEqual(n, 1)
+
+    def test_cmd_freeze_fails_on_comment_only_baseline(self):
+        sys.path.insert(0, os.path.dirname(GMK))
+        from gmk import freeze
+        with tempfile.TemporaryDirectory(prefix='gmk_a73_') as td:
+            ev_dir = os.path.join(td, 'evidence')
+            os.makedirs(ev_dir, exist_ok=True)
+            a4_path = os.path.join(ev_dir, 'audit4b_empty.txt')
+            with open(a4_path, 'w', encoding='utf-8') as fh:
+                fh.write('# cmd: python3 -I kit/tools/gmk.py audit-4b netlist/x.net\n# comment only\n')
+            orig_run = freeze.subprocess.run
+            orig_val = freeze._validate_audit4b
+            orig_verdict = freeze.release_verdict_bad
+            orig_cur = freeze.dsp_stamp_line
+            orig_part = freeze._is_partitioned_dsp
+            orig_gen = freeze._generated_dk_headers
+            orig_wraps = freeze.wrapper_files
+            orig_uncited = freeze._uncited_bridge
+            orig_ledger = freeze.find_ledger
+            orig_acc = freeze._has_valid_accept
+            dec_path = os.path.join(td, 'DECISIONS.md')
+            with open(dec_path, 'w', encoding='utf-8') as fh:
+                fh.write('# Dec\n## Gate\n')
+
+            def fake_run(cmd, **kw):
+                if 'check' in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, 'bằng chứng evidence/audit4b_empty.txt\n=> PASS\n', '')
+                return subprocess.CompletedProcess(cmd, 0, 'Null (B-A re A rms) -80.0 dB PASS\n', '')
+
+            buf = io.StringIO()
+            rc = None
+            try:
+                freeze.subprocess.run = fake_run
+                freeze._validate_audit4b = lambda *a, **k: []
+                freeze.release_verdict_bad = lambda *a, **k: []
+                freeze.dsp_stamp_line = lambda *a, **k: ''
+                freeze._is_partitioned_dsp = lambda *a, **k: False
+                freeze._generated_dk_headers = lambda *a, **k: []
+                freeze.wrapper_files = lambda *a, **k: []
+                freeze._uncited_bridge = lambda *a, **k: ([], [], [])
+                freeze.find_ledger = lambda *a, **k: (dec_path, None)
+                freeze._has_valid_accept = lambda *a, **k: False
+                with contextlib.redirect_stdout(buf):
+                    freeze.cmd_freeze(['--root', td])
+            except SystemExit as exc:
+                rc = exc.code
+            finally:
+                freeze.subprocess.run = orig_run
+                freeze._validate_audit4b = orig_val
+                freeze.release_verdict_bad = orig_verdict
+                freeze.dsp_stamp_line = orig_cur
+                freeze._is_partitioned_dsp = orig_part
+                freeze._generated_dk_headers = orig_gen
+                freeze.wrapper_files = orig_wraps
+                freeze._uncited_bridge = orig_uncited
+                freeze.find_ledger = orig_ledger
+                freeze._has_valid_accept = orig_acc
+            self.assertNotEqual(rc, 0, f'Expected non-zero exit for comment-only baseline, got rc={rc}\n{buf.getvalue()}')
+            self.assertIn('NOT FROZEN', buf.getvalue())
+
+
 if __name__ == '__main__':
-    main()
+    import unittest
+    unittest.main(argv=[sys.argv[0]])
+

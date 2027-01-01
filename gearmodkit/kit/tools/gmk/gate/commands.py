@@ -124,6 +124,21 @@ def _cmd_check(a):
         line('ACCEPT', f'FAIL --approvals {approvals_path} is inside the Project tree (agent-writable); keep it outside {root}', False)
     for acc_s in accept_lines(text):          # 0.16.32: the same fence rule as the verdict check (approvals.accept_lines)
         m_a = re.match(r'ACCEPT\s+(\S+)\s+sha256=([0-9a-f]{8,64})\b', acc_s, re.I)
+        if m_a:
+            target_tok, claimed_sha = m_a.group(1), m_a.group(2).lower()
+            norm = os.path.normpath(target_tok.replace('\\', '/')).replace('\\', '/')
+            fp = None
+            if norm not in ('', '.', '..') and not os.path.isabs(target_tok) and not norm.startswith('../'):
+                cand = os.path.join(root, norm)
+                if os.path.isfile(cand):
+                    fp = cand
+                else:
+                    cand2 = os.path.join(root, os.path.basename(norm))
+                    if os.path.isfile(cand2):
+                        fp = cand2
+            if not fp or not claimed_sha or not sha(fp, 64).lower().startswith(claimed_sha):
+                line('ACCEPT', f'FAIL {acc_s} (sha256 mismatch or file missing)', False)
+                continue
         approved = bool(m_a and _is_externally_approved(root, m_a.group(1), approvals))
         if approved:
             line('ACCEPT', acc_s + ' [APPROVED via APPROVALS.tsv]', True)

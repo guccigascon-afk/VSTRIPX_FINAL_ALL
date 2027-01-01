@@ -348,5 +348,81 @@ class TestDkHeaderHelpers(unittest.TestCase):
             )
 
 
+class TestAcceptShaVerification(unittest.TestCase):
+    def _run_cmd_check_accept(self, td, accept_line, approvals_rows=None):
+        import contextlib
+        import io
+        from gmk.gate import commands
+
+        dec = _write(
+            os.path.join(td, "DECISIONS.md"),
+            "## Netlist (nguồn duy nhất)\n"
+            "## Gate\n"
+            "## Block\n"
+            "### R1 · test — PASS\n"
+            f"- {accept_line}\n",
+        )
+        args = ["--root", td, "--decisions", dec]
+        if approvals_rows is not None:
+            app_dir = tempfile.mkdtemp(prefix="gmk_a74_app_")
+            self.addCleanup(shutil.rmtree, app_dir, True)
+            app_file = _write(
+                os.path.join(app_dir, "APPROVALS.tsv"),
+                "".join(f"{p}\t{h}\n" for p, h in approvals_rows),
+            )
+            args += ["--approvals", app_file]
+        buf = io.StringIO()
+        rc = None
+        with contextlib.redirect_stdout(buf):
+            try:
+                commands._cmd_check(args)
+            except SystemExit as exc:
+                rc = exc.code
+        return rc, buf.getvalue()
+
+    def test_accept_mismatched_sha_fails_closed(self):
+        with tempfile.TemporaryDirectory(prefix="gmk_a74_bad_") as td:
+            ev = _write(os.path.join(td, "ev.txt"), "real content\n")
+            real_sha = _sha256_lf(ev)
+            _, out = self._run_cmd_check_accept(
+                td,
+                "ACCEPT ev.txt sha256=deadbeef: bad hash",
+                approvals_rows=[("ev.txt", real_sha)],
+            )
+            accept_lines_out = [l for l in out.splitlines() if l.startswith("ACCEPT")]
+            self.assertTrue(accept_lines_out, out)
+            self.assertIn("FAIL", accept_lines_out[0], out)
+            self.assertNotIn("APPROVED via APPROVALS.tsv", accept_lines_out[0], out)
+
+    def test_accept_missing_file_fails_closed(self):
+        with tempfile.TemporaryDirectory(prefix="gmk_a74_miss_") as td:
+            _, out = self._run_cmd_check_accept(
+                td,
+                "ACCEPT missing.txt sha256=deadbeef: missing file",
+                approvals_rows=[("missing.txt", "deadbeef")],
+            )
+            accept_lines_out = [l for l in out.splitlines() if l.startswith("ACCEPT")]
+            self.assertTrue(accept_lines_out, out)
+            self.assertIn("FAIL", accept_lines_out[0], out)
+            self.assertNotIn("APPROVED via APPROVALS.tsv", accept_lines_out[0], out)
+
+    def test_accept_matching_prefix_and_full_sha_approved(self):
+        with tempfile.TemporaryDirectory(prefix="gmk_a74_ok_") as td:
+            ev = _write(os.path.join(td, "ev.txt"), "verified content\n")
+            real_sha = _sha256_lf(ev)
+            for tag, claim in (("prefix", real_sha[:8]), ("full", real_sha)):
+                with self.subTest(tag=tag):
+                    _, out = self._run_cmd_check_accept(
+                        td,
+                        f"ACCEPT ev.txt sha256={claim}: approved ok",
+                        approvals_rows=[("ev.txt", real_sha)],
+                    )
+                    accept_lines_out = [l for l in out.splitlines() if l.startswith("ACCEPT")]
+                    self.assertTrue(accept_lines_out, out)
+                    self.assertNotIn("FAIL", accept_lines_out[0], out)
+                    self.assertIn("[APPROVED via APPROVALS.tsv]", accept_lines_out[0], out)
+
+
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])
+
