@@ -28,7 +28,7 @@ Netlist rows: `REF TYPE VALUE pin=net ...`; values use SI suffixes (4k22, 620R, 
 10k@1k5 = nominal 1k5, transformer 1:2 = 2).
 `.section BOARD ...` scopes refs; --board picks the board the DSP models (refs on other boards are ignored).
 """
-import hashlib, os, re, sys
+import hashlib, math, os, re, sys
 
 def sha_file(path, n=64):
     """sha256 prefix of a file; text (no NUL in first 8 KiB) is hashed with CRLF -> LF so a CRLF checkout equals the LF ledger/MANIFEST; binary stays raw. Single implementation for gmk.py, gen_consts.py, audit_netlist.py."""
@@ -228,6 +228,7 @@ def eval_expr(expr, vals):
         raise NameError(f"name '{t}' is not defined")
     res = parse_expr()
     if pos[0] != len(toks): raise ValueError(f'unexpected token {toks[pos[0]]!r}')
+    if not math.isfinite(res): raise ValueError(f'non-finite result: {res}')
     return res
 
 def _in_net(src):
@@ -348,6 +349,8 @@ def main():
             print(f'AMBIGUOUS {name}: ref on several boards, add to sync_map'); bad += 1; continue
         if v is None:
             print(f'FAIL {name}: not a plain number in the DSP header, cannot be checked'); bad += 1; continue
+        if not math.isfinite(v) or not math.isfinite(want):
+            print(f'FAIL {name} = {v:g} in DSP, netlist {src} = {want:g} (non-finite value)'); bad += 1; continue
         ok = abs(v - want) <= 1e-6 * max(abs(want), 1e-30)
         if not ok:
             print(f'FAIL {name} = {v:g} in DSP, netlist {src} = {want:g}'); bad += 1
@@ -361,8 +364,12 @@ def main():
             want = vals[name]; src = name
         else:
             continue
-        if v is None or abs(v - want) > 1e-6 * max(abs(want), 1e-30):
-            print(f'FAIL {name} (in gmk:off) = {v if v is not None else "non-numeric"} in DSP, netlist {src} = {want:g}'); bad += 1
+        if v is None or not math.isfinite(v) or not math.isfinite(want):
+            why = 'non-numeric' if v is None else f'{v:g}'
+            tag = ' (non-finite value)' if v is not None else ''
+            print(f'FAIL {name} (in gmk:off) = {why} in DSP, netlist {src} = {want:g}{tag}'); bad += 1
+        elif abs(v - want) > 1e-6 * max(abs(want), 1e-30):
+            print(f'FAIL {name} (in gmk:off) = {v:g} in DSP, netlist {src} = {want:g}'); bad += 1
     sh = list(dict.fromkeys((c, float(l.replace("'", "")), tuple(r)) for c, l, r in
                             shadows(hdr, set(vals) | set(mp) | {c for c in consts if gang(c, vals)}, part_values(net, board))))
     for c, lit, rs in sh:
@@ -376,8 +383,12 @@ def main():
         if v == 'undefined': print(f'FAIL net::{name}: no header {os.path.basename(hdr)} includes, nor one near it, defines it (or two disagree): nothing was compared'); bad += 1
         elif want is None: n -= 1                         # not a part of the netlist: skipped, as in the header that defines it
         elif name in dup and name not in mp: print(f'AMBIGUOUS net::{name}: ref on several boards, add to sync_map'); bad += 1
-        elif v is None or abs(v - want) > 1e-6 * max(abs(want), 1e-30):
-            print(f'FAIL net::{name} = {"not a plain number" if v is None else format(v, "g")} in the included header, netlist {mp.get(name, name)} = {want:g}'); bad += 1
+        elif v is None or not math.isfinite(v) or not math.isfinite(want):
+            why = 'not a plain number' if v is None else format(v, 'g')
+            tag = ' (non-finite value)' if v is not None else ''
+            print(f'FAIL net::{name} = {why} in the included header, netlist {mp.get(name, name)} = {want:g}{tag}'); bad += 1
+        elif abs(v - want) > 1e-6 * max(abs(want), 1e-30):
+            print(f'FAIL net::{name} = {format(v, "g")} in the included header, netlist {mp.get(name, name)} = {want:g}'); bad += 1
     if not n and not dk_g:
         print('FAIL no constant in the header carries a netlist ref name or uses net::: nothing was checked'); bad += 1
     what = f'{n} constants checked' if n or not dk_g else 'no hand-written constant (made by dk emit: netlist, models and map sha256 checked)'
