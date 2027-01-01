@@ -64,7 +64,7 @@ def dk_emit(net, opt):
             if ia >= 0: G[ia, ia] -= g
             if ib >= 0: G[ib, ib] -= g
             if ia >= 0 and ib >= 0: G[ia, ib] += g; G[ib, ia] += g
-            grp = base[:-1] if base[-1].isalpha() and len(r := base) > 2 and base[-2].isdigit() else base
+            grp = base[:-1] if base[-1].isalpha() and len(base) > 2 and base[-2].isdigit() else base
             tot = check_sync.si(rows[base][1].split('@')[0])
             pots.append((ia, ib, tot, 1 if e[1].endswith('.HI') else 0, groups.index(grp)))
         pots_live(name, pots)
