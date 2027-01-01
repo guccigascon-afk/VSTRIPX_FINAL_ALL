@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-01T05:12Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `287e585845019d548d397188b95b47b7ebbb15b1` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-01T06:51Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `579b96cdbacb53cc54ab7bfe88faef78d8624921` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -173,6 +173,8 @@
 | `#263` | `9ef7816a` | fix(kit): Wave A8-B1 CLI hardening (pdf_curve, check_sync, audit_netlist, check_deck) | Auto-synced on merge |
 | `#261` | `a55eb675` | kit(core): harden A7.3+A7.4+A6.4+A6.8/xfmr+K33 gates & update MANIFEST | Auto-synced on merge |
 | `#265` | `287e5858` | fix(kit): harden A6.7 model_swap, A6.8/core & A7.6 ac sens_row | Auto-synced on merge |
+| `#266` | `bcb22b0e` | perf(tests): speed up test_p21b_p1_p2_simd & test_ag_p5_chan_core in selftest --fast | Auto-synced on merge |
+| `#264` | `579b96cd` | fix(gmk): harden ear.py (A9.1/A9.2/A9.4/A9.5) and dk/knobs.py (A9.8) fail-closed | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
