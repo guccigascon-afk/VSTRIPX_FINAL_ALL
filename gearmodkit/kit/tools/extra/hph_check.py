@@ -32,20 +32,24 @@ def older_than_source(plugin, root):
     from gmk.core import find_ledger, dsp_stamp, gate_cfg
     dec, err = find_ledger(root, None)
     if err: return None
-    with open(dec, encoding='utf-8') as f: files, _ = dsp_stamp(root, gate_cfg(f.read()))
-    built = max((os.lstat(os.path.join(dp, x)).st_mtime for dp, _, fn in os.walk(plugin) for x in fn), default=os.path.getmtime(plugin))
-    new = max(files or [], key=lambda f: os.path.getmtime(os.path.join(root, f)), default=None)
-    return new if new and os.path.getmtime(os.path.join(root, new)) > built else None
+    try:
+        with open(dec, encoding='utf-8') as f: files, _ = dsp_stamp(root, gate_cfg(f.read()))
+        built = max((os.lstat(os.path.join(dp, x)).st_mtime for dp, _, fn in os.walk(plugin) for x in fn), default=os.path.getmtime(plugin))
+        new = max(files or [], key=lambda f: os.path.getmtime(os.path.join(root, f)), default=None)
+        return new if new and os.path.getmtime(os.path.join(root, new)) > built else None
+    except OSError:
+        return None
 
 def main(a):
     from gmk.core import dsp_stamp_line
     from gmk.gate.validators import _validate_hph, vst3_sha
-    for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, 'reconfigure'): s.reconfigure(encoding='utf-8', errors='replace')
     opt = {'--root': '.', '--save': None}
     for k in opt:
         if k in a:
             i = a.index(k)
-            if i + 1 >= len(a): print(__doc__, file=sys.stderr); return 2
+            if i + 1 >= len(a) or not a[i + 1].strip(): print(__doc__, file=sys.stderr); return 2
             opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1 or a[0].startswith('-'): print(__doc__, file=sys.stderr); return 2
     if not os.path.isdir(opt['--root']): print(f'FAIL no such project: {opt["--root"]}', file=sys.stderr); return 2
@@ -74,7 +78,10 @@ def main(a):
         except subprocess.TimeoutExpired: rc, out = -9, ''; errs.append(f'hph did not finish in {limit:g} s')
         except OSError as e: rc, out = 126, ''; errs.append(f'hph did not start: {e}')
         if os.path.isfile(env['GMK_HPH_HEAP']):
-            with open(env['GMK_HPH_HEAP'], encoding='utf-8') as _f: heap = _f.read()
+            try:
+                with open(env['GMK_HPH_HEAP'], encoding='utf-8') as _f: heap = _f.read()
+            except OSError as e:
+                heap = ''; errs.append(f'cannot read heap log: {e}')
         else:
             heap = ''
     old = older_than_source(plugin, opt['--root'])
@@ -84,8 +91,12 @@ def main(a):
     body += ('' if body.endswith('\n') else '\n') + ''.join(f'FAIL {e}\n' for e in errs) + (f'=> FAIL ({len(errs)})\n' if errs else '=> PASS\n')
     print(body, end='')
     if opt['--save']:
-        os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
-        with open(opt['--save'], 'w', encoding='utf-8') as f: f.write(body)
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
+            with open(opt['--save'], 'w', encoding='utf-8') as f: f.write(body)
+        except OSError as e:
+            print(f'FAIL cannot write --save {opt["--save"]}: {e}', file=sys.stderr)
+            return 1
     return 1 if errs else 0
 
 if __name__ == '__main__': sys.exit(main(sys.argv[1:]))

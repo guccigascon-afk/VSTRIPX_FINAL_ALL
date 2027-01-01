@@ -102,8 +102,12 @@ def audit_arsenal_tables(tools_tsv=None, licenses_tsv=None):
     banned_lower = tuple(b.lower() for b in BANNED_ARSENAL_TOOLS)
 
     if os.path.isfile(tools_tsv):
-        with open(tools_tsv, encoding='utf-8') as f:
-            lines = [l for l in f.read().splitlines() if l and not l.startswith('#')]
+        try:
+            with open(tools_tsv, encoding='utf-8') as f:
+                lines = [l for l in f.read().splitlines() if l and not l.startswith('#')]
+        except OSError as e:
+            lines = []
+            banned_hits.append(f'tools.tsv unreadable: {e}')
         if lines:
             hdr = lines[0].split('\t')
             for raw in lines[1:]:
@@ -126,8 +130,12 @@ def audit_arsenal_tables(tools_tsv=None, licenses_tsv=None):
                         banned_hits.append(f'{name} (state={state})')
 
     if os.path.isfile(licenses_tsv):
-        with open(licenses_tsv, encoding='utf-8') as f:
-            lines = [l for l in f.read().splitlines() if l and not l.startswith('#')]
+        try:
+            with open(licenses_tsv, encoding='utf-8') as f:
+                lines = [l for l in f.read().splitlines() if l and not l.startswith('#')]
+        except OSError as e:
+            lines = []
+            missing_oop_tags.append(f'LICENSES.tsv unreadable: {e}')
         if lines:
             hdr = lines[0].split('\t')
             for raw in lines[1:]:
@@ -160,9 +168,16 @@ def cmd_doctor(a):
     a = [x for x in a if x != '--arsenal']
     for flag, lst in (('--root', None), ('--tools', tools), ('--missing', missing)):
         if flag in a:
-            i = a.index(flag); v = a[i + 1]; del a[i:i + 2]
-            if flag == '--root': root = v
-            else: lst.extend(x for x in v.split(',') if x)
+            i = a.index(flag)
+            if i + 1 >= len(a):
+                sys.exit(f'FAIL doctor: {flag} requires a value')
+            v = a[i + 1]; del a[i:i + 2]
+            if flag == '--root':
+                if not v.strip():
+                    sys.exit('FAIL doctor: --root requires a non-empty path')
+                root = v
+            else:
+                lst.extend(x for x in v.split(',') if x)
     day = datetime.date.today().isoformat()
     out = [f'# probe {day} | {platform.system()} {platform.release()} | python {platform.python_version()}', f'root: {os.path.abspath(root)}']
     out.append('## session tools (as reported by the agent): ' + (', '.join(tools) if tools else '(none reported)'))
@@ -264,10 +279,14 @@ def cmd_doctor(a):
     out += ['name: ' + x for x in names] or ['name: (no file name matches)']
     out += ['text: ' + x for x in texts] or ['text: (no file mentions pluginval)']
     import tempfile
-    d = os.path.join(root, 'evidence') if explicit_root else os.path.join(tempfile.gettempdir(), 'gmk_doctor'); os.makedirs(d, exist_ok=True)    # no --root: not a Project, so no evidence/ in the cwd
+    d = os.path.join(root, 'evidence') if explicit_root else os.path.join(tempfile.gettempdir(), 'gmk_doctor')    # no --root: not a Project, so no evidence/ in the cwd
     pth = os.path.join(d, f'probe_{day}.txt')
-    with open(pth, 'w', encoding='utf-8') as _f:
-        _f.write('\n'.join(out) + '\n')
+    try:
+        os.makedirs(d, exist_ok=True)
+        with open(pth, 'w', encoding='utf-8') as _f:
+            _f.write('\n'.join(out) + '\n')
+    except OSError as e:
+        sys.exit(f'FAIL doctor: cannot write {pth}: {e}')
     print(f'doctor: wrote {os.path.relpath(pth, root) if explicit_root else pth} ({len(out)} lines; tool versions + a search of this folder for pluginval logs: {len(names)} file name(s) and {len(texts)} file text(s) mention pluginval)'
           + ('' if explicit_root else ' | no --root: nothing written to ./evidence; pass --root <Project> to record evidence there'))
     if probe_summary:
@@ -312,8 +331,12 @@ def cmd_tools(a):
     import unicodedata
     plain = lambda s: ''.join(c for c in unicodedata.normalize('NFD', s.lower().replace('\u0111', 'd')) if not unicodedata.combining(c))
     states = ('USE', 'OPTION', 'UNTRIED', 'NO'); tsv = os.path.join(KIT, 'tools.tsv')
-    with open(tsv, encoding='utf8') as _f:
-        rows = [l.split('\t') for l in _f.read().splitlines() if l and l[0] != '#'][1:]
+    try:
+        with open(tsv, encoding='utf8') as _f:
+            raw_rows = [l.split('\t') for l in _f.read().splitlines() if l and l[0] != '#'][1:]
+    except OSError as e:
+        sys.exit(f'FAIL tools: cannot read {tsv}: {e}')
+    rows = [r for r in raw_rows if len(r) >= 11 and r[8] in states]
     if not a:
         print(f'{len(rows)} tool: ' + ', '.join(f'{s} {sum(r[8] == s for r in rows)}' for s in states) + '\nTra: gmk.py tools <từ khóa> | S0..S5 | USE|OPTION|UNTRIED|NO (ghép được, vd `tools S4 cpu`)'); return
     for w in a:
