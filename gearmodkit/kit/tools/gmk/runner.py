@@ -45,15 +45,21 @@ def _kill_tree(p):
             subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True, timeout=15)
         else:
             os.killpg(p.pid, signal.SIGKILL)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        p.kill()
     except OSError:
         pass
-    p.kill()
 
 
 def _default_executor(stage, cmd, cwd):
     timeout = _stage_timeout()
-    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                         encoding='utf-8', errors='replace', start_new_session=True)   # its own group on POSIX; ignored on Windows
+    try:
+        p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             encoding='utf-8', errors='replace', start_new_session=True)   # its own group on POSIX; ignored on Windows
+    except OSError as e:
+        return EXIT_TOOL_ERROR, '', f'FAIL {stage} launch error: {e}'
     try:
         out, err = p.communicate(timeout=timeout)
         return p.returncode, out, err
@@ -147,12 +153,14 @@ def cmd_run(a, executor=None):
             as_json = True
             i += 1
         elif tok in opt:
-            if i + 1 >= len(a):
+            if i + 1 >= len(a) or not a[i + 1]:
                 usage_exit(f'FAIL {tok} requires a value', rc=2)
             opt[tok] = a[i + 1]
             i += 2
         elif any(tok.startswith(k + '=') for k in opt):
             k, v = tok.split('=', 1)
+            if not v:
+                usage_exit(f'FAIL {k} requires a value', rc=2)
             opt[k] = v
             i += 1
         else:
