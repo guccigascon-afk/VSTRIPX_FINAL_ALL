@@ -59,12 +59,17 @@ def cmd_digitize(a):
     i = 0
     while i < len(args):
         tok = args[i]
-        if tok == '--wpd-dir' and i + 1 < len(args):
-            wpd_dir = args[i + 1]; i += 2
-        elif tok == '--src' and i + 1 < len(args):
-            src_id = args[i + 1]; i += 2
-        elif tok == '--page' and i + 1 < len(args):
-            page = args[i + 1]; i += 2
+        if tok in ('--wpd-dir', '--src', '--page'):
+            if i + 1 >= len(args):
+                print(f'FAIL digitize: {tok} requires a value', file=sys.stderr)
+                sys.exit(2)
+            val = args[i + 1]; i += 2
+            if tok == '--wpd-dir':
+                wpd_dir = val
+            elif tok == '--src':
+                src_id = val
+            else:
+                page = val
         elif tok == '--require-overlay':
             req_overlay = True; i += 1
         else:
@@ -105,15 +110,19 @@ def cmd_digitize(a):
     except subprocess.TimeoutExpired:
         print(f'FAIL digitize: WebPlotDigitizer `{sub}` timed out after {timeout:g}s (set GMK_TIMEOUT to adjust).', file=sys.stderr)
         sys.exit(3)
+    except OSError as e:
+        print(f'FAIL digitize: failed to launch node ({e})', file=sys.stderr)
+        sys.exit(1)
     if r.returncode != 0:
         sys.exit(r.returncode)
 
     if sub == 'run':
         out_dir = None
-        if '--out' in clean:
-            oi = clean.index('--out')
-            if oi + 1 < len(clean):
-                out_dir = clean[oi + 1]
+        for idx, tok in enumerate(clean):
+            if tok == '--out' and idx + 1 < len(clean):
+                out_dir = clean[idx + 1]
+            elif tok.startswith('--out='):
+                out_dir = tok.split('=', 1)[1]
         ov = find_overlay_png(out_dir) if out_dir else None
         if ov:
             print(f'digitize: overlay -> {ov}')

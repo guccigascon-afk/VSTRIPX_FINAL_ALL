@@ -25,9 +25,20 @@ def _validate_wrapper(body, bn):
     if not SAME.search(body): errs.append(f'{bn} has no `PLUGIN = ENGINE` line')
     if not KNOBS.search(body): errs.append(f'{bn} has no `KNOBS do what their names say` line (Drive, Output, Mix and Bypass away from their defaults)')
     if not TORTURE.search(body): errs.append(f'{bn} has no `DAW TORTURE: ... clean` line (stop/play, rate and mode changes, NaN; tools/extra/daw_torture.py)')
-    elif not re.search(rf'^# daw_torture sha256 {torture_sha()}$', body, re.M): errs.append(f'{bn} was not made with the daw_torture.cpp of this kit')
+    else:
+        try:
+            t_sha = torture_sha()
+        except OSError as e:
+            errs.append(f'{bn} cannot read daw_torture.cpp of this kit ({e})')
+        else:
+            if not re.search(rf'^# daw_torture sha256 {t_sha}$', body, re.M): errs.append(f'{bn} was not made with the daw_torture.cpp of this kit')
     if not re.search(r'^# callback_rt \(rc 0\)$', body, re.M): errs.append(f'{bn} callback_rt did not end with rc 0')
-    if not re.search(rf'^# callback_rt sha256 {harness_sha()}$', body, re.M): errs.append(f'{bn} was not made with the callback_rt.cpp of this kit')
+    try:
+        h_sha = harness_sha()
+    except OSError as e:
+        errs.append(f'{bn} cannot read callback_rt harness of this kit ({e})')
+    else:
+        if not re.search(rf'^# callback_rt sha256 {h_sha}$', body, re.M): errs.append(f'{bn} was not made with the callback_rt.cpp of this kit')
     if not re.search(r'^=> PASS\s*\Z', body, re.M): errs.append(f'{bn} does not end with => PASS')
     return errs
 
@@ -58,7 +69,8 @@ def _wrapper_gate(root, cur_dsp=None):
     if cur_dsp is not None and loose: bad.append(f'Gate `dsp_src:` does not list {", ".join(loose[:4])}: an edit there would go unseen (write `- dsp_src: dsp/source/*`)')
     for f in files:
         bn = os.path.relpath(f, root).replace(os.sep, '/'); body = read_text(f); bad += _validate_wrapper(body, bn)
-        if parse_dsp_stamp(body) is None or parse_dsp_stamp(body) != cur_dsp: bad.append(f'STALE {bn}: the DSP source is not the one it was made on ({how})')
+        stamp = parse_dsp_stamp(body)
+        if not stamp or stamp != cur_dsp: bad.append(f'STALE {bn}: the DSP source is not the one it was made on ({how})')
         v = re.findall(r'^# vst3 (.+) sha256 ([0-9a-f]{16})$', body, re.M); made |= set(v)
         if not v: bad.append(f'{bn} names no vst3')
     off = [os.path.relpath(p, root).replace(os.sep, '/') for p in hph_files(root)[1] if (os.path.basename(p), vst3_sha(p)) not in made]

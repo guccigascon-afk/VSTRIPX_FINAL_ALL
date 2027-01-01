@@ -68,6 +68,8 @@ def _cc(cxx, src, exe, inc, extra=()):
         r = subprocess.run([cxx, '-O2', '-std=c++17', '-I' + inc, *extra, src, '-o', exe], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
     except subprocess.TimeoutExpired:
         raise RuntimeError('compile timed out')
+    except OSError as e:
+        raise RuntimeError(f'compile failed to launch: {e}')
     if r.returncode: raise RuntimeError('compile failed: ' + r.stderr[-600:])
     if ckey and os.path.isfile(exe):
         _gmk_cache.put_dir('cpp', ckey, {'bin': exe})
@@ -105,22 +107,41 @@ def val_signals(fs):
 
 
 def _basis(kf, mf, fs, k, r):
-    z = np.fromfile(kf); nv = int(z[0]); ns = int(z[1]); p = 2
+    z = np.fromfile(kf)
+    if len(z) < 2 or not np.all(np.isfinite(z)):
+        raise ValueError('invalid or non-finite basis dump')
+    nv = int(z[0]); ns = int(z[1]); p = 2
+    if nv <= 0 or ns < 0:
+        raise ValueError(f'invalid basis dimensions nv={nv} ns={ns}')
     K = z[p:p + nv * nv].reshape(nv, nv); p += nv * nv; v0 = z[p:p + nv]; p += nv; i0 = z[p:p + nv]; p += nv; J0 = z[p:p + nv * nv].reshape(nv, nv); p += nv * nv
-    X = z[p:].reshape(-1, 2 * nv + nv * nv); Vv, I = X[:, :nv], X[:, nv:2 * nv]
+    X = z[p:].reshape(-1, 2 * nv + nv * nv)
+    if len(X) == 0:
+        raise ValueError('empty basis training matrix')
+    Vv, I = X[:, :nv], X[:, nv:2 * nv]
     p0 = v0 + K @ i0; dP = Vv + I @ K.T - p0; G0 = J0 @ np.linalg.inv(np.eye(nv) + K @ J0)
-    w = np.fromfile(mf); c = np.cumsum([0, ns * ns, ns * nv, ns, nv, nv * ns]); SU, SN, DU, DN, PU = [w[c[i]:c[i + 1]] for i in range(5)]
+    w = np.fromfile(mf)
+    if not np.all(np.isfinite(w)):
+        raise ValueError('non-finite state-space matrices')
+    c = np.cumsum([0, ns * ns, ns * nv, ns, nv, nv * ns]); SU, SN, DU, DN, PU = [w[c[i]:c[i + 1]] for i in range(5)]
     SU = SU.reshape(ns, ns); SN = SN.reshape(ns, nv); PU = PU.reshape(nv, ns)
     AA = SU - SN @ G0 @ PU; CC = DU - DN @ G0 @ PU; H = []
     for f in (60, 200, 700, 2000, 5000, 10000, 16000, 24000):
         h = -CC @ np.linalg.solve(np.exp(2j * np.pi * min(f, 0.45 * fs) / fs) * np.eye(ns) - AA, SN) - DN; H += [h.real, h.imag]
     H = np.array(H); JJ = X[:, 2 * nv:].reshape(-1, nv, nv); E1 = np.eye(nv)
-    sP = dP.std(0) + 1e-12; _, sv0, U8 = np.linalg.svd(dP / sP, full_matrices=False); m8 = int((sv0 > sv0[0] * 1e-6).sum()); sc = sv0[:m8] / np.sqrt(len(dP))
+    sP = dP.std(0) + 1e-12; _, sv0, U8 = np.linalg.svd(dP / sP, full_matrices=False)
+    if sv0.size == 0 or not (sv0[0] > 0.0):
+        raise ValueError('degenerate basis singular values')
+    m8 = int((sv0 > sv0[0] * 1e-6).sum())
+    if m8 <= 0:
+        raise ValueError('no active basis modes')
+    sc = sv0[:m8] / np.sqrt(len(dP))
     B8 = (U8[:m8] * sP).T * sc; W8 = U8[:m8] / sP / sc[:, None]
     DD = np.zeros((m8, m8))
     for j in JJ[::7]:
         dg = H @ (j @ np.linalg.inv(E1 + K @ j) - G0) @ B8; DD += dg.T @ dg
     ev, Q = np.linalg.eigh(DD); Q = Q[:, ::-1]; ev = ev[::-1]
+    if ev.size == 0 or not (abs(float(ev[0])) > 0.0):
+        raise ValueError('degenerate sensitivity eigenvalues')
     k = min(k, m8); W = Q[:, :k].T; Wi = W @ W8; B = B8 @ W.T; q = dP @ Wi.T
     rest = I - i0 - dP @ G0.T; Y_ = rest @ H.T; _, sy, UY = np.linalg.svd(Y_, full_matrices=False); r = min(r, nv, len(sy)); UY = UY[:r]; RT = UY @ H
     R = np.linalg.lstsq(RT @ rest.T @ rest @ RT.T, RT @ rest.T @ rest, rcond=None)[0].T
@@ -129,6 +150,11 @@ def _basis(kf, mf, fs, k, r):
 
 
 def literal(fs, N, b):
+    if not math.isfinite(float(fs)):
+        raise ValueError('non-finite table literal value')
+    for key in ('p0', 'i0', 'B', 'W', 'G', 'R', 'RT', 'lo', 'hi'):
+        if not all(math.isfinite(float(x)) for x in np.asarray(b[key]).ravel()):
+            raise ValueError('non-finite table literal value')
     f = lambda a: '{' + ','.join(repr(float(x)) for x in np.asarray(a).ravel()) + '}'
     return '{' + f'{fs!r},{N},{b["k"]},{b["r"]},' + ','.join(f(b[x]) for x in ('p0', 'i0', 'B', 'W', 'G', 'R', 'RT', 'lo', 'hi')) + '}'
 
@@ -167,6 +193,8 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
                 rc_d = subprocess.run([exe, repr(fs), kf, mf, *ar], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             except subprocess.TimeoutExpired:
                 log(f'WARN --table {fs:g} Hz: dump probe timed out -> Newton'); continue
+            except OSError as e:
+                log(f'WARN --table {fs:g} Hz: dump probe failed ({e}) -> Newton'); continue
             if rc_d.returncode:
                 log(f'WARN --table {fs:g} Hz: dump probe failed (rc {rc_d.returncode}): {(rc_d.stderr or "").strip()[-200:] or "no stderr"} -> Newton'); continue
             if not os.path.isfile(kf) or not os.path.isfile(mf) or os.path.getsize(kf) < 16 or os.path.getsize(kf) % 8 != 0 or os.path.getsize(mf) < 8 or os.path.getsize(mf) % 8 != 0:
@@ -191,6 +219,8 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
                 rc = subprocess.run([exe, repr(fs), *ar], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
             except subprocess.TimeoutExpired:
                 log(f'WARN --table {fs:g} Hz: table probe timed out -> Newton'); continue
+            except OSError as e:
+                log(f'WARN --table {fs:g} Hz: table probe failed ({e}) -> Newton'); continue
             if rc.returncode: log(f'WARN --table {fs:g} Hz: table not active in the runtime (rc {rc.returncode}): Newton'); continue
             worst = (-999.0, '', 0.0); wfr = (-999.0, '', 0.0); bad = None; trunc = None
             for j, nm in enumerate(names):
@@ -204,6 +234,7 @@ def make(build_header, ns_, cfg_idx, rates, k, r, N, vin, log=print):
                     z = np.fromfile(fo).reshape(2, -1)
                     if not np.all(np.isfinite(z)): bad = (nm, d); continue
                     a, f_ = frames_nmr(z[0], z[1], fs)
+                    if not (math.isfinite(a) and math.isfinite(f_)): bad = (nm, d); continue
                     if a > worst[0]: worst = (a, nm, d)
                     if f_ > wfr[0]: wfr = (f_, nm, d)
                 if trunc: break
