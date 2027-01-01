@@ -83,13 +83,20 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
     argv = ['/bin/sh', '-c', 'ulimit -v "$0" 2>/dev/null; exec "$@"', str(mb * 1024), *cmd] if mem and os.name != 'nt' else cmd
     try:
         r = subprocess.run(argv, timeout=eff, capture_output=capture_output, text=text, check=check, **run_kw)
-        if mem and r.returncode and re.search(r"(can|couldn|cannot).{1,3}allocate|out of memory", r.stderr[-2000:] + r.stdout[-2000:], re.I):
-            held = os.name != 'nt' and subprocess.run(['/bin/sh', '-c', 'ulimit -v "$0"', str(mb * 1024)], capture_output=True, timeout=10).returncode == 0      # Windows has no ceiling, macOS may refuse it
-            r.stderr = f'FAIL {os.path.basename(cmd[0])} ran out of memory: ' + (f'ceiling {mb} MB per run (GMK_MEM_MB=<MB> sets another)' if held else 'the machine\'s own limit, no ceiling was set by the kit')
-            r.returncode = EXIT_TOOL_ERROR
-            if exit_on_error:
-                print(r.stderr, file=sys.stderr)
-                sys.exit(EXIT_TOOL_ERROR)
+        if mem and r.returncode:
+            _err_s = r.stderr if isinstance(r.stderr, str) else (r.stderr.decode('utf-8', 'replace') if isinstance(r.stderr, (bytes, bytearray)) else '')
+            _out_s = r.stdout if isinstance(r.stdout, str) else (r.stdout.decode('utf-8', 'replace') if isinstance(r.stdout, (bytes, bytearray)) else '')
+            if re.search(r"(can|couldn|cannot).{1,3}allocate|out of memory", _err_s[-2000:] + _out_s[-2000:], re.I):
+                try:
+                    held = os.name != 'nt' and subprocess.run(['/bin/sh', '-c', 'ulimit -v "$0"', str(mb * 1024)], capture_output=True, timeout=10).returncode == 0      # Windows has no ceiling, macOS may refuse it
+                except (OSError, subprocess.SubprocessError):
+                    held = False
+                oom_msg = f'FAIL {os.path.basename(cmd[0])} ran out of memory: ' + (f'ceiling {mb} MB per run (GMK_MEM_MB=<MB> sets another)' if held else 'the machine\'s own limit, no ceiling was set by the kit')
+                r.stderr = oom_msg if text else oom_msg.encode('utf-8', 'replace')
+                r.returncode = EXIT_TOOL_ERROR
+                if exit_on_error:
+                    print(oom_msg, file=sys.stderr)
+                    sys.exit(EXIT_TOOL_ERROR)
         return r
     except subprocess.TimeoutExpired as e:
         prog = cmd[0] if isinstance(cmd, (list, tuple)) and cmd else str(cmd)
@@ -105,6 +112,15 @@ def run_cmd(cmd, *, timeout=None, default_timeout=120.0, capture_output=True, te
     except FileNotFoundError as e:
         prog = cmd[0] if isinstance(cmd, (list, tuple)) and cmd else str(cmd)
         msg = f'FAIL tool not found: {prog} ({e})'
+        if exit_on_error:
+            print(msg, file=sys.stderr)
+            sys.exit(EXIT_TOOL_ERROR)
+        if not text:
+            return subprocess.CompletedProcess(cmd, EXIT_TOOL_ERROR, stdout=b'', stderr=msg.encode('utf-8', 'replace'))
+        return subprocess.CompletedProcess(cmd, EXIT_TOOL_ERROR, stdout='', stderr=msg)
+    except OSError as e:
+        prog = cmd[0] if isinstance(cmd, (list, tuple)) and cmd else str(cmd)
+        msg = f'FAIL cannot run tool: {prog} ({e})'
         if exit_on_error:
             print(msg, file=sys.stderr)
             sys.exit(EXIT_TOOL_ERROR)
@@ -506,7 +522,12 @@ def dsp_stamp(root, cfg):
                     hits.extend(os.path.join(dp, f) for f in sorted(fn) if not f.endswith(('.pyc', '.pyo')))
         hits = sorted(set(h for h in hits if '.bak-' not in os.path.basename(h)))     # 0.16.14: dk bridge keeps replaced base files as *.bak-<sha>
         if not hits: errs.append(f'{pat}: matches no file'); continue
-        for h in hits: files[os.path.relpath(h, root).replace(os.sep, '/')] = sha(h, 8)
+        for h in hits:
+            rel = os.path.relpath(h, root).replace(os.sep, '/')
+            try:
+                files[rel] = sha(h, 8)
+            except OSError as e:
+                errs.append(f'{rel}: unreadable ({e})')
     return files, errs
 
 def manifest_scan():
@@ -527,7 +548,10 @@ def dsp_stamp_line(root='.', decisions=None):
     (a release then FAILs on it). Computed from the Gate of the ledger found in `root`."""
     dec, err = find_ledger(root, decisions)
     if err: return f'# dsp stamp: none ({err})'
-    with open(dec, encoding='utf8') as fh: files, errs = dsp_stamp(root, gate_cfg(fh.read()))
+    try:
+        with open(dec, encoding='utf8') as fh: files, errs = dsp_stamp(root, gate_cfg(fh.read()))
+    except (OSError, UnicodeDecodeError) as e:
+        return f'# dsp stamp: none (cannot read {os.path.basename(dec)}: {e})'
     if files is None or errs: return f'# dsp stamp: none ({"; ".join(errs)})'
     if any(' ' in f for f in files): return '# dsp stamp: none (a DSP file name holds a space)'
     return STAMP_PREFIX + ' '.join(f'{f}={h}' for f, h in sorted(files.items()))
@@ -725,12 +749,15 @@ def build_cpp(src, out, include=(), warn=False, opt='-O2', defs=()):
             bin_p = os.path.join(hit, 'bin')
             log_p = os.path.join(hit, 'log.txt')
             if os.path.isfile(bin_p) and os.path.isfile(log_p):
-                shutil.copyfile(bin_p, out_exe)
-                os.utime(out_exe, None)
-                if os.name != 'nt':
-                    os.chmod(out_exe, 0o755)
-                with open(log_p, 'r', encoding='utf-8', errors='replace') as _fh:
-                    return 0, _fh.read(), label
+                try:
+                    shutil.copyfile(bin_p, out_exe)
+                    os.utime(out_exe, None)
+                    if os.name != 'nt':
+                        os.chmod(out_exe, 0o755)
+                    with open(log_p, 'r', encoding='utf-8', errors='replace') as _fh:
+                        return 0, _fh.read(), label
+                except OSError:
+                    pass
     r = run_cmd(cmd, default_timeout=180.0, **({'env': env} if env else {}))
     log = (r.stdout or '') + (r.stderr or '')
     if ckey and r.returncode == 0 and os.path.isfile(out_exe):
@@ -742,8 +769,11 @@ def is_partitioned_header(path):
     """True when `path` is a generated partitioned DK header (`gmk dk partition`)."""
     if not path or not os.path.isfile(path):
         return False
-    with open(path, encoding='utf8', errors='replace') as fh:
-        txt = fh.read()
+    try:
+        with open(path, encoding='utf8', errors='replace') as fh:
+            txt = fh.read()
+    except OSError:
+        return False
     first = txt.splitlines()[0] if txt else ''
     return bool(re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+partition\s*\|', first)
                 and re.search(r'\|\s*partitioned\s+@\s+\S+', txt)
@@ -754,8 +784,11 @@ def is_generated_dk_header(path):
     """True when `path` is a generated DK header (`gmk dk emit` or `gmk dk partition`)."""
     if not path or not os.path.isfile(path):
         return False
-    with open(path, encoding='utf8', errors='replace') as fh:
-        first = fh.readline()
+    try:
+        with open(path, encoding='utf8', errors='replace') as fh:
+            first = fh.readline()
+    except OSError:
+        return False
     return bool(re.match(r'^//\s*GENERATED\s+by\s+gmk\s+\S+\s+dk\s+(?:emit|partition)\s*\|', first))
 
 
@@ -763,14 +796,17 @@ def parse_dk_circuit_line(path):
     """Parse `// gmk dk circuit | rs <R> | load <L> | gnd <G>` from a generated DK header."""
     if not path or not os.path.isfile(path):
         return None
-    with open(path, encoding='utf8', errors='replace') as fh:
-        for _ in range(10):
-            line = fh.readline()
-            if not line:
-                break
-            if re.match(r'^//\s*gmk\s+dk\s+circuit\b', line):
-                vals = {k: v.strip() for k, v in re.findall(r'\|\s*(rs|load|gnd)\s+([^|]+?)\s*(?=\||$)', line)}
-                return vals or None
+    try:
+        with open(path, encoding='utf8', errors='replace') as fh:
+            for _ in range(10):
+                line = fh.readline()
+                if not line:
+                    break
+                if re.match(r'^//\s*gmk\s+dk\s+circuit\b', line):
+                    vals = {k: v.strip() for k, v in re.findall(r'\|\s*(rs|load|gnd)\s+([^|]+?)\s*(?=\||$)', line)}
+                    return vals or None
+    except OSError:
+        return None
     return None
 
 
