@@ -296,7 +296,7 @@ class PortSimd(unittest.TestCase):
         with open(src, "w", encoding="utf-8") as f:
             f.write(CPP_HARNESS)
         avx = ["-mavx2", "-mfma"]
-        builds = {"avx": ["-O2"] + avx, "ref": ["-O2", "-DGMK_KMT_OFF", "-DGMK_DK_LIBM_REF"],
+        builds = {"avx": ["-O1"] + avx, "ref": ["-O1", "-DGMK_KMT_OFF", "-DGMK_DK_LIBM_REF"],
                   "san": ["-O1"] + avx + ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]}
         jobs = {k: subprocess.Popen([CC, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I" + os.path.dirname(BUNDLE)] + fl
                                     + [src, "-o", os.path.join(cls.tmp, k), "-lm"], stderr=subprocess.PIPE, text=True) for k, fl in builds.items()}
