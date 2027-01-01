@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-01T03:36Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `9ef7816aca607d26e2287cd045582bece8cb184b` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-01T03:50Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `a55eb675e285c4961d2ad3dc1ed5cc0791216bdf` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -171,6 +171,7 @@
 | `#259` | `2523e8a8` | test(kit): add K54/K55/K56 unit tests (sources, sensitivity, knobs) | Auto-synced on merge |
 | `#262` | `c3628496` | fix(kit): fail-closed A6.6 opamp collision, A7.5 stage ACCEPT & A7.2b mixed-pot cut-check | Auto-synced on merge |
 | `#263` | `9ef7816a` | fix(kit): Wave A8-B1 CLI hardening (pdf_curve, check_sync, audit_netlist, check_deck) | Auto-synced on merge |
+| `#261` | `a55eb675` | kit(core): harden A7.3+A7.4+A6.4+A6.8/xfmr+K33 gates & update MANIFEST | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
