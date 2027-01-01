@@ -91,7 +91,7 @@ class PortBlocks(unittest.TestCase):
         opt = {'--set': 'RV1=0.5', '--gnd': 'GND,0V', '--map': self.put('m.tsv', MAP), '--models': self.put('l.lib', LIB), '--in': 'IN', '--out': 'OUT'}
         r = ospick.emit_cmd(GMK, self.put('n.net', net), opt, self.td); self.assertEqual(r.returncode, 0, r.stderr[-900:]); src = self.put('t.cpp', RUN); out = []
         jobs = [(os.path.join(self.td, tag + '.exe'), fl) for tag, fl in (('b', ['-DBLOCKS']), ('d', ['-DGMK_DK_PORT_BLOCKS=0', '-DGMK_DK_STEP_TOL=0']), ('s', ['-DGMK_DK_PORT_BLOCKS=0']))]
-        jobs = [(exe, subprocess.Popen(['g++', '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', *fl, '-I', self.td, src, '-o', exe], stderr=subprocess.PIPE, text=True)) for exe, fl in jobs]
+        jobs = [(exe, subprocess.Popen(['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', *fl, '-I', self.td, src, '-o', exe], stderr=subprocess.PIPE, text=True)) for exe, fl in jobs]
         for exe, p in jobs: err = p.communicate()[1]; self.assertEqual(p.returncode, 0, err[-900:]); out.append(exe)
         return out
 
