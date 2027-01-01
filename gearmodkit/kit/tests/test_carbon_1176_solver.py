@@ -515,7 +515,7 @@ class TestCarbon1176Solver(unittest.TestCase):
             with open(src, "w", encoding="utf-8") as f:
                 f.write(HARNESS_PILLAR_A)
             subprocess.check_call([
-                CC, "-std=c++17", "-O2", "-g", "-mavx2", "-mfma",
+                CC, "-std=c++17", "-O1", "-g", "-mavx2", "-mfma",
                 "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
                 f"-I{os.path.dirname(BUNDLE)}", src, "-o", exe,
             ])
@@ -525,7 +525,7 @@ class TestCarbon1176Solver(unittest.TestCase):
 
     @unittest.skipUnless(CC, "needs C++ compiler")
     def test_pillar_bc_neumann_and_revbias(self):
-        flags = ["-std=c++17", "-O2", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+        flags = ["-std=c++17", "-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
         if host_has_avx2_fma():
             flags += ["-mavx2", "-mfma"]
         with tempfile.TemporaryDirectory() as td:
