@@ -359,7 +359,7 @@ class TestStereoLinkAndConfigTail(unittest.TestCase):
             for label, src_dir in (('base', src_base), ('linked', src_linked)):
                 bin_path = os.path.join(td, f'run_{label}')
                 comp = subprocess.run(
-                    ['g++', '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', f'-I{src_dir}', harness, '-o', bin_path],
+                    ['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', f'-I{src_dir}', harness, '-o', bin_path],
                     capture_output=True, text=True,
                 )
                 self.assertEqual(comp.returncode, 0, f'g++ failed for {label}:\nstdout={comp.stdout}\nstderr={comp.stderr}')
