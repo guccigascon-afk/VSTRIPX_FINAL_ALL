@@ -120,9 +120,17 @@ def axis(words, way=0):
 def series(text, n):
     try:
         if ':' in text:
-            a, b, s = (float(v) for v in text.split(':')); k = (b - a) / s; out = [round(a + s * i, 9) for i in range(int(round(k)) + 1)] if abs(k - round(k)) < 1e-6 else []
-        else: out = [float(v) for v in text.split(',')]
-    except (ValueError, ZeroDivisionError): raise Refuse(f'--series {text!r} is not a list of numbers or first:last:step')
+            a, b, s = (float(v) for v in text.split(':'))
+            if not all(math.isfinite(v) for v in (a, b, s)): raise ValueError(f'--series {text!r} contains non-finite value(s)')
+            k = (b - a) / s; out = [round(a + s * i, 9) for i in range(int(round(k)) + 1)] if abs(k - round(k)) < 1e-6 else []
+        else:
+            out = [float(v) for v in text.split(',')]
+            if any(not math.isfinite(v) for v in out): raise ValueError(f'--series {text!r} contains non-finite value(s)')
+    except ZeroDivisionError: raise Refuse(f'--series {text!r} is not a list of numbers or first:last:step')
+    except ValueError as e:
+        if 'non-finite' in str(e): raise
+        raise Refuse(f'--series {text!r} is not a list of numbers or first:last:step')
+    if any(not math.isfinite(v) for v in out): raise ValueError(f'--series {text!r} contains non-finite value(s)')
     if len(out) != n: raise Refuse(f'--series gives {len(out)} value(s), the picture has {n} line(s)')
     return out
 
@@ -444,6 +452,9 @@ def ocr(img):
         p = os.path.join(td, 'p.png'); im.save(p)
         for psm in ('11', '6'):
             r = subprocess.run([exe, p, '-', '--psm', psm, 'tsv'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+            if r.returncode != 0:
+                detail = (r.stderr or '').strip()
+                raise RuntimeError(f'tesseract failed (rc={r.returncode}, psm={psm})' + (f': {detail}' if detail else ''))
             for l in r.stdout.splitlines()[1:]:
                 f = l.split('\t')
                 if len(f) == 12 and f[11].strip() and float(f[10]) > 30:
@@ -455,12 +466,14 @@ def ocr(img):
 def one_word(img):
     """the text of one label: tesseract is told that it is one line of digits, at several sizes; the number read most often counts"""
     from PIL import Image
+    exe = shutil.which('tesseract')
+    if not exe: raise FileNotFoundError('tesseract is not installed')
     got = []; im = Image.fromarray(img[..., :3]).convert('L'); paper = int(np.median(np.asarray(im)))
     with tempfile.TemporaryDirectory(prefix='gmk_scan_') as td:
         p = os.path.join(td, 'p.png')
         for high in (96, 64, 140, 48, 180):
             k = high / img.shape[0]; b = im.resize((max(1, round(im.width * k)), high), Image.LANCZOS); pad = Image.new('L', (b.width + 80, b.height + 60), paper); pad.paste(b, (40, 30)); pad.save(p)
-            r = subprocess.run([shutil.which('tesseract'), p, '-', '--psm', '7', '-c', 'tessedit_char_whitelist=0123456789.,-+mukMnp'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60); t = r.stdout.strip().replace(' ', '')
+            r = subprocess.run([exe, p, '-', '--psm', '7', '-c', 'tessedit_char_whitelist=0123456789.,-+mukMnp'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60); t = r.stdout.strip().replace(' ', '')
             if number(t) is not None: got.append(t)
             if got and max(map(got.count, got)) == 2: break
     return max(got, key=lambda t: (got.count(t), len(t))) if got else ''
