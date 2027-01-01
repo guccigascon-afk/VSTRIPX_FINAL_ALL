@@ -50,9 +50,12 @@ def main(a):
         if not exe or len(vst) != 1: print(f'FAIL the build left {len(exe)} callback_rt and {len(vst)} .vst3 in {build}, expected 1 and 1 (old builds: delete them)\n=> FAIL'); return 1
         r = run(exe[0], cwd=build)
     except subprocess.TimeoutExpired as e: print(f'FAIL {os.path.basename(str(e.cmd[0]))} did not finish in {limit:g} s\n=> FAIL'); return 1
+    except OSError as e: print(f'FAIL could not run command: {e}\n=> FAIL'); return 1
     clean, said = torture(dsp)
     body = f'{cmd}\n{dsp_stamp_line(root, opt["--decisions"])}\n# vst3 {os.path.basename(vst[0])} sha256 {vst3_sha(vst[0])}\n# callback_rt sha256 {harness_sha()}\n{(r.stdout + r.stderr).strip()}\n# callback_rt (rc {r.returncode})\n{said}\n# took {time.time() - t0:.0f} s\n'
-    errs = _validate_wrapper(body + '=> PASS\n', 'callback_rt'); body += '=> FAIL\n' if errs else '=> PASS\n'
+    errs = _validate_wrapper(body + '=> PASS\n', 'callback_rt')
+    if not clean and not errs: errs = ['daw_torture failed']
+    body += '=> FAIL\n' if errs else '=> PASS\n'
     print(body, end='')
     if opt['--save']:
         os.makedirs(os.path.dirname(os.path.abspath(opt['--save'])), exist_ok=True)
