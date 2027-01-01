@@ -310,6 +310,19 @@ class TestP21bP1P2Simd(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, f"compile failed ({name}):\n{proc.stderr}")
         return exe
 
+    def _ensure_builds(self):
+        if hasattr(self.__class__, "_builds"):
+            return self.__class__._builds
+        specs = [
+            ("avx", ["-O2", "-mavx2", "-mfma"]),
+            ("san", ["-O1", "-g", "-mavx2", "-mfma",
+                     "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]),
+            ("p1_ref", ["-O2", "-DGMK_KMT_OFF"]),
+            ("p2_ref", ["-O2", "-DGMK_KMT_OFF", "-DGMK_DK_LIBM_REF"]),
+        ]
+        self.__class__._builds = {name: self._compile(name, flags) for name, flags in specs}
+        return self.__class__._builds
+
     def _run(self, exe, mode, out_name):
         out_path = os.path.join(self.tmp, out_name)
         proc = subprocess.run([exe, mode, out_path], capture_output=True, text=True)
@@ -366,13 +379,10 @@ class TestP21bP1P2Simd(unittest.TestCase):
     def test_p1_nv11_13_16_null_and_asan(self):
         if not self.has_avx2:
             self.skipTest("host lacks AVX2+FMA")
-        exe_avx = self._compile("p1_avx", ["-O2", "-mavx2", "-mfma"])
-        exe_ref = self._compile("p1_ref", ["-O2", "-DGMK_KMT_OFF"])
-        exe_san = self._compile("p1_san", ["-O1", "-g", "-mavx2", "-mfma",
-                                           "-fsanitize=address,undefined", "-fno-omit-frame-pointer"])
-        y_avx, fails_avx, _ = self._run(exe_avx, "p1", "p1_avx.bin")
-        y_ref, fails_ref, _ = self._run(exe_ref, "p1", "p1_ref.bin")
-        y_san, fails_san, _ = self._run(exe_san, "p1", "p1_san.bin")
+        builds = self._ensure_builds()
+        y_avx, fails_avx, _ = self._run(builds["avx"], "p1", "p1_avx.bin")
+        y_ref, fails_ref, _ = self._run(builds["p1_ref"], "p1", "p1_ref.bin")
+        y_san, fails_san, _ = self._run(builds["san"], "p1", "p1_san.bin")
 
         nvs = [11, 13, 14, 15, 16]
         n = 1024
@@ -392,13 +402,10 @@ class TestP21bP1P2Simd(unittest.TestCase):
     def test_p2_mixed_and_multibjt_null_and_asan(self):
         if not self.has_avx2:
             self.skipTest("host lacks AVX2+FMA")
-        exe_avx = self._compile("p2_avx", ["-O2", "-mavx2", "-mfma"])
-        exe_ref = self._compile("p2_ref", ["-O2", "-DGMK_KMT_OFF", "-DGMK_DK_LIBM_REF"])
-        exe_san = self._compile("p2_san", ["-O1", "-g", "-mavx2", "-mfma",
-                                           "-fsanitize=address,undefined", "-fno-omit-frame-pointer"])
-        y_avx, fails_avx, _ = self._run(exe_avx, "p2", "p2_avx.bin")
-        y_ref, fails_ref, _ = self._run(exe_ref, "p2", "p2_ref.bin")
-        y_san, fails_san, _ = self._run(exe_san, "p2", "p2_san.bin")
+        builds = self._ensure_builds()
+        y_avx, fails_avx, _ = self._run(builds["avx"], "p2", "p2_avx.bin")
+        y_ref, fails_ref, _ = self._run(builds["p2_ref"], "p2", "p2_ref.bin")
+        y_san, fails_san, _ = self._run(builds["san"], "p2", "p2_san.bin")
 
         cases = ["p2_mixed", "p2_bjt5", "p2_bjt8"]
         n = 1024

@@ -186,7 +186,7 @@ class Chan(unittest.TestCase):
         if key not in self.exes:
             wd = self.files(net, mp); r = self.gmk(wd, 'emit', '--config', 'MAIN=', '--name', 'c', '--outdir', 'o'); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             with open(os.path.join(wd, 'r.cpp'), 'w', encoding='utf-8') as f: f.write(RUN)
-            x = os.path.join(wd, 'r.exe'); r = subprocess.run(['g++', '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', *flags, '-Io', 'r.cpp', '-o', x], cwd=wd, capture_output=True, text=True)
+            x = os.path.join(wd, 'r.exe'); r = subprocess.run(['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', *flags, '-Io', 'r.cpp', '-o', x], cwd=wd, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr[-2500:]); self.exes[key] = x
         return self.exes[key]
 
