@@ -242,14 +242,10 @@ class Chan(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('ngspice'), 'NOT RUN: ngspice not installed')
     def test_soft_core_and_dc_bias_against_ngspice(self):
-        fs = 384000; amp = 12.0; n = int(6 * fs / 60); u = amp * np.sin(2 * np.pi * 60 * np.arange(1, n + 1) / fs)
-        def one(vb, net):
-            y = self.play(self.exe(net, fmap(SOFT, **({'VCC': vb} if vb else {}))), u, fs)
-            s = self.spice(vb, 60, amp, 6, fs)[1:n + 1]
-            return vb, y, s
-        with ThreadPoolExecutor(2) as ex: results = list(ex.map(lambda p: one(*p), ((0.0, NET), (15.0, DCNET))))
-        for vb, y, s in results:
-            k = min(len(s), n); d = db(y[:k] - s[:k], s[:k]); c = y[-int(fs / 60):]; F = np.abs(np.fft.rfft(c))
+        fs = 384000
+        for vb, net in ((0.0, NET), (15.0, DCNET)):
+            amp = 12.0; n = int(6 * fs / 60); u = amp * np.sin(2 * np.pi * 60 * np.arange(1, n + 1) / fs); y = self.play(self.exe(net, fmap(SOFT, **({'VCC': vb} if vb else {}))), u, fs)
+            s = self.spice(vb, 60, amp, 6, fs)[1:n + 1]; k = min(len(s), n); d = db(y[:k] - s[:k], s[:k]); c = y[-int(fs / 60):]; F = np.abs(np.fft.rfft(c))
             print(f'  ngspice, bias {vb:g} V: null {d:.1f} dB, h2/h1 {F[2] / F[1]:.3g}, h3/h1 {F[3] / F[1]:.3g}'); self.assertLess(d, -70); (self.assertGreater if vb else self.assertLess)(F[2] / F[1], 1e-3)
 
     def test_runtime_contract(self):
@@ -259,22 +255,13 @@ class Chan(unittest.TestCase):
         for (net, mp, fl, nb), r in zip(jobs, res): self.assertEqual(r.returncode, 0, (fl, r.stdout + r.stderr[-1500:]))
 
     def test_port_blocks_and_inner_steps(self):
-        mp = RAILS; fs = 96000; t = np.arange(9600) / fs
-        us = (0.3 * np.sin(2 * np.pi * 60 * t), 3 * np.sin(2 * np.pi * 1000 * t))
-        x_blk, x_dns, x = self.exe(BLK, mp), self.exe(BLK, mp, *DENSE), self.exe(NET, fmap(CORE))
-        def run_play(exe, sig, rate, mode='run'):
-            r = subprocess.run([exe, mode, str(rate)], input=np.asarray(sig, float).tobytes(), capture_output=True, timeout=300); self.assertEqual(r.returncode, 0, r.stderr)
-            fails, dcok, al, maxit, iters, nb = map(int, r.stderr.split()); self.assertEqual((fails, dcok, al), (0, 1, 0))
-            return np.frombuffer(r.stdout), nb
-        fs2 = 48000; f = 200; n = 4800; k = 32; sig = lambda m, r: 14 * np.sin(2 * np.pi * f * np.arange(m) / r)
-        s_hi, s_lo = sig(n * k, fs2 * k), sig(n, fs2)
-        with ThreadPoolExecutor(4) as ex:
-            pa = [ex.submit(run_play, x_blk, u, fs) for u in us]; pb = [ex.submit(run_play, x_dns, u, fs) for u in us]
-            f_hi = ex.submit(run_play, x, s_hi, fs2 * k); f_in = ex.submit(run_play, x, s_lo, fs2, 'inner'); f_pl = ex.submit(run_play, x, s_lo, fs2)
-        for fa, fb in zip(pa, pb):
-            a, nb = fa.result(); b, _ = fb.result(); self.assertEqual(nb, 5); d = db(a - b, b); print(f'  port blocks vs dense {d:.1f} dB'); self.assertLess(d, -110)
-        hi = f_hi.result()[0][::k]; y = f_in.result()[0]; pl = f_pl.result()[0]
-        best = min(db(y[600 + q:4200 + q] - hi[600:4200], hi[600:4200]) for q in range(0, 16)); plain = db(pl[600:4200] - hi[600:4200], hi[600:4200])
+        mp = RAILS; fs = 96000
+        t = np.arange(9600) / fs
+        for u in (0.3 * np.sin(2 * np.pi * 60 * t), 3 * np.sin(2 * np.pi * 1000 * t)):
+            a = self.play(self.exe(BLK, mp), u, fs); self.assertEqual(self.info[2], 5); b = self.play(self.exe(BLK, mp, *DENSE), u, fs); d = db(a - b, b); print(f'  port blocks vs dense {d:.1f} dB'); self.assertLess(d, -110)
+        x = self.exe(NET, fmap(CORE)); fs = 48000; f = 200; n = 4800; k = 32; sig = lambda m, r: 14 * np.sin(2 * np.pi * f * np.arange(m) / r)
+        hi = self.play(x, sig(n * k, fs * k), fs * k)[::k]; y = self.play(x, sig(n, fs), fs, 'inner')
+        best = min(db(y[600 + q:4200 + q] - hi[600:4200], hi[600:4200]) for q in range(0, 16)); plain = db(self.play(x, sig(n, fs), fs)[600:4200] - hi[600:4200], hi[600:4200])
         print(f'  against 32 x the rate: inner steps {best:.1f} dB, plain {plain:.1f} dB'); self.assertLess(best, -60)
 
     def test_emit(self):
@@ -288,13 +275,9 @@ class Chan(unittest.TestCase):
 
     def test_bad_constants_stop(self):
         def less(*k): return {a: b for a, b in CORE.items() if a not in k}
-        bad = [(less('BR'), 'T1_BR'), (less('AREA', 'TURNS'), 'T1_AREA'), (dict(CORE, BR=0.8), 'T1_BR'), (dict(CORE, HC=0.0), 'T1_HC'), (dict(CORE, LGAP=-1e-6), 'T1_LGAP'), (dict(CORE, KMIN=0.0), 'T1_KMIN'), (dict(CORE, SAT=0.05), 'T1_SAT'), (dict(CORE, HYST=0.05), 'T1_HYST'), (less('BS'), 'T1_BS')]
-        with ThreadPoolExecutor(4) as ex:
-            bad_res = list(ex.map(lambda p: (p[1], self.gmk(self.files(NET, fmap(p[0])), 'emit', '--config', 'MAIN=', '--name', 'c', '--outdir', 'o')), bad))
-            ok_fut = ex.submit(lambda: self.gmk(self.files(NET, fmap(less('LGAP', 'KMIN'))), 'emit', '--config', 'MAIN=', '--name', 'c', '--outdir', 'o'))
-        for want, r in bad_res:
-            self.assertNotEqual(r.returncode, 0, want); self.assertIn('FAIL', r.stdout + r.stderr); self.assertIn(want, r.stdout + r.stderr); self.assertNotIn('Traceback', r.stderr)
-        self.assertEqual(ok_fut.result().returncode, 0)       # an ungapped core, default minor loops
+        for core, want in ((less('BR'), 'T1_BR'), (less('AREA', 'TURNS'), 'T1_AREA'), (dict(CORE, BR=0.8), 'T1_BR'), (dict(CORE, HC=0.0), 'T1_HC'), (dict(CORE, LGAP=-1e-6), 'T1_LGAP'), (dict(CORE, KMIN=0.0), 'T1_KMIN'), (dict(CORE, SAT=0.05), 'T1_SAT'), (dict(CORE, HYST=0.05), 'T1_HYST'), (less('BS'), 'T1_BS')):
+            r = self.gmk(self.files(NET, fmap(core)), 'emit', '--config', 'MAIN=', '--name', 'c', '--outdir', 'o'); self.assertNotEqual(r.returncode, 0, want); self.assertIn('FAIL', r.stdout + r.stderr); self.assertIn(want, r.stdout + r.stderr); self.assertNotIn('Traceback', r.stderr)
+        self.assertEqual(self.gmk(self.files(NET, fmap(less('LGAP', 'KMIN'))), 'emit', '--config', 'MAIN=', '--name', 'c', '--outdir', 'o').returncode, 0)       # an ungapped core, default minor loops
 
     def test_rpar_loads_the_winding(self):
         fs = 96000; u = 1e-3 * np.sin(2 * np.pi * 5000 * np.arange(9600) / fs); out = []

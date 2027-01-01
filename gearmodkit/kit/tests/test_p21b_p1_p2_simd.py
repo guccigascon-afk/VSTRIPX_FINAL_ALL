@@ -4,7 +4,6 @@
 
 Uses Python stdlib unittest only (no pytest).
 """
-from concurrent.futures import ThreadPoolExecutor
 import math
 import os
 import re
@@ -303,18 +302,13 @@ class TestP21bP1P2Simd(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    @classmethod
-    def _compile_static(cls, name, extra_flags):
-        exe = os.path.join(cls.tmp, name)
-        cmd = [CC, "-std=c++17", "-Wall", "-Wextra", "-Werror",
-               f"-I{os.path.dirname(BUNDLE)}"] + extra_flags + [cls.src, "-o", exe, "-lm"]
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise AssertionError(f"compile failed ({name}):\n{proc.stderr}")
-        return exe
-
     def _compile(self, name, extra_flags):
-        return self._compile_static(name, extra_flags)
+        exe = os.path.join(self.tmp, name)
+        cmd = [CC, "-std=c++17", "-Wall", "-Wextra", "-Werror",
+               f"-I{os.path.dirname(BUNDLE)}"] + extra_flags + [self.src, "-o", exe, "-lm"]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, f"compile failed ({name}):\n{proc.stderr}")
+        return exe
 
     def _ensure_builds(self):
         if hasattr(self.__class__, "_builds"):
@@ -326,9 +320,7 @@ class TestP21bP1P2Simd(unittest.TestCase):
             ("p1_ref", ["-O2", "-DGMK_KMT_OFF"]),
             ("p2_ref", ["-O2", "-DGMK_KMT_OFF", "-DGMK_DK_LIBM_REF"]),
         ]
-        with ThreadPoolExecutor(max_workers=4) as ex:
-            futs = {name: ex.submit(self._compile_static, name, flags) for name, flags in specs}
-            self.__class__._builds = {name: fut.result() for name, fut in futs.items()}
+        self.__class__._builds = {name: self._compile(name, flags) for name, flags in specs}
         return self.__class__._builds
 
     def _run(self, exe, mode, out_name):
@@ -388,13 +380,9 @@ class TestP21bP1P2Simd(unittest.TestCase):
         if not self.has_avx2:
             self.skipTest("host lacks AVX2+FMA")
         builds = self._ensure_builds()
-        with ThreadPoolExecutor(max_workers=3) as ex:
-            f_avx = ex.submit(self._run, builds["avx"], "p1", "p1_avx.bin")
-            f_ref = ex.submit(self._run, builds["p1_ref"], "p1", "p1_ref.bin")
-            f_san = ex.submit(self._run, builds["san"], "p1", "p1_san.bin")
-            y_avx, fails_avx, _ = f_avx.result()
-            y_ref, fails_ref, _ = f_ref.result()
-            y_san, fails_san, _ = f_san.result()
+        y_avx, fails_avx, _ = self._run(builds["avx"], "p1", "p1_avx.bin")
+        y_ref, fails_ref, _ = self._run(builds["p1_ref"], "p1", "p1_ref.bin")
+        y_san, fails_san, _ = self._run(builds["san"], "p1", "p1_san.bin")
 
         nvs = [11, 13, 14, 15, 16]
         n = 1024
@@ -415,13 +403,9 @@ class TestP21bP1P2Simd(unittest.TestCase):
         if not self.has_avx2:
             self.skipTest("host lacks AVX2+FMA")
         builds = self._ensure_builds()
-        with ThreadPoolExecutor(max_workers=3) as ex:
-            f_avx = ex.submit(self._run, builds["avx"], "p2", "p2_avx.bin")
-            f_ref = ex.submit(self._run, builds["p2_ref"], "p2", "p2_ref.bin")
-            f_san = ex.submit(self._run, builds["san"], "p2", "p2_san.bin")
-            y_avx, fails_avx, _ = f_avx.result()
-            y_ref, fails_ref, _ = f_ref.result()
-            y_san, fails_san, _ = f_san.result()
+        y_avx, fails_avx, _ = self._run(builds["avx"], "p2", "p2_avx.bin")
+        y_ref, fails_ref, _ = self._run(builds["p2_ref"], "p2", "p2_ref.bin")
+        y_san, fails_san, _ = self._run(builds["san"], "p2", "p2_san.bin")
 
         cases = ["p2_mixed", "p2_bjt5", "p2_bjt8"]
         n = 1024
