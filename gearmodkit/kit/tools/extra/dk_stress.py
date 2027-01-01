@@ -466,13 +466,12 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
 
         lanes: dict[str, Any] = {}
+        lanes["release"] = _run_release_lane(
+            kind, compiler, harness_cpp, header_path, ns, model_name, work,
+            args.sr, args.skip_bench, args.bench_samples, args.opt,
+        )
         if args.sanitizers:
-            with ThreadPoolExecutor(max_workers=3) as pool:
-                fut_rel = pool.submit(
-                    _run_release_lane,
-                    kind, compiler, harness_cpp, header_path, ns, model_name, work,
-                    args.sr, args.skip_bench, args.bench_samples, args.opt,
-                )
+            with ThreadPoolExecutor(max_workers=2) as pool:
                 fut_asan = pool.submit(
                     _run_asan_ubsan_lane,
                     kind, compiler, harness_cpp, header_path, ns, model_name, work, args.sr,
@@ -481,14 +480,8 @@ def main(argv: list[str] | None = None) -> int:
                     _run_tsan_lane,
                     kind, compiler, harness_cpp, header_path, ns, model_name, work, args.sr,
                 )
-                lanes["release"] = fut_rel.result()
                 lanes["asan_ubsan"] = fut_asan.result()
                 lanes["tsan"] = fut_tsan.result()
-        else:
-            lanes["release"] = _run_release_lane(
-                kind, compiler, harness_cpp, header_path, ns, model_name, work,
-                args.sr, args.skip_bench, args.bench_samples, args.opt,
-            )
 
         overall_pass = all(bool(v.get("pass", False)) and not bool(v.get("skipped", False)) for v in lanes.values())
         report: dict[str, Any] = {
