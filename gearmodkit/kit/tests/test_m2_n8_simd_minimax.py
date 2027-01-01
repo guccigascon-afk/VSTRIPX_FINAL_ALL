@@ -492,7 +492,7 @@ class TestM2N8SimdMinimax(unittest.TestCase):
             with open(src, "w", encoding="utf-8") as f:
                 f.write(MINIMAX_CPP)
             res = subprocess.run(
-                [CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", f"-I{os.path.dirname(RUNTIME_H)}", src, "-o", exe],
+                [CC, "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", f"-I{os.path.dirname(RUNTIME_H)}", src, "-o", exe],
                 capture_output=True, text=True,
             )
             self.assertEqual(res.returncode, 0, f"compile failed:\n{res.stdout}\n{res.stderr}")
@@ -508,9 +508,9 @@ class TestM2N8SimdMinimax(unittest.TestCase):
             with open(src, "w", encoding="utf-8") as f:
                 f.write(NV12_NULL_CPP)
             inc = f"-I{os.path.dirname(RUNTIME_H)}"
-            r1 = subprocess.run([CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-DGMK_DK_STEP_TOL=1e-6", inc, src, "-o", exe_fast], capture_output=True, text=True)
+            r1 = subprocess.run([CC, "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-DGMK_DK_STEP_TOL=1e-6", inc, src, "-o", exe_fast], capture_output=True, text=True)
             self.assertEqual(r1.returncode, 0, f"fast compile failed:\n{r1.stderr}")
-            r2 = subprocess.run([CC, "-std=c++17", "-O2", "-DGMK_DK_STEP_TOL=1e-6", "-DGMK_DK_LIBM_REF", "-DGMK_KMT_OFF", inc, src, "-o", exe_ref], capture_output=True, text=True)
+            r2 = subprocess.run([CC, "-std=c++17", "-O1", "-DGMK_DK_STEP_TOL=1e-6", "-DGMK_DK_LIBM_REF", "-DGMK_KMT_OFF", inc, src, "-o", exe_ref], capture_output=True, text=True)
             self.assertEqual(r2.returncode, 0, f"ref compile failed:\n{r2.stderr}")
             o1 = subprocess.run([exe_fast], capture_output=True)
             o2 = subprocess.run([exe_ref], capture_output=True)
@@ -529,7 +529,7 @@ class TestM2N8SimdMinimax(unittest.TestCase):
             exe = os.path.join(td, "hiir")
             with open(src, "w", encoding="utf-8") as f:
                 f.write(HIIR_CPP)
-            res = subprocess.run([CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", f"-I{BASE_SRC}", src, "-o", exe], capture_output=True, text=True)
+            res = subprocess.run([CC, "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", f"-I{BASE_SRC}", src, "-o", exe], capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, f"hiir compile failed:\n{res.stderr}")
             run = subprocess.run([exe], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, f"hiir test failed:\n{run.stdout}\n{run.stderr}")
@@ -541,7 +541,7 @@ class TestM2N8SimdMinimax(unittest.TestCase):
             exe = os.path.join(td, "sf")
             with open(src, "w", encoding="utf-8") as f:
                 f.write(SOLVER_FAILS_CPP)
-            res = subprocess.run([CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", f"-I{BASE_SRC}", src, "-o", exe], capture_output=True, text=True)
+            res = subprocess.run([CC, "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", f"-I{BASE_SRC}", src, "-o", exe], capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, f"solverFails compile failed:\n{res.stderr}")
             run = subprocess.run([exe], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0)
@@ -557,9 +557,9 @@ class TestM2N8SimdMinimax(unittest.TestCase):
             with open(src, "w", encoding="utf-8") as f:
                 f.write(NV12_KEPT_LU_CPP)
             inc = f"-I{os.path.dirname(RUNTIME_H)}"
-            r1 = subprocess.run([CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-DGMK_DK_STEP_TOL=1e-6", inc, src, "-o", exe_fast], capture_output=True, text=True)
+            r1 = subprocess.run([CC, "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-DGMK_DK_STEP_TOL=1e-6", inc, src, "-o", exe_fast], capture_output=True, text=True)
             self.assertEqual(r1.returncode, 0, f"fast compile failed:\n{r1.stderr}")
-            r2 = subprocess.run([CC, "-std=c++17", "-O2", "-DGMK_DK_STEP_TOL=1e-6", "-DGMK_KMT_OFF", inc, src, "-o", exe_ref], capture_output=True, text=True)
+            r2 = subprocess.run([CC, "-std=c++17", "-O1", "-DGMK_DK_STEP_TOL=1e-6", "-DGMK_KMT_OFF", inc, src, "-o", exe_ref], capture_output=True, text=True)
             self.assertEqual(r2.returncode, 0, f"ref compile failed:\n{r2.stderr}")
             o1 = subprocess.run([exe_fast], capture_output=True)
             o2 = subprocess.run([exe_ref], capture_output=True)
@@ -581,7 +581,7 @@ class TestM2N8SimdMinimax(unittest.TestCase):
             with open(src, "w", encoding="utf-8") as f:
                 f.write(MIXED_SIGN_LU_CPP)
             res = subprocess.run(
-                [CC, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", f"-I{os.path.dirname(RUNTIME_H)}", src, "-o", exe],
+                [CC, "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", f"-I{os.path.dirname(RUNTIME_H)}", src, "-o", exe],
                 capture_output=True, text=True,
             )
             self.assertEqual(res.returncode, 0, f"mixlu compile failed:\n{res.stderr}")

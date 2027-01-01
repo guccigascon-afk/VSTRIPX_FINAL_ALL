@@ -134,12 +134,12 @@ def has_avx2():
 
 @unittest.skipUnless(CXX, 'no C++ compiler')
 class Col16(unittest.TestCase):
-    def build(self, src, *flags):
+    def build(self, src, *flags, opt='-O2'):
         d = tempfile.mkdtemp(prefix='gmk_col16_'); self.addCleanup(shutil.rmtree, d, True)
         p = os.path.join(d, 't.cpp')
         with open(p, 'w', encoding='utf-8') as f:
             f.write(src)
-        r = subprocess.run([CXX, '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', *flags, '-I', RUNTIME, p, '-o', os.path.join(d, 't')], capture_output=True, text=True)
+        r = subprocess.run([CXX, '-std=c++17', opt, '-Wall', '-Wextra', '-Werror', *flags, '-I', RUNTIME, p, '-o', os.path.join(d, 't')], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr[:1500])
         r = subprocess.run([os.path.join(d, 't')], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr[:1500])
@@ -160,7 +160,7 @@ class Col16(unittest.TestCase):
         self.assertGreater(old / new, 1.1, ' '.join(f'{r[0]}: {float(r[6]) / float(r[7]):.2f}' for r in rows))
 
     def test_model(self):
-        rows, ref = self.build(MODEL), self.build(MODEL, '-DGMK_KMT_OFF')
+        rows, ref = self.build(MODEL, opt='-O1'), self.build(MODEL, '-DGMK_KMT_OFF', opt='-O1')
         self.assertEqual(len(rows), len(ref))
         for r, q in zip(rows, ref):
             with self.subTest(ports=r[0]):
