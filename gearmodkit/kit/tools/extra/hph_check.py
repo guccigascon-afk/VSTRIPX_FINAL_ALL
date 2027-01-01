@@ -8,12 +8,23 @@ hph_heap.c (needs gcc) counts the calls per thread; the gate judges `same thread
 import os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 
+_LAST_HEAP_ERR = ''
+
 def build_heap_counter(folder):
-    """hph_heap.c -> hph_heap.so in `folder` (LD_PRELOAD library). False: not Linux, or no compiler."""
+    """hph_heap.c -> hph_heap.so in `folder` (LD_PRELOAD library). False: not Linux, no compiler, or compile failure."""
+    global _LAST_HEAP_ERR
+    _LAST_HEAP_ERR = ''
     cc = shutil.which('gcc') or shutil.which('cc') or shutil.which('clang')
     if not sys.platform.startswith('linux') or not cc: return False
-    r = subprocess.run([cc, '-O1', '-shared', '-fPIC', '-o', 'hph_heap.so', os.path.join(HERE, 'hph_heap.c'), '-ldl'], cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
-    if r.returncode: print('WARN hph_heap.c did not compile: ' + r.stderr.strip()[-300:], file=sys.stderr)
+    try:
+        r = subprocess.run([cc, '-O1', '-shared', '-fPIC', '-o', 'hph_heap.so', os.path.join(HERE, 'hph_heap.c'), '-ldl'], cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
+    except (OSError, subprocess.SubprocessError) as e:
+        _LAST_HEAP_ERR = str(e).strip()[-300:] or type(e).__name__
+        print('WARN hph_heap.c did not compile: ' + _LAST_HEAP_ERR, file=sys.stderr)
+        return False
+    if r.returncode:
+        _LAST_HEAP_ERR = (r.stderr.strip() or f'rc={r.returncode}')[-300:]
+        print('WARN hph_heap.c did not compile: ' + _LAST_HEAP_ERR, file=sys.stderr)
     return r.returncode == 0
 
 def older_than_source(plugin, root):
@@ -47,10 +58,16 @@ def main(a):
     exe = os.path.abspath(os.environ['HPH']) if os.environ.get('HPH') else shutil.which('hph')
     if not exe or not os.path.isfile(exe) or not os.access(exe, os.X_OK):
         print('NOT RUN: no runnable hph (PATH, or HPH=<file>): github.com/cyrillsemenov/headless-plugin-host/releases v0.2.0', file=sys.stderr); return 3
+    global _LAST_HEAP_ERR
     errs = []
     with tempfile.TemporaryDirectory(prefix='gmk_hph_') as td:
         env = {**os.environ, 'GMK_HPH_HEAP': os.path.join(td, 'heap.txt')}
-        if build_heap_counter(td): env['LD_PRELOAD'] = './hph_heap.so'                    # relative: ld.so splits the list on spaces and colons
+        _LAST_HEAP_ERR = ''
+        if build_heap_counter(td):
+            env['LD_PRELOAD'] = './hph_heap.so'                                           # relative: ld.so splits the list on spaces and colons
+        elif _LAST_HEAP_ERR:
+            print(f'FAIL hph_heap.c did not compile: {_LAST_HEAP_ERR}', file=sys.stderr)
+            return 1
         try:
             r = subprocess.run([exe, 'validate', plugin], cwd=td, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=limit); rc, out = r.returncode, r.stdout
             if rc not in (0, 1) or not out.strip(): errs.append(f'hph ended with rc {rc}: {" ".join(r.stderr.split())[-300:]}')
