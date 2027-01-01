@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-01T10:47Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `f4dc896d4d5bcc618386b2f66e226d3252655f80` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-01T11:33Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `72e7831f0c817d1a6967f736c2e488e8394bd69f` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -179,6 +179,7 @@
 | `#269` | `549c2608` | perf(tests): cut 6 redundant C++ builds & -O1 non-bench in test_w6_usedamp_newton.py (-43%, 0% MANIFEST) | Auto-synced on merge |
 | `#270` | `dd66c88d` | kit(A9-TEMPLATES): harden VDL CMake JUCE 8.0.12, hph_heap atomics, hph_check fail-closed, dk_stress solo release | Auto-synced on merge |
 | `#271` | `f4dc896d` | perf(tests): use -O1 on non-bench C++ builds in test_m2_n8_simd_minimax & test_avx2_col16 | Auto-synced on merge |
+| `#267` | `72e7831f` | fix(gmk/gate/approvals): harden ACCEPT path scoping, fenced Block handling & external approval lookup | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
