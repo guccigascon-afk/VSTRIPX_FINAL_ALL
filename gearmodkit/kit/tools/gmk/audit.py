@@ -110,8 +110,7 @@ def cmd_audit_diff(a):
     opt = {'--board': None, '--models': None, '--map': '', '--set': '', '--close': '', '--gnd': '0V,GND',
            '--in': None, '--out': None, '--levels': '0', '--f': '1000', '--ppc': '512', '--per': '15',
            '--ana': '4', '--fr-f': '20:20000:24', '--load': ''}
-    for k in opt:
-        if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
+    take_opts(a, opt)
     if len(a) != 1 or not opt['--in'] or not opt['--out']: usage_exit(cmd_audit_diff.__doc__)
     net = a[0]; bad = 0; gap = []; lib_m = None
     td = tempfile.mkdtemp(prefix='gmk_diff_')
@@ -335,10 +334,14 @@ def cmd_curve_check(a):
         if is_proj:
             args.extend(['--out', os.path.join('evidence', f'curve_{args[pos[1]].upper()}.txt')])
     r = run_cmd([sys.executable, os.path.join(HERE, 'fit_curve.py'), 'verify', *args], default_timeout=180.0, capture_output=False, cwd=root)
-    if r.returncode == 0 and '--out' in args and args[args.index('--out') + 1] != '-':
-        ev = os.path.join(root, args[args.index('--out') + 1])                  # `freeze` runs this line again in the Project
-        body = '# cmd: gmk.py curve-check ' + ' '.join(shlex.quote(x.replace('\\', '/')) for x in args if x != '--json') + '\n' + read_text(ev)
-        with open(ev, 'w', encoding='utf-8') as fh: fh.write(body)
+    if r.returncode == 0 and '--out' in args:
+        oi = args.index('--out')
+        if oi + 1 < len(args) and args[oi + 1] != '-':
+            ev = os.path.join(root, args[oi + 1])
+            try:
+                body = '# cmd: gmk.py curve-check ' + ' '.join(shlex.quote(x.replace('\\', '/')) for x in args if x != '--json') + '\n' + read_text(ev)
+                with open(ev, 'w', encoding='utf-8') as fh: fh.write(body)
+            except OSError as e: fail(f'curve-check: cannot update {ev}: {e}')
     sys.exit(r.returncode)
 
 
@@ -349,10 +352,14 @@ def dk_circuit_mismatch(dsp_dir, opt):
     -> text of the first mismatch, or None (no header with the line = nothing to compare)."""
     import glob, re
     for h in sorted(glob.glob(os.path.join(glob.escape(dsp_dir), '**', '*_dk.h'), recursive=True)):
-        with open(h, encoding='utf8', errors='replace') as _f:
-            t_ = _f.read(); m = re.search(r'(?m)^// gmk dk circuit \| rs (\S+) \| load (\S+)', t_)
+        try:
+            with open(h, encoding='utf8', errors='replace') as _f: t_ = _f.read()
+        except OSError as e: return f'{os.path.relpath(h, dsp_dir)}: unreadable ({e})'
+        m = re.search(r'(?m)^// gmk dk circuit \| rs (\S+) \| load (\S+)', t_)
         if not m: continue
-        rs_h, ld_h = float(m.group(1)), ('' if m.group(2) == '-' else m.group(2))
+        try: rs_h = float(m.group(1))
+        except ValueError: return f'{os.path.relpath(h, dsp_dir)}: bad rs {m.group(1)!r}'
+        ld_h = '' if m.group(2) == '-' else m.group(2)
         if not abs(rs_h - float(opt['--rs'] or 0)) <= 1e-9 or ld_h != (opt['--load'] or ''):
             return f'{os.path.relpath(h, dsp_dir)} emitted with --rs {rs_h:g} --load {ld_h or "-"}, Oracle --rs {float(opt["--rs"] or 0):g} --load {opt["--load"] or "-"}'
         a_ = re.search(r'(?m)^// gmk dk args .*?--temp (\S+)', t_); c_h, c_o = (temperature({'--temp': x}) for x in (a_ and a_[1], opt.get('--temp')))
@@ -364,12 +371,11 @@ ORACLE_OS = 16                              # N7: audit-4b reference matches osp
 def bridge_vfs(dsp_dir):
     """(V/FS in, V/FS out) written by `dk bridge --vfs-in/--vfs-out` into source/CompModel.h; (1, 1) for any other product."""
     p = os.path.join(dsp_dir, 'source', 'CompModel.h')
-    if os.path.isfile(p):
+    try:
         with open(p, encoding='utf8', errors='replace') as _f:
             m = re.search(r'kVfsIn = ([-+0-9.e]+), kVfsOut = ([-+0-9.e]+)', _f.read())
-    else:
-        m = None
-    return (float(m.group(1)), float(m.group(2))) if m else (1.0, 1.0)
+        return (float(m.group(1)), float(m.group(2))) if m else (1.0, 1.0)
+    except (OSError, ValueError): return (1.0, 1.0)
 
 def pots_not_set(net, board, sets, controls=()):
     """-> refs of user pots (type POT, and a RHEOSTAT that is one of the `controls` of the product; trimmers are factory settings) with no position in --set."""
@@ -401,11 +407,9 @@ def params_json(text):
 def product_controls(dsp_dir):
     """(control ids, config names) of a `dk bridge` product, from source/Params.h; ([], []) for any other product."""
     p = os.path.join(dsp_dir, 'source', 'Params.h')
-    if os.path.isfile(p):
-        with open(p, encoding='utf8', errors='replace') as _f:
-            t = _f.read()
-    else:
-        t = ''
+    try:
+        with open(p, encoding='utf8', errors='replace') as _f: t = _f.read()
+    except OSError: return ([], [])
     return tuple(re.findall(r'"([^"]*)"', m.group(1)) if m and 'GMK dk bridge' in t else [] for m in (re.search(k + r'\[\]=\{([^}]*)\}', t) for k in ('kId', 'kConfigNames')))
 
 
