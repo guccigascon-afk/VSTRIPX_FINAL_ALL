@@ -153,7 +153,7 @@
         alignas(32) double p[16], a[32];
         vecPre(PUT, PuP, PdcP, SUT, SuP, SdcP, s.data(), u, ns, p, a);
         for (int q = 0; q < nv; ++q) pin[size_t(q)] = p[q];
-        solveNonlinearStep();
+        if (!solveNonlinearStep()) { refuse(); return 0.0; }
         if (vecPost(SNT, cur.data(), nv, ns, a) && std::fabs(a[ns]) < 1e6) { std::copy_n(a, ns, s.data()); advanceDevices(); refusedRun = 0; return a[ns]; }
         refuse(); return 0.0;
     }
