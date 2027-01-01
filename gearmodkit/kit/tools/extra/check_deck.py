@@ -338,7 +338,7 @@ def main(argv=None):
     lib_path = None
     if '--lib' in a:
         i = a.index('--lib')
-        if i + 1 >= len(a):
+        if i + 1 >= len(a) or not a[i + 1].strip() or a[i + 1].startswith('-'):
             print('FAIL --lib requires a file path', file=sys.stderr)
             return 2
         lib_path = a[i + 1]
@@ -353,7 +353,11 @@ def main(argv=None):
     if lib_path and not os.path.isfile(lib_path):
         print(f'FAIL lib not found: {lib_path}', file=sys.stderr)
         return 2
-    errors = check_deck_file(deck_path, lib_path)
+    try:
+        errors = check_deck_file(deck_path, lib_path)
+    except OSError as e:
+        print(f'FAIL cannot read input file: {e}', file=sys.stderr)
+        return 1
     if errors:
         for e in errors:
             print(f'FAIL {e}', file=sys.stderr)
