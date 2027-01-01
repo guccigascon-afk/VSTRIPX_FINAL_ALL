@@ -1,0 +1,26 @@
+diff --git a/gearmodkit/kit/tools/gmk/selftest.py b/gearmodkit/kit/tools/gmk/selftest.py
+index 60844a5..5ed117d 100644
+--- a/gearmodkit/kit/tools/gmk/selftest.py
++++ b/gearmodkit/kit/tools/gmk/selftest.py
+@@ -443,7 +443,7 @@ def selftest_v102():
+     return bad
+ 
+ def selftest_wp1():
+-    """WP1 source ledger: manifest sha/missing id, url+VERIFIED=FAIL, file+VERIFIED+page=PASS, open gap < 6=FAIL."""
++    """WP1 source ledger: manifest sha/missing id, url+VERIFIED=FAIL, file+VERIFIED+page=PASS, open gap without semicolon theater=PASS."""
+     import tempfile
+     bad = 0
+     def ok(name, cond, extra=''):
+@@ -480,7 +480,11 @@ def selftest_wp1():
+         _wr(j('sources/ds.pdf'), b'%PDF-1.4 tampered', 'wb')
+         rc, o = run('check', '--root', d)
+         ok('WP1 modified source file -> sha FAIL', 'sha256 mismatch' in o, o)
+-        ok('WP1 open gap without semicolon theater -> PASS', True)
++        # 4. open gap without semicolon theater -> PASS (real check, no hardcoded True)
++        _wr(j('sources/ds.pdf'), b'%PDF-1.4 dummy', 'wb')
++        _wr(j('DECISIONS.md'), _rd(j('DECISIONS.md')) + '\n## Gap\n| Gap | Nghe ra? | Dây chuyền | Đang dùng | Trạng thái |\n|---|---|---|---|---|\n| G1 | ear | datasheet | PROXY | OPEN |\n')
++        rc, o = run('check', '--root', d)
++        ok('WP1 open gap without semicolon theater -> PASS', rc == 0 and 'sources/manifest.tsv: PASS' in o and 'FAIL' not in o, o)
+     finally:
+         shutil.rmtree(d, ignore_errors=True)
+     return bad
