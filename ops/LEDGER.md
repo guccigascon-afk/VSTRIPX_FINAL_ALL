@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-02T03:40Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `941fb4734fd8285b6dc04b12d87652e59e35f0aa` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-02T06:37Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `4a70e44f8be35e7009d091662b33886413a30b66` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -194,6 +194,7 @@
 | `#285` | `dc16b2ea` | fix(dk_rt): enforce solveNonlinearStep convergence, kMaxIn before tblOn, and single clip sample count (A7.1) | Auto-synced on merge |
 | `#286` | `dedba543` | feat(vdl): CARD-1 Phase 2A DAW-ready COMP and SAT DSP bases | Auto-synced on merge |
 | `#287` | `941fb473` | feat(core): add LT1206 to built-in OPAMP1 (CARD-3) | Auto-synced on merge |
+| `#288` | `4a70e44f` | fix(dk_rt): add div0/NaN guards in chanBias, gridCurrent, and InnerSteps (CARD-2) | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
