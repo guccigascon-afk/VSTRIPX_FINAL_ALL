@@ -1,7 +1,7 @@
 # V Doan GMK — Verified Ledger
 
-- **Synced At:** `2027-01-02T03:39Z`
-- **HEAD (`feat/v1-kit-and-vstripx`):** `dc16b2ea7bafa953e12686998015288977e34516` (`VERSION 0.16.32`)
+- **Synced At:** `2027-01-02T03:40Z`
+- **HEAD (`feat/v1-kit-and-vstripx`):** `dedba54389835af1a90969cfe4dfd2ff3a7c0fca` (`VERSION 0.16.32`)
 - **Mode:** `100% NO-CLAUDE AUTONOMOUS` (`FULL OPERATION: ON`)
 - **Product Repo:** `gmk-gears` @ `75a4f62` (**FROZEN** until `T8`)
 - **Full 45-Row Zero-Drop Ledger:** `ops/ZERO_DROP_MASTER_LEDGER.md`
@@ -192,6 +192,7 @@
 | `#284` | `aeddcd42` | fix(gmk/audit): harden audit-diff/curve-check CLI and header helpers (A9-CORE-B9) | Auto-synced on merge |
 | `#283` | `23e6f88a` | fix(kit): replace WP1 open-gap selftest no-op with real gmk check assertion (WP1-SELFTEST-OPEN-GAP) | Auto-synced on merge |
 | `#285` | `dc16b2ea` | fix(dk_rt): enforce solveNonlinearStep convergence, kMaxIn before tblOn, and single clip sample count (A7.1) | Auto-synced on merge |
+| `#286` | `dedba543` | feat(vdl): CARD-1 Phase 2A DAW-ready COMP and SAT DSP bases | Auto-synced on merge |
 
 ## 2. Open & Recently Closed PRs
 - **Open Active:**
