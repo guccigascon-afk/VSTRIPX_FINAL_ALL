@@ -41,6 +41,7 @@ EXCLUDE_PREFIXES = (
     "_RECOVERY/",
     "evidence/",
     "refs/",        # research archive: no shipped tool reads it
+    "rd/",          # internal R&D scratchpad: excluded from slim release
     "kit/tests/",   # selftest runs in the full kit
     "kit/templates/dk_rt/",   # sources of kit/templates/gmk_dk_runtime.h: the tools read only that bundle
     "dist/",
