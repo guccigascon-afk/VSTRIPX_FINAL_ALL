@@ -31,28 +31,11 @@ bool CompProcessor::isBusesLayoutSupported(const BusesLayout& l) const{
  const auto s=l.getChannelSet(true,1);return s.isDisabled()||s==juce::AudioChannelSet::mono()||s==juce::AudioChannelSet::stereo();
 #endif
 }
-static constexpr int kStateVersion = 1;
 // RT_BEGIN
 void CompProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&){
  juce::ScopedNoDenormals guard;
- if(auto* ph=getPlayHead()){
-  if(const auto pos=ph->getPosition()){
-   const bool isPlaying=pos->getIsPlaying();
-   const auto timeSamples=pos->getTimeInSamples();
-   bool needReset=(isPlaying!=wasPlaying_);
-   if(isPlaying&&timeSamples){
-    if(hasExpectedSamplePos_&&*timeSamples!=expectedSamplePos_)needReset=true;
-    expectedSamplePos_=*timeSamples+b.getNumSamples();
-    hasExpectedSamplePos_=true;
-   }else{
-    hasExpectedSamplePos_=false;
-   }
-   if(needReset)engine.reset();
-   wasPlaying_=isPlaying;
-  }
- }
- float values[vdl_comp::kParamCount];
- for(int i=0;i<vdl_comp::kParamCount;++i)values[i]=param[i]->load(std::memory_order_relaxed);
+ if(auto* ph=getPlayHead()){if(const auto pos=ph->getPosition()){const bool isPlaying=pos->getIsPlaying();const auto timeSamples=pos->getTimeInSamples();bool needReset=(isPlaying!=wasPlaying_);if(isPlaying&&timeSamples){if(hasExpectedSamplePos_&&*timeSamples!=expectedSamplePos_)needReset=true;expectedSamplePos_=*timeSamples+b.getNumSamples();hasExpectedSamplePos_=true;}else hasExpectedSamplePos_=false;if(needReset)engine.reset();wasPlaying_=isPlaying;}}
+ float values[vdl_comp::kParamCount];for(int i=0;i<vdl_comp::kParamCount;++i)values[i]=param[i]->load(std::memory_order_relaxed);
  const bool bypassOn=bypass->load(std::memory_order_relaxed)>.5f;
 #if defined(GMK_DK_BRIDGE) && !defined(GMK_DK_BRIDGE_SC)
  engine.process(b.getArrayOfWritePointers(),getMainBusNumInputChannels(),b.getNumSamples(),values,bypassOn,nullptr,0);
@@ -63,6 +46,7 @@ void CompProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&){
 #endif
 }
 // RT_END
+static constexpr int kStateVersion = 1;
 void CompProcessor::getStateInformation(juce::MemoryBlock& dest){auto x=state.copyState().createXml();if(x){x->setAttribute("stateVersion",kStateVersion);copyXmlToBinary(*x,dest);}}
 void CompProcessor::setStateInformation(const void* d,int n){if(!d||n<=0)return;auto x=getXmlFromBinary(d,n);if(!x||!x->hasTagName(state.state.getType()))return;const int ver=x->getIntAttribute("stateVersion",0);if(ver<0||ver>kStateVersion)return;state.replaceState(juce::ValueTree::fromXml(*x));}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new CompProcessor();}
