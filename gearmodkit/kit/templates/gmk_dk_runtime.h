@@ -4311,8 +4311,7 @@ private:
         for (int b = 0; b < nb; ++b) {
             Model& S = blkSub[size_t(b)]; const int o = blkAt[size_t(b)], m = S.nv; const long f0 = S.fails, i0 = S.iters;
             for (int q = 0; q < m; ++q) S.pin[size_t(q)] = rem[o + q];
-            S.solvePorts();
-            if (S.fails != f0) return false;
+            if (!S.solvePorts() || S.fails != f0) return false;
             itMax = std::max(itMax, S.iters - i0);
             for (int l = 0; l < m; ++l) { const double x = S.cur[size_t(l)]; const double* __restrict k = &blkK[size_t((o + l) * n)]; for (int q = o + m; q < n; ++q) rem[q] -= k[q] * x; }
         }
