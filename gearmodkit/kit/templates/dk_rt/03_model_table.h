@@ -861,6 +861,7 @@
     }
 
     inline void tblProcessStereo(Model& R, double uL, double uR, double& yL, double& yR) noexcept {
+        if (!(std::fabs(uL) < kMaxIn && std::fabs(uR) < kMaxIn)) { yL = tblProcess(uL); yR = R.tblProcess(uR); return; }
 #if defined(GMK_X64_AVX2)
         const int N = tblN, k = tblK, r = tblR, n1 = tblN1, nss = ns;
         double* __restrict xL = tblSbuf[tblCur];
