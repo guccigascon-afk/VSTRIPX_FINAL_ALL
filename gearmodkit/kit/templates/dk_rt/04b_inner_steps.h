@@ -21,7 +21,8 @@ public:
     void prepare(const Config& cfg, double sampleRate, const double* potx = nullptr) {
         n = steps < 0 ? 0 : steps > kMaxSteps ? kMaxSteps : steps;
         leaf.clear();
-        model.prepare(cfg, n ? sampleRate * n / kGamma : sampleRate, potx);
+        const double sr = (std::isfinite(sampleRate) && sampleRate > 0.0) ? sampleRate : 48000.0;
+        model.prepare(cfg, n ? sr * n / kGamma : sr, potx);
         if (n == 0) return;
         model.setTable(false);
         if (model.hasChain) for (auto& st : model.subStages) addLeaf(st); else addLeaf(model);
@@ -33,16 +34,25 @@ public:
                 const double d = (k - (kHalf - 1)) - at[i], a = d / kHalf, x = 3.14159265358979323846 * d;
                 tap[i][k] = (std::fabs(a) < 1.0 ? bessel0(7.0 * std::sqrt(1.0 - a * a)) : 0.0) * (std::fabs(d) < 1e-12 ? 1.0 : std::sin(x) / x); sum += tap[i][k];
             }
-            for (int k = 0; k < kTaps; ++k) tap[i][k] /= sum;
+            if (std::isfinite(sum) && std::fabs(sum) > 1e-30) {
+                for (int k = 0; k < kTaps; ++k) tap[i][k] /= sum;
+            } else {
+                for (int k = 0; k < kTaps; ++k) tap[i][k] = (k == kHalf - 1) ? 1.0 : 0.0;
+            }
         }
         for (int i = 0; i < P; ++i) {
             const double a = at[i], b = at[i + 1], h = b - a, l = h * (2 * a + b) / 6, r = h * (a + 2 * b) / 6;
             w1[i] += l; w1[i + 1] += r; w0[i] += h / 2 - l; w0[i + 1] += h / 2 - r;
         }
-        const double wHi = 2 * 3.14159265358979323846 * std::min(20000.0 / sampleRate, 0.25), wLo = 0.7 * wHi;       // the taps are exact at 0, 0.7 and 1 x this
+        const double wHi = 2 * 3.14159265358979323846 * std::min(20000.0 / sr, 0.25), wLo = 0.7 * wHi;       // the taps are exact at 0, 0.7 and 1 x this
         const double a = 2 * (std::cos(wLo) - 1), b = 2 * (std::cos(2 * wLo) - 1), c = 2 * (std::cos(wHi) - 1), d = 2 * (std::cos(2 * wHi) - 1);
-        const double p = 1 / meanGain(wLo) - 1, q = 1 / meanGain(wHi) - 1, det = a * d - b * c;
-        f1 = (p * d - b * q) / det; f2 = (a * q - c * p) / det; f0 = 1 - 2 * f1 - 2 * f2;
+        const double gLo = meanGain(wLo), gHi = meanGain(wHi), det = a * d - b * c;
+        if (std::isfinite(gLo) && std::isfinite(gHi) && std::fabs(gLo) > 1e-12 && std::fabs(gHi) > 1e-12 && std::isfinite(det) && std::fabs(det) > 1e-15) {
+            const double p = 1.0 / gLo - 1.0, q = 1.0 / gHi - 1.0;
+            f1 = (p * d - b * q) / det; f2 = (a * q - c * p) / det; f0 = 1.0 - 2.0 * f1 - 2.0 * f2;
+        } else {
+            f0 = 1.0; f1 = 0.0; f2 = 0.0;
+        }
         resetStatesToDC();
     }
     int latency() const noexcept { return n ? kHalf + 2 : 0; }
