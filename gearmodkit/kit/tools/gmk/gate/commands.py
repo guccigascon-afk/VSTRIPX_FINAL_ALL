@@ -781,7 +781,7 @@ def cmd_manifest(a):
         canon_h = sha(canon) if os.path.isfile(canon) else None
         canon_real = os.path.realpath(canon)
         repo_root = os.path.abspath(scan_root) if scan_root is not None else os.path.dirname(os.path.dirname(KIT))
-        skip_default = ('.git', '__pycache__', '.gmk_bak', 'node_modules', 'build')
+        skip_default = ('.git', '__pycache__', '.gmk_bak', 'node_modules', 'build', 'evidence')
         for dp, dn, fn in os.walk(repo_root):
             kept = []
             for d in sorted(dn):

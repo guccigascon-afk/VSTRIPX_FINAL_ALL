@@ -2703,6 +2703,7 @@ public:
     double processSample(double u) noexcept { return process(u); }
 
     double process(double u) noexcept {
+        if (!(std::fabs(u) < kMaxIn)) { ++samples; ++fails; return 0.0; }         // NaN, Inf or absurd: refused before the table/solver, state and solution stay
         if (tblOn) return tblProcess(u);
         if (nv == 0 && !hasChain) {
             const double y = Du * u + Ddc + (hasEc ? Dec * ecVal : 0.0) + dot(DU.data(), s.data(), ns);
@@ -2735,7 +2736,6 @@ public:
             fails = f; iters = it; if (stepIt > maxit) maxit = stepIt; ++samples;
             return x;
         }
-        if (!(std::fabs(u) < kMaxIn)) { ++samples; ++fails; return 0.0; }         // NaN, Inf or absurd: refused before the solver, state and solution stay
         if (linReady) {
             for (int i = 0; i < ns; ++i) ds[i] = s[i] - sdc[i];
             gemv(Av.data(), nv, ns, ds.data(), gtmp.data(), hasAvx2);
@@ -2794,7 +2794,10 @@ public:
 #endif
         gemv(PU.data(), nv, ns, s.data(), gtmp.data(), hasAvx2);
         for (int q = 0; q < nv; ++q) pin[q] = Pu[q] * u + Pdc[q] + (hasEc ? Pec[q] * ecVal : 0.0) + gtmp[q];
-        solveNonlinearStep();
+        if (!solveNonlinearStep()) {
+            refuse();
+            return 0.0;
+        }
         const double y = Du * u + Ddc + (hasEc ? Dec * ecVal : 0.0) + dot(DU.data(), s.data(), ns) - dot(DN.data(), cur.data(), nv);
         gemv(SU.data(), ns, ns, s.data(), gtmp.data(), hasAvx2);
         gemv(SN.data(), ns, nv, cur.data(), gtmp2.data(), hasAvx2);
@@ -2862,6 +2865,7 @@ public:
             if (ok) { std::swap(ch.s, ch.s2); ch.advanceDevices(); ch.refusedRun = 0; }
             else { ch.refuse(); y = 0.0; }
         };
+        if (!(std::fabs(uL) < kMaxIn && std::fabs(uR) < kMaxIn)) { yL = process(uL); yR = R.process(uR); return; }      // each channel decides for itself
         if (tblOn && R.tblOn && c == R.c && tblK == R.tblK && tblR == R.tblR && tblN == R.tblN && ns == R.ns && tblN1 <= kMaxTblN1 && pot == R.pot && std::fabs(fs - R.fs) < 1e-9 && tblPotGrp == R.tblPotGrp) {
             tblProcessStereo(R, uL, uR, yL, yR); return;
         }
@@ -2894,7 +2898,6 @@ public:
             yL = xL; yR = xR;
             return;
         }
-        if (!(std::fabs(uL) < kMaxIn && std::fabs(uR) < kMaxIn)) { yL = process(uL); yR = R.process(uR); return; }      // each channel decides for itself
         if (!hasEc && !R.hasEc && tkp.on && !linReady && !R.linReady && tubeStep(R, uL, uR, yL, yR)) return;
 #if defined(GMK_X64_AVX2) || defined(GMK_ARM64_NEON)
         if (c != R.c || pot != R.pot || std::fabs(fs - R.fs) >= 1e-9 || hasChain || R.hasChain || hasEc || R.hasEc || linReady || R.linReady || nv <= 0 || nv != R.nv || ns != R.ns || ns > 32 || nv > 16) {
@@ -2904,18 +2907,19 @@ public:
         if (hasAvx2) {
 #ifdef GMK_KMT_AVX2
             stereoPinColAvx2(PUT, PuP, PdcP, s.data(), R.s.data(), uL, uR, pin.data(), R.pin.data(), nv, ns);
-            solveNonlinearStep();
-            R.solveNonlinearStep();
+            const bool okL = solveNonlinearStep();
+            const bool okR = R.solveNonlinearStep();
             stereoOutStateColAvx2(Du, Ddc, DU.data(), DN.data(), SUT, SNT, SuP, SdcP,
                                   s.data(), R.s.data(), cur.data(), R.cur.data(), uL, uR, yL, yR, s2.data(), R.s2.data(), nv, ns);
 #else
             stereoPinAvx2(PU.data(), Pu.data(), Pdc.data(), s.data(), R.s.data(), uL, uR, pin.data(), R.pin.data(), nv, ns);
-            solveNonlinearStep();
-            R.solveNonlinearStep();
+            const bool okL = solveNonlinearStep();
+            const bool okR = R.solveNonlinearStep();
             stereoOutStateAvx2(Du, Ddc, DU.data(), DN.data(), SU.data(), SN.data(), Su.data(), Sdc.data(),
                                s.data(), R.s.data(), cur.data(), R.cur.data(), uL, uR, yL, yR, s2.data(), R.s2.data(), nv, ns);
 #endif
-            commitCh(*this, yL); commitCh(R, yR);
+            if (okL) commitCh(*this, yL); else { refuse(); yL = 0.0; }
+            if (okR) commitCh(R, yR); else { R.refuse(); yR = 0.0; }
             return;
         }
         using V2 = __m128d;
@@ -2951,8 +2955,8 @@ public:
             pin[q] = tmp[0]; R.pin[q] = tmp[1];
         }
 
-        solveNonlinearStep();
-        R.solveNonlinearStep();
+        const bool okL = solveNonlinearStep();
+        const bool okR = R.solveNonlinearStep();
 
         alignas(16) V2 cp[16];
         const double* __restrict curL = cur.data();
@@ -2982,7 +2986,8 @@ public:
             alignas(16) double stmp[2]; vsto(stmp, acc);
             s2L[i] = stmp[0]; s2R[i] = stmp[1];
         }
-        commitCh(*this, yL); commitCh(R, yR);
+        if (okL) commitCh(*this, yL); else { refuse(); yL = 0.0; }
+        if (okR) commitCh(R, yR); else { R.refuse(); yR = 0.0; }
 #else
         yL = process(uL); yR = R.process(uR);
 #endif
@@ -3028,19 +3033,19 @@ private:
             y[i] = a;
         }
     }
-    inline void solveNonlinearStep() noexcept {
+    inline bool solveNonlinearStep() noexcept {
 #if GMK_PORT_BLOCKS_ON
         if (blkOn && blkGood) {
-            if (blkSolve()) return;
+            if (blkSolve()) return true;
             ++blkFallbacks; blkLive = false; luValid = false; pinOk = false;     // dense solver for this sample, from the last solution
         }
 #endif
 #ifdef GMK_VEC_NEWTON
-        if (vec.on && vecStep()) return;
+        if (vec.on && vecStep()) return true;
 #endif
-        solvePorts();
+        return solvePorts();
     }
-    void solvePorts() noexcept {
+    bool solvePorts() noexcept {
         // 0.16.25: first guess of the sample. Extrapolation of the last 3 solutions is free and exact enough on slow signals. When it is not (fast or clipped
         // signal: the estimate after one Newton step is above the tolerance), solve the last LU for the known change of the port sources instead: it costs one
         // substitution and saves 1-3 device evaluations (MP573 at 96 kHz: -42 % instructions at clip, -15 % at 15 kHz). Only the start moves, not the solution.
@@ -3064,16 +3069,17 @@ private:
         pinOk = true;
         limit(vn.data(), v.data()); std::swap(v, vn);
         curOk = false;
+        bool ok = true;
         if (!newton(pin.data(), 100, GMK_DK_NEWTON_TOL, false, kStepTol)) {
             v = vprev; luValid = false; --fails; --samples;
             if (!newton(pin.data(), 200, GMK_DK_NEWTON_TOL, true) && !sourceStep()) {
-                v = vprev; curOk = false;
+                v = vprev; curOk = false; --fails; ok = false;
             }
         }
         {
             bool vOk = true;
             for (int q = 0; q < nv; ++q) vOk &= std::isfinite(v[size_t(q)]) && std::fabs(v[size_t(q)]) < 1e5;
-            if (!vOk) { v = vprev; luValid = false; curOk = false; }
+            if (!vOk) { v = vprev; luValid = false; curOk = false; ok = false; }
         }
         double eE = 0.0, eT = 0.0;                                         // curvature x distance^2 = volts left after one Newton step from that guess
         for (int q = 0; q < nv; ++q) {
@@ -3083,6 +3089,7 @@ private:
         errEx += 0.25 * (eE + 1e-30 - errEx);                                  // + 1e-30: the average of an exact guess stays above the denormal range
         if (tang) errTan += 0.25 * (eT + 1e-30 - errTan); else errTan = 0.98 * errTan + 1e-30;      // an unused guess is tried again after a while
         if (!curOk) eval(v.data(), cur.data(), nullptr);
+        return ok;
     }
     // Device memory (core with HYST, Chan core, opto cell) is state like s: call this only where s and s2 swap, so a refused sample moves neither. A new device with memory
     // keeps it in Dev::p and steps it here; resetStatesToDC() restores all of Dev::p.
@@ -4021,6 +4028,7 @@ private:
     }
 
     inline double tblProcess(double u) noexcept {
+        if (!(std::fabs(u) < kMaxIn)) { ++samples; ++fails; return 0.0; }
         const int N = tblN, k = tblK, r = tblR, n1 = tblN1, nss = ns;
         const bool useBuf = (n1 <= kMaxTblN1);
         double* __restrict x = useBuf ? tblSbuf[tblCur] : tblS.data();
@@ -4038,7 +4046,6 @@ private:
                 for (int i = 0; i < nss; ++i) x2[i] = s[size_t(i)];
                 x2[nss + 1] = 1.0;
                 if (useBuf) tblCur ^= 1; else std::swap(tblS, tblS2);
-                ++samples;
                 return y;
             }
             const int z = std::min(std::max(int(q), 1), N - 3); const double d = q - z;
@@ -4304,8 +4311,7 @@ private:
         for (int b = 0; b < nb; ++b) {
             Model& S = blkSub[size_t(b)]; const int o = blkAt[size_t(b)], m = S.nv; const long f0 = S.fails, i0 = S.iters;
             for (int q = 0; q < m; ++q) S.pin[size_t(q)] = rem[o + q];
-            S.solvePorts();
-            if (S.fails != f0) return false;
+            if (!S.solvePorts() || S.fails != f0) return false;
             itMax = std::max(itMax, S.iters - i0);
             for (int l = 0; l < m; ++l) { const double x = S.cur[size_t(l)]; const double* __restrict k = &blkK[size_t((o + l) * n)]; for (int q = o + m; q < n; ++q) rem[q] -= k[q] * x; }
         }
@@ -4473,7 +4479,7 @@ private:
         alignas(32) double p[16], a[32];
         vecPre(PUT, PuP, PdcP, SUT, SuP, SdcP, s.data(), u, ns, p, a);
         for (int q = 0; q < nv; ++q) pin[size_t(q)] = p[q];
-        solveNonlinearStep();
+        if (!solveNonlinearStep()) { refuse(); return 0.0; }
         if (vecPost(SNT, cur.data(), nv, ns, a) && std::fabs(a[ns]) < 1e6) { std::copy_n(a, ns, s.data()); advanceDevices(); refusedRun = 0; return a[ns]; }
         refuse(); return 0.0;
     }

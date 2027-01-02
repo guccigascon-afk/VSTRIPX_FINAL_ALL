@@ -787,6 +787,7 @@
     }
 
     inline double tblProcess(double u) noexcept {
+        if (!(std::fabs(u) < kMaxIn)) { ++samples; ++fails; return 0.0; }
         const int N = tblN, k = tblK, r = tblR, n1 = tblN1, nss = ns;
         const bool useBuf = (n1 <= kMaxTblN1);
         double* __restrict x = useBuf ? tblSbuf[tblCur] : tblS.data();
@@ -804,7 +805,6 @@
                 for (int i = 0; i < nss; ++i) x2[i] = s[size_t(i)];
                 x2[nss + 1] = 1.0;
                 if (useBuf) tblCur ^= 1; else std::swap(tblS, tblS2);
-                ++samples;
                 return y;
             }
             const int z = std::min(std::max(int(q), 1), N - 3); const double d = q - z;
