@@ -2563,6 +2563,7 @@ public:
     // Off-thread only: full DC operating-point re-solve (e.g. after moving a DC bias pot during prepare).
     bool recomputeDC() {
         if (hasChain) { bool ok = true; for (auto& st : subStages) { ok &= st.recomputeDC(); dcCalls += 1; } dcok = ok; dcStale = false; return ok; }
+        if (!c) { dcok = false; dcStale = false; return false; }
         dcok = dc();
 #if GMK_PORT_BLOCKS_ON
         blkLive = false;
@@ -2575,11 +2576,13 @@ public:
 
     // Strictly RT-safe pot update: noexcept, 0 allocs, never falls back to full M x M LU rebuild().
     void setPotsRt(const double* potx) noexcept {
+        if (!potx) return;
         if (hasChain) {
             for (auto& st : subStages) if (st.c && st.c->npotgroups > 0) st.setPotsRt(potx);
             dcStale = true;
             return;
         }
+        if (!c) return;
         if (npe > kMaxSmwPots || c->npotgroups > kMaxSmwPots) { ++fails; return; }
         if (potx != pot.data()) {
             bool anyChanged = false;
@@ -2618,12 +2621,14 @@ public:
     // Pot change: uses SMW low-rank update (0 allocs, 0 full M x M LU) when an anchor covers potx.
     // Pass allowRebuild=false on the audio thread to forbid full M x M LU fallback.
     void setPots(const double* potx, bool allowRebuild = true) {
+        if (!potx) return;
         if (!allowRebuild) { setPotsRt(potx); return; }
         if (hasChain) {
             for (auto& st : subStages) if (st.c && st.c->npotgroups > 0) st.setPots(potx, allowRebuild);
             dcStale = true;
             return;
         }
+        if (!c) return;
         for (int g = 0; g < c->npotgroups; ++g) pot[size_t(g)] = potx[g];
         bool ok = false;
         if (!hasEc && nAnchors > 0) {

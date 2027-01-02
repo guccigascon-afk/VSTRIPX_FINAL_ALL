@@ -35,9 +35,10 @@ struct Rest { double l = 0, r = 0; };
 static Rest restOf(double sr, const float* p) { E e = make(sr); const int c[]{512}; V l(2048, 0), r(2048, 0); run(*e, l, r, p, c, 1); return {double(l.back()), double(r.back())}; }
 static double away(const V& v, double lo, double hi) { double m = 0; for (float x : v) { const double d = std::max(double(x) - hi, lo - double(x)); if (!(d <= m)) m = d; } return m; }
 // silence until a block stays within `floor` of the rest, at most `seconds`; -> how far the last block was from it
-static double settle(Engine& e, double sr, const float* p, double seconds, double floor) {
+static double settle(Engine& e, double sr, const float* p, double seconds, double floor, double minSeconds = 0) {
     const Rest q = restOf(sr, p); const int c[]{64}; double far = 0;
-    for (long i = 0, n = long(seconds * sr / 2048) + 1; i < n; ++i) { V l(2048, 0), r(2048, 0); run(e, l, r, p, c, 1); far = std::max(away(l, q.l, q.l), away(r, q.r, q.r)); if (far <= floor) break; }
+    const long minBlocks = minSeconds > 0 ? long(std::ceil(minSeconds * sr / 2048.0)) : 0;
+    for (long i = 0, n = long(seconds * sr / 2048) + 1; i < n; ++i) { V l(2048, 0), r(2048, 0); run(e, l, r, p, c, 1); far = std::max(away(l, q.l, q.l), away(r, q.r, q.r)); if (i + 1 >= minBlocks && far <= floor) break; }
     return far;
 }
 
@@ -83,7 +84,7 @@ int main(int argc, char** argv) {
         const int n = int(kMax[mode] - kMin[mode]) + 1;
         for (int k = 0; k < kParamCount; ++k) if (isKnob(k)) p[k] = float(U(kMin[k], kMax[k]));
         for (int s = 0; s < 2; ++s) {
-            settle(*m, 48000, p, 20, 1e-6); const Rest q0 = restOf(48000, p);
+            settle(*m, 48000, p, 20, 1e-6, 0.5); const Rest q0 = restOf(48000, p);
             p[mode] = float(int(kMin[mode]) + (int(p[mode]) - int(kMin[mode]) + 1 + int(g() % unsigned(std::max(1, n - 1)))) % n);
             const Rest q1 = restOf(48000, p); V a(9600, 0), b(9600, 0); run(*m, a, b, p, one, 1);
             click = std::max(click, std::max(away(a, std::min(q0.l, q1.l), std::max(q0.l, q1.l)), away(b, std::min(q0.r, q1.r), std::max(q0.r, q1.r))));
@@ -91,7 +92,7 @@ int main(int argc, char** argv) {
         }
         for (int s = 0; s < 2 && n > 1; ++s) {      // the knobs move in this mode, then away from it and back before the fade has ended
             for (int k = 0; k < kParamCount; ++k) if (isKnob(k)) p[k] = float(U(kMin[k], kMax[k]));
-            settle(*m, 48000, p, 20, 1e-6); const Rest q0 = restOf(48000, p); const float here = p[mode];
+            settle(*m, 48000, p, 20, 1e-6, 0.5); const Rest q0 = restOf(48000, p); const float here = p[mode];
             p[mode] = float(int(kMin[mode]) + (int(here) - int(kMin[mode]) + 1 + int(g() % unsigned(n - 1))) % n); const Rest q1 = restOf(48000, p);
             V a(144, 0), b(144, 0), c(9600, 0), d(9600, 0); run(*m, a, b, p, one, 1); p[mode] = here; run(*m, c, d, p, one, 1); a.insert(a.end(), c.begin(), c.end()); b.insert(b.end(), d.begin(), d.end());
             click = std::max(click, std::max(away(a, std::min(q0.l, q1.l), std::max(q0.l, q1.l)), away(b, std::min(q0.r, q1.r), std::max(q0.r, q1.r))));
