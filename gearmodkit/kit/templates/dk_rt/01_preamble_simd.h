@@ -263,7 +263,7 @@ inline void chanCommit(Dev& d, double lam) noexcept {
 }
 inline void chanBias(Dev& d, double idc) noexcept {                 // memory at the operating point: magnetised once, from nothing, by idc. Off the audio thread
     double* p = d.p; std::fill(p + kChanMem, p + kChanMem + kChanMemN, 0.0);
-    if (idc == 0.0 || !std::isfinite(idc)) return;
+    if (idc == 0.0 || !std::isfinite(idc) || !std::isfinite(d.c[1]) || d.c[1] == 0.0 || !std::isfinite(d.c[2]) || !(d.c[2] > 0.0)) return;
     const double s = idc < 0.0 ? -1.0 : 1.0; double lo = 0.0, hi = std::fabs(idc) / d.c[2], B = 0.0;
     for (int n = 0; n < 200; ++n) {
         const double x = 0.5 * (lo + hi), m = x / (x + d.c[0]), t = 1.0 + p[7] * m, H = x + p[2] * (1.0 - 1.0 / (t * t)); B = p[0] * m + MU0 * H;
@@ -286,11 +286,13 @@ inline double expCutoff(double x) noexcept {
 }
 // Grid current of a triode/pentode card with GG XI CG: Ig = GG (ln(1+exp(CG Vgk))/CG)^XI, dig = dIg/dVgk
 inline void gridCurrent(double vgk, double gg, double xi, double cg, double& ig, double& dig) noexcept {
-    const double a = cg * vgk; ig = 0.0; dig = 0.0;
+    ig = 0.0; dig = 0.0;
+    if (!(cg > 0.0) || !std::isfinite(cg) || !std::isfinite(vgk)) return;
+    const double a = cg * vgk;
     if (a > -14.0) {                                          // below: < 1 pA, skip log1p/pow
         double s_ = vgk, sg = 1.0;
         if (a <= 40.0) { const double ea = fastExp(a); s_ = std::log1p(ea) / cg; sg = ea / (1.0 + ea); }
-        ig = gg * std::pow(s_, xi); dig = xi * ig / s_ * sg;
+        if (s_ > 0.0 && std::isfinite(s_)) { ig = gg * std::pow(s_, xi); dig = xi * ig / s_ * sg; }
     }
 }
 // Newton step limit of such a grid: up to +1 V per iteration into conduction, 5 V out of it
