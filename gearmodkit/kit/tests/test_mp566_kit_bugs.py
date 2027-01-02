@@ -146,18 +146,62 @@ _COLD_RESET_DRIVER_CPP = r"""#include <cmath>
 int main() {
     // 1. Direct gmkdk::Model cold calls before prepare() (c == nullptr)
     gmkdk::Model m;
+    gmkdk::Model mR;
     double pots[2] = {0.25, 0.75};
+    double yL = 1.0, yR = 1.0;
+
+    m.setEc(0.1);
+    if (m.dcOutOffset() != 0.0 || m.portBlocks() != 0 || m.tubeKernelIters() != 0) {
+        std::fprintf(stderr, "FAIL: unprepared Model metadata getters non-zero\n");
+        return 1;
+    }
+    m.setRtMode(true);
+    m.prepareGainAt();
+    if (m.tableOn()) {
+        std::fprintf(stderr, "FAIL: unprepared Model tableOn() returned true\n");
+        return 1;
+    }
+    m.setTable(true);
+    if (m.tableOn()) {
+        std::fprintf(stderr, "FAIL: setTable(true) enabled table on unprepared Model\n");
+        return 1;
+    }
     m.setPotsRt(pots);
     m.setPotsRt(nullptr);
     m.setPots(pots, true);
     m.setPots(nullptr, true);
+    m.setPots(pots, false);
     if (m.recomputeDC()) {
         std::fprintf(stderr, "FAIL: recomputeDC() returned true on unprepared Model\n");
         return 1;
     }
     m.resetStatesToDC();
+    m.resetToDC();
+    if (m.gainAt(1000.0) != 0.0) {
+        std::fprintf(stderr, "FAIL: gainAt(1000.0) returned non-zero on unprepared Model\n");
+        return 1;
+    }
+    if (m.tubeStep(mR, 0.5, -0.5, yL, yR)) {
+        std::fprintf(stderr, "FAIL: tubeStep() returned true on unprepared Model\n");
+        return 1;
+    }
+    if (m.process(0.5) != 0.0 || m.processSample(0.5) != 0.0) {
+        std::fprintf(stderr, "FAIL: process()/processSample() returned non-zero on unprepared Model\n");
+        return 1;
+    }
+    m.processStereo(mR, 0.5, -0.5, yL, yR);
+    if (yL != 0.0 || yR != 0.0) {
+        std::fprintf(stderr, "FAIL: processStereo() returned non-zero on unprepared Model\n");
+        return 1;
+    }
     if (m.fails != 0) {
-        std::fprintf(stderr, "FAIL: unprepared Model calls incremented fails=%ld\n", m.fails);
+        std::fprintf(stderr, "FAIL: unprepared Model non-newton calls incremented fails=%ld\n", m.fails);
+        return 1;
+    }
+
+    const double yfn = m.processFullNewton(0.5);
+    if (yfn != 0.0 || m.fails != 1) {
+        std::fprintf(stderr, "FAIL: processFullNewton(0.5) on unprepared Model returned %.6g with fails=%ld (expected 0.0 and 1)\n", yfn, m.fails);
         return 1;
     }
     std::printf("COLD_MODEL_OK\n");
@@ -175,7 +219,7 @@ class TestMp566KitBugs(unittest.TestCase):
             *extra_flags,
             str(cpp_path), "-o", str(exe_path),
         ]
-        build = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        build = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         self.assertEqual(build.returncode, 0, f"Compile failed:\n{build.stderr}")
         return subprocess.run([str(exe_path), *args], capture_output=True, text=True, timeout=30)
 
@@ -224,20 +268,106 @@ class TestMp566KitBugs(unittest.TestCase):
             self.assertEqual(run.returncode, 0, f"Cold gmkdk::Model crashed:\n{run.stdout}\n{run.stderr}")
             self.assertIn("COLD_MODEL_OK", run.stdout)
 
-            # 2. Verify bridge.py emitted CompModel guards lastOsRate_ <= 0.0 on reset/setPot/setTargets/processFrame
-            bridge_src = (KIT / "tools" / "gmk" / "dk" / "bridge.py").read_text(encoding="utf-8")
-            self.assertIn("if (lastOsRate_ <= 0.0)", bridge_src, "bridge.py missing cold lastOsRate_ <= 0.0 guard")
-            # Check specifically inside CompModel::reset() before applyPots()
-            reset_idx = bridge_src.index("void reset() noexcept {{")
-            # Find the CompModel::reset() (the one containing applyPots())
-            cm_reset_idx = bridge_src.index("applyPots();", reset_idx)
-            cm_reset_hdr = bridge_src.rfind("void reset() noexcept {{", 0, cm_reset_idx)
-            reset_snippet = bridge_src[cm_reset_hdr:cm_reset_idx]
-            self.assertIn(
-                "if (lastOsRate_ <= 0.0) return;",
-                reset_snippet,
-                "CompModel::reset() must guard lastOsRate_ <= 0.0 before applyPots()",
+            # 2. Emit, compile, and run a real generated CompModel.h (cold calls before prepare(), then after prepare())
+            from gmk.dk.bridge import dk_bridge  # noqa: E402
+            net_path = td_path / "mp566_cold.net"
+            lib_path = td_path / "mp566_cold.lib"
+            dsp_dir = td_path / "dsp"
+            src_dir = dsp_dir / "source"
+            src_dir.mkdir(parents=True, exist_ok=True)
+            net_path.write_text("R1 R 1k 1=IN 2=OUT\nD1 D DTEST A=OUT K=0V\n", encoding="utf-8")
+            lib_path.write_text(
+                "* gmk: UNVERIFIED src=test\n.MODEL DTEST D (IS=1e-14 N=1.2 RS=0.5 EG=1.11 XTI=3.0 TNOM=27.0)\n",
+                encoding="utf-8",
             )
+            (src_dir / "Params.h").write_text(
+                "#pragma once\ninline constexpr int kParamCount=1;\nstatic_assert(kParamCount>0,\"ok\");\n",
+                encoding="utf-8",
+            )
+            (src_dir / "Block.h").write_text("#pragma once\n", encoding="utf-8")
+            (src_dir / "Transport.h").write_text(
+                "#pragma once\n"
+                "namespace vdl {\n"
+                "inline constexpr int kBM = 2;\n"
+                "inline constexpr int kBE = 1;\n"
+                "template<int A, int B> struct Up2 {\n"
+                "    explicit Up2(int) {}\n"
+                "    void reset() noexcept {}\n"
+                "    void process(float x, float& y0, float& y1) noexcept { y0 = x; y1 = x; }\n"
+                "};\n"
+                "template<int A, int B> struct Down2 {\n"
+                "    explicit Down2(int) {}\n"
+                "    void reset() noexcept {}\n"
+                "    float process(float x0, float x1) noexcept { return 0.5f * (x0 + x1); }\n"
+                "};\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            opt = {
+                "--board": None, "--set": "", "--close": "", "--gnd": "0V,GND", "--map": "",
+                "--models": str(lib_path), "--load": "", "--in": "IN", "--out": "OUT", "--f": "1000",
+                "--levels": "0", "--per": "30", "--ana": "10", "--ppc": "auto", "--csv": None,
+                "--print": "", "--rs": "0", "--core": "on", "--at": "", "--linearize": "",
+                "--param": None, "--target": None, "--fit": "", "--config": "MAIN=",
+                "--outdir": str(dsp_dir), "--name": "tmod", "--table": "", "--table-fs": "",
+                "--table-vin": "", "--opamp": "", "--os": "4", "--os-max": None,
+                "--inner-steps": "0", "--stereo-link": "", "--vfs-in": "1", "--vfs-out": "1",
+                "--names": "", "--cut": "", "--no-sym-fold": True, "--temp": "27",
+                "--knob-report": "off",
+            }
+            dk_bridge(str(net_path), opt)
+            cm_driver = td_path / "cold_comp_model.cpp"
+            cm_driver.write_text(
+                "#include <cmath>\n"
+                "#include <cstdio>\n"
+                "#include <limits>\n"
+                "#include \"CompModel.h\"\n"
+                "int main() {\n"
+                "    vdl_comp::CompModel cm;\n"
+                "    vdl_comp::ModelTargets mt;\n"
+                "    mt.config = 0;\n"
+                "    mt.usePots = true;\n"
+                "    mt.pot[0] = 0.25f;\n"
+                "    float in[2] = {0.25f, -0.25f};\n"
+                "    float out[2] = {9.0f, 9.0f};\n"
+                "    cm.reset();\n"
+                "    cm.setPot(0, 0.25);\n"
+                "    cm.setTargets(mt);\n"
+                "    cm.processFrame(in, nullptr, out, 2);\n"
+                "    if (out[0] != 0.0f || out[1] != 0.0f) {\n"
+                "        std::fprintf(stderr, \"FAIL: cold CompModel::processFrame returned %g %g\\n\", out[0], out[1]);\n"
+                "        return 1;\n"
+                "    }\n"
+                "    cm.prepare(96000.0);\n"
+                "    cm.reset();\n"
+                "    cm.setPot(0, 0.75);\n"
+                "    mt.pot[0] = 0.75f;\n"
+                "    cm.setTargets(mt);\n"
+                "    cm.processFrame(in, nullptr, out, 2);\n"
+                "    if (!std::isfinite(out[0]) || !std::isfinite(out[1])) {\n"
+                "        std::fprintf(stderr, \"FAIL: warm CompModel::processFrame returned non-finite %g %g\\n\", out[0], out[1]);\n"
+                "        return 1;\n"
+                "    }\n"
+                "    {\n"
+                "        auto& m = cm.dk_[0][0];\n"
+                "        const long f0 = m.fails;\n"
+                "        const long it0 = m.iters;\n"
+                "        const double yHi = m.processFullNewton(1e12);\n"
+                "        const double yNan = m.processFullNewton(std::numeric_limits<double>::quiet_NaN());\n"
+                "        const double yInf = m.processFullNewton(std::numeric_limits<double>::infinity());\n"
+                "        if (yHi != 0.0 || yNan != 0.0 || yInf != 0.0 || m.fails != f0 + 3 || m.iters != it0) {\n"
+                "            std::fprintf(stderr, \"FAIL: processFullNewton kMaxIn guard failed (y=%.6g,%.6g,%.6g fails=%ld->%ld iters=%ld->%ld)\\n\", yHi, yNan, yInf, f0, m.fails, it0, m.iters);\n"
+                "            return 1;\n"
+                "        }\n"
+                "    }\n"
+                "    std::printf(\"COLD_COMP_MODEL_OK\\n\");\n"
+                "    return 0;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            cm_run = self._compile_and_run(cm_driver, td_path / "cold_comp_model", [src_dir])
+            self.assertEqual(cm_run.returncode, 0, f"Cold CompModel crashed:\n{cm_run.stdout}\n{cm_run.stderr}")
+            self.assertIn("COLD_COMP_MODEL_OK", cm_run.stdout)
         finally:
             shutil.rmtree(td, ignore_errors=True)
 
